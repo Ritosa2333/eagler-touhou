@@ -59,7 +59,7 @@ void run(unsigned seats, unsigned mode) {
     assert(runtime.OutputLimit() == 0);
     for (unsigned frame = 1; frame < end; ++frame) step(frame, true);
     assert(runtime.SubmitRemote(1, 3, input(1, 3)) == RemoteInputResult::RollbackRequired);
-    assert(runtime.OutputLimit() == INVALID_FRAME && !runtime.Prepare(end).canAdvance);
+    assert(runtime.OutputLimit() == 0 && !runtime.Prepare(end).canAdvance);
     assert(!runtime.BeginCorrection(2) && runtime.BeginCorrection(3));
     step(3, seats == 3);
     assert(runtime.SubmitRemote(seats - 1, 1, input(seats - 1, 1)) == RemoteInputResult::RollbackRequired);

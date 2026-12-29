@@ -42,11 +42,11 @@ bool NetplayRuntime::Configure(const SessionSetup& setup,unsigned delay){
     core.maxRollbackFrames=MaxRollbackFrames;core.predictableButtons=setup.mode!=1?0xf9:0;core.directionButtons=0xf0;core.prediction=Netplay::InputPrediction::ConfirmedHold;core.directTouchIsAbsolute=true;
     if(!gate_.Reset(gate)||!core_.Reset(core))return Fail("TH15 lockstep core rejected setup");
     setup_=setup;configured_=true;retired_=local_results_=false;
-    next_capture_=0;capture_clock_.Reset();capture_now_us_=0;capture_ui_=false;return true;
+    timeline_={};next_capture_=0;capture_clock_.Reset();capture_now_us_=0;capture_ui_=false;return true;
 }
 void NetplayRuntime::Clear(){
     stage_publisher_={};stage_playback_.Clear();stage_view_.Clear();stage_publication_=stage_received_=false;stage_recorded_=Netplay::INVALID_FRAME;
-    next_capture_=0;capture_clock_.Reset();capture_now_us_=0;capture_ui_=false;
+    timeline_={};next_capture_=0;capture_clock_.Reset();capture_now_us_=0;capture_ui_=false;
     transport_.Close();channel_.Clear();calibration_.Clear();gate_.Clear();core_.Clear();
 #ifdef TH15_NATIVE_ROOM
     initial_spectators_=0;
@@ -71,7 +71,7 @@ bool NetplayRuntime::ConnectSpectator(const char* url,const char* id){
 }
 bool NetplayRuntime::BeginPlayback(const SessionSetup& setup){Clear();if(!Configure(setup,0))return false;playback_=timing_ready_=true;return true;}
 bool NetplayRuntime::CanStart()const{return configured_&&error_.empty()&&(playback_||(spectator_?timing_ready_:!calibration_.Waiting()&&gate_.CanStart()));}
-std::uint32_t NetplayRuntime::NextFrame()const{if(spectator_&&stage_received_)return stage_playback_.Position();const auto f=core_.LastSimulatedFrame();return f==Netplay::INVALID_FRAME?0:f+1;}
+std::uint32_t NetplayRuntime::NextFrame()const{if(spectator_&&stage_received_)return stage_playback_.Position();return timeline_.Next(core_);}
 bool NetplayRuntime::NeedsCapture()const{return CanStart()&&!ReadOnly()&&!retired_&&
     capture_clock_.CanCapture(next_capture_,NextFrame(),capture_ui_,capture_now_us_)&&!core_.HasLocalCapture(next_capture_);}
 bool NetplayRuntime::Capture(std::uint32_t frame,const Netplay::FrameInput& input){
@@ -122,13 +122,16 @@ bool NetplayRuntime::Pump(bool ready){
     Publish();return error_.empty();
 }
 Netplay::FrameDecision NetplayRuntime::Prepare(std::uint32_t frame)const{
-    return CanStart()&&InitialInputsReady()&&!retired_?core_.PrepareFrame(frame):Netplay::FrameDecision{};
+    return CanStart()&&InitialInputsReady()&&!retired_?timeline_.Prepare(core_,frame):Netplay::FrameDecision{};
 }
 bool NetplayRuntime::MarkSimulated(std::uint32_t frame,const Netplay::FrameDecision& d){
-    if(!CanStart()||!d.canAdvance||(d.predictedMask&&!RollbackEnabled())||!core_.MarkSimulated(frame,d))return Fail("TH15 attempted an unconfirmed logical frame");
+    if(!CanStart()||!d.canAdvance||(d.predictedMask&&!RollbackEnabled())||!timeline_.Finish(core_,frame,d))return Fail("TH15 attempted an unconfirmed logical frame");
     Publish();return true;
 }
-bool NetplayRuntime::ConfirmedInputs(std::uint32_t f,std::array<Netplay::FrameInput,3>& out)const{return core_.ConfirmedInputs(f,&out);}
+bool NetplayRuntime::ConfirmedInputs(std::uint32_t f,std::array<Netplay::FrameInput,3>& out)const{
+    const auto through=OutputLimit();
+    return through!=Netplay::INVALID_FRAME&&f<=through&&core_.ConfirmedInputs(f,&out);
+}
 bool NetplayRuntime::Feed(std::uint32_t frame,const Netplay::FrameInput* inputs,unsigned count){
     if(frame!=NextFrame()||count!=setup_.player_count||!inputs)return Fail("Invalid TH15 recorded frame");
     for(unsigned s=0;s<count;++s)if(!Netplay::IsValidFrameInput(inputs[s]))return Fail("Invalid TH15 recorded input");
@@ -227,7 +230,7 @@ void NetplayRuntime::Publish(){
         }
         const auto begin=clock_us();
         Netplay::SpectatorStagePublisher::PublishFailure failure{};
-        const bool published=stage_publisher_.Publish(core_.ConfirmedThroughAllRemotes(),stage_recorded_,
+        const bool published=stage_publisher_.Publish(OutputLimit(),stage_recorded_,
           [&](auto frame,auto& inputs){return core_.ConfirmedInputs(frame,&inputs);},
           [&](const auto& wire){return clock_us()-begin<2000&&transport_.SendSpectator(wire.data(),wire.size());},&failure);
         if(!published&&(!Netplay::SpectatorStagePublisher::Retryable(failure)||transport_.SpectatorState()<0)){
@@ -248,7 +251,7 @@ void NetplayRuntime::Publish(){
     for(unsigned n=0;publish_frame_<=through&&n<32;++n){
         if(n&&clock_us()-start>=2000)break;
         Netplay::SpectatorFramePacket packet;packet.sessionId=setup_.session_id;packet.frame=publish_frame_;packet.gameplayAbi=GameplayAbi(setup_);packet.playerCount=std::uint8_t(setup_.player_count);
-        if(!core_.ConfirmedInputs(publish_frame_,&packet.inputs))return;
+        if(!ConfirmedInputs(publish_frame_,packet.inputs))return;
         std::vector<std::uint8_t> bytes;if(!Netplay::EncodeSpectatorFramePacket(packet,&bytes)||!transport_.SendSpectator(bytes.data(),bytes.size()))return;++publish_frame_;
     }
 }
@@ -258,7 +261,7 @@ void NetplayRuntime::FreezePublicationTail(bool restarting){
         if(ReadOnly()||setup_.local_player||publish_failed_)return;
         const auto last=core_.LastSimulatedFrame();if(last==Netplay::INVALID_FRAME)return;
         const auto retain=[&](const auto& wire){publish_tail_.push_back(wire);return true;};
-        const bool complete=stage_publisher_.Publish(core_.ConfirmedThroughAllRemotes(),last,
+        const bool complete=stage_publisher_.Publish(OutputLimit(),last,
           [&](auto frame,auto& inputs){return core_.ConfirmedInputs(frame,&inputs);},retain);
         if(!complete||(!restarting&&!stage_publisher_.Finish(last+1,retain))){publish_failed_=true;publish_tail_.clear();transport_.StopSpectators();return;}
         publish_deadline_=now_ms_+15'000;DrainPublicationTail();return;

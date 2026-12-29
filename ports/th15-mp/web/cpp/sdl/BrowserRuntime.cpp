@@ -90,7 +90,7 @@ struct MpFrame {
  Netplay::SpectatorStagePublisher::Frame publication;
 };
 std::array<MpFrame,13> mp_frames;
-u32 mp_commit_frame=0,mp_replay_until=0;
+u32 mp_commit_frame=0;
 multiplayer::PredictionBoundary mp_boundary;
 #ifdef EAGLER_WEB_ROOM_HUD
 u32 hud_rollback_depth=0;
@@ -99,9 +99,10 @@ u32 mp_corrections=0,mp_replayed_frames=0,mp_last_depth=0,mp_peak_depth=0;
 #if TH15_DEVELOPMENT_HARNESS
 double mp_profile_capture_ms=0,mp_profile_restore_ms=0;unsigned mp_profile_captures=0;bool mp_profile_dense_room=false;
 #endif
-void mp_clear_frames(){mp_cancel_work();extrapolation_clock.reset();reset_presentation_clock();multiplayer::FrameFence::tentative=multiplayer::FrameFence::blocked=false;for(auto& f:mp_frames){f.state.discard();f.effects.clear();f.publication={};f.valid=f.captured=false;f.frame=Netplay::INVALID_FRAME;}mp_commit_frame=mp_replay_until=0;mp_boundary.clear();}
+void mp_clear_frames(){mp_cancel_work();extrapolation_clock.reset();reset_presentation_clock();multiplayer::FrameFence::tentative=multiplayer::FrameFence::blocked=false;for(auto& f:mp_frames){f.state.discard();f.effects.clear();f.publication={};f.valid=f.captured=false;f.frame=Netplay::INVALID_FRAME;}mp_commit_frame=0;mp_boundary.clear();}
 bool mp_commit_frames(){
- while(mp_commit_frame<network.NextFrame()){
+ const auto through=network.OutputLimit();
+ while(through!=Netplay::INVALID_FRAME&&mp_commit_frame<=through){
   std::array<Netplay::FrameInput,3> actual;if(!network.ConfirmedInputs(mp_commit_frame,actual))break;
   auto& frame=mp_frames[mp_commit_frame%mp_frames.size()];if(!frame.valid||frame.frame!=mp_commit_frame){last_error="TH15 confirmed frame journal expired";return false;}
   if(!frame.effects.commit()){last_error=app->failure;return false;}
@@ -211,7 +212,7 @@ bool mp_tick(u32 held,bool physical=true,bool forward=true){
 #endif
   mp_menu=image.menu;mp_menu_edges=image.menu_edges;mp_stage=image.stage_before;mp_spectator_stage=image.spectator_before;
   if(!network.Rewind(first)){last_error=network.Error();return false;}
-  mp_replay_until=std::max(mp_replay_until,end);mp_boundary.clear();
+  mp_boundary.clear();
 #ifdef EAGLER_WEB_ROOM_HUD
   hud_rollback_depth=std::max(hud_rollback_depth,end-first);
 #endif
@@ -222,7 +223,7 @@ bool mp_tick(u32 held,bool physical=true,bool forward=true){
  // A complete 12-frame replay always has room for one fresh advance. Sampling,
  // transport and wall-clock presentation remain outside this replay loop.
  for(unsigned work=0;work<13;++work){
-  const auto frame=network.NextFrame();const bool replaying=frame<mp_replay_until;
+  const auto frame=network.NextFrame();const bool replaying=network.Correcting();
   if(!replaying&&!forward)break;
   if(mp_playback){if(frame>=mp_replay.FrameCount()){app->exiting=true;network.Finish();return true;}if(!network.FeedPlayback(frame,mp_replay.FrameAt(frame)->data(),network.Setup().player_count)){last_error=network.Error();return false;}}
   if(network.Spectator()){if(!network.Backlog())return true;if(!network.FeedSpectator(frame)){last_error=network.Error();return false;}}
@@ -256,13 +257,15 @@ bool mp_tick(u32 held,bool physical=true,bool forward=true){
   }
 #endif
   bool advanced=false,blocked=false;{
-   multiplayer::FrameFence::Scope fence(tentative);app->frame_effects=&journal.effects;app->resimulating=replaying;app->graphics.logical_drawing=replaying&&(forward||frame+1<mp_replay_until);
+   multiplayer::FrameFence::Scope fence(tentative);app->frame_effects=&journal.effects;app->resimulating=replaying;app->graphics.logical_drawing=replaying&&(forward||frame+1<network.CorrectionEnd());
    advanced=app->step(mp_menu.held,mp_menu.pressed,mp_menu.repeated,60,false);blocked=multiplayer::FrameFence::blocked;
    app->frame_effects=nullptr;app->resimulating=false;app->graphics.logical_drawing=false;
   }
   if(blocked){
    if(!journal.captured||!journal.state.restore(*app)){last_error=journal.state.error.empty()?"TH15 speculative boundary has no snapshot":journal.state.error;return false;}
-   mp_menu=journal.menu;mp_menu_edges=journal.menu_edges;mp_stage=journal.stage_before;mp_spectator_stage=journal.spectator_before;journal.effects.clear();journal.valid=false;mp_boundary.defer(frame);mp_replay_until=frame;return true;
+   mp_menu=journal.menu;mp_menu_edges=journal.menu_edges;mp_stage=journal.stage_before;mp_spectator_stage=journal.spectator_before;journal.effects.clear();journal.valid=false;mp_boundary.defer(frame);
+   if(replaying&&!network.EndCorrection(true)){last_error="TH15 blocked correction could not stop";return false;}
+   return true;
   }
   if(!advanced){last_error=app->failure;return false;}
   if(journal.spectator){auto& spectator=journal.publication;
@@ -274,7 +277,12 @@ bool mp_tick(u32 held,bool physical=true,bool forward=true){
   journal.valid=true;
   if(!network.MarkSimulated(frame,decision)){last_error=network.Error();return false;}
   mp_boundary.completed(frame);
-  if(replaying)++mp_replayed_frames;
+  if(replaying){
+   ++mp_replayed_frames;
+   if(network.NextFrame()==network.CorrectionEnd()&&!network.EndCorrection()){
+    last_error="TH15 replay did not reach the live frame";return false;
+   }
+  }
   if(!mp_commit_frames())return false;
   // Test whether this was a recovery tick before advancing it. Finishing the
   // final replay must still allow the new frame that follows it.
@@ -530,7 +538,7 @@ unsigned mp_run_due(double elapsed,double begin,bool& ok){
  if(paused&&cadence.retry_pending())cadence.debt=std::min(cadence.period,cadence.debt+elapsed);
  const auto ticks=cadence.advance(elapsed,true);unsigned completed=0;
  const auto corrections=mp_corrections;
- if(!ticks&&(network.HasCorrection()||network.NextFrame()<mp_replay_until))ok=mp_tick(0,false,false);
+ if(!ticks&&(network.HasCorrection()||network.Correcting()))ok=mp_tick(0,false,false);
  for(unsigned i=0;i<ticks&&ok;++i){
   // Publish a predicted endpoint before adding more speculative history. A
   // second already-confirmed frame may share this callback's final Draw.
@@ -538,7 +546,7 @@ unsigned mp_run_due(double elapsed,double begin,bool& ok){
   const bool exact=confirmed!=Netplay::INVALID_FRAME&&confirmed>=network.NextFrame();
   if(completed&&(completed>=2||!exact||mp_corrections!=corrections||
      !Netplay::FrameBudget::CanStartTick(completed,std::uint64_t(std::max(0.,host_now_ms()-begin)*1'000'000))))break;
-  const auto before=std::max(network.NextFrame(),mp_replay_until),generation=network.Generation();
+  const auto before=network.PredictionFrontier(),generation=network.Generation();
   ok=sample_and_tick();
   const bool advanced=generation==network.Generation()&&network.NextFrame()>before;
   if(advanced){cadence.complete();++completed;}
@@ -556,7 +564,7 @@ unsigned mp_run_due(double elapsed,double begin,bool& ok){
  cadence.debt=std::min(.1,cadence.debt+(ticks-completed)*cadence.period);
  return completed;
 }
-bool mp_has_work(){return cadence.retry_pending()||cadence.debt+1e-9>=cadence.period||network.HasCorrection()||network.NextFrame()<mp_replay_until;}
+bool mp_has_work(){return cadence.retry_pending()||cadence.debt+1e-9>=cadence.period||network.HasCorrection()||network.Correcting();}
 #ifdef __EMSCRIPTEN__
 void mp_queue_work(bool received=false){
  if(!running||!app||!mp_live()||app->exiting||app->pending_load||app->loading_waiting()||
@@ -600,7 +608,7 @@ EMSCRIPTEN_KEEPALIVE const int* th15_mp_result_status(){
  if(app&&app->pause){const auto& p=app->pause->state;value={int(p.screen),p.phase,p.menu.cursor,p.menu.count,p.names.cursor,p.name_length,p.age.current};}
  return value.data();
 }
-EMSCRIPTEN_KEEPALIVE const unsigned* th15_mp_rollback_status(){using namespace th15::sdl;static std::array<unsigned,9> out{};out={1,network.RollbackEnabled()?1u:0u,mp_corrections,mp_replayed_frames,mp_last_depth,mp_peak_depth,network.NextFrame()<mp_replay_until?mp_replay_until-network.NextFrame():0u,mp_boundary.frame(),unsigned(std::lround(presentation_fps*100.f))};return out.data();}
+EMSCRIPTEN_KEEPALIVE const unsigned* th15_mp_rollback_status(){using namespace th15::sdl;static std::array<unsigned,9> out{};out={1,network.RollbackEnabled()?1u:0u,mp_corrections,mp_replayed_frames,mp_last_depth,mp_peak_depth,network.PredictionFrontier()-network.NextFrame(),mp_boundary.frame(),unsigned(std::lround(presentation_fps*100.f))};return out.data();}
 EMSCRIPTEN_KEEPALIVE const unsigned* th15_mp_calibration_status(){return th15::sdl::network.CalibrationStatus();}
 EMSCRIPTEN_KEEPALIVE const char* th15_mp_error(){using namespace th15::sdl;return last_error.empty()?network.Error():last_error.c_str();}
 EMSCRIPTEN_KEEPALIVE const char* th15_mp_spectator_state(){return th15::sdl::network.SpectatorState();}

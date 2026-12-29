@@ -1,4 +1,4 @@
-#include "NetplayRuntime.hpp"
+#include "frame-match.hpp"
 #include "correction-end.hpp"
 
 #include <array>
@@ -13,50 +13,13 @@ namespace game = th12::multiplayer;
 
 namespace {
 using namespace Netplay;
-using Inputs = std::array<FrameInput,MAX_PLAYERS>;
-
-struct Match {
-    std::array<game::NetplayRuntime,MAX_PLAYERS> peers;
-    unsigned count;
-    explicit Match(unsigned seats,unsigned mode):count(seats) {
-        for(unsigned i=0;i<count;++i){
-            game::SessionSetup setup;
-            setup.version=game::SessionSetup::Version;
-            setup.mode=mode;setup.automatic=false;setup.session_id=193;
-            setup.player_count=count;setup.local_player=i;setup.build={11,12,13,14};
-            setup.selections={0,1,count==3?2u:0u};
-            assert(peers[i].Reset(setup));
-        }
-        for(bool ready:{false,true}){
-            for(unsigned i=0;i<count;++i)for(unsigned j=0;j<count;++j)if(i!=j)
-                assert(peers[i].ApplySession(ready?peers[j].Ready():peers[j].Hello())==SessionPacketResult::Accepted);
-            if(!ready)for(unsigned i=0;i<count;++i)peers[i].MarkLocalReady();
-        }
-        assert(local().CanStart());
-    }
-    game::NetplayRuntime& local(){return peers[0];}
-    static FrameInput input(unsigned seat,unsigned frame){return FrameInput(1u<<((seat+frame)%3+4));}
-    void capture(unsigned frame){
-        assert(local().NeedsCapture()&&local().CaptureFrame()==frame);
-        assert(local().Capture(frame,input(0,frame)));
-    }
-    void receive(unsigned frame){
-        for(unsigned seat=1;seat<count;++seat){
-            const auto result=local().SubmitRemote(seat,frame,input(seat,frame));
-            assert(result==RemoteInputResult::Accepted||result==RemoteInputResult::Duplicate);
-        }
-    }
-    Inputs step(unsigned frame,bool predicted){
-        auto& r=local();
-        const auto decision=r.Prepare(frame);
-        assert(decision.canAdvance&&bool(decision.predictedMask)==predicted);
-        assert(r.MarkSimulated(frame,decision)&&r.NextFrame()==frame+1);
-        return decision.inputs;
-    }
-};
+using FrameTest::Inputs;
+using Match = FrameTest::Match<game::NetplayRuntime, game::SessionSetup>;
 
 void run(unsigned seats,unsigned mode){
-    Match match(seats,mode);
+    game::SessionSetup setup;
+    setup.version=game::SessionSetup::Version;
+    Match match(seats,mode,setup);
     auto& r=match.local();
     match.capture(0);
     assert(!r.Prepare(0).canAdvance);

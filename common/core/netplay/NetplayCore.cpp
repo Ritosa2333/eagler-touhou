@@ -838,19 +838,23 @@ bool RollbackCore::ApplyInputPacket(const InputPacket &packet, RemoteInputResult
 // consumers. Only the synchronous adapter requires the outer update loop.
 std::uint32_t FrameDriver::Timeline::Confirmed(const RollbackCore &core) const
 {
-    return Replaying() ? INVALID_FRAME : ConfirmedPrefix(core);
+    return Replaying() || core.HasRollbackRequest() ? INVALID_FRAME : ConfirmedPrefix(core);
 }
 
 std::uint32_t FrameDriver::Timeline::ConfirmedPrefix(const RollbackCore &core) const
 {
-    if (core.HasRollbackRequest())
-        return INVALID_FRAME;
     const auto remote = core.ConfirmedThroughAllRemotes();
     const auto local = core.ConfirmedThrough(core.Configuration().localPlayer);
     const auto last = core.LastSimulatedFrame();
     if (remote == INVALID_FRAME || local == INVALID_FRAME || last == INVALID_FRAME)
         return INVALID_FRAME;
-    return std::min({remote, local, last});
+    // One receive batch may close an older gap and correct a later frame.
+    // A per-frame owner may release up to, but never including, the mismatch.
+    const auto mismatch = core.RollbackFrame();
+    if (mismatch == 0)
+        return INVALID_FRAME;
+    const auto through = std::min({remote, local, last});
+    return mismatch == INVALID_FRAME ? through : std::min(through, mismatch - 1);
 }
 
 FrameDecision FrameDriver::Timeline::Prepare(const RollbackCore &core, std::uint32_t frame,
