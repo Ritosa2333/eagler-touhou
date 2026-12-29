@@ -1,10 +1,15 @@
+#include "LauncherOptions.hpp"
+#include "NativeControls.hpp"
 #include "game/GameKeyboard.hpp"
 #include "sdl/ApplicationState.hpp"
-#include "sdl/RuntimePaths.hpp"
+#include "sdl/TouchState.hpp"
 #include <SDL3/SDL.h>
 #include <SDL3/SDL_main.h>
+#include <eagler/input/BrowserGamepad.hpp>
 #include <eagler/input/SdlJoystick.hpp>
-#include <eagler/io/OutputPath.hpp>
+#include <eagler/presentation/FrameDeadline.hpp>
+#include <eagler/presentation/SdlAndroidLifecycle.hpp>
+#include <eagler/presentation/SdlSwapInterval.hpp>
 
 #include <algorithm>
 #include <array>
@@ -29,9 +34,8 @@ struct Key {
 };
 #include "../portable/input/KeyboardMap.inc"
 
-struct Options {
-    std::string replay, frame_times;
-    bool uncapped = false;
+struct Options : LauncherOptions {
+    int stage = 0;
 };
 
 bool parse_options(int argc, char** argv, Options& options) {
@@ -39,43 +43,21 @@ bool parse_options(int argc, char** argv, Options& options) {
         runtime_paths.assets = std::string(base) + "assets";
     else
         runtime_paths.assets = "assets";
-    std::unique_ptr<char, decltype(&SDL_free)> saves(SDL_GetPrefPath("EaglerTouhou", "th13"), SDL_free);
-    if (saves) runtime_paths.saves = saves.get();
     for (int i = 1; i < argc; ++i) {
         const std::string_view arg = argv[i];
-        if (arg == "--uncapped") {
-            options.uncapped = true;
-            continue;
-        }
-        if (i + 1 >= argc || !*argv[i + 1]) return false;
-        const std::string value = argv[++i];
-        if (arg == "--data-dir")
-            runtime_paths.assets = value;
-        else if (arg == "--save-dir")
-            runtime_paths.saves = value;
-        else if (arg == "--font")
-            runtime_paths.font = value;
-        else if (arg == "--replay")
-            options.replay = value;
-        else if (arg == "--frame-times")
-            options.frame_times = value;
-        else
+        if (options.flag(arg)) continue;
+        if (++i == argc || !*argv[i]) return false;
+        if (arg == "--stage") {
+            if (argv[i][1] || argv[i][0] < '1' || argv[i][0] > '7') return false;
+            options.stage = argv[i][0] - '0';
+        } else if (!options.option(arg, argv[i]))
             return false;
     }
-    if (eagler::io::OutputAliasesInput(std::filesystem::u8path(options.frame_times),
-                                       {std::filesystem::u8path(options.replay)})) {
+    if (options.overwrites_input()) {
         std::fputs("Frame-time output refers to an input file\n", stderr);
         return false;
     }
-    if (runtime_paths.font.empty()) {
-        if (const char* windows = SDL_getenv("WINDIR"))
-            runtime_paths.font = std::string(windows) + "/Fonts/msgothic.ttc";
-        const auto data_font = runtime_paths.asset("msgothic.ttc");
-        std::error_code ec;
-        if (fs::is_regular_file(fs::u8path(data_font), ec)) runtime_paths.font = data_font;
-    }
-    return !runtime_paths.saves.empty() &&
-           (!options.replay.empty() || (!options.uncapped && options.frame_times.empty()));
+    return !options.replay.empty() || (!options.uncapped && options.frame_times.empty() && !options.stage);
 }
 
 bool load_replay(ApplicationState& app, const std::string& path) {
@@ -153,7 +135,12 @@ struct ReplayRun {
         recorded_score = file->score;
         story = file->practice_stage < 0 && file->rank < 4;
         std::size_t frames = 0;
+        i32 start = 0;
         for (const auto& stage : file->stages) {
+            if (options.stage && route.empty() && stage.number != options.stage) {
+                ++start;
+                continue;
+            }
             u32 count = 0;
             while (count < stage.frame_count && !stage.frame(count).eof())
                 ++count;
@@ -163,7 +150,7 @@ struct ReplayRun {
         }
         if (route.empty() || frames >= 1000000) return false;
         if (!options.frame_times.empty()) samples.reserve(frames + 1024);
-        return app.start_replay(slot, 0);
+        return app.start_replay(slot, start);
     }
 
     bool update(const ApplicationState& app, const Options& options, u64 work, i32 previous_stage, u32 previous_cursor,
@@ -204,8 +191,7 @@ struct ReplayRun {
         std::cerr << (match ? "replay complete" : "replay stopped") << " score=" << last_score * 10LL
                   << " recorded_score=" << recorded_score * 10LL << '\n';
         if (!options.frame_times.empty()) {
-            if (eagler::io::OutputAliasesInput(fs::u8path(options.frame_times), {fs::u8path(options.replay)}))
-                return false;
+            if (options.overwrites_input()) return false;
             std::ofstream report(fs::u8path(options.frame_times));
             report << "stage,replay_frame,score_stored,work_ns,active_gameplay\n";
             for (const auto& row : samples)
@@ -223,10 +209,89 @@ int fail(const std::string& message) {
     return 1;
 }
 
+struct Controls : NativeControls {
+    ApplicationState& app;
+    GameInput input;
+    touhou::input::TouchController gestures;
+    inline static Controls* active = nullptr;
+
+    explicit Controls(ApplicationState& state) : app(state) { active = this; }
+    ~Controls() {
+        active = nullptr;
+        shutdown();
+    }
+
+    static void pointer(int type, int id, float x, float y) {
+        if (active)
+            active->gestures.pointer(type, id, x, y, SDL_GetTicks(), game_touch_state(&active->app),
+                                     (active->input.held & 8) != 0);
+    }
+
+    void cancel() {
+        clear();
+        gestures.cancel();
+        input = {};
+    }
+
+    void sample(SDL_Joystick* joystick, bool blocked) {
+        if (eagler::touch::SetGameState(app.replay_active, false, false)) gestures.cancel();
+        if (blocked || eagler::touch::CapturesInput()) {
+            gestures.cancel();
+            eagler::input::Keyboard().Clear();
+            eagler::input::Gamepads().Sample(0, false);
+            app.raw_pad_buttons = 0;
+            if (app.run) app.run->battle.touch = {};
+            input.update(0);
+            return;
+        }
+        bool keys[256]{};
+        const auto* physical = eagler::input::GameplayKeys(false);
+        for (const auto& key : keyboard_map) {
+            if (key.native == SDL_SCANCODE_UNKNOWN || !physical[key.native]) continue;
+            if (key.vk < 256) keys[key.vk] = true;
+            if (key.vk >= 160 && key.vk <= 165) keys[16 + (key.vk - 160) / 2] = true;
+            if (key.scan == 28 || key.scan == 156) keys[13] = true;
+        }
+        const int mapped = eagler::input::GameplayPad(-1);
+        eagler::input::ApplyGamepadVirtualKeys(keys, mapped);
+        app.raw_pad_buttons = 0;
+        const u32 pad = mapped >= 0 ? 0
+                                    : eagler::input::SampleJoystick(joystick, app.pad_bindings(), app.pad_layout,
+                                                                    app.raw_pad_buttons);
+        eagler::touch::SyncControls(gestures);
+        for (auto key : {'C', 'R'})
+            keys[key] |= eagler::touch::KeyDown(key);
+        const auto touch = gestures.sample(game_touch_state(&app), SDL_GetTicks(), keys[16] || (pad & 8),
+                                           keys[37] || keys[38] || keys[39] || keys[40] || (pad & 0xf0));
+        for (u32 i = 0; i < 256; ++i)
+            keys[i] |= touch.keys[i];
+        if (app.run) app.run->battle.touch = {touch.motion, touch.x, touch.y};
+        input.update(keyboard_keys(keys) | pad);
+    }
+};
+
 int run(const Options& options) {
-    ApplicationState app;
+    if (!options.prepare("th13")) return 1;
+    auto state = std::make_unique<ApplicationState>();
+    auto& app = *state;
+    const bool benchmark = !options.replay.empty();
+    Controls controls(app);
+    if (!controls.start(options.touch_config, benchmark)) return fail("Cannot initialize TH13 input");
     if (!app.initialize(true)) return fail(app.failure);
-    if (auto* window = SDL_GL_GetCurrentWindow()) SDL_SetWindowResizable(window, true);
+    controls.bind(app, options.hitbox, !options.no_music);
+    auto* window = SDL_GL_GetCurrentWindow();
+    if ((options.no_vsync || options.uncapped) && eagler::presentation::SwapPacesFrames(window) &&
+        !eagler::presentation::ConfigureSwapSynchronization(true))
+        return fail(SDL_GetError());
+#ifdef __ANDROID__
+    eagler::presentation::SdlAndroidLifecycle lifecycle;
+    if (!lifecycle.Start()) return fail(SDL_GetError());
+    eagler::presentation::AndroidFrameTiming timing;
+    eagler::presentation::SdlPresentationPacer pacer(window, true);
+    pacer.UseGameTiming(timing);
+#else
+    SDL_SetWindowResizable(window, true);
+#endif
     std::cerr << "graphics: " << glGetString(GL_VERSION) << " | " << glGetString(GL_RENDERER) << '\n';
     if (!app.fonts_failure.empty()) std::cerr << app.fonts_failure << '\n';
     std::vector<fs::path> saved;
@@ -237,7 +302,6 @@ int run(const Options& options) {
         if (!load_replay(app, path.u8string())) std::cerr << "Skipped replay: " << path.u8string() << '\n';
 
     ReplayRun replay;
-    const bool benchmark = !options.replay.empty();
     if (benchmark && !replay.start(app, options))
         return fail(app.failure.empty() ? "Unable to start replay " + options.replay : app.failure);
     std::shared_ptr<DialogResult> dialog;
@@ -250,35 +314,54 @@ int run(const Options& options) {
         return true;
     };
     Joystick joystick(nullptr, SDL_CloseJoystick);
-    if (!benchmark && SDL_InitSubSystem(SDL_INIT_JOYSTICK)) joystick.reset(open_joystick());
+    if (!benchmark && !eagler::input::Gamepads().Enabled() && SDL_InitSubSystem(SDL_INIT_JOYSTICK))
+        joystick.reset(open_joystick());
     for (auto& key : keyboard_map)
         key.native = SDL_GetScancodeFromName(key.sdl);
-    GameInput input;
-    u64 next = SDL_GetTicksNS();
-    constexpr u64 interval = 1000000000 / 60;
+    eagler::presentation::FixedFrameDeadline deadline;
     for (u32 ticks = 0; !app.exiting; ++ticks) {
         if (benchmark && ticks == 1000000) return fail("Replay exceeded the frame budget");
+#ifdef __ANDROID__
+        bool saved = true;
+        if (!lifecycle.Pump([&](bool paused) {
+                pacer.Reset();
+                deadline = {};
+                controls.cancel();
+                app.audio_device.suspend(paused);
+                if (paused) saved = app.files.save();
+            }))
+            return fail(SDL_GetError());
+        if (!saved) return fail(app.files.error);
+        if (lifecycle.IsPaused()) {
+            SDL_Delay(10);
+            continue;
+        }
+#endif
         if (!options.uncapped) {
-            const u64 now = SDL_GetTicksNS();
-            if (next > now) SDL_DelayPrecise(next - now);
-            if (now > next + interval) next = now;
-            next += interval;
+#ifdef __ANDROID__
+            if (eagler::presentation::SwapPacesFrames(window))
+                pacer.Wait();
+            else
+#endif
+                if (auto delay = deadline.Delay(SDL_GetTicksNS()))
+                SDL_DelayPrecise(delay);
         }
         const u64 began = SDL_GetTicksNS();
         bool lost_focus = false;
         SDL_Event event;
         while (SDL_PollEvent(&event)) {
+            if (controls.handle(event, Controls::pointer)) continue;
             if (event.type == SDL_EVENT_QUIT) {
                 if (benchmark) return fail("Replay interrupted");
                 app.quit();
             } else if (event.type == SDL_EVENT_WINDOW_FOCUS_LOST) {
                 SDL_ResetKeyboard();
-                input = {};
-                app.raw_pad_buttons = 0;
+                controls.cancel();
                 lost_focus = !app.replay_active && !benchmark;
             } else if (event.type == SDL_EVENT_DROP_FILE && !benchmark && event.drop.data) {
                 import_native_replay(app, event.drop.data);
-            } else if (event.type == SDL_EVENT_JOYSTICK_ADDED && !benchmark && !joystick) {
+            } else if (event.type == SDL_EVENT_JOYSTICK_ADDED && !benchmark && !joystick &&
+                       !eagler::input::Gamepads().Enabled()) {
                 joystick.reset(SDL_OpenJoystick(event.jdevice.which));
             } else if (event.type == SDL_EVENT_JOYSTICK_REMOVED && joystick &&
                        SDL_GetJoystickID(joystick.get()) == event.jdevice.which) {
@@ -299,29 +382,18 @@ int run(const Options& options) {
                 dialog.reset();
             }
         }
-        bool keys[256]{};
-        if (!benchmark) {
-            const auto* physical = SDL_GetKeyboardState(nullptr);
-            for (const auto& key : keyboard_map) {
-                if (key.native == SDL_SCANCODE_UNKNOWN || !physical[key.native]) continue;
-                if (key.vk < 256) keys[key.vk] = true;
-                if (key.vk >= 160 && key.vk <= 165) keys[16 + (key.vk - 160) / 2] = true;
-                if (key.scan == 28 || key.scan == 156) keys[13] = true;
-            }
-        }
-        const u32 pad = benchmark || lost_focus
-                            ? 0
-                            : eagler::input::SampleJoystick(joystick.get(), app.pad_bindings(), app.pad_layout, app.raw_pad_buttons);
-        input.update(keyboard_keys(keys) | pad);
+        controls.sample(joystick.get(), benchmark || lost_focus);
         const i32 stage = replay_stage_number(app);
         const u32 cursor = app.replay_consumed;
         const bool battle = benchmark && app.run && !app.loading_waiting() && !app.stage_transition_active &&
                             !(app.pause && app.pause->active()) && !app.run->dialog_active();
-        if (!app.step(input, 60, lost_focus)) {
+        if (!app.step(controls.input, 60, lost_focus)) {
             if (app.exiting && !benchmark) break;
             return fail(app.failure.empty() ? "Game update failed" : app.failure);
         }
         if (const char* error = app.graphics.backend.error(); *error) return fail(error);
+        controls.observe_volumes();
+        if (!eagler::touch::Healthy()) return fail("TH13 controls failed");
         app.audio_device.pump();
         if (!app.audio_device.error.empty()) return fail(app.audio_device.error);
         if (benchmark && !replay.update(app, options, SDL_GetTicksNS() - began, stage, cursor, battle)) {
@@ -338,11 +410,9 @@ int run(const Options& options) {
 int main(int argc, char** argv) {
     Options options;
     if (!parse_options(argc, argv, options))
-        return fail("th13 [--data-dir DIR] [--save-dir DIR] [--font FILE] "
-                    "[--replay FILE [--uncapped] [--frame-times CSV]]");
-    std::error_code ec;
-    fs::create_directories(fs::u8path(runtime_paths.save("replay")), ec);
-    if (ec) return fail("Cannot open the replay save folder: " + ec.message());
+        return fail("th13 [--content DIR] [--archive FILE] [--save DIR] [--font FILE] [--language-pack DIR] "
+                    "[--touch-config FILE] [--music-dir DIR] [--no-music] [--always-hitbox] [--no-vsync] "
+                    "[--replay FILE [--stage 1..7] [--uncapped] [--frame-times CSV]]");
     try {
         return run(options);
     } catch (const std::exception& error) {
