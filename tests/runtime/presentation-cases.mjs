@@ -9,7 +9,7 @@ export const presentationCases = Object.freeze({
   th10: {practiceClock: true, kind: 'runtime', tests: ['tests/th10/presentation-timing.test.mjs']},
   th09: {kind: 'native-clock', source: 'web/cpp/sdl/Application.cpp'},
   th075: {kind: 'native-clock', source: 'web/cpp/sdl/BrowserRuntime.cpp'},
-  th11: {practiceClock: true, kind: 'native-clock', source: 'web/cpp/sdl/Application.cpp'},
+  th11: {practiceClock: true, kind: 'native-clock', source: 'web/cpp/sdl/Application.cpp', script: cadence, args: ['th11']},
   th12: {kind: 'runtime', source: 'portable/sdl/Application.cpp', tests: ['tests/th12/sdl-clock.test.mjs']},
   th128: {kind: 'runtime', tests: [
     'tests/render/th128/performance/timing.test.mjs',
