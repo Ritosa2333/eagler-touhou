@@ -20,6 +20,7 @@
 | 发布计划从发布器的 `candidate` 读取同一份已验收基线，游戏构建仍按版本校验下载输入。 | `tools/ci/test_launcher_release_policy.py` 在公网读超时和缺少基线时执行计划步骤。 |
 | 录像导出的命名和挂载属于玩家存档。只有安装内容变化才申请资源迁移。 | `test-runtime-source-plan.mjs` 分别改变录像导出、程序和音乐挂载，核对发布范围。 |
 | th09 观战测试从源码加载与发布包相同的上传模块。 | CI 使用 `shared-netplay-fixture.mjs` 运行观战加入、回看、暂停和超时测试。 |
+| 启动验收按安装界面实际提供的方式下载或导入，再点启动。 | CI 从 `browser-session-mounted.test.mjs` 操作安装、启动、退出和 th02 录像导出。 |
 
 # Web 字体
 

@@ -396,6 +396,17 @@ async function start({install = true} = {}) {
     const label = key => api.translate(api.getTestSession().getSnapshot().locale, key);
     if (node('#launchText').textContent === label('downloadTasks.acquire')) {
       await click('#launch');
+      const download = '.game-install-dialog [data-install-action=download]';
+      await until(() => env.document.querySelector('.install-resource-required li'), 'the installation plan is ready');
+      if (env.document.querySelector(download)) {
+        await click(download);
+      } else {
+        const game = api.getTestSession().settings.getSnapshot().context.productId;
+        await selectImport(importPackageFile(game));
+        await until(() => [...env.document.querySelectorAll('.install-resource-required li')].every(row => row.dataset.ready === 'true'),
+          'the local package supplies required resources');
+        if (env.document.querySelector('.game-install-dialog')) await click('.game-install-dialog .ui-kit-dialog-close');
+      }
       await until(() => node('#launchText').textContent === label('action.start') && !node('#launch').disabled,
         'the explicit installation commits before the separate Start action', 5000);
     }

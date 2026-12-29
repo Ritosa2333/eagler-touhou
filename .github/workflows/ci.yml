@@ -122,7 +122,7 @@ jobs:
     - name: Verify room installation lifecycle
       run: >-
         bun --bun run vitest run --project unit tests/react-main/browser-session-mounted.test.mjs
-        -t 'first room acknowledgement|importing after directory Create|room installation keeps visible|joining a room with no game|room settings reload overlay|iPhone game import'
+        -t 'first room acknowledgement|importing after directory Create|room installation keeps visible|joining a room with no game|room settings reload overlay|iPhone game import|th02 downloads a saved solo REP|original warning, fullscreen, ready/configure/ACK launch and native success Exit|TH13 desktop tool rail'
     - name: Verify installation policy and metadata revalidation
       run: >-
         bun --bun run vitest run --project repository --maxWorkers=1
