@@ -12,18 +12,19 @@ export interface SaveHost {
 export class RuntimeSaveBusyError extends Error {}
 export type RuntimeSaveWriter = ProductLock & {
   readonly nativeLock: boolean;
+  readonly olderTabs?: OlderTabs;
   firstMigration?(): Promise<FirstSaveMigration | null>;
 };
-export type FirstSaveMigration = {
+type OlderTabs = {
   conflicts(): Promise<string[]>;
   confirm(ids: readonly string[]): void;
-  finish(): Promise<void>;
 };
-const migrationGames = ['th08','th10'] as const;
+export type FirstSaveMigration = OlderTabs & {finish(): Promise<void>};
+const soloGames = ['th08','th09','th10'] as const;
 const migrationStore = 'migration';
 
 export function coordinatesLocalSave(game: GameId): boolean {
-  return game === 'th08' || game === 'th09' || game === 'th10';
+  return soloGames.some(id => id === game);
 }
 
 // Old launchers retain the package before opening a document, but may only
@@ -31,7 +32,7 @@ export function coordinatesLocalSave(game: GameId): boolean {
 // Identify our own leases (including rooms) without treating that historical
 // hint as proof that a writer is still alive.
 export function runtimeLeaseId(game: string, variant: string, epoch: number): string {
-  const mode = game === 'th08' || game === 'th10' ? variant + '-' : '';
+  const mode = soloGames.some(id => id === game) ? variant + '-' : '';
   return `runtime-${game}-${mode}${epoch}-${Math.random().toString(36).slice(2)}`;
 }
 
@@ -63,11 +64,9 @@ function pendingMigration(db: IDBDatabase, pending?: boolean): Promise<boolean> 
   });
 }
 
-async function firstSaveMigration(factory: IDBFactory, db: IDBDatabase, game: GameId): Promise<FirstSaveMigration | null> {
-  if (!await pendingMigration(db)) {
-    if (await hasMigrated(factory, replayStorageLocation(game).database)) return null;
-    await pendingMigration(db, true);
-  }
+function trackOlderTabs(factory: IDBFactory, game: GameId): OlderTabs {
+  // Confirmation only covers these exact documents for this writer. A new
+  // page can use the same epoch and package but has a different lease ID.
   const confirmed = new Set<string>();
   const legacy = new RegExp('^runtime-' + game + '-[0-9]+-');
   return {
@@ -76,8 +75,15 @@ async function firstSaveMigration(factory: IDBFactory, db: IDBDatabase, game: Ga
       return leases.filter(id => legacy.test(id) && !confirmed.has(id));
     },
     confirm(ids: readonly string[]) {for (const id of ids) confirmed.add(id);},
-    async finish() {await pendingMigration(db, false);},
   };
+}
+
+async function firstSaveMigration(factory: IDBFactory, db: IDBDatabase, game: GameId, tabs: OlderTabs): Promise<FirstSaveMigration | null> {
+  if (!await pendingMigration(db)) {
+    if (await hasMigrated(factory, replayStorageLocation(game).database)) return null;
+    await pendingMigration(db, true);
+  }
+  return {...tabs, async finish() {await pendingMigration(db, false);}};
 }
 
 // Emscripten reconciles the entire mount, including files not touched by
@@ -146,14 +152,17 @@ export async function reserveSaveWriter(host: SaveHost, key: string): Promise<Ru
     }
     const factory = host.indexedDB;
     if (!factory) return fast && {...fast, nativeLock: true};
-    const game = migrationGames.find(id => runtimeSaveKey(id, 'normal') === key);
-    const db = await claimWriterConnection(factory, key, !!game);
+    const game = soloGames.find(id => runtimeSaveKey(id, 'normal') === key);
+    const migrates = game === 'th08' || game === 'th10';
+    const db = await claimWriterConnection(factory, key, migrates);
     if (!db) {fast?.release(); return null;}
     const controller = new AbortController();
     db.onclose = () => controller.abort();
+    const olderTabs = game ? trackOlderTabs(factory, game) : undefined;
     return {
       nativeLock: !!fast,
-      firstMigration: game ? () => firstSaveMigration(factory, db, game) : undefined,
+      olderTabs,
+      firstMigration: migrates && olderTabs ? () => firstSaveMigration(factory, db, game, olderTabs) : undefined,
       signal: controller.signal,
       assert: () => !controller.signal.aborted && (!fast || fast.assert()),
       release() {

@@ -10132,6 +10132,18 @@
     "id": "cloudSave_migrationCheckTimeout",
     "params": []
   },
+  "cloudSave.legacyExitTitle": {
+    "id": "cloudSave_legacyExitTitle",
+    "params": []
+  },
+  "cloudSave.legacyExitWarning": {
+    "id": "cloudSave_legacyExitWarning",
+    "params": []
+  },
+  "cloudSave.legacyExitContinue": {
+    "id": "cloudSave_legacyExitContinue",
+    "params": []
+  },
   "cloudSave.review": {
     "id": "cloudSave_review",
     "params": []

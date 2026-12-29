@@ -1456,9 +1456,15 @@ test('runtime: a solo player keeps the file mount exclusive without Web Locks', 
 // A legacy Runtime registers its package before its iframe can populate
 // IDBFS. Its initial migration can flush files before any product lock.
 function migrationPage() {
-  const indexedDB = new IDBFactory(), storage = new Map(), decisions = [], retirements = [];
+  const indexedDB = new IDBFactory(), decisions = [], retirements = [], exits = [];
   const f = fixture({serviceOptions: {
     onFrameRetired() {retirements.push(f.runtime.location.href);},
+    confirmLegacyExit(game, signal) {
+      return new Promise(resolve => {
+        exits.push({game, signal, resolve});
+        signal.addEventListener('abort', () => resolve(false), {once:true});
+      });
+    },
     confirmLegacyMigration(game, signal) {
       return new Promise(resolve => {
         decisions.push({game, signal, resolve});
@@ -1468,7 +1474,6 @@ function migrationPage() {
   }});
   f.host.navigator = {};
   f.host.indexedDB = indexedDB;
-  f.host.localStorage = {getItem: k => storage.get(k) ?? null, setItem: (k, v) => storage.set(k, v), removeItem: k => storage.delete(k)};
   const legacy = (game, suffix = '1-older') => retainPackageGeneration(game, 'old-generation',
     {leaseId:'runtime-' + game + '-' + suffix, indexedDBFactory:indexedDB});
   async function markMigrated(game) {
@@ -1486,7 +1491,7 @@ function migrationPage() {
     });
   }
   const navigated = () => f.navigations.filter(url => url !== 'about:blank');
-  return {...f, legacy, markMigrated, decisions, navigated, retirements};
+  return {...f, legacy, markMigrated, decisions, navigated, retirements, exits};
 }
 
 for (const game of ['th08','th10']) {
@@ -1606,7 +1611,6 @@ test('runtime: a late response to a cancelled migration cannot configure a newer
 
 test('runtime: a cancelled late migration still needs confirmation after a reload without localStorage', async () => {
   const first = migrationPage(), plan = managedPlan('th08');
-  delete first.host.localStorage;
   const pending = first.service.prepare(plan).catch(e => e);
   await vi.waitFor(() => assert.equal(first.navigated().length,1));
   await first.legacy('th08');
@@ -1617,7 +1621,6 @@ test('runtime: a cancelled late migration still needs confirmation after a reloa
   assert.equal((await pending).name,'AbortError');
   const next = migrationPage();
   next.host.indexedDB = first.host.indexedDB;
-  delete next.host.localStorage;
   const second = next.service.prepare(plan).catch(e => e);
   await vi.waitFor(() => assert.ok(next.navigated().length || next.decisions.length));
   assert.equal(next.navigated().length,0);
@@ -1666,3 +1669,69 @@ for (const stage of ['marker','leases','ready']) for (const action of ['return',
     else assert.equal(result.message,'cloudSave.migrationCheckTimeout');
   });
 }
+
+async function runningSoloWithFiles(game) {
+  const f = migrationPage();
+  await f.markMigrated(game);
+  const preparing = f.service.prepare(managedPlan(game));
+  await vi.waitFor(() => assert.equal(f.navigated().length,1));
+  f.event('ready'); await waitForConfiguration(f); f.ack('configure'); await preparing;
+  const launched = f.service.launch(); await flush(); f.ack('launch'); await launched;
+  return {...f, syncs:()=>f.outbound.filter(m=>m.command==='sync').length};
+}
+
+test('runtime: staying on an older-tab warning keeps the running solo game and both calls share a decision', async () => {
+  const f = await runningSoloWithFiles('th10');
+  const epoch = f.service.getSnapshot().epoch;
+  const writer = f.host.__eaglerSoloSaveSignalV1('th10',epoch);
+  await f.legacy('th10');
+  const close = f.service.close();
+  assert.equal(f.service.close(),close);
+  await vi.waitFor(() => assert.ok(f.exits.length || f.syncs()));
+  if (!f.exits.length) {f.ack('sync'); await close;}
+  assert.equal(f.exits.length,1);
+  assert.equal(f.syncs(),0);
+  f.exits[0].resolve(false);
+  assert.equal(await close,false);
+  assert.equal(writer.aborted,false);
+  assert.equal(f.service.getSnapshot().phase,'running');
+  assert.equal(f.service.getSnapshot().epoch,epoch);
+  assert.equal(f.retirements.length,0);
+  const second = f.service.close();
+  await vi.waitFor(() => assert.equal(f.exits.length,2));
+  f.exits[1].resolve(true);
+  await vi.waitFor(() => assert.equal(f.syncs(),1));
+  f.ack('sync');
+  assert.equal(await second,true);
+  assert.equal(writer.aborted,true);
+  assert.equal(f.retirements.length,1);
+});
+
+test('runtime: an older tab opening during the final sync needs consent and a second flush', async () => {
+  const f = await runningSoloWithFiles('th09');
+  const epoch = f.service.getSnapshot().epoch;
+  const closed = f.service.close();
+  await vi.waitFor(() => assert.equal(f.syncs(),1));
+  await f.legacy('th09');
+  f.ack('sync');
+  await vi.waitFor(() => assert.ok(f.exits.length || !f.service.getSnapshot().launched));
+  assert.equal(f.exits.length,1);
+  assert.equal(f.service.getSnapshot().epoch,epoch);
+  assert.equal(f.host.__eaglerSoloSaveSignalV1('th09',epoch).aborted,false);
+  f.exits[0].resolve(true);
+  await vi.waitFor(() => assert.equal(f.syncs(),2));
+  f.ack('sync');
+  assert.equal(await closed,true);
+  assert.equal(f.exits.length,1);
+});
+
+test('runtime: modern room or file leases cannot hold up a normal exit', async () => {
+  const f = await runningSoloWithFiles('th08');
+  for (const id of ['normal-1-writable','multiplayer-1-preview']) await f.legacy('th08',id);
+  await f.legacy('th10');
+  const closed = f.service.close();
+  await vi.waitFor(() => assert.equal(f.syncs(),1));
+  f.ack('sync');
+  assert.equal(await closed,true);
+  assert.deepEqual(f.exits,[]);
+});

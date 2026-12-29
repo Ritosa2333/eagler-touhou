@@ -828,6 +828,13 @@ export function createBrowserSession({document, window, entryPath, appShellDeplo
           attempt.controller.abort(new RuntimeSessionSupersededError());
         return confirmed;
       },
+      confirmLegacyExit(_game, signal) {
+        return decisions.askConfirmation({
+          title: t('cloudSave.legacyExitTitle'), message: t('cloudSave.legacyExitWarning'),
+          confirmText: t('cloudSave.legacyExitContinue'), cancelText: t('action.stayInGame'),
+          confirmOnEnter: false,
+        }, signal);
+      },
       configureDisplay: (target, controls, current) => {
         if (activeSettings?.gameId !== controls.game) return false;
         // The full canvas owns sampling even when controls are off.
