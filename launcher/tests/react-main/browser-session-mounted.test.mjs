@@ -4880,24 +4880,32 @@ test('cancelling room music preparation closes its transfer and retries the same
  assert.equal(f.dataReads.length,reads,'retry does not reread completed DATA');
 });
 
-test('actual BrowserLauncher: room loading renders authenticated Runtime byte progress inside the game viewport',async()=>{
+test('actual BrowserLauncher: room loading keeps authenticated Runtime progress visible across fullscreen',async()=>{
  const host=developmentAcquisitionHost(['th06']);host.shared.netplayRelay='wss://relay.invalid/socket';
  const f=await mountBrowser({initial:'/?game=th06mp&mpRoom=1234',host,socketBoundary:true,seedPackages:['th06'],autoReady:false});
  await until(()=>f.native?.envelope,'room Runtime begins loading',15_000);
  await React.act(async()=>f.native.emit('transfer',{kind:'game',mode:'runtime',title:'Program loading',label:'game.wasm',loaded:1048576,total:2097152,speed:524288}));
- assert.equal(node('#transfer').hidden,false);
- assert.equal(node('#transfer').parentElement,node('#gameViewport'),'same transfer panel sits in the embedded picture');
- assert.equal(node('#transferLabel').textContent,'game.wasm');
- assert.equal(node('#transferAmount').textContent,'1.0 / 2.0 MiB');
- assert.equal(node('#transferBar').style.width,'50%');
- assert.equal(node('#transferSpeed').textContent,'512 KiB/s');
+ const panel=node('#transfer');
+ const assertProgressHost=target=>{
+  assert.equal(env.document.querySelectorAll('#transfer').length,1);
+  assert.ok(node('#transfer')===panel,'fullscreen changes retain the original transfer panel');
+  assert.equal(panel.hidden,false);
+  assert.ok(panel.hasAttribute('data-room'));
+  assert.ok(panel.closest('[data-launcher-transient-host]')?.parentElement===target,'room progress follows the fullscreen surface');
+  assert.equal(node('#transferTitle').textContent,'Program loading');
+  assert.equal(node('#transferLabel').textContent,'game.wasm');
+  assert.equal(node('#transferBar').style.width,'50%');
+  assert.equal(node('#transferSpeed').textContent,'512 KiB/s');
+  assert.equal(node('#transferAmount').textContent,'1.0 / 2.0 MiB');
+ };
+ assertProgressHost(env.document.body);
  await click('.room-workspace-fullscreen');
  assert.equal(f.fullscreen,node('#player'));
+ assertProgressHost(f.fullscreen);
  assert.equal(node('#player').getAttribute('aria-hidden'),'false','loading fullscreen keeps the player visible');
  await click('#fullscreenToggle');
  assert.equal(f.fullscreen,null,'a loading title can also exit fullscreen');
- assert.equal(node('#transfer').parentElement,node('#gameViewport'));
- assert.equal(node('#transferAmount').textContent,'1.0 / 2.0 MiB');
+ assertProgressHost(env.document.body);
 });
 
 test('th075 room opens the shared installer directly despite a saved legacy resource mode',async()=>{
