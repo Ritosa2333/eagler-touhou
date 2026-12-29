@@ -12,8 +12,10 @@ import {PRODUCT_GAMES,multiplayerInputTimingPolicy} from '../../../common/contra
 const game=process.env.ROOM_RUNTIME_GAME;
 const testStall=process.env.ROOM_RUNTIME_STALL==='1';
 const testSettlement=process.env.ROOM_RUNTIME_SETTLEMENT==='1';
-if(testSettlement)assert.equal(game,'th09','No settlement exercise for '+game);
-const settlementTest=testSettlement?await import('../../../tests/th09/web/browser/room-settlement.mjs'):null;
+if(testSettlement)assert(['th09','th10'].includes(game),'No settlement exercise for '+game);
+const settlementTest=!testSettlement?null:game==='th09'
+  ?await import('../../../tests/th09/web/browser/room-settlement.mjs')
+  :await import('../../../tests/th10/browser/room-settlement.mjs');
 let settlement;
 if(testStall)assert(['th08','th09','th10'].includes(game),'No stall exercise for '+game);
 assert(PRODUCT_GAMES[game]?.multiplayer?.spectator,'ROOM_RUNTIME_GAME must support multiplayer spectators');
@@ -68,7 +70,7 @@ const versusPlayback=()=>{const c=Module;return Array.from(c.HEAPU32.subarray(c.
 try{
   await wait(()=>/listening ws:\/\/127.0.0.1:(\d+)/.test(relayLog),'Relay startup');
   const port=/listening ws:\/\/127.0.0.1:(\d+)/.exec(relayLog)[1],room=game+'mp-1234';
-  const difficulty=game==='th10'?0:1;
+  const difficulty=game==='th10'&&!testSettlement?0:1;
   for(let actor=0;actor<3;actor++){
     const client=new WebSocket('ws://127.0.0.1:'+port+'/?'+new URLSearchParams({room,lobby:'retention_client_'+actor,member:'retention_member_'+actor,intent:actor?'join':'create',players:'2',difficulty:String(difficulty)}));clients.push(client);
     client.addEventListener('message',e=>{const message=JSON.parse(e.data);if(message.room)client.retentionRoom=message.room;});
@@ -152,7 +154,7 @@ try{
       await control('live');
       await page.waitForFunction(()=>{const p=events.findLast(e=>e.epoch===3&&e.spectatorPlayback)?.spectatorPlayback;return p?.following&&!p.paused&&!p.seeking;});
     }
-    if(settlementTest&&attempt===2)settlement=await settlementTest.checkSettlement(page,frames());
+    if(game==='th09'&&settlementTest&&attempt===2)settlement=await settlementTest.checkSettlement(page,frames());
     if(game==='th09'&&attempt===1){
       await viewer.evaluate(()=>__th09Runtime.netplay.close('Spectator connection interrupted'));
       await page.waitForFunction(()=>events.some(e=>e.epoch===3&&e.event==='room-menu'&&e.launchSerial===2));
@@ -165,7 +167,11 @@ try{
     assert(players.every((s,i)=>!s.failed&&s.frame>beforeIdle[i]),'players keep advancing while the spectator stays at the menu');cycles.push({attempt:attempt+1,players});
     await page.evaluate(()=>{events=events.filter(e=>e.epoch!==3);});
   }
-  if(game==='th10')await moveApart(false);
+  if(game==='th10'){
+    await moveApart(false);
+    // Let both players finish only after the spectator's idle-player checks.
+    if(settlementTest)settlement=await settlementTest.checkSettlement(page,frames());
+  }
   if(game==='th15'){
     // Disconnect starts an asynchronous save. Hold its IDBFS completion
     // while the launcher also asks the same player to return to the room.
@@ -204,7 +210,9 @@ try{
       await returning;
       if(premature)throw Error('TH15 returned before the disconnected player finished saving');
     });
-  }else await page.evaluate(async()=>Promise.all([0,1].map(async n=>{await rpc(n,'sync');await rpc(n,'return-room');})));
+  }else if(!settlement?.returnedToRoom){
+    await page.evaluate(async()=>Promise.all([0,1].map(async n=>{await rpc(n,'sync');await rpc(n,'return-room');})));
+  }
   await wait(()=>clients[0].retentionRoom?.phase==='lobby','both players return to the same room');
   await send(clients[2],{type:'leave-spectator'},m=>m.room&&!m.room.spectators.some(s=>s.clientId==='retention_client_2'));
   await send(clients[1],{type:'spectate'},m=>m.room?.spectators.some(s=>s.clientId==='retention_client_1'));

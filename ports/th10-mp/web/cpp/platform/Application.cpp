@@ -760,12 +760,19 @@ i32 Application::step(bool scheduled_tick,double callback_started){
     // subtraction in native double precision: the game's x87 single mode can
     // round a microsecond away after 32 seconds and accidentally skip a tick.
     if(scheduled_tick)clock.next_frame_time=time().to_double()-0.000001;
-    const i32 result=clock.step(loop);sync_views();
+    i32 result=clock.step(loop);sync_views();
 #ifdef TH_ENABLE_MULTIPLAYER_GAMEPLAY
     if(multiplayer_replay_scope&&value.screen==4&&(!world||!world->actors.session))multiplayer_finish_replay();
     if(!multiplayer_replay_scope&&value.screen==4&&(!world||!world->actors.session)&&
-       state.multiplayer_session.started&&startup&&startup->scores)
+       state.multiplayer_session.started&&startup&&startup->scores){
         startup->scores->end_multiplayer();
+        // A player owns the results and replay menus after the final input.
+        // Return control to the room only once that player has left for the
+        // title. Startup, Retry, replay playback and spectators stay local.
+        const auto& runtime=state.netplay_runtime;
+        if(!result&&runtime.NetworkEnabled()&&runtime.Retired()&&!runtime.ReadOnly())
+            result=1;
+    }
     // Retail attract replays use the single-seat format. This also applies
     // after a live match returns to its local title with its setup retained.
     state.inactive_frames=0;
