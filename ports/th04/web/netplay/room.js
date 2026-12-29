@@ -835,7 +835,7 @@ function armRollback(){
 async function confirmFrames(){
   const ownedEpoch=runEpoch;
   const before=performance.now();
-  const prefix=Math.min(queue.frame,queue.confirmed);
+  const prefix=Math.min(queue.frame,queue.confirmed,queue.core.settled);
   const outcome=runtime.confirmQueued?undefined:await runtime.confirm(prefix);
   if(stopped||ownedEpoch!==runEpoch)return;
   runtime.confirmQueued?.(prefix,()=>{if(!stopped&&ownedEpoch===runEpoch)finishGame();});
@@ -906,7 +906,7 @@ function nextInputs(source=queue,report=source===queue){
     if(report)waitDetail=`等待对端输入 · 预测领先 ${source.frame-source.confirmed}/${leadLimit} 步`;
     return null;
   }
-  const allowed=runtime.canPredict(),pair=source.peek(allowed);
+  const allowed=runtime.canPredict(),pair=source.peek(allowed,source!==queue);
   // Close before clearing the reason, so the recovered event keeps its lane.
   if(pair){if(report){endInputWait();waitDetail='';}return pair;}
   if(!report)return null;
