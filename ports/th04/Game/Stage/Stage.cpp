@@ -376,8 +376,13 @@ void CStage::Initialize()
 		m_nCurLife=m_nLifeOnContinue=Challenge()?3:initialSpares+1;
 		m_nCurBomb=m_nBombOnMiss=Challenge()?0:initialBombs;
 	}
+	const bool carryCounters = carry.valid && original::StageRulesEnabled();
 	for (int i=0; i<m_playerCount; ++i) {
 		InitChara(i);
+		if (carryCounters) {
+			m_seats[i].shots->m_burstIndex = i ? g.coopStock[i].burstIndex : carry.burstIndex;
+			Player(i)->m_bombTimer = i ? g.coopStock[i].bombFrame : carry.bombFrame;
+		}
 		if (i) {
 			Lives(i)=m_nCurLife;
 			Bombs(i)=m_nCurBomb;
@@ -395,8 +400,6 @@ void CStage::Initialize()
 				Player(i)->m_originalLastDirection=stock.lastDirection;
 				m_seats[i].shots->m_originalHitCounter=stock.hitCounter;
 				m_seats[i].shots->m_tailUsed=stock.tailUsed;
-				m_seats[i].shots->m_burstIndex=stock.burstIndex;
-				Player(i)->m_bombTimer=stock.bombFrame;
 			}
 			if (!Alive(i)) AwardLife(i);
 		}
@@ -409,7 +412,6 @@ void CStage::Initialize()
 	if (carry.valid) {
 		m_pCharaBullet->m_originalHitCounter = static_cast<unsigned char>(carry.shotHitCounter);
 		m_pCharaBullet->m_tailUsed = carry.ShotTailUsed();
-		m_pCharaBullet->m_burstIndex = carry.burstIndex;
 		// MAIN.EXE keeps word_2598C and _score_delta_frame between stages.
 		m_pChara->m_originalLastDirection = carry.LastDirection();
 		m_drawScoreDelta = carry.scoreStep;
@@ -422,7 +424,7 @@ void CStage::Initialize()
 		m_pCharaBullet->m_tailUsed = g.m_pendingCarry.ShotTailUsed();
 	}
 	m_pEnemyBullet = new CEnemyBullet(this);
-	if (g.m_pendingStage == g.m_playStage) m_pEnemyBullet->SetSpecialTurnsMax(g.m_pendingBulletSpecial);
+	if (carryCounters && g.m_pendingStage == g.m_playStage) m_pEnemyBullet->SetSpecialTurnsMax(g.m_pendingBulletSpecial);
 	g.m_pendingStage = -1;
 	if (carry.valid) m_pEnemyBullet->SetTemplateAngle(carry.bulletTemplateAngle);
 	m_pGatherEffect = new CGatherEffect(this);
@@ -463,8 +465,6 @@ void CStage::Initialize()
  GetPhaseTimeout();
  CGame::GVar().OnStageEnter();
  TickBossBar();
- // Native bomb_frame starts at zero and persists after the bomb ends.
- m_pChara->m_bombTimer=carry.valid ? carry.bombFrame : 0;
  if(!original::TraceReplayActive())DumpTrace(true);
 }
 
@@ -1254,7 +1254,7 @@ int CStage::StepFrame(unsigned short liveInput)
 	if (m_bContinueScr)
 	{
 		StepContinue(liveInput);
-		if (!m_bContinueScr && !m_bQuit) original::CompleteFrame();
+		if (!m_bContinueScr && !m_bQuit && original::StageRulesEnabled()) original::CompleteFrame();
 		return 0;
 	}
 
@@ -1341,6 +1341,7 @@ int CStage::StepFrame(unsigned short liveInput)
 	// ReC98 th04_main.asm:361-364,871-879: total_std_frames counts every frame before boss
 	// dialogue starts (including an odd frame when scroll speed already reached 0).
 	original::Frame(!m_bInBossBattle,m_curScore);
+	if (!original::StageRulesEnabled()) original::CompleteFrame();
 	m_curFrame++;
 
 	CheckMidBoss();
@@ -1746,7 +1747,7 @@ int CStage::FinishFrame()
 	// ReC98 th04_main.asm:403-432: defer snd_se_update until PostPresent (after Draw + swap).
 	m_sePendingPostPresent=true;
 	// MAIN:418 comes after player_update and boss_update, which can exit to MAINE.
-	if (!m_bContinueScr && !(m_bQuit && ExitsToMaine())) original::CompleteFrame();
+	if (!m_bContinueScr && !(m_bQuit && ExitsToMaine()) && original::StageRulesEnabled()) original::CompleteFrame();
 	// TH04 main:434-476 tests the incremented frame before score extends.
 	int performanceLives=m_nCurLife;
 	if (m_playerCount>1) {

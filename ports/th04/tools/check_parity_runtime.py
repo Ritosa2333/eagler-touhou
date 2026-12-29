@@ -96,7 +96,7 @@ def main():
             data += struct.pack('<7i', *([value] * 7))
         data += struct.pack('<7I', *([318] * 7)) + struct.pack('<i', 3996)
         data += struct.pack('<3996H', *(rec[i] | (64 if rec[4000+i] else 0) for i in range(3996)))
-        data += b'TSH5' + struct.pack('<I', 4) + bytes(7) + b'TST4' + struct.pack('<2I', 1, shot)
+        data += b'TSH5' + struct.pack('<I', 5) + bytes(7) + b'TST4' + struct.pack('<2I', 1, shot)
         replay = out / f'demo{n}_as_TST4.rpy'
         replay.write_bytes(data)
         played = run(f'demo{n}_TST4', ['--replay-file', replay, '--replay-stage', stage], 4200)

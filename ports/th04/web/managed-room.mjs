@@ -6,7 +6,7 @@ import {createPc98SpectatorPublisher} from './pc98-spectator-publisher.mjs';
 import {createLocalSpectator} from './pc98-local-spectator.mjs';
 import {createPc98SpectatorChannel} from './pc98-spectator-channel.mjs';
 
-const roles=['host','guest','guest2'],tickMs=1000/56;
+const roles=['host','guest','guest2'],tickMs=1000/56,roomVersion=4;
 const keys=[38,40,37,39,88,90,160,27,13,162];
 // Keep the full PC-98 touch word intact. The upper five bits carry input age.
 const ageUnit=MAX_INPUT+1;
@@ -58,19 +58,22 @@ function rulesFor(o){
 }
 export function validateHeader(h){
     const r=h.rules;
-    if(h.game!=='04'||h.version!==3||h.tickMs!==tickMs||!h.spectatorInputOnly||![2,3].includes(h.players)||
+    if(h.game!=='04'||(h.version!==3&&h.version!==roomVersion)||h.tickMs!==tickMs||!h.spectatorInputOnly||![2,3].includes(h.players)||
        !Array.isArray(r)||r.length!==9||r[0]!==h.players||r.some((v,i)=>!Number.isInteger(v)||v<0||v>[3,4,5,2,2,0xffffffff,3,3,3][i]))
         throw Error('TH04 房间规则无效');
+}
+export function playbackRules({rules,version}){
+    return [...rules,version];
 }
 export function validateRow(row,h){
     if(!Array.isArray(row)||row.length!==3||row.some((v,i)=>!validInput(v)||(i>=h.players&&v)))throw Error('TH04 输入无效');
 }
 export function start(m,rules,seat){
-    const [count,difficulty,spares,bombs,challenge,seed,...styles]=rules;
+    const [count,difficulty,spares,bombs,challenge,seed,one,two,three,version=roomVersion]=rules;
     m._th04_local_players(count);
     m._th04_view(seat,0);
     m._th04_coop_rules(spares,bombs,challenge);
-    if(!m._th04_launch_room(difficulty,seed,...styles))throw Error('TH04 开局失败');
+    if(!m._th04_launch_room(difficulty,seed,one,two,three,+(version===3)))throw Error('TH04 开局失败');
 }
 export function predictedWorld(m,count,seat){
     const remotes=Array.from({length:count},(_,i)=>({i,x:-1,y:-1,image:0})).filter(p=>p.i!==seat);
@@ -118,12 +121,12 @@ export function predictedWorld(m,count,seat){
 }
 export async function joinRoom({m,options,input,emit,fail,exit,saveReplay}){
     const rules=rulesFor(options),count=rules[0],seat=options.netplayPlayer;
-    const header={game:'04',players:count,version:3,spectatorInputOnly:true,tickMs,rules};
+    const header={game:'04',players:count,version:roomVersion,spectatorInputOnly:true,tickMs,rules};
     validateHeader(header);
     start(m,rules,seat);
     const limit=options.netplayAdonisMode===0?options.netplayPredictionLimit:0;
     if(!Number.isInteger(limit)||limit<0||limit>6)throw Error('无效的回滚帧数');
-    const delay=limit?0:3,clock=new ConfirmedRoomClock(tickMs),rows=[];
+    const delay=limit?0:3,clock=new ConfirmedRoomClock(tickMs,{adaptive:!limit}),rows=[];
     const rollback=limit?{limit,core:new Pc98RollbackCore(await loadRollbackCore(),{
         players:count,slot:seat,limit,held:0x6f,directions:15,directionFrames:2
     })}:null;
@@ -186,7 +189,7 @@ export async function joinRoom({m,options,input,emit,fail,exit,saveReplay}){
         death:roles.slice(0,count).map((_,i)=>m._th04_local_state(i,5)),
         lives:roles.slice(0,count).map((_,i)=>m._th04_local_state(i,6)),
         stageFrame:m._th04_local_state(0,12),bombs:roles.slice(0,count).map((_,i)=>m._th04_local_state(i,3))});
-    let displayed=0,previousRefresh,poll;
+    let displayedFrame=0,displayedCorrections=0,previousRefresh,poll;
     function advance(){
         if(!peer.ready||ended)return;
         clock.frame(performance.now(),peer);
@@ -217,11 +220,12 @@ export async function joinRoom({m,options,input,emit,fail,exit,saveReplay}){
             advance();
             if(ended)return peer.frame;
             const smooth=refreshMs<tickMs*.75;
-            if(displayed!==peer.frame){
+            if(displayedFrame!==peer.frame||displayedCorrections!==peer.corrections){
                 world.draw(smooth?clock.stepDue/tickMs:1);
                 m._th05_present();
-                displayed=peer.frame;
-            }else if(smooth&&displayed&&m._th05_motion(clock.stepDue/tickMs,1))m._th05_present();
+                displayedFrame=peer.frame;
+                displayedCorrections=peer.corrections;
+            }else if(smooth&&displayedFrame&&m._th05_motion(clock.stepDue/tickMs,1))m._th05_present();
             Object.assign(globalThis,{__eaglerNetplayLanActive:true,__eaglerNetplayLanFrame:peer.frame,
                 __eaglerNetplayLanConfirmed:peer.confirmedFrame,__eaglerNetplayInputDelayFrames:inputDelay()});
             return peer.frame;
@@ -243,7 +247,7 @@ export function watchRoom({m,options,canvas,emit,fail}){
             return channel;
         },
         async createReplica(header,{onFrame}){
-            start(m,header.rules,-1);
+            start(m,playbackRules(header),-1);
             let frame=0;
             return {get frame(){return frame;},advance(row){
                 roomTick(m,row);

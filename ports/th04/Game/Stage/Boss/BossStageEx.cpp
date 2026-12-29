@@ -355,7 +355,7 @@ void CBossStageEx::MugetsuPattern()
 			bt.bulletMoveType=Turn;
 			bt.shootType=Single;
 			// MAIN:17864 sets the shared limit before the first odd-frame volley.
-			m_pStage->m_pEnemyBullet->SetSpecialTurnsMax(1);
+			if (original::StageRulesEnabled()) m_pStage->m_pEnemyBullet->SetSpecialTurnsMax(1);
 			bt.specialMoveVar=1;
 		} else if (state==2 && (sf&1)) {
 			m_tplSpawn=SpawnBullet16;

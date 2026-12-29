@@ -37,6 +37,7 @@ struct CStage::CoopHistory {
         StageState stage;
         ScrollState scroll;
         original::RunStats stats=original::Stats();
+        unsigned tramVSync=original::TramVSync();
         original::DemoState rng=original::Demo();
         unsigned char explodeAngle=CGame::GVar().m_midbossExplodeAngle;
         std::array<unsigned char,48> palette;
@@ -78,6 +79,7 @@ struct CStage::CoopHistory {
             static_cast<StageState&>(s)=stage;
             static_cast<ScrollState&>(*s.m_pBackground)=scroll;
             original::Stats()=stats;
+            original::TramVSync()=tramVSync;
             original::Demo()=rng;
             CGame::GVar().m_midbossExplodeAngle=explodeAngle;
             auto& res=*s.m_pStageRes;

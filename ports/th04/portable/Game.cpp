@@ -423,7 +423,7 @@ extern "C" int th04_current_stage_frame(){
 }
 extern "C" int th04_trace_frame_count(){return int(th5w::original::Trace().inputs.size());}
 extern "C" int th04_trace_complete(){return game&&game->m_curSchemeID==4&&static_cast<th5w::CStage*>(game->m_pCurScheme)->GetCurFrameCount()+1>=th04_trace_frame_count();}
-extern "C" EMSCRIPTEN_KEEPALIVE int th04_launch_room(int difficulty,unsigned seed,int one,int two,int three){
+extern "C" EMSCRIPTEN_KEEPALIVE int th04_launch_room(int difficulty,unsigned seed,int one,int two,int three,int legacyCombat){
  return Guard([&]{
   using namespace th5w;
   delete game->m_pCurScheme;game->m_pCurScheme=nullptr;
@@ -435,6 +435,7 @@ extern "C" EMSCRIPTEN_KEEPALIVE int th04_launch_room(int difficulty,unsigned see
   g.coopStyle[1]=two;g.coopStyle[2]=three;
   g.m_titleRandSeed=seed;
   g.OnBeginGame();
+  if(legacyCombat)g.m_replay.m_combatRevision=original::OriginalBombAndRage;
   g.m_randomSeed[g.m_playStage]=seed;
   game->m_fpsLimit=56;
   auto* next=new CStage;

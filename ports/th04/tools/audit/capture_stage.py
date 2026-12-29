@@ -46,7 +46,7 @@ def replay(path, stage):
     while pos<len(b):
         tag,version=struct.unpack_from('<4sI',b,pos)
         pos+=8
-        if tag==b'TSH5' and 1<=version<=4:
+        if tag==b'TSH5' and 1<=version<=5:
             if version>=3:
                 pos+=7
         elif tag in (b'TST4',b'TSP5') and version==1:

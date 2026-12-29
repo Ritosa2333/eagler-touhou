@@ -601,6 +601,7 @@ void CGlobalVariableAndStatistics::OnBeginGame()
 	else
 	{
 		if(!m_bPracticeMode)m_practiceConfig=practice::Config();
+		m_replay.CloseStage();
 		m_replay.Reset();
   m_replay.m_turboMode=m_runTurboMode;
 		// ReC98 th04/op/m_main.cpp:631-662, start.cpp:9-42, th04_main.asm:299-302:
