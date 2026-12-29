@@ -60,7 +60,7 @@ before(async () => {
   work = await mkdtemp(resolve(process.env.EAGLER_TEST_OUTPUT_DIR || project, '.cache/react-main-browser-session-'));
   const outfile = resolve(work, 'actual-browser-entry.mjs');
   await build({absWorkingDir: project, stdin: {resolveDir: project, loader: 'ts', contents: `
-    export {readLocalSaveFiles} from './app/services/local-save-storage.ts';
+    export {readLocalSaveFiles,readLocalManagedFiles} from './app/services/local-save-storage.ts';
     export {CloudSaves} from './app/components/launcher/CloudSaves.tsx';
     export {BrowserLauncher} from './app/BrowserLauncher.tsx';
     export {GameInstallShortcut} from './app/components/launcher/GameInstallProgress.tsx';
@@ -1696,6 +1696,11 @@ for (const choice of ['retry', 'japanese', 'cancel', 'skip']) test('actual Brows
   const fixture = th10SaveFixture();
   const requests = [], previews = [];
   const product = {id:'th10', game:'th10', multiplayer:false, files:['scoreth10.dat','th10.cfg'], requiredFiles:['scoreth10.dat'], revision:1};
+  const localNames = [...product.files];
+  if (choice === 'retry') {
+    product.files.splice(1, 0, 'scoreth10c.dat');
+    product.requiredFiles.push('scoreth10c.dat');
+  }
   const saved = {product:'th10', revision:1, uploadedAt:'2026-11-05T00:00:00.000Z',
     files:[{name:'scoreth10.dat', bytes:3, sha256:createHash('sha256').update(Uint8Array.of(7,8,9)).digest('hex')}],
     statistics:{game:'th10', parserVersion:1, format:'test', complete:true, playtimeSeconds:null,
@@ -1709,7 +1714,7 @@ for (const choice of ['retry', 'japanese', 'cancel', 'skip']) test('actual Brows
     }
     throw Error('Unexpected cloud request ' + path);
   });
-  const originals = {'jp/scoreth10.dat':[1,2,3], 'chs/scoreth10.dat':[4,5,6], 'jp/th10.cfg':[1], 'chs/th10.cfg':[2]};
+  const originals = {'jp/scoreth10.dat':[1,2,3], 'chs/scoreth10.dat':[4,5,6], 'chs/scoreth10c.dat':[9,9,9], 'jp/th10.cfg':[1], 'chs/th10.cfg':[2]};
   globalThis.FormData = NativeFormData;
   try {
     const f = await mountBrowser({initial:'/en.html?game=th10', ...fixture.options}), session = api.getTestSession();
@@ -1737,7 +1742,8 @@ for (const choice of ['retry', 'japanese', 'cancel', 'skip']) test('actual Brows
       await click('.decision-comparison button');
       await until(() => previews.length === 2, 'send only the authorized preview');
       const root = japanese ? 'jp' : 'chs';
-      assert.deepEqual(previews, product.files.map(name => [name, originals[root + '/' + name]]));
+      assert.deepEqual(previews, [[choice === 'retry' ? 'scoreth10c.dat' : 'scoreth10.dat', originals[root + '/scoreth10.dat']],
+        ['th10.cfg', originals[root + '/th10.cfg']]]);
       await click('#decisionCancel');
       await until(() => session.getRuntime().getSnapshot().launched, 'start the selected local game');
       assert.equal(preference(), japanese ? 'ja' : 'lang_zh-hans');
@@ -1747,10 +1753,12 @@ for (const choice of ['retry', 'japanese', 'cancel', 'skip']) test('actual Brows
     }
     assert.equal(commands().some(cmd => ['write','remove'].includes(cmd)), false);
     for (const [language, root] of [['ja','jp'], ['lang_zh-hans','chs']]) {
-      const files = await api.readLocalSaveFiles('th10', product.files, language, env.window.indexedDB);
+      const files = await api.readLocalSaveFiles('th10', localNames, language, env.window.indexedDB);
       assert.deepEqual(await Promise.all(files.map(async file => [file.name, [...new Uint8Array(await file.arrayBuffer())]])),
-        product.files.map(name => [name, originals[root + '/' + name]]));
+        localNames.map(name => [name, originals[root + '/' + name]]));
     }
+    const [legacy] = await api.readLocalManagedFiles('th10', 'lang_zh-hans', env.window.indexedDB, 'scoreth10c.dat');
+    assert.deepEqual([...legacy.bytes], originals['chs/scoreth10c.dat']);
   } finally {globalThis.FormData = env.window.FormData;}
 });
 
@@ -1773,7 +1781,7 @@ for (const next of ['lang_zh-hans', 'ja']) test('actual BrowserLauncher: TH10 ro
   assert.deepEqual(f.outbound.filter(m => m.command === 'configure').map(m => m.language), [next]);
 });
 
-test('actual BrowserLauncher: changing TH10 language discards the old read and selects the matching score alias', async () => {
+test('actual BrowserLauncher: changing TH10 language discards the old read and exports the score opened by the game', async () => {
   const host = developmentAcquisitionHost(['th10']);
   const language = {id:'lang_zh-hans',title:'简体中文',pack:{url:'lang/zh.zip',bytes:3,sha256:'c'.repeat(64),runtimeVersion:'fixture',files:1}};
   host.games.th10.languages.push(language);
@@ -1791,8 +1799,8 @@ test('actual BrowserLauncher: changing TH10 language discards the old read and s
   assert.equal(f.downloads.length,0);
   await click('[data-action="export-save"]');
   await until(()=>f.downloads.length===1,'current language score downloaded');
-  assert.equal(f.downloads[0].name,'scoreth10c.dat');
-  assert.deepEqual([...new Uint8Array(await resolveObjectURL(f.downloads[0].url).arrayBuffer())],[3]);
+  assert.equal(f.downloads[0].name,'scoreth10.dat');
+  assert.deepEqual([...new Uint8Array(await resolveObjectURL(f.downloads[0].url).arrayBuffer())],[2]);
 });
 
 test('actual BrowserLauncher: a missing normal score cannot fall back to the multiplayer database', async () => {

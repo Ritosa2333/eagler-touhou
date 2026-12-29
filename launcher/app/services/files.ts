@@ -139,11 +139,9 @@ export function createFileActions(options: FileActionsOptions) {
     feedback.toast(t('file.exportPreparing', {kind: label}));
     try {
       if (kind === 'save' && !supportsSaveArchive(game)) {
-        const files = await source.read(game === 'th10' ? isTh10Score : score);
+        const files = await source.read(score);
         source.assertCurrent();
-        const selected = game === 'th10'
-          ? files.find(file => file.path === th10ScoreName(source.language)) ?? files.find(file => isTh10Score(file.path))
-          : files.find(file => file.path === score);
+        const selected = files.find(file => file.path === score);
         if (!selected) throw missing();
         if (!selected.bytes || selected.bytes.length > maxStoredFileBytes) throw Error(t('runtime.invalidFileContent'));
         options.download(selected.path, copyBuffer(selected.bytes), 'application/octet-stream');
