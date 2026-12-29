@@ -722,7 +722,13 @@ void main() {
               .writeAsString('local sample for $language');
         }
 
-        return (await seed(cloudLanguage), await seed(otherLanguage));
+        final matching = await seed(cloudLanguage);
+        if (cloudLanguage == 'lang_zh-hans') {
+          await File.fromUri(
+            matching.parent.uri.resolve('scoreth10c.dat'),
+          ).writeAsString('legacy progress');
+        }
+        return (matching, await seed(otherLanguage));
       }))!;
       final boundary = GlobalKey();
       await tester.pumpWidget(
@@ -822,6 +828,12 @@ void main() {
       );
       expect(api.downloads, [1, 1]);
       expect(await tester.runAsync(matchingFile.readAsBytes), bytes);
+      if (cloudLanguage == 'lang_zh-hans') {
+        final legacy = File.fromUri(
+          matchingFile.parent.uri.resolve('scoreth10c.dat'),
+        );
+        expect(await tester.runAsync(legacy.readAsString), 'legacy progress');
+      }
       expect(
         await tester.runAsync(otherFile.readAsString),
         'local sample for $otherLanguage',
