@@ -2,9 +2,20 @@
 
 #include <SDL3/SDL_events.h>
 #include <SDL3/SDL_log.h>
+#ifdef __ANDROID__
+#include <SDL3/SDL_system.h>
+#endif
 #include <atomic>
 
 namespace eagler::presentation {
+
+#ifdef __ANDROID__
+// Call only after play has stopped. GameActivity keeps the original Back
+// deadline for a stalled launch and limits even a slow shutdown to one extension.
+inline void NotifyAndroidGameClosing() {
+    SDL_SendAndroidMessage(0x8001, 0); // GameActivity.COMMAND_GAME_CLOSING
+}
+#endif
 
 // SDL can deliver lifecycle events outside the game thread. The watch only
 // records them. The game thread applies device and simulation changes in Pump.

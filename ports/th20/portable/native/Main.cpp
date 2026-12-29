@@ -167,7 +167,7 @@ int run(w2c_env& host) {
     const auto result = play(host);
 #ifdef __ANDROID__
     // The controller and save manager both commit progress during shutdown.
-    SDL_SendAndroidMessage(0x8001, 0); // GameActivity.COMMAND_GAME_CLOSING
+    presentation::NotifyAndroidGameClosing();
 #endif
     w2c_th20_sdl_loop_stop(game);
     w2c_th20_application_save(game, 1);
