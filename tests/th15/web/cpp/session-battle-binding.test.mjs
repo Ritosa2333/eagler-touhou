@@ -1,4 +1,4 @@
-import test from 'node:test';import assert from 'node:assert/strict';import {readFileSync} from 'node:fs';import {resolve} from 'node:path';import {core,oracle,memory,string,report,root} from './helpers.mjs';import {bits,ins,resource} from './ecl-fixtures.mjs';
+import test from 'node:test';import assert from 'node:assert/strict';import {readFileSync} from 'node:fs';import {resolve} from 'node:path';import {core,oracle,memory,string,report,root} from './helpers.mjs';import {bits,ins,resource} from '../../../gameplay/ecl-fixtures.mjs';
 test('TH15 battle shares real session progress, chapter requests and same-frame ECL clocks',async()=>{
  const c=await core(),m=await oracle(),enemy=m.allocate(0x5780),manager=m.allocate(0x200),scene=m.allocate(0x100),player=m.allocate(0x800);let checks=0,frames=0;
  try{m.view(enemy,0x5780).fill(0);m.view(manager,0x200).fill(0);m.view(scene,0x100).fill(0);m.view(player,0x800).fill(0);m.u32(0x4e9a80,manager);m.u32(0x4e9a94,scene);m.u32(0x4e9bb8,player);

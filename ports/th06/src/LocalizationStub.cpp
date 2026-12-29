@@ -28,10 +28,6 @@ const char *Localization::AsciiStringById(const char *, const char *fallback) { 
 const char *Localization::StringById(const char *, const char *fallback) { return fallback; }
 const char *Localization::FormatStringById(const char *, const char *fallback) { return fallback; }
 const char *Localization::LogString(const char *fallback) { return fallback; }
-#if defined(TH_DEV_TOOLS) && defined(TH_ENABLE_THCRAP)
-bool Localization::DebugAsciiTableSelfTest() { return false; }
-bool Localization::DebugStringTableSelfTest() { return false; }
-#endif
 bool Localization::Active() { return false; }
 const char *Localization::FontFile() { return nullptr; }
 const char *Localization::FontName() { return nullptr; }

@@ -63,14 +63,6 @@ export class NativeSimulation{
         handled=true;
       }
     }else if(phase===2&&this.resultFrames>=24&&(edge&(4|64))){e.th_continue();handled=true;}
-    if(this.settings.qa&&!menu){
-      if(edge&16384)e.th_debug_invincible(!g(43));
-      for(let p=0;p<inputs.length;p++)if(edge&[512,1024,8192][p])e.th_debug_hit(p,1);
-      if(edge&2048){
-        if(g(60)>=0)e.th_stage_command(20,0,g(61),0,0,0);
-        else e.th_stage_command(15,0,0,0,0,0);
-      }
-    }
     if(!handled)e.th_step(...[0,1,2].map(i=>((inputs[i]||0)&15|((inputs[i]||0)&4096?16:0)|((inputs[i]||0)&0xffff8000))>>>0));
     if(!menu&&phase===2&&g(0)===2)this.resultFrames++;
     this.previous=inputs.slice();this.frame++;

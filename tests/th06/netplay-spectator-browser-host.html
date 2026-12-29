@@ -81,9 +81,11 @@
           for (const resource of resources) URL.revokeObjectURL(resource.url);
         }
       }
+      const scenario = globalThis.spectatorScenario || {};
+      scenario.observeMusic?.(iframe.contentWindow);
       await send("configure", {
-        music: "none",
-        resources: [],
+        music: scenario.music || "none",
+        resources: scenario.resources || [],
         sharedResources: [{ url: "/assets/msgothic.ttc", path: "/msgothic.ttc" }],
         thpracCatalog: [],
         options: {
@@ -102,8 +104,8 @@
             { character: 1, shot: 1 },
             { character: 0, shot: 1 },
           ].slice(0, playerCount),
-          netplayPhysicalInput: false,
-          netplayScriptedInput: true,
+          netplayPhysicalInput: !!scenario.physical,
+          netplayScriptedInput: !scenario.physical,
           netplayRollbackAudit: true,
           netplayReplayFixtureStart: params.get("replayFixture") === "1",
           netplayStageTransition: stageTransition,

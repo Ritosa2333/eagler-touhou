@@ -1,3 +1,4 @@
+#include "audio/offline.hpp"
 #include "harness/test_framework.hpp"
 #include "game/SoundEffects.hpp"
 #include "sdl/AudioDevice.hpp"
@@ -16,7 +17,7 @@ const void* started_voice() {
 }
 TEST(immediate_output_preserves_frame_coalescing_pan_attenuation_and_does_not_double_mix) {
     sdl::AudioDevice audio;
-    CHECK(audio.initialize_effects_for_test("artifacts/reference/raw"));
+    CHECK(th13test::load_effects(audio, "artifacts/reference/raw"));
     CHECK_EQ(output::voices.size(), size_t(71));
     CHECK(audio.enqueue(30, -192.f));
     CHECK(audio.enqueue(30, 0.f));
@@ -57,7 +58,7 @@ TEST(immediate_output_preserves_frame_coalescing_pan_attenuation_and_does_not_do
 }
 TEST(immediate_output_reuploads_after_context_replacement_and_reports_output_failures) {
     sdl::AudioDevice audio;
-    CHECK(audio.initialize_effects_for_test("artifacts/reference/raw"));
+    CHECK(th13test::load_effects(audio, "artifacts/reference/raw"));
     output::voices.clear();
     CHECK(audio.enqueue(30));
     audio.update();
@@ -81,7 +82,7 @@ TEST(immediate_output_reuploads_after_context_replacement_and_reports_output_fai
     audio.close();
     CHECK(output::voices.empty());
     output::reject_upload = true;
-    CHECK(!audio.initialize_effects_for_test("artifacts/reference/raw"));
+    CHECK(!th13test::load_effects(audio, "artifacts/reference/raw"));
     CHECK(!audio.error.empty());
     CHECK(!audio.statistics().ready);
     output::reject_upload = false;

@@ -1,7 +1,6 @@
 #include "SpellDrawing.hpp"
 #include "Presentation.hpp"
 #include "PresentationVisual.hpp"
-#include "PresentationAudit.hpp"
 #include "GameMath.hpp"
 #include "PracticeHistoryDigits.hpp"
 #include <cmath>
@@ -40,15 +39,15 @@ bool SpellDrawing::digit(i32 value,AnmVm& vm){
     // number cannot masquerade as a moving sprite between logical frames.
     const i32 px=Scalar::truncate(vm.pos.x),py=Scalar::truncate(vm.pos.y);
     const u32 part=0x80000000u|(u32(px)&0x3ffu)|((u32(py)&0x3ffu)<<10);
-    TH08_AUDIT_SCOPE(Spell,&state.spell_vms[12],state.spell_vms[12].currentTimeInScript.current,part);
+
     renderer.draw_no_rotation(vm);return true;
 }
 bool SpellDrawing::draw(){
     auto& v=state.spell_vms;auto& r=renderer;
     std::array<AnmVm,14> presented{};if(presentation::render_only)for(u32 i=0;i<presented.size();++i)presented[i]=presentation_vm(i);
     const auto vm=[&](u32 i)->AnmVm&{return presentation::render_only?presented[i]:v[i];};
-    const auto no_rotation=[&](u32 i){TH08_AUDIT_SCOPE(Spell,&v[i],v[i].currentTimeInScript.current,i);r.draw_no_rotation(vm(i));};
-    const auto draw_2d=[&](u32 i){TH08_AUDIT_SCOPE(Spell,&v[i],v[i].currentTimeInScript.current,i);r.draw_2d(vm(i));};
+    const auto no_rotation=[&](u32 i){r.draw_no_rotation(vm(i));};
+    const auto draw_2d=[&](u32 i){r.draw_2d(vm(i));};
     if(vm(0).visible){no_rotation(0);no_rotation(2);draw_2d(4);}
     if(vm(1).visible){
         const Vec3 saved=vm(1).pos;vm(1).pos={add(vm(1).pos.x,vm(1).pos2.x),add(vm(1).pos.y,vm(1).pos2.y),add(vm(1).pos.z,vm(1).pos2.z)};

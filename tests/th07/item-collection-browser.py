@@ -31,8 +31,7 @@ font = args.font.resolve()
 assert font.is_file()
 if args.archive and not args.archive.is_file():
     parser.error('--archive requires a local th07.dat')
-host = (TESTS / 'netplay-spectator-browser-host.html').read_text().replace(
-    '{ character: 1, shot: 1 }', '{ character: 0, shot: 1 }')
+host = (TESTS / 'netplay-spectator-browser-host.html').read_text(encoding='utf-8')
 
 class Handler(SimpleHTTPRequestHandler):
     def log_message(self, *args):
@@ -84,6 +83,9 @@ try:
                         query = {'runtimeBuild': 'runtime', 'managedData': int(bool(args.archive)), 'player': seat, 'players': count,
                                  'relay': args.relay + '/?room=' + room + '&run=1&member=member_p' +
                                           str(seat + 1) + '_00000' + str(seat + 1)}
+                        page.add_init_script('globalThis.spectatorScenario = {loadouts: ' +
+                                             json.dumps([{'character': 0, 'shot': 0}] +
+                                                        [{'character': 0, 'shot': 1}] * (count - 1)) + '};')
                         page.goto(base + '/host.html?' + urlencode(query), wait_until='domcontentloaded')
                     page = pages[0]
                     page.wait_for_function("""() => {

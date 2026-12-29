@@ -17,7 +17,6 @@ namespace th5w{
 
 class CTitleScreen : public CScheme
 {
-friend struct PracticeTests;
  int m_idleFrames;
 protected:
 	int m_curFrame;

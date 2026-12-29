@@ -1,4 +1,4 @@
-#include "test_paths.hpp"
+#include "harness/test_paths.hpp"
 #include "movement_fixture.hpp"
 #include "ecl/ecl_test_fixtures.hpp"
 #include "game/StageBattle.hpp"
@@ -1018,51 +1018,4 @@ TEST(graze_owner_generation) {
     const i32 graze_before = dual.progress.graze;
     battle.sim.bullet_player_collision(bullet);
     CHECK_EQ(dual.progress.graze, graze_before);
-}
-
-TEST(gift_not_broadcast) {
-    {
-        u8 state = 0;
-        bool granted = false;
-        for (int tap = 0; tap < 5; ++tap)
-            granted = eagler::cooperative::AdvanceLifeTransfer(state, true, true);
-        CHECK(granted);
-        CHECK_EQ(unsigned(state), 0u);
-        u8 state2 = 0;
-        for (int tap = 0; tap < 4; ++tap)
-            (void)eagler::cooperative::AdvanceLifeTransfer(state2, true, true);
-        for (int frame = 0; frame < 25; ++frame)
-            (void)eagler::cooperative::AdvanceLifeTransfer(state2, false, true);
-        const bool late = eagler::cooperative::AdvanceLifeTransfer(state2, true, true);
-        CHECK(!late);
-        CHECK_EQ(eagler::cooperative::TapCount(unsigned(state2)), 1u);
-    }
-    {
-        const bool eligible[3] = {true, true, true};
-        const bool needs[3] = {false, true, false};
-        const float distance[3] = {10.0f, 50.0f, 20.0f};
-        const int recipient = eagler::cooperative::NearestPowerRecipient(
-            2, [&](unsigned s) { return eligible[s]; },
-            [&](unsigned s) { return needs[s]; },
-            [&](unsigned s) { return distance[s]; });
-        CHECK_EQ(recipient, 1);
-    }
-    {
-        Fixture dual;
-        CHECK(dual.init());
-        dual.enable(2, {0, 0, 0});
-        auto& manager = dual.battle.item_manager;
-        auto& hud0 = dual.battle.seat_huds[0];
-        auto& hud1 = dual.battle.seat_huds[1];
-        hud0.extra_lives = 3;
-        hud1.extra_lives = 0;
-        hud0.extra_lives -= 1;
-        hud1.extra_lives += 1;
-        size_t collected = 0;
-        for (const auto& event : manager.events())
-            if (event.kind == ItemEvent::Kind::Collected) ++collected;
-        CHECK_EQ(collected, 0u);
-        CHECK_EQ(hud0.extra_lives, 2);
-        CHECK_EQ(hud1.extra_lives, 1);
-    }
 }

@@ -61,28 +61,42 @@ def native_cases(game):
         replay.extend(["src/Gui.cpp", "src/ZunTimer.cpp", "src/Chain.cpp",
                        "src/LocalizationStub.cpp", "src/PracticeRuntimeStub.cpp"])
         local = {
+            "homing-target": [*MULTIPLAYER, "-flto", ROOT / "tests/gameplay/th06/homing-target.cpp", "src/Chain.cpp", "src/ZunTimer.cpp"],
             "gameplay-session": [tests / "gameplay-session-test.cpp", "src/multiplayer/GameplaySession.cpp"],
             "multiplayer-resources": [*MULTIPLAYER, tests / "multiplayer-resources-test.cpp", "src/MultiplayerResources.cpp"],
         }
     else:
         replay.append("src/pbg4/Lzss.cpp")
         local = {"lzss": [tests / "lzss-test.cpp", "src/pbg4/Lzss.cpp"]}
+    practice = ROOT / "tests/practice"
+    portable = ["-Iportable/include", "-Iportable/generated"]
+    if game == "th06":
+        for name in ("random", "sections", "save", "tools", "wall"):
+            units = [*portable, practice / game / f"check-purple-{name}.cpp"]
+            if name == "sections":
+                units.extend(["portable/src/session.cpp", "portable/src/ecl_patch.cpp"])
+            local["purple-" + name] = units
     return {
         **local,
+        "touch-ownership": ["-flto", ROOT / "tests/input/callback-touch-native.cpp", "src/ReplayExtension.cpp",
+                            *(["-DTEST_TH06"] if game == "th06" else [])],
+        "practice-session": [*portable, practice / "session_test.cpp", "portable/src/session.cpp"],
+        "practice-transaction": [*portable, practice / "ecl_patch_test.cpp", "portable/src/ecl_patch.cpp"],
+        "cooperative-rules": [
+            "-flto", "-DTH_ENABLE_MULTIPLAYER_GAMEPLAY", HERE / "cooperative-rules-test.cpp",
+            "src/ItemManager.cpp", "src/MultiplayerResources.cpp", "src/GameManager.cpp",
+            "src/Chain.cpp", "src/Rng.cpp", "src/ReplayExtension.cpp", "src/PracticeRuntimeStub.cpp",
+            "src/multiplayer/GameplaySession.cpp", JOURNAL, INPUT,
+            *(["-DTEST_TH06", "src/ZunTimer.cpp"] if game == "th06" else []),
+        ],
+        "eagx-round-trip": ["-flto", ROOT / "tests/replay/eagx-round-trip.cpp",
+                            ROOT / "tests/replay/eagx-stdio.cpp", *(["-DTEST_TH06"] if game == "th06" else [])],
         "replay-ordinary": replay,
         "replay-multiplayer": [*MULTIPLAYER, *replay, effects, INPUT],
         "replay-compatibility": [*MULTIPLAYER, "-flto", HERE / "replay-compatibility-test.cpp", "src/ReplayExtension.cpp"],
         "netplay-input": [*MULTIPLAYER, tests / "netplay-input-test.cpp", INPUT],
         "netplay-side-effects": [tests / "netplay-side-effects-test.cpp", effects],
     }
-
-
-def scripts(game):
-    result = {"cooperative-rules": [HERE.parent / "cooperative-rules.py", game]}
-    if game == "th07":
-        for name in ("netplay-input-repair-contract", "multiplayer-localization-texture-slot", "texture-binding-contract"):
-            result[name] = [f"audit/source-contracts/{name}-test.py"]
-    return result
 
 
 def main():
@@ -96,11 +110,9 @@ def main():
     args = parser.parse_args()
     port = ROOT / "ports" / args.game
     suite = cases(args.game)
-    checks = {}
     if args.toolchain == "native":
         suite.update(native_cases(args.game))
-        checks = scripts(args.game)
-    names = [*checks, *suite]
+    names = list(suite)
     if args.list:
         print(json.dumps(names))
         return
@@ -118,20 +130,17 @@ def main():
                     from emscripten_sdk import cpp_command
                     compiler, env = cpp_command(ROOT)
                 for name in selected:
-                    if name in checks:
-                        run = [sys.executable, *checks[name]]
-                    else:
-                        executable = Path(directory) / (name + (".cjs" if toolchain == "wasm" else ".exe"))
-                        command = [*compiler, "-std=c++20", "-O2", "-UNDEBUG", "-Isrc",
-                                   "-I", COMMON / "include", "-I", ROOT / "tests" / args.game,
-                                   "-Ivendored/SDL/include", *suite[name], "-o", executable]
-                        if toolchain == "wasm":
-                            # Several complete input histories live on the test stack.
-                            command += ["-sASSERTIONS=2", "-sSAFE_HEAP=1", "-sSTACK_SIZE=1048576",
-                                        "-sALLOW_MEMORY_GROWTH=1", "-sENVIRONMENT=node"]
-                        subprocess.run(command, cwd=port, env=env, check=True, timeout=120)
-                        run = ["node", executable] if toolchain == "wasm" else [executable]
-                    text = subprocess.check_output(run, cwd=port, text=True, timeout=90).strip()
+                    executable = Path(directory) / (name + (".cjs" if toolchain == "wasm" else ".exe"))
+                    command = [*compiler, "-std=c++20", "-O2", "-UNDEBUG", "-Isrc",
+                               "-I", COMMON / "include", "-I", ROOT / "tests" / args.game,
+                               "-Ivendored/SDL/include", *suite[name], "-o", executable]
+                    if toolchain == "wasm":
+                        # Several complete input histories live on the test stack.
+                        command += ["-sASSERTIONS=2", "-sSAFE_HEAP=1", "-sSTACK_SIZE=1048576",
+                                    "-sALLOW_MEMORY_GROWTH=1", "-sENVIRONMENT=node"]
+                    subprocess.run(command, cwd=port, env=env, check=True, timeout=120)
+                    run = ["node", executable] if toolchain == "wasm" else [executable]
+                    text = subprocess.check_output(run, cwd=directory if name == "eagx-round-trip" else port, text=True, timeout=90).strip()
                     report["tests"].append({"toolchain": toolchain, "name": name, "result": text})
                     print(f"{toolchain}/{name}: {text}", flush=True)
     except (subprocess.SubprocessError, OSError) as error:

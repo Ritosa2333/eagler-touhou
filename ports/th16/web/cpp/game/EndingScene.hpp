@@ -24,8 +24,6 @@ class AnmManager;
 struct AnmFile;
 
 struct EndingScene {
-    static constexpr i32 kSkipFrames = 0x78;
-    static constexpr i32 kAutoFrames = 0x708;
     static constexpr const char* kMsgNames[8] = {
         "e01.msg", "e02.msg", "e03.msg", "e04.msg", "e05.msg", "e06.msg", "e07.msg", "e08.msg",
     };
@@ -41,7 +39,6 @@ struct EndingScene {
     i32 difficulty = 1;            // DAT_004a57b4：op12 选 staffN
     u32 flags = 0;                 // 外壳 +0x1c（bit0 首次本结局、bit1 首次任意结局）
     bool finished = false;
-    bool smoke_skip = false;       // 仅 harness 显式启用；实际游戏始终执行完整剧本
     std::vector<u8> msg_bytes;
     std::string msg_name;
 
@@ -84,7 +81,7 @@ struct EndingScene {
     void destroy_line_vms(AnmManager& anm);
     // 0x4199f0 一拍；返回 Finished 时 0x4196c0 请求回标题
     ScriptResult step_script(const InputState& input);
-    // 0x4196c0 + 跳过/超时门控（烟雾测试口径：>0x78 确认结束）
+    // 0x4196c0：剧本结束后回到标题
     bool update(const InputState& input);
     // 0x41973f：重跑更新链，直到下一次职员表绘制。
     bool restart_staff_update(const InputState& input) const;

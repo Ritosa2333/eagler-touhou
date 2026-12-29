@@ -86,8 +86,5 @@ public:
     i32 damage(const Vec3& position,const Vec3& size,i32& time_items,i32* bomb_hit);
     bool draw(const Vec2& screen_offset,bool impacts=false);
     bool invalid()const noexcept{return failed;}
-#if defined(TH_PRESENTATION_AUDIT)
-    const float* audit_bomb_presentation(uintptr_t object,u32 part)const{return patterns.audit_presentation_sample(object,part);}
-#endif
 };
 }

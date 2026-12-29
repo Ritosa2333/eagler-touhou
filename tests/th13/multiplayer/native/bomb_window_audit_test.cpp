@@ -1,7 +1,6 @@
 #include "ecl/ecl_test_fixtures.hpp"
 #include "multiplayer/WorldState.hpp"
-#include <fstream>
-#include <iterator>
+#include "harness/test_paths.hpp"
 using namespace th13;
 using namespace th13test;
 namespace {
@@ -20,9 +19,7 @@ struct Provider final : EclResourceProvider {
     }
     bool read(const std::string& name,std::vector<u8>& out) override {
         if(name=="bomb-window.ecl") { out=ecl; return true; }
-        const char* root=std::getenv("TH13_NATIVE_ASSET_ROOT");
-        std::ifstream file(std::string(root?root:"/work/artifacts/reference/raw")+"/"+name,std::ios::binary);
-        out={std::istreambuf_iterator<char>(file),{}};return !out.empty();
+        return read_asset(name, out);
     }
     bool animation(u32,const std::string& name) override { if(names)names->push_back(name);return true; }
 };

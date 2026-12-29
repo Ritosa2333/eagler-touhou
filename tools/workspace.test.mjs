@@ -12,6 +12,7 @@ test('one game includes its shared test inputs without selecting unrelated games
   assert.deepEqual(portPaths(frontend), []);
   assert.equal(covers(frontend, 'ports/th09/web/sdl-runtime/managed.mjs'), false);
   for (const file of ['common/browser/competition-replay-upload.mjs', 'native/assets/touch_layout_catalog.json',
+    'tests/storage/th128/native-score/score-fixture.mjs',
     'common/formats/th09-replay.mjs', 'ports/th128/site/runtime/title-records.mjs',
     'ports/th143/web/launcher-statistics.mjs', 'docs/TOUHOU_PROGRESS.md', 'docs/play/faq.md',
     'docs/dev/self-host/EXTERNAL_RESOURCE_MODE.md']) {
@@ -37,6 +38,7 @@ test('TH06 and TH07 use one source directory for normal and multiplayer builds',
 
 test('TH09 maps both product modes to its shared source directory', () => {
   const expected = ['ports/th09'];
+  assert.ok(selectedPaths('th09', 'multiplayer').includes('archive/th09-multiplayer-20261018'));
   assert.deepEqual(portPaths(selectedPaths('th09', 'normal')), expected);
   assert.deepEqual(portPaths(selectedPaths('th09', 'multiplayer')), expected);
   assert.deepEqual(portPaths(selectedPaths('th09', 'both')), expected);
@@ -61,6 +63,13 @@ test('TH075 multiplayer can prepare resources without adding multiplayer files t
     const paths = selectedPaths('th075', mode);
     assert.ok(covers(paths, 'ports/th075-mp/portable/prepare-split-content.mjs'));
     assert.ok(covers(paths, 'ports/th075/portable/prepare-resources.mjs'));
+  }
+});
+
+test('multiplayer checkouts include the desktop and preparation sources used by their targets', () => {
+  for (const game of ['th08', 'th12']) {
+    assert.deepEqual(portPaths(selectedPaths(game)), [`ports/${game}`]);
+    assert.deepEqual(new Set(portPaths(selectedPaths(game, 'multiplayer'))), new Set([`ports/${game}`, `ports/${game}-mp`]));
   }
 });
 

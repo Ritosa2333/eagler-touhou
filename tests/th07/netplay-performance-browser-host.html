@@ -98,8 +98,7 @@
           netplayPhysicalInput: physical,
           netplayScriptedInput: !physical,
           // Reuse the existing alternating joystick/direct-touch stimulus.
-          // This fixture requires TH_DEV_TOOLS=OFF: no Replay-menu cycle.
-          netplayReplayPlaybackCycle: params.get("analog") === "1",
+          netplayAnalogInput: params.get("analog") === "1",
         },
       });
       globalThis.__th07PerfLaunch = async () => {

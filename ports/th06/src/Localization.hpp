@@ -30,10 +30,6 @@ const char *AsciiStringById(const char *id, const char *fallback);
 const char *StringById(const char *id, const char *fallback);
 const char *FormatStringById(const char *id, const char *fallback);
 const char *LogString(const char *fallback);
-#if defined(TH_DEV_TOOLS) && defined(TH_ENABLE_THCRAP)
-bool DebugAsciiTableSelfTest();
-bool DebugStringTableSelfTest();
-#endif
 bool ApplyStageTitleImage(AnmVm *vm, std::uint32_t stage);
 bool StageLogoImageActive();
 bool ApplyMusicTitleImage(AnmVm *vm, std::uint32_t stage, std::uint32_t cue);

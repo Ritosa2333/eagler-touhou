@@ -5,7 +5,7 @@ import {collectLocalSaveFiles, readLocalSaveFiles, readLocalManagedFiles} from '
 import {windowsScoreFile} from '../fixtures/windows-score-file.mjs';
 import {parseWindowsClearRecords, readWindowsClearRecords} from '../../app/services/windows-clear-records';
 import {createReplayStorageReader} from '../../app/services/replay-storage';
-import {profileFixture} from '../../../tests/th128/normal/native-score/score-fixture.mjs';
+import {profileFixture} from '../../../tests/storage/th128/native-score/score-fixture.mjs';
 
 test('the shared cold file list and save reader expose the native th128 score without booting Runtime',async()=>{
   const factory=new IDBFactory(),profile=profileFixture();

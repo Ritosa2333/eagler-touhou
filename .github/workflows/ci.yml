@@ -146,7 +146,7 @@ jobs:
     - uses: actions/setup-node@v7
       with:
         node-version: 24
-    - run: python3 -m pip install PyYAML==6.0.3
+    - run: python3 -m pip install PyYAML==6.0.3 unicorn==2.1.4
     - run: python3 -B tools/ci/test_launcher_release_policy.py
     - run: npm run docs:check
     - run: node --test tools/docs/check.test.mjs tools/docs/render-touhou-progress.test.mjs services/edge-home/test-worker.mjs services/edge-home/test-resource-gateway.mjs launcher/tests/test-release-notes-input.mjs
@@ -155,12 +155,13 @@ jobs:
     - name: Check game and relay integration with common
       run: |
         node --test tools/ports/common/*.test.mjs
-        cmake -S common -B "$RUNNER_TEMP/consumers" -DEAGLER_COMMON_BUILD_TESTS=ON -DEAGLER_COMMON_TEST_GAME=all
-        ctest --test-dir "$RUNNER_TEMP/consumers" --no-tests=error --output-on-failure -R '^eagler-common\.(consumers$|pc98\.)'
+        cmake -S common -B "$RUNNER_TEMP/consumers" -DPython3_EXECUTABLE="$(command -v python3)" \
+          -DEAGLER_COMMON_BUILD_TESTS=ON -DEAGLER_COMMON_TEST_GAME=all
+        ctest --test-dir "$RUNNER_TEMP/consumers" --no-tests=error --output-on-failure -R '^eagler-common\.consumers$'
+        ctest --test-dir "$RUNNER_TEMP/consumers" --no-tests=error --output-on-failure -R '^eagler-common\.pc98\.'
     - run: node common/tools/transport-profiles.mjs --check
     - run: node common/tools/sync-adaptive-peer-route.mjs --check
     - run: node common/tools/sync-startup-developers.mjs --check
-    - run: node --test ports/th128-mp/tests/native-overlay.test.mjs
     - run: python3 -m pip install -r services/edge-home/requirements.txt
     - run: python3 -m unittest discover -s services/edge-home -p 'test_sync.py'
     - run: node launcher/scripts/audit-publication.mjs --workspace
@@ -172,6 +173,14 @@ jobs:
       working-directory: launcher
     - run: git submodule update --init --depth=1 -- ':(glob)ports/*/vendored/SDL'
     - run: node --test tests/*/*.test.mjs
+    - name: Run asset-free game checks below the top-level suites
+      run: >-
+        test -f tests/netplay/th128/delivery/native-overlay.test.mjs &&
+        node tools/ports/required-tests.mjs
+        tests/audio/th02/native-audio.test.mjs tests/input/th02/hosted-touch.test.mjs
+        tests/netplay/th02/native-coop-peers.test.mjs tests/resources/th02/native-data.test.mjs
+        tests/th09/server/replay-player.test.mjs tests/th09/server/replay-receipt.test.mjs
+        tests/netplay/th128 tests/practice/th128
     - run: node --test tools/ports/check.test.mjs
     - run: node tools/ports/check.mjs --shared-workspace
   source-contracts:
@@ -208,7 +217,7 @@ jobs:
     - name: Build
       run: cmake --build build --config Release --parallel
     - name: Test
-      run: ctest --test-dir build -C Release --output-on-failure
+      run: ctest --test-dir build -C Release --no-tests=error --output-on-failure
     needs:
     - scope
     if: ${{ contains(fromJSON(needs.scope.outputs.affected), 'common') }}

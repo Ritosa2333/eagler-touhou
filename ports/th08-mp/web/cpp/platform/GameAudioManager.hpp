@@ -34,10 +34,6 @@ public:
     bool commit_audio_events(multiplayer::AudioEvents&,u32 confirmed,u32 simulated);
     bool apply_audio_event(const multiplayer::AudioEvent&)override;
 #endif
-#ifdef TH_MULTIPLAYER_FIXTURES
-    u32 diagnostic_milliseconds(){return milliseconds();}
-    u32 diagnostic_device_fingerprint()const;
-#endif
     bool prepare_formats();bool prepare_samples();void shutdown();
     void sound(i32,i32,float,bool);bool play_music(i32,i32);void load_music(i32,const char*);void play_audio(const char*,i32);
     void stop_audio();void fade_music(float);void menu_music(MenuMusic,float);void midi_reset();void start_bgm();

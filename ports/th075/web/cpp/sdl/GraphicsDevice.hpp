@@ -31,7 +31,6 @@ public:
     void clear_depth()override{flush_vertices();renderer.clear(2,0,1,0);}
     void clear(u32 color){flush_vertices();renderer.clear(3,color,1,0);}
     void present(){flush_vertices();renderer.present(screen);}
-    const u8* capture_pixels(){flush_vertices();renderer.read(screen);return images.at(screen).bytes.data();}
 };
 }
 

@@ -3,7 +3,7 @@
 // 职责与生命周期：进程即用例——先核 0x43e080 的得分上限与续命计数，再按 tests/th16/golden/score-file.json 依次走
 // 0x4497e0 建镜像 → 改字节 → 0x449a00 写出（五个用例，后一个用例读前一个的写出字节），最后核 0x4560b0 符卡练习表。
 // 原版函数锚点：0x43e080 add_score / 0x449720 公共块 / 0x449880 解析成绩 / 0x449a00 写出 / 0x4560b0 符卡练习表。
-// 与相邻用例的关系：黄金与 tests/th16/score-file.test.mjs、tests/th16/spell-practice-table.test.mjs 同一份
+// 与相邻用例的关系：黄金与 tests/th16/harness/score-file.test.mjs、tests/th16/harness/spell-practice-table.test.mjs 同一份
 // （tools/oracle/score-golden.py 以 Unicorn 直跑原版得到）；宿主 GameSession 开机读写同一组函数。
 #include "Sha1.hpp"
 #include "Test.hpp"

@@ -414,6 +414,7 @@ u8 GetPlayerOverlapAlpha(const Player *player);
 ZunVec3 GetPlayerPresentationOffset(u8 playerId);
 bool IsSharedBorderActive();
 void ActivateSharedBorder();
+void BreakSharedBorderNaturally();
 i32 GetPlayerAnmScript(const Player *player, i32 script);
 i32 GetPlayerEffectSlot(const Player *player, i32 p1Slot);
 #else

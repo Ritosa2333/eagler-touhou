@@ -1,3 +1,4 @@
+import {tmpdir} from 'node:os';
 // Run after build-eagler.mjs with both local story packs.
 import assert from 'node:assert/strict';
 import {mkdir, readFile} from 'node:fs/promises';
@@ -9,7 +10,7 @@ import {findChromiumExecutable} from '../../launcher/lib/chromium-executable.mjs
 const require = createRequire(new URL('../../launcher/package.json', import.meta.url));
 const runtime = resolve(import.meta.dirname, '../../ports/th03/build-eagler');
 const data = await readFile(resolve(import.meta.dirname, '../../ports/th03/content/th03.data'));
-const output = resolve(import.meta.dirname, '../../ports/th03/.cache/native-story-ui');
+const output = resolve(process.env.PC98_TEST_OUTPUT_DIR||tmpdir(),'th03/native-story-ui');
 await mkdir(output, {recursive:true});
 const html = `<!doctype html><meta charset="utf-8"><script>
 const protocol = 'eagler-touhou/1', game = 'th03';

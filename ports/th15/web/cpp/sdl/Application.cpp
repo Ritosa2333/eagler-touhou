@@ -8,10 +8,10 @@
 #include <SDL3/SDL.h>
 #include <algorithm>
 #include <cstring>
-#if TH15_DEVELOPMENT_HARNESS
+#if TH15_PROFILE_TIMINGS
 #include <emscripten.h>
-namespace {std::array<double,4> frame_profile{};}
-extern "C" EMSCRIPTEN_KEEPALIVE const double* th15_probe_performance(){return frame_profile.data();}
+namespace th15::profiling {std::array<double,4> frame_profile{};}
+using th15::profiling::frame_profile;
 #define PROFILE_BEGIN const double profile_begin=emscripten_get_now()
 #define PROFILE_AT(slot) frame_profile[slot]=emscripten_get_now()
 #else
@@ -24,7 +24,6 @@ Application::~Application()=default;
 bool Application::initialize(bool device){return state->initialize(device);}
 bool Application::step(u32 held,u32 pressed,u32 repeated,float fps,bool focus){return state->step(held,pressed,repeated,fps,focus);}
 const std::string& Application::error()const{return state->failure;}
-const i32* Application::projection()const{return state->projection();}
 bool ApplicationState::fail(const std::string& why){if(failure.empty())failure=why.empty()?"Application operation failed":why;return false;}
 bool ApplicationState::read(const std::string& name,std::vector<u8>& bytes){
  const auto at=name.find_last_of("/\\");const auto base=name.substr(at==std::string::npos?0:at+1);
@@ -265,15 +264,10 @@ bool ApplicationState::step(u32 held,u32 pressed,u32 repeated,float fps,bool los
  if(pending_destination==13||pending_destination==10||pending_destination==11||pending_destination==15){if(!draw_loading(false))return false;pending_load=1;return true;}
  const bool result=apply_destination()&&(graphics.error.empty()||fail(graphics.error));
  PROFILE_AT(3);
-#if TH15_DEVELOPMENT_HARNESS
+#if TH15_PROFILE_TIMINGS
  for(int i=3;i>0;--i)frame_profile[i]-=frame_profile[i-1];frame_profile[0]-=profile_begin;
 #endif
  return result;
 }
-const i32* ApplicationState::projection(){
- projected.fill(0);projected[0]=title?0:ending?2:run?1:-1;projected[1]=current_destination;projected[2]=progress.stage;projected[3]=progress.difficulty;projected[4]=progress.character;projected[5]=progress.stage_frame;projected[6]=i32(progress.scene_flags);projected[7]=i32(frames);
- if(title){projected[8]=i32(title->state.screen);projected[9]=title->state.substate;projected[10]=title->state.menu.cursor;projected[11]=title->state.menu.count;projected[12]=i32(selection_player.mode_flags);}
- else if(scene()){projected[8]=scene()->battle.score.score;projected[9]=scene()->battle.session.extra_lives;projected[10]=scene()->battle.session.bombs;projected[11]=scene()->battle.session.power;projected[12]=i32(scene()->battle.session.mode_flags);projected[13]=scene()->battle.session.deaths;projected[14]=pause?i32(pause->state.screen):0;projected[15]=scene()->battle.enemy_world.chapter_total;}
- return projected.data();
-}
+
 }

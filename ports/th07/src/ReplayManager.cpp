@@ -5,7 +5,6 @@
 #include <eagler/netplay/NetplayInput.hpp>
 #include <eagler/netplay/BrowserPeerTransport.hpp>
 #include "netplay/NetplaySideEffects.hpp"
-#include "netplay/Th07DeterminismProbe.hpp"
 #endif
 
 #include "AsciiManager.hpp"
@@ -199,9 +198,6 @@ u32 ReplayManager::OnUpdateDemoLowPrio(ReplayManager *arg)
         return CHAIN_CALLBACK_RESULT_CONTINUE;
     }
 
-#ifdef TH_ENABLE_NETPLAY
-    Netplay::Th07DeterminismProbe::AfterDemoReplayFrame();
-#endif
 
     if (g_Gui.HasCurrentMsgIdx() && g_Gui.IsDialogueSkippable() && arg->frameId % 3 != 2)
     {
@@ -227,9 +223,6 @@ u32 ReplayManager::OnUpdateDemoHighPrio(ReplayManager *arg)
         return CHAIN_CALLBACK_RESULT_CONTINUE;
     }
 
-#ifdef TH_ENABLE_NETPLAY
-    Netplay::Th07DeterminismProbe::BeforeDemoReplayFrame();
-#endif
 
     g_LastFrameGameInput = g_CurFrameGameInput;
     ReplayExtension::SetPlaybackFrame(std::min(g_GameManager.currentStage - 1, 6), arg->frameId);
@@ -240,46 +233,6 @@ u32 ReplayManager::OnUpdateDemoHighPrio(ReplayManager *arg)
             std::min(g_GameManager.currentStage - 1, 6), arg->frameId,
             multiplayerInputs.data(), multiplayerInputs.size()))
     {
-#ifdef __EMSCRIPTEN__
-        if (EaglerOptions::ReplayViewerEnabled())
-        {
-            bool independentInputs = false;
-            for (u8 playerId = 1; playerId < MultiplayerGameplay::GetPlayerCount(); ++playerId)
-                independentInputs = independentInputs ||
-                                    multiplayerInputs[playerId] != multiplayerInputs[0];
-#ifdef TH_DEV_TOOLS
-            const int auditResult = ReplayExtension::DebugAuditMultiplayerPlaybackFrame(
-                std::min(g_GameManager.currentStage - 1, 6), arg->frameId,
-                multiplayerInputs.data(), MultiplayerGameplay::GetPlayerCount());
-#endif
-            EM_ASM({
-                globalThis.__eaglerNetplayReplayPlaybackObserved = true;
-                globalThis.__eaglerNetplayReplayPlaybackFrame = $0;
-                globalThis.__eaglerNetplayReplayPlaybackPlayerCount = $1;
-                globalThis.__eaglerNetplayReplayPlaybackIndependentInputs =
-                    !!globalThis.__eaglerNetplayReplayPlaybackIndependentInputs || !!$2;
-                globalThis.__eaglerNetplayReplayPlaybackInput0 = $3;
-                globalThis.__eaglerNetplayReplayPlaybackInput1 = $4;
-                globalThis.__eaglerNetplayReplayPlaybackInput2 = $5;
-                globalThis.__eaglerNetplayReplayPlaybackStage = $6;
-            }, arg->frameId, static_cast<int>(MultiplayerGameplay::GetPlayerCount()),
-               independentInputs ? 1 : 0,
-               static_cast<unsigned>(multiplayerInputs[0].buttons),
-               static_cast<unsigned>(multiplayerInputs[1].buttons),
-               static_cast<unsigned>(multiplayerInputs[2].buttons),
-               g_GameManager.currentStage);
-#ifdef TH_DEV_TOOLS
-            if (auditResult >= 0)
-            {
-                EM_ASM({
-                    globalThis.__eaglerNetplayReplayComparedFrames = $0;
-                    globalThis.__eaglerNetplayReplayInputMismatch = !!$1;
-                }, ReplayExtension::DebugComparedMultiplayerPlaybackFrames(),
-                   ReplayExtension::DebugMultiplayerPlaybackMismatch() ? 1 : 0);
-            }
-#endif
-        }
-#endif
 #ifdef TH_ENABLE_NETPLAY
         Netplay::Input::SetPlayerInputOverrides(multiplayerInputs.data(),
                                                 MultiplayerGameplay::GetPlayerCount());
@@ -1101,15 +1054,6 @@ void ReplayManager::SaveReplay(const char *filename, char *replayName,bool keepR
                     if (savingSpectatorReplay?ReplayExtension::AppendPlayback(actualFilename.c_str()):ReplayExtension::AppendRecording(actualFilename.c_str()))
                     {
                         ReplayExtension::RemoveAlternateSave(actualFilename.c_str());
-#if defined(__EMSCRIPTEN__) && defined(TH_ENABLE_MULTIPLAYER_GAMEPLAY)
-                        if(!keepRecording)EM_ASM({
-                            if (Module.eaglerOptions?.netplayMode !== "lan")
-                                return;
-                                globalThis.__eaglerNetplayReplaySaved = true;
-                                globalThis.__eaglerNetplayReplaySavedPath = UTF8ToString($0);
-                                globalThis.__eaglerNetplayReplaySavedStoragePath = UTF8ToString($1);
-                        }, actualFilename.c_str(), actualFilename.c_str());
-#endif
                     }
                     Supervisor::DebugPrint("info : Size %d -> %d\n", replaySize,
                                            compressedSize + sizeof(ReplayHeader));

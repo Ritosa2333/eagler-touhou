@@ -11,7 +11,7 @@ function callerPort(game) {
 
 // Direct node --test calls target the ordinary port unless the caller
 // selected its multiplayer counterpart. Never run against a different game.
-export function webTarget(game, port = process.env.EAGLER_TEST_PORT || callerPort(game)) {
+export function webTarget(game, port = process.env.EAGLER_TEST_PORT || process.env[game.toUpperCase() + '_TEST_PORT'] || callerPort(game)) {
   if (!/^th\d+$/.test(game) || (port !== game && port !== game + '-mp')) {
     throw new Error(`Invalid test port ${port} for ${game}`);
   }

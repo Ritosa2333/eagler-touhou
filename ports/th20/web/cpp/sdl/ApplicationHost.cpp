@@ -124,14 +124,6 @@ __attribute__((export_name("th20_display_frame"))) int th20_display_frame(double
 __attribute__((export_name("sdl_loop_time"))) double sdl_loop_time() {
     return elapsed + (running && !suspended ? std::max(0., emscripten_get_now() - callback_begin) / 1000. : 0.);
 }
-// A deterministic, stopped-loop entry point for replay/regression runners.
-__attribute__((export_name("sdl_loop_tick"))) int sdl_loop_tick(double seconds, std::uint32_t milliseconds) {
-    if (running) return -1;
-    elapsed += seconds;
-    th20::web::audio::advance(milliseconds);
-    sdl_native_input();
-    return game_tick();
-}
 __attribute__((export_name("sdl_loop_pause"))) void sdl_loop_pause(std::uint32_t pause) {
     suspended = pause != 0;
     last = -1;

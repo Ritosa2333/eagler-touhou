@@ -18,9 +18,6 @@ const char *g_BadEndingPaths[3] = {
     "data/end20b.end",
 };
 
-#ifdef TH_DEV_TOOLS
-static bool g_DebugEndingFastForward = false;
-#endif
 
 static const char *FindTranslatedEndingLine(char *cursor, char *&lineEnd)
 {
@@ -37,31 +34,6 @@ static const char *FindTranslatedEndingLine(char *cursor, char *&lineEnd)
     return cursor;
 }
 
-#if defined(TH_DEV_TOOLS) && defined(TH_ENABLE_THCRAP)
-bool Ending::DebugTranslatedLineSelfTest()
-{
-    char translated[] = "A translated ending line that is deliberately much longer than sixty-eight bytes to prove direct-pointer handling.\0\n@w";
-    char *lineEnd = nullptr;
-    const char *line = FindTranslatedEndingLine(translated, lineEnd);
-    if (line != translated || lineEnd == nullptr || *lineEnd != '\0' ||
-        lineEnd - line <= 68)
-        return false;
-
-    char originalStyle[] = "Original line without an inserted terminator\n@w";
-    lineEnd = nullptr;
-    if (FindTranslatedEndingLine(originalStyle, lineEnd) != nullptr || lineEnd != nullptr)
-        return false;
-    return true;
-}
-#endif
-
-#ifdef TH_DEV_TOOLS
-void Ending::DebugSetFastForward(bool enabled)
-{
-    g_DebugEndingFastForward = enabled;
-}
-#endif
-
 const char *g_NormalEndingPaths[6] = {
     "data/end00.end", "data/end01.end", "data/end10.end",
     "data/end11.end", "data/end20.end", "data/end21.end",
@@ -73,15 +45,6 @@ u32 Ending::OnUpdate(Ending *arg)
     i32 framesSkipPressed;
     u32 color;
 
-#ifdef TH_DEV_TOOLS
-    if (g_DebugEndingFastForward)
-    {
-        arg->timer2 = 0;
-        arg->timer3 = 0;
-        arg->minWaitFrames = 0;
-        arg->minWaitResetFrames = 0;
-    }
-#endif
 
     framesSkipPressed = 0;
     for (;;)
@@ -98,9 +61,6 @@ u32 Ending::OnUpdate(Ending *arg)
         }
 
         if ((IS_PRESSED_RAW(TH_BUTTON_SKIP)
-#ifdef TH_DEV_TOOLS
-             || g_DebugEndingFastForward
-#endif
              ) &&
             framesSkipPressed < 4)
         {
@@ -580,9 +540,6 @@ ZunResult Ending::AddedCallback(Ending *arg)
 
 ZunResult Ending::DeletedCallback(Ending *arg)
 {
-#ifdef TH_DEV_TOOLS
-    g_DebugEndingFastForward = false;
-#endif
     g_AnmManager->ReleaseAnm(49);
     g_Supervisor.curState = 6;
     g_AnmManager->ReleaseSurface(0);

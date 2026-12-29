@@ -49,6 +49,7 @@ void CheckLifeTransfers(Fixture& f, int closer = 4, int farther = 12, int outsid
 
     start(closer, outside);
     four();
+    RequireLifeTransfer(stock(2, 2, 2), "An eligible recipient must wait for the fifth press");
     f.place(1, 2, outside, false);
     f.place(2, 2, farther, false);
     f.step(1);
@@ -63,6 +64,11 @@ void CheckLifeTransfers(Fixture& f, int closer = 4, int farther = 12, int outsid
     start(closer, outside);
     for (int frame = 0; frame < 10; ++frame) f.step(1);
     RequireLifeTransfer(stock(2, 2, 2), "Holding Focus must not produce repeated presses");
+
+    start(closer, outside);
+    f.place(1, 0, closer, true);
+    for (int frame = 0; frame < 100; ++frame) f.step(1);
+    RequireLifeTransfer(f.ghost(1) && stock(2, 0, 2), "A single held press cannot rescue a ghost");
 
     start(closer, -farther, 2, 1);
     four();
@@ -85,14 +91,13 @@ void CheckLifeTransfers(Fixture& f, int closer = 4, int farther = 12, int outsid
     four();
     f.place(2, 0, -farther, true);
     f.step(1);
-    RequireLifeTransfer(!f.ghost(2) && f.lives(0) == 1 && f.lives(1) == 0, "Rescue takes priority over a living pilot");
-    const int revived = f.lives(2);
+    RequireLifeTransfer(!f.ghost(2) && stock(1, 0, 0), "Rescue revives the ghost without granting a spare life");
 
     start(closer * 2, outside);
     four(3);
     f.place(2, 0, closer, true);
     f.step(3);
-    RequireLifeTransfer(!f.ghost(2) && stock(1, 1, revived + 1), "A second simultaneous rescue must give a normal life");
+    RequireLifeTransfer(!f.ghost(2) && stock(1, 1, 1), "A second simultaneous rescue must give a normal life");
 }
 
 // Capture a real pre-step checkpoint, including the receiver's resources,

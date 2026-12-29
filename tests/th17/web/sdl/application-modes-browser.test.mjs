@@ -1,6 +1,6 @@
 import test from 'node:test';import assert from 'node:assert/strict';
 import {launchBrowser} from '../../../../tools/browser/launch.mjs';
-import {applicationServer,applicationPage,inspectApplication} from './application-fixture.mjs';
+import {applicationWasm,applicationServer,applicationPage,inspectApplication} from './application-fixture.mjs';
 import {report,root,sha} from '../cpp/helpers.mjs';import {readFile} from 'node:fs/promises';import {resolve} from 'node:path';
 
 test('Application preserves native config and composes practice, spell practice, ending and result destinations',{timeout:900000},async()=>{
@@ -37,6 +37,6 @@ test('Application preserves native config and composes practice, spell practice,
   await page.evaluate(()=>{step(0x40);for(let i=0;i<6;i++)step(0x20);step(1);ready(16);settle(20);step(1);settle(20);});await inspectApplication(page,'completed-replay-name',observations);
   await page.evaluate(()=>{step(0x40);for(let i=0;i<6;i++)step(0x20);step(1);ready(16);step(0x102);ready(1);settle(60);fixture._application_close();initialize();settle(40);});await inspectApplication(page,'completed-restarted',observations);
   const files=await page.evaluate(()=>fixture.FS.readdir('/save/replay'));assert.ok(files.includes('th17_01.rpy'));assert.deepEqual(errors,[]);
-  report('sdl-application-modes',{passed:true,completeGame:false,wasmSha256:sha(await readFile(resolve(root,'artifacts/sdl-application/th17-application.wasm'))),observations,files,scope:'Actual full C++ application: native config roundtrip after Lunatic, numbered Stage Practice lives, Spell Practice, result/name/menu return, ending/staff resource and text composition, all six stage scene boundaries, normal ending/results and replay save followed by reload. Completion requests are explicit development probes, not claims of unassisted full-game native replay parity. Software browser rendering; physical phones remain separate.'});
+  report('sdl-application-modes',{passed:true,completeGame:false,wasmSha256:sha(await readFile(applicationWasm)),observations,files,scope:'Actual full C++ application: native config roundtrip after Lunatic, numbered Stage Practice lives, Spell Practice, result/name/menu return, ending/staff resource and text composition, all six stage scene boundaries, normal ending/results and replay save followed by reload. Completion requests are explicit development probes, not claims of unassisted full-game native replay parity. Software browser rendering; physical phones remain separate.'});
  }finally{await browser?.close();await server.close();}
 });

@@ -1,7 +1,6 @@
-import {multiplayer} from '../target.mjs';
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import {createServer} from 'node:http';
+import {fixtureServer,addFonts} from './application-fixture.mjs';
 import {readFile,mkdir,writeFile,readdir} from 'node:fs/promises';
 import {resolve,basename} from 'node:path';
 import {launchBrowser} from '../../../../tools/browser/launch.mjs';
@@ -10,22 +9,18 @@ import {root,report,sha} from '../cpp/helpers.mjs';
 test('TH17 actual stage gameplay composes through SDL3 and the shared WebGL2 renderer',async()=>{
  const assets=(await readdir(resolve(root,'reference/assets'))).filter(n=>/\.(anm|ecl|msg|std|sht|rpy)$/.test(n));
  const definitions=JSON.parse(await readFile(resolve(root,'reference/sound-definitions.json'),'utf8'));
- assets.push(...new Set([...definitions.samples,'thbgm.fmt',...(multiplayer ? [] : ['trophy.txt'])]));
- assert.ok(process.env.TH17_SHARED_FONT_ROOT,'Set TH17_SHARED_FONT_ROOT to the shared MS Gothic and Unifont directory');
+ assets.push(...new Set([...definitions.samples,'thbgm.fmt']));
  const music=(await readdir(resolve(root,'assets/music'))).filter(n=>n.endsWith('.ogg'));
  const files=new Map(assets.map(n=>['/assets/'+n,resolve(root,'reference/assets',n)]));
- for(const name of ['msgothic.ttc','unifont.otf'])files.set('/'+name,resolve(process.env.TH17_SHARED_FONT_ROOT,name));
- files.set('/fonts/cp932.bin',resolve(root,'assets/sdl-native/fonts/cp932.bin'));
+ addFonts(files);
  for(const n of music)files.set('/music/'+n,resolve(root,'assets/music',n));
- const html='<!doctype html><meta charset="utf-8"><canvas id="canvas" width="640" height="480"></canvas><script type="module">import create from "/module.mjs";window.fixture=await create({canvas:document.querySelector("canvas")});</script>';
- const server=createServer(async(req,res)=>{try{const name=new URL(req.url,'http://localhost').pathname;res.setHeader('Cross-Origin-Opener-Policy','same-origin');res.setHeader('Cross-Origin-Embedder-Policy','require-corp');if(name==='/'){res.setHeader('Content-Type','text/html');res.end(html);return;}const file=name==='/module.mjs'?resolve(root,'artifacts/sdl-stage/th17-stage.mjs'):name==='/th17-stage.wasm'?resolve(root,'artifacts/sdl-stage/th17-stage.wasm'):files.get(name);if(!file){res.writeHead(404).end();return;}res.setHeader('Content-Type',name.endsWith('.mjs')?'text/javascript':name.endsWith('.wasm')?'application/wasm':'application/octet-stream');res.end(await readFile(file));}catch(e){res.writeHead(500).end(String(e));}});
- await new Promise(r=>server.listen(0,'127.0.0.1',r));let browser;const observations=[],errors=[];
+ const server=await fixtureServer('stage',files);let browser;const observations=[],errors=[];
  await mkdir(resolve(root,'artifacts/browser'),{recursive:true});
  try{
   browser=await launchBrowser();
   for(const scale of [1,2]){
    const context=await browser.newContext({viewport:{width:1280,height:960},hasTouch:scale===2,deviceScaleFactor:scale===2?2:1}),page=await context.newPage();page.on('pageerror',e=>errors.push(String(e)));
-   await page.goto('http://127.0.0.1:'+server.address().port+'/');await page.waitForFunction(()=>window.fixture,{timeout:90000});
+   await page.goto(server.url);await page.waitForFunction(()=>window.fixture,{timeout:90000});
    await page.evaluate(async paths=>{
     const c=window.fixture;for(const dir of ['/assets','/fonts','/music'])c.FS.mkdir(dir);
     for(let at=0;at<paths.length;at+=8)await Promise.all(paths.slice(at,at+8).map(async path=>{const r=await fetch(path);if(!r.ok)throw Error('Missing '+path);c.FS.writeFile(path,new Uint8Array(await r.arrayBuffer()));}));
@@ -49,5 +44,5 @@ test('TH17 actual stage gameplay composes through SDL3 and the shared WebGL2 ren
    await context.close();
   }
   assert.deepEqual(errors,[]);report('sdl-stage',{passed:true,completeGame:false,wasmSha256:sha(await readFile(resolve(root,'artifacts/sdl-stage/th17-stage.wasm'))),observations,scope:'Actual TH17 StageGameplay and GameDraw, original ordered ANM layers, offscreen composition and ASCII HUD through unchanged shared SDL3/WebGL2 renderer at 640 and 1280 physical widths. Chromium software GPU with emulated touch/DPR; no physical mobile acceptance, full native-frame pixel equality, audio, Japanese font upload or complete application destination claim.'});
- }finally{await browser?.close();await new Promise(r=>server.close(r));}
+ }finally{await browser?.close();await server.close();}
 });

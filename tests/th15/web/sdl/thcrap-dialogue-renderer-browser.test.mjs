@@ -1,13 +1,13 @@
-import {root as webRoot} from '../target.mjs';
+import {web as selectedWeb} from '../target.mjs';
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import {createServer} from 'node:http';
 import {readFile,readdir,mkdir,writeFile} from 'node:fs/promises';
 import {resolve} from 'node:path';
 import {createRequire} from 'node:module';
-const {unzipSync}=createRequire(new URL('../../../../launcher/package.json',import.meta.url))('fflate');
+const {unzipSync} = createRequire(new URL('../../../../launcher/package.json', import.meta.url))('fflate');
 import {launchBrowser} from '../../../../tools/browser/launch.mjs';
-const root=webRoot;
+const root=selectedWeb;
 
 test('Translated dialogue measures through the real stage bridge and renders ruby without fatal errors',{timeout:180000},async()=>{
  assert(process.env.TH15_ORIGINAL_DAT&&process.env.TH15_LANGUAGE_PACKS&&process.env.EAGLER_FONT_ROOT);

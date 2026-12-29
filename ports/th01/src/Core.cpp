@@ -80,16 +80,6 @@ void Core::Start(unsigned players, unsigned balls, unsigned rank, bool compensat
 }
 void Core::Reset() { Start(2,2,1,false); }
 
-void Core::Debug(unsigned edge, unsigned players) {
-    if (edge&16384) w2c_th01_th_debug_invincible(&game_,!Get(43));
-    constexpr unsigned hits[]{512,1024,8192};
-    for (unsigned i=0; i<players; ++i) if (edge&hits[i]) w2c_th01_th_debug_hit(&game_,i,1);
-    if (edge&2048) {
-        if (Get(60)>=0) w2c_th01_th_stage_command(&game_,20,0,Get(61),0,0,0);
-        else w2c_th01_th_stage_command(&game_,15,0,0,0,0,0);
-    }
-}
-
 std::vector<std::uint8_t> Core::Capture() {
     const auto* memory=w2c_th01_memory(&game_)->data;
     return {memory,memory+memorySize};

@@ -115,7 +115,7 @@ npm run ports:rooms -- --game=th09 --url=http://127.0.0.1:8130/ --output=/path/t
 
 ```sh
 node --test --test-concurrency=1 tests/th08/frame-driver.test.mjs tests/th09/frame-driver.test.mjs tests/th10/frame-driver.test.mjs tests/runtime/journal-frame-driver.test.mjs tests/th13/frame-driver.test.mjs tests/th15/frame-driver.test.mjs
-cmake -S ports/th17-mp/web/tests/multiplayer -B artifacts/check-th17
+cmake -S ports/th17-mp -B artifacts/check-th17 -DEAGLER_BUILD_SDL_HOST=OFF -DBUILD_TESTING=ON
 cmake --build artifacts/check-th17 --target th17-multiplayer-session
 ctest --test-dir artifacts/check-th17 -R '^th17-multiplayer-session$' --no-tests=error --output-on-failure
 ```

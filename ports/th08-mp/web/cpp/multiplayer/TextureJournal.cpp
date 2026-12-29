@@ -5,17 +5,9 @@
 #include "../game/Presentation.hpp"
 
 namespace th08::multiplayer {
-#ifdef TH_MULTIPLAYER_FIXTURES
-namespace {bool texture_coalesce_enabled=true,back_metadata_only_enabled=false;}
-bool fixture_texture_coalesce(bool enabled){texture_coalesce_enabled=enabled;return texture_coalesce_enabled;}
-bool fixture_back_metadata_only(bool enabled){back_metadata_only_enabled=enabled;return back_metadata_only_enabled;}
-#endif
 bool TextureJournal::Bind(BrowserRuntime& value){
     if(runtime||value.app.textures.journal||!touhou::sdl::current())return false;
     runtime=&value;value.app.textures.journal=this;failed=false;
-#ifdef TH_MULTIPLAYER_FIXTURES
-    back_metadata_only=back_metadata_only_enabled;
-#endif
     return true;
 }
 bool TextureJournal::MayMutate(){
@@ -84,9 +76,6 @@ bool TextureJournal::UndoTo(u32 number){
     const u32 back=runtime->back;
     const auto target_back=it->images.find(back);
     bool coalesce_back=target_back!=it->images.end()&&target_back->second.gpu_image;
-#ifdef TH_MULTIPLAYER_FIXTURES
-    coalesce_back=coalesce_back&&texture_coalesce_enabled;
-#endif
     if(coalesce_back){
         const auto owner=target_back->second.owner;
         for(auto probe=it;probe!=frames.end();++probe){
@@ -104,9 +93,6 @@ bool TextureJournal::UndoTo(u32 number){
             restored.priority=image.priority;restored.render_target=image.target;
             if(image.gpu_image){
                 const bool skip=coalesce_back&&handle==back&&f.number!=number;
-#ifdef TH_MULTIPLAYER_FIXTURES
-                if(handle==back){if(skip)++diagnostic_back_skipped;else ++diagnostic_back_restores;}
-#endif
                 if(!skip&&!touhou::sdl::current()->restore_color(handle,image.gpu_image)){restoring=false;return Fail();}
             }else{
                 if(image.has_pixels)restored.image=image.pixels;
@@ -130,9 +116,6 @@ void TextureJournal::Clear(){
     if(runtime&&runtime->app.textures.journal==this)runtime->app.textures.journal=nullptr;
     for(auto& frame:frames)ReleaseImages(frame);
     frames.clear();runtime=nullptr;open=Invalid;failed=restoring=false;
-#ifdef TH_MULTIPLAYER_FIXTURES
-    diagnostic_back_restores=diagnostic_back_skipped=0;
-#endif
 }
 std::size_t TextureJournal::BytesForFrame(u32 number)const{for(const auto& f:frames)if(f.number<=number&&number<=f.end)return f.bytes;return 0;}
 }

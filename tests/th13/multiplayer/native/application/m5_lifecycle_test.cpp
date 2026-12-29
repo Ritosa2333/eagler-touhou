@@ -1,10 +1,10 @@
-#include "test_paths.hpp"
+#include "audio/offline.hpp"
+#include "harness/test_paths.hpp"
 #include "ecl/ecl_test_fixtures.hpp"
 #include "game/StageBattle.hpp"
 #include "sdl/ApplicationState.hpp"
 #include "multiplayer/Session.hpp"
 #include "multiplayer/WorldState.hpp"
-#include "eagler/gameplay/CooperativeRules.hpp"
 #include <cmath>
 #include <cstdlib>
 
@@ -179,12 +179,6 @@ TEST(ghost_rescue_resources) {
     CHECK(!battle.rescue_seat(1, 1));
     battle.seat_huds[0].extra_lives = 0;
     CHECK(!battle.rescue_seat(0, 1));
-    u8 transfer = 0;
-    bool granted = false;
-    for (int tap = 0; tap < 5; ++tap)
-        granted = eagler::cooperative::AdvanceLifeTransfer(transfer, true, true);
-    CHECK(granted);
-    CHECK_EQ(unsigned(transfer), 0u);
 }
 
 TEST(team_wipe_180) {
@@ -294,7 +288,7 @@ TEST(menu_edges_pause_dialogue) {
     CHECK(assets && root);
     if (!assets || !root) return;
     th13test::set_save_path("manual-trance-pause.bin");
-    CHECK(app.audio_device.initialize_for_test(assets,
+    CHECK(th13test::load_music(app.audio_device, assets,
         std::string(root) + "/games/th13/thbgmogg.dat"));
     CHECK(app.initialize(false));
     CHECK(app.configure_multiplayer(2, {0, 1, 0}, 0));

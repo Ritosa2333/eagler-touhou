@@ -53,6 +53,21 @@
     };
   }
   root.installNetplayInputLatencyProbe = installNetplayInputLatencyProbe;
-  if (typeof window !== 'undefined' && window.parent !== window)
-    root.__th07InputLatencyProbe = installNetplayInputLatencyProbe();
+  if (typeof window !== 'undefined' && window.parent !== window) {
+    const probe = root.__th07InputLatencyProbe = installNetplayInputLatencyProbe();
+    window.addEventListener('message', event => {
+      const data = event.data;
+      if (event.source !== window.parent || event.origin !== location.origin ||
+          data?.game !== 'th07' || data.protocol !== 'eagler-touhou/1' ||
+          data.epoch !== window.__eaglerRuntimeEpochV1) return;
+      if (data.command === 'direct-touch') probe.receive(data);
+      if (data.command !== 'launch') return;
+      const bridge = window.__eaglerDirectInputBridge;
+      window.__eaglerDirectInputBridge = {...bridge, submit(message) {
+        const accepted = bridge.submit(message);
+        if (accepted && message.command === 'direct-touch') probe.receive(message);
+        return accepted;
+      }};
+    });
+  }
 })(globalThis);

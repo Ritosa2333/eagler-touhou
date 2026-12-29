@@ -1,16 +1,16 @@
 #include "ecl/ecl_test_fixtures.hpp"
 #include "game/StageBattle.hpp"
-#include "multiplayer/WorldState.hpp"
+#include "harness/test_paths.hpp"
 #include <eagler/gameplay/CooperativeRules.hpp>
-#include <fstream>
 #include <memory>
 #include "../../../runtime/cooperative-life-cases.hpp"
+#include "multiplayer/WorldState.hpp"
 using namespace th13;
 using namespace th13test;
 namespace {
 struct Host final : StageBattleServices {
-    bool life_hud(i32,i32) override { return true; }
-    bool bomb_hud(i32,i32) override { return true; }
+    bool life_hud(i32, i32) override { return true; }
+    bool bomb_hud(i32, i32) override { return true; }
     bool request_game_over() override { return true; }
     bool hud_sound(i32) override { return true; }
 };
@@ -18,10 +18,17 @@ struct Provider final : EclResourceProvider {
     std::vector<u8> stage;
     std::vector<std::string>* animations = nullptr;
     bool emptyShotTable = false;
-    Provider() { std::vector<u8> main; emit(main,0,23,0,0xff,0,{60000});
-        emit(main,0,10,0,0xff,0,{}); stage=build_scpt({{"main",main}}, {"enemy.anm","st01enm.anm"}); }
-    bool read(const std::string& name,std::vector<u8>& out) override {
-        if(name=="transfer.ecl"){out=stage;return true;}
+    Provider() {
+        std::vector<u8> main;
+        emit(main, 0, 23, 0, 0xff, 0, {60000});
+        emit(main, 0, 10, 0, 0xff, 0, {});
+        stage = build_scpt({{"main", main}}, {"enemy.anm", "st01enm.anm"});
+    }
+    bool read(const std::string& name, std::vector<u8>& out) override {
+        if (name == "transfer.ecl") {
+            out = stage;
+            return true;
+        }
         if (emptyShotTable && name.size() > 4 && name.compare(name.size()-4, 4, ".sht") == 0) {
             // A single empty firing block keeps this input-only case independent
             // of the retail player tables. The existing asset cases still load them.
@@ -30,44 +37,67 @@ struct Provider final : EclResourceProvider {
             out[0xf4] = 0xff;
             return true;
         }
-        const char* root=std::getenv("TH13_NATIVE_ASSET_ROOT");
-        std::ifstream file(std::string(root&&*root?root:"/work/artifacts/reference/raw")+"/"+name,std::ios::binary);
-        if(!file)return false;out.assign(std::istreambuf_iterator<char>(file),{});return true;
+        return read_asset(name, out);
     }
-    bool animation(u32,const std::string& name) override{
-        animations->push_back(name);return true;
+    bool animation(u32, const std::string& name) override {
+        animations->push_back(name);
+        return true;
     }
 };
 struct Fixture {
-    Provider provider; Host host; SessionState progress; HudPlayerState hud;
-    HudScoreState score; StageBattle battle;
-    bool init(i32 players=2) {
-        provider.animations=&battle.sim.anim_list;
-        if(!battle.load(provider,"transfer.ecl",2,host,progress,hud,score) ||
-           !battle.enable_seats(provider,players,{0,1,2})){
-            std::fprintf(stderr,"transfer fixture load: %s\n",battle.error().c_str());return false;
+    Provider provider;
+    Host host;
+    SessionState progress;
+    HudPlayerState hud;
+    HudScoreState score;
+    StageBattle battle;
+    bool init(i32 players = 2) {
+        provider.animations = &battle.sim.anim_list;
+        if (!battle.load(provider, "transfer.ecl", 2, host, progress, hud, score) ||
+            !battle.enable_seats(provider, players, {0, 1, 2})) {
+            std::fprintf(stderr, "transfer fixture load: %s\n", battle.error().c_str());
+            return false;
         }
-        progress.ending_points=0;
-        for(i32 seat=0;seat<players;++seat) {
-            auto& state=battle.seats[size_t(seat)];
-            state.initialized=true;state.phase=StagePlayerState::Phase::Active;
-            state.phase_frame=0;state.invulnerable=10000;place(seat,float(seat*20),400);
-            battle.seat_huds[size_t(seat)].power=200;
+        progress.ending_points = 0;
+        for (i32 seat = 0; seat < players; ++seat) {
+            auto& state = battle.seats[size_t(seat)];
+            state.initialized = true;
+            state.phase = StagePlayerState::Phase::Active;
+            state.phase_frame = 0;
+            state.invulnerable = 10000;
+            place(seat, float(seat * 20), 400);
+            battle.seat_huds[size_t(seat)].power = 200;
         }
         return true;
     }
-    void place(i32 seat,float x,float y) {
-        auto& s=battle.seats[size_t(seat)];s.x=x;s.y=y;
-        s.fixed_x=i32(x*128);s.fixed_y=i32(y*128);
+    void place(i32 seat, float x, float y) {
+        auto& s = battle.seats[size_t(seat)];
+        s.x = x;
+        s.y = y;
+        s.fixed_x = i32(x * 128);
+        s.fixed_y = i32(y * 128);
     }
-    void frame(u32 a=0,u32 b=0,u32 c=0) {
-        const u32 held[3]={a,b,c};
-        for(i32 seat=0;seat<battle.seat_count;++seat)battle.seat_inputs[size_t(seat)].update(held[seat]);
+    void frame(u32 a = 0, u32 b = 0, u32 c = 0) {
+        const u32 held[3] = {a, b, c};
+        for (i32 seat = 0; seat < battle.seat_count; ++seat)
+            battle.seat_inputs[size_t(seat)].update(held[seat]);
         CHECK(battle.step(battle.seat_inputs[0]));
     }
-    void taps(u32 bit,i32 count=5) { for(i32 tap=0;tap<count;++tap){frame(bit);if(tap+1<count)frame();} }
-    Item* gift() {for(auto& item:battle.item_manager.items())if(item.alive&&item.target_seat>=0)return &item;return nullptr;}
-    void settle(){for(i32 frame=0;frame<20&&gift();++frame)this->frame();}
+    void taps(u32 bit, i32 count = 5) {
+        for (i32 tap = 0; tap < count; ++tap) {
+            frame(bit);
+            if (tap + 1 < count) frame();
+        }
+    }
+    Item* gift() {
+        for (auto& item : battle.item_manager.items())
+            if (item.alive && item.target_seat >= 0) return &item;
+        return nullptr;
+    }
+    void settle() {
+        for (i32 frame = 0; frame < 20 && gift(); ++frame)
+            this->frame();
+    }
 };
 struct LifeSteps {
     std::unique_ptr<Fixture> game;
@@ -112,7 +142,7 @@ TEST(life_fifth_press_and_corrected_flight) {
     CHECK(!f.game->gift());
     CHECK_EQ(f.lives(0), 1); CHECK_EQ(f.lives(1), 3); CHECK_EQ(f.lives(2), 2);
 }
-TEST(life_five_edges_targeted_no_broadcast) {
+TEST(gift_not_broadcast) {
     Fixture f;CHECK(f.init(3));f.place(1,20,400);f.place(2,21,400);
     f.battle.defer_item_side=true;
     f.battle.seat_huds[0].extra_lives=3;f.battle.seat_huds[1].extra_lives=0;

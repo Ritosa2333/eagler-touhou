@@ -1,4 +1,5 @@
 # Preserve immutable historical fixture bytes on every platform.
+archive/th09-multiplayer-20261018/**/*.json -text
 launcher/tests/fixtures/ui-history/** -text whitespace=-blank-at-eol
 
 # Keep the shared versus player and its development copy byte-identical.
@@ -6,6 +7,10 @@ ports/th09/web/sdl-runtime/replay-player.mjs text eol=lf
 
 # Unified patches carry a context prefix before source indentation and blank lines.
 common/third_party/libdatachannel/*.patch text eol=lf whitespace=-blank-at-eol,-space-before-tab
+tests/runtime/th02/*.patch text eol=lf whitespace=-blank-at-eol,-space-before-tab
+tests/th08/**/*.patch text eol=lf whitespace=-blank-at-eol,-space-before-tab
+tests/th10/**/*.patch text eol=lf whitespace=-blank-at-eol,-space-before-tab
+tests/render/th11/presentation-lab/*.patch text eol=lf whitespace=-blank-at-eol,-space-before-tab
 archive/**/*.patch text eol=lf whitespace=-blank-at-eol,-space-before-tab
 
 # Generated audio declarations are compared byte-for-byte by the source builder.

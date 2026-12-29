@@ -1,4 +1,5 @@
 // Offline: node mobile-release-evidence-summary.mjs OUTPUT.json SIX_REPORT_PATHS...
+import {evidenceArchive} from './evidence-paths.mjs';
 import {readFileSync, writeFileSync, existsSync} from 'node:fs';
 import {createHash} from 'node:crypto';
 import {resolve} from 'node:path';
@@ -33,7 +34,7 @@ function invocation(path) {
     firstFailureText: value.status !== 0 ? log.value?.slice(0, 4096) ?? null : null} : null};
 }
 function priorAttempts() {
-  const file = read(resolve(root, 'docs/multiplayer/rollback-mobile-run-corrections.json'));
+  const file = read(resolve(evidenceArchive,'rollback-mobile-run-corrections.json'));
   return {...artifact(file), record: file.value ?? null, attempts: array(file.value?.attempts).map(a => ({
     ...a, retained: array(a.retained).map(p => p.endsWith('-invocation.json')
       ? invocation(resolve(root, p)) : (() => {const f = read(resolve(root, p), false);

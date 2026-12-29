@@ -471,8 +471,6 @@ try{
   const binary=await response.arrayBuffer();const module=await WebAssembly.compile(binary);
   if(WebAssembly.Module.imports(module).length)throw Error('核心不应依赖外部导入');
   const instance=await WebAssembly.instantiate(module,{});nativeRaw=instance.exports;core=nativeRaw;loadScores();core=localExportFacade(nativeRaw,recordNativeCommand,beforeNativeCommand);
-  // Read-only diagnostics and deterministic commands for local QA.
-  window.th01Native={core,buttons,reset,pause:setPaused,audio:()=>({ready:sfxReady,enabled:sfxEnabled,buffers:sfxBuffers.size,cursor:soundCursor,musicWanted,musicTrack,musicPlaying:musicEnabled&&musicContext?.state==='running',musicLoop:musicSource?[musicSource.loopStart,musicSource.loopEnd]:null})};
   $('start').disabled=false;$('start').textContent=solo?'开始单人游戏 →':'开始本地合作 →';requestAnimationFrame(loop);
 }catch(error){$('setupSummary').textContent=`加载失败：${error.message}`;$('start').textContent='游戏资源加载失败';console.error(error);}
 addEventListener('pagehide',()=>{nativeRecorder?.finish('原生本地页面关闭');nativeRecorder?.close();});

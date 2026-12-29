@@ -5,9 +5,6 @@
 #include "../../../portable/sdl/RenderCommands.hpp"
 
 namespace th08 {
-#ifdef TH_MULTIPLAYER_FIXTURES
-bool fixture_projection_reuse(bool enabled);
-#endif
 using namespace touhou::graphics;
 using touhou::graphics::DepthFunc;
 using touhou::graphics::ColorOp;

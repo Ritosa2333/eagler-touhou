@@ -1,6 +1,7 @@
 // Matched-source build comparison after an explicit checkout line-ending fix.
 // The initial comparison script/evidence and original builds remain frozen.
 // Run only after both candidate builds finish; no compiler/browser is spawned.
+import {evidenceArchive, evidenceOutput} from './evidence-paths.mjs';
 import {readFileSync,writeFileSync,statSync,existsSync} from 'node:fs';
 import {createHash} from 'node:crypto';
 import {resolve} from 'node:path';
@@ -9,9 +10,9 @@ const root=fileURLToPath(new URL('../../../../ports/th09/',import.meta.url));
 const old='D:/workspace/eagler/worktrees/th09-rollback-4x';
 const digest=bytes=>createHash('sha256').update(bytes).digest('hex');
 const file=path=>{const bytes=readFileSync(path);return {path,bytes:bytes.length,sha256:digest(bytes)};};
-const planPath=resolve(root,'docs/multiplayer/rollback-mobile-validation-plan.json');
+const planPath=resolve(evidenceArchive,'rollback-mobile-validation-plan.json');
 const plan=JSON.parse(readFileSync(planPath));
-const output=resolve(root,'docs/multiplayer/rollback-mobile-build-matched-evidence.json');
+const output=evidenceOutput('rollback-mobile-build-matched-evidence.json');
 if(existsSync(output))throw Error('Retained mobile build evidence exists');
 const canonicalFlags=(flags,title)=>flags.map(value=>value.replaceAll('\\','/').replaceAll(title.replaceAll('\\','/').replace(/\/$/,''),'TITLE_ROOT'));
 const pairs=[];
@@ -59,7 +60,7 @@ const invocations=['mobile-rollback-build-release-matched-01','mobile-rollback-b
 const evidence={schema:'th09/mobile-build-evidence/1',createdAt:new Date().toISOString(),
  passed:pairs.every(x=>x.passed)&&invocations.every(x=>x.status===0&&x.scriptSha256===x.scriptAfterSha256&&JSON.stringify(x.identityBefore)===JSON.stringify(x.identityAfter)),
  scope:'Build inputs and binary identities; this is neither gameplay correctness nor a performance result. Root-path compiler include relocation is normalized explicitly; raw flags remain below.',
- initialComparison:file(resolve(root,'docs/multiplayer/rollback-mobile-build-evidence.json')),lineEndingControl:file(resolve(root,'docs/multiplayer/rollback-mobile-line-ending-control.json')),plan:file(planPath),analyzer:file(fileURLToPath(import.meta.url)),pairs,invocations};
+ initialComparison:file(resolve(evidenceArchive,'rollback-mobile-build-evidence.json')),lineEndingControl:file(resolve(evidenceArchive,'rollback-mobile-line-ending-control.json')),plan:file(planPath),analyzer:file(fileURLToPath(import.meta.url)),pairs,invocations};
 writeFileSync(output,JSON.stringify(evidence,null,2)+'\n',{flag:'wx'});
 console.log(JSON.stringify({passed:evidence.passed,output,...file(output),pairs:pairs.map(({name,passed,checks,sourceCount,unchangedSourceCount,changed,wasmBytesDelta,candidate})=>({name,passed,checks,sourceCount,unchangedSourceCount,changed,wasmBytesDelta,candidate}))}));
 if(!evidence.passed)process.exitCode=1;

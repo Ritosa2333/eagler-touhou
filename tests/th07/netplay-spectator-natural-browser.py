@@ -1,6 +1,6 @@
 """Compare native th06/th07 multiplayer Replay owners through real play.
 
-Requires a built production Runtime, local music/font inputs and Playwright.
+Requires a Runtime built with callback diagnostics, local music/font inputs and Playwright.
 The default scenario uses production gameplay and native scripted input.
 Private observation builds declare their stage and protected seats in the
 receipt. Native same-frame samples cover playback and timeline navigation.
@@ -43,26 +43,25 @@ fixture_path=build/'private-spectator.json'
 fixture=json.loads(fixture_path.read_text(encoding='utf-8')) if fixture_path.is_file() else None
 assert (build/(game+'.wasm')).is_file() and args.font.is_file()
 wasm=hashlib.sha256((build/(game+'.wasm')).read_bytes()).hexdigest()
-host=(root/('tests/'+game+'/netplay-spectator-browser-host.html')).read_text()
+host=(root/'tests'/game/'netplay-spectator-browser-host.html').read_text(encoding='utf-8')
+scenario={'music':args.music,'physical':args.physical_input}
 if fixture:
  assert fixture['privateSpectatorFixture'] is True and fixture['wasm']==wasm
  if game=='th07':
   assert fixture['initialStage'] in range(1,7)
-  host=host.replace('netplayTestFrames: 12000,','netplayTestFrames: 12000, netplayTestStage: '+str(fixture['initialStage'])+',')
-  if fixture.get('forceStageTransition'):
-   host=host.replace('netplayStageTransition: stageTransition,','netplayStageTransition: true,').replace('netplayTestFrames: 12000,','netplayTestFrames: 24000,')
+  scenario.update(initialStage=fixture['initialStage'],forceStageTransition=bool(fixture.get('forceStageTransition')))
 bgmdir='/bgm/' if game=='th06' else '/bgm-ogg/'
 resources=[{'path':bgmdir+p.name,'url':'/music/'+p.name} for p in sorted(music.glob(game+'_??.ogg'))]
 if args.music=='ogg':
  assert resources,'OGG inputs are required for the music scenario'
- host=host.replace('music: "none"','music: "ogg"').replace('resources: []','resources: '+json.dumps(resources))
-host=host.replace('await send("configure", {','''const w=iframe.contentWindow;let fs=w.FS||w.Module?.FS;
+ scenario['resources']=resources
+scenario_script='globalThis.spectatorScenario='+json.dumps(scenario)+r''';
+    globalThis.spectatorScenario.observeMusic=w=>{
+      let fs=w.FS||w.Module?.FS;
       if(!fs){try{fs=w.eval('FS')}catch{}}
       w.__musicOpens=[];
-      if(fs?.open){const open=fs.open;fs.open=function(path,...args){if(typeof path==='string'&&/\\.(?:ogg|wav)$/.test(path))w.__musicOpens.push(path);return open.call(this,path,...args);};}
-      await send("configure", {''')
-if args.physical_input:
- host=host.replace('netplayPhysicalInput: false','netplayPhysicalInput: true').replace('netplayScriptedInput: true','netplayScriptedInput: false')
+      if(fs?.open){const open=fs.open;fs.open=function(path,...args){if(typeof path==='string'&&/\.(?:ogg|wav)$/.test(path))w.__musicOpens.push(path);return open.call(this,path,...args);};}
+    };'''
 
 class Handler(SimpleHTTPRequestHandler):
  def log_message(self,*args):pass
@@ -97,6 +96,7 @@ try:
    room=game+'mp-natural-'+str(time.time_ns());m.admit_lobby(setup,relaybase,room,'natural_view',count,args.difficulty,args.challenge)
    pages=[b.new_page() for _ in range(count+1)]
    for seat,p in enumerate(pages):
+    p.add_init_script(scenario_script)
     p.add_init_script(('' if args.rtc else 'delete globalThis.RTCPeerConnection; ') + '''addEventListener('message',e=>{const m=e.data||{};if(m.event==='runtime-info'&&m.spectatorPlayback)globalThis.__spectatorPlaybackReport=m.spectatorPlayback;});''');p.on('pageerror',lambda e:report['errors'].append(str(e)))
     if seat==count:
      admission_deadline=time.monotonic()+args.timeout

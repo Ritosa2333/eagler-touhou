@@ -6,7 +6,7 @@ import {tmpdir} from 'node:os';
 import {join, resolve} from 'node:path';
 
 const port = process.argv[2];
-if (!/^th(?:08|10)(?:-mp)?$/.test(port)) throw Error('Expected th08, th08-mp, th10 or th10-mp');
+if (!/^(?:th(?:08|10)(?:-mp)?|th20)$/.test(port)) throw Error('Expected th08, th08-mp, th10, th10-mp or th20');
 const game = port.replace(/-mp$/, '');
 const sdk = process.env.WASI_SDK_PATH;
 const suffix = process.platform === 'win32' ? '.exe' : '';
@@ -21,13 +21,13 @@ const flags = [...(sdk ? ['--target=wasm32-wasip1'] : []), '-O2', '-ffp-contract
 const run = (exe, args) => execFileSync(exe, args, {stdio:'inherit', windowsHide:true});
 try {
   run(cc, [...flags, '-std=c11', '-DSOFTFLOAT_FAST_INT64', '-DINLINE_LEVEL=5',
-    '-c', join(cpp, game === 'th08' ? '' : 'rebuild', 'third_party/softfloat.c'), '-o', softfloat]);
-  for (const probe of ['arithmetic-cases', 'truncate-test']) {
+    '-c', join(cpp, game === 'th10' ? 'rebuild' : '', 'third_party/softfloat.c'), '-o', softfloat]);
+  for (const probe of game === 'th20' ? ['truncate-test'] : ['arithmetic-cases', 'truncate-test']) {
     const target = join(build, probe + (sdk ? '.wasm' : suffix));
     run(compiler, [...flags, '-std=c++17', '-DTEST_GAME=' + game,
       '-I' + join(root, 'common/include'), '-I' + join(cpp, 'game'),
       '-I' + join(title, 'portable'), '-I' + join(title, 'portable/numeric'),
-      join(import.meta.dirname, probe + '.cpp'), join(cpp, 'game/Arithmetic.cpp'), softfloat, '-o', target]);
+      join(import.meta.dirname, probe + '.cpp'), ...(game === 'th20' ? [] : [join(cpp, 'game/Arithmetic.cpp')]), softfloat, '-o', target]);
     console.log(port, probe, sdk ? 'wasm32' : 'native');
     if (!sdk) run(target, []);
     else {

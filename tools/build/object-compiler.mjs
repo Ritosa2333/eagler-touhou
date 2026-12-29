@@ -10,7 +10,7 @@ const digest = bytes => createHash('sha256').update(bytes).digest('hex');
 
 export function createObjectCompiler({
   workspace, cwd, command, env = process.env, objects, headers, sources,
-  inputs = [], commonRoot, generated = [], responseDirectory,
+  inputs = [], commonRoot, extraRoots, generated = [], responseDirectory,
 }) {
   const [driver, ...args] = command;
   const version = spawnSync(driver, [...args, '-v'], {cwd, env, encoding: 'utf8', windowsHide: true});
@@ -101,7 +101,7 @@ export function createObjectCompiler({
     for (const file of [...used].sort()) {
       if (hashes.get(file) !== digest(readFileSync(file))) throw new Error('Source changed during build: ' + file);
       if (generated.includes(file)) continue;
-      if (tools.has(file) || isSourceDependency(workspace, file, commonRoot)) {
+      if (tools.has(file) || isSourceDependency(workspace, file, commonRoot, extraRoots)) {
         inventory[relative(workspace, file).replaceAll('\\', '/')] = hashes.get(file);
       }
     }

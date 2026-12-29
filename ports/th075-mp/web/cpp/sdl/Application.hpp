@@ -61,7 +61,7 @@ public:
   }
  }
  bool open_replay(const char*,u32);
- bool restart();bool probe_scene(u8);bool probe_battle(u8,u8,u8,u8);
+ bool restart();
  bool prepare_multiplayer(u32,u8,u8,u8,u8,u8);
  bool prepare_multiplayer_selection(u32 seed,u8 difficulty);
  bool start_multiplayer_battle(u32 seed);

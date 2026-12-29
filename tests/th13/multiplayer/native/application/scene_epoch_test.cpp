@@ -1,4 +1,5 @@
-#include "test_paths.hpp"
+#include "audio/offline.hpp"
+#include "harness/test_paths.hpp"
 #include "harness/test_framework.hpp"
 #include "sdl/ApplicationState.hpp"
 #include "multiplayer/Session.hpp"
@@ -17,7 +18,7 @@ bool boot(App& app, i32 client) {
     th13test::set_save_path(save.c_str());
     const char* assets = std::getenv("TH13_NATIVE_ASSET_ROOT");
     const char* root = std::getenv("TH13_NATIVE_REPO_ROOT");
-    return assets && root && app.audio_device.initialize_for_test(
+    return assets && root && th13test::load_music(app.audio_device,
         assets, std::string(root) + "/games/th13/thbgmogg.dat") && app.initialize(false);
 }
 

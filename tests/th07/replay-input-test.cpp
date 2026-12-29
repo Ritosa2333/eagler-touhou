@@ -74,13 +74,6 @@ bool GetMultiplayerPlaybackFrame(i32, i32, eagler::input::FrameInput *out, std::
     return true;
 }
 }
-#ifdef TH_ENABLE_NETPLAY
-namespace Netplay::Th07DeterminismProbe
-{
-void BeforeDemoReplayFrame() {}
-void AfterDemoReplayFrame() {}
-}
-#endif
 
 static void Reset(GameConfiguration &cfg)
 {

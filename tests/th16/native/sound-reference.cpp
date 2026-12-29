@@ -4,7 +4,7 @@
 // Stop / SetCurrentPosition / SetPan / SetVolume / Play，与原版记录逐行比对后退出。
 // 原版函数锚点：0x45e150 播放 / 0x45e1f0 按位置播放 / 0x45e2a0 停止 / 0x45e330 尾段消费（同声部合并、声像取平均）/
 //               0x45e8d0 重播 / 0x42e4d0 暂停 / 0x440bd0 恢复。
-// 与相邻用例的关系：黄金与 tests/th16/sound.test.mjs 同一份（tools/oracle/sound-oracle.py 以 Unicorn 直跑原版得到）；
+// 与相邻用例的关系：黄金与 tests/th16/harness/sound.test.mjs 同一份（tools/oracle/sound-oracle.py 以 Unicorn 直跑原版得到）；
 // 宿主 AudioDevice 的音效声部（SoundOutput 实现）承接这里登记的每一次调用。
 #include "Test.hpp"
 

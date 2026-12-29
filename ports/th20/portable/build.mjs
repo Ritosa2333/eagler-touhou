@@ -19,18 +19,13 @@ const imgui=resolve(process.env.EAGLER_COMMON_ROOT??resolve(workspace,'../../com
 const audioInclude=resolve(process.env.EAGLER_COMMON_ROOT??resolve(workspace,'../../common'),'include');
 const thprac=false;
 if(process.argv.includes('--thprac'))throw Error('TH20 has no thprac runtime.');
-const replayClockExperiments=game==='th20'&&process.env.TH20_REPLAY_CLOCK_EXPERIMENTS==='1';
 const common=['-I'+imgui,'-Werror=nonportable-include-path','-O2','-g0','-fno-strict-aliasing','-ffp-contract=off','-DTH_SDL3=1','-DTH_NATIVE_PLATFORM=1','--use-port=sdl3','--use-port=sdl3_ttf','-I'+resolve(workspace,'portable/sdl'),...(game==='th20'?['-I'+resolve(root,'cpp/shim'),'-I'+resolve(workspace,'src')]:[]),...(thcrap?['-DTH_ENABLE_THCRAP=1']:[]),...(thprac?['-DTH_ENABLE_THPRAC=1']:[])];
 if(presentationLab)common.push('-DTH_PRESENTATION_AUDIT=1');
 const excluded=new Set(game==='th10'?['LegacyBridge.cpp','LegacyCallbacks.cpp','Exports.cpp','Freestanding.cpp',thcrap?'LocalizationStub.cpp':'Localization.cpp']:game==='th08'?['RuntimeExports.cpp']:[]);
 const sources=game==='th20'?[]:readdirSync(resolve(root,'cpp/game')).filter(n=>n.endsWith('.cpp')&&!excluded.has(n)).map(n=>'cpp/game/'+n);
 if(game==='th20'){
- // TH20 keeps its game code in src/ (in-place port, guarded by
- // TH_SDL3 ifdefs). Oracle/cpu-compare/test translation units stay out of the wasm build.
- // verify/backend_smoke/replay_format_probe are host-side CLI tools with their own
- // main() and CMake-injected SHA defines, not game runtime; excluded from the wasm link.
- const recon=resolve(workspace,'src'),skip=/oracle|test|diagnostics|audit|link_probe|cpu_compare|archive[\\/]verify\.cpp|backend_smoke\.cpp|replay_format_probe\.cpp/i;
- const walk=dir=>readdirSync(dir,{withFileTypes:true}).flatMap(e=>e.isDirectory()?walk(resolve(dir,e.name)):e.name.endsWith('.cpp')&&!skip.test(relative(recon,resolve(dir,e.name)))?[resolve(dir,e.name)]:[]);
+ const recon=resolve(workspace,'src');
+ const walk=dir=>readdirSync(dir,{withFileTypes:true}).flatMap(e=>e.isDirectory()?walk(resolve(dir,e.name)):e.name.endsWith('.cpp')?[resolve(dir,e.name)]:[]);
  sources.push(...walk(recon));
  // Module headers reference each other with bare quoted includes (the native
  // CMake wires these per-target); expose every module dir plus src.
@@ -53,8 +48,8 @@ const hash=createHash('sha256');for(const path of [...headers(resolve(root,'cpp'
 const flags=[...common,game==='th20'?'-std=c++20':'-std=c++17',...(game==='th20'?['-fexceptions','-frtti','-include',resolve(root,'cpp/shim/msvc_compat.h'),'-I'+resolve(workspace,'include'),'-I'+resolve(root,'cpp'),'-msimd128','-msse','-msse2','-mavx']:['-fno-exceptions','-fno-rtti'])],prefix=JSON.stringify([flags,hash.digest('hex')]);
 if(printingRuntimeInputs)await printRuntimeInputs({workspace,root,sources:[...sources,renderer,resolve(root,game==='th10'?'cpp/rebuild/third_party/softfloat.c':'cpp/third_party/softfloat.c')],headers:[resolve(imgui,'../../include/eagler/audio/WebSfx.hpp'),...headerInputs(resolve(root,'cpp'),resolve(workspace,'portable/sdl'),resolve(workspace,'portable/numeric'),resolve(workspace,'portable/input'),resolve(workspace,'src'),imgui)],flags});
 const objects=resolve(out,'objects');if(!printingRuntimeInputs)mkdirSync(objects,{recursive:true});
-async function compile(source,name,c=false){const experiment=replayClockExperiments&&source.endsWith('ReplayVerifier.cpp')?['-DTH20_REPLAY_CLOCK_EXPERIMENTS=1']:[];const object=resolve(objects,name+'.o'),key=createHash('sha256').update(prefix).update(experiment.join()).update(observed(source)).digest('hex');if(existsSync(object)&&existsSync(object+'.key')&&readFileSync(object+'.key','utf8')===key)return object;
- await run([...(c?[...common,'-std=c11','-DSOFTFLOAT_FAST_INT64','-DINLINE_LEVEL=5']:flags),...experiment,'-c',source,'-o',object]);writeFileSync(object+'.key',key);return object;
+async function compile(source,name,c=false){const object=resolve(objects,name+'.o'),key=createHash('sha256').update(prefix).update(observed(source)).digest('hex');if(existsSync(object)&&existsSync(object+'.key')&&readFileSync(object+'.key','utf8')===key)return object;
+ await run([...(c?[...common,'-std=c11','-DSOFTFLOAT_FAST_INT64','-DINLINE_LEVEL=5']:flags),'-c',source,'-o',object]);writeFileSync(object+'.key',key);return object;
 }
 console.log('Build '+game+' C++ / SDL3 / Emscripten');
 // Populate SDL's port cache once before parallel translation units use it.
@@ -85,5 +80,5 @@ const sourceFiles=[...sources.map(p=>resolve(root,p)),...headers(resolve(root,'c
 const inventory=Object.fromEntries(sourceFiles.map(p=>[relative(workspace,p).replaceAll('\\','/'),sha(observed(p))]));
 const sdkMetadata=resolve(sdk,'touhou-sdk.json');
 const toolchain=existsSync(sdkMetadata)?JSON.parse(readFileSync(sdkMetadata)):{emsdkRoot:relative(workspace,sdk).replaceAll('\\','/'),layout:'external'};
-const report={builtAt,game,kind:'cpp-sdl3',profile,diagnostic:presentationLab||replayClockExperiments,replayClockExperiments,version:game==='th10'?'3.5.1-sdl3':game==='th08'?'3.4.0-sdl3':'1.0.0-sdl3',features:{thprac,languages:thcrap,focusHitbox:false},...{architecture:{loop:'cpp-original-cadence-skip-expired-single-tick',audio:'miniaudio-sdl3',renderer:'cpp-gles-semantic-batched',graphicsInterface:'semantic-state-texture-matrix',vertexUpload:'web-bufferData-direct-game-batches-cached-vao',files:'sdl-io-idbfs',fonts:'sdl3-ttf',input:'cpp-sdl',launcher:'eagler-touhou/1'}},sdlVersion:'3.4.2',sources,sourceFiles:inventory,sharedSources:['Renderer.cpp','Renderer.hpp','Shaders.hpp','GraphicsState.hpp','AssetPixelFormat.hpp','RenderCommands.hpp','LegacyGraphics.hpp','ExactFloat.hpp','MotionTrack.hpp'],bytes:wasm.length,sha256:sha(wasm),loaderSha256:sha(readFileSync(output)),imports:WebAssembly.Module.imports(module),exports:WebAssembly.Module.exports(module),toolchain};
+const report={builtAt,game,kind:'cpp-sdl3',profile,diagnostic:presentationLab,version:game==='th10'?'3.5.1-sdl3':game==='th08'?'3.4.0-sdl3':'1.0.0-sdl3',features:{thprac,languages:thcrap,focusHitbox:false},...{architecture:{loop:'cpp-original-cadence-skip-expired-single-tick',audio:'miniaudio-sdl3',renderer:'cpp-gles-semantic-batched',graphicsInterface:'semantic-state-texture-matrix',vertexUpload:'web-bufferData-direct-game-batches-cached-vao',files:'sdl-io-idbfs',fonts:'sdl3-ttf',input:'cpp-sdl',launcher:'eagler-touhou/1'}},sdlVersion:'3.4.2',sources,sourceFiles:inventory,sharedSources:['Renderer.cpp','Renderer.hpp','Shaders.hpp','GraphicsState.hpp','AssetPixelFormat.hpp','RenderCommands.hpp','ExactFloat.hpp','MotionTrack.hpp'],bytes:wasm.length,sha256:sha(wasm),loaderSha256:sha(readFileSync(output)),imports:WebAssembly.Module.imports(module),exports:WebAssembly.Module.exports(module),toolchain};
 writeFileSync(resolve(out,'build.json'),JSON.stringify(report,null,2)+'\n');console.log(JSON.stringify({game,bytes:wasm.length,sha256:report.sha256,output},null,2));

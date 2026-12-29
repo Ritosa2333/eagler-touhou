@@ -24,7 +24,7 @@ const sdk = process.env.WASI_SDK_PATH ?? [
 ].find(path => existsSync(resolve(path, 'bin/clang++.exe')));
 if (!sdk) throw new Error('Set WASI_SDK_PATH to the installed WASI SDK directory.');
 const compiler = resolve(sdk, 'bin', process.platform === 'win32' ? 'clang++.exe' : 'clang++');
-const out = resolve(root, 'artifacts/multiplayer-tests' + (sanitized ? '-audio-ubsan' : ''));
+const out = resolve(process.env.TH10_TEST_ARTIFACTS || resolve(root,'artifacts'),'multiplayer-tests' + (sanitized ? '-audio-ubsan' : ''));
 mkdirSync(out, { recursive: true });
 const common = resolve(process.env.EAGLER_COMMON_ROOT ?? resolve(root, '../../common'));
 const softfloat = resolve(out, 'softfloat.o');

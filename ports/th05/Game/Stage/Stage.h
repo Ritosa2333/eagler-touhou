@@ -73,7 +73,6 @@ class CStageResource;
 
 class CStage : public CScheme
 {
-friend struct PracticeTests;
 	int StepFrame(unsigned short liveInput);
  bool m_practiceDialoguePending=false;
  int m_practiceSeekDamage=0;

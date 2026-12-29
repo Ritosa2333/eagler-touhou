@@ -1,6 +1,6 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import {expectedDisconnectConsole} from '../../ports/th11-mp/portable/multiplayer/acceptance-errors.mjs';
+import {expectedDisconnectConsole} from '../../tests/netplay/th11/browser/acceptance-errors.mjs';
 
 test('only the observed, deliberately closed peer notification is expected',()=>{
   const entry={seat:0,checkerMs:101,kind:'console-error',error:'Error: RTC peer P2 input channel closed\n at native bridge'};

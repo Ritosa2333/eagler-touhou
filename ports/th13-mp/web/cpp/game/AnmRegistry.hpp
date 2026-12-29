@@ -121,6 +121,5 @@ public:
                  const std::vector<AnmVm*>* embedded_vms = nullptr);
     u32 pool_slot(const AnmVm& vm) const noexcept;
     bool is_embedded_referenced(const AnmVm* vm) const noexcept;
-    void poison_dead_slots_for_test();
 };
 }

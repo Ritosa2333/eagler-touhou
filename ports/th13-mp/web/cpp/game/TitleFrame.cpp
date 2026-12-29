@@ -1,10 +1,9 @@
 #include "TitleFrame.hpp"
-#include "DrawCapture.hpp"
 
 namespace th13 {
 
-TitleFrame::TitleFrame(TitleState& s, SessionState& p, TitleFrameServices& h, FrameScheduler& f, AnmManager& a)
-    : state(s), progress(p), host(h), scheduler(f), animations(a) {
+TitleFrame::TitleFrame(TitleState& s, SessionState& p, TitleFrameServices& h, FrameScheduler& f)
+    : state(s), progress(p), host(h), scheduler(f) {
     callbacks[0].owner = callbacks[1].owner = this;
     callbacks[0].enabled = true;
     callbacks[1].enabled = true;
@@ -18,7 +17,6 @@ TitleFrame::TitleFrame(TitleState& s, SessionState& p, TitleFrameServices& h, Fr
             return i32(FrameAction::Error);
         if (i32(frame.state.screen) == i32(TitleScreen::MusicRoom) && !frame.host.draw_title_music_room_texts())
             return i32(FrameAction::Error);
-        frame.submit_side_strips();
         return i32(FrameAction::Continue);
     };
     if (scheduler.add(callbacks[0], FramePass::Update, 6) < 0 || scheduler.add(callbacks[1], FramePass::Draw, 2) < 0)
@@ -140,51 +138,6 @@ bool TitleFrame::update(const TitleFrameInput& value) {
     }
     state.age.tick(&progress.rate);
     return true;
-}
-
-void TitleFrame::submit_side_strips() { emit_title_side_strips(animations); }
-
-void emit_title_side_strips(AnmManager& animations) {
-    if (!draw_capture || !draw_capture->legacy_harness()) return;
-    auto* text = animations.resource(0);
-    if (!text) return;
-    struct Strip {
-        u32 entry, layer;
-        float x0, x1;
-    };
-    const Strip strips[4] = {
-        {2, 29, 127.5f, 511.5f}, {3, 30, 127.5f, 511.5f}, {2, 30, 127.5f, 511.5f}, {3, 20, 31.5f, 415.5f}};
-    struct Vertex {
-        float x, y, z, rhw;
-        u32 diffuse;
-        float u, v;
-    };
-    draw_capture->set_layout(touhou::graphics::VertexLayout::ScreenColorUv);
-    auto& pipeline = draw_capture->pipeline();
-    const auto tfactor_kept = pipeline.textureFactor;
-    const auto source_kept = pipeline.sourceBlend;
-    const auto destination_kept = pipeline.destinationBlend;
-    const auto equation_kept = pipeline.blendEquation;
-    pipeline.sourceBlend = touhou::graphics::BlendFactor::One;
-    pipeline.destinationBlend = touhou::graphics::BlendFactor::Zero;
-    pipeline.blendEquation = touhou::graphics::BlendEquation::Add;
-    for (const auto& strip : strips) {
-        draw_capture->bind_texture(draw_capture->texture(*text, strip.entry));
-        draw_capture->set_stale_layer(i32(strip.layer));
-        const Vertex verts[6] = {
-            {strip.x0, 15.5f, 0, 1, 0xffffffffu, 0.2f, 1.f / 30.f},
-            {strip.x1, 15.5f, 0, 1, 0xffffffffu, 0.8f, 1.f / 30.f},
-            {strip.x0, 463.5f, 0, 1, 0xffffffffu, 0.2f, 29.f / 30.f},
-            {strip.x1, 15.5f, 0, 1, 0xffffffffu, 0.8f, 1.f / 30.f},
-            {strip.x0, 463.5f, 0, 1, 0xffffffffu, 0.2f, 29.f / 30.f},
-            {strip.x1, 463.5f, 0, 1, 0xffffffffu, 0.8f, 29.f / 30.f},
-        };
-        draw_capture->primitives(touhou::graphics::Topology::Triangles, 2, verts, sizeof(Vertex));
-    }
-    pipeline.textureFactor = tfactor_kept;
-    pipeline.sourceBlend = source_kept;
-    pipeline.destinationBlend = destination_kept;
-    pipeline.blendEquation = equation_kept;
 }
 
 }

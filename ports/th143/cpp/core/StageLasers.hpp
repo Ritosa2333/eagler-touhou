@@ -95,7 +95,7 @@ static void laserTransforms(Laser&l){auto&b=l.body;
 }
 // 0044e990 returns outer Graze before checking native player states2/3/4.
 static int laserContact(float x,float y,float angle,float length,float width){if(length<=0)return 0;float half=native_player_collision::halfExtent(stage_data::hitRadius,skillSecondaryEnabled(4));int contact=native_player_collision::beam(status.px-x,status.py-y,angle,length,width,half,half);if(!contact)return 0;bool hit=contact==native_player_collision::Hit;
- if(hit){if(playerControlActive()&&!testInvulnerable&&!ui.invulnerable){if(!skillOnHit()){playerDie();}return 1;}return 0;}return 2;
+ if(hit){if(playerControlActive()&&!ui.invulnerable){if(!skillOnHit()){playerDie();}return 1;}return 0;}return 2;
 }
 static void laserGraze(float x,float y){grazeItem(x,y);}
 // 00405c70 finds the near ray/circle intersection (radius32), without

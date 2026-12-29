@@ -1,9 +1,6 @@
 // Recovered against TH08 1.00d; algorithm names and layout also informed by
 // the MIT reference credited in cpp/licenses/th08-reference-MIT.txt.
 #include "AnmRenderer.hpp"
-#ifdef TH_MULTIPLAYER_FIXTURES
-#include <MotionCadenceProbe.hpp>
-#endif
 #include "GameMath.hpp"
 #include "GraphicsMath.hpp"
 #include <cmath>
@@ -11,18 +8,8 @@
 #include <algorithm>
 
 namespace th08 {
-#ifdef TH_MULTIPLAYER_FIXTURES
-namespace {bool diagnostic_projection_reuse=true;}
-namespace {bool diagnostic_native_clip=true;}
-bool fixture_projection_reuse(bool enabled){diagnostic_projection_reuse=enabled;return enabled;}
-void fixture_native_clip(bool enabled)noexcept{diagnostic_native_clip=enabled;}
-#endif
 namespace {
 bool outside_viewport(float min_x,float max_x,float min_y,float max_y,const Viewport& viewport){
-#ifdef TH_MULTIPLAYER_FIXTURES
-    if(!diagnostic_native_clip)return number(max_x)<Extended::from_int64(viewport.x)||number(max_y)<Extended::from_int64(viewport.y)||
-        Extended::from_int64(viewport.x+viewport.width)<number(min_x)||Extended::from_int64(viewport.y+viewport.height)<number(min_y);
-#endif
     // f64 represents every f32 coordinate and u32 viewport edge exactly.
     // Keep the original u32 addition (including wrap) before conversion.
     return double(max_x)<double(viewport.x)||double(max_y)<double(viewport.y)||
@@ -31,9 +18,6 @@ bool outside_viewport(float min_x,float max_x,float min_y,float max_y,const View
 }
 // Compare original Extended bounds with exact f64 comparisons across all
 // arithmetic modes, arbitrary f32 bits, and wrapped u32 viewport edges.
-#ifdef TH_MULTIPLAYER_FIXTURES
-#include <AnmRendererProbe.inc>
-#endif
 AnmRenderer::AnmRenderer(SpriteBackend& output) : backend(output) {
     pending.reserve(6 * 4096);
     view_matrix.identity(); projection_matrix.identity(); last_world_matrix.identity();
@@ -164,12 +148,6 @@ Matrix4 AnmRenderer::world_matrix(AnmVm& vm) {
 
 void AnmRenderer::transform_world(AnmVm& vm) {
     const auto world=world_matrix(vm);
-#ifdef TH_MULTIPLAYER_FIXTURES
-    if(!diagnostic_projection_reuse){
-        for(u32 i=0;i<4;++i)GraphicsMath::project(quad[i].pos,world_vertices[i],&viewport,&projection_matrix,&view_matrix,&world);
-        last_world_matrix=world;return;
-    }
-#endif
     Matrix4 transform;GraphicsMath::compose_projection(transform,&projection_matrix,&view_matrix,&world);
     for (u32 i=0; i<4; ++i) GraphicsMath::project_composed(quad[i].pos,world_vertices[i],&viewport,transform);
     last_world_matrix=world;
@@ -191,16 +169,8 @@ i32 AnmRenderer::transform_facing_camera(AnmVm& vm, ProjectionCallback callback,
     world.m[3][0]=vm.pos.x; world.m[3][1]=vm.pos.y; world.m[3][2]=vm.pos.z;
     Vec3 projected,reference;
     Matrix4 transform;GraphicsMath::compose_projection(transform,&projection_matrix,&view_matrix,&world);
-#ifdef TH_MULTIPLAYER_FIXTURES
-    if(!diagnostic_projection_reuse)GraphicsMath::project(projected,{},&viewport,&projection_matrix,&view_matrix,&world);
-    else
-#endif
     GraphicsMath::project_composed(projected,{},&viewport,transform);
     if (projected.z<0 || projected.z>1) return -1;
-#ifdef TH_MULTIPLAYER_FIXTURES
-    if(!diagnostic_projection_reuse)GraphicsMath::project(reference,scene_camera.right,&viewport,&projection_matrix,&view_matrix,&world);
-    else
-#endif
     GraphicsMath::project_composed(reference,scene_camera.right,&viewport,transform);
     const float dx=Scalar::sub(reference.x,projected.x);
     const float dy=Scalar::sub(reference.y,projected.y);
@@ -248,9 +218,6 @@ i32 AnmRenderer::draw_inner(AnmVm& vm, u32 flags) {
         // Preserve subpixel motion for all sprites while retaining the original
         // half-pixel raster convention and the current quad's depth.
         const auto raster_position = [](float value) {
-#ifdef TH_MULTIPLAYER_FIXTURES
-            if(!diagnostic_native_clip)return (number(value)-number(.5f)).to_float();
-#endif
             return Scalar::sub(value,.5f);
         };
         quad[0].pos.x = quad[2].pos.x = raster_position(quad[0].pos.x);
@@ -281,9 +248,6 @@ i32 AnmRenderer::draw_inner(AnmVm& vm, u32 flags) {
         for (auto& vertex : quad) vertex.color = color;
     }
     set_state(vm);
-#ifdef TH_MULTIPLAYER_FIXTURES
-    multiplayer::motion_probe::CaptureQuad(vm,quad,shake);
-#endif
     add_quad(quad);
     return 0;
 }

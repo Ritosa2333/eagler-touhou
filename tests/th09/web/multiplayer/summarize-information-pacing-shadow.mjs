@@ -1,18 +1,18 @@
 // Post-execution summary of the frozen shadow evidence; never reads original game raw.
 // No model rerun, control change, browser, subprocess, or parameter search.
+import {evidenceArchive, evidenceOutput} from './evidence-paths.mjs';
 import fs from 'node:fs';
 import path from 'node:path';
 import assert from 'node:assert/strict';
 import {createHash} from 'node:crypto';
 import {fileURLToPath} from 'node:url';
 
-const project=path.resolve(fileURLToPath(new URL('../../../../ports/th09/',import.meta.url)));
 const self=fileURLToPath(import.meta.url);
-const base='docs/multiplayer/rollback-information-pacing-shadow-';
-const source=path.join(project,base+'evidence.json');
-const output=path.join(project,base+'summary.json');
+const base='rollback-information-pacing-shadow-';
+const source=path.join(evidenceArchive,'locked',base+'evidence.json');
+const output=evidenceOutput(base+'summary.json');
 const hash=bytes=>createHash('sha256').update(bytes).digest('hex');
-const identity=relative=>{const bytes=fs.readFileSync(path.join(project,relative));return {path:relative,bytes:bytes.length,sha256:hash(bytes)};};
+const identity=file=>{const bytes=fs.readFileSync(file);return {path:file,bytes:bytes.length,sha256:hash(bytes)};};
 assert.ok(!fs.existsSync(output),'Create-only summary already exists; no evidence read.');
 const bytes=fs.readFileSync(source);
 assert.equal(bytes.length,11695729,'Evidence size changed');
@@ -104,10 +104,10 @@ function analyzePeer(peer){
 const results=evidence.results.map(result=>({id:result.id,status:result.status,integrity:result.integrity,peers:result.peers.map(analyzePeer)}));
 const summary={schema:'th09-information-pacing-shadow-summary-v1',
  purpose:'Post-execution extraction of fixed evidence. No original raw reads, model rerun, new warning thresholds, or counterfactual game simulation.',
- createdAt:new Date().toISOString(),sourceEvidence:{path:base+'evidence.json',bytes:bytes.length,sha256:hash(bytes)},
- extractionSource:{path:path.relative(project,self),sha256:hash(fs.readFileSync(self))},
- executionRecord:identity(base+'execution.json'),syntaxRecord:identity(base+'syntax.json'),
- analyzer:identity('../../tests/th09/web/multiplayer/analyze-information-pacing-shadow.mjs'),plan:identity(base+'plan.json'),
+ createdAt:new Date().toISOString(),sourceEvidence:{path:source,bytes:bytes.length,sha256:hash(bytes)},
+ extractionSource:identity(self),
+ executionRecord:identity(path.join(evidenceArchive,base+'execution.json')),syntaxRecord:identity(path.join(evidenceArchive,base+'syntax.json')),
+ analyzer:identity(path.join(path.dirname(self),'analyze-information-pacing-shadow.mjs')),plan:identity(path.join(evidenceArchive,base+'plan.json')),
  interpretation:{funnel:'Sequential descriptive gate counts; exclusion totals depend on gate order and are not causal attribution.',
   support:'Four conditional survivors gate the residual forecast, not the retrospective strict-opportunity flag; warm history is a distinct gate.',
   censor:'No-warning/right-censored/contaminated gaps are not true negatives or proof of no room for improvement.',

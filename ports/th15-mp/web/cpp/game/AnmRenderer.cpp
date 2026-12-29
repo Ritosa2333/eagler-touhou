@@ -2,10 +2,9 @@
 #include "AnmOverlay.hpp"
 #include <algorithm>
 #include <cmath>
-#if TH15_DEVELOPMENT_HARNESS
-#include <emscripten.h>
-namespace {std::array<unsigned,32> render_modes{};}
-extern "C" EMSCRIPTEN_KEEPALIVE const unsigned* th15_probe_render_modes(){return render_modes.data();}
+#if TH15_PROFILE_TIMINGS
+namespace th15::profiling {std::array<unsigned,32> render_modes{};}
+using th15::profiling::render_modes;
 #endif
 namespace th15 {
 using namespace touhou::graphics;
@@ -149,7 +148,7 @@ int AnmRenderer::draw(AnmVm& vm){
         return draw(copy);
     }
 #endif
-#if TH15_DEVELOPMENT_HARNESS
+#if TH15_PROFILE_TIMINGS
  ++render_modes[vm.visual.draw_mode()&31];
 #endif
     if(vm.geometry.overlay)return overlay(vm);

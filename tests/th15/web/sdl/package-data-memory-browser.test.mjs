@@ -1,3 +1,4 @@
+import {coreOutput} from '../target.mjs';
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import {readFile,writeFile} from 'node:fs/promises';
@@ -17,5 +18,5 @@ test('Original data and measured font files retain one immutable package buffer 
    await runtime.evaluate(()=>{Module._th15_loop_stop();Module._th15_keys_clear();});const step=n=>runtime.evaluate(n=>{const c=Module;for(let i=0;i<n;i++)if(!c._th15_probe_tick())throw Error('Application stopped');const p=c._th15_probe_state();return Array.from(c.HEAP32.subarray(p/4,p/4+16));},n);const key=async code=>{await rpc(page,'keyboard',{code,down:true});await step(3);await rpc(page,'keyboard',{code,down:false});return step(3);};let state=await step(0);for(let taps=0;state[10]!==8;taps++){assert.ok(taps<12);state=await key('ArrowUp');}await runtime.evaluate(()=>Module._th15_loop_start());await rpc(page,'keyboard',{code:'KeyZ',down:true});await page.waitForFunction(()=>!document.body.classList.contains('player-active'),null,{timeout:30000});
   }
   assert.deepEqual(errors,[]);report('sdl-package-data-memory',{passed:true,completeGame:false,packageBytes:index.remote_package_size,unusedAlternateFontBytes:65099049,avoidedMemfsCopyBytes:index.remote_package_size,observations,wasmSha256:sha(await readFile(resolve(server.site,'runtime/th15/th15.wasm'))),scope:'Actual common launcher, compressed original archive, every normal original measured font and two real launch/exit cycles. All eleven MEMFS files retain the same immutable package backing buffer with exact byte ranges and original parser validation. The five alternate GDI faces remain in complete developer assets for fallback oracle tests; mobile hardware performance remains separate.'});
- }catch(e){await writeFile(resolve(root,'artifacts/cpp/verification/sdl-package-data-memory-failure.json'),JSON.stringify({error:String(e),errors,observations},null,2));throw e;}finally{await browser?.close();await server.close();}
+ }catch(e){await writeFile(resolve(coreOutput,'verification/sdl-package-data-memory-failure.json'),JSON.stringify({error:String(e),errors,observations},null,2));throw e;}finally{await browser?.close();await server.close();}
 });

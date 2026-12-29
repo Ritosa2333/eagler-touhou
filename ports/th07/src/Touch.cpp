@@ -1144,53 +1144,6 @@ void Touch::ResetReplayRecordingState()
     ResetReplayRecordFingerIds();
 }
 
-#ifdef TH_DEV_TOOLS
-bool Touch::DebugStateSelfTest()
-{
-    Touch::CancelTouches();
-
-    g_MoveFinger = {true, 101, 10.0f, 20.0f, 0, 0};
-    g_FocusFinger = {true, 202, 30.0f, 40.0f, 0, 0};
-    g_DialogueHoldFinger = {true, 303, 50.0f, 60.0f, 0, 0};
-    g_ActiveGameplayFingerIds[0] = 101;
-    g_ActiveGameplayFingerIds[1] = 202;
-    g_ActiveGameplayFingerIds[2] = 303;
-    g_NumActiveGameplayFingers = 3;
-    g_AccumDx = 7.0f;
-    g_AccumDy = -5.0f;
-
-    ReleaseGameplayFingerState(202);
-    const bool focusReleasedOnly =
-        !g_FocusFinger.active && g_MoveFinger.active && g_DialogueHoldFinger.active &&
-        g_NumActiveGameplayFingers == 2 && !HasGameplayFinger(202);
-
-    ReleaseGameplayFingerState(101);
-    const bool moveReleasedAndDeltaCleared =
-        !g_MoveFinger.active && g_AccumDx == 0.0f && g_AccumDy == 0.0f &&
-        g_NumActiveGameplayFingers == 1 && !HasGameplayFinger(101);
-
-    ReleaseGameplayFingerState(303);
-    const bool dialogueReleased =
-        !g_DialogueHoldFinger.active && g_NumActiveGameplayFingers == 0;
-
-    g_MenuGesture = {true, 401, 100.0f, 100.0f, 100.0f, 100.0f, 2, 0};
-    const bool secondaryEndedTwoFingerMenuGesture =
-        ReleaseMenuGestureFinger(402) && !g_MenuGesture.active &&
-        g_MenuGesture.pendingButton == TH_BUTTON_RETURNMENU;
-
-    g_MenuGesture = {true, 501, 120.0f, 120.0f, 120.0f, 120.0f, 1, 0};
-    const bool unrelatedFingerDoesNotEndSingleFingerGesture =
-        !ReleaseMenuGestureFinger(502) && g_MenuGesture.active && g_MenuGesture.pendingButton == 0;
-    const bool primaryEndsSingleFingerGesture =
-        ReleaseMenuGestureFinger(501) && !g_MenuGesture.active &&
-        g_MenuGesture.pendingButton == TH_BUTTON_SELECTMENU;
-
-    Touch::CancelTouches();
-    return focusReleasedOnly && moveReleasedAndDeltaCleared && dialogueReleased &&
-           secondaryEndedTwoFingerMenuGesture && unrelatedFingerDoesNotEndSingleFingerGesture &&
-           primaryEndsSingleFingerGesture;
-}
-#endif
 
 #ifdef __EMSCRIPTEN__
 // SDL only reports touches that begin on its canvas. The Web shell forwards

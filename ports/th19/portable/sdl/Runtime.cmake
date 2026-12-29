@@ -14,7 +14,6 @@ set(th19_root "${CMAKE_CURRENT_LIST_DIR}/../..")
 file(GLOB game CONFIGURE_DEPENDS "${th19_root}/web/cpp/game/*.cpp" "${th19_root}/web/cpp/sdl/*.cpp")
 add_library(th19_sdl STATIC ${game} "${th19_root}/portable/sdl/Renderer.cpp" "${th19_root}/portable/sdl/NativeHost.cpp")
 target_compile_features(th19_sdl PUBLIC cxx_std_17)
-target_compile_definitions(th19_sdl PRIVATE TH_NATIVE_PLATFORM=1)
 target_include_directories(th19_sdl PUBLIC "${th19_root}/portable/sdl" "${EAGLER_COMMON_ROOT}/include"
     PRIVATE "${th19_root}/portable/input" "${th19_root}/web/cpp/game" "${th19_root}/web/cpp/sdl")
 set_target_properties(th19_sdl PROPERTIES CXX_EXTENSIONS OFF POSITION_INDEPENDENT_CODE ON)

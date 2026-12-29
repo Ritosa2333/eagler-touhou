@@ -89,7 +89,6 @@ class CStage;
 
 class CEnemyBullet
 {
-friend struct PracticeTests;
 friend class CStage;
 
 public:

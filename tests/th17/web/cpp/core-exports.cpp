@@ -544,3 +544,12 @@ API(game_config_delete) void game_config_delete(GameConfig* p){delete p;}
 API(game_config_bytes) u8* game_config_bytes(GameConfig* p){return p->bytes.data();}
 API(game_config_open) i32 game_config_open(GameConfig* p,const u8* data,u32 size){return p->open(data,size);}
 API(game_config_reset) void game_config_reset(GameConfig* p,const u8* controller){p->reset(controller);}
+
+#include "cpp/game/FramePerformance.hpp"
+static FramePerformance performance;
+API(performance_sample) void performance_sample(double seconds,u32 scene,u32 flags,u32 skipped){
+    performance.sample(seconds,scene!=0,flags,skipped);
+}
+API(performance_fps) float performance_fps(){return performance.fps;}
+API(performance_delivered) double performance_delivered(){return performance.delivered;}
+API(performance_requested) double performance_requested(){return performance.requested;}

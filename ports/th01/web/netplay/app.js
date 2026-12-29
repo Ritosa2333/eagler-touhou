@@ -130,8 +130,7 @@ async function accept(value){
     clear();$('cover').hidden=true;
     session=new NetSession(identity,room,{canvas:$('canvas'),api:post,status,buttons:sample,render,failure});
     session.game.onMusicStatus=text=>{$('music-status').textContent=text;};session.game.setMusicVolume(Number($('music-volume').value)/100);
-    window.th01Net={get session(){return session;},get room(){return room;},
-      ...(room.settings.qa&&identity.role==='host'?{qa(bit){commands|=bit;wake();}}:{})};
+    window.th01Net={get session(){return session;},get room(){return room;}};
     const current=session;
     try{await current.prepare();}catch(error){current.fail(error);return;}
     if(session!==current||current.closed)return;

@@ -9,10 +9,11 @@ const common = new URL('../', import.meta.url);
 const read = path => readFileSync(new URL(path, common), 'utf8');
 
 test('shared implementation has no product dispatch or reverse port imports', () => {
+  const implementation = path => read(path.replaceAll('\\','/')).replace(/\/\*[\s\S]*?\*\/|\/\/[^\n]*/g,'');
   const files = globSync(['{src,core,platform,transport}/**/*.{cpp,hpp,inc}', 'include/eagler/**/*.{hpp,h}'], {cwd:common});
   assert.ok(files.length > 0);
   for (const path of [...files, 'CMakeLists.txt']) {
-    const code = read(path.replaceAll('\\','/')).replace(/\/\*[\s\S]*?\*\/|\/\/[^\n]*/g,'');
+    const code = implementation(path);
     assert.doesNotMatch(code, /(?:^|[^a-z0-9])th\d{2,3}(?:mp)?(?!\d)|(?:\.\.\/)+ports\//i, path);
   }
   for (const path of globSync(['browser/*.mjs', 'platform/web/netplay/*.mjs'],{cwd:common})) {
@@ -20,7 +21,9 @@ test('shared implementation has no product dispatch or reverse port imports', ()
     const code = read(path.replaceAll('\\','/')).replace(/\/\/[^\n]*/g,'');
     assert.doesNotMatch(code, /['"\x60]th\d{2,3}(?:mp)?\b|\bgame\s*[!=]==?\s*['"]0\d['"]/,path);
   }
-  const bridge = read('platform/web/netplay/BrowserPeerTransport.cpp');
+  // WASI defines EM_JS to declare imports. The JavaScript bodies belong to BrowserPeerBridge.inc.
+  const bridge = implementation('platform/web/netplay/BrowserPeerTransport.cpp')
+    .replace(/^\s*#\s*(?:define|undef)\s+EM_JS\b/gm, '');
   assert.doesNotMatch(bridge, /\b(?:EM_JS|document|WebSocket)\b/);
   assert.doesNotMatch(read('include/eagler/netplay/NativeRoomTransport.hpp'), /nlohmann|rtc\/|MatchReplay/);
   assert.doesNotMatch(read('platform/native/netplay/NativeRoomTransport.cpp'), /replay-upload|replay-saved|ranked|rating/i);

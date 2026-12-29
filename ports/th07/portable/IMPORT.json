@@ -46,18 +46,6 @@
     {
       "source": "portable/generated/timeline_warps.hpp",
       "sha256": "ca888426afb5969376f23b80e2263f280b17b565c553cbd253b28b653b740d67"
-    },
-    {
-      "source": "portable/tests/ecl_patch_test.cpp",
-      "sha256": "30d4f1e85a67cb07921637c769aa2d2fbf81cb6ed190c789d59e4dd3e2d10a1e"
-    },
-    {
-      "source": "portable/tests/session_test.cpp",
-      "sha256": "d1edab4b2d4832b87a460616e4b7d80a38800b8780b5b3bf9664d33b722c4a59"
-    },
-    {
-      "source": "portable/tests/th07_patch_test.cpp",
-      "sha256": "39941ec89ba50262dde3b0fcf02128202e9888fad176407fe65b628cb92c3448"
     }
   ]
 }

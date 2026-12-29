@@ -1,18 +1,19 @@
 import assert from 'node:assert/strict';
-import {nodeChecks} from './required-tests.mjs';
+import {runPortTests} from './required-tests.mjs';
 import {cmakeShell, root, slash, targets} from './inputs.mjs';
 import {selectedPortGames} from './port-selection.mjs';
 import {readFileSync} from 'node:fs';
 import {basename, resolve, relative} from 'node:path';
 import {createRequire} from 'node:module';
 import {runInNewContext} from 'node:vm';
-import {execFileSync} from 'node:child_process';
 import {RUNTIME_PROTOCOL_COMMANDS, RUNTIME_PROTOCOL_COMMAND_BEHAVIOR, RUNTIME_PROTOCOL_EVENTS,
   TOUCH_SENSITIVITY_MIN, TOUCH_SENSITIVITY_MAX} from '../../launcher/lib/contracts/runtime-protocol.mjs';
 
 const require = createRequire(new URL('../../launcher/package.json', import.meta.url));
 const {parse} = require('acorn');
 
+export const th05ManagedAdapter = 'tests/runtime/th05/managed-adapter.test.mjs';
+export const th128TouchTests = ['tests/input/th128/upstream-touch.test.mjs', 'tests/input/th128/full-touch-page.test.mjs'];
 export const pc98Games = ['th01', 'th02', 'th03', 'th04'];
 
 // Only declared, locally built Launcher shells participate. The sibling
@@ -89,8 +90,7 @@ async function runtimeChecks({game, variant, product, directory, nativeFiles, ro
     return {id, run: () => runCheck(id, ...args)};
   }
   function runTests(tests, ...names) {
-    const {executable, args} = nodeChecks(tests, names);
-    execFileSync(executable, args, {cwd: resolve(root, directory), encoding: 'utf8', windowsHide: true});
+    runPortTests({directory, variant}, tests, ...names);
   }
   const {files, inline} = runtime;
   const read = name => readFileSync(resolve(root, directory, name), 'utf8').replaceAll('\r\n', '\n');
@@ -105,7 +105,7 @@ async function runtimeChecks({game, variant, product, directory, nativeFiles, ro
       result(id, inputs, () => checkTh143Host(directory, id), {level: 'module', complete: false}));
   }
   if (pc98Games.includes(game)) {
-    const testFile = '../../tests/pc98/managed-adapter.test.mjs';
+    const testFile = 'tests/pc98/managed-adapter.test.mjs';
     const rows = [
       ['runtime-protocol', 'protocol'],
       ['touch-sensitivity', 'touch'],
@@ -113,18 +113,18 @@ async function runtimeChecks({game, variant, product, directory, nativeFiles, ro
     ].map(([id, name]) => result(id, [...files, testFile],
       () => runTests([testFile], `${game}/${variant} pc98 ${name}:`)));
     if (game === 'th02') {
-      const dataTest = 'tests/native-data.test.mjs';
+      const dataTest = 'tests/resources/th02/native-data.test.mjs';
       rows.push(result('native-data', ['web/managed-data.mjs', dataTest],
         () => runTests([dataTest])));
     }
     if (game === 'th03') {
-      const tests = ['tests/native-lockstep.test.mjs', 'tests/native-rollback.test.mjs'];
+      const tests = ['tests/netplay/th03/native-lockstep.test.mjs', 'tests/netplay/th03/native-rollback.test.mjs'];
       rows.push(result('native-runtime-tests', [...files, ...tests], () => runTests(tests)));
     }
     return rows;
   }
   if (game === 'th05') {
-    const testFile='tests/managed-adapter.test.mjs';
+    const testFile = th05ManagedAdapter;
     const rows=[['runtime-protocol','managed protocol:'],['touch-sensitivity','managed touch:'],['practice-toggle','managed practice:']];
     const results = rows.map(([id, pattern]) => result(id, [...files, testFile],
       () => runTests([testFile], pattern)));
@@ -132,7 +132,7 @@ async function runtimeChecks({game, variant, product, directory, nativeFiles, ro
     return results;
   }
   if (game === 'th12') {
-    const testFile='../../tests/th12/managed-adapter.test.mjs';
+    const testFile='tests/th12/managed-adapter.test.mjs';
     return [
       ['runtime-protocol','managed protocol:'],
       ['touch-sensitivity','managed touch:'],
@@ -144,7 +144,8 @@ async function runtimeChecks({game, variant, product, directory, nativeFiles, ro
     const touch = 'THSSS.Browser/wwwroot/host/input/touch-bridge.mjs';
     const pad = 'THSSS.Browser/wwwroot/host/input/gamepad-keys.mjs';
     const bridge = 'THSSS.Browser/wwwroot/host/input/keyboard-input-bridge.mjs';
-    const padTest = 'THSSS.Browser/tests/input/gamepad-keys.test.mjs';
+    const padTest = 'tests/input/thsss/gamepad-keys.test.mjs';
+    const touchTest = 'tests/input/thsss/touch-bridge.test.mjs';
     return [
       result('runtime-protocol', [shell, 'THSSS.Browser/wwwroot/eagler-host.mjs'], () => {
         const source = read(shell);
@@ -161,35 +162,25 @@ async function runtimeChecks({game, variant, product, directory, nativeFiles, ro
             (event === 'ready' && /event:\s*["']ready["']/.test(source)), `Missing event: ${event}`);
         }
       }),
-      result('touch-sensitivity', [touch], () => {
-        const text = read(touch);
-        assert.match(text, /Math\.max\(\s*100,\s*Math\.min\(\s*300/);
-        assert.match(text, />=\s*100\s*&&\s*[\w.]+\s*<=\s*300/);
-      }),
-      result('native-gamepad', [pad, bridge, padTest], () => {
-        assert.match(read(pad), /__eaglerGamepadInputBridge/);
-        assert.match(read(pad), /bridge\.sample\(/);
-        assert.match(read(bridge), /__eaglerGamepadInputBridge\s*=\s*Object\.freeze/);
-        runTests([padTest]);
-      }),
+      result('touch-sensitivity', [touch, touchTest], () => runTests([touchTest], 'touch sensitivity')),
+      result('native-gamepad', [pad, bridge, padTest], () => runTests([padTest])),
     ];
   }
-  const th13ManagedShellTest = 'tests/managed-shell.test.mjs';
+  const th13ManagedShellTest = 'tests/runtime/th13/managed-shell.test.mjs';
+  const th13PadTest = 'tests/input/th13/gamepad-bridge.test.mjs';
   const protocolFiles = game === 'th13' ? [...files, th13ManagedShellTest] : files;
-  if (game === 'th128' && variant === 'multiplayer') {
-    return [
-      ['runtime-protocol',['tests/managed-room.test.mjs','tests/coop-room.test.mjs']],
-      ['native-gamepad',['tests/seat-input.test.mjs','tests/managed-menu-input.test.mjs']],
-      ['spectator-playback',['tests/managed-spectator-run.test.mjs','tests/managed-spectator-playback.test.mjs']],
-    ].map(([id, tests]) => result(id, [...files, ...tests], () => runTests(tests)));
-  }
   if (game === 'th128') {
-    return [
-      ['runtime-protocol',['tests/launcher-session/managed-entry.test.mjs','tests/launcher-session/runtime-mount.test.mjs']],
-      ['native-gamepad',['tests/web-input/gamepad-stage.test.mjs','tests/web-input/gamepad-eight-way.test.mjs']],
-      ['touch-sensitivity',['tests/thprac128/upstream-touch.test.mjs','tests/thprac128/full-touch-page.test.mjs']],
-    ].map(([id,tests])=>result(id,[...files,...tests],()=>{
-      if (id === 'native-gamepad') assert.ok(native.includes('int th128_world_input('));
+    const checks = variant === 'multiplayer' ? [
+      ['runtime-protocol', ['tests/netplay/th128/session/managed-room.test.mjs', 'tests/netplay/th128/session/coop-room.test.mjs']],
+      ['native-gamepad', ['tests/netplay/th128/session/seat-input.test.mjs', 'tests/netplay/th128/presentation/managed-menu-input.test.mjs']],
+      ['spectator-playback', ['tests/netplay/th128/replay/managed-spectator-run.test.mjs', 'tests/netplay/th128/replay/managed-spectator-playback.test.mjs']],
+    ] : [
+      ['runtime-protocol', ['tests/runtime/th128/launcher-session/managed-entry.test.mjs', 'tests/runtime/th128/launcher-session/runtime-mount.test.mjs']],
+      ['native-gamepad', ['tests/input/th128/gamepad-stage.test.mjs', 'tests/input/th128/gamepad-eight-way.test.mjs']],
+      ['touch-sensitivity', th128TouchTests],
+    ];
+    return checks.map(([id, tests]) => result(id, [...files, ...tests], () => {
+      if (variant === 'normal' && id === 'native-gamepad') assert.ok(native.includes('int th128_world_input('));
       runTests(tests);
     }));
   }
@@ -241,7 +232,7 @@ async function runtimeChecks({game, variant, product, directory, nativeFiles, ro
       .map(item => relative(resolve(root,directory),item.path).replaceAll('\\','/'))
     : [];
   const padFiles = game === 'th13'
-    ? [...th13NativePadFiles, 'web/sdl-runtime/directory-keyboard.mjs', 'tests/gamepad-bridge.test.mjs']
+    ? [...th13NativePadFiles, 'web/sdl-runtime/directory-keyboard.mjs', th13PadTest]
     : nativeBodies.filter(item => /BrowserGamepadState\(|ApplyGamepadVirtualKeys\(|SDL_GetGamepadButton|SDL_GetGamepadAxis/.test(item.text))
       .map(item => relative(resolve(root,directory),item.path).replaceAll('\\','/'));
   records.push(result('native-gamepad', padFiles, () => {
@@ -265,7 +256,7 @@ async function runtimeChecks({game, variant, product, directory, nativeFiles, ro
       assert.match(source, /typeof value\.sample\s*===\s*'function'/);
       assert.match(source, /typeof value\.clear\s*===\s*'function'/);
       assert.match(source, /typeof value\.enabled\s*===\s*'function'/);
-      runTests(['tests/gamepad-bridge.test.mjs']);
+      runTests([th13PadTest]);
     } else if (['th11', 'th15', 'th17', 'th19', 'th20'].includes(game)) {
       assert.match(native, /BrowserGamepadState\(/, 'Compiled native source must sample the Launcher gamepad owner');
       assert.match(native, /ApplyGamepadVirtualKeys\(/, 'Compiled native source must deliver normalized gamepad actions');

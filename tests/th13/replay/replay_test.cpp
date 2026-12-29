@@ -2,6 +2,7 @@
 
 #include "game/GameInput.hpp"
 #include "game/ReplayFile.hpp"
+#include "samples.hpp"
 
 #include <cstdio>
 #include <cstring>
@@ -15,37 +16,12 @@ using th13::u16;
 using th13::u32;
 using th13::u8;
 
-bool read_file(const std::string& relative, std::vector<u8>& out) {
-    static const char* bases[] = {".", "../../../..", "../../../../.."};
-    for (const char* base : bases) {
-        std::FILE* file = std::fopen((std::string(base) + "/" + relative).c_str(), "rb");
-        if (!file) continue;
-        std::fseek(file, 0, SEEK_END);
-        const long size = std::ftell(file);
-        std::fseek(file, 0, SEEK_SET);
-        out.resize(size_t(size < 0 ? 0 : size));
-        const size_t got = out.empty() ? 1 : std::fread(out.data(), 1, out.size(), file);
-        std::fclose(file);
-        if (got == out.size()) return true;
-        return false;
-    }
-    return false;
-}
+using th13test::pattern_bytes;
 
 bool load_replay(th13::ReplayFile& replay) {
     std::vector<u8> bytes;
-    if (!read_file("games/replays/th13_udSr01.rpy", bytes)) return false;
+    if (!th13test::read_replay("games/replays/th13_udSr01.rpy", bytes)) return false;
     return replay.decode(bytes.data(), bytes.size());
-}
-
-std::vector<u8> pattern_bytes(size_t size, u32 seed) {
-    std::vector<u8> bytes(size);
-    u32 state = seed;
-    for (auto& byte : bytes) {
-        state = state * 0x343FD + 0x269EC3;
-        byte = u8(state >> 16);
-    }
-    return bytes;
 }
 
 TEST(xor_roundtrip_both_directions) {

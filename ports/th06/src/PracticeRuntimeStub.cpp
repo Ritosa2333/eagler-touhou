@@ -38,7 +38,6 @@ bool SuppressStageIntroTitles() { return false; }
 void OpenPracticeMenu(i32, i32) {}
 MenuResult PollPracticeMenu() { return MenuResult::Cancelled; }
 void DrawPracticeMenu() {}
-void DebugAcceptPracticeMenu() {}
 bool UpdatePauseMenu() { return false; }
 void DrawPauseMenuPanel() {}
 bool ConsumeResultReplaySaveRequest() { return false; }
@@ -53,7 +52,4 @@ void ReplayMenuActivate() {}
 bool ReplayPlaybackActive() { return false; }
 bool ReplayStartupCommitted() { return false; }
 void FinishReplayStartup() {}
-bool DebugReplayMetadataRoundTrip(const char *) { return false; }
-bool DebugRestartPreservesConfig() { return false; }
-bool DebugSectionCatalogSelfTest() { return true; }
 }

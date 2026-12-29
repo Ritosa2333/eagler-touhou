@@ -1,14 +1,14 @@
 // Summarize existing reports only. This script never builds or launches a browser.
-// Run from the repository root: node ../../tests/th09/web/multiplayer/summarize-responsive.mjs
+// Run from the repository root: node tests/th09/web/multiplayer/summarize-responsive.mjs
+import {evidenceOutput} from './evidence-paths.mjs';
 import assert from 'node:assert/strict';
 import { createHash } from 'node:crypto';
-import { readFileSync, writeFileSync, mkdirSync } from 'node:fs';
-import { dirname, resolve } from 'node:path';
+import { readFileSync, writeFileSync } from 'node:fs';
+import { resolve } from 'node:path';
 import { fileURLToPath } from 'node:url';
 
 const workspace = fileURLToPath(new URL('../../../../ports/th09/', import.meta.url));
 const reportDirectory = 'web/artifacts/multiplayer-tests/';
-const outputPath = 'docs/multiplayer/rollback-responsive-evidence.json';
 const manifest = [];
 const requestedExtensions = new Set(process.argv.slice(2));
 for (const flag of requestedExtensions) assert(['--include-progress', '--include-host-abba', '--include-paired', '--include-paired-controls', '--include-paired-active', '--include-network-burst'].includes(flag), 'Unknown evidence extension: ' + flag);
@@ -1381,8 +1381,8 @@ const evidence = {
 };
 
 const serialized = JSON.stringify(evidence, null, 2) + '\n';
-mkdirSync(dirname(resolve(workspace, outputPath)), { recursive: true });
-writeFileSync(resolve(workspace, outputPath), serialized);
+const outputPath = evidenceOutput('rollback-responsive-evidence.json');
+writeFileSync(outputPath, serialized);
 console.log(JSON.stringify({
   passed: true, output: outputPath, bytes: Buffer.byteLength(serialized),
   sha256: sha256(serialized), rawReports: manifest.length,

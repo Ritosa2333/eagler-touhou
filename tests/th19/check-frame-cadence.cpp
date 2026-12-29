@@ -1,3 +1,4 @@
+#undef NDEBUG
 #include "../../ports/th19/web/cpp/game/FixedStep.hpp"
 
 #include <algorithm>

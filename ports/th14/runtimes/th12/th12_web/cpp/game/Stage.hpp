@@ -55,10 +55,6 @@ struct StageScriptWorld {
 };
 bool stage_script(StageState&,const StageResource&,const float*,StageScriptWorld&);
 bool stage_interrupt(StageState&,const StageResource&,i32,const float*);
-// Diagnostics. These are deliberately not members: StageState mirrors the original's layout and has static_asserts
-// on it, so a counter must live beside the struct rather than inside it.
-u32 stage_interrupt_calls();
-u32 stage_interrupt_failures();
 #if PORT_TITLE == 14
 class Stage;
 using StageCameraWordBoundaryTh14=std::function<bool(const Stage&,u32)>;

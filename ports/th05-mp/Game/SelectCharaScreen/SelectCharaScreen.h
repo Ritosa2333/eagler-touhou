@@ -9,7 +9,6 @@ namespace th5w{
 
 class CSelectCharaScreen : public CScheme
 {
-friend struct PracticeTests;
 	bool m_bStageSelect, m_stageSelectClosing;
  bool m_bThpracSetup;
  int m_setupAction;

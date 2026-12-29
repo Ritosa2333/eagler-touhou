@@ -1,4 +1,4 @@
-import {root as webRoot} from '../target.mjs';
+import {web as selectedWeb} from '../target.mjs';
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import {createServer} from 'node:http';
@@ -6,9 +6,9 @@ import {readFile,mkdir,writeFile} from 'node:fs/promises';
 import {resolve,sep} from 'node:path';
 import {createHash} from 'node:crypto';
 import {createRequire} from 'node:module';
-const {unzipSync}=createRequire(new URL('../../../../launcher/package.json',import.meta.url))('fflate');
+const {unzipSync} = createRequire(new URL('../../../../launcher/package.json', import.meta.url))('fflate');
 import {launchBrowser} from '../../../../tools/browser/launch.mjs';
-const project=webRoot,runtime=resolve(project,'../build-eagler');
+const project=selectedWeb,runtime=resolve(project,'../build-eagler');
 const languages=process.env.TH15_LANGUAGE_PACKS;
 test('TH15 production protocol mounts official language ZIPs, fonts and translated title/music', {timeout:240000},async()=>{
  assert(languages&&process.env.TH15_ORIGINAL_DAT,'Set TH15_LANGUAGE_PACKS and TH15_ORIGINAL_DAT');

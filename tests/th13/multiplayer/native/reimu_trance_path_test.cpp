@@ -1,18 +1,12 @@
 #include "ecl/ecl_test_fixtures.hpp"
 #include "multiplayer/WorldState.hpp"
 #include "game/StagePresentation.hpp"
-#include <fstream>
-#include <iterator>
+#include "harness/test_paths.hpp"
 #include <cmath>
 
 using namespace th13;
 using namespace th13test;
 namespace {
-std::vector<u8> asset(const char* name) {
-    const char* root=std::getenv("TH13_NATIVE_ASSET_ROOT");
-    std::ifstream file(std::string(root?root:"/work/artifacts/reference/raw")+"/"+name,std::ios::binary);
-    return {std::istreambuf_iterator<char>(file),{}};
-}
 struct Graphics final : ZunGraphics {
     touhou::graphics::PipelineState state;
     touhou::graphics::PipelineState& pipeline() override { return state; }
@@ -44,7 +38,7 @@ struct Provider final : EclResourceProvider {
         ecl=build_scpt({{"main",main}},{"enemy.anm","st01enm.anm"});
     }
     bool read(const std::string& name,std::vector<u8>& out) override {
-        out=name=="reimu-path.ecl"?ecl:asset(name.c_str());
+        out=name=="reimu-path.ecl"?ecl:reference_asset(name);
         return !out.empty();
     }
     bool animation(u32,const std::string& name) override {
@@ -60,7 +54,7 @@ struct Fixture {
     StagePresentation presentation{animations,renderer,banks,0};
     Host host; Provider provider; SessionState progress; HudPlayerState player; HudScoreState score;
     bool load_bank(i32 slot,const char* name) {
-        const auto bytes=asset(name);
+        const auto bytes=reference_asset(name);
         return !bytes.empty() && animations.load(slot,bytes.data(),u32(bytes.size()));
     }
     u32 boss_serial=0;

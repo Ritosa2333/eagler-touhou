@@ -1,4 +1,5 @@
-#include "test_paths.hpp"
+#include "audio/offline.hpp"
+#include "harness/test_paths.hpp"
 #include "harness/test_framework.hpp"
 #include "sdl/ApplicationState.hpp"
 #include "multiplayer/HostState.hpp"
@@ -24,7 +25,7 @@ bool boot(App& app, const char* name) {
     const char* root = std::getenv("TH13_NATIVE_REPO_ROOT");
     if (!assets || !root) return false;
     th13test::set_save_path(name);
-    if (!app.audio_device.initialize_for_test(assets,
+    if (!th13test::load_music(app.audio_device, assets,
             std::string(root) + "/games/th13/thbgmogg.dat") || !app.initialize(false))
         return false;
     if (!app.configure_multiplayer(2, {0, 1, 0}, 0) || !app.start_game(1)) return false;
@@ -203,7 +204,7 @@ TEST(new_session_discards_local_startup_loader_history) {
         if (!assets || !root) return;
         const std::string save = "host-startup-history-" + std::to_string(client) + ".bin";
         th13test::set_save_path(save.c_str());
-        CHECK(app.audio_device.initialize_for_test(assets,
+        CHECK(th13test::load_music(app.audio_device, assets,
             std::string(root) + "/games/th13/thbgmogg.dat"));
         CHECK(app.initialize(false));
         for (unsigned i = 0; i < client * 73; ++i) CHECK(app.advance_loading_caption());

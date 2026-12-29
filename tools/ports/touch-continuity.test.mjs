@@ -6,6 +6,8 @@ import {tmpdir} from 'node:os';
 import {execFileSync} from 'node:child_process';
 import {pathToFileURL} from 'node:url';
 import {root} from './inputs.mjs';
+import {runPortTests} from './required-tests.mjs';
+import {th128TouchTests} from './runtime-contracts.mjs';
 import {selectedSources} from './shared-checks.mjs';
 const sources=selectedSources('held-touch-continuity');
 const directories=Map.groupBy(sources,target=>target.directory);
@@ -39,7 +41,7 @@ for(const [directory,group] of directories){
   });
   continue;
  }
- if(directory==='ports/th128-mp'){
+ if(group[0].game==='th128' && group[0].variant==='multiplayer'){
   test(directory+' held contact is sampled on consecutive synchronized frames until release',async()=>{
    const {createSeatInput,TH128_HELD}=await import(pathToFileURL(resolve(root,directory,'runtime/seat-input.mjs')));
    const input=createSeatInput({allowedMask:TH128_HELD.ArrowRight});
@@ -51,9 +53,8 @@ for(const [directory,group] of directories){
   });
   continue;
  }
- if(directory==='ports/th128'){
-  await import('../../tests/th128/normal/thprac128/upstream-touch.test.mjs');
-  await import('../../tests/th128/normal/thprac128/full-touch-page.test.mjs');
+ if(group[0].game==='th128'){
+  test(directory+' preserves held touch through page and input transitions',()=>runPortTests(group[0],th128TouchTests));
   continue;
  }
  const header=resolve(root,directory,'portable/input/TouchController.hpp');

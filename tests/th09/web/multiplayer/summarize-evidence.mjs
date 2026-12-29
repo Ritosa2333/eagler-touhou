@@ -1,9 +1,10 @@
+import {evidenceOutput} from './evidence-paths.mjs';
 import assert from 'node:assert/strict';
 import {readFileSync,writeFileSync} from 'node:fs';
 import {createHash} from 'node:crypto';
 import {resolve} from 'node:path';
 import {fileURLToPath} from 'node:url';
-const root=fileURLToPath(new URL('../../../../ports/th09/web/',import.meta.url)),out=resolve(root,'../docs/multiplayer');
+const root=fileURLToPath(new URL('../../../../ports/th09/web/',import.meta.url));
 const read=path=>JSON.parse(readFileSync(resolve(root,path)));
 const sha=path=>createHash('sha256').update(readFileSync(resolve(root,path))).digest('hex');
 const development=read('artifacts/sdl3/build.json'),release=read('artifacts/sdl-release/build.json');
@@ -21,10 +22,10 @@ const comparison={countedWorkMs:[work(a),work(b),work(a2)],countedWorkReductionP
 const scripts=['world-browser','peer-browser','transport-browser','run-tests'].map(n=>`../../../tests/th09/web/multiplayer/${n}.mjs`);
 const sourceIdentity={...development.sources,...Object.fromEntries([...scripts,'../../../tests/th09/web/browser/netplay-check.mjs','sdl-runtime/shared-netplay.mjs','sdl-runtime/netplay.mjs'].map(p=>[`web/${p}`,sha(p)]))};
 const evidence={date:'2026-09-27',base:'3b52630',common:'ac82fa2',developmentWasm:development.sha256,releaseWasm:release.sha256,releaseBytes:release.bytes,comparison,sourceIdentity,reports,lifecycle:{path:lifecyclePath,sha256:sha(lifecyclePath),...lifecycle},limits:['Desktop Chromium SwiftShader, not physical-phone acceptance','RTC and relay are local; injected faults do not establish public TURN behavior','Audio clock progress is not an underrun/listening-quality test','Dense versus sparse compares checkpoint implementation, not FPS against old lockstep','No deployment']};
-writeFileSync(resolve(out,'rollback-evidence.json'),JSON.stringify(evidence,null,2)+'\n');
+writeFileSync(evidenceOutput('rollback-evidence.json'),JSON.stringify(evidence,null,2)+'\n');
 const f=n=>n.toFixed(2),rows=[['A: dense',a],['B: sparse',b],['A2: dense',a2]].map(([name,r])=>`| ${name} | ${f(r.captureMs)} | ${f(r.restoreMs)} | ${f(work(r))} | ${r.bytes.toLocaleString('en-US')} | 270 / 270 |`).join('\n');
 const transports=['transport-rtc','transport-relay','transport-rtc-release'].map(n=>{const r=reports[n].result;return `| ${n} | ${r.summary.map(s=>s[0]).join(' / ')} | ${r.summary.map(s=>s[2]).join(' / ')} | ${r.summary.map(s=>s[3]).join(' / ')} | ${r.spectator} | ${f(r.elapsedMs/1000)} |`;}).join('\n');
-writeFileSync(resolve(out,'rollback-evidence.md'),`# TH09 rollback — measured evidence
+writeFileSync(evidenceOutput('rollback-evidence.md'),`# TH09 rollback — measured evidence
 
 Release WASM: \`${release.sha256}\` (${release.bytes.toLocaleString('en-US')} bytes).
 Development WASM: \`${development.sha256}\`.

@@ -1,24 +1,12 @@
 import assert from 'node:assert/strict';
-import {readFileSync} from 'node:fs';
-import {createRequire} from 'node:module';
+import {application} from './helpers/application.mjs';
 import {setImmediate as settle} from 'node:timers/promises';
-import {runInNewContext} from 'node:vm';
 import {checkouts} from './checkouts.mjs';
 
-const {parse} = createRequire(new URL('../../launcher/package.json', import.meta.url))('acorn');
-
-for (const {directory, entry, variant, check} of checkouts) {
-  // The legacy browser entry starts its full application on import. Exercise its
-  // own functions without booting the renderer or requiring the original DATA.
-  const source = readFileSync(new URL('site/game.mjs', entry), 'utf8');
-  const {body} = parse(source, {ecmaVersion: 'latest', sourceType: 'module'});
+for (const {entry, variant, check} of checkouts) {
   function bind(context, ...names) {
-    const definitions = names.map(name => {
-      const fn = body.find(node => node.type === 'FunctionDeclaration' && node.id.name === name);
-      assert.ok(fn, `${directory}/site/game.mjs: missing ${name}`);
-      return source.slice(fn.start, fn.end);
-    });
-    runInNewContext(definitions.join('\n'), context);
+    const app = application(entry, context);
+    for (const name of names) context[name] = app.run(name);
   }
 
   const cadence = await import(new URL('src/presentation-cadence.mjs', entry));

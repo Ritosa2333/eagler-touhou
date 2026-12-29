@@ -7,7 +7,6 @@
 #endif
 #include "StageTransitionClock.hpp"
 #include "game/ReplayFastForward.hpp"
-#include "game/TitleFrame.hpp"
 #include "game/VisualBootstrap.hpp"
 #include "multiplayer/Session.hpp"
 #include "multiplayer/StageEntry.hpp"
@@ -244,7 +243,6 @@ bool ApplicationState::render_loading() {
     if (!graphics.select_target(nullptr, 0) || !graphics.clear_target(0xff000000, nullptr)) return fail(graphics.error);
     ScreenViews loading_views{renderer, loading_environment};
     if (!loading_views.camera(DrawCamera::Fullscreen, false)) return fail("Loading camera unavailable");
-    emit_title_side_strips(loading_animations);
     if (loading_frames < 180) {
         const auto* credit = loading_animations.registry.find(loading_signature);
         for (u32 layer = 0; layer < 33; ++layer) {
@@ -783,7 +781,6 @@ bool ApplicationState::begin_run() {
     if (!replay_session) {
         if (new_run && !recorder.start(ReplayRecorder::top_snapshot(progress)))
             return fail("Replay recording initialization failed");
-        if (new_run && replay_top_pin_enabled_ && replay_top_pin_.size() == 0x74) recorder.start(replay_top_pin_);
         if (!begin_record_stage()) return false;
     }
     if (!run->initialize(HudEntryContext{0, new_run, title_flow_ran})) return fail(run->error);
@@ -896,12 +893,6 @@ bool ApplicationState::begin_record_stage() {
     auto header = ReplayRecorder::stage_snapshot(
         progress, selection_player, selection_score, game_random.seed(), run_player ? run_player->fixed_x : 0,
         run_player ? run_player->fixed_y : 51200, run_player && run_player->focus);
-    if (spell_time_pin_enabled_ && header.size() >= 0xC4 && progress.stage >= 1 && progress.stage <= 7) {
-        const auto& slot = spell_time_pin_[u32(progress.stage)];
-        for (int k = 0; k < 21; ++k)
-            for (int b = 0; b < 4; ++b)
-                header[size_t(0x70 + k * 4 + b)] = u8(u32(slot[k]) >> (8 * b));
-    }
     return recorder.begin_stage(header) || fail("Replay stage recording failed");
 }
 

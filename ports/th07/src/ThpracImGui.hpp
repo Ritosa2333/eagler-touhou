@@ -113,8 +113,6 @@ bool IsFrameOpen();
 void EndFrame();
 const ImDrawData *GetDrawData();
 
-bool DebugLifecycleSelfTest();
-bool DebugInputSamplingSelfTest();
 } // namespace ThpracImGui
 
 #endif

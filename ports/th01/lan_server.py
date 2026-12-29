@@ -18,7 +18,6 @@ ROOMS = {}
 LOCK = threading.RLock()
 ROLES = ('host', 'guest', 'guest2')
 TTL = 60
-ALLOW_QA = False
 ICE_SERVERS = []
 PROTOCOL = 'th01-native-lockstep/1'
 
@@ -43,7 +42,7 @@ def settings(value):
         raise ValueError('强制 TURN 仅适用于公网 UDP 房间')
     if type(delay) is not int or (delay != 0 and delay not in range(1, 13)): raise ValueError('输入缓冲无效')
     return dict(startStage=start_stage, rank=rank, count=count, players=players, transport=transport,
-                network=network, ice=ice, delay=delay, qa=ALLOW_QA,
+                network=network, ice=ice, delay=delay,
                 lifeCompensation=life_compensation)
 
 def active_roles(room):
@@ -280,21 +279,19 @@ class Handler(AssetHandler):
         return public(code, room, role)
 
 def main():
-    global ALLOW_QA, ICE_SERVERS
+    global ICE_SERVERS
     parser = argparse.ArgumentParser()
     parser.add_argument('--port', type=int, default=9874)
     parser.add_argument('--bind', default='0.0.0.0')
     parser.add_argument('--no-browser', action='store_true')
-    parser.add_argument('--qa', action='store_true', help='Enable synchronized host test commands')
     parser.add_argument('--stun', action='append', default=[], help='STUN URL for cross-NAT ICE; may repeat')
-    args = parser.parse_args(); ALLOW_QA = args.qa
+    args = parser.parse_args()
     if any(not url.lower().startswith(('stun:', 'stuns:')) or any(c.isspace() for c in url) for url in args.stun):
         parser.error('--stun requires a stun: or stuns: URL')
     ICE_SERVERS = [{'urls': url} for url in args.stun]
     server = LanHTTPServer((args.bind, args.port), partial(Handler, directory=str(ROOT)))
     print(f'TH01 LAN · http://127.0.0.1:{args.port}/lan.html', flush=True)
     print(f'Engine: native C++ / WASM; protocol: {PROTOCOL}', flush=True)
-    if ALLOW_QA: print('QA mode: synchronized host test commands enabled.', flush=True)
     print(f'Public UDP: default STUN enabled; TURN {"configured" if TURN_CONFIG_PATH.exists() else "not configured"}.', flush=True)
     print('Public UDP URL: https://YOUR-HOST/lan.html?network=public', flush=True)
     print('Public TCP URL: https://YOUR-HOST/lan.html?network=public&transport=ws', flush=True)

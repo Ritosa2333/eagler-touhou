@@ -38,8 +38,7 @@ assert.equal(region(oldSource,'    __declspec(noinline) void THStageWarp','    _
 const imported=['include/thprac/portable/session.hpp','include/thprac/portable/ecl_interpreter.hpp',
  'include/thprac/portable/ecl_patch.hpp','include/thprac/portable/th06/adapter.hpp',
  'include/thprac/portable/th06/patches.hpp','src/session.cpp','src/ecl_patch.cpp','src/th06/patches.cpp',
- 'generated/section_catalog.hpp','generated/timeline_warps.hpp',
- 'tests/ecl_patch_test.cpp','tests/session_test.cpp'];
+ 'generated/section_catalog.hpp','generated/timeline_warps.hpp'];
 const files=Object.fromEntries(imported.map(file=>['portable/'+file,read(legacy,'portable/'+file)]));
 files['portable/include/thprac/portable/ecl_interpreter.hpp']=files['portable/include/thprac/portable/ecl_interpreter.hpp']
  .replace('    std::int32_t warpCount = 0;', '    std::uint16_t seed = 0;\n    std::int32_t bulletInsertIndex = -1;\n    std::int32_t warpCount = 0;');

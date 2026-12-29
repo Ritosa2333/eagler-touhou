@@ -36,7 +36,6 @@ function consumer(game) {
   // T19N supplies its own input codec and links only the shared core.
   if (game === '19') return [probe, path + '/BattleInputs.cpp'].map(file => compile(file, flags));
   const files = [probe, common + 'NetplayProtocol.cpp'];
-  if (game === '11') flags.push('-DTH11_DEVELOPMENT_HARNESS=0');
   if (pc98.includes(game) || game === '128') flags.push('-Icommon/tests/fixtures/include');
   else if (game === '09') files.push(path + '/RollbackSession.cpp');
   else if (game === '17') files.push(path + '/Session.cpp');

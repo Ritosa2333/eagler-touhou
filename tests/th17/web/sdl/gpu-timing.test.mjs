@@ -1,7 +1,10 @@
-import {load as loadPort} from '../target.mjs';
 import test from 'node:test';
 import assert from 'node:assert/strict';
-const {gpuTiming} = await loadPort('sdl-runtime/gpu-timing.mjs');
+import {pathToFileURL} from 'node:url';
+import {resolve} from 'node:path';
+import {web} from '../target.mjs';
+
+const {gpuTiming}=await import(pathToFileURL(resolve(web,'sdl-runtime/gpu-timing.mjs')));
 function device(){let disjoint=false,available=false;const deleted=[],queries=[];const ext={GPU_DISJOINT_EXT:1,TIME_ELAPSED_EXT:2};return {deleted,queries,ready(v){available=v;},disjoint(v){disjoint=v;},getExtension:()=>ext,isContextLost:()=>false,getQuery:()=>null,getParameter:()=>{const v=disjoint;disjoint=false;return v;},createQuery(){const q={};queries.push(q);return q;},beginQuery(){},endQuery(){},deleteQuery(q){deleted.push(q);},QUERY_RESULT_AVAILABLE:3,QUERY_RESULT:4,getQueryParameter(q,p){assert.ok(p===3||available,'Never read an unavailable GPU result');return p===3?available:12500000;}};}
 const frames=(monitor,n)=>{for(let i=0;i<n;i++){monitor.begin();monitor.end();}};
 test('unavailable GPU timers report missing instead of zero',()=>{const monitor=gpuTiming({getExtension:()=>null});frames(monitor,240);assert.equal(monitor.value(),null);monitor.close();});

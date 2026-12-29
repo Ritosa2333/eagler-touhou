@@ -29,11 +29,6 @@ const char *Localization::FontFile() { return nullptr; }
 const char *Localization::FontName() { return nullptr; }
 bool Localization::ApplyBossTitleImage(AnmVm *, std::uint32_t, std::int32_t) { return false; }
 bool Localization::ApplyBossNameImage(AnmVm *, std::uint32_t, std::int32_t) { return false; }
-#if defined(TH_DEV_TOOLS) && defined(TH_ENABLE_THCRAP)
-bool Localization::DebugBossImageRowContractSelfTest() { return false; }
-bool Localization::DebugAsciiTableSelfTest() { return false; }
-bool Localization::DebugStringTableSelfTest() { return false; }
-#endif
 void Localization::CopyCodepointChunk(char *destination, std::size_t capacity, const char *source, std::size_t first, std::size_t maximum)
 {
     if (!destination || capacity == 0) return; destination[0] = '\0'; if (!source) return;

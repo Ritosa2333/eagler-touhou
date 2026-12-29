@@ -1,4 +1,5 @@
-#include "test_paths.hpp"
+#include "audio/offline.hpp"
+#include "harness/test_paths.hpp"
 #include "harness/test_framework.hpp"
 
 #include "game/GameInput.hpp"
@@ -66,9 +67,9 @@ bool pin_boot(App& app, const char* save_name) {
         std::printf("  失败 boot: TH13_NATIVE_ASSET_ROOT 未注入\n");
         return false;
     }
-    if (!app.audio_device.initialize_for_test(
+    if (!th13test::load_music(app.audio_device,
             asset_root, std::string(repo_root()) + "/games/th13/thbgmogg.dat")) {
-        std::printf("  失败 boot: audio initialize_for_test: %s\n", app.audio_device.error.c_str());
+        std::printf("  失败 boot: audio load_music: %s\n", app.audio_device.error.c_str());
         return false;
     }
     if (!app.initialize(false)) {

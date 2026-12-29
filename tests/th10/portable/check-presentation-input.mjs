@@ -16,7 +16,7 @@ if(!sdk)throw Error('Set WASI_SDK_PATH to an installed WASI SDK directory.');
 const compiler=resolve(sdk,'bin',process.platform==='win32'?'clang++.exe':'clang++');
 if(!existsSync(compiler))throw Error(`WASI compiler not found: ${compiler}`);
 const sanitized=process.env.TH10_TEST_UBSAN==='1';
-const out=resolve(root,'artifacts/presentation-input'+(sanitized?'-ubsan':''));mkdirSync(out,{recursive:true});
+const out=resolve(process.env.TH10_TEST_ARTIFACTS || resolve(root,'artifacts'),'presentation-input'+(sanitized?'-ubsan':''));mkdirSync(out,{recursive:true});
 const metadataPath=resolve(out,'build.json');rmSync(metadataPath,{force:true});
 const flags=['--target=wasm32-wasip1','-I',root,'-I',resolve(root,'../../common/include'),'-O2','-std=c++17','-Wall','-Wextra','-Werror',
     '-DTH_NATIVE_PLATFORM=1','-fno-exceptions','-fno-rtti','-ffp-contract=off','-fno-strict-aliasing'];

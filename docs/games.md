@@ -32,7 +32,7 @@
 
 红魔乡和[妖妖梦](#th07)各有一套源码，普通版与多人版分别编译。两作都要初始化 SDL、SDL_image 和 SDL_ttf 子模块。两作都已检出时，在仓库根运行 `git submodule update --init --recursive -- ports/th06/vendored ports/th07/vendored`。Web 编译不需要游戏数据，运行红魔乡时再挂载原版六个 DAT，例如 `紅魔郷CM.DAT`，另外五个把 `CM` 换成 `ED`、`IN`、`MD`、`ST`、`TL`。
 
-两作的核心检查在仓库根运行 `node tools/ports/required-tests.mjs tests/th06/core.test.mjs tests/th07/core.test.mjs`。两作都要另查普通版隔离和中途观战。
+两作的核心检查在仓库根运行 `node tools/ports/required-tests.mjs tests/th06/core.test.mjs tests/th07/core.test.mjs`。两作都要另查普通版隔离和中途观战。需要驱动测试场景时，在独立构建目录配置 CMake，为 th06 设置 `-DCMAKE_PROJECT_th06_INCLUDE=` 后接[诊断文件](../tests/runtime/callback/diagnostics.cmake)的绝对路径。th07 将变量名中的作品号换成 th07。
 
 - 装有 SDL3、SDL3_image 和 SDL3_ttf 开发包的 Linux 上，在仓库根运行 [`node tests/runtime/build-normal-isolated.mjs`](../tests/runtime/build-normal-isolated.mjs)，剥离多人源码后分别编译两作普通版。
 - [两作旁观检查](../tests/th07/netplay-spectator-natural-browser.py)的首个参数为作品号。`--join-stage=5` 和 `--join-frame=1800` 可检查切关后中途加入。红魔乡还要看最后一帧播完能否进入本地结算、署名和保存录像。[结算与音乐定位记录](../archive/th06-spectator-browser-20261026/2026-10-26-spectator-browser.md)
@@ -49,7 +49,7 @@
 
 用 [prepare-resources.mjs](../ports/th075/portable/prepare-resources.mjs) 的 `--original` 指向含 `th075.dat` 和 `th075b.dat` 的目录，`--output` 指向私有输出目录，另有 OGG 时传 `--music`。正式发布用[启动器准备脚本](../launcher/scripts/prepare-th075-content.mjs)生成索引。首次按需下载时核对文件哈希。[联机兼容性](../common/formats/th075-content.mjs)比较解压后的玩法资源，排除音乐、字体和指定的剧情文件。两份包压缩方式不同仍能联机，改过玩法资源则不行。
 
-冷启动要等双方完成资源加载。验证中途旁观时，给[双端驱动](../ports/th075-mp/web/tests/multiplayer/browser-match.mjs)加 `--late-spectator`，从没有观众的对局开始。加入后暂停、回拖、再追到直播，与玩家比较同一确认帧。录像文件 `.rep` 与在线旁观都支持回拖，回拖会从起点重新演算。
+验证中途旁观时，先启动 Relay。将 `EAGLER_TH075_MP_RUNTIME` 指向多人包，`EAGLER_TH075_DATA` 指向 `th075.data`，运行 [`node tests/netplay/th075/browser-host.mjs`](../tests/netplay/th075/browser-host.mjs)。另开终端，用 `EAGLER_TH075_MP_TEST_RELAY` 指定 Relay 地址，运行 [`node tests/netplay/th075/browser-match.mjs --late-spectator`](../tests/netplay/th075/browser-match.mjs)。等双端加载完成，开局后再加入旁观。暂停、回拖、追到直播时，与玩家比较同一确认帧。录像文件 `.rep` 与在线旁观都支持回拖，回拖会从起点重新演算。
 
 ## th08
 
@@ -73,15 +73,15 @@
 
 地灵殿两版的原生回放速度设置同 [th10](#th10)。原生资源包括 `th11.dat`、`music/`、`fonts/cp932.bin`、`fonts/msgothic.ttc` 和 `unifont.otf`。普通版用 `--demo 0` 到 `--demo 3` 播放内置示范，`--logic-only` 可跳过逐帧绘制。联机日志和录像里的内部计分单位换成显示分数要乘十。
 
-对照日文版 1.00a 时，准备原版 EXE 和 DAT，以 THTK 的 `thdat -x 11` 从 DAT 提取 `demo0.rpy` 至 `demo3.rpy`。设置 `WASI_SDK_ROOT`，按[样本清单](../ports/th11/tools/replay-verifier/corpus.json)在仓库根运行下列命令。将三个大写目录名换成原版目录、示范录像目录和独立输出目录。
+对照日文版 1.00a 时，准备原版 EXE 和 DAT，以 THTK 的 `thdat -x 11` 从 DAT 提取 `demo0.rpy` 至 `demo3.rpy`。设置 `WASI_SDK_ROOT`，按[样本清单](../tests/replay/th11/corpus.json)在仓库根运行下列命令。将三个大写目录名换成原版目录、示范录像目录和独立输出目录。
 
 ```sh
-node ports/th11/web/scripts/cpp/build.mjs
-node ports/th11/tools/replay-verifier/capture-candidate.mjs --lane quick --original ORIGINAL --demo-dir DEMOS --output OUTPUT/captures
-node ports/th11/tools/replay-verifier/run-gate.mjs --lane quick --capture-root OUTPUT/captures --report OUTPUT/comparison.json
+node tests/runtime/wasi-comparison.mjs th11
+node tests/replay/th11/capture-candidate.mjs --lane quick --original ORIGINAL --demo-dir DEMOS --output OUTPUT/captures
+node tests/replay/run-gate.mjs --game th11 --lane quick --capture-root OUTPUT/captures --report OUTPUT/comparison.json --golden-root tests/replay/th11/golden
 ```
 
-这四段轨迹只比较逻辑。多人版的[高刷与回滚检查](../ports/th11-mp/portable/multiplayer/rollback-browser-acceptance.mjs)另测缺输入、纠正和切关时的画面。背景变形使用独立随机流，对战斗状态的比较仍须包括敌机、弹幕和道具。
+采集命令只写移植版轨迹。若 `OUTPUT/captures` 已有对应的四份 `demo*.original.jsonl`，可省略 `--golden-root` 及其目录。四段轨迹只比较逻辑。多人版的[高刷与回滚检查](../tests/netplay/th11/browser/rollback-browser-acceptance.mjs)另测缺输入、纠正和切关时的画面。背景变形使用独立随机流，比较战斗状态时仍须包括敌机、弹幕和道具。
 
 普通版另有 [Switch 构建](../ports/th11/CMakeLists.txt)。配置 devkitPro 的 `cmake/Switch.cmake` 工具链、兼容的静态 SDL3 和 SDL3_ttf 及 Switch portlibs，安装 `NativeRuntime`。将 `th11.nro` 与资源放入 `sdmc:/switch/th11/`，存档使用该目录的 `save/`。
 
@@ -133,6 +133,7 @@ cmake -S tests/th143 -B CHECK -G Ninja
 cmake --build CHECK --target th143-native-test
 node tests/th143/native-check.mjs CHECK/th143-native-test INSTALL
 node --test tests/th143/scene-preview.test.mjs
+node tests/th143/photo-browser.mjs
 node tests/th143/web-preview.mjs ports/th143/web
 ```
 
@@ -140,9 +141,9 @@ node tests/th143/web-preview.mjs ports/th143/web
 
 ## th15
 
-绀珠传多人版要对齐章节和关卡两种起点。房间的章节奖残门槛随[开局参数](../ports/th15-mp/web/sdl-runtime/multiplayer.mjs)传入。跨关后各席的幽灵使用独立随机流。追查旁观分歧时，从同一关头分别重放连续输入和中途加入后的输入，比较角色、子弹、激光及道具归属。[关头对照](../ports/th15-mp/portable/multiplayer/spectator-relay-browser.mjs) | [回滚与输入时序实测](../archive/th15-input-latency-20261105/README.md)
+绀珠传多人版要对齐章节和关卡两种起点。房间的章节奖残门槛随[开局参数](../ports/th15-mp/web/sdl-runtime/multiplayer.mjs)传入。跨关后各席的幽灵使用独立随机流。追查旁观分歧时，从同一关头分别重放连续输入和中途加入后的输入，比较角色、子弹、激光及道具归属。[关头对照](../tests/netplay/th15/web/spectator-relay-browser.mjs) | [回滚与输入时序实测](../archive/th15-input-latency-20261105/README.md)
 
-排查移动端章节结束时的残影，用普通版开发构建启动[绘制诊断](../ports/th15/portable/mobile-gpu/serve.mjs)。`TH15_CAPTURE_INPUT` 指向含 `games/th15/th15.dat` 和 `shared/` 字体的导入目录，`TH15_CAPTURE_FONTS` 指向含 `cp932.bin` 的目录。打开本机 8165 端口，在第三面或第六面标记首次残影，导出该帧的 GPU 计数与构建信息。
+排查移动端章节结束时的残影，运行 `node tests/th15/web/sdl/build.mjs application --thprac` 构建普通版。将 `TH15_CAPTURE_INPUT` 指向含 `games/th15/th15.dat` 和 `shared/` 字体的导入目录，`TH15_CAPTURE_FONTS` 指向含 `cp932.bin` 的目录。运行 [`node tests/render/th15/mobile-gpu/serve.mjs`](../tests/render/th15/mobile-gpu/serve.mjs)，打开本机 8165 端口，在第三面或第六面标记首次残影，导出该帧的 GPU 计数与构建信息。
 
 ## th16
 
@@ -152,7 +153,15 @@ node tests/th143/web-preview.mjs ports/th143/web
 
 鬼形兽普通版的增强练习在选完动物灵后打开。练习录像保留起点、阶段和灵体，导入时也识别桌面 thprac 的 `USER/PRAC` 参数。修改分段表后，用[生成器](../ports/th17/portable/generate-thprac.mjs)和同一份 thprac 源码执行 `--check`。
 
-多人录像按章节区分同一关的多次重试。旁观从[关头快照](../ports/th17-mp/web/cpp/multiplayer/StageEntry.cpp)恢复，检查共享动物灵、各席资源与位置、随机数状态和按键边沿。桌面设置 `TH17_TEST_ROOM_STATE=1` 可记录包含世界哈希的状态。比较不同客户端时先核对帧号和本机席位。见[房间对照](../tests/th17/web/multiplayer/room-browser.mjs)、[来源与继承关系](migration/th17mp-eagler-20261106.json)及[第三方声明](../ports/th17-mp/THIRD-PARTY-NOTICES.txt)。
+多人录像按章节区分同一关的多次重试。旁观从[关头快照](../ports/th17-mp/web/cpp/multiplayer/StageEntry.cpp)恢复，检查共享动物灵、各席资源与位置、随机数状态和按键边沿。桌面设置 `TH17_TEST_ROOM_STATE=1` 可记录包含世界哈希的状态。比较不同客户端时先核对帧号和本机席位。[来源与继承关系](migration/th17mp-eagler-20261106.json) | [第三方声明](../ports/th17-mp/THIRD-PARTY-NOTICES.txt)
+
+网页[房间对照](../tests/th17/web/multiplayer/room-browser.mjs)需要 Emscripten、[浏览器与 Relay 依赖](dev/testing.md#浏览器交付)。将 `EAGLER_TH17_DATA`、`TH17_ROOM_GOTHIC`、`TH17_ROOM_UNIFONT` 分别指向游戏数据包、`msgothic.ttc` 和 `unifont.otf`。为 `TH17_OUTPUT` 和 `EAGLER_RUNTIME_OUTPUT` 分别设置独立的绝对路径，用来存放测试构建和测试包。
+
+```sh
+TH17_TEST_PORT=th17-mp node tests/th17/web/sdl/build.mjs --room-benchmark
+node ports/th17-mp/portable/package-eagler.mjs --room-benchmark
+EAGLER_TH17_BUILD="$EAGLER_RUNTIME_OUTPUT" node tests/th17/web/multiplayer/room-browser.mjs
+```
 
 ## th19
 
@@ -172,7 +181,7 @@ TH19_PACKAGE_DIR="$TH19_TEST_RUNTIME" node ports/th19/portable/package-eagler.mj
 node tools/ports/required-tests.mjs tests/th19
 ```
 
-可单独运行[浏览器检查](../tests/th19/browser)。用 `TH19_HOST=127.0.0.1 npm start` 在 `ports/th19` 启动开发服务器，再从根目录运行 `node tests/th19/browser/recording-browser-smoke.mjs --url=http://127.0.0.1:PORT/`，将 PORT 换成实际端口。
+可单独运行[浏览器检查](../tests/th19/browser)。在仓库根运行 `node tests/th19/browser/build.mjs`，再用 `node tests/th19/browser/serve.mjs 8130` 启动测试服务器。另开终端运行 `node tests/th19/browser/recording-browser-smoke.mjs --url=http://127.0.0.1:8130/`。
 
 ## th20
 
@@ -192,7 +201,7 @@ node tests/th20/native-archive.mjs "$INSTALL/bin/th20" "$DATA"
 
 `DATA` 指向本作的 DAT 或原样保留的 DATA。独立启动也可以把文件命名为 `th20.dat` 或 `th20.data` 放在程序旁，存档使用 SDL 的用户目录。需要音乐时把 `--no-music` 换成 `--music-dir` 和已有的 OGG 目录。归档检查可追加另一作的 DAT，确认错档与损坏档都不会改写旧配置、成绩和备份。
 
-[录像适配器](../ports/th20/tools/replay-verifier/adapter.mjs)把原版和移植版采集的帧转换为公共比较器使用的记录。先核对两端录像、资源和内部分辨率，再查状态差异。两次采集都超时时，即使已比较的帧完全相同，也只能说明这一段相符。
+[录像适配器](../tests/replay/th20/adapter.mjs)把原版和移植版采集的帧转换为公共比较器使用的记录。先核对两端录像、资源和内部分辨率，再查状态差异。两次采集都超时时，即使已比较的帧完全相同，也只能说明这一段相符。
 
 ## thsss
 

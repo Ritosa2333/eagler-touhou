@@ -31,7 +31,6 @@ class CStage;
 class CLaser
 {
 friend class CStage;
-friend struct PracticeTests;
 protected:
 	CStage *m_pStage;
 protected:

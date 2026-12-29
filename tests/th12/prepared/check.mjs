@@ -1,4 +1,4 @@
-// Build th12_prepared_test with TH12_BUILD_HOST_STATE_TEST=ON, then run
+// Build th12_prepared_test with BUILD_TESTING=ON and TH12_BUILD_SDL_HOST=ON, then run
 // node tests/th12/prepared/check.mjs <binary> [th12.data [overlay.json]]
 // Compare the exact bytes consumed through the native archive and SDL file
 // callbacks with the existing Web mount. An optional local TH12PK01 argument

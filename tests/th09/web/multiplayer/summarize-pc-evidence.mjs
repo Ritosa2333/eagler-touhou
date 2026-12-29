@@ -1,3 +1,4 @@
+import {evidenceOutput} from './evidence-paths.mjs';
 import assert from 'node:assert/strict';
 import {readFileSync,writeFileSync,statSync} from 'node:fs';
 import {createHash} from 'node:crypto';
@@ -50,5 +51,5 @@ assert.equal(sha(readFileSync(resolve(root,'build-eagler-multiplayer/th09.wasm')
 const fixtures=Object.fromEntries(['pc-cost-browser.mjs','transport-browser.mjs','world-browser.mjs','peer-browser.mjs','summarize-pc-evidence.mjs'].map(name=>[name,sha(readFileSync(resolve(root,'../../../tests/th09/web/multiplayer',name)))]));
 const compactRuns=runs.map((r,i)=>({...r,label:names[i],result:{...r.result,audits:undefined,auditSha256:sha(JSON.stringify(r.result.audits))}}));
 const evidence={passed:true,scope:'Local desktop PC optimization; no deployment or phone claim',comparison,fixtures,builds:{baseline,development:dev,release},runs:compactRuns,gates};
-writeFileSync(resolve(repo,'docs/multiplayer/rollback-pc-evidence.json'),JSON.stringify(evidence,null,2)+'\n');
+writeFileSync(evidenceOutput('rollback-pc-evidence.json'),JSON.stringify(evidence,null,2)+'\n');
 console.log(JSON.stringify({passed:true,comparison,development:dev.sha256,release:release.sha256}));

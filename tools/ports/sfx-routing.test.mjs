@@ -2,13 +2,14 @@ import test from 'node:test';
 import assert from 'node:assert/strict';
 import {readFileSync} from 'node:fs';
 import {resolve} from 'node:path';
+import {runPortTests} from './required-tests.mjs';
 import {inspectInputs,root} from './inputs.mjs';
 import {selectedSources} from './shared-checks.mjs';
 
 for(const target of selectedSources('immediate-sfx-routing')){
  if(target.game==='th128'){
-  if(target.variant==='multiplayer')await import('../../tests/th128/multiplayer/coop-sound.test.mjs');
-  else await import('../../tests/th128/normal/sound.test.mjs');
+  const file=target.variant==='multiplayer'?'tests/netplay/th128/presentation/coop-sound.test.mjs':'tests/audio/th128/sound.test.mjs';
+  test(`th128 ${target.variant} plays sound through its runtime`,()=>runPortTests(target,[file]));
  }
  test(`${target.game} ${target.variant} compiles its SFX output route`,()=>checkOutput(target));
 }

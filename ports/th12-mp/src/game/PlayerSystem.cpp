@@ -94,11 +94,6 @@ std::vector<PlayerClearOperation> playerClearOperations(int state, int age) {
 }
 namespace {
 void clearPlayerField(int state, int age) {
-  // Passive Enemy/Laser/ANM fixtures omit the original Player16 callback.
-  // Their explicit flag8 omits this separate entry-clear path too. Active
-  // replay restores always start with flags0 and execute all native clears.
-  if (oracleFixtureFlags & 8)
-    return;
   if (multiplayer::active && multiplayer::options.keepBulletsOnMiss && pilot().respawnClearOrigin[1] != 0)
     return;
   for (const auto& operation : playerClearOperations(state, age)) {
@@ -1066,7 +1061,7 @@ void tickPlayer(int held, int pressed) {
   // 436d18 constructs the Bomb before436d47 advances the player's position.
   // SanaeB retains that birth center for sources, clearing and leaf effects.
   // The deathbomb branch436da8 bypasses movement for this entire Player pass.
-  if (!(oracleFixtureFlags & 4) && (held & 2) && pilot().resources.bombs > 0 &&
+  if ((held & 2) && pilot().resources.bombs > 0 &&
       ((pilot().playerState == 1 && !dialogue && liveEnemies) ||
        (pilot().playerState == 4 && pilot().playerStateTicks < multiplayer::deathbombFrames())) &&
       startPlayerBomb()) {

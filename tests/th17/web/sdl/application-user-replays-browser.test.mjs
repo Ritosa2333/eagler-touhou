@@ -1,24 +1,27 @@
+import {replayRoot} from '../target.mjs';
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import {readFileSync} from 'node:fs';
 import {resolve,basename} from 'node:path';
 import {core,memory,root,report,sha} from '../cpp/helpers.mjs';
 import {launchBrowser} from '../../../../tools/browser/launch.mjs';
-import {applicationServer,applicationPage,inspectApplication} from './application-fixture.mjs';
+import {applicationWasm,applicationServer,applicationPage,inspectApplication} from './application-fixture.mjs';
 import {expectedReplay} from './replay-playback-fixture.mjs';
 
 test('User supplied long replays preserve every stage through the complete browser application',{timeout:3600000},async()=>{
  const paths=(process.env.TH17_USER_REPLAYS??[
-  resolve(root,'../[th17] 东方鬼形兽（汉化版+日文版）/th17_01.rpy'),
-  resolve(root,'../[th17] 东方鬼形兽（汉化版+日文版）/Th17_ud0134.rpy')].join('|')).split('|');
- const wasmSha256=sha(readFileSync(resolve(root,process.env.TH17_APPLICATION_RUNTIME||'artifacts/sdl-application','th17-application.wasm')));
+  resolve(replayRoot,'th17_01.rpy'),
+  resolve(replayRoot,'Th17_ud0134.rpy')].join('|')).split('|');
+ const wasmSha256=sha(readFileSync(applicationWasm));
  const server=await applicationServer(),observations=[],errors=[];let browser;
  try{
   browser=await launchBrowser();const page=await applicationPage(browser,server);page.on('pageerror',e=>errors.push(String(e)));
   for(const path of paths){
    const bytes=readFileSync(path),c=await core(),r=c.replay_create(),p=c.allocate(bytes.length),entry=c.allocate(0x158),stages=[];
    try{memory(c,p,bytes.length).set(bytes);assert.equal(c.replay_open(r,p,bytes.length),1);for(let stage=1;stage<=7;stage++)if(c.replay_initial_state(r,stage,entry))stages.push(stage);}finally{c.deallocate(entry);c.deallocate(p);c.replay_delete(r);}
-   for(const stage of stages.filter(s=>!process.env.TH17_USER_REPLAY_STAGES||process.env.TH17_USER_REPLAY_STAGES.split(',').map(Number).includes(s))){
+   const selected=stages.filter(s=>!process.env.TH17_USER_REPLAY_STAGES||process.env.TH17_USER_REPLAY_STAGES.split(',').map(Number).includes(s));
+   assert.ok(selected.length,'No matching stage in '+path);
+   for(const stage of selected){
     const expected=await expectedReplay(path,stage);
     await page.evaluate(({bytes,stage})=>{fixture._application_close();initialize();fixture.FS.writeFile('/save/replay/th17_01.rpy',new Uint8Array(bytes));const p=fixture._malloc(32);fixture.HEAPU8.set(new TextEncoder().encode('th17_01.rpy\0'),p);if(!fixture._application_test_replay(p,stage))throw Error('Replay startup failed');fixture._free(p);waitFor(()=>state()[0]===1);}, {bytes:Array.from(bytes),stage});
     let checked=0,completionFrame=null;

@@ -1,6 +1,6 @@
 import test from 'node:test';import assert from 'node:assert/strict';
 import {core,oracle,memory,string,report} from './helpers.mjs';
-import {ins,call,resource} from './ecl-fixtures.mjs';
+import {ins,call,resource} from '../../../gameplay/ecl-fixtures.mjs';
 function spawn(op,name,values,refs=0,time=0){let b=call(name,values,refs);if(op===16){const start=20+b.readUInt32LE(16);b=Buffer.concat([b.subarray(0,start),b.subarray(start+4)]);b.writeUInt16LE(b.length,6);}b.writeUInt16LE(op,4);b.writeInt32LE(time);return b;}
 test('TH15 ECL chapter snapshots preserve parallel script ordering, stacks and continuation',async()=>{
  const c=await core(),m=await oracle(),owner=m.allocate(0x1210),savedOwner=m.allocate(0x1210),native=owner+16,prNative=m.allocate(0x90),defs=m.allocate(4*8),rate=m.allocate(4),wrapper=m.allocate(32);m.u32(native+0x1018,owner);m.u32(owner+12,native);m.u32(owner+0x11f8,prNative);m.u32(prNative+8,4);m.u32(prNative+0x8c,defs);

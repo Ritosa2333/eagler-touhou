@@ -4,7 +4,6 @@
 #include "GameMath.hpp"
 #include "Localization.hpp"
 #include "Presentation.hpp"
-#include "PresentationAudit.hpp"
 #include <algorithm>
 namespace th08 {
 namespace {
@@ -107,13 +106,13 @@ void PlayerBombPatterns::last_word(){
 bool PlayerBombPatterns::draw_marisa(const Vec2& offset){
     tint(0x80404040);const float step=raw_float(0x3e567750);
     for(i32 i=0;i<5;++i){auto& source=objects.objects[0].animation[i];if(!source.loadedSprite)return false;AnmVm copy;if(presentation::render_only){copy=source;presentation_visual(0,u32(i),copy);}auto& vm=presentation::render_only?copy:source;
-        TH08_AUDIT_SCOPE(PlayerBomb,&objects.objects[0],source.currentTimeInScript.current,(u32(objects.objects[0].state)<<8)|u32(i));
+
         float angle=(Extended::from_int(i)*number(step)-number(raw_float(0x3fc90fdb))-(number(step)+number(step))).to_float();if(angle<-3.1415927410125732f)angle=Scalar::add(angle,6.2831854820251465f);
         vm.pos=movement.position;vm.pos.x=(cosine(angle)*number(vm.loadedSprite->widthPx)*number(vm.scale.x)/number(2)+number(vm.pos.x)).to_float();vm.pos.y=(sine(angle)*number(vm.loadedSprite->widthPx)*number(vm.scale.x)/number(2)+number(vm.pos.y)).to_float();
         vm.rotation.z=angle;vm.updateRotation=1;vm.pos.x=Scalar::add(offset.x,vm.pos.x);vm.pos.y=Scalar::add(offset.y,vm.pos.y);vm.pos.z=0;actions.draw(vm,true);
     }return true;
 }
 void PlayerBombPatterns::draw_yukari(const Vec2& offset){
-    tint(0x802020d0);auto& object=objects.objects[0];const Vec3 position=presentation_position(0);for(i32 i=0;i<2;++i){auto& source=object.animation[i];AnmVm copy;if(presentation::render_only){copy=source;presentation_visual(0,u32(i),copy);}auto& vm=presentation::render_only?copy:source;TH08_AUDIT_SCOPE(PlayerBomb,&object,source.currentTimeInScript.current,(u32(object.state)<<8)|u32(i));vm.pos=add(position,vm.pos2);vm.pos.x=Scalar::add(offset.x,vm.pos.x);vm.pos.y=Scalar::add(offset.y,vm.pos.y);vm.pos.z=i?0:.01f;actions.draw(vm,true);}
+    tint(0x802020d0);auto& object=objects.objects[0];const Vec3 position=presentation_position(0);for(i32 i=0;i<2;++i){auto& source=object.animation[i];AnmVm copy;if(presentation::render_only){copy=source;presentation_visual(0,u32(i),copy);}auto& vm=presentation::render_only?copy:source;vm.pos=add(position,vm.pos2);vm.pos.x=Scalar::add(offset.x,vm.pos.x);vm.pos.y=Scalar::add(offset.y,vm.pos.y);vm.pos.z=i?0:.01f;actions.draw(vm,true);}
 }
 }

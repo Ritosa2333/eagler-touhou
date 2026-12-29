@@ -9,6 +9,7 @@
     "th075mp": "ports/th075-mp",
     "th08": "ports/th08",
     "th09": "ports/th09",
+    "th09Evidence": "archive/th09-multiplayer-20261018",
     "th10": "ports/th10",
     "th11": "ports/th11",
     "th15": "ports/th15",
@@ -48,6 +49,9 @@
   },
   "checkoutDependencies": {
     "th075mp": ["th075"],
+    "th08mp": ["th08"],
+    "th09": ["th09Evidence"],
+    "th12mp": ["th12"],
     "th13": ["th13Baseline"],
     "th13mp": ["th13", "th13Baseline"]
   }

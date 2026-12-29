@@ -49,7 +49,6 @@ bool FilterAudioCommand(i32, i32) { return false; }
 void OpenPracticeMenu(i32, i32) {}
 MenuResult PollPracticeMenu() { return MenuResult::Cancelled; }
 void DrawPracticeMenu() {}
-void DebugAcceptPracticeMenu() {}
 bool UpdatePauseMenu() { return false; }
 void DrawPauseMenuPanel() {}
 void PrepareStart(GameManager &) {}
@@ -57,5 +56,4 @@ void ApplyInitialState(GameManager &, bool) {}
 i32 ResolveWarpFrame(i32, i32) { return 0; }
 bool LoadReplayMetadata(const char *) { return false; }
 bool SaveReplayMetadata(const char *) { return false; }
-bool DebugReplayMetadataRoundTrip(const char *) { return false; }
 }

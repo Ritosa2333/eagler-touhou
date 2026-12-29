@@ -1,6 +1,6 @@
 #pragma once
 // Observation only. No recording or test input enters a shipped build.
-#if defined(TH_MULTIPLAYER_FIXTURES) || defined(TH_MULTIPLAYER_RESOURCE_TRACE)
+#if defined(TH_MULTIPLAYER_RESOURCE_TRACE)
 #include <cstdint>
 namespace th08 {
 class BrowserRuntime;

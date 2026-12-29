@@ -20,7 +20,7 @@ const {buildComparison} = await import(pathToFileURL(resolve(tools, tool)));
 const compiler = game === 'th17' && (process.env.TH17_WASI_CXX || (!process.env.WASI_SDK_ROOT &&
   resolve(checkout, 'toolchains/wasi-sdk/bin', process.platform === 'win32' ? 'clang++.exe' : 'clang++')));
 await buildComparison(import.meta.filename, {
-  game, wasm, report, web, workspace: checkout, compiler,
+  game, wasm, report, web, compiler,
   fixture: resolve(fixtures, 'cpp/core-exports.cpp'),
   reportSharedHeaders: game === 'th11',
   bin: game === 'th09' ? process.env.WASI_SDK_BIN : undefined,

@@ -1,5 +1,5 @@
 // Development-only probes for scene lifecycle, drawing and controlled death regression.
-#include "cpp/sdl/ApplicationState.hpp"
+#include "projection.hpp"
 #include "cpp/sdl/ThpracUi.hpp"
 #include <memory>
 #include <emscripten.h>
@@ -12,7 +12,7 @@ i32 application_initialize(i32 device){if(!app)app=std::make_unique<sdl::Applica
 void application_render_scale(u32 scale){if(!app)app=std::make_unique<sdl::ApplicationState>();app->graphics.render_scale=scale>=2?2:1;}
 i32 application_step(u32 held,u32 pressed,u32 repeated,float fps,i32 focus){if(!app||!app->step(held,pressed,repeated,fps,focus!=0))return 0;if(presentation_test&&app->frames%8==0&&app->graphics.presentation.ready){const bool frozen=app->pause&&app->pause->state.screen!=PauseScreen::Inactive;if(!app->graphics.presentation.present(app->graphics.backend,.5f,frozen)||!app->graphics.presentation.present(app->graphics.backend,1,frozen))return 0;}return 1;}
 const char* application_error(){return app?app->failure.c_str():last_error.c_str();}
-const i32* application_state(){return app?app->projection():nullptr;}
+const i32* application_state(){return app?sdl::project(*app):nullptr;}
 const i32* application_manual_state(){static std::array<i32,5> state;state={-1,-1,-1,-1,-1};if(app&&app->pause_manual){const auto& m=*app->pause_manual;state={m.mode,m.phase,m.age.current,m.menu.cursor,truncate_int(m.offset_x)};}return state.data();}
 void application_title_select(i32 cursor){if(app&&app->title)app->title->state.menu.select(cursor);}
 i32 application_complete_stage(){return app&&app->complete_stage();}

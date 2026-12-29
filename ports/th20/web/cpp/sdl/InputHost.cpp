@@ -13,8 +13,6 @@
 #include "../../../src/pause_system/pause.hpp"
 #include "../../../src/platform_services/services.hpp"
 #include "../../../src/replay_system/replay.hpp"
-#include "../../../src/runtime_state/state.hpp"
-#include "../../../src/gameplay/loading_dependencies.hpp"
 namespace th20::source::gameplay { class GameController; extern GameController* controller; }
 #include "../platform/Time.hpp"
 #include "../../../portable/input/TouchController.hpp"
@@ -42,21 +40,8 @@ struct Key {const char* code;const char* sdl;std::uint32_t scan,vk;bool hosted=f
 touhou::input::TouchController gestures;
 std::uint8_t synthetic_keys[256]{};
 bool touch_keys[256]{};
-// Continuous direct-touch direction for the current logical frame (movement
-// units), plus the pulses the shared controller produced this frame so the
-// browser regression check can observe the menu path.
 float analog_x=0.f,analog_y=0.f;
-bool analog_active=false,analog_unlimited=false,confirm_pulse=false,escape_pulse=false;
-// Last motion code the shared controller produced this frame (1 = drag towards
-// the finger, 2 = unlimited drag) and sticky one-shot pulse counters. The
-// counters exist because a pulse lasts only a few logical frames, so a browser
-// check that samples the live flags can miss it; reading the probe drains them.
-int last_motion=0;
-unsigned confirm_pulses=0,escape_pulses=0;
-// Monotonic count of logical input samples. A browser check needs it to tell a
-// gesture that was ignored apart from a frame loop that is not ticking at all.
-unsigned sample_ticks=0;
-bool replay_probe_unlocked=false;
+bool analog_active=false,analog_unlimited=false;
 // The Launcher's mobile Esc button is an out-of-band control rather than a
 // gameplay touch gesture. Replay playback suppresses every touch action that
 // could alter the recorded stream, but must still allow this one pause action
@@ -210,7 +195,7 @@ Host& sdl_input_host() { return sdl_host; }
 bool sdl_replay_input_locked() {
     const auto* recorder = replay::controller();
     const auto* paused = pause::controller();
-    return recorder && recorder->mode == 1 && !(paused && paused->state != 0) && !replay_probe_unlocked;
+    return recorder && recorder->mode == 1 && !(paused && paused->state != 0);
 }
 
 int read_scan_keyboard(std::uint8_t* output) {
@@ -231,7 +216,6 @@ void sample_native_input() {
 #else
     launcher_gamepad=eagler::input::BrowserGamepadState();
 #endif
-    ++sample_ticks;
     const auto state = touch_state();
     if (state.context == 3) {
         gestures.cancel_transient();
@@ -239,8 +223,7 @@ void sample_native_input() {
         // input after playback ends, without forwarding a replay input.
         (void)gestures.sample(state, SDL_GetTicks(), false, false);
         std::memset(touch_keys, 0, sizeof touch_keys);
-        analog_active = analog_unlimited = confirm_pulse = false;
-        escape_pulse = playback_escape_ticks > 0;
+        analog_active = analog_unlimited = false;
         if (playback_escape_ticks > 0) {
             // Feed only the configured pause/menu binding. Do not forward the
             // generic touch Escape/Bomb aliases used by menus, because those
@@ -250,21 +233,14 @@ void sample_native_input() {
                 if (vk && vk < 256) touch_keys[vk] = true;
             }
             --playback_escape_ticks;
-            ++escape_pulses;
         }
         analog_x = analog_y = 0.f;
-        last_motion = 0;
         return;
     }
     playback_escape_ticks = 0;
     const auto sample = gestures.sample(state, SDL_GetTicks(), (synthetic_keys[16] & 0x80) != 0,
         (synthetic_keys[37] | synthetic_keys[38] | synthetic_keys[39] | synthetic_keys[40]) & 0x80);
     std::memcpy(touch_keys, sample.keys, sizeof(touch_keys));
-    confirm_pulse = sample.keys[90];
-    escape_pulse = sample.keys[27];
-    last_motion = sample.motion;
-    if (confirm_pulse) ++confirm_pulses;
-    if (escape_pulse) ++escape_pulses;
     analog_active = false; analog_unlimited = false; analog_x = analog_y = 0.f;
     if (sample.motion && state.ready) {
         // Free-direction movement: the shared controller owns the reachable
@@ -294,11 +270,11 @@ void sample_native_input() {
         // the pulse onto those bindings as well; Enter is a fixed confirm VK.
         const auto* bindings = controller ? &controller->mappings[0] : nullptr;
         const auto press_vk = [](std::uint32_t vk) { if (vk && vk < 256) touch_keys[vk] = true; };
-        if (confirm_pulse) {
+        if (sample.keys[90]) {
             touch_keys[0x0d] = true;
             if (bindings) press_vk(bindings->keyboard[0]);
         }
-        if (escape_pulse && bindings) {
+        if (sample.keys[27] && bindings) {
             press_vk(bindings->keyboard[3]);
             press_vk(bindings->keyboard[1]);
         }
@@ -337,9 +313,6 @@ IDirectInputDevice8W* host_pad(unsigned index) {
 
 extern "C" {
 __attribute__((export_name("sdl_native_input"))) void sdl_native_input() { th20::source::input::sample_native_input(); }
-__attribute__((export_name("sdl_replay_probe_unlock"))) void sdl_replay_probe_unlock(std::uint32_t value) {
-    th20::source::input::replay_probe_unlocked = value != 0;
-}
 __attribute__((export_name("sdl_key"))) void sdl_key(const char* code, std::uint32_t down) {
     for (auto& k : th20::source::input::keyboard_map)
         if (!std::strcmp(code, k.code)) { k.hosted = down != 0; return; }
@@ -359,18 +332,6 @@ __attribute__((export_name("sdl_touch"))) void sdl_touch(std::uint32_t type, std
         th20::source::input::gestures.pointer(int(type), id, x, y, SDL_GetTicks(), state, false);
 }
 __attribute__((export_name("sdl_touch_cancel"))) void sdl_touch_cancel() { th20::source::input::gestures.cancel_transient(); }
-// Read-only coordinates for browser regression checks. Values are game units,
-// independent of the canvas size and of the GPU render-target pixel density.
-__attribute__((export_name("sdl_player_state"))) const float* sdl_player_state() {
-    static float out[4]{};
-    using namespace th20::source;
-    out[0]=0;
-    if(gameplay::controller){
-        auto* p=static_cast<player_entity::Player*>(game_session::context(0).objects_04[0]);
-        if(p){out[0]=1;out[1]=float(p->state);out[2]=p->position_614.x;out[3]=p->position_614.y;}
-    }
-    return out;
-}
 __attribute__((export_name("sdl_touch_options"))) void sdl_touch_options(std::uint32_t on, std::uint32_t free_mode, float speed) {
     auto& g = th20::source::input::gestures;
     g.enabled = on; g.unlimited = free_mode; g.sensitivity = std::clamp(speed, 1.f, 3.f);
@@ -393,77 +354,5 @@ __attribute__((export_name("sdl_touch_controls"))) void sdl_touch_controls(std::
             th20::source::input::playback_escape_ticks = 1;
     }
     th20::source::input::gestures.controls(shoot, slow, bomb, escape, x, y);
-}
-// Read-only touch diagnostics for the browser regression check. Reading drains
-// the one-shot counters, so fields 14/15 count pulses that appeared since the
-// previous read:
-// [context, dragging, analog_active, analog_x, analog_y, confirm_pulse, escape_pulse, pause_state,
-//  enabled, ready, motion, buttons_current, buttons_pressed, window_active,
-//  confirm_pulses, escape_pulses, sample_ticks, unlimited_used, movement_mode, unlimited_mode,
-//  pause_substate, pause_cursor, replay_mode, replay_frame, replay_stage, replay_cursor,
-//  dialogue, replay_selection, replay_applied_current, replay_applied_pressed,
-//  replay_applied_released, replay_expected_current, replay_expected_pressed,
-//  replay_expected_released, player_x, player_y, player_state, rng0_last].
-__attribute__((export_name("sdl_touch_probe"))) const float* sdl_touch_probe() {
-    static float out[38]{};
-    using namespace th20::source;
-    const auto& g = input::gestures;
-    out[0] = float(g.current_context());
-    out[1] = g.active() ? 1.f : 0.f;
-    out[2] = input::analog_active ? 1.f : 0.f;
-    out[3] = input::analog_x;
-    out[4] = input::analog_y;
-    out[5] = input::confirm_pulse ? 1.f : 0.f;
-    out[6] = input::escape_pulse ? 1.f : 0.f;
-    out[7] = pause::controller() ? float(pause::controller()->state) : -1.f;
-    out[8] = g.enabled ? 1.f : 0.f;
-    out[9] = input::touch_state().ready ? 1.f : 0.f;
-    out[10] = float(input::last_motion);
-    const auto* buttons = input::button_slot(0);
-    out[11] = buttons ? float(buttons->current) : -1.f;
-    out[12] = buttons ? float(buttons->pressed) : -1.f;
-    out[13] = float(program_entry::window_state.active);
-    out[14] = float(input::confirm_pulses);
-    out[15] = float(input::escape_pulses);
-    out[16] = float(input::sample_ticks);
-    out[17] = platform::unlimited_touch_used() ? 1.f : 0.f;
-    out[18] = float(g.mode);
-    out[19] = g.unlimited ? 1.f : 0.f;
-    const auto* paused = pause::controller();
-    const auto* recorder = replay::controller();
-    out[20] = paused ? float(paused->substate) : -1.f;
-    out[21] = paused ? float(paused->cursor.current) : -1.f;
-    out[22] = recorder ? float(recorder->mode) : -1.f;
-    out[23] = recorder ? float(recorder->frame) : -1.f;
-    out[24] = recorder ? float(recorder->active_stage) : -1.f;
-    out[25] = recorder && recorder->active_stage >= 0 && recorder->active_stage < 8
-        ? float(recorder->playback[recorder->active_stage].frame) : -1.f;
-    out[26] = hud::controller && hud::controller->collecting ? 1.f : 0.f;
-    out[27] = float(gameplay::replay_selection);
-    const auto& shared = input::shared_state().slots[0];
-    out[28] = float(shared.retained_298[1]);
-    out[29] = float(shared.retained_298[4]);
-    out[30] = float(shared.retained_298[5]);
-    out[31] = out[32] = out[33] = -1.f;
-    if (recorder && recorder->mode == 1 && recorder->active_stage >= 0 && recorder->active_stage < 8) {
-        const auto& cursor = recorder->playback[recorder->active_stage];
-        if (cursor.input_cursor && cursor.inputs && cursor.input_cursor > cursor.inputs) {
-            const auto& expected = cursor.input_cursor[-1];
-            out[31] = float(expected.current);
-            out[32] = float(expected.pressed);
-            out[33] = float(expected.released);
-        }
-    }
-    out[34] = out[35] = out[36] = -1.f;
-    if (gameplay::controller) {
-        if (auto* p = static_cast<player_entity::Player*>(game_session::context(0).objects_04[0])) {
-            out[34] = p->position_614.x;
-            out[35] = p->position_614.y;
-            out[36] = float(p->state);
-        }
-    }
-    out[37] = float(state::random_streams[0].last);
-    input::confirm_pulses = input::escape_pulses = 0;
-    return out;
 }
 }

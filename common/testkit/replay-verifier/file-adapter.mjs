@@ -1,12 +1,13 @@
 import {spawn} from 'node:child_process';
 import {readFileSync} from 'node:fs';
-import {resolve} from 'node:path';
+import {dirname,resolve} from 'node:path';
 import {readTraceFile} from './golden-files.mjs';
 import {validateAdapter} from './contracts.mjs';
 import {validateCorpus} from './corpus.mjs';
 
 export function createFileAdapter({repository,game,inspectReplay,originalScript,candidateScript}) {
-  const corpus=validateCorpus(JSON.parse(readFileSync(resolve(repository,'tools/replay-verifier/corpus.json'))));
+  const providerDirectory=dirname(resolve(repository,originalScript));
+  const corpus=validateCorpus(JSON.parse(readFileSync(resolve(providerDirectory,'corpus.json'),'utf8')));
   if(corpus.game!==game)throw Error('Adapter corpus identity mismatch');
   const open=(side,script,spec,{signal}={})=>{
     const id=spec?.caseId;if(!corpus.cases.some(f=>f.id===id))throw Error('Unknown adapter case');

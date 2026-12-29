@@ -1,4 +1,4 @@
-#include "normal/ecl-fixture.hpp"
+#include "../gameplay/th128/ecl-fixture.hpp"
 
 #include <iostream>
 #include <string_view>
@@ -21,8 +21,7 @@ int main() try {
     using namespace ecl_fixture;
     // A looping ECL program exercises the linked StageWorld without a DATA install.
     constexpr std::string_view name = "st_a1_1.ecl";
-    const auto script = program({{"main", join({instruction(83, {100}, 0, 0, 255, 1),
-                                                instruction(12, {0xffffffecU, 0}, 0, 0, 255, 2)})}});
+    const auto script = loopingProgram();
     const auto serial = th128_host_capsule_next_serial();
     for (int run = 0; run < 2; ++run) {
         th128_world_reset();

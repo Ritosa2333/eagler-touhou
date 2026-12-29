@@ -1,0 +1,1822 @@
+--- a/portable/sdl/Renderer.cpp
++++ b/portable/sdl/Renderer.cpp
+@@ -13,4 +13,7 @@
+ #include "Shaders.hpp"
+ #include "ResampleShader.hpp"
++#ifdef TH_MULTIPLAYER_FIXTURES
++#include <MotionCadenceProbe.hpp>
++#endif
+ #ifdef __EMSCRIPTEN__
+ #include <emscripten.h>
+@@ -368,4 +371,7 @@
+ }
+ void Renderer::present(u32 id){flush();pending=id;stats.frames++;
++#ifdef TH_MULTIPLAYER_FIXTURES
++ if(version==8)th08::multiplayer::motion_probe::Present();
++#endif
+  if(!defer)commit();}
+ bool Renderer::commit(){
+@@ -405,4 +411,7 @@
+  if(measure_present)present_ns+=SDL_GetTicksNS()-started;
+ #endif
++#ifdef TH_MULTIPLAYER_FIXTURES
++ if(version==8)th08::multiplayer::motion_probe::Commit();
++#endif
+  return true;}
+ }
+--- a/web/cpp/game/AnmRenderer.cpp
++++ b/web/cpp/game/AnmRenderer.cpp
+@@ -2,4 +2,7 @@
+ // the MIT reference credited in cpp/licenses/th08-reference-MIT.txt.
+ #include "AnmRenderer.hpp"
++#ifdef TH_MULTIPLAYER_FIXTURES
++#include <MotionCadenceProbe.hpp>
++#endif
+ #include "GameMath.hpp"
+ #include "GraphicsMath.hpp"
+@@ -9,6 +12,16 @@
+ 
+ namespace th08 {
++#ifdef TH_MULTIPLAYER_FIXTURES
++namespace {bool diagnostic_projection_reuse=true;}
++namespace {bool diagnostic_native_clip=true;}
++bool fixture_projection_reuse(bool enabled){diagnostic_projection_reuse=enabled;return enabled;}
++void fixture_native_clip(bool enabled)noexcept{diagnostic_native_clip=enabled;}
++#endif
+ namespace {
+ bool outside_viewport(float min_x,float max_x,float min_y,float max_y,const Viewport& viewport){
++#ifdef TH_MULTIPLAYER_FIXTURES
++    if(!diagnostic_native_clip)return number(max_x)<Extended::from_int64(viewport.x)||number(max_y)<Extended::from_int64(viewport.y)||
++        Extended::from_int64(viewport.x+viewport.width)<number(min_x)||Extended::from_int64(viewport.y+viewport.height)<number(min_y);
++#endif
+     // f64 represents every f32 coordinate and u32 viewport edge exactly.
+     // Keep the original u32 addition (including wrap) before conversion.
+@@ -19,4 +32,7 @@
+ // Compare original Extended bounds with exact f64 comparisons across all
+ // arithmetic modes, arbitrary f32 bits, and wrapped u32 viewport edges.
++#ifdef TH_MULTIPLAYER_FIXTURES
++#include <AnmRendererProbe.inc>
++#endif
+ AnmRenderer::AnmRenderer(SpriteBackend& output) : backend(output) {
+     pending.reserve(6 * 4096);
+@@ -149,4 +165,10 @@
+ void AnmRenderer::transform_world(AnmVm& vm) {
+     const auto world=world_matrix(vm);
++#ifdef TH_MULTIPLAYER_FIXTURES
++    if(!diagnostic_projection_reuse){
++        for(u32 i=0;i<4;++i)GraphicsMath::project(quad[i].pos,world_vertices[i],&viewport,&projection_matrix,&view_matrix,&world);
++        last_world_matrix=world;return;
++    }
++#endif
+     Matrix4 transform;GraphicsMath::compose_projection(transform,&projection_matrix,&view_matrix,&world);
+     for (u32 i=0; i<4; ++i) GraphicsMath::project_composed(quad[i].pos,world_vertices[i],&viewport,transform);
+@@ -170,6 +192,14 @@
+     Vec3 projected,reference;
+     Matrix4 transform;GraphicsMath::compose_projection(transform,&projection_matrix,&view_matrix,&world);
++#ifdef TH_MULTIPLAYER_FIXTURES
++    if(!diagnostic_projection_reuse)GraphicsMath::project(projected,{},&viewport,&projection_matrix,&view_matrix,&world);
++    else
++#endif
+     GraphicsMath::project_composed(projected,{},&viewport,transform);
+     if (projected.z<0 || projected.z>1) return -1;
++#ifdef TH_MULTIPLAYER_FIXTURES
++    if(!diagnostic_projection_reuse)GraphicsMath::project(reference,scene_camera.right,&viewport,&projection_matrix,&view_matrix,&world);
++    else
++#endif
+     GraphicsMath::project_composed(reference,scene_camera.right,&viewport,transform);
+     const float dx=Scalar::sub(reference.x,projected.x);
+@@ -219,4 +249,7 @@
+         // half-pixel raster convention and the current quad's depth.
+         const auto raster_position = [](float value) {
++#ifdef TH_MULTIPLAYER_FIXTURES
++            if(!diagnostic_native_clip)return (number(value)-number(.5f)).to_float();
++#endif
+             return Scalar::sub(value,.5f);
+         };
+@@ -249,4 +282,7 @@
+     }
+     set_state(vm);
++#ifdef TH_MULTIPLAYER_FIXTURES
++    multiplayer::motion_probe::CaptureQuad(vm,quad,shake);
++#endif
+     add_quad(quad);
+     return 0;
+--- a/web/cpp/game/AnmRenderer.hpp
++++ b/web/cpp/game/AnmRenderer.hpp
+@@ -6,4 +6,7 @@
+ 
+ namespace th08 {
++#ifdef TH_MULTIPLAYER_FIXTURES
++bool fixture_projection_reuse(bool enabled);
++#endif
+ using namespace touhou::graphics;
+ using touhou::graphics::DepthFunc;
+--- a/web/cpp/game/BackgroundObjects.cpp
++++ b/web/cpp/game/BackgroundObjects.cpp
+@@ -6,4 +6,7 @@
+ namespace th08 {
+ namespace {
++#ifdef TH_MULTIPLAYER_FIXTURES
++bool diagnostic_background_instance_index=false;
++#endif
+ Vec3 add(const Vec3& a,const Vec3& b){return {Scalar::add(a.x,b.x),Scalar::add(a.y,b.y),Scalar::add(a.z,b.z)};}
+ Vec3 sub(const Vec3& a,const Vec3& b){return {Scalar::sub(a.x,b.x),Scalar::sub(a.y,b.y),Scalar::sub(a.z,b.z)};}
+@@ -13,4 +16,7 @@
+ Vec3 scaled_add(const Vec3& origin,const Vec3& direction,float distance){return {background_math::scaled_add(origin.x,direction.x,distance),background_math::scaled_add(origin.y,direction.y,distance),background_math::scaled_add(origin.z,direction.z,distance)};}
+ }
++#ifdef TH_MULTIPLAYER_FIXTURES
++bool fixture_background_instance_index(bool enabled){diagnostic_background_instance_index=enabled;return diagnostic_background_instance_index;}
++#endif
+ Vec3 BackgroundObjects::project(const Vec3& position)const{
+     Vec3 result;GraphicsMath::project_translation(result,projection_input,position,&renderer.viewport,renderer.projection_matrix,renderer.view_matrix);return result;
+@@ -56,4 +62,19 @@
+         }
+     };
++#ifdef TH_MULTIPLAYER_FIXTURES
++    if(diagnostic_background_instance_index&&layer>=0&&layer<i32(layer_instances.size())){
++        if(indexed_stage!=state.stage_data||indexed_instances!=state.instances){
++            reset_index();indexed_stage=state.stage_data;indexed_instances=state.instances;
++            for(auto* instance=state.instances;instance->object>=0;++instance){
++                const auto object=instance->object;
++                if(object<0||object>=state.object_count)continue;
++                const auto target=i8(state.objects[object]->layer);
++                if(target>=0&&target<i32(layer_instances.size()))layer_instances[target].push_back(instance);
++            }
++        }
++        for(const auto* instance:layer_instances[layer])draw_instance(instance);
++        return;
++    }
++#endif
+     for(auto* instance=state.instances;instance->object>=0;++instance)draw_instance(instance);
+ }
+--- a/web/cpp/game/BackgroundObjects.hpp
++++ b/web/cpp/game/BackgroundObjects.hpp
+@@ -6,4 +6,7 @@
+ #include <vector>
+ namespace th08 {
++#ifdef TH_MULTIPLAYER_FIXTURES
++bool fixture_background_instance_index(bool enabled);
++#endif
+ class BackgroundObjects {
+ public:
+--- a/web/cpp/game/BulletCreation.cpp
++++ b/web/cpp/game/BulletCreation.cpp
+@@ -8,4 +8,7 @@
+ bool BulletCreation::capture_cancel_vms(){
+     if(!live_bullets)return true;
++#ifdef TH_MULTIPLAYER_FIXTURES
++    if(!multiplayer::lazy_cancel_vm)return true;
++#endif
+     bool okay=rollback_journal&&!rollback_journal->Failed()&&!live_bullets->Failed();
+     if(okay&&rollback_journal->IsFrameOpen()){
+--- a/web/cpp/game/BulletDrawing.cpp
++++ b/web/cpp/game/BulletDrawing.cpp
+@@ -2,4 +2,7 @@
+ #include "GameMath.hpp"
+ #include "Presentation.hpp"
++#ifdef TH_MULTIPLAYER_FIXTURES
++#include <MotionCadenceProbe.hpp>
++#endif
+ #include <cmath>
+ namespace th08 {
+@@ -33,4 +36,14 @@
+     vm->color1.d3dColor=i32((u32(vm->color1.d3dColor)&0xff000000)|0xffffff);
+     if(vm->type){vm->rotation.z=add_angle(Scalar::add(1.5707964f,angle),0);vm->updateRotation=true;}
++#ifdef TH_MULTIPLAYER_FIXTURES
++    multiplayer::motion_probe::Scope probe;
++    const auto probe_slot=i32(&b-state.bullets);
++    if(probe.Bullet(probe_slot,b.state,b.active_time.current,b.position.x,b.position.y)){
++        const auto& previous=previous_bullets[size_t(probe_slot)];
++        const bool valid=presentation::active&&previous.active&&previous.state==b.state&&
++            previous.script==source.scriptIndex&&b.active_time.current>=previous.age&&close_enough(previous.position,b.position);
++        probe.Previous(previous.position.x,previous.position.y,previous.age,valid);
++    }
++#endif
+     actions.draw(*vm);return true;
+ }
+@@ -64,4 +77,11 @@
+     if(!presentation::render_only&&!actions.before_cancel_vms())return false;
+ #endif
++#ifdef TH_MULTIPLAYER_FIXTURES
++    const int probe_slot=multiplayer::motion_probe::SelectedBulletSlot();
++    if(probe_slot>=0&&probe_slot<1537){
++        const auto& selected=state.bullets[probe_slot];
++        multiplayer::motion_probe::ValidateSelectedBullet(selected.state!=0,selected.active_time.current);
++    }
++#endif
+     const bool tint=flags&1024;const u32 current_opacity_factor=tint?255u:128u;if(tint)actions.tint(0xfff01010);actions.items();
+     for(auto& l:state.lasers)if(l.in_use)laser(l,origin);
+--- a/web/cpp/game/BulletMotion.cpp
++++ b/web/cpp/game/BulletMotion.cpp
+@@ -4,6 +4,13 @@
+ namespace th08 {
+ namespace {
++#ifdef TH_MULTIPLAYER_FIXTURES
++bool interior_view_enabled=true;
++#endif
+ void direction(Vec3& vector,float angle,float speed){vector.x=(cosine(angle)*number(speed)).to_float();vector.y=(sine(angle)*number(speed)).to_float();}
+ }
++#ifdef TH_MULTIPLAYER_FIXTURES
++void fixture_interior_view(bool enabled)noexcept{interior_view_enabled=enabled;}
++#include <BulletMotionProbe.inc>
++#endif
+ Extended bullet_aim_extended(const Vec3& origin,const Vec3& target)noexcept{
+     const float x=Scalar::sub(target.x,origin.x),y=Scalar::sub(target.y,origin.y);
+@@ -13,4 +20,7 @@
+ float bullet_aim(const Vec3& origin,const Vec3& target)noexcept{return bullet_aim_extended(origin,target).to_float();}
+ bool bullet_in_view(const Vec3& p,float width,float height)noexcept{
++#ifdef TH_MULTIPLAYER_FIXTURES
++    if(interior_view_enabled)
++#endif
+     // A nonnegative sprite centered inside the playfield intersects it under
+     // every supported arithmetic mode. Fringe and unusual values stay exact.
+--- a/web/cpp/game/BulletSystem.cpp
++++ b/web/cpp/game/BulletSystem.cpp
+@@ -1,8 +1,16 @@
+ #include "BulletSystem.hpp"
+ #include "Presentation.hpp"
++#ifdef TH_MULTIPLAYER_FIXTURES
++#include <emscripten.h>
++#include <array>
++#endif
+ #ifdef TH_ENABLE_MULTIPLAYER_GAMEPLAY
+ #include "../multiplayer/JournalTouch.hpp"
+ #endif
+ namespace th08 {
++#ifdef TH_MULTIPLAYER_FIXTURES
++namespace {std::array<double,8> bullet_profile{};}
++const double* fixture_bullet_profile() noexcept {return bullet_profile.data();}
++#endif
+ BulletSystem::BulletSystem(BulletManagerState& s,EclGlobals& g,Rng& rng,PlayerSimulation& p,ItemSystem& i,EffectSystem& e,AnmRenderer& r,BulletSystemAudio& a)
+  :state(s),globals(g),player(p),inventory(i),effect_system(e),renderer(r),audio(a),creation(s,rng),updater(s,creation,rng),lasers(s,rng),drawing(s,*this){
+@@ -109,10 +117,25 @@
+     // BulletSystem callers retain their original self-contained sampling.
+     if(!presentation_prepared){
++#ifdef TH_MULTIPLAYER_FIXTURES
++        const double start=emscripten_get_now();
++#endif
+         drawing.snapshot();
++#ifdef TH_MULTIPLAYER_FIXTURES
++        bullet_profile[0]+=emscripten_get_now()-start;
++#endif
+     }
+     presentation_prepared=false;
+     if(globals.game_flags&1024)return true;
++#ifdef TH_MULTIPLAYER_FIXTURES
++    double start=emscripten_get_now();
++#endif
+     if(!inventory.update())return false;
++#ifdef TH_MULTIPLAYER_FIXTURES
++    bullet_profile[1]+=emscripten_get_now()-start;start=emscripten_get_now();
++#endif
+     synchronize();
++#ifdef TH_MULTIPLAYER_FIXTURES
++    bullet_profile[2]+=emscripten_get_now()-start;start=emscripten_get_now();
++#endif
+ #ifdef TH_ENABLE_MULTIPLAYER_GAMEPLAY
+     // Player/Bomb, Enemy and Item jobs have finished creating regions. Bullet
+@@ -126,10 +149,22 @@
+ #endif
+     if(!updater.update_bullets())return false;
++#ifdef TH_MULTIPLAYER_FIXTURES
++    bullet_profile[3]+=emscripten_get_now()-start;start=emscripten_get_now();
++#endif
+     if(!lasers.update())return false;
++#ifdef TH_MULTIPLAYER_FIXTURES
++    bullet_profile[4]+=emscripten_get_now()-start;
++#endif
+     if(state.cancel_frames)state.cancel_frames=wrapping_sub(state.cancel_frames,1);state.timer.tick(player.timing);state.unknown_counter=wrapping_add(state.unknown_counter,1);return !failed;
+ }
+ void BulletSystem::snapshot_presentation(){
+     if(!ready)return;
++#ifdef TH_MULTIPLAYER_FIXTURES
++    const double start=emscripten_get_now();
++#endif
+     drawing.snapshot();presentation_prepared=true;
++#ifdef TH_MULTIPLAYER_FIXTURES
++    bullet_profile[0]+=emscripten_get_now()-start;
++#endif
+ }
+ bool BulletSystem::draw(const Vec2& origin){
+--- a/web/cpp/game/BulletSystem.hpp
++++ b/web/cpp/game/BulletSystem.hpp
+@@ -73,3 +73,6 @@
+     bool invalid()const{return failed;}
+ };
++#ifdef TH_MULTIPLAYER_FIXTURES
++const double* fixture_bullet_profile() noexcept;
++#endif
+ }
+--- a/web/cpp/game/BulletUpdate.cpp
++++ b/web/cpp/game/BulletUpdate.cpp
+@@ -1,6 +1,17 @@
+ #include "BulletUpdate.hpp"
++#ifdef TH_MULTIPLAYER_FIXTURES
++#include <emscripten.h>
++#include <array>
++#endif
+ namespace th08 {
+ #ifdef TH_ENABLE_MULTIPLAYER_GAMEPLAY
+ namespace {bool filter_bullet_target=true;}
++#ifdef TH_MULTIPLAYER_FIXTURES
++bool fixture_bullet_target_filter(bool enabled) noexcept {filter_bullet_target=enabled;return filter_bullet_target;}
++#endif
++#endif
++#ifdef TH_MULTIPLAYER_FIXTURES
++namespace {std::array<double,8> update_profile{};}
++const double* fixture_bullet_update_profile() noexcept {return update_profile.data();}
+ #endif
+ namespace {
+@@ -22,8 +33,17 @@
+ }
+ bool BulletUpdate::normal(BulletState& b,BulletMotion& motion){
++#ifdef TH_MULTIPLAYER_FIXTURES
++    const bool sample=(std::size_t(&b-state.bullets)%32)==0;
++    double stamp=sample?emscripten_get_now():0;
++    const auto mark=[&](u32 part){if(sample){const double now=emscripten_get_now();update_profile[part]+=now-stamp;stamp=now;}};
++    if(sample)++update_profile[5];
++#endif
+ #ifdef TH_ENABLE_MULTIPLAYER_GAMEPLAY
+     // Only extra flag 0x80 aims at a player. Keep the pre-extra position:
+     // initialize_extra may activate 0x80 during this tick.
+     const Vec3 target_origin=b.position;
++#ifdef TH_MULTIPLAYER_FIXTURES
++    if(!filter_bullet_target&&actions)motion.player=actions->target(target_origin);
++#endif
+ #endif
+     if(!creation.initialize_extra(b))return false;
+@@ -31,5 +51,11 @@
+     if(filter_bullet_target&&actions&&(b.extra_flags&0x80u))motion.player=actions->target(target_origin);
+ #endif
++#ifdef TH_MULTIPLAYER_FIXTURES
++    mark(0);
++#endif
+     motion.update(b);
++#ifdef TH_MULTIPLAYER_FIXTURES
++    mark(1);
++#endif
+     if(b.despawn_protection)b.despawn_protection=wrapping_sub(b.despawn_protection,1);
+     if(!paused)move(b.position,b.velocity);
+@@ -40,4 +66,7 @@
+         else if(b.despawn_counter)--b.despawn_counter;else{retire(b);return true;}
+     }
++#ifdef TH_MULTIPLAYER_FIXTURES
++    mark(2);
++#endif
+     bool test_hit=true;
+     if(!b.reisen_illusion){
+@@ -65,5 +94,11 @@
+         if(test_hit){const i32 result=collision(2,b);if(result!=0&&(result!=2||!(b.flags&0x1000))){b.state=5;if(result==2)cancel_reward(b);}}
+     }
++#ifdef TH_MULTIPLAYER_FIXTURES
++    mark(3);
++#endif
+     if(b.sprites.animation[0].currentInstruction)animation.execute(b.sprites.animation[0]);
++#ifdef TH_MULTIPLAYER_FIXTURES
++    mark(4);
++#endif
+     return !animation.invalid;
+ }
+--- a/web/cpp/game/BulletUpdate.hpp
++++ b/web/cpp/game/BulletUpdate.hpp
+@@ -2,4 +2,8 @@
+ #include "BulletMotion.hpp"
+ namespace th08 {
++#ifdef TH_MULTIPLAYER_FIXTURES
++const double* fixture_bullet_update_profile() noexcept;
++bool fixture_bullet_target_filter(bool enabled) noexcept;
++#endif
+ #ifdef TH_ENABLE_MULTIPLAYER_GAMEPLAY
+ namespace multiplayer {class PoolsJournal;}
+--- a/web/cpp/game/Chain.cpp
++++ b/web/cpp/game/Chain.cpp
+@@ -1,5 +1,13 @@
+ #include "Chain.hpp"
+ #include <vector>
++#ifdef TH_MULTIPLAYER_FIXTURES
++#include <emscripten.h>
++#include <array>
++#endif
+ namespace th08 {
++#ifdef TH_MULTIPLAYER_FIXTURES
++namespace {std::array<double,64> chain_profile{};}
++const double* fixture_chain_profile() noexcept {return chain_profile.data();}
++#endif
+ ChainElement::~ChainElement(){if(deleted)deleted(argument);previous=nullptr;next=nullptr;callback=nullptr;added=nullptr;deleted=nullptr;}
+ ChainElement* Chain::create(JobCallback callback){auto* element=new ChainElement();element->set_callback(callback);element->flags|=1;return element;}
+@@ -32,5 +40,13 @@
+     while(current){
+         if(current->callback){
++#ifdef TH_MULTIPLAYER_FIXTURES
++            const i32 priority=current->priority;
++            const double started=emscripten_get_now();
++#endif
+             const JobResult result=current->callback(current->argument);
++#ifdef TH_MULTIPLAYER_FIXTURES
++            if(priority>=0&&priority<32)
++                chain_profile[(draw?32:0)+priority]+=emscripten_get_now()-started;
++#endif
+             switch(result){
+             case JobResult::Remove:{auto* removed=current;current=current->next;cut(removed);++count;continue;}
+--- a/web/cpp/game/Chain.hpp
++++ b/web/cpp/game/Chain.hpp
+@@ -27,4 +27,9 @@
+     bool contains(ChainElement* element) const noexcept;
+ };
++#ifdef TH_MULTIPLAYER_FIXTURES
++// Diagnostic wall time by calculation/drawing priority, indexed as
++// calculation 0..31 and drawing 32..63. Never linked into retail builds.
++const double* fixture_chain_profile() noexcept;
++#endif
+ static_assert(sizeof(void*)!=4||sizeof(ChainElement)==32);
+ }
+--- a/web/cpp/game/EnemySystem.hpp
++++ b/web/cpp/game/EnemySystem.hpp
+@@ -40,4 +40,7 @@
+     EnemySimulationState state;
+     EnemyPopulation population;
++#ifdef TH_MULTIPLAYER_FIXTURES
++    void fixture_publish_player(){publish_player();}
++#endif
+ private:
+     EclGlobals& globals;GameGlobals& numbers;GameValues& values;PlayerSimulation& player;
+--- a/web/cpp/game/GameApplication.cpp
++++ b/web/cpp/game/GameApplication.cpp
+@@ -4,4 +4,7 @@
+ #endif
+ #include "Presentation.hpp"
++#ifdef TH_MULTIPLAYER_FIXTURES
++#include <MotionCadenceProbe.hpp>
++#endif
+ #include <algorithm>
+ #include <cstdio>
+@@ -261,4 +264,8 @@
+     if(presentation_only&&presentation_shake_valid)renderer.shake=presentation_shake;else if(!presentation_only){presentation_shake=renderer.shake;presentation_shake_valid=true;}
+     presentation::begin(presentation_alpha,presentation_active,presentation_only,world_interpolate);
++#ifdef TH_MULTIPLAYER_FIXTURES
++    multiplayer::motion_probe::BeginDraw(presentation::calculation_epoch,presentation::alpha,
++        presentation::world_alpha,presentation::active,presentation::render_only);
++#endif
+     const i32 value=chain.run(true);renderer.flush();if(presentation_only){ascii.state.string_count=string_count;ascii.state.color=ascii_color;ascii.state.scale_x=ascii_scale_x;ascii.state.scale_y=ascii_scale_y;ascii.state.gui=ascii_gui;ascii.state.selected=ascii_selected;ascii.state.space_width=ascii_space;}
+     if(!presentation_only&&value<=0){failed|=value<0;running=false;}
+--- a/web/cpp/game/GameplayScene.cpp
++++ b/web/cpp/game/GameplayScene.cpp
+@@ -5,4 +5,7 @@
+ #endif
+ #include "GameplayScene.hpp"
++#ifdef TH_MULTIPLAYER_FIXTURES
++#include <CommittedInputFixture.hpp>
++#endif
+ #ifdef TH_ENABLE_MULTIPLAYER_GAMEPLAY
+ #include "../multiplayer/PlayerPresentation.hpp"
+@@ -102,4 +105,7 @@
+     }
+     for(u32 seat=count;seat<3;++seat)committed_buttons[seat]=0;
++#ifdef TH_MULTIPLAYER_FIXTURES
++    if(!multiplayer::fixture::apply_committed_input(*this,count))return false;
++#endif
+     return true;
+ }
+--- a/web/cpp/game/GameValues.cpp
++++ b/web/cpp/game/GameValues.cpp
+@@ -54,5 +54,5 @@
+ bool GameValues::count_bombs(i32 value){if(tampered())return false;globals.bombs_used=(Extended::from_int(value)+number(globals.bombs_used)).to_float();globals.bombs_used_stage=(Extended::from_int(value)+number(globals.bombs_used_stage)).to_float();update_integrity();return true;}
+ void GameValues::add_time_orbs(i32 value){
+-#if defined(TH_MULTIPLAYER_RESOURCE_TRACE)
++#if defined(TH_MULTIPLAYER_FIXTURES) || defined(TH_MULTIPLAYER_RESOURCE_TRACE)
+     multiplayer::diagnostic::Scope trace("time.shared_add",-1,value);
+ #endif
+--- a/web/cpp/game/ItemSystem.cpp
++++ b/web/cpp/game/ItemSystem.cpp
+@@ -116,5 +116,5 @@
+         item_owners[item_index(*item)]=no_owner;gift_recipients[item_index(*item)]=no_owner;
+     }
+-#if defined(TH_MULTIPLAYER_RESOURCE_TRACE)
++#if defined(TH_MULTIPLAYER_FIXTURES) || defined(TH_MULTIPLAYER_RESOURCE_TRACE)
+     multiplayer::diagnostic::Event("item.spawn",int(nearest),type,item);
+ #endif
+@@ -182,5 +182,5 @@
+     if(item.state==1&&previous<3&&owners[previous].available&&owners[previous].player)return overflow_owner(item,previous);
+     const u32 result=nearest_owner(item.position);item_owners[index]=u8(result);
+-#if defined(TH_MULTIPLAYER_RESOURCE_TRACE)
++#if defined(TH_MULTIPLAYER_FIXTURES) || defined(TH_MULTIPLAYER_RESOURCE_TRACE)
+     if(previous!=result)multiplayer::diagnostic::Event("item.owner",int(result),previous,&item);
+ #endif
+@@ -206,5 +206,5 @@
+     // the simultaneous multi-claim edge, never a round-robin item split.
+     item_owners[index]=u8(claimant);
+-#if defined(TH_MULTIPLAYER_RESOURCE_TRACE)
++#if defined(TH_MULTIPLAYER_FIXTURES) || defined(TH_MULTIPLAYER_RESOURCE_TRACE)
+     multiplayer::diagnostic::Event("item.poc",int(claimant),0,&item);
+ #endif
+@@ -214,5 +214,5 @@
+ void ItemSystem::collect(u32 seat,ItemState& item){
+     if(seat>=3||!owners[seat].player||!owners[seat].resources||!owners[seat].values||!owners[seat].actions||!owners[seat].rewards)return;auto& owner=owners[seat];auto& p=*owner.player;auto& context=owner.reward_input;auto& state_context=p.status().context;
+-#if defined(TH_MULTIPLAYER_RESOURCE_TRACE)
++#if defined(TH_MULTIPLAYER_FIXTURES) || defined(TH_MULTIPLAYER_RESOURCE_TRACE)
+     multiplayer::diagnostic::Scope trace("item.collect",int(seat),item.type,&item);
+ #endif
+@@ -221,5 +221,5 @@
+ void ItemSystem::item_sound(u32 seat,i32 index,i32 mode){if(seat<3&&owners[seat].actions)owners[seat].actions->sound(index,mode);else actions.sound(index,mode);}
+ void ItemSystem::removed(ItemState& item){
+-#if defined(TH_MULTIPLAYER_RESOURCE_TRACE)
++#if defined(TH_MULTIPLAYER_FIXTURES) || defined(TH_MULTIPLAYER_RESOURCE_TRACE)
+     multiplayer::diagnostic::Event("item.remove",-1,0,&item);
+ #endif
+@@ -270,5 +270,5 @@
+     if(seat>=3)return;
+     for(auto* item=state->head.next;item;item=item->next)if(item->state==1&&owner_for(*item)==seat){
+-#if defined(TH_MULTIPLAYER_RESOURCE_TRACE)
++#if defined(TH_MULTIPLAYER_FIXTURES) || defined(TH_MULTIPLAYER_RESOURCE_TRACE)
+         multiplayer::diagnostic::Scope trace("item.cancel_homing",int(seat),0,item);
+ #endif
+--- a/web/cpp/game/ItemSystem.hpp
++++ b/web/cpp/game/ItemSystem.hpp
+@@ -83,5 +83,5 @@
+ #endif
+ public:
+-#if defined(TH_MULTIPLAYER_RESOURCE_TRACE)
++#if defined(TH_MULTIPLAYER_FIXTURES) || defined(TH_MULTIPLAYER_RESOURCE_TRACE)
+     u32 diagnostic_owner(u32 slot)const{return slot<item_owners.size()?item_owners[slot]:3;}
+     u32 diagnostic_recipient(u32 slot)const{return slot<gift_recipients.size()?gift_recipients[slot]:3;}
+--- a/web/cpp/game/PlayerCollision.cpp
++++ b/web/cpp/game/PlayerCollision.cpp
+@@ -2,8 +2,18 @@
+ #include "GameMath.hpp"
+ #include <cmath>
++#ifdef TH_MULTIPLAYER_FIXTURES
++#include <array>
++#endif
+ namespace th08 {
+ namespace {
+ bool collision_broadphase_enabled=true;
+ bool barrier_cache_enabled=true;
++#ifdef TH_MULTIPLAYER_FIXTURES
++std::array<double,4> broadphase_counts{};
++bool audit_barrier_cache=false;
++u32 barrier_cache_mismatches=0;
++bool barrier_broadphase_enabled=true;
++bool projectile_miss_enabled=true;
++#endif
+ // Reject only widely separated, ordinary finite coordinates. The two-unit
+ // guard is much larger than float endpoint rounding within this bounded
+@@ -67,4 +77,14 @@
+ Vec2 xy(const Vec3& p){return {p.x,p.y};}
+ }
++#ifdef TH_MULTIPLAYER_FIXTURES
++bool fixture_collision_broadphase(bool enabled) noexcept {collision_broadphase_enabled=enabled;return collision_broadphase_enabled;}
++bool fixture_barrier_broadphase(bool enabled) noexcept {barrier_broadphase_enabled=enabled;return enabled;}
++void fixture_projectile_miss(bool enabled) noexcept {projectile_miss_enabled=enabled;}
++bool fixture_barrier_cache(bool enabled) noexcept {barrier_cache_enabled=enabled;return enabled;}
++void fixture_barrier_cache_audit(bool enabled) noexcept {audit_barrier_cache=enabled;}
++u32 fixture_barrier_cache_mismatches() noexcept {return barrier_cache_mismatches;}
++const double* fixture_collision_broadphase_counts() noexcept {return broadphase_counts.data();}
++#include <PlayerCollisionProbe.inc>
++#endif
+ PlayerCollision::BarrierBatch::BarrierBatch(PlayerCollision* value):owner(value){
+     if(!owner)return;
+@@ -77,10 +97,26 @@
+ bool PlayerCollision::definitely_misses(const Vec3& p,const Vec3& size,bool grazing)const{
+     if(!collision_broadphase_enabled||!barrier_batch||barrier_batch->count)return false;
++#ifdef TH_MULTIPLAYER_FIXTURES
++    if(!projectile_miss_enabled)return false;
++#endif
+     const u32 box=grazing?2:0;
+     return definitely_outside(p,size,movement.bounds[box],movement.bounds[box+1],grazing?20.f:0.f);
+ }
+ i32 PlayerCollision::barrier(const Vec2& p){
++#ifdef TH_MULTIPLAYER_FIXTURES
++    if(barrier_batch&&audit_barrier_cache){
++        u32 found=0;
++        for(u16 slot=0;slot<192;++slot)if(regions.cancelling[slot].active){
++            if(found>=barrier_batch->count||barrier_batch->slots[found]!=slot)++barrier_cache_mismatches;
++            ++found;
++        }
++        if(found!=barrier_batch->count)++barrier_cache_mismatches;
++    }
++#endif
+     const u32 count=barrier_batch?barrier_batch->count:192;
+     bool broadphase=collision_broadphase_enabled;
++#ifdef TH_MULTIPLAYER_FIXTURES
++    broadphase=broadphase&&barrier_broadphase_enabled;
++#endif
+     for(u32 i=0;i<count;++i){auto& r=regions.cancelling[barrier_batch?barrier_batch->slots[i]:i];
+         if(!r.active||(broadphase&&barrier_definitely_outside(p,r)))continue;
+@@ -90,5 +126,11 @@
+ i32 PlayerCollision::bullet(const Vec3& p,const Vec3& size,bool cancellation){
+     cancel_item=6;if(cancellation&&barrier(xy(p)))return 2;
++#ifdef TH_MULTIPLAYER_FIXTURES
++    ++broadphase_counts[0];
++#endif
+     if(collision_broadphase_enabled&&definitely_outside(p,size,movement.bounds[0],movement.bounds[1],0)){
++#ifdef TH_MULTIPLAYER_FIXTURES
++        ++broadphase_counts[1];
++#endif
+         return 0;
+     }
+@@ -98,5 +140,11 @@
+ i32 PlayerCollision::graze(const Vec3& p,const Vec3& size){
+     cancel_item=6;if(barrier(xy(p)))return 2;
++#ifdef TH_MULTIPLAYER_FIXTURES
++    ++broadphase_counts[2];
++#endif
+     if(collision_broadphase_enabled&&definitely_outside(p,size,movement.bounds[2],movement.bounds[3],20)){
++#ifdef TH_MULTIPLAYER_FIXTURES
++        ++broadphase_counts[3];
++#endif
+         return 0;
+     }
+--- a/web/cpp/game/PlayerCollision.hpp
++++ b/web/cpp/game/PlayerCollision.hpp
+@@ -43,3 +43,11 @@
+     i32 laser(const Vec2& center,const Vec2& size,const Vec3& origin,float angle,bool graze);
+ };
++#ifdef TH_MULTIPLAYER_FIXTURES
++bool fixture_collision_broadphase(bool enabled) noexcept;
++const double* fixture_collision_broadphase_counts() noexcept;
++bool fixture_collision_broadphase_probe() noexcept;
++bool fixture_barrier_cache(bool enabled) noexcept;
++void fixture_barrier_cache_audit(bool enabled) noexcept;
++u32 fixture_barrier_cache_mismatches() noexcept;
++#endif
+ }
+--- a/web/cpp/game/PlayerLife.cpp
++++ b/web/cpp/game/PlayerLife.cpp
+@@ -9,5 +9,5 @@
+     if(state.team_bomb_protection.current>0)return;
+ #endif
+-#if defined(TH_MULTIPLAYER_RESOURCE_TRACE)
++#if defined(TH_MULTIPLAYER_FIXTURES) || defined(TH_MULTIPLAYER_RESOURCE_TRACE)
+     multiplayer::diagnostic::Scope trace("death.hit",multiplayer::diagnostic::Seat(&context));
+ #endif
+@@ -53,5 +53,5 @@
+ }
+ bool PlayerLife::resolve_death(const ShotProfile& profile){
+-#if defined(TH_MULTIPLAYER_RESOURCE_TRACE)
++#if defined(TH_MULTIPLAYER_FIXTURES) || defined(TH_MULTIPLAYER_RESOURCE_TRACE)
+     multiplayer::diagnostic::Scope trace("death.resolve",multiplayer::diagnostic::Seat(&context));
+ #endif
+--- a/web/cpp/game/PlayerScene.hpp
++++ b/web/cpp/game/PlayerScene.hpp
+@@ -4,4 +4,7 @@
+ #include "BackgroundScript.hpp"
+ #include "PracticeConfig.hpp"
++#ifdef TH_MULTIPLAYER_FIXTURES
++#include <MotionCadenceProbe.hpp>
++#endif
+ #if defined(TH_ENABLE_MULTIPLAYER_GAMEPLAY)
+ #include "../multiplayer/PlayerResources.hpp"
+@@ -69,4 +72,9 @@
+         void step_animation(AnmVm& vm)override{s.step_animation(vm);}
+         void draw_player(AnmVm& vm)override{
++#if defined(TH_MULTIPLAYER_FIXTURES) && defined(TH_ENABLE_MULTIPLAYER_GAMEPLAY)
++            multiplayer::motion_probe::Scope probe;
++            const auto& p=s.state.motion.movement.position;
++            probe.Player(s.seat,s.state.life.state,s.state.motion.animation.currentTimeInScript.current,p.x,p.y);
++#endif
+             s.renderer.draw_no_rotation(vm);
+         }
+--- a/web/cpp/multiplayer/CanonicalExports.cpp
++++ b/web/cpp/multiplayer/CanonicalExports.cpp
+@@ -10,7 +10,65 @@
+ namespace th08::multiplayer {
+ namespace {
++#ifdef TH_MULTIPLAYER_FIXTURES
++std::array<std::vector<u8>,11> canonical_traces;
++#ifdef TH_MULTIPLAYER_FIXTURES
++struct CanonicalResourceTraceSpan {u32 begin=0,size=0,kind=0; i32 resource=-1;};
++std::vector<CanonicalResourceTraceSpan> canonical_resource_trace_spans;
++void CanonicalResourceTraceMark(u32 kind,i32 resource,u32 begin){
++    const auto end=canonical_traces[9].size();
++    if(end>begin)canonical_resource_trace_spans.push_back({begin,u32(end-begin),kind,resource});
++}
++#endif
++struct CanonicalPlayerRegion {std::size_t begin=0,size=0;};
++std::vector<CanonicalPlayerRegion> canonical_player_regions,canonical_player_regions_before;
++u32 CanonicalPlayerFieldInternal(u32 trace_offset){
++    u32 local=~u32(0);
++    for(const auto& region:canonical_player_regions_before)if(trace_offset>=region.begin&&trace_offset-region.begin<region.size){local=u32(trace_offset-region.begin);break;}
++    if(local==~u32(0))return 90; // PlayerState trace metadata, not object bytes.
++#define PLAYER_FIELD(member,id) if(local>=offsetof(PlayerSimulationState,member)&&local<offsetof(PlayerSimulationState,member)+sizeof(((PlayerSimulationState*)nullptr)->member))return id
++    PLAYER_FIELD(analog,1);PLAYER_FIELD(touch_remainder,2);PLAYER_FIELD(unlimited_movement_used,3);
++    PLAYER_FIELD(motion,4);PLAYER_FIELD(life,5);PLAYER_FIELD(bomb,7);
++    if(local>=offsetof(PlayerSimulationState,bomb_input)&&local<offsetof(PlayerSimulationState,bomb_input)+sizeof(((PlayerSimulationState*)nullptr)->bomb_input)){
++        const u32 nested=local-u32(offsetof(PlayerSimulationState,bomb_input));
++#define BOMB_INPUT_FIELD(member,id) if(nested>=offsetof(PlayerBombContext,member)&&nested<offsetof(PlayerBombContext,member)+sizeof(((PlayerBombContext*)nullptr)->member))return id
++        BOMB_INPUT_FIELD(buttons,101);BOMB_INPUT_FIELD(previous_buttons,102);BOMB_INPUT_FIELD(gui_blocked,103);
++        BOMB_INPUT_FIELD(tampered,104);BOMB_INPUT_FIELD(cheats,105);BOMB_INPUT_FIELD(reserved,106);
++        BOMB_INPUT_FIELD(regular_bombs,107);BOMB_INPUT_FIELD(last_spells,108);
++        if(nested>=offsetof(PlayerBombContext,bosses)&&nested<offsetof(PlayerBombContext,bosses)+sizeof(((PlayerBombContext*)nullptr)->bosses))
++            return 109+(nested-u32(offsetof(PlayerBombContext,bosses)))/sizeof(PlayerBombBoss*);
++#undef BOMB_INPUT_FIELD
++        return 8;
++    }
++    if(local>=offsetof(PlayerSimulationState,context)&&local<offsetof(PlayerSimulationState,context)+sizeof(((PlayerSimulationState*)nullptr)->context)){
++        const u32 nested=local-u32(offsetof(PlayerSimulationState,context));
++#define LIFE_CONTEXT_FIELD(member,id) if(nested>=offsetof(PlayerLifeContext,member)&&nested<offsetof(PlayerLifeContext,member)+sizeof(((PlayerLifeContext*)nullptr)->member))return id
++        LIFE_CONTEXT_FIELD(game_flags,201);LIFE_CONTEXT_FIELD(hud_flags,202);LIFE_CONTEXT_FIELD(pause,203);
++        LIFE_CONTEXT_FIELD(bombs,204);LIFE_CONTEXT_FIELD(lives,205);LIFE_CONTEXT_FIELD(power,206);
++        LIFE_CONTEXT_FIELD(time_orbs,207);LIFE_CONTEXT_FIELD(last_spell_requirement,208);LIFE_CONTEXT_FIELD(extent,209);
++        LIFE_CONTEXT_FIELD(replay_flags,210);LIFE_CONTEXT_FIELD(character,211);LIFE_CONTEXT_FIELD(focused,212);
++        LIFE_CONTEXT_FIELD(time_spell,213);LIFE_CONTEXT_FIELD(game_over,214);LIFE_CONTEXT_FIELD(miss_control,215);
++        LIFE_CONTEXT_FIELD(cheats,216);LIFE_CONTEXT_FIELD(gauge,217);LIFE_CONTEXT_FIELD(padding,218);
++#ifdef TH_ENABLE_MULTIPLAYER_GAMEPLAY
++        LIFE_CONTEXT_FIELD(challenge_mode,219);
++#endif
++#undef LIFE_CONTEXT_FIELD
++        return 6;
++    }
++    PLAYER_FIELD(shots,9);PLAYER_FIELD(bomb_objects,10);PLAYER_FIELD(frame,11);
++    PLAYER_FIELD(input,12);PLAYER_FIELD(enemy_origin,13);PLAYER_FIELD(cancel_item,14);PLAYER_FIELD(item_gauge_lock,15);
++    PLAYER_FIELD(stage_play_frames,16);
++#undef PLAYER_FIELD
++    return 0xffffffffu;
++}
++#endif
+ struct Hash {
+     u32 value=2166136261u;
++#ifdef TH_MULTIPLAYER_FIXTURES
++    std::vector<u8>* trace=nullptr;
++#endif
+     void bytes(const void* p,std::size_t n){auto* b=static_cast<const u8*>(p);
++#ifdef TH_MULTIPLAYER_FIXTURES
++        if(trace)trace->insert(trace->end(),b,b+n);
++#endif
+         for(std::size_t i=0;i<n;++i){value^=b[i];value*=16777619u;}}
+     template<class T>void add(const T& v){static_assert(std::is_trivially_copyable_v<T>);bytes(&v,sizeof(v));}
+@@ -63,5 +121,11 @@
+         }
+         p.frame.target_reference=token<void>(enemy(static_cast<const EclVm*>(p.frame.target_reference)));
++#ifdef TH_MULTIPLAYER_FIXTURES
++        const auto trace_begin=h.trace?h.trace->size():0;
++#endif
+         h.add(p);
++#ifdef TH_MULTIPLAYER_FIXTURES
++        if(h.trace)canonical_player_regions.push_back({trace_begin,sizeof(p)});
++#endif
+     }
+     void context(EclContext& c){
+@@ -144,6 +208,14 @@
+     using namespace multiplayer;
+     static u32 result[13]{};std::fill(result,result+13,0);result[0]=1;
++#ifdef TH_MULTIPLAYER_FIXTURES
++    for(auto& trace:canonical_traces)trace.clear();
++    canonical_resource_trace_spans.clear();
++    canonical_player_regions.clear();
++#endif
+     if(!runtime||!runtime->app.in_game())return result;
+     auto& a=runtime->app;auto& g=a.game;StateHash world{g};Hash h[11];
++#ifdef TH_MULTIPLAYER_FIXTURES
++    for(u32 i=0;i<11;++i)h[i].trace=&canonical_traces[i];
++#endif
+     auto economy=a.session.numbers;economy.high_score=0;economy.high_score_retries=0;
+     h[0].add(economy);
+@@ -174,5 +246,11 @@
+     h[8].add(g.control.state);h[8].add(g.time_stopped);h[8].add(g.paused);h[8].add(g.retrying);h[8].add(a.supervisor.input);
+     const auto trace_h9=[&](u32 kind,i32 resource,const void* bytes,std::size_t count){
++#ifdef TH_MULTIPLAYER_FIXTURES
++        const auto begin=u32(canonical_traces[9].size());
++#endif
+         h[9].bytes(bytes,count);
++#ifdef TH_MULTIPLAYER_FIXTURES
++        CanonicalResourceTraceMark(kind,resource,begin);
++#endif
+     };
+     trace_h9(1,-1,g.program.data(),g.program.size());
+@@ -204,4 +282,97 @@
+     Hash composite;for(u32 i=0;i<11;++i){result[i+2]=h[i].value;composite.add(result[i+2]);}result[1]=composite.value;return result;
+ }
++#ifdef TH_MULTIPLAYER_FIXTURES
++namespace multiplayer {
++const std::vector<u8>* CanonicalTrace(u32 group){return group<canonical_traces.size()?&canonical_traces[group]:nullptr;}
++void SnapshotCanonicalPlayerRegions(){canonical_player_regions_before=canonical_player_regions;}
++u32 CanonicalPlayerField(u32 offset){return CanonicalPlayerFieldInternal(offset);}
++u32 CanonicalPlayerSeat(u32 trace_offset){
++    for(u32 seat=0;seat<canonical_player_regions_before.size();++seat){
++        const auto& region=canonical_player_regions_before[seat];
++        if(trace_offset>=region.begin&&trace_offset-region.begin<region.size)return seat;
++    }
++    return ~u32(0);
++}
++u32 CanonicalPlayerFieldByteOffset(u32 trace_offset){
++    u32 local=~u32(0);
++    for(const auto& region:canonical_player_regions_before)if(trace_offset>=region.begin&&trace_offset-region.begin<region.size){local=u32(trace_offset-region.begin);break;}
++    if(local==~u32(0))return 0xffu;
++#define PLAYER_MEMBER_OFFSET(member) if(local>=offsetof(PlayerSimulationState,member)&&local<offsetof(PlayerSimulationState,member)+sizeof(((PlayerSimulationState*)nullptr)->member))return local-u32(offsetof(PlayerSimulationState,member))
++    PLAYER_MEMBER_OFFSET(analog);PLAYER_MEMBER_OFFSET(touch_remainder);PLAYER_MEMBER_OFFSET(unlimited_movement_used);
++    PLAYER_MEMBER_OFFSET(motion);PLAYER_MEMBER_OFFSET(life);PLAYER_MEMBER_OFFSET(bomb);
++    PLAYER_MEMBER_OFFSET(shots);PLAYER_MEMBER_OFFSET(bomb_objects);PLAYER_MEMBER_OFFSET(frame);PLAYER_MEMBER_OFFSET(input);
++    PLAYER_MEMBER_OFFSET(enemy_origin);PLAYER_MEMBER_OFFSET(cancel_item);PLAYER_MEMBER_OFFSET(item_gauge_lock);PLAYER_MEMBER_OFFSET(stage_play_frames);
++#undef PLAYER_MEMBER_OFFSET
++    if(local>=offsetof(PlayerSimulationState,bomb_input)&&local<offsetof(PlayerSimulationState,bomb_input)+sizeof(((PlayerSimulationState*)nullptr)->bomb_input))
++        return local-u32(offsetof(PlayerSimulationState,bomb_input));
++    if(local>=offsetof(PlayerSimulationState,context)&&local<offsetof(PlayerSimulationState,context)+sizeof(((PlayerSimulationState*)nullptr)->context)){
++        const u32 nested=local-u32(offsetof(PlayerSimulationState,context));
++#define LIFE_CONTEXT_OFFSET(member) if(nested>=offsetof(PlayerLifeContext,member)&&nested<offsetof(PlayerLifeContext,member)+sizeof(((PlayerLifeContext*)nullptr)->member))return nested-u32(offsetof(PlayerLifeContext,member))
++        LIFE_CONTEXT_OFFSET(game_flags);LIFE_CONTEXT_OFFSET(hud_flags);LIFE_CONTEXT_OFFSET(pause);LIFE_CONTEXT_OFFSET(bombs);
++        LIFE_CONTEXT_OFFSET(lives);LIFE_CONTEXT_OFFSET(power);LIFE_CONTEXT_OFFSET(time_orbs);LIFE_CONTEXT_OFFSET(last_spell_requirement);
++        LIFE_CONTEXT_OFFSET(extent);LIFE_CONTEXT_OFFSET(replay_flags);LIFE_CONTEXT_OFFSET(character);LIFE_CONTEXT_OFFSET(focused);
++        LIFE_CONTEXT_OFFSET(time_spell);LIFE_CONTEXT_OFFSET(game_over);LIFE_CONTEXT_OFFSET(miss_control);LIFE_CONTEXT_OFFSET(cheats);
++        LIFE_CONTEXT_OFFSET(gauge);LIFE_CONTEXT_OFFSET(padding);
++#ifdef TH_ENABLE_MULTIPLAYER_GAMEPLAY
++        LIFE_CONTEXT_OFFSET(challenge_mode);
++#endif
++#undef LIFE_CONTEXT_OFFSET
++    }
++    return 0;
++}
++std::array<u32,2> CanonicalSupervisorField(u32 trace_offset){
++    using State=GameplayControlState;
++    std::size_t base=0;
++    const auto field=[&](std::size_t size,u32 id)->std::array<u32,2>{
++        if(trace_offset>=base&&trace_offset-base<size)return {id,u32(trace_offset-base)};
++        base+=size;return {0,0};
++    };
++    if(auto v=field(sizeof(i32),1);v[0])return v; // supervisor.active
++    if(auto v=field(sizeof(i32),2);v[0])return v; // supervisor.target
++    if(auto v=field(sizeof(u32),3);v[0])return v; // game.stage
++    if(trace_offset>=base&&trace_offset-base<sizeof(State)){
++        const auto local=trace_offset-base;
++#define CONTROL_FIELD(member,id) if(local>=offsetof(State,member)&&local<offsetof(State,member)+sizeof(((State*)nullptr)->member))return {id,u32(local)-u32(offsetof(State,member))}
++        CONTROL_FIELD(frames,10);CONTROL_FIELD(restore_viewport,11);CONTROL_FIELD(next_scene,12);CONTROL_FIELD(load_state,13);
++        CONTROL_FIELD(load_frames,14);CONTROL_FIELD(start_music,15);CONTROL_FIELD(slow_frames,16);CONTROL_FIELD(play_frames,17);
++        CONTROL_FIELD(demo_frames,18);CONTROL_FIELD(demo_index,19);CONTROL_FIELD(replay_mode,20);CONTROL_FIELD(stage_mask,21);
++        CONTROL_FIELD(sticky_input,22);CONTROL_FIELD(loading_images_setup,23);
++#undef CONTROL_FIELD
++        return {90,u32(local)}; // Unnamed bytes within GameplayControlState.
++    }
++    base+=sizeof(State);
++    if(auto v=field(sizeof(bool),30);v[0])return v; // game.time_stopped
++    if(auto v=field(sizeof(bool),31);v[0])return v; // game.paused
++    if(auto v=field(sizeof(bool),32);v[0])return v; // game.retrying
++    using Input=InputFrame;
++    if(trace_offset>=base&&trace_offset-base<sizeof(Input)){
++        const auto local=trace_offset-base;
++#define INPUT_FIELD(member,id) if(local>=offsetof(Input,member)&&local<offsetof(Input,member)+sizeof(((Input*)nullptr)->member))return {id,u32(local)-u32(offsetof(Input,member))}
++        INPUT_FIELD(current,40);INPUT_FIELD(previous,41);INPUT_FIELD(scrolling,42);INPUT_FIELD(held,43);
++#undef INPUT_FIELD
++        return {90,u32(local)};
++    }
++    return {90,trace_offset>=base?u32(trace_offset-base):trace_offset};
++}
++u32 CanonicalResourceTraceLocation(u32 trace_offset,u32* out){
++    if(!out)return 0;std::fill(out,out+4,~u32(0));
++    for(const auto& span:canonical_resource_trace_spans){
++        if(trace_offset<span.begin||trace_offset-span.begin>=span.size)continue;
++        const auto relative=trace_offset-span.begin;out[0]=span.kind;out[1]=u32(span.resource);out[2]=relative;
++        if(span.kind==6){
++            const auto within=relative%sizeof(AnmLoadedSprite);
++#define ANM_SPRITE_FIELD(member,id) if(within>=offsetof(AnmLoadedSprite,member)&&within<offsetof(AnmLoadedSprite,member)+sizeof(((AnmLoadedSprite*)nullptr)->member))out[3]=id
++            ANM_SPRITE_FIELD(anmIdx,1);ANM_SPRITE_FIELD(texture,2);ANM_SPRITE_FIELD(startPixelInclusive,3);
++            ANM_SPRITE_FIELD(endPixelInclusive,4);ANM_SPRITE_FIELD(height,5);ANM_SPRITE_FIELD(width,6);
++            ANM_SPRITE_FIELD(uvStart,7);ANM_SPRITE_FIELD(uvEnd,8);ANM_SPRITE_FIELD(heightPx,9);
++            ANM_SPRITE_FIELD(widthPx,10);ANM_SPRITE_FIELD(scaleFactor,11);ANM_SPRITE_FIELD(unk0x40,12);
++#undef ANM_SPRITE_FIELD
++        }
++        return 1;
++    }
++    return 0;
++}
++}
++#endif
+ // A native Replay reconstructs presentation and integrity scratch values.
+ // This independent oracle visits live gameplay owners after each replayed input.
+@@ -244,3 +415,6 @@
+     Hash total;for(u32 i=0;i<11;++i){out[i+2]=h[i].value;total.add(h[i].value);}out[1]=total.value;return out;
+ }
+-}
++#ifdef TH_MULTIPLAYER_FIXTURES
++#include <CanonicalProbe.inc>
++#endif
++}
+--- a/web/cpp/multiplayer/JournalTouch.hpp
++++ b/web/cpp/multiplayer/JournalTouch.hpp
+@@ -7,4 +7,7 @@
+ 
+ namespace th08::multiplayer {
++#ifdef TH_MULTIPLAYER_FIXTURES
++inline bool batch_checkpoint_copies=true;
++#endif
+ // Only synchronous BeginFrame inventory scans may defer copies. Close before
+ // returning to any native Update/Draw or first-write hook, including failures.
+@@ -14,4 +17,7 @@
+ public:
+     explicit CheckpointCapture(Netplay::RollbackJournal& value):journal(value){
++#ifdef TH_MULTIPLAYER_FIXTURES
++        if(!batch_checkpoint_copies)return;
++#endif
+         valid=journal.BeginReadOnlyCapture();open=valid;
+     }
+--- a/web/cpp/multiplayer/LiveBulletSnapshot.hpp
++++ b/web/cpp/multiplayer/LiveBulletSnapshot.hpp
+@@ -4,4 +4,7 @@
+ 
+ namespace th08::multiplayer {
++#ifdef TH_MULTIPLAYER_FIXTURES
++inline bool lazy_cancel_vm=true;
++#endif
+ // TH07's exhaustive VM/tail layout and batched fixed-pool journal, adapted
+ // to TH08's 1536 slots plus sentinel. No compact/semantic-field encoding.
+@@ -18,4 +21,7 @@
+     u32 hot=(1u<<0)|(1u<<5);
+     if(state==5)hot|=1u<<4;
++#ifdef TH_MULTIPLAYER_FIXTURES
++    if(!lazy_cancel_vm)hot|=1u<<4;
++#endif
+     // Native Update/Draw capture the cold cancellation VM before its first
+     // write when the bullet enters state five, including extended checkpoints.
+--- a/web/cpp/multiplayer/PlayerResources.cpp
++++ b/web/cpp/multiplayer/PlayerResources.cpp
+@@ -20,5 +20,5 @@
+ void PlayerValues::set_bombs(i32 value){resources.bombs=resources.pilot.challenge_mode?0:Extended::from_int(value).to_float();}
+ void PlayerValues::set_power(i32 value){
+-#if defined(TH_MULTIPLAYER_RESOURCE_TRACE)
++#if defined(TH_MULTIPLAYER_FIXTURES) || defined(TH_MULTIPLAYER_RESOURCE_TRACE)
+     multiplayer::diagnostic::Scope trace("power.set",multiplayer::diagnostic::Seat(&resources.pilot),value);
+ #endif
+@@ -29,5 +29,5 @@
+ 
+ bool PlayerValues::add_lives(i32 value){
+-#if defined(TH_MULTIPLAYER_RESOURCE_TRACE)
++#if defined(TH_MULTIPLAYER_FIXTURES) || defined(TH_MULTIPLAYER_RESOURCE_TRACE)
+     multiplayer::diagnostic::Scope trace("lives.add",multiplayer::diagnostic::Seat(&resources.pilot),value);
+ #endif
+@@ -41,5 +41,5 @@
+ }
+ bool PlayerValues::add_power(i32 value){
+-#if defined(TH_MULTIPLAYER_RESOURCE_TRACE)
++#if defined(TH_MULTIPLAYER_FIXTURES) || defined(TH_MULTIPLAYER_RESOURCE_TRACE)
+     multiplayer::diagnostic::Scope trace("power.add",multiplayer::diagnostic::Seat(&resources.pilot),value);
+ #endif
+@@ -59,5 +59,5 @@
+ }
+ void PlayerValues::add_time_orbs(i32 value){
+-#if defined(TH_MULTIPLAYER_RESOURCE_TRACE)
++#if defined(TH_MULTIPLAYER_FIXTURES) || defined(TH_MULTIPLAYER_RESOURCE_TRACE)
+     multiplayer::diagnostic::Scope trace("time.add",multiplayer::diagnostic::Seat(&resources.pilot),value);
+ #endif
+--- a/web/cpp/multiplayer/PoolsJournal.cpp
++++ b/web/cpp/multiplayer/PoolsJournal.cpp
+@@ -49,4 +49,14 @@
+     if(!bytes.BeginFrame(frame,extend)||(use_live&&!live.BeginFrame(frame,extend)))return Fail();
+     auto& b=*bullets;auto& i=*items;auto& e=*effects;
++#ifdef TH_MULTIPLAYER_FIXTURES
++    if(audit_bullets&&extend){
++        if(bullet_audits.empty())return Fail();
++        bullet_audits.back().end=frame;
++    }else if(audit_bullets){
++        BulletAudit audit{frame,frame,std::vector<u8>(sizeof(b.state.bullets))};
++        std::memcpy(audit.bytes.data(),b.state.bullets,audit.bytes.size());
++        bullet_audits.push_back(std::move(audit));
++    }
++#endif
+     // Birth/reuse/cold-write hooks preserve the first value for the interval.
+     if(extend)return true;
+@@ -100,4 +110,12 @@
+ bool PoolsJournal::UndoTo(u32 frame){
+     if(!bullets||Failed()||!bytes.UndoTo(frame)||(use_live&&!live.UndoTo(frame)))return false;
++#ifdef TH_MULTIPLAYER_FIXTURES
++    if(audit_bullets){
++        const auto found=std::find_if(bullet_audits.begin(),bullet_audits.end(),[&](const auto& value){return value.frame==frame;});
++        if(found==bullet_audits.end()||std::memcmp(found->bytes.data(),bullets->state.bullets,found->bytes.size()))return Fail();
++        ++bullet_audit_restores;
++    }
++    while(!bullet_audits.empty()&&bullet_audits.back().frame>=frame)bullet_audits.pop_back();
++#endif
+     bullets->presentation_prepared=false;
+     bullets->drawing.presentation_marker={};bullets->drawing.snapshot();
+@@ -108,5 +126,14 @@
+ void PoolsJournal::DiscardBefore(u32 frame){
+     bytes.DiscardBefore(frame);live.DiscardBefore(frame);
++#ifdef TH_MULTIPLAYER_FIXTURES
++    while(!bullet_audits.empty()&&bullet_audits.front().end<frame)bullet_audits.pop_front();
++#endif
+ }
++#ifdef TH_MULTIPLAYER_FIXTURES
++bool PoolsJournal::SetLiveBullets(bool enabled){
++    if(bytes.IsFrameOpen()||HasHistory()||Failed())return false;
++    use_live=enabled;if(bullets)bullets->creation.live_bullets=enabled?&live:nullptr;return true;
++}
++#endif
+ void PoolsJournal::Clear(){
+     if(bullets){if(bullets->creation.rollback_journal==&bytes)bullets->creation.rollback_journal=nullptr;
+@@ -116,4 +143,7 @@
+     if(effects&&effects->rollback_journal==&bytes)effects->rollback_journal=nullptr;
+     bullets=nullptr;items=nullptr;effects=nullptr;rng=nullptr;bytes.Clear();live.Clear();failed=false;
++#ifdef TH_MULTIPLAYER_FIXTURES
++    bullet_audits.clear();
++#endif
+ }
+ u32 PoolsJournal::AuditHash()const{
+--- a/web/cpp/multiplayer/PoolsJournal.hpp
++++ b/web/cpp/multiplayer/PoolsJournal.hpp
+@@ -5,4 +5,7 @@
+ #include "JournalTouch.hpp"
+ #include "LiveBulletSnapshot.hpp"
++#ifdef TH_MULTIPLAYER_FIXTURES
++#include <deque>
++#endif
+ #include "../game/Types.hpp"
+ 
+@@ -29,4 +32,10 @@
+     bool Failed()const{return failed||bytes.Failed()||live.Failed();}
+     std::size_t BytesForFrame(u32 frame)const{return bytes.BytesForFrame(frame)+(use_live?live.BytesForFrame(frame):0);}
++#ifdef TH_MULTIPLAYER_FIXTURES
++    bool SetLiveBullets(bool enabled);
++    bool LiveBullets()const{return use_live;}
++    bool audit_bullets=false;
++    u32 bullet_audit_restores=0;
++#endif
+     // Independent whole-pool oracle used only by native ownership fixtures.
+     // Capture is sparse; this deliberately hashes inactive slots too.
+@@ -37,4 +46,8 @@
+     LiveBulletJournal live;
+     bool use_live=true;
++#ifdef TH_MULTIPLAYER_FIXTURES
++    struct BulletAudit {u32 frame,end;std::vector<u8> bytes;};
++    std::deque<BulletAudit> bullet_audits;
++#endif
+     bool failed=false;
+     bool Fail(){failed=true;return false;}
+--- a/web/cpp/multiplayer/ResourcesJournal.cpp
++++ b/web/cpp/multiplayer/ResourcesJournal.cpp
+@@ -48,4 +48,12 @@
+         if(!bytes.Touch(&owner->loaded,anm_loaded_state_bytes))return Fail();
+         if(!owner->sprites.empty()&&!bytes.Touch(owner->sprites.data(),owner->sprites.size()*sizeof(AnmLoadedSprite)))return Fail();
++#ifdef TH_MULTIPLAYER_FIXTURES
++        // Independent eager reference for the write-barrier fixture.
++        if(script_first_write)continue;
++        for(const auto range:owner->script_ranges){
++            if(range.first>range.last||range.last>owner->raw.size()||
++               !bytes.Touch(owner->raw.data()+range.first,range.last-range.first))return Fail();
++        }
++#endif
+     }
+     return capture.Finish()||Fail();
+@@ -67,4 +75,7 @@
+     --range;if(offset>range->last||size>range->last-offset)return RejectWrite();
+     if(!bytes.IsFrameOpen())return bytes.FrameCount()?RejectWrite():true;
++#ifdef TH_MULTIPLAYER_FIXTURES
++    if(!script_first_write)return true;
++#endif
+     return bytes.Touch(address,size)||RejectWrite();
+ }
+--- a/web/cpp/multiplayer/ResourcesJournal.hpp
++++ b/web/cpp/multiplayer/ResourcesJournal.hpp
+@@ -22,4 +22,10 @@
+     std::size_t BytesForFrame(u32 frame)const{return bytes.BytesForFrame(frame);}
+     u32 AuditHash()const;
++#ifdef TH_MULTIPLAYER_FIXTURES
++    bool SetScriptFirstWrite(bool enabled){
++        if(bytes.IsFrameOpen()||bytes.FrameCount())return false;
++        script_first_write=enabled;return true;
++    }
++#endif
+ private:
+     struct Identity {
+@@ -29,4 +35,7 @@
+     } identities[256]{};
+     AnmLibrary* library=nullptr;Netplay::RollbackJournal bytes;bool failed=false;
++#ifdef TH_MULTIPLAYER_FIXTURES
++    bool script_first_write=true;
++#endif
+     static bool BeforeScriptWrite(void*,const AnmLoaded&,void*,std::size_t);
+     bool TouchScript(const AnmLoaded&,void*,std::size_t);
+--- a/web/cpp/multiplayer/ResourceTrace.cpp
++++ b/web/cpp/multiplayer/ResourceTrace.cpp
+@@ -1,5 +1,5 @@
+ #include <eagler/wasm/Export.hpp>
+ #include "ResourceTrace.hpp"
+-#if defined(TH_MULTIPLAYER_RESOURCE_TRACE)
++#if defined(TH_MULTIPLAYER_FIXTURES) || defined(TH_MULTIPLAYER_RESOURCE_TRACE)
+ #include "../platform/BrowserRuntime.hpp"
+ #include <deque>
+--- a/web/cpp/multiplayer/ResourceTrace.hpp
++++ b/web/cpp/multiplayer/ResourceTrace.hpp
+@@ -1,5 +1,5 @@
+ #pragma once
+ // Observation only. No recording or test input enters a shipped build.
+-#if defined(TH_MULTIPLAYER_RESOURCE_TRACE)
++#if defined(TH_MULTIPLAYER_FIXTURES) || defined(TH_MULTIPLAYER_RESOURCE_TRACE)
+ #include <cstdint>
+ namespace th08 {
+--- a/web/cpp/multiplayer/RollbackDriver.cpp
++++ b/web/cpp/multiplayer/RollbackDriver.cpp
+@@ -11,4 +11,15 @@
+ 
+ namespace th08::multiplayer {
++#ifdef TH_MULTIPLAYER_FIXTURES
++extern "C" const u32* multiplayer_replay_gameplay_state(BrowserRuntime* runtime);
++void SnapshotCanonicalPlayerRegions();
++void fixture_performance_input(BrowserRuntime&,u32 frame,Netplay::FrameInput&);
++u32 CanonicalPlayerField(u32 offset);
++u32 CanonicalPlayerFieldByteOffset(u32 offset);
++u32 CanonicalResourceTraceLocation(u32 offset,u32* out);
++namespace {bool fixture_skip_resim_visual_enabled=false,fixture_skip_resim_geometry_enabled=false;}
++bool fixture_skip_resim_visual(bool enabled){fixture_skip_resim_visual_enabled=enabled;return enabled;}
++bool fixture_skip_resim_geometry(bool enabled){fixture_skip_resim_geometry_enabled=enabled;return enabled;}
++#endif
+ namespace {
+ u8 route_state(const GameplaySession& session,const SessionSetup& setup){
+@@ -25,4 +36,8 @@
+ }
+ RollbackDriver::RollbackDriver(BrowserRuntime& r):runtime(r),network(r.app.session.netplay){
++#ifdef TH_MULTIPLAYER_FIXTURES
++    skip_resim_visual=fixture_skip_resim_visual_enabled;
++    skip_resim_geometry=fixture_skip_resim_geometry_enabled;
++#endif
+ }
+ const char* RollbackDriver::Error()const{return failed?error:network.Error();}
+@@ -48,7 +63,16 @@
+ }
+ bool RollbackDriver::Connect(const char* relay){
++#ifdef TH_MULTIPLAYER_FIXTURES
++    diagnostic_spectator_checkpoint_frame=Netplay::INVALID_FRAME;
++    diagnostic_spectator_checkpoint_canonical.fill(0);
++#endif
+     return !failed&&network.Connect(relay);
+ }
+ bool RollbackDriver::ConnectSpectator(const char* relay,const char* id){
++#ifdef TH_MULTIPLAYER_FIXTURES
++    diagnostic_spectator_canonical_trace.clear();
++    diagnostic_spectator_checkpoint_frame=Netplay::INVALID_FRAME;
++    diagnostic_spectator_checkpoint_canonical.fill(0);
++#endif
+     return !failed&&network.ConnectSpectator(relay,id);
+ }
+@@ -150,4 +174,8 @@
+         spectator_stage_tags.fill({});pending_spectator_frame=Netplay::INVALID_FRAME;
+         pending_spectator_initializer.clear();pending_spectator_checkpoint=false;pending_spectator_boss_slots=0;
++#ifdef TH_MULTIPLAYER_FIXTURES
++        diagnostic_spectator_checkpoint_frame=Netplay::INVALID_FRAME;
++        diagnostic_spectator_checkpoint_canonical.fill(0);
++#endif
+         // The native teardown/loading graph writes records and emits loading
+         // audio outside gameplay frames, just as at the initial bootstrap.
+@@ -166,4 +194,10 @@
+     auto& a=runtime.app;auto& session=a.session;auto& net=session.netplay;
+     const auto frame=net.NextFrame();auto decision=net.Prepare(frame);
++#ifdef TH_MULTIPLAYER_FIXTURES
++    // Measurement control only: keep the native simulation/render workload,
++    // but wait for exact input instead of predicting. Step still captures and
++    // transmits input before admission; this is not a shipped netplay policy.
++    if(diagnostic_exact_only&&decision.predictedMask){session.network_waiting=true;return true;}
++#endif
+     if(!decision.canAdvance){session.network_waiting=true;return true;}
+     if(!net.AllowsRollback()&&decision.predictedMask)return Fail("exact-input mode attempted prediction");
+@@ -207,4 +241,13 @@
+             }else network.DisableSpectatorPublishing();
+         }
++#ifdef TH_MULTIPLAYER_FIXTURES
++        if(checkpoint&&!pending_spectator_initializer.empty()){
++            const auto* hash=multiplayer_replay_gameplay_state(&runtime);
++            if(hash&&hash[0]==1){
++                diagnostic_spectator_checkpoint_frame=frame;
++                std::copy(hash,hash+13,diagnostic_spectator_checkpoint_canonical.begin());
++            }
++        }
++#endif
+         a.game.globals.spectator_boss_slots=0;
+     }
+@@ -212,4 +255,8 @@
+     const auto confirmed=net.ConfirmedThrough();
+     checkpoint_open=bound&&(confirmed==Netplay::INVALID_FRAME||frame>confirmed);
++#ifdef TH_MULTIPLAYER_FIXTURES
++    checkpoint_open=checkpoint_open||(bound&&diagnostic_always_snapshot);
++    const auto capture_start=monotonic_ms();
++#endif
+     // No future correction can target an exact, contiguous confirmed prefix.
+     // Release its older records before running without an open checkpoint, so
+@@ -218,11 +265,25 @@
+     const bool extend=checkpoint_open&&world->CanExtend(frame,checkpoint_span);
+     checkpoint_previous_bytes=extend?world->BytesForFrame(frame-1)+textures->BytesForFrame(frame-1):0;
++#ifdef TH_MULTIPLAYER_FIXTURES
++    checkpoint_previous_owner={};
++    if(extend){const auto prior=world->DiagnosticBytesForFrame(frame-1);for(u32 i=0;i<5;++i)checkpoint_previous_owner[i]=prior[i];checkpoint_previous_owner[5]=textures->BytesForFrame(frame-1);}
++#endif
+     if(checkpoint_open){
+         if(!world->BeginFrame(frame,extend))return Fail("begin world frame failed");
++#ifdef TH_MULTIPLAYER_FIXTURES
++        const auto texture_started=monotonic_ms();
++#endif
+         if(!textures->BeginFrame(frame,extend))return Fail("begin world frame failed");
+-    }
++#ifdef TH_MULTIPLAYER_FIXTURES
++        diagnostic_texture_begin_ms+=monotonic_ms()-texture_started;
++#endif
++    }
++#ifdef TH_MULTIPLAYER_FIXTURES
++    diagnostic_capture_ms+=monotonic_ms()-capture_start;
++    if(checkpoint_open&&!extend)++diagnostic_snapshots;else if(bound)++diagnostic_skipped;
++#endif
+     if(!audio.BeginFrame(frame)||!files.BeginFrame(frame))return Fail("begin output frame failed");
+     open=true;session.network_frame=decision;session.network_frame_open=true;
+-#if defined(TH_MULTIPLAYER_RESOURCE_TRACE)
++#if defined(TH_MULTIPLAYER_FIXTURES) || defined(TH_MULTIPLAYER_RESOURCE_TRACE)
+     diagnostic::Begin(runtime,frame,decision.predictedMask,correcting);
+ #endif
+@@ -232,12 +293,24 @@
+     }
+     if(decision.predictedMask)++predicted;
++#ifdef TH_MULTIPLAYER_FIXTURES
++    const auto update_start=monotonic_ms();
++#endif
+     const bool updated=a.update();
+     if(!updated||runtime.capture_failed)return FailNativeUpdate(frame,updated);
+-#if defined(TH_MULTIPLAYER_RESOURCE_TRACE)
++#ifdef TH_MULTIPLAYER_FIXTURES
++    diagnostic_update_ms+=monotonic_ms()-update_start;
++#endif
++#if defined(TH_MULTIPLAYER_FIXTURES) || defined(TH_MULTIPLAYER_RESOURCE_TRACE)
+     diagnostic::Event("frame.after_update");
+ #endif
+     if(generation_transition_pending&&a.supervisor.state.target==i32(th08::Scene::Game))generation_transition_pending=false;
+     if(!render)return true;
++#ifdef TH_MULTIPLAYER_FIXTURES
++    const auto draw_start=monotonic_ms();
++#endif
+     const bool drawn=a.draw();
++#ifdef TH_MULTIPLAYER_FIXTURES
++    diagnostic_draw_ms+=monotonic_ms()-draw_start;
++#endif
+     return drawn&&FinishFrame();
+ }
+@@ -245,5 +318,5 @@
+     if(failed||!open)return false;
+     auto& session=runtime.app.session;auto& net=session.netplay;const auto frame=net.NextFrame();
+-#if defined(TH_MULTIPLAYER_RESOURCE_TRACE)
++#if defined(TH_MULTIPLAYER_FIXTURES) || defined(TH_MULTIPLAYER_RESOURCE_TRACE)
+     diagnostic::End(runtime);
+ #endif
+@@ -263,4 +336,10 @@
+         const auto size=world->BytesForFrame(frame)+textures->BytesForFrame(frame);
+         max_bytes=std::max(max_bytes,u32(size));
++#ifdef TH_MULTIPLAYER_FIXTURES
++        diagnostic_snapshot_bytes+=size-checkpoint_previous_bytes;
++        const auto owners=world->DiagnosticBytesForFrame(frame);
++        for(u32 i=0;i<5;++i)diagnostic_owner_bytes[i]+=owners[i]-checkpoint_previous_owner[i];
++        diagnostic_owner_bytes[5]+=textures->BytesForFrame(frame)-checkpoint_previous_owner[5];
++#endif
+     }
+     checkpoint_open=false;
+@@ -273,6 +352,14 @@
+     if(requested==Netplay::INVALID_FRAME&&!net.Correcting())return true;
+     if(!bound||!world||!textures)return Fail("correction requested without rollback storage");
++#ifdef TH_MULTIPLAYER_FIXTURES
++    const auto slice_start=monotonic_ms();
++    const auto record_cost=[&](){const auto ms=monotonic_ms()-slice_start;
++        diagnostic_correction_ms+=ms;diagnostic_correction_max_ms=std::max(diagnostic_correction_max_ms,ms);};
++#endif
+     if(requested!=Netplay::INVALID_FRAME){
+         const auto first=world->CheckpointStart(requested);
++#ifdef TH_MULTIPLAYER_FIXTURES
++        const auto restore_start=monotonic_ms();
++#endif
+         // Packets arriving between slices can invalidate an already replayed
+         // prefix. Rewind it again while retaining the original live frontier.
+@@ -284,7 +371,10 @@
+         rollback_depth=std::max(rollback_depth,net.CorrectionEnd()-requested);
+ #endif
++#ifdef TH_MULTIPLAYER_FIXTURES
++        diagnostic_restore_ms+=monotonic_ms()-restore_start;
++#endif
+         correction_last_visual_suppressed=false;corrected_present_pending=false;
+         runtime.correction_present_suppressed=true;correcting=true;++corrections;
+-#if defined(TH_MULTIPLAYER_RESOURCE_TRACE)
++#if defined(TH_MULTIPLAYER_FIXTURES) || defined(TH_MULTIPLAYER_RESOURCE_TRACE)
+         diagnostic::Restored(runtime,first);
+ #endif
+@@ -307,4 +397,7 @@
+            monotonic_ms()-callback_start_ms>=8.){
+             callback_yielded=true;++correction_yields;
++#ifdef TH_MULTIPLAYER_FIXTURES
++            record_cost();
++#endif
+             return true;
+         }
+@@ -315,7 +408,13 @@
+         correcting=false;runtime.correction_present_suppressed=false;return Fail("correction boundary redraw failed");
+     }
++#ifdef TH_MULTIPLAYER_FIXTURES
++    if(boundary&&correction_last_visual_suppressed&&runtime.app.active())++diagnostic_boundary_visual_redraws;
++#endif
+     if(!net.EndCorrection(boundary)){correcting=false;runtime.correction_present_suppressed=false;return Fail("correction frontier failed");}
+     correcting=false;runtime.correction_present_suppressed=false;
+     corrected_present_pending=true;
++#ifdef TH_MULTIPLAYER_FIXTURES
++    record_cost();
++#endif
+     return Commit();
+ }
+@@ -333,4 +432,7 @@
+         }else sample=RouteBootstrap(sample,route);
+     }
++#ifdef TH_MULTIPLAYER_FIXTURES
++    fixture_performance_input(runtime,frame,sample);
++#endif
+     return net.CaptureLocal(frame,sample);
+ }
+@@ -360,5 +462,10 @@
+     }
+     const auto restore=[&](const Netplay::SpectatorStageEvent& event){
++#ifdef TH_MULTIPLAYER_FIXTURES
++        diagnostic_spectator_restore_failure=0;
++        return RestoreSpectatorReplayStart(runtime,event,&diagnostic_spectator_restore_failure);
++#else
+         return RestoreSpectatorReplayStart(runtime,event);
++#endif
+     };
+     bool rendered_input=false;
+@@ -377,4 +484,13 @@
+         session.network_frame_open=false;
+         ++runtime.multiplayer_logic_frame;
++#ifdef TH_MULTIPLAYER_FIXTURES
++        if(const auto* canonical=multiplayer_replay_gameplay_state(&runtime);canonical&&canonical[0]==1){
++            std::array<u32,14> sample{};sample[0]=packet.frame+1;
++            std::copy(canonical,canonical+13,sample.begin()+1);
++            if(diagnostic_spectator_canonical_trace.size()==4096)
++                diagnostic_spectator_canonical_trace.erase(diagnostic_spectator_canonical_trace.begin());
++            diagnostic_spectator_canonical_trace.push_back(sample);
++        }
++#endif
+         rendered_input=true;return true;
+     };
+@@ -411,4 +527,7 @@
+     bool capture_before_restore=initialized&&Stable()&&bound&&world->CanAdvance()&&net.CanCapture()&&
+         (net.Setup().version<6||net.RollbackFrame()==Netplay::INVALID_FRAME);
++#ifdef TH_MULTIPLAYER_FIXTURES
++    capture_before_restore=capture_before_restore&&diagnostic_early_input;
++#endif
+     if(!capture_before_restore&&!FlushInputs())return false;
+     if(network.SpectatorFinished()){session.network_waiting=true;return true;}
+@@ -444,4 +563,7 @@
+     bool early_input=bound&&world->CanAdvance()&&!net.ReadOnly()&&
+         (net.Setup().version<6||net.RollbackFrame()==Netplay::INVALID_FRAME);
++#ifdef TH_MULTIPLAYER_FIXTURES
++    early_input=early_input&&diagnostic_early_input;
++#endif
+     if(early_input&&net.CanCapture()){
+         if(!CaptureLocalInput()){Fail("local capture failed");FlushInputs();return false;}
+@@ -480,5 +602,5 @@
+     spectator_stage_tags.fill({});pending_spectator_frame=Netplay::INVALID_FRAME;
+     pending_spectator_initializer.clear();pending_spectator_checkpoint=false;pending_spectator_boss_slots=0;
+-#if defined(TH_MULTIPLAYER_RESOURCE_TRACE)
++#if defined(TH_MULTIPLAYER_FIXTURES) || defined(TH_MULTIPLAYER_RESOURCE_TRACE)
+     diagnostic::Disable(runtime);
+ #endif
+--- a/web/cpp/multiplayer/RollbackDriver.hpp
++++ b/web/cpp/multiplayer/RollbackDriver.hpp
+@@ -10,4 +10,8 @@
+ 
+ namespace th08::multiplayer {
++#ifdef TH_MULTIPLAYER_FIXTURES
++bool fixture_skip_resim_visual(bool enabled);
++bool fixture_skip_resim_geometry(bool enabled);
++#endif
+ // One production path for both real transport and deterministic fault-injection
+ // tests. It alone opens a speculative frame, corrects it and releases outputs.
+@@ -52,4 +56,50 @@
+     u32 MaxBytes()const{return max_bytes;}
+     u32 CheckpointSpan()const{return checkpoint_span;}
++#ifdef TH_MULTIPLAYER_FIXTURES
++    bool SetCheckpointSpan(u32 span){if(open||(world&&world->HasHistory())||span<1||span>3)return false;checkpoint_span=span;return true;}
++    u32 SpectatorRestoreFailure()const{return diagnostic_spectator_restore_failure;}
++    u32 SpectatorCheckpointFrame()const{return diagnostic_spectator_checkpoint_frame;}
++    const std::array<u32,13>& SpectatorCheckpointCanonical()const{return diagnostic_spectator_checkpoint_canonical;}
++    const std::vector<std::array<u32,14>>& SpectatorCanonicalTrace()const{return diagnostic_spectator_canonical_trace;}
++#ifdef TH_MULTIPLAYER_FIXTURES
++    bool SetBombLazy(bool enabled){return !open&&EnsureJournals()&&world->SetBombLazy(enabled);}
++    bool BombLazy()const{return world&&world->BombLazy();}
++    bool SetShotSparse(bool enabled){return !open&&EnsureJournals()&&world->SetShotSparse(enabled);}
++    bool ShotSparse()const{return world&&world->ShotSparse();}
++    bool SetRecordSparse(bool enabled){return !open&&EnsureJournals()&&world->SetRecordSparse(enabled);}
++    bool RecordSparse()const{return world&&world->RecordSparse();}
++    bool SetTitleSpellsLazy(bool enabled){return !open&&EnsureJournals()&&world->SetTitleSpellsLazy(enabled);}
++    bool TitleSpellsLazy()const{return world&&world->TitleSpellsLazy();}
++    u32 DiagnosticBackRestores()const{return textures?textures->DiagnosticBackRestores():0;}
++    u32 DiagnosticBackSkipped()const{return textures?textures->DiagnosticBackSkipped():0;}
++    bool SetSkipResimVisual(bool enabled){skip_resim_visual=enabled;return true;}
++    bool SetSkipResimGeometry(bool enabled){skip_resim_geometry=enabled;return true;}
++    bool SetBackMetadataOnly(bool enabled){return EnsureJournals()&&textures->SetBackMetadataOnly(enabled);}
++    bool BackMetadataOnly()const{return textures&&textures->BackMetadataOnly();}
++    u32 DiagnosticBoundaryVisualRedraws()const{return diagnostic_boundary_visual_redraws;}
++#endif
++    bool SetLiveBullets(bool enabled){return EnsureJournals()&&world->SetLiveBullets(enabled);}
++    bool LiveBullets()const{return world&&world->LiveBullets();}
++    void AuditBullets(bool enabled){if(EnsureJournals())world->AuditBullets(enabled);}
++    u32 BulletAuditRestores()const{return world?world->BulletAuditRestores():0;}
++    bool diagnostic_always_snapshot=false;
++    u32 diagnostic_boundary_visual_redraws=0;
++    bool diagnostic_exact_only=false;
++    bool diagnostic_early_input=true;
++    double diagnostic_snapshots=0,diagnostic_skipped=0,diagnostic_capture_ms=0;
++    double diagnostic_restore_ms=0,diagnostic_update_ms=0,diagnostic_draw_ms=0;
++    double diagnostic_snapshot_bytes=0;
++    std::array<double,6> diagnostic_owner_bytes{}; // main, enemy, pools, resources, recording, texture
++    double diagnostic_texture_begin_ms=0;
++    const std::array<double,5>& DiagnosticWorldCaptureMs()const{static const std::array<double,5> empty{};return world?world->DiagnosticCaptureMs():empty;}
++    std::size_t DiagnosticWorldBlockCount()const{return world?world->DiagnosticBlockCount():0;}
++    std::size_t DiagnosticWorldBlockBytes(u32 index)const{return world?world->DiagnosticBlockBytes(index):0;}
++    const char* DiagnosticWorldBlockName(u32 index)const{return world?world->BlockName(index):"";}
++    double diagnostic_correction_ms=0,diagnostic_correction_max_ms=0;
++    u32 diagnostic_spectator_restore_failure=0;
++    std::vector<std::array<u32,14>> diagnostic_spectator_canonical_trace;
++    u32 diagnostic_spectator_checkpoint_frame=Netplay::INVALID_FRAME;
++    std::array<u32,13> diagnostic_spectator_checkpoint_canonical{};
++#endif
+ private:
+     BrowserRuntime& runtime;
+@@ -71,4 +121,7 @@
+     u32 checkpoint_span=1;
+     std::size_t checkpoint_previous_bytes=0;
++#ifdef TH_MULTIPLAYER_FIXTURES
++    std::array<std::size_t,6> checkpoint_previous_owner{};
++#endif
+ #if defined(EAGLER_WEB_ROOM_HUD) || defined(TH08_NATIVE_ROOM)
+     u32 rollback_depth=0;
+--- a/web/cpp/multiplayer/TextureJournal.cpp
++++ b/web/cpp/multiplayer/TextureJournal.cpp
+@@ -6,7 +6,15 @@
+ 
+ namespace th08::multiplayer {
++#ifdef TH_MULTIPLAYER_FIXTURES
++namespace {bool texture_coalesce_enabled=true,back_metadata_only_enabled=false;}
++bool fixture_texture_coalesce(bool enabled){texture_coalesce_enabled=enabled;return texture_coalesce_enabled;}
++bool fixture_back_metadata_only(bool enabled){back_metadata_only_enabled=enabled;return back_metadata_only_enabled;}
++#endif
+ bool TextureJournal::Bind(BrowserRuntime& value){
+     if(runtime||value.app.textures.journal||!touhou::sdl::current())return false;
+     runtime=&value;value.app.textures.journal=this;failed=false;
++#ifdef TH_MULTIPLAYER_FIXTURES
++    back_metadata_only=back_metadata_only_enabled;
++#endif
+     return true;
+ }
+@@ -77,4 +85,7 @@
+     const auto target_back=it->images.find(back);
+     bool coalesce_back=target_back!=it->images.end()&&target_back->second.gpu_image;
++#ifdef TH_MULTIPLAYER_FIXTURES
++    coalesce_back=coalesce_back&&texture_coalesce_enabled;
++#endif
+     if(coalesce_back){
+         const auto owner=target_back->second.owner;
+@@ -94,4 +105,7 @@
+             if(image.gpu_image){
+                 const bool skip=coalesce_back&&handle==back&&f.number!=number;
++#ifdef TH_MULTIPLAYER_FIXTURES
++                if(handle==back){if(skip)++diagnostic_back_skipped;else ++diagnostic_back_restores;}
++#endif
+                 if(!skip&&!touhou::sdl::current()->restore_color(handle,image.gpu_image)){restoring=false;return Fail();}
+             }else{
+@@ -117,4 +131,7 @@
+     for(auto& frame:frames)ReleaseImages(frame);
+     frames.clear();runtime=nullptr;open=Invalid;failed=restoring=false;
++#ifdef TH_MULTIPLAYER_FIXTURES
++    diagnostic_back_restores=diagnostic_back_skipped=0;
++#endif
+ }
+ std::size_t TextureJournal::BytesForFrame(u32 number)const{for(const auto& f:frames)if(f.number<=number&&number<=f.end)return f.bytes;return 0;}
+--- a/web/cpp/multiplayer/TextureJournal.hpp
++++ b/web/cpp/multiplayer/TextureJournal.hpp
+@@ -10,4 +10,8 @@
+ 
+ namespace th08 {class BrowserRuntime;namespace multiplayer {
++#ifdef TH_MULTIPLAYER_FIXTURES
++bool fixture_texture_coalesce(bool enabled);
++bool fixture_back_metadata_only(bool enabled);
++#endif
+ // Lazy before-write images plus pinned native texture lifetimes. Device caches
+ // are invalidated on restore, never serialized as GL handles.
+@@ -28,4 +32,8 @@
+     bool Failed()const{return failed;}
+     std::size_t BytesForFrame(u32)const;
++#ifdef TH_MULTIPLAYER_FIXTURES
++    u32 DiagnosticBackRestores()const{return diagnostic_back_restores;}
++    u32 DiagnosticBackSkipped()const{return diagnostic_back_skipped;}
++#endif
+ private:
+     struct Image {
+@@ -49,4 +57,7 @@
+     // Only rollback metadata is authoritative for the onscreen backbuffer.
+     bool back_metadata_only=true;
++#ifdef TH_MULTIPLAYER_FIXTURES
++    u32 diagnostic_back_restores=0,diagnostic_back_skipped=0;
++#endif
+     bool Fail(){failed=true;return false;}
+     void ReleaseImages(Frame&);
+--- a/web/cpp/multiplayer/WorldJournal.cpp
++++ b/web/cpp/multiplayer/WorldJournal.cpp
+@@ -2,6 +2,18 @@
+ #include "../platform/BrowserRuntime.hpp"
+ #include "../game/Presentation.hpp"
++#ifdef TH_MULTIPLAYER_FIXTURES
++#include "../platform/MonotonicClock.hpp"
++#endif
+ 
+ namespace th08::multiplayer {
++#ifdef TH_MULTIPLAYER_FIXTURES
++namespace {bool fixture_bomb_lazy_enabled=true,fixture_shot_sparse_enabled=true,fixture_record_sparse_enabled=true,fixture_title_spells_lazy_enabled=true;}
++namespace {bool reuse_owning_snapshots=true;}
++void fixture_reuse_owning_snapshots(bool enabled){reuse_owning_snapshots=enabled;}
++bool fixture_bomb_lazy(bool enabled){fixture_bomb_lazy_enabled=enabled;return fixture_bomb_lazy_enabled;}
++bool fixture_shot_sparse(bool enabled){fixture_shot_sparse_enabled=enabled;return fixture_shot_sparse_enabled;}
++bool fixture_record_sparse(bool enabled){fixture_record_sparse_enabled=enabled;return fixture_record_sparse_enabled;}
++bool fixture_title_spells_lazy(bool enabled){fixture_title_spells_lazy_enabled=enabled;return fixture_title_spells_lazy_enabled;}
++#endif
+ namespace {
+ u32 hash_bytes(const void* p,std::size_t n,u32 hash=2166136261u){
+@@ -136,4 +148,10 @@
+     g.gui_flow.transition_touch_context=this;
+     g.gui_flow.transition_touch=[](void* context){return static_cast<WorldJournal*>(context)->TouchGuiTransitions();};
++#ifdef TH_MULTIPLAYER_FIXTURES
++    bomb_lazy=fixture_bomb_lazy_enabled;
++    shot_sparse=fixture_shot_sparse_enabled;
++    record_sparse=fixture_record_sparse_enabled;
++    title_spells_lazy=fixture_title_spells_lazy_enabled;
++#endif
+     return true;
+ }
+@@ -162,9 +180,19 @@
+     if(replay_bytes(app->game.recording)+monitor_bytes(app->session.practice.key_monitor)>16*1024*1024)
+         return Fail("owning state exceeds checkpoint budget");
++#ifdef TH_MULTIPLAYER_FIXTURES
++    const auto started=monotonic_ms();
++    double replay_elapsed=0;
++#endif
+     if(!main.BeginFrame(frame,extend))return Fail("main frame order");
+     CheckpointCapture capture(main);if(!capture.Valid())return Fail("main capture window");
+     if(extend)records.back().end=frame;
+     else{
++#ifdef TH_MULTIPLAYER_FIXTURES
++        const auto replay_started=monotonic_ms();
++#endif
+         Record record;
++#ifdef TH_MULTIPLAYER_FIXTURES
++        if(reuse_owning_snapshots)
++#endif
+         if(!recycled_records.empty()){record=std::move(recycled_records.back());recycled_records.pop_back();}
+         record.frame=record.end=frame;
+@@ -174,4 +202,7 @@
+         else *record.practice_monitor=app->session.practice.key_monitor;
+         records.push_back(std::move(record));
++#ifdef TH_MULTIPLAYER_FIXTURES
++        replay_elapsed=monotonic_ms()-replay_started;diagnostic_capture_ms[4]+=replay_elapsed;
++#endif
+         for(const auto& block:blocks){
+             const bool eager=block.mode==SnapshotMode::Always||
+@@ -187,7 +218,20 @@
+     if(!app->screen.capture_rollback(main,&app->game.screen))return Fail("screen callback ownership");
+     if(!capture.Finish())return Fail("main capture failed");
++#ifdef TH_MULTIPLAYER_FIXTURES
++    diagnostic_capture_ms[0]+=monotonic_ms()-started-replay_elapsed;
++    auto owner_started=monotonic_ms();
++#endif
+     if(!enemies.BeginFrame(frame,extend))return Fail("enemy ownership");
++#ifdef TH_MULTIPLAYER_FIXTURES
++    diagnostic_capture_ms[1]+=monotonic_ms()-owner_started;owner_started=monotonic_ms();
++#endif
+     if(!pools.BeginFrame(frame,extend))return Fail("pool ownership");
++#ifdef TH_MULTIPLAYER_FIXTURES
++    diagnostic_capture_ms[2]+=monotonic_ms()-owner_started;owner_started=monotonic_ms();
++#endif
+     if(!resources.BeginFrame(frame,extend))return Fail("resource ownership");
++#ifdef TH_MULTIPLAYER_FIXTURES
++    diagnostic_capture_ms[3]+=monotonic_ms()-owner_started;
++#endif
+     return true;
+ }
+@@ -204,4 +248,7 @@
+     app->session.practice.key_monitor=*target->practice_monitor;
+     while(!records.empty()&&records.back().frame>=frame){
++#ifdef TH_MULTIPLAYER_FIXTURES
++        if(reuse_owning_snapshots)
++#endif
+         recycled_records.push_back(std::move(records.back()));
+         records.pop_back();
+@@ -227,4 +274,7 @@
+     enemies.DiscardBefore(frame);pools.DiscardBefore(frame);resources.DiscardBefore(frame);main.DiscardBefore(frame);
+     while(!records.empty()&&records.front().end<frame){
++#ifdef TH_MULTIPLAYER_FIXTURES
++        if(reuse_owning_snapshots)
++#endif
+         recycled_records.push_back(std::move(records.front()));
+         records.pop_front();
+@@ -282,4 +332,13 @@
+     return size;
+ }
++#ifdef TH_MULTIPLAYER_FIXTURES
++std::array<std::size_t,5> WorldJournal::DiagnosticBytesForFrame(u32 frame)const{
++    std::size_t replay=0;
++    for(const auto& record:records)if(record.frame<=frame&&frame<=record.end){
++        replay=replay_bytes(*record.replay)+monitor_bytes(*record.practice_monitor);break;
++    }
++    return {main.BytesForFrame(frame),enemies.BytesForFrame(frame),pools.BytesForFrame(frame),resources.BytesForFrame(frame),replay};
++}
++#endif
+ std::vector<u32> WorldJournal::BlockHashes()const{
+     std::vector<u32> values;values.reserve(blocks.size());
+--- a/web/cpp/multiplayer/WorldJournal.hpp
++++ b/web/cpp/multiplayer/WorldJournal.hpp
+@@ -12,4 +12,10 @@
+ class BrowserRuntime;class GameApplication;struct PlayerBombObjects;struct PlayerShot;struct SpellRecord;
+ namespace multiplayer {
++#ifdef TH_MULTIPLAYER_FIXTURES
++bool fixture_bomb_lazy(bool enabled);
++bool fixture_shot_sparse(bool enabled);
++bool fixture_record_sparse(bool enabled);
++bool fixture_title_spells_lazy(bool enabled);
++#endif
+ // In-process native stage-state journal. Device audio/files/presentation are
+ // separate confirmed-output owners and are not restored by copying this type.
+@@ -38,4 +44,24 @@
+     bool TouchTitleSpells();
+     bool TouchGuiTransitions();
++#ifdef TH_MULTIPLAYER_FIXTURES
++    bool SetBombLazy(bool value){if(HasHistory())return false;bomb_lazy=value;return true;}
++    bool BombLazy()const{return bomb_lazy;}
++    bool SetShotSparse(bool value){if(HasHistory())return false;shot_sparse=value;return true;}
++    bool ShotSparse()const{return shot_sparse;}
++    bool SetRecordSparse(bool value){if(HasHistory())return false;record_sparse=value;return true;}
++    bool RecordSparse()const{return record_sparse;}
++    bool SetTitleSpellsLazy(bool value){if(HasHistory())return false;title_spells_lazy=value;return true;}
++    bool TitleSpellsLazy()const{return title_spells_lazy;}
++    bool SetLiveBullets(bool enabled){return pools.SetLiveBullets(enabled);}
++    bool LiveBullets()const{return pools.LiveBullets();}
++    void AuditBullets(bool enabled){pools.audit_bullets=enabled;}
++    u32 BulletAuditRestores()const{return pools.bullet_audit_restores;}
++    bool DiagnosticInputSampler();
++    bool DiagnosticPracticeMonitor();
++    std::array<std::size_t,5> DiagnosticBytesForFrame(u32 frame)const;
++    const std::array<double,5>& DiagnosticCaptureMs()const{return diagnostic_capture_ms;}
++    std::size_t DiagnosticBlockCount()const{return blocks.size();}
++    std::size_t DiagnosticBlockBytes(u32 index)const{return index<blocks.size()?blocks[index].bytes:0;}
++#endif
+     bool Failed()const{return failed||main.Failed()||enemies.Failed()||pools.Failed()||resources.Failed();}
+     bool HasHistory()const{return !records.empty();}
+@@ -59,4 +85,7 @@
+     EnemyJournal enemies;PoolsJournal pools;ResourcesJournal resources;Netplay::RollbackJournal main;
+     std::vector<Block> blocks;std::deque<Record> records;std::vector<Record> recycled_records;
++#ifdef TH_MULTIPLAYER_FIXTURES
++    std::array<double,5> diagnostic_capture_ms{}; // main, enemy, pools, resources, recording
++#endif
+     bool bomb_lazy=true;
+     bool shot_sparse=true;
+--- a/web/cpp/platform/BrowserRuntime.cpp
++++ b/web/cpp/platform/BrowserRuntime.cpp
+@@ -374,4 +374,9 @@
+ void BrowserRuntime::sound(i32 i,i32 m,float x,bool p){
+     const bool silent=spectator_silent(*this);
++#ifdef TH_MULTIPLAYER_FIXTURES
++    if(app.session.netplay.Spectator()){
++        ++spectator_sound_requests;if(silent)++spectator_sound_suppressed;else ++spectator_sound_forwarded;
++    }
++#endif
+     if(!silent)audio->sound(i,m,x,p);
+ }
+--- a/web/cpp/platform/BrowserRuntime.hpp
++++ b/web/cpp/platform/BrowserRuntime.hpp
+@@ -68,4 +68,7 @@
+     bool capture_failed=false;void finish_capture();
+     bool visual_suppressed=false;
++#ifdef TH_MULTIPLAYER_FIXTURES
++    u32 spectator_sound_requests=0,spectator_sound_suppressed=0,spectator_sound_forwarded=0;
++#endif
+ public:
+     GameApplication app;
+@@ -87,4 +90,11 @@
+     }
+     BrowserRuntime();~BrowserRuntime();
++#ifdef TH_MULTIPLAYER_FIXTURES
++    bool diagnostic_audio_clock_independent();
++    bool diagnostic_audio_routing();
++    void diagnostic_spectator_audio(u32 out[4])const{
++        out[0]=1;out[1]=spectator_sound_requests;out[2]=spectator_sound_suppressed;out[3]=spectator_sound_forwarded;
++    }
++#endif
+ #ifdef TH_ENABLE_MULTIPLAYER_GAMEPLAY
+     multiplayer::ReplayArchive replay_archive;
+--- a/web/cpp/platform/GameAudioManager.cpp
++++ b/web/cpp/platform/GameAudioManager.cpp
+@@ -201,3 +201,16 @@
+ }
+ #endif
+-}
++#ifdef TH_MULTIPLAYER_FIXTURES
++u32 GameAudioManager::diagnostic_device_fingerprint()const{
++    u32 hash=2166136261u;
++    const auto part=[&](const auto& value){const auto* bytes=reinterpret_cast<const u8*>(&value);
++        for(std::size_t i=0;i<sizeof(value);++i){hash^=bytes[i];hash*=16777619u;}};
++    part(effects.state);part(effects.enabled);part(effects.master_volume);
++    part(commands.commands);part(commands.filenames);part(commands.context);
++    part(fades.state);part(fades.buffer);part(fades.master_volume);part(current_format);
++    part(music_loop);part(midi_clock);part(midi_failed);part(midi.file_index);
++    part(midi.elapsed);part(midi.base_ticks);part(midi.channels);part(midi.fading);
++    const bool active=midi.active(),invalid=midi.invalid();part(active);part(invalid);return hash;
++}
++#endif
++}
+--- a/web/cpp/platform/GameAudioManager.hpp
++++ b/web/cpp/platform/GameAudioManager.hpp
+@@ -35,4 +35,8 @@
+     bool apply_audio_event(const multiplayer::AudioEvent&)override;
+ #endif
++#ifdef TH_MULTIPLAYER_FIXTURES
++    u32 diagnostic_milliseconds(){return milliseconds();}
++    u32 diagnostic_device_fingerprint()const;
++#endif
+     bool prepare_formats();bool prepare_samples();void shutdown();
+     void sound(i32,i32,float,bool);bool play_music(i32,i32);void load_music(i32,const char*);void play_audio(const char*,i32);
+--- a/web/cpp/sdl/GameHost.cpp
++++ b/web/cpp/sdl/GameHost.cpp
+@@ -21,4 +21,7 @@
+ #include "../multiplayer/NetworkFrameSchedule.hpp"
+ #include "../multiplayer/RollbackDriver.hpp"
++#endif
++#ifdef TH_MULTIPLAYER_FIXTURES
++#include <MotionCadenceProbe.hpp>
+ #endif
+ #ifdef __EMSCRIPTEN__
+@@ -73,4 +76,7 @@
+ int forward_touch_stage=-1;
+ bool forward_interpolation_ready=false;
++#ifdef TH_MULTIPLAYER_FIXTURES
++#include <GameHostProbe.inc>
++#endif
+ #endif
+ PracticeCadence practice_cadence;double practice_period=1./60.;
+@@ -78,4 +84,7 @@
+ #ifdef TH_ENABLE_MULTIPLAYER_GAMEPLAY
+     network_schedule.reset();network_identity_valid=false;
++#ifdef TH_MULTIPLAYER_FIXTURES
++    multiplayer::motion_probe::Reset();
++#endif
+ #endif
+ }
+@@ -270,4 +279,7 @@
+ #ifdef TH_ENABLE_MULTIPLAYER_GAMEPLAY
+ bool service_frame_audio(){
++#ifdef TH_MULTIPLAYER_FIXTURES
++    ++audio_service_calls;
++#endif
+     return runtime&&runtime->audio_tick(u32(elapsed*1000));
+ }
+@@ -279,4 +291,7 @@
+ ){if(!running||uintptr_t(epoch)!=loop_epoch)return false;const double delta=last<0?0:std::max(0.,(now-last)/1000.);last=now;frame_begin=monotonic_ms();
+     if(suspended||!th08_frame_ready()){sdl_audio_pause(true);reset_cadence();display_cadence.reset();presentation_gate.reset();return true;}sdl_audio_pause(false);int result=0;
++#ifdef TH_MULTIPLAYER_FIXTURES
++    multiplayer::motion_probe::BeginDisplay();
++#endif
+ #ifdef TH_ENABLE_MULTIPLAYER_GAMEPLAY
+     // Receive and acknowledge input at display cadence even while the logical
+@@ -332,4 +347,7 @@
+         if(!network_identity_valid||network_session!=net.Config().sessionId||network_generation!=net.Generation()){
+             network_schedule.reset();presentation_gate.reset();network_identity_valid=true;
++#ifdef TH_MULTIPLAYER_FIXTURES
++            multiplayer::motion_probe::Reset();multiplayer::motion_probe::BeginDisplay();
++#endif
+             network_session=net.Config().sessionId;network_generation=net.Generation();
+         }
+@@ -394,4 +412,7 @@
+                 // sample once below. Prediction keeps its existing full pass.
+                 &&(!catchup||runtime->app.session.netplay.Mode()==Netplay::AdonisMode::Delay)
++#ifdef TH_MULTIPLAYER_FIXTURES
++                &&!fixture_full_hidden_draw
++#endif
+ #endif
+                 ;
+@@ -524,4 +545,7 @@
+     }
+     if(presented&&runtime)runtime->app.statistics.presentation_frame();
++#ifdef TH_MULTIPLAYER_FIXTURES
++    record_cadence(completed,high,interpolate,presentation_alpha);
++#endif
+     {
+ #ifndef __EMSCRIPTEN__
+@@ -547,4 +571,7 @@
+ #endif
+ void sdl_keys_clear();
++#ifdef TH_MULTIPLAYER_FIXTURES
++#include <GameHostExports.inc>
++#endif
+ EX("sdl_game_open") BrowserRuntime* sdl_game_open(u32 milliseconds){if(runtime)return nullptr;sdl_keys_clear();prepared=frames=warm_mask=0;elapsed=double(milliseconds)/1000.;reset_cadence();display_cadence.reset();presentation_gate.reset();last=-1;touch.begin_session();
+     runtime=std::make_unique<BrowserRuntime>();if(!sdl_attach(runtime.get())||!sdl_load_assets(*runtime)){runtime.reset();sdl_detach();return nullptr;}
+--- a/web/cpp/sdl/GraphicsHost.cpp
++++ b/web/cpp/sdl/GraphicsHost.cpp
+@@ -20,4 +20,7 @@
+ }
+ bool sdl_attach(BrowserRuntime* r){runtime=r;known.clear();capture_checked=capture_exact=capture_testing=false;capture_mismatches=0;gpu=std::make_unique<touhou::sdl::Renderer>(8,resolve,nullptr);gpu->allowWorldInstancing=true;return gpu->initialize();}
++#ifdef TH_MULTIPLAYER_FIXTURES
++bool fixture_world_instancing(bool enabled){if(!gpu)return false;gpu->flush();gpu->allowWorldInstancing=enabled;return gpu->allowWorldInstancing;}
++#endif
+ void sdl_detach(){gpu.reset();runtime=nullptr;known.clear();}
+ #ifdef TH_ENABLE_MULTIPLAYER_GAMEPLAY
+--- a/web/cpp/sdl/GraphicsHost.hpp
++++ b/web/cpp/sdl/GraphicsHost.hpp
+@@ -2,4 +2,7 @@
+ #include "../platform/BrowserRuntime.hpp"
+ namespace th08 {bool sdl_attach(BrowserRuntime*);void sdl_detach();i32 sdl_graphics(u32,u32,u32,u32);}
++#ifdef TH_MULTIPLAYER_FIXTURES
++namespace th08 {bool fixture_world_instancing(bool);}
++#endif
+ #ifdef TH_ENABLE_MULTIPLAYER_GAMEPLAY
+ namespace th08 {bool sdl_rebind(BrowserRuntime*);}

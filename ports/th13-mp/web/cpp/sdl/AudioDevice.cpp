@@ -205,16 +205,10 @@ struct AudioDevice::Impl {
     std::array<float, 4096> music_buffer{};
     u32 music_buffer_size = 0, music_buffer_at = 0;
     std::array<float, 2> held_music{};
-    bool immediate_output() const {
-#if defined(__EMSCRIPTEN__) || defined(TH13_AUDIO_IMMEDIATE_TEST)
-        return stats.device;
-#else
-        return false;
-#endif
-    }
+    bool immediate_output = false;
     bool prepare_voice(u32 id) {
         auto& voice = voices[id];
-        if (!immediate_output()) return true;
+        if (!immediate_output) return true;
         if (web_sfx::contains(&voice)) return true;
         const auto& sample = samples[u32(definitions[id]->sample)];
         return web_sfx::upload(&voice, sample.pcm.data(), sample.frames, 2, 44100);
@@ -236,7 +230,7 @@ struct AudioDevice::Impl {
         return true;
     }
     bool initialize_immediate(std::string& why) {
-        if (!immediate_output()) return true;
+        if (!immediate_output) return true;
         web_sfx::suspend(false);
         for (u32 id = 0; id < voices.size(); ++id) {
             if (!definitions[id]) continue;
@@ -436,8 +430,7 @@ void AudioDevice::close() {
     error.clear();
 }
 #endif
-bool AudioDevice::initialize(bool device) {
-    if (impl->stats.ready) return true;
+bool AudioDevice::load_effects(const std::string& root) {
     close();
     auto& a = *impl;
     a.channels.fill(-1);
@@ -446,12 +439,18 @@ bool AudioDevice::initialize(bool device) {
         a.definitions[u32(row.id)] = &row;
     std::vector<u8> bytes;
     for (u32 n = 0; n < sound_samples.size(); ++n) {
-        const std::string path = runtime_paths.asset(sound_samples[n]);
+        const std::string path = root + "/" + sound_samples[n];
         if (!read_file(path, bytes) || !a.decode_wave(bytes, a.samples[n])) {
             error = "Missing or invalid original TH13 sound: " + path;
             return false;
         }
     }
+    return true;
+}
+bool AudioDevice::initialize(bool device) {
+    if (impl->stats.ready) return true;
+    if (!load_effects(runtime_paths.assets)) return false;
+    auto& a = *impl;
     const auto fmt = runtime_paths.asset("thbgm.fmt");
 #if defined(TH_NATIVE_PLATFORM) && !defined(__EMSCRIPTEN__)
 #ifdef TH13_PREPARED_CONTENT
@@ -501,6 +500,9 @@ bool AudioDevice::initialize(bool device) {
     }
 #endif
     a.stats.device = device;
+#ifdef __EMSCRIPTEN__
+    a.immediate_output = device;
+#endif
     if (!a.initialize_immediate(error)) return false;
     a.stats.ready = true;
 #ifdef TH13_NATIVE_DEVICE_AUDIO
@@ -512,42 +514,6 @@ bool AudioDevice::initialize(bool device) {
 #endif
     return true;
 }
-#ifdef TH13_AUDIO_MIXER_ONLY
-bool AudioDevice::initialize_effects_for_test(const std::string& asset_root) {
-    close();
-    auto& a = *impl;
-    a.channels.fill(-1);
-    a.channel_requests.fill(0);
-    for (const auto& row : sound_definitions)
-        a.definitions[u32(row.id)] = &row;
-    std::vector<u8> bytes;
-    for (u32 n = 0; n < sound_samples.size(); ++n) {
-        const std::string path = asset_root + "/" + sound_samples[n];
-        if (!read_file(path, bytes) || !a.decode_wave(bytes, a.samples[n])) {
-            error = "Missing or invalid original TH13 sound: " + path;
-            return false;
-        }
-    }
-#ifdef TH13_AUDIO_IMMEDIATE_TEST
-    a.stats.device = true;
-    if (!a.initialize_immediate(error)) return false;
-#endif
-    a.stats.ready = true;
-    return true;
-}
-bool AudioDevice::initialize_for_test(const std::string& asset_root, const std::string& music_path) {
-    if (!initialize_effects_for_test(asset_root)) return false;
-    auto& a = *impl;
-    const std::string ogg = music_path.empty() ? asset_root + "/thbgm.ogg" : music_path;
-    std::string why;
-    if (!a.open_music(asset_root + "/thbgm.fmt", ogg, why)) {
-        close();
-        error = why;
-        return false;
-    }
-    return true;
-}
-#endif
 bool AudioDevice::enqueue(i32 id) {
     if (request_observer) request_observer({RequestObservation::Kind::Voice, id, 0, false, 0, {}});
     if (defer_output) return validate_voice(id);
@@ -909,7 +875,7 @@ void AudioDevice::suspend(bool value) {
 #else
     a.suspended = value;
 #endif
-    if (a.immediate_output()) web_sfx::suspend(value);
+    if (a.immediate_output) web_sfx::suspend(value);
 #ifndef TH13_AUDIO_MIXER_ONLY
     if (a.stream) {
         const bool ok = value ? SDL_PauseAudioStreamDevice(a.stream) : SDL_ResumeAudioStreamDevice(a.stream);

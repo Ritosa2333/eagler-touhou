@@ -1,10 +1,11 @@
 import {readFileSync,writeFileSync,mkdirSync} from 'node:fs';
 import {resolve} from 'node:path';
 import {createHash} from 'node:crypto';
-import {WASI} from 'node:wasi';
-import {root, output, load} from '../target.mjs';
+import {instantiateCore, memory} from '../../../runtime/wasi-core.mjs';
+export {memory};
+import {root, output} from '../target.mjs';
 export {root};
-const {NativeMachine} = await load('scripts/native/machine.mjs');
+import {NativeMachine} from '../../../runtime/native-machine.mjs';
 export const target=JSON.parse(readFileSync(resolve(root,'target.json'),'utf8'));
 export const bits=value=>new Uint32Array(new Float32Array([value]).buffer)[0];
 export async function originalSpriteTriangleOrder(){
@@ -23,7 +24,7 @@ let loadedCoreSha256=null;
 export async function oracle(){
     const bytes=readFileSync(resolve(root,target.executable));
     if(createHash('sha256').update(bytes).digest('hex')!==target.sha256)throw Error('TH09 oracle executable does not match target.json');
-    const m=await NativeMachine.create(bytes,{wasmBinary:readFileSync(resolve(root,'reference/native/unicorn-bounded.wasm'))});
+    const m=await NativeMachine.create(bytes,{web:root,wasmBinary:readFileSync(resolve(root,'reference/native/unicorn-bounded.wasm'))});
     m.resetThreadFPU();m.reg('FPCW',0x7f);
     const allocations=new Map();
     m.onImport=e=>{
@@ -39,12 +40,11 @@ export async function oracle(){
     return m;
 }
 export async function core(){
-    const wasi=new WASI({version:'preview1',args:[],env:{},preopens:{}});
     const bytes=readFileSync(resolve(output,'game-core-test.wasm'));
     loadedCoreSha256=createHash('sha256').update(bytes).digest('hex');
-    const {instance}=await WebAssembly.instantiate(bytes,{wasi_snapshot_preview1:wasi.wasiImport});
-    wasi.initialize(instance);return instance.exports;
+    return instantiateCore(bytes);
 }
+
 export function floatWrapper(m,address,argc=0){
     const p=m.nextTestStub??0x400200;m.nextTestStub=p+64;const output=0x2010000;
     const code=[];for(let i=0;i<argc;++i)code.push(0xff,0x74,0x24,argc*4);
@@ -52,7 +52,6 @@ export function floatWrapper(m,address,argc=0){
     code.push(...(argc?[0xc2,argc*4,0]:[0xc3]));m.cpu.mem_write(p,code);
     return p;
 }
-export function memory(c,address,size){return new Uint8Array(c.memory.buffer,address,size);}
 // Select the D3DX library's original scalar routines directly. The original
 // dispatch initializer otherwise probes the host Windows registry/CPU. Neither
 // game routines nor the library's math implementation are replaced here.

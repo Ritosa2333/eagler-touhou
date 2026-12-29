@@ -25,7 +25,7 @@ add_library(${core} STATIC ${game_sources} ${multiplayer_sources})
 target_include_directories(${core} PUBLIC "${cpp}/game" "${cpp}/multiplayer")
 target_compile_definitions(${core} PUBLIC
     TH15_MULTIPLAYER=1 TH_NATIVE_PLATFORM=1 TH_ENABLE_THCRAP=1
-    TH_ENABLE_THPRAC=0 TH15_DEVELOPMENT_HARNESS=0 TH15_PRESENTATION_LAB=0
+    TH_ENABLE_THPRAC=0
     NOMINMAX WIN32_LEAN_AND_MEAN)
 eagler_configure_native_compiler(${core})
 if(CMAKE_CXX_COMPILER_ID MATCHES "GNU|Clang" AND NOT MSVC)
@@ -78,17 +78,8 @@ if(EAGLER_BUILD_SDL_HOST)
     endif()
 endif()
 
+option(BUILD_TESTING "Build native tests" OFF)
 include(CTest)
 if(BUILD_TESTING AND NOT ANDROID)
-    set(TH15_TEST_ARCHIVE "" CACHE FILEPATH "Local th15 archive for the multiplayer life transfer test")
-    if(TH15_TEST_ARCHIVE)
-        add_executable(th15-mp-life-transfer ../../tests/th15/life-transfer.cpp)
-        target_link_libraries(th15-mp-life-transfer PRIVATE ${core})
-        eagler_configure_native_compiler(th15-mp-life-transfer)
-        add_test(NAME th15-mp-life-transfer COMMAND th15-mp-life-transfer "${TH15_TEST_ARCHIVE}")
-    endif()
-    add_executable(th15-localization-test ../../tests/th15/localization.cpp)
-    target_link_libraries(th15-localization-test PRIVATE ${core})
-    eagler_configure_native_compiler(th15-localization-test)
-    add_test(NAME th15-localization COMMAND th15-localization-test)
+    include("../../tests/th15/native.cmake")
 endif()

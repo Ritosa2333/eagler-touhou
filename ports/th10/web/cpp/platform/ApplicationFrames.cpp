@@ -1,7 +1,6 @@
 #include "../game/CallbackNames.hpp"
 #include "Application.hpp"
 #include "../game/TextFormat.hpp"
-#include "../game/PresentationAudit.hpp"
 #ifdef TH_ENABLE_THPRAC
 #include "../sdl/ThpracUi.hpp"
 #include "Renderer.hpp"
@@ -23,11 +22,11 @@ AppLoop::AppLoop(Application& a):owner(a){application=&a.value;animations=&a.man
 Extended AppLoop::time(){return owner.time();}void AppLoop::sleep(u32){}void AppLoop::flush(){owner.engine.flush();}
 void AppLoop::configure_flat(Camera& camera){owner.configure_camera(camera,true);}
 void AppLoop::set_viewport(void*,const CameraViewport& viewport){owner.engine.device.viewport(viewport);}
-i32 AppLoop::update(){owner.engine.snapshot_presentation();const i32 result=owner.engine.update_all();if(result&&result!=-1)presentation_audit::simulation_tick();return result;}
+i32 AppLoop::update(){owner.engine.snapshot_presentation();const i32 result=owner.engine.update_all();return result;}
 void AppLoop::update_audio(){owner.audio.update();}
 void AppLoop::stop_loader(){owner.value.stop_loading(owner.screens);}
 i32 AppLoop::begin_scene(void*){return owner.engine.device.begin_scene();}
-void AppLoop::draw(){presentation_audit::begin_reference();owner.engine.draw_all();}
+void AppLoop::draw(){owner.engine.draw_all();}
 #ifdef TH_NATIVE_PLATFORM
 i32 AppLoop::set_fog_enabled(bool enabled){owner.engine.device.host.set_fog(enabled);return 0;}
 #else
@@ -39,7 +38,7 @@ void AppLoop::present(){
 #ifdef TH_ENABLE_THPRAC
     if(auto* renderer=touhou::sdl::current())ThpracUi::render(owner,*renderer);
 #endif
-    Presentation{owner.presentation}.submit();presentation_audit::end_frame();
+    Presentation{owner.presentation}.submit();
 }
 AppStatistics::AppStatistics(Application& a):owner(a){current=&a.statistics;chain=&a.chain;callbacks=&a.engine.callback_environment;game=&a.session_view;text=&a.common_view;timing_counters=a.timing_counters;timing_samples=a.timing_samples;pending_screen=&a.state.pending_screen;frame_skip=&a.state.configuration.options[4];draw_callback=callback_id::FrameStatisticsDraw;}
 void* AppStatistics::allocate(u32 bytes){return std::malloc(bytes);}Extended AppStatistics::time(){return owner.time();}

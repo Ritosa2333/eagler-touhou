@@ -20,15 +20,17 @@ npm run ports:check -- --game=th10 --variant=both --output=RESULTS
 
 ### 指定必跑用例
 
-从仓库根目录运行以下示例。前两条只在稀疏检出时需要。[练习用例](../../tests/practice/cpu-choices.test.mjs)需要 th08 两版，[合作掉落用例](../../tests/th128/enemy-drops.test.mjs)需要 th128 两版和支持 C++20 的编译器。
+按[测试归属](../design/runtime.md#测试归属)从根目录的 `tests/` 选择行为。以下示例检查 th08 两版的[练习菜单](../../tests/practice/cpu-choices.test.mjs)和 th128 的[合作掉落](../../tests/netplay/th128/world/enemy-drops.test.mjs)。后者要用两版源码和支持 C++20 的编译器。前两条命令只在稀疏检出时需要。
 
 ```sh
 node tools/workspace.mjs select th08 --variant=both
 node tools/workspace.mjs select th128 --variant=both
-node tools/ports/required-tests.mjs tests/practice tests/th128
+node tools/ports/required-tests.mjs tests/practice/cpu-choices.test.mjs tests/netplay/th128/world/enemy-drops.test.mjs
 ```
 
-[目录发现](../../tools/testing/discovery.mjs)递归查找 Node 测试。每个目录要能找到文件，每个文件至少有一个实际通过的用例。其余用例即使跳过，命令仍可能成功。确保指定用例执行时，只传一个文件，按完整用例名中的片段加 `-t`。匹配项被跳过或没有通过项会失败。[根 CI](../../.github/workflows/ci.yml) 的 `tests/*/*.test.mjs` 只匹配一级子目录。更深的用例要接到实际运行的检查入口。
+传入目录时，[发现脚本](../../tools/testing/discovery.mjs)递归查找 Node 测试。每个目录要能找到文件，每个文件至少有一个实际通过的用例。其余用例即使跳过，命令仍可能成功。确保指定用例执行时，只传一个文件，按完整用例名中的片段加 `-t`。匹配项被跳过或没有通过项会失败。
+
+[根 CI](../../.github/workflows/ci.yml) 的 `tests/*/*.test.mjs` 只匹配一级子目录。更深的用例按文件或目录选入，例如 `tests/netplay/th128`。需要原作资源的 `.integration.mjs` 按[各作说明](../games.md)单独执行。
 
 ### PC-98 启动与输入
 
@@ -175,9 +177,9 @@ node --test common/testkit/presentation-lab/controller-core.test.mjs common/test
 设置 `EMSDK`、含 `cp932.bin` 的 `EAGLER_FONT_ROOT`、Gothic 字体 `TH11_LAB_FONT` 和自备数据 `TH11_LAB_DATA`。启动服务后另开终端执行最后一条命令。
 
 ```sh
-node ports/th11/portable/build.mjs --presentation-lab
-node ports/th11/portable/presentation-lab/serve.mjs
-node ports/th11/portable/presentation-lab/campaign.mjs --demo 0 --ticks 300 --stride 30
+node tests/render/th11/presentation-lab/build.mjs
+node tests/render/th11/presentation-lab/serve.mjs
+node tests/render/th11/presentation-lab/campaign.mjs --demo 0 --ticks 300 --stride 30
 ```
 
 先核对 `build` 中的版本和 Wasm 摘要。`complete` 只说明跑完，还要看 `checked` 与 `flagged`。按对象代次、脚本和图层定位跳变。单独传入 `--presentation-lab` 时，即使从 th11 多人目录执行也会选普通版。联机等待和回滚后的画面要另验多人构建。

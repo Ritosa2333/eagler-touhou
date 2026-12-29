@@ -1000,23 +1000,6 @@ ChainCallbackResult MainMenu::OnUpdate(MainMenu *menu)
     return CHAIN_CALLBACK_RESULT_CONTINUE;
 }
 
-#ifdef TH_DEV_TOOLS
-ChainCallbackResult MainMenu::DebugStartStage1(MainMenu *menu)
-{
-    g_GameManager.difficulty = NORMAL;
-    g_GameManager.character = 0;
-    g_GameManager.shotType = 0;
-    g_GameManager.currentStage = 0;
-    g_GameManager.livesRemaining = g_Supervisor.cfg.lifeCount;
-    g_GameManager.bombsRemaining = g_Supervisor.cfg.bombCount;
-    g_GameManager.isInPracticeMode = 0;
-    g_GameManager.isInReplay = 0;
-    g_Supervisor.framerateMultiplier = 1.0f;
-    g_Supervisor.StopAudio();
-    g_Supervisor.curState = SUPERVISOR_STATE_GAMEMANAGER;
-    return CHAIN_CALLBACK_RESULT_CONTINUE_AND_REMOVE_JOB;
-}
-#endif
 
 CursorMovement MainMenu::MoveCursor(MainMenu *menu, i32 menuLength)
 {

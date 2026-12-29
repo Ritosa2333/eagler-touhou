@@ -3,11 +3,11 @@ import assert from 'node:assert/strict';
 import {readFile,mkdir} from 'node:fs/promises';
 import {resolve} from 'node:path';
 import {launchBrowser} from '../../../../tools/browser/launch.mjs';
-import {applicationServer,applicationPage} from './application-fixture.mjs';
+import {applicationWasm,applicationServer,applicationPage} from './application-fixture.mjs';
 import {root,sha,report} from '../cpp/helpers.mjs';
 
 test('Small text uses the original resolution-specific bitmap across title and gameplay screens',{timeout:360000},async()=>{
- const wasmSha256=sha(await readFile(resolve(root,'artifacts/sdl-application/th17-application.wasm'))),server=await applicationServer(),observations=[];
+ const wasmSha256=sha(await readFile(applicationWasm)),server=await applicationServer(),observations=[];
  await mkdir(resolve(root,'artifacts/browser'),{recursive:true});
  try{
   for(const scale of [1,2]){

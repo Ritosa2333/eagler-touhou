@@ -10,15 +10,8 @@
   "scripts": {
     "start": "node serve.mjs",
     "build": "node scripts/build-eagler.mjs",
-    "check": "node scripts/check-project.mjs",
     "build:multiplayer": "node scripts/build-eagler.mjs --multiplayer",
     "package:runtime": "node portable/package-eagler.mjs",
-    "package:multiplayer": "node portable/package-eagler.mjs --multiplayer",
-    "test": "node --test \"../../tests/th19/source/*.test.mjs\"",
-    "test:browser": "node ../../tests/th19/browser/browser-smoke.mjs",
-    "test:launcher-gameplay": "node ../../tests/th19/browser/launcher-gameplay-smoke.mjs",
-    "test:launcher-room": "node ../../tests/th19/browser/launcher-room-smoke.mjs",
-    "test:sfx:browser": "node ../../tests/th19/browser/sfx-browser-smoke.mjs",
-    "test:versus-settings:browser": "node ../../tests/th19/browser/versus-settings-browser-smoke.mjs"
+    "package:multiplayer": "node portable/package-eagler.mjs --multiplayer"
   }
 }

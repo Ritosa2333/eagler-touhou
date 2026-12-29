@@ -1,20 +1,17 @@
 import assert from 'node:assert/strict';
-import {execFileSync} from 'node:child_process';
-import {resolve} from 'node:path';
 import {test} from 'vitest';
 import {PRODUCT_GAMES} from '../lib/contracts/product-catalog.mjs';
 import {root} from '../../tools/ports/inputs.mjs';
-import {nodeChecks} from '../../tools/ports/required-tests.mjs';
-import {checkRuntimeSource, protocolOwners, runtimeSources} from '../../tools/ports/runtime-contracts.mjs';
+import {runPortTests} from '../../tools/ports/required-tests.mjs';
+import {checkRuntimeSource, protocolOwners, runtimeSources, th05ManagedAdapter} from '../../tools/ports/runtime-contracts.mjs';
 
 for (const group of protocolOwners()) {
   const [target] = group;
-  const {game, variant, directory} = target;
+  const {game, variant} = target;
   const modes = group.map(source => source.variant).join(', ');
   test(`${game} runtime protocol and touch (${modes})`, async () => {
     if (game === 'th05') {
-      const {executable, args} = nodeChecks([resolve(root, directory, 'tests/managed-adapter.test.mjs')]);
-      execFileSync(executable, args, {encoding: 'utf8', windowsHide: true});
+      runPortTests(target, [th05ManagedAdapter]);
       return;
     }
     const runtime = runtimeSources(target);

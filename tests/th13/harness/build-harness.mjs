@@ -1,0 +1,101 @@
+import {mkdirSync, readdirSync, readFileSync, writeFileSync, existsSync, unlinkSync, statSync} from 'node:fs';
+import {createHash} from 'node:crypto';
+import {spawn, spawnSync} from 'node:child_process';
+import {sourceObjectPath} from '../../../tools/build/source-object.mjs';
+import {printRuntimeInputs, headerInputs} from '../../../tools/build/runtime-inputs.mjs';
+import {resolve, basename} from 'node:path';
+import {harnessPort} from './harness-paths.mjs';
+import {checkProcess, checkWasm} from '../../../ports/th13/portable/build-output.mjs';
+
+const workspace = harnessPort();
+const root = resolve(workspace, 'web');
+const out = resolve(process.env.TH13_HARNESS_OUT ?? resolve(root, 'artifacts', 'wasi'));
+const output = resolve(out, 'th13-harness.wasm');
+const manifest = resolve(out, 'build.json');
+const gameSources = readdirSync(resolve(root, 'cpp/game')).filter(n => n.endsWith('.cpp')).map(n => resolve(root, 'cpp/game/' + n));
+const main = resolve(import.meta.dirname, 'harness.cpp');
+const sharedInclude = resolve(workspace, '../../common/include');
+const sources = [...gameSources, main];
+
+const compileFlags = [
+  '--target=wasm32-wasip1', '-O2', '-std=c++17', '-Wall', '-Wextra',
+  '-fno-exceptions', '-fno-rtti',
+  '-ffp-contract=off', '-DTH13_WASI_HARNESS=1', '-DTH13_DRAW_CAPTURE=1',
+  '-I' + resolve(root, 'cpp'), '-I' + sharedInclude,
+];
+if (basename(workspace) === 'th13-mp') compileFlags.push('-DTH13_MULTIPLAYER=1');
+const linkFlags = [
+  '--target=wasm32-wasip1', '-O2',
+  '-Wl,-z,stack-size=1048576',
+];
+const headers = [...headerInputs(resolve(root, 'cpp/game'), resolve(workspace, 'portable/sdl'), sharedInclude),
+  resolve(import.meta.dirname, 'state_digest.hpp')];
+await printRuntimeInputs({workspace, root, sources, headers, flags: [...compileFlags, ...linkFlags]});
+
+mkdirSync(out, {recursive: true});
+for (const path of [output, manifest]) if (existsSync(path)) unlinkSync(path);
+const wasi = process.env.WASI_SDK_PATH;
+if (!wasi) throw Error('Set WASI_SDK_PATH to a wasi-sdk installation.');
+const clang = resolve(wasi, 'bin', process.platform === 'win32' ? 'clang++.exe' : 'clang++');
+const version = spawnSync(clang, ['--version'], {encoding: 'utf8'});
+checkProcess(version);
+const toolchain = {path: clang, version: version.stdout.trim(), sha256: createHash('sha256').update(readFileSync(clang)).digest('hex')};
+const sha = data => createHash('sha256').update(data).digest('hex');
+const selfFiles = [import.meta.filename, resolve(import.meta.dirname, 'harness-paths.mjs'),
+  resolve(import.meta.dirname, '../../../ports/th13/portable/build-output.mjs')];
+const sourceFiles = [...new Set([...sources, ...headers, ...selfFiles])].sort();
+const inventory = Object.fromEntries(sourceFiles.map(path => [path, sha(readFileSync(path))]));
+const prefix = JSON.stringify([compileFlags, toolchain,
+  Object.fromEntries(headers.map(p => [p, inventory[p]])),
+  Object.fromEntries(selfFiles.map(p => [p, inventory[p]]))]);
+
+const objects = resolve(out, 'objects');
+mkdirSync(objects, {recursive: true});
+const runOne = args => new Promise((done, reject) => {
+  const p = spawn(clang, args, {stdio: ['ignore', 'pipe', 'pipe']});
+  let log = '';
+  p.stdout.on('data', x => { log += x; });
+  p.stderr.on('data', x => { log += x; process.stderr.write(x); });
+  p.on('error', reject);
+  p.on('close', (code, signal) => code !== 0 || signal ? reject(Error('clang++ failed ' + (signal || code) + '\n' + log)) : done());
+});
+async function compile(source) {
+  const object = sourceObjectPath(objects, workspace, source);
+  const key = createHash('sha256').update(prefix).update(readFileSync(source)).digest('hex');
+  if (existsSync(object) && statSync(object).size > 0 && existsSync(object + '.key') && readFileSync(object + '.key', 'utf8') === key)
+    return {object, key, reused: true};
+  for (const path of [object, object + '.key']) if (existsSync(path)) unlinkSync(path);
+  await runOne([...compileFlags, '-c', source, '-o', object]);
+  if (!existsSync(object) || statSync(object).size === 0) throw Error('Missing fresh object: ' + object);
+  writeFileSync(object + '.key', key);
+  return {object, key, reused: false};
+}
+
+console.log('build th13 wasi harness (incremental)');
+const buildJobs = Math.max(1, Math.min(32, Number.parseInt(process.env.TH_BUILD_JOBS || '16', 10) || 16));
+const results = new Array(sources.length);
+let next = 0, done = 0, reused = 0;
+await Promise.all(Array.from({length: buildJobs}, async () => {
+  while (next < sources.length) {
+    const i = next++;
+    results[i] = await compile(sources[i]);
+    if (results[i].reused) reused++;
+    if (++done % 20 === 0) console.log(done + '/' + sources.length + ' translation units');
+  }
+}));
+console.log('objects reused ' + reused + '/' + sources.length);
+
+try {
+  await runOne([...linkFlags, ...results.map(r => r.object), '-o', output]);
+  const bytes = readFileSync(output);
+  checkWasm(bytes);
+  for (const path of sourceFiles) if (sha(readFileSync(path)) !== inventory[path]) throw Error('Build input changed: ' + path);
+  writeFileSync(manifest, JSON.stringify({schema: 'th13/harness-build/v1', builtAt: new Date().toISOString(),
+    output, sources: inventory, compileFlags, linkFlags, toolchain,
+    cache: {objectsReused: reused, objectsTotal: sources.length},
+    binary: {sha256: sha(bytes), bytes: bytes.length}}, null, 2) + '\n');
+  console.log(JSON.stringify({output, manifest, reused}, null, 2));
+} catch (error) {
+  for (const path of [output, manifest]) if (existsSync(path)) unlinkSync(path);
+  throw error;
+}

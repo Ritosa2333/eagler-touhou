@@ -1,8 +1,7 @@
-import {archivePath} from '../target.mjs';
-import {load} from '../target.mjs';
+import {archivePath,output} from '../target.mjs';
 import test from 'node:test';import assert from 'node:assert/strict';import {readFileSync,writeFileSync,mkdirSync} from 'node:fs';import {resolve} from 'node:path';import {gzipSync,gunzipSync} from 'node:zlib';
 import {core,oracle,memory,root,report,sha,target} from './helpers.mjs';import {worldOracle} from './world-oracle.mjs';
-const captureTools=process.env.TH11_VERIFIER_CAPTURE?await load('../tools/replay-verifier/observation.mjs'):null;
+const captureTools=process.env.TH11_VERIFIER_CAPTURE?await import('../../../replay/th11/observation.mjs'):null;
 
 // Opt-in: original x86 world emulation takes much longer than component tests.
 // No game callbacks, damage, enemies or collision are skipped on either side.
@@ -16,13 +15,13 @@ test('TH11 whole-world original demos retain native economy, movement and RNG', 
   const b=Buffer.from(memory(c,c.replay_data(r),c.replay_size(r))),selected=Number(process.env.TH11_WORLD_STAGE||b.readUInt16LE(112)),record=c.replay_stage(r,selected),offset=new DataView(c.memory.buffer).getUint32(record+4,true),options={stage:selected,character:b.readUInt32LE(92),subtype:b.readUInt32LE(96),difficulty:b.readUInt32LE(100),demo};
   // Stop before the terminal marker; replay shutdown is a separate menu gate.
   const frames=Math.min(campaign?110000:b.readUInt32LE(offset+4)-(captureTools?0:1),Number(process.env.TH11_WORLD_LIMIT||Infinity));let checks=0,activeTicks=0,firstInactiveFrame=null,finalState;
-  const capture=captureTools?.captures(process.env.TH11_VERIFIER_CAPTURE,process.env.TH11_VERIFIER_CASE||`demo${demo}`,captureTools.identity(root,raw),{replaySha256:sha(raw),coreSha256:sha(readFileSync(resolve(root,'artifacts/cpp/game-core-test.wasm'))),stageDrawClocks:drawClocks});
+  const capture=captureTools?.captures(process.env.TH11_VERIFIER_CAPTURE,process.env.TH11_VERIFIER_CASE||`demo${demo}`,captureTools.identity(root,raw),{replaySha256:sha(raw),coreSha256:sha(readFileSync(resolve(output,'game-core-test.wasm'))),stageDrawClocks:drawClocks});
   try{
    // Optional acceleration for the fixed original replay corpus: omit only
    // Unicorn's per-instruction budget hook, retaining every gameplay call and
    // every state comparison. NativeMachine still checks each return address.
    if(!countInstructions){const run=m.cpu.emu_start.bind(m.cpu);m.cpu.emu_start=(a,b,t)=>run(a,b,t,0);}
-   const identity={coreSha256:sha(readFileSync(process.env.TH11_CORE_TEST_FILE?resolve(process.env.TH11_CORE_TEST_FILE):resolve(root,'artifacts/cpp/game-core-test.wasm'))),replaySha256:sha(raw),targetSha256:target.sha256};
+   const identity={coreSha256:sha(readFileSync(process.env.TH11_CORE_TEST_FILE?resolve(process.env.TH11_CORE_TEST_FILE):resolve(output,'game-core-test.wasm'))),replaySha256:sha(raw),targetSha256:target.sha256};
    if(drawClocks)identity.stageDrawClocks=1;
    const w=worldOracle(m,{...options,replayData:external?raw:null,campaign});assert.equal(w.construct(),0);let currentFrame=0;
    const diagnose=process.env.TH11_WORLD_DIAGNOSE==='1';

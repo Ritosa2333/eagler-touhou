@@ -115,9 +115,6 @@ struct AsciiManager
     static u32 OnDrawPopups(AsciiManager *arg);
 
     static void AddFormatText(AsciiManager *manager, ZunVec3 *pos, const char *fmt, ...);
-#if defined(TH_DEV_TOOLS) && defined(TH_ENABLE_THCRAP)
-    static bool DebugLocalizedFormatSelfTest();
-#endif
     void AddString(ZunVec3 *pos, const char *text);
     void CreatePopup1(ZunVec3 *pos, i32 value, u32 color);
     void CreatePopup2(ZunVec3 *pos, i32 value, u32 color);

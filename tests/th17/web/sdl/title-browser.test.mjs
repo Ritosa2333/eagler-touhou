@@ -1,6 +1,6 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import {createServer} from 'node:http';
+import {fixtureServer} from './application-fixture.mjs';
 import {readFile,mkdir,writeFile} from 'node:fs/promises';
 import {resolve} from 'node:path';
 import {launchBrowser} from '../../../../tools/browser/launch.mjs';
@@ -8,16 +8,14 @@ import {root,report,sha} from '../cpp/helpers.mjs';
 
 test('TH17 original title assets compose through the shared SDL3/WebGL2 renderer at both scales',async()=>{
  const assets=['ascii.anm','title.anm','title_v.anm'];
- const files=new Map([['/module.mjs',resolve(root,'artifacts/sdl-title/th17-title.mjs')],['/th17-title.wasm',resolve(root,'artifacts/sdl-title/th17-title.wasm')],...assets.map(n=>['/assets/'+n,resolve(root,'reference/assets',n)])]);
- const html='<!doctype html><meta charset="utf-8"><title>TH17 development title fixture</title><style>body{margin:0;background:#222}canvas{display:block}</style><canvas id="canvas" width="640" height="480"></canvas><script type="module">import create from "/module.mjs";window.fixture=await create({canvas:document.querySelector("canvas")});</script>';
- const server=createServer(async(req,res)=>{try{const path=new URL(req.url,'http://localhost').pathname;res.setHeader('Cross-Origin-Opener-Policy','same-origin');res.setHeader('Cross-Origin-Embedder-Policy','require-corp');if(path==='/'){res.setHeader('Content-Type','text/html');res.end(html);return;}const file=files.get(path);if(!file){res.writeHead(404).end();return;}res.setHeader('Content-Type',path.endsWith('.mjs')?'text/javascript':path.endsWith('.wasm')?'application/wasm':'application/octet-stream');res.end(await readFile(file));}catch(e){res.writeHead(500).end(String(e));}});
- await new Promise(r=>server.listen(0,'127.0.0.1',r));let browser;const observations=[],errors=[];
+ const files=new Map(assets.map(n=>['/assets/'+n,resolve(root,'reference/assets',n)]));
+ const server=await fixtureServer('title',files);let browser;const observations=[],errors=[];
  await mkdir(resolve(root,'artifacts/browser'),{recursive:true});
  try{
   browser=await launchBrowser();
   for(const scale of [1,2]){
    const context=await browser.newContext({viewport:{width:1280,height:960},hasTouch:scale===2,deviceScaleFactor:scale===2?2:1}),page=await context.newPage();page.on('pageerror',e=>errors.push(String(e)));
-   await page.goto('http://127.0.0.1:'+server.address().port+'/');await page.waitForFunction(()=>window.fixture,{timeout:90000});
+   await page.goto(server.url);await page.waitForFunction(()=>window.fixture,{timeout:90000});
    await page.evaluate(async({assets,scale})=>{
     const c=window.fixture;c.FS.mkdir('/assets');for(const name of assets){const r=await fetch('/assets/'+name);if(!r.ok)throw Error('Missing '+name);c.FS.writeFile('/assets/'+name,new Uint8Array(await r.arrayBuffer()));}
     const decode=p=>new TextDecoder().decode(c.HEAPU8.subarray(p,c.HEAPU8.indexOf(0,p)));
@@ -45,5 +43,5 @@ test('TH17 original title assets compose through the shared SDL3/WebGL2 renderer
   }
   assert.deepEqual(errors,[]);report('sdl-title',{passed:true,completeGame:false,wasmSha256:sha(await readFile(resolve(root,'artifacts/sdl-title/th17-title.wasm'))),observations,scope:'Actual SDL3/WebGL2 composition of verified TH17 main, difficulty, character, animal and practice menus, cancel chains and unlocked Extra at 640x480 and 1280x960. Shared renderer is compiled unchanged with semantic game graphics interfaces. Desktop Chromium software GPU and emulated touch/DPR only; audio, game destinations, complete gameplay, native final-frame pixel parity and physical mobile hardware remain outside this development fixture.'});
   await writeFile(resolve(root,'artifacts/browser/title-observed.json'),JSON.stringify({observations,errors},null,2)+'\n');
- }finally{await browser?.close();await new Promise(r=>server.close(r));}
+ }finally{await browser?.close();await server.close();}
 });

@@ -1,4 +1,4 @@
-import test from 'node:test';import assert from 'node:assert/strict';import {core,oracle,memory,report,enableNativeMath} from './helpers.mjs';import {bits} from './ecl-fixtures.mjs';
+import test from 'node:test';import assert from 'node:assert/strict';import {core,oracle,memory,report,enableNativeMath} from './helpers.mjs';import {bits} from '../../../gameplay/ecl-fixtures.mjs';
 test('TH15 aimed, ring, random and sine-weighted bullet formations match original',async()=>{
  const c=await core(),m=await oracle(),fixture=c.enemy_variables_create(),out=c.bullet_initial_create(),p=c.allocate(896),native=m.allocate(0x1500),manager=m.allocate(0x141f0dc),shooter=m.allocate(896),player=m.allocate(0x620);enableNativeMath(m);m.u32(0x4e9a6c,manager);m.u32(0x4e9bb8,player);
  // The original formation and transform dispatcher execute normally. Only

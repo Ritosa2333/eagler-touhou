@@ -1,4 +1,4 @@
-import assert from 'node:assert/strict';import {memory,string} from './helpers.mjs';import {ins} from './ecl-fixtures.mjs';
+import assert from 'node:assert/strict';import {memory,string} from './helpers.mjs';import {ins} from '../../../gameplay/ecl-fixtures.mjs';
 export function laserCommandDriver(c,m){
  const fixture=c.enemy_variables_create(),ctx=c.ecl_context_create(),owner=m.allocate(0x5780),entity=owner+0x120c,native=m.allocate(0x11e8),program=m.allocate(0x90),table=m.allocate(8),source=m.allocate(256),code=c.allocate(256),rate=m.allocate(4),wrapper=m.allocate(32);
  c.enemy_context(fixture,ctx);m.u32(0x52ae30,1);m.u32(owner,0x4a1680);m.u32(entity+0x44d8,owner);m.u32(owner+12,native);m.u32(native+0x1018,owner);m.u32(owner+0x11f8,program);m.u32(program+0x8c,table);m.u32(table+4,source);m.view(native+0x1020,1)[0]=255;const bytes=Buffer.from([0xf3,0x0f,0x10,0x0d,0,0,0,0,0xe8,0,0,0,0,0xc3]);bytes.writeUInt32LE(rate,4);bytes.writeInt32LE(0x478a70-wrapper-13,9);m.write(wrapper,bytes);m.f32(rate,1);

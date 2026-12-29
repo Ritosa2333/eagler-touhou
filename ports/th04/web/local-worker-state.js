@@ -29,13 +29,5 @@ export function createLocalWorkerState(emulator,patch){
   writeNativeTouch(h,mailbox,patch,value.touch||[],!!value.blocked);
  }
  function clear(){input({bits:0,focus:0,blocked:true});}
- function hit(){const s=read();if(!s||s.p2Inv||s.p2Miss)throw Error('请等 P2 无敌 / 复活动画结束后再测试');
-  const h=emulator.module.HEAPU8,v=new DataView(h.buffer),d=mailbox-patch.mailbox_cs_offset+(patch.data_segment-patch.code_segment)*16;
-  if(v.getInt16(d+0x464e,true)/16!==s.p1[0])throw Error('内存布局校验失败');let slot=-1;
-  for(let i=0;i<440;i++){const at=d+0x5a22+i*26;if(!h[at]){slot=at;break;}}if(slot<0)throw Error('没有空闲敌弹位置');
-  h.fill(0,slot,slot+26);h[slot]=1;h[slot+1]=2;
-  for(const [off,n]of [[2,s.p2[0]],[4,s.p2[1]],[6,s.p2[0]],[8,s.p2[1]]])v.setInt16(slot+off,n*16,true);
-  h[slot+0x12]=2;h[slot+0x13]=2;
- }
- return {read,input,clear,hit};
+ return {read,input,clear};
 }

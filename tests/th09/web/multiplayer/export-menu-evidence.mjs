@@ -1,5 +1,6 @@
 // Keep portable evidence with immutable source, binary, fixture and report
 // identities. Historical failed/invalid runs are retained, never blessed anew.
+import {evidenceOutput} from './evidence-paths.mjs';
 import assert from 'node:assert/strict';
 import {readFileSync,writeFileSync} from 'node:fs';
 import {createHash} from 'node:crypto';
@@ -85,5 +86,5 @@ const evidence={schema:'th09/menu-smoothness-evidence/1',baseCommit:'ef772e0',
  retainedInvalidRun:{label:'endurance-menu-candidate-1',sha256:hashFile(failedPath),error:failure.error,partialFrontiers:failure.partial.map(p=>p.stats),
   reason:'Invalid same-speculative-frame endpoint assertion. All 60 confirmed checks agree with peers and baseline. Replaced by fully-published endpoint plus complete confirmed-trace gates; this failed run is not counted in the passing A/B/B/A.'},
  runtime:{directory:'web/build-eagler-multiplayer',version:read(resolve(root,'build-eagler-multiplayer/version.json')),files}};
-const destination=resolve(repo,'docs/multiplayer/rollback-menu-evidence.json');
+const destination=evidenceOutput('rollback-menu-evidence.json');
 writeFileSync(destination,JSON.stringify(evidence,null,2)+'\n');console.log(JSON.stringify({passed:true,destination,diagnostic:diagnostic.sha256,release:release.sha256,pairedRuns:abba.length}));

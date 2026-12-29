@@ -21,6 +21,19 @@ test('an ordinary fix schedules its independently maintained MP source', () => {
   assert(affected.includes(mp));
   assert(!affected.includes(workspace.repositories.th20));
 });
+test('game tests select their source owners across both modes and test layouts', () => {
+  for (const [file, ...owners] of [
+    ['tests/netplay/th02/native-coop-peers.test.mjs', 'ports/th02'],
+    ['tests/th09/web/cpp/motion-extrapolation.cpp', 'ports/th09'],
+    ['tests/th17/replay-layout.cpp', 'ports/th17', 'ports/th17-mp'],
+    ['tests/th17/native.cmake', 'ports/th17', 'ports/th17-mp'],
+    ['tests/netplay/th128/delivery/native-overlay.test.mjs', 'ports/th128', 'ports/th128-mp'],
+    ['tests/runtime/game-window.mjs'],
+  ]) {
+    assert.deepEqual(affectedComponents([file], workspace, builds), ['launcher', ...owners], file);
+    assert.equal(frontendAffected([file]), false, file);
+  }
+});
 test('shared common changes schedule every declared Runtime consumer', () => {
   const affected = affectedComponents(['common/include/eagler/netplay/NetplayCore.hpp'], workspace, builds);
   for (const path of Object.values(workspace.repositories).filter(path => path.startsWith('ports/')))

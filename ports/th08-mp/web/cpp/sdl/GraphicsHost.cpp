@@ -19,9 +19,6 @@ touhou::sdl::Surface resolve(void*,u32 h){if(h==0xffffffff)return {h,640,480,tou
 template<class T=u32>T* ptr(u32 p){return reinterpret_cast<T*>(uintptr_t(p));}
 }
 bool sdl_attach(BrowserRuntime* r){runtime=r;known.clear();capture_checked=capture_exact=capture_testing=false;capture_mismatches=0;gpu=std::make_unique<touhou::sdl::Renderer>(8,resolve,nullptr);gpu->allowWorldInstancing=true;return gpu->initialize();}
-#ifdef TH_MULTIPLAYER_FIXTURES
-bool fixture_world_instancing(bool enabled){if(!gpu)return false;gpu->flush();gpu->allowWorldInstancing=enabled;return gpu->allowWorldInstancing;}
-#endif
 void sdl_detach(){gpu.reset();runtime=nullptr;known.clear();}
 #ifdef TH_ENABLE_MULTIPLAYER_GAMEPLAY
 bool sdl_rebind(BrowserRuntime* next){

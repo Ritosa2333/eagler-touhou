@@ -19,7 +19,6 @@ struct KeyHash {
 };
 std::unordered_map<Key,Entry,KeyHash> samples;
 std::uint64_t current_tick=1;
-std::uint32_t stats[8]{},watch[10]{},watch_id=0;
 Key key(const AnmVm& vm) noexcept {
     // Pooled VMs keep a stable address; embedded copies share the authored id.
     // Prefer the id so attached visuals drawn from a stack copy still find the
@@ -115,15 +114,12 @@ bool present_position(const AnmVm& current,Vec3& out) noexcept {
 }
 bool present(AnmVm& destination,const AnmVm& current) noexcept {
     if(!high_refresh::interpolating())return false;
-    ++stats[6];
-    const bool watched=watch_id&&(current.id==watch_id||current.reserved_420[0]==watch_id);
-    if(watched)++watch[0];
     const auto found=samples.find(key(current));
-    if(found==samples.end()){++stats[1];if(watched)++watch[1];return false;}
+    if(found==samples.end())return false;
     const auto& entry=found->second;
     if(entry.spawn_tick==std::uint32_t(current_tick))return false;
     // A sample older than this tick has no prev/current pair to blend.
-    if(entry.tick!=current_tick){++stats[2];if(watched)++watch[2];return false;}
+    if(entry.tick!=current_tick)return false;
     const auto& before=entry.sample;
     // Lifecycle boundaries snap instead of blending a stale incarnation.
     if(before.id!=current.id||before.file!=current.resource||before.script!=current.script_index)return false;
@@ -134,7 +130,6 @@ bool present(AnmVm& destination,const AnmVm& current) noexcept {
     const u32 continuous=before.continuous|continuous_fields(current);
     bool applied=false;
     const bool position_near=near(before.position,current.position),script_near=near(before.script_position,current.script_position),child_near=near(before.child_position,current.child_position);
-    if(watched)++watch[6];
     if(position_near&&script_near&&child_near){
         if(position_near){destination.position=mix(before.position,current.position);applied=true;}
         if(script_near){destination.script_position=mix(before.script_position,current.script_position);applied=true;}
@@ -149,7 +144,6 @@ bool present(AnmVm& destination,const AnmVm& current) noexcept {
         const Vec3 before_total=total(before.position,before.script_position,before.child_position);
         const Vec3 current_total=total(current.position,current.script_position,current.child_position);
         if(near(before_total,current_total)){
-            if(watched)++watch[7];
             const Vec3 mixed=mix(before_total,current_total);
             destination.position={float(double(mixed.x)-current.script_position.x-current.child_position.x),float(double(mixed.y)-current.script_position.y-current.child_position.y),float(double(mixed.z)-current.script_position.z-current.child_position.z)};
             applied=true;
@@ -187,12 +181,6 @@ bool present(AnmVm& destination,const AnmVm& current) noexcept {
             destination.uv_offset={nx,ny};applied=true;
         }
     }
-    if(applied){++stats[0];if(watched)++watch[8];}else ++stats[7];
     return applied;
 }
 }
-#ifdef TH_PRESENTATION_AUDIT
-extern "C" __attribute__((export_name("presentation_stats"))) const std::uint32_t* presentation_stats(){return th11::presentation::stats;}
-extern "C" __attribute__((export_name("presentation_watch"))) void presentation_watch(std::uint32_t id){th11::presentation::watch_id=id;for(auto& value:th11::presentation::watch)value=0;}
-extern "C" __attribute__((export_name("presentation_watch_stats"))) const std::uint32_t* presentation_watch_stats(){return th11::presentation::watch;}
-#endif

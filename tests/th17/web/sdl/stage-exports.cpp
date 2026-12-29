@@ -17,8 +17,8 @@ struct StageDeviceFixture final:StageGameplayServices,StageDrawServices {
     Files files;GameRun run;GameRecords records;SpellRecords spells;GameInput controls;Replay replay;
     sdl::FontDevice fonts{graphics};sdl::AudioDevice audio_device;std::array<bool,18> unlocked{};
 #if !TH17_MULTIPLAYER
-    TrophyCatalog trophy_catalog;
-    sdl::TrophyNotice trophy_notice{graphics,fonts,audio_device,trophy_catalog,files};
+    TrophyCatalog trophies;
+    sdl::TrophyNotice notice{graphics,fonts,audio_device,trophies,files};
 #endif
     std::unique_ptr<StageAssets> assets;std::unique_ptr<StageGameplay> scene;std::unique_ptr<sdl::SceneDisplay> display;
     std::string error;u32 frames=0;bool playback=false;std::array<i32,12> projected{};
@@ -27,10 +27,6 @@ struct StageDeviceFixture final:StageGameplayServices,StageDrawServices {
     bool initialize(i32 stage,i32 character,i32 animal,i32 difficulty,u32 scale,const char* replay_file){
         graphics.render_scale=scale==2?2:1;if(!graphics.initialize()||!fonts.initialize()||!audio_device.initialize(files,false))return fail(graphics.error.empty()?fonts.error.empty()?audio_device.error:fonts.error:graphics.error);graphics.backend.defer=true;
         environment.screen_offsets={320,16,320,16};run.stage=run.initial_stage=stage;run.character=character;run.animal=animal;run.difficulty=difficulty;run.screen=7;
-#if !TH17_MULTIPLAYER
-        std::vector<u8> trophies;
-        if(!files.read("trophy.txt",trophies)||!trophy_catalog.open(trophies.data(),trophies.size(),&visual))return fail(trophy_catalog.error);
-#endif
         ReplayStageState entry;
         if(replay_file&&*replay_file){std::vector<u8> bytes;if(!files.read(replay_file,bytes)||!replay.open(bytes.data(),bytes.size())||!replay.select(stage)||!replay.initial_state(stage,entry))return fail(replay.error());playback=true;run.scoring.mode_flags=2;entry.seed_random(environment.game_rng,visual);}
         assets=std::make_unique<StageAssets>(files,animations);if(!assets->load(stage,character,animal))return fail(assets->error);
@@ -40,7 +36,7 @@ struct StageDeviceFixture final:StageGameplayServices,StageDrawServices {
         StageCamera camera;camera.fov=.6f;camera.direction={0,0,1};if(!scene->prepare(camera,playback?&entry:nullptr))return fail(scene->error);
         display=std::make_unique<sdl::SceneDisplay>(*scene,animations,environment,graphics,renderer
 #if !TH17_MULTIPLAYER
-            ,trophy_notice
+            ,notice
 #endif
         );
         return display->initialize(run,records,spells,*this,assets->text,assets->ascii)||fail(display->error);

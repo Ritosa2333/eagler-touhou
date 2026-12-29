@@ -9,7 +9,7 @@
 #include <cstdio>
 #include <cstdlib>
 #include <cstring>
-#include <new>
+#include "native/allocation-probe.hpp"
 #include <unordered_map>
 using namespace th12;
 namespace {
@@ -18,7 +18,6 @@ constexpr auto refreshPointers = refreshProjectilePointers;
 #else
 constexpr auto refreshPointers = refreshHostilePointers;
 #endif
-bool counting=false;size_t allocations=0;
 uint64_t digest=1469598103934665603ull;
 void require(bool value,const char* message){if(!value){std::fprintf(stderr,"FAIL: %s\n",message);std::exit(1);}}
 void hash(uint32_t value){for(int i=0;i<4;++i){digest^=uint8_t(value>>(i*8));digest*=1099511628211ull;}}
@@ -104,21 +103,15 @@ void verifyWorld(){
 }
 #endif
 }
-void* operator new(size_t size){if(counting)++allocations;if(void* p=std::malloc(size?size:1))return p;throw std::bad_alloc();}
-void* operator new[](size_t size){return ::operator new(size);}
-void operator delete(void* p) noexcept{std::free(p);}
-void operator delete[](void* p) noexcept{std::free(p);}
-void operator delete(void* p,size_t) noexcept{std::free(p);}
-void operator delete[](void* p,size_t) noexcept{std::free(p);}
 int main(int argc,char** argv){
   const bool reference=argc>1&&!std::strcmp(argv[1],"--reference");verify();
 #ifdef TH12_MULTIPLAYER
   verifyWorld();bullets.clear();resetHostilePool();
 #endif
   for(unsigned i=0;i<1000;++i)append(i+1,int(i));refreshPointers();
-  allocations=0;counting=true;const auto begin=std::chrono::steady_clock::now();
+  allocation_probe::begin();const auto begin=std::chrono::steady_clock::now();
   for(unsigned n=0;n<1000;++n)refreshPointers();
-  const double elapsed=std::chrono::duration<double,std::milli>(std::chrono::steady_clock::now()-begin).count();counting=false;
+  const double elapsed=std::chrono::duration<double,std::milli>(std::chrono::steady_clock::now()-begin).count();const auto allocations = allocation_probe::end();
   if(!reference)require(!allocations,"steady hostile index rebuild has no allocations");
   std::printf("{\"refreshes\":1000,\"bullets\":1000,\"allocations\":%zu,\"elapsedMs\":%.3f,\"outputHash\":\"%016llx\"}\n",allocations,elapsed,(unsigned long long)digest);
 }

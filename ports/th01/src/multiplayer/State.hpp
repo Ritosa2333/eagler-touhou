@@ -4,7 +4,7 @@
 namespace th01 {
 struct Rules {
     unsigned players = 2, host = 0;
-    bool compensation = false, restartVote = false, qa = false;
+    bool compensation = false, restartVote = false;
 };
 
 // Everything here belongs to the simulation clock. Rendering and delivery
@@ -64,7 +64,6 @@ struct RoomState {
             game.Continue();
             handled=true;
         }
-        if (rules.qa && !menu) game.Debug(edge,rules.players);
         if (!handled) game.Step(PlayButtons(input[0]),PlayButtons(input[1]),PlayButtons(input[2]));
         if (!menu && phase==2 && game.Get(0)==2) ++resultFrames;
         return vote;

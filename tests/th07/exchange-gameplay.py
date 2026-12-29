@@ -39,18 +39,19 @@ def stage(destination, candidate):
     port = destination / 'ports/th07'
     port.mkdir(parents=True)
     shutil.copyfile(PORT / 'CMakeLists.txt', port / 'CMakeLists.txt')
-    for name in ('src', 'audit/source-contracts', 'resources'):
+    for name in ('src', 'portable', 'resources', 'vendored/SDL/include'):
         shutil.copytree(PORT / name, port / name)
     for name, data in candidate.items():
         (port / 'src' / name).write_bytes(data)
     # Resolve the existing tests against the staged sources. Their __file__
     # paths determine the game root, so they must not be symlinks.
-    for name in ('tests/runtime/callback', 'tests/th07'):
+    for name in ('tests/runtime/callback', 'tests/th07', 'tests/replay', 'tests/practice'):
         shutil.copytree(ROOT / name, destination / name,
                         ignore=shutil.ignore_patterns('__pycache__'))
-    for name in ('cooperative-rules.py', 'cooperative-life-cases.hpp'):
-        rules = Path('tests/runtime') / name
-        shutil.copyfile(ROOT / rules, destination / rules)
+    for file in ('tests/runtime/cooperative-life-cases.hpp', 'tests/input/callback-touch-native.cpp',
+                 'tests/input/callback-touch.cpp'):
+        (destination / file).parent.mkdir(parents=True, exist_ok=True)
+        shutil.copyfile(ROOT / file, destination / file)
     (destination / 'common').symlink_to(ROOT / 'common', target_is_directory=True)
     subprocess.run([sys.executable, destination / 'tests/runtime/callback/run-core.py', 'th07'],
                    cwd=port, check=True)

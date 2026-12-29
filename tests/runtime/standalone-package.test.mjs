@@ -21,23 +21,24 @@ for (const game of ['th08', 'th10']) {
     const env = {...process.env, [game.toUpperCase() + '_OUTPUT']: directory, EAGLER_FONT_ROOT: directory,
       EAGLER_RUNTIME_OUTPUT: output, EAGLER_COMMON_ROOT: resolve(port, '../../common')};
     for (const name of ['blend.bin', 'codepages.bin', 'cp932.bin', loader]) writeFileSync(resolve(directory, name), 'sample');
-    function pack(names) {
+    function pack(names, extraSources = {}) {
       const bytes = wasmFixture(names);
       writeFileSync(resolve(directory, wasm), bytes);
       writeFileSync(resolve(directory, 'build.json'), JSON.stringify({
         game, profile: 'sdl3', diagnostic: false, builtAt: '2026-12-01T00:00:00Z',
-        sourceFiles: {[source]: sha(readFileSync(resolve(port, source)))},
+        sourceFiles: {[source]: sha(readFileSync(resolve(port, source))), ...extraSources},
         exports: names.map(name => ({name, kind: 'function'})),
         sha256: sha(bytes), loaderSha256: sha('sample'),
       }));
       return spawnSync(process.execPath, ['portable/package-eagler.mjs'], {cwd: port, env, encoding: 'utf8'});
     }
     const normal = programFunctions(game, 'normal');
-    for (const [names, reason] of [
+    for (const [names, reason, extraSources] of [
+      [normal, /wrong fixture sources/, {['../../tests/' + game + '/multiplayer/FixtureExports.cpp']: sha('fixture')}],
       [programFunctions(game, 'multiplayer'), /Unexpected multiplayer exports/],
       [[...normal, 'audit_enable'], /diagnostic export/],
     ]) {
-      const result = pack(names);
+      const result = pack(names, extraSources);
       assert.notEqual(result.status, 0);
       assert.match(result.stderr, reason);
       assert.equal(existsSync(output), false);

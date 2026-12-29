@@ -70,7 +70,7 @@ void GameManager::reset_for_stage(AnmManager& manager, GameGlobals& globals) {
             // 生成失败时置装载失败位；上层会在 failure 中看到 enemies.error
             flags |= kLoadFailed;
         }
-        // enemy_count 由敌人更新链同步；harness 桩可覆盖，避免此处抢写
+        // enemy_count 由敌人更新链同步
     }
     if (gui_live) gui.init_hud(manager.file(AnmManager::kAsciiSlot));   // 0x426d70
     chains_suspended = false;  // 各管理器链 |= 2

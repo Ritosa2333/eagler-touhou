@@ -1,4 +1,5 @@
-#include "test_paths.hpp"
+#include "audio/offline.hpp"
+#include "harness/test_paths.hpp"
 #include "harness/test_framework.hpp"
 
 #include "game/GameInput.hpp"
@@ -40,7 +41,7 @@ bool init_effects(Audio& audio) {
         std::printf("  失败 boot: TH13_NATIVE_ASSET_ROOT 未注入\n");
         return false;
     }
-    return audio.initialize_effects_for_test(asset_root());
+    return th13test::load_effects(audio, asset_root());
 }
 
 bool init_full(App& app, const char* save_name) {
@@ -49,9 +50,9 @@ bool init_full(App& app, const char* save_name) {
         std::printf("  失败 boot: TH13_NATIVE_ASSET_ROOT 未注入\n");
         return false;
     }
-    if (!app.audio_device.initialize_for_test(
+    if (!th13test::load_music(app.audio_device,
             asset_root(), std::string(repo_root()) + "/games/th13/thbgmogg.dat")) {
-        std::printf("  失败 boot: audio initialize_for_test: %s\n", app.audio_device.error.c_str());
+        std::printf("  失败 boot: audio load_music: %s\n", app.audio_device.error.c_str());
         return false;
     }
     if (!app.initialize(false)) {
@@ -296,7 +297,7 @@ TEST(audio_pan_boundary_live_run_charge_pan_capture_not_commit) {
 TEST(audio_pan_boundary_natural_queue_statistics_pinned) {
     Audio audio;
     CHECK(*asset_root() != 0);
-    CHECK(audio.initialize_for_test(asset_root(),
+    CHECK(th13test::load_music(audio, asset_root(),
                                     std::string(repo_root()) + "/games/th13/thbgmogg.dat"));
     TapLog log;
     log.attach(audio);
@@ -363,7 +364,7 @@ TEST(audio_pan_boundary_natural_queue_statistics_pinned) {
     CHECK(audio.error.empty());
     {
         Audio bad;
-        CHECK(bad.initialize_for_test(asset_root(),
+        CHECK(th13test::load_music(bad, asset_root(),
                                       std::string(repo_root()) + "/games/th13/thbgmogg.dat"));
         TapLog bad_log;
         bad_log.attach(bad);

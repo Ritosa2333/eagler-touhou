@@ -1,15 +1,16 @@
+import {replayRoot} from '../target.mjs';
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import {readFileSync,writeFileSync,mkdirSync} from 'node:fs';
 import {resolve} from 'node:path';
 import {core,memory,root,report,sha} from '../cpp/helpers.mjs';
 import {launchBrowser} from '../../../../tools/browser/launch.mjs';
-import {applicationServer,applicationPage} from './application-fixture.mjs';
+import {applicationWasm,applicationServer,applicationPage} from './application-fixture.mjs';
 
 test('Live recorded gameplay survives export and fresh per-stage playback',{timeout:7200000},async()=>{
- const path=process.env.TH17_ROUNDTRIP_SOURCE??resolve(root,'../[th17] 东方鬼形兽（汉化版+日文版）/th17_01.rpy'),bytes=readFileSync(path),c=await core(),r=c.replay_create(),p=c.allocate(bytes.length),entry=c.allocate(0x158),streams={};
+ const path=process.env.TH17_ROUNDTRIP_SOURCE??resolve(replayRoot,'th17_01.rpy'),bytes=readFileSync(path),c=await core(),r=c.replay_create(),p=c.allocate(bytes.length),entry=c.allocate(0x158),streams={};
  try{memory(c,p,bytes.length).set(bytes);assert.equal(c.replay_open(r,p,bytes.length),1);for(let stage=1;stage<=6;stage++)if(c.replay_initial_state(r,stage,entry)){const d=new DataView(c.memory.buffer),n=d.getUint32(entry+4,true);c.replay_select(r,stage);streams[stage]=[];for(let frame=0;frame<n;frame++)streams[stage].push(new DataView(c.memory.buffer).getUint16(c.replay_tick(r,1),true));}}finally{c.deallocate(entry);c.deallocate(p);c.replay_delete(r);}
- const playbackHash=sha(readFileSync(resolve(root,'artifacts/sdl-application/th17-application.wasm')));
+ const playbackHash=sha(readFileSync(applicationWasm));
  const resume=process.env.TH17_ROUNDTRIP_RESUME?resolve(root,process.env.TH17_ROUNDTRIP_RESUME):null;
  const capture=resume?JSON.parse(readFileSync(resolve(resume,'capture.json'),'utf8')):null;
  if(capture){for(const [name,hash]of Object.entries(capture.files))assert.equal(sha(readFileSync(resolve(resume,name))),hash,name+' capture identity');assert.equal(capture.sourceSha256,sha(bytes),'Live input source identity');assert.equal(playbackHash,process.env.TH17_ROUNDTRIP_PLAYBACK_BUILD??capture.wasmSha256,'Explicit playback build identity');}
@@ -35,7 +36,7 @@ test('Live recorded gameplay survives export and fresh per-stage playback',{time
    },{maxStage,lastLimit});simulated+=240;finished=value.done;if(simulated%2400===0||finished)console.log('live',JSON.stringify(value));
   }
   const saved=resumed?{bytes:resumed.bytes,counts:Object.fromEntries(Object.entries(resumed.states).map(([s,a])=>[s,a.length]))}:await page.evaluate(()=>{if(!fixture._application_prepare_replay(0))throw Error(decode(fixture._application_error()));const p=fixture._malloc(16);fixture.HEAPU8.set(new TextEncoder().encode('ROUNDTRP\0'),p);if(!fixture._application_save_replay(0,p))throw Error(decode(fixture._application_error()));fixture._free(p);return{bytes:Array.from(fixture.FS.readFile('/save/replay/th17_01.rpy')),counts:Object.fromEntries(Object.entries(recordedStates).map(([s,a])=>[s,a.length]))};});
-  if(!resumed){const dir=resolve(root,'artifacts/replay-roundtrip');mkdirSync(dir,{recursive:true});writeFileSync(resolve(dir,'live-roundtrip.rpy'),Buffer.from(saved.bytes));writeFileSync(resolve(dir,'live-states.json'),JSON.stringify(await page.evaluate(()=>recordedStates)));writeFileSync(resolve(dir,'live-diagnostics.json'),JSON.stringify(await page.evaluate(()=>recordedDiagnostics)));writeFileSync(resolve(dir,'capture.json'),JSON.stringify({wasmSha256:sha(readFileSync(resolve(root,'artifacts/sdl-application/th17-application.wasm'))),sourceSha256:sha(bytes),files:Object.fromEntries(['live-roundtrip.rpy','live-states.json','live-diagnostics.json'].map(name=>[name,sha(readFileSync(resolve(dir,name)))]))},null,2)+'\n');}
+  if(!resumed){const dir=resolve(root,'artifacts/replay-roundtrip');mkdirSync(dir,{recursive:true});writeFileSync(resolve(dir,'live-roundtrip.rpy'),Buffer.from(saved.bytes));writeFileSync(resolve(dir,'live-states.json'),JSON.stringify(await page.evaluate(()=>recordedStates)));writeFileSync(resolve(dir,'live-diagnostics.json'),JSON.stringify(await page.evaluate(()=>recordedDiagnostics)));writeFileSync(resolve(dir,'capture.json'),JSON.stringify({wasmSha256:sha(readFileSync(applicationWasm)),sourceSha256:sha(bytes),files:Object.fromEntries(['live-roundtrip.rpy','live-states.json','live-diagnostics.json'].map(name=>[name,sha(readFileSync(resolve(dir,name)))]))},null,2)+'\n');}
   if(!resumed){const replay=c.replay_create(),p=c.allocate(saved.bytes.length);try{memory(c,p,saved.bytes.length).set(saved.bytes);assert.equal(c.replay_open(replay,p,saved.bytes.length),1);assert.equal(c.replay_web_rules(replay),2,'Actual application recordings carry the current web rules marker');}finally{c.deallocate(p);c.replay_delete(replay);}}
   assert.ok(saved.counts[maxStage]>=Math.min(1200,lastLimit,streams[maxStage].length-1),'Live test must actually reach and record the requested final stage');
   for(const [number,count]of Object.entries(saved.counts)){
@@ -75,6 +76,7 @@ test('Live recorded gameplay survives export and fresh per-stage playback',{time
    }
    assert.equal(checked+liveEndingFrames,expected.count,'Each gameplay input frame must be checked exactly once through native replay completion');observations.push({stage,recordedInputFrames:count,frames:checked,liveEndingFrames,terminalSceneTransition:expected.terminalSceneTransition});console.log('roundtrip',JSON.stringify(observations.at(-1)));
   }
+  assert.ok(observations.length,'No recorded stages selected for playback');
   assert.deepEqual(errors,[]);report(process.env.TH17_ROUNDTRIP_REPORT??'sdl-recording-roundtrip',{passed:true,wasmSha256:playbackHash,liveWasmSha256:capture?.wasmSha256??playbackHash,sourceSha256:sha(bytes),recordedSha256:sha(Buffer.from(saved.bytes)),observations,scope:'Real live input and recorder through normal stage transitions, SDL3 drawing, export, reopen and fresh per-stage browser/Wasm instances; no invulnerability or forced stage completion. Compares distinct gameplay frames through native replay completion: player/stocks/score/enemy count/game RNG and hashes of all active bullet motion, lifecycle, flags and hitboxes plus enemy motion, life, flags and script registers. The live-only ending wait/fade and terminal scene transition are excluded and counted separately; their captured simulation fields except the clock must remain unchanged. Source inputs do not make this newly recorded run an independent original-EXE comparison.'});
  }finally{await browser?.close();await server.close();}
 });

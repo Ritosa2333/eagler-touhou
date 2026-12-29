@@ -40,9 +40,6 @@ static const f32 g_DifficultyWeightsList[5] = {-30.0f, -10.0f, 20.0f, 30.0f, 30.
 
 static constexpr u32 g_DefaultMagic = MakeMagic('S', 'Y', 'M', 'D');
 
-#ifdef __EMSCRIPTEN__
-static bool g_NetplayEndingCycleResultAudit = false;
-#endif
 
 // EoSD assumes every character in this array is a single byte, which is a safe assumption in SJIS, but not
 //   in UTF-8, so we have to encode '･' with an escape sequence
@@ -134,13 +131,6 @@ static ResultScreenState ResolveFromGameResultState(bool directReplaySave, bool 
     return RESULT_SCREEN_STATE_WRITING_HIGHSCORE_NAME;
 }
 
-#ifdef TH_DEV_TOOLS
-static bool g_DebugStatsAuditRequested = false;
-static bool g_DebugShotTypeAuditRequested = false;
-static bool g_DebugSpellAuditRequested = false;
-static ResultScreen *g_DebugStatsAuditResult = nullptr;
-static int g_DebugSpellAuditId = -1;
-#endif
 
 #define DEFAULT_HIGH_SCORE_NAME "Nanashi "
 
@@ -168,73 +158,6 @@ static bool ValidateScoreRecords(const ScoreRaw *scoreRaw, u32 availableSize, bo
     return !requireHeaderRecord || foundHeader;
 }
 
-#ifdef TH_DEV_TOOLS
-ZunResult ResultScreen::DebugRegisterStatsAudit()
-{
-    g_GameManager.difficulty = NORMAL;
-    g_GameManager.score = 123456789;
-    g_GameManager.guiScore = 123456789;
-    g_GameManager.counat = 19800;
-    g_GameManager.numRetries = 2;
-    g_GameManager.deaths = 1;
-    g_GameManager.pointItemsCollected = 321;
-    g_GameManager.grazeInTotal = 456;
-    g_GameManager.isGameCompleted = 1;
-    g_GameManager.isInPracticeMode = 0;
-    g_GameManager.isInReplay = 0;
-    g_DebugStatsAuditRequested = true;
-    const ZunResult result = ResultScreen::RegisterChain(0);
-    if (result != ZUN_SUCCESS)
-    {
-        g_DebugStatsAuditRequested = false;
-        g_DebugStatsAuditResult = nullptr;
-    }
-    return result;
-}
-
-ZunResult ResultScreen::DebugRegisterSpellAudit()
-{
-    g_DebugSpellAuditRequested = true;
-    g_DebugSpellAuditId = -1;
-    const ZunResult result = ResultScreen::RegisterChain(0);
-    if (result != ZUN_SUCCESS)
-    {
-        g_DebugSpellAuditRequested = false;
-        g_DebugStatsAuditResult = nullptr;
-    }
-    return result;
-}
-
-ZunResult ResultScreen::DebugRegisterShotTypeAudit()
-{
-    g_DebugShotTypeAuditRequested = true;
-    const ZunResult result = ResultScreen::RegisterChain(0);
-    if (result != ZUN_SUCCESS)
-    {
-        g_DebugShotTypeAuditRequested = false;
-        g_DebugStatsAuditResult = nullptr;
-    }
-    return result;
-}
-
-void ResultScreen::DebugCloseStatsAudit()
-{
-    if (g_DebugStatsAuditResult != nullptr && g_DebugStatsAuditResult->calcChain != nullptr)
-        g_Chain.Cut(g_DebugStatsAuditResult->calcChain);
-}
-
-#endif
-
-bool ResultScreen::DebugThpracResultRoutingSelfTest()
-{
-    return ResolveFromGameResultState(true, true, true, false) == RESULT_SCREEN_STATE_SAVE_REPLAY_QUESTION &&
-           ResolveFromGameResultState(true, true, true, true) == RESULT_SCREEN_STATE_SAVE_REPLAY_QUESTION &&
-           ResolveFromGameResultState(false, true, true, false) == RESULT_SCREEN_STATE_WRITING_HIGHSCORE_NAME &&
-           ResolveFromGameResultState(false, true, false, false) == RESULT_SCREEN_STATE_WRITING_HIGHSCORE_NAME &&
-           ResolveFromGameResultState(false, true, true, true) == RESULT_SCREEN_STATE_WRITING_HIGHSCORE_NAME &&
-           ResolveFromGameResultState(false, false, false, true) == RESULT_SCREEN_STATE_WRITING_HIGHSCORE_NAME &&
-           ResolveFromGameResultState(false, false, false, false) == RESULT_SCREEN_STATE_WRITING_HIGHSCORE_NAME;
-}
 
 ScoreDat *ResultScreen::OpenScore(const char *path)
 {
@@ -1576,9 +1499,6 @@ ZunResult ResultScreen::RegisterChain(i32 unk)
 #if defined(__EMSCRIPTEN__) && defined(TH_ENABLE_MULTIPLAYER_GAMEPLAY)
         if (MultiplayerGameplay::IsMultiplayer())
         {
-            g_NetplayEndingCycleResultAudit = EM_ASM_INT({
-                return Module.eaglerOptions?.netplayEndingCycle ? 1 : 0;
-            }) != 0;
             EM_ASM({
                 globalThis.__eaglerNetplayResultEntered = true;
                 globalThis.__eaglerNetplayResultCompleted = false;
@@ -1616,39 +1536,6 @@ ZunResult ResultScreen::RegisterChain(i32 unk)
         }
     }
 
-#ifdef TH_DEV_TOOLS
-    if (g_DebugStatsAuditRequested)
-    {
-        resultScreen->resultScreenState = RESULT_SCREEN_STATE_STATS_SCREEN;
-        resultScreen->frameTimer = 0;
-        g_DebugStatsAuditResult = resultScreen;
-        g_DebugStatsAuditRequested = false;
-        SDL_Log("TH06 thcrap result stats audit: registered read-only stats chain");
-    }
-    else if (g_DebugShotTypeAuditRequested)
-    {
-        resultScreen->resultScreenState = RESULT_SCREEN_STATE_BEST_SCORES_EASY;
-        resultScreen->diffSelected = EASY;
-        resultScreen->cursor = 1;
-        resultScreen->charUsed = 0;
-        resultScreen->frameTimer = 20;
-        g_DebugStatsAuditResult = resultScreen;
-        g_DebugShotTypeAuditRequested = false;
-        SDL_Log("TH06 thcrap result shot-type audit: registered read-only best-scores chain");
-    }
-    else if (g_DebugSpellAuditRequested)
-    {
-        resultScreen->resultScreenState = RESULT_SCREEN_STATE_SPELLCARDS;
-        resultScreen->lastResultScreenState = RESULT_SCREEN_STATE_SPELLCARDS;
-        resultScreen->previousCursor = 0;
-        resultScreen->cursor = 0;
-        resultScreen->lastSpellcardSelected = -1;
-        resultScreen->frameTimer = 0;
-        g_DebugStatsAuditResult = resultScreen;
-        g_DebugSpellAuditRequested = false;
-        SDL_Log("TH06 thcrap result spell audit: registered read-only spell-card chain");
-    }
-#endif
 
     if (g_Chain.AddToCalcChain(resultScreen->calcChain, TH_CHAIN_PRIO_CALC_RESULTSCREEN))
     {
@@ -1673,13 +1560,6 @@ ChainCallbackResult ResultScreen::OnUpdate(ResultScreen *resultScreen)
 {
     i32 difficulty;
     i32 characterShotType;
-#ifdef __EMSCRIPTEN__
-    if (g_NetplayEndingCycleResultAudit)
-    {
-        EM_ASM({ globalThis.__eaglerNetplayResultState = $0; },
-               static_cast<int>(resultScreen->resultScreenState));
-    }
-#endif
     AnmVm *vm;
     i32 i;
     for (AnmVm &vm : resultScreen->unk_40)
@@ -2509,51 +2389,6 @@ ZunResult ResultScreen::AddedCallback(ResultScreen *resultScreen)
         ParseClrd(resultScreen->scoreDat, g_GameManager.clrd);
         ParsePscr(resultScreen->scoreDat, (Pscr *)g_GameManager.pscr);
     }
-#ifdef TH_DEV_TOOLS
-    if (resultScreen == g_DebugStatsAuditResult &&
-        resultScreen->resultScreenState == RESULT_SCREEN_STATE_SPELLCARDS)
-    {
-        static const char auditFallback[] = "TH06_RESULT_SPELL_AUDIT";
-        for (int spellId = 0; spellId < CATK_NUM_CAPTURES; ++spellId)
-        {
-            const char *localized = Localization::SpellName(static_cast<u32>(spellId), auditFallback);
-            if (localized != auditFallback)
-            {
-                Catk &catk = g_GameManager.catk[spellId];
-                std::memset(&catk, 0, sizeof(catk));
-                catk.idx = static_cast<u16>(spellId);
-                catk.numAttempts = 1;
-                catk.numSuccess = 1;
-                std::strncpy(catk.name, auditFallback, sizeof(catk.name) - 1);
-                g_DebugSpellAuditId = spellId;
-                resultScreen->cursor = spellId / 10;
-                resultScreen->lastSpellcardSelected = -1;
-                SDL_Log("TH06 thcrap result spell audit: fixture id=%d localized=%s", spellId, localized);
-                break;
-            }
-        }
-        if (g_DebugSpellAuditId < 0)
-        {
-            Catk &catk = g_GameManager.catk[0];
-            std::memset(&catk, 0, sizeof(catk));
-            catk.idx = 0;
-            catk.numAttempts = 1;
-            catk.numSuccess = 1;
-            std::strncpy(catk.name, auditFallback, sizeof(catk.name) - 1);
-            g_DebugSpellAuditId = 0;
-            resultScreen->cursor = 0;
-            resultScreen->lastSpellcardSelected = -1;
-            SDL_Log("TH06 result spell audit: no translated record; using fallback fixture id=0 localization=%d",
-                    Localization::Active() ? 1 : 0);
-        }
-        // AddedCallback initializes every result ANM VM after RegisterChain's
-        // state selection, which clears any earlier pendingInterrupt. Apply
-        // the exact real Spell Cards transition interrupt here, after that
-        // initialization and score parsing have finished.
-        for (AnmVm &vm : resultScreen->unk_40)
-            vm.pendingInterrupt = RESULT_SCREEN_CURSOR_SPELLCARDS + 3;
-    }
-#endif
 
     if (!ShouldSkipPersistentResultWrite() &&
         resultScreen->resultScreenState == RESULT_SCREEN_STATE_EXIT &&
@@ -2573,16 +2408,10 @@ ZunResult ResultScreen::DeletedCallback(ResultScreen *resultScreen)
 {
     i32 character;
     i32 difficulty;
-#ifdef TH_DEV_TOOLS
-    const bool readOnlyStatsAudit = resultScreen == g_DebugStatsAuditResult;
-#else
-    const bool readOnlyStatsAudit = false;
-#endif
 
     if (resultScreen->scoreDat != NULL)
     {
-        if (!readOnlyStatsAudit)
-            ResultScreen::WriteScore(resultScreen);
+        ResultScreen::WriteScore(resultScreen);
         ResultScreen::ReleaseScoreDat(resultScreen->scoreDat);
     }
 
@@ -2604,24 +2433,6 @@ ZunResult ResultScreen::DeletedCallback(ResultScreen *resultScreen)
 
     resultScreen->drawChain = NULL;
 
-#ifdef __EMSCRIPTEN__
-    if (g_NetplayEndingCycleResultAudit)
-    {
-        EM_ASM({
-            globalThis.__eaglerNetplayResultCompleted = true;
-            globalThis.__eaglerNetplayResultState = -1;
-        });
-        g_NetplayEndingCycleResultAudit = false;
-    }
-#endif
-
-#ifdef TH_DEV_TOOLS
-    if (readOnlyStatsAudit)
-    {
-        g_DebugStatsAuditResult = nullptr;
-        SDL_Log("TH06 thcrap result stats audit: closed without WriteScore");
-    }
-#endif
 
     delete resultScreen;
     resultScreen = NULL;

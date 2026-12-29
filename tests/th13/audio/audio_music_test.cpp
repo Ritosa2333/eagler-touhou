@@ -1,3 +1,4 @@
+#include "audio/offline.hpp"
 #include "harness/test_framework.hpp"
 
 #ifndef TH13_AUDIO_MIXER_ONLY
@@ -39,7 +40,7 @@ void start(AudioDevice& audio, const char* track) {
 
 TEST(music_pause_and_resume_preserve_position) {
     AudioDevice audio;
-    CHECK(audio.initialize_for_test(kAssetRoot, kMusicArchive));
+    CHECK(th13test::load_music(audio, kAssetRoot, kMusicArchive));
     start(audio, "th13_01.wav");
     CHECK_EQ(audio.statistics().track, 1);
     CHECK_EQ(audio.statistics().music_cursor, 0u);
@@ -74,7 +75,7 @@ TEST(music_pause_and_resume_preserve_position) {
 
 TEST(music_seek_stop_and_error_paths) {
     AudioDevice audio;
-    CHECK(audio.initialize_for_test(kAssetRoot, kMusicArchive));
+    CHECK(th13test::load_music(audio, kAssetRoot, kMusicArchive));
     start(audio, "th13_01.wav");
     CHECK(audio.seek_music_frames(44100));
     CHECK_EQ(audio.statistics().music_cursor, 44100u);
@@ -89,7 +90,7 @@ TEST(music_seek_stop_and_error_paths) {
     CHECK(audio.error.find("outside track") != std::string::npos);
 
     AudioDevice stop4;
-    CHECK(stop4.initialize_for_test(kAssetRoot, kMusicArchive));
+    CHECK(th13test::load_music(stop4, kAssetRoot, kMusicArchive));
     start(stop4, "th13_01.wav");
     CHECK(stop4.queue_music(4, 0, ""));
     CHECK(stop4.finish_music_requests());
@@ -97,12 +98,12 @@ TEST(music_seek_stop_and_error_paths) {
     CHECK(!has_nonzero(render(stop4, 1024)));
 
     AudioDevice no_track;
-    CHECK(no_track.initialize_for_test(kAssetRoot, kMusicArchive));
+    CHECK(th13test::load_music(no_track, kAssetRoot, kMusicArchive));
     CHECK(!no_track.seek_music_frames(0));
     CHECK(no_track.error.find("outside track") != std::string::npos);
 
     AudioDevice out_of_range;
-    CHECK(out_of_range.initialize_for_test(kAssetRoot, kMusicArchive));
+    CHECK(th13test::load_music(out_of_range, kAssetRoot, kMusicArchive));
     start(out_of_range, "th13_01.wav");
     CHECK(!out_of_range.seek_music_frames(0xffffffffu));
     CHECK(out_of_range.error.find("outside track") != std::string::npos);
@@ -110,7 +111,7 @@ TEST(music_seek_stop_and_error_paths) {
 
 TEST(trance_b_variant_and_restore) {
     AudioDevice audio;
-    CHECK(audio.initialize_for_test(kAssetRoot, kMusicArchive));
+    CHECK(th13test::load_music(audio, kAssetRoot, kMusicArchive));
     start(audio, "th13_01.wav");
     CHECK_EQ(audio.statistics().track, 1);
     CHECK(audio.seek_music_frames(44100));
@@ -131,7 +132,7 @@ TEST(trance_b_variant_and_restore) {
     CHECK_EQ(audio.statistics().music_cursor, 52292u + 8192u);
 
     AudioDevice round_trip;
-    CHECK(round_trip.initialize_for_test(kAssetRoot, kMusicArchive));
+    CHECK(th13test::load_music(round_trip, kAssetRoot, kMusicArchive));
     start(round_trip, "th13_01.wav");
     CHECK(round_trip.seek_music_frames(44100));
     CHECK(round_trip.trance_music(true));
@@ -144,7 +145,7 @@ TEST(trance_b_variant_and_restore) {
 
 TEST(trance_missing_variant_and_missing_base_are_errors) {
     AudioDevice missing_variant;
-    CHECK(missing_variant.initialize_for_test(kAssetRoot, kMusicArchive));
+    CHECK(th13test::load_music(missing_variant, kAssetRoot, kMusicArchive));
     start(missing_variant, "th13_18.wav");
     CHECK_EQ(missing_variant.statistics().track, 24);
     CHECK(missing_variant.trance_music(true));
@@ -152,14 +153,14 @@ TEST(trance_missing_variant_and_missing_base_are_errors) {
     CHECK(missing_variant.error.find("Missing TH13 alternate music track") != std::string::npos);
 
     AudioDevice no_base;
-    CHECK(no_base.initialize_effects_for_test(kAssetRoot));
+    CHECK(th13test::load_effects(no_base, kAssetRoot));
     CHECK(!no_base.trance_music(true));
     CHECK(no_base.error.find("no current base track") != std::string::npos);
 }
 
 TEST(music_commands_preload_play_and_fade) {
     AudioDevice audio;
-    CHECK(audio.initialize_for_test(kAssetRoot, kMusicArchive));
+    CHECK(th13test::load_music(audio, kAssetRoot, kMusicArchive));
 
     CHECK(audio.queue_music(1, 0, "th13_01.wav"));
     CHECK(audio.finish_music_requests());
@@ -177,25 +178,25 @@ TEST(music_commands_preload_play_and_fade) {
     CHECK_EQ(audio.statistics().track, 3);
 
     AudioDevice bad_preload_slot;
-    CHECK(bad_preload_slot.initialize_for_test(kAssetRoot, kMusicArchive));
+    CHECK(th13test::load_music(bad_preload_slot, kAssetRoot, kMusicArchive));
     CHECK(bad_preload_slot.queue_music(1, 16, "th13_01.wav"));
     CHECK(!bad_preload_slot.finish_music_requests());
     CHECK(bad_preload_slot.error.find("preload") != std::string::npos);
 
     AudioDevice bad_preload_name;
-    CHECK(bad_preload_name.initialize_for_test(kAssetRoot, kMusicArchive));
+    CHECK(th13test::load_music(bad_preload_name, kAssetRoot, kMusicArchive));
     CHECK(bad_preload_name.queue_music(1, 0, "th13_99.wav"));
     CHECK(!bad_preload_name.finish_music_requests());
     CHECK(bad_preload_name.error.find("preload") != std::string::npos);
 
     AudioDevice bad_play_slot;
-    CHECK(bad_play_slot.initialize_for_test(kAssetRoot, kMusicArchive));
+    CHECK(th13test::load_music(bad_play_slot, kAssetRoot, kMusicArchive));
     CHECK(bad_play_slot.queue_music(2, 16, ""));
     CHECK(!bad_play_slot.finish_music_requests());
     CHECK(bad_play_slot.error.find("play slot") != std::string::npos);
 
     AudioDevice missing_track;
-    CHECK(missing_track.initialize_for_test(kAssetRoot, kMusicArchive));
+    CHECK(th13test::load_music(missing_track, kAssetRoot, kMusicArchive));
     CHECK(missing_track.queue_music(2, -1, "th13_99.wav"));
     CHECK(!missing_track.finish_music_requests());
     CHECK(missing_track.error.find("Missing TH13 music track") != std::string::npos);
@@ -212,7 +213,7 @@ TEST(music_commands_preload_play_and_fade) {
     CHECK(!has_nonzero(render(audio, 2048)));
 
     AudioDevice immediate;
-    CHECK(immediate.initialize_for_test(kAssetRoot, kMusicArchive));
+    CHECK(th13test::load_music(immediate, kAssetRoot, kMusicArchive));
     start(immediate, "th13_01.wav");
     CHECK(immediate.queue_music(5, 0, ""));
     CHECK(immediate.finish_music_requests());
@@ -221,7 +222,7 @@ TEST(music_commands_preload_play_and_fade) {
 
 TEST(music_real_asset_pcm_positive_negative_and_suspend) {
     AudioDevice audio;
-    CHECK(audio.initialize_for_test(kAssetRoot, kMusicArchive));
+    CHECK(th13test::load_music(audio, kAssetRoot, kMusicArchive));
     start(audio, "th13_00.wav");
     CHECK(audio.seek_music_frames(44100));
     const auto pcm = render(audio, 4096);
@@ -248,27 +249,27 @@ TEST(music_real_asset_pcm_positive_negative_and_suspend) {
     CHECK(audio.statistics().music_cursor > before_suspend);
 
     AudioDevice idle;
-    CHECK(idle.initialize_for_test(kAssetRoot, kMusicArchive));
+    CHECK(th13test::load_music(idle, kAssetRoot, kMusicArchive));
     CHECK(!has_nonzero(render(idle, 4096)));
 }
 
 TEST(music_archive_validation_and_errors) {
     AudioDevice bad_archive;
-    CHECK(!bad_archive.initialize_for_test(kAssetRoot, "artifacts/reference/raw/thbgm.ogg"));
+    CHECK(!th13test::load_music(bad_archive, kAssetRoot, "artifacts/reference/raw/thbgm.ogg"));
     CHECK(!bad_archive.error.empty());
     CHECK(!bad_archive.statistics().ready);
     CHECK(!bad_archive.enqueue(0));
 
     AudioDevice absent_archive;
-    CHECK(!absent_archive.initialize_for_test(kAssetRoot, "artifacts/reference/raw/__absent__.ogg"));
+    CHECK(!th13test::load_music(absent_archive, kAssetRoot, "artifacts/reference/raw/__absent__.ogg"));
     CHECK(!absent_archive.error.empty());
 
     AudioDevice absent_layout;
-    CHECK(!absent_layout.initialize_for_test("artifacts/reference/raw/__absent__", kMusicArchive));
+    CHECK(!th13test::load_music(absent_layout, "artifacts/reference/raw/__absent__", kMusicArchive));
     CHECK(!absent_layout.error.empty());
 
     AudioDevice effects_only;
-    CHECK(effects_only.initialize_effects_for_test(kAssetRoot));
+    CHECK(th13test::load_effects(effects_only, kAssetRoot));
     CHECK(effects_only.queue_music(2, -1, "th13_01.wav"));
     CHECK(!effects_only.finish_music_requests());
     CHECK(effects_only.error.find("Missing TH13 music track") != std::string::npos);
@@ -276,7 +277,7 @@ TEST(music_archive_validation_and_errors) {
 
 TEST(stage_music_preloads_finish_after_all_queued_commands) {
     AudioDevice audio;
-    CHECK(audio.initialize_for_test(kAssetRoot, kMusicArchive));
+    CHECK(th13test::load_music(audio, kAssetRoot, kMusicArchive));
     CHECK(!audio.music_requests_pending());
     CHECK(audio.queue_music(3, 0));
     CHECK(audio.queue_music(1, 0, "th13_04.wav"));

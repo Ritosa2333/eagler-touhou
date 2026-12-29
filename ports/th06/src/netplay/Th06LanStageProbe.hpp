@@ -10,9 +10,7 @@
 
 namespace Netplay::Th06LanStageProbe
 {
-// Owns one fixed-60-Hz calc-chain call for either the bounded LAN audit probe
-// or the opt-in production netplayMode=lan session. Gameplay remains
-// transport-agnostic; this driver is the network/rollback boundary.
+// One fixed-60-Hz calculation per active LAN session tick.
 int RunCalcChain();
 bool Requested();
 bool Active();

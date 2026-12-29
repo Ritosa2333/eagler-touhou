@@ -1,3 +1,4 @@
+import {tmpdir} from 'node:os';
 // Full Launcher, Package Store and native TH03 runtime (requires scripts/dev.mjs).
 import assert from 'node:assert/strict';
 import {createRequire} from 'node:module';
@@ -7,7 +8,7 @@ import {findChromiumExecutable} from '../../launcher/lib/chromium-executable.mjs
 const require=createRequire(new URL('../../launcher/package.json',import.meta.url)),puppeteer=require('puppeteer-core');
 const replayQa=process.env.TH03_REPLAY_QA==='1',focusQa=process.env.TH03_FOCUS_QA==='1';
 const base=process.env.PC98_LAUNCHER_URL||'http://127.0.0.1:18330/';
-const out=resolve(import.meta.dirname,'../../ports/th03/.cache/launcher-browser');await mkdir(out,{recursive:true});
+const out=resolve(process.env.PC98_TEST_OUTPUT_DIR||tmpdir(),'th03/launcher-browser');await mkdir(out,{recursive:true});
 const browser=await puppeteer.launch({executablePath:await findChromiumExecutable(),headless:true,args:['--enable-unsafe-swiftshader','--autoplay-policy=no-user-gesture-required','--disable-background-timer-throttling']});
 const page=await browser.newPage();await page.setViewport({width:1360,height:900});
 const errors=[],events=[];page.on('pageerror',e=>{errors.push(e.message);console.error('PAGE',e.message);});

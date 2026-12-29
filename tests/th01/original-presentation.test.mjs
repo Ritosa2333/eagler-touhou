@@ -13,12 +13,6 @@ const INDEXED = 3892192, WIDTH = 640, HEIGHT = 400;
 const settings = {players:2,count:1,rank:1,lifeCompensation:false,startStage:'normal'};
 const native = async bytes => (await WebAssembly.instantiate(bytes ?? binary)).instance.exports;
 
-test('the standalone TH01 palette module matches the shared browser source', async () => {
-  const read = async path => (await readFile(new URL(path, import.meta.url), 'utf8')).replaceAll('\r\n', '\n');
-  const bundled = await read('../../ports/th01/web/pc98-palette.mjs');
-  assert.equal(bundled.slice(bundled.indexOf('\n') + 1), await read('../../common/browser/pc98-palette.mjs'));
-});
-
 test('GRP importer expands a full-screen Pi repetition with the palette intact', () => {
   const stream = '101000' + '1'.repeat(16) + '0' + (128000-65536).toString(2).padStart(16,'0');
   const grp = Buffer.alloc(66 + Math.ceil(stream.length/8));

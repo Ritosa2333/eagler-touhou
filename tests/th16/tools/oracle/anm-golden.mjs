@@ -1,7 +1,7 @@
 #!/usr/bin/env node
 // 把 anm-oracle.py 的完整快照（artifacts/th16/oracle/<name>.json，不入库）压成可入库的摘要 golden：
 // 每个 (anm, script) 一个 sha256，覆盖全部帧的世界链表 VM {id, script, 0x568 字节} 与 36 条 layer 绘制链。
-// tests/th16/anm-vm.test.mjs 对 harness `anm-run` 的输出做同样的摘要再比对。
+// tests/th16/harness/anm-vm.test.mjs 对 harness `anm-run` 的输出做同样的摘要再比对。
 //
 // 用法：node tests/th16/tools/oracle/anm-golden.mjs <oracle-json...>  → 写 tests/th16/golden/anm-vm.json
 import {readFileSync, writeFileSync} from 'node:fs';

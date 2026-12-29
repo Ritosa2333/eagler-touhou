@@ -81,7 +81,7 @@ Chromium 使用相同零售归档和脚本，按旧、新、新、旧顺序交�
 
 ## 复现
 
-内存驱动为 [`ports/th15-mp/memory-browser.mjs`](../../ports/th15-mp/memory-browser.mjs)。以相同零售资源、共享字体和 Runtime shell 分别运行旧、新开发构建：
+内存驱动为 [`tests/netplay/th15/web/memory-browser.mjs`](../../tests/netplay/th15/web/memory-browser.mjs)。以相同零售资源、共享字体和 Runtime shell 分别运行旧、新开发构建：
 
 ```sh
 TH15_EMSDK=/path/to/emsdk node ports/th15-mp/web/scripts/build-sdl-application.mjs --multiplayer --profile
@@ -91,7 +91,7 @@ TH15_TEST_ARCHIVE=/path/to/th15.dat \
 TH15_TEST_FONT=/path/to/msgothic.ttc \
 TH15_TEST_UNICODE_FONT=/path/to/unifont.otf \
 TH15_MEMORY_OUTPUT=/path/to/results \
-node ports/th15-mp/memory-browser.mjs
+node tests/netplay/th15/web/memory-browser.mjs
 ```
 
 驱动从指定关卡运行实际应用与回滚窗口。`TH15_MEMORY_FRAMES` 选择推进次数；`TH15_MEMORY_CASES` 使用 JSON 数组配置 `players`、`stage`、`depth`。`TH15_MEMORY_CONTINUOUS=1` 从一面运行连续关卡，对全席位施加开发夹具的存活保护，并记录实际关卡、帧号和完成状态。

@@ -4,7 +4,7 @@ import {cpSync, mkdtempSync, readdirSync, mkdirSync, readFileSync, renameSync, r
 import {tmpdir} from 'node:os';
 import {dirname, join, relative, resolve, sep} from 'node:path';
 import test, {after} from 'node:test';
-import {TH10_PRESENTATION_LAB_EXPORTS} from '../../ports/th10-mp/portable/presentation-lab/native-abi.mjs';
+import {TH10_PRESENTATION_LAB_EXPORTS} from './presentation-lab/native-abi.mjs';
 
 const checkout = resolve(import.meta.dirname, '../..');
 for (const key of ['EAGLER_RUNTIME_OUTPUT', 'TH10_OUTPUT', 'EAGLER_COMMON_ROOT']) {

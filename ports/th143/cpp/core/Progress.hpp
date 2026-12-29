@@ -13,17 +13,17 @@ static int revision=0;
 static double wallStart=-1;
 // Score+ef74 stores nine heard flags. The reserved final ABI cell keeps them
 // separate from Music Room's temporary warning/preview state and old saves.
-static bool musicHeard(int track){return track>=0&&track<9&&(testUnlocks||track==0||(data[Music]&(1<<track)));}
-static void hearMusic(int track){if(testUnlocks||track<0||track>=9||(data[Music]&(1<<track)))return;data[Music]|=1<<track;++revision;}
+static bool musicHeard(int track){return track>=0&&track<9&&(track==0||(data[Music]&(1<<track)));}
+static void hearMusic(int track){if(track<0||track>=9||(data[Music]&(1<<track)))return;data[Music]|=1<<track;++revision;}
 static bool achievement(int id){return id>=0&&id<70&&data[Awards+id]!=0;}
 static void award(int id,bool notify=true){if(id<0||id>=70||achievement(id)||replay::playback())return;data[Awards+id]=1;++revision;if(notify)achievementAwarded(id);}
-static int itemTier(){return testUnlocks?2:data[Tier];}
-static bool secondaryEnabled(){return testUnlocks||data[Secondary]!=0;}
-static int unlockedDays(){return testUnlocks?10:data[Day]+1;}
-static bool tutorialDone(){return testUnlocks||data[Tutorial]!=0;}
-static bool storyDone(int day){int bit=day==2?0:day==4?1:day==5?2:day==7?3:-1;return testUnlocks||(bit>=0&&(data[Story]&(1<<bit)));}
+static int itemTier(){return data[Tier];}
+static bool secondaryEnabled(){return data[Secondary]!=0;}
+static int unlockedDays(){return data[Day]+1;}
+static bool tutorialDone(){return data[Tutorial]!=0;}
+static bool storyDone(int day){int bit=day==2?0:day==4?1:day==5?2:day==7?3:-1;return (bit>=0&&(data[Story]&(1<<bit)));}
 static void enqueueHint(int id,bool repeat=false){if(id<0||id>=40||(!repeat&&data[Seen+id])||data[Pending]>=40)return;for(int k=0;k<data[Pending];k++)if(data[Stack+k]==id)return;data[Stack+data[Pending]++]=id;++revision;}
-static int peekHint(){return testUnlocks||!data[Pending]?-1:data[Stack+data[Pending]-1];}
+static int peekHint(){return !data[Pending]?-1:data[Stack+data[Pending]-1];}
 static int popHint(){int id=peekHint();if(id>=0){--data[Pending];++revision;}return id;}
 static void markHint(int id){if(id>=0&&id<40){data[Seen+id]=1;++revision;}}
 static bool hintSeen(int id){return id>=0&&id<40&&data[Seen+id]!=0;}
@@ -48,10 +48,10 @@ static void scanAchievements(bool notify){int count=distinctClears();static cons
  for(int d=0;d<10;d++){int n=0;for(int s=0;s<menu_data::days[d];s++)n+=sceneRecords[d][s].clears>0;if(n==menu_data::days[d])award(20+d,notify);}if(sceneRecords[9][0].clears>0||[&](){for(int s=0;s<menu_data::days[9];s++)if(sceneRecords[9][s].clears)return true;return false;}())award(9,notify);
  for(int id=0;id<10;id++){int n=distinctClears(id);for(int k=0;k<4;k++){static constexpr int threshold[]{3,10,20,75};if(n>=threshold[k])award(30+k*10+id,notify);}}
 }
-static void enterSelector(){if(testUnlocks)return;int day=data[Day];if(day<9){int count=0;for(int s=0;s<menu_data::days[day];s++)count+=sceneRecords[day][s].clears>0;if(count>=4){data[Day]++;enqueueHint(30+day);++revision;}}}
+static void enterSelector(){int day=data[Day];if(day<9){int count=0;for(int s=0;s<menu_data::days[day];s++)count+=sceneRecords[day][s].clears>0;if(count>=4){data[Day]++;enqueueHint(30+day);++revision;}}}
 // 0045f326: TitleInf constructor marks congratulations before enqueueing.
 static void titleCreated(){if(distinctClears()>=75&&!hintSeen(39)){enqueueHint(39);markHint(39);}}
-static void completeStory(int day,bool firstTry=false){if(testUnlocks||replay::playback())return;
+static void completeStory(int day,bool firstTry=false){if(replay::playback())return;
  if(day==0){data[Tutorial]=1;if(firstTry)award(10);}
  else if(day==2&&!storyDone(day)){data[Tier]=1;data[Story]|=1;enqueueHint(6);enqueueHint(4);enqueueHint(5);award(11);}
  else if(day==4&&!storyDone(day)){data[Tier]=2;data[Story]|=2;enqueueHint(9);enqueueHint(8);enqueueHint(7);award(12);}

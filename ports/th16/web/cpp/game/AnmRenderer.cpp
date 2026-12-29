@@ -263,7 +263,7 @@ void trace_vm(int frame, const AnmVm& vm) {
 
 int AnmRenderer::draw_vm(AnmVm& vm) {
     if (device == nullptr) return -1;
-    if (trace_frame >= 0 && trace_frame == trace_current) trace_vm(trace_current, vm);
+    if (trace_frame >= 0) trace_vm(trace_frame, vm);
     // 绘制钩子表 DAT_00491b2c（在可见性检查之前调用，返回值不用）：
     //   1 = 0x4073a0 过场（EffectManager 种类 0，标题 0x418ba0 / 中断 7）；2 = 0x405ec0 空函数（充能环）；
     //   3 = 0x406860 爆散粒子折线；4 = 0x418c60 畸变网格；5 = 0x42b5f0 对话文字跟随；

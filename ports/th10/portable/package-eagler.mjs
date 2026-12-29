@@ -1,6 +1,6 @@
 import {readFileSync} from 'node:fs';
 import {resolve} from 'node:path';
-import {TH10_PRESENTATION_LAB_EXPORTS} from './presentation-lab/native-abi.mjs';
+import {createRequire} from 'node:module';
 import {pathToFileURL} from 'node:url';
 const root=resolve(import.meta.dirname,'..');
 const common = process.env.EAGLER_COMMON_ROOT ?? resolve(root, '../../common');
@@ -15,7 +15,10 @@ const profile=presentationLab?'presentation-lab':'sdl3';
 const buildRoot=resolve(root,'web',process.env.TH10_OUTPUT??('artifacts/'+profile));
 const fonts=process.env.EAGLER_FONT_ROOT;
 if(!fonts)throw Error('Set EAGLER_FONT_ROOT to the private SDL-native font resource directory');
-const {build,program,wasm,loader}=readSdlBuild(root,buildRoot,game,profile,TH10_PRESENTATION_LAB_EXPORTS);
+const labExports = presentationLab
+  ? createRequire(import.meta.url)('../../../tests/th10/presentation-lab/native-abi.mjs').TH10_PRESENTATION_LAB_EXPORTS
+  : [];
+const {build,program,wasm,loader}=readSdlBuild(root,buildRoot,game,profile,labExports);
 const thprac = build.features?.thprac === true;
 const runtimeNames = ['startup-branding.mjs', 'shell.mjs', 'eagler-host.mjs', 'directory-keyboard.mjs',
   ...(thprac ? ['practice.mjs', 'practice-config.mjs', 'practice-sections.mjs'] : [])];

@@ -1,3 +1,5 @@
+"""Run two clients against netplay-performance-browser-host.html and a local Relay."""
+
 from __future__ import annotations
 
 import re
@@ -22,15 +24,8 @@ def main() -> int:
             context.add_init_script("delete globalThis.RTCPeerConnection")
             relay = f"{relay_base}?room={room}&run=1"
             query = urllib.parse.urlencode({
-                "debugHarness": "netplay-lan-stage1",
-                "netplayMode": "lan",
-                "netplayUrl": relay,
-                "netplayPlayer": player,
-                "netplayPlayerCount": 2,
-                "netplaySeed": 19005,
-                "netplayDifficulty": 1,
-                "netplayPhysicalInput": 1,
-                "netplayTestFrames": 360,
+                "relay": relay, "player": player, "players": 2,
+                "physicalTouch": 1, "responsiveProfile": 1, "frames": 360,
             })
             page = context.new_page()
             page.on("console", lambda message, slot=player: messages[slot].append(message.text))
@@ -46,8 +41,9 @@ def main() -> int:
         except Exception:
             print(f"startup diagnostics={messages}")
             raise
-        pages[0].keyboard.down("ArrowLeft")
-        pages[1].keyboard.down("ArrowRight")
+        for page, key in zip(pages, ("ArrowLeft", "ArrowRight")):
+            page.frame_locator("#runtime").locator("canvas").focus()
+            page.keyboard.down(key)
         for page in pages:
             page.wait_for_function(
                 "document.getElementById('runtime')?.contentWindow?.__eaglerNetplayLanStageDone === true",

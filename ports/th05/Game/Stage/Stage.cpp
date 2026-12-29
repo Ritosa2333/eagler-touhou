@@ -193,8 +193,6 @@ void CStage::InitChara()
 	m_pChara->m_charaShootTimer=0;
 	m_pChara->m_power=CGame::GVar().m_curPower;		//assign twice to avoid floating text "FullPower"
 	m_pChara->SetPower(CGame::GVar().m_curPower);
-//	m_pChara->m_power=128;					//TODO: remove these two lines which are only for test use
-//	m_pChara->SetPower(128);
 	m_pChara->m_getPointItemPerformance=0;
 }
 

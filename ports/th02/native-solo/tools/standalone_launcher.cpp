@@ -399,16 +399,14 @@ Arguments parse_arguments() {
         }
         if (flag == L"--assets" || flag == L"--settings-dir") fail(L"The standalone EXE manages assets and settings. Use --package-user-root to select another profile.");
         args.child.push_back(flag);
-        if (flag == L"--dump" || flag == L"--smoke-evidence") {
+        if (flag == L"--dump") {
             if (++i >= count || !*argv[i]) fail(flag + L" needs a path.");
             args.child.push_back(fs::absolute(argv[i]).lexically_normal().wstring());
         }
     }
     if (args.check && !args.child.empty()) fail(L"--package-check cannot be combined with game arguments.");
     args.diagnostic = args.check || std::any_of(args.child.begin(), args.child.end(), [](const auto& arg) {
-        return arg == L"--self-test" || arg == L"--settings-probe" || arg == L"--smoke-test" || arg == L"--dump" ||
-               arg == L"--timed-test" || arg == L"--score-timed-test" || arg == L"--async-practice-test" || arg == L"--async-exit-test" ||
-               arg == L"--retry-benchmark";
+        return arg == L"--dump";
     });
     return args;
 }

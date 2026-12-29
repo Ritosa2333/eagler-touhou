@@ -463,7 +463,6 @@ int main(int argc, char** argv) {
         const char* path = argv[2];
         const int frames = std::atoi(argv[3]);
         bool extra = false;
-        bool noskip = true;
         int clear_at = -1;
         int draw_from = 1;
         i32 difficulty = 1;
@@ -480,7 +479,6 @@ int main(int argc, char** argv) {
         std::unordered_map<int, u32> inject;
         for (int a = 4; a < argc; ++a) {
             if (std::strncmp(argv[a], "extra=", 6) == 0) extra = std::atoi(argv[a] + 6) != 0;
-            else if (std::strncmp(argv[a], "noskip=", 7) == 0) noskip = std::atoi(argv[a] + 7) != 0;
             else if (std::strncmp(argv[a], "diff=", 5) == 0) difficulty = std::atoi(argv[a] + 5);
             else if (std::strncmp(argv[a], "score=", 6) == 0) score = std::atoi(argv[a] + 6);
             else if (std::strncmp(argv[a], "shot=", 5) == 0) shot = std::atoi(argv[a] + 5);
@@ -562,7 +560,6 @@ int main(int argc, char** argv) {
                                                      session.sfx_events.ids.end(), 0x11));
             }
             session.injected_input = inject.count(f) ? inject[f] : 0;
-            session.ending.smoke_skip = !noskip;
             if (draw_file) device.begin_frame();
             if (!session.logic_step()) { std::fprintf(stderr, "%s\n", session.failure.c_str()); return 1; }
             if (playback_path != nullptr) {
@@ -570,7 +567,6 @@ int main(int argc, char** argv) {
                 if (replay_title_frame == 0 && session.supervisor.current == SceneId::Title) replay_title_frame = f + 1;
             }
             if (draw_file && f + 1 >= draw_from) device.write_frame(draw_file.get(), f + 1);
-            session.ending.smoke_skip = !noskip;
         }
         std::printf("scene=%d ending_live=%d ending_index=%d finished=%d title_live=%d title_screen=%d "
                     "title_origin=%d color=%x lines=%d paints=%d bgm=%s msg=%s current_bgm=%s loading=%d\n",
@@ -1604,7 +1600,7 @@ int main(int argc, char** argv) {
         // --state-digest 在绘制链运行后取玩法快照，标准输出用 game-digest 的摘要格式。
         // --through-ending 从同一局继续记录结局和 Staff Roll，直到结局结束。
         // <out.jsonl> 的两种写法：
-        //   "digest:<dst>"  每帧一行整段摘要（DrawDigest.hpp，tools/oracle/draw-compare.py frame_digests 同口径；tests/th16/draw-long.test.mjs）
+        //   "digest:<dst>"  每帧一行整段摘要（DrawDigest.hpp，tools/oracle/draw-compare.py frame_digests 同口径；tests/th16/harness/draw-long.test.mjs）
         //   "fd:<n>"        直接使用继承来的文件描述符（两种行格式都可，经管道流式读，整段不落盘）
         const bool draw_mode = command == "game-draw";
         const std::string_view draw_option = draw_mode && argc >= 17 ? argv[argc - 1] : "";
@@ -1679,7 +1675,6 @@ int main(int argc, char** argv) {
         // argv[14] = mode（game-oracle.py --mode 同口径）：0 普通 / 1 练习 / 2 符卡练习；0x449190 普通模式默认 replay_slot = -1
         session.globals.set_mode((argc >= 15 && argv[14][0] != '\0') ? std::atoi(argv[14]) : 0);
         if (!enemy_script.empty()) {
-            session.sync_enemy_count = false;
             session.globals.replay_slot = 0;  // 旧 player.json 桩在 replay_slot=0 下录制
         }
         if (argc >= 11 && argv[10][0] != '\0') session.globals.difficulty = std::atoi(argv[10]);
@@ -1863,10 +1858,9 @@ int main(int argc, char** argv) {
         }
         bool first_printed = true;
         i32 held = 0;
-        i32 enemy_hold = -1;
+        i32 enemy_hold = enemy_script.empty() ? -1 : session.game.world.enemy_count;
         i32 dialogue_hold = -1;
         // 提供了 enemies/dialogue 时间表时，由桩接管 PlayerWorld 对应字段（保持“最后一次赋值”语义）
-        if (!enemy_script.empty()) session.sync_enemy_count = false;
         // 与 game-oracle.py 同口径：游戏场景结束（回标题 / 结局 / 退出）后没有 GameManager 可对拍，
         // 在该帧停止，不再记录帧；scene_exit 为切换到的场景号
         i32 scene_exit = -1;
@@ -1884,9 +1878,10 @@ int main(int argc, char** argv) {
             bgm_trace.frame = f + 1;
             trace_state.current = f + 1;
             device.begin_frame();
-            if (f + 1 >= vm_dump_frame && f + 1 <= vm_dump_end) session.renderer.trace_frame = f + 1;
-            session.renderer.trace_current = f + 1;
+            session.renderer.trace_frame = f + 1 >= vm_dump_frame && f + 1 <= vm_dump_end ? f + 1 : -1;
             if (!session.logic_step()) return fail(session.failure.c_str());
+            // 0x16 自机更新读取帧首的数量，0x1a 敌机更新后快照仍按输入时间表记录。
+            if (enemy_hold >= 0) session.game.world.enemy_count = enemy_hold;
             if (!session.game_live) {
                 if (exit_frame == 0) {
                     scene_exit = i32(session.supervisor.current);
@@ -2553,6 +2548,7 @@ int main(int argc, char** argv) {
             draw_out = std::fopen(draw_path, "w");
             if (draw_out == nullptr) return fail("cannot open draw output");
         }
+        std::vector<TitleScene::Event> title_events;
         for (int f = 0; f < frames; ++f) {
             session.injected_input = 0;
             for (const Key& k : script) if (k.frame == f) session.injected_input |= k.bits;
@@ -2567,6 +2563,9 @@ int main(int argc, char** argv) {
             device.begin_frame();
             const SceneId before = session.supervisor.current;
             if (!session.logic_step()) return fail(session.failure.c_str());
+            auto& events = session.title.events;
+            title_events.insert(title_events.end(), events.begin(), events.end());
+            events.clear();
             if (trace_scenes && session.supervisor.current != before)
                 std::printf("scene-change frame=%d %d->%d\n", f, int(before), int(session.supervisor.current));
             if (draw_out != nullptr && f + 1 >= draw_from) device.write_frame(draw_out, f + 1);
@@ -2596,8 +2595,7 @@ int main(int argc, char** argv) {
             std::printf("scores play_count=%u play_time=%llu total_time=%llu bgm=%x\n", b.play_count,
                         (unsigned long long)b.play_time, (unsigned long long)session.scores.total_play_time(), bgm);
         }
-        for (const TitleScene::Event& e : session.title_events) std::printf("event %s %d\n", e.kind, e.value);
-        for (const TitleScene::Event& e : title.events) std::printf("event %s %d\n", e.kind, e.value);
+        for (const TitleScene::Event& e : title_events) std::printf("event %s %d\n", e.kind, e.value);
         if (dump_ascii) {
             for (i32 i = 0; i < session.ascii.entry_count(); ++i) {
                 const AsciiManager::Entry& e = session.ascii.entry(i);

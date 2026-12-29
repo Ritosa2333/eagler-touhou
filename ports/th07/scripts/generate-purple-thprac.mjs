@@ -159,7 +159,7 @@ const files = {
   'src/PurpleLicense.hpp': banner + '#pragma once\nnamespace PracticeRuntime { inline constexpr const char* purple_license = ' + JSON.stringify(read('LICENCE')) + '; }\n',
   'src/PurpleVisuals.hpp': banner + '#pragma once\n#include <cmath>\n#include <imgui.h>\n#include "BulletManager.hpp"\n#include "GameManager.hpp"\n#include "Player.hpp"\nnamespace PracticeRuntime {\n' + hitbox + '\n}\n',
   'src/PurpleSharedLabels.hpp': sharedLabels,
-  'audit/source-contracts/th07-purple-inventory.json': JSON.stringify(inventory, null, 2) + '\n',
+  'scripts/th07-purple-inventory.json': JSON.stringify(inventory, null, 2) + '\n',
 };
 for (const [file, contents] of Object.entries(files)) {
   const normalized = contents.split('\n').map(line => line.trimEnd()).join('\n');

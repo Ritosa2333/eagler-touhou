@@ -1,3 +1,4 @@
+#include "audio/offline.hpp"
 #include "harness/test_framework.hpp"
 
 #ifndef TH13_AUDIO_MIXER_ONLY
@@ -46,7 +47,7 @@ std::vector<float> render(AudioDevice& audio, u32 frames) {
 
 i32 attenuation_for(i32 id, i32 volume) {
     AudioDevice audio;
-    CHECK(audio.initialize_effects_for_test(kAssetRoot));
+    CHECK(th13test::load_effects(audio, kAssetRoot));
     audio.effect_volume = volume;
     CHECK(audio.enqueue(id));
     audio.update();
@@ -57,7 +58,7 @@ i32 attenuation_for(i32 id, i32 volume) {
 
 TEST(request_observer_preserves_raw_order_and_does_not_change_queue) {
     AudioDevice audio;
-    CHECK(audio.initialize_effects_for_test(kAssetRoot));
+    CHECK(th13test::load_effects(audio, kAssetRoot));
     std::vector<AudioDevice::RequestObservation> observed;
     audio.request_observer = [&](const auto& request) { observed.push_back(request); };
     CHECK(audio.enqueue(60, -96.f));
@@ -82,8 +83,8 @@ TEST(request_observer_preserves_raw_order_and_does_not_change_queue) {
 
 TEST(direct_buffer_pan_preserves_playback_and_start_pan) {
     AudioDevice audio, reference;
-    CHECK(audio.initialize_effects_for_test(kAssetRoot));
-    CHECK(reference.initialize_effects_for_test(kAssetRoot));
+    CHECK(th13test::load_effects(audio, kAssetRoot));
+    CHECK(th13test::load_effects(reference, kAssetRoot));
     CHECK(audio.enqueue(30, -96.f));
     CHECK(reference.enqueue(30, -96.f));
     audio.update();
@@ -126,7 +127,7 @@ TEST(audio_failure_paths_are_explicit_and_not_silent_devices) {
     CHECK(!uninitialized.seek_music_frames(0));
 
     AudioDevice missing;
-    CHECK(!missing.initialize_effects_for_test("artifacts/reference/raw/__absent__"));
+    CHECK(!th13test::load_effects(missing, "artifacts/reference/raw/__absent__"));
     CHECK(!missing.error.empty());
     CHECK(!missing.statistics().ready);
     CHECK(!missing.enqueue(0));
@@ -137,19 +138,19 @@ TEST(audio_failure_paths_are_explicit_and_not_silent_devices) {
     CHECK(!no_device.statistics().ready);
 
     AudioDevice effects;
-    CHECK(effects.initialize_effects_for_test(kAssetRoot));
+    CHECK(th13test::load_effects(effects, kAssetRoot));
     CHECK(effects.statistics().ready);
     CHECK(!effects.statistics().device);
     CHECK(effects.enqueue(-1));
     CHECK(effects.error.empty());
 
     AudioDevice invalid_high;
-    CHECK(invalid_high.initialize_effects_for_test(kAssetRoot));
+    CHECK(th13test::load_effects(invalid_high, kAssetRoot));
     CHECK(!invalid_high.enqueue(71));
     CHECK(invalid_high.error.find("Invalid") != std::string::npos);
 
     AudioDevice highest;
-    CHECK(highest.initialize_effects_for_test(kAssetRoot));
+    CHECK(th13test::load_effects(highest, kAssetRoot));
     CHECK(highest.enqueue(70));
     CHECK(highest.stop(70));
     highest.update();
@@ -157,22 +158,22 @@ TEST(audio_failure_paths_are_explicit_and_not_silent_devices) {
     CHECK(highest.error.find("Invalid") != std::string::npos);
 
     AudioDevice commands;
-    CHECK(commands.initialize_effects_for_test(kAssetRoot));
+    CHECK(th13test::load_effects(commands, kAssetRoot));
     CHECK(!commands.queue_music(0, 0, ""));
     CHECK(commands.error.find("Invalid") != std::string::npos);
 
     AudioDevice code;
-    CHECK(code.initialize_effects_for_test(kAssetRoot));
+    CHECK(th13test::load_effects(code, kAssetRoot));
     CHECK(!code.queue_music(10, 0, ""));
     CHECK(code.error.find("Invalid") != std::string::npos);
 
     AudioDevice long_text;
-    CHECK(long_text.initialize_effects_for_test(kAssetRoot));
+    CHECK(th13test::load_effects(long_text, kAssetRoot));
     CHECK(!long_text.queue_music(1, 0, std::string(256, 'x')));
     CHECK(long_text.error.find("Invalid") != std::string::npos);
 
     AudioDevice full;
-    CHECK(full.initialize_for_test(kAssetRoot, kMusicArchive));
+    CHECK(th13test::load_music(full, kAssetRoot, kMusicArchive));
     for (int n = 0; n < 31; ++n)
         CHECK(full.queue_music(1, 0, "th13_01.wav"));
     CHECK(full.finish_music_requests());
@@ -203,7 +204,7 @@ TEST(global_effect_volume_is_read_at_voice_start_not_initialize) {
     AudioDevice audio;
     CHECK_EQ(audio.effect_volume, 80);
     audio.effect_volume = 20;
-    CHECK(audio.initialize_effects_for_test(kAssetRoot));
+    CHECK(th13test::load_effects(audio, kAssetRoot));
     CHECK_EQ(audio.effect_volume, 20);
     CHECK(audio.enqueue(0));
     audio.update();
@@ -214,7 +215,7 @@ TEST(global_effect_volume_is_read_at_voice_start_not_initialize) {
     const auto fixed = render(audio, 512);
 
     AudioDevice reference;
-    CHECK(reference.initialize_effects_for_test(kAssetRoot));
+    CHECK(th13test::load_effects(reference, kAssetRoot));
     reference.effect_volume = 20;
     CHECK(reference.enqueue(0));
     reference.update();
@@ -228,7 +229,7 @@ TEST(global_effect_volume_is_read_at_voice_start_not_initialize) {
     CHECK_EQ(audio.voice_attenuation(0), -1900);
 
     AudioDevice late;
-    CHECK(late.initialize_effects_for_test(kAssetRoot));
+    CHECK(th13test::load_effects(late, kAssetRoot));
     late.effect_volume = 50;
     CHECK(late.enqueue(0));
     late.update();
@@ -237,14 +238,14 @@ TEST(global_effect_volume_is_read_at_voice_start_not_initialize) {
 
 TEST(se_volume_curve_reaches_pcm_gain) {
     AudioDevice loud;
-    CHECK(loud.initialize_effects_for_test(kAssetRoot));
+    CHECK(th13test::load_effects(loud, kAssetRoot));
     loud.effect_volume = 100;
     CHECK(loud.enqueue(20));
     loud.update();
     const auto loud_pcm = render(loud, 2048);
 
     AudioDevice soft;
-    CHECK(soft.initialize_effects_for_test(kAssetRoot));
+    CHECK(th13test::load_effects(soft, kAssetRoot));
     soft.effect_volume = 80;
     CHECK(soft.enqueue(20));
     soft.update();
@@ -275,7 +276,7 @@ TEST(pan_entries_aggregate_like_0x460c50) {
     };
     for (const auto& row : rows) {
         AudioDevice audio;
-        CHECK(audio.initialize_effects_for_test(kAssetRoot));
+        CHECK(th13test::load_effects(audio, kAssetRoot));
         CHECK(audio.enqueue(0, row.pan));
         audio.update();
         CHECK_EQ(audio.voice_pan(0), row.expected);
@@ -283,7 +284,7 @@ TEST(pan_entries_aggregate_like_0x460c50) {
 
     {
         AudioDevice audio;
-        CHECK(audio.initialize_effects_for_test(kAssetRoot));
+        CHECK(th13test::load_effects(audio, kAssetRoot));
         CHECK(audio.enqueue(0, 192.0f));
         CHECK(audio.enqueue(0, -192.0f));
         audio.update();
@@ -292,7 +293,7 @@ TEST(pan_entries_aggregate_like_0x460c50) {
     }
     {
         AudioDevice audio;
-        CHECK(audio.initialize_effects_for_test(kAssetRoot));
+        CHECK(th13test::load_effects(audio, kAssetRoot));
         CHECK(audio.enqueue(0, 192.0f));
         CHECK(audio.enqueue(0, 96.0f));
         audio.update();
@@ -300,7 +301,7 @@ TEST(pan_entries_aggregate_like_0x460c50) {
     }
     {
         AudioDevice audio;
-        CHECK(audio.initialize_effects_for_test(kAssetRoot));
+        CHECK(th13test::load_effects(audio, kAssetRoot));
         CHECK(audio.enqueue(0, 192.0f));
         CHECK(audio.enqueue(0));
         audio.update();
@@ -308,7 +309,7 @@ TEST(pan_entries_aggregate_like_0x460c50) {
     }
     {
         AudioDevice audio;
-        CHECK(audio.initialize_effects_for_test(kAssetRoot));
+        CHECK(th13test::load_effects(audio, kAssetRoot));
         for (int n = 0; n < 61; ++n)
             CHECK(audio.enqueue(0, 192.0f));
         CHECK_EQ(audio.statistics().dropped_requests, u64(1));
@@ -319,7 +320,7 @@ TEST(pan_entries_aggregate_like_0x460c50) {
 
     {
         AudioDevice audio;
-        CHECK(audio.initialize_effects_for_test(kAssetRoot));
+        CHECK(th13test::load_effects(audio, kAssetRoot));
         for (i32 id = 0; id < 12; ++id)
             for (int n = 0; n < 60; ++n)
                 CHECK(audio.enqueue(id, 96.0f));
@@ -336,7 +337,7 @@ TEST(pan_entries_aggregate_like_0x460c50) {
 
 TEST(pan_reaches_pcm_balance) {
     AudioDevice plain;
-    CHECK(plain.initialize_effects_for_test(kAssetRoot));
+    CHECK(th13test::load_effects(plain, kAssetRoot));
     CHECK(plain.enqueue(0));
     plain.update();
     const auto centered = render(plain, 1024);
@@ -344,13 +345,13 @@ TEST(pan_reaches_pcm_balance) {
     CHECK(channel_nonzero(centered, 1));
 
     AudioDevice zero_pan;
-    CHECK(zero_pan.initialize_effects_for_test(kAssetRoot));
+    CHECK(th13test::load_effects(zero_pan, kAssetRoot));
     CHECK(zero_pan.enqueue(0, 0.0f));
     zero_pan.update();
     CHECK(render(zero_pan, 1024) == centered);
 
     AudioDevice right;
-    CHECK(right.initialize_effects_for_test(kAssetRoot));
+    CHECK(th13test::load_effects(right, kAssetRoot));
     CHECK(right.enqueue(0, 192.0f));
     right.update();
     const auto right_pcm = render(right, 1024);
@@ -358,7 +359,7 @@ TEST(pan_reaches_pcm_balance) {
     CHECK(channel_nonzero(right_pcm, 1));
 
     AudioDevice left;
-    CHECK(left.initialize_effects_for_test(kAssetRoot));
+    CHECK(th13test::load_effects(left, kAssetRoot));
     CHECK(left.enqueue(0, -192.0f));
     left.update();
     const auto left_pcm = render(left, 1024);
@@ -366,7 +367,7 @@ TEST(pan_reaches_pcm_balance) {
     CHECK(!channel_nonzero(left_pcm, 1));
 
     AudioDevice averaged;
-    CHECK(averaged.initialize_effects_for_test(kAssetRoot));
+    CHECK(th13test::load_effects(averaged, kAssetRoot));
     CHECK(averaged.enqueue(0, 192.0f));
     CHECK(averaged.enqueue(0, -192.0f));
     averaged.update();
@@ -376,7 +377,7 @@ TEST(pan_reaches_pcm_balance) {
 TEST(duplicate_voice_requests_coalesce_into_one_voice_per_update) {
     auto single = [](u32 requests) {
         AudioDevice audio;
-        CHECK(audio.initialize_effects_for_test(kAssetRoot));
+        CHECK(th13test::load_effects(audio, kAssetRoot));
         for (u32 n = 0; n < requests; ++n)
             CHECK(audio.enqueue(0));
         audio.update();
@@ -395,7 +396,7 @@ TEST(duplicate_voice_requests_coalesce_into_one_voice_per_update) {
 
 TEST(twelve_frame_channels_sixty_entries_and_stop_markers) {
     AudioDevice audio;
-    CHECK(audio.initialize_effects_for_test(kAssetRoot));
+    CHECK(th13test::load_effects(audio, kAssetRoot));
     for (i32 id = 0; id < 12; ++id)
         CHECK(audio.enqueue(id));
     CHECK(audio.enqueue(12));
@@ -417,7 +418,7 @@ TEST(twelve_frame_channels_sixty_entries_and_stop_markers) {
     CHECK_EQ(stats.started, started_before + 1);
 
     AudioDevice marker;
-    CHECK(marker.initialize_effects_for_test(kAssetRoot));
+    CHECK(th13test::load_effects(marker, kAssetRoot));
     CHECK(marker.enqueue(0));
     CHECK(marker.stop(0));
     CHECK(marker.enqueue(0));
@@ -427,7 +428,7 @@ TEST(twelve_frame_channels_sixty_entries_and_stop_markers) {
     CHECK_EQ(marker.statistics().dropped_requests, u64(1));
 
     AudioDevice playing;
-    CHECK(playing.initialize_effects_for_test(kAssetRoot));
+    CHECK(th13test::load_effects(playing, kAssetRoot));
     CHECK(playing.enqueue(55));
     playing.update();
     CHECK_EQ(playing.statistics().active_voices, 1u);
@@ -439,7 +440,7 @@ TEST(twelve_frame_channels_sixty_entries_and_stop_markers) {
     CHECK(!has_nonzero(render(playing, 2048)));
 
     AudioDevice all;
-    CHECK(all.initialize_effects_for_test(kAssetRoot));
+    CHECK(th13test::load_effects(all, kAssetRoot));
     CHECK(all.enqueue(0));
     CHECK(all.enqueue(20));
     all.update();
@@ -450,7 +451,7 @@ TEST(twelve_frame_channels_sixty_entries_and_stop_markers) {
     CHECK(!has_nonzero(render(all, 2048)));
 
     AudioDevice full;
-    CHECK(full.initialize_effects_for_test(kAssetRoot));
+    CHECK(th13test::load_effects(full, kAssetRoot));
     for (i32 id = 0; id < 12; ++id)
         CHECK(full.enqueue(id));
     CHECK(full.stop(12));
@@ -461,7 +462,7 @@ TEST(twelve_frame_channels_sixty_entries_and_stop_markers) {
 
 TEST(looping_voice_repeats_until_original_stop_marker) {
     AudioDevice audio;
-    CHECK(audio.initialize_effects_for_test(kAssetRoot));
+    CHECK(th13test::load_effects(audio, kAssetRoot));
     CHECK(audio.enqueue(55));
     audio.update();
     CHECK_EQ(audio.statistics().active_voices, 1u);
@@ -482,7 +483,7 @@ TEST(looping_voice_repeats_until_original_stop_marker) {
 
 TEST(real_asset_pcm_positive_and_negative_controls) {
     AudioDevice audible;
-    CHECK(audible.initialize_effects_for_test(kAssetRoot));
+    CHECK(th13test::load_effects(audible, kAssetRoot));
     audible.effect_volume = 100;
     CHECK(audible.enqueue(0));
     audible.update();
@@ -494,7 +495,7 @@ TEST(real_asset_pcm_positive_and_negative_controls) {
         CHECK(sample >= -1.0f && sample <= 1.0f);
 
     AudioDevice muted;
-    CHECK(muted.initialize_effects_for_test(kAssetRoot));
+    CHECK(th13test::load_effects(muted, kAssetRoot));
     muted.effect_volume = 0;
     CHECK(muted.enqueue(0));
     muted.update();
@@ -502,11 +503,11 @@ TEST(real_asset_pcm_positive_and_negative_controls) {
     CHECK(!has_nonzero(render(muted, 4096)));
 
     AudioDevice idle;
-    CHECK(idle.initialize_effects_for_test(kAssetRoot));
+    CHECK(th13test::load_effects(idle, kAssetRoot));
     CHECK(!has_nonzero(render(idle, 4096)));
 
     AudioDevice retire;
-    CHECK(retire.initialize_effects_for_test(kAssetRoot));
+    CHECK(th13test::load_effects(retire, kAssetRoot));
     CHECK(retire.enqueue(0));
     retire.update();
     const auto long_pcm = render(retire, 8192);

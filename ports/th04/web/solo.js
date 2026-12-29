@@ -285,8 +285,6 @@ async function restartPractice(config,retry=false){
 }
 window.addEventListener('pagehide',()=>{disposed=true;discardRetry();activeAttempt?.stop();recorder?.dispose();emulator?.dispose?.();});
 
-// Read-only diagnostics used by the standalone browser smoke test.
-export function readFrameStats(){return {limit:60,callbacks:emulator?.module.localFrameCount||0};}
 export function readSoloState(){
   if(emulator?.isWorker)return emulator.snapshot.state;
   if(!emulator||mailbox<0)return null;

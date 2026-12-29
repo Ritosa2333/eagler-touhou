@@ -1,14 +1,17 @@
+import {replayRoot} from '../target.mjs';
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import {readFile,mkdir,writeFile} from 'node:fs/promises';
 import {resolve} from 'node:path';
-import {applicationPage,applicationServer} from './application-fixture.mjs';
+import {applicationWasm,applicationPage,applicationServer} from './application-fixture.mjs';
 import {launchBrowser} from '../../../../tools/browser/launch.mjs';
 import {root,sha,report} from '../cpp/helpers.mjs';
 test('Staged vertex uploads preserve replay pixels, state and ordered transparency',{timeout:3600000},async()=>{
  const skip=Number(process.env.TH17_PIXEL_SKIP||0),count=Number(process.env.TH17_PIXEL_FRAMES||1800),interval=Number(process.env.TH17_PIXEL_INTERVAL||120),label=process.env.TH17_PIXEL_LABEL||'upload-equivalence';
+ assert.ok(Number.isSafeInteger(count)&&count>0&&Number.isSafeInteger(interval)&&interval>0,'Expected positive frame count and sample interval');
+ assert.ok(Number.isSafeInteger(skip)&&skip>=0,'Expected a non-negative frame offset');
  const server=await applicationServer(),browser=await launchBrowser(),out=resolve(root,'artifacts/performance',label);await mkdir(out,{recursive:true});
- const bytes=await readFile(resolve(root,'../[th17] 东方鬼形兽（汉化版+日文版）/Th17_ud0134.rpy')),results=[],wasmSha256=sha(await readFile(resolve(root,'artifacts/sdl-application/th17-application.wasm')));
+ const bytes=await readFile(resolve(replayRoot,'Th17_ud0134.rpy')),results=[],wasmSha256=sha(await readFile(applicationWasm));
  try{
   const page=await applicationPage(browser,server,2);
   for(const stage of (process.env.TH17_PIXEL_STAGES||'1,2,3,4,5,6,7').split(',').map(Number)){
