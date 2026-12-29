@@ -50,6 +50,8 @@ void sdl_game_close();
 void sdl_loop_start();
 void sdl_loop_stop();
 #ifdef __ANDROID__
+bool sdl_prepare_loading();
+bool sdl_draw_loading(u32 advance);
 void sdl_loop_pause(u32);
 void sdl_keys_clear();
 #endif
@@ -788,6 +790,9 @@ int main(int argc,char** argv){
             if(!resume_android_loading())break;
             next_event_pump=SDL_GetTicks()+16;
         }
+        // Present the loading screen before decoding assets, without ticking
+        // the animation or entering the game loop.
+        if(!prepared&&(!sdl_prepare_loading()||!sdl_draw_loading(0)||!graphics_ok()))break;
 #endif
         if(sdl_prepare_next()<0)break;
     }
