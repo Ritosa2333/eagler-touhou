@@ -1,10 +1,11 @@
 import {sha256Hex} from './resource-integrity.mjs';
 import {createBrowserKeyboard} from './directory-keyboard.mjs';
 import createModule from './th19.mjs';
-import {Netplay} from './netplay.mjs';
+import {Netplay,th19Program} from './netplay.mjs';
+import {loadBattleFrames} from './rollback-session.mjs';
 import {scanCodes} from './keyboard.mjs';
 import {decodeTh19Replay,TH19_RECORDING_LIMITS} from './th19-recording.mjs';
-import {createVersusRecorder,createReplayPlayer,describeReplay} from './replay-session.mjs';
+import {createVersusRecorder,createReplayPlayer,describeReplay,requireReplayBuild} from './replay-session.mjs';
 const game='th19',protocol='eagler-touhou/1',query=new URLSearchParams(location.search),$=s=>document.querySelector(s);
 let canvas=document.querySelector('canvas');
 // WebGL2 环境守卫：探针用一次性 canvas，不能碰游戏画布（SDL3 先拿上下文会触发
@@ -38,7 +39,7 @@ function clearKeyboard(){keyboard.clear();for(const code of [...inputSources.key
 const clearInput=()=>{core?._th19_touch_cancel();clearTouchKeys();joystickKeys.clear();inputSources.clear();netplay?.clear();core?._th19_keys_clear();};
 const motion=(x,y,direct)=>netplay?netplay.motion(x,y,direct):core?._th19_touch_motion(x,y,+!!direct);
 let core,gameOpened=false,roomOwned=false,launched=false,first=false,options={},configured=false,launchSerial=null,music=true,chain=Promise.resolve(),queue=Promise.resolve(),revision=0,stopping=false,touchUnlimited=false,touchGain=1;
-let player=null,build='',activeRecorder=null;
+let player=null,program,frameId,activeRecorder=null;
 const immutableFiles=new Map();
 const touchKeys=new Set(),touchPointers=new Map(),touchOrigins=new Map(),touchLast=new Map(),joystickKeys=new Set();let touchBombSerial=0,touchEscapeSerial=0;const pulseTimers=new Map();
 const emit=(event,fields={})=>parent.postMessage({protocol,game,epoch,event,...fields},location.origin);
@@ -138,8 +139,9 @@ case 'resources':for(const r of m.resources||[])await resource(r);return {};
 case 'launch':if(!configured)throw Error('请先配置游戏');launchSerial=Number.isSafeInteger(m.launchSerial)?m.launchSerial:null;if(!launched){core._th19_loop_stop();
  openGame();
  core._th19_loop_pause(0);launched=true;first=false;if(runtimeVariant==='multiplayer'&&options.netplayMode==='lan'){
- const recorder=activeRecorder=createVersusRecorder({build,names:options.netplayReplayNames,write:writeReplay,notice:message=>emit('notice',{message})});
- netplay=new Netplay(core,{onMatch:th09Match=>emit('runtime-info',{th09Match}),onPlayback:spectatorPlayback=>emit('runtime-info',{spectatorPlayback}),onBegin:config=>{if(options.netplayReplayAutoSave!==false)recorder.begin(config);},onConfirmed:bytes=>recorder.frame(bytes),onEnd:details=>recorder.end(details),onStatus:message=>emit('notice',{message}),onClose:message=>{emit('notice',{message});void stop().catch(fatal);},onResult:()=>{emit('notice',{message:'对局结束，已返回房间'});void stop().catch(fatal);}});
+ const recorder=activeRecorder=createVersusRecorder({build:program.build,names:options.netplayReplayNames,write:writeReplay,notice:message=>emit('notice',{message})});
+ const frames=options.netplaySpectator===true?null:await loadBattleFrames(frameId);
+ netplay=new Netplay(core,{frames,onMatch:th09Match=>emit('runtime-info',{th09Match}),onPlayback:spectatorPlayback=>emit('runtime-info',{spectatorPlayback}),onBegin:config=>{if(options.netplayReplayAutoSave!==false)recorder.begin(config);},onConfirmed:bytes=>recorder.frame(bytes),onEnd:details=>recorder.end(details),onStatus:message=>emit('notice',{message}),onClose:message=>{emit('notice',{message});void stop().catch(fatal);},onResult:()=>{emit('notice',{message:'对局结束，已返回房间'});void stop().catch(fatal);}});
  core._th19_loop_pause(1);await netplay.connect(options);
  }else core._th19_loop_start();$('#loading').textContent='';window.__th19Runtime={core,status,save,command,netplay};emit('runtime-info',{renderer:'SDL3 / WebGL2 / C++',architecture:protocol,version:'th19-eagler-adapter-1'});}return {};
 case 'sync':if(!player?.active){await activeRecorder?.snapshot();}await save();return {};
@@ -151,10 +153,10 @@ case 'playback':{
   if(launched&&!options.replayViewer&&!player?.active)throw Error('请先退出游戏再播放录像');
   if(m.stage!==undefined&&m.stage!==0)throw Error('录像章节无效');
   const name=path(m.path),bytes=core.FS.readFile(saveRoot+'/'+name);
-  const decoded=decodeTh19Replay(bytes);if(decoded.meta.build!==build)throw Error('录像来自不同游戏构建，请使用录制时的版本');
+  const decoded=decodeTh19Replay(bytes);requireReplayBuild(decoded.meta,program.build,program.buildId);
   clearInput();netplay?.close();netplay=null;
   if(decoded.meta.kind==='versus')openGame(decoded.meta.seed);
-  if(!player)player=createReplayPlayer({getCore:()=>core,restartNormal,build,onState:playback=>emit('runtime-info',{playback}),onError:fatal,onFrame:()=>{if(!first){first=true;emit('first-frame',launchSerial==null?{}:{launchSerial});}}});
+  if(!player)player=createReplayPlayer({getCore:()=>core,restartNormal,build:program.build,buildId:program.buildId,onState:playback=>emit('runtime-info',{playback}),onError:fatal,onFrame:()=>{if(!first){first=true;emit('first-frame',launchSerial==null?{}:{launchSerial});}}});
   launched=true;first=false;const playback=await player.open(name,bytes);$('#loading').textContent='';window.__th19Runtime={core,status,save,command,player};return {playback};
  }
  return {playback:await player?.control(m.action,m.value)};
@@ -243,7 +245,7 @@ async function restartNormal(meta){
 }
 const initialized=(async()=>{
  const response=await fetch(new URL('manifest.json',import.meta.url));if(!response.ok)throw Error('版本信息读取失败');
- const manifest=await response.json();if(!/^[a-f0-9]{64}$/.test(manifest.buildId))throw Error('版本信息无效');build=manifest.buildId;
+ const manifest=await response.json();program=th19Program(manifest);frameId=manifest.frameId;
  core=await newModule();
  bindModule();await mountSaves();core.FS.symlink(saveRoot,'/save');
  if(!validEpoch||query.get('managedData')!=='1'||parent===window||typeof parent.__eaglerPrepareManagedRuntimeDataV1!=='function')throw Error('请从 eagler-touhou 启动兽王园');

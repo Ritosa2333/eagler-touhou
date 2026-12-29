@@ -1,6 +1,6 @@
 import {ConfirmedTimeline,VersusReplayRunner} from './replay-session.mjs';
 import {PeerSocket} from './peer-socket.mjs';
-import {RollbackSession} from './rollback-session.mjs';
+import {RollbackSession,createBattleDriver,putFrame} from './rollback-session.mjs';
 import {nativeRollbackCore} from './native-adapter.mjs';
 import {th19StreamBegin,th19StreamFrame,th19StreamEnd,parseTh19StreamPacket,TH19_RECORDING_LIMITS} from './th19-recording.mjs';
 // The shared lobby supplies seats, characters and the authenticated relay URL.
@@ -10,9 +10,37 @@ const keyBits={KeyZ:1,Enter:1,NumpadEnter:1,KeyX:2,KeyC:4,ShiftLeft:8,ShiftRight
  ArrowUp:16,ArrowDown:32,ArrowLeft:64,ArrowRight:128,Escape:1024};
 const neutral=()=>({keys:0,direct:0,x:0,y:0});
 
+// Launcher verifies the complete immutable generation before navigating to it.
+// The room pin must agree with both the loaded module and its entry page.
+// Loose, dual-page builds have no generation and retain their manifest build ID.
+export function th19Program(manifest, page = location.href, source = import.meta.url) {
+ const valid = value => typeof value === 'string' && /^[a-f0-9]{64}$/.test(value);
+ if (manifest?.game !== 'th19' || manifest.protocol !== 'eagler-touhou/1' || !valid(manifest.buildId))
+  throw Error('联机版本信息无效');
+ const script = new URL(source), entry = new URL(page);
+ const path = /\/runtime\/th19\/multiplayer\/([^/]+)\//;
+ const generation = script.pathname.match(path)?.[1] ?? null;
+ if (generation || path.test(entry.pathname)) {
+  if (!valid(generation) || script.origin !== entry.origin || !script.pathname.endsWith('/netplay.mjs') ||
+      new URL('th19.html', script).pathname !== entry.pathname ||
+      manifest.product !== 'th19mp' || manifest.variant !== 'multiplayer' ||
+      manifest.profile !== 'multiplayer' || manifest.features?.multiplayer !== true ||
+      !valid(manifest.execution?.sha256) || !valid(manifest.frameId))
+   throw Error('兽王园多人程序与页面版本不一致');
+ }
+ return {build:generation ?? manifest.buildId, generation, buildId:manifest.buildId};
+}
+
+export function th19RoomBuild(program, url) {
+ const pins = url.searchParams.getAll('runtimeGeneration');
+ if (program.generation ? pins.length !== 1 || pins[0] !== program.generation : pins.length !== 0)
+  throw Error('兽王园房间与当前程序版本不一致');
+ return program.build;
+}
+
 export class Netplay {
- constructor(core,{onStatus=()=>{},onClose=()=>{},onResult=()=>{},onBegin=()=>{},onConfirmed=()=>{},onEnd=()=>{},onPlayback=()=>{},onMatch=()=>{}}={}){
-  this.onMatch=onMatch;this.matchReported=false;this.core=core;this.onStatus=onStatus;this.onClose=onClose;this.onResult=onResult;
+ constructor(core,{frames,onStatus=()=>{},onClose=()=>{},onResult=()=>{},onBegin=()=>{},onConfirmed=()=>{},onEnd=()=>{},onPlayback=()=>{},onMatch=()=>{}}={}){
+  this.frames=frames;this.onMatch=onMatch;this.matchReported=false;this.core=core;this.onStatus=onStatus;this.onClose=onClose;this.onResult=onResult;
   this.onBegin=onBegin;this.onConfirmed=onConfirmed;this.onEnd=onEnd;this.confirmedFrames=0;this.replayFlush=Promise.resolve();
   this.onPlayback=onPlayback;this.spectatorRevision=0;
   this.connected=false;this.active=false;this.finished=false;this.prepared=false;
@@ -49,8 +77,7 @@ export class Netplay {
    throw Error('兽王园房间难度或输入延迟无效');
   const response=await fetch(new URL('manifest.json',import.meta.url));
   if(!response.ok)throw Error('联机版本信息读取失败');
-  const manifest=await response.json(),build=manifest.buildId;
-  if(manifest.game!=='th19'||manifest.protocol!=='eagler-touhou/1'||!/^[a-f0-9]{64}$/.test(build))throw Error('联机版本信息无效');
+  const build=th19RoomBuild(th19Program(await response.json()),url);
   const mode=Number(options.netplayAdonisMode||0);if(![0,1,2].includes(mode))throw Error('兽王园回滚选项无效');
   this.rollbackEnabled=mode!==1;
   // The shared run serial gives each rematch a fresh, identical seed on both seats.
@@ -60,6 +87,9 @@ export class Netplay {
   this.helloConfig=JSON.stringify(this.config);
   this.core.eaglerOptions=options;
   if(spectator){this.connectSpectator(url,options);return;}
+  // The same Runtime iframe can host a later match before postMessage is
+  // delivered. Keep the original room and run without forwarding the URL.
+  this.matchSession=url.searchParams.get('room')+'/'+url.searchParams.get('run');
   this.side=side;this.core._th19_touch_side?.(side);this.delay=delay;this.direct=options.touchEnabled===true&&options.touchMovementMode==='touch-unlimited';
   globalThis.__eaglerNetplaySpectator=false;
   this.connected=true;this.lastReceived=performance.now();this.lastHello=0;this.lastPing=0;
@@ -213,10 +243,12 @@ export class Netplay {
   const workStart=performance.now();
   for(let count=0;count<steps;++count){
    const own=this.local.get(this.frame),other=this.remote.get(this.frame);
+   putFrame(this.driver,this.frame,false,own);putFrame(this.driver,this.frame,true,other);
+   if(this.driver.prepare(this.frame)!==1)throw Error('TH19 lockstep frame unavailable');
    const [left,right]=this.side===0?[own,other]:[other,own];
    const present=count===steps-1;
    const result=this.core._th19_network_step(this.frame,left.keys,right.keys,left.x,left.y,right.x,right.y,left.direct,right.direct,+present);
-   if(!result)throw Error('对局输入帧不连续');
+   if(!result||!this.driver.finish(this.frame)||this.driver.confirmed()!==this.frame)throw Error('对局输入帧不连续');
    this.confirm(this.frame,left,right,{result,winner:this.core._th19_network_winner?.()??-1,played:!!this.core._th19_played_frames(),hash:(this.frame+1)%120===0?this.core._th19_network_hash()>>>0:null});
    this.local.delete(this.frame);this.remote.delete(this.frame);++this.frame;--this.budget;
    globalThis.__eaglerNetplayLanFrame=globalThis.__eaglerNetplayLanConfirmed=this.frame;
@@ -267,13 +299,14 @@ export class Netplay {
   if(!this.core._th19_network_set_rules(...c.rules)||!this.core._th19_network_begin(c.seed,c.difficulty,...c.characters))throw Error('无法开始所选角色对局');
   this.selecting=false;this.prepared=true;this.clear();
   this.selectionLocal.clear();this.selectionRemote.clear();
+  this.driver=createBattleDriver(this.frames,this.side,this.rollbackEnabled?8:0);
   if(this.rollbackEnabled)this.prepareRollback();
   for(let i=0;i<this.delay;++i){this.local.set(i,neutral());this.remote.set(i,neutral());}
   this.send(packet(2));this.activate();
  }
  prepareRollback(){
   this.rollbackCore=nativeRollbackCore(this.core,{present:()=>this.rollbackPresent!==false});
-  this.rollback=new RollbackSession(this.rollbackCore,{side:this.side,window:8,
+  this.rollback=new RollbackSession(this.rollbackCore,{driver:this.driver,side:this.side,window:8,
    commit:(frame,effects)=>{
     this.rollbackCore.commit(effects);const confirmed=frame+1;
     this.confirm(frame,effects.left,effects.right,effects);
@@ -346,7 +379,7 @@ export class Netplay {
   if((this.side===0||this.side===1)&&!this.spectator&&!this.matchReported&&effects.played){
    const winner=effects.winner??-1;
    if(winner>=0||this.confirmedFrames%600===0){
-    this.onMatch({start:0,frames:this.confirmedFrames,...(winner>=0?{winner}:{})});
+    this.onMatch({session:this.matchSession,player:this.side,start:0,frames:this.confirmedFrames,...(winner>=0?{winner}:{})});
     if(winner>=0)this.matchReported=true;
    }
   }
@@ -449,8 +482,10 @@ export class Netplay {
   if(!this.connected)return;
   this.finishRecording(true);
   this.connected=false;this.active=false;clearInterval(this.timer);this.timer=null;
-  this.socket?.close();this.clear();
-  this.rollback?.close();this.rollback=null;
+  if(this.socket instanceof PeerSocket)this.socket.close(!reason);
+  else this.socket?.close();
+  this.clear();
+  this.rollback?.close();this.rollback=null;this.driver=null;
   if(this.prepared||this.selectionStarted)this.core._th19_network_end();
   globalThis.__eaglerNetplayLanActive=false;
   if(reason)this.onClose(reason);
