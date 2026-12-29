@@ -119,10 +119,10 @@ jobs:
       run: >-
         bun --bun run vitest run --project unit tests/react-main/metadata-service.test.mjs
         -t 'th16 restores the built-in practice option'
-    - name: Verify room installation lifecycle
+    - name: Verify installation, replay handoff and th09 spectator admission
       run: >-
         bun --bun run vitest run --project unit tests/react-main/browser-session-mounted.test.mjs
-        -t 'first room acknowledgement|importing after directory Create|room installation keeps visible|joining a room with no game|room settings reload overlay|iPhone game import|th02 downloads a saved solo REP|original warning, fullscreen, ready/configure/ACK launch and native success Exit|TH13 desktop tool rail'
+        -t 'first room acknowledgement|importing after directory Create|room installation keeps visible|joining a room with no game|room settings reload overlay|iPhone game import|th02 downloads a saved solo REP|th02 replay import|TH09 native title room start|original warning, fullscreen, ready/configure/ACK launch and native success Exit|TH13 desktop tool rail'
     - name: Verify installation policy and metadata revalidation
       run: >-
         bun --bun run vitest run --project repository --maxWorkers=1
@@ -137,6 +137,7 @@ jobs:
     - name: Verify release change planning
       run: >-
         bun --bun run vitest run --project repository --maxWorkers=1
+        tests/test-replay-files.mjs
         tests/test-runtime-source-plan.mjs
     - name: Verify compiled maintainer contracts
       run: >-

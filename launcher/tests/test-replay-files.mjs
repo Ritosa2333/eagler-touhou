@@ -14,7 +14,7 @@ import {
   replayImportAccept,
   replayImportAcceptFor,
   selectReplayExportPaths,
-} from "../.cache/build/browser/assets/launcher/replay-files.mjs";
+} from "../src/launcher/replay-files.mts";
 
 test("HSoB uses native DAT paths and preserves occupied Replay slots", () => {
   const prefix = "Main_replay";
