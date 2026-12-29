@@ -26,15 +26,15 @@ bool BattleInputs::valid(const Input &input) {
     return input.keys <= 2047 && input.direct <= 1 && Netplay::IsValidFrameInput(sample(input));
 }
 
-bool BattleInputs::reset(const Match &match, Word side) {
-    if (side > 1 || match.delay > 8)
+bool BattleInputs::reset(const Match &match, Word side, Word window) {
+    if (side > 1 || match.delay > 8 || !window || window > 12)
         return false;
     timeline = {};
     Netplay::CoreConfig config;
     config.localPlayer = side;
     config.inputDelay = match.delay;
     config.allowPrediction = match.rollback;
-    config.maxRollbackFrames = 8;
+    config.maxRollbackFrames = window;
     // Match the Web session's confirmed hold and short direction taps. Touch
     // displacement, bomb and pause belong to a single sampled tick.
     config.prediction = Netplay::InputPrediction::ConfirmedHold;
