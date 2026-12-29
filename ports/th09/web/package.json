@@ -10,7 +10,7 @@
     "test:archive-oracle": "node --test tests/oracle/archive.test.mjs",
     "web:build": "node scripts/build-sdl.mjs --release",
     "web:eagler": "node scripts/build-eagler.mjs",
-    "test:spectator-timeline": "node --test tests/multiplayer/spectator-timeline-adapter.test.mjs",
+    "test:spectator-timeline": "node ../../../tools/ports/required-tests.mjs ../../../tests/th09/server/spectator-timeline.test.mjs ../../../tests/th09/server/spectator-rewind.test.mjs",
     "test:server": "node ../../../tools/ports/required-tests.mjs ../../../tests/th09/server tests/server",
     "test:rollback": "node tests/multiplayer/run-tests.mjs",
     "test:skill-stop": "node tests/multiplayer/skill-stop-browser.mjs",

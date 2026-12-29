@@ -1,6 +1,7 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import {loadRuntime} from './runtime.mjs';
+import {dispatchTh09SpectatorAction} from '../../../ports/th09/web/sdl-runtime/spectator-timeline.mjs';
 import {SpectatorTape} from '../../../ports/th09/web/sdl-runtime/spectator-tape.mjs';
 const {SharedNetplay} = await loadRuntime('shared-netplay.mjs');
 
@@ -42,6 +43,16 @@ test('starting the next match releases the completed prefix and keeps current-ma
   const before=calls.length;n.seekSpectator(1);assert.equal(calls.length,before,'completed match is no longer seekable');
   n.seekSpectator(3);assert.deepEqual(calls.filter(c=>c[0]==='restart').at(-1),['restart',900,78,1,14]);
   assert.equal(n.spectatorTape.current.frame,900);assert.equal(n.spectatorTape.timeline(901).position,3);
+  // A drag can still refer to the previous match after the timeline drops it.
+  // The adapter must use the new retained start before asking the player to seek.
+  play(901);
+  const dragging=calls.length;
+  dispatchTh09SpectatorAction(n.core,'seek',1,{
+    readInfo:()=>[1,n.core._th09_spectator_frame()],
+    history:played=>n.spectatorTape.timeline(played),
+    onSeek:position=>n.seekSpectator(position),
+  });
+  assert.deepEqual(calls.slice(dragging,dragging+2),[['restart',900,78,1,14],['control',4,900]]);
   n.goLive();assert.deepEqual(calls.filter(c=>c[0]==='restart').at(-1),['restart',900,78,1,14]);
   assert.equal(n.spectatorTape.current.frame,900);assert.equal(n.spectatorTape.matches.length,1);
   assert.deepEqual(calls.filter(c=>c[0]==='control').at(-1),['control',2,1100]);

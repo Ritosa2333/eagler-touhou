@@ -1,6 +1,6 @@
 import assert from 'node:assert/strict';
 import test from 'node:test';
-import {createTh09SpectatorTimelineModel, dispatchTh09SpectatorAction} from '../../sdl-runtime/spectator-timeline.mjs';
+import {createTh09SpectatorTimelineModel, dispatchTh09SpectatorAction} from '../../../ports/th09/web/sdl-runtime/spectator-timeline.mjs';
 
 const words = ({played = 600, received = 700, edge = 680, target = 645, paused = 0,
   seeking = 1, following = 0, start = 10, round = 2, ended = 0} = {}) =>
@@ -58,9 +58,10 @@ test('pause, play, seek and live keep TH09 numeric control mapping behind adapte
     readInfo: () => words({played: 30, edge: 80}), history: () => null};
   dispatchTh09SpectatorAction(core, 'pause', undefined, common);
   dispatchTh09SpectatorAction(core, 'play', undefined, common);
+  dispatchTh09SpectatorAction(core, 'seek', 1, common);
   dispatchTh09SpectatorAction(core, 'seek', 100, common);
   dispatchTh09SpectatorAction(core, 'live', undefined, common);
-  assert.deepEqual(calls, [[0, 0], [3, 0], [1, 80]]);
+  assert.deepEqual(calls, [[0, 0], [3, 0], [1, 30], [1, 80]]);
   assert.equal(liveCalls, 1);
   assert.equal(seekFrame, null);
 });

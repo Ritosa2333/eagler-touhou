@@ -108,7 +108,7 @@ C:/packages/th09/bin/th09.exe --replay C:/replays/demo.rpy --uncapped --frame-ti
 
 | 验证类别 | 先准备的输入 | 命令与产物 |
 | --- | --- | --- |
-| 对战录像、按键、触控和观战 | Node.js 22.18 以上，无需素材或房间 SDK | 从主仓库根目录运行 `node tools/ports/required-tests.mjs tests/th09/server`。只测暂停跳转与回看时指定 `tests/th09/server/replay-player.test.mjs`。开启 `BUILD_TESTING` 且可找到 Node 时，`ctest -R th09.versus-replay` 也检查播放器与上传回执 |
+| 对战录像、按键、触控和观战 | Node.js 22.18 以上，无需素材或房间 SDK | 从主仓库根目录运行 `node tools/ports/required-tests.mjs tests/th09/server`。用 `npm run test:spectator-timeline --prefix ports/th09/web` 聚焦观战时间轴与跨局回看。只测对战录像暂停与跳转时指定 `tests/th09/server/replay-player.test.mjs`。开启 `BUILD_TESTING` 且可找到 Node 时，`ctest -R th09.versus-replay` 也检查播放器与上传回执 |
 | WASI 源码模块 | Node.js 22.18 以上；WASI SDK 34.0 安装目录 | `$env:WASI_SDK_ROOT='C:\tools\wasi-sdk-34.0-x86_64-windows'` 后运行 [cpp/build.mjs](../web/scripts/cpp/build.mjs)：`node ports/th09/web/scripts/cpp/build.mjs`。产物：`ports/th09/web/artifacts/cpp/game-core-test.wasm`、`game-core-test-build.json`。 |
 | 原版 C++ 对照 | 上表 WASI 模块；日文 1.50a `th09.exe`、`th09.dat`、`thbgm.dat`；`ports/th09/web/reference/native/unicorn-bounded.wasm`；Node 依赖 `@alexaltea/unicorn-js@2.1.4` | 首次运行 `npm --prefix ports/th09/web ci` 和 `npm install --prefix ports/th09/web --no-save --package-lock=false @alexaltea/unicorn-js@2.1.4`；之后运行 `npm --prefix ports/th09/web test`。 |
 | 对战回滚组件 | WASI SDK 34.0；仓库 `common/`；Node.js 22.18 以上 | 设置 `$env:WASI_SDK_BIN='C:\tools\wasi-sdk-34.0-x86_64-windows\bin'`、`$env:EAGLER_COMMON_ROOT=(Resolve-Path 'common').Path`，运行 `npm --prefix ports/th09/web run test:rollback`。报告写入 `ports/th09/web/artifacts/multiplayer-tests/`。 |
