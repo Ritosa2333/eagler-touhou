@@ -376,6 +376,8 @@ bool frame(double timestamp,void* epoch){
             input.inputDelay,{}};
     }
     eagler::overlay::SetRoomMatchStats(stats);
+    const bool waiting=live&&runtime.Channel().WaitingForConfirmedInput();
+    eagler::overlay::SetWaitingForPeer(waiting);
 #endif
     const bool rollback_clock=live&&runtime.Mode()==Netplay::AdonisMode::Rollback;
     if(rollback_clock){
@@ -556,6 +558,11 @@ bool frame(double timestamp,void* epoch){
             presented=application->presentation_draw(frame_alpha,interpolate,!frozen);
         }else presented=sdl_commit()!=0;
     }
+#if defined(TH_ENABLE_MULTIPLAYER_GAMEPLAY) && (defined(EAGLER_WEB_ROOM_HUD) || defined(TH_NATIVE_PLATFORM))
+    // A blocked 60 Hz tick has no pending Draw. Reuse the backbuffer so the
+    // room controls can repaint without advancing or replaying gameplay.
+    if(waiting&&!presented&&!result)application->engine.device.present_frame();
+#endif
     if(presented&&application)application->presentation_frame();
 #ifdef TH_ENABLE_MULTIPLAYER_GAMEPLAY
     if(presented&&application&&th10::multiplayer::live_motion::enabled){
@@ -783,6 +790,9 @@ EAGLER_WASM_EXPORT("sdl_loop_stop") void sdl_loop_stop(){
 #ifdef TH_ENABLE_MULTIPLAYER_GAMEPLAY
 #ifdef __EMSCRIPTEN__
     if(raf_guard.enabled()){guarded_clock_ready=false;cancel_guarded_requests();}
+#endif
+#if defined(EAGLER_WEB_ROOM_HUD) || defined(TH_NATIVE_PLATFORM)
+    eagler::overlay::SetWaitingForPeer(false);
 #endif
     raf_guard.Stop(loop_epoch);
     if(application)application->invalidate_remote_player_presentation();
