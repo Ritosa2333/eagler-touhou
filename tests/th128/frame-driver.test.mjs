@@ -4,6 +4,19 @@ import {createFrameTimeline} from '../../ports/th128-mp/runtime/frame-driver.mjs
 import {makeCoopRules} from '../../ports/th128-mp/runtime/coop-rules.mjs';
 import {createCoopLockstep} from '../../ports/th128-mp/runtime/coop-lockstep.mjs';
 import {createTimeline} from './frame-model.mjs';
+import {runWasiFrames, wasiCompiler} from '../runtime/frame-driver.mjs';
+
+// Public CI already has WASI. Compare the real C++ frame history with the
+// independent model even when the release peer was not built for this run.
+let frames;
+if (!process.env.TH128_TEST_PEER && wasiCompiler) {
+  const symbols = ['create', 'close', 'put', 'prepare', 'buttons', 'finish', 'dirty', 'rewind', 'confirmed']
+    .map(name => 'th128_frames_' + name);
+  const api = await runWasiFrames({
+    title: 'ports/th128-mp', source: 'ports/th128-mp/transport/frames.cpp', standard: 'c++20', symbols,
+  });
+  frames = Object.fromEntries(symbols.map(name => ['_' + name, api[name]]));
+}
 
 function makeRules(players, inputDelay, rollbackWindow) {
   return makeCoopRules({
@@ -38,7 +51,7 @@ async function play(rules, localSeat) {
     close() { assert.equal(saved.size, 0); },
   };
   const round = await createCoopLockstep({
-    rules, localSeat, engine, createTimeline,
+    rules, localSeat, engine, createTimeline: options => createTimeline(options, frames),
     send(packet) {
       if (packet.kind === 'ready') hello = packet;
       else assert.equal(packet.frame, inputDelay + sent++);
@@ -97,7 +110,8 @@ async function play(rules, localSeat) {
   } finally { round.close(); }
 }
 
-for (const players of [2, 3]) test(players + 'P reordered packets, stage barriers and committed effects', async () => {
+const driver = process.env.TH128_TEST_PEER ? 'author peer' : frames ? 'WASI' : 'model';
+for (const players of [2, 3]) test(players + 'P reordered packets, stage barriers and committed effects (' + driver + ')', async () => {
   for (const delay of [0, 2, 8]) for (const window of [0, 1, 2])
     for (let seat = 0; seat < players; seat++) await play(makeRules(players, delay, window), seat);
 });
