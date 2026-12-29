@@ -1,7 +1,16 @@
 function(eagler_android_license runtime target name source)
     file(SHA256 "${source}" hash)
     if(DEFINED license_${name} AND NOT license_${name} STREQUAL hash)
-        message(FATAL_ERROR "Conflicting Android licenses for ${name}")
+        # Some upstream trees use CRLF for the same notice. Keep both originals
+        # and still fail configuration if any part of the legal text differs.
+        file(READ "${EAGLER_ANDROID_ASSET_DIR}/licenses/${name}.txt" previous_text)
+        file(READ "${source}" current_text)
+        string(REPLACE "\r\n" "\n" previous_text "${previous_text}")
+        string(REPLACE "\r\n" "\n" current_text "${current_text}")
+        if(NOT previous_text STREQUAL current_text)
+            message(FATAL_ERROR "Conflicting Android licenses for ${name}")
+        endif()
+        set(name "${name}-${hash}")
     endif()
     set(license_${name} "${hash}" PARENT_SCOPE)
     set(records "${records}${runtime}\t${target}\t${name}.txt\t${hash}\t${source}\n" PARENT_SCOPE)

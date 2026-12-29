@@ -135,9 +135,14 @@ def check_licenses(archive, build, targets):
         if not name and not digest and not source and owner != "shared":
             continue
         path = Path(source)
-        if owner != "shared" and name != path.stem + ".txt":
-            raise ValueError(f"{owner}: wrong license name {name} for {source}")
         data = path.read_bytes()
+        if owner != "shared" and name != path.stem + ".txt":
+            original = f"assets/licenses/{path.stem}.txt"
+            if name != f"{path.stem}-{digest}.txt" or original not in required:
+                raise ValueError(f"{owner}: wrong license name {name} for {source}")
+            previous = archive.read(original)
+            if previous == data or previous.replace(b"\r\n", b"\n") != data.replace(b"\r\n", b"\n"):
+                raise ValueError(f"{owner}: conflicting license text for {source}")
         if not data or sha256(data).hexdigest() != digest:
             raise ValueError(f"{owner}: license source empty or changed since configuration: {source}")
         entry = f"assets/licenses/{name}"

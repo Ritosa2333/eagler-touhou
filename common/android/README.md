@@ -22,7 +22,7 @@ Flutter 校验 DATA 和运行包身份，再向 Relay 发送准备。游戏通�
 
 验收 APK 时用 `python common/android/check-apk.py APK --readelf LLVM_READELF --abi arm64-v8a --runtime th08 --runtime th08mp --runtime th09 --runtime th10 --runtime th10mp --cmake-build BUILD_DIR`。指定同一 ABI 的构建目录与实际运行库。Gradle 构建用该 ABI 含 `CMakeCache.txt` 的目录，检查器按其中的 `CMAKE_LIBRARY_OUTPUT_DIRECTORY` 查找未剥离的库。检查器比对 Flutter 启动参数、Build ID、未剥离符号和动态依赖，并报告各库体积。运行库的 ELF 记录名必须与 APK 中的库名一致，且须导出 SDL 宿主实际调用的 `SDL_main`。需要 SDL_image 的作品共用 `libSDL3_image.so`，检查器按 `IMG_Load_IO` 核对解码入口归属。
 
-保留构建时的许可原件。检查器按构建目录的 `android-licenses.tsv` 逐份核对原件与 APK 中的文件。目标在 `EAGLER_ANDROID_LICENSES` 声明专用文件，同名文件须逐字节一致。显式空字符串只表示该目标没有单独打包的声明，报告显示空列表，不能证明已审清全部依赖。只有 APK 时用 `--require-shared-fonts` 替代 `--cmake-build`，私有符号和许可来源未核，`licenseSources` 为 `null`。
+保留构建时的许可原件。检查器按构建目录的 `android-licenses.tsv` 逐份核对原件与 APK 中的文件。目标在 `EAGLER_ANDROID_LICENSES` 声明专用文件，同名文件逐字节相同时共用一份。仅 LF 与 CRLF 换行不同时，额外的原件以 SHA-256 后缀区分，分别核对。正文不同会使配置失败。显式空字符串只表示该目标没有单独打包的声明，报告显示空列表，不能证明已审清全部依赖。只有 APK 时用 `--require-shared-fonts` 替代 `--cmake-build`，私有符号和许可来源未核，`licenseSources` 为 `null`。
 
 SDL_ttf、FreeType 和 HarfBuzz 共用一份动态库。ImGui 通过这份库访问 FreeType，HarfBuzz 只供库内使用。升级后实机核对游戏文字、触控和聊天。
 
