@@ -6,7 +6,6 @@ import { tmpdir } from 'node:os';
 import { dirname, resolve } from 'node:path';
 import {PRODUCT_GAMES} from '../../common/contracts/product-catalog.mjs';
 import {preparePc98CandidateInputs, verifyPc98ResourceReuse} from '../lib/pc98-candidate-inputs.mjs';
-import {buildClassicCore, buildSoewCore} from '../../tools/build/pc98-web-cores.mjs';
 import {candidateInputs, readRuntimeSources} from '../../tools/ports/runtime-sources.mjs';
 
 const builders = {pc98, cmake, portable, th02, th05, th09, th12, th128, th14, th143, th19, thsss};
@@ -187,6 +186,7 @@ if (recipe === 'crash-reporter') {
 
 async function th02() {
   const port = source('normal', '');
+  const {buildSoewCore} = await import('../../tools/build/pc98-web-cores.mjs');
   const native = buildSoewCore({port, output, sdk, jobs, run});
   run(node, [resolve(port, 'scripts/build-eagler.mjs'), '--native-build=' + native, '--runtime-output=' + builds.normal]);
   await cp(builds.normal, builds.multiplayer, {recursive: true});
@@ -225,6 +225,7 @@ async function pc98() {
     await cp(uiSource, ui, {recursive:true});
     await cp(resolve(assets, 'native-th03'), nativeContent, {recursive:true, filter: path => !path.startsWith(uiSource)});
     const {findChromiumExecutable} = await import('../lib/chromium-executable.mjs');
+    const {buildClassicCore} = await import('../../tools/build/pc98-web-cores.mjs');
     const native = buildClassicCore({root, output, sdk, jobs, run,
       visual: {content: nativeContent, ui, chrome: await findChromiumExecutable()}});
     run(node, [resolve(port, 'scripts/build-eagler.mjs'), '--native-build=' + native,
