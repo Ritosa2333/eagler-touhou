@@ -301,6 +301,15 @@ void TestConfirmedHoldTouchSemantics()
             assert(held.x == (holdAxes ? sample.x : 0) && held.y == (holdAxes ? sample.y : 0));
             assert(held.buttons == 0x11 && held.touchUsed && !held.touchBomb);
             assert(held.analogMode == (mode == AnalogMode::DirectTouchBegin ? AnalogMode::DirectTouchDelta : mode));
+
+            // Some titles send one-shot displacements. Neither the analog
+            // mode nor touch flags are held, even at a confirmed frontier.
+            config.predictAnalog = false;
+            assert(core.Reset(config));
+            assert(core.ScheduleLocalInput(0, 0) && core.ScheduleLocalInput(1, 0));
+            assert(core.SubmitRemoteInput(1, 0, sample) == RemoteInputResult::Accepted);
+            assert(core.PrepareFrame(0).inputs[1] == sample);
+            assert(core.PrepareFrame(1).inputs[1] == FrameInput(0x11));
         }
 }
 
