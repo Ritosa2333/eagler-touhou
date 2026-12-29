@@ -30,10 +30,10 @@ void wait(Test ready, const char *reason) {
 }
 
 #if EXPECT_WEBRTC
-enum class Notice { Delayed, Missing, Error };
+enum class Notice { Delayed, Missing, Error, Retry };
 
-// A three-player mesh has no pair-only replacement route. Deliver the
-// departure to one survivor before SCTP closes and to the other afterwards.
+// A mesh receives notices on both sides of the SCTP close. A pair can
+// also leave while a replacement is pending after unsuccessful attempts.
 void departure(Notice notice) {
     using Json = nlohmann::json;
     rtc::WebSocketServer::Configuration config;
@@ -47,40 +47,95 @@ void departure(Notice notice) {
     });
     std::array<Netplay::NativeRoomTransport,3> rooms;
     std::array<std::shared_ptr<rtc::WebSocket>,3> sockets;
-    std::array<bool,3> ready{};
-    for (int seat : {0,1,2}) {
+    const int count = notice == Notice::Retry ? 2 : 3;
+    const auto capabilities = notice == Notice::Retry
+        ? Netplay::RoomCapabilities::InteractiveRtc() : Netplay::RoomCapabilities{};
+    for (int seat = 0; seat < count; ++seat) {
         const auto url = "ws://127.0.0.1:" + std::to_string(server.port()) + "/" + std::to_string(seat) + "?signal=1";
-        rooms[seat].Connect(url, "exit-order", seat, 3, false, {}, {});
+        rooms[seat].Connect(url, "exit-order", seat, count, false, {}, capabilities);
     }
     wait([&] {
         std::lock_guard lock(endpoints->mutex);
         for (auto &socket : endpoints->sockets)
             if (socket->isOpen()) sockets.at(socket->path().value().at(1)-'0') = socket;
-        return sockets[0] && sockets[1] && sockets[2];
+        return sockets[0] && sockets[1] && (count == 2 || sockets[2]);
     },"RTC signaling did not open");
     const auto send = [&](int seat, const Json &row) { sockets[seat]->send(row.dump()); };
-    for (int seat : {0,1,2})
-        send(seat, {{"type","peers"},{"peers",{(seat+1)%3,(seat+2)%3}}});
-    wait([&] {
-        for (int seat : {0,1,2}) {
-            while (auto raw = sockets[seat]->receive()) {
-                auto row = Json::parse(std::get<std::string>(*raw));
-                if (row.at("type") == "rtc-ready") ready[seat] = true;
-                if (row.at("type") == "signal") {
-                    row["from"] = seat;
-                    send(row.at("to").get<int>(),row);
+    for (int seat = 0; seat < count; ++seat) {
+        Json peers = Json::array({(seat+1)%count});
+        if (count == 3) peers.push_back((seat+2)%count);
+        send(seat, {{"type","peers"},{"peers",peers},{"rtcReplace",count == 2}});
+    }
+    const auto exchange = [&](unsigned generation) {
+        std::array<bool,3> ready{};
+        wait([&] {
+            for (int seat = 0; seat < count; ++seat) {
+                auto &room = rooms[seat];
+                room.Pump();
+                if (room.Failed()) throw std::runtime_error(room.LastError());
+                while (auto raw = sockets[seat]->receive()) {
+                    auto row = Json::parse(std::get<std::string>(*raw));
+                    if (row.value("generation",0u) != generation) continue;
+                    if (row.at("type") == "rtc-ready") {
+                        if (!generation && row.value("rtcWait",false) != (count == 2))
+                            throw std::runtime_error("unexpected RTC wait advertisement");
+                        ready[seat] = true;
+                    }
+                    if (row.at("type") == "signal") {
+                        row["from"] = seat;
+                        send(row.at("to").get<int>(),row);
+                    }
                 }
             }
+            return ready[0] && ready[1] && (count == 2 || ready[2]);
+        },"RTC data channels did not open");
+        for (int seat = 0; seat < count; ++seat) {
+            if (generation) send(seat, {{"type","rtc-replaced"},{"generation",generation}});
+            else send(seat, {{"type","route"},{"mode","rtc"}});
         }
-        return ready[0] && ready[1] && ready[2];
-    },"RTC data channels did not open");
-    for (int seat : {0,1,2}) send(seat, {{"type","route"},{"mode","rtc"}});
-    wait([&] {
-        for (auto &room : rooms) room.Pump();
-        return rooms[0].IsOpen() && rooms[1].IsOpen() && rooms[2].IsOpen();
-    },"RTC route did not start");
-
+        wait([&] {
+            for (int seat = 0; seat < count; ++seat) rooms[seat].Pump();
+            return rooms[0].IsOpen() && rooms[1].IsOpen() && (count == 2 || rooms[2].IsOpen());
+        },"RTC route did not start");
+    };
+    exchange(0);
     const Json left{{"type","peer-disconnected"},{"from",1}};
+    if (notice == Notice::Retry) {
+        // A local setup failure or unusable SDP leaves both players waiting
+        // for the next generation, with one failure report from each seat.
+        for (unsigned generation : {1u,2u,3u,4u}) {
+            for (int seat : {0,1}) {
+                send(seat, {{"type","rtc-replacing"},{"generation",generation},{"rtcWait",true}});
+                if (generation == 4) continue;
+                send(seat, {{"type","rtc-replace"},{"generation",generation},{"rtcWait",true},
+                    {"iceServers",generation == 1 ? Json::array({Json::object()}) : Json::array()}});
+                if (generation == 2)
+                    send(seat, {{"type","signal"},{"generation",generation},{"from",1-seat},
+                        {"description",{{"type","offer"},{"sdp","v=0\r\n"}}}});
+            }
+            if (generation == 3) { exchange(generation); continue; }
+            if (generation == 4) break;
+            std::array<int,2> reports{};
+            wait([&] {
+                for (int seat : {0,1}) {
+                    auto &room = rooms[seat];
+                    room.Pump();
+                    if (room.Failed() || room.Disconnected()) throw std::runtime_error("retry ended the run");
+                    while (auto raw = sockets[seat]->receive()) {
+                        auto row = Json::parse(std::get<std::string>(*raw));
+                        if (row.at("type") != "rtc-replace-failed") continue;
+                        if (row.at("generation") != generation || ++reports[seat] != 1 || !room.Recovering())
+                            throw std::runtime_error("incorrect replacement failure report");
+                    }
+                }
+                return reports[0] && reports[1];
+            }, "missing replacement failure");
+        }
+        wait([&] { rooms[0].Pump(); return rooms[0].Recovering(); }, "no replacement wait");
+        send(0,left);
+        wait([&] { rooms[0].Pump(); return rooms[0].PeerDisconnected(); }, "departure lost during retry");
+        return;
+    }
     send(2,left);
     wait([&] { rooms[2].Pump(); return rooms[2].PeerDisconnected(); }, "early notice lost");
     rooms[1].Shutdown();
@@ -159,6 +214,7 @@ int main() try {
     departure(Notice::Delayed);
     departure(Notice::Missing);
     departure(Notice::Error);
+    departure(Notice::Retry);
     departure(Notice::Delayed);
 #endif
 } catch (const std::exception &error) {

@@ -176,6 +176,18 @@ struct NativeRoomTransport::Impl::Rtc final : Impl
 
     void receiveRoute(const Json &message, const std::string &type, const std::atomic_bool *cancelled) override
     {
+        try {
+            receiveRtc(message, type, cancelled);
+        } catch (const std::exception &) {
+            // A failed ICE setup or SDP exchange belongs to this attempt.
+            // Protocol and service errors outside the replacement still end the run.
+            if (!replacing || !waitForRetry || (type != "rtc-replace" && type != "signal")) throw;
+            replacementFailed();
+        }
+    }
+
+    void receiveRtc(const Json &message, const std::string &type, const std::atomic_bool *cancelled)
+    {
         if (type == "peers") {
             if (route && message.value("route", Json(nullptr)) != "rtc") {
                 error = "The room no longer owns this WebRTC connection";
@@ -277,15 +289,10 @@ struct NativeRoomTransport::Impl::Rtc final : Impl
         } else if (type == "rtc-replace" && replacing && !transport && message.value("generation", 0u) == generation) {
             if (replacementRequested || failureReported) return;
             waitForRetry |= waitOnInputLoss && count == 2 && message.value("rtcWait", false);
-            try {
-                if (message.contains("iceServers")) iceServers = message.at("iceServers");
-                if (message.contains("fallbackIceServers")) fallbackIceServers = message.at("fallbackIceServers");
-                createTransport(message, cancelled);
-                if (transport) transport->AddPeer(1 - player);
-            } catch (const std::exception &) {
-                if (!waitForRetry) throw;
-                replacementFailed();
-            }
+            if (message.contains("iceServers")) iceServers = message.at("iceServers");
+            if (message.contains("fallbackIceServers")) fallbackIceServers = message.at("fallbackIceServers");
+            createTransport(message, cancelled);
+            if (transport) transport->AddPeer(1 - player);
         } else if (type == "rtc-replaced" && replacing && ready && message.value("generation", 0u) == generation) {
             replacing = waitForRetry = false;
             std::fprintf(stderr, "WebRTC transport restored (generation %u)\n", generation);
