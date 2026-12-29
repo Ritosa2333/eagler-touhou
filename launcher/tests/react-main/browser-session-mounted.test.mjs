@@ -80,7 +80,7 @@ before(async () => {
     export {PRODUCT_GAMES, multiplayerConfigForProduct} from './src/contracts/product-catalog.mts';
     export {encodeRoomInvite} from './src/launcher/room-invite.mts';
     export {validateReleaseCatalog} from './src/contracts/release-catalog.mts';
-    export {readCurrentPackageGeneration, readPackageObject} from './package/package-store.mjs';
+    export {readCurrentPackageGeneration, readPackageObject, retainPackageGeneration} from './package/package-store.mjs';
     export {parsePackageZip} from './package/package-zip.mjs';
     export {installParsedPackageZip} from './package/package-installer.mjs';
     export {resolveRoomInvite} from './src/launcher/route-state.mts';
@@ -1670,6 +1670,102 @@ async function delayScoreRead(root) {
   await until(()=>resume,'read waiting on IndexedDB');
   return () => resume();
 }
+
+async function seedLegacyRuntime(game, epoch = 1) {
+  const {generation} = await api.readCurrentPackageGeneration(game);
+  await api.retainPackageGeneration(game, generation.id, {leaseId: `runtime-${game}-${epoch}-abc123`});
+}
+
+async function mountLegacySolo(game) {
+  const f = await mountBrowser({initial:'/en.html?game=' + game, autoReady:false,
+    host:developmentAcquisitionHost([game]), seedPackages:[game], seedStorage(storage) {
+      storage.values.set(api.gamePreferenceStorageKey(game), JSON.stringify({music:'none', options:{touchEnabled:false, thpracEnabled:false}}));
+    }});
+  await React.act(async () => seedLegacyRuntime(game));
+  return f;
+}
+
+for (const game of ['th08', 'th10']) test(`${game} first save migration waits for confirmation of a legacy runtime lease`, async () => {
+  const f = await mountLegacySolo(game);
+  // Exercise both an existing save without the marker and a first-ever mount.
+  if (game === 'th08') await putLocalFiles('/savesth08', {'previous.bin':[7]});
+  const session = api.getTestSession();
+  const navigated = () => f.navigations.some(url => url !== 'about:blank');
+  const warning = async () => {
+    await start();
+    await until(() => navigated() || node('#decisionDialog').open, 'migration check before game navigation');
+    assert.equal(navigated(), false, 'the game can migrate files before sending ready');
+    assert.deepEqual(commands(), []);
+    assert.equal(node('#decisionTitle').textContent, api.translate('en', 'cloudSave.legacyMigrationTitle'));
+    assert.equal(node('#decisionMessage').textContent, api.translate('en', 'cloudSave.legacyMigrationWarning'));
+    assert.equal(node('#decisionConfirm').textContent, api.translate('en', 'cloudSave.legacyMigrationContinue'));
+  };
+
+  await warning();
+  await click('#decisionCancel');
+  await until(() => !playerOpen() && !node('#launch').disabled, 'cancelling returns to Start');
+  assert.equal(navigated(), false);
+  assert.equal(session.startupError.getSnapshot().open, false);
+
+  await warning();
+  await click('#decisionConfirm');
+  await until(navigated, 'the confirmed game may now open');
+  const firstDocument = f.native.document;
+  // Only TH08 gets a second old tab while the new game is loading.
+  if (game === 'th08') await React.act(async () => seedLegacyRuntime(game, 2));
+  // The real shell commits this marker before reporting ready.
+  await putLocalFiles('/saves' + game, {'.migration-v3':[1]});
+  await React.act(async () => f.native.emit('ready'));
+  if (game === 'th08') {
+    await until(() => node('#decisionDialog').open || commands().includes('launch'), 'check the later lease before launch');
+    assert.equal(node('#decisionTitle').textContent, api.translate('en', 'cloudSave.legacyMigrationTitle'));
+    assert.deepEqual(commands(), [], 'the potentially stale document must never be configured');
+    await click('#decisionConfirm');
+    await until(() => f.native.document !== firstDocument && f.native.location.href !== 'about:blank',
+      'a fresh document reads the saves after the second confirmation');
+    await React.act(async () => f.native.emit('ready'));
+  }
+  await until(() => session.getRuntime().getSnapshot().launched, 'first migration completes');
+  assert.equal(commands().filter(command => command === 'launch').length, 1);
+  await back();
+  await until(() => !playerOpen() && !node('#launch').disabled, 'exit after the first migration');
+
+  const before = f.navigations.length;
+  await start();
+  await until(() => f.navigations.slice(before).some(url => url !== 'about:blank') || node('#decisionDialog').open,
+    'the same old record does not require confirmation after migration');
+  assert.equal(node('#decisionDialog').open, false);
+  await React.act(async () => f.native.emit('ready'));
+  await until(() => commands().filter(command => command === 'launch').length === 2, 'restart after migration');
+});
+
+for (const game of ['th08', 'th09', 'th10']) test(`${game} legacy runtime lease allows solo play without a pending migration`, async () => {
+  const f = await mountLegacySolo(game);
+  // TH09 has no migration, so its save never needs a marker.
+  if (game !== 'th09') await putLocalFiles('/saves' + game, {'.migration-v3':[1]});
+  await start();
+  await until(() => f.native.location.href !== 'about:blank' || node('#decisionDialog').open, 'solo navigation');
+  assert.equal(node('#decisionDialog').open, false);
+  await React.act(async () => f.native.emit('ready'));
+  await until(() => commands().includes('launch'), 'solo launch');
+});
+
+for (const game of ['th08', 'th10']) test(`${game} legacy runtime lease does not block the separate room save`, async () => {
+  const f = await mountBrowser({initial:'/en.html?game=' + game + 'mp&mpRoom=1234', ...mountedRoomFixture(game),
+    holdHost:true, socketBoundary:true, nativeRoomPreview:true});
+  await React.act(async () => seedLegacyRuntime(game));
+  await acceptHeldHost(f);
+  await until(() => f.sockets.length, 'room transport');
+  const socket = f.sockets[0];
+  await React.act(async () => {
+    socket.open();
+    socket.message({type:'state', room:{playerCount:2, difficulty:1, phase:'lobby', seats:[null, null], spectators:[]}});
+  });
+  await until(() => api.getTestSession().getRuntime().getSnapshot().roomPreview || node('#decisionDialog').open,
+    'multiplayer preview', 15_000);
+  assert.equal(node('#decisionDialog').open, false);
+  assert.match(f.native.location.href, /runtimeVariant=multiplayer/);
+});
 
 for (const [game, cloud, legacy = false] of [
   ['th08', 'disabled'], ['th09', 'guest'], ['th10', 'disabled'], ['th10', 'unavailable'],
