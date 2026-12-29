@@ -163,12 +163,12 @@ bool CaptureWorld(Netplay::SparsePoolCapture<Count> &capture, World &world, bool
     return capture.CaptureOccupied(world.data(), occupied.data(), touch);
 }
 
-unsigned RunJournalSuite(bool packed)
+unsigned RunJournalSuite(bool packed, bool fastBulkCopy)
 {
     randomState = 0x98453219u;
     Netplay::SparsePoolCapture<Count> capture;
     Netplay::RollbackJournal journal;
-    assert(journal.Reset({8, sizeof(World) + sizeof(Object), Count * 2}));
+    assert(journal.Reset({8, sizeof(World) + sizeof(Object), Count * 2, fastBulkCopy}));
     const auto touch = [&](void *data, std::size_t bytes) { return journal.Touch(data, bytes); };
     World world{};
     for (auto &object : world) object.live = 1;
@@ -285,6 +285,8 @@ int main()
     OrderedRuns<1>(); OrderedRuns<7>(); OrderedRuns<8>(); OrderedRuns<9>();
     OrderedRuns<17>(); OrderedRuns<37>(); OrderedRuns<255>();
     unsigned rewinds = 0;
-    for (unsigned mode = 0; mode < 2; ++mode) rewinds += RunJournalSuite(mode != 0);
+    for (bool packed : {false, true})
+        for (bool fastBulkCopy : {false, true})
+            rewinds += RunJournalSuite(packed, fastBulkCopy);
     std::printf("sparse pool: PASS scalar/packed ordered runs, all byte alignments/nonzero values, dense/fragmented bytes, %u randomized rewinds, slot reuse and failure/retry checks\n", rewinds);
 }

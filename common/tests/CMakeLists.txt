@@ -208,6 +208,20 @@ add_executable(eagler_common_rollback_journal_test
 target_link_libraries(eagler_common_rollback_journal_test PRIVATE eagler::rollback)
 add_test(NAME eagler-common.rollback-journal COMMAND eagler_common_rollback_journal_test)
 
+add_executable(eagler_common_journal_coalesced_restore_test journal-coalesced-restore-test.cpp)
+target_link_libraries(eagler_common_journal_coalesced_restore_test PRIVATE eagler::rollback)
+add_test(NAME eagler-common.journal-coalesced-restore COMMAND eagler_common_journal_coalesced_restore_test)
+
+add_executable(eagler_common_copy_backend_test netplay-copy-backend-test.cpp)
+target_link_libraries(eagler_common_copy_backend_test PRIVATE eagler::rollback)
+add_test(NAME eagler-common.copy-backend COMMAND eagler_common_copy_backend_test)
+
+add_executable(eagler_common_confirmed_prefix_test netplay-confirmed-prefix-test.cpp)
+target_include_directories(eagler_common_confirmed_prefix_test PRIVATE
+    "${CMAKE_CURRENT_SOURCE_DIR}/fixtures/include")
+target_link_libraries(eagler_common_confirmed_prefix_test PRIVATE eagler::netplay_base)
+add_test(NAME eagler-common.confirmed-prefix COMMAND eagler_common_confirmed_prefix_test)
+
 add_executable(eagler_common_snapshot_policy_test
     snapshot-policy-test.cpp
 )

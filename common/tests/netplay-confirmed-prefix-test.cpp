@@ -22,11 +22,13 @@ struct World
         return tick == other.tick && rng == other.rng && bullets == other.bullets && players == other.players;
     }
 };
-Netplay::FrameInput Actual(unsigned player, unsigned frame)
+Netplay::FrameInput Actual(unsigned player, unsigned frame, bool incremental)
 {
     Netplay::FrameInput input;
     input.buttons = static_cast<std::uint16_t>(((frame / 7 + player) % 4) | (frame % 41 == 0 ? 8 : 0));
-    input.analogMode = frame % 29 == 0 ? Netplay::AnalogMode::DirectTouchBegin : Netplay::AnalogMode::DirectTouchDelta;
+    input.analogMode = Netplay::AnalogMode::DirectTouch;
+    if (incremental)
+        input.analogMode = frame % 29 == 0 ? Netplay::AnalogMode::DirectTouchBegin : Netplay::AnalogMode::DirectTouchDelta;
     input.x = static_cast<float>(static_cast<int>((frame * 13 + player * 7) % 17) - 8);
     input.y = static_cast<float>(static_cast<int>((frame * 3 + player * 11) % 7) - 3);
     input.touchBomb = frame % 71 == player;
@@ -47,7 +49,7 @@ void Step(World &world, const std::array<Netplay::FrameInput, Netplay::MAX_PLAYE
 struct Delivery { unsigned time, player, frame; };
 struct Totals { unsigned captured = 0, skipped = 0, corrected = 0, replayed = 0; };
 
-Totals Run(unsigned mode, unsigned players, unsigned scenario)
+Totals Run(unsigned mode, unsigned players, unsigned scenario, bool incremental)
 {
     auto core = std::make_unique<Netplay::RollbackCore>();
     Netplay::CoreConfig config;
@@ -64,7 +66,7 @@ Totals Run(unsigned mode, unsigned players, unsigned scenario)
     for (unsigned frame = 0; frame < Frames; ++frame)
     {
         std::array<Netplay::FrameInput, Netplay::MAX_PLAYERS> input{};
-        for (unsigned p = 0; p < players; ++p) input[p] = Actual(p, frame);
+        for (unsigned p = 0; p < players; ++p) input[p] = Actual(p, frame, incremental);
         Step(reference, input, players);
         expected[frame] = reference;
         for (unsigned p = 1; p < players; ++p)
@@ -118,11 +120,11 @@ Totals Run(unsigned mode, unsigned players, unsigned scenario)
     };
     for (unsigned wall = 0; wall < Frames + 100; ++wall)
     {
-        if (wall < Frames) assert(core->ScheduleLocalInput(wall, Actual(0, wall)));
+        if (wall < Frames) assert(core->ScheduleLocalInput(wall, Actual(0, wall, incremental)));
         while (next < network.size() && network[next].time <= wall)
         {
             const auto packet = network[next++];
-            const auto status = core->SubmitRemoteInput(static_cast<std::uint8_t>(packet.player), packet.frame, Actual(packet.player, packet.frame));
+            const auto status = core->SubmitRemoteInput(static_cast<std::uint8_t>(packet.player), packet.frame, Actual(packet.player, packet.frame, incremental));
             assert(status != Netplay::RemoteInputResult::ConflictingConfirmedInput);
             assert(status != Netplay::RemoteInputResult::TooOld && status != Netplay::RemoteInputResult::InvalidPlayer);
         }
@@ -146,15 +148,18 @@ Totals Run(unsigned mode, unsigned players, unsigned scenario)
 
 int main()
 {
-    for (unsigned players : {2u, 3u})
-        for (unsigned scenario : {0u, 1u, 2u})
-        {
-            const auto always = Run(0, players, scenario);
-            const auto conservative = Run(1, players, scenario);
-            const auto frontier = Run(2, players, scenario);
-            assert(frontier.captured < conservative.captured && frontier.captured < always.captured);
-            std::printf("prefix %uP/%u: saved ticks always=%u demand=%u frontier=%u; corrections=%u replay=%u\n",
-                        players, scenario, always.captured, conservative.captured, frontier.captured, frontier.corrected, frontier.replayed);
-        }
-    std::puts("TH07 confirmed-prefix rollback: PASS (18 runs x 4200 frames)");
+    for (bool incremental : {false, true})
+    {
+        for (unsigned players : {2u, 3u})
+            for (unsigned scenario : {0u, 1u, 2u})
+            {
+                const auto always = Run(0, players, scenario, incremental);
+                const auto conservative = Run(1, players, scenario, incremental);
+                const auto frontier = Run(2, players, scenario, incremental);
+                assert(frontier.captured < conservative.captured && frontier.captured < always.captured);
+                std::printf("prefix %s %uP/%u: saved ticks always=%u demand=%u frontier=%u; corrections=%u replay=%u\n",
+                            incremental ? "delta" : "absolute", players, scenario, always.captured, conservative.captured, frontier.captured, frontier.corrected, frontier.replayed);
+            }
+    }
+    std::puts("confirmed-prefix rollback: PASS (36 runs x 4200 frames)");
 }

@@ -36,7 +36,7 @@ done
 "$OUT/netplay-core-test"
 
 "$CXX" -std=c++20 -Isrc -I../../common/include \
-  tests/rollback-journal-test.cpp \
+  ../../common/tests/rollback-journal-test.cpp \
   ../../common/core/netplay/RollbackJournal.cpp \
   -o "$OUT/rollback-journal-test"
 "$OUT/rollback-journal-test"
