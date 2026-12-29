@@ -44,6 +44,17 @@ export class Pc98RollbackCore {
   }
   commit(frame){if(!this.api.pc98_rollback_commit(this.pointer,frame))throw Error('公共回滚核心无法提交输入');}
   commitDispatched(frame){if(!this.api.pc98_rollback_commit_dispatched(this.pointer,frame))throw Error('公共回滚核心无法提交已执行输入');}
+  // Includes authoritative rows captured ahead of the simulation clock.
+  // Only settled rows may publish irreversible effects.
+  get inputPrefix(){
+    let end=Infinity;
+    for(let slot=0;slot<this.players;++slot){
+      const through=this.api.pc98_rollback_confirmed(this.pointer,slot)>>>0;
+      if(through===INVALID)return 0;
+      end=Math.min(end,through+1);
+    }
+    return end;
+  }
   get settled(){const value=this.api.pc98_rollback_settled(this.pointer)>>>0;return value===INVALID?0:value+1;}
   get dirty(){const value=this.api.pc98_rollback_dirty(this.pointer)>>>0;return value===INVALID?null:value;}
   rewind(frame){if(!this.api.pc98_rollback_rewind(this.pointer,frame))throw Error('公共回滚核心无法恢复输入历史');}
