@@ -157,6 +157,11 @@ void scenario(unsigned seats, bool rollback) {
         capture(0, 0x80);
         require(sessions[0].tick(worlds[0]) == waiting, "lifecycle boundary waits for exact input");
     }
+    now += Netplay::ConfirmedInputWatchdog::DefaultTimeoutMs;
+    require(sessions[0].pump(now), "the room must survive a confirmed-input timeout");
+    require(sessions[0].waiting_for_peer(), "stalled input offers a return to the room");
+    require(sessions[0].confirmed_frames() == 1 && worlds[0].bombs_committed == 0,
+            "the stalled room cannot publish an unconfirmed bomb");
     links[1].mute_input = false;
     pump(8);
     for (unsigned seat = 0; seat < seats; ++seat) {
@@ -169,12 +174,15 @@ void scenario(unsigned seats, bool rollback) {
                 "confirmed bomb published exactly once");
         require(worlds[seat].frames_committed == 2, "confirmed output is contiguous");
     }
+    require(sessions[0].waiting_for_peer() == (seats == 3),
+            "the third seat must also advance before the wait ends");
     require(worlds[0].restores == unsigned(rollback), "late mismatch triggers one restore");
 
     for (unsigned seat = rollback ? 1 : 0; seat < seats; ++seat)
         capture(seat, seat == 0 ? 0x80 : 0);
     pump(3);
     for (unsigned seat = 0; seat < seats; ++seat) {
+        require(!sessions[seat].waiting_for_peer(), "all seats resumed, dismiss the waiting HUD");
         require(sessions[seat].tick(worlds[seat]) == advanced, "confirmed lifecycle frame");
         require(worlds[seat].state.position[0] == 1, "captured input survives correction");
         require(worlds[seat].state.updates == 3, "scheduler replays the same logical updates");

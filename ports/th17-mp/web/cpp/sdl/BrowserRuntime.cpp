@@ -792,6 +792,11 @@ bool run_paced_frame(double time,FrameWork* metrics=nullptr){
    if(room&&room->entered&&!room->spectator&&!room->playing_replay&&!room->local_results&&app->scene())
     stats=eagler::overlay::MatchStats{room->hud_rollback_depth,room->setup.rollback?multiplayer::Session::rollback_frames:0u,room->setup.delay,{}};
    eagler::overlay::SetRoomMatchStats(stats);
+   const bool waiting=room&&!room->local_results&&room->session.waiting_for_peer();
+   eagler::overlay::SetWaitingForPeer(waiting);
+   // The HUD is composited on swap. Reuse the last game surface while
+   // simulation is blocked, without running another update or draw pass.
+   if(waiting&&!app->graphics.backend.presentation_pending())app->graphics.present();
    if(room)room->hud_rollback_depth=0;
 #endif
    presented=app->graphics.backend.commit();

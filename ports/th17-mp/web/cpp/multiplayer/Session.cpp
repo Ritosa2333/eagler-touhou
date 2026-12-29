@@ -83,7 +83,8 @@ bool Session::begin(const SessionSetup& setup, std::uint64_t now_ms) {
     input.prediction = Netplay::InputPrediction::ConfirmedHold;
     input.directTouchIsAbsolute = true;
     input.absoluteTouchForecastFrames = touch_forecast_frames;
-    Netplay::SessionChannelConfig channel;
+    auto channel = Netplay::SessionChannelConfig::ForRoom(
+        setup.rollback ? Netplay::AdonisMode::Rollback : Netplay::AdonisMode::Delay);
     channel.inputResendMs = 16;
     return (gate_.Reset(identity) && core_.Reset(input) && channel_.BeginSession(identity, now_ms, channel))
         || fail("TH17 room could not initialize");
