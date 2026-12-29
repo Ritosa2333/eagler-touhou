@@ -1,6 +1,6 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import {createReplayFilePolicy} from './replay-file-policy.mjs';
+import {createReplayFilePolicy} from '../../../ports/th10-mp/portable/browser/replay-file-policy.mjs';
 
 const bytes=new TextEncoder().encode('EAGLRPY1-test');
 test('multiplayer imports validate actual contents before mapping the physical name',()=>{

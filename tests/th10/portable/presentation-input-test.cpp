@@ -1,5 +1,5 @@
-#include "../web/cpp/game/GameInput.hpp"
-#include "../web/cpp/game/Presentation.hpp"
+#include "web/cpp/game/GameInput.hpp"
+#include "web/cpp/game/Presentation.hpp"
 
 #include <cassert>
 #include <cstdio>
