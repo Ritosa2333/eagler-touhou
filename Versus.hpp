@@ -37,7 +37,7 @@ class Versus {
   public:
     using Send = std::function<void(const Packet &)>;
     enum class Phase { Hello, Selection, Ready, Battle, Complete };
-    Versus(Match, Word side, Send send, Send publish = {});
+    Versus(Match, Word side, Send send, Send publish = {}, Send record = {});
     ~Versus();
     void receive(const Packet &);
     void step(Input, bool present = true);

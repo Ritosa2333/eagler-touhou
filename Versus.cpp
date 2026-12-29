@@ -1,4 +1,5 @@
 #include "BattleInputs.hpp"
+#include "Wire.hpp"
 #include <nlohmann/json.hpp>
 #include <algorithm>
 #include <cstring>
@@ -55,16 +56,6 @@ void begin(const Match &match, bool selection) {
 }
 Word play(Word frame, const Input &a, const Input &b, bool present) {
     return th19_network_step(frame, a.keys, b.keys, a.x, a.y, b.x, b.y, a.direct, b.direct, present);
-}
-void put(Packet &p, unsigned at, Word n, unsigned size = 4) {
-    for (unsigned i = 0; i < size; ++i)
-        p[at + i] = std::uint8_t(n >> (8 * i));
-}
-Word get(const Packet &p, unsigned at, unsigned size = 4) {
-    Word n = 0;
-    for (unsigned i = 0; i < size; ++i)
-        n |= Word(p[at + i]) << (8 * i);
-    return n;
 }
 Word bits(float value) {
     Word n;
@@ -142,7 +133,7 @@ void Match::validate() const {
 struct Versus::Impl {
     Match match;
     Word side;
-    Send send, publish;
+    Send send, publish, record;
     std::string hello;
     Phase phase = Phase::Hello;
     bool started = false, peerReady = false;
@@ -154,9 +145,9 @@ struct Versus::Impl {
     BattleInputs battle;
     MatchStats stats;
 
-    Impl(Match m, Word seat, Send output, Send observer)
+    Impl(Match m, Word seat, Send output, Send observer, Send recorder)
         : match(std::move(m)), side(seat), send(std::move(output)), publish(std::move(observer)),
-          hello(config(match)) {
+          record(std::move(recorder)), hello(config(match)) {
         match.validate();
         require(side <= 1 && bool(send), "Invalid TH19 player");
     }
@@ -170,6 +161,8 @@ struct Versus::Impl {
         send(p);
     }
     void watch(const Packet &p) {
+        if (record)
+            record(p);
         if (!side && publish)
             publish(p);
     }
@@ -448,8 +441,8 @@ struct Versus::Impl {
     }
 };
 
-Versus::Versus(Match match, Word side, Send send, Send publish)
-    : session(std::make_unique<Impl>(std::move(match), side, std::move(send), std::move(publish))) {}
+Versus::Versus(Match match, Word side, Send send, Send publish, Send record)
+    : session(std::make_unique<Impl>(std::move(match), side, std::move(send), std::move(publish), std::move(record))) {}
 Versus::~Versus() = default;
 void Versus::receive(const Packet &packet) { session->receive(packet); }
 void Versus::step(Input input, bool present) { session->step(input, present); }
