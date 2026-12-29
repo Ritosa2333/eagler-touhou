@@ -13,6 +13,9 @@
 #include "../game/SoundEffects.hpp"
 #include "AudioDevice.hpp"
 #include "RuntimePaths.hpp"
+#ifdef TH13_PREPARED_CONTENT
+#include "PreparedContent.hpp"
+#endif
 #include <algorithm>
 #include <array>
 #include <cmath>
@@ -57,6 +60,10 @@ u32 word(const u8* p) {
     return v;
 }
 bool read_file(const std::string& path, std::vector<u8>& out) {
+#ifdef TH13_PREPARED_CONTENT
+    if (prepared_content.mounted())
+        return prepared_content.read(path.substr(path.find_last_of("/\\") + 1), out);
+#endif
     auto* f = open_runtime_file(path, "rb");
     if (!f) return false;
     if (std::fseek(f, 0, SEEK_END)) {
@@ -355,7 +362,13 @@ struct AudioDevice::Impl {
     bool open_music(const std::string& fmt_path, const std::string& ogg_path, std::string& why) {
         if (!open_layout(fmt_path, why)) return false;
         int decode_error = 0;
-        music = stb_vorbis_open_filename(ogg_path.c_str(), &decode_error, nullptr);
+#ifdef TH13_PREPARED_CONTENT
+        if (prepared_content.mounted()) {
+            const auto& bytes = prepared_content.music();
+            music = stb_vorbis_open_memory(bytes.data(), int(bytes.size()), &decode_error, nullptr);
+        } else
+#endif
+            music = stb_vorbis_open_filename(ogg_path.c_str(), &decode_error, nullptr);
         if (!music) {
             why = "Unable to open original TH13 OGG archive " + ogg_path + ": " + std::to_string(decode_error);
             return false;
@@ -441,6 +454,11 @@ bool AudioDevice::initialize(bool device) {
     }
     const auto fmt = runtime_paths.asset("thbgm.fmt");
 #if defined(TH_NATIVE_PLATFORM) && !defined(__EMSCRIPTEN__)
+#ifdef TH13_PREPARED_CONTENT
+    if (prepared_content.mounted()) {
+        if (!a.open_music(fmt, runtime_paths.asset("thbgm.ogg"), error)) return false;
+    } else
+#endif
     if (!a.open_pcm(fmt, runtime_paths.asset("thbgm.dat"), error)) return false;
 #else
     const auto ogg = runtime_paths.asset("thbgm.ogg");

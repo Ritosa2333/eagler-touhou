@@ -51,6 +51,7 @@ public:
     bool Spectator() const { return spectator_; }
     bool StagePlaybackReady() const { return spectator_ && stage_received_ && stage_playback_.Ready(); }
 #ifdef TH13_NATIVE_ROOM
+    Netplay::NativeRoomTransport& Routes() { return transport_.Routes(); }
     bool TakeSpectatorReplay(std::vector<std::uint8_t>& bytes) { return transport_.TakeSpectatorReplay(bytes); }
     void ShareSpectatorReplay(const std::vector<std::uint8_t>& bytes) {
         transport_.ShareSpectatorReplay(bytes.data(), bytes.size(), true);
