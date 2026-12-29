@@ -213,6 +213,7 @@ export function createMultiplayerRoom(ports: MultiplayerRoomPorts) {
   let ownerController = new AbortController();
   let launchedSpectatorSerial = 0,
     spectatorResumeSerial = 0;
+  let leftSpectator = false;
   let resourceRetrySpectatorSerial = 0;
   let appliedStartSerial = 0;
   let reportedFinal: {serial: number; start: number} | null = null;
@@ -585,12 +586,14 @@ export function createMultiplayerRoom(ports: MultiplayerRoomPorts) {
           pendingLoadout.index === seat.loadout)
       )
         pendingLoadout = null;
+      leftSpectator = false;
       state.spectatorRequested = false;
       if (!pendingLoadout) state.preferredLoadout = seat.loadout;
       state.ready = !pendingLoadout && !readyCancelled && seat.ready;
     } else {
       pendingLoadout = null;
-      if (normalized.localSpectator) state.spectatorRequested = true;
+      // A roster sent before leave-spectator may arrive after the local departure.
+      if (normalized.localSpectator && !leftSpectator) state.spectatorRequested = true;
       state.ready = false;
       reportedResourceKey = '';
     }
@@ -864,16 +867,18 @@ export function createMultiplayerRoom(ports: MultiplayerRoomPorts) {
             else void launch(serial);
           }
         }
-      } else if (message.type === 'spectator-start') {
+      } else if (message.type === 'spectator-start' || message.type === 'spectator-waiting') {
+        const serial = message.serial;
+        if (!state.spectatorRequested || typeof serial !== 'number' || !Number.isSafeInteger(serial) ||
+            serial < 1 || serial < state.startSerial || serial !== record(message.room)?.startSerial ||
+            !applySnapshot(message.room, serial) || !state.spectatorRequested) return;
+        if (message.type === 'spectator-waiting') {
+          if (room?.spectatorTimeline) retrySpectatorAdmission();
+          return;
+        }
         cancelSpectatorRetry();
-        applySnapshot(message.room);
-        state.startSerial = Math.max(state.startSerial, Number(message.serial) || 0);
-        publish();
-        if (state.spectatorRequested && room?.restartFrom) queueRestart(state.startSerial);
-        else if (state.spectatorRequested && !ports.isLaunched()) void launch();
-      } else if (message.type === 'spectator-waiting') {
-        applySnapshot(message.room);
-        if (room?.spectatorTimeline && state.spectatorRequested) retrySpectatorAdmission();
+        if (room?.restartFrom) queueRestart(serial);
+        else if (!ports.isLaunched()) void launch();
       } else if (message.type === 'error' && message.error) {
         if (room?.spectatorTimeline && state.spectatorRequested &&
             message.error === '本局已经开始；已保留旁观席，将在下一局生效') {
@@ -976,6 +981,7 @@ export function createMultiplayerRoom(ports: MultiplayerRoomPorts) {
     appliedStartSerial = 0;
     reportedFinal = null;
     announcedReplays.clear();
+    leftSpectator = false;
     launchedSpectatorSerial = spectatorResumeSerial = resourceRetrySpectatorSerial = 0;
     state.launchBusy = false;
     state.checkBusy = false;
@@ -1207,13 +1213,12 @@ export function createMultiplayerRoom(ports: MultiplayerRoomPorts) {
       if (!send({type:'spectate',name:state.displayName})) return;
       state.seat = null;
       state.ready = false;
+      leftSpectator = false;
       state.spectatorRequested = true;
       publish();
     });
   }
   async function leaveSpectator() {
-    cancelSpectatorRetry();
-    resourceRetrySpectatorSerial = 0;
     if (
       !room?.synced ||
       !state.connected ||
@@ -1222,6 +1227,9 @@ export function createMultiplayerRoom(ports: MultiplayerRoomPorts) {
       return;
     return changeRole(() => {
       if (!send({type:'leave-spectator'})) return;
+      cancelSpectatorRetry();
+      launchedSpectatorSerial = spectatorResumeSerial = resourceRetrySpectatorSerial = 0;
+      leftSpectator = true;
       state.spectatorRequested = false;
       publish();
     });

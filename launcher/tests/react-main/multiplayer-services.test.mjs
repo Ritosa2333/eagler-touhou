@@ -1436,13 +1436,14 @@ test('room snapshots do not start a lobby, an already running round or an unadmi
   f.service.dispose();
 });
 
-async function withLocalRelay(exercise) {
+async function withLocalRelay(exercise, env = {}) {
   const relay = spawn(process.execPath, ['src/netplay-relay.mjs'], {
     cwd: resolve(project, '../services/relay'),
     windowsHide: true,
     stdio: ['ignore', 'pipe', 'pipe'],
     env: {
       ...process.env,
+      ...env,
       EAGLER_NETPLAY_RELAY_HOST: '127.0.0.1',
       EAGLER_NETPLAY_RELAY_PORT: '0',
       EAGLER_NETPLAY_STUN_URLS: '',
@@ -1531,6 +1532,62 @@ test('live relay restores a private room without publishing stale host settings'
     assert.equal(snapshot().seats[1].clientId, 'visitor_2');
     assert.equal(extra.service.getSnapshot().seat, null);
   });
+});
+
+test('live relay admission in flight cannot put a departing viewer back into the same TH09 run', {timeout: 15000}, async () => {
+  await withLocalRelay(async ({fixture, sockets, wait}) => {
+    const product = 'th09mp';
+    const join = async (id, created = false) => {
+      const f = fixture({
+        memberId: () => 'member_' + id,
+        runtime: () => ({getSnapshot: () => ({epoch: 41}), subscribeRoomReturns: () => () => {}}),
+      });
+      f.identity.retainLobbyClientId(product, id);
+      f.service.enterRoom(product, '9035', created);
+      await wait(() => f.service.getSnapshot().room?.synced, id + ' joined');
+      return f;
+    };
+    const host = await join('host_9035', true), guest = await join('guest_9035');
+    await guest.service.takeSeat(1);
+    await wait(() => guest.service.getSnapshot().seat === 1, 'guest seated');
+    await host.service.toggleReady();
+    await guest.service.toggleReady();
+    await wait(() => host.service.getSnapshot().canStart, 'players ready');
+    host.service.start();
+    for (const player of [host, guest]) {
+      await wait(() => player.events.some(([kind]) => kind === 'launch'), 'first run');
+      assert.equal(await player.service.transferRoomToGame(1, player.ports.createSocket), true);
+    }
+
+    const viewer = await join('viewer_9035'), replies = [];
+    const launches = () => viewer.events.filter(([kind]) => kind === 'launch');
+    sockets.at(-1).on('message', data => replies.push(JSON.parse(String(data))));
+    await viewer.service.spectate();
+    await viewer.service.leaveSpectator();
+    assert.equal(replies.length, 0, 'both commands left before the first response');
+    await wait(() => replies.some(row => row.type === 'spectator-start') &&
+      replies.findLast(row => row.room)?.room.spectators.length === 0, 'admission followed by departure');
+    assert.deepEqual({watching: viewer.service.getSnapshot().spectatorRequested, launches: launches().length},
+      {watching: false, launches: 0});
+
+    sockets.at(-1).terminate();
+    await wait(() => !viewer.service.getSnapshot().connected, 'viewer disconnected');
+    viewer.service.reconnect();
+    await wait(() => viewer.service.getSnapshot().connected && viewer.service.getSnapshot().room?.synced, 'viewer reconnected');
+    assert.equal(viewer.service.getSnapshot().spectatorRequested, false);
+    await viewer.service.spectate();
+    await wait(() => launches().length > 0, 'fresh admission to the same run');
+    assert.equal(launches().length, 1);
+    assert.equal(launches()[0][1].runtimeOptions.netplaySpectator, true);
+    assert.equal(launches()[0][1].snapshot.startSerial, 1);
+    for (const player of [host, guest]) await player.service.restoreRoomOwner(1, true);
+    await wait(() => guest.service.getSnapshot().room.phase === 'lobby', 'both players returned');
+    await guest.service.standUp();
+    await wait(() => viewer.service.getSnapshot().room.seats[1] === null, 'second seat released');
+    await viewer.service.takeSeat(1);
+    await wait(() => host.service.getSnapshot().room.seats[1]?.clientId === 'viewer_9035', 'viewer seated');
+    assert.equal(host.service.getSnapshot().room.spectators.length, 0);
+  }, {EAGLER_NETPLAY_TH09_SPECTATOR_TIMELINE: '1'});
 });
 
 test('live relay rejects a saved seat in an expired room without recreating it', { timeout: 15000 }, async () => {
@@ -2704,6 +2761,62 @@ test('TH09 stream startup race retries the same match without a next-match warni
   assert.equal(count(), 2);
   assert.ok(f.events.some((e) => e[0] === 'launch'));
   f.service.dispose();
+});
+
+test('late spectator messages cannot undo a departure or displace a new player on the same connection', async () => {
+  const {service, sockets, identity, events, clock} = roomFixture();
+  const id = identity.lobbyClientId('th09mp');
+  service.enterRoom('th09mp', '1234', false);
+  const socket = sockets[0];
+  socket.open();
+  const watching = roomState('host', {phase: 'running', spectatorTimeline: true, startSerial: 4,
+    spectators: [{clientId: id, name: 'Viewer'}]});
+  socket.message({type: 'state', room: watching});
+  await service.leaveSpectator();
+  const delayed = () => {
+    socket.message({type: 'spectator-waiting', serial: 4, room: watching});
+    socket.message({type: 'spectator-start', serial: 4, room: watching});
+  };
+  socket.message({type: 'state', room: watching});
+  delayed();
+  await flush();
+  assert.equal(service.getSnapshot().spectatorRequested, false);
+  assert.equal(events.some(([kind]) => kind === 'launch'), false);
+  clock.tick(2000);
+  assert.equal(socket.sent.some(row => row.type === 'spectate'), false);
+
+  const lobby = roomState('host', {startSerial: 4});
+  socket.message({type: 'state', room: lobby});
+  await service.takeSeat(1);
+  socket.message({type: 'state', room: {...lobby, seats: [lobby.seats[0], {clientId: id, loadout: 0}]}});
+  delayed();
+  assert.equal(service.getSnapshot().seat, 1);
+  assert.equal(service.getSnapshot().room.phase, 'lobby');
+  socket.message({type: 'state', room: {...lobby, spectators: watching.spectators}});
+  assert.equal(service.getSnapshot().spectatorRequested, true, 'host can still move the new player to spectator');
+  service.dispose();
+});
+
+test('a spectator admission must belong to its snapshot and cannot roll a newer run back', async () => {
+  const {service, sockets, events} = roomFixture();
+  service.enterRoom('th09mp', '1234', false);
+  const socket = sockets[0];
+  socket.open();
+  const current = roomState('host', {phase: 'running', spectatorTimeline: true, startSerial: 5});
+  const previous = {...current, startSerial: 4, difficulty: 0};
+  socket.message({type: 'state', room: current});
+  await service.spectate();
+  socket.message({type: 'spectator-waiting', serial: 4, room: previous});
+  socket.message({type: 'spectator-start', serial: 4, room: previous});
+  socket.message({type: 'spectator-start', serial: 5, room: previous});
+  socket.message({type: 'spectator-start', serial: 5, room: {...current, playerCount: 9}});
+  await flush();
+  assert.equal(service.getSnapshot().room.difficulty, current.difficulty);
+  assert.equal(events.some(([kind]) => kind === 'launch'), false);
+  socket.message({type: 'spectator-start', serial: 5, room: current});
+  await flush();
+  assert.deepEqual(events.filter(([kind]) => kind === 'launch').map(([, input]) => input.snapshot.startSerial), [5]);
+  service.dispose();
 });
 
 test('leaving a pending TH09 spectator seat cancels admission retry', async () => {
