@@ -19,12 +19,17 @@ void balance_rules(RetailAssets& files){
   require(remote.session.bombs==2&&remote.session.bomb_pieces==4&&b.session.bombs==2,"Respawn must reset only its owner's base Bomb stock and retain fragments");
   remote.player->life.state=1;remote.player->life.invulnerability.set(280);if(count==3)b.pilots[2]->player->life.invulnerability.set(90);
   b.bomb_enemies.available=true;require(b.pilots[0]->begin_bomb(),b.error);
-  require(remote.player->life.invulnerability.current==280&&(count!=3||b.pilots[2]->player->life.invulnerability.current==180),"Teammate Bomb protection must extend short timers without shortening respawn grace");
+  require(remote.player->life.invulnerability.current==280&&(count!=3||b.pilots[2]->player->life.invulnerability.current==120),"Teammate Bomb protection must extend short timers without shortening respawn grace");
   require(b.session.bombs==1&&remote.session.bombs==2,"Bomb use must debit only its owner");
-  remote.player->life.state=4;remote.player->life.age.set(8);const auto deaths=w.progress.chapter_deaths,counters=b.enemy_world.counters[0];require(remote.tick(),b.error);
+  remote.player->life.state=4;remote.player->life.age.set(0);const auto deaths=w.progress.chapter_deaths,counters=b.enemy_world.counters[0];
+  for(unsigned age=0;age<16;++age){
+   require(remote.tick(),b.error);
+   require(remote.player->life.state==4&&w.progress.chapter_deaths==deaths&&b.enemy_world.counters[0]==counters,"Miss committed during the 16-frame co-op deathbomb window");
+  }
+  require(remote.tick(),b.error);
   require(w.progress.chapter_deaths==deaths+1&&w.progress.stage_deaths[0]==1&&w.progress.stage_deaths[2]==1&&b.enemy_world.counters[0]==counters+1,"Remote committed death must update shared chapter, stage and ECL counters once");
   require(remote.tick()&&w.progress.chapter_deaths==deaths+1,"Miss counted more than once during respawn");
-  b.player->life.state=4;b.player->life.age.set(8);require(b.pilots[0]->tick(),b.error);
+  b.player->life.state=4;b.player->life.age.set(16);require(b.pilots[0]->tick(),b.error);
   BattleFrame frame;require(b.prepare_frame(frame),b.error);
   require(w.progress.chapter_deaths==deaths+2&&b.enemy_world.counters[0]==counters+2&&b.enemy_world.counter3==2,"Primary miss must retain remote miss counters and sum individual deaths");
  }

@@ -38,7 +38,9 @@ void ghost_rules(RetailAssets& files){
  }
  for(unsigned local:{0u,2u}){
   World w(files,3,local,{0,1,3});auto& b=*w.battle;auto& ghost=*b.pilots[local];
-  ghost.session.extra_lives=0;ghost.player->life.state=4;ghost.player->life.age.set(8);require(ghost.tick(),b.error);
+  ghost.session.extra_lives=0;ghost.player->life.state=4;ghost.player->life.age.set(15);
+  require(ghost.tick()&&!ghost.ghost&&ghost.session.extra_lives==0,"Final miss bypassed the last deathbomb frame");
+  require(ghost.tick(),b.error);
   require(ghost.session.extra_lives==-1&&!ghost.ghost,"Ghost bypassed the original death animation");
   for(unsigned n=0;n<31&&!ghost.ghost;++n)require(ghost.tick(),b.error);
   require(ghost.ghost&&ghost.player->motion.option_count==0&&!ghost.player->visuals.focus_handle&&!ghost.player->visuals.barrier_handle,"Final death did not clear active player effects");
