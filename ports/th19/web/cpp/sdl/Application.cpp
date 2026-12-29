@@ -6178,9 +6178,7 @@ u32 rb_next_checkpoint=1;
 #ifdef __EMSCRIPTEN__
 void loop(void*) {
     if(g_loop_paused){g_fixed_step.reset();return;}
-    const int ticks=g_fixed_step.advance(emscripten_get_now());
-    for(int i=0;i<ticks;++i){g_skip_present=i+1<ticks;game_tick();}
-    g_skip_present=false;
+    if(g_fixed_step.advance(emscripten_get_now()))game_tick();
 }
 #endif
 }
