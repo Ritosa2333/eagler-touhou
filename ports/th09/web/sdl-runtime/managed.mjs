@@ -5,7 +5,7 @@ import {installStartupBranding} from './startup-branding.mjs';
 import {scanCodes} from './keyboard.mjs';
 import {SharedNetplay} from './shared-netplay.mjs';
 import {exportReplayName,importReplayName} from './motion-replay.mjs';
-import {loadTemporarySave,roomSaveBackend} from './save-sync.mjs';
+import {loadTemporarySave,roomSaveBackend,soloSaveBackend} from './save-sync.mjs';
 import {createAutoReplay} from './auto-replay.mjs';
 import {createReplayPlayer} from './replay-player.mjs';
 const game='th09',protocol='eagler-touhou/1',query=new URLSearchParams(location.search),canvas=document.querySelector('canvas'),$=s=>document.querySelector(s);
@@ -419,7 +419,9 @@ const initialized=(async()=>{
  if(temporarySave){
   await loadTemporarySave({filesystem:core.FS,idbfs:core.IDBFS,namespace:saveRoot,indexedDB});
  }else{
-  const backend=runtimeVariant==='multiplayer'?roomSaveBackend(core.IDBFS,parent,game,epoch):core.IDBFS;
+  const backend=runtimeVariant==='multiplayer'
+   ?roomSaveBackend(core.IDBFS,parent,game,epoch)
+   :soloSaveBackend(core.IDBFS,parent,game,epoch);
   core.FS.mount(backend,{},saveRoot);
   await sync(true);
  }
