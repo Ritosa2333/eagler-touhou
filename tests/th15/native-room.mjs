@@ -1,7 +1,7 @@
 // node tests/th15/native-room.mjs /path/to/installed/bin/th15-mp /path/to/th15.dat
 import assert from 'node:assert/strict';
 import {execFileSync,spawnSync} from 'node:child_process';
-import {mkdtempSync,rmSync} from 'node:fs';
+import {mkdtempSync,rmSync,statSync} from 'node:fs';
 import {tmpdir} from 'node:os';
 import {join,resolve} from 'node:path';
 import {nativeRoom} from '../runtime/native-coop-room.mjs';
@@ -38,11 +38,14 @@ try {
     rmSync(cwd,{recursive:true,force:true});
 }
 
-await nativeRoom({
-    game:'th15', runtime:'th15mp',
+for (const loadouts of [[0,0],[0,1,2]]) await nativeRoom({
+    game:'th15', runtime:'th15mp', loadouts,
     setup:()=>({args:['--render-scale','1'],env:{TH15_TEST_ROOM_TRACE:'1'}}),
     progress(line) {
         const row = /^TH15_ROOM_FRAME (\d+) (\d+) /.exec(line);
         if (row && Number(row[2])!==0xffffffff) return Math.min(Number(row[1]),Number(row[2]));
+    },
+    checkSave(save) {
+        assert.ok(statSync(join(save,'replay','th15mp_01.rpy')).size>0);
     },
 });
