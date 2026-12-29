@@ -1,5 +1,6 @@
 #include <eagler/input/NativeTouch.hpp>
 #include "../../th10/native-interruption.hpp"
+#include "../../../ports/th08/desktop/Host.hpp"
 #include "../../../common/src/input/TouchLayer.hpp"
 #include <imgui.h>
 #include <imgui_freetype.h>
@@ -60,6 +61,26 @@ static void verify(int width, int height, float focusX) {
     controls = Sample();
     assert(!controls.focus && !controls.fire);
     verifyInterruptedActions(window);
+
+    // TH08 shares this controller with TH10. Pass the actual SDL sample
+    // through the TH08 host so a second axis conversion cannot saturate it.
+    struct Practice { bool replay=false, enabled=false, menu=false; };
+    struct Session { Practice practice; };
+    struct App { Session session; };
+    struct Runtime { App app; } runtime;
+    touhou::input::TouchController stick;
+    auto sync = [&] { th08::desktop::sync_controls(runtime, stick, [] {}); };
+    sync();
+    assert(stick.mode == 3);
+    finger(SDL_EVENT_FINGER_DOWN, 4, .5f + 33.f / width);
+    sync();
+    assert(stick.stick_x > .46f && stick.stick_x < .54f && stick.stick_y == 0);
+    finger(SDL_EVENT_FINGER_MOTION, 4, .5f, .5f - 33.f / height);
+    sync();
+    assert(stick.stick_y < -.46f && stick.stick_y > -.54f && stick.stick_x == 0);
+    finger(SDL_EVENT_FINGER_UP, 4, .5f);
+    sync();
+    assert(stick.stick_x == 0 && stick.stick_y == 0);
 
     // A system bar can change the safe area without resizing the window.
     // Explicit placements remain relative to that area in both orientations.
@@ -143,13 +164,16 @@ int main() {
         layout["controls"]["escape"] = {{"x", .7}, {"y", .3}};
         layout["controls"]["focus"] = {{"x", x}, {"y", .5}};
         layout["controls"]["fire"] = {{"x", 1 - x}, {"y", .5}};
+        layout["controls"]["joystick"] = {{"x", .5}, {"y", .5}};
     }
+    config["options"]["touchMovementMode"] = "joystick-free";
     const auto path = "native-touch-" + std::to_string(SDL_GetTicksNS()) + ".json";
     std::ofstream(path) << config;
     assert(Configure(path.c_str(), {FireMode::Held}));
     verify(960, 540, .25f);
     verify(540, 960, .75f);
     Shutdown();
+    config["options"].erase("touchMovementMode");
     for (const auto* name : {"portrait", "landscape"}) config["profiles"][name]["custom"] = false;
     std::ofstream(path) << config;
     const auto layout = [&](int w, int h, SDL_Rect safe, float x, float y, float scale) {
