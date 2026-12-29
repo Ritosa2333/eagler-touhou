@@ -12,7 +12,8 @@ import {SourceTextModule,SyntheticModule,createContext} from 'node:vm';
 // branding and the optional Practice UI are stand-ins. No game simulation is
 // inferred from these tests. TH10_SHELL_UNDER_TEST accepts a frozen old shell
 // for a real queue regression control; all unchanged helpers use this checkout.
-const {runtime, commonRoot, sourcePath, program} = shellPaths('th10');
+const room = shellPaths('th10');
+const {commonRoot, program} = room;
 async function until(predicate,label){
   const deadline=Date.now()+5000;
   while(Date.now()<deadline){if(predicate())return;await new Promise(resolve=>setTimeout(resolve,1));}
@@ -22,7 +23,9 @@ async function until(predicate,label){
 const lanOptions={netplayMode:'lan',netplayUrl:'ws://localhost/netplay?room=TEST&run=run1',
   netplayPlayerCount:2,netplayPlayer:0,netplaySeed:1234,netplayDifficulty:0,
   netplayLoadouts:[{character:0,shot:0},{character:1,shot:1}]};
-async function harness({multiplayer=true,holdInitialization=false,withPractice=false,temporarySave=false,indexedDB={databases:async()=>[]}}={}){
+async function harness({soloShell=false,multiplayer=!soloShell,holdInitialization=false,withPractice=false,temporarySave=false,indexedDB={databases:async()=>[]}}={}){
+  const runtime=soloShell?resolve(import.meta.dirname,'../../ports/th10/web/sdl-runtime'):room.runtime;
+  const sourcePath=soloShell?resolve(runtime,'shell.mjs'):room.sourcePath;
   const acknowledgments=[],notifications=[],calls=[],errors=[];
   const canvas=events({focus(){},getBoundingClientRect:()=>({left:80,top:0,width:640,height:480})});
   const nodes={canvas,'#screen':canvas,'#error':{textContent:''},'#loading':{textContent:''}};
@@ -89,7 +92,7 @@ async function harness({multiplayer=true,holdInitialization=false,withPractice=f
       {builtAt:'2026-10-12',execution:{sha256:'a'.repeat(64)}}:{schema:'eagler-sdl-resources/1',game:'th10',resources:[]},
       arrayBuffer:async()=>new Uint8Array([1,2,3,4]).buffer};
   };
-  const context=createContext({window,parent,document,location,innerWidth:800,innerHeight:480,
+  const context=createContext({window,parent,document,location,DOMException,innerWidth:800,innerHeight:480,
     navigator:{},URL,URLSearchParams,TextEncoder,TextDecoder,Uint8Array,Uint32Array,Int32Array,ArrayBuffer,DataView,
     performance:{now:()=>3000,mark(){}},indexedDB,fetch,
     crypto:{subtle:{async digest(...args){calls.push(['configure-digest']);if(configureBlock)await configureBlock.promise;return webcrypto.subtle.digest(...args);}}},
@@ -146,6 +149,7 @@ async function harness({multiplayer=true,holdInitialization=false,withPractice=f
   const ack=request=>acknowledgments.find(message=>message.request===request);
   const request=async fields=>{const id=send(fields);await until(()=>ack(id),'ACK '+fields.command);assert.equal(ack(id).ok,true,ack(id).error);return ack(id);};
   return {context,core,Module,native,calls,errors,notifications,document,window,frame,parent,canvas,overlays,send,ack,request,
+    releaseInitialization:initialization.release,
     async ready(){initialization.release();await until(()=>notifications.some(message=>message.event==='ready')||errors.length,'shell ready');assert.deepEqual(errors,[]);},
     async configure(extra={}){
       await this.ready();await request({command:'configure',language:'lang_ja',music:'none',
@@ -391,6 +395,62 @@ test('temporary room keeps its own saves across previews, two runs and page exit
   assert.equal(count(h,'sync'),0);
   assert(count(h,'save')>=7);
   assert.deepEqual(h.errors,[]);
+});
+
+test('ordinary TH10 binds migration, background saves and direct sync to one writer',async()=>{
+  const h=await harness({soloShell:true,holdInitialization:true});
+  const writer=new AbortController(),claims=[],transfers=[];
+  h.parent.__eaglerSoloSaveSignalV1=(...args)=>{claims.push(args);return writer.signal;};
+  const {FS,IDBFS}=h.Module;
+  Object.assign(IDBFS,{
+    syncfs(_,populate,done){transfers.push(['unguarded',populate]);done();},
+    getLocalSet:(_,done)=>done(null,'local'),
+    getRemoteSet:(_,done)=>done(null,'remote'),
+    reconcile(from,to,done){transfers.push([from,to]);done();},
+  });
+  FS.mount=(backend,_,path)=>{
+    assert.equal(path,'/savesth10');
+    FS.syncfs=(populate,done)=>backend.syncfs({mountpoint:path},populate,done);
+  };
+  await h.start();
+  assert.deepEqual(claims,[['th10',23]]);
+  assert(FS.analyzePath('/savesth10/.migration-v3').exists);
+  assert.deepEqual(transfers,[['remote','local'],['local','remote']]);
+  writer.abort();
+  h.document.hidden=true;
+  h.document.dispatchEvent({type:'visibilitychange'});
+  await until(()=>h.errors.length,'rejected background save');
+  assert.match(h.errors[0],/AbortError/);
+  const id=h.send({command:'sync'});
+  await until(()=>h.ack(id),'rejected sync');
+  assert.equal(h.ack(id).ok,false);
+  assert.match(h.ack(id).error,/AbortError/);
+  assert.equal((await new Promise(done=>FS.syncfs(false,done))).name,'AbortError');
+  assert.equal(transfers.length,2);
+  assert.equal(claims.length,1);
+});
+
+test('ordinary TH10 stops before migration when its launch was already released',async()=>{
+  const h=await harness({soloShell:true,holdInitialization:true});
+  h.parent.__eaglerSoloSaveSignalV1=()=>null;
+  h.releaseInitialization();
+  await until(()=>h.errors.length,'rejected save writer');
+  assert.match(h.errors[0],/AbortError/);
+  assert.equal(count(h,'mount'),0);
+  assert.equal(count(h,'sync'),0);
+  assert(!h.notifications.some(m=>m.event==='ready'));
+  assert.equal(h.notifications.filter(m=>m.event==='error').length,1);
+});
+
+test('ordinary TH10 keeps its writable mount under an older room-only launcher',async()=>{
+  const h=await harness({soloShell:true,holdInitialization:true});
+  h.parent.__eaglerRoomSaveSignalV1=()=>assert.fail('room claim from ordinary TH10');
+  let mounted;
+  h.Module.FS.mount=backend=>{mounted=backend;};
+  await h.start();
+  assert.equal(mounted,h.Module.IDBFS);
+  await h.request({command:'sync'});
+  assert.equal(count(h,'sync'),3);
 });
 
 test('the primary room retains its normal writable save mount',async()=>{

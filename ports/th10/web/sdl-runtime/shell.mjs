@@ -1,6 +1,7 @@
 // Platform shell for the upstream eagler-touhou/1 Launcher contract.
 // Game construction, input, timing, rendering, text and sound belong to C++.
 import {installRuntimeInbox} from './runtime-inbox.mjs';
+import {createSaveSync,soloSaveBackend} from './save-sync.mjs';
 import {createBrowserKeyboard} from './directory-keyboard.mjs';
 import {installStartupBranding} from './startup-branding.mjs';
 import createModule from './th10.mjs';
@@ -182,8 +183,7 @@ const error=reason=>{const message=reason?.stack||String(reason);document.queryS
 const u32=(ptr,count)=>new Uint32Array(core.memory.buffer,ptr,count);
 const cstring=(text,fn)=>{const bytes=new TextEncoder().encode(text+'\0'),p=core.graphics_allocate(bytes.length);try{new Uint8Array(core.memory.buffer,p,bytes.length).set(bytes);return fn(p);}finally{core.graphics_free(p);}};
 const root=()=>'/savesth10/'+language;
-let storageSync=Promise.resolve();
-const sync=populate=>{const current=storageSync.then(()=>new Promise((resolve,reject)=>Module.FS.syncfs(populate,e=>e?reject(e):resolve())));storageSync=current.catch(()=>{});return current;};
+const sync=createSaveSync(()=>Module);
 function relativeSave(path){
  if(typeof path!=='string'||path.length>200)throw Error('Invalid save path');
  path=path.replaceAll('\\','/').toLowerCase();
@@ -323,7 +323,9 @@ const initialized=(async()=>{
  Module=await createModule({canvas,noInitialRun:true,resetBrowserKeyboard:()=>keyboard.clear(),...(audioContext?{SDL3:{audioContext}}:{}),print:console.log,printErr:console.error,
   instantiateWasm(imports,ready){return WebAssembly.instantiateStreaming(fetch('./th10.wasm'),imports).then(({instance,module})=>{core=instance.exports;ready(instance,module);return core;});}
  });
- window.Module=Module;window.FS=Module.FS;observeMusicWrites(Module,core,game);Module.FS.mkdirTree('/savesth10');Module.FS.mount(Module.IDBFS,{},'/savesth10');await sync(true);
+ window.Module=Module;window.FS=Module.FS;observeMusicWrites(Module,core,game);Module.FS.mkdirTree('/savesth10');
+ Module.FS.mount(soloSaveBackend(Module.IDBFS,parent,game,epoch),{},'/savesth10');
+ await sync(true);
  if(typeof core.practice_enable==='function'){
   const {createPractice}=await import('./practice.mjs');
   practice=createPractice({core,getApp:()=>app,canvas,clearKeys:clearKeyboard,setMusic:value=>core.sdl_music_enabled(value),setPaused:value=>core.sdl_loop_pause(value||document.hidden?1:0)});
@@ -340,4 +342,9 @@ const initialized=(async()=>{
  Module.runtimeStopped=()=>{};Module.callMain=launch;
  window.__th10Runtime={core,Module,get app(){return app;},status,launch,stop,command};
  emit('ready');
-})().catch(e=>{if(isSupersededRuntimeError(e)){console.debug('Runtime navigation superseded');return false;}error(e);throw e;});
+})().catch(e=>{
+ if(isSupersededRuntimeError(e)){console.debug('Runtime navigation superseded');return false;}
+ error(e);
+ if(e?.name==='AbortError')return false;
+ throw e;
+});
