@@ -21,7 +21,7 @@ before(async () => {
 });
 afterEach(() => {for (const f of active) f.touch.dispose(); active = []; env.document.body.replaceChildren(); assert.deepEqual(env.errors, []);});
 after(async () => {env?.close(); if (work) await rm(work, {recursive: true, force: true});});
-function fixture({game = 'th06', ios = false, movement = 'touch', focus = 'hold-button', spectator = false, fireState} = {}) {
+function fixture({game = 'th06', ios = false, movement = 'touch', focus = 'hold-button', spectator = false, fireState, zoomPort} = {}) {
   const elements = Object.fromEntries(['frame', 'directSurface', 'fire', 'focus', 'functionKey', 'escape', 'bomb', 'restart', 'joystick', 'joystickKnob', 'thpracBackspace'].map(name => [name, env.document.createElement('div')]));
   const u = env.document.createElement('button'); u.dataset.thpracKey = 'U'; elements.thpracKeys = [u];
   for (const element of [...Object.values(elements).filter(x => !Array.isArray(x)), u]) env.document.body.append(element);
@@ -37,7 +37,7 @@ function fixture({game = 'th06', ios = false, movement = 'touch', focus = 'hold-
   const touch = createPlayerTouch({runtime: {getInputContext: () => context, getSnapshot: () => context,
     getMidiEventContext: () => native, subscribe(fn) {listeners.add(fn); return () => listeners.delete(fn);}},
     getSettings: () => settings, fireState, editing: () => editing, playerOpen: () => true, iosWebKitTouch: ios,
-    refocus() {refocused++;}, elements, zoom: {isActive: () => zoomActive, beginPointer(e) {zoomCalls.push(['down', e.pointerId]);}, movePointer(e) {zoomCalls.push(['move', e.pointerId]);}, endPointer(e) {zoomCalls.push(['up', e.pointerId]);}},
+    refocus() {refocused++;}, elements, zoom: zoomPort ?? {isActive: () => zoomActive, beginPointer(e) {zoomCalls.push(['down', e.pointerId]);}, movePointer(e) {zoomCalls.push(['move', e.pointerId]);}, endPointer(e) {zoomCalls.push(['up', e.pointerId]);}},
     document: env.document, window: env.window});
   const f = {touch, elements, sent, settings, native, zoomCalls, measures: () => measures, refocused: () => refocused,
     edit(value) {editing = value; touch.sync();}, zoom(value) {zoomActive = value;},
@@ -195,6 +195,24 @@ test('iOS compatibility pointer IDs cannot move or release a different native to
 test('zoom path remeasures moving frame and uses same direct stream', () => {
   const f = fixture(); f.zoom(true); f.pointer('directSurface', 'pointerdown'); f.pointer('directSurface', 'pointermove'); f.pointer('directSurface', 'pointerup');
   assert.equal(f.measures(), 3); assert.deepEqual(f.zoomCalls, [['down', 1], ['move', 1], ['up', 1]]);
+});
+test.each([false, true])('direct moves use the final zoom geometry of the event (iOS %s)', ios => {
+  let left = 0;
+  const f = fixture({ios, zoomPort: {
+    isActive: () => true, beginPointer() {}, endPointer() {}, cancelGesture() {},
+    movePointer() {left -= 50;},
+  }});
+  f.elements.frame.getBoundingClientRect = () => ({left, top: 0, width: 400, height: 600});
+  const points = [{identifier: 1, clientX: 100, clientY: 100}, {identifier: 2, clientX: 200, clientY: 200}];
+  if (ios) {
+    f.iosEvent('directSurface', 'touchstart', points);
+    f.iosEvent('directSurface', 'touchmove', points);
+  } else {
+    for (const p of points) f.pointer('directSurface', 'pointerdown', {...p, pointerId: p.identifier});
+    f.pointer('directSurface', 'pointermove', points[0]);
+  }
+  const moves = f.sent.filter(m => m.type === 'move');
+  assert.deepEqual(moves.map(m => left + m.x * 400), ios ? [100, 200] : [100]);
 });
 test('TH09 held fire never also enables automatic pulse stream and releases on lost capture', () => {
   const f = fixture({game: 'th09'}); f.pointer('fire', 'pointerdown'); f.touch.syncControls(); f.pointer('fire', 'lostpointercapture');

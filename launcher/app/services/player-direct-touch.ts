@@ -43,8 +43,10 @@ export function bindPlayerDirectTouch({surface, frame, ios, zoom, context, allow
   });
   onPointer('pointermove', event => {
     const contact = points.get(event.pointerId); if (!contact) return;
-    const p = point(event, zoom.isActive()); if (!p) return;
-    event.preventDefault(); Object.assign(contact, p); if (zoom.isActive()) zoom.movePointer(event);
+    const zooming = zoom.isActive();
+    if (zooming) zoom.movePointer(event);
+    const p = point(event, zooming); if (!p) return;
+    event.preventDefault(); Object.assign(contact, p);
     postDirectTouch(context(), 'move', contact);
   });
   // TH20 cancels the entire gesture, including other held fingers. Retire
@@ -78,10 +80,17 @@ export function bindPlayerDirectTouch({surface, frame, ios, zoom, context, allow
   }, {passive: false});
   on('touchmove', event => {
     if (!ios) return; event.preventDefault();
-    for (const touch of Array.from(event.changedTouches)) {
+    const touches = Array.from(event.changedTouches);
+    // One event can move both fingers. Finish the transform before
+    // measuring the frame once for all contacts in that event.
+    if (zoom.isActive()) {
+      for (const touch of touches) if (points.has(touch.identifier)) zoom.movePointer(zoomInput(touch));
+      invalidate();
+    }
+    for (const touch of touches) {
       const contact = points.get(touch.identifier); if (!contact) continue;
-      const p = point(touch, zoom.isActive()); if (!p) continue;
-      Object.assign(contact, p); if (zoom.isActive()) zoom.movePointer(zoomInput(touch)); postDirectTouch(context(), 'move', contact);
+      const p = point(touch); if (!p) continue;
+      Object.assign(contact, p); postDirectTouch(context(), 'move', contact);
     }
   }, {passive: false});
   const releaseIos = (event: TouchEvent) => {
