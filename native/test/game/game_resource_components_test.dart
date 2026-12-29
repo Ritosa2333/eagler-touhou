@@ -86,7 +86,13 @@ Uint8List _pack(
   for (final entry in files.entries) 'thcrap/$game/${entry.key}': entry.value,
 });
 
-Uint8List _release({bool badMusicHash = false}) {
+Uint8List _release({
+  String game = 'th11',
+  String track = '/music/th11_00.ogg',
+  bool badMusicHash = false,
+  bool collision = false,
+  bool missing = false,
+}) {
   final zh = _language('lang_zh-hans');
   Map<String, Object> file(String source, String target, List<int> bytes) => {
     'source': source,
@@ -98,38 +104,43 @@ Uint8List _release({bool badMusicHash = false}) {
     'package.json': utf8.encode(
       jsonEncode({
         'schema': 'eagler-touhou/package/1',
-        'game': 'th11',
+        'game': game,
         'runtimeRequirement': {
           'protocol': 'eagler-touhou/1',
-          'target': 'th11',
+          'target': game,
           'dataFile': 'data',
         },
         'files': {
-          'data': file('data.dat', '/th11.dat', _data),
-          'track': file(
-            'track.ogg',
-            '/music/th11_00.ogg',
-            badMusicHash ? [0, 0, 0] : _music,
-          ),
-          'zh': file('zh.zip', '/__eagler/language/lang_zh-hans.zip', zh),
+          'data': file('data.dat', '/$game.dat', _data),
+          'track': file('track.ogg', track, badMusicHash ? [0, 0, 0] : _music),
+          if (collision)
+            'copy': file(
+              'copy.ogg',
+              track.replaceFirst('th20', 'TH20'),
+              _music,
+            ),
+          if (game == 'th11')
+            'zh': file('zh.zip', '/__eagler/language/lang_zh-hans.zip', zh),
         },
         'components': {
           'ogg': {
             'type': 'ogg',
-            'files': ['track'],
+            'files': ['track', if (collision) 'copy'],
           },
-          'language': {
-            'type': 'language',
-            'entries': [
-              {'id': 'lang_zh-hans', 'file': 'zh'},
-            ],
-          },
+          if (game == 'th11')
+            'language': {
+              'type': 'language',
+              'entries': [
+                {'id': 'lang_zh-hans', 'file': 'zh'},
+              ],
+            },
         },
       }),
     ),
     'data.dat': _data,
-    'track.ogg': _music,
-    'zh.zip': zh,
+    if (!missing) 'track.ogg': _music,
+    if (collision) 'copy.ogg': _music,
+    if (game == 'th11') 'zh.zip': zh,
   });
 }
 
@@ -441,6 +452,42 @@ void main() {
       expect(await GameResources.nativeMounts(file, 'lang_en'), en);
     });
   }
+
+  test(
+    'TH20 imports its OGG mount and rejects invalid replacement tracks',
+    () async {
+      final game = _catalogGame('th20');
+      const track = '/bgm-ogg/th20_01.ogg';
+      Future<File> add(Uint8List zip) =>
+          resources.importData(game, _input('th20.zip', zip), progress: (_) {});
+
+      final release = _release(game: game.id, track: track);
+      final data = await add(release);
+      final mounts = await GameResources.nativeMounts(data, 'ja');
+      final music = File('${mounts.music}/th20_01.ogg');
+      expect(await music.readAsBytes(), _music);
+      for (final invalid in [
+        _release(game: game.id, track: '/bgm-ogg/../th20_01.ogg'),
+        _release(game: game.id, track: '/music/th20_01.ogg'),
+        _release(game: game.id, track: track, missing: true),
+        _release(game: game.id, track: track, collision: true),
+        _release(game: game.id, track: track, badMusicHash: true),
+      ]) {
+        await expectLater(
+          add(invalid),
+          throwsA(isA<GameDataImportException>()),
+        );
+        expect(await GameResources.nativeMounts(data, 'ja'), mounts);
+        expect(await music.readAsBytes(), _music);
+        expect(await data.readAsBytes(), _data);
+      }
+      await expectLater(
+        import('th11.zip', _release(track: '/bgm-ogg/th11_00.ogg')),
+        throwsA(isA<GameDataImportException>()),
+      );
+      expect((await add(release)).path, data.path);
+    },
+  );
 
   test(
     'release and standalone imports keep independent native mounts',
