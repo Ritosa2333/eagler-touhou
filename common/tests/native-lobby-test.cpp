@@ -88,9 +88,12 @@ void verifyRoomHandoff(bool scoped) {
         if (offer->code != "345671" || offer->serial != 7 || offer->owner != Lobby::RoomOwner::Game)
             throw std::runtime_error("unexpected room handoff offer");
         wait([&] { return connections->directories == 1; },"standalone directory missing");
+        std::atomic_uint closed{0};
         auto game = Lobby::AdoptGameRoom(config.product,config.relay + "/?room=" + config.product +
             "-" + offer->code + "&member=" + config.member + (scoped ? "&roomInstance=fixture-room-1" : ""),
-            config.client,std::move(offer->ticket));
+            config.client,std::move(offer->ticket),[&](const Json& frame) {
+                if (frame.is_null()) ++closed;
+            });
         wait([&] {
             const auto view = game->TakeSnapshot();
             return view.is_object() && view.value("registered",false) &&
@@ -102,6 +105,12 @@ void verifyRoomHandoff(bool scoped) {
         wait([&] { return connections->directories == 2; },"standalone directory did not resume on demand");
         if (connections->instanceReceived != scoped) throw std::runtime_error("wrong handoff instance");
         if (!connections->ticketReceived) throw std::runtime_error("handoff ticket did not travel in a text message");
+        {
+            std::lock_guard lock(connections->mutex);
+            for (const auto& socket : connections->clients)
+                if (socket->path().value_or("").find("intent=handoff") != std::string::npos) socket->close();
+        }
+        wait([&] { return closed == 1; },"game did not learn its room connection closed");
     }
     server.stop();
 }

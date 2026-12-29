@@ -127,6 +127,7 @@ std::string RoomHost::ReadLaunch() {
 struct RoomHost::Inbox {
     std::mutex mutex;
     std::deque<Json> frames;
+    bool closed = false;
 };
 
 RoomHost::RoomHost(std::string product, std::string gameplayUrl, std::string client, unsigned serial)
@@ -159,7 +160,8 @@ void RoomHost::Pump(bool ready) {
                 lobby_ = Netplay::NativeLobby::AdoptGameRoom(product_,url_,client_,
                     frame.at("ticket").get<std::string>(),[inbox = inbox_](const Json& row) {
                         std::lock_guard lock(inbox->mutex);
-                        if (inbox->frames.size() < 64) inbox->frames.push_back(row);
+                        if (row.is_null()) inbox->closed = true;
+                        else if (inbox->frames.size() < 64) inbox->frames.push_back(row);
                     });
             } catch (const std::exception&) {
                 activity.Publish({{"type","room-handoff-result"},{"ok",false},{"serial",serial_}});
@@ -170,9 +172,12 @@ void RoomHost::Pump(bool ready) {
     }
     if (!lobby_) return;
     std::deque<Json> frames;
+    bool closed;
     {
         std::lock_guard lock(inbox_->mutex);
         frames.swap(inbox_->frames);
+        closed = inbox_->closed;
+        inbox_->closed = false;
     }
     for (const auto& frame : frames) {
         if (frame.value("type","") == std::string_view("room-handoff-result") &&
@@ -181,6 +186,18 @@ void RoomHost::Pump(bool ready) {
             returned_ = !ownsRoom_;
         }
         activity.Publish(frame);
+    }
+    // Relay acknowledges a successful handback before closing the game
+    // socket. Only unexpected loss needs a fresh ticket from the launcher.
+    if (closed) {
+        lobby_.reset();
+        if (ownsRoom_) {
+            ownsRoom_ = false;
+            activity.Publish({{"type","room-game-disconnected"},{"serial",serial_}});
+        } else if (!returned_) {
+            activity.Publish({{"type","room-handoff-result"},{"ok",false},{"serial",serial_}});
+        }
+        return;
     }
     if (const auto offer = lobby_->TakeRoomHandoffOffer()) {
         activity.Publish({{"type","room-handoff-ready"},{"ticket",offer->ticket},

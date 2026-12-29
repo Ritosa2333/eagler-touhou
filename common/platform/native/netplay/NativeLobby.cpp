@@ -377,6 +377,7 @@ struct NativeLobby::State {
             read(room, true);
             if (room->IsClosed()) {
                 clearRoom();
+                if (config.roomFrame) config.roomFrame(nullptr);
                 if (view["status"].get<std::string>().empty()) view["status"] = "已离开房间";
                 publish();
             } else if (room->IsOpen()) pollRoomIdentity(now);

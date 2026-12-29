@@ -76,6 +76,8 @@ class RoomController extends ChangeNotifier {
   final _gamePort = NativeRoomPort();
   int? _gameSerial;
   bool _supportsHandoff = false;
+  int? _gameSeat;
+  bool _gameReady = false;
   bool _takingGameRoom = false;
   bool _gameOwnsRoom = false;
   bool _identityRefreshPending = false;
@@ -160,12 +162,14 @@ class RoomController extends ChangeNotifier {
 
   void bindNativeGame(int serial) {
     _gameSerial = serial;
+    _gameSeat = localSeat;
     _gamePort.observe(_receiveGameFrame);
   }
 
   void unbindNativeGame(int serial, {required bool returned}) {
     if (_gameSerial != serial) return;
     _gameSerial = null;
+    _gameReady = false;
     _takingGameRoom = false;
     _gameOwnsRoom = false;
     _handoffChat = null;

@@ -228,11 +228,12 @@ extension _RoomMessages on RoomController {
     _attempt = 0;
     _deadline?.cancel();
 
+    Future<void>? registration;
     if (localSeat != null) _watchCancelled = false;
     if (first) {
       if (raw['accountChallenge'] case final String challenge
           when challenge.length <= 128 && identityTicket != null) {
-        unawaited(_registerIdentity(epoch, challenge));
+        registration = _registerIdentity(epoch, challenge);
       }
       if (_seatOnAdmission case final int seat) {
         _seatOnAdmission = null;
@@ -258,6 +259,15 @@ extension _RoomMessages on RoomController {
     }
     _recheckTransport();
     _reportGameReturn();
+    if (_gameReady && (first || watching && !wasWatching)) {
+      if (registration == null) {
+        _requestGameHandoff();
+      } else {
+        unawaited(registration.then((_) {
+          if (_current(epoch)) _requestGameHandoff();
+        }));
+      }
+    }
     _roomChanged();
     if (!wasRestricted && restrictsLocalMovement && updated.waiting) {
       onMovementRestricted?.call();

@@ -1,36 +1,58 @@
 part of 'room_controller.dart';
 
 extension _RoomHandoff on RoomController {
+  void _requestGameHandoff() {
+    final serial = _gameSerial;
+    if (!_gameReady ||
+        serial == null ||
+        !connected ||
+        !_supportsHandoff ||
+        snapshot?.serial != serial ||
+        snapshot?.waiting != false ||
+        localSeat != _gameSeat ||
+        (localSeat == null && !watching) ||
+        _takingGameRoom ||
+        _gameOwnsRoom) {
+      return;
+    }
+    _takingGameRoom = _send({
+      'type': 'prepare-room-handoff',
+      'serial': serial,
+      'owner': 'game',
+    });
+    if (_takingGameRoom) {
+      _handoffDeadline = Timer(const Duration(seconds: 6), () {
+        _takingGameRoom = false;
+        _handoffChat = null;
+        if (_channel == null) {
+          _interrupted(_epoch, RoomProblem.disconnected);
+        }
+      });
+    }
+  }
+
   void _receiveGameFrame(Map<String, dynamic> frame) {
     final serial = _gameSerial;
     if (_closed || _phase is RoomClosed || serial == null) return;
     switch (frame['type']) {
       case 'room-game-ready':
-        if (frame['serial'] == serial &&
-            _supportsHandoff &&
-            snapshot?.serial == serial &&
-            !_takingGameRoom &&
-            !_gameOwnsRoom) {
-          _takingGameRoom = _send({
-            'type': 'prepare-room-handoff',
-            'serial': serial,
-            'owner': 'game',
-          });
-          if (_takingGameRoom) {
-            _handoffDeadline = Timer(const Duration(seconds: 6), () {
-              _takingGameRoom = false;
-              _handoffChat = null;
-              if (_channel == null) {
-                _interrupted(_epoch, RoomProblem.disconnected);
-              }
-            });
-          }
+        if (frame['serial'] == serial && !_gameOwnsRoom) {
+          _gameReady = true;
+          _requestGameHandoff();
         }
+      case 'room-game-disconnected':
+        if (frame['serial'] != serial || !_gameOwnsRoom) return;
+        // Only the lobby socket was lost. Restore it under the launcher's
+        // identity and obtain a new ticket for the still running game.
+        _gameOwnsRoom = false;
+        _gameReady = true;
+        _interrupted(_epoch, RoomProblem.disconnected);
       case 'room-handoff-result':
         if (_takingGameRoom && frame['serial'] == serial) {
           _handoffDeadline?.cancel();
           _takingGameRoom = false;
           _gameOwnsRoom = frame['ok'] == true && frame['owner'] == 'game';
+          if (_gameOwnsRoom) _gameReady = false;
           final pending = _handoffChat;
           _handoffChat = null;
           if (_gameOwnsRoom && pending != null && snapshot?.serial == serial) {

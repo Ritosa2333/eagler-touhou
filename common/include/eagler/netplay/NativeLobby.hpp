@@ -13,6 +13,8 @@ namespace Netplay {
 
 class NativeLobby {
 public:
+    // The worker delivers JSON objects in order. A null value marks EOF
+    // on the room socket only, independent of the gameplay connection.
     using RoomFrame = std::function<void(const nlohmann::json&)>;
     // Invoked only by the lobby worker. Refresh receives a trusted account
     // origin and must not block the room socket while waiting for HTTP.
