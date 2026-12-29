@@ -98,11 +98,6 @@ SceneCamera BackgroundScript::presentation_camera()const{
     const auto mix=[](const Vec3& a,const Vec3& b){return Vec3{presentation::lerp_world(a.x,b.x),presentation::lerp_world(a.y,b.y),presentation::lerp_world(a.z,b.z)};};
     result.position=mix(presentation_previous_camera.position,state.camera.position);result.target_offset=mix(presentation_previous_camera.target_offset,state.camera.target_offset);result.eye_offset=mix(presentation_previous_camera.eye_offset,state.camera.eye_offset);result.up=mix(presentation_previous_camera.up,state.camera.up);result.field_of_view=presentation::lerp_world(presentation_previous_camera.field_of_view,state.camera.field_of_view);GraphicsMath::normalize(result.unused24,result.target_offset);return result;
 }
-#if defined(TH_PRESENTATION_AUDIT)
-bool BackgroundScript::audit_cameras(SceneCamera& previous,SceneCamera& current,bool& rebased)const{
-    previous=presentation_previous_camera;current=state.camera;rebased=presentation_camera_rebased;return presentation_camera_valid;
-}
-#endif
 JobResult BackgroundScript::update(){
     auto& s=state;if(!s.stage_data||context.paused)return JobResult::Continue;
     if(presentation_marker.capture()){presentation_previous_camera=s.camera;presentation_camera_valid=true;presentation_camera_rebased=false;}

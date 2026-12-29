@@ -138,20 +138,6 @@ float EnemyDrawing::direction(EclVm& enemy){
     if(!presentation::active)return enemy.direction.z;const auto found=previous.find(&enemy);if(found==previous.end()||!found->second.active||enemy.lifetime.current<found->second.age||enemy.main_context.subroutine!=found->second.subroutine)return enemy.direction.z;
     constexpr float pi=3.1415927410125732f,tau=6.2831854820251465f;float delta=enemy.direction.z-found->second.direction;if(delta>pi)delta-=tau;else if(delta<-pi)delta+=tau;return add_angle(found->second.direction+delta*presentation::world_alpha,0);
 }
-#if defined(TH_PRESENTATION_AUDIT)
-const float* EnemyDrawing::audit_presentation_sample(uintptr_t object,u32 index)const{
-    static float out[28];std::fill(out,out+28,0.0f);if(index>=3)return out;
-    auto* enemy=reinterpret_cast<EclVm*>(object);const auto found=previous.find(enemy);if(found==previous.end()||!found->second.active)return out;
-    const auto& sample=found->second;const auto& before=sample.visual[index];const auto& current=enemy->animation[index];
-    out[0]=1;out[1]=float(sample.age);out[2]=float(enemy->lifetime.current);out[3]=float(sample.subroutine);out[4]=float(enemy->main_context.subroutine);out[5]=float(index);
-    out[6]=float(before.continuous);out[7]=float(presentation::VisualSample::continuous_fields(current));out[8]=current.usePosOffset?1.0f:0.0f;
-    out[9]=before.visible?1.0f:0.0f;out[10]=current.visible?1.0f:0.0f;out[11]=before.matches(current)?1.0f:0.0f;
-    out[12]=before.pos2.x;out[13]=before.pos2.y;out[14]=before.pos2.z;out[15]=current.pos2.x;out[16]=current.pos2.y;out[17]=current.pos2.z;
-    out[18]=before.pos.x;out[19]=before.pos.y;out[20]=before.pos.z;out[21]=current.pos.x;out[22]=current.pos.y;out[23]=current.pos.z;
-    out[24]=float(current.interpCurrentTimers[AnmInterp_Pos].current);out[25]=float(current.interpEndTimers[AnmInterp_Pos].current);out[26]=float(current.currentTimeInScript.current);out[27]=float(current.scriptIndex);
-    return out;
-}
-#endif
 bool draw_enemy_layers(EclVm* const* layers,i32 first,i32 last,const Vec2& offset,EnemyDrawActions& actions){
     if(first<0||last>4)return false;
     for(i32 layer=first;layer<last;++layer){u32 count=0;for(auto* enemy=layers[layer];enemy;enemy=enemy->next_in_layer){if(++count>480||!draw_enemy(*enemy,offset,actions))return false;}}

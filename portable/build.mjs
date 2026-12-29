@@ -27,7 +27,6 @@ const wasmExportHeader=resolve(imgui,'../../include/eagler/wasm/Export.hpp');
 const compilerHeader=resolve(imgui,'../../include/eagler/compiler/Intrinsics.hpp');
 const common=['-O2','-g0','-fno-strict-aliasing','-ffp-contract=off','-DTH_SDL3=1','-DTH_NATIVE_PLATFORM=1','-DIMGUI_DISABLE_WIN32_FUNCTIONS','--use-port=sdl3','--use-port=sdl3_ttf','-I'+resolve(workspace,'portable/sdl'),'-I'+imgui];
 common.push('-I'+commonInclude);
-if(presentationLab){if(game!=='th08')throw Error('Presentation lab currently supports TH08 only');common.push('-DTH_PRESENTATION_AUDIT=1');}
 // thcrap-style offline language pack for th08. ON by default, matching the
 // always-on thprac convention; TH_ENABLE_THCRAP=0 builds the strict Japanese
 // regression baseline (LocalizationStub, no /thcrap/th08/ override reads).
@@ -36,12 +35,15 @@ const excluded=new Set(game==='th10'?['LegacyBridge.cpp','LegacyCallbacks.cpp','
 const sources=readdirSync(resolve(root,'cpp/game')).filter(n=>n.endsWith('.cpp')&&!excluded.has(n)).map(n=>'cpp/game/'+n);
 sources.push(...readdirSync(resolve(root,'cpp/platform')).filter(n=>n.endsWith('.cpp')).map(n=>'cpp/platform/'+n));
 sources.push(...readdirSync(resolve(root,'cpp/sdl')).filter(n=>n.endsWith('.cpp')).map(n=>'cpp/sdl/'+n));
+const labHeaders=presentationLab
+  ? (await import('../../../tests/th08/presentation-lab/native-sources.mjs')).addPresentationAudit(root,sources,common)
+  : [];
 if(game==='th08')sources.push(...['imgui.cpp','imgui_draw.cpp','imgui_freetype.cpp','imgui_tables.cpp','imgui_widgets.cpp'].map(n=>resolve(imgui,n)));
 const shared=resolve(workspace,'portable/sdl'),numeric=resolve(workspace,'portable/numeric'),input=resolve(workspace,'portable/input'),renderer=resolve(shared,'Renderer.cpp');
 const capturedInputs=new Map();
 function observed(path){const bytes=readFileSync(path),digest=createHash('sha256').update(bytes).digest('hex');if(capturedInputs.has(path)&&capturedInputs.get(path)!==digest)throw Error('Source changed during build; rebuild: '+path);capturedInputs.set(path,digest);return bytes;}
 const headers=sdlRuntimeHeaders(commonInclude,[
-  wasmExportHeader,compilerHeader,...commonThpracHeaders,
+  wasmExportHeader,compilerHeader,...commonThpracHeaders,...labHeaders,
   resolve(commonInclude,'eagler/audio/LauncherVolume.hpp'),
   ...headerInputs(imgui,shared,numeric,input,resolve(root,'cpp')),
 ]);

@@ -317,20 +317,4 @@ void AsciiManager::draw_overlays(const AsciiContext& c){
         for(i32 i=0;i<8;++i){seen+=value/divisor;if(seen){set_sprite(percentage_vm,value/divisor+136);TH08_AUDIT_SCOPE(Ascii,&s.percentage,s.percentage.currentTimeInScript.current,0x400u+u32(i));renderer.draw_no_rotation(percentage_vm);percentage_vm.pos.x=add(percentage_vm.pos.x,7);}value%=divisor;divisor/=10;}
     }
 }
-#if defined(TH_PRESENTATION_AUDIT)
-const float* AsciiManager::audit_presentation_sample(uintptr_t object)const{
-    static float out[20];std::fill(out,out+20,0.0f);
-    const AnmVm* current=nullptr;const presentation::VisualSample* before=nullptr;
-    const auto bind=[&](const AnmVm& vm,const presentation::VisualSample& sample){if(object==reinterpret_cast<uintptr_t>(&vm)){current=&vm;before=&sample;}};
-    bind(state.gauge,presentation_state.gauge_vm);bind(state.human_icon,presentation_state.human_icon_vm);bind(state.youkai_icon,presentation_state.youkai_icon_vm);
-    bind(state.cursor,presentation_state.cursor_vm);bind(state.percentage,presentation_state.percentage_vm);bind(state.border,presentation_state.border_vm);
-    if(!current||!before)return out;
-    out[0]=before->file?1.0f:0.0f;out[1]=before->file==current->anmFile?1.0f:0.0f;out[2]=before->script_start==current->beginningOfScript?1.0f:0.0f;
-    out[3]=float(before->script);out[4]=float(current->scriptIndex);out[5]=before->visible?1.0f:0.0f;out[6]=current->visible?1.0f:0.0f;
-    out[7]=float(before->color1.a);out[8]=float(current->color1.a);out[9]=float(before->continuous);out[10]=float(presentation::VisualSample::continuous_fields(*current));
-    out[11]=before->matches(*current)?1.0f:0.0f;out[12]=presentation_state.valid?1.0f:0.0f;out[13]=presentation::active?1.0f:0.0f;
-    out[14]=presentation::world_alpha;out[15]=float(current->currentTimeInScript.current);out[16]=float(current->interpCurrentTimers[AnmInterp_Alpha1].current);out[17]=float(current->interpEndTimers[AnmInterp_Alpha1].current);
-    out[18]=float(presentation_marker.last_epoch&0xffffffu);out[19]=float(presentation::calculation_epoch&0xffffffu);return out;
-}
-#endif
 }
