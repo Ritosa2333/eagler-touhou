@@ -22,6 +22,7 @@ if(TARGET th16 AND NOT ANDROID)
         set(generator "-DGENERATOR=$<TARGET_FILE:th16-launcher-replay>")
     endif()
     add_test(NAME th16-launcher COMMAND ${CMAKE_COMMAND} "-DGAME=$<TARGET_FILE:th16>"
+        "-DEMULATOR=${CMAKE_CROSSCOMPILING_EMULATOR}"
         "-DCONTENT=${CMAKE_CURRENT_SOURCE_DIR}/../../common" "-DARCHIVE=${TH16_TEST_ARCHIVE}"
         "-DFONT_READER=$<TARGET_FILE:th16-launcher-font>" ${generator} -P "${CMAKE_CURRENT_LIST_DIR}/launcher.cmake")
 endif()

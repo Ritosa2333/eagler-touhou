@@ -16,7 +16,7 @@ file(WRITE "${file}" "input")
 # The launcher may place the selected language outside --content. Its font
 # must come from that pack, with the shared face as the fallback.
 function(check_font dir expected)
-    execute_process(COMMAND "${FONT_READER}" content ${ARGN} WORKING_DIRECTORY "${root}"
+    execute_process(COMMAND ${EMULATOR} "${FONT_READER}" content ${ARGN} WORKING_DIRECTORY "${root}"
         OUTPUT_VARIABLE actual COMMAND_ERROR_IS_FATAL ANY)
     if(NOT "${actual}" STREQUAL "${dir}\n${expected}")
         message(FATAL_ERROR "unexpected TH16 language root or font: ${actual}")
@@ -39,7 +39,7 @@ file(WRITE "${root}/pack/localization/options.json" "broken")
 check_font(pack content/fonts/unifont.otf pack)
 
 function(launch expected pattern)
-    execute_process(COMMAND "${GAME}" --content "${CONTENT}" --save "${save}" ${ARGN}
+    execute_process(COMMAND ${EMULATOR} "${GAME}" --content "${CONTENT}" --save "${save}" ${ARGN}
         RESULT_VARIABLE code OUTPUT_VARIABLE out ERROR_VARIABLE err TIMEOUT 60)
     if(NOT "${code}" STREQUAL "${expected}" OR NOT "${out}${err}" MATCHES "${pattern}")
         message(FATAL_ERROR "unexpected TH16 status ${code} with ${ARGN}\n${out}\n${err}")
@@ -60,7 +60,7 @@ endif()
 # With a local archive, exercise the real SDL, renderer, stage loader and
 # replay cursor. This replay has no stage 3, and stage 2 is not its first slot.
 if(ARCHIVE)
-    execute_process(COMMAND "${GENERATOR}" "${root}/stages.rpy" COMMAND_ERROR_IS_FATAL ANY)
+    execute_process(COMMAND ${EMULATOR} "${GENERATOR}" "${root}/stages.rpy" COMMAND_ERROR_IS_FATAL ANY)
     file(RENAME "${root}/stages.rpy" "${replay}")
     launch(1 "Requested stage is missing" --archive "${ARCHIVE}" --replay "${replay}" --stage 3)
     launch(0 "TH16_REPLAY_END stage=2 frame=12" --archive "${ARCHIVE}" --replay "${replay}" --stage 2

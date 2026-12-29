@@ -10,9 +10,10 @@ import {TH13_DATA_SCHEMA, TH13_DATA_MAGIC, th13MusicRanges} from '../../../launc
 import {runtimeAssets, audioAssets} from '../../../ports/th13/web/sdl-runtime/runtime-assets.mjs';
 import {multiplayerSetupWords} from '../../../ports/th13-mp/web/sdl-runtime/multiplayer.mjs';
 
-const [executable, product] = process.argv.slice(2);
+const [executable, product, ...emulator] = process.argv.slice(2);
+const [command, ...prefix] = [...emulator, executable];
 function check(args, expected, input = undefined) {
-  const result = spawnSync(executable, args, {input, encoding: 'utf8', timeout: 10000});
+  const result = spawnSync(command, [...prefix, ...args], {input, encoding: 'utf8', timeout: 10000});
   if (result.error) throw result.error;
   assert.equal(result.status, expected instanceof RegExp ? 1 : 0, result.stderr);
   if (expected instanceof RegExp) assert.match(result.stderr, expected);
