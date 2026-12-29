@@ -273,24 +273,6 @@ void StagePresentation::release_stage() {
     stage_offsets_source_ = nullptr;
 }
 
-void StagePresentation::poison_dead_slots_for_test() {
-    for (size_t i = 0; i < bullets_.size(); ++i) {
-        auto& slot = bullets_[i];
-        const bool needed =
-            slot.vm != nullptr && (slot.active || animations.registry.is_embedded_referenced(slot.vm.get()));
-        if (needed || !slot.vm) continue;
-        AnmVm& vm = *slot.vm;
-        vm.visual.translation = {float(50000 + i), float(-40000 - int(i)), 111.f};
-        vm.variables.position = {-7777.f, 6666.f, -222.f};
-        for (i32& v : vm.variables.integers)
-            v = 0x24681357;
-        vm.visual.color = 0xfeedfaceu;
-        vm.visual.flags = 0xaa55aa55u;
-        vm.timer.set(4321);
-        vm.age.set(8765);
-    }
-}
-
 bool StagePresentation::capture_presentation(SnapshotData& out) const {
     out.version = SnapshotData::kContractVersion;
     const auto& effects = player_effects_[0];

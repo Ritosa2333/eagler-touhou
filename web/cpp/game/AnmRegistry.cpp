@@ -444,25 +444,6 @@ void AnmRegistry::compute_live_pool_mask(std::array<bool, 0x1fff>& keep) const n
         }
     }
 }
-void AnmRegistry::poison_dead_slots_for_test() {
-    std::array<bool, 0x1fff> keep{};
-    compute_live_pool_mask(keep);
-    for (u32 slot_idx = 0; slot_idx < pool.size(); ++slot_idx) {
-        if (!pool[slot_idx] || keep[slot_idx]) continue;
-        AnmVm& vm = pool[slot_idx]->vm;
-        vm.visual.translation = {float(10000 + slot_idx), float(-20000 - i32(slot_idx)), 777.f};
-        vm.variables.position = {-9999.f, 8888.f, -333.f};
-        vm.variables.rotation = {1.23f, -2.34f, 3.11f};
-        for (i32& v : vm.variables.integers)
-            v = 0x13572468;
-        vm.visual.color = 0xdeadbeefu;
-        vm.visual.secondary_color = 0xcafebabeu;
-        vm.visual.flags = 0x55aa55aau;
-        vm.visual.render_flags = 0x12345678u;
-        vm.timer.set(9876);
-        vm.age.set(5432);
-    }
-}
 bool AnmRegistry::capture(SnapshotData& out, const std::vector<const AnmVm*>& embedded) const {
     out.version = SnapshotData::kContractVersion;
     for (auto& layer : out.layers)

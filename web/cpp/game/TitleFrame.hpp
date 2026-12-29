@@ -27,25 +27,21 @@ struct TitleFrameServices : TitleFramePlatform {
     virtual bool draw_title_music_room_texts() { return true; }
 };
 
-void emit_title_side_strips(AnmManager& animations);
-
 class TitleFrame {
     TitleState& state;
     SessionState& progress;
     TitleFrameServices& host;
     FrameScheduler& scheduler;
-    AnmManager& animations;
     std::array<FrameCallback, 2> callbacks;
     TitleFrameInput input;
     bool check(bool, const char*);
     bool menu();
     bool initialize();
-    void submit_side_strips();
 
 public:
     i32 music_age = 0;
     std::string error;
-    TitleFrame(TitleState&, SessionState&, TitleFrameServices&, FrameScheduler&, AnmManager&);
+    TitleFrame(TitleState&, SessionState&, TitleFrameServices&, FrameScheduler&);
     ~TitleFrame();
     void controls(const TitleFrameInput& value) noexcept { input = value; }
     bool update(const TitleFrameInput&);
