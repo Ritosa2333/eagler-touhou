@@ -1,4 +1,4 @@
-import {acquireSaveLock, type ProductLock} from './save-lock';
+import {acquireProductSaveLock, saveSyncPrefix as prefix, type ProductLock} from './save-lock';
 import { z } from 'zod';
 import {
   isMultiplayerProductId,
@@ -17,7 +17,6 @@ import {
 import type { LocalSaveReader } from './local-save-storage';
 import { compareSaveVersions, localSaveFingerprint, manifestFingerprint, relateSaveVersions, type SaveVersionComparison } from './cloud-save-comparison';
 
-const prefix = 'eagler-cloud-sync-v1:';
 const pausedKey = (owner: string) => prefix + 'paused:' + owner;
 const reviewKey = (product: ProductId) => prefix + 'review:' + product;
 const recordSchema = z.object({
@@ -42,6 +41,7 @@ type Ports = {
   storage: Storage;
   read: LocalSaveReader;
   readForLaunch?: LocalSaveReader;
+  playerLock?(product: ProductId): Pick<ProductLock, 'assert' | 'signal'> | null;
   restore(
     product: ProductId,
     snapshot: SelectedCloudSave,
@@ -155,7 +155,14 @@ export function createCloudSaveSync(ports: Ports) {
   }
 
   function acquireProductLock(product: ProductId): Promise<ProductLock | null> {
-    return acquireSaveLock(prefix + 'product:' + product, manager, ports.storage, prefix + 'lock:' + product);
+    return acquireProductSaveLock(product, manager, ports.storage);
+  }
+  // Only the launch review and its run may share the player's reservation.
+  // Manual restores and the background queue still need an exclusive lock.
+  function acquirePlayerLock(product: ProductId): Promise<ProductLock | null> {
+    const held = ports.playerLock?.(product);
+    if (!held) return acquireProductLock(product);
+    return Promise.resolve({signal: held.signal, assert: () => held.assert(), release() {}});
   }
 
   async function completeMarker(product: ProductId, user: string, data: CloudSaveList, revision: number, signal: AbortSignal) {
@@ -360,7 +367,7 @@ export function createCloudSaveSync(ports: Ports) {
 
   async function trackRun(run: ActiveRun, account: ReturnType<typeof currentAccount>, data: LaunchCloudState | null) {
     const {product} = run;
-    const lease = run.lease ?? await acquireProductLock(product);
+    const lease = run.lease ?? await acquirePlayerLock(product);
     if (active !== run || disposed) { lease?.release(); return; }
     if (!lease) {
       flagReview(product);
@@ -593,7 +600,7 @@ export function createCloudSaveSync(ports: Ports) {
     releaseLaunchLease();
     let lease: ProductLock | null;
     try {
-      lease = await acquireProductLock(product);
+      lease = await acquirePlayerLock(product);
     } catch {
       warn(product, 'cloudSave.syncPending');
       return 'continue';

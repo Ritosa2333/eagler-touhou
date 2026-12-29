@@ -1668,15 +1668,17 @@ async function delayScoreRead(root) {
   return () => resume();
 }
 
-for (const [game, cloud] of [
+for (const [game, cloud, legacy = false] of [
   ['th08', 'disabled'], ['th09', 'guest'], ['th10', 'disabled'], ['th10', 'unavailable'],
-]) test(`actual BrowserLauncher: ${game} keeps the first solo save writer until exit (cloud ${cloud})`, async t => {
-  const key = 'eagler:solo-save:/saves' + game;
+  ['th08', 'guest', true], ['th10', 'unavailable', true],
+]) test(`actual BrowserLauncher: ${game} keeps the first solo save writer until exit (cloud ${cloud})${legacy ? ' with a previous launcher' : ''}`, async t => {
+  const solo = 'eagler:solo-save:/saves' + game, product = 'eagler-cloud-sync-v1:product:' + game;
+  const key = legacy ? product : solo;
   const navigator = env.window.navigator, previous = Object.getOwnPropertyDescriptor(navigator, 'locks');
   const held = new Set(), exit = Promise.withResolvers();
   const locks = {async request(name, options, run) {
     if (typeof options === 'function') return options({name});
-    if (name !== key) return run({name});
+    if (name !== solo && name !== product) return run({name});
     assert.deepEqual(options, {mode:'exclusive', ifAvailable:true});
     if (held.has(name)) return run(null);
     held.add(name);
@@ -1719,22 +1721,31 @@ for (const [game, cloud] of [
   await until(() => !playerOpen() && !node('#launch').disabled, 'the second page returns to Start');
   assert.equal(navigated(), false);
   assert.deepEqual(commands(), []);
-  assert.equal(held.has(key), true, 'stopping this attempt leaves the first page alone');
+  assert.deepEqual(held, new Set([key]), 'stopping this attempt only releases the second page’s locks');
 
   exit.resolve();
   await first;
   await start();
   await until(navigated, 'Start retries after the first page exits');
-  assert.equal(held.has(key), true, 'new writer owns the save before ready');
+  assert.deepEqual(held, new Set([solo, product]), 'new writer owns both save locks before ready');
   await React.act(async () => f.native.emit('ready'));
   await until(() => session.getRuntime().getSnapshot().launched, 'retry opens the game');
   assert.equal(commands().filter(command => command === 'launch').length, 1);
+  if (legacy) {
+    f.syncMode = 'fail';
+    await back();
+    await until(() => node('#decisionDialog').open, 'save error before retirement');
+    assert.match(node('#decisionMessage').textContent, /Synthetic native sync failure/);
+    await click('#decisionCancel');
+    assert.equal(playerOpen(), true);
+    assert.deepEqual(held, new Set([solo, product]), 'remaining in the game retains both locks');
+  }
   f.syncMode = 'hold';
   await back();
   await until(() => f.pendingSync.length === 1, 'Back waits for the active game to save');
-  assert.equal(held.has(key), true);
+  assert.deepEqual(held, new Set([solo, product]));
   await React.act(async () => f.native.respond(f.pendingSync.shift()));
-  await until(() => !playerOpen() && !held.has(key), 'save and exit release the writer');
+  await until(() => !playerOpen() && !held.size, 'save and exit release the writer');
 });
 
 function th10SaveFixture(product = 'th10') {

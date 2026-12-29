@@ -72,9 +72,9 @@ function environment(){
   };
   globalThis.__cloudRequest=backend;
   return {storage,reads,requests,uploaded,get current(){return current;},set current(value){current=value;},set available(value){available=value;},set unauthorized(value){unauthorized=value;},
-    makeSync({files=[],user='alice',decide,decideStart=async kind=>kind==='other-device',restore:restorePort,isRunning=()=>false,store=storage}={}){
+    makeSync({files=[],playerLock,user='alice',decide,decideStart=async kind=>kind==='other-device',restore:restorePort,isRunning=()=>false,store=storage}={}){
       api.setAccountSession({status:'member',user:{username:user,name:user}});
-      const sync=api.createCloudSaveSync({storage:store,read:async(_product,names)=>{reads.push([...names]);return files;},isRunning,notify:key=>requests.push({notify:key}),
+      const sync=api.createCloudSaveSync({storage:store,playerLock,read:async(_product,names)=>{reads.push([...names]);return files;},isRunning,notify:key=>requests.push({notify:key}),
         decide:decide??(async()=>'local'),decideStart,closeForHandoff:async()=>false,retirePrepared:async()=>true,restore:restorePort??(async()=>{})});
       services.add(sync);return sync;
     }};
@@ -87,6 +87,7 @@ beforeAll(async()=>{
   work=await mkdtemp(resolve(project,'.cache/cloud-save-sync-'));
   await build({absWorkingDir:project,stdin:{resolveDir:project,loader:'ts',contents:`
     export {createCloudSaveSync} from './app/services/cloud-save-sync.ts';
+    export {acquireProductSaveLock} from './app/services/save-lock.ts';
     export {localSaveFingerprint} from './app/services/cloud-save-comparison.ts';
     export {exportCloudSave,readCloudSaveArchive,writeCloudSaveArchive} from './app/services/cloud-save-restore.ts';
     export {setAccountSession} from 'cloud-session-fixture';
@@ -116,6 +117,35 @@ const journal=f=>JSON.parse(f.storage.getItem(journalKey));
 const sessions=f=>f.requests.filter(item=>item.path==='v1/me/cloud-saves/th06/sessions');
 const signal=()=>new AbortController().signal;
 const beforeStart=sync=>sync.beforeStart('th06',signal());
+
+for (const review of [true, false]) test(`only the current player may borrow its product lock, launch review=${review}`, async () => {
+  const f = environment();
+  const claim = () => api.acquireProductSaveLock('th06', undefined, f.storage);
+  const lock = await claim();
+  const sync = f.makeSync({playerLock: product => product === 'th06' ? lock : null});
+  try {
+    const key = 'eagler-cloud-sync-v1:lock:th06';
+    const token = JSON.parse(f.storage.getItem(key)).token;
+    await sync.resolve('th06', signal());
+    assert.deepEqual(f.reads, [], 'manual review cannot borrow the launch reservation');
+    if (review) assert.equal(await beforeStart(sync), 'continue');
+    sync.started('th06');
+    await until(() => journal(f)?.runId);
+    assert.equal(await claim(), null, 'an older tab sees the product in use');
+    sync.finished(true);
+    await sync.flush();
+    assert.equal(f.uploaded.length, 0);
+    assert.ok(journal(f).runId, 'the background queue waits for the real owner to retire');
+    assert.equal(JSON.parse(f.storage.getItem(key)).token, token);
+    assert.ok(lock.assert());
+    assert.equal(lock.signal.aborted, false);
+  } finally {
+    lock.release();
+  }
+  await sync.flush();
+  assert.equal(sync.hasLocalPending('th06'), false);
+  assert.equal(f.storage.getItem('eagler-cloud-sync-v1:lock:th06'), null);
+});
 
 test('one background flush shares its listing across unchanged journals for different games', async () => {
   const f=environment(), fingerprint=await api.localSaveFingerprint([]);
