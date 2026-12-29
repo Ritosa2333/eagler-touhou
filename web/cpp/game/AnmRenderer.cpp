@@ -1,6 +1,5 @@
 #include "AnmRenderer.hpp"
 #include "AnmPresentation.hpp"
-#include "PresentationAudit.hpp"
 #include <algorithm>
 #include <cmath>
 namespace th11 {
@@ -58,7 +57,6 @@ int AnmRenderer::submit_quad(AnmVm& vm,Vec3 (&positions)[4],bool pixel,const u32
     float min_x=positions[0].x,max_x=min_x,min_y=positions[0].y,max_y=min_y;for(u32 i=1;i<4;++i){min_x=std::min(min_x,positions[i].x);max_x=std::max(max_x,positions[i].x);min_y=std::min(min_y,positions[i].y);max_y=std::max(max_y,positions[i].y);}
     if(max_x<double(viewport.x)||max_y<double(viewport.y)||min_x>double(viewport.x+viewport.width)||min_y>double(viewport.y+viewport.height))return 0;
     material(vm);const u32 diffuse=color(vm);AnmVertex quad[4];for(u32 i=0;i<4;++i)quad[i]={positions[i],1,colors?colors[i]:diffuse,{float(double(vm.uv[i].x)+vm.uv_offset.x),float(double(vm.uv[i].y)+vm.uv_offset.y)}};
-    presentation_audit::capture(vm,quad,4);
     for(u32 i:{0,1,2,1,2,3})vertices.push_back(quad[i]);if(vertices.size()>=6144)flush();return 0;
 }
 int AnmRenderer::draw_ascii_sprite(AnmVm& vm){
@@ -107,21 +105,18 @@ int AnmRenderer::draw(AnmVm& vm,bool preserve_subpixel){
         if(uv_sprite!=v.sprite||v.uv_offset.x!=0){uv_sprite=v.sprite;cached_uv=v.uv_matrix;cached_uv.m[8]=float(double(v.uv[0].x)+v.uv_offset.x);cached_uv.m[9]=float(double(v.uv[0].y)+v.uv_offset.y);}
         graphics.set_matrix(MatrixKind::Texture,cached_uv);
         struct Vertex{Vec3 position;Vec2 uv;};const Vertex quad[]={{{-128,-128,0},{0,0}},{{128,-128,0},{1,0}},{{-128,128,0},{0,1}},{{128,128,0},{1,1}}};
-        AnmVertex audit_quad[4];for(u32 i=0;i<4;++i)audit_quad[i]={quad[i].position,1,color(v),quad[i].uv};
-        presentation_audit::capture(v,audit_quad,4);
         graphics.set_layout(VertexLayout::WorldUv);graphics.primitives(Topology::Strip,2,quad,sizeof(Vertex));return 0;
     }
     if(mode==10)return 0; // Its registered draw callback submits the ripple.
     if(mode==9||mode==11||mode==12||mode==13){
         if(!v.geometry)return -2;flush();material(v);auto& p=graphics.pipeline();p.textureTransform=false;p.color.second=p.alpha.second={ArgumentSource::Diffuse};graphics.set_layout(VertexLayout::ScreenColorUv);
         const bool fan=mode==11;if(fan)p.depthWrite=false;const u32 count=u32(v.integers[0])*2-2;
-        presentation_audit::capture(v,static_cast<const AnmVertex*>(v.geometry),std::min(count,16u),2);
         graphics.primitives(fan?Topology::Fan:Topology::Strip,count,v.geometry,sizeof(AnmVertex));return 0;
     }
     return 0; // Reserved modes have no draw operation in the original dispatcher.
 }
 int AnmRenderer::draw_ripple(AnmVm& vm){
-    if(!vm.geometry||!vm.resource||!vm.sprite)return -2;flush();material(vm);presentation_audit::capture(vm,static_cast<const AnmVertex*>(vm.geometry),16,3);auto& p=graphics.pipeline();p.depthWrite=false;p.textureTransform=false;p.color.second=p.alpha.second={ArgumentSource::Diffuse};graphics.set_layout(VertexLayout::ScreenColorUv);graphics.primitives(Topology::Fan,31,vm.geometry,sizeof(AnmVertex));return 0;
+    if(!vm.geometry||!vm.resource||!vm.sprite)return -2;flush();material(vm);auto& p=graphics.pipeline();p.depthWrite=false;p.textureTransform=false;p.color.second=p.alpha.second={ArgumentSource::Diffuse};graphics.set_layout(VertexLayout::ScreenColorUv);graphics.primitives(Topology::Fan,31,vm.geometry,sizeof(AnmVertex));return 0;
 }
 int AnmRenderer::draw_layer(AnmVm* first){for(auto* vm=first;vm;vm=vm->draw_next){if(vm->flags&0x4000000)continue;if(vm->before_update==anm_ripple_update&&draw_ripple(*vm)==-2)return -2;if(vm->draw_callback)vm->draw_callback(*vm);if(draw(*vm)==-2)return -2;}return 1;}
 }
