@@ -28,12 +28,17 @@ function closeAudio(){
  if(borrowed)s.audioContext=undefined;
  try{core._th17_audio_close();}finally{if(borrowed)s.audioContext=context;}
 }
-async function stop(){
- if(stopping)return;
+async function stop(leaveRun=false){
+ if(stopping||!launched)return;
+ const serial=launchSerial;
  stopping=true;
  try{
   await save();
-  if(roomOwned&&!options.replayViewer){await command({command:'return-room'});emit('room-menu');return;}
+  if(!launched||serial!==launchSerial)return;
+  if(roomOwned&&!options.replayViewer){
+   await command({command:'return-room',leaveRun,launchSerial:serial});
+   emit('room-menu');return;
+  }
   roomHud?.close();localReplay.close();spectatorPlayback.stop();core._th17_loop_stop();core._th17_room_close?.();
   gpuMonitor?.close();gpuMonitor=null;closeAudio();launched=false;emit('exit',{code:0,status:'success'});
  }finally{stopping=false;}
@@ -246,14 +251,20 @@ case 'playback':
  return localReplay.command(m);
 case 'return-room':
  if(!roomRuntime)throw Error('请使用多人运行包');
+ if(m.leaveRun===true){
+  if(!launched||!Number.isSafeInteger(launchSerial)||launchSerial<1||m.launchSerial!==launchSerial)
+   throw Error('TH17 对局已更换');
+  if(options.netplayMode==='lan'&&!options.netplaySpectator&&!options.replayViewer)
+   globalThis.__eaglerPeerTransport?.notifyRunDeparture?.();
+ }
  roomOwned=true;roomHud?.close();spectatorPlayback.stop();clearKeyboard();core._th17_loop_stop();
  if(!core._th17_room_return()||!core._th17_room_preview())throw Error(err()||'房间标题恢复失败');
  globalThis.__eaglerNetplayLanActive=false;
  roomPreview=true;launched=false;first=false;core._th17_loop_start();return {presented:true};
 case 'launch':
- launchSerial=Number(m.launchSerial)||0;
  if(!configured)throw Error('请先配置游戏');
  if(!launched){
+  launchSerial=Number(m.launchSerial)||0;
   const network=options.netplayMode==='lan';
   if(network&&!roomRuntime)throw Error('请使用 TH17 多人运行包');
   if(roomPreview)core._th17_loop_stop();else initializeGame();
@@ -362,7 +373,7 @@ const initialized=(async()=>{
   }
  });
  core.SDL3=core.SDL3||{};if(parent!==window&&parent.__touhouAudioContext)core.SDL3.audioContext=parent.__touhouAudioContext;
- roomHud=createRoomHudBridge({module:core,clearKeys:clearKeyboard,onReturn:()=>void stop().catch(fatal)});
+ roomHud=createRoomHudBridge({module:core,clearKeys:clearKeyboard,onReturn:()=>void stop(true).catch(fatal)});
  window.__eaglerRoomHud=roomHud;
  window.Module=core;window.FS=core.FS;core.resetBrowserKeyboard=()=>keyboard.clear();
  roomRuntime=typeof core._th17_room_open==='function';
