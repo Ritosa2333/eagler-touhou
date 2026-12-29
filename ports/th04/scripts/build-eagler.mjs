@@ -22,7 +22,7 @@ async function readInput(name){
   try{return await readFile(resolve(nativePractice.has(name)?web:privateInputs.has(name)&&!name.endsWith('.wasm')?assets:web,name));}
   catch(error){if(error.code==='ENOENT'&&privateInputs.has(name))throw Error('Missing private resource '+name+'; specify --assets=<standalone web directory>.');throw error;}
 }
-let revision=sourceIdentity?.commit??null;if(args.source){try{revision=execFileSync('git',['-c','safe.directory='+source.replaceAll('\\','/'),'rev-parse','HEAD'],{cwd:source,encoding:'utf8'}).trim();}catch{}}
+let revision=sourceIdentity?.commit??null;if(args.source){try{revision=execFileSync('git',['-c','safe.directory='+source.replaceAll('\\','/'),'rev-parse','HEAD'],{cwd:source,encoding:'utf8',stdio:['ignore','pipe','ignore']}).trim();}catch{}}
 const sha = bytes => createHash('sha256').update(bytes).digest('hex');
 async function files(directory,prefix='') {
   const result=[];

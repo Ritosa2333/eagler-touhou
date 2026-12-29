@@ -21,6 +21,7 @@ const inputs=[[resolve(repo,'common/browser/runtime-fonts.mjs'),'native/runtime-
   ...shared.map(name=>[resolve(repo,'common/browser',name),name]),
   ...network.map(name=>[resolve(repo,'common/browser',name),'native/network/'+name])];
 if(args['print-inputs'])await printRuntimeInputs({workspace:port,root:port,sources:[],headers:[
+  '../../tools/build/pc98-web-cores.mjs','native-solo/bootstrap.ps1',
    '../../common/families/pc98/runtime-execution.mjs','../../common/families/pc98/runtime-program.mjs',
   ...webRoomInputs,...inputs.map(([source])=>source),...['build-eagler.mjs','native-solo-package.mjs'].map(name=>resolve(port,'scripts',name)),
   ...['full.mjs','audio.mjs','font-cells.mjs','pixel-scale.mjs','clock.mjs'].map(name=>resolve(port,'native-solo/web',name)),resolve(port,'source-import.json'),

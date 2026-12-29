@@ -34,6 +34,22 @@ node tools/ports/required-tests.mjs tests/practice tests/th128
 
 在完整检出中，`node tools/ports/required-tests.mjs tests/th07/core.test.mjs -t cooperative-rules` 从当前源码编译妖妖梦的结界与练习资源扣减场景。需要 Node.js 24、Python 3 和 C++17 编译器。用 `node tools/ports/required-tests.mjs tests/th06/core.test.mjs tests/th07/core.test.mjs tests/runtime/callback/options.test.mjs` 逐项验证两作的协议、三席补发、输入、回滚、回放和网页选项。完整套件使用 C++20 和 SDL3 头文件。
 
+### 构建测试程序
+
+根 CI 用本次构建的四作 PC-98 程序核对两种模式的模块清单和字节，再用兽王园的主程序与帧模块验证迟到输入。PC-98 测试用夹具提供数据，梦时空的 4096 帧输入对照直接调用生产核心。复跑时准备 WASI SDK 34、Emscripten 6.0.9、PowerShell 7、CMake、Ninja、NASM 和 Rust 的 `wasm32-unknown-unknown` 目标，将 `WASI_SDK_ROOT` 和 `EMSDK` 指向各自的 SDK 根目录。
+
+```sh
+out=$(mktemp -d)
+export TH01_WASM_CXX="$WASI_SDK_ROOT/bin/clang++" PC98_TEST_PROGRAMS="$out/pc98"
+node tests/pc98/build-programs.mjs
+export TH03_TEST_CLASSIC="$PC98_TEST_PROGRAMS/th03/native-core/classic.js"
+node tools/ports/required-tests.mjs tests/pc98/runtime-program.test.mjs tools/build/pc98-inputs.test.mjs
+node tools/ports/required-tests.mjs tests/th03/native-controls.mjs -t "production Wasm"
+export TH19_BUILD_DIR="$out/objects" TH19_OUTPUT_DIR="$out/multiplayer"
+node ports/th19/scripts/build-runtime.mjs --release --multiplayer
+TH19_TEST_RUNTIME="$TH19_OUTPUT_DIR" node tools/ports/required-tests.mjs tests/th19
+```
+
 ### PC-98 启动与输入
 
 准备 th01 至 th04 源码和启动器依赖。前两条分别检查全部模式和 th03 多人协议，最后一条单查 th01 与 th04 的帧率控制。

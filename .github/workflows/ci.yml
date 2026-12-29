@@ -142,6 +142,7 @@ jobs:
   source-publication:
     runs-on: ubuntu-latest
     env:
+      GAME_TEST_EMSDK: '6.0.9'
       WASI_ARCHIVE: wasi-sdk-34.0-x86_64-linux.tar.gz
       WASI_SHA256: b761e3a0721dbae9c09a0059e5fdb2bf917d1b4a8a7b430fb3b5aafb0984b2c4
     steps:
@@ -175,11 +176,19 @@ jobs:
     - run: bun run install:locked
       working-directory: launcher
     - run: git submodule update --init --depth=1 -- ':(glob)ports/*/vendored/SDL'
+    - name: Set up the Web game compilers
+      run: |
+        sudo apt-get update -qq
+        sudo apt-get install --no-install-recommends -y nasm ninja-build zlib1g-dev
+        rustup target add wasm32-unknown-unknown
+        git clone --depth=1 --branch "$GAME_TEST_EMSDK" https://github.com/emscripten-core/emsdk.git "$RUNNER_TEMP/emsdk"
+        "$RUNNER_TEMP/emsdk/emsdk" install "$GAME_TEST_EMSDK"
+        "$RUNNER_TEMP/emsdk/emsdk" activate "$GAME_TEST_EMSDK"
     - uses: actions/cache@v4
       with:
         path: ${{ runner.temp }}/${{ env.WASI_ARCHIVE }}
         key: wasi-sdk-${{ env.WASI_SHA256 }}
-    - name: Check game sources and required scenarios with WASI
+    - name: Build and check PC-98 programs and the TH19 paired Web modules
       run: |
         archive="$RUNNER_TEMP/$WASI_ARCHIVE"
         if [ ! -f "$archive" ]; then
@@ -189,11 +198,23 @@ jobs:
         echo "$WASI_SHA256  $archive" | sha256sum --check
         tar -xzf "$archive" -C "$RUNNER_TEMP"
         export WASI_SDK_ROOT="$RUNNER_TEMP/${WASI_ARCHIVE%.tar.gz}"
-        TH01_WASM_CXX="$WASI_SDK_ROOT/bin/clang++" node ports/th01/scripts/build-eagler.mjs \
-          --source=ports/th01 --skip-optional-music --output-root="$RUNNER_TEMP/th01"
-        export TH01_TEST_RUNTIME="$RUNNER_TEMP/th01/build-eagler"
+        export EMSDK="$RUNNER_TEMP/emsdk"
+        export TH01_WASM_CXX="$WASI_SDK_ROOT/bin/clang++"
+        export PC98_TEST_PROGRAMS="$RUNNER_TEMP/pc98"
+        node tests/pc98/build-programs.mjs
+        export TH01_TEST_RUNTIME="$PC98_TEST_PROGRAMS/th01/build-eagler"
+        export TH03_TEST_CLASSIC="$PC98_TEST_PROGRAMS/th03/native-core/classic.js"
+        node tools/ports/required-tests.mjs tests/th03/native-controls.mjs -t 'production Wasm'
         export CHROMIUM_PATH="$(command -v google-chrome)"
-        node tools/ports/required-tests.mjs tests tools/testing tools/ports/check.test.mjs
+        th03="$PC98_TEST_PROGRAMS/th03"
+        node launcher/scripts/package-runtime-release.mjs --games=th03 \
+          --th03-build="$th03/build-eagler" --th03-multiplayer-build="$th03/build-eagler" --output="$th03/release"
+        node tests/th03/packaged-browser.mjs "$th03/release" "$th03/content/th03.data"
+        export TH19_BUILD_DIR="$RUNNER_TEMP/th19/objects"
+        export TH19_OUTPUT_DIR="$RUNNER_TEMP/th19/multiplayer"
+        node ports/th19/scripts/build-runtime.mjs --release --multiplayer
+        export TH19_TEST_RUNTIME="$TH19_OUTPUT_DIR"
+        node tools/ports/required-tests.mjs tests tools/testing tools/build/pc98-inputs.test.mjs tools/ports/check.test.mjs
     - run: node tools/ports/check.mjs --shared-workspace
   source-contracts:
     needs: scope
