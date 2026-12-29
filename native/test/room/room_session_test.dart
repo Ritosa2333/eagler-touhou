@@ -1025,6 +1025,8 @@ void main() {
               repository: interrupted,
             );
             await _until(opponent, () => opponent.localSeat == 1, 'th09 客人入座');
+            await _until(session, () => session.snapshot!.seats[1] != null,
+                'th09 房主收到客人入座');
             await _playTwoRuns(session, opponent, origin.origin);
             expect(interrupted.dropped, isTrue);
             await opponent.leave();
