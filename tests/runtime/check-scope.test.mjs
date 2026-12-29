@@ -2,7 +2,8 @@ import {test} from 'node:test';
 import assert from 'node:assert/strict';
 import {readdirSync} from 'node:fs';
 import {presentationCases} from './presentation-cases.mjs';
-import {targets} from '../../tools/ports/inputs.mjs';
+import {root, targets} from '../../tools/ports/inputs.mjs';
+import {checkRuntimeSource, protocolOwners, runtimeSources} from '../../tools/ports/runtime-contracts.mjs';
 import {STATUS_SCHEMA, checkStates, validateStatusReport} from '../../tools/ports/status.mjs';
 import {checkRuns, selectedDirectories, selectedSources, workspaceRuns} from '../../tools/ports/shared-checks.mjs';
 
@@ -12,6 +13,27 @@ const select = id => runs.filter(run => run.gate.id === id);
 const keys = group => group.map(({game, variant}) => game + '/' + variant).sort();
 
 const workspace = workspaceRuns();
+
+test('protocol checks visit distinct owners and both PC-98 launch modes', () => {
+  const groups = (games, variant) => protocolOwners({
+    EAGLER_PORT_CHECK_GAMES: JSON.stringify(games), EAGLER_PORT_CHECK_VARIANT: variant,
+  }).map(keys).sort();
+  assert.deepEqual(groups(['th03', 'th06', 'th12']), [
+    ['th03/multiplayer'], ['th03/normal'], ['th06/multiplayer', 'th06/normal'],
+    ['th12/multiplayer'], ['th12/normal'],
+  ]);
+  assert.deepEqual(groups(['th03', 'th12'], 'multiplayer'), [['th03/multiplayer'], ['th12/multiplayer']]);
+  assert.throws(() => groups(['th03', 'th20'], 'multiplayer'), /runtime protocol.*th20/);
+});
+
+test('a requested source check cannot silently disappear', async () => {
+  const [target] = targets({game: 'th06', variant: 'normal'});
+  const options = {...target, root, nativeFiles: [], runtime: runtimeSources(target)};
+  const records = await checkRuntimeSource(options, ['runtime-protocol']);
+  assert.deepEqual(records.map(({id, status}) => [id, status]), [['runtime-protocol', 'passed']]);
+  await assert.rejects(checkRuntimeSource(options, ['runtime-protocol', 'missing']), /missing check missing/);
+  await assert.rejects(checkRuntimeSource(options, []), /nonempty/);
+});
 
 test('every runtime Vitest file has a workspace check', () => {
   const runs = workspace.filter(({gate}) => gate.runner === 'vitest');

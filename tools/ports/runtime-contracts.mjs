@@ -1,6 +1,7 @@
 import assert from 'node:assert/strict';
 import {nodeChecks} from './required-tests.mjs';
-import {cmakeShell, root, slash} from './inputs.mjs';
+import {cmakeShell, root, slash, targets} from './inputs.mjs';
+import {selectedPortGames} from './port-selection.mjs';
 import {readFileSync} from 'node:fs';
 import {basename, resolve, relative} from 'node:path';
 import {createRequire} from 'node:module';
@@ -13,6 +14,16 @@ const require = createRequire(new URL('../../launcher/package.json', import.meta
 const {parse} = require('acorn');
 
 export const pc98Games = ['th01', 'th02', 'th03', 'th04'];
+
+// Only declared, locally built Launcher shells participate. The sibling
+// THSSS host has its own entry point outside this workspace contract.
+export function protocolOwners(env = process.env) {
+  const sources = targets({variant: env.EAGLER_PORT_CHECK_VARIANT}).filter(({game}) => game !== 'thsss');
+  const games = selectedPortGames([...new Set(sources.map(({game}) => game))], env, 'runtime protocol');
+  // PC-98 executes mode-specific launch sequences even in a shared directory.
+  const selected = sources.filter(({game}) => games.includes(game));
+  return [...Map.groupBy(selected, target => pc98Games.includes(target.game) ? target : target.directory).values()];
+}
 
 export function runtimeProtocolFiles(files, common) {
   const shell = files.find(path => basename(path) === 'shell.mjs');
@@ -49,7 +60,7 @@ function runtimeModules({game, variant}) {
   return ['web/sdl-runtime/shell.mjs', 'web/sdl-runtime/eagler-host.mjs'];
 }
 
-function result(id, checks, files, operation, {complete = true, level = 'source-contract'} = {}) {
+function runCheck(id, checks, files, operation, {complete = true, level = 'source-contract'} = {}) {
   try {
     operation();
     return {id, status: 'passed', level, checks, files, complete};
@@ -58,8 +69,25 @@ function result(id, checks, files, operation, {complete = true, level = 'source-
   }
 }
 
+/** Select only the requested checks, without executing unrelated test programs. */
+export async function checkRuntimeSource(options, requested) {
+  const checks = await runtimeChecks(options);
+  if (requested === undefined) return checks.map(check => check.run());
+  if (!requested.length || new Set(requested).size !== requested.length)
+    throw new Error('Expected a nonempty list of distinct source checks');
+  const selected = requested.map(id => {
+    const check = checks.find(item => item.id === id);
+    if (!check) throw new Error(`${options.game}/${options.variant}: missing check ${id}`);
+    return check;
+  });
+  return selected.map(check => check.run());
+}
+
 /** Each source owner is checked separately, including separate MP owners. */
-export async function checkRuntimeSource({game, variant, product, directory, nativeFiles, root, runtime}) {
+async function runtimeChecks({game, variant, product, directory, nativeFiles, root, runtime}) {
+  function result(id, ...args) {
+    return {id, run: () => runCheck(id, ...args)};
+  }
   function runTests(tests, ...names) {
     const {executable, args} = nodeChecks(tests, names);
     execFileSync(executable, args, {cwd: resolve(root, directory), encoding: 'utf8', windowsHide: true});
@@ -186,13 +214,28 @@ export async function checkRuntimeSource({game, variant, product, directory, nat
       runTests([th13ManagedShellTest], 'managed frame callback reports the actual SDL audio queue');
     }
   }));
-  records.push(result('touch-sensitivity', ['TOUCH-14'], protocolFiles, () => {
+  const touchFiles = inline ? [...protocolFiles, 'src/EaglerOptions.hpp'] : protocolFiles;
+  records.push(result('touch-sensitivity', ['TOUCH-14'], touchFiles, () => {
     if (!inline) {
       assert.ok(source.includes(`Math.max(${TOUCH_SENSITIVITY_MIN},Math.min(${TOUCH_SENSITIVITY_MAX},`));
       assert.match(source, new RegExp(`(?:sensitivity|touchSensitivity)>=${TOUCH_SENSITIVITY_MIN}&&[\\w.]+<=${TOUCH_SENSITIVITY_MAX}`));
     } else {
       assert.ok(source.includes(`touchSensitivity < ${TOUCH_SENSITIVITY_MIN}`));
       assert.ok(source.includes(`touchSensitivity > ${TOUCH_SENSITIVITY_MAX}`));
+      // Exercise the JS actually embedded by Emscripten, including conversion
+      // from the Launcher's percent to the motion multiplier consumed by C++.
+      const native = read('src/EaglerOptions.hpp');
+      const adapter = /\bTouchSensitivity\s*\(\s*\)\s*\{[^}]*?EM_ASM_DOUBLE\s*\(\s*\{([\s\S]*?)\}\s*\)/.exec(native);
+      assert.ok(adapter, 'Missing native touch sensitivity adapter');
+      const sensitivity = runInNewContext(`Module => {${adapter[1]}}`);
+      for (const [percent, expected] of [
+        [undefined, 1], [NaN, 1], [Infinity, 1], [237, 2.37],
+        [TOUCH_SENSITIVITY_MIN - 1, 1], [TOUCH_SENSITIVITY_MIN, 1],
+        [TOUCH_SENSITIVITY_MAX, 3], [TOUCH_SENSITIVITY_MAX + 1, 3],
+      ]) {
+        const actual = sensitivity({eaglerOptions: {touchSensitivity: percent}});
+        assert.equal(actual, expected, `Motion multiplier for ${percent}%`);
+      }
     }
     if (game === 'th13') {
       runTests([th13ManagedShellTest], 'managed touch settings', 'managed direct touch');

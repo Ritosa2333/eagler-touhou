@@ -20,6 +20,8 @@ th075 生产配置的语言包边界由 `bun run check:workspace` 检查；`npm 
 
 Host 工作区检查覆盖 th12 的原始音轨输入与 `assets-eagler` 成品内容标记，确保两种内容准备方式都能被识别。
 
+在 `launcher/` 运行 `bun run test:runtime-protocol`。它按源码配方选择本地游戏入口，与 `ports:check` 复用协议和触控检查。普通版和多人版有独立源码时分别运行。PC-98 四作共用目录，按启动模式分别执行。单查梦时空多人版时，将环境变量 `EAGLER_PORT_CHECK_GAMES` 设为 `["th03"]`，`EAGLER_PORT_CHECK_VARIANT` 设为 `multiplayer`。这些检查不覆盖浏览器中的真实设备输入。
+
 产品目录检查识别两种目录型 Runtime 键盘入口：现有作品发布 `directory-keyboard.mjs`，th12 由 `managed-shell.mjs` 接收 Launcher 输入并连接共享映射。
 
 `npm run test:keyboard-mapping:browser` 枚举 STG 普通版与 MP 的生产 JS 输入边界，单作使用 `-- --game=th08 --variant=all`。角色动作和设备验收见[输入指南](../../docs/adaptation/input.md)。
