@@ -36,3 +36,35 @@ try {
 } finally {await rm(root,{recursive:true,force:true});}
 console.log('Site Manifest canonical authority, bounded legacy reads and alias integrity: PASS');
 });
+
+test('immutable game entries keep the selected product and mode, including both th09 layouts', () => {
+  const hash = 'a'.repeat(64);
+  const url = (game, path = '') => `runtime/${game}/${path}${hash}/${game}.html?hosted=1`;
+  const entry = game => ({
+    runtime: url(game),
+    multiplayerRuntime: url(game, 'multiplayer/'),
+    gameData: {path: game + '.data', bytes: 1, sha256: hash, version: 'sha256-' + hash, layout: 'sha256-' + hash},
+    music: {midi: {files: []}},
+  });
+  const site = {
+    schema: SITE_MANIFEST_SCHEMA, protocol: HOST_PROTOCOL, profile: 'web-validation-program',
+    shared: {resourceMode: 'hosted', runtimeManifest: 'runtime-manifest.json', vanillaFont: 'msgothic.ttc', unicodeFont: 'unifont.otf'},
+    games: {th08: entry('th08'), th09: entry('th09'), th10: entry('th10')},
+  };
+  assert.deepEqual(validateSiteManifest(site), site);
+  site.games.th09.multiplayerRuntime = site.games.th09.runtime;
+  assert.deepEqual(validateSiteManifest(site), site);
+  for (const game of ['th08', 'th10']) {
+    const other = game === 'th08' ? 'th10' : 'th08';
+    for (const [field, wrong] of [
+      ['runtime', site.games[other].runtime],
+      ['runtime', site.games[game].multiplayerRuntime],
+      ['multiplayerRuntime', site.games[game].runtime],
+      ['runtime', site.games[game].runtime.replace(game + '.html', 'th16.html')],
+    ]) {
+      const changed = structuredClone(site);
+      changed.games[game][field] = wrong;
+      assert.throws(() => validateSiteManifest(changed), /Runtime entry/, wrong);
+    }
+  }
+});
