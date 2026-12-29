@@ -25,6 +25,21 @@ set_source_files_properties("${backend}" PROPERTIES COMPILE_DEFINITIONS
     "ImGui_ImplOpenGL3_RenderDrawData=SubmitOverlayDrawData")
 include(CTest)
 set(PROBE_LAYOUT "" CACHE FILEPATH "Touch layout used by the GLES interaction tests")
+if(BUILD_TESTING AND NOT PROBE_LAYOUT)
+    set(catalog "${common}/../native/assets/touch_layout_catalog.json")
+    set_property(DIRECTORY APPEND PROPERTY CMAKE_CONFIGURE_DEPENDS "${catalog}")
+    file(READ "${catalog}" layouts)
+    string(JSON profiles GET "${layouts}" profiles shared)
+    set(PROBE_LAYOUT "${CMAKE_CURRENT_BINARY_DIR}/touch.json")
+    file(CONFIGURE OUTPUT "${PROBE_LAYOUT}" CONTENT [=[
+{
+  "schema": "eagler-touhou/native-touch/1",
+  "profiles": @profiles@,
+  "options": {"touchMovementMode": "joystick", "thpracTouchControlsEnabled": true},
+  "fontPrefix": "native/assets/fonts/touch-sc"
+}
+]=] @ONLY)
+endif()
 function(add_probe target root)
     add_executable(${target} main.cpp Scenario.cpp
         "${root}/src/overlay/SdlImGuiOverlay.cpp" "${root}/src/overlay/RoomHud.cpp"
@@ -51,7 +66,7 @@ if(PROBE_BASELINE)
     add_probe(overlay_baseline "${PROBE_BASELINE}")
     target_compile_definitions(overlay_baseline PRIVATE PROBE_BASELINE)
 endif()
-if(BUILD_TESTING AND PROBE_LAYOUT)
+if(BUILD_TESTING)
     test_probe(overlay_probe separate)
     test_probe(overlay_probe combined)
     if(TARGET overlay_baseline)

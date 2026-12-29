@@ -13,6 +13,13 @@ on:
       - 'common/transport/**'
       - 'common/third_party/sdl3/**'
       - 'common/tests/**'
+      - 'common/third_party/imgui/**'
+      - 'common/fonts/**'
+      - 'common/tools/generate-native-quick-chat.mjs'
+      - 'native/assets/touch_layout_catalog.json'
+      - 'native/assets/fonts/**'
+      - 'tests/runtime/devices/**'
+      - 'tests/runtime/launcher-volume.cpp'
       - 'common/third_party/libdatachannel/**'
       - 'launcher/lib/native-runtime-release.mjs'
       - 'launcher/lib/th13-content-layout.mjs'
@@ -116,6 +123,58 @@ jobs:
             -R '^eagler-common\.native-stage-transport$'
           ctest --test-dir "$RUNNER_TEMP/room-tests" --no-tests=error --output-on-failure \
             -R '^eagler-common\.native-stage-transport\.tls$'
+
+  sdl-interaction:
+    runs-on: ubuntu-latest
+    container: debian:trixie
+    timeout-minutes: 15
+    steps:
+      - name: Install SDL and the Mesa software renderer
+        run: |
+          apt-get update
+          apt-get install -y --no-install-recommends git ca-certificates cmake ninja-build g++ \
+            libsdl3-dev libgles-dev libegl1 libegl-mesa0 libgl1-mesa-dri libfreetype-dev nlohmann-json3-dev
+      - uses: actions/checkout@v7
+        with:
+          sparse-checkout: |
+            common
+            native/assets/fonts
+            tests/runtime/devices
+            tests/th10
+            ports/th10/portable/input
+            ports/th11/portable/sdl
+            ports/th11/web/cpp
+            ports/th11-mp/portable/sdl
+            ports/th11-mp/web/cpp
+            ports/th15/portable/sdl
+            ports/th15/web/cpp
+            ports/th15-mp/portable/sdl
+            ports/th15-mp/web/cpp
+            ports/th16/portable/sdl
+            ports/th16/web/cpp
+            ports/th17/portable/sdl
+            ports/th17/web/cpp
+            ports/th17-mp/portable/sdl
+            ports/th17-mp/web/cpp
+      - uses: actions/setup-node@v7
+        with:
+          node-version: '24.13.0'
+          package-manager-cache: false
+      - name: Exercise room menus, touch, controllers and audio
+        env:
+          SDL_VIDEO_DRIVER: offscreen
+          SDL_AUDIO_DRIVER: dummy
+          EGL_PLATFORM: surfaceless
+          LIBGL_ALWAYS_SOFTWARE: '1'
+          LP_NUM_THREADS: '2'
+        run: |
+          cmake -S common/tests/overlay -B "$RUNNER_TEMP/overlay" -G Ninja -DCMAKE_BUILD_TYPE=Release
+          cmake --build "$RUNNER_TEMP/overlay" --parallel 2
+          ctest --test-dir "$RUNNER_TEMP/overlay" --output-on-failure --no-tests=error
+          cmake -S tests/runtime/devices -B "$RUNNER_TEMP/devices" -G Ninja -DCMAKE_BUILD_TYPE=Release -DCHECK_TOUCH_DISPLAY=ON
+          cmake --build "$RUNNER_TEMP/devices" --parallel 2
+          ctest --test-dir "$RUNNER_TEMP/devices" --output-on-failure --no-tests=error
+
   linux:
     runs-on: ubuntu-latest
     container: debian:trixie

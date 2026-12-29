@@ -163,6 +163,18 @@ ctest --test-dir build/devices -C Release --output-on-failure
 - Linux 下可把 `TOUHOU_TEST_VOLUME_HOST` 设为 `build/devices/launcher-volume` 的绝对路径。在 `native/` 运行 `flutter test test/game/game_volume_session_test.dart`，检查退出后保存的音量。
 - 有 GLES 3 显示环境时，配置加 `-DCHECK_TOUCH_DISPLAY=ON`。需要 FreeType、GLESv2 和项目的 JSON 依赖。重建窗口后比较横竖屏布局、像素、双指操作和失焦状态。
 
+### 局内菜单与触控
+
+[局内交互检查](../../common/tests/overlay/)使用启动器的[共用触控布局](../../native/assets/touch_layout_catalog.json)、实际字体、SDL 窗口和 GLES 3 画面。独立绘制与合并绘制共用同一组动作。打开线路菜单后按住确认，检查回到游戏前必须先松键。在聊天框中使用 Alt、Tab 和数字键，检查文字编辑一直持有焦点。聊天断开时按住旧方向再按新方向，游戏应立即响应新方向。
+
+```sh
+cmake -S common/tests/overlay -B build/overlay -DCMAKE_BUILD_TYPE=Release
+cmake --build build/overlay --config Release
+ctest --test-dir build/overlay -C Release --output-on-failure --no-tests=error
+```
+
+需要 SDL 3.2、FreeType、GLES 3、nlohmann/json 和 Node.js。用 `-DPROBE_LAYOUT=<文件>` 可以指定布局。Windows 上将同一套 ANGLE 的导入库和运行库配对。Linux 无窗口环境可设置 `SDL_VIDEO_DRIVER=offscreen`、`EGL_PLATFORM=surfaceless` 和 `LIBGL_ALWAYS_SOFTWARE=1`，通过 Mesa 读回画面。
+
 ### Windows 安装包
 
 SDL 3.4.12 反复初始化设备通知时可能泄漏句柄。使用 SDL 提交 `f87239e71e42da91ca317a12eefb82cfbf3393eb`，在独立 SDK 目录应用[热插拔补丁](../../common/third_party/sdl3/windows-hotplug.patch)并重建共享库。复用构建目录时显式更新 `SDL3_DIR`，避免继续用缓存中的旧 SDK。
