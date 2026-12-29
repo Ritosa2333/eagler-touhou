@@ -6,6 +6,7 @@
 #include <algorithm>
 #include <array>
 #include <cstring>
+#include <cmath>
 #include <vector>
 #include <emscripten.h>
 #include "enemy-journal-fixture.hpp"
@@ -21,13 +22,6 @@
 #include "../../../ports/th08-mp/web/cpp/multiplayer/RollbackDriver.hpp"
 #include "../../../ports/th08-mp/web/cpp/multiplayer/SpectatorReplayStart.hpp"
 
-extern "C" __attribute__((export_name("mp_fixture_network_capture")))
-th08::u32 mp_fixture_network_capture(th08::BrowserRuntime* r,th08::u32 frame){
-    if(!r||!r->network_driver()||r->app.session.netplay.ReadOnly())return 0;
-    // The diagnostic producer captures before Step. Announce those immutable
-    // bytes to the same production channel that owns resend and repair.
-    return const_cast<th08::multiplayer::NetworkConnection&>(r->network_driver()->Network()).Captured(frame);
-}
 #include "../../../ports/th08-mp/web/cpp/game/Chain.hpp"
 #include "../../../ports/th08-mp/web/cpp/game/PlayerCollision.hpp"
 #include "../../../ports/th08-mp/web/cpp/game/BackgroundObjects.hpp"
@@ -87,6 +81,25 @@ bool BrowserRuntime::diagnostic_audio_routing(){
         trace.events[4].first==6&&trace.events[5].first==7&&trace.events[6].first==2&&trace.events[6].value==2&&
         trace.events[9].first==2&&!std::strcmp(trace.events[9].text,"stage3.mid")&&trace.events[11].first==2&&
         trace.events[13].first==1000;
+}
+}
+
+namespace th08::multiplayer {
+// The capture clock can run ahead of the visible frame. Substitute the legacy
+// benchmark stimulus at the native sampling point, before the driver records
+// and announces the sample. Never enqueue a second capture from an rAF.
+namespace { BrowserRuntime* movement_benchmark=nullptr; }
+extern "C" __attribute__((export_name("mp_fixture_performance_input")))
+void mp_fixture_performance_input(BrowserRuntime* runtime,u32 enabled){
+    movement_benchmark=enabled?runtime:nullptr;
+}
+void fixture_performance_input(BrowserRuntime& runtime,u32 frame,Netplay::FrameInput& sample){
+    if(&runtime!=movement_benchmark||frame<180)return;
+    const auto seat=runtime.app.session.netplay.Setup().local_player;
+    sample=Netplay::FrameInput{1};
+    sample.analogMode=Netplay::AnalogMode::DirectTouch;
+    sample.x=float(std::sin(double(frame)/31+seat)*0.19);
+    sample.touchUsed=true;
 }
 }
 
