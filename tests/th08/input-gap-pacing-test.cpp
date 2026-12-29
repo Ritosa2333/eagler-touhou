@@ -1,4 +1,4 @@
-#include "../web/cpp/multiplayer/InputGapPacing.hpp"
+#include "multiplayer/InputGapPacing.hpp"
 #include <cassert>
 #include <cmath>
 #include <cstdio>

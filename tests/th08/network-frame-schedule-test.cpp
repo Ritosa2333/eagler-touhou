@@ -1,4 +1,4 @@
-#include "../web/cpp/multiplayer/NetworkFrameSchedule.hpp"
+#include "multiplayer/NetworkFrameSchedule.hpp"
 #include <cmath>
 #include <cstdio>
 #include <cstdlib>

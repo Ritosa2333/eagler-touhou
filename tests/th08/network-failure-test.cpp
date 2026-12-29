@@ -1,4 +1,4 @@
-#include "../web/cpp/multiplayer/NetworkFailure.hpp"
+#include "multiplayer/NetworkFailure.hpp"
 #include <cassert>
 #include <cstring>
 #include <string>
@@ -19,14 +19,20 @@ int main(){
     assert(std::strstr(text,"confirmed=-1 rollback=-1 captured=-1"));
     FormatNetworkFailure(text,"network channel failed",{"Unsupported or out-of-window TH08 input","relay"});
     assert(std::strstr(text,"Unsupported or out-of-window TH08 input [mode=relay"));
+    // Long sessions retain 64-bit totals and the last valid frame. Only
+    // UINT32_MAX means "no frame" when the transport shuts down.
+    FormatNetworkFailure(text,"send failed",{"timeout","relay",3,0xffffffffu,0xfffffffeu,0xffffffffu,
+        0xfffffffeu,5,0x100000001ull,0x200000003ull,27,20,7});
+    assert(std::strstr(text,"next=4294967295 confirmed=4294967294 rollback=-1 captured=4294967294"));
+    assert(std::strstr(text,"channel=5 sent=4294967297 received=8589934595 queuedBytes=27"));
     reason.assign(2000,'x');
     FormatNetworkFailure(text,"network channel failed",{reason.c_str(),"rtc"});
-    assert(std::strlen(text)<sizeof(text));
+    assert(std::memchr(text,0,sizeof(text)));
     assert(std::strstr(text,"queuedBytes=0 inputBytes=0 controlBytes=0]")); // retain counters with long peer errors
     struct {char before='a';char text[768];char after='z';} bounded;
     FormatNetworkFailure(bounded.text,reason.c_str(),{reason.c_str(),reason.c_str(),0xffffffffu,0xffffffffu,
         0xfffffffeu,0xfffffffeu,0xfffffffeu,0xffffffffu,0xffffffffffffffffull,0xffffffffffffffffull,std::size_t(-1),std::size_t(-1),std::size_t(-1)});
-    assert(bounded.before=='a'&&bounded.after=='z'&&std::strlen(bounded.text)<sizeof(bounded.text));
+    assert(bounded.before=='a'&&bounded.after=='z'&&std::memchr(bounded.text,0,sizeof(bounded.text)));
     assert(std::strstr(bounded.text,"controlBytes="));
     FormatNetworkFailure(bounded.text,nullptr,{nullptr,nullptr});
     assert(std::strstr(bounded.text,"network failure: no channel detail available"));
