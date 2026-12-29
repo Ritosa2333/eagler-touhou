@@ -12,9 +12,10 @@ import {PRODUCT_GAMES,multiplayerInputTimingPolicy} from '../../../common/contra
 const game=process.env.ROOM_RUNTIME_GAME;
 const testStall=process.env.ROOM_RUNTIME_STALL==='1';
 const testSettlement=process.env.ROOM_RUNTIME_SETTLEMENT==='1';
-if(testSettlement)assert(['th09','th10'].includes(game),'No settlement exercise for '+game);
+if(testSettlement)assert(['th08','th09','th10'].includes(game),'No settlement exercise for '+game);
 const settlementTest=!testSettlement?null:game==='th09'
   ?await import('../../../tests/th09/web/browser/room-settlement.mjs')
+  :game==='th08'?await import('../../../tests/th08/multiplayer/room-settlement.mjs')
   :await import('../../../tests/th10/browser/room-settlement.mjs');
 let settlement;
 if(testStall)assert(['th08','th09','th10'].includes(game),'No stall exercise for '+game);
@@ -70,7 +71,7 @@ const versusPlayback=()=>{const c=Module;return Array.from(c.HEAPU32.subarray(c.
 try{
   await wait(()=>/listening ws:\/\/127.0.0.1:(\d+)/.test(relayLog),'Relay startup');
   const port=/listening ws:\/\/127.0.0.1:(\d+)/.exec(relayLog)[1],room=game+'mp-1234';
-  const difficulty=game==='th10'&&!testSettlement?0:1;
+  const difficulty=game==='th08'&&testSettlement?3:game==='th10'&&!testSettlement?0:1;
   for(let actor=0;actor<3;actor++){
     const client=new WebSocket('ws://127.0.0.1:'+port+'/?'+new URLSearchParams({room,lobby:'retention_client_'+actor,member:'retention_member_'+actor,intent:actor?'join':'create',players:'2',difficulty:String(difficulty)}));clients.push(client);
     client.addEventListener('message',e=>{const message=JSON.parse(e.data);if(message.room)client.retentionRoom=message.room;});
@@ -172,6 +173,7 @@ try{
     // Let both players finish only after the spectator's idle-player checks.
     if(settlementTest)settlement=await settlementTest.checkSettlement(page,frames());
   }
+  if(game==='th08'&&settlementTest)settlement=await settlementTest.checkSettlement(page,frames());
   if(game==='th15'){
     // Disconnect starts an asynchronous save. Hold its IDBFS completion
     // while the launcher also asks the same player to return to the room.
