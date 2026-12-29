@@ -788,6 +788,13 @@ export function createBrowserSession({document, window, entryPath, appShellDeplo
     let nativeFailure: {epoch:number; reason:string}|null=null;
     unbindPixelPerfectDisplay = bindPixelPerfectDisplay(element, () => activeSettings?.options.pixelPerfectEnabled === true);
     runtime = createRuntimeService({frame: element, hostWindow: window, baseUrl, translate: t, network, worker: appShellDeployment ? appShell!.activeWorker() : undefined, onLocalResourceProgress: transfer.localProgress, onWarning: reportError,
+      onFileSessionRestart(previous, next) {
+        // Preserve a temporary file owner's cleanup across both verification
+        // and rollback. A separate launch never inherits that ownership.
+        for (const [product, epoch] of temporaryFiles) {
+          if (epoch === previous) temporaryFiles.set(product, next);
+        }
+      },
       configureDisplay: (target, controls, current) => {
         if (activeSettings?.gameId !== controls.game) return false;
         // The full canvas owns sampling even when controls are off.

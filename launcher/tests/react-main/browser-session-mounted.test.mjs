@@ -2481,6 +2481,32 @@ test('mobile book opens full-page progress and settings with file management and
   assert.equal(commands().includes('launch'), false);
 });
 
+for (const action of ['import', 'delete']) {
+  test(`actual BrowserLauncher: file manager releases the temporary writer after verified ${action}`, async () => {
+    const game = 'th06', path = 'th06.cfg';
+    const f = await mountBrowser({initial:'/?game=th06&lang=en', host:installedHost([game]), seedPackages:[game]});
+    const session = api.getTestSession();
+    if (action === 'delete') {
+      f.storedFiles.set(path, [1]);
+      await React.act(() => putLocalFiles('/savesth06', {[path]:[1]}));
+    }
+    await click('#gamePackageImport');
+    await click('.local-resource-manager .settings-navigation-row:last-child');
+    const trigger = action === 'delete' ? '.local-file-list button:last-child' : '.local-resource-manager footer button';
+    await until(() => env.document.querySelector(trigger)?.disabled === false, 'file actions ready');
+    await click(trigger);
+    await click('#localFileChangeConfirm');
+    if (action === 'import') await chooseStorageFile({name:path});
+    await until(() => commands().includes(action === 'import' ? 'write' : 'remove') &&
+      !env.document.querySelector('.local-resource-manager [role="status"]'), 'file verification finished');
+    assert.equal(env.document.querySelector('.local-resource-manager [role="alert"]')?.textContent, undefined);
+    assert.deepEqual(f.storedFiles.get(path), action === 'import' ? [3,7,9] : undefined);
+    assert.equal(session.getRuntime().getSnapshot().epoch, null);
+    assert.equal(f.native.location.href, 'about:blank');
+    assert.equal(playerOpen(), false);
+  });
+}
+
 test('resource management Back unwinds subpages and confirmations before closing its parent', async () => {
   const f=await mountBrowser({initial:'/?game=th07',host:subsetHost(['th07'])});
   const session=api.getTestSession(), actions=[];

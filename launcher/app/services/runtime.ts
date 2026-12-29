@@ -275,6 +275,8 @@ export interface RuntimeServiceOptions {
   onUpdateReady?: (game: GameId, epoch: number) => void;
   /** Discard the retired child browsing context while retaining its host node. */
   onFrameRetired?: () => void;
+  /** The same file operation reopened its own Runtime for verification. */
+  onFileSessionRestart?: (previousEpoch: number, nextEpoch: number) => void;
 }
 /** Recovery uses the deadline kind, independently of translated presentation. */
 export class RuntimeWaitTimeoutError extends Error {
@@ -1545,6 +1547,7 @@ export function createRuntimeService(options: RuntimeServiceOptions) {
             if (!next || next.id === currentToken.id || next.game !== game) throw new RuntimeSessionSupersededError();
             assertCurrent(next); session.token = next;
             session.restarting = false;
+            options.onFileSessionRestart?.(currentToken.id, next.id);
             return fileAccess(next);
           } finally {
             pinActive = false;
