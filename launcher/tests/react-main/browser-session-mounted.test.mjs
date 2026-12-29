@@ -399,17 +399,12 @@ async function browserBack() {
       await new Promise(resolve => setTimeout(resolve, 10));
   });
 }
-async function requestRuntimeStart() {
-  const session = api.getTestSession();
-  await React.act(async () => {void session.launch(session.settings.getSnapshot().context.productId).catch(session.reportError);});
-  await tick();
-}
 async function downloadInstallation() {
   const download = '.game-install-dialog [data-install-action=download]';
   await until(() => env.document.querySelector(download)?.disabled === false, 'installation offers a download');
   await click(download);
 }
-async function pressStart() {
+async function installIfMissing() {
   const session = api.getTestSession();
   const game = session.settings.getSnapshot().gameId;
   await until(() => session.metadata.getSnapshot().installedChecked.has(game) && !node('#launch').disabled,
@@ -429,16 +424,20 @@ async function pressStart() {
     await until(() => node('#launchText').textContent === label('action.start') && !node('#launch').disabled,
       'the explicit installation commits before the separate Start action', 5000);
   }
-  await click('#launch');
 }
-async function start({install = true} = {}) {
+async function openStartDecision({install = true} = {}) {
   if (install) {
-    await pressStart();
+    await installIfMissing();
+    await click('#launch');
   } else {
     // Acquisition races enter the existing runtime owner independently of the install queue UI.
-    await requestRuntimeStart();
+    const session = api.getTestSession();
+    await React.act(async () => {void session.launch(session.settings.getSnapshot().context.productId).catch(session.reportError);});
   }
-  await until(() => node('#decisionDialog').open, 'main no-music warning gates launch');
+  await until(() => node('#decisionDialog').open, 'Start opens the touch or music confirmation');
+}
+async function start(options) {
+  await openStartDecision(options);
   assert.equal(playerOpen(), false, 'Player stays closed before original input/music confirmation');
   await click('#decisionConfirm');
 }
@@ -554,7 +553,7 @@ for (const device of touchStartupDevices) test(`touch startup: device classifica
     assert.equal(node('.game-install-dialog input[type=file]').accept, '', 'iPad Files must not grey out game archives');
     await click('.game-install-dialog .ui-kit-dialog-close');
   }
-  await pressStart();
+  await openStartDecision();
   if (device.reminder) {
     assert.equal(node('#decisionTitle').textContent, 'Touch controls are disabled');
     assert.equal(commands().includes('launch'), false);
@@ -594,7 +593,7 @@ for (const locale of ['zh-CN', 'en']) test(`touch startup: ${locale} enable-and-
   const f = await mountBrowser({touchDevice: true, mobileDevice: true, seedStorage(storage) {storage.values.set('eagler-touhou-ui-locale-v1', locale);}});
   const session = api.getTestSession();
   await React.act(async () => {session.setLocale(locale);});
-  await pressStart();
+  await openStartDecision();
   assert.equal(session.getPlayerMode(), 'singleplayer');
   assert.equal(node('#decisionTitle').textContent, locale === 'zh-CN' ? '未启用触控' : 'Touch controls are disabled');
   if (locale === 'zh-CN') {
@@ -617,7 +616,7 @@ for (const locale of ['zh-CN', 'en']) test(`touch startup: ${locale} enable-and-
 test('touch startup: external input is remembered across document reload and a different game', async () => {
   const f = await mountBrowser({touchDevice: true, mobileDevice: true});
   await React.act(async () => {api.getTestSession().setLocale('en');});
-  await pressStart(); await click('#decisionSecondary');
+  await openStartDecision(); await click('#decisionSecondary');
   assert.equal(api.getTestSession().settings.getSnapshot().options.touchEnabled, false);
   assert.equal(f.storage.getItem('eagler-external-input-confirmed-v1'), '1');
   await click('#decisionConfirm');
@@ -629,20 +628,20 @@ test('touch startup: external input is remembered across document reload and a d
     storage.values.set(api.gamePreferenceStorageKey('th07'), JSON.stringify({music: 'none', options: {touchEnabled: false}}));
   }});
   await React.act(async () => {api.getTestSession().setLocale('en');});
-  await pressStart();
+  await openStartDecision();
   assert.match(node('#decisionMessage').textContent, /without music/i, 'the remembered external device skips the touch prompt across games');
 });
 
 test('touch startup: dismissing the reminder cancels this launch and never acknowledges external input', async () => {
   const f = await mountBrowser({touchDevice: true, mobileDevice: true});
   await React.act(async () => {api.getTestSession().setLocale('en');});
-  await pressStart();
+  await openStartDecision();
   await React.act(async () => {node('#decisionDialog').dispatchEvent(new env.window.Event('cancel', {cancelable: true}));});
   await until(() => !node('#decisionDialog').open, 'dismissal stops the launch');
   assert.equal(f.order.includes('fullscreen-enter'), false);
   assert.equal(commands().includes('launch'), false);
   assert.equal(f.storage.getItem('eagler-external-input-confirmed-v1'), null);
-  await pressStart(); assert.equal(node('#decisionTitle').textContent, 'Touch controls are disabled');
+  await openStartDecision(); assert.equal(node('#decisionTitle').textContent, 'Touch controls are disabled');
 });
 
 test('touch startup: mobile defaults to touch with an existing preference that has no touch choice', async () => {
@@ -661,7 +660,7 @@ test('touch startup: enabled controls skip the reminder', async () => {
     storage.values.set(api.gamePreferenceStorageKey('th06'), JSON.stringify({music: 'none', options: {touchEnabled: true}}));
   }});
   await React.act(async () => {api.getTestSession().setLocale('en');});
-  await pressStart(); assert.match(node('#decisionMessage').textContent, /without music/i);
+  await openStartDecision(); assert.match(node('#decisionMessage').textContent, /without music/i);
 });
 
 for (const choice of ['confirm', 'secondary']) test(`touch startup: room player ${choice} settles input before readiness`, async () => {
@@ -694,8 +693,8 @@ for (const choice of ['confirm', 'secondary']) test(`touch startup: room player 
 test('touch startup: unavailable storage still remembers external input for the document lifetime', async () => {
   await mountBrowser({touchDevice: true, mobileDevice: true, blockStorage: true});
   await React.act(async () => {api.getTestSession().setLocale('en');});
-  await pressStart(); await click('#decisionSecondary');
-  await click('#decisionCancel'); await pressStart();
+  await openStartDecision(); await click('#decisionSecondary');
+  await click('#decisionCancel'); await openStartDecision();
   assert.match(node('#decisionMessage').textContent, /without music/i);
 });
 
@@ -1099,11 +1098,12 @@ test('actual BrowserLauncher: an account change during fullscreen leaves local S
 });
 
 test('actual BrowserLauncher: warning cancel has no fullscreen/native side effect, repeated Start owns one launch', async () => {
-  const f = await mountBrowser(); await pressStart(); await click('#decisionCancel');
+  const f = await mountBrowser(); await openStartDecision(); await click('#decisionCancel');
   assert.equal(playerOpen(), false); assert.equal(f.navigations.length, 0); assert.equal(f.order.includes('fullscreen-enter'), false);
   assert.equal(node('#launch').disabled, false);
   await React.act(async () => {node('#launch').click(); node('#launch').click();}); await tick();
-  assert.equal(node('#decisionDialog').open, true); await click('#decisionConfirm');
+  await until(() => node('#decisionDialog').open, 'repeated Start opens the confirmation');
+  await click('#decisionConfirm');
   await until(() => commands().includes('launch'), 'one confirmed Start launches');
   assert.equal(commands().filter(command => command === 'launch').length, 1);
   await back(); await until(() => !playerOpen(), 'cleanup through actual close');
@@ -1300,7 +1300,7 @@ for (const outcome of ['launch', 'failure', 'fullscreen']) test(`actual BrowserL
   await until(()=>!playerOpen()&&node('#status').textContent.startsWith('Imported 1 file(s)'),'import completes and retires its owner');
   let releaseFullscreen;if(outcome==='fullscreen')f.fullscreenReady=new Promise(resolve=>releaseFullscreen=resolve);
   if(outcome==='failure')f.failConfigure=true;
-  await click('#launch');assert.equal(node('#decisionDialog').open,true);await click('#decisionConfirm');
+  await click('#launch');await until(() => node('#decisionDialog').open, 'Start confirms after file retirement');await click('#decisionConfirm');
   if(outcome==='fullscreen'){assert.equal(playerOpen(),true);await React.act(async()=>releaseFullscreen());}
   if(outcome==='failure')await until(()=>node('#startupError').textContent.includes('Synthetic native configure failure'),'new Start reports its own configure failure');
   else await until(()=>commands().filter(c=>c==='launch').length===2,'new Start launches after file retirement');
@@ -1498,7 +1498,7 @@ for (const startState of ['none', 'warning', 'accepted']) test(`actual BrowserLa
       await start({install:false}); await React.act(async () => {await edge.waitForRequest('th11');});
       await until(() => session.transfer.getSnapshot().label.startsWith('th11 '), 'new Start owns the visible network request');
     }
-    if (startState === 'warning') {await requestRuntimeStart(); await until(() => node('#decisionDialog').open, 'the runtime Start warning is visible'); await click('#decisionCancel');}
+    if (startState === 'warning') {await openStartDecision({install: false}); await click('#decisionCancel');}
     assert.equal(session.getRuntime().getSnapshot().epoch, null); assert.equal(node('#transferCancel').hidden, false);
     const cancelledGame = newerStart ? 'th11' : 'th10';
     assert.equal(edge.requests.get(cancelledGame).released, false, 'the visible acquisition remains held until the actual Cancel click');
@@ -1589,7 +1589,7 @@ test('actual BrowserLauncher: an unaccepted newer Start warning does not suppres
   const entry = storageImportCases[0], f = await runningStorageImport(entry);
   f.writeMode = 'hold'; await openStoragePicker(entry); await chooseStorageFile(entry);
   await until(() => f.pendingWrite.length === 1, 'post-import Replay refresh is pending');
-  await click('#launch'); assert.equal(node('#decisionDialog').open, true);
+  await click('#launch'); await until(() => node('#decisionDialog').open, 'Start confirms during Replay refresh');
   await React.act(async () => {f.writeMode = 'auto'; const write=f.pendingWrite.shift(); f.storedFiles.set(write.path,[...write.bytes]); f.native.respond(write);});
   await until(() => node('#status').textContent.startsWith('Imported 1 file(s)'), 'original import succeeded while warning is undecided');
   assert.equal(playerOpen(), false, 'only an accepted Player presentation supersedes old import completion');
@@ -1990,8 +1990,7 @@ test('mobile book opens full-page progress and settings with file management and
   node(`.book-view-covers ${card}`);
   await click(card);
   assert.equal(node(`${actions} #launch`), node('#launch'));
-  await pressStart();
-  await until(() => node('#decisionDialog').open, 'mobile detail starts the existing touch confirmation flow');
+  await openStartDecision();
   assert.equal(node('#decisionTitle').textContent,api.translate(api.getTestSession().getSnapshot().locale,'touch.disabledInputTitle'));
 });
 
@@ -2564,7 +2563,7 @@ for (const boundary of ['warning', 'fullscreen']) test(`actual BrowserLauncher: 
     storage.values.set(api.gamePreferenceStorageKey('th07'), JSON.stringify({music: 'none', options: {touchEnabled: false}}));
   }});
   const frame = node('#gameFrame');
-  await requestRuntimeStart();
+  await openStartDecision({install: false});
   assert.equal(node('#decisionDialog').open, true); assert.equal(playerOpen(), false);
   let releaseFullscreen;
   if (boundary === 'fullscreen') {
@@ -2595,7 +2594,7 @@ test('actual BrowserLauncher: Host fallback checks cloud saves for the game that
   }});
   f.fullscreenReady = new Promise(resolve => {releaseFullscreen = resolve;});
   try {
-    await requestRuntimeStart();
+    await openStartDecision({install: false});
     assert.equal(node('#decisionDialog').open, true);
     await click('#decisionConfirm');
     await until(() => f.order.includes('fullscreen-enter'), 'Player waits for fullscreen');
@@ -2624,8 +2623,8 @@ test('actual BrowserLauncher: late Host fallback before Start uses the current m
     await acceptHeldHost(f);
     assert.equal(node('#musicSelect').value, 'none');
     await click('#libraryBack');
-    await pressStart();
-    assert.equal(node('#decisionDialog').open, true); assert.match(node('#decisionMessage').textContent, /without music/i);
+    await openStartDecision();
+    assert.match(node('#decisionMessage').textContent, /without music/i);
     assert.equal(playerOpen(), false); assert.deepEqual(f.navigations, []);
     await click('#decisionCancel');
   } finally {
