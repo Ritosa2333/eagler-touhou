@@ -1041,6 +1041,28 @@ void main() {
         expect(timeGuest.notice, isNull);
         expect(timeOwner.notice, isNull);
 
+        // Both clicks precede the asynchronous input check. Only the most
+        // recent open seat should reach the room.
+        final guestId = timeGuest.snapshot!.seats[1]!.id;
+        timeOwner.changeOptions((
+          players: 3,
+          difficulty: 1,
+          private: true,
+          limitMovement: true,
+          unrated: false,
+        ));
+        await _until(timeGuest, () => timeGuest.snapshot?.seats.length == 3, '三人房');
+        timeGuest.standUp();
+        await _until(timeGuest, () => timeGuest.localSeat == null, '让出二号席');
+        await Future.wait([timeGuest.takeSeat(1), timeGuest.takeSeat(2)]);
+        await _until(timeGuest, () => timeGuest.localSeat == 2, '按最后一次点击入座');
+        await _until(
+          timeOwner,
+          () => timeOwner.snapshot?.seats[2]?.id == guestId,
+          '房主看到同一玩家在三号席',
+        );
+        expect(timeOwner.snapshot!.seats[1], isNull);
+
         await _until(live, () => live.occupiedRoomCode == null, '前一房间已清理');
         final leftOpen = connect(
           const RoomRequest(

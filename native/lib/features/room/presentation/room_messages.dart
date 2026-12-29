@@ -53,14 +53,7 @@ extension _RoomMessages on RoomController {
         _receiveChat(raw);
       case 'error':
         if (raw['code'] == 'movement-policy') {
-          final seat = _unrestrictedSeatAttempt;
-          _unrestrictedSeatAttempt = null;
-          if (seat != null && raw['seat'] == seat && _seatAvailable(seat)) {
-            unawaited(_takeSeat(seat, relayRequiresCompatibleMode: true));
-          } else {
-            _setNotice(RoomProblem.movementRequired);
-            _roomChanged();
-          }
+          _movementRefused(raw['seat']);
           return;
         }
         final message = cleanLabel(raw['error'], 120);
@@ -282,22 +275,10 @@ extension _RoomMessages on RoomController {
       _programCheckId = null;
       _preparedGeneration = null;
     }
-    final pendingSeat = _pendingSeat;
-    // A move away and back can leave the same seat number and run.
-    // Invalidate pending input as soon as that ownership changes.
-    if (first ||
-        previousSeat != localSeat ||
-        wasWatching != watching ||
-        !sameRun ||
-        previous?.waiting != updated.waiting ||
-        (pendingSeat != null && !_seatAvailable(pendingSeat))) {
-      _seatRevision++;
-      _pendingSeat = null;
-      _unrestrictedSeatAttempt = null;
-    } else if (_unrestrictedSeatAttempt case final seat?
-        when !_seatAvailable(seat)) {
-      _unrestrictedSeatAttempt = null;
-    }
+    _updateSeatRequests(
+      changedRole: previousSeat != localSeat || wasWatching != watching,
+      changedRun: first || !sameRun || previous?.waiting != updated.waiting,
+    );
     _connecting = false;
     _admitted = true;
     _attempt = 0;

@@ -17,6 +17,7 @@ import 'package:touhouonline/features/room/presentation/room_state.dart';
 part 'room_commands.dart';
 part 'room_handoff.dart';
 part 'room_messages.dart';
+part 'room_seats.dart';
 
 /// Owns admission, reconnect, seat and spectator logic of one room session.
 /// Sockets and JSON framing stay behind [RoomRepository].
@@ -64,7 +65,8 @@ class RoomController extends ChangeNotifier {
   int _attempt = 0;
   int _epoch = 0;
   int? _seatOnAdmission;
-  int? _pendingSeat;
+  _SeatRequest? _pendingSeat;
+  final _requestedSeats = <int>{};
   int _seatRevision = 0;
   int? _unrestrictedSeatAttempt;
   int _movementRevision = 0;
@@ -193,26 +195,6 @@ class RoomController extends ChangeNotifier {
     }
   }
 
-  void _reportGameReturn() {
-    final serial = _returnedSerial;
-    final channel = _channel;
-    if (!_supportsRunReturn ||
-        serial == null ||
-        channel == _reportedReturnChannel ||
-        snapshot?.serial != serial ||
-        snapshot?.waiting != false ||
-        localSeat == null) {
-      return;
-    }
-    if (_send({
-      'type': 'run-returned',
-      'serial': serial,
-      if (_launchFailed && _supportsProgramCheck) 'launchFailed': true,
-    })) {
-      _reportedReturnChannel = channel;
-    }
-  }
-
   RoomParticipant? participant(String client) {
     final state = snapshot;
     if (state == null) return null;
@@ -269,7 +251,7 @@ class RoomController extends ChangeNotifier {
     final epoch = ++_epoch;
     _supportsProgramCheck = false;
     _programCheckId = null;
-    _unrestrictedSeatAttempt = null;
+    _cancelSeatRequest();
     _connecting = true;
     _deadline?.cancel();
     await _retireSocket();

@@ -1,16 +1,6 @@
 part of 'room_controller.dart';
 
 extension RoomCommands on RoomController {
-  bool _seatAvailable(int index) {
-    final state = snapshot;
-    return connected &&
-        state != null &&
-        state.waiting &&
-        index >= 0 &&
-        index < state.seats.length &&
-        state.seats[index] == null;
-  }
-
   // A watch connection consumes the spectator stream, not a player link.
   bool get _unsupportedTransport {
     final seats = snapshot?.seats;
@@ -216,50 +206,6 @@ extension RoomCommands on RoomController {
 
   Future<void> takeSeat(int index) => _takeSeat(index);
 
-  Future<void> _takeSeat(
-    int index, {
-    bool relayRequiresCompatibleMode = false,
-  }) async {
-    if (_pendingSeat != null || !_seatAvailable(index)) return;
-    final epoch = _epoch;
-    final revision = _seatRevision;
-    bool current() => _current(epoch) && revision == _seatRevision;
-    _pendingSeat = index;
-    try {
-      var input = await readInput(
-        game,
-        restrictMovement: restrictsMovement || relayRequiresCompatibleMode,
-      );
-      if (!current() || !_seatAvailable(index) || input == null) return;
-      if (restrictsMovement && input.movementMode == 'touch-unlimited') {
-        input = await readInput(game, restrictMovement: true);
-      }
-      if (!current() || !_seatAvailable(index) || input == null) return;
-      if ((restrictsMovement || relayRequiresCompatibleMode) &&
-          input.movementMode == 'touch-unlimited') {
-        return;
-      }
-      final sent = _send({
-        'type': 'take-seat',
-        'nativeRuntime': true,
-        'seat': index,
-        'loadout': 0,
-        'movementMode': input.movementMode,
-        'touchEnabled': input.touchEnabled,
-      });
-      _unrestrictedSeatAttempt = sent && input.movementMode == 'touch-unlimited'
-          ? index
-          : null;
-    } on Exception {
-      if (current()) {
-        _setNotice(RoomProblem.rejected);
-        _roomChanged();
-      }
-    } finally {
-      if (current()) _pendingSeat = null;
-    }
-  }
-
   Future<void> refreshMovement() async {
     final seat = localSeat;
     if (!connected || seat == null || snapshot?.waiting != true) return;
@@ -294,13 +240,14 @@ extension RoomCommands on RoomController {
 
   void standUp() {
     if (snapshot?.waiting == true && localSeat != null) {
-      _send({'type': 'stand-up'});
+      if (_send({'type': 'stand-up'})) _cancelSeatRequest();
     }
   }
 
   void spectate() {
     if (watching || localSeat != null && snapshot?.waiting != true) return;
     if (_send({'type': 'spectate'})) {
+      _cancelSeatRequest();
       _watchCancelled = false;
       _wantWatch = true;
     }
@@ -311,6 +258,7 @@ extension RoomCommands on RoomController {
     if (live is! RoomLive || !watching || !_send({'type': 'leave-spectator'})) {
       return;
     }
+    _cancelSeatRequest();
     // Revoke the launch before Relay confirms the change of membership.
     _watchCancelled = true;
     _wantWatch = false;
