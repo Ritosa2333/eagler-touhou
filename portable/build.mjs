@@ -12,8 +12,9 @@ import {fileURLToPath} from 'node:url';
 import {createHash} from 'node:crypto';
 import {webTouchBuild} from '../../../common/tools/web-touch.mjs';
 import {commonRoot,commonInclude,commonThpracHeaders} from './common-root.mjs';
+export async function buildApplication(diagnostic) {
 const diagnostics=process.env.TH11_DIAGNOSTICS==='1'||process.argv.includes('--diagnostics');
-const lab=process.env.TH11_PRESENTATION_LAB==='1'||process.argv.includes('--presentation-lab');
+const lab=Boolean(diagnostic);
 const workspace=resolve(fileURLToPath(new URL('../',import.meta.url))),root=resolve(workspace,'web'),out=resolve(root,process.env.TH11_OUTPUT||(lab?'artifacts/presentation-lab':diagnostics?'artifacts/presentation-diagnostics':'artifacts/sdl3'));if(!printingRuntimeInputs)mkdirSync(out,{recursive:true});
 // TH11 ships no tools/emsdk; prefer an explicit EMSDK, then the shared TH08 SDK.
 const sdk=process.env.EMSDK??(existsSync(resolve(workspace,'tools/emsdk'))?resolve(workspace,'tools/emsdk'):resolve(workspace,'../th08/tools/emsdk'));
@@ -24,7 +25,7 @@ const python=process.env.TH_PYTHON??'python';
 const run=args=>new Promise((done,reject)=>{const p=spawn(python,[emcc,...compilerArguments(args,{compiler:emcc,output:out})],{cwd:root,env,windowsHide:true,stdio:['ignore','pipe','pipe']});let log='';p.stdout.on('data',x=>{log+=x;process.stdout.write(x);});p.stderr.on('data',x=>{log+=x;process.stderr.write(x);});p.on('error',reject);p.on('exit',code=>code?reject(Error('emcc failed '+code+'\n'+log)):done());});
 const thprac=process.env.TH_ENABLE_THPRAC==='1'||process.argv.includes('--thprac');
 const imgui=resolve(process.env.EAGLER_COMMON_ROOT??resolve(workspace,'../../common'),'third_party/imgui');
-const common=['-O2','-g0','-std=c++17','-ffp-contract=off','-fno-strict-aliasing','-fno-exceptions','-fno-rtti','-DTH_NATIVE_PLATFORM=1','-DTH_ENABLE_THCRAP=1','-DTH11_DEVELOPMENT_HARNESS=0','-DIMGUI_DISABLE_WIN32_FUNCTIONS','-I'+imgui,...(thprac?['-DTH_ENABLE_THPRAC=1']:[]),...(diagnostics?['-DTH11_PRESENTATION_DIAGNOSTICS=1']:[]),...(lab?['-DTH_PRESENTATION_AUDIT=1']:[]),'--use-port=sdl3','--use-port=sdl3_ttf'];
+const common=['-O2','-g0','-std=c++17','-ffp-contract=off','-fno-strict-aliasing','-fno-exceptions','-fno-rtti','-DTH_NATIVE_PLATFORM=1','-DTH_ENABLE_THCRAP=1','-DIMGUI_DISABLE_WIN32_FUNCTIONS','-I'+imgui,...(thprac?['-DTH_ENABLE_THPRAC=1']:[]),...(diagnostics?['-DTH11_PRESENTATION_DIAGNOSTICS=1']:[]),...(diagnostic?.flags??[]),'--use-port=sdl3','--use-port=sdl3_ttf'];
 const touch=webTouchBuild(commonRoot,out);
 common.push('-I'+commonInclude,...touch.flags, '-DEAGLER_WEB_FINAL_OVERLAY=1');
 const files=dir=>readdirSync(resolve(root,dir),{withFileTypes:true}).flatMap(e=>e.isDirectory()?files(dir+'/'+e.name):e.name.endsWith('.cpp')?[resolve(root,dir,e.name)]:[]);
@@ -38,7 +39,15 @@ const headers=sdlRuntimeHeaders(commonInclude,[...touch.inputs,
   ...commonThpracHeaders,resolve(commonInclude,'eagler/audio/SdlStreamLock.hpp'),resolve(commonInclude,'eagler/audio/LauncherVolume.hpp'),
   resolve(commonInclude,'eagler/text/Cp932Table.hpp'),resolve(commonInclude,'eagler/text/RuntimeFontRaster.hpp'),
 ]);
+if(diagnostic){
+  const entry=resolve(root,'cpp/sdl/Application.cpp'), index=source.indexOf(entry);
+  if(index<0)throw Error('Application source missing');
+  headers.push(entry,...diagnostic.inputs);
+  source[index]=diagnostic.application;
+  source.push(...diagnostic.sources);
+}
 await printRuntimeInputs({workspace,root,sources:source,headers,flags:common});
+if(diagnostic)common.push(...diagnostic.prepare(out,readFileSync));
 await touch.prepare();
 const sha=b=>createHash('sha256').update(b).digest('hex');
 const headerHash=sha(headers.map(p=>p+sha(readFileSync(p))).join('\n'));
@@ -59,6 +68,14 @@ const sourceFiles=[...source.map(p=>resolve(workspace,relative(workspace,p))),..
 const inventory=Object.fromEntries(sourceFiles.map(p=>[relative(workspace,p).replaceAll('\\','/'),sha(readFileSync(p))]));
 const sdkMetadata=resolve(sdk,'touhou-sdk.json');
 const toolchain=existsSync(sdkMetadata)?JSON.parse(readFileSync(sdkMetadata)):{emsdkRoot:relative(workspace,sdk).replaceAll('\\','/'),layout:'external'};
-const report={builtAt,game:'th11',kind:'cpp-sdl3',profile:lab?'presentation-lab':diagnostics?'sdl3-diagnostics':'sdl3',diagnostic:lab||diagnostics,version:'1.0.0-sdl3',features:{thprac,languages:true,focusHitbox:false},architecture:{loop:'cpp-fixed-60hz-bounded-catchup',audio:'cpp-miniaudio-vorbis-sdl3-stream',renderer:'cpp-gles-semantic-batched',graphicsInterface:'semantic-state-texture-matrix',vertexUpload:'web-bufferData-direct-game-batches-cached-vao',files:'sdl-io-idbfs',fonts:'cpp-shared-gothic-on-demand-argb4444',input:'cpp-sdl',launcher:'eagler-touhou/1'},sdlVersion:'3.4.2',sources:source.map(p=>relative(workspace,p).replaceAll('\\','/')),sourceFiles:inventory,sharedSources:['Renderer.cpp','Renderer.hpp','Shaders.hpp','GraphicsState.hpp','AssetPixelFormat.hpp','RenderCommands.hpp','LegacyGraphics.hpp','MotionTrack.hpp','TouchController.hpp'],bytes:wasm.length,sha256:sha(wasm),loaderSha256:sha(readFileSync(loader)),imports:WebAssembly.Module.imports(module),exports:WebAssembly.Module.exports(module),toolchain};
+const report={builtAt,game:'th11',kind:'cpp-sdl3',profile:lab?'presentation-lab':diagnostics?'sdl3-diagnostics':'sdl3',diagnostic:lab||diagnostics,version:'1.0.0-sdl3',features:{thprac,languages:true,focusHitbox:false},architecture:{loop:'cpp-fixed-60hz-bounded-catchup',audio:'cpp-miniaudio-vorbis-sdl3-stream',renderer:'cpp-gles-semantic-batched',graphicsInterface:'semantic-state-texture-matrix',vertexUpload:'web-bufferData-direct-game-batches-cached-vao',files:'sdl-io-idbfs',fonts:'cpp-shared-gothic-on-demand-argb4444',input:'cpp-sdl',launcher:'eagler-touhou/1'},sdlVersion:'3.4.2',sources:source.map(p=>relative(workspace,p).replaceAll('\\','/')),sourceFiles:inventory,sharedSources:['Renderer.cpp','Renderer.hpp','Shaders.hpp','GraphicsState.hpp','RenderCommands.hpp','MotionTrack.hpp','TouchController.hpp'],bytes:wasm.length,sha256:sha(wasm),loaderSha256:sha(readFileSync(loader)),imports:WebAssembly.Module.imports(module),exports:WebAssembly.Module.exports(module),toolchain};
 writeFileSync(resolve(out,'build.json'),JSON.stringify(report,null,2)+'\n');
 console.log(JSON.stringify({game:'th11',bytes:wasm.length,sha256:report.sha256,output:loader},null,2));
+
+}
+
+if(import.meta.main){
+  if(process.env.TH11_PRESENTATION_LAB==='1'||process.argv.includes('--presentation-lab'))
+    throw Error('Select the presentation lab build from the test suite');
+  await buildApplication();
+}
