@@ -463,6 +463,33 @@ void main() {
     expect(channel.of('take-seat').single['seat'], 1);
   });
 
+  test('a native launch keeps the chapter rule but uses the latest spectator count', () async {
+    final (:controller, :repository) = _make();
+    final channel = await _open(controller, repository);
+    final generation = 'fa' * 32;
+    final starting = {
+      ..._room(seats: [_me, 'fixture-peer-id'], phase: 'starting'),
+      'startSerial': 1,
+      'runtimeGeneration': generation,
+      'chapterThreshold': 1750000,
+    };
+    channel.incoming.add({'type': 'start', 'serial': 1, 'room': starting});
+    await _settle();
+    Map<String, dynamic> launch() =>
+        controller.nativeGameStart(generation)!['room'] as Map<String, dynamic>;
+    expect(launch()['chapterThreshold'], 1750000);
+    expect(launch()['spectatorCount'], 0);
+    _state(channel, {
+      ...starting,
+      'phase': 'running',
+      'chapterThreshold': 1250000,
+      'spectators': [_participant('first-observer'), _participant('second-observer')],
+    });
+    await _settle();
+    expect(launch()['chapterThreshold'], 1750000);
+    expect(launch()['spectatorCount'], 2);
+  });
+
   test('a missed start resumes only a seated player on the matching build', () async {
     final (:controller, :repository) = _make();
     final first = await _open(controller, repository);
