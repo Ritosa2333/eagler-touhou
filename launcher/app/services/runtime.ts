@@ -444,29 +444,22 @@ export function createRuntimeService(options: RuntimeServiceOptions) {
   }
   let resourceLease: {id: string; timer: Timer} | null = null;
   let saveWriter: ProductLock | null = null;
-  let retiringWriter: Promise<void> | null = null;
+  let retiringWriter: ReturnType<typeof observeBlankFrame> | null = null;
   function retireSaveWriter() {
+    if (frame.isConnected === false) retiringWriter?.finish();
     const writer = saveWriter;
     if (!writer) return;
-    // A second preparation can itself be cancelled while it is waiting
-    // for the first frame. Its empty source says nothing about that frame.
-    if (retiringWriter && frame.isConnected !== false) return;
-    if (frame.isConnected === false || !snapshot.source) {
-      saveWriter = null;
+    saveWriter = null;
+    // Navigation is only a request. The document may still flush IDBFS in
+    // pagehide, even if close times out or its successor gets cancelled.
+    if (frame.isConnected === false || isBlankFrame()) {
       writer.release();
       return;
     }
-    // Requesting about:blank does not end pagehide or visibility saves.
-    // Keep ownership until the old document actually leaves the iframe.
-    const task = waitForBlankFrame().then(() => {
-      if (saveWriter === writer) {
-        saveWriter = null;
-        writer.release();
-      }
-      if (retiringWriter === task) retiringWriter = null;
+    retiringWriter = observeBlankFrame(() => {
+      retiringWriter = null;
+      writer.release();
     });
-    retiringWriter = task;
-    void task.catch(warn);
   }
   function releaseLease() {
     const previous = lease; lease = null;
@@ -1109,7 +1102,7 @@ export function createRuntimeService(options: RuntimeServiceOptions) {
           generationId: plan.generation?.id ?? null, saveRoot: product.storage.saveRoot,
           scoreFile: product.storage.scoreFile, configFiles: product.storage.configFiles,
           spectator: plan.configure.options?.netplaySpectator === true });
-        if (retiringWriter) await retiringWriter;
+        if (retiringWriter) await waitForBlankFrame();
         assertOperation(); assertCurrent(token);
         if (plan.generation) await retain(token, plan.generation); assertOperation(); assertCurrent(token);
         let codeGeneration: string | null = null;
@@ -1708,8 +1701,7 @@ export function createRuntimeService(options: RuntimeServiceOptions) {
         if (beforeReset) await beforeReset();
         if (token && !sessions.isCurrent(token)) return !detachedFrameLost && terminalLossEpoch === null;
         const cleared = reset();
-        if (cleared && retiringWriter) await retiringWriter;
-        else if (cleared && (beforeReset || options.onFrameRetired)) await waitForBlankFrame();
+        if (cleared && (retiringWriter || beforeReset || options.onFrameRetired)) await waitForBlankFrame();
         if (cleared) options.onFrameRetired?.();
         return cleared;
       }
@@ -1722,27 +1714,49 @@ export function createRuntimeService(options: RuntimeServiceOptions) {
     }).finally(() => { if (closing === task) closing = null; });
     closing = task; return task;
   }
+  function isBlankFrame() {
+    try {
+      const runtime = frame.contentWindow, document = runtime?.document as {URL?: string; readyState?: string} | undefined;
+      return runtime?.location.href === 'about:blank' && !!document &&
+        (document.URL === undefined || document.URL === 'about:blank') && document.readyState !== 'loading';
+    } catch {return false;}
+  }
+  function observeBlankFrame(onCommit?: () => void) {
+    let finished = false;
+    let resolve!: () => void;
+    const committed = new Promise<void>(done => {resolve = done;});
+    const changed: EventListener = () => {if (isBlankFrame()) finish();};
+    function finish() {
+      if (finished) return;
+      finished = true;
+      frame.removeEventListener('load', changed);
+      onCommit?.();
+      resolve();
+    }
+    frame.addEventListener('load', changed);
+    return {committed, finish, timedOut: false};
+  }
   function waitForBlankFrame(): Promise<void> {
-    const isBlank = () => {
-      try {
-        const runtime = frame.contentWindow, document = runtime?.document as {URL?: string; readyState?: string} | undefined;
-        return runtime?.location.href === 'about:blank' && !!document &&
-          (document.URL === undefined || document.URL === 'about:blank') && document.readyState !== 'loading';
-      } catch {return false;}
-    };
-    if (isBlank()) return Promise.resolve();
-    // location.replace requests navigation; it does not commit it synchronously.
+    if (isBlankFrame()) {
+      retiringWriter?.finish();
+      return Promise.resolve();
+    }
     // Popping the host history before the child commits can cancel retirement
     // and preserve the old game document in the next launch's parent entry.
+    const pending = retiringWriter ?? observeBlankFrame();
+    if (pending.timedOut) {
+      replaceFrameLocation('about:blank', null);
+      pending.timedOut = false;
+      if (isBlankFrame()) pending.finish();
+    }
     return new Promise<void>((resolve, reject) => {
-      const changed: EventListener = () => {if (isBlank()) finish();};
-      const finish = (error?: Error) => {
-        frame.removeEventListener('load', changed); timers.clearTimeout(timeout);
-        if (error) reject(error); else resolve();
-      };
-      const timeout = timers.setTimeout(() => finish(new Error('Runtime iframe retirement did not complete')), options.timeouts?.ready ?? 120000);
-      frame.addEventListener('load', changed);
-      if (isBlank()) finish();
+      const timeout = timers.setTimeout(() => {
+        // Bound this caller, not the ownership of a still-live game.
+        if (pending === retiringWriter) pending.timedOut = true;
+        else pending.finish();
+        reject(new Error('Runtime iframe retirement did not complete'));
+      }, options.timeouts?.ready ?? 120000);
+      void pending.committed.then(() => {timers.clearTimeout(timeout); resolve();});
     });
   }
   function cancel() {

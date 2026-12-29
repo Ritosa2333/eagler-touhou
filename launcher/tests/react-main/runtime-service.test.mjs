@@ -1027,3 +1027,86 @@ test('runtime: cancelling a second room while a previous document retires never 
     a.runtime.location.replace = replace;
   }
 });
+
+test('runtime: late blank commit releases the room writer after a close timeout and allows retry', async () => {
+  const {page, held} = roomWriterFixture(), a = page();
+  await a.prepare(mpPlan());
+  const replace = a.runtime.location.replace;
+  a.runtime.location.replace = url => assert.equal(url, 'about:blank');
+  const rejected = assert.rejects(a.service.close({discardUnsaved:true}), /retirement did not complete/);
+  a.timers.advance(120_000);
+  await rejected;
+  assert.equal(held.size, 1);
+  a.runtime.location.replace = replace;
+  replace('about:blank');
+  for (const notify of [...a.loadListeners]) notify();
+  await flush();
+  assert.equal(held.size, 0);
+  assert.equal(a.loadListeners.size, 1);
+  await a.prepare(mpPlan());
+  assert.equal(a.service.getSnapshot().temporarySave, false);
+});
+
+test('runtime: detaching a retiring room frees its writer and pending navigation wait', async () => {
+  const {page, held} = roomWriterFixture(), a = page();
+  await a.prepare(mpPlan());
+  a.runtime.location.replace = url => assert.equal(url, 'about:blank');
+  const closing = a.service.close({discardUnsaved:true});
+  await flush();
+  assert.equal(held.size, 1);
+  a.frame.isConnected = false;
+  a.service.disposeDetachedFrame();
+  await flush();
+  assert.equal(held.size, 0);
+  assert.equal(a.loadListeners.size, 0);
+  assert.equal(a.timers.pending.size, 0);
+  await closing;
+});
+
+test('runtime: a blocked room navigation keeps its writer until a successful close', async () => {
+  const {page, held} = roomWriterFixture(), a = page(), b = page();
+  await a.prepare(mpPlan());
+  const replace = a.runtime.location.replace;
+  a.runtime.location.replace = () => { throw new Error('blocked'); };
+  assert.equal(await a.service.close({discardUnsaved:true}), false);
+  assert.equal(held.size, 1);
+  await b.prepare(mpPlan(), temporarySave);
+  assert.equal(b.service.getSnapshot().temporarySave, true);
+  a.runtime.location.replace = replace;
+  assert.equal(await a.service.close({discardUnsaved:true}), true);
+  await flush();
+  assert.equal(held.size, 0);
+});
+
+test('runtime: a cancelled request releases a late writer without replacing its successor', async () => {
+  const {page, held} = roomWriterFixture(), a = page();
+  const locks = a.host.navigator.locks;
+  let grant;
+  a.host.navigator.locks = {request(...args) {
+    return new Promise(resolve => {grant = () => resolve(locks.request(...args));});
+  }};
+  const superseded = assert.rejects(a.service.prepare(mpPlan('th08')), /superseded/i);
+  await flush();
+  a.service.cancel();
+  a.host.navigator.locks = locks;
+  await a.prepare(mpPlan('th10'));
+  grant();
+  await superseded;
+  await flush();
+  assert.deepEqual([...held], ['eagler:multiplayer-save:/savesth10-multiplayer']);
+});
+
+test('runtime: retry a cancelled blank navigation without handing over the writer early', async () => {
+  const {page, held} = roomWriterFixture(), a = page();
+  await a.prepare(mpPlan());
+  const replace = a.runtime.location.replace;
+  a.runtime.location.replace = url => assert.equal(url, 'about:blank');
+  const rejected = assert.rejects(a.service.close({discardUnsaved:true}), /retirement did not complete/);
+  a.timers.advance(120_000);
+  await rejected;
+  assert.equal(held.size, 1);
+  a.runtime.location.replace = replace;
+  assert.equal(await a.service.close({discardUnsaved:true}), true);
+  assert.equal(a.navigations.at(-1), 'about:blank');
+  assert.equal(held.size, 0);
+});
