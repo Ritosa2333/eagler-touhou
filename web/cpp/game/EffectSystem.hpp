@@ -53,8 +53,5 @@ public:
     EffectState* group(i32 slot){return slot>=0&&slot<13?&state.objects[640+slot]:nullptr;}
     void shift_glows(const Vec3& offset);
     JobResult update();JobResult draw();JobResult draw_alternative();JobResult draw_background();
-#if defined(TH_PRESENTATION_AUDIT)
-    const float* audit_presentation_sample(uintptr_t object)const;
-#endif
 };
 }

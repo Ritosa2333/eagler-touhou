@@ -8,7 +8,6 @@
 #include "FrameCadence.hpp"
 #include "PresentationCadence.hpp"
 #include "Renderer.hpp"
-#include "../game/PresentationAudit.hpp"
 #include "ThpracUi.hpp"
 #include "../../../portable/input/TouchController.hpp"
 #include <SDL3/SDL.h>
@@ -63,12 +62,6 @@ double sdl_host_clock(){
     return double(SDL_GetTicksNS())/1e6;
 #endif
 }
-#if defined(TH_PRESENTATION_AUDIT)
-double audit_clock(){return emscripten_get_now();}
-void audit_phase(u32,double);
-void audit_reset();
-void audit_frame(double,double,float,bool,bool,bool,bool,bool,bool);
-#endif
 std::unique_ptr<BrowserRuntime> runtime;touhou::input::TouchController touch;
 struct Key{
     const char* code;const char* sdl;u32 scan,vk;bool hosted=false;SDL_Scancode native=SDL_SCANCODE_UNKNOWN;
@@ -198,18 +191,12 @@ bool frame(double now,void* epoch
     const bool high=display_cadence.high_refresh&&interpolation_ready()&&!custom_speed;const bool interpolate=presentation_gate.advance(high,tick_due);bool presented=false;
     for(unsigned tick_index=0;tick_index<ticks&&!result;++tick_index){
         elapsed+=touhou::sdl::FrameCadence::interval;
-#if defined(TH_PRESENTATION_AUDIT)
-        const double update_started=emscripten_get_now();
-#endif
         {
 #ifndef __EMSCRIPTEN__
             const desktop::PhaseTimer phase(timing?&timing->logic:nullptr,renderer?&renderer->present_ns:nullptr);
 #endif
             result=tick();
         }
-#if defined(TH_PRESENTATION_AUDIT)
-        audit_phase(0,update_started);
-#endif
         if(!result&&runtime){
             // Preserve TH08's authoritative update+draw tick exactly. At high
             // presentation rates every fixed-tick draw is semantic but hidden;
@@ -217,9 +204,6 @@ bool frame(double now,void* epoch
             // pass. Missed original deadlines are skipped rather than caught up.
             const bool hidden=high||tick_index+1<ticks;const bool lightweight=hidden&&runtime&&!runtime->visual_capture_pending();if(hidden)sdl_defer(1);
             if(lightweight){runtime->suppress_visual_draw(true);runtime->app.renderer.visual_geometry_suppressed=true;}
-#if defined(TH_PRESENTATION_AUDIT)
-            const double semantic_started=emscripten_get_now();
-#endif
             {
 #ifndef __EMSCRIPTEN__
                 const desktop::PhaseTimer phase(timing?&timing->draw:nullptr,renderer?&renderer->present_ns:nullptr);
@@ -227,33 +211,21 @@ bool frame(double now,void* epoch
                 if(!runtime->app.draw(1.0f,false,false))result=(runtime->status(2)||runtime->status(4))?2:1;
                 else if(runtime->status(2)||runtime->status(4))result=2;
             }
-#if defined(TH_PRESENTATION_AUDIT)
-            audit_phase(1,semantic_started);
-#endif
             if(lightweight){runtime->app.renderer.visual_geometry_suppressed=false;runtime->suppress_visual_draw(false);}
             if(hidden)sdl_defer(0);else presented=true;
             if(!result){++frames;
-#if defined(TH_PRESENTATION_AUDIT)
-                const double audio_started=emscripten_get_now();
-#endif
                 {
 #ifndef __EMSCRIPTEN__
                     const desktop::PhaseTimer phase(timing?&timing->audio:nullptr,renderer?&renderer->present_ns:nullptr);
 #endif
                     if(!runtime->audio_tick(u32(elapsed*1000)))result=2;
                 }
-#if defined(TH_PRESENTATION_AUDIT)
-                audit_phase(3,audio_started);
-#endif
             }
         }
     }
     float presentation_alpha=1.0f;
     if(!result&&runtime&&high){
         const bool frozen=runtime->app.in_game()&&(runtime->app.game.paused||runtime->app.game.retrying||runtime->app.game.menus.context.pause_state||runtime->app.game.menus.context.show_retry);
-#if defined(TH_PRESENTATION_AUDIT)
-        const double presentation_started=emscripten_get_now();
-#endif
         {
 #ifndef __EMSCRIPTEN__
             const desktop::PhaseTimer phase(timing?&timing->draw:nullptr,renderer?&renderer->present_ns:nullptr);
@@ -261,14 +233,8 @@ bool frame(double now,void* epoch
             presentation_alpha=interpolate?eagler::presentation::ExtrapolationWeight(cadence.interpolation_alpha()):1.0f;
             presented=runtime->app.draw(presentation_alpha,interpolate,true,!frozen);
         }
-#if defined(TH_PRESENTATION_AUDIT)
-        audit_phase(2,presentation_started);
-#endif
     }
     if(presented&&runtime)runtime->app.statistics.presentation_frame();
-#if defined(TH_PRESENTATION_AUDIT)
-    audit_frame(now,delta,presentation_alpha,ready,fast,high,tick_due,interpolate,presented);
-#endif
     {
 #ifndef __EMSCRIPTEN__
         const desktop::PhaseTimer phase(timing?&timing->audio:nullptr,renderer?&renderer->present_ns:nullptr);
@@ -293,9 +259,6 @@ extern "C" {
 #endif
 void sdl_keys_clear();
 EX("sdl_game_open") BrowserRuntime* sdl_game_open(u32 milliseconds){if(runtime)return nullptr;sdl_keys_clear();prepared=frames=warm_mask=0;elapsed=double(milliseconds)/1000.;cadence.reset();display_cadence.reset();presentation_gate.reset();last=-1;touch.begin_session();
-#if defined(TH_PRESENTATION_AUDIT)
-    audit_reset();
-#endif
     runtime=std::make_unique<BrowserRuntime>();if(!sdl_attach(runtime.get())||!sdl_load_assets(*runtime)){runtime.reset();sdl_detach();return nullptr;}
     SDL_InitSubSystem(SDL_INIT_GAMEPAD);for(auto& k:keyboard_map)k.native=SDL_GetScancodeFromName(k.sdl);int count=0;auto* ids=SDL_GetGamepads(&count);for(int i=0;i<count;++i)add_controller(ids[i]);SDL_free(ids);return runtime.get();}
 EX("sdl_prepare_total") u32 sdl_prepare_total(){return runtime?runtime->resources().size()+runtime->native_font_steps()+warmCount:0;}
@@ -339,9 +302,6 @@ bool sdl_desktop_frame(bool profile){
 EX("sdl_loop_stop") void sdl_loop_stop(){running=false;++loop_epoch;practice_cadence.reset();sdl_audio_pause(true);}
 EX("sdl_loop_pause") void sdl_loop_pause(u32 pause){suspended=pause!=0;last=-1;practice_cadence.reset();cadence.reset();display_cadence.reset();presentation_gate.reset();sdl_audio_pause(suspended);}
 EX("sdl_loop_time") double sdl_loop_time(){return elapsed;}
-#if defined(TH_PRESENTATION_AUDIT)
-#include <PresentationHost.inc>
-#endif
 EX("sdl_loop_tick") i32 sdl_loop_tick(BrowserRuntime* r,double seconds,u32 profile){
     if(running||r!=runtime.get())return -1;
 #ifndef __EMSCRIPTEN__

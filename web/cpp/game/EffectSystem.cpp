@@ -1,6 +1,5 @@
 #include "EffectSystem.hpp"
 #include "Presentation.hpp"
-#include "PresentationAudit.hpp"
 #include "GameMath.hpp"
 namespace th08 {
 namespace {
@@ -121,7 +120,7 @@ JobResult EffectSystem::update(){
     state.frames=wrapping_add(state.frames,1);return state.frames%300==100&&values.tampered()?JobResult::Exit:JobResult::Continue;
 }
 void EffectSystem::draw_list(u32 index,float depth,bool offset_before_depth){
-    for(auto* e=state.sentinels[index].next;e;e=e->next){TH08_AUDIT_SCOPE(Effect,e,e->age.current,u32(e->kind));if(e->draw){
+    for(auto* e=state.sentinels[index].next;e;e=e->next){if(e->draw){
             if(presentation::render_only){
                 EffectState copy=*e;std::array<SpriteVertex,258> vertices{};if(e->vertices){std::memcpy(vertices.data(),e->vertices,sizeof(vertices));copy.vertices=vertices.data();}
                 copy.position=presentation_position(*e);presentation_visual(*e,copy);if(presentation::active)presentation_geometry(*e,copy);copy.geometry_dirty=1;const bool invalid_before=geometry.invalid;e->draw(copy,*this);geometry.invalid=invalid_before;
@@ -133,7 +132,7 @@ void EffectSystem::draw_list(u32 index,float depth,bool offset_before_depth){
         if(offset_before_depth){add(draw->pos,draw->pos2);draw->pos.z=depth;}else{draw->pos.z=depth;add(draw->pos,draw->pos2);}renderer.draw_2d(*draw);
     }
 }
-JobResult EffectSystem::draw(){draw_list(0,.07f,false);for(auto* e=state.sentinels[2].next;e;e=e->next){TH08_AUDIT_SCOPE(Effect,e,e->age.current,u32(e->kind));EffectState copy;EffectState* draw=e;if(presentation::render_only){copy=*e;copy.position=presentation_position(*e);presentation_visual(*e,copy);draw=&copy;}draw->pos=draw->position;renderer.draw_facing_camera(*draw);}draw_list(4,.07f,false);return JobResult::Continue;}
+JobResult EffectSystem::draw(){draw_list(0,.07f,false);for(auto* e=state.sentinels[2].next;e;e=e->next){EffectState copy;EffectState* draw=e;if(presentation::render_only){copy=*e;copy.position=presentation_position(*e);presentation_visual(*e,copy);draw=&copy;}draw->pos=draw->position;renderer.draw_facing_camera(*draw);}draw_list(4,.07f,false);return JobResult::Continue;}
 JobResult EffectSystem::draw_alternative(){draw_list(3,.04f,true);return JobResult::Continue;}
 void EffectSystem::projected(AnmVm& vm,Vec3& position,void* p){
     // The authoritative Draw has already integrated this attraction once.
@@ -145,7 +144,7 @@ JobResult EffectSystem::draw_background(){
     // Quality 1 returns before its first object, as in 4281e0; the odd/even
     // check is a return from the loop, not a skip to the next particle.
     if(quality<2)return JobResult::Continue;
-    for(auto* e=state.sentinels[1].next;e;e=e->next){TH08_AUDIT_SCOPE(Effect,e,e->age.current,u32(e->kind));EffectState copy;EffectState* draw=e;if(presentation::render_only){copy=*e;copy.position=presentation_position(*e);presentation_visual(*e,copy);draw=&copy;}draw->pos=draw->position;if(draw->layer==4)renderer.draw_2d(*draw);else if(draw->layer==1)renderer.draw_facing_camera(*draw,(draw->kind==51||draw->kind==63)?projected:nullptr,this);else renderer.draw_world(*draw);}
+    for(auto* e=state.sentinels[1].next;e;e=e->next){EffectState copy;EffectState* draw=e;if(presentation::render_only){copy=*e;copy.position=presentation_position(*e);presentation_visual(*e,copy);draw=&copy;}draw->pos=draw->position;if(draw->layer==4)renderer.draw_2d(*draw);else if(draw->layer==1)renderer.draw_facing_camera(*draw,(draw->kind==51||draw->kind==63)?projected:nullptr,this);else renderer.draw_world(*draw);}
     return JobResult::Continue;
 }
 }
