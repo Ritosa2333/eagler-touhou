@@ -1,9 +1,6 @@
-// Read-only support for former Emscripten containers.
-export const legacySlots: Readonly<Record<string, readonly (readonly [string, number])[]>> = {
-  th06: [['/eagler-hitbox.png',40500],['/紅魔郷CM.DAT',935275],['/紅魔郷ED.DAT',2017777],
-    ['/紅魔郷IN.DAT',760223],['/紅魔郷MD.DAT',306003],['/紅魔郷ST.DAT',2964458],['/紅魔郷TL.DAT',1040706]],
-  th07: [['/th07.dat',23829135]],
-};
+import {legacySlots} from './legacy-preload-slots.mjs';
+export {legacySlots};
+
 const legacyLayouts: Readonly<Record<string,string>> = {
   th06:'sha256-76aa8caba0fe81153fb27d4f46ab2bbb37288526fc3507b98702687c949d6e00',
   th07:'sha256-4b437bfce0ee44c23ab95d7ede7a00cfefdf980df10a006c6e2ab9875c183433',
