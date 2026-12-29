@@ -1343,6 +1343,79 @@ test('runtime: a TH10 solo save claim covers both languages and file-only mounts
   assert.equal(room.service.getSnapshot().ready, true);
 });
 
+async function soloWriter(game, onReady) {
+  const f = roomWriterFixture().page(), database = new IDBFactory();
+  let connection;
+  f.host.indexedDB = {open(...args) {
+    const request = database.open(...args);
+    request.addEventListener('success', () => {connection = request.result;});
+    return request;
+  }};
+  const plan = managedPlan(game);
+  const prepared = (onReady ? f.service.prepareWithReady(plan, onReady) : f.service.prepare(plan)).catch(error => error);
+  await vi.waitFor(() => assert.ok(f.navigations.length));
+  const {epoch} = f.service.getSnapshot();
+  const signal = f.host.__eaglerSoloSaveSignalV1(game, epoch);
+  async function loseWriter() {
+    assert.equal(connection.name, 'eagler:solo-save:/saves' + game);
+    forceCloseDatabase(connection);
+    await vi.waitFor(() => assert.equal(signal.aborted, true));
+  }
+  return {...f, prepared, loseWriter};
+}
+
+for (const [game, stage] of [['th08','ready'], ['th09','configure'], ['th10','prepared'], ['th10','launch']]) {
+  test('runtime: ' + game + ' solo writer loss at ' + stage + ' cannot start a game', async () => {
+    const f = await soloWriter(game);
+    if (stage === 'ready') await f.loseWriter();
+    f.event('ready'); await flush();
+    if (stage === 'configure') await f.loseWriter();
+    if (f.outbound.some(m => m.command === 'configure')) f.ack('configure');
+    let result = await f.prepared;
+    if (!(result instanceof Error)) {
+      if (stage === 'prepared') await f.loseWriter();
+      const running = f.service.launch().catch(error => error);
+      if (stage === 'launch') await f.loseWriter();
+      if (f.outbound.some(m => m.command === 'launch')) f.ack('launch');
+      result = await running;
+    }
+    assert.notEqual(result.launched, true, 'a revoked owner became the running game');
+    assert.equal(result.message, 'cloudSave.sameBrowserActive');
+    assert.equal(f.service.getSnapshot().error, result.message);
+    assert.equal(f.outbound.some(m => m.command === 'configure'), stage !== 'ready');
+    assert.equal(f.outbound.some(m => m.command === 'launch'), stage === 'launch');
+    assert.equal(f.service.getSnapshot().launched, false);
+    assert.equal(f.service.getSnapshot().temporarySave, false);
+    assert.equal(f.codeCalls.length, 1, 'lost ownership cannot be fixed by retrying a different program');
+    assert.equal(f.navigations.at(-1), 'about:blank');
+  });
+}
+
+test('runtime: a ready continuation cannot configure after its solo writer was lost', async () => {
+  let resume;
+  const f = await soloWriter('th09', () => new Promise(resolve => {resume = resolve;}));
+  f.event('ready'); await flush();
+  await f.loseWriter();
+  resume(managedPlan('th09')); await flush();
+  assert.equal(f.outbound.some(m => m.command === 'configure'), false);
+  assert.equal((await f.prepared).message, 'cloudSave.sameBrowserActive');
+  assert.equal(f.navigations.at(-1), 'about:blank');
+});
+
+test('runtime: losing the solo writer after launch ACK keeps the current game and its save warning', async () => {
+  const f = await soloWriter('th10');
+  f.event('ready'); await flush(); f.ack('configure'); await f.prepared;
+  const running = f.service.launch({awaitFirstFrame:true});
+  f.ack('launch'); await flush();
+  await f.loseWriter();
+  f.event('first-frame');
+  const result = await running;
+  assert.equal(result.launched, true);
+  assert.equal(result.temporarySave, false);
+  assert.equal(result.saveError, 'room.saveInUse');
+  assert.notEqual(f.navigations.at(-1), 'about:blank');
+});
+
 test('runtime: a solo player keeps the file mount exclusive without Web Locks', async () => {
   const {page} = roomWriterFixture(), a = page(), b = page(), database = new IDBFactory();
   let claimed;

@@ -449,6 +449,10 @@ export function createRuntimeService(options: RuntimeServiceOptions) {
   let saveWriter: RuntimeSaveWriter | null = null;
   const guardedSaves = new WeakSet<RuntimeSessionToken>();
   let retiringWriter: ReturnType<typeof observeBlankFrame> | null = null;
+  function assertSoloWriter() {
+    if (snapshot.runtimeVariant === 'normal' && saveWriter && !saveWriter.assert())
+      throw new RuntimeSaveBusyError(options.translate('cloudSave.sameBrowserActive'));
+  }
   function soloSaveSignal(game: string, epoch: number) {
     const token = sessions.current();
     if (!token || token.game !== game || token.id !== epoch || token.runtimeVariant !== 'normal' ||
@@ -747,6 +751,7 @@ export function createRuntimeService(options: RuntimeServiceOptions) {
     if (message.event === 'ready' && !snapshot.ready) {
       let runtime: RuntimeWindow;
       try {
+        assertSoloWriter();
         const identity = runtimeIdentity(token);
         runtime = identity.runtime;
         runtimeDocument = identity.document;
@@ -1097,7 +1102,8 @@ export function createRuntimeService(options: RuntimeServiceOptions) {
     if (plan.generation && !plan.publishedRuntime && !liveRuntimeEntryAuthorized(plan, baseUrl)) throw new Error('Live Runtime requires canonical catalog or validated Host authority');
     if (String(plan.game) === 'th128') requireTh128BasePackage(plan.generation, plan.th128CloudLanguage);
     const ticket = ++operation;
-    const assertOperation = () => { if (disposed || ticket !== operation) throw new RuntimeSessionSupersededError(); };
+    const assertTicket = () => { if (disposed || ticket !== operation) throw new RuntimeSessionSupersededError(); };
+    const assertOperation = () => { assertTicket(); assertSoloWriter(); };
     const product = PRODUCT_GAMES[plan.game];
     let oggIds = localOggIds(plan);
     const excluded: string[] = [];
@@ -1184,8 +1190,12 @@ export function createRuntimeService(options: RuntimeServiceOptions) {
                 // database close invalidates even an already-mounted backend.
                 // An unguarded legacy mount can still write. Do not tell that
                 // player the page has switched to a temporary copy.
-                if (saveWriter === writer && !snapshot.legacySaveRisk)
-                  update({temporarySave: plan.runtimeVariant === 'multiplayer', saveError: options.translate('room.saveInUse')});
+                if (saveWriter !== writer || snapshot.legacySaveRisk) return;
+                // Do not await a stale ready, configure or launch reply. After
+                // launch ACK the running game keeps its warning and exit path.
+                if (plan.runtimeVariant === 'normal' && !snapshot.launched && !snapshot.fileOnly && !closing)
+                  rejectPending(new RuntimeSaveBusyError(options.translate('cloudSave.sameBrowserActive')));
+                update({temporarySave: plan.runtimeVariant === 'multiplayer', saveError: options.translate('room.saveInUse')});
               }, {once: true});
             }
             if (saveWriter && !saveWriter.assert()) throw new RuntimeSaveBusyError(options.translate('room.saveInUse'));
@@ -1312,7 +1322,7 @@ export function createRuntimeService(options: RuntimeServiceOptions) {
       freeze(controls); launcherControlContext = controls;
       update({ phase: 'prepared', progress: null, music: plan.configure.music, musicWarning }); return snapshot;
     } catch (error) {
-      assertOperation();
+      assertTicket();
       reset('error', errorText(error)); throw error;
     } finally {signal?.removeEventListener('abort', abort);}
   }
@@ -1480,8 +1490,9 @@ export function createRuntimeService(options: RuntimeServiceOptions) {
     if (networked || waitingForReplay) clearFirstFrameWatchdog();
     else armFirstFrameWatchdog(token, resourceWait ?? (directory ? 122_000 : 12_000));
     try {
+      assertSoloWriter();
       await send('launch', snapshot.roomReturnSupported ? {launchSerial:roomLaunchSerial} : {}, options.timeouts?.launch ?? resourceWait ?? (directory ? 120_000 : 15_000));
-      assertCurrent(token);
+      assertCurrent(token); assertSoloWriter();
       if (snapshot.roomReturnSupported && (serial !== roomLaunchSerial || !launchRequested)) throw new RuntimeSessionSupersededError();
       if (directory && !networked && !waitingForReplay && !snapshot.firstFrame) armFirstFrameWatchdog(token, 12_000);
       update({ launched: true, roomPreview: false, phase: 'running' });
