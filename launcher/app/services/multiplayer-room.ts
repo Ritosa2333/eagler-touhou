@@ -267,7 +267,10 @@ export function createMultiplayerRoom(ports: MultiplayerRoomPorts) {
     movement?: Promise<boolean>;
   };
   let roomDecision: RoomDecision | undefined;
-  let roleChange: RoomOperationContext | undefined;
+  type SeatChoice = {index: number; task?: Promise<void>};
+  type RoleChange = RoomOperationContext & {choice?: SeatChoice};
+  let roleChange: RoleChange | undefined;
+  let sentSeat: number | undefined;
   type ReadyCheck = {phase: 'movement' | 'resources'};
   let readyCheck: ReadyCheck | null = null;
   let readyCancelled = false, resetReadyOnAdmission = false;
@@ -1258,6 +1261,7 @@ export function createMultiplayerRoom(ports: MultiplayerRoomPorts) {
     return request;
   }
   function retireInvalidDecision() {
+    if (sentSeat !== undefined && !canTakeSeat(sentSeat)) sentSeat = undefined;
     if (roleChange && !roleChange.isCurrent()) roleChange = undefined;
     const request = roomDecision;
     if (request && !request.valid()) {
@@ -1278,6 +1282,9 @@ export function createMultiplayerRoom(ports: MultiplayerRoomPorts) {
   function seatAvailable(index: number) {
     return !!room && Number.isInteger(index) && index >= 0 && index < (hostEdits.playerCount ?? room.playerCount) &&
       index !== state.seat && !room.seats?.[index];
+  }
+  function canTakeSeat(index: number) {
+    return state.connected && !!room?.synced && room.phase === 'lobby' && seatAvailable(index);
   }
   function ensureMovementAllowed(target?: number): Promise<boolean> {
     const required = () => room?.disableCheatMovement === true && ports.settings().touchMovementMode === 'touch-unlimited';
@@ -1301,13 +1308,17 @@ export function createMultiplayerRoom(ports: MultiplayerRoomPorts) {
       });
     return request.movement;
   }
-  async function changeRole(commit: () => void, available?: () => boolean) {
+  async function changeRole(commit: () => void, choice?: SeatChoice) {
     if (roleChange) return;
     const sameRole = captureRole();
-    const valid = onCurrentConnection(() => sameRole() && (!available || available()));
-    const owned: RoomOperationContext = context(ownerController.signal, () => roleChange === owned && valid());
+    // Relay may confirm the preceding move while this handoff is waiting.
+    const previous = choice && sentSeat;
+    const valid = onCurrentConnection(() => (sameRole() || previous !== undefined && state.seat === previous) &&
+      (!choice || canTakeSeat(choice.index)));
+    const owned: RoleChange = {...context(ownerController.signal, () => roleChange === owned && valid()), choice};
     roleChange = owned;
     try {
+      if (choice && (!(await ensureMovementAllowed(choice.index)) || !owned.isCurrent())) return;
       launching?.controller.abort();
       launching = queuedLaunch = null;
       state.launchBusy = false;
@@ -1318,19 +1329,28 @@ export function createMultiplayerRoom(ports: MultiplayerRoomPorts) {
     }
   }
   async function takeSeat(index: number) {
-    const available = () => !!room?.synced && room.phase === 'lobby' && seatAvailable(index);
-    const valid = onCurrentConnection(available);
-    if (!valid() || !(await ensureMovementAllowed(index)) || !valid()) return;
-    return changeRole(() => {
+    if (roomDecision || !canTakeSeat(index)) return;
+    // Preparing the current role for departure is independent of the destination.
+    const pending = roleChange?.choice;
+    if (pending) {
+      pending.index = index;
+      return pending.task;
+    }
+    const choice: SeatChoice = {index};
+    choice.task = changeRole(() => {
       if (send({
         type: 'take-seat',
-        seat: index,
+        seat: choice.index,
         loadout: state.preferredLoadout,
         ready: state.ready,
         name: state.displayName,
         ...input(),
-      })) readyCheck = null;
-    }, available);
+      })) {
+        sentSeat = choice.index;
+        readyCheck = null;
+      }
+    }, choice);
+    return choice.task;
   }
   async function standUp() {
     if (!room?.synced || !state.connected || state.seat == null)

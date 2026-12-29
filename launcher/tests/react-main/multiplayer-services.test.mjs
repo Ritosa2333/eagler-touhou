@@ -1310,6 +1310,66 @@ test('legacy room wire minimizes names until the server advertises moderation an
   service.dispose();
 });
 
+for (const event of ['same turn', 'waiting', 'prior acknowledgement', 'target occupied', 'old target occupied', 'cancel', 'disconnect', 'leave']) {
+  test('the latest available TH08 seat owns the pending handoff: ' + event, async () => {
+    let release, checks = 0;
+    const {service, sockets, identity, ports} = roomFixture();
+    const self = {clientId: identity.lobbyClientId('th08mp'), loadout: 0};
+    const peer = {clientId: 'other12345', loadout: 1};
+    service.enterRoom('th08mp', '1234', false);
+    const socket = sockets[0];
+    const sync = (seats = [self, null, null]) => socket.message({type: 'state',
+      room: roomState(self.clientId, {playerCount: 3, roomInstance: 'three_seats', seats})});
+    try {
+      socket.open();
+      sync();
+      await flush();
+      if (event === 'prior acknowledgement') await service.takeSeat(1);
+      ports.beforeRoleChange = () => new Promise(resolve => {checks++; release = resolve;});
+      const first = service.takeSeat(event === 'prior acknowledgement' ? 2 : 1);
+      if (event !== 'same turn') await flush();
+      const latest = event === 'prior acknowledgement' ? undefined : service.takeSeat(2);
+      await flush();
+      assert.equal(checks, 1, 'share the preparation already in progress');
+      await service.toggleReady();
+      assert.equal(service.getSnapshot().seat, 0, 'a request cannot move the player before Relay replies');
+      if (event === 'prior acknowledgement') sync([null, self, null]);
+      if (event === 'target occupied') {sync([self, null, peer]); sync();}
+      if (event === 'old target occupied') sync([self, peer, null]);
+      if (event === 'disconnect') {socket.close(1006); service.reconnect(); sockets[1].open();}
+      if (event === 'leave') {service.leave(); service.enterRoom('th08mp', '1234', false); sockets[1].open();}
+      release(event !== 'cancel');
+      await Promise.all([first, latest]);
+      const moves = sockets.flatMap(s => s.sent.filter(m => m.type === 'take-seat').map(m => m.seat));
+      assert.deepEqual(moves, event === 'prior acknowledgement' ? [1, 2] :
+        ['waiting', 'same turn', 'old target occupied'].includes(event) ? [2] : []);
+      assert.equal(socket.sent.some(m => m.type === 'set-ready'), false);
+    } finally {
+      service.dispose();
+    }
+  });
+}
+
+test('a movement confirmation keeps its own seat and blocks a second choice behind the dialog', async () => {
+  const {service, sockets, decisions, settings} = roomFixture();
+  settings.touchMovementMode = 'touch-unlimited';
+  service.enterRoom('th08mp', '1234', false);
+  const socket = sockets[0];
+  try {
+    socket.open();
+    socket.message({type: 'state', room: roomState('host_1234', {playerCount: 3, disableCheatMovement: true})});
+    const first = service.takeSeat(1);
+    assert.ok(decisions.getSnapshot());
+    await service.takeSeat(2);
+    assert.equal(socket.sent.some(m => m.type === 'take-seat'), false);
+    decisions.resolve('confirm');
+    await first;
+    assert.deepEqual(socket.sent.filter(m => m.type === 'take-seat').map(m => m.seat), [1]);
+  } finally {
+    service.dispose();
+  }
+});
+
 test('a delayed seat switch ends when its connection, role or target is replaced', async () => {
   for (const event of ['same', 'connection', 'role', 'target']) {
     const {service, sockets, identity, ports} = await joinedRoom();

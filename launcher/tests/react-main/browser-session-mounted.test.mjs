@@ -4561,6 +4561,32 @@ test('room start binds the run to its native preload without a second navigation
   assert.equal(socket.closes.length, 0);
 });
 
+test('TH08 room buttons use the last choice before and after sending a seat change', async () => {
+  const f = await mountSyncedRoom({initial: '/?game=th08mp&mpRoom=1234', ...mountedRoomFixture('th08'), nativeRoomPreview: true});
+  const service = api.getTestSession().room.service, socket = f.sockets[0];
+  await until(() => service.getSnapshot().preparation?.status === 'ready', 'native menu presented', 15_000);
+  const self = {clientId: new URL(socket.url).searchParams.get('lobby'), name: 'A', loadout: 0};
+  const sync = seat => React.act(async () => socket.message({type: 'state', room: {
+    playerCount: 3, difficulty: 1, phase: 'lobby', spectators: [],
+    seats: [0, 1, 2].map(i => i === seat ? self : null),
+  }}));
+  const button = index => `[data-mp-seat-drop="${index}"] button`;
+  const moves = () => socket.sent.filter(m => m.type === 'take-seat').map(m => m.seat);
+  await sync(0);
+  await React.act(async () => {node(button(1)).click(); node(button(2)).click();});
+  assert.deepEqual(moves(), [2]);
+  assert.equal(service.getSnapshot().seat, 0);
+  await sync(2);
+  assert.equal(service.getSnapshot().seat, 2);
+  await click(button(0));
+  await click(button(1));
+  assert.deepEqual(moves(), [2, 0, 1]);
+  await sync(0);
+  await sync(1);
+  assert.equal(service.getSnapshot().seat, 1);
+  assert.equal(socket.sent.some(m => m.type === 'set-ready'), false);
+});
+
 for (const role of ['choose', 'player', 'spectator']) test(`a redirected room invitation preserves the visitor's choice (${role})`, async () => {
   const host = subsetHost(['th06', 'th07']);
   host.shared.netplayRelay = 'wss://relay.invalid/socket';
