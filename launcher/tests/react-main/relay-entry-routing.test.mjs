@@ -1,4 +1,4 @@
-import {test,afterAll} from 'vitest';
+import {test,afterAll,vi} from 'vitest';
 import assert from 'node:assert/strict';
 import {build} from 'esbuild';
 import {mkdtemp, rm} from 'node:fs/promises';
@@ -20,7 +20,7 @@ class Socket extends EventTarget {
   close() {this.readyState = 3; this.dispatchEvent(new CloseEvent('close', {code: 1000}));}
   fail() {this.dispatchEvent(new Event('error'));}
 }
-function fixture(timeout = 1000) {
+function fixture(timeout) {
   const sockets = [];
   const router = createRelayEntryRouting({shared: () => ({netplayRelay: primary, netplayRelayFallbacks: [backup]}), connectTimeoutMs: timeout,
     createSocket: url => {const socket = new Socket(url); sockets.push(socket); return socket;}});
@@ -74,6 +74,33 @@ test('failed connection retries backup preserving room and identity, subsequent 
   const second = router.createSocket(primary + '?directory=1');
   await flush(); assert.equal(sockets[2].url, backup + '?directory=1');
   routed.close(); second.close();
+});
+test('the final entry can finish a slow upgrade but cannot hang indefinitely', async () => {
+  vi.useFakeTimers({toFake: ['setTimeout', 'clearTimeout']});
+  try {
+    const {router, sockets} = fixture();
+    const routed = router.createSocket(primary + '?directory=1');
+    await flush();
+    vi.advanceTimersByTime(1999);
+    assert.equal(sockets.length, 1);
+    vi.advanceTimersByTime(1);
+    assert.equal(sockets.length, 2);
+    vi.advanceTimersByTime(3216);
+    sockets[1].open();
+    assert.equal(routed.readyState, 1);
+    assert.equal(router.resolve(primary), backup);
+    routed.close();
+    const retry = router.createSocket(primary + '?directory=1');
+    await flush();
+    assert.equal(sockets[2].url, backup + '?directory=1');
+    sockets[2].fail();
+    vi.advanceTimersByTime(7999);
+    assert.equal(retry.readyState, 0);
+    vi.advanceTimersByTime(1);
+    assert.equal(retry.readyState, 3);
+  } finally {
+    vi.useRealTimers();
+  }
 });
 test('blackholed primary is bounded and late events do not leak', async () => {
   const {router, sockets} = fixture(10);

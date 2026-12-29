@@ -69,7 +69,10 @@ export function createRelayEntryRouting(options: {
       };
       try {next = options.createSocket(url.href); socket = next;}
       catch {failed(); return;}
-      timer = setTimeout(() => failed('timeout'), options.connectTimeoutMs ?? 2000);
+      // Switch a slow first hop quickly. The last entry has no faster alternative,
+      // and a cross-region TLS upgrade can take longer than two seconds.
+      const timeout = options.connectTimeoutMs ?? (attempt < candidates.length ? 2000 : 8000);
+      timer = setTimeout(() => failed('timeout'), timeout);
       next.addEventListener('open', () => {
         if (generation !== id || state !== 0) return;
         clear(); state = 1; failedAttempts.length = 0; selected.set(primary, base);
