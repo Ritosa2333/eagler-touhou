@@ -71,8 +71,10 @@ public:
             SDL_LogError(SDL_LOG_CATEGORY_APPLICATION, "Room transport: %s", transport.LastError().c_str());
             return SDL_APP_FAILURE;
         }
-        if (trace_ && active && !launch->spectator && frame >= nextFrame_) {
-            SDL_Log("CALLBACK_ROOM_FRAME %u %u", frame, confirmed);
+        if (trace_ && active && frame >= nextFrame_) {
+            // Viewers tick the received timeline and have no local rollback confirmation.
+            if (launch->spectator) SDL_Log("CALLBACK_ROOM_PLAYBACK %u", frame);
+            else SDL_Log("CALLBACK_ROOM_FRAME %u %u", frame, confirmed);
             nextFrame_ = frame + 30;
         }
         host_->Pump(ready);

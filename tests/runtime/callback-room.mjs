@@ -1,3 +1,4 @@
+// Set EAGLER_ROOM_SPECTATOR=1 to add a third process joining an active match.
 // node tests/runtime/callback-room.mjs /path/to/installed/bin/th07-mp /path/to/th07.dat
 import assert from 'node:assert/strict';
 import {spawnSync} from 'node:child_process';
@@ -40,6 +41,10 @@ try {
 await nativeRoom({
     game, runtime: game + 'mp',
     setup: () => ({env: {EAGLER_CALLBACK_ROOM_TRACE: '1'}}),
+    spectatorProgress: process.env.EAGLER_ROOM_SPECTATOR==='1' ? line => {
+        const match = /^CALLBACK_ROOM_PLAYBACK (\d+)$/.exec(line);
+        if (match) return Number(match[1]);
+    } : undefined,
     progress(line) {
         const match = /^CALLBACK_ROOM_FRAME (\d+) (\d+)$/.exec(line);
         if (match && Number(match[2]) !== 0xffffffff)
