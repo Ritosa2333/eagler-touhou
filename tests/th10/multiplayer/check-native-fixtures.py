@@ -8,9 +8,11 @@ import json
 
 from rollback_testkit import call, equal, fixture, hashes, net, state, submit, tick
 
+fixture_cases = ['deathbomb', 'rescue', 'pickup', 'life-transfer',
+                 'power-transfer', 'no-bomb', 'wipe-cancel', 'laser-close', 'retry', 'stage']
 parser = argparse.ArgumentParser()
 parser.add_argument('--url', default='http://127.0.0.1:8140/')
-parser.add_argument('--case', choices=['all', 'deathbomb', 'rescue', 'pickup', 'power-transfer', 'no-bomb', 'wipe-cancel', 'laser-close', 'retry', 'stage'], default='all')
+parser.add_argument('--case', choices=['all', *fixture_cases], default='all')
 parser.add_argument('--output', default='artifacts/multiplayer-tests/native-fixtures.json')
 args = parser.parse_args()
 report = {'scope': 'TH10 controlled native initial-state fixtures; full owner comparison', 'cases': []}
@@ -35,6 +37,11 @@ def advance_pair(a, b, frame, remote, buttons=0):
     equal(a, b, ('exact', frame))
 
 
+def lives(page):
+    pilots = state(page)
+    return pilots[10], pilots[22]
+
+
 def evidence(page):
     return {'state': state(page), 'net': net(page), 'hashes': hashes(page),
             'audio': call(page, 'multiplayerSmoke.audioStatus()'),
@@ -43,7 +50,7 @@ def evidence(page):
 
 
 with fixture(args.url, report, args.output) as test:
-    cases = ['deathbomb', 'rescue', 'pickup', 'power-transfer', 'no-bomb', 'wipe-cancel', 'laser-close', 'retry', 'stage'] if args.case == 'all' else [args.case]
+    cases = fixture_cases if args.case == 'all' else [args.case]
     for name in cases:
         print('native-fixture:', name, 'begin', flush=True)
         result = {'case': name, 'passed': False}
@@ -117,6 +124,18 @@ with fixture(args.url, report, args.output) as test:
             for frame in range(66, 90):
                 advance_pair(a, b, frame, 1)
             result['corrected'] = evidence(b)
+        elif name == 'life-transfer':
+            a, b = prepare(test, 8)
+            for frame in range(60, 68):
+                advance_pair(a, b, frame, 1, 4 if frame % 2 == 0 else 0)
+            assert lives(a) == (2, 2), state(a)
+            advance_pair(a, b, 68, 1, 4)
+            assert lives(a) == (3, 1), state(a)
+            result['afterGesture'] = evidence(a)
+            for frame in range(69, 99):
+                advance_pair(a, b, frame, 1, 4)
+                assert lives(a) == (3, 1), ('second life credit', frame, state(a))
+            result['completed'] = evidence(b)
         elif name == 'power-transfer':
             a, b = prepare(test, 8)
             initial = state(a)

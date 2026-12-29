@@ -231,22 +231,29 @@ with sync_playwright() as p:
             report['dropped']=[call(page,'globalThis.__testFastDropped') for page in pages]
             assert all(count>0 for count in report['dropped']),report['dropped']
         assert not report['errors'],report['errors']
-        # Closing an actual native endpoint tears down the real connection;
-        # its partner must report failure instead of silently playing alone.
+        # A closed RTC connection can suspend the session for reconnection.
+        # A relay may instead reach the confirmed-input watchdog first.
+        assert call(pages[0],'multiplayerSmoke.canStart()')
         call(pages[-1],'multiplayerSmoke.close()')
-        # A relay peer leaving does not close our own WebSocket. Its liveness
-        # failure comes from SessionChannel's 15-second confirmed-input guard;
-        # RTC instead reports its DataChannel close immediately.
         deadline=time.monotonic()+(20 if args.mode=='relay' else 10)
-        while call(pages[0],'multiplayerSmoke.pollNetwork()'):
-            assert time.monotonic()<deadline,'closed peer did not fail transport'
+        while True:
+            active=call(pages[0],'multiplayerSmoke.pollNetwork()')
+            if not active or not call(pages[0],'multiplayerSmoke.canStart()'):break
+            assert time.monotonic()<deadline,('closed peer left simulation running',
+                                             call(pages[0],'multiplayerSmoke.transportStatus()'))
             pages[0].wait_for_timeout(10)
         report['disconnect']={'status':call(pages[0],'multiplayerSmoke.transportStatus()'),
                               'error':call(pages[0],'multiplayerSmoke.networkError()'),
                               'detail':call(pages[0],'multiplayerSmoke.errorDetail()')}
-        assert report['disconnect']['status'][3]!=0,report['disconnect']
-        assert report['disconnect']['error'] in report['disconnect']['detail'],report['disconnect']
-        assert 'confirmed [' in report['disconnect']['detail'] and 'recv ' in report['disconnect']['detail'],report['disconnect']
+        if active:
+            before=call(pages[0],'multiplayerSmoke.netStatus()')
+            after=call(pages[0],'multiplayerSmoke.netTicks(30)')['net']
+            assert not after[1] and before[2:4]==after[2:4],('advanced while disconnected',before,after)
+            report['disconnect']['suspendedAt']=after[2:4]
+        else:
+            assert report['disconnect']['status'][3]!=0,report['disconnect']
+            assert report['disconnect']['error'] in report['disconnect']['detail'],report['disconnect']
+            assert 'confirmed [' in report['disconnect']['detail'] and 'recv ' in report['disconnect']['detail'],report['disconnect']
         report['passed']=True
     except BaseException as error:
         report['failure']=str(error)
