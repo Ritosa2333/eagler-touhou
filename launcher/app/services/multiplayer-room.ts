@@ -266,7 +266,7 @@ export function createMultiplayerRoom(ports: MultiplayerRoomPorts) {
   let roleChange: RoomOperationContext | undefined;
   type ReadyCheck = {phase: 'movement' | 'resources'};
   let readyCheck: ReadyCheck | null = null;
-  let readyCancelled = false;
+  let readyCancelled = false, resetReadyOnAdmission = false;
   let preparedRuntimeGeneration: string | undefined;
   let runtimeVersionsSupported = false;
   let runReturnSupported = false;
@@ -354,7 +354,6 @@ export function createMultiplayerRoom(ports: MultiplayerRoomPorts) {
         prankMode: false,
       },
       seat: state.seat,
-      ready: state.ready,
       spectatorRequested: state.spectatorRequested,
       roomSettingsOpen: state.roomSettingsOpen,
     });
@@ -501,7 +500,10 @@ export function createMultiplayerRoom(ports: MultiplayerRoomPorts) {
       });
     return taskOwner.task;
   }
-  function disconnect() {
+  function disconnect(reason: 'leave room' | 'page hidden') {
+    resetReadyIntent();
+    state.ready = false;
+    resetReadyOnAdmission = reason === 'page hidden' && state.seat != null;
     cancelSpectatorRetry();
     pendingLoadout = null;
     ports.network.reset();
@@ -519,7 +521,7 @@ export function createMultiplayerRoom(ports: MultiplayerRoomPorts) {
     state.roomActionsSupported = false;
     if (previous && previous.readyState < 2) {
       try {
-        previous.close(1000, 'leave room');
+        previous.close(1000, reason);
       } catch {}
     }
   }
@@ -568,6 +570,13 @@ export function createMultiplayerRoom(ports: MultiplayerRoomPorts) {
       duelId = id;
     }
     if (roomInstance) room.roomInstance = roomInstance;
+    if (onAdmission && resetReadyOnAdmission) {
+      // Reuse only the seat still reserved for this client. Storage can lag
+      // the selected loadout, or the seat may have expired while away.
+      state.seat = normalized.localSeat;
+      if (state.seat != null)
+        state.preferredLoadout = normalized.seats[state.seat]?.loadout ?? state.preferredLoadout;
+    }
     onAdmission?.();
     state.startSerial = Math.max(state.startSerial, serial);
     if (state.seat !== normalized.localSeat || normalized.phase !== 'lobby') resetReadyIntent();
@@ -613,6 +622,9 @@ export function createMultiplayerRoom(ports: MultiplayerRoomPorts) {
       leftSpectator = false;
       state.spectatorRequested = false;
       if (!pendingLoadout) state.preferredLoadout = seat.loadout;
+      // Older servers may still echo a saved ready flag. Never display it
+      // or treat it as consent while restoring the document.
+      if (resetReadyOnAdmission && normalized.phase === 'lobby' && seat.ready) cancelReady();
       state.ready = !pendingLoadout && !readyCancelled && seat.ready;
     } else {
       pendingLoadout = null;
@@ -621,6 +633,7 @@ export function createMultiplayerRoom(ports: MultiplayerRoomPorts) {
       state.ready = false;
       reportedResourceKey = '';
     }
+    resetReadyOnAdmission = false;
     publish();
     if (state.preparation) reportProgress(state.preparation);
     else void prepareResources();
@@ -650,6 +663,7 @@ export function createMultiplayerRoom(ports: MultiplayerRoomPorts) {
         clientId,
         memberId: ports.memberId(),
         intent,
+        resetReady: resetReadyOnAdmission,
         visibility: room.visibility,
         disableCheatMovement: room.disableCheatMovement,
         unrated: room.unrated,
@@ -1018,7 +1032,7 @@ export function createMultiplayerRoom(ports: MultiplayerRoomPorts) {
     state.preparation = null;
     reportedSocket = null;
     reportedResourceKey = '';
-    disconnect();
+    disconnect('leave room');
     if (product) ports.sessions.clear(product);
     epoch++;
     room = null;
@@ -1109,7 +1123,8 @@ export function createMultiplayerRoom(ports: MultiplayerRoomPorts) {
       connection: 'connecting',
     };
     state.seat = spectatorEntry ? null : (saved?.seat ?? (created ? 0 : null));
-    state.ready = !!saved?.ready;
+    state.ready = false;
+    resetReadyOnAdmission = saved?.seat != null && !spectatorEntry;
     state.spectatorRequested = spectatorEntry || !!saved?.spectatorRequested;
     state.roomSettingsOpen = !!saved?.roomSettingsOpen;
     state.timingChoice = 'auto';
@@ -2077,7 +2092,7 @@ export function createMultiplayerRoom(ports: MultiplayerRoomPorts) {
     },
     pageHide() {
       ports.network.suspend?.();
-      disconnect();
+      disconnect('page hidden');
       publish();
     },
     pageShow(persisted: boolean) {
@@ -2100,7 +2115,7 @@ export function createMultiplayerRoom(ports: MultiplayerRoomPorts) {
       // pagehide disconnect. Explicit leave/reset owns session deletion.
       ownerController.abort();
       preparation?.controller.abort();
-      disconnect();
+      disconnect('page hidden');
       disposed = true;
       listeners.clear();
     },

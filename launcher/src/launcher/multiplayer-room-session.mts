@@ -41,7 +41,6 @@ export interface MultiplayerRoomSessionSnapshot {
     created: boolean;
   };
   seat: number | null;
-  ready: boolean;
   spectatorRequested: boolean;
   roomSettingsOpen: boolean;
 }
@@ -99,7 +98,6 @@ export function createMultiplayerRoomSessionStore({
           created: !!snapshot.room.created,
         },
         seat: snapshot.seat,
-        ready: !!snapshot.ready,
         spectatorRequested: !!snapshot.spectatorRequested,
         roomSettingsOpen: !!snapshot.roomSettingsOpen,
       }));
@@ -160,7 +158,6 @@ export function createMultiplayerRoomSessionStore({
         created: !!room.created,
       },
       seat,
-      ready: !!saved.ready,
       spectatorRequested: seat == null && !!saved.spectatorRequested,
       roomSettingsOpen: !!saved.roomSettingsOpen,
     };

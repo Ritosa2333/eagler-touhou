@@ -11,7 +11,7 @@ assert.equal(multiplayerTransportRoomId("th06mp", "1234"), "th06mp-1234");
 assert.notEqual(multiplayerTransportRoomId("th06mp", "1234"), multiplayerTransportRoomId("th07mp", "1234"),
   "display room codes must remain isolated by multiplayer product");
 
-const contaminated = "wss://relay.example.test/netplay?token=keep&room=th07mp-9999&run=8&player=2&players=3&signal=1&spectator=c12345678";
+const contaminated = "wss://relay.example.test/netplay?token=keep&resetReady=1&room=th07mp-9999&run=8&player=2&players=3&signal=1&spectator=c12345678";
 const lobby = buildMultiplayerLobbyRelayUrl(contaminated, {
   product: "th06mp",
   roomCode: "1234",
@@ -22,11 +22,11 @@ const lobbyUrl = new URL(lobby.url);
 assert.equal(lobbyUrl.searchParams.get("token"), "keep", "deployment-owned query parameters must survive role normalization");
 assert.equal(lobbyUrl.searchParams.get("room"), "th06mp-1234");
 assert.equal(lobbyUrl.searchParams.get("lobby"), "c00000000000000");
-for (const key of ["run", "player", "players", "signal", "spectator"])
+for (const key of ["run", "player", "players", "signal", "spectator", "resetReady"])
   assert.equal(lobbyUrl.searchParams.has(key), false, `lobby URL must not inherit gameplay parameter ${key}`);
 
 const playerUrl = new URL(buildMultiplayerGameplayRelayUrl(
-  "wss://relay.example.test/netplay?token=keep&lobby=cold&spectator=cold&players=3&signal=1",
+  "wss://relay.example.test/netplay?token=keep&resetReady=1&lobby=cold&spectator=cold&players=3&signal=1",
   { product: "th07mp", roomCode: "4321", runId: 7.9, role: { player: 1 }, memberId: "private_member_1" },
 ));
 assert.equal(playerUrl.searchParams.get("token"), "keep");
@@ -34,7 +34,7 @@ assert.equal(playerUrl.searchParams.get("room"), "th07mp-4321");
 assert.equal(playerUrl.searchParams.get("run"), "7");
 assert.equal(playerUrl.searchParams.get("player"), "1");
 assert.equal(playerUrl.searchParams.get("member"), "private_member_1", "game transport must carry its private membership");
-for (const key of ["lobby", "spectator", "players", "signal"])
+for (const key of ["lobby", "spectator", "players", "signal", "resetReady"])
   assert.equal(playerUrl.searchParams.has(key), false, `player gameplay URL must not inherit parameter ${key}`);
 
 const spectatorUrl = new URL(buildMultiplayerGameplayRelayUrl(

@@ -684,7 +684,6 @@ export function createLobbyDirectory(options: LobbyDirectoryOptions) {
           ...(product === 'th09mp' && unrated ? {unrated: true} : {}),
         },
         seat: 0,
-        ready: false,
         spectatorRequested: false,
         roomSettingsOpen: false,
       });
