@@ -1,4 +1,5 @@
 import {legacyPreload} from '../fixtures/legacy-preload.mjs';
+import {RESOURCE_SCHEMA, gameplayIdentityFromEntries} from '../../../common/formats/th075-content.mjs';
 import {authoredSourcesPlugin} from './authored-sources.mjs';
 /** Production BrowserLauncher and BrowserSession with synthetic DOM, routing,
  * Runtime messages, network and storage edges.
@@ -80,6 +81,7 @@ before(async () => {
     export {validateReleaseCatalog} from './src/contracts/release-catalog.mts';
     export {putPackageObject, readCurrentPackageGeneration, verifyPackageObject} from './package/package-store.mjs';
     export {parsePackageZip} from './package/package-zip.mjs';
+    export {th075ResourcePackage} from './package/th075-resources.mjs';
     export {installParsedPackageZip} from './package/package-installer.mjs';
     export {resolveRoomInvite} from './src/launcher/route-state.mts';
     export {translate} from './app/i18n';
@@ -227,9 +229,14 @@ function createNativeEndpoint(frame) {
       if (owner.autoReady) queueMicrotask(async () => {
         if (parsed.searchParams.get('managedData') === '1') {
           const managed = parsed.searchParams.get('managedPackage') === '1';
-          const data = await env.window.__eaglerPrepareManagedRuntimeDataV1({game: native.envelope.game, generation: parsed.searchParams.get('gameGeneration'), epoch: native.envelope.epoch,
-            ...(managed ? {packageVersion: 'th128-dat-ogg/1'} : {})});
-          owner.dataReads.push([...new Uint8Array(data.buffer)]);
+          const data = await env.window.__eaglerPrepareManagedRuntimeDataV1({game, generation: parsed.searchParams.get('gameGeneration'), epoch: native.envelope.epoch,
+            ...(managed ? {packageVersion: 'th128-dat-ogg/1'} : {}),
+            ...(game === 'th075' ? {preferBlob: true, th075Resources: 1} : {})});
+          if (game === 'th075') {
+            const catalog = await data.th075Resources.read('/music/catalog.bin');
+            assert.deepEqual([...catalog], [...th075Catalog]);
+          }
+          owner.dataReads.push([...new Uint8Array(data.buffer ?? await data.blob.arrayBuffer())]);
           if (managed) owner.th128MusicRead = [...new Uint8Array((await data.managedPackage.readFile('music-00')).buffer)];
         }
         native.emit('ready');
@@ -286,6 +293,7 @@ function siteManifest(mode = 'hosted') {
 }
 async function mountBrowser({initial = '/?game=th06&keep=a%20b', autoReady = true, nativeRoomPreview = false, strictMode = false, blockStorage = false, resourceMode = 'hosted', touchDevice = false, mobileDevice = false,
   hydrate = false, host = siteManifest(resourceMode), holdHost = false, holdFirstUse = false, seedStorage = () => {}, seedPackages = [], socketBoundary = false, directoryTransport = false, actualHistory = false, fetchBoundary = () => null, extra = null} = {}) {
+  const th075Zip = seedPackages.includes('th075') ? await th075RoomPackage(host) : null;
   api.validateSiteManifest(host); api.validateReleaseCatalog({schema: 'eagler-touhou/release-catalog/1', games: {}});
   Object.defineProperty(env.window.navigator, 'maxTouchPoints', {configurable:true,value:touchDevice ? 2 : 0});
   Object.defineProperty(env.window.navigator, 'userAgentData', {configurable:true,value:{mobile:mobileDevice}});
@@ -302,7 +310,7 @@ async function mountBrowser({initial = '/?game=th06&keep=a%20b', autoReady = tru
   Object.defineProperty(env.window, 'sessionStorage', {configurable: true, value: sessionStorage}); expose('sessionStorage', sessionStorage);
   const idb = new IDBFactory(); expose('IDBKeyRange', IDBKeyRange); Object.defineProperty(env.window, 'IDBKeyRange', {configurable: true, value: IDBKeyRange}); Object.defineProperty(env.window, 'indexedDB', {configurable: true, value: idb}); expose('indexedDB', idb);
   for (const game of seedPackages) {
-    const file = game === 'th128' ? th128MusicPackage(host) : importPackageFile(game);
+    const file = game === 'th075' ? th075Zip : game === 'th128' ? th128MusicPackage(host) : importPackageFile(game);
     await api.installParsedPackageZip(await api.parsePackageZip(file));
   }
   installSocketBoundary(socketBoundary, directoryTransport);
@@ -782,6 +790,22 @@ test('actual BrowserLauncher: Back waits for native sync; repeated Back does not
   await until(() => !playerOpen() && currentUrl() === previous, 'successful native sync returns to its options');
 });
 
+const th075Catalog = new Uint8Array(16).fill(1);
+async function th075RoomPackage(host) {
+  const {descriptor, payloads} = await api.th075ResourcePackage({
+    schema: RESOURCE_SCHEMA, gameplayIdentity: await gameplayIdentityFromEntries([]),
+    files: [{path: '/music/catalog.bin', bytes: th075Catalog.length, sha256: createHash('sha256').update(th075Catalog).digest('hex')}],
+  });
+  const index = descriptor.files['game-data'];
+  Object.assign(host.games.th075.gameData, {
+    layout: descriptor.runtimeRequirement.dataLayout, bytes: index.bytes, sha256: index.sha256, version: 'sha256-' + index.sha256,
+  });
+  const [catalog] = descriptor.components.resources.files;
+  return packageWithFonts(descriptor, {
+    [index.source]: new Uint8Array(await payloads.get('game-data').arrayBuffer()),
+    [descriptor.files[catalog].source]: th075Catalog,
+  });
+}
 function th128MusicPackage(host) {
   const body = Uint8Array.of(1, 2, 3), sha256 = createHash('sha256').update(body).digest('hex');
   const files = {}, archive = {};
@@ -803,7 +827,7 @@ function th128MusicPackage(host) {
 function mountedRoomFixture(game) {
   const relay = 'wss://relay.invalid/socket';
   if (game !== 'th128') {
-    const host = developmentAcquisitionHost([game]);
+    const host = subsetHost([game]);
     host.shared.netplayRelay = relay;
     host.shared.testBuild = PRODUCT_GAMES[game].testOnly === true;
     return {host};
@@ -1344,7 +1368,6 @@ function developmentAcquisitionHost(ids) {
   const host = subsetHost(ids); host.profile = 'web-development';
   for (const game of ids) {
     const product = api.PRODUCT_GAMES[game];
-    host.games[game].gameData.path = product.package.dataTarget.slice(1);
     if (!('multiplayerRuntime' in product)) delete host.games[game].multiplayerRuntime;
     if (product.dataProvider === 'retail-memory') host.games[game].gameData.source = `fixture-${game}.data`;
   }
@@ -1583,17 +1606,28 @@ function fixtureDataLayout(game) {
 }
 
 function importPackageFile(game = 'th06', {gameVersion, dataLayout = fixtureDataLayout(game)} = {}) {
-  const dataTarget=api.PRODUCT_GAMES[game].package.dataTarget,dataSource=dataTarget.slice(1);
-  // Identical fixture bytes would collapse DATA and both fonts into one cached object.
-  const payloads = {[dataSource]: new Uint8Array([1, 2, 3]), 'msgothic.ttc': strToU8('ttcf'), 'unifont.otf': strToU8('OTTO')};
-  const files = Object.fromEntries([['game-data', dataSource, dataTarget], ['font', 'msgothic.ttc', '/msgothic.ttc'], ['unicode', 'unifont.otf', '/unifont.otf']]
-    .map(([id, source, target]) => [id, {source, target, revision: `${id}-r1`, bytes: payloads[source].length,
-      sha256: createHash('sha256').update(payloads[source]).digest('hex')}]));
-  const descriptor = {schema: 'eagler-touhou/package/1', game, gameVersion, revision: 'synthetic-import-r1',
+  const target = PRODUCT_GAMES[game].package.dataTarget, source = target.slice(1);
+  const bytes = new Uint8Array([1, 2, 3]);
+  return packageWithFonts({
+    schema: 'eagler-touhou/package/1', game, gameVersion, revision: 'synthetic-import-r1',
     runtimeRequirement: {protocol: 'eagler-touhou/1', target: game, dataFile: 'game-data', dataLayout},
-    files, base: {files: ['game-data', 'font', 'unicode']}, components: {}};
+    files: {'game-data': {source, target, revision: 'game-data-r1', bytes: bytes.length,
+      sha256: createHash('sha256').update(bytes).digest('hex')}},
+    base: {files: ['game-data']}, components: {},
+  }, {[source]: bytes});
+}
+
+function packageWithFonts(descriptor, payloads) {
+  // Distinct payloads keep DATA and both fonts separate in the content-addressed store.
+  for (const [id, source, magic] of [['font', 'msgothic.ttc', 'ttcf'], ['unicode', 'unifont.otf', 'OTTO']]) {
+    const bytes = strToU8(magic);
+    payloads[source] = bytes;
+    descriptor.files[id] = {source, target: '/' + source, revision: id + '-r1', bytes: bytes.length,
+      sha256: createHash('sha256').update(bytes).digest('hex')};
+    descriptor.base.files.push(id);
+  }
   const archive = zipSync({'package.json': strToU8(JSON.stringify(descriptor)), ...payloads}, {level: 0});
-  return new NativeFile([archive], `${game}.zip`, {type: 'application/zip'});
+  return new NativeFile([archive], `${descriptor.game}.zip`, {type: 'application/zip'});
 }
 
 test('th04 importing the same DATA again preserves installed fonts and rejects changed bytes', async () => {
@@ -1853,7 +1887,7 @@ function subsetHost(ids, {multiplayer = true} = {}) {
   const value = siteManifest(), template = value.games.th06;
   value.games = Object.fromEntries(ids.map(id => [id, {...structuredClone(template), runtime: `runtime/${id}/${id}.html`,
     multiplayerRuntime: multiplayer ? `runtime/${id}mp/${id}.html` : undefined,
-    gameData: {...template.gameData, path: `${id}.data`, layout: fixtureDataLayout(id)}}]));
+    gameData: {...template.gameData, path: PRODUCT_GAMES[id].package.dataTarget.slice(1), layout: fixtureDataLayout(id)}}]));
   return value;
 }
 async function acceptHeldHost(f) {
