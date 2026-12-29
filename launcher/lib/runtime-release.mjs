@@ -46,6 +46,12 @@ export async function verifyRuntimeProgram(root, game, variant, files) {
         files[wasm].sha256 !== manifest.execution?.sha256 || files[loader].sha256 !== manifest.execution?.loaderSha256) {
       throw Error(context + 'Wrong runtime manifest or executable identity');
     }
+    // Older TH10 shells use this override for the handshake. Native peers
+    // always derive the same words from the WebAssembly digest.
+    if (game === 'th10' && multiplayer && manifest.buildIdentity &&
+        (typeof manifest.buildIdentity !== 'string' || manifest.buildIdentity.toLowerCase() !== files[wasm].sha256)) {
+      throw Error(context + 'Multiplayer build identity does not match its execution');
+    }
   }
   // TH09 lets the Emscripten loader resolve the Wasm. The other SDL shells
   // fetch it themselves and hand its bytes to the imported factory.

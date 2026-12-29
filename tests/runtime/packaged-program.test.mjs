@@ -98,6 +98,12 @@ for (const game of ['th08', 'th10']) {
       await verify();
       write('manifest.json', JSON.stringify({...manifest, product: variant === 'normal' ? game + 'mp' : game}));
       await assert.rejects(verify, /Wrong runtime manifest/);
+      if (game === 'th10' && variant === 'multiplayer') {
+        write('manifest.json', JSON.stringify({...manifest, buildIdentity: '0'.repeat(64)}));
+        await assert.rejects(verify, /build identity/);
+        write('manifest.json', JSON.stringify({...manifest, buildIdentity: manifest.execution.sha256.toUpperCase()}));
+        await verify();
+      }
       write('manifest.json', metadata);
       const loader = game + '.mjs', module = game + '.wasm';
       const original = readFileSync(resolve(directory, loader));
