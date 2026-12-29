@@ -426,27 +426,48 @@ class RoomController extends ChangeNotifier {
         final previous = snapshot;
         // A redirect changes the target, but only a snapshot admits the
         // invitation. A later deliberate product change may return here.
-        final firstAdmission = snapshot == null;
+        final firstAdmission = previous == null;
         if (first) {
           _visitedProducts
             ..clear()
             ..add(game.multiplayerProduct);
         }
         final wasRestricted = restrictsMovement;
-        var watchReady = _phase.watchReady;
-        if (raw['type'] == 'spectator-start') watchReady = true;
+        final nextRole = RoomRole.of(updated, _clientId);
+        final sameSeat = nextRole is RoomSeated && nextRole.seat == previousSeat;
+        final sameObserver = nextRole is RoomSpectating && wasWatching;
+        final sameRun = previous?.serial == updated.serial;
+        // A spectator only owns the stream until leaving it. A new seat
+        // or a new run must never inherit the previous launch parameters.
+        var watchReady = sameRun && sameObserver && _phase.watchReady;
+        if (!sameRun || (!sameSeat && !sameObserver)) _gameStart = null;
         if (raw['type'] == 'spectator-waiting' || updated.waiting) {
           watchReady = false;
           _gameStart = null;
           _startRequested = false;
-        } else if (const ['start', 'spectator-start'].contains(raw['type']) &&
-            raw['serial'] == updated.serial &&
-            updated.serial > 0) {
-          _gameStart = raw['room'] as Map<String, dynamic>;
+        } else {
+          // Relay broadcasts start once. On reconnect, only the player
+          // retained in that exact seat can recover it from a starting state.
+          final missedStart = first &&
+              sameSeat &&
+              raw['type'] == 'state' &&
+              previous != null &&
+              previous.waiting &&
+              updated.serial > previous.serial &&
+              updated.phase == 'starting';
+          final playerStart = raw['type'] == 'start' && nextRole is RoomSeated;
+          final spectatorStart =
+              raw['type'] == 'spectator-start' && nextRole is RoomSpectating;
+          final announced = (playerStart || spectatorStart) &&
+              raw['serial'] == updated.serial;
+          if (updated.serial > 0 && (missedStart || announced)) {
+            _gameStart = raw['room'] as Map<String, dynamic>;
+            watchReady = spectatorStart;
+          }
         }
         _phase = RoomLive(
           snapshot: updated,
-          role: RoomRole.of(updated, _clientId),
+          role: nextRole,
           watchReady: watchReady,
           notice: _phase.notice,
           serverDetail: _phase.serverDetail,
@@ -457,7 +478,7 @@ class RoomController extends ChangeNotifier {
         if (first ||
             previousSeat != localSeat ||
             wasWatching != watching ||
-            previous?.serial != updated.serial ||
+            !sameRun ||
             previous?.waiting != updated.waiting ||
             (pendingSeat != null && !_seatAvailable(pendingSeat))) {
           _seatRevision++;

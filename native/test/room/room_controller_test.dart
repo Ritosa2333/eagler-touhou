@@ -463,6 +463,95 @@ void main() {
     expect(channel.of('take-seat').single['seat'], 1);
   });
 
+  test('a missed start resumes only a seated player on the matching build', () async {
+    final (:controller, :repository) = _make();
+    final first = await _open(controller, repository);
+    final generation = 'ca' * 32;
+    final room = _room(seats: ['fixture-host-id', _me]);
+    _state(first, {...room, 'startSerial': 1});
+    await _settle();
+    await first.drop();
+    controller.reconnect();
+    await _settle();
+    final channel = repository.channels.last;
+    final starting = {
+      ...room,
+      'phase': 'starting',
+      'startSerial': 2,
+      'runtimeGeneration': generation,
+      'inputDelay': 3,
+    };
+    _state(channel, starting);
+    await _settle();
+    expect(controller.nativeGameStart('bb' * 32), isNull);
+    final start = controller.nativeGameStart(generation)!;
+    expect(start['seat'], 1);
+    expect(start['run'], 2);
+    expect((start['room'] as Map)['inputDelay'], 3);
+    controller.gameReturned(2);
+    _state(channel, starting);
+    await _settle();
+    expect(controller.nativeGameStart(generation), isNull);
+  });
+
+  for (final (scenario, phase, seats) in [
+    ('changed seat', 'starting', [_me, 'fixture-host-id']),
+    ('already running', 'running', ['fixture-host-id', _me]),
+  ]) {
+    test('a reconnect snapshot cannot launch a game if $scenario', () async {
+      final (:controller, :repository) = _make();
+      final first = await _open(controller, repository);
+      _state(first, _room(seats: ['fixture-host-id', _me]));
+      await _settle();
+      await first.drop();
+      controller.reconnect();
+      await _settle();
+      _state(repository.channels.last, {
+        ..._room(seats: seats, phase: phase),
+        'startSerial': 1,
+        'runtimeGeneration': 'ab' * 32,
+      });
+      await _settle();
+      expect(controller.connected, isTrue);
+      expect(controller.nativeGameStart('ab' * 32), isNull);
+    });
+  }
+
+  test('a spectator needs a new admission after leaving mid-run', () async {
+    final (:controller, :repository) = _make();
+    final channel = await _open(controller, repository);
+    final generation = 'ab' * 32;
+    final playing = {
+      ..._room(seats: ['fixture-host-id', 'fixture-peer-id'], phase: 'running'),
+      'startSerial': 1,
+      'runtimeGeneration': generation,
+    };
+    final watching = {
+      ...playing,
+      'spectators': [_participant(_me)],
+    };
+    _state(channel, watching);
+    await _settle();
+    expect(controller.watchReady, isFalse);
+    channel.incoming.add({'type': 'spectator-start', 'serial': 2, 'room': watching});
+    await _settle();
+    expect(controller.watchReady, isFalse);
+    channel.incoming.add({'type': 'spectator-start', 'serial': 1, 'room': watching});
+    await _settle();
+    expect(controller.nativeGameStart(generation)?['spectator'], isTrue);
+    controller.stopSpectating();
+    _state(channel, playing);
+    await _settle();
+    controller.spectate();
+    _state(channel, watching);
+    await _settle();
+    expect(controller.watchReady, isFalse);
+    expect(controller.nativeGameStart(generation), isNull);
+    channel.incoming.add({'type': 'spectator-start', 'serial': 1, 'room': watching});
+    await _settle();
+    expect(controller.nativeGameStart(generation)?['spectator'], isTrue);
+  });
+
   test('a late game exit cannot rejoin a room that has expired', () async {
     final (:controller, :repository) = _make();
     final channel = await _open(controller, repository);
@@ -547,15 +636,18 @@ void main() {
     expect(channel.of('spectate'), hasLength(1));
     expect(controller.watchReady, isFalse);
 
-    _state(
-      channel,
-      _room(
-        seats: ['fixture-host-id', 'fixture-peer-id'],
-        spectators: [_me],
-        phase: 'running',
-      ),
-      'spectator-start',
-    );
+    channel.incoming.add({
+      'type': 'spectator-start',
+      'serial': 1,
+      'room': {
+        ..._room(
+          seats: ['fixture-host-id', 'fixture-peer-id'],
+          spectators: [_me],
+          phase: 'running',
+        ),
+        'startSerial': 1,
+      },
+    });
     await _settle();
     final live = controller.phase as RoomLive;
     expect(live.role, isA<RoomSpectating>());

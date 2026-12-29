@@ -121,6 +121,42 @@ class _RoomConnection implements RoomRepository, RoomChannel {
   Future<void> close({bool leave = false}) async {}
 }
 
+// Lose a single start notification, then let the real Relay handle the
+// reconnect. It sends the current snapshot and does not replay start.
+class _DropStart extends SocketRoomRepository {
+  bool dropped = false;
+
+  @override
+  Future<RoomChannel> connect(Uri address, {required String origin}) async {
+    final live = await super.connect(address, origin: origin);
+    if (dropped) return live;
+    return _FilteredChannel(live, live.frames.where((frame) {
+      if (frame['type'] != 'start' || frame['serial'] != 2) return true;
+      dropped = true;
+      unawaited(live.close());
+      return false;
+    }));
+  }
+}
+
+class _FilteredChannel implements RoomChannel {
+  _FilteredChannel(this.live, this.frames);
+
+  final RoomChannel live;
+  @override
+  final Stream<Map<String, dynamic>> frames;
+  @override
+  int? get closeCode => live.closeCode;
+  @override
+  String? get closeReason => live.closeReason;
+  @override
+  bool get isOpen => live.isOpen;
+  @override
+  void send(Map<String, Object> frame) => live.send(frame);
+  @override
+  Future<void> close({bool leave = false}) => live.close(leave: leave);
+}
+
 /// Exercise both launcher sockets against Relay. A local WebSocket stands in
 /// for the game process on the same handoff channel as RoomHost.
 Future<void> _playTwoRuns(
@@ -664,10 +700,12 @@ void main() {
         RoomSession connect(
           RoomRequest request, {
           bool host = false,
+          RoomRepository? repository,
           RoomInputLoader? readInput,
         }) {
           final spoken = <String>[];
           final client = RoomSession(
+            repository: repository,
             relay: host
                 ? access
                 : (
@@ -928,13 +966,14 @@ void main() {
             '$title 作品规则写入并回读',
           );
           if (title == 'th09') {
-            final opponent = connect(RoomRequest(
-              game: game,
-              code: session.code,
-              autoSeat: true,
-            ));
+            final interrupted = _DropStart();
+            final opponent = connect(
+              RoomRequest(game: game, code: session.code, autoSeat: true),
+              repository: interrupted,
+            );
             await _until(opponent, () => opponent.localSeat == 1, 'th09 客人入座');
             await _playTwoRuns(session, opponent, origin.origin);
+            expect(interrupted.dropped, isTrue);
             await opponent.leave();
           }
           await session.leave();

@@ -137,6 +137,7 @@ extension RoomCommands on RoomController {
         start == null ||
         state == null ||
         state.waiting ||
+        (!spectator && _returnedSerial == state.serial) ||
         start['startSerial'] != state.serial ||
         start['runtimeGeneration'] != generation ||
         (!spectator && seat == null)) {
