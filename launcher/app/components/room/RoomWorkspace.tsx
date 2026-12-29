@@ -156,9 +156,10 @@ export function RoomWorkspace(props: RoomViewProps) {
       </RoomPanel>
       </>}
     </section>,props.workspaceHost)}
-    {product && context.temporarySave && createPortal(
-      <p className="room-temporary-save" role="status" title={t('room.temporarySave')}>
-        {t(context.launched ? 'room.temporarySaveLabel' : 'room.temporarySave')}
+    {product && context.saveNotice && createPortal(
+      <p className={context.saveNotice === 'temporarySave' ? 'room-temporary-save' : 'room-legacy-save-risk'}
+        role="status" title={t(`room.${context.saveNotice}`)}>
+        {t(`room.${context.saveNotice}${context.launched ? 'Label' : ''}`)}
       </p>, props.workspaceStage)}
     {product && createPortal(roster,props.workspaceStage)}
     {playbackHost && createPortal(<RoomPlaybackPanel workspace={props.workspaceHost}>{props.playbackControls}</RoomPlaybackPanel>, playbackHost)}

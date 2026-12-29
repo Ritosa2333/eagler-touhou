@@ -21,11 +21,12 @@ export interface RoomNetworkPresentation {
   loss: ReturnType<typeof createRoomNetwork>['loss'];
   lossReady: ReturnType<typeof createRoomNetwork>['lossReady'];
 }
+export type RoomSaveNotice = 'temporarySave' | 'legacySaveRisk';
 export interface RoomViewContext {
   transfer?: import('../../models/transfer').TransferSnapshot;
   launched: boolean;
   previewReady?: boolean;
-  temporarySave?: boolean;
+  saveNotice?: RoomSaveNotice;
   th09NetworkOverlayOpen: boolean;
   launchStage: 'path' | 'preparing' | null;
   checking?: boolean;

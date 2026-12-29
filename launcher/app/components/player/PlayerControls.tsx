@@ -422,7 +422,8 @@ function PlayerUtilities({
   const spectating = session.getPlayerMode() === 'spectator';
   const inRoom = navigation.roomCode !== null;
   const fullscreen = session.isPlayerFullscreen();
-  const temporarySave = inRoom && state.roomTemporarySave ? t('room.temporarySave') : undefined;
+  const saveNotice = inRoom ? state.roomSaveNotice : undefined;
+  const saveMessage = saveNotice && t(`room.${saveNotice}`);
   const fullscreenTitle = t(fullscreen ? 'player.exitFullscreenTitle' : 'player.enterFullscreenTitle');
   const multiplayer = multiplayerConfigForProduct(settings.context.productId);
   const canReturnToRoom = state.runtime?.runtimeVariant === 'multiplayer' &&
@@ -481,14 +482,15 @@ function PlayerUtilities({
             type="button"
             data-fullscreen={fullscreen}
             aria-label={t(fullscreen ? 'player.exitFullscreen' : 'player.enterFullscreen')}
-            title={temporarySave ? `${fullscreenTitle} · ${temporarySave}` : fullscreenTitle}
-            aria-description={temporarySave}
+            title={saveMessage ? `${fullscreenTitle} · ${saveMessage}` : fullscreenTitle}
+            aria-description={saveMessage}
             onClick={() => {
               void session.togglePlayerFullscreen();
             }}
           >
             <FullscreenIcons />
-            {temporarySave && <span className="temporary-save-badge" aria-hidden="true">{t('room.temporarySaveBadge')}</span>}
+            {saveNotice && <span className={saveNotice === 'temporarySave' ? 'temporary-save-badge' : 'legacy-save-risk-badge'}
+              aria-hidden="true">{t(`room.${saveNotice}Badge`)}</span>}
           </UiButton>
         )}
         {!roomWorkspace && !spectating && (
@@ -536,7 +538,7 @@ function PlayerUtilities({
           <small id="gameZoomScale">100%</small>
         </UiButton>}
         {!roomWorkspace && state.runtime?.ready && !state.runtime.nativeTouch && (
-          <GameSettingsPopover model={session.settings} notice={temporarySave}
+          <GameSettingsPopover model={session.settings} notice={saveMessage}
             exit={state.runtime.launched && !state.replayViewer && !spectating
               ? {label: t(inRoom ? canReturnToRoom ? 'netplay.return' : 'player.leaveRoom' : 'player.exitGame'),
                 onSelect: inRoom && !canReturnToRoom ? session.requestRoomLeave : navigation.closeSurface}
