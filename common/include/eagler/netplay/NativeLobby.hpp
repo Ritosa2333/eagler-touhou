@@ -34,6 +34,8 @@ public:
         std::shared_ptr<Extension> extension;
         // The launcher owns discovery while the game holds a single room.
         bool openDirectory = true;
+        // Scope only the handoff URL. Discovery and later manual joins are independent.
+        std::string adoptedInstance;
     };
 
     enum class RoomOwner { Lobby, Game };
