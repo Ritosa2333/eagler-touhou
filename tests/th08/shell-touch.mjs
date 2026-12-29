@@ -3,25 +3,28 @@ import test from 'node:test';
 import {checkKeyboardOwnership, controls, count, direct, events, gate, inputDuringWait, settle, shellPaths} from '../runtime/live-input.mjs';
 import assert from 'node:assert/strict';
 import {readFileSync} from 'node:fs';
+import {createRequire} from 'node:module';
 import {resolve} from 'node:path';
 import {SourceTextModule,SyntheticModule,createContext} from 'node:vm';
 
 // Execute the complete shell ESM, including its actual message listener and
 // async command queue. Only native/platform dependencies are mocked. Override
 // TH08_SHELL_UNDER_TEST to run the queue regression against a frozen old shell.
+const {IDBFactory}=createRequire(new URL('../../launcher/package.json',import.meta.url))('fake-indexeddb');
 const {runtime, commonRoot, sourcePath, program} = shellPaths('th08');
 async function until(predicate,label){
   for(let i=0;i<40;++i){if(predicate())return;await settle();}
   assert.fail('Did not reach '+label);
 }
 
-async function harness({multiplayer=true,holdInitialization=false}={}){
+async function harness({multiplayer=true,holdInitialization=false,temporaryFlags=[],indexedDB=new IDBFactory()}={}){
   const acknowledgments=[],notifications=[],calls=[],errors=[];
   const canvas=events({focus(){},getBoundingClientRect:()=>({left:80,top:0,width:640,height:480})});
   const nodes={canvas,'#screen':canvas,'#error':{textContent:''},'#loading':{textContent:''}};
   const document=events({hidden:false,documentElement:{style:{}},body:events({style:{}}),
     querySelector:selector=>nodes[selector]??null});
   const location=new URL('http://localhost/runtime/th08.html?runtimeEpoch=23&managedData=1&gameGeneration=g1&runtimeVariant='+(multiplayer?'multiplayer':'normal'));
+  for(const flag of temporaryFlags)location.searchParams.append('temporarySave',flag);
   const window=events({}),frame={isConnected:true,contentDocument:document,contentWindow:window};
   window.frameElement=frame;
   const parent={location,document:{querySelector:()=>null},postMessage(message){
@@ -52,7 +55,7 @@ async function harness({multiplayer=true,holdInitialization=false}={}){
     sdl_prepare_loading:()=>1,sdl_draw_loading:()=>1,sdl_prepare_total:()=>0,sdl_prepare_next:()=>0,
     sdl_game_initialize(){++native.initializations;return 1;},
     sdl_loop_pause:value=>calls.push(['pause',value]),sdl_loop_start:()=>calls.push(['start']),sdl_loop_stop:()=>calls.push(['stop']),
-    sdl_music_enabled(){},sdl_music_source(){},sdl_ogg_decode_mode(){},save(){},
+    sdl_music_enabled(){},sdl_music_source(){},sdl_ogg_decode_mode(){},save(){calls.push(['save']);},
     sdl_room_preview:()=>1,sdl_room_preview_ready:()=>1,
     sdl_room_return(){calls.push(['return']);return 1;},
     sdl_game_status:()=>64,sdl_stats:()=>128,sdl_audio_stats:()=>192,
@@ -61,10 +64,10 @@ async function harness({multiplayer=true,holdInitialization=false}={}){
     multiplayer_local_player_visibility(){},
   };
   const files=new Map([['/msgothic.ttc',new Uint8Array(1)]]);
-  const FS={mkdirTree(){},mount(){},symlink(){},unlink:path=>files.delete(path),stat:()=>({mode:1,size:1}),
+  const FS={mkdirTree(){},mount(_idbfs,_options,path){calls.push(['mount',path]);},analyzePath:()=>({exists:true}),symlink(){},unlink:path=>files.delete(path),stat:()=>({mode:1,size:1}),
     isFile:()=>true,readdir:()=>[],writeFile:(path,bytes)=>files.set(path,bytes),readFile:path=>files.get(path)||new Uint8Array(4),
     syncfs(_populate,callback){calls.push(['sync']);const wait=syncBlock?.promise??Promise.resolve();wait.then(()=>callback(null));}};
-  const Module={FS,IDBFS:{},SDL3:{audioContext:{state:'running',async resume(){
+  const Module={FS,IDBFS:{DB_STORE_NAME:'FILE_DATA'},SDL3:{audioContext:{state:'running',async resume(){
     calls.push(['audio-resume']);if(audioBlock)await audioBlock.promise;this.state='running';
   }}}};
   const fetch=async input=>{
@@ -76,7 +79,7 @@ async function harness({multiplayer=true,holdInitialization=false}={}){
   };
   const context=createContext({window,parent,document,location,innerWidth:800,innerHeight:480,
     navigator:{},URL,URLSearchParams,TextEncoder,TextDecoder,Uint8Array,Uint32Array,Int32Array,ArrayBuffer,
-    performance:{now:()=>3000,mark(){}},indexedDB:{},fetch,
+    performance:{now:()=>3000,mark(){}},indexedDB,fetch,
     console:{log(){},warn(){},debug(){},error:value=>errors.push(String(value))},
     setInterval:(fn,ms)=>setInterval(fn,ms).unref(),clearInterval,
     queueMicrotask,requestAnimationFrame:callback=>queueMicrotask(()=>callback(3000)),
@@ -90,8 +93,6 @@ async function harness({multiplayer=true,holdInitialization=false}={}){
     ['./'+program.loader]:{default:async options=>{await initialization.promise;await options.instantiateWasm({},()=>{});return Module;}},
     './practice.mjs':{createPractice:()=>({configure(){},clear(){},close(){},tick(){},key:()=>false,mouse(){}})},
     './motion-replay.mjs':{exportReplayName:path=>path,importReplayName:path=>path},
-    './save-storage.mjs':{initializeSaveStorage:async({beforeMount,sync})=>{beforeMount();await sync(true);return {
-      namespace:'/saves',root:()=>'/saves',relativeSave:path=>path};},migrateLegacySaves:async()=>{}},
     './multiplayer-host.mjs':{multiplayerRuntimeIdentity,validateMultiplayerOptions:options=>options.netplayMode==='lan'?
       {seed:1234,adonisMode:0,spectator:!!options.netplaySpectator}:null,
       configureMultiplayer:async()=>{},updateNetworkDiagnostics:(core,app)=>updateNetworkDiagnostics(core,app,window),networkError:()=>''},
@@ -103,9 +104,9 @@ async function harness({multiplayer=true,holdInitialization=false}={}){
   const dependency=async name=>{
     if(modules.has(name))return modules.get(name);
     let module;
-    if(name==='./runtime-inbox.mjs')
-      module=new SourceTextModule(readFileSync(resolve(commonRoot,'browser/runtime-inbox.mjs'),'utf8'),{context,identifier:name});
-    else if(name==='./directory-keyboard.mjs'||name==='./eagler-host.mjs')
+    if(name==='./runtime-inbox.mjs'||name==='./save-sync.mjs')
+      module=new SourceTextModule(readFileSync(resolve(commonRoot,'browser',name),'utf8'),{context,identifier:name});
+    else if(name==='./directory-keyboard.mjs'||name==='./eagler-host.mjs'||name==='./save-storage.mjs')
       module=new SourceTextModule(readFileSync(resolve(runtime,name),'utf8'),{context,identifier:name});
     else{
       const values=mocks[name];assert(values,'Unexpected shell dependency '+name);
@@ -310,4 +311,91 @@ test('only an explicit departure from the active TH08 launch notifies its peer',
   assert.equal(previews,2);
   assert.equal(h.notifications.at(-1).event,'room-menu');
   assert.deepEqual(leaves().slice(-2),[['depart',4],['return']]);
+});
+
+test('a temporary TH08 room reads the current score and never mounts a writer',async t=>{
+  const indexedDB=new IDBFactory(),root='/savesth08-multiplayer';
+  const db=await new Promise((resolve,reject)=>{
+    const request=indexedDB.open(root,21);
+    request.onupgradeneeded=()=>request.result.createObjectStore('FILE_DATA')
+      .put({mode:0o100644,contents:Uint8Array.of(8)},root+'/score.dat');
+    request.onsuccess=()=>resolve(request.result);
+    request.onerror=()=>reject(request.error);
+  });
+  t.after(()=>db.close());
+  const h=await harness({temporaryFlags:['1'],indexedDB});
+  await h.ready();
+  const ready=h.notifications.find(row=>row.event==='ready');
+  assert.equal(ready.temporarySave,true);
+  assert.equal(ready.temporarySaveVersion,1);
+  const read=async()=> (await h.request({command:'read',path:'score.dat'})).bytes;
+  assert.deepEqual(await read(),[8]);
+  for(const command of ['write','remove']){
+    const id=h.send({command,path:'score.dat',bytes:[1,2]});
+    await until(()=>h.ack(id),command);
+    assert.equal(h.ack(id).ok,false);
+    assert.match(h.ack(id).error,/临时存档/);
+  }
+  await h.request({command:'configure',music:'none',options:{}});
+  await h.request({command:'prepare-room'});
+  for(const launchSerial of [1,2]){
+    await h.request({command:'configure',music:'none',options:{netplayMode:'lan'}});
+    await h.request({command:'launch',launchSerial});
+    h.Module.FS.writeFile(root+'/score.dat',Uint8Array.of(launchSerial));
+    h.Module.runtimeFileChanged();
+    h.document.hidden=true;
+    h.document.dispatchEvent({type:'visibilitychange'});
+    const reply=await h.request({command:'sync'});
+    assert.equal(reply.temporarySave,true);
+    assert.equal(reply.temporarySaveVersion,1);
+    h.document.hidden=false;
+    h.document.dispatchEvent({type:'visibilitychange'});
+    await h.window.__th08Runtime.stop();
+    assert.deepEqual(await read(),[launchSerial]);
+  }
+  await h.start();
+  h.window.dispatchEvent({type:'pagehide'});
+  await settle();
+  assert.equal(count(h,'mount'),0);
+  assert.equal(count(h,'sync'),0);
+  assert.equal(count(h,'save'),4);
+  assert.deepEqual(h.errors,[]);
+});
+
+test('the primary TH08 runtime retains its writable mount and original replies',async()=>{
+  for(const multiplayer of [false,true]){
+    const h=await harness({multiplayer});
+    await h.ready();
+    const ready=h.notifications.find(row=>row.event==='ready');
+    assert(!('temporarySave' in ready));
+    assert(!('temporarySaveVersion' in ready));
+    assert.equal(count(h,'mount'),1);
+    await h.request({command:'write',path:'score.dat',bytes:[9]});
+    assert.deepEqual((await h.request({command:'read',path:'score.dat'})).bytes,[9]);
+    await h.request({command:'remove',path:'score.dat'});
+    const reply=await h.request({command:'sync'});
+    assert(!('temporarySave' in reply));
+    assert.equal(count(h,'sync'),4);
+  }
+});
+
+test('ambiguous TH08 temporary flags cannot fall back to a writable mount',async()=>{
+  for(const [multiplayer,temporaryFlags] of [[false,['1']],[true,['0']],[true,['1','1']],[true,['']]]){
+    const h=await harness({multiplayer,temporaryFlags});
+    await until(()=>h.errors.length,'reject invalid temporary save');
+    assert.match(h.errors[0],/临时存档/);
+    assert(!h.notifications.some(row=>row.event==='ready'));
+    assert.equal(count(h,'mount'),0);
+  }
+});
+
+test('unreadable temporary data fails before a writable mount or game startup',async()=>{
+  const indexedDB={open(){throw Error('storage denied');}};
+  const h=await harness({temporaryFlags:['1'],indexedDB});
+  await until(()=>h.errors.length,'snapshot rejection');
+  assert.match(h.errors[0],/storage denied/);
+  assert(!h.notifications.some(row=>row.event==='ready'));
+  assert.equal(h.native.opens,0);
+  assert.equal(count(h,'mount'),0);
+  assert.equal(count(h,'sync'),0);
 });

@@ -8,6 +8,7 @@ import {bindOutsideTouches} from './eagler-host.mjs';
 import {exportReplayName,importReplayName} from './motion-replay.mjs';
 import {normalizeOptions,applyTouchOptions,touchControls,suspendRuntimeAudio,resumeRuntimeAudio,directTouch,ensureSharedFontAlias,installResources as installHostResources,observeMusicWrites,mountManagedData,isSupersededRuntimeError} from './eagler-host.mjs';
 import {initializeSaveStorage,migrateLegacySaves} from './save-storage.mjs';
+import {createSaveSync,loadTemporarySave} from './save-sync.mjs';
 import {multiplayerRuntimeIdentity,validateMultiplayerOptions,configureMultiplayer,updateNetworkDiagnostics,networkError} from './multiplayer-host.mjs';
 // BEGIN GENERATED SPECTATOR PLAYBACK
 // Generated from eagler-common/browser/spectator-playback.mjs.
@@ -235,6 +236,9 @@ function createNativeLocalReplay({core: getCore,module: getModule,physical,openR
 // END GENERATED LOCAL REPLAY
 const protocol='eagler-touhou/1',game='th08',query=new URLSearchParams(location.search),canvas=document.querySelector('canvas');
 const runtimeVariant=query.get('runtimeVariant')??'normal',multiplayerRuntime=runtimeVariant==='multiplayer';
+export const temporarySaveVersion=1;
+const temporarySave=query.has('temporarySave');
+const saveReceipt=temporarySave?{temporarySave,temporarySaveVersion}:{};
 const createAdonisCalibration=multiplayerRuntime?(await import('./adonis-calibration.mjs')).createAdonisCalibration:null;
 const epoch=Number(query.get('runtimeEpoch'));
 const runtimeDocument=document,hosted=parent!==window,ownerFrame=hosted?window.frameElement:null;
@@ -352,8 +356,7 @@ const u32=(ptr,count)=>new Uint32Array(core.memory.buffer,ptr,count);
 const cstring=(text,fn)=>{const bytes=new TextEncoder().encode(text+'\0'),p=core.allocate(bytes.length);try{new Uint8Array(core.memory.buffer,p,bytes.length).set(bytes);return fn(p);}finally{core.deallocate(p);}};
 let storage;
 const root=()=>storage.root(language);
-let storageSync=Promise.resolve();
-const sync=populate=>{const current=storageSync.then(()=>new Promise((resolve,reject)=>Module.FS.syncfs(populate,e=>e?reject(e):resolve())));storageSync=current.catch(()=>{});return current;};
+const sync=temporarySave?async()=>{}:createSaveSync(()=>Module);
 async function migrateSaves(){
  await migrateLegacySaves(storage,{indexedDB,filesystem:Module.FS,sync,importReplayName:(path,bytes)=>importReplayName(path,bytes,8)});
 }
@@ -515,6 +518,8 @@ async function reopenReplay(path,stage){
  replayReopening=false;
 }
 async function command(message){
+ if(temporarySave&&(message.command==='write'||message.command==='remove'))
+  throw Error('临时存档不能导入或删除文件。请在主页面管理存档。');
  if(multiplayerRuntime&&launched&&options.netplaySpectator&&!globalThis.__eaglerSpectatorMenu&&
     ['keyboard','thprac-mouse'].includes(message.command))return {};
  switch(message.command){
@@ -566,7 +571,7 @@ async function command(message){
   launched=false;launchSettled=false;return {presented:true};
  }
  case 'launch':if(!launched){launchSerial=Number(message.launchSerial)||0;await launch();}return {};
- case 'sync':await save();return {};
+ case 'sync':await save();return saveReceipt;
  case 'list':return {files:listLocalReplayFiles(Module.FS,root(),storage.relativeSave,path=>({path:multiplayerRuntime?path:exportReplayName(path,Module.FS.readFile(root()+'/'+path),8)}))};
  case 'read':{let path=storage.relativeSave(message.path);if(!multiplayerRuntime&&path.endsWith('.rpyx'))path=path.slice(0,-1);return {bytes:Array.from(Module.FS.readFile(root()+'/'+path))};}
  case 'write':{if(multiplayerRuntime&&launched&&!options.replayViewer)throw Error('Cannot import saves during a multiplayer run');if(!Array.isArray(message.bytes)||message.bytes.length>16*1024*1024||message.bytes.some(b=>!Number.isInteger(b)||b<0||b>255))throw Error('Invalid save bytes');const bytes=new Uint8Array(message.bytes),relative=storage.relativeSave(message.path);
@@ -595,6 +600,8 @@ for(const name of ['keydown','keyup'])window.addEventListener(name,event=>{
 },{capture:true});
 const initialized=(async()=>{
  if(!Number.isSafeInteger(epoch)||epoch<=0)throw Error('Invalid runtimeEpoch navigation binding');
+ if(temporarySave&&(!multiplayerRuntime||query.getAll('temporarySave').length!==1||query.get('temporarySave')!=='1'))
+  throw Error('无效的临时存档参数。');
  if(multiplayerRuntime){
   const manifest=await fetch('./manifest.json').then(response=>{if(!response.ok)throw Error('Missing TH08 Runtime manifest');return response.json();});
   const identity=multiplayerRuntimeIdentity(manifest,location.href);
@@ -607,6 +614,7 @@ const initialized=(async()=>{
   instantiateWasm(imports,ready){return WebAssembly.instantiateStreaming(fetch('./th08.wasm'),imports).then(({instance,module})=>{core=instance.exports;ready(instance,module);return core;});}
  });
  storage=await initializeSaveStorage({game,runtimeVariant,setCompiledVariant:value=>core.sdl_files_variant(value),filesystem:Module.FS,idbfs:Module.IDBFS,sync,
+  loadTemporary:temporarySave?args=>loadTemporarySave({...args,indexedDB}):null,
   beforeMount(){window.Module=Module;window.FS=Module.FS;observeMusicWrites(Module,core,game);}});
  practice=createPractice({core,getApp:()=>app,canvas,clearKeys:clearKeyboard,setMusic:value=>core.sdl_music_enabled(value),setPaused:value=>core.sdl_loop_pause(value||document.hidden?1:0)});
  Module.FS.mkdirTree(storage.namespace+'/replay');await migrateSaves();await mountData();cstring('#screen',core.sdl_canvas);
@@ -659,5 +667,10 @@ const initialized=(async()=>{
  window.__th08Runtime={core,Module,get app(){return app;},status,launch,stop,command,resourceTrace:{start:traceStart,read:traceRead,export:exportResourceTrace}};
  installResourceTrace();
  initializedReady=true;
- emit('ready',multiplayerRuntime?{roomPreview:true,roomReturn:typeof core.sdl_room_return==='function'}:{});
-})().catch(e=>{if(isSupersededRuntimeError(e)){console.debug('Runtime navigation superseded');return false;}error(e);throw e;});
+ emit('ready',multiplayerRuntime?{roomPreview:true,roomReturn:typeof core.sdl_room_return==='function',...saveReceipt}:{});
+})().catch(e=>{
+ if(isSupersededRuntimeError(e)){console.debug('Runtime navigation superseded');return false;}
+ error(e);
+ if(temporarySave)return false;
+ throw e;
+});

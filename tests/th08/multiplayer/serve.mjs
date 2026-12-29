@@ -34,9 +34,9 @@ files.set('/runtime/manifest.json',hostManifest);
 files.set('/runtime/resources.json',resolve(import.meta.dirname,'host-resources.json'));
 for(const file of ['th08.html','shell.mjs','startup-branding.mjs','directory-keyboard.mjs','eagler-host.mjs','save-storage.mjs','multiplayer-host.mjs','practice.mjs','practice-config.mjs','practice-sections.mjs','midi-worklet.mjs'])
  files.set('/runtime/'+file,resolve(root,'web/sdl-runtime',file));
-files.set('/runtime/runtime-inbox.mjs',resolve(process.env.EAGLER_COMMON_ROOT??resolve(root,'../../common'),'browser/runtime-inbox.mjs'));
+for(const file of ['runtime-inbox.mjs','save-sync.mjs','adonis-calibration.mjs'])
+ files.set('/runtime/'+file,resolve(process.env.EAGLER_COMMON_ROOT??resolve(root,'../../common'),'browser',file));
 files.set('/runtime/motion-replay.mjs',resolve(root,'portable/browser/motion-replay.mjs'));
-files.set('/runtime/adonis-calibration.mjs',resolve(process.env.EAGLER_COMMON_ROOT??resolve(root,'../../common'),'browser/adonis-calibration.mjs'));
 for(const name of ['multiplayer-host.mjs','adonis-calibration.mjs'])
  files.set('/'+name,files.get('/runtime/'+name));
 files.set('/fonts/msgothic.ttc',process.env.TH08_MP_FONT||resolve(workspace,'games/th06/msgothic.ttc'));
