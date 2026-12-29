@@ -66,7 +66,7 @@ class RoomController extends ChangeNotifier {
   int _epoch = 0;
   int? _seatOnAdmission;
   _SeatRequest? _pendingSeat;
-  final _requestedSeats = <int>{};
+  final _requestedSeats = <int, int>{};
   int _seatRevision = 0;
   int? _unrestrictedSeatAttempt;
   int _movementRevision = 0;

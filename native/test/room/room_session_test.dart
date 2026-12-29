@@ -139,6 +139,21 @@ class _DropStart extends SocketRoomRepository {
   }
 }
 
+// Keep sending over the real connection while only this player's delivery
+// is delayed. The host can then confirm each move separately.
+class _DelayedReplies extends SocketRoomRepository {
+  Future<void>? gate;
+
+  @override
+  Future<RoomChannel> connect(Uri address, {required String origin}) async {
+    final live = await super.connect(address, origin: origin);
+    return _FilteredChannel(live, live.frames.asyncMap((frame) async {
+      if (gate case final wait?) await wait;
+      return frame;
+    }));
+  }
+}
+
 class _FilteredChannel implements RoomChannel {
   _FilteredChannel(this.live, this.frames);
 
@@ -1008,7 +1023,15 @@ void main() {
             '房主收到旁观加入');
         expect(timeOwner.snapshot!.seats[1], isNull);
         expect(timeViewer.game.id, timedGame.id);
-        final timeGuest = connect(invite());
+        const defaultInput = (movementMode: 'joystick', touchEnabled: false);
+        Completer<RoomInput?>? inputCheck;
+        final replies = _DelayedReplies();
+        final timeGuest = connect(
+          invite(),
+          repository: replies,
+          readInput: (_, {required restrictMovement}) =>
+              inputCheck?.future ?? Future.value(defaultInput),
+        );
         await _until(timeGuest, () => timeGuest.localSeat == 1, '旧邀请自动入座 th08');
         expect(timeGuest.game.id, timedGame.id);
         expect(timeGuest.snapshot!.options.private, isTrue);
@@ -1062,6 +1085,39 @@ void main() {
           '房主看到同一玩家在三号席',
         );
         expect(timeOwner.snapshot!.seats[1], isNull);
+
+        // Let both earlier moves reach Relay while the last choice is still
+        // checking input. The intermediate P2 must not swallow the final P2.
+        timeGuest.standUp();
+        await _until(timeGuest, () => timeGuest.localSeat == null, '让出三号席');
+        final release = Completer<void>();
+        replies.gate = release.future;
+        late final Future<void> lastChoice;
+        try {
+          for (final seat in [1, 2]) {
+            await timeGuest.takeSeat(seat);
+            await _until(
+              timeOwner,
+              () => timeOwner.snapshot?.seats[seat]?.id == guestId,
+              '房主确认第 ${seat + 1} 席',
+            );
+          }
+          inputCheck = Completer<RoomInput?>();
+          lastChoice = timeGuest.takeSeat(1);
+        } finally {
+          replies.gate = null;
+          release.complete();
+        }
+        await _until(timeGuest, () => timeGuest.localSeat == 2, '确认中间的三号席');
+        inputCheck.complete(defaultInput);
+        await lastChoice;
+        await _until(timeGuest, () => timeGuest.localSeat == 1, '最后改回二号席');
+        await _until(
+          timeOwner,
+          () => timeOwner.snapshot?.seats[1]?.id == guestId,
+          '房主看到访客最终坐到二号席',
+        );
+        expect(timeOwner.snapshot!.seats[2], isNull);
 
         await _until(live, () => live.occupiedRoomCode == null, '前一房间已清理');
         final leftOpen = connect(
