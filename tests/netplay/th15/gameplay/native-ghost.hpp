@@ -23,7 +23,13 @@ void ghost_rules(RetailAssets& files){
   b.pilots[1]->player->motion.position={140,100,0};require(dead.game_over(),b.error);
   dead.player->motion.position={0,400,0};dead.player->motion.position_fixed={0,51200};
   if(kind==0){MovingLaserRequest r;r.position={0,380,0};r.initial_length=r.maximum_length=80;r.width=16;require(b.laser_scene->create_moving(r)>0,b.laser_scene->error);}
-  if(kind==1){StationaryLaserRequest r;r.position={0,380,0};r.initial_length=r.maximum_length=80;r.width=16;r.active=1000;auto id=b.laser_scene->create_stationary(r);require(id>0,b.laser_scene->error);auto* m=b.laser_scene->stationary_motion(id);m->state=2;m->width=16;}
+  if(kind==1){
+   StationaryLaserRequest r;r.id=1234;r.position={0,380,0};r.initial_length=r.maximum_length=80;r.width=16;r.active=1000;
+   require(b.laser_scene->create_stationary(r)>0,b.laser_scene->error);
+   // The creation token is a generation. Motion lookup uses the script ID.
+   auto* m=b.laser_scene->stationary_motion(r.id);
+   require(m,"Stationary laser missing from the ghost fixture");m->state=2;m->width=16;
+  }
   if(kind==2){CurveLaserRequest r;r.position={0,380,0};r.angle=0;r.width=16;r.speed=2;r.count=32;require(b.laser_scene->create_curved(r)>0,b.laser_scene->error);}
   for(unsigned n=0;n<12;++n)require(b.laser_scene->update(1,0),b.laser_scene->error);
   require(b.score.graze_total==0&&b.score.point_value==1000000,"Ghost grazed a moving, stationary or curved laser");
