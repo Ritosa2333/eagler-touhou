@@ -7,9 +7,6 @@ namespace th08 {
 #ifdef TH_ENABLE_MULTIPLAYER_GAMEPLAY
 bool BulletCreation::capture_cancel_vms(){
     if(!live_bullets)return true;
-#ifdef TH_MULTIPLAYER_FIXTURES
-    if(!multiplayer::lazy_cancel_vm)return true;
-#endif
     bool okay=rollback_journal&&!rollback_journal->Failed()&&!live_bullets->Failed();
     if(okay&&rollback_journal->IsFrameOpen()){
         u32 first=0;while(first<1536&&state.bullets[first].state!=5)++first;

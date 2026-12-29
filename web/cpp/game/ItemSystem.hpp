@@ -82,7 +82,7 @@ class ItemSystem:private ItemPoolActions,private ItemUpdateActions,private ItemR
     void convert_team_power(ItemState& collected)override{convert_power_items(collected);}
 #endif
 public:
-#if defined(TH_MULTIPLAYER_FIXTURES) || defined(TH_MULTIPLAYER_RESOURCE_TRACE)
+#if defined(TH_MULTIPLAYER_RESOURCE_TRACE)
     u32 diagnostic_owner(u32 slot)const{return slot<item_owners.size()?item_owners[slot]:3;}
     u32 diagnostic_recipient(u32 slot)const{return slot<gift_recipients.size()?gift_recipients[slot]:3;}
 #endif

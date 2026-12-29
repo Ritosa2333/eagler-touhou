@@ -1,6 +1,6 @@
 #include <eagler/wasm/Export.hpp>
 #include "ResourceTrace.hpp"
-#if defined(TH_MULTIPLAYER_FIXTURES) || defined(TH_MULTIPLAYER_RESOURCE_TRACE)
+#if defined(TH_MULTIPLAYER_RESOURCE_TRACE)
 #include "../platform/BrowserRuntime.hpp"
 #include <deque>
 #include <sstream>

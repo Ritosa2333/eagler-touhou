@@ -5,9 +5,6 @@
 #include <cmath>
 namespace th08 {
 namespace {
-#ifdef TH_MULTIPLAYER_FIXTURES
-bool diagnostic_background_instance_index=false;
-#endif
 Vec3 add(const Vec3& a,const Vec3& b){return {Scalar::add(a.x,b.x),Scalar::add(a.y,b.y),Scalar::add(a.z,b.z)};}
 Vec3 sub(const Vec3& a,const Vec3& b){return {Scalar::sub(a.x,b.x),Scalar::sub(a.y,b.y),Scalar::sub(a.z,b.z)};}
 Extended dot(const Vec3& a,const Vec3& b){return background_math::dot3(a.x,a.y,a.z,b.x,b.y,b.z);}
@@ -15,9 +12,6 @@ Extended length(const Vec3& v){return number(dot(v,v).to_float()).square_root();
 Vec3 translated(const Vec3& local,const Vec3& instance,const Vec3& offset){return {background_math::translated(local.x,instance.x,offset.x),background_math::translated(local.y,instance.y,offset.y),background_math::translated(local.z,instance.z,offset.z)};}
 Vec3 scaled_add(const Vec3& origin,const Vec3& direction,float distance){return {background_math::scaled_add(origin.x,direction.x,distance),background_math::scaled_add(origin.y,direction.y,distance),background_math::scaled_add(origin.z,direction.z,distance)};}
 }
-#ifdef TH_MULTIPLAYER_FIXTURES
-bool fixture_background_instance_index(bool enabled){diagnostic_background_instance_index=enabled;return diagnostic_background_instance_index;}
-#endif
 Vec3 BackgroundObjects::project(const Vec3& position)const{
     Vec3 result;GraphicsMath::project_translation(result,projection_input,position,&renderer.viewport,renderer.projection_matrix,renderer.view_matrix);return result;
 }
@@ -61,21 +55,6 @@ void BackgroundObjects::draw(i32 layer){
             else if(q->type==1)beam(*vm,*static_cast<StageBeamQuad*>(q),*instance,right,fog_mode);
         }
     };
-#ifdef TH_MULTIPLAYER_FIXTURES
-    if(diagnostic_background_instance_index&&layer>=0&&layer<i32(layer_instances.size())){
-        if(indexed_stage!=state.stage_data||indexed_instances!=state.instances){
-            reset_index();indexed_stage=state.stage_data;indexed_instances=state.instances;
-            for(auto* instance=state.instances;instance->object>=0;++instance){
-                const auto object=instance->object;
-                if(object<0||object>=state.object_count)continue;
-                const auto target=i8(state.objects[object]->layer);
-                if(target>=0&&target<i32(layer_instances.size()))layer_instances[target].push_back(instance);
-            }
-        }
-        for(const auto* instance:layer_instances[layer])draw_instance(instance);
-        return;
-    }
-#endif
     for(auto* instance=state.instances;instance->object>=0;++instance)draw_instance(instance);
 }
 void BackgroundObjects::sprite(AnmVm& vm,const StageSpriteQuad& quad,const StageInstance& instance,const Vec3& right,i32& fog_mode){

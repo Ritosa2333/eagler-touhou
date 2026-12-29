@@ -9,10 +9,6 @@
 #include <vector>
 
 namespace th08::multiplayer {
-#ifdef TH_MULTIPLAYER_FIXTURES
-bool fixture_skip_resim_visual(bool enabled);
-bool fixture_skip_resim_geometry(bool enabled);
-#endif
 // One production path for both real transport and deterministic fault-injection
 // tests. It alone opens a speculative frame, corrects it and releases outputs.
 class RollbackDriver final:private FileEventOutput {
@@ -55,52 +51,6 @@ public:
     u32 Predicted()const{return predicted;}
     u32 MaxBytes()const{return max_bytes;}
     u32 CheckpointSpan()const{return checkpoint_span;}
-#ifdef TH_MULTIPLAYER_FIXTURES
-    bool SetCheckpointSpan(u32 span){if(open||(world&&world->HasHistory())||span<1||span>3)return false;checkpoint_span=span;return true;}
-    u32 SpectatorRestoreFailure()const{return diagnostic_spectator_restore_failure;}
-    u32 SpectatorCheckpointFrame()const{return diagnostic_spectator_checkpoint_frame;}
-    const std::array<u32,13>& SpectatorCheckpointCanonical()const{return diagnostic_spectator_checkpoint_canonical;}
-    const std::vector<std::array<u32,14>>& SpectatorCanonicalTrace()const{return diagnostic_spectator_canonical_trace;}
-#ifdef TH_MULTIPLAYER_FIXTURES
-    bool SetBombLazy(bool enabled){return !open&&EnsureJournals()&&world->SetBombLazy(enabled);}
-    bool BombLazy()const{return world&&world->BombLazy();}
-    bool SetShotSparse(bool enabled){return !open&&EnsureJournals()&&world->SetShotSparse(enabled);}
-    bool ShotSparse()const{return world&&world->ShotSparse();}
-    bool SetRecordSparse(bool enabled){return !open&&EnsureJournals()&&world->SetRecordSparse(enabled);}
-    bool RecordSparse()const{return world&&world->RecordSparse();}
-    bool SetTitleSpellsLazy(bool enabled){return !open&&EnsureJournals()&&world->SetTitleSpellsLazy(enabled);}
-    bool TitleSpellsLazy()const{return world&&world->TitleSpellsLazy();}
-    u32 DiagnosticBackRestores()const{return textures?textures->DiagnosticBackRestores():0;}
-    u32 DiagnosticBackSkipped()const{return textures?textures->DiagnosticBackSkipped():0;}
-    bool SetSkipResimVisual(bool enabled){skip_resim_visual=enabled;return true;}
-    bool SetSkipResimGeometry(bool enabled){skip_resim_geometry=enabled;return true;}
-    bool SetBackMetadataOnly(bool enabled){return EnsureJournals()&&textures->SetBackMetadataOnly(enabled);}
-    bool BackMetadataOnly()const{return textures&&textures->BackMetadataOnly();}
-    u32 DiagnosticBoundaryVisualRedraws()const{return diagnostic_boundary_visual_redraws;}
-#endif
-    bool SetLiveBullets(bool enabled){return EnsureJournals()&&world->SetLiveBullets(enabled);}
-    bool LiveBullets()const{return world&&world->LiveBullets();}
-    void AuditBullets(bool enabled){if(EnsureJournals())world->AuditBullets(enabled);}
-    u32 BulletAuditRestores()const{return world?world->BulletAuditRestores():0;}
-    bool diagnostic_always_snapshot=false;
-    u32 diagnostic_boundary_visual_redraws=0;
-    bool diagnostic_exact_only=false;
-    bool diagnostic_early_input=true;
-    double diagnostic_snapshots=0,diagnostic_skipped=0,diagnostic_capture_ms=0;
-    double diagnostic_restore_ms=0,diagnostic_update_ms=0,diagnostic_draw_ms=0;
-    double diagnostic_snapshot_bytes=0;
-    std::array<double,6> diagnostic_owner_bytes{}; // main, enemy, pools, resources, recording, texture
-    double diagnostic_texture_begin_ms=0;
-    const std::array<double,5>& DiagnosticWorldCaptureMs()const{static const std::array<double,5> empty{};return world?world->DiagnosticCaptureMs():empty;}
-    std::size_t DiagnosticWorldBlockCount()const{return world?world->DiagnosticBlockCount():0;}
-    std::size_t DiagnosticWorldBlockBytes(u32 index)const{return world?world->DiagnosticBlockBytes(index):0;}
-    const char* DiagnosticWorldBlockName(u32 index)const{return world?world->BlockName(index):"";}
-    double diagnostic_correction_ms=0,diagnostic_correction_max_ms=0;
-    u32 diagnostic_spectator_restore_failure=0;
-    std::vector<std::array<u32,14>> diagnostic_spectator_canonical_trace;
-    u32 diagnostic_spectator_checkpoint_frame=Netplay::INVALID_FRAME;
-    std::array<u32,13> diagnostic_spectator_checkpoint_canonical{};
-#endif
 private:
     BrowserRuntime& runtime;
     std::unique_ptr<WorldJournal> world;
@@ -120,9 +70,6 @@ private:
     // per-tick policy until interval ownership/output tests and A/B pass.
     u32 checkpoint_span=1;
     std::size_t checkpoint_previous_bytes=0;
-#ifdef TH_MULTIPLAYER_FIXTURES
-    std::array<std::size_t,6> checkpoint_previous_owner{};
-#endif
 #if defined(EAGLER_WEB_ROOM_HUD) || defined(TH08_NATIVE_ROOM)
     u32 rollback_depth=0;
 #endif

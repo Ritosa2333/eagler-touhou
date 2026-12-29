@@ -4,9 +4,6 @@
 #include <eagler/netplay/CooperativeMenuInput.hpp>
 #endif
 #include "GameplayScene.hpp"
-#ifdef TH_MULTIPLAYER_FIXTURES
-#include <CommittedInputFixture.hpp>
-#endif
 #ifdef TH_ENABLE_MULTIPLAYER_GAMEPLAY
 #include "../multiplayer/PlayerPresentation.hpp"
 #endif
@@ -104,9 +101,6 @@ bool GameplayScene::commit_frame_inputs(const Netplay::FrameInput* inputs,u32 co
         state.analog=multiplayer::MovementSample(inputs[seat]);
     }
     for(u32 seat=count;seat<3;++seat)committed_buttons[seat]=0;
-#ifdef TH_MULTIPLAYER_FIXTURES
-    if(!multiplayer::fixture::apply_committed_input(*this,count))return false;
-#endif
     return true;
 }
 #endif

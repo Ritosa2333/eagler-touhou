@@ -24,9 +24,6 @@
 #include "../multiplayer/NetworkFrameSchedule.hpp"
 #include "../multiplayer/RollbackDriver.hpp"
 #endif
-#ifdef TH_MULTIPLAYER_FIXTURES
-#include <MotionCadenceProbe.hpp>
-#endif
 #ifdef __EMSCRIPTEN__
 #include <emscripten/html5.h>
 // New browser shells own all DOM keys; old shells keep the SDL fallback.
@@ -79,17 +76,11 @@ bool network_identity_valid=false;
 touhou::input::TouchState forward_touch_state;
 int forward_touch_stage=-1;
 bool forward_interpolation_ready=false;
-#ifdef TH_MULTIPLAYER_FIXTURES
-#include <GameHostProbe.inc>
-#endif
 #endif
 PracticeCadence practice_cadence;double practice_period=1./60.;
 void reset_cadence(){practice_cadence.reset();cadence.reset();
 #ifdef TH_ENABLE_MULTIPLAYER_GAMEPLAY
     network_schedule.reset();network_identity_valid=false;
-#ifdef TH_MULTIPLAYER_FIXTURES
-    multiplayer::motion_probe::Reset();
-#endif
 #endif
 }
 constexpr SDL_GamepadButton gamepad_slots[]={
@@ -275,9 +266,6 @@ void poll(){if(!runtime)return;
 int tick(){poll();if(runtime)runtime->app.session.practice.input.gui_tick();return !runtime||!runtime->step(false,frame_begin)?runtime&&(runtime->status(2)||runtime->status(4))?2:1:0;}
 #ifdef TH_ENABLE_MULTIPLAYER_GAMEPLAY
 bool service_frame_audio(){
-#ifdef TH_MULTIPLAYER_FIXTURES
-    ++audio_service_calls;
-#endif
     return runtime&&runtime->audio_tick(u32(elapsed*1000));
 }
 #endif
@@ -287,9 +275,6 @@ bool frame(double now,void* epoch
 #endif
 ){if(!running||uintptr_t(epoch)!=loop_epoch)return false;const double delta=last<0?0:std::max(0.,(now-last)/1000.);last=now;frame_begin=monotonic_ms();
     if(suspended||!th08_frame_ready()){sdl_audio_pause(true);reset_cadence();display_cadence.reset();presentation_gate.reset();return true;}sdl_audio_pause(false);int result=0;
-#ifdef TH_MULTIPLAYER_FIXTURES
-    multiplayer::motion_probe::BeginDisplay();
-#endif
 #ifdef TH_ENABLE_MULTIPLAYER_GAMEPLAY
     // Receive and acknowledge input at display cadence even while the logical
     // clock is braking. This only pumps the channel; Step still owns capture,
@@ -343,9 +328,6 @@ bool frame(double now,void* epoch
         const auto& net=runtime->app.session.netplay;
         if(!network_identity_valid||network_session!=net.Config().sessionId||network_generation!=net.Generation()){
             network_schedule.reset();presentation_gate.reset();network_identity_valid=true;
-#ifdef TH_MULTIPLAYER_FIXTURES
-            multiplayer::motion_probe::Reset();multiplayer::motion_probe::BeginDisplay();
-#endif
             network_session=net.Config().sessionId;network_generation=net.Generation();
         }
         // A blocked rollback tick is already due. Retry it without consuming
@@ -408,9 +390,6 @@ bool frame(double now,void* epoch
                 // the ordinary hidden semantic pass, then draw the display
                 // sample once below. Prediction keeps its existing full pass.
                 &&(!catchup||runtime->app.session.netplay.Mode()==Netplay::AdonisMode::Delay)
-#ifdef TH_MULTIPLAYER_FIXTURES
-                &&!fixture_full_hidden_draw
-#endif
 #endif
                 ;
             if(lightweight){runtime->suppress_visual_draw(true);runtime->app.renderer.visual_geometry_suppressed=true;}
@@ -541,9 +520,6 @@ bool frame(double now,void* epoch
         }
     }
     if(presented&&runtime)runtime->app.statistics.presentation_frame();
-#ifdef TH_MULTIPLAYER_FIXTURES
-    record_cadence(completed,high,interpolate,presentation_alpha);
-#endif
     {
 #ifndef __EMSCRIPTEN__
         const desktop::PhaseTimer phase(timing?&timing->audio:nullptr,renderer?&renderer->present_ns:nullptr);
@@ -567,9 +543,6 @@ extern "C" {
 #define EX(name)
 #endif
 void sdl_keys_clear();
-#ifdef TH_MULTIPLAYER_FIXTURES
-#include <GameHostExports.inc>
-#endif
 EX("sdl_game_open") BrowserRuntime* sdl_game_open(u32 milliseconds){if(runtime)return nullptr;sdl_keys_clear();prepared=frames=warm_mask=0;elapsed=double(milliseconds)/1000.;reset_cadence();display_cadence.reset();presentation_gate.reset();last=-1;touch.begin_session();
     runtime=std::make_unique<BrowserRuntime>();if(!sdl_attach(runtime.get())||!sdl_load_assets(*runtime)){runtime.reset();sdl_detach();return nullptr;}
     SDL_InitSubSystem(SDL_INIT_GAMEPAD);for(auto& k:keyboard_map)k.native=SDL_GetScancodeFromName(k.sdl);int count=0;auto* ids=SDL_GetGamepads(&count);for(int i=0;i<count;++i)add_controller(ids[i]);SDL_free(ids);return runtime.get();}

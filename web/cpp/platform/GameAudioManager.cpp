@@ -200,17 +200,4 @@ bool GameAudioManager::apply_audio_event(const multiplayer::AudioEvent& event){
     draining_events=false;return !midi_failed;
 }
 #endif
-#ifdef TH_MULTIPLAYER_FIXTURES
-u32 GameAudioManager::diagnostic_device_fingerprint()const{
-    u32 hash=2166136261u;
-    const auto part=[&](const auto& value){const auto* bytes=reinterpret_cast<const u8*>(&value);
-        for(std::size_t i=0;i<sizeof(value);++i){hash^=bytes[i];hash*=16777619u;}};
-    part(effects.state);part(effects.enabled);part(effects.master_volume);
-    part(commands.commands);part(commands.filenames);part(commands.context);
-    part(fades.state);part(fades.buffer);part(fades.master_volume);part(current_format);
-    part(music_loop);part(midi_clock);part(midi_failed);part(midi.file_index);
-    part(midi.elapsed);part(midi.base_ticks);part(midi.channels);part(midi.fading);
-    const bool active=midi.active(),invalid=midi.invalid();part(active);part(invalid);return hash;
-}
-#endif
 }

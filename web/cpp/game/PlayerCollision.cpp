@@ -1,20 +1,10 @@
 #include "PlayerCollision.hpp"
 #include "GameMath.hpp"
 #include <cmath>
-#ifdef TH_MULTIPLAYER_FIXTURES
-#include <array>
-#endif
 namespace th08 {
 namespace {
 bool collision_broadphase_enabled=true;
 bool barrier_cache_enabled=true;
-#ifdef TH_MULTIPLAYER_FIXTURES
-std::array<double,4> broadphase_counts{};
-bool audit_barrier_cache=false;
-u32 barrier_cache_mismatches=0;
-bool barrier_broadphase_enabled=true;
-bool projectile_miss_enabled=true;
-#endif
 // Reject only widely separated, ordinary finite coordinates. The two-unit
 // guard is much larger than float endpoint rounding within this bounded
 // domain; near boundaries and unusual values retain the exact original box.
@@ -76,16 +66,6 @@ bool barrier_hit(const Vec2& p,const DamageRegion& r){
 }
 Vec2 xy(const Vec3& p){return {p.x,p.y};}
 }
-#ifdef TH_MULTIPLAYER_FIXTURES
-bool fixture_collision_broadphase(bool enabled) noexcept {collision_broadphase_enabled=enabled;return collision_broadphase_enabled;}
-bool fixture_barrier_broadphase(bool enabled) noexcept {barrier_broadphase_enabled=enabled;return enabled;}
-void fixture_projectile_miss(bool enabled) noexcept {projectile_miss_enabled=enabled;}
-bool fixture_barrier_cache(bool enabled) noexcept {barrier_cache_enabled=enabled;return enabled;}
-void fixture_barrier_cache_audit(bool enabled) noexcept {audit_barrier_cache=enabled;}
-u32 fixture_barrier_cache_mismatches() noexcept {return barrier_cache_mismatches;}
-const double* fixture_collision_broadphase_counts() noexcept {return broadphase_counts.data();}
-#include <PlayerCollisionProbe.inc>
-#endif
 PlayerCollision::BarrierBatch::BarrierBatch(PlayerCollision* value):owner(value){
     if(!owner)return;
     previous=owner->barrier_batch;
@@ -96,28 +76,12 @@ PlayerCollision::BarrierBatch::BarrierBatch(PlayerCollision* value):owner(value)
 PlayerCollision::BarrierBatch::~BarrierBatch(){if(owner)owner->barrier_batch=previous;}
 bool PlayerCollision::definitely_misses(const Vec3& p,const Vec3& size,bool grazing)const{
     if(!collision_broadphase_enabled||!barrier_batch||barrier_batch->count)return false;
-#ifdef TH_MULTIPLAYER_FIXTURES
-    if(!projectile_miss_enabled)return false;
-#endif
     const u32 box=grazing?2:0;
     return definitely_outside(p,size,movement.bounds[box],movement.bounds[box+1],grazing?20.f:0.f);
 }
 i32 PlayerCollision::barrier(const Vec2& p){
-#ifdef TH_MULTIPLAYER_FIXTURES
-    if(barrier_batch&&audit_barrier_cache){
-        u32 found=0;
-        for(u16 slot=0;slot<192;++slot)if(regions.cancelling[slot].active){
-            if(found>=barrier_batch->count||barrier_batch->slots[found]!=slot)++barrier_cache_mismatches;
-            ++found;
-        }
-        if(found!=barrier_batch->count)++barrier_cache_mismatches;
-    }
-#endif
     const u32 count=barrier_batch?barrier_batch->count:192;
     bool broadphase=collision_broadphase_enabled;
-#ifdef TH_MULTIPLAYER_FIXTURES
-    broadphase=broadphase&&barrier_broadphase_enabled;
-#endif
     for(u32 i=0;i<count;++i){auto& r=regions.cancelling[barrier_batch?barrier_batch->slots[i]:i];
         if(!r.active||(broadphase&&barrier_definitely_outside(p,r)))continue;
         if(barrier_hit(p,r)){cancel_item=r.cancel_item;r.damage_dealt=wrapping_add(r.damage_dealt,1);return 2;}
@@ -125,13 +89,7 @@ i32 PlayerCollision::barrier(const Vec2& p){
 }
 i32 PlayerCollision::bullet(const Vec3& p,const Vec3& size,bool cancellation){
     cancel_item=6;if(cancellation&&barrier(xy(p)))return 2;
-#ifdef TH_MULTIPLAYER_FIXTURES
-    ++broadphase_counts[0];
-#endif
     if(collision_broadphase_enabled&&definitely_outside(p,size,movement.bounds[0],movement.bounds[1],0)){
-#ifdef TH_MULTIPLAYER_FIXTURES
-        ++broadphase_counts[1];
-#endif
         return 0;
     }
     if(!overlap(xy(movement.bounds[0]),xy(movement.bounds[1]),box(xy(p),xy(size))))return 0;
@@ -139,13 +97,7 @@ i32 PlayerCollision::bullet(const Vec3& p,const Vec3& size,bool cancellation){
 }
 i32 PlayerCollision::graze(const Vec3& p,const Vec3& size){
     cancel_item=6;if(barrier(xy(p)))return 2;
-#ifdef TH_MULTIPLAYER_FIXTURES
-    ++broadphase_counts[2];
-#endif
     if(collision_broadphase_enabled&&definitely_outside(p,size,movement.bounds[2],movement.bounds[3],20)){
-#ifdef TH_MULTIPLAYER_FIXTURES
-        ++broadphase_counts[3];
-#endif
         return 0;
     }
     const Box b=box(xy(p),xy(size),20);if(life.state==2||life.state==1)return 0;
