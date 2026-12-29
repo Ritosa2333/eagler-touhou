@@ -2255,6 +2255,56 @@ test('live relay restores a private room without publishing stale host settings'
   });
 });
 
+for (const stage of ['before', 'redeemed', 'old-closed', 'after']) for (const action of ['leave', 'pageHide']) {
+  test(`live relay preserves the disconnect reason across handoff (${stage}, ${action})`, {timeout: 15000}, async () => {
+    await withLocalRelay(async ({fixture, sockets, wait}) => {
+      const join = async (id, created = false) => {
+        const f = fixture({memberId: () => 'member_' + id});
+        f.identity.retainLobbyClientId('th09mp', id);
+        f.service.enterRoom('th09mp', '9046', created);
+        await wait(() => f.service.getSnapshot().room?.synced, id + ' joined');
+        return f;
+      };
+      const host = await join('host_9046', true), guest = await join('guest_9046');
+      await guest.service.takeSeat(1);
+      await wait(() => guest.service.getSnapshot().seat === 1, 'guest seated');
+      await host.service.toggleReady();
+      await guest.service.toggleReady();
+      await wait(() => host.service.getSnapshot().canStart, 'players ready');
+      host.service.start();
+      await wait(() => host.events.some(([kind]) => kind === 'launch'), 'host launch');
+      const previous = sockets[0];
+      let candidate;
+      if (stage === 'before') previous.pause();
+      const transfer = host.service.transferRoomToGame(1, address => {
+        candidate = new WebSocket(address);
+        sockets.push(candidate);
+        candidate.addEventListener('open', () => {
+          if (stage === 'redeemed') previous.pause();
+          if (stage !== 'after') candidate.pause();
+        });
+        return candidate;
+      });
+      const hostSeat = () => guest.service.getSnapshot().room.seats[0];
+      if (stage !== 'before') {
+        // A frame sent on the new socket is visible to the peer only after
+        // Relay has accepted the handoff, even if both acks are still paused.
+        await wait(() => candidate?.readyState === WebSocket.OPEN, 'handoff socket');
+        candidate.send(JSON.stringify({type: 'set-name', name: 'M'}));
+        await wait(() => hostSeat()?.name === 'M', 'peer sees owner changed');
+        if (stage === 'old-closed') await wait(() => previous.readyState === WebSocket.CLOSED, 'old socket closed');
+        if (stage === 'after') assert.equal(await transfer, true);
+      }
+      host.service[action]();
+      previous.resume();
+      candidate?.resume();
+      assert.equal(await transfer, stage === 'after');
+      await wait(() => !hostSeat() || hostSeat().offline, 'host left or reserved');
+      assert.equal(!!hostSeat(), action === 'pageHide');
+    });
+  });
+}
+
 test('live relay admission in flight cannot put a departing viewer back into the same TH09 run', {timeout: 15000}, async () => {
   await withLocalRelay(async ({fixture, sockets, wait}) => {
     const product = 'th09mp';

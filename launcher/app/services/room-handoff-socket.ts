@@ -28,13 +28,13 @@ export function roomHandoffSocket(initial: RoomSocket, address: string, openLobb
     for (const listener of listeners.get(type) ?? []) listener(fields);
   }
 
-  function finish(next: Transfer, ok: boolean) {
+  function finish(next: Transfer, ok: boolean, code?: number, reason?: string) {
     if (next !== transfer) return;
     transfer = undefined;
     clearTimeout(next.timer);
     next.resolve(ok);
     if (!ok) {
-      next.candidate?.close();
+      next.candidate?.close(code, reason);
       if (next.previousClosed && !released) emit('close', {code: 1006, reason: 'room handoff interrupted'});
     }
   }
@@ -117,7 +117,13 @@ export function roomHandoffSocket(initial: RoomSocket, address: string, openLobb
     });
   }
   const socket: RoomSocket = {
-    get readyState() {return released ? 3 : active.readyState;},
+    get readyState() {
+      if (released) return 3;
+      // Until the new socket acknowledges, the room can still be closed
+      // explicitly even if Relay has already retired the old connection.
+      if (transfer?.candidate?.readyState === 1 && active.readyState >= 2) return 0;
+      return active.readyState;
+    },
     get failedAttempts() {return active.failedAttempts;},
     addEventListener: ((type: string, listener: (event: unknown) => void) => {
       const registered = listeners.get(type) ?? new Set();
@@ -126,7 +132,7 @@ export function roomHandoffSocket(initial: RoomSocket, address: string, openLobb
     }) as RoomSocket['addEventListener'],
     send(data: string) {active.send(data);},
     close(code?: number, reason?: string) {
-      if (transfer) finish(transfer, false);
+      if (transfer) finish(transfer, false, code, reason);
       active.close(code, reason);
     },
   };
