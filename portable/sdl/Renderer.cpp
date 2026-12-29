@@ -12,6 +12,9 @@
 #else
 #include <eagler/presentation/SdlGlesClipControl.hpp>
 #include <eagler/presentation/SdlSwapInterval.hpp>
+#ifdef EAGLER_NATIVE_TOUCH
+#include "NativePresentation.hpp"
+#endif
 #endif
 #include <algorithm>
 #include <cmath>
@@ -112,12 +115,18 @@ bool Renderer::initialize() {
     SDL_GL_SetAttribute(SDL_GL_DEPTH_SIZE, 0);
     SDL_GL_SetAttribute(SDL_GL_STENCIL_SIZE, 0);
     SDL_GL_SetAttribute(SDL_GL_DOUBLEBUFFER, 1);
-    window = SDL_CreateWindow(version == 8 ? "Touhou 08" : "Touhou 10", 640, 480, SDL_WINDOW_OPENGL);
+#ifdef EAGLER_NATIVE_TOUCH
+    window = SDL_CreateWindow("Touhou 13", 640, 480, eagler::presentation::SdlGameWindowFlags);
+#else
+    window = SDL_CreateWindow("Touhou 13", 640, 480, SDL_WINDOW_OPENGL);
+#endif
     if (!window) {
         failure = SDL_GetError();
         return false;
     }
+#ifndef __ANDROID__
     SDL_SetWindowSize(window, 640, 480);
+#endif
     context = SDL_GL_CreateContext(window);
     if (!context) {
         failure = SDL_GetError();
@@ -1113,8 +1122,15 @@ bool Renderer::commit(bool repeat) {
     bind_framebuffer(GL_READ_FRAMEBUFFER, g.framebuffer);
     bind_framebuffer(GL_DRAW_FRAMEBUFFER, 0);
     glDisable(GL_SCISSOR_TEST);
+#ifdef EAGLER_NATIVE_TOUCH
+    th13::sdl::present_native(window, s.width * s.renderScale, s.height * s.renderScale, flip_present_y);
+    drawState = DrawStateCache{};
+    currentProgram = currentLayout = 0;
+    boundTexture = readFramebuffer = drawFramebuffer = ~0u;
+#else
     glBlitFramebuffer(0, 0, s.width * s.renderScale, s.height * s.renderScale, 0, flip_present_y ? 0 : height, width,
                       flip_present_y ? height : 0, GL_COLOR_BUFFER_BIT, GL_NEAREST);
+#endif
 #ifdef __EMSCRIPTEN__
 #ifdef EAGLER_WEB_ROOM_HUD
     eagler::overlay::DrawRoomHud(window, 0, 0, width, height);

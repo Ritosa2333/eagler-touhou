@@ -1,4 +1,4 @@
-#ifdef EAGLER_WEB_ROOM_HUD
+#if defined(EAGLER_WEB_ROOM_HUD) || defined(TH13_NATIVE_ROOM)
 #include <eagler/overlay/RoomChat.hpp>
 #endif
 #include "../../../portable/input/TouchController.hpp"
@@ -31,6 +31,7 @@
 #include <emscripten/html5.h>
 #else
 #include "../../../desktop/Host.hpp"
+#include "NativeControls.hpp"
 #define EMSCRIPTEN_KEEPALIVE
 #endif
 #include <deque>
@@ -299,21 +300,20 @@ struct SampledFrame {
     bool skip = false;
 };
 
+#ifndef __EMSCRIPTEN__
+NativeControls native_controls;
+#endif
+
 void poll_input_events() {
     SDL_Event event;
     while (SDL_PollEvent(&event)) {
-#ifdef EAGLER_WEB_ROOM_HUD
+#if defined(EAGLER_WEB_ROOM_HUD) || defined(TH13_NATIVE_ROOM)
         if (eagler::overlay::HandleRoomChatEvent(event)) continue;
 #endif
 #ifndef __EMSCRIPTEN__
-        if (th13_desktop_event(event)) continue;
-        if (event.type == SDL_EVENT_KEY_DOWN || event.type == SDL_EVENT_KEY_UP) {
-            for (const auto& key : keyboard_map)
-                if (key.native == event.key.scancode) {
-                    th13_key(key.scan, event.type == SDL_EVENT_KEY_DOWN);
-                    break;
-                }
-        }
+        if (native_controls.handle(event, [](int type, int id, float x, float y) {
+                th13_touch(unsigned(type), id, x, y);
+            }) || th13_desktop_event(event)) continue;
 #endif
         if (event.type == SDL_EVENT_WINDOW_FOCUS_LOST) {
             clear_inputs();
@@ -345,7 +345,23 @@ SampledFrame sample_input() {
     bool physical_hosted_keys[256]{};
     std::vector<std::pair<u32, bool>> hosted_edges;
     const bool live_mp_input = multiplayer::session.Simulating();
+#ifdef __EMSCRIPTEN__
     const auto* physical = SDL_GetKeyboardState(nullptr);
+#else
+    if (eagler::touch::SetGameState(mp_playback_pending || mp_spectator_mode || app->replay_active, false, false))
+        gestures.cancel();
+    if (eagler::touch::CapturesInput() || eagler::overlay::RoomChatCapturesKeyboard()) {
+        gestures.cancel();
+        eagler::input::Keyboard().Clear();
+        eagler::input::Gamepads().Sample(0, false);
+        app->raw_pad_buttons = 0;
+        if (app->run) app->run->battle.touch = {};
+        controls.update(0);
+        return sampled;
+    }
+    eagler::touch::SyncControls(gestures);
+    const auto* physical = eagler::input::GameplayKeys(false);
+#endif
     for (auto& key : keyboard_map) {
         if (key.hosted) {
             if (key.vk < 256) physical_hosted_keys[key.vk] = true;
@@ -370,7 +386,12 @@ SampledFrame sample_input() {
             if (key.scan == 28 || key.scan == 156) keys[13] = true;
         }
     }
+#ifdef __EMSCRIPTEN__
     const int mapped_pad = eagler::input::BrowserGamepadState();
+#else
+    const int mapped_pad = eagler::input::GameplayPad(-1);
+    for (auto key : {'C', 'R'}) keys[key] |= eagler::touch::KeyDown(key);
+#endif
     eagler::input::ApplyGamepadVirtualKeys(keys, mapped_pad);
     u32 raw_buttons = 0;
     const u32 pad_keys = mapped_pad < 0 ? sample_controller(raw_buttons) : 0;
@@ -2545,6 +2566,24 @@ EMSCRIPTEN_KEEPALIVE void th13_loop_start() {
 }
 
 #ifndef __EMSCRIPTEN__
+int th13_desktop_input(const char* path, bool replay) {
+    return th13::sdl::native_controls.start(path, replay);
+}
+
+void th13_desktop_bind(bool hitbox, bool music) {
+    th13::sdl::native_controls.bind(*th13::sdl::app, hitbox, music);
+}
+
+int th13_desktop_suspend(bool paused) {
+    using namespace th13::sdl;
+    if (!app) return 0;
+    native_controls.clear();
+    clear_inputs();
+    app->audio_device.suspend(paused);
+    mp_clock.reset();
+    return !paused || app->files.save();
+}
+
 int th13_desktop_poll() {
     using namespace th13::sdl;
     if (!app || app->exiting) return 0;
@@ -2559,6 +2598,8 @@ int th13_desktop_frame(double delta_ms) {
     mp_tasks_remaining = 2;
     mp_clock.elapsed(host_now());
     const bool ok = drive_one_frame(delta_ms / 1000., 1);
+    native_controls.observe_volumes();
+    if (!eagler::touch::Healthy()) return app->fail("TH13 controls failed");
     if (const char* error = app->graphics.backend.error(); *error) return app->fail(error);
     for (unsigned i = 0; ok && native_work && i < 2; ++i) {
         const auto job = native_work;
@@ -2578,6 +2619,7 @@ void th13_desktop_shutdown() {
     th13_loop_stop();
     if (th13::sdl::app && !th13::sdl::app->exiting) th13::sdl::app->quit();
     th13_mp_close();
+    th13::sdl::native_controls.shutdown();
     th13::sdl::app.reset();
 }
 

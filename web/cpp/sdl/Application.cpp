@@ -1,6 +1,10 @@
 #include "ApplicationState.hpp"
 #include "LanguagePack.hpp"
 #include "RuntimePaths.hpp"
+#ifdef TH13_PREPARED_CONTENT
+#include "PreparedContent.hpp"
+#include <eagler/audio/LauncherVolume.hpp>
+#endif
 #include "StageTransitionClock.hpp"
 #include "game/ReplayFastForward.hpp"
 #include "game/TitleFrame.hpp"
@@ -79,6 +83,12 @@ bool ApplicationState::read(const std::string& name, std::vector<u8>& bytes, boo
             return true;
         }
     }
+#ifdef TH13_PREPARED_CONTENT
+    if (prepared_content.mounted()) {
+        if (prepared_content.read(base, bytes)) return true;
+        return required ? fail("Missing game asset: " + base) : false;
+    }
+#endif
     data = static_cast<u8*>(SDL_LoadFile(runtime_paths.asset(base).c_str(), &size));
     if (!data) return required ? fail("Missing game asset: " + base) : false;
     bytes.assign(data, data + size);
@@ -386,6 +396,9 @@ bool ApplicationState::initialize(bool device) {
     environment.screen_offsets = {32, 16, 320, 16};
     environment.playfield_origin = {32, 16};
     if (!files.initialize()) return fail(files.error);
+#ifdef TH13_PREPARED_CONTENT
+    eagler::audio::launcherVolume.Load(files.bgm_volume, files.effect_volume);
+#endif
     audio_device.music_volume = files.bgm_volume;
     audio_device.effect_volume = files.effect_volume;
     load_music_room_catalog();
