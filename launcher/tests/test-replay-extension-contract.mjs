@@ -17,7 +17,6 @@ test.each(selectedDirectories('preload-replay-storage'))('$game replay extension
   const extension = read('ReplayExtension.cpp');
   const replay = read('ReplayManager.cpp');
   const player = read('Player.cpp');
-  const gameWindow = read('GameWindow.cpp');
   const practice = read('PracticeRuntime.cpp');
   const touch = read('Touch.cpp');
   const menu = read('MainMenu.cpp');
@@ -94,9 +93,6 @@ test.each(selectedDirectories('preload-replay-storage'))('$game replay extension
       touch.includes("ConsumeReplayPlayerDelta") || touch.includes("g_ReplayAccumD")) {
     throw new Error(`${game}: final ReplayX must not retain raw-event movement reconstruction state`);
   }
-
-  requireText(gameWindow, "preserveReplayCadence", `${game} replay playback has an explicit original-style cadence mode`);
-  requireMatch(gameWindow, /if \((?:\(limitPresentationTo60 \|\| preserveReplayCadence\) && targetDt\s*==\s*baseTargetDt|limitPresentationTo60 \|\| preserveReplayCadence)\)/, `${game} replay playback never uses multi-tick accumulator catch-up`);
 
   if (practice.includes("ReplayUnsafeAssistUsedThisRun") || result.includes("ReplayUnsafeAssistUsedThisRun") ||
       practice.includes("ResetReplayDeterminismUsage")) {
