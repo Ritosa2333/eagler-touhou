@@ -207,6 +207,8 @@ bool GameBattle::multiplayer_item_player(ItemState& item,ItemPlayer& out){
 }
 bool GameBattle::mp_collect(ItemState& item,bool& convert){
     const int seat=items.multiplayer_current_target;if(seat<0||unsigned(seat)>=mp_options.seat_count)return false;auto& p=*pilots[unsigned(seat)];
+    // Directed life items only show a transfer that already committed.
+    if(item.type==7&&items.multiplayer_targets[items.index_of(item)]>=0)return true;
     if(item.type==5){if(++mp_fragments>=5){mp_fragments=0;for(unsigned i=0;i<mp_options.seat_count;++i)if(!pilots[i]->rewards.add_life())return false;}for(unsigned i=0;i<mp_options.seat_count;++i)pilots[i]->economy.life_fragments=i32(mp_fragments);rank_delta(256);return true;}
     const i32 before=p.economy.rank;EffectOwner owner(*this,unsigned(seat));bool native_convert=false;if(!p.rewards.collect(item,native_convert))return false;mp_rank=std::clamp(mp_rank+(p.economy.rank-before),-1024,1024);convert=convert||mp_all_power_full();return true;
 }
@@ -223,14 +225,27 @@ bool GameBattle::mp_stage_reset(){
     if(!p.player->start_stage())return false;p.communication.reset(&animations.rate);p.economy.communication=0;p.life_hold=p.power_taps=0;p.life_latched=false;p.keys={};}
     return true;
 }
-int GameBattle::mp_life_receiver(unsigned giver)const noexcept{
-    if(giver>=mp_options.seat_count||!pilots[giver])return -1;
-    const auto& p=*pilots[giver];int receiver=-1;
-    if(!p.alive()||(p.keys.held&1)!=0||p.life_latched||p.economy.lives<=0||!stage_active)return -1;
-    for(unsigned j=0;j<mp_options.seat_count;++j){if(giver==j)continue;const auto& q=*pilots[j];if((!q.alive()&&!q.ghost)||(!q.ghost&&q.economy.lives>=9)||distance2(p.player->motion.state.position,q.player->motion.state.position)>400)continue;
-        if(receiver<0||q.ghost>pilots[unsigned(receiver)]->ghost||(q.ghost==pilots[unsigned(receiver)]->ghost&&q.economy.lives<pilots[unsigned(receiver)]->economy.lives))receiver=j;
+namespace {
+bool can_donate_life(const MultiplayerPilot& p) noexcept{
+    return p.alive()&&!(p.keys.held&1)&&!p.life_latched&&p.economy.lives>0;
+}
+void life_candidates(const GameBattle& battle,unsigned giver,eagler::cooperative::LifeRecipient& best) noexcept{
+    const auto& p=*battle.pilots[giver];
+    for(unsigned j=0;j<battle.mp_options.seat_count;++j){
+        if(j==giver)continue;
+        const auto& q=*battle.pilots[j];
+        if(!q.ghost&&(!q.alive()||q.economy.lives>=9))continue;
+        const double distance=distance2(p.player->motion.state.position,q.player->motion.state.position);
+        if(distance<=400)best.consider(int(j),q.ghost,q.economy.lives,distance);
     }
-    return receiver;
+}
+}
+// A HUD preview never reserves a recipient or controls the donor's taps.
+int GameBattle::mp_life_receiver(unsigned giver)const noexcept{
+    if(giver>=mp_options.seat_count||!pilots[giver]||!stage_active||!can_donate_life(*pilots[giver]))return -1;
+    eagler::cooperative::LifeRecipient preview;
+    life_candidates(*this,giver,preview);
+    return preview.seat;
 }
 bool GameBattle::mp_update_rules(){
     ++mp_tick;
@@ -239,11 +254,30 @@ bool GameBattle::mp_update_rules(){
         if(!(held&8))p.life_latched=false;
         if(p.power_gap<25)++p.power_gap;if(p.power_gap>24)p.power_taps=0;
         if(!p.alive()||!stage_active){p.life_hold=0;continue;}
+        bool valid=true;
+        const bool sent=eagler::cooperative::TryLifeTransfer(p.life_hold,(p.keys.pressed&8)!=0,can_donate_life(p),
+            [&](auto& best){life_candidates(*this,i,best);},
+            [&](const auto& best){
+                const auto seat=unsigned(best.seat);
+                auto& q=*pilots[seat];
+                if(!best.revive&&!items.spawn_transfer(7,p.player->motion.state.position,seat))return false;
+                EffectOwner owner(*this,seat);
+                valid=best.revive ? q.revive(true)&&sound(0x2c,0,false)
+                                  : q.rewards.add_life()&&rank_delta(256);
+                if(!valid){
+                    q.economy.lives=best.lives;
+                    q.ghost=best.revive;
+                    return false;
+                }
+                --p.economy.lives;
+                return true;
+            });
+        if(!valid)return false;
+        if(sent){
+            p.life_latched=true;
+            if(!p.display_lives(p.economy.lives,p.economy.life_fragments))return false;
+        }
         int receiver=-1;
-        if(!(held&1)&&!p.life_latched&&p.economy.lives>0){
-            receiver=mp_life_receiver(i);
-            if(receiver>=0){if(eagler::cooperative::AdvanceLifeTransfer(p.life_hold,(p.keys.pressed&8)!=0,true)){auto& q=*pilots[unsigned(receiver)];bool transferred=false;if(q.ghost){--p.economy.lives;transferred=q.revive(true);if(transferred&&!sound(0x2c,0,false))return false;}else if(items.spawn_transfer(7,p.player->motion.state.position,unsigned(receiver))){--p.economy.lives;transferred=true;}if(transferred){p.life_latched=true;p.life_hold=0;}}}else p.life_hold=0;
-        }else if(!p.life_latched)p.life_hold=0;
         if(p.keys.pressed&1){if(p.power_gap>24)p.power_taps=0;p.power_gap=0;++p.power_taps;
             if(p.power_taps>=5){p.power_taps=0;receiver=-1;
                 if(p.economy.power>=p.economy.power_step)for(unsigned j=0;j<mp_options.seat_count;++j){if(i==j)continue;const auto& q=*pilots[j];if(!q.alive()||q.economy.power>=q.economy.max_power||distance2(p.player->motion.state.position,q.player->motion.state.position)>400)continue;
