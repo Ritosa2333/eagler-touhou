@@ -373,3 +373,21 @@ test('a failed TH11 title presentation rejects the preview instead of announcing
     assert.equal(h.ack(retry).ok,false);
   }
 });
+
+for (const port of ['th11','th11-mp']) {
+  test(port+' cancels a forwarded touch without releasing a button',async()=>{
+    const {directTouch}=await import('../../ports/'+port+'/web/sdl-runtime/eagler-host.mjs');
+    const calls=[];
+    const core={sdl_touch:(type,id)=>calls.push([type,id]),sdl_touch_cancel:()=>calls.push(['cancel'])};
+    const viewport={width:640,height:480};
+    const canvas={getBoundingClientRect:()=>({...viewport,left:0,top:0})};
+    const send=action=>directTouch(core,canvas,{id:14,x:454/640,y:49/480,...action},viewport);
+    send({type:'down'});
+    send({type:'cancel'});
+    send({type:'down'});
+    send({action:'cancel'});
+    send({type:'down'});
+    send({type:'up'});
+    assert.deepEqual(calls,[[0,14],['cancel'],[0,14],['cancel'],[0,14],[2,14]]);
+  });
+}
