@@ -107,11 +107,17 @@ before(async () => {
       ctx.onResolve({filter: /account-client$/}, args => /\/(account-session\.ts|cloud-save-sync\.ts|cloud-saves\.ts|browser-session\.ts|CompetitionReplayArchive\.tsx|DuelReplayGroup\.tsx)$/.test(args.importer.replaceAll('\\', '/')) ? {path:'captured-account-client',namespace:'session-edge'} : undefined);
       ctx.onResolve({filter: /session\/browser-session$/}, args => args.importer.replaceAll('\\', '/').endsWith('/app/BrowserLauncher.tsx') ? {path: 'captured-browser-session', namespace: 'session-edge'} : undefined);
       ctx.onResolve({filter: /package-store\.mjs$/}, args => args.importer.replaceAll('\\', '/').endsWith('/app/services/package-acquisition.ts') ? {path: 'gated-package-read', namespace: 'session-edge'} : undefined);
+      ctx.onResolve({filter: /services\/app-shell$/}, args => args.importer.endsWith('browser-session.ts') ? {path:'captured-site-reload', namespace:'session-edge'} : undefined);
       ctx.onResolve({filter: /services\/package-acquisition$/}, args => args.importer.replaceAll('\\', '/').endsWith('/app/session/browser-session.ts') ? {path:'captured-acquisition', namespace:'session-edge'} : undefined);
       ctx.onLoad({filter: /.*/, namespace: 'session-edge'}, args => ({loader: 'ts', resolveDir: project, contents: args.path === 'captured-browser-session' ? `
         import {createBrowserSession as create} from './app/session/browser-session.ts';
         let session; export const getTestSession = () => session;
         export function createBrowserSession(options) {return session = create(options);}
+      ` : args.path === 'captured-site-reload' ? `
+        import {createAppShellService as create} from './app/services/app-shell.ts';
+        export function createAppShellService(options) {
+          return create({...options, reload: window.captureSiteReload ?? options.reload});
+        }
       ` : args.path === 'captured-account-client' ? `
         let sessionResult=new Error('account service offline');
         let accountRequestHandler;
@@ -299,7 +305,7 @@ function directTh06Host() {
   return host;
 }
 async function mountBrowser({initial = '/?game=th06&keep=a%20b', autoReady = true, nativeRoomPreview = false, strictMode = false, blockStorage = false, resourceMode = 'hosted', touchDevice = false, mobileDevice = false,
-  hydrate = false, host = siteManifest(resourceMode), holdHost = false, holdFirstUse = false, seedStorage = () => {}, seedPackages = [], socketBoundary = false, directoryTransport = false, actualHistory = false, fetchBoundary = () => null, extra = null} = {}) {
+  hydrate = false, host = siteManifest(resourceMode), holdHost = false, holdFirstUse = false, seedStorage = () => {}, seedPackages = [], socketBoundary = false, directoryTransport = false, actualHistory = false, routeLoader, fetchBoundary = () => null, extra = null} = {}) {
   api.validateSiteManifest(host); api.validateReleaseCatalog({schema: 'eagler-touhou/release-catalog/1', games: {}});
   Object.defineProperty(env.window.navigator, 'maxTouchPoints', {configurable:true,value:touchDevice ? 2 : 0});
   Object.defineProperty(env.window.navigator, 'userAgentData', {configurable:true,value:{mobile:mobileDevice}});
@@ -354,6 +360,7 @@ async function mountBrowser({initial = '/?game=th06&keep=a%20b', autoReady = tru
   const routes = [{path: '*', element: strictMode ? React.createElement(React.StrictMode, null, element) : element}];
   // Opt-in address integration for actual directory→room navigation. The
   // production session reads window.location after a committed Router change.
+  if (routeLoader) Object.assign(routes[0], {loader: routeLoader, HydrateFallback: () => null});
   const router = actualHistory ? createBrowserRouter(routes, {window: env.window})
     : createMemoryRouter(routes, {initialEntries: ['/?keep=a%20b', initial]});
   router.subscribe(state => mounted.routeEvents.push({action: state.historyAction, location: state.location}));
@@ -5221,6 +5228,86 @@ test('room start binds the run to its native preload without a second navigation
   assert.equal(departure.launchSerial, f.outbound.findLast(message => message.command === 'launch').launchSerial);
   assert.equal(session.room.service.getSnapshot().room?.code, '1234');
   assert.equal(socket.closes.length, 0);
+});
+
+for (const action of ['leave', 'back']) test('a waiting site update cannot reopen a TH08 invitation during ' + action, async t => {
+  const invite = api.encodeRoomInvite({g: 'th08mp', r: '8937', f: true});
+  const registration = Object.assign(new env.window.EventTarget(), {
+    scope: env.window.location.origin + '/', active: {scriptURL: new URL('/app-shell-sw.js', env.window.location).href}, async update() {},
+  });
+  const shell = env.document.createElement('meta');
+  shell.name = 'eagler-react-app-shell';
+  shell.content = JSON.stringify({schema: 'eagler-touhou/react-app-shell/1', origin: 'same-origin', mountPath: '/'});
+  env.document.head.appendChild(shell);
+  const reloads = [], directory = Promise.withResolvers();
+  const worker = {controller: registration.active, async register() {return registration;}, async getRegistration() {return registration;}};
+  Object.defineProperty(env.window.navigator, 'serviceWorker', {value: worker, configurable: true});
+  Object.defineProperty(env.window, 'isSecureContext', {value: true, configurable: true});
+  env.window.captureSiteReload = () => reloads.push(env.window.location.href);
+  let loading = false, leaving = false, commitBlank;
+  t.onTestFinished(() => {
+    commitBlank?.(); directory.resolve(); shell.remove(); delete env.window.captureSiteReload;
+    delete env.window.navigator.serviceWorker; delete env.window.isSecureContext;
+  });
+
+  const f = await mountSyncedRoom({initial: '/?j=' + invite, ...mountedRoomFixture('th08'),
+    actualHistory: true, nativeRoomPreview: true, directoryTransport: true,
+    async routeLoader({request}) {
+      if (leaving && new URL(request.url).pathname === '/lobby.html') {loading = true; await directory.promise;}
+      return null;
+    },
+  });
+  const session = api.getTestSession(), runtime = () => session.getRuntime().getSnapshot();
+  await until(() => session.room.service.getSnapshot().preparation?.status === 'ready', 'TH08 preview', 15_000);
+  assert.equal(await session.appShell.ready, registration);
+  const socket = f.sockets[0], epoch = runtime().epoch;
+  assert.ok(epoch != null && runtime().roomPreview);
+  await until(() => f.router.state.location.state?.eaglerTouhouMpRoom === '8937' &&
+    f.router.state.navigation.state === 'idle', 'invitation history ready');
+  await React.act(async () => {
+    // Another page activates the site update while this room still owns the iframe.
+    registration.installing = Object.assign(new env.window.EventTarget(), {scriptURL: registration.active.scriptURL, state: 'installing'});
+    registration.dispatchEvent(new env.window.Event('updatefound'));
+    worker.controller = registration.active = registration.installing;
+    registration.installing = null;
+    worker.controller.state = 'activated';
+    worker.controller.dispatchEvent(new env.window.Event('statechange'));
+  });
+  assert.equal(runtime().epoch, epoch);
+  assert.equal(session.appShell.getSnapshot().state.reloadPending, true);
+  assert.deepEqual(reloads, []);
+
+  // A child navigation is asynchronous. The old URL also survives leave()
+  // until the directory finishes loading and the Router commits its address.
+  const replace = f.native.location.replace.bind(f.native.location);
+  f.native.location.replace = url => {
+    if (url !== 'about:blank') return replace(url);
+    commitBlank = () => {
+      commitBlank = undefined;
+      replace(url);
+      f.frame.dispatchEvent(new env.window.Event('load'));
+    };
+  };
+  leaving = true;
+  if (action === 'leave') await click('#mpLeaveRoom');
+  else await React.act(async () => env.window.history.back());
+  await until(() => !!commitBlank, 'retiring the child document');
+  assert.equal(runtime().epoch, null);
+  assert.equal(socket.closes.length, 0);
+  assert.equal(session.room.service.getSnapshot().room.code, '8937');
+  const whileUnloading = session.appShell.getSnapshot().state.reloadScheduled;
+  await React.act(async () => commitBlank());
+  await until(() => loading, 'directory navigation pending');
+  assert.deepEqual(socket.closes, [{code: 1000, reason: 'leave room'}]);
+  assert.equal(session.room.service.getSnapshot().room, null);
+  assert.equal(new URL(env.window.location.href).searchParams.get('j'), invite);
+  const whileNavigating = session.appShell.getSnapshot().state.reloadScheduled;
+  await React.act(async () => directory.resolve());
+  await until(() => env.window.location.pathname === '/lobby.html' && reloads.length, 'update after lobby commit');
+  assert.deepEqual([whileUnloading, whileNavigating], [false, false]);
+  assert.equal(reloads.length, 1);
+  assert.equal(new URL(reloads[0]).pathname, '/lobby.html');
+  assert.equal(new URL(reloads[0]).searchParams.has('j'), false);
 });
 
 for (const nextCode of [null, '8937', '7654']) {
