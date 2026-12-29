@@ -1,5 +1,8 @@
 #include <eagler/input/NativeTouch.hpp>
 #include "../../th10/native-interruption.hpp"
+#include "../../../common/src/input/TouchLayer.hpp"
+#include <imgui.h>
+#include <imgui_freetype.h>
 #include <GLES3/gl3.h>
 #include <nlohmann/json.hpp>
 #include <cassert>
@@ -128,7 +131,7 @@ int main() {
     SDL_GL_SetAttribute(SDL_GL_CONTEXT_PROFILE_MASK, SDL_GL_CONTEXT_PROFILE_ES);
     SDL_GL_SetAttribute(SDL_GL_CONTEXT_MAJOR_VERSION, 3);
     SDL_GL_SetAttribute(SDL_GL_CONTEXT_MINOR_VERSION, 0);
-    nlohmann::json config{{"schema", "eagler-touhou/native-touch/1"}, {"fontPrefix", TOUCH_FONT_PREFIX},
+    nlohmann::json config{{"schema", "eagler-touhou/native-touch/1"}, {"fontPrefix", TOUCH_FONT_PREFIX "-sc"},
         {"density", 1.5}, {"locale", 1}, {"options", nlohmann::json::object()}};
     for (const auto& [name, x] : {std::pair{"landscape", .25}, std::pair{"portrait", .75}}) {
         auto& layout = config["profiles"][name];
@@ -159,6 +162,19 @@ int main() {
     layout(960, 405, {0, 36, 960, 297}, 84, 45, 279.f / 228);
     // The narrow layout is constrained by width instead of height.
     layout(270, 960, {0, 0, 270, 960}, 21, 594, 228.f / 168);
+    // TH03 sends U+21E7 for its held Shift button. Test the actual ImGui atlas
+    // so a font fallback to '?' cannot pass by matching the configured text.
+    config["functionKey"] = {{"keyCode", 16}, {"label", "\u21e7"}, {"hold", true}};
+    for (const auto* prefix : {TOUCH_FONT_PREFIX "-sc", TOUCH_FONT_PREFIX "-jp"}) {
+        config["fontPrefix"] = prefix;
+        std::ofstream(path) << config;
+        assert(Configure(path.c_str(), {FireMode::Held}));
+        ImFontAtlas atlas;
+        assert(detail::AddControlFonts(atlas));
+        assert(ImGuiFreeType::BuildFontAtlas(&atlas, 0));
+        assert(atlas.Fonts[0]->FindGlyphNoFallback(0x21e7));
+        Shutdown();
+    }
     std::remove(path.c_str());
     SDL_Quit();
 }

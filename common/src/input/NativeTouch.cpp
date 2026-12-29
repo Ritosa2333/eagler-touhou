@@ -362,7 +362,10 @@ bool detail::AddControlFonts(ImFontAtlas& atlas){
         if(!file.seekg(0).read(data,length)){ImGui::MemFree(data);return nullptr;}
         return atlas.AddFontFromMemoryTTF(data,static_cast<int>(length),size*state.density,&config,ranges);
     };
-    state.buttonFont=load("-600.ttf",14,buttonConfig,atlas.GetGlyphRangesChineseFull());
+    // The installed fonts are subset to the launcher labels. Let FreeType see
+    // the full BMP subset, including function symbols like TH03's U+21E7.
+    static constexpr ImWchar buttonRanges[]{0x20,0xfffd,0};
+    state.buttonFont=load("-600.ttf",14,buttonConfig,buttonRanges);
     state.largeFont=load("-700.ttf",36,largeConfig,atlas.GetGlyphRangesDefault());
     state.panels.labelFont=state.buttonFont;
     return state.buttonFont && state.largeFont;
