@@ -19,8 +19,16 @@ public:
     class Timeline
     {
     public:
-        std::uint32_t Next(const RollbackCore &core) const;
-        std::uint32_t LiveFrame(const RollbackCore &core) const;
+        std::uint32_t Next(const RollbackCore &core) const
+        {
+            const auto last = core.LastSimulatedFrame();
+            return last == INVALID_FRAME ? 0 : last + 1;
+        }
+        std::uint32_t LiveFrame(const RollbackCore &core) const
+        {
+            return Replaying() ? lastReplay_ + 1 : Next(core);
+        }
+        std::uint32_t ReplayEnd() const { return Replaying() ? lastReplay_ + 1 : INVALID_FRAME; }
         std::uint32_t Confirmed(const RollbackCore &core) const;
         FrameDecision Prepare(const RollbackCore &core, std::uint32_t frame,
                               bool confirmedOnly = false) const;

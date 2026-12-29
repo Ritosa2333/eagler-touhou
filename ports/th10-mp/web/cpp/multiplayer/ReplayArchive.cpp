@@ -249,9 +249,8 @@ bool ReplayArchive::Stamp(u32 frame,u32 stage){
 }
 bool ReplayArchive::Commit(const NetplayRuntime& runtime){
     if(!Recording())return Playing();
-    const auto confirmed=runtime.ConfirmedThroughAllRemotes(),last=runtime.LastSimulatedFrame();
-    if(confirmed==Netplay::INVALID_FRAME||last==Netplay::INVALID_FRAME)return true;
-    const u32 through=std::min(confirmed,last);
+    const auto through=runtime.ConfirmedFrame();
+    if(through==Netplay::INVALID_FRAME)return true;
     while(next_<=through){
         const auto& entry=stamps_[next_%stamps_.size()];Netplay::InputReplay::Frame inputs;
         if(entry.frame!=next_||!runtime.ConfirmedInputs(next_,&inputs)||

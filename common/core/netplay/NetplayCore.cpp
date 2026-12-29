@@ -1,4 +1,5 @@
 #include <eagler/netplay/NetplayCore.hpp>
+#include <eagler/netplay/FrameDriver.hpp>
 
 #include <algorithm>
 #include <utility>
@@ -832,4 +833,67 @@ bool RollbackCore::ApplyInputPacket(const InputPacket &packet, RemoteInputResult
         *worstResult = worst;
     return true;
 }
+
+// The split-phase driver is part of the core used by both Web and native
+// consumers. Only the synchronous adapter requires the outer update loop.
+std::uint32_t FrameDriver::Timeline::Confirmed(const RollbackCore &core) const
+{
+    if (Replaying() || core.HasRollbackRequest())
+        return INVALID_FRAME;
+    const auto remote = core.ConfirmedThroughAllRemotes();
+    const auto local = core.ConfirmedThrough(core.Configuration().localPlayer);
+    const auto last = core.LastSimulatedFrame();
+    if (remote == INVALID_FRAME || local == INVALID_FRAME || last == INVALID_FRAME)
+        return INVALID_FRAME;
+    return std::min({remote, local, last});
+}
+
+FrameDecision FrameDriver::Timeline::Prepare(const RollbackCore &core, std::uint32_t frame,
+                                             bool confirmedOnly) const
+{
+    if (frame == INVALID_FRAME || frame != Next(core) || core.HasRollbackRequest() ||
+        (Replaying() && frame > lastReplay_))
+        return {};
+    if (confirmedOnly)
+    {
+        const auto remote = core.ConfirmedThroughAllRemotes();
+        if (remote == INVALID_FRAME || remote < frame)
+            return {};
+    }
+    return core.PrepareFrame(frame);
+}
+
+bool FrameDriver::Timeline::Finish(RollbackCore &core, std::uint32_t frame,
+                                   const FrameDecision &decision, bool confirmedOnly) const
+{
+    // A split update/draw must still match the decision at publication time.
+    const auto expected = Prepare(core, frame, confirmedOnly);
+    return decision.canAdvance && expected.canAdvance &&
+           expected.predictedMask == decision.predictedMask && expected.inputs == decision.inputs &&
+           core.MarkSimulated(frame, decision);
+}
+
+bool FrameDriver::Timeline::Rewind(RollbackCore &core, std::uint32_t first,
+                                   std::uint32_t checkpointSpan)
+{
+    const auto mismatch = core.RollbackFrame();
+    const auto end = LiveFrame(core);
+    if (mismatch == INVALID_FRAME || mismatch >= Next(core) || first > mismatch ||
+        mismatch - first >= checkpointSpan || end - mismatch > core.Configuration().maxRollbackFrames ||
+        !core.RewindSimulationTo(first))
+        return false;
+    // An earlier correction between slices must preserve the original end.
+    lastReplay_ = end - 1;
+    return true;
+}
+
+bool FrameDriver::Timeline::FinishCorrection(const RollbackCore &core, bool lifecycleBoundary)
+{
+    if (!Replaying() || core.HasRollbackRequest() ||
+        (!lifecycleBoundary && Next(core) != LiveFrame(core)))
+        return false;
+    lastReplay_ = INVALID_FRAME;
+    return true;
+}
+
 } // namespace Netplay

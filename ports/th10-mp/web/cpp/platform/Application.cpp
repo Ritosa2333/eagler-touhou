@@ -301,7 +301,6 @@ i32 Application::multiplayer_update(){
         const auto rollbackFrame=runtime.RollbackFrame();
         const auto last=runtime.LastSimulatedFrame();
         if(last!=Netplay::INVALID_FRAME&&rollbackFrame<=last){
-            const auto end=runtime.PredictionFrontier();
             std::uint32_t replayFrom=rollbackFrame;
             // Freeze the complete endpoint before the first restore. A nested
             // request during chunked correction must not publish old history.
@@ -309,9 +308,8 @@ i32 Application::multiplayer_update(){
                 publish_touch_input_frontier();freeze_remote_player_presentation();
             }
             if(!rollback->RestoreTo(rollbackFrame,&replayFrom)){multiplayer_fail("Restore checkpoint");return -1;}
-            if(!runtime.RewindSimulationTo(replayFrom)){multiplayer_fail("Rewind input history");return -1;}
+            if(!runtime.BeginCorrection(replayFrom)){multiplayer_fail("Rewind input history");return -1;}
             if(!world->audio_events.DiscardFrom(replayFrom)){multiplayer_fail("Rewind audio history");return -1;}
-            runtime.BeginCorrection(end);
             multiplayer_corrected_presentation_pending=false;
             ++multiplayer_rollbacks;
         }else runtime.ClearRollbackRequest();
@@ -376,7 +374,9 @@ i32 Application::multiplayer_update(){
             world->rollback_resimulating=false;
             ++multiplayer_resimulated_frames;++replayed;
         }
-        runtime.EndCorrection();
+        if(!runtime.EndCorrection(state.pending_screen!=value.screen)){
+            multiplayer_fail("Finish corrected input history");return -1;
+        }
         multiplayer_corrected_presentation_pending=true;
         // A fully recovered callback may attempt its one already-due forward
         // tick even after history used the budget. Do not permanently spend
@@ -637,9 +637,9 @@ bool Application::multiplayer_finalize_frame(){
     work_timing::PhaseScope work_phase(work_timing::state,work_timing::Phase::ConfirmedCommit);
     if(!world->commit_audio()){multiplayer_fail("Commit audio after tick");return false;}
     if(!world->commit_replay()){multiplayer_fail("Commit Replay after tick");return false;}
-    const auto confirmed=state.netplay_runtime.ConfirmedThroughAllRemotes();
+    const auto confirmed=state.netplay_runtime.ConfirmedFrame();
     if(confirmed!=Netplay::INVALID_FRAME){
-        const auto frontier=std::min(confirmed,frame)+1;
+        const auto frontier=confirmed+1;
         // Drop every checkpoint which could contain the retired graph before
         // physical reclamation. The retirement queue itself is not journaled.
         if(world->rollback)world->rollback->DiscardBefore(frontier);

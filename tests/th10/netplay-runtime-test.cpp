@@ -1,8 +1,9 @@
-#include "../web/cpp/multiplayer/NetplayRuntime.hpp"
-#include "../web/cpp/multiplayer/InputLanes.hpp"
+#include "../../ports/th10-mp/web/cpp/multiplayer/NetplayRuntime.hpp"
+#include "../../ports/th10-mp/web/cpp/multiplayer/InputLanes.hpp"
 
 #include <cassert>
 #include <limits>
+#include "../runtime/correction-end.hpp"
 
 using namespace th10::multiplayer;
 
@@ -94,13 +95,14 @@ void test_network_gap_tail_startup_lock(){
         for(unsigned seat=0;seat<setup.playerCount;++seat)assert(peer_first.inputs[seat]==first.inputs[seat]);
         assert(peer.MarkSimulated(0,peer_first));
         assert_tail_choices(peer,!enabled,!extra_draw,true);
-        assert(host.MarkSimulated(0,first)&&host.RewindSimulationTo(0));
-        // Rewinding the cursor back to "never simulated" must not reopen it.
-        assert(host.LastSimulatedFrame()==Netplay::INVALID_FRAME);
+        auto changed=first;changed.inputs[0].buttons^=1;
+        assert(!host.MarkSimulated(0,changed)&&host.NextFrame()==0);
+        assert(host.MarkSimulated(0,first)&&!host.MarkSimulated(0,first));
+        assert(!host.BeginCorrection(0)&&host.NextFrame()==1);
         assert_tail_choices(host,enabled,extra_draw,true);
         assert(!host.SetNetworkGapTailEnabled(!enabled));
         assert(!host.SetNetworkTailPresentationEnabled(!extra_draw));
-        assert(host.MarkSimulated(0,host.Prepare(0))&&host.CanRetireRun());
+        assert(host.CanRetireRun());
         assert(host.RetireRun());
         assert_tail_choices(host,enabled,extra_draw,true);
         assert(!host.SetNetworkGapTailEnabled(!enabled));
@@ -131,9 +133,10 @@ void test_network_gap_tail_startup_lock(){
         NetplayRuntime host,peer;assert(host.Reset(setup,94)&&peer.Reset(other,94));
         assert(host.SetNetworkGapTailEnabled(true));
         assert(host.SetNetworkTailPresentationEnabled(true));tail_handshake(host,peer);
-        assert(host.SubmitRemote(1,0,Netplay::FrameInput{})==Netplay::RemoteInputResult::Accepted);
         assert(!host.HasLocalCapture(0)&&host.MarkSimulated(0,host.Prepare(0)));
-        assert(host.RewindSimulationTo(0)&&!host.HasLocalCapture(0));
+        assert(host.SubmitRemote(1,0,Netplay::FrameInput(1))==Netplay::RemoteInputResult::RollbackRequired);
+        assert(host.BeginCorrection(0)&&!host.HasLocalCapture(0));
+        assert(host.LastSimulatedFrame()==Netplay::INVALID_FRAME);
         assert_tail_choices(host,true,true,true);
         assert(!host.SetNetworkGapTailEnabled(false));
         assert(!host.SetNetworkTailPresentationEnabled(false));
@@ -200,7 +203,9 @@ void test_network_gap_tail_preserved_frontier(){
     }
     assert(host.MissingRemoteInputs()==12&&host.PredictionFrontier()==13);
     assert(host.TakeRollbackDepth()==0);
-    host.BeginCorrection(13);assert(host.RewindSimulationTo(5));
+    auto changed=target;changed.buttons|=InputLanes::kBomb;
+    assert(host.SubmitRemote(1,5,changed)==Netplay::RemoteInputResult::RollbackRequired);
+    assert(host.BeginCorrection(5));
     assert(host.TakeRollbackDepth()==8&&host.TakeRollbackDepth()==0);
     assert(host.NextFrame()==5&&host.MissingRemoteInputs()==12&&!host.CanCapture());
     NetworkInputGapPacing pacing;pacing.Reset(0);
@@ -210,13 +215,16 @@ void test_network_gap_tail_preserved_frontier(){
         assert(host.MarkSimulated(frame,host.Prepare(frame)));
         assert(host.MissingRemoteInputs()==12);
     }
-    host.EndCorrection();assert(host.CanCapture());
+    assert(host.EndCorrection()&&host.CanCapture());
     assert(host.CaptureLocal(13,target));
     // An exact newest slot cannot fill the older hole or extend H=12.
     assert(host.SubmitRemote(1,13,target)==Netplay::RemoteInputResult::Accepted);
     assert(host.InputPresent(1,13)&&!host.Prepare(13).canAdvance);
-    for(std::uint32_t frame=1;frame<=12;++frame)
-        assert(host.SubmitRemote(1,frame,target)==Netplay::RemoteInputResult::PredictionCorrect);
+    for(std::uint32_t frame=1;frame<=12;++frame){
+        const auto result=host.SubmitRemote(1,frame,frame==5?changed:target);
+        if(frame==5)assert(result==Netplay::RemoteInputResult::Duplicate);
+        else assert(result==Netplay::RemoteInputResult::PredictionCorrect);
+    }
     assert(host.MissingRemoteInputs()==0&&!host.HasRollbackRequest());
     assert(host.Prepare(13).canAdvance&&host.MarkSimulated(13,host.Prepare(13)));
     assert(!host.SetNetworkGapTailEnabled(false));
@@ -226,7 +234,57 @@ void test_network_gap_tail_preserved_frontier(){
 }
 }
 
+// Compare all confirmed seats with the exact stream. A new packet between
+// slices moves the mismatch back, but never shrinks the discarded suffix.
+static void nested_correction(unsigned seats){
+    NetplayRuntime peers[3];
+    for(unsigned seat=0;seat<seats;++seat){
+        auto setup=tail_setup();setup.playerCount=seats;setup.localPlayer=seat;
+        if(seats==3)setup.loadouts[2]={0,1};
+        assert(peers[seat].Reset(setup,108));
+    }
+    for(bool ready:{false,true}){
+        for(unsigned i=0;i<seats;++i)for(unsigned j=0;j<seats;++j)if(i!=j)
+            assert(peers[i].ApplySession(ready?peers[j].Ready():peers[j].Hello())==Netplay::SessionPacketResult::Accepted);
+        if(!ready)for(unsigned i=0;i<seats;++i)peers[i].MarkLocalReady();
+    }
+    auto& r=peers[0];
+    const auto input=[](unsigned seat,unsigned frame){
+        return Netplay::FrameInput(1u<<((seat+frame)%6));
+    };
+    constexpr unsigned end=6;
+    for(unsigned f=0;f<=end;++f){
+        assert(r.CaptureLocal(f,input(0,f)));
+        if(f<end)assert(r.MarkSimulated(f,r.Prepare(f)));
+    }
+    assert(r.SubmitRemote(1,4,input(1,4))==Netplay::RemoteInputResult::RollbackRequired);
+    assert(!r.BeginCorrection(5)&&r.BeginCorrection(3));
+    assert(r.MarkSimulated(3,r.Prepare(3))&&r.MarkSimulated(4,r.Prepare(4)));
+    const auto stale=r.Prepare(5);assert(stale.canAdvance);
+    assert(r.SubmitRemote(seats-1,0,input(seats-1,0))==Netplay::RemoteInputResult::RollbackRequired);
+    assert(!r.MarkSimulated(5,stale)&&!r.EndCorrection(true));
+    assert(r.BeginCorrection(0)&&r.CorrectionEnd()==end&&!r.CanCapture());
+    for(unsigned f=0;f<=end;++f)for(unsigned seat=1;seat<seats;++seat){
+        const auto result=r.SubmitRemote(seat,f,input(seat,f));
+        assert(result==Netplay::RemoteInputResult::Accepted||result==Netplay::RemoteInputResult::Duplicate);
+    }
+    for(unsigned f=0;f<end;++f){
+        const auto d=r.Prepare(f);
+        assert(d.canAdvance&&!d.predictedMask&&r.MarkSimulated(f,d));
+        assert(r.ConfirmedFrame()==Netplay::INVALID_FRAME);
+    }
+    check_correction_end(r,end);
+    assert(r.EndCorrection()&&r.ConfirmedFrame()==end-1&&r.HasLocalCapture(end));
+    assert(r.MarkSimulated(end,r.Prepare(end))&&r.ConfirmedFrame()==end);
+    for(unsigned f=0;f<=end;++f){
+        std::array<Netplay::FrameInput,Netplay::MAX_PLAYERS> recorded{};
+        assert(r.ConfirmedInputs(f,&recorded));
+        for(unsigned seat=0;seat<seats;++seat)assert(recorded[seat]==input(seat,f));
+    }
+}
+
 int main() {
+    nested_correction(2);nested_correction(3);
     test_network_gap_tail_startup_lock();
     test_network_gap_tail_preserved_frontier();
     for(unsigned mode:{1u,2u}){
@@ -288,7 +346,8 @@ int main() {
     assert(host.HasRollbackRequest());
     assert(host.RollbackFrame() == 0);
 
-    host.ClearRollbackRequest();
+    assert(!host.Prepare(1).canAdvance&&host.BeginCorrection(0));
+    assert(host.MarkSimulated(0,host.Prepare(0))&&host.EndCorrection());
     assert(!host.HasRollbackRequest());
 
     // Test the title's real config, not just an opt-in common-core fixture.

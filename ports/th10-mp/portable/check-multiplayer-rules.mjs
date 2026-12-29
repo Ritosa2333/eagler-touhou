@@ -68,7 +68,7 @@ for (const [name, sources, flags = []] of [
       'web/cpp/game/Arithmetic.cpp'].map(path=>resolve(root,path)),softfloat,
   ], ['-DTH_ENABLE_MULTIPLAYER_GAMEPLAY=1']],
   ['netplay-runtime', [
-    resolve(root,'tests/netplay-runtime-test.cpp'),
+    resolve(root,'../../tests/th10/netplay-runtime-test.cpp'),
     resolve(root,'web/cpp/multiplayer/NetplayRuntime.cpp'),
     resolve(root,'web/cpp/multiplayer/SessionSetup.cpp'),
     resolve(common,'core/netplay/NetplayProtocol.cpp'),
@@ -85,7 +85,7 @@ for (const [name, sources, flags = []] of [
       .map(name=>resolve(common,'core/netplay',name+'.cpp')),
   ], ['-DTH_ENABLE_MULTIPLAYER_GAMEPLAY=1']],
   ['netplay-generation', [
-    resolve(root,'tests/netplay-generation-test.cpp'),
+    resolve(root,'../../tests/th10/netplay-generation-test.cpp'),
     resolve(root,'web/cpp/multiplayer/NetplayRuntime.cpp'),
     resolve(root,'web/cpp/multiplayer/SessionSetup.cpp'),
     resolve(common,'platform/web/netplay/BrowserPeerTransport.cpp'),
@@ -98,7 +98,7 @@ for (const [name, sources, flags = []] of [
       'web/cpp/game/Arithmetic.cpp','web/cpp/game/GameMath.cpp'].map(path=>resolve(root,path)),softfloat,
   ], ['-DTH_ENABLE_MULTIPLAYER_GAMEPLAY=1','-ffp-contract=off','-fno-strict-aliasing']],
   ['multiplayer-replay-archive', [
-    resolve(root,'tests/multiplayer-replay-archive-test.cpp'),
+    resolve(root,'../../tests/th10/multiplayer-replay-archive-test.cpp'),
     resolve(root,'web/cpp/multiplayer/ReplayArchive.cpp'),
     resolve(root,'web/cpp/multiplayer/NetplayRuntime.cpp'),
     resolve(root,'web/cpp/multiplayer/SessionSetup.cpp'),

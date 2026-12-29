@@ -1,4 +1,5 @@
 #include "NetplayRuntime.hpp"
+#include "../runtime/correction-end.hpp"
 #include "SpectatorStream.hpp"
 #include "InputSample.hpp"
 #include "support/previous-rule-contract.hpp"
@@ -548,7 +549,8 @@ static void correction_continuation_late_inputs(unsigned count,unsigned checkpoi
     }
     const auto future=exact.Prepare(end);
     assert(future.canAdvance&&!future.predictedMask&&r.ConfirmedThrough()==end);
-    assert(!r.Prepare(end).canAdvance&&!r.MarkSimulated(end,future));
+    check_correction_end(r,end);
+    assert(!r.MarkSimulated(end,future));
     assert(!r.ConfirmedInputs(end-1,corrected)&&!r.CanRetire());
     assert(r.EndCorrection()&&!r.Correcting()&&r.CorrectionEnd()==Netplay::INVALID_FRAME&&
            r.NextFrame()==end&&r.NextCaptureFrame()==end+1&&r.HasCapture(end));
