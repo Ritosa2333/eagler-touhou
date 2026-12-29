@@ -92,7 +92,9 @@ void Renderer::resize_surface(u32 id,u32 previousScale){
  glFramebufferTexture2D(GL_DRAW_FRAMEBUFFER,GL_COLOR_ATTACHMENT0,GL_TEXTURE_2D,texture,0);
  bind_framebuffer(GL_READ_FRAMEBUFFER,g.framebuffer);glDisable(GL_SCISSOR_TEST);
  glBlitFramebuffer(0,0,s.width*previousScale,s.height*previousScale,0,0,s.width*s.pixelScale,s.height*s.pixelScale,GL_COLOR_BUFFER_BIT,GL_LINEAR);
- glDeleteTextures(1,&g.texture);glDeleteFramebuffers(1,&g.framebuffer);
+ // Leave the split read/draw bindings before releasing the old color attachment.
+ bind_framebuffer(GL_FRAMEBUFFER,0);
+ glDeleteFramebuffers(1,&g.framebuffer);glDeleteTextures(1,&g.texture);
  g.texture=texture;g.framebuffer=framebuffer;g.attached=~0u;g.sampler={};
  boundTexture=readFramebuffer=drawFramebuffer=~0u;
 }
