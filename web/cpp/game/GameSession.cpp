@@ -2,7 +2,6 @@
 #include "RuntimeCost.hpp"
 #include "AnmPresentation.hpp"
 #include "HighRefresh.hpp"
-#include "PresentationAudit.hpp"
 #include "MusicCatalog.hpp"
 
 namespace th11 {
@@ -456,22 +455,6 @@ bool GameSession::draw(AnmRenderer& renderer,AsciiText* overlay) {
     renderer.fog_channels={fog.channels[0],fog.channels[1],fog.channels[2]};renderer.fog_start=fog.near_distance;
     for(const auto& pass:scene_draw_passes) {
         runtime_cost::Scope measured(2+u32(pass.kind));
-        u32 audit_owner=0;
-        switch(pass.kind){
-        case SceneDrawKind::StageBackground:audit_owner=1;break;
-        case SceneDrawKind::StageForeground:audit_owner=2;break;
-        case SceneDrawKind::Player:audit_owner=3;break;
-        case SceneDrawKind::Items:audit_owner=4;break;
-        case SceneDrawKind::Lasers:audit_owner=5;break;
-        case SceneDrawKind::Bullets:audit_owner=6;break;
-        case SceneDrawKind::Spell:audit_owner=7;break;
-        case SceneDrawKind::HudInner:case SceneDrawKind::HudOuter:audit_owner=8;break;
-        case SceneDrawKind::AsciiInner:case SceneDrawKind::AsciiOuter:audit_owner=9;break;
-        case SceneDrawKind::ScorePopups:audit_owner=10;break;
-        case SceneDrawKind::Animation:audit_owner=12+pass.layer;break;
-        default:audit_owner=11;break;
-        }
-        presentation_audit::scope(audit_owner);
         // 3D scene objects live in world coordinates which the STD script may
         // rebase; a small step limit snaps those authored resets.
         high_refresh::position_limit=(pass.kind==SceneDrawKind::StageBackground||pass.kind==SceneDrawKind::StageForeground)?32.f:128.f;
@@ -509,7 +492,6 @@ bool GameSession::draw(AnmRenderer& renderer,AsciiText* overlay) {
         }
         if(overlay&&pass.kind==SceneDrawKind::AsciiOuter&&!overlay->draw(renderer,0,compositor.full_camera,compositor.play_camera))return fail("frame statistics draw failed");
     }
-    presentation_audit::scope(0);
     high_refresh::position_limit=128.f;
     renderer.continuous=false;
     renderer.flush();
