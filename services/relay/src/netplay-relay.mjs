@@ -46,6 +46,7 @@ import {
   normalizeRelaySignal,
   normalizeMeshData,
   restrictInitialIce,
+  SpectatorHistory,
   clearSpectatorHistory,
   stopSpectatorStream,
   hasPendingSpectators,
@@ -592,7 +593,7 @@ function getRun(room, runId) {
       admittedSpectators: new Set(),
       claimedSpectators: new Set(),
       spectatorClients: new Map(),
-      spectatorHistory: [],
+      spectatorHistory: new SpectatorHistory(),
       spectatorHistoryBytes: 0,
       spectatorGraceTimer: null,
       spectatorAdmissionOpen: false,
@@ -808,7 +809,7 @@ function beginCooperativeSpectatorSession(roomId, runId, room, run, message) {
   if(match){run.spectatorPc98=null;run.spectatorSelection=null;}
   run.spectatorNativeReplay = new SpectatorReplayTransfer(message.session);
   run.spectatorStages = null; run.spectatorStageTiming = null;
-  run.spectatorHistory = []; run.spectatorHistoryBytes = 0;
+  run.spectatorHistory = new SpectatorHistory(); run.spectatorHistoryBytes = 0;
   run.spectatorComplete = run.spectatorStopped = run.spectatorHostStopped = run.spectatorHistoryUnavailable = false;
   run.spectatorTimeline = true; run.spectatorAdmissionOpen = false;
   if (run.spectatorGraceTimer) clearTimeout(run.spectatorGraceTimer);
@@ -885,10 +886,10 @@ function acceptCooperativeSpectatorPayload(roomId, runId, room, run, payload) {
       }
       else if (kind === 'checkpoint') {
         // Retain every intervening stage for a viewer still downloading its
-        // first prefix. Jumping to the newest array would leave an input gap.
+        // first prefix. Jumping to the newest stage would leave an input gap.
         const queue = target.spectatorQueuedStages ||= [];
         queue.push(stream.history);
-        if (queue.length > 32 || queue.reduce((sum, rows) => sum + rows.reduce((n, row) => n + row.length, 0), 0) > 16 * 1024 * 1024)
+        if (queue.length > 32 || queue.reduce((sum, history) => sum + history.byteLength, 0) > 16 * 1024 * 1024)
           target.close(1013, 'spectator stage history too slow');
       }
     if (first || stream.ended || kind === 'segment-end' || kind === 'checkpoint') { broadcastLobby(room); roomDirectory.changed(); }
@@ -3161,7 +3162,7 @@ function handleSpectatorConnection(socket, roomId, runId, spectatorId, playerCou
         if (!history) {socket.close(1011, 'spectator stage history gap'); return;}
         index = 0;
       }
-      const first = history[index];
+      const first = history.at(index);
       if (!first) {
         if (run.spectatorStages && !sendSpectatorPayload(socket, run.spectatorStages.bootstrap(), roomId, runId, spectatorId)) return;
         socket.spectatorReplaying = false;
@@ -3170,16 +3171,23 @@ function handleSpectatorConnection(socket, roomId, runId, spectatorId, playerCou
       if (run.spectatorStages || pc98Replay || run.th075Spectator) {
         // Keep packets individually decodable and yield after a bounded burst,
         // rather than waiting for a timer between every checkpoint chunk.
-        for (let sent = 0; sent < 64 && history[index] && socket.bufferedAmount <= 64 * 1024; ++sent)
-          if(history[index].metadata){sendSignal(socket,history[index++].metadata);}
-          else if (!sendSpectatorPayload(socket, history[index++], roomId, runId, spectatorId)) return;
+        for (let sent = 0; sent < 64 && index < history.length && socket.bufferedAmount <= 64 * 1024; ++sent) {
+          const packet = history.at(index++);
+          if (packet.metadata) sendSignal(socket, packet.metadata);
+          else if (!sendSpectatorPayload(socket, packet, roomId, runId, spectatorId)) return;
+        }
         socket.spectatorReplayTimer = setTimeout(replay, 0);
         return;
       }
       const batch = [first];
       index++;
       if (!run.spectatorPc98 && (first.length === 46 || first.length === 126))
-        while (batch.length < 64 && history[index]?.length === first.length) batch.push(history[index++]);
+        while (batch.length < 64) {
+          const packet = history.at(index);
+          if (packet?.length !== first.length) break;
+          batch.push(packet);
+          ++index;
+        }
       if (!sendSpectatorPayload(socket, Buffer.concat(batch), roomId, runId, spectatorId)) return;
       socket.spectatorReplayTimer = setTimeout(replay, 0);
     };
@@ -3575,7 +3583,8 @@ server.on('connection', (socket, request) => {
         run.spectatorComplete = false;
         // A complete initializer permits bounded per-match history even when
         // the same player connections keep running through native Retry.
-        run.spectatorHistory = run.spectatorTiming ? [run.spectatorTiming] : [];
+        run.spectatorHistory = new SpectatorHistory();
+        if (run.spectatorTiming) run.spectatorHistory.push(run.spectatorTiming);
         run.spectatorHistoryBytes = run.spectatorTiming?.length || 0;
         if (run.spectatorHistoryUnavailable) {
           run.spectatorHistoryUnavailable = false;
