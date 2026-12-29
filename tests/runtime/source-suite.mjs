@@ -13,6 +13,7 @@ const comparisons = {
     ['attack-queue', 'Round reset discards queued attacks even when the next update is frozen'],
     ['bullet-draw', 'Resetting bullets clears draw indices before the next update'],
     ['network-input', 'Network inputs wait for both players and preserve ordered frames under jitter'],
+    ['replay-observers', 'TH09 records CPU decisions and snapshots hazards before the player clears them'],
   ],
   th11: [
     ['frame-statistics', 'frame windows count simulated ticks once'],
