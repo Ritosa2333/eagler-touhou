@@ -3,7 +3,7 @@
 // Opt-in, main-thread diagnostics for th09 development builds. These
 // counters are neither game state nor rollback state. Builds with diagnostics
 // disabled compile every call site away.
-#if TH09_DEVELOPMENT_HARNESS || TH09_NATIVE_PERFORMANCE
+#if TH09_DIAGNOSTICS || TH09_NATIVE_PERFORMANCE
 #include <array>
 #include <cstdint>
 #ifdef __EMSCRIPTEN__

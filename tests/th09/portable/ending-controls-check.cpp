@@ -1,9 +1,12 @@
 #include "../../../ports/th09/web/cpp/game/Ending.hpp"
 #include <cassert>
 #include <cstdio>
+#include "../../../ports/th09/web/cpp/game/RuntimeHost.hpp"
 using namespace th09;
-extern "C" void SDL_Log(const char*,...){}
-namespace th09::sdl {bool read_file(const char*,std::vector<u8>&){return false;}}
+namespace th09::RuntimeHost {
+    void Log(const char*,...) {}
+    bool ReadFile(const char*,std::vector<u8>&) {return false;}
+}
 struct Reader final:ResourceReader{
     std::vector<u8> script;
     bool read(const char* name,std::vector<u8>& out)override{

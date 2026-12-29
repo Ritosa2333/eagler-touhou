@@ -48,7 +48,7 @@ public:
     // Sparse bullet VM bytes belong only to BeforeBulletAnimation/Visual.
     // Fields, Touch and BeforeBytes must not register overlapping VM ranges.
     bool Touch(void* data,std::size_t size){
-#if !defined(NDEBUG) && (!defined(TH09_DEVELOPMENT_HARNESS) || TH09_DEVELOPMENT_HARNESS)
+#if !defined(NDEBUG) && (!defined(TH09_DIAGNOSTICS) || TH09_DIAGNOSTICS)
         assert(JournalRangeDisjoint(data,size));
 #endif
         good=journal.Touch(data,size)&&good;
@@ -64,7 +64,7 @@ public:
     template<class... T> void Fields(T&... fields) {
         static_assert((std::is_trivially_copyable_v<T> && ...), "checkpoint field owns memory");
         if(hashEnabled)digest.Add(fields...);
-#if !defined(NDEBUG) && (!defined(TH09_DEVELOPMENT_HARNESS) || TH09_DEVELOPMENT_HARNESS)
+#if !defined(NDEBUG) && (!defined(TH09_DIAGNOSTICS) || TH09_DIAGNOSTICS)
         (assert(JournalRangeDisjoint(&fields,sizeof(fields))), ...);
 #endif
         ((good = journal.Touch(&fields,sizeof(fields)) && good), ...);
@@ -103,7 +103,7 @@ private:
     // one combined first-write budget; owning-container accounting is unchanged.
     static constexpr std::size_t FirstWriteByteBudget=32*1024*1024,FirstWriteBlockBudget=8192;
     bool WithinFirstWriteBudget() const { return FirstWriteBytes()<=FirstWriteByteBudget&&FirstWriteBlocks()<=FirstWriteBlockBudget; }
-#if !defined(NDEBUG) && (!defined(TH09_DEVELOPMENT_HARNESS) || TH09_DEVELOPMENT_HARNESS)
+#if !defined(NDEBUG) && (!defined(TH09_DIAGNOSTICS) || TH09_DIAGNOSTICS)
     bool JournalRangeDisjoint(const void*,std::size_t) const;
 #endif
     std::vector<PoolCheckpoint**> observers;

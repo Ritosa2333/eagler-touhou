@@ -1,6 +1,5 @@
 import {embeddedInputs, printingRuntimeInputs, printRuntimeInputs, headerInputs} from '../../../../tools/build/runtime-inputs.mjs';
-// TH09's authored C++ presentation harness; no original executable, address
-// dispatch, analysis candidates, CPU emulator or Windows ABI is linked.
+// TH09 SDL host built from the authored C++ implementation.
 import {spawn} from 'node:child_process';
 import {webRoomHudBuild} from '../../../../common/tools/web-room-hud.mjs';
 import {compilerArguments} from '../../../../tools/build/compiler-arguments.mjs';
@@ -9,6 +8,9 @@ import {readFileSync,writeFileSync,readdirSync,mkdirSync,existsSync} from 'node:
 import {resolve,relative} from 'node:path';
 import {fileURLToPath} from 'node:url';
 import {createHash} from 'node:crypto';
+// A separate application entry can build a diagnostic host. The CLI always
+// packages the production entry and includes no external diagnostics.
+export async function buildSdl({application, includes=[], dependencies=[]}={}) {
 const buildArgs=process.argv.slice(2);
 const emsdkArgIndex=buildArgs.findIndex(arg=>arg==='--emsdk');
 const emsdkArgEquals=buildArgs.find(arg=>arg.startsWith('--emsdk='));
@@ -18,7 +20,7 @@ if(emsdkArgIndex>=0){
   requestedEmsdk=buildArgs[emsdkArgIndex+1];
 }
 if(requestedEmsdk==='')throw Error('Missing value for --emsdk');
-const release=buildArgs.includes('--release');
+const release=!application;
 const builtAt=new Date().toISOString();
 const profiling=process.env.TH09_PROFILE==='1';
 const audioSimd=process.env.TH09_AUDIO_SIMD==='1';
@@ -31,16 +33,18 @@ if(!sdk)throw Error('Emscripten SDK not found. Pass --emsdk PATH or set TH09_EMS
 const emcc=['install','upstream'].map(layout=>resolve(sdk,layout,'emscripten/emcc.py')).find(existsSync);
 const out=resolve(root,process.env.TH09_OUTPUT||(release?'artifacts/sdl-release':'artifacts/sdl3')),objects=resolve(out,'objects');if(!printingRuntimeInputs)mkdirSync(objects,{recursive:true});
 const env={...process.env,EM_CONFIG:resolve(sdk,'.emscripten'),EMSDK:sdk,EMCC_CORES:process.env.EMCC_CORES??'4'};
-const common=['-O2','-g0','-std=c++17','-ffp-contract=off','-fno-strict-aliasing','-fno-exceptions','-fno-rtti','-I'+resolve(commonRoot,'include'),'-I'+resolve(root,'cpp/sdl'),'-I'+resolve(root,'cpp/multiplayer'),'-DTH_NATIVE_PLATFORM=1','-DTH_ENABLE_THCRAP=1','-DTH09_DEVELOPMENT_HARNESS='+Number(!release),'--use-port=sdl3','--use-port=sdl3_ttf'];
-if(!release)common.push('-I'+root,'-I'+resolve(workspace,'../../tests/th09/web'));
+const common=['-O2','-g0','-std=c++17','-ffp-contract=off','-fno-strict-aliasing','-fno-exceptions','-fno-rtti','-I'+resolve(commonRoot,'include'),'-I'+resolve(root,'cpp/sdl'),'-I'+resolve(root,'cpp/multiplayer'),'-DTH_NATIVE_PLATFORM=1','-DTH_ENABLE_THCRAP=1','-DTH09_DIAGNOSTICS='+Number(!release),'--use-port=sdl3','--use-port=sdl3_ttf'];
+for(const directory of includes)common.push('-I'+directory);
 const run=args=>new Promise((accept,reject)=>{const child=spawn(process.env.TH_PYTHON??process.env.PYTHON??'python',[emcc,...compilerArguments(args,{compiler:emcc,output:out})],{cwd:root,env,windowsHide:true,stdio:['ignore','pipe','pipe']});let log='';for(const stream of [child.stdout,child.stderr])stream.on('data',b=>{log+=b;process.stdout.write(b);});child.on('error',reject);child.on('exit',code=>code?reject(Error('TH09 Emscripten build failed '+code+'\n'+log)):accept());});
 const source=[];for(const dir of ['cpp/game','cpp/sdl','cpp/multiplayer'])for(const name of readdirSync(resolve(root,dir)).filter(n=>n.endsWith('.cpp')).sort())source.push(resolve(root,dir,name));source.push(resolve(commonRoot,'platform/web/netplay/BrowserPeerTransport.cpp'));for(const name of ['NetplayCore','NetplayProtocol','NetplaySession','SessionChannel','RollbackJournal'])source.push(resolve(commonRoot,'core/netplay',name+'.cpp'));source.push(resolve(workspace,'portable/sdl/Renderer.cpp'));
+if(application)source[source.indexOf(resolve(root,'cpp/sdl/Application.cpp'))]=application;
 const hud=release?webRoomHudBuild(commonRoot,out):null;
 if(hud){
  common.push(...hud.flags,'-DIMGUI_DISABLE_WIN32_FUNCTIONS','-I'+hud.imgui);
  source.push(...hud.sources,...hud.imguiSources);
 }
 const headers=[
+  ...dependencies,
   ...(hud?[...hud.inputs,...headerInputs(hud.imgui,hud.overlay)]:[]),
   ...headerInputs(resolve(root,'cpp'),resolve(workspace,'portable/sdl'),resolve(workspace,'portable/input'),resolve(commonRoot,'include')),
   resolve(root,'cpp/third_party/miniz/miniz.c'),
@@ -68,3 +72,5 @@ if(!WebAssembly.Module.exports(module).some(e=>e.name==='th09_room_return'))thro
 if(release&&WebAssembly.Module.exports(module).some(e=>e.name.startsWith('th09_probe_')||e.name==='th09_title_open'))throw Error('Development entry point in release');
 writeFileSync(resolve(out,'build.json'),JSON.stringify({kind:release?'th09-native-web-release-candidate':'th09-presentation-harness',builtAt,completeGame:false,audioSimd,compilerFlags:common,sourceCompilerFlags:Object.fromEntries(source.filter(file=>sourceFlags(file).length).map(file=>[relative(workspace,file).replaceAll('\\','/'),sourceFlags(file)])),sha256:sha(wasm),loaderSha256:sha(readFileSync(loader)),bytes:wasm.length,imports:WebAssembly.Module.imports(module),exports:WebAssembly.Module.exports(module),sources:Object.fromEntries([...source,sharedPath,...headers,...embedded.files,compilerArgumentsSource,fileURLToPath(import.meta.url)].map(p=>[relative(workspace,p).replaceAll('\\','/'),sha(readFileSync(p))]))},null,2)+'\n');
 console.log(JSON.stringify({loader,bytes:wasm.length,sha256:sha(wasm)}));
+}
+if (process.argv[1] && resolve(process.argv[1])===fileURLToPath(import.meta.url)) await buildSdl();
