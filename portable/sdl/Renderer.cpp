@@ -1,17 +1,27 @@
 #include "Renderer.hpp"
 #include "Shaders.hpp"
 #include "ResampleShader.hpp"
+#ifdef __EMSCRIPTEN__
 #include <emscripten.h>
+#else
+#include <eagler/input/NativeTouch.hpp>
+#include <eagler/presentation/SdlGameViewport.hpp>
+#include <eagler/presentation/SdlGlesClipControl.hpp>
+#endif
 #include <algorithm>
 #include <cmath>
 #include <cstring>
 #include <cstdio>
 #include <cstdlib>
 
+#ifdef __EMSCRIPTEN__
 EM_JS(int, touhou_clip_control, (), {
   const e=GL.currentContext.GLctx.getExtension('EXT_clip_control');
   if(e)e.clipControlEXT(e.LOWER_LEFT_EXT,e.ZERO_TO_ONE_EXT);return !!e;
 });
+#else
+static bool touhou_clip_control(){return eagler::presentation::UseZeroToOneClipDepth();}
+#endif
 namespace touhou::sdl {
 namespace {
 Renderer* active=nullptr;
@@ -44,8 +54,13 @@ bool Renderer::initialize(){
  // A multisampled default framebuffer breaks the commit() glBlitFramebuffer
  // (single-sampled FBO -> multisampled default is illegal in GLES3).
  SDL_GL_SetAttribute(SDL_GL_MULTISAMPLEBUFFERS,0);SDL_GL_SetAttribute(SDL_GL_MULTISAMPLESAMPLES,0);
- window=SDL_CreateWindow("Touhou",windowW,windowH,SDL_WINDOW_OPENGL);if(!window){failure=SDL_GetError();return false;}
- SDL_SetWindowSize(window,windowW,windowH);
+#ifdef __EMSCRIPTEN__
+ window=SDL_CreateWindow("Touhou",windowW,windowH,SDL_WINDOW_OPENGL);
+ if(window)SDL_SetWindowSize(window,windowW,windowH);
+#else
+ window=SDL_CreateWindow("Touhou 19",windowW,windowH,eagler::presentation::SdlGameWindowFlags|SDL_WINDOW_RESIZABLE);
+#endif
+ if(!window){failure=SDL_GetError();return false;}
  context=SDL_GL_CreateContext(window);if(!context){failure=SDL_GetError();return false;}SDL_GL_SetSwapInterval(1);drawState=DrawStateCache{};
  std::string source=vertexSource;if(version==10&&touhou_clip_control()){replace(source,"position.z*2.0-1.0","position.z");replace(source,"gl_Position.z=gl_Position.z*2.0-gl_Position.w;","");}
  vertex=shader(GL_VERTEX_SHADER,source);glGenBuffers(1,&vertices.id);glGenBuffers(1,&indices.id);glGenBuffers(1,&instances.id);
@@ -63,7 +78,7 @@ bool Renderer::initialize(){
  glGenVertexArrays(1,&resampleVao);glGenTextures(1,&weightTexture);
  warming=false;set_current(this);return true;
 }
-Renderer::~Renderer(){discard();for(auto& [id,g]:surfaces){glDeleteTextures(1,&g.texture);glDeleteFramebuffers(1,&g.framebuffer);}for(auto& [id,d]:depths)glDeleteRenderbuffers(1,&d.buffer);for(auto& [k,p]:programs)glDeleteProgram(p.id);glDeleteProgram(resampleProgram);glDeleteVertexArrays(1,&resampleVao);glDeleteTextures(1,&weightTexture);glDeleteProgram(generic.id);for(auto& entry:layouts)glDeleteVertexArrays(1,&entry.second);glDeleteShader(vertex);glDeleteBuffers(1,&vertices.id);glDeleteBuffers(1,&indices.id);glDeleteBuffers(1,&instances.id);if(context)SDL_GL_DestroyContext(context);if(window)SDL_DestroyWindow(window);if(active==this)active=nullptr;SDL_Quit();}
+Renderer::~Renderer(){if(!context){if(window)SDL_DestroyWindow(window);return;}discard();for(auto& [id,g]:surfaces){glDeleteTextures(1,&g.texture);glDeleteFramebuffers(1,&g.framebuffer);}for(auto& [id,d]:depths)glDeleteRenderbuffers(1,&d.buffer);for(auto& [k,p]:programs)glDeleteProgram(p.id);glDeleteProgram(resampleProgram);glDeleteVertexArrays(1,&resampleVao);glDeleteTextures(1,&weightTexture);glDeleteProgram(generic.id);for(auto& entry:layouts)glDeleteVertexArrays(1,&entry.second);glDeleteShader(vertex);glDeleteBuffers(1,&vertices.id);glDeleteBuffers(1,&indices.id);glDeleteBuffers(1,&instances.id);if(context)SDL_GL_DestroyContext(context);if(window)SDL_DestroyWindow(window);if(active==this)active=nullptr;SDL_Quit();}
 void Renderer::bind_texture(GLuint id){if(boundTexture!=id){glBindTexture(GL_TEXTURE_2D,id);boundTexture=id;++stats.textureBinds;}}
 void Renderer::bind_framebuffer(GLenum target,GLuint id){
  const bool read=target!=GL_DRAW_FRAMEBUFFER,draw=target!=GL_READ_FRAMEBUFFER;
@@ -230,7 +245,29 @@ void Renderer::read(u32 id){flush();auto it=surfaces.find(id);if(it==surfaces.en
 }
 void Renderer::release(u32 id){flush();auto d=depths.find(id);if(d!=depths.end()){glDeleteRenderbuffers(1,&d->second.buffer);depths.erase(d);}auto it=surfaces.find(id);if(it==surfaces.end())return;glDeleteTextures(1,&it->second.texture);glDeleteFramebuffers(1,&it->second.framebuffer);surfaces.erase(it);boundTexture=readFramebuffer=drawFramebuffer=~0u;}
 void Renderer::present(u32 id){flush();pending=id;stats.frames++;if(!defer)commit();}
-bool Renderer::commit(){if(!pending)return false;auto s=resolve(owner,pending);auto& g=surface(pending);pending=0;bind_framebuffer(GL_READ_FRAMEBUFFER,g.framebuffer);bind_framebuffer(GL_DRAW_FRAMEBUFFER,0);glDisable(GL_SCISSOR_TEST);glBlitFramebuffer(0,0,s.width,s.height,0,windowH,windowW,0,GL_COLOR_BUFFER_BIT,GL_NEAREST);SDL_GL_SwapWindow(window);stats.presentations++;return true;}
+bool Renderer::commit(){
+ if(!pending)return false;
+ auto s=resolve(owner,pending);
+ auto& g=surface(pending);pending=0;
+ bind_framebuffer(GL_READ_FRAMEBUFFER,g.framebuffer);
+ bind_framebuffer(GL_DRAW_FRAMEBUFFER,0);
+ glDisable(GL_SCISSOR_TEST);
+#ifdef __EMSCRIPTEN__
+ glBlitFramebuffer(0,0,s.width,s.height,0,windowH,windowW,0,GL_COLOR_BUFFER_BIT,GL_NEAREST);
+#else
+ const auto view=eagler::presentation::SdlGameViewport(window);
+ glColorMask(GL_TRUE,GL_TRUE,GL_TRUE,GL_TRUE);
+ glClearColor(0,0,0,1);glClear(GL_COLOR_BUFFER_BIT);
+ const int top=view.drawableHeight-view.y;
+ glBlitFramebuffer(0,0,s.width,s.height,view.x,top,view.x+view.width,top-view.height,
+                   GL_COLOR_BUFFER_BIT,eagler::presentation::NearestScalingEnabled()?GL_NEAREST:GL_LINEAR);
+ eagler::touch::Render(window);
+ drawState=DrawStateCache{};
+#endif
+ if(!SDL_GL_SwapWindow(window))return false;
+ ++stats.presentations;
+ return true;
+}
 }
 extern "C" {
 const touhou::sdl::Statistics* sdl_stats(){static touhou::sdl::Statistics zero{};return touhou::sdl::current()?&touhou::sdl::current()->stats:&zero;}
@@ -239,6 +276,8 @@ int sdl_commit(){return touhou::sdl::current()&&touhou::sdl::current()->commit()
 const char* sdl_error(){return touhou::sdl::current()?touhou::sdl::current()->error():SDL_GetError();}
 int sdl_version(){return SDL_GetVersion();}
 double sdl_ticks(){return double(SDL_GetTicksNS())/1000000.0;}
+#ifdef __EMSCRIPTEN__
 __attribute__((export_name("sdl_canvas"))) void sdl_canvas(const char* selector){SDL_SetHint(SDL_HINT_EMSCRIPTEN_CANVAS_SELECTOR,selector);}
 __attribute__((export_name("sdl_pump"))) void sdl_pump(){SDL_Event event;while(SDL_PollEvent(&event)){};}
+#endif
 }

@@ -1,3 +1,4 @@
+#include <type_traits>
 #include "GlobalRank.hpp"
 #include "ReplayInput.hpp"
 #include "WorldCheckpoint.hpp"
@@ -64,7 +65,19 @@
 #include <eagler/audio/WebSfx.hpp>
 #include "TouchController.hpp"
 #include <SDL3/SDL_audio.h>
+#ifdef __EMSCRIPTEN__
 #include <emscripten.h>
+#define TH19_EXPORT(name) __attribute__((export_name(name)))
+#else
+#include "NativeHost.hpp"
+#ifdef _WIN32
+#include <filesystem>
+#endif
+#include <eagler/audio/LauncherVolume.hpp>
+#include <eagler/input/LauncherGamepad.hpp>
+#include <eagler/input/NativeTouch.hpp>
+#define TH19_EXPORT(name)
+#endif
 #define MA_NO_DEVICE_IO
 #define MA_NO_RESOURCE_MANAGER
 #define MA_NO_MP3
@@ -72,6 +85,10 @@
 #define MA_NO_ENCODING
 #define MA_NO_THREADING
 #include "third_party/stb_vorbis.h"
+// stb_vorbis leaks channel macros into the Win32 headers used by miniaudio.
+#undef L
+#undef C
+#undef R
 #define MINIAUDIO_IMPLEMENTATION
 #include "third_party/miniaudio.h"
 #include <map>
@@ -104,7 +121,11 @@ using namespace touhou::graphics;
 #define STB_TRUETYPE_IMPLEMENTATION
 #include "third_party/stb_truetype.h"
 
-GraphicsDevice gfx;
+// The application explicitly releases GL objects before shutting down SDL.
+// A reference keeps the existing call sites and avoids static destruction
+// of a device that th19_core_shutdown has already destroyed.
+auto graphicsOwner=std::make_unique<GraphicsDevice>();
+GraphicsDevice& gfx=*graphicsOwner;
 th19::FrameRate g_present_fps;
 int g_win_stars_drawn[2]{},g_fps_glyphs=0;
 struct FpsGlyph { TextureAllocation texture{};th19::AnmSprite sprite{}; };
@@ -162,14 +183,32 @@ static u32 g_network_selection_previous[2]{};
 static u32 g_network_frame=0;
 static bool g_network_unlimited[2]{};
 static float g_network_motion_x[2]{},g_network_motion_y[2]{};
+double now_ms(){
+#ifdef __EMSCRIPTEN__
+    return emscripten_get_now();
+#else
+    return double(SDL_GetTicksNS()) / 1.e6;
+#endif
+}
+const bool* physical_keys(){
+#ifdef __EMSCRIPTEN__
+    return SDL_GetKeyboardState(nullptr);
+#else
+    return th19::native::physical_keys();
+#endif
+}
 const bool* game_keyboard_state(){
     if(g_replay_input.playing)return g_replay_keys;
     static const bool neutral[512]{};
     static bool mapped[512]{};
     if(g_network_active)return neutral;
-    const bool* physical=SDL_GetKeyboardState(nullptr);
+    const bool* physical=physical_keys();
     for(unsigned i=0;i<512;++i)mapped[i]=physical[i]||g_touch_keys[i];
+#ifdef __EMSCRIPTEN__
     const int bits=eagler::input::BrowserGamepadState();
+#else
+    const int bits=eagler::touch::CapturesInput()?0:eagler::input::GameplayPad(-1);
+#endif
     if(bits>=0){
         std::array<unsigned char,256> virtualKeys{};
         eagler::input::ApplyGamepadVirtualKeys(virtualKeys,bits);
@@ -202,6 +241,25 @@ static std::vector<u8> g_dat_bytes;
 static th19::Archive g_dat;
 static bool g_dat_open = false;
 bool read_asset(const char* name, std::vector<u8>& out);
+std::string host_path(const char* name) {
+#ifdef __EMSCRIPTEN__
+    return name;
+#else
+    return th19::native::host_path(name);
+#endif
+}
+bool save_bytes(const char* name,const void* data,std::size_t bytes){
+    const auto path=host_path(name);
+    if(path.empty())return false;
+#ifdef __EMSCRIPTEN__
+    return SDL_SaveFile(path.c_str(),data,bytes);
+#else
+    const auto temp=path+".tmp";
+    if(SDL_SaveFile(temp.c_str(),data,bytes)&&SDL_RenamePath(temp.c_str(),path.c_str()))return true;
+    SDL_RemovePath(temp.c_str());
+    return false;
+#endif
+}
 
 // ---- 音频：miniaudio 混音引擎 + SDL 流输出（效仿 th09 AudioDevice）----
 // Native game IDs are remapped through 0x5c4e00, not filename-table indices.
@@ -262,18 +320,27 @@ struct AudioEngine {
     }
     // 播放音乐（ogg 或 wav），循环点 intro/total 为解码后 PCM 字节偏移，align=帧字节数
     bool play_music(const char* base, u32 intro, u32 total, u32 align) {
-        if (!ready) { EM_ASM({console.error('[th19-audio] play_music: audio not ready');}); return false; }
+        if (!ready) { SDL_Log("[th19-audio] play_music: audio not ready"); return false; }
         if (music) { ma_sound_stop(&music->sound); music.reset(); }
         current_music.clear();
         char path[256];
         auto v = std::make_unique<AudioVoice>();
         ma_decoder_config cfg = ma_decoder_config_init(ma_format_f32, 2, 44100);
+        const auto open_music=[&] {
+            const auto selected=host_path(path);
+            if(selected.empty())return false;
+#ifdef _WIN32
+            return ma_decoder_init_file_w(std::filesystem::u8path(selected).c_str(),&cfg,&v->decoder)==MA_SUCCESS;
+#else
+            return ma_decoder_init_file(selected.c_str(),&cfg,&v->decoder)==MA_SUCCESS;
+#endif
+        };
         snprintf(path, sizeof path, "%s.ogg", base);
-        if (ma_decoder_init_file(path, &cfg, &v->decoder) != MA_SUCCESS) {
-            EM_ASM({console.warn('[th19-audio] ogg decode failed: '+UTF8ToString($0));}, path);
+        if (!open_music()) {
+            SDL_Log("[th19-audio] ogg decode failed: %s", path);
             snprintf(path, sizeof path, "%s.wav", base);
-            if (ma_decoder_init_file(path, &cfg, &v->decoder) != MA_SUCCESS) { EM_ASM({console.error('[th19-audio] wav decode also failed: '+UTF8ToString($0));}, path); return false; }
-        } else { EM_ASM({console.log('[th19-audio] ogg decode OK: '+UTF8ToString($0));}, path); }
+            if (!open_music()) { SDL_Log("[th19-audio] wav decode also failed: %s", path); return false; }
+        } else { SDL_Log("[th19-audio] ogg decode OK: %s", path); }
         v->decoded = true;
         ma_data_source_set_loop_point_in_pcm_frames(&v->decoder, intro / align, total / align);
         if (!attach(*v)) return false;
@@ -307,24 +374,24 @@ bool init_audio() {
     cfg.noDevice = MA_TRUE;
     cfg.channels = 2;
     cfg.sampleRate = 44100;
-    if (ma_engine_init(&cfg, &g_audio.engine) != MA_SUCCESS) { EM_ASM({console.error('[th19-audio] ma_engine_init failed');}); return false; }
+    if (ma_engine_init(&cfg, &g_audio.engine) != MA_SUCCESS) { SDL_Log("[th19-audio] ma_engine_init failed"); return false; }
     g_audio.engine_ready = true;
     // The shared renderer initializes only SDL_INIT_VIDEO|EVENTS. SDL3's
     // WebAudio backend requires the audio subsystem before opening a device
     // stream, otherwise SDL_OpenAudioDeviceStream returns NULL and audio never
     // starts. Mirror th09 AudioDevice: init audio + sample-frames hint.
-    if (!SDL_InitSubSystem(SDL_INIT_AUDIO)) { EM_ASM({console.error('[th19-audio] SDL_InitSubSystem(SDL_INIT_AUDIO) failed: '+UTF8ToString($0));}, SDL_GetError()); return false; }
+    if (!SDL_InitSubSystem(SDL_INIT_AUDIO)) { SDL_Log("[th19-audio] SDL_InitSubSystem(SDL_INIT_AUDIO) failed: %s", SDL_GetError()); return false; }
     SDL_SetHint(SDL_HINT_AUDIO_DEVICE_SAMPLE_FRAMES, "2048");
     const SDL_AudioSpec spec{SDL_AUDIO_F32, 2, 44100};
     g_audio.stream = SDL_OpenAudioDeviceStream(SDL_AUDIO_DEVICE_DEFAULT_PLAYBACK, &spec, nullptr, nullptr);
-    if (!g_audio.stream) { EM_ASM({console.error('[th19-audio] SDL_OpenAudioDeviceStream failed: '+UTF8ToString($0));}, SDL_GetError()); return false; }
+    if (!g_audio.stream) { SDL_Log("[th19-audio] SDL_OpenAudioDeviceStream failed: %s", SDL_GetError()); return false; }
     if (!g_audio.load_sfx(7,  th19::SOUNDS[7].path)) return false;
     if (!g_audio.load_sfx(14, th19::SOUNDS[14].path)) return false;
-    if (!g_audio.load_sfx(9,  "/se_cancel00.wav")) { EM_ASM({console.error('[th19-audio] sfx se_cancel00 load failed');}); return false; }
-    if (!g_audio.load_sfx(10, "/se_select00.wav")) { EM_ASM({console.error('[th19-audio] sfx se_select00 load failed');}); return false; }
+    if (!g_audio.load_sfx(9,  "/se_cancel00.wav")) { SDL_Log("[th19-audio] sfx se_cancel00 load failed"); return false; }
+    if (!g_audio.load_sfx(10, "/se_select00.wav")) { SDL_Log("[th19-audio] sfx se_select00 load failed"); return false; }
     SDL_ResumeAudioStreamDevice(g_audio.stream);
     g_audio.ready = true;
-    EM_ASM({console.log('[th19-audio] init_audio OK');});
+    SDL_Log("[th19-audio] init_audio OK");
     return true;
 }
 bool rb_collect_effects=false;
@@ -349,8 +416,8 @@ void set_music_enabled(bool enabled) {
 }
 // 标题 BGM：th19_01（龍の知性），循环点 intro=204800 total=26493888 align=4（s16le 2ch）
 void start_title_music() {
-    if (!g_music_enabled) { EM_ASM({console.warn('[th19-audio] start_title_music: music disabled');}); return; }
-    EM_ASM({console.log('[th19-audio] start_title_music called');});
+    if (!g_music_enabled) { SDL_Log("[th19-audio] start_title_music: music disabled"); return; }
+    SDL_Log("[th19-audio] start_title_music called");
     g_audio.play_music("/music/th19_01", 204800, 26493888, 4);
 }
 // 曲目 → BGM 文件 + 循环点（musiccmt.txt 的 @bgm/ 映射 + music-layout.json 循环点）
@@ -785,10 +852,12 @@ void update_panel() {
 }
 
 bool read_file(const char* path, std::vector<u8>& out) {
-    auto* f = SDL_IOFromFile(path, "rb");
+    const auto host=host_path(path);
+    if(host.empty())return false;
+    auto* f = SDL_IOFromFile(host.c_str(), "rb");
     if (!f) return false;
     const Sint64 size = SDL_GetIOSize(f);
-    if (size < 0) { SDL_CloseIO(f); return false; }
+    if (size < 0 || size > UINT32_MAX) { SDL_CloseIO(f); return false; }
     out.resize(size_t(size));
     const bool ok = size == 0 || SDL_ReadIO(f, out.data(), out.size()) == size;
     SDL_CloseIO(f);
@@ -1004,7 +1073,7 @@ std::string notice_progress_path(){char p[72];std::snprintf(p,sizeof p,"/save/th
 void save_notice_progress(){
  std::vector<u8>b={'T','1','9','N',1};for(bool v:g_notice_registered)b.push_back(v);
  for(int id:g_pending_route_notices)b.push_back(u8(id));
- FILE*f=fopen(notice_progress_path().c_str(),"wb");if(f){size_t n=fwrite(b.data(),1,b.size(),f);fclose(f);if(n==b.size())++g_save_revision;}
+ if(save_bytes(notice_progress_path().c_str(),b.data(),b.size()))++g_save_revision;
 }
 void load_notice_progress(){
  std::vector<u8>b;if(!read_file(notice_progress_path().c_str(),b)||b.size()<29||b.size()>52||std::memcmp(b.data(),"T19N\1",5))return;
@@ -1024,7 +1093,7 @@ void save_web_progress(){
  std::vector<u8>b={'T','1','9','P',1};
  b.insert(b.end(),g_character_clear,g_character_clear+19);
  for(int i=0;i<23;++i)b.push_back(g_trophy_unlocked[i]!=0);
- FILE*f=fopen(web_progress_path().c_str(),"wb");if(f){size_t n=fwrite(b.data(),1,b.size(),f);fclose(f);if(n==b.size())++g_save_revision;}
+ if(save_bytes(web_progress_path().c_str(),b.data(),b.size()))++g_save_revision;
 }
 bool g_story_available[19]={true},g_vs_available[19]={true,true,true,true,true,true,true,true,true,true};
 bool character_available(int ch){return ch>=0&&ch<19&&(g_network_selection>0||(g_vs_mode?g_vs_available[ch]:g_story_available[ch]));}
@@ -1116,7 +1185,7 @@ void enter_ending_clear(){
       }
       int count=0;bool all_vs=true;for(int i=0;i<19;++i){count+=g_character_clear[i]!=0;all_vs&=g_vs_available[i];}
       for(int id:native_route_notices(g_ending_id,count,all_vs))if(!g_notice_registered[id]){g_notice_registered[id]=true;g_pending_route_notices.push_back(id);}
-      save_notice_progress();save_web_progress();FILE*f=fopen("/save/th19-character-clear.bin","wb");if(f){fwrite(g_character_clear,1,19,f);fclose(f);}}
+      save_notice_progress();save_web_progress();save_bytes("/save/th19-character-clear.bin",g_character_clear,19);}
 }
 int g_ending_group=0;
 int g_final_exit=-1,g_ending_tail=-1,g_staff_frame=0,g_staff_fade=-1;size_t g_staff_event=0;
@@ -1456,7 +1525,7 @@ void screen_switch_pipeline(int pass,PipelineState& p) {
 // Field-local actors share the same clipping for quads and triangle meshes.
 void flush_draw() {
     // EXE50e8d0: bottom-right %2.1ffps overlay, measured from presentations.
-    g_present_fps.present(emscripten_get_now());g_fps_glyphs=0;
+    g_present_fps.present(now_ms());g_fps_glyphs=0;
     const int fpsClip=g_actor_clip;g_actor_clip=-1;
     char fps[32];std::snprintf(fps,sizeof fps,"%2.1ffps",g_present_fps.value);
     float fpsX=1176;
@@ -1706,7 +1775,11 @@ void draw_option() {
 }
 
 // 应用 BGM/SE 音量到音频引擎（源码 FUN_00536cd0 -> 音频系统 SetVol）
-static void apply_option_volumes() {
+static void apply_option_volumes(bool publish=true) {
+#ifndef __EMSCRIPTEN__
+    if(publish)
+        eagler::audio::launcherVolume.Commit(g_bgm_vol,g_se_vol);
+#endif
     g_audio.music_volume=g_bgm_vol/100.f;g_audio.sfx_volume=g_se_vol/100.f;
     if (g_audio.music) ma_sound_set_volume(&g_audio.music->sound, g_bgm_vol / 100.0f);
     for (auto& kv : g_audio.sfx) {const float volume=g_se_vol/100.f*kv.second->gain;if(kv.second->immediate)eagler::audio::web_sfx::volume(kv.second.get(),volume);else ma_sound_set_volume(&kv.second->sound,volume);}
@@ -5517,7 +5590,9 @@ void frame() {
         }
         g_audio.pump();
         render();
-        if(!g_skip_present)EM_ASM({ if (Module.onGameFrame) Module.onGameFrame(1, 0); });
+#ifdef __EMSCRIPTEN__
+    if(!g_skip_present)EM_ASM({ if (Module.onGameFrame) Module.onGameFrame(1, 0); });
+#endif
         return;
     }
     // 游戏场内 tick 玩家 idle 动画（其余转场逻辑照常走）
@@ -5637,7 +5712,9 @@ void frame() {
     if((g_screen==SCR_GAME||g_screen==SCR_DIALOG)&&g_game_load_frames==0)tick_charge_visuals();
     render();
     // Host health follows presented frames; catch-up ticks still run all logic.
+#ifdef __EMSCRIPTEN__
     if(!g_skip_present)EM_ASM({ if (Module.onGameFrame) Module.onGameFrame(1, 0); });
+#endif
 }
 
 bool rb_game_tick_prev_up = false, rb_game_tick_prev_dn = false, rb_game_tick_prev_z = false, rb_game_tick_prev_x = false;
@@ -5654,9 +5731,9 @@ touhou::input::TouchState touch_state(int side=0){
 void sample_touch_input(){
     std::fill(std::begin(g_touch_keys),std::end(g_touch_keys),false);
     if(g_network_active)return;
-    const auto physical=SDL_GetKeyboardState(nullptr);
+    const auto physical=physical_keys();
     const bool arrows=physical[SDL_SCANCODE_LEFT]||physical[SDL_SCANCODE_RIGHT]||physical[SDL_SCANCODE_UP]||physical[SDL_SCANCODE_DOWN]||g_injected_keys[SDL_SCANCODE_LEFT]||g_injected_keys[SDL_SCANCODE_RIGHT]||g_injected_keys[SDL_SCANCODE_UP]||g_injected_keys[SDL_SCANCODE_DOWN];
-    const auto sample=g_touch_input.sample(touch_state(),std::uint64_t(emscripten_get_now()),physical[SDL_SCANCODE_LSHIFT]||g_injected_keys[SDL_SCANCODE_LSHIFT],arrows);
+    const auto sample=g_touch_input.sample(touch_state(),std::uint64_t(now_ms()),physical[SDL_SCANCODE_LSHIFT]||g_injected_keys[SDL_SCANCODE_LSHIFT],arrows);
     const int vk[]={90,88,16,27,38,40,37,39,17,13};
     const int scans[]={SDL_SCANCODE_Z,SDL_SCANCODE_C,SDL_SCANCODE_LSHIFT,SDL_SCANCODE_ESCAPE,SDL_SCANCODE_UP,SDL_SCANCODE_DOWN,SDL_SCANCODE_LEFT,SDL_SCANCODE_RIGHT,SDL_SCANCODE_LCTRL,SDL_SCANCODE_RETURN};
     for(unsigned n=0;n<10;++n)g_touch_keys[scans[n]]=sample.keys[vk[n]];
@@ -5670,7 +5747,11 @@ void game_tick() {
     if (g_loop_paused) return;
     if(g_replay_input.playing){
         if(!g_replay_input.next(g_replay_keys,g_injected_keys,g_touch_motion_x,g_touch_motion_y,g_touch_unlimited)){
-            g_loop_paused=true;EM_ASM({Module.onReplayEnd?.();});return;
+            g_loop_paused=true;
+#ifdef __EMSCRIPTEN__
+            EM_ASM({Module.onReplayEnd?.();});
+#endif
+            return;
         }
     }else{
         sample_touch_input();
@@ -5727,7 +5808,11 @@ void game_tick() {
                     case 4: g_next_screen = SCR_MUSIC;   break;
                     case 5: g_next_screen = SCR_OPTION;  break;
                     case 6: g_next_screen = SCR_MANUAL;  break;
-                    case 7:g_exit_requested=true;g_loop_paused=true;std::fill(std::begin(g_injected_keys),std::end(g_injected_keys),0);EM_ASM({Module.onGameExit?.();});return;
+                    case 7:g_exit_requested=true;g_loop_paused=true;std::fill(std::begin(g_injected_keys),std::end(g_injected_keys),0);
+#ifdef __EMSCRIPTEN__
+            EM_ASM({Module.onGameExit?.();});
+#endif
+            return;
                     default: g_next_screen = SCR_TITLE;  break;
                 }
                 g_bob_phase = 8;
@@ -6102,45 +6187,68 @@ void game_tick() {
 std::map<u32,std::unique_ptr<ApplicationCheckpoint>> rb_checkpoints;
 std::vector<std::unique_ptr<ApplicationCheckpoint>> rb_checkpoint_pool;
 u32 rb_next_checkpoint=1;
+#ifdef __EMSCRIPTEN__
 void loop(void*) {
     if(g_loop_paused){g_fixed_step.reset();return;}
-    const int ticks=g_fixed_step.advance(emscripten_get_now());
-    for(int i=0;i<ticks;++i){g_skip_present=i+1<ticks;game_tick();}
-    g_skip_present=false;
+    if(g_fixed_step.advance(emscripten_get_now()))game_tick();
 }
+#endif
 }
+
+#ifndef __EMSCRIPTEN__
+void th19::native::step() {
+    if(g_loop_paused||g_exit_requested)return;
+    game_tick();
+}
+void th19::native::suspend(bool paused) {
+    if(!g_audio.stream)return;
+    if(paused)SDL_PauseAudioStreamDevice(g_audio.stream);
+    else SDL_ResumeAudioStreamDevice(g_audio.stream);
+}
+void th19::native::volumes(int music,int effects,bool) {
+    g_bgm_vol=music;g_se_vol=effects;
+    apply_option_volumes(false);
+}
+void th19::native::load_volumes() {
+    eagler::audio::launcherVolume.Load(g_bgm_vol,g_se_vol);
+    apply_option_volumes(false);
+}
+#endif
 
 extern "C" {
 
-__attribute__((export_name("th19_played_frames"))) u32 th19_played_frames(){return g_played_frames;}
+TH19_EXPORT("th19_played_frames") u32 th19_played_frames(){return g_played_frames;}
 
-__attribute__((export_name("th19_exit_requested"))) u32 th19_exit_requested(){return g_exit_requested;}
+TH19_EXPORT("th19_exit_requested") u32 th19_exit_requested(){return g_exit_requested;}
 
-__attribute__((export_name("th19_record_begin"))) void th19_record_begin(){g_played_frames=0;g_replay_input.begin();}
-__attribute__((export_name("th19_record_data"))) u32 th19_record_data(){return u32(g_replay_input.records.data());}
-__attribute__((export_name("th19_record_size"))) u32 th19_record_size(){return g_replay_input.records.size()*sizeof(th19::ReplayTick);}
-__attribute__((export_name("th19_record_info"))) u32 th19_record_info(){static u32 v[8];v[0]=g_replay_input.recording;v[1]=g_replay_input.frames;v[2]=g_replay_input.records.size();v[3]=g_replay_input.playing;v[4]=g_replay_input.position;v[5]=g_replay_input.frames;v[6]=g_replay_input.limited;v[7]=g_screen;return u32(v);}
-__attribute__((export_name("th19_replay_buffer"))) u32 th19_replay_buffer(u32 bytes){if(!bytes||bytes>th19::ReplayInput::frame_limit*sizeof(th19::ReplayTick))return 0;g_replay_input.transfer.resize(bytes);return u32(g_replay_input.transfer.data());}
-__attribute__((export_name("th19_replay_load"))) u32 th19_replay_load(u32 bytes){return g_replay_input.load(bytes);}
-__attribute__((export_name("th19_replay_step"))) u32 th19_replay_step(u32 present){if(!g_replay_input.playing||g_replay_input.position>=g_replay_input.frames||g_exit_requested)return 0;g_loop_paused=false;g_skip_present=!present;game_tick();g_skip_present=false;g_loop_paused=true;return 1;}
-__attribute__((export_name("th19_core_shutdown"))) void th19_core_shutdown(){
- g_loop_paused=true;if(g_loop_started){emscripten_cancel_main_loop();g_loop_started=false;}
+TH19_EXPORT("th19_record_begin") void th19_record_begin(){g_played_frames=0;g_replay_input.begin();}
+TH19_EXPORT("th19_record_data") std::uintptr_t th19_record_data(){return reinterpret_cast<std::uintptr_t>(g_replay_input.records.data());}
+TH19_EXPORT("th19_record_size") u32 th19_record_size(){return g_replay_input.records.size()*sizeof(th19::ReplayTick);}
+TH19_EXPORT("th19_record_info") std::uintptr_t th19_record_info(){static u32 v[8];v[0]=g_replay_input.recording;v[1]=g_replay_input.frames;v[2]=g_replay_input.records.size();v[3]=g_replay_input.playing;v[4]=g_replay_input.position;v[5]=g_replay_input.frames;v[6]=g_replay_input.limited;v[7]=g_screen;return reinterpret_cast<std::uintptr_t>(v);}
+TH19_EXPORT("th19_replay_buffer") std::uintptr_t th19_replay_buffer(u32 bytes){if(!bytes||bytes>th19::ReplayInput::frame_limit*sizeof(th19::ReplayTick))return 0;g_replay_input.transfer.resize(bytes);return reinterpret_cast<std::uintptr_t>(g_replay_input.transfer.data());}
+TH19_EXPORT("th19_replay_load") u32 th19_replay_load(u32 bytes){return g_replay_input.load(bytes);}
+TH19_EXPORT("th19_replay_step") u32 th19_replay_step(u32 present){if(!g_replay_input.playing||g_replay_input.position>=g_replay_input.frames||g_exit_requested)return 0;g_loop_paused=false;g_skip_present=!present;game_tick();g_skip_present=false;g_loop_paused=true;return 1;}
+TH19_EXPORT("th19_core_shutdown") void th19_core_shutdown(){
+ g_loop_paused=true;
+#ifdef __EMSCRIPTEN__
+ if(g_loop_started){emscripten_cancel_main_loop();g_loop_started=false;}
+#endif
  g_audio.music.reset();g_audio.sfx.clear();if(g_audio.stream){SDL_DestroyAudioStream(g_audio.stream);g_audio.stream=nullptr;}
  if(g_audio.engine_ready){ma_engine_uninit(&g_audio.engine);g_audio.engine_ready=false;}
- g_audio.ready=false;gfx.~GraphicsDevice();
+ g_audio.ready=false;graphicsOwner.reset();
 }
 
 
 // Prediction is restricted to live gameplay. Pause, dialogue, result cards,
 // and resource-changing transitions run only with contiguous confirmed input.
-__attribute__((export_name("th19_rollback_can_predict"))) u32 th19_rollback_can_predict(u32 keys){
+TH19_EXPORT("th19_rollback_can_predict") u32 th19_rollback_can_predict(u32 keys){
  return g_network_active&&!g_network_finished&&g_screen==SCR_GAME&&g_trans==TRANS_NONE&&
  !g_story_switch.phase&&!g_game_load_frames&&!g_paused&&g_battle_report_frame<0&&!(keys&1024);
 }
-__attribute__((export_name("th19_rollback_effect_begin"))) void th19_rollback_effect_begin(){rb_effects.clear();rb_collect_effects=true;}
-__attribute__((export_name("th19_rollback_effect_end"))) u32 th19_rollback_effect_end(){rb_collect_effects=false;return rb_effects.size();}
-__attribute__((export_name("th19_rollback_effect_data"))) u32 th19_rollback_effect_data(){return u32(rb_effects.data());}
-__attribute__((export_name("th19_rollback_effect_commit"))) void th19_rollback_effect_commit(i32 code){
+TH19_EXPORT("th19_rollback_effect_begin") void th19_rollback_effect_begin(){rb_effects.clear();rb_collect_effects=true;}
+TH19_EXPORT("th19_rollback_effect_end") u32 th19_rollback_effect_end(){rb_collect_effects=false;return rb_effects.size();}
+TH19_EXPORT("th19_rollback_effect_data") std::uintptr_t th19_rollback_effect_data(){return reinterpret_cast<std::uintptr_t>(rb_effects.data());}
+TH19_EXPORT("th19_rollback_effect_commit") void th19_rollback_effect_commit(i32 code){
  if(code<0){stop_sfx(-code-1);return;}
  if(!g_audio.ready||code>=int(std::size(th19::SOUNDS)))return;
  if(!g_audio.sfx.count(code)&&!g_audio.load_sfx(code,th19::SOUNDS[code].path))return;
@@ -6148,24 +6256,24 @@ __attribute__((export_name("th19_rollback_effect_commit"))) void th19_rollback_e
 }
 
 // Candidate diagnostics: not exposed by production launcher.
-__attribute__((export_name("th19_checkpoint_save"))) u32 th19_checkpoint_save(){
+TH19_EXPORT("th19_checkpoint_save") u32 th19_checkpoint_save(){
  if(!g_network_active||g_screen!=SCR_GAME||g_story_switch.phase||g_trans!=TRANS_NONE||g_paused||g_battle_report_frame>=0||rb_checkpoints.size()>=16)return 0;
  u32 id=rb_next_checkpoint++;
  if(rb_checkpoint_pool.empty())rb_checkpoints[id]=std::make_unique<ApplicationCheckpoint>();
  else{auto checkpoint=std::move(rb_checkpoint_pool.back());rb_checkpoint_pool.pop_back();checkpoint->capture();rb_checkpoints[id]=std::move(checkpoint);}
  return id;
 }
-__attribute__((export_name("th19_checkpoint_load"))) u32 th19_checkpoint_load(u32 id){
+TH19_EXPORT("th19_checkpoint_load") u32 th19_checkpoint_load(u32 id){
  auto it=rb_checkpoints.find(id);return it!=rb_checkpoints.end()&&it->second->restore();
 }
-__attribute__((export_name("th19_checkpoint_release"))) void th19_checkpoint_release(u32 id){
+TH19_EXPORT("th19_checkpoint_release") void th19_checkpoint_release(u32 id){
  auto it=rb_checkpoints.find(id);if(it==rb_checkpoints.end())return;
  if(it->second->generation==g_ecl_generation&&rb_checkpoint_pool.size()<8)rb_checkpoint_pool.push_back(std::move(it->second));
  rb_checkpoints.erase(it);
 }
 
 static i32 networkRules[9]={0,1,1,4,4,1,1,0,0};
-__attribute__((export_name("th19_network_set_rules"))) u32 th19_network_set_rules(i32 time,i32 rounds,i32 ability,i32 left,i32 right,i32 barrierLeft,i32 barrierRight,i32 cardLeft,i32 cardRight){
+TH19_EXPORT("th19_network_set_rules") u32 th19_network_set_rules(i32 time,i32 rounds,i32 ability,i32 left,i32 right,i32 barrierLeft,i32 barrierRight,i32 cardLeft,i32 cardRight){
  const i32 values[]={time,rounds,ability,left,right,barrierLeft,barrierRight,cardLeft,cardRight};
  const int counts[]={7,3,4,5,5,4,4,39,39};
  if(g_network_active||time!=0||left!=right||barrierLeft!=1||barrierRight!=1)return 0;
@@ -6176,7 +6284,7 @@ __attribute__((export_name("th19_network_set_rules"))) u32 th19_network_set_rule
 
 // Network frames enter the existing local human-versus-human simulation.
 // Only confirmed input reaches this entry point; SDL device state is excluded.
-__attribute__((export_name("th19_network_begin"))) u32 th19_network_begin(u32 seed,i32 difficulty,i32 left,i32 right){
+TH19_EXPORT("th19_network_begin") u32 th19_network_begin(u32 seed,i32 difficulty,i32 left,i32 right){
     if(g_network_active||difficulty<0||difficulty>3||left<0||left>=19||right<0||right>=19)return 0;
     g_replay_input.playing=g_replay_input.recording=false;g_played_frames=0;
     g_network_active=true;g_network_finished=false;g_network_frame=0;g_network_selection=0;
@@ -6197,7 +6305,7 @@ __attribute__((export_name("th19_network_begin"))) u32 th19_network_begin(u32 se
     start_vs_match();g_cpu_automatic=false;g_player_collision_enabled=true;
     g_loop_paused=true;return 1;
 }
-__attribute__((export_name("th19_network_select_begin"))) u32 th19_network_select_begin(u32 seed,i32 difficulty,i32 left,i32 right){
+TH19_EXPORT("th19_network_select_begin") u32 th19_network_select_begin(u32 seed,i32 difficulty,i32 left,i32 right){
     if(!th19_network_begin(seed,difficulty,left,right))return 0;
     g_network_selection=1;g_network_selection_previous[0]=g_network_selection_previous[1]=0;
     g_screen=SCR_CHARSEL;g_trans=TRANS_NONE;g_fade=1;g_big_sprite=-1;
@@ -6205,10 +6313,10 @@ __attribute__((export_name("th19_network_select_begin"))) u32 th19_network_selec
     g_cursor_cx=CH_CX[g_char_sel];g_cursor_cy=CH_CY[g_char_sel];
     start_sub_screen(SCR_CHARSEL);start_title_music();g_story_music=-1;render();return 1;
 }
-__attribute__((export_name("th19_network_select_info"))) u32 th19_network_select_info(){
-    static i32 v[5];v[0]=g_network_selection;v[1]=g_char_sel;v[2]=g_opp_sel;v[3]=g_vs_cards[0].index;v[4]=g_vs_cards[1].index;return u32(v);
+TH19_EXPORT("th19_network_select_info") std::uintptr_t th19_network_select_info(){
+    static i32 v[5];v[0]=g_network_selection;v[1]=g_char_sel;v[2]=g_opp_sel;v[3]=g_vs_cards[0].index;v[4]=g_vs_cards[1].index;return reinterpret_cast<std::uintptr_t>(v);
 }
-__attribute__((export_name("th19_network_step"))) u32 th19_network_step(u32 frame,u32 left,u32 right,
+TH19_EXPORT("th19_network_step") u32 th19_network_step(u32 frame,u32 left,u32 right,
     float leftX,float leftY,float rightX,float rightY,u32 leftDirect,u32 rightDirect,u32 present){
     if(!g_network_active||g_network_finished||frame!=g_network_frame||(left|right)>2047||
         leftDirect>1||rightDirect>1||!std::isfinite(leftX)||!std::isfinite(leftY)||
@@ -6235,13 +6343,13 @@ __attribute__((export_name("th19_network_step"))) u32 th19_network_step(u32 fram
     if(!g_network_selection&&(g_screen==SCR_CHARSEL||g_screen==SCR_TITLE))g_network_finished=true;
     return g_network_finished?2:1;
 }
-__attribute__((export_name("th19_network_end"))) void th19_network_end(){
+TH19_EXPORT("th19_network_end") void th19_network_end(){
     rb_checkpoints.clear();rb_checkpoint_pool.clear();rb_collect_effects=false;rb_effects.clear();
     g_network_active=false;g_network_finished=false;g_network_selection=0;g_loop_paused=true;
     std::fill(std::begin(g_injected_keys),std::end(g_injected_keys),0);
     g_touch_unlimited=false;g_touch_motion_x=g_touch_motion_y=0;
 }
-__attribute__((export_name("th19_network_hash"))) u32 th19_network_hash(){
+TH19_EXPORT("th19_network_hash") u32 th19_network_hash(){
     u32 hash=2166136261u;
     auto integer=[&](u32 value){for(int i=0;i<4;++i){hash^=(value>>(8*i))&255;hash*=16777619u;}};
     auto number=[&](float value){u32 bits;std::memcpy(&bits,&value,4);integer(bits);};
@@ -6265,7 +6373,7 @@ __attribute__((export_name("th19_network_hash"))) u32 th19_network_hash(){
 // Restore the already loaded native title for the Launcher room workspace.
 // Program, graphics resources, retail archive and persistent files stay owned
 // by this Runtime; a rematch starts a fresh network session on the same core.
-__attribute__((export_name("th19_room_title"))) u32 th19_room_title(){
+TH19_EXPORT("th19_room_title") u32 th19_room_title(){
     th19_network_end();
     g_touch_input.reset();
     g_phase=PHASE_TITLE;g_screen=SCR_TITLE;g_trans=TRANS_NONE;
@@ -6279,19 +6387,19 @@ __attribute__((export_name("th19_room_title"))) u32 th19_room_title(){
     start_animation();start_title_music();g_loop_paused=false;render();return 1;
 }
 // A completed match is distinct from quitting or a single round win.
-__attribute__((export_name("th19_network_winner"))) i32 th19_network_winner(){
+TH19_EXPORT("th19_network_winner") i32 th19_network_winner(){
     if(g_vs_match.wins[0]>=g_vs_match.target)return 0;
     if(g_vs_match.wins[1]>=g_vs_match.target)return 1;
     return -1;
 }
-__attribute__((export_name("th19_network_info"))) u32 th19_network_info(){
+TH19_EXPORT("th19_network_info") std::uintptr_t th19_network_info(){
     static i32 state[32];state[0]=g_network_active;state[1]=g_network_frame;state[2]=g_network_finished;
     state[3]=g_vs_mode;state[4]=g_vs_entry;state[5]=g_cpu_automatic;
     state[6]=g_char_sel;state[7]=g_opp_sel;state[8]=g_story_difficulty;state[9]=g_ecl_fields[0].world.difficulty;state[10]=g_ecl_fields[1].world.difficulty;state[11]=g_cpu_difficulty.difficulty;
-    std::copy(g_vs_rules,g_vs_rules+7,state+12);state[19]=g_vs_match.limit;state[20]=g_vs_match.target;state[21]=g_p1_lives;state[22]=g_p2_lives;state[23]=g_owned_cards.empty()?0:g_owned_cards[0];state[24]=g_opponent_cards.empty()?0:g_opponent_cards[0];state[25]=g_barrier[0].recovery;state[26]=g_barrier[1].recovery;state[27]=g_charge[0].held;state[28]=g_charge[1].held;state[29]=g_charge[0].charge_speed_percent;state[30]=g_charge[1].charge_speed_percent;return (u32)state;
+    std::copy(g_vs_rules,g_vs_rules+7,state+12);state[19]=g_vs_match.limit;state[20]=g_vs_match.target;state[21]=g_p1_lives;state[22]=g_p2_lives;state[23]=g_owned_cards.empty()?0:g_owned_cards[0];state[24]=g_opponent_cards.empty()?0:g_opponent_cards[0];state[25]=g_barrier[0].recovery;state[26]=g_barrier[1].recovery;state[27]=g_charge[0].held;state[28]=g_charge[1].held;state[29]=g_charge[0].charge_speed_percent;state[30]=g_charge[1].charge_speed_percent;return reinterpret_cast<std::uintptr_t>(state);
 }
 
-__attribute__((export_name("th19_game_open"))) u32 th19_game_open(u32 seed) {
+TH19_EXPORT("th19_game_open") u32 th19_game_open(u32 seed) {
     g_exit_requested=false;g_played_frames=0;
     g_game_seed = seed;g_vs_scene_rng.state=seed?seed:1;th19::AnmVm::seed_random(seed?seed:1);
     if (!gfx.initialize()) return 0;
@@ -6346,48 +6454,52 @@ __attribute__((export_name("th19_game_open"))) u32 th19_game_open(u32 seed) {
     gfx.viewport(vp);
     return 1;
 }
-__attribute__((export_name("th19_loop_start"))) void th19_loop_start() {
+TH19_EXPORT("th19_loop_start") void th19_loop_start() {
     if (g_loop_started) return;
     g_loop_started = true;
     g_fixed_step.reset();
+#ifdef __EMSCRIPTEN__
     emscripten_set_main_loop_arg(loop, nullptr, 0, 0);
+#endif
 }
-__attribute__((export_name("th19_loop_stop"))) void th19_loop_stop() {
+TH19_EXPORT("th19_loop_stop") void th19_loop_stop() {
     if (!g_loop_started) return;
     g_loop_started = false;
+#ifdef __EMSCRIPTEN__
     emscripten_cancel_main_loop();
+#endif
 }
-__attribute__((export_name("th19_loop_pause"))) void th19_loop_pause(u32 paused) {
+TH19_EXPORT("th19_loop_pause") void th19_loop_pause(u32 paused) {
     g_loop_paused = paused != 0;
     g_fixed_step.reset();
 }
-__attribute__((export_name("th19_key"))) void th19_key(u32 code, u32 down) {
+TH19_EXPORT("th19_key") void th19_key(u32 code, u32 down) {
     if (code < 512) g_injected_keys[code] = down ? 1 : 0;
 }
-__attribute__((export_name("th19_touch_side"))) void th19_touch_side(u32 side){g_touch_side=side==1?1:0;g_touch_input.reset();}
-__attribute__((export_name("th19_touch_sample"))) u32 th19_touch_sample(u32 side){
+TH19_EXPORT("th19_touch_side") void th19_touch_side(u32 side){g_touch_side=side==1?1:0;g_touch_input.reset();}
+TH19_EXPORT("th19_touch_sample") std::uintptr_t th19_touch_sample(u32 side){
     static struct {u32 keys,direct;float x,y;} out{};out={};
     const auto s=touch_state(side==1?1:0);
-    const auto sample=g_touch_input.sample_network(s,std::uint64_t(emscripten_get_now()));
+    const auto sample=g_touch_input.sample_network(s,std::uint64_t(now_ms()));
     out.keys=(sample.keys[90]?1u:0u)|(sample.keys[88]?4u:0u)|(sample.keys[16]?8u:0u)|(sample.keys[38]?16u:0u)|(sample.keys[40]?32u:0u)|(sample.keys[37]?64u:0u)|(sample.keys[39]?128u:0u)|(sample.keys[27]?1024u:0u);
     if(sample.motion){out.direct=1;out.x=sample.x-s.x;out.y=sample.y-s.y;
       if(sample.motion==1){const float speed=sample.keys[16]?s.slow:s.fast,length=std::hypot(out.x,out.y);if(length>speed&&length>0){out.x*=speed/length;out.y*=speed/length;}}
       out.x=std::clamp(out.x,-512.f,512.f);out.y=std::clamp(out.y,-512.f,512.f);
     }
-    return u32(&out);
+    return reinterpret_cast<std::uintptr_t>(&out);
 }
-__attribute__((export_name("th19_touch_options"))) void th19_touch_options(u32 enabled,u32 mode,float sensitivity,u32 two_finger,u32 double_tap){
+TH19_EXPORT("th19_touch_options") void th19_touch_options(u32 enabled,u32 mode,float sensitivity,u32 two_finger,u32 double_tap){
     if(g_touch_input.enabled!=(enabled!=0)||g_touch_input.mode!=int(mode))g_touch_input.reset();
     g_touch_input.enabled=enabled!=0;g_touch_input.mode=std::clamp(int(mode),0,3);g_touch_input.unlimited=mode==1;
     g_touch_input.sensitivity=std::clamp(sensitivity,1.f,3.f);g_touch_input.two_finger=two_finger!=0;g_touch_input.double_tap=double_tap!=0;
 }
-__attribute__((export_name("th19_touch"))) void th19_touch(u32 type,u32 id,float x,float y){
+TH19_EXPORT("th19_touch") void th19_touch(u32 type,u32 id,float x,float y){
     if(type>2||!std::isfinite(x)||!std::isfinite(y))return;
-    g_touch_input.pointer(int(type),int(id),x,y,std::uint64_t(emscripten_get_now()),touch_state(g_touch_side),g_injected_keys[SDL_SCANCODE_LSHIFT]!=0);
+    g_touch_input.pointer(int(type),int(id),x,y,std::uint64_t(now_ms()),touch_state(g_touch_side),g_injected_keys[SDL_SCANCODE_LSHIFT]!=0);
 }
-__attribute__((export_name("th19_touch_controls"))) void th19_touch_controls(u32 fire,u32 focus,u32 bomb,u32 escape,float x,float y){g_touch_input.controls(fire!=0,focus!=0,bomb,escape,x*32767.f,y*32767.f);}
-__attribute__((export_name("th19_touch_cancel"))) void th19_touch_cancel(){g_touch_input.reset();g_touch_input.fire=g_touch_input.focus=false;g_touch_input.stick_x=g_touch_input.stick_y=0;std::fill(std::begin(g_touch_keys),std::end(g_touch_keys),false);g_touch_motion_x=g_touch_motion_y=0;}
-__attribute__((export_name("th19_touch_motion"))) void th19_touch_motion(float dx, float dy, u32 unlimited) {
+TH19_EXPORT("th19_touch_controls") void th19_touch_controls(u32 fire,u32 focus,u32 bomb,u32 escape,float x,float y){g_touch_input.controls(fire!=0,focus!=0,bomb,escape,x*32767.f,y*32767.f);}
+TH19_EXPORT("th19_touch_cancel") void th19_touch_cancel(){g_touch_input.reset();g_touch_input.fire=g_touch_input.focus=false;g_touch_input.stick_x=g_touch_input.stick_y=0;std::fill(std::begin(g_touch_keys),std::end(g_touch_keys),false);g_touch_motion_x=g_touch_motion_y=0;}
+TH19_EXPORT("th19_touch_motion") void th19_touch_motion(float dx, float dy, u32 unlimited) {
     g_touch_unlimited = unlimited != 0;
     // Direct displacement follows the same ownership as keyboard movement.
     // Retain the user's touch mode, but never queue human input for a CPU.
@@ -6397,16 +6509,17 @@ __attribute__((export_name("th19_touch_motion"))) void th19_touch_motion(float d
     }
     g_touch_motion_x += dx; g_touch_motion_y += dy;
 }
-__attribute__((export_name("th19_keys_clear"))) void th19_keys_clear() {
+TH19_EXPORT("th19_keys_clear") void th19_keys_clear() {
     memset(g_injected_keys, 0, sizeof(g_injected_keys));
     g_touch_motion_x = g_touch_motion_y = 0.0f;
 }
-__attribute__((export_name("th19_music_enabled"))) void th19_music_enabled(u32 enabled) {
+TH19_EXPORT("th19_music_enabled") void th19_music_enabled(u32 enabled) {
     set_music_enabled(enabled != 0);
     if (g_music_enabled && g_phase == PHASE_TITLE && g_screen == SCR_TITLE && g_frame > LOADING_FRAMES + 10) {
         if (!g_audio.music) start_title_music();
     }
 }
+#ifdef __EMSCRIPTEN__
 __attribute__((export_name("th19_test_vs_rules"))) u32 th19_test_vs_rules(i32 action,i32 value){
     if(action==10){g_vs_entry=0;g_char_sel=std::clamp(value/100,0,18);g_opp_sel=std::clamp(value%100,0,18);g_vs_rules[0]=1;g_vs_rules[1]=1;g_vs_rules[3]=1;g_vs_rules[4]=1;start_vs_match();g_vs_match.wins[0]=g_vs_match.target-1;begin_battle_report(value>=1900?1:0,false);}
     if(action==9){g_vs_entry=0;g_char_sel=0;g_opp_sel=1;g_vs_rules[0]=1;g_vs_rules[1]=2;g_vs_rules[3]=1;g_vs_rules[4]=1;start_vs_match();g_vs_match.wins[0]=g_vs_match.target-1;begin_battle_report(0,false);}
@@ -7106,14 +7219,15 @@ __attribute__((export_name("th19_test_vs_scene"))) u32 th19_test_vs_scene(i32 le
  g_char_sel=std::clamp(left,0,18);g_opp_sel=std::clamp(right,0,18);g_vs_scene_rng.state=seed?seed:1;
  g_vs_rules[3]=std::clamp(life0,1,5)-1;g_vs_rules[4]=std::clamp(life1,1,5)-1;g_vs_entry=0;start_vs_match();render();return th19_entry_status();
 }
-__attribute__((export_name("th19_save_snapshot"))) u32 th19_save_snapshot() {
+#endif
+TH19_EXPORT("th19_save_snapshot") u32 th19_save_snapshot() {
     return 1;
 }
-__attribute__((export_name("th19_game_close"))) void th19_game_close() {
+TH19_EXPORT("th19_game_close") void th19_game_close() {
     th19_loop_stop();
     if (g_audio.music) { ma_sound_stop(&g_audio.music->sound); g_audio.music.reset(); }
 }
-__attribute__((export_name("th19_error"))) const char* th19_error() {
+TH19_EXPORT("th19_error") const char* th19_error() {
     return gfx.error();
 }
 }
