@@ -35,8 +35,10 @@ export function checkRuns(selected) {
   return runs;
 }
 
-export function workspaceRuns() {
-  return checkRuns(targets()).filter(({gate}) => gate.scope !== 'launcher');
+export function workspaceRuns(env = process.env) {
+  const sources = targets();
+  const games = selectedPortGames([...new Set(sources.map(target => target.game))], env, 'shared workspace');
+  return checkRuns(sources.filter(target => games.includes(target.game))).filter(({gate}) => gate.scope !== 'launcher');
 }
 
 export function selectedSources(id, env = process.env) {

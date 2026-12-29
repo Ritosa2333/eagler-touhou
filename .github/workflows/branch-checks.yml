@@ -1,0 +1,26 @@
+name: Migration feedback
+on:
+  push:
+    branches: [codex/native-multiplatform-20261202]
+permissions:
+  contents: read
+jobs:
+  feedback:
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@v7
+        with:
+          fetch-depth: 0
+          filter: blob:none
+      - uses: actions/setup-node@v7
+        with:
+          node-version: 24
+      - name: Preview this push
+        run: node tools/ci/affected-components.mjs
+        env:
+          EAGLER_PREVIEW: 'true'
+          EAGLER_CI_BASE: ${{ github.event.before }}
+      - run: node --test tools/ci/affected-components.test.mjs tools/ci/integration-base.test.mjs tools/ci/native-matrix.test.mjs tools/workspace.test.mjs tests/runtime/test-ownership.test.mjs
+      - run: python3 -m unittest discover -s tools/ports -p test_delivery_history.py
+      - run: npm run docs:check

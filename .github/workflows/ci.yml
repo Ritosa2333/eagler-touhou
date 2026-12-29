@@ -1,16 +1,17 @@
 name: CI
 'on':
   push:
-    branches: [main, 'ci/**']
+    branches: [main, 'ci/**', codex/native-multiplatform-20261202]
   pull_request: null
   workflow_dispatch: null
 permissions:
   contents: read
 concurrency:
   group: ci-${{ github.workflow }}-${{ github.ref }}
-  cancel-in-progress: true
+  cancel-in-progress: ${{ github.ref != 'refs/heads/codex/native-multiplatform-20261202' }}
 jobs:
   source-history:
+    needs: scope
     name: Source history
     runs-on: ubuntu-latest
     timeout-minutes: 20
@@ -23,17 +24,25 @@ jobs:
         python-version: '3.13'
     - run: python3 tools/ports/check-history.py --base "$EAGLER_CI_BASE" --changed-subtrees --jobs 4
       env:
-        EAGLER_CI_BASE: ${{ github.event.pull_request.base.sha || (github.event.created && 'refs/remotes/origin/main') || github.event.before || github.sha }}
+        EAGLER_CI_BASE: ${{ needs.scope.outputs.history }}
     - uses: actions/setup-node@v7
       with:
         node-version: 24
     - run: node tools/ports/sync.mjs status th12 --all
   scope:
+    permissions:
+      contents: read
+      actions: read
     runs-on: ubuntu-latest
     outputs:
       affected: ${{ steps.scope.outputs.affected }}
       checkout: ${{ steps.scope.outputs.checkout }}
-      frontend: ${{ steps.scope.outputs.frontend }}
+      required: ${{ steps.scope.outputs.required }}
+      mode: ${{ steps.scope.outputs.mode }}
+      games: ${{ steps.scope.outputs.games }}
+      full: ${{ steps.scope.outputs.full }}
+      platform: ${{ steps.scope.outputs.platform }}
+      history: ${{ steps.scope.outputs.history }}
       frontend_paths: ${{ steps.frontend_paths.outputs.paths }}
     steps:
     - uses: actions/checkout@v7
@@ -45,19 +54,21 @@ jobs:
     - uses: actions/setup-node@v7
       with:
         node-version: 24
-    - run: node --test tools/ci/affected-components.test.mjs
+    - run: node --test tools/ci/affected-components.test.mjs tools/ci/integration-base.test.mjs tools/ci/native-matrix.test.mjs
     - id: frontend_paths
       run: node tools/workspace.mjs paths frontend
     - id: scope
       run: node tools/ci/affected-components.mjs
       env:
+        GH_TOKEN: ${{ github.token }}
+        EAGLER_INTEGRATION: ${{ github.ref == 'refs/heads/codex/native-multiplatform-20261202' }}
         EAGLER_CI_BASE: ${{ github.event.pull_request.base.sha || (github.event.created && 'refs/remotes/origin/main') || github.event.before }}
   frontend:
     name: Frontend
     needs: scope
-    if: ${{ needs.scope.outputs.frontend == 'true' }}
+    if: contains(fromJSON(needs.scope.outputs.required), 'frontend')
     runs-on: ubuntu-latest
-    timeout-minutes: 10
+    timeout-minutes: 20
     steps:
     - uses: actions/checkout@v7
       with:
@@ -90,6 +101,11 @@ jobs:
         tests/react-main/game-data-picker.test.mjs
         tests/react-main/book-library.test.mjs
         tests/react-main/files-service.test.mjs
+    - name: Verify save ownership and multiplayer services
+      run: |
+        bun scripts/test-selected.mjs unit tests/react-main/runtime-service.test.mjs
+        bun scripts/test-selected.mjs unit tests/react-main/multiplayer-services.test.mjs
+        bun scripts/test-selected.mjs unit tests/react-main/browser-session-mounted.test.mjs -t 'keeps the first solo save writer until exit'
     - name: Verify th16 practice capability
       run: >-
         bun scripts/test-selected.mjs unit tests/react-main/metadata-service.test.mjs
@@ -138,6 +154,7 @@ jobs:
       run:
         working-directory: launcher
   source-publication:
+    needs: scope
     runs-on: ubuntu-latest
     steps:
     - uses: actions/checkout@v7
@@ -150,9 +167,15 @@ jobs:
     - run: python3 -B tools/ci/test_launcher_release_policy.py
     - run: npm run docs:check
     - run: node --test tools/docs/check.test.mjs tools/docs/render-touhou-progress.test.mjs services/edge-home/test-worker.mjs services/edge-home/test-resource-gateway.mjs launcher/tests/test-release-notes-input.mjs
-    - run: node --test tools/workspace.test.mjs
-    - run: node --test common/tests/runtime-font-policy-test.mjs common/tests/architecture.test.mjs launcher/lib/shared-contract-sources.test.mjs
+    - run: node --test tools/workspace.test.mjs tests/runtime/test-ownership.test.mjs
+    - run: python3 -m unittest discover -s tools/ports -p test_delivery_history.py
+    - run: node --test common/tests/*.test.mjs
+      if: contains(fromJSON(needs.scope.outputs.required), 'common_ci_native')
+    - run: node --test common/tests/runtime-font-policy-test.mjs common/tests/architecture.test.mjs
+      if: "!contains(fromJSON(needs.scope.outputs.required), 'common_ci_native')"
+    - run: node --test launcher/lib/shared-contract-sources.test.mjs
     - name: Check game and relay integration with common
+      if: contains(fromJSON(needs.scope.outputs.required), 'game-tests') || contains(fromJSON(needs.scope.outputs.required), 'relay')
       run: |
         node --test tools/ports/common/*.test.mjs
         cmake -S common -B "$RUNNER_TEMP/consumers" -DPython3_EXECUTABLE="$(command -v python3)" \
@@ -166,26 +189,89 @@ jobs:
     - run: python3 -m unittest discover -s services/edge-home -p 'test_sync.py'
     - run: node launcher/scripts/audit-publication.mjs --workspace
     - run: node launcher/scripts/audit-publication.mjs --directory=services/edge-home
+  game-tests:
+    name: Game tests
+    needs: scope
+    if: contains(fromJSON(needs.scope.outputs.required), 'game-tests')
+    runs-on: ubuntu-latest
+    steps:
+    - uses: actions/checkout@v7
+      with:
+        fetch-depth: 0
+        filter: blob:none
+    - uses: actions/setup-node@v7
+      with:
+        node-version: 24
     - uses: oven-sh/setup-bun@v2
       with:
         bun-version-file: launcher/.bun-version
     - run: bun run install:locked
       working-directory: launcher
+    - run: python3 -m pip install PyYAML==6.0.3 unicorn==2.1.4
     - run: git submodule update --init --depth=1 -- ':(glob)ports/*/vendored/SDL'
-    - run: node --test tests/*/*.test.mjs
-    - name: Run asset-free game checks below the top-level suites
-      run: >-
-        test -f tests/netplay/th128/delivery/native-overlay.test.mjs &&
-        node tools/ports/required-tests.mjs
-        tests/audio/th02/native-audio.test.mjs tests/input/th02/hosted-touch.test.mjs
-        tests/netplay/th02/native-coop-peers.test.mjs tests/resources/th02/native-data.test.mjs
-        tests/th09/server/replay-player.test.mjs tests/th09/server/replay-receipt.test.mjs
-        tests/netplay/th128 tests/practice/th128
-    - run: node --test tools/ports/check.test.mjs
-    - run: node tools/ports/check.mjs --shared-workspace
+    - run: node --test tools/ports/check.test.mjs tools/ci/game-checks.test.mjs
+    - run: node tools/ci/game-checks.mjs
+      env:
+        EAGLER_CI_BASE: ${{ needs.scope.outputs.mode != 'full' && needs.scope.outputs.history || '' }}
+        EAGLER_PACKAGED_SAVE: ${{ contains(fromJSON(needs.scope.outputs.required), 'web-runtime') }}
+        EAGLER_CI_GAMES: ${{ github.ref == 'refs/heads/codex/native-multiplatform-20261202' && needs.scope.outputs.games || '' }}
+  web-runtime:
+    name: th09 packaged save isolation
+    needs: scope
+    if: contains(fromJSON(needs.scope.outputs.required), 'web-runtime')
+    runs-on: ubuntu-latest
+    timeout-minutes: 40
+    steps:
+    - uses: actions/checkout@v7
+    - uses: actions/setup-node@v7
+      with:
+        node-version: 24
+    - name: Build this commit's release WASM and exercise both modes
+      run: |
+        version=$(node --input-type=module -e "import {candidateInputs, readRuntimeSources} from './tools/ports/runtime-sources.mjs'; console.log(candidateInputs('th09', readRuntimeSources()).emsdk)")
+        export EMSDK="$RUNNER_TEMP/emsdk"
+        git clone --branch "$version" --depth 1 https://github.com/emscripten-core/emsdk.git "$EMSDK"
+        "$EMSDK/emsdk" install "$version"
+        "$EMSDK/emsdk" activate "$version"
+        node ports/th09/web/scripts/build-sdl.mjs --release
+        node tools/ports/required-tests.mjs tests/th09/web/server/managed-storage.test.mjs
+  native:
+    needs: scope
+    if: contains(fromJSON(needs.scope.outputs.required), 'native')
+    uses: ./.github/workflows/native-ports.yml
+    with:
+      games: ${{ needs.scope.outputs.games }}
+      full: ${{ needs.scope.outputs.full == 'true' }}
+      platform: ${{ needs.scope.outputs.platform == 'true' }}
+  platform:
+    name: Flutter and Android contracts
+    needs: scope
+    if: contains(fromJSON(needs.scope.outputs.required), 'platform')
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+    steps:
+    - uses: actions/checkout@v7
+    - uses: actions/setup-node@v7
+      with:
+        node-version: 24
+    - run: node tools/ports/required-tests.mjs tests/runtime/android-licenses.test.mjs
+    - id: sdk
+      name: Read the launcher SDK revision
+      run: |
+        revision=$(awk '/^  revision:/ {gsub(/"/,"",$2); print $2; exit}' native/.metadata)
+        [[ "$revision" =~ ^[0-9a-f]{40}$ ]]
+        echo "revision=$revision" >> "$GITHUB_OUTPUT"
+    - uses: actions/checkout@v7
+      with:
+        repository: flutter/flutter
+        ref: ${{ steps.sdk.outputs.revision }}
+        path: flutter-sdk
+        persist-credentials: false
+    - run: ../flutter-sdk/bin/flutter test --concurrency=2
+      working-directory: native
   source-contracts:
     needs: scope
-    if: ${{ needs.scope.outputs.affected != '["launcher"]' }}
+    if: contains(fromJSON(needs.scope.outputs.required), 'source-contracts')
     runs-on: ubuntu-latest
     steps:
     - uses: actions/checkout@v7
@@ -220,7 +306,7 @@ jobs:
       run: ctest --test-dir build -C Release --no-tests=error --output-on-failure
     needs:
     - scope
-    if: ${{ contains(fromJSON(needs.scope.outputs.affected), 'common') }}
+    if: contains(fromJSON(needs.scope.outputs.required), 'common_ci_native')
     name: common / native
     defaults:
       run:
@@ -230,21 +316,26 @@ jobs:
       EAGLER_COMMON_NETPLAY_ROOT: ${{ github.workspace }}/common
   checks:
     name: Checks
-    if: ${{ always() }}
-    needs:
-    - source-history
-    - source-publication
+    if: always()
+    needs: [scope, source-history, source-publication, source-contracts, frontend, game-tests,
+      common_ci_native, relay, telemetry, turn, resource-router, native, platform, web-runtime]
     runs-on: ubuntu-latest
     steps:
-    - name: Require Git and documentation checks
+    - uses: actions/checkout@v7
+      with:
+        sparse-checkout: tools/ci
+    - uses: actions/setup-node@v7
+      with:
+        node-version: 24
+    - name: Require every planned job
       env:
-        EAGLER_CHECKS_PASSED: ${{ needs.source-history.result == 'success' && needs.source-publication.result == 'success' }}
-      run: test "$EAGLER_CHECKS_PASSED" = true
+        RESULTS: ${{ toJSON(needs) }}
+      run: node tools/ci/check-results.mjs
   relay:
     name: services/relay
     needs:
     - scope
-    if: ${{ contains(fromJSON(needs.scope.outputs.affected), 'services/relay') }}
+    if: contains(fromJSON(needs.scope.outputs.required), 'relay')
     runs-on: ubuntu-latest
     steps:
     - uses: actions/checkout@v7
@@ -272,7 +363,7 @@ jobs:
     name: services/telemetry
     needs:
     - scope
-    if: ${{ contains(fromJSON(needs.scope.outputs.affected), 'services/telemetry') }}
+    if: contains(fromJSON(needs.scope.outputs.required), 'telemetry')
     runs-on: ubuntu-latest
     steps:
     - uses: actions/checkout@v7
@@ -291,7 +382,7 @@ jobs:
     name: services/turn
     needs:
     - scope
-    if: ${{ contains(fromJSON(needs.scope.outputs.affected), 'services/turn') }}
+    if: contains(fromJSON(needs.scope.outputs.required), 'turn')
     runs-on: ubuntu-latest
     steps:
     - uses: actions/checkout@v7
@@ -312,7 +403,7 @@ jobs:
   resource-router:
     name: services/resource-router
     needs: [scope]
-    if: ${{ contains(fromJSON(needs.scope.outputs.affected), 'services/resource-router') }}
+    if: contains(fromJSON(needs.scope.outputs.required), 'resource-router')
     runs-on: ubuntu-latest
     steps:
     - uses: actions/checkout@v7
