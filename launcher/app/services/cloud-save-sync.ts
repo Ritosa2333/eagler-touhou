@@ -1,3 +1,4 @@
+import {acquireSaveLock, type ProductLock} from './save-lock';
 import { z } from 'zod';
 import {
   isMultiplayerProductId,
@@ -19,7 +20,6 @@ import { compareSaveVersions, localSaveFingerprint, manifestFingerprint, relateS
 const prefix = 'eagler-cloud-sync-v1:';
 const pausedKey = (owner: string) => prefix + 'paused:' + owner;
 const reviewKey = (product: ProductId) => prefix + 'review:' + product;
-const lockLeaseMs = 12_000;
 const recordSchema = z.object({
   owner: z.string().max(12),
   product: z.custom<ProductId>((value) => typeof value === 'string' && isProductId(value) && !isMultiplayerProductId(value)),
@@ -31,7 +31,6 @@ const recordSchema = z.object({
 });
 type RecordState = z.infer<typeof recordSchema>;
 type IdentityStatus = 'member' | 'guest' | 'unknown' | 'expired';
-type ProductLock = { signal: AbortSignal; assert(): boolean; release(): void };
 type ActiveRun = { product: ProductId; owner: string; lease?: ProductLock };
 type LaunchCloudState = { product: ProductId; user: string; revision: number; pending: CloudSaveList['pending'] };
 type LaunchReview = {
@@ -155,105 +154,8 @@ export function createCloudSaveSync(ports: Ports) {
     return true;
   }
 
-  async function acquireProductLock(product: ProductId): Promise<ProductLock | null> {
-    const key = prefix + 'product:' + product;
-    if (manager) {
-      let resolveLock!: (lease: ProductLock | null) => void;
-      const acquired = new Promise<ProductLock | null>((resolve) => {
-        resolveLock = resolve;
-      });
-      const request = manager
-        .request(key, { mode: 'exclusive', ifAvailable: true }, async (lock) => {
-          if (!lock) {
-            resolveLock(null);
-            return;
-          }
-          let releaseHeld!: () => void,
-            done = false;
-          const controller = new AbortController();
-          const held = new Promise<void>((resolve) => {
-            releaseHeld = resolve;
-          });
-          const lease: ProductLock = {
-            signal: controller.signal,
-            assert: () => !done && !controller.signal.aborted,
-            release() {
-              if (!done) {
-                done = true;
-                controller.abort();
-                releaseHeld();
-              }
-            },
-          };
-          resolveLock(lease);
-          await held;
-        })
-        .catch(() => resolveLock(null));
-      const lease = await acquired;
-      if (!lease) return null;
-      return {
-        ...lease,
-        release() {
-          lease.release();
-          void request;
-        },
-      };
-    }
-    const keyName = prefix + 'lock:' + product,
-      token = crypto.randomUUID();
-    try {
-      const current = JSON.parse(ports.storage.getItem(keyName) || 'null') as {
-        token?: string;
-        expiresAt?: number;
-      } | null;
-      if (current && typeof current.expiresAt === 'number' && current.expiresAt > Date.now()) return null;
-      const write = () =>
-        ports.storage.setItem(keyName, JSON.stringify({ token, expiresAt: Date.now() + lockLeaseMs }));
-      write();
-      const verify = () => {
-        try {
-          return (JSON.parse(ports.storage.getItem(keyName) || 'null') as { token?: string } | null)?.token === token;
-        } catch {
-          return false;
-        }
-      };
-      if (!verify()) return null;
-      const controller = new AbortController();
-      let active = true;
-      const assert = () => {
-        if (!active) return false;
-        if (verify()) return true;
-        active = false;
-        controller.abort();
-        return false;
-      };
-      const timer = setInterval(() => {
-        if (!assert()) return;
-        try {
-          write();
-        } catch {
-          active = false;
-          controller.abort();
-        }
-      }, lockLeaseMs / 3);
-      return {
-        signal: controller.signal,
-        assert,
-        release() {
-          if (active) {
-            active = false;
-            controller.abort();
-            clearInterval(timer);
-            if (verify())
-              try {
-                ports.storage.removeItem(keyName);
-              } catch {}
-          } else clearInterval(timer);
-        },
-      };
-    } catch {
-      throw new Error('Cloud sync storage is unavailable');
-    }
+  function acquireProductLock(product: ProductId): Promise<ProductLock | null> {
+    return acquireSaveLock(prefix + 'product:' + product, manager, ports.storage, prefix + 'lock:' + product);
   }
 
   async function completeMarker(product: ProductId, user: string, data: CloudSaveList, revision: number, signal: AbortSignal) {
