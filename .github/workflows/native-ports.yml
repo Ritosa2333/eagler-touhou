@@ -141,6 +141,11 @@ jobs:
             native/assets/fonts
             tests/runtime/devices
             tests/th10
+            ports/th08/desktop
+            ports/th08/portable/sdl
+            ports/th08/web/cpp
+            ports/th08-mp/portable/sdl
+            ports/th08-mp/web/cpp
             ports/th10/portable/input
             ports/th11/portable/sdl
             ports/th11/web/cpp

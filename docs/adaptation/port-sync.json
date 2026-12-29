@@ -1015,6 +1015,23 @@
               "note": "两侧验收记录分别归档，保留多人版开发入口与原有验证范围。"
             }
           ]
+        },
+        "audio-playback": {
+          "paths": [
+            "web/cpp/sdl/AudioHost.cpp"
+          ],
+          "base": "42545dd007c5e71e0cad43bfa5fa7f336680c7ac",
+          "history": [
+            {
+              "base": "5853d0385a248f224447a6b77f34c0cb364033ea",
+              "source": "42545dd007c5e71e0cad43bfa5fa7f336680c7ac",
+              "targetHead": "42545dd007c5e71e0cad43bfa5fa7f336680c7ac",
+              "paths": [
+                "ports/th08-mp/web/cpp/sdl/AudioHost.cpp"
+              ],
+              "note": "普通版与多人版沿用同一 SDL 播放设备生命周期，失败后可重开，最低音量沿用 73ad97d1f 的完全静音。保留 Android MIDI 分支、原生回调及 Web 队列，启动音量继续由共享桌面入口传入。"
+            }
+          ]
         }
       }
     },
