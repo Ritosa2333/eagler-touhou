@@ -931,7 +931,8 @@ RoomFrame room_frame(){
         network.CalibrationStatus()[1]==unsigned(Netplay::AdonisStartup::Stage::Unavailable)+1,
         score,mp_playback?mp_replay.Score():0,mp_local_results,
         mp_started&&network.NativeTransport().IsOpen(),
-        mp_started&&network.NativeTransport().PeerDisconnected()};
+        // Once the confirmed run is over, each seat owns its result menu.
+        mp_started&&!mp_local_results&&network.NativeTransport().PeerDisconnected()};
 }
 
 bool needs_service(){

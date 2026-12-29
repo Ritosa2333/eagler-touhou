@@ -1,7 +1,7 @@
 // node tests/netplay/th15/native-room.mjs /path/to/installed/bin/th15-mp /path/to/th15.dat
 import assert from 'node:assert/strict';
 import {execFileSync,spawnSync} from 'node:child_process';
-import {mkdtempSync,rmSync,statSync} from 'node:fs';
+import {mkdtempSync,readFileSync,rmSync,statSync} from 'node:fs';
 import {tmpdir} from 'node:os';
 import {join,resolve} from 'node:path';
 import {nativeRoom} from '../../runtime/native-coop-room.mjs';
@@ -45,6 +45,22 @@ for (const loadouts of [[0,0],[0,1,2]]) await nativeRoom({
         const row = /^TH15_ROOM_FRAME (\d+) (\d+) /.exec(line);
         if (row && Number(row[2])!==0xffffffff) return Math.min(Number(row[1]),Number(row[2]));
     },
+    // ROOM_RUNTIME_SETTLEMENT=1 exercises both local Game Over menus under Xvfb.
+    settlement:loadouts.length===2 && process.env.ROOM_RUNTIME_SETTLEMENT==='1' ? {
+        difficulty:1,
+        async finish({seat,save,frames,tap,delay,returned}) {
+            const replay = readFileSync(join(save,'replay','th15mp_01.rpy'));
+            assert.equal(replay.toString('ascii',0,8),'EAGLRPY1');
+            assert.equal(replay[20],2);
+            assert.equal(replay[21],seat);
+            assert.equal(replay.readUInt32LE(32),frames);
+            // A qualifying score opens the eight-letter name editor before Return.
+            for (let n=0; n<12 && !returned(); ++n) {
+                await tap('z');
+                await delay(350);
+            }
+        },
+    } : undefined,
     checkSave(save) {
         assert.ok(statSync(join(save,'replay','th15mp_01.rpy')).size>0);
     },
