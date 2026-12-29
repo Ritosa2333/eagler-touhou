@@ -92,6 +92,8 @@ const linkFlags = multiplayer ? ['-lwebsocket'] : [];
 if(lto)linkFlags.push('-lexports.js');
 const sharedHeaders=['audio/WebSfx.hpp','audio/SdlStreamLock.hpp','audio/DirectSoundGain.hpp','audio/LauncherVolume.hpp','compiler/Intrinsics.hpp','io/SdlReadFile.hpp','input/TouchController.hpp','text/Cp932Table.hpp']
   .map(name=>resolve(netplayRoot,'include/eagler',name));
+sharedHeaders.push(...['LauncherKeyboard.hpp','LauncherGamepad.hpp','SdlWindowInput.hpp']
+  .map(name=>resolve(netplayRoot,'include/eagler/input',name)));
 sharedHeaders.push(...touch.inputs);
 await printRuntimeInputs({workspace,root,sources:source,headers:[...hudInputs,...sharedHeaders,...headerInputs(imgui,resolve(root,'cpp'),resolve(workspace,'portable/sdl'),resolve(workspace,'portable/input'))],flags});
 if (printPlan) {
