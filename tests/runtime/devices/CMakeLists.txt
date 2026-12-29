@@ -52,7 +52,8 @@ if(WIN32)
     set(th20 "${root}/ports/th20/web/cpp")
     device_check(th20-device queued-audio.cpp "${th20}/sdl/AudioHost.cpp")
     target_include_directories(th20-device PRIVATE "${th20}")
-    target_compile_definitions(th20-device PRIVATE NOMINMAX WIN32_LEAN_AND_MEAN TH_SDL3=1)
+    target_compile_definitions(th20-device PRIVATE NOMINMAX WIN32_LEAN_AND_MEAN TH_SDL3=1
+        SDL_IOFromFile=TestAudioFile)
 endif()
 
 option(CHECK_TOUCH_DISPLAY "Render and hit-test the SDL touch layout on a GLES display" OFF)

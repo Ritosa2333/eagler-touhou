@@ -8,6 +8,39 @@
 #include <cassert>
 #include <cstring>
 
+extern "C" SDL_IOStream* th20_music_stream();
+extern "C" void sdl_music_resource_changed();
+static bool installed = false;
+
+// Only replace access to the absolute virtual music directory. Keep SDL's
+// stream, the actual decoder and the game's fallback behavior in the test.
+extern "C" SDL_IOStream* SDLCALL TestAudioFile(const char* path, const char* mode) {
+    assert(!std::strcmp(path, "/bgm-ogg/th20_01.ogg") && !std::strcmp(mode, "rb"));
+    static const char damaged[] = "OggS";
+    return installed ? SDL_IOFromConstMem(damaged, sizeof damaged) : nullptr;
+}
+
+static void checkOptionalTrack() {
+    auto* stream = th20_music_stream();
+    assert(stream && SDL_SeekIO(stream, 16, SDL_IO_SEEK_SET) == 16);
+    auto readSilence = [&] {
+        unsigned char pcm[64];
+        std::memset(pcm, 0xff, sizeof pcm);
+        SDL_ClearError();
+        assert(SDL_ReadIO(stream, pcm, sizeof pcm) == sizeof pcm);
+        for (auto byte : pcm) assert(!byte);
+        return std::strstr(SDL_GetError(), "th20_01.ogg") != nullptr;
+    };
+    assert(!readSilence()); // optional file absent
+    installed = true;
+    sdl_music_resource_changed();
+    assert(readSilence());  // now present but damaged
+    assert(!readSilence()); // repeated refills do not repeat the warning
+    sdl_music_resource_changed();
+    assert(readSilence());
+    assert(SDL_CloseIO(stream));
+}
+
 // Pause remembers the playing bit before Stop and replays only those voices
 // on resume. A completed one-shot must not be included in that set.
 static void checkPauseState(th20::web::audio::SoundBuffer& sample) {
@@ -44,6 +77,7 @@ int main() {
     assert(!device().initialize(2, 44100, 16));
     assert(!ready() && statistics().error != 0);
     assert(SDL_SetHintWithPriority(SDL_HINT_AUDIO_DRIVER, "dummy", SDL_HINT_OVERRIDE));
+    checkOptionalTrack();
     for (int run = 0; run < 2; ++run) {
         assert(device().initialize(2, 44100, 16));
         assert(ready() && !statistics().error);
