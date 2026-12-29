@@ -5209,7 +5209,7 @@
     "th14": {
       "normal": "ports/th14",
       "multiplayer": "ports/th14-mp",
-      "base": "ae211ecb02643046e19239490b816f24dba98598",
+      "base": "a64cbbaa3e0cbd43c4edff19792edb0dcc4c7555",
       "history": [
         {
           "kind": "manual",
@@ -5402,6 +5402,23 @@
             "ports/th14-mp/tests/native/script-reference-test.cpp"
           ],
           "note": "两版从 tests/th14/native.cmake 注册脚本和音乐用例，多人版使用 th14mp_runtime、房间描述和光束规则。普通版的渲染批次、练习界面、按键、触控即时投递和帧统计已在多人版接收。多人入口继续处理房间预览、聊天、观战与崩溃采样。两版沿用 ef16d2441 合并的组件对照和帧队列说明。"
+        },
+        {
+          "kind": "manual",
+          "base": "ae211ecb02643046e19239490b816f24dba98598",
+          "source": "a64cbbaa3e0cbd43c4edff19792edb0dcc4c7555",
+          "targetHead": "d0c6fd3c4ac902d088701ba19b0ef2d93a35dd04",
+          "paths": [
+            "ports/th14-mp/CMakeLists.txt",
+            "ports/th14-mp/desktop/Host.hpp",
+            "ports/th14-mp/desktop/Launch.cpp",
+            "ports/th14-mp/desktop/Launch.hpp",
+            "ports/th14-mp/desktop/Main.cpp",
+            "ports/th14-mp/runtimes/th12/th12_web/cpp/game/Localization.cpp",
+            "ports/th14-mp/runtimes/th12/th12_web/cpp/sdl/FontDevice.cpp",
+            "ports/th14-mp/runtimes/th12/th12_web/cpp/sdl/RuntimePaths.hpp"
+          ],
+          "note": "普通版 a64cbbaa3 将独立归档、存档、音乐、语言和统一安装字库接入桌面宿主。多人版 ce4462cdd 从普通版 desktop 直接编译 Launch.cpp 并包含 Launch.hpp，两目录的本地化、CP932 读取与路径分流一致。多人版沿用独立房间文件、回放与观战控制，以共享大厅管道校验代际并交接房间。"
         }
       ]
     },
