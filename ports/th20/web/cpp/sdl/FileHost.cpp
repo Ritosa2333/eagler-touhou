@@ -8,7 +8,12 @@
 #include <map>
 #include <set>
 
+#ifdef TH20_NATIVE_HOST
+extern "C" int th20_directory_entry(const char*, unsigned, char*, unsigned);
+extern "C" void th20_make_parents(const char*);
+#else
 EM_JS(void, browser_save_changed, (), { Module['runtimeFileChanged']?.(); });
+#endif
 
 // Provided by AudioHost.cpp: the retail thbgm.dat byte space backed by OGG.
 extern "C" SDL_IOStream* th20_music_stream();
@@ -48,8 +53,12 @@ std::string normalize(const char* value) {
     return out;
 }
 void parents(const std::string& path) {
+#ifdef TH20_NATIVE_HOST
+    th20_make_parents(path.c_str());
+#else
     for (std::size_t i = 1; i < path.size(); ++i)
         if (path[i] == '/') mkdir(path.substr(0, i).c_str(), 0777);
+#endif
 }
 bool match(const char* pattern, const char* text) {
     if (std::strcmp(pattern, "*.*") == 0) pattern = "*";
@@ -98,6 +107,9 @@ std::uint32_t open(const char* cp932_path, bool write) {
         const auto path = root + "/" + name;
         parents(path);
         io = SDL_IOFromFile(path.c_str(), "wb");
+    } else if (name == "th20.dat") {
+        // The selected archive is read-only. Never let a same-name save shadow it.
+        io = SDL_IOFromFile("/game/th20.dat", "rb");
     } else if (name == "thbgm.dat") {
         // The canonical BGM source is the /bgm-ogg OGG set, not a retail
         // thbgm.dat on disk; mirror the TH07/TH08/TH10 web file hosts.
@@ -120,7 +132,11 @@ void close(std::uint32_t handle) {
     SDL_CloseIO(it->second);
     handles.erase(it);
     names.erase(handle);
+#ifdef TH20_NATIVE_HOST
+    writers.erase(handle);  // SDL_CloseIO commits directly to the selected save directory.
+#else
     if (writers.erase(handle)) browser_save_changed();
+#endif
 }
 std::uint32_t size(std::uint32_t handle) {
     auto it = handles.find(handle);
@@ -173,6 +189,11 @@ std::uint32_t list(const char* directory, const char* pattern, std::uint32_t ind
     std::vector<std::string> names_found;
     for (const auto& base : {root, std::string("/game")}) {
         const auto full = base + "/" + dir;
+#ifdef TH20_NATIVE_HOST
+        char filename[1024];
+        for (unsigned i = 0; th20_directory_entry(full.c_str(), i, filename, sizeof filename); ++i)
+            if (match(pattern, filename)) names_found.emplace_back(filename);
+#else
         if (auto* d = opendir(full.c_str())) {
             while (auto* e = readdir(d)) {
                 const std::string name = e->d_name;
@@ -182,6 +203,7 @@ std::uint32_t list(const char* directory, const char* pattern, std::uint32_t ind
             }
             closedir(d);
         }
+#endif
     }
     std::sort(names_found.begin(), names_found.end());
     names_found.erase(std::unique(names_found.begin(), names_found.end()), names_found.end());

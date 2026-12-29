@@ -116,10 +116,8 @@ void initialize_directories(program_entry::WindowStatePrefix& w, runtime::Log& l
     cp932_path(w.user_data_directory,appdata);
     if(*appdata) {
 #ifdef TH_SDL3
-        // The launcher owns the save-root layout (th10 protocol: config/score
-        // at the root, replay/ and snapshot/ beneath it).
-        std::filesystem::create_directory(std::filesystem::path(w.user_data_directory)/"replay");
-        std::filesystem::create_directory(std::filesystem::path(w.user_data_directory)/"snapshot");
+        // FileHost::set_language has already prepared replay/ and snapshot/
+        // under the chosen save root, including on a native SDL filesystem.
         runtime::log_printf(log,"%s\n",w.user_data_directory);
 #else
         auto path=std::filesystem::path(w.user_data_directory)/"ShanghaiAlice";

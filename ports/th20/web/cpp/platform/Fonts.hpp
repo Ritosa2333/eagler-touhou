@@ -20,6 +20,10 @@ constexpr int mincho = 1;
 // provisioned (text then rasterizes to empty bitmaps, matching a Windows
 // machine without any of the original font families).
 bool initialize();
+#if defined(TH20_NATIVE_HOST) && !defined(__EMSCRIPTEN__)
+bool initialize_native(const char* content);
+void shutdown_native();
+#endif
 bool available(int family);
 
 // GetTextExtentPoint32W analog: summed advances and the font cell height.

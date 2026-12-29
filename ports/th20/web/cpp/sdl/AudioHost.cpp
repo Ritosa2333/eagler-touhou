@@ -542,13 +542,35 @@ std::size_t musicRead(void* user, void* out, std::size_t size, SDL_IOStatus* sta
 }
 bool musicClose(void* user) { delete static_cast<MusicFile*>(user); return true; }
 }
+#ifdef TH20_NATIVE_HOST
+// The decoder and its pointers stay in the 32-bit core. Only opaque tokens
+// cross the host boundary, including when a read opens the next OGG stream.
+extern "C" {
+SDL_IOStream* th20_open_music(void*);
+__attribute__((export_name("th20_music_size"))) Sint64 th20_music_size(void* user) { return musicSize(user); }
+__attribute__((export_name("th20_music_seek"))) Sint64 th20_music_seek(void* user, Sint64 off, int origin) {
+    return musicSeek(user, off, SDL_IOWhence(origin));
+}
+__attribute__((export_name("th20_music_read"))) unsigned th20_music_read(void* user, void* out, unsigned bytes) {
+    SDL_IOStatus status = SDL_IO_STATUS_READY;
+    return musicRead(user, out, bytes, &status);
+}
+__attribute__((export_name("th20_music_close"))) void th20_music_close(void* user) { musicClose(user); }
+}
+#endif
 extern "C" SDL_IOStream* th20_music_stream() {
+#ifndef TH20_NATIVE_HOST
     SDL_IOStreamInterface iface{};
     SDL_INIT_INTERFACE(&iface);
     iface.size = musicSize; iface.seek = musicSeek; iface.read = musicRead; iface.close = musicClose;
+#endif
     auto* f = new MusicFile();
     music_streams.push_back(f);
+#ifdef TH20_NATIVE_HOST
+    auto* io = th20_open_music(f);
+#else
     auto* io = SDL_OpenIO(&iface, f);
+#endif
     if (!io) { music_streams.pop_back(); delete f; }
     return io;
 }

@@ -174,13 +174,19 @@ void before_present() {
     process_surface_copies(*pe::sprite_controller);
     if(!input || !pressed(*input,0x40000) || (pe::window_state.flags&(1u<<6))) return;
     const auto directory=std::filesystem::path(wide_path(pe::window_state.user_data_directory))/L"snapshot";
+#ifndef TH_SDL3
     std::filesystem::create_directory(directory);
+#endif
     for(int index=0;index<10000;++index) {
         wchar_t filename[128];swprintf_s(filename,L"th20_%.3d.png",index);
         const auto path=directory/filename;bool exists;
         {
             std::lock_guard<std::recursive_mutex> lock(runtime::shared_locks().slot(2));
+#ifdef TH_SDL3
+            exists=web::files::exists(narrow_path(path).c_str());
+#else
             exists=std::filesystem::exists(path);
+#endif
         }
         if(!exists) {const auto narrow=narrow_path(path);capture_snapshot(pe::graphics_state,narrow.c_str());break;}
     }

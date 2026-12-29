@@ -1,6 +1,12 @@
 #include "../platform/Fonts.hpp"
 #include "../platform/cp932_table.inc"
+#include <cstddef>
 #include <cstring>
+#ifdef TH20_NATIVE_HOST
+#include <SDL3/SDL.h>
+#include <string>
+#include <vector>
+#endif
 
 #include <ft2build.h>
 #include FT_FREETYPE_H
@@ -11,11 +17,27 @@ namespace {
 FT_Library library = nullptr;
 FT_Face faces[2]{};
 bool tried = false;
+#ifdef TH20_NATIVE_HOST
+std::string base;
+std::vector<void*> buffers;
+#endif
 
 FT_Face open(const char* const* candidates) {
     for (const char* const* path = candidates; *path; ++path) {
         FT_Face face = nullptr;
+#ifdef TH20_NATIVE_HOST
+        const std::string name = std::strcmp(*path, "/fonts/unifont.otf") == 0 ? "unifont.otf" : *path + 1;
+        size_t bytes = 0;
+        auto* data = static_cast<FT_Byte*>(SDL_LoadFile((base + name).c_str(), &bytes));
+        if (!data) continue;
+        if (bytes <= INT32_MAX && !FT_New_Memory_Face(library, data, FT_Long(bytes), 0, &face) && face) {
+            buffers.push_back(data);
+            return face;
+        }
+        SDL_free(data);
+#else
         if (!FT_New_Face(library, *path, 0, &face) && face) return face;
+#endif
     }
     return nullptr;
 }
@@ -36,7 +58,7 @@ void blend_glyph(Pen& pen, FT_Face face, int left) {
         for (unsigned col = 0; col < slot->bitmap.width; ++col) {
             const int x = left + int(col);
             if (x < 0 || x >= pen.pitch / 4) continue;
-            const unsigned coverage = slot->bitmap.buffer[row * slot->bitmap.pitch + col];
+            const unsigned coverage = slot->bitmap.buffer[std::ptrdiff_t(row) * slot->bitmap.pitch + col];
             if (!coverage) continue;
             auto* dst = pen.bgra + y * pen.pitch + x * 4;
             const unsigned keep = 255 - coverage;
@@ -49,7 +71,7 @@ void blend_glyph(Pen& pen, FT_Face face, int left) {
 
 void render(std::uint8_t* bgra, int pitch, int rows, int x, int y, const char* cp932,
             int height_px, int family, std::uint32_t text_color, int spacing, int* advanced) {
-    FT_Face face = faces[family] ? faces[family] : faces[gothic];
+    FT_Face face = family == mincho && faces[mincho] ? faces[mincho] : faces[gothic];
     if (!face || !cp932) return;
     size_for(face, height_px);
     Pen pen{bgra, pitch, rows, y, (text_color >> 16) & 0xff, (text_color >> 8) & 0xff, text_color & 0xff};
@@ -60,8 +82,9 @@ void render(std::uint8_t* bgra, int pitch, int rows, int x, int y, const char* c
         if (!code) continue;
         if (!FT_Load_Char(face, code, FT_LOAD_DEFAULT | FT_LOAD_NO_BITMAP)) {
             FT_GlyphSlot slot = face->glyph;
-            FT_Render_Glyph(slot, FT_RENDER_MODE_NORMAL);
-            blend_glyph(pen, face, pen_x + slot->bitmap_left);
+            if (!FT_Render_Glyph(slot, FT_RENDER_MODE_NORMAL) && slot->bitmap.buffer &&
+                slot->bitmap.pixel_mode == FT_PIXEL_MODE_GRAY)
+                blend_glyph(pen, face, pen_x + slot->bitmap_left);
             pen_x += spacing > 0 ? spacing : int(slot->advance.x >> 6);
         }
     }
@@ -84,6 +107,24 @@ bool initialize() {
     return faces[gothic] != nullptr;
 }
 
+#ifdef TH20_NATIVE_HOST
+bool initialize_native(const char* content) {
+    base = content;
+    return initialize();
+}
+void shutdown_native() {
+    for (auto& face : faces) {
+        if (face) FT_Done_Face(face);
+        face = nullptr;
+    }
+    if (library) FT_Done_FreeType(library);
+    library = nullptr;
+    tried = false;
+    for (auto* data : buffers) SDL_free(data);
+    buffers.clear();
+}
+#endif
+
 bool available(int family) {
     if (!tried) initialize();
     return family == mincho ? faces[mincho] != nullptr : faces[gothic] != nullptr;
@@ -91,7 +132,7 @@ bool available(int family) {
 
 void measure(const char* cp932, int height_px, int family, int& cx, int& cy) {
     cx = cy = 0;
-    FT_Face face = faces[family] ? faces[family] : faces[gothic];
+    FT_Face face = family == mincho && faces[mincho] ? faces[mincho] : faces[gothic];
     if (!face || !cp932) return;
     size_for(face, height_px);
     cy = int(face->size->metrics.height >> 6);

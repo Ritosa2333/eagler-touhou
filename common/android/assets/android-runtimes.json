@@ -125,6 +125,10 @@
     "th19mp": {
       "game": "th19", "target": "th19-mp", "room": "required",
       "launch": { "vsync": true, "pixelPerfect": true, "desktopTouch": true, "resourceComponents": true }
+    },
+    "th20": {
+      "game": "th20", "target": "th20", "room": "none",
+      "launch": { "vsync": true, "desktopTouch": true, "resourceComponents": true }
     }
   }
 }

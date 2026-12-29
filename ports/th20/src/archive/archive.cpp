@@ -1,6 +1,10 @@
 #include "archive.hpp"
 #include <algorithm>
+#ifdef TH20_NATIVE_HOST
+#include "platform/Files.hpp"
+#else
 #include <fstream>
+#endif
 #include <limits>
 #include <stdexcept>
 #include <utility>
@@ -127,20 +131,38 @@ Archive::Archive(const std::filesystem::path& filename) { open_file(filename); p
 Archive::Archive(Bytes file) : file_(std::move(file)), file_size_(file_.size()) { parse(); }
 Archive::Archive(const std::filesystem::path& filename, LzssDecoder& dictionary) : process_dictionary_(&dictionary) { open_file(filename); parse(); }
 Archive::Archive(Bytes file, LzssDecoder& dictionary) : file_(std::move(file)), file_size_(file_.size()), process_dictionary_(&dictionary) { parse(); }
+#ifdef TH20_NATIVE_HOST
+Archive::Stream::~Stream() {
+    if (handle) web::files::close(handle);
+}
+#endif
 void Archive::open_file(const std::filesystem::path& filename) {
+#ifdef TH20_NATIVE_HOST
+    source_.handle = web::files::open(filename.string().c_str(), false);
+    require(source_.handle != 0, "Cannot open archive");
+    const auto size = web::files::size(source_.handle);
+#else
     source_.open(filename, std::ios::binary | std::ios::ate);
     require(bool(source_), "Cannot open archive");
     const auto size = source_.tellg();
+#endif
     require(size >= 16 && std::uint64_t(size) <= 0x7fffffff, "Unsupported archive size");
     file_size_ = static_cast<std::size_t>(size);
 }
 Bytes Archive::read_range(std::size_t offset, std::size_t size) {
     require(offset <= file_size_ && size <= file_size_ - offset, "Archive slice is out of bounds");
+#ifdef TH20_NATIVE_HOST
+    if (!source_.handle) return slice(file_, offset, size);
+    Bytes result(size);
+    require(web::files::seek(source_.handle, static_cast<std::int32_t>(offset), 0) == offset &&
+            web::files::read(source_.handle, result.data(), size) == size, "Cannot read archive member");
+#else
     if (!source_.is_open()) return slice(file_, offset, size);
     Bytes result(size);
     source_.clear();
     source_.seekg(static_cast<std::streamoff>(offset));
     require(bool(source_.read(reinterpret_cast<char*>(result.data()), static_cast<std::streamsize>(size))), "Cannot read archive member");
+#endif
     return result;
 }
 void Archive::parse() {

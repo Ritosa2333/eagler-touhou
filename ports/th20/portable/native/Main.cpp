@@ -1,0 +1,192 @@
+#include "Host.hpp"
+#include "../../web/cpp/platform/Fonts.hpp"
+#include <SDL3/SDL_main.h>
+#include <eagler/input/LauncherGamepad.hpp>
+#include <eagler/input/LauncherKeyboard.hpp>
+#include <eagler/input/LauncherTouch.hpp>
+#include <eagler/input/SdlWindowInput.hpp>
+#include <eagler/presentation/FrameDeadline.hpp>
+#include <eagler/presentation/SdlAndroidLifecycle.hpp>
+#include <eagler/presentation/SdlFullscreen.hpp>
+#include <wasm-rt-impl.h>
+#include <atomic>
+
+namespace {
+using namespace eagler;
+w2c_env* current;
+std::atomic<unsigned> requestedVolume{UINT32_MAX};
+
+void changeVolume(int music, int effects, bool) {
+    requestedVolume.store(unsigned(music) | (unsigned(effects) << 8));
+}
+void pointer(int type, int id, float x, float y) {
+    w2c_th20_sdl_touch(&current->game, type, id, x, y);
+}
+void cancel(w2c_th20* game) {
+    touch::Cancel();
+    w2c_th20_sdl_keys_clear(game);
+    w2c_th20_sdl_touch_cancel(game);
+}
+void sample(w2c_th20* game) {
+    if (!touch::Configured()) return;
+    const auto c = touch::Sample();
+    w2c_th20_sdl_touch_options(game, c.enabled, c.mode == 1, c.sensitivity);
+    w2c_th20_sdl_touch_mode(game, c.mode);
+    w2c_th20_sdl_touch_gestures(game, c.twoFinger, c.doubleTap);
+    w2c_th20_sdl_touch_controls(game, c.fire, c.focus, c.bomb, c.escape, c.joystickX, c.joystickY);
+}
+
+bool prepare(w2c_env& host, int argc, char** argv) {
+    auto& launch = host.launch;
+    if (argc == 1) {
+        const char* base = SDL_GetBasePath();
+        if (!base || !presentation::SelectLinkedGlesDriver()) return false;
+        launch.content = base;
+        launch.archive = launch.content + "th20.dat";
+        if (!SDL_GetPathInfo(launch.archive.c_str(), nullptr)) launch.archive = launch.content + "th20.data";
+        std::unique_ptr<char, decltype(&SDL_free)> save(SDL_GetPrefPath("eagler-touhou", "th20"), SDL_free);
+        if (!save) return false;
+        launch.save = save.get();
+    } else if (!launch.Parse(argc, argv) || launch.generation || launch.launcherRoom || launch.roomJson) {
+        return SDL_SetError("TH20 expects --archive FILE --content DIR --save DIR");
+    }
+    SDL_PathInfo info{};
+    if (!SDL_GetPathInfo(launch.archive.c_str(), &info) || info.type != SDL_PATHTYPE_FILE ||
+        info.size < 16 || info.size > 512ull * 1024 * 1024)
+        return SDL_SetError("Invalid TH20 archive: %s", launch.archive.c_str());
+    if (launch.music.empty()) launch.music = launch.content + "bgm-ogg/";
+    return true;
+}
+
+int play(w2c_env& h) {
+    auto* game = &h.game;
+    auto* window = h.window;
+    presentation::SdlFullscreen fullscreen;
+    fullscreen.Remember(window);
+    presentation::FixedFrameDeadline clock;
+    bool background = false, unfocused = false;
+    const auto pause = [&] {
+        if (background || unfocused) cancel(game);
+        w2c_th20_sdl_loop_pause(game, background || unfocused);
+        if (background) w2c_th20_application_save(game, 1);
+        clock = {};
+    };
+#ifdef __ANDROID__
+    presentation::SdlAndroidLifecycle lifecycle;
+    if (!lifecycle.Start()) return 1;
+#endif
+    auto volume = w2c_th20_th20_get_volume(game);
+    int music = volume & 255, effects = volume >> 8;
+    audio::launcherVolume.Load(music, effects);
+    w2c_th20_th20_set_volume(game, music, effects);
+    volume = w2c_th20_th20_get_volume(game);
+    const bool trace = SDL_GetHintBoolean("EAGLER_TH20_TRACE", false);
+    w2c_th20_sdl_loop_start(game);
+    while (!h.quitting) {
+#ifdef __ANDROID__
+        if (!lifecycle.Pump([&](bool paused) { background = paused; pause(); })) return 1;
+#endif
+        if (background || unfocused) SDL_Delay(16);
+        else if (const auto delay = clock.Delay(SDL_GetTicksNS())) SDL_DelayPrecise(delay);
+        SDL_Event event;
+        while (SDL_PollEvent(&event)) {
+            if (!input::IsGameWindowEvent(event)) continue;
+            if (event.type == SDL_EVENT_QUIT || event.type == SDL_EVENT_WINDOW_CLOSE_REQUESTED) return 0;
+            if (event.type == SDL_EVENT_RENDER_DEVICE_RESET) return 1;
+            if (event.type == SDL_EVENT_WINDOW_FOCUS_LOST || event.type == SDL_EVENT_WINDOW_FOCUS_GAINED) {
+                unfocused = event.type == SDL_EVENT_WINDOW_FOCUS_LOST;
+                pause();
+            }
+            if (input::CancelsPointerInput(event)) cancel(game);
+            input::Gamepads().Handle(event);
+            if ((event.type == SDL_EVENT_GAMEPAD_ADDED || event.type == SDL_EVENT_GAMEPAD_REMOVED) &&
+                !input::Gamepads().Enabled()) h.padEvents.push_back(event.gdevice);
+            if (background || unfocused) continue;
+            auto& keyboard = input::Keyboard();
+            if (keyboard.FullscreenShortcut(event)) {
+                if (event.type == SDL_EVENT_KEY_DOWN && !event.key.repeat) fullscreen.Toggle(window);
+                continue;
+            }
+            if (touch::ProcessEvent(event, pointer)) continue;
+            keyboard.Handle(event);
+        }
+        if (background || unfocused) continue;
+        const unsigned levels = requestedVolume.exchange(UINT32_MAX);
+        if (levels != UINT32_MAX) {
+            w2c_th20_th20_set_volume(game, levels & 255, levels >> 8);
+            volume = levels;
+        }
+        sample(game);
+        const auto presented = h.swaps;
+        const int result = static_cast<int>(w2c_th20_th20_display_frame(game, SDL_GetTicksNS() / 1000000.));
+        if (h.videoFailed || !touch::Healthy() || result < 0) return 1;
+        if (result) return 0;
+        const auto nextVolume = w2c_th20_th20_get_volume(game);
+        if (nextVolume != volume) {
+            audio::launcherVolume.Commit(nextVolume & 255, nextVolume >> 8);
+            volume = nextVolume;
+        }
+        if (trace && h.swaps != presented && (h.swaps == 1 || h.swaps % 30 == 0)) {
+            const auto* state = h.at<int>(w2c_th20_sdl_game_status(game), 10);
+            SDL_Log("TH20 present %u scene %d menu %d cursor %d", h.swaps, state[0], state[3], state[7]);
+        }
+    }
+    return 0;
+}
+
+int run(w2c_env& host) {
+    auto* game = &host.game;
+    const auto trap = wasm_rt_impl_try();
+    if (trap != WASM_RT_TRAP_NONE) {
+        SDL_LogError(SDL_LOG_CATEGORY_APPLICATION, "TH20 core: %s", wasm_rt_strerror(wasm_rt_trap_t(trap)));
+        return 1;
+    }
+    wasm2c_th20_instantiate(game, &host, &host.wasi);
+    w2c_th20_0x5Finitialize(game);
+    host.error = host.allocate(w2c_env::errorSize);
+    host.keyboard = host.allocate(SDL_SCANCODE_COUNT);
+    if (!w2c_th20_th20_check_archive(game)) {
+        SDL_SetError("Invalid TH20 archive: %s", host.launch.archive.c_str());
+        return 1;
+    }
+    if (!SDL_Init(SDL_INIT_VIDEO | SDL_INIT_EVENTS) ||
+        !touch::Initialize<changeVolume>(host.launch.touch.c_str())) return 1;
+    w2c_th20_sdl_music_enabled(game, !host.launch.noMusic);
+    w2c_th20_sdl_always_hitbox(game, host.launch.hitbox);
+    const bool chinese = host.launch.language.ends_with("/lang_zh-hans/thcrap/th20/") ||
+        (host.launch.language.empty() && host.launch.save.ends_with("/chs/"));
+    if (!w2c_th20_sdl_game_open(game, chinese, static_cast<u32>(SDL_GetTicksNS())) || !host.window || !host.context)
+        return 1;
+    const auto result = play(host);
+    w2c_th20_sdl_loop_stop(game);
+    w2c_th20_application_save(game, 1);
+    w2c_th20_sdl_game_close(game);
+    host.closeFiles();
+    return result;
+}
+}
+
+int main(int argc, char** argv) {
+    w2c_env host;
+    if (!prepare(host, argc, argv)) {
+        SDL_LogError(SDL_LOG_CATEGORY_APPLICATION, "%s", SDL_GetError());
+        return 1;
+    }
+    current = &host;
+    wasm_rt_init();
+    int result = 1;
+    try {
+        result = run(host);
+        if (result) SDL_LogError(SDL_LOG_CATEGORY_APPLICATION, "TH20 stopped: %s", SDL_GetError());
+    } catch (const std::exception& error) {
+        SDL_LogError(SDL_LOG_CATEGORY_APPLICATION, "TH20 host: %s", error.what());
+    }
+    for (const auto& [id, file] : host.files)
+        if (file.stream) SDL_CloseIO(file.stream);
+    th20::web::fonts::shutdown_native();
+    host.devicesOff();
+    wasm2c_th20_free(&host.game);
+    wasm_rt_free();
+    current = nullptr;
+    return result;
+}

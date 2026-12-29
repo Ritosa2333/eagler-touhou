@@ -26,8 +26,13 @@ namespace th20::source::gameplay { class GameController; extern GameController* 
 #include <cmath>
 #include <cstring>
 
+#ifdef TH20_NATIVE_HOST
+extern "C" int th20_launcher_gamepad();
+static bool th20_browser_keyboard() { return false; }
+#else
 EM_JS(int, th20_browser_keyboard, (), { return typeof Module['resetBrowserKeyboard'] === 'function'; });
 EM_JS(void, th20_reset_browser_keyboard, (), { Module['resetBrowserKeyboard']?.(); });
+#endif
 
 namespace th20::source::input {
 namespace {
@@ -221,7 +226,11 @@ int read_scan_keyboard(std::uint8_t* output) {
 // Called once per game tick by the frame loop (the sdl_native_input role).
 void sample_native_input() {
     pump_events();
+#ifdef TH20_NATIVE_HOST
+    launcher_gamepad = th20_launcher_gamepad();
+#else
     launcher_gamepad=eagler::input::BrowserGamepadState();
+#endif
     ++sample_ticks;
     const auto state = touch_state();
     if (state.context == 3) {
@@ -336,7 +345,9 @@ __attribute__((export_name("sdl_key"))) void sdl_key(const char* code, std::uint
         if (!std::strcmp(code, k.code)) { k.hosted = down != 0; return; }
 }
 __attribute__((export_name("sdl_keys_clear"))) void sdl_keys_clear() {
+#ifndef TH20_NATIVE_HOST
     th20_reset_browser_keyboard();
+#endif
     SDL_ResetKeyboard();
     for (auto& k : th20::source::input::keyboard_map) k.hosted = false;
     std::memset(th20::source::input::synthetic_keys, 0, sizeof(th20::source::input::synthetic_keys));
