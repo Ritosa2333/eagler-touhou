@@ -3,6 +3,7 @@ import 'package:flutter/services.dart';
 import 'package:touhouonline/features/game/data/game_volume_session.dart';
 import 'package:touhouonline/features/game/data/native_input.dart';
 import 'package:touhouonline/features/game/data/touch_preferences.dart';
+import 'package:touhouonline/features/game/domain/game_launch_status.dart';
 
 /// The launcher passes a snapshot. Android owns the game Activity and its
 /// process; no Flutter engine is created in the game process.
@@ -22,7 +23,7 @@ class NativeGameSession {
   Future<String?> roomGeneration(String game) =>
       _channel.invokeMethod<String>('roomGeneration', game);
 
-  Future<bool> launch({
+  Future<GameLaunchStatus> launch({
     required String game,
     required bool multiplayer,
     required String dataPath,
@@ -106,6 +107,16 @@ class NativeGameSession {
         if (details is Map) result = Map<String, Object?>.from(details);
       }
       final owner = result?['volumeRun'] as String?;
+      if (failure == null && result?['cancelled'] == true) {
+        // A cancellation has no final preferences. Discard this launch's
+        // pending file without accepting any values from a late receipt.
+        final run = volumeSession?.run;
+        if (owner == null || owner == run) {
+          await volumeSession?.finish(const {}, run);
+          await _complete(game, run);
+        }
+        return GameLaunchStatus.cancelled;
+      }
       if (result != null && (owner == null || owner == volumeSession?.run)) {
         if (result['fireEnabled'] case final bool fire) _fireEnabled = fire;
         await volumeSession?.finish({
@@ -119,7 +130,9 @@ class NativeGameSession {
         await _complete(game, owner);
       }
       if (failure != null) throw failure;
-      return result?['started'] == true;
+      return result?['started'] == true
+          ? GameLaunchStatus.started
+          : GameLaunchStatus.nativeRuntimeUnavailable;
     } finally {
       _running = false;
     }

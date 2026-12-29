@@ -366,7 +366,9 @@ class _RoomPageState extends State<RoomPage> {
           return prepared;
         },
       );
-      returned = result == GameLaunchStatus.started;
+      returned =
+          result == GameLaunchStatus.started ||
+          result == GameLaunchStatus.cancelled;
       if (mounted &&
           !_leaving &&
           result == GameLaunchStatus.nativeRuntimeUnavailable) {

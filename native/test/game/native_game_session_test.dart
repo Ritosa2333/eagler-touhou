@@ -27,7 +27,7 @@ void main() {
     touch = await TouchPreferenceStore(KeyValueStore()).load('th10');
   });
   tearDown(() => messenger.setMockMethodCallHandler(channel, null));
-  Future<bool> launch({
+  Future<GameLaunchStatus> launch({
     String game = 'th10',
     int music = 100,
     bool useGlobalSettings = false,
@@ -70,20 +70,75 @@ void main() {
     } finally {
       pending.complete();
     }
-    expect(await first, isTrue);
-    expect(await launch(), isTrue);
+    expect(await first, GameLaunchStatus.started);
+    expect(await launch(), GameLaunchStatus.started);
+  });
+
+  test('Back during loading closes only its own run without saving', () async {
+    final acknowledgements = <Object?>[];
+    String? owner;
+    bool? fire;
+    messenger.setMockMethodCallHandler(channel, (call) async {
+      if (call.method == 'completePreferences') {
+        acknowledgements.add(call.arguments);
+      }
+      if (call.method != 'launch') return null;
+      final touch = (call.arguments as Map)['touch'] as Map;
+      if (owner != null) {
+        expect(touch['fireEnabled'], fire);
+        return {'started': true};
+      }
+      owner = touch['volumeRun'] as String;
+      fire = touch['fireEnabled'] as bool;
+      return {'cancelled': true, 'bgmVolume': 15, 'fireEnabled': fire == false};
+    });
+    expect(
+      await launch(save: (_) async => fail('cancelled settings')),
+      GameLaunchStatus.cancelled,
+    );
+    expect(acknowledgements, [
+      'th10',
+      {'game': 'th10', 'volumeRun': owner},
+    ]);
+    expect(await launch(), GameLaunchStatus.started);
+  });
+
+  test('process death and a missing library are distinct from Back', () async {
+    messenger.setMockMethodCallHandler(channel, (call) async {
+      if (call.method == 'launch') throw PlatformException(code: 'game_failed');
+      return null;
+    });
+    await expectLater(
+      launch(),
+      throwsA(
+        isA<PlatformException>().having((e) => e.code, 'code', 'game_failed'),
+      ),
+    );
+    messenger.setMockMethodCallHandler(channel, (call) async {
+      return call.method == 'launch' ? {'started': false} : null;
+    });
+    expect(await launch(), GameLaunchStatus.nativeRuntimeUnavailable);
   });
 
   test('a delayed result cannot acknowledge the current game', () async {
-    final ack = <Object?>[];
-    messenger.setMockMethodCallHandler(channel, (call) async {
-      if (call.method == 'completePreferences') ack.add(call.arguments);
-      return call.method == 'launch'
-          ? {'started': true, 'volumeRun': 'previous', 'bgmVolume': 12}
-          : null;
-    });
-    expect(await launch(save: (_) async => fail('stale write')), isTrue);
-    expect(ack, ['th10']);
+    for (final cancelled in [false, true]) {
+      final ack = <Object?>[];
+      messenger.setMockMethodCallHandler(channel, (call) async {
+        if (call.method == 'completePreferences') ack.add(call.arguments);
+        if (call.method != 'launch') return null;
+        return {
+          'started': !cancelled,
+          'cancelled': cancelled,
+          'volumeRun': 'previous',
+          'bgmVolume': 12,
+        };
+      });
+      expect(
+        await launch(save: (_) async => fail('stale write')),
+        cancelled ? GameLaunchStatus.cancelled : GameLaunchStatus.started,
+      );
+      expect(ack, ['th10']);
+    }
   });
 
   test('Multiplayer replay selects its runtime without a live room', () async {
@@ -243,7 +298,7 @@ void main() {
       return {'started': true};
     });
     for (final game in ['th11', 'th128', 'th10']) {
-      expect(await launch(game: game), isTrue);
+      expect(await launch(game: game), GameLaunchStatus.started);
     }
     expect(sent[0]['functionKey'], {
       'keyCode': 67,
@@ -262,7 +317,7 @@ void main() {
         calls.add(call);
         return call.method == 'launch' ? {'started': true} : null;
       });
-      expect(await launch(game: 'th09'), isTrue);
+      expect(await launch(game: 'th09'), GameLaunchStatus.started);
       final values =
           calls.singleWhere((call) => call.method == 'launch').arguments as Map;
       expect(values['game'], 'th09');
@@ -306,13 +361,13 @@ void main() {
           saved.add(values);
         },
       ),
-      isTrue,
+      GameLaunchStatus.started,
     );
     expect((launches.first['preferences'] as Map)['bgmVolume'], 35);
     expect(saved.first, {'bgmVolume': 35});
     expect((launches.first['touch'] as Map)['fireEnabled'], isTrue);
     recovered = false;
-    expect(await launch(music: 35), isTrue);
+    expect(await launch(music: 35), GameLaunchStatus.started);
     expect((launches.last['touch'] as Map)['fireEnabled'], isFalse);
   });
 
@@ -328,7 +383,7 @@ void main() {
       }
       return null;
     });
-    expect(await launch(music: 60), isTrue);
+    expect(await launch(music: 60), GameLaunchStatus.started);
     expect((snapshot!['preferences'] as Map)['bgmVolume'], 60);
   });
 

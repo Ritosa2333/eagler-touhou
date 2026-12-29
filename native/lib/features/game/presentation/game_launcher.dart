@@ -2,6 +2,7 @@ import 'dart:io';
 
 import 'package:flutter/foundation.dart';
 import 'package:touhouonline/features/game/data/native_game_session.dart';
+import 'package:touhouonline/features/game/domain/game_launch_status.dart';
 import 'package:touhouonline/features/game/data/native_input.dart';
 import 'package:touhouonline/features/game/data/desktop_game_session.dart';
 
@@ -15,7 +16,7 @@ import 'package:touhouonline/features/game/data/local_duel_preferences.dart';
 import 'package:touhouonline/shared/domain/game.dart';
 import 'package:touhouonline/features/game/data/touch_preferences.dart';
 
-enum GameLaunchStatus { started, nativeRuntimeUnavailable }
+export 'package:touhouonline/features/game/domain/game_launch_status.dart';
 
 abstract interface class GameLauncher {
   Future<GameLaunchStatus> launch(
@@ -226,7 +227,7 @@ class NativeGameRuntime implements GameLauncher {
     if (defaultTargetPlatform != TargetPlatform.android) {
       return GameLaunchStatus.nativeRuntimeUnavailable;
     }
-    final started = await NativeGameSession().launch(
+    return NativeGameSession().launch(
       game: game.id,
       multiplayer: multiplayer,
       useGlobalSettings: preferences.useGlobalSettings,
@@ -244,8 +245,5 @@ class NativeGameRuntime implements GameLauncher {
       locale: language,
       density: PlatformDispatcher.instance.implicitView?.devicePixelRatio ?? 1,
     );
-    return started
-        ? GameLaunchStatus.started
-        : GameLaunchStatus.nativeRuntimeUnavailable;
   }
 }

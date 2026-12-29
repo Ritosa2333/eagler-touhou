@@ -11,6 +11,7 @@ import java.nio.charset.StandardCharsets;
 import java.util.concurrent.ExecutorService;
 import java.util.concurrent.Executors;
 import java.util.concurrent.TimeUnit;
+import java.util.concurrent.atomic.AtomicBoolean;
 import android.os.Bundle;
 import android.os.Process;
 import android.os.Build;
@@ -39,6 +40,8 @@ public final class GameActivity extends SDLActivity {
     @Keep public void publishRoomFrame(String frame) {
         if (processMonitor != null) processMonitor.publishRoomFrame(frame);
     }
+    static final int USER_CANCELLED = RESULT_FIRST_USER;
+    private final AtomicBoolean exitReported = new AtomicBoolean();
     private boolean exitRequested;
     private String inputLatency;
     private boolean playerFrontBuffer;
@@ -150,8 +153,12 @@ public final class GameActivity extends SDLActivity {
 
     private void requestGameExit() {
         if (isFinishing() || exitRequested) return;
-        if (mBrokenLibraries || mSDLThread == null) {
+        if (mBrokenLibraries) {
             finish();
+            return;
+        }
+        if (mSDLThread == null) {
+            finishUserCancellation();
             return;
         }
         if (SDLActivity.nativeGetHintBoolean("SDL_ANDROID_TRAP_BACK_BUTTON", false)) return;
@@ -159,10 +166,18 @@ public final class GameActivity extends SDLActivity {
         // SDL main can flush the save and set the actual exit code.
         exitRequested = true;
         SDLActivity.nativeSendQuit();
-        getWindow().getDecorView().postDelayed(() -> {
-            // Keep Back usable even if the game never pumps the quit event.
-            if (!isFinishing() && !isDestroyed()) finish();
-        }, 5000);
+        getWindow().getDecorView().postDelayed(this::finishUserCancellation, 5000);
+    }
+
+    // A slow startup may not pump SDL_QUIT before the Back deadline.
+    // Only this explicit request can compete with SDL main for the result.
+    private void finishUserCancellation() {
+        if (isFinishing() || isDestroyed() || !exitReported.compareAndSet(false, true)) return;
+        int pid = Process.myPid();
+        android.util.Log.i("NativeGame", "User cancelled before game main returned");
+        if (processMonitor != null) processMonitor.cancelled(pid);
+        setResult(USER_CANCELLED, new Intent().putExtra("gamePid", pid));
+        finish();
     }
 
     @Override protected void onResume() {
@@ -269,6 +284,7 @@ public final class GameActivity extends SDLActivity {
 
     @Override protected void main() {
         int code = SDLActivity.nativeRunMain(getMainSharedObject(), getMainFunction(), getArguments());
+        if (!exitReported.compareAndSet(false, true)) return;
         android.util.Log.i("NativeGame", "Game main returned " + code);
         preferenceWriter.shutdown();
         try { if(!preferenceWriter.awaitTermination(2,TimeUnit.SECONDS))android.util.Log.e("NativeGame","Preference writer did not finish"); }

@@ -1,5 +1,6 @@
 package com.touhouonline.touhouonline
 
+import android.app.Activity
 import android.content.Intent
 import android.os.Bundle
 import android.os.Handler
@@ -13,15 +14,16 @@ import java.util.concurrent.ArrayBlockingQueue
 /** The launcher can recover a room even when the game cannot return an Activity result. */
 internal class GameProcessMonitor(
     private val onFrame: (String) -> Unit,
-    private val onProcessGone: (Int?) -> Unit,
+    private val onProcessGone: (Int, Intent?) -> Unit,
 ) {
     private val handler = Handler(Looper.getMainLooper())
     private var child: Messenger? = null
-    private var exitCode: Int? = null
+    private var resultCode = Activity.RESULT_CANCELED
+    private var result: Intent? = null
     private var closed = false
     private val death = IBinder.DeathRecipient {
         handler.post {
-            if (!closed) onProcessGone(exitCode)
+            if (!closed) onProcessGone(resultCode, result)
         }
     }
     private val endpoint = Messenger(Handler(Looper.getMainLooper()) { message ->
@@ -34,12 +36,18 @@ internal class GameProcessMonitor(
                     try {
                         binder.linkToDeath(death, 0)
                     } catch (_: RemoteException) {
-                        handler.post { if (!closed) onProcessGone(exitCode) }
+                        handler.post { if (!closed) onProcessGone(resultCode, result) }
                     }
                 }
             }
-            EXIT -> if (message.replyTo?.binder == child?.binder && child != null) {
-                exitCode = message.arg1
+            EXIT, CANCELLED -> if (result == null && child != null && message.replyTo?.binder == child?.binder) {
+                if (message.what == CANCELLED) {
+                    resultCode = GameActivity.USER_CANCELLED
+                    result = Intent().putExtra("gamePid", message.arg1)
+                } else {
+                    resultCode = Activity.RESULT_OK
+                    result = Intent().putExtra("exitCode", message.arg1)
+                }
             }
             FRAME -> if (message.replyTo?.binder == child?.binder && child != null) {
                 message.data.getString(PAYLOAD)?.takeIf { it.length <= MAX_FRAME }?.let(onFrame)
@@ -97,6 +105,7 @@ internal class GameProcessMonitor(
 
         internal fun register() = send(REGISTER)
         fun finished(code: Int) = send(EXIT, code)
+        fun cancelled(pid: Int) = send(CANCELLED, pid)
         fun takeRoomFrame(): String? = inbound.poll()
         fun publishRoomFrame(frame: String) {
             if (frame.length <= MAX_FRAME) send(FRAME, payload = frame)
@@ -109,6 +118,7 @@ internal class GameProcessMonitor(
         private const val REGISTER = 1
         private const val EXIT = 2
         private const val FRAME = 3
+        private const val CANCELLED = 4
         private const val PAYLOAD = "frame"
         private const val MAX_FRAME = 128 * 1024
 
