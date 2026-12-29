@@ -68,7 +68,7 @@ function eventTarget() {
 }
 
 function openRuntime({epoch = 73, variant = 'multiplayer', holdModule = false, holdData = false, holdConnect = false,
-  autoPresent = true, hasFocus = true, observeInitialization = true} = {}) {
+  autoPresent = true, hasFocus = true, observeInitialization = true, soloWriter} = {}) {
   const trace = [], replies = new Map(), emitted = [], jobs = [], gates = new Map();
   const window = eventTarget(), document = eventTarget(), body = eventTarget();
   const moduleGate = deferred(), dataGate = deferred(), connectGate = deferred(), syncGates = [];
@@ -156,6 +156,18 @@ function openRuntime({epoch = 73, variant = 'multiplayer', holdModule = false, h
       return {buffer: new ArrayBuffer(1000000)};
     },
   };
+  if (soloWriter) {
+    parent.__eaglerSoloSaveSignalV1 = () => soloWriter;
+    Object.assign(core.IDBFS, {
+      getLocalSet(_mount, done) {done(null, 'local');},
+      getRemoteSet(_mount, done) {done(null, 'remote');},
+      reconcile(from, to, done) {note('reconcile', {from, to});done();},
+    });
+    FS.mount = (backend, _options, mountpoint) => {
+      assert.equal(mountpoint, '/savesth09');
+      FS.syncfs = (populate, done) => backend.syncfs({mountpoint}, populate, done);
+    };
+  }
   function schedule(callback, delay = 0, kind = 'timer') {
     assert.ok(jobs.length < 16, 'fixture scheduling queue overflow');
     const id = ++jobSerial;
@@ -958,6 +970,30 @@ test('touch-policy configure fences awaiting resources and stays fenced after fa
   });
 });
 
+
+for (const hideFirst of [false, true]) {
+  test('solo writer loss reports one save failure on ' + (hideFirst ? 'visibilitychange and pagehide' : 'pagehide'), async t => {
+    const owner = new AbortController();
+    const runtime = openRuntime({variant: 'normal', soloWriter: owner.signal});
+    t.after(() => runtime.close());
+    await runtime.launch();
+    owner.abort();
+    const request = runtime.send('sync');
+    await runtime.idle();
+    assert.equal(runtime.replies.get(request)?.ok, false);
+    assert.match(runtime.replies.get(request).error, /AbortError/);
+    runtime.noFatal();
+    if (hideFirst) runtime.hide();
+    runtime.pagehide();
+    // No command observes either background promise. Give node:test a turn
+    // to surface an unhandled rejection before checking the fatal notification.
+    await nodeTurn();
+    const failures = runtime.emitted.filter(message => message.event === 'error');
+    assert.equal(failures.length, 1);
+    assert.equal(runtime.replies.get(request).error, 'AbortError: ' + failures[0].error);
+    assert.deepEqual(runtime.trace.filter(row => row.kind === 'reconcile').map(row => row.from), ['remote']);
+  });
+}
 
 for (const phase of ['module', 'data']) {
   test('pre-init pagehide settles queued command ACKs at the ' + phase + ' boundary', async t => {
