@@ -19,9 +19,13 @@
 #include <cstring>
 #include <exception>
 
+#ifdef TH20_NATIVE_HOST
+static int frame_result;
+#else
 EM_JS(int, browser_prepare_frame, (), { return Module['runtimePrepare'] ? Module['runtimePrepare']() : 0; });
 EM_JS(void, browser_finish_frame, (int result, double milliseconds), { Module['runtimeFinish'](result, milliseconds); });
 EM_JS(void, browser_loop_stopped, (), { if (Module['runtimeStopped']) Module['runtimeStopped'](); });
+#endif
 extern "C" void sdl_native_input();
 
 namespace pe = th20::source::program_entry;
@@ -64,7 +68,11 @@ EM_BOOL frame(double timestamp, void* epoch) try {
     const double now = timestamp / 1000., delta = last < 0 ? 0 : std::max(0., now - last);
     last = now;
     callback_begin = emscripten_get_now();
+#ifdef TH20_NATIVE_HOST
+    const int ready = 1; // The SDL host suspends the loop before going into the background.
+#else
     const int ready = browser_prepare_frame();
+#endif
     if (!running) return EM_FALSE;
     if (ready <= 0 || suspended) {
         th20::web::audio::pause(true);
@@ -79,9 +87,19 @@ EM_BOOL frame(double timestamp, void* epoch) try {
     th20::web::audio::advance(milliseconds);
     int result = 0;
     sdl_native_input();
+#ifdef TH20_NATIVE_HOST
+    // SDL already waited for this deadline. Jitter on a second clock must
+    // not cause the same input sample to miss a simulation step.
+    result = game_tick();
+#else
     if (cadence.advance(delta) != 0) result = game_tick();
+#endif
     th20::web::audio::pump();
+#ifdef TH20_NATIVE_HOST
+    frame_result = result;
+#else
     browser_finish_frame(result, emscripten_get_now() - callback_begin);
+#endif
     return running ? EM_TRUE : EM_FALSE;
 } catch (const std::exception& e) {
     static unsigned reported = 0;
@@ -95,6 +113,14 @@ EM_BOOL frame(double timestamp, void* epoch) try {
 }
 
 extern "C" {
+#ifdef TH20_NATIVE_HOST
+// The host schedules one active display callback per native deadline.
+__attribute__((export_name("th20_display_frame"))) int th20_display_frame(double milliseconds) {
+    frame_result = -1;
+    if (suspended) return 0;
+    return frame(milliseconds, reinterpret_cast<void*>(uintptr_t(loop_epoch))) ? frame_result : -1;
+}
+#endif
 __attribute__((export_name("sdl_loop_time"))) double sdl_loop_time() {
     return elapsed + (running && !suspended ? std::max(0., emscripten_get_now() - callback_begin) / 1000. : 0.);
 }
@@ -118,13 +144,18 @@ __attribute__((export_name("sdl_loop_start"))) void sdl_loop_start() {
     last = -1;
     callback_begin = emscripten_get_now();
     running = true;
-    emscripten_request_animation_frame_loop(frame, reinterpret_cast<void*>(uintptr_t(++loop_epoch)));
+    ++loop_epoch;
+#ifndef TH20_NATIVE_HOST
+    emscripten_request_animation_frame_loop(frame, reinterpret_cast<void*>(uintptr_t(loop_epoch)));
+#endif
 }
 __attribute__((export_name("sdl_loop_stop"))) void sdl_loop_stop() {
     if (!running) return;
     running = false;
     ++loop_epoch;
     th20::web::audio::pause(true);
+#ifndef TH20_NATIVE_HOST
     browser_loop_stopped();
+#endif
 }
 }

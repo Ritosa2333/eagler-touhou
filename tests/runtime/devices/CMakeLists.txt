@@ -68,7 +68,7 @@ if(CHECK_TOUCH_DISPLAY)
     # and event paths identical to those in the game.
     target_compile_definitions(native-touch PRIVATE SDL_GetWindowSafeArea=TestGetWindowSafeArea
         IMGUI_DISABLE_WIN32_FUNCTIONS
-        TOUCH_FONT_PREFIX="${root}/native/assets/fonts/touch-sc")
+        TOUCH_FONT_PREFIX="${root}/native/assets/fonts/touch")
     target_link_libraries(native-touch PRIVATE Freetype::Freetype "${gles}")
     include("${root}/common/cmake/NativeTouch.cmake")
     eagler_enable_desktop_touch(native-touch)

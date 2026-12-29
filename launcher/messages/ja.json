@@ -2583,6 +2583,7 @@
   "cloudSave_startBrowserSync": "端末で開始してクラウドを更新",
   "cloudSave_playBrowserOnly": "端末のセーブだけで開始",
   "cloudSave_restoreFailed": "クラウドのセーブを読み込めませんでした。進行状況は端末に保存されます。",
+  "cloudSave_restoreUnverified": "クラウドのセーブを読み込めず、端末の元のセーブが復元されたか確認できません。先に端末のファイルを確認してください。",
   "cloudSave_comparing": "このブラウザーとクラウドのセーブを比較しています…",
   "cloudSave_duration": "プレイ時間",
   "cloudSave_localModified": "端末の更新",

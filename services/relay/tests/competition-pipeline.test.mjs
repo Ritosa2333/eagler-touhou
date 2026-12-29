@@ -24,7 +24,7 @@ test('admitted players confirm each game through Relay, receive grants and annou
       const round=JSON.parse(body);requests.push({path:req.url,round});
       res.end(JSON.stringify({players:[{games:1,wins:1},{games:1,wins:0}],
         settlement:{game:round.game,id:requests.length,author:'ritosa',settledAt:Date.now(),changes:[]},
-        replayUpload:{game:round.game,token:'fixture',expiresAt:Date.now()+10000}}));return;
+        replayUpload:{game:round.game,token:'fixture-'+requests.length,expiresAt:Date.now()+10000}}));return;
     }
     res.end('{"bannedUntil":0}');
   });
@@ -43,15 +43,21 @@ test('admitted players confirm each game through Relay, receive grants and annou
     child.stdout.on('data',b=>log+=b);child.stderr.on('data',b=>log+=b);
     await wait(()=>/listening ws:\/\/[^\s]+/.test(log),'Relay startup');
     const base=log.match(/listening (ws:\/\/[^\s]+)/)[1];
-    for(const [index,game]of ['th03','th075','th09'].entries()){
-      const room=game+'mp-'+(8100+index),clients=[];
-      for(const [seat,username]of ['alice','bob'].entries()){
-        const id=game+'_'+username,socket=new WebSocket(base+'/?'+new URLSearchParams({room,lobby:id,member:'member_'+id})),messages=[];
+    let previous;
+    for(const [index,game]of ['th03','th075','th09','th09'].entries()){
+      // Recreate TH09 under the exact same public room number, run and start.
+      const room=game+'mp-'+(8100+Math.min(index,2)),clients=[];
+      async function connect(id,username){
+        const socket=new WebSocket(base+'/?'+new URLSearchParams({room,lobby:id,member:'member_'+id})),messages=[];
         sockets.push(socket);socket.addEventListener('message',({data})=>{if(typeof data==='string')messages.push(JSON.parse(data));});
         await wait(()=>messages.some(m=>m.accountChallenge),'account challenge');
         const challenge=messages.find(m=>m.accountChallenge).accountChallenge;
         socket.send(JSON.stringify({type:'account-nickname',ticket:issueRoomNickname(secret,challenge,username,{userId:username,sessionId:'session-'+username,profile:{username}})}));
         await wait(()=>messages.some(m=>m.type==='nickname-status'&&m.registered),'account binding');
+        return {socket,messages};
+      }
+      for(const [seat,username]of ['alice','bob'].entries()){
+        const id=game+'_'+username,{socket,messages}=await connect(id,username);
         socket.send(JSON.stringify({type:'take-seat',seat,loadout:0}));
         await wait(()=>messages.some(m=>m.room?.seats?.[seat]?.clientId===id),'seat admission');
         clients.push({socket,messages});
@@ -73,9 +79,40 @@ test('admitted players confirm each game through Relay, receive grants and annou
       clients[1].socket.send(JSON.stringify(report));
       const round=requests[index].round,uploadedAt=Date.now();
       const receipt=signReplayReceipt(secret,{duelId:round.duelId,roundId:round.roundId,uploadedAt},game);
+      const started=clients[0].messages.find(m=>m.type==='start').room;
+      assert.equal(started.competitionDuelId,round.duelId);
+      assert.equal(grant.duelId,round.duelId);
+      if(previous){
+        assert.equal(grant.session,previous.grant.session);
+        assert.equal(grant.start,previous.grant.start);
+        assert.notEqual(grant.duelId,previous.grant.duelId);
+        assert.notEqual(grant.token,previous.grant.token);
+        clients[0].socket.send(JSON.stringify({type:'competition-replay-saved',game,receipt:previous.receipt}));
+        // A profile switch reconnects the lobby under the same public IDs.
+        // Neither that account nor its pending callbacks own this result.
+        const reconnect = async username => {
+          const gone = once(clients[0].socket,'close');
+          clients[0].socket.close(1000,'replace lobby socket');
+          await gone;
+          clients[0]=await connect(game+'_alice',username);
+        };
+        await reconnect('charlie');
+        clients[0].socket.send(JSON.stringify({type:'competition-replay-saved',game,receipt}));
+        await reconnect('alice');
+        assert.equal(clients[1].messages.some(m=>m.settlement?.replayUploadedAt),false);
+      }
+      clients[0].socket.send(JSON.stringify({type:'competition-replay-saved',game,receipt}));
       clients[0].socket.send(JSON.stringify({type:'competition-replay-saved',game,receipt}));
       await wait(()=>clients.every(c=>c.messages.some(m=>m.settlement?.replayUploadedAt===uploadedAt)),'upload receipt announcement');
       assert.equal(requests.length,index+1,'duplicate confirmations do not create another round');
+      if(game==='th09'){
+        await Promise.all(clients.map(({socket})=>new Promise(resolve=>{
+          socket.addEventListener('close',resolve,{once:true});
+          socket.close(1000,'leave room');
+        })));
+        for (const {messages} of clients) assert.deepEqual(messages.flatMap(m=>m.settlement?.replayUploadedAt?[m.settlement.replayUploadedAt]:[]),[uploadedAt]);
+        previous={grant,receipt};
+      }
     }
   }finally{
     sockets.forEach(socket=>socket.close());

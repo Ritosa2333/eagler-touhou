@@ -74,7 +74,9 @@ async function command(message){
         emit({event:'first-frame',launchSerial});return {};
       }
       preview?.stop();launchSerial=message.launchSerial??0;firstFrame=false;launched=true;
-      api=multiplayer&&options.netplaySpectator?(await import('./pc98-managed-spectator.mjs')).createManagedSpectator('01',emit,{audioSource:'native'}):playerApi;
+      api=multiplayer&&options.netplaySpectator&&new URL(options.netplayUrl).searchParams.get('pc98Native')==='1'?
+        (await import('./managed-native-room.mjs')).createNativeObserver(emit):
+        multiplayer&&options.netplaySpectator?(await import('./pc98-managed-spectator.mjs')).createManagedSpectator('01',emit,{audioSource:'native'}):playerApi;
       try{await api.start({options,music,language});}catch(error){launched=false;api.stop();throw error;}
       emit({event:'runtime-info',renderer:'TH01 native WASM',architecture:'wasm',version:'pc98-managed-preview/1'});return {};
     case 'network-cancel':await api.files({command:'sync'});input.clear();preview?.stop();api.stop();launched=false;emit({event:'exit',code:0});return {};
@@ -102,8 +104,13 @@ try{
   if(multiplayer){
     const {createPc98SpectatorPublisher}=await import('./pc98-spectator-publisher.mjs');
     const {titlePreview}=await import('./managed-preview.mjs');
-    globalThis.__eaglerPC98SpectatorPublisher=(header,tape,socket,onError,points)=>
-      createPc98SpectatorPublisher(header,tape,socket,onError,points,'none');
+    globalThis.__eaglerPC98SpectatorPublisher=(header,tape,socket,onError,points)=>{
+      const wire=globalThis.__th01PeerTransport?.pc98Header;
+      if(!wire)return createPc98SpectatorPublisher(header,tape,socket,onError,points,'none');
+      const inputs={get length(){return tape.length;},get end(){return tape.end;},
+        slice:(a,b)=>tape.slice(a,b).map(row=>row.inputs)};
+      return createPc98SpectatorPublisher(wire,inputs,socket,onError,()=>[],'none');
+    };
     const {mountManagedRoom}=await import('./managed-room-layout.mjs');mountManagedRoom();
     api=(await import('./netplay/app.js')).managedAPI;preview=titlePreview(document.querySelector('#screen'));
   }else api=(await import('./app.js')).managedAPI;

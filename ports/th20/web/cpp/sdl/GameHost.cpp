@@ -15,6 +15,11 @@
 #include "../platform/Audio.hpp"
 #include "../platform/Graphics.hpp"
 #include "HitboxDisplay.hpp"
+#ifdef TH20_NATIVE_HOST
+#include "../../../src/archive/archive.hpp"
+#include "../../../src/options_system/options.hpp"
+#include "../../../src/audio_runtime/audio.hpp"
+#endif
 #include <cstring>
 #include <exception>
 #include <memory>
@@ -82,6 +87,34 @@ Session::~Session() {
 }
 
 extern "C" {
+#ifdef TH20_NATIVE_HOST
+// The desktop file picker also accepts a bare DAT. Validate the catalog with
+// an independent reader before the game can create or update player files.
+__attribute__((export_name("th20_check_archive"))) unsigned th20_check_archive() try {
+    const th20::source::Archive archive("th20.dat");
+    for (const auto* member : {"title.anm", "title_v.anm", "st01.ecl", "st01r3.msg"}) {
+        if (!archive.entries()[archive.find(member)].size) return 0;
+    }
+    return 1;
+} catch (const std::exception& error) {
+    std::fprintf(stderr, "TH20 archive: %s\n", error.what());
+    return 0;
+}
+
+// The original configuration and options menu own both sound levels.
+__attribute__((export_name("th20_get_volume"))) unsigned th20_get_volume() {
+    const auto& c = pe::graphics_state.configuration;
+    return unsigned(c.value_7e) | (unsigned(c.value_7f) << 8);
+}
+__attribute__((export_name("th20_set_volume"))) void th20_set_volume(unsigned music, unsigned effects) {
+    if (!session || music > 100 || effects > 100) return;
+    auto& c = pe::graphics_state.configuration;
+    if (c.value_7e == music && c.value_7f == effects) return;
+    c.value_7e = music;
+    c.value_7f = effects;
+    th20::source::options::apply_volume(c, pe::thread_registry);
+}
+#endif
 void sdl_loop_start();
 void sdl_loop_stop();
 void sdl_loop_pause(std::uint32_t);

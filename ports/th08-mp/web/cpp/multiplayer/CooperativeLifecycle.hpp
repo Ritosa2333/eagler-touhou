@@ -5,7 +5,6 @@
 #include <cstdint>
 
 namespace th08::multiplayer {
-constexpr std::uint8_t rescue_ticks=5;
 constexpr std::uint16_t wipe_retry_ticks=180;
 struct CooperativeSeat {
     bool spirit=false,waiting_for_focus_release=false;
@@ -28,7 +27,16 @@ struct CooperativeSeatInput {
 struct CooperativeFrameInput {CooperativeSeatInput seats[3]{};};
 enum class CooperativeEventKind:std::uint8_t {Revive,LifeItem,PowerItems,Retry};
 struct CooperativeEvent {CooperativeEventKind kind;std::uint8_t giver;std::int8_t target;};
-struct CooperativeTick {CooperativeEvent events[4]{};std::uint8_t count=0;};
+struct CooperativeTick {
+    CooperativeEvent events[4]{};
+    std::uint8_t count=0;
+    std::int8_t life_change[3]{};
+    // PlayerValues binds the actual per-seat stocks, including during resimulation.
+    template<class Stocks> void apply_lives(Stocks& stocks) const {
+        for(unsigned seat=0;seat<3;++seat)
+            if(life_change[seat])stocks[seat].add_lives(life_change[seat]);
+    }
+};
 using LifeItemAllocator=bool (*)(void*,std::uint8_t,std::uint8_t) noexcept;
 using PowerItemAllocator=bool (*)(void*,std::uint8_t,std::uint8_t) noexcept;
 
@@ -38,5 +46,5 @@ bool enter_spirit(CooperativeState& state,std::uint8_t seat,std::int8_t drift_x,
 void revive(CooperativeState& state,std::uint8_t seat) noexcept;
 CooperativeTick advance(CooperativeState& state,const CooperativeFrameInput& input,
                         LifeItemAllocator allocate_life=nullptr,PowerItemAllocator allocate_power=nullptr,
-                        void* context=nullptr) noexcept;
+                        void* context=nullptr,bool legacy_life_items=false) noexcept;
 }

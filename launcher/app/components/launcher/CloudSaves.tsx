@@ -52,12 +52,15 @@ export function CloudSaves({readLocalSaves, sync}: {readLocalSaves?: LocalSaveRe
     if (!item) return;
     if (!readLocalSaves) {setComparison({item, failed: true}); return;}
     const account = accountSession.getSnapshot();
+    if (account.status !== 'member' || account.signal.aborted || account.user.username !== data.viewer) return;
     const controller = new AbortController();
     const latest = data.saves.find(save => save.product === product && save.revision === item.revision) ?? null;
-    void readLocalSaves(product, item.files).then(async files => {
+    void readLocalSaves(product, item.files).then(async selection => {
+      if (controller.signal.aborted || account.signal.aborted) return;
+      const files = [...selection];
       const relation = sync ? await sync.versionRelation(product, files, latest, item.revision) :
         relateSaveVersions(await localSaveFingerprint(files), latest, item.revision);
-      if (controller.signal.aborted || account.status !== 'member' || account.signal.aborted) return;
+      if (controller.signal.aborted || account.signal.aborted) return;
       const value = await compareSaveVersions(product, files, latest, relation, controller.signal);
       if (!controller.signal.aborted && !account.signal.aborted) setComparison({item, value});
     }).catch(() => {if (!controller.signal.aborted) setComparison({item, failed: true});});
@@ -172,7 +175,7 @@ export function CloudSaves({readLocalSaves, sync}: {readLocalSaves?: LocalSaveRe
       setError('cloudSave.invalid');
       return;
     }
-    if (next.length) setDraft({product, files: next, owner: data.viewer});
+    if (next.length) setDraft({product, files: [...next], owner: data.viewer});
   }
   function download(save: CloudSaveSnapshot) {
     if (!data) return;

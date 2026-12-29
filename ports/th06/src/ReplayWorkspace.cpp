@@ -45,7 +45,12 @@ EMSCRIPTEN_KEEPALIVE int eagler_room_preview_ready(){return g_MainMenu.chainCalc
 EMSCRIPTEN_KEEPALIVE int eagler_replay_preparing(){return !started;}
 EMSCRIPTEN_KEEPALIVE int eagler_replay_open(const char* path,unsigned stage){
     if(!g_AnmManager||stage<1||stage>7)return reject("Game initialization or stage selection is not ready");size_t size=0;auto* bytes=static_cast<u8*>(SDL_LoadFile(path,&size));if(!bytes)return reject("Selected file could not be opened");
-    std::vector<u8> raw(bytes,bytes+size),decoded;SDL_free(bytes);if(!parse(raw.data(),unsigned(size),decoded))return reject("Native Replay validation failed");
+    std::vector<u8> raw(bytes,bytes+size),decoded;SDL_free(bytes);
+#ifdef TH_ENABLE_MULTIPLAYER_GAMEPLAY
+    if(!ReplayExtension::IsMultiplayerPlaybackCompatible(raw.data(),raw.size(),TH06_MULTI_GAMEPLAY_ABI))
+        return reject("Multiplayer replay requires a matching gameplay version");
+#endif
+    if(!parse(raw.data(),unsigned(size),decoded))return reject("Native Replay validation failed");
     const auto& h=*reinterpret_cast<const ReplayHeader*>(decoded.data());if(!h.stageReplayDataOffsets[stage-1])return reject("Selected stage is absent");
     const char* file=std::strstr(path,"/replay/");if(!file||std::strlen(path)>=sizeof(g_GameManager.replayFile))return reject("Selected file path is invalid");
     GameManager::CutChain();ReplayManager::SaveReplay(nullptr,nullptr);
@@ -57,7 +62,7 @@ EMSCRIPTEN_KEEPALIVE int eagler_replay_open(const char* path,unsigned stage){
 #ifdef TH_ENABLE_MULTIPLAYER_GAMEPLAY
     ReplayExtension::MultiplayerReplayConfig config;
     if(ReplayExtension::GetMultiplayerPlaybackConfig(&config)){
-        if(config.gameplayAbi!=TH06_MULTI_GAMEPLAY_ABI)return 0;MultiplayerGameplay::SessionState session;session.playerCount=config.playerCount;session.localPlayer=config.localPlayer;session.showStagePlayerNames=true;session.showContributionStats=config.showContributionStats;session.challengeMode=config.challengeMode;session.keepBulletsOnMiss=config.keepBulletsOnMiss;
+        MultiplayerGameplay::SessionState session;session.playerCount=config.playerCount;session.localPlayer=config.localPlayer;session.showStagePlayerNames=true;session.showContributionStats=config.showContributionStats;session.challengeMode=config.challengeMode;session.keepBulletsOnMiss=config.keepBulletsOnMiss;
         for(unsigned n=0;n<config.playerCount;n++){session.players[n].active=true;session.players[n].character=config.characters[n];session.players[n].shot=config.shots[n];}
         if(!MultiplayerGameplay::Configure(session))return 0;
     }else MultiplayerGameplay::ResetToSinglePlayer(u8(g_GameManager.character),u8(g_GameManager.shotType));

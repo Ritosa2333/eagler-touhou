@@ -25,7 +25,7 @@ EMSCRIPTEN_KEEPALIVE int th17_mp_replay_load(const th17::u8* bytes,unsigned size
  auto candidate=std::make_unique<RoomRuntime>();
  if(!candidate->replay.load(bytes,size))return 0;
  candidate->setup=candidate->replay.setup();
- if(!std::equal(candidate->setup.build.begin(),candidate->setup.build.end(),build))
+ if(!candidate->replay.current_rules()||!std::equal(candidate->setup.build.begin(),candidate->setup.build.end(),build))
   return app->fail("TH17 multiplayer Replay requires its recorded Runtime build");
  const auto& info=candidate->replay.info();
  bool found=false;

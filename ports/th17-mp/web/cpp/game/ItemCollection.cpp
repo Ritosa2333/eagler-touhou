@@ -21,7 +21,7 @@ bool ItemCollection::full_power(const ItemState& item){
     player.power=wrapping_add(player.power,score.max_power);if(player.power>score.max_power){player.power=score.max_power;if(!world.notice(2))return false;}
     if(wrapping_sub(player.power,score.max_power)/player.power_step!=player.power/player.power_step){if(!world.options_changed()||!world.popup(item.position,-1,0xffffff40)||!world.sound(13,false))return false;}return true;
 }
-bool ItemCollection::life(){if(player.extra_lives>=8)return true;player.extra_lives=wrapping_add(player.extra_lives,1);if(player.extra_lives>8)player.extra_lives=8;return world.life_hud(player.extra_lives,player.life_pieces)&&world.sound(17,true)&&world.notice(4);}
+bool ItemCollection::life(PlayerLifeSession& player,ItemCollectionHost& world){if(player.extra_lives>=8)return true;player.extra_lives=wrapping_add(player.extra_lives,1);if(player.extra_lives>8)player.extra_lives=8;return world.life_hud(player.extra_lives,player.life_pieces)&&world.sound(17,true)&&world.notice(4);}
 bool ItemCollection::bomb(){if(player.challenge)return true;player.bombs=wrapping_add(player.bombs,1);if(player.bombs<9){if(!world.sound(46,true))return false;}else player.bombs=8;return world.bomb_hud(player.bombs,player.bomb_pieces);}
 bool ItemCollection::bomb_piece(){if(player.challenge)return true;if(player.bombs>=8){player.bomb_pieces=0;return true;}player.bomb_pieces=wrapping_add(player.bomb_pieces,1);if(player.bomb_pieces>2){player.bombs=wrapping_add(player.bombs,1);player.bomb_pieces=0;if(player.bombs<9){if(!world.sound(46,true))return false;}else player.bombs=8;if(!world.bomb_hud(player.bombs,player.bomb_pieces))return false;}return world.bomb_hud(player.bombs,player.bomb_pieces);}
 bool ItemCollection::life_piece(){
@@ -33,7 +33,7 @@ bool ItemCollection::life_piece(){
 }
 bool ItemCollection::award(const ItemState& item,i32 small_power){
     error.clear();if(player.power_step<=0||character<0||character>2){error="Invalid item collection configuration";return false;}bool result=true;
-    switch(item.kind){case 1:result=power(item,false,small_power);break;case 2:result=point(item);break;case 3:result=power(item,true,small_power);break;case 4:result=life_piece();break;case 5:result=life();break;case 6:result=bomb_piece();break;case 7:result=bomb();break;case 8:result=full_power(item);break;
+    switch(item.kind){case 1:result=power(item,false,small_power);break;case 2:result=point(item);break;case 3:result=power(item,true,small_power);break;case 4:result=life_piece();break;case 5:result=life(player,world);break;case 6:result=bomb_piece();break;case 7:result=bomb();break;case 8:result=full_power(item);break;
     case 9:case 10:case 11:case 12:case 13:case 14:{constexpr i32 values[]={500,1000,2000,3000,4000,5000};score.point_value=wrapping_add(score.point_value,values[item.kind-9]);if(score.point_value>score.max_point_value)score.point_value=score.max_point_value;const i32 p=score.point_value/100;score.score=add_practice_score(score.score,wrapping_sub(p,p%10)/100,score.uncapped);break;}
     default:error="Invalid collected item kind";return false;}
     if(!result&&error.empty())error="Item collection world service failed";return result;

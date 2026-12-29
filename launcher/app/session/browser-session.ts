@@ -1833,12 +1833,24 @@ export function createBrowserSession({document, window, entryPath, appShellDeplo
         const archive=await readCloudSaveArchive(snapshot,signal,allowedFiles);
         await beforeWrite?.();
         if (runtime?.getSnapshot().launched || !preparing&&launchPending || signal.aborted) throw new RuntimeSessionSupersededError();
-        try{
-          await prepareFiles(product,{signal});
-          if(signal.aborted)throw new DOMException('Cancelled','AbortError');
-          await requiredRuntime().withFileSession(gameIdForProduct(product),access=>writeCloudSaveArchive(access,archive,signal,allowedFiles),{runtimeVariant:'normal'});
+        await prepareFiles(product,{signal});
+        const owner = requiredRuntime(), epoch = owner.getSnapshot().epoch;
+        if (epoch === null) throw new RuntimeSessionSupersededError();
+        let writing: Promise<void> | undefined;
+        try {
+          if (signal.aborted) throw new DOMException('Cancelled','AbortError');
+          await owner.withFileSession(gameIdForProduct(product), access => {
+            writing = writeCloudSaveArchive(access, archive, signal, allowedFiles);
+            return writing;
+          }, {runtimeVariant:'normal', epoch});
+        } catch (error) {
+          // Losing the frame can reject the session before the writer has
+          // reported whether its rollback was verified.
+          if (error instanceof RuntimeSessionSupersededError) await writing;
+          throw error;
+        } finally {
+          if (temporaryFiles.get(product) === epoch) await releasePrepared(product, epoch);
         }
-        finally{await releasePrepared(product);}
       },
       async decide(kind,product,signal,comparison,context){
         if(signal?.aborted)return 'cancel';

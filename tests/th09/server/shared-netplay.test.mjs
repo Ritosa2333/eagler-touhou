@@ -24,6 +24,7 @@ function harness(timeline = false) {
         const end = bytes.indexOf(0, 256);
         const url = new URL(new TextDecoder().decode(bytes.subarray(256, end)));
         assert.equal(Number(url.searchParams.get('player')), side);
+        assert.equal(url.searchParams.has('replayScope'), false, 'host replay owner stays off the peer URL');
         peers.set(side, self);
         self.transport={};globalThis.__eaglerPeerTransport=self.transport;
         return 1;
@@ -91,7 +92,7 @@ async function connectPair(harness, inputDelay = 0, adonisMode = 0, pending = fa
   const left = new SharedNetplay(leftCore, {onStatus() {}, onClose() {}, onResult() {},onTiming:v=>leftCore.calls.timing.push(v)});
   const right = new SharedNetplay(rightCore, {onStatus() {}, onClose() {}, onResult() {},onTiming:v=>rightCore.calls.timing.push(v)});
   const options = (side, inputDelay = 0) => ({
-    netplayUrl: `wss://example.test/netplay?room=th09mp-1234&run=1&player=${side}`,
+    netplayUrl: `wss://example.test/netplay?room=th09mp-1234&run=1&player=${side}&replayScope=first`,
     netplayPlayer: side, netplayPlayerCount: 2, netplaySeed: 1234, netplayDifficulty: 2,
     netplayInputDelay: inputDelay,
     netplayAdonisMode: adonisMode,
@@ -104,6 +105,23 @@ async function connectPair(harness, inputDelay = 0, adonisMode = 0, pending = fa
   assert.equal(right.active, !pending);
   return {left, right, leftCore, rightCore};
 }
+
+test('managed recording retains its original room owner across a reused public run',async()=>{
+  const box=harness(), previous=globalThis.parent;
+  let pair;
+  try {
+    pair=await connectPair(box);
+    const saved=[];
+    globalThis.parent={__eaglerCaptureReplayV1:value=>saved.push(value)};
+    pair.left.options.netplayUrl=pair.left.options.netplayUrl.replace('replayScope=first','replayScope=next');
+    const bytes=Uint8Array.of(9);
+    pair.left.captureReplay(17,bytes);
+    assert.deepEqual(saved,[{game:'th09',session:'th09mp-1234/1',replayScope:'first',start:17,bytes,epoch:0}]);
+  }finally{
+    pair?.left.close();pair?.right.close();box.restore();
+    if(previous===undefined)delete globalThis.parent;else globalThis.parent=previous;
+  }
+});
 
 test('match reports and replay grants follow the active transport until room return',async()=>{
   const box=harness();

@@ -32,6 +32,8 @@ def function(text, signature):
 
 stub = r'''
 #include <eagler/gameplay/CooperativeRules.hpp>
+#include <eagler/netplay/RollbackJournal.hpp>
+#include "cooperative-life-cases.hpp"
 #include <algorithm>
 #include <cassert>
 #include <cmath>
@@ -114,7 +116,7 @@ Player* GetPlayerById(u8 p){return p<3?&g_Players[p]:nullptr;}
 bool IsPlayerSlotActive(u8 p){return IsPlayerActive(p);}
 bool IsPlayerGameplayActive(u8 p){return IsPlayerActive(p)&&!absent[p];}
 int GetActivePlayerCount(){return MultiplayerGameplay::GetPlayerCount();}
- bool IsMultiplayerTransferState(int state){return state>=6&&state<=8;}
+ TRANSFER_POLICY
 int GetPlayerLives(u8 p){return lives[p];} int GetPlayerBombs(u8 p){return challenge?0:bombs[p];}
 int GetPlayerPower(u8 p){return power[p];}
 void SetPlayerLives(u8 p,int v){lives[p]=v;} void AddPlayerLives(u8 p,int v){lives[p]+=v;}
@@ -122,12 +124,15 @@ void SetPlayerBombs(u8 p,int v){bombs[p]=challenge?0:v;} void SetPlayerPower(u8 
 void AddPlayerPower(u8 p,int v){power[p]+=v;}
 #define WAS_PRESSED_PLAYER(p,b) ((b)==TH_BUTTON_FOCUS?(p)->focus_pressed:(p)->pressed)
 #define IS_PRESSED_PLAYER(p,b) ((b)==TH_BUTTON_BOMB?(p)->bomb:(p)->shoot)
-struct Item {bool isInUse=false; int type=0,state=0; ZunVec3 position;};
+struct Item {bool isInUse=false; int type=0,state=0; ZunVec3 position; bool settledLifeTransfer=false; int age=0;};
 struct ItemManager {Item items[ITEM_CAPACITY+1]; std::vector<int> emitted;
  bool CanSpawnItems(int count)const;
  SPAWN_ITEM_DECL
  Item* SpawnSingleItem(const ZunVec3* position,int type,int state){
-  for(int i=0;i<ITEM_CAPACITY;++i)if(!items[i].isInUse){items[i]={true,type,state,*position};emitted.push_back(type);return items+i;}
+  for(int i=0;i<ITEM_CAPACITY;++i)if(!items[i].isInUse){items[i]={true,type,state,*position};
+    const int itemType=type; Item*item=&items[i];
+    SETTLEMENT_MARK
+    emitted.push_back(type);return item;}
   return items+ITEM_CAPACITY; }
  SPAWN_DROP_DECL
  void RemoveAllItems(){} void ActivateAllItems(){} } g_ItemManager;
@@ -159,7 +164,7 @@ struct {int powerItemCountForScore=0,currentPower=0,difficulty=0,isInPracticeMod
  void SetBombsRemainingAndComputeCsum(int v){globals->bombsRemaining=v;}
  void RegenerateGameIntegrityCsum(){}
 #endif
- void DecreaseSubrank(int){} void CheckGameIntegrityOnDeath(int){} }g_GameManager;
+ void IncreaseSubrank(int){} void DecreaseSubrank(int){} void CheckGameIntegrityOnDeath(int){} }g_GameManager;
 constexpr int SUPERVISOR_STATE_GAMEMANAGER_REINIT=3;
 struct {struct {int bombCount=4;}defaultConfig;int curState=0;}g_Supervisor;
 struct {unsigned replayEventFlags=0;}replay;
@@ -212,7 +217,15 @@ struct BulletManager {int calls=0;ZunVec3 center;float radius=0;
 stub = stub.replace('SPAWN_ITEM_DECL', 'void SpawnItem(const ZunVec3*,int,int);' if SIX else 'Item* SpawnItem(ZunVec3*,int,int);')
 # ItemType is an integer in the fixture; production enum conversion is separately compiled.
 stub = stub.replace('using i32=int;', 'using ItemType=int; using i32=int;')
-constant_names = ['LIFE_GIVE_HOLD_FRAMES','LIFE_GIVE_WAIT_RELEASE_TOKEN','RESOURCE_TRANSFER_DISTANCE_SQ',
+# Item motion is stubbed. Use the actual spawn marker, collision guard and
+# life award so changes to an item's homing state cannot grant the gift again.
+policy = function(ITEMS, 'bool IsMultiplayerTransferState(')
+if SIX:
+    policy = ''.join(re.findall(r'constexpr i8 ITEM_STATE_TRANSFER_P[13] = [^;]+;', ITEMS)) + policy
+stub = stub.replace('TRANSFER_POLICY', policy)
+marker = re.search(r'item->settledLifeTransfer = [^;]+;', ITEMS).group()
+stub = stub.replace('SETTLEMENT_MARK', marker)
+constant_names = ['LIFE_GIVE_WAIT_RELEASE_TOKEN','RESOURCE_TRANSFER_DISTANCE_SQ',
  'POWER_GIVE_TAPS_REQUIRED','POWER_GIVE_TAP_WINDOW','POWER_GIVE_AMOUNT','POWER_GIVE_PROMPT_AFTER',
  'REVIVABLE_DRIFT_SPEED','PLAYER_SPIRIT_DRIFT_SPEED','RESCUE_BOMBS','RESCUE_POWER','RESCUE_CLEAR_RADIUS']
 constants = ''
@@ -225,12 +238,12 @@ for name in constant_names:
         match = re.search(r'(?:constexpr|const)\s+(?:i32|f32)\s+'+name+r'\s*=\s*[^;]+;',header)
         if match: constants += match.group(0)+'\n'
 
-signatures = (['bool IsTerminalPlayerState(', 'bool IsLivingTransferPlayer(', 'bool InTransferRange(',
- 'Player *SelectPowerTransferReceiver(', 'Player *SelectLifeTransferReceiver(', 'void ResetTransferInputState(',
+signatures = (['bool IsTerminalPlayerState(', 'bool IsLivingTransferPlayer(', 'f32 TransferDistanceSquared(', 'bool InTransferRange(',
+ 'Player *SelectPowerTransferReceiver(', 'void FindLifeRecipients(', 'Player *SelectLifeTransferReceiver(', 'void ResetTransferInputState(',
  'void RevivePlayerFromTeammate(', 'void UpdatePowerTransfer(', 'void UpdateLifeTransfer('] if SIX else
  ['bool IsPlayerActiveForProximity(', 'bool IsPlayerActiveForLifeTransfer(',
  'Player *SelectPowerTransferReceiver(', 'bool IsPowerTransferArmed(', 'void UpdatePowerTransfer(',
- 'Player *SelectLifeTransferReceiver(', 'void UpdateLifeTransfer('])
+ 'void FindLifeRecipients(', 'Player *SelectLifeTransferReceiver(', 'void UpdateLifeTransfer('])
 functions = '' if SIX else function((ROOT / 'src/MultiplayerResources.cpp').read_text(encoding='utf-8'), 'i32 GetPlayerInitialBombs(')
 functions += ''.join(function(PLAYER,s) for s in signatures)
 functions += function((ROOT / 'src/MultiplayerResources.cpp').read_text(encoding='utf-8'), 'void ResetMultiplayerPlayerResources(')
@@ -269,6 +282,18 @@ else:
     start = run.rindex('#ifdef TH_ENABLE_MULTIPLAYER_GAMEPLAY', 0, end)
     functions += 'void dialogueTick(){\n' + run[start:end] + '}\n'
 
+if SIX:
+    functions += function(ITEMS, 'static i32 ItemPlayerLives(')
+    functions += function(ITEMS, 'static void SetItemPlayerLives(')
+else:
+    functions += 'void ExtendFromLifeItem(Player* p){AddPlayerLives(p->initParam,1);}'
+guard = 'curItem' if SIX else 'item'
+functions += 'void CollectLife(Item *item, Player *targetPlayer) { Item *curItem=item; do {\n'
+pickup = ITEMS.rindex('targetPlayer->CalcItemBoxCollision(', 0, ITEMS.index('case ITEM_LIFE:'))
+functions += function(ITEMS[pickup:], 'if (' + guard + '->settledLifeTransfer)')
+functions += 'switch(item->type) {' + ITEMS[ITEMS.index('case ITEM_LIFE:'):ITEMS.index('case ITEM_FULL_POWER:', ITEMS.index('case ITEM_LIFE:'))]
+functions += '} item->isInUse=false; } while(false); }\n'
+
 main = r'''
 void reset(int count=3){
  challenge=false;keepBullets=false;for(auto&stats:g_MultiplayerContributionStats)stats={};
@@ -278,6 +303,63 @@ void reset(int count=3){
 }
 void hold(Player*p,int n){p->isFocus=1;for(int i=0;i<n;++i){p->focus_pressed=true;UpdateLifeTransfer(p);p->focus_pressed=false;UpdateLifeTransfer(p);}}
 void tap(Player*p,int n){for(int i=0;i<n;++i){p->pressed=true;UpdatePowerTransfer(p);p->pressed=false;UpdatePowerTransfer(p);}}
+struct LifeFixture {
+ unsigned held=0;
+ void reset(){::reset();held=0;}
+ void place(unsigned seat,int stock,int x,bool spirit){
+  auto& player=g_Players[seat];
+  player.pos=player.positionCenter={192.f+x,200.f,0};
+  player.playerState=spirit?PLAYER_STATE_SPIRIT:PLAYER_STATE_ALIVE;
+  SetPlayerLives(seat,stock);
+ }
+ void step(unsigned mask){
+  for(unsigned i=0;i<3;++i){
+   auto& player=g_Players[i];
+   player.focus_pressed=(mask&~held)&(1u<<i);
+   player.isFocus=bool(mask&(1u<<i));
+   UpdateLifeTransfer(&player);
+  }
+  held=mask;
+  for(auto&item:g_ItemManager.items){
+   if(!item.isInUse||item.type!=ITEM_LIFE||++item.age<20)continue;
+   int seat=0;
+   while(seat<3&&TRANSFER_STATE(seat)!=item.state)++seat;
+   assert(seat<3);
+   item.state=1; // The transfer is now homing, not rising.
+   CollectLife(&item,&g_Players[seat]);
+   assert(!item.isInUse);
+  }
+ }
+ int lives(unsigned seat)const{return GetPlayerLives(seat);}
+ bool ghost(unsigned seat)const{return g_Players[seat].playerState==PLAYER_STATE_SPIRIT;}
+};
+void checkLifeCorrection(){
+ LifeFixture world;
+ world.reset();
+ world.place(0,2,0,false);
+ world.place(1,2,4,false);
+ world.place(2,2,12,false);
+ for(int tap=0;tap<4;++tap){world.step(1);world.step(0);}
+ // Record the fifth step with the real journal, then replay it after
+ // a late movement changes which partner is nearest.
+ Netplay::RollbackJournal journal;
+ assert(journal.Reset({2,128*1024,16}));
+ assert(journal.BeginFrame(8));
+ auto touch=[&](auto& state){assert(journal.Touch(&state,sizeof(state)));};
+ touch(world);touch(g_Players);touch(lives);touch(g_ItemManager.items);
+ world.step(1);
+ assert(journal.EndFrame());
+ assert(lives[0]==1&&lives[1]==3&&lives[2]==2);
+ assert(journal.UndoTo(8));
+ assert(lives[0]==2&&lives[1]==2&&lives[2]==2);
+ assert(!g_ItemManager.items[0].isInUse);
+ world.place(1,2,18,false);
+ world.step(1);
+ assert(lives[0]==1&&lives[1]==2&&lives[2]==3);
+ assert(g_ItemManager.items[0].state==TRANSFER_STATE(2));
+ for(int n=0;n<30;++n)world.step(0);
+ assert(lives[0]==1&&lives[1]==2&&lives[2]==3);
+}
 #ifdef TEST_TH07
 void testBorderAndPractice();
 #endif
@@ -285,6 +367,20 @@ void test(){
 #ifdef TEST_TH07
  testBorderAndPractice();
 #endif
+ checkLifeCorrection();
+ LifeFixture world;
+ eagler::test::CheckLifeTransfers(world);
+ // Reusing a freed slot for an ordinary life must still award one stock.
+ reset();hold(&g_Players[0],5);assert(lives[0]==1&&lives[1]==3);
+ auto&gift=g_ItemManager.items[0];
+ gift.state=0;CollectLife(&gift,&g_Players[2]);
+ assert(!gift.isInUse&&lives[1]==3&&lives[2]==2);
+ ZunVec3 here;g_ItemManager.SpawnItem(&here,ITEM_LIFE,0);
+ assert(gift.isInUse);CollectLife(&gift,&g_Players[2]);
+ assert(!gift.isInUse&&lives[2]==3);
+ reset();absent[1]=true;g_Players[1].playerState=PLAYER_STATE_SPIRIT;
+ hold(&g_Players[0],5);
+ assert(lives[0]==1&&lives[2]==3&&g_Players[1].playerState==PLAYER_STATE_SPIRIT);
  for(int count: {2,3}){
   reset(count);ZunVec3 origin;g_ItemManager.SpawnItem(&origin,ITEM_POWER_SMALL,0);
   for(int copy=1;copy<count;++copy)assert(g_ItemManager.items[copy].position.x!=g_ItemManager.items[copy-1].position.x);
@@ -474,13 +570,13 @@ with tempfile.TemporaryDirectory(prefix='coop-rules-') as temp:
     source=Path(temp)/'rules.cpp'
     source.write_bytes(program)
     emxx=os.environ.get('EMXX')
+    common=ROOT.parents[1]/'common'
+    compiler=emxx or os.environ.get('CXX','g++' if os.name == 'nt' else 'c++')
+    output=Path(temp)/('rules.cjs' if emxx else ('rules.exe' if os.name == 'nt' else 'rules'))
+    command=[compiler,'-std=c++20' if emxx else '-std=c++17','-O0','-g','-I',common/'include','-I',Path(__file__).resolve().parent,
+             source,common/'core/netplay/RollbackJournal.cpp','-o',output]
     if emxx:
-        output=Path(temp)/'rules.cjs'
-        subprocess.run([emxx,'-std=c++20','-O0','-I'+str(ROOT.parents[1]/'common/include'),
-                        '-sENVIRONMENT=node','-sEXIT_RUNTIME=1',str(source),'-o',str(output)],check=True)
-        subprocess.run(['node',str(output)],check=True)
-    else:
-        output = Path(temp) / ('rules.exe' if os.name == 'nt' else 'rules')
-        subprocess.run([os.environ.get('CXX', 'g++' if os.name == 'nt' else 'c++'),'-std=c++17','-O0','-g',
-                        '-I'+str(ROOT.parents[1]/'common/include'),str(source),'-o',str(output)],check=True)
-        subprocess.run([str(output)],check=True)
+        # O0 reset() constructs a second 1,100-slot item pool on the stack.
+        command+=['-sSTACK_SIZE=1048576','-sSAFE_HEAP=1','-sENVIRONMENT=node','-sEXIT_RUNTIME=1']
+    subprocess.run(command,check=True)
+    subprocess.run(['node',output] if emxx else [output],check=True)

@@ -2583,6 +2583,7 @@
   "cloudSave_startBrowserSync": "用本地的(覆盖云端)",
   "cloudSave_playBrowserOnly": "用本地的",
   "cloudSave_restoreFailed": "云端存档未能载入，本机进度照常保存。",
+  "cloudSave_restoreUnverified": "云端存档载入失败，无法确认本机原存档已恢复。请先检查本机文件。",
   "cloudSave_comparing": "正在比较此浏览器与账号云端的存档…",
   "cloudSave_duration": "时长",
   "cloudSave_localModified": "本地修改",

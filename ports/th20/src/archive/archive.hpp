@@ -55,7 +55,17 @@ public:
     Bytes read(std::string_view name) { return read(find(name)); }
 private:
     Bytes file_;
+#ifdef TH20_NATIVE_HOST
+    struct Stream {
+        std::uint32_t handle{};
+        Stream() = default;
+        Stream(const Stream&) = delete;
+        Stream& operator=(const Stream&) = delete;
+        ~Stream();
+    } source_;
+#else
     std::ifstream source_;
+#endif
     std::size_t file_size_ = 0;
     std::vector<ArchiveEntry> entries_;
     LzssDecoder decoder_;

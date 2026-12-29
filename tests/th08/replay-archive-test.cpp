@@ -30,11 +30,14 @@ static std::uint32_t checksum(const std::vector<std::uint8_t>& bytes){
     std::uint32_t h=2166136261u;for(std::size_t i=0;i<bytes.size();++i)if(i<20||i>=24){h^=bytes[i];h*=16777619u;}return h;
 }
 static void repair(std::vector<std::uint8_t>& bytes){const auto h=checksum(bytes);for(unsigned i=0;i<4;++i)bytes[20+i]=std::uint8_t(h>>(8*i));}
-static void previous_general_rules_are_rejected(const ReplayArchive& current,const std::vector<std::uint8_t>& valid){
-    for(unsigned previous=0;previous<3;++previous){
+static void check_previous_rules(const ReplayArchive& current,const std::vector<std::uint8_t>& valid){
+    for(unsigned previous=0;previous<5;++previous){
         const auto& d=current.Description();const auto count=d.setup.player_count;
         auto bytes=valid;
-        auto old_config=current.Info().config;old_config.gameplayAbi=previous==2?previous_adonis_contract(d.setup):previous_rule_contract(d.setup,previous==1);
+        auto old_config=current.Info().config;old_config.gameplayAbi=
+            previous==4?replay_contract_before_stage_bomb_fix(d.setup):
+            previous==3?replay_contract_before_immediate_gifts(d.setup):
+            previous==2?previous_adonis_contract(d.setup):previous_rule_contract(d.setup,previous==1);
         assert(old_config.gameplayAbi!=current.Info().config.gameplayAbi);
         Netplay::InputReplay legacy;assert(legacy.Begin(old_config));
         Netplay::InputReplay::Frame inputs{};assert(legacy.Append(0,1,inputs.data(),count));
@@ -42,10 +45,18 @@ static void previous_general_rules_are_rejected(const ReplayArchive& current,con
         bytes.resize(ReplayArchive::HeaderBytes+sizeof(th08::GameConfiguration)+current.BootScore().size());
         bytes.insert(bytes.end(),tape.begin(),tape.end());
         for(unsigned i=0;i<4;++i)bytes[8+i]=std::uint8_t(tape.size()>>(8*i));repair(bytes);
-        // Common wire validity and both checksums are intact. Rejection is by the
-        // title's rule ABI, before it mutates an already recording destination.
+        // Common wire validity and both checksums are intact.
         Netplay::InputReplayInfo common;assert(Netplay::InputReplay::Inspect(tape.data(),tape.size(),&common));
-        ReplayArchive destination;assert(destination.Begin(d,{}));
+        ReplayArchive destination;
+        if(previous>=3){
+            assert(destination.Load(bytes.data(),bytes.size()));
+            const auto& archived=destination.Description();
+            assert(archived.legacy_life_items&&archived.legacy_stage_bombs==(previous==4));
+            ReplayArchive fresh;
+            assert(!fresh.Begin(archived,{}));
+            continue;
+        }
+        assert(destination.Begin(d,{}));
         assert(!destination.Load(bytes.data(),bytes.size())&&destination.Recording());
         th08::ReplayMetadata preview{};assert(!ReplayArchive::Preview(bytes.data(),bytes.size(),preview));
     }
@@ -73,7 +84,7 @@ static void roundtrip(unsigned count,unsigned local,bool delayed=false,unsigned 
     }
     assert(saves==1&&archive.Cursor()==6&&archive.StageFrame(1)==3);
     std::vector<std::uint8_t> bytes;assert(archive.Encode(bytes));
-    previous_general_rules_are_rejected(archive,bytes);ReplayArchive loaded;
+    check_previous_rules(archive,bytes);ReplayArchive loaded;
     assert(loaded.Load(bytes.data(),bytes.size()));assert(loaded.BootScore()==boot);
     assert(loaded.Description().setup.local_player==local&&loaded.StageFrame(1)==3);
     assert(loaded.Description().setup.challenge_mode==challenge);

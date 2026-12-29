@@ -449,6 +449,7 @@ void HashItem(Hasher &hash, i32 index, const Item &item)
     hash.Scalar(item.itemType);
     hash.Scalar(item.isInUse);
     hash.Scalar(item.state);
+    hash.Scalar(item.settledLifeTransfer);
 }
 
 void HashTimelineInstrIdentity(Hasher &hash, const EclTimelineInstr *instr)

@@ -50,12 +50,15 @@ async function localStatistics(product: string, files: readonly File[]) {
 export async function compareSaveVersions(
   product: string, files: readonly File[], cloud: CloudSaveSnapshot | null, relation: SaveRelation, signal: AbortSignal,
 ): Promise<SaveVersionComparison> {
+  // File bytes are immutable, but the reader may reuse its selection array.
+  // Copy the selection before awaiting statistics so the card and request agree.
+  const selection = [...files];
   const same = relation === 'same';
-  const preview = same ? undefined : cloudSavePreview(product, files, signal);
-  const statistics = same ? cloud?.statistics ?? null : await localStatistics(product, files).catch(() => null);
-  const dates = files.map(file => file.lastModified).filter(value => Number.isFinite(value) && value > 0 && value <= 8.64e15);
+  const preview = same ? undefined : cloudSavePreview(product, selection, signal);
+  const statistics = same ? cloud?.statistics ?? null : await localStatistics(product, selection).catch(() => null);
+  const dates = selection.map(file => file.lastModified).filter(value => Number.isFinite(value) && value > 0 && value <= 8.64e15);
   return {
-    local: {files: files.map(file => ({name: file.name, bytes: file.size})), modifiedAt: dates.length ? Math.max(...dates) : null, statistics},
+    local: {files: selection.map(file => ({name: file.name, bytes: file.size})), modifiedAt: dates.length ? Math.max(...dates) : null, statistics},
     cloud,
     relation,
     preview: statistics ? undefined : preview,

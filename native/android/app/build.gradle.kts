@@ -58,7 +58,11 @@ android {
             require(runtimes.all { it in androidRuntimes }) { "Unsupported Android runtime" }
             arguments.addAll(listOf("-DEAGLER_ANDROID_PORT=${runtimes.joinToString(";")}", "-DBUILD_TESTING=OFF", "-DANDROID_STL=c++_shared", "-DEAGLER_ANDROID_ASSET_DIR=${runtimeAssets.get().asFile.absolutePath}"))
             // Keep local source paths opt-in and use the CMake names.
-            for (name in listOf("TH98PORT_DIR", "FETCHCONTENT_SOURCE_DIR_ZLIB", "TH03_SOURCE", "WABT_ROOT")) {
+            val localInputs = listOf(
+                "TH98PORT_DIR", "FETCHCONTENT_SOURCE_DIR_ZLIB", "TH03_SOURCE",
+                "WABT_ROOT", "SIMDE_INCLUDE_DIR", "TH20_EMCC", "TH20_EMXX",
+            )
+            for (name in localInputs) {
                 providers.gradleProperty(name).orNull?.takeIf { it.isNotBlank() }?.let { path ->
                     arguments.add("-D$name=${file(path).absolutePath}")
                 }

@@ -1,6 +1,6 @@
 #include "game/StageWorld.hpp"
 #include "game/Geometry526Host.hpp"
-#include "../ecl-fixture.hpp"
+#include "../../../../tests/th128/normal/ecl-fixture.hpp"
 #include <fstream>
 #include <iterator>
 #include <iostream>

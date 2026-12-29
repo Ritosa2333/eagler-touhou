@@ -373,7 +373,11 @@ const competitionRounds = competitionOutboxPath && accountChat ? createCompetiti
               if (run.competitionSettlements.size > 64) run.competitionSettlements.delete(run.competitionSettlements.keys().next().value);
             }
             const message = JSON.stringify({type:'th09-replay-upload', start:Number(start), ...grant, notify:true});
-            for(const [clientId,socket]of room.lobbyClients)if(run.lobbyClientIds.includes(clientId))sendLobby(socket,{type:'competition-replay-upload',serial:Number(serial),session:room.id+'/'+serial,start:Number(start),...grant});
+            for (const [clientId, socket] of room.lobbyClients) {
+              if (competitionSeat(room, run, clientId, socket))
+                sendLobby(socket, {...grant, type:'competition-replay-upload', duelId,
+                  serial:Number(serial), session:room.id+'/'+serial, start:Number(start)});
+            }
             if(game==='th09')for (const socket of [...run.signalClients.values(), ...run.clients.values()])
               if (socket.readyState === WebSocket.OPEN) sendBounded(socket, message);
           }
@@ -401,6 +405,14 @@ const replayFileAdmission = {
   messagesPerSecond: 120,
   bytesPerSecond: 4 * 1024 * 1024,
 };
+// A reconnected public client ID can belong to a different member or
+// account. Grants and receipts follow the two seats frozen at start.
+function competitionSeat(room, run, clientId, socket) {
+  const duel = run?.competitionDuel;
+  const side = duel?.clientIds.indexOf(clientId) ?? -1;
+  return side >= 0 && run.memberIds?.get(clientId) === roomDirectory.memberIdFor(room.id, clientId) &&
+    duel.players?.[side] === (socket.accountIdentity?.userId ?? null);
+}
 function announceReplay(room, run, message) {
   const receipt = accountChat?.replayReceipt(message.receipt,competitionForProduct(room.id));
   if (!receipt || receipt.duelId !== run.competitionDuel?.id) return;
@@ -1991,6 +2003,7 @@ function lobbySnapshot(room) {
     ...(room.lobby.phase !== 'lobby' && room.runs.get(String(room.lobby.startSerial))?.runtimeGeneration
       ? {runtimeGeneration: room.runs.get(String(room.lobby.startSerial)).runtimeGeneration} : {}),
     startSerial: room.lobby.startSerial,
+    ...(current?.competitionDuel ? {competitionDuelId: current.competitionDuel.id} : {}),
     restartAvailable,
     ...(run?.restartFrom ? {restartFrom: run.restartFrom} : {}),
     ...(vote ? {restartVote: {
@@ -2849,7 +2862,12 @@ function handleLobbyConnection(socket, roomId, clientId, memberId, intent, initi
       }
       return;
     }
-    if(message.type==='competition-replay-saved'){const run=room.runs.get(String(room.lobby.startSerial));if(run&&run.lobbyClientIds.includes(clientId)&&message.game===competitionForProduct(room.id))announceReplay(room,run,message);return;}
+    if (message.type === 'competition-replay-saved') {
+      const run = room.runs.get(String(room.lobby.startSerial));
+      if (message.game === competitionForProduct(room.id) && competitionSeat(room, run, clientId, socket))
+        announceReplay(room, run, message);
+      return;
+    }
     if (message.type === 'th09-match'||message.type==='competition-match') {
       if(message.game!==undefined&&message.game!==competitionForProduct(room.id))return;
       if (room.id.startsWith('th03mp-')&&!room.runs.get(String(message.serial))?.competitionDuel) {if (room.lobby.phase === 'running' && acceptTh03MatchStats(room, room.runs.get(String(message.serial)), clientId, message)) broadcastLobby(room);return;}
@@ -2863,7 +2881,7 @@ function handleLobbyConnection(socket, roomId, clientId, memberId, intent, initi
         (retired?.serial === serial && retired.expiresAt > Date.now() ? retired.run : undefined);
       if (
         (room.lobby.phase === 'running' || run?.competitionDuel) &&
-        (!accountChat || run?.memberIds?.get(clientId) === memberId) &&
+        (!accountChat || competitionSeat(room, run, clientId, socket)) &&
         acceptMatchStats(room, run, clientId, message, competitionForProduct(room.id) ? roundRecorder(room, run) : undefined)
       )
         broadcastLobby(room);

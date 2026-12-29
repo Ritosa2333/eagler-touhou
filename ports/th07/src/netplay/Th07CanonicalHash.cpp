@@ -605,6 +605,7 @@ void HashItem(Hasher &hash, i32 index, const Item &item)
     hash.Scalar(item.isInUse);
     hash.Scalar(item.isOnscreen);
     hash.Scalar(item.state);
+    hash.Scalar(item.settledLifeTransfer);
     hash.Scalar(item.autoCollect);
 }
 

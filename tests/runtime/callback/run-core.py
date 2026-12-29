@@ -72,6 +72,7 @@ def native_cases(game):
         **local,
         "replay-ordinary": replay,
         "replay-multiplayer": [*MULTIPLAYER, *replay, effects, INPUT],
+        "replay-compatibility": [*MULTIPLAYER, "-flto", HERE / "replay-compatibility-test.cpp", "src/ReplayExtension.cpp"],
         "netplay-input": [*MULTIPLAYER, tests / "netplay-input-test.cpp", INPUT],
         "netplay-side-effects": [tests / "netplay-side-effects-test.cpp", effects],
     }

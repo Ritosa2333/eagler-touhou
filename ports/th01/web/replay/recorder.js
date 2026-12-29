@@ -76,6 +76,6 @@ export function createRecorder(toolbar){
     snapshot,
     get error(){return error;},
     get ended(){return !tape||!!tape.end;},
-    close(removeLinks=false){closed=true;tape?.finish('观战来源关闭');channel?.close();builder?.stop();network?.stop();if(removeLinks)for(const node of [watch,info,open,remote,upload])node.remove();}
+    close(removeLinks=false){closed=true;tape?.finish('观战来源关闭');channel?.close();roomChannel?.close();publisher?.stop();builder?.stop();network?.stop();if(removeLinks)for(const node of [watch,info,open,remote,upload])node.remove();}
   };
 }

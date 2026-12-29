@@ -19,6 +19,7 @@ public:
     std::uint32_t FrameCount()const{return replay_.Info().frameCount;}
     bool AtCapacity()const{return FrameCount()>=MaxFrames;}
     bool Recording()const{return replay_.Recording();}
+    bool CompatibleBuild(const std::array<std::uint32_t,4>&)const;
     bool Loaded()const{return replay_.Loaded();}
     std::uint64_t Timestamp()const{return timestamp_;}
     std::uint32_t Score()const{return score_;}

@@ -1,4 +1,4 @@
-import {reactorInputs} from '../../../common/families/pc98/room/build-web.mjs';
+import {webObserverInputs,installWebRoom} from '../../../common/families/pc98/room/build-web.mjs';
 import {multiplayerProgram} from '../../../common/families/pc98/runtime-program.mjs';
 import {compressTh03File} from '../../../launcher/lib/th03-brotli.mjs';
 import {createHash} from 'node:crypto';
@@ -10,7 +10,7 @@ import {DATA_SCHEMA,DATA_MAGIC,DATA_LAYOUT_SPEC} from '../web/managed-data.mjs';
 const port=resolve(fileURLToPath(new URL('..',import.meta.url))),repo=resolve(port,'../..');
 const args=Object.fromEntries(process.argv.slice(2).map(arg=>{const at=arg.indexOf('=');return [arg.slice(2,at<0?undefined:at),at<0?true:arg.slice(at+1)];}));
 const albumPath='bgm/akyu/manifest.json';
-const webFiles=['managed-shell.mjs','managed-data.mjs','managed-input.mjs','managed-storage.mjs','managed-room-layout.mjs','managed-native-solo.mjs','managed-native-room.mjs','managed-transport.mjs','native-lockstep.mjs','native-match.mjs','native-match-input.mjs','native-match-rollback.mjs','native-room-start.mjs','native-room-rules.mjs','native-rollback.mjs','native-charge-history.mjs','native-charge-sample.mjs','native-versus-pause.mjs','native-confirmed-driver.mjs','native-confirmed-audio.mjs','native-frame-clock.mjs','native-hit-point.mjs','native-music-player.mjs','pmd-player.mjs','pmd-player.wasm','pmd-worklet.js','native-replay.mjs','native-replay-player.mjs','native-room-recorder.mjs','native-room-recorder.worker.mjs','fire-control.js','touch-input.js','netplay/input-transport.js',albumPath];
+const webFiles=['managed-shell.mjs','managed-data.mjs','managed-input.mjs','managed-storage.mjs','managed-room-layout.mjs','managed-native-solo.mjs','managed-native-room.mjs','managed-transport.mjs','native-lockstep.mjs','native-match.mjs','native-peer-match.mjs','native-match-input.mjs','native-match-rollback.mjs','native-room-start.mjs','native-room-rules.mjs','native-rollback.mjs','native-charge-history.mjs','native-charge-sample.mjs','native-versus-pause.mjs','native-confirmed-driver.mjs','native-confirmed-audio.mjs','native-frame-clock.mjs','native-hit-point.mjs','native-music-player.mjs','pmd-player.mjs','pmd-player.wasm','pmd-worklet.js','native-replay.mjs','native-replay-player.mjs','native-room-recorder.mjs','native-room-recorder.worker.mjs','fire-control.js','touch-input.js','netplay/input-transport.js',albumPath];
 const commonFiles=['runtime-fonts.mjs','directory-keyboard.mjs','keyboard-input-bridge.mjs','keyboard-owners.mjs','direct-input-bridge.mjs','pc98-game-fps.mjs','pc98-spectator-publisher.mjs','pc98-spectator-channel.mjs','pc98-local-spectator.mjs','pc98-match-index.mjs','playback-clock.mjs'];
 const staticRuntimeFiles=[
  ...webFiles.map(name=>[name,resolve(port,'web',name)]),
@@ -24,7 +24,7 @@ if(args['print-inputs']){
  const adapters=(await readdir(core)).filter(name=>/^apply[-_].*\.py$|\.(?:hpp|inc)$/.test(name));
  await printRuntimeInputs({workspace:port,root:port,
   sources:[resolve(port,'src/Classic.cpp'),resolve(core,'visual.cpp')],
-  headers:[...reactorInputs,'../../tools/build/pc98-web-cores.mjs',
+  headers:[...webObserverInputs,'../../tools/build/pc98-web-cores.mjs',
    '../../common/families/pc98/runtime-execution.mjs','../../common/families/pc98/runtime-program.mjs','src/Classic.hpp','src/Controls.hpp',...staticRuntimeFiles.map(([,source])=>source),...['build-visual.ps1',...adapters].map(name=>resolve(core,name)),
    'scripts/build-eagler.mjs','source-import.json','../../launcher/lib/th03-brotli.mjs','../../tools/build/runtime-inputs.mjs'],
   flags:['game=th03','assembly=managed-import','native-core=external-precompiled']});
@@ -49,6 +49,7 @@ try{
   await mkdir(dirname(target),{recursive:true});
   await copyFile(source,target);runtime.push(name);
  }
+ await installWebRoom(output,runtime,{observer:true});
  const albumSource=args['native-akyu']||process.env.TH03_NATIVE_AKYU;
  const albumRoot=resolve(albumSource||resolve(port,'web/bgm/akyu'));
  if(albumSource||(await readdir(albumRoot)).some(name=>/^\d{2}\.opus$/.test(name))){

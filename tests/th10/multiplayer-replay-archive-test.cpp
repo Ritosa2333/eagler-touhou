@@ -51,7 +51,7 @@ static void check_terminal_stage(){
     // Valid wire archives bearing older rule identities must be rejected by
     // the title before gameplay, rather than silently replayed under v7 rules.
     InputReplay original;assert(original.Decode(bytes.data(),bytes.size()));
-    for(const auto version:{0x10000004u,0x10000005u,0x10000006u}){
+    for(const auto version:{0x10000004u,0x10000005u,0x10000006u,0x1000000fu}){
         auto config=original.Info().config;
         config.gameplayAbi=historical_contract(setup,version);
         InputReplay legacy;assert(legacy.Begin(config));

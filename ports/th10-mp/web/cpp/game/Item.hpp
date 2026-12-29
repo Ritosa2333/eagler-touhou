@@ -38,7 +38,7 @@ struct ItemRegion {
 };
 struct ItemFrameEnvironment : ItemEnvironment,EconomyEnvironment {
 #ifdef TH_ENABLE_MULTIPLAYER_GAMEPLAY
-    bool collector_available=true;
+    bool collector_available=true,life_already_awarded=false;
 #endif
     GameEconomy* economy;
     const Vec3* player_position;

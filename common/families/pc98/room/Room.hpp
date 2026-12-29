@@ -11,7 +11,7 @@ class RoomGame {
 public:
     virtual ~RoomGame()=default;
     virtual void Restart()=0;
-    virtual unsigned Checksum() const { return 0; }
+    virtual unsigned Checksum() { return 0; }
     virtual bool CanPredict(const RoomFrame&) { return true; }
     virtual bool Capture(unsigned slot)=0;
     virtual void Restore(unsigned slot)=0;

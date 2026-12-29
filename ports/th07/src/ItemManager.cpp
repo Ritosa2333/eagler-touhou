@@ -407,6 +407,7 @@ Item *ItemManager::SpawnItem(ZunVec3 *heading, i32 itemType, i32 state)
         item->state = (u8)state;
         item->timer = 0;
 #ifdef TH_ENABLE_MULTIPLAYER_GAMEPLAY
+        item->settledLifeTransfer = itemType == ITEM_LIFE && IsMultiplayerTransferState(state);
         if (state == 9)
         {
             item->velocity.x = g_Rng.GetRandomFloatInRange(1.0f) - 0.5f;
@@ -528,6 +529,13 @@ void ItemManager::OnUpdate()
 #ifdef TH_ENABLE_MULTIPLAYER_GAMEPLAY
         if (HasFixedItemTarget(item) && !ItemPlayerActive(targetPlayer))
         {
+            // The life already arrived. Do not redirect the animation or
+            // turn its abandoned throw into a missed item.
+            if (item->settledLifeTransfer)
+            {
+                item->isInUse = 0;
+                continue;
+            }
             item->autoCollect = 0;
             item->state = 0;
             targetPlayer = GetClosestActivePlayer(&item->pos);
@@ -631,6 +639,10 @@ void ItemManager::OnUpdate()
         if (g_GameManager.arcadeRegionSize.y + 16.0f <= item->pos.y)
         {
             item->isInUse = 0;
+#ifdef TH_ENABLE_MULTIPLAYER_GAMEPLAY
+            if (item->settledLifeTransfer)
+                continue;
+#endif
             g_GameManager.DecreaseSubrank(3);
             continue;
         }
@@ -658,6 +670,13 @@ void ItemManager::OnUpdate()
 #endif
             targetPlayer->CalcItemBoxCollision(&item->pos, &local_20))
         {
+#ifdef TH_ENABLE_MULTIPLAYER_GAMEPLAY
+            if (item->settledLifeTransfer)
+            {
+                item->isInUse = 0;
+                continue;
+            }
+#endif
             ReplayManager::RecordEventFlags(0x40);
             switch (item->itemType)
             {
@@ -1031,6 +1050,10 @@ void ItemManager::ActivateAllItems()
             continue;
         }
 
+#ifdef TH_ENABLE_MULTIPLAYER_GAMEPLAY
+        if (item->settledLifeTransfer)
+            continue;
+#endif
         if (item->state == 1)
         {
             item->state = 0;

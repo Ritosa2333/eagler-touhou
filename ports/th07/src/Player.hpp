@@ -409,7 +409,6 @@ i32 GetActivePlayerCount();
 i32 GetBossParticipantCount();
 void UpdateTeamWipeRetryCountdown();
 bool IsAnyActivePlayerBombing();
-bool VerifyThreePlayerLifeTransferSelectionRules();
 Player *GetClosestActivePlayer(ZunVec3 *position);
 u8 GetPlayerOverlapAlpha(const Player *player);
 ZunVec3 GetPlayerPresentationOffset(u8 playerId);

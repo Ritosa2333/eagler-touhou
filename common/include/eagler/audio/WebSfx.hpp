@@ -1,6 +1,6 @@
 #pragma once
 #include <cstdint>
-#ifdef __EMSCRIPTEN__
+#if defined(__EMSCRIPTEN__) && !defined(EAGLER_NATIVE_WASM_CORE)
 #include <emscripten/emscripten.h>
 
 // Output service only: the game retains sound IDs, commands and deduplication.
@@ -130,7 +130,7 @@ namespace eagler::audio::web_sfx {
 inline unsigned key(const void* voice) { return static_cast<unsigned>(reinterpret_cast<std::uintptr_t>(voice)); }
 inline double command(int op, unsigned id=0, const void* pcm=nullptr, unsigned frames=0,
                       unsigned channels=0, unsigned rate=0, int format=0, double value=0, double balance=0) {
-#ifdef __EMSCRIPTEN__
+#if defined(__EMSCRIPTEN__) && !defined(EAGLER_NATIVE_WASM_CORE)
     return eagler_web_sfx_command(op,id,pcm,frames,channels,rate,format,value,balance);
 #else
     return 0;

@@ -50,7 +50,10 @@ struct Item
     i8 isOnscreen;
     i8 state;
     i8 autoCollect;
-    // pad 3
+#ifdef TH_ENABLE_MULTIPLAYER_GAMEPLAY
+    // Homing can change state or target after the gift has already settled.
+    bool settledLifeTransfer;
+#endif
     struct Item *next;
 };
 

@@ -401,27 +401,40 @@ bool GameBattle::update_transfers(){
             item.gift_seat(other+1);item.state=3;item.attraction_speed=5;
             return true;
         };
-        i32 life_receiver=-1;
-        if((taps.life||(pressed&8))&&!(held&1)&&giver.session.extra_lives>0){
-            for(u32 other=0;other<pilot_count();++other){
-                if(!nearby(other))continue;
-                const auto& target=pilot(other);
-                const bool retired=!pilot_active(other);
-                if(!retired&&(target.life.state!=1||target.session.extra_lives>=8))continue;
-                if(life_receiver<0||retired>!pilot_active(u32(life_receiver))||
-                   (retired==!pilot_active(u32(life_receiver))&&target.session.extra_lives<pilot(u32(life_receiver)).session.extra_lives))
-                    life_receiver=i32(other);
-            }
-        }
-        if(coop::AdvanceLifeTransfer(taps.life,(pressed&8)!=0,life_receiver>=0)){
-            const u32 other=u32(life_receiver);
-            const bool rescue=!pilot_active(other);
-            if(rescue||send(i32(ItemKind::Life),other)){
+        bool valid=true;
+        const bool sent=coop::TryLifeTransfer(taps.life,(pressed&8)!=0,!(held&1)&&giver.session.extra_lives>0,
+            [&](auto& best){
+                for(u32 other=0;other<pilot_count();++other){
+                    if(!nearby(other))continue;
+                    const auto& target=pilot(other);
+                    const bool retired=!pilot_active(other);
+                    if(!retired&&(target.life.state!=1||target.session.extra_lives>=8))continue;
+                    const double dx=double(giver.motion.position.x)-target.motion.position.x;
+                    const double dy=double(giver.motion.position.y)-target.motion.position.y;
+                    best.consider(i32(other),retired,target.session.extra_lives,dx*dx+dy*dy);
+                }
+            },
+            [&](const auto& best){
+                const auto other=u32(best.seat);
+                if(best.revive)valid=revive_pilot(other,280)&&sound(17,0,PlayerShots::SoundAction::play,true);
+                else{
+                    if(!send(i32(ItemKind::Life),other)){
+                        if(!items->items.error.empty())valid=fail(items->items.error);
+                        return false;
+                    }
+                    auto& effects=other?partners[other-1]->item_services:services->items;
+                    valid=ItemCollection::life(pilot(other).session,effects);
+                }
+                if(!valid){
+                    pilot(other).session.extra_lives=best.lives;
+                    if(best.revive)restore_pilot_stock(other,life_piece_tier(other),true);
+                    return false;
+                }
                 --giver.session.extra_lives;
-                if(rescue&&(!revive_pilot(other,280)||!sound(17,0,PlayerShots::SoundAction::play,true)))return false;
-                if(!life_hud(giver.session.extra_lives,giver.session.life_pieces,seat))return false;
-            }else if(!items->items.error.empty())return fail(items->items.error);
-        }
+                return true;
+            });
+        if(!valid)return false;
+        if(sent&&!life_hud(giver.session.extra_lives,giver.session.life_pieces,seat))return false;
         const i32 step=giver.session.power_step;
         if(pressed&8)taps.power=0;
         const i32 power_receiver=(taps.power||(pressed&1))&&step>0&&giver.session.power-step>=step?coop::LowestPower(pilot_count(),

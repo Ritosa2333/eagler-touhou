@@ -251,3 +251,32 @@ it.each(['bob','carol'])('only retries a download at the backup for its owner (b
     expect(downloads).toEqual([edge]);
   }
 });
+
+it('shows the same local files and account that authorize the multipart preview',async()=>{
+  const save=snapshot('th06');
+  await client(save);
+  await signedIn();
+  const sent=[];
+  vi.stubGlobal('fetch',async(path,{body}={})=>{
+    if(path==='/api/ready')return Response.json({ready:true});
+    if(path==='/api/auth/get-session')return Response.json({user:{username:'alice',name:'Alice'}});
+    sent.push({path,fields:[...body.keys()],files:await Promise.all(body.getAll('files').map(async file=>
+      [file.name,[...new Uint8Array(await file.arrayBuffer())]]))});
+    return Response.json(save);
+  });
+  const {compareSaveVersions,saveComparisonCards}=await import('../../app/services/cloud-save-comparison.ts');
+  const selected=[new File([Uint8Array.of(0,255,7)],'score.dat'),new File([Uint8Array.of(88)],'th06.cfg')];
+  const choice=new AbortController();
+  const comparing=compareSaveVersions('th06',selected,save,'unknown',choice.signal);
+  selected.splice(0,2,new File(['other'],'other.dat'));
+  const cards=saveComparisonCards(await comparing,'en', (key,params)=>params?.username??key);
+  expect(cards.preview.label).toBe('alice');
+  expect(cards.versions[0].files).toEqual([{name:'score.dat',size:'3 B'},{name:'th06.cfg',size:'1 B'}]);
+  expect(sent).toEqual([]);
+  await cards.preview.request(new AbortController().signal);
+  expect(sent).toEqual([{path:'/api/v1/me/cloud-saves/th06/preview',fields:['files','files'],
+    files:[['score.dat',[0,255,7]],['th06.cfg',[88]]]}]);
+  choice.abort();
+  await expect(cards.preview.request(new AbortController().signal)).rejects.toMatchObject({name:'AbortError'});
+  expect(sent).toHaveLength(1);
+});

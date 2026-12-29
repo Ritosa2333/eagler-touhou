@@ -65,9 +65,12 @@ State::State(){for(auto& m:matrix)m=identity;}
 Renderer::Renderer(int v,Resolve r,void* p):version(v),resolve(r),owner(p){}
 u32 Renderer::refresh_output_size(){
  if(version!=20)return 1;
- const int units=touhou_output_units(),width=units*4,height=units*3;
+ const int units=touhou_output_units(),width=units*4;
+#ifndef TH20_NATIVE_HOST
+ const int height=units*3;
  int oldWidth=0,oldHeight=0;SDL_GetWindowSizeInPixels(window,&oldWidth,&oldHeight);
  if(oldWidth!=width||oldHeight!=height)SDL_SetWindowSize(window,width,height);
+#endif
  // Render at or above the requested density. Integer density preserves exact
  // logical texel boundaries throughout the original multi-pass compositor.
  return u32((width+639)/640);
@@ -381,7 +384,27 @@ void Renderer::render_imgui(const ImDrawData* data,u32 targetHandle){
  output.rendered=true;drawState=DrawStateCache{};currentProgram=0;currentLayout=0;boundTexture=readFramebuffer=drawFramebuffer=~0u;glDepthMask(GL_TRUE);
 }
 void Renderer::present(u32 id){flush();pending=id;stats.frames++;if(!defer)commit();}
-bool Renderer::commit(){if(!pending)return false;auto s=resolve(owner,pending);auto& g=surface(pending);pending=0;bind_framebuffer(GL_READ_FRAMEBUFFER,g.framebuffer);bind_framebuffer(GL_DRAW_FRAMEBUFFER,0);glDisable(GL_SCISSOR_TEST);int width=0,height=0;SDL_GetWindowSizeInPixels(window,&width,&height);if(width<=0||height<=0){width=s.width;height=s.height;}glBlitFramebuffer(0,0,s.width*s.pixelScale,s.height*s.pixelScale,0,height,width,0,GL_COLOR_BUFFER_BIT,GL_NEAREST);SDL_GL_SwapWindow(window);stats.presentations++;return true;}
+#ifdef TH20_NATIVE_HOST
+extern "C" void th20_display_target(u32 width, u32 height);
+#endif
+bool Renderer::commit() {
+    if (!pending) return false;
+    auto s = resolve(owner, pending);
+    auto& g = surface(pending);
+    pending = 0;
+    bind_framebuffer(GL_READ_FRAMEBUFFER, g.framebuffer);
+    bind_framebuffer(GL_DRAW_FRAMEBUFFER, 0);
+    glDisable(GL_SCISSOR_TEST);
+#ifdef TH20_NATIVE_HOST
+    th20_display_target(s.width * s.pixelScale, s.height * s.pixelScale);
+    drawState = DrawStateCache{};
+#else
+    int width=0,height=0;SDL_GetWindowSizeInPixels(window,&width,&height);if(width<=0||height<=0){width=s.width;height=s.height;}glBlitFramebuffer(0,0,s.width*s.pixelScale,s.height*s.pixelScale,0,height,width,0,GL_COLOR_BUFFER_BIT,GL_NEAREST);
+#endif
+    if (!SDL_GL_SwapWindow(window)) return false;
+    ++stats.presentations;
+    return true;
+}
 }
 extern "C" {
 const touhou::sdl::Statistics* sdl_stats(){static touhou::sdl::Statistics zero{};return touhou::sdl::current()?&touhou::sdl::current()->stats:&zero;}

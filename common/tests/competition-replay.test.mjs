@@ -81,3 +81,27 @@ test('a failed upload can retry and expired receipts never satisfy a later reque
     assert.equal(await replay(),'saved-3');
   } finally {queue.close();}
 });
+
+test('the same public room, run and frame in two duels retain independent uploads and receipts', async () => {
+  const uploads = [];
+  const queue = createReplayUploads('th09', {
+    upload: ({token}, bytes) => new Promise(resolve => uploads.push({token, bytes: [...bytes], resolve})),
+  });
+  const first = {...grant('th09'), replayScope: 'first', token: 'first-grant'};
+  const second = {...grant('th09'), replayScope: 'second', token: 'second-grant'};
+  try {
+    queue.capture(first.session, first.start, Uint8Array.of(11), first.replayScope);
+    const old = queue.request(first);
+    const current = queue.request(second);
+    queue.capture(first.session, first.start, Uint8Array.of(22), second.replayScope);
+    queue.capture(first.session, first.start, Uint8Array.of(22), second.replayScope);
+    assert.equal(queue.request({...second, token:'retry'}), current);
+    assert.deepEqual(uploads.map(({token, bytes}) => [token, bytes]), [['first-grant',[11]],['second-grant',[22]]]);
+    uploads[1].resolve('new receipt');
+    assert.equal(await current, 'new receipt');
+    uploads[0].resolve('late receipt');
+    assert.equal(await old, 'late receipt');
+    assert.equal(await queue.request(second), 'new receipt');
+    assert.equal(uploads.length, 2);
+  } finally {queue.close();}
+});

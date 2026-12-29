@@ -167,12 +167,8 @@ class NativeGameBridge(
                         nextGameRequest = if (request == GAME_REQUESTS.last) GAME_REQUESTS.first else request + 1
                         activeGameRequest = request
                         if (launch.optJSONObject("roomStart") != null) {
-                            gameProcessMonitor = GameProcessMonitor(roomFrame) { code ->
-                                if (code != null) {
-                                    onActivityResult(request, Activity.RESULT_OK, Intent().putExtra("exitCode", code))
-                                } else {
-                                    onActivityResult(request, Activity.RESULT_CANCELED, null)
-                                }
+                            gameProcessMonitor = GameProcessMonitor(roomFrame) { status, data ->
+                                onActivityResult(request, status, data)
                             }.also { it.install(intent) }
                         }
                         activity.startActivityForResult(intent, request)
@@ -201,6 +197,14 @@ class NativeGameBridge(
             val alive=childPid>0 && childPid!=Process.myPid() && gamePid()==childPid
             if (alive && SystemClock.elapsedRealtime() < deadline) { handler.postDelayed({ complete() }, 20); return }
             if (alive) Process.killProcess(childPid)
+            if (result == GameActivity.USER_CANCELLED && childPid > 0) {
+                // A Back timeout has no committed exit snapshot. Dart will
+                // acknowledge only the run it launched, without applying it.
+                if (pending !== receiver) return
+                pending = null
+                receiver.success(mapOf("cancelled" to true))
+                return
+            }
             io.execute {
                 val ui = stateFile?.let { read(it) } ?: JSONObject()
                 val snapshot = mutableMapOf<String,Any>("started" to (result == Activity.RESULT_OK && code == 0))

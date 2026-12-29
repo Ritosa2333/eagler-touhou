@@ -14,6 +14,8 @@ void SetPaths(const std::filesystem::path& content, const std::filesystem::path&
 }
 
 extern "C" {
+unsigned th03_semantic_state_hash();
+int th03_selection_index(int);
 int th03_classic_create();
 int th03_classic_create_versus();
 int th03_classic_room_rank(int);

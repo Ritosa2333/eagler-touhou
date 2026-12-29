@@ -1,5 +1,5 @@
 import { sha256Hex } from '../../src/launcher/sha256.mts';
-import { type SelectedCloudSave, downloadCloudSave } from './cloud-saves';
+import { CloudSaveRecoveryError, type SelectedCloudSave, downloadCloudSave } from './cloud-saves';
 import { accountSession } from './account-session';
 import { linkAbortSignals } from './abort-signals';
 import { validLocalSaveNames } from './local-save-storage';
@@ -102,6 +102,17 @@ export async function exportCloudSave(snapshot: SelectedCloudSave, signal: Abort
   return (await checkedArchive(snapshot, signal, snapshot.files.map(file => file.name))).blob;
 }
 
+async function verifyFile(access: RuntimeFileSession, path: string, expected: Uint8Array | number[] | undefined | null) {
+  try {
+    const {bytes} = await access.send('read', {path});
+    if (!expected || !Array.isArray(bytes) || bytes.length !== expected.length ||
+        expected.some((byte, index) => byte !== bytes[index]))
+      throw new Error('Cloud save verification failed');
+  } catch (error) {
+    if (expected || !missingFile(error)) throw error;
+  }
+}
+
 /** Replace the complete allowed save set and restore originals if any write or sync fails. */
 export async function writeCloudSaveArchive(
   access: RuntimeFileSession,
@@ -125,7 +136,7 @@ export async function writeCloudSaveArchive(
       ensureActive(signal);
       if (!Array.isArray(response.bytes) || !response.bytes.every(byte =>
         Number.isInteger(byte) && byte >= 0 && byte <= 255)) throw new Error('Invalid local save');
-      originals.set(name, response.bytes);
+      originals.set(name, [...response.bytes]);
     } catch (error) {
       if (missingFile(error)) originals.set(name, null);
       else throw error;
@@ -148,35 +159,43 @@ export async function writeCloudSaveArchive(
     // Keep the originals until every replacement and deletion is visible.
     // An acknowledged sync alone cannot prove the requested files changed.
     for (const path of changes) {
-      const expected = archive[path];
-      try {
-        const {bytes} = await access.send('read', {path});
-        if (!expected || !Array.isArray(bytes) || bytes.length !== expected.length ||
-            expected.some((byte, index) => byte !== bytes[index]))
-          throw new Error('Cloud save verification failed');
-      } catch (error) {
-        if (expected || !missingFile(error)) throw error;
-      }
+      await verifyFile(access, path, archive[path]);
       ensureActive(signal);
     }
   } catch (error) {
-    const rollbackErrors: unknown[] = [];
+    if (!changed.length) throw error;
+    // A command can fail after changing bytes or before touching them.
+    // Complete recovery even if the initiating comparison was cancelled.
+    const failures: unknown[] = [error];
     for (const path of changed) {
       const bytes = originals.get(path);
       try {
-        if (bytes) await access.send('write', { path, bytes });
-        else await access.send('remove', { path });
-      } catch (rollbackError) {
-        if (!missingFile(rollbackError)) rollbackErrors.push(rollbackError);
+        if (bytes) await access.send('write', {path, bytes: [...bytes]});
+        else await access.send('remove', {path});
+      } catch (failure) {
+        if (bytes || !missingFile(failure)) failures.push(failure);
       }
     }
+    let verified = true;
     try {
       await access.sync();
-    } catch (rollbackError) {
-      rollbackErrors.push(rollbackError);
+    } catch (failure) {
+      failures.push(failure);
+      verified = false;
     }
-    if (rollbackErrors.length)
-      throw new AggregateError([error, ...rollbackErrors], 'Cloud save restore failed and rollback was incomplete');
+    for (const path of changed) {
+      try {
+        await verifyFile(access, path, originals.get(path));
+      } catch (failure) {
+        failures.push(failure);
+        verified = false;
+      }
+    }
+    if (!verified) {
+      // Discard this in-memory view so a normal close cannot sync it again.
+      try { await access.retire(); } catch (failure) { failures.push(failure); }
+      throw new CloudSaveRecoveryError(failures);
+    }
     throw error;
   }
   ensureActive(signal);

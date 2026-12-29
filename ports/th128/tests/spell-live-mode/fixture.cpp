@@ -1,5 +1,5 @@
 #include "game/StageWorld.hpp"
-#include "ecl-fixture.hpp"
+#include "../../../../tests/th128/normal/ecl-fixture.hpp"
 #include <iostream>
 using namespace ecl_fixture;
 unsigned checks=0,worlds=0,ticks=0;

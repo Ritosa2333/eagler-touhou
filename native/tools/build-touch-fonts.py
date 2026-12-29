@@ -19,8 +19,11 @@ root=Path(__file__).resolve().parents[2]
 out=args.output or root/'native/assets/fonts'
 out.mkdir(parents=True,exist_ok=True)
 args.temp.mkdir(parents=True,exist_ok=True)
+layout=json.loads((root/'native/assets/touch_layout_catalog.json').read_text(encoding='utf-8-sig'))
+function_labels=''.join(action['label'] for action in layout['functionKeys'].values())
 for lang,message,arb in [('sc','zh-CN','zh'),('jp','ja','ja')]:
     texts='Touch ESC R BOMB Fire Focus Cheats & settings Reset (hold) (toggle) 0123456789%?'
+    texts+=function_labels
     web=json.loads((root/f'launcher/messages/{message}.json').read_text(encoding='utf-8-sig'))
     texts+=''.join(value for key,value in web.items() if key.startswith(('touch_','player_','settings_')))
     # Native-only panel labels share the overlay fonts, outside the Web catalog.

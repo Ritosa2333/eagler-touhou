@@ -1,4 +1,4 @@
-#include "../../ports/th128/tests/ecl-fixture.hpp"
+#include "normal/ecl-fixture.hpp"
 
 #include <iostream>
 #include <string_view>

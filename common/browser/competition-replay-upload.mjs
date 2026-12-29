@@ -42,8 +42,13 @@ export async function uploadReplay(grant, bytes) {
   }
 }
 
-// The Host keeps upload bytes alive after the game iframe exits. Match identity
-// includes the game so a late grant can never consume another title's recording.
+// The Host outlives a game frame and a room. The launcher binds the same
+// owner and duel to both halves before either the recording or grant arrives.
+// Older standalone callers have only one owner for the queue's lifetime.
+export function replayMatchKey(session, start, replayScope = '') {
+  return JSON.stringify([replayScope, session, start]);
+}
+
 export function createReplayUploads(game, {now = Date.now, upload = uploadReplay} = {}) {
   // Keep at most two unmatched recordings or grants. Once paired, repeated
   // requests can share a receipt without retaining the recording bytes.
@@ -79,11 +84,11 @@ export function createReplayUploads(game, {now = Date.now, upload = uploadReplay
     value.resolve(receipt);
   }
   return {
-    capture(session, start, bytes) {
+    capture(session, start, bytes, replayScope) {
       if (closed || typeof session !== 'string' || !session.length || session.length > 160 ||
           !Number.isSafeInteger(start) || start < 0 || !ArrayBuffer.isView(bytes) ||
           bytes.BYTES_PER_ELEMENT !== 1 || !bytes.length || bytes.length > COMPETITIONS[game].replayLimit) return;
-      const key = session + ':' + start;
+      const key = replayMatchKey(session, start, replayScope);
       if (uploaded(key)) return;
       const value = entry(key);
       if (value.bytes) return;
@@ -94,7 +99,7 @@ export function createReplayUploads(game, {now = Date.now, upload = uploadReplay
       if (closed || grant?.game !== game || !validReplayGrant(grant) || typeof grant.session !== 'string' ||
           !grant.session.length || grant.session.length > 160 ||
           !Number.isSafeInteger(grant.start) || grant.start < 0) return Promise.resolve();
-      const key = grant.session + ':' + grant.start;
+      const key = replayMatchKey(grant.session, grant.start, grant.replayScope);
       const prior = uploaded(key);
       if (prior) return prior;
       const value = entry(key);

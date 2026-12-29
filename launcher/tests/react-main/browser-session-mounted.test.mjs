@@ -1225,25 +1225,29 @@ function enableCloudSessions({member = true, registration, onList, pending = []}
 }
 
 const NativeFormData = globalThis.FormData;
+const comparisonFiles = [['score.dat',[4,5,6]], [PRODUCT_GAMES.th06.storage.configFiles[0],[0,255,7]]];
 async function withSaveComparison(entry, exercise, onPreview) {
   enableCloudSessions();
   const requests = [];
-  const product = {id:'th06', game:'th06', multiplayer:false, files:['score.dat'], requiredFiles:['score.dat'], revision:1};
+  const product = {id:'th06', game:'th06', multiplayer:false, files:comparisonFiles.map(([name])=>name), requiredFiles:['score.dat'], revision:1};
+  const score = Uint8Array.of(7,8,9);
   const cloud = {product:'th06', revision:1, uploadedAt:'2026-11-05T00:00:00.000Z',
-    files:[{name:'score.dat', bytes:3, sha256:'c'.repeat(64)}],
+    files:[{name:'score.dat', bytes:score.length, sha256:createHash('sha256').update(score).digest('hex')}],
     statistics:{game:'th06', parserVersion:1, format:'test', complete:true, playtimeSeconds:null,
       applicationTimeSeconds:null, playCount:12, clearCount:null, loadouts:[], progress:[], warnings:[]}};
   api.setAccountRequest(async (path, {signal}, body) => {
     if (path === 'v1/me/cloud-saves') return {products:[product], saves:[cloud], limits:{fileBytes:4194304,totalBytes:8388608,files:6}};
     if (body instanceof FormData) {
-      const file = body.get('files');
+      const files=await Promise.all(body.getAll('files').map(async file =>
+        [file.name,Array.from(new Uint8Array(await file.arrayBuffer()))]));
       requests.push({path, user:api.testAccountSession.getSnapshot().user?.username, revision:body.get('baseRevision'),
-        name:file.name, bytes:Array.from(new Uint8Array(await file.arrayBuffer()))});
+        fields:[...body.keys()], files});
     }
     if (path.endsWith('/preview')) {
       await onPreview?.(signal);
       return {...cloud, statistics:{...cloud.statistics,playCount:731}};
     }
+    if (path === 'v1/me/cloud-saves/th06/1/download') return new NativeBlob([zipSync({'score.dat':score})]);
     if (path === 'v1/me/cloud-saves/th06') return {...cloud,revision:2};
     throw Error('Unexpected request '+path);
   });
@@ -1262,7 +1266,8 @@ async function withSaveComparison(entry, exercise, onPreview) {
       });
       await new Promise((resolve, reject) => {
         const tx = database.transaction('FILE_DATA','readwrite');
-        tx.objectStore('FILE_DATA').put({mode:0o100666,timestamp:1,contents:new Uint8Array([4,5,6])}, '/savesth06/score.dat');
+        for (const [name,bytes] of [...comparisonFiles, ['unlisted.dat',[99]]])
+          tx.objectStore('FILE_DATA').put({mode:0o100666,timestamp:1,contents:new Uint8Array(bytes)}, '/savesth06/'+name);
         tx.oncomplete = resolve;
         tx.onabort = () => reject(tx.error);
       });
@@ -1288,17 +1293,68 @@ async function withSaveComparison(entry, exercise, onPreview) {
 for (const entry of ['management','launch']) test(`actual BrowserLauncher: cloud save preview requires a separate choice in ${entry}`, () =>
   withSaveComparison(entry, async requests => {
     const local = node('.decision-version');
-    assert.match(local.textContent,/score\.dat/);
+    assert.deepEqual([...local.querySelectorAll('details li span')].map(el=>el.textContent),comparisonFiles.map(([name])=>name));
     assert.deepEqual(requests, [], 'viewing the comparison keeps the file on this device');
     assert.match(node('.decision-comparison button').textContent,/alice/);
     await click('.decision-comparison button');
     await until(() => local.textContent.includes('731'), 'the preview belongs to the local card');
-    assert.deepEqual(requests,[{path:'v1/me/cloud-saves/th06/preview',user:'alice',revision:null,name:'score.dat',bytes:[4,5,6]}]);
+    assert.deepEqual(requests,[{path:'v1/me/cloud-saves/th06/preview',user:'alice',revision:null,fields:['files','files'],files:comparisonFiles}]);
     if (entry === 'launch') {
       await click('#decisionCancel');
       await until(() => api.getTestSession().getRuntime().getSnapshot().launched, 'the local-only game starts');
       assert.equal(requests.length, 1);
     }
+  }));
+
+for (const intact of [true,false]) test(`actual BrowserLauncher: cloud restore double failure with original ${intact?'intact':'changed'}`, () =>
+  withSaveComparison('launch', async requests => {
+    const f=mounted, session=api.getTestSession();
+    f.storedFiles=new Map(comparisonFiles);
+    f.writeMode='fail';
+    const respond=f.native.respond;
+    let writes=0;
+    f.native.respond=(message,response)=>{
+      if (message.command==='write' && ++writes===1 && !intact)
+        f.storedFiles.set(message.path,[99]); // A write may fail after modifying a file.
+      respond(message,response);
+    };
+    const startAt=f.outbound.length;
+    await click('#decisionConfirm');
+    const expected=intact?'cloudSave.restoreFailed':'cloudSave.restoreUnverified';
+    await until(()=>session.cloudSync.getSnapshot()?.error===expected,'the actual restore reports its recovery state');
+    await until(()=>intact?session.getRuntime().getSnapshot().launched:!playerOpen(),'the launch follows the recovery result');
+    const commands=f.outbound.slice(startAt);
+    assert.deepEqual(commands.filter(m=>m.command==='write').map(m=>[m.path,m.bytes]),
+      [['score.dat',[7,8,9]],['score.dat',[4,5,6]]]);
+    assert.equal(writes,2);
+    const synced=commands.findIndex(m=>m.command==='sync');
+    assert.ok(synced>=0);
+    assert.equal(commands[synced+1]?.command,'read');
+    assert.equal(commands[synced+1]?.path,'score.dat');
+    assert.equal(commands.some(m=>m.command==='launch'),intact);
+    assert.deepEqual(requests,[]);
+    if (!intact) {
+      assert.equal(commands.filter(m=>m.command==='sync').length,1,'closing must not sync unverified bytes again');
+      assert.equal(node('#toastText').textContent,api.translate(session.getSnapshot().locale,expected));
+    }
+  }));
+
+test('actual BrowserLauncher: a lost file session cannot report a verified cloud rollback', () =>
+  withSaveComparison('launch', async requests => {
+    const f=mounted, session=api.getTestSession();
+    f.storedFiles=new Map(comparisonFiles);
+    f.writeMode='hold';
+    await click('#decisionConfirm');
+    await until(()=>f.pendingWrite.length===1,'cloud replacement reaches the file session');
+    await React.act(async()=>f.native.emit('exit',{status:'success'}));
+    await until(()=>session.cloudSync.getSnapshot()?.error==='cloudSave.restoreUnverified','lost writer is marked for review');
+    await until(()=>!playerOpen(),'lost file session cannot launch a game');
+    const count=f.outbound.length;
+    await React.act(async()=>f.native.respond(f.pendingWrite[0]));
+    await tick();
+    assert.deepEqual(f.outbound.slice(count).filter(m=>['write','sync','launch'].includes(m.command)),[]);
+    assert.equal(session.cloudSync.getSnapshot()?.error,'cloudSave.restoreUnverified');
+    assert.deepEqual(requests,[]);
   }));
 
 test('actual BrowserLauncher: cloud save preview never authorizes the separate manual overwrite', () =>
@@ -1316,9 +1372,9 @@ test('actual BrowserLauncher: cloud save preview never authorizes the separate m
     assert.doesNotMatch(node('#decisionDialog .decision-version').textContent,/731/);
     await click('#decisionSecondary');
     await until(() => requests.length === 2, 'the explicit overwrite sends a revision');
-    assert.deepEqual(requests.map(({path,revision,bytes}) => [path,revision,bytes]),[
-      ['v1/me/cloud-saves/th06/preview',null,[4,5,6]],
-      ['v1/me/cloud-saves/th06','1',[4,5,6]],
+    assert.deepEqual(requests.map(({path,revision,fields,files}) => [path,revision,fields,files]),[
+      ['v1/me/cloud-saves/th06/preview',null,['files','files'],comparisonFiles],
+      ['v1/me/cloud-saves/th06','1',['baseRevision','files','files'],comparisonFiles],
     ]);
   }));
 

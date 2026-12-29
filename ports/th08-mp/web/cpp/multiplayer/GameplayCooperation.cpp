@@ -36,13 +36,16 @@ void GameplayScene::update_cooperation(){
     }
     const auto allocate=[](void* raw,std::uint8_t giver,std::uint8_t target) noexcept {
         auto& scene=*static_cast<GameplayScene*>(raw);
-        return scene.items.spawn_for_player(scene.pilot(giver).status().motion.movement.position,5,1,target);
+        return scene.items.spawn_life_gift(scene.pilot(giver).status().motion.movement.position,target,
+            scene.session.netplay.Playback()&&scene.session.replay_legacy_life_items);
     };
     const auto allocate_power=[](void* raw,std::uint8_t giver,std::uint8_t target) noexcept {
         auto& scene=*static_cast<GameplayScene*>(raw);
         return scene.items.spawn_power_gift(scene.pilot(giver).status().motion.movement.position,target);
     };
-    const auto result=multiplayer::advance(cooperation,input,allocate,allocate_power,this);
+    const bool legacy=session.netplay.Playback()&&session.replay_legacy_life_items;
+    const auto result=multiplayer::advance(cooperation,input,allocate,allocate_power,this,legacy);
+    result.apply_lives(session.pilot_values);
     for(u32 i=0;i<result.count;++i){
         const auto& event=result.events[i];
         if(event.kind==multiplayer::CooperativeEventKind::Retry){
@@ -60,9 +63,15 @@ void GameplayScene::update_cooperation(){
             pilot_services(giver).sync_values();
             continue;
         }
-        if(!session.pilot_values[giver].add_lives(-1)){failed=true;return;}
         auto& donor=pilot(giver).status();donor.context.hud_flags=(donor.context.hud_flags&~3u)|2;
         pilot_services(giver).sync_values();
+        if(event.kind==multiplayer::CooperativeEventKind::LifeItem&&!legacy){
+            const u32 target=u32(event.target);
+            auto& flags=pilot(target).status().context.hud_flags;
+            flags=(flags&~3u)|2u;
+            pilot_services(target).sync_values();
+            items.announce_extend();
+        }
         if(event.kind==multiplayer::CooperativeEventKind::Revive){
             const u32 target=u32(event.target);
             auto& recipient=pilot(target);

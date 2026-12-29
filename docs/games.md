@@ -180,6 +180,20 @@ node tools/ports/required-tests.mjs tests/th19
 
 锦上京的[内容准备器](../launcher/scripts/prepare-th20-content.mjs)把 `th20.dat` 和 `thbgm.dat` 转为 `th20.data` 与 `bgm-ogg/` 中的 19 首音乐。开发时把 `EAGLER_TH20_CONTENT_DIR` 指向同时含两者的目录。
 
+[原生宿主](../ports/th20/portable/native/Main.cpp)在构建时读取同一份网页端源文件清单，保留核心需要的 32 位布局。Emscripten 生成中间模块，WABT 的 wasm2c 将其转为 C 源码，再由目标工具链与 SDL3、GLES 和 FreeType 一起编译。安装目录仅需本机程序、依赖和字体。原作数据由玩家另外指定。
+
+在已启用 Emscripten 的环境中，从仓库根运行下列命令。`WABT_ROOT` 指向含 `bin/wasm2c`、`include/wasm-rt.h` 和 `share/wabt/wasm2c` 的安装目录，`SIMDE_INCLUDE_DIR` 指向含 `simde/wasm/simd128.h` 的头文件目录。已验证的工具版本为 WABT 1.0.42 和 SIMDe 0.8.2。找不到编译器时可显式设置 `TH20_EMCC` 与 `TH20_EMXX`。
+
+```sh
+cmake -S ports/th20 -B "$BUILD" -G Ninja -DCMAKE_BUILD_TYPE=Release -DWABT_ROOT="$WABT_ROOT" -DSIMDE_INCLUDE_DIR="$SIMDE_INCLUDE_DIR"
+cmake --build "$BUILD" --target th20
+cmake --install "$BUILD" --component NativeRuntime --prefix "$INSTALL"
+node tests/th20/native-archive.mjs "$INSTALL/bin/th20" "$DATA"
+"$INSTALL/bin/th20" --content "$INSTALL/bin" --archive "$DATA" --save "$SAVE" --no-music
+```
+
+`DATA` 指向本作的 DAT 或原样保留的 DATA。独立启动也可以把文件命名为 `th20.dat` 或 `th20.data` 放在程序旁，存档使用 SDL 的用户目录。需要音乐时把 `--no-music` 换成 `--music-dir` 和已有的 OGG 目录。归档检查可追加另一作的 DAT，确认错档与损坏档都不会改写旧配置、成绩和备份。
+
 [录像适配器](../ports/th20/tools/replay-verifier/adapter.mjs)把原版和移植版采集的帧转换为公共比较器使用的记录。先核对两端录像、资源和内部分辨率，再查状态差异。两次采集都超时时，即使已比较的帧完全相同，也只能说明这一段相符。
 
 ## thsss

@@ -48,8 +48,9 @@ def stage(destination, candidate):
     for name in ('tests/runtime/callback', 'tests/th07'):
         shutil.copytree(ROOT / name, destination / name,
                         ignore=shutil.ignore_patterns('__pycache__'))
-    rules = Path('tests/runtime/cooperative-rules.py')
-    shutil.copyfile(ROOT / rules, destination / rules)
+    for name in ('cooperative-rules.py', 'cooperative-life-cases.hpp'):
+        rules = Path('tests/runtime') / name
+        shutil.copyfile(ROOT / rules, destination / rules)
     (destination / 'common').symlink_to(ROOT / 'common', target_is_directory=True)
     sdl = PORT / 'vendored/SDL/include'
     if sdl.is_dir():

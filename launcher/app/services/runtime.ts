@@ -93,6 +93,14 @@ export interface RuntimeFrame {
 export interface ManagedDataRequest { game: string; generation: string; epoch: number; preferBlob?: boolean; packageVersion?: string; th075Resources?: 1 }
 type ManagedDataReceipt = Awaited<ReturnType<typeof readManagedRuntimeData>> & {managedPackage?: Th128ManagedPackage; th075Resources?: Awaited<ReturnType<typeof openTh075ManagedResources>>};
 interface ManagedMusicRequest extends ManagedDataRequest {path: string; signal?: AbortSignal}
+interface CapturedReplay {
+  game: string;
+  session: string;
+  start: number;
+  epoch: number;
+  bytes: Uint8Array;
+  replayScope?: string;
+}
 export interface RuntimeHost {
   location: { href: string; origin: string };
   addEventListener(type: 'message', listener: (event: MessageEvent) => void): void;
@@ -100,7 +108,7 @@ export interface RuntimeHost {
   __eaglerPrepareManagedRuntimeDataV1?: (request: ManagedDataRequest) => Promise<ManagedDataReceipt>;
   __eaglerReadRuntimeMusicV1?: (request: ManagedMusicRequest) => Promise<ArrayBuffer>;
   __eaglerUploadTh09ReplayV1?: typeof uploadTh09Replay;
-  __eaglerCaptureReplayV1?: (input:{game:string;session:string;start:number;epoch:number;bytes:Uint8Array})=>void;
+  __eaglerCaptureReplayV1?: (input: CapturedReplay)=>void;
 }
 export interface RuntimeLauncherControls {
   readonly restartButtonEnabled: boolean;
@@ -300,14 +308,30 @@ export function createRuntimeService(options: RuntimeServiceOptions) {
   const host = options.hostWindow ?? window as unknown as RuntimeHost;
   const replayUploads=new Map<string,ReturnType<typeof createReplayUploads>>();
   const replayQueue=(game:string)=>{let queue=replayUploads.get(game);if(!queue){queue=createReplayUploads(game);replayUploads.set(game,queue);}return queue;};
-  function captureReplay(input:{game:string;session:string;start:number;epoch:number;bytes:Uint8Array}){
+  // Old installed games only echo the public session. It is sufficient
+  // until a second scope uses that same session in this prepared frame.
+  const legacyReplayOwners = new WeakMap<RuntimeSessionToken, Map<string, string | null>>();
+  function bindReplayOwner(token: RuntimeSessionToken, url: string | undefined) {
+    const owner = multiplayerGameplayPlayer(url);
+    if (!owner) return;
+    const scopes = legacyReplayOwners.get(token) ?? new Map<string, string | null>();
+    const scope = owner.replayScope ?? '';
+    if (!scopes.has(owner.session)) scopes.set(owner.session, scope);
+    else if (scopes.get(owner.session) !== scope) scopes.set(owner.session, null);
+    legacyReplayOwners.set(token, scopes);
+  }
+  function captureReplay(input: CapturedReplay){
     // A prepared frame keeps its epoch across consecutive games and seat changes.
     const controls = getLauncherControlContext();
     if (!snapshot.launched || snapshot.spectator || controls?.runtimeVariant !== 'multiplayer' ||
         input?.epoch !== controls.epoch || input.game !== controls.game || !isCompetition(input.game)) return;
     const owner = multiplayerGameplayPlayer(controls.options.netplayUrl);
     if (!owner || input.session !== owner.session || owner.player !== controls.options.netplayPlayer) return;
-    replayQueue(input.game).capture(input.session, input.start, input.bytes);
+    const token = sessions.current();
+    if (!token) return;
+    const scope = input.replayScope ?? legacyReplayOwners.get(token)?.get(input.session);
+    if (scope !== (owner.replayScope ?? '')) return;
+    replayQueue(input.game).capture(input.session, input.start, input.bytes, owner.replayScope);
   }
   function requestReplayUpload(grant:unknown):Promise<string|undefined>{
     if(!grant||typeof grant!=='object'||!('game'in grant)||!isCompetition(grant.game))return Promise.resolve(undefined);
@@ -1306,6 +1330,7 @@ export function createRuntimeService(options: RuntimeServiceOptions) {
     if (snapshot.roomReturnSupported) roomLaunchSerial++;
     const serial = roomLaunchSerial;
     const roomOptions = plan.configure.options;
+    if (networked && isCompetition(plan.game)) bindReplayOwner(token, roomOptions?.netplayUrl);
     roomReturnContext = snapshot.roomReturnSupported && networked && roomOptions?.netplayUrl
       ? Object.freeze({epoch: token.id, launchSerial: serial, netplayUrl: roomOptions.netplayUrl,
         player: Number(roomOptions.netplayPlayer), spectator: roomOptions.netplaySpectator === true}) : null;

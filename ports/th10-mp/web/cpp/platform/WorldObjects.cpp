@@ -116,7 +116,11 @@ i32 World::update_items(){for(u32 i=0;i<150;++i){const auto& v=actors.items->reg
         // A death drop routed to a pilot who is still respawning waits in place.
         if(seat>=0&&!candidates[seat].eligible){++actors.items->active_count;return;}
         if((item.state==3||item.state==4)&&(seat<0||(previous_claim>=0&&owner.homing<0))){item.state=1;item.velocity={};}
-        Items env(*this,seat);const auto result=item.update(env);
+        Items env(*this,seat);
+        // Only a targeted type-7 animation was already awarded. Native 1-ups
+        // and directed Power still collect their normal rewards on arrival.
+        env.life_already_awarded=owner.recipient>=0&&item.kind==7;
+        const auto result=item.update(env);
         if(!item.state){
             owner={};
             // Earlier slots may fill a pilot during this same item pass.
@@ -182,6 +186,13 @@ i32 World::convert_power(){
 #endif
 }
 #ifdef TH_ENABLE_MULTIPLAYER_GAMEPLAY
+void World::award_life_transfer(u32 recipient,i32 expected){
+    if(recipient>=player_count||pilots[recipient].game.lives+1!=expected){fail();return;}
+    Items env(*this,i32(recipient));
+    auto& economy=pilots[recipient].game;
+    economy.add_lives(1,env);
+    economy.add_rank(256);
+}
 bool World::spawn_life_transfer(u32 donor,u32 recipient){
     if(donor>=player_count||recipient>=player_count||donor==recipient||!actors.items||!pilots[donor].player||!pilots[recipient].player)return false;
     u32 index=0;while(index<150&&actors.items->regular[index].state)++index;

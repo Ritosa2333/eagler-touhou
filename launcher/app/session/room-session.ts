@@ -41,6 +41,7 @@ export function createRoomSession(options: RoomSessionOptions) {
   const roomAudio = createRoomActionAudio(window as Window & typeof globalThis);
   let accountIdentity:string|null|undefined;
   let accountInvalidated = false;
+  let competitionAccountRevision = 0;
   const quickChat = createMultiplayerQuickChatModel({
     send: (message) => {
       service.sendControl(message);
@@ -85,6 +86,7 @@ export function createRoomSession(options: RoomSessionOptions) {
   const probes = createRoomNetwork({ send: (message) => service.sendControl(message), changed });
   const service = createMultiplayerRoom({
     ...options,
+    competitionAccountRevision: () => accountInvalidated ? null : competitionAccountRevision,
     preferences: createMultiplayerPreferenceStore({ storage: options.storage }),
     network: probes,
     quickChat: { receive: (message) => {
@@ -169,6 +171,7 @@ export function createRoomSession(options: RoomSessionOptions) {
     }
     const identity = account.status === 'member' ? account.user.username : null;
     const refresh = accountIdentity !== undefined && (accountInvalidated || identity !== accountIdentity);
+    if (accountIdentity !== undefined && identity !== accountIdentity) competitionAccountRevision++;
     accountIdentity = identity;
     accountInvalidated = false;
     if (refresh) {

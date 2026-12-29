@@ -659,7 +659,7 @@ EMSCRIPTEN_KEEPALIVE const char* th15_mp_error(){using namespace th15::sdl;retur
 EMSCRIPTEN_KEEPALIVE const char* th15_mp_spectator_state(){return th15::sdl::network.SpectatorState();}
 EMSCRIPTEN_KEEPALIVE int th15_mp_spectator_result(const unsigned char* bytes,unsigned size){
  using namespace th15::sdl;th15::multiplayer::ReplayArchive candidate;
- if(!app||mp_local_results||!candidate.Load(bytes,size)||!network.EnterSpectatorResults())return 0;
+ if(!app||mp_local_results||!candidate.Load(bytes,size)||!candidate.CompatibleBuild(network.Setup().build)||!network.EnterSpectatorResults())return 0;
  const bool completed=candidate.Completed();mp_replay=std::move(candidate);mp_recording=mp_local_results=true;mp_playback=false;mp_menu={};mp_replay_path.clear();clear_inputs(false);
  app->mp_options.spectator=false;app->completed_recording=completed;
  if(app->pending_destination==15){app->pending_destination=16;app->pending_load=1;}
@@ -686,7 +686,7 @@ EMSCRIPTEN_KEEPALIVE int th15_mp_start(){using namespace th15::sdl;if(running||!
 EMSCRIPTEN_KEEPALIVE int th15_mp_replay_validate(const unsigned char* bytes,unsigned size){return th15::multiplayer::ReplayArchive::Validate(bytes,size);}
 EMSCRIPTEN_KEEPALIVE int th15_mp_replay_load(const unsigned char* bytes,unsigned size,const unsigned* build){using namespace th15::sdl;th15::multiplayer::ReplayArchive parsed;if(running||!app||!build||!parsed.Load(bytes,size))return 0;
  const std::array<unsigned,4> current_build{build[0],build[1],build[2],build[3]};
- if(!parsed.CompatibleBuild(current_build)){last_error="Multiplayer replay build mismatch";return 0;}
+ if(!parsed.CompatibleBuild(current_build)){last_error="TH15 multiplayer Replay requires its recorded Runtime build";return 0;}
  if(!network.BeginPlayback(parsed.Setup()))return 0;mp_replay=std::move(parsed);mp_playback=true;mp_recording=mp_local_results=false;mp_menu={};last_error.clear();return 1;}
 EMSCRIPTEN_KEEPALIVE int th15_mp_replay_save(){using namespace th15::sdl;if(!mp_recording||!mp_replay.FrameCount())return 1;std::vector<th15::u8> bytes;th15::u32 score=0;
  if(app&&app->scene()){const auto& battle=app->scene()->battle;const auto seat=network.Setup().local_player;score=th15::u32(battle.mp_enabled&&seat<battle.mp_options.seat_count?battle.pilots[seat]->score.score:battle.score.score);}

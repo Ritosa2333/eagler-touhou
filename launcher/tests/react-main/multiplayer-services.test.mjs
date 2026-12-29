@@ -1,7 +1,7 @@
 import { readUiHistoryText } from '../support/ui-history.mjs';
 import { authoredSourcesPlugin } from './authored-sources.mjs';
 /** Room and directory behavior with synthetic ports and local Relay protocol cases. */
-import { test, beforeAll as before, afterAll as after, describe } from 'vitest';
+import { test, vi, beforeAll as before, afterAll as after, describe } from 'vitest';
 import assert from 'node:assert/strict';
 import { execFileSync, spawn } from 'node:child_process';
 import { WebSocket } from 'ws';
@@ -10,6 +10,7 @@ import { mkdir, mkdtemp, rm } from 'node:fs/promises';
 import { resolve } from 'node:path';
 import { fileURLToPath, pathToFileURL } from 'node:url';
 import { build } from 'esbuild';
+import {managedPlan, runtimeFixture} from './runtime-service-fixture.mjs';
 import {createReplayUploads} from '../../../common/browser/competition-replay-upload.mjs';
 import {PRODUCT_GAMES, multiplayerConfigForProduct, multiplayerInputTimingPolicy} from '../../../common/contracts/product-catalog.mjs';
 const spectatorProducts = Object.entries(PRODUCT_GAMES).filter(([, product]) => product.multiplayer?.spectator).map(([game]) => game + 'mp');
@@ -27,6 +28,8 @@ before(async () => {
       contents: `
     export {createLobbyDirectory,directoryRoomCanEnter} from './app/services/lobby-directory.ts';
     export {createMultiplayerRoom} from './app/services/multiplayer-room.ts';
+    export {createRuntimeService} from './app/services/runtime.ts';
+    export {readManagedRuntimeData} from './src/launcher/runtime-preparation.mts';
     export {AccountRequestError} from './app/services/account-client.ts';
     export {createRoomPreparation} from './app/services/room-preparation.ts';
     export {createPackageAcquisition} from './app/services/package-acquisition.ts';
@@ -644,6 +647,91 @@ async function joinedRoom(extra = {}) {
   return fixture;
 }
 
+for (const game of ['th03','th09']) test(`${game} scopes both upload halves to the launched duel when a room number is reused`, async () => {
+  const frame = runtimeFixture(owner);
+  await frame.prepare({...managedPlan(game),runtimeVariant:'multiplayer'}, {roomReturn:true});
+  const epoch = frame.service.getSnapshot().epoch, product = game + 'mp';
+  let account = 0;
+  const {service, identity, sockets} = roomFixture({
+    runtime: () => frame.service, isLaunched: () => frame.service.getSnapshot().launched,
+    competitionAccountRevision: () => account,
+    relayUrl: () => 'wss://relay.invalid/socket?replayScope=unrelated',
+  });
+  const uploads = [];
+  vi.stubGlobal('fetch', (path,{headers,body}) => new Promise(resolve => {
+    uploads.push({path, authorization:headers.Authorization, bytes:[...body],
+      finish: receipt => resolve({ok:true,json:async () => ({receipt})})});
+  }));
+  const receipts = () => sockets.flatMap(s => s.sent.filter(m => m.type === 'competition-replay-saved').map(m => m.receipt));
+  const id = identity.lobbyClientId(product);
+  const grant = n => ({type:'competition-replay-upload',game,session:product+'-1234/1',serial:1,start:18,
+    duelId:'00000000-0000-4000-8000-00000000000'+n, token:'grant-'+n, expiresAt:Date.now()+10000});
+  const roster = n => ({type:'state',room:roomState(id,{phase:'running',startSerial:1,competitionDuelId:grant(n).duelId})});
+  async function enter(n) {
+    service.enterRoom(product,'1234',false);
+    const socket=sockets.at(-1);
+    socket.open();socket.message(roster(n));
+    const options=service.runtimeOptions();
+    const configuring=frame.service.configurePreparedRoom(epoch,options);
+    await flush();frame.ack('configure');await configuring;
+    const launch=frame.service.launch();
+    await flush();const {launchSerial}=frame.ack('launch');await launch;
+    const scope=new URL(options.netplayUrl).searchParams.get('replayScope');
+    assert.ok(scope && scope!=='unrelated');
+    return {socket,scope,launchSerial};
+  }
+  function record(value,replayScope) {
+    frame.host.__eaglerCaptureReplayV1({game,epoch,session:grant(1).session,start:18,bytes:Uint8Array.of(value),replayScope});
+  }
+  try {
+    const old=await enter(1);
+    record(11); // An older package can still record its unambiguous first run.
+    old.socket.message(grant(1));old.socket.message(grant(1));
+    assert.equal(uploads.length,1);
+    frame.event('room-menu',{launchSerial:old.launchSerial});await flush();frame.ack('configure');await flush();
+    service.leave();
+    const next=await enter(2);
+    assert.notEqual(next.scope,old.scope);
+    next.socket.message(grant(1));
+    next.socket.message({...grant(2),duelId:undefined});
+    next.socket.message(grant(2));
+    record(98,old.scope);record(99);
+    assert.equal(uploads.length,1,'neither a delayed nor an ambiguous old callback can use the new grant');
+    record(22,next.scope);record(22,next.scope);next.socket.message(grant(2));
+    assert.deepEqual(uploads.map(u=>[u.path,u.authorization,u.bytes]),[1,2].map(n=>['/api/v1/'+game+'/replays','Bearer grant-'+n,[11*n]]));
+    uploads[0].finish('old');await flush();
+    assert.deepEqual(receipts(),[]);
+    next.socket.close(1006);
+    uploads[1].finish('new');await flush();
+    assert.deepEqual(receipts(),[]);
+    service.reconnect();
+    const resumed=sockets.at(-1);
+    resumed.open();resumed.message(roster(2));resumed.message(grant(2));resumed.message(grant(2));
+    await flush();
+    assert.deepEqual(receipts(),['new']);
+    const later={...grant(2),start:48,token:'later'};
+    frame.host.__eaglerCaptureReplayV1({game,epoch,session:later.session,start:48,bytes:Uint8Array.of(33),replayScope:next.scope});
+    resumed.message(later);
+    assert.equal(uploads.length,3);
+    const result = {game,start:48,frames:125,winner:0,characters:[0,1]};
+    service.acceptMatch(result);service.acceptMatch(result);
+    assert.equal(resumed.sent.filter(m=>m.type==='competition-match').length,1);
+    account++;
+    service.refreshAccount();
+    const replacement=sockets.at(-1);
+    replacement.open();replacement.message(roster(2));replacement.message(later);
+    service.acceptMatch({...result,start:170});
+    assert.equal(replacement.sent.some(m=>m.type==='competition-match'),false);
+    uploads[2].finish('other-account');await flush();
+    assert.deepEqual(receipts(),['new']);
+    assert.equal(uploads.length,3);
+  } finally {
+    vi.unstubAllGlobals();
+    service.dispose();
+    await frame.service.close({discardUnsaved:true});frame.service.dispose();
+  }
+});
+
 for (const transition of ['same run', 'reconnect', 'next run', 'late grant', 'leave and rejoin'])
   test(`late replay receipt after ${transition} stays with the accepted room and run`, async () => {
     const uploads = [];
@@ -660,7 +748,8 @@ for (const transition of ['same run', 'reconnect', 'next run', 'late grant', 'le
       const first = sockets[0];
       first.open();
       first.message(roster(transition === 'late grant' ? 3 : 2));
-      queue.capture(grant.session, grant.start, Uint8Array.of(4, 8));
+      const scope = new URL(service.runtimeOptions().netplayUrl).searchParams.get('replayScope');
+      queue.capture(grant.session, grant.start, Uint8Array.of(4, 8), scope);
       first.message({...grant, serial: 1});
       assert.equal(uploads.length, 0, 'a grant must identify the same run in its serial and session');
       first.message(grant);
@@ -3036,7 +3125,8 @@ test('repeated replay grants publish a single saved notice per match even across
     const first=sockets[0];
     const state={type:'state',room:roomState(id,{startSerial:2})};
     first.open();first.message(state);
-    queue.capture(grant.session,grant.start,Uint8Array.of(1,2,3));
+    const scope = new URL(service.runtimeOptions().netplayUrl).searchParams.get('replayScope');
+    queue.capture(grant.session,grant.start,Uint8Array.of(1,2,3),scope);
     first.message(grant);first.message(grant);
     await flush();
     first.close(1006);service.reconnect();
@@ -3050,7 +3140,8 @@ test('repeated replay grants publish a single saved notice per match even across
 test('only a matching seated player reports a final result once, scoped to the gameplay run', async () => {
   let serial=1,role='player=0';
   const runtime={getLauncherControlContext:()=>({game:'th09',runtimeVariant:'multiplayer',
-    options:{netplayUrl:'ws://relay.invalid/?room=th09mp-1234&run='+serial+'&'+role}})};
+    options:{netplayUrl:'ws://relay.invalid/?room=th09mp-1234&run='+serial+'&'+role+
+      '&replayScope='+new URL(service.runtimeOptions().netplayUrl).searchParams.get('replayScope')}})};
   const {service,identity,sockets}=roomFixture({runtime:()=>runtime,isLaunched:()=>true});
   const id=identity.lobbyClientId('th09mp');
   const match={game:'th09',start:15,frames:500,winner:0,characters:[1,2]};

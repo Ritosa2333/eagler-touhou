@@ -2,7 +2,7 @@
 
 第一次阅读请从[文档首页](README.md)开始。
 
-本表按用途列出 735 份文档，包括许可和历史记录。运行 `npm run docs:index` 更新。
+本表按用途列出 736 份文档，包括许可和历史记录。运行 `npm run docs:index` 更新。
 
 | 类别 | 路径 | 标题 |
 | --- | --- | --- |
@@ -109,7 +109,7 @@
 </details>
 
 <details>
-<summary>许可证与声明（188）</summary>
+<summary>许可证与声明（189）</summary>
 
 | 类别 | 路径 | 标题 |
 | --- | --- | --- |
@@ -296,6 +296,7 @@
 | 许可证与声明 | [ports/th17/portable/sdl/third_party/miniaudio.LICENSE](../ports/th17/portable/sdl/third_party/miniaudio.LICENSE) | miniaudio |
 | 许可证与声明 | [ports/th19-mp/licenses/miniaudio.LICENSE](../ports/th19-mp/licenses/miniaudio.LICENSE) | miniaudio |
 | 许可证与声明 | [ports/th19/portable/sdl/third_party/miniaudio.LICENSE](../ports/th19/portable/sdl/third_party/miniaudio.LICENSE) | miniaudio |
+| 许可证与声明 | [ports/th20/portable/native/SIMDe.LICENSE](../ports/th20/portable/native/SIMDe.LICENSE) | SIMDe |
 | 许可证与声明 | [ports/th20/portable/sdl/third_party/miniaudio.LICENSE](../ports/th20/portable/sdl/third_party/miniaudio.LICENSE) | miniaudio |
 | 许可证与声明 | [ports/thsss/LICENSE](../ports/thsss/LICENSE) | LICENSE |
 | 许可证与声明 | [services/relay/LICENSE](../services/relay/LICENSE) | LICENSE |

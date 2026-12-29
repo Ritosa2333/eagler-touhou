@@ -14,7 +14,9 @@ export const managedAPI={
    seats:{host:0,guest:1,guest2:2},ready:{host:true,guest:true,guest2:true},present:{host:true,guest:true,guest2:count===3},
    settings:{players:count,...(url.searchParams.get('restartVote')==='1'?{restartVote:true}:{}),rank:options.netplayDifficulty,count:ballCount,lifeCompensation:false,initialSpares:2,initialBombs:2,startStage:'normal',network:'lan',transport:'ws',ice:'all',delay:0,rollback:options.netplayAdonisMode!==1}};
   globalThis.__eaglerPC98RoomEnd=()=>managedAPI.end('本局结束');
-  session=new NetSession(identity,room,{canvas:$('canvas'),api:post,status,buttons:sample,render,failure:message=>{managedAPI.stop();globalThis.__eaglerPC98Emit({event:'error',message});}});
+  const Session=url.searchParams.get('pc98Native')==='1'?
+   (await import('../managed-native-room.mjs')).NativeSession:NetSession;
+  session=new Session(identity,room,{canvas:$('canvas'),api:post,status,buttons:sample,render,failure:message=>{managedAPI.stop();globalThis.__eaglerPC98Emit({event:'error',message});}});
   session.game.setMusicVolume(music==='none'?0:.7);
   const unlock=()=>{void session?.game.unlockAudio().catch(()=>{});};
   globalThis.__eaglerPC98Input.onGesture=unlock;

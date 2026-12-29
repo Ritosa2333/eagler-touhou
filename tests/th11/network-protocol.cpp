@@ -85,6 +85,19 @@ std::vector<unsigned char> run(unsigned count,unsigned delay,bool challenge=fals
    CHECK(d.inputs==*recordings[s].FrameAt(f));CHECK(viewer.MarkSimulated(f,d));}
   CHECK(viewer.Finish());CHECK(!viewer.BeginNextRun(418));
   CHECK(players[s].BeginNextRun(418));CHECK(players[s].Generation()==1);CHECK(players[s].NextFrame()==0);CHECK(!players[s].CanStart());
+  CHECK(replay.CompatibleBuild(replay.Setup().build));
+  auto metadata=replay.Info().config;
+  metadata.description[8]=6;
+  metadata.gameplayAbi=ReplayGameplayAbi(replay.Setup(),6);
+  Netplay::InputReplay legacy;
+  CHECK(legacy.Begin(metadata)&&legacy.Append(0,1,replay.FrameAt(0)->data(),count));
+  std::vector<unsigned char> previous;
+  CHECK(legacy.Encode(&previous));
+  ReplayArchive old;
+  CHECK(old.Load(previous.data(),previous.size())&&old.Name()==replay.Name());
+  CHECK(!old.CompatibleBuild(replay.Setup().build));
+  CHECK(old.Encode(previous,"LEGACY",0,false)&&old.Load(previous.data(),previous.size()));
+  CHECK(!old.CompatibleBuild(old.Setup().build));
   auto corrupt=bytes;corrupt.back()^=1;CHECK(!ReplayArchive::Validate(corrupt.data(),corrupt.size()));
   corrupt=bytes;corrupt[12]=10;checksum(corrupt);CHECK(!ReplayArchive::Validate(corrupt.data(),corrupt.size()));
   corrupt=bytes;corrupt[21]=static_cast<unsigned char>((s+1)%count);checksum(corrupt);CHECK(!ReplayArchive::Validate(corrupt.data(),corrupt.size()));
