@@ -1,7 +1,11 @@
-#ifdef EAGLER_WEB_ROOM_HUD
+#if defined(EAGLER_WEB_ROOM_HUD) || defined(EAGLER_NATIVE_TOUCH)
 #include <eagler/overlay/RoomChat.hpp>
 #endif
 #include "Renderer.hpp"
+#include <eagler/presentation/SdlGameViewport.hpp>
+#ifdef EAGLER_NATIVE_TOUCH
+#include <eagler/input/NativeTouch.hpp>
+#endif
 #if !defined(__EMSCRIPTEN__) && defined(TH_NATIVE_PLATFORM)
 #include <eagler/presentation/SdlLinkedGles.hpp>
 #endif
@@ -68,8 +72,10 @@ bool Renderer::initialize(){
  if(!SDL_Init(SDL_INIT_VIDEO|SDL_INIT_EVENTS)){failure=SDL_GetError();return false;}
  SDL_GL_SetAttribute(SDL_GL_CONTEXT_PROFILE_MASK,SDL_GL_CONTEXT_PROFILE_ES);SDL_GL_SetAttribute(SDL_GL_CONTEXT_MAJOR_VERSION,3);SDL_GL_SetAttribute(SDL_GL_CONTEXT_MINOR_VERSION,0);
  SDL_GL_SetAttribute(SDL_GL_ALPHA_SIZE,0);SDL_GL_SetAttribute(SDL_GL_DEPTH_SIZE,0);SDL_GL_SetAttribute(SDL_GL_STENCIL_SIZE,0);SDL_GL_SetAttribute(SDL_GL_DOUBLEBUFFER,1);
- window=SDL_CreateWindow("Touhou 15",640,480,SDL_WINDOW_OPENGL);if(!window){failure=SDL_GetError();return false;}
+ window=SDL_CreateWindow("Touhou 15",640,480,eagler::presentation::SdlGameWindowFlags);if(!window){failure=SDL_GetError();return false;}
+#ifndef __ANDROID__
  SDL_SetWindowSize(window,640,480);
+#endif
  context=SDL_GL_CreateContext(window);if(!context){failure=SDL_GetError();return false;}
 #ifndef __EMSCRIPTEN__
  if(!eagler::presentation::ConfigureSwapSynchronization()){
@@ -133,10 +139,10 @@ void Renderer::uniform(int i,int n,const float* p){auto& u=program->uniforms[i];
 void Renderer::integer(int i,int n){auto& u=program->uniforms[i];if(u.location<0)return;float f=float(n);if(u.count==1&&u.value[0]==f)return;u.count=1;u.value[0]=f;glUniform1i(u.location,n);}
 u32 Renderer::upload(Stream& s,GLenum target,const void* bytes,u32 count,u32 minimum){
  glBindBuffer(target,s.id);stats.vertexUploadBytes+=count;
-#ifdef __EMSCRIPTEN__
+#if defined(__EMSCRIPTEN__) || defined(__ANDROID__)
  // Replace the backing store for each submitted batch. Updating successive
  // subranges while previous draws still reference the store stalls some mobile
- // WebGL drivers. Draw order, vertex bytes and simulation are unchanged.
+ // GL drivers. Draw order, vertex bytes and simulation are unchanged.
  glBufferData(target,count,bytes,GL_STREAM_DRAW);stats.bufferReplacements++;return 0;
 #else
  u32 offset=(s.used+3)&~3u;
@@ -357,15 +363,39 @@ bool Renderer::commit(){
  if(!pending)return false;
  auto s=resolve(owner,pending);auto& g=surface(pending);pending=0;
  bind_framebuffer(GL_READ_FRAMEBUFFER,g.framebuffer);bind_framebuffer(GL_DRAW_FRAMEBUFFER,0);glDisable(GL_SCISSOR_TEST);
+#ifndef __EMSCRIPTEN__
+  const auto viewport=eagler::presentation::SdlGameViewport(window);
+  const int top=viewport.drawableHeight-viewport.y;
+  const int bottom=top-viewport.height;
+  glColorMask(GL_TRUE,GL_TRUE,GL_TRUE,GL_TRUE);
+  glClearColor(0,0,0,1);
+  glClear(GL_COLOR_BUFFER_BIT);
+  glBlitFramebuffer(0,0,s.width*s.renderScale,s.height*s.renderScale,
+      viewport.x,flip_present_y?bottom:top,viewport.x+viewport.width,flip_present_y?top:bottom,
+      GL_COLOR_BUFFER_BIT,eagler::presentation::NearestScalingEnabled() ? GL_NEAREST : GL_LINEAR);
+#ifdef EAGLER_NATIVE_TOUCH
+#ifdef __ANDROID__
+  display_timing.BeforeSwap(window);
+#endif
+  eagler::touch::Render(window);
+  eagler::overlay::DrawRoomHud(window,viewport.x,viewport.y,viewport.width,viewport.height);
+  drawState=DrawStateCache{};
+  currentProgram=currentLayout=0;
+  boundTexture=readFramebuffer=drawFramebuffer=~0u;
+#endif
+#else
  int width=640,height=480;SDL_GetWindowSizeInPixels(window,&width,&height);
- glBlitFramebuffer(0,0,s.width*s.renderScale,s.height*s.renderScale,0,flip_present_y?0:height,width,flip_present_y?height:0,GL_COLOR_BUFFER_BIT,GL_NEAREST);
-#ifdef __EMSCRIPTEN__
+ { glBlitFramebuffer(0,0,s.width*s.renderScale,s.height*s.renderScale,0,flip_present_y?0:height,width,flip_present_y?height:0,GL_COLOR_BUFFER_BIT,GL_NEAREST); }
 #ifdef EAGLER_WEB_ROOM_HUD
  eagler::overlay::DrawRoomHud(window,0,0,width,height);
 #endif
- SDL_GL_SwapWindow(window);
-#else
- if(!SDL_GL_SwapWindow(window)){
+#endif
+ const bool presented=SDL_GL_SwapWindow(window);
+#if defined(__ANDROID__) && defined(EAGLER_NATIVE_TOUCH)
+ display_timing.AfterSwap(presented);
+#endif
+#ifndef __EMSCRIPTEN__
+ if(!presented){
   failure=SDL_GetError();
   return false;
  }
