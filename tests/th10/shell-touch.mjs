@@ -3,6 +3,7 @@ import {checkKeyboardOwnership, controls, count, direct, events, gate, inputDuri
 import assert from 'node:assert/strict';
 import {readFileSync} from 'node:fs';
 import {resolve} from 'node:path';
+import {createRequire} from 'node:module';
 import {webcrypto} from 'node:crypto';
 import {SourceTextModule,SyntheticModule,createContext} from 'node:vm';
 
@@ -21,7 +22,7 @@ async function until(predicate,label){
 const lanOptions={netplayMode:'lan',netplayUrl:'ws://localhost/netplay?room=TEST&run=run1',
   netplayPlayerCount:2,netplayPlayer:0,netplaySeed:1234,netplayDifficulty:0,
   netplayLoadouts:[{character:0,shot:0},{character:1,shot:1}]};
-async function harness({multiplayer=true,holdInitialization=false,withPractice=false}={}){
+async function harness({multiplayer=true,holdInitialization=false,withPractice=false,temporarySave=false,indexedDB={databases:async()=>[]}}={}){
   const acknowledgments=[],notifications=[],calls=[],errors=[];
   const canvas=events({focus(){},getBoundingClientRect:()=>({left:80,top:0,width:640,height:480})});
   const nodes={canvas,'#screen':canvas,'#error':{textContent:''},'#loading':{textContent:''}};
@@ -30,6 +31,7 @@ async function harness({multiplayer=true,holdInitialization=false,withPractice=f
     body:events({style:{},appendChild:node=>overlays.push(node)}),
     createElement:()=>({style:{},setAttribute(){}}),querySelector:selector=>nodes[selector]??null});
   const location=new URL('http://localhost/runtime/th10.html?runtimeEpoch=23&managedData=1&gameGeneration=g1&runtimeVariant='+(multiplayer?'multiplayer':'normal'));
+  if(temporarySave)location.searchParams.set('temporarySave','1');
   const window=events({}),frame={isConnected:true,contentDocument:document,contentWindow:window};
   window.frameElement=frame;
   const parent={location,document:{querySelector:()=>null},postMessage(message){
@@ -51,6 +53,7 @@ async function harness({multiplayer=true,holdInitialization=false,withPractice=f
   const core={
     memory,graphics_allocate:allocate,graphics_free(){},files_allocate:allocate,files_free(){},
     sdl_canvas(){},sdl_files_variant:()=>1,
+    sdl_room_preview:()=>1,sdl_room_preview_ready:()=>1,sdl_room_return:()=>1,
     sdl_touch:(...args)=>calls.push(['touch',...args]),sdl_touch_cancel:cancel,
     sdl_touch_options:(...args)=>calls.push(['options',...args]),sdl_touch_gestures(){},sdl_touch_mode(){},
     sdl_touch_controls(fire,focus,bomb,escape,x,y){
@@ -71,12 +74,12 @@ async function harness({multiplayer=true,holdInitialization=false,withPractice=f
     ...(withPractice?{practice_enable(){}}:{}),
   };
   const files=new Map([['/msgothic.ttc',new Uint8Array(1)],['/unifont.otf',new Uint8Array(1)]]);
-  const FS={mkdirTree(){},mount(){},symlink(){},unlink:path=>files.delete(path),stat:()=>({mode:1,size:1}),
+  const FS={mkdirTree(){},mount(){calls.push(['mount']);},symlink(){},unlink:path=>files.delete(path),stat:()=>({mode:1,size:1}),
     analyzePath:path=>({exists:files.has(path)}),isFile:()=>true,readdir:()=>[],
     writeFile:(path,bytes)=>files.set(path,bytes),readFile:path=>files.get(path)||new Uint8Array(4),
     rename(from,to){files.set(to,files.get(from));files.delete(from);},
     syncfs(_populate,callback){calls.push(['sync']);const wait=syncBlock?.promise??Promise.resolve();wait.then(()=>callback(null));}};
-  const Module={FS,IDBFS:{},SDL3:{audioContext:{state:'running',async resume(){
+  const Module={FS,IDBFS:{DB_STORE_NAME:'FILE_DATA'},SDL3:{audioContext:{state:'running',async resume(){
     calls.push(['audio-resume']);if(audioBlock)await audioBlock.promise;this.state='running';
   }}}};
   const fetch=async input=>{
@@ -88,7 +91,7 @@ async function harness({multiplayer=true,holdInitialization=false,withPractice=f
   };
   const context=createContext({window,parent,document,location,innerWidth:800,innerHeight:480,
     navigator:{},URL,URLSearchParams,TextEncoder,TextDecoder,Uint8Array,Uint32Array,Int32Array,ArrayBuffer,DataView,
-    performance:{now:()=>3000,mark(){}},indexedDB:{},fetch,
+    performance:{now:()=>3000,mark(){}},indexedDB,fetch,
     crypto:{subtle:{async digest(...args){calls.push(['configure-digest']);if(configureBlock)await configureBlock.promise;return webcrypto.subtle.digest(...args);}}},
     console:{log(){},warn(){},debug(){},error:value=>errors.push(String(value))},
     setInterval:(poll,ms)=>setInterval(poll,ms).unref(),clearInterval,
@@ -106,13 +109,12 @@ async function harness({multiplayer=true,holdInitialization=false,withPractice=f
       configure:options=>calls.push(['practice-configure',!!options.thpracEnabled]),
       clear:()=>calls.push(['practice-clear']),close:()=>calls.push(['practice-close']),tick:()=>calls.push(['practice-tick']),
       key:()=>false,mouse:message=>calls.push(['practice-mouse',message.type])};}},
-    './save-storage.mjs':{initializeSaveStorage:async({beforeMount,sync})=>{beforeMount();await sync(true);return {
-      namespace:'/saves',root:()=>'/saves',relativeSave:path=>path};},migrateLegacySaves:async()=>{}},
     './adonis-calibration.mjs':{createAdonisCalibration:()=>({
       stop:()=>calls.push(['calibration-stop']),start:()=>calls.push(['calibration-start']),pump(){}})},
     './startup-branding.mjs':{installStartupBranding:async()=>{calls.push(['branding']);if(brandingBlock)await brandingBlock.promise;}},
   };
   const sourceModules={
+    './save-storage.mjs':resolve(runtime,'save-storage.mjs'),
     './directory-keyboard.mjs':resolve(runtime,'directory-keyboard.mjs'),
     './eagler-host.mjs':resolve(runtime,'eagler-host.mjs'),
     './practice-loader.mjs':resolve(runtime,'practice-loader.mjs'),
@@ -143,7 +145,7 @@ async function harness({multiplayer=true,holdInitialization=false,withPractice=f
   };
   const ack=request=>acknowledgments.find(message=>message.request===request);
   const request=async fields=>{const id=send(fields);await until(()=>ack(id),'ACK '+fields.command);assert.equal(ack(id).ok,true,ack(id).error);return ack(id);};
-  return {context,core,Module,native,calls,errors,document,window,frame,parent,canvas,overlays,send,ack,request,
+  return {context,core,Module,native,calls,errors,notifications,document,window,frame,parent,canvas,overlays,send,ack,request,
     async ready(){initialization.release();await until(()=>notifications.some(message=>message.event==='ready')||errors.length,'shell ready');assert.deepEqual(errors,[]);},
     async configure(extra={}){
       await this.ready();await request({command:'configure',language:'lang_ja',music:'none',
@@ -329,3 +331,65 @@ for(const multiplayer of [false,true]){
     assert.equal(count(h,'touch'),1,'cancel must not dispatch finger-up');
   });
 }
+
+test('temporary room keeps its own saves across previews, two runs and page exit',async t=>{
+  const {IDBFactory}=createRequire(new URL('../../launcher/package.json',import.meta.url))('fake-indexeddb');
+  const indexedDB=new IDBFactory(),root='/savesth10-multiplayer/jp/';
+  const db=await new Promise((resolve,reject)=>{
+    const request=indexedDB.open('/savesth10-multiplayer',21);
+    request.onupgradeneeded=()=>{
+      const store=request.result.createObjectStore('FILE_DATA');
+      store.put({mode:0o100644,contents:Uint8Array.of(1)},root+'scoreth10.dat');
+    };
+    request.onsuccess=()=>resolve(request.result);
+    request.onerror=()=>reject(request.error);
+  });
+  t.after(()=>db.close());
+  const h=await harness({temporarySave:true,indexedDB});
+  await h.configure({netplayMode:undefined});
+  const assertTemporary=message=>{
+    assert.equal(message.temporarySave,true);
+    assert.equal(message.temporarySaveVersion,1);
+  };
+  assertTemporary(h.notifications.find(m=>m.event==='ready'));
+  const read=async path=>(await h.request({command:'read',path})).bytes;
+  assert.deepEqual(await read('scoreth10.dat'),[1]);
+  await h.request({command:'prepare-room'});
+  const files=['scoreth10.dat','th10.cfg','hint/hint_auto.txt','replay/th10_01.rpy'];
+  for(const [i,path] of files.entries())h.Module.FS.writeFile(root+path,Uint8Array.of(i+10));
+  h.Module.runtimeFileChanged();
+  for(const command of ['write','remove']){
+    const id=h.send({command,path:'th10.cfg',bytes:[0]});
+    await until(()=>h.ack(id),'temporary '+command+' rejection');
+    assert.equal(h.ack(id).ok,false);
+    assert.match(h.ack(id).error,/临时存档/);
+  }
+  for(const launchSerial of [1,2]){
+    await h.configure();
+    await h.request({command:'launch',launchSerial});
+    h.document.hidden=true;h.document.dispatchEvent({type:'visibilitychange'});
+    assertTemporary(await h.request({command:'sync'}));
+    h.document.hidden=false;h.document.dispatchEvent({type:'visibilitychange'});
+    await h.window.__th10Runtime.stop();
+    for(const [i,path] of files.entries())assert.deepEqual(await read(path),[i+10]);
+  }
+  await h.start();
+  h.window.dispatchEvent({type:'pagehide'});
+  await settle();
+  assert.equal(count(h,'mount'),0);
+  assert.equal(count(h,'sync'),0);
+  assert(count(h,'save')>=7);
+  assert.deepEqual(h.errors,[]);
+});
+
+test('the primary room retains its normal writable save mount',async()=>{
+  const h=await harness();
+  await h.ready();
+  assert.equal(count(h,'mount'),1);
+  assert.equal(count(h,'sync'),1);
+  await h.request({command:'write',path:'th10.cfg',bytes:[9]});
+  assert.deepEqual((await h.request({command:'read',path:'th10.cfg'})).bytes,[9]);
+  await h.request({command:'remove',path:'th10.cfg'});
+  assert.equal((await h.request({command:'sync'})).temporarySave,undefined);
+  assert.equal(count(h,'sync'),4);
+});

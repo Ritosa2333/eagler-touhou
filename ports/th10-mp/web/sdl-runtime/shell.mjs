@@ -9,7 +9,7 @@ import {bindOutsideTouches} from './eagler-host.mjs';
 import {createReplayFilePolicy} from './replay-file-policy.mjs';
 import {normalizeOptions,applyTouchOptions,touchControls,suspendRuntimeAudio,resumeRuntimeAudio,directTouch,ensureSharedFontAlias,installResources as installHostResources,observeMusicWrites,mountManagedData,isSupersededRuntimeError} from './eagler-host.mjs';
 import {initializeSaveStorage,migrateLegacySaves} from './save-storage.mjs';
-import {createSaveSync} from './save-sync.mjs';
+import {createSaveSync,loadTemporarySave} from './save-sync.mjs';
 const createRoomHud=/*TH10_ROOM_HUD*/null;
 // BEGIN GENERATED SPECTATOR PLAYBACK
 // Generated from eagler-common/browser/spectator-playback.mjs.
@@ -247,6 +247,11 @@ function createNativeLocalReplay({core: getCore,module: getModule,physical,openR
 // END GENERATED LOCAL REPLAY
 const protocol='eagler-touhou/1',game='th10',query=new URLSearchParams(location.search),canvas=document.querySelector('canvas');
 const runtimeVariant=query.get('runtimeVariant')??'normal',multiplayerRuntime=runtimeVariant==='multiplayer';
+// The Launcher checks this capability in the selected generation before it
+// creates the iframe. An old shell would otherwise ignore the URL flag.
+export const temporarySaveVersion=1;
+const temporarySave=query.has('temporarySave');
+const saveStatus=temporarySave?{temporarySave:true,temporarySaveVersion}:{};
 const createAdonisCalibration=multiplayerRuntime?(await import('./adonis-calibration.mjs')).createAdonisCalibration:null;
 const epoch=Number(query.get('runtimeEpoch'));
 const runtimeDocument=document,hosted=parent!==window,ownerFrame=hosted?window.frameElement:null;
@@ -378,7 +383,7 @@ const replayFiles=createReplayFilePolicy({game:10,multiplayer:multiplayerRuntime
 }});
 let storage;
 const root=()=>storage.root(language);
-const sync=createSaveSync(()=>Module);
+const sync=temporarySave?async()=>{}:createSaveSync(()=>Module);
 const fileExists=path=>Module.FS.analyzePath(path).exists;
 async function migrateSaves(){
  await migrateLegacySaves(storage,{indexedDB,filesystem:Module.FS,sync,importReplayName:(path,bytes)=>replayFiles.imported(path,bytes)});
@@ -518,6 +523,8 @@ async function launch(){
  emit('runtime-info',{renderer:'SDL3 / WebGL2 / C++',architecture:'eagler-touhou/1',version:'3.5.1-sdl3'});
 }
 async function command(message){
+ if(temporarySave&&(message.command==='write'||message.command==='remove'))
+  throw Error('临时存档不能导入或删除文件。请在主页面管理存档。');
  switch(message.command){
  case 'configure':if(launched)throw Error('Cannot configure a running game');language=message.language==='lang_zh-hans'?'chs':'jp';options=normalizeOptions(message.options);if(!['ogg','midi','none'].includes(message.music))throw Error('Invalid music mode');Module.touhouMusicMode=message.music;Module.eaglerOptions=options;music=message.music!=='none';await installResources(message.sharedResources);await installResources(message.runtimeResources);await installResources(message.resources);if(message.runtimePack)await installRuntimePack(message.runtimePack);applyOptions();return {};
  case 'resources':await installResources(message.resources);return {};
@@ -556,7 +563,7 @@ async function command(message){
   }
   launched=false;launchSettled=false;return {presented:true};
  }
- case 'sync':await save();return {};
+ case 'sync':await save();return saveStatus;
  case 'list':return {files:listLocalReplayFiles(Module.FS,root(),storage.relativeSave,path=>({path:replayFiles.exported(path,Module.FS.readFile(root()+'/'+path))}))};
  case 'read':{const path=replayFiles.physical(storage.relativeSave(message.path));return {bytes:Array.from(Module.FS.readFile(root()+'/'+path))};}
  case 'write':{if(!Array.isArray(message.bytes)||message.bytes.length>16*1024*1024||message.bytes.some(b=>!Number.isInteger(b)||b<0||b>255))throw Error('Invalid save bytes');const bytes=new Uint8Array(message.bytes),path=replayFiles.imported(storage.relativeSave(message.path),bytes);
@@ -587,6 +594,8 @@ for(const name of ['keydown','keyup'])window.addEventListener(name,event=>{
  if(handled&&options.thpracEnabled&&/^(Backspace|Tab|F[1-7]|F12)$/.test(event.code))event.preventDefault();
 },{capture:true});
 const initialized=(async()=>{
+ if(temporarySave&&(!multiplayerRuntime||query.getAll('temporarySave').length!==1||query.get('temporarySave')!=='1'))
+  throw Error('无效的临时存档参数。');
  if(multiplayerRuntime){
   const manifest=await fetch('./manifest.json').then(r=>{if(!r.ok)throw Error('Missing TH10 Runtime manifest');return r.json();});
   runtimeBuild=manifest.execution?.sha256||manifest.buildIdentity||'';
@@ -600,6 +609,7 @@ const initialized=(async()=>{
  roomHud=createRoomHud?.({module:Module,heap:()=>new Uint8Array(core.memory.buffer),clearKeys:()=>keyboard.clear(),onReturn:()=>void stop(true).catch(error)});
  if(roomHud)window.__eaglerRoomHud=roomHud;
  storage=await initializeSaveStorage({game,runtimeVariant,setCompiledVariant:value=>core.sdl_files_variant(value),filesystem:Module.FS,idbfs:Module.IDBFS,sync,
+  loadTemporary:temporarySave?args=>loadTemporarySave({...args,indexedDB}):null,
   beforeMount(){window.Module=Module;window.FS=Module.FS;observeMusicWrites(Module,core,game);}});
  practice=await createOptionalPractice({core,getApp:()=>app,canvas,clearKeys:clearKeyboard,setMusic:value=>core.sdl_music_enabled(value),setPaused:value=>core.sdl_loop_pause(value||document.hidden?1:0)});
  for(const lang of ['jp','chs'])Module.FS.mkdirTree(storage.namespace+'/'+lang+'/replay');await migrateSaves();await mountData();cstring('#screen',core.sdl_canvas);
@@ -619,5 +629,5 @@ const initialized=(async()=>{
  Module.runtimeStopped=()=>{};Module.callMain=launch;
  window.__th10Runtime={core,Module,get app(){return app;},status,launch,stop,command};
  initializedReady=true;
- emit('ready',multiplayerRuntime?{roomPreview:true,roomReturn:typeof core.sdl_room_return==='function'}:{});
+ emit('ready',multiplayerRuntime?{roomPreview:true,roomReturn:typeof core.sdl_room_return==='function',...saveStatus}:{});
 })().catch(e=>{if(isSupersededRuntimeError(e)){console.debug('Runtime navigation superseded');return false;}error(e);throw e;});
