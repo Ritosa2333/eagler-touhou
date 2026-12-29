@@ -5,7 +5,7 @@ import {resolve} from 'node:path';
 import {createHash} from 'node:crypto';
 import {oracle,core,memory,report,root,d3dxScalar} from './helpers.mjs';
 import {installAnm,normalizedAnm} from './anm-oracle.mjs';
-import {compareDemoRows} from '../../../../ports/th09/tools/replay-verifier/adapter.mjs';
+import {compareDemoRows} from '../../replay-verifier/adapter.mjs';
 
 test('All shipped demonstration replays retain full world state through the C++ session',async()=>{
  const m=await oracle(),c=await core(),f=c.session_create(),name=c.allocate(128),data=c.allocate(16000000),scratch=c.allocate(88),files=new Map();
