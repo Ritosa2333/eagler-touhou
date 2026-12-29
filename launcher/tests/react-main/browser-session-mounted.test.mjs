@@ -474,7 +474,8 @@ for (const {game, touchDevice, rail} of [
     await until(() => env.document.querySelector('.book-game-link[data-game="th06"]'), 'the detail returns to the library');
     await click('.book-game-link[data-game="th06"]');
     await start();
-    await until(() => api.getTestSession().getRuntime()?.getSnapshot().game === 'th06', 'new game starts');
+    await until(() => f.outbound.some(message => message.game === 'th06' && message.command === 'launch'), 'th06 finishes loading and launches');
+    assert.equal(api.getTestSession().getRuntime()?.getSnapshot().game, 'th06');
     assert.equal(node('#player').classList.contains('th13-desktop-tool-rail'), false);
   }
 });
