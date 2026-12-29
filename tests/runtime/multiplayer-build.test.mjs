@@ -49,7 +49,7 @@ for (const game of ['th08', 'th10']) {
     assert.ok(production.linkFlags.includes('-lwebsocket'));
     assert.deepEqual(fixture.linkFlags, production.linkFlags);
     assert.deepEqual(comparableFlags(fixture), comparableFlags(production));
-    const extra = '../portable/multiplayer/FixtureExports.cpp';
+    const extra = `../../../tests/${game}/multiplayer/FixtureExports.cpp`;
     assert.equal(fixture.sources.filter(path => path === extra).length, 1);
     assert.deepEqual(fixture.sources.filter(path => path !== extra), production.sources);
     assert.equal(fixture.flags.includes('-DTH_MULTIPLAYER_FIXTURES=1'), game === 'th08');

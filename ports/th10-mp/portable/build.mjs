@@ -51,7 +51,10 @@ const flags = [...common, '-std=c++17', '-fno-exceptions', '-fno-rtti'];
 const linkFlags = multiplayer ? ['-lwebsocket'] : [];
 // Test fixture setup is linked only into a diagnostic binary in a separate
 // output directory. No fixture mutation exports enter the normal MP Runtime.
-if(fixtures)sources.push('../portable/multiplayer/FixtureExports.cpp');
+const fixture = fixtures
+  ? (await import('../../../tests/runtime/multiplayer-fixtures.mjs')).multiplayerFixtures(game)
+  : null;
+if (fixture) sources.push(fixture.source);
 const headers = [
   ...headerInputs(commonInclude, resolve(commonRoot, 'browser'), imgui, shared,
     resolve(workspace, 'portable/numeric'), resolve(workspace, 'portable/input')),
@@ -66,6 +69,9 @@ if(printPlan){console.log(JSON.stringify({game,profile,variant:multiplayer?'mult
 const inputs = [import.meta.filename, catalog, resolve(workspace, 'portable/common-root.mjs'),
   resolve(workspace, 'portable', game + '-services.json'),
   resolve(workspace, '../../tools/build/runtime-inputs.mjs'), ...roomHudInputs];
+// The fixture lives outside the production source roots. Keep its source
+// and the selecting module in this diagnostic build's identity.
+if (fixture) inputs.push(fixture.source, resolve(workspace, '../../tests/runtime/multiplayer-fixtures.mjs'));
 const notice = resolve(root, 'cpp/game/THPRAC-LICENSE.txt');
 if (existsSync(notice)) inputs.push(notice);
 rmSync(resolve(out, 'build.json'), {force: true});
