@@ -1,3 +1,4 @@
+import {replayMatchKey} from '../../../common/browser/competition-replay-upload.mjs';
 import {competitionForProduct,normalizeMatch} from '../../../common/contracts/competition.mjs';
 import {validInitialStock,initialStockSettings} from '../../src/contracts/initial-stock.mts';
 import {validTh128FreezeMotivationMultiplier} from '../../src/launcher/th128-freeze-motivation.mts';
@@ -123,6 +124,8 @@ export interface MultiplayerRoomPorts {
   sessions: MultiplayerRoomSessionStore;
   preferences: MultiplayerPreferenceStore;
   memberId(): string;
+  /** No account data is sent to the frame. Null while resolving an identity change. */
+  competitionAccountRevision?(): number | null;
   createSocket(url: string): RoomSocket;
   relayUrl(product: MultiplayerProductId): string;
   /** Local TH128 room availability must come from this document's validated Host. */
@@ -183,6 +186,8 @@ const record = (value: unknown): Record<string, unknown> | null =>
     ? (value as Record<string, unknown>)
     : null;
 const roomIdentityRetryDelays = [350, 1100];
+const validDuelId = (id: unknown): id is string =>
+  typeof id === 'string' && /^[a-f0-9-]{36}$/.test(id);
 
 function isTemporaryRoomIdentityFailure(error: unknown) {
   return isAbortError(error) || (error instanceof AccountRequestError && (
@@ -218,6 +223,13 @@ export function createMultiplayerRoom(ports: MultiplayerRoomPorts) {
   let appliedStartSerial = 0;
   let reportedFinal: {serial: number; start: number} | null = null;
   const announcedReplays = new Set<string>();
+  let duelId: string | undefined;
+  // A duel spans runs. The public session and frame distinguish rounds within
+  // it. The local room epoch also isolates legacy relays without a duel ID.
+  function replayScope(duel = duelId) {
+    const account = ports.competitionAccountRevision?.();
+    return account === null ? undefined : [epoch, account ?? 0, duel ?? ''].join('.');
+  }
   let pendingRestartSerial = 0;
   let retryAfterResult: {id: string; serial: number; seat: number; socket: RoomSocket | null} | null = null;
   let spectatorRetryTimer: ReturnType<typeof setTimeout> | null = null;
@@ -545,6 +557,11 @@ export function createMultiplayerRoom(ports: MultiplayerRoomPorts) {
       normalized.restartAvailable = false;
       normalized.restartVote = null;
     }
+    if (competitionForProduct(product)) {
+      const id = record(value)?.competitionDuelId;
+      if (id !== undefined && !validDuelId(id)) return false;
+      duelId = id;
+    }
     state.startSerial = Math.max(state.startSerial, serial);
     if (state.seat !== normalized.localSeat || normalized.phase !== 'lobby') resetReadyIntent();
     const movementChanged = !room.disableCheatMovement && normalized.disableCheatMovement;
@@ -759,16 +776,21 @@ export function createMultiplayerRoom(ports: MultiplayerRoomPorts) {
         return;
       }
       if (message.type === 'competition-replay-upload') {
-        const {serial, game, session, start} = message;
+        const {serial, game, session, start, duelId: issuedFor} = message;
         if (typeof serial !== 'number' || !Number.isSafeInteger(serial) || serial < 1 || serial > state.startSerial ||
             typeof start !== 'number' || !Number.isSafeInteger(start) || start < 0 ||
-            session !== `${relay.roomId}/${serial}` || game !== competitionForProduct(product)) return;
+            session !== `${relay.roomId}/${serial}` || game !== competitionForProduct(product) ||
+            (issuedFor !== undefined && !validDuelId(issuedFor)) ||
+            (issuedFor === undefined) !== (duelId === undefined) || serial === state.startSerial && issuedFor !== duelId) return;
         // Late grants can still upload the original recording. Relay interprets
         // the saved notice against the room's current run, even after reconnect.
-        const key = session + ':' + start;
+        const scope = replayScope(issuedFor);
+        if (!scope || !room?.synced) return;
+        const key = replayMatchKey(session, start, scope);
         if (announcedReplays.has(key)) return;
-        void ports.runtime?.()?.requestReplayUpload(message).then(receipt => {
-          if (!receipt || !current(ownedEpoch) || !room?.synced || state.startSerial !== serial ||
+        void ports.runtime?.()?.requestReplayUpload({...message, replayScope:scope}).then(receipt => {
+          if (!receipt || !current(ownedEpoch) || !state.connected || !room?.synced ||
+              replayScope() !== scope || state.startSerial !== serial ||
               announcedReplays.has(key)) return;
           if (send({type: 'competition-replay-saved', game, receipt})) {
             announcedReplays.add(key);
@@ -858,8 +880,7 @@ export function createMultiplayerRoom(ports: MultiplayerRoomPorts) {
       } else if (message.type === 'start') {
         const serial = Number(message.serial) || 0;
         if (Number.isInteger(serial) && serial > 0 && serial >= state.startSerial) {
-          state.startSerial = serial;
-          applySnapshot(message.room);
+          if (!applySnapshot(message.room, serial)) return;
           // TH075 starts its confirmed input stream after calibration. Observers
           // enter when the Relay publishes the stream and explicitly admits them.
           if (state.seat != null || (state.spectatorRequested && product !== 'th075mp')) {
@@ -981,6 +1002,7 @@ export function createMultiplayerRoom(ports: MultiplayerRoomPorts) {
     appliedStartSerial = 0;
     reportedFinal = null;
     announcedReplays.clear();
+    duelId = undefined;
     leftSpectator = false;
     launchedSpectatorSerial = spectatorResumeSerial = resourceRetrySpectatorSerial = 0;
     state.launchBusy = false;
@@ -1478,6 +1500,7 @@ export function createMultiplayerRoom(ports: MultiplayerRoomPorts) {
       product,
       roomCode: room.code,
       runId: state.startSerial,
+      replayScope: !spectator && competitionForProduct(product) ? replayScope() : undefined,
       role: spectator ? { spectator: clientId } : { player: state.seat! },
       memberId: ports.memberId(),
       runtimeGeneration: room.runtimeGeneration,
@@ -1994,6 +2017,8 @@ export function createMultiplayerRoom(ports: MultiplayerRoomPorts) {
       const owner = multiplayerGameplayPlayer(controls.options.netplayUrl);
       if (owner?.session !== `${multiplayerTransportRoomId(product, room.code)}/${serial}` || owner.player !== state.seat) return;
       if (game) {
+        const scope = replayScope();
+        if (!scope || owner.replayScope !== scope) return;
         const match = normalizeMatch(game, raw);
         if (!match || (reportedFinal?.serial === serial && match.start <= reportedFinal.start)) return;
         if (send({type:'competition-match', serial, ...match}) && match.winner !== undefined)

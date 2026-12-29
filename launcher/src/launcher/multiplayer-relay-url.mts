@@ -1,6 +1,7 @@
 const relayRoleParams = Object.freeze([
   "room",
   "run",
+  "replayScope",
   "lobby",
   "player",
   "players",
@@ -113,6 +114,7 @@ export function buildMultiplayerGameplayRelayUrl(
     product,
     roomCode,
     runId,
+    replayScope,
     role,
     memberId,
     runtimeGeneration,
@@ -122,6 +124,7 @@ export function buildMultiplayerGameplayRelayUrl(
     product: string;
     roomCode: string;
     runId: number;
+    replayScope?: string;
     role: MultiplayerGameplayRelayRole;
     memberId?: string;
     runtimeGeneration?: string;
@@ -134,6 +137,7 @@ export function buildMultiplayerGameplayRelayUrl(
   url.searchParams.set("room", multiplayerTransportRoomId(product, roomCode));
   url.searchParams.set("run", String(Math.max(0, Math.trunc(Number(runId) || 0))));
   if (memberId) url.searchParams.set("member", memberId);
+  if (replayScope) url.searchParams.set("replayScope", replayScope);
   if (restartVote) url.searchParams.set("restartVote", "1");
   if (runtimeGeneration) {
     if (!/^[a-f0-9]{64}$/.test(runtimeGeneration)) throw new TypeError('invalid Runtime generation');
@@ -146,7 +150,7 @@ export function buildMultiplayerGameplayRelayUrl(
 }
 
 // A room preview, lobby or spectator must never report a player's result.
-export function multiplayerGameplayPlayer(url: string | undefined): {session: string; player: number} | null {
+export function multiplayerGameplayPlayer(url: string | undefined): {session: string; player: number; replayScope?: string} | null {
   if (!url) return null;
   let query: URLSearchParams;
   try { query = relayUrl(url).searchParams; }
@@ -154,5 +158,6 @@ export function multiplayerGameplayPlayer(url: string | undefined): {session: st
   const room = query.get("room"), run = query.get("run"), player = query.get("player");
   if (!room || !run || !/^[1-9]\d*$/.test(run) || (player !== "0" && player !== "1") ||
       query.has("spectator") || query.has("lobby")) return null;
-  return {session: room + "/" + run, player: Number(player)};
+  const replayScope = query.get("replayScope");
+  return {session: room + "/" + run, player: Number(player), ...(replayScope ? {replayScope} : {})};
 }

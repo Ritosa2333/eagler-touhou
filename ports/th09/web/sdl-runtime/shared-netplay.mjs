@@ -126,6 +126,11 @@ export class SharedNetplay {
     delete globalThis.__eaglerNetplayMissingInputs;
     globalThis.__eaglerNetplayLanActive = false;
     globalThis.__eaglerNetplayTransport = 'connecting';
+    this.replayOwner = {
+      session: url.searchParams.get('room') + '/' + url.searchParams.get('run'),
+      replayScope: url.searchParams.get('replayScope') ?? undefined,
+    };
+    url.searchParams.delete('replayScope');
     if (!spectator) url.searchParams.set('th09MatchReport','1');
     const encoded = new TextEncoder().encode(url.href);
     if (encoded.length >= 1024) throw Error('TH09 联机地址过长');
@@ -573,8 +578,8 @@ export class SharedNetplay {
   }
   captureReplay(start, bytes) {
     if(globalThis.parent?.__eaglerCaptureReplayV1){
-      const url=new URL(this.options.netplayUrl,location.href),session=url.searchParams.get('room')+'/'+url.searchParams.get('run');
-      parent.__eaglerCaptureReplayV1({game:'th09',session,start,bytes,epoch:Number(new URL(location.href).searchParams.get('runtimeEpoch'))});
+      parent.__eaglerCaptureReplayV1({game:'th09', ...this.replayOwner, start, bytes,
+        epoch:Number(new URL(location.href).searchParams.get('runtimeEpoch'))});
       return;
     }
     if (bytes.length > 1024 * 1024) return;
