@@ -1,6 +1,9 @@
 #pragma once
 #include <eagler/wasm/Export.hpp>
 #include <SDL3/SDL.h>
+#ifdef __ANDROID__
+#include <eagler/presentation/AndroidDisplayTiming.hpp>
+#endif
 #include "GraphicsState.hpp"
 #include <GLES3/gl3.h>
 #include <array>
@@ -28,6 +31,9 @@ class Renderer : public StateCommands {
 public:
     using Resolve=Surface(*)(void*,u32);
     Statistics stats{};State state{};bool defer=false;
+#ifdef __ANDROID__
+    eagler::presentation::AndroidDisplayTiming display_timing;
+#endif
     // Opt in after validating the host's texture-edit flush boundaries.
     bool staged_uploads=false;
     bool additive_batches=false;

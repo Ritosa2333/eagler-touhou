@@ -13,7 +13,11 @@ bool GraphicsDevice::initialize(){
 #ifndef EAGLER_WEB_ROOM_HUD
     SDL_SetHint(SDL_HINT_EMSCRIPTEN_KEYBOARD_ELEMENT,"#canvas");
 #endif
-    if(!backend.initialize()){error=backend.error();return false;}SDL_SetWindowTitle(SDL_GL_GetCurrentWindow(),"Touhou 17");SDL_SetWindowSize(SDL_GL_GetCurrentWindow(),640*render_scale,480*render_scale);backend.state.target=screen;backend.state.depth=depth;configure_game(1);return true;
+    if(!backend.initialize()){error=backend.error();return false;}
+#ifndef __ANDROID__
+    SDL_SetWindowSize(SDL_GL_GetCurrentWindow(),640*render_scale,480*render_scale);
+#endif
+    backend.state.target=screen;backend.state.depth=depth;configure_game(1);return true;
 }
 bool GraphicsDevice::preload(AnmResource& file,bool low_color,const AnmResource* detailed,bool room_front){
     if(resources.find(&file)!=resources.end())return true;

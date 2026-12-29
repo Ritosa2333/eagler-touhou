@@ -1,4 +1,7 @@
 #include "ApplicationState.hpp"
+#ifdef EAGLER_NATIVE_TOUCH
+#include <eagler/audio/LauncherVolume.hpp>
+#endif
 #include <SDL3/SDL.h>
 #include <ctime>
 #include <cstdio>
@@ -21,7 +24,13 @@ bool ApplicationState::music(const std::string& name){return audio_device.queue_
 bool ApplicationState::music(const std::string& name,i32 track){return music(name)&&music_command(2)&&records.unlock_music(track);}
 bool ApplicationState::music_command(i32 code){return audio_device.queue_music(code,0,"dummy")||fail(audio_device.error);}
 bool ApplicationState::start_title_music(){return music_command(2)&&records.unlock_music(0);}
-bool ApplicationState::volume(i32 bgm,i32 se,i32){audio_device.music_volume=bgm;audio_device.effects.master_volume=se;audio_device.refresh_volume();return true;}
+bool ApplicationState::volume(i32 bgm,i32 se,i32){
+ audio_device.set_volumes(bgm,se);
+#ifdef EAGLER_NATIVE_TOUCH
+ if(initialized)eagler::audio::launcherVolume.Commit(bgm,se);
+#endif
+ return true;
+}
 bool ApplicationState::save(const TitleControllerSettings& value){controller=value;return save_settings();}
 bool ApplicationState::fade_menu_music(){return music_command(5);}
 bool ApplicationState::show_loading_indicator(){return loading_overlay();}
