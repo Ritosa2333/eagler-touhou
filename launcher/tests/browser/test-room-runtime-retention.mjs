@@ -209,6 +209,13 @@ try{
   await configure(1,2);
   await page.waitForFunction(()=>events.some(e=>e.epoch===3&&e.event==='first-frame'&&e.launchSerial===4),{timeout:90000});
   await wait(async()=>{const values=await Promise.all([0,2].map(n=>frames()[n].evaluate(playerFrame)));return values.every(v=>v>120);},'former spectator advances as a player');
+  if(['th08','th09','th10'].includes(game)){
+    // A delayed exit from the first game must leave this same iframe and its new peer intact.
+    const before=await Promise.all([0,2].map(n=>frames()[n].evaluate(playerFrame)));
+    await assert.rejects(page.evaluate(()=>rpc(0,'return-room',{launchSerial:1,leaveRun:true})));
+    await wait(async()=>{const after=await Promise.all([0,2].map(n=>frames()[n].evaluate(playerFrame)));
+      return after.every((frame,i)=>frame>before[i]+30);},'both players continue after a stale return');
+  }
   for(const frame of frames())assert(await frame.evaluate(()=>Module===retainedModule&&document===retainedDocument),'role changes retain every native game instance');
   const roleSwap={spectatorToPlayer:true,playerToSpectator:true,run};
   assert(!requests.slice(initialRequests).some(u=>/\.(?:data|wasm|js|mjs)(?:\?|$)/.test(u)||u.endsWith('/data')||parts.has(new URL(u).pathname)),'spectator return/rejoin never reloads program or DATA');

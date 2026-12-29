@@ -464,7 +464,20 @@ async function resumeForegroundAudio(forcePause=false){
  else if(forcePause)core.sdl_loop_pause(1);
  return resumeRuntimeAudio(Module,core,()=>(!localReplay.active||!localReplay.audioPaused)&&!!core&&!!app&&launched&&!closing&&!touchRetired&&!document.hidden&&ownsTouchDocument());
 }
-async function stop(){if(closing)return;if(roomOwned&&!options.replayViewer){closing=true;try{await save();await command({command:'return-room'});emit('room-menu');}finally{closing=false;}return;}closing=true;roomHud?.close();localReplay.close();spectatorPlayback.stop();invalidateTouches();calibration?.stop();clearKeyboard();try{practice?.close();core.sdl_loop_stop();await save();core.sdl_game_close();await sync(false);app=0;launched=false;updateReplaySeek();emit('exit',{code:0,status:'success'});}finally{closing=false;}}
+async function stop(leaveRun=false){
+ if(closing)return;
+ if(roomOwned&&!options.replayViewer){
+  const serial=launchSerial;
+  closing=true;
+  try{
+   await save();
+   if(!launched||launchSerial!==serial||touchRetired||!ownsTouchDocument())return;
+   await command({command:'return-room',leaveRun,launchSerial:serial});
+   emit('room-menu');
+  }finally{closing=false;}
+  return;
+ }
+ closing=true;roomHud?.close();localReplay.close();spectatorPlayback.stop();invalidateTouches();calibration?.stop();clearKeyboard();try{practice?.close();core.sdl_loop_stop();await save();core.sdl_game_close();await sync(false);app=0;launched=false;updateReplaySeek();emit('exit',{code:0,status:'success'});}finally{closing=false;}}
 const localReplay=createNativeLocalReplay({core:()=>core,module:()=>Module,physical:value=>root()+'/'+replayFiles.physical(storage.relativeSave(value)),replayState:()=>{const v=Array.from(new Uint32Array(core.memory.buffer,core.eagler_replay_state(),multiplayerRuntime?6:5));return {frame:v[0],total:v[1],ended:!!v[2],stage:v[3],startStage:v[4],bootstrapTarget:v[5]??0};},stopLoop:()=>{clearKeyboard();core.sdl_loop_stop();},pauseAudio:paused=>core.sdl_loop_pause(+paused),resumeAudio:()=>resumeForegroundAudio(),onState:playback=>emit('runtime-info',{playback}),onError:error});
 async function initializeTitle(seed){
  if(app)return;
@@ -523,10 +536,16 @@ async function command(message){
  }
  case 'spectator-playback':return spectatorPlayback.command(message);
  case 'playback':if(!launched||options.replayViewer!==true)throw Error('请先打开录像管理器');return localReplay.command(message);
- case 'launch':launchSerial=Number(message.launchSerial)||0;await launch();return {};
+ case 'launch':if(!launched){launchSerial=Number(message.launchSerial)||0;await launch();}return {};
  case 'prepare-room':roomOwned=true;return prepareRoom();
- case 'return-room':roomOwned=true;{
+ case 'return-room':{
+  if(message.leaveRun===true&&(!launched||!Number.isSafeInteger(launchSerial)||launchSerial<1||
+     message.launchSerial!==launchSerial||touchRetired||!ownsTouchDocument()))
+   throw Error('Expired TH10 room launch');
   if(!multiplayerRuntime||!core.sdl_room_return)throw Error('Room menu return is unavailable');
+  roomOwned=true;
+  if(message.leaveRun===true&&options.netplayMode==='lan'&&!options.netplaySpectator&&!options.replayViewer)
+   globalThis.__eaglerPeerTransport?.notifyRunDeparture?.();
   roomHud?.close();
   spectatorPlayback.stop();calibration?.stop();clearKeyboard();core.sdl_loop_stop();
   if(!core.sdl_room_return(app))throw Error('Native room return rejected');
@@ -570,7 +589,7 @@ for(const name of ['keydown','keyup'])window.addEventListener(name,event=>{
 const initialized=(async()=>{
  if(multiplayerRuntime){
   const manifest=await fetch('./manifest.json').then(r=>{if(!r.ok)throw Error('Missing TH10 Runtime manifest');return r.json();});
-  runtimeBuild=manifest.buildIdentity||manifest.execution?.sha256||'';
+  runtimeBuild=manifest.execution?.sha256||manifest.buildIdentity||'';
   if(!/^[a-f0-9]{64}$/i.test(runtimeBuild))throw Error('Invalid TH10 Runtime build identity');
   runtimeBuildWords=Array.from({length:4},(_,i)=>parseInt(runtimeBuild.slice(i*8,i*8+8),16)>>>0);
  }
@@ -578,7 +597,7 @@ const initialized=(async()=>{
  Module=await createModule({canvas,noInitialRun:true,resetBrowserKeyboard:()=>keyboard.clear(),...(audioContext?{SDL3:{audioContext}}:{}),print:console.log,printErr:console.error,
   instantiateWasm(imports,ready){return WebAssembly.instantiateStreaming(fetch('./th10.wasm'),imports).then(({instance,module})=>{core=instance.exports;ready(instance,module);return core;});}
  });
- roomHud=createRoomHud?.({module:Module,heap:()=>new Uint8Array(core.memory.buffer),clearKeys:()=>keyboard.clear(),onReturn:()=>void stop().catch(error)});
+ roomHud=createRoomHud?.({module:Module,heap:()=>new Uint8Array(core.memory.buffer),clearKeys:()=>keyboard.clear(),onReturn:()=>void stop(true).catch(error)});
  if(roomHud)window.__eaglerRoomHud=roomHud;
  storage=await initializeSaveStorage({game,runtimeVariant,setCompiledVariant:value=>core.sdl_files_variant(value),filesystem:Module.FS,idbfs:Module.IDBFS,sync,
   beforeMount(){window.Module=Module;window.FS=Module.FS;observeMusicWrites(Module,core,game);}});
