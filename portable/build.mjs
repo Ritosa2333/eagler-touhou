@@ -20,7 +20,7 @@ if(!printPlan)if(!printingRuntimeInputs)mkdirSync(out,{recursive:true});
 const netplayRoot=resolve(process.env.EAGLER_COMMON_ROOT??resolve(workspace,'../../common'));
 const sdk=process.env.EMSDK??(existsSync(resolve(workspace,'tools/emsdk'))?resolve(workspace,'tools/emsdk'):resolve(workspace,'../toolchains/emsdk'));
 const emcc=[resolve(sdk,'install/emscripten/emcc.py'),resolve(sdk,'upstream/emscripten/emcc.py')].find(existsSync);
-if(!emcc&&!printPlan)throw Error('Set EMSDK to an installed Emscripten SDK; see docs/adaptation/build.md.');
+if(!emcc&&!printPlan)throw Error('Set EMSDK to an installed Emscripten SDK; see docs/design/delivery.md.');
 const env={...process.env,EM_CONFIG:process.env.EM_CONFIG??resolve(sdk,'.emscripten'),EMSDK:sdk,EMCC_CORES:process.env.EMCC_CORES??'4'};
 const python=process.env.TH_PYTHON??'python';
 const run=(args)=>new Promise((done,reject)=>{
