@@ -1236,7 +1236,22 @@
         "ogg-stream",
         "ogg-full",
         "none"
-      ]
+      ],
+      "nativeLaunch": {
+        "single": {
+          "product": "th17",
+          "target": "th17",
+          "flags": [
+            "hitbox",
+            "vsync",
+            "pixelPerfect",
+            "renderScale",
+            "desktopTouch",
+            "resourceComponents"
+          ],
+          "replayTiming": "paced"
+        }
+      }
     },
     "nameOrder": 5
   }
