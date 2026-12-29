@@ -185,6 +185,8 @@ class Room final : public FrameSource {
         }
         players->step(focused ? sample(setup.launch.seat) : Input{});
         progress(players->confirmed());
+        if (auto report = setup.takeStats(players->stats(), host->OwnsRoom()); !report.is_null())
+            host->Connection()->Send(std::move(report));
         flush();
         return players->phase() != Versus::Phase::Complete;
     }

@@ -25,6 +25,14 @@ struct Match {
     std::array<Word, 2> characters{};
     std::array<Word, 9> rules{0, 1, 1, 4, 4, 1, 1, 0, 0};
 };
+// Mirrors the local room panel in netplay.mjs. A recorded winner belongs to
+// the first confirmed match completion, even if later frames return to title.
+struct MatchStats {
+    Word frames = 0;
+    int winner = -1;
+    void confirm(Word count, bool played, int result);
+};
+
 class Versus {
   public:
     using Send = std::function<void(const Packet &)>;
@@ -35,6 +43,7 @@ class Versus {
     void step(Input, bool present = true);
     Phase phase() const;
     Word confirmed() const;
+    MatchStats stats() const;
     Word repairs() const;
 
   private:
