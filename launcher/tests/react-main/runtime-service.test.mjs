@@ -1456,9 +1456,15 @@ test('runtime: a solo player keeps the file mount exclusive without Web Locks', 
 // A legacy Runtime registers its package before its iframe can populate
 // IDBFS. Its initial migration can flush files before any product lock.
 function migrationPage() {
-  const indexedDB = new IDBFactory(), decisions = [], retirements = [], exits = [];
+  const indexedDB = new IDBFactory(), decisions = [], retirements = [], exits = [], quits = [];
   const f = fixture({serviceOptions: {
     onFrameRetired() {retirements.push(f.runtime.location.href);},
+    confirmLegacyQuit(game, signal) {
+      return new Promise(resolve => {
+        quits.push({game, signal, resolve});
+        signal.addEventListener('abort', () => resolve(false), {once:true});
+      });
+    },
     confirmLegacyExit(game, signal) {
       return new Promise(resolve => {
         exits.push({game, signal, resolve});
@@ -1491,7 +1497,7 @@ function migrationPage() {
     });
   }
   const navigated = () => f.navigations.filter(url => url !== 'about:blank');
-  return {...f, legacy, markMigrated, decisions, navigated, retirements, exits};
+  return {...f, legacy, markMigrated, decisions, navigated, retirements, exits, quits};
 }
 
 for (const game of ['th08','th10']) {
@@ -1774,6 +1780,53 @@ for (const failure of ['unavailable', 'timeout']) for (const stage of ['before',
       assert.equal(writer.aborted,leave);
       assert.equal(f.service.getSnapshot().epoch,leave ? null : epoch);
     }
+  });
+}
+
+for (const stage of ['title','dialog','sync','declined']) {
+  test('runtime: title Quit holds the solo writer without saving a stopped engine again ('+stage+')', async () => {
+    const f = await runningSoloWithFiles('th10');
+    const epoch = f.service.getSnapshot().epoch;
+    const write = f.host.__eaglerSoloSaveSignalV1('th10',epoch);
+    let closing;
+    if (stage === 'sync') {
+      closing = f.service.close();
+      await vi.waitFor(() => assert.equal(f.syncs(),1));
+    }
+    await f.legacy('th10');
+    if (stage === 'dialog') {
+      closing = f.service.close();
+      await vi.waitFor(() => assert.equal(f.exits.length,1));
+    }
+    f.event('exit',{status:'success',code:0});
+    const closed = f.service.close({discardUnsaved:true});
+    if (closing) assert.equal(closed, closing);
+    await vi.waitFor(() => assert.ok(f.quits.length || write.aborted));
+    assert.equal(f.quits.length,1);
+    assert.equal(f.quits[0].game,'th10');
+    assert.equal(write.aborted,false);
+    assert.equal(f.service.getSnapshot().launched,false);
+    assert.equal(f.service.getSnapshot().ready,false);
+    assert.equal(f.service.getSnapshot().phase,'exited');
+    if (stage === 'dialog') assert.equal(f.exits[0].signal.aborted,true);
+    f.event('ready');
+    f.event('exit',{status:'success'});
+    assert.equal(f.service.getSnapshot().ready,false);
+    assert.equal(f.service.close(),closed);
+    assert.equal(f.quits.length,1);
+    f.quits[0].resolve(stage !== 'declined');
+    assert.equal(await closed,stage !== 'declined');
+    if (stage === 'declined') {
+      assert.equal(write.aborted,false);
+      const retry = f.service.close();
+      await vi.waitFor(() => assert.equal(f.quits.length,2));
+      f.quits[1].resolve(true);
+      assert.equal(await retry,true);
+    }
+    assert.equal(write.aborted,true);
+    assert.equal(f.syncs(), Number(stage === 'sync'));
+    assert.equal(f.navigated().length,1);
+    assert.equal(f.retirements.length,1);
   });
 }
 

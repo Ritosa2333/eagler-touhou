@@ -260,6 +260,7 @@ export interface RuntimeLocalResourceProgress {
 export interface RuntimeServiceOptions {
   confirmLegacyMigration?(game: GameId, signal: AbortSignal): Promise<boolean>;
   confirmLegacyExit?(game: GameId, signal: AbortSignal): Promise<boolean>;
+  confirmLegacyQuit?(game: GameId, signal: AbortSignal): Promise<boolean>;
   configureDisplay?(runtime: RuntimeWindow, controls: RuntimeLauncherControlContext,
     current: () => boolean): boolean;
   translate: Translate;
@@ -408,6 +409,7 @@ export function createRuntimeService(options: RuntimeServiceOptions) {
   let preflight: PreflightOwner | null = null;
   let preflightEpoch: number | null = null;
   let closing: Promise<boolean> | null = null;
+  let liveClose: AbortController | null = null;
   let fileClosing: Promise<boolean> | null = null;
   interface FileSessionOwner { token: RuntimeSessionToken; promise: Promise<unknown>; invalidated: boolean; restarting: boolean; invalidate(): void }
   let fileSession: FileSessionOwner | null = null;
@@ -832,7 +834,17 @@ export function createRuntimeService(options: RuntimeServiceOptions) {
       // not become a successful close merely because the frame was removed.
       const success = message.status === 'success' && (message.code === undefined || message.code === 0);
       const saveRisk = !success && snapshot.ready ? 'Runtime exited abnormally; unsaved progress may be lost' : null;
-      reset(success ? 'exited' : 'error', success ? null : 'Runtime exited abnormally', Object.freeze({ ...message }), saveRisk);
+      const exit = Object.freeze({...message});
+      if (success && snapshot.launched && !snapshot.fileOnly && saveWriter?.olderTabs && options.confirmLegacyQuit) {
+        // Title Quit saves and stops the engine before notifying the parent.
+        // Retain the document solely for close(), with both locks still held.
+        invalidateFileSession();
+        rejectPending(new RuntimeSessionSupersededError());
+        update({phase: 'exited', exit, ready: false, launched: false, saveUnavailable: true});
+        liveClose?.abort();
+      } else {
+        reset(success ? 'exited' : 'error', success ? null : 'Runtime exited abnormally', exit, saveRisk);
+      }
     }
     options.onEvent?.(message, eventContext);
     // Consumers only see messages already authenticated against the current
@@ -1774,7 +1786,7 @@ export function createRuntimeService(options: RuntimeServiceOptions) {
     update({fileOperationBusy: true});
     return session.promise as Promise<T>;
   }
-  async function saveBeforeExit(token: RuntimeSessionToken, save: () => Promise<boolean>) {
+  async function saveBeforeExit(token: RuntimeSessionToken, save: () => Promise<boolean>, signal: AbortSignal) {
     const writer = saveWriter, tabs = writer?.olderTabs, game = snapshot.game;
     if (!snapshot.launched || snapshot.fileOnly || !game || !writer || !tabs || !options.confirmLegacyExit)
       return save();
@@ -1784,8 +1796,9 @@ export function createRuntimeService(options: RuntimeServiceOptions) {
     let saved = false;
     for (;;) {
       let ids: string[] | null;
-      try {ids = await saveQuery(tabs.conflicts());}
+      try {ids = await saveQuery(tabs.conflicts(), signal);}
       catch (error) {
+        if (signal.aborted) return false;
         if (writer.assert()) warn(error);
         ids = null;
       }
@@ -1794,7 +1807,10 @@ export function createRuntimeService(options: RuntimeServiceOptions) {
       if (ids?.length === 0) {
         if (saved) return true;
       } else {
-        if (!await options.confirmLegacyExit(game, writer.signal) || !sessions.isCurrent(token)) return false;
+        const linked = linkAbortSignals(writer.signal, signal);
+        try {
+          if (!await options.confirmLegacyExit(game, linked.signal) || !sessions.isCurrent(token) || !snapshot.ready) return false;
+        } finally {linked.dispose();}
         // An unavailable lease store cannot prevent an explicit save and exit.
         if (!ids) return save();
         tabs.confirm(ids);
@@ -1805,9 +1821,27 @@ export function createRuntimeService(options: RuntimeServiceOptions) {
       saved = true;
     }
   }
+  async function confirmFinishedGame(token: RuntimeSessionToken) {
+    const writer = saveWriter, tabs = writer?.olderTabs, game = snapshot.game;
+    if (!writer || !tabs || !game || !options.confirmLegacyQuit) return true;
+    // No further sync is possible. A failed read still warrants a warning.
+    for (;;) {
+      let ids: string[] | null;
+      try {ids = await saveQuery(tabs.conflicts());}
+      catch (error) {if (writer.assert()) warn(error); ids = null;}
+      if (!sessions.isCurrent(token)) return false;
+      if (!writer.assert() || ids?.length === 0) return true;
+      const confirmed = await options.confirmLegacyQuit(game, writer.signal);
+      if (!sessions.isCurrent(token)) return false;
+      if (!writer.assert()) return true;
+      if (!confirmed) return false;
+      if (!ids) return true;
+      tabs.confirm(ids);
+    }
+  }
   function close({ discardUnsaved = false, decide, beforeReset }: {
     discardUnsaved?: boolean;
-    decide?: (error: unknown) => Promise<RuntimeCloseDecision>;
+    decide?: (error: unknown, signal: AbortSignal) => Promise<RuntimeCloseDecision>;
     /** After save consent, retire native presentation before navigating the iframe. */
     beforeReset?: () => Promise<void>;
   } = {}): Promise<boolean> {
@@ -1828,23 +1862,29 @@ export function createRuntimeService(options: RuntimeServiceOptions) {
     const task = (async () => {
       if (!discardUnsaved && !dryRun && token && snapshot.ready) {
         update({ phase: 'saving', saveError: null, closeError: null });
-        const leave = await saveBeforeExit(token, () => confirmRuntimeClose({
-          runtimeReady: () => sessions.isCurrent(token) && snapshot.ready,
-          sync,
-          decide: async error => {
-            if (sessions.isCurrent(token)) update({ saveError: errorText(error) });
-            return decide ? decide(error) : 'stay';
-          },
-        }));
+        liveClose = new AbortController();
+        const {signal} = liveClose;
+        let leave: boolean;
+        try {
+          leave = await saveBeforeExit(token, () => confirmRuntimeClose({
+            runtimeReady: () => sessions.isCurrent(token) && snapshot.ready,
+            sync,
+            decide: async error => {
+              if (sessions.isCurrent(token)) update({ saveError: errorText(error) });
+              return decide ? decide(error, signal) : 'stay';
+            },
+          }), signal);
+        } finally {liveClose = null;}
         if (terminalLossEpoch === token.id) return false;
         if (!sessions.isCurrent(token)) return !detachedFrameLost;
         // An explicit Stay resolves the pending close decision, including a
         // preparation waiting behind it. A default/no-UI failure stays visible.
-        if (!leave) { update({ phase: previousPhase, ...(decide ? {saveError: null} : {}) }); return false; }
+        if (!leave && !snapshot.exit) { update({ phase: previousPhase, ...(decide ? {saveError: null} : {}) }); return false; }
       }
       if (!token || sessions.isCurrent(token)) {
         if (beforeReset) await beforeReset();
         if (token && !sessions.isCurrent(token)) return !detachedFrameLost && terminalLossEpoch === null;
+        if (token && snapshot.phase === 'exited' && !await confirmFinishedGame(token)) return false;
         const cleared = reset();
         if (cleared && (retiringWriter || beforeReset || options.onFrameRetired)) await waitForBlankFrame();
         if (cleared) options.onFrameRetired?.();
