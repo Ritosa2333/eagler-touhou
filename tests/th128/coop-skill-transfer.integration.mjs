@@ -1,4 +1,4 @@
-import {createTimeline} from './test-frames.mjs';
+import {createTimeline} from './frame-fixture.mjs';
 // Run with original world-input.json and an isolated native fixture core: append CoopStockFixture.inc to its scratch WorldExports.cpp, then link the _th128_coop_test_* exports.
 // The release core must not expose the fixture exports.
 import assert from 'node:assert/strict';
