@@ -27,6 +27,9 @@ void SetReplayMode(bool replay);
 bool SetGameState(bool replayRules, bool practice, bool practiceOpen);
 void SetCallbacks(void (*preferences)(int music,int effects,bool fire),void (*preview)(int music,int effects),void (*rotate)());
 bool CapturesInput();
+// A panel may have opened and closed without a game tick. Each input
+// source keeps its own cursor and acknowledges the opening independently.
+bool PanelOpenedSince(std::uint64_t& cursor);
 bool ProcessEvent(const SDL_Event&, Pointer);
 Controls Sample();
 // A change of movement mode also invalidates the title's live pointer target.

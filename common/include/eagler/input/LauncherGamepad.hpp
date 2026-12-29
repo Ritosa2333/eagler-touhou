@@ -8,6 +8,9 @@
 #include <sstream>
 #include <string>
 #include <vector>
+#ifdef EAGLER_NATIVE_TOUCH
+#include <eagler/input/NativeTouch.hpp>
+#endif
 #endif
 
 namespace eagler::input {
@@ -46,6 +49,9 @@ class LauncherGamepads {
         std::vector<SDL_JoystickID> matches;
         SDL_Gamepad* device = nullptr;
         bool blocked = true;
+#ifdef EAGLER_NATIVE_TOUCH
+        std::uint64_t lastPanel = 0;
+#endif
 
         void Read(const char* config) {
             if (!config || !*config) return;
@@ -132,6 +138,10 @@ public:
         if (!enabled_) return -1;
         if (index >= seats_.size()) return 0;
         auto& seat = seats_[index];
+#ifdef EAGLER_NATIVE_TOUCH
+        if (touch::PanelOpenedSince(seat.lastPanel)) seat.blocked = true;
+        allowed = allowed && !touch::CapturesInput();
+#endif
         if (!allowed || !seat.device || !SDL_GamepadConnected(seat.device)) {
             seat.blocked = true;
             return 0;

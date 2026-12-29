@@ -25,6 +25,9 @@ class LauncherKeyboard {
     std::array<bool,SDL_SCANCODE_COUNT> shortcuts_{};
     int seats_[2]{};
     bool local_ = false;
+#ifdef EAGLER_NATIVE_TOUCH
+    std::uint64_t lastPanel_ = 0;
+#endif
 
 public:
     explicit LauncherKeyboard(const char* config) {
@@ -80,15 +83,25 @@ public:
     void Handle(const SDL_Event& event) {
         if (event.type == SDL_EVENT_WINDOW_FOCUS_LOST || event.type == SDL_EVENT_WILL_ENTER_BACKGROUND)
             Clear();
-        if (event.type == SDL_EVENT_KEY_DOWN && !event.key.repeat &&
-            unsigned(event.key.scancode) < pressed_.size())
-            pressed_[event.key.scancode] = true;
+        if (event.type != SDL_EVENT_KEY_DOWN || event.key.repeat ||
+            unsigned(event.key.scancode) >= pressed_.size()) return;
+#ifdef EAGLER_NATIVE_TOUCH
+        // The panel can consume both down and up before the next sample.
+        if (touch::CapturesInput() || !touch::KeyAllowed(event.key.scancode)) return;
+        if (touch::PanelOpenedSince(lastPanel_)) pressed_.fill(false);
+#endif
+        pressed_[event.key.scancode] = true;
     }
 
     // A preview must neither consume a tap nor advance the local duel.
     const bool* Sample(const bool* physical, bool preview = false) {
         sampled_.fill(false);
-        if (!preview) seats_[0] = seats_[1] = 0;
+        if (!preview) {
+            seats_[0] = seats_[1] = 0;
+#ifdef EAGLER_NATIVE_TOUCH
+            if (touch::PanelOpenedSince(lastPanel_)) pressed_.fill(false);
+#endif
+        }
         if (physical) for (int i = 1; i < SDL_SCANCODE_COUNT; ++i) {
             if (shortcuts_[i] || (!physical[i] && (preview || !pressed_[i]))) continue;
 #ifdef EAGLER_NATIVE_TOUCH

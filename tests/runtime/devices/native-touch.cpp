@@ -11,6 +11,7 @@
 #include <cstdio>
 #include <fstream>
 #include <string>
+#include "panel-input.hpp"
 
 using namespace eagler::touch;
 
@@ -257,6 +258,11 @@ int main() {
         layout["controls"]["fire"] = {{"x", 1 - x}, {"y", .5}};
     }
     const auto path = "native-touch-" + std::to_string(SDL_GetTicksNS()) + ".json";
+    auto panel = config;
+    panel["magnifierEnabled"] = false;
+    std::ofstream(path) << panel;
+    assert(Configure(path.c_str(), {FireMode::Held}));
+    verifyPanelInput();
     std::ofstream(path) << config;
     assert(Configure(path.c_str(), {FireMode::Held}));
     verify(960, 540, .25f);

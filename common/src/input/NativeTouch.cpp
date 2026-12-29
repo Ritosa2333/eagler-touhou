@@ -71,6 +71,7 @@ struct State {
     struct {bool supported=false,ready=false;double interval=0,peak=0;unsigned longs=0;const char* profile=nullptr;} displayTiming;
     Pinch pinch;
 } state;
+std::uint64_t panelOpenings=0;
 const char* Tr(const char* key){return state.panels.Text(key);}
 float Number(const Json& j,const char* key,float fallback,float minimum,float maximum){
     const auto i=j.find(key);if(i==j.end()||!i->is_number())return fallback;
@@ -224,6 +225,7 @@ void Activate(Control control){
     if(control==Rotate&&state.rotate)state.rotate();
     if(control==Exit){SDL_Event event{};event.type=SDL_EVENT_QUIT;SDL_PushEvent(&event);}
     if(state.panels.Open()){
+        ++panelOpenings;
         state.uiKeys.fill(false);state.uiPressed.fill(false);
         const auto* keys=SDL_GetKeyboardState(nullptr);for(int i=0;i<SDL_SCANCODE_COUNT;++i)state.suppressedKeys[i]=state.suppressedKeys[i]||keys[i];
         state.controls.focus=false;state.controls.joystickX=state.controls.joystickY=0;state.pinch={};CancelPulses();
@@ -540,6 +542,11 @@ void SetCallbacks(void (*preferences)(int,int,bool),void (*preview)(int,int),voi
     state.preferences=preferences;state.panels.preview=preview;state.rotate=rotate;
 }
 bool CapturesInput(){return state.panels.Open();}
+bool PanelOpenedSince(std::uint64_t& cursor){
+    if(cursor==panelOpenings)return false;
+    cursor=panelOpenings;
+    return true;
+}
 bool ProcessEvent(const SDL_Event& event,Pointer pointer){
     if(!state.configured)return false;
     const auto eventWindow=input::InputWindowID(event);
