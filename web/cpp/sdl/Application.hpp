@@ -9,6 +9,6 @@ class Application {
 public:
  Application();~Application();bool initialize(bool audio_device=true);
  bool step(u32 held,u32 pressed,u32 repeated,float fps=60,bool lost_focus=false);
- const std::string& error()const;const i32* projection()const;
+ const std::string& error()const;
 };
 }
