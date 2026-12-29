@@ -2,7 +2,7 @@
 #include "GameMath.hpp"
 #include "Presentation.hpp"
 #ifdef TH_MULTIPLAYER_FIXTURES
-#include "../multiplayer/MotionCadenceProbe.hpp"
+#include <MotionCadenceProbe.hpp>
 #endif
 #include <cmath>
 namespace th08 {
