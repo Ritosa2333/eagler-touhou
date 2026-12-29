@@ -48,6 +48,7 @@ public:
     struct RasterStatistics {u32 runs=0,draws=0,clears=0,skippedDraws=0,skippedClears=0,capacityFences=0,conservativeRuns=0,peakCommands=0,peakBytes=0;};
     RasterStatistics rasterStats{};
     Renderer(int version,Resolve,void*);~Renderer();
+    void shutdown();
     bool initialize(bool unsynchronized=false);void flush();void discard();bool commit();
     // A present request names a mutable FBO, not an immutable frame. Cancel
     // it before rollback starts drawing intermediate states into that FBO.
@@ -84,6 +85,7 @@ private:
     std::array<u8,80> vertexQuad{};bool vertexQuadValid=false;
 #endif
     std::vector<u8> batchBytes,quad,worlds,pixels;bool batching=false,instancing=false;
+    bool ownsSdl=false;
     struct QueuedDraw {State state;Topology primitive;u32 count,first,vertexBytes,instanceOffset,instanceBytes;};
     std::vector<QueuedDraw> queuedDraws;
     std::vector<u8> queuedVertices,queuedInstances;
