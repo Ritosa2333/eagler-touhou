@@ -12,8 +12,10 @@ before(()=>{
   program=join(directory,process.platform==='win32'?'replay.exe':'replay');
   const source=resolve(import.meta.dirname,'../portable/sdl');
   execFileSync(process.env.CXX||'g++',['-std=c++17','-O2','-D_GLIBCXX_ASSERTIONS','-I',source,
+    '-I',resolve(import.meta.dirname,'../../../common/include'),
+    resolve(import.meta.dirname,'../../../common/src/io/Tha1Archive.cpp'),
     resolve(import.meta.dirname,'native/sdl-replay.cpp'),
-    ...['Replay.cpp','ReplayExtension.cpp','Archive.cpp'].map(name=>join(source,name)),'-o',program],
+    ...['Replay.cpp','ReplayExtension.cpp'].map(name=>join(source,name)),'-o',program],
     {encoding:'utf8',windowsHide:true,timeout:60000});
 });
 after(()=>{if(directory)rmSync(directory,{recursive:true,force:true});});
