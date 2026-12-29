@@ -39,12 +39,13 @@ try{
   await wait(()=>room(host)?.seats[1]?.clientId===prefix+'guest','spectator returns to player seat');
   if (multiplayerConfigForProduct(product).inputTiming) {
   send(host,{type:'timing-settings',rollbackEnabled:false,timingChoice:4});
-  await wait(()=>room(guest)?.timingChoice===4&&room(guest)?.adonisMode===1,'timing choice broadcast to guest');
+  await wait(()=>[host,guest].every(client=>room(client)?.timingChoice===4&&room(client)?.adonisMode===1),
+    'both seats receive the manual delay');
   const denied=guest.json.length;send(guest,{type:'timing-settings',rollbackEnabled:false,timingChoice:7});
   await wait(()=>guest.json.slice(denied).some(m=>m.type==='error'),'guest cannot edit timing');
   assert.equal(room(host).timingChoice,4);
   send(host,{type:'timing-settings',rollbackEnabled:false,timingChoice:'auto'});
-  await wait(()=>room(guest)?.timingChoice==='auto','host restores automatic timing');
+  await wait(()=>[host,guest].every(client=>room(client)?.timingChoice==='auto'),'host restores automatic timing');
   }
   const waiting=await open(`room=${id}&lobby=${prefix}waiting&member=${prefix}member_waiting`);send(waiting,{type:'spectate'});
   await wait(()=>room(host)?.spectatorCount===1,'full lobby admits an observer before start');
