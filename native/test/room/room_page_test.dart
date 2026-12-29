@@ -1554,9 +1554,17 @@ void main() {
             await tester.pumpAndSettle();
             await tester.tap(find.text('TURN').last);
             await tester.pumpAndSettle();
-            await tester.runAsync(() => Future<void>.delayed(const Duration(milliseconds: 100)));
+            final routes = server.commands.where(
+              (row) => row['type'] == 'startup-route',
+            );
+            await tester.runAsync(
+              () => _until(
+                tester,
+                () => routes.isNotEmpty && find.text('TURN').evaluate().isNotEmpty,
+              ),
+            );
             await tester.pumpAndSettle();
-            expect(server.commands.where((row) => row['type'] == 'startup-route').single['route'], 'turn');
+            expect(routes.single['route'], 'turn');
             expect(find.text('TURN'), findsOneWidget);
             await tester.pumpWidget(const SizedBox.shrink());
             await tester.pumpAndSettle();
