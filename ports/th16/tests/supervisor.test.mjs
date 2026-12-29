@@ -824,19 +824,6 @@ test('chain-demo: priority order, Remove, Restart, enable/disable', () => {
   assert.equal(run(['chain-demo']).trim(), 'BCCA|CA|CD r=1,1,1 count=3');
 });
 
-test('frame-clock: 60Hz jitter → 1 step, 120Hz → 0/1, 30Hz → 2, long stall → resync 1', () => {
-  const sixty = run(['frame-clock', '1.000', '1.0165', '1.0335', '1.0501', '1.0668']).trim();
-  assert.equal(sixty, '1,1,1,1,1');
-  const onetwenty = run(['frame-clock', '1.000', '1.0083', '1.0167', '1.0250', '1.0333']).trim();
-  assert.equal(onetwenty, '1,0,1,0,1');
-  const thirty = run(['frame-clock', '1.000', '1.0333', '1.0667']).trim();
-  assert.equal(thirty, '1,2,2');
-  const stall = run(['frame-clock', '1.000', '1.0167', '5.0']).trim();
-  assert.equal(stall, '1,1,1');
-  const drift = run(['frame-clock', ...Array.from({length: 61}, (_, i) => String(1 + i * 0.0170))]).trim().split(',').map(Number);
-  assert.equal(drift.reduce((a, b) => a + b, 0), 62, '17.0ms frames: one extra catch-up step over 60 frames');
-});
-
 test('input-edges: pressed on rising edge, repeat after 0x19 held frames then every 8, released on fall', () => {
   const held = ['0x20', '0x20', '0', ...Array.from({length: 34}, () => '0x20'), '0'];
   const rows = run(['input-edges', ...held]).trim().split('\n').map(l => l.split(' '));

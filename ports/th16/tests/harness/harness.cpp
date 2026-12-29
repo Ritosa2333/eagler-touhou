@@ -24,7 +24,6 @@
 //   harness pad-input-bits                      → 0x4018e0 手柄按钮表 → 输入位
 //   harness config-file <th16.cfg>              → 0x43c050 读 + 校验 + 回写；打印字段与 100 字节映像
 //   harness chain-demo                          → ChainManager 走法自检
-//   harness frame-clock <t0> <t1> ...           → 每个墙钟时刻应执行的逻辑步数
 //   harness input-edges <held0> <held1> ...     → 0x405580 边沿/连发/释放位
 //   harness std <th16.dat> <stNN.std>          → STD 头 / 对象 / 四边形 / 实例 / 脚本（0x40ac30）
 //   harness stage-run <th16.dat> <stage> <frames>    → StageManager 单独驱动（0x409db0→0x40add0→每帧 0x409e50），逐帧 JSON
@@ -51,7 +50,6 @@
 #include "../../web/cpp/game/AnmResource.hpp"
 #include "../../web/cpp/game/Bomb.hpp"
 #include "../../web/cpp/game/Chain.hpp"
-#include "../../web/cpp/game/FrameClock.hpp"
 #include "../../web/cpp/game/GameSession.hpp"
 #include "../../web/cpp/game/Input.hpp"
 #include "../../web/cpp/game/Laser.hpp"
@@ -1142,18 +1140,6 @@ int main(int argc, char** argv) {
         trace += "|";
         const i32 r3 = chains.run_update();
         std::printf("%s r=%d,%d,%d count=%u\n", trace.c_str(), r1, r2, r3, chains.update_count());
-        return 0;
-    }
-    if (command == "frame-clock") {
-        // FrameClock：按给定墙钟序列（秒）输出每次应执行的逻辑步数
-        FrameClock clock;
-        std::string out;
-        for (int a = 2; a < argc; ++a) {
-            const u32 steps = clock.begin_frame(std::atof(argv[a]));
-            out += std::to_string(steps);
-            if (a + 1 < argc) out += ",";
-        }
-        std::printf("%s\n", out.c_str());
         return 0;
     }
     if (command == "input-edges") {

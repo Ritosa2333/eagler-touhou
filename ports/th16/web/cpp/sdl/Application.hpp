@@ -53,7 +53,7 @@ public:
     bool initialize(const char* archive_path, u32 render_scale, const char* replay = nullptr);
     // 固定一个逻辑步（含绘制链）+ Present（测试/步进/不限帧回放用）。返回 false = 致命错误。
     bool step(FrameTiming* timing = nullptr);
-    // 按墙钟推进（rAF 时间戳秒），可能执行 0..kMaxSteps 个逻辑步（每步都跑绘制链——0x409f90 等链带逻辑），
+    // 按墙钟推进（rAF 时间戳秒），普通速度走 0 或 1 步。练习加速时每步都跑绘制链，
     // 只 Present 最后一帧
     bool step_at(double wall_seconds, FrameTiming* timing = nullptr);
 
