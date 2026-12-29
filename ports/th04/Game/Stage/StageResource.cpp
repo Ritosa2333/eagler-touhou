@@ -102,6 +102,7 @@ CStageResource::~CStageResource(void)
 		for (auto*& image:bank) SAFE_DESTROY(image);
 #ifdef __EMSCRIPTEN__
  if(m_spriteAtlas)glDeleteTextures(1,&m_spriteAtlas);
+	if (m_bombToneTable) glDeleteTextures(1,&m_bombToneTable);
 #endif
 	SAFE_DELETE(m_pStageStd);
 	if (m_bombToneTexture) glDeleteTextures(1,&m_bombToneTexture);
@@ -668,14 +669,8 @@ void CStageResource::ApplyBombPaletteTone(int tone)
 	// The screen starts with black reverse spaces in TRAM (th04_main.asm:683).
 	// Normal HUD gaiji replace those cells with transparent backgrounds;
 	// their foreground remains TRAM, unaffected by the graphics palette.
-	// A readback keeps the 4-bit operation identical in desktop GL and GLES2.
 	const int width=CGame::s_pCurGame->m_windowWidth;
 	const int height=CGame::s_pCurGame->m_windowHeight;
-	m_bombTonePixels.resize(width*height*4);
-#if defined(TH04_PORTABLE) || defined(__EMSCRIPTEN__)
-	web::graphics::Flush();
-#endif
-	glReadPixels(0,0,width,height,GL_RGBA,GL_UNSIGNED_BYTE,m_bombTonePixels.data());
 	unsigned char ramp[256];
 	const bool reduced=CGame::GVar().m_options.reduceFlashes;
 	for (int c=0;c<256;c++) {
@@ -699,14 +694,54 @@ void CStageResource::ApplyBombPaletteTone(int tone)
 		default: return false;
 		}
 	};
-	for (int y=0;y<height;y++) for (int x=0;x<width;x++) {
-		auto* pixel=m_bombTonePixels.data()+(y*width+x)*4;
-		const int top=height-1-y;
+	const auto region=[this,hudCell](int x,int top) {
 		const bool playfield=x>=m_pStage->m_playAreaUpperLeftX && x<m_pStage->m_playAreaUpperLeftX+384 &&
 			top>=m_pStage->m_playAreaUpperLeftY && top<m_pStage->m_playAreaUpperLeftY+368;
 		const int nativeY=top-(m_pStage->m_playAreaUpperLeftY-16);
 		const bool hud=nativeY>=0 && hudCell(x/8,nativeY/16);
-		if (playfield || (hud && !(pixel[0]|pixel[1]|pixel[2])))
+		return playfield ? 255 : hud ? 128 : 0;
+	};
+#ifdef __EMSCRIPTEN__
+	// Copy on the GPU: a synchronous full-screen readback stalls the room
+	// clock. Row 0 holds the exact DAC ramp; each subsequent texel describes
+	// an aligned 8x8 cell (playfield, black HUD background, or unchanged).
+	web::graphics::Flush();
+	glPushAttrib(GL_ALL_ATTRIB_BITS);
+	glEnable(GL_TEXTURE_2D);
+	if (!m_bombToneTexture) {
+		glGenTextures(1,&m_bombToneTable);
+		glBindTexture(GL_TEXTURE_2D,m_bombToneTable);
+		unsigned char cells[64][256]{};
+		for (int y=0;y<height;y+=8) for (int x=0;x<width;x+=8)
+			cells[1+y/8][x/8]=region(x,y);
+		glTexImage2D(GL_TEXTURE_2D,0,GL_RGBA,256,64,0,GL_LUMINANCE,GL_UNSIGNED_BYTE,cells);
+		glTexParameteri(GL_TEXTURE_2D,GL_TEXTURE_MIN_FILTER,GL_NEAREST);
+		glTexParameteri(GL_TEXTURE_2D,GL_TEXTURE_MAG_FILTER,GL_NEAREST);
+		glGenTextures(1,&m_bombToneTexture);
+		glBindTexture(GL_TEXTURE_2D,m_bombToneTexture);
+		glTexImage2D(GL_TEXTURE_2D,0,GL_RGBA,width,height,0,GL_RGBA,GL_UNSIGNED_BYTE,nullptr);
+		glTexParameteri(GL_TEXTURE_2D,GL_TEXTURE_MIN_FILTER,GL_NEAREST);
+		glTexParameteri(GL_TEXTURE_2D,GL_TEXTURE_MAG_FILTER,GL_NEAREST);
+	}
+	glBindTexture(GL_TEXTURE_2D,m_bombToneTable);
+	unsigned char row[256][4]{};
+	for (int c=0;c<256;c++) row[c][0]=ramp[c];
+	glTexSubImage2D(GL_TEXTURE_2D,0,0,0,256,1,GL_RGBA,GL_UNSIGNED_BYTE,row);
+	glBindTexture(GL_TEXTURE_2D,m_bombToneTexture);
+	glTexParameteri(GL_TEXTURE_2D,GL_TEXTURE_WRAP_S,GL_CLAMP_TO_EDGE);
+	glTexParameteri(GL_TEXTURE_2D,GL_TEXTURE_WRAP_T,GL_CLAMP_TO_EDGE);
+	glCopyTexSubImage2D(GL_TEXTURE_2D,0,0,0,0,0,width,height);
+	web::graphics::BombToneTable(m_bombToneTable);
+#else
+	m_bombTonePixels.resize(width*height*4);
+#if defined(TH04_PORTABLE) || defined(__EMSCRIPTEN__)
+	web::graphics::Flush();
+#endif
+	glReadPixels(0,0,width,height,GL_RGBA,GL_UNSIGNED_BYTE,m_bombTonePixels.data());
+	for (int y=0;y<height;y++) for (int x=0;x<width;x++) {
+		auto* pixel=m_bombTonePixels.data()+(y*width+x)*4;
+		const int area=region(x,height-1-y);
+		if (area==255 || (area==128 && !(pixel[0]|pixel[1]|pixel[2])))
 			for (int c=0;c<3;c++) pixel[c]=ramp[pixel[c]];
 		pixel[3]=255;
 	}
@@ -719,6 +754,7 @@ void CStageResource::ApplyBombPaletteTone(int tone)
 	glTexParameteri(GL_TEXTURE_2D,GL_TEXTURE_MAG_FILTER,GL_NEAREST);
 	glTexParameteri(GL_TEXTURE_2D,GL_TEXTURE_WRAP_S,GL_CLAMP_TO_EDGE);
 	glTexParameteri(GL_TEXTURE_2D,GL_TEXTURE_WRAP_T,GL_CLAMP_TO_EDGE);
+#endif
 	glDisable(GL_BLEND);
 	glDisable(GL_DEPTH_TEST);
 	glDisable(GL_SCISSOR_TEST);
@@ -742,6 +778,9 @@ void CStageResource::ApplyBombPaletteTone(int tone)
 	glMatrixMode(GL_PROJECTION);
 	glPopMatrix();
 	glMatrixMode(GL_MODELVIEW);
+#ifdef __EMSCRIPTEN__
+	web::graphics::BombToneTable(0);
+#endif
 	glPopAttrib();
 }
 

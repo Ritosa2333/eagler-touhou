@@ -118,7 +118,11 @@ private:
 	void RefreshTileColors();
 	GLuint m_bombToneTexture=0;
 	GLuint m_planeOrTexture=0;
+#ifdef __EMSCRIPTEN__
+	GLuint m_bombToneTable=0;
+#else
 	std::vector<unsigned char> m_bombTonePixels;
+#endif
 	std::vector<unsigned char> m_planeOrPixels;
 	C2DImage* m_emptyImage=nullptr;
 	int m_baseMpnTileCount=0;
