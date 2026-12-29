@@ -6,7 +6,7 @@ function savePathPattern(game){
   : /^(?:scoreth10c?\.dat|th10\.cfg|replay\/(?:[^./\\\x00-\x1f][^/\\\x00-\x1f]{0,127}\/)?th10_(?:\d{2}|ud[a-z0-9]{4})\.rpyx?)$/;
 }
 
-export async function initializeSaveStorage({game,runtimeVariant='normal',setCompiledVariant,filesystem,idbfs,sync,beforeMount}){
+export async function initializeSaveStorage({game,runtimeVariant='normal',setCompiledVariant,filesystem,idbfs,sync,beforeMount,loadTemporary}){
  if(game!=='th08'&&game!=='th10')throw Error('Unsupported save-storage game: '+game);
  if(runtimeVariant!=='normal'&&runtimeVariant!=='multiplayer')throw Error('Unsupported runtimeVariant: '+runtimeVariant);
  const multiplayerRuntime=runtimeVariant==='multiplayer';
@@ -40,8 +40,15 @@ export async function initializeSaveStorage({game,runtimeVariant='normal',setCom
 
  beforeMount?.();
  filesystem.mkdirTree(namespace);
- filesystem.mount(idbfs,{},namespace);
- await sync(true);
+ // Never mount IDBFS in a temporary room. A later sync of its stale
+ // snapshot would overwrite changed files and delete newly added ones.
+ if(loadTemporary){
+  if(!multiplayerRuntime)throw Error('Temporary saves require multiplayer');
+  await loadTemporary({filesystem,idbfs,namespace});
+ }else{
+  filesystem.mount(idbfs,{},namespace);
+  await sync(true);
+ }
  return profile;
 }
 
