@@ -2,7 +2,9 @@
 // separately with the pinned reference Renderer and the candidate Renderer.
 #include "Renderer.hpp"
 #include "RasterLiveness.hpp"
+#ifdef __EMSCRIPTEN__
 #include <emscripten.h>
+#endif
 #include <array>
 #include <cstdio>
 #include <cstring>
@@ -328,6 +330,7 @@ bool run(u32 id){
     return true;
 }
 }
+#ifdef __EMSCRIPTEN__
 extern "C" {
 EMSCRIPTEN_KEEPALIVE int ti_initialize(){return initialize();}
 EMSCRIPTEN_KEEPALIVE void ti_queue_mode(u32 enabled){queueMode=enabled!=0;}
@@ -342,3 +345,29 @@ EMSCRIPTEN_KEEPALIVE const u32* ti_metadata(){return metadata.data();}
 EMSCRIPTEN_KEEPALIVE const char* ti_error(){return failure.c_str();}
 EMSCRIPTEN_KEEPALIVE void ti_shutdown(){renderer.reset();images.clear();}
 }
+#else
+// A native rollback player requests both options. Compare the same GPU's
+// readback with the immediate path used by a spectator or fixed-delay room.
+int main(){
+    if(!initialize()){
+        std::fprintf(stderr,"Renderer initialization failed: %s\n",failure.c_str());
+        return 1;
+    }
+    for(u32 id=0;id<std::size(names);++id){
+        queueMode=rasterMode=false;
+        if(!run(id)){
+            std::fprintf(stderr,"%s immediate: %s\n",names[id],failure.c_str());
+            return 1;
+        }
+        const auto expected=result;
+        queueMode=rasterMode=true;
+        if(!run(id)||expected!=result){
+            std::fprintf(stderr,"%s rollback: %s\n",names[id],failure.empty()?"pixel mismatch":failure.c_str());
+            return 1;
+        }
+        std::printf("%s: %zu bytes match\n",names[id],result.size());
+    }
+    renderer.reset();
+    return 0;
+}
+#endif
