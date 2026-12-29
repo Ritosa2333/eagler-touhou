@@ -1,13 +1,13 @@
 #include "NativeHost.hpp"
 #include "Versus.hpp"
 #include "OrderedOutput.hpp"
+#include "RoomSetup.hpp"
 
 #include <SDL3/SDL_main.h>
 #include <SDL3/SDL.h>
 #include <eagler/input/LauncherGamepad.hpp>
 #include <eagler/input/NativeTouch.hpp>
 #include <eagler/io/NativeRuntime.hpp>
-#include <eagler/netplay/CooperativeRoomLaunch.hpp>
 #include <eagler/netplay/NativeRoomSocket.hpp>
 #include <eagler/netplay/RoomHost.hpp>
 #include <algorithm>
@@ -20,7 +20,6 @@
 namespace th19::native {
 namespace {
 using Json = nlohmann::json;
-using Launch = eagler::netplay::CooperativeRoomLaunch;
 using Host = eagler::netplay::RoomHost;
 extern "C" void th19_touch_side(Word);
 extern "C" std::uintptr_t th19_touch_sample(Word);
@@ -54,9 +53,7 @@ Input sample(Word side) {
 }
 
 class Room final : public FrameSource {
-    Launch launch;
-    Match match;
-    std::string signal;
+    RoomSetup setup;
     std::unique_ptr<Host> host;
     OrderedOutput output;
     std::unique_ptr<Netplay::NativeRoomSocket> relay;
@@ -110,22 +107,22 @@ class Room final : public FrameSource {
     }
     void start() {
         received = SDL_GetTicks();
-        host = std::make_unique<Host>("th19mp", launch.relay, launch.client, launch.run);
-        if (launch.spectator) {
-            observer = std::make_unique<Observer>(match);
-            relay = std::make_unique<Netplay::NativeRoomSocket>(launch.relay);
+        host = std::make_unique<Host>("th19mp", setup.launch.relay, setup.launch.client, setup.launch.run);
+        if (setup.launch.spectator) {
+            observer = std::make_unique<Observer>(setup.match);
+            relay = std::make_unique<Netplay::NativeRoomSocket>(setup.launch.relay);
             return;
         }
-        th19_touch_side(launch.seat);
+        th19_touch_side(setup.launch.seat);
         players = std::make_unique<Versus>(
-            match, launch.seat, [this](const Packet &p) { output.send(p); },
+            setup.match, setup.launch.seat, [this](const Packet &p) { output.send(p); },
             [this](const Packet &p) { publish(p); });
         Netplay::RoomCapabilities capabilities;
         capabilities.singleOrderedChannel = true;
-        output.transport.Connect(signal, "th19", launch.seat, 2, false, {}, capabilities);
-        if (launch.seat == 0) {
+        output.transport.Connect(setup.signal, "th19", setup.launch.seat, 2, false, {}, capabilities);
+        if (setup.launch.seat == 0) {
             try {
-                relay = std::make_unique<Netplay::NativeRoomSocket>(launch.relay);
+                relay = std::make_unique<Netplay::NativeRoomSocket>(setup.launch.relay);
                 publishing = true;
             } catch (const std::exception &) {
                 stopPublishing();
@@ -156,28 +153,7 @@ class Room final : public FrameSource {
     }
 
   public:
-    Room(const Json &request, const std::string &generation) : launch(request, "th19mp") {
-        if (launch.generation != generation || launch.count != 2 || launch.difficulty > 3)
-            throw std::runtime_error("Invalid TH19 room generation or seat count");
-        if (!launch.spectator)
-            signal = request.at("signal").get<std::string>();
-        const auto &room = request.at("room");
-        match.build = generation;
-        match.seed = launch.seed ^ (launch.run * 0x9e3779b9u);
-        if (!match.seed)
-            match.seed = 1;
-        match.difficulty = launch.difficulty;
-        match.delay = room.contains("inputDelay") ? Launch::Number(room.at("inputDelay"), 8) : 0;
-        match.rollback = launch.mode != 1;
-        match.characters = {launch.loadouts[0], launch.loadouts[1]};
-        if (room.contains("th19Rules")) {
-            const auto &rules = room.at("th19Rules");
-            if (!rules.is_array() || rules.size() != 9)
-                throw std::runtime_error("Invalid TH19 rules");
-            for (int i = 0; i < 9; ++i)
-                match.rules[i] = Launch::Number(rules[i], 38);
-        }
-    }
+    Room(const Json &request, const std::string &generation) : setup(request, generation) {}
     bool advance(bool focused) override {
         if (!host)
             start();
@@ -196,7 +172,7 @@ class Room final : public FrameSource {
             players->receive(packet);
             received = SDL_GetTicks();
         }
-        players->step(focused ? sample(launch.seat) : Input{});
+        players->step(focused ? sample(setup.launch.seat) : Input{});
         flush();
         return players->phase() != Versus::Phase::Complete;
     }
