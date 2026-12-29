@@ -373,11 +373,6 @@ i32 BrowserRuntime::status(i32 field)const{
 }
 void BrowserRuntime::sound(i32 i,i32 m,float x,bool p){
     const bool silent=spectator_silent(*this);
-#ifdef TH_MULTIPLAYER_FIXTURES
-    if(app.session.netplay.Spectator()){
-        ++spectator_sound_requests;if(silent)++spectator_sound_suppressed;else ++spectator_sound_forwarded;
-    }
-#endif
     if(!silent)audio->sound(i,m,x,p);
 }
 // Music commands carry the native scene's persistent playback state. Replay

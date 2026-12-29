@@ -6,9 +6,6 @@
 #include <type_traits>
 
 namespace th08::multiplayer {
-#ifdef TH_MULTIPLAYER_FIXTURES
-inline bool batch_checkpoint_copies=true;
-#endif
 // Only synchronous BeginFrame inventory scans may defer copies. Close before
 // returning to any native Update/Draw or first-write hook, including failures.
 class CheckpointCapture {
@@ -16,9 +13,6 @@ class CheckpointCapture {
     bool open=false,valid=true;
 public:
     explicit CheckpointCapture(Netplay::RollbackJournal& value):journal(value){
-#ifdef TH_MULTIPLAYER_FIXTURES
-        if(!batch_checkpoint_copies)return;
-#endif
         valid=journal.BeginReadOnlyCapture();open=valid;
     }
     ~CheckpointCapture(){if(open)journal.EndReadOnlyCapture();}

@@ -48,16 +48,6 @@ bool PoolsJournal::BeginFrame(u32 frame,bool extend){
     if(!bullets||Failed()||bytes.IsFrameOpen()||(!extend&&bytes.FrameCount()>=History))return Fail();
     if(!bytes.BeginFrame(frame,extend)||(use_live&&!live.BeginFrame(frame,extend)))return Fail();
     auto& b=*bullets;auto& i=*items;auto& e=*effects;
-#ifdef TH_MULTIPLAYER_FIXTURES
-    if(audit_bullets&&extend){
-        if(bullet_audits.empty())return Fail();
-        bullet_audits.back().end=frame;
-    }else if(audit_bullets){
-        BulletAudit audit{frame,frame,std::vector<u8>(sizeof(b.state.bullets))};
-        std::memcpy(audit.bytes.data(),b.state.bullets,audit.bytes.size());
-        bullet_audits.push_back(std::move(audit));
-    }
-#endif
     // Birth/reuse/cold-write hooks preserve the first value for the interval.
     if(extend)return true;
     CheckpointCapture capture(bytes);if(!capture.Valid())return Fail();
@@ -109,14 +99,6 @@ bool PoolsJournal::BeginFrame(u32 frame,bool extend){
 bool PoolsJournal::EndFrame(){return !Failed()&&bytes.EndFrame()&&(!use_live||live.EndFrame());}
 bool PoolsJournal::UndoTo(u32 frame){
     if(!bullets||Failed()||!bytes.UndoTo(frame)||(use_live&&!live.UndoTo(frame)))return false;
-#ifdef TH_MULTIPLAYER_FIXTURES
-    if(audit_bullets){
-        const auto found=std::find_if(bullet_audits.begin(),bullet_audits.end(),[&](const auto& value){return value.frame==frame;});
-        if(found==bullet_audits.end()||std::memcmp(found->bytes.data(),bullets->state.bullets,found->bytes.size()))return Fail();
-        ++bullet_audit_restores;
-    }
-    while(!bullet_audits.empty()&&bullet_audits.back().frame>=frame)bullet_audits.pop_back();
-#endif
     bullets->presentation_prepared=false;
     bullets->drawing.presentation_marker={};bullets->drawing.snapshot();
     items->pool.presentation_marker={};items->pool.snapshot();
@@ -125,16 +107,7 @@ bool PoolsJournal::UndoTo(u32 frame){
 }
 void PoolsJournal::DiscardBefore(u32 frame){
     bytes.DiscardBefore(frame);live.DiscardBefore(frame);
-#ifdef TH_MULTIPLAYER_FIXTURES
-    while(!bullet_audits.empty()&&bullet_audits.front().end<frame)bullet_audits.pop_front();
-#endif
 }
-#ifdef TH_MULTIPLAYER_FIXTURES
-bool PoolsJournal::SetLiveBullets(bool enabled){
-    if(bytes.IsFrameOpen()||HasHistory()||Failed())return false;
-    use_live=enabled;if(bullets)bullets->creation.live_bullets=enabled?&live:nullptr;return true;
-}
-#endif
 void PoolsJournal::Clear(){
     if(bullets){if(bullets->creation.rollback_journal==&bytes)bullets->creation.rollback_journal=nullptr;
         if(bullets->creation.live_bullets==&live)bullets->creation.live_bullets=nullptr;
@@ -142,9 +115,6 @@ void PoolsJournal::Clear(){
     if(items&&items->pool.rollback_journal==&bytes)items->pool.rollback_journal=nullptr;
     if(effects&&effects->rollback_journal==&bytes)effects->rollback_journal=nullptr;
     bullets=nullptr;items=nullptr;effects=nullptr;rng=nullptr;bytes.Clear();live.Clear();failed=false;
-#ifdef TH_MULTIPLAYER_FIXTURES
-    bullet_audits.clear();
-#endif
 }
 u32 PoolsJournal::AuditHash()const{
     if(!bullets)return 0;

@@ -3,15 +3,8 @@
 #include <cmath>
 namespace th08 {
 namespace {
-#ifdef TH_MULTIPLAYER_FIXTURES
-bool interior_view_enabled=true;
-#endif
 void direction(Vec3& vector,float angle,float speed){vector.x=(cosine(angle)*number(speed)).to_float();vector.y=(sine(angle)*number(speed)).to_float();}
 }
-#ifdef TH_MULTIPLAYER_FIXTURES
-void fixture_interior_view(bool enabled)noexcept{interior_view_enabled=enabled;}
-#include <BulletMotionProbe.inc>
-#endif
 Extended bullet_aim_extended(const Vec3& origin,const Vec3& target)noexcept{
     const float x=Scalar::sub(target.x,origin.x),y=Scalar::sub(target.y,origin.y);
     if(x==0&&y==0)return number(1.5707963705062866f);
@@ -19,9 +12,6 @@ Extended bullet_aim_extended(const Vec3& origin,const Vec3& target)noexcept{
 }
 float bullet_aim(const Vec3& origin,const Vec3& target)noexcept{return bullet_aim_extended(origin,target).to_float();}
 bool bullet_in_view(const Vec3& p,float width,float height)noexcept{
-#ifdef TH_MULTIPLAYER_FIXTURES
-    if(interior_view_enabled)
-#endif
     // A nonnegative sprite centered inside the playfield intersects it under
     // every supported arithmetic mode. Fringe and unusual values stay exact.
     if(width>=0&&height>=0&&p.x>=0&&p.x<=384&&p.y>=0&&p.y<=448)return true;

@@ -8,7 +8,7 @@ void PlayerLife::die(){
 #ifdef TH_ENABLE_MULTIPLAYER_GAMEPLAY
     if(state.team_bomb_protection.current>0)return;
 #endif
-#if defined(TH_MULTIPLAYER_FIXTURES) || defined(TH_MULTIPLAYER_RESOURCE_TRACE)
+#if defined(TH_MULTIPLAYER_RESOURCE_TRACE)
     multiplayer::diagnostic::Scope trace("death.hit",multiplayer::diagnostic::Seat(&context));
 #endif
     // th08_dissolve @ 0044abe9: count every entry into the deathbomb window,
@@ -52,7 +52,7 @@ void PlayerLife::die(){
     actions.cancel_item_homing();
 }
 bool PlayerLife::resolve_death(const ShotProfile& profile){
-#if defined(TH_MULTIPLAYER_FIXTURES) || defined(TH_MULTIPLAYER_RESOURCE_TRACE)
+#if defined(TH_MULTIPLAYER_RESOURCE_TRACE)
     multiplayer::diagnostic::Scope trace("death.resolve",multiplayer::diagnostic::Seat(&context));
 #endif
     if(state.predead_count!=0){

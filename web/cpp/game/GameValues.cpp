@@ -53,7 +53,7 @@ bool GameValues::add_power(i32 value){if(tampered())return false;globals.power=(
 bool GameValues::add_deaths(i32 value){if(tampered())return false;globals.deaths=(Extended::from_int(value)+number(globals.deaths)).to_float();globals.deaths_stage=(Extended::from_int(value)+number(globals.deaths_stage)).to_float();high_score.deaths=wrapping_add(high_score.deaths,1);update_integrity();return true;}
 bool GameValues::count_bombs(i32 value){if(tampered())return false;globals.bombs_used=(Extended::from_int(value)+number(globals.bombs_used)).to_float();globals.bombs_used_stage=(Extended::from_int(value)+number(globals.bombs_used_stage)).to_float();update_integrity();return true;}
 void GameValues::add_time_orbs(i32 value){
-#if defined(TH_MULTIPLAYER_FIXTURES) || defined(TH_MULTIPLAYER_RESOURCE_TRACE)
+#if defined(TH_MULTIPLAYER_RESOURCE_TRACE)
     multiplayer::diagnostic::Scope trace("time.shared_add",-1,value);
 #endif
     if(value<0&&globals.time_orbs<wrapping_sub(0,value)){globals.time_orbs=0;return;}

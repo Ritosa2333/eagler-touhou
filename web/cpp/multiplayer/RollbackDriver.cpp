@@ -10,17 +10,6 @@
 #include "../platform/MonotonicClock.hpp"
 
 namespace th08::multiplayer {
-#ifdef TH_MULTIPLAYER_FIXTURES
-extern "C" const u32* multiplayer_replay_gameplay_state(BrowserRuntime* runtime);
-void SnapshotCanonicalPlayerRegions();
-void fixture_performance_input(BrowserRuntime&,u32 frame,Netplay::FrameInput&);
-u32 CanonicalPlayerField(u32 offset);
-u32 CanonicalPlayerFieldByteOffset(u32 offset);
-u32 CanonicalResourceTraceLocation(u32 offset,u32* out);
-namespace {bool fixture_skip_resim_visual_enabled=false,fixture_skip_resim_geometry_enabled=false;}
-bool fixture_skip_resim_visual(bool enabled){fixture_skip_resim_visual_enabled=enabled;return enabled;}
-bool fixture_skip_resim_geometry(bool enabled){fixture_skip_resim_geometry_enabled=enabled;return enabled;}
-#endif
 namespace {
 u8 route_state(const GameplaySession& session,const SessionSetup& setup){
     if(session.multiplayer_route_state<=2)return session.multiplayer_route_state;
@@ -35,10 +24,6 @@ u8 route_state(const GameplaySession& session,const SessionSetup& setup){
 }
 }
 RollbackDriver::RollbackDriver(BrowserRuntime& r):runtime(r),network(r.app.session.netplay){
-#ifdef TH_MULTIPLAYER_FIXTURES
-    skip_resim_visual=fixture_skip_resim_visual_enabled;
-    skip_resim_geometry=fixture_skip_resim_geometry_enabled;
-#endif
 }
 const char* RollbackDriver::Error()const{return failed?error:network.Error();}
 bool RollbackDriver::FailNetwork(const char* operation){
@@ -62,18 +47,9 @@ bool RollbackDriver::FailNativeUpdate(u32 frame,bool updated){
     return Fail(native_error);
 }
 bool RollbackDriver::Connect(const char* relay){
-#ifdef TH_MULTIPLAYER_FIXTURES
-    diagnostic_spectator_checkpoint_frame=Netplay::INVALID_FRAME;
-    diagnostic_spectator_checkpoint_canonical.fill(0);
-#endif
     return !failed&&network.Connect(relay);
 }
 bool RollbackDriver::ConnectSpectator(const char* relay,const char* id){
-#ifdef TH_MULTIPLAYER_FIXTURES
-    diagnostic_spectator_canonical_trace.clear();
-    diagnostic_spectator_checkpoint_frame=Netplay::INVALID_FRAME;
-    diagnostic_spectator_checkpoint_canonical.fill(0);
-#endif
     return !failed&&network.ConnectSpectator(relay,id);
 }
 bool RollbackDriver::Pump(bool capture_follows){
@@ -173,10 +149,6 @@ bool RollbackDriver::Admit(){
         a.session.random={u16(next.seed),u16(next.seed),0};
         spectator_stage_tags.fill({});pending_spectator_frame=Netplay::INVALID_FRAME;
         pending_spectator_initializer.clear();pending_spectator_checkpoint=false;pending_spectator_boss_slots=0;
-#ifdef TH_MULTIPLAYER_FIXTURES
-        diagnostic_spectator_checkpoint_frame=Netplay::INVALID_FRAME;
-        diagnostic_spectator_checkpoint_canonical.fill(0);
-#endif
         // The native teardown/loading graph writes records and emits loading
         // audio outside gameplay frames, just as at the initial bootstrap.
         // Rebind the confirmed-output journals only when the new world starts.
@@ -193,12 +165,6 @@ bool RollbackDriver::Admit(){
 bool RollbackDriver::RunFrame(bool render){
     auto& a=runtime.app;auto& session=a.session;auto& net=session.netplay;
     const auto frame=net.NextFrame();auto decision=net.Prepare(frame);
-#ifdef TH_MULTIPLAYER_FIXTURES
-    // Measurement control only: keep the native simulation/render workload,
-    // but wait for exact input instead of predicting. Step still captures and
-    // transmits input before admission; this is not a shipped netplay policy.
-    if(diagnostic_exact_only&&decision.predictedMask){session.network_waiting=true;return true;}
-#endif
     if(!decision.canAdvance){session.network_waiting=true;return true;}
     if(!net.AllowsRollback()&&decision.predictedMask)return Fail("exact-input mode attempted prediction");
     if(frame==0){
@@ -240,51 +206,24 @@ bool RollbackDriver::RunFrame(bool render){
                 else pending_spectator_frame=Netplay::INVALID_FRAME;
             }else network.DisableSpectatorPublishing();
         }
-#ifdef TH_MULTIPLAYER_FIXTURES
-        if(checkpoint&&!pending_spectator_initializer.empty()){
-            const auto* hash=multiplayer_replay_gameplay_state(&runtime);
-            if(hash&&hash[0]==1){
-                diagnostic_spectator_checkpoint_frame=frame;
-                std::copy(hash,hash+13,diagnostic_spectator_checkpoint_canonical.begin());
-            }
-        }
-#endif
         a.game.globals.spectator_boss_slots=0;
     }
     if(runtime.replay_archive.Recording()&&!runtime.replay_archive.BeginFrame(frame))return Fail("Replay frame stamp failed");
     const auto confirmed=net.ConfirmedThrough();
     checkpoint_open=bound&&(confirmed==Netplay::INVALID_FRAME||frame>confirmed);
-#ifdef TH_MULTIPLAYER_FIXTURES
-    checkpoint_open=checkpoint_open||(bound&&diagnostic_always_snapshot);
-    const auto capture_start=monotonic_ms();
-#endif
     // No future correction can target an exact, contiguous confirmed prefix.
     // Release its older records before running without an open checkpoint, so
     // native first-write hooks see no outstanding rewindable ownership.
     if(bound&&!checkpoint_open){world->DiscardBefore(frame+1);textures->DiscardBefore(frame+1);}
     const bool extend=checkpoint_open&&world->CanExtend(frame,checkpoint_span);
     checkpoint_previous_bytes=extend?world->BytesForFrame(frame-1)+textures->BytesForFrame(frame-1):0;
-#ifdef TH_MULTIPLAYER_FIXTURES
-    checkpoint_previous_owner={};
-    if(extend){const auto prior=world->DiagnosticBytesForFrame(frame-1);for(u32 i=0;i<5;++i)checkpoint_previous_owner[i]=prior[i];checkpoint_previous_owner[5]=textures->BytesForFrame(frame-1);}
-#endif
     if(checkpoint_open){
         if(!world->BeginFrame(frame,extend))return Fail("begin world frame failed");
-#ifdef TH_MULTIPLAYER_FIXTURES
-        const auto texture_started=monotonic_ms();
-#endif
         if(!textures->BeginFrame(frame,extend))return Fail("begin world frame failed");
-#ifdef TH_MULTIPLAYER_FIXTURES
-        diagnostic_texture_begin_ms+=monotonic_ms()-texture_started;
-#endif
     }
-#ifdef TH_MULTIPLAYER_FIXTURES
-    diagnostic_capture_ms+=monotonic_ms()-capture_start;
-    if(checkpoint_open&&!extend)++diagnostic_snapshots;else if(bound)++diagnostic_skipped;
-#endif
     if(!audio.BeginFrame(frame)||!files.BeginFrame(frame))return Fail("begin output frame failed");
     open=true;session.network_frame=decision;session.network_frame_open=true;
-#if defined(TH_MULTIPLAYER_FIXTURES) || defined(TH_MULTIPLAYER_RESOURCE_TRACE)
+#if defined(TH_MULTIPLAYER_RESOURCE_TRACE)
     diagnostic::Begin(runtime,frame,decision.predictedMask,correcting);
 #endif
     if(a.in_game()){
@@ -292,32 +231,20 @@ bool RollbackDriver::RunFrame(bool render){
         if(!a.game.commit_frame_inputs(gameplay.data(),session.player_count))return Fail("committed input handoff failed");
     }
     if(decision.predictedMask)++predicted;
-#ifdef TH_MULTIPLAYER_FIXTURES
-    const auto update_start=monotonic_ms();
-#endif
     const bool updated=a.update();
     if(!updated||runtime.capture_failed)return FailNativeUpdate(frame,updated);
-#ifdef TH_MULTIPLAYER_FIXTURES
-    diagnostic_update_ms+=monotonic_ms()-update_start;
-#endif
-#if defined(TH_MULTIPLAYER_FIXTURES) || defined(TH_MULTIPLAYER_RESOURCE_TRACE)
+#if defined(TH_MULTIPLAYER_RESOURCE_TRACE)
     diagnostic::Event("frame.after_update");
 #endif
     if(generation_transition_pending&&a.supervisor.state.target==i32(th08::Scene::Game))generation_transition_pending=false;
     if(!render)return true;
-#ifdef TH_MULTIPLAYER_FIXTURES
-    const auto draw_start=monotonic_ms();
-#endif
     const bool drawn=a.draw();
-#ifdef TH_MULTIPLAYER_FIXTURES
-    diagnostic_draw_ms+=monotonic_ms()-draw_start;
-#endif
     return drawn&&FinishFrame();
 }
 bool RollbackDriver::FinishFrame(){
     if(failed||!open)return false;
     auto& session=runtime.app.session;auto& net=session.netplay;const auto frame=net.NextFrame();
-#if defined(TH_MULTIPLAYER_FIXTURES) || defined(TH_MULTIPLAYER_RESOURCE_TRACE)
+#if defined(TH_MULTIPLAYER_RESOURCE_TRACE)
     diagnostic::End(runtime);
 #endif
     if((checkpoint_open&&(!world->EndFrame()||!textures->EndFrame()))||!audio.EndFrame()||!files.EndFrame())return Fail("end frame ownership failed");
@@ -335,12 +262,6 @@ bool RollbackDriver::FinishFrame(){
     if(checkpoint_open){
         const auto size=world->BytesForFrame(frame)+textures->BytesForFrame(frame);
         max_bytes=std::max(max_bytes,u32(size));
-#ifdef TH_MULTIPLAYER_FIXTURES
-        diagnostic_snapshot_bytes+=size-checkpoint_previous_bytes;
-        const auto owners=world->DiagnosticBytesForFrame(frame);
-        for(u32 i=0;i<5;++i)diagnostic_owner_bytes[i]+=owners[i]-checkpoint_previous_owner[i];
-        diagnostic_owner_bytes[5]+=textures->BytesForFrame(frame)-checkpoint_previous_owner[5];
-#endif
     }
     checkpoint_open=false;
     open=false;session.network_frame_open=false;++runtime.multiplayer_logic_frame;
@@ -351,16 +272,8 @@ bool RollbackDriver::Correct(double callback_start_ms){
     auto& net=runtime.app.session.netplay;const auto requested=net.RollbackFrame();
     if(requested==Netplay::INVALID_FRAME&&!net.Correcting())return true;
     if(!bound||!world||!textures)return Fail("correction requested without rollback storage");
-#ifdef TH_MULTIPLAYER_FIXTURES
-    const auto slice_start=monotonic_ms();
-    const auto record_cost=[&](){const auto ms=monotonic_ms()-slice_start;
-        diagnostic_correction_ms+=ms;diagnostic_correction_max_ms=std::max(diagnostic_correction_max_ms,ms);};
-#endif
     if(requested!=Netplay::INVALID_FRAME){
         const auto first=world->CheckpointStart(requested);
-#ifdef TH_MULTIPLAYER_FIXTURES
-        const auto restore_start=monotonic_ms();
-#endif
         // Packets arriving between slices can invalidate an already replayed
         // prefix. Rewind it again while retaining the original live frontier.
         if(first==Netplay::INVALID_FRAME||
@@ -370,12 +283,9 @@ bool RollbackDriver::Correct(double callback_start_ms){
 #if defined(EAGLER_WEB_ROOM_HUD) || defined(TH08_NATIVE_ROOM)
         rollback_depth=std::max(rollback_depth,net.CorrectionEnd()-requested);
 #endif
-#ifdef TH_MULTIPLAYER_FIXTURES
-        diagnostic_restore_ms+=monotonic_ms()-restore_start;
-#endif
         correction_last_visual_suppressed=false;corrected_present_pending=false;
         runtime.correction_present_suppressed=true;correcting=true;++corrections;
-#if defined(TH_MULTIPLAYER_FIXTURES) || defined(TH_MULTIPLAYER_RESOURCE_TRACE)
+#if defined(TH_MULTIPLAYER_RESOURCE_TRACE)
         diagnostic::Restored(runtime,first);
 #endif
     }
@@ -396,9 +306,6 @@ bool RollbackDriver::Correct(double callback_start_ms){
         if(callback_start_ms>=0&&net.NextFrame()<end&&world->CanAdvance()&&
            monotonic_ms()-callback_start_ms>=8.){
             callback_yielded=true;++correction_yields;
-#ifdef TH_MULTIPLAYER_FIXTURES
-            record_cost();
-#endif
             return true;
         }
     }
@@ -407,15 +314,9 @@ bool RollbackDriver::Correct(double callback_start_ms){
        !runtime.app.draw(1.0f,true,true,false)){
         correcting=false;runtime.correction_present_suppressed=false;return Fail("correction boundary redraw failed");
     }
-#ifdef TH_MULTIPLAYER_FIXTURES
-    if(boundary&&correction_last_visual_suppressed&&runtime.app.active())++diagnostic_boundary_visual_redraws;
-#endif
     if(!net.EndCorrection(boundary)){correcting=false;runtime.correction_present_suppressed=false;return Fail("correction frontier failed");}
     correcting=false;runtime.correction_present_suppressed=false;
     corrected_present_pending=true;
-#ifdef TH_MULTIPLAYER_FIXTURES
-    record_cost();
-#endif
     return Commit();
 }
 bool RollbackDriver::CaptureLocalInput(){
@@ -431,9 +332,6 @@ bool RollbackDriver::CaptureLocalInput(){
             if(!net.CaptureLeadInBootstrap(RouteBootstrap({},route)))return false;
         }else sample=RouteBootstrap(sample,route);
     }
-#ifdef TH_MULTIPLAYER_FIXTURES
-    fixture_performance_input(runtime,frame,sample);
-#endif
     return net.CaptureLocal(frame,sample);
 }
 bool RollbackDriver::RunSpectatorInput(const Netplay::SpectatorFramePacket& packet,bool historical){
@@ -461,12 +359,7 @@ bool RollbackDriver::RunSpectatorPlayback(double callback_start_ms){
         session.network_waiting=true;return true;
     }
     const auto restore=[&](const Netplay::SpectatorStageEvent& event){
-#ifdef TH_MULTIPLAYER_FIXTURES
-        diagnostic_spectator_restore_failure=0;
-        return RestoreSpectatorReplayStart(runtime,event,&diagnostic_spectator_restore_failure);
-#else
         return RestoreSpectatorReplayStart(runtime,event);
-#endif
     };
     bool rendered_input=false;
     const auto tick=[&](const Netplay::SpectatorFramePacket& packet,bool historical){
@@ -483,15 +376,6 @@ bool RollbackDriver::RunSpectatorPlayback(double callback_start_ms){
         // frame that it should draw or commit again.
         session.network_frame_open=false;
         ++runtime.multiplayer_logic_frame;
-#ifdef TH_MULTIPLAYER_FIXTURES
-        if(const auto* canonical=multiplayer_replay_gameplay_state(&runtime);canonical&&canonical[0]==1){
-            std::array<u32,14> sample{};sample[0]=packet.frame+1;
-            std::copy(canonical,canonical+13,sample.begin()+1);
-            if(diagnostic_spectator_canonical_trace.size()==4096)
-                diagnostic_spectator_canonical_trace.erase(diagnostic_spectator_canonical_trace.begin());
-            diagnostic_spectator_canonical_trace.push_back(sample);
-        }
-#endif
         rendered_input=true;return true;
     };
     const auto should_yield=[&](){return callback_start_ms>=0&&monotonic_ms()-callback_start_ms>=8.;};
@@ -526,9 +410,6 @@ bool RollbackDriver::Step(bool render,double callback_start_ms){
     // return and every correction continuation flushes before doing work.
     bool capture_before_restore=initialized&&Stable()&&bound&&world->CanAdvance()&&net.CanCapture()&&
         (net.Setup().version<6||net.RollbackFrame()==Netplay::INVALID_FRAME);
-#ifdef TH_MULTIPLAYER_FIXTURES
-    capture_before_restore=capture_before_restore&&diagnostic_early_input;
-#endif
     if(!capture_before_restore&&!FlushInputs())return false;
     if(network.SpectatorFinished()){session.network_waiting=true;return true;}
     if(net.PreparingWorld()&&!Stable()&&(!net.CanStart()||!initialized)){
@@ -562,9 +443,6 @@ bool RollbackDriver::Step(bool render,double callback_start_ms){
     u32 sent_frame=Netplay::INVALID_FRAME,sent_generation=net.Generation();
     bool early_input=bound&&world->CanAdvance()&&!net.ReadOnly()&&
         (net.Setup().version<6||net.RollbackFrame()==Netplay::INVALID_FRAME);
-#ifdef TH_MULTIPLAYER_FIXTURES
-    early_input=early_input&&diagnostic_early_input;
-#endif
     if(early_input&&net.CanCapture()){
         if(!CaptureLocalInput()){Fail("local capture failed");FlushInputs();return false;}
         sent_frame=net.NextCaptureFrame()-1;
@@ -601,7 +479,7 @@ bool RollbackDriver::Step(bool render,double callback_start_ms){
 void RollbackDriver::Shutdown(){
     spectator_stage_tags.fill({});pending_spectator_frame=Netplay::INVALID_FRAME;
     pending_spectator_initializer.clear();pending_spectator_checkpoint=false;pending_spectator_boss_slots=0;
-#if defined(TH_MULTIPLAYER_FIXTURES) || defined(TH_MULTIPLAYER_RESOURCE_TRACE)
+#if defined(TH_MULTIPLAYER_RESOURCE_TRACE)
     diagnostic::Disable(runtime);
 #endif
     if(!initialized&&!bound&&!network.Enabled())return;
