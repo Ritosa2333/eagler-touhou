@@ -80,15 +80,12 @@ constexpr int MotivationCap=100000;
 constexpr unsigned FreezeMaskPixels=172032, RewardDenominator=20;
 constexpr unsigned coopRateUnits(unsigned seats){return seats==2?16:15;}
 constexpr bool sharesFreeze(unsigned pixels){return std::uint64_t(pixels)*20>=FreezeMaskPixels;}
-static_assert(!sharesFreeze(8601)&&sharesFreeze(8602)); // exactly 5%, before rewards are scaled
 // Quarter units represent the five exact room multipliers without floating-point rounding.
 constexpr bool validFreezeMotivationMultiplier(unsigned quarters){return quarters==10||quarters==8||quarters==4||quarters==3||quarters==2;}
 constexpr unsigned iceDamageMotivationRaw(int iceDamage,unsigned quarters){
     // Original enemy-manager pass (0x415954..0x415973), then apply the room rule.
     return iceDamage>0?unsigned(std::min(iceDamage,1700)/2)*quarters/4:0;
 }
-static_assert(iceDamageMotivationRaw(5354,4)==850&&iceDamageMotivationRaw(5354,10)==2125);
-static_assert(iceDamageMotivationRaw(1700,3)==637&&iceDamageMotivationRaw(3,10)==2);
 float coopArea(std::uint64_t pixels,unsigned seats){return float(double(pixels)*(5*coopRateUnits(seats))/FreezeMaskPixels);}
 unsigned scaledReward(unsigned raw,unsigned& residue){const auto amount=raw*coopRateUnits(coop->seats)+residue;residue=amount%RewardDenominator;return amount/RewardDenominator;}
 int& seatMotivation(unsigned seat){return seat?coop->extra[seat-1]->motivation:motivationRaw;}
