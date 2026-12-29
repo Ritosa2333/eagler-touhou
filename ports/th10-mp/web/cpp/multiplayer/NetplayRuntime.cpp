@@ -79,7 +79,7 @@ bool NetplayRuntime::ConnectSpectator(const char* relayUrl,const char* spectator
     network_gap_tail_enabled_=network_tail_presentation_enabled_=false;
     spectator_retired_=false;spectator_publish_frame_=spectator_receive_frame_=0;
     spectator_timing_ready_=setup_.version<4||setup_.adonis_mode==0;spectator_deadline_=network_now_+45'000;
-    spectator_frames_.clear();spectator_stage_playback_.Clear();spectator_stage_view_.Clear();
+    spectator_frames_.clear();spectator_stage_playback_={};spectator_stage_view_.Clear();
     spectator_recorded_frames_={};spectator_error_.clear();return true;
 }
 
@@ -99,10 +99,16 @@ bool NetplayRuntime::ReceiveSpectatorStageWire(const u8* bytes,std::size_t size)
 bool NetplayRuntime::DrainSpectatorFrames(){
     std::uint64_t session;std::uint32_t seed;
     if(transport_.TakeSpectatorSession(&session,&seed)){
+        // A relay reconnect replays the same bootstrap and history. Only a
+        // viewer already following this match should rejoin at its live edge.
+        const bool resumeLive=session==setup_.sessionId&&seed==setup_.seed&&
+            spectator_stage_playback_.Following()&&!spectator_stage_playback_.Paused();
         auto setup=setup_;setup.sessionId=session;setup.seed=seed;
         if(!Configure(setup,session)||!core_.Reset(core_config(setup,session,0)))return false;
         setup_=setup;
-        spectator_frames_.clear();spectator_stage_playback_.Clear();
+        spectator_frames_.clear();
+        using Playback=Netplay::SpectatorStagePlayback;
+        spectator_stage_playback_=Playback(Playback::RestoreMode::Stage,resumeLive);
         spectator_receive_frame_=0;spectator_timing_ready_=setup_.version<4||setup_.adonis_mode==0;
         spectator_deadline_=network_now_+45'000;spectator_error_.clear();
     }
@@ -455,7 +461,7 @@ void NetplayRuntime::Clear() noexcept {
     initial_wait_started_=false;initial_wait_since_=0;initial_wait_error_.clear();
     spectator_=spectator_retired_=false;spectator_publish_frame_=spectator_receive_frame_=0;
     spectator_timing_ready_=true;spectator_timing_sent_=spectator_publish_failed_=false;spectator_deadline_=0;
-    spectator_frames_.clear();spectator_stage_playback_.Clear();spectator_stage_view_.Clear();
+    spectator_frames_.clear();spectator_stage_playback_={};spectator_stage_view_.Clear();
     spectator_recorded_frames_={};spectator_error_.clear();
     gate_.Clear();
     core_.Clear();
