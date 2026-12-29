@@ -593,6 +593,10 @@ int run_room(BrowserRuntime& runtime,const Room& room){
             if(room.host){
                 started=started||net.CanStart();
                 room.host->Pump(net.CanStart());
+                // Finishing the shared simulation still leaves each player
+                // their own score, name and replay menus. Once this player
+                // reaches Title, give the room back to the launcher.
+                if(net.Retired()&&!net.Spectator()&&runtime.app.supervisor.state.active==i32(Scene::Title))break;
                 if(eagler::overlay::TakeRoomReturnRequest()){room_return=true;break;}
             }
             if(!net.Spectator()&&network.CalibrationStatus()[1]==unsigned(Netplay::AdonisStartup::Stage::Unavailable)+1){
