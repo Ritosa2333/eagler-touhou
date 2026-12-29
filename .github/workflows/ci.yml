@@ -13,7 +13,8 @@ jobs:
   source-history:
     name: Source history
     runs-on: ubuntu-latest
-    timeout-minutes: 20
+    # A new join can require walking both parents across the full import history.
+    timeout-minutes: 60
     steps:
     - uses: actions/checkout@v7
       with:
