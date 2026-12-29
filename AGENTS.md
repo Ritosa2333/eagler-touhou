@@ -17,6 +17,7 @@
 | 约定 | 验证 |
 | --- | --- |
 | 大厅、房间和诊断共用联机入口的握手时限。切到慢线路后再次连接也应可用。 | CI 运行 `relay-entry-routing.test.mjs` 和 `network-dialog.test.mjs`，覆盖慢握手、超时、取消和诊断应答。 |
+| 发布计划从发布器的 `candidate` 读取同一份已验收基线，游戏构建仍按版本校验下载输入。 | `tools/ci/test_launcher_release_policy.py` 在公网读超时和缺少基线时执行计划步骤。 |
 
 # Web 字体
 

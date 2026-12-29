@@ -45,7 +45,7 @@ th03 字体迁移沿用原版资源迁移入口。`migrateNativeTH03Data` 核对
 
 ## 先核对在线版本
 
-`LAUNCHER_PRODUCTION_ORIGIN` 是 CI 读取发布模板的 HTTPS 源，提供与 Release Manifest 摘要一致的原始站点清单和不可变程序文件。
+发布计划通过测试站的只读 `candidate` 命令获取已验收的正式版本、作品和文件路径。构建游戏时再从 `LAUNCHER_PRODUCTION_ORIGIN` 获取原始清单和程序，核对版本及文件摘要。
 
 1. 保存玩家站的 [Site Manifest](https://touhouonline.com/site-manifest.json)、[下载清单](https://touhouonline.com/release-catalog.json)和 [Deployment Manifest](https://touhouonline.com/deployment.json)。把 Site Manifest 保存为 `production-site-manifest.json`，组装时用它核对作品范围。
 2. 分别核对香港主站、大陆回退站和 Cloudflare 的当前版本。Linux 节点记录实际 Web 根目录、符号链接和解析后的版本目录，Cloudflare 记录活动版本与流量比例。各节点分别记录回退目标。
