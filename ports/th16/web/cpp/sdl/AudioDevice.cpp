@@ -488,7 +488,7 @@ struct AudioDevice::Impl {
             std::fclose(file);
             if (got != track->samples.size()) { why = "audio: cannot read " + entry.name + " from " + path; return nullptr; }
         } else {
-            why = "audio: cannot open " + path;
+            if (errno != ENOENT) why = "audio: cannot open " + path;
             return nullptr;
         }
         pcm_cache[cache_next] = track;
@@ -629,11 +629,11 @@ bool AudioDevice::initialize(Archive& archive, bool device) {
 void AudioDevice::open_stream(const BgmEntry& entry) {
     Impl& a = *impl;
     Impl::Stream& s = a.stream;
+    error.clear();
     if (!a.music_on) {
         const auto guard = a.lock();
         s.close();
         s.entry = entry;
-        error.clear();
         return;
     }
     const u32 block = std::max<u32>(1, entry.block_align);
@@ -647,8 +647,7 @@ void AudioDevice::open_stream(const BgmEntry& entry) {
     bool opened = false;
     if (!thbgm_path.empty()) {
 #if defined(TH16_DEVICE_AUDIO)
-        std::string why;
-        next->track = a.load_pcm_track(thbgm_path, entry, why);
+        next->track = a.load_pcm_track(thbgm_path, entry, error);
         if (next->track) {
             ma_data_source_config cfg = ma_data_source_config_init();
             cfg.vtable = &kPcmMemoryVtable;
@@ -692,7 +691,8 @@ void AudioDevice::open_stream(const BgmEntry& entry) {
             const auto guard = a.lock();
             s.close();
             s.entry = entry;
-            error.clear();
+            // A missing optional OGG must not hide a short read or a failed
+            // open of an existing PCM archive.
             return;
         }
         ma_decoder_config cfg = ma_decoder_config_init(ma_format_s16, entry.channels, entry.sample_rate);
@@ -731,6 +731,12 @@ void AudioDevice::open_stream(const BgmEntry& entry) {
             s.entry = entry;
             return;
         }
+#if defined(TH16_DEVICE_AUDIO)
+        if (!error.empty()) {
+            SDL_LogWarn(SDL_LOG_CATEGORY_AUDIO, "%s. Using %s", error.c_str(), path.c_str());
+            error.clear();
+        }
+#endif
     }
 #if defined(TH16_DEVICE_AUDIO)
     // 流锁内接入：音频回调此刻不在混音器里，换源对它是一次原子替换

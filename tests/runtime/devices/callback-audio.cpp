@@ -132,6 +132,48 @@ static void retryMusic(AudioDevice& device, bool damaged) {
     assert(*std::max_element(pcm, pcm + 128) > 0.1f);
     device.stop_music();
 }
+#elif defined(TH16_HAS_SDL)
+static void retryMusic(AudioDevice& device, bool fallback) {
+    const auto directory = "th16-track-" + std::to_string(SDL_GetTicksNS());
+    assert(std::filesystem::create_directory(directory));
+    device.music_directory = directory;
+    device.thbgm_path = directory + "/thbgm.dat";
+    auto& output = device.music_output();
+    // Use the marker's payload as an archive entry starting at byte 44.
+    th16::BgmEntry entry{"probe.wav", 44, 4096, 0, 4096};
+    output.open(entry);
+    assert(!device.music_open() && device.error.empty());
+
+    Bytes bytes;
+    sample(bytes);
+    auto write = [&](const std::string& path, size_t size) {
+        std::ofstream file(path, std::ios::binary);
+        file.write(reinterpret_cast<const char*>(bytes.data()), size);
+        file.close();
+        assert(file);
+    };
+    write(device.thbgm_path, bytes.size() - 4);
+    output.open(entry);
+    assert(!device.music_open() && device.error.find(device.thbgm_path) != std::string::npos);
+    // The fallback decoder detects this in-memory WAV by its header.
+    const auto optional = directory + "/probe.ogg";
+    write(fallback ? optional : device.thbgm_path, bytes.size());
+    output.open(entry);
+    if (fallback) assert(std::filesystem::remove(optional));
+    assert(std::filesystem::remove(device.thbgm_path) && std::filesystem::remove(directory));
+    assert(device.music_open() && device.error.empty());
+    output.play(true, 0);
+    output.start();
+    output.pause();
+    output.seek(entry, 512 * 4);
+    float pcm[128]{};
+    assert(device.mix(pcm, 64));
+    for (float value : pcm) assert(value == 0);
+    output.resume();
+    assert(device.mix(pcm, 64));
+    assert(*std::max_element(pcm, pcm + 128) > 0.1f);
+    output.stop(true);
+}
 #endif
 
 int main() {
@@ -154,7 +196,7 @@ int main() {
             SDL_Delay(75);
             assert(frames(device) == paused);
             float pcm[128]{};
-#if defined(CHECK_TH15)
+#if defined(CHECK_TH15) || defined(TH16_HAS_SDL)
             retryMusic(device, run != 0);
 #endif
 #if defined(TH11_MULTIPLAYER) || defined(TH15_MULTIPLAYER)
