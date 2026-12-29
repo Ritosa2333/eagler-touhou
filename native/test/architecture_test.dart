@@ -311,7 +311,6 @@ const _sizeCeilings = <String, int>{
   'features/game/presentation/touch_layout_preview.dart': 438,
   'features/lobby/presentation/lobby_controller.dart': 406,
   'features/lobby/presentation/lobby_page.dart': 1109,
-  'features/room/presentation/room_controller.dart': 611,
   'features/room/presentation/room_page.dart': 1162,
 };
 

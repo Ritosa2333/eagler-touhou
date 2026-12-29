@@ -23,7 +23,7 @@ extension RoomCommands on RoomController {
     final previous = notice;
     _nativePairOnly = build.webRtc == false;
     _recheckTransport();
-    if (notice != previous) _commandsChanged();
+    if (notice != previous) _roomChanged();
     return !_unsupportedTransport;
   }
 
@@ -229,7 +229,7 @@ extension RoomCommands on RoomController {
     } on Exception {
       if (current()) {
         _setNotice(RoomProblem.rejected);
-        _commandsChanged();
+        _roomChanged();
       }
     } finally {
       if (current()) _pendingSeat = null;
@@ -263,7 +263,7 @@ extension RoomCommands on RoomController {
     } on Exception {
       if (current()) {
         _setNotice(RoomProblem.rejected);
-        _commandsChanged();
+        _roomChanged();
       }
     }
   }
