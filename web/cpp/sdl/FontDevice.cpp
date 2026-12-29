@@ -16,8 +16,7 @@ bool FontDevice::initialize() {
     if (!raster.initialize(mapping_.data(), mapping_.size(), primary)) {
         error = "TH13 dialogue font unavailable: original MS Gothic (/msgothic.ttc or "
                 "/fonts/msgothic.ttc) is absent from the VFS; Japanese dialogue text "
-                "rendering stays BLOCKED (no substitute font per asset red line; see "
-                "artifacts/verification/r4/dialogue/HANDOFF.md)";
+                "rendering stays BLOCKED until the original font is installed.";
         return false;
     }
     ready_ = true;
