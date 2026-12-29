@@ -630,7 +630,21 @@ const initialized=(async()=>{
     enqueue(()=>reopenReplay(path,state[10]));return;}
   }
   practice.tick();
-  if(multiplayerRuntime){updateNetworkDiagnostics(core,app);calibration?.pump();}
+  if(multiplayerRuntime){
+   const retired=updateNetworkDiagnostics(core,app);calibration?.pump();
+   // The last shared frame precedes local ending, name entry and replay saves.
+   // Return this player's room ownership once the game actually reaches Title.
+   if(retired&&roomOwned&&launched&&!roomPreview&&!closing&&!result&&
+      options.netplayMode==='lan'&&!options.netplaySpectator&&!options.replayViewer){
+    const [scene,,failed]=status();
+    if(scene===1&&!failed){
+     const serial=launchSerial;
+     core.sdl_loop_pause(1);
+     enqueue(()=>{if(launched&&serial===launchSerial&&!roomPreview)return stop();});
+     return;
+    }
+   }
+  }
   if(multiplayerRuntime&&window.__eaglerNetplaySpectatorFinished&&!closing){
    // Admission belongs to the observed run. Close this Runtime, not the
    // parent-owned room; a new generation requires a new lobby admission.
