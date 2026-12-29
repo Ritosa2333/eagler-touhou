@@ -1016,13 +1016,13 @@ test('room program versions refresh before readiness and pin the agreed generati
   socket.message({
     type: 'start',
     serial: 1,
-    room: roomState(id, { seats, phase: 'starting', runtimeGeneration: hash }),
+    room: roomState(id, { seats, phase: 'starting', startSerial: 1, runtimeGeneration: hash }),
   });
   await flush();
   const launch = f.events.find(([kind]) => kind === 'launch');
   assert.ok(launch);
   assert.equal(new URL(launch[1].runtimeOptions.netplayUrl).searchParams.get('runtimeGeneration'), hash);
-  socket.message({ type: 'state', room: roomState(id, { seats }) });
+  socket.message({ type: 'state', room: roomState(id, { seats, startSerial: 1 }) });
   assert.equal(
     f.service.getSnapshot().room.runtimeGeneration,
     undefined,
@@ -1400,6 +1400,7 @@ test('a room removal belongs to one host, connection and continuous membership o
     const host = {clientId: identity.lobbyClientId('th06mp'), name: 'A', loadout: 0};
     const peer = {clientId: 'guest12345', name: 'B', loadout: 1};
     const update = patch => sockets.at(-1).message({type: 'state', room: roomState(host.clientId, {
+      startSerial: service.getSnapshot().startSerial,
       seats: [host, type === 'remove-player' ? peer : null],
       spectators: type === 'remove-spectator' ? [peer] : [],
       ...patch,
@@ -1511,15 +1512,87 @@ test('room restores created directory session and dispose preserves reload stora
   assert.ok(session.getItem(owner.multiplayerRoomSessionStorageKey('th06mp')));
 });
 
+for (const product of ['th08mp', 'th09mp', 'th10mp']) {
+  test(`${product} ignores a stale roster and mismatched start before changing room capabilities`, async () => {
+    const {service, sockets, identity, events} = roomFixture();
+    service.enterRoom(product, '1234', false);
+    const socket = sockets[0], id = identity.lobbyClientId(product);
+    socket.open();
+    const current = roomState(id, {roomInstance: 'first_room', phase: 'running', startSerial: 5});
+    const older = roomState('host', {roomInstance: 'first_room', phase: 'lobby', startSerial: 4, difficulty: 0});
+    socket.message({type: 'state', room: current});
+    await flush();
+    const before = service.getSnapshot();
+    for (const incoming of [
+      {type: 'state', roomNames: true, room: older},
+      {type: 'state', roomNames: true, room: {...older, startSerial: '6'}},
+      {type: 'state', roomNames: true, room: {...older, startSerial: undefined}},
+      {type: 'state', roomNames: true, room: {...older, startSerial: 5, phase: 'starting'}},
+      {type: 'start', serial: 6, room: current},
+      {type: 'start', serial: '6', room: {...current, startSerial: 6}},
+      {type: 'start', serial: 6, room: {...current, startSerial: 6, phase: 'lobby'}},
+    ]) {
+      socket.message(incoming);
+      await flush();
+      assert.equal(service.getSnapshot(), before, JSON.stringify(incoming));
+    }
+    assert.deepEqual(events.filter(([kind]) => kind === 'launch'), []);
+    service.dispose();
+  });
+}
+
+test('a finished run stays closed across reconnect and only the next launch takes the seat', async () => {
+  const {service, sockets, clock, identity, events} = roomFixture();
+  service.enterRoom('th09mp', '1234', false);
+  const id = identity.lobbyClientId('th09mp');
+  const closed = roomState(id, {roomInstance: 'first_room', phase: 'lobby', startSerial: 5});
+  const starting = {...closed, phase: 'starting'};
+  sockets[0].open();
+  sockets[0].message({type: 'state', room: closed});
+  sockets[0].close(1006);
+  clock.tick(650);
+  const socket = sockets[1];
+  socket.open();
+  socket.message({type: 'state', room: starting});
+  socket.message({type: 'start', serial: 5, room: starting});
+  await flush();
+  assert.equal(service.getSnapshot().room.phase, 'lobby');
+  assert.equal(socket.sent.some(message => message.type === 'take-seat'), false);
+  assert.equal(events.some(([kind]) => kind === 'launch'), false);
+  socket.message({type: 'state', room: closed});
+  assert.equal(socket.sent.filter(message => message.type === 'take-seat').length, 1);
+  socket.message({type: 'start', serial: 6, room: {...starting, startSerial: 6}});
+  await flush();
+  assert.deepEqual(events.filter(([kind]) => kind === 'launch').map(([, c]) => c.snapshot.startSerial), [6]);
+  service.dispose();
+});
+
+test('a late spectator admission cannot reopen a finished room while its observer stays seated', async () => {
+  const {service, sockets, identity, events} = roomFixture();
+  service.enterRoom('th10mp', '1234', false);
+  const socket = sockets[0];
+  socket.open();
+  const observer = {clientId: identity.lobbyClientId('th10mp'), name: 'Viewer'};
+  const closed = roomState('host', {roomInstance: 'first_room', spectators: [observer], startSerial: 3});
+  socket.message({type: 'state', room: closed});
+  assert.equal(service.getSnapshot().spectatorRequested, true);
+  for (const type of ['spectator-waiting', 'spectator-start'])
+    socket.message({type, serial: 3, room: {...closed, phase: 'running', spectatorTimeline: true}});
+  await flush();
+  assert.equal(service.getSnapshot().room.phase, 'lobby');
+  assert.equal(events.some(([kind]) => kind === 'launch'), false);
+  service.dispose();
+});
+
 test('room serial/reconnect/terminal handling distinguishes observed rounds from applied starts and rejects old sockets', async () => {
   const fixture = await joinedRoom(),
     { service, sockets, clock, identity, events } = fixture;
-  const snapshot = roomState(identity.lobbyClientId('th06mp'), { startSerial: 7 });
+  const snapshot = roomState(identity.lobbyClientId('th06mp'), { phase: 'running', startSerial: 7 });
   sockets[0].message({ type: 'state', room: snapshot });
   sockets[0].message({ type: 'start', serial: 7, room: snapshot });
   await flush();
   assert.equal(events.filter(([kind]) => kind === 'launch').length, 1);
-  sockets[0].message({ type: 'start', serial: 8, room: snapshot });
+  sockets[0].message({ type: 'start', serial: 8, room: {...snapshot, startSerial: 8} });
   await flush();
   assert.equal(events.filter(([kind]) => kind === 'launch').length, 2);
   const previous = sockets[0];
@@ -1528,7 +1601,7 @@ test('room serial/reconnect/terminal handling distinguishes observed rounds from
   assert.equal(sockets.length, 2);
   sockets[1].open();
   const before = service.getSnapshot().startSerial;
-  previous.message({ type: 'start', serial: 1000, room: snapshot });
+  previous.message({ type: 'start', serial: 1000, room: {...snapshot, startSerial: 1000} });
   assert.equal(service.getSnapshot().startSerial, before);
   sockets[1].close(4009);
   assert.equal(service.getSnapshot().room, null);
