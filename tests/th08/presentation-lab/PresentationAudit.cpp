@@ -1,6 +1,5 @@
 #include <eagler/wasm/Export.hpp>
-#include "PresentationAudit.hpp"
-#if defined(TH_PRESENTATION_AUDIT)
+#include "PresentationProbe.hpp"
 #include "AnmRenderer.hpp"
 #include "Presentation.hpp"
 #include "GraphicsMath.hpp"
@@ -22,7 +21,14 @@ float channel(uint32_t color,unsigned shift){return float((color>>shift)&255)/25
 }
 Scope::Scope(Owner o,const void* p,int32_t a,uint32_t sub,uint32_t flags)
     :saved_owner(owner),saved_object(object),saved_part(part),saved_ordinal(ordinal),saved_flags(scope_flags),saved_age(age){
-    owner=uint32_t(o);object=uint32_t(reinterpret_cast<uintptr_t>(p));part=sub;age=a;ordinal=0;scope_flags|=flags;
+    // PlayerSimulation::draw owns the stable motion state. Its render-only
+    // pass draws a stack copy, so use the parent identity for both passes.
+    // The owner kind and option slot still distinguish every nested draw.
+    const bool player_part=saved_owner==uint32_t(Owner::Player)&&
+        (o==Owner::Player||o==Owner::PlayerOption);
+    owner=uint32_t(o);
+    object=player_part?saved_object:uint32_t(reinterpret_cast<uintptr_t>(p));
+    part=sub;age=a;ordinal=0;scope_flags|=flags;
 }
 Scope::~Scope(){owner=saved_owner;object=saved_object;part=saved_part;ordinal=saved_ordinal;scope_flags=saved_flags;age=saved_age;}
 void enable(bool value){enabled=value;records.clear();for(auto& r:references)r.clear();reference_ticks[0]=reference_ticks[1]=0;if(enabled){records.reserve(capacity);for(auto& r:references)r.reserve(capacity);}}
@@ -133,4 +139,3 @@ EAGLER_WASM_EXPORT("audit_reference_tick") uint32_t audit_reference_tick(uint32_
 EAGLER_WASM_EXPORT("audit_reference_dropped") uint32_t audit_reference_dropped(uint32_t which){return reference_dropped[which?1:0];}
 }
 }
-#endif
