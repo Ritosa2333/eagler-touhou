@@ -48,26 +48,14 @@ struct SceneCache {SceneKey key;Matrix4 view,projection;Vec3 right;bool valid=fa
 static_assert(sizeof(ScreenCache)+sizeof(SceneCache)<=512,"Camera caches must remain bounded value storage.");
 ScreenCache screen_cache;
 SceneCache scene_cache;
-#ifdef TH_CAMERA_CACHE_TEST
-CameraCacheStats test_cache_stats;
-#endif
 }
-#ifdef TH_CAMERA_CACHE_TEST
-CameraCacheStats Camera::cache_stats() noexcept {return test_cache_stats;}
-#endif
 void Camera::screen(Matrix4& view,Matrix4& projection,const Viewport& viewport) {
     const auto key=arithmetic_key(viewport);
     const bool cacheable=viewport.width!=0&&viewport.height!=0&&(&view!=&projection);
     if(cacheable&&screen_cache.valid&&screen_cache.key==key){
         view=screen_cache.view;projection=screen_cache.projection;
-#ifdef TH_CAMERA_CACHE_TEST
-        ++test_cache_stats.screen_hits;
-#endif
         return;
     }
-#ifdef TH_CAMERA_CACHE_TEST
-    ++test_cache_stats.screen_computations;
-#endif
     const float x=(Extended::from_int64(viewport.width)/number(2)).to_float();
     const float y=(Extended::from_int64(viewport.height)/number(2)).to_float();
     const float aspect=(Extended::from_int64(viewport.width)/Extended::from_int64(viewport.height)).to_float();
@@ -85,14 +73,8 @@ void Camera::scene(Matrix4& view,Matrix4& projection,const Viewport& viewport,Sc
     const bool cacheable=viewport.width!=0&&viewport.height!=0&&(&view!=&projection)&&key.finite();
     if(cacheable&&scene_cache.valid&&scene_cache.key==key){
         view=scene_cache.view;projection=scene_cache.projection;data.right=scene_cache.right;
-#ifdef TH_CAMERA_CACHE_TEST
-        ++test_cache_stats.scene_hits;
-#endif
         return;
     }
-#ifdef TH_CAMERA_CACHE_TEST
-    ++test_cache_stats.scene_computations;
-#endif
     const auto add=[](const Vec3& a,const Vec3& b) { return Vec3{Scalar::add(a.x,b.x),Scalar::add(a.y,b.y),Scalar::add(a.z,b.z)}; };
     GraphicsMath::look_at(view,add(data.eye_offset,data.position),add(data.target_offset,data.position),data.up);
     const float aspect=(Extended::from_int64(viewport.width)/Extended::from_int64(viewport.height)).to_float();
