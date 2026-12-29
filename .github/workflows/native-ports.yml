@@ -193,8 +193,10 @@ jobs:
           node <<'NODE'
           const {nativeInputs} = require('./tools/ports/workspace.json');
           const paths = nativeInputs['ports/' + process.env.PORT];
-          if (paths?.length) require('node:child_process').execFileSync(
-            'git', ['sparse-checkout', 'add', '--', ...paths], {stdio: 'inherit'});
+          // The runner owns this checkout. Git runs as the container user.
+          if (paths?.length) require('node:child_process').execFileSync('git', [
+            '-c', 'safe.directory=' + process.cwd(), 'sparse-checkout', 'add', '--', ...paths,
+          ], {stdio: 'inherit'});
           NODE
       - uses: actions/checkout@v7
         if: endsWith(matrix.port, '-mp') || matrix.port == 'th09'
