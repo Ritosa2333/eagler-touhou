@@ -227,10 +227,12 @@ export function createFileActions(options: FileActionsOptions) {
   async function verifyWrite(access: RuntimeFileSession, item: ImportEntry) {
     if (!await matchesWrite(access, item)) throw new Error(t('file.saveVerifyFailed'));
   }
-  // TH15 persists each score/checkpoint write separately. Keep a bounded copy
-  // of only the archive targets under the same exclusive Runtime file session.
-  async function writeSaveArchive(access: RuntimeFileSession, product: ProductId, files: ImportEntry[], current: () => boolean) {
-    const stored = new Map(listing(await access.send('list', {})).map(entry => [entry.path, entry.size]));
+  // A write can change the in-memory file before its durable commit fails.
+  // Keep the previous bytes of just the affected paths under the same lock.
+  async function replaceManagedFiles(access: RuntimeFileSession, product: ProductId, files: ImportEntry[],
+    current: () => boolean, knownFiles?: {path: string; size: number}[]) {
+    const entries = knownFiles ?? listing(await access.send('list', {}));
+    const stored = new Map(entries.map(entry => [entry.path, entry.size]));
     const originals = new Map<string, Uint8Array>();
     let total = 0;
     for (const {path} of files) {
@@ -383,14 +385,10 @@ export function createFileActions(options: FileActionsOptions) {
       else if (!source.isCurrent()) throw new RuntimeSessionSupersededError();
       if (game === 'hsob' && kind === 'replay' && files.some(({bytes}) =>
         bytes.length <= 10 || new TextDecoder().decode(bytes.subarray(0, 6)) !== 'REPLAY')) throw new Error(t('runtime.invalidFileContent'));
-      if (kind === 'save' && lowerName.endsWith('.zip')) {
-        access = await writeSaveArchive(access, product, files, source.isCurrent);
-      } else {
+      if (kind === 'replay') {
         for (const item of files) await access.send('write', {path: item.path, bytes: Array.from(item.bytes), ...(item.replayMatch ? {replayMatch: item.replayMatch} : {})});
-        if (kind !== 'replay') {
-          access = await access.restart({sync: false});
-          for (const item of files) await verifyWrite(access, item);
-        }
+      } else {
+        access = await replaceManagedFiles(access, product, files, source.isCurrent);
       }
       count = files.length;
       if (!keepViewer) await access.retire();
@@ -501,8 +499,7 @@ export function createFileActions(options: FileActionsOptions) {
           if (listing(await reopened.send('list', {})).some(entry => entry.path === path)) throw Error(t('runtime.invalidFileEntry'));
           if (isScore(path)) options.onSaveChanged?.(product);
         } else if (item) {
-          await access.send('write', {path:item.path, bytes:[...item.bytes]});
-          await verifyWrite(await access.restart({sync:false}), item);
+          await replaceManagedFiles(access, product, [item], source.isCurrent, stored);
         }
         return stored;
       },sessionOptions(product));

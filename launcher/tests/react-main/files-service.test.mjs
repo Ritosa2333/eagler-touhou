@@ -195,7 +195,7 @@ test('save import flushes active writer then writes/reopens/verifies before succ
   const f = fixture({launched: true});
   await f.actions.importFile('save', save(), 'th10');
   assert.deepEqual(f.events, ['prepare:th10:retire=true', 'live-sync', 'live-retire', 'lock:th10:normal',
-    'write:scoreth10.dat', 'restart:sync=false', 'read:scoreth10.dat', 'retire', 'unlock', 'imported:th10']);
+    'list:', 'write:scoreth10.dat', 'restart:sync=false', 'read:scoreth10.dat', 'retire', 'unlock', 'imported:th10']);
   assert.deepEqual(f.stored.get('scoreth10.dat'), [3, 7, 9]);
   assert.ok(f.feedback.some(([, text]) => text === 'file.importedRestart{"count":1}'));
 });
@@ -438,6 +438,45 @@ test('a failed delete readback cannot refresh statistics as if the score was rem
   assert.deepEqual(changed,[]);
   assert.deepEqual(f.stored.get('scoreth10c.dat'),[1]);
 });
+
+for (const [kind, product, target] of [
+  ['save', 'th07', 'score.dat'],
+  ['save', 'th10mp', 'scoreth10c.dat'],
+  ['hint', 'th10', 'hint/hint_user.txt'],
+  ['manager', 'th06', 'th06.cfg'],
+]) {
+  for (const problem of ['quota', 'truncated', 'creation']) {
+    test(`${product} restores a single ${kind} after ${problem} and accepts a retry`, async () => {
+      let failed = false;
+      const changed = [];
+      const f = fixture({product, language: 'lang_zh-hans', onSaveChanged: game => changed.push(game),
+        afterWrite(path, stored) {
+          if (failed) return;
+          failed = true;
+          if (problem === 'truncated') stored.set(path, [3]);
+          else throw new DOMException('disk full', 'QuotaExceededError');
+        },
+      });
+      const original = new Map([['other.dat', [33]]]);
+      if (problem !== 'creation') original.set(target, [0, 255, 4]);
+      for (const [path, data] of original) f.stored.set(path, [...data]);
+      const file = new File([Uint8Array.of(3, 7, 9)], target.split('/').at(-1));
+      function submit() {
+        if (kind !== 'manager') return f.actions.importFile(kind, file, product);
+        f.pick(file);
+        return f.actions.manage(product, 'import');
+      }
+      await assert.rejects(submit(), problem === 'truncated' ? /file.saveVerifyFailed/ : {name:'QuotaExceededError'});
+      assert.deepEqual(f.stored, original);
+      assert.deepEqual(changed, []);
+      assert.deepEqual(f.completedContexts, []);
+      assert.ok(!f.events.some(event => event.endsWith(':other.dat')));
+      await submit();
+      assert.deepEqual(f.stored.get(target), [3, 7, 9]);
+      assert.deepEqual(changed, kind === 'save' ? [product] : []);
+    });
+  }
+}
 
 async function saveZip(entries) {
   const {zipSync} = await import('fflate');

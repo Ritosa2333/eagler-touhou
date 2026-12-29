@@ -265,6 +265,7 @@ function createNativeEndpoint(frame) {
     if (message.command === 'configure' && message.options?.netplayMode === 'lan' && owner.holdRoomConfigure) {owner.pendingRoomConfigure = message; return;}
     if (message.command === 'list' && owner.holdImportedList && owner.storedFiles.size) {owner.pendingList.push(message); return;}
     if (message.command === 'write' && owner.writeMode !== 'fail') owner.storedFiles.set(message.path, [...message.bytes]);
+    if (message.command === 'remove') owner.storedFiles.delete(message.path);
     const response = message.command === 'configure' && owner.failConfigure ? {ok: false, error: 'Synthetic native configure failure'}
       : message.command === 'sync' && owner.syncMode === 'fail' ? {ok: false, error: 'Synthetic native sync failure'}
       : message.command === 'write' && owner.writeMode === 'fail' ? {ok: false, error: 'Synthetic native write failure'}
@@ -1771,7 +1772,7 @@ for (const entry of storageImportCases) {
       assert.deepEqual(lifecycle, ['list', 'write', 'native-retired']);
       assert.equal(env.document.querySelector('.replay-file-browser'), null, 'a settings import does not open the Replay workspace');
     } else {
-      assert.deepEqual(lifecycle, ['sync', 'native-retired', 'native-navigation', 'write', 'native-retired', 'native-navigation', 'read', 'native-retired']);
+      assert.deepEqual(lifecycle, ['sync', 'native-retired', 'native-navigation', 'list', 'write', 'native-retired', 'native-navigation', 'read', 'native-retired']);
       assert.equal(f.native.location.href, 'about:blank');
       assert.equal(env.document.querySelector('.replay-file-browser'), null);
     }
@@ -1798,11 +1799,31 @@ for (const entry of storageImportCases) {
     f.corruptRead = true; await openStoragePicker(entry); await chooseStorageFile(entry);
     await until(() => node('#status').textContent === 'Error: The saved file could not be read back intact from browser storage', 'exact readback failure');
     assert.equal(playerOpen(), true); assert.equal(node('#player').classList.contains('open'), true);
-    assert.deepEqual(f.storedFiles.get(entry.path), [3, 7, 9]);
-    assert.equal(f.navigations.length - before, 4, 'running retirement and verification reopen happened, without final success retirement');
+    assert.equal(f.storedFiles.has(entry.path), false, 'remove the unverified new file');
+    assert.equal(f.navigations.length - before, 6, 'reopen to verify the write and the rollback, retaining the final owner');
     assert.equal(f.native.location.href === 'about:blank', false);
   });
 }
+test('actual BrowserLauncher: running save import restores the previous file after a failed commit and retries', async () => {
+  const entry = storageImportCases[0], f = await runningStorageImport(entry);
+  f.storedFiles.set(entry.path, [0, 255, 4]);
+  f.writeMode = 'hold';
+  await openStoragePicker(entry); await chooseStorageFile(entry);
+  await until(() => f.pendingWrite.length === 1, 'score replacement pending');
+  const write = f.pendingWrite.shift();
+  await React.act(async () => {
+    f.writeMode = 'auto';
+    f.storedFiles.set(write.path, [...write.bytes]);
+    f.native.respond(write, {ok: false, error: 'Quota exceeded after replacement'});
+  });
+  await until(() => node('#status').textContent.includes('Quota exceeded after replacement'), 'failed commit reported');
+  assert.equal(playerOpen(), true);
+  assert.deepEqual(f.storedFiles.get(entry.path), [0, 255, 4]);
+  await openStoragePicker(entry); await chooseStorageFile(entry);
+  await until(() => !playerOpen(), 'retry completes the verified file transaction');
+  assert.deepEqual(f.storedFiles.get(entry.path), [3, 7, 9]);
+});
+
 for (const outcome of ['launch', 'failure', 'fullscreen']) test(`actual BrowserLauncher: Replay import keeps its running owner until completion, then permits Start (${outcome})`, async () => {
   const entry=storageImportCases[2],f=await runningStorageImport(entry),frame=node('#gameFrame');
   f.writeMode='hold';await openStoragePicker(entry);await chooseStorageFile(entry);
