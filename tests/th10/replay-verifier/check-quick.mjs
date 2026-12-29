@@ -1,14 +1,13 @@
 import {sdlProgramFiles} from '../../../common/contracts/product-catalog.mjs';
 // Reproducible SP regression gate: a fresh title-owned Demo capture against
 // immutable original-JIT golden, with bounded child lifetimes and saved logs.
-import {fork,spawn,execFileSync} from 'node:child_process';
+import {spawn,execFileSync} from 'node:child_process';
 import {createServer} from 'node:net';
 import {createHash,randomUUID} from 'node:crypto';
 import {existsSync,mkdirSync,readFileSync,writeFileSync,createWriteStream} from 'node:fs';
 import {resolve} from 'node:path';
 
-// The instrumented single-player lab and its IPC-ready server live here.
-const root=resolve(import.meta.dirname,'../../../ports/th10-mp');
+import {root,startLab} from './lab.mjs';
 const id=process.argv.find(value=>value.startsWith('--run-id='))?.slice(9)||randomUUID();
 if(!/^[A-Za-z0-9_-]{1,80}$/.test(id))throw Error('Invalid quick run identifier');
 const out=resolve(root,'artifacts/replay-verifier/quick-'+id);
@@ -59,18 +58,11 @@ try{
   };
   verifySource();
   await run('verify-golden',process.execPath,[resolve(import.meta.dirname,'verify-golden.mjs')],120000);
-  const workspace=process.env.EAGLER_WORKSPACE||[resolve(root,'..'),resolve(root,'../..')]
-    .find(path=>existsSync(resolve(path,'toolchains/emsdk')));
-  if(!workspace)throw Error('Set EAGLER_WORKSPACE to the local workspace root');
   const port=await new Promise((done,reject)=>{
     const probe=createServer();probe.once('error',reject);
     probe.listen(0,'127.0.0.1',()=>{const value=probe.address().port;probe.close(error=>error?reject(error):done(value));});
   });
-  server=fork(resolve(root,'portable/presentation-lab/serve.mjs'),[],{cwd:root,
-    env:{...process.env,PORT:String(port),
-      TH10_LAB_FONT:process.env.TH10_LAB_FONT||resolve(workspace,'th06-eagler/assets/msgothic.ttc'),
-      TH10_LAB_DATA:process.env.TH10_LAB_DATA||resolve(workspace,'games/web-content/th10/th10.data')},
-    stdio:['ignore','pipe','pipe','ipc']});
+  server=startLab(port);
   server.stdout.on('data',bytes=>process.stdout.write(bytes));server.stderr.on('data',bytes=>process.stderr.write(bytes));
   await new Promise((done,reject)=>{
     const timeout=setTimeout(()=>reject(Error('Quick server startup timed out')),15000);
@@ -88,7 +80,7 @@ try{
   if(!evidence.complete||evidence.build?.wasm!==build.sha256||
      evidence.build?.runtimeInventory!==report.runtimeInventory)throw Error('Quick capture identity/completion mismatch');
   await run('compare',process.execPath,[resolve(import.meta.dirname,'run-demo-gate.mjs'),
-    '--candidate',resolve(capture,'suite.json'),'--common-root','../../common',
+    '--candidate',resolve(capture,'suite.json'),'--common-root',resolve(root,'../../common'),
     '--report',resolve(out,'quick-result.json')],120000);
   if(!JSON.parse(readFileSync(resolve(out,'quick-result.json'))).passed)throw Error('Quick comparison did not pass');
   verifySource();report.passed=true;report.phase='completed';

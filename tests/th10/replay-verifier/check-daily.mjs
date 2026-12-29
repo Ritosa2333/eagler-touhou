@@ -1,15 +1,14 @@
 import {sdlProgramFiles} from '../../../common/contracts/product-catalog.mjs';
 // Run the two immutable-golden daily lanes against one identified SP Runtime.
 // No oracle operation, build mutation, expected-data update or tick cropping.
-import {fork,spawn,execFileSync} from 'node:child_process';
+import {spawn,execFileSync} from 'node:child_process';
 import {createServer} from 'node:net';
 import {fixtureRoot} from './fixture-root.mjs';
 import {createHash,randomUUID} from 'node:crypto';
 import {existsSync,mkdirSync,readFileSync,writeFileSync,createWriteStream} from 'node:fs';
 import {resolve} from 'node:path';
 
-// The instrumented single-player lab and its IPC-ready server live here.
-const root=resolve(import.meta.dirname,'../../../ports/th10-mp');
+import {root,startLab} from './lab.mjs';
 const flag=process.argv.find(value=>value.startsWith('--run-id='));
 const id=flag?.slice(9)||randomUUID();
 if(!/^[A-Za-z0-9_-]{1,80}$/.test(id))throw Error('Invalid daily run identifier');
@@ -31,9 +30,6 @@ if(build.profile!=='presentation-lab'||build.variant!=='normal'||!build.diagnost
    hash(resolve(runtime,wasm))!==build.sha256)throw Error('Mixed daily Runtime');
 for(const [name,expected] of Object.entries(build.sourceFiles))
   if(hash(resolve(root,name))!==expected)throw Error('Rebuild candidate source: '+name);
-const workspace=process.env.EAGLER_WORKSPACE||[resolve(root,'..'),resolve(root,'../..')]
-  .find(path=>existsSync(resolve(path,'toolchains/emsdk')));
-if(!workspace)throw Error('Set EAGLER_WORKSPACE to the local workspace root');
 const port=await new Promise((done,reject)=>{
   const probe=createServer();probe.once('error',reject);
   probe.listen(0,'127.0.0.1',()=>{const value=probe.address().port;probe.close(error=>error?reject(error):done(value));});
@@ -70,11 +66,7 @@ try{
     return {name,path,sha256:expected.replaySha256};
   });
   report.fixtures=fixtures;save();
-  server=fork(resolve(root,'portable/presentation-lab/serve.mjs'),[],{cwd:root,
-    env:{...process.env,PORT:String(port),
-      TH10_LAB_FONT:process.env.TH10_LAB_FONT||resolve(workspace,'th06-eagler/assets/msgothic.ttc'),
-      TH10_LAB_DATA:process.env.TH10_LAB_DATA||resolve(workspace,'games/web-content/th10/th10.data')},
-    stdio:['ignore','pipe','pipe','ipc']});
+  server=startLab(port);
   server.stdout.on('data',bytes=>process.stdout.write(bytes));server.stderr.on('data',bytes=>process.stderr.write(bytes));
   await new Promise((done,reject)=>{
     const timeout=setTimeout(()=>reject(Error('Daily server startup timed out')),15000);
@@ -94,7 +86,7 @@ try{
        evidence.build?.runtimeInventory!==report.runtimeInventory)throw Error(name+' capture identity/completion mismatch');
   }
   await run('compare',[resolve(import.meta.dirname,'run-daily-gate.mjs'),'--capture-root',out,
-    '--common-root','../../common','--report',resolve(out,'daily-result.json')],120000);
+    '--common-root',resolve(root,'../../common'),'--report',resolve(out,'daily-result.json')],120000);
   if(!JSON.parse(readFileSync(resolve(out,'daily-result.json'))).passed)throw Error('Daily comparison did not pass');
   if(hash(resolve(runtime,wasm))!==build.sha256||
      hash(resolve(runtime,'runtime-files.json'))!==report.runtimeInventory)throw Error('Runtime changed during daily suite');
