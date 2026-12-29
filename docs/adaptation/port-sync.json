@@ -5016,7 +5016,7 @@
     "th14": {
       "normal": "ports/th14",
       "multiplayer": "ports/th14-mp",
-      "base": "b8c817de7cd9e1693877a376101554457052f8cf",
+      "base": "ae211ecb02643046e19239490b816f24dba98598",
       "history": [
         {
           "kind": "manual",
@@ -5188,6 +5188,27 @@
           "targetHead": "647c140c2bf1c77e3595933c4e2b0c048dc19442",
           "paths": [],
           "note": "在当前分支沿 b8c817de7 继续同步。它与原记录 68ed8c166 的普通版和多人版目录树逐一相同，普通版树也对应 bf2026107 的第二父提交。"
+        },
+        {
+          "kind": "manual",
+          "base": "b8c817de7cd9e1693877a376101554457052f8cf",
+          "source": "ae211ecb02643046e19239490b816f24dba98598",
+          "targetHead": "ae211ecb02643046e19239490b816f24dba98598",
+          "paths": [
+            "ports/th14-mp/CMakeLists.txt",
+            "ports/th14-mp/docs/porting/TH14_ANM_VM_ORACLE.md",
+            "ports/th14-mp/docs/porting/TH14_BROWSER_PERFORMANCE.md",
+            "ports/th14-mp/docs/porting/TH14_TEXTURE_DISPLAY_ORACLE.md",
+            "ports/th14-mp/docs/porting/TH14_UI_ORACLE.md",
+            "ports/th14-mp/runtimes/th12/portable/sdl/Renderer.cpp",
+            "ports/th14-mp/runtimes/th12/portable/sdl/Renderer.hpp",
+            "ports/th14-mp/runtimes/th12/th12_web/cpp/sdl/PracticeUiTh14.cpp",
+            "ports/th14-mp/runtimes/th12/th12_web/sdl-runtime/directory-keyboard.mjs",
+            "ports/th14-mp/runtimes/th12/th12_web/sdl-runtime/shell.mjs",
+            "ports/th14-mp/tests/native/music-prepare-test.cpp",
+            "ports/th14-mp/tests/native/script-reference-test.cpp"
+          ],
+          "note": "两版从 tests/th14/native.cmake 注册脚本和音乐用例，多人版使用 th14mp_runtime、房间描述和光束规则。普通版的渲染批次、练习界面、按键、触控即时投递和帧统计已在多人版接收。多人入口继续处理房间预览、聊天、观战与崩溃采样。两版沿用 ef16d2441 合并的组件对照和帧队列说明。"
         }
       ]
     },
