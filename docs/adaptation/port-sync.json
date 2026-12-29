@@ -1546,6 +1546,28 @@
               "note": "接收 SDL 设备开关、首次启动失败清理与重试，保留多人版调用方暂停和录像定位的独立状态。设备打开时继承两者，结束定位后按调用方状态恢复。"
             }
           ]
+        },
+        "desktop-fullscreen": {
+          "paths": [
+            "desktop/Main.cpp",
+            "desktop/Host.hpp",
+            "web/cpp/sdl/GameHost.cpp"
+          ],
+          "base": "dcb0aefb1463ea13770c89ab60c4256ea6041da0",
+          "history": [
+            {
+              "kind": "manual",
+              "base": "12665a28ca2c8b0fa1f8846a3f2a8b57932e1b9a",
+              "source": "dcb0aefb1463ea13770c89ab60c4256ea6041da0",
+              "targetHead": "b3487fd53442dd5ead3a5b7cf03b6b4ae4732ffd",
+              "paths": [
+                "ports/th10-mp/desktop/Host.hpp",
+                "ports/th10-mp/desktop/Main.cpp",
+                "ports/th10-mp/web/cpp/sdl/GameHost.cpp"
+              ],
+              "note": "多人桌面入口接入普通版的全屏启动与 Alt+Enter，主回车与小键盘回车均按启动器映射处理。实战和录像共用窗口处理，房间聊天先接收文本，观战原有跳转、暂停和追直播操作保持不变。复用多人版的垂直同步设置。"
+            }
+          ]
         }
       }
     },
