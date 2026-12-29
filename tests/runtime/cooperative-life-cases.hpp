@@ -1,5 +1,7 @@
 #pragma once
 
+#include <cstdio>
+#include <cstdlib>
 #include <stdexcept>
 
 namespace eagler::test {
@@ -11,7 +13,13 @@ namespace eagler::test {
 template<class Fixture>
 void CheckLifeTransfers(Fixture& f, int closer = 4, int farther = 12, int outside = 80) {
     const auto require = [](bool passed, const char* reason) {
-        if (!passed) throw std::runtime_error(reason);
+        if (passed) return;
+#ifdef __cpp_exceptions
+        throw std::runtime_error(reason);
+#else
+        std::fprintf(stderr, "%s\n", reason);
+        std::abort();
+#endif
     };
     const auto start = [&](int x1, int x2, int stock1 = 2, int stock2 = 2) {
         f.reset();
