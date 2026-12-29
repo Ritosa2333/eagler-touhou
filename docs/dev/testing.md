@@ -72,7 +72,9 @@ ctest --test-dir build/common -C Release --output-on-failure
 
 对比 th06 和 th07 的回滚存储开销，运行 `python tools/ports/benchmark-rollback-journal.py --before-ref REVISION --toolchain native`。将 `REVISION` 换成历史提交。工具用同一编译器轮换执行[同一负载](../../common/testkit/rollback-journal-benchmark.cpp)。测试 Wasm 时改用 `wasm` 并设置 `EMSDK`。这里测的是存储开销，不能推算完整一局的延迟。
 
-### 原生合作房间
+### 原生安装与合作房间
+
+普通版完成 CMake 安装后，用 `node tests/runtime/native-solo-install.mjs th08 安装目录 构建目录/install_manifest_NativeRuntime.txt` [核对安装回执和坏包回退](../../tests/runtime/native-solo-install.mjs)。th10 使用同一命令并替换作品名和路径。测试只改临时副本，可检查交叉编译的 Windows 包。
 
 Linux 下先运行 `npm ci --prefix services/relay`，再用 `node tests/th08/native-room.mjs 已安装的多人程序 本地游戏数据文件` 验证迟到旁观、退局和原座恢复。[th10 的入口](../../tests/th10/native-room.mjs)参数相同。两作各用自己的程序和数据。脚本启动本机 Relay，为各席位分配临时存档目录，并用 `--frame-times` 记录对局进度和帧耗时。
 
