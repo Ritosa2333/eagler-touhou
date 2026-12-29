@@ -28,10 +28,7 @@ export function createObserver({title,tickMs,emit,valid,createReplica,audioState
             const onError=error=>{stop();emit({event:'error',message:error.message});};
             viewer=createLocalSpectator({game,options,smoothPresentation:true,stable:JSON.stringify,
                 validateHeader(header){
-                    const {tickMs:tick,...wire}=header;
-                    if((tick!==undefined&&tick!==tickMs)||JSON.stringify(wire)!==JSON.stringify(expected))
-                        throw Error('观战开局规则与本局不一致');
-                    header.tickMs=tickMs;
+                    verifyHeader(header,expected,tickMs);
                 },
                 validateRow(row){
                     if(!Array.isArray(row)||row.length!==expected.players||!row.every(valid))throw Error('观战输入无效');
@@ -53,4 +50,11 @@ export function createObserver({title,tickMs,emit,valid,createReplica,audioState
         files:message=>globalThis.__eaglerPC98FileCommands(message),
         stop,
     };
+}
+
+export function verifyHeader(header,expected,tickMs){
+    const {tickMs:tick,...wire}=header;
+    if((tick!==undefined&&tick!==tickMs)||JSON.stringify(wire)!==JSON.stringify(expected))
+        throw Error('观战开局规则与本局不一致');
+    header.tickMs=tickMs;
 }

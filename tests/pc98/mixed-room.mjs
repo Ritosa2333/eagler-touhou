@@ -1,6 +1,7 @@
 // PC98_TEST_WEB must point at the same frozen generation selected by the
 // installed native package, including its runtime-generation.json.
 import assert from 'node:assert/strict';
+import {execFileSync,spawn} from 'node:child_process';
 import {readFile} from 'node:fs/promises';
 import {createServer} from 'node:http';
 import {once} from 'node:events';
@@ -10,6 +11,15 @@ import {launchBrowser} from '../../tools/browser/launch.mjs';
 import {nativeRoom} from '../runtime/native-coop-room.mjs';
 
 const game=basename(process.argv[2]).replace(/-mp$/,'');
+// Opt in to a real SDL keyboard only on a private, test-owned display.
+const battle=game==='th03'&&process.env.PC98_TEST_BATTLE==='1';
+let display,server;
+function pressSelection(down){
+    const env={...process.env,DISPLAY:display};
+    const window=execFileSync('xdotool',['search','--onlyvisible','--name','^th03mp$'],{env,encoding:'utf8'}).trim();
+    assert.match(window,/^[0-9]+$/);
+    execFileSync('xdotool',['windowfocus',window,down?'keydown':'keyup','z'],{env});
+}
 const root=resolve(process.env.PC98_TEST_WEB);
 const site=createServer();
 const seat=Number(process.env.PC98_WEB_SEAT??1);
@@ -75,11 +85,14 @@ async function start({archive,room,generation,url,progress,fail,spectator}) {
         netplayPlayerCount:2,netplayDifficulty:room.difficulty,netplayAdonisMode:room.adonisMode,
         netplayPredictionLimit:({th01:8,th02:6,th03:16})[game],netplaySeed:8034,netplayLoadouts:room.seats.slice(0,2).map(s=>({character:0,shot:s.loadout}))};
     if(spectator)Object.assign(options,{netplaySpectator:true,netplaySpectatorId:spectator});
+    if(game==='th03')for(const font of sharedResources)font.url=await page.evaluate(async url=>
+        URL.createObjectURL(await (await fetch(url)).blob()),font.url);
     await command('configure',{options,sharedResources:game==='th01'?[]:sharedResources,music:'none',language:'ja'});
     await command('launch',{launchSerial:1});
     let closed=false;
+    const battleFrames=new Set();
     async function watch(){
-        let pressed=false,released=false;
+        let pressed=false,released=false,selection=false,stalled=false;
         while(!closed){
             const {error,timing,position}=await page.evaluate(game=>({
                 position:events.findLast(e=>e.spectatorPlayback)?.spectatorPlayback.position,
@@ -89,6 +102,25 @@ async function start({archive,room,generation,url,progress,fail,spectator}) {
             if(error)throw Error(error);
             if(spectator)progress(position??0);
             else if(timing){
+                if(battle){
+                    if(timing.battleFrame)battleFrames.add(timing.battleFrame);
+                    if(!stalled&&timing.battleFrame){
+                        // Freeze the main thread for more than 16 native ticks.
+                        // A wait at a full prediction window must not replace
+                        // the oldest pending input or audio publication.
+                        await page.evaluate(()=>{
+                            const until=performance.now()+550;
+                            while(performance.now()<until){}
+                        });
+                        stalled=true;
+                    }
+                    const down=timing.confirmed%72<12;
+                    if(down!==selection){
+                        pressSelection(down);
+                        await command('keyboard',{code:'KeyZ',down});
+                        selection=down;
+                    }
+                }
                 if(!pressed&&timing.confirmed>=91){
                     await command('keyboard',{code:'ArrowLeft',down:true});
                     pressed=true;
@@ -107,6 +139,11 @@ async function start({archive,room,generation,url,progress,fail,spectator}) {
     return {
         async check(){
             assert(hashes.every(map=>map.has(120)));
+            if(battle){
+                const checkpoint=[...battleFrames].findLast(frame=>hashes.every(map=>map.has(frame)));
+                assert(checkpoint,'TH03 must reach a live battle on both seats');
+                console.log('TH03 live battle checkpoint',checkpoint);
+            }
             for(const [frame,hash] of hashes[1])if(hashes[0].has(frame)) {
                 assert.equal(hash,hashes[0].get(frame),'PC-98 mixed checksum at '+frame);
                 console.log(game,'matched mixed checkpoint',frame,hash);
@@ -122,9 +159,17 @@ async function start({archive,room,generation,url,progress,fail,spectator}) {
     };
 }
 try {
+    if(battle){
+        server=spawn('Xvfb',['-displayfd','1','-screen','0','1024x768x24','-nolisten','tcp','-noreset']);
+        const [value]=await Promise.race([once(server.stdout,'data'),
+            once(server,'exit').then(()=>{throw Error('Xvfb failed');})]);
+        display=':'+value.toString().trim();
+        assert.match(display,/^:[0-9]+$/);
+    }
     await nativeRoom({
-        game,runtime:game+'mp',gameArgs:[],exitSeat:seat,webSeat:{seat,start,watch:start},
-        setup:()=>({env:{EAGLER_PC98_ROOM_TRACE:'1'}}),
+        game,runtime:game+'mp',gameArgs:[],exitSeat:seat,webSeat:{seat,start,watch:start,minimumFrames:battle?480:120,spectatorFrames:battle?360:60},
+        setup:(_save,_seat,spectator)=>({env:{EAGLER_PC98_ROOM_TRACE:'1',
+            ...(!spectator&&battle?{SDL_VIDEODRIVER:'x11',DISPLAY:display}:{})}}),
         spectatorProgress(line){
             const row=/PC98_ROOM_WATCHED (\d+)/.exec(line);
             if(row)return Number(row[1]);
@@ -134,4 +179,4 @@ try {
             if(row){hashes[0].set(Number(row[1]),Number(row[3]));return Number(row[1]);}
         },
     });
-}finally{await browser.close();site.close();}
+}finally{server?.kill();await browser.close();site.close();}

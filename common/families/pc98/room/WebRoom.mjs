@@ -115,7 +115,15 @@ export function connectGame({room,world,sample,confirmed,checkpoint}) {
         const row=room.prepare();
         if(!row)return false;
         const speculative=row.predicted||frame>settled;
-        finished=world.step(frame,row.inputs,speculative,room.replaying);
+        if(speculative&&world.capture&&!world.capture(frame,row.inputs))return false;
+        const result=world.step(frame,row.inputs,speculative,room.replaying);
+        // TH03 can reach a round transition that is unsafe to predict.
+        // Restore its pre-frame snapshot and retry when both inputs arrive.
+        if(speculative&&result===null){
+            world.restore(frame);
+            return false;
+        }
+        finished=result;
         if(!((frame+1)%120))row.hash=world.hash();
         history.set(frame,row);
         room.commit(frame);
@@ -145,7 +153,11 @@ export function connectGame({room,world,sample,confirmed,checkpoint}) {
                 ++corrections;
             }
             publish();
-            while(room.replaying&&!finished)if(!advance())throw Error('PC-98 correction stalled');
+            while(room.replaying&&!finished)if(!advance()){
+                if(world.capture)return false;
+                throw Error('PC-98 correction stalled');
+            }
+            return true;
         },
         close(){room.close();},
     };

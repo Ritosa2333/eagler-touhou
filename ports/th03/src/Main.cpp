@@ -135,6 +135,11 @@ class Session final : public pc98::Game
         if (!commands.empty()) std::memcpy(commands.data(),th03_classic_audio_commands(),commands.size()*4);
         return status==0;
     }
+    unsigned Checksum() override {
+        if (th03_classic_scene()==9) return th03_semantic_state_hash();
+        return (unsigned(th03_classic_scene())<<16) | ((unsigned(th03_selection_index(0))&255)<<8)
+             | (unsigned(th03_selection_index(1))&255);
+    }
     void Publish(const pc98::RoomFrame& frame,bool audible) override {
         const auto& commands = commands_[frame.frame%16];
         if (!commands.empty()) std::memcpy(th03_classic_audio_commands(),commands.data(),commands.size()*4);

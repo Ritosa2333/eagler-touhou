@@ -133,13 +133,13 @@ export async function nativeRoom({
                 players,runtimeGeneration:generation});
             const browser=await watch({game,archive,room:start.room,generation,spectator:viewer.client,
                 url:endpoint+'/?'+query,progress:frame=>viewer.frame=frame,fail});
-            try{await wait(()=>viewer.frame>=60,'browser spectator playback',gameplayTimeout);}
+            try{await wait(()=>viewer.frame>=(webSeat?.spectatorFrames??60),'browser spectator playback',gameplayTimeout);}
             finally{await browser.close();}
             viewer.back=viewer.lobby;
         }else{
             launch(viewer,start.room,generation,env);
             await handoff([viewer]);
-            await wait(()=>viewer.frame>=60,'spectator playback',gameplayTimeout);
+            await wait(()=>viewer.frame>=(webSeat?.spectatorFrames??60),'spectator playback',gameplayTimeout);
             assert.ok(!viewer.done && viewer.proc.kill('SIGTERM'));
             await wait(()=>viewer.done,'spectator return',15000);
             returned(viewer);
@@ -190,7 +190,7 @@ export async function nativeRoom({
                 url:endpoint+'/?'+query,progress:frame=>p.frame=frame,fail});
         }
         await handoff(nativePeers);
-        await wait(()=>peers.every(p=>p.frame>=120),'active gameplay',gameplayTimeout);
+        await wait(()=>peers.every(p=>p.frame>=(webSeat?.minimumFrames??120)),'active gameplay',gameplayTimeout);
         if (spectatorProgress) await visit(generation,env);
         if (webSeat?.watch) await visit(generation,env,webSeat.watch);
 
