@@ -1,6 +1,9 @@
 #include "Session.hpp"
 #include "Content.hpp"
 #include "Host.hpp"
+#ifdef EAGLER_PC98_ROOM
+#include "Room.hpp"
+#endif
 #include <SDL3/SDL_main.h>
 #include <algorithm>
 #include <array>
@@ -81,8 +84,14 @@ public:
         // Each new effect replaces the single PSG voice.
         for (;cursor_<end;++cursor_) {
             const auto id=game.Sound(cursor_);
-            if (id<sounds_.size() && !sounds_[id].empty()) playing_=sounds_[id];
+            Trigger(id);
         }
+        Mix(paused,gain,out);
+    }
+    void Trigger(unsigned id) {
+        if (id<sounds_.size() && !sounds_[id].empty()) playing_=sounds_[id];
+    }
+    void Mix(bool paused,float gain,pc98::Audio& out) {
         if (paused) playing_={};
         fractional_+=format.freq*440;
         const int bytes=std::min(int(playing_.size()),fractional_/24830*int(SDL_AUDIO_FRAMESIZE(format)));
@@ -92,16 +101,64 @@ public:
     }
 };
 
-class Player final : public pc98::Game {
+class Player final : public pc98::Game
+#ifdef EAGLER_PC98_ROOM
+    , public pc98::RoomGame
+#endif
+{
     th01::Session session_;
     Effects audio_;
     std::optional<int> pointer_;
     float x_=0,y_=0,dx_=0,sensitivity_=1.5f,gain_=1;
     unsigned pulse_=0,bombs_=0,escapes_=0;
     bool begin_=false,playing_=false;
+#ifdef EAGLER_PC98_ROOM
+    struct Checkpoint {
+        th01::RoomState controls;
+        std::vector<std::uint8_t> memory;
+    };
+    struct Output { unsigned sound=0; bool paused=false; };
+    pc98::Room* room_=nullptr;
+    std::array<Checkpoint,16> history_;
+    std::array<Output,16> outputs_{};
+    bool paused_=false;
+    bool Capture(unsigned slot) override {
+        history_[slot]={session_.State(),session_.Game().Capture()};
+        return true;
+    }
+    void Restore(unsigned slot) override {
+        session_.State()=history_[slot].controls;
+        session_.Game().Restore(history_[slot].memory);
+    }
+    bool Step(pc98::RoomFrame& frame,bool,bool) override {
+        auto& game=session_.Game();
+        const unsigned cursor=game.Get(11);
+        th01::Rules rules;
+        rules.players=room_->Rules().players;
+        rules.restartVote=true;
+        const unsigned inputs[3]={unsigned(frame.inputs[0]),unsigned(frame.inputs[1]),unsigned(frame.inputs[2])};
+        frame.restart=session_.State().Step(game,rules,inputs);
+        const auto end=unsigned(game.Get(11));
+        outputs_[frame.frame%16]={end>cursor?game.Sound(end-1):0,session_.Paused()};
+        return true;
+    }
+    void Publish(const pc98::RoomFrame& frame,bool audible) override {
+        const auto output=outputs_[frame.frame%16];
+        paused_=output.paused;
+        if (audible && !paused_) audio_.Trigger(output.sound);
+    }
+#endif
 public:
-    Player(const std::filesystem::path& root,const std::filesystem::path& saves)
-        : session_(root,saves,coop), audio_(root) {}
+    Player(const std::filesystem::path& root,const pc98::Options& options)
+#ifdef EAGLER_PC98_ROOM
+        : session_(root,options.save,coop,options.room?options.room->Rules().players:2,
+                   options.room?options.room->Rules().balls:2,options.room?options.room->Rules().difficulty:1),
+          audio_(root),room_(options.room) {
+        if (room_) session_.Game().Stocks(room_->Rules().spares,room_->Rules().bombs);
+    }
+#else
+        : session_(root,options.save,coop), audio_(root) {}
+#endif
     void SetVolumes(int,int effects) override { gain_=std::clamp(effects,0,100)/100.f; }
     void Cancel() override { pointer_.reset(); begin_=false; pulse_=0; dx_=0; }
     void Pointer(int type,int id,float x,float y) override {
@@ -155,6 +212,14 @@ public:
             dx_-=delta;
             begin_=false;
         }
+#ifdef EAGLER_PC98_ROOM
+        if (room_) {
+            if (!room_->Advance(*this,first,input.keys[SDL_SCANCODE_F5])) return false;
+            session_.Render(room_->Rules().seat);
+            audio_.Mix(paused_,gain_,output);
+            return true;
+        }
+#endif
         session_.Advance(first,coop?Buttons(input,1,false):0);
         audio_.Render(session_.Game(),session_.Paused(),gain_,output);
         return true;
@@ -165,6 +230,11 @@ public:
 
 int main(int argc,char** argv) {
     pc98::Options options;
+#ifdef EAGLER_PC98_ROOM
+    options.allowRoom=true;
+    if (argc==2 && std::string_view(argv[1])=="--room-generation")
+        return pc98::Room::PrintGeneration(1,EAGLER_NATIVE_TARGET);
+#endif
     if (!pc98::ParseOptions(options,argc,argv)) {
         std::fprintf(stderr,"th01 --content DIRECTORY_OR_DATA [--archive FILE] [--save DIRECTORY] "
                             "[--no-music] [--no-vsync] [--fullscreen]\n");
@@ -181,7 +251,11 @@ int main(int argc,char** argv) {
         pc98::ResolvePaths(options,coop?"th01mp":"th01");
         pc98::Content content;
         const auto root=content.Open(options.archive.empty()?options.content:options.archive,"th01","");
-        Player game(root,options.save);
+#ifdef EAGLER_PC98_ROOM
+        auto room=pc98::Room::Open(options,1,EAGLER_NATIVE_TARGET);
+        options.room=room.get();
+#endif
+        Player game(root,options);
         pc98::Run(game,options,{coop?"Touhou 01 - Co-op":"Touhou 01",440.0/24830,format});
         result=0;
     } catch (const std::exception& error) { SDL_LogError(SDL_LOG_CATEGORY_APPLICATION,"%s",error.what()); }

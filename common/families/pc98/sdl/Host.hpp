@@ -8,7 +8,12 @@
 
 namespace eagler::pc98 {
 
+class Room;
+
 struct Options {
+    Room* room=nullptr;
+    bool allowRoom=false,launcherRoom=false;
+    std::string roomJson;
     std::filesystem::path content, archive, save;
     std::string touchConfig, fonts, language = "ja";
     bool fullscreen = false, vsync = true, music = true, alwaysHitbox = false;

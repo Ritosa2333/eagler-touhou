@@ -20,10 +20,13 @@ class Session {
     void Menu(int menu,int key);
     void AdvanceSolo(unsigned input);
 public:
-    Session(const std::filesystem::path& root,const std::filesystem::path& save,bool coop);
+    Session(const std::filesystem::path& root,const std::filesystem::path& save,bool coop,
+            unsigned players=2,unsigned balls=2,unsigned rank=1);
     void Advance(unsigned first,unsigned second);
     bool Playing();
     bool Paused();
+    RoomState& State() { return *room_; }
+    void Render(int seat) { pixels_=game_.Render(seat); }
     Core& Game() { return game_; }
     const std::uint32_t* Pixels() const { return pixels_; }
 };

@@ -1,11 +1,12 @@
 #include "Session.hpp"
 
 namespace th01 {
-Session::Session(const std::filesystem::path& root,const std::filesystem::path& save,bool coop)
+Session::Session(const std::filesystem::path& root,const std::filesystem::path& save,bool coop,
+                 unsigned players,unsigned balls,unsigned rank)
     : game_(save,!coop) {
     if (coop) {
         room_.emplace();
-        game_.Reset();
+        game_.Start(players,balls,rank,false);
     } else {
         presentation_.emplace(root);
         game_.Start(1,1,1,true);
