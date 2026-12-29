@@ -98,6 +98,12 @@ export async function checkSettlement(page, frames) {
   assert.deepEqual(await returned(), [2]);
   const back = p => p.phase === 0 && !p.active;
   await until('Guest back at title', ([a,b]) => results([a]) && a.frame === host.frame && back(b));
+  // A delayed peer departure must not dismiss the remaining result menu.
+  // Leave both seats untouched until the guest has been back for 2.5 seconds.
+  await delay(2500);
+  const [remaining, departed] = await read();
+  assert(results([remaining]) && remaining.frame === host.frame && back(departed));
+  assert.deepEqual(await returned(), [2], 'Host returned without local input');
   const guestReplay = await replay(1);
   assert(guestReplay, 'Missing guest replay through the final shared frame');
   await finish(0);
@@ -107,5 +113,5 @@ export async function checkSettlement(page, frames) {
   assert(hostReplay, 'Missing host replay through the final shared frame');
   return {stage:host.stage, score:host.score, frame:host.frame,
     confirmed:[host.confirmed,guest.confirmed], replays:[hostReplay,guestReplay],
-    gameOver:true, guestExitedFirst:true, returnedToRoom:true};
+    gameOver:true, guestExitedFirst:true, independentMenuWaitMs:2500, returnedToRoom:true};
 }
