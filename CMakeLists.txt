@@ -64,7 +64,7 @@ endif()
 
 include(CTest)
 if(BUILD_TESTING)
-    add_executable(th15-localization-test tests/native/localization.cpp)
+    add_executable(th15-localization-test ../../tests/th15/localization.cpp)
     target_link_libraries(th15-localization-test PRIVATE th15_runtime)
     eagler_configure_native_compiler(th15-localization-test)
     add_test(NAME th15-localization COMMAND th15-localization-test)
