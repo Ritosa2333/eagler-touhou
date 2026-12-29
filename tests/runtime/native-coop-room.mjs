@@ -13,7 +13,7 @@ import {setTimeout as delay} from 'node:timers/promises';
 // room generation. Each title supplies only its progress signal.
 export async function nativeRoom({
     game, runtime, progress, setup=()=>({}), loadouts=[0,0], checkSave,
-    spectatorProgress, gameArgs=['--limit-presentation-to-60'], gameplayTimeout=30000, exitSeat=1, restartProgress,
+    spectatorProgress, gameArgs=['--limit-presentation-to-60'], gameplayTimeout=30000, exitSeat=1, restartProgress, webSeat,
 }) {
     assert.equal(process.platform,'linux');
     assert.equal(process.argv.length,4,'Expected installed '+game+' executable and '+game+'.dat');
@@ -27,7 +27,12 @@ export async function nativeRoom({
     assert.ok(Number.isInteger(exitSeat) && exitSeat>=0 && exitSeat<players, 'Invalid departing seat');
     const work = mkdtempSync(join(tmpdir(),game+'-room-'));
     const peers = loadouts.map((loadout,seat)=>({loadout,seat,client:'fixture-player-'+seat,member:'fixture-member-'+seat,frame:0}));
-    let error, endpoint, serial;
+    const nativePeers=peers.filter(p=>p.seat!==webSeat?.seat);
+    if(webSeat) {
+        assert.equal(webSeat.seat,exitSeat,'The browser seat must leave first');
+        assert.ok(!restartProgress,'This fixture votes through the native launcher pipe');
+    }
+    let error, endpoint, serial, web;
     function fail(reason) { error ??= reason; }
     async function wait(read, description, timeout=10000) {
         const end = Date.now()+timeout;
@@ -115,24 +120,35 @@ export async function nativeRoom({
         assert.equal(p.owner,'lobby');
         assert.deepEqual(p.back['room-handoff-result'],{type:'room-handoff-result',owner:'lobby',serial,ok:true});
     }
-    async function visit(generation,env) {
-        const viewer={client:'fixture-viewer',member:'fixture-member-viewer',seat:0,spectator:true,frame:0};
+    async function visit(generation,env,watch) {
+        const suffix=watch?'-web':'';
+        const viewer={client:'fixture-viewer'+suffix,member:'fixture-member-viewer'+suffix,seat:0,spectator:true,frame:0};
         viewer.lobby=connect(viewer,'join');
         await wait(()=>viewer.lobby.state,'spectator lobby');
         viewer.lobby.send({type:'spectate'});
         const start=await wait(()=>viewer.lobby['spectator-start'],'late spectator admission',gameplayTimeout);
         assert.equal(start.serial,serial);
-        launch(viewer,start.room,generation,env);
-        await handoff([viewer]);
-        await wait(()=>viewer.frame>=60,'spectator playback',gameplayTimeout);
-        assert.ok(!viewer.done && viewer.proc.kill('SIGTERM'));
-        await wait(()=>viewer.done,'spectator return',15000);
-        returned(viewer);
+        if(watch){
+            const query=new URLSearchParams({room,run:serial,member:viewer.member,spectator:viewer.client,
+                players,runtimeGeneration:generation});
+            const browser=await watch({game,archive,room:start.room,generation,spectator:viewer.client,
+                url:endpoint+'/?'+query,progress:frame=>viewer.frame=frame,fail});
+            try{await wait(()=>viewer.frame>=60,'browser spectator playback',gameplayTimeout);}
+            finally{await browser.close();}
+            viewer.back=viewer.lobby;
+        }else{
+            launch(viewer,start.room,generation,env);
+            await handoff([viewer]);
+            await wait(()=>viewer.frame>=60,'spectator playback',gameplayTimeout);
+            assert.ok(!viewer.done && viewer.proc.kill('SIGTERM'));
+            await wait(()=>viewer.done,'spectator return',15000);
+            returned(viewer);
+        }
         viewer.back.send({type:'leave-spectator'});
         await wait(()=>viewer.back.state?.room.spectators.every(s=>s.clientId!==viewer.client),'spectator left');
         const before=peers.map(p=>p.frame);
         await wait(()=>peers.every((p,i)=>p.frame>before[i]),'continued gameplay after spectator exit',gameplayTimeout);
-        console.log(game,'spectator playback',viewer.frame,'returned and left while players continued');
+        console.log(game,watch?'Web spectator playback':'spectator playback',viewer.frame,'returned and left while players continued');
     }
     try {
         const env = {PATH:process.env.PATH,HOME:work,XDG_RUNTIME_DIR:work,SDL_VIDEODRIVER:'offscreen',
@@ -158,18 +174,25 @@ export async function nativeRoom({
         for (const p of peers) {
             p.lobby=connect(p,p.seat?'join':'create');
             await wait(()=>p.lobby.state,'lobby connection');
-            p.lobby.send({type:'take-seat',seat:p.seat,loadout:p.loadout,nativeRuntime:true});
+            p.lobby.send({type:'take-seat',seat:p.seat,loadout:p.loadout,nativeRuntime:p.seat!==webSeat?.seat});
             await wait(()=>p.lobby.state.room.seats[p.seat]?.clientId===p.client,'seat assignment');
         }
-        for (const p of peers) p.lobby.send({type:'set-ready',ready:true,nativeRuntime:true,runtimeGeneration:generation});
+        for (const p of peers) p.lobby.send({type:'set-ready',ready:true,nativeRuntime:p.seat!==webSeat?.seat,runtimeGeneration:generation});
         await wait(()=>peers.every(p=>host.lobby.state.room.seats[p.seat]?.ready),'all players ready');
         host.lobby.send({type:'start',adonisMode:0});
         await wait(()=>peers.every(p=>p.lobby.start),'start');
         serial=host.lobby.start.serial;
-        for (const p of peers) launch(p,p.lobby.start.room,generation,env);
-        await handoff(peers);
+        for (const p of nativePeers) launch(p,p.lobby.start.room,generation,env);
+        if(webSeat) {
+            const p=peers[webSeat.seat];
+            const query=new URLSearchParams({room,run:serial,member:p.member,player:p.seat,players,runtimeGeneration:generation});
+            web=await webSeat.start({game,seat:p.seat,archive,room:p.lobby.start.room,generation,
+                url:endpoint+'/?'+query,progress:frame=>p.frame=frame,fail});
+        }
+        await handoff(nativePeers);
         await wait(()=>peers.every(p=>p.frame>=120),'active gameplay',gameplayTimeout);
         if (spectatorProgress) await visit(generation,env);
+        if (webSeat?.watch) await visit(generation,env,webSeat.watch);
 
         if (restartProgress) {
             host.send({type:'restart-request',serial});
@@ -188,17 +211,25 @@ export async function nativeRoom({
         // SDL handles SIGTERM as a quit request. All other players must return without a signal.
         assert.ok(peers.every(p=>!p.done));
         const departing=exitSeat===0?'host':exitSeat===1?'guest':'seat '+exitSeat;
-        assert.ok(peers[exitSeat].proc.kill('SIGTERM'));
+        if(webSeat) {
+            await web.check();
+            await web.close();
+            const p=peers[exitSeat];
+            p.done=true;
+            p.back=p.lobby;
+            p.back.send({type:'run-returned',serial});
+        } else assert.ok(peers[exitSeat].proc.kill('SIGTERM'));
         await wait(()=>peers.every(p=>p.done),'normal exit after '+departing+' departure',15000);
-        for (const p of peers) {
+        for (const p of nativePeers) {
             returned(p);
             p.back.send({type:'run-returned',serial});
         }
         await wait(()=>peers.every(p=>p.back.state.room.phase==='lobby' &&
             peers.every(q=>{ const seat=p.back.state.room.seats[q.seat]; return seat?.clientId===q.client && !seat.offline; })),'all original seats');
-        for (const p of peers) checkSave?.(p.save);
+        for (const p of nativePeers) checkSave?.(p.save);
         console.log(game, 'frames', ...peers.map(p=>p.frame), departing+' left first, all games exited normally and returned their seats');
     } finally {
+        await web?.close();
         for (const socket of sockets) socket.terminate();
         const closing = [...children].map(child=>once(child,'close'));
         for (const child of children) child.kill('SIGKILL');

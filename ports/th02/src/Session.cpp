@@ -96,6 +96,7 @@ class Session final : public pc98::Game
 #ifdef EAGLER_PC98_ROOM
     pc98::Room* room_=nullptr;
     int language_=0;
+    unsigned Checksum() const override { return soew_full_confirmed_hash(); }
     void Restart() override {
         Cancel();
         track_=-1;

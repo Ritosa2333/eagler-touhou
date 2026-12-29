@@ -1,3 +1,4 @@
+import {installWebRoom,webRoomInputs} from '../../../common/families/pc98/room/build-web.mjs';
 import {multiplayerProgram} from '../../../common/families/pc98/runtime-program.mjs';
 import {createHash} from 'node:crypto';
 import {copyFile,mkdir,mkdtemp,readFile,rename,rm,writeFile} from 'node:fs/promises';
@@ -21,7 +22,7 @@ const inputs=[[resolve(repo,'common/browser/runtime-fonts.mjs'),'native/runtime-
   ...network.map(name=>[resolve(repo,'common/browser',name),'native/network/'+name])];
 if(args['print-inputs'])await printRuntimeInputs({workspace:port,root:port,sources:[],headers:[
    '../../common/families/pc98/runtime-execution.mjs','../../common/families/pc98/runtime-program.mjs',
-  ...inputs.map(([source])=>source),...['build-eagler.mjs','native-solo-package.mjs'].map(name=>resolve(port,'scripts',name)),
+  ...webRoomInputs,...inputs.map(([source])=>source),...['build-eagler.mjs','native-solo-package.mjs'].map(name=>resolve(port,'scripts',name)),
   ...['full.mjs','audio.mjs','font-cells.mjs','pixel-scale.mjs','clock.mjs'].map(name=>resolve(port,'native-solo/web',name)),resolve(port,'source-import.json'),
   ...nativeNotices.map(name=>resolve(port,'native-solo',name)),
 ],flags:['game=th02','assembly=managed-import','native-core=external-precompiled']});
@@ -58,6 +59,7 @@ try{
         game:'th02',upstream:'https://github.com/Hydrangea-Z/SoEW-native',adaptation:'ports/th02/native-solo',
         dataLayout:'sha256-'+sha(JSON.stringify(DATA_LAYOUT_SPEC))},null,2)+'\n');
     }
+    await installWebRoom(output,runtime);
     const sources=new Map();for(const path of runtime.sort())sources.set(path,await readFile(resolve(output,path)));
     assertPortableRuntimeSources(sources);
     const files=Object.fromEntries([...sources].map(([path,bytes])=>[path,{bytes:bytes.length,sha256:sha(bytes)}]));
