@@ -489,6 +489,48 @@ void main() {
     },
   );
 
+  test('a failed component commit does not expose new DATA', () async {
+    final file = await import('th11.dat', _data);
+    await file.delete();
+    final blocked = Directory.fromUri(
+      file.parent.uri.resolve('resources.json'),
+    );
+    await blocked.create();
+    final release = _release();
+    await expectLater(
+      import('release.zip', release),
+      throwsA(isA<FileSystemException>()),
+    );
+    expect(await resources.installedGame(_game), isNull);
+    await blocked.delete();
+    expect((await import('release.zip', release)).path, file.path);
+    final mounts = await GameResources.nativeMounts(file, 'lang_zh-hans');
+    expect(await File('${mounts.music}/th11_00.ogg').readAsBytes(), _music);
+  });
+
+  test(
+    'failure to publish DATA restores the previous component index',
+    () async {
+      final release = _release();
+      final file = await import('release.zip', release);
+      await import('zh.zip', _language('lang_zh-hans'));
+      final index = File.fromUri(file.parent.uri.resolve('resources.json'));
+      final previous = await index.readAsBytes();
+      final mounts = await GameResources.nativeMounts(file, 'lang_zh-hans');
+      await file.delete();
+      final blocked = await Directory(file.path).create();
+      await expectLater(
+        import('release.zip', release),
+        throwsA(isA<FileSystemException>()),
+      );
+      expect(await index.readAsBytes(), previous);
+      expect(await GameResources.nativeMounts(file, 'lang_zh-hans'), mounts);
+      await blocked.delete();
+      final restored = await import('release.zip', release);
+      expect(await restored.readAsBytes(), _data);
+    },
+  );
+
   test(
     'release and standalone imports keep independent native mounts',
     () async {

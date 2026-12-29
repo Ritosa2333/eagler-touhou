@@ -113,6 +113,8 @@ class GameResources {
     File data,
     String language,
   ) async {
+    // Do not return a transient index while DATA is still being published.
+    await _pendingInstalls[data.parent.path];
     final entries = await _resourceIndex(data.parent);
     String? locate(String key) {
       final path = entries[key];
@@ -258,7 +260,6 @@ class GameResources {
       await components.create(recursive: true);
       final destination = Directory.fromUri(components.uri.resolve(generation));
       if (!await destination.exists()) await staging.rename(destination.path);
-      if (imported.data != null) await draft.rename(target.path);
       for (final entry in imported.components.entries) {
         index[entry.key] = '$generation/${entry.value}';
       }
@@ -266,7 +267,26 @@ class GameResources {
         draft.parent.uri.resolve('resources.json'),
       );
       await indexDraft.writeAsString(jsonEncode(index), flush: true);
-      await indexDraft.rename(_resourceIndexFile(target.parent).path);
+      final current = _resourceIndexFile(target.parent);
+      // A standalone language import only updates the index. For a full ZIP,
+      // publish DATA last so a failed index write cannot activate a partial
+      // install. Keep the old index available if the final rename fails.
+      final backup = imported.data != null && await current.exists()
+          ? await current.copy('${draft.parent.path}/previous.json')
+          : null;
+      await indexDraft.rename(current.path);
+      if (imported.data != null) {
+        try {
+          await draft.rename(target.path);
+        } on FileSystemException {
+          if (backup == null) {
+            await current.delete();
+          } else {
+            await backup.rename(current.path);
+          }
+          rethrow;
+        }
+      }
       return active;
     } finally {
       installation.complete();
