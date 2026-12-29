@@ -14,7 +14,6 @@ class CStage;
 class CTextOverlay
 {
 friend class CStage;
-friend struct PracticeTests;
 
 protected:
 	CStage *m_pStage;

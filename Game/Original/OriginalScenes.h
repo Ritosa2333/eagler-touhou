@@ -9,7 +9,6 @@ namespace th5w {
 // TH05 MAINE: staffroll_animate, allcast_animate and verdict_animate.
 // The original 640x400 image is letterboxed at y=40 in the Windows port.
 class COriginalEnd : public CScheme {
- friend struct PracticeTests;
 public:
  enum Mode {Staff,AllCast,VerdictOnly,Congratulations};
  explicit COriginalEnd(Mode mode);
@@ -39,7 +38,6 @@ private:
  Particle m_orb;
  int m_castScreen,m_castLine,m_castTarget,m_castAnim,m_castState;
  int m_castMusicSample=-1,m_castMusicAnchor=0,m_castClockTick=0;
- int m_testMeasure; // Private clock override used by the production test fixture.
  void Tick(unsigned short keys);
  void StaffTick(unsigned short keys);
  void CastClock(int music);

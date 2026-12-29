@@ -10,7 +10,6 @@ namespace th5w{
 
 class CHighScoreScreen : public CScheme
 {
- friend struct PracticeTests;
 protected:
 	unsigned char m_charTable[3][17];
 

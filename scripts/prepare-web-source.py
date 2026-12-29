@@ -7,7 +7,7 @@ from pathlib import Path
 import re, argparse
 
 def stage(root, out):
-    files = [p for owner in ('Game','gameLib','third_party/imgui','portable','tests')
+    files = [p for owner in ('Game','gameLib','third_party/imgui','portable')
              for p in (root/owner).rglob('*') if p.suffix in ('.cpp','.h','.hpp','.inc')]
     spelling = {str(p.relative_to(root)).replace('\\','/').lower():p.relative_to(root).as_posix() for p in files}
     tokens = re.compile(rb'//[^\r\n]*|/\*[\s\S]*?\*/|(?:u8|[LuU])?"(?:\\[\s\S]|[^"\\])*"|\'(?:\\[\s\S]|[^\'\\])*\'')
