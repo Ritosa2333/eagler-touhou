@@ -1,5 +1,6 @@
 #pragma once
 #include <eagler/presentation/FrameDeadline.hpp>
+#include <eagler/thprac/PracticeSpeed.hpp>
 #include <algorithm>
 #include <cmath>
 namespace touhou::sdl {
@@ -16,6 +17,14 @@ struct FrameCadence {
         if (period == interval) {
             const auto early = std::max(tolerance, eagler::presentation::WebFrameEarlyTolerance(interval));
             return eagler::presentation::AdvanceOrdinaryFrame(debt, seconds, early);
+        }
+        // The replay slow-speed slider goes down to 1 Hz. Let the shared
+        // practice scheduler accumulate enough time to reach those ticks.
+        if (period > .1) {
+            eagler::thprac::PracticeCadence slow{debt, period};
+            const auto ticks = slow.advance(seconds);
+            debt = slow.debt;
+            return ticks;
         }
         // A custom practice speed may still request several updates.
         const double rounding=std::min(tolerance,period/2.);
