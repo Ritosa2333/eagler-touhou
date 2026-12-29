@@ -53,8 +53,8 @@ ${exercise}`, {includes: [workspacePath(game, 'web/cpp/game'), workspacePath('la
       assert.match(host, /cadence\.advance\(/, `${game}: browser loop must consume its cadence owner`);
       assert.match(host, /cadence\.reset\(/, `${game}: lifecycle must retire wall-clock debt`);
       if (game === 'th09') {
-        await runNativeCpp(await readFile(workspacePath(game,'web/tests/multiplayer/frame-schedule.cpp'),'utf8'),
-          {includes:[workspacePath(game,'web/tests/multiplayer')]});
+        const directory = workspacePath('launcher', '../tests/th09/web/multiplayer');
+        await runNativeCpp(await readFile(directory + '/frame-schedule.cpp', 'utf8'), {includes: [directory]});
       } else if (game === 'th13') {
         await runNativeCpp(await readFile(new URL('../../tests/th13/ui/frame_rate_meter_test.cpp', import.meta.url), 'utf8'),
           {includes: [workspacePath(game, 'tests'), workspacePath(game, 'portable/sdl'), workspacePath('launcher', '../common/include')]});
