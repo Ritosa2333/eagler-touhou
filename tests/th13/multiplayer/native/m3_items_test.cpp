@@ -223,6 +223,8 @@ void verify_targeted_life_hud_seats() {
         collector_at(150, 300, 2, 0, f.battle.seat_huds[2], f.progress, f.score)};
     std::vector<i32> hud_seats;
     manager.life_changed = [&](i32 seat, i32, i32) { hud_seats.push_back(seat); };
+    // In v1..5 the addressed life was credited at pickup, including the HUD callback.
+    manager.legacy_life_transfers = true;
     for (i32 recipient : {1, 2}) {
         const i32 before[3] = {seats[0].player->extra_lives, seats[1].player->extra_lives,
                                seats[2].player->extra_lives};
@@ -345,10 +347,11 @@ void verify_tracking_receiver_retention() {
     CHECK_EQ(gift->tracking_seat, -1);
     CHECK(gift->x > 0);
     seats[2].eligible = false;
-    const float gift_x = gift->x;
+    const auto stock = seats[2].player->extra_lives;
     manager.update_seats(seats, 3);
-    CHECK_EQ(gift->x, gift_x);
-    CHECK_EQ(gift->target_seat, 2);
+    CHECK(!gift->alive);
+    CHECK_EQ(seats[2].player->extra_lives, stock);
+    CHECK_EQ(gift->target_seat, -1);
     CHECK_EQ(gift->tracking_seat, -1);
 
     GameRandom visual{321};

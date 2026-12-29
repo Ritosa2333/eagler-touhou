@@ -1,7 +1,7 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import {multiplayerBuildWords, multiplayerSetupWords, validateMultiplayerOptions}
-  from '../../web/sdl-runtime/multiplayer.mjs';
+  from '../../../ports/th13-mp/web/sdl-runtime/multiplayer.mjs';
 
 const manifest = {game: 'th13', product: 'th13mp', variant: 'multiplayer',
   features: {multiplayer: true}, execution: {sha256: '11'.repeat(32)}};

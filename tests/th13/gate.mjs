@@ -1,5 +1,5 @@
 import {execFileSync, spawn, spawnSync} from 'node:child_process';
-import {existsSync, mkdirSync, mkdtempSync, readdirSync, readFileSync, realpathSync, writeFileSync} from 'node:fs';
+import {mkdirSync, mkdtempSync, readdirSync, readFileSync, realpathSync, writeFileSync} from 'node:fs';
 import {basename, dirname, join, resolve} from 'node:path';
 import {parseArgs} from 'node:util';
 import {layout, root, targets} from '../../tools/ports/inputs.mjs';
@@ -65,7 +65,7 @@ function scripts(dir) {
 }
 
 function buildCore({target, selected, directory, jobs}, workflow) {
-  const groups = selected.filter(name => coreSuites.includes(name));
+  const groups = selected.filter(name => coreSuites.includes(name) || name === 'contracts');
   const suites = new Map(groups.map(name => [name, []]));
   if (workflow) groups.push('multiplayer');
   if (!groups.length) return suites;
@@ -91,7 +91,7 @@ function command(name, {target}) {
     const files = name === 'browser' ? scripts('web/tests/sdl')
       : scripts('tests').filter(file => basename(file) !== 'ui.test.mjs');
     if (name === 'js') {
-      if (existsSync('tests/contracts')) files.push(...scripts('tests/contracts'));
+      if (target.variant === 'multiplayer') files.push(...scripts(join(import.meta.dirname, 'contracts')));
       if (target.variant === 'normal') files.push('web/tests/sdl/shell-replay-channel.test.mjs');
     }
     if (!files.length) throw Error('没有可运行的套件 ' + name);

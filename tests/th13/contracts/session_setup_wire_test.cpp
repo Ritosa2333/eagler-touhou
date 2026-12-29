@@ -1,4 +1,4 @@
-#include "../harness/test_framework.hpp"
+#include "harness/test_framework.hpp"
 
 #include "multiplayer/SessionSetup.hpp"
 
@@ -68,7 +68,7 @@ TEST(constants) {
     CHECK_EQ(SessionSetup::Version, 2u);
     CHECK_EQ(SessionSetup::LegacyVersion, 1u);
     CHECK_EQ(SessionSetup::Words, std::size_t(22));
-    CHECK_EQ(SessionSetup::GameplayVersion, 6u);
+    CHECK_EQ(SessionSetup::GameplayVersion, 7u);
     CHECK_EQ(SessionSetup::RulesVersion, 3u);
     CHECK_EQ(SessionSetup::MaxRollbackFrames, 12u);
     CHECK_EQ(SessionSetup::MaxCharacters, 4u);
@@ -116,9 +116,9 @@ TEST(decode_round_trips_every_field) {
 }
 
 TEST(abi_matches_independent_reference) {
-    CHECK_EQ(th13::multiplayer::GameplayAbi(rollback_setup()), 0xdf294a18u);
-    CHECK_EQ(th13::multiplayer::GameplayAbi(delayed_challenge_setup()), 0x57e20806u);
-    CHECK_EQ(th13::multiplayer::GameplayAbi(legacy_setup()), 0xa80e4f06u);
+    CHECK_EQ(th13::multiplayer::GameplayAbi(rollback_setup()), 0xf7f2fcf9u);
+    CHECK_EQ(th13::multiplayer::GameplayAbi(delayed_challenge_setup()), 0x778b2007u);
+    CHECK_EQ(th13::multiplayer::GameplayAbi(legacy_setup()), 0x93831107u);
 }
 
 TEST(rejects_wrong_word_count) {

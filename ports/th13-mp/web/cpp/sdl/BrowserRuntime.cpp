@@ -454,7 +454,7 @@ bool poll_mp_session(double now_ms, bool expects_input = true) {
 
 bool mp_restore_history_root(const multiplayer::SessionSetup& setup, unsigned stage,
                              const multiplayer::StageEntry* entry, bool legacy_pickup_rewards = false,
-                             bool legacy_ecl_targeting = false) {
+                             bool legacy_ecl_targeting = false, bool legacy_life_transfers = false) {
     const std::array<th13::i32, 3> characters = {th13::i32(setup.selections[0]), th13::i32(setup.selections[1]),
                                                  th13::i32(setup.selections[2])};
     if (!app->begin_title(0) || !app->configure_multiplayer(th13::i32(setup.player_count), characters, 0)) {
@@ -466,6 +466,7 @@ bool mp_restore_history_root(const multiplayer::SessionSetup& setup, unsigned st
     app->mp_keep_bullets_on_miss = setup.keep_bullets_on_miss;
     app->mp_legacy_pickup_rewards = legacy_pickup_rewards;
     app->mp_legacy_ecl_targeting = legacy_ecl_targeting;
+    app->mp_legacy_life_transfers = legacy_life_transfers;
     app->progress = th13::SessionState{};
     app->pending_load = 0;
     app->transition_gate_active = false;
@@ -2062,7 +2063,7 @@ bool mp_start_playback() {
         return false;
     }
     if (!mp_restore_history_root(setup, stage, bytes ? &entry : nullptr, archive->UsesLegacyPickupRewards(),
-                                 archive->UsesLegacyEclTargeting()))
+                                 archive->UsesLegacyEclTargeting(), archive->UsesLegacyLifeTransfers()))
         return false;
     app->mp_legacy_stage_positions = archive->UsesLegacyStagePositions();
     app->mp_legacy_boss_mitigation = archive->UsesLegacyBossMitigation();
