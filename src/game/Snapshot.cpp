@@ -525,7 +525,7 @@ const std::string& captureState() {
   }
   out << "],\"bossHud\":" << captureBossHud()
       << ",\"music\":{\"track\":" << stageNumber * 2 - (bossMusic ? 0 : 1)
-      << ",\"serial\":" << musicSerial << "},\"fixtureFlags\":" << oracleFixtureFlags
+      << ",\"serial\":" << musicSerial << '}'
       << ",\"frame\":" << frame << ",\"input\":{\"held\":" << pilot().previousHeld
       << "},\"player\":{\"xFixed\":" << pilot().px << ",\"yFixed\":" << pilot().py << ",\"state\":" << pilot().playerState
       << ",\"stateAge\":" << pilot().playerStateTicks << ",\"invulnerability\":" << pilot().invuln

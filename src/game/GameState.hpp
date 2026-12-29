@@ -51,7 +51,6 @@ extern stage_logic::State stageState;
 extern eb::World& bulletWorld;
 extern int score;
 extern int eventBits, dialogue, spell, ended;
-extern int oracleFixtureFlags;
 
 
 

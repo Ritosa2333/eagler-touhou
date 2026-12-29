@@ -56,7 +56,6 @@ int th12_start_replay(int character, int shot, int difficulty, int seed, const i
 int th12_diagnostic_build();
 const char* th12_diagnostic_state();
 int th12_diagnostic_state_size();
-void th12_oracle_fixture(int flags);
 void th12_set_initial(int x, int y, int power, int lives, int bombs, int score);
 void th12_set_replay_economy(int piv, int lifeFragments, int bombFragments, int red, int blue,
                              int green, int rank);
