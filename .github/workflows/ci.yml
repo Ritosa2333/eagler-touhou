@@ -164,7 +164,7 @@ jobs:
     - run: node common/tools/sync-adaptive-peer-route.mjs --check
     - run: node common/tools/sync-startup-developers.mjs --check
     - run: node --test ports/th128-mp/tests/native-overlay.test.mjs
-    - run: python3 -m pip install -r services/edge-home/requirements.txt
+    - run: python3 -m pip install -r services/edge-home/requirements.txt -r launcher/tests/requirements-browser.txt
     - run: python3 -m unittest discover -s services/edge-home -p 'test_sync.py'
     - run: node launcher/scripts/audit-publication.mjs --workspace
     - run: node launcher/scripts/audit-publication.mjs --directory=services/edge-home
@@ -188,6 +188,10 @@ jobs:
         echo "$WASI_SHA256  $archive" | sha256sum --check
         tar -xzf "$archive" -C "$RUNNER_TEMP"
         export WASI_SDK_ROOT="$RUNNER_TEMP/${WASI_ARCHIVE%.tar.gz}"
+        TH01_WASM_CXX="$WASI_SDK_ROOT/bin/clang++" node ports/th01/scripts/build-eagler.mjs \
+          --source=ports/th01 --skip-optional-music --output-root="$RUNNER_TEMP/th01"
+        export TH01_TEST_RUNTIME="$RUNNER_TEMP/th01/build-eagler"
+        export CHROMIUM_PATH="$(command -v google-chrome)"
         node tools/ports/required-tests.mjs tests tools/testing tools/ports/check.test.mjs
     - run: node tools/ports/check.mjs --shared-workspace
   source-contracts:
