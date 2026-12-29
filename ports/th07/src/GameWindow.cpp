@@ -266,8 +266,12 @@ RenderResult GameWindow::Render()
     constexpr bool spectatorViewing = false;
 #endif
     const bool preserveReplayCadence = g_GameManager.replay != 0 || spectatorViewing;
+    // Presentation frequency never multiplies ordinary gameplay updates.
+    // Practice and developer fast-forward explicitly request a different rate.
+    bool accelerated = targetDt < 1.0 / 60.0;
 #ifdef TH_DEV_TOOLS
     if (g_DevSpeedMultiplier > 1.0f)
+        accelerated = true;
         this->accumulator += elapsed * (g_DevSpeedMultiplier - 1.0f);
 #endif
 
@@ -368,7 +372,7 @@ RenderResult GameWindow::Render()
     }
     else
 #endif
-    if (limitPresentationTo60 || preserveReplayCadence)
+    if (!accelerated)
     {
         const f64 early = eagler::presentation::FrameEarlyTolerance(targetDt);
         const auto slots = eagler::presentation::DueFrameSlots(this->accumulator, targetDt, early);
@@ -421,28 +425,29 @@ RenderResult GameWindow::Render()
         return RENDER_RESULT_KEEP_RUNNING;
 #endif
 
-    // Simulation stays fixed at 60 Hz, while Web presentation normally follows
-    // requestAnimationFrame at the display refresh rate. The optional 60 FPS
-    // mode follows the original one-tick-per-picture behavior above and skips
-    // callbacks with no new simulation tick; with it disabled, high-refresh
-    // catch-up + interpolation/presentation remains available.
-    if (limitPresentationTo60 && !updated)
-    {
-        return RENDER_RESULT_KEEP_RUNNING;
-    }
 #endif
 
-    g_RenderAlpha = eagler::presentation::ExtrapolationWeight(this->accumulator / targetDt);
+    // A limited host draws only fresh ticks. Keep native room menus alive
+    // while a remote input is pending, and yield instead of busy-waiting.
+    if (limitPresentationTo60 && !updated)
+    {
 #ifdef __EMSCRIPTEN__
-    // A 60 Hz presentation cap draws only on simulation ticks, so there is no
-    // intermediate frame to interpolate. Using the residual accumulator alpha
-    // on those retained frames produces uneven visual step sizes whenever RAF
-    // is not phase-locked to 60 Hz. Draw the current simulation state instead.
+        return RENDER_RESULT_KEEP_RUNNING;
+#else
+        if (lastSimulationTickAdvanced)
+        {
+            SDL_Delay(1);
+            return RENDER_RESULT_KEEP_RUNNING;
+        }
+#endif
+    }
+
+    g_RenderAlpha = eagler::presentation::ExtrapolationWeight(this->accumulator / targetDt);
+    // No interpolation is needed when each picture represents a game tick.
     if (limitPresentationTo60)
     {
         g_RenderAlpha = 1.0f;
     }
-#endif
     if (g_GameManager.isInPauseMenu || g_GameManager.isInRetryMenu)
     {
         g_RenderAlpha = 1.0f;

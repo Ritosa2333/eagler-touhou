@@ -187,12 +187,16 @@ RenderResult GameWindow::Render()
 #endif
     const bool preserveReplayCadence = g_GameManager.isInReplay != 0 || spectatorViewing;
 
+    // Presentation frequency never multiplies ordinary gameplay updates.
+    // Practice and developer fast-forward explicitly request a different rate.
+    bool accelerated = targetDt < 1.0 / 60.0;
 #ifdef TH_DEV_TOOLS
     // Developer fast-forward: run extra 60 Hz simulation passes proportional
     // to the real elapsed time, like the original's frame-count manipulation,
     // while keeping the presentation rate unchanged. F5 cycles the speed.
     if (g_DevSpeedMultiplier > 1.0f)
     {
+        accelerated = true;
         this->accumulator += elapsed * (g_DevSpeedMultiplier - 1.0);
     }
 #endif
@@ -264,7 +268,7 @@ RenderResult GameWindow::Render()
     }
     else
 #endif
-    if ((limitPresentationTo60 || preserveReplayCadence) && targetDt==baseTargetDt)
+    if (!accelerated)
     {
         const f64 early = eagler::presentation::FrameEarlyTolerance(targetDt);
         const auto slots = eagler::presentation::DueFrameSlots(this->accumulator, targetDt, early);
@@ -322,33 +326,28 @@ RenderResult GameWindow::Render()
         return RENDER_RESULT_KEEP_RUNNING;
     }
 
-#ifdef __EMSCRIPTEN__
-    // Simulation stays fixed at 60 Hz, while Web presentation normally follows
-    // requestAnimationFrame at the display refresh rate. The optional 60 FPS
-    // mode follows the original one-tick-per-picture behavior above and skips
-    // callbacks with no new simulation tick. With it off, 90/120/144 Hz
-    // catch-up + interpolation/presentation remains available.
+    // A limited host draws only fresh ticks. Keep native room menus alive
+    // while a remote input is pending, and yield instead of busy-waiting.
     if (limitPresentationTo60 && !updated)
     {
+#ifdef __EMSCRIPTEN__
         return RENDER_RESULT_KEEP_RUNNING;
-    }
+#else
+        if (lastSimulationTickAdvanced)
+        {
+            SDL_Delay(1);
+            return RENDER_RESULT_KEEP_RUNNING;
+        }
 #endif
+    }
 
     g_RenderAlpha = eagler::presentation::ExtrapolationWeight(this->accumulator / targetDt);
     if (targetDt != baseTargetDt) g_RenderAlpha = 1.0f;
-#ifdef __EMSCRIPTEN__
-    // When presentation itself is capped to the fixed 60 Hz simulation ticks,
-    // there are no intermediate presentation frames to interpolate. Drawing a
-    // residual accumulator fraction here makes the retained frames alternate
-    // between different points inside the previous/current interval on 75/90/
-    // 120/144+ Hz requestAnimationFrame schedules, which visibly jitters moving
-    // objects. Match the original 60 Hz presentation semantics and draw the
-    // authoritative current simulation state on every retained frame.
+    // No interpolation is needed when each picture represents a game tick.
     if (limitPresentationTo60)
     {
         g_RenderAlpha = 1.0f;
     }
-#endif
     if (g_GameManager.isInGameMenu || g_GameManager.isInRetryMenu)
     {
         g_RenderAlpha = 1.0f;

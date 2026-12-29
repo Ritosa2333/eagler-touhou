@@ -33,7 +33,7 @@ async function verifyGameWindow(game, web) {
                     : definition(window, 'static f64 GetNativePresentationHz()');
   const cases = [];
   for (const hz of [60, 75, 90, 120, 144, 165, 180, 240]) {
-    for (const limit of web ? [false, true] : [false]) {
+    for (const limit of [false, true]) {
       for (const replay of [false, true]) {
         for (const gap of [0, 55, 100]) cases.push([hz, limit, replay, gap]);
       }
@@ -58,12 +58,10 @@ async function verifyGameWindow(game, web) {
     const label = game + ' ' + hz + ' Hz, limit ' + limit + ', replay ' + replay + ', gap ' + gap + ' ms';
     if (!gap) assert.ok(Math.abs(steps - 600) <= 1, label + ': ' + steps + ' steps in 10 s');
     assert.equal(swaps, draws, label);
-    assert.equal(swaps, web && limit ? steps : 10 * hz, label);
-    assert.equal(web ? audio : paced, 10 * hz, label);
-    if (web && limit) assert.equal(interpolated, 0, label);
-    if (web && (limit || replay)) {
-      assert.equal(maxTicks, 1, label);
-      if (gap) assert.equal(stallTicks, 1, label);
-    }
+    assert.equal(swaps, limit ? steps : 10 * hz, label);
+    assert.equal(web ? audio : paced, web ? 10 * hz : swaps, label);
+    if (limit) assert.equal(interpolated, 0, label);
+    assert.equal(maxTicks, 1, label);
+    if (gap) assert.equal(stallTicks, 1, label);
   }
 }
