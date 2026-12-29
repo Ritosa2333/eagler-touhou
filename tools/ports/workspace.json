@@ -47,6 +47,12 @@
     "thsss": "ports/thsss",
     "th143": "ports/th143"
   },
+  "nativeInputs": {
+    "ports/th08-mp": ["ports/th08/desktop"],
+    "ports/th12-mp": ["ports/th12/portable/prepared"],
+    "ports/th13-mp": ["ports/th13/desktop", "ports/th13/web/sdl-runtime"],
+    "ports/th14-mp": ["ports/th14/tests/native"]
+  },
   "checkoutDependencies": {
     "th075mp": ["th075"],
     "th13": ["th13Baseline"],

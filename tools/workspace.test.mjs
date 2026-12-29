@@ -69,3 +69,22 @@ test('TH128 multiplayer packages the normal Runtime without adding MP to a norma
   assert.deepEqual(portPaths(selectedPaths('th128', 'normal')), ['ports/th128']);
   assert.deepEqual(new Set(portPaths(selectedPaths('th128', 'multiplayer'))), new Set(['ports/th128', 'ports/th128-mp']));
 });
+
+test('native hosts include shared preparation and reference inputs in multiplayer checkouts', () => {
+  for (const [game, inputs] of Object.entries({
+    th08: ['desktop/Main.cpp'],
+    th12: ['portable/prepared/Host.cmake', 'portable/prepared/Content.cpp'],
+    th13: ['desktop/PreparedContent.cmake', 'web/sdl-runtime/runtime-assets.mjs'],
+    th14: ['tests/native/script-reference-test.cpp', 'tests/native/music-prepare-test.cpp'],
+  })) {
+    assert.ok(!selectedPaths(game, 'normal').includes('ports/' + game + '-mp'));
+    for (const variant of ['multiplayer', 'both']) {
+      const paths = selectedPaths(game, variant);
+      for (const input of inputs) {
+        const file = 'ports/' + game + '/' + input;
+        assert.ok(covers(paths, file), file);
+        assert.ok(existsSync(resolve(import.meta.dirname, '..', file)), file);
+      }
+    }
+  }
+});

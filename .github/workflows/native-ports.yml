@@ -19,6 +19,7 @@ on:
       - 'launcher/lib/release-manifest.mjs'
       - 'launcher/lib/file-identity.mjs'
       - 'tools/ports/check-native-entry.mjs'
+      - 'tools/ports/workspace.json'
       - 'ports/th08/**'
       - 'ports/th08-mp/**'
       - 'ports/th09/**'
@@ -176,20 +177,25 @@ jobs:
           sparse-checkout: |
             common
             launcher/lib
-            tools/ports/check-native-entry.mjs
-            ports/th08/desktop
-            ports/th10/tests
-            ports/th13/desktop
-            ports/th13/web/sdl-runtime
-            ports/th14/tests/native
+            tools/ports
             ports/${{ matrix.port }}
-            ports/th17/tests/native
             tests
       - uses: actions/setup-node@v7
         if: endsWith(matrix.port, '-mp') || matrix.port == 'th09' || matrix.port == 'th13'
         with:
           node-version: '24.13.0'
           package-manager-cache: false
+      - name: Include the native host's shared sources
+        if: endsWith(matrix.port, '-mp')
+        env:
+          PORT: ${{ matrix.port }}
+        run: |
+          node <<'NODE'
+          const {nativeInputs} = require('./tools/ports/workspace.json');
+          const paths = nativeInputs['ports/' + process.env.PORT];
+          if (paths?.length) require('node:child_process').execFileSync(
+            'git', ['sparse-checkout', 'add', '--', ...paths], {stdio: 'inherit'});
+          NODE
       - uses: actions/checkout@v7
         if: endsWith(matrix.port, '-mp') || matrix.port == 'th09'
         with:
@@ -290,6 +296,7 @@ jobs:
           sparse-checkout: |
             common
             ports/th17
+            tests/th17
       - run: cmake --preset ${{ matrix.preset }} -DEAGLER_BUILD_SDL_HOST=OFF
       - run: cmake --build --preset ${{ matrix.preset }} --parallel 2
       - if: matrix.preset != 'windows-arm64'
