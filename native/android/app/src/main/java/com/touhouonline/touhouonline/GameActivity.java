@@ -39,6 +39,7 @@ public final class GameActivity extends SDLActivity {
     @Keep public void publishRoomFrame(String frame) {
         if (processMonitor != null) processMonitor.publishRoomFrame(frame);
     }
+    private boolean exitRequested;
     private String inputLatency;
     private boolean playerFrontBuffer;
     private RefreshRateCompatibility refreshCompatibility;
@@ -114,6 +115,9 @@ public final class GameActivity extends SDLActivity {
         }
         catch (Exception error) { throw new IllegalArgumentException("Missing session preferences",error); }
         super.onCreate(savedState);
+        if (Build.VERSION.SDK_INT >= 33 && !mBrokenLibraries)
+            getOnBackInvokedDispatcher().registerOnBackInvokedCallback(
+                android.window.OnBackInvokedDispatcher.PRIORITY_DEFAULT, this::requestGameExit);
         if (mSurface!=null) {
             mSurface.getHolder().addCallback(new SurfaceHolder.Callback() {
                 @Override public void surfaceCreated(SurfaceHolder holder) { requestPresentationRate(holder); }
@@ -138,6 +142,27 @@ public final class GameActivity extends SDLActivity {
                 mLayout.addView(overlay, -1, -1);
             }
         }
+    }
+
+    @Override public void onBackPressed() {
+        requestGameExit();
+    }
+
+    private void requestGameExit() {
+        if (isFinishing() || exitRequested) return;
+        if (mBrokenLibraries || mSDLThread == null) {
+            finish();
+            return;
+        }
+        if (SDLActivity.nativeGetHintBoolean("SDL_ANDROID_TRAP_BACK_BUTTON", false)) return;
+        // Finishing the activity here would deliver RESULT_CANCELED before
+        // SDL main can flush the save and set the actual exit code.
+        exitRequested = true;
+        SDLActivity.nativeSendQuit();
+        getWindow().getDecorView().postDelayed(() -> {
+            // Keep Back usable even if the game never pumps the quit event.
+            if (!isFinishing() && !isDestroyed()) finish();
+        }, 5000);
     }
 
     @Override protected void onResume() {

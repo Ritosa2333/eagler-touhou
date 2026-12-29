@@ -46,6 +46,8 @@ th10、th11、th12 和 th15 右下角可查看显示间隔、最近 3 秒峰值�
 
 设备验收包使用 Android SDK 的 `Instrumentation`，与正式 APK 的依赖隔离。从 `native/android/` 构建 `gradlew assembleReleaseAndroidTest -Ptarget-platform=android-arm64`，分别安装正式包与验收包。验收沿真实启动器启动游戏，由外部 UI 自动化操作，帧时落在 App 私有目录。
 
+检查退出回执时，用 th10 连开两局，第一局从齿轮菜单退出，第二局按一次系统返回。确认两次都先出现 `Game main returned 0`，再回到原作品详情。两局须各有自己的帧记录和音量会话编号。输入法可见时先由输入法处理返回。宿主收到返回后向 SDL 请求退出，若游戏线程 5 秒仍未结束则关闭页面，保留失败回执。
+
 设备验证统一使用工具链内 Android SDK 的 `adb`，通过 `adb server-status` 核对常驻服务的路径、版本和 USB 后端。先使用 SDK 默认后端，设备兼容配置与分项证据放在归档中。
 
 验收包的 `game` 参数选择已实现帧时采集的作品，默认 `th10`。`sessions` 指定至少一局，收到本局 `exit` 通知后再开始下一局。验收包核对实际启动作品，按该局的触控和回执路径留证，退出后检查新采集的帧时文件含有样本。th10 普通游戏可传入 `inputLatency`（`stable`、`adaptive` 或 `front`）覆盖本次启动快照。测试录像时省略该参数。
