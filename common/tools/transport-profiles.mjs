@@ -13,11 +13,13 @@ export function transportHeader(id, game) {
     for (const flag of [mode.nativeUdp, mode.manualRouteConfirmation, mode.waitOnInputLoss]) {
         if (flag !== undefined && typeof flag !== 'boolean') throw new Error('Invalid transport flag for ' + id);
     }
-    if (mode.waitOnInputLoss && !mode.nativeUdp) throw new Error('Waiting on input loss requires native UDP for ' + id);
     const manual = mode.manualRouteConfirmation === true;
-    const capabilities = mode.waitOnInputLoss
-        ? `RoomCapabilities::InteractiveUdp(${manual})`
-        : `{${mode.nativeUdp === true}, ${manual}}`;
+    let capabilities = `{${mode.nativeUdp === true}, ${manual}}`;
+    if (mode.waitOnInputLoss) {
+        capabilities = mode.nativeUdp
+            ? `RoomCapabilities::InteractiveUdp(${manual})`
+            : `RoomCapabilities::InteractiveRtc(${manual ? 'true' : ''})`;
+    }
     return `#pragma once
 
 #include <eagler/netplay/TransportProfile.hpp>

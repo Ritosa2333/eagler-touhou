@@ -42,6 +42,15 @@ test('transport profiles follow the multiplayer consumer even when its output di
     assert.equal(readFileSync(file, 'utf8'), generated);
 });
 
+test('TH08 keeps interactive WebRTC without advertising native UDP', t => {
+    const {root, put} = fixture(t);
+    const targets = [{game: 'th08', directory: 'ports/coop', variant: 'multiplayer'}];
+    put('ports/coop/NetworkConnection.hpp', '#include "netplay/NetplayTransportConfig.hpp"\n');
+    syncTransportProfiles(targets, {root});
+    assert.match(readFileSync(resolve(root, 'ports/coop/netplay/NetplayTransportConfig.hpp'), 'utf8'),
+        /Profile\{Tag, "th08", "th8",\s*RoomCapabilities::InteractiveRtc\(\)/);
+});
+
 test('a shared source directory keeps its multiplayer profile whichever mode is listed first', t => {
     const {root, put} = fixture(t);
     const targets = ['normal', 'multiplayer'].map(variant => ({game: 'th09', directory: 'ports/shared', variant}));
