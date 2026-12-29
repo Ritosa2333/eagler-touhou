@@ -1,5 +1,5 @@
-#include "../../../ports/th08-mp/portable/input/TouchController.hpp"
-#include "../../../ports/th08-mp/web/cpp/multiplayer/AnalogMovement.hpp"
+#include "../../ports/th08-mp/portable/input/TouchController.hpp"
+#include "AnalogMovement.hpp"
 #include <eagler/netplay/NetplayCore.hpp>
 #include <cassert>
 #include <cstdio>

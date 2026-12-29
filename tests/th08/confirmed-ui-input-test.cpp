@@ -1,4 +1,4 @@
-#include "../../../ports/th08-mp/web/cpp/multiplayer/NetplayRuntime.hpp"
+#include "NetplayRuntime.hpp"
 #include <array>
 #include <cassert>
 #include <cstdio>

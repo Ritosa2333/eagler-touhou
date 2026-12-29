@@ -40,3 +40,12 @@ test('th08 reuses sent captures across an early stage boundary and commits only 
 
 test('th08 ECL rollback ignores padding and preserves adjacent script state',
   t => runCpp(t, 'canonical-context', {flags: ['-Wno-invalid-offsetof']}));
+
+test('th08 keeps queued UI releases immutable across a blackout, combat and a new run',
+  t => runCpp(t, 'confirmed-ui-input', {sources: [...sessions, ...transport]}));
+
+test('th08 sends fresh touch motion through the native analog input path',
+  t => runCpp(t, 'fresh-touch', {
+    game: ['PlayerMovement', 'Arithmetic'], flags: ['-ffp-contract=off'],
+    sources: [join(title, 'AnalogMovement.cpp'), ...transport],
+  }));
