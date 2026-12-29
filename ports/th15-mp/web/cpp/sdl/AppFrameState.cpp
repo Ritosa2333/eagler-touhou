@@ -7,7 +7,7 @@
 #include "../multiplayer/FrameValues.hpp"
 namespace th15::sdl {
 namespace fv=multiplayer::frame_values;
-auto AppFrameState::fields(ApplicationState& a){return std::tie(a.pending_load,a.pending_page,a.pending_bank,a.frame_skip,a.pending_destination,a.current_destination,a.transition_overlay,a.restart_handle,a.restart_effect_handle,a.frames,a.exiting,a.completed_recording,a.projected,a.failure,a.manual_pressed,a.manual_repeated,a.touch);}
+auto AppFrameState::fields(ApplicationState& a){return std::tie(a.pending_load,a.pending_page,a.pending_bank,a.frame_skip,a.pending_destination,a.current_destination,a.transition_overlay,a.restart_handle,a.restart_effect_handle,a.frames,a.exiting,a.completed_recording,a.failure,a.manual_pressed,a.manual_repeated,a.touch);}
 struct AppFrameState::Data {
     struct Fade {
         std::shared_ptr<ScreenFade> owner;ScreenFadeState state;
