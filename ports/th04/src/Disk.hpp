@@ -2,10 +2,13 @@
 #include "Content.hpp"
 #include <array>
 
+struct Th04Challenge;
+
 namespace th04 {
 struct Setup {
     unsigned players=2, difficulty=1, spares=2, bombs=2;
     std::array<unsigned,3> loadouts{0,2,0};
+    const Th04Challenge* challenge=nullptr;
 };
 
 class Disk {

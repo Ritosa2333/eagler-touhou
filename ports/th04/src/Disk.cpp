@@ -1,6 +1,7 @@
 #include "Disk.hpp"
 #include "DiskIdentities.hpp"
 #include "LaunchLayout.hpp"
+#include "Challenge.hpp"
 #include <eagler/io/Sha256.hpp>
 #include <zlib.h>
 #include <algorithm>
@@ -143,7 +144,9 @@ void Configure(Bytes& bytes,const LaunchLayout& layout,const Setup& setup) {
         std::any_of(setup.loadouts.begin(),setup.loadouts.end(),[](unsigned shot) { return shot>3; }))
         throw std::runtime_error("Invalid TH04 room settings");
     const auto& shots=setup.loadouts;
-    const std::array values{2u,setup.difficulty,setup.spares+1,setup.bombs,shots[0]>>1,shots[0]&1,
+    const unsigned lives=setup.challenge?setup.challenge->lives:setup.spares+1;
+    const unsigned bombs=setup.challenge?0:setup.bombs;
+    const std::array values{2u,setup.difficulty,lives,bombs,shots[0]>>1,shots[0]&1,
                             shots[1]>>1,shots[1]&1,shots[2]>>1,shots[2]&1,setup.players};
     std::set<unsigned> checked;
     for (const auto& row:layout.target) {
@@ -153,6 +156,20 @@ void Configure(Bytes& bytes,const LaunchLayout& layout,const Setup& setup) {
     }
     for (const auto& row:layout.target)
         for (unsigned i=0;i<values.size();++i) bytes[row[i]]=std::uint8_t(values[i]);
+}
+
+// The immutable disk was verified before launch settings were applied.
+// Install the Web adapter's relocation and HUD edits only in this room's
+// private drive, preserving both launch copies and the original disk.
+void InstallChallenge(const fs::path& main,const Th04Challenge& profile) {
+    auto bytes=Read(main);
+    if (bytes.size()!=profile.size) throw std::runtime_error("Unexpected TH04 cooperative MAIN size");
+    bytes.insert(bytes.begin()+profile.at,profile.gap,0);
+    for (unsigned i=0;i<profile.count;++i) {
+        const auto edit=profile.edits[i];
+        bytes.at(edit>>8)=std::uint8_t(edit);
+    }
+    Write(main,bytes);
 }
 
 constexpr std::array saves{"MIKO.CFG","GENSOU.SCR"};
@@ -176,6 +193,7 @@ Disk::Disk(const fs::path& archive,const fs::path& content,const fs::path& save,
     if (coop) Configure(bytes,launches[japanese],setup);
     const auto game=working_/"game",gensou=game/"GENSO";
     Fat12(bytes).Mount(game);
+    if (coop && setup.challenge) InstallChallenge(gensou/"MAIN.EXE",*setup.challenge);
     if (fs::exists(dir/Utf8Path("東方幻想.郷")) || fs::exists(dir/Utf8Path("幻想郷ED.DAT"))) {
         for (const auto& name:{Utf8Path("東方幻想.郷"),Utf8Path("幻想郷ED.DAT")}) {
             if (!fs::is_regular_file(dir/name) || Read(dir/name)!=Read(gensou/name))

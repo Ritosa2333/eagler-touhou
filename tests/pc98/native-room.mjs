@@ -13,6 +13,7 @@ const observed=frame=>disk&&frame<360?undefined:frame;
 const checksums=new Map();
 await nativeRoom({
     game,runtime:game+'mp',
+    challengeMode:disk?process.env.PC98_TEST_CHALLENGE==='1':undefined,
     loadouts:process.env.PC98_THREE_SEATS?[0,0,0]:[0,0],
     setup:()=>({env:{EAGLER_PC98_ROOM_TRACE:'1'}}),
     gameArgs:disk&&diskRoot?['--content',diskRoot,'--language','zh']:[],

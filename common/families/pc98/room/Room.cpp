@@ -41,8 +41,9 @@ RoomRules RulesFor(unsigned title,const Setup& launch,const Json& settings) {
     if (settings.contains("initialBombs")) rules.bombs=Setup::Number(settings.at("initialBombs"),9);
     if (title==4) {
         for (auto shot:rules.loadouts) if (shot>3) throw std::runtime_error("Invalid TH04 loadout");
-        if (rules.spares>5 || rules.bombs>2 || launch.challenge)
+        if (rules.spares>5 || rules.bombs>2 || launch.keepBullets)
             throw std::runtime_error("Unsupported TH04 launch settings");
+        rules.challenge=launch.challenge;
     }
     rules.spectator=launch.spectator;
     if (title==1 && settings.contains("ballCount")) {
