@@ -1079,6 +1079,26 @@
               "note": "两版从共享桌面入口按原始量程取样，清键时释放触点。多人版保留聊天室、观战、回放和回滚输入边界。"
             }
           ]
+        },
+        "desktop-host": {
+          "paths": [
+            "CMakeLists.txt",
+            "desktop/Main.cpp"
+          ],
+          "base": "367769c9830dfe98ed2a10c442cc93beec11a1f8",
+          "history": [
+            {
+              "kind": "manual",
+              "base": "434bd0a34b6ab29c20fa7d5b5cc11f0479610583",
+              "source": "367769c9830dfe98ed2a10c442cc93beec11a1f8",
+              "targetHead": "7c1e3659695d724a350075706b3778ee9eaed985",
+              "paths": [
+                "ports/th08-mp/CMakeLists.txt",
+                "ports/th08-mp/desktop/Main.cpp"
+              ],
+              "note": "接入上游 d229fd952 和 69e879b3d。多人版使用 th08mp 的身份回执，直接编译普通版 desktop/Main.cpp，通过 --frame-times 核对参战、观战、结算和回座进度。客席保留启动器改键测试。"
+            }
+          ]
         }
       }
     },
@@ -1596,7 +1616,7 @@
             "portable/sdl/Renderer.cpp",
             "web/cpp/sdl/GameHost.cpp"
           ],
-          "base": "c1f95167e0c4ffe08d2158529b524b8dad92786d",
+          "base": "367769c9830dfe98ed2a10c442cc93beec11a1f8",
           "history": [
             {
               "kind": "manual",
@@ -1610,6 +1630,16 @@
                 "ports/th10-mp/web/cpp/sdl/GameHost.cpp"
               ],
               "note": "多人入口已用共享触控组件、音量回执和视口绘制，保留房间 HUD 与录像路径。同步普通版触控采样和失败返回，事件处理后读取当帧摇杆，在清键或换座时先释放旧触点。已采集帧的重试仍沿用原样本。"
+            },
+            {
+              "kind": "manual",
+              "base": "c1f95167e0c4ffe08d2158529b524b8dad92786d",
+              "source": "367769c9830dfe98ed2a10c442cc93beec11a1f8",
+              "targetHead": "7c1e3659695d724a350075706b3778ee9eaed985",
+              "paths": [
+                "ports/th10-mp/CMakeLists.txt"
+              ],
+              "note": "接入上游 23e0f7f8a 的普通版安装回执。多人版已有 eagler_configure_native_identity，内部调用同一回执函数并保留 th10mp 与房间协议 2。两版的产品标识分别验证，混用安装包会被拒绝。"
             }
           ]
         }
