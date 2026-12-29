@@ -221,6 +221,12 @@ test("release planning separates publication changes from game compilation", asy
     product.replay.inspectOnDemand = true;
     await putProduct();
     assert.deepEqual(plan(commit()).updates, [], 'practice UI and lazy replay inspection reuse installed files');
+    product.replay = {prefix:'th08', extensions:['rep'], naming:'filename', mount:'/replay'};
+    await putProduct();
+    await put('ports/th08/replay.mjs', '// export player replays');
+    assert.deepEqual(plan(commit()).updates.map(({game, rebuild, resources}) => ({game, rebuild, resources})),
+      [{game:'th08', rebuild:true, resources:false}], 'changing replay export rebuilds the program without migrating DATA');
+    git('rm', 'ports/th08/replay.mjs');
     product.support = {portCredit: {project: 'th98port', url: 'https://example.org/', notice: 'Credit'},
       sourceRepository: 'https://example.org/source', credit: 'Author', adaptationNotice: 'Port'};
     await putProduct();
