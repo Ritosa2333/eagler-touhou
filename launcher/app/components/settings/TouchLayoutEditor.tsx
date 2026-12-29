@@ -577,13 +577,16 @@ export function TouchLayoutEditor({
   }, [playerElement]);
   useLayoutEffect(() => {
     playerElement.classList.toggle('touch-joystick-enabled', wheel);
+    if (model.getSnapshot().isEditing) model.ensureOrientation(orientation(), defaults());
+  }, [playerElement, wheel, model, orientation, defaults]);
+  useLayoutEffect(() => {
     playerElement.classList.toggle('touch-viewport-edit', viewportEditing);
     if (entryPreviewImage) playerElement.style.setProperty('--touch-preview-image', entryPreviewImage);
     playerElement.style.setProperty(
       '--touch-control-opacity',
       String((state?.options.touchControlOpacity ?? 100) / 100),
     );
-  }, [playerElement, wheel, viewportEditing, entryPreviewImage, state?.options.touchControlOpacity]);
+  }, [playerElement, viewportEditing, entryPreviewImage, state?.options.touchControlOpacity]);
   useLayoutEffect(
     () => () => {
       playerElement.classList.remove('touch-joystick-enabled', 'touch-viewport-edit', 'touch-layout-custom');

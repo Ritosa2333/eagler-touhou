@@ -167,6 +167,65 @@ static void defaults(int width, int height, SDL_Rect safe, float left, float top
     SDL_DestroyWindow(window);
 }
 
+static void joystick(int width, int height, SDL_Rect safe, float left, float top, float scale) {
+    insetsArea = safe;
+    auto* window = SDL_CreateWindow("Joystick controls", width, height, SDL_WINDOW_OPENGL);
+    assert(window);
+    auto context = SDL_GL_CreateContext(window);
+    assert(context);
+    SetGameState(false, true, false);
+    SetCallbacks(nullptr, nullptr, [] {});
+    glClearColor(0, 0, 0, 1);
+    glClear(GL_COLOR_BUFFER_BIT);
+    Render(window);
+    assert(Healthy());
+    auto press = [&](int id, float x, float y) {
+        unsigned char pixel[4]{};
+        glReadPixels(int(x), height - 1 - int(y), 1, 1, GL_RGBA, GL_UNSIGNED_BYTE, pixel);
+        assert(glGetError() == GL_NO_ERROR && (pixel[0] || pixel[1] || pixel[2]));
+        SDL_Event event{};
+        event.type = SDL_EVENT_FINGER_DOWN;
+        event.tfinger.windowID = SDL_GetWindowID(window);
+        event.tfinger.touchID = 1;
+        event.tfinger.fingerID = id;
+        event.tfinger.x = x / width;
+        event.tfinger.y = y / height;
+        assert(ProcessEvent(event, nullptr));
+        return Sample();
+    };
+    // The left thumb may keep moving while the right uses any action.
+    const auto stick = press(1, 150, std::min(height - 12, safe.y + safe.h) - 93);
+    assert(stick.joystickX > 0 && !stick.joystickY && !stick.bomb);
+    const auto action = [&](int id, float x, float y) {
+        const auto held = press(id, left + x * scale, top + y * scale);
+        assert(held.joystickX == stick.joystickX && held.joystickY == stick.joystickY);
+        return held;
+    };
+    assert(action(2, 48, 180).bomb == 1);
+    assert(action(3, 48, 96).focus);
+    const auto held = action(4, 32, 30);
+    assert(held.fire && held.focus && held.bomb == 1);
+    action(5, 136, 164);
+    assert(KeyDown('C'));
+    action(6, 116, 30);
+    assert(PracticePanelsVisible());
+    const bool portrait = height > width;
+    press(7, safe.x + safe.w - (portrait ? 207 : 39), safe.y + (portrait ? 39 : 195));
+    assert(CapturesInput());
+    SDL_Event background{};
+    background.type = SDL_EVENT_WILL_ENTER_BACKGROUND;
+    ProcessEvent(background, nullptr);
+    SDL_Event escape{};
+    escape.type = SDL_EVENT_KEY_DOWN;
+    escape.key.key = SDLK_ESCAPE;
+    assert(ProcessEvent(escape, nullptr) && !CapturesInput());
+    const auto released = Sample();
+    assert(!released.joystickX && !released.joystickY && !released.focus && !released.fire && !KeyDown('C'));
+    Shutdown();
+    SDL_GL_DestroyContext(context);
+    SDL_DestroyWindow(window);
+}
+
 int main() {
     assert(SDL_Init(SDL_INIT_VIDEO));
     SDL_GL_SetAttribute(SDL_GL_CONTEXT_PROFILE_MASK, SDL_GL_CONTEXT_PROFILE_ES);
@@ -203,6 +262,17 @@ int main() {
     layout(960, 405, {0, 36, 960, 297}, 84, 45, 279.f / 228);
     // The narrow layout is constrained by width instead of height.
     layout(270, 960, {0, 0, 270, 960}, 21, 594, 228.f / 168);
+    config["functionKey"] = {{"keyCode", 'C'}, {"label", "C"}, {"hold", true}};
+    for (const auto mode : {"joystick", "joystick-free"}) {
+        config["options"] = {{"touchMovementMode", mode}, {"thpracTouchControlsEnabled", true}};
+        std::ofstream(path) << config;
+        assert(Configure(path.c_str(), {FireMode::Held}));
+        joystick(540, 960, {0, 36, 540, 852}, 267, 537, 1.5f);
+        assert(Configure(path.c_str(), {FireMode::Held, false}));
+        joystick(960, 540, {0, 36, 888, 504}, 549, 126, 1.5f);
+        assert(Configure(path.c_str(), {FireMode::Held}));
+        joystick(960, 405, {0, 36, 960, 297}, 861 - 168 * 279.f / 228, 45, 279.f / 228);
+    }
     // TH03 sends U+21E7 for its held Shift button. Test the actual ImGui atlas
     // so a font fallback to '?' cannot pass by matching the configured text.
     config["functionKey"] = {{"keyCode", 16}, {"label", "\u21e7"}, {"hold", true}};

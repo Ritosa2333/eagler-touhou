@@ -26,7 +26,7 @@ export function TouchControlPreview({settings, live, spectator = false, fireEnab
     (!practiceOnly || th128Practice);
   const extraU = 'thpracExtraFunctionKeys' in game && game.thpracExtraFunctionKeys.includes('U');
   return <>
-    <nav className={`touch-hud${actions ? " native-actions" : ""}`} id="touchHud" aria-label={t('touch.leftControls')}>
+    <nav className={`touch-hud${actions ? " native-actions" : ""}`} id="touchHud" aria-label={t(touchMovementUsesJoystick(options.touchMovementMode) ? 'help.touchControls' : 'touch.leftControls')}>
       {actions ? <>
         <UiButton variant="unstyled" className={`touch-focus${(live?.actionButtons||0)&actions.focus.bit?' is-on':''}`} id="touchFocus" data-touch-layout-control="focus" type="button" aria-pressed={!!((live?.actionButtons||0)&actions.focus.bit)} aria-label={actions.focus.label+' '+t(actions.focus.descriptionKey)}><strong>{actions.focus.label}</strong><small>{t(actions.focus.descriptionKey)}</small><Resize/></UiButton>
         <UiButton variant="unstyled" className={`touch-fire${(live?.actionButtons||0)&actions.fire.bit?' is-on':''}`} id="touchFire" data-touch-layout-control="fire" type="button" aria-pressed={!!((live?.actionButtons||0)&actions.fire.bit)} aria-label={actions.fire.label+' '+t(actions.fire.descriptionKey)}><strong>{actions.fire.label}</strong><small>{t(actions.fire.descriptionKey)}</small><Resize/></UiButton>

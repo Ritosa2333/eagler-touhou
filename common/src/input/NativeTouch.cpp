@@ -43,6 +43,7 @@ struct State {
     // without rewinding counters already seen by the game.
     std::uint32_t pendingBomb=0,pendingEscape=0;
     GameControls game;
+    bool joystickDefaults=false;
     std::uint8_t functionKey=0;
     bool functionHeld=false;
     std::string functionLabel;
@@ -133,8 +134,12 @@ void Geometry(SDL_Window* window){
         b.priority=Number(item,"priority",float(i),0,100);
         b.visible=state.controls.enabled;
     }
-    if(state.game.responsiveDefaults&&!profile.value("custom",false)){
-        const bool portrait=height>width;const float left=portrait?8.f:56.f;
+    const bool joystick=state.controls.mode>=2;
+    const bool custom=profile.value("custom",false);
+    state.joystickDefaults=joystick&&!custom;
+    if((state.game.responsiveDefaults||joystick)&&!custom){
+        const bool portrait=height>width;
+        const float stick=width<=760?112:128,edge=width<=760?10:18;
         const auto place=[&](Control c,float x,float y,float w,float h){
             auto& b=state.boxes[c];
             b.w=w;
@@ -144,11 +149,21 @@ void Geometry(SDL_Window* window){
         };
         // Clamp all three rows together. Moving Bomb up independently for
         // the navigation bar would cover the lower half of Focus.
-        const float scale=std::min({1.f,std::max(1.f,sw-12)/168,std::max(1.f,sh-12)/228});
+        // In joystick modes reserve the utility strip on the right in
+        // landscape and at the top in portrait. Keep both thumbs apart.
+        const float rightStrip=joystick&&!portrait?52:0,topStrip=joystick&&portrait?52:0;
+        // Below the minimum editable scale, use the space above the stick.
+        const bool stacked=joystick&&portrait&&sw-12<(stick+8+168)*.6f;
+        const float across=std::min(1.f,std::max(1.f,sw-12-rightStrip)/(joystick&&!stacked?stick+8+168:168));
+        const float stickScale=joystick?std::min(across,std::max(1.f,sh-64)/stick):1;
+        const float diameter=stick*stickScale;
+        const float availableH=std::max(1.f,sh-topStrip-(stacked?diameter+8:0));
+        const float scale=std::min(across,std::max(1.f,availableH-12)/228);
         const float groupW=168*scale,groupH=228*scale;
+        const float left=joystick?sx+sw-6-rightStrip-groupW:portrait?8.f:56.f;
         const float top=portrait?height-244:height/2-96;
         const float originX=sx+offset(left-sx+groupW/2,groupW,sw);
-        const float originY=sy+offset(top-sy+groupH/2,groupH,sh);
+        const float originY=sy+topStrip+offset(top-sy-topStrip+groupH/2,groupH,availableH);
         const auto action=[&](Control c,float x,float y,float w,float h){
             auto& b=state.boxes[c];
             b.x=originX+x*scale;b.y=originY+y*scale;
@@ -159,10 +174,13 @@ void Geometry(SDL_Window* window){
         action(Focus,0,68,136,56);
         action(Bomb,0,132,96,96);
         action(Function,104,132,64,64);
-        const float stick=width<=760?112:128,edge=width<=760?10:18;
-        place(Joystick,edge,height-edge-stick,stick,stick);
+        if(joystick)state.boxes[Joystick].scale=stickScale;
+        place(Joystick,edge,height-edge-diameter,diameter,diameter);
         place(Escape,12,12,44,44);place(Restart,width<=760?8:10,width<=760?58:60,width<=760?40:42,width<=760?40:42);
-        place(Practice,width-(portrait?96:106),height/2-50,portrait?88:96,32);
+        if(joystick){
+            // Fit the practice button beside Fire, clear of Focus and Bomb.
+            action(Practice,72,14,portrait?88:96,32);
+        }else place(Practice,width-(portrait?96:106),height/2-50,portrait?88:96,32);
     }
     state.boxes[Focus].visible&=state.focusMode!="two-finger";
     state.boxes[Joystick].visible&=state.controls.mode>=2;
@@ -245,6 +263,10 @@ void ZoomMove(){
 void Text(ImDrawList* list,const Box& box,const char* text,float size,ImU32 color,float dy=0,float asciiTracking=0,ImFont* font=nullptr){
     if(!font)font=state.buttonFont;auto measured=font->CalcTextSizeA(size,FLT_MAX,0,text);
     if(asciiTracking)measured.x+=std::strlen(text)*asciiTracking;
+    else if(state.joystickDefaults&&measured.x>box.w-8*box.scale){
+        size*=(box.w-8*box.scale)/measured.x;
+        measured=font->CalcTextSizeA(size,FLT_MAX,0,text);
+    }
     ImVec2 pos{box.x+(box.w-measured.x)/2,box.y+(box.h-measured.y)/2+dy};
     if(!asciiTracking)list->AddText(font,size,pos,color,text);
     else for(const char* c=text;*c;++c){list->AddText(font,size,pos,color,c,c+1);pos.x+=font->CalcTextSizeA(size,FLT_MAX,0,c,c+1).x+asciiTracking;}
@@ -296,8 +318,19 @@ void DrawButton(ImDrawList* list,Control control){
         if(active)list->AddCircleFilled(knob,radius+5*scale,Color(231,214,239,32),32);
         list->AddCircleFilled(knob,radius,active?Color(231,214,239):Color(101,81,111),32);list->AddCircle(knob,radius,Color(255,255,255,23),32,scale);
     }else if(control==Practice){
-        const char* text=Tr("touch_cheatsAndSettings");const float size=11*scale,wrap=b.w-12*scale;
-        const auto measured=state.buttonFont->CalcTextSizeA(size,FLT_MAX,wrap,text);
+        const char* text=Tr("touch_cheatsAndSettings");
+        float size=11*scale;
+        const float wrap=b.w-(state.joystickDefaults?8:12)*scale;
+        auto measured=state.buttonFont->CalcTextSizeA(size,FLT_MAX,wrap,text);
+        if(state.joystickDefaults){
+            // Keep CJK labels on one line and leave room for two English
+            // lines without changing the practice button's hit box.
+            const float lines=std::strchr(text,' ')?2:1;
+            while(measured.y>size*lines+.1f&&size>8*scale){
+                size-=.5f*scale;
+                measured=state.buttonFont->CalcTextSizeA(size,FLT_MAX,wrap,text);
+            }
+        }
         list->AddText(state.buttonFont,size,{b.x+(b.w-measured.x)/2,b.y+(b.h-measured.y)/2},fg,text,nullptr,wrap);
     }else if(control==Function)Text(list,b,state.functionLabel.c_str(),17*scale,fg);
     else if(control==Tracker)Text(list,b,"Tab",14*scale,fg);

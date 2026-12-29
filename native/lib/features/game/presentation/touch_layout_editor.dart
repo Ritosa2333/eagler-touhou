@@ -85,12 +85,16 @@ class _TouchLayoutEditorState extends State<TouchLayoutEditor>
 
   TouchTemplate get _template => _configuration!.templates[_orientation]!;
   TouchProfile get _defaults {
-    if (!_nativeTouch || _fighting) return _template.defaultProfile;
+    final joystick = (_editedOptions ?? _configuration!.options).joystick;
+    if (_fighting || !_nativeTouch && !joystick) {
+      return _template.defaultProfile;
+    }
     final size = MediaQuery.sizeOf(context);
     return responsiveTouchDefaults(
       _template,
       size,
       touchSafeArea(context, size),
+      joystick: joystick,
     );
   }
 
