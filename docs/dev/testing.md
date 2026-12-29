@@ -94,6 +94,21 @@ ctest --test-dir build/common -C Release --output-on-failure
 
 对比 th06 和 th07 的回滚存储开销，运行 `python tools/ports/benchmark-rollback-journal.py --before-ref REVISION --toolchain native`。将 `REVISION` 换成历史提交。工具用同一编译器轮换执行[同一负载](../../common/testkit/rollback-journal-benchmark.cpp)。测试 Wasm 时改用 `wasm` 并设置 `EMSDK`。这里测的是存储开销，不能推算完整一局的延迟。
 
+### 本机房间与切线
+
+用两个独立进程进入同一间花映塚双人房。两个席位通过 [Relay](../../services/relay/) 完成入座、准备和开局，再通过直连 UDP 互发控制、输入和修复包。任一席位退出异常、线路不符、包序或发送席错误都会使[检查](../../common/tests/rtc-room-browser.mjs)失败。
+
+在仓库根目录按 [CI](../../.github/workflows/ci.yml) 准备 Node.js 24、CMake、C++17、OpenSSL、libcurl、nlohmann-json 和带 plog 的 libdatachannel 源码。将 `SDK` 指向该源码目录。此构建从中编译房间所需的 WebSocket 和 TLS，关闭 WebRTC。
+
+```sh
+npm ci --prefix services/relay --omit=dev --ignore-scripts
+cmake -S common -B artifacts/udp -DEAGLER_COMMON_NATIVE_ROOM=ON -DEAGLER_COMMON_NATIVE_WEBRTC=OFF -DEAGLER_COMMON_ROOM_SDK_SOURCE="$SDK"
+cmake --build artifacts/udp --target eagler_common_udp_room eagler_common_native_room_handoff_test
+ctest --test-dir artifacts/udp --no-tests=error --output-on-failure -R '^eagler-common[.]native-room-handoff$'
+```
+
+[切线测试](../../common/tests/native-room-handoff-test.cpp)用环回转发器丢弃旧线路控制包和新线路修复包，核对重传顺序、同局切换和迟到的提交。另在启用 WebRTC 的构建目录执行 `cmake --build BUILD --target eagler_common_rtc_room_browser`，用 Chromium 验双浏览器重启 ICE 和混合双席各自更换连接。跨机器实战按[接入验证](../design/netplay.md#接入验证)记录双方路线与确认末帧。
+
 ## 浏览器交付
 
 运行[合作旁观](../../tools/ports/mp-browser.mjs)的 `ports:mp` 前，稀疏检出还需 `git sparse-checkout add services/relay`。从仓库根目录运行 `npm ci --prefix services/relay` 安装 Relay 及测试使用的 `ws`，准备浏览器和[多人运行包清单](../design/delivery.md#验证与交付)。

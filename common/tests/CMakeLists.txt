@@ -400,11 +400,18 @@ if(EAGLER_COMMON_TEST_GAME STREQUAL "all")
 endif()
 
 find_program(EAGLER_COMMON_NODE_EXECUTABLE NAMES node node.exe)
-# This real-peer fixture also needs a local Relay installation and Playwright.
+# Real peers need a local Relay installation. Only browser seats need Playwright.
 # Keep the SDK-only suite runnable in a standalone common/ checkout.
-if(EAGLER_COMMON_NODE_EXECUTABLE AND EAGLER_COMMON_NATIVE_ROOM AND TARGET eagler::native_webrtc)
+if(EAGLER_COMMON_NODE_EXECUTABLE AND EAGLER_COMMON_NATIVE_ROOM)
     add_executable(eagler_common_native_room_echo EXCLUDE_FROM_ALL native-room-echo.cpp)
     target_link_libraries(eagler_common_native_room_echo PRIVATE eagler::native_peer_transport)
+    add_custom_target(eagler_common_udp_room
+        COMMAND "${EAGLER_COMMON_NODE_EXECUTABLE}" "${CMAKE_CURRENT_SOURCE_DIR}/rtc-room-browser.mjs"
+            "$<TARGET_FILE:eagler_common_native_room_echo>" --udp-only
+        DEPENDS eagler_common_native_room_echo
+        VERBATIM)
+endif()
+if(TARGET eagler_common_native_room_echo AND TARGET eagler::native_webrtc)
     add_custom_target(eagler_common_rtc_room_browser
         COMMAND "${EAGLER_COMMON_NODE_EXECUTABLE}" "${CMAKE_CURRENT_SOURCE_DIR}/rtc-room-browser.mjs"
             "$<TARGET_FILE:eagler_common_native_room_echo>"

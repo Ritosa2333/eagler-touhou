@@ -1,18 +1,19 @@
-// Production local Relay, browser WebRTC bridge and native peer, without a game.
+// Production local Relay with two native peers, the browser bridge, or one of each.
 // Run after npm ci in services/relay, with Playwright Chromium available:
 // cmake --build <native build directory> --target eagler_common_rtc_room_browser
 import assert from 'node:assert/strict';
 import {spawn} from 'node:child_process';
+import {createSocket} from 'node:dgram';
 import {once} from 'node:events';
 import {access, constants, readFile} from 'node:fs/promises';
 import {resolve} from 'node:path';
 import {setTimeout as delay} from 'node:timers/promises';
-import {loadPlaywright} from '../../tools/browser/playwright.mjs';
 
-assert.equal(process.argv.length, 3, 'pass the built eagler_common_native_room_echo executable');
+const udpOnly = process.argv[3] === '--udp-only';
+assert.equal(process.argv.length, udpOnly ? 4 : 3, 'pass the built eagler_common_native_room_echo executable');
 const native = resolve(process.argv[2]);
 await access(native, constants.X_OK);
-const source = await readFile(new URL('../platform/web/netplay/BrowserPeerBridge.inc', import.meta.url), 'utf8');
+const source = udpOnly ? '' : await readFile(new URL('../platform/web/netplay/BrowserPeerBridge.inc', import.meta.url), 'utf8');
 function binding(name, signature) {
   const start = source.indexOf('EM_JS(int, eagler_peer_' + name + ',');
   const body = source.indexOf('{', start);
@@ -20,17 +21,28 @@ function binding(name, signature) {
   assert.ok(start >= 0 && end > body, name);
   return 'window.' + name + ' = (' + signature + ') => ' + source.slice(body, end + 2);
 }
-const bridge = [
+const bridge = udpOnly ? null : [
   binding('connect', 'relayUrlPtr,tagPtr,localPlayer,playerCount,stageSpectatorHistory'),
   binding('is_open', ''),
   binding('send', 'data,size,control'),
   binding('send_to', 'peerId,data,size'),
 ].join(';\n');
-const {chromium} = await loadPlaywright();
-const browser = await chromium.launch({headless:true});
+let browser;
+if (!udpOnly) {
+  const {launchBrowser} = await import('../../tools/browser/launch.mjs');
+  browser = await launchBrowser();
+}
+const socket = createSocket('udp4');
+socket.bind(0, '127.0.0.1');
+await once(socket, 'listening');
+const endpoint = '127.0.0.1:' + socket.address().port;
+socket.close();
+await once(socket, 'close');
 const relay = spawn(process.execPath, ['src/netplay-relay.mjs'], {
   cwd:new URL('../../services/relay/', import.meta.url),
   env:{PATH:process.env.PATH, EAGLER_NETPLAY_RELAY_HOST:'127.0.0.1',
+    EAGLER_NETPLAY_NATIVE_UDP_ADDRESS:endpoint, EAGLER_NETPLAY_NATIVE_UDP_BIND:'127.0.0.1',
+    EAGLER_NETPLAY_SWARM_CONTROL_URL:'ws://127.0.0.1:1/',
     // An empty comma-separated list overrides the public STUN default.
     EAGLER_NETPLAY_RELAY_PORT:'0', EAGLER_NETPLAY_STUN_URLS:',', EAGLER_NETPLAY_RTC_TIMEOUT_MS:'12000'},
 });
@@ -47,10 +59,11 @@ async function until(ready, label) {
 }
 
 async function run(origin, nativeSeat) {
-  const room = 'th09mp-rtc-loopback-' + (nativeSeat ?? 'web');
+  const room = 'th09mp-loopback-' + (nativeSeat ?? 'web');
   const generation = 'a'.repeat(64);
-  const clients = [], pages = [], errors = [];
-  let echo;
+  const clients = [], pages = [], errors = [], peers = [];
+  const udp = nativeSeat === 'both';
+  const isNative = seat => udp || seat === nativeSeat;
   try {
     for (const seat of [0, 1]) {
       const ws = new WebSocket(origin + '/?room=' + room + '&lobby=local_client_' + seat + '&member=local_member_' + seat);
@@ -66,15 +79,17 @@ async function run(origin, nativeSeat) {
     }
     await until(() => clients[0].state?.seats[1] && clients[0].state.seats[0], 'seat negotiation failed');
     clients.forEach((client, seat) => client.send({type:'set-ready', ready:true,
-      nativeRuntime:seat === nativeSeat, runtimeGeneration:generation}));
+      nativeRuntime:isNative(seat), runtimeGeneration:generation}));
     await until(() => clients[0].state.seats.slice(0, 2).every(seat => seat?.ready), 'not ready');
     clients[0].send({type:'start'});
     await until(() => clients[1].started, 'start not confirmed');
     for (const seat of [0, 1]) {
       const url = origin + '/?room=' + room + '&run=1&players=2&player=' + seat +
         '&member=local_member_' + seat + '&runtimeGeneration=' + generation;
-      if (seat === nativeSeat) {
-        echo = spawn(native, [url + '&signal=1', String(seat)], {stdio:['ignore', 'inherit', 'inherit']});
+      if (isNative(seat)) {
+        const args = [url + '&signal=1', String(seat)];
+        if (udp) args.push('udp');
+        peers.push(spawn(native, args, {stdio:['ignore', 'inherit', 'inherit']}));
         continue;
       }
       const page = await browser.newPage();
@@ -97,6 +112,15 @@ async function run(origin, nativeSeat) {
         };
       }, {url, seat});
     }
+    if (udp) {
+      await until(() => peers.every(peer => peer.exitCode !== null || peer.signalCode !== null),
+        'native UDP peers did not finish');
+      assert.deepEqual(peers.map(peer => peer.exitCode), [0, 0]);
+      assert.ok(log.includes('ROUTE room=' + room + ' run=1 mode=native-udp'));
+      console.log(JSON.stringify({room, nativeSeat, route:'native-udp', path:'direct'}));
+      return;
+    }
+    const [echo] = peers;
     const page = pages[0];
     const remote = pages[1] ?? page;
     const wait = (target, check) => target.waitForFunction(check, undefined, {timeout:15000});
@@ -161,7 +185,7 @@ async function run(origin, nativeSeat) {
     throw error;
   } finally {
     for (const page of pages) await page.close();
-    if (echo?.exitCode === null) echo.kill();
+    for (const peer of peers) if (peer.exitCode === null) peer.kill();
     for (const {ws} of clients) ws.close();
   }
 }
@@ -170,10 +194,13 @@ try {
   const address = /listening (ws:\/\/127\.0\.0\.1:\d+)/;
   await until(() => address.test(log), 'local Relay did not start');
   const origin = address.exec(log)[1];
-  await run(origin);
-  await run(origin, 0);
-  await run(origin, 1);
+  await run(origin, 'both');
+  if (!udpOnly) {
+    await run(origin);
+    await run(origin, 0);
+    await run(origin, 1);
+  }
 } finally {
   relay.kill();
-  await browser.close();
+  await browser?.close();
 }

@@ -251,6 +251,43 @@ jobs:
       env:
         EAGLER_CHECKS_PASSED: ${{ needs.source-history.result == 'success' && needs.source-publication.result == 'success' }}
       run: test "$EAGLER_CHECKS_PASSED" = true
+  native-udp:
+    name: Native UDP room
+    needs: scope
+    if: ${{ contains(fromJSON(needs.scope.outputs.affected), 'services/relay') }}
+    runs-on: ubuntu-latest
+    container: debian:trixie
+    steps:
+    - run: |
+        apt-get update
+        apt-get install -y --no-install-recommends git ca-certificates cmake ninja-build g++ libssl-dev libcurl4-openssl-dev nlohmann-json3-dev
+    - uses: actions/checkout@v7
+      with:
+        sparse-checkout: |
+          common
+          services/relay
+    - uses: actions/checkout@v7
+      with:
+        repository: paullouisageneau/libdatachannel
+        ref: bdc5ff28e9d3b863144c94a677ecf5bf043aaf15
+        submodules: true
+        path: libdatachannel
+    - uses: actions/setup-node@v7
+      with:
+        node-version: 24
+        package-manager-cache: false
+    - run: npm ci --prefix services/relay --ignore-scripts --omit=dev
+    - name: Check native peers against the local Relay without WebRTC
+      run: |
+        build="$RUNNER_TEMP/udp-room"
+        cmake -S common -B "$build" -G Ninja -DCMAKE_BUILD_TYPE=Release \
+          -DEAGLER_COMMON_BUILD_TESTS=ON -DEAGLER_COMMON_NATIVE_ROOM=ON -DEAGLER_COMMON_NATIVE_WEBRTC=OFF \
+          -DEAGLER_COMMON_ROOM_SDK_SOURCE="$GITHUB_WORKSPACE/libdatachannel"
+        cmake --build "$build" --parallel 2 --target eagler_common_udp_room \
+          eagler_common_native_udp_test eagler_common_native_room_handoff_test eagler_common_native_room_lifecycle_test
+        for test in native-udp native-room-handoff native-room-lifecycle; do
+          ctest --test-dir "$build" --no-tests=error --output-on-failure -R "^eagler-common[.]$test$"
+        done
   relay:
     name: services/relay
     needs:
