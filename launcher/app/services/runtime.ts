@@ -448,6 +448,9 @@ export function createRuntimeService(options: RuntimeServiceOptions) {
   function retireSaveWriter() {
     const writer = saveWriter;
     if (!writer) return;
+    // A second preparation can itself be cancelled while it is waiting
+    // for the first frame. Its empty source says nothing about that frame.
+    if (retiringWriter && frame.isConnected !== false) return;
     if (frame.isConnected === false || !snapshot.source) {
       saveWriter = null;
       writer.release();
@@ -1555,6 +1558,8 @@ export function createRuntimeService(options: RuntimeServiceOptions) {
       return Promise.reject(new Error('Lifecycle commands must use prepare, launch or sync'));
     }
     if (preflightEpoch !== null) return Promise.reject(new Error('Game-check files are owned by its Runtime preparation'));
+    if (snapshot.temporarySave && (command === 'write' || command === 'remove'))
+      return Promise.reject(new RoomSaveBusyError(options.translate('room.saveInUse')));
     if (fileSession || fileClosing) return Promise.reject(new Error('Runtime file access is already in progress'));
     if (command === 'spectator-playback' && (!snapshot.launched || !snapshot.spectator || snapshot.game === 'th09'))
       return Promise.reject(new Error('Spectator playback is unavailable for this Runtime'));

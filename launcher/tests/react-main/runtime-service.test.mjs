@@ -920,3 +920,110 @@ test('replay capture belongs to the current seated player after a reused room fr
     assert.equal(await stale, undefined);
   } finally {vi.unstubAllGlobals();}
 });
+
+const temporarySave = {temporarySave: true, temporarySaveVersion: 1};
+function roomWriterFixture() {
+  const held = new Set(), requests = [];
+  const locks = {async request(key, options, run) {
+    requests.push(key);
+    assert.deepEqual(options, {mode: 'exclusive', ifAvailable: true});
+    if (held.has(key)) return run(null);
+    held.add(key);
+    try {return await run({name: key});} finally {held.delete(key);}
+  }};
+  function page(source = 'export const temporarySaveVersion=1;') {
+    const programs = [];
+    const f = fixture({serviceOptions: {async fetchImpl(url) {
+      programs.push(new URL(url));
+      return new Response(source);
+    }}});
+    f.host.navigator = {locks};
+    return {...f, programs};
+  }
+  return {page, held, requests};
+}
+const mpPlan = (game = 'th10') => ({...managedPlan(game), runtimeVariant:'multiplayer'});
+
+for (const [game, database] of [['th08','/savesth08-multiplayer'], ['th09','/savesth09mp'], ['th10','/savesth10-multiplayer']]) {
+  test('runtime: ' + game + ' holds one persistent writer across room preparation and release', async () => {
+    const {page, held, requests} = roomWriterFixture(), a = page(), b = page();
+    const plan = mpPlan(game);
+    await a.prepare(plan);
+    assert.deepEqual([...held], ['eagler:multiplayer-save:' + database]);
+    assert.equal(a.programs.length, 0);
+    assert.equal(new URL(a.runtime.location.href).searchParams.has('temporarySave'), false);
+    const spectator = structuredClone(plan);
+    spectator.configure.language = 'lang_zh-hans';
+    spectator.configure.options.netplaySpectator = true;
+    await b.prepare(spectator, temporarySave);
+    assert.equal(b.service.getSnapshot().temporarySave, true);
+    assert.equal(b.programs[0].href, new URL('shell.mjs', b.runtime.location.href).href);
+    assert.equal(new URL(b.runtime.location.href).searchParams.get('temporarySave'), '1');
+    assert.equal(requests.length, 2);
+    await assert.rejects(b.service.withFileSession(game, () => assert.fail('No temporary import')), /room.saveInUse/);
+    await assert.rejects(b.service.send('remove', {path:'replay/sample.rpy'}), /room.saveInUse/);
+    a.service.cancel();
+    await flush();
+    assert.equal(held.size, 0);
+    assert.equal(b.service.getSnapshot().temporarySave, true);
+    b.service.cancel();
+    await b.prepare(plan);
+    assert.equal(b.service.getSnapshot().temporarySave, false);
+    b.service.cancel();
+    await flush();
+    assert.equal(held.size, 0);
+  });
+}
+
+test('runtime: never mount an old writable shell or file manager on a busy database', async () => {
+  const {page, requests} = roomWriterFixture(), a = page(), b = page('// old shell');
+  await a.prepare(mpPlan());
+  for (const fileOnly of [false,true]) {
+    await assert.rejects(b.service.prepare({...mpPlan(),fileOnly}), /room.saveInUse/);
+    assert.deepEqual(b.navigations, []);
+    assert.equal(b.service.getSnapshot().temporarySave, false);
+  }
+  assert.equal(b.programs.length, 1);
+  assert.equal(requests.length, 3);
+  await b.prepare(managedPlan('th10'));
+  assert.equal(requests.length, 3);
+});
+
+test('runtime: temporary room startup requires an explicit memory-only acknowledgement', async () => {
+  const {page} = roomWriterFixture(), owner = page(), other = page();
+  await owner.prepare(mpPlan());
+  const preparing = other.service.prepare(mpPlan());
+  const rejected = assert.rejects(preparing, /room.saveInUse/);
+  await flush();
+  other.event('ready', {temporarySave:true, temporarySaveVersion:0});
+  await rejected;
+  assert.equal(other.outbound.some(row => row.command === 'configure'), false);
+  assert.equal(other.navigations.at(-1), 'about:blank');
+});
+
+test('runtime: cancelling a second room while a previous document retires never releases its save early', async () => {
+  const {page, held} = roomWriterFixture(), a = page();
+  await a.prepare(mpPlan());
+  const replace = a.runtime.location.replace;
+  let commit;
+  a.runtime.location.replace = url => {
+    assert.equal(url, 'about:blank');
+    commit = () => {replace(url);for (const notify of [...a.loadListeners]) notify();};
+  };
+  try {
+    a.service.cancel();
+    const next = a.service.prepare(mpPlan());
+    const superseded = assert.rejects(next, /superseded/i);
+    await flush();
+    a.service.cancel();
+    await flush();
+    assert.equal(held.size, 1);
+    commit();
+    await superseded;
+    await flush();
+    assert.equal(held.size, 0);
+  } finally {
+    commit?.();
+    a.runtime.location.replace = replace;
+  }
+});
