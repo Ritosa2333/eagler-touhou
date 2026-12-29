@@ -1,4 +1,7 @@
 #include "ApplicationState.hpp"
+#ifdef EAGLER_NATIVE_TOUCH
+#include <eagler/audio/LauncherVolume.hpp>
+#endif
 #include "ThpracUi.hpp"
 #include "RuntimePaths.hpp"
 #include <SDL3/SDL.h>
@@ -45,6 +48,9 @@ bool ApplicationState::initialize(bool device){
  graphics.language_pack=has_language_pack;
  if(!graphics.initialize()||!fonts.initialize())return fail(graphics.error.empty()?fonts.error:graphics.error);graphics.backend.defer=true;
  archive_file.reset(SDL_IOFromFile(paths::archive().c_str(),"rb"));
+#ifndef __EMSCRIPTEN__
+ if(!archive_file&&!paths::supplied_archive.empty())return fail("Cannot read the selected TH17 archive");
+#endif
  if(auto* stream=archive_file.get()){
   const auto size=SDL_GetIOSize(stream);
   const auto read_at=[stream](u32 offset,u8* bytes,u32 count){
@@ -54,6 +60,9 @@ bool ApplicationState::initialize(bool device){
   for(u32 i=0;i<archive.entries.size();i++)archive_names.emplace(archive.entries[i].name,i);
  }
  if(!files.initialize(records,config,visual))return fail(files.error);std::memcpy(controller.values.data(),config.bytes.data()+4,20);volumes={config.music_volume(),config.sound_volume(),u8(config.auto_focus())};
+#ifdef EAGLER_NATIVE_TOUCH
+ eagler::audio::launcherVolume.Load(volumes.music_volume,volumes.sound_volume);
+#endif
  audio_device.music_directory=paths::asset("music");
  if(!audio_device.initialize(*this,device)||!volume(volumes.music_volume,volumes.sound_volume,0))return fail(audio_device.error);
  animations.resource_release=[this](const AnmResource& resource){graphics.unload(resource);};std::vector<u8> bytes;
