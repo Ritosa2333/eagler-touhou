@@ -58,6 +58,7 @@ public:
     double NetworkIntervalScale() const { return 1; }
     std::uint32_t PredictionFrontier() const { return timeline_.LiveFrame(core_); }
     std::uint32_t RemoteInputFrontier() const;
+    bool WaitingForConfirmedInput() const { return channel_.WaitingForConfirmedInput(); }
     std::uint32_t MissingRemoteInputs() const;
     std::uint32_t TakeRollbackDepth() { return core_.TakeRollbackDepth(); }
     double PacedElapsedMs(double elapsedMs);

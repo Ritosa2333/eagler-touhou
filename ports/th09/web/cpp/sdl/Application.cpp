@@ -1742,6 +1742,21 @@ static bool run_frame(double time, u32 epoch, bool displayCallback=false){
 #ifdef __EMSCRIPTEN__
     if(displayCallback)presentation_watchdog.Observe(begin);
 #endif
+#ifdef EAGLER_WEB_ROOM_HUD
+    const bool player = network.active && rollback_active && rollback.Ready();
+    const bool waiting = player && rollback.WaitingForConfirmedInput();
+    if(displayCallback)eagler::overlay::SetWaitingForPeer(waiting);
+    // The simulation does not sample keys when blocked, nor while a connection
+    // is being restored. Keep the room UI live on display callbacks only.
+    if(displayCallback && probe && (player || spectator_mode)){
+        if(waiting || spectator_mode || suspended)collect_input_events();
+        if(suspended){
+            probe->graphics.present();
+            th09_browser_frame(1,now_ms()-begin);
+        }
+    }
+    const auto presentations = probe ? probe->graphics.backend.stats.presentations : 0;
+#endif
     if(suspended||!probe){cadence.reset();return true;}
 #ifdef __EMSCRIPTEN__
     if(displayCallback&&probe->motionEnabled)probe->observe_refresh(delta*1000.);
@@ -1785,6 +1800,10 @@ static bool run_frame(double time, u32 epoch, bool displayCallback=false){
         }
     }
 #ifdef __EMSCRIPTEN__
+#ifdef EAGLER_WEB_ROOM_HUD
+    if(displayCallback && ok && (waiting || (spectator_mode && ok==2)) &&
+       presentations==probe->graphics.backend.stats.presentations)probe->graphics.present();
+#endif
     if(displayCallback&&ok&&probe->motionEnabled){
         if(ticks&&ok==1){
             if(probe->motionBase<0.&&probe->motionCapture.ready())probe->motionBase=time;
@@ -2501,9 +2520,7 @@ int run_desktop(bool no_vsync, const std::optional<std::string>& launcher) {
         if (!showRoom && !start.contains("udp")) th09::desktop::room_lobby().Send({{"type","leave"}});
 #endif
 #if TH09_NATIVE_OVERLAY
-        const std::string_view detail = message ? message : "";
-        Th09Overlay::FinishRoom(detail == "Confirmed peer input stopped advancing"
-            ? "对手的输入长时间没有更新，已结束本局。" : message, showRoom);
+        Th09Overlay::FinishRoom(message, showRoom);
 #endif
     };
     const bool launcherRoom = launcher && !launcher->empty();
@@ -2634,12 +2651,22 @@ int run_desktop(bool no_vsync, const std::optional<std::string>& launcher) {
     auto& desktopLobby = th09::desktop::room_lobby();
 #endif
 #endif
-#if TH09_NATIVE_OVERLAY
+#if TH09_NATIVE_ROOM
     double overlayIdlePresent = 0;
     auto refreshOverlay = [&] {
-        if (suspended || !Th09Overlay::NeedsPresentation()) return;
+        if (suspended) return;
+#if TH09_NATIVE_OVERLAY
+        if (!roomHost && !Th09Overlay::NeedsPresentation()) return;
+#else
+        if (!roomHost) return;
+#endif
         const auto now = now_ms();
         if (now - overlayIdlePresent >= 1000.0 / 60) {
+            // No game tick consumes menu navigation at a blocked input frontier.
+            if (network.active && eagler::overlay::RoomMenuOpen()) {
+                u16 keys[3]{};
+                sample_keys(keys);
+            }
             probe->graphics.present();
             overlayIdlePresent = now;
         }
@@ -2655,7 +2682,8 @@ int run_desktop(bool no_vsync, const std::optional<std::string>& launcher) {
         SDL_PumpEvents();
 #endif
         if (SDL_HasEvent(SDL_EVENT_QUIT)) break;
-#if TH09_NATIVE_OVERLAY
+#if TH09_NATIVE_ROOM
+        // Waiting and spectating do not necessarily take a gameplay sample.
         collect_input_events();
 #else
         // Active gameplay polls in sample_keys. A queued close needs its window ID checked even while waiting.
@@ -2782,6 +2810,7 @@ int run_desktop(bool no_vsync, const std::optional<std::string>& launcher) {
         th09::desktop::pumpSpectatorStream();
         if (rollback_active && !th09_rollback_pump() &&
             !recoverRoom(th09_error(), false)) break;
+        eagler::overlay::SetWaitingForPeer(network.active && rollback_active && rollback.WaitingForConfirmedInput());
 #if TH09_NATIVE_OVERLAY
         using RoomPhase = Th09Overlay::RoomPhase;
         Th09Overlay::SetTransportRecovering(network.active && room.Recovering());
@@ -2832,9 +2861,7 @@ int run_desktop(bool no_vsync, const std::optional<std::string>& launcher) {
         } else peerWait.Disarm();
 #endif
         if (waiting) {
-#if TH09_NATIVE_OVERLAY
             refreshOverlay();
-#endif
             probe->audio.pump();
             SDL_Delay(5);
             continue;
@@ -2843,8 +2870,6 @@ int run_desktop(bool no_vsync, const std::optional<std::string>& launcher) {
         if (running) {
 #if TH09_NATIVE_ROOM
             const bool was_network = network.active;
-#endif
-#if TH09_NATIVE_OVERLAY
             const auto presentations = probe->graphics.backend.stats.presentations;
 #endif
             const bool frameOk = run_frame(now_ms(), epoch);
@@ -2878,8 +2903,6 @@ int run_desktop(bool no_vsync, const std::optional<std::string>& launcher) {
                 notifyRoomEnded(nullptr);
                 if (launcherRoom) break;
             }
-#endif
-#if TH09_NATIVE_OVERLAY
             if (probe->graphics.backend.stats.presentations == presentations) refreshOverlay();
             else overlayIdlePresent = now_ms();
 #endif
