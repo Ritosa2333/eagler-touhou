@@ -105,12 +105,17 @@ extension _RoomMessages on RoomController {
     final previous = snapshot;
     final spectatorNotice =
         raw['type'] == 'spectator-start' || raw['type'] == 'spectator-waiting';
-    // Validate the notification before it can replace the current roster,
-    // pending commands or launch parameters with a snapshot from another run.
+    // Relay keeps the last serial in the lobby and increments it at start.
+    // Neither socket can reopen a finished run or rewind a newer roster.
+    if (previous != null &&
+        (updated.serial < previous.serial ||
+            updated.serial == previous.serial &&
+                previous.waiting &&
+                !updated.waiting)) {
+      return;
+    }
     if (raw['type'] != 'state' &&
-        (raw['serial'] != updated.serial ||
-            updated.serial < 1 ||
-            updated.serial < (previous?.serial ?? 0))) {
+        (raw['serial'] != updated.serial || updated.serial < 1)) {
       return;
     }
     if (spectatorNotice &&

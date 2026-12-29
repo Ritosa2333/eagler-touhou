@@ -300,17 +300,19 @@ void main() {
     await Future<void>.delayed(Duration.zero);
     final generation = 'ab' * 32;
     final build = (generation: generation, webRtc: false);
+    var serial = 4;
     void update({bool peerNative = false, bool ready = false,
         bool start = false, int players = 2, bool watch = false}) {
+      if (start) serial++;
       connection.events.add({
         'type': start ? (watch ? 'spectator-start' : 'start') : 'state',
-        'serial': 5,
+        'serial': serial,
         'roomDirectory': {'runReturn': true},
         'room': {
           'playerCount': players,
           'phase': start ? 'starting' : 'lobby',
           'startupRoutes': ['auto', 'direct', 'turn', 'unknown'],
-          'startSerial': 5,
+          'startSerial': serial,
           'runtimeGeneration': generation,
           'seats': [
             {'clientId': watch ? 'other-user' : 'client-test', 'ready': ready, 'nativeRuntime': true},

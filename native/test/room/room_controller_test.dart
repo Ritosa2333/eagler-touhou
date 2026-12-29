@@ -567,6 +567,39 @@ void main() {
     });
   }
 
+  test('late snapshots cannot reopen a finished run or replace its successor', () async {
+    final (:controller, :repository) = _make();
+    final channel = await _open(controller, repository);
+    final generation = 'ab' * 32;
+    final first = {
+      ..._room(seats: [_me, 'fixture-peer-id'], phase: 'starting'),
+      'startSerial': 1,
+      'runtimeGeneration': generation,
+    };
+    channel.incoming.add({'type': 'start', 'serial': 1, 'room': first});
+    await _settle();
+    expect(controller.nativeGameStart(generation)?['run'], 1);
+
+    final lobby = {...first, 'phase': 'lobby'};
+    _state(channel, lobby);
+    await _settle();
+    for (final type in ['state', 'start', 'spectator-start']) {
+      channel.incoming.add({'type': type, 'serial': 1, 'room': first});
+      await _settle();
+      expect(controller.snapshot?.waiting, isTrue, reason: type);
+      expect(controller.nativeGameStart(generation), isNull);
+    }
+
+    channel.incoming.add({
+      'type': 'start',
+      'serial': 2,
+      'room': {...first, 'startSerial': 2},
+    });
+    _state(channel, lobby);
+    await _settle();
+    expect(controller.nativeGameStart(generation)?['run'], 2);
+  });
+
   test('old start and waiting notices cannot replace a newer run', () async {
     final (:controller, :repository) = _make();
     final channel = await _open(controller, repository);
