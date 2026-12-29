@@ -1,5 +1,5 @@
-#include "../web/cpp/multiplayer/ReplayArchive.hpp"
-#include "../web/cpp/multiplayer/InputSample.hpp"
+#include "ReplayArchive.hpp"
+#include "InputSample.hpp"
 #include "support/previous-rule-contract.hpp"
 #include <cassert>
 #include <cstdio>

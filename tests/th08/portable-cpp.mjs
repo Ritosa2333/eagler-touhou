@@ -5,14 +5,14 @@ import {tmpdir} from 'node:os';
 import {join, resolve} from 'node:path';
 
 const root = resolve(import.meta.dirname, '../..');
-const cpp = resolve(root, 'ports/th08-mp/web/cpp');
-const common = resolve(process.env.EAGLER_COMMON_ROOT ?? join(root, 'common'));
-const sdk = process.env.WASI_SDK_PATH ?? process.env.WASI_SDK_ROOT;
+export const cpp = resolve(root, 'ports/th08-mp/web/cpp');
+export const common = resolve(process.env.EAGLER_COMMON_ROOT ?? join(root, 'common'));
+export const sdk = process.env.WASI_SDK_PATH ?? process.env.WASI_SDK_ROOT;
 const suffix = process.platform === 'win32' ? '.exe' : '';
 
 // The same authored case runs on a local C++17 compiler or the requested WASI SDK.
 // A configured SDK must work. A failed compile or a failed main propagates to Node.
-export async function runCpp(t, name) {
+export async function runCpp(t, name, {sources = [], flags = [], multiplayer = true} = {}) {
   const out = mkdtempSync(join(tmpdir(), 'th08-'));
   t.after(() => rmSync(out, {recursive: true, force: true}));
   const options = {cwd: out, windowsHide: true, stdio: 'inherit'};
@@ -21,8 +21,11 @@ export async function runCpp(t, name) {
   execFileSync(compiler, [
     ...(sdk ? ['--target=wasm32-wasip1'] : []),
     '-O2', '-std=c++17', '-UNDEBUG', '-fno-exceptions', '-fno-rtti',
-    '-I' + join(common, 'include'), '-I' + cpp,
-    join(import.meta.dirname, name + '-test.cpp'), '-o', program,
+    ...(multiplayer ? ['-DTH_ENABLE_MULTIPLAYER_GAMEPLAY=1'] : []),
+    '-I' + join(common, 'include'), ...flags,
+    '-I' + cpp, '-I' + join(cpp, 'multiplayer'), '-I' + join(cpp, 'game'),
+    ...(sdk ? ['-Wl,-z,stack-size=1048576'] : []),
+    ...sources, join(import.meta.dirname, name + '-test.cpp'), '-o', program,
   ], options);
   if (!sdk) {
     execFileSync(program, [], options);

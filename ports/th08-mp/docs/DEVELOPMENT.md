@@ -64,6 +64,8 @@ cmake --install $build --prefix $package --component NativeRuntime
 
 在主仓库根目录执行 `node tools/ports/required-tests.mjs tests/th08/network-cadence.test.mjs`，检查网络阻塞、纠正续跑、输入缺口调速和断线时的帧号与计数。默认用本机 C++17 编译器（`CXX` 或 `g++`）。设置 `WASI_SDK_PATH` 或 `WASI_SDK_ROOT` 指向 WASI SDK 34 可复验 WebAssembly 版本，测试日志会给出每个程序的 SHA-256。两条路径都在独立临时目录编译，无需游戏素材。
 
+帧推进、录像版本兼容、跨关输入和 ECL 快照用 `node tools/ports/required-tests.mjs tests/th08/frame-driver.test.mjs`。可将 `TH08_NETPLAY_BASELINE` 指向含旧版 `NetplayRuntime.cpp` 和 `NetplayRuntime.hpp` 的目录，或将 `TH08_CONNECTION_BASELINE` 指向对照版本的 `NetworkConnection.cpp`。前者只替换逐帧追赶场景的运行时，后者只替换跨关输入场景的连接实现。
+
 双人和三人对局按席位消费移动、射击与低速输入，共享菜单和对话沿独立的合并输入推进。`portable/multiplayer/check-admission.py` 在真实原生帧与输入包交接中逐席核对实际消费的按键。
 
 同一房间可由不同 Relay 入口接入。会话 ID 绑定作品、房间和局次，实际连接地址独立选择。Launcher 的 `test:room-title-preload:browser -- th08 0` 在 `ROOM_PREVIEW_MIXED_RELAY=1` 下使用同一 Relay 的两个地址，检查标题预加载、双人开局与相同逻辑帧的世界状态。
