@@ -65,7 +65,12 @@ export function createMultiplayerBridge({core,getOptions,manifest,emit,onError,o
  function save(){if(active&&getOptions().replayViewer!==true&&!getOptions().netplaySpectator&&!core._th15_mp_replay_save())throw Error(error());}
  function close(){detachWake();calibration?.stop();core._th15_mp_close();active=false;target.__eaglerNetplayLanActive=false;}
  function openReplay(path,stage){
-  close();core._th15_loop_stop();if(!core._th15_initialize())throw Error(error());
+  close();core._th15_loop_stop();
+  // SDL disconnects the old node, but queued events can still call into
+  // its released device once the new playback stream exists.
+  const previous=core.SDL3?.audio_playback?.scriptProcessorNode;
+  try{if(!core._th15_initialize())throw Error(error());}
+  finally{if(previous&&previous!==core.SDL3?.audio_playback?.scriptProcessorNode)previous.onaudioprocess=null;}
   if(!bytes(core.FS.readFile('/save/'+path),(p,n)=>bytes(new Uint8Array(new Uint32Array(buildWords).buffer),b=>core._th15_mp_replay_load(p,n,b)))||!core._th15_mp_start()||!core._eagler_replay_select_stage(stage))throw Error(error());
   active=true;target.__eaglerNetplaySpectator=true;
  }
