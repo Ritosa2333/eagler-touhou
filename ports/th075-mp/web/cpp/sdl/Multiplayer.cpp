@@ -49,7 +49,7 @@ std::deque<std::vector<u8>> spectatorOutput;
 u64 finishAt=0,lastCaptureAt=0;
 std::array<u32,8> confirmedActors{};u32 confirmedReplayFrame=0;
 u32 confirmedCheckpoint=Netplay::INVALID_FRAME,confirmedDigest=0;
-u32 digest=0,rollbackCount=0,resimulated=0,resimTarget=0;
+u32 digest=0,rollbackCount=0,resimulated=0;
 struct History {
  u32 frame,digestBefore,digestAfter;std::array<ControlCounts,2> counts;std::array<i32,2> cancel;
  std::unique_ptr<RollbackState> state;std::vector<Application::RollbackSound> sounds;
@@ -331,9 +331,9 @@ bool advance_one(double us,bool resimulation,bool drawForward,bool& advanced){
             for(unsigned side=0;side<2;++side){const auto& a=app->battle->simulation.characters[side]->actor;std::memcpy(&h.actors[side*4],&a.motion.x,4);std::memcpy(&h.actors[side*4+1],&a.motion.y,4);h.actors[side*4+2]=u32(a.combat.health);h.actors[side*4+3]=u32(a.animation.cursor.action);}
         }
         h.endsSpectator=wasBattle&&(app->multiplayer_complete()||(app->battle&&beforePhase!=BattlePhase::VictoryText&&app->battle->simulation.rules.phase==BattlePhase::VictoryText));
+        if(!session->Complete(decision))return fail(session->Error());
         h.sounds=std::move(app->rollbackSounds);history.push_back(std::move(h));
         if(session->Rollback())rollbackAudio.Submit(frame,history.back().sounds,play_sound);
-        if(!session->Complete(decision))return fail(session->Error());
         if(inGameSelection){
             if(app->battle_load_pending()&&!session->LoadingBattle()){
                 session->BeginBattleLoad(u64(emscripten_get_now()*1000));
@@ -343,7 +343,7 @@ bool advance_one(double us,bool resimulation,bool drawForward,bool& advanced){
             }
         }
     }
-    ++frame;advanced=true;if(resimulation)++resimulated;
+    frame=session->Frame();advanced=true;if(resimulation)++resimulated;
     if(!retire())return false;
     if(inGameSelection&&matchReport[0]!=unsetFrame&&!matchReport[2]&&app->battle&&
         app->battle->simulation.rules.phase==BattlePhase::VictoryText&&history.empty()){
@@ -401,19 +401,19 @@ bool step(double us,bool drawForward,bool& forwardAdvanced){
         const auto first=session->RollbackFrame();auto at=std::find_if(history.begin(),history.end(),[&](const auto& h){return h.frame==first;});
         if(at==history.end()||!at->state)return fail("TH075 rollback snapshot expired");
         if(!app->restore_rollback(*at->state)||!session->Rewind(first))return fail("TH075 rollback restore failed");
-        resimTarget=std::max(resimTarget,frame);frame=first;counts=at->counts;cancel=at->cancel;digest=at->digestBefore;
+        frame=session->Frame();counts=at->counts;cancel=at->cancel;digest=at->digestBefore;
         rollbackAudio.Begin(first);history.erase(at,history.end());++rollbackCount;
     }
     if(!retire())return false;
     const double reconcileStarted=emscripten_get_now();
-    for(unsigned n=0;n<9&&frame<resimTarget;++n){
+    for(unsigned n=0;n<9&&session->Replaying();++n){
         // A slow endpoint must yield to browser input/network/audio between
         // historical ticks. Keep the target and snapshots for the next callback.
         if(n&&emscripten_get_now()-reconcileStarted>=4.)break;
         bool advanced;if(!advance_one(us,true,false,advanced))return false;
         if(!advanced){remember_state();return true;}
     }
-    if(frame<resimTarget){remember_state();return true;}
+    if(session->Replaying()){remember_state();return true;}
     rollbackAudio.Finish(stop_sound);
     if(!advance_one(us,false,drawForward,forwardAdvanced))return false;
     remember_state();return true;
@@ -481,7 +481,7 @@ EMSCRIPTEN_KEEPALIVE int th075_mp_begin(const char* url,const char* spectatorId,
     th075::sdl::multiplayer::seed=seed;th075::sdl::multiplayer::first=first;th075::sdl::multiplayer::other=other;
     firstCards=a;otherCards=b;th075::sdl::multiplayer::difficulty=difficulty;
     inGameSelection=EM_ASM_INT({return Module.eaglerOptions?.netplayInGameSelection===true;});
-    frame=restarts=digest=completedMatches=rollbackCount=resimulated=resimTarget=0;history.clear();rollbackAudio.Reset();confirmedCheckpoint=Netplay::INVALID_FRAME;confirmedDigest=confirmedReplayFrame=0;confirmedActors={};finishAt=lastCaptureAt=0;enabled=true;restartPending=finishing=finished=saved=timingSent=timingReceived=spectatorStopped=connectionEnded=false;
+    frame=restarts=digest=completedMatches=rollbackCount=resimulated=0;history.clear();rollbackAudio.Reset();confirmedCheckpoint=Netplay::INVALID_FRAME;confirmedDigest=confirmedReplayFrame=0;confirmedActors={};finishAt=lastCaptureAt=0;enabled=true;restartPending=finishing=finished=saved=timingSent=timingReceived=spectatorStopped=connectionEnded=false;
     failure.clear();counts={};cancel={};spectatorPlayback.Clear();spectatorOutput.clear();timingBytes.clear();
     matchReport={unsetFrame,0,0};savedReplays=spectatorRound=spectatorCurrentMatch=0;spectatorMarks.clear();
     spectatorFrame=spectatorSourceStart=spectatorSegmentStart=spectatorStage=0;spectatorMatchActive=spectatorEndSent=false;
@@ -560,7 +560,7 @@ EMSCRIPTEN_KEEPALIVE const unsigned* th075_mp_calibration(){
 EMSCRIPTEN_KEEPALIVE void th075_mp_restart(){using namespace th075::sdl::multiplayer;if(enabled&&!spectator&&!finished&&!Netplay::RequestRoomRestart())restartPending=true;}
 EMSCRIPTEN_KEEPALIVE int th075_mp_save_replay(){using namespace th075::sdl::multiplayer;if(!enabled||spectator||saved||frame==0)return 1;
     if(!retire())return 0;
-    if(!history.empty()){const auto& h=history.front();if(!h.state||!th075::sdl::app->restore_rollback(*h.state)||!session->Rewind(h.frame))return 0;frame=h.frame;counts=h.counts;cancel=h.cancel;digest=h.digestBefore;history.clear();}
+    if(!history.empty()){const auto& h=history.front();if(!h.state||!th075::sdl::app->restore_rollback(*h.state)||!session->DiscardForExit(h.frame))return 0;frame=session->Frame();counts=h.counts;cancel=h.cancel;digest=h.digestBefore;history.clear();}
     return save_match_replay();}
 EMSCRIPTEN_KEEPALIVE int th075_mp_replay_viewer(){return th075::sdl::app&&th075::sdl::app->show_replays();}
 EMSCRIPTEN_KEEPALIVE void th075_mp_end(){using namespace th075::sdl::multiplayer;enabled=false;set_battle_load_deadline(0);history.clear();session.reset();transport.Close();spectatorPlayback.Clear();spectatorOutput.clear();}

@@ -1,10 +1,10 @@
-#include "../../cpp/multiplayer/DelaySession.hpp"
-#include "../../cpp/multiplayer/RollbackAudio.hpp"
-#include "../../cpp/multiplayer/InputLatch.hpp"
+#include "multiplayer/DelaySession.hpp"
+#include "multiplayer/RollbackAudio.hpp"
+#include "multiplayer/InputLatch.hpp"
 #include <cassert>
 #include <cstdio>
 #include <functional>
-#include "../../../portable/sdl/FrameCadence.hpp"
+#include "../../ports/th075-mp/portable/sdl/FrameCadence.hpp"
 
 namespace {
 using namespace Netplay;
@@ -75,7 +75,7 @@ void rollback_match(){
    if(p.HasRollbackRequest()){auto f=p.RollbackFrame();state[side]=before[side].at(f);before[side].resize(f);assert(p.Rewind(f));++rollbacks[side];}
    if(now%16000)continue;
    auto f=p.Frame();if(f<1000){
-    if(p.NeedsCapture()){assert(p.Capture(std::uint16_t((f*37+side*19)&255),now));++captures[side];}
+    if(p.LiveFrame()<1000&&p.NeedsCapture()){assert(p.Capture(std::uint16_t((p.LiveFrame()*37+side*19)&255),now));++captures[side];}
     auto d=p.Prepare();if(d.canAdvance){before[side].push_back(state[side]);state[side]=state[side]*1664525u+d.inputs[0].buttons*17+d.inputs[1].buttons+1013904223u;assert(p.Complete(d));}
    }
    std::array<FrameInput,MAX_PLAYERS> inputs;
@@ -92,6 +92,66 @@ void rollback_match(){
 }
 
 }
+void delayed_decision(bool stale){
+    Wire wires[2]; wires[0].peer=&wires[1]; wires[1].peer=&wires[0];
+    th075::multiplayer::DelaySession a(wires[0]),b(wires[1]);
+    SessionConfig c; c.sessionId=9901;c.seed=1947;c.gameplayAbi=0x075111;c.gameId=75;
+    c.localPlayer=0;assert(a.Begin(c,0,0,0,8));
+    c.localPlayer=1;assert(b.Begin(c,0,0,0,8));
+    std::uint64_t now=0;
+    const auto pump=[&]{
+        now+=1000;assert(now<10'000'000);
+        wires[0].now=wires[1].now=now;
+        assert(a.Pump(now)&&b.Pump(now));
+    };
+    while(!a.Ready()||!b.Ready())pump();
+    assert(a.Capture(1,now));
+    const auto pending=a.Prepare();
+    assert(pending.canAdvance&&pending.predictedMask);
+    assert(b.Capture(16,now));
+    while(!a.InputConfirmed(0)||!b.InputConfirmed(0))pump();
+    // Receipt alone does not put the packet into the world or its replay.
+    assert(a.Confirmed()==INVALID_FRAME);
+    if(stale){
+        assert(!a.Complete(pending));
+        assert(!a.Frame());
+        return;
+    }
+    assert(a.Complete(a.Prepare())&&b.Complete(b.Prepare()));
+    a.BeginBattleLoad(now);b.BeginBattleLoad(now);
+    a.BattleLoaded();
+    for(unsigned n=0;n<12;++n)pump();
+    assert(!a.ReleaseBattleLoad()&&!b.ReleaseBattleLoad());
+    b.BattleLoaded();
+    for(unsigned n=0;n<12;++n)pump();
+    assert(a.ReleaseBattleLoad()&&b.ReleaseBattleLoad());
+    for(unsigned f=1;f<=4;++f){
+        assert(a.Capture(f,now));
+        assert(a.Complete(a.Prepare()));
+        while(!b.InputConfirmed(f))pump();
+    }
+    for(unsigned f=1;f<=4;++f){
+        assert(b.Capture(16+f,now));
+        assert(b.Complete(b.Prepare()));
+    }
+    while(!a.InputConfirmed(4))pump();
+    assert(a.Confirmed()==0&&a.RollbackFrame()==1);
+    assert(!a.Prepare().canAdvance);
+    assert(a.Capture(5,now)&&a.Rewind(1));
+    for(unsigned f=1;f<=4;++f){
+        assert(a.Frame()==f&&a.LiveFrame()==5&&a.Replaying());
+        assert(!a.NeedsCapture()&&!a.CanFinish());
+        const auto d=a.Prepare();
+        assert(d.inputs[0].buttons==f&&d.inputs[1].buttons==16+f);
+        assert(a.Complete(d)&&a.Confirmed()==f);
+    }
+    assert(a.Frame()==5&&!a.Replaying());
+    assert(a.Complete(a.Prepare())&&a.Frame()==6);
+    assert(!a.HasRollbackRequest()&&!a.DiscardForExit(4));
+    assert(a.DiscardForExit(5));
+    assert(a.Frame()==5&&a.LiveFrame()==5&&!a.Replaying()&&a.Confirmed()==4);
+}
+
 void held_prediction(){
  Wire wires[2];wires[0].peer=&wires[1];wires[1].peer=&wires[0];
  th075::multiplayer::DelaySession a(wires[0]),b(wires[1]);auto peers=std::array{&a,&b};
@@ -158,4 +218,4 @@ void input_latch(){
  input.Key(999,true);assert(!input.TakeKey(999));
  std::puts("PASS: short key/touch taps survive peer wait and transfer once");
 }
-int main(){input_latch();stalled_cadence();sound_correction();held_prediction();rollback_match();match(0);match(2);match(9);match(Netplay::AdonisStartup::Automatic);match(2,true);return 0;}
+int main(){delayed_decision(true);delayed_decision(false);input_latch();stalled_cadence();sound_correction();held_prediction();rollback_match();match(0);match(2);match(9);match(Netplay::AdonisStartup::Automatic);match(2,true);return 0;}

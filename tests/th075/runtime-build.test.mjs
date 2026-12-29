@@ -59,6 +59,7 @@ test('th075 ordinary build keeps both local mappings without any room or test so
     assert.equal(compilerFlags.includes('-DTH075_MULTIPLAYER=1'), mp);
     assert.equal(translationUnits.includes('../../common/core/netplay/NetplayProtocol.cpp'), mp);
     assert.equal(Object.hasOwn(inputs, '../../common/include/eagler/input/FrameInput.hpp'), mp);
+    assert.equal(Object.hasOwn(inputs, '../../common/include/eagler/netplay/FrameDriver.hpp'), mp);
     assert.ok(!Object.keys(inputs).some(name => /\/(?:tests|artifacts)\//.test(name)));
     if (!mp) assert.ok(!Object.keys(inputs).some(name => /netplay|multiplayer|RoomHud|QuickChat|th075-mp/i.test(name)));
   }
