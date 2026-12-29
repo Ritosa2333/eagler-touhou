@@ -2,10 +2,11 @@ import test from 'node:test';
 import assert from 'node:assert/strict';
 import {readFile} from 'node:fs/promises';
 import vm from 'node:vm';
-import {SharedNetplay} from './netplay-runtime.mjs';
-import {SpectatorTape} from '../../sdl-runtime/spectator-tape.mjs';
+import {loadRuntime, runtime} from './runtime.mjs';
+import {SpectatorTape} from '../../../ports/th09/web/sdl-runtime/spectator-tape.mjs';
+const {SharedNetplay} = await loadRuntime('shared-netplay.mjs');
 
-const source=await readFile(new URL('../../sdl-runtime/managed.mjs',import.meta.url),'utf8');
+const source=await readFile(new URL('managed.mjs',runtime),'utf8');
 const body=source.slice(source.indexOf('async function command('),source.indexOf('async function dispatchCommand('));
 test('actual managed command accepts validated spectator room snapshots and preserves unknown-command rejection',async()=>{
   const calls=[];let current=true;

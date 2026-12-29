@@ -1,7 +1,8 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import {SpectatorTape} from '../../sdl-runtime/spectator-tape.mjs';
-import {SharedNetplay} from './netplay-runtime.mjs';
+import {SpectatorTape} from '../../../ports/th09/web/sdl-runtime/spectator-tape.mjs';
+import {loadRuntime} from './runtime.mjs';
+const {SharedNetplay} = await loadRuntime('shared-netplay.mjs');
 
 // The two entries (Launcher card and the in-game title dialog) share one room
 // and one gameplay transport; these tests cover the transport contract itself.

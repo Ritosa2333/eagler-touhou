@@ -11,7 +11,7 @@
     "web:build": "node scripts/build-sdl.mjs --release",
     "web:eagler": "node scripts/build-eagler.mjs",
     "test:spectator-timeline": "node --test tests/multiplayer/spectator-timeline-adapter.test.mjs",
-    "test:server": "node --test tests/server/*.test.mjs",
+    "test:server": "node ../../../tools/ports/required-tests.mjs ../../../tests/th09/server tests/server",
     "test:rollback": "node tests/multiplayer/run-tests.mjs",
     "test:skill-stop": "node tests/multiplayer/skill-stop-browser.mjs",
     "test:skill-stop-matrix": "node tests/multiplayer/skill-stop-matrix.mjs",

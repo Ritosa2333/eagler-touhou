@@ -1,7 +1,9 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import {createAutoReplay} from '../server/replay-runtime.mjs';
-import {parseTh09ReplayMatch} from '../../../../../common/formats/th09-replay.mjs';
+import {loadRuntime} from './runtime.mjs';
+import {parseTh09ReplayMatch} from '../../../common/formats/th09-replay.mjs';
+const {createAutoReplay} = await loadRuntime('auto-replay.mjs');
+
 function fixture(extra = {}) {
   const files = new Map(), notices = [], writes = [];
   let opts = {netplayPlayer: 0, netplayReplayNames: ['晚风', 'abdjfal']}, failed = false, flushFailed = false;

@@ -1,6 +1,6 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import {SpectatorTape} from '../../sdl-runtime/spectator-tape.mjs';
+import {SpectatorTape} from '../../../ports/th09/web/sdl-runtime/spectator-tape.mjs';
 test('receive history preserves multiple complete matches in exact owned packet order',()=>{
   const tape=new SpectatorTape();tape.input(0);tape.input(1);tape.end(2);
   tape.begin(100);tape.input(100);tape.end(101);tape.begin(200);tape.input(200);

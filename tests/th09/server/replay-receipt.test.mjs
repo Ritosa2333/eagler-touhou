@@ -1,7 +1,9 @@
 import {test} from 'node:test';
 import assert from 'node:assert/strict';
-import {signReplayReceipt,verifyReplayReceipt} from '../../../../../common/contracts/competition-replay-receipt.mjs';
-import {uploadTh09Replay,reportTh09ReplayUpload} from './netplay-runtime.mjs';
+import {signReplayReceipt,verifyReplayReceipt} from '../../../common/contracts/competition-replay-receipt.mjs';
+import {loadRuntime} from './runtime.mjs';
+
+const {uploadTh09Replay, reportTh09ReplayUpload} = await loadRuntime('th09-replay-upload.mjs');
 
 test('a saved replay receipt binds the duel, round and time and expires', () => {
   const secret='test-relay-bridge-secret-at-least-32-bytes';

@@ -1,6 +1,6 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import {exportReplayName,importReplayName,validateChargeReplay,validateMotionReplay} from '../../../../../common/formats/th09-replay.mjs';
+import {exportReplayName,importReplayName,validateChargeReplay,validateMotionReplay} from '../../../common/formats/th09-replay.mjs';
 
 // Envelope validation is JS-owned. Native ChargeReplayTrack tests separately
 // decode the compressed rows and validate their game-state semantics.

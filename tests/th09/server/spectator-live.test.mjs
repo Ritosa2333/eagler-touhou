@@ -1,7 +1,8 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import {SpectatorTape} from '../../sdl-runtime/spectator-tape.mjs';
-import {SharedNetplay} from './netplay-runtime.mjs';
+import {SpectatorTape} from '../../../ports/th09/web/sdl-runtime/spectator-tape.mjs';
+import {loadRuntime} from './runtime.mjs';
+const {SharedNetplay} = await loadRuntime('shared-netplay.mjs');
 
 const packet=(length,frame)=>{const p=new Uint8Array(length);new DataView(p.buffer).setUint32(8,frame,true);return p;};
 test('explicit live jump discards older queued matches, preserving newest input and receive validation',()=>{

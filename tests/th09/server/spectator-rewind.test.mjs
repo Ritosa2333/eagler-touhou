@@ -1,7 +1,8 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import {SharedNetplay} from './netplay-runtime.mjs';
-import {SpectatorTape} from '../../sdl-runtime/spectator-tape.mjs';
+import {loadRuntime} from './runtime.mjs';
+import {SpectatorTape} from '../../../ports/th09/web/sdl-runtime/spectator-tape.mjs';
+const {SharedNetplay} = await loadRuntime('shared-netplay.mjs');
 
 function packet(length,frame,character=0){
   const bytes=new Uint8Array(length),v=new DataView(bytes.buffer);
