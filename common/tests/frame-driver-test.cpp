@@ -175,6 +175,47 @@ void delayed(std::uint32_t slice)
     assert(late.Advance(stale, false) == Result::Failed && late.steps == 6);
 }
 
+void acrossStage(Match::RestoreResult restore)
+{
+    RollbackCore reference, test;
+    Match onTime(reference), late(test);
+    onTime.First();
+    late.First();
+    for (std::uint32_t frame = 1; frame <= 3; ++frame)
+    {
+        for (auto *game : {&onTime, &late})
+        {
+            assert(game->local.ScheduleLocalInput(frame, frame + 11));
+            assert(game->peers[0].ScheduleLocalInput(frame, frame + 1));
+            assert(game->peers[1].ScheduleLocalInput(frame, 0));
+            if (game == &onTime)
+                game->Receive(1, frame);
+            game->Receive(2, frame);
+            assert(game->Advance(game->next, false) == Result::Advanced);
+        }
+        assert(onTime.tape[frame][1].buttons == frame + 1);
+        assert(late.tape[frame][1].buttons == 1);
+    }
+    late.Receive(1, 3);
+    assert(test.RollbackFrame() == 1 && test.ConfirmedThroughAllRemotes() == 3);
+    assert(late.ConfirmedFrame() == 0 && late.published.size() == 1);
+    late.restore = restore;
+    if (restore == Match::RestoreResult::Restored)
+    {
+        assert(late.Reconcile());
+        assert(late.state == onTime.state && late.tape == onTime.tape);
+        assert(late.published == onTime.published && late.ConfirmedFrame() == 3);
+        return;
+    }
+    const auto previous = late.state;
+    assert(!late.Reconcile() && !late.Reconcile());
+    assert(late.Advance(late.next, false) == Result::Stopped);
+    assert(late.restores == 1 && !late.corrections && !late.replays);
+    assert(late.state == previous && late.ConfirmedFrame() == 0 && late.published.size() == 1);
+    Inputs inputs;
+    assert(test.RollbackFrame() == 1 && !test.ConfirmedInputs(1, &inputs));
+}
+
 void confirmedOnly()
 {
     RollbackCore core;
@@ -239,6 +280,9 @@ int main()
     delayed(0);
     delayed(1);
     delayed(3);
+    acrossStage(FrameDriver::RestoreResult::Restored);
+    acrossStage(FrameDriver::RestoreResult::RetiredStage);
+    acrossStage(FrameDriver::RestoreResult::Failed);
     confirmedOnly();
     idleConfirmation();
     stopped();
