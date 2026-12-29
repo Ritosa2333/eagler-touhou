@@ -43,18 +43,6 @@ f32 g_RenderAlpha = 1.0f;
 bool g_SuppressAnmAdvance = false;
 bool g_PresentationVsyncEnabled = false;
 
-#ifndef __EMSCRIPTEN__
-static f64 GetNativePresentationHz()
-{
-    SDL_DisplayID display = SDL_GetDisplayForWindow(g_GameWindow.window);
-    const SDL_DisplayMode *mode = display ? SDL_GetCurrentDisplayMode(display) : nullptr;
-    f64 hz = mode ? (f64)mode->refresh_rate : 0.0;
-    if (hz < 30.0 || hz > 1000.0)
-        hz = 60.0;
-    return hz;
-}
-#endif
-
 #ifdef TH_DEV_TOOLS
 f32 g_DevSpeedMultiplier = 1.0f;
 #endif
@@ -322,33 +310,22 @@ RenderResult GameWindow::Render()
         return RENDER_RESULT_KEEP_RUNNING;
     }
 
-#ifdef __EMSCRIPTEN__
-    // Simulation stays fixed at 60 Hz, while Web presentation normally follows
-    // requestAnimationFrame at the display refresh rate. The optional 60 FPS
-    // mode follows the original one-tick-per-picture behavior above and skips
-    // callbacks with no new simulation tick. With it off, 90/120/144 Hz
-    // catch-up + interpolation/presentation remains available.
-    if (limitPresentationTo60 && !updated)
+    // Draw capped frames only after a tick. A stalled native room still
+    // presents its waiting UI when it attempts a network tick.
+    if (limitPresentationTo60 && !updated
+#if defined(EAGLER_CALLBACK_HOST) && defined(TH_ENABLE_NETPLAY)
+        && lastSimulationTickAdvanced
+#endif
+    )
     {
+#ifndef __EMSCRIPTEN__
+        eagler::presentation::WaitForDisplayRefresh(window, renderStartNs);
+#endif
         return RENDER_RESULT_KEEP_RUNNING;
     }
-#endif
 
-    g_RenderAlpha = eagler::presentation::ExtrapolationWeight(this->accumulator / targetDt);
-    if (targetDt != baseTargetDt) g_RenderAlpha = 1.0f;
-#ifdef __EMSCRIPTEN__
-    // When presentation itself is capped to the fixed 60 Hz simulation ticks,
-    // there are no intermediate presentation frames to interpolate. Drawing a
-    // residual accumulator fraction here makes the retained frames alternate
-    // between different points inside the previous/current interval on 75/90/
-    // 120/144+ Hz requestAnimationFrame schedules, which visibly jitters moving
-    // objects. Match the original 60 Hz presentation semantics and draw the
-    // authoritative current simulation state on every retained frame.
-    if (limitPresentationTo60)
-    {
-        g_RenderAlpha = 1.0f;
-    }
-#endif
+    g_RenderAlpha = limitPresentationTo60 || targetDt != baseTargetDt
+        ? 1.0f : eagler::presentation::ExtrapolationWeight(this->accumulator / targetDt);
     if (g_GameManager.isInGameMenu || g_GameManager.isInRetryMenu)
     {
         g_RenderAlpha = 1.0f;
@@ -465,13 +442,7 @@ RenderResult GameWindow::Render()
 #endif
 
 #ifndef __EMSCRIPTEN__
-    const f64 presentationHz = GetNativePresentationHz();
-    const u64 presentationFrameNs = (u64)(1000000000.0 / presentationHz);
-    const u64 elapsedNs = SDL_GetTicksNS() - renderStartNs;
-    if (elapsedNs < presentationFrameNs)
-    {
-        SDL_DelayPrecise(presentationFrameNs - elapsedNs);
-    }
+    eagler::presentation::WaitForDisplayRefresh(window, renderStartNs);
 #endif
 
     return RENDER_RESULT_KEEP_RUNNING;

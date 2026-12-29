@@ -24,7 +24,10 @@ enum { CHAIN_CALLBACK_RESULT_CONTINUE = 1, GAME_WINDOW_WIDTH = 640, GAME_WINDOW_
 constexpr u64 frequency = 237600000;
 u64 now, delay, g_LastPerfCounter;
 unsigned g_FrameCount, g_WebStartupPhase, g_WebStartupImageShownAt;
-bool locked, g_SuppressAnmAdvance, g_PresentationVsyncEnabled;
+bool g_SuppressAnmAdvance, g_PresentationVsyncEnabled;
+namespace eagler::io {
+struct { bool noVsync, limit60; } callbackLaunch;
+}
 float g_RenderAlpha;
 struct {
     unsigned steps, draws, swaps, audio, interpolated;
@@ -36,12 +39,14 @@ namespace eagler::presentation {
 u64 FrameCounter() { return now; }
 u64 FrameCounterFrequency() { return frequency; }
 }
-namespace EaglerOptions { bool LimitPresentationTo60() { return locked; } }
+#define EM_ASM_INT(...) eagler::io::callbackLaunch.limit60
 namespace PracticeRuntime { double SimulationInterval() { return 1. / 60; } }
 
+using Uint64 = u64;
+struct SDL_Window {};
 using SDL_DisplayID = unsigned;
 struct SDL_DisplayMode { float refresh_rate; } screen;
-SDL_DisplayID SDL_GetDisplayForWindow(int) { return 1; }
+SDL_DisplayID SDL_GetDisplayForWindow(SDL_Window*) { return 1; }
 const SDL_DisplayMode* SDL_GetCurrentDisplayMode(SDL_DisplayID) { return &screen; }
 void SDL_DelayPrecise(u64 ns) { delay = ns; }
 void SDL_Delay(int) {}
@@ -49,7 +54,7 @@ void SDL_WaitEventTimeout(void*, int) {}
 double emscripten_get_now() { return now * 1000. / frequency; }
 u64 SDL_GetTicks() { return now * 1000 / frequency; }
 u64 SDL_GetTicksNS() { return now * 1000000 / (frequency / 1000); }
-bool SDL_GL_SetSwapInterval(int interval) { intervals.push_back(interval); return interval == 1; }
+bool SDL_GL_SetSwapInterval(int interval) { intervals.push_back(interval); return interval >= 0; }
 void SDL_GL_GetSwapInterval(int* interval) { *interval = intervals.back(); }
 const char* SDL_GetError() { return ""; }
 #define SDL_LogError(...) std::abort()
@@ -116,10 +121,36 @@ struct { bool enabled; u64 calcNs, drawNs, maxDrawNs, callbacks, updates, draws;
 void ReportNativePerfTelemetry(u64) {}
 struct GameWindow {
     bool isAppActive = true;
-    int lastActiveAppValue = 1, window = 1;
+    int lastActiveAppValue = 1;
+    SDL_Window* window = nullptr;
     double accumulator = 0;
     u64 frequency = ::frequency, lastPerformanceCounter = 0;
     void Present() { graphics.SwapBuffers(); }
     static void RememberWindowedState() {}
     RenderResult Render();
 } g_GameWindow;
+
+#ifdef TH_ENABLE_NETPLAY
+#include <eagler/netplay/FrameBudget.hpp>
+namespace Netplay {
+namespace Room {
+bool stalled, spectator;
+unsigned attempts;
+bool Requested() { return true; }
+bool SpectatorViewing() { return spectator; }
+double SimulationIntervalScale() { return 1.; }
+bool LastTickAdvanced() { return !stalled; }
+int RunCalcChain() {
+    ++attempts;
+    return stalled ? CHAIN_CALLBACK_RESULT_CONTINUE : g_Chain.RunCalcChain();
+}
+}
+namespace Th06LanStageProbe = Room;
+namespace Th07LanStageProbe = Room;
+namespace Th07DeterminismProbe {
+void BeforeSimulationTick() {}
+void AfterSimulationTick(int) {}
+}
+namespace Th07RollbackProbe { int RunCalcChain() { return g_Chain.RunCalcChain(); } }
+}
+#endif
