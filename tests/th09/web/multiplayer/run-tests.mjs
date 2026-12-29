@@ -46,7 +46,7 @@ const suites={
   'spectator-schedule':[],
   'spectator-playback':[],
   'round-bootstrap':[resolve(root,'cpp/game/MatchRules.cpp'),resolve(root,'cpp/game/Rng.cpp')],
-  'touch-controller':[],
+  'touch-controller':[resolve(fixtures,'../../input/touch-bomb-check.cpp')],
   'keyboard-shot':['KeyboardInput','GameInput','InputFrame'].map(n=>resolve(root,'cpp/game',n+'.cpp')),
   'frame-audio':[resolve(root,'cpp/game/SoundEffects.cpp')],
   session:sharedSession,
@@ -73,10 +73,9 @@ for(const [suite,implementation] of Object.entries(suites)){
   // Included fixtures are not compiled twice; retain their transitive C++ input.
   const sourceInputs=[...sources];
   if(implementation===sharedSession && suite!=='session')sourceInputs.push(resolve(sessionTests,'session.cpp'));
-  if(suite==='touch-controller')sourceInputs.push(resolve(fixtures,'../portable/input/touch-bomb-check.cpp'));
   // RTTI is a test oracle for dynamic-type preservation only. Production
   // implementations and all attack constructors are checked without it below.
-  compile([...flags,...(suite==='session'?['-fno-rtti']:[]),'-Wl,-z,stack-size=1048576',...sources,'-o',wasm]);
+  compile([...flags,...(suite==='touch-controller'?['-I'+resolve(root,'../portable/input')]:[]),...(suite==='session'?['-fno-rtti']:[]),'-Wl,-z,stack-size=1048576',...sources,'-o',wasm]);
   const bytes=readFileSync(wasm),wasi=new WASI({version:'preview1',args:[],env:{},returnOnExit:true});
   const {instance}=await WebAssembly.instantiate(bytes,{wasi_snapshot_preview1:wasi.wasiImport});
   const exit=wasi.start(instance);

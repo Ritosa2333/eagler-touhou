@@ -92,7 +92,7 @@ static void enemyContact(){auto&e=enemy();if(!playerControlActive()||(flags&0x40
   dx+=std::sin(a)*half;dy-=std::cos(a)*half;float ph=native_player_collision::halfExtent(pr,skillSecondaryEnabled(4));int contact=native_player_collision::beam(dx,dy,e.rotation,e.contact[1],e.contact[0],ph,ph);
   hit=contact==native_player_collision::Hit;graze=contact==native_player_collision::Graze;
  }else{float r=e.contact[0]*.5f,d=dx*dx+dy*dy;hit=d<pr*pr+r*r;float g=std::max(r/2.5f,40.f)+pr;graze=d<g*g+r*r;}
- if(hit&&!testInvulnerable&&!ui.invulnerable&&!skillOnHit()){playerDie();}
+ if(hit&&!ui.invulnerable&&!skillOnHit()){playerDie();}
  else if(!hit&&graze&&(flags&0x200)&&e.age%6==0)grazeItem(status.px,status.py);
 }
 // 004209ac..00420b4f: tint only the main enemy VM through its secondary

@@ -1,4 +1,5 @@
 // Materialization only: reuse the exact frozen release engine, do not compile.
+import {evidenceOutput} from './evidence-paths.mjs';
 import assert from 'node:assert/strict';
 import {createHash} from 'node:crypto';
 import {existsSync,readFileSync,writeFileSync} from 'node:fs';
@@ -21,7 +22,7 @@ const sources=[
 const before=sources.map(identity);
 assert.equal(identity(resolve(web,'sdl-runtime/managed.mjs')).sha256,expectedManaged);
 assert.equal(identity(resolve(compiled,'th09.wasm')).sha256,expectedWasm);
-const output=resolve(root,'docs/multiplayer/rollback-managed-touch-runtime-materialization.json');
+const output=evidenceOutput('rollback-managed-touch-runtime-materialization.json');
 const variants=['normal','multiplayer'];
 for(const p of [output,...variants.map(v=>resolve(web,v==='normal'?'build-eagler':'build-eagler-multiplayer'))])assert.equal(existsSync(p),false,'refuse to overwrite '+p);
 const runs=[];

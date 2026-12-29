@@ -13,6 +13,7 @@ test('one game includes its shared test inputs without selecting unrelated games
   assert.equal(covers(frontend, 'ports/th09/web/sdl-runtime/managed.mjs'), false);
   for (const file of ['common/browser/competition-replay-upload.mjs', 'native/assets/touch_layout_catalog.json',
     'tests/runtime/sdl-program-fixture.mjs',
+    'tests/storage/th128/native-score/score-fixture.mjs',
     'common/formats/th09-replay.mjs', 'ports/th128/site/runtime/title-records.mjs',
     'ports/th143/web/launcher-statistics.mjs', 'docs/TOUHOU_PROGRESS.md', 'docs/play/faq.md',
     'docs/dev/self-host/EXTERNAL_RESOURCE_MODE.md']) {
@@ -38,6 +39,7 @@ test('TH06 and TH07 use one source directory for normal and multiplayer builds',
 
 test('TH09 maps both product modes to its shared source directory', () => {
   const expected = ['ports/th09'];
+  assert.ok(selectedPaths('th09', 'multiplayer').includes('archive/th09-multiplayer-20261018'));
   assert.deepEqual(portPaths(selectedPaths('th09', 'normal')), expected);
   assert.deepEqual(portPaths(selectedPaths('th09', 'multiplayer')), expected);
   assert.deepEqual(portPaths(selectedPaths('th09', 'both')), expected);
@@ -62,6 +64,13 @@ test('TH075 multiplayer can prepare resources without adding multiplayer files t
     const paths = selectedPaths('th075', mode);
     assert.ok(covers(paths, 'ports/th075-mp/portable/prepare-split-content.mjs'));
     assert.ok(covers(paths, 'ports/th075/portable/prepare-resources.mjs'));
+  }
+});
+
+test('multiplayer checkouts include the desktop and preparation sources used by their targets', () => {
+  for (const game of ['th08', 'th12']) {
+    assert.deepEqual(portPaths(selectedPaths(game)), [`ports/${game}`]);
+    assert.deepEqual(new Set(portPaths(selectedPaths(game, 'multiplayer'))), new Set([`ports/${game}`, `ports/${game}-mp`]));
   }
 });
 
@@ -95,9 +104,12 @@ test('TH14 native tests need one runtime tree and the shared desktop entry', () 
     assert.deepEqual(portPaths(paths), [variant === 'normal' ? 'ports/th14' : 'ports/th14-mp']);
     const other = variant === 'normal' ? 'th14-mp' : 'th14';
     assert.ok(!paths.some(path => path.startsWith('ports/' + other + '/runtimes')));
-    for (const file of ['native.cmake', 'script-reference-test.cpp', 'music-prepare-test.cpp']) {
-      assert.ok(covers(paths, 'tests/th14/' + file), file);
-      assert.ok(existsSync(resolve(import.meta.dirname, '../tests/th14', file)), file);
+    const fixtures = ['th14/native.cmake', 'runtime/th14/desktop-launch-test.cpp',
+      'gameplay/th14/script-reference-test.cpp', 'audio/th14/music-prepare-test.cpp'];
+    if (variant === 'multiplayer') fixtures.push('netplay/th14/launcher-room-test.cpp', 'netplay/th14/room-frames.cpp');
+    for (const file of fixtures) {
+      assert.ok(covers(paths, 'tests/' + file), file);
+      assert.ok(existsSync(resolve(import.meta.dirname, '../tests', file)), file);
     }
   }
 });

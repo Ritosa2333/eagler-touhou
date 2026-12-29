@@ -1,3 +1,4 @@
+import {evidenceOutput} from './evidence-paths.mjs';
 import assert from 'node:assert/strict';
 import {readFileSync,writeFileSync,statSync} from 'node:fs';
 import {createHash} from 'node:crypto';
@@ -49,5 +50,5 @@ assert.equal(sha(readFileSync(resolve(root,'build-eagler-multiplayer/th09.wasm')
 assert.equal(release.exports.some(e=>e.name.startsWith('th09_probe_')),false);
 const fixtures=Object.fromEntries(['draw-cost-browser.mjs','phase-cost-browser.mjs','transport-browser.mjs','world-browser.mjs','peer-browser.mjs','summarize-draw-evidence.mjs'].map(name=>[name,sha(readFileSync(resolve(root,'../../../tests/th09/web/multiplayer',name)))]));
 const evidence={passed:true,scope:'Local paired PC Draw CPU improvement; realtime ABBA is mixed, no overall smoothness, deployment, phone or human latency claim',comparison,fixtures,builds:{diagnosticBaseline,development,release},diagnosis,paired,realtime,keyboardPrediction,gates};
-writeFileSync(resolve(repo,'docs/multiplayer/rollback-draw-evidence.json'),JSON.stringify(evidence,null,2)+'\n');
+writeFileSync(evidenceOutput('rollback-draw-evidence.json'),JSON.stringify(evidence,null,2)+'\n');
 console.log(JSON.stringify({passed:true,comparison,release:release.sha256}));

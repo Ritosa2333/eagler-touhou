@@ -115,7 +115,7 @@ ItemState* ItemSystem::spawn_single(const Vec3& position,i32 type,i32 mode){
     if(item&&item_index(*item)<ItemPoolState::capacity){
         item_owners[item_index(*item)]=no_owner;gift_recipients[item_index(*item)]=no_owner;
     }
-#if defined(TH_MULTIPLAYER_FIXTURES) || defined(TH_MULTIPLAYER_RESOURCE_TRACE)
+#if defined(TH_MULTIPLAYER_RESOURCE_TRACE)
     multiplayer::diagnostic::Event("item.spawn",int(nearest),type,item);
 #endif
     return item;
@@ -181,7 +181,7 @@ u32 ItemSystem::owner_for(ItemState& item){
     const u8 previous=item_owners[index];
     if(item.state==1&&previous<3&&owners[previous].available&&owners[previous].player)return overflow_owner(item,previous);
     const u32 result=nearest_owner(item.position);item_owners[index]=u8(result);
-#if defined(TH_MULTIPLAYER_FIXTURES) || defined(TH_MULTIPLAYER_RESOURCE_TRACE)
+#if defined(TH_MULTIPLAYER_RESOURCE_TRACE)
     if(previous!=result)multiplayer::diagnostic::Event("item.owner",int(result),previous,&item);
 #endif
     return result;
@@ -205,7 +205,7 @@ u32 ItemSystem::auto_collect_owner(ItemState& item){
     // that semantic; the seat order is only the deterministic tie-break for
     // the simultaneous multi-claim edge, never a round-robin item split.
     item_owners[index]=u8(claimant);
-#if defined(TH_MULTIPLAYER_FIXTURES) || defined(TH_MULTIPLAYER_RESOURCE_TRACE)
+#if defined(TH_MULTIPLAYER_RESOURCE_TRACE)
     multiplayer::diagnostic::Event("item.poc",int(claimant),0,&item);
 #endif
     return overflow_owner(item,claimant);
@@ -213,14 +213,14 @@ u32 ItemSystem::auto_collect_owner(ItemState& item){
 bool ItemSystem::touching(u32 seat,const Vec3& p,const Vec3& size){return seat<3&&owners[seat].available&&owners[seat].player&&owners[seat].player->collision().item(p,size);}
 void ItemSystem::collect(u32 seat,ItemState& item){
     if(seat>=3||!owners[seat].player||!owners[seat].resources||!owners[seat].values||!owners[seat].actions||!owners[seat].rewards)return;auto& owner=owners[seat];auto& p=*owner.player;auto& context=owner.reward_input;auto& state_context=p.status().context;
-#if defined(TH_MULTIPLAYER_FIXTURES) || defined(TH_MULTIPLAYER_RESOURCE_TRACE)
+#if defined(TH_MULTIPLAYER_RESOURCE_TRACE)
     multiplayer::diagnostic::Scope trace("item.collect",int(seat),item.type,&item);
 #endif
     state_context.replay_flags=owner.input.replay_flags;context.hud_flags=state_context.hud_flags;context.power_flag=state_context.miss_control;context.gauge_lock=owner.input.gauge_lock;owner.rewards->collect(item);failed|=owner.rewards->failed;owner.input.replay_flags=state_context.replay_flags;state_context.hud_flags=context.hud_flags;state_context.miss_control=context.power_flag;synchronize(owner);
 }
 void ItemSystem::item_sound(u32 seat,i32 index,i32 mode){if(seat<3&&owners[seat].actions)owners[seat].actions->sound(index,mode);else actions.sound(index,mode);}
 void ItemSystem::removed(ItemState& item){
-#if defined(TH_MULTIPLAYER_FIXTURES) || defined(TH_MULTIPLAYER_RESOURCE_TRACE)
+#if defined(TH_MULTIPLAYER_RESOURCE_TRACE)
     multiplayer::diagnostic::Event("item.remove",-1,0,&item);
 #endif
     const u32 index=item_index(item);if(index<ItemPoolState::capacity){item_owners[index]=no_owner;gift_recipients[index]=no_owner;}
@@ -269,7 +269,7 @@ void ItemSystem::cancel_homing(){for(auto* item=state->head.next;item;item=item-
 void ItemSystem::cancel_homing(u32 seat){
     if(seat>=3)return;
     for(auto* item=state->head.next;item;item=item->next)if(item->state==1&&owner_for(*item)==seat){
-#if defined(TH_MULTIPLAYER_FIXTURES) || defined(TH_MULTIPLAYER_RESOURCE_TRACE)
+#if defined(TH_MULTIPLAYER_RESOURCE_TRACE)
         multiplayer::diagnostic::Scope trace("item.cancel_homing",int(seat),0,item);
 #endif
         item->state=0;item->velocity={0,-.9f,0};

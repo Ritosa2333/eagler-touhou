@@ -170,12 +170,6 @@ struct Gui
     bool MsgWait() const;
 
     void ShowSpellcard(i32 spellcardSprite, i32 spellcardId, const char *spellcardName);
-#ifdef TH_DEV_TOOLS
-    void DebugShowLocalizedStageText();
-    void DebugShowLocalizedSpellcard();
-    void DebugShowLocalizedBomb();
-    void DebugStartStage1BossDialogue();
-#endif
     void ShowSpellcardBonus(u32 spellcardScore) const;
     void ShowBombNamePortrait(u32 sprite, const char *bombName, u8 playerId = 0);
     void ShowBonusScore(u32 bonusScore) const;

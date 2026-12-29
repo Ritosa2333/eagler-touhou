@@ -1,4 +1,4 @@
-import {root as webRoot} from '../target.mjs';
+import {web as selectedWeb, coreOutput} from '../target.mjs';
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import {createServer} from 'node:http';
@@ -6,13 +6,13 @@ import {readFile,readdir,mkdir,writeFile} from 'node:fs/promises';
 import {resolve} from 'node:path';
 
 import {launchBrowser} from '../../../../tools/browser/launch.mjs';
-const root=webRoot;
+const root=selectedWeb;
 test('Profile real chapter/spell progression before and after bounded checkpoint compression', {timeout:600000}, async()=>{
  assert.ok(process.env.TH15_ORIGINAL_DAT,'Set TH15_ORIGINAL_DAT to the private original th15.dat');
  const fonts=(await readdir(resolve(root,'assets/sdl-native/fonts'))).filter(n=>n.endsWith('.bin'));
  const files=new Map([['/module.mjs',resolve(root,'artifacts/sdl-application/th15-application.mjs')],['/th15-application.wasm',resolve(root,'artifacts/sdl-application/th15-application.wasm')],['/th15.dat',process.env.TH15_ORIGINAL_DAT],...fonts.map(n=>['/fonts/'+n,resolve(root,'assets/sdl-native/fonts',n)])]);
  const server=createServer(async(req,res)=>{try{const path=new URL(req.url,'http://localhost').pathname;res.setHeader('Cross-Origin-Opener-Policy','same-origin');res.setHeader('Cross-Origin-Embedder-Policy','require-corp');if(path==='/'){res.setHeader('Content-Type','text/html');res.end('<canvas id="canvas" width="1280" height="960"></canvas><script type="module">import create from "/module.mjs";window.fixture=await create({canvas:document.querySelector("canvas")});</script>');return;}const file=files.get(path);if(!file){res.writeHead(404).end();return;}res.setHeader('Content-Type',path.endsWith('.mjs')?'text/javascript':path.endsWith('.wasm')?'application/wasm':'application/octet-stream');res.end(await readFile(file));}catch(e){res.writeHead(500).end(String(e));}});
- await new Promise(r=>server.listen(0,'127.0.0.1',r));let browser;const errors=[];const output=resolve(root,'artifacts/cpp/verification');await mkdir(output,{recursive:true});
+ await new Promise(r=>server.listen(0,'127.0.0.1',r));let browser;const errors=[];const output=resolve(coreOutput,'verification');await mkdir(output,{recursive:true});
  try{
  browser=await launchBrowser();const observations=[];
  const variants=process.env.TH15_PROFILE_BASELINE?[['baseline',process.env.TH15_PROFILE_BASELINE],['current',resolve(root,'artifacts/sdl-application')]]:[['current',resolve(root,'artifacts/sdl-application')]];

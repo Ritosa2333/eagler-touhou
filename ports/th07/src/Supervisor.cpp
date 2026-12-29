@@ -686,35 +686,18 @@ ZunResult Supervisor::AddedCallback(Supervisor *arg)
     ScoreDat *scoreDat;
     i32 i;
 
-#if defined(__EMSCRIPTEN__) && defined(TH_ENABLE_NETPLAY)
-    const bool netplayStage1Audit = EM_ASM_INT({
-        const harness = Module.eaglerOptions?.debugHarness;
-        return harness === 'netplay-stage1' || harness === 'netplay-lan-stage1' ? 1 : 0;
-    }) != 0;
-    auto netplayAudit = [netplayStage1Audit](const char *message) {
-        if (netplayStage1Audit)
-            std::printf("th07 netplay audit: supervisor %s\n", message);
-    };
-#else
-    auto netplayAudit = [](const char *) {};
-#endif
 
     arg->perfFrequency = SDL_GetPerformanceFrequency();
-    netplayAudit("added callback begin");
     g_Supervisor.gfxDevice->BeginFrame();
     g_Supervisor.gfxDevice->SetClearColor({0xff000000});
     g_Supervisor.gfxDevice->Clear(CLEAR_COLOR_BUFFER);
     g_Supervisor.gfxDevice->EndFrame();
     g_Supervisor.gfxDevice->SwapBuffers();
-    netplayAudit("initial clear done");
     if (LoadGameData() != ZUN_SUCCESS)
     {
-        netplayAudit("LoadGameData FAIL");
         return ZUN_ERROR;
     }
-    netplayAudit("LoadGameData PASS");
     g_AnmManager->LoadSurface(0, "data/title/th07logo.jpg");
-    netplayAudit("title logo loaded");
     g_Supervisor.isInEnding = 1;
 #ifdef __EMSCRIPTEN__
     g_WebStartupPhase = 1;
@@ -724,12 +707,6 @@ ZunResult Supervisor::FinishWebStartup(Supervisor *arg)
 {
     ScoreDat *scoreDat;
     i32 i;
-    auto netplayAudit = [](const char *message) {
-#ifdef TH_ENABLE_NETPLAY
-        if (EM_ASM_INT({ return /netplay-(?:lan-)?stage1/.test(Module.eaglerOptions?.debugHarness || ''); }))
-            std::printf("th07 netplay audit: supervisor %s\n", message);
-#endif
-    };
 #else
     if (!g_Supervisor.vsyncDisabled)
     {
@@ -761,7 +738,6 @@ ZunResult Supervisor::FinishWebStartup(Supervisor *arg)
     (void)g_AnmManager->PreloadTransitionSurface("data/result/result.jpg");
     (void)g_AnmManager->PreloadTransitionSurface("data/title/phantasm.jpg");
 #endif
-    netplayAudit("transition preload done");
     arg->isInEnding = 0;
     arg->renderSkipFrames = 0;
     arg->lastTotalPlayTimeUpdate = SDL_GetTicks();
@@ -775,39 +751,28 @@ ZunResult Supervisor::FinishWebStartup(Supervisor *arg)
     {
         arg->midiOutput->ReadFileData(30, "bgm/init.mid");
     }
-    netplayAudit("input and midi ready");
     g_SoundPlayer.InitSoundBuffers();
-    netplayAudit("sound buffers ready");
     if (g_AnmManager->LoadAnms(ANM_FILE_TEXT, "data/text.anm", ANM_OFFSET_TEXT) != ZUN_SUCCESS)
     {
-        netplayAudit("LoadAnms text FAIL");
         return ZUN_ERROR;
     }
-    netplayAudit("LoadAnms text PASS");
 
     if (AsciiManager::RegisterChain() != ZUN_SUCCESS)
     {
-        netplayAudit("AsciiManager FAIL");
         g_GameErrorContext.Log("error : 文字の初期化に失敗しました\n");
         return ZUN_ERROR;
     }
-    netplayAudit("AsciiManager PASS");
 
     g_AnmManager->SetupVertexBuffer();
-    netplayAudit("vertex buffer ready");
     if (TextHelper::CreateTextBuffer() != ZUN_SUCCESS)
     {
-        netplayAudit("TextHelper FAIL");
         return ZUN_ERROR;
     }
-    netplayAudit("TextHelper PASS");
     if (g_SoundPlayer.LoadFmt("bgm/thbgm.fmt"))
     {
-        netplayAudit("LoadFmt FAIL");
         g_GameErrorContext.Log("error : BGM の初期化に失敗しました\n");
         return ZUN_ERROR;
     }
-    netplayAudit("LoadFmt PASS");
 
     if (g_SoundPlayer.bgmSeekOffset == 0)
     {
@@ -842,7 +807,6 @@ ZunResult Supervisor::FinishWebStartup(Supervisor *arg)
     {
         g_Supervisor.midiTimer->StartTimerDefault();
     }
-    netplayAudit("added callback PASS");
     return ZUN_SUCCESS;
 }
 

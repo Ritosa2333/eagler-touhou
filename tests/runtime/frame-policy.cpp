@@ -207,7 +207,7 @@ bool advance() {
 namespace {
 using namespace th17::multiplayer;
 struct Stage final : World {
-    bool can_predict() const override { return true; }
+    bool can_predict(bool missing_touch = false) const override { return !missing_touch; }
     bool capture(unsigned) override { return true; }
     bool step(unsigned, const Netplay::FrameDecision&) override { return true; }
     bool restore(unsigned) override { return false; }

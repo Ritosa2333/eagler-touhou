@@ -1,5 +1,5 @@
 import assert from 'node:assert/strict';
-import {readFileSync} from 'node:fs';
+import {browserScript} from './helpers/application.mjs';
 import {setImmediate as settle} from 'node:timers/promises';
 import {createContext, runInContext} from 'node:vm';
 import {checkouts} from './checkouts.mjs';
@@ -12,10 +12,6 @@ for (const {entry, check} of checkouts) {
   const {TouchInput} = await import(new URL('src/touch-input.mjs', entry));
   const {installManagedShell} = await import(new URL('src/managed-shell.mjs', entry));
   const {sdlPointerPosition} = await import(new URL('src/sdl-input.mjs', entry));
-  const script = new URL('site/game-sdl.mjs', entry);
-  const source = readFileSync(script, 'utf8').replace(/^import .*;\r?$/gm, '')
-    .replaceAll('import.meta.url', JSON.stringify('https://game.test/runtime/game-sdl.mjs'));
-
   async function fixture(rect = {left: 0, top: 0, width: 640, height: 480}, width = 640, height = 480) {
     const handlers = new Map(), events = [], audio = [], keys = [], controls = [], pointers = [], saves = [];
     const files = new Map([['/game/music/th12_01.ogg', Uint8Array.of(1)]]);
@@ -55,7 +51,9 @@ for (const {entry, check} of checkouts) {
       testCore: core,
     });
     context.window = context;
-    await runInContext(source, context, {filename: script.pathname});
+    context.require = () => context;
+    await browserScript(entry, 'game-sdl.mjs').runInContext(context);
+    await settle();
     assert.equal(events.at(-1)?.event, 'ready');
     const host = runInContext(`
       core=testCore; nativeStarted=true; launched=true;

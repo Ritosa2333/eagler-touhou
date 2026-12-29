@@ -81,20 +81,20 @@ def main():
     parser.add_argument('--workspace',type=Path,default=ROOT.parent)
     parser.add_argument('--output',type=Path)
     args=parser.parse_args()
+    targets, missing = boundary.keyboard_targets('th06,th07,th08,th09,th10,th11,th15,th20', 'normal')
+    assert not missing, missing
     launcher,pads=boundary.bundle_launcher(),bundle_pads()
     report={'scope':__doc__.strip(),'results':[]}
     with sync_playwright() as p:
         for engine in ('chromium','firefox','webkit'):
             browser=getattr(p,engine).launch(headless=True)
             try:
-                for game in ('th06','th07','th08','th09','th10','th11','th15','th20'):
+                for target in targets:
+                    game=target['game']
                     page=browser.new_page()
                     errors=[]
                     page.on('pageerror',lambda e:errors.append(str(e)))
-                    page.set_content('<iframe srcdoc="<canvas tabindex=0 width=200 height=100></canvas>"></iframe>')
-                    frame=page.frames[1]
-                    frame.locator('canvas').wait_for()
-                    frame.add_script_tag(content=boundary.runtime_source(args.workspace,game))
+                    frame=boundary.open_runtime(page,args.workspace,target)
                     page.add_script_tag(content=launcher)
                     page.add_script_tag(content=pads)
                     page.evaluate('game=>{window.testGame=game}',game)

@@ -74,7 +74,6 @@ public:
     StageCamera stage_camera;      // DAT_004c168c：当前运行中关卡每帧抄出的全局相机（ANM 变量 10016..10021）
     bool game_live = false;
     bool quit_requested = false;   // 场景 2/3：原版退出进程；宿主据此停循环
-    std::vector<TitleScene::Event> title_events;  // 离开标题前的事件归档（harness 断言用）
     std::string failure;
     u32 injected_input = 0;   // 外部注入 held 位（与宿主键盘 OR）
     u32 host_input = 0;       // 宿主键盘采样
@@ -101,8 +100,6 @@ public:
     bool run_draw_chains = true;  // harness 对拍 oracle（不跑 0x4015a0）时关掉
     // 0x45a8a0 一帧：更新链 → BeginScene → 绘制链 → 出批 → EndScene；run_draw_chains 为假时跳过绘制链
     void draw_frame();
-    // harness 提供 enemies 时间表时置 false，由桩保持 PlayerWorld.enemy_count（对齐旧桩语义）
-    bool sync_enemy_count = true;
     OnResourceLoaded on_loaded;
     std::function<void()> on_before_draw;
 

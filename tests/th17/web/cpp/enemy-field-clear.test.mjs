@@ -1,7 +1,7 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import {core,oracle,memory,string,report,enableNativeMath} from './helpers.mjs';
-import {ins,resource} from './ecl-fixtures.mjs';
+import {ins,resource} from '../../../gameplay/ecl-fixtures.mjs';
 
 test('TH17 field clearing preserves protected enemies, ordered death callbacks and animation retirement',async()=>{
  const c=await core(),m=await oracle();enableNativeMath(m);

@@ -1,0 +1,263 @@
+--- a/web/cpp/game/AnmPresentation.cpp
++++ b/web/cpp/game/AnmPresentation.cpp
+@@ -9,6 +9,7 @@
+ struct Entry {std::uint64_t tick=0;std::uint32_t spawn_tick=0;Sample sample;};
+ std::unordered_map<std::uint64_t,Entry> samples;
+ std::uint64_t current_tick=1;
++std::uint32_t stats[8]{},watch[10]{},watch_id=0;
+ std::uint64_t key(const AnmVm& vm) noexcept {
+     // Pooled VMs keep a stable address; embedded copies share the authored id.
+     // Prefer the id so attached visuals drawn from a stack copy still find the
+@@ -105,16 +106,19 @@
+ }
+ bool present(AnmVm& destination,const AnmVm& current) noexcept {
+     if(!high_refresh::interpolating())return false;
++    ++stats[6];
++    const bool watched=watch_id&&(current.id==watch_id||current.reserved_420[0]==watch_id);
++    if(watched)++watch[0];
+     const auto found=samples.find(key(current));
+-    if(found==samples.end())return false;
++    if(found==samples.end()){++stats[1];if(watched)++watch[1];return false;}
+     const auto& entry=found->second;
+     // A sample older than this tick has no prev/current pair to blend.
+-    if(entry.tick!=current_tick)return false;
++    if(entry.tick!=current_tick){++stats[2];if(watched)++watch[2];return false;}
+     // A VM created in this tick has no previous incarnation to blend from;
+     // present its current state (e.g. an enemy spawned at (0,0) and moved
+     // to its authored position within the same tick must not sweep in from
+     // the corner).
+-    if(entry.spawn_tick==std::uint32_t(current_tick))return false;
++    if(entry.spawn_tick==std::uint32_t(current_tick)){++stats[2];if(watched)++watch[2];return false;}
+     const auto& before=entry.sample;
+     // Lifecycle boundaries snap instead of blending a stale incarnation.
+     if(before.id!=current.id||before.file!=current.resource||before.script!=current.script_index)return false;
+@@ -124,6 +128,7 @@
+     const u32 continuous=before.continuous|continuous_fields(current);
+     bool applied=false;
+     const bool position_near=near(before.position,current.position),script_near=near(before.script_position,current.script_position),child_near=near(before.child_position,current.child_position);
++    if(watched)++watch[6];
+     if(position_near&&script_near&&child_near){
+         if(position_near){destination.position=mix(before.position,current.position);applied=true;}
+         if(script_near){destination.script_position=mix(before.script_position,current.script_position);applied=true;}
+@@ -138,6 +143,7 @@
+         const Vec3 before_total=total(before.position,before.script_position,before.child_position);
+         const Vec3 current_total=total(current.position,current.script_position,current.child_position);
+         if(near(before_total,current_total)){
++            if(watched)++watch[7];
+             const Vec3 mixed=mix(before_total,current_total);
+             destination.position={float(double(mixed.x)-current.script_position.x-current.child_position.x),float(double(mixed.y)-current.script_position.y-current.child_position.y),float(double(mixed.z)-current.script_position.z-current.child_position.z)};
+             applied=true;
+@@ -175,6 +181,10 @@
+             destination.uv_offset={nx,ny};applied=true;
+         }
+     }
++    if(applied){++stats[0];if(watched)++watch[8];}else ++stats[7];
+     return applied;
+ }
+ }
++extern "C" __attribute__((export_name("presentation_stats"))) const std::uint32_t* presentation_stats(){return th11::presentation::stats;}
++extern "C" __attribute__((export_name("presentation_watch"))) void presentation_watch(std::uint32_t id){th11::presentation::watch_id=id;for(auto& value:th11::presentation::watch)value=0;}
++extern "C" __attribute__((export_name("presentation_watch_stats"))) const std::uint32_t* presentation_watch_stats(){return th11::presentation::watch;}
+--- a/web/cpp/game/AnmVm.cpp
++++ b/web/cpp/game/AnmVm.cpp
+@@ -2,7 +2,10 @@
+ namespace th11 {
+ void AnmVm::initialize() noexcept {
+     const auto keep_position=position;const auto keep_layer=layer;
++    const u32 keep_identity=reserved_420[0],next_generation=reserved_420[1]+1;
+     std::memset(this,0,sizeof(*this));position=keep_position;layer=keep_layer;
++    reserved_420[0]=keep_identity?keep_identity:next_audit_identity++;
++    reserved_420[1]=next_generation;
+     scale={1,1};color=0xffffffff;sprite_matrix.identity();flags=7;
+     timer.previous=-999999;registry.value=child.value=this;
+ }
+--- a/web/cpp/game/AnmVm.hpp
++++ b/web/cpp/game/AnmVm.hpp
+@@ -6,7 +6,15 @@
+ namespace th11 {
+ struct AnmEnvironment;
+ struct Matrix4 {float m[16];void identity() noexcept {std::memset(m,0,sizeof m);m[0]=m[5]=m[10]=m[15]=1;}};
++// Diagnostic-only stable identity for embedded/stage VMs that never enter the
++// manager's id space. Reserved bytes keep the retail layout intact.
++inline u32 next_audit_identity=0x10000000u;
+ struct AnmVm {
++    AnmVm() noexcept {
++        std::memset(this,0,sizeof(*this));
++        reserved_420[0]=next_audit_identity++;
++        reserved_420[1]=1;
++    }
+     u32 id;
+     struct Node {AnmVm* value;Node* next;Node* previous;} registry,child;
+     AnmVm* draw_next;
+--- a/web/cpp/game/AnmRenderer.cpp
++++ b/web/cpp/game/AnmRenderer.cpp
+@@ -1,5 +1,6 @@
+ #include "AnmRenderer.hpp"
+ #include "AnmPresentation.hpp"
++#include "PresentationAudit.hpp"
+ #include <algorithm>
+ #include <cmath>
+ namespace th11 {
+@@ -57,6 +58,7 @@
+     float min_x=positions[0].x,max_x=min_x,min_y=positions[0].y,max_y=min_y;for(u32 i=1;i<4;++i){min_x=std::min(min_x,positions[i].x);max_x=std::max(max_x,positions[i].x);min_y=std::min(min_y,positions[i].y);max_y=std::max(max_y,positions[i].y);}
+     if(max_x<double(viewport.x)||max_y<double(viewport.y)||min_x>double(viewport.x+viewport.width)||min_y>double(viewport.y+viewport.height))return 0;
+     material(vm);const u32 diffuse=color(vm);AnmVertex quad[4];for(u32 i=0;i<4;++i)quad[i]={positions[i],1,colors?colors[i]:diffuse,{float(double(vm.uv[i].x)+vm.uv_offset.x),float(double(vm.uv[i].y)+vm.uv_offset.y)}};
++    presentation_audit::capture(vm,quad,4);
+     for(u32 i:{0,1,2,1,2,3})vertices.push_back(quad[i]);if(vertices.size()>=6144)flush();return 0;
+ }
+ int AnmRenderer::draw_ascii_sprite(AnmVm& vm){
+@@ -105,18 +107,21 @@
+         if(uv_sprite!=v.sprite||v.uv_offset.x!=0){uv_sprite=v.sprite;cached_uv=v.uv_matrix;cached_uv.m[8]=float(double(v.uv[0].x)+v.uv_offset.x);cached_uv.m[9]=float(double(v.uv[0].y)+v.uv_offset.y);}
+         graphics.set_matrix(MatrixKind::Texture,cached_uv);
+         struct Vertex{Vec3 position;Vec2 uv;};const Vertex quad[]={{{-128,-128,0},{0,0}},{{128,-128,0},{1,0}},{{-128,128,0},{0,1}},{{128,128,0},{1,1}}};
++        AnmVertex audit_quad[4];for(u32 i=0;i<4;++i)audit_quad[i]={quad[i].position,1,color(v),quad[i].uv};
++        presentation_audit::capture(v,audit_quad,4);
+         graphics.set_layout(VertexLayout::WorldUv);graphics.primitives(Topology::Strip,2,quad,sizeof(Vertex));return 0;
+     }
+     if(mode==10)return 0; // Its registered draw callback submits the ripple.
+     if(mode==9||mode==11||mode==12||mode==13){
+         if(!v.geometry)return -2;flush();material(v);auto& p=graphics.pipeline();p.textureTransform=false;p.color.second=p.alpha.second={ArgumentSource::Diffuse};graphics.set_layout(VertexLayout::ScreenColorUv);
+         const bool fan=mode==11;if(fan)p.depthWrite=false;const u32 count=u32(v.integers[0])*2-2;
++        presentation_audit::capture(v,static_cast<const AnmVertex*>(v.geometry),std::min(count,16u),2);
+         graphics.primitives(fan?Topology::Fan:Topology::Strip,count,v.geometry,sizeof(AnmVertex));return 0;
+     }
+     return 0; // Reserved modes have no draw operation in the original dispatcher.
+ }
+ int AnmRenderer::draw_ripple(AnmVm& vm){
+-    if(!vm.geometry||!vm.resource||!vm.sprite)return -2;flush();material(vm);auto& p=graphics.pipeline();p.depthWrite=false;p.textureTransform=false;p.color.second=p.alpha.second={ArgumentSource::Diffuse};graphics.set_layout(VertexLayout::ScreenColorUv);graphics.primitives(Topology::Fan,31,vm.geometry,sizeof(AnmVertex));return 0;
++    if(!vm.geometry||!vm.resource||!vm.sprite)return -2;flush();material(vm);presentation_audit::capture(vm,static_cast<const AnmVertex*>(vm.geometry),16,3);auto& p=graphics.pipeline();p.depthWrite=false;p.textureTransform=false;p.color.second=p.alpha.second={ArgumentSource::Diffuse};graphics.set_layout(VertexLayout::ScreenColorUv);graphics.primitives(Topology::Fan,31,vm.geometry,sizeof(AnmVertex));return 0;
+ }
+ int AnmRenderer::draw_layer(AnmVm* first){for(auto* vm=first;vm;vm=vm->draw_next){if(vm->flags&0x4000000)continue;if(vm->before_update==anm_ripple_update&&draw_ripple(*vm)==-2)return -2;if(vm->draw_callback)vm->draw_callback(*vm);if(draw(*vm)==-2)return -2;}return 1;}
+ }
+--- a/web/cpp/game/StageDraw.cpp
++++ b/web/cpp/game/StageDraw.cpp
+@@ -2,9 +2,15 @@
+ #include "AnmRenderer.hpp"
+ #include "HighRefresh.hpp"
+ #include "AnmPresentation.hpp"
++#include "PresentationAudit.hpp"
+ #include "ScreenFade.hpp"
+ namespace th11 {
+ namespace {
++struct AuditRebaseScope {
++    bool previous;
++    explicit AuditRebaseScope(bool value):previous(presentation_audit::authored_rebase()){presentation_audit::authored_rebase(value);}
++    ~AuditRebaseScope(){presentation_audit::authored_rebase(previous);}
++};
+ void camera_fog(AnmRenderer& renderer,const SceneCamera& camera){auto& p=renderer.pipeline();p.fogColor=camera.fog.color;p.fogNear=camera.fog.near_distance;p.fogFar=camera.fog.far_distance;}
+ void restore_tint(AnmRenderer& renderer,i32 frame_effect){renderer.flush();renderer.tint_enabled=frame_effect!=0;renderer.tint=frame_effect?0xff404040:0x80808080;}
+ }
+@@ -43,6 +49,7 @@
+     return blend_camera(previous_camera,state.camera,alpha);
+ }
+ bool Stage::draw_background(AnmRenderer& renderer,SceneCamera& camera,ScreenFades& fades){
++    const AuditRebaseScope audit_rebase(camera_discontinuity);
+     using touhou::graphics::Compare;
+     if(state.draw_flags&8)return true;
+     const bool draw_only=high_refresh::render_only;
+@@ -70,6 +77,7 @@
+     restore_tint(renderer,state.frame_effect);auto& p=renderer.pipeline();p.depthWrite=false;p.depthCompare=Compare::Always;return true;
+ }
+ bool Stage::draw_foreground(AnmRenderer& renderer,SceneCamera& camera){
++    const AuditRebaseScope audit_rebase(camera_discontinuity);
+     using touhou::graphics::Compare;
+     if(state.draw_flags&8)return true;
+     const bool draw_only=high_refresh::render_only;
+--- a/web/cpp/game/GameSession.cpp
++++ b/web/cpp/game/GameSession.cpp
+@@ -1,6 +1,7 @@
+ #include "GameSession.hpp"
+ #include "AnmPresentation.hpp"
+ #include "HighRefresh.hpp"
++#include "PresentationAudit.hpp"
+ #include "MusicCatalog.hpp"
+ 
+ namespace th11 {
+@@ -409,6 +410,22 @@
+     const auto& fog=compositor.play_camera.fog;
+     renderer.fog_channels={fog.channels[0],fog.channels[1],fog.channels[2]};renderer.fog_start=fog.near_distance;
+     for(const auto& pass:scene_draw_passes) {
++        u32 audit_owner=0;
++        switch(pass.kind){
++        case SceneDrawKind::StageBackground:audit_owner=1;break;
++        case SceneDrawKind::StageForeground:audit_owner=2;break;
++        case SceneDrawKind::Player:audit_owner=3;break;
++        case SceneDrawKind::Items:audit_owner=4;break;
++        case SceneDrawKind::Lasers:audit_owner=5;break;
++        case SceneDrawKind::Bullets:audit_owner=6;break;
++        case SceneDrawKind::Spell:audit_owner=7;break;
++        case SceneDrawKind::HudInner:case SceneDrawKind::HudOuter:audit_owner=8;break;
++        case SceneDrawKind::AsciiInner:case SceneDrawKind::AsciiOuter:audit_owner=9;break;
++        case SceneDrawKind::ScorePopups:audit_owner=10;break;
++        case SceneDrawKind::Animation:audit_owner=12+pass.layer;break;
++        default:audit_owner=11;break;
++        }
++        presentation_audit::scope(audit_owner);
+         // 3D scene objects live in world coordinates which the STD script may
+         // rebase; a small step limit snaps those authored resets.
+         high_refresh::position_limit=(pass.kind==SceneDrawKind::StageBackground||pass.kind==SceneDrawKind::StageForeground)?32.f:64.f;
+@@ -438,6 +455,7 @@
+         }
+         if(overlay&&pass.kind==SceneDrawKind::AsciiOuter&&!overlay->draw(renderer,0,compositor.full_camera,compositor.play_camera))return fail("frame statistics draw failed");
+     }
++    presentation_audit::scope(0);
+     high_refresh::position_limit=64.f;
+     renderer.continuous=false;
+     renderer.flush();
+--- a/web/cpp/sdl/Application.cpp
++++ b/web/cpp/sdl/Application.cpp
+@@ -42,6 +42,7 @@
+ #include "../../../portable/sdl/FrameCadence.hpp"
+ #include "../../../portable/sdl/PresentationCadence.hpp"
+ #include "../game/HighRefresh.hpp"
++#include "../game/PresentationAudit.hpp"
+ #include "../../../portable/input/TouchController.hpp"
+ #include <eagler/thprac/PracticePointer.hpp>
+ #include <algorithm>
+@@ -309,6 +310,8 @@
+         const auto before=session.state.phase;
+         const GameSessionInput input{held,0,0,pause_key,bool(held&0x100),bool(held&0x2),frame_statistics.fps};
+         if(!session.update(input)){error=session.error;return false;}
++        presentation_audit::simulation_tick();
++        presentation_audit::sample_state(session);
+         const auto after=session.state.phase;
+         if(before!=GameSessionPhase::title&&after==GameSessionPhase::title)filter_practice_music(PracticeBgmEvent::Stop);
+         if(before!=GameSessionPhase::stage&&after==GameSessionPhase::stage&&session.state.frame==0)frame_statistics.reset_run();
+@@ -358,15 +361,20 @@
+     }
+     void reset_presentation_frames(){presentation_origin=0;presentation_frames=0;presentation_fps=0;}
+     bool draw_session(){
++        if(presentation_audit::enabled()){
++            if(high_refresh::render_only)presentation_audit::begin_sample(high_refresh::alpha);
++            else presentation_audit::begin_reference();
++        }
+         // TH10 behavior: the on-screen counter follows the presented frames, so
+         // a 120/144 Hz display reads 120/144 while logic stays at 60.
+         const float shown=high_refresh::render_only&&presentation_fps>0?presentation_fps:frame_statistics.fps;
+         frame_text.clear();const auto label=frame_statistics.label(shown);frame_text.add(label.text.c_str(),label.position,label.style);
+         if(high_refresh::render_only)presentation_frame(double(SDL_GetTicks())*.001);
+-        if(!session.draw(renderer,&frame_text)){error=session.error;return false;}
++        if(!session.draw(renderer,&frame_text)){error=session.error;presentation_audit::end_frame();return false;}
+ #ifdef TH_ENABLE_THPRAC
+         renderer.flush();browser::ThpracUi::render(session,graphics.backend);
+ #endif
++        presentation_audit::end_frame();
+         graphics.present();
+         return true;
+     }
+@@ -667,6 +675,7 @@
+     return state;
+ }
+ #endif
++static bool loop_start_blocked=false;
+ static bool display_frame(double time,bool follow_vsync=false){
+     using namespace th11::sdl;
+ #ifdef __EMSCRIPTEN__
+@@ -713,6 +722,7 @@
+ 
+ EMSCRIPTEN_KEEPALIVE void th11_loop_start(){
+     using namespace th11::sdl;
++    if(loop_start_blocked)return;
+     if(running||!app.initialized)return;app.release_loading();
+     running=true;suspended=false;previous_frame=-1;cadence.reset();
+ #ifdef TH_ENABLE_THPRAC

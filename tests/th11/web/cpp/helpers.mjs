@@ -1,19 +1,22 @@
-import {output,load,multiplayer,root} from '../target.mjs';
+import {output,multiplayer,root} from '../target.mjs';
 import {readFileSync,writeFileSync,mkdirSync} from 'node:fs';
 import {resolve} from 'node:path';
 import {createHash} from 'node:crypto';
-import {WASI} from 'node:wasi';
-const {NativeMachine}=await load('scripts/native/machine.mjs');
+import {instantiateCore, memory} from '../../../runtime/wasi-core.mjs';
+export {memory};
+import {NativeMachine} from '../../../runtime/native-machine.mjs';
 export {root};
 export const target=JSON.parse(readFileSync(resolve(root,'target.json'),'utf8'));
 export const sha=b=>createHash('sha256').update(b).digest('hex');
 const coreFile=process.env.TH11_CORE_TEST_FILE?resolve(process.env.TH11_CORE_TEST_FILE):resolve(output,'game-core-test.wasm');
 let coreSnapshot;
-export async function core(){const wasi=new WASI({version:'preview1',args:[],env:{},preopens:{}}),bytes=coreSnapshot??=readFileSync(coreFile);const {instance}=await WebAssembly.instantiate(bytes,{wasi_snapshot_preview1:wasi.wasiImport});wasi.initialize(instance);return instance.exports;}
-export const memory=(c,p,n)=>new Uint8Array(c.memory.buffer,p,n);
+export async function core(){
+  coreSnapshot??=readFileSync(coreFile);
+  return instantiateCore(coreSnapshot);
+}
 export async function oracle(){
  const bytes=readFileSync(resolve(root,target.executable));if(sha(bytes)!==target.sha256)throw Error('TH11 target hash mismatch');
- const m=await NativeMachine.create(bytes,{wasmBinary:readFileSync(resolve(root,'reference/native/unicorn-bounded.wasm'))});m.resetThreadFPU();
+ const m=await NativeMachine.create(bytes,{web:root,wasmBinary:readFileSync(resolve(root,'reference/native/unicorn-bounded.wasm'))});m.resetThreadFPU();
  if(!multiplayer){
    // Use the retail precision for these routines inside the comparison fixtures.
    for(const [start,ends] of [[0x4090f3,[0x40912a]],[0x435480,[0x4354b1,0x4354d3,0x4354e2]],[0x459748,[0x459760]]]){

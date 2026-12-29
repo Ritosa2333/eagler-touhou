@@ -13,6 +13,7 @@ export const frontendInputs = [
   'launcher/', 'common/', ...publishedDocs,
   'tests/runtime/sdl-program-fixture.mjs',
   'native/assets/touch_layout_catalog.json',
+  'tests/storage/th128/native-score/score-fixture.mjs',
   'ports/th128/site/runtime/',
   'ports/th143/web/',
 ];

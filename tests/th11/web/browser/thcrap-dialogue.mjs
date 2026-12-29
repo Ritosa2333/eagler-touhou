@@ -22,9 +22,9 @@ compile(['-std=c++17','-O2','-c','-I'+root,resolve(import.meta.dirname,'../cpp/t
 compile(['-sDEFAULT_TO_CXX=1',resolve(out,'layout.o'),'-o',resolve(out,'layout.cjs')]);
 const unit=spawnSync(process.execPath,[resolve(out,'layout.cjs')],{encoding:'utf8'});
 assert.equal(unit.status,0,unit.stdout+unit.stderr);console.log(unit.stdout.trim());
-const flags=['-O2','-g0','-std=c++17','-ffp-contract=off','-fno-strict-aliasing','-fno-exceptions','-fno-rtti','-DTH_NATIVE_PLATFORM=1','-DTH_ENABLE_THCRAP=1','-DTH11_DEVELOPMENT_HARNESS=1','--use-port=sdl3','--use-port=sdl3_ttf'];
+const flags=['-O2','-g0','-std=c++17','-ffp-contract=off','-fno-strict-aliasing','-fno-exceptions','-fno-rtti','-DTH_NATIVE_PLATFORM=1','-DTH_ENABLE_THCRAP=1','-I'+root,'-I'+resolve(root,'../../../common/include'),'--use-port=sdl3','--use-port=sdl3_ttf'];
 const application=resolve(out,'application.o');
-compile([...flags,'-c',resolve(root,'cpp/sdl/Application.cpp'),'-o',application]);
+compile([...flags,'-c',resolve(import.meta.dirname,'application-probes.cpp'),'-o',application]);
 const objectsRoot=resolve(root,'artifacts/sdl3/objects');
 const objects=readdirSync(objectsRoot).filter(p=>p.endsWith('.o')&&!p.includes('Application_cpp')).map(p=>resolve(objectsRoot,p));
 compile([...flags,'--no-entry','-sDEFAULT_TO_CXX=1','-sMODULARIZE=1','-sEXPORT_ES6=1','-sENVIRONMENT=web,worker','-sALLOW_MEMORY_GROWTH=1','-sSTACK_SIZE=1048576','-sINITIAL_MEMORY=134217728','-sMAXIMUM_MEMORY=1073741824','-sFILESYSTEM=1','-lidbfs.js','-sEXPORTED_RUNTIME_METHODS=FS,HEAPU8','-sINVOKE_RUN=0','-sEXIT_RUNTIME=0','-sMIN_WEBGL_VERSION=2','-sMAX_WEBGL_VERSION=2',...objects,application,'-o',resolve(out,'probe.mjs')]);

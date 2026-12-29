@@ -130,8 +130,6 @@ struct BulletWorld : eb::World {
     return const_cast<anm_logic::Scene&>(animationScene).find(key(state.id)) != nullptr;
   }
   eb::Collision playerCollision(eb::State& state) override {
-    if (oracleFixtureFlags & 2)
-      return eb::Collision::None;
     const auto result = eb::collideGeometry(state, px / 128.f, py / 128.f, eb::playerHitboxes[character]);
     // Native437810's outer graze branch precedes every state/dialogue gate.
     if (result == eb::Collision::Graze && !state.grazed) {

@@ -137,7 +137,6 @@ public:
     bool capture_presentation(SnapshotData& out) const;
     bool restore_presentation(const SnapshotData& source, std::unordered_map<const AnmVm*, AnmVm*>* remapped = nullptr,
                               std::vector<AnmVm*>* embedded_out = nullptr);
-    void poison_dead_slots_for_test();
     void reset_snapshot_caches();
     void install_main_update_hook();
     const std::string& error() const { return error_; }

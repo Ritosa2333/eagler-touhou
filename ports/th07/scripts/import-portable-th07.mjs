@@ -55,8 +55,7 @@ const imported=[
  'include/thprac/portable/session.hpp','include/thprac/portable/ecl_interpreter.hpp',
  'include/thprac/portable/ecl_patch.hpp','include/thprac/portable/th07/adapter.hpp',
  'include/thprac/portable/th07/patches.hpp','src/session.cpp','src/ecl_patch.cpp','src/th07/patches.cpp',
- 'generated/section_catalog.hpp','generated/timeline_warps.hpp',
- 'tests/ecl_patch_test.cpp','tests/session_test.cpp','tests/th07_patch_test.cpp'];
+ 'generated/section_catalog.hpp','generated/timeline_warps.hpp'];
 const files=Object.fromEntries(imported.map(file=>['portable/'+file,read(legacy,'portable/'+file)]));
 files['portable/adapters/th07/adapter.cpp']='// Source-derived adapter; see portable/IMPORT.json for provenance.\n'+adapter;
 files['portable/generated/th07_full_patch.inc']='// Generated from purple THPrac (MIT), source sha256 '+sha(source)+'.\n'+patch;

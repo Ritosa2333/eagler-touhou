@@ -5,22 +5,10 @@
   "type": "module",
   "scripts": {
     "start": "node artifacts/sdl-release/scripts/serve.mjs --port 8088",
-    "start:legacy": "node scripts/native/http-server.mjs --dist --port 8088",
-    "dev": "node scripts/native/http-server.mjs --port 8089",
-    "build": "node scripts/native/build.mjs",
-    "test": "node ../../../tests/runtime/web-suite.mjs th15-mp sdl gpu-diagnostics",
-    "check": "node scripts/check.mjs",
-    "test:browser": "node scripts/native/browser-test.mjs",
-    "test:pixels": "node scripts/native/d3d-pixel-check.mjs",
-    "cpp:build": "node ../../../tests/runtime/wasi-comparison.mjs th15-mp",
-    "cpp:browser": "node ../../../tests/runtime/wasi-comparison.mjs th15-mp",
+    "cpp:build": "node ../../../tests/th15/cpp/build.mjs",
     "cpp:start": "node artifacts/sdl-release/scripts/serve.mjs --port 8092",
-    "cpp:fonts": "node scripts/cpp/prepare-fonts.mjs",
-    "test:sdl": "node ../../../tests/runtime/web-suite.mjs th15-mp sdl",
-    "cpp:test": "node ../../../tests/runtime/web-suite.mjs th15-mp cpp",
-    "cpp:analyze": "node scripts/cpp/analyze.mjs",
-    "build:sdl": "node ../portable/build.mjs --th08",
-    "dev:sdl": "node scripts/cpp/server.mjs --sdl --port 8094"
+    "cpp:test": "node ../../../tests/th15/cpp/test-suite.mjs",
+    "cpp:analyze": "node scripts/cpp/analyze.mjs"
   },
   "devDependencies": {
     "@alexaltea/unicorn-js": "2.1.4",

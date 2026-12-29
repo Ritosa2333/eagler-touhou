@@ -2,6 +2,9 @@
 // only exercises shell setup. Nothing attempts to play the retail assets.
 import assert from 'node:assert/strict';
 import {createHash} from 'node:crypto';
+import {observeCore} from '../th01/observe-core.mjs';
+import {contentPack} from './content-pack.mjs';
+import {runtimeFileNames} from '../../launcher/lib/runtime-release.mjs';
 import {readFile} from 'node:fs/promises';
 import {extname, resolve} from 'node:path';
 import {HOST_PROTOCOL} from '../../common/contracts/product-catalog.mjs';
@@ -18,20 +21,18 @@ assert(Object.hasOwn(titles, game) && runtime,
 const {root, save, room} = titles[game];
 const {files} = JSON.parse(await readFile(resolve(runtime, 'runtime-files.json')));
 const hash = bytes => createHash('sha256').update(bytes).digest('hex');
+if (game !== 'th02') {
+  assert.equal(runtimeFileNames(game, files).length, Object.keys(files).length);
+  for (const name of ['../bad.js','original.exe','vendor/bad.dat','a\\b.js']) {
+    assert.throws(() => runtimeFileNames(game, {...files, [name]: {}}));
+  }
+}
 
 function fixture() {
   const names = game === 'th02'
     ? ['chinese-story-v1.pack','music-room.en.pack','music-room.zh-Hans.pack','music-room.zh-Hant.pack']
     : ['test.bin'];
-  const bytes = Buffer.alloc(names.length, 47);
-  const entries = names.map((name, offset) => ({
-    path:'native/content/' + name, offset, bytes:1, sha256:hash(bytes.subarray(offset, offset + 1)),
-  }));
-  const manifest = Buffer.from(JSON.stringify({schema:'eagler-touhou/pc98-content/1', game, files:entries}));
-  const header = Buffer.alloc(12);
-  header.write('EPC98PK1');
-  header.writeUInt32LE(manifest.length, 8);
-  return Buffer.concat([header, manifest, bytes]);
+  return contentPack(game, names.map(name => 'native/content/' + name), Buffer.of(47));
 }
 
 // Use the core's own default high scores to distinguish an imported table
@@ -46,6 +47,7 @@ const origin = 'http://127.0.0.1:18102';
 const browser = await launchBrowser();
 try {
   const page = await browser.newPage(), loaded = new Set(), errors = [];
+  if (game === 'th01') await page.addInitScript(observeCore);
   page.on('pageerror', error => errors.push(error.message));
   await page.route('**/*', async route => {
     const url = new URL(route.request().url());

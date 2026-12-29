@@ -1,5 +1,5 @@
 import test from 'node:test';import assert from 'node:assert/strict';
-import {core,oracle,memory,report} from './helpers.mjs';import {graphicsOracle}from './graphics-oracle.mjs';import {textureOracle}from './texture-oracle.mjs';
+import {core,oracle,memory,report} from './helpers.mjs';import {graphicsOracle}from './graphics-oracle.mjs';import {textureOracle}from '../../../render/texture-oracle.mjs';
 test('TH11 text texture triangle resampling matches original D3DX9 pixels',async()=>{
  const c=await core(),m=await oracle(),t=textureOracle(m,graphicsOracle(m)),source=c.allocate(262144),dest=c.allocate(262144);let checks=0;
  try{

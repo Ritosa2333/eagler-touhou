@@ -2,41 +2,16 @@
 
 #include "deflate_golden.hpp"
 #include "game/ReplayFile.hpp"
+#include "samples.hpp"
 
 #include <cstdio>
-#include <string>
 #include <vector>
 
 namespace {
 using th13::u32;
 using th13::u8;
 
-bool read_file(const std::string& relative, std::vector<u8>& out) {
-    static const char* bases[] = {".", "../../../..", "../../../../.."};
-    for (const char* base : bases) {
-        std::FILE* file = std::fopen((std::string(base) + "/" + relative).c_str(), "rb");
-        if (!file) continue;
-        std::fseek(file, 0, SEEK_END);
-        const long size = std::ftell(file);
-        std::fseek(file, 0, SEEK_SET);
-        out.resize(size_t(size < 0 ? 0 : size));
-        const size_t got = out.empty() ? 1 : std::fread(out.data(), 1, out.size(), file);
-        std::fclose(file);
-        if (got == out.size()) return true;
-        return false;
-    }
-    return false;
-}
-
-std::vector<u8> pattern_bytes(size_t size, u32 seed) {
-    std::vector<u8> bytes(size);
-    u32 state = seed;
-    for (auto& byte : bytes) {
-        state = state * 0x343FD + 0x269EC3;
-        byte = u8(state >> 16);
-    }
-    return bytes;
-}
+using th13test::pattern_bytes;
 
 TEST(deflate_matches_original_on_unicorn_golden_vectors) {
     for (std::size_t i = 0; i < deflate_golden::kCaseCount; ++i) {
@@ -86,19 +61,9 @@ TEST(deflate_inflate_roundtrip_synthetic) {
     CHECK(out == data);
 }
 
-struct Sample {
-    const char* path;
-};
-
-const Sample kSamples[] = {
-    {"games/replays/th13_01.rpy"},     {"games/replays/th13_udMy25.rpy"},     {"games/replays/th13_udN01.rpy"},
-    {"games/replays/th13_udPn16.rpy"}, {"games/replays/th13_udSr01.rpy"},     {"games/replays/th13_udWi11.rpy"},
-    {"games/th13/replay/th13_01.rpy"}, {"games/th13/replay/th13_udSr01.rpy"},
-};
-
-bool decode_sample(const Sample& sample, th13::ReplayFile& replay, std::vector<u8>& packed) {
+bool decode_sample(const char* path, th13::ReplayFile& replay, std::vector<u8>& packed) {
     std::vector<u8> bytes;
-    if (!read_file(sample.path, bytes)) return false;
+    if (!th13test::read_replay(path, bytes)) return false;
     if (!replay.decode(bytes.data(), bytes.size())) return false;
     if (bytes.size() < size_t(replay.comp_size) + 0x24) return false;
     packed.assign(bytes.begin() + ptrdiff_t(0x24), bytes.begin() + ptrdiff_t(0x24 + replay.comp_size));
@@ -118,11 +83,11 @@ std::vector<u8> rebuild_plain(const th13::ReplayFile& replay) {
 }
 
 TEST(deflate_reproduces_real_replay_packed_stream) {
-    for (const Sample& sample : kSamples) {
+    for (const char* path : th13test::replay_samples) {
         th13::ReplayFile replay;
         std::vector<u8> packed;
-        if (!decode_sample(sample, replay, packed)) {
-            std::printf("# missing or undecodable sample: %s\n", sample.path);
+        if (!decode_sample(path, replay, packed)) {
+            std::printf("# missing or undecodable sample: %s\n", path);
             CHECK(false);
             continue;
         }
@@ -139,7 +104,7 @@ TEST(deflate_reproduces_real_replay_packed_stream) {
             }
         }
         if (!equal) {
-            std::printf("# %s: packed %zu bytes, deflate %zu bytes, first divergence %zu\n", sample.path, packed.size(),
+            std::printf("# %s: packed %zu bytes, deflate %zu bytes, first divergence %zu\n", path, packed.size(),
                         compressed.size(), diverge);
         }
         CHECK(equal);

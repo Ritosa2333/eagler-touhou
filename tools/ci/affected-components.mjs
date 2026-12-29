@@ -25,11 +25,18 @@ export function affectedComponents(files, workspace, builds) {
   for (const directory of runtimes) if (files.some(file => file === directory || file.startsWith(directory + '/'))) affected.add(directory);
   for (const directory of services) if (files.some(file => file === directory || file.startsWith(directory + '/'))) affected.add(directory);
   if (files.includes('docs/dev/relay-deploy.md')) affected.add(workspace.repositories.relay);
+  const tested = new Set();
+  for (const file of files) {
+    if (!file.startsWith('tests/')) continue;
+    const [, scope, game] = file.split('/', 3);
+    tested.add(Object.hasOwn(builds.games, scope) ? scope : game);
+  }
   // Ordinary and MP fixes require semantic review together, even when the
   // source branches were imported into two directories.
   for (const game of Object.keys(builds.games)) {
     const {directories, workspaceInputs} = candidateInputs(game, {layout: workspace, builds});
-    if (directories.some(directory => affected.has(directory)) || workspaceInputs.some(path => files.includes(path))) {
+    if (tested.has(game) || directories.some(directory => affected.has(directory)) ||
+        workspaceInputs.some(path => files.includes(path))) {
       for (const directory of directories) affected.add(directory);
     }
   }

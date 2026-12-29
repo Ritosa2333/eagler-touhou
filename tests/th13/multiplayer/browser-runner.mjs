@@ -4,13 +4,13 @@ import {basename, dirname, join, resolve} from 'node:path';
 import {pathToFileURL} from 'node:url';
 import {request} from './request.mjs';
 import {openingReplay} from '../replay/fixture.mjs';
-import {createRequire} from 'node:module';
+import {loadChromium} from './validation/chromium.mjs';
 import {verifyRuntimeDelivery} from '../../../tools/browser/verified-runtime.mjs';
 import {installPcmProbe, installSfxStartProbe, samplePcm} from '../../../tools/browser/audio-output-probe.mjs';
-import {startServe, PORT_ROOT, REPO_ROOT} from './serve.mjs';
+import {startServe, TEST_BUILD as BUILD_DIR, REPO_ROOT} from './serve.mjs';
 import {spawn} from 'node:child_process';
 
-const BUILD_DIR = join(PORT_ROOT, 'web/artifacts/sdl3');
+const ARTIFACT = '/artifacts/test/th13-sdl.mjs';
 
 const sha256 = bytes => createHash('sha256').update(bytes).digest('hex');
 
@@ -22,14 +22,14 @@ async function loadBuildIdentity(files) {
   try {
     buildJson = JSON.parse(await readFile(buildJsonPath, 'utf8'));
   } catch (error) {
-    throw new CaseFailure(`missing fresh production build: ${buildJsonPath} (${error.message})`);
+    throw new CaseFailure(`run node tests/th13/multiplayer/build.mjs to create the test build: ${buildJsonPath} (${error.message})`);
   }
   if (typeof buildJson.sha256 !== 'string' || !/^[0-9a-f]{64}$/.test(buildJson.sha256))
     throw new CaseFailure('build.json has no sha256');
   if (!buildJson.sourceFiles || typeof buildJson.sourceFiles !== 'object' ||
       !Object.keys(buildJson.sourceFiles).length)
     throw new CaseFailure('build has no source identity inventory');
-  for (const file of files) {
+  for (const file of [...files, join(import.meta.dirname, 'browser_runtime.cpp')]) {
     if (buildJson.sourceFiles[file] !== sha256(await readFile(file)))
       throw new CaseFailure('多人包未包含本次输入 ' + file);
   }
@@ -49,15 +49,6 @@ const CHROMIUM_ARGS = ['--no-sandbox', '--disable-dev-shm-usage',
   '--enable-unsafe-swiftshader', '--autoplay-policy=no-user-gesture-required',
   '--force-color-profile=srgb'];
 
-async function loadChromium() {
-  const require = createRequire(import.meta.url);
-  try {
-    return require('playwright-core').chromium;
-  } catch {
-    return require(join(process.env.NODE_PATH ?? '/opt/shot/node_modules', 'playwright-core')).chromium;
-  }
-}
-
 async function openClient(ctx, {kind, seed, replay = basename(openingReplay), sht = 'pl00a.sht', stage = 0, query = '', init = null} = {}) {
   const {browser, server, build, counters} = ctx;
   const context = await browser.newContext({viewport: {width: 800, height: 560}});
@@ -70,12 +61,12 @@ async function openClient(ctx, {kind, seed, replay = basename(openingReplay), sh
   page.on('console', message => consoleLines.push(message.type() + ' ' + message.text()));
   page.on('pageerror', error => consoleLines.push('pageerror ' + error.message));
   const verified = await verifyRuntimeDelivery(page, {
-    scriptUrl: `${server.origin}/artifacts/sdl3/th13-sdl.mjs`,
+    scriptUrl: server.origin + ARTIFACT,
     scriptBytes: build.scriptBytes,
     wasmName: 'th13-sdl.wasm',
     wasmBytes: build.wasmBytes,
   });
-  const url = `${server.origin}/th13-debug.html?replay=${encodeURIComponent(replay)}` +
+  const url = `${server.origin}/th13-debug.html?artifact=${ARTIFACT}&replay=${encodeURIComponent(replay)}` +
               `&sht=${encodeURIComponent(sht)}&stage=${stage}` + (query ? `&${query}` : '');
   await page.goto(url, {waitUntil: 'domcontentloaded'});
   await page.waitForFunction('!!window.__th13_debug || !!window.__th13_debug_failed',
@@ -85,6 +76,10 @@ async function openClient(ctx, {kind, seed, replay = basename(openingReplay), sh
     throw new CaseFailure(`debug page failed to boot (${kind}): ${failed}\n` +
                           consoleLines.slice(-20).join('\n'));
   }
+  const missing = await page.evaluate(() =>
+    ['seat_input', 'snapshot_capture', 'replay_begin', 'bench_start']
+      .filter(name => typeof window.mod['_th13_debug_mp_' + name] !== 'function'));
+  if (missing.length) throw new CaseFailure('Missing multiplayer test drivers ' + missing.join(', '));
   const bootSeed = await page.evaluate('window.mod._th13_boot_seed()');
   if (bootSeed !== seed) {
     throw new CaseFailure(`boot seed override did not take effect (${kind}): ` +
@@ -248,8 +243,8 @@ async function main() {
   const cases = args.selected;
   const build = await loadBuildIdentity(args.files);
 
-  const server = await startServe({replays: dirname(openingReplay)});
   const chromium = await loadChromium();
+  const server = await startServe({replays: dirname(openingReplay)});
   const browser = await chromium.launch({
     executablePath: process.env.CHROMIUM_PATH,
     headless: true,

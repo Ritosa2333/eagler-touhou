@@ -2,11 +2,24 @@
 // frame journal, correction loop, sound commit and renderer execute unchanged.
 #include <malloc.h>
 #include <emscripten/heap.h>
-void th15_probe_capture_reset();
 extern "C++" {
 namespace {
 unsigned profile_remote=0,profile_first=0;
 bool profile_dense=false;
+th15::FrameCallback dense_room;
+th15::i32 emit_dense_room(void*){
+ using namespace th15;
+ using namespace th15::sdl;
+ if(network.NextFrame()==240&&app->scene()){
+  BulletShooter shot;shot.count=1536;shot.rows=1;shot.speed=.16f;
+  shot.angle_step=6.283185307179586f/1536;shot.position={0,130,0};shot.pattern=2;
+  if(!app->scene()->battle.bullet_scene->manager.emit(shot,0)){
+   last_error="Dense room fixture injection failed";
+   return i32(FrameAction::Error);
+  }
+ }
+ return i32(FrameAction::Continue);
+}
 th15::multiplayer::SessionSetup profile_setup;
 struct ProfileView {th15::AnmEnvironment& environment;th15::Rng& visual;th15::SessionState& progress;th15::GameBattle* battle;th15::AnmManager& animations;};
 ProfileView profile_world(){auto& a=*th15::sdl::app;return {a.environment,a.visual,a.progress,&a.scene()->battle,a.animations};}
@@ -68,8 +81,9 @@ EMSCRIPTEN_KEEPALIVE int th15_probe_dense_room(unsigned stage){
  if(app->loading_waiting()&&!app->complete_loading())return 0;
  auto& battle=app->scene()->battle;
  for(auto& pilot:battle.pilots)if(pilot)pilot->player->life.invulnerability.set(30000);
- mp_profile_dense_room=true;
- return 1;
+ dense_room.enabled=true;
+ dense_room.run=emit_dense_room;
+ return app->scheduler.add(dense_room,th15::FramePass::Update,-1)>=0;
 }
 EMSCRIPTEN_KEEPALIVE const double* th15_probe_dense_room_cost(){
  using namespace th15::sdl;
@@ -107,7 +121,7 @@ EMSCRIPTEN_KEEPALIVE const double* th15_probe_rollback_work(unsigned depth,unsig
  }
  const auto corrections=mp_corrections,replayed=mp_replayed_frames;
  mp_profile_capture_ms=mp_profile_restore_ms=0;mp_profile_captures=0;
- th15_probe_capture_reset();
+ th15::profiling::capture_parts.fill(0);
  const auto begin=emscripten_get_now();app->audio_device.pump();app->graphics.frame_drawn=false;app->graphics.backend.defer=true;
  const bool ok=mp_tick(profile_input(frame,0,mismatch!=0).buttons);
  const bool presented=app->graphics.backend.commit();app->graphics.backend.defer=false;app->audio_device.pump();

@@ -37,13 +37,6 @@ u8 GetPlayerCount() { return 3; }
 #endif
 
 void AsciiManager::AddString(ZunVec3 *, const char *) {}
-#ifdef TH_ENABLE_NETPLAY
-namespace Netplay::Th07DeterminismProbe
-{
-void BeforeDemoReplayFrame() {}
-void AfterDemoReplayFrame() {}
-}
-#endif
 
 static void Reset(GameConfiguration &cfg)
 {

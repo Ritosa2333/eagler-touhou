@@ -1,3 +1,4 @@
+#include "audio/offline.hpp"
 #include "ecl/ecl_test_fixtures.hpp"
 #include "game/SpellPresentation.hpp"
 #include "game/StageBattle.hpp"
@@ -44,7 +45,7 @@ struct Host : StageBattleServices {
         std::ifstream file("artifacts/reference/raw/front.anm", std::ios::binary);
         std::vector<u8> bytes{std::istreambuf_iterator<char>(file), {}};
         return animations.load(3, bytes.data(), u32(bytes.size())) &&
-               audio.initialize_effects_for_test("artifacts/reference/raw");
+               th13test::load_effects(audio, "artifacts/reference/raw");
     }
     bool life_hud(i32, i32) override { return true; }
     bool bomb_hud(i32, i32) override { return true; }

@@ -14,7 +14,6 @@
 #include <eagler/netplay/SdlCallbackRoom.hpp>
 #else
 #include <eagler/netplay/BrowserPeerTransport.hpp>
-#include <eagler/netplay/WebSocketTransport.hpp>
 #endif
 #include <eagler/netplay/ScheduledInputSender.hpp>
 #include <eagler/netplay/FrameAdvantageWindow.hpp>
@@ -82,13 +81,11 @@ constexpr std::uint32_t GAME_ID_TH06 = 6;
 // 180-logical-frame grace, then requests Result directly. Retry/Continue is a
 // forbidden fallback path rather than part of the synchronized run lifecycle.
 static std::uint32_t GameplayAbi() { return TH06_MULTI_GAMEPLAY_ABI | (MultiplayerGameplay::IsChallengeMode() ? 0x10000u : 0u) | (MultiplayerGameplay::KeepBulletsOnMiss() ? 0x20000u : 0u); }
-constexpr std::uint32_t DEFAULT_TEST_FRAMES = 300;
 
 #ifdef EAGLER_CALLBACK_HOST
 using eagler::netplay::callbackRoom;
 NativeStagePeerTransport g_StageTransport{Netplay::TransportConfig::Profile};
 #else
-WebSocketTransport g_Transport;
 BrowserPeerTransport g_StageTransport{Netplay::TransportConfig::Profile};
 #endif
 RollbackCore g_Core;
@@ -121,7 +118,6 @@ std::uint32_t g_UiCaptureFrame = 0;
 std::uint64_t g_NextUiCaptureNs = 0;
 FrameInput g_LastUiCapture;
 bool g_HaveLastUiCapture = false;
-std::uint32_t g_TestFrames = DEFAULT_TEST_FRAMES;
 ScheduledInputSender g_InputSender;
 std::uint32_t g_ReceivedPackets = 0;
 std::uint32_t g_SessionPacketsSent = 0;
@@ -147,27 +143,8 @@ struct ReplayFrameBinding
 };
 std::array<ReplayFrameBinding, INPUT_HISTORY_SIZE> g_ReplayFrameBindings{};
 std::array<ConfirmedInputWatchdog, MAX_PLAYERS> g_RemoteInputWatchdogs{};
-bool g_IndependentInputSlotsObserved = false;
-std::uint8_t g_InputSlotObservedMask = 0;
-bool g_PhysicalInputObserved = false;
 std::uint32_t g_DirectTouchBeginCaptures = 0;
 std::uint32_t g_DirectTouchDeltaCaptures = 0;
-bool g_PhysicalLoggedFrame0Sample = false;
-bool g_PhysicalLoggedFrame0Wait = false;
-bool g_PhysicalLoggedFrame0Sim = false;
-bool g_PauseObserved = false;
-bool g_PauseResumeObserved = false;
-std::uint8_t g_HighestStageObserved = 0;
-bool g_StageTransitionObserved = false;
-bool g_StageTransitionInputResetObserved = false;
-bool g_PostTransitionInputObserved = false;
-bool g_TestUsePhysicalInput = false;
-bool g_TestUseScriptedStressInput = false;
-bool g_TestUseEliminationCycle = false;
-bool g_TestUseCoopTransferCycle = false;
-bool g_TestUseReplayPlaybackCycle = false;
-std::uint32_t g_NextReplayAuditFrame = 0;
-bool g_ReplayPlaybackAuditInitialized = false;
 bool g_SpectatorMode = false;
 bool g_SpectatorRunRetired = false;
 std::uint32_t g_NextSpectatorPublishFrame = 0;
@@ -183,26 +160,6 @@ bool g_SpectatorPublisherReady = false;
 SpectatorPublicationTail g_SpectatorPublicationTail;
 bool g_SpectatorPublisherEligible = false;
 bool g_SpectatorLaneStopped = false;
-bool g_TestUsePauseCycle = false;
-bool g_TestUseRetryContinueCycle = false;
-bool g_TestUseDenseRollbackProfile = false;
-bool g_TestUseQuitCycle = false;
-bool g_TestUseEndingCycle = false;
-bool g_TestUseStageTransition = false;
-bool g_TestRollbackAudit = false;
-bool g_SingleEliminationObserved = false;
-bool g_CoopRevivableObserved = false;
-bool g_CoopReviveObserved = false;
-bool g_CoopPowerTransferObserved = false;
-bool g_TeamWipeObserved = false;
-bool g_TeamWipeGraceObserved = false;
-bool g_TeamWipeRetryObserved = false;
-std::uint32_t g_TeamWipeStartFrame = INVALID_FRAME;
-std::uint32_t g_TeamWipeRetryFrame = INVALID_FRAME;
-std::uint32_t g_PeakEnemies = 0;
-std::uint32_t g_PeakBullets = 0;
-std::uint32_t g_PeakLasers = 0;
-std::uint32_t g_PeakItems = 0;
 std::array<std::uint32_t, MAX_PLAYERS> g_LastRemoteSenderFrame{};
 std::array<FrameAdvantageWindow, MAX_PLAYERS> g_PeerTimeSync{};
 std::array<std::uint32_t, MAX_PLAYERS> g_PredictionDepth{};
@@ -211,36 +168,12 @@ bool g_ReliableInputRepair = false;
 double g_RecommendedLead = 0.0;
 double g_SimulationIntervalScale = 1.0;
 
-struct RestoreAuditEntry
-{
-    std::uint32_t frame = INVALID_FRAME;
-    Th06CanonicalHash::Sample sample{};
-    std::uint64_t localDebugHash = 0;
-    Th06Rollback::DebugStatePartArray localDebugParts{};
-};
-std::array<RestoreAuditEntry, 64> g_RestoreAudit{};
-
-bool UsePhysicalInput();
-bool UseScriptedStressInput();
-bool UseEliminationCycle();
-bool UseCoopTransferCycle();
-bool UseReplayPlaybackCycle();
-bool UsePauseCycle();
-bool UseRestartCycle();
-bool UseRetryContinueCycle();
-bool UseDenseRollbackProfile();
-bool UseQuitCycle();
-bool UseEndingCycle();
-bool UseStageTransitionTest();
-bool ProbeMode();
 bool ProductionLanMode();
-bool RollbackAuditEnabled();
 void DisableSpectatorPublisher(std::uint32_t frame, const char *reason);
 void ClearTransientModes();
 void PublishConfirmedSpectatorFrames();
 void PresentConfirmedMisses(std::uint32_t confirmedFrame, bool audible = true);
 void Fail(const char *reason);
-std::uint16_t LocalScript(std::uint8_t player, std::uint32_t frame);
 
 std::uint64_t CurrentSessionId()
 {
@@ -255,7 +188,6 @@ std::uint64_t CurrentSessionId()
 
 constexpr std::uint32_t SPECTATOR_REPLAY_SCHEMA = SpectatorReplayStart::Schema;
 
-void ApplyLifecycleFixtureStart();
 
 bool EncodeSpectatorReplayStart(std::vector<std::uint8_t>* bytes) {
     return SpectatorReplayStart::Encode(bytes);
@@ -305,9 +237,6 @@ bool RestoreSpectatorReplayStart(const SpectatorStageEvent& event) {
     if(event.frame==0){
         g_CurFrameInput=g_LastFrameInput=g_IsEigthFrameOfHeldInput=g_NumOfFramesInputsWereHeld=0;
         for(unsigned seat=0;seat<3;++seat)g_CurFrameGameInputs[seat]=g_LastFrameGameInputs[seat]=0;
-#ifdef TH_ENABLE_MULTIPLAYER_GAMEPLAY
-        ApplyLifecycleFixtureStart();
-#endif
     }
     g_SpectatorNativeStageReady=true;g_SimFrame=event.frame;
     ReportSpectatorReplayBoundary(event.frame);
@@ -326,54 +255,6 @@ bool TryPendingSpectatorBootstrap()
     const bool accepted = g_SpectatorPlayback.Receive(g_PendingSpectatorBootstrap);
     g_HavePendingSpectatorBootstrap = false;
     return accepted;
-}
-
-bool UseEliminationCycle()
-{
-    return g_TestUseEliminationCycle;
-}
-
-bool UseCoopTransferCycle()
-{
-    return g_TestUseCoopTransferCycle;
-}
-
-bool UseReplayPlaybackCycle()
-{
-    return g_TestUseReplayPlaybackCycle;
-}
-
-bool RollbackAuditEnabled()
-{
-    return g_TestRollbackAudit;
-}
-
-bool UseScriptedStressInput()
-{
-    return g_TestUseScriptedStressInput;
-}
-
-bool UseRetryContinueCycle()
-{
-    // Historical test option retained as an adversarial no-Continue probe: it
-    // still sends the old Retry-Yes input pattern, but ABI5 must retire to
-    // Result before those inputs can ever reach a Continue menu.
-    return g_TestUseRetryContinueCycle;
-}
-
-bool UseDenseRollbackProfile()
-{
-    return g_TestUseDenseRollbackProfile;
-}
-
-bool UseQuitCycle()
-{
-    return g_TestUseQuitCycle;
-}
-
-bool UseEndingCycle()
-{
-    return g_TestUseEndingCycle;
 }
 
 void RetireGameplaySession()
@@ -437,25 +318,16 @@ void RetireGameplaySession()
 
 bool TransportConnect(const char *url)
 {
-#ifndef EAGLER_CALLBACK_HOST
-    if (!ProductionLanMode()) return g_Transport.Connect(url);
-#endif
     return g_StageTransport.Connect(url, g_LocalPlayer, g_PlayerCount, true);
 }
 
 bool TransportIsOpen()
 {
-#ifndef EAGLER_CALLBACK_HOST
-    if (!ProductionLanMode()) return g_Transport.IsOpen();
-#endif
     return g_StageTransport.IsOpen();
 }
 
 bool TransportFailed()
 {
-#ifndef EAGLER_CALLBACK_HOST
-    if (!ProductionLanMode()) return g_Transport.Failed();
-#endif
     return g_StageTransport.Failed();
 }
 
@@ -467,8 +339,6 @@ bool TransportSend(const std::uint8_t *data, std::size_t size, bool control = fa
         if (peer != g_LocalPlayer && !g_StageTransport.SendTo(peer, data, size)) return false;
     return true;
 #else
-    if (!ProductionLanMode())
-        return g_Transport.Send(data, size);
     return control ? g_StageTransport.SendControl(data, size)
                    : g_StageTransport.Send(data, size);
 #endif
@@ -476,37 +346,17 @@ bool TransportSend(const std::uint8_t *data, std::size_t size, bool control = fa
 
 bool TransportPoll(std::vector<std::uint8_t> *packet)
 {
-#ifndef EAGLER_CALLBACK_HOST
-    if (!ProductionLanMode()) return g_Transport.Poll(packet);
-#endif
     return g_StageTransport.Poll(packet);
 }
 
 std::size_t TransportBufferedAmount()
 {
-#ifndef EAGLER_CALLBACK_HOST
-    if (!ProductionLanMode()) return g_Transport.BufferedAmount();
-#endif
     return g_StageTransport.BufferedAmount();
 }
 
 const std::string &TransportLastError()
 {
-#ifndef EAGLER_CALLBACK_HOST
-    if (!ProductionLanMode()) return g_Transport.LastError();
-#endif
     return g_StageTransport.LastError();
-}
-
-bool ProbeMode()
-{
-#ifdef __EMSCRIPTEN__
-    return EM_ASM_INT({
-        return Module.eaglerOptions?.debugHarness === 'netplay-lan-stage1' ? 1 : 0;
-    }) != 0;
-#else
-    return false;
-#endif
 }
 
 void RecordTimeSyncSample(const InputPacket &packet)
@@ -574,35 +424,12 @@ bool ProductionLanMode()
 
 bool RequestedInternal()
 {
-    return ProbeMode() || ProductionLanMode();
-}
-
-bool UseStageTransitionTest()
-{
-    return g_TestUseStageTransition;
+    return ProductionLanMode();
 }
 
 bool StageDriver::CommitConfirmed(std::uint32_t through)
 {
     PresentConfirmedMisses(through);
-#if defined(TH_DEV_TOOLS) && defined(TH_ENABLE_MULTIPLAYER_GAMEPLAY)
-    if (!UseReplayPlaybackCycle() || g_SimFrame == 0)
-        return true;
-    while (g_NextReplayAuditFrame <= through)
-    {
-        const ReplayFrameBinding &binding =
-            g_ReplayFrameBindings[g_NextReplayAuditFrame % g_ReplayFrameBindings.size()];
-        const FrameDecision authoritative = g_Core.PrepareFrame(g_NextReplayAuditFrame);
-        if (binding.simFrame != g_NextReplayAuditFrame || binding.stage < 0 ||
-            binding.replayFrame < 0 || !authoritative.canAdvance ||
-            authoritative.predictedMask != 0)
-            return false;
-        ReplayExtension::DebugExpectMultiplayerPlaybackFrame(
-            binding.stage, binding.replayFrame,
-            authoritative.inputs.data(), g_PlayerCount);
-        ++g_NextReplayAuditFrame;
-    }
-#endif
     return true;
 }
 
@@ -774,50 +601,8 @@ std::uint8_t ReadPlayerCount()
 #endif
 }
 
-std::uint32_t ReadTestFrames()
+FrameInput CaptureLocalInput(std::uint32_t)
 {
-#ifdef __EMSCRIPTEN__
-    const int value = EM_ASM_INT({
-        const value = Number(Module.eaglerOptions?.netplayTestFrames ?? 300);
-        const maxFrames = Module.eaglerOptions?.netplayStageTransition ? 24000 : 12000;
-        return Number.isInteger(value) && value >= 60 && value <= maxFrames ? value : 300;
-    });
-    return static_cast<std::uint32_t>(value);
-#else
-    return DEFAULT_TEST_FRAMES;
-#endif
-}
-
-FrameInput CaptureLocalInput(std::uint32_t frame)
-{
-    if (!UsePhysicalInput())
-    {
-        FrameInput input(LocalScript(g_LocalPlayer, frame));
-        if (UseReplayPlaybackCycle())
-        {
-            // Exercise every field carried by multiplayer Replay input while
-            // keeping this hidden Stage 1 profile deliberately playable.
-            const std::uint32_t phase = (frame / 20u + g_LocalPlayer) % 3u;
-            if (phase == 1u)
-            {
-                input.analogMode = AnalogMode::Joystick;
-                input.x = g_LocalPlayer == 0 ? 0.25f : -0.25f;
-                input.y = (frame & 1u) != 0 ? 0.125f : -0.125f;
-                input.touchUsed = true;
-            }
-            else if (phase == 2u)
-            {
-                input.analogMode = AnalogMode::DirectTouch;
-                input.x = g_LocalPlayer == 0 ? 0.5f : -0.5f;
-                input.y = (frame & 1u) != 0 ? 0.25f : -0.25f;
-                input.unlimited = ((frame / 20u) & 1u) != 0;
-                input.touchUsed = true;
-            }
-            input.touchBomb = frame == 173u + g_LocalPlayer;
-        }
-        return input;
-    }
-
     // Sample the local browser/controller exactly once when this logical
     // frame is first scheduled. The simulation pass below replays a
     // deterministic aggregate raw word, so Supervisor never consumes the
@@ -838,18 +623,13 @@ FrameInput CaptureLocalInput(std::uint32_t frame)
     else if (input.analogMode == AnalogMode::DirectTouchDelta)
         ++g_DirectTouchDeltaCaptures;
 #ifdef __EMSCRIPTEN__
-    if (ProbeMode() || UsePhysicalInput())
-    {
         EM_ASM({
             globalThis.__eaglerNetplayDirectTouchBeginCaptures = $0;
             globalThis.__eaglerNetplayDirectTouchDeltaCaptures = $1;
         }, g_DirectTouchBeginCaptures, g_DirectTouchDeltaCaptures);
-    }
 #endif
     input.touchUsed = Touch::WasUsedThisRun();
     input.touchBomb = Touch::UsedTouchToBomb();
-    if (input.buttons != 0 || input.analogMode != AnalogMode::None)
-        g_PhysicalInputObserved = true;
     return input;
 }
 
@@ -859,28 +639,6 @@ std::uint16_t CombinedButtons(const FrameDecision &decision)
     for (std::uint8_t player = 0; player < g_PlayerCount; ++player)
         bits = static_cast<std::uint16_t>(bits | decision.inputs[player].buttons);
     return bits;
-}
-
-bool UsePhysicalInput()
-{
-    return g_TestUsePhysicalInput;
-}
-
-bool UsePauseCycle()
-{
-    return g_TestUsePauseCycle;
-}
-
-bool UseRestartCycle()
-{
-#ifdef __EMSCRIPTEN__
-    // Keep the restart-cycle intent across RetireGameplaySession().  The old
-    // generation's transient test flags are deliberately cleared there, while
-    // Module.eaglerOptions describes the whole browser acceptance run.
-    return EM_ASM_INT({ return Module.eaglerOptions?.netplayRestartCycle ? 1 : 0; }) != 0;
-#else
-    return false;
-#endif
 }
 
 bool EligibleForInitialNetplayStart()
@@ -944,29 +702,13 @@ void NormalizeMultiplayerEndingSkipHistory()
 
 bool RemoteInputsTimedOut()
 {
-    // The hidden Replay save/playback gate has a finite authoritative input
-    // window. Once every peer has confirmed the final recorded frame, no
-    // later input is supposed to advance: the driver intentionally sends only
-    // the final tail keepalive while it saves and switches to Replay playback.
-    // Do not let the production liveness watchdog race that test-only
-    // finalization state and misreport the expected stationary confirmation
-    // frontier as a dead peer.
-    if (UseReplayPlaybackCycle() && g_SimFrame >= g_TestFrames &&
-        g_Core.ConfirmedThroughAllRemotes() >= g_TestFrames - 1)
-        return false;
-
     // Native sbrik can contract a 3P UDP session around an absent guest by
     // announcing host-authored lifecycle controls and relaying synthesized
     // inputs. The browser relay has no equivalent authority protocol. Do not
     // guess that simulation behavior locally: end the room visibly if any
     // required WebSocket lane stops advancing instead of leaving every canvas
     // in an unbounded silent stall.
-    // Long Ending/Result/Replay browser smoke runs multiple headless Chromium
-    // instances on one host and can occasionally have an entire renderer
-    // descheduled for longer than the production watchdog. Keep the real
-    // room behavior strict, but let this hidden lifecycle harness tolerate a
-    // local test-runner stall instead of misreporting it as a network bug.
-    const std::uint64_t timeoutMs = UseEndingCycle() ? 60000u : 15000u;
+    const std::uint64_t timeoutMs = 15000u;
     const std::uint64_t now = SDL_GetTicks();
     for (std::uint8_t player = 0; player < g_PlayerCount; ++player)
     {
@@ -1073,345 +815,6 @@ bool StartProductionTransportEarly()
     return true;
 }
 
-std::uint16_t LocalScript(std::uint8_t player, std::uint32_t frame)
-{
-    if (UseEndingCycle())
-    {
-        // Drive the actual final stage. P1's synchronized Skip accelerates
-        // skippable Stage 6 dialogue only; it never bypasses Gui/Supervisor.
-        std::uint16_t bits = TH_BUTTON_SHOOT;
-        if (player == 0)
-        {
-            bits |= TH_BUTTON_SKIP;
-            bits |= ((frame / 45u) & 1u) ? TH_BUTTON_RIGHT : TH_BUTTON_LEFT;
-        }
-        else if (player == 1)
-            bits |= ((frame / 55u) & 1u) ? TH_BUTTON_DOWN : TH_BUTTON_UP;
-        else
-        {
-            bits |= ((frame / 65u) & 1u) ? TH_BUTTON_LEFT : TH_BUTTON_RIGHT;
-            bits |= TH_BUTTON_FOCUS;
-        }
-        return bits;
-    }
-    if (UseQuitCycle() && frame >= 600u && frame <= 660u)
-    {
-        // Exercise TH06's real shared pause -> Q -> Quit Yes path. Q selects
-        // the affirmative quit state directly once the pause menu owns input;
-        // vanilla then spends twenty logical frames closing before MainMenu.
-        if (player != 0)
-            return 0;
-        if (frame == 600u)
-            return TH_BUTTON_MENU;
-        if (frame == 610u)
-            return TH_BUTTON_Q;
-        return 0;
-    }
-    if (UseCoopTransferCycle())
-    {
-        if (player != 0)
-            return 0;
-        // P1 holds Focus for exactly 90 committed logical frames while the
-        // nearby P2 is REVIVABLE, then later supplies eight clean Shoot edges
-        // inside the 24-frame Power-transfer window.
-        if (frame >= 301u && frame <= 390u)
-            return TH_BUTTON_FOCUS;
-        if (frame >= 501u && frame <= 515u && (frame & 1u) != 0)
-            return TH_BUTTON_SHOOT;
-        return 0;
-    }
-    if (UseRetryContinueCycle() && frame >= 780u && frame <= 860u)
-    {
-        // Adversarially send the old Retry-Yes interaction around the exact
-        // team-wipe handoff. Multiplayer must still go directly to Result.
-        if (player != 0)
-            return 0;
-        if (frame == 813u)
-            return TH_BUTTON_UP;
-        if (frame == 819u)
-            return TH_BUTTON_SHOOT;
-        return 0;
-    }
-    if (UsePauseCycle() && frame >= 600 && frame <= 700)
-    {
-        // Exercise the exact shared pause path without gameplay buttons
-        // accidentally navigating the menu.  P1 opens at 600 and closes at
-        // 680; every peer receives the same synchronized edge through normal
-        // rollback/network input.
-        return player == 0 && (frame == 600 || frame == 680)
-                   ? TH_BUTTON_MENU
-                   : 0;
-    }
-    if (UseRestartCycle() && g_SessionGeneration == 0 && frame >= 600 && frame <= 660)
-    {
-        // Match TH07's exact shared Pause -> R lifecycle. P1 opens Pause, then
-        // requests quick Restart only after the menu is live. Generation 1 is
-        // intentionally excluded so the acceptance probe performs one restart.
-        if (player != 0)
-            return 0;
-        if (frame == 600)
-            return TH_BUTTON_MENU;
-        if (frame == 620)
-            return TH_BUTTON_R;
-        return 0;
-    }
-
-    if (UseScriptedStressInput())
-    {
-        // Logical-frame equivalent of the browser KeyboardEvent stress case:
-        // direction changes happen every ~5-6 fixed ticks, but the sequence is
-        // fully deterministic and therefore independent of wall-clock timer
-        // scheduling or browser catch-up cadence.
-        std::uint16_t bits = TH_BUTTON_SHOOT;
-        if (player == 0)
-            bits |= ((frame / 5u) & 1u) ? TH_BUTTON_RIGHT : TH_BUTTON_LEFT;
-        else if (player == 1)
-            bits |= ((frame / 6u) & 1u) ? TH_BUTTON_LEFT : TH_BUTTON_RIGHT;
-        else
-            bits |= ((frame / 7u) & 1u) ? TH_BUTTON_DOWN : TH_BUTTON_UP;
-        return bits;
-    }
-
-    // Give every logical player a distinct deterministic pattern so a lane
-    // alias or dropped P3 input is observable in both movement and the hash.
-    if (player == 0)
-    {
-        std::uint16_t bits = TH_BUTTON_SHOOT;
-        if (UseStageTransitionTest())
-            bits |= TH_BUTTON_SKIP;
-        const std::uint32_t phase = (frame / 40) & 3u;
-        bits |= phase == 0 ? TH_BUTTON_LEFT :
-                phase == 1 ? TH_BUTTON_RIGHT :
-                phase == 2 ? TH_BUTTON_LEFT : TH_BUTTON_RIGHT;
-        return bits;
-    }
-    if (player == 2)
-    {
-        std::uint16_t bits = TH_BUTTON_SHOOT;
-        const std::uint32_t phase = (frame / 30) & 3u;
-        bits |= phase == 0 ? TH_BUTTON_RIGHT :
-                phase == 1 ? TH_BUTTON_UP :
-                phase == 2 ? TH_BUTTON_LEFT : TH_BUTTON_DOWN;
-        if ((frame / 45) & 1u)
-            bits |= TH_BUTTON_FOCUS;
-        return bits;
-    }
-    std::uint16_t bits = 0;
-    if (UseStageTransitionTest())
-        bits |= TH_BUTTON_SHOOT;
-    const std::uint32_t phase = (frame / 35) & 3u;
-    bits |= phase == 0 ? TH_BUTTON_UP :
-            phase == 1 ? TH_BUTTON_DOWN :
-            phase == 2 ? TH_BUTTON_UP : TH_BUTTON_DOWN;
-    if ((frame / 50) & 1u)
-        bits |= TH_BUTTON_FOCUS;
-    return bits;
-}
-
-#ifdef TH_ENABLE_MULTIPLAYER_GAMEPLAY
-void ForceTerminalDeathForEliminationTest(std::uint8_t playerId)
-{
-    if (playerId >= g_PlayerCount || !g_PlayerActive[playerId])
-        return;
-    Player &player = g_Players[playerId];
-    if (IsPlayerTerminal(playerId))
-        return;
-    SetPlayerLives(playerId, 0);
-    player.playerState = PLAYER_STATE_DEAD;
-    player.respawnTimer = 0;
-    player.invulnerabilityTimer.SetCurrent(30);
-    player.bombInfo.isInUse = 0;
-}
-
-void ApplyEliminationCycleEvent(std::uint32_t frame)
-{
-    if (!UseEliminationCycle() && !UseRetryContinueCycle())
-        return;
-    if (frame == 300u)
-    {
-        // Remove one guest first. The room must continue with the remaining
-        // participant(s) and must not enter Retry.
-        ForceTerminalDeathForEliminationTest(1);
-    }
-    else if (frame == 600u)
-    {
-        // Remove every remaining participant in one deterministic logical
-        // frame. Player::OnUpdate still performs the real terminal death ->
-        // REVIVABLE/terminal transition; this hook only prepares its final
-        // vanilla death tick.
-        ForceTerminalDeathForEliminationTest(0);
-        if (g_PlayerCount >= 3)
-            ForceTerminalDeathForEliminationTest(2);
-    }
-}
-
-void ApplyCoopTransferCycleEvent(std::uint32_t frame)
-{
-    if (!UseCoopTransferCycle() || g_PlayerCount < 2)
-        return;
-
-    Player &giver = g_Players[0];
-    Player &receiver = g_Players[1];
-    if (frame == 300u)
-    {
-        SetPlayerLives(0, 2);
-        ForceTerminalDeathForEliminationTest(1);
-        giver.positionCenter = ZunVec3(192.0f, 360.0f, 0.2f);
-        receiver.positionCenter = giver.positionCenter;
-        giver.prevPositionCenter = giver.positionCenter;
-        receiver.prevPositionCenter = receiver.positionCenter;
-    }
-    else if (frame >= 301u && frame <= 390u)
-    {
-        // REVIVABLE players keep their synchronized drift. Follow that drift
-        // in this test so all 90 Focus frames exercise the real in-range hold
-        // instead of letting the fixed giver fall outside the 20px radius.
-        giver.positionCenter = receiver.positionCenter;
-        giver.prevPositionCenter = giver.positionCenter;
-    }
-    else if (frame == 500u)
-    {
-        giver.positionCenter = ZunVec3(192.0f, 320.0f, 0.2f);
-        receiver.positionCenter = giver.positionCenter;
-        giver.prevPositionCenter = giver.positionCenter;
-        receiver.prevPositionCenter = receiver.positionCenter;
-        SetPlayerPower(0, 100);
-        SetPlayerPower(1, 0);
-    }
-}
-
-bool ObserveCoopTransferCycle(std::uint32_t frame)
-{
-    if (!UseCoopTransferCycle())
-        return true;
-
-    if (frame >= 300u && g_Players[1].playerState == PLAYER_STATE_REVIVABLE)
-        g_CoopRevivableObserved = true;
-    if (frame >= 390u && g_CoopRevivableObserved &&
-        g_Players[1].playerState == PLAYER_STATE_INVULNERABLE &&
-        GetPlayerLives(0) == 2 && GetPlayerLives(1) == 0)
-        g_CoopReviveObserved = true;
-
-    if (frame >= 515u && GetPlayerPower(0) == 80 && GetPlayerPower(1) == 0)
-    {
-        i32 transferredItems = 0;
-        const i32 transferState = GetItemTransferStateForPlayer(1);
-        for (const Item &item : g_ItemManager.items)
-        {
-            if (item.isInUse && item.state == transferState &&
-                (item.itemType == ITEM_POWER_BIG || item.itemType == ITEM_POWER_SMALL))
-                ++transferredItems;
-        }
-        if (transferredItems >= 6)
-            g_CoopPowerTransferObserved = true;
-    }
-
-#ifdef __EMSCRIPTEN__
-    if (ProductionLanMode())
-    {
-        EM_ASM({
-            globalThis.__eaglerNetplayCoopRevivableObserved = !!$0;
-            globalThis.__eaglerNetplayCoopReviveObserved = !!$1;
-            globalThis.__eaglerNetplayCoopPowerTransferObserved = !!$2;
-        }, g_CoopRevivableObserved ? 1 : 0,
-           g_CoopReviveObserved ? 1 : 0,
-           g_CoopPowerTransferObserved ? 1 : 0);
-    }
-#endif
-    return true;
-}
-
-bool ObserveEliminationCycle(std::uint32_t frame)
-{
-    if (!UseEliminationCycle() && !UseRetryContinueCycle())
-        return true;
-
-    if (frame >= 300u && frame < 600u && IsPlayerTerminal(1))
-    {
-        bool survivorActive = !IsPlayerTerminal(0);
-        if (g_PlayerCount >= 3)
-            survivorActive = survivorActive && !IsPlayerTerminal(2);
-        if (survivorActive && !g_GameManager.isInRetryMenu)
-            g_SingleEliminationObserved = true;
-        if (g_GameManager.isInRetryMenu)
-        {
-            Fail("single elimination opened Retry");
-            return false;
-        }
-    }
-
-    bool allEliminated = true;
-    for (std::uint8_t playerId = 0; playerId < g_PlayerCount; ++playerId)
-        allEliminated = allEliminated && IsPlayerTerminal(playerId);
-    if (allEliminated)
-        g_TeamWipeObserved = true;
-
-    if (g_teamWipeRetryFrames > 0)
-    {
-        if (g_TeamWipeStartFrame == INVALID_FRAME)
-            g_TeamWipeStartFrame = frame;
-        if (!g_GameManager.isInRetryMenu && g_teamWipeRetryFrames <= 90)
-            g_TeamWipeGraceObserved = true;
-    }
-
-    if (g_GameManager.isInRetryMenu)
-    {
-        Fail("multiplayer exposed Retry/Continue");
-        return false;
-    }
-
-    if (g_Supervisor.curState == SUPERVISOR_STATE_RESULTSCREEN_FROMGAME &&
-        !g_TeamWipeRetryObserved)
-    {
-        if (!allEliminated || g_TeamWipeStartFrame == INVALID_FRAME)
-        {
-            Fail("Result requested before synchronized team wipe grace");
-            return false;
-        }
-        g_TeamWipeRetryFrame = frame;
-        if (g_TeamWipeRetryFrame - g_TeamWipeStartFrame != 180u)
-        {
-            Fail("team wipe grace was not 180 logical frames");
-            return false;
-        }
-        // Historical telemetry names retain "Retry" so older harness readers
-        // keep working. In ABI5 this means the post-grace direct Result handoff.
-        g_TeamWipeRetryObserved = true;
-    }
-
-#ifdef __EMSCRIPTEN__
-    if (ProductionLanMode())
-    {
-        EM_ASM({
-            globalThis.__eaglerNetplaySingleEliminationObserved = !!$0;
-            globalThis.__eaglerNetplayTeamWipeObserved = !!$1;
-            globalThis.__eaglerNetplayTeamWipeGraceObserved = !!$2;
-            globalThis.__eaglerNetplayTeamWipeRetryObserved = !!$3;
-            globalThis.__eaglerNetplayTeamWipeStartFrame = $4;
-            globalThis.__eaglerNetplayTeamWipeRetryFrame = $5;
-            globalThis.__eaglerNetplayRetryContinueObserved = false;
-            globalThis.__eaglerNetplayRetryResourcesResetObserved = false;
-            globalThis.__eaglerNetplayRetryContinueFrame = -1;
-            globalThis.__eaglerNetplaySecondTeamWipeGraceObserved = false;
-            globalThis.__eaglerNetplaySecondTeamWipeRetryFrame = -1;
-            globalThis.__eaglerNetplaySecondRetryContinueObserved = false;
-            globalThis.__eaglerNetplaySecondRetryContinueFrame = -1;
-            globalThis.__eaglerNetplayRetryResetCount = 0;
-            globalThis.__eaglerNetplayRetryResetVerifiedCount = 0;
-        }, g_SingleEliminationObserved ? 1 : 0,
-           g_TeamWipeObserved ? 1 : 0,
-           g_TeamWipeGraceObserved ? 1 : 0,
-           g_TeamWipeRetryObserved ? 1 : 0,
-           g_TeamWipeStartFrame == INVALID_FRAME ? -1 :
-               static_cast<int>(g_TeamWipeStartFrame),
-           g_TeamWipeRetryFrame == INVALID_FRAME ? -1 :
-               static_cast<int>(g_TeamWipeRetryFrame));
-    }
-#endif
-    return true;
-}
-#endif
-
 void ReportSpectatorReplayBoundary(std::uint32_t frame,std::uint8_t predictedMask){
 #ifdef __EMSCRIPTEN__
     char hash[17];std::snprintf(hash,sizeof(hash),"%016llx",static_cast<unsigned long long>(Th06CanonicalHash::Capture().composite));
@@ -1434,14 +837,6 @@ void ReportSpectatorReplayBoundary(std::uint32_t frame,std::uint8_t predictedMas
 void HashToHex(std::uint64_t value, char out[17])
 {
     std::snprintf(out, 17, "%016llx", static_cast<unsigned long long>(value));
-}
-
-void PrintHash(const char *label, std::uint64_t sample)
-{
-    char total[17];
-    HashToHex(sample, total);
-    std::printf("netplay lan stage: %s player=%u localDebugHash=%s\n",
-                label, static_cast<unsigned>(g_LocalPlayer), total);
 }
 
 void ClearTransientModes()
@@ -1478,121 +873,19 @@ void Fail(const char *reason)
         TransportLastError().c_str());
 }
 
-void ApplyLifecycleFixtureStart()
-{
-#if defined(__EMSCRIPTEN__) && defined(TH_DEV_TOOLS)
-    if(g_SpectatorMode&&EM_ASM_INT({return Module.eaglerOptions?.netplayReplayFixtureStart?1:0;})){
-        for(std::uint8_t player=0;player<g_PlayerCount;++player){
-            SetPlayerLives(player,8);g_Players[player].playerState=PLAYER_STATE_INVULNERABLE;
-            g_Players[player].invulnerabilityTimer.SetCurrent(0x3fffffff);
-        }
-    }
-#endif
-#ifdef TH_ENABLE_MULTIPLAYER_GAMEPLAY
-    if (UseStageTransitionTest() || UseEndingCycle() ||
-        UseEliminationCycle() || UseRetryContinueCycle() || UseCoopTransferCycle())
-    {
-        // Lifecycle harnesses isolate the state transition under test from
-        // incidental bullet hits. The elimination cycle explicitly replaces
-        // this state at its deterministic terminal-death frames below.
-        for (std::uint8_t player = 0; player < g_PlayerCount; ++player)
-        {
-            SetPlayerLives(player, 8);
-            g_Players[player].playerState = PLAYER_STATE_INVULNERABLE;
-            g_Players[player].invulnerabilityTimer.SetCurrent(0x3fffffff);
-        }
-    }
-#endif
-}
-
 bool Initialize()
 {
     g_PlayerCount = ReadPlayerCount();
     g_SpectatorMode = SpectatorModeRequested();
     g_LocalPlayer = g_SpectatorMode ? 0 : ReadPlayer();
-    g_TestFrames = ProbeMode() ? ReadTestFrames() : 0xffffffffu;
 #ifdef __EMSCRIPTEN__
     g_ReliableInputRepair = !g_SpectatorMode &&
         EM_ASM_INT({ return Module.eaglerOptions?.netplayReliableInputRepair ? 1 : 0; }) != 0;
-    g_InputSender.ResetRepairs();
-    const int testFlags = EM_ASM_INT({
-        const o = Module.eaglerOptions || {};
-        return (o.netplayScriptedInput ? 1 : 0) |
-               (o.netplayScriptedStressInput ? 2 : 0) |
-               (o.netplayEliminationCycle ? 4 : 0) |
-               (o.netplayPauseCycle ? 8 : 0) |
-               (o.netplayRetryContinueCycle ? 16 : 0) |
-               (o.netplayStageTransition ? 32 : 0) |
-               (o.netplayRollbackAudit ? 64 : 0) |
-               (o.netplayPhysicalInput ? 128 : 0) |
-               (o.netplayQuitCycle ? 256 : 0) |
-               (o.netplayEndingCycle ? 512 : 0) |
-               (o.netplayRestartCycle ? 1024 : 0) |
-               (o.netplayDenseRollbackProfile ? 2048 : 0) |
-               (o.netplayCoopTransferCycle ? 4096 : 0) |
-               (o.netplayReplayPlaybackCycle ? 8192 : 0);
-    });
-    g_TestUseScriptedStressInput = (testFlags & 2) != 0;
-    g_TestUseEliminationCycle = (testFlags & 4) != 0;
-    g_TestUseCoopTransferCycle = (testFlags & 4096) != 0;
-    g_TestUseReplayPlaybackCycle = (testFlags & 8192) != 0;
-    if (g_TestUseReplayPlaybackCycle)
-        g_TestFrames = ReadTestFrames();
-    g_NextReplayAuditFrame = 0;
-#ifdef TH_DEV_TOOLS
-    if (g_TestUseReplayPlaybackCycle && !g_ReplayPlaybackAuditInitialized)
-    {
-        ReplayExtension::DebugResetMultiplayerPlaybackAudit();
-        g_ReplayPlaybackAuditInitialized = true;
-    }
-#endif
-    g_TestUsePauseCycle = (testFlags & 8) != 0;
-    g_TestUseRetryContinueCycle = (testFlags & 16) != 0;
-    g_TestUseDenseRollbackProfile = (testFlags & 2048) != 0;
-    g_TestUseQuitCycle = (testFlags & 256) != 0;
-    g_TestUseEndingCycle = (testFlags & 512) != 0;
-    g_TestUseStageTransition = (testFlags & 32) != 0;
-    g_TestRollbackAudit = (testFlags & 64) != 0;
-    // Production rooms use physical input by default. Deterministic harness
-    // modes that define logical-frame menu/gameplay edges must all route
-    // through LocalScript; do not special-case individual lifecycle tests.
-    constexpr int scriptedTestMask = 1 | 2 | 8 | 16 | 32 | 256 | 512 | 1024 | 4096 | 8192;
-    g_TestUsePhysicalInput = (testFlags & scriptedTestMask) == 0 &&
-                             (ProductionLanMode() || (testFlags & 128) != 0);
 #else
     g_ReliableInputRepair = false;
-    g_InputSender.ResetRepairs();
-    g_TestUsePhysicalInput = ProductionLanMode();
-    g_TestUseScriptedStressInput = false;
-    g_TestUseEliminationCycle = false;
-    g_TestUseCoopTransferCycle = false;
-    g_TestUseReplayPlaybackCycle = false;
-    g_TestUsePauseCycle = false;
-    g_TestUseRetryContinueCycle = false;
-    g_TestUseDenseRollbackProfile = false;
-    g_TestUseQuitCycle = false;
-    g_TestUseEndingCycle = false;
-    g_TestUseStageTransition = false;
-    g_TestRollbackAudit = false;
 #endif
+    g_InputSender.ResetRepairs();
 
-    const bool captureRollback = !g_SpectatorMode;
-    if (captureRollback && RollbackAuditEnabled())
-    {
-        std::printf(
-            "netplay rollback audit: START local=%u "
-            "p0=%.1f/%.1f prev=%.1f/%.1f state=%d inv=%d "
-            "p1=%.1f/%.1f prev=%.1f/%.1f state=%d inv=%d\n",
-            static_cast<unsigned>(g_LocalPlayer),
-            g_Players[0].positionCenter.x, g_Players[0].positionCenter.y,
-            g_Players[0].prevPositionCenter.x, g_Players[0].prevPositionCenter.y,
-            static_cast<int>(g_Players[0].playerState),
-            g_Players[0].invulnerabilityTimer.AsFrames(),
-            g_Players[1].positionCenter.x, g_Players[1].positionCenter.y,
-            g_Players[1].prevPositionCenter.x, g_Players[1].prevPositionCenter.y,
-            static_cast<int>(g_Players[1].playerState),
-            g_Players[1].invulnerabilityTimer.AsFrames());
-    }
     char url[512] = {};
     if (g_LocalPlayer >= g_PlayerCount || !ReadUrl(url, sizeof(url)))
         return false;
@@ -1647,9 +940,6 @@ bool Initialize()
     stateConfig.liveBulletSnapshots = EM_ASM_INT({
         return Module.eaglerOptions?.netplayLiveBulletSnapshots ? 1 : 0;
     }) != 0;
-    stateConfig.auditLiveBulletBytes = RollbackAuditEnabled() && stateConfig.liveBulletSnapshots && EM_ASM_INT({
-        return Module.eaglerOptions?.netplayLiveBulletAudit ? 1 : 0;
-    }) != 0;
     g_DemandSnapshots = EM_ASM_INT({
         const policy = Module.eaglerOptions?.netplaySnapshotPolicy;
         return policy == null || policy === 'demand' || policy === 'frontier' ? 1 : 0;
@@ -1670,9 +960,6 @@ bool Initialize()
     g_SnapshotTicks = 0;
     g_ConfirmedOnlyTicks = 0;
 
-#ifdef TH_ENABLE_MULTIPLAYER_GAMEPLAY
-    ApplyLifecycleFixtureStart();
-#endif
 
     SessionConfig sessionConfig;
     sessionConfig.sessionId = CurrentSessionId();
@@ -1702,25 +989,10 @@ bool Initialize()
     g_RollbackByPlayer.fill(0);
     g_DirectTouchBeginCaptures = 0;
     g_DirectTouchDeltaCaptures = 0;
-    for (RestoreAuditEntry &entry : g_RestoreAudit)
-        entry = RestoreAuditEntry{};
     g_RecommendedLead = 0.0;
     g_SimulationIntervalScale = 1.0;
-    g_SingleEliminationObserved = false;
-    g_CoopRevivableObserved = false;
-    g_CoopReviveObserved = false;
-    g_CoopPowerTransferObserved = false;
-    g_TeamWipeObserved = false;
-    g_TeamWipeGraceObserved = false;
-    g_TeamWipeRetryObserved = false;
     g_MaxSnapshotBytes = 0;
     g_MaxSnapshotBlocks = 0;
-    g_PeakEnemies = 0;
-    g_PeakBullets = 0;
-    g_PeakLasers = 0;
-    g_PeakItems = 0;
-    g_TeamWipeStartFrame = INVALID_FRAME;
-    g_TeamWipeRetryFrame = INVALID_FRAME;
     g_NextSpectatorPublishFrame = 0;
     g_NextSpectatorReceiveFrame = 0;
     g_SpectatorPlayback.Clear();
@@ -1836,7 +1108,7 @@ bool DrainPackets()
                 return false;
             // Browser production uses a separate reliable/ordered RTC control
             // channel. The periodic session packets remain useful for the
-            // legacy WebSocket/probe path and reconnect-safe startup logic.
+            // fallback transport and reconnect-safe startup logic.
             continue;
         }
 
@@ -1905,7 +1177,6 @@ bool SendSessionControl(bool forceReady = false)
 
 bool SendScheduledLocalFrame(std::uint32_t frame);
 
-// BEGIN CONFIRMED UI INPUT PUMP
 bool PumpConfirmedUiInput()
 {
     constexpr std::uint64_t interval = 1000000000ull / 60ull;
@@ -1928,13 +1199,13 @@ bool PumpConfirmedUiInput()
         ? g_SimFrame + maxLead : g_SimFrame;
     const unsigned due = now >= g_NextUiCaptureNs ? BoundedCaptureBatch(
         (now - g_NextUiCaptureNs) / interval + 1u, g_UiCaptureFrame, last,
-        ProbeMode() ? g_TestFrames - g_Core.LocalFrameForCapture(0) : INVALID_FRAME, 8) : 0;
+        INVALID_FRAME, 8) : 0;
     for (unsigned i = 0; i < due; ++i)
     {
         if (!g_Core.HasLocalCapture(g_UiCaptureFrame))
         {
             FrameInput input;
-            if (!UsePhysicalInput() || i + 1u == due || !g_HaveLastUiCapture)
+            if (i + 1u == due || !g_HaveLastUiCapture)
             {
                 input = CaptureLocalInput(g_UiCaptureFrame);
                 g_LastUiCapture = input;
@@ -1965,18 +1236,10 @@ bool PumpConfirmedUiInput()
     return g_UiCaptureFrame == 0 || (g_DriverTicks % 3u) != 0u ||
         SendScheduledLocalFrame(g_Core.LocalFrameForCapture(g_UiCaptureFrame - 1u));
 }
-// END CONFIRMED UI INPUT PUMP
 
 bool SendLocalFrame(std::uint32_t captureFrame)
 {
     const FrameInput input = CaptureLocalInput(captureFrame);
-    if (UsePhysicalInput() && captureFrame == 0 && !g_PhysicalLoggedFrame0Sample)
-    {
-        g_PhysicalLoggedFrame0Sample = true;
-        std::printf("netplay lan physical: FRAME0 SAMPLE player=%u bits=0x%04x\n",
-                    static_cast<unsigned>(g_LocalPlayer),
-                    static_cast<unsigned>(input.buttons));
-    }
     if (!g_Core.ScheduleLocalInput(captureFrame, input))
         return false;
     return SendScheduledLocalFrame(g_Core.LocalFrameForCapture(captureFrame));
@@ -1984,19 +1247,8 @@ bool SendLocalFrame(std::uint32_t captureFrame)
 
 bool SendScheduledLocalFrame(std::uint32_t frame)
 {
-    if (ProductionLanMode())
-        return g_InputSender.Send(g_Core, g_StageTransport, frame, g_SimFrame, g_LastRemoteSenderFrame,
-                                  g_ReliableInputRepair ? SDL_GetTicks : nullptr);
-    return g_InputSender.Broadcast(g_Core, frame, g_SimFrame,
-        [](const std::uint8_t *data, std::size_t size) { return TransportSend(data, size); });
-}
-
-bool SendTailKeepalive()
-{
-    if (!TransportIsOpen() || g_SimFrame < g_TestFrames)
-        return true;
-
-    return SendScheduledLocalFrame(g_TestFrames - 1);
+    return g_InputSender.Send(g_Core, g_StageTransport, frame, g_SimFrame, g_LastRemoteSenderFrame,
+                              g_ReliableInputRepair ? SDL_GetTicks : nullptr);
 }
 
 void PresentConfirmedMisses(std::uint32_t confirmedFrame, bool audible)
@@ -2010,16 +1262,6 @@ int SimulateFrame(std::uint32_t frame, const FrameDecision &decision, bool resim
     g_SpectatorBossSlotsThisFrame = 0;
     std::vector<std::uint8_t> spectatorInitializer;
     std::uint32_t spectatorSchema = 0;
-    if (UsePhysicalInput() && frame == 0 && !g_PhysicalLoggedFrame0Sim)
-    {
-        g_PhysicalLoggedFrame0Sim = true;
-        std::printf(
-            "netplay lan physical: FRAME0 SIM player=%u p1=0x%04x p2=0x%04x p3=0x%04x resim=%d\n",
-            static_cast<unsigned>(g_LocalPlayer),
-            static_cast<unsigned>(decision.inputs[0].buttons),
-            static_cast<unsigned>(decision.inputs[1].buttons),
-            static_cast<unsigned>(decision.inputs[2].buttons), resimulation ? 1 : 0);
-    }
     ReplayFrameBinding replayBinding{};
 #ifdef TH_ENABLE_MULTIPLAYER_GAMEPLAY
     if (MultiplayerGameplay::IsMultiplayer() && !g_GameManager.isInReplay && g_ReplayManager)
@@ -2045,43 +1287,10 @@ int SimulateFrame(std::uint32_t frame, const FrameDecision &decision, bool resim
         Th06Rollback::DiscardBefore(frame);
         ++g_ConfirmedOnlyTicks;
     }
-    if (snapshotAllowed && RollbackAuditEnabled())
-    {
-        RestoreAuditEntry &entry = g_RestoreAudit[frame % g_RestoreAudit.size()];
-        entry.frame = frame;
-        entry.sample = Th06CanonicalHash::Capture();
-        const auto debugState = Th06Rollback::CaptureDebugState();
-        entry.localDebugHash = debugState.aggregate;
-        entry.localDebugParts = debugState.parts;
-    }
     if (captureRollback && !Th06Rollback::BeginFrame(frame))
         return -1;
     if (captureRollback)
         ++g_SnapshotTicks;
-    if (captureRollback && UseDenseRollbackProfile())
-    {
-        // Hidden rollback-budget stress only. Touch every reusable enemy,
-        // bullet and item slot without mutating gameplay state. This exercises
-        // the exact first-write journal copy/index path (including rollback
-        // resimulation) at a density well above ordinary Stage 1 while leaving
-        // the game's ECL/object lifecycle untouched.
-        for (Enemy &enemy : g_EnemyManager.enemies)
-            if (!Th06Rollback::TouchEnemy(&enemy))
-                return -1;
-        // The generic-journal stress lane deliberately forces every Bullet
-        // slot through Touch(). Specialized Bullet snapshot backends instead
-        // keep their production sparse policy: live state is captured by
-        // BeginFrame(), while inactive/reused slots are touched by their
-        // mutation paths. Forcing TouchBullet(AllParts) here would defeat the
-        // live-part backend and turn this test hook into a different workload.
-        if (!Th06Rollback::SpecializedBulletSnapshotsEnabled())
-            for (Bullet &bullet : g_BulletManager.bullets)
-                if (!Th06Rollback::TouchBullet(&bullet))
-                    return -1;
-        for (Item &item : g_ItemManager.items)
-            if (!Th06Rollback::TouchItem(&item))
-                return -1;
-    }
     SideEffects::SimulationFrameScope sideEffectFrame(g_SessionGeneration, frame, resimulation);
     NormalizeMultiplayerEndingSkipHistory();
     // Legacy/global raw-input owners still need one deterministic word. Use
@@ -2090,67 +1299,11 @@ int SimulateFrame(std::uint32_t frame, const FrameDecision &decision, bool resim
     // during rollback resimulation.
     Input::SetReplayOverride(CombinedButtons(decision));
     Input::SetPlayerInputOverrides(decision.inputs.data(), g_PlayerCount);
-#ifdef TH_ENABLE_MULTIPLAYER_GAMEPLAY
-    ApplyEliminationCycleEvent(frame);
-    ApplyCoopTransferCycleEvent(frame);
-    if (UseStageTransitionTest() && frame >= 3000u &&
-        g_GameManager.currentStage == 1)
-    {
-        // The browser stage-transition smoke should exercise the actual native
-        // boss-death, results-message, and next-stage registration path without
-        // requiring a full manual clear. Wait for Stage 1's real boss to become
-        // interactable, then deterministically deplete its remaining life. This
-        // does not change currentStage or skip the native ECL/GUI lifecycle.
-        for (Enemy *boss : g_EnemyManager.bosses)
-        {
-            if (boss == nullptr || !boss->flags.isSlotOccupied ||
-                !boss->flags.isBoss)
-                continue;
-            if (boss->flags.isInteractable && boss->life > 0)
-            {
-                boss->life = 0;
-                std::printf(
-                    "netplay lan stage: FIXTURE stage-transition frame=%u confirmed=%u predictedMask=0x%x\n",
-                    frame,
-                    static_cast<unsigned>(g_Core.ConfirmedThroughAllRemotes()),
-                    static_cast<unsigned>(decision.predictedMask));
-            }
-            if (boss->timerCallbackThreshold >= 0 &&
-                boss->bossTimer.AsFrames() < boss->timerCallbackThreshold)
-            {
-                boss->bossTimer.SetCurrent(boss->timerCallbackThreshold);
-            }
-        }
-    }
-    if (UseEndingCycle() && frame >= 3000u)
-    {
-        // Test-only lifecycle acceleration. Do not jump scene state or set
-        // Gui::finishedStage directly: keep every real ECL death callback,
-        // stage-end message, Gui transition and Supervisor Ending handoff.
-        // Once Stage 6 has naturally reached a killable boss phase, collapse
-        // only that phase's remaining HP so the smoke does not spend several
-        // minutes replaying the full final-boss fight on every run. Because
-        // this executes after BeginFrame and on resimulation as well, rollback
-        // sees the same deterministic mutation on every peer.
-        for (Enemy *boss : g_EnemyManager.bosses)
-        {
-            if (boss == nullptr || !boss->flags.isSlotOccupied || !boss->flags.isBoss)
-                continue;
-            if (boss->flags.isInteractable && boss->life > 0)
-                boss->life = 0;
-            if (boss->timerCallbackThreshold >= 0 &&
-                boss->bossTimer.AsFrames() < boss->timerCallbackThreshold)
-            {
-                boss->bossTimer.SetCurrent(boss->timerCallbackThreshold);
-            }
-        }
-    }
-#endif
     const std::uint8_t stageBeforeCalc =
         static_cast<std::uint8_t>(g_GameManager.currentStage);
-    static std::uint8_t replayAuditStage=0;
-    if(!g_SpectatorMode&&(frame==0||stageBeforeCalc!=replayAuditStage)){
-        ReportSpectatorReplayBoundary(frame,decision.predictedMask);replayAuditStage=stageBeforeCalc;
+    static std::uint8_t lastReplayStage=0;
+    if(!g_SpectatorMode&&(frame==0||stageBeforeCalc!=lastReplayStage)){
+        ReportSpectatorReplayBoundary(frame,decision.predictedMask);lastReplayStage=stageBeforeCalc;
     }
     const auto checkpointRequirement = g_SpectatorPublisherReady
         ? g_SpectatorPublisher.NeedsCheckpoint(frame, stageBeforeCalc)
@@ -2179,12 +1332,6 @@ int SimulateFrame(std::uint32_t frame, const FrameDecision &decision, bool resim
         }
     }
     const int result = g_Chain.RunCalcChain();
-#ifdef TH_ENABLE_MULTIPLAYER_GAMEPLAY
-    if (!ObserveEliminationCycle(frame))
-        return -1;
-    if (!ObserveCoopTransferCycle(frame))
-        return -1;
-#endif
 #ifdef __EMSCRIPTEN__
     if (ProductionLanMode() && !resimulation &&
         (frame == 0u || ((frame + 1u) % 15u) == 0u))
@@ -2223,42 +1370,28 @@ int SimulateFrame(std::uint32_t frame, const FrameDecision &decision, bool resim
     const bool stageChangedDuringCalc =
         static_cast<std::uint8_t>(g_GameManager.currentStage) != stageBeforeCalc;
 #ifdef TH_ENABLE_MULTIPLAYER_GAMEPLAY
-    if (g_GameManager.currentStage > g_HighestStageObserved)
+    if (frame == 0 || stageChangedDuringCalc)
     {
-        g_HighestStageObserved = static_cast<std::uint8_t>(g_GameManager.currentStage);
         std::printf("netplay lan stage: STAGE player=%u stage=%u frame=%u resim=%d\n",
                     static_cast<unsigned>(g_LocalPlayer),
-                    static_cast<unsigned>(g_HighestStageObserved), frame,
+                    static_cast<unsigned>(g_GameManager.currentStage), frame,
                     resimulation ? 1 : 0);
-        if (g_HighestStageObserved >= 2)
-            g_StageTransitionObserved = true;
 #ifdef __EMSCRIPTEN__
         if (ProductionLanMode())
         {
             EM_ASM({
                 globalThis.__eaglerNetplayLanHighestStage = $0;
                 if ($0 >= 2) globalThis.__eaglerNetplayLanStageTransitionObserved = true;
-            }, static_cast<unsigned>(g_HighestStageObserved));
+            }, static_cast<unsigned>(g_GameManager.currentStage));
         }
 #endif
     }
 #endif
 #ifdef TH_ENABLE_MULTIPLAYER_GAMEPLAY
-    if (UsePauseCycle())
-    {
-        if (g_GameManager.isInGameMenu)
-            g_PauseObserved = true;
-        else if (g_PauseObserved && frame > 680)
-            g_PauseResumeObserved = true;
-    }
-#endif
-#ifdef TH_ENABLE_MULTIPLAYER_GAMEPLAY
-    bool allInputSlotsMatch = true;
     for (std::uint8_t player = 0; player < g_PlayerCount; ++player)
     {
         if (g_CurFrameGameInputs[player] != decision.inputs[player].buttons)
         {
-            allInputSlotsMatch = false;
             // The original ReplayManager::RegisterChain contract clears both
             // input words while the next stage is installed. Accept only that
             // exact all-zero lifecycle boundary; the following frame must
@@ -2272,7 +1405,6 @@ int SimulateFrame(std::uint32_t frame, const FrameDecision &decision, bool resim
             }
             if (stageTransitionReset)
             {
-                g_StageTransitionInputResetObserved = true;
                 continue;
             }
             std::printf(
@@ -2290,46 +1422,11 @@ int SimulateFrame(std::uint32_t frame, const FrameDecision &decision, bool resim
             Fail("per-player input slot mismatch");
             return -1;
         }
-        if (decision.inputs[player].buttons != 0 ||
-            decision.inputs[player].analogMode != AnalogMode::None)
-            g_InputSlotObservedMask |= static_cast<std::uint8_t>(1u << player);
     }
-    if (g_StageTransitionObserved && !stageChangedDuringCalc && allInputSlotsMatch)
-        g_PostTransitionInputObserved = true;
-    if (decision.inputs[0] != decision.inputs[1] ||
-        (g_PlayerCount >= 3 && decision.inputs[2] != decision.inputs[0]))
-        g_IndependentInputSlotsObserved = true;
 #endif
     Input::ClearPlayerButtonOverrides();
     Input::ClearReplayOverride();
     sideEffectFrame.Finish();
-    g_PeakEnemies = std::max(
-        g_PeakEnemies, static_cast<std::uint32_t>(g_EnemyManager.enemyCount));
-    g_PeakBullets = std::max(
-        g_PeakBullets, static_cast<std::uint32_t>(g_BulletManager.bulletCount));
-    g_PeakItems = std::max(
-        g_PeakItems, static_cast<std::uint32_t>(g_ItemManager.itemCount));
-    std::uint32_t activeLasers = 0;
-    for (const auto &laser : g_BulletManager.lasers)
-        activeLasers += laser.inUse ? 1u : 0u;
-    g_PeakLasers = std::max(g_PeakLasers, activeLasers);
-    if ((UseStageTransitionTest() || UseEndingCycle()) && !resimulation &&
-        (frame % 1800u) == 0u)
-    {
-        const i32 msg = g_Gui.impl ? g_Gui.impl->msg.currentMsgIdx : -999;
-        const i32 msgTime = g_Gui.impl ? g_Gui.impl->msg.timer.AsFrames() : -1;
-        const i32 finishedStage = g_Gui.impl ? g_Gui.impl->finishedStage : -1;
-        std::printf(
-            "netplay lan stage: PROGRESS player=%u frame=%u stage=%d gameFrames=%u msg=%d msgTime=%d finished=%d enemies=%d bullets=%d items=%u playerX=%.1f/%.1f/%.1f playerState=%d/%d/%d lives=%d/%d/%d\n",
-            static_cast<unsigned>(g_LocalPlayer), frame,
-            g_GameManager.currentStage, g_GameManager.gameFrames,
-            msg, msgTime, finishedStage,
-            g_EnemyManager.enemyCount, g_BulletManager.bulletCount, g_ItemManager.itemCount,
-            g_Players[0].positionCenter.x, g_Players[1].positionCenter.x,
-            g_Players[2].positionCenter.x,
-            g_Players[0].playerState, g_Players[1].playerState, g_Players[2].playerState,
-            GetPlayerLives(0), GetPlayerLives(1), GetPlayerLives(2));
-    }
     if (captureRollback && !Th06Rollback::EndFrame())
         return -1;
     if (g_SpectatorPublisherReady)
@@ -2371,31 +1468,7 @@ int SimulateFrame(std::uint32_t frame, const FrameDecision &decision, bool resim
         g_MaxSnapshotBlocks = std::max(g_MaxSnapshotBlocks, snapshotBlocks);
     }
 #ifdef __EMSCRIPTEN__
-    if (ProductionLanMode() && UseDenseRollbackProfile())
-    {
-        EM_ASM({
-            globalThis.__eaglerNetplayDenseRollback = true;
-            globalThis.__eaglerNetplayMaxSnapshotBytes = $0;
-            globalThis.__eaglerNetplayMaxSnapshotBlocks = $1;
-            globalThis.__eaglerNetplayRestoreCopiedBytes = $2;
-            globalThis.__eaglerNetplayRestoreSkippedBytes = $3;
-            globalThis.__eaglerNetplayJournalArenaGrowths = $4;
-            globalThis.__eaglerNetplaySnapshotTicks = $5;
-            globalThis.__eaglerNetplayConfirmedOnlyTicks = $6;
-        }, static_cast<double>(g_MaxSnapshotBytes),
-           static_cast<double>(g_MaxSnapshotBlocks),
-           static_cast<double>(Th06Rollback::RestoreCopiedBytes()),
-           static_cast<double>(Th06Rollback::RestoreSkippedBytes()),
-           static_cast<double>(Th06Rollback::ArenaGrowths()),
-           g_SnapshotTicks, g_ConfirmedOnlyTicks);
-    }
-#endif
-#ifdef __EMSCRIPTEN__
-    // The rollback-audit fixture samples every 20 frames so it can compare an
-    // exact +600-frame spectator restore target (including non-300 boundaries).
-    // Normal production telemetry remains at its lower-cost 300-frame cadence.
-    const std::uint32_t canonicalInterval = RollbackAuditEnabled() ? 20u : 300u;
-    if (ProductionLanMode() && ((frame + 1u) % canonicalInterval) == 0u)
+    if (ProductionLanMode() && ((frame + 1u) % 300u) == 0u)
     {
         EM_ASM({
             globalThis.__eaglerNetplayLanReplayResources ||= Object.create(null);
@@ -2415,98 +1488,6 @@ int SimulateFrame(std::uint32_t frame, const FrameDecision &decision, bool resim
             globalThis.__eaglerNetplayLanHash = hash;
             globalThis.__eaglerNetplayLanHashes[String($1)] = hash;
         }, total, frame + 1u);
-        if (RollbackAuditEnabled())
-        {
-            const auto localDebugSample = Th06Rollback::DebugStateHash();
-            char meta[17];
-            char stage[17];
-            char player[17];
-            char enemies[17];
-            char bullets[17];
-            char items[17];
-            char localDebug[17];
-            char rng[17];
-            char game[17];
-            char input[17];
-            char supervisor[17];
-            char player0[17];
-            char player1[17];
-            char player2[17];
-            HashToHex(sample.meta, meta);
-            HashToHex(sample.stage, stage);
-            HashToHex(sample.player, player);
-            HashToHex(sample.enemies, enemies);
-            HashToHex(sample.bullets, bullets);
-            HashToHex(sample.items, items);
-            HashToHex(localDebugSample, localDebug);
-            HashToHex(sample.metaRng, rng);
-            HashToHex(sample.metaGame, game);
-            HashToHex(sample.metaInput, input);
-            HashToHex(sample.metaSupervisor, supervisor);
-            HashToHex(sample.player0, player0);
-            HashToHex(sample.player1, player1);
-            HashToHex(sample.player2, player2);
-            EM_ASM({
-                const detail = Object.create(null);
-                detail.composite = UTF8ToString($0);
-                detail.meta = UTF8ToString($1);
-                detail.stage = UTF8ToString($2);
-                detail.player = UTF8ToString($3);
-                detail.enemies = UTF8ToString($4);
-                detail.bullets = UTF8ToString($5);
-                detail.items = UTF8ToString($6);
-                detail.counts = [];
-                detail.counts[0] = $7;
-                detail.counts[1] = $8;
-                detail.counts[2] = $9;
-                detail.counts[3] = $10;
-                globalThis.__eaglerNetplayLanCanonical[String($11)] = detail;
-                globalThis.__eaglerNetplayLanLocalDebugHashes[String($11)] = UTF8ToString($12);
-            }, total, meta, stage, player, enemies, bullets, items,
-               sample.enemyCount, sample.bulletCount, sample.laserCount, sample.itemCount,
-               frame + 1u, localDebug);
-            EM_ASM({
-                const detail = [];
-                detail[0] = UTF8ToString($0);
-                detail[1] = UTF8ToString($1);
-                detail[2] = UTF8ToString($2);
-                detail[3] = UTF8ToString($3);
-                detail[4] = UTF8ToString($4);
-                detail[5] = UTF8ToString($5);
-                detail[6] = UTF8ToString($6);
-                globalThis.__eaglerNetplayLanCanonicalDetail[String($7)] = detail;
-            }, rng, game, input, supervisor, player0, player1, player2, frame + 1u);
-            const Player &p0 = g_Players[0];
-            EM_ASM({
-                const detail = [];
-                detail[0] = $0;
-                detail[1] = $1;
-                detail[2] = $2;
-                detail[3] = $3;
-                detail[4] = $4;
-                detail[5] = $5;
-                detail[6] = $6;
-                detail[7] = $7;
-                detail[8] = $8;
-                detail[9] = $9;
-                globalThis.__eaglerNetplayLanPlayer0Detail = detail;
-            },
-               p0.positionCenter.x, p0.positionCenter.y,
-               p0.prevPositionCenter.x, p0.prevPositionCenter.y,
-               static_cast<int>(p0.playerState), static_cast<int>(p0.isFocus),
-               static_cast<int>(p0.playerDirection),
-               p0.previousHorizontalSpeed, p0.previousVerticalSpeed,
-               static_cast<int>(p0.previousFrameInput));
-            EM_ASM({
-                const detail = globalThis.__eaglerNetplayLanPlayer0Detail || [];
-                detail[10] = $0;
-                detail[11] = $1;
-                detail[12] = $2;
-                detail[13] = $3;
-                globalThis.__eaglerNetplayLanPlayer0Detail = detail;
-            }, p0.fireBulletTimer.AsFrames(), p0.invulnerabilityTimer.AsFrames(),
-               static_cast<int>(p0.orbState), static_cast<int>(p0.bombInfo.isInUse));
-        }
     }
 #endif
     if (resimulation)
@@ -2538,63 +1519,6 @@ FrameDriver::RestoreResult StageDriver::Restore(std::uint32_t rollback, std::uin
             "netplay lan stage: WARN rollback correction abandoned pending=%u last=%u\n",
             rollback, last);
         return RestoreResult::RetiredStage;
-    }
-    if (RollbackAuditEnabled())
-    {
-        const RestoreAuditEntry &expected =
-            g_RestoreAudit[replayFrom % g_RestoreAudit.size()];
-        const auto actual = Th06CanonicalHash::Capture();
-        const auto actualLocalDebug = Th06Rollback::CaptureDebugState();
-        if (expected.frame != replayFrom ||
-            expected.sample.composite != actual.composite ||
-            expected.localDebugHash != actualLocalDebug.aggregate)
-        {
-            std::printf(
-                "netplay rollback audit: FAIL requested=%u restored=%u last=%u tag=%u "
-                "local=%016llx/%016llx "
-                "composite=%016llx/%016llx meta=%016llx/%016llx "
-                "stage=%016llx/%016llx player=%016llx/%016llx "
-                "enemies=%016llx/%016llx bullets=%016llx/%016llx "
-                "items=%016llx/%016llx counts=%u/%u/%u/%u:%u/%u/%u/%u\n",
-                rollback, replayFrom, last, expected.frame,
-                static_cast<unsigned long long>(expected.localDebugHash),
-                static_cast<unsigned long long>(actualLocalDebug.aggregate),
-                static_cast<unsigned long long>(expected.sample.composite),
-                static_cast<unsigned long long>(actual.composite),
-                static_cast<unsigned long long>(expected.sample.meta),
-                static_cast<unsigned long long>(actual.meta),
-                static_cast<unsigned long long>(expected.sample.stage),
-                static_cast<unsigned long long>(actual.stage),
-                static_cast<unsigned long long>(expected.sample.player),
-                static_cast<unsigned long long>(actual.player),
-                static_cast<unsigned long long>(expected.sample.enemies),
-                static_cast<unsigned long long>(actual.enemies),
-                static_cast<unsigned long long>(expected.sample.bullets),
-                static_cast<unsigned long long>(actual.bullets),
-                static_cast<unsigned long long>(expected.sample.items),
-                static_cast<unsigned long long>(actual.items),
-                expected.sample.enemyCount, expected.sample.bulletCount,
-                expected.sample.laserCount, expected.sample.itemCount,
-                actual.enemyCount, actual.bulletCount,
-                actual.laserCount, actual.itemCount);
-            std::printf("netplay rollback audit local-owner differences frame=%u", replayFrom);
-            bool anyLocalOwnerDifference = false;
-            for (std::size_t i = 0; i < actualLocalDebug.parts.size(); ++i)
-            {
-                const auto &before = expected.localDebugParts[i];
-                const auto &after = actualLocalDebug.parts[i];
-                if (before.hash == after.hash)
-                    continue;
-                anyLocalOwnerDifference = true;
-                std::printf(" %s=%016llx/%016llx", after.owner ? after.owner : "unknown",
-                            static_cast<unsigned long long>(before.hash),
-                            static_cast<unsigned long long>(after.hash));
-            }
-            if (!anyLocalOwnerDifference)
-                std::printf(" none");
-            std::printf("\n");
-            return RestoreResult::Failed;
-        }
     }
     ++g_RollbackCount;
     g_MaxRollbackSpan = std::max(g_MaxRollbackSpan, last - rollback + 1);
@@ -2748,8 +1672,6 @@ int RunCalcChain()
         Fail("transport preconnect");
         return -1;
     }
-    if (ProbeMode() && g_Done)
-        return CHAIN_CALLBACK_RESULT_CONTINUE;
     if (g_Initialized && !g_SpectatorMode && !SessionStillOwnsStageState())
     {
         // Gameplay ownership is one deterministic rollback session.
@@ -2878,14 +1800,6 @@ int RunCalcChain()
                 g_Session.PeerHello(2) ? 1 : 0,
                 g_Session.PeerReady(2) ? 1 : 0);
         }
-        if (UsePhysicalInput() && g_DriverTicks <= 5)
-        {
-            std::printf(
-                "netplay lan physical: GATE player=%u tick=%u sent=%u recv=%u canReady=%d\n",
-                static_cast<unsigned>(g_LocalPlayer), g_DriverTicks,
-                g_SessionPacketsSent, g_SessionPacketsReceived,
-                g_Session.CanSendReady() ? 1 : 0);
-        }
         if (!SendSessionControl())
         {
             Fail("session control");
@@ -2914,8 +1828,7 @@ int RunCalcChain()
     }
 #endif
 
-    if (((!ProbeMode() && !UseReplayPlaybackCycle()) || g_SimFrame < g_TestFrames) &&
-        TransportIsOpen())
+    if (TransportIsOpen())
     {
         if (!PumpConfirmedUiInput())
         {
@@ -2938,14 +1851,6 @@ int RunCalcChain()
         const auto advance = g_Driver.Advance(g_SimFrame, SharedUiNeedsConfirmedInputs());
         if (advance == FrameDriver::AdvanceResult::WaitingForPeers)
         {
-            if (UsePhysicalInput() && !g_PhysicalLoggedFrame0Wait)
-            {
-                g_PhysicalLoggedFrame0Wait = true;
-                std::printf(
-                    "netplay lan physical: FRAME0 WAIT player=%u recv=%u session=%u/%u\n",
-                    static_cast<unsigned>(g_LocalPlayer), g_ReceivedPackets,
-                    g_SessionPacketsSent, g_SessionPacketsReceived);
-            }
             // Even after our local gate opens, the peer may still be missing
             // our READY. Keep retransmitting READY until receiving peer frame
             // zero, which is an implicit acknowledgement that it crossed the
@@ -2976,131 +1881,6 @@ int RunCalcChain()
         return g_Driver.result;
     }
 
-    if (!DrainPackets() || !g_Driver.Reconcile())
-    {
-        Fail("final reconcile");
-        return -1;
-    }
-    // A low-rate tail keepalive is part of the protocol behavior, not a
-    // transport retransmission. It closes the otherwise unavoidable hole where
-    // the very last input or its ACK is the packet that gets lost.
-    if ((g_DriverTicks % 3u) == 0 && !SendTailKeepalive())
-    {
-        Fail("tail keepalive");
-        return -1;
-    }
-
-#if defined(__EMSCRIPTEN__) && defined(TH_ENABLE_MULTIPLAYER_GAMEPLAY) && defined(TH_DEV_TOOLS)
-    if (UseReplayPlaybackCycle() && g_SimFrame >= g_TestFrames &&
-        g_Core.ConfirmedThroughAllRemotes() >= g_TestFrames - 1 &&
-        !g_Core.HasRollbackRequest())
-    {
-        // Hidden short end-to-end Replay gate. Save only after every input in
-        // the recording window is confirmed, outside SimulateFrame and its
-        // rollback journal, then return through the real Supervisor/MainMenu
-        // Replay path. The default LAN runtime never enables this option.
-        if (ReplayExtension::DebugExpectedMultiplayerPlaybackFrames() != g_TestFrames)
-        {
-            Fail("Replay confirmed input audit incomplete");
-            return -1;
-        }
-        EM_ASM({
-            globalThis.__eaglerNetplayReplayExpectedFrames = $0;
-            globalThis.__eaglerNetplayReplayInputCoverage = $1;
-            globalThis.__eaglerNetplayReplayComparedFrames = 0;
-            globalThis.__eaglerNetplayReplayInputMismatch = false;
-        }, ReplayExtension::DebugExpectedMultiplayerPlaybackFrames(),
-           ReplayExtension::DebugExpectedMultiplayerPlaybackCoverage());
-        char replayName[] = "SMOKE";
-        FileSystem::CreateDir("./replay");
-        ReplayManager::SaveReplay("./replay/th6_01.rpy", replayName);
-        EM_ASM({ Module.eaglerOptions.replayViewer = true; });
-        g_Supervisor.curState = SUPERVISOR_STATE_MAINMENU;
-        return CHAIN_CALLBACK_RESULT_CONTINUE;
-    }
-#endif
-
-    if (ProbeMode() && g_SimFrame >= g_TestFrames &&
-        g_Core.ConfirmedThroughAllRemotes() >= g_TestFrames - 1 &&
-        !g_Core.HasRollbackRequest())
-    {
-#ifdef TH_ENABLE_MULTIPLAYER_GAMEPLAY
-        const std::uint8_t expectedInputMask =
-            static_cast<std::uint8_t>((1u << g_PlayerCount) - 1u);
-        if (!g_IndependentInputSlotsObserved ||
-            (g_InputSlotObservedMask & expectedInputMask) != expectedInputMask)
-        {
-            Fail("per-player input slots not exercised");
-            return -1;
-        }
-        if (UsePhysicalInput() && !g_PhysicalInputObserved)
-        {
-            Fail("physical input not observed");
-            return -1;
-        }
-        if (UsePauseCycle() && (!g_PauseObserved || !g_PauseResumeObserved))
-        {
-            Fail("pause cycle not completed");
-            return -1;
-        }
-        if (UseRestartCycle() && g_SessionGeneration == 0)
-        {
-            Fail("restart cycle did not create a new session generation");
-            return -1;
-        }
-        if (UseStageTransitionTest() &&
-            (!g_StageTransitionObserved || !g_StageTransitionInputResetObserved ||
-             !g_PostTransitionInputObserved))
-        {
-            Fail("stage transition input lifecycle not completed");
-            return -1;
-        }
-#endif
-        const auto sample = Th06Rollback::DebugStateHash();
-        PrintHash("FINAL", sample);
-#ifdef TH_ENABLE_MULTIPLAYER_GAMEPLAY
-        if (g_PlayerCount >= 3)
-        {
-            std::printf(
-                "netplay lan stage: PLAYERS p1=(%.2f,%.2f) p2=(%.2f,%.2f) p3=(%.2f,%.2f) independentInputs=1 physicalInput=%d\n",
-                g_Players[0].positionCenter.x, g_Players[0].positionCenter.y,
-                g_Players[1].positionCenter.x, g_Players[1].positionCenter.y,
-                g_Players[2].positionCenter.x, g_Players[2].positionCenter.y,
-                UsePhysicalInput() ? 1 : 0);
-        }
-        else
-        {
-            std::printf(
-                "netplay lan stage: PLAYERS p1=(%.2f,%.2f) p2=(%.2f,%.2f) independentInputs=1 physicalInput=%d\n",
-                g_Players[0].positionCenter.x, g_Players[0].positionCenter.y,
-                g_Players[1].positionCenter.x, g_Players[1].positionCenter.y,
-                UsePhysicalInput() ? 1 : 0);
-        }
-#endif
-        std::printf(
-            "netplay lan stage: PASS player=%u players=%u frames=%u sent=%u recv=%u session=%u/%u rollback=%u resim=%u maxRollback=%u predicted=%u confirmed=%u maxSnapshot=%llu buffered=%llu peak=%u/%u/%u/%u pause=%d/%d restart=%u stageMax=%u\n",
-            static_cast<unsigned>(g_LocalPlayer), static_cast<unsigned>(g_PlayerCount),
-            g_TestFrames, g_InputSender.PacketsSent(),
-            g_ReceivedPackets, g_SessionPacketsSent, g_SessionPacketsReceived,
-            g_RollbackCount, g_ResimulatedFrames, g_MaxRollbackSpan, g_PredictedFrames,
-            static_cast<unsigned>(g_Core.ConfirmedThroughAllRemotes()),
-            static_cast<unsigned long long>(g_MaxSnapshotBytes),
-            static_cast<unsigned long long>(TransportBufferedAmount()),
-            g_PeakEnemies, g_PeakBullets, g_PeakLasers, g_PeakItems,
-            g_PauseObserved ? 1 : 0, g_PauseResumeObserved ? 1 : 0,
-            static_cast<unsigned>(g_SessionGeneration),
-            static_cast<unsigned>(g_HighestStageObserved));
-        g_Done = true;
-#ifdef __EMSCRIPTEN__
-        EM_ASM({ globalThis.__eaglerNetplayLanStageDone = true; });
-#endif
-        return CHAIN_CALLBACK_RESULT_CONTINUE;
-    }
-    if (ProbeMode() && g_DriverTicks >= g_TestFrames * 6u)
-    {
-        Fail("timeout");
-        return -1;
-    }
     return CHAIN_CALLBACK_RESULT_CONTINUE;
 }
 } // namespace Netplay::Th06LanStageProbe

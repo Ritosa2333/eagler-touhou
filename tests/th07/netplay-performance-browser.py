@@ -109,7 +109,7 @@ def main() -> int:
     parser.add_argument("--slow-no-rollback", action="store_true",
                         help="Test-only: disable rollback only on --slow-player; other endpoints keep rollback")
     parser.add_argument("--slow-buffered-policy", action="store_true",
-                        help="Use the production netplayRollbackPolicy=buffered only on --slow-player")
+                        help="Use the diagnostic netplayRollbackPolicy=buffered only on --slow-player")
     parser.add_argument("--keep-rollback-snapshots", action="store_true", help="With --no-rollback, keep snapshot capture but still forbid prediction/resimulation")
     parser.add_argument("--dense-bullets", type=int, default=0, help="Test-only stationary BulletManager load (0..960)")
     parser.add_argument("--curved-bullets", action="store_true", help="Dense multi-sprite turning bullets using real command processing")
@@ -172,14 +172,6 @@ def main() -> int:
     build = ROOT / args.build
     if not (build / "th07.wasm").is_file():
         parser.error(f"build missing: {build}")
-    if args.analog:
-        cache = build / "CMakeCache.txt"
-        manifest = build / "netplay-benchmark-build.json"
-        dev_tools = ("TH_DEV_TOOLS:BOOL=ON" in cache.read_text() if cache.is_file()
-                     else json.loads(manifest.read_text())["dev_tools"])
-        if dev_tools:
-            parser.error("analog fixture requires TH_DEV_TOOLS=OFF (uses Replay input stimulus only)")
-
     http_port, relay_port = free_port(), free_port()
     env = {key: value for key, value in os.environ.items()
            if not key.startswith(("EAGLER_NETPLAY_", "TH07_RELAY_", "TH07_TEST_", "TH07_STUN_", "TH07_TURN_"))}

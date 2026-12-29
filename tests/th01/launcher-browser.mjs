@@ -1,3 +1,5 @@
+import {observeCore} from './observe-core.mjs';
+import {tmpdir} from 'node:os';
 // Full Launcher, Package Store and native TH01 runtime (requires scripts/dev.mjs).
 import assert from 'node:assert/strict';
 import {createRequire} from 'node:module';
@@ -6,9 +8,10 @@ import {resolve} from 'node:path';
 import {findChromiumExecutable} from '../../launcher/lib/chromium-executable.mjs';
 const require=createRequire(new URL('../../launcher/package.json',import.meta.url)),puppeteer=require('puppeteer-core');
 const base=process.env.PC98_LAUNCHER_URL||'http://127.0.0.1:18310/';
-const out=resolve(import.meta.dirname,'../../ports/th01/.cache/launcher-browser');await mkdir(out,{recursive:true});
+const out=resolve(process.env.PC98_TEST_OUTPUT_DIR||tmpdir(),'th01/launcher-browser');await mkdir(out,{recursive:true});
 const browser=await puppeteer.launch({executablePath:await findChromiumExecutable(),headless:true,args:['--enable-unsafe-swiftshader','--autoplay-policy=no-user-gesture-required','--disable-background-timer-throttling']});
 const page=await browser.newPage();await page.setViewport({width:1360,height:900});
+await page.evaluateOnNewDocument(observeCore);
 const errors=[],events=[];page.on('pageerror',e=>{errors.push(e.message);console.error('PAGE',e.message);});
 page.on('console',m=>{if(m.type()==='error')console.error('CONSOLE',m.text());});
 await page.exposeFunction('recordRuntimeEvent',m=>events.push(m));

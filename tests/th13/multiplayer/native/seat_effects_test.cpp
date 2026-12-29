@@ -1,8 +1,7 @@
 #include "ecl/ecl_test_fixtures.hpp"
 #include "multiplayer/WorldState.hpp"
 #include "game/StagePresentation.hpp"
-#include <fstream>
-#include <iterator>
+#include "harness/test_paths.hpp"
 #include <set>
 
 using namespace th13;
@@ -28,11 +27,6 @@ struct NullGraphics final : ZunGraphics {
     bool clear_depth(const GraphicsViewport*) override { return true; }
     void set_viewport(const GraphicsViewport&) override {}
 };
-std::vector<u8> asset(const char* name) {
-    const char* root=std::getenv("TH13_NATIVE_ASSET_ROOT");
-    std::ifstream file(std::string(root?root:"/work/artifacts/reference/raw")+"/"+name,std::ios::binary);
-    return {std::istreambuf_iterator<char>(file),{}};
-}
 struct Host final : StageBattleServices {
     bool life_hud(i32,i32) override { return true; }
     bool bomb_hud(i32,i32) override { return true; }
@@ -49,7 +43,7 @@ struct Provider final : EclResourceProvider {
         ecl=build_scpt({{"main",main}},{"enemy.anm","st01enm.anm"});
     }
     bool read(const std::string& name,std::vector<u8>& out) override {
-        out=name=="seats.ecl"?ecl:asset(name.c_str()); return !out.empty();
+        out=name=="seats.ecl"?ecl:reference_asset(name); return !out.empty();
     }
     bool animation(u32,const std::string& name) override { if(names) names->push_back(name); return true; }
 };
@@ -86,16 +80,16 @@ struct Fixture {
         return ok;
     }
     bool load(const char* name="pl00.anm") {
-        const auto ascii=asset("ascii.anm");
-        const auto bullet=asset("bullet.anm");
-        const auto effect=asset("effect.anm");
+        const auto ascii=reference_asset("ascii.anm");
+        const auto bullet=reference_asset("bullet.anm");
+        const auto effect=reference_asset("effect.anm");
         if(ascii.empty() || !animations.load(2,ascii.data(),ascii.size())) return false;
         environment.fallback_sprite_resource=animations.resource(2);
         if(bullet.empty() || effect.empty() || !animations.load(5,bullet.data(),bullet.size()) ||
            !animations.load(8,effect.data(),effect.size())) {
             std::printf("common banks: %s\n",animations.error.c_str()); return false;
         }
-        const auto bytes=asset(name);
+        const auto bytes=reference_asset(name);
         return !bytes.empty() && animations.load(6,bytes.data(),bytes.size()) &&
             animations.load(7,bytes.data(),bytes.size()) && animations.load(9,bytes.data(),bytes.size());
     }
@@ -173,7 +167,7 @@ TEST(all_four_duplicate_characters_keep_separate_bomb_families) {
 TEST(mixed_character_options_focus_and_death_stay_with_their_seat) {
     Fixture f; CHECK(f.load());
     for(const auto& bank:std::array<std::pair<i32,const char*>,2>{{{7,"pl01.anm"},{9,"pl03.anm"}}}) {
-        f.animations.unload(bank.first);const auto bytes=asset(bank.second);
+        f.animations.unload(bank.first);const auto bytes=reference_asset(bank.second);
         CHECK(f.animations.load(bank.first,bytes.data(),bytes.size()));
     }
     const bool booted=f.boot({0,1,3},3); CHECK(booted); if(!booted)return;
@@ -281,7 +275,7 @@ TEST(teammate_presentation_fields_are_captured_and_hashed) {
 
 TEST(equal_generation_shot_fades_are_independent_for_every_seat) {
     Fixture f; CHECK(f.load()); CHECK(f.boot({0,0,0},3));
-    const auto stage=asset("st01enm.anm");
+    const auto stage=reference_asset("st01enm.anm");
     CHECK(!stage.empty() && f.animations.load(4,stage.data(),stage.size()));
     f.presentation.enemies_from_ecl=true;
     f.battle.defer_item_side=true;
@@ -345,7 +339,7 @@ TEST(shot_fade_snapshot_order_and_restore_boundaries) {
 TEST(shot_fade_history_preserves_unknown_high_words_and_future_reuse) {
     for(i32 seat=0;seat<3;++seat) for(bool consumed : {false,true}) {
         Fixture f; CHECK(f.load()); CHECK(f.boot({0,0,0},3));
-        const auto stage=asset("st01enm.anm");
+        const auto stage=reference_asset("st01enm.anm");
         CHECK(!stage.empty() && f.animations.load(4,stage.data(),stage.size()));
         f.presentation.enemies_from_ecl=true; f.battle.defer_item_side=true;
         StagePresentation::SnapshotData history;
@@ -381,7 +375,7 @@ TEST(shot_fade_history_preserves_unknown_high_words_and_future_reuse) {
 TEST(ghost_ship_bodies_remain_visible_with_draw_only_opacity) {
     for(i32 ghost=0;ghost<3;++ghost) {
         Fixture f; CHECK(f.load()); CHECK(f.boot({0,0,0},3));
-        const auto stage=asset("st01enm.anm");
+        const auto stage=reference_asset("st01enm.anm");
         CHECK(!stage.empty() && f.animations.load(4,stage.data(),stage.size()));
         f.presentation.enemies_from_ecl=true; f.battle.defer_item_side=true;
         f.environment.screen_offsets={320,240,320,16};
@@ -422,7 +416,7 @@ TEST(ghost_ship_bodies_remain_visible_with_draw_only_opacity) {
 TEST(teammate_attacks_use_higher_draw_only_opacity) {
     Fixture f;
     CHECK(f.load()); CHECK(f.boot({0,0,0},3));
-    const auto stage = asset("st01enm.anm");
+    const auto stage = reference_asset("st01enm.anm");
     CHECK(!stage.empty() && f.animations.load(4, stage.data(), stage.size()));
     f.presentation.enemies_from_ecl = true;
     f.battle.defer_item_side = true;

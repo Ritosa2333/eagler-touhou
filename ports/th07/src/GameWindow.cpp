@@ -33,10 +33,7 @@
 #endif
 #ifdef TH_ENABLE_NETPLAY
 #include <eagler/netplay/FrameBudget.hpp>
-#include "netplay/Th07DeterminismProbe.hpp"
-#include "netplay/Th07LanCoreProbe.hpp"
 #include "netplay/Th07LanStageProbe.hpp"
-#include "netplay/Th07RollbackProbe.hpp"
 #endif
 
 #if !defined(__EMSCRIPTEN__)
@@ -285,7 +282,6 @@ RenderResult GameWindow::Render()
         const u64 calcStartNs = g_NativePerfTelemetry.enabled ? SDL_GetTicksNS() : 0;
 #endif
 #ifdef TH_ENABLE_NETPLAY
-        Netplay::Th07DeterminismProbe::BeforeSimulationTick();
         if (Netplay::Th07LanStageProbe::Requested())
         {
             chainRes = Netplay::Th07LanStageProbe::RunCalcChain();
@@ -293,13 +289,9 @@ RenderResult GameWindow::Render()
         }
         else
         {
-            chainRes = Netplay::Th07RollbackProbe::RunCalcChain();
+            chainRes = g_Chain.RunCalcChain();
             lastSimulationTickAdvanced = true;
         }
-        Netplay::Th07DeterminismProbe::AfterSimulationTick(chainRes);
-#ifndef EAGLER_CALLBACK_HOST
-        Netplay::Th07LanCoreProbe::OnSimulationTick();
-#endif
 #else
         chainRes = g_Chain.RunCalcChain();
 #endif

@@ -1,4 +1,4 @@
-import test from 'node:test';import assert from 'node:assert/strict';import {core,oracle,memory,string,report,enableNativeMath} from './helpers.mjs';import {bits} from './ecl-fixtures.mjs';import {bulletFields} from './bullet-state-fields.mjs';
+import test from 'node:test';import assert from 'node:assert/strict';import {core,oracle,memory,string,report,enableNativeMath} from './helpers.mjs';import {bits} from '../../../gameplay/ecl-fixtures.mjs';import {bulletFields} from './bullet-state-fields.mjs';
 const fields=[...bulletFields,[16,0,0x66c,4],[17,0,0xcbc,20],[17,1,0xcf0,4],[18,0,0xd4c,20],[19,0,0xb0c,20],[20,0,0x9d4,4],[21,0,0x658,4],[22,0,0x24,4],[23,0,0x688,4],[24,0,0xe50,2],[25,0,0x20,4],[26,0,0x558,4],[27,0,0xdf0,48],[28,0,0xe20,4],[29,0,0xc40,4],[29,1,0xc44,4],[30,0,0xe68,20],[31,0,0xe54,20],[32,0,0x664,4],[33,0,0x668,4],[36,0,0x64c,8],[37,0,0xe24,20],[38,0,0xe38,20],[39,0,0xe4c,4],[40,0,0x4b8,4],[41,0,0x54,12],[42,0,0x564,4],[48,0,0xe80,4],[49,0,0x678,4]];
 test('TH17 all bullet appearance animation parameters match original callback',async()=>{
  const c=await core(),m=await oracle(),bullet=m.allocate(0x1500);let checks=0;

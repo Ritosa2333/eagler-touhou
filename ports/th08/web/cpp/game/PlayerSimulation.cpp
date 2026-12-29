@@ -1,6 +1,5 @@
 #include "PlayerSimulation.hpp"
 #include "Presentation.hpp"
-#include "PresentationAudit.hpp"
 #include <algorithm>
 namespace th08 {
 namespace {
@@ -62,7 +61,7 @@ void PlayerSimulation::graze(const Vec3& position,bool laser){
 }
 i32 PlayerSimulation::damage(const Vec3& position,const Vec3& size,i32& time_items,i32* bomb_hit){synchronize_shots();const i32 result=shots.damage(position,size,time_items,bomb_hit);failed|=shots.failure!=PlayerShots::Failure::None;return result;}
 bool PlayerSimulation::draw(const Vec2& offset,bool impacts){
-    TH08_AUDIT_SCOPE(Player,&state.motion,state.motion.animation.currentTimeInScript.current,impacts?1:0);
+
     const bool failed_before=failed;const auto shot_failure_before=shots.failure;
     if(!presentation::render_only)synchronize_shots();shots.draw(impacts,offset);if(!presentation::render_only)failed|=shots.failure!=PlayerShots::Failure::None;
     if(!impacts){

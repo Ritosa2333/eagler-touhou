@@ -63,7 +63,7 @@ Web 房间里，隐藏的标签页可能停掉渲染回调，其他玩家仍会�
 | [th13](../../ports/th13-mp/web/cpp/multiplayer/Session.cpp)、[th15](../../ports/th15-mp/web/cpp/sdl/BrowserRuntime.cpp)、[th17](../../ports/th17-mp/web/cpp/multiplayer/Session.cpp) | 可逐帧交付分歧之前的记录。th15 切场时允许结束本段重演，复用已采样输入。th17 控制连续触控等待和重演预算，重演未完不能退房 |
 | [th14](../../ports/th14-mp/runtimes/th12/th12_web/cpp/multiplayer/RoomTh14.cpp) | 逐帧核对所有席的实际输入。重开指令保留在录像里，旁观与房间状态跟随同份确认记录 |
 
-[帧驱动测试](../../tests/runtime/frame-driver.mjs)把作品适配器与联机核心一起编译。以 [th05](../../tests/th05/frame-driver.cpp) 为例，同一段输入按时送达、提前整批送达或在重演途中再次纠正，逐次检查可见帧和音效。用 [th14 房间测试](../../tests/th14/room-frames.cpp) 对比两席、三席的世界状态、录像字节和旁观进度。
+[帧驱动测试](../../tests/runtime/frame-driver.mjs)把作品适配器与联机核心一起编译。以 [th05](../../tests/th05/frame-driver.cpp) 为例，同一段输入按时送达、提前整批送达或在重演途中再次纠正，逐次检查可见帧和音效。用 [th14 房间测试](../../tests/netplay/th14/room-frames.cpp) 对比两席、三席的世界状态、录像字节和旁观进度。
 
 ### 世界和外部效果
 
@@ -120,7 +120,7 @@ npm run ports:rooms -- --game=th09 --url=http://127.0.0.1:8130/ --output=/path/t
 
 ```sh
 node --test --test-concurrency=1 tests/th08/frame-driver.test.mjs tests/th09/frame-driver.test.mjs tests/th10/frame-driver.test.mjs tests/runtime/journal-frame-driver.test.mjs tests/th13/frame-driver.test.mjs tests/th15/frame-driver.test.mjs
-cmake -S ports/th17-mp/web/tests/multiplayer -B artifacts/check-th17
+cmake -S ports/th17-mp -B artifacts/check-th17 -DEAGLER_BUILD_SDL_HOST=OFF -DBUILD_TESTING=ON
 cmake --build artifacts/check-th17 --target th17-multiplayer-session
 ctest --test-dir artifacts/check-th17 -R '^th17-multiplayer-session$' --no-tests=error --output-on-failure
 ```

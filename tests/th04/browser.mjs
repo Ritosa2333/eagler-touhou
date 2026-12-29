@@ -1,3 +1,4 @@
+import {tmpdir} from 'node:os';
 import assert from 'node:assert/strict';
 import {createServer} from 'node:http';
 import {readFile,mkdir,writeFile} from 'node:fs/promises';
@@ -8,10 +9,10 @@ import {findChromiumExecutable} from '../../launcher/lib/chromium-executable.mjs
 const require=createRequire(new URL('../../launcher/package.json',import.meta.url)),puppeteer=require('puppeteer-core');
 const {build}=require('esbuild');
 const touchDriver=(await build({entryPoints:[resolve(import.meta.dirname,'../../launcher/app/services/player-direct-touch.ts')],bundle:true,format:'esm',platform:'browser',write:false})).outputFiles[0].contents;
-const root=resolve(import.meta.dirname,'../..'),portRoot=resolve(root,'ports/th04'),runtime=resolve(portRoot,'build-eagler'),out=resolve(portRoot,'.cache/browser');
+const root=resolve(import.meta.dirname,'../..'),portRoot=resolve(root,'ports/th04'),buildRoot=resolve(process.env.PC98_TEST_BUILD_ROOT||portRoot),runtime=resolve(buildRoot,'build-eagler'),out=resolve(process.env.PC98_TEST_OUTPUT_DIR||tmpdir(),'th04/browser');
 await mkdir(out,{recursive:true});
-const split=process.env.PC98_TEST_SPLIT==='1'?await(await import('../../tools/ports/pc98-split-harness.mjs')).pc98SplitFixture(portRoot,'th04'):null;
-const data=split?.data??await readFile(resolve(portRoot,'content/th04.data'));
+const split=process.env.PC98_TEST_SPLIT==='1'?await(await import('../../tools/ports/pc98-split-harness.mjs')).pc98SplitFixture(buildRoot,'th04'):null;
+const data=split?.data??await readFile(resolve(buildRoot,'content/th04.data'));
 let browser,relay,log='';const sockets=[],errors=[],requests=[],failures=[],results=[];
 const wait=async(check,label,ms=90000)=>{const end=Date.now()+ms;while(Date.now()<end){if(await check())return;await new Promise(r=>setTimeout(r,100));}throw Error(label+' timeout\n'+log);};
 const html=`<!doctype html><style>body{margin:0;background:#111}iframe{width:640px;height:480px;border:0}</style><script>

@@ -22,7 +22,7 @@ void load_table(LocalizationTable& table,const char* name){
 }
 }
 Application::Application():state(std::make_unique<ApplicationState>()){}Application::~Application()=default;
-bool Application::initialize(bool device){return state->initialize(device);}bool Application::step(u32 h,u32 p,u32 r,float fps,bool lost){return state->step(h,p,r,fps,lost);}const std::string& Application::error()const{return state->failure;}const i32* Application::projection()const{return state->projection();}
+bool Application::initialize(bool device){return state->initialize(device);}bool Application::step(u32 h,u32 p,u32 r,float fps,bool lost){return state->step(h,p,r,fps,lost);}const std::string& Application::error()const{return state->failure;}
 bool ApplicationState::fail(const std::string& why){if(failure.empty())failure=why.empty()?"TH17 application operation failed":why;return false;}
 bool ApplicationState::localized_message(const std::string& name)const{
  SDL_PathInfo info;
@@ -308,9 +308,5 @@ bool ApplicationState::step(u32 held,u32 pressed,u32 repeated,float fps,bool los
  mark_phase(2);
 #endif
  return ok;
-}
-const i32* ApplicationState::projection(){
- projected.fill(0);projected[0]=title?0:ending?2:run?1:-1;projected[1]=i32(flow.current);projected[2]=progress.stage;projected[3]=progress.difficulty;projected[4]=progress.character;projected[5]=scene()&&scene()->controller?scene()->controller->age.current:0;projected[6]=i32(progress.scene_flags);projected[7]=i32(frames);
- if(title){projected[8]=i32(title->state.screen);projected[9]=title->state.substate;projected[10]=title->state.menu.selected;projected[11]=title->state.menu.count;projected[12]=i32(selection.mode_flags);}else if(scene()){const auto& b=scene()->battle;projected[8]=b.score.score;projected[9]=b.session.extra_lives;projected[10]=b.session.bombs;projected[11]=b.session.power;projected[12]=i32(progress.scoring.mode_flags);projected[13]=b.session.deaths;projected[14]=pause?i32(pause->state.screen):0;projected[15]=b.enemy_world.current_chapter;}return projected.data();
 }
 }

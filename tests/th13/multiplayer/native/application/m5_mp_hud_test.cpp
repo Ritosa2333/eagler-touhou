@@ -1,4 +1,5 @@
-#include "test_paths.hpp"
+#include "audio/offline.hpp"
+#include "harness/test_paths.hpp"
 #include "ui/ui_test_fixtures.hpp"
 #include "ecl/ecl_test_fixtures.hpp"
 #include "harness/test_framework.hpp"
@@ -743,7 +744,7 @@ TEST(mp_hud_world_restore_immediate_draw) {
     CHECK(assets && root); if (!assets || !root) return;
     th13test::set_save_path("hud-restore-draw.bin");
     sdl::ApplicationState app;
-    CHECK(app.audio_device.initialize_for_test(assets, std::string(root) + "/games/th13/thbgmogg.dat"));
+    CHECK(th13test::load_music(app.audio_device, assets, std::string(root) + "/games/th13/thbgmogg.dat"));
     CHECK(app.initialize(false));
     CHECK(app.configure_multiplayer(3, {0, 1, 3}, 0));
     CHECK(app.start_game(1));

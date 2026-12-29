@@ -34,11 +34,6 @@ def declared_source_targets():
 def runtime_source(workspace, target):
     game = target["game"]
     repo = workspace / target["directory"]
-    if game in ("th06", "th07"):
-        source = (repo / "resources/shell.html").read_text(encoding="utf-8")
-        start = source.index("const browserKeyboardDown = new Map();")
-        end = source.index('window.addEventListener("message"', start)
-        return "const launched=true,protocol='eagler-touhou/1',game='" + game + "',epoch=1;window.Module={eaglerControls:{},eaglerOptions:{}};" + source[start:end] + "\nwindow.clearRuntime=clearBrowserKeyboard;window.getKeys=()=>({bits:Module.eaglerControls.keyboardBits||0,pulse:Module.eaglerControls.keyboardPulseBits||0});"
     if game == "th12":
         return managed_runtime_fixture(repo)
     receiver = (workspace / "common/browser/directory-keyboard.mjs" if game == "th05" or target["kind"] == "managed-import"
@@ -82,19 +77,59 @@ def bundle_runtime_fixture(contents):
     return subprocess.run(["node", "--input-type=module", "-e", script], cwd=ROOT, capture_output=True, text=True, encoding="utf-8", check=True).stdout
 
 
+def open_runtime(page, workspace, target):
+    game = target["game"]
+    shell = game in ("th06", "th07")
+    if shell:
+        # Fill Emscripten's script slot with a key sink. The whole production
+        # shell, including focus handling and the launch inbox, runs unmodified.
+        template = workspace / target["directory"] / "resources/shell.html"
+        html = template.read_text(encoding="utf-8").replace("{{{ SCRIPT }}}", """<script>
+          window.FS={writeFile(){}};
+          Object.assign(Module,{eaglerBuiltAt:'2026-12-01T00:00:00Z',callMain(){}});
+          window.clearRuntime=Module.eaglerResetBrowserKeyboard;
+          window.getKeys=()=>({bits:Module.eaglerControls.keyboardBits,pulse:Module.eaglerControls.keyboardPulseBits});
+          Module.onRuntimeInitialized();
+        </script>""")
+    else:
+        html = '<canvas tabindex="0" width="200" height="100"></canvas>'
+    host = ('<div id="host" tabindex="0">host input</div>'
+            f'<iframe src="/runtime?hosted=1&runtimeEpoch=1&runtimeVariant={target["variant"]}"></iframe>')
+    page.route("http://keyboard.test/**", lambda route: route.fulfill(
+        content_type="text/html", body=html if "/runtime" in route.request.url else host))
+    page.goto("http://keyboard.test/")
+    frame = page.frames[1]
+    frame.wait_for_selector("canvas")
+    if shell:
+        page.evaluate("""async game=>{
+          const target=document.querySelector('iframe').contentWindow;
+          function send(command,options={}) {
+            return new Promise((resolve,reject)=>{
+              const timer=setTimeout(()=>reject(Error(command+' timeout')),5000);
+              function receive({source,data}) {
+                if(source!==target||data?.request!==command)return;
+                removeEventListener('message',receive);clearTimeout(timer);
+                data.ok?resolve():reject(Error(data.error));
+              }
+              addEventListener('message',receive);
+              target.postMessage({protocol:'eagler-touhou/1',game,epoch:1,request:command,command,...options},location.origin);
+            });
+          }
+          await send('configure',{music:'none',resources:[],sharedResources:[],options:{}});
+          await send('launch');
+        }""", game)
+    else:
+        frame.add_script_tag(content=runtime_source(workspace, target))
+    return frame
+
+
 def run(browser, launcher, workspace, target, broken=False):
     game = target["game"]
     page = browser.new_page()
     errors = []
     page.on("pageerror", lambda error: errors.append(str(error)))
     page.on("console", lambda message: errors.append(message.text) if message.type == "error" else None)
-    page.route("http://keyboard.test/**", lambda route: route.fulfill(content_type="text/html", body=(
-        '<canvas tabindex="0" width="200" height="100"></canvas>' if "/runtime" in route.request.url else
-        '<div id="host" tabindex="0">host input</div><iframe src="/runtime?runtimeEpoch=1"></iframe>')))
-    page.goto("http://keyboard.test/")
-    frame = page.frames[1]
-    frame.wait_for_selector("canvas")
-    frame.add_script_tag(content=runtime_source(workspace, target))
+    frame = open_runtime(page, workspace, target)
     frame.evaluate("window.fixtureKeyDown=code=>typeof window.__eaglerKeyboardInputBridge?.keyDown==='function'?__eaglerKeyboardInputBridge.keyDown(code):getKeys().keys.includes(code)")
     page.add_script_tag(content=launcher)
     page.evaluate("""game=>{
@@ -252,15 +287,10 @@ def run(browser, launcher, workspace, target, broken=False):
     return {"game": game, "variant": target["variant"], "keyboardBoundary": "PASS", "transport": "postMessage" if game == "th12" else "synchronous"}
 
 
-def main():
-    parser = argparse.ArgumentParser()
-    parser.add_argument("--workspace", type=Path, default=ROOT.parent, help="Monorepo root")
-    parser.add_argument("--game", help="Comma-separated STG products")
-    parser.add_argument("--variant", choices=["normal", "multiplayer", "all"], default="all")
-    args = parser.parse_args()
-    command = ["node", str(ROOT.parent / "tools/ports/runtime-targets.mjs"), "--input-profile=standard", "--variant=" + args.variant]
-    if args.game is not None:
-        command.append("--game=" + args.game)
+def keyboard_targets(game, variant):
+    command = ["node", str(ROOT.parent / "tools/ports/runtime-targets.mjs"), "--input-profile=standard", "--variant=" + variant]
+    if game is not None:
+        command.append("--game=" + game)
     catalog_targets = json.loads(subprocess.run(command, capture_output=True, text=True, encoding="utf-8", check=True).stdout)
     declared = {(target["game"], target["variant"]): target["kind"] for target in declared_source_targets()}
     targets = [{**target, "kind": declared[target["game"], target["variant"]]}
@@ -272,7 +302,17 @@ def main():
         definition = build["variants"][target["variant"]]
         assert build.get("builder") == "prebuilt" and build.get("sourceBuild") is None and definition.get("sourceBuild") is None, (
             f"{target['game']}/{target['variant']} has no declared source-build test owner")
-    assert targets, "No source-declared Runtime targets for keyboard receiver extraction"
+    assert targets, "No source-declared Runtime targets for keyboard receiver testing"
+    return targets, source_less
+
+
+def main():
+    parser = argparse.ArgumentParser()
+    parser.add_argument("--workspace", type=Path, default=ROOT.parent, help="Monorepo root")
+    parser.add_argument("--game", help="Comma-separated STG products")
+    parser.add_argument("--variant", choices=["normal", "multiplayer", "all"], default="all")
+    args = parser.parse_args()
+    targets, source_less = keyboard_targets(args.game, args.variant)
     launcher = bundle_launcher()
     with sync_playwright() as p:
         browser = p.chromium.launch(headless=True)

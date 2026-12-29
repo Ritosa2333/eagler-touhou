@@ -11,8 +11,7 @@ set_property(DIRECTORY APPEND PROPERTY CMAKE_CONFIGURE_DEPENDS ${normal_inputs}
 # COPY_FILE preserves object dependencies across incremental builds.
 execute_process(COMMAND "${TH128_NODE}" tools/project-coop-core.mjs "${CMAKE_CURRENT_BINARY_DIR}"
     WORKING_DIRECTORY "${CMAKE_CURRENT_SOURCE_DIR}" OUTPUT_VARIABLE stage COMMAND_ERROR_IS_FATAL ANY)
-# Node returns a native Windows path. Compare its parent in CMake's path format.
-cmake_path(CONVERT "${stage}" TO_CMAKE_PATH_LIST stage)
+cmake_path(CONVERT "${stage}" TO_CMAKE_PATH_LIST stage NORMALIZE)
 cmake_path(GET stage PARENT_PATH stage_parent)
 cmake_path(GET stage FILENAME stage_name)
 if(NOT stage_parent STREQUAL CMAKE_CURRENT_BINARY_DIR OR NOT stage_name MATCHES "^compile-[a-zA-Z0-9]+$"
@@ -36,4 +35,7 @@ file(REMOVE_RECURSE "${stage}")
 
 th128_add_core(th128mp_runtime "${projected}")
 target_include_directories(th128mp_runtime PRIVATE native)
-th128_test_core(th128mp_runtime TH128_TEST_COOP)
+
+if(BUILD_TESTING AND NOT CMAKE_CROSSCOMPILING)
+    include(../../tests/th128/core.cmake)
+endif()

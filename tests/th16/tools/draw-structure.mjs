@@ -1,5 +1,5 @@
 // 绘制调用流的"结构"行与整段摘要，口径与 tools/oracle/draw-compare.py 的 structure_lines / frame_digests 逐字一致。
-// tests/th16/draw.test.mjs 用 structureLines 对移植侧复算每帧结构摘要；tests/th16/draw-long.test.mjs 用 digestStream 把整段跑折成段摘要。
+// tests/th16/harness/draw.test.mjs 用 structureLines 对移植侧复算每帧结构摘要；tests/th16/harness/draw-long.test.mjs 用 digestStream 把整段跑折成段摘要。
 import {createHash} from 'node:crypto';
 import {createInterface} from 'node:readline';
 

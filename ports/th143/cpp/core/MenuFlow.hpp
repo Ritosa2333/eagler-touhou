@@ -8,7 +8,6 @@ static int bgRoot=-1,logoRoot=-1,versionRoot=-1,queuedScreen=-1,queuedFrames=0,q
 static int helpRoots[5]{-1,-1,-1,-1,-1},helpImage=-1,musicRows[9],musicText[8];
 static int keyButtons[4]{0,1,2,5},savedButtons[4]{0,1,2,5};
 static bool tutorialComplete=false;static int unlockedDays=1;
-static bool testUnlocks=false;
 static int lastGameDay=0,lastGameScene=0;
 struct SceneRecord {int attempts=0,clears=0,score=0,mask=0;};
 static SceneRecord sceneRecords[10][10];
@@ -45,7 +44,7 @@ static void tickMusicComments(){if(commentCursor>=8)return;if(commentTimer++%2)r
 static void musicSelect(){for(int k=0;k<menu_data::musicCount;k++){
  if(musicRows[k]<0)continue;setText(musicRows[k],progress::musicHeard(k)?menu_data::musicTitle[k]:menu_data::musicLocked[k]);signal(musicRows[k],k==state.selected?2:3);
  }}
-static void nicknameText(){bool unlocked=testUnlocks||progress::achievement(state.selected);for(int k=0;k<used;k++){auto&v=vms[k];if(!v.alive||v.bank!=1)continue;if(v.script>=213&&v.script<=216){int line=v.script-213;v.textKey=line==0?(unlocked?menu_data::trophyKeys[state.selected][0]:84990):menu_data::trophyKeys[state.selected][line+(unlocked?3:0)];v.hires=true;signal(k,2);}}}
+static void nicknameText(){bool unlocked=progress::achievement(state.selected);for(int k=0;k<used;k++){auto&v=vms[k];if(!v.alive||v.bank!=1)continue;if(v.script>=213&&v.script<=216){int line=v.script-213;v.textKey=line==0?(unlocked?menu_data::trophyKeys[state.selected][0]:84990):menu_data::trophyKeys[state.selected][line+(unlocked?3:0)];v.hires=true;signal(k,2);}}}
 static void nicknameNoticeDisplay(bool show){
  // 00465917: queued5 hides the four retained text VMs; 00465890's
  // owner-complete branch rebuilds title85/ASCII19 and restores textlabel4.
@@ -56,13 +55,12 @@ static void nicknameNoticeDisplay(bool show){
  }
 }
 static bool nicknameNoticeGate(){
- if(testUnlocks)return false;
  if(noticeMenuBusy()){nicknameNoticeObserved=true;return true;}
  if(nicknameNoticeObserved){nicknameNoticeObserved=false;nicknameNoticeDisplay(true);return true;}
  if(progress::peekHint()==39){nicknameNoticeDisplay(false);nicknameNoticeObserved=nicknameNoticeStartAllowed=true;return true;}
  return false;
 }
-static bool menuNoticeCanStart(){return selectorNoticeCanStart()||(nicknameNoticeStartAllowed&&state.screen==7&&state.substate==2&&!queuedFrames&&!testUnlocks);}
+static bool menuNoticeCanStart(){return selectorNoticeCanStart()||(nicknameNoticeStartAllowed&&state.screen==7&&state.substate==2&&!queuedFrames);}
 static void enterPage(int screen,int selected,bool selectorFromGame=false){
  if(state.screen==9){itemsStop();selectorHideDeclaration();}resetPage();state.screen=screen;state.screenFrame=0;state.selected=selected;state.detail=0;state.page=0;state.substate=1;state.message=0;
  nicknameNoticeObserved=nicknameNoticeStartAllowed=false;
@@ -85,7 +83,7 @@ static void enterPage(int screen,int selected,bool selectorFromGame=false){
   progress::enterSelector();unlockedDays=progress::unlockedDays();
   // 004624e0 case0 rolls back equipment temporarily lent for an unfinished
   // acquisition story. 004e4728 is the selected slot, not the secondary ID.
-  if(!testUnlocks){int tier=progress::itemTier();if((tier==0&&state.primaryId==4)||(tier<2&&state.primaryId==6))state.primary=state.primaryId=0;
+  {int tier=progress::itemTier();if((tier==0&&state.primaryId==4)||(tier<2&&state.primaryId==6))state.primary=state.primaryId=0;
    if(!progress::storyDone(5)&&progress::secondaryEnabled()){progress::data[progress::Secondary]=0;++progress::revision;state.itemSlot=0;}}
   state.page=std::clamp(lastGameDay,0,unlockedDays-1);state.selected=std::clamp(lastGameScene+1,0,menu_data::days[state.page]);state.scene=state.selected-1;
   pageSpawn(1,147);pageSpawn(1,110);pageSpawn(1,109);pageSpawn(1,114);pageSpawn(1,selectorStatsScript());pageSpawn(1,159);pageSpawn(3,19);itemsBegin();selectorBegin(selectorFromGame);break;
@@ -165,7 +163,7 @@ static void menuFlow(u32 pressed){
    if(state.detail==2&&state.screenFrame>=20){helpImage=pageSpawn(4,9);setText(helpImage,70001+state.selected);state.detail=1;state.screenFrame=0;}}
   return;
  }
- if(state.screen==7){if(nicknameNoticeGate())return;int old=state.selected;auto available=[](int n){return n<60||testUnlocks||progress::achievement(n);};
+ if(state.screen==7){if(nicknameNoticeGate())return;int old=state.selected;auto available=[](int n){return n<60||progress::achievement(n);};
   // 00465890 wraps70 entries vertically and skips just the locked final-row
   // cell; horizontal movement wraps within its row, skipping locked entries.
   for(int bit:{1,2})if(pressed&bit){int delta=bit==1?-10:10;state.selected=(state.selected+delta+70)%70;if(!available(state.selected))state.selected=(state.selected+delta+70)%70;}
@@ -206,7 +204,7 @@ static void itemValues(){char text[40];
  if(parameterScript>=0){if(id==1)std::snprintf(text,sizeof(text),"%d%%",parameter);else if(id==5)std::snprintf(text,sizeof(text),"%.0f%%",parameter*100.f/256);else std::snprintf(text,sizeof(text),"%.2fs",parameter/60.f);valueAt(descendantScript(itemStats,6,parameterScript),text,160,1,(info.parameterBoost?224.f:208.f)/255,(info.parameterBoost?128.f:224.f)/255);}
 }
 static void gameValues(){if(state.screen!=9||state.substate!=2)return;char text[40];
- if(state.selected==0){int root=pageRoot(159),seconds=progress::data[progress::PlayCentis]/100,awards=0;for(int id=0;id<70;id++)awards+=testUnlocks||progress::achievement(id);
+ if(state.selected==0){int root=pageRoot(159),seconds=progress::data[progress::PlayCentis]/100,awards=0;for(int id=0;id<70;id++)awards+=progress::achievement(id);
   // 00464961 / 00464a15 / 00464ab7: play centiseconds, distinct scene
   // clears, and all70 achievement flags (14 unrolled groups of5).
   std::snprintf(text,sizeof(text),"%d:%.2d:%.2d",seconds/3600,seconds/60%60,seconds%60);valueAt(descendantScript(root,1,160),text,136);
@@ -219,7 +217,7 @@ static void menuOverlay(){
  gameValues();
  char buf[180];
  if(state.screen==4&&state.substate==2){for(int n=0;n<25;n++){if(state.page==0)std::snprintf(buf,sizeof(buf),"No.%.2d ------------ --/--/-- --:--  ---  ---%%",n+1);else std::snprintf(buf,sizeof(buf),"User  ------------ --/--/-- --:--  ---  ---%%");bool sel=n==state.selected;const auto&e=replay_menu::entries[state.page*25+n];ascii(e.present?e.row:buf,114,80+n*15,sel?1:128.f/255,sel?1:128.f/255,sel?0:128.f/255,0);}}
- if(state.screen==7&&state.substate==2&&!noticeMenuBusy()&&!nicknameNoticeObserved){for(int n=0;n<70;n++){bool unlocked=testUnlocks||progress::achievement(n);if(n>=60&&!unlocked)continue;bool sel=n==state.selected;if(unlocked)std::snprintf(buf,sizeof(buf),"%2d",n+1);else std::strcpy(buf,"--");ascii(buf,130+(n%10)*38,76+(n/10)*34,sel?1:112.f/255,sel?1:112.f/255,sel?1:112.f/255,4);}}
+ if(state.screen==7&&state.substate==2&&!noticeMenuBusy()&&!nicknameNoticeObserved){for(int n=0;n<70;n++){bool unlocked=progress::achievement(n);if(n>=60&&!unlocked)continue;bool sel=n==state.selected;if(unlocked)std::snprintf(buf,sizeof(buf),"%2d",n+1);else std::strcpy(buf,"--");ascii(buf,130+(n%10)*38,76+(n/10)*34,sel?1:112.f/255,sel?1:112.f/255,sel?1:112.f/255,4);}}
 }
 
 // Preserve handles while reclaiming finished effects. No resetting live menu animation clocks.

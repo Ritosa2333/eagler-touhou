@@ -64,15 +64,10 @@ namespace Thsss.Tools.TransformSources
 				// The native build runs on 32-bit .NET Framework, where Math.Sin/Cos/Atan2
 				// are the x87 FSIN/FCOS/FPATAN instructions. WASM has no x87, so the
 				// browser build takes the software reproduction of those results.
-				// THSSS_X87_MATH=0 builds the same sources with the platform libm instead,
-				// which is only useful for A/B replay comparisons.
-				if (Environment.GetEnvironmentVariable("THSSS_X87_MATH") != "0")
-				{
-					text = text.Replace("Math.Sin(", "Thsss.Numerics.X87Math.Sin(");
-					text = text.Replace("Math.Cos(", "Thsss.Numerics.X87Math.Cos(");
-					text = text.Replace("Math.Atan2(", "Thsss.Numerics.X87Math.Atan2(");
-					text = text.Replace("Math.Atan(", "Thsss.Numerics.X87Math.Atan(");
-				}
+				text = text.Replace("Math.Sin(", "Thsss.Numerics.X87Math.Sin(");
+				text = text.Replace("Math.Cos(", "Thsss.Numerics.X87Math.Cos(");
+				text = text.Replace("Math.Atan2(", "Thsss.Numerics.X87Math.Atan2(");
+				text = text.Replace("Math.Atan(", "Thsss.Numerics.X87Math.Atan(");
 				// Windows file lookup is case-insensitive; the unpacked content
 				// filesystem is not. Reads go through the port's case-insensitive
 				// resolver so a differently-cased asset still loads.

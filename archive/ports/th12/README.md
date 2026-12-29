@@ -6,19 +6,19 @@
 
 旧索引来自 `Tweet-META/th12` 的 `eagler` 分支，提交 `c322e8ad7a3fa1276dd6dc377c0b5184d4f834bd`。原版执行样本使用[版本记录](../../../ports/th12/scripts/retail-versions.json)中标为 `Pinned 1.00b behavior-reference executable` 的文件。该文件与零售版校验值不同。
 
-本地 `decompiled/assembly/` 与 `decompiled/pseudocode/` 可按地址对应，`functions.json` 保存候选函数和调用关系。angr 10.0.1.post1 生成的类型、调用约定、函数边界和浮点表达式可能有误。复核从[分析脚本](../../../ports/th12/scripts/reverse/)和同地址指令入手。反编译结果不进入运行库，权利范围见[来源声明](../../../ports/th12/NOTICE.md)。
+本地 `decompiled/assembly/` 与 `decompiled/pseudocode/` 可按地址对应，`functions.json` 保存候选函数和调用关系。angr 10.0.1.post1 生成的类型、调用约定、函数边界和浮点表达式可能有误。复核从[分析脚本](../../../tests/th12/reverse/)和同地址指令入手。反编译结果不进入运行库，权利范围见[来源声明](../../../ports/th12/NOTICE.md)。
 
 ## 画面与录像证据
 
-[Windows 逐帧检查器](../../../ports/th12/tools/frame-inspector/server.py)把原版窗口和旧网页的 `site/preview.html` 放在一起比较。旧环境从 `ports/th12` 启动，要求本机已具备原版、录像、旧网页和对应素材。
+[Windows 逐帧检查器](../../../tests/th12/frame-inspector/server.py)把原版窗口和旧网页的 `site/preview.html` 放在一起比较。旧环境从 `ports/th12` 启动，要求本机已具备原版、录像、旧网页和对应素材。
 
 ```powershell
-python tools/frame-inspector/server.py --original "C:/Games/th12" --common ../../common
+python ../../tests/th12/frame-inspector/server.py --original "C:/Games/th12" --common ../../common
 ```
 
 在 <http://127.0.0.1:8113/> 选择同一录像和关卡。用工具停帧，按实际消耗的录像输入游标对齐。Esc 菜单暂停期间仍会提交画面。首次不一致写到 `artifacts/frame-inspector/first-difference.json`。原版窗口被遮挡时，GDI 截图不足以证明像素一致。
 
-[独立录像验证器](../../../ports/th12/tools/replay-verifier/check-gameplay.mjs)的整局样本需要独立原版轨迹。历史 `th12-gameplay-trace/2` 记录资源、程序和录像身份，每消耗一帧输入就写一条状态，以完成记录收尾。旧原版采集器只能运行随机数与录像解密片段，不能提供完整原版进度。不能把候选程序自己的输出当成原版轨迹。详见[当时的样本和判据](https://github.com/Ritosa2333/eagler-touhou/blob/25341aa6d8862736b70a4a50e9b06ea09e33b597/ports/th12/tools/replay-verifier/README.md)。
+[独立录像验证器](../../../tests/replay/th12/check-gameplay.mjs)的整局样本需要独立原版轨迹。历史 `th12-gameplay-trace/2` 记录资源、程序和录像身份，每消耗一帧输入就写一条状态，以完成记录收尾。旧原版采集器只能运行随机数与录像解密片段，不能提供完整原版进度。不能把候选程序自己的输出当成原版轨迹。详见[当时的样本和判据](https://github.com/Ritosa2333/eagler-touhou/blob/25341aa6d8862736b70a4a50e9b06ea09e33b597/ports/th12/tools/replay-verifier/README.md)。
 
 ## 练习功能来源
 

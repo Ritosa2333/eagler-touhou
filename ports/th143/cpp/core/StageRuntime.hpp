@@ -24,7 +24,7 @@ static bool playerControlActive(){return status.phase==1||status.phase==3||statu
 // Supervisor 12 path is a separate native transition, not that menu action.
 static bool nextAttemptPending=false,nextScenePending=false,nextSceneTransition=false;static GameClock nextSceneClock;
 static std::vector<int> bgAnims;static int bgOverlay[8],bgOverlayLayer[8];
-static u32 input=0;static bool testInvulnerable=false;static int player=-1,playerDirection=0,shotClock=-1,bossBank=12,bossAnims[24],bossActor=-1,chargeEffect=-1,flags=3,startTimer=-1,deadClock=0;struct BossHud {int root=-1,fixed[2]{-1,-1},phase[4]{-1,-1,-1,-1};float smooth=0;bool near=false;};static BossHud bossHuds[2];
+static u32 input=0;static int player=-1,playerDirection=0,shotClock=-1,bossBank=12,bossAnims[24],bossActor=-1,chargeEffect=-1,flags=3,startTimer=-1,deadClock=0;struct BossHud {int root=-1,fixed[2]{-1,-1},phase[4]{-1,-1,-1,-1};float smooth=0;bool near=false;};static BossHud bossHuds[2];
 // Player +6a4 / +6b8 are independent CTimers, reset by 0044c440.
 static GameClock playerFocusClock,playerFireClock,playerShotClock,deadGameClock,stageMenuClock;static int deadStage=0;
 static void resetDeathClock(){deadClock=0;deadStage=0;deadGameClock.set();}
@@ -308,7 +308,7 @@ static void syncBulletPosition(Projectile&b){if(b.vm>=0){vms[b.vm].offsetX=320+b
 // only the inner Hit branch checks whether the player can be hit.
 static bool bulletContact(Projectile&b){
  float dx=b.x-status.px,dy=b.y-status.py,d2=dx*dx+dy*dy,r=b.w*b.bulletScale,pr=stage_data::hitRadius;
- if(d2<pr*pr+r*r){if(playerControlActive()&&!testInvulnerable&&!ui.invulnerable){if(!skillOnHit()){playerDie();}if(!b.cancelInhibit)cancelBullet(b,true);return true;}}
+ if(d2<pr*pr+r*r){if(playerControlActive()&&!ui.invulnerable){if(!skillOnHit()){playerDie();}if(!b.cancelInhibit)cancelBullet(b,true);return true;}}
  else if(!b.grazed&&d2<(std::max(r/2.5f,40.f)+pr)*(std::max(r/2.5f,40.f)+pr)+r*r){b.grazed=true;grazeItem(b.x,b.y);}
  return false;
 }

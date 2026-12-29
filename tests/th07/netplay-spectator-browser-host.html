@@ -64,9 +64,11 @@
       if (managed) {
         await send("resources", {resources: [{path: "/th07.dat", url: "/assets/th07.dat"}]});
       }
+      const scenario = globalThis.spectatorScenario || {};
+      scenario.observeMusic?.(iframe.contentWindow);
       await send("configure", {
-        music: "none",
-        resources: [],
+        music: scenario.music || "none",
+        resources: scenario.resources || [],
         sharedResources: [{ url: "/assets/msgothic.ttc", path: "/msgothic.ttc" }],
         thpracCatalog: [],
         options: {
@@ -75,20 +77,21 @@
           netplayUrl: relay,
           netplayPlayer: player,
           netplayPlayerCount: playerCount,
-          netplayTestFrames: 12000,
+          netplayTestFrames: scenario.forceStageTransition ? 24000 : 12000,
+          netplayTestStage: scenario.initialStage,
           netplaySeed: 19005,
           netplaySpectatorSizeProbeFrame: 1800,
           netplayDifficulty: Number(params.get("difficulty") || 1),
           netplayChallengeMode: params.get("challenge") === "1",
           netplayIceServers: [],
-          netplayLoadouts: [
+          netplayLoadouts: scenario.loadouts || [
             { character: 0, shot: 0 },
             { character: 1, shot: 1 },
             { character: 0, shot: 1 },
           ].slice(0, playerCount),
-          netplayPhysicalInput: false,
-          netplayScriptedInput: true,
-          netplayStageTransition: stageTransition,
+          netplayPhysicalInput: !!scenario.physical,
+          netplayScriptedInput: !scenario.physical,
+          netplayStageTransition: scenario.forceStageTransition || stageTransition,
           netplayRollbackAudit: true,
           netplayReplayFixtureStart: params.get("replayFixture") === "1",
           netplayTestIncrementalTouch: true,

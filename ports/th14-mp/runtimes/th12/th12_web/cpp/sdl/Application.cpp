@@ -3045,40 +3045,8 @@ EMSCRIPTEN_KEEPALIVE int th14_adopt_managed_archive(th11::u8* bytes,unsigned siz
 #endif
 EMSCRIPTEN_KEEPALIVE int th11_initialize(){if(!th11::sdl::app.initialize())return 0;for(auto& k:th11::sdl::keyboard_map)k.native=SDL_GetScancodeFromName(k.sdl);th11::sdl::initialize_controller();return 1;}
 // Readable while a load is in flight, which is the point: it is the only way to see where a load that never
-// returns had got to. The browser harness polls it and shows it while the welcome panel is up.
+// returns had got to. The host can report it while the welcome panel is up.
 EMSCRIPTEN_KEEPALIVE const char* th11_last_resource(){return th11::last_resource.c_str();}
-#if TH11_DEVELOPMENT_HARNESS
-EMSCRIPTEN_KEEPALIVE int th11_tick(unsigned held){return !th11::sdl::running&&th11::sdl::app.tick(held)?1:0;}
-EMSCRIPTEN_KEEPALIVE int th11_probe_platform_tick(){return !th11::sdl::running&&th11::sdl::sample_and_tick()?1:0;}
-EMSCRIPTEN_KEEPALIVE float th11_probe_player_x(){return th11::sdl::touch_state().x;}
-EMSCRIPTEN_KEEPALIVE int th11_probe_touch_motion(){const auto* b=th11::sdl::app.session.battle.get();return b?b->player_input.movement.touch_mode:0;}
-EMSCRIPTEN_KEEPALIVE int th11_probe_stage(unsigned stage,int character,int subtype,int difficulty){return th11::sdl::app.restart(stage,character,subtype,difficulty);}
-EMSCRIPTEN_KEEPALIVE int th11_probe_finish(){auto& s=th11::sdl::app.session;if(!s.battle)return 0;s.economy.score_units=1234567;s.battle->completion.state.exit=th11::StageExit::Ending;return 1;}
-EMSCRIPTEN_KEEPALIVE int th11_probe_complete(){auto& s=th11::sdl::app.session;
-#if PORT_TITLE == 14
-    if(s.state.phase!=th11::GameSessionPhase::stage||!s.battle||!s.battle->stage_active||s.battle->transitioning||s.battle->pending_stage)return 0;
-#endif
-    return s.battle&&s.battle->dialogue_stage_complete();}
-EMSCRIPTEN_KEEPALIVE int th11_probe_dialogue(int id){auto& app=th11::sdl::app;return app.session.battle&&app.session.battle->start_dialogue(id)&&app.text_events();}
-// A verification hook, not a game feature, and it sits with the other probes for that reason: the browser run's
-// policy cannot dodge, so "the campaign reaches stage six and the ending" cannot be shown from the browser without
-// staying alive. The stage machinery is what is under test there, not the player's dodging.
-EMSCRIPTEN_KEEPALIVE int th11_probe_invincibility(unsigned frames){
-    auto& s=th11::sdl::app.session;if(!s.battle||!s.battle->player)return 0;
-    s.battle->player->state.invincibility.set(int(frames),&s.animations.rate);return 1;
-}
-EMSCRIPTEN_KEEPALIVE unsigned th11_text_writes(){return th11::sdl::app.fonts.writes;}
-EMSCRIPTEN_KEEPALIVE int th11_audio_probe(unsigned command,int value,float x){
-    auto& a=th11::sdl::app.audio;
-    if(command==0)return a.music(value);
-    if(command==1){a.effects.positioned(value,x);a.update();return 1;}
-    if(command==2){for(unsigned n=1;n<=56;++n)a.sound_stop(n);a.effects.reset();return a.music(-1);}
-    if(command==3){a.fade_music(value);return 1;}
-    if(command==4){a.update();return 1;}
-    return 0;
-}
-EMSCRIPTEN_KEEPALIVE const float* th11_audio_samples(){static float pcm[2048];return th11::sdl::app.audio.mix(pcm,1024)?pcm:nullptr;}
-#endif
 EMSCRIPTEN_KEEPALIVE const char* th11_error(){return th11::sdl::app.error.c_str();}
 EMSCRIPTEN_KEEPALIVE unsigned th11_frame(){return th11::sdl::app.session.state.frame;}
 EMSCRIPTEN_KEEPALIVE unsigned th11_phase(){return unsigned(th11::sdl::app.session.state.phase);}
@@ -3410,8 +3378,7 @@ EMSCRIPTEN_KEEPALIVE void th11_touch_options(unsigned enabled,unsigned mode,floa
 EMSCRIPTEN_KEEPALIVE void th11_touch_controls(unsigned enabled,unsigned fire,unsigned focus,unsigned bomb,unsigned escape){using namespace th11::sdl;gestures.enabled=enabled!=0;gestures.controls(fire!=0,focus!=0,bomb,escape,0,0);}
 EMSCRIPTEN_KEEPALIVE void th11_touch_stick(float x,float y){using namespace th11::sdl;gestures.stick_x=std::isfinite(x)?std::clamp(x/32767.f,-1.f,1.f):0;gestures.stick_y=std::isfinite(y)?std::clamp(y/32767.f,-1.f,1.f):0;}
 // Shared-host ABI (mirrors th10/th20 cpp/sdl/GameHost.cpp). The portable
-// eagler-host.mjs drives touch through these names; game entry points above
-// stay TH11-specific for the development harness.
+// eagler-host.mjs drives touch through these names.
 EAGLER_WASM_EXPORT("sdl_touch") void sdl_touch(unsigned type,int id,float x,float y){
 #ifdef EAGLER_WEB_ROOM_HUD
     if(eagler::overlay::HandleBrowserRoomTouch(type,id,x,y))return;

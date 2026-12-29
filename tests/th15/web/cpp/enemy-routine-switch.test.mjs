@@ -1,4 +1,4 @@
-import test from 'node:test';import assert from 'node:assert/strict';import {core,oracle,memory,string,report} from './helpers.mjs';import {bits,ins,resource,call} from './ecl-fixtures.mjs';
+import test from 'node:test';import assert from 'node:assert/strict';import {core,oracle,memory,string,report} from './helpers.mjs';import {bits,ins,resource,call} from '../../../gameplay/ecl-fixtures.mjs';
 const replaceRoutine=(id,name,time)=>{const text=Buffer.from(name+'\0'),n=(text.length+3)&~3,b=Buffer.alloc(24+n);b.writeInt32LE(time);b.writeUInt16LE(800,4);b.writeUInt16LE(b.length,6);b[10]=255;b[11]=2;b.writeInt32LE(id,16);b.writeUInt32LE(n,20);text.copy(b,24);return b;};
 const fork=name=>{const b=call(name,[]);b.writeUInt16LE(15,4);return b;};
 test('TH15 Extra cross-enemy routine replacement preserves original last-candidate lookup, concurrent cleanup and state retention',async()=>{

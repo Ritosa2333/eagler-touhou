@@ -152,7 +152,7 @@ jobs:
     - uses: actions/setup-node@v7
       with:
         node-version: 24
-    - run: python3 -m pip install PyYAML==6.0.3
+    - run: python3 -m pip install PyYAML==6.0.3 unicorn==2.1.4
     - run: python3 -B tools/ci/test_launcher_release_policy.py
     - run: npm run docs:check
     - run: node --test tools/docs/check.test.mjs tools/docs/render-touhou-progress.test.mjs services/edge-home/test-worker.mjs services/edge-home/test-resource-gateway.mjs launcher/tests/test-release-notes-input.mjs
@@ -161,8 +161,10 @@ jobs:
     - name: Check game and relay integration with common
       run: |
         node --test tools/ports/common/*.test.mjs
-        cmake -S common -B "$RUNNER_TEMP/consumers" -DEAGLER_COMMON_BUILD_TESTS=ON -DEAGLER_COMMON_TEST_GAME=all
-        ctest --test-dir "$RUNNER_TEMP/consumers" --no-tests=error --output-on-failure -R '^eagler-common\.(consumers$|pc98\.)'
+        cmake -S common -B "$RUNNER_TEMP/consumers" -DPython3_EXECUTABLE="$(command -v python3)" \
+          -DEAGLER_COMMON_BUILD_TESTS=ON -DEAGLER_COMMON_TEST_GAME=all
+        ctest --test-dir "$RUNNER_TEMP/consumers" --no-tests=error --output-on-failure -R '^eagler-common\.consumers$'
+        ctest --test-dir "$RUNNER_TEMP/consumers" --no-tests=error --output-on-failure -R '^eagler-common\.pc98\.'
     - run: node common/tools/transport-profiles.mjs --check
     - run: node common/tools/sync-adaptive-peer-route.mjs --check
     - run: node common/tools/sync-startup-developers.mjs --check
@@ -202,7 +204,8 @@ jobs:
         tar -xzf "$archive" -C "$RUNNER_TEMP"
         export WASI_SDK_ROOT="$RUNNER_TEMP/${WASI_ARCHIVE%.tar.gz}"
         export EMSDK="$RUNNER_TEMP/emsdk"
-        export TH01_WASM_CXX="$WASI_SDK_ROOT/bin/clang++"
+        export EAGLER_WASI_CXX="$WASI_SDK_ROOT/bin/clang++"
+        export TH01_WASM_CXX="$EAGLER_WASI_CXX"
         export PC98_TEST_PROGRAMS="$RUNNER_TEMP/pc98"
         node tests/pc98/build-programs.mjs
         export TH01_TEST_RUNTIME="$PC98_TEST_PROGRAMS/th01/build-eagler"
@@ -212,7 +215,7 @@ jobs:
         for game in th01 th02 th04; do
           node tests/pc98/packaged-shell.mjs "$game" "$PC98_TEST_PROGRAMS/$game/build-eagler"
         done
-        node tests/th02/native-browser.mjs "$PC98_TEST_PROGRAMS/th02/build-eagler"
+        node tests/runtime/th02/native-browser.mjs "$PC98_TEST_PROGRAMS/th02/build-eagler"
         th03="$PC98_TEST_PROGRAMS/th03"
         node launcher/scripts/package-runtime-release.mjs --games=th03 \
           --th03-build="$th03/build-eagler" --th03-multiplayer-build="$th03/build-eagler" --output="$th03/release"
@@ -266,7 +269,7 @@ jobs:
     - name: Build
       run: cmake --build build --config Release --parallel
     - name: Test
-      run: ctest --test-dir build -C Release --output-on-failure
+      run: ctest --test-dir build -C Release --no-tests=error --output-on-failure
     needs:
     - scope
     if: ${{ contains(fromJSON(needs.scope.outputs.affected), 'common') }}

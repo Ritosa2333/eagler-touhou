@@ -7,10 +7,9 @@ import {createObjectCompiler} from './object-compiler.mjs';
 const clang = process.platform === 'win32' ? 'clang++.exe' : 'clang++';
 
 export async function buildComparison(entry, {
-  game, wasm, report, bin, compiler, flagsFor = () => ({}), reportSharedHeaders = false,
-  web = resolve(dirname(entry), '../..'), workspace = dirname(web),
-  fixture = resolve(web, 'tests/cpp/core-exports.cpp'),
+  game, web, fixture, wasm, report, bin, compiler, flagsFor = () => ({}), reportSharedHeaders = false,
 }) {
+  const workspace = dirname(web);
   const out = dirname(wasm);
   const staging = resolve(out, 'game-core-test.tmp.wasm');
   rmSync(staging, {force: true});
@@ -35,7 +34,8 @@ export async function buildComparison(entry, {
   sources.push(relative(web, fixture).replaceAll('\\', '/'));
   const build = createObjectCompiler({
     workspace, cwd: web, command: [command], objects: resolve(out, 'objects'), sources, headers: [],
-    commonRoot, inputs: [entry, import.meta.filename], responseDirectory: out,
+    commonRoot, extraRoots: [resolve(workspace, '../../tests')],
+    inputs: [entry, import.meta.filename], responseDirectory: out,
   });
   const jobs = Math.max(1, Math.min(16, Number.parseInt(process.env.TH_BUILD_JOBS, 10) || 4));
   const objects = await build.compileAll(sources, compileFlags, jobs);

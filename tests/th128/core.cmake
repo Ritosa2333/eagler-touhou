@@ -1,0 +1,26 @@
+include(CTest)
+
+if(PROJECT_NAME STREQUAL "th128_mp")
+    set(target th128mp_runtime)
+else()
+    set(target th128_runtime)
+    include("${CMAKE_CURRENT_LIST_DIR}/fixtures.cmake")
+endif()
+
+add_executable(${target}_test "${CMAKE_CURRENT_LIST_DIR}/native-core.cpp")
+target_link_libraries(${target}_test PRIVATE ${target})
+if(target STREQUAL "th128mp_runtime")
+    target_compile_definitions(${target}_test PRIVATE TH128_TEST_COOP)
+endif()
+add_test(NAME ${target} COMMAND ${target}_test)
+
+if(TARGET th128_sdl)
+    set(TH128_TEST_ARCHIVE "" CACHE FILEPATH "Locally supplied TH128 DATA for the SDL integration test")
+    if(TH128_TEST_ARCHIVE)
+        add_executable(th128_session_test "${CMAKE_CURRENT_LIST_DIR}/native-title.cpp")
+        target_link_libraries(th128_session_test PRIVATE th128_sdl nlohmann_json::nlohmann_json)
+        add_test(NAME th128_title COMMAND th128_session_test "${TH128_TEST_ARCHIVE}" "${CMAKE_CURRENT_BINARY_DIR}/test-saves")
+        set_tests_properties(th128_title PROPERTIES ENVIRONMENT
+            "EAGLER_BGM_VOLUME=;EAGLER_SFX_VOLUME=;EAGLER_VOLUME_GLOBAL=")
+    endif()
+endif()

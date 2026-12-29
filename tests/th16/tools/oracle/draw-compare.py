@@ -13,7 +13,7 @@
     draw-compare.py <oracle.jsonl> <port.jsonl> [--frames a-b] [--eps 1e-4] [--max-report 20] [--ignore-state k1,k2]
     draw-compare.py <oracle.jsonl> - --structure-golden <out.json> [--frames a-b] [--only-textures 7]
         只用原版流：把每帧绘制操作的"结构"（目标 / 视口 / 图元 / 格式 / 纹理 / 状态，不含顶点与矩阵）摘要成 sha1，
-        写成 tests/th16/golden 用的 JSON；tests/th16/draw.test.mjs 用同一口径（structure_lines）对移植版复算。
+        写成 tests/th16/golden 用的 JSON；tests/th16/harness/draw.test.mjs 用同一口径（structure_lines）对移植版复算。
         --only-textures 把摘要限定在用这些 AnmFile 槽贴图的绘制操作（Clear 一并丢弃），并把槽号列表写进 golden 的
         texture_slots，供在其它子系统尚未对齐的场景里单独守住一个管理器（如 7 = bullet.anm：弹幕与激光）
     draw-compare.py <raw.jsonl> - --digest <out.jsonl>
@@ -21,7 +21,7 @@
         原版长程用 game-oracle.py --draw --draw-digest 直接在回放里出摘要，不必落原始流
     draw-compare.py <oracle.digest.jsonl> <port.digest.jsonl> --compare-digests [--segment 600] [--golden-segments out.json]
         逐帧比摘要：结构相同且顶点在量化网格 a 或 b 之一同格即通过；通过的帧按网格折成段，
-        --golden-segments 写出 tests/th16/golden/draw-long.json 用的段表（tests/th16/draw-long.test.mjs 对移植侧复算）
+        --golden-segments 写出 tests/th16/golden/draw-long.json 用的段表（tests/th16/harness/draw-long.test.mjs 对移植侧复算）
 退出码：0 全部一致；1 有差异；2 输入问题。
 """
 import argparse
@@ -232,7 +232,7 @@ STRUCTURE_STATE_KEYS = ('depthTest', 'depthWrite', 'depthCompare', 'blend', 'src
 
 
 def structure_lines(ops):
-    """每条 Clear / 绘制一行，与 tests/th16/draw.test.mjs 的 structureLines 逐字一致。"""
+    """每条 Clear / 绘制一行，与 tests/th16/harness/draw.test.mjs 的 structureLines 逐字一致。"""
     lines = []
     for op in ops:
         target = '%d,%d' % tuple(op['target'])
@@ -342,7 +342,7 @@ def segment_digest(rows, frames, grid):
 
 def compare_digests(oracle, port, segment, max_report):
     """逐帧：s 相同且（a 同格或 b 同格）即通过；grid 记通过所用的网格（两张都同记 a）。
-    连续同网格的帧折成一段，每段至多 segment 帧，段摘要进 golden（tests/th16/draw-long.test.mjs 对移植侧复算）。"""
+    连续同网格的帧折成一段，每段至多 segment 帧，段摘要进 golden（tests/th16/harness/draw-long.test.mjs 对移植侧复算）。"""
     frames = sorted(set(oracle) & set(port))
     missing = sorted(set(oracle) ^ set(port))
     segments, run = [], []

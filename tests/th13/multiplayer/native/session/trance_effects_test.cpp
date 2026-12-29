@@ -1,5 +1,5 @@
 #include "ecl/ecl_test_fixtures.hpp"
-#include "movement_fixture.hpp"
+#include "../movement_fixture.hpp"
 #include "multiplayer/Session.hpp"
 #include <algorithm>
 #include <memory>

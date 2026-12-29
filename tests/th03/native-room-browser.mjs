@@ -1,3 +1,4 @@
+import {tmpdir} from 'node:os';
 import assert from 'node:assert/strict';
 import {createRequire} from 'node:module';
 import {mkdir,writeFile} from 'node:fs/promises';
@@ -5,7 +6,7 @@ import {resolve} from 'node:path';
 import {findChromiumExecutable} from '../../launcher/lib/chromium-executable.mjs';
 const require=createRequire(new URL('../../launcher/package.json',import.meta.url)),puppeteer=require('puppeteer-core');
 const base=process.env.PC98_LAUNCHER_URL||'http://127.0.0.1:18330/';
-const out=resolve(process.env.TH03_TEST_OUTPUT_DIR||resolve(import.meta.dirname,'../../ports/th03/.cache/launcher-room'));await mkdir(out,{recursive:true});
+const out=resolve(process.env.TH03_TEST_OUTPUT_DIR||resolve(process.env.PC98_TEST_OUTPUT_DIR||tmpdir(),'th03/launcher-room'));await mkdir(out,{recursive:true});
 const browser=await puppeteer.launch({executablePath:await findChromiumExecutable(),headless:true,args:['--enable-unsafe-swiftshader','--autoplay-policy=no-user-gesture-required','--disable-background-timer-throttling','--disable-renderer-backgrounding']});
 const pages=[],errors=[],events=[[],[]],touchQa=process.env.TH03_ROOM_TOUCH_QA==='1';
 const sharedContext=process.env.PC98_SAME_BROWSER==='1'?await browser.createBrowserContext():null;

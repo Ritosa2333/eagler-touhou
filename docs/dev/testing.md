@@ -22,12 +22,12 @@ npm run ports:check -- --game=th10 --variant=both --output=RESULTS
 
 ### 指定必跑用例
 
-从仓库根目录运行以下示例。前两条只在稀疏检出时需要。[练习用例](../../tests/practice/cpu-choices.test.mjs)需要 th08 两版，[合作掉落用例](../../tests/th128/enemy-drops.test.mjs)需要 th128 两版和支持 C++20 的编译器。
+按[测试归属](../design/runtime.md#测试归属)从根目录的 `tests/` 选择行为。以下示例检查 th08 两版的[练习菜单](../../tests/practice/cpu-choices.test.mjs)和 th128 的[合作掉落](../../tests/netplay/th128/world/enemy-drops.test.mjs)。后者要用两版源码和支持 C++20 的编译器。前两条命令只在稀疏检出时需要。
 
 ```sh
 node tools/workspace.mjs select th08 --variant=both
 node tools/workspace.mjs select th128 --variant=both
-node tools/ports/required-tests.mjs tests/practice tests/th128
+node tools/ports/required-tests.mjs tests/practice/cpu-choices.test.mjs tests/netplay/th128/world/enemy-drops.test.mjs
 ```
 
 [根 CI](../../.github/workflows/ci.yml) 通过[同一入口](../../tools/testing/discovery.mjs)递归查找 Node 测试。每个目录都要找到测试文件，每个文件都要有实际通过的用例。共享夹具放在 `fixtures/` 或使用普通模块名。指定必跑场景时，传入一个文件，用 `-t` 选择用例名片段。每个片段都要匹配，命中的用例必须执行。
@@ -40,7 +40,7 @@ node tools/ports/required-tests.mjs tests/practice tests/th128
 
 原作对照从 [Web 测试入口](../../tests/runtime/web-suite.mjs)选模式。以绀珠传多人版为例，先运行 `node tests/runtime/wasi-comparison.mjs th15-mp`，备好目标版本的程序和数据后运行 `node tests/runtime/web-suite.mjs th15-mp cpp`。验完整浏览器包时改用 `sdl`，在末尾追加文件名可指定必跑场景。天空璋使用 `bash tests/th16/run.sh`。
 
-在完整检出中，`node tools/ports/required-tests.mjs tests/th07/core.test.mjs -t cooperative-rules` 从当前源码编译妖妖梦的结界与练习资源扣减场景。需要 Node.js 24、Python 3 和 C++17 编译器。用 `node tools/ports/required-tests.mjs tests/th06/core.test.mjs tests/th07/core.test.mjs tests/runtime/callback/options.test.mjs` 逐项验证两作的协议、三席补发、输入、回滚、回放和网页选项。妖妖梦的 `missile` 用三席各八种动画验证命中和伤害，`texture` 用真实加载器和记录绘制命令的设备验证角色、立绘、本地化图像与文字上传。完整套件使用 C++20，先检出头文件。
+在完整检出中，`node tools/ports/required-tests.mjs tests/th07/core.test.mjs -t cooperative-rules` 用妖妖梦的角色、道具和练习代码核对双人及三人结界、满火力掉落和 F2 至 F4 的资源扣减。需要 Node.js 24、Python 3 和 C++20 编译器。用 `node tools/ports/required-tests.mjs tests/th06/core.test.mjs tests/th07/core.test.mjs tests/runtime/callback/options.test.mjs` 逐项验证两作的协议、三席补发、输入、回滚、回放和网页选项。妖妖梦的 `missile` 用三席各八种动画验证命中和伤害，`texture` 用真实加载器和记录绘制命令的设备验证角色、立绘、本地化图像与文字上传。运行前先检出头文件。
 
 ```sh
 git submodule update --init --depth=1 -- ports/th06/vendored/SDL ports/th07/vendored/SDL ports/th07/vendored/SDL_image ports/th07/vendored/SDL_ttf
@@ -90,12 +90,12 @@ node tools/ports/required-tests.mjs tests/th01
 
 | 作品 | 输入 | 从仓库根运行 |
 | --- | --- | --- |
-| 封魔录 | `TH02_TEST_BUILD` 指向含 `full.mjs` 的目录，`TH02_TEST_DATA` 指向自备的 `th02.data` | `node tools/ports/required-tests.mjs tests/th02/confirmed-browser.mjs` |
+| 封魔录 | `TH02_TEST_BUILD` 指向含 `full.mjs` 的目录，`TH02_TEST_DATA` 指向自备的 `th02.data` | `node tools/ports/required-tests.mjs tests/netplay/th02/confirmed-browser.mjs` |
 | 梦时空 | `TH03_TEST_CLASSIC` 指向编译好的 `classic.js`，`TH03_TEST_DATA` 指向自备的 `th03.data` | `node tools/ports/required-tests.mjs tests/th03/native-controls.mjs` |
 
 梦时空的 4096 帧输入对照可在命令末尾加 `-t "production Wasm"` 单独运行，提供 `TH03_TEST_CLASSIC` 即可。[双席回滚对照](../games/pc98.md#网页与对照)使用同一构建的控制器与模拟核心，比较准时输入、迟到纠正、录像与旁观。
 
-程序检查用合成 DATA 在 Chromium 里打开四作的普通和多人入口。对灵异传、封魔录和幻想乡，运行 `node tests/pc98/packaged-shell.mjs 作品编号 构建目录` 核对装载模块、存档目录与退出。封魔录另运行 `node tests/th02/native-browser.mjs 构建目录`，通过 IDBFS 重开存档和录像，核对预览与观战的写入隔离。恢复主画布和离屏画布时，采样与模拟计数应保持原值。
+程序检查用合成 DATA 在 Chromium 里打开四作的普通和多人入口。对灵异传、封魔录和幻想乡，运行 `node tests/pc98/packaged-shell.mjs 作品编号 构建目录` 核对装载模块、存档目录与退出。封魔录另运行 `node tests/runtime/th02/native-browser.mjs 构建目录`，通过 IDBFS 重开存档和录像，核对预览与观战的写入隔离。恢复主画布和离屏画布时，采样与模拟计数应保持原值。
 
 ### 同步与来源
 
@@ -257,9 +257,9 @@ node --test common/testkit/presentation-lab/controller-core.test.mjs common/test
 设置 `EMSDK`、含 `cp932.bin` 的 `EAGLER_FONT_ROOT`、Gothic 字体 `TH11_LAB_FONT` 和自备数据 `TH11_LAB_DATA`。启动服务后另开终端执行最后一条命令。
 
 ```sh
-node ports/th11/portable/build.mjs --presentation-lab
-node ports/th11/portable/presentation-lab/serve.mjs
-node ports/th11/portable/presentation-lab/campaign.mjs --demo 0 --ticks 300 --stride 30
+node tests/render/th11/presentation-lab/build.mjs
+node tests/render/th11/presentation-lab/serve.mjs
+node tests/render/th11/presentation-lab/campaign.mjs --demo 0 --ticks 300 --stride 30
 ```
 
 先核对 `build` 中的版本和 Wasm 摘要。`complete` 只说明跑完，还要看 `checked` 与 `flagged`。按对象代次、脚本和图层定位跳变。单独传入 `--presentation-lab` 时，即使从 th11 多人目录执行也会选普通版。联机等待和回滚后的画面要另验多人构建。

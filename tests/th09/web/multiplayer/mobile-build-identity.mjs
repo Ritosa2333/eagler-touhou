@@ -1,5 +1,6 @@
 // Read-only build comparison for the isolated mobile rollback experiment.
 // Run only after both candidate builds finish; no compiler/browser is spawned.
+import {evidenceArchive, evidenceOutput} from './evidence-paths.mjs';
 import {readFileSync,writeFileSync,statSync,existsSync} from 'node:fs';
 import {createHash} from 'node:crypto';
 import {resolve} from 'node:path';
@@ -8,9 +9,9 @@ const root=fileURLToPath(new URL('../../../../ports/th09/',import.meta.url));
 const old='D:/workspace/eagler/worktrees/th09-rollback-4x';
 const digest=bytes=>createHash('sha256').update(bytes).digest('hex');
 const file=path=>{const bytes=readFileSync(path);return {path,bytes:bytes.length,sha256:digest(bytes)};};
-const planPath=resolve(root,'docs/multiplayer/rollback-mobile-validation-plan.json');
+const planPath=resolve(evidenceArchive,'rollback-mobile-validation-plan.json');
 const plan=JSON.parse(readFileSync(planPath));
-const output=resolve(root,'docs/multiplayer/rollback-mobile-build-evidence.json');
+const output=evidenceOutput('rollback-mobile-build-evidence.json');
 if(existsSync(output))throw Error('Retained mobile build evidence exists');
 const canonicalFlags=(flags,title)=>flags.map(value=>value.replaceAll('\\','/').replaceAll(title.replaceAll('\\','/').replace(/\/$/,''),'TITLE_ROOT'));
 const pairs=[];

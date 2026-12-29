@@ -79,7 +79,6 @@ enum class MenuResult { Waiting, Accepted, Cancelled };
 void OpenPracticeMenu(i32 difficulty, i32 shotType);
 MenuResult PollPracticeMenu();
 void DrawPracticeMenu();
-void DebugAcceptPracticeMenu();
 bool UpdatePauseMenu();
 void DrawPauseMenuPanel();
 void PrepareStart(GameManager &gameManager);
@@ -87,5 +86,4 @@ void ApplyInitialState(GameManager &gameManager, bool applyStats);
 i32 ResolveWarpFrame(i32 stage, i32 portion);
 bool LoadReplayMetadata(const char *replayPath);
 bool SaveReplayMetadata(const char *replayPath);
-bool DebugReplayMetadataRoundTrip(const char *replayPath);
 } // namespace PracticeRuntime

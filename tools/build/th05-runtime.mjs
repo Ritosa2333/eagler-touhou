@@ -13,10 +13,6 @@ const excluded = new Set([
   'gameLib/CommonFunction/CommonFunctionSystem.cpp',
 ]);
 const browser = ['directory-keyboard.mjs', 'keyboard-owners.mjs', 'keyboard-input-bridge.mjs', 'direct-input-bridge.mjs'];
-const diagnostics = [
-  'th05_native_stage_matrix', 'th05_native_laser_probe', 'th05_native_stage_start', 'th05_native_background_probe',
-  'th05_native_pause_state', 'th05_native_draw_probe', 'th05_native_effect_probe', 'th05_native_demo_start', 'th05_native_demo_info',
-];
 const functions = [
   'malloc', 'free', 'th05_pointer', 'th05_pointer_cancel', 'th05_mobile_state', 'th05_tick', 'th05_display_fps',
   'th05_graphics_stat', 'th05_initialize', 'th05_present', 'th05_replay_save', 'th05_replay_validate', 'th05_viewer',
@@ -30,31 +26,31 @@ const hash = bytes => createHash('sha256').update(bytes).digest('hex');
 const walk = path => readdirSync(path, {withFileTypes: true}).flatMap(entry =>
   entry.isDirectory() ? walk(resolve(path, entry.name)) : [resolve(path, entry.name)]);
 
-export async function buildTh05Runtime(root, multiplayer) {
+export async function buildTh05Runtime(root, multiplayer, probe) {
   const local = name => resolve(root, name);
   const name = path => relative(root, path).replaceAll('\\', '/');
   const commonRoot = resolve(process.env.EAGLER_COMMON_ROOT ?? local('../../common'));
   const common = path => resolve(commonRoot, path);
-  const diagnostic = process.env.TH05_BROWSER_TESTS === '1';
-  const out = local(process.env.TH05_OUTPUT ?? (diagnostic ? 'artifacts/test-runtime' : 'artifacts/runtime'));
+  const out = local(process.env.TH05_OUTPUT ?? 'artifacts/runtime');
   const web = local('web');
   const host = walk(web);
   const sources = ['Game', 'gameLib', 'portable'].flatMap(dir => walk(local(dir)))
     .filter(path => path.endsWith('.cpp') && !excluded.has(name(path)));
   const shared = multiplayer ? multiplayer.units.map(common) : [];
   sources.push(...shared);
-  if (diagnostic) sources.push(local('tests/BrowserNativeTests.cpp'));
   sources.push(...['imgui', 'imgui_draw', 'imgui_tables', 'imgui_widgets'].map(id => local('third_party/imgui/' + id + '.cpp')));
 
   const headers = headerInputs(...['Game', 'gameLib', 'portable', 'third_party/imgui'].map(local));
   const raw = [...sources.filter(path => !shared.includes(path)), ...headers];
   // A removed header must not remain visible to a later build. Reuse the same
   // paths for edits, and separate trees when the set of staged files changes.
+  // Standalone probes use the converted headers but must not be copied through
+  // the Windows source converter or change the flags of ordinary game objects.
+  if (probe) sources.push(probe.source);
   const stage = resolve(out, 'source', hash(JSON.stringify(raw.map(name))).slice(0, 16));
   const staged = file => resolve(stage, name(file));
   const fromStage = path => relative(stage, path).replaceAll('\\', '/') || '.';
   const flags = [
-    ...(diagnostic && !multiplayer ? ['-DTH05_BROWSER_TESTS'] : []),
     '-O2', '-g0', '-std=c++17', '-fexceptions', '-fno-strict-aliasing', '-ffp-contract=off', '-Wno-writable-strings',
     '-Wno-nontrivial-memcall', '-Wno-microsoft-extra-qualification', '-DIMGUI_DISABLE_WIN32_FUNCTIONS',
     '-DIMGUI_DISABLE_WIN32_DEFAULT_IME_FUNCTIONS',
@@ -65,6 +61,7 @@ export async function buildTh05Runtime(root, multiplayer) {
   const checks = ['scripts/generate-locales.py', ...(multiplayer?.checks ?? [])].map(local);
   const converter = resolve(import.meta.dirname, 'th05-source.py');
   const declared = [
+    ...(probe?.inputs ?? []),
     ...headers, ...embeddedInputs([...sources, ...headers], root, readFileSync, common('include')).files,
     ...host, ...browser.map(file => common('browser/' + file)), ...checks, converter, import.meta.filename,
     resolve(import.meta.dirname, 'runtime-inputs.mjs'), ...objectCompilerInputs,
@@ -97,14 +94,12 @@ export async function buildTh05Runtime(root, multiplayer) {
     input: JSON.stringify(raw.map(name)), stdio: ['pipe', 'inherit', 'inherit']});
 
   const jobs = Math.max(1, Math.min(12, Number.parseInt(process.env.TH_BUILD_JOBS, 10) || 4));
-  const units = sources.map(path => shared.includes(path) ? path : staged(path));
+  const units = sources.filter(path => path !== probe?.source).map(path => shared.includes(path) ? path : staged(path));
   const objects = await compiler.compileAll(units.map(fromStage), flags, jobs);
-  const exports = [
-    ...(multiplayer?.exports ?? []), ...(diagnostic ? [...(multiplayer?.diagnostics ?? []), ...diagnostics] : []),
-    ...(multiplayer?.coop ?? []), ...functions,
-  ];
+  if (probe) objects.push(await compiler.compile(fromStage(probe.source), [...flags, ...probe.flags]));
+  const exports = [...(multiplayer?.exports ?? []), ...(multiplayer?.coop ?? []), ...functions];
   const sourceFiles = await compiler.link([
-    ...flags, ...objects, ...(diagnostic && multiplayer ? ['--profiling-funcs'] : []), '--no-entry', '-sDEFAULT_TO_CXX=1',
+    ...flags, ...objects, ...(probe?.linkFlags ?? []), '--no-entry', '-sDEFAULT_TO_CXX=1',
     '-sDISABLE_EXCEPTION_CATCHING=0', '-sMODULARIZE=1', '-sEXPORT_ES6=1', '-sENVIRONMENT=web', '-sALLOW_MEMORY_GROWTH=1',
     '-sINITIAL_MEMORY=67108864', '-sSTACK_SIZE=2097152', '-sMAX_WEBGL_VERSION=1', '-sFILESYSTEM=1', '-lidbfs.js',
     '-sEXPORTED_FUNCTIONS=' + exports.map(n => '_' + n).join(','), '-sEXPORTED_RUNTIME_METHODS=FS,IDBFS,HEAPU8',
@@ -131,6 +126,6 @@ export async function buildTh05Runtime(root, multiplayer) {
   }));
   write('runtime-files.json', {schema: 'eagler-touhou/runtime-directory/1', files});
   write('build.json', {...identity, kind: 'uth05win-cpp-gles2', builtAt: new Date().toISOString(),
-    diagnostic, ...mode, sources: sources.map(name), sourceFiles, sha256: files['th05.wasm'].sha256});
+    diagnostic: !!probe, ...mode, sources: sources.map(name), sourceFiles, sha256: files['th05.wasm'].sha256});
   console.log('Built ' + resolve(out, 'th05.html'));
 }

@@ -1,4 +1,5 @@
-#include "test_paths.hpp"
+#include "audio/offline.hpp"
+#include "harness/test_paths.hpp"
 #include "ecl/ecl_test_fixtures.hpp"
 #include "game/StageBattle.hpp"
 #include "multiplayer/Session.hpp"
@@ -151,10 +152,10 @@ struct AudioArm {
             std::printf("  失败 audio: TH13_NATIVE_ASSET_ROOT 未注入\n");
             return false;
         }
-        if (!device.initialize_for_test(
+        if (!th13test::load_music(device,
                 audio_asset_root(),
                 std::string(audio_repo_root()) + "/games/th13/thbgmogg.dat")) {
-            std::printf("  失败 audio initialize_for_test: %s\n", device.error.c_str());
+            std::printf("  失败 audio load_music: %s\n", device.error.c_str());
             return false;
         }
         device.defer_output = true;

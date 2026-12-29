@@ -25,7 +25,6 @@ public:
     void Continue() { w2c_th01_th_continue(&game_); }
     void Step(unsigned a, unsigned b, unsigned c) { w2c_th01_th_step(&game_,a,b,c); }
     void Reset();
-    void Debug(unsigned edge, unsigned players);
     unsigned Checksum() { return w2c_th01_th_net_checksum(&game_); }
     unsigned Sound(unsigned index) { return w2c_th01_th_sound_event(&game_,index); }
     void Save();

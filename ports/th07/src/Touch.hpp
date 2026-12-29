@@ -43,7 +43,4 @@ void SetReplayUsageState(bool usedThisRun, bool bombedWithTouch, bool cheatMovem
 void ResetRunUsage();
 void CancelTouches();
 
-#ifdef TH_DEV_TOOLS
-bool DebugStateSelfTest();
-#endif
 } // namespace Touch

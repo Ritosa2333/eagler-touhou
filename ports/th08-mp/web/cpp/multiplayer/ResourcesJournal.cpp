@@ -47,14 +47,6 @@ bool ResourcesJournal::BeginFrame(u32 frame,bool extend){
         auto* owner=id.owner;if(!owner)continue;
         if(!bytes.Touch(&owner->loaded,anm_loaded_state_bytes))return Fail();
         if(!owner->sprites.empty()&&!bytes.Touch(owner->sprites.data(),owner->sprites.size()*sizeof(AnmLoadedSprite)))return Fail();
-#ifdef TH_MULTIPLAYER_FIXTURES
-        // Independent eager reference for the write-barrier fixture.
-        if(script_first_write)continue;
-        for(const auto range:owner->script_ranges){
-            if(range.first>range.last||range.last>owner->raw.size()||
-               !bytes.Touch(owner->raw.data()+range.first,range.last-range.first))return Fail();
-        }
-#endif
     }
     return capture.Finish()||Fail();
 }
@@ -74,9 +66,6 @@ bool ResourcesJournal::TouchScript(const AnmLoaded& file,void* address,std::size
     if(range==owner->script_ranges.begin())return RejectWrite();
     --range;if(offset>range->last||size>range->last-offset)return RejectWrite();
     if(!bytes.IsFrameOpen())return bytes.FrameCount()?RejectWrite():true;
-#ifdef TH_MULTIPLAYER_FIXTURES
-    if(!script_first_write)return true;
-#endif
     return bytes.Touch(address,size)||RejectWrite();
 }
 void ResourcesJournal::Clear(){

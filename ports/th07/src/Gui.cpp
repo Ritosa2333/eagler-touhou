@@ -132,26 +132,6 @@ const char *GetMultiplayerHudLoadoutName(u8 playerId)
 }
 } // namespace
 
-#if defined(TH_DEV_TOOLS) && defined(__EMSCRIPTEN__) && defined(TH_ENABLE_MULTIPLAYER_GAMEPLAY)
-extern "C" EMSCRIPTEN_KEEPALIVE int TouhouDebugCountdownAudioStep(
-    i32 secondsRemaining, i32 rollbackLastSecondsRemaining, i32 phaseSpellcardId,
-    i32 spellActive, i32 reset)
-{
-    if (reset)
-        ResetSpellcardCountdownAudio();
-    const auto oldActive = g_EnemyManager.spellcardInfo.isActive;
-    const auto oldIdx = g_EnemyManager.spellcardInfo.spellcardIdx;
-    g_EnemyManager.spellcardInfo.isActive = spellActive ? 1u : 0u;
-    g_EnemyManager.spellcardInfo.spellcardIdx = phaseSpellcardId;
-    const bool play = ShouldPlaySpellcardCountdownWarning(
-        secondsRemaining, rollbackLastSecondsRemaining);
-    g_EnemyManager.spellcardInfo.isActive = oldActive;
-    g_EnemyManager.spellcardInfo.spellcardIdx = oldIdx;
-    if (play)
-        g_SoundPlayer.PlaySoundByIdx(SOUND_LOW_SPELL_TIME_WARNING, 0);
-    return play ? 1 : 0;
-}
-#endif
 #endif
 
 i32 Gui::IsStageFinished()
@@ -968,17 +948,7 @@ ZunResult GuiImpl::RunMsg()
 #ifdef TH_ENABLE_MULTIPLAYER_GAMEPLAY
     if (MultiplayerGameplay::IsMultiplayer())
     {
-        for (u8 playerId = 0; playerId < TH07_MULTI_MAX_PLAYERS; ++playerId)
-        {
-            if (IsPlayerSlotActive(playerId) &&
-                g_Players[playerId].hasBorder == BORDER_ACTIVE)
-            {
-                // Shared-border propagation inside Player clears every
-                // participant, so one call is sufficient and deterministic.
-                g_Players[playerId].BreakBorderNaturally();
-                break;
-            }
-        }
+        BreakSharedBorderNaturally();
     }
     else
 #endif

@@ -16,19 +16,6 @@ using System;
 
 namespace Thsss.Numerics
 {
-    // Implemented by the diagnostic tape reader; every member returns false when
-    // the tape cannot answer for this call.
-    public interface IX87ResultSource
-    {
-        bool TrySin(double x, out double result);
-
-        bool TryCos(double x, out double result);
-
-        bool TryAtan2(double y, double x, out double result);
-
-        bool TryAtan(double x, out double result);
-    }
-
     public static class X87Math
     {
         private struct DD
@@ -96,11 +83,6 @@ namespace Thsss.Numerics
         // leaves the operand alone.
         private const double OutOfRange = 9223372036854775808.0; // 2^63
 
-        // Optional source of exact native results, installed by the diagnostic
-        // browser host to replay a tape recorded from the retail build. Product
-        // builds leave it null and every call computes.
-        public static IX87ResultSource Source;
-
         // Rounds to the 24-bit significand the retail x87 delivers for basic
         // arithmetic while its precision control is set to single.
         // The retail switches its x87 precision control to single when the native
@@ -119,21 +101,11 @@ namespace Thsss.Numerics
 
         public static double Sin(double x)
         {
-            double recorded;
-            if (Source != null && Source.TrySin(x, out recorded))
-            {
-                return recorded;
-            }
             return Reduce(x, true);
         }
 
         public static double Cos(double x)
         {
-            double recorded;
-            if (Source != null && Source.TryCos(x, out recorded))
-            {
-                return recorded;
-            }
             return Reduce(x, false);
         }
 
@@ -143,11 +115,6 @@ namespace Thsss.Numerics
         // final rounded result is what the x87 delivers.
         public static double Atan2(double y, double x)
         {
-            double recorded;
-            if (Source != null && Source.TryAtan2(y, x, out recorded))
-            {
-                return recorded;
-            }
             if (double.IsNaN(x) || double.IsNaN(y))
             {
                 return double.NaN;
@@ -229,11 +196,6 @@ namespace Thsss.Numerics
 
         public static double Atan(double x)
         {
-            double recorded;
-            if (Source != null && Source.TryAtan(x, out recorded))
-            {
-                return recorded;
-            }
             return Atan2(x, 1.0);
         }
 
@@ -589,4 +551,3 @@ namespace Thsss.Numerics
         }
     }
 }
-

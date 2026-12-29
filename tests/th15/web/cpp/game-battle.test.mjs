@@ -1,4 +1,4 @@
-import test from 'node:test';import assert from 'node:assert/strict';import {readFileSync} from 'node:fs';import {resolve} from 'node:path';import {core,memory,string,report,root} from './helpers.mjs';import {bits,ins,resource} from './ecl-fixtures.mjs';
+import test from 'node:test';import assert from 'node:assert/strict';import {readFileSync} from 'node:fs';import {resolve} from 'node:path';import {core,memory,string,report,root} from './helpers.mjs';import {bits,ins,resource} from '../../../gameplay/ecl-fixtures.mjs';
 test('TH15 real battle scene connects four players, scripted enemies, projectiles, damage, drops, collection and bombs',async()=>{
  const c=await core();let frames=0,damageCases=0,deathCases=0,bombCases=0,checks=0;
  const {bytes}=resource({main:Buffer.concat([ins(40,[0]),ins(302,[2]),ins(303,[0,0]),ins(500,[bits(32),bits(32)]),ins(507,[0,2]),ins(600,[0]),ins(602,[0,5,3]),ins(604,[0,bits(0),bits(.0625)]),ins(605,[0,bits(1.25),bits(.25)]),ins(606,[0,3,2]),ins(608,[0,-1,-1]),ins(601,[0]),ins(700,[0,bits(0),bits(160),bits(560),bits(12)]),ins(701,[0,12,16,180,16,0]),ins(703,[0,1234],0,24),ins(601,[0],0,40),ins(601,[0],0,80),ins(10,[],0,100000)])});

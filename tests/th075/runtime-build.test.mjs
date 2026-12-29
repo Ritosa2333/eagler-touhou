@@ -55,7 +55,18 @@ test('th075 ordinary build keeps both local mappings without any room or test so
       '../../common/include/eagler/input/BrowserGamepad.hpp']) {
       assert.equal(inputs[name]?.sha256, sha(readFileSync(resolve(folder, name))), name);
     }
-    assert.ok(compilerFlags.includes('-DTH075_DEVELOPMENT_HARNESS=0'));
+    assert.ok(!compilerFlags.some(flag => /HARNESS|access-control/.test(flag)));
+    const driver = resolve(import.meta.dirname, 'build-browser.mjs');
+    const probeArgs = [driver, '--variant=' + (mp ? 'multiplayer' : 'normal'), '--print-inputs'];
+    const probe = JSON.parse(run(folder, probeArgs, work));
+    assert.ok(probe.inputs['../../tests/th075/build-browser.mjs']);
+    assert.deepEqual(probe.translationUnits.filter(path => !translationUnits.includes(path)), [
+      '../../tests/th075/browser-probes.cpp',
+      mp ? '../../tests/netplay/th075/rollback-snapshot.cpp' : '../../tests/th075/local-seats.cpp',
+    ].sort());
+    assert.deepEqual(translationUnits.filter(path => !probe.translationUnits.includes(path)),
+      mp ? ['web/cpp/sdl/Multiplayer.cpp'] : []);
+    run(folder, [...probeArgs, '--release'], work, /release build cannot include probes/);
     assert.equal(compilerFlags.includes('-DTH075_MULTIPLAYER=1'), mp);
     assert.equal(translationUnits.includes('../../common/core/netplay/NetplayProtocol.cpp'), mp);
     assert.equal(Object.hasOwn(inputs, '../../common/include/eagler/input/FrameInput.hpp'), mp);

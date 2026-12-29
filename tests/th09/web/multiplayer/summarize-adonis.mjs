@@ -1,5 +1,6 @@
 // Preserve a small, reviewable index of positive AND negative local evidence.
 // Raw measurements remain in artifacts; this script never manufactures PASS.
+import {evidenceOutput} from './evidence-paths.mjs';
 import {createHash} from 'node:crypto';
 import {readFileSync,readdirSync,statSync,writeFileSync} from 'node:fs';
 import {fileURLToPath} from 'node:url';
@@ -32,7 +33,7 @@ const builds=['sdl-adonis','sdl-adonis-release'].map(directory=>{
   const build=JSON.parse(readFileSync(resolve(root,'artifacts',directory,'build.json')));
   return {directory:'web/artifacts/'+directory,kind:build.kind,sha256:build.sha256,bytes:build.bytes};
 });
-const output=resolve(root,'../docs/multiplayer/adonis-evidence.json');
+const output=evidenceOutput('adonis-evidence.json');
 writeFileSync(output,JSON.stringify({
   schema:'th09/adonis-evidence/1',date:'2026-10-02',base:'5b9305c',common:'5669eff',
   scope:'Local desktop evidence only. A summary is not a phone/WAN guarantee; raw file hashes identify each attempt, including failures. Historical experiment notes: https://github.com/YomotsuHisami/eagler-touhou/blob/991e7cdf9060252e022eba25431254c6a0ce73e9/ports/th09/docs/multiplayer/ADONIS-EXPERIMENT.md.',

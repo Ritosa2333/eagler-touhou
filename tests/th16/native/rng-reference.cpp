@@ -2,7 +2,7 @@
 //
 // 职责与生命周期：进程即用例——读取 tests/th16/golden/rng.json，逐值比对 Rng 的五种取值序列后退出。
 // 原版函数锚点：0x402b70 next16 / 0x402be0 next32 / 0x402c70 unit / 0x402cb0 signed_unit / 0x402cf0 angle。
-// 与相邻用例的关系：黄金与 tests/th16/rng.test.mjs 同一份（Unicorn 直跑原版得到），这里证明原生 x64 / arm64
+// 与相邻用例的关系：黄金与 tests/th16/harness/rng.test.mjs 同一份（Unicorn 直跑原版得到），这里证明原生 x64 / arm64
 // 与 Web / WASI 位级一致；关卡（Enemy / Bullet / Item）经 AnmManager 取同一发生器。
 #include "Test.hpp"
 

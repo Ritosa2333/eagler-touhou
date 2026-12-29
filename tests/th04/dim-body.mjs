@@ -1,12 +1,13 @@
 import assert from 'node:assert/strict';
+import {sourceFile} from '../runtime/th04/standalone.mjs';
 import {readFile} from 'node:fs/promises';
 import {installProjectileArt} from '../../ports/th04/web/projectile-art.js';
 
 const patch=JSON.parse(await readFile(new URL('../../ports/th04/web/patch.json',import.meta.url),'utf8'));
-const original=await readFile(new URL('../../ports/th04/web/assets/projectiles-rgb.bin',import.meta.url));
-const body=await readFile(new URL('../../ports/th04/web/assets/player-body-dim.bin',import.meta.url));
-const dim=await readFile(new URL('../../ports/th04/web/assets/projectiles-rgb-dim.bin',import.meta.url));
-const palette=await readFile(new URL('../../ports/th04/web/assets/projectiles-original-dim.bin',import.meta.url));
+const original=await readFile(sourceFile('assets/projectiles-rgb.bin'));
+const body=await readFile(sourceFile('assets/player-body-dim.bin'));
+const dim=await readFile(sourceFile('assets/projectiles-rgb-dim.bin'));
+const palette=await readFile(sourceFile('assets/projectiles-original-dim.bin'));
 globalThis.fetch=async url=>new Response(url.pathname.endsWith('/player-body-dim.bin')?body:url.pathname.endsWith('/projectiles-rgb-dim.bin')?dim:url.pathname.endsWith('/projectiles-original-dim.bin')?palette:original);
 const heap=new Uint8Array(9*1024*1024);let next=8;
 const api={malloc(size){const at=next;next=(next+size+7)&~7;return at;},thArtBind(){},thLayerSetView(){}};

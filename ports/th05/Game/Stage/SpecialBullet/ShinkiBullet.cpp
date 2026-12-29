@@ -25,9 +25,6 @@ void CShinkiBullet::AddBullet(float origX,float origY,int imgIdx,float angle, fl
 		if (m_bullet[i].flag==0)
 		{
 
-#ifdef TH05_BROWSER_TESTS
-	original::AuditSpecialShot(3,int(speed1));
-#endif
 			m_bullet[i].flag=1;
 			m_bullet[i].curX=origX;
 			m_bullet[i].curY=origY;

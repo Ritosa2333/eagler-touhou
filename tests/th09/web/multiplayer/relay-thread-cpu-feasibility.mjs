@@ -1,8 +1,8 @@
+import {evidenceOutput} from './evidence-paths.mjs';
 import {readFile, writeFile} from 'node:fs/promises';
 import {createHash} from 'node:crypto';
 import {performance} from 'node:perf_hooks';
 import {fileURLToPath} from 'node:url';
-import {resolve} from 'node:path';
 
 // Isolated feasibility calibration. No sockets, browser, native game, or relay.
 const plan = {
@@ -78,7 +78,7 @@ const report = {
   plan, available, checksPassed: errors.length === 0, errors, observations,
   deployedToRelay: false, productionCodeChanged: false,
 };
-const path = resolve('docs/multiplayer/rollback-relay-thread-cpu-feasibility.json');
+const path = evidenceOutput('rollback-relay-thread-cpu-feasibility.json');
 const bytes = Buffer.from(JSON.stringify(report, null, 2) + '\n');
 if (bytes.length > 16384) throw new Error('Calibration evidence exceeds declared 16 KiB cap');
 await writeFile(path, bytes, {flag: 'wx'});

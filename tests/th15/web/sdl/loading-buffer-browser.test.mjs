@@ -1,4 +1,4 @@
-import {root as webRoot} from '../target.mjs';
+import {web as selectedWeb, coreOutput} from '../target.mjs';
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import {createServer} from 'node:http';
@@ -6,7 +6,7 @@ import {readFile,readdir,mkdir,writeFile} from 'node:fs/promises';
 import {resolve} from 'node:path';
 
 import {launchBrowser} from '../../../../tools/browser/launch.mjs';
-const root=webRoot;
+const root=selectedWeb;
 for(const locked of [1,0])test('Actual browser retains native startup and visible stage transition (60Hz lock='+locked+')', {timeout:180000}, async()=>{
  assert.ok(process.env.TH15_ORIGINAL_DAT,'Set TH15_ORIGINAL_DAT');
  const fontRoot=resolve(process.env.EAGLER_FONT_ROOT||resolve(root,'assets/sdl-native/fonts'));
@@ -14,7 +14,7 @@ for(const locked of [1,0])test('Actual browser retains native startup and visibl
  assert.ok(fonts.includes('cp932.bin')&&fonts.includes('blend4444.bin'),'Measured runtime fonts are required');
  const files=new Map([['/module.mjs',resolve(root,'artifacts/sdl-application/th15-application.mjs')],['/th15-application.wasm',resolve(root,'artifacts/sdl-application/th15-application.wasm')],['/th15.dat',process.env.TH15_ORIGINAL_DAT],...fonts.map(n=>['/fonts/'+n,resolve(fontRoot,n)])]);
  const server=createServer(async(req,res)=>{try{const path=new URL(req.url,'http://localhost').pathname;res.setHeader('Cross-Origin-Opener-Policy','same-origin');res.setHeader('Cross-Origin-Embedder-Policy','require-corp');if(path==='/'){res.setHeader('Content-Type','text/html');res.end('<canvas id="canvas" width="1280" height="960"></canvas><script type="module">import create from "/module.mjs";window.events=[];window.fixture=await create({canvas:document.querySelector("canvas"),onGameFrame:(ok,ms,ticks)=>events.push({ok,ticks,time:performance.now()})});</script>');return;}const file=files.get(path);if(!file){res.writeHead(404).end();return;}res.setHeader('Content-Type',path.endsWith('.mjs')?'text/javascript':path.endsWith('.wasm')?'application/wasm':'application/octet-stream');res.end(await readFile(file));}catch(e){res.writeHead(500).end(String(e));}});
- await new Promise(r=>server.listen(0,'127.0.0.1',r));let browser;const errors=[];const output=resolve(root,'artifacts/cpp/verification');await mkdir(output,{recursive:true});
+ await new Promise(r=>server.listen(0,'127.0.0.1',r));let browser;const errors=[];const output=resolve(coreOutput,'verification');await mkdir(output,{recursive:true});
  try{
   browser=await launchBrowser();const page=await browser.newPage();page.on('pageerror',e=>errors.push(String(e)));await page.goto('http://127.0.0.1:'+server.address().port+'/');await page.waitForFunction(()=>window.fixture,null,{timeout:90000});
   const startup=await page.evaluate(async fonts=>{const c=fixture;c.FS.mkdir('/fonts');c.FS.mkdir('/save');for(const name of fonts)c.FS.writeFile('/fonts/'+name,new Uint8Array(await(await fetch('/fonts/'+name)).arrayBuffer()));c.FS.writeFile('/th15.dat',new Uint8Array(await(await fetch('/th15.dat')).arrayBuffer()));c._th15_music_enabled(0);c._th15_render_scale(2);window.started=performance.now();if(!c._th15_prepare_loading()||!c._th15_initialize())throw Error('Initialize failed');window.startupFrame=c._th15_frame();const remaining=c._th15_probe_loading_remaining();c._th15_loop_start();if(remaining>100){await new Promise(r=>setTimeout(r,Math.min(150,remaining/2)));if(c._th15_frame()!==startupFrame)throw Error('Startup advanced before buffer elapsed');}return {remaining,frame:startupFrame};},fonts);

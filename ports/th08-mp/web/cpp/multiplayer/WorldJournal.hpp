@@ -11,12 +11,6 @@
 namespace th08 {
 class BrowserRuntime;class GameApplication;struct PlayerBombObjects;struct PlayerShot;struct SpellRecord;
 namespace multiplayer {
-#ifdef TH_MULTIPLAYER_FIXTURES
-bool fixture_bomb_lazy(bool enabled);
-bool fixture_shot_sparse(bool enabled);
-bool fixture_record_sparse(bool enabled);
-bool fixture_title_spells_lazy(bool enabled);
-#endif
 // In-process native stage-state journal. Device audio/files/presentation are
 // separate confirmed-output owners and are not restored by copying this type.
 // Until those fences are integrated, production NetplayRuntime stays exact-only.
@@ -43,26 +37,6 @@ public:
     bool TouchAllRecords();
     bool TouchTitleSpells();
     bool TouchGuiTransitions();
-#ifdef TH_MULTIPLAYER_FIXTURES
-    bool SetBombLazy(bool value){if(HasHistory())return false;bomb_lazy=value;return true;}
-    bool BombLazy()const{return bomb_lazy;}
-    bool SetShotSparse(bool value){if(HasHistory())return false;shot_sparse=value;return true;}
-    bool ShotSparse()const{return shot_sparse;}
-    bool SetRecordSparse(bool value){if(HasHistory())return false;record_sparse=value;return true;}
-    bool RecordSparse()const{return record_sparse;}
-    bool SetTitleSpellsLazy(bool value){if(HasHistory())return false;title_spells_lazy=value;return true;}
-    bool TitleSpellsLazy()const{return title_spells_lazy;}
-    bool SetLiveBullets(bool enabled){return pools.SetLiveBullets(enabled);}
-    bool LiveBullets()const{return pools.LiveBullets();}
-    void AuditBullets(bool enabled){pools.audit_bullets=enabled;}
-    u32 BulletAuditRestores()const{return pools.bullet_audit_restores;}
-    bool DiagnosticInputSampler();
-    bool DiagnosticPracticeMonitor();
-    std::array<std::size_t,5> DiagnosticBytesForFrame(u32 frame)const;
-    const std::array<double,5>& DiagnosticCaptureMs()const{return diagnostic_capture_ms;}
-    std::size_t DiagnosticBlockCount()const{return blocks.size();}
-    std::size_t DiagnosticBlockBytes(u32 index)const{return index<blocks.size()?blocks[index].bytes:0;}
-#endif
     bool Failed()const{return failed||main.Failed()||enemies.Failed()||pools.Failed()||resources.Failed();}
     bool HasHistory()const{return !records.empty();}
     const char* Error()const{return error;}
@@ -84,9 +58,6 @@ private:
     std::size_t stdSize=0,quadCount=0,msgSize=0;
     EnemyJournal enemies;PoolsJournal pools;ResourcesJournal resources;Netplay::RollbackJournal main;
     std::vector<Block> blocks;std::deque<Record> records;std::vector<Record> recycled_records;
-#ifdef TH_MULTIPLAYER_FIXTURES
-    std::array<double,5> diagnostic_capture_ms{}; // main, enemy, pools, resources, recording
-#endif
     bool bomb_lazy=true;
     bool shot_sparse=true;
     bool record_sparse=true;

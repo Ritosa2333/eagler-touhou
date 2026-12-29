@@ -1,6 +1,6 @@
 import test from 'node:test';import assert from 'node:assert/strict';
 import {core,oracle,memory,string,report,enableNativeMath} from './helpers.mjs';
-import {bits,ins} from './ecl-fixtures.mjs';
+import {bits,ins} from '../../../gameplay/ecl-fixtures.mjs';
 function motion(sample,mode=0){const b=Buffer.alloc(68);for(let i=0;i<16;i++)b.writeFloatLE((sample-137)*.0625+(i-8)*.125,i*4);b.writeFloatLE((sample-127)*.046875,28);b.writeFloatLE((sample-123)*.03125,40);b.writeFloatLE((sample-93)*.015625,48);b.writeUInt32LE(0x34560000|mode,64);return b;}
 test('TH15 speed-only easing commands preserve sentinel values and original interpolation state',async()=>{
  const c=await core(),m=await oracle(),fixture=c.enemy_variables_create(),ctx=c.ecl_context_create(),owner=m.allocate(0x5780),entity=owner+0x120c,native=m.allocate(0x11e8),program=m.allocate(0x90),table=m.allocate(8),source=m.allocate(128),p=c.allocate(128),rate=m.allocate(4),wrapper=m.allocate(32),boss=m.allocate(0x5780),manager=m.allocate(0x200),node=m.allocate(16),player=m.allocate(0x620);enableNativeMath(m);m.u32(0x521e34,1);m.f32(0x4e73e8,1);

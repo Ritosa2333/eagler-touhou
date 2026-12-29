@@ -16,20 +16,14 @@ const PAD = Object.freeze([
   [1024, "C"],
 ]);
 
-export function createGamepadKeys({
-  keys,
-  sample = () => {
-    const bridge = globalThis.__eaglerGamepadInputBridge;
-    if (!bridge || typeof bridge.sample !== "function") return -1;
-    return bridge.sample(0);
-  },
-}) {
+export function createGamepadKeys({ keys }) {
   function release() {
     for (const [, name] of PAD) keys.setKey(name, false, "pad");
   }
 
   function presented() {
-    const bits = sample();
+    const bridge = globalThis.__eaglerGamepadInputBridge;
+    const bits = typeof bridge?.sample === "function" ? bridge.sample(0) : -1;
     if (!Number.isInteger(bits) || bits < 0) {
       release();
       return;

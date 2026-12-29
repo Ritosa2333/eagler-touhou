@@ -1,5 +1,5 @@
 #include "BattleFrameState.hpp"
-#include "../../ports/th15-mp/portable/multiplayer/native-world.hpp"
+#include "../netplay/th15/gameplay/native-world.hpp"
 #include "../runtime/cooperative-life-cases.hpp"
 
 namespace {

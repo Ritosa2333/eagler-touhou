@@ -1,0 +1,6 @@
+import {testFile, artifact} from '../port.mjs';
+import {compile} from '../compile.mjs';
+import test from 'node:test';import assert from 'node:assert/strict';import fs from 'node:fs';import path from 'node:path';import{pathToFileURL}from'node:url';
+const output=artifact('stage-award-tests');fs.mkdirSync(output,{recursive:true});
+const r=compile([testFile('fixtures/stage-award.cpp'),'-std=c++20','-O2','-o',path.join(output,'core.mjs'),'-sMODULARIZE=1','-sEXPORT_ES6=1','-sENVIRONMENT=node','-sEXPORTED_FUNCTIONS=["_award_base","_award_final","_award_value"]']);assert.equal(r.status,0,r.stderr||r.stdout);const create=(await import(pathToFileURL(path.join(output,'core.mjs')).href)).default;
+test('stage base awards and final clear bonuses match original 421350 and MSG21 arithmetic',async()=>{const c=await create(),original=JSON.parse(fs.readFileSync(testFile('fixtures/stage-clear-original.json')));for(const s of original.base)assert.equal(c._award_base(s.stage,s.scoreBefore),s.scoreAfter);for(const s of original.final){assert.equal(c._award_value(s.stage,s.difficulty,s.power,s.lives,s.bombs,s.pointValueStored),s.displayAward);assert.equal(c._award_final(s.stage,s.difficulty,s.power,s.lives,s.bombs,s.pointValueStored,s.scoreBefore),s.scoreAfter);}});

@@ -3,11 +3,11 @@ import assert from 'node:assert/strict';
 import {mkdir,readFile} from 'node:fs/promises';
 import {resolve} from 'node:path';
 import {launchBrowser} from '../../../../tools/browser/launch.mjs';
-import {applicationServer,applicationPage} from './application-fixture.mjs';
+import {applicationWasm,applicationServer,applicationPage} from './application-fixture.mjs';
 import {root,sha,report} from '../cpp/helpers.mjs';
 
 test('Bomb and ECL screen shake reaches the actual application cameras and resets after drawing',{timeout:600000},async()=>{
- const wasmSha256=sha(await readFile(resolve(root,'artifacts/sdl-application/th17-application.wasm'))),server=await applicationServer(),observations=[],errors=[];let browser;let frames=0;
+ const wasmSha256=sha(await readFile(applicationWasm)),server=await applicationServer(),observations=[],errors=[];let browser;let frames=0;
  await mkdir(resolve(root,'artifacts/browser'),{recursive:true});
  try{
   browser=await launchBrowser();

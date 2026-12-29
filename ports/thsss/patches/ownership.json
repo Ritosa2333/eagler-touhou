@@ -44,9 +44,6 @@
   "007-keyboard-menu.patch": [
     "Shooting/MenuOption.cs"
   ],
-  "008-diagnostic-rng.patch": [
-    "Shooting/MyRandom.cs"
-  ],
   "009-stage-fade.patch": [
     "Shooting/BackgroundTransitionIn.cs",
     "Shooting/BaseStage.cs"
@@ -56,9 +53,6 @@
   ],
   "011-float-spread.patch": [
     "Shooting/BaseEmitter_CS.cs"
-  ],
-  "012-music-loading-rng.patch": [
-    "Shooting/GameState_MusicLoading.cs"
   ],
   "013-float-degree.patch": [
     "Shooting/BaseObject.cs"

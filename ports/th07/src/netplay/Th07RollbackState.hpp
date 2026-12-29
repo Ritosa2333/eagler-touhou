@@ -27,7 +27,6 @@ struct Config
     bool fastBulkCopy = false;
     bool coalesceRestore = false;
     bool liveBulletSnapshots = false;
-    bool auditLiveBulletBytes = false; // Explicit test-only full-pool oracle.
     bool elideDormantBulletVm = false;
 };
 
@@ -46,7 +45,6 @@ std::size_t CapturedBombEffects(std::uint32_t frame);
 std::uint64_t RestoreCopiedBytes();
 std::uint64_t RestoreSkippedBytes();
 std::uint64_t ArenaGrowths();
-std::uint64_t DebugStateHash();
 
 // Spawn paths call these immediately before they overwrite a previously
 // inactive slot. Calls outside an open rollback frame are cheap no-ops.

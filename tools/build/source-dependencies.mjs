@@ -3,12 +3,12 @@ import {fileURLToPath} from 'node:url';
 
 export const sourceDependencyTool=fileURLToPath(import.meta.url);
 
-// A title's compiler closure may include the shared common owner. Other title
-// sources, SDK headers and unrelated workspace files remain outside this scope.
-export function isSourceDependency(root, name, common = resolve(root, '../../common')) {
+// Only inventory files the compiler read from the title, common or an
+// explicitly selected source tree. SDK headers still affect object reuse.
+export function isSourceDependency(root, name, common = resolve(root, '../../common'), extraRoots = []) {
   const path=resolve(root,name);
   if(path===sourceDependencyTool)return true;
-  return [resolve(root), common].some(owner=>{
+  return [resolve(root), common, ...extraRoots].some(owner=>{
     const relativeName=relative(owner,path);
     return relativeName!=='..'&&!relativeName.startsWith('..'+sep)&&!isAbsolute(relativeName);
   });

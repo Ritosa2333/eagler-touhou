@@ -1,4 +1,4 @@
-#include "test_paths.hpp"
+#include "harness/test_paths.hpp"
 #include "ecl/ecl_test_fixtures.hpp"
 #include "game/StageBattle.hpp"
 #include <cmath>

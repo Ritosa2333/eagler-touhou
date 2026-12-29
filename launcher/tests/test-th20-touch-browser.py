@@ -15,7 +15,9 @@ Options are owned by the Launcher: the gate turns touch on through the Launcher
 UI instead of re-configuring the Runtime, because the Launcher (re)applies its
 own touch options after launch.
 
-Usage: python tests/test-th20-touch-browser.py
+Build the instrumented module with node tests/replay/th20/build.mjs --out <dir>
+from the repository root. Set EAGLER_TH20_TEST_BUILD to that directory before
+running python tests/test-th20-touch-browser.py from launcher/.
 """
 from __future__ import annotations
 
@@ -382,6 +384,13 @@ def open_runtime(page, context, url: str, movement_mode: str, touch_expected: bo
 
 
 def main() -> None:
+    test_build = os.environ.get("EAGLER_TH20_TEST_BUILD")
+    if not test_build:
+        raise SystemExit("Set EAGLER_TH20_TEST_BUILD to the output of node tests/replay/th20/build.mjs --out <dir>")
+    modules = Path(test_build).resolve()
+    for filename in ("th20-sdl.mjs", "th20-sdl.wasm"):
+        if not (modules / filename).is_file():
+            raise SystemExit(f"Missing touch test build file: {modules / filename}")
     port = free_port()
     url = f"http://127.0.0.1:{port}/?game=th20"
     content = WORKSPACE / "games" / "th20-content"
@@ -402,6 +411,11 @@ def main() -> None:
             browser = playwright.chromium.launch(headless=True)
             context = browser.new_context(viewport=VIEWPORT, has_touch=True, is_mobile=True,
                                           device_scale_factor=2)
+            # Serve only the instrumented module pair in this browser context.
+            context.route("**/th20-sdl.mjs", lambda route: route.fulfill(
+                path=modules / "th20-sdl.mjs", content_type="text/javascript"))
+            context.route("**/th20-sdl.wasm", lambda route: route.fulfill(
+                path=modules / "th20-sdl.wasm", content_type="application/wasm"))
             page = context.new_page()
             errors: list[str] = []
             benign = re.compile(r"^(?:Failed to load resource|th20 wasm build|sdl_game_open|tick \d+ scene \d+|worker\[)")

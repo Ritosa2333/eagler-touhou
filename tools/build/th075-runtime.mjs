@@ -41,14 +41,13 @@ function verifyAcceptance(workspace, path, eagler) {
   }
 }
 
-export async function buildTh075Runtime(workspace, mode) {
+export async function buildTh075Runtime(workspace, mode, probes) {
   const {multiplayer, common, built} = locations(workspace, mode);
   const relativeName = file => relative(workspace, file).replaceAll('\\', '/');
   const root = resolve(workspace, 'web');
   const release = process.argv.includes('--release');
   const eagler = process.argv.includes('--eagler');
-  const testHarness = process.argv.includes('--test-harness');
-  const production = release && !testHarness;
+  if (probes && release) throw Error('A release build cannot include probes');
   const acceptancePath = resolve(root, 'reference/release-acceptance.json');
   if (release) verifyAcceptance(workspace, acceptancePath, eagler);
 
@@ -59,7 +58,7 @@ export async function buildTh075Runtime(workspace, mode) {
   const flags = [
     '-I' + relativeName(resolve(common, 'include')), ...(multiplayer ? ['-DTH075_MULTIPLAYER=1', '-Iweb/cpp'] : []),
     '-O2', '-g0', '-std=c++17', '-ffp-contract=off', '-fno-strict-aliasing', '-fno-exceptions', '-fno-rtti',
-    '-DTH_NATIVE_PLATFORM=1', '-DTH075_DEVELOPMENT_HARNESS=' + (production ? 0 : 1),
+    '-DTH_NATIVE_PLATFORM=1',
     '--use-port=sdl3', '--use-port=sdl3_ttf', '-sUSE_ZLIB=1',
   ];
   const tools = [import.meta.filename, resolve(import.meta.dirname, 'install-runtime.mjs'),
@@ -77,7 +76,16 @@ export async function buildTh075Runtime(workspace, mode) {
     tools.push(...hud.inputs, resolve(common, 'browser/adonis-calibration.mjs'));
     flags.push(...hud.flags, '-DIMGUI_DISABLE_WIN32_FUNCTIONS', '-I' + hud.imgui);
   }
-  if (testHarness && !multiplayer) sources.push(resolve(workspace, '../../tests/th075/local-seats.cpp'));
+  if (probes) {
+    if (probes.replace) {
+      const index = sources.indexOf(probes.replace);
+      if (index < 0) throw Error('Missing translation unit: ' + probes.replace);
+      sources.splice(index, 1);
+      tools.push(probes.replace);
+    }
+    tools.push(...probes.inputs);
+    sources.push(...probes.sources);
+  }
   const extra = embeddedInputs([...sources, ...headers], workspace, readFileSync, resolve(common, 'include'));
   const inputs = [...new Set([...tools, ...headers, ...extra.files])];
   await printRuntimeInputs({workspace, root: workspace, sources, headers: inputs, flags});
@@ -85,7 +93,7 @@ export async function buildTh075Runtime(workspace, mode) {
   const sdk = resolve(process.env.TH075_EMSDK || process.env.EMSDK || resolve(workspace, '../../toolchains/emsdk'));
   const emcc = ['install', 'upstream'].map(part => resolve(sdk, part, 'emscripten/emcc.py')).find(existsSync);
   if (!emcc) throw Error('Set TH075_EMSDK or EMSDK');
-  const receipt = resolve(built, testHarness ? 'test-harness-build.json' : 'build.json');
+  const receipt = resolve(built, probes ? 'test-harness-build.json' : 'build.json');
   rmSync(receipt, {force: true});
   mkdirSync(built, {recursive: true});
   hud?.generate();
@@ -94,31 +102,31 @@ export async function buildTh075Runtime(workspace, mode) {
     command: [process.env.TH_PYTHON || process.env.PYTHON || 'python', emcc],
     env: {...process.env, EM_CONFIG: process.env.EM_CONFIG || resolve(sdk, '.emscripten'), EMSDK: sdk,
       EMCC_CORES: process.env.EMCC_CORES || '4'},
-    responseDirectory: built, objects: resolve(built, production ? 'objects' : 'harness-objects'),
+    responseDirectory: built, objects: resolve(built, probes ? 'harness-objects' : 'objects'),
     generated: hud ? [hud.header] : [],
   });
   // Let one compile populate Emscripten's SDL port cache before starting workers.
   const units = sources.map(relativeName);
   const jobs = Math.max(1, Math.min(16, Number.parseInt(process.env.TH_BUILD_JOBS, 10) || 4));
   const first = await compiler.compile(units[0], flags);
-  const rest = await compiler.compileAll(units.slice(1), flags, jobs);
-  const loader = resolve(built, production ? 'th075.mjs' : 'th075-harness.mjs');
-  const exports = production ? hooks : [...hooks, '_th075_probe_scene', '_th075_probe_battle'];
+  const rest = await compiler.compileAll(units.slice(1, units.length - (probes?.sources.length ?? 0)), flags, jobs);
+  if (probes) rest.push(...await compiler.compileAll(probes.sources.map(relativeName), [...flags, ...probes.flags], jobs));
+  const loader = resolve(built, probes ? 'th075-harness.mjs' : 'th075.mjs');
   const inventory = await compiler.link([
     ...flags, '--no-entry', '-sDEFAULT_TO_CXX=1', '-sMODULARIZE=1', '-sEXPORT_ES6=1', '-sENVIRONMENT=web,worker',
     '-sALLOW_MEMORY_GROWTH=1', '-sINITIAL_MEMORY=67108864', '-sMAXIMUM_MEMORY=536870912', '-sSTACK_SIZE=1048576',
     '-sINVOKE_RUN=0', '-sEXIT_RUNTIME=0', '-sFILESYSTEM=1', '-lidbfs.js', '-sASYNCIFY=1', '-sASYNCIFY_STACK_SIZE=2097152',
     '-sMIN_WEBGL_VERSION=2', '-sMAX_WEBGL_VERSION=2', '-sGL_SUPPORT_AUTOMATIC_ENABLE_EXTENSIONS=0',
     '-sEXPORTED_RUNTIME_METHODS=FS,IDBFS,HEAPU8,HEAP32,HEAPU32,UTF8ToString,ccall,stringToUTF8,lengthBytesUTF8',
-    '-sEXPORTED_FUNCTIONS=' + exports.join(','), first, ...rest, '--emit-symbol-map', '-o', loader,
+    '-sEXPORTED_FUNCTIONS=' + hooks.join(','), first, ...rest, '--emit-symbol-map', '-o', loader,
   ]);
   const wasm = readFileSync(loader.replace(/\.mjs$/, '.wasm'));
-  if (production) inspectSdlRuntime(wasm, 'th075', multiplayer ? 'multiplayer' : 'sdl3');
+  if (release) inspectSdlRuntime(wasm, 'th075', multiplayer ? 'multiplayer' : 'sdl3');
   const sourceNames = new Set(units);
   const files = Object.entries(inventory);
   writeFileSync(receipt, json({
     builtAt: new Date().toISOString(), eagler, multiplayer, published: false,
-    kind: production ? 'th075-sdl3-web-release' : 'th075-sdl3-game-harness', completeGame: production,
+    kind: release ? 'th075-sdl3-web-release' : probes ? 'th075-sdl3-game-harness' : 'th075-sdl3-web-development', completeGame: release,
     acceptance: release ? 'reference/release-acceptance.json' : null,
     bytes: wasm.length, sha256: sha(wasm), loaderSha256: sha(readFileSync(loader)),
     architecture: {renderer: 'cpp-gles-semantic-batched', graphicsInterface: 'semantic-state-texture-matrix',

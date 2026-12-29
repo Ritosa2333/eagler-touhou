@@ -407,16 +407,6 @@ bool EndingScene::update(const InputState& input) {
         return true;
     }
 
-    // 烟雾 / 调试口径：>0x78 确认结束整段（完整 staff 跑完才退是原版路径）
-    if (smoke_skip && timer > kSkipFrames &&
-        (input.pressed & (InputState::kConfirmMask | InputState::kCancelMask)) != 0) {
-        end();
-        return true;
-    }
-    if (smoke_skip && timer > kAutoFrames) {
-        end();
-        return true;
-    }
     return false;
 }
 

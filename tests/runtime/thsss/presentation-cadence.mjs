@@ -1,0 +1,108 @@
+import assert from "node:assert/strict";
+import { registerHooks } from "node:module";
+
+// Launch the actual browser loop with a controlled clock and a recording host.
+// The generated NativeAOT factory is unused when a prepared runtime is supplied.
+const main = new URL("../../../ports/thsss/THSSS.Browser/wwwroot/main.js", import.meta.url);
+const hooks = registerHooks({
+  resolve(name, context, next) {
+    if (context.parentURL === main.href && name === "./THSSS.Browser.js") {
+      return { url: "data:text/javascript,export default null", shortCircuit: true };
+    }
+    return next(name, context);
+  },
+});
+globalThis.document = { hidden: false, getElementById: () => null, querySelector: () => ({}) };
+globalThis.window = globalThis;
+globalThis.__thsssArchive = new Uint8Array([1]);
+const { launchRuntime } = await import(main);
+hooks.deregister();
+
+async function start(unlocked) {
+  let now = 0;
+  let nextFrame;
+  const draws = [];
+  let logic = 0;
+  let requested;
+  globalThis.performance = { now: () => now };
+  globalThis.requestAnimationFrame = callback => {
+    assert.equal(nextFrame, undefined);
+    nextFrame = callback;
+  };
+  const loop = await launchRuntime({
+    options: { limitPresentationTo60: !unlocked },
+    module: { _thsss_start() {}, _thsss_ready: () => 1 },
+    host: {
+      SetFpsUnlocked(value) { requested = value; },
+      Simulate() { logic++; },
+      Draw(alpha) { draws.push(alpha); },
+    },
+  });
+  assert.equal(requested, Number(unlocked));
+  return {
+    advance(ms) {
+      now += ms;
+      const frame = nextFrame;
+      nextFrame = undefined;
+      frame(now);
+      assert.equal(globalThis.__thsssFrameError, undefined);
+    },
+    get logic() { return logic; },
+    draws,
+    stop: loop.stop,
+  };
+}
+
+for (const hz of [60, 75, 90, 120, 144, 165, 240]) {
+  for (const unlocked of [false, true]) {
+    const run = await start(unlocked);
+    for (let frame = 0; frame < hz * 10; frame++) run.advance(1000 / hz);
+    assert.equal(run.logic, 600, hz + " Hz maintains 60 game ticks per second");
+    assert.equal(run.draws.length, unlocked ? hz * 10 : 600, hz + " Hz presents at the selected rate");
+    if (unlocked) {
+      assert.ok(run.draws.every(alpha => alpha >= 0 && alpha <= 1));
+      if (hz === 120) assert.ok(Math.abs(run.draws[0] - 0.5) < 1e-6);
+    } else {
+      assert.ok(run.draws.every(alpha => alpha === 1));
+    }
+    run.stop();
+  }
+}
+
+// A slow refresh still produces one presentation. No leftover debt may run
+// when the next callback arrives at exactly the same time.
+for (const unlocked of [false, true]) {
+  const slow = await start(unlocked);
+  for (const delta of [1000 / 30, 1000]) {
+    const previous = slow.draws.length;
+    slow.advance(delta);
+    assert.equal(slow.draws.length, previous + 1);
+    const afterDelay = slow.logic;
+    slow.advance(0);
+    assert.equal(slow.logic, afterDelay);
+    assert.equal(slow.draws.length, previous + 1 + Number(unlocked));
+  }
+  slow.stop();
+}
+
+const run = await start(true);
+run.advance(4);
+for (let i = 0; i < 30; i++) run.advance(0);
+assert.equal(run.logic, 0);
+assert.equal(run.draws.length, 31);
+assert.ok(run.draws.every(alpha => Math.abs(alpha - 0.24) < 1e-6));
+
+document.hidden = true;
+run.advance(1000);
+assert.equal(run.logic, 0);
+assert.equal(run.draws.length, 31);
+document.hidden = false;
+run.advance(14);
+assert.equal(run.logic, 0);
+run.advance(3);
+assert.equal(run.logic, 1);
+assert.equal(run.draws.length, 33);
+run.stop();
+run.advance(20);
+assert.equal(run.logic, 1);
+assert.equal(run.draws.length, 33);

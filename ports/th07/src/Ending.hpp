@@ -44,12 +44,6 @@ struct Ending
         for (i32 i = 0; i < MAX_ENDING_SPRITES + 1; i++)
             this->sprites[i].UpdatePrev();
     }
-#if defined(TH_DEV_TOOLS) && defined(TH_ENABLE_THCRAP)
-    static bool DebugTranslatedLineSelfTest();
-#endif
-#ifdef TH_DEV_TOOLS
-    static void DebugSetFastForward(bool enabled);
-#endif
 
     ChainElem *calcChain;
     ChainElem *drawChain;

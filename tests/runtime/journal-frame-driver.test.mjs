@@ -9,7 +9,7 @@ for (const [game, title] of [
   const scenarios = ['tests/runtime/journal-frame-driver.cpp'];
   const flags = ['-D' + game.toUpperCase() + '_MULTIPLAYER=1'];
   if (game === 'th11') {
-    flags.push('-DTH11_DEVELOPMENT_HARNESS=0', '-Wno-attributes');
+    flags.push('-Wno-attributes');
     sources.push(title + '/ReplayArchive.cpp', title + '/../game/GameInput.cpp',
       'common/core/netplay/RollbackJournal.cpp', 'common/core/netplay/InputReplay.cpp',
       'tests/th11/network-rollback.cpp');

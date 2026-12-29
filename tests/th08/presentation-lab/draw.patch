@@ -1,0 +1,743 @@
+--- a/web/cpp/game/AnmRenderer.cpp
++++ b/web/cpp/game/AnmRenderer.cpp
+@@ -2,4 +2,5 @@
+ // the MIT reference credited in cpp/licenses/th08-reference-MIT.txt.
+ #include "AnmRenderer.hpp"
++#include "PresentationProbe.hpp"
+ #include "GameMath.hpp"
+ #include "GraphicsMath.hpp"
+@@ -230,5 +231,5 @@
+     }
+     set_state(vm);
+-
++    TH08_AUDIT_SPRITE(vm,quad,4,shake);
+     add_quad(quad);
+     return 0;
+@@ -361,5 +362,5 @@
+     if(vertex_buffer_disabled)backend.draw(Primitive::Strip,format,colored_world_quad,4);
+     else backend.draw(Primitive::Strip,format,world_quad,4);
+-
++    TH08_AUDIT_WORLD(vm,*this,world);
+     return 0;
+ }
+@@ -378,5 +379,5 @@
+     }
+     backend.draw(Primitive::Strip,VertexFormat::Screen,vertices,u32(count));
+-
++    TH08_AUDIT_CAPTURE(vm,vertices,u32(count),1);
+     return 0;
+ }
+@@ -388,5 +389,5 @@
+     }
+     if(current_shader!=1) { flush(); current_shader=1; }
+-    set_state(vm);  add_quad(vertices);
++    set_state(vm); TH08_AUDIT_CAPTURE(vm,vertices,4,2); add_quad(vertices);
+     return 0;
+ }
+@@ -423,5 +424,5 @@
+     flush(); backend.write_depth(false);
+     backend.draw(Primitive::Fan,VertexFormat::Untextured,vertices,u32(count));
+-
++    TH08_AUDIT_FAN(vm,vertices,u32(count));
+     current_shader=current_color_op=disable_z_write=0xff; current_blend=3;
+     if(!color_compositing_disabled) { RenderCommands(backend).SetColorOp(ColorOp::Modulate); }
+--- a/web/cpp/game/AsciiManager.cpp
++++ b/web/cpp/game/AsciiManager.cpp
+@@ -4,4 +4,5 @@
+ #include "Localization.hpp"
+ #include "Presentation.hpp"
++#include "PresentationProbe.hpp"
+ #include <cmath>
+ #include <cstdio>
+@@ -117,4 +118,7 @@
+     presentation_state=PresentationState{};
+     std::memset(score_popup_previous,0,sizeof(score_popup_previous));for(auto& p:score_popup_previous)p.timer=-2;
++#if defined(TH_PRESENTATION_AUDIT)
++    std::memset(score_popup_generation,0,sizeof(score_popup_generation));std::memset(time_popup_generation,0,sizeof(time_popup_generation));
++#endif
+     std::memset(&s.small_score_text,0,sizeof(AnmVm));std::memset(&s.popup_text,0,sizeof(AnmVm));std::memset(&s.large_text,0,sizeof(AnmVm));
+     std::memset(s.strings,0,sizeof(s.strings));std::memset(&s.pause,0,sizeof(s.pause));std::memset(&s.retry,0,sizeof(s.retry));
+@@ -181,4 +185,7 @@
+     if(next>=capacity||next<0)next=0;
+     const i32 index=(player?720:0)+next++;auto& p=s.score_popups[index];score_popup_previous[index]={};score_popup_previous[index].timer=-2;p.in_use=1;
++#if defined(TH_PRESENTATION_AUDIT)
++    score_popup_generation[index]=wrapping_add(score_popup_generation[index],1u);
++#endif
+     i32 count=0;
+     if(value>=0){while(value){p.text[count++]=u8(value%10);value/=10;}}else p.text[count++]=10;
+@@ -189,4 +196,7 @@
+     auto& s=state;if(s.next_time>=128||s.next_time<0)s.next_time=0;
+     const i32 index=s.next_time++;auto& p=s.time_popups[index];p.in_use=1;i32 count=0;
++#if defined(TH_PRESENTATION_AUDIT)
++    time_popup_generation[index]=wrapping_add(time_popup_generation[index],1u);
++#endif
+     // Original gameplay caps both quantities; preserve all valid twelve-glyph
+     // popups while bounding malformed external values to this record.
+@@ -207,5 +217,5 @@
+         for(const auto* p=reinterpret_cast<const u8*>(str.text);p<reinterpret_cast<const u8*>(str.text)+64&&*p;++p){
+             if(*p=='\n'){vm.pos.y=(number(vm.pos.y)+number(16)*number(str.scale_y)).to_float();vm.pos.x=str.position.x;}
+-            else {if(*p!=' '){direct_sprite(vm,*p+(str.selected?138:-1));vm.color1.d3dColor=str.selected?0xffffffff:str.color;renderer.draw_no_rotation(vm);}vm.pos.x=add(vm.pos.x,space);}
++            else {if(*p!=' '){direct_sprite(vm,*p+(str.selected?138:-1));vm.color1.d3dColor=str.selected?0xffffffff:str.color;const u32 glyph=u32(p-reinterpret_cast<const u8*>(str.text));TH08_AUDIT_SCOPE(AsciiText,&str,0,glyph);renderer.draw_no_rotation(vm);}vm.pos.x=add(vm.pos.x,space);}
+         }
+     }
+@@ -225,5 +235,5 @@
+         // provides an owner-authored continuous endpoint between logic ticks.
+         if(presentation::active&&presentation_state.valid)presentation_state.boss_marker_vm[i].apply(source,marker,presentation::world_alpha,presentation::VisualSample::Opacity,presentation::VisualSample::Opacity);
+-        renderer.draw_no_rotation(marker);
++        TH08_AUDIT_SCOPE(Ascii,&source,source.currentTimeInScript.current,i|(u32(s.boss_states[i])<<8));renderer.draw_no_rotation(marker);
+     }
+ }
+@@ -233,5 +243,5 @@
+     const float offset=(integer(count)*number(3.5f)-number(3.5f)-number(4)).to_float();
+     vm.pos=position;vm.pos.x=sub(vm.pos.x,offset);vm.color1.d3dColor=color;
+-    auto digit=[&](i32 sprite,float advance){set_sprite(vm,sprite);renderer.draw_no_rotation(vm);vm.pos.x=add(vm.pos.x,advance);};
++    u32 digit_index=0;auto digit=[&](i32 sprite,float advance){set_sprite(vm,sprite);TH08_AUDIT_SCOPE(Ascii,&state.percentage,state.percentage.currentTimeInScript.current,0x100u+digit_index++);renderer.draw_no_rotation(vm);vm.pos.x=add(vm.pos.x,advance);};
+     if(percentage<0)digit(148,7);
+     u32 value=absolute;
+@@ -239,5 +249,5 @@
+     else {if(absolute>=1000){digit(136+value/1000,7);value%=1000;}digit(136+value/100,7);value%=100;}
+     digit(147,5);vm.scale={.8f,.8f};vm.pos.y=add(vm.pos.y,2);
+-    digit(136+value/10,5);digit(136+value%10,7);vm.scale={1,1};vm.pos.y=sub(vm.pos.y,2);set_sprite(vm,146);{renderer.draw_no_rotation(vm);}
++    digit(136+value/10,5);digit(136+value%10,7);vm.scale={1,1};vm.pos.y=sub(vm.pos.y,2);set_sprite(vm,146);{TH08_AUDIT_SCOPE(Ascii,&state.percentage,state.percentage.currentTimeInScript.current,0x100u+digit_index);renderer.draw_no_rotation(vm);}
+ }
+ void AsciiManager::draw_overlays(const AsciiContext& c){
+@@ -260,4 +270,7 @@
+         const i32 alpha=popup_alpha(presented_player,position);for(i32 i=p.characters-1;i>=0;--i){direct_sprite(small,p.text[i]+(p.timer.current<52?0:p.timer.current<56?11:21));small.color1.a=u8(alpha);
+             if(small.loadedSprite)small.spriteSize.x=small.loadedSprite->widthPx;
++#if defined(TH_PRESENTATION_AUDIT)
++            const u32 audit_part=(score_popup_generation[popup_index]<<8)|(u32(i)&0xffu);TH08_AUDIT_SCOPE(AsciiScorePopup,&p,p.timer.current,audit_part);
++#endif
+             renderer.draw_no_rotation(small);small.pos.x=add(small.pos.x,8);}}
+     if(s.blindness_color){
+@@ -270,9 +283,12 @@
+         if(rect.bottom>rect.top)overlay.rectangle(rect,color);
+         rect.top=(y+radius+number(renderer.shake.y)).to_float();rect.bottom=464;if(rect.bottom>rect.top)overlay.rectangle(rect,color);
+-        if(c.effects){AnmVm blindness_copy;if(presentation::render_only)blindness_copy=s.blindness;auto& blindness=presentation::render_only?blindness_copy:s.blindness;start(blindness,*c.effects,105);blindness.scale.x=blindness.scale.y=(radius/number(63)).to_float();blindness.pos=presented_player;blindness.pos.x=add(blindness.pos.x,32);blindness.pos.y=add(blindness.pos.y,16);blindness.color1.a=u8(presented_blindness_color);renderer.draw_no_rotation(blindness);}
++        if(c.effects){AnmVm blindness_copy;if(presentation::render_only)blindness_copy=s.blindness;auto& blindness=presentation::render_only?blindness_copy:s.blindness;start(blindness,*c.effects,105);blindness.scale.x=blindness.scale.y=(radius/number(63)).to_float();blindness.pos=presented_player;blindness.pos.x=add(blindness.pos.x,32);blindness.pos.y=add(blindness.pos.y,16);blindness.color1.a=u8(presented_blindness_color);TH08_AUDIT_SCOPE(Ascii,&s.blindness,s.frame,0x200u);renderer.draw_no_rotation(blindness);}
+     }
+     AnmVm popup_copy;if(presentation::render_only)popup_copy=s.popup_text;auto& popup=presentation::render_only?popup_copy:s.popup_text;
+     for(const auto& p:s.time_popups)if(p.in_use){const u32 popup_index=u32(&p-s.time_popups);popup.pos.x=(number(p.position.x)-integer(p.characters)*number(3.5f)).to_float();popup.pos.y=p.position.y;popup.color1.d3dColor=p.color;popup.scale={p.scale_x,p.scale_y};
+         const i32 alpha=popup_alpha(presented_player,p.position);for(i32 i=p.characters-1;i>=0;--i){direct_sprite(popup,p.text[i]+136);popup.color1.a=u8(alpha);if(popup.loadedSprite)popup.spriteSize.x=popup.loadedSprite->widthPx;
++#if defined(TH_PRESENTATION_AUDIT)
++            const u32 audit_part=(time_popup_generation[popup_index]<<8)|(u32(i)&0xffu);TH08_AUDIT_SCOPE(AsciiTimePopup,&p,p.timer.current,audit_part);
++#endif
+             renderer.draw_no_rotation(popup);popup.pos.x=(number(popup.pos.x)+number(7)*number(p.scale_x)).to_float();}}
+     renderer.shake={};
+@@ -292,13 +308,13 @@
+         auto& cursor=presentation::render_only?cursor_copy:s.cursor;auto& percentage_vm=presentation::render_only?percentage_copy:s.percentage;auto& gauge=presentation::render_only?gauge_copy:s.gauge;
+         auto& human=presentation::render_only?human_copy:s.human_icon;auto& youkai=presentation::render_only?youkai_copy:s.youkai_icon;
+-        cursor.pos.x=(number(presented_gauge)*number(112)/number(2)/number(10000)+number(gauge.pos.x)+number(64)).to_float();{renderer.draw_2d(cursor,true);}
++        cursor.pos.x=(number(presented_gauge)*number(112)/number(2)/number(10000)+number(gauge.pos.x)+number(64)).to_float();{TH08_AUDIT_SCOPE(Ascii,&s.cursor,s.cursor.currentTimeInScript.current,0x300u);renderer.draw_2d(cursor,true);}
+         percentage_vm.pos.x=(number(presented_gauge)*number(80)/number(2)/number(10000)+number(gauge.pos.x)+number(64)).to_float();percentage_vm.pos.y=sub(cursor.pos.y,7);percentage_vm.pos.z=cursor.pos.z;
+         const u32 rgb=c.gauge<=c.human_effects?0x7070ff:c.gauge<=c.human_tint?0xb0b0ff:c.gauge>=c.youkai_effects?0xff7070:c.gauge>=c.youkai_tint?0xffb0b0:0xffffff;
+         percentage_vm.color1.d3dColor=(gauge.color1.d3dColor&0xff000000)|rgb;gauge.color1=percentage_vm.color1;
+-        {renderer.draw_no_rotation(gauge);}{renderer.draw_no_rotation(human);}{renderer.draw_no_rotation(youkai);}draw_percentage(percentage_vm.pos,c.gauge,percentage_vm.color1.d3dColor);
++        {TH08_AUDIT_SCOPE(Ascii,&s.gauge,s.gauge.currentTimeInScript.current,0x301u);renderer.draw_no_rotation(gauge);}{TH08_AUDIT_SCOPE(Ascii,&s.human_icon,s.human_icon.currentTimeInScript.current,0x302u);renderer.draw_no_rotation(human);}{TH08_AUDIT_SCOPE(Ascii,&s.youkai_icon,s.youkai_icon.currentTimeInScript.current,0x303u);renderer.draw_no_rotation(youkai);}draw_percentage(percentage_vm.pos,c.gauge,percentage_vm.color1.d3dColor);
+         percentage_vm.pos.x=(number(gauge.pos.x)+number(62)-number(14)).to_float();percentage_vm.pos.y=(number(gauge.pos.y)+number(3)+number(8)).to_float();
+         i32 divisor=10000000,value=c.point_value,seen=0;
+-        for(i32 i=0;i<8;++i){seen+=value/divisor;if(seen){set_sprite(percentage_vm,value/divisor+136);renderer.draw_no_rotation(percentage_vm);percentage_vm.pos.x=add(percentage_vm.pos.x,7);}value%=divisor;divisor/=10;}
+-    }
+-}
+-}
++        for(i32 i=0;i<8;++i){seen+=value/divisor;if(seen){set_sprite(percentage_vm,value/divisor+136);TH08_AUDIT_SCOPE(Ascii,&s.percentage,s.percentage.currentTimeInScript.current,0x400u+u32(i));renderer.draw_no_rotation(percentage_vm);percentage_vm.pos.x=add(percentage_vm.pos.x,7);}value%=divisor;divisor/=10;}
++    }
++}
++}
+--- a/web/cpp/game/AsciiManager.hpp
++++ b/web/cpp/game/AsciiManager.hpp
+@@ -84,4 +84,7 @@
+     void draw_overlays(const AsciiContext& context);
+     void draw_percentage(const Vec3& position,i32 percentage,u32 color);
++#if defined(TH_PRESENTATION_AUDIT)
++    const float* audit_presentation_sample(uintptr_t object)const;
++#endif
+ private:
+     struct PopupPresentation {Vec3 position{};i32 timer=-2;u8 in_use=0,characters=0;};
+@@ -92,4 +95,7 @@
+     } presentation_state;
+     PopupPresentation score_popup_previous[723]{};
++#if defined(TH_PRESENTATION_AUDIT)
++    u32 score_popup_generation[723]{},time_popup_generation[128]{};
++#endif
+     presentation::SnapshotMarker presentation_marker,popup_marker;
+     AnmExecutor& executor;
+--- a/web/cpp/game/BackgroundObjects.cpp
++++ b/web/cpp/game/BackgroundObjects.cpp
+@@ -2,4 +2,5 @@
+ #include "GraphicsMath.hpp"
+ #include "Presentation.hpp"
++#include "PresentationProbe.hpp"
+ #include <cmath>
+ namespace th08 {
+@@ -41,5 +42,5 @@
+         if(!(distance<=limit&&distance>=80))continue;if(!presentation::render_only)object.flags|=2;
+         for(auto* q=StageProgram::first(object);q->type>=0;q=StageProgram::next(*q)){auto& source=state.quad_vms[q->vm];if(!source.loadedSprite)continue;
+-
++            TH08_AUDIT_SCOPE(Background,instance,source.currentTimeInScript.current,uint32_t(reinterpret_cast<uintptr_t>(q)));
+             AnmVm copy;AnmVm* vm=&source;if(presentation::render_only&&q->vm>=0&&q->vm<i32(presentation_vms.size())){const auto& raw=presentation_vms[q->vm];copy=raw;if(q->vm<i32(previous_visuals.size())){
+                 const auto& before=previous_visuals[q->vm];
+--- a/web/cpp/game/BackgroundScript.hpp
++++ b/web/cpp/game/BackgroundScript.hpp
+@@ -25,4 +25,7 @@
+     void tint(u32 color);
+     SceneCamera presentation_camera()const;
++#if defined(TH_PRESENTATION_AUDIT)
++    bool audit_cameras(SceneCamera& previous,SceneCamera& current,bool& rebased)const;
++#endif
+     bool invalid=false;
+     BackgroundState& state;BackgroundContext& context;
+--- a/web/cpp/game/BulletDrawing.cpp
++++ b/web/cpp/game/BulletDrawing.cpp
+@@ -2,4 +2,5 @@
+ #include "GameMath.hpp"
+ #include "Presentation.hpp"
++#include "PresentationProbe.hpp"
+ #include <cmath>
+ namespace th08 {
+@@ -19,5 +20,5 @@
+ }
+ void BulletDrawing::bullet(BulletState& b,const Vec2& origin,u32 previous_opacity_factor,u32 current_opacity_factor){
+-
++    TH08_AUDIT_SCOPE(Bullet,&b,b.active_time.current,u32(b.state));
+     auto& source=b.sprites.animation[b.state>=2&&b.state<=5?b.state-1:0];
+     if(!presentation::render_only){
+@@ -34,5 +35,5 @@
+ }
+ void BulletDrawing::laser(LaserState& l,const Vec2& origin){
+-
++    TH08_AUDIT_SCOPE(Laser,&l,l.timer.current,u32(l.state));
+     const auto current_position=[&](float distance,float depth){const float c=cosine(l.angle).to_float(),s=sine(l.angle).to_float();return Vec3{(number(c)*number(distance)+number(l.position.x)).to_float(),(number(s)*number(distance)+number(l.position.y)).to_float(),depth};};
+     const auto current_offset=[&](AnmVm& vm){vm.pos.x=Scalar::add(origin.x,vm.pos.x);vm.pos.y=Scalar::add(origin.y,vm.pos.y);};
+--- a/web/cpp/game/EffectGeometry.cpp
++++ b/web/cpp/game/EffectGeometry.cpp
+@@ -1,3 +1,4 @@
+ #include "EffectGeometry.hpp"
++#include "PresentationProbe.hpp"
+ #include "GameMath.hpp"
+ #include <cstdlib>
+@@ -19,5 +20,5 @@
+ i32 EffectGeometry::draw(EffectState& e){
+     const i32 count=prepare(e);if(count<=0)return 0;
+-
++    TH08_AUDIT_EFFECT(e,e.vertices,u32(count));
+     renderer.draw_vertices(e,e.vertices,count);return 1;
+ }
+--- a/web/cpp/game/EffectSystem.cpp
++++ b/web/cpp/game/EffectSystem.cpp
+@@ -1,4 +1,5 @@
+ #include "EffectSystem.hpp"
+ #include "Presentation.hpp"
++#include "PresentationProbe.hpp"
+ #include "GameMath.hpp"
+ namespace th08 {
+@@ -121,5 +122,5 @@
+ }
+ void EffectSystem::draw_list(u32 index,float depth,bool offset_before_depth){
+-    for(auto* e=state.sentinels[index].next;e;e=e->next){if(e->draw){
++    for(auto* e=state.sentinels[index].next;e;e=e->next){TH08_AUDIT_SCOPE(Effect,e,e->age.current,u32(e->kind));if(e->draw){
+             if(presentation::render_only){
+                 EffectState copy=*e;std::array<SpriteVertex,258> vertices{};if(e->vertices){std::memcpy(vertices.data(),e->vertices,sizeof(vertices));copy.vertices=vertices.data();}
+@@ -133,5 +134,5 @@
+     }
+ }
+-JobResult EffectSystem::draw(){draw_list(0,.07f,false);for(auto* e=state.sentinels[2].next;e;e=e->next){EffectState copy;EffectState* draw=e;if(presentation::render_only){copy=*e;copy.position=presentation_position(*e);presentation_visual(*e,copy);draw=&copy;}draw->pos=draw->position;renderer.draw_facing_camera(*draw);}draw_list(4,.07f,false);return JobResult::Continue;}
++JobResult EffectSystem::draw(){draw_list(0,.07f,false);for(auto* e=state.sentinels[2].next;e;e=e->next){TH08_AUDIT_SCOPE(Effect,e,e->age.current,u32(e->kind));EffectState copy;EffectState* draw=e;if(presentation::render_only){copy=*e;copy.position=presentation_position(*e);presentation_visual(*e,copy);draw=&copy;}draw->pos=draw->position;renderer.draw_facing_camera(*draw);}draw_list(4,.07f,false);return JobResult::Continue;}
+ JobResult EffectSystem::draw_alternative(){draw_list(3,.04f,true);return JobResult::Continue;}
+ void EffectSystem::projected(AnmVm& vm,Vec3& position,void* p){
+@@ -145,5 +146,5 @@
+     // check is a return from the loop, not a skip to the next particle.
+     if(quality<2)return JobResult::Continue;
+-    for(auto* e=state.sentinels[1].next;e;e=e->next){EffectState copy;EffectState* draw=e;if(presentation::render_only){copy=*e;copy.position=presentation_position(*e);presentation_visual(*e,copy);draw=&copy;}draw->pos=draw->position;if(draw->layer==4)renderer.draw_2d(*draw);else if(draw->layer==1)renderer.draw_facing_camera(*draw,(draw->kind==51||draw->kind==63)?projected:nullptr,this);else renderer.draw_world(*draw);}
++    for(auto* e=state.sentinels[1].next;e;e=e->next){TH08_AUDIT_SCOPE(Effect,e,e->age.current,u32(e->kind));EffectState copy;EffectState* draw=e;if(presentation::render_only){copy=*e;copy.position=presentation_position(*e);presentation_visual(*e,copy);draw=&copy;}draw->pos=draw->position;if(draw->layer==4)renderer.draw_2d(*draw);else if(draw->layer==1)renderer.draw_facing_camera(*draw,(draw->kind==51||draw->kind==63)?projected:nullptr,this);else renderer.draw_world(*draw);}
+     return JobResult::Continue;
+ }
+--- a/web/cpp/game/EffectSystem.hpp
++++ b/web/cpp/game/EffectSystem.hpp
+@@ -54,4 +54,7 @@
+     void shift_glows(const Vec3& offset);
+     JobResult update();JobResult draw();JobResult draw_alternative();JobResult draw_background();
++#if defined(TH_PRESENTATION_AUDIT)
++    const float* audit_presentation_sample(uintptr_t object)const;
++#endif
+ };
+ }
+--- a/web/cpp/game/EnemyDrawing.cpp
++++ b/web/cpp/game/EnemyDrawing.cpp
+@@ -2,4 +2,5 @@
+ #include "GameMath.hpp"
+ #include "Presentation.hpp"
++#include "PresentationProbe.hpp"
+ #include <optional>
+ #include <cmath>
+@@ -68,9 +69,9 @@
+ }
+ bool draw_enemy(EclVm& enemy,const Vec2& offset,EnemyDrawActions& actions){
+-
++    TH08_AUDIT_SCOPE_FLAGS(Enemy,&enemy,enemy.lifetime.current,0,actions.discrete_motion(enemy)?audit::DiscreteMotion:0);
+     RenderOnlyEnemyRestore restore(enemy);
+     AnmVm copies[3];AnmVm* vms=enemy.animation;if(presentation::render_only){for(u32 i=0;i<3;++i){copies[i]=enemy.animation[i];actions.visual(enemy,i,copies[i]);}vms=copies;}
+     auto& main=vms[0];const Vec3 draw_position=actions.position(enemy);const float draw_direction=actions.direction(enemy);
+-    const auto satellite=[&](u32 index){auto& vm=vms[index];if(vm.scriptIndex<0)return;if(vm.type)rotate(vm,index==1?draw_direction:-draw_direction);place(vm,draw_position,(enemy.flags2&0x100)?main.pos2:vm.pos2,offset,.3f);actions.sprite(vm);};
++    const auto satellite=[&](u32 index){TH08_AUDIT_SCOPE(Enemy,&enemy,enemy.lifetime.current,index);auto& vm=vms[index];if(vm.scriptIndex<0)return;if(vm.type)rotate(vm,index==1?draw_direction:-draw_direction);place(vm,draw_position,(enemy.flags2&0x100)?main.pos2:vm.pos2,offset,.3f);actions.sprite(vm);};
+     satellite(1);if(enemy.flags&0x2000000)rotate(main,draw_direction);
+     place(main,draw_position,main.pos2,offset,.25f);
+@@ -83,5 +84,5 @@
+         if(!(trail.flags&8)){
+             for(i32 j=trail.length-1;j>0;j-=trail.step)if(!(trail.points[j].position.x<-990)){
+-
++                TH08_AUDIT_SCOPE(Enemy,&enemy,enemy.lifetime.current,u32(100+j));
+                 if(enemy.flags&0x2000000)rotate(main,trail.points[j].angle);
+                 if(trail.flags&2)main.scale.x=(number(scale.x)-Extended::from_int(j)*number(scale.x)/Extended::from_int(trail.length)).to_float();
+--- a/web/cpp/game/EnemyDrawing.hpp
++++ b/web/cpp/game/EnemyDrawing.hpp
+@@ -33,4 +33,7 @@
+     explicit EnemyDrawing(AnmRenderer& renderer):renderer(renderer){previous.reserve(512);}
+     void snapshot(EclVm* const* layers);
++#if defined(TH_PRESENTATION_AUDIT)
++    const float* audit_presentation_sample(uintptr_t object,u32 index)const;
++#endif
+     bool draw(EclVm* const* layers,i32 first,i32 last,const Vec2& offset){return draw_enemy_layers(layers,first,last,offset,*this);}
+     bool low(EclVm* const* layers,u32 flags,const Vec2& offset){const bool tinted=flags&1024;if(tinted){renderer.mix_enabled=true;renderer.mix_color=0xfff01010;}const bool result=draw(layers,2,4,offset);if(tinted){renderer.mix_enabled=false;renderer.mix_color=0x80808080;}return result;}
+--- a/web/cpp/game/EnemySystem.hpp
++++ b/web/cpp/game/EnemySystem.hpp
+@@ -90,4 +90,7 @@
+     bool draw_high(){return draw(0,2);}
+     bool draw_low(){failed|=!drawing.low(state.layers,globals.game_flags,ascii_context.arcade_origin);return !failed;}
++#if defined(TH_PRESENTATION_AUDIT)
++    const float* audit_presentation_sample(uintptr_t object,u32 index)const{return drawing.audit_presentation_sample(object,index);}
++#endif
+     bool invalid()const noexcept{return failed||simulation.invalid();}
+ };
+--- a/web/cpp/game/GameApplication.cpp
++++ b/web/cpp/game/GameApplication.cpp
+@@ -1,4 +1,5 @@
+ #include "GameApplication.hpp"
+ #include "Presentation.hpp"
++#include "PresentationProbe.hpp"
+ #include <algorithm>
+ #include <cstdio>
+@@ -150,10 +151,10 @@
+ bool GameApplication::draw(float presentation_alpha,bool presentation_active,bool presentation_only,bool world_interpolate){
+     if(!running||invalid())return false;if(title.modal())return true;
+-
++    TH08_AUDIT_FRAME(presentation_only,presentation_active?presentation_alpha:1.f);
+     const auto string_count=ascii.state.string_count;const u32 ascii_color=ascii.state.color;const float ascii_scale_x=ascii.state.scale_x,ascii_scale_y=ascii.state.scale_y;const i32 ascii_gui=ascii.state.gui,ascii_selected=ascii.state.selected,ascii_space=ascii.state.space_width;const Vec2 saved_shake=renderer.shake;
+     if(presentation_only&&presentation_shake_valid)renderer.shake=presentation_shake;else if(!presentation_only){presentation_shake=renderer.shake;presentation_shake_valid=true;}
+     presentation::begin(presentation_alpha,presentation_active,presentation_only,world_interpolate);
+     const i32 value=chain.run(true);renderer.flush();if(presentation_only){ascii.state.string_count=string_count;ascii.state.color=ascii_color;ascii.state.scale_x=ascii_scale_x;ascii.state.scale_y=ascii_scale_y;ascii.state.gui=ascii_gui;ascii.state.selected=ascii_selected;ascii.state.space_width=ascii_space;}
+-
++    TH08_AUDIT_END();
+     if(!presentation_only&&value<=0){failed|=value<0;running=false;}
+     if(!presentation_only){if(game_attached&&!(game.globals.game_flags&8))game.recording.input.timing_level=statistics.state.replay_fps;platform.process_sounds();}
+--- a/web/cpp/game/GuiController.cpp
++++ b/web/cpp/game/GuiController.cpp
+@@ -3,4 +3,5 @@
+ #include "Presentation.hpp"
+ #include "PresentationVisual.hpp"
++#include "PresentationProbe.hpp"
+ #include <cstdio>
+ namespace th08 {
+@@ -35,7 +36,7 @@
+     return draw;
+ }
+-void GuiController::draw_presented_no_rotation(AnmVm& vm){if(presentation::render_only){auto draw=presentation_vm(vm);renderer.draw_no_rotation(draw);}else renderer.draw_no_rotation(vm);}
+-void GuiController::draw_presented_2d(AnmVm& vm){if(presentation::render_only){auto draw=presentation_vm(vm);renderer.draw_2d(draw);}else renderer.draw_2d(vm);}
+-void GuiController::draw_presented_world(AnmVm& vm){if(presentation::render_only){auto draw=presentation_vm(vm);renderer.draw_world(draw);}else renderer.draw_world(vm);}
++void GuiController::draw_presented_no_rotation(AnmVm& vm){TH08_AUDIT_SCOPE(Gui,&vm,vm.currentTimeInScript.current,0);if(presentation::render_only){auto draw=presentation_vm(vm);renderer.draw_no_rotation(draw);}else renderer.draw_no_rotation(vm);}
++void GuiController::draw_presented_2d(AnmVm& vm){TH08_AUDIT_SCOPE(Gui,&vm,vm.currentTimeInScript.current,0);if(presentation::render_only){auto draw=presentation_vm(vm);renderer.draw_2d(draw);}else renderer.draw_2d(vm);}
++void GuiController::draw_presented_world(AnmVm& vm){TH08_AUDIT_SCOPE(Gui,&vm,vm.currentTimeInScript.current,0);if(presentation::render_only){auto draw=presentation_vm(vm);renderer.draw_world(draw);}else renderer.draw_world(vm);}
+ Vec3 GuiController::presentation_text_position(const GuiFormattedText& current,const GuiFormattedText& before)const{
+     if(!presentation::active||!presentation_state.valid||current.display!=before.display||current.timer.current<before.timer.current)return current.position;
+--- a/web/cpp/game/GuiView.cpp
++++ b/web/cpp/game/GuiView.cpp
+@@ -1,4 +1,5 @@
+ #include "GuiController.hpp"
+ #include "Presentation.hpp"
++#include "PresentationProbe.hpp"
+ namespace th08 {
+ namespace {
+@@ -11,5 +12,5 @@
+     auto positioned=[&](AnmVm& vm,float x,float y,float z){
+         const u32 part=(u32(i32(x))&0x3ffu)|((u32(i32(y))&0x3ffu)<<10);
+-
++        TH08_AUDIT_SCOPE(Gui,&vm,vm.currentTimeInScript.current,part);
+         if(presentation::render_only){auto draw=vm;draw.pos={x,y,z};renderer.draw_no_rotation(draw);}else{vm.pos={x,y,z};renderer.draw_no_rotation(vm);}
+     };
+@@ -39,5 +40,5 @@
+ void GuiController::draw_stage(){
+     for(auto& vm:display.stage_text)draw_presented_2d(vm);draw_presented_2d(display.clock_intro);draw_presented_2d(display.clock);
+-    if(display.loading_portrait.activeSpriteIndex>=0){draw_presented_no_rotation(display.loading_portrait);draw_presented_world(display.arcade);for(auto& vm:display.arcade_blur)draw_presented_world(vm);if(display.unknown3a1c.activeSpriteIndex>=0){if(presentation::render_only){auto draw=presentation_vm(display.unknown3a1c);draw.pos={304,448,0};renderer.draw_no_rotation(draw);}else{display.unknown3a1c.pos={304,448,0};renderer.draw_no_rotation(display.unknown3a1c);}}}
++    if(display.loading_portrait.activeSpriteIndex>=0){draw_presented_no_rotation(display.loading_portrait);draw_presented_world(display.arcade);for(auto& vm:display.arcade_blur)draw_presented_world(vm);if(display.unknown3a1c.activeSpriteIndex>=0){TH08_AUDIT_SCOPE(Gui,&display.unknown3a1c,display.unknown3a1c.currentTimeInScript.current,0);if(presentation::render_only){auto draw=presentation_vm(display.unknown3a1c);draw.pos={304,448,0};renderer.draw_no_rotation(draw);}else{display.unknown3a1c.pos={304,448,0};renderer.draw_no_rotation(display.unknown3a1c);}}}
+     if(display.transition_count)for(auto& vm:display.transition){draw_presented_world(vm);renderer.current_sprite=nullptr;}
+     if(display.dialogue.message<0&&(u32(gui.boss_present)+display.boss_life_state)>0){
+--- a/web/cpp/game/ItemPool.cpp
++++ b/web/cpp/game/ItemPool.cpp
+@@ -1,4 +1,5 @@
+ #include "ItemPool.hpp"
+ #include "Presentation.hpp"
++#include "PresentationProbe.hpp"
+ namespace th08 {
+ ItemState* ItemPool::spawn(const Vec3& position,i32 type,i32 mode,i32 power,i8 player_state){
+@@ -34,5 +35,5 @@
+ void ItemPool::draw(const Vec2& offset){
+     for(auto* p=state.head.next;p;p=p->next){auto& source=p->animation;
+-
++        TH08_AUDIT_SCOPE(Item,p,source.currentTimeInScript.current,u32(p->type));
+         if(!presentation::render_only){if(p->position.y<-8){if(p->onscreen){actions.sprite(source,wrapping_add(p->type,182));p->onscreen=0;source.zWriteDisabled=true;}}else if(!p->onscreen){actions.sprite(source,wrapping_add(p->type,172));p->onscreen=1;source.color1.d3dColor=-1;source.zWriteDisabled=true;}}
+         if(!presentation::render_only){source.pos={Scalar::add(offset.x,p->position.x),Scalar::add(offset.y,p->position.y),.15f};if(p->position.y<-8){source.pos.y=Scalar::add(8,offset.y);i32 alpha=wrapping_sub(255,((number(8)-number(p->position.y))*number(255)/number(128)).truncate_int());if(alpha<64)alpha=64;source.color1.d3dColor=signed_bits((u32(source.color1.d3dColor)&0xffffffu)|(u32(alpha)<<24));}}
+--- a/web/cpp/game/PlayerBombPatterns.cpp
++++ b/web/cpp/game/PlayerBombPatterns.cpp
+@@ -5,4 +5,5 @@
+ #include "Localization.hpp"
+ #include "Presentation.hpp"
++#include "PresentationProbe.hpp"
+ #include <algorithm>
+ namespace th08 {
+@@ -107,5 +108,5 @@
+     tint(0x80404040);const float step=raw_float(0x3e567750);
+     for(i32 i=0;i<5;++i){auto& source=objects.objects[0].animation[i];if(!source.loadedSprite)return false;AnmVm copy;if(presentation::render_only){copy=source;presentation_visual(0,u32(i),copy);}auto& vm=presentation::render_only?copy:source;
+-
++        TH08_AUDIT_SCOPE(PlayerBomb,&objects.objects[0],source.currentTimeInScript.current,(u32(objects.objects[0].state)<<8)|u32(i));
+         float angle=(Extended::from_int(i)*number(step)-number(raw_float(0x3fc90fdb))-(number(step)+number(step))).to_float();if(angle<-3.1415927410125732f)angle=Scalar::add(angle,6.2831854820251465f);
+         vm.pos=movement.position;vm.pos.x=(cosine(angle)*number(vm.loadedSprite->widthPx)*number(vm.scale.x)/number(2)+number(vm.pos.x)).to_float();vm.pos.y=(sine(angle)*number(vm.loadedSprite->widthPx)*number(vm.scale.x)/number(2)+number(vm.pos.y)).to_float();
+@@ -114,5 +115,5 @@
+ }
+ void PlayerBombPatterns::draw_yukari(const Vec2& offset){
+-    tint(0x802020d0);auto& object=objects.objects[0];const Vec3 position=presentation_position(0);for(i32 i=0;i<2;++i){auto& source=object.animation[i];AnmVm copy;if(presentation::render_only){copy=source;presentation_visual(0,u32(i),copy);}auto& vm=presentation::render_only?copy:source;vm.pos=add(position,vm.pos2);vm.pos.x=Scalar::add(offset.x,vm.pos.x);vm.pos.y=Scalar::add(offset.y,vm.pos.y);vm.pos.z=i?0:.01f;actions.draw(vm,true);}
++    tint(0x802020d0);auto& object=objects.objects[0];const Vec3 position=presentation_position(0);for(i32 i=0;i<2;++i){auto& source=object.animation[i];AnmVm copy;if(presentation::render_only){copy=source;presentation_visual(0,u32(i),copy);}auto& vm=presentation::render_only?copy:source;TH08_AUDIT_SCOPE(PlayerBomb,&object,source.currentTimeInScript.current,(u32(object.state)<<8)|u32(i));vm.pos=add(position,vm.pos2);vm.pos.x=Scalar::add(offset.x,vm.pos.x);vm.pos.y=Scalar::add(offset.y,vm.pos.y);vm.pos.z=i?0:.01f;actions.draw(vm,true);}
+ }
+ }
+--- a/web/cpp/game/PlayerBombPatterns.hpp
++++ b/web/cpp/game/PlayerBombPatterns.hpp
+@@ -50,4 +50,7 @@
+     bool update(PlayerBombKind);
+     bool draw(PlayerBombKind,const Vec2& offset);
++#if defined(TH_PRESENTATION_AUDIT)
++    const float* audit_presentation_sample(uintptr_t object,u32 part)const;
++#endif
+ };
+ }
+--- a/web/cpp/game/PlayerBombReimu.cpp
++++ b/web/cpp/game/PlayerBombReimu.cpp
+@@ -1,3 +1,4 @@
+ #include "PlayerBombPatterns.hpp"
++#include "PresentationProbe.hpp"
+ #include "GameMath.hpp"
+ #include "Presentation.hpp"
+@@ -73,5 +74,5 @@
+ void PlayerBombPatterns::draw_reimu(bool last,const Vec2& offset){
+     tint(last?0x802020d0:0x80404040);for(u32 i=0;i<(last?128u:16u);++i){auto& o=objects.objects[i];if(!o.state)continue;auto& source=o.animation[0];AnmVm copy;if(presentation::render_only){copy=source;presentation_visual(i,0,copy);}auto& vm=presentation::render_only?copy:source;const Vec3 position=presentation_position(i);
+-
++        TH08_AUDIT_SCOPE(PlayerBomb,&o,source.currentTimeInScript.current,(u32(o.state)<<8));
+         vm.pos={Scalar::add(position.x,vm.pos2.x),Scalar::add(position.y,vm.pos2.y),Scalar::add(position.z,vm.pos2.z)};
+         vm.pos.x=Scalar::add(offset.x,vm.pos.x);vm.pos.y=Scalar::add(offset.y,vm.pos.y);vm.pos.z=0;actions.draw(vm,false);
+--- a/web/cpp/game/PlayerBombSakuya.cpp
++++ b/web/cpp/game/PlayerBombSakuya.cpp
+@@ -1,3 +1,4 @@
+ #include "PlayerBombPatterns.hpp"
++#include "PresentationProbe.hpp"
+ #include "GameMath.hpp"
+ #include "Presentation.hpp"
+@@ -43,5 +44,5 @@
+     // The last-spell update owns 128 knives; its original draw loop visits 96.
+     for(u32 i=0;i<96;++i){auto& o=objects.objects[i];if(!o.state)continue;auto& source=o.animation[0];AnmVm copy;if(presentation::render_only){copy=source;presentation_visual(i,0,copy);}auto& vm=presentation::render_only?copy:source;vm.rotation.z=presentation_angle(i);vm.updateRotation=1;vm.pos=presentation_position(i);
+-
++        TH08_AUDIT_SCOPE(PlayerBomb,&o,source.currentTimeInScript.current,(u32(o.state)<<8));
+         vm.pos.x=Scalar::add(offset.x,vm.pos.x);vm.pos.y=Scalar::add(offset.y,vm.pos.y);vm.pos.z=0;actions.draw(vm,true);
+     }
+--- a/web/cpp/game/PlayerBombYuyuko.cpp
++++ b/web/cpp/game/PlayerBombYuyuko.cpp
+@@ -1,3 +1,4 @@
+ #include "PlayerBombPatterns.hpp"
++#include "PresentationProbe.hpp"
+ #include "GameMath.hpp"
+ #include "Presentation.hpp"
+@@ -34,5 +35,5 @@
+ void PlayerBombPatterns::draw_yuyuko(bool last,const Vec2& offset){
+     tint(last?0x80802020:0x80404040);for(u32 i=0;i<(last?128u:96u);++i){auto& o=objects.objects[i];if(!o.state)continue;auto& source=o.animation[0];AnmVm copy;if(presentation::render_only){copy=source;presentation_visual(i,0,copy);}auto& vm=presentation::render_only?copy:source;vm.rotation.z=Extended::from_double(std::atan2(double(o.history[1].y),double(o.history[1].x))).to_float();vm.updateRotation=1;vm.pos=presentation_position(i);
+-
++        TH08_AUDIT_SCOPE(PlayerBomb,&o,source.currentTimeInScript.current,(u32(o.state)<<8));
+         vm.pos.x=Scalar::add(offset.x,vm.pos.x);vm.pos.y=Scalar::add(offset.y,vm.pos.y);vm.pos.z=0;actions.draw(vm,true);
+     }
+--- a/web/cpp/game/PlayerMotion.cpp
++++ b/web/cpp/game/PlayerMotion.cpp
+@@ -1,3 +1,4 @@
+ #include "PlayerMotion.hpp"
++#include "PresentationProbe.hpp"
+ namespace th08 {
+ void update_player_motion(PlayerMotionState& s,PlayerMotionInput& input,Timer& shooting,GameGauge& gauge,const ShotProfile& human,const ShotProfile& focused,const FrameTiming& timing,PlayerMotionActions& actions){
+@@ -15,10 +16,10 @@
+ void draw_player_motion(PlayerMotionState& s,const Vec2& offset,bool game_over,PlayerMotionActions& actions){
+     if(!game_over){
+-
++        TH08_AUDIT_SCOPE(Player,&s.animation,s.animation.currentTimeInScript.current,0);
+         s.animation.pos={Scalar::add(offset.x,s.movement.position.x),Scalar::add(offset.y,s.movement.position.y),.1f};actions.draw_player(s.animation);
+     }
+     PlayerOptionContext context;PlayerOptions options(context);options.actions=&actions;
+     for(u32 i=0;i<4;++i){auto& option=s.options[i];if(!option.draw)continue;
+-
++        TH08_AUDIT_SCOPE(PlayerOption,&option,option.animation.currentTimeInScript.current,i);
+         options.draw(option,offset);
+     }
+--- a/web/cpp/game/PlayerShotDraw.cpp
++++ b/web/cpp/game/PlayerShotDraw.cpp
+@@ -1,4 +1,5 @@
+ #include "PlayerShots.hpp"
+ #include "Presentation.hpp"
++#include "PresentationProbe.hpp"
+ #include "GameMath.hpp"
+ namespace th08 {
+@@ -25,5 +26,5 @@
+         PlayerShot copy;PlayerShot* shot=&source;
+         if(presentation::render_only){copy=source;shot=&copy;if(drawn.valid&&drawn.state==source.state&&drawn.kind==source.kind&&drawn.script==source.animation.scriptIndex&&drawn.age==source.timer.current)copy.animation.color1=drawn.color;}
+-
++        TH08_AUDIT_SCOPE(PlayerShot,&source,source.timer.current,u32(source.state));
+         if(presentation::active){const auto& before=presentation_previous[i];const float dx=source.position.x-before.position.x,dy=source.position.y-before.position.y;if(before.active&&before.state==source.state&&before.kind==source.kind&&source.timer.current>=before.age&&dx*dx+dy*dy<16384.0f){shot->position=lerp_position(before.position,source.position);shot->angle=lerp_angle(before.angle,source.angle);before.visual.apply(shot->animation,shot->animation,presentation::world_alpha);
+             if(presentation::render_only&&source.draw==ShotDraw::Laser)for(u32 n=0;n<32;++n)
+--- a/web/cpp/game/PlayerSimulation.cpp
++++ b/web/cpp/game/PlayerSimulation.cpp
+@@ -1,4 +1,5 @@
+ #include "PlayerSimulation.hpp"
+ #include "Presentation.hpp"
++#include "PresentationProbe.hpp"
+ #include <algorithm>
+ namespace th08 {
+@@ -62,5 +63,5 @@
+ i32 PlayerSimulation::damage(const Vec3& position,const Vec3& size,i32& time_items,i32* bomb_hit){synchronize_shots();const i32 result=shots.damage(position,size,time_items,bomb_hit);failed|=shots.failure!=PlayerShots::Failure::None;return result;}
+ bool PlayerSimulation::draw(const Vec2& offset,bool impacts){
+-
++    TH08_AUDIT_SCOPE(Player,&state.motion,state.motion.animation.currentTimeInScript.current,impacts?1:0);
+     const bool failed_before=failed;const auto shot_failure_before=shots.failure;
+     if(!presentation::render_only)synchronize_shots();shots.draw(impacts,offset);if(!presentation::render_only)failed|=shots.failure!=PlayerShots::Failure::None;
+--- a/web/cpp/game/PlayerSimulation.hpp
++++ b/web/cpp/game/PlayerSimulation.hpp
+@@ -87,4 +87,7 @@
+     bool draw(const Vec2& screen_offset,bool impacts=false);
+     bool invalid()const noexcept{return failed;}
++#if defined(TH_PRESENTATION_AUDIT)
++    const float* audit_bomb_presentation(uintptr_t object,u32 part)const{return patterns.audit_presentation_sample(object,part);}
++#endif
+ };
+ }
+--- a/web/cpp/game/Presentation.hpp
++++ b/web/cpp/game/Presentation.hpp
+@@ -24,4 +24,7 @@
+ inline bool active=false;
+ inline bool render_only=false;
++#if defined(TH_PRESENTATION_AUDIT)
++inline bool audit_hold_interpolation=false;
++#endif
+ inline void begin(float value,bool enabled,bool only,bool world_enabled=true)noexcept{
+     alpha=enabled?std::clamp(value,0.0f,2.0f):1.0f;
+@@ -32,8 +35,14 @@
+ inline void end()noexcept{alpha=world_alpha=1.0f;active=false;render_only=false;}
+ inline float lerp(float previous,float current)noexcept{
++#if defined(TH_PRESENTATION_AUDIT)
++    if(audit_hold_interpolation)return current;
++#endif
+     if(alpha==1)return current;if(alpha<=0)return previous;
+     return previous+(current-previous)*alpha;
+ }
+ inline float lerp_world(float previous,float current)noexcept{
++#if defined(TH_PRESENTATION_AUDIT)
++    if(audit_hold_interpolation)return current;
++#endif
+     if(world_alpha==1)return current;if(world_alpha<=0)return previous;
+     return previous+(current-previous)*world_alpha;
+--- a/web/cpp/game/PresentationVisual.hpp
++++ b/web/cpp/game/PresentationVisual.hpp
+@@ -53,4 +53,7 @@
+     void apply(const AnmVm& current,AnmVm& draw,float t,u32 fields=Attributes,u32 owner_continuous=0)const{
+         if(!render_only||!active||t==1||!matches(current))return;
++#if defined(TH_PRESENTATION_AUDIT)
++        if(audit_hold_interpolation)return;
++#endif
+         const u32 mask=fields&(continuous|continuous_fields(current)|owner_continuous);
+         if((mask&Position)&&close_position(pos,current.pos))draw.pos=vector(pos,current.pos,t);
+@@ -71,4 +74,7 @@
+     void apply_active_opacity(const AnmVm& current,AnmVm& draw,float t,u32 evidence=Opacity,u32 previous_submitted_factor=128,u32 current_submitted_factor=128)const{
+         if(!render_only||!active||t==1||!matches(current)||!((continuous|continuous_fields(current))&evidence))return;
++#if defined(TH_PRESENTATION_AUDIT)
++        if(audit_hold_interpolation)return;
++#endif
+         const u8 from=secondary?color2.a:color1.a,to=current.flag17?current.color2.a:current.color1.a;
+         const auto submit=[](u8 value,u32 factor){return std::min(u32(value)*factor/128,255u);};
+--- a/web/cpp/game/SpellBackground.cpp
++++ b/web/cpp/game/SpellBackground.cpp
+@@ -1,4 +1,5 @@
+ #include "SpellBackground.hpp"
+ #include "Presentation.hpp"
++#include "PresentationProbe.hpp"
+ namespace th08 {
+ bool SpellBackground::begin(u32 variant,const Vec3& position){
+@@ -19,6 +20,6 @@
+     r.draw_depth_mask(vertices,10);r.set_depth_func(DepthFunc::LessEqual);
+     AnmVm presented_a,presented_b;AnmVm* ap=&state.spell_vms[0],*bp=&state.spell_vms[1];if(presentation::render_only){presented_a=view.presentation_spell_vm(0);presented_b=view.presentation_spell_vm(1);ap=&presented_a;bp=&presented_b;}
+-    auto& a=*ap;a.scale={-1.5f,-1.75f};a.pos={416,464,.7f};const auto color=a.color1;a.color1.d3dColor=i32(0xffe0c0c0);{r.draw_2d(a);}a.scale={1.5f,1.75f};a.pos={32,16,.5f};a.color1=color;
+-    auto& b=*bp;b.rotation.z=Scalar::mul(b.rotation.z,-1);b.pos.z=.6f;const auto other=b.color1;b.color1.d3dColor=i32(0xffe0c0c0);{r.draw_2d(b);}r.flush();b.rotation.z=Scalar::mul(b.rotation.z,-1);b.pos.z=.5f;b.color1=other;r.set_depth_func(DepthFunc::Always);
++    auto& a=*ap;a.scale={-1.5f,-1.75f};a.pos={416,464,.7f};const auto color=a.color1;a.color1.d3dColor=i32(0xffe0c0c0);{TH08_AUDIT_SCOPE(Background,&state.spell_vms[0],state.spell_vms[0].currentTimeInScript.current,0);r.draw_2d(a);}a.scale={1.5f,1.75f};a.pos={32,16,.5f};a.color1=color;
++    auto& b=*bp;b.rotation.z=Scalar::mul(b.rotation.z,-1);b.pos.z=.6f;const auto other=b.color1;b.color1.d3dColor=i32(0xffe0c0c0);{TH08_AUDIT_SCOPE(Background,&state.spell_vms[1],state.spell_vms[1].currentTimeInScript.current,1);r.draw_2d(b);}r.flush();b.rotation.z=Scalar::mul(b.rotation.z,-1);b.pos.z=.5f;b.color1=other;r.set_depth_func(DepthFunc::Always);
+ }
+ }
+--- a/web/cpp/game/SpellDrawing.cpp
++++ b/web/cpp/game/SpellDrawing.cpp
+@@ -2,4 +2,5 @@
+ #include "Presentation.hpp"
+ #include "PresentationVisual.hpp"
++#include "PresentationProbe.hpp"
+ #include "GameMath.hpp"
+ #include "PracticeHistoryDigits.hpp"
+@@ -40,5 +41,5 @@
+     const i32 px=Scalar::truncate(vm.pos.x),py=Scalar::truncate(vm.pos.y);
+     const u32 part=0x80000000u|(u32(px)&0x3ffu)|((u32(py)&0x3ffu)<<10);
+-
++    TH08_AUDIT_SCOPE(Spell,&state.spell_vms[12],state.spell_vms[12].currentTimeInScript.current,part);
+     renderer.draw_no_rotation(vm);return true;
+ }
+@@ -47,6 +48,6 @@
+     std::array<AnmVm,14> presented{};if(presentation::render_only)for(u32 i=0;i<presented.size();++i)presented[i]=presentation_vm(i);
+     const auto vm=[&](u32 i)->AnmVm&{return presentation::render_only?presented[i]:v[i];};
+-    const auto no_rotation=[&](u32 i){r.draw_no_rotation(vm(i));};
+-    const auto draw_2d=[&](u32 i){r.draw_2d(vm(i));};
++    const auto no_rotation=[&](u32 i){TH08_AUDIT_SCOPE(Spell,&v[i],v[i].currentTimeInScript.current,i);r.draw_no_rotation(vm(i));};
++    const auto draw_2d=[&](u32 i){TH08_AUDIT_SCOPE(Spell,&v[i],v[i].currentTimeInScript.current,i);r.draw_2d(vm(i));};
+     if(vm(0).visible){no_rotation(0);no_rotation(2);draw_2d(4);}
+     if(vm(1).visible){
+--- a/web/cpp/game/TitleView.cpp
++++ b/web/cpp/game/TitleView.cpp
+@@ -3,4 +3,5 @@
+ #include "GameMath.hpp"
+ #include "Presentation.hpp"
++#include "PresentationProbe.hpp"
+ #include <array>
+ namespace th08 {
+@@ -104,10 +105,10 @@
+     std::array<Vec3,21> saved_name_positions{};if(presentation::render_only)for(size_t i=0;i<saved_name_positions.size();++i)saved_name_positions[i]=state.spellCardNameVms[i].pos;
+     for(i32 i=0;i<state.vmCount;++i){auto& source=state.vms[i];AnmVm copy;AnmVm& vm=presentation::render_only?(copy=source):source;if(!vm.loadedSprite||!vm.anmFile||!vm.anmFile->textures)continue;const Vec3 position=vm.pos;Vec3 draw_pos=vm.pos,draw_pos2=vm.pos2;
+-
++        TH08_AUDIT_SCOPE(Title,&source,source.currentTimeInScript.current,u32(i));
+         if(menus.presentation_valid&&i<i32(menus.presentation_previous.size()))menus.presentation_previous[i].visual.apply(source,vm,presentation::alpha);
+         if(presentation::active&&menus.presentation_valid&&i<i32(menus.presentation_previous.size())){const auto& before=menus.presentation_previous[i];if(before.script==vm.scriptIndex){draw_pos={presentation::lerp(before.pos.x,vm.pos.x),presentation::lerp(before.pos.y,vm.pos.y),presentation::lerp(before.pos.z,vm.pos.z)};draw_pos2={presentation::lerp(before.pos2.x,vm.pos2.x),presentation::lerp(before.pos2.y,vm.pos2.y),presentation::lerp(before.pos2.z,vm.pos2.z)};}}
+         vm.pos={move(draw_pos.x,draw_pos2.x),move(draw_pos.y,draw_pos2.y),move(draw_pos.z,draw_pos2.z)};
+         if(vm.rotation.z!=0)renderer.draw_2d(vm);else renderer.draw_no_rotation(vm);vm.pos=position;}
+-    if(state.currentHelpTextVm){if(presentation::active&&menus.presentation_valid&&menus.presentation_help_vm==state.currentHelpTextVm&&menus.presentation_help.script==state.currentHelpTextVm->scriptIndex){auto draw=*state.currentHelpTextVm;menus.presentation_help.visual.apply(*state.currentHelpTextVm,draw,presentation::alpha);draw.pos={presentation::lerp(menus.presentation_help.pos.x,draw.pos.x),presentation::lerp(menus.presentation_help.pos.y,draw.pos.y),presentation::lerp(menus.presentation_help.pos.z,draw.pos.z)};renderer.draw_no_rotation(draw);}else renderer.draw_no_rotation(*state.currentHelpTextVm);}
++    if(state.currentHelpTextVm){TH08_AUDIT_SCOPE(TitleHelp,state.currentHelpTextVm,state.currentHelpTextVm->currentTimeInScript.current,0);if(presentation::active&&menus.presentation_valid&&menus.presentation_help_vm==state.currentHelpTextVm&&menus.presentation_help.script==state.currentHelpTextVm->scriptIndex){auto draw=*state.currentHelpTextVm;menus.presentation_help.visual.apply(*state.currentHelpTextVm,draw,presentation::alpha);draw.pos={presentation::lerp(menus.presentation_help.pos.x,draw.pos.x),presentation::lerp(menus.presentation_help.pos.y,draw.pos.y),presentation::lerp(menus.presentation_help.pos.z,draw.pos.z)};renderer.draw_no_rotation(draw);}else renderer.draw_no_rotation(*state.currentHelpTextVm);}
+     switch(state.currentScreen){case TitleCurrentScreen_CharacterSelect:completion();break;case TitleCurrentScreen_Replay:replays();break;case TitleCurrentScreen_PracticeStageSelect:practice();break;case TitleCurrentScreen_SpellStageSelect:spell_stages();break;case TitleCurrentScreen_SpellCardSelect:spell_cards();break;default:break;}if(presentation::render_only)for(size_t i=0;i<saved_name_positions.size();++i)state.spellCardNameVms[i].pos=saved_name_positions[i];return 1;
+ }
+--- a/web/cpp/game/UiMenus.cpp
++++ b/web/cpp/game/UiMenus.cpp
+@@ -3,4 +3,5 @@
+ #include "UiMenus.hpp"
+ #include "Presentation.hpp"
++#include "PresentationProbe.hpp"
+ namespace th08 {
+ namespace {
+@@ -24,5 +25,5 @@
+ void UiMenus::snapshot_retry(){auto& s=ascii.retry;for(size_t i=0;i<retry_previous.size();++i)retry_previous[i]={s.sprites[i].pos,s.sprites[i].pos2,s.sprites[i].scriptIndex,s.sprites[i].visible!=0,presentation::VisualSample(s.sprites[i])};retry_background={s.background.pos,s.background.pos2,s.background.scriptIndex,s.background.visible!=0,presentation::VisualSample(s.background)};retry_presentation_valid=true;}
+ void UiMenus::draw_presented(AnmVm& source,const PresentationVm& before,bool valid,bool force_no_z){
+-
++    TH08_AUDIT_SCOPE(Pause,&source,source.currentTimeInScript.current,context.pause_state?0:1);
+     if(!presentation::render_only&&!force_no_z){renderer.draw_no_rotation(source);return;}AnmVm draw=source;
+     if(presentation::active&&valid&&before.script==source.scriptIndex&&before.visible==source.visible){
+--- a/web/cpp/sdl/GameHost.cpp
++++ b/web/cpp/sdl/GameHost.cpp
+@@ -9,4 +9,5 @@
+ #include "PresentationCadence.hpp"
+ #include "Renderer.hpp"
++#include "PresentationProbe.hpp"
+ #include "ThpracUi.hpp"
+ #include "../../../portable/input/TouchController.hpp"
+@@ -63,4 +64,10 @@
+ #endif
+ }
++#if defined(TH_PRESENTATION_AUDIT)
++double audit_clock(){return emscripten_get_now();}
++void audit_phase(u32,double);
++void audit_reset();
++void audit_frame(double,double,float,bool,bool,bool,bool,bool,bool);
++#endif
+ std::unique_ptr<BrowserRuntime> runtime;touhou::input::TouchController touch;
+ struct Key{
+@@ -192,4 +199,7 @@
+     for(unsigned tick_index=0;tick_index<ticks&&!result;++tick_index){
+         elapsed+=touhou::sdl::FrameCadence::interval;
++#if defined(TH_PRESENTATION_AUDIT)
++        const double update_started=emscripten_get_now();
++#endif
+         {
+ #ifndef __EMSCRIPTEN__
+@@ -198,4 +208,7 @@
+             result=tick();
+         }
++#if defined(TH_PRESENTATION_AUDIT)
++        audit_phase(0,update_started);
++#endif
+         if(!result&&runtime){
+             // Preserve TH08's authoritative update+draw tick exactly. At high
+@@ -205,4 +218,7 @@
+             const bool hidden=high||tick_index+1<ticks;const bool lightweight=hidden&&runtime&&!runtime->visual_capture_pending();if(hidden)sdl_defer(1);
+             if(lightweight){runtime->suppress_visual_draw(true);runtime->app.renderer.visual_geometry_suppressed=true;}
++#if defined(TH_PRESENTATION_AUDIT)
++            const double semantic_started=emscripten_get_now();
++#endif
+             {
+ #ifndef __EMSCRIPTEN__
+@@ -212,7 +228,13 @@
+                 else if(runtime->status(2)||runtime->status(4))result=2;
+             }
++#if defined(TH_PRESENTATION_AUDIT)
++            audit_phase(1,semantic_started);
++#endif
+             if(lightweight){runtime->app.renderer.visual_geometry_suppressed=false;runtime->suppress_visual_draw(false);}
+             if(hidden)sdl_defer(0);else presented=true;
+             if(!result){++frames;
++#if defined(TH_PRESENTATION_AUDIT)
++                const double audio_started=emscripten_get_now();
++#endif
+                 {
+ #ifndef __EMSCRIPTEN__
+@@ -221,4 +243,7 @@
+                     if(!runtime->audio_tick(u32(elapsed*1000)))result=2;
+                 }
++#if defined(TH_PRESENTATION_AUDIT)
++                audit_phase(3,audio_started);
++#endif
+             }
+         }
+@@ -227,4 +252,7 @@
+     if(!result&&runtime&&high){
+         const bool frozen=runtime->app.in_game()&&(runtime->app.game.paused||runtime->app.game.retrying||runtime->app.game.menus.context.pause_state||runtime->app.game.menus.context.show_retry);
++#if defined(TH_PRESENTATION_AUDIT)
++        const double presentation_started=emscripten_get_now();
++#endif
+         {
+ #ifndef __EMSCRIPTEN__
+@@ -234,6 +262,12 @@
+             presented=runtime->app.draw(presentation_alpha,interpolate,true,!frozen);
+         }
++#if defined(TH_PRESENTATION_AUDIT)
++        audit_phase(2,presentation_started);
++#endif
+     }
+     if(presented&&runtime)runtime->app.statistics.presentation_frame();
++#if defined(TH_PRESENTATION_AUDIT)
++    audit_frame(now,delta,presentation_alpha,ready,fast,high,tick_due,interpolate,presented);
++#endif
+     {
+ #ifndef __EMSCRIPTEN__
+@@ -260,4 +294,7 @@
+ void sdl_keys_clear();
+ EX("sdl_game_open") BrowserRuntime* sdl_game_open(u32 milliseconds){if(runtime)return nullptr;sdl_keys_clear();prepared=frames=warm_mask=0;elapsed=double(milliseconds)/1000.;cadence.reset();display_cadence.reset();presentation_gate.reset();last=-1;touch.begin_session();
++#if defined(TH_PRESENTATION_AUDIT)
++    audit_reset();
++#endif
+     runtime=std::make_unique<BrowserRuntime>();if(!sdl_attach(runtime.get())||!sdl_load_assets(*runtime)){runtime.reset();sdl_detach();return nullptr;}
+     SDL_InitSubSystem(SDL_INIT_GAMEPAD);for(auto& k:keyboard_map)k.native=SDL_GetScancodeFromName(k.sdl);int count=0;auto* ids=SDL_GetGamepads(&count);for(int i=0;i<count;++i)add_controller(ids[i]);SDL_free(ids);return runtime.get();}
+@@ -303,4 +340,7 @@
+ EX("sdl_loop_pause") void sdl_loop_pause(u32 pause){suspended=pause!=0;last=-1;practice_cadence.reset();cadence.reset();display_cadence.reset();presentation_gate.reset();sdl_audio_pause(suspended);}
+ EX("sdl_loop_time") double sdl_loop_time(){return elapsed;}
++#if defined(TH_PRESENTATION_AUDIT)
++#include <PresentationHost.inc>
++#endif
+ EX("sdl_loop_tick") i32 sdl_loop_tick(BrowserRuntime* r,double seconds,u32 profile){
+     if(running||r!=runtime.get())return -1;

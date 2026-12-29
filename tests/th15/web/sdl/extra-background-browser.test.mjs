@@ -1,11 +1,11 @@
-import {root as webRoot} from '../target.mjs';
+import {web as selectedWeb} from '../target.mjs';
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import {createServer} from 'node:http';
 import {readFile,readdir,mkdir,writeFile} from 'node:fs/promises';
 import {resolve} from 'node:path';
 import {launchBrowser} from '../../../../tools/browser/launch.mjs';
-const root=webRoot;
+const root=selectedWeb;
 test('Extra background presentation diagnostic',{timeout:240000},async()=>{
  assert(process.env.TH15_ORIGINAL_DAT&&process.env.EAGLER_FONT_ROOT);
  const fonts=(await readdir(process.env.EAGLER_FONT_ROOT)).filter(n=>n.endsWith('.bin'));

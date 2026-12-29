@@ -43,7 +43,7 @@ test('later stages keep native results visible through rapid fire',async()=>{
 
 test('both final bosses reach the native ending in multiplayer',async()=>{
   for(const startStage of ['m20','j20']){
-    const core=await makeCore(),sim=new NativeSimulation(core,{...settings,startStage,qa:true},0);sim.reset();
+    const core=await makeCore(),sim=new NativeSimulation(core,{...settings,startStage},0);sim.reset();
     for(let i=0;i<220;i++)sim.step([4,0]);
     for(let i=0;i<3000&&core.th_get(50,0)!==10;i++){
       if(i%15===0)core.th_stage_command(20,0,99999,0,0,0);

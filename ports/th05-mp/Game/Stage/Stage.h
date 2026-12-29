@@ -75,7 +75,6 @@ class CStageResource;
 
 class CStage : public CScheme
 {
-friend struct PracticeTests;
  struct Seat {
   CChara* player=nullptr; CCharaBullet* shots=nullptr; CStageResource* resources=nullptr;
   coop::Stock stock;

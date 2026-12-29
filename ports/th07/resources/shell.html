@@ -327,39 +327,23 @@
         await runMusicQueue(resources);
         if (!failedMusicResources.size) emit("music-complete", { loaded: transfer?.loaded || 0, total: transfer?.total || 0 });
       };
-      // BEGIN NETPLAY PERFORMANCE PROFILE (pure function; unit tested)
-      function resolveNetplayPerformanceProfile(options, coarsePointer = false) {
-        const multiplayer = options.netplayMode === "lan";
-        const diagnostics = options.debugHarness === "netplay-lan-stage1";
-        const manual = diagnostics && options.netplayPerformanceProfile === "manual";
-        const inputDelay = diagnostics ? (options.netplayInputDelayFrames ?? 0) : 0;
-        const rollbackPolicy = diagnostics ? (options.netplayRollbackPolicy || "full") : "full";
-        const responsive = multiplayer && inputDelay === 0 && rollbackPolicy === "full" &&
-          !options.netplaySpectator && !options.replayViewer;
-        const optimized = responsive && !manual;
+      function resolveNetplayPerformanceProfile(options) {
+        const optimized = options.netplayMode === "lan" && !options.netplaySpectator && !options.replayViewer;
         return {
-          netplayPerformanceProfile: manual ? "manual" : "responsive",
-          netplayInputDelayFrames: inputDelay,
-          netplayRollbackPolicy: rollbackPolicy,
-          netplayTouchDeltaPredictionFrames: options.netplayTouchDeltaPredictionFrames ?? 0,
+          netplayPerformanceProfile: "responsive",
+          netplayInputDelayFrames: 0,
+          netplayRollbackPolicy: "full",
           netplayTouchQuantization: options.netplayTouchQuantization ?? 0,
           netplayTouchEquivalentAbsorb: !!options.netplayTouchEquivalentAbsorb,
           netplayIncrementalReconcile: !!options.netplayIncrementalReconcile,
-          netplayReliableInputRepair: diagnostics && options.netplayReliableInputRepair != null
-            ? options.netplayReliableInputRepair : optimized,
           netplayDormantBulletElision: options.netplayDormantBulletElision === true,
+          netplayReliableInputRepair: options.netplayReliableInputRepair ?? optimized,
           netplayInitialFrameLag: options.netplayInitialFrameLag ?? 0,
           netplayDisableTimeSyncPacing: !!options.netplayDisableTimeSyncPacing,
-          netplaySnapshotPolicy: diagnostics && options.netplaySnapshotPolicy
-            ? options.netplaySnapshotPolicy : (optimized ? "frontier" : "always"),
-          netplaySnapshotLayout: diagnostics && options.netplaySnapshotLayout
-            ? options.netplaySnapshotLayout : (optimized ? "runs" : "objects"),
-          netplaySnapshotCopy: diagnostics && options.netplaySnapshotCopy
-            ? options.netplaySnapshotCopy : (optimized ? "bulk" : "wasm"),
-          netplaySnapshotRestore: diagnostics && options.netplaySnapshotRestore
-            ? options.netplaySnapshotRestore : (optimized ? "coalesced" : "sequential"),
-          // Checkpoint spacing is undo storage, NOT input buffering. The
-          // repeated zero-delay 3P tests favor three ticks per checkpoint.
+          netplaySnapshotPolicy: optimized ? "frontier" : "always",
+          netplaySnapshotLayout: optimized ? "runs" : "objects",
+          netplaySnapshotCopy: optimized ? "bulk" : "wasm",
+          netplaySnapshotRestore: optimized ? "coalesced" : "sequential",
           netplaySnapshotCheckpointFrames: options.netplaySnapshotCheckpointFrames ?? (optimized ? 3 : 2),
           netplayBulletSnapshot: options.netplayBulletSnapshot || (optimized ? "live" : "journal"),
           // Presentation cadence is a player preference, not a netplay safety
@@ -369,17 +353,14 @@
           limitPresentationTo60: !!options.limitPresentationTo60
         };
       }
-      // END NETPLAY PERFORMANCE PROFILE
       const installMusic = async message => {
         if (launched) throw new Error("music cannot be changed after launch");
         const options = message.options || {};
-        const netplayDiagnostics = options.debugHarness === "netplay-lan-stage1";
-        if (options.netplayPerformanceProfile != null && !["responsive", "manual"].includes(options.netplayPerformanceProfile)) throw new Error("invalid netplay performance profile");
-        if (!netplayDiagnostics && options.netplayPerformanceProfile === "manual") throw new Error("manual netplay profile requires the test harness");
+        if (options.netplayPerformanceProfile != null && options.netplayPerformanceProfile !== "responsive") throw new Error("invalid netplay performance profile");
         if (!Array.isArray(message.thpracCatalog ?? []) || (message.thpracCatalog?.length || 0) > 256) throw new Error("invalid thprac catalog");
         thpracCatalog = message.thpracCatalog ?? [];
         Module.eaglerThpracCatalog = thpracCatalog;
-        for (const key of ["thpracEnabled", "limitPresentationTo60", "touchEnabled", "unlimitedTouch", "touchBombZoneEnabled", "doubleTapBombEnabled", "alwaysHitbox", "enhanceLocalPlayerVisibility", "focusHitboxEnabled", "th06FocusHitbox", "replayViewer", "netplayReplayFixtureStart", "netplayRollbackProbe", "netplayScriptedInput", "netplayReplayPlaybackCycle", "netplayPauseCycle", "netplayRestartCycle", "netplayStageTransition", "netplayStage4BossChain", "netplaySpectator", "netplayChallengeMode", "netplayChallengeKeepBullets", "netplayTestNoRollback", "netplayTestKeepRollbackSnapshots", "netplayIncrementalReconcile", "netplayDisableTimeSyncPacing", "netplayReliableInputRepair"]) {
+        for (const key of ["thpracEnabled", "limitPresentationTo60", "touchEnabled", "unlimitedTouch", "touchBombZoneEnabled", "doubleTapBombEnabled", "alwaysHitbox", "enhanceLocalPlayerVisibility", "focusHitboxEnabled", "th06FocusHitbox", "replayViewer", "netplaySpectator", "netplayChallengeMode", "netplayChallengeKeepBullets", "netplayStage4BossChain", "netplayIncrementalReconcile", "netplayDisableTimeSyncPacing", "netplayReliableInputRepair"]) {
           if (options[key] != null && typeof options[key] !== "boolean") throw new Error("invalid eagler-touhou option");
         }
         if (options.touchSensitivity != null && (!Number.isFinite(options.touchSensitivity) || options.touchSensitivity < 100 || options.touchSensitivity > 300)) throw new Error("invalid touch sensitivity");
@@ -395,10 +376,9 @@
         if (options.netplayMode != null && options.netplayMode !== "lan") throw new Error("invalid netplay mode");
         if (options.netplayInputDelayFrames != null && (!Number.isInteger(options.netplayInputDelayFrames) || options.netplayInputDelayFrames < 0 || options.netplayInputDelayFrames > 12)) throw new Error("invalid netplay input delay");
         if (options.netplayRollbackPolicy != null && !["full", "buffered"].includes(options.netplayRollbackPolicy)) throw new Error("invalid netplay rollback policy");
-        if (!netplayDiagnostics && options.netplayInputDelayFrames != null && options.netplayInputDelayFrames !== 0) throw new Error("input delay is diagnostic-only");
-        if (!netplayDiagnostics && options.netplayRollbackPolicy != null && options.netplayRollbackPolicy !== "full") throw new Error("buffered rollback is diagnostic-only");
+        if (options.netplayInputDelayFrames != null && options.netplayInputDelayFrames !== 0) throw new Error("input delay is diagnostic-only");
+        if (options.netplayRollbackPolicy != null && options.netplayRollbackPolicy !== "full") throw new Error("buffered rollback is diagnostic-only");
         if (options.netplayMaxPredictionFrames != null && (!Number.isInteger(options.netplayMaxPredictionFrames) || options.netplayMaxPredictionFrames < 1 || options.netplayMaxPredictionFrames > 12)) throw new Error("invalid netplay prediction window");
-        if (options.netplayTouchDeltaPredictionFrames != null && (!Number.isInteger(options.netplayTouchDeltaPredictionFrames) || options.netplayTouchDeltaPredictionFrames < 0 || options.netplayTouchDeltaPredictionFrames > 6)) throw new Error("invalid netplay touch delta prediction window");
         if (options.netplayTouchQuantization != null && (!Number.isFinite(options.netplayTouchQuantization) || options.netplayTouchQuantization < 0 || options.netplayTouchQuantization > 2)) throw new Error("invalid netplay touch quantization");
         if (options.netplayTouchEquivalentAbsorb != null && typeof options.netplayTouchEquivalentAbsorb !== "boolean") throw new Error("invalid netplay touch equivalence flag");
         if (options.netplayInitialFrameLag != null && (!Number.isInteger(options.netplayInitialFrameLag) || options.netplayInitialFrameLag < 0 || options.netplayInitialFrameLag > 8)) throw new Error("invalid initial frame lag");
@@ -409,17 +389,7 @@
         if (options.netplaySnapshotLayout != null && !["objects", "runs"].includes(options.netplaySnapshotLayout)) throw new Error("invalid snapshot layout");
         if (options.netplaySnapshotCopy != null && !["wasm", "bulk"].includes(options.netplaySnapshotCopy)) throw new Error("invalid snapshot copy");
         if (options.netplayPerfTelemetry != null && typeof options.netplayPerfTelemetry !== "boolean") throw new Error("invalid netplay telemetry");
-        if (options.netplayReliableInputRepair != null && typeof options.netplayReliableInputRepair !== "boolean") throw new Error("invalid reliable input repair");
         if (options.netplayDormantBulletElision != null && typeof options.netplayDormantBulletElision !== "boolean") throw new Error("invalid dormant bullet elision");
-        if (options.netplayTestIncrementalTouch != null && typeof options.netplayTestIncrementalTouch !== "boolean") throw new Error("invalid touch test stream");
-        if (options.netplayTestDenseBullets != null && (!Number.isInteger(options.netplayTestDenseBullets) || options.netplayTestDenseBullets < 0 || options.netplayTestDenseBullets > 960)) throw new Error("invalid dense bullet test load");
-        if (options.netplayTestDenseCurved != null && typeof options.netplayTestDenseCurved !== "boolean") throw new Error("invalid curved bullet fixture");
-        if (options.netplayTestStage != null && (!Number.isInteger(options.netplayTestStage) || options.netplayTestStage < 1 || options.netplayTestStage > 6 || options.debugHarness !== "netplay-lan-stage1")) throw new Error("invalid real-stage fixture");
-        if (options.netplayTestDenseCurved && (options.debugHarness !== "netplay-lan-stage1" || !options.netplayTestDenseBullets)) throw new Error("curved bullets require the dense test harness");
-        if ((options.netplayTestNoRollback || options.netplayTestKeepRollbackSnapshots || options.netplayTestDenseBullets) && options.debugHarness !== "netplay-lan-stage1") throw new Error("netplay performance experiments require the test harness");
-        if (options.netplayTestKeepRollbackSnapshots && !options.netplayTestNoRollback) throw new Error("snapshot-only experiment requires no-rollback lockstep");
-        if (options.netplayTouchWorkload != null && !["default", "steady", "variable", "stop", "reverse", "burst"].includes(options.netplayTouchWorkload)) throw new Error("invalid netplay touch workload");
-        if (options.netplayTouchWorkload && options.netplayTouchWorkload !== "default" && options.debugHarness !== "netplay-lan-stage1") throw new Error("touch workloads require the test harness");
         if (options.netplaySeed != null && (!Number.isInteger(options.netplaySeed) || options.netplaySeed < 0 || options.netplaySeed > 65535)) throw new Error("invalid netplay seed");
         if (options.netplayDifficulty != null && (!Number.isInteger(options.netplayDifficulty) || options.netplayDifficulty < 0 || options.netplayDifficulty > 5)) throw new Error("invalid netplay difficulty");
         if (options.netplayPreferTurn != null && typeof options.netplayPreferTurn !== 'boolean') throw new Error("invalid TURN preference");
@@ -449,24 +419,11 @@
             throw new Error("incomplete LAN netplay session");
           }
         }
-        const netplayTestFrameLimit = options.netplayStageTransition ? 24000 : 12000;
-        if (options.netplayTestFrames != null && (!Number.isInteger(options.netplayTestFrames) || options.netplayTestFrames < 60 || options.netplayTestFrames > netplayTestFrameLimit)) throw new Error("invalid netplay test frame count");
-        if (options.demoDeterminismIndex != null &&
-            (!Number.isInteger(options.demoDeterminismIndex) || options.demoDeterminismIndex < 0 || options.demoDeterminismIndex > 2 ||
-             options.debugHarness !== "demo-determinism")) throw new Error("invalid demo determinism index");
         const session = options.thpracSession;
-        if (options.debugHarness != null && ![
-          "thprac-menu", "music-room", "netplay-stage1", "netplay-dual-stage1", "netplay-lan-core", "netplay-lan-stage1", "demo-determinism",
-          "replay-extension", "result-stats-phantasm", "stage1-visual", "stage4-visual",
-          "ending-reimu-a", "ending-reimu-b", "ending-marisa-a", "ending-marisa-b",
-          "ending-sakuya-a", "ending-sakuya-b",
-          "ending-reimu-bad", "ending-marisa-bad", "ending-sakuya-bad"
-        ].includes(options.debugHarness)) throw new Error("invalid debug harness");
         if (session != null && (session.schema !== "eagler-touhou/thprac-session/1" || session.game !== "th07" || typeof session.params !== "object" || !session.params)) throw new Error("invalid thprac session");
         Module.eaglerOptions = {
           thpracEnabled: !!options.thpracEnabled,
-          ...resolveNetplayPerformanceProfile(options,
-            typeof matchMedia === "function" && matchMedia("(pointer: coarse)").matches),
+          ...resolveNetplayPerformanceProfile(options),
           touchEnabled: !!options.touchEnabled,
           touchMovementMode: options.touchMovementMode || "touch",
           touchSensitivity: options.touchSensitivity ?? 100,
@@ -480,23 +437,12 @@
           enhanceLocalPlayerVisibility: !!(options.multiplayerLocalPlayerVisibility ?? options.enhanceLocalPlayerVisibility),
           focusHitboxEnabled: false,
           replayViewer: !!options.replayViewer,
-          netplayRollbackProbe: !!options.netplayRollbackProbe,
-          netplayReplayPlaybackCycle: !!options.netplayReplayPlaybackCycle,
           thpracLocale: options.thpracLocale || "en-US",
           oggDecodeMode: options.oggDecodeMode || "stream",
-          debugHarness: options.debugHarness || null,
-          demoDeterminismIndex: options.debugHarness === "demo-determinism" ? (options.demoDeterminismIndex ?? 0) : undefined,
+          netplayStage4BossChain: !!options.netplayStage4BossChain,
           netplayMode: options.netplayMode || null,
           netplayMaxPredictionFrames: options.netplayMaxPredictionFrames ?? 12,
           netplayPerfTelemetry: !!options.netplayPerfTelemetry,
-          netplayTestIncrementalTouch: options.debugHarness === "netplay-lan-stage1" && !!options.netplayTestIncrementalTouch,
-          netplayTestNoRollback: options.debugHarness === "netplay-lan-stage1" && !!options.netplayTestNoRollback,
-          netplayTestKeepRollbackSnapshots: options.debugHarness === "netplay-lan-stage1" && !!options.netplayTestKeepRollbackSnapshots,
-          netplayTestDenseBullets: options.debugHarness === "netplay-lan-stage1" ? (options.netplayTestDenseBullets ?? 0) : 0,
-          netplayTestDenseCurved: options.debugHarness === "netplay-lan-stage1" && !!options.netplayTestDenseCurved,
-          netplayTestStage: options.debugHarness === "netplay-lan-stage1" ? options.netplayTestStage : undefined,
-          netplayLiveBulletAudit: options.debugHarness === "netplay-lan-stage1" && options.netplayLiveBulletAudit === true,
-          netplayTouchWorkload: options.netplayTouchWorkload || "default",
           netplayUrl: options.netplayUrl || "",
           netplayPlayer: options.netplayPlayer ?? -1,
           netplayPlayerCount: options.netplayPlayerCount ?? 2,
@@ -506,8 +452,6 @@
           netplaySpectator: !!options.netplaySpectator,
           netplaySpectatorId: options.netplaySpectatorId || "",
           netplaySpectatorCount: options.netplaySpectatorCount ?? 0,
-          netplayReliableInputRepair: options.netplayReliableInputRepair ??
-            (options.netplayMode === "lan" && !options.netplaySpectator && !options.replayViewer),
           netplaySeed: options.netplaySeed ?? 0x4a3d,
           netplayDifficulty: options.netplayDifficulty ?? 1,
           netplayIceServers: Array.isArray(options.netplayIceServers) ? options.netplayIceServers.map(server => ({
@@ -516,17 +460,6 @@
             ...(server.credential != null ? { credential: server.credential } : {})
           })) : [],
           netplayLoadouts: Array.isArray(options.netplayLoadouts) ? options.netplayLoadouts.map(entry => ({ character: entry.character, shot: entry.shot })) : null,
-          netplayStage4BossChain: !!options.netplayStage4BossChain,
-          netplayPhysicalInput: !!options.netplayPhysicalInput,
-          netplayScriptedInput: !!options.netplayScriptedInput,
-          netplayPauseCycle: !!options.netplayPauseCycle,
-          netplayRestartCycle: !!options.netplayRestartCycle,
-          netplayStageTransition: !!options.netplayStageTransition,
-          netplayReplayFixtureStart: !!options.netplayReplayFixtureStart,
-          netplayRollbackAudit: options.debugHarness === "netplay-lan-stage1" && !!options.netplayRollbackAudit,
-          netplaySpectatorSizeProbeFrame: options.debugHarness === "netplay-lan-stage1" &&
-            Number.isInteger(options.netplaySpectatorSizeProbeFrame) ? options.netplaySpectatorSizeProbeFrame : undefined,
-          netplayTestFrames: options.netplayTestFrames ?? 300,
           thpracSession: session || null
         };
         if (!["midi", "wav", "ogg", "none"].includes(message.music)) throw new Error("invalid music mode");
@@ -1110,7 +1043,6 @@ function createNativeLocalReplay({core: getCore,module: getModule,physical,openR
         if (keyboardInput.event(event,false)) {event.preventDefault();event.stopImmediatePropagation();return;}
         if (applyBrowserKeyboardEvent(event, false)) event.preventDefault();
       }, true);
-      // BEGIN IMMEDIATE INPUT BRIDGE (same validator as queued input)
       function applyRuntimeInputEvent(message) {
         switch (message.command) {
         case "touch-controls":
@@ -1142,7 +1074,6 @@ function createNativeLocalReplay({core: getCore,module: getModule,physical,openR
           if (message.type === "down" && typeof Module._TouhouAuxTouchDown === "function") Module._TouhouAuxTouchDown(message.id, x, y);
           else if (message.type === "move" && typeof Module._TouhouAuxTouchMotion === "function") Module._TouhouAuxTouchMotion(message.id, x, y);
           else if (message.type === "up" && typeof Module._TouhouAuxTouchUp === "function") Module._TouhouAuxTouchUp(message.id, x, y);
-          if (Module.eaglerOptions.netplayPerfTelemetry) globalThis.__th07InputLatencyProbe?.receive(message);
           break;
         }
         }
@@ -1163,7 +1094,6 @@ function createNativeLocalReplay({core: getCore,module: getModule,physical,openR
           return true;
         }
       });
-      // END IMMEDIATE INPUT BRIDGE
       window.addEventListener("message", async event => {
         if (!hosted || event.source !== window.parent || event.origin !== location.origin) return;
         const message = event.data || {};
@@ -1244,7 +1174,7 @@ function createNativeLocalReplay({core: getCore,module: getModule,physical,openR
         canvas: document.getElementById("canvas"),
         locateFile: path => assetVersion ? `${path}?v=${encodeURIComponent(assetVersion)}` : path,
         touhouMusicMode: "",
-      eaglerOptions: { thpracEnabled: false, limitPresentationTo60: false, touchEnabled: false, touchMovementMode: "touch", touchSensitivity: 100, touchFocusMode: "hold-button", unlimitedTouch: false, touchBombZoneEnabled: true, doubleTapBombEnabled: false, alwaysHitbox: false, enhanceLocalPlayerVisibility: false, focusHitboxEnabled: false, netplayRollbackProbe: new URLSearchParams(location.search).get("netplayProbe") === "1", thpracLocale: "en-US", oggDecodeMode: "stream", debugHarness: new URLSearchParams(location.search).get("debugHarness") || null, netplayUrl: new URLSearchParams(location.search).get("netplayUrl") || "", netplayPlayer: Number.parseInt(new URLSearchParams(location.search).get("netplayPlayer") || "-1", 10), netplayPlayerCount: Number.parseInt(new URLSearchParams(location.search).get("netplayPlayerCount") || "2", 10), netplayStage4BossChain: new URLSearchParams(location.search).get("netplayStage4BossChain") === "1", netplayPhysicalInput: new URLSearchParams(location.search).get("netplayPhysicalInput") === "1", netplayPauseCycle: new URLSearchParams(location.search).get("netplayPauseCycle") === "1", netplayStageTransition: new URLSearchParams(location.search).get("netplayStageTransition") === "1", netplayTestFrames: Number.parseInt(new URLSearchParams(location.search).get("netplayTestFrames") || "300", 10), thpracSession: null },
+      eaglerOptions: { thpracEnabled: false, limitPresentationTo60: false, touchEnabled: false, touchMovementMode: "touch", touchSensitivity: 100, touchFocusMode: "hold-button", unlimitedTouch: false, touchBombZoneEnabled: true, doubleTapBombEnabled: false, alwaysHitbox: false, enhanceLocalPlayerVisibility: false, focusHitboxEnabled: false, thpracLocale: "en-US", oggDecodeMode: "stream", netplayUrl: new URLSearchParams(location.search).get("netplayUrl") || "", netplayPlayer: Number.parseInt(new URLSearchParams(location.search).get("netplayPlayer") || "-1", 10), netplayPlayerCount: Number.parseInt(new URLSearchParams(location.search).get("netplayPlayerCount") || "2", 10), thpracSession: null },
         // C++ resets retire the browser owners as well as their output bits.
         eaglerResetBrowserKeyboard: clearBrowserKeyboard,
         eaglerControls: { fireEnabled: true, focusEnabled: false, bombSerial: 0, escapeSerial: 0, joystickX: 0, joystickY: 0, keyboardBits: 0, keyboardPulseBits: 0, thpracKeyboardBits: 0 },

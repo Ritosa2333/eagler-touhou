@@ -1,7 +1,7 @@
 import {readFileSync} from 'node:fs';
 import {resolve} from 'node:path';
 import {fileURLToPath, pathToFileURL} from 'node:url';
-import {TH10_PRESENTATION_LAB_EXPORTS} from './presentation-lab/native-abi.mjs';
+import {createRequire} from 'node:module';
 const common = process.env.EAGLER_COMMON_ROOT ?? resolve(import.meta.dirname, '../../../common');
 const {writeSdlPackage} = await import(pathToFileURL(resolve(common, 'tools/write-sdl-package.mjs')).href);
 const {roomHudFiles,roomHudModule}=await import(pathToFileURL(resolve(common,'tools/web-room-hud.mjs')).href);
@@ -67,7 +67,10 @@ export function packageEagler({
   const commonRoot=resolve(process.env.EAGLER_COMMON_ROOT??resolve(root,'../../common'));
   if (!fonts) throw Error('Set EAGLER_FONT_ROOT to the private SDL-native font resource directory');
 
-  const {build, program, wasm, loader} = readSdlBuild(root, buildRoot, game, buildProfile, TH10_PRESENTATION_LAB_EXPORTS);
+  const labExports = presentationLab
+    ? createRequire(import.meta.url)('../../../tests/th10/presentation-lab/native-abi.mjs').TH10_PRESENTATION_LAB_EXPORTS
+    : [];
+  const {build, program, wasm, loader} = readSdlBuild(root, buildRoot, game, buildProfile, labExports);
 
   const entry = game + '.html';
   const fontNames = ['blend.bin', 'codepages.bin'];

@@ -1,5 +1,5 @@
 // th16 harness 整段摘要：把一帧的绘制操作流直接折成几条 sha1，口径与 tools/oracle/draw-compare.py 的 frame_digests、
-// tools/draw-structure.mjs 的 frameDigests 逐字一致（tests/th16/draw-long.test.mjs 用同一帧的原始 JSON 三方互校）。
+// tools/draw-structure.mjs 的 frameDigests 逐字一致（tests/th16/harness/draw-long.test.mjs 用同一帧的原始 JSON 三方互校）。
 //
 // 原始绘制流每帧可达数百 KB，整段跑（十几万帧）不适合落盘或经管道传给脚本再解析；harness `game-draw` 的输出写成
 // "digest:<dst>" 时改为每帧一行 {"frame","ops","s","v","a","b"}：

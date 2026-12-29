@@ -1,4 +1,5 @@
-#include "test_paths.hpp"
+#include "audio/offline.hpp"
+#include "harness/test_paths.hpp"
 #include "harness/test_framework.hpp"
 #include "sdl/ApplicationState.hpp"
 #include "multiplayer/Session.hpp"
@@ -194,7 +195,7 @@ TEST(mp_save_isolation_preserves_sp_data_through_real_begin_and_title_return) {
         const auto file = save_path("lifecycle-" + std::to_string(count) + ".bin");
         th13test::set_save_path(file.c_str());
         App app;
-        CHECK(app.audio_device.initialize_for_test(assets,
+        CHECK(th13test::load_music(app.audio_device, assets,
             std::string(root) + "/games/th13/thbgmogg.dat"));
         CHECK(app.initialize(false));
         CHECK(app.configure_multiplayer(count, {0, 0, 0}, 0));

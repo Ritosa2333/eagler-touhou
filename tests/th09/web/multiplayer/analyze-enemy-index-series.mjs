@@ -3,6 +3,7 @@
 // Usage: node analyze-enemy-index-series.mjs [plan.json [B1.json E1.json E2.json B2.json]]
 //        [--output new-evidence.json]
 // Output is create-only. Missing, failed, duplicate, and incomplete runs are retained.
+import {evidenceArchive, evidenceOutput} from './evidence-paths.mjs';
 import fs from 'node:fs';
 import path from 'node:path';
 import {createHash} from 'node:crypto';
@@ -397,7 +398,7 @@ function delta(left,right){
  }));
 }
 function parseArgs(){
- const positional=[];let output=path.join(project,'docs/multiplayer/rollback-enemy-index-series-evidence.json');
+ const positional=[];let output;
  const args=process.argv.slice(2);
  for(let i=0;i<args.length;++i){
   if(args[i]==='--output'){if(!args[i+1])throw Error('--output requires a path');output=path.resolve(args[++i]);}
@@ -405,8 +406,8 @@ function parseArgs(){
   else positional.push(path.resolve(args[i]));
  }
  if(![0,1,5].includes(positional.length))throw Error('Expected optional plan, then either zero or exactly four raw paths in B/E/E/B order.');
- return {planPath:positional[0]??path.join(project,'docs/multiplayer/rollback-enemy-index-validation-plan.json'),
-  rawPaths:positional.slice(1),output};
+ return {planPath:positional[0]??path.join(evidenceArchive,'rollback-enemy-index-validation-plan.json'),
+  rawPaths:positional.slice(1),output:output??evidenceOutput('rollback-enemy-index-series-evidence.json')};
 }
 function relatedInputs(label,explicit){
  const directory=explicit?path.dirname(explicit):path.join(project,'web/artifacts/multiplayer-tests');

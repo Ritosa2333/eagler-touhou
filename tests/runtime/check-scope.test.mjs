@@ -62,9 +62,9 @@ test('each workspace check runs its file once per game and mode, even across gro
 
 test('each presentation case runs against its own ordinary build', () => {
   const expected = targets({variant:'normal'}).filter(({game}) => Object.hasOwn(presentationCases, game));
-  for (const {game, directory} of expected) {
+  for (const {game} of expected) {
     const entry = presentationCases[game];
-    const files = entry.kind === 'standalone' ? entry.scripts.map(name => directory + '/' + name)
+    const files = entry.kind === 'standalone' ? entry.tests
       : ['launcher/tests/test-presentation-contract-coverage.mjs'];
     for (const file of files) {
       const groups = workspace.filter(run => run.gate.files.includes(file) && run.targets.some(t => t.game === game));

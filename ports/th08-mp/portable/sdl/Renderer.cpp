@@ -15,9 +15,6 @@
 #endif
 #include "Shaders.hpp"
 #include "ResampleShader.hpp"
-#ifdef TH_MULTIPLAYER_FIXTURES
-#include <MotionCadenceProbe.hpp>
-#endif
 #ifdef __EMSCRIPTEN__
 #include <emscripten.h>
 #else
@@ -373,9 +370,6 @@ void Renderer::render_imgui(const ImDrawData* data,u32 targetHandle){
  output.rendered=true;drawState=DrawStateCache{};currentProgram=0;currentLayout=0;boundTexture=readFramebuffer=drawFramebuffer=~0u;glDepthMask(GL_TRUE);
 }
 void Renderer::present(u32 id){flush();pending=id;stats.frames++;
-#ifdef TH_MULTIPLAYER_FIXTURES
- if(version==8)th08::multiplayer::motion_probe::Present();
-#endif
  if(!defer)commit();}
 bool Renderer::commit(){
  if(!pending)return false;
@@ -415,9 +409,6 @@ bool Renderer::commit(){
 stats.presentations++;
 #ifndef __EMSCRIPTEN__
  if(measure_present)present_ns+=SDL_GetTicksNS()-started;
-#endif
-#ifdef TH_MULTIPLAYER_FIXTURES
- if(version==8)th08::multiplayer::motion_probe::Commit();
 #endif
  return true;}
 }

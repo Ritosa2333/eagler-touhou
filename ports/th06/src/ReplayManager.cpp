@@ -8,13 +8,8 @@
 #include <ctime>
 #include <new>
 
-#ifdef __EMSCRIPTEN__
-#include <emscripten.h>
-#endif
-
 #include "AsciiManager.hpp"
 #include "Controller.hpp"
-#include "EaglerOptions.hpp"
 #include "FileSystem.hpp"
 #include "GameManager.hpp"
 #include "Gui.hpp"
@@ -367,56 +362,15 @@ ChainCallbackResult ReplayManager::OnUpdateDemoHighPrio(ReplayManager *mgr)
     ReplayExtension::SetPlaybackFrame(g_GameManager.currentStage - 1, mgr->frameId);
     ApplyReplayExtensionFrame();
 #ifdef TH_ENABLE_MULTIPLAYER_GAMEPLAY
-    std::array<Netplay::FrameInput, TH06_MULTI_MAX_PLAYERS> multiplayerInputs{};
+    std::array<eagler::input::FrameInput, TH06_MULTI_MAX_PLAYERS> multiplayerInputs{};
     if (ReplayExtension::GetMultiplayerPlaybackFrame(
             g_GameManager.currentStage - 1, mgr->frameId,
             multiplayerInputs.data(), multiplayerInputs.size()))
     {
         u16 combinedButtons = 0;
         const u8 replayPlayerCount = MultiplayerGameplay::GetPlayerCount();
-        bool independentInputs = false;
         for (u8 playerId = 0; playerId < replayPlayerCount; ++playerId)
-        {
             combinedButtons = static_cast<u16>(combinedButtons | multiplayerInputs[playerId].buttons);
-            if (playerId != 0 && multiplayerInputs[playerId].buttons != multiplayerInputs[0].buttons)
-                independentInputs = true;
-        }
-#if defined(__EMSCRIPTEN__) && defined(TH_DEV_TOOLS)
-        const int auditResult = ReplayExtension::DebugAuditMultiplayerPlaybackFrame(
-            g_GameManager.currentStage - 1, mgr->frameId,
-            multiplayerInputs.data(), replayPlayerCount);
-#endif
-#ifdef __EMSCRIPTEN__
-        if (EaglerOptions::ReplayViewerEnabled())
-        {
-            EM_ASM({
-                globalThis.__eaglerNetplayReplayPlaybackObserved = true;
-                globalThis.__eaglerNetplayReplayPlaybackFrame = $0;
-                globalThis.__eaglerNetplayReplayPlaybackPlayerCount = $1;
-                globalThis.__eaglerNetplayReplayPlaybackIndependentInputs =
-                    !!globalThis.__eaglerNetplayReplayPlaybackIndependentInputs || !!$2;
-                globalThis.__eaglerNetplayReplayPlaybackInput0 = $3;
-                globalThis.__eaglerNetplayReplayPlaybackInput1 = $4;
-                globalThis.__eaglerNetplayReplayPlaybackInput2 = $5;
-                globalThis.__eaglerNetplayReplayPlaybackStage = $6;
-            }, mgr->frameId, static_cast<int>(replayPlayerCount),
-               independentInputs ? 1 : 0,
-               static_cast<unsigned>(multiplayerInputs[0].buttons),
-               static_cast<unsigned>(multiplayerInputs[1].buttons),
-               static_cast<unsigned>(multiplayerInputs[2].buttons),
-               g_GameManager.currentStage);
-#ifdef TH_DEV_TOOLS
-            if (auditResult >= 0)
-            {
-                EM_ASM({
-                    globalThis.__eaglerNetplayReplayComparedFrames = $0;
-                    globalThis.__eaglerNetplayReplayInputMismatch = !!$1;
-                }, ReplayExtension::DebugComparedMultiplayerPlaybackFrames(),
-                   ReplayExtension::DebugMultiplayerPlaybackMismatch() ? 1 : 0);
-            }
-#endif
-        }
-#endif
 #ifdef TH_ENABLE_NETPLAY
         Netplay::Input::SetPlayerInputOverrides(multiplayerInputs.data(),
                                                 MultiplayerGameplay::GetPlayerCount());
@@ -445,18 +399,6 @@ ChainCallbackResult ReplayManager::OnUpdateDemoHighPrio(ReplayManager *mgr)
     }
 #else
     g_CurFrameInput = liveNonReplayInput | mgr->replayInputs->inputKey;
-#endif
-#ifdef __EMSCRIPTEN__
-    if (EaglerOptions::ReplayViewerEnabled() && !ReplayExtension::MultiplayerPlaybackActive())
-    {
-        EM_ASM({
-            globalThis.__eaglerOrdinaryReplayPlaybackObserved = true;
-            globalThis.__eaglerOrdinaryReplayPlaybackFrame = $0;
-            globalThis.__eaglerOrdinaryReplayPlaybackInput = $1;
-            globalThis.__eaglerOrdinaryReplayPlaybackStage = $2;
-        }, mgr->frameId, static_cast<unsigned>(mgr->replayInputs->inputKey),
-           g_GameManager.currentStage);
-    }
 #endif
     g_IsEigthFrameOfHeldInput = 0;
     if (g_LastFrameInput == g_CurFrameInput)
@@ -923,20 +865,7 @@ void ReplayManager::SaveReplay(const char *replayPath, char *replayName,bool kee
                 SDL_CloseIO(file);
                 if(!keepRecording)PracticeRuntime::SaveReplayMetadata(actualReplayPath.c_str());
                 if (savingSpectatorReplay?ReplayExtension::AppendPlayback(actualReplayPath.c_str()):ReplayExtension::AppendRecording(actualReplayPath.c_str()))
-                {
                     ReplayExtension::RemoveAlternateSave(actualReplayPath.c_str());
-#if defined(__EMSCRIPTEN__) && defined(TH_ENABLE_MULTIPLAYER_GAMEPLAY)
-                    if (MultiplayerGameplay::IsMultiplayer()&&!keepRecording)
-                    {
-                        const std::string storagePath = FileSystem::GetPrefPath(actualReplayPath.c_str());
-                        EM_ASM({
-                            globalThis.__eaglerNetplayReplaySaved = true;
-                            globalThis.__eaglerNetplayReplaySavedPath = UTF8ToString($0);
-                            globalThis.__eaglerNetplayReplaySavedStoragePath = UTF8ToString($1);
-                        }, actualReplayPath.c_str(), storagePath.c_str());
-                    }
-#endif
-                }
             }
             if(keepRecording)return;
             for (stageIdx = 0; stageIdx < ARRAY_SIZE_SIGNED(mgr->replayData->stageReplayData); stageIdx += 1)

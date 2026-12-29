@@ -5,8 +5,7 @@ import {parseArgs} from 'node:util';
 import {layout, root, targets} from '../../tools/ports/inputs.mjs';
 import {buildNative} from './build.mjs';
 
-const coreSuites = ['anm', 'ecl', 'replay', 'items', 'audio'];
-const nativeSuites = [...coreSuites, 'ui', 'score', 'combat', 'bomb', 'e2e'];
+const nativeSuites = ['anm', 'ecl', 'replay', 'items', 'audio', 'ui', 'score', 'combat', 'bomb', 'e2e', 'rng'];
 const schema = 'th13/gate-results/v1';
 
 function selection() {
@@ -35,6 +34,7 @@ function selection() {
   if (group === 'native' || group === 'all') {
     names.push(...nativeSuites);
     if (variant === 'multiplayer') names.push('contracts', 'multiplayer');
+    else names.push('practice');
   }
   if (group === 'js' || group === 'all') names.push('js');
   const selected = values.only?.split(',') ?? names;
@@ -50,9 +50,9 @@ function selection() {
 function prepareBuild(variant) {
   const node = (...args) => execFileSync(process.execPath, args, {stdio: 'inherit'});
   node('tools/format.mjs', '--check');
-  node('portable/build-harness.mjs');
+  node(join(import.meta.dirname, 'harness/build-harness.mjs'));
   if (variant === 'normal') {
-    const digest = (...args) => node('tools/regression-digest.mjs', '--check', ...args);
+    const digest = (...args) => node(join(import.meta.dirname, 'replay/regression-digest.mjs'), '--check', ...args);
     digest();
     digest('--draws');
     digest('--draws', '--draws-stages', 'all');
@@ -65,7 +65,7 @@ function scripts(dir) {
 }
 
 function buildCore({target, selected, directory, jobs}, workflow) {
-  const groups = selected.filter(name => coreSuites.includes(name) || name === 'contracts');
+  const groups = selected.filter(name => !['js', 'browser', 'multiplayer'].includes(name));
   const suites = new Map(groups.map(name => [name, []]));
   if (workflow) groups.push('multiplayer');
   if (!groups.length) return suites;
@@ -88,16 +88,15 @@ function command(name, {target}) {
   if (name === 'js' || name === 'browser') {
     const args = [process.execPath, '--test', '--test-reporter=tap'];
     if (name === 'browser') args.push('--test-concurrency=4');
-    const files = name === 'browser' ? scripts('web/tests/sdl')
-      : scripts('tests').filter(file => basename(file) !== 'ui.test.mjs');
-    if (name === 'js') {
-      if (target.variant === 'multiplayer') files.push(...scripts(join(import.meta.dirname, 'contracts')));
-      if (target.variant === 'normal') files.push('web/tests/sdl/shell-replay-channel.test.mjs');
-    }
+    const dirs = name === 'browser' ? ['browser'] : [
+      'harness', 'replay', '../input/th13', '../practice/th13', '../runtime/th13', '../storage/th13', '../render/th13',
+    ];
+    if (name === 'js' && target.variant === 'multiplayer') dirs.push('contracts', 'multiplayer/validation');
+    const files = dirs.flatMap(dir => scripts(join(import.meta.dirname, dir)));
     if (!files.length) throw Error('没有可运行的套件 ' + name);
     return {name, argv: [...args, ...files]};
   }
-  return {name, argv: ['bash', 'tests/' + name + '/run.sh']};
+  throw Error('未注册的套件 ' + name);
 }
 
 export function readTap(text) {

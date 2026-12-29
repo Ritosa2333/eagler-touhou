@@ -84,7 +84,7 @@
       "level": "module",
       "games": ["th05"],
       "variants": ["normal"],
-      "files": ["ports/th05/tests/presentation.mjs"]
+      "files": ["tests/render/th05/presentation.test.mjs"]
     }
   ]
 }

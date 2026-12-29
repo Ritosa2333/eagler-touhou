@@ -12,6 +12,7 @@
 #include "cpp/game/ChapterReward.hpp"
 #include "cpp/game/PopupManager.hpp"
 #include "cpp/game/TextRaster.hpp"
+#include "../../../render/reference-glyphs.hpp"
 #include "cpp/game/Dialogue.hpp"
 #include "cpp/game/MessageController.hpp"
 #include "cpp/game/TextureImage.hpp"
@@ -1474,14 +1475,15 @@ API(dialogue_bridge_width) u32 dialogue_bridge_width(MessageBridgeFixture* p,flo
 API(dialogue_bridge_follow) u32 dialogue_bridge_follow(MessageBridgeFixture* p,i32 speaker,u32 a,u32 b,u32 c,u32 d){p->balloon.speaker=speaker;p->balloon.handles[6]=a;p->balloon.handles[7]=b;p->balloon.handles[8]=c;p->balloon.handles[9]=d;return p->host.follow_balloon(p->balloon);}
 
 API(text_kernel) u32 text_kernel(u32 operation,u32 format,u32 width,u32 height,u32 rows,const u8* input,u8* output){TextureImage im;im.width=width;im.height=height;im.pitch=width*(format==21?4:2);im.format=format==21?touhou::graphics::PixelFormat::Bgra8:format==25?touhou::graphics::PixelFormat::Argb1555:touhou::graphics::PixelFormat::Argb4444;im.pixels.assign(input,input+im.pitch*height);const bool ok=operation==0?TextRaster::invert_alpha(im,rows):operation==1?TextRaster::expand_alpha(im,rows):TextRaster::bleed(im,rows);if(ok)std::memcpy(output,im.pixels.data(),im.pixels.size());return ok;}
-API(text_create) TextRaster* text_create(){return new TextRaster;}
-API(text_delete) void text_delete(TextRaster* p){delete p;}
-API(text_load) u32 text_load(TextRaster* p,u32 slot,const u8* bytes,u32 size){return p->glyphs.load(slot,bytes,size);}
+using TextRasterFixture = ReferenceTextRaster<TextRaster,TextureImage>;
+API(text_create) TextRasterFixture* text_create(){return new TextRasterFixture("T15G");}
+API(text_delete) void text_delete(TextRasterFixture* p){delete p;}
+API(text_load) u32 text_load(TextRasterFixture* p,u32 slot,const u8* bytes,u32 size){return p->load(slot,bytes,size);}
 API(text_style) TextStyle* text_style(){return new TextStyle;}
 API(text_style_delete) void text_style_delete(TextStyle* p){delete p;}
-API(text_rasterize) u32 text_rasterize(TextRaster* p,const char* text,const TextStyle* style){return p->rasterize(text,*style);}
-API(text_pixels) u8* text_pixels(TextRaster* p){return p->scratch.pixels.data();}
-API(text_write) u32 text_write(TextRaster* p,u32 w,u32 h,const TextRect* rect,const char* value,const TextStyle* style,u8* output){TextureImage im;im.width=w;im.height=h;im.pitch=w*2;im.format=touhou::graphics::PixelFormat::Argb4444;im.pixels.resize(im.pitch*h);if(!p->write(im,*rect,value,*style))return 0;std::memcpy(output,im.pixels.data(),im.pixels.size());return 1;}
+API(text_rasterize) u32 text_rasterize(TextRasterFixture* p,const char* text,const TextStyle* style){return p->rasterize(text,*style);}
+API(text_pixels) u8* text_pixels(TextRasterFixture* p){return p->scratch.pixels.data();}
+API(text_write) u32 text_write(TextRasterFixture* p,u32 w,u32 h,const TextRect* rect,const char* value,const TextStyle* style,u8* output){TextureImage im;im.width=w;im.height=h;im.pitch=w*2;im.format=touhou::graphics::PixelFormat::Argb4444;im.pixels.resize(im.pitch*h);if(!p->write(im,*rect,value,*style))return 0;std::memcpy(output,im.pixels.data(),im.pixels.size());return 1;}
 
 struct PopupTestGlyph{i32 sprite;Vec3 position;u32 color;};
 struct PopupTestText{Vec3 position;u32 color;std::string value;};

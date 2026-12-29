@@ -5,9 +5,8 @@
 
 namespace Netplay::Th07LanStageProbe
 {
-// Owns one fixed-60-Hz calc-chain call for either the bounded LAN audit probe
-// or the opt-in production netplayMode=lan session. Gameplay remains
-// transport-agnostic; this driver is the network/rollback boundary.
+// The normal, Extra and Phantasm routes start at different stages.
+constexpr bool IsInitialStage(int stage) { return stage == 1 || stage == 7 || stage == 8; }
 int RunCalcChain();
 bool Requested();
 bool Active();

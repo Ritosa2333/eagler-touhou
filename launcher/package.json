@@ -216,7 +216,7 @@
     "test:room-settings:browser": "node tests/browser/test-room-settings-select.mjs",
     "test:host-node": "node tests/test-node-environment.mjs",
     "install:locked": "bun scripts/install-dependencies.mjs",
-    "test:th19-touch:browser": "node tests/browser/test-th19-touch-charge.mjs",
+    "test:th19-touch:browser": "node ../tests/th19/browser/launcher-gameplay-smoke.mjs --touch",
     "test:th19-touch-room:browser": "node tests/browser/test-th19-touch-charge-room.mjs"
   },
   "dependencies": {

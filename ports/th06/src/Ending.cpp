@@ -19,17 +19,6 @@
 #include <emscripten.h>
 #endif
 
-#ifdef TH_DEV_TOOLS
-static bool g_DebugEndingFastForward = false;
-#endif
-
-#ifdef TH_DEV_TOOLS
-void Ending::DebugSetFastForward(bool enabled)
-{
-    g_DebugEndingFastForward = enabled;
-}
-#endif
-
 static const char *FindTranslatedEndingLine(char *cursor, char *&lineEnd)
 {
     if (!Localization::Active() || cursor == nullptr)
@@ -45,22 +34,6 @@ static const char *FindTranslatedEndingLine(char *cursor, char *&lineEnd)
     return cursor;
 }
 
-#if defined(TH_DEV_TOOLS) && defined(TH_ENABLE_THCRAP)
-bool Ending::DebugTranslatedLineSelfTest()
-{
-    char translated[] = "A translated TH06 ending line that is deliberately longer than the vanilla thirty-two byte split.\0\n@w";
-    char *lineEnd = nullptr;
-    const char *line = FindTranslatedEndingLine(translated, lineEnd);
-    if (line != translated || lineEnd == nullptr || *lineEnd != '\0' || lineEnd - line <= 32)
-        return false;
-
-    char originalStyle[] = "Original CP932-style line without an inserted terminator\n@w";
-    lineEnd = nullptr;
-    if (FindTranslatedEndingLine(originalStyle, lineEnd) != nullptr || lineEnd != nullptr)
-        return false;
-    return true;
-}
-#endif
 
 i32 Ending::ReadEndFileParameter()
 {
@@ -591,15 +564,6 @@ ChainCallbackResult Ending::OnUpdate(Ending *ending)
         vm.UpdatePrev();
     }
 
-#ifdef TH_DEV_TOOLS
-    if (g_DebugEndingFastForward)
-    {
-        ending->timer2.SetCurrent(0);
-        ending->timer3.SetCurrent(0);
-        ending->minWaitFrames = 0;
-        ending->minWaitResetFrames = 0;
-    }
-#endif
 
     for (framesPressed = 0;;)
     {
@@ -614,11 +578,7 @@ ChainCallbackResult Ending::OnUpdate(Ending *ending)
                 g_AnmManager->ExecuteScript(&ending->sprites[idx]);
             }
         }
-        if ((IS_PRESSED(TH_BUTTON_SKIP)
-#ifdef TH_DEV_TOOLS
-             || g_DebugEndingFastForward
-#endif
-             ) &&
+        if (IS_PRESSED(TH_BUTTON_SKIP) &&
             framesPressed < 4)
         {
             framesPressed++;
@@ -754,9 +714,6 @@ ZunResult Ending::AddedCallback(Ending *ending)
 
 ZunResult Ending::DeletedCallback(Ending *ending)
 {
-#ifdef TH_DEV_TOOLS
-    g_DebugEndingFastForward = false;
-#endif
     g_AnmManager->ReleaseAnm(ANM_FILE_STAFF01);
     g_AnmManager->ReleaseAnm(ANM_FILE_STAFF02);
     g_AnmManager->ReleaseAnm(ANM_FILE_STAFF03);

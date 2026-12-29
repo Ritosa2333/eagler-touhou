@@ -26,7 +26,7 @@ void Stipple(const unsigned short* mask,int x,int y){
  glPolygonStipple(pixels);glEnable(GL_POLYGON_STIPPLE);
 }
 }
-COriginalEnd::COriginalEnd(Mode mode):m_mode(mode),m_stats(original::Stats()),m_verdict(original::Evaluate(m_stats)),m_background(NULL),m_font(0),m_age(0),m_measure(0),m_phase(0),m_phaseAge(0),m_card(0),m_cardAge(0),m_cardOut(-1),m_auxAge(0),m_auxOut(-1),m_fadeOut(0),m_scroll(0),m_scrollDirection(0),m_cameraAge(0),m_rainAge(0),m_particleIndex(0),m_rainIndex(0),m_windowX(320),m_windowY(200),m_windowW(384),m_windowH(320),m_cameraX(0),m_cameraY(0),m_decay(0),m_orbRadius(0),m_cameraSway(false),m_released(false),m_ready(false),m_lastKey(0),m_seed(0),m_castScreen(0),m_castLine(0),m_castTarget(2),m_castAnim(0),m_castState(0),m_testMeasure(-1){memset(m_palette,0,48);}
+COriginalEnd::COriginalEnd(Mode mode):m_mode(mode),m_stats(original::Stats()),m_verdict(original::Evaluate(m_stats)),m_background(NULL),m_font(0),m_age(0),m_measure(0),m_phase(0),m_phaseAge(0),m_card(0),m_cardAge(0),m_cardOut(-1),m_auxAge(0),m_auxOut(-1),m_fadeOut(0),m_scroll(0),m_scrollDirection(0),m_cameraAge(0),m_rainAge(0),m_particleIndex(0),m_rainIndex(0),m_windowX(320),m_windowY(200),m_windowW(384),m_windowH(320),m_cameraX(0),m_cameraY(0),m_decay(0),m_orbRadius(0),m_cameraSway(false),m_released(false),m_ready(false),m_lastKey(0),m_seed(0),m_castScreen(0),m_castLine(0),m_castTarget(2),m_castAnim(0),m_castState(0){memset(m_palette,0,48);}
 COriginalEnd::~COriginalEnd(){if(m_background)m_background->Destroy();if(m_font)glDeleteTextures(1,&m_font);for(auto& entry:m_chineseText)entry.second->Destroy();}
 void COriginalEnd::StartMusic(const char* name){auto* p=CGame::s_pCurGame->FindResource(name);CPMDPlayer::UnloadPMDData();if(p&&CCommonFunctionMusicSE::LoadMusicToPMDFromDat(p,const_cast<char*>(name))){CPMDPlayer::SetVolume(100);CPMDPlayer::Play();}}
 bool COriginalEnd::Initialize(){
@@ -53,7 +53,7 @@ void COriginalEnd::Tick(unsigned short keys){
  if(!m_fadeOut){
   if(m_mode==Staff){
    const int music=CPMDPlayer::Measure();
-   m_measure=m_testMeasure>=0?m_testMeasure:music<0?m_age/22:music;
+   m_measure=music<0?m_age/22:music;
    StaffTick(keys);
   }else if(m_mode==AllCast){
    CastClock(CPMDPlayer::Measure());
@@ -212,7 +212,6 @@ void COriginalEnd::DrawStaff(){
 }
 void COriginalEnd::LoadCastPicture(){if(m_background){m_background->Destroy();m_background=NULL;}char name[16];sprintf_s(name,"EXED%02d.PI",CastFiles[CGame::GVar().m_playChara][m_castScreen]);auto* p=CGame::s_pCurGame->FindResource(name);if(p)CCommonFunctionGraphic::LoadPIFromDat(&m_background,m_palette,p,name);}
 void COriginalEnd::CastClock(int music){
- if(m_testMeasure>=0){m_measure=m_testMeasure;return;}
  if(music>=0&&music!=m_castMusicSample){
   const int delta=m_castMusicSample<0?music:music-m_castMusicSample;
   // The browser samples a looped recording. Re-anchor on a wrap or a

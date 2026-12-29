@@ -7,19 +7,11 @@ export function installControls(game,module) {
     th_set_pause_overlay:core.th_set_pause_overlay,th_continue:core.th_continue,
     th_step:core.th_step,th_net_checksum:core.th_net_checksum,
     reset:()=>game.reset(),
-    debug(edge,count) {
-      if(edge&16384)core.th_debug_invincible(!core.th_get(43,0));
-      for(let i=0;i<count;i++)if(edge&[512,1024,8192][i])core.th_debug_hit(i,1);
-      if(edge&2048){
-        if(core.th_get(60,0)>=0)core.th_stage_command(20,0,core.th_get(61,0),0,0,0);
-        else core.th_stage_command(15,0,0,0,0,0);
-      }
-    },
   }});
   const players=settings.players,host=game.hostSlot;
   if(![2,3].includes(players)||!Number.isInteger(host)||host<0||host>=players||api.size()!==24)
     throw Error('TH01 room controller layout mismatch');
-  api.configure(players,host,!!settings.lifeCompensation,settings.restartVote===true,!!settings.qa);
+  api.configure(players,host,!!settings.lifeCompensation,settings.restartVote===true);
   const state=new Uint32Array(api.memory.buffer,api.state(),6);
   const field=index=>({configurable:true,get:()=>index===2?state[index]|0:state[index],set:value=>{state[index]=value;}});
   Object.defineProperties(game,{

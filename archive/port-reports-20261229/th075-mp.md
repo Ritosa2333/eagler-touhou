@@ -12,7 +12,7 @@ REPLAY-01、REPLAY-02、REPLAY-03、REPLAY-05、REPLAY-06、REPLAY-07（待验�
 
 MP-06、MP-07、MP-09：[本地 Relay 测试](../../services/relay/tests/test-th075-spectator-history-relay.mjs) 验证开局前登记的观众先后接入后，等待中的观众和中途入场的观众仍收到完整的时序、连续输入和结束标记。浏览器时间轴验收见[多人开发指南](https://github.com/Ritosa2333/eagler-touhou/blob/e7d6cccfecd37ae332c7a7571edce54feb0b2ba5/ports/th075-mp/docs/DEVELOPMENT.md)。
 
-MP-07：[原生浏览器测试](../../ports/th075-mp/web/tests/multiplayer/confirmed-spectator.mjs) 将首局、回合与后续对局的播放状态交给启动器的共享解析器校验。时间轴节点编号从 1 开始，首局起点仍为第 0 帧；[共享加载回归](../../launcher/tests/react-main/gameplay-network.test.mjs) 验证这份原生状态能撤下旁观加载遮罩。
+MP-07：[原生浏览器测试](../../tests/netplay/th075/confirmed-spectator.mjs) 将首局、回合与后续对局的播放状态交给启动器的共享解析器校验。时间轴节点编号从 1 开始，首局起点仍为第 0 帧；[共享加载回归](../../launcher/tests/react-main/gameplay-network.test.mjs) 验证这份原生状态能撤下旁观加载遮罩。
 
 ### 2026-10-20 生产语言路径准入
 

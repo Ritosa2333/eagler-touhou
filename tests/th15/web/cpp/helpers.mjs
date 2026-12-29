@@ -1,16 +1,28 @@
-import {output,load,root} from '../target.mjs';
 import {readFileSync,writeFileSync,mkdirSync} from "node:fs";
+import {root, output as coreOutput} from '../target.mjs';
 import {resolve} from "node:path";
 import {createHash} from "node:crypto";
-import {WASI} from "node:wasi";
-const {NativeMachine}=await load('scripts/native/machine.mjs');
+import {instantiateCore, memory} from '../../../runtime/wasi-core.mjs';
+export {memory};
+import {NativeMachine} from "../../../runtime/native-machine.mjs";
+import {pathToFileURL} from "node:url";
 export {root};
 export const target=JSON.parse(readFileSync(resolve(root,"target.json"),"utf8"));
 export const sha=data=>createHash("sha256").update(data).digest("hex");
-export async function core(){const wasi=new WASI({version:"preview1",args:[],env:{},preopens:{}});const {instance}=await WebAssembly.instantiate(readFileSync(resolve(output,'game-core-test.wasm')),{wasi_snapshot_preview1:wasi.wasiImport,env:{emscripten_notify_memory_growth(){}}});wasi.initialize(instance);return instance.exports;}
-export const memory=(c,p,n)=>new Uint8Array(c.memory.buffer,p,n);
+export const wasm=resolve(coreOutput,"game-core-test.wasm");
+export async function core(){
+  return instantiateCore(readFileSync(wasm), {env: {emscripten_notify_memory_growth(){}}});
+}
 export function string(c,p){if(!Number.isInteger(p)||p<0||p>=c.memory.buffer.byteLength)throw Error("Invalid Wasm string pointer "+p);const bytes=memory(c,p,Math.min(1024,c.memory.buffer.byteLength-p)),n=bytes.indexOf(0);return Buffer.from(bytes.subarray(0,n<0?bytes.length:n)).toString();}
-export async function oracle(options={}){const bytes=readFileSync(resolve(root,target.executable));if(sha(bytes)!==target.sha256)throw Error("TH15 executable hash mismatch");const m=await NativeMachine.create(bytes,{...options,wasmBinary:readFileSync(resolve(root,"reference/native/unicorn-bounded.wasm"))});m.resetThreadFPU();
+export async function oracle(options={}) {
+ const bytes=readFileSync(resolve(root,target.executable));
+ if(sha(bytes)!==target.sha256)throw Error("TH15 executable hash mismatch");
+ const m=await NativeMachine.create(bytes,{
+  ...options, web:root,
+  unicornModule:pathToFileURL(resolve(root,"node_modules/@alexaltea/unicorn-js/dist/unicorn_x86.js")),
+  wasmBinary:readFileSync(resolve(root,"reference/native/unicorn-bounded.wasm")),
+ });
+ m.resetThreadFPU();
  m.replace(0x490432,"malloc",()=>m.allocate(m.u32(m.reg("ESP")+4)));
  for(const address of [0x4903f0,0x4904c4,0x491b88])m.replace(address,"free",()=>0);
  m.replace(0x49039f,"operator_new",()=>m.allocate(m.u32(m.reg("ESP")+4)));
@@ -20,13 +32,13 @@ export async function oracle(options={}){const bytes=readFileSync(resolve(root,t
  // would corrupt the return value of every protected original function.
  m.replace(0x490390,"security_check_cookie",()=>m.reg("EAX"));
  m.onImport=e=>{if(e.handler)m.ret(e.handler(),e.argc);else throw Error("Unimplemented original import "+e.dll+"!"+e.name);};return m;}
-export function report(name,data){const dir=resolve(output,'verification');mkdirSync(dir,{recursive:true});writeFileSync(resolve(dir,name+".json"),JSON.stringify({target,coreSha256:sha(readFileSync(resolve(output,'game-core-test.wasm'))),...data},null,2)+"\n");}
+export function report(name,data){const dir=resolve(coreOutput,"verification");mkdirSync(dir,{recursive:true});writeFileSync(resolve(dir,name+".json"),JSON.stringify({target,coreSha256:sha(readFileSync(wasm)),...data},null,2)+"\n");}
 // Unicorn's bundled TCI backend lacks PEXTRW. This test-only instruction shim
 // performs the same word extraction via MOVQ/MOVZX, preserving flags and XMM0.
 // It does not replace the original CRT math function or its numeric operations.
 export function enableNativeSine(m){const address=0x4bacd1,expected=Buffer.from([0x66,0x0f,0xc5,0xc0,3]);if(!Buffer.from(m.bytes(address,5)).equals(expected))throw Error('Unexpected native sine extraction opcode');const scratch=m.allocate(16),cave=m.allocate(32),code=Buffer.from([0x66,0x0f,0xd6,0x05,0,0,0,0,0x0f,0xb7,0x05,0,0,0,0,0xe9,0,0,0,0]);code.writeUInt32LE(scratch,4);code.writeUInt32LE(scratch+6,11);code.writeInt32LE(address+5-cave-code.length,16);m.write(cave,code);const jump=Buffer.alloc(5);jump[0]=0xe9;jump.writeInt32LE(cave-address-5,1);m.write(address,jump);}
 export function enableNativeMath(m){
- const shims=JSON.parse(readFileSync(resolve(root,'reference/native/math-instruction-shims.json'),'utf8'));
+ const shims=JSON.parse(readFileSync(new URL('../native/math-instruction-shims.json', import.meta.url),'utf8'));
  for(const {address,instruction,bytes}of shims){const original=Buffer.from(m.bytes(address,5));if(original.toString('hex')!==bytes)throw Error('Unexpected native SSE word opcode');const register=(original[3]>>3)&7,other=original[3]&7,word=original[4],scratch=m.allocate(16),cave=m.allocate(48);let code;
  if(instruction==='PEXTRW'){code=Buffer.from([0x66,0x0f,0xd6,0x05|(other<<3),0,0,0,0,0x0f,0xb7,0x05|(register<<3),0,0,0,0,0xe9,0,0,0,0]);code.writeUInt32LE(scratch,4);code.writeUInt32LE(scratch+word*2,11);}
  else{code=Buffer.from([0xf3,0x0f,0x7f,0x05|(register<<3),0,0,0,0,0x66,0x89,0x05|(other<<3),0,0,0,0,0xf3,0x0f,0x6f,0x05|(register<<3),0,0,0,0,0xe9,0,0,0,0]);code.writeUInt32LE(scratch,4);code.writeUInt32LE(scratch+word*2,11);code.writeUInt32LE(scratch,19);}

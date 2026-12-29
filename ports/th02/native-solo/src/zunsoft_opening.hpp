@@ -50,24 +50,4 @@ private:
         return sound;
     }
 };
-
-inline unsigned test_zunsoft_opening(){
-    unsigned checks=0;
-    const auto check=[&](bool ok){++checks;if(!ok)throw std::runtime_error("ZUN Soft opening state failed");};
-    ZunSoftOpening opening;
-    check(!opening.active());opening.restart();
-    check(opening.active()&&opening.light()==0&&opening.particles[0].age==1&&opening.particles[0].cel()==0);
-    for(unsigned frame=1;frame<ZunSoftOpening::end;++frame){
-        bool cue=false;
-        for(const auto &burst:ZunSoftOpening::bursts)cue|=frame==2*(burst.frame+15);
-        check(opening.tick()==cue);
-        if(frame==30){const auto &p=opening.particles[0];check(p.age==16&&p.cel()==4&&p.offset()!=std::array{0,0});}
-        if(frame==32)check(opening.light()==2&&opening.particles[20].cel()==10);
-        if(frame==62)check(opening.particles[0].cel()==8);
-        if(frame==ZunSoftOpening::fade_start)check(opening.light()==100);
-    }
-    check(opening.active()&&opening.light()==4&&!opening.tick()&&!opening.active());
-    opening.restart();opening.skip();check(!opening.active());
-    return checks;
-}
 }

@@ -1,7 +1,7 @@
 #include "peer-link.hpp"
 #include "ReplayArchive.hpp"
 #include "FrameState.hpp"
-#include "TouchPredictionBudget.hpp"
+#include "../netplay/th17/TouchPredictionBudget.hpp"
 #include <array>
 #include <cstdlib>
 #include <deque>
@@ -46,7 +46,9 @@ struct World final : th17::multiplayer::World {
         require(scheduler.add(stage_callback, th17::FramePass::Update, 16) >= 0, "install stage callback");
     }
 
-    bool can_predict() const override { return prediction_allowed; }
+    bool can_predict(bool missing_touch = false) const override {
+        return prediction_allowed && !missing_touch;
+    }
     void speculating(bool active) override { speculative=active; }
     void replaying(bool intermediate) override { logical_draw=intermediate; }
     bool replay_budget(unsigned replayed,unsigned) const override { return !replay_limit||replayed<replay_limit; }

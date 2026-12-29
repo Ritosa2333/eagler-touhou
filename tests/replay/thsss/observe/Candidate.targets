@@ -1,0 +1,17 @@
+<Project>
+  <PropertyGroup Condition="'$(MSBuildProjectName)' == 'THSSS.Browser'">
+    <DefineConstants>$(DefineConstants);THSSS_DIAGNOSTIC</DefineConstants>
+    <IlcGenerateCompleteTypeMetadata>true</IlcGenerateCompleteTypeMetadata>
+  </PropertyGroup>
+  <ItemGroup Condition="'$(MSBuildProjectName)' == 'THSSS.Browser'">
+    <Compile Include="$(MSBuildThisFileDirectory)Candidate.cs;$(MSBuildThisFileDirectory)VerifySnapshot.cs" />
+  </ItemGroup>
+  <!-- Apply tape playback only to this build's generated sources, before arithmetic rounding. -->
+  <Target Name="ObserveReplay" AfterTargets="TransformGameSources" Condition="'$(MSBuildProjectName)' == 'THSSS.Browser'">
+    <PropertyGroup>
+      <Root>$(MSBuildProjectDirectory)/../../..</Root>
+      <GameSources>$([MSBuild]::MakeRelative('$(Root)', '$(MSBuildProjectDirectory)/$(_GameSrc)').Replace('\','/'))</GameSources>
+    </PropertyGroup>
+    <Exec WorkingDirectory="$(Root)" Command="git apply --directory=&quot;$(GameSources)&quot; &quot;$(MSBuildThisFileDirectory)008-diagnostic-rng.patch&quot; &quot;$(MSBuildThisFileDirectory)012-music-loading-rng.patch&quot;" />
+  </Target>
+</Project>

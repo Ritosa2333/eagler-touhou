@@ -3,7 +3,7 @@ import assert from 'node:assert/strict';
 import {readFileSync} from 'node:fs';
 import {resolve} from 'node:path';
 import {core,memory,string,root,report} from './helpers.mjs';
-import {bits,ins,resource} from './ecl-fixtures.mjs';
+import {bits,ins,resource} from '../../../gameplay/ecl-fixtures.mjs';
 
 test('Battle adapters preserve respawn protection and ECL spell-end force cancellation',async()=>{
  const c=await core(),a=c.anm_manager_create(),program=c.program_create(),sht=c.sht_create();let battle=0;

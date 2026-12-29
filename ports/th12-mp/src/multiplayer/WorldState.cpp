@@ -24,7 +24,7 @@ auto stateReferences() {
     spellAnimationKeys, messageAnimationKeys, messageAnimationOwners, messageEvents,
     unsupported, animationUnsupported, referenceFaults, runtimeFaults, globals, phasePlayerCounters,
     frame, difficulty, stageNumber, backgroundFrame, gameSpeed, backgroundVisible, stageState, score,
-    eventBits, dialogue, spell, ended, oracleFixtureFlags, replayStageGlobals, nextEnemyId,temporaryEnemyOwner,
+    eventBits, dialogue, spell, ended, replayStageGlobals, nextEnemyId,temporaryEnemyOwner,
     nextProjectileId, nextItemId, lastSpawnedEnemyId, backgroundEnemyOrigin, fullGameFlow,
     cameraEffects, bossHud, bossMusic, musicSerial, hostilePool, scorePopups, itemPresentation,
     stageBackgroundEffect, presentation::epoch, presentation::ownerRevisions, sound_system::queue,

@@ -1,7 +1,6 @@
 #include "BackgroundObjects.hpp"
 #include "GraphicsMath.hpp"
 #include "Presentation.hpp"
-#include "PresentationAudit.hpp"
 #include <cmath>
 namespace th08 {
 namespace {
@@ -41,7 +40,7 @@ void BackgroundObjects::draw(i32 layer){
         const float distance=dot(relative,state.camera.unused24).to_float(),limit=(length(object.dimensions)/number(2)+number(960)).to_float();
         if(!(distance<=limit&&distance>=80))continue;if(!presentation::render_only)object.flags|=2;
         for(auto* q=StageProgram::first(object);q->type>=0;q=StageProgram::next(*q)){auto& source=state.quad_vms[q->vm];if(!source.loadedSprite)continue;
-            TH08_AUDIT_SCOPE(Background,instance,source.currentTimeInScript.current,uint32_t(reinterpret_cast<uintptr_t>(q)));
+
             AnmVm copy;AnmVm* vm=&source;if(presentation::render_only&&q->vm>=0&&q->vm<i32(presentation_vms.size())){const auto& raw=presentation_vms[q->vm];copy=raw;if(q->vm<i32(previous_visuals.size())){
                 const auto& before=previous_visuals[q->vm];
                 // Stage backgrounds commonly scroll texture coordinates through

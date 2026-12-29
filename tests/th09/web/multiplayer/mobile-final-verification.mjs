@@ -1,17 +1,20 @@
 // Final byte-identity audit for the retained mobile rollback experiment.
 // Read-only inputs; exclusive outputs. No game, browser, compiler or test rerun.
+import {evidenceArchive, evidenceOutput} from './evidence-paths.mjs';
 import {readFileSync,writeFileSync,readdirSync,existsSync} from 'node:fs';
 import {createHash} from 'node:crypto';
 import {execFileSync} from 'node:child_process';
 import {resolve,basename} from 'node:path';
 import {fileURLToPath} from 'node:url';
 import {isDeepStrictEqual} from 'node:util';
-const self=fileURLToPath(import.meta.url),root=resolve(self,'../../../..');
-const old=resolve(root,'../th09-rollback-4x');
-const common=resolve(root,'../th09-rollback-input-batch-common');
-const dir=resolve(root,'docs/multiplayer'),art=resolve(root,'web/artifacts/multiplayer-tests');
-const output=resolve(dir,'rollback-mobile-final-verification.json');
-const indexOutput=resolve(dir,'rollback-mobile-execution-index.json');
+const self=fileURLToPath(import.meta.url);
+// This audit checks three frozen external checkouts, including their original paths
+// and Git heads. The later web/ rename in the imported JSON changes those hashes.
+const plan=JSON.parse(readFileSync(resolve(evidenceArchive,'rollback-mobile-validation-plan.json'),'utf8'));
+const {sourceRoot:root,baselineRoot:old,commonRoot:common}=plan.ownership;
+const dir=resolve(root,'docs/multiplayer'),art=resolve(root,'th09_web/artifacts/multiplayer-tests');
+const output=evidenceOutput('rollback-mobile-final-verification.json');
+const indexOutput=evidenceOutput('rollback-mobile-execution-index.json');
 for(const p of [output,indexOutput])if(existsSync(p))throw Error('Retained output already exists: '+p);
 const startedAt=new Date().toISOString(),started=performance.now();
 const sha=b=>createHash('sha256').update(b).digest('hex');
@@ -43,13 +46,13 @@ check('exactRetainedInvocationSet',isDeepStrictEqual(discovered,labels),{expecte
 const superseded=[];
 function currentIdentity(label,p,expected){
  let current=p;
- if(label==='mobile-rollback-three-world-summary-01'&&p==='../../tests/th09/web/multiplayer/mobile-evidence-summary.mjs'){
-  current='web/artifacts/multiplayer-tests/mobile-evidence-summary-v1.mjs';
+ if(label==='mobile-rollback-three-world-summary-01'&&p==='th09_web/tests/multiplayer/mobile-evidence-summary.mjs'){
+  current='th09_web/artifacts/multiplayer-tests/mobile-evidence-summary-v1.mjs';
   superseded.push({label,originalPath:p,retainedPath:current,reason:'Semantic field correction, v1 source retained verbatim.'});
  }
- if(p==='web/cpp/sdl/PerformanceDiagnostics.hpp'&&file(p).sha256!==expected&&
+ if(p==='th09_web/cpp/sdl/PerformanceDiagnostics.hpp'&&file(p).sha256!==expected&&
  ['mobile-rollback-build-live-01','mobile-rollback-build-release-01','mobile-rollback-build-identity-01'].includes(label)){
-  current='web/artifacts/multiplayer-tests/mobile-performance-diagnostics-checkout-crlf.hpp';
+  current='th09_web/artifacts/multiplayer-tests/mobile-performance-diagnostics-checkout-crlf.hpp';
   superseded.push({label,originalPath:p,retainedPath:current,reason:'Explicit checkout line-ending correction; original bytes retained.'});
  }
  return match('invocation.currentOrArchivedSource:'+label+':'+p,current,expected);
@@ -74,7 +77,7 @@ for(const [p,h] of Object.entries(js.identityBefore))match('js.currentSource:'+p
 const build=parse(resolve(dir,'rollback-mobile-build-matched-evidence.json'));
 check('matchedBuildEvidenceAccepted',build.passed===true&&build.pairs.length===2);
 for(const pair of build.pairs){
- check('build.onlyRollbackSession:'+pair.name,pair.passed===true&&pair.sourceCount===275&&pair.unchangedSourceCount===274&&pair.changed.length===1&&pair.changed[0].path==='web/cpp/multiplayer/RollbackSession.cpp');
+ check('build.onlyRollbackSession:'+pair.name,pair.passed===true&&pair.sourceCount===275&&pair.unchangedSourceCount===274&&pair.changed.length===1&&pair.changed[0].path==='th09_web/cpp/multiplayer/RollbackSession.cpp');
  for(const [kind,buildRoot] of [['baseline',old],['candidate',root]]){
   const id=pair[kind];
   for(const part of ['manifest','wasm','loader'])match('build.binary:'+pair.name+':'+kind+':'+part,id[part].path,id[part].sha256,id[part].bytes);

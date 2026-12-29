@@ -20,7 +20,6 @@ class CStage;
 
 class CCurvingBullet
 {
-friend struct PracticeTests;
 protected:
 	CURVING_BULLET m_bullet[CURVING_BULLET_N_RECORD];
 public:

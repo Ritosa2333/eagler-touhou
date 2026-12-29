@@ -1,5 +1,6 @@
 // Validate and retain compact, portable evidence. Raw traces stay in artifacts;
 // every report hash and all current build-source hashes are kept in the record.
+import {evidenceOutput} from './evidence-paths.mjs';
 import assert from 'node:assert/strict';
 import {readFileSync,writeFileSync} from 'node:fs';
 import {createHash} from 'node:crypto';
@@ -65,6 +66,6 @@ const evidence={schema:'th09/rollback-smoothness-evidence/1',baseCommit:'bf60dbc
  rtcNormal:smoke.map(({label,sha256,data:r})=>({label,sha256,identity:r.identity,parameters:r.parameters,summary:r.summary,hashes:r.results.map(e=>e.hash)})),
  world:small(world),peer:small(peer),transports:small(transports),components:components.map(({label,sha256})=>({label,sha256})),
  runtime:{localDirectory:'web/build-eagler-multiplayer',files,version:json(resolve(runtime,'version.json'))}};
-const destination=resolve(workspace,'docs/multiplayer/rollback-smoothness-evidence.json');
+const destination=evidenceOutput('rollback-smoothness-evidence.json');
 writeFileSync(destination,JSON.stringify(evidence,null,2)+'\n');
 console.log(JSON.stringify({passed:true,destination,diagnostic:diagnostic.sha256,release:release.sha256,worldGates:world.length,peerGates:peer.length,transportGates:transports.length}));

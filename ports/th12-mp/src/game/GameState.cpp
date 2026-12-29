@@ -50,7 +50,6 @@ int eventBits = 0, dialogue = 0, spell = 0, ended = 0;
 
 std::array<int, 4> replayStageGlobals{};
 
-int oracleFixtureFlags = 0; // Explicit partial-world diagnostics only; normal runtime stays zero.
 u32 nextEnemyId = 1, nextProjectileId = 1, nextItemId = 1;
 u32 temporaryEnemyOwner = 0x7fffffffu;
 u32 lastSpawnedEnemyId = 0;

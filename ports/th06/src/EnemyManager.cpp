@@ -32,6 +32,23 @@ static const u8 g_RandomItems[32] = {
     ITEM_POINT,       ITEM_POWER_SMALL, ITEM_POWER_SMALL, ITEM_POINT,       ITEM_POINT,       ITEM_POINT,
     ITEM_POWER_SMALL, ITEM_POWER_BIG};
 
+#ifdef TH_ENABLE_MULTIPLAYER_GAMEPLAY
+// An interactable enemy is a homing candidate even when no shot has hit it.
+static bool EvaluatePlayerAttack(Enemy *enemy, u8 playerId, i32 &damage, i32 &itemDropState, bool &laserDuringBomb)
+{
+    damage = 0;
+    if (!IsPlayerGameplayActive(playerId))
+        return false;
+    auto &player = g_Players[playerId];
+    damage = player.CalcDamageToEnemy(&enemy->position, &enemy->hitboxDimensions, &laserDuringBomb);
+    if (laserDuringBomb && itemDropState == 0)
+        itemDropState = GetItemAutoCollectStateForPlayer(playerId);
+    if (player.positionOfLastEnemyHit.y < enemy->position.y)
+        player.positionOfLastEnemyHit = enemy->position;
+    return true;
+}
+#endif
+
 #pragma var_order(i, enemy)
 void EnemyManager::Initialize()
 {
@@ -677,20 +694,11 @@ ChainCallbackResult EnemyManager::OnUpdate(EnemyManager *mgr)
                 damage = 0;
                 for (u8 playerId = 0; playerId < TH06_MULTI_MAX_PLAYERS; ++playerId)
                 {
-                    playerDamage[playerId] = 0;
-                    if (!IsPlayerGameplayActive(playerId))
-                        continue;
-
                     bool playerLaserDuringBomb = false;
-                    playerDamage[playerId] = g_Players[playerId].CalcDamageToEnemy(
-                        &curEnemy->position, &curEnemy->hitboxDimensions, &playerLaserDuringBomb);
-                    if (playerLaserDuringBomb && itemDropState == 0)
-                        itemDropState = GetItemAutoCollectStateForPlayer(playerId);
+                    if (!EvaluatePlayerAttack(curEnemy, playerId, playerDamage[playerId], itemDropState,
+                                              playerLaserDuringBomb))
+                        continue;
                     scoreDamage += playerDamage[playerId];
-                    // Homing acquires an interactable enemy before any shot
-                    // hits it, using the same target priority as ordinary play.
-                    if (g_Players[playerId].positionOfLastEnemyHit.y < curEnemy->position.y)
-                        g_Players[playerId].positionOfLastEnemyHit = curEnemy->position;
 
                     if (mgr->spellcardInfo.isActive != 0)
                     {

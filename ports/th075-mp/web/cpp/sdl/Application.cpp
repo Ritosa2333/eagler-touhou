@@ -110,7 +110,5 @@ bool Application::save_multiplayer_replay(){
  if(recording.rounds.empty())return roomMatchSelection;
  if(battle)finish_replay_round();choose_replay_name();save_replay_name();return error.empty();
 }
-bool Application::probe_scene(u8 n){change(u16(0xf000|n));return error.empty();}
-bool Application::probe_battle(u8 mode,u8 first,u8 other,u8 background){release_battle(true);selection.mode=GameMode(mode);selection.activePlayer=0;selection.character={first,other};selection.background=background;selection.storyStage=selection.startingStage=0;pendingSession={};pendingRules={};pendingSession.replayMode=1;recording={};change(0x2001);return error.empty();}
 MenuInput Application::menu_input(const BattleSystemInput& input)const{MenuInput result;result.escape=input.keys[1]!=0;for(u8 s=0;s<2;s++){result.horizontal[s]=input.players[s].horizontal;result.vertical[s]=input.players[s].vertical;result.confirm[s]=input.players[s].buttons[0];result.cancel[s]=input.players[s].buttons[1];}return result;}
 }

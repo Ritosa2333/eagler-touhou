@@ -641,12 +641,10 @@ void GameSession::leave_ending() {
     ending.destroy_line_vms(animations);
     ending_live = false;
     ending.live = false;
-    // 保留 ending_index / finished / events 供 harness 在回标题后断言
 }
 
 void GameSession::leave_title() {
     if (title_update_chain_) { chains.remove(title_update_chain_); title_update_chain_ = nullptr; }
-    title_events.insert(title_events.end(), title.events.begin(), title.events.end());
     // 0x44ad20：析构时对落叶发射器（ascii.anm，+0x73c）interrupt 1，发射器与其子落叶在脚本 case 1 后自删
     animations.interrupt(title.vm[TitleScene::kLeafEmitter], 1);
     title.close_help(animations);
@@ -994,7 +992,7 @@ bool GameSession::create_enemies() {
                 game.enemies.sfx_sink = &sfx_events;   // 敌机受击 / 击破与 ECL 601 发射音效按 0x45e1f0 调用序直接汇总
                 sync_bomb_state();
                 game.enemies.update(supervisor.game_speed);
-                if (sync_enemy_count) game.world.enemy_count = game.enemies.enemy_count;
+                game.world.enemy_count = game.enemies.enemy_count;
                 for (const auto& request : game.enemies.shake_requests) create_screen_shake(request);
                 game.enemies.shake_requests.clear();
                 if (!game.enemies.error.empty()) {

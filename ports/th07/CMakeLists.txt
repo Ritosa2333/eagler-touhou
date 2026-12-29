@@ -19,7 +19,6 @@ option(TH_ENABLE_THPRAC "Build the archived thprac integration" OFF)
 option(TH_ENABLE_THCRAP "Build the archived thcrap localization integration" OFF)
 option(TH_ENABLE_NETPLAY "Build the isolated TH07 rollback-netplay core" OFF)
 option(TH_ENABLE_MULTIPLAYER_GAMEPLAY "Build TH07 multiplayer gameplay without requiring a transport" OFF)
-option(TH_ITEM_COLLECTION_FIXTURES "Build native multiplayer item collection browser fixtures" OFF)
 option(TH_DEV_TOOLS "Enable developer-only tools such as F5 fast-forward" OFF)
 option(EAGLER_BUILD_SDL_HOST "Build the native launcher SDL host" OFF)
 if(ANDROID AND TARGET eagler_android_touch)
@@ -120,23 +119,12 @@ if(TH_ENABLE_NETPLAY)
     list(APPEND SOURCES
         src/netplay/NetplaySideEffects.cpp
         src/netplay/Th07CanonicalHash.cpp
-        src/netplay/Th07DeterminismProbe.cpp
         src/netplay/Th07LanStageProbe.cpp
-        src/netplay/Th07RollbackProbe.cpp
         src/netplay/Th07RollbackState.cpp
     )
-    if(NOT EAGLER_BUILD_SDL_HOST OR EMSCRIPTEN)
-        list(APPEND SOURCES src/netplay/Th07LanCoreProbe.cpp)
-    endif()
 endif()
 
 if(EMSCRIPTEN)
-    if(TH_ITEM_COLLECTION_FIXTURES)
-        if(NOT TH_ENABLE_MULTIPLAYER_GAMEPLAY)
-            message(FATAL_ERROR "Item collection fixtures require multiplayer gameplay")
-        endif()
-        list(APPEND SOURCES "${CMAKE_CURRENT_SOURCE_DIR}/../../tests/th07/item-collection-fixture.cpp")
-    endif()
     list(APPEND SOURCES src/midi/MidiWeb.cpp)
 elseif(WIN32)
     list(APPEND SOURCES src/midi/MidiWin32.cpp)

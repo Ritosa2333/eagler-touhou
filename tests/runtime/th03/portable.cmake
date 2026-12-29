@@ -1,0 +1,13 @@
+include(CTest)
+add_executable(th03-controls "${CMAKE_CURRENT_LIST_DIR}/../../th03/controls.cpp")
+target_include_directories(th03-controls PRIVATE src)
+target_compile_features(th03-controls PRIVATE cxx_std_20)
+add_test(NAME th03-controls COMMAND th03-controls)
+add_executable(th03-sdl-host "${CMAKE_CURRENT_LIST_DIR}/../../pc98/sdl-host.cpp")
+target_link_libraries(th03-sdl-host PRIVATE eagler_pc98_sdl)
+add_test(NAME th03-sdl-host COMMAND th03-sdl-host)
+set_tests_properties(th03-sdl-host PROPERTIES TIMEOUT 10
+    ENVIRONMENT "SDL_VIDEO_DRIVER=dummy;SDL_AUDIO_DRIVER=dummy")
+add_executable(th03-content "${CMAKE_CURRENT_LIST_DIR}/../../pc98/content.cpp")
+target_link_libraries(th03-content PRIVATE eagler_pc98_sdl)
+add_test(NAME th03-content COMMAND th03-content "${CMAKE_CURRENT_BINARY_DIR}/isolated-content")

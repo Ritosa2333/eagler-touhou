@@ -15,13 +15,6 @@ public:
 
     bool open_output(const char* path);
     bool close_output() noexcept;
-    bool legacy_harness() const noexcept {
-#ifdef __EMSCRIPTEN__
-        return false;
-#else
-        return true;
-#endif
-    }
     void begin_frame(u32 frame);
     bool end_frame();
     void clear_device_texture() noexcept {

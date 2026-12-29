@@ -72,7 +72,4 @@ public:
     bool draw(const Vec2& origin={32,16});
     bool invalid()const{return failed;}
 };
-#ifdef TH_MULTIPLAYER_FIXTURES
-const double* fixture_bullet_profile() noexcept;
-#endif
 }

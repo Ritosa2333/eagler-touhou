@@ -23,7 +23,8 @@ function tone() {
   return pcm;
 }
 
-test('both th15 mixers keep SFX alive with absent music, reject damaged music and play valid music', {skip: !sdk, timeout: 240_000}, async () => {
+test('both th15 mixers keep SFX alive with absent music, reject damaged music and play valid music', {timeout: 240_000}, async () => {
+  assert.ok(sdk, 'Set EMSDK for the th15 mixer tests');
   await mkdir(output, {recursive: true});
   const wav = tone(), fmt = Buffer.alloc(156);
   fmt.write('th15_01.wav'); fmt.writeUInt32LE(16, 16); fmt.writeUInt32LE(17640, 20);
@@ -40,10 +41,10 @@ test('both th15 mixers keep SFX alive with absent music, reject damaged music an
     run(process.env.PYTHON || 'python', [resolve(sdk, 'upstream/emscripten/em++.py'),
       '-O1', '-std=c++17', '--use-port=sdl3', '-I' + resolve(root, 'common/include'), '-I' + resolve(source, 'sdl'),
       ...['game/SoundEffects.cpp', 'game/MusicLayout.cpp', 'game/MusicCommands.cpp', 'sdl/AudioDevice.cpp'].map(p => resolve(source, p)),
-      resolve(root, 'tests/th15/web/sdl/missing-music.cpp'), '--no-entry', '-sMODULARIZE=1', '-sEXPORT_ES6=1',
+      resolve(import.meta.dirname, 'missing-music.cpp'), '--no-entry', '-sMODULARIZE=1', '-sEXPORT_ES6=1',
       '-sENVIRONMENT=node', '-sALLOW_MEMORY_GROWTH=1', '-sEXPORTED_RUNTIME_METHODS=FS,UTF8ToString',
       '-sEXPORTED_FUNCTIONS=_missing_music_case,_missing_music_error', '-o', module,
-    ], {...process.env, EM_CONFIG: resolve(sdk, '.emscripten'), EMCC_CORES: process.env.EMCC_CORES || '2'});
+    ], {...process.env, EM_CONFIG: resolve(sdk, '.emscripten'), EMCC_CORES: '2'});
     const {default: create} = await import(pathToFileURL(module).href);
     const core = await create(); core.FS.mkdir('/fixture'); core.FS.mkdir('/music');
     core.FS.writeFile('/fixture/tone.wav', wav); core.FS.writeFile('/fixture/thbgm.fmt', fmt);

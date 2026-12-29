@@ -2,7 +2,7 @@
 
 第一次阅读请从[文档首页](README.md)开始。
 
-本表按用途列出 738 份文档，包括许可和历史记录。运行 `npm run docs:index` 更新。
+本表按用途列出 739 份文档，包括许可和历史记录。运行 `npm run docs:index` 更新。
 
 | 类别 | 路径 | 标题 |
 | --- | --- | --- |
@@ -308,7 +308,7 @@
 </details>
 
 <details>
-<summary>历史记录（470）</summary>
+<summary>历史记录（471）</summary>
 
 | 类别 | 路径 | 标题 |
 | --- | --- | --- |
@@ -449,6 +449,7 @@
 | 历史记录 | [archive/th08-mp-extra-performance-20261030/README.md](../archive/th08-mp-extra-performance-20261030/README.md) | TH08 多人消弹性能与 ECL 目标选择 |
 | 历史记录 | [archive/th08-mp-steady-performance-20261030/README.md](../archive/th08-mp-steady-performance-20261030/README.md) | TH08 多人常态弹幕性能 |
 | 历史记录 | [archive/th08-windows-native-20261128/README.md](../archive/th08-windows-native-20261128/README.md) | th08 Windows x64 ｜ 回放与联机 |
+| 历史记录 | [archive/th09-multiplayer-20261018/README.md](../archive/th09-multiplayer-20261018/README.md) | th09 联机实验记录 |
 | 历史记录 | [archive/th09-room-options-20261026/2026-10-26-room-options.md](../archive/th09-room-options-20261026/2026-10-26-room-options.md) | 房间原生选项操作 |
 | 历史记录 | [archive/th09-windows-native-20261128/README.md](../archive/th09-windows-native-20261128/README.md) | th09 Windows x64 ｜ 回放与联机 |
 | 历史记录 | [archive/th10-platform-pacing-20261208/README.md](../archive/th10-platform-pacing-20261208/README.md) | th10 平台呈现验收 |

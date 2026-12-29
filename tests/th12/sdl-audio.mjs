@@ -6,7 +6,7 @@ import {join, resolve} from 'node:path';
 
 export function verifySdlMixer(t, port) {
   const cwd = mkdtempSync(join(tmpdir(), port + '-audio-'));
-  t.after(() => rmSync(cwd, {recursive: true, force: true}));
+  t.after(() => rmSync(cwd, {recursive: true, force: true, maxRetries: 5}));
   const root = resolve(import.meta.dirname, '../../ports', port);
   const source = join(root, 'portable/sdl');
   const program = join(cwd, process.platform === 'win32' ? 'audio.exe' : 'audio');

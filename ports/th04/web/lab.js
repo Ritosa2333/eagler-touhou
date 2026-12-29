@@ -14,7 +14,7 @@ const $=id=>document.getElementById(id);
 rememberLanguage($('language'),'local');
 const signature=new TextEncoder().encode('TH04COOPLABv001!');
 let emulator, mailbox=-1, candidates=[], scanCursor=0, lastDiagnostics=-Infinity, lastPadLabel=null, lastPadList=-Infinity, lastTick=-1, lastTickAt=0;
-let keyboard=new Set(), testInput=null, testing=false, padMenu=0, pageFocused=true,oldP1=0;
+let keyboard=new Set(), padMenu=0, pageFocused=true,oldP1=0;
 let launchSettings=null, launchStarted=0, stageAnnounced=false;
 let nativePatch,localMusic;
 const screen=$('screen'),playerHost=document.createElement('div');screen.before(playerHost);
@@ -158,7 +158,6 @@ function tick(now){
         const live=now-lastTickAt<1200&&emulator.state==='running';
         let bits=pad.bits;
         let focus=pad.focus;
-        if(testInput){bits=testInput.bits;focus=testInput.focus||0;}
         if(!pageFocused||document.hidden||!live){bits=0;focus=0;}
         if((bits&3)===3)bits&=~3;if((bits&12)===12)bits&=~12;
         const points=focusSettings()|(player.alwaysPoint()?8:0);
@@ -176,7 +175,6 @@ function tick(now){
           $(id).style.left=`${(xy[0]+32)/640*100}%`;
           $(id).style.top=`${(xy[1]+16-24)/400*100}%`;
         }
-        $('selftest').disabled=!live||testing||s.players[1]?.out;$('hit-test').disabled=!live||testing||s.players[1]?.out;
       }
       if(!stageAnnounced&&launchStarted&&now-launchStarted>90000){status('加载时间较长，请查看游戏画面；可返回设置后重新开始。');launchStarted=0;}
     }
@@ -229,58 +227,3 @@ $('capture').onclick=()=>{
   c.getContext('2d').drawImage($('canvas'),0,0);
   const a=document.createElement('a');a.download='th04-coop.png';a.href=c.toDataURL();a.click();
 };
-
-async function inputForFrames(bits,frames,focus=0){
-  const start=snapshot();if(!start)throw Error('尚未进入关卡');
-  testInput={bits,focus};const deadline=performance.now()+10000;
-  while(snapshot().ticks-start.ticks<frames){if(performance.now()>deadline)throw Error('游戏帧停止推进，请先取消游戏暂停');await sleep(20);}
-  testInput={bits:0};return snapshot();
-}
-$('selftest').onclick=async()=>{
-  testing=true;$('tests').textContent='正在检查：只给 P2 发送移动和射击，请松开控制器…';
-  try{
-    const start=snapshot(),direction=start.p2[0]>192?4:8;
-    const moved=await inputForFrames(direction,18);
-    const fired=await inputForFrames(32,36);
-    const movedEnough=Math.abs(moved.p2[0]-start.p2[0])>20;
-    const p1Independent=Math.abs(moved.p1[0]-start.p1[0])<1&&Math.abs(moved.p1[1]-start.p1[1])<1;
-    $('tests').textContent=`${movedEnough&&p1Independent&&fired.shots>start.shots?'通过':'未通过 / 受到游戏事件干扰'}：P2 位移 ${(moved.p2[0]-start.p2[0]).toFixed(1)} px；P1 独立 ${p1Independent?'是':'否'}；P2 射击调用 +${fired.shots-start.shots}。实际击杀需结合画面和碰撞检查。`;
-  }catch(e){$('tests').textContent=`检查中止：${e.message}`;}finally{testInput=null;testing=false;release();}
-};
-$('hit-test').onclick=async()=>{
-  testing=true;
-  try{
-    let s=snapshot();if(!s)throw Error('尚未进入关卡');
-    if(s.p2Inv||s.p2Miss)throw Error('请等 P2 无敌 / 复活动画结束后再测试');
-    // Recover the guest RAM base from the live code signature and relocated DS.
-    // CS is the original main_01 segment; mailbox offset supplied by build.
-    if(emulator.isWorker)await emulator.call('coopHit');
-    else {
-    const patch=await (await fetch(gameVersion($('language').value).coopPatch)).json();
-    const csLinear=mailbox-patch.mailbox_cs_offset;
-    // Actual load CS cannot be inferred from DS alone; locate P1 data via
-    // the exact code-to-DGROUP delta from the rebased MZ layout instead.
-    const guestData=csLinear+(patch.data_segment-patch.code_segment)*16;
-    const heap=emulator.module.HEAPU8,v=new DataView(heap.buffer);
-    if(v.getInt16(guestData+0x464e,true)/16!==s.p1[0])throw Error('内存布局校验失败，未注入测试弹');
-    let slot=-1;for(let i=0;i<440;i++){const p=guestData+0x5a22+i*26;if(heap[p]===0){slot=p;break;}}
-    if(slot<0)throw Error('没有空闲敌弹位置');
-    heap.fill(0,slot,slot+26);heap[slot]=1;heap[slot+1]=2;
-    v.setInt16(slot+2,s.p2[0]*16,true);v.setInt16(slot+4,s.p2[1]*16,true);
-    v.setInt16(slot+6,s.p2[0]*16,true);v.setInt16(slot+8,s.p2[1]*16,true);
-    heap[slot+0x12]=2;heap[slot+0x13]=2;
-    }
-    $('tests').textContent='已生成测试敌弹，正在观察 P2 碰撞与复活…';
-    const after=await inputForFrames(0,100);
-    $('tests').textContent=`${after.hits>s.hits&&after.p2Miss===0?'通过':'未通过 / 被关卡清弹干扰'}：真实敌弹触发 P2 受击 +${after.hits-s.hits}，复活状态 ${after.p2Miss}，剩余无敌 ${after.p2Inv}。`;
-  }catch(e){$('tests').textContent=`检查中止：${e.message}`;}finally{testing=false;testInput=null;release();}
-};
-
-// Explicit QA URL only; ordinary play never injects state or test inputs.
-if(new URLSearchParams(location.search).get('qa')==='rescue'){
-  import('./rescue-qa.js').then(({install})=>install({
-    getEmulator:()=>emulator,snapshot,inputForFrames,nativeKey,
-    getMailbox:()=>mailbox,setTesting:value=>{testing=value;},
-    releaseTest:()=>{testInput=null;release();}
-  }));
-}

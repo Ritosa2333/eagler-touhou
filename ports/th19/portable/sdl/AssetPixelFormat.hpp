@@ -2,8 +2,7 @@
 #include "GraphicsState.hpp"
 #include <cstdlib>
 namespace touhou::graphics {
-// Original resource files and the comparison harness encode pixel storage as
-// integers. Decode at the resource boundary; the renderer stores PixelFormat.
+// Decode the original numeric pixel format at the resource boundary.
 inline PixelFormat asset_pixel_format(u32 code) {
     switch(code) {
     case 20:return PixelFormat::Bgr8;case 21:return PixelFormat::Bgra8;case 22:return PixelFormat::Bgrx8;

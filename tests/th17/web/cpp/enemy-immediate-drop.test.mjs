@@ -1,4 +1,4 @@
-import test from 'node:test';import assert from 'node:assert/strict';import {core,oracle,memory,string,report,enableNativeMath} from './helpers.mjs';import {bits,ins,call,resource} from './ecl-fixtures.mjs';
+import test from 'node:test';import assert from 'node:assert/strict';import {core,oracle,memory,string,report,enableNativeMath} from './helpers.mjs';import {bits,ins,call,resource} from '../../../gameplay/ecl-fixtures.mjs';
 test('TH17 ECL immediate drop includes its primary item, clears it and preserves scatter random consumption',async()=>{
  const c=await core(),m=await oracle(),program=c.program_create(),runtime=c.enemy_death_create(program),fixture=c.enemy_runtime_projection(runtime),drops=m.allocate(0x94),position=m.allocate(12);let nativeItems=[];const capture=()=>{const sp=m.reg('ESP'),b=Buffer.alloc(24);b.writeInt32LE(m.i32(sp+4));Buffer.from(m.bytes(m.u32(sp+8),12)).copy(b,4);b.writeFloatLE(m.f32(sp+16),16);b.writeFloatLE(m.f32(sp+20),20);nativeItems.push(b);return 0;};m.replace(0x434740,'item manager spawn boundary',capture,8);let checks=0,items=0;
  try{for(let sample=0;sample<1024;sample++){

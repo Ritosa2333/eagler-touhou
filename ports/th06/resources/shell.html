@@ -359,7 +359,7 @@
         if (!Array.isArray(message.thpracCatalog ?? []) || (message.thpracCatalog?.length || 0) > 256) throw new Error("invalid thprac catalog");
         thpracCatalog = message.thpracCatalog ?? [];
         Module.eaglerThpracCatalog = thpracCatalog;
-        for (const key of ["thpracEnabled", "limitPresentationTo60", "touchEnabled", "unlimitedTouch", "touchBombZoneEnabled", "doubleTapBombEnabled", "alwaysHitbox", "enhanceLocalPlayerVisibility", "focusHitboxEnabled", "th06FocusHitbox", "replayViewer", "netplayReplayFixtureStart", "netplayRollbackAudit", "netplayScriptedInput", "netplayScriptedStressInput", "netplayEliminationCycle", "netplayCoopTransferCycle", "netplayReplayPlaybackCycle", "netplayPauseCycle", "netplayRestartCycle", "netplayRetryContinueCycle", "netplayRepeatedRetryCycle", "netplayDenseRollbackProfile", "netplayCoalesceBulletRuns", "netplayFastBulkCopy", "netplayCoalesceRestore", "netplayLiveBulletSnapshots", "netplayLiveBulletAudit", "netplayReliableInputRepair", "netplayQuitCycle", "netplayEndingCycle", "netplayStageTransition", "netplayPhysicalInput", "netplaySpectator", "netplayChallengeMode", "netplayChallengeKeepBullets"]) {
+        for (const key of ["thpracEnabled", "limitPresentationTo60", "touchEnabled", "unlimitedTouch", "touchBombZoneEnabled", "doubleTapBombEnabled", "alwaysHitbox", "enhanceLocalPlayerVisibility", "focusHitboxEnabled", "th06FocusHitbox", "replayViewer", "netplayCoalesceBulletRuns", "netplayFastBulkCopy", "netplayCoalesceRestore", "netplayLiveBulletSnapshots", "netplayReliableInputRepair", "netplaySpectator", "netplayChallengeMode", "netplayChallengeKeepBullets"]) {
           if (options[key] != null && typeof options[key] !== "boolean") throw new Error("invalid eagler-touhou option");
         }
         if (options.touchSensitivity != null && (!Number.isFinite(options.touchSensitivity) || options.touchSensitivity < 100 || options.touchSensitivity > 300)) throw new Error("invalid touch sensitivity");
@@ -403,14 +403,7 @@
             throw new Error("incomplete LAN netplay session");
           }
         }
-        const netplayTestFrameLimit = options.netplayStageTransition ? 24000 : 12000;
-        if (options.netplayTestFrames != null && (!Number.isInteger(options.netplayTestFrames) || options.netplayTestFrames < 60 || options.netplayTestFrames > netplayTestFrameLimit)) throw new Error("invalid netplay test frame count");
         const session = options.thpracSession;
-        if (options.debugHarness != null && ![
-          "thprac-menu", "music-room", "font-metrics", "stage1", "netplay-lan-stage1", "replay-extension",
-          "ending-reimu-a", "ending-reimu-b", "ending-marisa-a", "ending-marisa-b",
-          "ending-reimu-bad", "ending-marisa-bad"
-        ].includes(options.debugHarness)) throw new Error("invalid debug harness");
         if (session != null && (session.schema !== "eagler-touhou/thprac-session/1" || session.game !== "th06" || typeof session.params !== "object" || !session.params)) throw new Error("invalid thprac session");
         Module.eaglerOptions = {
           thpracEnabled: !!options.thpracEnabled,
@@ -431,7 +424,6 @@
           replayViewer: !!options.replayViewer,
           thpracLocale: options.thpracLocale || "en-US",
           oggDecodeMode: options.oggDecodeMode || "stream",
-          debugHarness: options.debugHarness || null,
           netplayMode: options.netplayMode || null,
           netplayUrl: options.netplayUrl || "",
           netplayPlayer: options.netplayPlayer ?? -1,
@@ -450,36 +442,14 @@
             ...(server.credential != null ? { credential: server.credential } : {})
           })) : [],
           netplayLoadouts: Array.isArray(options.netplayLoadouts) ? options.netplayLoadouts.map(entry => ({ character: entry.character, shot: entry.shot })) : null,
-          netplayPhysicalInput: !!options.netplayPhysicalInput,
-          netplayScriptedInput: !!options.netplayScriptedInput,
-          netplayScriptedStressInput: !!options.netplayScriptedStressInput,
-          netplayEliminationCycle: !!options.netplayEliminationCycle,
-          netplayCoopTransferCycle: !!options.netplayCoopTransferCycle,
-          netplayReplayPlaybackCycle: !!options.netplayReplayPlaybackCycle,
-          netplayRollbackAudit: !!options.netplayRollbackAudit,
-          netplayPauseCycle: !!options.netplayPauseCycle,
-          netplayRestartCycle: !!options.netplayRestartCycle,
-          netplayRetryContinueCycle: !!options.netplayRetryContinueCycle,
-          netplayRepeatedRetryCycle: !!options.netplayRepeatedRetryCycle,
-          netplayDenseRollbackProfile: !!options.netplayDenseRollbackProfile,
-          // Internal rollback tuning defaults are owned by the Runtime. Keep
-          // absence distinct from an explicit false/"always" so hidden A/B
-          // harnesses can still request the legacy control group without
-          // making those diagnostics part of the Launcher product contract.
           netplayCoalesceBulletRuns: options.netplayCoalesceBulletRuns == null
             ? null : !!options.netplayCoalesceBulletRuns,
           netplayFastBulkCopy: !!options.netplayFastBulkCopy,
           netplayCoalesceRestore: !!options.netplayCoalesceRestore,
           netplayLiveBulletSnapshots: !!options.netplayLiveBulletSnapshots,
-          netplayLiveBulletAudit: !!options.netplayLiveBulletAudit,
           netplayReliableInputRepair: options.netplayReliableInputRepair ??
             (options.netplayMode === "lan" && !options.netplaySpectator && !options.replayViewer),
           netplaySnapshotPolicy: options.netplaySnapshotPolicy ?? null,
-          netplayQuitCycle: !!options.netplayQuitCycle,
-          netplayEndingCycle: !!options.netplayEndingCycle,
-          netplayStageTransition: !!options.netplayStageTransition,
-          netplayReplayFixtureStart: !!options.netplayReplayFixtureStart,
-          netplayTestFrames: options.netplayTestFrames ?? 300,
           thpracSession: session || null
         };
         if (!["midi", "wav", "ogg", "none"].includes(message.music)) throw new Error("invalid music mode");

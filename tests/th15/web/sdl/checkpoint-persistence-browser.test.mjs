@@ -1,4 +1,4 @@
-import {root as webRoot} from '../target.mjs';
+import {web as selectedWeb, coreOutput} from '../target.mjs';
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import {createServer} from 'node:http';
@@ -6,7 +6,7 @@ import {readFile,writeFile,readdir,mkdir} from 'node:fs/promises';
 import {resolve} from 'node:path';
 import {launchBrowser} from '../../../../tools/browser/launch.mjs';
 import {createHash} from 'node:crypto';
-const root=webRoot,sha=b=>createHash('sha256').update(b).digest('hex'),report=async(name,data)=>writeFile(resolve(root,'artifacts/'+name+'.json'),JSON.stringify(data,null,2));
+const root=selectedWeb,sha=b=>createHash('sha256').update(b).digest('hex'),report=async(name,data)=>writeFile(resolve(root,'artifacts/'+name+'.json'),JSON.stringify(data,null,2));
 const assets=[];
 const fonts=(await readdir(resolve(root,'assets/sdl-native/fonts'))).filter(n=>/^(font[0-7]|cp932|blend4444)\.bin$/.test(n));
 const shared=process.env.TH15_SHARED_FONT_ROOT;
@@ -15,7 +15,7 @@ fonts.push('msgothic.ttc','unifont.otf');
 const songs=[];
 
 test('Pointdevice all six stages survive actual persistent checkpoint cold starts',{timeout:1200000},async()=>{
- await mkdir(resolve(root,'artifacts/cpp/verification'),{recursive:true});
+ await mkdir(resolve(coreOutput,'verification'),{recursive:true});
  const files=new Map([['/th15.dat',process.env.TH15_ORIGINAL_DAT],['/module.mjs',resolve(root,'artifacts/sdl-application/th15-application.mjs')],['/th15-application.wasm',resolve(root,'artifacts/sdl-application/th15-application.wasm')],...assets.map(n=>['/assets/'+n,resolve(root,'reference/assets',n)]),...fonts.map(n=>['/fonts/'+n,resolve(/\.(ttc|otf)$/.test(n)?shared:resolve(root,'assets/sdl-native/fonts'),n)]),...songs.map(n=>['/music/'+n,resolve(root,'assets/music',n)])]);
  const html='<!doctype html><title>TH15 application integration development</title><canvas id="canvas" width="640" height="480"></canvas><script type="module">import create from "/module.mjs";window.fixture=await create({canvas:document.querySelector("canvas")});'+(process.env.TH15_PRESENTATION_TEST==='1'?'fixture._application_test_presentation_enable(1);':'')+'</script>';
  const server=createServer(async(req,res)=>{try{const path=new URL(req.url,'http://localhost').pathname;res.setHeader('Cross-Origin-Opener-Policy','same-origin');res.setHeader('Cross-Origin-Embedder-Policy','require-corp');if(path==='/'){res.setHeader('Content-Type','text/html');res.end(html);return;}const file=files.get(path);if(!file){res.writeHead(404).end();return;}res.setHeader('Content-Type',path.endsWith('.mjs')?'text/javascript':path.endsWith('.wasm')?'application/wasm':'application/octet-stream');res.end(await readFile(file));}catch(e){res.writeHead(500).end(String(e));}});
@@ -32,7 +32,7 @@ test('Pointdevice all six stages survive actual persistent checkpoint cold start
    assert.equal(before.checkpoint[1],stage);assert.ok(before.bytes.length>96);await prepare();const durable=await page.evaluate(()=>Array.from(fixture.FS.readFile('/save/autosave/save0_1.dat')));assert.deepEqual(durable,before.bytes,'IDBFS cold load preserves every saved byte before resume');await page.evaluate(setupControls);
    const resumed=await page.evaluate(()=>{choose(0,5);choose(0,6);choose(1,7);choose(0,21);key(1);for(let n=0;n<350;n++){const s=step();if(s[0]===1&&s[12]===0x100&&s[5]>0)break;}return {state:state(),checkpoint:checkpoint(),music:decode(fixture._application_music()),bytes:Array.from(fixture.FS.readFile('/save/autosave/save0_1.dat'))};});
    assert.equal(resumed.state[0],1);assert.equal(resumed.state[2],stage);assert.equal(resumed.state[12]&0x300,0x100);assert.equal(resumed.checkpoint[0],1);assert.equal(resumed.checkpoint[1],stage);const expected=Buffer.from(before.bytes),actual=Buffer.from(resumed.bytes);actual.copy(expected,8,8,16);if(!(stage===1&&expected.readInt32LE(0x1c)===0))for(const index of[0,stage+1,9])expected.writeInt32LE((expected.readInt32LE(0x20+index*4)+1)|0,0x20+index*4);assert.deepEqual(actual,expected,'original retry counters and timestamp change; all nine checkpoint modules stay intact');delete before.bytes;delete resumed.bytes;
-   const after=await page.evaluate(()=>{fixture._application_test_protection(600);frames(300);return {state:state(),checkpoint:checkpoint(),music:decode(fixture._application_music())};});assert.equal(after.state[0],1);assert.equal(after.state[2],stage);assert.equal(after.state[14],0);assert.equal(after.checkpoint[0],1);assert.ok(after.state[5]>resumed.state[5]);observations.push({stage,before,resumed,after});console.log('persistent stage cold start passed',stage);await writeFile(resolve(root,'artifacts/cpp/verification/all-stage-checkpoint-progress.json'),JSON.stringify(observations,null,2));
+   const after=await page.evaluate(()=>{fixture._application_test_protection(600);frames(300);return {state:state(),checkpoint:checkpoint(),music:decode(fixture._application_music())};});assert.equal(after.state[0],1);assert.equal(after.state[2],stage);assert.equal(after.state[14],0);assert.equal(after.checkpoint[0],1);assert.ok(after.state[5]>resumed.state[5]);observations.push({stage,before,resumed,after});console.log('persistent stage cold start passed',stage);await writeFile(resolve(coreOutput,'verification/all-stage-checkpoint-progress.json'),JSON.stringify(observations,null,2));
    if(stage<6)await page.evaluate(()=>{if(!fixture._application_complete_stage())throw Error(decode(fixture._application_error()));step();frames(500);});
   }
   const final=await page.evaluate(()=>{if(!fixture._application_test_capture())throw Error(decode(fixture._application_error()));if(!fixture._application_complete_stage())throw Error(decode(fixture._application_error()));frames(3);return {pending:Array.from(new Float32Array(fixture.HEAPU8.buffer,fixture._application_test_lifecycle(),6))[5],files:fixture.FS.readdir('/save/autosave')};});assert.equal(final.pending,0);assert.ok(!final.files.includes('save0_1.dat'),'A completed run must not recreate its deleted checkpoint');

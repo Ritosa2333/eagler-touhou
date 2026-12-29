@@ -23,9 +23,6 @@ void CCurvingBullet::AddBullet(float origX,float origY,float angle, float speed,
 		if (m_bullet[i].flag==0)
 		{
 
-#ifdef TH05_BROWSER_TESTS
-	original::AuditSpecialShot(4,int(speed));
-#endif
 			m_bullet[i].flag=1;
 			m_bullet[i].angle=angle;
 			m_bullet[i].speed=speed;

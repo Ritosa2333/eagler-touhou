@@ -12,9 +12,6 @@
 #include <new>
 #include <emmintrin.h>
 namespace th20::source::replay {
-#ifdef TH_SDL3
-void verifier_stage_activation();
-#endif
 void ReplayInf::reset_stage(){
     if(mode!=0&&mode!=1)return;
     const auto index=gameplay::player_state::stage(game_session::session.player_table);
@@ -57,9 +54,6 @@ void ReplayInf::enable_callbacks(){
 #endif
         player_entity::refresh_power(player,-1);flags&=~2u;
     }
-#ifdef TH_SDL3
-    verifier_stage_activation();
-#endif
     frame=0;
 }
 }

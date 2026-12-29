@@ -1,3 +1,4 @@
+import {tmpdir} from 'node:os';
 import assert from 'node:assert/strict';
 import {createServer} from 'node:http';
 import {readFile,mkdir,writeFile} from 'node:fs/promises';
@@ -8,7 +9,7 @@ import {findChromiumExecutable} from '../../launcher/lib/chromium-executable.mjs
 const require=createRequire(new URL('../../launcher/package.json',import.meta.url)),puppeteer=require('puppeteer-core');
 const {build}=require('esbuild');
 const touchDriver=(await build({entryPoints:[resolve(import.meta.dirname,'../../launcher/app/services/player-direct-touch.ts')],bundle:true,format:'esm',platform:'browser',write:false})).outputFiles[0].contents;
-const root=resolve(import.meta.dirname,'../..'),portRoot=resolve(root,'ports/th01'),buildRoot=resolve(process.env.PC98_TEST_BUILD_ROOT||portRoot),runtime=resolve(buildRoot,'build-eagler'),out=resolve(portRoot,'.cache/browser');
+const root=resolve(import.meta.dirname,'../..'),portRoot=resolve(root,'ports/th01'),buildRoot=resolve(process.env.PC98_TEST_BUILD_ROOT||portRoot),runtime=resolve(buildRoot,'build-eagler'),out=resolve(process.env.PC98_TEST_OUTPUT_DIR||tmpdir(),'th01/browser');
 await mkdir(out,{recursive:true});
 const data=await readFile(resolve(buildRoot,'content/th01.data'));
 let browser,relay,log='';const sockets=[],errors=[],requests=[],failures=[],results=[];
@@ -26,7 +27,11 @@ const server=createServer(async(req,res)=>{try{
   if(/^\/music\/\d{2}\.ogg$/.test(path)){res.setHeader('Content-Type','audio/ogg');res.end(await readFile(resolve(buildRoot,'content',path.slice(1))));return;}
   if(!path.startsWith('/runtime/')){res.writeHead(404).end();return;}
   const file=resolve(runtime,decodeURIComponent(path.slice(9)));if(!file.startsWith(runtime+sep))throw Error('path');
-  res.setHeader('Content-Type',({'.html':'text/html','.js':'text/javascript','.mjs':'text/javascript','.wasm':'application/wasm','.css':'text/css','.json':'application/json'})[extname(file)]||'application/octet-stream');res.end(await readFile(file));
+  res.setHeader('Content-Type',({'.html':'text/html','.js':'text/javascript','.mjs':'text/javascript','.wasm':'application/wasm','.css':'text/css','.json':'application/json'})[extname(file)]||'application/octet-stream');res.write(await readFile(file));
+  if(path==='/runtime/app.js'){
+    res.write('\nwindow.th01Native={core,audio:()=>({ready:sfxReady,cursor:soundCursor})};\n');
+  }
+  res.end();
 }catch(error){res.writeHead(404).end(error.message);}});
 await new Promise(r=>server.listen(Number(process.env.PC98_TEST_HTTP_PORT||18381),'127.0.0.1',r));
 function connection(url){

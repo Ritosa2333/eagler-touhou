@@ -38,9 +38,6 @@
 #include "netplay/NetplaySideEffects.hpp"
 #endif
 
-#ifdef TH_DEV_TOOLS
-static bool g_DebugDialogueFastForward = false;
-#endif
 
 Gui g_Gui;
 static ChainElem g_GuiCalcChain;
@@ -151,26 +148,6 @@ i32 ResolveMultiplayerBombFaceIndex(u8 playerId, i32 p1Index)
 }
 } // namespace
 
-#if defined(TH_DEV_TOOLS) && defined(__EMSCRIPTEN__) && defined(TH_ENABLE_MULTIPLAYER_GAMEPLAY)
-extern "C" EMSCRIPTEN_KEEPALIVE int TouhouDebugCountdownAudioStep(
-    i32 secondsRemaining, i32 rollbackLastSecondsRemaining, i32 phaseSpellcardId,
-    i32 spellActive, i32 reset)
-{
-    if (reset)
-        ResetSpellcardCountdownAudio();
-    const auto oldActive = g_EnemyManager.spellcardInfo.isActive;
-    const auto oldIdx = g_EnemyManager.spellcardInfo.idx;
-    g_EnemyManager.spellcardInfo.isActive = spellActive ? 1u : 0u;
-    g_EnemyManager.spellcardInfo.idx = static_cast<u32>(phaseSpellcardId);
-    const bool play = ShouldPlaySpellcardCountdownWarning(
-        secondsRemaining, rollbackLastSecondsRemaining);
-    g_EnemyManager.spellcardInfo.isActive = oldActive;
-    g_EnemyManager.spellcardInfo.idx = oldIdx;
-    if (play)
-        g_SoundPlayer.PlaySoundByIdx(SOUND_1D);
-    return play ? 1 : 0;
-}
-#endif
 #endif
 
 bool Gui::IsStageFinished() const
@@ -889,14 +866,6 @@ ZunResult GuiImpl::RunMsg()
             this->msg.framesElapsedDuringPause = 0;
             break;
         case MSG_OPCODE_WAIT:
-#ifdef TH_DEV_TOOLS
-            if (g_DebugDialogueFastForward && this->msg.currentInstr->time >= 135)
-            {
-                g_DebugDialogueFastForward = false;
-                g_DevSpeedMultiplier = 1.0f;
-                SDL_Log("th06 dev thcrap: dialogue harness reached @135; restored 1x logic speed");
-            }
-#endif
             if (!this->msg.dialogueSkippable || !IS_PRESSED(TH_BUTTON_SKIP))
             {
                 if (!WAS_PRESSED_GAME(TH_BUTTON_SHOOT) || this->msg.framesElapsedDuringPause < 8)
@@ -1209,41 +1178,6 @@ bool Gui::IsWaitingForPlayerAdvance() const
            this->impl->msg.currentInstr->opcode == MSG_OPCODE_WAIT;
 }
 
-#ifdef TH_DEV_TOOLS
-void Gui::DebugShowLocalizedStageText()
-{
-    if (this->impl == nullptr)
-        return;
-    g_AnmManager->SetAndExecuteScriptIdx(&this->impl->stageNameSprite, ANM_SCRIPT_TEXT_STAGE_NAME);
-    Localization::ApplyStageTitleImage(&this->impl->stageNameSprite, 1);
-    g_AnmManager->SetAndExecuteScriptIdx(&this->impl->songNameSprite, ANM_SCRIPT_TEXT_SONG_NAME);
-    Localization::ApplyMusicTitleImage(&this->impl->songNameSprite, 1, 0);
-    SDL_Log("th06 dev thcrap: stage title and music title triggered");
-}
-
-void Gui::DebugShowLocalizedSpellcard()
-{
-    if (this->impl != nullptr)
-        ShowSpellcard(0, 0, "");
-}
-
-void Gui::DebugShowLocalizedBomb()
-{
-    if (this->impl != nullptr)
-        ShowBombNamePortrait(ANM_SCRIPT_FACE_BOMB_PORTRAIT,
-                             Localization::StringById("th06 Bomb Reimu A", TH_REIMU_A_BOMB_NAME));
-}
-
-void Gui::DebugStartStage1BossDialogue()
-{
-    if (this->impl == nullptr)
-        return;
-    this->impl->MsgRead(0);
-    g_DebugDialogueFastForward = true;
-    g_DevSpeedMultiplier = 8.0f;
-    SDL_Log("th06 dev thcrap: Stage 1 dialogue running at 8x until @135");
-}
-#endif
 
 void Gui::UpdateStageElements()
 {

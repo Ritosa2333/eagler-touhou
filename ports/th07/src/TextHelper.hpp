@@ -25,10 +25,6 @@ struct TextHelper
                                         u32 outlineType, char *string, GfxTextureHandle outTexture);
     static float MeasureTextWidth(const char *string, i32 fontId);
     static i32 GetLogicalStringWidth(const char* str);
-#if defined(TH_DEV_TOOLS) && defined(TH_ENABLE_THCRAP)
-    static bool DebugLocalizedFontMetricsSelfTest();
-    static bool DebugLayoutSelfTest();
-#endif
 
     SDL_Surface *buffer;
     i32 width;

@@ -64,10 +64,6 @@ enum class MenuResult { Waiting, Accepted, Cancelled };
 void OpenPracticeMenu(i32 difficulty, i32 shotType);
 MenuResult PollPracticeMenu();
 void DrawPracticeMenu();
-void DebugAcceptPracticeMenu();
-#ifdef TH_DEV_TOOLS
-bool DebugLoadSessionFile(const char *path);
-#endif
 bool UpdatePauseMenu();
 void DrawPauseMenuPanel();
 bool ConsumeResultReplaySaveRequest();
@@ -82,7 +78,4 @@ void ReplayMenuActivate();
 bool ReplayPlaybackActive();
 bool ReplayStartupCommitted();
 void FinishReplayStartup();
-bool DebugReplayMetadataRoundTrip(const char *replayPath);
-bool DebugRestartPreservesConfig();
-bool DebugSectionCatalogSelfTest();
 } // namespace PracticeRuntime

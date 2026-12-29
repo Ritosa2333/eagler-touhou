@@ -1,6 +1,6 @@
 #pragma once
 #include "game/StageBattle.hpp"
-#include "test_paths.hpp"
+#include "harness/test_paths.hpp"
 #include <cstring>
 
 namespace th13test {

@@ -1,3 +1,4 @@
+import {evidenceOutput} from './evidence-paths.mjs';
 import assert from 'node:assert/strict';
 import {readFileSync,writeFileSync} from 'node:fs';
 import {resolve} from 'node:path';
@@ -21,5 +22,5 @@ const metrics=Object.fromEntries(Object.keys(runs[0].result.summary).map(k=>{
 const gates=Object.fromEntries(['owning-world','owning-dense','owning-round-reset','peer-browser','owning-rtc','owning-relay','owning-rtc-release','dynamic-state','session','keyboard-adaptive'].map(n=>[n,read(resolve(out,n+'-report.json'))]));
 for(const [name,r] of Object.entries(gates)){assert(r.passed,name);if(r.wasm&&typeof r.wasm==='string')assert.equal(r.wasm,name.endsWith('-release')?release.sha256:build.sha256,name);}
 const report={passed:true,scope:'TH09 PC owning-pool optimization; CPU fixture and correctness evidence, not human competitive acceptance',diagnostic:build,release,metrics,runs,gates};
-writeFileSync(resolve(repo,'docs/multiplayer/rollback-owning-evidence.json'),JSON.stringify(report,null,2)+'\n');
+writeFileSync(evidenceOutput('rollback-owning-evidence.json'),JSON.stringify(report,null,2)+'\n');
 console.log(JSON.stringify({passed:true,diagnostic:build.sha256,release:release.sha256,metrics}));

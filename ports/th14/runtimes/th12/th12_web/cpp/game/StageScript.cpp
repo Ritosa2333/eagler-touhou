@@ -3,8 +3,6 @@
 #include <cmath>
 namespace th11 {
 namespace {
-// See Stage.hpp: counters for the stage-interrupt probe, kept out of StageState so its layout asserts stay true.
-u32 interrupt_calls_count=0,interrupt_failure_count=0;
 Vec3 vector(const StageInstruction& command,u32 index){return {command.argument<float>(index),command.argument<float>(index+1),command.argument<float>(index+2)};}
 void interpolate(Vec3Interpolator& target,Vec3 current,const StageInstruction& command,const float* rate,bool hermite){
     target.duration=command.argument<i32>(0);target.mode=hermite?InterpolationMode::Hermite:command.argument<InterpolationMode>(1);
@@ -146,11 +144,8 @@ bool stage_script(StageState& s,const StageResource& file,const float* rate,Stag
 }
 // 404f20. ECL interrupts skip the label and adopt the following time.
 bool stage_interrupt(StageState& s,const StageResource& file,i32 id,const float* rate){
-    ++interrupt_calls_count;
     for(u32 i=0;i<file.instructions.size();++i){const auto& command=file.instructions[i];if(command.time<0)break;
-        if(command.opcode==16&&command.argument<i32>(0)==id){if(i+1>=file.instructions.size()){++interrupt_failure_count;return false;}s.instruction_offset=file.instructions[i+1].offset;s.script_timer.set(file.instructions[i+1].time,rate);return true;}
-    }++interrupt_failure_count;return true;
+        if(command.opcode==16&&command.argument<i32>(0)==id){if(i+1>=file.instructions.size())return false;s.instruction_offset=file.instructions[i+1].offset;s.script_timer.set(file.instructions[i+1].time,rate);return true;}
+    }return true;
 }
 }
-
-namespace th11 {u32 stage_interrupt_calls(){return interrupt_calls_count;}u32 stage_interrupt_failures(){return interrupt_failure_count;}}

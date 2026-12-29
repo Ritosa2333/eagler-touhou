@@ -3,12 +3,12 @@ import {readSdlBuild} from '../../common/tools/read-sdl-build.mjs';
 import {resolve} from 'node:path';
 import {root, targets} from '../../tools/ports/inputs.mjs';
 
-const game = process.argv[2];
+const [game, normalFolder, mpFolder, fixtureFolder] = process.argv.slice(2);
 assert.ok(game, 'Pass the game whose ordinary, multiplayer and fixture builds should be checked');
-function readBuild(variant, profile) {
+function readBuild(variant, profile, output) {
   const [target] = targets({game, variant});
   const owner = resolve(root, target.directory);
-  const folder = resolve(owner, 'web/artifacts', profile);
+  const folder = output ? resolve(output) : resolve(owner, 'web/artifacts', profile);
   const {build, binary} = readSdlBuild(owner, folder, game, profile);
   const {wasm, fixtures, multiplayer} = binary;
   const sources = Object.keys(build.sourceFiles);
@@ -24,9 +24,9 @@ function readBuild(variant, profile) {
     sources, fixtureExports: fixtures, multiplayer};
 }
 
-const normal = readBuild('normal', 'sdl3');
-const mp = readBuild('multiplayer', 'multiplayer');
-const fixture = readBuild('multiplayer', 'multiplayer-fixtures');
+const normal = readBuild('normal', 'sdl3', normalFolder);
+const mp = readBuild('multiplayer', 'multiplayer', mpFolder);
+const fixture = readBuild('multiplayer', 'multiplayer-fixtures', fixtureFolder);
 for (const name of mp.multiplayer) assert.ok(fixture.multiplayer.includes(name), name);
 if (game === 'th08') {
   for (const name of ['enemy', 'screen', 'pools', 'resources', 'world', 'correction']) {

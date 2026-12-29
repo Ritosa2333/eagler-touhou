@@ -1,5 +1,6 @@
 // Condense frozen local reports; fail if build/source identities or oracles disagree.
 // Historical run instructions: https://github.com/YomotsuHisami/eagler-touhou/blob/991e7cdf9060252e022eba25431254c6a0ce73e9/ports/th09/docs/multiplayer/rollback-4x-performance.md
+import {evidenceOutput} from './evidence-paths.mjs';
 import assert from 'node:assert/strict';
 import {readFileSync,writeFileSync} from 'node:fs';
 import {execFileSync} from 'node:child_process';
@@ -122,6 +123,6 @@ const evidence={
  ],
  rawReports:metadata
 };
-const destination=resolve(workspace,'docs/multiplayer/rollback-4x-evidence.json');
+const destination=evidenceOutput('rollback-4x-evidence.json');
 writeFileSync(destination,JSON.stringify(evidence,null,2)+'\n');
 console.log(JSON.stringify({destination,sha256:sha(destination),sourceFilesVerified:builds.selectedRelease.sourceCount,baseline,candidate,rendererChangePercent:evidence.correctness.releaseRendering.changePercent,rawReports:metadata.length}));

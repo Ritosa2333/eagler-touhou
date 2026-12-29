@@ -27,7 +27,7 @@ function compile(root, multiplayer, cwd) {
 for (const {entry, variant, check} of checkouts) {
   const root = fileURLToPath(entry);
   const {parseReplay, recordedReplayFps} = await import(new URL('src/replay.mjs', entry));
-  const original = JSON.parse(readFileSync(new URL('tests/fixtures/replay-input-order-original.json', entry)));
+  const original = JSON.parse(readFileSync(new URL('./fixtures/replay-input-order-original.json', import.meta.url)));
   let cwd, retail;
   after(() => { if (cwd) rmSync(cwd, {recursive: true, force: true}); });
   function run(mode, input) {

@@ -10,8 +10,9 @@ export const PORT_ROOT = resolve(REPO_ROOT, target.directory);
 const WORKSPACE = dirname(REPO_ROOT);
 
 const RUNTIME_DIR = join(PORT_ROOT, 'web/sdl-runtime');
-const BENCH_DIR = join(PORT_ROOT, 'tests/multiplayer/browser/bench');
+const BENCH_DIR = join(import.meta.dirname, 'bench');
 const BUILD_DIR = join(PORT_ROOT, 'web/artifacts');
+export const TEST_BUILD = resolve(process.env.TH13_BROWSER_BUILD || join(WORKSPACE, 'artifacts/verification/th13-mp/browser'));
 const SP_BUILD_DIR = join(REPO_ROOT, 'ports/th13/web/artifacts');
 const RAW_DIR = join(WORKSPACE, 'artifacts/reference/raw');
 const REPLAYS_DIR = join(WORKSPACE, 'games/replays');
@@ -28,6 +29,7 @@ export async function startServe({host = '127.0.0.1', replays = REPLAYS_DIR} = {
     ['/bench/', BENCH_DIR, 'bench'],
     ['/assets/', join(RUNTIME_DIR, 'assets'), 'assets'],
     ['/sp/artifacts/', SP_BUILD_DIR, 'sp-artifacts'],
+    ['/artifacts/test/', TEST_BUILD, 'browser-tests'],
     ['/artifacts/', BUILD_DIR, 'artifacts'],
     ['/replays/', replays, 'replays'],
     ['/', RUNTIME_DIR, 'runtime'],

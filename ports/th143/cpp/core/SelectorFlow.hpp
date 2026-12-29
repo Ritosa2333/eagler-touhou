@@ -99,9 +99,9 @@ static bool selectorTick(){
 }
 // 004624e0 case2: the native priority6 menu checks the Notice owner before
 // accepting any navigation. Its CTimer still advances while the panel is up.
-static bool selectorNoticeCanStart(){return selectorNoticeStartAllowed&&state.screen==9&&state.substate==2&&selectorTimer>=4&&itemPhase==3&&!queuedFrames&&!testUnlocks;}
+static bool selectorNoticeCanStart(){return selectorNoticeStartAllowed&&state.screen==9&&state.substate==2&&selectorTimer>=4&&itemPhase==3&&!queuedFrames;}
 static bool selectorNoticeGate(){
- if(state.substate!=2||itemPhase!=3||testUnlocks)return false;
+ if(state.substate!=2||itemPhase!=3)return false;
  if(noticeMenuBusy()){if(!selectorNoticeObserved)selectorHideDeclaration();selectorNoticeObserved=true;return true;}
  if(selectorNoticeObserved){
   // Original 00446ee0 destroys the completed owner on a separate menu tick.

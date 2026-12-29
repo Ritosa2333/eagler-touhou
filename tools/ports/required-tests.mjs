@@ -1,3 +1,4 @@
+import {execFileSync} from 'node:child_process';
 import {resolve} from 'node:path';
 import {stat} from 'node:fs/promises';
 import {discoverNodeTests} from '../testing/discovery.mjs';
@@ -5,6 +6,17 @@ import {nodeHostExecutable} from '../../launcher/lib/node-runtime.mjs';
 
 export function nodeChecks(files, names = []) {
   return {executable: nodeHostExecutable(), args: [import.meta.filename, ...files, ...names.flatMap(name => ['-t', name])]};
+}
+
+// Select the source checkout through cwd for existing adapters and the explicit
+// mode for shared checkouts. Test paths always start at the repository root.
+export function runPortTests({directory, variant}, files, ...names) {
+  const root = resolve(import.meta.dirname, '../..');
+  const {executable, args} = nodeChecks(files.map(file => resolve(root, file)), names);
+  execFileSync(executable, args, {
+    cwd: resolve(root, directory), encoding: 'utf8', windowsHide: true,
+    env: {...process.env, EAGLER_PORT_CHECK_VARIANT: variant, NODE_TEST_CONTEXT: undefined},
+  });
 }
 
 if (import.meta.main) {

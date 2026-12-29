@@ -21,15 +21,15 @@ const printPlan = (process.argv.includes('--print-plan')||printingRuntimeInputs)
 // attestation or overwrite the normal/multiplayer build directory.
 const lab=process.env.TH11_PRESENTATION_LAB==='1'||process.argv.includes('--presentation-lab');
 const presentationDiagnostics=process.env.TH11_DIAGNOSTICS==='1'||process.argv.includes('--diagnostics');
-const diagnostic = lab||presentationDiagnostics||process.argv.includes('--diagnostic');
+const diagnostic = presentationDiagnostics||process.argv.includes('--diagnostic');
 const thprac = process.env.TH_ENABLE_THPRAC === '1' || process.argv.includes('--thprac');
-if(multiplayer&&lab)throw Error('Presentation Lab uses the ordinary diagnostic driver');
+if(lab)throw Error('Presentation Lab uses the ordinary diagnostic driver');
 if (multiplayer && thprac) throw Error('TH11 multiplayer and THPrac are separate runtime variants.');
-const profile = lab?'presentation-lab':multiplayer?'multiplayer':presentationDiagnostics?'sdl3-diagnostics':'sdl3';
+const profile = multiplayer?'multiplayer':presentationDiagnostics?'sdl3-diagnostics':'sdl3';
 const variant = multiplayer ? 'multiplayer' : 'normal';
 const out = process.env.TH11_OUTPUT
   ? resolve(root, process.env.TH11_OUTPUT)
-  : resolve(root, lab?'artifacts/presentation-lab':presentationDiagnostics?'artifacts/presentation-diagnostics':'artifacts/'+profile+(diagnostic?'-diagnostic':''));
+  : resolve(root, presentationDiagnostics?'artifacts/presentation-diagnostics':'artifacts/'+profile+(diagnostic?'-diagnostic':''));
 
 const netplayRoot = resolve(process.env.EAGLER_COMMON_ROOT || resolve(workspace, '../../common'));
 const sdk = process.env.EMSDK || [
@@ -49,11 +49,10 @@ const flags = [
   lto?'-O3':'-O2', ...(lto?['-flto']:[]), '-g0', '-std=c++17', '-ffp-contract=off', '-fno-strict-aliasing',
   ...(simdExperiment?['-msimd128']:[]),
   '-fno-exceptions', '-fno-rtti', '-DTH_NATIVE_PLATFORM=1', '-DTH_ENABLE_THCRAP=1',
-  '-DTH11_DEVELOPMENT_HARNESS=0', '-DIMGUI_DISABLE_WIN32_FUNCTIONS',
+   '-DIMGUI_DISABLE_WIN32_FUNCTIONS',
   '-I' + imgui, '-I' + resolve(root, 'cpp'),
   ...(thprac ? ['-DTH_ENABLE_THPRAC=1'] : []),
   ...(presentationDiagnostics?['-DTH11_PRESENTATION_DIAGNOSTICS=1']:[]),
-  ...(lab?['-DTH_PRESENTATION_AUDIT=1']:[]),
   '--use-port=sdl3', '--use-port=sdl3_ttf',
 ];
 if (multiplayer) flags.push(...hud.flags, '-DTH11_MULTIPLAYER=1', '-I' + resolve(root, 'cpp/multiplayer'),
@@ -216,8 +215,8 @@ const report = {
     files: 'sdl-io-idbfs', fonts: 'cpp-shared-gothic-on-demand-argb4444', input: 'cpp-sdl', launcher: 'eagler-touhou/1'},
   sdlVersion: '3.4.2', sources: source.map(path => relative(workspace, path).replaceAll('\\', '/')),
   sourceFiles: inventory, sourceDigest: sha(JSON.stringify(inventory)),
-  sharedSources: ['Renderer.cpp', 'Renderer.hpp', 'Shaders.hpp', 'GraphicsState.hpp', 'AssetPixelFormat.hpp',
-    'RenderCommands.hpp', 'LegacyGraphics.hpp', 'MotionTrack.hpp', 'TouchController.hpp'],
+  sharedSources: ['Renderer.cpp', 'Renderer.hpp', 'Shaders.hpp', 'GraphicsState.hpp',
+    'RenderCommands.hpp', 'MotionTrack.hpp', 'TouchController.hpp'],
   bytes: wasm.length, sha256: sha(wasm), loaderSha256: sha(readFileSync(loader)),
   symbolMap: {file: 'th11-sdl.mjs.symbols', sha256: sha(readFileSync(loader + '.symbols'))},
   imports: WebAssembly.Module.imports(module), exports: WebAssembly.Module.exports(module), toolchain,

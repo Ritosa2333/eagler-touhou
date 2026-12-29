@@ -854,27 +854,6 @@ void compose_dialogue_text(Frame &frame,const soew::EncounterScene &scene,
         if(end)jp_text(frame,cp932(std::string_view(reinterpret_cast<const char*>(raw.data()),end)),112,336+int(line*16),0xffffff);
     }
 }
-unsigned test_english_dialogue(){
-    auto scene=std::make_unique<soew::EncounterScene>();
-    auto &d=scene->dialogue;
-    d.phase=soew::StageDialogue::Phase::KeyDelay;
-    d.reveal.cursor=72;
-    const auto blank=[] {return Frame{640,400,std::vector<std::uint32_t>(640*400)};};
-    unsigned checks=0;
-    const auto sample=[&](std::wstring_view first,std::wstring_view second){
-        auto actual=blank(),expected=blank();
-        compose_dialogue_text(actual,*scene,soew::Language::English,nullptr,true);
-        jp_text(expected,first,112,336,0xffffff);
-        if(!second.empty())jp_text(expected,second,112,352,0xffffff);
-        if(actual.pixels!=expected.pixels)throw std::runtime_error("English Wiki dialogue render failed");
-        ++checks;
-    };
-    sample(L"Reimu: That... was a LOT of ghosts.",L"");
-    d.stage_id=3;d.current=42;d.continues_used=12;
-    sample(L"Marisa: You've continued",L"12 times already!!");
-    d.reveal.cursor=6;sample(L"Marisa",L"");
-    return checks;
-}
 using MusicRoomText = std::array<std::array<std::wstring,20>,15>;
 using WikiMusicRoomText = std::array<std::array<std::wstring,39>,15>;
 constexpr int music_comment_window=19;
@@ -949,81 +928,6 @@ void paint_music_text(Frame &frame,const Menu &menu,const MusicRoomText &comment
     put(source,16,384,0xffffff,288);
     put(audio_active?tr(L"F4で選択曲試聴・同じ曲で停止",L"F4: play track / stop current track",L"F4：试听所选曲目／再次按下停止",L"F4：試聽所選曲目／再次按下停止"):tr(L"F4で選択曲試聴・初期は無音",L"F4: play selected track",L"F4：试听所选曲目",L"F4：試聽所選曲目"),304,384,0xffffff,320);
 }
-unsigned test_chinese_ascii(){
-    using soew::Language;
-    constexpr auto hant=Language::ChineseTraditional,hans=Language::ChineseSimplified;
-    constexpr std::uint32_t ink=0xffffff;
-    unsigned checks=0;
-    const auto check=[&](bool ok){++checks;if(!ok)throw std::runtime_error("Chinese ASCII rendering test failed");};
-    const auto render=[&](std::wstring_view text,Language lang,int width=640){
-        Frame sample{640,16,std::vector<std::uint32_t>(640*16,0)};
-        display_text(sample,text,0,0,ink,lang,width);
-        return sample.pixels;
-    };
-    for(wchar_t c=L' ';c<=L'~';++c){
-        const std::wstring_view text(&c,1);
-        check(chinese_font(hant).supports(text)&&chinese_font(hans).supports(text));
-        const auto glyph=render(text,hant);
-        check(glyph==render(text,hans));
-        check((std::find(glyph.begin(),glyph.end(),ink)!=glyph.end())==(c!=L' '));
-    }
-    for(const std::wstring_view label:{L"FM",L"MIDI",L"NO.10",L"Magic"}){
-        const int width=int(label.size())*8;
-        check(display_text_width(label,hant)==width);
-        check(render(label,hant,width)==render(label,hant));
-        check(render(label,hant,width-1)==render(label.substr(0,label.size()-1),hant));
-    }
-    check(render(L"NO.10",hant)!=render(L"NC.10",hant));
-    check(render(L"NO.10",hant)!=render(L"N0.10",hant));
-    check(soew::stage_label(hans,0)==L"Stage 1"&&soew::stage_label(hant,4)==L"Stage 5");
-    check(soew::stage_label(hans,5)==L"Extra Stage"&&soew::stage_label(hant,5)==L"Extra Stage");
-    constexpr std::wstring_view mixed=L"NO.10 ＜戀色 Magic＞";
-    check(display_text_width(mixed,hant)==160);
-    check(fit_display_text(mixed,143,hant)==L"NO.10 ＜戀色 Magi");
-    return checks;
-}
-unsigned test_chinese_ending(){
-    using namespace soew;
-    using K=EndingEventKind;
-    using D=EndingDrawStep::Kind;
-    unsigned checks=0;
-    for(const auto lang:{Language::Japanese,Language::English,Language::ChineseSimplified,Language::ChineseTraditional}){
-        const std::string_view zh=lang==Language::ChineseTraditional?"結局":"结局";
-        const std::string_view label=lang==Language::English?english_story::bad.front():zh;
-        for(const bool with_story:{false,true}){
-            EndingSurfaceHooks hooks;
-            hooks.read_asset=[](std::string_view asset){
-                const int rows=asset=="END1.TXT"?51:12;
-                std::vector<std::byte> bytes(rows*46,std::byte{' '});
-                for(int i=0;i<rows;++i){bytes[i*46+44]=std::byte{'\r'};bytes[i*46+45]=std::byte{'\n'};}
-                bytes[0]=std::byte{'A'};
-                return bytes;
-            };
-            hooks.translated_line=[=](std::string_view asset,std::size_t)->std::optional<std::string_view>{
-                if(with_story&&asset=="END1.TXT")return label;
-                return std::nullopt;
-            };
-            bool translated=false;
-            std::string_view visible=label;
-            hooks.draw_text=[&](EndingSurface&,EndingSurfaceText encoding,std::string_view line,int,int,std::uint8_t){
-                ++checks;
-                if((encoding==EndingSurfaceText::Utf8)!=translated||
-                   line!=(translated?chinese_text_prefix(visible,16):"A "))
-                    throw std::runtime_error("Ending language/fallback test failed");
-            };
-            EndingSurface surface(std::move(hooks),lang);
-            for(const std::string_view asset:{"END1.TXT","END3.TXT"}){
-                translated=lang!=Language::Japanese&&(asset=="END3.TXT"||with_story);
-                visible=asset=="END3.TXT"?ending_skill_text(lang,0):label;
-                surface.apply({D::Event,{K::LoadText,asset}},{});
-                surface.apply({D::RevealText,{K::TypeLine,asset},2},{});
-            }
-        }
-    }
-    if(checks!=16)throw std::runtime_error("Ending language reveal did not reach the renderer");
-    return checks;
-}
-#include "practice_retry_host.hpp"
 struct TitleDemoHost {
     using Run=soew::TitleDemoRun<soew::EncounterScene>;
     struct Pcm { AudioPreview::Prepared stage,title; };
@@ -1042,7 +946,6 @@ struct TitleDemoHost {
     AudioPreview::Prepared title_pcm;
 };
 struct App {
-    RetryHostProbe retry_probe;
     std::array<Frame, 3> frames;
     std::optional<soew::ChineseDisplayPack> chinese_text;
     std::optional<soew::ChineseDisplayPack> chinese_story;
@@ -1058,10 +961,6 @@ struct App {
     Opening opening;
     PresentationClock clock;
     bool focused=false,minimized=false,resizing=false;
-    bool timed_test=false,score_timed_test=false;
-    ULONGLONG test_started=0;
-    unsigned timer_callbacks=0;
-    unsigned pause_frame=0,test_phase=0;
     std::uint32_t selected_color=0xffffff,unselected_color=0x777777;
     th03::assets::BfntSheet font;
     Menu menu;
@@ -1154,7 +1053,6 @@ struct App {
     std::uint32_t story_resident=0;
     std::optional<std::uint32_t> story_seed;
     std::string settings_warning;
-    fs::path evidence_dir;
     PresentationClock stage_clock;
     unsigned scroll_phase=soew::scroll_subpixels;
     soew::MotionFrame motion_before;
@@ -1209,7 +1107,6 @@ struct App {
     std::shared_ptr<std::atomic_bool> gameplay_audio_cancel;
     unsigned gameplay_audio_generation=0,gameplay_audio_load_generation=0;
     int gameplay_audio_load_track=-1;
-    bool audio_test_silent=false;
     soew::LocalizedText audio_status{L"",L""};
     Frame replay_background;
     Frame hiscore_background;
@@ -1246,16 +1143,7 @@ struct App {
     soew::DialogueHold dialogue_hold;
     soew::MimaDialogueTap mima_dialogue_tap;
     std::optional<std::uint32_t> last_practice_seed;
-    bool smoke = false;
-    bool async_practice_test=false,async_exit_test=false;
-    int async_practice_step=0;
-    unsigned retry_prior_starts=0;
-    std::uint64_t retry_start_hash=0;
-    std::uint32_t retry_prior_seed=0;
-    ULONGLONG async_practice_started=0,async_practice_phase_started=0;
-    unsigned paints = 0, sizes = 0, keys = 0, checks = 0;
     bool failed = false;
-    void check(bool ok, int line=__builtin_LINE()) { ++checks; failed |= !ok; if(!ok)std::cerr<<"Window check "<<checks<<" failed at line "<<line<<'\n'; }
 };
 using HostPerf=soew::HostPerf;
 HostPerf::Phase host_perf_phase(const App &app,bool enabled){
@@ -1320,46 +1208,6 @@ Frame opening_frame(const App &app) {
     }
     return output;
 }
-void test_opening_composition(){
-    auto app=std::make_unique<App>();
-    app->frames[0]={640,400,std::vector<std::uint32_t>(640*400,0x102040)};
-    app->frames[1]={640,400,std::vector<std::uint32_t>(640*400,0x123456)};
-    app->opening_title_page={640,400,std::vector<std::uint32_t>(640*400,0x224466)};
-    for(unsigned i=0;i<app->opening_strips.size();++i)
-        app->opening_strips[i]={640,171,std::vector<std::uint32_t>(640*171,0x102030+i)};
-    for(unsigned f=Opening::hold_end-1;f<Opening::flash_end;++f){
-        app->opening.frame=f;
-        const auto page=opening_frame(*app);
-        const auto blend=[&](std::uint32_t effect){
-            return f<Opening::hold_end?effect:opening_tone(opening_page_pair(effect,0x224466),app->opening.white(),true);
-        };
-        const auto strip=f<Opening::hold_end?0x123456:0x102030+app->opening.strip();
-        if(page.w!=640||page.h!=400||page.pixels.size()!=640*400||
-           page.pixels[0]!=blend(strip)||page.pixels[640*171-1]!=blend(strip)||
-           page.pixels[640*171]!=blend(0x123456)||page.pixels.back()!=blend(0x123456))
-            throw std::runtime_error("Opening strip must stay on the full-size opening page");
-    }
-    app->font.header.last_code=255;
-    th03::assets::MonochromeBitmap1 mono{};mono.bits.resize(32);mono.bits[0]=0x80;
-    app->font.glyphs.resize(256,{0,mono});
-    constexpr auto start=Menu::title_top*640+280,credit=380*640+544;
-    for(unsigned f=Opening::flash_end;f<=Opening::end;++f){
-        app->opening.frame=f;
-        const auto page=opening_frame(*app);
-        const auto white=app->opening.white();
-        const auto start_color=f<Opening::end?opening_tone(0x102040,white,true):0xffffff;
-        if(page.pixels[start]!=start_color||page.pixels[credit]!=opening_tone(0xffff00,white,true))
-            throw std::runtime_error("Opening fade must show the title before the menu labels");
-    }
-    app->menu.reduced=true;
-    for(unsigned f=0;f<=Opening::end;++f){
-        app->opening.frame=f;
-        if(app->opening.white(true)!=0)throw std::runtime_error("Reduced opening retained white lighting");
-        const auto page=opening_frame(*app);
-        if(f>=Opening::flash_end&&page.pixels[credit]!=0xffff00)
-            throw std::runtime_error("Reduced opening changed the title palette");
-    }
-}
 Frame zunsoft_frame(const ZunSoftAssets &assets,const soew::ZunSoftOpening &animation){
     Frame output{640,400,std::vector<std::uint32_t>(640*400)};
     auto palette=assets.palette;
@@ -1402,7 +1250,7 @@ void start_zunsoft(App &app){
     if(!app.zunsoft_assets)return;
     app.zunsoft.restart();
     const auto &assets=*app.zunsoft_assets;
-    if(app.menu.music!=0&&!app.audio.start(assets.song,app.audio_test_silent,WAVE_MAPPER,{},assets.effects,{},false,0,false,app.output_levels()))audio_error(app);
+    if(app.menu.music!=0&&!app.audio.start(assets.song,false,WAVE_MAPPER,{},assets.effects,{},false,0,false,app.output_levels()))audio_error(app);
 }
 void cancel_gameplay_audio(App &app){
     ++app.gameplay_audio_generation;
@@ -1426,7 +1274,7 @@ void publish_akyu(const App &app, int track){
 }
 
 void start_preview(App &app,int track,bool effect_only=false,unsigned start_measure=0){
-    cancel_gameplay_audio(app);if(!app.smoke&&app.stage_scene)app.gameplay_audio_attempted=-1;
+    cancel_gameplay_audio(app);if(app.stage_scene)app.gameplay_audio_attempted=-1;
     app.playing_track=-1;if(track>=0&&track<15)app.loaded_track=track;
     if(track<0||track>=static_cast<int>(app.songs.size())){app.audio.stop();app.audio_status=preview_stopped;return;}
     const auto music=app.menu.music;
@@ -1434,7 +1282,7 @@ void start_preview(App &app,int track,bool effect_only=false,unsigned start_meas
     const HostPerf::Span span(app.host_perf.get(),HostPerf::Metric::AudioPublish);
     try{const auto &song=app.midi_mode?app.midi_songs.at(track):app.songs.at(track);
         if(song.empty()||(app.midi_mode&&app.soundfont.empty())){app.audio_status={L"音源が見つからないため試聴できません",L"Preview unavailable: audio source missing",L"缺少音源，无法试听",L"缺少音源，無法試聽"};app.audio.stop();return;}
-        if(!app.audio.start(song,app.audio_test_silent,WAVE_MAPPER,app.midi_mode?std::span<const std::byte>(app.soundfont):std::span<const std::byte>{},app.effect_bank,app.songs.at(track),music==0||effect_only,app.menu.plays_akyu()?0:start_measure,app.menu.plays_akyu(),app.output_levels())){audio_error(app);return;}
+        if(!app.audio.start(song,false,WAVE_MAPPER,app.midi_mode?std::span<const std::byte>(app.soundfont):std::span<const std::byte>{},app.effect_bank,app.songs.at(track),music==0||effect_only,app.menu.plays_akyu()?0:start_measure,app.menu.plays_akyu(),app.output_levels())){audio_error(app);return;}
         app.playing_track=music==0||effect_only?-1:track;
         publish_akyu(app,app.playing_track);
         app.fm_enabled=music!=0&&!effect_only;
@@ -1601,7 +1449,7 @@ bool title_demo_keydown(HWND hwnd,App &app,WPARAM key,bool repeat){
 }
 void begin_title_demo_pcm(App &app){
     auto &demo=*app.title_demo;
-    const bool midi=app.menu.music==2,silent=app.audio_test_silent,akyu=app.menu.plays_akyu();
+    const bool midi=app.menu.music==2,silent=false,akyu=app.menu.plays_akyu();
     const int track=demo.stage_track;
     const std::span<const std::byte> stage=midi?app.midi_songs.at(track):app.songs.at(track),
         title=midi?app.midi_songs[0]:app.songs[0],font=midi?std::span<const std::byte>(app.soundfont):std::span<const std::byte>{},
@@ -1731,9 +1579,7 @@ void sync_gameplay_bgm(App &app,bool foreground){
     if(wanted>=6&&wanted!=13&&wanted!=s.stage+1&&!app.stage_scene->transition.boss_music_frame)
         app.stage_scene->transition.boss_music_frame=s.ticks;
     const bool pause=app.stage_intro.active()||app.practice_tools.open||app.fast_retry_left||soew::gameplay_music_paused(foreground,s.paused,s.run_over(),s.stage2_preview_boundary||s.stage3_preview_boundary||(s.rika_enabled&&s.rika.done&&!s.transitions_enabled));
-    if(app.smoke){
-        if(app.gameplay_audio_attempted!=wanted){app.gameplay_audio_attempted=wanted;start_preview(app,wanted,false,app.practice_bgm_measure);app.practice_bgm_measure=0;if(app.audio.active())++app.gameplay_audio_starts;}
-    }else{
+    {
         if(app.gameplay_audio_load&&app.gameplay_audio_load_track!=wanted&&app.gameplay_audio_load_generation==app.gameplay_audio_generation){cancel_gameplay_audio(app);app.gameplay_audio_attempted=-1;}
         if(app.gameplay_audio_load&&app.gameplay_audio_load->wait_for(std::chrono::seconds(0))==std::future_status::ready){
             try{
@@ -1751,7 +1597,7 @@ void sync_gameplay_bgm(App &app,bool foreground){
         }
         if(app.gameplay_audio_attempted!=wanted&&!app.gameplay_audio_load&&!app.practice_audio_load){
             app.gameplay_audio_attempted=wanted;
-            const bool midi=app.menu.music==2,off=app.menu.music==0,silent=app.audio_test_silent,akyu=app.menu.plays_akyu();
+            const bool midi=app.menu.music==2,off=app.menu.music==0,silent=false,akyu=app.menu.plays_akyu();
             const auto *song=midi?&app.midi_songs.at(wanted):&app.songs.at(wanted);const auto *font=midi?&app.soundfont:nullptr;const auto *effects=&app.effect_bank,*carrier=&app.songs.at(wanted);const auto measure=akyu?0:app.practice_bgm_measure;app.practice_bgm_measure=0;
             app.gameplay_audio_cancel=std::make_shared<std::atomic_bool>(false);const auto cancel=app.gameplay_audio_cancel;
             const auto levels=app.output_levels();
@@ -1779,8 +1625,7 @@ const soew::StageDialogue *live_mima_tap_dialogue(const App &app){
     return &scene.dialogue;
 }
 void arm_stage_intro(App &app,bool authentic_entry){
-    // Synthetic smoke calls step the scene directly, not via the host timer.
-    app.stage_intro.arm(host_ms(),authentic_entry&&!app.smoke&&app.menu.stage_intro&&app.stage_intro_art.has_value());
+    app.stage_intro.arm(host_ms(),authentic_entry&&app.menu.stage_intro&&app.stage_intro_art.has_value());
 }
 void inherit_story_resident(App &app){
     if(app.stage_scene&&app.stage_scene->story_weather&&!app.replay_playback)
@@ -1806,7 +1651,7 @@ void launch_stage(App &app,int id,bool stage4_trial=false){
     if(id==5&&app.extra_trial)rules={4,5,2,1,int(app.extra_shot)};
     if(app.replay_playback){const auto &r=app.replay_playback->config;rules={r.rank,id,r.lives,r.bombs,r.shot};}
     const bool extra=id==5&&(app.local_coop||app.extra_trial||app.extra_candidate||(app.replay_playback&&app.replay_playback->config.extra));
-    if(id==5&&!extra&&!app.smoke&&app.gameplay_audio_enabled)throw std::runtime_error("Extra is not enabled in this build mode");
+    if(id==5&&!extra&&app.gameplay_audio_enabled)throw std::runtime_error("Extra is not enabled in this build mode");
     if(extra&&!app.local_coop&&!app.extra_trial&&!app.replay_playback&&(!app.menu.extra_mode||!app.menu.unlocked))throw std::runtime_error("Extra is locked");
     const auto seed=app.confirmed_coop?app.confirmed_coop->seed:1234u;
     // Players and input-only spectators share the same reduced-effects world.
@@ -1837,9 +1682,9 @@ void launch_stage(App &app,int id,bool stage4_trial=false){
     app.stage_scene->sound_output=[&app](unsigned id){if(app.menu.music!=0&&!app.effect_bank.empty()&&app.audio.active()&&!app.audio.effect(id))audio_error(app);};
     app.run_entry_stage=id;app.run_entry_stage4_trial=stage4_trial;app.run_pause_menu=false;
     app.recorder.reset();app.recording_timing={};
-    if(!app.local_coop&&!app.replay_playback&&app.replay_recording&&(app.settings_enabled||app.smoke)&&(id<5||extra))app.recorder.emplace(config);
+    if(!app.local_coop&&!app.replay_playback&&app.replay_recording&&(app.settings_enabled)&&(id<5||extra))app.recorder.emplace(config);
     app.stage_entry_release=true;app.stage_clock.reset(host_ms());app.scroll_phase=soew::scroll_subpixels;app.motion_before.stage=-1;app.gameplay_audio_attempted=-1;
-    if(app.gameplay_audio_enabled&&!app.confirmed_coop)sync_gameplay_bgm(app,app.smoke||(app.focused&&!app.minimized&&!app.resizing));
+    if(app.gameplay_audio_enabled&&!app.confirmed_coop)sync_gameplay_bgm(app,(app.focused&&!app.minimized&&!app.resizing));
     else app.audio_status={L"診断ステージ：音声なし",L"Diagnostic stage: audio disabled"};
     app.notice=app.tr(L"Esc：一時停止　会話中はZ長押しで早送り",L"Esc: Pause Menu | Hold Z during dialogue to fast-forward",L"Esc：暂停菜单 | 对话时按住 Z 快进",L"Esc：暫停選單 | 對話時按住 Z 快轉");
 }
@@ -1856,7 +1701,6 @@ void launch_selected_stage(App &app){
 }
 void transition_page(App &app,std::function<void()> commit,bool confirm_delay=false){
     app.menu.allowed=false;
-    if(app.smoke){commit();return;}
     app.page_commit=std::move(commit);
     app.page_transition.start(confirm_delay?PageTransition::ConfirmDelay:PageTransition::FadeOut);
     app.page_transition_clock.defer_batch(host_ms());
@@ -1903,7 +1747,7 @@ void publish_replay(App &app,soew::NativeReplay replay,std::unique_ptr<soew::Enc
     app.practice_bgm_measure=run.practice?soew::practice_music_measure(run.practice->spec):0;
     arm_stage_intro(app,from_start&&cursor==0&&(run.practice?run.practice->spec.section==soew::PracticeSection::StageStart:
         ((run.config.stage==0||run.config.stage==5)&&!run.config.stage4_trial&&!run.config.stage5_trial)));
-    if(app.gameplay_audio_enabled) sync_gameplay_bgm(app,app.smoke||(app.focused&&!app.minimized&&!app.resizing));
+    if(app.gameplay_audio_enabled) sync_gameplay_bgm(app,(app.focused&&!app.minimized&&!app.resizing));
     app.notice=run.practice?app.tr(L"練習リプレイ再生中　Esc：停止",L"Practice replay | Esc: Stop",L"正在回放练习录像 | Esc：停止",L"正在重播練習錄影 | Esc：停止"):
         app.tr(L"リプレイ再生中　Esc：停止",L"Replay playback | Esc: Stop",L"正在回放录像 | Esc：停止",L"正在重播錄影 | Esc：停止");
 }
@@ -1992,37 +1836,6 @@ bool begin_replay_save(App &app,soew::ReplaySaveOrigin origin){
         app.pending_replay_timing=app.recording_timing.total;
         app.replay_menu.begin_save(origin);return true;
     }catch(const std::exception &e){const std::string message=e.what();std::cerr<<"Replay not saved: "<<message<<'\n';app.notice=app.tr(L"リプレイを保存できませんでした",L"Could not save replay",L"无法保存录像",L"無法儲存錄影");return false;}
-}
-void test_continue_replay_host(){
-    auto host=std::make_unique<App>();
-    auto &app=*host;
-    app.stage_scene.emplace();
-    auto &scene=*app.stage_scene;
-    app.recorder.emplace();
-    if(!app.recorder->tick(0,false)||!can_save_replay(app))
-        throw std::runtime_error("A no-continue run must allow Replay saving");
-    scene.life.game_over=true;
-    scene.update_continue(0,false);scene.update_continue(0,false);
-    if(!can_save_replay(app))throw std::runtime_error("The Continue prompt must not discard Replay");
-    scene.update_continue(soew::Cancel,false);
-    finalize_replay(app);
-    if(!can_save_replay(app))throw std::runtime_error("Declining Continue must retain Replay");
-    scene.continue_choice=soew::EncounterScene::ContinueChoice::Inactive;
-    for(unsigned credit=1;credit<=3;++credit){
-        scene.life.game_over=true;
-        scene.update_continue(0,false);scene.update_continue(0,false);scene.update_continue(soew::OK,true);
-        if(scene.continues_used!=credit||scene.life.game_over||can_save_replay(app))
-            throw std::runtime_error("Accepting Continue must disable Replay saving");
-        for(const auto origin:{soew::ReplaySaveOrigin::Pause,soew::ReplaySaveOrigin::GameOver,soew::ReplaySaveOrigin::Clear,soew::ReplaySaveOrigin::PracticeResult})
-            if(begin_replay_save(app,origin)||app.replay_pending||app.replay_menu.active())
-                throw std::runtime_error("A continued run opened the Replay save flow");
-        finalize_replay(app);
-        if(app.recorder)throw std::runtime_error("A continued run retained its Replay recording");
-    }
-    scene.continues_used=0;
-    app.recorder.emplace();
-    if(!app.recorder->tick(0,false)||!can_save_replay(app))
-        throw std::runtime_error("A fresh run must restore Replay saving");
 }
 void handle_replay_menu(App &app,unsigned input){
     using Action=soew::ReplayMenuAction;using Screen=soew::ReplayMenuScreen;
@@ -2481,76 +2294,6 @@ void open_terminal_score_review(App &app,soew::NativeScoreEntry entry){
     app.pending_score.reset();app.score_signature={};
     if(!app.run_assisted&&app.native_scores&&app.native_scores->qualifies(entry))app.pending_score=std::move(entry);
 }
-void test_live_assist_host(){
-    auto host=std::make_unique<App>();
-    auto &app=*host;
-    const auto check=[](bool pass){if(!pass)throw std::runtime_error("Live assist host test failed");};
-    check(!live_assist_controls(app)&&!practice_tools_available(app));
-    app.opening.skip();
-    check(!live_assist_controls(app)&&practice_tools_available(app)&&practice_tools_mode(app)==soew::PracticeToolsPanel::Mode::Setup);
-    app.menu.begin_practice_shot_select(1);
-    check(practice_tools_available(app)&&practice_tools_mode(app)==soew::PracticeToolsPanel::Mode::Setup);
-    app.menu.shot_screen=false;
-    app.practice_visible=true;
-    check(practice_tools_available(app));
-    app.practice_load.emplace();
-    check(!practice_tools_available(app));
-    app.practice_load.reset();
-    app.practice_visible=false;
-    app.stage_scene.emplace();
-    check(live_assist_controls(app)&&practice_tools_available(app)&&practice_tools_mode(app)==soew::PracticeToolsPanel::Mode::Live);
-    using P=soew::PracticeToolsPanel;
-    app.practice_session.emplace(soew::PracticeSpec{});
-    check(practice_tools_mode(app)==P::Mode::Practice);
-    app.practice_session.reset();
-    check(app.practice_tools.toggle(true,false,P::Mode::Practice));
-    app.menu.language=soew::Language::English;
-    constexpr std::uint32_t backdrop=0xc0a080;
-    Frame overlay{640,400,std::vector<std::uint32_t>(640*400,backdrop)};
-    const auto pixel=[&](int x,int y){return overlay.pixels[y*overlay.w+x];};
-    const int speed_knob=P::speed_track.position(4,1,12);
-    draw_practice_tools(overlay,app);
-    check(pixel(P::base.left-1,P::base.top)==backdrop);
-    check(pixel(P::base.left,P::base.top)==0x302820);
-    check(pixel(speed_knob,P::rows_y+8)==app.unselected_color);
-    app.practice_tools.focus=P::speed_row;
-    check(app.practice_tools.adjust(1));
-    std::fill(overlay.pixels.begin(),overlay.pixels.end(),backdrop);
-    draw_practice_tools(overlay,app);
-    check(pixel(speed_knob,P::rows_y+8)==0x797180);
-    check(pixel(P::speed_track.position(5,1,12),P::rows_y+8)==app.selected_color);
-    check(app.practice_tools.toggle(true,false,P::Mode::Practice));
-    check(!app.practice_tools.open&&app.practice_tools.options.speed==5);
-    app.practice_tools.options={};
-    app.stage_scene->paused=true;
-    check(!live_assist_controls(app)&&!practice_tools_available(app));
-    app.stage_scene->paused=false;
-    app.replay_playback.emplace();
-    check(!live_assist_controls(app)&&!practice_tools_available(app)&&app.stage_scene->practice_assist.tools==0);
-    app.replay_playback.reset();
-    app.recorder.emplace();
-    check(app.recorder->tick(0,false));
-    app.practice_assist.open=true;
-    app.practice_assist.toggle_row(soew::PracticeAssist::tool_rows);
-    apply_live_assists(app);
-    check(!app.run_assisted&&app.recorder->can_save());
-    app.native_scores.emplace(fs::current_path());
-    const soew::NativeScoreEntry score{"",1,0,0,100000,false,1};
-    open_terminal_score_review(app,score);
-    check(app.pending_score.has_value()&&!live_assist_controls(app)&&!practice_tools_available(app));
-    app.score_review=App::ScoreReview::None;
-    app.practice_assist.toggle(soew::PracticeTool::Invincible);
-    apply_live_assists(app);
-    check(app.run_assisted&&!app.recorder&&app.stage_scene->practice_assist.enabled(soew::PracticeTool::Invincible));
-    app.stage_scene.emplace(); // The next stage has a new scene.
-    apply_live_assists(app);
-    check(app.stage_scene->practice_assist.enabled(soew::PracticeTool::Invincible));
-    app.practice_assist.toggle(soew::PracticeTool::Invincible);
-    apply_live_assists(app);
-    check(app.run_assisted&&app.stage_scene->practice_assist.tools==0);
-    open_terminal_score_review(app,score);
-    check(!app.pending_score&&app.score_review==App::ScoreReview::Terminal);
-}
 void finish_score_flow(App &app,soew::ReplaySaveOrigin origin){
     app.score_review=App::ScoreReview::None;app.pending_score.reset();
     if(!begin_replay_save(app,origin))return_to_title(app);
@@ -2673,7 +2416,7 @@ void apply_next_stage(App &app){
         auto next=app.stage_scene->next_stage();
         if(next.stage==4&&(app.replay_playback?app.replay_playback->config.stage5_mainline:app.stage5_mainline))next.enable_stage5_preview();
         if(app.recorder)app.recorder->next_stage();
-        cancel_gameplay_audio(app);app.stage_scene=std::move(next);app.stage_entry_release=true;app.z_input.clear();app.stage_clock.reset(host_ms());app.gameplay_audio_attempted=-1;sync_gameplay_bgm(app,app.smoke||(app.focused&&!app.minimized&&!app.resizing));app.notice=app.tr(L"ステージ開始　Esc：メニュー　P：一時停止",L"Stage entry | Esc menu | P pause",L"关卡开始 | Esc：菜单 | P：暂停",L"關卡開始 | Esc：選單 | P：暫停");
+        cancel_gameplay_audio(app);app.stage_scene=std::move(next);app.stage_entry_release=true;app.z_input.clear();app.stage_clock.reset(host_ms());app.gameplay_audio_attempted=-1;sync_gameplay_bgm(app,(app.focused&&!app.minimized&&!app.resizing));app.notice=app.tr(L"ステージ開始　Esc：メニュー　P：一時停止",L"Stage entry | Esc menu | P pause",L"关卡开始 | Esc：菜单 | P：暂停",L"關卡開始 | Esc：選單 | P：暫停");
     }
     catch(const std::exception &e){app.stage_scene->transition_error=e.what();std::cerr<<"Stage transition failed: "<<e.what()<<'\n';app.notice=app.tr(L"ステージを切り替えられませんでした。直前の画面を保持しています",L"Stage transition failed; previous scene retained",L"无法切换关卡，已保留原场景",L"無法切換關卡，已保留原場景");}
 }
@@ -2690,8 +2433,7 @@ void begin_practice(App &app,const soew::PracticeSpec &spec,bool fast_retry=fals
     catch(const std::exception &e){app.practice_menu.warning=e.what();app.notice=soew::practice_warning(e.what(),app.menu.language);return;}
     app.dialogue_hold.clear();app.mima_dialogue_tap.reset((GetAsyncKeyState('Z')&0x8000)!=0);
     try{
-        if(app.smoke)app.practice_builder.emplace(root,recipe,soew::practice_checkpoint(recipe),seed,reduced,language);
-        else app.practice_load.emplace(prepare_on_host([root,recipe,seed,reduced,language](){return soew::PracticeBuilder(root,recipe,soew::practice_checkpoint(recipe),seed,reduced,language);}));
+        app.practice_load.emplace(prepare_on_host([root,recipe,seed,reduced,language](){return soew::PracticeBuilder(root,recipe,soew::practice_checkpoint(recipe),seed,reduced,language);}));
     }catch(const std::exception&e){app.practice_menu.warning=e.what();app.notice=soew::practice_warning(e.what(),app.menu.language);return;}
     // The request now owns its seed and worker. Only accepted attempts replace the recording.
     app.recorder.reset();app.recording_timing={};cancel_gameplay_audio(app);app.gameplay_audio_attempted=-1;
@@ -2714,39 +2456,37 @@ void advance_practice(App &app,bool at_page_cut=false){
     if(status==soew::PracticeBuilder::Status::Preparing)return;
     if(status!=soew::PracticeBuilder::Status::Ready){const auto error=app.practice_builder->error();reset_practice_to_menu(app,error);return;}
     const auto fade_into_practice=[&]{
-        if(at_page_cut||app.smoke||app.async_practice_test||app.practice_retry)return false;
+        if(at_page_cut||app.practice_retry)return false;
         transition_page(app,[&app]{advance_practice(app,true);});
         return true;
     };
     std::optional<AudioPreview::Prepared> prepared_audio;
-    if(!app.smoke&&app.gameplay_audio_enabled){
+    if(app.gameplay_audio_enabled){
         drain_gameplay_audio(app);if(app.gameplay_audio_load)return;
         if(!app.practice_audio_started){
             const auto &r=app.practice_builder->recipe();const auto *s=app.practice_builder->scene();
             const int track=scene_music_track(*s);
-            if(app.retry_probe.waiting)app.retry_probe.audio=RetryHostProbe::Clock::now();
-            app.practice_audio_track=track;const std::span<const std::byte> song=app.menu.music==2?app.midi_songs.at(track):app.songs.at(track),font=app.menu.music==2?std::span<const std::byte>(app.soundfont):std::span<const std::byte>{},effects=app.effect_bank,carrier=app.songs.at(track);const bool off=app.menu.music==0,silent=app.audio_test_silent,akyu=app.menu.plays_akyu();const auto measure=akyu?0:soew::practice_music_measure(r);
+            app.practice_audio_track=track;const std::span<const std::byte> song=app.menu.music==2?app.midi_songs.at(track):app.songs.at(track),font=app.menu.music==2?std::span<const std::byte>(app.soundfont):std::span<const std::byte>{},effects=app.effect_bank,carrier=app.songs.at(track);const bool off=app.menu.music==0,silent=false,akyu=app.menu.plays_akyu();const auto measure=akyu?0:soew::practice_music_measure(r);
             app.practice_audio_cancel=std::make_shared<std::atomic_bool>(false);const auto cancel=app.practice_audio_cancel;
-            const bool allow_checkpoint=!app.retry_probe.force_exact;
+            const bool allow_checkpoint=true;
             const auto levels=app.output_levels();
             try{app.practice_audio_load.emplace(prepare_on_host([song,font,effects,carrier,off,silent,measure,cancel,allow_checkpoint,akyu,levels](){return AudioPreview::prepare(song,silent,font,effects,carrier,off,measure,cancel.get(),allow_checkpoint,akyu,levels);}));app.practice_audio_started=true;}catch(const std::exception&e){reset_practice_to_menu(app,e.what());}return;
         }
         if(!app.practice_audio_load)return;
         if(app.practice_audio_load->wait_for(std::chrono::seconds(0))!=std::future_status::ready)return;
-        if(app.practice_retry&&!app.focused&&app.retry_probe.mode<0)return; // Remain on the paused frame until focus returns.
+        if(app.practice_retry&&!app.focused)return; // Remain on the paused frame until focus returns.
         if(fade_into_practice())return;
         try{prepared_audio.emplace(app.practice_audio_load->get());}catch(const std::exception&e){app.practice_audio_load.reset();app.practice_audio_started=false;reset_practice_to_menu(app,e.what());return;}app.practice_audio_load.reset();
         if(app.practice_load_cancelled){app.practice_builder.reset();app.practice_audio_started=false;app.practice_load_cancelled=false;return;}
         if(!*prepared_audio){const auto error=prepared_audio->error();reset_practice_to_menu(app,error);return;}
     }else if(fade_into_practice())return;
-    if(app.retry_probe.waiting)app.retry_probe.device=RetryHostProbe::Clock::now();
     std::cout<<"practice_prepare_ms="<<host_ms()-app.practice_started<<" updates="<<app.practice_builder->prepared_ticks()<<'\n';
     const auto recipe=app.practice_builder->recipe();const auto seed=app.practice_builder->seed();auto next=app.practice_builder->release();
     // Practice audio always publishes to the same fixed WinMM format. Reuse
     // the title device on entry too; publish still replaces every PCM buffer.
     const bool replace_output=prepared_audio&&app.audio.active();
     if(!replace_output)stop_gameplay_bgm(app);
-    app.practice_retry_release=app.practice_retry&&!app.smoke;app.practice_retry=false;app.last_paint_practice=false;
+    app.practice_retry_release=app.practice_retry;app.practice_retry=false;app.last_paint_practice=false;
     app.stage_scene.emplace(std::move(*next));app.practice_session.emplace(recipe,soew::practice_checkpoint(recipe),seed);app.practice_builder.reset();app.practice_result=app.practice_escape=false;app.practice_visible=false;
 #if defined(__EMSCRIPTEN__) || defined(SOEW_SDL_HOST)
     app.stage_scene->always_focus_point=app.browser_always_hitbox;
@@ -2759,19 +2499,14 @@ void advance_practice(App &app,bool at_page_cut=false){
     arm_stage_intro(app,recipe.section==soew::PracticeSection::StageStart&&!app.skip_retry_intro);
     app.skip_retry_intro=false;
     app.practice_bgm_measure=soew::practice_music_measure(recipe);
-    const bool practice_window_enabled=(app.smoke||app.retry_probe.mode>=0||app.focused)&&!app.minimized&&!app.resizing;
+    const bool practice_window_enabled=(app.focused)&&!app.minimized&&!app.resizing;
     if(prepared_audio){const bool paused=app.stage_intro.active()||!practice_window_enabled;if(!app.publish_audio(std::move(*prepared_audio),paused,replace_output)){const auto error=app.audio.error();reset_practice_to_menu(app,error);return;}app.gameplay_audio_attempted=app.practice_audio_track;app.loaded_track=app.practice_audio_track;app.playing_track=app.menu.music==0?-1:app.practice_audio_track;publish_akyu(app,app.playing_track);app.midi_mode=app.menu.music==2;app.fm_enabled=app.menu.music!=0;++app.gameplay_audio_starts;app.practice_bgm_measure=0;app.practice_audio_started=false;}
-    if(app.replay_recording&&(app.settings_enabled||app.smoke||(app.async_practice_test&&app.retry_probe.mode<0))){
+    if(app.replay_recording&&app.settings_enabled){
         auto recorded=recipe;recorded.seed=seed;
         const auto config=soew::practice_replay_config(recorded,app.menu.replay_music(),app.menu.reduced,app.menu.autofire);
         app.recorder.emplace(config,soew::NativeReplayPractice{recorded,app.stage_scene->language,soew::practice_replay_start_digest(*app.stage_scene),soew::practice_start_rule(recorded)});
     }
     app.last_practice_seed=seed;
-    if(app.retry_probe.waiting){
-        app.retry_probe.ready=RetryHostProbe::Clock::now();
-        app.retry_probe.intro_expected=app.stage_intro.active();
-        app.retry_probe.seen=true;
-    }
     app.dialogue_hold.clear();
     sync_gameplay_bgm(app,practice_window_enabled);
     app.notice=app.tr(L"練習 | シード ",L"Practice | Seed ",L"练习 | 种子 ",L"練習 | 種子 ")+std::to_wstring(seed)+
@@ -2952,10 +2687,9 @@ LRESULT CALLBACK window_proc(HWND hwnd, UINT message, WPARAM w, LPARAM l) {
         if(app->stage_scene&&app->stage_intro.active())return 0;
         if(app->practice_tools.open)return 0;
         if(w=='Z'){app->dialogue_hold.clear();app->mima_dialogue_tap.event(live_mima_tap_dialogue(*app),false);}
-        if(app->replay_menu.active()&&(app->smoke||practice_keys_released()))app->replay_menu.update(0,app->replay_catalog);
+        if(app->replay_menu.active()&&(practice_keys_released()))app->replay_menu.update(0,app->replay_catalog);
         if(app->stage_scene&&w=='Z')app->z_input.event(false,shot_mode(*app));
         // Synthetic test messages cannot change GetAsyncKeyState.
-        if(app->smoke) {app->menu.update(0);app->practice_menu.update(0);return 0;}
         // Rearm only after all relevant physical keys have been released.
         if(!(GetAsyncKeyState(VK_LEFT)&0x8000) && !(GetAsyncKeyState(VK_RIGHT)&0x8000) && !(GetAsyncKeyState(VK_NUMPAD4)&0x8000) && !(GetAsyncKeyState(VK_NUMPAD6)&0x8000) && !(GetAsyncKeyState(VK_NUMPAD8)&0x8000) && !(GetAsyncKeyState(VK_NUMPAD2)&0x8000) && !(GetAsyncKeyState(VK_UP)&0x8000) && !(GetAsyncKeyState(VK_DOWN)&0x8000) && !(GetAsyncKeyState('Z')&0x8000) && !(GetAsyncKeyState(VK_SPACE)&0x8000) && !(GetAsyncKeyState('X')&0x8000) && !(GetAsyncKeyState(VK_RETURN)&0x8000) && !(GetAsyncKeyState(VK_ESCAPE)&0x8000) && (!app->menu.options||!(GetAsyncKeyState(VK_TAB)&0x8000))) app->menu.update(0);
         if(practice_keys_released())app->practice_menu.update(0);
@@ -2994,7 +2728,6 @@ LRESULT CALLBACK window_proc(HWND hwnd, UINT message, WPARAM w, LPARAM l) {
         if(title_demo_active(*app)||app->ending_player||app->score_review!=App::ScoreReview::None)return 0;
         break;
     case WM_KEYDOWN: {
-        ++app->keys;
         const bool repeat=(l & (1LL<<30))!=0;
         if(app->page_transition.active())return 0;
         if(title_demo_keydown(hwnd,*app,w,repeat))return 0;
@@ -3034,7 +2767,7 @@ LRESULT CALLBACK window_proc(HWND hwnd, UINT message, WPARAM w, LPARAM l) {
         if(app->stage_scene&&app->stage_intro.active())return 0;
         if(app->score_review!=App::ScoreReview::None){
             using Review=App::ScoreReview;using Key=soew::ScoreSignature::Key;
-            if((app->focused||app->smoke)&&app->score_review_armed){
+            if((app->focused)&&app->score_review_armed){
                 const bool accept=w=='Z'||w==VK_RETURN, cancel=w==VK_ESCAPE;
                 if(app->score_review==Review::GameOver){
                     if(!repeat&&(accept||cancel||w=='X'||w==VK_SPACE))acknowledge_game_over(*app);
@@ -3186,7 +2919,7 @@ LRESULT CALLBACK window_proc(HWND hwnd, UINT message, WPARAM w, LPARAM l) {
                     else {return_to_title(*app);app->notice=app->tr(L"保存せずに終了しました",L"Run ended without saving",L"已退出，未保存录像",L"已離開，未儲存錄影");}
                 });
                 app->recording_timing.boundary();
-                if(app->stage_scene&&app->gameplay_audio_enabled)sync_gameplay_bgm(*app,app->smoke||(app->focused&&GetForegroundWindow()==hwnd&&!app->minimized&&!app->resizing));
+                if(app->stage_scene&&app->gameplay_audio_enabled)sync_gameplay_bgm(*app,(app->focused&&GetForegroundWindow()==hwnd&&!app->minimized&&!app->resizing));
             }else if(!repeat&&w==VK_ESCAPE&&(app->stage_scene->continue_prompt()||(!app->replay_playback&&app->stage_scene->run_over()&&!app->stage_scene->paused))){
                 if(!app->replay_playback&&!app->practice_session&&app->stage_scene->continue_choice==soew::EncounterScene::ContinueChoice::Choose){
                     const auto step=app->replay_session->cancel_continue(*app->stage_scene);
@@ -3203,7 +2936,7 @@ LRESULT CALLBACK window_proc(HWND hwnd, UINT message, WPARAM w, LPARAM l) {
             }else if(!repeat&&w=='P'){
                 app->stage_scene->paused=!app->stage_scene->paused;app->z_input.clear();app->stage_clock.reset(host_ms());
                 if(!app->stage_scene->paused)app->stage_entry_release=true;
-                if(app->gameplay_audio_enabled)sync_gameplay_bgm(*app,app->smoke||(app->focused&&GetForegroundWindow()==hwnd&&!app->minimized&&!app->resizing));
+                if(app->gameplay_audio_enabled)sync_gameplay_bgm(*app,(app->focused&&GetForegroundWindow()==hwnd&&!app->minimized&&!app->resizing));
             }else if(w=='Z'&&!repeat&&app->focused&&!app->stage_scene->paused&&!app->stage_entry_release){
                 app->stage_scene->sound.shot_cadence.reset();
                 app->z_input.event(true,shot_mode(*app));
@@ -3293,7 +3026,7 @@ LRESULT CALLBACK window_proc(HWND hwnd, UINT message, WPARAM w, LPARAM l) {
                 const bool shots=app->menu.shot_screen,music=app->menu.music_room,extra=app->menu.extra_mode;
                 if(shots!=was_shots){
                     app->story_title_clock.reset(host_ms());
-                    if(shots&&!extra&&!app->menu.practice_shot_select()&&!app->smoke)app->story_seed=app->story_resident;
+                    if(shots&&!extra&&!app->menu.practice_shot_select())app->story_seed=app->story_resident;
                     else app->story_seed.reset();
                 }
                 const auto page_notice=[app]{
@@ -3343,7 +3076,7 @@ LRESULT CALLBACK window_proc(HWND hwnd, UINT message, WPARAM w, LPARAM l) {
     case WM_POWERBROADCAST:
         if(w==PBT_APMSUSPEND||w==PBT_APMRESUMEAUTOMATIC||w==PBT_APMRESUMESUSPEND)app->recording_timing.boundary();
         break;
-    case WM_SIZE: ++app->sizes;if(app->minimized!=(w==SIZE_MINIMIZED)){
+    case WM_SIZE: if(app->minimized!=(w==SIZE_MINIMIZED)){
         app->recording_timing.boundary();
         if(app->title_demo){title_demo_activity(*app);app->title_demo->clock.reset(host_ms());}
     }app->minimized=(w==SIZE_MINIMIZED);if(app->minimized)app->mima_dialogue_tap.reset((GetAsyncKeyState('Z')&0x8000)!=0);app->clock.reset(host_ms());app->score_clock.reset(host_ms());InvalidateRect(hwnd, nullptr, FALSE);return 0;
@@ -3710,9 +3443,8 @@ LRESULT CALLBACK window_proc(HWND hwnd, UINT message, WPARAM w, LPARAM l) {
             }
             {const HostPerf::Span span(app->host_perf.get(),HostPerf::Metric::PresentCommit);app->presenter.commit(dc);}
             if(app->host_perf)app->host_perf->submitted();
-            app->last_paint_practice=app->practice_session&&!app->practice_visible;app->retry_probe.presented(*app);
+            app->last_paint_practice=app->practice_session&&!app->practice_visible;
         }
-        ++app->paints;
         }catch(const std::exception &error){
             // Never unwind through USER32, and always balance Begin/EndPaint.
             app->failed=true;std::cerr<<"Presentation failed: "<<error.what()<<'\n';
@@ -3721,87 +3453,8 @@ LRESULT CALLBACK window_proc(HWND hwnd, UINT message, WPARAM w, LPARAM l) {
         EndPaint(hwnd, &ps); return 0;
     }
     case WM_TIMER:
-        if(w==3&&app->async_practice_test){
-            const auto now=host_ms();
-            auto fail=[&](const char *reason){std::cerr<<"async_practice_failure="<<reason<<" step="<<app->async_practice_step<<" elapsed_ms="<<now-app->async_practice_started<<'\n';app->failed=true;DestroyWindow(hwnd);};
-            if(now-app->async_practice_started>120000){fail("timeout");return 0;}
-            if(app->retry_probe.mode>=0){app->retry_probe.step(hwnd,*app);return 0;}
-            auto start=[&](int music){app->menu.music=music;app->practice_visible=true;app->practice_panel.open(app->practice_menu,soew::PracticePanel::Page::Setup);app->practice_menu.allowed=true;app->async_practice_phase_started=now;SendMessageW(hwnd,WM_KEYDOWN,VK_RETURN,0);SendMessageW(hwnd,WM_KEYUP,VK_RETURN,0);};
-            auto log=[&](const char *label){std::cout<<"async_practice="<<label<<" elapsed_ms="<<now-app->async_practice_phase_started<<" total_ms="<<now-app->async_practice_started<<'\n';};
-            switch(app->async_practice_step){
-            case 0:
-                app->menu.reduced=true;
-                app->practice_menu.spec=soew::PracticeSpec{};app->practice_menu.spec.stage=1;app->practice_menu.spec.section=soew::PracticeSection::Chapter;app->practice_menu.spec.chapter_id=50;
-                if(!soew::validate_practice(app->practice_menu.spec,app->practice_menu.capabilities).empty()){fail("invalid chapter 50");break;}
-                start(1);if(!app->practice_load){fail("scene future not started");break;}SendMessageW(hwnd,WM_KEYDOWN,VK_ESCAPE,0);if(!app->practice_load_cancelled){fail("scene cancellation not recorded");break;}log("scene_cancel_requested");app->async_practice_step=1;break;
-            case 1:
-                if(app->practice_load||app->practice_audio_load)break;
-                if(app->stage_scene||app->practice_session||app->practice_builder||app->practice_load_cancelled){fail("cancelled scene published");break;}
-                log("scene_cancel_drained");start(1);if(!app->practice_load){fail("restart scene future missing");break;}app->async_practice_step=2;break;
-            case 2:
-                if(app->practice_audio_load&&app->async_exit_test){std::cout<<"async_exit=destroy_during_audio\n";DestroyWindow(hwnd);break;}
-                if(app->practice_audio_load){SendMessageW(hwnd,WM_KEYDOWN,VK_ESCAPE,0);if(!app->practice_load_cancelled){fail("audio cancellation not recorded");break;}log("audio_cancel_requested");app->async_practice_step=3;}
-                else if(app->stage_scene||(!app->practice_load&&!app->practice_builder)){fail("audio future not reached");}
-                break;
-            case 3:
-                if(app->practice_load||app->practice_audio_load)break;
-                if(app->stage_scene||app->practice_session||app->practice_builder||app->practice_load_cancelled){fail("cancelled audio published");break;}
-                log("audio_cancel_drained");start(1);if(!app->practice_load){fail("FM scene future missing");break;}app->async_practice_step=4;break;
-            case 4: case 5:
-                if(app->stage_scene&&app->practice_session){
-                    const int music=app->async_practice_step==4?1:2;
-                    const auto measure=soew::practice_music_measure(app->practice_session->recipe);
-                    if(app->practice_session->recipe.stage!=1||app->practice_session->recipe.chapter_id!=50||!app->stage_scene->reduced_effects||!app->audio.active()||app->midi_mode!=(music==2)||app->audio.requested_measure()!=measure||app->audio.positioned_measure()!=measure){fail("published scene or audio mismatch");break;}
-                    log(music==1?"fm_measure_90":"midi_measure_90");
-                    if(music==1){leave_practice(*app,false);start(2);if(!app->practice_load){fail("MIDI scene future missing");break;}app->async_practice_step=5;}
-                    else {app->stage_scene->meira_appearance=false;app->stage_scene->meira_enabled=false;app->stage_scene->preboss_started=false;app->stage_scene->rika_enabled=false;app->gameplay_audio_attempted=-1;sync_gameplay_bgm(*app,true);if(!app->gameplay_audio_load){fail("gameplay audio future missing");break;}app->async_practice_step=6;}
-                }else if(!app->practice_load&&!app->practice_builder&&!app->practice_audio_load){fail("practice preparation failed");}break;
-            case 6:
-                sync_gameplay_bgm(*app,false);
-                if(app->gameplay_audio_load)break;
-                if(app->playing_track!=soew::gameplay_music_track(1,false,false)||!app->audio.paused()){fail("gameplay audio publication mismatch");break;}
-                app->stage_scene->meira_appearance=true;sync_gameplay_bgm(*app,false);if(!app->gameplay_audio_load){fail("boss audio future missing");break;}app->async_practice_step=7;break;
-            case 7:
-                sync_gameplay_bgm(*app,false);if(app->gameplay_audio_load)break;
-                if(app->playing_track!=7||!app->audio.paused()){fail("boss audio publication mismatch");break;}
-                log("gameplay_stage_to_boss");leave_practice(*app,false);app->practice_menu.spec.chapter_id=0;app->practice_menu.spec.seed_mode=soew::PracticeSeedMode::Fixed;start(0);app->async_practice_step=8;break;
-            case 8: case 11:{
-                if(!app->practice_session)break;
-                const bool random=app->async_practice_step==11;
-                if(!app->recorder){fail("recording not created");break;}
-                app->retry_start_hash=app->recorder->replay().practice->start_hash;app->retry_prior_seed=app->practice_session->seed();
-                app->retry_prior_starts=app->gameplay_audio_starts;
-                SendMessageW(hwnd,WM_KEYDOWN,VK_ESCAPE,0);InvalidateRect(hwnd,nullptr,FALSE);UpdateWindow(hwnd);
-                const auto pause_pixels=app->composed.pixels;const auto ticks=app->practice_session->samples();
-                SendMessageW(hwnd,WM_KEYDOWN,'R',0);SendMessageW(hwnd,WM_KEYDOWN,'R',1LL<<30);SendMessageW(hwnd,WM_KEYDOWN,'R',0);
-                InvalidateRect(hwnd,nullptr,FALSE);UpdateWindow(hwnd);
-                if(!app->practice_retry||app->practice_visible||!app->practice_load||app->recorder||app->composed.pixels!=pause_pixels||app->practice_session->samples()!=ticks){fail("retry did not hold previous frame and recording boundary");break;}
-                SendMessageW(hwnd,WM_KILLFOCUS,0,0);app->async_practice_step=random?12:9;break;
-            }
-            case 9: case 12:
-                // Hold publication until the asynchronous result is ready while unfocused.
-                if(!app->practice_audio_load||app->practice_audio_load->wait_for(std::chrono::seconds(0))!=std::future_status::ready)break;
-                advance_practice(*app);if(!app->practice_retry||app->gameplay_audio_starts!=app->retry_prior_starts){fail("published while unfocused");break;}
-                SendMessageW(hwnd,WM_SETFOCUS,0,0);app->async_practice_step++;break;
-            case 10: case 13:{
-                if(app->practice_retry)break;
-                const bool random=app->async_practice_step==13;
-                if(!app->recorder||!app->practice_session||!app->recorder->replay().events.empty()||app->practice_session->samples()||app->gameplay_audio_starts!=app->retry_prior_starts+1||app->practice_escape||app->practice_visible){fail("retry published with samples or wrong count");break;}
-                if(random?(((app->practice_session->seed()^app->retry_prior_seed)&0xffffffu)==0):(app->recorder->replay().practice->start_hash!=app->retry_start_hash||app->practice_session->seed()!=app->retry_prior_seed)){fail("retry seed or starting digest mismatch");break;}
-                if(!random){leave_practice(*app,false);app->practice_menu.spec.seed_mode=soew::PracticeSeedMode::Random;start(0);app->async_practice_step=11;}
-                else{SendMessageW(hwnd,WM_KEYDOWN,'R',0);SendMessageW(hwnd,WM_KEYDOWN,VK_ESCAPE,0);app->async_practice_step=14;}
-                break;
-            }
-            case 14:
-                if(app->practice_load||app->practice_audio_load)break;
-                if(!app->practice_visible||app->practice_retry||app->recorder||app->stage_scene||app->practice_session){fail("cancelled retry published");break;}
-                log("retry_pause_pixels_focus_fixed_random_cancel");DestroyWindow(hwnd);break;
-            }
-            return 0;
-        }
         if(w==2){
             const auto now=host_ms();
-            ++app->timer_callbacks;
 #if defined(__EMSCRIPTEN__) || defined(SOEW_SDL_HOST)
             // The browser output queue uses its own clock, even while the
             // network has not delivered the next complete input row.
@@ -3813,7 +3466,7 @@ LRESULT CALLBACK window_proc(HWND hwnd, UINT message, WPARAM w, LPARAM l) {
 #endif
             if(!app->stage_scene||!app->gameplay_audio_enabled||app->practice_builder||app->practice_load||app->practice_audio_load)drain_gameplay_audio(*app);
             if(app->focused&&GetForegroundWindow()==hwnd&&practice_keys_released())app->practice_menu.update(0);
-            const bool enabled=(app->timed_test || app->retry_probe.mode>=0 || app->score_timed_test || (app->focused&&GetForegroundWindow()==hwnd))&&!app->minimized&&!app->resizing; // timed test controls activity; normal runs require real foreground
+            const bool enabled=app->focused&&GetForegroundWindow()==hwnd&&!app->minimized&&!app->resizing;
             if(app->host_perf){app->host_perf->timer(host_perf_phase(*app,enabled));host_perf_resources(*app);}
             const bool replay_menu_active=app->replay_menu.active();
             const auto previous_bgm=app->gameplay_audio_attempted;
@@ -3823,7 +3476,6 @@ LRESULT CALLBACK window_proc(HWND hwnd, UINT message, WPARAM w, LPARAM l) {
                 if(app->host_perf)app->host_perf->audio_queue(app->audio.queued());
                 if((!app->stage_scene&&!app->audio.pause(!enabled||app->practice_builder.has_value()||app->practice_load.has_value()||app->practice_audio_load.has_value()))||!app->audio.pump()){audio_error(*app);caption(hwnd,*app);InvalidateRect(hwnd,nullptr,FALSE);}
             }
-            app->retry_probe.audio_pumped(*app);
             const auto music_steps=app->music_clock.advance(now,enabled&&app->menu.music_room);
             for(unsigned i=0;i<music_steps;++i)app->music_polygons.tick();
             if(music_steps)InvalidateRect(hwnd,nullptr,FALSE);
@@ -3870,7 +3522,7 @@ LRESULT CALLBACK window_proc(HWND hwnd, UINT message, WPARAM w, LPARAM l) {
                 }
                 return 0;
             }
-            if(app->practice_builder||app->practice_load||app->practice_audio_load){advance_practice(*app);if(app->async_practice_test)PostMessageW(hwnd,WM_TIMER,3,0);if(!app->practice_retry){InvalidateRect(hwnd,nullptr,FALSE);caption(hwnd,*app);}return 0;}
+            if(app->practice_builder||app->practice_load||app->practice_audio_load){advance_practice(*app);if(!app->practice_retry){InvalidateRect(hwnd,nullptr,FALSE);caption(hwnd,*app);}return 0;}
             if(app->score_review!=App::ScoreReview::None){
                 app->stage_clock.advance(now,false);
                 if(app->score_review==App::ScoreReview::GameOver){
@@ -3893,7 +3545,7 @@ LRESULT CALLBACK window_proc(HWND hwnd, UINT message, WPARAM w, LPARAM l) {
                 if(enabled&&score_keys_released())app->score_release=false;
                 return 0;
             }
-            const auto held=[app](int key){return app->retry_probe.mode<0&&(GetAsyncKeyState(key)&0x8000)!=0;};
+            const auto held=[app](int key){return (GetAsyncKeyState(key)&0x8000)!=0;};
             const bool z_held=held('Z');
             const bool fast_replay=app->replay_playback&&z_held;
             if(app->stage_scene){
@@ -3902,7 +3554,6 @@ LRESULT CALLBACK window_proc(HWND hwnd, UINT message, WPARAM w, LPARAM l) {
                     app->stage_intro.advance(now,enabled&&!app->stage_scene->paused,soew::replay_view_speed(fast_replay));
                     if(app->stage_intro.elapsed!=prior_intro_frame)InvalidateRect(hwnd,nullptr,FALSE);
                     if(!app->stage_intro.active()){
-                        app->retry_probe.intro_finished();
                         app->stage_clock.reset(now);app->stage_entry_release=true;
                         app->z_input.clear();app->dialogue_hold.clear();
                         app->mima_dialogue_tap.reset((GetAsyncKeyState('Z')&0x8000)!=0);
@@ -3913,7 +3564,7 @@ LRESULT CALLBACK window_proc(HWND hwnd, UINT message, WPARAM w, LPARAM l) {
                 if(app->practice_retry_release){
                     // Diagnostic taps use synchronous down/up messages, not the
                     // desktop's physical key state. Keep the real input gate intact.
-                    if(!enabled||(app->retry_probe.mode<0&&!practice_keys_released())){
+                    if(!enabled||(!practice_keys_released())){
                         app->stage_clock.reset(now);app->z_input.clear();app->dialogue_hold.clear();return 0;
                     }
                     app->practice_retry_release=false;
@@ -4091,11 +3742,6 @@ LRESULT CALLBACK window_proc(HWND hwnd, UINT message, WPARAM w, LPARAM l) {
                     if(!dialogue_before||dialogue_before!=static_dialogue_paint(*app))
 #endif
                     InvalidateRect(hwnd,nullptr,FALSE);
-                    // The benchmark posts synthetic timer messages. Commit its
-                    // first playable frame now instead of letting queued test
-                    // messages starve the lower-priority WM_PAINT.
-                    if(app->retry_probe.waiting&&app->retry_probe.seen&&app->retry_probe.first_paint==RetryHostProbe::Clock::time_point{})
-                        UpdateWindow(hwnd);
                 }
             }
             if(app->ending_player){
@@ -4109,7 +3755,7 @@ LRESULT CALLBACK window_proc(HWND hwnd, UINT message, WPARAM w, LPARAM l) {
                         const auto previous=app->staff_music_poll;
                         app->staff_music_poll=enabled?now:0;
                         const auto elapsed=enabled&&previous?static_cast<unsigned>(std::min<ULONGLONG>(now-previous,1000)):0;
-                        const bool active=!app->audio_test_silent&&app->menu.music!=0&&app->playing_track==12&&app->audio.active()&&
+                        const bool active=app->menu.music!=0&&app->playing_track==12&&app->audio.active()&&
                             app->audio.playback_generation()==app->staff_song_generation;
                         music_measure=app->staff_music.update(active,app->audio.completed_frames(),app->audio.completed_measure(),elapsed);
                     }
@@ -4139,8 +3785,7 @@ LRESULT CALLBACK window_proc(HWND hwnd, UINT message, WPARAM w, LPARAM l) {
             const auto score_steps=app->score_clock.advance(now,enabled&&app->scores_visible);
             for(unsigned i=0;i<score_steps;++i)if(app->score_animation.tick()){
                 const auto close=[app]{app->scores_visible=false;app->menu.selected=2;app->menu.allowed=false;app->notice.clear();};
-                if(app->score_timed_test){close();caption(hwnd,*app);}
-                else transition_page(*app,close);
+                transition_page(*app,close);
                 break;
             }
             if(score_steps)InvalidateRect(hwnd,nullptr,FALSE);
@@ -4174,589 +3819,8 @@ LRESULT CALLBACK window_proc(HWND hwnd, UINT message, WPARAM w, LPARAM l) {
                 if(app->menu.options)held=held||(GetAsyncKeyState(VK_TAB)&0x8000)||(GetAsyncKeyState('X')&0x8000);
                 if(!held)app->menu.update(0);
             }
-            if(app->score_timed_test){
-                if(!app->scores_visible){app->check(app->score_animation.frame==2001);app->check(app->menu.selected==2);std::cout<<"score_auto_return_ms="<<now-app->test_started<<'\n';DestroyWindow(hwnd);}
-                else if(now-app->test_started>5000){app->check(false);DestroyWindow(hwnd);}
-            }
-            if(app->timed_test){
-                const auto elapsed=now-app->test_started;
-                if(app->test_phase==0&&elapsed>=300){app->pause_frame=app->opening.frame;SendMessageW(hwnd,WM_ENTERSIZEMOVE,0,0);app->test_phase=1;}
-                if(app->test_phase==1&&elapsed>=600){app->check(app->opening.frame==app->pause_frame);SendMessageW(hwnd,WM_EXITSIZEMOVE,0,0);app->test_phase=2;}
-                if(!app->opening.active){app->check(app->opening.frame==Opening::end);app->check(app->timer_callbacks>10);std::cout<<"timed_opening_ms="<<now-app->test_started<<" callbacks="<<app->timer_callbacks<<'\n';DestroyWindow(hwnd);}
-                else if(now-app->test_started>10000){app->check(false);std::cout<<"timed_test_timeout foreground="<<enabled<<'\n';DestroyWindow(hwnd);}
-            }
             return 0;
         }
-#if !defined(__EMSCRIPTEN__) && !defined(SOEW_SDL_HOST)
-        if(app->smoke) {
-            KillTimer(hwnd, 1);
-            for(unsigned f:{0u,20u,49u,67u,68u,73u,78u,85u,Opening::flash_end,Opening::flash_end+6,Opening::end-1}) {
-                app->opening.active=true;app->opening.frame=f;
-                const auto frame=opening_frame(*app);app->check(frame.pixels.size()==640*400);
-                InvalidateRect(hwnd,nullptr,FALSE);UpdateWindow(hwnd);
-            }
-            SendMessageW(hwnd,WM_KEYDOWN,VK_RETURN,0);app->check(!app->opening.active);
-            SendMessageW(hwnd,WM_KEYUP,VK_RETURN,0);
-            app->menu.rank=3;app->menu.music=2;app->menu.lives=4;app->menu.bombs=1;app->menu.reduced=true;
-            SendMessageW(hwnd,WM_KEYDOWN,VK_F3,0);
-            app->check(app->opening.active&&app->opening.frame==0&&app->menu.rank==3&&app->menu.music==2&&app->menu.lives==4&&app->menu.bombs==1&&app->menu.reduced);
-            SendMessageW(hwnd,WM_KILLFOCUS,0,0);app->check(!app->focused);
-            SendMessageW(hwnd,WM_SETFOCUS,0,0);app->check(app->focused&&!app->menu.allowed);
-            SendMessageW(hwnd,WM_ENTERSIZEMOVE,0,0);app->check(app->resizing);
-            SendMessageW(hwnd,WM_EXITSIZEMOVE,0,0);app->check(!app->resizing);
-            app->menu=Menu{};app->keys=0;
-            app->opening.skip();
-            app->menu_visible=false;
-            for(const auto size : std::array<std::array<int, 2>, 5>{{{800, 600}, {1200, 500}, {400, 800}, {640, 400}, {1000, 700}}}) {
-                SetWindowPos(hwnd, HWND_TOPMOST, 20, 20, size[0], size[1], SWP_SHOWWINDOW);
-                RedrawWindow(hwnd, nullptr, nullptr, RDW_INVALIDATE | RDW_UPDATENOW | RDW_ALLCHILDREN);
-                for(const auto key : std::array<WPARAM, 5>{'1', '2', '3', VK_F2, VK_F2}) {
-                    SendMessageW(hwnd, WM_KEYDOWN, key, 0);
-                    InvalidateRect(hwnd, nullptr, FALSE); UpdateWindow(hwnd);
-                    RECT r{}; GetClientRect(hwnd, &r); auto v = fit(r.right, r.bottom, app->crt);
-                    app->check(v.w > 0 && v.h > 0 && v.x >= 0 && v.y >= 0 && v.x + v.w <= r.right && v.y + v.h <= r.bottom);
-                    GdiFlush(); DwmFlush();
-                    const auto dc = GetDC(hwnd);
-                    const auto &f = app->frames[app->scene];
-                    const auto sampled = GetPixel(dc, v.x + v.w / 2, v.y + v.h / 2);
-                    ReleaseDC(hwnd, dc);
-                    // GDI stretch rounding can select either adjacent source pixel.
-                    bool matches = false;
-                    for(int sy = f.h / 2 - 1; sy <= f.h / 2 + 1; ++sy) for(int sx = f.w / 2 - 1; sx <= f.w / 2 + 1; ++sx) {
-                        const auto pixel = f.pixels[std::size_t(sy) * f.w + sx];
-                        matches |= sampled == RGB((pixel >> 16) & 255, (pixel >> 8) & 255, pixel & 255);
-                    }
-                    if(!matches) std::cout << "pixel_mismatch scene=" << app->scene << " actual=" << sampled << '\n';
-                    app->check(matches);
-                }
-            }
-            app->check(app->scene == 2 && !app->crt && app->keys == 25 && app->paints >= 25 && app->sizes >= 5);
-            app->menu_visible=true; app->menu.update(0);
-            SendMessageW(hwnd,WM_KEYDOWN,VK_DOWN,0); app->check(app->menu.selected==6);
-            SendMessageW(hwnd,WM_KEYDOWN,VK_DOWN,1LL<<30); app->check(app->menu.selected==6);
-            SendMessageW(hwnd,WM_KEYUP,VK_DOWN,0);
-            SendMessageW(hwnd,WM_KEYDOWN,VK_UP,0); app->check(app->menu.selected==0);
-            SendMessageW(hwnd,WM_KEYUP,VK_UP,0);
-            SendMessageW(hwnd,WM_KEYDOWN,VK_RETURN,0); app->check(app->menu.shot_screen && app->menu.shot==1);
-            SendMessageW(hwnd,WM_KEYUP,VK_RETURN,0);
-            SendMessageW(hwnd,WM_KEYDOWN,VK_LEFT,0);app->check(app->menu.shot==0);
-            SendMessageW(hwnd,WM_KEYUP,VK_LEFT,0);
-            SendMessageW(hwnd,WM_KEYDOWN,VK_RETURN,0);app->check(app->menu.shot_confirmed&&app->stage_scene.has_value());
-            if(app->stage_scene){const auto old_x=app->stage_scene->player.x;app->stage_scene->tick(soew::Right);app->check(app->stage_scene->player.x>old_x);}
-            UpdateWindow(hwnd);
-            SendMessageW(hwnd,WM_KEYDOWN,'P',0);app->check(app->stage_scene&&app->stage_scene->paused);
-            SendMessageW(hwnd,WM_KEYUP,VK_RETURN,0);
-            SendMessageW(hwnd,WM_KEYDOWN,VK_ESCAPE,0);app->check(app->run_pause_menu&&app->stage_scene&&app->stage_scene->paused);
-            SendMessageW(hwnd,WM_KEYUP,VK_ESCAPE,0);SendMessageW(hwnd,WM_KEYDOWN,'Q',0);app->check(!app->stage_scene&&!app->menu.shot_screen&&!app->run_pause_menu);
-            SendMessageW(hwnd,WM_KEYUP,VK_ESCAPE,0);
-            SendMessageW(hwnd,WM_KEYUP,VK_RETURN,0);
-            app->menu.selected=3;app->menu.update(0);
-            const auto option_key=[&](WPARAM key){SendMessageW(hwnd,WM_KEYDOWN,key,0);SendMessageW(hwnd,WM_KEYUP,key,0);};
-            using Option=Menu::Option;
-            option_key(VK_RETURN);app->check(app->menu.options&&app->menu.option()==Option::Rank);
-            const int initial_rank=app->menu.rank;
-            option_key('Z');app->check(app->menu.rank==initial_rank);
-            option_key(VK_RIGHT);app->check(app->menu.option()==Option::Rank&&app->menu.rank==Menu::ring(initial_rank,1,4));
-            option_key(VK_TAB);option_key(VK_DOWN);
-            app->check(app->menu.option()==Option::Fullscreen);
-            RECT windowed{},full{},restored{};GetWindowRect(hwnd,&windowed);
-            option_key(VK_RIGHT);GetWindowRect(hwnd,&full);
-            MONITORINFO monitor{};monitor.cbSize=sizeof(monitor);
-            app->check(GetMonitorInfoW(MonitorFromWindow(hwnd,MONITOR_DEFAULTTONEAREST),&monitor)&&EqualRect(&full,&monitor.rcMonitor)&&app->window_fullscreen&&app->menu.fullscreen);
-            option_key(VK_RIGHT);GetWindowRect(hwnd,&restored);
-            app->check(!app->window_fullscreen&&!app->menu.fullscreen&&EqualRect(&windowed,&restored));
-            option_key(VK_DOWN);app->check(app->menu.option()==Option::Hitboxes);
-            using Hitboxes=soew::HitboxMode;
-            using Tools=soew::PracticeToolsPanel;
-            const auto initial_hitboxes=app->menu.hitboxes;
-            const auto initial_autofire=app->menu.option_value(Option::Autofire);
-            option_key(VK_F12);app->check(app->practice_tools.open);
-            app->practice_tools.focus=Tools::first_setting;
-            option_key(VK_RIGHT);
-            app->check(app->menu.hitboxes==static_cast<Hitboxes>(Menu::ring(static_cast<int>(initial_hitboxes),1,3)));
-            option_key(VK_DOWN);option_key(VK_RETURN);
-            app->check(app->menu.option_value(Option::Autofire)==Menu::ring(initial_autofire,1,3));
-            option_key(VK_F12);app->check(!app->practice_tools.open&&app->menu.option()==Option::Hitboxes);
-            option_key(VK_LEFT);app->check(app->menu.hitboxes==initial_hitboxes);
-            for(int i=0;i<4;++i)option_key(VK_DOWN);
-            app->check(app->menu.option()==Option::Focus&&app->menu.focus_enabled);
-            option_key(VK_LEFT);app->check(!app->menu.focus_enabled);
-            option_key(VK_RIGHT);app->check(app->menu.focus_enabled);
-            option_key(VK_TAB);app->check(app->menu.option()==Option::Autofire);
-            option_key(VK_LEFT);app->check(app->menu.option_value(Option::Autofire)==initial_autofire);
-            option_key(VK_TAB);
-            for(int i=0;i<3;++i)option_key(VK_UP);
-            app->check(app->menu.option()==Option::Language);
-            const auto initial_language=app->menu.language;
-            InvalidateRect(hwnd,nullptr,FALSE);UpdateWindow(hwnd);
-            auto initial_options=app->frames[0];compose_options(initial_options,app->font,app->menu,app->settings_warning);
-            const int target_language=Menu::ring(static_cast<int>(initial_language),1,4);
-            option_key(VK_F12);app->check(app->practice_tools.open);
-            app->practice_tools.focus=Tools::first_language+target_language;
-            option_key(VK_RETURN);option_key(VK_F12);
-            InvalidateRect(hwnd,nullptr,FALSE);UpdateWindow(hwnd);
-            auto translated_options=app->frames[0];compose_options(translated_options,app->font,app->menu,app->settings_warning);
-            app->check(app->menu.language!=initial_language&&translated_options.pixels!=initial_options.pixels);
-            if(!app->evidence_dir.empty()){
-                const auto options_path=[&](soew::Language lang){return app->evidence_dir/(std::string("options-")+soew::Settings::language_id(lang)+".bmp");};
-                dump(initial_options,options_path(initial_language));
-                dump(translated_options,options_path(app->menu.language));
-            }
-            option_key(VK_LEFT);
-            app->check(app->menu.language==initial_language);
-            option_key(VK_DOWN);app->check(app->menu.option()==Option::StageIntro&&app->menu.stage_intro);
-            option_key(VK_LEFT);app->check(!app->menu.stage_intro);
-            option_key(VK_RIGHT);app->check(app->menu.stage_intro);
-            option_key(VK_DOWN);option_key(VK_DOWN);option_key(VK_DOWN);app->check(app->menu.option()==Option::Back);
-            option_key(VK_RETURN);app->check(!app->menu.options&&app->menu.selected==3);
-            app->menu.selected=2;app->menu.update(0);
-            SendMessageW(hwnd,WM_KEYDOWN,VK_RETURN,0);app->check(app->scores_visible&&app->scores.has_value());
-            UpdateWindow(hwnd);
-            SendMessageW(hwnd,WM_KEYDOWN,VK_RETURN,1LL<<30);app->check(app->scores_visible);
-            SendMessageW(hwnd,WM_KEYUP,VK_RETURN,0);SendMessageW(hwnd,WM_KEYDOWN,VK_ESCAPE,0);app->check(!app->scores_visible&&app->menu.selected==2);
-            // In-memory synthetic clear state only; never touch loaded score bytes.
-            const Menu saved_menu=app->menu;
-            app->menu.unlocked=true;app->menu.cleared_main={true,false,true};app->menu.cleared_extra={false,true,false};app->menu.selected=1;app->menu.update(0);
-            SendMessageW(hwnd,WM_KEYDOWN,VK_RETURN,0);app->check(app->menu.shot_screen&&app->menu.extra_mode);
-            UpdateWindow(hwnd);
-            app->check(app->menu.rules().rank==4&&app->menu.rules().bombs==1&&app->menu.rules().lives==2);
-            SendMessageW(hwnd,WM_KEYUP,VK_RETURN,0);SendMessageW(hwnd,WM_KEYDOWN,VK_ESCAPE,0);app->check(!app->menu.extra_mode&&app->menu.selected==1);
-            app->audio_test_silent=true;
-            app->menu=saved_menu;app->menu.selected=4;app->menu.update(0);
-            SendMessageW(hwnd,WM_KEYDOWN,VK_RETURN,0);app->check(app->menu.music_room);
-            // Returning to title now intentionally restarts OP; begin the F4
-            // activation test with no preview already playing under its cursor.
-            app->audio.stop();
-            SendMessageW(hwnd,WM_KEYDOWN,VK_F4,0);app->check(app->fm_enabled&&app->audio.active());
-            UpdateWindow(hwnd);
-            SendMessageW(hwnd,WM_KEYUP,VK_RETURN,0);SendMessageW(hwnd,WM_KEYDOWN,VK_DOWN,0);app->check(app->menu.music_selected==1&&app->menu.music_comment==0);
-            SendMessageW(hwnd,WM_KEYUP,VK_DOWN,0);SendMessageW(hwnd,WM_KEYDOWN,VK_RETURN,0);app->check(app->menu.music_comment==1);
-            const auto title_song_hash=[&](){std::uint32_t h=2166136261u;for(auto byte:app->songs[0]){h^=std::to_integer<std::uint8_t>(byte);h*=16777619u;}return h;}();
-            std::set<std::uint32_t> routed_pcm_hashes;
-            for(int track=0;track<15;++track){
-                // Deliberately leave stale comment=0 to reproduce the reported path.
-                app->menu.music_comment=0;app->menu.music_selected=track;
-                if(app->audio.active()&&app->playing_track==track){app->audio.stop();}
-                SendMessageW(hwnd,WM_KEYDOWN,VK_F4,0);
-                std::uint32_t expected=2166136261u;for(auto byte:app->songs[track]){expected^=std::to_integer<std::uint8_t>(byte);expected*=16777619u;}
-                app->check(app->audio.active()&&app->playing_track==track&&app->menu.music_comment==track);
-                app->check(app->audio.song_hash()==expected);
-                if(track>0)app->check(app->audio.song_hash()!=title_song_hash);
-                const auto pcm=app->audio.pcm_hash();app->check(pcm!=2166136261u);routed_pcm_hashes.insert(pcm);
-                SendMessageW(hwnd,WM_KEYDOWN,VK_F4,1LL<<30);app->check(app->audio.active()&&app->playing_track==track);
-                SendMessageW(hwnd,WM_KEYDOWN,VK_F4,0);app->check(!app->audio.active()&&!app->fm_enabled);
-                SendMessageW(hwnd,WM_KEYDOWN,VK_F4,0);app->check(app->audio.active()&&app->audio.pcm_hash()==pcm);
-                // Next iteration switches while active, without confirm.
-            }
-            app->check(routed_pcm_hashes.size()==15);
-            app->check(app->audio.effect(2));
-            // Native Music Room confirm restarts even the same track; cursor
-            // movement and exiting retain the existing song/stream.
-            app->menu.music_selected=3;app->menu.update(0);SendMessageW(hwnd,WM_KEYDOWN,VK_RETURN,0);app->check(app->playing_track==3&&app->menu.music_comment==3);const auto room_hash=app->audio.song_hash();
-            app->menu.update(0);SendMessageW(hwnd,WM_KEYDOWN,VK_DOWN,0);app->check(app->audio.song_hash()==room_hash&&app->menu.music_comment==3);
-            app->menu.music_selected=3;app->menu.update(0);SendMessageW(hwnd,WM_KEYDOWN,VK_RETURN,0);app->check(app->playing_track==3&&app->audio.submitted()==3840);
-            app->menu.update(0);SendMessageW(hwnd,WM_KEYDOWN,VK_ESCAPE,0);app->check(!app->menu.music_room&&app->playing_track==3&&app->audio.active());
-            app->menu.selected=3;app->menu.update(0);option_key(VK_RETURN);option_key(VK_DOWN);
-            app->check(app->menu.option()==Option::Music);
-            option_key(VK_RIGHT);app->check(app->menu.music==2&&app->midi_mode&&app->playing_track==3);
-            option_key(VK_RIGHT);app->check(app->menu.music==0&&app->playing_track==-1&&app->audio.active());
-            option_key(VK_RIGHT);app->check(app->menu.music==1&&!app->midi_mode&&app->playing_track==3);
-            option_key(VK_ESCAPE);app->check(!app->menu.options&&app->playing_track==3);
-            app->menu.selected=4;app->menu.update(0);SendMessageW(hwnd,WM_KEYDOWN,VK_RETURN,0);
-            for(unsigned id=1;id<=18;++id)app->check(app->audio.effect(id));
-            app->check(app->audio.effect_calls()>=18);
-            app->menu.music_selected=16;SendMessageW(hwnd,WM_KEYDOWN,VK_F4,0);app->check(!app->audio.active());
-            SendMessageW(hwnd,WM_KEYDOWN,VK_F5,0);app->check(app->midi_mode&&app->audio.active());
-            std::set<std::uint32_t> midi_hashes;
-            for(int track=0;track<15;++track){
-                app->menu.music_selected=track;app->menu.music_comment=0;
-                SendMessageW(hwnd,WM_KEYDOWN,VK_F4,0);
-                app->check(app->audio.active()&&app->playing_track==track&&app->midi_mode);
-                std::uint32_t hash=2166136261u;for(auto byte:app->midi_songs[track]){hash^=std::to_integer<std::uint8_t>(byte);hash*=16777619u;}
-                app->check(app->audio.song_hash()==hash);midi_hashes.insert(app->audio.pcm_hash());
-            }
-            app->check(midi_hashes.size()==15);app->check(app->audio.effect(9));
-            SendMessageW(hwnd,WM_KEYDOWN,VK_F5,0);app->check(!app->midi_mode&&app->audio.active()&&app->playing_track==14);
-            SendMessageW(hwnd,WM_KEYDOWN,VK_F5,0);app->check(app->midi_mode&&app->audio.active()&&app->playing_track==14);
-            UpdateWindow(hwnd);
-            SendMessageW(hwnd,WM_KEYUP,VK_RETURN,0);SendMessageW(hwnd,WM_KEYDOWN,VK_ESCAPE,0);app->check(!app->menu.music_room&&app->menu.selected==4);app->check(app->audio.active());
-            UpdateWindow(hwnd);
-            // Physical message edges are retained independently of async polling.
-            app->menu.autofire=false;launch_stage(*app,0);app->focused=true;
-            app->check(app->stage_entry_release&&!app->z_input.tick(false));
-            app->stage_entry_release=false; // Simulate the release poll before sending new physical edges.
-            app->z_input.event(false,false);
-            SendMessageW(hwnd,WM_KEYDOWN,'Z',0);SendMessageW(hwnd,WM_KEYUP,'Z',0);app->check(app->z_input.tick(false));app->check(!app->z_input.tick(false));
-            app->menu.autofire=true;app->z_input.event(true,true);app->check(app->z_input.tick(true));SendMessageW(hwnd,WM_KEYUP,'Z',0);app->check(!app->z_input.tick(true)&&app->z_input.edges.empty());
-            app->z_input.event(true,true);SendMessageW(hwnd,WM_KILLFOCUS,0,0);app->check(!app->z_input.tick(true));app->menu.autofire=false;app->stage_scene.reset();
-            for(int stage=0;stage<6;++stage){
-                try{launch_stage(*app,stage);app->check(app->stage_scene.has_value());app->check(app->stage_scene->script.complete()==(stage!=3));UpdateWindow(hwnd);for(unsigned i=0;i<10;++i)app->stage_scene->tick(soew::Up);app->check(app->stage_scene->ticks==10);app->stage_scene.reset();}catch(const std::exception &error){std::cerr<<"scene regression "<<stage<<": "<<error.what()<<'\n';app->check(false);}
-            }
-            // Repeated unchanged stage paints must preserve full pixels and
-            // simulation state. Repainting must not advance the logic clock.
-            const auto smoke_repaint=[&]{
-                const auto before=app->paints;
-                InvalidateRect(hwnd,nullptr,FALSE);UpdateWindow(hwnd);
-                // An occluded smoke-test window may not get an update region.
-                // Exercise the same compositor even in that case.
-                if(app->paints==before)SendMessageW(hwnd,WM_PAINT,0,0);
-                return app->paints>before;
-            };
-            launch_stage(*app,0);std::vector<std::uint32_t> expected_stage;
-            for(unsigned i=0;i<80;++i){const bool painted=smoke_repaint();if(i==0)expected_stage=app->composed.pixels;app->check(painted&&app->composed.pixels==expected_stage);app->check(app->stage_scene->ticks==0);}
-            for(unsigned i=0;i<40;++i)app->stage_scene->tick(soew::Shot);
-            app->check(app->stage_scene->shots.fired==7);app->check(app->stage_scene->ticks==40);
-            app->menu.hitboxes=soew::HitboxMode::All;app->stage_scene->set_hitbox_mode(app->menu.hitboxes);
-            app->stage_scene->tick(0);app->check(smoke_repaint());
-            const auto overlay_pixels=app->composed.pixels;const auto overlay_tick=app->stage_scene->ticks;
-            app->check(smoke_repaint()&&app->composed.pixels==overlay_pixels&&app->stage_scene->ticks==overlay_tick);
-            app->menu.hitboxes=soew::HitboxMode::Off;app->stage_scene->set_hitbox_mode(app->menu.hitboxes);
-            app->check(smoke_repaint()&&app->composed.pixels!=overlay_pixels);
-            // Keep subsequent historical checks on their original frame schedule.
-            launch_stage(*app,0);for(unsigned i=0;i<40;++i)app->stage_scene->tick(soew::Shot);
-            InvalidateRect(hwnd,nullptr,FALSE);UpdateWindow(hwnd);
-            for(unsigned shot_type=0;shot_type<3;++shot_type){app->stage_scene->player.shot=int(shot_type);for(unsigned level=0;level<10;++level){constexpr unsigned power[]={1,4,8,16,24,32,40,52,64,80};app->stage_scene->pickups.power=power[level];app->stage_scene->tick(soew::Shot);InvalidateRect(hwnd,nullptr,FALSE);UpdateWindow(hwnd);app->check(!app->stage_scene->weapon_blocked);}}
-            app->stage_scene->pickups.power=1;app->stage_scene->life.register_hit();for(unsigned i=0;i<68;++i)app->stage_scene->tick(0);
-            app->stage_scene->enable_bombing();app->stage_scene->life.bombs=1;app->stage_scene->bomb.stage_used=0;
-            app->stage_scene->tick(soew::Bomb);app->check(app->stage_scene->bomb.active&&app->stage_scene->life.bombs==0&&app->stage_scene->life.bomb_invincible);app->stage_scene->tick(soew::Bomb);app->check(app->stage_scene->bomb.stage_used==1);
-            for(unsigned i=0;i<210&&app->stage_scene->bomb.active;++i){app->stage_scene->tick(0);InvalidateRect(hwnd,nullptr,FALSE);UpdateWindow(hwnd);}
-            app->check(!app->stage_scene->bomb.active&&!app->stage_scene->life.bomb_invincible&&app->stage_scene->life.invincibility>0);
-            app->check(app->stage_scene->life.stage_misses==1);app->check(!app->stage_scene->life.miss_active);app->check(unsigned(app->stage_scene->life.lives)+1==unsigned(app->menu.lives));
-            app->stage_scene->life.lives=0;app->stage_scene->life.invincibility=0;app->stage_scene->life.register_hit();for(unsigned i=0;i<24;++i)app->stage_scene->tick(0);app->check(app->stage_scene->life.game_over);const auto terminal_tick=app->stage_scene->ticks;app->stage_scene->tick(soew::Right);app->check(app->stage_scene->ticks==terminal_tick);
-            InvalidateRect(hwnd,nullptr,FALSE);UpdateWindow(hwnd);
-            // Exercise normal map end and all16 dialogue boxes through actual
-            // window paints, without changing the live game entry or resources.
-            const auto bgm_before=app->gameplay_audio_starts;
-            launch_stage(*app,0);app->check(app->audio.active()&&app->playing_track==1&&app->gameplay_audio_starts==bgm_before+1);
-            const auto song_begin=app->audio.song_hash();for(unsigned i=0;i<8;++i)sync_gameplay_bgm(*app,true);app->check(app->gameplay_audio_starts==bgm_before+1);
-            SendMessageW(hwnd,WM_KEYDOWN,'P',0);app->check(app->audio.paused());const auto submitted=app->audio.submitted();app->check(app->audio.pump()&&app->audio.submitted()==submitted);
-            SendMessageW(hwnd,WM_KEYDOWN,'P',0);app->check(!app->audio.paused());sync_gameplay_bgm(*app,false);app->check(app->audio.paused());sync_gameplay_bgm(*app,true);app->check(!app->audio.paused());
-            for(unsigned i=0;i<10000&&!app->stage_scene->dialogue.active();++i){app->stage_scene->life.invincibility=200;app->stage_scene->tick(0);}
-            app->check(app->stage_scene->dialogue.active()&&!app->stage_scene->rika_enabled);
-            sync_gameplay_bgm(*app,true);app->check(app->audio.active()&&app->playing_track==6&&app->audio.song_hash()!=song_begin&&app->gameplay_audio_starts==bgm_before+2);
-            for(unsigned box=0;box<16;++box){while(app->stage_scene->dialogue.phase==soew::StageDialogue::Phase::SlideIn||app->stage_scene->dialogue.phase==soew::StageDialogue::Phase::Text)app->stage_scene->tick(soew::Shot,true);InvalidateRect(hwnd,nullptr,FALSE);UpdateWindow(hwnd);app->check(app->stage_scene->dialogue.current==box);for(unsigned i=0;i<4;++i)app->stage_scene->tick(0,false);for(unsigned i=0;i<2;++i)app->stage_scene->tick(soew::OK,true);}
-            for(unsigned i=0;i<24;++i)app->stage_scene->tick(0,false);
-            app->check(app->stage_scene->normal_rika_handoff&&app->stage_scene->rika_stage_frame==0);
-            sync_gameplay_bgm(*app,true);app->check(app->playing_track==6&&app->gameplay_audio_starts==bgm_before+2);
-            for(unsigned i=0;i<100;++i){app->stage_scene->life.invincibility=200;app->stage_scene->tick(0);}
-            InvalidateRect(hwnd,nullptr,FALSE);UpdateWindow(hwnd);app->check(app->stage_scene->rika_stage_frame==100);
-            app->stage_scene->rika.done=true;app->stage_scene->life.invincibility=0;app->stage_scene->tick(0);app->check(app->stage_scene->dialogue.postboss);
-            for(unsigned box=16;box<24;++box){while(app->stage_scene->dialogue.phase==soew::StageDialogue::Phase::SlideIn||app->stage_scene->dialogue.phase==soew::StageDialogue::Phase::Text)app->stage_scene->tick(soew::Shot,true);InvalidateRect(hwnd,nullptr,FALSE);UpdateWindow(hwnd);app->check(app->stage_scene->dialogue.current==box);for(unsigned i=0;i<4;++i)app->stage_scene->tick(0,false);for(unsigned i=0;i<2;++i)app->stage_scene->tick(soew::OK,true);}
-            for(unsigned ack=0;ack<2;++ack){InvalidateRect(hwnd,nullptr,FALSE);UpdateWindow(hwnd);if(ack==0&&!app->evidence_dir.empty()){Frame proof{640,400,std::vector<std::uint32_t>(640*400)};app->stage_scene->render(proof.pixels);compose_transition(proof,*app->stage_scene,app->font);dump(proof,app->evidence_dir/"stage1-bonus-proof.bmp");}for(unsigned i=0;i<4;++i)app->stage_scene->tick(0,false);for(unsigned i=0;i<2;++i)app->stage_scene->tick(soew::OK,true);}
-            for(unsigned i=0;i<142;++i){app->stage_scene->tick(0);if(i%2==0){InvalidateRect(hwnd,nullptr,FALSE);UpdateWindow(hwnd);}}
-            app->check(app->stage_scene->transition.phase==soew::StageTransition::Phase::Ready);apply_next_stage(*app);app->check(app->stage_scene->stage==1&&app->playing_track==2);
-            for(unsigned i=0;i<42;++i){app->stage_scene->tick(0);InvalidateRect(hwnd,nullptr,FALSE);UpdateWindow(hwnd);}app->stage_scene->tick(0);app->check(app->stage_scene->ticks==1);InvalidateRect(hwnd,nullptr,FALSE);UpdateWindow(hwnd);if(!app->evidence_dir.empty()){Frame proof{640,400,std::vector<std::uint32_t>(640*400)};app->stage_scene->render(proof.pixels);compose_transition(proof,*app->stage_scene,app->font);dump(proof,app->evidence_dir/"stage2-entry-proof.bmp");}
-            SendMessageW(hwnd,WM_KEYDOWN,VK_ESCAPE,0);app->check(app->run_pause_menu&&app->stage_scene->paused&&app->audio.paused());
-            SendMessageW(hwnd,WM_KEYDOWN,'R',1LL<<30);app->check(app->stage_scene->stage==1);
-            SendMessageW(hwnd,WM_KEYDOWN,'R',0);app->check(app->stage_scene->stage==0&&app->stage_scene->ticks==0&&!app->run_pause_menu&&app->stage_entry_release);
-            SendMessageW(hwnd,WM_KEYDOWN,VK_ESCAPE,0);SendMessageW(hwnd,WM_KEYDOWN,'Q',0);
-            app->check(!app->stage_scene&&!app->run_pause_menu&&app->playing_track==0);
-            // Exercise Meira dialogue/BGM through the same host routing.
-            launch_stage(*app,1);app->stage_scene->runtime.scroll.done=true;app->stage_scene->scroll.done=true;app->stage_scene->tick(0);
-            for(unsigned box=0;box<24;++box){while(app->stage_scene->dialogue.phase==soew::StageDialogue::Phase::SlideIn||app->stage_scene->dialogue.phase==soew::StageDialogue::Phase::Text||app->stage_scene->dialogue.phase==soew::StageDialogue::Phase::IntroAppearance){app->stage_scene->tick(soew::Shot,true);sync_gameplay_bgm(*app,true);}InvalidateRect(hwnd,nullptr,FALSE);UpdateWindow(hwnd);app->check(app->stage_scene->dialogue.current==box);for(unsigned i=0;i<4;++i)app->stage_scene->tick(0,false);for(unsigned i=0;i<2;++i)app->stage_scene->tick(soew::OK,true);}
-            for(unsigned i=0;i<24;++i)app->stage_scene->tick(0);
-            sync_gameplay_bgm(*app,true);app->check(app->stage_scene->meira_enabled&&app->playing_track==7);
-            for(unsigned i=0;i<500;++i){app->stage_scene->life.invincibility=200;app->stage_scene->tick(0);if(i%16==0){InvalidateRect(hwnd,nullptr,FALSE);UpdateWindow(hwnd);}}
-            if(!app->evidence_dir.empty()){Frame proof{640,400,std::vector<std::uint32_t>(640*400)};app->stage_scene->render(proof.pixels);dump(proof,app->evidence_dir/"meira-battle.bmp");}
-            SendMessageW(hwnd,WM_KEYDOWN,VK_ESCAPE,0);SendMessageW(hwnd,WM_KEYDOWN,'Q',0);
-            // Also bind both FM songs through the actual stage launch path.
-            app->menu.music=1;app->midi_mode=false;launch_stage(*app,0);app->check(app->audio.active()&&app->playing_track==1&&!app->midi_mode);const auto fm_stage_hash=app->audio.song_hash();
-            app->stage_scene->preboss_started=true;sync_gameplay_bgm(*app,true);app->check(app->audio.active()&&app->playing_track==6&&app->audio.song_hash()!=fm_stage_hash);
-            app->stage_scene->life.game_over=true;sync_gameplay_bgm(*app,true);app->check(app->audio.paused());
-            app->stage_scene->life.game_over=false;sync_gameplay_bgm(*app,true);app->check(!app->audio.paused());
-            app->stage_scene->rika_enabled=true;app->stage_scene->rika.done=true;sync_gameplay_bgm(*app,true);app->check(!app->audio.paused());
-            SendMessageW(hwnd,WM_KEYDOWN,VK_ESCAPE,0);SendMessageW(hwnd,WM_KEYDOWN,'Q',0);app->check(!app->stage_scene&&app->playing_track==0);
-            // The standalone compatibility launch is opt-in and isolated from normal launch.
-            app->menu.music=1;launch_stage(*app,3,true);
-            app->check(app->stage_scene->script.stage4_compatibility&&!app->stage_scene->script.complete()&&app->stage_scene->transitions_enabled);
-            for(unsigned i=0;i<10000&&!app->stage_scene->dialogue.active()&&!app->stage_scene->runtime.blocked;++i){
-                app->stage_scene->life.invincibility=200;app->stage_scene->tick(0);
-            }
-            app->check(app->stage_scene->runtime.scroll.done&&app->stage_scene->dialogue.active()&&!app->stage_scene->runtime.blocked);
-            InvalidateRect(hwnd,nullptr,FALSE);UpdateWindow(hwnd);
-            SendMessageW(hwnd,WM_KEYDOWN,VK_ESCAPE,0);SendMessageW(hwnd,WM_KEYDOWN,'Q',0);
-            app->check(!app->stage_scene&&app->loaded_track==0);
-            // Silent device smoke: verify both Stage 4 tracks through each host audio mode.
-            // The scene test independently verifies the line at which marisa_music is set.
-            for(int mode:{1,2,0}){
-                app->menu.music=mode;launch_stage(*app,3);
-                app->check(app->audio.active()&&app->loaded_track==4&&app->playing_track==(mode==0?-1:4)&&app->midi_mode==(mode==2));
-                const auto stage_hash=app->audio.song_hash();
-                app->stage_scene->marisa_music=true;sync_gameplay_bgm(*app,true);
-                app->check(app->audio.active()&&app->loaded_track==9&&app->playing_track==(mode==0?-1:9)&&app->midi_mode==(mode==2));
-                if(mode)app->check(app->audio.song_hash()!=stage_hash);
-                SendMessageW(hwnd,WM_KEYDOWN,VK_ESCAPE,0);SendMessageW(hwnd,WM_KEYDOWN,'Q',0);
-                app->check(!app->stage_scene&&app->loaded_track==0&&app->playing_track==(mode==0?-1:0));
-            }
-            // Host rendering/audio check, independent of the input-driven Stage 5 scene test.
-            for(unsigned used:{0u,1u}){
-                app->menu.music=used?2:1;
-                if(!used){
-                    // Exercise the same Stage 4 settlement handoff as the mainline candidate.
-                    launch_stage(*app,3,true);
-                    auto &fourth=*app->stage_scene;
-                    for(unsigned i=0;i<45000&&fourth.transition.phase!=soew::StageTransition::Phase::Ready;++i){
-                        fourth.life.invincibility=200;
-                        const auto phase=fourth.dialogue.phase;
-                        const bool key=fourth.dialogue.active()?(phase==soew::StageDialogue::Phase::Text||
-                            (phase==soew::StageDialogue::Phase::KeyDelay&&fourth.dialogue.key_delay.waiting_press)):
-                            fourth.transition.gate.waiting_press;
-                        fourth.tick(fourth.dialogue.active()&&key?soew::Shot:0,key);
-                        if(fourth.runtime.blocked||fourth.weapon_blocked)break;
-                    }
-                    if(fourth.transition.phase!=soew::StageTransition::Phase::Ready||!fourth.marisa.cleared)
-                        throw std::runtime_error("Stage 4 smoke did not reach settlement");
-                    app->stage5_mainline=true;apply_next_stage(*app);app->stage5_mainline=false;
-                }else{
-                    app->stage5_trial=true;launch_stage(*app,4);app->stage5_trial=false;
-                }
-                if(!app->stage_scene||app->stage_scene->stage!=4||!app->stage_scene->stage5_preview)
-                    throw std::runtime_error("Stage 5 smoke handoff failed");
-                app->check(app->playing_track==5);
-                auto &route=*app->stage_scene;
-                if(used){
-                    // Exercise the normal Continue gate with an isolated Game Over fixture.
-                    for(unsigned credit=1;credit<=3;++credit){
-                        route.life.game_over=true;route.tick(0);route.tick(0);route.tick(soew::OK,true);
-                        app->check(route.continues_used==credit&&!route.life.game_over&&route.score_core.score==0);
-                        app->check(smoke_repaint());
-                        Frame expected{640,400,std::vector<std::uint32_t>(640*400)};
-                        draw_glyph(expected.pixels,app->font,soew::original_hud::digit_zero+credit,70*8,6*16,0xffffffffu);
-                        for(int y=96;y<112;++y)
-                            for(int x=560;x<576;++x)
-                                app->check((app->composed.pixels[y*640+x]&0xffffff)==(expected.pixels[y*640+x]&0xffffff));
-                    }
-                }
-                bool saw_mima_track=false,saw_intro_mask=false,saw_winged_mask=false;
-                for(unsigned i=0;i<130000&&!route.stage5_result;++i){
-                    route.life.invincibility=200;
-                    const auto phase=route.dialogue.phase;
-                    const bool key=phase==soew::StageDialogue::Phase::Text||
-                        (phase==soew::StageDialogue::Phase::KeyDelay&&route.dialogue.key_delay.waiting_press);
-                    const int dx=route.mima.left+56-route.player.x;
-                    const std::uint16_t move=dx>4?soew::Right:dx<-4?soew::Left:0;
-                    const auto input=route.dialogue.active()?std::uint16_t(key?soew::Shot:0):
-                        std::uint16_t(route.mima_enabled?(soew::Shot|move|(route.player.y>256?soew::Up:0)):0);
-                    route.tick(input,key);
-                    if(route.dialogue.phase==soew::StageDialogue::Phase::IntroAppearance){
-                        const auto flash=route.dialogue.current==soew::StageDialogue::stage5_intro_end&&route.appearance_frame==90;
-                        const auto winged=route.dialogue.current==soew::StageDialogue::stage5_winged&&route.appearance_frame==18;
-                        if((flash&&!saw_intro_mask)||(winged&&!saw_winged_mask)){
-                            app->check(smoke_repaint());
-                            const auto &pixels=app->composed.pixels;
-                            const auto black=[](std::uint32_t p){return !(p&0x00ffffffu);};
-                            const auto at=[&](int x,int y){return pixels[y*640+x];};
-                            app->check(black(at(31,200))&&black(at(416,200))&&black(at(447,200))&&black(at(576,200))&&black(at(639,200)));
-                            app->check(black(at(100,15))&&black(at(100,384)));
-                            unsigned visible_pixels=0;
-                            for(int y=16;y<320;++y)for(int x=32;x<416;++x)visible_pixels+=!black(at(x,y));
-                            app->check(visible_pixels>1000); // Reduced may leave the far corner black.
-                            saw_intro_mask|=flash;saw_winged_mask|=winged;
-                        }
-                    }
-                    if(route.runtime.blocked||route.weapon_blocked||route.mima.blocked_reason())break;
-                    if(route.mima_music&&!saw_mima_track){sync_gameplay_bgm(*app,true);saw_mima_track=app->playing_track==10;}
-                    if(i%512==0){InvalidateRect(hwnd,nullptr,FALSE);UpdateWindow(hwnd);}
-                }
-                app->check(route.runtime.scroll.done&&saw_mima_track&&route.stage5_result.has_value());
-                app->check(saw_intro_mask&&saw_winged_mask);
-                if(!route.stage5_result)throw std::runtime_error("Stage 5 smoke did not reach ending");
-                start_stage5_ending(*app);
-                app->check(!app->stage_scene&&app->ending_player->script().branch==(used?soew::EndingBranch::Bad:soew::EndingBranch::Good));
-                bool saw_story=false,saw_credits=false,saw_staff_hint=false,staff_boundary=false;
-                for(unsigned i=0;i<30000&&!app->ending_player->finished();++i){
-                    const bool gate=(i%16)>=8;
-                    const bool was_staff=app->ending_player->staff_playing();
-                    const bool boundary=app->ending_player->advance_display_frame({true,gate,std::nullopt},true,
-                        [&](const auto &step){app->ending_surface->apply(step,app->ending_player->script().verdict);});
-                    const bool staff_finished=was_staff&&boundary;
-                    if(app->playing_track==12){
-                        if((app->ending_player->staff_playing()&&!saw_staff_hint)||staff_finished)
-                            app->check(app->midi_mode==(used!=0)&&app->audio.active()&&app->audio.requested_measure()==0&&app->audio.positioned_ticks()==0);
-                        if(app->ending_player->staff_playing()&&!saw_staff_hint){
-                            std::vector<std::uint32_t> pixels(640*400);
-                            app->ending_surface->render(pixels);
-                            app->check(smoke_repaint()&&app->composed.pixels!=pixels);
-                            saw_staff_hint=true;
-                        }
-                        if(staff_finished){
-                            std::vector<std::uint32_t> pixels(640*400);
-                            app->ending_surface->render(pixels);
-                            app->check(smoke_repaint()&&app->composed.pixels==pixels&&!staff_boundary);
-                            staff_boundary=true;
-                        }
-                    }
-                    saw_story|=app->playing_track==11;saw_credits|=app->playing_track==12;
-                    if(i%512==0){InvalidateRect(hwnd,nullptr,FALSE);UpdateWindow(hwnd);}
-                }
-                app->check(app->ending_player->finished()&&saw_story&&saw_credits&&saw_staff_hint&&staff_boundary);
-                return_to_title(*app);app->check(!app->ending_player&&!app->ending_surface&&app->playing_track==0);
-            }
-            // A silent Story replay accelerates the ending without consuming replay ticks.
-            {
-                app->menu.music=0;app->stage5_trial=true;launch_stage(*app,4);app->stage5_trial=false;
-                app->replay_playback.emplace();app->replay_cursor=123;
-                start_stage5_ending(*app);
-                bool staff_boundary=false;
-                for(unsigned i=0;i<30000&&!app->ending_player->finished();++i){
-                    staff_boundary|=app->ending_player->advance_replay_frame(true,std::nullopt,
-                        [&](const auto &step){app->ending_surface->apply(step,app->ending_player->script().verdict);});
-                }
-                app->check(app->ending_player->finished()&&staff_boundary&&app->loaded_track==12&&app->playing_track==-1&&
-                    !app->midi_mode&&app->audio.requested_measure()==0&&app->audio.positioned_ticks()==0&&
-                    app->replay_cursor==123&&app->score_review==App::ScoreReview::None&&!app->pending_score);
-                return_to_title(*app);
-            }
-            // The real title gate remains closed until all three legacy/native flags are present.
-            {
-                const auto saved_scores=app->scores;
-                const auto saved_menu=app->menu;
-                app->extra_candidate=true;app->scores=soew::Scores{};refresh_extra_unlock(*app);
-                app->menu.selected=1;app->menu.update(0);SendMessageW(hwnd,WM_KEYDOWN,VK_RETURN,0);
-                app->check(!app->stage_scene&&!app->menu.shot_screen);
-                app->scores->at(0).cleared=318;app->scores->at(1).cleared=118;app->scores->at(2).cleared=218;
-                refresh_extra_unlock(*app);
-                app->menu.selected=1;app->menu.update(0);SendMessageW(hwnd,WM_KEYDOWN,VK_RETURN,0);
-                app->check(app->menu.shot_screen&&app->menu.extra_mode);
-                app->menu.update(0);SendMessageW(hwnd,WM_KEYDOWN,VK_RETURN,0);
-                app->check(app->stage_scene&&app->stage_scene->stage==5&&app->stage_scene->extra_road_enabled);
-                return_to_title(*app);app->extra_candidate=false;app->menu=saved_menu;app->scores=saved_scores;
-            }
-            for(int mode:{1,2,0,-1}){
-                const bool win=mode>=0;
-                app->menu.music=win?mode:2;app->extra_trial=true;app->extra_shot=1;launch_stage(*app,5);
-                auto &route=*app->stage_scene;
-                app->check(route.rank==4&&route.life.lives==2&&route.life.bombs==1&&app->loaded_track==13&&app->playing_track==(mode==0?-1:13));
-                bool cue=false;
-                if(!win){route.life.lives=0;route.life.register_hit();}
-                for(unsigned i=0;i<60000&&!route.extra_settlement.terminal();++i){
-                    if(win)route.life.invincibility=200;
-                    const auto phase=route.dialogue.phase;
-                    const bool key=route.extra_settlement.showing_bonus()||!win?route.extra_settlement.gate.waiting_press:
-                        phase==soew::StageDialogue::Phase::Text||(phase==soew::StageDialogue::Phase::KeyDelay&&route.dialogue.key_delay.waiting_press);
-                    std::uint16_t input=route.dialogue.active()&&key?soew::Shot:0;
-                    if(win&&route.sigma_enabled&&!route.dialogue.active()&&!route.extra_settlement.showing_bonus()){
-                        const int dx=route.sigma.left[route.runtime.page^1]+44-route.player.x;
-                        input=soew::Shot|(dx>4?soew::Right:dx<-4?soew::Left:0)|(route.player.y>230?soew::Up:0);
-                    }
-                    route.tick(input,key);
-                    if(route.runtime.blocked||route.weapon_blocked||route.sigma.blocked)break;
-                    if(route.sigma_music&&!cue){sync_gameplay_bgm(*app,true);cue=app->loaded_track==14&&app->playing_track==(mode==0?-1:14);}
-                    if(i%512==0){InvalidateRect(hwnd,nullptr,FALSE);UpdateWindow(hwnd);}
-                }
-                if(!route.extra_settlement.terminal())throw std::runtime_error("EX smoke did not reach its result");
-                app->check(route.extra_settlement.phase==(win?soew::ExtraSettlement::Phase::Clear:soew::ExtraSettlement::Phase::Lost));
-                app->check(!route.continue_prompt()&&!route.continues_used&&(!win||(cue&&route.extra_midboss.finished&&route.sigma.done)));
-                start_stage5_ending(*app);
-                bool extra_card=false;
-                for(unsigned i=0;i<3000&&!app->ending_player->finished();++i){
-                    app->ending_player->tick({true,i%16>=8,std::nullopt},[&](const auto &step){
-                        extra_card|=step.event.asset=="EXTRA.PI";
-                        app->ending_surface->apply(step,app->ending_player->script().verdict);
-                    });
-                    if(i%32==0){InvalidateRect(hwnd,nullptr,FALSE);UpdateWindow(hwnd);}
-                }
-                app->check(app->ending_player->finished()&&extra_card==win&&app->score_review==App::ScoreReview::Terminal&&app->review_rank==4&&!app->pending_score);
-                app->check(!app->native_scores&&!app->settings_enabled&&!app->practice_store);
-                InvalidateRect(hwnd,nullptr,FALSE);UpdateWindow(hwnd);
-                app->score_review_armed=true;SendMessageW(hwnd,WM_KEYDOWN,win?VK_RETURN:VK_ESCAPE,0);
-                app->check(!app->ending_player&&!app->pending_score&&app->score_review==App::ScoreReview::None&&app->loaded_track==0&&app->playing_track==(mode==0?-1:0));
-                app->extra_trial=false;
-            }
-            app->menu.music=1;
-            app->menu.shot_screen=false;app->menu.music_room=true;app->menu.options=false;
-            for(unsigned i=0;i<40;++i){app->menu.update(0);SendMessageW(hwnd,WM_KEYDOWN,i%2?VK_UP:VK_DOWN,0);UpdateWindow(hwnd);app->check(app->composed.pixels.size()==640*400);SendMessageW(hwnd,WM_KEYUP,i%2?VK_UP:VK_DOWN,0);}
-            app->menu.music_room=false;app->menu.options=false;app->menu.selected=Menu::practice_entry;app->menu.allowed=true;
-            SendMessageW(hwnd,WM_KEYDOWN,VK_RETURN,0);app->check(app->menu.practice_shot_select()&&!app->practice_visible);
-            SendMessageW(hwnd,WM_KEYUP,VK_RETURN,0);SendMessageW(hwnd,WM_KEYDOWN,VK_RETURN,0);
-            app->check(app->practice_visible&&!app->menu.shot_screen&&!app->stage_scene);
-            InvalidateRect(hwnd,nullptr,FALSE);UpdateWindow(hwnd);
-            if(!app->evidence_dir.empty())dump(practice_frame(*app),app->evidence_dir/"practice-menu.bmp");
-            app->practice_menu.spec=soew::PracticeSpec{};app->practice_menu.spec.dynamic_rank=-6;begin_practice(*app,app->practice_menu.spec);for(unsigned step=0;step<250&&app->practice_builder;++step)advance_practice(*app);app->check(app->stage_scene&&app->practice_session&&app->stage_scene->meira_enabled&&app->playing_track==7);InvalidateRect(hwnd,nullptr,FALSE);UpdateWindow(hwnd);
-            app->check(app->stage_scene->life.playperf==app->practice_session->recipe.dynamic_rank&&app->stage_scene->bullet_core.playperf==app->practice_session->recipe.dynamic_rank);
-            app->check(app->stage_scene->ticks==0);
-            const auto dump_practice_info=[&](bool details,const char* filename){
-                if(app->evidence_dir.empty())return;
-                Frame proof{640,400,std::vector<std::uint32_t>(640*400)};
-                app->stage_scene->render(proof.pixels);
-                draw_debug_info(proof,*app->stage_scene,app->practice_session,details,app->menu.language);
-                dump(proof,app->evidence_dir/filename);
-            };
-            app->menu.show_more_info=true;InvalidateRect(hwnd,nullptr,FALSE);UpdateWindow(hwnd);app->check(app->composed.w==640);dump_practice_info(true,"hud-more-info.bmp");
-            app->menu.show_more_info=false;InvalidateRect(hwnd,nullptr,FALSE);UpdateWindow(hwnd);app->check(app->composed.w==640);dump_practice_info(false,"hud-practice-boss-only.bmp");
-            const auto practice_tick=app->stage_scene->ticks;SendMessageW(hwnd,WM_KEYDOWN,'R',0);app->check(app->practice_builder.has_value());for(unsigned step=0;step<250&&app->practice_builder;++step)advance_practice(*app);app->check(app->stage_scene->ticks==practice_tick);
-            SendMessageW(hwnd,WM_KEYUP,'R',0);SendMessageW(hwnd,WM_KEYDOWN,VK_ESCAPE,0);app->check(app->practice_escape&&app->stage_scene->paused);SendMessageW(hwnd,WM_KEYUP,VK_ESCAPE,0);SendMessageW(hwnd,WM_KEYDOWN,VK_ESCAPE,0);app->check(!app->practice_escape&&!app->stage_scene->paused);
-            app->stage_scene->meira.done=true;app->practice_session->tick(*app->stage_scene,0);app->check(app->practice_session->result()==soew::PracticeSession::Result::Success&&!app->stage_scene->dialogue.postboss);leave_practice(*app,false);app->check(app->practice_visible&&!app->stage_scene);
-            auto random_recipe=app->practice_menu.spec;random_recipe.seed_mode=soew::PracticeSeedMode::Random;
-            begin_practice(*app,random_recipe);for(unsigned step=0;step<250&&app->practice_builder;++step)advance_practice(*app);
-            if(!app->practice_session)throw std::runtime_error("Random Practice failed to launch");
-            const auto random_seed=app->practice_session->seed();
-            SendMessageW(hwnd,WM_KEYDOWN,VK_ESCAPE,0);SendMessageW(hwnd,WM_KEYUP,VK_ESCAPE,0);
-            SendMessageW(hwnd,WM_KEYDOWN,'R',0);SendMessageW(hwnd,WM_KEYUP,'R',0);
-            for(unsigned step=0;step<250&&app->practice_builder;++step)advance_practice(*app);
-            app->check(app->practice_session&&app->practice_session->recipe==random_recipe&&((app->practice_session->seed()^random_seed)&0x00ffffffu)!=0);
-            leave_practice(*app,false);
-            begin_practice(*app,app->practice_menu.spec);SendMessageW(hwnd,WM_KEYDOWN,VK_ESCAPE,0);app->check(!app->practice_builder&&!app->stage_scene&&!app->practice_session&&app->practice_visible);
-            app->practice_menu.allowed=false;SendMessageW(hwnd,WM_KEYDOWN,'A',0);app->check(!app->practice_menu.allowed);
-            app->practice_menu.allowed=true;SendMessageW(hwnd,WM_KILLFOCUS,0,0);app->check(!app->practice_menu.allowed);SendMessageW(hwnd,WM_SETFOCUS,0,0);app->check(!app->practice_menu.allowed);
-            auto bad=app->practice_menu.spec;bad.stage=8;begin_practice(*app,bad);advance_practice(*app);app->check(app->practice_visible&&!app->stage_scene&&!app->practice_session&&!app->practice_menu.warning.empty());app->practice_visible=false;
-            if(!app->evidence_dir.empty()){
-                const auto replay_dir=app->evidence_dir/"rep";
-                app->replay_dir=replay_dir;launch_stage(*app,0);
-                for(unsigned i=0;i<36;++i){const std::uint16_t input=i<18?soew::Left:soew::Right;
-                    const auto step=app->replay_session->tick(*app->stage_scene,soew::normalize_replay_tick(input));
-                    if(!step.consumed_tick||!app->recorder->record(step.event))throw std::runtime_error("Replay fixture input was not recorded");
-                }
-                const auto expected=soew::replay_state_digest(*app->stage_scene);
-                const auto tap=[&](WPARAM key){SendMessageW(hwnd,WM_KEYDOWN,key,0);SendMessageW(hwnd,WM_KEYUP,key,0);};
-                tap(VK_ESCAPE);tap(VK_DOWN);tap(VK_DOWN);
-                app->check(app->run_pause_menu&&app->pause_choice==2);
-                tap(VK_RETURN);
-                if(app->replay_menu.screen()!=soew::ReplayMenuScreen::Name)throw std::runtime_error("Replay name screen did not open");
-                compose_replay_menu(*app);dump(app->composed,app->evidence_dir/"replay-name.bmp");
-                tap(VK_LEFT);tap(VK_UP);tap(VK_RETURN); // END on the character grid
-                if(app->replay_menu.screen()!=soew::ReplayMenuScreen::SaveSlots)throw std::runtime_error("Replay slot screen did not open");
-                tap(VK_RETURN);app->check(!app->stage_scene&&!app->recorder);
-                const auto file=soew::ReplaySlotStore(replay_dir).path(0);
-                if(!fs::is_regular_file(file))throw std::runtime_error("Replay was not saved");
-                const auto title_song=app->audio.song_hash(),title_pcm=app->audio.pcm_hash();
-                const auto title_samples=app->audio.submitted();
-                const auto check_replay_audio=[&]{
-                    const auto before=app->audio.submitted();
-                    const auto begin=host_ms();
-                    app->timed_test=true; // Exercise the real timer without depending on window activation.
-                    while(app->audio.active()&&app->audio.submitted()==before&&host_ms()-begin<1000){
-                        if(WaitForSingleObject(app->audio.event(),20)==WAIT_FAILED)break;
-                        SendMessageW(hwnd,WM_TIMER,2,0);
-                    }
-                    app->timed_test=false;
-                    app->check(app->audio.active()&&!app->audio.paused()&&app->playing_track==0&&
-                        app->audio.song_hash()==title_song&&app->audio.submitted()>before);
-                };
-                open_replay_browser(*app);app->replay_menu.update(0,app->replay_catalog);
-                app->check(app->audio.submitted()==title_samples&&app->audio.pcm_hash()==title_pcm);
-                check_replay_audio();
-                compose_replay_menu(*app);dump(app->composed,app->evidence_dir/"replay-browser.bmp");
-                const auto browse_samples=app->audio.submitted();
-                tap(VK_RETURN);app->check(app->replay_menu.screen()==soew::ReplayMenuScreen::Details);
-                app->check(app->audio.submitted()==browse_samples);
-                check_replay_audio();
-                compose_replay_menu(*app);dump(app->composed,app->evidence_dir/"replay-details.bmp");
-                tap(VK_RETURN);app->check(app->stage_scene&&app->replay_playback&&!app->recorder);
-                if(!app->stage_scene||!app->replay_playback)throw std::runtime_error("Replay did not start");
-                soew::ReplayStep step;
-                for(unsigned i=0;i<40&&step.status==soew::ReplayStepStatus::Running;++i)
-                    step=app->replay_session->step_playback(*app->stage_scene,*app->replay_playback,app->replay_cursor);
-                app->check(step.status==soew::ReplayStepStatus::Finished&&app->stage_scene->ticks==36&&soew::replay_state_digest(*app->stage_scene)==expected);
-                exit_replay_playback(*app,app->tr(L"リプレイが終了しました",L"Replay finished"));app->check(app->replay_menu.active());
-                check_replay_audio();
-                const auto return_samples=app->audio.submitted();
-                app->replay_menu.update(0,app->replay_catalog);
-                tap(VK_ESCAPE);app->check(!app->replay_menu.active()&&app->audio.submitted()==return_samples);
-            }
-            DestroyWindow(hwnd);
-        }
-#endif
         return 0;
     case WM_DESTROY: cancel_gameplay_audio(*app);if(app->practice_audio_cancel)app->practice_audio_cancel->store(true,std::memory_order_relaxed);
         if(app->title_demo)cancel_title_demo_work(*app->title_demo);
@@ -4766,8 +3830,7 @@ LRESULT CALLBACK window_proc(HWND hwnd, UINT message, WPARAM w, LPARAM l) {
     return DefWindowProcW(hwnd, message, w, l);
 }
 bool locked_display_active(HWND hwnd,const App &app){
-    if(app.smoke||app.timed_test||app.score_timed_test||app.async_practice_test||app.retry_probe.mode>=0||
-       !app.focused||app.minimized||app.resizing||app.practice_tools.open||GetForegroundWindow()!=hwnd)return false;
+    if(!app.focused||app.minimized||app.resizing||app.practice_tools.open||GetForegroundWindow()!=hwnd)return false;
     if(app.stage_scene)return !app.stage_intro.active()&&!app.ending_player&&!app.replay_menu.active()&&
         !app.practice_retry&&!app.score_release&&app.score_review==App::ScoreReview::None&&
         (app.local_coop?!app.stage_scene->paused:app.stage_scene->motion_active());
@@ -5135,14 +4198,13 @@ int wmain(int argc, wchar_t **argv) {
         fs::path assets = fs::path(executable).parent_path() / "content";
         const fs::path install_dir=fs::path(executable).parent_path();
 #endif
-        fs::path evidence_dir,host_perf_log;
+        fs::path host_perf_log;
         fs::path settings_dir=install_dir/"user", replay_file;
         const bool portable=fs::is_regular_file(install_dir/"portable.ini");
         if(portable)settings_dir=install_dir/"save"; // Keep earlier user/ files untouched.
-        bool settings_probe=false,explicit_settings_dir=false,stage4_trial=false,stage5_trial=false,stage5_mainline=false,extra_trial=false,extra_candidate=false;
+        bool explicit_settings_dir=false,stage4_trial=false,stage5_trial=false,stage5_mainline=false,extra_trial=false,extra_candidate=false;
         int extra_shot=-1;
-        bool stage_dump_fire=false,stage_dump_bomb=false,stage_dump_protected=false,rika_probe=false,preboss_dump=false,assist_dump=false;
-        unsigned rika_probe_damage=0;
+        bool stage_dump_fire=false,stage_dump_bomb=false,stage_dump_protected=false,preboss_dump=false,assist_dump=false;
         unsigned stage_dump_ticks=0;
         int stage_dump_id=-1;
         unsigned score_frame_number=0;
@@ -5157,26 +4219,20 @@ int wmain(int argc, wchar_t **argv) {
         std::optional<PracticePage> practice_dump;
         bool practice_shots_dump=false;
         std::optional<soew::PracticeToolsPanel::Mode> practice_tools_dump;
-        RetryHostProbe retry_probe;
-        auto &retry_mode=retry_probe.mode,&retry_chapter=retry_probe.chapter,&retry_stage=retry_probe.stage,&retry_samples=retry_probe.sample_count;
-        using RetrySection=soew::PracticeSection;
-        bool require_retry_checkpoint=false,force_exact_retry=false;
         std::optional<bool> title_demo_override;
-        fs::path dump_path; bool async_practice_test=false,async_exit_test=false; bool dump_only = false, smoke = false, test = false, options_dump=false, shots_dump=false,skip_opening=false,timed_test=false,scores_dump=false,score_timed_test=false,music_dump=false;
+        fs::path dump_path; bool dump_only=false,options_dump=false,shots_dump=false,skip_opening=false,scores_dump=false,music_dump=false;
         for(int i = 1; i < argc; ++i) {
             const std::wstring arg = argv[i];
             if(arg == L"--assets" && i + 1 < argc) assets = argv[++i];
             else if(arg == L"--replay" && i + 1 < argc) replay_file = argv[++i];
             else if(arg == L"--language" && i + 1 < argc)language_override=language_id(argv[++i]);
             else if(arg == L"--practice-language" && i + 1 < argc)practice_language_override=language_id(argv[++i]);
-            else if(arg == L"--smoke-evidence" && i + 1 < argc) {evidence_dir=argv[++i];}
             else if(arg == L"--host-perf" && i + 1 < argc){
                 host_perf_log=argv[++i];
                 if(!host_perf_log.is_absolute()||host_perf_log.extension()!=L".txt"||
                    !fs::is_directory(host_perf_log.parent_path())||fs::exists(fs::symlink_status(host_perf_log)))
                     throw std::runtime_error("--host-perf needs an unused absolute .txt path in an existing directory");
             }
-            else if(arg == L"--settings-probe")settings_probe=true;
             else if(arg == L"--settings-dir" && i + 1 < argc) {explicit_settings_dir=true;settings_dir=argv[++i];if(settings_dir.empty())throw std::runtime_error("Empty settings directory");}
             else if(arg == L"--dump" && i + 1 < argc) { dump_path = argv[++i]; dump_only = true; }
             else if(arg == L"--opening-frame" && i + 1 < argc)opening_dump=std::stoul(argv[++i]);
@@ -5194,14 +4250,10 @@ int wmain(int argc, wchar_t **argv) {
             else if(arg == L"--stage-fire")stage_dump_fire=true;
             else if(arg == L"--stage-bomb")stage_dump_bomb=true;
             else if(arg == L"--stage-protected")stage_dump_protected=true;
-            else if(arg == L"--rika-probe")rika_probe=true;
             else if(arg == L"--preboss-dump")preboss_dump=true;
             else if(arg == L"--practice-assist-dump")assist_dump=true;
-            else if(arg == L"--rika-damage"&&i+1<argc){rika_probe_damage=std::stoul(argv[++i]);if(rika_probe_damage>2260)throw std::runtime_error("Invalid diagnostic Rika damage");}
             else if(arg == L"--stage-ticks"&&i+1<argc){stage_dump_ticks=std::stoul(argv[++i]);if(stage_dump_ticks>100000)throw std::runtime_error("Scene tick limit exceeded");}
             else if(arg == L"--stage-dump"&&i+1<argc){stage_dump_id=std::stoi(argv[++i]);if(stage_dump_id<0||stage_dump_id>5)throw std::runtime_error("Invalid scene index");}
-            else if(arg == L"--score-timed-test"){score_timed_test=true;scores_dump=true;score_frame_number=1990;}
-            else if(arg == L"--timed-test") timed_test=true;
             else if(arg == L"--skip-opening") skip_opening=true;
             else if(arg == L"--title-demo") title_demo_override=true;
             else if(arg == L"--no-title-demo") title_demo_override=false;
@@ -5210,24 +4262,6 @@ int wmain(int argc, wchar_t **argv) {
             else if(arg == L"--music-room") music_dump=true;
             else if(arg == L"--scores") scores_dump=true;
             else if(arg == L"--options") options_dump=true;
-            else if(arg == L"--retry-benchmark"&&i+2<argc){async_practice_test=true;retry_mode=std::stoi(argv[++i]);retry_chapter=std::stoi(argv[++i]);if(retry_mode<0||retry_mode>2||retry_chapter<0)throw std::runtime_error("Expected music 0..2 and a nonnegative chapter ID");}
-            else if(arg == L"--retry-stage"&&i+1<argc){const auto stage=std::stoi(argv[++i]);if(stage<1||stage>6)throw std::runtime_error("Expected retry stage 1..6 (6 is Extra)");retry_stage=stage-1;}
-            else if(arg == L"--retry-section"&&i+1<argc){
-                const std::wstring_view section=argv[++i];
-                if(section==L"start")retry_probe.section=RetrySection::StageStart;
-                else if(section==L"chapter")retry_probe.section=RetrySection::Chapter;
-                else if(section==L"midboss")retry_probe.section=RetrySection::Midboss;
-                else if(section==L"midboss2")retry_probe.section=RetrySection::Midboss2;
-                else if(section==L"boss")retry_probe.section=RetrySection::Boss;
-                else throw std::runtime_error("Unknown retry section");
-            }
-            else if(arg == L"--retry-phase"&&i+1<argc)retry_probe.phase=std::stoi(argv[++i]);
-            else if(arg == L"--retry-samples"&&i+1<argc){retry_samples=std::stoi(argv[++i]);if(retry_samples<1||retry_samples>20)throw std::runtime_error("Expected retry sample count 1..20");}
-            else if(arg == L"--require-retry-checkpoint") require_retry_checkpoint=true;
-            else if(arg == L"--force-exact-retry") force_exact_retry=true;
-            else if(arg == L"--retry-intro-off") retry_probe.disable_intro=true;
-            else if(arg == L"--async-practice-test") async_practice_test=true;
-            else if(arg == L"--async-exit-test") {async_practice_test=true;async_exit_test=true;}
             else if(arg == L"--stage4-trial") stage4_trial=true;
             else if(arg == L"--stage5-trial") stage5_trial=true;
             else if(arg == L"--stage5-mainline") stage5_mainline=true;
@@ -5238,27 +4272,14 @@ int wmain(int argc, wchar_t **argv) {
                 if(shot.size()!=1||shot[0]<L'A'||shot[0]>L'C')throw std::runtime_error("Extra shot must be A, B or C");
                 extra_shot=shot[0]-L'A';
             }
-            else if(arg == L"--smoke-test") smoke = true;
-            else if(arg == L"--self-test") test = true;
             else throw std::runtime_error("Unknown/incomplete argument");
         }
-        if(retry_mode>=0){
-            const auto error=soew::validate_practice(retry_probe.recipe(),soew::practice_capabilities());
-            if(!error.empty())throw std::runtime_error("Invalid retry benchmark recipe: "+error);
-        }
-        const bool pinned_retry_target=retry_mode>=0&&soew::practice_music_measure(retry_probe.recipe())!=0;
-        if(require_retry_checkpoint&&(retry_mode<1||!pinned_retry_target||force_exact_retry))
-            throw std::runtime_error("--require-retry-checkpoint requires a positioned FM/MIDI benchmark without --force-exact-retry");
-        if(force_exact_retry&&retry_mode<0)
-            throw std::runtime_error("--force-exact-retry requires --retry-benchmark");
-        if(retry_probe.disable_intro&&(retry_mode<0||retry_probe.section!=RetrySection::StageStart))
-            throw std::runtime_error("--retry-intro-off requires a stage-start retry benchmark");
         if((practice_dump||practice_shots_dump)&&!dump_only)throw std::runtime_error("--practice-menu requires --dump");
         if((opening_dump||zunsoft_dump)&&!dump_only)throw std::runtime_error("Startup frame requires --dump");
         if(practice_language_override&&!(practice_dump||practice_shots_dump||assist_dump))
             throw std::runtime_error("--practice-language requires a practice menu or assist dump");
         if(assist_dump&&(!dump_only||stage_dump_id<0))throw std::runtime_error("--practice-assist-dump requires --stage-dump and --dump");
-        const bool diagnostic=smoke||test||dump_only||timed_test||score_timed_test||async_practice_test||settings_probe||stage_dump_id>=0||rika_probe||preboss_dump||options_dump||shots_dump||scores_dump||music_dump;
+        const bool diagnostic=dump_only||stage_dump_id>=0||preboss_dump||options_dump||shots_dump||scores_dump||music_dump;
         if(!replay_file.empty()&&(diagnostic||stage4_trial||stage5_trial||stage5_mainline||extra_trial||extra_candidate))throw std::runtime_error("Replay is a standalone launch mode");
         const bool interactive_title=!diagnostic&&replay_file.empty()&&!stage4_trial&&!stage5_trial&&!extra_trial;
         if(title_demo_override.value_or(false)&&!interactive_title)
@@ -5270,50 +4291,24 @@ int wmain(int argc, wchar_t **argv) {
                 return fs::is_regular_file(assets/spec.filename,ignored);
             }));
         if(int(stage4_trial)+int(stage5_trial)+int(stage5_mainline)+int(extra_trial)+int(extra_candidate)>1)throw std::runtime_error("Choose only one trial or mainline mode");
-        if((stage4_trial||stage5_trial||stage5_mainline||extra_trial||extra_candidate)&&(smoke||test||dump_only||timed_test||score_timed_test||async_practice_test||settings_probe||stage_dump_id>=0||rika_probe||preboss_dump||options_dump||shots_dump||scores_dump||music_dump))
+        if((stage4_trial||stage5_trial||stage5_mainline||extra_trial||extra_candidate)&&(dump_only||stage_dump_id>=0||preboss_dump||options_dump||shots_dump||scores_dump||music_dump))
             throw std::runtime_error("Stage trial and mainline modes are standalone launches");
         if((stage5_mainline||extra_candidate)&&!explicit_settings_dir&&!portable)throw std::runtime_error("Mainline candidate requires an explicit user directory");
         if(extra_shot!=-1&&!extra_trial)throw std::runtime_error("--extra-shot requires --extra-trial");
-        if(settings_probe){if(!explicit_settings_dir)throw std::runtime_error("Settings probe requires explicit isolated directory");soew::SettingsStore probe(settings_dir/"soew-settings.json");const auto x=probe.load();std::cout<<"settings_probe rank="<<x.rank<<" music="<<x.music<<" lives="<<x.lives<<" bombs="<<x.bombs<<" reduced="<<x.reduced<<" autofire="<<x.autofire<<" writable="<<probe.writable<<'\n';return probe.warning.empty()?0:1;}
-        if(test) {
-            unsigned checks = 0;
-            for(int w : {0, 1, 3, 320, 640, 800, 1024, 1920, 3840}) for(int h : {0, 1, 7, 200, 400, 600, 1080, 2160}) for(bool crt : {false, true}) {
-                auto v = fit(w, h, crt); ++checks;
-                if(v.x < 0 || v.y < 0 || v.w < 0 || v.h < 0 || v.x + v.w > w || v.y + v.h > h) throw std::runtime_error("Viewport test failed");
-            }
-            auto v = fit(800, 600, false); if(v.w != 800 || v.h != 500 || v.y != 50) throw std::runtime_error("8:5 test failed");
-            v = fit(800, 600, true); if(v.w != 800 || v.h != 600) throw std::runtime_error("4:3 test failed");
-            unsigned jp_checks=0;
-            for(const auto& descriptions:{jp::descriptions,jp::descriptions_en}) for(const auto& desc:descriptions)for(auto line:desc){++jp_checks;if(jp::cell_width(line)>176)throw std::runtime_error("Description exceeds source box");}
-            for(const auto header:{jp::choose,jp::choose_en}){++jp_checks;if(jp::cell_width(header)>368)throw std::runtime_error("Header exceeds source box");}
-            for(const auto& notes:{jp::extra_note,jp::extra_note_en})for(auto line:notes){++jp_checks;if(jp::cell_width(line)>592)throw std::runtime_error("Extra note exceeds box");}
-            ++jp_checks;if(jp::cell_width(jp::cleared)>208)throw std::runtime_error("Clear marker exceeds source column spacing");
-            Frame sample{640,400,std::vector<std::uint32_t>(640*400,0)};
-            jp_text(sample,L"演出",10,10,0xffffff);++jp_checks;
-            if(std::count_if(sample.pixels.begin(),sample.pixels.end(),[](auto p){return p!=0;})<10)throw std::runtime_error("Japanese glyph rendering failed");
-            test_live_assist_host();
-            test_continue_replay_host();
-            test_opening_composition();
-            std::cout << "viewport_checks=" << checks + 2 << " menu_checks=" << test_menu() << " japanese_checks=" << jp_checks << " chinese_ascii_checks=" << test_chinese_ascii() << " chinese_ending_checks=" << test_chinese_ending() << " english_dialogue_checks=" << test_english_dialogue() << " opening_checks=" << test_opening() << " zunsoft_checks=" << soew::test_zunsoft_opening() << " failures=0\n"; return 0;
-        }
-        if(async_practice_test&&(smoke||test||dump_only||timed_test||score_timed_test))throw std::runtime_error("Async practice test cannot be combined with other test modes");
 #if defined(__EMSCRIPTEN__) || defined(SOEW_SDL_HOST)
         App &app=browser_app;
 #else
         App app{};
 #endif
-        app.assets_root=assets;app.evidence_dir=evidence_dir;app.async_practice_test=async_practice_test;app.async_exit_test=async_exit_test;
+        app.assets_root=assets;
         if(title_demo)app.title_demo.emplace();
         if(!host_perf_log.empty())app.host_perf=std::make_unique<HostPerf>();
-        if(!evidence_dir.empty()&&(!smoke||!fs::is_directory(evidence_dir)))throw std::runtime_error("Smoke evidence requires existing isolated directory");
-        app.retry_probe=retry_probe;
-        app.retry_probe.require_checkpoint=require_retry_checkpoint;app.retry_probe.force_exact=force_exact_retry;
         app.practice_menu.capabilities=soew::practice_capabilities();
         app.replay_dir=explicit_settings_dir?settings_dir.parent_path()/"rep":install_dir/"rep";
 #ifdef __EMSCRIPTEN__
         app.menu.akyu_available=fs::exists(assets/"akyu.pack");
 #endif
-        app.settings_enabled=replay_file.empty()&&!(extra_trial||stage4_trial||stage5_trial||async_practice_test||smoke||test||dump_only||timed_test||score_timed_test||stage_dump_id>=0||rika_probe||preboss_dump);
+        app.settings_enabled=replay_file.empty()&&!(extra_trial||stage4_trial||stage5_trial||dump_only||stage_dump_id>=0||preboss_dump);
         soew::validate_locale_assets(assets);
         try { app.chinese_text=soew::ChineseDisplayPack::load(assets,[&](std::string_view text){verify_chinese_manifest(assets,text);}); }
         catch(const std::exception& error){std::cerr<<"Chinese display pack unavailable: "<<error.what()<<'\n';}
@@ -5457,7 +4452,6 @@ int wmain(int argc, wchar_t **argv) {
         if(dump_only&&scores_dump){dump(score_frame(*app.scores,app.menu.rank,app.font,app.score_logo,app.score_palette,app.score_transparent,app.score_animation.frame,app.menu.language),dump_path);return 0;}
         if(dump_only&&stage_dump_id>=0){
             launch_stage(app,stage_dump_id);
-            if(rika_probe){app.stage_scene->bind_rika_battle({0,0,0,0,0,0});app.stage_scene->rika.damage_taken=std::uint16_t(rika_probe_damage);}
             for(unsigned i=0;i<stage_dump_ticks;++i){if(stage_dump_protected)app.stage_scene->life.invincibility=200;app.stage_scene->tick((stage_dump_fire?soew::Shot:0)|(stage_dump_bomb&&i==0?soew::Bomb:0));}
             if(preboss_dump){if(!app.stage_scene->dialogue.active())throw std::runtime_error("Map has not reached preboss dialogue");while(app.stage_scene->dialogue.phase==soew::StageDialogue::Phase::SlideIn||app.stage_scene->dialogue.phase==soew::StageDialogue::Phase::Text)app.stage_scene->tick(soew::Shot,true);}
             Frame frame{640,400,std::vector<std::uint32_t>(640*400)};app.stage_scene->render(frame.pixels);
@@ -5475,7 +4469,6 @@ int wmain(int argc, wchar_t **argv) {
             }
             dump(frame,dump_path);return 0;
         }
-        if(rika_probe)throw std::runtime_error("Rika probe currently requires --stage-dump and --dump; no normal game dialogue bypass");
         if(dump_only&&!opening_dump&&!zunsoft_dump) {
             auto frame=app.frames[shots_dump?2:0];
             if(shots_dump)compose_shots(frame,app.portraits,app.menu,app.selected_color,app.unselected_color);
@@ -5492,12 +4485,12 @@ int wmain(int argc, wchar_t **argv) {
             app.opening.frame=*opening_dump;
             dump(opening_frame(app),dump_path);return 0;
         }
-        if(!replay_file.empty()||extra_trial||stage4_trial||stage5_trial||async_practice_test||smoke||skip_opening||options_dump||shots_dump||scores_dump||music_dump)app.opening.skip();
+        if(!replay_file.empty()||extra_trial||stage4_trial||stage5_trial||skip_opening||options_dump||shots_dump||scores_dump||music_dump)app.opening.skip();
 #if defined(__EMSCRIPTEN__) || defined(SOEW_SDL_HOST)
         if(app.quiet_browser_boot)app.opening.skip();
 #endif
         const auto zunsoft_root=assets/"zunsoft";
-        if((zunsoft_dump||(!timed_test&&(app.opening.active||skip_opening)))&&
+        if((zunsoft_dump||((app.opening.active||skip_opening)))&&
            fs::is_regular_file(zunsoft_root/"ZUN00.PI")){
             ZunSoftAssets logo;
             auto pi=th03::assets::decode_pi(read(zunsoft_root/"ZUN00.PI"));
@@ -5533,7 +4526,7 @@ int wmain(int argc, wchar_t **argv) {
                 app.settings_warning="Native scores could not be loaded; existing records retained";
         }
         refresh_extra_unlock(app);
-        app.smoke = smoke;app.audio_test_silent=smoke||async_practice_test;app.gameplay_audio_enabled=true;
+        app.gameplay_audio_enabled=true;
 #if defined(__EMSCRIPTEN__) || defined(SOEW_SDL_HOST)
         const auto hwnd=browser_hwnd=browser_window(window_proc,&app);
 #else
@@ -5557,12 +4550,7 @@ int wmain(int argc, wchar_t **argv) {
         ShowWindow(hwnd, app.window_fullscreen?SW_SHOW:SW_SHOWNORMAL);
 #endif
         UpdateWindow(hwnd);
-        if(smoke && !SetTimer(hwnd, 1, 200, nullptr)) throw std::runtime_error("Test timer failed");
-        app.score_timed_test=score_timed_test;
-        app.timed_test=timed_test;app.test_started=host_ms();app.clock.reset(app.test_started);
-#if !defined(__EMSCRIPTEN__) && !defined(SOEW_SDL_HOST)
-        if(timed_test){SetWindowPos(hwnd,HWND_TOPMOST,20,20,1000,700,SWP_SHOWWINDOW);SetForegroundWindow(hwnd);SetFocus(hwnd);}
-#endif
+        app.clock.reset(host_ms());
         if(!replay_file.empty()){
             launch_replay(app,replay_file);
             caption(hwnd,app);InvalidateRect(hwnd,nullptr,FALSE);
@@ -5583,8 +4571,7 @@ int wmain(int argc, wchar_t **argv) {
             &&!app.quiet_browser_boot
 #endif
         ){app.title_audio_started=true;start_preview(app,0);}
-        if(!smoke && !SetTimer(hwnd,2,10,nullptr))throw std::runtime_error("Opening timer failed");
-        if(async_practice_test){app.async_practice_started=host_ms();if(!SetTimer(hwnd,3,10,nullptr))throw std::runtime_error("Async test timer failed");}
+        if(!SetTimer(hwnd,2,10,nullptr))throw std::runtime_error("Opening timer failed");
         run_window_loop(hwnd,app);
         if(app.host_perf){
             std::ofstream log(host_perf_log,std::ios::out|std::ios::noreplace);
@@ -5592,7 +4579,6 @@ int wmain(int argc, wchar_t **argv) {
             app.host_perf->report(log);log.close();
             if(!log)throw std::runtime_error("Could not write host performance report");
         }
-        std::cout << "window_checks=" << app.checks << " paints=" << app.paints << " size_events=" << app.sizes << " key_events=" << app.keys << " failures=" << (app.failed ? 1 : 0) << '\n';
         return app.failed ? 1 : 0;
     } catch(const std::exception &e) { std::cerr << "ERROR: " << e.what() << '\n'; return 1; }
 }

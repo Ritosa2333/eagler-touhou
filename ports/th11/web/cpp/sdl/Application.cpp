@@ -10,11 +10,6 @@
 #ifdef TH_ENABLE_THPRAC
 #include "ThpracUi.hpp"
 #include "../game/PracticeSections.hpp"
-#if TH11_DEVELOPMENT_HARNESS
-#include "../game/Localization.hpp"
-#include "imgui.h"
-#include "imgui_internal.h"
-#endif
 #endif
 #include "../game/PracticeBgm.hpp"
 #include "../game/MusicCatalog.hpp"
@@ -47,7 +42,6 @@
 #include "../../../portable/sdl/FrameCadence.hpp"
 #include "../../../portable/sdl/PresentationCadence.hpp"
 #include "../game/HighRefresh.hpp"
-#include "../game/PresentationAudit.hpp"
 #include "../../../portable/input/TouchController.hpp"
 #include <eagler/thprac/PracticePointer.hpp>
 #include <algorithm>
@@ -315,8 +309,6 @@ struct Application:StageResourceEffects {
         const auto before=session.state.phase;
         const GameSessionInput input{held,0,0,pause_key,bool(held&0x100),bool(held&0x2),frame_statistics.fps};
         if(!session.update(input)){error=session.error;return false;}
-        presentation_audit::simulation_tick();
-        presentation_audit::sample_state(session);
         const auto after=session.state.phase;
         if(before!=GameSessionPhase::title&&after==GameSessionPhase::title)filter_practice_music(PracticeBgmEvent::Stop);
         if(before!=GameSessionPhase::stage&&after==GameSessionPhase::stage&&session.state.frame==0)frame_statistics.reset_run();
@@ -366,20 +358,15 @@ struct Application:StageResourceEffects {
     }
     void reset_presentation_frames(){presentation_origin=0;presentation_frames=0;presentation_fps=0;}
     bool draw_session(){
-        if(presentation_audit::enabled()){
-            if(high_refresh::render_only)presentation_audit::begin_sample(high_refresh::alpha);
-            else presentation_audit::begin_reference();
-        }
         // TH10 behavior: the on-screen counter follows the presented frames, so
         // a 120/144 Hz display reads 120/144 while logic stays at 60.
         const float shown=high_refresh::render_only&&presentation_fps>0?presentation_fps:frame_statistics.fps;
         frame_text.clear();const auto label=frame_statistics.label(shown);frame_text.add(label.text.c_str(),label.position,label.style);
         if(high_refresh::render_only)presentation_frame(double(SDL_GetTicks())*.001);
-        if(!session.draw(renderer,&frame_text)){error=session.error;presentation_audit::end_frame();return false;}
+        if(!session.draw(renderer,&frame_text)){error=session.error;return false;}
 #ifdef TH_ENABLE_THPRAC
         renderer.flush();browser::ThpracUi::render(session,graphics.backend);
 #endif
-        presentation_audit::end_frame();
         graphics.present();
         return true;
     }
@@ -623,54 +610,6 @@ EMSCRIPTEN_KEEPALIVE int th11_save_replay(unsigned slot,const char* name){return
 EMSCRIPTEN_KEEPALIVE int th11_initialize(){if(!th11::sdl::app.initialize())return 0;for(auto& k:th11::sdl::keyboard_map)k.native=SDL_GetScancodeFromName(k.sdl);th11::sdl::initialize_controller();return 1;}
 EMSCRIPTEN_KEEPALIVE int th11_draw_loading(unsigned frames){return th11::sdl::app.draw_loading(frames);}
 EMSCRIPTEN_KEEPALIVE int th11_prepare_loading(){return th11::sdl::app.prepare_loading();}
-#if TH11_DEVELOPMENT_HARNESS
-#ifdef TH_ENABLE_THPRAC
-EMSCRIPTEN_KEEPALIVE int th11_probe_practice_menu(int character,int subtype,int difficulty){auto& a=th11::sdl::app;auto& s=a.session;if(!s.open_title(a.resources,false,th11::TitleScreen::Practice))return 0;s.title->selection.character=character;s.title->selection.partner=subtype;s.title->selection.difficulty=difficulty;return a.tick(0);}
-EMSCRIPTEN_KEEPALIVE const double* th11_probe_practice_state(){static double words[20];const auto& s=th11::sdl::app.session;s.practice.run.encode(words);words[14]=s.practice.menu;words[15]=s.practice.active;words[16]=s.economy.power;words[17]=s.practice.cheats;words[18]=s.practice.tracker_bombs;words[19]=s.practice.tracker_misses;return words;}
-EMSCRIPTEN_KEEPALIVE const int* th11_probe_title_state(){static int words[4];const auto* t=th11::sdl::app.session.title.get();words[0]=t?int(t->screen):-1;words[1]=t?t->substate:-1;words[2]=t?t->cursor.selected:-1;words[3]=t?t->timer.current:-1;return words;}
-EMSCRIPTEN_KEEPALIVE int th11_probe_paused(){return th11::sdl::app.session.state.phase==th11::GameSessionPhase::paused;}
-EMSCRIPTEN_KEEPALIVE int th11_probe_tracker_death(){auto* b=th11::sdl::app.session.battle.get();if(!b||!b->player)return -1;b->events.clear();if(!b->player->die())return -1;int deaths=0;for(const auto& e:b->events)if(e.kind==th11::BattleEventKind::Death)++deaths;return deaths;}
-EMSCRIPTEN_KEEPALIVE int th11_probe_function_pose(int side){auto* b=th11::sdl::app.session.battle.get();if(!b||!b->player)return 0;auto& p=b->player->motion.state;p.x=side<0?-0x5c00:side>0?0x5c00:0;p.position.x=float(p.x)/128;p.warp=p.warp_timer=0;return 1;}
-EMSCRIPTEN_KEEPALIVE const int* th11_probe_function_state(){static int out[5];const auto* b=th11::sdl::app.session.battle.get();if(!b||!b->player)return out;const auto& p=b->player->motion.state;out[0]=p.x;out[1]=p.warp;out[2]=p.weapon_mode;out[3]=b->player_input.movement.enemies;out[4]=b->player_input.movement.bomb;return out;}
-EMSCRIPTEN_KEEPALIVE unsigned th11_probe_gameplay_held(){const auto* b=th11::sdl::app.session.battle.get();return b?b->player_input.movement.held:0;}
-EMSCRIPTEN_KEEPALIVE const char* th11_probe_spell_name(unsigned id,unsigned rank){return th11::Localization::SpellName(id,"original",rank);}
-EMSCRIPTEN_KEEPALIVE const double* th11_probe_practice_pending(){static double words[th11::PracticeConfig::word_count];th11::sdl::app.session.practice.configured.encode(words);return words;}
-EMSCRIPTEN_KEEPALIVE const int* th11_probe_practice_tools(){static int words[12];const auto& s=th11::sdl::app.session.practice;words[0]=s.input.disable_xkey;words[1]=s.input.disable_shiftkey;words[2]=s.input.disable_zkey;words[3]=s.input.force_shiftkey;words[4]=s.input.enable_fast_retry;words[5]=s.show_keyboard_monitor;words[6]=s.map_inf_life_to_no_continue;words[7]=s.force_boss_move_down;words[8]=s.disable_master_display;words[9]=s.lock_marisa_b;words[10]=s.show_lock_timer;words[11]=s.all_clear_bonus;return words;}
-EMSCRIPTEN_KEEPALIVE int th11_probe_practice_popup(){return th11::browser::ThpracUi::captures_pointer(-100,-100);}
-EMSCRIPTEN_KEEPALIVE int th11_probe_records(){
- auto& a=th11::sdl::app;auto& s=a.session;if(!s.open_title(a.resources,false,th11::TitleScreen::Records))return 0;
- for(int id:{162,164,171}){auto* aggregate=s.scores.characters[6].data()+0x664+id*0x90;auto* own=s.scores.characters[0].data()+0x664+id*0x90;
-  std::snprintf(reinterpret_cast<char*>(aggregate),64,"Original spell %d",id+1);
-  const int seen=id+1,captured=id-160;std::memcpy(aggregate+0x84,&seen,4);std::memcpy(own+0x80,&captured,4);std::memcpy(own+0x84,&seen,4);
- }return a.tick(0);
-}
-EMSCRIPTEN_KEEPALIVE unsigned th11_probe_practice_windows(){unsigned mask=0;const char* names[]{"Mod Menu###th11-thprac-overlay","Tracker###th11-thprac-tracker","Advanced Options###th11-thprac-advanced"};for(unsigned i=0;i<3;++i){auto* w=ImGui::FindWindowByName(names[i]);if(w&&w->Active&&!w->Hidden)mask|=1u<<i;}return mask;}
-static std::vector<th11::u8> th11_probe_replay;
-EMSCRIPTEN_KEEPALIVE int th11_probe_practice_save(){return th11::sdl::app.session.save_replay("THPRAC",th11_probe_replay,true);}
-EMSCRIPTEN_KEEPALIVE unsigned th11_probe_practice_replay_size(){return unsigned(th11_probe_replay.size());}
-EMSCRIPTEN_KEEPALIVE const th11::u8* th11_probe_practice_replay_data(){return th11_probe_replay.data();}
-EMSCRIPTEN_KEEPALIVE int th11_probe_practice_play(){auto& a=th11::sdl::app;return a.session.begin_replay(a.resources,th11_probe_replay.data(),unsigned(th11_probe_replay.size()))&&a.tick(0);}
-#endif
-EMSCRIPTEN_KEEPALIVE int th11_tick(unsigned held){return !th11::sdl::running&&th11::sdl::app.tick(held)?1:0;}
-EMSCRIPTEN_KEEPALIVE int th11_probe_platform_tick(){return !th11::sdl::running&&th11::sdl::sample_and_tick()?1:0;}
-EMSCRIPTEN_KEEPALIVE float th11_probe_player_x(){return th11::sdl::touch_state().x;}
-EMSCRIPTEN_KEEPALIVE int th11_probe_touch_motion(){const auto* b=th11::sdl::app.session.battle.get();return b?b->player_input.movement.touch_mode:0;}
-EMSCRIPTEN_KEEPALIVE int th11_probe_stage(unsigned stage,int character,int subtype,int difficulty){return th11::sdl::app.restart(stage,character,subtype,difficulty);}
-EMSCRIPTEN_KEEPALIVE int th11_probe_finish(){auto& s=th11::sdl::app.session;if(!s.battle)return 0;s.economy.score_units=1234567;s.battle->completion.state.exit=th11::StageExit::Ending;return 1;}
-EMSCRIPTEN_KEEPALIVE int th11_probe_complete(){auto& s=th11::sdl::app.session;return s.battle&&s.battle->dialogue_stage_complete();}
-EMSCRIPTEN_KEEPALIVE int th11_probe_dialogue(int id){auto& app=th11::sdl::app;return app.session.battle&&app.session.battle->start_dialogue(id)&&app.text_events();}
-EMSCRIPTEN_KEEPALIVE unsigned th11_text_writes(){return th11::sdl::app.fonts.writes;}
-EMSCRIPTEN_KEEPALIVE int th11_audio_probe(unsigned command,int value,float x){
-    auto& a=th11::sdl::app.audio;
-    if(command==0)return a.music(value);
-    if(command==1){a.effects.positioned(value,x);a.update();return 1;}
-    if(command==2){for(unsigned n=1;n<=56;++n)a.sound_stop(n);a.effects.reset();return a.music(-1);}
-    if(command==3){a.fade_music(value);return 1;}
-    if(command==4){a.update();return 1;}
-    return 0;
-}
-EMSCRIPTEN_KEEPALIVE const float* th11_audio_samples(){static float pcm[2048];return th11::sdl::app.audio.mix(pcm,1024)?pcm:nullptr;}
-#endif
 EMSCRIPTEN_KEEPALIVE const char* th11_error(){return th11::sdl::app.error.c_str();}
 EMSCRIPTEN_KEEPALIVE unsigned th11_frame(){return th11::sdl::app.session.state.frame;}
 EMSCRIPTEN_KEEPALIVE unsigned th11_phase(){return unsigned(th11::sdl::app.session.state.phase);}
@@ -728,83 +667,6 @@ EMSCRIPTEN_KEEPALIVE const unsigned* th11_presentation_state(){
     return state;
 }
 #endif
-#ifdef TH_PRESENTATION_AUDIT
-EMSCRIPTEN_KEEPALIVE void th11_loop_start();
-// A launch may finish after the lab has already frozen the session; block the
-// shell's loop start until resume() so freeze is not silently undone.
-bool presentation_lab_frozen=false;
-// Isolated diagnostic driver. Freeze stops the display callback without an
-// in-game pause; tick and draw are separate transactions.
-EMSCRIPTEN_KEEPALIVE int presentation_lab_freeze(){
-    using namespace th11::sdl;
-    presentation_lab_frozen=true;
-    if(!running)return 0;
-    running=false;++loop_epoch;previous_frame=-1;cadence.reset();presentation.reset();presentation_gate.reset();
-    app.audio.suspend(true);clear_inputs();app.graphics.backend.defer=false;
-    return 0;
-}
-EMSCRIPTEN_KEEPALIVE int presentation_lab_resume(){
-    using namespace th11::sdl;
-    presentation_lab_frozen=false;
-    if(running)return 0;
-    th11_loop_start();
-    return running?0:1;
-}
-EMSCRIPTEN_KEEPALIVE int presentation_lab_tick(){
-    using namespace th11::sdl;
-    if(running)return -1;
-    // The lab studies the high-refresh presentation, so authoritative
-    // references use the same continuous-submission rule as live 120 Hz.
-    th11::high_refresh::smooth_submission=true;
-    return sample_and_tick()?0:1;
-}
-EMSCRIPTEN_KEEPALIVE int presentation_lab_draw(float alpha,int world){
-    using namespace th11::sdl;
-    if(running)return -1;
-    ++presentation_draws;
-    return app.presentation_draw(alpha,true,world!=0)?0:1;
-}
-// Opens a real stage through the production restart path so a diagnostic
-// session has gameplay owners to observe. Diagnostic builds only.
-EMSCRIPTEN_KEEPALIVE int presentation_lab_start_stage(unsigned stage,int character,int subtype,int difficulty){
-    using namespace th11::sdl;
-    if(running)return -1;
-    return app.restart(stage,character,subtype,difficulty)?0:1;
-}
-// Recompute the authoritative digests for every read so a draw-only pass is
-// compared against the current state, not a cached post-update snapshot.
-extern "C" EAGLER_WASM_EXPORT("audit_state") const th11::u32* audit_state_live(){
-    th11::presentation_audit::sample_state(th11::sdl::app.session);
-    return th11::presentation_audit::state();
-}
-EMSCRIPTEN_KEEPALIVE void presentation_lab_fault(unsigned on){th11::presentation_audit::fault(on!=0);}
-EMSCRIPTEN_KEEPALIVE int presentation_lab_gate(){using namespace th11::sdl;return presentation_gate.primed?1:0;}
-EMSCRIPTEN_KEEPALIVE int presentation_lab_world_frozen(){return interpolation_ready()?0:1;}
-// Start an archive demo (0..3) or an explicit replay payload without the title
-// menu, so a campaign can cover real stage/boss motion.
-// Read-only replay metadata: [count, character, subtype, difficulty,
-// stage1..7 numbers, stage1..7 frames].
-EMSCRIPTEN_KEEPALIVE const unsigned* presentation_lab_replay_info(const unsigned char* data,unsigned size){
-    static unsigned info[20]{};
-    th11::Replay replay;
-    if(!data||!replay.open(data,size)){info[0]=0;return info;}
-    info[0]=replay.stage_count();info[1]=replay.character();info[2]=replay.subtype();info[3]=replay.difficulty();
-    for(th11::u32 i=0;i<8;++i){const auto* stage=replay.stage(i);info[4+i]=stage?stage->number:0u;info[12+i]=stage?stage->frames:0u;}
-    return info;
-}
-EMSCRIPTEN_KEEPALIVE int presentation_lab_demo(unsigned index){
-    using namespace th11::sdl;
-    if(running)return -1;
-    if(!app.session.load_demo(index))return 1;
-    return app.tick(0)?0:2;
-}
-EMSCRIPTEN_KEEPALIVE int presentation_lab_replay(const unsigned char* data,unsigned size,unsigned stage){
-    using namespace th11::sdl;
-    if(running||!data||size<16)return -1;
-    if(!app.session.begin_replay(app.resources,data,size,stage,false))return 1;
-    return app.tick(0)?0:2;
-}
-#endif
 static bool display_frame(double time,bool follow_vsync=false){
     using namespace th11::sdl;
 #ifdef __EMSCRIPTEN__
@@ -851,9 +713,6 @@ static bool display_frame(double time,bool follow_vsync=false){
 
 EMSCRIPTEN_KEEPALIVE void th11_loop_start(){
     using namespace th11::sdl;
-#ifdef TH_PRESENTATION_AUDIT
-    if(presentation_lab_frozen)return;
-#endif
     if(running||!app.initialized)return;app.release_loading();
     running=true;suspended=false;previous_frame=-1;cadence.reset();
 #ifdef TH_ENABLE_THPRAC

@@ -1,0 +1,111 @@
+import test from 'node:test';
+import assert from 'node:assert/strict';
+import {createHash} from 'node:crypto';
+import {runInNewContext} from 'node:vm';
+import {loadRuntime} from '../../th13/managed-runtime.mjs';
+import {variants} from '../../th13/variants.mjs';
+
+for (const {variant, entry} of variants) {
+  const check = (name, body) => test(variant + ' ' + name, body);
+
+  check('managed DATA accepts a parent-realm ArrayBuffer and rejects invalid buffers', async t => {
+    const {runtimeAssets} = await import(new URL('web/sdl-runtime/runtime-assets.mjs', entry));
+    const sha256 = createHash('sha256').update(Uint8Array.of(0)).digest('hex');
+    const files = [...runtimeAssets, 'thbgm.fmt'].map((file, offset) =>
+      ({path: 'assets/' + file, offset, bytes: 1, sha256}));
+    const encoded = new TextEncoder().encode(JSON.stringify({schema: 'th13-prepared-content/1', game: 'th13', files}));
+    const valid = runInNewContext('new ArrayBuffer(size)', {size: 12 + encoded.length + files.length});
+    new Uint8Array(valid).set(new TextEncoder().encode('TH13PK01'));
+    new DataView(valid).setUint32(8, encoded.length, true);
+    new Uint8Array(valid, 12).set(encoded);
+    const validate = buffer => loadRuntime(t, {variant, managedData: async request => {
+      assert.deepEqual(request, {game: 'th13', epoch: 8, generation: 'installed-generation'});
+      return {buffer};
+    }});
+    await validate(valid);
+    const detached = new ArrayBuffer(32);
+    structuredClone(detached, {transfer: [detached]});
+    for (const invalid of [null, {}, new Uint8Array(32), new ArrayBuffer(0), detached,
+      new SharedArrayBuffer(32), {byteLength: 32, [Symbol.toStringTag]: 'ArrayBuffer'}]) {
+      await assert.rejects(validate(invalid), /游戏资源包无效/);
+    }
+  });
+
+  async function start(t, options = {}, extra = {}) {
+    const calls = [];
+    const core = Object.fromEntries(['touch_options', 'touch_controls', 'touch_cancel', 'touch'].map(key => {
+      const name = '_th13_' + key;
+      return [name, (...args) => calls.push([name, ...args])];
+    }));
+    const runtime = await loadRuntime(t, {variant, core: {...core, ...extra}});
+    await runtime.send('configure', {music: 'none', options});
+    await runtime.send('launch');
+    const practice = {open: false};
+    if (variant === 'normal') runtime.document.getElementById = id => id === 'th13-practice' && practice.open ? practice : null;
+    return {...runtime, calls, practice};
+  }
+
+  check('managed touch settings reach native endpoints with clamped sensitivity', async t => {
+    const options = {touchEnabled: true, touchMovementMode: 'touch-unlimited',
+      touchSensitivity: 900, touchFocusMode: 'two-finger', doubleTapBombEnabled: true};
+    const {send, calls} = await start(t, options);
+    assert.deepEqual(calls.at(-1), ['_th13_touch_options', 1, 1, 3, 1, 1]);
+    calls.length = 0;
+    await send('touch-controls', {touchSensitivity: 200, fireEnabled: true, focusEnabled: true,
+      bombSerial: 12, escapeSerial: 8, joystickX: 32767, joystickY: -100});
+    assert.deepEqual(calls.at(-1), ['_th13_touch_controls', 1, 1, 1, 12, 8, 32767, -100]);
+    assert.deepEqual(calls.find(row => row[0] === '_th13_touch_options'), ['_th13_touch_options', 1, 1, 2, 1, 1]);
+    calls.length = 0;
+    await send('touch-controls', {touchSensitivity: 99});
+    assert.equal(options.touchSensitivity, 200);
+    assert.equal(calls.some(row => row[0] === '_th13_touch_options'), false);
+  });
+
+  check('managed direct touch normalizes coordinates and fails closed outside live input', async t => {
+    const options = {touchEnabled: true};
+    const {send, calls, document, practice} = await start(t, options);
+    calls.length = 0;
+    const down = {type: 'down', id: 7, x: .42, y: .35};
+    await send('direct-touch', down);
+    assert.deepEqual(calls, [['_th13_touch', 0, 7, .5, .5]]);
+    calls.length = 0;
+    await send('direct-touch', {...down, x: NaN});
+    document.hidden = true;
+    await send('direct-touch', down);
+    document.hidden = false;
+    if (variant === 'normal') {
+      practice.open = true;
+      await send('direct-touch', down);
+      practice.open = false;
+    }
+    options.touchEnabled = false;
+    await send('direct-touch', down);
+    assert.deepEqual(calls, []);
+    await send('touch-cancel');
+    assert.deepEqual(calls, [['_th13_touch_cancel']]);
+  });
+
+  check('managed pointer cancellation releases only the cancelled finger', async t => {
+    const {calls, canvas, practice} = await start(t, {touchEnabled: true});
+    calls.length = 0;
+    const cancel = pointerId => canvas.dispatchEvent(Object.assign(new Event('pointercancel'), {
+      pointerType: 'touch', pointerId, clientX: 420, clientY: 280,
+    }));
+    cancel(22);
+    if (variant === 'normal') { practice.open = true; cancel(23); }
+    assert.deepEqual(calls, [['_th13_touch', 2, 22, .5, .5]]);
+  });
+
+  check('managed frame callback reports the actual SDL audio queue', async t => {
+    const {core, events} = await start(t, {}, {th13Audio: {device: true, failed: false,
+      mixedFrames: 44100, queuedFrames: 4410, sampleRate: 44100, track: 2, musicCursor: 100, suspended: false}});
+    core.onGameFrame(true, 4, 1);
+    const audio = events.find(({event}) => event === 'audio-health');
+    assert.equal(audio.ready, true);
+    assert.equal(audio.renderedFrames, 44100);
+    assert.equal(audio.queuedFrames, 4410);
+    assert.equal(audio.queuedMs, 100);
+    assert.equal(audio.track, 2);
+    assert.equal(audio.errorCode, 0);
+  });
+}

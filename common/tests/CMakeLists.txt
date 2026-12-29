@@ -386,10 +386,16 @@ if(EAGLER_COMMON_TEST_GAME STREQUAL "all")
     if(Python3_Interpreter_FOUND)
         add_test(NAME eagler-common.consumers
             COMMAND "${Python3_EXECUTABLE}" "${CMAKE_CURRENT_SOURCE_DIR}/consumer-contract.py")
+        execute_process(COMMAND "${Python3_EXECUTABLE}" -B -c "from unicorn import Uc, UC_ARCH_X86"
+            RESULT_VARIABLE unicorn_status ERROR_QUIET)
+        if(unicorn_status EQUAL 0)
+            foreach(name IN ITEMS ghost-rescue ghost-life team-bomb boss-resistance)
+                add_test(NAME "eagler-common.pc98.th04-${name}"
+                    COMMAND "${Python3_EXECUTABLE}" -B "${CMAKE_CURRENT_SOURCE_DIR}/../../tests/gameplay/th04/${name}.py")
+            endforeach()
+        endif()
         find_program(EAGLER_COMMON_NASM NAMES nasm)
         if(EAGLER_COMMON_NASM)
-            execute_process(COMMAND "${Python3_EXECUTABLE}" -B -c "from unicorn import Uc, UC_ARCH_X86"
-                RESULT_VARIABLE unicorn_status ERROR_QUIET)
             file(GLOB guest_tests CONFIGURE_DEPENDS "${CMAKE_CURRENT_SOURCE_DIR}/test_pc98_*.py"
                 "${CMAKE_CURRENT_SOURCE_DIR}/../families/pc98/test-practice-*.py")
             foreach(guest_test IN LISTS guest_tests)

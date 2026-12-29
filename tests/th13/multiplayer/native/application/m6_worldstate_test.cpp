@@ -1,4 +1,5 @@
-#include "test_paths.hpp"
+#include "audio/offline.hpp"
+#include "harness/test_paths.hpp"
 #include "ecl/ecl_test_fixtures.hpp"
 #include "game/AnmManager.hpp"
 #include "game/FrameScheduler.hpp"
@@ -474,7 +475,7 @@ bool p32_pin_boot(App& app, const char* save_name) {
     th13test::set_save_path(save_name);
     const char* asset_root = std::getenv("TH13_NATIVE_ASSET_ROOT");
     if (!asset_root || !*asset_root) return false;
-    if (!app.audio_device.initialize_for_test(
+    if (!th13test::load_music(app.audio_device,
             asset_root, std::string(std::getenv("TH13_NATIVE_REPO_ROOT")
                                        ? std::getenv("TH13_NATIVE_REPO_ROOT")
                                        : "../../..") +
@@ -1483,8 +1484,42 @@ TEST(v2_dead_slot_poison_and_negative_controls) {
     const auto clean_full = clean_snap.digest();
     const auto clean_core = clean_snap.digest_core();
 
-    registry.poison_dead_slots_for_test();
-    if (app.run->presentation) app.run->presentation->poison_dead_slots_for_test();
+    // Discard in reverse order so the next allocation sees the same free list.
+    std::array<AnmVm*, 16> recycled{};
+    for (auto& vm : recycled) {
+        vm = registry.allocate();
+        CHECK(vm && registry.pool_slot(*vm) < 0x1fffu);
+        if (!vm) return;
+        vm->visual.translation = {10000.f, -20000.f, 777.f};
+        vm->variables.position = {-9999.f, 8888.f, -333.f};
+        for (auto& value : vm->variables.integers) value = 0x13572468;
+        vm->visual.color = 0xdeadbeefu;
+        vm->visual.flags = 0x55aa55aau;
+        vm->timer.set(9876);
+        vm->age.set(5432);
+    }
+    for (auto vm = recycled.rbegin(); vm != recycled.rend(); ++vm)
+        CHECK(registry.discard(**vm));
+    {
+        AnmManager manager(app.visual, app.animations.scene_environment());
+        StagePresentation presentation(manager, app.renderer, {}, 0);
+        StagePresentation::SnapshotData input, output;
+        CHECK(presentation.capture_presentation(input));
+        input.bullets.resize(1);
+        input.bullets[0].has_vm = true;
+        input.bullet_vms.resize(1);
+        input.bullet_vms[0].visual.color = 0xfeedfaceu;
+        for (bool live : {false, true}) {
+            input.bullets[0].active = live;
+            CHECK(presentation.restore_presentation(input));
+            CHECK(presentation.capture_presentation(output));
+            CHECK_EQ(output.bullets.size(), 1u);
+            if (output.bullets.empty()) return;
+            CHECK_EQ(output.bullets[0].has_vm, live);
+            CHECK_EQ(output.bullet_vms.size(), size_t(live));
+            if (!output.bullet_vms.empty()) CHECK_EQ(output.bullet_vms[0].visual.color, 0xfeedfaceu);
+        }
+    }
     CHECK(poisoned_snap.capture(battle, app.visual, nullptr, app.run->presentation.get(),
                                 app.run.get(), app.run_transition.handle()));
     CHECK_EQ(poisoned_snap.digest(), clean_full);

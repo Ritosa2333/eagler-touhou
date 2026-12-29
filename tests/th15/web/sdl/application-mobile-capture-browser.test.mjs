@@ -1,5 +1,5 @@
-import {root as webRoot} from '../target.mjs';
-import {pathToFileURL as webURL} from 'node:url';
+import {pathToFileURL as directoryURL} from 'node:url';
+import {web as selectedWeb, coreOutput} from '../target.mjs';
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import {createServer} from 'node:http';
@@ -11,14 +11,14 @@ import {launchBrowser} from '../../../../tools/browser/launch.mjs';
 // Private resources are operator inputs, never downloaded or checked in.
 const input=process.env.TH15_CAPTURE_INPUT;
 const fonts=process.env.TH15_CAPTURE_FONTS;
-const root=webURL(webRoot);
+const root=directoryURL(selectedWeb+'/');
 test('real stages 3/6 with THPrac preserve only the current moving marker',{
- skip:!input||!fonts?'Set TH15_CAPTURE_INPUT (import tree) and TH15_CAPTURE_FONTS':false,
  timeout:600000
 },async()=>{
+ assert.ok(input && fonts, "Set TH15_CAPTURE_INPUT and TH15_CAPTURE_FONTS");
  const paths=new Map([
   ['/module.mjs',new URL('artifacts/sdl-application/th15-application.mjs',root)],
-  ['/gpu-diagnostics.mjs',new URL('sdl-runtime/gpu-diagnostics.mjs',root)],
+  ['/gpu-diagnostics.mjs',new URL('../../../render/th15/mobile-gpu/gpu-diagnostics.mjs',import.meta.url)],
   ['/th15-application.wasm',new URL('artifacts/sdl-application/th15-application.wasm',root)],
   ['/th15.dat',resolve(input,'games/th15/th15.dat')],
   ['/unifont.otf',resolve(input,'shared/unifont.otf')],
@@ -81,8 +81,8 @@ test('real stages 3/6 with THPrac preserve only the current moving marker',{
    assert.ok(samples.some(s=>s.state[3]>100),'real projectile-heavy frames must be exercised');
    if(copies)assert.ok(samples.at(-1).state[2]>7000,'real game captures must use the new transfer path');
    else assert.equal(samples.at(-1).state[2],0,'baseline must use the original raster path');
-   await mkdir(new URL('artifacts/cpp/verification/',root),{recursive:true});
-   await page.locator('canvas').screenshot({path:fileURLToPath(new URL('artifacts/cpp/verification/capture-stage'+stage+'.png',root))});
+   await mkdir(new URL('verification/',directoryURL(coreOutput+'/')),{recursive:true});
+   await page.locator('canvas').screenshot({path:fileURLToPath(new URL('verification/capture-stage'+stage+'.png',directoryURL(coreOutput+'/')))});
    const diagnostics=await page.evaluate(()=>th15GpuDiagnostics.report());
    assert.ok(diagnostics.gpu?.version,'report must use the live rendering context');
    assert.equal(diagnostics.profile.copies,copies);
@@ -90,6 +90,6 @@ test('real stages 3/6 with THPrac preserve only the current moving marker',{
    await page.evaluate(()=>fixture._application_close());await page.close();
   }
   assert.deepEqual(errors,[]);
-  await writeFile(new URL('artifacts/cpp/verification/mobile-capture.json',root),JSON.stringify({observations,scope:'Automated desktop GPU with mobile viewport/touch, real STD/ECL stages 3 and 6, THPrac, original chapter animation and a moving marker. Not physical Android acceptance.'},null,2));
+  await writeFile(new URL('verification/mobile-capture.json',directoryURL(coreOutput+'/')),JSON.stringify({observations,scope:'Automated desktop GPU with mobile viewport/touch, real STD/ECL stages 3 and 6, THPrac, original chapter animation and a moving marker. Not physical Android acceptance.'},null,2));
  }finally{await browser?.close();await new Promise(r=>server.close(r));}
 });

@@ -1,6 +1,6 @@
 #!/usr/bin/env bash
 # 本机编译 harness 并运行整套测试，或用仓库选测入口运行指定的文件和用例。
-# bash tests/th16/run.sh [tests/th16/rng.test.mjs -t 'step32 seed 0']
+# bash tests/th16/run.sh [tests/th16/harness/rng.test.mjs -t 'step32 seed 0']
 set -euo pipefail
 here="$(cd "$(dirname "$0")" && pwd)"
 root="$(cd "$here/../.." && pwd)"
@@ -15,4 +15,4 @@ fi
 if (( $# )); then
   exec node "$root/tools/ports/required-tests.mjs" "$@"
 fi
-exec node --test --test-concurrency=1 "$here"/*.test.mjs
+exec node --test --test-concurrency=1 "$here"/harness/*.test.mjs

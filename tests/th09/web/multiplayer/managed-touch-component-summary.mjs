@@ -1,4 +1,5 @@
 // Summarize already-retained component runs; never rerun tests or infer phone timing.
+import {evidenceOutput} from './evidence-paths.mjs';
 import assert from 'node:assert/strict';
 import {createHash} from 'node:crypto';
 import {readFileSync, writeFileSync, existsSync} from 'node:fs';
@@ -38,7 +39,7 @@ assert.equal(nativeResults.length,1);const nativeResult=nativeResults[0];
 assert.equal(nativeResult.passed,true);assert.equal(nativeResult.groups,9);assert.equal(nativeResult.assertions,520);assert.equal(nativeResult.legacyVerify,0);
 const nativeReport=resolve(evidenceRoot,'managed-touch-native-c1/touch-controller-report.json');
 assert.equal(readJson(nativeReport).passed,true);
-const output=resolve(root,'docs/multiplayer/rollback-managed-touch-component-evidence.json');
+const output=evidenceOutput('rollback-managed-touch-component-evidence.json');
 assert.equal(existsSync(output),false,'do not overwrite retained component evidence');
 const result={schema:'th09-managed-touch-component-evidence/v1',createdAt:new Date().toISOString(),
  scope:'Actual managed listeners with controlled dependencies and stub native, plus production C++ TouchController component. Not real Launcher/device, elapsed input latency, whole game or FPS acceptance.',

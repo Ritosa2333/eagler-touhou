@@ -1,6 +1,6 @@
 import test from "node:test";import assert from "node:assert/strict";import {readFileSync,readdirSync} from "node:fs";import {resolve} from "node:path";
 import {core,oracle,memory,string,root,report,enableNativeMath} from "./helpers.mjs";
-import {resource as eclResource,ins as eclIns,bits} from "./ecl-fixtures.mjs";
+import {resource as eclResource,ins as eclIns,bits} from "../../../gameplay/ecl-fixtures.mjs";
 function resourceLoader(m){const bank=m.allocate(0x13c),path=m.allocate(256),vtable=m.allocate(0x60),texture=m.allocate(16);let source,width,height;m.u32(texture,vtable);
  m.replace(0x490cf2,"fixture format path",()=>0);m.replace(0x402db0,"read ANM fixture",()=>{const p=m.allocate(source.length);m.write(p,source);if(m.reg("EDX"))m.u32(m.reg("EDX"),source.length);return p;},1);
  const desc=m.registerImport({dll:"fixture",name:"texture description",argc:3,handler:()=>{const p=m.u32(m.reg("ESP")+12);m.view(p,32).fill(0);m.u32(p+24,width);m.u32(p+28,height);return 0;}});m.u32(vtable+0x44,desc);

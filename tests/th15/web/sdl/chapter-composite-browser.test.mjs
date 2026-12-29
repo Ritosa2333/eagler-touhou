@@ -1,5 +1,5 @@
-import {root as webRoot} from '../target.mjs';
-import {pathToFileURL as webURL} from 'node:url';
+import {pathToFileURL as directoryURL} from 'node:url';
+import {web as selectedWeb} from '../target.mjs';
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import {createServer} from 'node:http';
@@ -7,7 +7,7 @@ import {readFile} from 'node:fs/promises';
 import {launchBrowser} from '../../../../tools/browser/launch.mjs';
 
 for(const scale of [1,2])test('original chapter animation cannot retain previous moving-object frames at '+scale+'x', async () => {
- const root=webURL(webRoot);
+ const root=directoryURL(selectedWeb+'/');
  const html='<canvas id="canvas" width="640" height="480"></canvas><script type="module">import factory from "/module.mjs";window.fixture=await factory({canvas:document.querySelector("canvas")});</script>';
  const paths=new Map([
   ['/module.mjs',new URL('artifacts/sdl-graphics/th15-graphics.mjs',root)],

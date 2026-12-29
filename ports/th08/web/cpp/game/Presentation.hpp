@@ -23,9 +23,6 @@ inline float alpha=1.0f;
 inline float world_alpha=1.0f;
 inline bool active=false;
 inline bool render_only=false;
-#if defined(TH_PRESENTATION_AUDIT)
-inline bool audit_hold_interpolation=false;
-#endif
 inline void begin(float value,bool enabled,bool only,bool world_enabled=true)noexcept{
     alpha=enabled?std::clamp(value,0.0f,2.0f):1.0f;
     world_alpha=enabled&&world_enabled?alpha:1.0f;
@@ -34,16 +31,10 @@ inline void begin(float value,bool enabled,bool only,bool world_enabled=true)noe
 }
 inline void end()noexcept{alpha=world_alpha=1.0f;active=false;render_only=false;}
 inline float lerp(float previous,float current)noexcept{
-#if defined(TH_PRESENTATION_AUDIT)
-    if(audit_hold_interpolation)return current;
-#endif
     if(alpha==1)return current;if(alpha<=0)return previous;
     return previous+(current-previous)*alpha;
 }
 inline float lerp_world(float previous,float current)noexcept{
-#if defined(TH_PRESENTATION_AUDIT)
-    if(audit_hold_interpolation)return current;
-#endif
     if(world_alpha==1)return current;if(world_alpha<=0)return previous;
     return previous+(current-previous)*world_alpha;
 }

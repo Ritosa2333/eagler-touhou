@@ -26,23 +26,6 @@ namespace web_sfx = eagler::audio::web_sfx;
 
 #include <eagler/audio/StbVorbis.hpp>
 
-static void ObserveBgmPlayback(SoundPlayer& player, const SoundPlayerCommand& command)
-{
-#ifdef __EMSCRIPTEN__
-    if (player.backgroundMusic && ma_sound_is_playing(player.backgroundMusic))
-    {
-        const char* path = command.arg1 >= 0 ? player.bgmFileNames[command.arg1] : command.string;
-        EM_ASM({
-            if (Module.eaglerOptions?.netplayRollbackAudit) {
-                globalThis.__eaglerNetplayBgmStarted ||= [];
-                globalThis.__eaglerNetplayBgmStarted.push(UTF8ToString($0));
-            }
-        }, path);
-    }
-#else
-    (void)player; (void)command;
-#endif
-}
 
 SoundBufferIdxVolume SOUND_BUFFER_IDX_VOL[38] = {
     {0, -2000, 0},   {0, -2500, 0},   {1, -1200, 5},   {1, -1500, 5},   {2, -1000, 100},
@@ -1397,7 +1380,6 @@ loop:
                     ma_sound_set_volume(this->backgroundMusic, musicGain);
 #endif
                     ma_sound_start(this->backgroundMusic);
-                    ObserveBgmPlayback(*this, *commandCursor);
                 }
             }
             else if (commandCursor->arg2 >= 20)
@@ -1432,7 +1414,6 @@ loop:
             ma_sound_set_volume(this->backgroundMusic, musicGain);
 #endif
             ma_sound_start(this->backgroundMusic);
-            ObserveBgmPlayback(*this, *commandCursor);
         }
         else if (commandCursor->arg2 >= 7)
         {

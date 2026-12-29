@@ -1,8 +1,7 @@
-import {load} from '../target.mjs';
+import {PEImage} from '../../../runtime/pe.mjs';
 // Development-only reference DLL. No Windows library enters the browser build.
 import {readFileSync} from 'node:fs';
 import {resolve} from 'node:path';
-const {PEImage}=await load('scripts/native/pe.mjs');
 import {root,sha} from './helpers.mjs';
 export function graphicsOracle(m){
  const bytes=readFileSync(resolve(root,'reference/native/d3dx9_37.dll'));

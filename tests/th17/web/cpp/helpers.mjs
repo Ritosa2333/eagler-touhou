@@ -1,20 +1,35 @@
-import {output,load,root} from '../target.mjs';
 import {readFileSync,writeFileSync,mkdirSync,readdirSync} from 'node:fs';
+import {root, output as coreOutput} from '../target.mjs';
 import {resolve} from 'node:path';
 import {createHash} from 'node:crypto';
-import {WASI} from 'node:wasi';
-const {NativeMachine}=await load('scripts/native/machine.mjs');
+import {instantiateCore, memory} from '../../../runtime/wasi-core.mjs';
+export {memory};
+import {pathToFileURL} from 'node:url';
+import {NativeMachine} from '../../../runtime/native-machine.mjs';
 export {root};
+const wasm=resolve(coreOutput,'game-core-test.wasm');
 export const target=JSON.parse(readFileSync(resolve(root,'target.json'),'utf8'));
 export const sha=b=>createHash('sha256').update(b).digest('hex');
-export const memory=(c,p,n)=>new Uint8Array(c.memory.buffer,p,n);
 export function string(c,p){const b=memory(c,p,Math.min(1024,c.memory.buffer.byteLength-p)),n=b.indexOf(0);return Buffer.from(b.subarray(0,n<0?b.length:n)).toString();}
 const loadedCoreHashes=new WeakMap();
+let coreSha256;
 export const coreHash=c=>loadedCoreHashes.get(c);
-export async function core(){const wasi=new WASI({version:'preview1',args:[],env:{},preopens:{}}),bytes=readFileSync(resolve(output,'game-core-test.wasm'));const {instance}=await WebAssembly.instantiate(bytes,{wasi_snapshot_preview1:wasi.wasiImport});wasi.initialize(instance);loadedCoreHashes.set(instance.exports,sha(bytes));return instance.exports;}
+export async function core(){
+  const bytes=readFileSync(wasm);
+  const exports=await instantiateCore(bytes);
+  coreSha256=sha(bytes);
+  loadedCoreHashes.set(exports,coreSha256);
+  return exports;
+}
+
 export async function oracle(options={}){
  const original=readFileSync(resolve(root,target.executable));if(sha(original)!==target.sha256)throw Error('TH17 executable identity changed');
- const m=await NativeMachine.create(original,{...options,wasmBinary:readFileSync(resolve(root,'reference/native/unicorn-bounded.wasm'))});m.resetThreadFPU();
+ const m=await NativeMachine.create(original,{
+  ...options, web:root,
+  unicornModule:process.env.TH17_UNICORN_MODULE ? pathToFileURL(process.env.TH17_UNICORN_MODULE) : undefined,
+  wasmBinary:readFileSync(resolve(root,'reference/native/unicorn-bounded.wasm')),
+ });
+ m.resetThreadFPU();
  // Host allocation/CRT memory functions only. Game logic stays in the original image.
  for(const at of [0x47ef94,0x47b250,0x48a9bb])m.replace(at,'allocate',()=>m.allocate(m.u32(m.reg('ESP')+4)));
  for(const at of [0x47ef9f,0x47b280,0x48aa09])m.replace(at,'free',()=>0);
@@ -24,7 +39,7 @@ export async function oracle(options={}){
  m.onImport=e=>{if(e.handler)m.ret(e.handler(),e.argc);else throw Error('Unimplemented original import '+e.dll+'!'+e.name);};
  return m;
 }
-export function report(name,data){const dir=resolve(output,'verification');mkdirSync(dir,{recursive:true});writeFileSync(resolve(dir,name+'.json'),JSON.stringify({date:new Intl.DateTimeFormat('en-CA',{timeZone:'Asia/Shanghai'}).format(new Date()),target,coreSha256:sha(readFileSync(resolve(output,'game-core-test.wasm'))),...data},null,2)+'\n');}
+export function report(name,data){const dir=resolve(coreOutput,'verification');mkdirSync(dir,{recursive:true});writeFileSync(resolve(dir,name+'.json'),JSON.stringify({date:new Intl.DateTimeFormat('en-CA',{timeZone:'Asia/Shanghai'}).format(new Date()),target,coreSha256,...data},null,2)+'\n');}
 // Unicorn's TCI backend omits these two SSE word opcodes. Only the test oracle
 // expands them into equivalent memory moves; original numeric functions run.
 export function enableNativeMath(m){

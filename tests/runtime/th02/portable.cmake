@@ -1,0 +1,13 @@
+include(CTest)
+add_executable(th02-virtual-input "${CMAKE_CURRENT_LIST_DIR}/../../input/th02/virtual-input.cpp")
+target_include_directories(th02-virtual-input PRIVATE native-solo/src)
+target_compile_features(th02-virtual-input PRIVATE cxx_std_20)
+add_test(NAME th02-virtual-input COMMAND th02-virtual-input)
+set(TH02_TEST_DATA "" CACHE FILEPATH "Optional local th02.data for co-op regression")
+if(TH02_TEST_DATA)
+    add_executable(th02-confirmed "${CMAKE_CURRENT_LIST_DIR}/../../netplay/th02/confirmed.cpp")
+    target_link_libraries(th02-confirmed PRIVATE th02_host)
+    add_test(NAME th02-confirmed COMMAND th02-confirmed "${TH02_TEST_DATA}"
+        "${CMAKE_CURRENT_BINARY_DIR}/isolated-coop" "${CMAKE_CURRENT_SOURCE_DIR}/../../common/fonts")
+    set_tests_properties(th02-confirmed PROPERTIES ENVIRONMENT "SDL_VIDEO_DRIVER=dummy")
+endif()

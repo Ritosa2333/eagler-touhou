@@ -3,7 +3,6 @@
 #include "multiplayer/WorldState.hpp"
 #include <eagler/gameplay/CooperativeRules.hpp>
 #include "movement_fixture.hpp"
-#include "test_paths.hpp"
 #include <memory>
 #include "../../../runtime/cooperative-life-cases.hpp"
 using namespace th13;

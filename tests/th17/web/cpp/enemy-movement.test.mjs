@@ -1,6 +1,6 @@
 import test from 'node:test';import assert from 'node:assert/strict';
 import {core,oracle,memory,string,report,enableNativeMath} from './helpers.mjs';
-import {bits,ins} from './ecl-fixtures.mjs';
+import {bits,ins} from '../../../gameplay/ecl-fixtures.mjs';
 function motion(sample,mode=0){const b=Buffer.alloc(68);for(let i=0;i<16;i++)b.writeFloatLE((sample-137)*.0625+(i-8)*.125,i*4);b.writeFloatLE((sample-127)*.046875,28);b.writeFloatLE((sample-123)*.03125,40);b.writeFloatLE((sample-93)*.015625,48);b.writeUInt32LE(0x34560000|mode,64);return b;}
 test('TH17 enemy absolute/relative position composition and bounds match original',async()=>{
  const c=await core(),m=await oracle(),fixture=c.enemy_variables_create(),entity=m.allocate(0x4500);enableNativeMath(m);m.u32(0x52ae30,1);m.f32(0x4b5918,1);let checks=0;

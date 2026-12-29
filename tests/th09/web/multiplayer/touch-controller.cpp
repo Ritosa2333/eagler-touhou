@@ -1,8 +1,10 @@
 // Actual portable C++ gesture behavior; no JS mapping or game world is mocked here.
-// The unchanged legacy fixture includes the production TouchController.hpp.
-#include "../../portable/input/touch-bomb-check.cpp"
+#include "TouchController.hpp"
 #include <cstdio>
 #include <cstdlib>
+
+using namespace touhou::input;
+int verify();
 
 namespace {
 const char* group="";

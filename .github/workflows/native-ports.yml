@@ -38,8 +38,6 @@ on:
       - 'ports/th12-mp/**'
       - 'ports/th13/**'
       - 'ports/th13-mp/**'
-      - 'tests/th0[89]/**'
-      - 'tests/th1[0-7]/**'
       - 'ports/th14/**'
       - 'ports/th14-mp/**'
       - 'ports/th15/**'
@@ -47,6 +45,10 @@ on:
       - 'ports/th16/**'
       - 'ports/th17/**'
       - 'ports/th17-mp/**'
+      - 'tests/th0[89]/**'
+      - 'tests/th1[0-7]/**'
+      - 'tests/*/th0[89]/**'
+      - 'tests/*/th1[0-7]/**'
   workflow_dispatch:
 
 permissions:
@@ -247,7 +249,16 @@ jobs:
             launcher/lib
             tools/ports
             ports/${{ matrix.port }}
-            tests
+      - &game-tests
+        name: Check out test inputs for the selected games
+        shell: bash
+        env:
+          PORTS: ${{ matrix.ports || matrix.port }}
+        run: |
+          games=${PORTS//-mp/}
+          git ls-tree -rd --name-only HEAD tests |
+            grep -E "^tests/([^/]+/)?(${games// /|})$" |
+            git sparse-checkout add --stdin
       - uses: actions/setup-node@v7
         if: endsWith(matrix.port, '-mp') || matrix.port == 'th09' || matrix.port == 'th13'
         with:
@@ -320,18 +331,17 @@ jobs:
             th08*) set -- "-DCMAKE_PREFIX_PATH=$RUNNER_TEMP/rtmidi-sdk" "$@" ;;
             *) set -- -DBUILD_TESTING=ON "$@" ;;
           esac
-          cmake --preset ${{ matrix.preset }} -DCMAKE_CROSSCOMPILING_EMULATOR=${{ matrix.emulator }} "$@"
+          cmake --preset ${{ matrix.preset }} -DBUILD_TESTING=ON -DCMAKE_CROSSCOMPILING_EMULATOR=${{ matrix.emulator }} "$@"
           cmake --build --preset ${{ matrix.preset }} --parallel 2
           build="../../artifacts/native/$PORT/${{ matrix.preset }}"
           case "$PORT" in
             th08|th08-mp) ;;
             th09)
-              for test in spectator-stream room-services texture-rollback replay-delivery; do
+              for test in motion-extrapolation spectator-stream room-services texture-rollback replay-delivery; do
                 ctest --test-dir "$build" -R "^th09[.]$test$" --no-tests=error --output-on-failure
               done
               ;;
-            th10|th10-mp|th11|th11-mp|th12|th12-mp|th13|th13-mp|th14|th14-mp|th15|th15-mp|th16|th17|th17-mp) ctest --test-dir "$build" --no-tests=error --output-on-failure ;;
-            *) ctest --test-dir "$build" --output-on-failure ;;
+            *) ctest --test-dir "$build" --no-tests=error --output-on-failure ;;
           esac
           case "$PORT" in
             th08|th08-mp|th09|th10|th10-mp|th11|th11-mp|th12|th12-mp|th13|th13-mp|th14|th14-mp|th15|th15-mp|th16|th17|th17-mp)
@@ -368,10 +378,11 @@ jobs:
             common
             ports/th17
             tests/th17
-      - run: cmake --preset ${{ matrix.preset }} -DEAGLER_BUILD_SDL_HOST=OFF
+            tests/replay/th17
+      - run: cmake --preset ${{ matrix.preset }} -DEAGLER_BUILD_SDL_HOST=OFF -DBUILD_TESTING=ON
       - run: cmake --build --preset ${{ matrix.preset }} --parallel 2
       - if: matrix.preset != 'windows-arm64'
-        run: ctest --test-dir ../../artifacts/native/th17/${{ matrix.preset }} -C Release --output-on-failure
+        run: ctest --test-dir ../../artifacts/native/th17/${{ matrix.preset }} -C Release --no-tests=error --output-on-failure
 
   core-linux:
     name: Game cores | Linux | ${{ matrix.preset }} | ${{ matrix.ports }}
@@ -419,7 +430,7 @@ jobs:
             ports/th16
             ports/th17
             ports/th17-mp
-            tests
+      - *game-tests
       - name: Build game cores and run reference cases
         run: |
           for port in $EAGLER_CORE_PORTS; do
@@ -427,7 +438,9 @@ jobs:
             cmake --preset "$EAGLER_CORE_PRESET" -S "ports/$port" -B "$build" -DEAGLER_BUILD_SDL_HOST=OFF -DBUILD_TESTING=ON
             cmake --build "$build" --parallel 2
             case "$port" in
-              th10|th10-mp|th11|th11-mp|th13|th13-mp|th14|th14-mp|th15|th15-mp|th16|th17|th17-mp) ctest --test-dir "$build" --no-tests=error --output-on-failure ;;
+              th08|th08-mp) ;;
+              th09) ctest --test-dir "$build" -R '^th09[.]motion-extrapolation$' --no-tests=error --output-on-failure ;;
+              *) ctest --test-dir "$build" --no-tests=error --output-on-failure ;;
             esac
             if [ "$port" = th10 ]; then
               debug="$build-debug"
@@ -492,7 +505,7 @@ jobs:
             ports/th16
             ports/th17
             ports/th17-mp
-            tests
+      - *game-tests
       - name: Build game cores and run native reference cases
         shell: pwsh
         run: |
@@ -505,8 +518,9 @@ jobs:
             if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
             cmake --build $build --config Release --parallel 2
             if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
-            if ($port -in @('th10', 'th10-mp', 'th11', 'th11-mp', 'th13', 'th13-mp', 'th14', 'th14-mp', 'th15', 'th15-mp', 'th16', 'th17', 'th17-mp')) {
-              ctest --test-dir $build -C Release --no-tests=error --output-on-failure
+            if ($port -notin @('th08', 'th08-mp')) {
+              $filter = if ($port -eq 'th09') { '-R', '^th09[.]motion-extrapolation$' } else { @() }
+              ctest --test-dir $build -C Release @filter --no-tests=error --output-on-failure
               if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
             }
             if ($port -eq 'th10') {

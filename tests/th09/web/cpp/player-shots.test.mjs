@@ -6,7 +6,7 @@ import {oracle,core,memory,report,root,bits} from './helpers.mjs';
 test('All 16 SHT resources reproduce native shot spawning, special callbacks, movement, damage and draw state',async()=>{
     const m=await oracle(),c=await core(),q=m.allocate(0x31000),field=m.allocate(0x38),effect=m.allocate(0x200),sprite=m.allocate(0x44),name=m.allocate(32),pos=m.allocate(12),extent=m.allocate(12),results=m.allocate(12);
     const data=c.allocate(65536),cppPos=c.allocate(12),cppExtent=c.allocate(12),cppResults=c.allocate(12),cppProtection=c.allocate(12);
-    const metadata=JSON.parse(readFileSync(resolve(root,'reference/player-shot-callbacks.json'),'utf8'));
+    const metadata=JSON.parse(readFileSync(resolve(import.meta.dirname,'player-shot-callbacks.json'),'utf8'));
     let f=0,loaded=0,frame=0,events=[],drawn=[],checks=0,damageChecks=0,drawChecks=0,fired=0,activeCharacter=0;
     const arg=i=>m.u32(m.reg('ESP')+4+i*4),nativeShot=i=>q+0xc11c+i*0x484,index=p=>(p-nativeShot(0))/0x484,vec=p=>m.readWords(p,3);
     const event=(...e)=>events.push([...e,...Array(8-e.length).fill(0)].map(n=>n>>>0));

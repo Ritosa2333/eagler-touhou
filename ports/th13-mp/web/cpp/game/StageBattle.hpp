@@ -349,7 +349,6 @@ public:
     bool step(const GameInput& input);
     bool step_transition(const GameInput& input);
     bool defer_item_side = false;
-    bool protect_all_seats = false;
     void update_items_phase();
     void update_spirits_phase();
     std::array<ItemCollector, 3> make_seat_collectors();

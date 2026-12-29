@@ -3,7 +3,7 @@ import assert from 'node:assert/strict';
 import {mkdir,readFile} from 'node:fs/promises';
 import {resolve} from 'node:path';
 import {launchBrowser} from '../../../../tools/browser/launch.mjs';
-import {applicationServer,applicationPage} from './application-fixture.mjs';
+import {applicationWasm,applicationServer,applicationPage} from './application-fixture.mjs';
 import {root,sha,report} from '../cpp/helpers.mjs';
 
 test('Original loading artwork is presented for all fresh entrances and retries without consuming gameplay or replay frames',{timeout:600000},async()=>{
@@ -50,6 +50,6 @@ test('Original loading artwork is presented for all fresh entrances and retries 
    await page.close();
   }
   assert.deepEqual(errors,[]);
-  report('sdl-application-loading',{passed:true,wasmSha256:sha(await readFile(resolve(root,'artifacts/sdl-application/th17-application.wasm'))),observations,scope:'Actual SDL3/WebGL2 application at 640x480 and 1280x960: normal start/restart, return to title, Stage Practice, Spell Practice, Extra, native replay and replay retry. Screenshots and GPU pixels require original patterned background, loading logo and animal footsteps. Loading must leave gameplay counters, positions, stocks, game/visual RNG and recording clocks frozen. Browser rendering is not a physical phone GPU test.'});
+  report('sdl-application-loading',{passed:true,wasmSha256:sha(await readFile(applicationWasm)),observations,scope:'Actual SDL3/WebGL2 application at 640x480 and 1280x960: normal start/restart, return to title, Stage Practice, Spell Practice, Extra, native replay and replay retry. Screenshots and GPU pixels require original patterned background, loading logo and animal footsteps. Loading must leave gameplay counters, positions, stocks, game/visual RNG and recording clocks frozen. Browser rendering is not a physical phone GPU test.'});
  }finally{await browser?.close();await server.close();}
 });

@@ -44,7 +44,6 @@ class CStage;
 
 class CCharaBullet
 {
-friend struct PracticeTests;
 friend class CStage;
 friend class CChara;
 friend class CCharaReimu;

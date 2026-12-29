@@ -1,4 +1,4 @@
-import test from 'node:test';import assert from 'node:assert/strict';import {core,oracle,memory,string,report,enableNativeMath} from './helpers.mjs';import {ins,resource} from './ecl-fixtures.mjs';
+import test from 'node:test';import assert from 'node:assert/strict';import {core,oracle,memory,string,report,enableNativeMath} from './helpers.mjs';import {ins,resource} from '../../../gameplay/ecl-fixtures.mjs';
 test('TH15 enemy life damage preserves original signed wraparound and scaled life budget',async()=>{
  const c=await core(),m=await oracle(),fixture=c.enemy_variables_create(),state=m.allocate(28);let checks=0;
  try{for(let sample=0;sample<8192;sample++){

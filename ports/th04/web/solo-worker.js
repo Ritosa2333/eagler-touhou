@@ -194,7 +194,6 @@ async function dispatch(message){
     lastInput=performance.now();input=args[0];queueAssist(input);if(!transitionHold&&(Number.isInteger(input.resultInput)||Number.isInteger(input.pauseInput)||Number.isInteger(input.formInput))&&emulator.state==='running'&&emulator.externalHost?.status.held)emulator.externalHost.pause(false);return;
   }
   if(method==='clear'){clear();return;}
-  if(method==='coopHit'){if(!coop)throw Error('本地合作尚未启动');coop.hit();return;}
   if(method==='soloTest'){
     if(game!=='04')throw Error('测试工具仅用于 TH04 独立单机。');
     writeSoloTestCommand(emulator.module.HEAPU8,mailbox,patch,args[0]);return;

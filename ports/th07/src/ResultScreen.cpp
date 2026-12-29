@@ -46,11 +46,6 @@ bool ShouldSkipPersistentResultWrite()
 }
 } // namespace
 
-#ifdef TH_DEV_TOOLS
-static ResultScreen *g_ReadOnlyResultAuditScreen = nullptr;
-static bool g_ReadOnlyResultAuditForcePhantasm = false;
-#endif
-
 // The original table stops at Extra even though DrawFinalStats indexes it with
 // the full six-value Difficulty enum. Native builds happened to read adjacent
 // static storage for Phantasm; WebAssembly must not rely on that undefined
@@ -1988,14 +1983,6 @@ i32 ResultScreen::DrawStats()
                                           g_GameManager.plst.playDataByDifficulty[4].retryCount,
                                           g_GameManager.plst.playDataByDifficulty[6].retryCount);
             }
-#ifdef TH_DEV_TOOLS
-            for (i32 statsRow = 0; statsRow < 14; ++statsRow)
-            {
-                SDL_Log("th07 Stats row geometry: index=%d x=%.3f y=%.3f",
-                        statsRow, this->spellcardListVms[statsRow].pos.x,
-                        this->spellcardListVms[statsRow].pos.y);
-            }
-#endif
         }
 
         if (this->frameTimer < 40)
@@ -2602,55 +2589,8 @@ ZunResult ResultScreen::AddedCallback(ResultScreen *arg)
     {
         ParseCatk(arg->scoreDat, g_GameManager.catk);
         ParseClrd(arg->scoreDat, g_GameManager.clrd);
-#ifdef TH_DEV_TOOLS
-        if (arg == g_ReadOnlyResultAuditScreen && g_ReadOnlyResultAuditForcePhantasm)
-        {
-            // Read-only runtime fixture: satisfy the original game's actual
-            // HasUnlockedPhantasmAndMaxClears() predicate in memory so the
-            // +Phantasm Stats formats execute through production DrawStats().
-            g_GameManager.clrd[0].difficultyClearedWithRetries[5] = 99;
-            SDL_Log("th07 dev: Result Stats Phantasm read-only fixture enabled");
-        }
-#endif
         g_GameManager.HasUnlockedPhantasmAndMaxClears();
         ParsePscr(arg->scoreDat, &g_GameManager.pscr[0][0][0]);
-#ifdef TH_DEV_TOOLS
-        if (arg->resultScreenState == 9)
-        {
-            bool foundKnownSpell = false;
-            for (i32 spellId = 0; spellId < 141; ++spellId)
-            {
-                if (g_GameManager.catk[spellId].numAttemptsPerShot[6] != 0)
-                {
-                    arg->cursor = spellId / 10;
-                    arg->lastSpellcardSelected = -1;
-                    foundKnownSpell = true;
-                    Supervisor::DebugPrint(
-                        "th07 dev: Result spell-history first known id=%d page=%d attempts=%u\n",
-                        spellId, arg->cursor,
-                        g_GameManager.catk[spellId].numAttemptsPerShot[6]);
-                    break;
-                }
-            }
-            if (!foundKnownSpell)
-            {
-                // The audit package's score.dat can legitimately contain no
-                // CATK history.  Exercise the original state-9 display path
-                // with a runtime-only record; the type=3 audit screen is
-                // explicitly read-only and never writes this fixture back.
-                constexpr i32 fixtureId = 3;
-                g_GameManager.catk[fixtureId].numAttemptsPerShot[6] = 1;
-                std::snprintf(g_GameManager.catk[fixtureId].name,
-                              sizeof(g_GameManager.catk[fixtureId].name),
-                              "Result spell audit fallback");
-                arg->cursor = fixtureId / 10;
-                arg->lastSpellcardSelected = -1;
-                Supervisor::DebugPrint(
-                    "th07 dev: Result spell-history CATK empty; using read-only fixture id=%d\n",
-                    fixtureId);
-            }
-        }
-#endif
     }
     if (arg->resultScreenState == 18)
     {
@@ -2726,18 +2666,10 @@ ZunResult ResultScreen::DeletedCallback(ResultScreen *arg)
 {
     i32 i;
     i32 j;
-#ifdef TH_DEV_TOOLS
-    const bool isReadOnlyAudit = arg == g_ReadOnlyResultAuditScreen;
-#endif
 
     if (arg->scoreDat)
     {
-#ifdef TH_DEV_TOOLS
-        if (!isReadOnlyAudit)
-            arg->WriteScore();
-#else
         arg->WriteScore();
-#endif
         ReleaseScoreDat(arg->scoreDat);
     }
     arg->scoreDat = NULL;
@@ -2759,14 +2691,6 @@ ZunResult ResultScreen::DeletedCallback(ResultScreen *arg)
     delete arg;
     arg = NULL;
 
-#ifdef TH_DEV_TOOLS
-    if (isReadOnlyAudit)
-    {
-        g_ReadOnlyResultAuditScreen = nullptr;
-        g_ReadOnlyResultAuditForcePhantasm = false;
-    }
-#endif
-
     return ZUN_SUCCESS;
 }
 
@@ -2774,35 +2698,6 @@ ZunResult ResultScreen::RegisterChain(u32 type)
 {
     ResultScreen *resultScreen = new ResultScreen;
     Supervisor::DebugPrint("Stg.PlayTimeAll = %d\r\n", g_GameManager.playTimeAll);
-#ifdef TH_DEV_TOOLS
-    if (type == 3)
-    {
-        // Developer audit path only: enter the original spell-history state
-        // while still using AddedCallback's real score.dat/CATK parsing and
-        // the normal state-9 draw/update code.
-        resultScreen->resultScreenState = 9;
-        resultScreen->cursor = 0;
-        resultScreen->lastSpellcardSelected = -1;
-        g_ReadOnlyResultAuditScreen = resultScreen;
-    }
-    else if (type == 4)
-    {
-        // Developer audit path only: start the original Result Stats state.
-        // AddedCallback still loads the real Result ANM and score.dat, while
-        // DeletedCallback keeps this audit instance read-only.
-        resultScreen->resultScreenState = 20;
-        resultScreen->frameTimer = 0;
-        g_ReadOnlyResultAuditScreen = resultScreen;
-    }
-    else if (type == 5)
-    {
-        resultScreen->resultScreenState = 20;
-        resultScreen->frameTimer = 0;
-        g_ReadOnlyResultAuditScreen = resultScreen;
-        g_ReadOnlyResultAuditForcePhantasm = true;
-    }
-    else
-#endif
     if (type == 1)
     {
         if (!g_GameManager.practice)

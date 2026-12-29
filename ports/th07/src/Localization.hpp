@@ -32,11 +32,6 @@ const char *FormatStringById(const char *id, const char *fallback);
 const char *LogString(const char *fallback);
 bool ApplyBossTitleImage(AnmVm *vm, std::uint32_t stage, std::int32_t rightPortraitSprite);
 bool ApplyBossNameImage(AnmVm *vm, std::uint32_t stage, std::int32_t rightPortraitSprite);
-#if defined(TH_DEV_TOOLS) && defined(TH_ENABLE_THCRAP)
-bool DebugBossImageRowContractSelfTest();
-bool DebugAsciiTableSelfTest();
-bool DebugStringTableSelfTest();
-#endif
 void CopyText(char *destination, std::size_t capacity, const char *source);
 void CopyCodepointChunk(char *destination, std::size_t capacity, const char *source,
                         std::size_t firstCodepoint, std::size_t maximumCodepoints);

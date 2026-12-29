@@ -5,9 +5,6 @@
 #include <array>
 #include <vector>
 namespace th08 {
-#ifdef TH_MULTIPLAYER_FIXTURES
-bool fixture_background_instance_index(bool enabled);
-#endif
 class BackgroundObjects {
 public:
     BackgroundObjects(BackgroundState& state,AnmRenderer& renderer):state(state),renderer(renderer){}

@@ -6,6 +6,7 @@ from __future__ import annotations
 from pathlib import Path
 COMMON = Path(__file__).resolve().parents[1]
 PORTS = COMMON.parent / "ports"
+TESTS = COMMON.parent / "tests"
 
 
 def read(path: Path) -> str:
@@ -83,15 +84,6 @@ def check_consumer(name: str, source_var: str, magic: str, transport_tag: str) -
         and "FrameBudget::CanStartTick" in game_window,
         f"{name}: browser catch-up budget does not consume common FrameBudget directly",
     )
-    require(
-        not (root / "tests/rtc-input-impairment.cjs").exists()
-        and not (root / "tests/rtc-input-impairment-test.cjs").exists(),
-        f"{name}: RTC impairment testkit was copied back into the title repository",
-    )
-    require(
-        (COMMON / "testkit/rtc-input-impairment.cjs").is_file(),
-        f"{name}: common does not provide the shared RTC impairment testkit",
-    )
     retired_paths = (
         "src/netplay/BrowserPeerTransport.hpp",
         "src/netplay/BrowserPeerTransport.cpp",
@@ -129,8 +121,12 @@ def check_consumer(name: str, source_var: str, magic: str, transport_tag: str) -
         )
 
     retired_headers = tuple(Path(path).stem for path in retired_paths if path.endswith(".hpp"))
-    for tree in (root / "src", root / "tests", COMMON.parent / "tests" / name):
+    for tree in (root / "src", TESTS / name, *TESTS.glob(f"*/{name}"), TESTS / "runtime/callback"):
         for path in tree.rglob("*"):
+            require(
+                path.name not in ("rtc-input-impairment.cjs", "rtc-input-impairment-test.cjs"),
+                f"{name}: {path.relative_to(COMMON.parent)} duplicates the shared RTC impairment testkit",
+            )
             if path.suffix not in (".cpp", ".hpp"):
                 continue
             source = read(path)

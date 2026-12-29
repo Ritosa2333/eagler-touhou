@@ -86,7 +86,7 @@ static bool uiTick(u32 pressed){if(!ui.kind)return false;++ui.frame;
  if(!uiReady&&ui.frame==10){uiReady=true;
   // Failure00449c60 / Clear0044aae0 case0 flush the score at tick10.
   if(ui.kind==2||ui.kind==3)hudScoreSync();
-  if(ui.kind==2){int level=testUnlocks?2:0,total=0;for(size_t k=0;k<std::size(battle_data::hints);k++)if(battle_data::hintMinProgress[k]<=level)total+=battle_data::hints[k][0];int value=int(::random32()%std::max(total,1));for(size_t k=0;k<std::size(battle_data::hints);k++)if(battle_data::hintMinProgress[k]<=level){if(value<battle_data::hints[k][0]){uiHint=int(k);break;}value-=battle_data::hints[k][0];}}
+  if(ui.kind==2){int level=0,total=0;for(size_t k=0;k<std::size(battle_data::hints);k++)if(battle_data::hintMinProgress[k]<=level)total+=battle_data::hints[k][0];int value=int(::random32()%std::max(total,1));for(size_t k=0;k<std::size(battle_data::hints);k++)if(battle_data::hintMinProgress[k]<=level){if(value<battle_data::hints[k][0]){uiHint=int(k);break;}value-=battle_data::hints[k][0];}}
 
   if(uiRoot<0){uiRoot=uiSpawn(8,ui.kind==2?107:109,false);signal(uiRoot,3);}
   // The native record-only row is disabled during playback and if no writable

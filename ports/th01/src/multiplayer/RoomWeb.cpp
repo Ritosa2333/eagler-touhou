@@ -10,7 +10,6 @@ TH01_IMPORT(th_continue) void th_continue();
 TH01_IMPORT(th_step) void th_step(unsigned,unsigned,unsigned);
 TH01_IMPORT(th_net_checksum) unsigned th_net_checksum();
 TH01_IMPORT(reset) void reset();
-TH01_IMPORT(debug) void debug(unsigned,unsigned);
 }
 
 namespace {
@@ -22,7 +21,6 @@ struct WebGame {
     void Continue() { th_continue(); }
     void Step(unsigned a, unsigned b, unsigned c) { th_step(a,b,c); }
     void Reset() { reset(); }
-    void Debug(unsigned edge, unsigned players) { debug(edge,players); }
 };
 th01::RoomState room;
 th01::Rules rules;
@@ -30,8 +28,8 @@ th01::Rules rules;
 
 extern "C" {
 __attribute__((export_name("configure")))
-void configure(unsigned players, unsigned host, int compensation, int vote, int qa) {
-    rules={players,host,bool(compensation),bool(vote),bool(qa)};
+void configure(unsigned players, unsigned host, int compensation, int vote) {
+    rules={players,host,bool(compensation),bool(vote)};
 }
 __attribute__((export_name("advance")))
 int advance(unsigned a, unsigned b, unsigned c) {

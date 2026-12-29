@@ -2,6 +2,7 @@
 // Run only after root authorizes the single offline execution.
 // Usage: node analyze-information-pacing-shadow.mjs [plan.json [new-evidence.json]]
 // The plan, analyzer hash and expected input hashes are recorded before raw parsing.
+import {evidenceArchive, evidenceOutput} from './evidence-paths.mjs';
 import fs from 'node:fs';
 import path from 'node:path';
 import assert from 'node:assert/strict';
@@ -418,15 +419,25 @@ function analyzeInput(input,p,plan){
 }
 function main(){
  const args=process.argv.slice(2);assert.ok(args.length<=2,'Usage: node analyze-information-pacing-shadow.mjs [plan.json [new-evidence.json]]');
- const planPath=args[0]?path.resolve(args[0]):withinProject('docs/multiplayer/rollback-information-pacing-shadow-plan.json');
+ const planPath=args[0]?path.resolve(args[0]):path.join(evidenceArchive,'rollback-information-pacing-shadow-plan.json');
  const planBytes=fs.readFileSync(planPath),plan=JSON.parse(planBytes.toString('utf8'));
  assert.equal(plan.schema,'th09-information-pacing-shadow-plan-v1');assert.equal(plan.planId,'information-budget-shadow-01');
  assert.deepEqual(plan.policy,LOCKED_POLICY,'Policy changed: retain v1 evidence and create a new preregistration instead of retuning this run');
  assert.deepEqual(plan.inputs,LOCKED_INPUTS,'Input set changed after declaration');
- const out=args[1]?path.resolve(args[1]):withinProject(plan.output.path);
+ assert.equal(plan.output.path,'docs/multiplayer/rollback-information-pacing-shadow-evidence.json');
+ const out=args[1]?path.resolve(args[1]):evidenceOutput(path.basename(plan.output.path));
  assert.ok(!fs.existsSync(out),'Evidence is create-only; output already exists');
  assert.ok(!plan.inputs.some(input=>withinProject(input.path)===out)&&out!==planPath&&out!==self,'Output overlaps an input');
- const preReadIdentity={plan:{path:planPath,bytes:planBytes.length,sha256:sha(planBytes)},
+ // The 2026-10-18 import renamed th09_web in some historical records.
+ // Resolve the preregistered names without changing the plan or the bytes hashed.
+ const witnesses=plan.inputs.map(input=>{
+  const name=path.basename(input.identityWitness);
+  const file=path.join(evidenceArchive,input.id==='relay125_steady'?'locked':'',name);
+  const bytes=fs.readFileSync(file),sha256=sha(bytes);
+  assert.equal(sha256,input.identityWitnessSha256,'Identity witness changed: '+name);
+  return {path:file,bytes:bytes.length,sha256};
+ });
+ const preReadIdentity={witnesses,plan:{path:planPath,bytes:planBytes.length,sha256:sha(planBytes)},
   analyzer:{path:self,sha256:sha(fs.readFileSync(self))},expectedInputs:plan.inputs.map(input=>({id:input.id,path:input.path,bytes:input.bytes,sha256:input.sha256}))};
  const contractChecks=contracts(plan.policy);
  const startedAt=new Date().toISOString();

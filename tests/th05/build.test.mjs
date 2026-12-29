@@ -41,8 +41,14 @@ for (const multiplayer of [false, true]) {
     assert.equal(report.translationUnits.includes('../../common/core/netplay/NetplayCore.cpp'), multiplayer);
     assert.equal(files.includes('resources/player-art/source.json'), multiplayer);
     assert.equal(files.includes('scripts/generate-player-art.py'), multiplayer);
-    const diagnostic = inputs(true);
-    assert.deepEqual(diagnostic.translationUnits.filter(path => path.startsWith('tests/')), ['tests/BrowserNativeTests.cpp']);
+    assert.deepEqual(inputs(true), report, 'the environment cannot enable a probe in a release entry');
+    const diagnostic = JSON.parse(execFileSync(process.execPath, [
+      resolve(import.meta.dirname, 'build-browser.mjs'), '--variant=' + (multiplayer ? 'multiplayer' : 'normal'), '--print-inputs',
+    ], {cwd}));
+    assert.deepEqual(diagnostic.translationUnits.filter(path => !report.translationUnits.includes(path)),
+      ['../../tests/th05/BrowserNativeTests.cpp']);
+    assert.ok(diagnostic.inputs['../../tests/th05/build-browser.mjs']);
+    assert.deepEqual(diagnostic.compilerFlags, report.compilerFlags);
     const legacy = inputs(false, '--print-inputs-json');
     assert.deepEqual(legacy.sources.sort(), report.translationUnits);
     assert.deepEqual(legacy.flags, report.compilerFlags);

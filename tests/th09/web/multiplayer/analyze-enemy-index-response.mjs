@@ -1,10 +1,11 @@
 // Offline response evidence for the predeclared enemy-index followup.
 // Never starts a browser, changes raw evidence, or treats missing responses as zero latency.
+import {evidenceArchive} from './evidence-paths.mjs';
 import fs from 'node:fs';
 import path from 'node:path';
 import crypto from 'node:crypto';
 import {fileURLToPath} from 'node:url';
-const self=fileURLToPath(import.meta.url),root=path.resolve(path.dirname(self),'../../..');
+const self=fileURLToPath(import.meta.url),root=path.dirname(self);
 const [inputArg,outputArg]=process.argv.slice(2);
 if(!inputArg||!outputArg)throw Error('usage: node analyze-enemy-index-response.mjs raw-report.json new-evidence.json');
 const input=path.resolve(inputArg),output=path.resolve(outputArg);
@@ -13,7 +14,7 @@ const sha=x=>crypto.createHash('sha256').update(x).digest('hex');
 const sources=[];
 function read(file){const bytes=fs.readFileSync(file);const source={path:path.resolve(file),bytes:bytes.length,sha256:sha(bytes)};sources.push(source);return {bytes,source};}
 const rawInput=read(input),raw=JSON.parse(rawInput.bytes);
-const planInput=read(path.join(root,'docs/multiplayer/rollback-enemy-index-validation-plan.json')),plan=JSON.parse(planInput.bytes);
+const planInput=read(path.join(evidenceArchive,'rollback-enemy-index-validation-plan.json')),plan=JSON.parse(planInput.bytes);
 const own=(x,k)=>x!=null&&Object.prototype.hasOwnProperty.call(x,k);
 const finite=x=>typeof x==='number'&&Number.isFinite(x),arr=x=>Array.isArray(x)?x:[];
 const same=(a,b)=>JSON.stringify(a)===JSON.stringify(b);
@@ -22,7 +23,7 @@ function check(id,passed,details={}){checks.push({id,passed:passed===true,...det
 function dist(values){const a=values.filter(finite).sort((a,b)=>a-b),n=a.length;return {count:n,total:a.reduce((s,x)=>s+x,0),
  p50:n?a[Math.floor(n*.5)]:null,p95:n?a[Math.floor(n*.95)]:null,p99:n?a[Math.floor(n*.99)]:null,max:n?a.at(-1):null,
  ...Object.fromEntries([25,50,100,250].map(t=>['over'+t+'ms',a.filter(x=>x>t).length]))};}
-const helperInput=read(path.join(root,'../../tests/th09/web/multiplayer/smoothness-window.mjs'));
+const helperInput=read(path.join(root,'smoothness-window.mjs'));
 if(helperInput.source.sha256!==plan.releaseSeries.frozenIdentity.smoothnessWindow)throw Error('Frozen window helper mismatch.');
 const {summarizeSmoothnessWindow}=await import('data:text/javascript;base64,'+helperInput.bytes.toString('base64'));
 const analyzerSource=read(self).source;
@@ -38,7 +39,7 @@ for(const [key,value] of Object.entries(expected))check('parameter-'+key,own(raw
  {actual:raw.parameters?.[key]??null,expected:value});
 check('cpu-rates',same(raw.parameters?.cpuThrottle?.ratesBySide,[1,4]));
 check('headed-control',raw.headedControl?.identityVerified===true&&raw.parameters?.headedLaunch?.headless===false);
-const responseProbe=read(path.join(root,'../../tests/th09/web/multiplayer/responsiveness-probe.mjs')).source;
+const responseProbe=read(path.join(root,'responsiveness-probe.mjs')).source;
 check('response-probe-identity',raw.identity?.responsivenessProbe===responseProbe.sha256);
 const primary=Array.isArray(raw.results)?'results':Array.isArray(raw.partial)?'partial':null,peers=primary?raw[primary]:[];
 check('two-result-peers',primary==='results'&&peers.length===2);
