@@ -144,10 +144,11 @@ npm run test:storage:browser -- --fixture-root /path/to/fixtures
 node --test tests/runtime/temporary-save.test.mjs
 cd launcher
 bun --bun run vitest run tests/react-main/runtime-service.test.mjs
-bun --bun run vitest run tests/react-main/browser-session-mounted.test.mjs -t 'temporary multiplayer saves'
+bun --bun run vitest run tests/react-main/browser-session-mounted.test.mjs -t 'temporary multiplayer saves|legacy multiplayer save warnings'
 ```
 
 1. 同源开两页。第一页保存标记文件，第二页进入房间。先看预览前的提示，再核对全屏标记和设置里的说明。第二页应能读到已保存的标记。
 2. 两页都进入游戏。第一页再保存一个文件，第二页改动同名文件，切到后台后退出。重开检查两份文件，不得丢失或被临时页覆盖。交换退出顺序，确认原写入页先关时临时页仍不回写。
 3. 冻结第一页后打开另两页。分别在有无 Web Locks 的环境中检查，同一时刻最多一个页面能保存。空的协调库名称以 `eagler:multiplayer-save:` 开头，实际文件留在各作品的 IDBFS 库。检查挂载、主动同步、页面隐藏和退出时的真实事务。
-4. 用不支持临时副本的完整旧程序复验占用提示。第二页应当没有游戏文档或写入。历史程序作为首个写入页时没有新版的写前复核，单独记录异常关库结果。
+4. 用不支持临时副本的完整旧程序复验占用提示。第二页应当没有游戏文档或写入。用未声明写前复核的程序作为第一页。浏览器没有 Web Locks 时，应在准备前看到覆盖风险提醒，仍能正常保存。全屏、设置和退局后的预览都要核对。启用 Web Locks 或换到已声明复核的程序后，提醒应消失。第二页使用临时副本时只显示不回写的说明。
+5. 只在隔离配置中强制关闭测试协调库。让旧页在读取文件列表后暂停，另开一页写入标记，再放行旧页。新版程序须拒绝失去写入权的同步。没有原生锁又缺少复核的旧程序仍可能覆盖新标记，分别记录两页的文件字节和写入次数。
