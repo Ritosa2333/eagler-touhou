@@ -113,15 +113,30 @@ TouchProfile responsiveTouchDefaults(
     stick.height * stickScale,
     scale: stickScale,
   );
-  place(TouchControl.escape, 12, 12, 44, 44);
-  place(
-    TouchControl.restart,
-    narrow ? 8 : 10,
-    narrow ? 58 : 60,
-    narrow ? 40 : 42,
-    narrow ? 40 : 42,
-  );
-  if (!joystick) {
+  final restart = narrow ? 40.0 : 42.0;
+  if (joystick) {
+    final pauseY = safe.top + 6 + (portrait && safe.width < 264 ? 52 : 0);
+    final beside =
+        !portrait &&
+        safe.height < stick.height * stickScale + 114 &&
+        left >= safe.left + 106;
+    place(TouchControl.escape, safe.left + 6, pauseY, 44, 44);
+    place(
+      TouchControl.restart,
+      safe.left + (beside ? 58 : 6),
+      pauseY + (beside ? 0 : 52),
+      restart,
+      restart,
+    );
+  } else {
+    place(TouchControl.escape, 12, 12, 44, 44);
+    place(
+      TouchControl.restart,
+      narrow ? 8 : 10,
+      narrow ? 58 : 60,
+      restart,
+      restart,
+    );
     place(
       TouchControl.thpracMenu,
       size.width - (portrait ? 96 : 106),

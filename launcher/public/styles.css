@@ -1073,6 +1073,12 @@ body.mp-room-active #mpRoomView.mp-room-view{animation:mp-room-surface-in .18s c
   left:var(--touch-practice-x);top:var(--touch-practice-y);right:auto;
   transform-origin:top left;transform:scale(var(--touch-action-scale,1));
 }
+.player.touch-enabled.touch-joystick-enabled:not(.touch-layout-custom):not(:has(.native-actions)) #touchEscape{
+  left:var(--touch-pause-x);top:var(--touch-pause-y);
+}
+.player.touch-enabled.touch-joystick-enabled:not(.touch-layout-custom):not(:has(.native-actions)) #touchRestart{
+  left:var(--touch-restart-x);top:var(--touch-restart-y);
+}
 .player.touch-enabled.touch-joystick-enabled:not(.touch-layout-custom) #touchJoystick:not(.native-joystick){
   left:max(var(--touch-stick-edge,14px),calc(env(safe-area-inset-left) + 6px));
   bottom:max(var(--touch-stick-edge,14px),calc(env(safe-area-inset-bottom) + 6px));

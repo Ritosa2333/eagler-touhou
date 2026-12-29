@@ -180,11 +180,20 @@ void Geometry(SDL_Window* window){
         action(Function,104,132,64,64);
         if(joystick)state.boxes[Joystick].scale=stickScale;
         place(Joystick,edge,height-edge-diameter,diameter,diameter);
-        place(Escape,12,12,44,44);place(Restart,width<=760?8:10,width<=760?58:60,width<=760?40:42,width<=760?40:42);
         if(joystick){
+            // The top row can contain four 52dp tools on Web. On short
+            // displays keep Restart beside Escape, clear of the stick.
+            const float pauseY=sy+6+(portrait&&sw<264?52:0);
+            const bool beside=!portrait&&sh<diameter+114&&originX>=sx+106;
+            const float restart=width<=760?40:42;
+            place(Escape,sx+6,pauseY,44,44);
+            place(Restart,sx+(beside?58:6),pauseY+(beside?0:52),restart,restart);
             // Fit the practice button beside Fire, clear of Focus and Bomb.
             action(Practice,72,14,portrait?88:96,32);
-        }else place(Practice,width-(portrait?96:106),height/2-50,portrait?88:96,32);
+        }else{
+            place(Escape,12,12,44,44);place(Restart,width<=760?8:10,width<=760?58:60,width<=760?40:42,width<=760?40:42);
+            place(Practice,width-(portrait?96:106),height/2-50,portrait?88:96,32);
+        }
     }
     state.boxes[Focus].visible&=state.focusMode!="two-finger";
     state.boxes[Joystick].visible&=state.controls.mode>=2;

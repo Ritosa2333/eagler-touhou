@@ -94,6 +94,11 @@ void main() {
         const Rect.fromLTWH(8, 8, 304, 624),
         const Offset(186, 576),
       ),
+      (
+        const Size(180, 640),
+        const Rect.fromLTWH(8, 24, 164, 568),
+        Offset(14 + 48 * 152 / 168, 578 - (112 + 48) * 152 / 168),
+      ),
     ]) {
       final orientation = area.height > area.width
           ? Orientation.portrait
@@ -109,6 +114,8 @@ void main() {
         touchUtilityBounds(area, safe, magnifier: true, showSettings: true),
       ];
       for (final control in [
+        TouchControl.escape,
+        TouchControl.restart,
         TouchControl.joystick,
         TouchControl.fire,
         TouchControl.focus,

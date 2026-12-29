@@ -25,6 +25,12 @@ export function fitJoystickDefaults(surface: HTMLElement, safe: DOMRect) {
   const top = Math.max(safe.top + topStrip + 6, Math.min(safe.bottom - bottomStrip - 6 - 228 * scale, anchor));
   // TH02 stacks Backspace and F12, using all 68px above Focus.
   const practiceOffset = surface.querySelector('.native-practice-touch-keys') ? 0 : 14;
+  const pauseY = safe.top + 6 + (portrait && safe.width < 264 ? 52 : 0);
+  const beside = !portrait && safe.height < stick * stickScale + 114 && left >= safe.left + 106;
+  surface.style.setProperty('--touch-pause-x', `${safe.left - host.left + 6}px`);
+  surface.style.setProperty('--touch-pause-y', `${pauseY - host.top}px`);
+  surface.style.setProperty('--touch-restart-x', `${safe.left - host.left + (beside ? 58 : 6)}px`);
+  surface.style.setProperty('--touch-restart-y', `${pauseY - host.top + (beside ? 0 : 52)}px`);
   surface.style.setProperty('--touch-action-x', `${left - hud.left}px`);
   surface.style.setProperty('--touch-action-y', `${top - hud.top}px`);
   surface.style.setProperty('--touch-action-scale', String(scale));

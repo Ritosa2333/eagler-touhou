@@ -150,13 +150,19 @@ test('default action group clears both the stick and the utility strip', () => {
     [640, 270, 632, 222, 574 - 168 * 186 / 228, 30],
   ]) {
     host.getBoundingClientRect = () => ({width, height, left: 0, top: 0});
-    api.fitJoystickDefaults(host, {top: 24, right, bottom, width: right - 8, height: bottom - 24});
+    api.fitJoystickDefaults(host, {left: 8, top: 24, right, bottom, width: right - 8, height: bottom - 24});
     assert.ok(Math.abs(parseFloat(host.style.getPropertyValue('--touch-action-x')) - x) < .001);
     assert.ok(Math.abs(parseFloat(host.style.getPropertyValue('--touch-action-y')) - y) < .001);
   }
   host.appendChild(env.document.createElement('div')).classList.add('native-practice-touch-keys');
-  api.fitJoystickDefaults(host, {top: 24, right: 632, bottom: 222, width: 624, height: 198});
+  api.fitJoystickDefaults(host, {left: 8, top: 24, right: 632, bottom: 222, width: 624, height: 198});
   assert.equal(host.style.getPropertyValue('--touch-practice-y'), host.style.getPropertyValue('--touch-action-y'));
+  assert.equal(host.style.getPropertyValue('--touch-restart-x'), '66px');
+  assert.equal(host.style.getPropertyValue('--touch-restart-y'), '30px');
+  host.getBoundingClientRect = () => ({width: 180, height: 640, left: 0, top: 0});
+  api.fitJoystickDefaults(host, {left: 8, top: 24, right: 172, bottom: 592, width: 164, height: 568});
+  assert.equal(host.style.getPropertyValue('--touch-pause-y'), '82px');
+  assert.equal(host.style.getPropertyValue('--touch-restart-y'), '134px');
 });
 async function openMovementMenu() {await click(n('#touchMovementMode').closest('.mizuki-select').querySelector('.mizuki-select-trigger')); return n('.ui-select-content');}
 

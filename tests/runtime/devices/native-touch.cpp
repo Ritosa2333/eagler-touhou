@@ -215,6 +215,13 @@ static void joystick(int width, int height, SDL_Rect safe, float left, float top
     action(6, 116, 30);
     assert(PracticePanelsVisible());
     action(8, 48, 96);
+    // Near Escape's bottom edge, the old layout hit Restart. A narrow
+    // portrait also placed the Settings button on Escape's center.
+    const int pauseTop = width == 270 ? 123 : 45;
+    assert(press(11, 54, pauseTop + 55).escape == 1 && !KeyDown('R'));
+    const bool beside = height == 405;
+    press(12, beside ? 129 : 51, pauseTop + (beside ? 30 : 108));
+    assert(KeyDown('R'));
     const bool portrait = height > width;
     press(7, safe.x + safe.w - (portrait ? 207 : 39), safe.y + (portrait ? 39 : 195));
     assert(CapturesInput());
@@ -283,7 +290,8 @@ int main() {
     layout(270, 960, {0, 0, 270, 960}, 21, 594, 228.f / 168);
     config["functionKey"] = {{"keyCode", 'C'}, {"label", "C"}, {"hold", true}};
     for (const auto mode : {"joystick", "joystick-free"}) {
-        config["options"] = {{"touchMovementMode", mode}, {"thpracTouchControlsEnabled", true}};
+        config["options"] = {{"touchMovementMode", mode}, {"thpracTouchControlsEnabled", true},
+                             {"restartButtonEnabled", true}};
         std::ofstream(path) << config;
         assert(Configure(path.c_str(), {FireMode::Held}));
         joystick(540, 960, {0, 36, 540, 852}, 267, 537, 1.5f);
