@@ -92,6 +92,8 @@ bool AppendRecording(const char *path);
 bool AppendPlayback(const char *path);
 
 void ClearPlayback();
+// Inspect a candidate without replacing the active playback.
+bool IsMultiplayerPlaybackCompatible(const u8 *bytes, std::size_t size, u32 gameplayAbi);
 bool LoadPlayback(const u8 *bytes, std::size_t size);
 void SetPlaybackFrame(i32 stage, i32 frame);
 bool PlaybackActive();

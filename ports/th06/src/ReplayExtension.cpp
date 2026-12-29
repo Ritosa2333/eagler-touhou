@@ -825,6 +825,16 @@ void ClearPlayback()
     g_PlaybackTouchCount = 0;
 }
 
+bool IsMultiplayerPlaybackCompatible(const u8 *bytes, std::size_t size, u32 gameplayAbi)
+{
+    std::size_t offset, payloadSize;
+    u32 flags;
+    if (!FindTrailer(bytes, size, offset, payloadSize, nullptr, &flags))
+        return true;
+    return !(flags & FLAG_MULTIPLAYER_INPUT) ||
+           ReadLe32(bytes + offset + MP_GAMEPLAY_ABI_OFFSET) == gameplayAbi;
+}
+
 bool LoadPlayback(const u8 *bytes, std::size_t size)
 {
     ClearPlayback();

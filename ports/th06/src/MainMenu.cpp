@@ -1633,6 +1633,16 @@ i32 MainMenu::ReplayHandling()
         }
         if (WAS_PRESSED(TH_BUTTON_SELECTMENU) /*&& this->currentReplay[this->cursor].header->stageReplayDataOffsets*/)
         {
+#ifdef TH_ENABLE_MULTIPLAYER_GAMEPLAY
+            ReplayExtension::MultiplayerReplayConfig replayConfig;
+            const bool multiplayerReplay = ReplayExtension::GetMultiplayerPlaybackConfig(&replayConfig);
+            if (multiplayerReplay && replayConfig.gameplayAbi != TH06_MULTI_GAMEPLAY_ABI)
+            {
+                SDL_LogWarn(SDL_LOG_CATEGORY_APPLICATION, "Multiplayer replay requires a matching gameplay version");
+                g_SoundPlayer.PlaySoundByIdx(SOUND_BACK);
+                break;
+            }
+#endif
             // th06_rep_menu_3 @ 0x438974 is exactly the original
             // isInReplay=1 write. State(3) first marks THGuiRep replay
             // ownership active and conditionally copies mRepParam live.
@@ -1644,14 +1654,8 @@ i32 MainMenu::ReplayHandling()
             g_GameManager.character = this->currentReplay->header->shottypeChara / 2;
             g_GameManager.shotType = this->currentReplay->header->shottypeChara % 2;
 #ifdef TH_ENABLE_MULTIPLAYER_GAMEPLAY
-            ReplayExtension::MultiplayerReplayConfig replayConfig;
-            if (ReplayExtension::GetMultiplayerPlaybackConfig(&replayConfig))
+            if (multiplayerReplay)
             {
-                if (replayConfig.gameplayAbi != TH06_MULTI_GAMEPLAY_ABI)
-                {
-                    g_GameErrorContext.Fatal("Multiplayer replay gameplay ABI is incompatible\n");
-                    return CHAIN_CALLBACK_RESULT_CONTINUE_AND_REMOVE_JOB;
-                }
                 MultiplayerGameplay::SessionState session;
                 session.playerCount = replayConfig.playerCount;
                 session.localPlayer = replayConfig.localPlayer;
