@@ -693,7 +693,14 @@ EX("multiplayer_replay_reopen") BrowserRuntime* multiplayer_replay_reopen(u32 mi
 }
 #endif
 EX("sdl_key") void sdl_key(const char* code,u32 down){for(auto& key:keyboard_map)if(!std::strcmp(key.code,code)){key.hosted=down!=0;break;}}
-EX("sdl_keys_clear") void sdl_keys_clear(){th08_reset_browser_keyboard();SDL_ResetKeyboard();for(auto& key:keyboard_map)key.hosted=false;if(runtime){std::memset(runtime->keyboard_state(),0,256);runtime->app.session.practice.input.reset();}cancel_touch();touch.reset();}
+EX("sdl_keys_clear") void sdl_keys_clear(){
+#ifdef EAGLER_NATIVE_TOUCH
+    eagler::touch::Cancel();
+#endif
+    th08_reset_browser_keyboard();SDL_ResetKeyboard();for(auto& key:keyboard_map)key.hosted=false;
+    if(runtime){std::memset(runtime->keyboard_state(),0,256);runtime->app.session.practice.input.reset();}
+    cancel_touch();touch.reset();
+}
 EX("sdl_touch") void sdl_touch(u32 type,i32 id,float x,float y){
 #ifdef EAGLER_WEB_ROOM_HUD
     if(eagler::overlay::HandleBrowserRoomTouch(type,id,x,y))return;
