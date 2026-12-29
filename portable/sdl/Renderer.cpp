@@ -365,7 +365,13 @@ u32 Renderer::create_imgui_texture(int width,int height,const u8* rgba){
  glTexParameteri(GL_TEXTURE_2D,GL_TEXTURE_MIN_FILTER,GL_LINEAR);glTexParameteri(GL_TEXTURE_2D,GL_TEXTURE_MAG_FILTER,GL_LINEAR);glTexParameteri(GL_TEXTURE_2D,GL_TEXTURE_WRAP_S,GL_CLAMP_TO_EDGE);glTexParameteri(GL_TEXTURE_2D,GL_TEXTURE_WRAP_T,GL_CLAMP_TO_EDGE);glPixelStorei(GL_UNPACK_ALIGNMENT,1);glTexImage2D(GL_TEXTURE_2D,0,GL_RGBA,width,height,0,GL_RGBA,GL_UNSIGNED_BYTE,rgba);boundTexture=~0u;return texture;
 }
 void Renderer::release_imgui_texture(u32 texture){flush();GLuint id=texture;if(id)glDeleteTextures(1,&id);boundTexture=~0u;}
-bool Renderer::commit(){if(!pending)return false;auto s=resolve(owner,pending);auto& g=surface(pending);pending=0;bind_framebuffer(GL_READ_FRAMEBUFFER,g.framebuffer);bind_framebuffer(GL_DRAW_FRAMEBUFFER,0);glDisable(GL_SCISSOR_TEST);
+bool Renderer::commit(){if(!pending)return false;auto s=resolve(owner,pending);auto& g=surface(pending);pending=0;
+#ifdef EAGLER_WEB_ROOM_HUD
+ // The HUD can repaint while the game is stalled. Initialize the new WebGL
+ // drawing buffer before blitting the same retained surface a second time.
+ const bool redisplay=readFramebuffer==g.framebuffer && drawFramebuffer==0;
+#endif
+ bind_framebuffer(GL_READ_FRAMEBUFFER,g.framebuffer);bind_framebuffer(GL_DRAW_FRAMEBUFFER,0);glDisable(GL_SCISSOR_TEST);
 #ifndef __EMSCRIPTEN__
   const auto viewport=eagler::presentation::SdlGameViewport(window);
   glColorMask(GL_TRUE,GL_TRUE,GL_TRUE,GL_TRUE);glClearColor(0,0,0,1);glClear(GL_COLOR_BUFFER_BIT);
@@ -380,6 +386,12 @@ bool Renderer::commit(){if(!pending)return false;auto s=resolve(owner,pending);a
 #endif
   drawState=DrawStateCache{};
 #else
+#ifdef EAGLER_WEB_ROOM_HUD
+  if(redisplay){
+    const GLfloat black[]={0,0,0,1};
+    glClearBufferfv(GL_COLOR,0,black);
+  }
+#endif
   glBlitFramebuffer(0,0,s.width,s.height,0,flip_present_y?0:480,640,flip_present_y?480:0,GL_COLOR_BUFFER_BIT,GL_NEAREST);
 #if defined(EAGLER_WEB_ROOM_HUD)
   int width = 0, height = 0;
