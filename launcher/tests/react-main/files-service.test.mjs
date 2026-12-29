@@ -460,7 +460,7 @@ test('a failed delete readback cannot refresh statistics as if the score was rem
 
 for (const [kind, product, target] of [
   ['save', 'th07', 'score.dat'],
-  ['save', 'th10mp', 'scoreth10c.dat'],
+  ['save', 'th10mp', 'scoreth10.dat'],
   ['hint', 'th10', 'hint/hint_user.txt'],
   ['manager', 'th06', 'th06.cfg'],
 ]) {
@@ -477,6 +477,7 @@ for (const [kind, product, target] of [
         },
       });
       const original = new Map([['other.dat', [33]]]);
+      if (product === 'th10mp') original.set('scoreth10c.dat', [17, 32]);
       if (problem !== 'creation') original.set(target, [0, 255, 4]);
       for (const [path, data] of original) f.stored.set(path, [...data]);
       const file = new File([Uint8Array.of(3, 7, 9)], target.split('/').at(-1));
@@ -491,7 +492,8 @@ for (const [kind, product, target] of [
       assert.deepEqual(f.completedContexts, []);
       assert.ok(!f.events.some(event => event.endsWith(':other.dat')));
       await submit();
-      assert.deepEqual(f.stored.get(target), [3, 7, 9]);
+      assert.deepEqual(f.stored, new Map([...original, [target, [3, 7, 9]]]));
+      if (product === 'th10mp') assert.ok(!f.events.some(event => event.endsWith(':scoreth10c.dat')));
       assert.deepEqual(changed, kind === 'save' ? [product] : []);
     });
   }
