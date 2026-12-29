@@ -19,6 +19,51 @@ export const TH09_SPECTATOR_HISTORY_LIMITS = Object.freeze({
   historyBytes: 16 * 1024 * 1024,
 });
 
+// Pack inputs into 64 KiB pages. Only replay readers need individual Buffer views.
+// Frame offsets stay stable while a late viewer catches up to a live writer.
+const pageBytes = RELAY_LIMITS.messageBytes;
+export class SpectatorHistory {
+  #pages = [];
+  #ends = [0];
+
+  get length() { return this.#ends.length - 1; }
+  get byteLength() { return this.#ends[this.length]; }
+
+  push(packet) {
+    if (!packet.length || packet.length > pageBytes) throw new RangeError('invalid spectator packet size');
+    const start = this.byteLength;
+    const offset = start % pageBytes;
+    if (!offset || offset + packet.length > pageBytes) this.#pages.push(Buffer.allocUnsafeSlow(pageBytes));
+    const page = this.#pages[Math.floor(start / pageBytes)];
+    const first = Math.min(packet.length, pageBytes - offset);
+    if (first === packet.length) page.set(packet, offset);
+    else {
+      page.set(packet.subarray(0, first), offset);
+      this.#pages.at(-1).set(packet.subarray(first));
+    }
+    this.#ends.push(start + packet.length);
+  }
+
+  at(index) {
+    if (index < 0 || index >= this.length) return;
+    const start = this.#ends[index];
+    const page = Math.floor(start / pageBytes);
+    const offset = start % pageBytes;
+    const end = offset + this.#ends[index + 1] - start;
+    const first = this.#pages[page].subarray(offset, end);
+    return end <= pageBytes ? first : Buffer.concat([first, this.#pages[page + 1].subarray(0, end - pageBytes)]);
+  }
+
+  *[Symbol.iterator]() {
+    for (let i = 0; i < this.length; ++i) yield this.at(i);
+  }
+
+  clear() {
+    this.#pages.length = 0;
+    this.#ends.length = 1;
+  }
+}
+
 export function closeTh09HistoryAdmission(run) {
   run.spectatorAdmissionOpen = false;
   run.spectatorHistoryUnavailable = true;
@@ -27,7 +72,7 @@ export function closeTh09HistoryAdmission(run) {
   // Live viewers keep consuming directly, without an archive dependency.
   for (const socket of run.spectatorClients.values())
     if (socket.spectatorReplaying) socket.close(1011, 'spectator history unavailable; live players continue');
-  run.spectatorHistory = [];
+  run.spectatorHistory = new SpectatorHistory();
   run.spectatorHistoryBytes = 0;
 }
 
@@ -236,7 +281,8 @@ export function restrictInitialIce(signal, route) {
 export function clearSpectatorHistory(run) {
   // TH075 retains timing from publisher opt-in, before frame zero opens admission.
   if ((run.spectatorTimeline || run.th075Spectator) && !run.spectatorStopped) return;
-  run.spectatorHistory.length = 0;
+  if (run.spectatorHistory instanceof SpectatorHistory) run.spectatorHistory.clear();
+  else run.spectatorHistory.length = 0;
   run.spectatorHistoryBytes = 0;
 }
 
@@ -269,11 +315,7 @@ export function appendSpectatorHistory(run, payload, limits = RELAY_LIMITS, onOv
     onOverflow(run);
     return false;
   }
-  // Own an exact-sized allocation: a tiny view must not retain a large inbound
-  // TCP buffer or pooled allocation for the whole spectator admission window.
-  const retained = Buffer.allocUnsafeSlow(payload.length);
-  payload.copy(retained);
-  run.spectatorHistory.push(retained);
-  run.spectatorHistoryBytes = (run.spectatorHistoryBytes || 0) + retained.length;
+  run.spectatorHistory.push(payload);
+  run.spectatorHistoryBytes = run.spectatorHistory.byteLength;
   return true;
 }

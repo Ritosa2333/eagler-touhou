@@ -67,7 +67,7 @@ for (const [product, marker] of Object.entries(COOPERATIVE_SPECTATOR_MARKERS)) f
     const stream = new SpectatorStageRelay(marker, count);
     const initial = event(marker, count);
     assert.equal(stream.accept(initial), 'checkpoint'); initial[40] = 99;
-    assert.equal(stream.history[0][40], 4, 'history owns its exact allocation');
+    assert.equal(stream.history.at(0)[40], 4, 'history owns its bytes');
     stream.accept(input(marker, count, 600));
     stream.accept(event(marker, count, {kind: 2, serial: 2, frame: 601}));
     const old = stream.history;
@@ -121,7 +121,7 @@ test('TH13 schema2 keeps the root and exact whole-run inputs for late join', () 
       stream.accept(input(marker, count, frame));
     }
     assert.equal(stream.history, tape);
-    assert.deepEqual(stream.history[0], root);
+    assert.deepEqual(stream.history.at(0), root);
     assert.equal(stream.frames, 136004);
     assert.equal(stream.next, 136004);
     assert.equal(stream.history.length, 136007);
@@ -157,7 +157,7 @@ for (const game of ['th14mp', 'th17mp']) test(`${game} continuous spectators kee
   assert.equal(stream.history, tape, 'a downloading viewer continues on the same tape');
   stream.accept(input(marker, 3, 601));
   stream.accept(event(marker, 3, {kind: 2, stage: 2, frame: 602, serial: 3, checkpoint: 2}));
-  assert.deepEqual(tape.map(row => row[5]), [1, 3, 1, 3, 2]);
+  assert.deepEqual(Array.from(tape, row => row[5]), [1, 3, 1, 3, 2]);
   assert.equal(stream.bootstrap().readUInt32LE(20), 602);
   assert.equal(stream.bootstrap().readUInt32LE(24), 2);
   assert.throws(() => stream.accept(input(marker, 3, 602)), /frame limit/);
@@ -173,7 +173,7 @@ test('TH14 portable stage entries start new viewers at the current stage', () =>
     assert.equal(stream.accept(next), 'checkpoint');
     const nextInput = input(marker, count, 1);
     stream.accept(nextInput);
-    assert.deepEqual(stream.history, [next, nextInput]);
+    assert.deepEqual([...stream.history], [next, nextInput]);
     assert.equal(previous.length, 2);
     assert.equal(stream.bootstrap().readUInt32LE(20), 2);
     assert.equal(stream.bootstrap().readUInt32LE(24), 2);
@@ -194,6 +194,6 @@ test('TH15 measured pure-delay timing remains before a nonzero stage bootstrap',
   timing.writeBigUInt64LE(0x123456789abcdef0n,12);timing.writeUInt32LE(0x10203040,20);
   timing.writeUInt32LE(32000,24);timing.writeUInt32LE(120,36);
   assert.equal(stream.accept(timing),'timing');stream.accept(event(70,3));
-  stream.accept(input(70,3,600));assert.deepEqual(stream.history.map(p=>[p[2],p[3]]),[[84,77],[83,86],[78,80]]);
+  stream.accept(input(70,3,600));assert.deepEqual(Array.from(stream.history,p=>[p[2],p[3]]),[[84,77],[83,86],[78,80]]);
   const hybrid=Buffer.from(timing);hybrid[5]=2;assert.equal(isSpectatorFrameForRoom('th15mp-7403',hybrid,3),false);
 });
