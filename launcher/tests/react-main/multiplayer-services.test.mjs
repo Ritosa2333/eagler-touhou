@@ -1788,9 +1788,15 @@ for (const change of ['retained', 'missing', 'substituted', 'rules']) {
         const id = 'program_8024_' + seat;
         const player = fixture({
           memberId: () => 'member_' + id,
-          async prepareResources(context) {
+          async prepareResources(context, report) {
             const generation = context.agreedGeneration;
-            if (!generation) return {runtimeGeneration: published};
+            if (!generation) {
+              if (published === next) {
+                report({status:'preparing', stage:'package', percent:null, error:''}, 'reload');
+                await new Promise(resolve => setTimeout(resolve, 50));
+              }
+              return {runtimeGeneration: published};
+            }
             checks[seat].push(generation);
             if (seat === 1 && generation === hash) {
               await blocked;

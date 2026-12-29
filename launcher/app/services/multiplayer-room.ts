@@ -515,7 +515,11 @@ export function createMultiplayerRoom(ports: MultiplayerRoomPorts) {
       .then(() =>
         ports.prepareResources(owned, (progress, action) => {
           if (!owned.isCurrent()) return;
-          if (action === 'reload') taskOwner.rechecking = false;
+          // After a rejected start the first Ready click can load the new
+          // publication. Its progress must not cancel that same click. Once
+          // the version is known, revoke only votes for a different program.
+          if (action === 'reload' && !(programCheckSupported && preparedRuntimeGeneration))
+            taskOwner.rechecking = false;
           reportProgress(progress);
         }),
       )
