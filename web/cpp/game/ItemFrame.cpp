@@ -65,7 +65,10 @@ bool ItemManager::update(ItemFrameContext& primary,const std::array<ItemFrameCon
         if(s.state==5){s.delay=wrapping_sub(s.delay,1);if(s.delay<0&&!falling(index+1))return false;continue;}
         const auto seat=s.gift_seat();
         auto* receiver=seat?std::array{&primary,partners[0],partners[1]}[seat-1]:nullptr;
+        const bool life_gift=seat&&s.kind==i32(ItemKind::Life);
         if(seat&&(!receiver||!receiver->active)){
+            // Never detach a settled life into the ordinary pickup pool.
+            if(life_gift){if(!release(index+1))return false;continue;}
             s.gift_seat(0);s.state=1;s.velocity={};
             receiver=nullptr;
         }
@@ -89,7 +92,7 @@ bool ItemManager::update(ItemFrameContext& primary,const std::array<ItemFrameCon
                         for(auto* lane:{&primary,partners[0],partners[1]}){
                             if(lane&&!lane->collection.award(s)){error=lane->collection.error;return false;}
                         }
-                    }else if(!c.collection.award(s,seats)){error=c.collection.error;return false;}
+                    }else if(!life_gift&&!c.collection.award(s,seats)){error=c.collection.error;return false;}
                     if(!immediate_sound||!immediate_sound(37)){error="Item pickup sound unavailable";return false;}
                     if(!release(index+1))return false;
                     continue;

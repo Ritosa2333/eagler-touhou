@@ -16,7 +16,8 @@ bool SessionSetup::valid() const {
     return true;
 }
 
-std::uint32_t SessionSetup::gameplay_abi() const {
+std::uint32_t SessionSetup::gameplay_abi() const { return replay_abi(GameplayVersion); }
+std::uint32_t SessionSetup::replay_abi(std::uint32_t version) const {
     std::uint32_t hash = 2166136261u;
     const auto word = [&](std::uint32_t value) {
         for (unsigned byte = 0; byte < 4; ++byte) {
@@ -25,7 +26,7 @@ std::uint32_t SessionSetup::gameplay_abi() const {
         }
     };
     word(0x54483137u);
-    word(2);
+    word(version);
     word(seats);
     word(difficulty);
     word(delay);
