@@ -24,6 +24,8 @@
 
 [确认输入计时器](../../common/include/eagler/netplay/ConfirmedInputWatchdog.hpp)逐席检查，默认 15 秒。th08、th09、th10 的交互房间使用 [SessionChannelConfig::ForRoom](../../common/core/netplay/SessionChannel.cpp)，超时进入等待，继续重发已采样的输入。重建线路时保留已经开始的计时，恢复确认或无需输入时解除等待。其他调用方在重连时暂停计时，超时默认仍收到 `ConfirmedTimeout`。握手失败、协议不匹配和对端主动退局各自处理。
 
+Web 房间里，隐藏的标签页可能停掉渲染回调，其他玩家仍会重发尚未确认的输入。th08 和 th10 已开局的参战页在 RTC 队列积到 32 包时，通过[浏览器桥](../../common/platform/web/netplay/BrowserPeerBridge.inc)安排一次纯网络轮询。执行前复核本局、页面、线路和校准状态。允许更新接收与确认进度，不采样本地输入、不推进游戏帧。收包队列仍以 16,384 包和 16 MiB 为上限。th09 沿用自己的收包回调。浏览器冻结或回收整个进程时无法保证继续处理网络事件。
+
 ## 线路与输入
 
 全原生对局以 UDP 为目标，优先直连，必要时用 Swarm UDP 中继。原生路径失败应报告原因，不能静默切到 WebRTC。只服务全原生对局的构建应能移除 WebRTC 数据通道依赖。混合或纯浏览器对局保留 WebRTC。
