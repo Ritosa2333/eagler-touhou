@@ -1,12 +1,13 @@
 # Configure only on test builds, after the selected host has its dependencies.
-set(TH09_TEST_DIR "${CMAKE_CURRENT_LIST_DIR}")
-find_program(TH09_TEST_NODE_EXECUTABLE NAMES node node.exe REQUIRED)
-add_test(NAME th09.versus-replay
-    COMMAND "${TH09_TEST_NODE_EXECUTABLE}" "${CMAKE_CURRENT_SOURCE_DIR}/../../tools/ports/required-tests.mjs"
-            "${TH09_TEST_DIR}/server/replay-player.test.mjs"
-            "${TH09_TEST_DIR}/server/replay-receipt.test.mjs")
-
 if(EAGLER_BUILD_SDL_HOST)
+    # The root source suite also runs these replay tests on its Node host.
+    set(TH09_TEST_DIR "${CMAKE_CURRENT_LIST_DIR}")
+    find_program(TH09_TEST_NODE_EXECUTABLE NAMES node node.exe REQUIRED)
+    add_test(NAME th09.versus-replay
+        COMMAND "${TH09_TEST_NODE_EXECUTABLE}" "${CMAKE_CURRENT_SOURCE_DIR}/../../tools/ports/required-tests.mjs"
+                "${TH09_TEST_DIR}/server/replay-player.test.mjs"
+                "${TH09_TEST_DIR}/server/replay-receipt.test.mjs")
+
     add_executable(th09_texture_rollback_test
         "${TH09_TEST_DIR}/texture-rollback.cpp" web/cpp/sdl/GraphicsDevice.cpp)
     target_include_directories(th09_texture_rollback_test PRIVATE web/cpp/sdl)
