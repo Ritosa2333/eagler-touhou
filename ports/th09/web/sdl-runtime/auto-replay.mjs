@@ -1,6 +1,6 @@
 import {parseTh09ReplayMatch, th09ReplayMetadataPath, TH09_REPLAY_MATCH_SCHEMA} from './motion-replay.mjs';
 
-export function createAutoReplay({core, saveRoot, options, enabled, sync, notice, publish, now = Date.now}) {
+export function createAutoReplay({core, saveRoot, temporarySave = false, options, enabled, sync, notice, publish, now = Date.now}) {
   let match = null, lastEnd = -1;
   const readMatch = path => {
     if (!/\.rpyx?$/.test(path)) return null;
@@ -70,7 +70,8 @@ export function createAutoReplay({core, saveRoot, options, enabled, sync, notice
         const label = match.names.join(' vs ');
         // Capture synchronously before another match can replace the recording.
         // A flush failure must not terminate the player's connection.
-        void sync().then(() => notice('Replay 已自动保存：' + label),
+        const saved = temporarySave ? 'Replay 仅在当前页可用，关闭后将丢失：' : 'Replay 已自动保存：';
+        void sync().then(() => notice(saved + label),
           () => notice('Replay 尚未写入浏览器存储，请下载备份后再退出'));
       } catch (error) {notice(error.message || String(error));}
     },

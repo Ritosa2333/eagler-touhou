@@ -5,6 +5,7 @@ import {installStartupBranding} from './startup-branding.mjs';
 import {scanCodes} from './keyboard.mjs';
 import {SharedNetplay} from './shared-netplay.mjs';
 import {exportReplayName,importReplayName} from './motion-replay.mjs';
+import {loadTemporarySave} from './save-sync.mjs';
 import {createAutoReplay} from './auto-replay.mjs';
 import {createReplayPlayer} from './replay-player.mjs';
 const game='th09',protocol='eagler-touhou/1',query=new URLSearchParams(location.search),canvas=document.querySelector('canvas'),$=s=>document.querySelector(s);
@@ -12,6 +13,9 @@ const game='th09',protocol='eagler-touhou/1',query=new URLSearchParams(location.
 const runtimeVariant=query.get('runtimeVariant')??'normal';
 if(!['normal','multiplayer'].includes(runtimeVariant))throw Error('Invalid TH09 Runtime variant');
 const saveRoot=runtimeVariant==='multiplayer'?'/savesth09mp':'/savesth09';
+export const temporarySaveVersion=1;
+const temporarySave=runtimeVariant==='multiplayer'&&query.get('temporarySave')==='1';
+const saveStatus=Object.freeze(temporarySave?{temporarySave:true,temporarySaveVersion}:{});
 const epoch=Number(query.get('runtimeEpoch')),validEpoch=Number.isSafeInteger(epoch)&&epoch>0;
 const runtimeDocument=document,hosted=parent!==window,ownerFrame=hosted?window.frameElement:null;
 let core,launched=false,first=false,options={},music=true,chain=Promise.resolve(),queue=Promise.resolve(),revision=0,netplay,stopping=false,networkOverlayPending=false;
@@ -126,7 +130,13 @@ const keyboard=createBrowserKeyboard({hostContext:{protocol,game,epoch,origin:lo
 function clearKeyboard(){keyboard.clear();core?._th09_keys_clear();}
 function acceptsKeyboard(){return (launched||roomPreview&&options.netplayMode!=='lan')&&!stopping&&!stopPending&&!retired&&!document.hidden&&!networkOverlayPending&&!options.netplaySpectator&&!netplay?.spectator&&!options.replayViewer;}
 const fatal=e=>{revokeLifetime(true);const message=e?.message||String(e);$('#error').textContent=message;clearKeyboard();core?._th09_loop_pause(1);emit('error',{error:message});};
-const sync=(populate=false)=>{const current=chain.then(()=>new Promise((r,j)=>core.FS.syncfs(populate,e=>e?j(e):r())));chain=current.catch(()=>{});return current;};
+function sync(populate=false){
+ if(temporarySave)return Promise.resolve();
+ const current=chain.then(()=>new Promise((resolve,reject)=>
+  core.FS.syncfs(populate,error=>error?reject(error):resolve())));
+ chain=current.catch(()=>{});
+ return current;
+}
 function path(value){
  let name=String(value).replace(new RegExp('^'+saveRoot+'/'),'').replace(/^\//,'');
  const parts=name.split('/');parts[parts.length-1]=parts[parts.length-1].toLowerCase();name=parts.join('/');
@@ -228,7 +238,9 @@ async function resetReplayTitle(receivedLifetime){
  await initializeTitle(receivedLifetime);
  apply();
 }
-async function command(m,receivedLifetime=receiveLifetime()){switch(m.command){
+async function command(m,receivedLifetime=receiveLifetime()){
+ if(temporarySave&&(m.command==='write'||m.command==='remove'))throw Error('临时副本不能修改浏览器存档');
+ switch(m.command){
 case 'configure':{
  const owner=core;assertLifetime(receivedLifetime,owner);if(!initializedReady)throw Error('Runtime initialization is incomplete');
  const nextOptions=m.options||{},ticket={lifetime:receivedLifetime,owner};
@@ -335,7 +347,7 @@ case 'playback':{
  }
  if(!replayPlayer)throw Error('请先选择录像');return {playback:replayPlayer.control(m.action,m.value)};
 }
-case 'sync':await save();return {};
+case 'sync':await save();return saveStatus;
 case 'list':{const files=[];const scan=dir=>{for(const name of core.FS.readdir(saveRoot+dir)){if(name==='.'||name==='..')continue;const n=(dir+'/'+name).replace(/^\//,''),full=saveRoot+'/'+n,s=core.FS.stat(full);if(dir==='/replay'&&core.FS.isDir(s.mode)){scan('/'+n);continue;}try{path(n);}catch{continue;}if(core.FS.isFile(s.mode)){const replayMatch=autoReplay.readMatch(full);files.push({path:exportReplayName(n,core.FS.readFile(full),9),size:s.size,modifiedAt:Number(s.mtime),...(replayMatch?{replayMatch}:{})});}}};scan('');scan('/replay');return {files};}
 case 'read':return {bytes:Array.from(core.FS.readFile(saveRoot+'/'+path(m.path).replace(/\.rpyx$/,'.rpy')))};
 case 'write':{if(!Array.isArray(m.bytes)||m.bytes.length>16*1024*1024||m.bytes.some(b=>!Number.isInteger(b)||b<0||b>255))throw Error('存档数据无效');const bytes=Uint8Array.from(m.bytes),name=importReplayName(path(m.path),bytes,9);if(launched&&(!options.replayViewer||options.netplayMode==='lan'||!name.startsWith('replay/')))throw Error('请先退出游戏再导入');if(name.endsWith('.rpy')&&core.FS.analyzePath(saveRoot+'/'+name).exists)throw Error('录像文件已存在，请使用其他文件名');const kind=name.endsWith('.rpy')?1:name==='score.dat'?0:2,p=core._th09_file_buffer(bytes.length);if(!p)throw Error('文件为空或过大');core.HEAPU8.set(bytes,p);if(!core._th09_file_valid(kind,bytes.length))throw Error('文件损坏或不是花映塚 1.50a 的存档/录像');core.FS.mkdirTree((saveRoot+'/'+name).slice(0,(saveRoot+'/'+name).lastIndexOf('/')));core.FS.writeFile(saveRoot+'/'+name,bytes);autoReplay.removeMatch(saveRoot+'/'+name);if(runtimeVariant==='multiplayer')autoReplay.writeMatch(saveRoot+'/'+name,m.replayMatch);await sync();return {};}
@@ -401,12 +413,20 @@ const initialized=(async()=>{
   window.__eaglerRoomHud=roomHud;
  }
  window.Module=core;window.FS=core.FS;core.SDL3=core.SDL3||{};if(parent!==window&&parent.__touhouAudioContext)core.SDL3.audioContext=parent.__touhouAudioContext;
- core.FS.mkdirTree(saveRoot);core.FS.mount(core.IDBFS,{},saveRoot);await sync(true);assertLifetime(initializingLifetime,core);core.FS.mkdirTree(saveRoot+'/replay');core.FS.symlink(saveRoot,'/save');
- autoReplay=createAutoReplay({core,saveRoot,options:()=>options,enabled:()=>runtimeVariant==='multiplayer'&&options.netplayMode==='lan',sync:()=>{revision=core._th09_storage_revision();return sync();},notice:message=>emit('notice',{message}),publish:(start,bytes)=>netplay?.captureReplay(start,bytes)});
+ core.FS.mkdirTree(saveRoot);
+ if(temporarySave){
+  await loadTemporarySave({filesystem:core.FS,idbfs:core.IDBFS,namespace:saveRoot,indexedDB});
+ }else{
+  core.FS.mount(core.IDBFS,{},saveRoot);
+  await sync(true);
+ }
+ assertLifetime(initializingLifetime,core);
+ core.FS.mkdirTree(saveRoot+'/replay');core.FS.symlink(saveRoot,'/save');
+ autoReplay=createAutoReplay({core,saveRoot,temporarySave,options:()=>options,enabled:()=>runtimeVariant==='multiplayer'&&options.netplayMode==='lan',sync:()=>{revision=core._th09_storage_revision();return sync();},notice:message=>emit('notice',{message}),publish:(start,bytes)=>netplay?.captureReplay(start,bytes)});
  if(query.get('managedData')!=='1'||parent===window||typeof parent.__eaglerPrepareManagedRuntimeDataV1!=='function')throw Error('请从 eagler-touhou 启动花映塚');
  const buffer=(await parent.__eaglerPrepareManagedRuntimeDataV1({game,generation:query.get('gameGeneration'),epoch})).buffer;assertLifetime(initializingLifetime,core);
  if(Object.prototype.toString.call(buffer)!=='[object ArrayBuffer]'||buffer.byteLength<1000000)throw Error('花映塚资源无效');core.FS.writeFile('/th09.dat',new Uint8Array(buffer));
  core.FS.mkdirTree('/fonts');for(const name of ['cp932.bin','blend.bin']){const response=await fetch('./fonts/'+name);assertLifetime(initializingLifetime,core);if(!response.ok)throw Error('字体表缺失：'+name);const bytes=new Uint8Array(await response.arrayBuffer());assertLifetime(initializingLifetime,core);core.FS.writeFile('/fonts/'+name,bytes);}
- assertLifetime(initializingLifetime,core);initializedReady=true;emit('ready',{roomPreview:runtimeVariant==='multiplayer',roomReturn:runtimeVariant==='multiplayer'&&typeof core._th09_room_return==='function'});if(query.get('standalone')==='1')await command({command:'launch'});
+ assertLifetime(initializingLifetime,core);initializedReady=true;emit('ready',{...saveStatus,roomPreview:runtimeVariant==='multiplayer',roomReturn:runtimeVariant==='multiplayer'&&typeof core._th09_room_return==='function'});if(query.get('standalone')==='1')await command({command:'launch'});
 })().catch(e=>{if(!(e instanceof SupersededRuntimeCommand))fatal(e);throw e;});
 void initialized.catch(()=>{});

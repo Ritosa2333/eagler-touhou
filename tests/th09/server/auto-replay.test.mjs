@@ -71,6 +71,21 @@ test('archives the deciding-frame snapshot once before the later match-complete 
   assert.equal(f.notices.length,1);
 });
 
+test('a temporary copy retains its Replay for this page and still publishes it once', async () => {
+  const published = [], replay = new Uint8Array([84,57,82,80,1,2,3]);
+  const f = fixture({temporarySave: true, publish: (start, bytes) => published.push({start, bytes})});
+  f.archive.begin(120);
+  f.archive.end(780, 1, replay);
+  f.archive.end(1000, 1);
+  await Promise.resolve();
+  assert.deepEqual(published, [{start:120, bytes:replay}]);
+  assert.deepEqual(f.files.get(f.root + 'th9_ud0000.rpy'), replay);
+  assert.equal(f.archive.readMatch(f.root + 'th9_ud0000.rpy').frames, 660);
+  assert.equal(f.notices.length, 1);
+  assert.match(f.notices[0], /当前页/);
+  assert.doesNotMatch(f.notices[0], /已自动保存/);
+});
+
 test('publishes the deciding-frame snapshot with local autosave disabled', () => {
   const published = [], replay = new Uint8Array([84,57,82,80,1,2,3]);
   const f = fixture({publish:(start,bytes)=>published.push({start,bytes})});

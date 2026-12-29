@@ -10,7 +10,7 @@ const source=await readFile(new URL('managed.mjs',runtime),'utf8');
 const body=source.slice(source.indexOf('async function command('),source.indexOf('async function dispatchCommand('));
 test('actual managed command accepts validated spectator room snapshots and preserves unknown-command rejection',async()=>{
   const calls=[];let current=true;
-  const c=vm.createContext({receiveLifetime:()=>0,assertLifetime:()=>{if(!current)throw Error('superseded');},netplay:{roomState:(...args)=>calls.push(args)}});
+  const c=vm.createContext({temporarySave:false,receiveLifetime:()=>0,assertLifetime:()=>{if(!current)throw Error('superseded');},netplay:{roomState:(...args)=>calls.push(args)}});
   vm.runInContext(body+';globalThis.invoke=command;',c);
   await c.invoke({command:'spectator-room-state',runId:4,waiting:false});
   await c.invoke({command:'spectator-room-state',runId:5,waiting:true});

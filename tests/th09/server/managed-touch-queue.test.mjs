@@ -30,7 +30,7 @@ const sourceTexts = await Promise.all(sourceFiles.map(async ([name, url]) => [na
 const sourceIdentity = Object.fromEntries(sourceTexts.map(([name, text]) =>
   [name, createHash('sha256').update(text).digest('hex')]));
 const runtimeSource = sourceTexts.find(([name]) => name === 'managed')[1];
-const runtimeBody = runtimeSource.replace(/^import .*;\r?\n/gm, '');
+const runtimeBody = runtimeSource.replace(/^import .*;\r?\n/gm, '').replace(/^export (?=const temporarySaveVersion\b)/m, '');
 assert.ok(!/^import /m.test(runtimeBody), 'fixture must account for every module dependency');
 
 const ORIGIN = 'https://managed-touch-queue.invalid';
