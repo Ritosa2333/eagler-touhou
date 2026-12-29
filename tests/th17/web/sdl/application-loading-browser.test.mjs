@@ -7,8 +7,9 @@ import {applicationServer,applicationPage} from './application-fixture.mjs';
 import {root,sha,report} from '../cpp/helpers.mjs';
 
 test('Original loading artwork is presented for all fresh entrances and retries without consuming gameplay or replay frames',{timeout:600000},async()=>{
- const server=await applicationServer(),observations=[],errors=[];let browser;
+ const observations=[],errors=[];let browser;
  await mkdir(resolve(root,'artifacts/browser'),{recursive:true});
+ const server=await applicationServer();
  try{
   browser=await launchBrowser();
   for(const scale of [1,2]){

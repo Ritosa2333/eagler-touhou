@@ -7,8 +7,9 @@ import {applicationServer,applicationPage} from './application-fixture.mjs';
 import {root,sha,report} from '../cpp/helpers.mjs';
 
 test('Small text uses the original resolution-specific bitmap across title and gameplay screens',{timeout:360000},async()=>{
- const wasmSha256=sha(await readFile(resolve(root,'artifacts/sdl-application/th17-application.wasm'))),server=await applicationServer(),observations=[];
+ const wasmSha256=sha(await readFile(resolve(root,'artifacts/sdl-application/th17-application.wasm'))),observations=[];
  await mkdir(resolve(root,'artifacts/browser'),{recursive:true});
+ const server=await applicationServer();
  try{
   for(const scale of [1,2]){
    let browser;const errors=[];
