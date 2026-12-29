@@ -12,6 +12,9 @@ export interface MultiplayerRoomSessionStorage {
   removeItem(key: string): void;
 }
 
+export const validRoomInstance = (value: unknown): value is string =>
+  typeof value === 'string' && /^[a-zA-Z0-9_-]{1,64}$/.test(value);
+
 export interface MultiplayerRoomSessionSnapshot {
   initialRoomName?: string;
   room: {
@@ -32,6 +35,7 @@ export interface MultiplayerRoomSessionSnapshot {
     initialBombs?: number;
     prankMode?:boolean;
     code: string;
+    roomInstance?: string;
     playerCount: 2 | 3;
     difficulty: number;
     created: boolean;
@@ -77,6 +81,7 @@ export function createMultiplayerRoomSessionStore({
         initialRoomName: snapshot.initialRoomName,
         room: {
           code: snapshot.room.code,
+          roomInstance: snapshot.room.roomInstance,
           visibility: snapshot.room.visibility,
           disableCheatMovement: snapshot.room.disableCheatMovement,
           unrated: snapshot.room.unrated,
@@ -114,6 +119,7 @@ export function createMultiplayerRoomSessionStore({
     const room = record(saved?.room);
     if (!saved || !room || saved.product !== product || room.code !== roomCode) return null;
 
+    if (room.roomInstance !== undefined && !validRoomInstance(room.roomInstance)) return null;
     const policy=multiplayerConfigForProduct(product);
     const stock=policy?.initialStock;
     const requestedPlayerCount = Number(room.playerCount);
@@ -135,6 +141,7 @@ export function createMultiplayerRoomSessionStore({
       ...(initialRoomName ? {initialRoomName} : {}),
       room: {
         code: roomCode,
+        ...(room.roomInstance ? {roomInstance: room.roomInstance} : {}),
         visibility: room.visibility === "private" ? "private" : "public",
         disableCheatMovement: room.disableCheatMovement === true,
         ...(product === 'th09mp' && typeof room.unrated === 'boolean' ? {unrated: room.unrated} : {}),

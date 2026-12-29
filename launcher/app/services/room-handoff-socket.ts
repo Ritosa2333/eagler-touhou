@@ -19,7 +19,8 @@ function isRoomMessage(value: unknown): value is Record<string, unknown> & {type
 }
 
 /** Stable room transport for the UI while Relay changes the socket owner. */
-export function roomHandoffSocket(initial: RoomSocket, address: string, openLobby: OpenSocket) {
+export function roomHandoffSocket(initial: RoomSocket, address: string, openLobby: OpenSocket,
+  currentRoomInstance: () => string | undefined) {
   const listeners = new Map<string, Set<(event: unknown) => void>>();
   let active = initial, owner: Owner = 'lobby', supported = false, released = false;
   let transfer: Transfer | undefined;
@@ -84,6 +85,8 @@ export function roomHandoffSocket(initial: RoomSocket, address: string, openLobb
           const url = new URL(address);
           const {room, lobby, member} = Object.fromEntries(url.searchParams);
           url.search = new URLSearchParams({room, lobby, member, intent: 'handoff'}).toString();
+          const roomInstance = currentRoomInstance();
+          if (roomInstance) url.searchParams.set('roomInstance', roomInstance);
           const candidate = next.open(url.href);
           next.candidate = candidate;
           listen(candidate);
