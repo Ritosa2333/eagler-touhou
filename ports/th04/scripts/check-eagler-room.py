@@ -251,7 +251,7 @@ with sync_playwright() as pw:
             for p in pages:
                 options=runtime(p).evaluate("""()=>{const o=window.__eaglerPC98Options();
                     return [o.netplayAdonisMode,o.netplayPredictionLimit]}""")
-                assert options==[0,12],options
+                assert options==[0,6],options
             measure([runtime(p) for p in pages])
             raise SystemExit(0)
         bombs=frame.evaluate("window.__th04PeerTransport.timing().bombs")

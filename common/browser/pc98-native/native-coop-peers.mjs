@@ -48,7 +48,12 @@ export function createConfirmedPeerRun({count,seat,delay,identity,transport,worl
         if(old!==undefined)return;
         if(core){
             const touch=unpackTouch(mask);
-            core.submit(owner,at,{buttons:mask%4096,mode:touch.active?(touch.begin?4:3):0,
+            // Predicted rows have zero input age. TH04 uses the age above
+            // MAX_INPUT for deathbomb timing, so mark any nonzero age with
+            // a non-predictable bit outside the 12 wire buttons. Simulation
+            // always takes the exact age from the original confirmed row.
+            const buttons=mask%4096|(mask>MAX_INPUT?0x1000:0);
+            core.submit(owner,at,{buttons,mode:touch.active?(touch.begin?4:3):0,
                 x:touch.x,y:touch.y,flags:(touch.unlimited?1:0)|(touch.radial?2:0)});
         }
         rows[owner].set(at,mask);
@@ -127,14 +132,23 @@ export function createConfirmedPeerRun({count,seat,delay,identity,transport,worl
             ++corrections;
         }
         settle();
-        while(frame<end&&!finished)if(!simulate(!world.headlessReplay))throw Error('TH02 correction stalled');
+        while(frame<end&&!finished){
+            if(simulate(!world.headlessReplay))continue;
+            // A corrected hit can reach a dialogue or scene change earlier.
+            // Keep the captured rows; resume when this tick is confirmed.
+            if(world.canPredict?.()===false)break;
+            throw Error('TH02 correction stalled');
+        }
     }
     return {
         start:guard(()=>transport.connect()),
         reconcile:guard(reconcile),
         capture:guard(()=>{
             if(!ready()||finished)return false;
-            if(core ? nextCapture!==frame||frame-settled>=rollback.limit : nextCapture>frame+delay+captureReserve)return false;
+            if(core){
+                if(nextCapture-settled>=rollback.limit)return false;
+                if(nextCapture!==frame&&world.canPredict?.()!==false)return false;
+            }else if(nextCapture>frame+delay+captureReserve)return false;
             const future=nextCapture++,mask=sample(future-frame);
             insert(seat,future,mask);
             broadcast({type:'input',frame:future,mask});
@@ -155,6 +169,7 @@ export function createConfirmedPeerRun({count,seat,delay,identity,transport,worl
         delay,
         get captured(){return nextCapture-delay;},
         get rollback(){return !!core;},
+        get confirmedOnly(){return world.canPredict?.()===false;},
         get canBatch(){return world.headlessReplay && frame-settled+1<rollback.limit && world.canPredict();},
         get confirmedFrame(){return settled;},
         get corrections(){return corrections;},
@@ -189,9 +204,19 @@ export class ConfirmedRoomClock {
         // D0 samples immediately before simulation. At the prediction ceiling
         // stop both clocks together, never queue local rows for later playback.
         if(peer.rollback){
+            // A script that must run on final input still needs one new input
+            // per retrace, not one per network round trip. Bound the queue by
+            // the same window and consume it before sampling live play again.
+            if(peer.confirmedOnly){
+                this.captureDue+=delta;
+                if(this.captureDue>=period){
+                    this.captureDue-=period;
+                    peer.capture();
+                }
+            }else this.captureDue=0;
             for(let ticks=0;ticks<2&&this.stepDue>=period&&!peer.finished;++ticks){
                 const batch=!ticks&&this.stepDue>=2*period&&peer.canBatch;
-                if((peer.captured===peer.frame&&!peer.capture())||!peer.advance(false,!batch)){
+                if((peer.captured===peer.frame&&(peer.confirmedOnly||!peer.capture()))||!peer.advance(false,!batch)){
                     ++this.waits;
                     // Keep short waits on the original retrace timeline. Bound
                     // recovery after a long outage to one extra tick.

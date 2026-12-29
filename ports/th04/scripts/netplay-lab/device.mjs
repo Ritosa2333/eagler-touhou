@@ -64,7 +64,7 @@ async function start(config){
         audio.bank(effectBank);
     }
     const options={netplayPlayerCount:3,netplayPlayer:seat,netplaySeed:17904,netplayDifficulty:1,
-        netplayAdonisMode:0,netplayPredictionLimit:12,
+        netplayAdonisMode:0,netplayPredictionLimit:6,
         netplayLoadouts:[{character:0,shot:0},{character:1,shot:0},{character:0,shot:1}],
         netplayUrl:'ws://'+location.host+'/?room=th04mp-lab&run='+run+'&member=p'+seat+'&runtimeGeneration=1'};
     room=await joinRoom({m,options,input,fail,exit(){stopped=true;send('end');}});
@@ -88,7 +88,7 @@ try{
     installAssets(m,await decodeContent(await (await fetch('/th04.data')).arrayBuffer()));
     if(!m._th05_initialize())throw Error('TH04 初始化失败');
     m._th04_local_players(3);m._th04_view(seat,0);m._th04_coop_rules(2,3,0);
-    if(!m._th04_launch_room(1,17904,0,2,1))throw Error('TH04 预览失败');
+    if(!m._th04_launch_room(1,17904,0,2,1,0))throw Error('TH04 预览失败');
     for(let n=0;n<211;n++)m._th05_tick(0);
     tick(m,[0,0,0]);m._th05_present();
     send('ready');

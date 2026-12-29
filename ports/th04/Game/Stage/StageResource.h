@@ -54,6 +54,10 @@ public:
 
 	CBBFile *m_pCharaBombBB[2]{};
 	CBBFile *m_pStageBB;
+	C2DImage* m_backdropIndexZero=nullptr;
+	std::vector<unsigned char> m_backdropIndices;
+	C2DImage* m_extraBackdrop=nullptr;
+	CBBFile* m_gengetsuBB=nullptr;
 	C2DImage *m_pImgLogo;
 
 	char m_translatedStageName[7][1000];
@@ -95,7 +99,7 @@ public:
 	void ReleaseDialoguePatterns();
 	void ClearStageSprites();
 	void LoadBossFaces(int extraSet=0);
-	void ReloadBombBackdrop(bool marisa);
+	void ReloadBombBackdrop(bool marisa,const unsigned char* colors=nullptr);
 	void ApplyBombPaletteTone(int tone);
 	void SetGlobalPalette0(unsigned char r,unsigned char g,unsigned char b);
 	int ResolveMapTileVRAMOffset(unsigned short imageVO);
@@ -108,9 +112,17 @@ public:
 	void StartStageMusic();
 
 private:
+	int m_backdropCharacter=-1;
+	unsigned char m_backdropPalette[48]{};
+	bool m_tileColorsChanged=false;
+	void RefreshTileColors();
 	GLuint m_bombToneTexture=0;
 	GLuint m_planeOrTexture=0;
+#ifdef __EMSCRIPTEN__
+	GLuint m_bombToneTable=0;
+#else
 	std::vector<unsigned char> m_bombTonePixels;
+#endif
 	std::vector<unsigned char> m_planeOrPixels;
 	C2DImage* m_emptyImage=nullptr;
 	int m_baseMpnTileCount=0;

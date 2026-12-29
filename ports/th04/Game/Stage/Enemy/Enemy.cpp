@@ -550,7 +550,8 @@ void CEnemy::StepEnemyScript(ENEMY *pEnemy)
 		case 0x84: pEnemy->canLeave|=0x11; ptr+=1; break;
 		case 0x85: // [nImage, imgChangeInterval] (3B)
 			pEnemy->nImage=ptr[1];
-			pEnemy->imgChangeInterval=ptr[2] ? ptr[2] : 1;
+			// MAIN 159E5 stores both bytes verbatim, including stage 4's 0,0.
+			pEnemy->imgChangeInterval=ptr[2];
 			ptr+=3;
 			break;
 		case 0x86: // [SE] (2B)
@@ -737,7 +738,8 @@ void CEnemy::PrepareRender()
 		if (m_enemy[i].nImage>1)
 		{
 			// ReC98 th04/main/enemy/render.asm:23-41: advance before current-position clipping.
-			if (static_cast<unsigned char>(m_enemy[i].age)%m_enemy[i].imgChangeInterval==0)
+			const auto interval=m_enemy[i].imgChangeInterval;
+			if (!interval || m_enemy[i].age%interval==0)
 			{
 				if (++m_enemy[i].animCurCel>=m_enemy[i].nImage)
 					m_enemy[i].animCurCel=0;

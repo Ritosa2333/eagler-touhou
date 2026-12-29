@@ -14,8 +14,8 @@ class CBossStage4 : public CBoss
 
 	// Compatibility with StageBossHud.cpp's optional legacy two-boss HUD.
 	// These are never used by the duel or rendered as an actor.
-	const int m_2curHP = 0;
-	const float m_2curX = -16000, m_2curY = -16000;
+	static constexpr int m_2curHP = 0;
+	static constexpr float m_2curX = -16000, m_2curY = -16000;
 
 	struct Bit {
 		int hp = 0, pat = 0, angle = 0, spin = 0, radius = 0, outward = 0;
@@ -35,8 +35,6 @@ class CBossStage4 : public CBoss
 	std::array<Bit, BitHP.size()> m_bits{};
 	std::array<Orb, 32> m_orbs{};
 	th04boss::Explosions m_smallExplosions;
-	C2DImage* m_backdropIndexZero = nullptr;
-	std::vector<unsigned char> m_backdropIndices;
 	bool m_reimu = false;
 	bool m_bgFalling = false;
 	bool m_afterimage = false;
@@ -92,7 +90,6 @@ public:
 	void DrawBackground() override;
 
 	CBossStage4(void);
-	~CBossStage4(void) override;
 };
 
 }

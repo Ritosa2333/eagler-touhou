@@ -134,7 +134,7 @@ void CChara::MoveChara(unsigned short keyState)
    m_touchX-=x;m_touchY-=y;
    // Replays apply the recorded displacement on top of the keyboard mask.
    x-=deltaX;y-=deltaY;
-  }else if(!m_seat&&!playback)web::TouchMotion(x,y,speed);
+  }else if(m_pStage->PlayerCount()==1&&!playback)web::TouchMotion(x,y,speed);
   if(m_pStage->PlayerCount()==1)CGame::GVar().m_replay.TouchMotion(x,y,playback);
   deltaX+=x;deltaY+=y;
  }
@@ -708,7 +708,7 @@ void CChara::StepBomb()
 		palette14[0]=CStageResource::Palette4To8(240>>4);
 		palette14[1]=CStageResource::Palette4To8(176>>4);
 		palette14[2]=CStageResource::Palette4To8(192>>4);
-		stage.m_pStageRes->ReloadBombBackdrop(marisa);
+		memcpy(m_bombBackdropPalette,stage.m_pStageRes->m_palette,48);
 		m_bombPaletteSaved=true;
 		InitBombStars(marisa);
 	}
@@ -770,6 +770,7 @@ void CChara::DrawBomb()
 		const auto rgb=color(marisa?2:15);
 		res.DrawPlayAreaMask(res.m_pCharaBombBB[marisa]->GetMaskPtr(cel),rgb[0],rgb[1],rgb[2]);
 	} else if (frame<176) {
+		res.ReloadBombBackdrop(marisa,m_bombBackdropPalette);
 		const auto backing=color(marisa?1:15);
 		res.ClearPlayArea(backing[0],backing[1],backing[2]);
 		if (auto* backdrop=res.m_spriteArray.LoadedImage(0))

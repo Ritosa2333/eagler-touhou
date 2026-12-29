@@ -30,13 +30,15 @@ void BulletSlowdown(int bullets,int frame,int difficulty,int playperf){
  if(!CGame::GVar().m_runTurboMode&&!(frame&1)&&bullets>=24+playperf+difficulty*8)frameDelay=2;
 }
 void BeginRun(){if(!demo.active)demo.number=0;stats=RunStats();const auto& g=CGame::GVar();stats.initialLives=g.m_nCurLife;stats.initialBombs=g.m_nCurBomb;stats.difficulty=g.m_playDifficulty;stats.stage=g.m_playStage;stats.turbo=g.m_runTurboMode;BeginTimingFrame();}
-void Frame(bool scrolling,int score){++stats.frames;if(scrolling)++stats.stdFrames;stats.highestScore=(std::max)(stats.highestScore,score*10);stats.pendingFrame=true;}
+void Frame(bool scrolling,int score){if(scrolling)++stats.stdFrames;stats.highestScore=(std::max)(stats.highestScore,score*10);}
+void CompleteFrame(){++stats.frames;stats.pendingFrame=true;}
 void PausedFrame(){++stats.frames;++stats.slowFrames;stats.pendingFrame=false;}
 // ReC98 th04_main.asm:404-419 & slowdown.cpp: only increment slow_frames when
 // elapsed VSyncs reached slowdown_factor BEFORE waiting, not merely because factor>1.
 // TX_BLINK is a property of the master GDC. An untimed simulation
 // starts on the first visible scan, preserving the old deterministic phase.
 static unsigned tramVSync=32;
+unsigned& TramVSync(){return tramVSync;}
 void SampleDisplayTime(double elapsedMs){
     // 24 kHz PC-98 timing: DOSBox-X vga.cpp:1311-1313, vga_draw.cpp:6488.
     // One scan per 106 character clocks x 8 dots x 440 raster lines.
@@ -116,13 +118,13 @@ Verdict Evaluate(const RunStats& s){
 }
 namespace {
 bool UsesCombatRevision(CombatRevision revision){
- const auto& game=CGame::GVar();
- return !game.m_bReplayMode||game.m_replay.m_combatRevision>=revision;
+ return CGame::GVar().m_replay.m_combatRevision>=revision;
 }
 }
 bool BossGeometryEnabled(){return UsesCombatRevision(OriginalBossGeometry);}
 bool MotionEnabled(){return UsesCombatRevision(OriginalMotion);}
 bool BombAndRageEnabled(){return UsesCombatRevision(OriginalBombAndRage);}
+bool StageRulesEnabled(){return UsesCombatRevision(OriginalStageRules);}
 DemoState& Demo(){return demo;}bool DemoActive(){return demo.active;}
 int IRandom(){demo.seed=demo.seed*0x015a4e35u+1;return int((demo.seed>>16)&32767);}
 #ifdef TH05_BROWSER_TESTS

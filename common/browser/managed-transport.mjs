@@ -94,7 +94,8 @@ export function createManagedTransport(options, roles, fail, game, environment =
     for(const peer of peers.values())peer.channel.send(JSON.stringify({type:'eagler-run-ended'}));
     checkEnd();return endTask;
   }
-  function selected(mode) {
+  function selected(mode, reason) {
+    if (mode === 'failed') throw Error(reason || 'WebRTC 连接失败');
     if (!['rtc','relay'].includes(mode) || (route && route !== mode)) throw Error('无效网络路由');
     if (route) return;
     if (mode === 'rtc' && [...peers.values()].some(peer => peer.rtc?.readyState !== 'open')) throw Error('直连通道未就绪');
@@ -142,7 +143,7 @@ export function createManagedTransport(options, roles, fail, game, environment =
       }
       if (local < peer.id && message.peers?.includes(peer.id)) offer(peer);
     }
-    if (message.route) selected(message.route);
+    if (message.route) selected(message.route, message.reason);
   }
   function offer(peer) {
     if (peer.offered || !peer.pc || route) return;
@@ -191,7 +192,7 @@ export function createManagedTransport(options, roles, fail, game, environment =
         return;
       }
       if (message.type === 'peer-join') { const peer=peers.get(message.player); if (peer && local<peer.id) offer(peer); return; }
-      if (message.type === 'route') return selected(message.mode);
+      if (message.type === 'route') return selected(message.mode, message.reason);
       if (message.type === 'error') throw Error(message.error);
       if (message.type === 'rtc-mesh') return peers.get(message.from)?.mesh?.message(message.data);
       if (message.type === 'signal') {
@@ -214,7 +215,7 @@ export function createManagedTransport(options, roles, fail, game, environment =
       data = new environment.WebSocket(base); data.binaryType = 'arraybuffer';
       connectSignal();
       data.onmessage = guard(event => {
-        if (typeof event.data === 'string') { const message=JSON.parse(event.data); if (message.type==='route') selected(message.mode); else if(message.type==='error') throw Error(message.error); return; }
+        if (typeof event.data === 'string') { const message=JSON.parse(event.data); if (message.type==='route') selected(message.mode,message.reason); else if(message.type==='error') throw Error(message.error); return; }
         const packet = new Uint8Array(event.data), peer = peers.get(packet[1]);
         // 0xe6 is added by the authenticated main relay, never by the sender.
         if (packet.length<3 || packet[0]!==0xe6 || !peer) throw Error('同步消息来源无效');

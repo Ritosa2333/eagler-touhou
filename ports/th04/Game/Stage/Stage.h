@@ -15,6 +15,7 @@
 #include "PlayfieldShake.h"
 #include "../../portable/Graphics.hpp"
 #include <vector>
+#include <memory>
 
 #include <math.h>
 
@@ -82,14 +83,123 @@ public:
 	Ref operator[](int id) { return Ref(m_stage,id); }
 };
 
-class CStage : public CScheme
+// Only the stage values and stable seat references belong to a rollback frame.
+// The live CStage owns the actors, resources and presentation caches.
+class StageState
 {
-friend struct PracticeTests;
-	int StepFrame(unsigned short liveInput);
-	int FinishFrame();
+protected:
 	bool m_resumeAfterBossDialogue=false;
-	CPlayfieldShake m_playfieldShake;
+ practice::BossBarAnimation m_bossBar;
+ practice::BossRingAnimation m_bossRings[2];
 	int m_shakeFromFrame = -1, m_shakeUntilFrame = -1;
+ int m_lockTimer,m_lockPhase,m_lockKind,m_fastRetryCountdown;
+	bool m_bInBossBattle;
+	bool m_bInCharaBomb;
+	bool m_bInCharaBombForItem;		//used by PC98 ver as flag of inBomb, mostly with item functions
+	struct Seat {
+		CChara *player = nullptr;
+		CCharaBullet *shots = nullptr;
+		int damage = 0;
+		int lives = 0;
+		int bombs=0, overflow=0;
+		int misses=0;
+		int inputAge=0, deathbombWait=0;
+		bool deathbombRequest=false;
+		bool deathbombCommitted=false;
+		bool halfPower=false;
+		unsigned short previousKeys=0;
+		struct Rescue { int presses=0, age=0, target=-1; } rescue;
+	};
+	Seat m_seats[3];
+	int m_playerCount = 1;
+	CChara *m_bomber = nullptr;
+	unsigned char m_sePlaying;
+	unsigned int m_seFrame;
+	bool m_sePendingPostPresent = false;
+	bool m_bLogo;
+	int m_logoFrame;
+public:
+	enum PauseOwner { PauseOwnerNone, PauseOwnerVanilla, PauseOwnerPractice };
+protected:
+	bool m_bCanPause;
+	bool m_bPaused;
+	PauseOwner m_pauseOwner;
+	enum VanillaPausePhase { VPauseInitialRelease, VPauseMenuRelease, VPauseMenuPress, VPauseExitRelease } m_vPausePhase;
+	int m_pauseExitCode;
+	int m_pauseCursorPos;
+	bool m_bContinueScr;
+	bool m_bContinued;
+	int m_continueCursorPos;
+	int m_continueScrTimer;
+	int m_continueScrCurPart;
+	int m_continueStrX;
+	bool m_continueInputReleased;
+//stage statistics
+	//changeable
+	int m_nCurLife;
+	int m_nCurBomb;
+	int m_powerOverflowLevel;
+	int m_curDream;
+	int m_dreamScore;
+	int m_curScore;
+	int m_highScore;
+	int m_curNPointItem;
+	int m_totalNPointItem;
+	int m_curNGraze;
+	int m_playerPerformance;
+ int m_itemRankProgress;
+ int m_itemMissRankProgress;
+ int m_extendsGained;
+	int m_nContinueUsed;
+
+	//constant during game
+	int m_nContinueLimit;
+	int m_pointItemMaxScore;
+	int m_grazeBonus;
+	int m_playerPerformanceLowerBound;
+	int m_playerPerformanceUpperBound;
+	int m_nLifeOnContinue;
+	int m_nBombOnMiss;
+
+	//local var
+	int m_nMiss;
+	int m_nBomb;
+
+	int m_drawScore;
+	int m_drawScoreDelta;
+	int m_drawHighScore;
+	int m_drawHighScoreContinues=0;
+	bool m_hiscorePopupShown = false;
+
+	int m_curFrame;
+	unsigned short m_lastMenuKeyState;
+	unsigned short m_curMenuKeyState;
+	unsigned short m_lastGameKeyState;
+	unsigned short m_curGameKeyState;
+	int m_curScrFade;
+
+	bool m_bHomingEnemyExist;
+	float m_homingEnemyX,m_homingEnemyY;
+	bool m_bQuit;
+	int m_quitCode;
+	int m_nQuitFrameLeft;
+	bool m_quitFadeActive = false;
+	int m_quitFadeSpeed = 0;
+	int m_quitFadeClock = 0;
+	unsigned short m_demoSavedKeyState = 0;
+	bool m_bDebugInvuln = false;
+};
+
+class CStage : public CScheme, public StageState
+{
+#ifdef __EMSCRIPTEN__
+	struct CoopHistory;
+	std::unique_ptr<CoopHistory> m_coopHistory;
+#endif
+friend struct PracticeTests;
+	int FinishFrame();
+	bool ExitsToMaine() const;
+	CPlayfieldShake m_playfieldShake;
 	void StartPlayfieldShake(int frames) {
 		// ReC98 th04_main.asm:382,403 and th04/main/playfld.cpp:58-64:
 		// playfield_shake_update_and_render runs later in this same body.
@@ -100,14 +210,11 @@ friend struct PracticeTests;
  bool m_kurumiIntro=false;
  int m_practiceSeekDamage=0;
  void ApplyPracticeSection();
- int m_lockTimer,m_lockPhase,m_lockKind,m_fastRetryCountdown;
  void TickLockTimer();
  mutable const void* m_timeoutOwner=nullptr;
  mutable int m_timeoutPhase=-1,m_timeoutKind=0;
  mutable unsigned int m_timeoutRevision=0;
  mutable practice::PhaseTimeout m_timeoutSnapshot;
- practice::BossBarAnimation m_bossBar;
- practice::BossRingAnimation m_bossRings[2];
  practice::BossBarData GetBossBarData() const;
  void TickBossBar();void DrawBossBar();
  practice::BossRingData GetBossRingData(int slot) const;void DrawBossRings();
@@ -145,33 +252,11 @@ friend class CSummary;
 
 friend class CStageResource;
 
-protected:
-	bool m_bInBossBattle;
-	bool m_bInCharaBomb;
-	bool m_bInCharaBombForItem;		//used by PC98 ver as flag of inBomb, mostly with item functions
-
 //common component that lives along with stage
 
 protected:
 	CChara *m_pChara;
 	CCharaBullet *m_pCharaBullet;
-	struct Seat {
-		CChara *player = nullptr;
-		CCharaBullet *shots = nullptr;
-		int damage = 0;
-		int lives = 0;
-		int bombs=0, overflow=0;
-		int misses=0;
-		int inputAge=0, deathbombWait=0;
-		bool deathbombRequest=false;
-		bool deathbombCommitted=false;
-		bool halfPower=false;
-		unsigned short previousKeys=0;
-		struct Rescue { int presses=0, age=0, target=-1; } rescue;
-	};
-	Seat m_seats[3];
-	int m_playerCount = 1;
-	CChara *m_bomber = nullptr;
 	void StepPlayers();
 public:
 	inline static int localPlayers = 1;
@@ -266,97 +351,34 @@ public:
 	CSoundRequestArray m_bPlaySound;
 	void RequestSound(int id);
 protected:
-	unsigned char m_sePlaying;
-	unsigned int m_seFrame;
-	bool m_sePendingPostPresent = false;
 	void UpdateSound();
 	void ResetSound() { m_sePlaying=0xff; m_seFrame=0; m_sePendingPostPresent=false; }
 
 protected:
-	bool m_bLogo;
-	int m_logoFrame;
 	int StepLogo();
 	void DrawLogo();
 
 public:
-	enum PauseOwner { PauseOwnerNone, PauseOwnerVanilla, PauseOwnerPractice };
+#ifdef __EMSCRIPTEN__
+	bool CanPredict() const;
+	void SaveCoop(unsigned frame);
+	bool RestoreCoop(unsigned frame);
+#endif
 	PauseOwner GetPauseOwner() const { return m_pauseOwner; }
 protected:
-	bool m_bCanPause;
-	bool m_bPaused;
-	PauseOwner m_pauseOwner;
-	enum VanillaPausePhase { VPauseInitialRelease, VPauseMenuRelease, VPauseMenuPress, VPauseExitRelease } m_vPausePhase;
-	int m_pauseExitCode;
-	int m_pauseCursorPos;
 	bool Pause();
 	bool CanSavePausedRun() const;
 	void StepPause(unsigned short liveInput);
 	void DrawPause();
 
 protected:
-	bool m_bContinueScr;
-	bool m_bContinued;
-	int m_continueCursorPos;
-	int m_continueScrTimer;
-	int m_continueScrCurPart;
-	int m_continueStrX;
-	bool m_continueInputReleased;
 	void EnableContinueScreen();
 	void CommitContinueAccept();
 	void StepContinue(unsigned short liveInput);
 	void DrawContinue();
 
-//stage statistics
-protected:
-	//changeable
-	int m_nCurLife;
-	int m_nCurBomb;
-	int m_powerOverflowLevel;
-	int m_curDream;
-	int m_dreamScore;
-	int m_curScore;
-	int m_highScore;
-	int m_curNPointItem;
-	int m_totalNPointItem;
-	int m_curNGraze;
-	int m_playerPerformance;
- int m_itemRankProgress;
- int m_itemMissRankProgress;
- int m_extendsGained;
-	int m_nContinueUsed;
-
-	//constant during game
-	int m_nContinueLimit;
-	int m_pointItemMaxScore;
-	int m_grazeBonus;
-	int m_playerPerformanceLowerBound;
-	int m_playerPerformanceUpperBound;
-	int m_nLifeOnContinue;
-	int m_nBombOnMiss;
-
-	//local var
-	int m_nMiss;
-	int m_nBomb;
-
-protected:
-	int m_drawScore;
-	int m_drawScoreDelta;
-	int m_drawHighScore;
-	int m_drawHighScoreContinues=0;
-	bool m_hiscorePopupShown = false;
-
-protected:
-	int m_curFrame;
-
 public:
 	__forceinline int GetCurFrameCount(){return m_curFrame;}
-
-protected:
-	unsigned short m_lastMenuKeyState;
-	unsigned short m_curMenuKeyState;
-	unsigned short m_lastGameKeyState;
-	unsigned short m_curGameKeyState;
-	int m_curScrFade;
 
 protected:
 	int m_playAreaUpperLeftX,m_playAreaUpperLeftY;
@@ -390,10 +412,6 @@ protected:
 	void UploadVarToGlobal();
 	void InitChara(int seat);
  void ApplyPracticeWarp();
-
-protected:
-	bool m_bHomingEnemyExist;
-	float m_homingEnemyX,m_homingEnemyY;
 
 public:
 	__forceinline void ChangePlayerPerformance(int deltaPerformance)
@@ -442,6 +460,7 @@ protected:
 
 public:
 	int Step();
+	int StepFrame(unsigned short liveInput);
 	void Draw();
 	void PostPresent() override;
 protected:
@@ -449,14 +468,6 @@ protected:
 	void PlayAreaFade(float fadeScale);
 
 protected:
-	bool m_bQuit;
-	int m_quitCode;
-	int m_nQuitFrameLeft;
-	bool m_quitFadeActive = false;
-	int m_quitFadeSpeed = 0;
-	int m_quitFadeClock = 0;
-	unsigned short m_demoSavedKeyState = 0;
-	bool m_bDebugInvuln = false;
 	void SetQuit(int quitCode);
 	void SetQuitPaletteBlackOut(int quitCode, int speed, int musicFadeSpeed = 0);
 

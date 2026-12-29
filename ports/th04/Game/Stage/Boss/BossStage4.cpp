@@ -46,10 +46,6 @@ int ReimuDashFrames(int cycle) { return cycle % 3 == 1 ? 64 : 32; }
 }
 
 CBossStage4::CBossStage4(void) = default;
-CBossStage4::~CBossStage4(void)
-{
-	if (m_backdropIndexZero) m_backdropIndexZero->Destroy();
-}
 
 void CBossStage4::Initialize()
 {
@@ -1085,7 +1081,7 @@ void CBossStage4::DrawBoss()
 			// ReC98 th04_main.asm:9917-9933: super_put_1plane(PLANE_PUT | GC_BI) sets B+I bitplanes (0x09).
 			if (auto* image = res.m_patternArray.LoadedImage(m_curImage))
 				res.DrawStageObjectImagePlaneOR(image, snap(m_lastX), snap(m_lastY), 0x09,
-					m_backdropIndices.empty() ? nullptr : m_backdropIndices.data());
+					res.m_backdropIndices.empty() ? nullptr : res.m_backdropIndices.data());
 		}
 		const int pat = m_reimu && m_curImage == 136 ? 136 + (frame & 15) / 4 : m_curImage;
 		{
@@ -1137,10 +1133,11 @@ void CBossStage4::DrawBoss()
 
 void CBossStage4::LoadBackdropIndexZero()
 {
-	m_backdropIndices.clear();
-	if (m_backdropIndexZero) {
-		m_backdropIndexZero->Destroy();
-		m_backdropIndexZero = nullptr;
+	auto& res=*m_pStage->m_pStageRes;
+	res.m_backdropIndices.clear();
+	if (res.m_backdropIndexZero) {
+		res.m_backdropIndexZero->Destroy();
+		res.m_backdropIndexZero = nullptr;
 	}
 	const auto* image = m_pStage->m_pStageRes->m_spriteArray.LoadedImage(16);
 	if (!image) return;
@@ -1156,11 +1153,11 @@ void CBossStage4::LoadBackdropIndexZero()
 	const int plane = data[0] + data[1] * 256;
 	const int offset = 16 + (data[11] == 1 ? plane : 0);
 	if (plane * 8 != image->m_width * image->m_height || size < offset + 4 * plane) return;
-	m_backdropIndexZero = C2DImage::Create2DImage(image->m_width, image->m_height);
-	if (!m_backdropIndexZero) return;
-	auto* out = m_backdropIndexZero->GetDataPointer();
+	res.m_backdropIndexZero = C2DImage::Create2DImage(image->m_width, image->m_height);
+	if (!res.m_backdropIndexZero) return;
+	auto* out = res.m_backdropIndexZero->GetDataPointer();
 	const auto* color = data + offset;
-	m_backdropIndices.assign(384*368,1); // stage border
+	res.m_backdropIndices.assign(384*368,1); // stage border
 	for (int i = 0; i < plane; ++i) {
 		const int nonzero = color[i] | color[i + plane] | color[i + 2 * plane] | color[i + 3 * plane];
 		for (int bit = 0; bit < 8; ++bit, out += 4) {
@@ -1171,11 +1168,11 @@ void CBossStage4::LoadBackdropIndexZero()
 			if (x<384 && y<368) {
 				unsigned char idx=0;
 				for (int p=0;p<4;++p) if (color[i+p*plane]&(0x80>>bit)) idx|=1u<<p;
-				m_backdropIndices[y*384+x]=idx;
+				res.m_backdropIndices[y*384+x]=idx;
 			}
 		}
 	}
-	m_backdropIndexZero->UploadToTexture();
+	res.m_backdropIndexZero->UploadToTexture();
 }
 
 void CBossStage4::DrawBackground()
@@ -1192,10 +1189,10 @@ void CBossStage4::DrawBackground()
 			const float x = float(m_pStage->m_playAreaUpperLeftX + 64);
 			const float y = float(m_pStage->m_playAreaUpperLeftY + 56);
 			backdrop->Draw(x, y);
-			if (m_backdropIndexZero) {
+			if (res.m_backdropIndexZero) {
 				const float r = CStageResource::Palette4To8(static_cast<unsigned int>(m_bgRed) >> 4) / 255.f;
 				const float b = CStageResource::Palette4To8(static_cast<unsigned int>(m_bgBlue) >> 4) / 255.f;
-				m_backdropIndexZero->DrawColorScaled(x, y, r, 0, b);
+				res.m_backdropIndexZero->DrawColorScaled(x, y, r, 0, b);
 			}
 		}
 	}

@@ -4,10 +4,11 @@
 #include <map>
 #include <string>
 namespace th5w { class CStage; namespace original {
-enum CombatRevision : unsigned int { LegacyCombat, OriginalPlayerShots, OriginalBossGeometry, OriginalMotion, OriginalBombAndRage };
+enum CombatRevision : unsigned int { LegacyCombat, OriginalPlayerShots, OriginalBossGeometry, OriginalMotion, OriginalBombAndRage, OriginalStageRules };
 bool BossGeometryEnabled();
 bool MotionEnabled();
 bool BombAndRageEnabled();
+bool StageRulesEnabled();
 float PatternOffsetX(float angle,float radius);
 float PatternOffsetY(float angle,float radius);
 // Resident counters and integer arithmetic from th05_maine.asm sub_CA9B.
@@ -22,10 +23,11 @@ struct Verdict {
  Verdict():skill(0),maximum(0),row(25),comment(0),valid(true),fractions{}{}
 };
 RunStats& Stats();Verdict Evaluate(const RunStats&);
+unsigned& TramVSync();
 // One simulation tick may consume two native VSync intervals in Slow mode.
 void SampleDisplayTime(double elapsedMs);
 void BeginTimingFrame();void BulletSlowdown(int bullets,int frame,int difficulty,int playperf);void RequestSlowdown(int factor=2);int FrameDelay();
-void BeginRun();void Frame(bool stageScrolling,int score);void PausedFrame();void RenderTiming(bool slow);bool TramBlinkVisible(int stageFrame=-1);void EndStage(int stage,int score,bool clear,bool allMissed=false);
+void BeginRun();void Frame(bool stageScrolling,int score);void CompleteFrame();void PausedFrame();void RenderTiming(bool slow);bool TramBlinkVisible(int stageFrame=-1);void EndStage(int stage,int score,bool clear,bool allMissed=false);
 void ItemSpawned();void ItemCollected(bool point,bool maxPoint);void EnemyGone(bool killed);void Miss();void Bomb();
 struct DemoState {
  bool active,extraPart2;int number,index,frames;uint32_t seed;unsigned char ring[256],ringIndex,itemDropIndex,bulletTemplateAngle;std::vector<unsigned char> data;

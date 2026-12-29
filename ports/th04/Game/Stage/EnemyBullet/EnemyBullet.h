@@ -132,6 +132,7 @@ public:
 	void Initialize();
 	unsigned char TemplateAngle() const;
 	void SetTemplateAngle(unsigned char angle);
+	unsigned char SpecialTurnsMax() const { return m_globalSpecialTurnsMax; }
 	void SetSpecialTurnsMax(unsigned char turns) { m_globalSpecialTurnsMax=turns; }
 	unsigned char TemplateSpawnType() const;
 	void SetTemplateSpawnType(unsigned char spawnType);

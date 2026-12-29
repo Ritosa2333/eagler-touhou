@@ -317,12 +317,20 @@ void CCharaBullet::DrawLaser()
 	const int height=std::clamp(int(m_laserY)>>4,0,368);
 	if (!height) return;
 	auto& res=*m_pStage->m_pStageRes;
-	const auto* rgb=res.LaserColor(m_owner->m_seat,m_pStage->m_curFrame&1);
+	const int seat=m_owner->m_seat,phase=m_pStage->m_curFrame&1;
+	const auto* rgb=res.LaserColor(seat,phase);
+	unsigned char steady[3];
+	if (CGame::GVar().m_options.reduceFlashes) {
+		const auto* other=res.LaserColor(seat,phase^1);
+		for (int c=0;c<3;c++) steady[c]=(rgb[c]+other[c]+1)/2;
+		rgb=steady;
+	}
+	const float alpha=m_pStage->SeatOpacity(seat);
 	web::graphics::Motion beam(&m_laserX,m_laserX,0);
 	const int left=((int(m_laserX)>>4)-4)*16;
 	for (int side:{-1,1}) for (int i=0;i<8;i++) if (mask&(0x80u>>i))
 		res.DrawRectangle(float(left+side*OPTION_DISTANCE+i*16),0,16,float(height*16),
-			rgb[0]/255.f,rgb[1]/255.f,rgb[2]/255.f,true,m_pStage->SeatOpacity(m_owner->m_seat));
+			rgb[0]/255.f,rgb[1]/255.f,rgb[2]/255.f,true,alpha);
 }
 
 void CCharaBullet::DrawBullets()

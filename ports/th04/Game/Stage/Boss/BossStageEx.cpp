@@ -43,20 +43,16 @@ int Rand(int mask) { return original::Random()&mask; }
 }
 
 CBossStageEx::CBossStageEx() = default;
-CBossStageEx::~CBossStageEx()
-{
-	if (m_backdrop) m_backdrop->Destroy();
-	delete m_gengetsuBB;
-}
 
 void CBossStageEx::LoadBackdrop(bool gengetsu)
 {
+	auto& res=*m_pStage->m_pStageRes;
 	// Dialogue can clear the stage sprite bank. Keep the current boss backdrop
 	// independent of that bank, and swap to ST06BK2.CDG/ST06B.BB after Mugetsu.
 	auto& pack=CGame::s_pCurGame->m_th5Dat2;
 	const int index=pack.GetChildFileIndex(gengetsu?"ST06BK2.CDG":"ST06BK.CDG");
-	if (m_backdrop) m_backdrop->Destroy();
-	m_backdrop=nullptr;
+	if (res.m_extraBackdrop) res.m_extraBackdrop->Destroy();
+	res.m_extraBackdrop=nullptr;
 	if (index>=0 && pack.GetChildFileLength(index)>=16) {
 		const int size=pack.GetChildFileLength(index);
 		const auto* data=pack.GetChildFileContentPointer(index);
@@ -65,8 +61,8 @@ void CBossStageEx::LoadBackdrop(bool gengetsu)
 			const int plane=word(0),w=word(2),h=word(4),layout=data[11];
 			if (w>0 && w<=384 && w%8==0 && h>0 && h<=368 && plane==w*h/8 &&
 			    data[10] && layout<=1 && size-16>=plane*(layout==1?5:4)) {
-				m_backdrop=C2DImage::Create2DImage(w,h);
-				auto* dst=m_backdrop->GetDataPointer();
+				res.m_extraBackdrop=C2DImage::Create2DImage(w,h);
+				auto* dst=res.m_extraBackdrop->GetDataPointer();
 				const auto* colors=data+16+(layout==1?plane:0);
 				const auto* palette=m_pStage->m_pStageRes->m_palette;
 				for (int i=0;i<w*h;++i) {
@@ -76,16 +72,16 @@ void CBossStageEx::LoadBackdrop(bool gengetsu)
 					memcpy(dst+j,palette+color*3,3);
 					dst[j+3]=255; // Opaque CDG: internal index 0 retains palette[0] color.
 				}
-				m_backdrop->UploadToTexture();
+				res.m_extraBackdrop->UploadToTexture();
 			}
 		}
 	}
 	if (gengetsu) {
-		delete m_gengetsuBB;
-		m_gengetsuBB=nullptr;
+		delete res.m_gengetsuBB;
+		res.m_gengetsuBB=nullptr;
 		const int bb=pack.GetChildFileIndex("ST06B.BB");
 		if (bb>=0 && pack.GetChildFileLength(bb)>=2048) {
-			if (auto* data=pack.GetChildFileContentPointer(bb)) m_gengetsuBB=new CBBFile(data,2048);
+			if (auto* data=pack.GetChildFileContentPointer(bb)) res.m_gengetsuBB=new CBBFile(data,2048);
 		}
 	}
 }
@@ -358,6 +354,8 @@ void CBossStageEx::MugetsuPattern()
 		if (state==1) {
 			bt.bulletMoveType=Turn;
 			bt.shootType=Single;
+			// MAIN:17864 sets the shared limit before the first odd-frame volley.
+			if (original::StageRulesEnabled()) m_pStage->m_pEnemyBullet->SetSpecialTurnsMax(1);
 			bt.specialMoveVar=1;
 		} else if (state==2 && (sf&1)) {
 			m_tplSpawn=SpawnBullet16;
@@ -997,10 +995,10 @@ void CBossStageEx::DrawBackground()
 		// the stage's palette entry 1; the CDG starts at the playfield origin.
 		const auto* rgb=res.m_palette+3;
 		res.ClearPlayArea(rgb[0]/255.f,rgb[1]/255.f,rgb[2]/255.f);
-		if (m_backdrop) m_backdrop->Draw(float(m_pStage->m_playAreaUpperLeftX),float(m_pStage->m_playAreaUpperLeftY));
+		if (res.m_extraBackdrop) res.m_extraBackdrop->Draw(float(m_pStage->m_playAreaUpperLeftX),float(m_pStage->m_playAreaUpperLeftY));
 	}
 	if (m_backgroundPhase==1) {
-		auto* bb=m_gengetsu?m_gengetsuBB:res.m_pStageBB;
+		auto* bb=m_gengetsu?res.m_gengetsuBB:res.m_pStageBB;
 #ifdef TH04_DETAIL_AUDIT
 		detail_audit::emit(12,m_backgroundFrame/4,15);
 #endif
