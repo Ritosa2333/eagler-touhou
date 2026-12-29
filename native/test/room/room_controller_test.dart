@@ -490,6 +490,29 @@ void main() {
     expect(launch()['spectatorCount'], 2);
   });
 
+  test('a versus launch restores the nine rules of its own run', () async {
+    final (:controller, :repository) = _make();
+    final channel = await _open(controller, repository);
+    final generation = '45' * 32;
+    const rules = [0, 2, 1, 3, 3, 1, 1, 17, 34];
+    for (final serial in [1, 2]) {
+      channel.incoming.add({
+        'type': 'start',
+        'serial': serial,
+        'room': {
+          ..._room(seats: [_me, 'fixture-peer-id'], phase: 'starting'),
+          'runtimeGeneration': generation,
+          'startSerial': serial,
+          if (serial == 1) 'th19Rules': rules,
+        },
+      });
+      await _settle();
+      final launch = controller.nativeGameStart(generation)!;
+      expect((launch['room'] as Map)['th19Rules'], serial == 1 ? rules : null);
+      controller.gameReturned(serial);
+    }
+  });
+
   test('a missed start resumes only a seated player on the matching build', () async {
     final (:controller, :repository) = _make();
     final first = await _open(controller, repository);

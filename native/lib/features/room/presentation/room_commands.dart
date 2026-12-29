@@ -172,6 +172,7 @@ extension RoomCommands on RoomController {
           'challengeMode',
           'challengeKeepBullets',
           'chapterThreshold',
+          'th19Rules',
         ])
           if (start[key] case final Object value) key: value,
         'spectatorCount': state.spectators.length,
