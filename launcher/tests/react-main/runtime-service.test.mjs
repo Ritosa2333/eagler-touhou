@@ -1583,6 +1583,23 @@ test('runtime: existing markers, modern leases, other games and multiplayer skip
   }
 });
 
+test('runtime: package leases mark the save mode only for games checking older tabs', async () => {
+  for (const game of ['th08','th09','th10','th06']) for (const mode of ['normal','multiplayer']) {
+    const f = fixture(), plan = managedPlan(game);
+    plan.runtimeVariant = mode;
+    await f.prepare(plan);
+    const {epoch} = f.service.getSnapshot();
+    const {leaseId} = f.retained[0].options;
+    const scope = game === 'th06' ? '' : mode + '-';
+    assert.ok(leaseId.startsWith(`runtime-${game}-${scope}${epoch}-`),leaseId);
+    f.timers.advance(301_000);
+    await flush();
+    assert.equal(f.retained[1].options.leaseId,leaseId);
+    f.service.cancel();
+    assert.deepEqual(f.released,[leaseId]);
+  }
+});
+
 test('runtime: failing to read the migration marker cannot silently boot a fallback program', async () => {
   const f = migrationPage(), db = f.host.indexedDB;
   await f.legacy('th10');

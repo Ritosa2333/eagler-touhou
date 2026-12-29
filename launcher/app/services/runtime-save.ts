@@ -32,7 +32,7 @@ export function coordinatesLocalSave(game: GameId): boolean {
 // Identify our own leases (including rooms) without treating that historical
 // hint as proof that a writer is still alive.
 export function runtimeLeaseId(game: string, variant: string, epoch: number): string {
-  const mode = soloGames.some(id => id === game) ? variant + '-' : '';
+  const mode = soloGames.some(id => id === game) ? `${variant}-` : '';
   return `runtime-${game}-${mode}${epoch}-${Math.random().toString(36).slice(2)}`;
 }
 
@@ -42,7 +42,7 @@ async function hasMigrated(factory: IDBFactory, name: string): Promise<boolean> 
   try {
     return await new Promise<boolean>((resolve, reject) => {
       const tx = db.transaction('FILE_DATA', 'readonly');
-      const request = tx.objectStore('FILE_DATA').getKey(name + '/.migration-v3');
+      const request = tx.objectStore('FILE_DATA').getKey(`${name}/.migration-v3`);
       tx.oncomplete = () => resolve(request.result !== undefined);
       tx.onabort = () => reject(tx.error);
     });
@@ -68,7 +68,7 @@ function trackOlderTabs(factory: IDBFactory, game: GameId): OlderTabs {
   // Confirmation only covers these exact documents for this writer. A new
   // page can use the same epoch and package but has a different lease ID.
   const confirmed = new Set<string>();
-  const legacy = new RegExp('^runtime-' + game + '-[0-9]+-');
+  const legacy = new RegExp(`^runtime-${game}-[0-9]+-`);
   return {
     async conflicts() {
       const leases = await readPackageLeaseIds(game, {indexedDBFactory: factory});
