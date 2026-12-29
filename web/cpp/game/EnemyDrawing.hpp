@@ -32,9 +32,6 @@ class EnemyDrawing:private EnemyDrawActions {
 public:
     explicit EnemyDrawing(AnmRenderer& renderer):renderer(renderer){previous.reserve(512);}
     void snapshot(EclVm* const* layers);
-#if defined(TH_PRESENTATION_AUDIT)
-    const float* audit_presentation_sample(uintptr_t object,u32 index)const;
-#endif
     bool draw(EclVm* const* layers,i32 first,i32 last,const Vec2& offset){return draw_enemy_layers(layers,first,last,offset,*this);}
     bool low(EclVm* const* layers,u32 flags,const Vec2& offset){const bool tinted=flags&1024;if(tinted){renderer.mix_enabled=true;renderer.mix_color=0xfff01010;}const bool result=draw(layers,2,4,offset);if(tinted){renderer.mix_enabled=false;renderer.mix_color=0x80808080;}return result;}
 };

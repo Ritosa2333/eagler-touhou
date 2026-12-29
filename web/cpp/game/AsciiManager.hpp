@@ -83,9 +83,6 @@ public:
     void draw_strings(const AsciiContext& context);
     void draw_overlays(const AsciiContext& context);
     void draw_percentage(const Vec3& position,i32 percentage,u32 color);
-#if defined(TH_PRESENTATION_AUDIT)
-    const float* audit_presentation_sample(uintptr_t object)const;
-#endif
 private:
     struct PopupPresentation {Vec3 position{};i32 timer=-2;u8 in_use=0,characters=0;};
     struct PresentationState {
@@ -94,9 +91,6 @@ private:
         i32 gauge=0;float blindness_radius=0;u32 blindness_color=0;bool valid=false;
     } presentation_state;
     PopupPresentation score_popup_previous[723]{};
-#if defined(TH_PRESENTATION_AUDIT)
-    u32 score_popup_generation[723]{},time_popup_generation[128]{};
-#endif
     presentation::SnapshotMarker presentation_marker,popup_marker;
     AnmExecutor& executor;
     AnmRenderer& renderer;

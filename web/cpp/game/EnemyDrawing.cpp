@@ -1,7 +1,6 @@
 #include "EnemyDrawing.hpp"
 #include "GameMath.hpp"
 #include "Presentation.hpp"
-#include "PresentationAudit.hpp"
 #include <optional>
 #include <cmath>
 namespace th08 {
@@ -68,11 +67,11 @@ bool trail_strip(EclVm& enemy,EnemyTrail& trail,AnmVm& vm,EnemyDrawActions& acti
     if(count>2)actions.strip(vm,trail.vertices,count);return true;
 }
 bool draw_enemy(EclVm& enemy,const Vec2& offset,EnemyDrawActions& actions){
-    TH08_AUDIT_SCOPE_FLAGS(Enemy,&enemy,enemy.lifetime.current,0,actions.discrete_motion(enemy)?audit::DiscreteMotion:0);
+
     RenderOnlyEnemyRestore restore(enemy);
     AnmVm copies[3];AnmVm* vms=enemy.animation;if(presentation::render_only){for(u32 i=0;i<3;++i){copies[i]=enemy.animation[i];actions.visual(enemy,i,copies[i]);}vms=copies;}
     auto& main=vms[0];const Vec3 draw_position=actions.position(enemy);const float draw_direction=actions.direction(enemy);
-    const auto satellite=[&](u32 index){TH08_AUDIT_SCOPE(Enemy,&enemy,enemy.lifetime.current,index);auto& vm=vms[index];if(vm.scriptIndex<0)return;if(vm.type)rotate(vm,index==1?draw_direction:-draw_direction);place(vm,draw_position,(enemy.flags2&0x100)?main.pos2:vm.pos2,offset,.3f);actions.sprite(vm);};
+    const auto satellite=[&](u32 index){auto& vm=vms[index];if(vm.scriptIndex<0)return;if(vm.type)rotate(vm,index==1?draw_direction:-draw_direction);place(vm,draw_position,(enemy.flags2&0x100)?main.pos2:vm.pos2,offset,.3f);actions.sprite(vm);};
     satellite(1);if(enemy.flags&0x2000000)rotate(main,draw_direction);
     place(main,draw_position,main.pos2,offset,.25f);
     std::optional<EnemyTrail> trail_copy;
@@ -83,7 +82,7 @@ bool draw_enemy(EclVm& enemy,const Vec2& offset,EnemyDrawActions& actions){
         const Vec2 scale=main.scale;const ZunColor color=main.color1;
         if(!(trail.flags&8)){
             for(i32 j=trail.length-1;j>0;j-=trail.step)if(!(trail.points[j].position.x<-990)){
-                TH08_AUDIT_SCOPE(Enemy,&enemy,enemy.lifetime.current,u32(100+j));
+
                 if(enemy.flags&0x2000000)rotate(main,trail.points[j].angle);
                 if(trail.flags&2)main.scale.x=(number(scale.x)-Extended::from_int(j)*number(scale.x)/Extended::from_int(trail.length)).to_float();
                 if(trail.flags&4)main.color1.a=u8(color.a-i32(color.a)*j/trail.length);

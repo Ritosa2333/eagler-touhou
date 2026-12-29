@@ -35,15 +35,19 @@ const excluded=new Set(game==='th10'?['LegacyBridge.cpp','LegacyCallbacks.cpp','
 const sources=readdirSync(resolve(root,'cpp/game')).filter(n=>n.endsWith('.cpp')&&!excluded.has(n)).map(n=>'cpp/game/'+n);
 sources.push(...readdirSync(resolve(root,'cpp/platform')).filter(n=>n.endsWith('.cpp')).map(n=>'cpp/platform/'+n));
 sources.push(...readdirSync(resolve(root,'cpp/sdl')).filter(n=>n.endsWith('.cpp')).map(n=>'cpp/sdl/'+n));
-const labHeaders=presentationLab
-  ? (await import('../../../tests/th08/presentation-lab/native-sources.mjs')).addPresentationAudit(root,sources,common)
-  : [];
 if(game==='th08')sources.push(...['imgui.cpp','imgui_draw.cpp','imgui_freetype.cpp','imgui_tables.cpp','imgui_widgets.cpp'].map(n=>resolve(imgui,n)));
+const diagnostic = presentationLab
+  ? (await import('../../../tests/th08/instrumentation.mjs')).instrumentation(workspace, false)
+  : null;
+if(diagnostic){
+  sources.push(...diagnostic.sources);
+  common.push(...diagnostic.flags);
+}
 const shared=resolve(workspace,'portable/sdl'),numeric=resolve(workspace,'portable/numeric'),input=resolve(workspace,'portable/input'),renderer=resolve(shared,'Renderer.cpp');
 const capturedInputs=new Map();
 function observed(path){const bytes=readFileSync(path),digest=createHash('sha256').update(bytes).digest('hex');if(capturedInputs.has(path)&&capturedInputs.get(path)!==digest)throw Error('Source changed during build; rebuild: '+path);capturedInputs.set(path,digest);return bytes;}
 const headers=sdlRuntimeHeaders(commonInclude,[
-  wasmExportHeader,compilerHeader,...commonThpracHeaders,...labHeaders,
+  wasmExportHeader,compilerHeader,...commonThpracHeaders,...(diagnostic?.inputs ?? []),
   resolve(commonInclude,'eagler/audio/LauncherVolume.hpp'),
   ...headerInputs(imgui,shared,numeric,input,resolve(root,'cpp')),
 ]);
@@ -51,8 +55,9 @@ const hash=createHash('sha256');for(const path of headers)hash.update(path).upda
 const flags=[...common,...(thcrap?['-DTH_ENABLE_THCRAP=1']:[]),'-std=c++17','-fno-exceptions','-fno-rtti'],prefix=JSON.stringify([flags,hash.digest('hex')]);
 await printRuntimeInputs({workspace,root,sources:[...sources,renderer,resolve(root,game==='th10'?'cpp/rebuild/third_party/softfloat.c':'cpp/third_party/softfloat.c')],headers:[catalog,...headers],flags});
 const objects=resolve(out,'objects');if(!printingRuntimeInputs)mkdirSync(objects,{recursive:true});
+const overlay=diagnostic?.prepare(out,observed)??[];
 async function compile(source,c=false){const object=sourceObjectPath(objects,workspace,source),key=createHash('sha256').update(prefix).update(observed(source)).digest('hex');if(existsSync(object)&&existsSync(object+'.key')&&readFileSync(object+'.key','utf8')===key)return object;
- await run([...(c?[...common,'-std=c11','-DSOFTFLOAT_FAST_INT64','-DINLINE_LEVEL=5']:flags),'-c',source,'-o',object]);writeFileSync(object+'.key',key);return object;
+ await run([...(c?[...common,'-std=c11','-DSOFTFLOAT_FAST_INT64','-DINLINE_LEVEL=5']:flags),...overlay,'-c',source,'-o',object]);writeFileSync(object+'.key',key);return object;
 }
 console.log('Build '+game+' C++ / SDL3 / Emscripten'+(game==='th08'?' / TH_ENABLE_THCRAP='+(thcrap?'ON':'OFF'):''));
 // Populate SDL's port cache once before parallel translation units use it.
