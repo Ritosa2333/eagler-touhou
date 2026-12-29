@@ -86,7 +86,7 @@ std::vector<unsigned char> run(unsigned count,unsigned delay,bool challenge=fals
  }
  std::vector<unsigned char> bytes;
  for(unsigned s=0;s<count;++s){
-  CHECK(players[s].Finish());CHECK(players[s].Retired());CHECK(recordings[s].Encode(bytes,s==2?"P3TEST":"PLAYER",999999999,true));
+  CHECK(players[s].Finish());CHECK(players[s].Retired()&&players[s].Status()[13]==1);CHECK(recordings[s].Encode(bytes,s==2?"P3TEST":"PLAYER",999999999,true));
   ReplayArchive replay;CHECK(replay.Load(bytes.data(),bytes.size()));CHECK(replay.FrameCount()==180);CHECK(replay.Info().config.recordedPlayer==s);
   CHECK(replay.Setup().input_delay==delay);CHECK(replay.Setup().challenge==challenge);CHECK(replay.Score()==999999999);CHECK(replay.Completed());
   CHECK(!replay.LegacyStageFlow()&&replay.CompatibleBuild(replay.Setup().build));
@@ -95,7 +95,7 @@ std::vector<unsigned char> run(unsigned count,unsigned delay,bool challenge=fals
   for(unsigned f=0;f<180;++f){CHECK(viewer.FeedPlayback(f,replay.FrameAt(f)->data(),count));const auto d=viewer.Prepare(f);CHECK(d.canAdvance&&!d.predictedMask);
    CHECK(d.inputs==*recordings[s].FrameAt(f));CHECK(viewer.MarkSimulated(f,d));}
   CHECK(viewer.Finish());CHECK(!viewer.BeginNextRun(418));
-  CHECK(players[s].BeginNextRun(418));CHECK(players[s].Generation()==1);CHECK(players[s].NextFrame()==0);CHECK(!players[s].CanStart());
+  CHECK(players[s].BeginNextRun(418));CHECK(!players[s].Retired()&&players[s].Status()[13]==0);CHECK(players[s].Generation()==1);CHECK(players[s].NextFrame()==0);CHECK(!players[s].CanStart());
   auto corrupt=bytes;corrupt.back()^=1;CHECK(!ReplayArchive::Validate(corrupt.data(),corrupt.size()));
   for(unsigned old=1;old<SessionSetup::GameplayVersion;++old){corrupt=bytes;corrupt[Netplay::InputReplay::HeaderBytes+8]=old;checksum(corrupt);CHECK(!ReplayArchive::Validate(corrupt.data(),corrupt.size()));} // previous economies
   corrupt=bytes;corrupt[12]=10;checksum(corrupt);CHECK(!ReplayArchive::Validate(corrupt.data(),corrupt.size()));
