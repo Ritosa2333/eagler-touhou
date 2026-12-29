@@ -1,11 +1,10 @@
 #include "Room.hpp"
 #include "Spectator.hpp"
 #include <eagler/netplay/CooperativeRoomLaunch.hpp>
-#include <eagler/netplay/FrameDriver.hpp>
+#include "Session.hpp"
 #include <eagler/netplay/RoomHost.hpp>
 #include <eagler/netplay/RoomRestart.hpp>
 #include <eagler/presentation/SdlGameViewport.hpp>
-#include <eagler/netplay/SessionChannel.hpp>
 #include <algorithm>
 #include <cmath>
 #include <cstdio>
@@ -25,39 +24,6 @@ std::string Generation(unsigned title,const char* target) {
 #else
     return io::ReadDesktopNativeRuntime(Product(title),target).runtimeGeneration;
 #endif
-}
-
-FrameInput ToFrame(unsigned title,std::uint64_t value) {
-    const auto axis=[](unsigned raw){ return float(int(raw&16383u)-(raw&8192u?16384:0)); };
-    FrameInput input;
-    if (title==1) {
-        input.buttons=std::uint16_t(value);
-        if (value&(1ull<<30)) {
-            input.x=axis(unsigned(value>>16));
-            input.analogMode=value&(1ull<<31)?AnalogMode::DirectTouchBegin:AnalogMode::DirectTouchDelta;
-        }
-    } else {
-        input.buttons=std::uint16_t((value&4095)|((value>>40&15)<<12));
-        input.x=axis(unsigned(value>>12));
-        input.y=axis(unsigned(value>>26));
-        if (value&(1ull<<44)) input.analogMode=AnalogMode::DirectTouchBegin;
-        else if (input.x || input.y) input.analogMode=AnalogMode::DirectTouchDelta;
-    }
-    return input;
-}
-
-std::uint64_t FromFrame(unsigned title,const FrameInput& input) {
-    const auto axis=[](float v) {
-        if (!(v>=-8192 && v<=8191) || int(v)!=v) throw std::runtime_error("Invalid PC-98 touch coordinate");
-        return std::uint64_t(int(v)&16383);
-    };
-    const bool begin=input.analogMode==AnalogMode::DirectTouchBegin;
-    const bool touch=begin || input.analogMode==AnalogMode::DirectTouchDelta;
-    if (!IsValidFrameInput(input) || (!touch && input.analogMode!=AnalogMode::None) || input.unlimited || input.touchUsed || input.touchBomb)
-        throw std::runtime_error("Invalid PC-98 input mode");
-    if (title==1) return input.buttons|(touch?((1ull<<30)|(std::uint64_t(begin)<<31)|(axis(input.x)<<16)):0);
-    return (input.buttons&4095)|(std::uint64_t(input.buttons>>12)<<40)|(axis(input.x)<<12)|
-        (axis(input.y)<<26)|(std::uint64_t(begin)<<44);
 }
 
 RoomRules RulesFor(unsigned title,const Setup& launch,const Json& settings) {
@@ -101,14 +67,12 @@ struct Room::Impl {
     std::string code;
     netplay::RoomRestart restart;
     NativeStagePeerTransport transport;
-    SessionChannel channel;
-    SessionGate gate;
-    RollbackCore core;
-    FrameDriver::Timeline timeline;
+    Session session;
     Spectator spectators;
     std::array<RoomFrame,maxSlots> rows{};
     std::array<bool,maxSlots> snapshots{};
-    unsigned confirmed=0,capture=0,corrections=0;
+    std::array<unsigned,maxSlots> checksums{};
+    unsigned confirmed=0,corrections=0;
     bool trace=SDL_getenv("EAGLER_PC98_ROOM_TRACE")!=nullptr;
     bool restartHeld=false,declineHeld=false;
     bool started=false;
@@ -117,34 +81,20 @@ struct Room::Impl {
         : launch(data,Product(title),title==2?4:3),rules(RulesFor(title,launch,data.at("room"))),
           host(Product(title),launch.relay,launch.client,launch.run),code(data.at("code").get<std::string>()),
           restart(code,generation,launch.client,launch.run,rules.players,rules.seat,rules.spectator),
-          transport(Product(title),{true,false}),channel(transport),spectators(Header(launch,rules)) {
+          transport(Product(title),{true,false}),session(transport),spectators(Header(launch,rules)) {
         if (launch.generation!=generation) throw std::runtime_error("PC-98 requires the prepared Runtime generation");
     }
 
     void Begin() {
-        const unsigned title=rules.title;
         if (rules.spectator) {
             spectators.Join(launch.relay,launch.client);
             return;
         }
-        CoreConfig config{};
-        config.playerCount=std::uint8_t(rules.players);
-        config.localPlayer=std::uint8_t(rules.seat);
-        config.sessionId=launch.session[0]|(std::uint64_t(launch.session[1])<<32);
-        config.inputDelay=std::uint8_t(launch.delay);
-        config.allowPrediction=launch.mode==0;
-        config.predictAnalog=false;
-        config.recheckPredictionFrontier=true;
-        config.maxRollbackFrames=title==3?16:title==2?6:8;
-        config.predictableButtons=title==1?15:title==2?0x41f:13935;
-        config.directionButtons=title==2?15:3;
-        config.maxDirectionPredictionFrames=title==1?6:title==2?2:16;
         // Bind every seat to the installed generation and negotiated room
         // rules, independent of display language, local saves or audio level.
         const auto abi=io::RoomSessionIdentity(Header(launch,rules))[1];
-        const SessionConfig session{config.sessionId,rules.seed,abi,title,config.playerCount,config.localPlayer};
-        if (!gate.Reset(session) || !core.Reset(config) || !channel.BeginSession(session,SDL_GetTicks()) ||
-            !transport.Connect(launch.relay.c_str(),config.localPlayer,config.playerCount,true))
+        if (!session.Begin(rules,launch.session,abi,launch.mode,launch.delay,SDL_GetTicks()) ||
+            !transport.Connect(launch.relay.c_str(),rules.seat,rules.players,true))
             throw std::runtime_error("Cannot start PC-98 room: "+transport.LastError());
     }
 
@@ -157,12 +107,11 @@ struct Room::Impl {
 
     void NewRun(RoomGame& game) {
         transport.Close();
-        channel.Clear();
-        timeline={};
+        session.Clear();
         for (unsigned slot=0;slot<maxSlots;++slot) if (snapshots[slot]) game.Release(slot);
         snapshots={};
         rows={};
-        confirmed=capture=corrections=0;
+        confirmed=corrections=0;
         started=false;
         auto& url=launch.relay;
         auto key=url.find("?run=");
@@ -185,7 +134,7 @@ struct Room::Impl {
     }
 
     void Publish(RoomGame& game) {
-        const auto through=timeline.ConfirmedPrefix(core);
+        const auto through=session.Confirmed();
         if (through==INVALID_FRAME) return;
         while (confirmed<=through) {
             const unsigned slot=confirmed%maxSlots;
@@ -198,11 +147,11 @@ struct Room::Impl {
             snapshots[slot]=false;
             ++confirmed;
             if (trace && !(confirmed%30)) {
-                std::printf("PC98_ROOM_COMMITTED %u corrections=%u\n",confirmed,corrections);
+                std::printf("PC98_ROOM_COMMITTED %u corrections=%u hash=%u\n",confirmed,corrections,checksums[slot]);
                 std::fflush(stdout);
             }
         }
-        core.DiscardSimulatedBefore(confirmed);
+        session.Discard(confirmed);
     }
 
     bool Tick(RoomGame& game,std::uint64_t input,const Input& controls) {
@@ -224,27 +173,24 @@ struct Room::Impl {
         transport.Pump();
         if (started && (transport.Disconnected() || transport.PeerDisconnected())) return restart.Countdown();
         const auto now=SDL_GetTicks();
-        if (!channel.Pump(gate,core,now,started))
-            throw std::runtime_error("PC-98 session failed "+std::to_string(unsigned(channel.Error()))+" "+transport.LastError());
-        host.Pump(gate.CanStart());
-        if (!gate.CanStart()) return true;
+        if (!session.Pump(now))
+            throw std::runtime_error("PC-98 session failed "+std::to_string(session.Error())+" "+transport.LastError());
+        host.Pump(session.Ready());
+        if (!session.Ready()) return true;
         started=true;
         const bool accept=controls.keys[SDL_SCANCODE_F5],decline=controls.keys[SDL_SCANCODE_F6];
         if (accept && !restartHeld) Restart();
         if (decline && !declineHeld) Restart(false);
         restartHeld=accept;
         declineHeld=decline;
-        if (capture<=timeline.LiveFrame(core)) {
-            if (!core.ScheduleLocalInput(capture,ToFrame(rules.title,input)) ||
-                !channel.LocalCaptured(core,capture,now)) throw std::runtime_error("Cannot queue PC-98 input");
-            ++capture;
-        }
-        if (core.HasRollbackRequest()) {
-            const unsigned frame=core.RollbackFrame(),slot=frame%maxSlots;
+        if (session.NeedsInput() && !session.Capture(input,now))
+            throw std::runtime_error("Cannot queue PC-98 input");
+        if (session.Correction()!=INVALID_FRAME) {
+            const unsigned frame=session.Correction(),slot=frame%maxSlots;
             if (frame<confirmed || !snapshots[slot] || rows[slot].frame!=frame ||
-                !timeline.Rewind(core,frame,1)) throw std::runtime_error("No matching PC-98 rollback checkpoint");
+                !session.Rewind(frame)) throw std::runtime_error("No matching PC-98 rollback checkpoint");
             game.Restore(slot);
-            for (unsigned at=frame;at<timeline.ReplayEnd();++at) {
+            for (unsigned at=frame;at<session.ReplayEnd();++at) {
                 const auto index=at%maxSlots;
                 if (snapshots[index]) game.Release(index);
                 snapshots[index]=false;
@@ -253,19 +199,18 @@ struct Room::Impl {
         }
         Publish(game);
         for (unsigned budget=0;budget<5;++budget) {
-            const auto frame=timeline.Next(core);
-            const auto decision=timeline.Prepare(core,frame);
-            if (!decision.canAdvance) break;
+            const auto frame=session.Next();
             const auto slot=frame%maxSlots;
             auto& row=rows[slot];
-            row=RoomFrame{frame};
-            for (unsigned seat=0;seat<rules.players;++seat) row.inputs[seat]=FromFrame(rules.title,decision.inputs[seat]);
-            const bool speculative=decision.predictedMask || frame>confirmed;
+            const auto action=session.Prepare(row);
+            if (action==Session::Action::Wait) break;
+            if (action==Session::Action::Invalid) throw std::runtime_error("Invalid PC-98 input");
+            const bool speculative=session.Predicted() || frame>confirmed;
             if (speculative) {
                 if (!game.CanPredict(row) || !game.Capture(slot)) break;
                 snapshots[slot]=true;
             }
-            const bool replay=timeline.Replaying();
+            const bool replay=session.Replaying();
             if (!game.Step(row,speculative,replay)) {
                 if (!speculative) return false;
                 game.Restore(slot);
@@ -273,9 +218,8 @@ struct Room::Impl {
                 snapshots[slot]=false;
                 break;
             }
-            if (!timeline.Finish(core,frame,decision)) throw std::runtime_error("PC-98 frame commit failed");
-            if (replay && timeline.Next(core)==timeline.ReplayEnd() && !timeline.FinishCorrection(core))
-                throw std::runtime_error("PC-98 correction incomplete");
+            if (trace && !((frame+1)%30)) checksums[slot]=game.Checksum();
+            if (!session.Finish(frame)) throw std::runtime_error("PC-98 frame commit failed");
             Publish(game);
             if (!replay) break;
         }

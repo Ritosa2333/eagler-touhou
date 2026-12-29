@@ -1,3 +1,4 @@
+import {reactorInputs} from '../../../common/families/pc98/room/build-web.mjs';
 import {multiplayerProgram} from '../../../common/families/pc98/runtime-program.mjs';
 import {compressTh03File} from '../../../launcher/lib/th03-brotli.mjs';
 import {createHash} from 'node:crypto';
@@ -23,7 +24,7 @@ if(args['print-inputs']){
  const adapters=(await readdir(core)).filter(name=>/^apply[-_].*\.py$|\.(?:hpp|inc)$/.test(name));
  await printRuntimeInputs({workspace:port,root:port,
   sources:[resolve(port,'src/Classic.cpp'),resolve(core,'visual.cpp')],
-  headers:[
+  headers:[...reactorInputs,
    '../../common/families/pc98/runtime-execution.mjs','../../common/families/pc98/runtime-program.mjs','src/Classic.hpp','src/Controls.hpp',...staticRuntimeFiles.map(([,source])=>source),...['build-visual.ps1',...adapters].map(name=>resolve(core,name)),
    'scripts/build-eagler.mjs','source-import.json','../../launcher/lib/th03-brotli.mjs','../../tools/build/runtime-inputs.mjs'],
   flags:['game=th03','assembly=managed-import','native-core=external-precompiled']});

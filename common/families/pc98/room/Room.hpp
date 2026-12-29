@@ -1,29 +1,17 @@
 #pragma once
 #include "Host.hpp"
+#include "Frames.hpp"
 #include <array>
 #include <cstdint>
 #include <memory>
 #include <string>
 
 namespace eagler::pc98 {
-struct RoomRules {
-    unsigned title=0, players=0, seat=0, seed=0, difficulty=0, balls=2;
-    std::array<unsigned,3> loadouts{};
-    bool spectator=false, focus=true, rapid=true, hitboxes=false;
-    bool restrictSpeed=false, challenge=false, keepBullets=false;
-    unsigned spares=2,bombs=2;
-};
-
-struct RoomFrame {
-    unsigned frame=0;
-    std::array<std::uint64_t,3> inputs{};
-    bool restart=false;
-};
-
 class RoomGame {
 public:
     virtual ~RoomGame()=default;
     virtual void Restart()=0;
+    virtual unsigned Checksum() const { return 0; }
     virtual bool CanPredict(const RoomFrame&) { return true; }
     virtual bool Capture(unsigned slot)=0;
     virtual void Restore(unsigned slot)=0;

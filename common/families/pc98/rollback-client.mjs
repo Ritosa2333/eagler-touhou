@@ -17,11 +17,20 @@ export async function restoreRollback(queue,restore,active=()=>true){
     return frame;
   }
 }
+export function instantiateRollback(module,bindings) {
+  const wasi={clock_time_get:()=>0,fd_close:()=>0,fd_seek:()=>0,fd_write:()=>0,poll_oneoff:()=>52};
+  // Web-only queues never activate a peer connection. Keep their transport
+  // imports inert without loading WebRTC or a second copy of the rollback core.
+  const unavailable=()=>{throw Error('PC-98 peer transport is not attached');};
+  const peer=bindings??Object.fromEntries(WebAssembly.Module.imports(module)
+      .filter(row=>row.module==='browser_peer').map(({name})=>[name,unavailable]));
+  const api=new WebAssembly.Instance(module,{wasi_snapshot_preview1:wasi,browser_peer:peer}).exports;
+  api._initialize();
+  return api;
+}
 export class Pc98RollbackCore {
   constructor(module,{players,slot,limit,held,directions,directionFrames}) {
-    const wasi={clock_time_get:()=>0,fd_close:()=>0,fd_seek:()=>0,fd_write:()=>0,poll_oneoff:()=>52};
-    this.api=new WebAssembly.Instance(module,{wasi_snapshot_preview1:wasi}).exports;
-    this.api._initialize();
+    this.api=instantiateRollback(module);
     this.pointer=this.api.pc98_rollback_create(players,slot,limit,held,directions,directionFrames);
     if(!this.pointer)throw Error('公共回滚核心初始化失败');
     this.players=players;this.slot=slot;

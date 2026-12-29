@@ -1,5 +1,6 @@
 import {readdir, readFile} from 'node:fs/promises';
 import {resolve} from 'node:path';
+import {reactorInputs} from '../../common/families/pc98/room/build-web.mjs';
 import {printRuntimeInputs} from './runtime-inputs.mjs';
 
 // Include all checked-in PC-98 resources in the assembly fingerprint.
@@ -29,14 +30,7 @@ export async function printPC98Inputs({port, disks = false, pmd = false}) {
   for (const directory of ['web','scripts','patches','tools']) await visit(resolve(port,directory),directory);
   await visit(resolve(port,'../../common/browser'),'../../common/browser');
   await visit(resolve(port,'../../common/families/pc98'),'../../common/families/pc98');
-  inputs.push('../../common/include/eagler/input/FrameInput.hpp',
-    '../../common/include/eagler/netplay/FrameDriver.hpp',
-    '../../common/include/eagler/netplay/JournalTimeline.hpp',
-    '../../common/include/eagler/netplay/NetplayCore.hpp',
-    '../../common/include/eagler/netplay/NetplayProtocol.hpp',
-    '../../common/core/netplay/NetplayCore.cpp', '../../common/core/netplay/NetplayProtocol.cpp',
-    '../../common/tests/fixtures/include/netplay/NetplayProtocolConfig.hpp',
-    '../../tools/build/pc98-rollback.mjs');
+  inputs.push(...reactorInputs);
   if (pmd) inputs.push('../../tools/build/pc98-pmd.mjs');
   if (disks) inputs.push('../../tools/build/pc98-disks.mjs','../../launcher/lib/pc98-disk-blocks.mjs');
   inputs.push('../../tools/build/pc98-inputs.mjs','../../tools/build/runtime-inputs.mjs');
