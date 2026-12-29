@@ -60,6 +60,9 @@ export class Netplay {
   this.helloConfig=JSON.stringify(this.config);
   this.core.eaglerOptions=options;
   if(spectator){this.connectSpectator(url,options);return;}
+  // The same Runtime iframe can host a later match before postMessage is
+  // delivered. Keep the original room and run without forwarding the URL.
+  this.matchSession=url.searchParams.get('room')+'/'+url.searchParams.get('run');
   this.side=side;this.core._th19_touch_side?.(side);this.delay=delay;this.direct=options.touchEnabled===true&&options.touchMovementMode==='touch-unlimited';
   globalThis.__eaglerNetplaySpectator=false;
   this.connected=true;this.lastReceived=performance.now();this.lastHello=0;this.lastPing=0;
@@ -349,7 +352,7 @@ export class Netplay {
   if((this.side===0||this.side===1)&&!this.spectator&&!this.matchReported&&effects.played){
    const winner=effects.winner??-1;
    if(winner>=0||this.confirmedFrames%600===0){
-    this.onMatch({start:0,frames:this.confirmedFrames,...(winner>=0?{winner}:{})});
+    this.onMatch({session:this.matchSession,player:this.side,start:0,frames:this.confirmedFrames,...(winner>=0?{winner}:{})});
     if(winner>=0)this.matchReported=true;
    }
   }
