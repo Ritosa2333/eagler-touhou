@@ -519,6 +519,11 @@ async function launch(){
  applyOptions();launched=true;first=false;lastPresented=0;lastHealth=performance.now();lastFrame=0;frames=0;maxGap=0;
  canvas.focus({preventScroll:true});core.sdl_loop_pause(1);if(!document.hidden)await resumeForegroundAudio();core.sdl_loop_start(app);
  launchSettled=touchTicket===touchLifetime&&!touchRetired&&!closing&&!!app&&ownsTouchDocument();
+ if(launchSettled&&multiplayerRuntime&&options.netplayMode==='lan'&&!options.netplaySpectator&&!options.replayViewer){
+  const transport=globalThis.__eaglerPeerTransport,owner=app,serial=launchSerial;
+  if(transport)transport.pollHiddenInput=()=>launched&&launchSettled&&app===owner&&launchSerial===serial&&
+   !closing&&!roomPreview&&!touchRetired&&ownsTouchDocument()&&core.multiplayer_network_poll(owner);
+ }
  if(options.netplaySpectator)spectatorPlayback.start();
  emit('runtime-info',{renderer:'SDL3 / WebGL2 / C++',architecture:'eagler-touhou/1',version:'3.5.1-sdl3'});
 }
