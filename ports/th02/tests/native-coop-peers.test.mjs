@@ -5,7 +5,9 @@ import {Pc98RollbackCore} from '../../../common/families/pc98/rollback-client.mj
 import {packTouch} from '../web/touch-input.js';
 import {ConfirmedRoomClock,createConfirmedPeerRun} from '../web/native-coop-peers.mjs';
 
-function pair({delay=3,identity=['same','same'],hash=[42,42],flushHello=true,wire,wireCheck,module,input}={}){
+const module=await WebAssembly.compile(await readFile(new URL('../../../common/families/pc98/rollback-core.wasm',import.meta.url)));
+
+function pair({delay=3,identity=['same','same'],hash=[42,42],flushHello=true,wire,wireCheck,limit=0,input}={}){
     const pending=[[],[]], channels=[{},{}], frames=[[],[]], errors=[[],[]], checks=[[],[]];
     const samples=[0,0],tapes=[[],[]];
     const runs=channels.map((channel,seat)=>{
@@ -18,7 +20,7 @@ function pair({delay=3,identity=['same','same'],hash=[42,42],flushHello=true,wir
         return createConfirmedPeerRun({
             count:2,seat,delay,identity:identity[seat],
             transport:{channelFor:()=>channel,connect:()=>channel.onopen(),close(){}},
-            rollback:module?{limit:6,core:new Pc98RollbackCore(module,{players:2,slot:seat,limit:6,held:0x41f,directions:15,directionFrames:2})}:null,
+            rollback:{limit,core:new Pc98RollbackCore(module,{players:2,slot:seat,limit:Math.max(1,limit),held:0x41f,directions:15,directionFrames:2})},
             world:{
                 step(frame,masks){assert.equal(frame,frames[seat].length);frames[seat].push(masks);return false;},
                 restore(frame){frames[seat].length=frame;},
@@ -40,9 +42,8 @@ function pair({delay=3,identity=['same','same'],hash=[42,42],flushHello=true,wir
 }
 
 test('rollback bounds prediction and publishes corrected touch and button rows once',async()=>{
-    const module=await WebAssembly.compile(await readFile(new URL('../../../common/families/pc98/rollback-core.wasm',import.meta.url)));
     const input=(seat,f)=>packTouch(f%11===0?32:seat?16:4,{active:seat===1&&f%5===0,begin:true,x:30,y:-90});
-    const p=pair({delay:0,module,input});
+    const p=pair({delay:0,limit:6,input});
     for(let batch=0;batch<40;++batch){
         for(let i=0;i<6;++i)for(const run of p.runs){assert(run.capture());assert(run.advance());}
         for(const run of p.runs){
@@ -67,9 +68,8 @@ test('rollback bounds prediction and publishes corrected touch and button rows o
 });
 
 test('D0 uses current local input on the first frame and immediately after a network stall',async()=>{
-    const module=await WebAssembly.compile(await readFile(new URL('../../../common/families/pc98/rollback-core.wasm',import.meta.url)));
     let buttons=16;
-    const p=pair({module,delay:0,input:()=>buttons});
+    const p=pair({limit:6,delay:0,input:()=>buttons});
     const clocks=p.runs.map(()=>new ConfirmedRoomClock(10));
     const tick=now=>p.runs.forEach((run,i)=>clocks[i].frame(now,run));
     tick(0);

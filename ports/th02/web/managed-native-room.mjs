@@ -53,7 +53,7 @@ export function createNativeRoom({input,emit,audioLevels}){
             const limit=options.netplayAdonisMode===0?options.netplayPredictionLimit:0;
             if(!own(limit,0,6))throw Error('无效的回滚帧数');
             delay=limit?0:3;
-            const module=limit?await loadRollbackCore():null;
+            const module=await loadRollbackCore();
             if(closed)return;
             const clock=new ConfirmedRoomClock(tickMs),rows=[];
             let ended=false,checkedFrame=0;
@@ -78,9 +78,9 @@ export function createNativeRoom({input,emit,audioLevels}){
                 const tape={get length(){return rows.length;},slice:(a,b)=>rows.slice(a,b),get end(){return ended;}};
                 publisher=createPc98SpectatorPublisher({game:'02',players:count,version:3,spectatorInputOnly:true,tickMs,rules},tape,()=>status.relay,fail);
             }
-            const rollback=limit?{limit,core:new Pc98RollbackCore(module,{
-                players:count,slot:seat,limit,held:0x41f,directions:15,directionFrames:2,
-            })}:null;
+            const rollback={limit,core:new Pc98RollbackCore(module,{
+                players:count,slot:seat,limit:Math.max(1,limit),held:0x41f,directions:15,directionFrames:2,
+            })};
             peer=createConfirmedPeerRun({count,seat,delay,identity,transport,world:player.confirmed,rollback,fail,
                 sample(){
                     const bits=input.sample();
