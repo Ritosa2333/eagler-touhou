@@ -36,14 +36,14 @@ struct DisplayTest : pc98::Game {
         }
         if (++draws == 1) {
             SDL_Event event{};
-            event.type = SDL_EVENT_RENDER_DEVICE_RESET;
-            Check(SDL_PushEvent(&event), "Cannot simulate device reset");
             for (bool down : {true, false}) {
                 event.type = down ? SDL_EVENT_KEY_DOWN : SDL_EVENT_KEY_UP;
                 event.key.scancode = SDL_SCANCODE_Z;
                 event.key.down = down;
                 Check(SDL_PushEvent(&event), "Cannot simulate key press");
             }
+            event.type = SDL_EVENT_RENDER_DEVICE_RESET;
+            Check(SDL_PushEvent(&event), "Cannot simulate device reset");
         }
         return image.data();
     }

@@ -166,12 +166,14 @@ void Run(Game& game, const Options& options, Display display) {
 #endif
     Devices devices;
     bool background = false, minimized = false, focusLost = false;
-    bool redraw = false, published = false;
+    bool redraw = false, published = false, focused = true;
     double last = FrameTimeSeconds(), elapsed = 0;
     auto resume = [&] {
         devices.input.keys.reset();
         devices.pressed.reset();
         game.Cancel();
+        const bool active = !(background || minimized || focusLost);
+        if (focused != active) game.Focus(focused = active);
         if (stream) SDL_ClearAudioStream(stream.get());
         redraw = published;
         last = FrameTimeSeconds();
@@ -222,7 +224,7 @@ void Run(Game& game, const Options& options, Display display) {
             case SDL_EVENT_WINDOW_FOCUS_LOST: focusLost = true; resume(); break;
             case SDL_EVENT_WINDOW_FOCUS_GAINED: focusLost = false; resume(); break;
             case SDL_EVENT_RENDER_DEVICE_RESET: case SDL_EVENT_RENDER_TARGETS_RESET:
-                texture.reset(); resume(); break;
+                texture.reset(); redraw = published; break;
             case SDL_EVENT_WINDOW_EXPOSED: case SDL_EVENT_WINDOW_PIXEL_SIZE_CHANGED:
                 redraw = published; break;
             case SDL_EVENT_FINGER_CANCELED: game.Cancel(); break;
