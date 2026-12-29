@@ -2,9 +2,10 @@
 import argparse
 import json
 from itertools import zip_longest
+from lab_paths import PORT_ROOT
 from pathlib import Path
 
-ROOT = Path(__file__).resolve().parents[2] / 'artifacts/presentation-lab/campaign'
+ROOT = PORT_ROOT / 'artifacts/presentation-lab/campaign'
 
 
 def load(path):

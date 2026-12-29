@@ -5,10 +5,11 @@ The classifier unit suite is separate: these checks must actually boot the WASM.
 """
 import argparse
 import json
+from lab_paths import PORT_ROOT
 from pathlib import Path
 from playwright.sync_api import sync_playwright
 
-ROOT = Path(__file__).resolve().parents[2]
+ROOT = PORT_ROOT
 OUT = ROOT / 'artifacts/presentation-lab/evidence'
 
 SAMPLE = """({label, negativeControl=false}) => {

@@ -1,7 +1,7 @@
 import {readFileSync} from 'node:fs';
 import {resolve} from 'node:path';
 import {pathToFileURL} from 'node:url';
-import {TH08_PRESENTATION_LAB_EXPORTS} from './presentation-lab/native-abi.mjs';
+import {createRequire} from 'node:module';
 
 const root = resolve(import.meta.dirname, '..');
 const common = process.env.EAGLER_COMMON_ROOT ?? resolve(root, '../../common');
@@ -17,7 +17,10 @@ const profile = presentationLab ? 'presentation-lab' : 'sdl3';
 const buildRoot = resolve(root, 'web', process.env.TH08_OUTPUT || ('artifacts/' + profile));
 const fonts = process.env.EAGLER_FONT_ROOT;
 if (!fonts) throw Error('Set EAGLER_FONT_ROOT to the private SDL-native font resource directory');
-const {build, program, wasm, loader} = readSdlBuild(root, buildRoot, game, profile, TH08_PRESENTATION_LAB_EXPORTS);
+const labExports = presentationLab
+  ? createRequire(import.meta.url)('../../../tests/th08/presentation-lab/native-abi.mjs').TH08_PRESENTATION_LAB_EXPORTS
+  : [];
+const {build, program, wasm, loader} = readSdlBuild(root, buildRoot, game, profile, labExports);
 const shellRoot = resolve(root, 'web/sdl-runtime');
 const entry = game + '.html';
 const contents = {

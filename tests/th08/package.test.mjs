@@ -8,7 +8,7 @@ import test, {after} from 'node:test';
 import {
   packageEagler, resolvePackagePlan, sha256,
 } from '../../ports/th08-mp/portable/package-eagler.mjs';
-import {TH08_PRESENTATION_LAB_EXPORTS} from '../../ports/th08-mp/portable/presentation-lab/native-abi.mjs';
+import {TH08_PRESENTATION_LAB_EXPORTS} from './presentation-lab/native-abi.mjs';
 
 for (const key of ['EAGLER_RUNTIME_OUTPUT', 'TH08_OUTPUT', 'TH08_MP_BUILD_ROOT']) {
   const previous = process.env[key];

@@ -1,10 +1,11 @@
-import {sdlProgramFiles} from '../../../../common/contracts/product-catalog.mjs';
+import {portRoot} from './paths.mjs';
+import {sdlProgramFiles} from '../../../common/contracts/product-catalog.mjs';
 import {readFileSync,existsSync} from 'node:fs';
 import {resolve} from 'node:path';
 import {execFileSync} from 'node:child_process';
-import {createPresentationLabServer,sha256 as sha,verifyRuntimeInventory} from '../../../../common/testkit/presentation-lab/server-core.mjs';
+import {createPresentationLabServer,sha256 as sha,verifyRuntimeInventory} from '../../../common/testkit/presentation-lab/server-core.mjs';
 import {TH08_PRESENTATION_LAB_EXPORTS} from './native-abi.mjs';
-const lab=import.meta.dirname,root=resolve(lab,'../..'),workspace=resolve(root,'..');
+const lab=import.meta.dirname,root=portRoot;
 const common=resolve(root,'../../common/testkit/presentation-lab');
 const commonModules=['controller-core.mjs','contracts.mjs','report-core.mjs','server-core.mjs','analyzer.mjs'];
 for(const name of commonModules)if(!existsSync(resolve(common,name)))throw Error('Shared common testkit is missing '+name);

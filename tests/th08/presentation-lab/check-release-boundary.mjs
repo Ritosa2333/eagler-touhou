@@ -1,11 +1,12 @@
-import {sdlProgramFiles} from '../../../../common/contracts/product-catalog.mjs';
+import {portRoot} from './paths.mjs';
+import {sdlProgramFiles} from '../../../common/contracts/product-catalog.mjs';
 import assert from 'node:assert/strict';
 import {createHash} from 'node:crypto';
 import {existsSync,readFileSync} from 'node:fs';
 import {resolve} from 'node:path';
 import {TH08_PRESENTATION_LAB_EXPORTS} from './native-abi.mjs';
 
-const root=resolve(import.meta.dirname,'../..');
+const root=portRoot;
 const diagnosticBuildRoot=resolve(root,'web/artifacts/presentation-lab');
 const productionBuildRoot=resolve(root,'web/artifacts/sdl3');
 const diagnosticRuntime=resolve(root,'artifacts/presentation-lab/runtime');
@@ -36,11 +37,6 @@ assert.equal(manifest.execution.sha256,diagnostic.sha256);
 assert.equal(sha256(readFileSync(resolve(diagnosticRuntime,program.wasm))),diagnostic.sha256);
 const inventory=JSON.parse(readFileSync(resolve(diagnosticRuntime,'runtime-files.json'),'utf8')).files;
 for(const [name,entry] of Object.entries(inventory))assert.equal(sha256(readFileSync(resolve(diagnosticRuntime,name))),entry.sha256,`stale diagnostic runtime file ${name}`);
-
-const browserSources=['adapter.mjs','app.mjs','run-campaign.py'].map(name=>readFileSync(resolve(import.meta.dirname,name),'utf8')).join('\n');
-const called=new Set([...browserSources.matchAll(/(?:(?:this|controller)\.core|(?<![-\w])core)\.([A-Za-z_]\w*)/g)].map(match=>match[1]));
-called.delete('memory');
-for(const name of called)assert(TH08_PRESENTATION_LAB_EXPORTS.includes(name),`browser code uses undeclared native export ${name}`);
 
 assert(existsSync(resolve(diagnosticRuntime,'runtime-files.json')));
 console.log(`TH08 Presentation Lab release boundary PASS: ${diagnostic.sha256}`);

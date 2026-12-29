@@ -1,9 +1,10 @@
 """Print only bounded grouped diagnostic evidence from a named audit run."""
 import argparse
 import json
+from lab_paths import PORT_ROOT
 from pathlib import Path
 from collections import Counter
-ROOT=Path(__file__).resolve().parents[2]/'artifacts/presentation-lab/campaign'
+ROOT=PORT_ROOT/'artifacts/presentation-lab/campaign'
 parser=argparse.ArgumentParser()
 parser.add_argument('tag')
 parser.add_argument('fixture')

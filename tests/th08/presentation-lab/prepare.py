@@ -1,4 +1,5 @@
 """Extract only named, user-provided test assets; never scan a workspace/disk."""
+from lab_paths import PORT_ROOT
 from pathlib import Path
 import argparse
 import hashlib
@@ -6,7 +7,7 @@ import json
 import shutil
 import zipfile
 
-ROOT = Path(__file__).resolve().parents[2]
+ROOT = PORT_ROOT
 OUT = ROOT / 'artifacts/presentation-lab/input'
 EXPECTED_DATA = '9d7edf43b8ddd347cbb641836f6b5050745dd936f688daebbf9382ca557043bb'
 

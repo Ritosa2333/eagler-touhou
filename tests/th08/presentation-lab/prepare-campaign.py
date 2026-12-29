@@ -7,9 +7,10 @@ import hashlib
 import json
 import struct
 import urllib.request
+from lab_paths import PORT_ROOT
 from pathlib import Path
 
-ROOT = Path(__file__).resolve().parents[2]
+ROOT = PORT_ROOT
 OUT = ROOT / 'artifacts/presentation-lab/input/campaign'
 FIXTURES = [
     ('lunatic-border', 7955, 'LucasL', 'Reimu & Yukari', 3),

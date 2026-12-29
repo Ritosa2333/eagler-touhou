@@ -4,8 +4,9 @@ param(
     [ValidatePattern('^[a-z0-9-]{1,40}$')][string]$Snapshot
 )
 $ErrorActionPreference = 'Stop'
-$root = (Resolve-Path (Join-Path $PSScriptRoot '../..')).Path
-$workspace = (Resolve-Path (Join-Path $root '..')).Path
+$workspace = (Resolve-Path (Join-Path $PSScriptRoot '../../..')).Path
+$root = if ($env:TH08_LAB_PORT_ROOT) { (Resolve-Path $env:TH08_LAB_PORT_ROOT).Path } else { Join-Path $workspace 'ports/th08' }
+$env:TH08_LAB_PORT_ROOT = $root
 $node = (Get-Command node -ErrorAction Stop).Source
 $url = "http://127.0.0.1:$Port/"
 $output = Join-Path $root 'artifacts/presentation-lab'
@@ -15,7 +16,7 @@ Push-Location $root
 try {
     if ($Build) {
         if (!$env:EMSDK) { $env:EMSDK = Join-Path $workspace 'toolchains/emsdk' }
-        if (!$env:EAGLER_FONT_ROOT) { $env:EAGLER_FONT_ROOT = Join-Path $workspace 'th08-eagler/build-eagler/fonts' }
+        if (!$env:EAGLER_FONT_ROOT) { $env:EAGLER_FONT_ROOT = Join-Path $root 'build-eagler/fonts' }
         & $node portable/build.mjs --th08 --presentation-lab
         if ($LASTEXITCODE) { throw "Lab compilation failed: $LASTEXITCODE" }
         & $node portable/package-eagler.mjs --presentation-lab
