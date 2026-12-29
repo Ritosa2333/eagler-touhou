@@ -11,7 +11,6 @@ namespace th11 {
 // Retail46ef90 / audioCS4f57d8. Thirty-one admitted requests and a final
 // empty slot. Queue head.command alone is read by the loading worker.
 class Th14MusicQueue {
-    friend struct Th14MusicQueueProbe;
     struct Slot {
         std::atomic<u32> command{0};u32 argument=0,progress=0;
         std::array<char,256> file{};

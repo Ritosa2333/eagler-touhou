@@ -17,9 +17,6 @@ i32 g_emitter_command_singleton=0; // the original's (*[0x4b76b0]).+0x24
 i32 g_emitter_command_pair=0;       // the original's +0x4548
 i32 g_emitter_command_pair_aux=0;   // the original's +0x454c, written as zero
 }
-// The four mirrors are written by the row and read here, so a test can ask what the original's own
-// routine left behind without reaching into the file's namespace.
-void emitter_command_20c_probe(i32& a,i32& b,i32& c,i32& d)noexcept{a=g_emitter_command_value;b=g_emitter_command_singleton;c=g_emitter_command_pair;d=g_emitter_command_pair_aux;}
 #include "NoopOpcodes.hpp"
 bool enemy_emitter_command(EnemyState& e,EclContext& c,EnemyGlobals& g)noexcept{
     // TH12 routes this opcode to FUN_004154d0's epilogue at 0x41962b (`xor eax,eax` then the SEH
