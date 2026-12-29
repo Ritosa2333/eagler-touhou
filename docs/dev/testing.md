@@ -85,7 +85,7 @@ node tools/ports/required-tests.mjs tests/th01
 | 封魔录 | `TH02_TEST_BUILD` 指向含 `full.mjs` 的目录，`TH02_TEST_DATA` 指向自备的 `th02.data` | `node tools/ports/required-tests.mjs tests/th02/confirmed-browser.mjs` |
 | 梦时空 | `TH03_TEST_CLASSIC` 指向编译好的 `classic.js`，`TH03_TEST_DATA` 指向自备的 `th03.data` | `node tools/ports/required-tests.mjs tests/th03/native-controls.mjs` |
 
-梦时空的 4096 帧输入对照可在命令末尾加 `-t "production Wasm"` 单独运行，提供 `TH03_TEST_CLASSIC` 即可。
+梦时空的 4096 帧输入对照可在命令末尾加 `-t "production Wasm"` 单独运行，提供 `TH03_TEST_CLASSIC` 即可。[双席回滚对照](../games/pc98.md#网页与对照)使用同一构建的控制器与模拟核心，比较准时输入、迟到纠正、录像与旁观。
 
 ### 同步与来源
 

@@ -5,13 +5,15 @@ import {test} from 'node:test';
 import {readFile} from 'node:fs/promises';
 import {Pc98RollbackCore} from '../../common/families/pc98/rollback-client.mjs';
 
-// Set TH03_TEST_RUNTIME to repeat these cases against a built directory.
-// TH03_TEST_CORE links the real patched simulation instead of only tracking calls.
-const root = resolve(process.env.TH03_TEST_RUNTIME || resolve(import.meta.dirname, '../../ports/th03/web'));
+// The program check must use both artifacts. A missing build should fail the
+// check instead of quietly exercising the standalone controller.
+const programs = process.env.PC98_TEST_PROGRAMS;
+const runtime = process.env.TH03_TEST_RUNTIME || (programs && resolve(programs, 'th03/build-eagler'));
+const root = resolve(runtime || resolve(import.meta.dirname, '../../ports/th03/web'));
 const load = name => import(pathToFileURL(resolve(root, name + '.mjs')));
 const {packTouch} = await import(pathToFileURL(resolve(root, 'touch-input.js')));
 const {timelineOptions}=await load('native-rollback');
-const timeline=await WebAssembly.compile(await readFile(process.env.TH03_TEST_RUNTIME
+const timeline=await WebAssembly.compile(await readFile(runtime
   ? resolve(root,'rollback-core.wasm')
   : resolve(import.meta.dirname,'../../common/families/pc98/rollback-core.wasm')));
 const {createNativeMatch} = await load('native-match');
@@ -20,16 +22,28 @@ const {createMatchInput} = await load('native-match-input');
 const {createConfirmedDriver, createConfirmedReplica} = await load('native-confirmed-driver');
 const {createRoomRecorder} = await load('native-room-recorder');
 const {encodeReplay, decodeReplay} = await load('native-replay');
-const core = process.env.TH03_TEST_CORE;
+const core = process.env.TH03_TEST_CORE || (programs && resolve(programs, 'th03/native-core/match-core.mjs'));
 const createCore = core && (await import(pathToFileURL(resolve(core)))).default;
 
 async function instrument() {
   const game = createCore && await createCore();
-  if (game) assert.equal(game._boot(), 1);
+  if (game) {
+    assert.equal(game._boot(), 1);
+    assert.equal(typeof game._th03_classic_prepare_pair, 'function');
+  }
   const calls = [], slots = new Map(), touch = [];
   let focus;
   return {
     calls, HEAPU8: new Uint8Array([8, 1, 1, 0]),
+    get HEAP32() { return game?.HEAP32; },
+    _th03_classic_prepare_pair: game?._th03_classic_prepare_pair,
+    _th03_classic_menu: game?._th03_classic_menu,
+    _th03_classic_release_visual: game?._th03_classic_release_visual,
+    pauseSnapshot(pause) {
+      const state = pause.capture();
+      if (game) state.previous = [game._previous_buttons(0), game._previous_buttons(1)];
+      return state;
+    },
     _th03_classic_scene: () => 9,
     _th03_classic_surrender_allowed: () => 0,
     _th03_classic_paused: () => 0,
@@ -40,14 +54,17 @@ async function instrument() {
     _th03_classic_charge_enable() {},
     _th03_classic_speculative() {},
     _th03_classic_defer_audio() {},
-    _th03_classic_touch(seat, ...values) { touch[seat] = values; },
+    _th03_classic_touch(seat, ...values) {
+      touch[seat] = values;
+      game?._th03_classic_touch(seat, ...values);
+    },
     _th03_classic_assist_pair(...pair) {
       focus = pair;
       game?._th03_classic_assist_pair(...pair);
     },
     _th03_classic_step_pair(...native) {
       calls.push({native, focus, touch: touch.slice()});
-      return game ? game._th03_classic_step_pair(...native) : 0;
+      return game ? game._step_match(...native) : 0;
     },
     _th03_classic_capture(slot) {
       slots.set(slot, calls.length);
@@ -59,9 +76,8 @@ async function instrument() {
     },
     snapshot() {
       if (!game) return;
-      assert.equal(game._th03_classic_capture(16), 1);
       const start = game._saved_bytes(), length = game._saved_size();
-      assert(length > 0);
+      assert(start > 0 && length > 0);
       return game.HEAPU8.slice(start, start + length);
     },
   };
@@ -115,7 +131,7 @@ async function play(pairs, {seat = 0, lockstep = false, delay = 0} = {}) {
   recorder.save({...engine, _th03_classic_replay_size: () => 4, _th03_classic_replay_data: () => 0});
   assert.deepEqual(tape, pairs);
   recorder.stop();
-  const pause = match.pause.capture();
+  const pause = engine.pauseSnapshot(match.pause);
   match.stop();
   return {received, tape, audio, pause, calls: engine.calls, snapshot: engine.snapshot()};
 }
@@ -142,23 +158,40 @@ test('rollback restores the two independent selection timers, charge latches and
   let scene = 3;
   engine._th03_classic_scene = () => scene;
   const input = createMatchInput(engine, {});
+  function capture(slot) {
+    assert.equal(engine._th03_classic_capture(slot), 1);
+    const state = input.capture(), pause = engine.pauseSnapshot(input.pause);
+    assert.equal(state === null, !!core);
+    return () => {
+      assert.equal(engine._th03_classic_restore(slot), 1);
+      input.restore(state);
+      assert.deepEqual(input.capture(), state);
+      assert.deepEqual(engine.pauseSnapshot(input.pause), pause);
+    };
+  }
   input.prepare([512, 0], 0);
   input.prepare([512, 32], 1);
-  const save = input.capture();
-  assert.notDeepEqual(save.fire[0], save.fire[1]);
+  if (!core) {
+    const {fire} = input.capture();
+    assert.notDeepEqual(fire[0], fire[1]);
+  }
+  const restoreSelection = capture(0);
   const suffix = () => Array.from({length: 6}, (_, index) => input.prepare([0, 0], index + 2).native);
   const expected = suffix();
   assert(expected.some(([first, second]) => first !== second));
-  input.restore(save);
+  restoreSelection();
   assert.deepEqual(suffix(), expected);
   scene = 9;
   input.prepare([512, 32], 8);
-  const combat = input.capture();
-  assert.equal(combat.fire[0].charging, false);
-  assert.equal(combat.fire[1].charging, true);
+  if (!core) assert.deepEqual(input.capture().fire.map(item => item.charging), [false, true]);
+  const restoreCombat = capture(1);
   assert.equal(input.prepare([128, 0], 9).native, null);
-  input.restore(combat);
-  assert.deepEqual(input.capture(), combat);
+  const restorePause = capture(2);
+  assert.equal(input.prepare([0, 0], 10).native, null);
+  assert.equal(input.prepare([128, 0], 11).menu.resumed, true);
+  restorePause();
+  assert.equal(input.prepare([128, 0], 10).native, null, 'held pause must not resume');
+  restoreCombat();
   assert.equal(input.prepare([0, 512], 9).native[1], 0, 'charge release precedes rapid fire');
 });
 
@@ -181,7 +214,7 @@ for (const seat of [0, 1]) test('late seat ' + (2 - seat) + ' matches on-time pl
   const replica = createConfirmedReplica(spectator);
   for (const pair of replay.rows) driver.step(pair);
   for (const row of corrected.received) replica.step(row);
-  assert.deepEqual(driver.pause.capture(), corrected.pause);
+  assert.deepEqual(player.pauseSnapshot(driver.pause), corrected.pause);
   assert.deepEqual(replica.pause.capture(), corrected.pause);
   for (const engine of [player, spectator]) {
     assert.deepEqual(engine.calls, expected.calls);

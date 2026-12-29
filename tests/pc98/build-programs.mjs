@@ -29,6 +29,7 @@ for (const game of ['th01', 'th02', 'th03', 'th04']) {
     run(process.execPath, [entry, '--native-build=' + native, '--runtime-output=' + resolve(output, 'build-eagler')]);
   } else if (game === 'th03') {
     const native = buildClassicCore({root, output, sdk, jobs, run, visual: null});
+    run(process.execPath, ['tests/th03/build-match-core.mjs', native]);
     const data = resolve(output, 'retail'), ui = resolve(output, 'ui');
     mkdirSync(data);
     mkdirSync(ui);
