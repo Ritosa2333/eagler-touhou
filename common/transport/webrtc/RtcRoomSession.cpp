@@ -120,8 +120,10 @@ struct NativeRoomTransport::Impl::Rtc final : Impl
 #ifdef RTC_HAS_STUN_OBSERVATIONS
         config.enableStunObservations = observeStun && !preferTurn;
 #endif
-        transport = std::make_unique<NativePeerTransport>(tag, player, count, std::move(config));
-        if (count == 2) {
+        transport = std::make_unique<NativePeerTransport>(tag, player, count, std::move(config), singleOrderedChannel);
+        // The adaptive route's extra channels and latency probes are not part
+        // of a single ordered application stream.
+        if (count == 2 && !singleOrderedChannel) {
             // Each desktop grant permits one allocation. A seat without
             // public TURN credentials uses the other seat's relay.
             auto standby = iceConfiguration(fallbackIceServers.is_array() ? fallbackIceServers : iceServers, false);
