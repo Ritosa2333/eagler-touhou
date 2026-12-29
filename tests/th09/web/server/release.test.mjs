@@ -1,9 +1,8 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import {fileURLToPath} from 'node:url';
-import {releaseServer} from '../scripts/release-server.mjs';
+import {legacySite,releaseServer} from '../scripts/release-server.mjs';
 test('Public release serves only allowlisted files with ranges, hashes and private development paths excluded',async()=>{
- const run=await releaseServer({root:fileURLToPath(new URL('../../../../ports/th09/web/artifacts/sdl-release/site',import.meta.url)),port:0});
+ const run=await releaseServer({root:legacySite(),port:0});
  try{
   const get=path=>fetch(run.url+path);const root=await get('/');assert.equal(root.status,200);assert.match(await root.text(),/东方花映塚/);assert.match(root.headers.get('content-security-policy'),/wasm-unsafe-eval/);
   for(const path of ['/th09.exe','/score.dat','/save/score.dat','/package.json','/scripts/serve.mjs','/probe.mjs','/artifacts/cpp/analysis/jp/functions/00401000.c','/cloudflared-token.txt','/%2e%2e/%2e%2e/chatgpt2api/cloudflared-token.txt'])assert.equal((await get(path)).status,404,path);

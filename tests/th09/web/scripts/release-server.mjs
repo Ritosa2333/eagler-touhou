@@ -2,11 +2,24 @@
 // the development tree, original executable, local saves, logs or credentials.
 import http from 'node:http';
 import {createHash} from 'node:crypto';
-import {createReadStream,readFileSync,statSync} from 'node:fs';
+import {createReadStream,existsSync,readFileSync,statSync} from 'node:fs';
 import {resolve,sep} from 'node:path';
 import {fileURLToPath} from 'node:url';
 import {attachNetplay} from './netplay-relay.mjs';
 const mime={'.html':'text/html; charset=utf-8','.mjs':'text/javascript; charset=utf-8','.js':'text/javascript; charset=utf-8','.css':'text/css; charset=utf-8','.json':'application/json; charset=utf-8','.wasm':'application/wasm','.ogg':'audio/ogg','.png':'image/png','.jpg':'image/jpeg','.svg':'image/svg+xml','.woff2':'font/woff2','.webmanifest':'application/manifest+json'};
+export function legacySite() {
+  const root = resolve(process.env.TH09_LEGACY_SITE ||
+    fileURLToPath(new URL('../../../../ports/th09/web/artifacts/sdl-release/site',import.meta.url)));
+  const manifest = resolve(root, 'manifest.json');
+  if (!existsSync(manifest)) {
+    throw Error('TH09 standalone site required. Set TH09_LEGACY_SITE to the site directory. Missing ' + manifest);
+  }
+  if (!JSON.parse(readFileSync(manifest, 'utf8')).files) {
+    throw Error('TH09_LEGACY_SITE requires a standalone site manifest with a file list');
+  }
+  return root;
+}
+
 export async function releaseServer({root=resolve(fileURLToPath(new URL('../../../../ports/th09/web/site/',import.meta.url))),port=3007,host='127.0.0.1'}={}){
  const manifest=JSON.parse(readFileSync(resolve(root,'manifest.json'),'utf8')),files=new Map();
  for(const [url,entry] of Object.entries(manifest.files)){
