@@ -10,7 +10,7 @@ import {createHash} from 'node:crypto';
 const workspace=resolve(fileURLToPath(new URL('../',import.meta.url))),game='th20',root=resolve(workspace,'web'),presentationLab=process.argv.includes('--presentation-lab'),profile=presentationLab?'presentation-lab':'sdl3',out=resolve(root,process.env.TH20_OUTPUT??('artifacts/'+profile));if(!printingRuntimeInputs)mkdirSync(out,{recursive:true});
 const sdk=process.env.EMSDK??(existsSync(resolve(workspace,'tools/emsdk'))?resolve(workspace,'tools/emsdk'):resolve(workspace,'../toolchains/emsdk'));
 const emcc=[resolve(sdk,'install/emscripten/emcc.py'),resolve(sdk,'upstream/emscripten/emcc.py')].find(existsSync);
-if(!emcc&&!printingRuntimeInputs)throw Error('Set EMSDK to an installed Emscripten SDK; see docs/adaptation/build.md.');
+if(!emcc&&!printingRuntimeInputs)throw Error('Set EMSDK to an installed Emscripten SDK; see docs/design/delivery.md.');
 const env={...process.env,EM_CONFIG:process.env.EM_CONFIG??resolve(sdk,'.emscripten'),EMSDK:sdk,EMCC_CORES:process.env.EMCC_CORES??'4'};
 const python=process.env.TH_PYTHON??'python';
 const run=(args)=>new Promise((done,reject)=>{const p=spawn(python,[emcc,...compilerArguments(args,{compiler:emcc,output:out})],{cwd:root,env,windowsHide:true,stdio:['ignore','pipe','pipe']});let log='';p.stdout.on('data',x=>{log+=x;process.stdout.write(x);});p.stderr.on('data',x=>{log+=x;process.stderr.write(x);});p.on('error',reject);p.on('exit',code=>code?reject(Error('emcc failed '+code+'\n'+log)):done());});

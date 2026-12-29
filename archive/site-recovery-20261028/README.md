@@ -1,6 +1,6 @@
 # 网页入口回退发布
 
-公共加载层为全部作品提供香港 → 日本 → 国内的网页与 Runtime 文件回退。浏览器保留 `touhouonline.com` 的地址与本地存储，独立部署配置随完整 App Shell 缓存保存。当前协议见[网页入口回退](../../docs/architecture/site-recovery.md)。
+公共加载层为全部作品提供香港 → 日本 → 国内的网页与 Runtime 文件回退。浏览器保留 `touhouonline.com` 的地址与本地存储，独立部署配置随完整 App Shell 缓存保存。当前协议见[网页入口回退](https://github.com/Ritosa2333/eagler-touhou/blob/e7d6cccfecd37ae332c7a7571edce54feb0b2ba5/docs/architecture/site-recovery.md)。
 
 ## 发布身份
 

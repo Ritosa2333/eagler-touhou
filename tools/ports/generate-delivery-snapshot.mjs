@@ -50,7 +50,7 @@ const migration = json({
 const title = game.toUpperCase();
 const readme = `# ${title} 源码交付来源\n\n` +
   `\`FILE-SHA256.json\` 固定 ${date.slice(0, 4)}-${date.slice(4, 6)}-${date.slice(6)} 的本地源码身份。` +
-  `迁入映射见 \`../../docs/migration/${game}-eagler-${date}.json\`，当前开发入口为 \`../../ports/${game}/README.md\`。` +
+  `迁入映射见 \`../../docs/migration/${game}-eagler-${date}.json\`，[当前开发入口](../../docs/games.md#${game})。` +
   '本记录不包含原版 DATA、音乐、字体或预编译 Runtime。\n\n' +
   `重新生成或核对：\`node tools/ports/generate-delivery-snapshot.mjs --game=${game} --date=${date}\`（加 \`--check\` 只核对，不写文件）。\n`;
 const outputs = new Map([[manifestPath, manifest], [migrationPath, migration], [`${archive}/README.md`, readme]]);

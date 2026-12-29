@@ -1,6 +1,6 @@
 # 全作触点与音效核对 | 2026-10-30
 
-对应 [TOUCH-09](../../docs/adaptation/input.md#touch-09) 与 [AUDIO-07](../../docs/adaptation/presentation.md#audio-07)。源码快照 `8d1f2d4a64409c0ae34ed625687dcaa1e1c5844c`，逐构建证据见 [checks.json](checks.json)。
+对应 [TOUCH-09](https://github.com/Ritosa2333/eagler-touhou/blob/e7d6cccfecd37ae332c7a7571edce54feb0b2ba5/docs/adaptation/input.md#touch-09) 与 [AUDIO-07](https://github.com/Ritosa2333/eagler-touhou/blob/e7d6cccfecd37ae332c7a7571edce54feb0b2ba5/docs/adaptation/presentation.md#audio-07)。源码快照 `8d1f2d4a64409c0ae34ed625687dcaa1e1c5844c`，逐构建证据见 [checks.json](checks.json)。
 
 ## 修复
 
@@ -55,7 +55,7 @@ th06、th07 的回归执行生产增量消费函数，配合触点所有者与 P
 
 ## 同步范围
 
-th08、th10、th11、th12、th15 完成目录投影合并与写回，MP 内容树逐作核对为本轮审核快照，身份见 [sync.json](sync.json)。th075 的音效文件和构建入口登记在 audio-output 范围，当前历史投影工具支持的作品见[目录同步指南](../../docs/adaptation/port-sync.md)。
+th08、th10、th11、th12、th15 完成目录投影合并与写回，MP 内容树逐作核对为本轮审核快照，身份见 [sync.json](sync.json)。th075 的音效文件和构建入口登记在 audio-output 范围，当前历史投影工具支持的作品见[目录同步指南](https://github.com/Ritosa2333/eagler-touhou/blob/e7d6cccfecd37ae332c7a7571edce54feb0b2ba5/docs/adaptation/port-sync.md)。
 
 普通版此前新增的下列内容继续单独登记，监控基线保留在 [port-sync.json](../../docs/adaptation/port-sync.json)：
 

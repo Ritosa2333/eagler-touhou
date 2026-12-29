@@ -5,6 +5,7 @@ import { execFileSync } from "node:child_process";
 import { mkdir, mkdtemp, rm, writeFile } from "node:fs/promises";
 import { tmpdir } from "node:os";
 import { dirname, resolve } from "node:path";
+import { publisherInputs } from "../lib/help-sources.mjs";
 import { sourceIdentity } from "../lib/release-manifest.mjs";
 
 test("source identity", async () => {
@@ -64,4 +65,33 @@ try {
   await rm(root, { recursive: true, force: true });
 }
 console.log("Source identity: PASS (nested component, dirty inputs, sibling isolation, submodule dependency)");
+});
+
+test("publisher identity includes distributed documents and excludes unrelated notes", async () => {
+  onTestFinished(isolateGitFixture());
+  const repo = await mkdtemp(resolve(tmpdir(), "publisher-inputs-"));
+  const git = (...args) => execFileSync("git", ["-C", repo, ...args], {windowsHide:true});
+  try {
+    git("init", "--quiet");
+    const paths = ["launcher/app.ts", "docs/play/terms.ja.md", "docs/TOUHOU_PROGRESS.md", "docs/dev/self-host/SELF-HOSTING.md"];
+    for (const path of paths) {
+      await mkdir(dirname(resolve(repo, path)), {recursive: true});
+      await writeFile(resolve(repo, path), "published\n");
+    }
+    git("add", ".");
+    git("-c", "user.name=Fixture", "-c", "user.email=fixture@example.invalid", "commit", "-qm", "fixture");
+    const clean = await sourceIdentity(repo, publisherInputs);
+    assert.equal(clean.dirty, false);
+    await writeFile(resolve(repo, "docs/play/unpublished.md"), "internal notes\n");
+    assert.deepEqual(await sourceIdentity(repo, publisherInputs), clean);
+    for (const path of paths) {
+      await writeFile(resolve(repo, path), "modified\n");
+      assert.equal((await sourceIdentity(repo, publisherInputs)).dirty, true, path);
+      git("restore", "--", path);
+    }
+    await writeFile(resolve(repo, "docs/play/faq.md"), "new\n");
+    assert.deepEqual((await sourceIdentity(repo, publisherInputs)).untracked.map(item => item.path), ["docs/play/faq.md"]);
+  } finally {
+    await rm(repo, {recursive:true, force:true});
+  }
 });

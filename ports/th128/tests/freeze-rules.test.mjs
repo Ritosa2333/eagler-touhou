@@ -151,14 +151,6 @@ function scalarVectors(report) {
   return {vectors, selectedSources};
 }
 
-test('research commands preserve the actual original Unicode path', () => {
-  const expected = 'E:\\gee\\\u5996\u7cbe\u5927\u6218\u4e89\\th128.exe';
-  const document = fs.readFileSync(path.join(root, 'docs/research/freeze-rules.md'), 'utf8');
-  const commandLines = document.split(/\r?\n/).filter(line => line.includes('th128.exe'));
-  assert.equal(commandLines.length, 3);
-  for (const line of commandLines) assert.ok(line.includes(expected), 'copyable path: ' + line);
-});
-
 test('golden fixture provenance separates returned results from stopped prefixes',
   {skip: !fs.existsSync(reportPath)}, context => {
     const {vectors, selectedSources} = scalarVectors(readReport());

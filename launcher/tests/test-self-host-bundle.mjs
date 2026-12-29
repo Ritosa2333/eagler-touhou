@@ -60,6 +60,11 @@ const preparationSources=new Map(Object.values(PRODUCT_CONTENT).flatMap(content=
 preparationSources.set('../tools/ports/workspace.json', 'config/workspace.json');
 preparationSources.set('../common/fonts/msgothic.ttc', 'shared/msgothic.ttc');
 preparationSources.set('../common/fonts/Umefont.LICENSE.html', 'shared/Umefont.LICENSE.html');
+for (const file of ['SELF-HOSTING.md', 'SELF-HOSTING-REFERENCE.md', 'EXTERNAL_RESOURCE_MODE.md']) {
+  const source = '../docs/dev/self-host/' + file;
+  preparationSources.set(source, file);
+  assert.equal(targets.get(file), source);
+}
 for (const rule of SELF_HOST_BUNDLE_COPY_RULES) {
   if(preparationSources.has(rule.source))assert.equal(rule.target,preparationSources.get(rule.source),'workspace source must use its declared preparation target');
   else assertCanonicalRelativePath(rule.source, "unsafe self-host bundle source");

@@ -9,10 +9,8 @@ import {checkRuntimeSource, pc98Games, runtimeSources} from './runtime-contracts
 import {nodeChecks} from './required-tests.mjs';
 import {STATUS_SCHEMA, validateStatusReport} from './status.mjs';
 
-const spec = JSON.parse(readFileSync(resolve(root, 'docs/adaptation/checklist.json'), 'utf8'));
 const ownSources = ['tools/ports/check.mjs','tools/ports/inputs.mjs','tools/ports/runtime-sources.mjs','tools/ports/runtime-contracts.mjs',
   'launcher/scripts/test-selected.mjs','tools/ports/status.mjs','tools/ports/shared-checks.json','tools/build/runtime-inputs.mjs',
-  'docs/adaptation/checklist.json',
   'tools/ports/runtime-builds.json','tools/ports/workspace.json','launcher/src/contracts/runtime-protocol.mts',
   'common/contracts/product-catalog.mjs'].map(name => resolve(root, name));
 
@@ -156,7 +154,7 @@ async function main(args) {
       const files = [...input.inputFiles, ...runtime.files.map(name=>resolve(owner,name)),
         resolve(owner,target.recipe.kind === 'cmake' ? 'CMakeLists.txt' : target.recipe.build[0]), ...evidenceSources(target)];
       const gates = [{id:'source-inputs', status:issues.length ? 'failed':'passed', level:'source-inputs', complete:true,
-        checks:['BUILD-01'], files:[target.directory], ...(issues.length ? {error:issues.join('\n')}: {})},
+        files:[target.directory], ...(issues.length ? {error:issues.join('\n')}: {})},
         ...await checkRuntimeSource({...target, product:PRODUCT_GAMES[target.game], nativeFiles, root, runtime}),
         ...shared.get(target)];
       const identity = sourceIdentity(files,{game:target.game,variant:target.variant,
@@ -170,15 +168,15 @@ async function main(args) {
       for (const gate of failed) console.log(`  ${gate.id}: ${gate.error.split('\n')[0]}`);
     } catch (error) {
       records.push({game:target.game,variant:target.variant,directory:target.directory,sourceDigest:null,
-        gates:[{id:'source-inputs',status:'failed',level:'source-inputs',complete:true,checks:['BUILD-01'],error:error.message}]});
+        gates:[{id:'source-inputs',status:'failed',level:'source-inputs',complete:true,error:error.message},
+          ...shared.get(target)]});
       console.log(`${target.game}/${target.variant}: FAIL (${error.message.split('\n')[0]})`);
     }
   }
   const report = {schema:STATUS_SCHEMA, identityAlgorithm:'sha256/canonical-source-text', targets:records};
-  const validation = validateStatusReport(report,{expectedTargets:selected,
-    checkIds:new Set(spec.checks.map(check=>check.id))});
   writeFileSync(resolve(options.output,'report.json'),JSON.stringify(report,null,2)+'\n');
   if (launcherFailed) throw new Error('Launcher module build failed; see launcher-build.log');
+  const validation = validateStatusReport(report, {expectedTargets:selected});
   for (const issue of validation) console.error(issue);
   if (validation.length || records.some(record=>record.gates.some(gate=>gate.status==='failed'))) process.exitCode=1;
 }

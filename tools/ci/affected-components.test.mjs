@@ -49,8 +49,21 @@ test('shared common changes schedule every declared Runtime consumer', () => {
 test('standalone service changes schedule their own gate and Launcher integration', () => {
   for (const name of ['relay', 'turn', 'telemetry']) {
     const directory = workspace.repositories[name];
-    assert.deepEqual(affectedComponents([directory + '/README.md'], workspace, builds), ['launcher', directory].sort());
+    assert.deepEqual(affectedComponents([directory + '/package.json'], workspace, builds), ['launcher', directory].sort());
   }
+});
+
+test('only shipped guides select their consumers', () => {
+  const relayGuide = ['docs/dev/relay-deploy.md'];
+  assert.deepEqual(affectedComponents(relayGuide, workspace, builds), ['launcher', workspace.repositories.relay]);
+  assert.equal(frontendAffected(relayGuide), false);
+  for (const path of ['docs/play/about.html', 'docs/play/multiplayer.md', 'docs/dev/self-host/SELF-HOSTING.md']) {
+    assert.equal(frontendAffected([path]), true, path);
+    assert.deepEqual(affectedComponents([path], workspace, builds), ['launcher']);
+  }
+  const guides = ['docs/dev/services.md', 'docs/design/netplay.md'];
+  assert.deepEqual(affectedComponents(guides, workspace, builds), ['launcher']);
+  assert.equal(frontendAffected(guides), false);
 });
 
 test('frontend builds follow the assets and modules imported by the launcher', () => {

@@ -1,6 +1,6 @@
 # th16 天空璋移植开发环境
 # 多阶段与 ports/th13/container/Dockerfile 同构：base → node / jdk / ghidra / emsdk / wasi / pydeps → dev。
-# 工具链版本与 docs/DEVELOPMENT.md「工具链」一致；相同阶段的指令文本保持不变，层缓存可在两作镜像间复用。
+# 相同阶段保持指令一致，让两作的镜像复用同一层缓存。
 # 构建与运行统一走同目录 podman.sh（podman run --rm，本机不安装依赖）。
 ARG DEBIAN_TAG=bookworm-slim
 

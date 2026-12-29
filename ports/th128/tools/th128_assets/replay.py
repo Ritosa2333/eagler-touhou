@@ -1,4 +1,4 @@
-"""Bounded native TH128 replay codec; provenance: docs/research/replay.md."""
+"""Bounded native TH128 replay codec; provenance: archive/ports/th128/replay.md."""
 
 import operator
 import struct

@@ -154,7 +154,7 @@ export function LauncherMasthead(props: LauncherMastheadProps) {
   const statusLink: MastheadSiteLink = {href: withUiLanguage(props.assetUrl('uptime/'), locale), icon: <ActivityLogIcon aria-hidden="true"/>, label: t('nav.serviceStatus')};
   const aboutLinks: MastheadSiteLink[] = [
     {href: props.aboutHref, icon: <InfoCircledIcon/>, label: t('nav.siteInfo')},
-    {href: 'https://github.com/YomotsuHisami/eagler-touhou', icon: <GitHubLogoIcon/>, label: 'GitHub', external: true},
+    {href: 'https://github.com/Ritosa2333/eagler-touhou', icon: <GitHubLogoIcon/>, label: 'GitHub', external: true},
     {href: withUiLanguage(props.assetUrl('terms.html'), locale), icon: <FileText aria-hidden="true"/>, label: t('document.terms')},
     {href: withUiLanguage(props.assetUrl('privacy.html'), locale), icon: <ShieldCheck aria-hidden="true"/>, label: t('nav.privacyPolicy')},
   ];

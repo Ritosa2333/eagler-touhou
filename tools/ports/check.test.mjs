@@ -152,6 +152,7 @@ test('source identity normalizes line endings and preserves non-UTF-8 source byt
     assert.equal(dirname(directory),resolve(tmpdir()));rmSync(directory,{recursive:true,force:true});
   }
 });
+
 test('single-game inspection is explicit and ordinary tests retain full coverage',()=>{
   assert.deepEqual(selectedPortGames(['th06','th07'],{}),['th06','th07']);
   assert.deepEqual(selectedPortGames(['th06','th07'],{EAGLER_PORT_CHECK_GAMES:'["th07"]'}),['th07']);
@@ -159,20 +160,6 @@ test('single-game inspection is explicit and ordinary tests retain full coverage
     assert.throws(()=>selectedPortGames(['th06'],{EAGLER_PORT_CHECK_GAMES:value}));
   assert.throws(()=>targets({game:'th99'}));
   assert.throws(()=>targets({game:'th20',variant:'multiplayer'}));
-});
-
-test('reports require independently verifiable build results and reasons for failures',()=>{
-  const target={game:'th08',variant:'normal',sourceDigest:'a'.repeat(64)};
-  const gate={id:'compiled-runtime',checks:['BUILD-03'],level:'build',status:'passed',
-    evidence:{sha256:'b'.repeat(64)},environment:{compiler:'clang'},command:['build']};
-  const check=entry=>validateStatusReport({schema:STATUS_SCHEMA,targets:[{...target,gates:[entry]}]},
-    {expectedTargets:[target]});
-  assert.deepEqual(check(gate),[]);
-  for (const key of ['evidence','environment','command']) {
-    assert.ok(check({...gate,[key]:undefined}).some(issue=>issue.includes('产物身份')));
-  }
-  assert.ok(check({...gate,status:'failed'}).some(issue=>issue.includes('失败依据')));
-  assert.deepEqual(check({...gate,status:'failed',error:'compilation failed',evidence:undefined}),[]);
 });
 
 test('dependency pins and local edits invalidate evidence while clean checkout state stays portable',()=>{
@@ -185,18 +172,23 @@ test('dependency pins and local edits invalidate evidence while clean checkout s
   assert.throws(()=>dependencyRevision(path,pin,{revision:'b'.repeat(40)}),/differs/);
 });
 
-test('reports reject invented targets, duplicate gates and nonexistent acceptance items',()=>{
-  const target={game:'th08',variant:'normal',sourceDigest:'a'.repeat(64),gates:[
-    {id:'native',checks:['INPUT-04'],level:'source-contract',status:'passed'}]};
-  const check=targets=>validateStatusReport({schema:STATUS_SCHEMA,targets},{expectedTargets:[target],checkIds:new Set(['INPUT-04'])});
-  assert.deepEqual(check([target]),[]);
-  for (const checks of [[], undefined]) {
-    assert.ok(check([{...target,gates:[{...target.gates[0],checks}]}]).some(issue=>issue.includes('没有适配编号')));
-  }
-  assert.ok(check([{...target,game:'th99'}]).some(issue=>issue.includes('未登记')));
-  assert.ok(check([{...target,gates:[...target.gates,...target.gates]}]).some(issue=>issue.includes('重复')));
-  assert.ok(check([{...target,gates:[{...target.gates[0],checks:['INPUT-99']}]}]).some(issue=>issue.includes('未登记适配')));
-  assert.ok(check([{...target,sourceDigest:null}]).some(issue=>issue.includes('源码身份')));
+test('a report contains only the game and mode actually selected for this run', () => {
+  const [normal, multiplayer] = targets({game:'th08'});
+  const inputs = {id:'source-inputs', level:'source-inputs', status:'passed'};
+  const record = {...normal, sourceDigest:'a'.repeat(64), gates:[inputs]};
+  const check = records => validateStatusReport({schema:STATUS_SCHEMA, targets:records}, {expectedTargets:[normal]});
+  assert.deepEqual(check([record]), []);
+  assert.match(check([]).join(), /th08\/normal/);
+  assert.match(check([record, {...record, variant:multiplayer.variant}]).join(), /th08\/multiplayer/);
+  assert.match(check([record, record]).join(), /重复/);
+  assert.match(check([{...record, gates:[inputs, inputs]}]).join(), /重复/);
+  assert.match(check([{...record, sourceDigest:null}]).join(), /源码身份/);
+  assert.match(check([{...record, gates:[{...inputs, status:'failed'}]}]).join(), /失败依据/);
+  const missing = {...inputs, status:'failed', error:'missing input'};
+  assert.deepEqual(check([{...record, sourceDigest:null, gates:[missing]}]), []);
+  const built = {id:'production-build', level:'build', status:'passed', command:['build'], environment:'Windows'};
+  assert.match(check([{...record, gates:[inputs, built]}]).join(), /产物身份/);
+  assert.deepEqual(check([{...record, gates:[inputs, {...built, evidence:{sha256:'b'.repeat(64)}}]}]), []);
 });
 
 test('th12 source identity includes the shipped SDL browser boundary in both variants',()=>{

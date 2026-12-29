@@ -29,7 +29,7 @@ export function fileSetIdentity(files, identities) {
 
 // Revision names clean tracked input; binary diffs and every nonignored new
 // input identify the actual dirty tree. No patch contents leave the machine.
-export async function sourceIdentity(root) {
+export async function sourceIdentity(root, paths = ["."]) {
   const git = args => execFileSync("git", ["-C", root, ...args], {
     maxBuffer: 128 * 1024 * 1024,
     stdio: ["ignore", "pipe", "pipe"],
@@ -40,14 +40,14 @@ export async function sourceIdentity(root) {
     throw new Error(`source directory is outside its repository: ${root}`);
   }
   const revision = git(["rev-parse", "HEAD"]).toString().trim();
-  const staged = git(["diff", "--cached", "--binary", "--relative", "HEAD", "--", "."]);
-  const unstaged = git(["diff", "--binary", "--relative", "--", "."]);
+  const staged = git(["diff", "--cached", "--binary", "--relative", "HEAD", "--", ...paths]);
+  const unstaged = git(["diff", "--binary", "--relative", "--", ...paths]);
   const untracked = [];
-  for (const name of git(["ls-files", "--others", "--exclude-standard", "-z", "--", "."]).toString("utf8").split("\0").filter(Boolean).sort()) {
+  for (const name of git(["ls-files", "--others", "--exclude-standard", "-z", "--", ...paths]).toString("utf8").split("\0").filter(Boolean).sort()) {
     untracked.push({ path: name, sha256: hash(await readFile(resolve(root, name))) });
   }
   const submodules = [];
-  for (const line of git(["ls-files", "--stage", "-z", "--", "."]).toString("utf8").split("\0")) {
+  for (const line of git(["ls-files", "--stage", "-z", "--", ...paths]).toString("utf8").split("\0")) {
     if (!line.startsWith("160000 ")) continue;
     const name = line.slice(line.indexOf("\t") + 1);
     const directory = resolve(root, name);
@@ -58,6 +58,7 @@ export async function sourceIdentity(root) {
   const state = {
     revision,
     ...(sourcePath === "." ? {} : { sourcePath }),
+    ...(paths.length === 1 && paths[0] === "." ? {} : { sourcePaths: paths }),
     stagedSha256: hash(staged),
     unstagedSha256: hash(unstaged),
     untracked,

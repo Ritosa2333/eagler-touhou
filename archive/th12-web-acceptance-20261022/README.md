@@ -1,10 +1,10 @@
 # 星莲船原 Web 前端验收记录
 
-这些记录对应迁移前的 JavaScript 前端与当时的 C++ 核心，用于保留行为和界面核对的来源。当前 SDL3 入口的实现与验收见 [适配表](https://github.com/Ritosa2333/eagler-touhou/blob/25341aa6d8862736b70a4a50e9b06ea09e33b597/ports/th12/ADAPTATION.md)。
+这些记录对应迁移前的 JavaScript 前端与当时的 C++ 核心，用于保留行为和界面核对的来源。当前 SDL3 入口的实现与验收见 [适配表](https://github.com/Ritosa2333/eagler-touhou/blob/e7d6cccfecd37ae332c7a7571edce54feb0b2ba5/ports/th12/ADAPTATION.md)。
 
 ## 运行验收记录
 
-按检查编号附[验证记录](../../docs/adaptation/record-template.md)，写明源码身份、模式、环境、操作与结果。自动更新保留本节内容。
+按检查编号附[验证记录](https://github.com/Ritosa2333/eagler-touhou/blob/e7d6cccfecd37ae332c7a7571edce54feb0b2ba5/docs/adaptation/record-template.md)，写明源码身份、模式、环境、操作与结果。自动更新保留本节内容。
 
 ### 2026-10-20：normal / Chromium / 日文 1.00b
 
@@ -32,7 +32,7 @@
 
 ### 2026-10-20：thcrap 简体中文与英文本地化
 
-- LANGUAGE：与 TH10、TH11 共用 thpatch 依赖解析、CRC 校验、静态包和 Host 安装流程；输入为日文 1.00b DAT。准备命令见 [本地化](../../ports/th12/docs/LOCALIZATION.md)。
+- LANGUAGE：与 TH10、TH11 共用 thpatch 依赖解析、CRC 校验、静态包和 Host 安装流程；输入为日文 1.00b DAT。准备命令见 [本地化](https://github.com/Ritosa2333/eagler-touhou/blob/e7d6cccfecd37ae332c7a7571edce54feb0b2ba5/ports/th12/docs/LOCALIZATION.md)。
 - MESSAGE：实际 MSG Wasm 对两种语言逐条检查42个文件、108个入口，正常确认与 Ctrl 跳过均与日文控制指令及完成帧数一致；简体2272行、英文2341行，覆盖6组自动剧情。翻译中同一时间点普通文字最多两行，注音使用独立槽位。
 - PRESENTATION：Chromium 使用生产 WebGL renderer、零售 atlas 与安装的 Unifont 验证音乐室、居中提醒、双行剧情、长符卡和日文回退；113个符卡、17首音乐评论及12个结局数据通过检查。
 - SCOPE：本记录覆盖本地化编译、MSG 行为和上述渲染场景，整局通关及实际设备输入另按对应项目验收。

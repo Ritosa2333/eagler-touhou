@@ -6,7 +6,7 @@ type Detail = {summary: UiMessageKey; label: UiMessageKey};
 type Note = {summary: UiMessageKey; label?: UiMessageKey; coop?: UiMessageKey; spirit?: Detail};
 type Shots = Partial<Record<`${number}:${number}`, Note>>;
 
-// Wiki references describe the original games. Co-op notes follow content/MULTIPLAYER.md.
+// Wiki references describe the original games. Co-op notes follow docs/play/multiplayer.md.
 const guides: Partial<Record<GameId, Shots>> = {
   // https://thbwiki.cc/东方灵异传
   th01: {

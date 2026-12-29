@@ -15,7 +15,6 @@ const keys = group => group.map(({game, variant}) => game + '/' + variant).sort(
 const workspace = workspaceRuns();
 
 test('protocol checks visit distinct owners and both PC-98 launch modes', () => {
-  assert.deepEqual(keys(protocolOwners({}).flat()), keys(targets()));
   const groups = (games, variant) => protocolOwners({
     EAGLER_PORT_CHECK_GAMES: JSON.stringify(games), EAGLER_PORT_CHECK_VARIANT: variant,
   }).map(keys).sort();
@@ -144,9 +143,8 @@ test('a broken SDL channel fails the module without changing the immediate sound
   const routing = select('immediate-sfx-routing').find(item => item.targets.includes(target));
   const passed = {...routing.gate, status: 'passed'};
   const failed = {...run.gate, status: 'failed', error: 'left and right swapped'};
-  assert.ok(passed.checks.includes('AUDIO-07'));
-  assert.equal(failed.level, 'module');
-  assert.ok(!failed.checks.includes('AUDIO-07'));
+  assert.equal(routing.gate.level, 'source-contract');
+  assert.equal(run.gate.level, 'module');
   const report = {schema: STATUS_SCHEMA, targets: [
     {...target, sourceDigest: 'a'.repeat(64), gates: [passed, failed]},
   ]};

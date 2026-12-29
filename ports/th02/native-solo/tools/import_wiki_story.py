@@ -17,7 +17,7 @@ from urllib.request import urlopen
 from stage_locale import CHINESE_STORY_COUNTS, CONTINUE_TOKEN, build_chinese_pack, need
 
 
-# THBWiki contributors, CC BY-NC-SA 3.0; see README for the exact source pages.
+# THBWiki contributors, CC BY-NC-SA 3.0; see ../LICENSES.md for the exact source pages.
 REVISIONS = (626666, 626673)
 PACK = "chinese-story-v1.pack"
 SPEAKERS = {"靈夢": "灵梦", "亀": "玄爷", "？？": "？？", "明羅": "明罗",

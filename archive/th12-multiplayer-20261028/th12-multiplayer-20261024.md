@@ -21,6 +21,6 @@
 
 多人源码直接继承普通版导出提交 `5e5081a1d2a434b2f8d785ebbd6b965f1058d828`。原仓库 `eagler` 提交 `c322e8ad7a3fa1276dd6dc377c0b5184d4f834bd` 保持祖先关系。[派生登记](../../docs/migration/th12mp-eagler-20261024.json)连接原仓库、普通版、多人源码和 monorepo；同步基线采用两目录相同的最初分支提交。
 
-源码历史测试通过 6 项投影用例和 10 项来源校验用例，其中新增的独立子树派生用例验证普通版祖先、目录复制、子树连接和合并写回。日常维护沿 [普通版与多人版同步](../../docs/adaptation/port-sync.md)执行。
+源码历史测试通过 6 项投影用例和 10 项来源校验用例，其中新增的独立子树派生用例验证普通版祖先、目录复制、子树连接和合并写回。日常维护沿 [普通版与多人版同步](https://github.com/Ritosa2333/eagler-touhou/blob/e7d6cccfecd37ae332c7a7571edce54feb0b2ba5/docs/adaptation/port-sync.md)执行。
 
 实际 monorepo 在临时克隆完成内容树核对、普通版祖先合并与写回往返，往返没有改变其他目录。验证后建立 `port-history/th12mp` 对 `port-history/th12` 的跟踪；普通版待接收提交数为 0。

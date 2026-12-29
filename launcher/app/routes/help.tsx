@@ -1,4 +1,4 @@
-import { useCallback, useMemo, useRef, type ComponentProps, type MouseEvent } from 'react';
+import { useCallback, useMemo, useRef, useSyncExternalStore, type ComponentProps, type MouseEvent } from 'react';
 import { useHref, useLocation, useNavigate, Link } from 'react-router';
 import { findNeighbour, type Root } from 'fumadocs-core/page-tree';
 import { RootProvider } from '@fumadocs/base-ui/provider/react-router';
@@ -17,6 +17,11 @@ import { prepareHelpDocument, prepareMultiplayerRules } from '../components/docu
 import { guideTitle, multiplayerGuideTree, MultiplayerExceptions, MultiplayerGuidePicker, MultiplayerOverviewTable, MultiplayerScope, MultiplayerStart, type GuideTopic } from '../components/documents/multiplayer';
 import '../components/documents/documents.css';
 
+const repository = 'https://github.com/Ritosa2333/eagler-touhou';
+const progressLinks = {
+  href: repository + '/blob/main/docs/',
+  src: 'https://raw.githubusercontent.com/Ritosa2333/eagler-touhou/main/docs/',
+};
 const progressAnchors = new Map<string, string>();
 let progressHeadingCount = 0;
 for (const token of marked.lexer(progressMarkdown)) {
@@ -25,22 +30,8 @@ for (const token of marked.lexer(progressMarkdown)) {
   const slug = token.text.toLowerCase().replace(/[^\p{L}\p{N}\s_-]/gu, '').replace(/\s/g, '-');
   if (!progressAnchors.has(slug)) progressAnchors.set(slug, `section-${progressHeadingCount}`);
 }
-const progressSource = 'https://github.com/Ritosa2333/eagler-touhou/blob/main/docs/';
-const progressAssets = 'https://raw.githubusercontent.com/Ritosa2333/eagler-touhou/main/docs/';
-const progressHtml = marked.parse(progressMarkdown.replace(/(<img\s[^>]*?\bsrc=")([^"]+)"/gi,
-  (_, prefix: string, source: string) => prefix + new URL(source, progressAssets).href + '"'), {
-  async: false,
-  walkTokens(token) {
-    if (token.type === 'image') token.href = new URL(token.href, progressAssets).href;
-    if (token.type !== 'link') return;
-    if (token.href.startsWith('#')) {
-      const section = progressAnchors.get(token.href.slice(1));
-      if (section) token.href = '#' + section;
-    } else {
-      token.href = new URL(token.href, progressSource).href;
-    }
-  },
-});
+const progressHtml = marked.parse(progressMarkdown
+  .replace(/\]\(#([^)]*)\)/g, (original, slug: string) => progressAnchors.has(slug) ? `](#${progressAnchors.get(slug)})` : original), {async: false});
 
 export const meta = ({ location }: { location: { pathname: string } }) => {
   const topic = multiplayerGuideTopic(location.pathname);
@@ -70,14 +61,21 @@ function DocumentLink({ href = '', prefetch, ...props }: ComponentProps<'a'> & {
     <a {...props} href={href.startsWith('/') ? withUiLanguage(href, locale) : href} />
   );
 }
+const noSubscription = () => () => {};
+
 function Documentation({ page, topic }: { page: HelpDocument; topic?: GuideTopic }) {
   const { pathname, search, hash, key } = useLocation(),
     navigate = useNavigate(),
     { locale, t } = useLocale(),
-    base = useHref('/'),
-    progress = page.id === 'faq' && new URLSearchParams(search).get('view') === 'progress';
+    base = useHref('/');
+  // Both views start from the same prerendered FAQ. The router owns query changes.
+  const progress = useSyncExternalStore(
+    noSubscription,
+    () => page.id === 'faq' && new URLSearchParams(search).get('view') === 'progress',
+    () => false,
+  );
   const { body, toc } = useMemo(() => {
-    if (progress) return prepareHelpDocument(progressHtml, base, 'zh-CN');
+    if (progress) return prepareHelpDocument(progressHtml, base, 'zh-CN', progressLinks);
     if (!topic) return prepareHelpDocument(t(page.content), base, locale);
     if (topic === 'start' || topic === 'th09' || topic === 'th19') return {body:null, toc:[]};
     return prepareMultiplayerRules(t('content.multiplayer'), base, locale, topic, t('guide.specific'));
@@ -199,7 +197,7 @@ function DocumentRevision({ page }: { page: HelpDocument }) {
     <p className="documentation-revision">
       {t('document.lastModified')}{' '}
       <a
-        href={`https://github.com/YomotsuHisami/eagler-touhou/commit/${revision.commit}`}
+        href={`${repository}/commit/${revision.commit}`}
         target="_blank"
         rel="noopener noreferrer"
       >

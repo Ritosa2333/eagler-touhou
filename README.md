@@ -7,7 +7,7 @@
 
 <div>
   <p>
-    <a href="launcher/README.md"><img src="https://img.shields.io/badge/%E5%9C%A8%E7%BA%BF%E6%B8%B8%E7%8E%A9-%E5%85%A5%E5%8F%A3-E5322D?style=flat-square" alt="在线游玩入口"></a>
+    <a href="https://touhouonline.com/"><img src="https://img.shields.io/badge/%E5%9C%A8%E7%BA%BF%E6%B8%B8%E7%8E%A9-%E5%85%A5%E5%8F%A3-E5322D?style=flat-square" alt="在线游玩入口"></a>
     <a href="https://discord.gg/HwVz9ZTSF"><img src="https://img.shields.io/badge/Discord-5865F2?style=flat-square&amp;logo=discord&amp;logoColor=white" alt="Discord"></a>
     <a href="https://qm.qq.com/q/eeUrxIltug?from=tim"><img src="launcher/docs/assets/qq-badge.svg" alt="QQ Group 1124121427"></a>
     <img src="https://img.shields.io/badge/Chromium-%E2%89%A5108-4285F4?style=flat-square&amp;logo=googlechrome&amp;logoColor=white" alt="Chromium >=108">
@@ -21,8 +21,9 @@ Eagler Touhou 是一个**重建**（主要是行为还原）、**移植**、**�
 
 本仓库是一个 monorepo，主要由[移植的游戏](ports/)和[启动器](launcher/)，以及一些联机服务和测试模块组成。
 
-> [!WARNING]
-> 暂时只有 Web 适配。会在不久的将来实现全平台原生适配，目标会是 Windows, Linux, MacOS, (Chromebook), Android, iOS, HarmonyOS.
+[在线游玩](https://touhouonline.com/) | [常见问题](docs/play/faq.md) | [联机玩法](docs/play/multiplayer.md)
+
+本分支正在把游戏迁到 Web、Windows 和 Android。原生端按作品和模式接入，见[运行条件](docs/dev/native.md)与[兼容性复验](docs/dev/native.md#兼容性复验)。
 
 ## 适配情况
 
@@ -46,7 +47,7 @@ Eagler Touhou 是一个**重建**（主要是行为还原）、**移植**、**�
 > 账号服务端及其 `/api/` 的实现是闭源的。\
 > 不过，即使关闭账号功能，您自行搭建的站点也完全可以支持多人游戏。
 
-[从源码组装自己的站点](launcher/docs/SELF_HOSTING.md) | [更新官方站点](launcher/docs/RELEASE.md)
+[从源码组装自己的站点](docs/dev/self-host/SELF-HOSTING.md) | [更新官方站点](docs/dev/web-release.md)
 
 ## 许可证
 

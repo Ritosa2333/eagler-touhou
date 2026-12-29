@@ -24,7 +24,7 @@
 
 抽屉按固定网页与 Pencil 恢复为最多 292 px，窄屏在右侧留出 32 px。外沿方正，内部分组使用 10 px 细边框，标题与菜单文字分别沿 16 px 和 64 px 左边线排列。共用账户组件沿用其 54 px 头像，原网页为 52 px。「关于」子页容纳站点信息、GitHub、条款、隐私与首次使用须知，系统返回先退出子页，再关闭抽屉。320 px 英文、390 px 日文与中文的亮暗、游客与成员、100% 与 200% 字体共 24 个场景验证滚动和返回。
 
-- 正式站的发布清单确认桌面和手机样本均来自固定基准。抽屉对照 Pencil。FAQ、关于、协作规则、状态及支持面板以网页实拍为参考。 [截图对照](../../../docs/comparison.md)
+- 正式站的发布清单确认桌面和手机样本均来自固定基准。抽屉对照 Pencil。FAQ、关于、协作规则、状态及支持面板以网页实拍为参考。 [截图对照](https://github.com/Ritosa2333/eagler-touhou/blob/e7d6cccfecd37ae332c7a7571edce54feb0b2ba5/native/docs/comparison.md)
 - Flutter 用原生抽屉和可返回的阅读页承载入口。桌面目录使用左栏和顶部目录按钮，手机使用顶部目录按钮。作品进度里的状态徽章使用原文状态文字，缩略图位置使用作品名称。
 - 公开站点清单未启用旧站迁移，因此基准实例没有入口可复测。旧站浏览器数据迁移待验证。站点页脚组件在基准源码存在，但已发布的主界面未挂载。
 - 验收读取正式站三组时段的真实响应。隔离场景覆盖快速切换、迟到响应、网络错误、重试和空列表。Flutter 的设备验证见验收总表。
@@ -101,4 +101,3 @@
 | th15 | [网页](../../../docs/evidence/web/desktop-site-th15-ja.png) / [Flutter](../../../docs/evidence/flutter/desktop-site-th15-ja.png) | [网页](../../../docs/evidence/web/mobile-site-th15-ja.png) / [Flutter](../../../docs/evidence/flutter/mobile-site-th15-ja.png) | [网页](../../../docs/evidence/web/mobile-narrow-site-th15-ja.png) / [Flutter](../../../docs/evidence/flutter/mobile-narrow-site-th15-ja.png) |
 | th09 | [网页](../../../docs/evidence/web/desktop-site-th09-ja.png) / [Flutter](../../../docs/evidence/flutter/desktop-site-th09-ja.png) | [网页](../../../docs/evidence/web/mobile-site-th09-ja.png) / [Flutter](../../../docs/evidence/flutter/mobile-site-th09-ja.png) | [网页](../../../docs/evidence/web/mobile-narrow-site-th09-ja.png) / [Flutter](../../../docs/evidence/flutter/mobile-narrow-site-th09-ja.png) |
 | th19 | [网页](../../../docs/evidence/web/desktop-site-th19-ja.png) / [Flutter](../../../docs/evidence/flutter/desktop-site-th19-ja.png) | [网页](../../../docs/evidence/web/mobile-site-th19-ja.png) / [Flutter](../../../docs/evidence/flutter/mobile-site-th19-ja.png) | [网页](../../../docs/evidence/web/mobile-narrow-site-th19-ja.png) / [Flutter](../../../docs/evidence/flutter/mobile-narrow-site-th19-ja.png) |
-

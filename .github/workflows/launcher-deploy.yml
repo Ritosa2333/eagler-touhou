@@ -135,6 +135,7 @@ jobs:
         id: plan
         if: steps.source.outputs.revision != '' && steps.current.outputs.unchanged != 'true'
         env:
+          PUBLISHED_DOCS: ${{ steps.frontend_paths.outputs.published_docs }}
           REVISION: ${{ steps.source.outputs.revision }}
           IMPORT_GAME: ${{ inputs.import_game }}
           HOSTED_GAME: ${{ inputs.hosted_game }}
@@ -186,8 +187,9 @@ jobs:
           writeFileSync(path, JSON.stringify(plan));
           JS
           fi
+          mapfile -t published_docs < <(printf '%s' "$PUBLISHED_DOCS")
           if [[ $(jq '.updates | length' "$RUNNER_TEMP/release-plan.json") == 0 ]] &&
-             git diff --quiet "$revision" "$REVISION" -- launcher .github/workflows/launcher-deploy.yml; then
+             git diff --quiet "$revision" "$REVISION" -- launcher .github/workflows/launcher-deploy.yml "${published_docs[@]}"; then
             echo 'No Launcher or game changes require publication.'
             exit 0
           fi
@@ -628,6 +630,6 @@ jobs:
             printf '| --- | --- | --- | --- | --- | --- |\n'
             printf '| %s | %s | %s | %s | %s | %s |\n\n' "$PLAN" "$FRONTEND" "$RUNTIME" "$CANDIDATE" "$TEST" "Manual only"
             if [[ -n $TEST_RELEASE ]]; then printf 'Verified test release `%s`.\n\nProduction requires **Publish Launcher production** in the private api repository with this release ID.\n\n' "$TEST_RELEASE"; fi
-            printf '[Release and recovery procedures](%s/%s/blob/main/launcher/docs/RELEASE.md#launcher-和-runtime-自动发布)\n' \
+            printf '[Release and recovery procedures](%s/%s/blob/main/docs/dev/web-release.md#launcher-和-runtime-自动发布)\n' \
               "$GITHUB_SERVER_URL" "$GITHUB_REPOSITORY"
           } >> "$GITHUB_STEP_SUMMARY"

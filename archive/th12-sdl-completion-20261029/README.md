@@ -16,7 +16,7 @@ MP 正式 Web 构建继续使用既有房间、回滚和多人录像宿主；本
 
 ## 人工验收入口
 
-本次执行编译、打包和文件核对，未启动游戏、运行自动用例或进行游玩验收。代码包沿用 `sdl-manual-acceptance-pending`。当前适配状态由 [普通版适配表](https://github.com/Ritosa2333/eagler-touhou/blob/25341aa6d8862736b70a4a50e9b06ea09e33b597/ports/th12/ADAPTATION.md) 和 [MP 适配说明](https://github.com/Ritosa2333/eagler-touhou/blob/25341aa6d8862736b70a4a50e9b06ea09e33b597/ports/th12-mp/ADAPTATION.md) 维护。
+本次执行编译、打包和文件核对，未启动游戏、运行自动用例或进行游玩验收。代码包沿用 `sdl-manual-acceptance-pending`。当前适配状态由 [普通版适配表](https://github.com/Ritosa2333/eagler-touhou/blob/e7d6cccfecd37ae332c7a7571edce54feb0b2ba5/ports/th12/ADAPTATION.md) 和 [MP 适配说明](https://github.com/Ritosa2333/eagler-touhou/blob/e7d6cccfecd37ae332c7a7571edce54feb0b2ba5/ports/th12-mp/ADAPTATION.md) 维护。
 
 在主站选择星莲船后，人工检查以下路径：
 

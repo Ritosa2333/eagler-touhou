@@ -27,7 +27,7 @@ before(async () => {
   // Exercise the supported build from authored inputs, never a warm ignored
   // launcher cache. Keep dependency installation shared; copy no build output.
   for (const path of ['app', 'src', 'lib', 'messages', 'project.inlang/settings.json', 'compat', 'package', 'public', 'config', 'scripts', 'host', 'server', 'integrations',
-    'content', 'favicon.ico', 'docs/FAQ.md', 'docs/SELF_HOSTING.md', 'docs/SELF_HOSTING_REFERENCE.md', 'docs/EXTERNAL_RESOURCE_MODE.md',
+    'content', 'favicon.ico',
     'docs/assets/game-covers/thumbnails',
     'product-catalog.mjs','site-manifest.mjs','release-catalog.mjs','resource-mode.mjs','runtime-protocol.mjs','README.md', 'ASSETS.md', 'THIRD_PARTY.md', 'package.json', 'package-lock.json', 'bun.lock', '.bun-version', 'tsconfig.launcher.json', 'tsconfig.contracts.json',
     'tsconfig.ui-rewrite.json', 'tsconfig.ui-rewrite.tools.json', 'vite.config.ts', 'react-router.config.ts']) {
@@ -48,7 +48,7 @@ before(async () => {
   }
   // Change only authored Markdown. Pre-generated HTML deliberately remains
   // stale so the real build must use main's content compiler, not copy it.
-  for (const file of ['docs/FAQ.md', 'content/FIRST_USE_NOTICE.md', 'content/MULTIPLAYER.md']) {
+  for (const file of ['../docs/play/faq.md', '../docs/play/first-use.md', '../docs/play/multiplayer.md']) {
     const path = resolve(coldSource, file);
     await writeFile(path, await readFile(path, 'utf8') + '\n\nReact build authored-content freshness probe\n');
   }

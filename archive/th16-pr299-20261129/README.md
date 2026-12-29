@@ -10,7 +10,7 @@
 | VERIFY-03 | 登记原版 EXE、DAT、每份录像和采集用 harness 的 SHA-256，记录录像公开来源。 | [来源与哈希](replay-gate.json) |
 | VERIFY-08 | 核对通关标记、关次顺序、逐关及最终分数、录像中保存的累计 Miss。结果同时保留宿主推进次数、末关逻辑帧和退出原因。 | [状态及结束条件](replay-gate.json) |
 
-复核时从附件列出的来源取得各份录像并核对 SHA-256。按[开发说明](../../ports/th16/docs/DEVELOPMENT.md)构建 native harness，逐份执行 `harness replay-check th16.dat <Replay.rpy> fast`，将输出的 `stages`、`stage_results`、`score` 和 `cleared` 与附件对照。分数字段使用游戏内部单位，界面分数为该值的十倍。文 Extra 样本 `75968` 在原版播放也会失步，附件保留从原版观察到的分数和通关状态。
+复核时从附件列出的来源取得各份录像并核对 SHA-256。按[开发说明](https://github.com/Ritosa2333/eagler-touhou/blob/e7d6cccfecd37ae332c7a7571edce54feb0b2ba5/ports/th16/docs/DEVELOPMENT.md)构建 native harness，逐份执行 `harness replay-check th16.dat <Replay.rpy> fast`，将输出的 `stages`、`stage_results`、`score` 和 `cleared` 与附件对照。分数字段使用游戏内部单位，界面分数为该值的十倍。文 Extra 样本 `75968` 在原版播放也会失步，附件保留从原版观察到的分数和通关状态。
 
 ## WASI 3600 帧比较
 

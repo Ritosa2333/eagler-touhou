@@ -1,4 +1,5 @@
 import {useRef} from 'react';
+import {useHref} from 'react-router';
 import {useSurfaceLayerState} from '../../navigation/surface-layer';
 import {useLocale} from '../../i18n';
 import {Button} from '../../ui/button';
@@ -13,6 +14,7 @@ export function RegistrationTerms({accepted, disabled, onChange}: {
   onChange(accepted: boolean): void;
 }) {
   const {locale, t} = useLocale();
+  const termsHref = useHref('/terms.html');
   const checkbox = useRef<HTMLButtonElement>(null);
   const readingPane = useRef<HTMLElement>(null);
   const [open, setOpen] = useSurfaceLayerState<boolean>('registration-terms',false);
@@ -44,7 +46,7 @@ export function RegistrationTerms({accepted, disabled, onChange}: {
           aria-label={t('document.terms')} ref={readingPane}
           // biome-ignore lint/a11y/noNoninteractiveTabindex: The scroll pane must be reachable by keyboard to read the terms.
           tabIndex={0}>
-          {renderHelpContent(t('content.terms'), new URL('https://eagler.invalid/terms.html'), locale)}
+          {renderHelpContent(t('content.terms'), new URL(termsHref, 'https://eagler.invalid'), locale)}
           <div className="account-terms-actions">
             <DialogClose asChild><Button variant="outline">{t('action.cancel')}</Button></DialogClose>
             <Button onClick={() => {

@@ -23,27 +23,26 @@ beforeAll(async()=>{
 afterEach(async()=>{if(root)await React.act(async()=>root.unmount());root=null;env.document.body.replaceChildren();env.document.documentElement.removeAttribute('data-ui-locale');env.window.localStorage.clear();assert.deepEqual(env.errors.splice(0),[]);});
 afterAll(async()=>{globalThis.fetch=originalFetch;vi.unstubAllGlobals();env?.close();await rm(work,{recursive:true,force:true});});
 function application(path){const router=api.createMemoryRouter([{path:'*',element:React.createElement(api.HelpRoute)}],{initialEntries:[path]});return React.createElement(api.RouterProvider,{router});}
-test('progress links open repository files while the table of contents stays on the current page',async()=>{
-  const path='/faq.html?view=progress';
+test('the shared FAQ entry hydrates the progress query with local anchors and repository links',async()=>{
   const container=env.document.createElement('div');env.document.body.append(container);
-  container.innerHTML=renderToString(application(path));
+  container.innerHTML=renderToString(application('/faq.html'));
   const recovered=[];
-  await React.act(async()=>{root=hydrateRoot(container,application(path),{onRecoverableError:error=>recovered.push(error.message)});});
-  const article=container.querySelector('[data-help-page="faq"]');
-  const files=[...article.querySelectorAll('a[href]')].map(link=>link.getAttribute('href'));
-  const repo='https://github.com/Ritosa2333/eagler-touhou/blob/main/';
-  assert.ok(files.includes(repo+'ports/th06/README.md'));
-  assert.ok(files.includes(repo+'docs/migration/th143-eagler-20261206.json'));
-  assert.ok(files.some(link=>link.startsWith(repo+'archive/')));
-  assert.deepEqual(files.filter(link=>link.startsWith('/')),[]);
-  const sections=files.filter(link=>link.startsWith('#'));
-  assert.ok(sections.length);
-  for (const section of sections) assert.ok(article.querySelector(section),section);
-  const images=[...article.querySelectorAll('img')].map(image=>image.getAttribute('src'));
-  assert.ok(images.some(src=>src.endsWith('/docs/touhou-progress.svg')));
-  assert.ok(images.every(src=>src.startsWith('https://')));
+  await React.act(async()=>{
+    root=hydrateRoot(container,application('/faq.html?view=progress&lang=zh-CN'),{onRecoverableError:error=>recovered.push(error.message)});
+  });
   assert.deepEqual(recovered,[]);
+  const article=container.querySelector('[data-help-page="faq"]');
+  assert.ok(article.querySelector('img[src="https://raw.githubusercontent.com/Ritosa2333/eagler-touhou/main/docs/touhou-progress.svg"]'));
+  assert.ok(article.querySelector('img[src^="https://raw.githubusercontent.com/Ritosa2333/eagler-touhou/main/launcher/docs/assets/"]'));
+  assert.ok(article.querySelector('a[href^="https://github.com/Ritosa2333/eagler-touhou/blob/main/docs/migration/"]'));
+  assert.ok(article.querySelector('a[href="https://github.com/Ritosa2333/eagler-touhou/blob/main/docs/games.md#th06"]'));
+  assert.ok(article.querySelector('a[href^="https://github.com/Ritosa2333/eagler-touhou/blob/main/archive/"]'));
+  assert.ok(article.querySelector('a[href^="#section-"]'));
+  for(const link of article.querySelectorAll('a[href^="#"]')) assert.ok(article.querySelector(link.hash));
+  for(const image of article.querySelectorAll('img')) assert.match(image.getAttribute('src'),/^https:\/\//);
+  for(const link of article.querySelectorAll('a:not([href^="#"])')) assert.match(link.getAttribute('href'),/^https?:\/\//);
 });
+
 for(const path of ['/about.html','/faq.html','/guide.html','/multiplayer.html','/docs/multiplayer','/docs/multiplayer/coop','/docs/multiplayer/th06','/docs/multiplayer/th07','/docs/multiplayer/th19'])for(const locale of ['en','ja'])test(`${path} query ${locale} hydrates localized document navigation and pagination`,async()=>{
   const container=env.document.createElement('div');env.document.body.append(container);
   container.innerHTML=renderToString(application(path));

@@ -1,6 +1,6 @@
 # TURN 选择同步
 
-质量与容量选择器的结果独立发布到新站，UDP、TCP 与 TLS 入口使用同一节点。房间服务读取动态配置，为新连接签发匹配该节点的短期凭据。公共协议见[联机架构](../../docs/architecture/netplay.md)。
+质量与容量选择器的结果独立发布到新站，UDP、TCP 与 TLS 入口使用同一节点。房间服务读取动态配置，为新连接签发匹配该节点的短期凭据。公共协议见[联机架构](https://github.com/Ritosa2333/eagler-touhou/blob/e7d6cccfecd37ae332c7a7571edce54feb0b2ba5/docs/architecture/netplay.md)。
 
 ## 发布路径
 

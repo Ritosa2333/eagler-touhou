@@ -1,5 +1,5 @@
 // English Touhou Wiki, Bad Ending (191636) and Good Ending (202499).
-// CC BY-SA; attribution and revision links in README.md.
+// CC BY-SA; attribution and revision links in ../LICENSES.md.
 inline constexpr auto bad = std::to_array<std::string_view>({
     "After that...",
     "Hm, ever since Mima and the others ran away,",

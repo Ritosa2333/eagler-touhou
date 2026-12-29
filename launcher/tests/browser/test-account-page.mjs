@@ -421,6 +421,7 @@ try {
     return !button.disabled && pane && button.getBoundingClientRect().top >= pane.getBoundingClientRect().bottom;
   }), true, 'the enabled button is below the visible terms');
   assert.equal(await page.$eval('.account-terms-reading a', link => getComputedStyle(link).textDecorationLine), 'none');
+  assert.equal(await page.$eval('.account-terms-reading a', link => link.href), new URL('assets/donation.webp', page.url()).href);
   await page.click(closeButton);
   await page.waitForSelector(termsDialog, {hidden:true});
   assert.equal(await page.$eval(termsToggle, button => button.getAttribute('aria-checked')), 'false');

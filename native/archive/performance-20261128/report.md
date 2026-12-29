@@ -75,7 +75,7 @@ Skia Profile 使用完整轨迹归因，Release 独立运行并比较耗时。�
 
 Windows 实窗集成通过生产入口检查标题栏、1280 / 390 / 320 窗口的详情与设置返回，以及正式站应用内游客登录、注册、隐私链接、History 和字体。六份真实网页文档均完成检查。测试未填写凭据。
 
-[详情进出逐帧](detail-filmstrip.png) | [展开与反向逐帧](fold-filmstrip.png) | [当前静态截图](../../docs/evidence/current/README.md) | [截图比较](capture-comparison.json)
+[详情进出逐帧](detail-filmstrip.png) | [展开与反向逐帧](fold-filmstrip.png) | [当前静态截图](https://github.com/Ritosa2333/eagler-touhou/blob/e7d6cccfecd37ae332c7a7571edce54feb0b2ba5/native/docs/evidence/current/README.md) | [截图比较](capture-comparison.json)
 
 ## 范围与后续验收
 

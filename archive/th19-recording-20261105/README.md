@@ -1,6 +1,6 @@
 # TH19 旁观、录像与容量验证
 
-本次验证覆盖兽王园共享 C++ 源码及 normal / multiplayer Runtime，使用 Windows Edge 与软件 WebGL2、本地 Relay。对应实现见[旁观与扩展录像](../../ports/th19/docs/REPLAY.md)。
+本次验证覆盖兽王园共享 C++ 源码及 normal / multiplayer Runtime，使用 Windows Edge 与软件 WebGL2、本地 Relay。对应实现见[旁观与扩展录像](https://github.com/Ritosa2333/eagler-touhou/blob/e7d6cccfecd37ae332c7a7571edce54feb0b2ba5/ports/th19/docs/REPLAY.md)。
 
 | 验证 | 结果 |
 | --- | --- |

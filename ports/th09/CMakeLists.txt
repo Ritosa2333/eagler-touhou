@@ -104,7 +104,7 @@ if(EAGLER_BUILD_SDL_HOST)
             file(STRINGS "${TH09_LIBDATACHANNEL_SOURCE}/include/rtc/configuration.hpp"
                 TH09_STUN_OBSERVATIONS REGEX "^#define RTC_HAS_STUN_OBSERVATIONS 1$")
             if(NOT TH09_STUN_OBSERVATIONS)
-                message(WARNING "Native th09 will build without NAT4 observations. See common/third_party/libdatachannel/README.md for the pinned patches.")
+                message(WARNING "Native th09 will build without NAT4 observations. See docs/dev/common.md#原生网络依赖 for the pinned patches.")
             endif()
         endif()
         if(NOT ANDROID)

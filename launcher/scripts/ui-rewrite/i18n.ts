@@ -2,12 +2,13 @@ import {relative, resolve} from 'node:path';
 import type {Plugin} from 'vite';
 import {ensureI18nBuild, i18nBuildInputs} from '../../lib/i18n-build.mjs';
 import {buildAuthoredContent} from '../../lib/content-build.mjs';
-import {helpDocuments} from '../../app/components/documents/catalog.ts';
+import {helpSources} from '../../lib/help-sources.mjs';
 
 /** Use the same compiler owner as CLI checks and service publication. */
 export function uiTranslations(project: string): Plugin {
   let inputs = new Set<string>();
-  const documents=new Set(helpDocuments.map(document=>resolve(project,document.source)));
+  const documents = new Set(Object.values(helpSources).flatMap(sources =>
+    Object.values(sources).map(source => resolve(project, source))));
   documents.add(resolve(project,'scripts/build-content-pages.mjs'));
   return {
     name: 'launcher-translations', enforce: 'pre',

@@ -1,6 +1,6 @@
 # th08 Windows x64 | 回放与联机
 
-原版数据哈希和 Royalflare 录像哈希见 [Extra 结果](extra.json)。Windows 候选使用 MinGW-w64 UCRT64、SDL 3.4.12、SDL_ttf 和 Mesa EGL/GLES，从含中文和空格的目录读取数据、OGG 与存档。运行入口为[原生构建指南](../../ports/th08/docs/DEVELOPMENT.md)中的全速回放命令。此轮关闭垂直同步。
+原版数据哈希和 Royalflare 录像哈希见 [Extra 结果](extra.json)。Windows 候选使用 MinGW-w64 UCRT64、SDL 3.4.12、SDL_ttf 和 Mesa EGL/GLES，从含中文和空格的目录读取数据、OGG 与存档。运行入口为[原生构建指南](https://github.com/Ritosa2333/eagler-touhou/blob/e7d6cccfecd37ae332c7a7571edce54feb0b2ba5/ports/th08/docs/DEVELOPMENT.md)中的全速回放命令。此轮关闭垂直同步。
 
 | 检查 | 结果 |
 | --- | --- |

@@ -19,7 +19,7 @@ const colorEnabled = args.json !== "1" && args.json !== "true" &&
   (process.stdout.isTTY || (process.env.FORCE_COLOR != null && process.env.FORCE_COLOR !== "0"));
 const deploymentDoc = existsSync(join(root, "SELF-HOSTING-REFERENCE.md"))
   ? "SELF-HOSTING-REFERENCE.md"
-  : "docs/SELF_HOSTING_REFERENCE.md";
+  : "../docs/dev/self-host/SELF-HOSTING-REFERENCE.md";
 
 const ansi = Object.freeze({ green: "\x1b[32m", yellow: "\x1b[33m", red: "\x1b[31m", reset: "\x1b[0m" });
 function color(text, name) {
@@ -40,11 +40,12 @@ function printWarning(message) {
   console.log(warn(`WARNING: ${message}`));
   if (message.startsWith("WebSocket relay is not configured")) {
     console.log("  Action: Set netplay.relay in eagler-touhou.config.json to your wss:// relay URL, then rebuild.");
-    console.log(`  Docs:   ${deploymentDoc} - "WebSocket relay"`);
   } else if (message.startsWith("External import source is not configured")) {
     console.log("  Action: Set externalImportSource.url in eagler-touhou.config.json if you want the Launcher to offer an administrator-provided package download link.");
-    console.log(`  Docs:   ${deploymentDoc} - "Host configuration"`);
+  } else {
+    return;
   }
+  console.log(`  Docs:   ${deploymentDoc}#输入与配置`);
 }
 
 function run(command, argv) {

@@ -1,0 +1,137 @@
+# Web 启动器开发
+
+启动器让玩家选作品、装资源、进入游戏、回到书库或房间。一次启动总要回答三个问题。运行哪个程序？它能读哪些资源和用户文件？这次是谁在操作？以联机录像为例，运行的是多人程序，操作者却是观看录像的人。把程序身份当成玩家身份，就会给观看者发游戏按键。
+
+## 启动器的职责
+
+| 问题 | 从这里找 |
+| --- | --- |
+| 站点提供哪些作品和模式 | [产品声明](../../common/contracts/product-catalog.mjs)定义可选能力。[内容配方](../../launcher/lib/content-definition.mjs)决定如何制备资源。站点实际发布范围以交付清单为准 |
+| 程序由谁构建 | [构建配方](../../tools/ports/runtime-builds.json)选择源码和目标。[Host](../../launcher/host/build.mjs)把前端、运行程序和资源装成站点 |
+| 谁管理持久数据 | [Package Store](../../launcher/package/package-store.mjs)保存安装对象和版本。用户文件经存档接口访问，安装、升级和卸载不应删除存档或录像 |
+| 谁控制画面与输入 | [浏览器会话](../../launcher/app/session/browser-session.ts)连接页面与程序。[播放器用途](../../launcher/app/models/player-mode.ts)区分单人、联机玩家、旁观、录像。只有前两种接收游戏输入 |
+| 功能应放在哪一层 | [运行边界](../design/runtime.md)和[联机流程](../design/netplay.md)说明跨端职责。下文描述 Web 的实际接线。公共玩法由游戏端决定 |
+
+[页面和组件](../../launcher/app/)负责展示、路由和交互。[浏览器逻辑](../../launcher/src/)与[构建工具](../../launcher/lib/)通过共用契约交换数据。[命令行入口](../../launcher/scripts/)解析参数、调用已有工具并输出结果。页面不应再存一份安装状态或另判开局条件。
+
+## 本地联调
+
+先准备 Node.js 24 和 Bun 1.4.4。在仓库根目录选工作区并安装依赖。只改界面时把第一行的 `th10` 换成 `frontend`。
+
+```sh
+node tools/workspace.mjs select th10
+bun install --cwd launcher --frozen-lockfile --ignore-scripts
+bun run dev
+```
+
+打开终端显示的地址，确认书库可用。界面修改先查[控件和语言手册](web-ui.md)。使用下文的集成服务器时，可以通过 `EAGLER_DEVELOPMENT_SITE_MANIFEST` 指定本地预览输入，联机地址用 `EAGLER_TOUHOU_NETPLAY_RELAY` 覆盖。它们只影响开发服务器。
+
+### 进入真实游戏
+
+以 th10 普通版为例。按[构建与交付](../design/delivery.md)准备 Emscripten 和字体目录，后者需包含 `blend.bin`、`codepages.bin`。停止页面预览，仍在仓库根目录运行以下命令。示例采用 POSIX 环境变量写法。
+
+```sh
+bun run build:runtime -- --game=th10 --variant=normal --emsdk=/absolute/path/to/emsdk
+EAGLER_FONT_ROOT=/absolute/path/to/th10-fonts node ports/th10/portable/package-eagler.mjs
+bun run build
+EAGLER_DEVELOPMENT_GAMES=th10 npm start
+```
+
+在 <http://127.0.0.1:8130/> 导入本地游戏资源并启动。检查加载的是刚打包到 `ports/th10/build-eagler/` 的文件，看到游戏首帧才算启动。只改前端时重建前端，游戏变化时重编并重新打包。联调多人版时将工作区选择改为 `select th10 --variant=both`，按对应配方准备两个模式。
+
+## 核实游戏能力
+
+先读[能力定义](../../launcher/src/contracts/adapter-capabilities.mts)，再在 `launcher/` 内运行以下命令。下文未注明工作目录的命令都在这里执行。
+
+```sh
+npm run adapter:inspect -- --game=th13
+node scripts/verify-runtime-release.mjs /path/to/unpacked-runtime-release
+```
+
+检查 `obligations.required` 和 `optionalProfiles`。目录里 `active` 只代表声明。再查交付的文件、模式、开关与实际站点入口。最后用一项玩家操作验证，例如普通版能选到指定练习点，切到多人版后不会带入练习参数。
+
+### 会话交接
+
+[运行协议](../../launcher/src/contracts/runtime-protocol.mts)记录消息、字段、可用阶段与回执要求。页面和游戏用作品、`epoch` 及消息来源识别当前实例，请求和响应通过 `request` 对应。复用同一个 iframe 时还要区分本次开局。旧实例晚到的回执不能完成新请求。
+
+| 观察点 | 可以确认什么 |
+| --- | --- |
+| `ready` | 文件和配置通道可用。还不能判断已显示画面 |
+| `configure`、`resources` | 交接语言、音乐、资源和启动选项。游戏应读取已选内容 |
+| `prepare-room` 返回 `presented: true` | 支持房间预览的程序已呈现原生菜单 |
+| `launch` 后的 `first-frame` | 本次启动已呈现首帧。核对相应的 `launchSerial` |
+| `return-room` | 支持回房的程序结束本局，释放临时输入，确认菜单重新呈现 |
+
+退出全屏只改变布局，原游戏和播放位置继续保留。退出旁观、换席位和退出房间各自改变不同的状态。用[房间会话](../../launcher/app/session/room-session.ts)核对谁还持有连接、显示表面与输入。超时恢复读取 `RuntimeWaitTimeoutError.waitKind`，判断失败的是初始化还是首帧。翻译后的错误文本只用于显示。
+
+### 移动端功能键
+
+产品目录的 `touchFunction` 指定键值、标签、动作和触发方式。[功能键](../../launcher/src/launcher/touch-function-key.mts)记录占用它的指针，[触控服务](../../launcher/app/services/player-touch.ts)沿用宿主键盘通道。未声明和观看模式不显示该键。
+
+- `tap` 将连点分成独立的按下与释放，让游戏采样能分辨边沿。`hold` 持续到放手，短触仍须能被采样。
+- 只有占用按键的指针能正常释放它。失焦、取消或关闭时清空输入。分别用独立页面和启动器打开游戏验证。
+- 运行 `npm run test:touch` 后，在实际游戏中核对按键和录像。例如 th11 的 C 键要进入原有角色动作判断。换成不支持该动作的角色时不得额外触发技能。
+
+## 资源与安装
+
+站点清单说明能取得什么。资源描述符提供文件身份和程序兼容信息。[安装器](../../launcher/package/package-installer.mjs)把导入与下载放入同一存储，必需对象齐全后才切换当前版本。更新中断时，原有版本仍可用。回收时要保护正在运行、当前安装和待提交的引用。
+
+本地导入和服务器发布可以有不同的安装代次。判断玩法兼容性看内容身份。按需缓存缺少某个对象时，应按站点的[资源模式](self-host/SELF-HOSTING-REFERENCE.md#生成模式)补齐或提示导入。不要将音乐目录存在等同于所有曲目可离线播放。
+
+### 兼容入口
+
+[兼容读取器](../../launcher/compat/)负责旧安装 ZIP、缓存、短版本标识和已发布的路径。修改迁移时使用真实旧格式样本，检查中途退出后能否重试，重开后存档与录像字节是否一致。删除旧入口前确认最低升级版本、跳过中间版本的玩家如何导出恢复。当前实现不要另写一次旧格式转换。
+
+### 语言包和字体
+
+网页语言与游戏语言分别选择。Host 用[补丁编译器](../../launcher/server/thcrap-compiler.mjs)处理 thcrap 数据，再由[打包器](../../launcher/server/thcrap-static-pack.mjs)生成静态 ZIP 与所需字体。开发服务器的 `/api/thcrap/` 用于本地检查，正式游戏从挂载到 `/thcrap/<game>/` 的文件读取，缺项时回退原文。
+
+例如为 th11 准备中文，使用本地原始档案、THTK 和允许使用的字体。脚本名称沿用 th06，实际作品取自 `--game`。
+
+```sh
+node scripts/prepare-th06-language-pack.mjs \
+  --game th11 --language lang_zh-hans --archive /games/th11/th11.dat \
+  --thdat /tools/thtk/thdat --thmsg /tools/thtk/thmsg \
+  --font-file /fonts/unifont.otf --output /prepared/th11-language
+```
+
+检查 `catalog.json` 和 `language/lang_*.zip`。修改补丁后重新生成描述符及站点，检查实际发布的 `languageOptions`、安装结果、缺字与原文回退。离线导入另用以下命令核验。
+
+```sh
+node scripts/package-offline-game.mjs /assembled/site th11 /packages/th11.zip
+node scripts/verify-offline-game-package.mjs /packages/th11.zip th11
+npm run test:thcrap-static-pack
+```
+
+### 练习与录像
+
+启用练习前核对产品声明和程序包能力。`configure.options` 传递 `thpracEnabled` 与 `thpracLocale`，游戏持有练习点和帧状态。[参数转换器](../../launcher/integrations/thprac.mjs)只处理它认识的格式。原生练习菜单可能直接读取启动配置。
+
+触控字段 `thpracMobilePanelsEnabled` 与 `thpracMobilePanelsVisible` 只管入口与显示。检查收起后能重新操作游戏。保存支持练习参数的录像后，从录像自身的 `PRAC` 尾部恢复参数并复播。移动正在播放的文件时，先持久化并核对目标，再让播放器与游戏更新路径，最后删除源文件。
+
+## 按改动验证
+
+先查看[可用命令](../../launcher/package.json)及对应的真实输入。测试中使用隔离的浏览器配置，避免写入玩家资料。
+
+| 改动 | 适用检查 | 还需观察 |
+| --- | --- | --- |
+| 页面与交互 | `bun run lint`、`bun run typecheck`、`bun run test:unit` | 从真实页面检查焦点、返回和语言切换 |
+| 启动协议 | `npm run test:runtime-protocol`、`bun run test:workspace` | 选中的程序、首次进入、退回、再开与旧事件 |
+| 资源安装 | `bun run test:build`、`bun run test:host-node` | [导入与首帧](#资源导入与启动验收)、[离线更新](web-release.md#离线更新) |
+| 控件与播放器 | `npm run test:workspace-viewport:browser`、`npm run test:keyboard-mapping:browser` | 旁观退出、切换全屏、失焦后是否仍有输入 |
+| 历史行为对照 | `bun run test:support` | 按[夹具清单](../../launcher/tests/fixtures/ui-history/manifest.json)核对原版本和字节，不能用新实现覆盖预期 |
+
+### 资源导入与启动验收
+
+从干净配置核对下载、导入、卸载与再次安装。先断网再重开，区分前端可见、游戏已装、实际首帧和音频就绪。房间中切换作品或返回书库后，确认旧资源任务的完成通知没有改写新选择。涉及 WebKit 和 Chromium 时，在独立 Python 环境中安装 `tests/requirements-browser.txt` 的依赖，再运行 `python -m playwright install chromium webkit`。
+
+### 存档与录像验证
+
+制作 `<fixture-root>/<game>/<scoreFile>` 样本，文件名按产品声明选择。运行 `npm run build:launcher`，在另一终端启动 `npm start`。
+
+```sh
+npm run test:storage
+npm run test:storage:browser -- --fixture-root /path/to/fixtures
+```
+
+可用 `--games th06 th07` 限定范围，用 `--package th08=/path/to/content.zip` 指定导入包。检查正常退出、刷新和恢复后字节是否一致。另跑 `--cases restore-failure`，注入首次恢复失败，游戏不得误报就绪。报告位于 `artifacts/validation/runtime-storage/`。未跑实际程序和设备时记录缺口。

@@ -1,8 +1,12 @@
 // Some cross-game UI dependencies belong to the author Launcher, even in a TH128-only Host.
 // Read omitted sparse-checkout files from their existing Git blob; never checkout/write another port.
-import {execFileSync} from 'node:child_process';import {readFile,writeFile,mkdir} from 'node:fs/promises';import {dirname,join} from 'node:path';
+import {execFileSync} from 'node:child_process';import {readFile,writeFile,mkdir} from 'node:fs/promises';import {dirname,join,posix} from 'node:path';
+import {helpSources} from '../../../launcher/lib/help-sources.mjs';
+
+const helpFiles = Object.values(helpSources).flatMap(locale => Object.values(locale));
 const inputs=[
  'docs/TOUHOU_PROGRESS.md',
+ ...new Set(helpFiles.map(file => posix.join('launcher', file))),
  'common/browser/competition-replay-upload.mjs',
  'common/browser/touhou-archive.mjs',
  'common/formats/th09-replay.mjs',

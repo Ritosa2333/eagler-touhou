@@ -11,7 +11,7 @@ th08 使用主站已发布的同一份 WASM 和游戏数据，在本地 Relay �
 | 修正脚本，不同入口，回滚模式 | 开局成功，40 个共同逻辑帧的世界状态一致 |
 | 修正脚本，不同入口，纯延迟模式 | 开局成功，101 个共同逻辑帧的世界状态一致 |
 
-五作的实际准入函数通过相同检查：入口不同的玩家与旁观者得到同一会话 ID，换房间或换局次得到不同 ID。结果和源码摘要见[检查记录](results.json)。架构与运行入口见[联机文档](../../docs/architecture/netplay.md)和[测试入口](../../launcher/tests/README.md)。
+五作的实际准入函数通过相同检查：入口不同的玩家与旁观者得到同一会话 ID，换房间或换局次得到不同 ID。结果和源码摘要见[检查记录](results.json)。架构与运行入口见[联机文档](https://github.com/Ritosa2333/eagler-touhou/blob/e7d6cccfecd37ae332c7a7571edce54feb0b2ba5/docs/architecture/netplay.md)和[测试入口](https://github.com/Ritosa2333/eagler-touhou/blob/e7d6cccfecd37ae332c7a7571edce54feb0b2ba5/launcher/tests/README.md)。
 
 已发布到新旧主站、JP 入口、129 国内镜像、test 和 beta。各站已登记的受影响多人版本均已更新，公网入口文件与模块的 SHA-256 核对通过。th08 双人分别连接公网主、备用 Relay，成功开局，32 个共同逻辑帧的世界状态一致。发布身份、各作运行包代际与公网核对结果见[部署记录](deployment.json)。
 

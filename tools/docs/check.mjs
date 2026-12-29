@@ -3,21 +3,17 @@ import { existsSync, readFileSync, statSync, writeFileSync } from 'node:fs';
 import { dirname, extname, posix, relative, resolve, sep } from 'node:path';
 import { spawnSync } from 'node:child_process';
 import { fileURLToPath } from 'node:url';
-import { gameSources, readRuntimeSources } from '../ports/runtime-sources.mjs';
 
 const PROJECT_ROOT = resolve(dirname(fileURLToPath(import.meta.url)), '../..');
 const INDEX_PATH = 'docs/INDEX.md';
-const CHECKLIST_PATH = 'docs/adaptation/checklist.json';
-const CAPABILITIES_PATH = 'launcher/src/contracts/adapter-capabilities.mts';
-const REQUIRED_MANUAL_CHECKS = [
-  ...Array.from({ length: 6 }, (_, index) => `BUILD-${String(index + 1).padStart(2, '0')}`),
-  ...Array.from({ length: 6 }, (_, index) => `RUNTIME-${String(index + 1).padStart(2, '0')}`),
-  ...Array.from({ length: 5 }, (_, index) => `MP-RULE-${String(index + 1).padStart(2, '0')}`),
-];
 const DOCUMENT_EXTENSIONS = new Set(['.md', '.markdown', '.mdx', '.rst', '.adoc', '.asciidoc']);
-const CATEGORY_ORDER = ['项目入口', '文档总表', '适配指南', '作品入口', '作品源码文档', '公共库', 'Launcher', 'Relay 服务', 'TURN 服务', 'Telemetry 服务', '服务', '开发工具', '架构说明', '生成报告', '迁移记录', '历史记录', '许可证与声明', '协作约定', 'CI 与协作模板', '项目文档', '其他说明'];
+const CATEGORY_ORDER = [
+  '项目入口', '玩家指南', '架构说明', '开发指南', '作品差异', '迁移分工', '项目文档',
+  '协作约定', 'CI 与协作模板', '其他说明', '文档总表',
+];
+const FOLDED_CATEGORIES = ['迁移记录', '上游资料', '随包说明', '许可证与声明', '历史记录'];
 const INSTRUCTION_TEXT_NAMES = /^(?:agents?|workspace|license|licence|copying|notice|readme|contribut(?:ing|ors?)|install(?:ation)?|setup|build|development|instructions?|guide|manual|documentation|security|support|usage|faq|changelog|changes|history|authors?|acknowledg(?:e)?ments?)(?:[._ -].*)?\.txt$/i;
-const LICENSE_TEXT_NAME = /(?:^|[._ -])(?:license|licence|copying|notices?|ofl)(?:[._ -]|$)/i;
+const LICENSE_TEXT_NAME = /(?:^|[._ -])(?:licen[cs]es?|copying|notices?|ofl)(?:[._ -]|$)/i;
 const NUMERIC_DUMP_NAME = /^(?:\d+(?:[._-]\d+)*|[a-f0-9]{32,})\.txt$/i;
 
 function slash(path) { return path.replaceAll('\\', '/'); }
@@ -36,68 +32,20 @@ function nulSeparated(output) {
   return output.split('\0').filter(Boolean).map(slash);
 }
 
+function isLicense(path) {
+  const name = posix.basename(path);
+  return LICENSE_TEXT_NAME.test(name) || /(?:^|\/)licen[sc]es?\//i.test(path) || /^MIT-.*\.txt$/i.test(name);
+}
+
 export function isDocumentationPath(path) {
   const name = path.split('/').at(-1) ?? '';
   const extension = extname(name).toLowerCase();
-  if (DOCUMENT_EXTENSIONS.has(extension)) return true;
+  if (DOCUMENT_EXTENSIONS.has(extension) || (path.startsWith('docs/play/') && extension === '.html')) return true;
   // A notice controller or a generated notice page is code/output, not prose.
   if (!['', '.txt', '.license', '.licence', '.eagler-common'].includes(extension)) return false;
-  if (LICENSE_TEXT_NAME.test(name) || /(?:^|\/)licen[sc]es?\//i.test(path)) return true;
-  if (/^(?:STB_LICENSE|COPYING|LICENSE|LICENCE)$/.test(name) || /^MIT-.*\.txt$/i.test(name)) return true;
+  if (isLicense(path)) return true;
   if (extension !== '.txt' || NUMERIC_DUMP_NAME.test(name)) return false;
   return INSTRUCTION_TEXT_NAMES.test(name) || path.startsWith('docs/');
-}
-
-export function extractRequiredBehaviorContracts(source) {
-  const contracts = new Set();
-  const declarations = [...source.matchAll(/\bexport\s+const\s+(REQUIRED_[A-Z0-9_]*_BEHAVIORS)\s*=\s*Object\.freeze\s*\(\s*\[/g)];
-  for (const declaration of declarations) {
-    const arrayStart = declaration.index + declaration[0].lastIndexOf('[');
-    const arrayEnd = matchingArrayEnd(source, arrayStart);
-    if (arrayEnd < 0) throw new Error(`无法解析 ${declaration[1]} 的行为表`);
-    const body = removeJavaScriptComments(source.slice(arrayStart + 1, arrayEnd));
-    const ids = stringPropertyValues(body, 'id');
-    if (!ids.length) throw new Error(`${declaration[1]} 没有行为 ID`);
-    for (const id of ids) {
-      const contract = `${declaration[1]}/${id}`;
-      if (contracts.has(contract)) throw new Error(`重复的能力契约：${contract}`);
-      contracts.add(contract);
-    }
-  }
-  if (!declarations.length) throw new Error('未找到 REQUIRED_*_BEHAVIORS 能力表');
-  return contracts;
-}
-
-function matchingArrayEnd(source, start) {
-  let depth = 0;
-  let quote = null;
-  let lineComment = false;
-  let blockComment = false;
-  let escaped = false;
-  for (let i = start; i < source.length; i++) {
-    const char = source[i];
-    const next = source[i + 1];
-    if (lineComment) {
-      if (char === '\n') lineComment = false;
-      continue;
-    }
-    if (blockComment) {
-      if (char === '*' && next === '/') { blockComment = false; i++; }
-      continue;
-    }
-    if (quote) {
-      if (escaped) { escaped = false; continue; }
-      if (char === '\\') { escaped = true; continue; }
-      if (char === quote) quote = null;
-      continue;
-    }
-    if (char === '/' && next === '/') { lineComment = true; i++; continue; }
-    if (char === '/' && next === '*') { blockComment = true; i++; continue; }
-    if (char === '"' || char === "'" || char === '`') { quote = char; continue; }
-    if (char === '[') depth++;
-    else if (char === ']' && --depth === 0) return i;
-  }
-  return -1;
 }
 
 function removeJavaScriptComments(source) {
@@ -131,89 +79,6 @@ function removeJavaScriptComments(source) {
     output += char;
   }
   return output;
-}
-
-function stringPropertyValues(source, property) {
-  const values = [];
-  for (let i = 0; i < source.length;) {
-    const char = source[i];
-    if (char === '"' || char === "'" || char === '`') {
-      const quote = char;
-      let escaped = false;
-      i++;
-      while (i < source.length) {
-        if (escaped) { escaped = false; i++; continue; }
-        if (source[i] === '\\') { escaped = true; i++; continue; }
-        if (source[i] === quote) { i++; break; }
-        i++;
-      }
-      continue;
-    }
-    if (/[A-Za-z_$]/.test(char)) {
-      const start = i++;
-      while (i < source.length && /[A-Za-z0-9_$]/.test(source[i])) i++;
-      if (source.slice(start, i) !== property) continue;
-      let cursor = i;
-      while (/\s/.test(source[cursor] ?? '')) cursor++;
-      if (source[cursor++] !== ':') continue;
-      while (/\s/.test(source[cursor] ?? '')) cursor++;
-      const quote = source[cursor];
-      if (quote !== '"' && quote !== "'") continue;
-      const valueStart = ++cursor;
-      let escaped = false;
-      while (cursor < source.length) {
-        if (escaped) { escaped = false; cursor++; continue; }
-        if (source[cursor] === '\\') { escaped = true; cursor++; continue; }
-        if (source[cursor] === quote) break;
-        cursor++;
-      }
-      if (cursor < source.length) values.push(source.slice(valueStart, cursor));
-      i = cursor + 1;
-      continue;
-    }
-    i++;
-  }
-  return values;
-}
-
-export function validateChecklistContractMap(checklist, requiredContracts, expectedCount) {
-  const issues = [];
-  const checks = Array.isArray(checklist?.checks) ? checklist.checks : [];
-  if (expectedCount !== undefined && checks.length !== expectedCount) {
-    issues.push(`适配清单应有 ${expectedCount} 项，实际为 ${checks.length} 项。`);
-  }
-  const ids = new Set();
-  const mapped = new Set();
-  for (const check of checks) {
-    if (!check?.id || ids.has(check.id)) issues.push(`适配清单编号缺失或重复：${check?.id ?? '(空)'}`);
-    ids.add(check?.id);
-    if (!check?.contract) continue;
-    if (mapped.has(check.contract)) issues.push(`清单重复映射能力契约：${check.contract}`);
-    mapped.add(check.contract);
-  }
-  for (const contract of [...requiredContracts].sort()) {
-    if (!mapped.has(contract)) issues.push(`适配清单缺少能力契约：${contract}`);
-  }
-  for (const contract of [...mapped].sort()) {
-    if (!requiredContracts.has(contract)) issues.push(`适配清单引用未知能力契约：${contract}`);
-  }
-  if (expectedCount === undefined) {
-    for (const id of REQUIRED_MANUAL_CHECKS) {
-      if (!ids.has(id)) issues.push(`适配清单缺少基础流程项：${id}`);
-    }
-  }
-  return issues;
-}
-
-function cellsFromTableLine(line) {
-  if (!/^\s*\|/.test(line)) return null;
-  const cells = line.trim().replace(/^\|/, '').replace(/\|$/, '').split('|');
-  return cells.map(cell => cell.trim());
-}
-
-function isTableSeparator(line) {
-  const cells = cellsFromTableLine(line);
-  return Boolean(cells?.length && cells.every(cell => /^:?-{3,}:?$/.test(cell)));
 }
 
 function blankLines(value) { return value.replace(/[^\n]/g, ' '); }
@@ -441,36 +306,37 @@ export function documentAnchors(source, extension = '.md') {
   return anchors;
 }
 
-function localRelativePath(docPath, linkPath) {
-  const normalized = slash(linkPath);
-  if (normalized.startsWith('/')) return { external: true };
-  const destination = posix.normalize(posix.join(posix.dirname(docPath), normalized));
-  if (destination === '..' || destination.startsWith('../')) return { error: '链接越出仓库根目录' };
-  return { path: destination };
+function directoriesOf(paths) {
+  const directories = new Set(['.']);
+  for (const path of paths) {
+    let dir = posix.dirname(path);
+    while (!directories.has(dir)) {
+      directories.add(dir);
+      dir = posix.dirname(dir);
+    }
+  }
+  return directories;
 }
 
-export function checkDocumentLinks({ docPath, content, root = PROJECT_ROOT, knownPaths = new Set(), readIndexedFile }) {
+export function checkDocumentLinks({
+  docPath, content, root = PROJECT_ROOT, knownPaths = new Set(), directories = directoriesOf(knownPaths), readIndexedFile,
+}) {
   const issues = [];
   const ext = extname(docPath).toLowerCase();
-  const siteContent = docPath === 'launcher/NOTICE.txt' || docPath === 'launcher/docs/FAQ.md'
-    || /^launcher\/content\/[^/]+\.md$/.test(docPath);
-  // Authored player content is rendered at the published site's root. Other
-  // plain-text license files are indexed verbatim and have no Markdown links.
+  const siteContent = docPath.startsWith('docs/play/');
   if (!DOCUMENT_EXTENSIONS.has(ext) && !siteContent) return issues;
-  const linkBase = siteContent ? 'launcher/public/index.html' : docPath;
+  const exists = path => knownPaths.size
+    ? knownPaths.has(path) || directories.has(path.replace(/\/$/, ''))
+    : existsSync(resolve(root, path));
   const appRoutes = siteContent
     ? readDocument('launcher/app/routes.ts', root, knownPaths, readIndexedFile)
     : null;
   const appRoutePaths = appRoutes ? reactRouterPathSet(appRoutes) : new Set();
   const links = extractDocumentLinks(content, ext);
   for (const link of links) {
-    const target = link.target;
-    if (!target || externalTarget(target) || target.startsWith('#')) {
-      if (target.startsWith('#') && target.length > 1 && !documentAnchors(content, ext).has(decodeUrlPart(target.slice(1)))) {
-        issues.push(`${docPath}:${link.line} 找不到本页锚点 #${target.slice(1)}。`);
-      }
-      continue;
-    }
+    const repoPath = link.target.match(/^https:\/\/github\.com\/Ritosa2333\/eagler-touhou\/(?:blob|tree)\/main\/(.+)$/i)?.[1];
+    const target = repoPath ?? link.target;
+    if (!target || externalTarget(target)) continue;
     const parts = targetParts(target);
     if (parts.invalidEncoding) {
       issues.push(`${docPath}:${link.line} 链接包含无效百分号编码：${target}`);
@@ -480,13 +346,18 @@ export function checkDocumentLinks({ docPath, content, root = PROJECT_ROOT, know
       if (parts.fragment && !documentAnchors(content, ext).has(parts.fragment)) issues.push(`${docPath}:${link.line} 找不到本页锚点 #${parts.fragment}。`);
       continue;
     }
-    const resolved = localRelativePath(linkBase, parts.path);
-    if (resolved.external) continue;
-    if (resolved.error) {
-      issues.push(`${docPath}:${link.line} ${resolved.error}：${target}`);
+    const published = siteContent && !repoPath;
+    const linkPath = slash(parts.path);
+    if (linkPath.startsWith('/') && !published && docPath.split('/').includes('archive')) continue;
+    const rootRelative = repoPath || linkPath.startsWith('/');
+    const baseDestination = published
+      ? posix.join('launcher/public', posix.resolve('/', linkPath))
+      : posix.join(rootRelative ? '.' : posix.dirname(docPath), linkPath);
+    const absolute = resolve(root, baseDestination);
+    if (absolute !== root && !absolute.startsWith(root + sep)) {
+      issues.push(`${docPath}:${link.line} 链接越出仓库根目录：${link.target}`);
       continue;
     }
-    const baseDestination = resolved.path;
     let inferredExtensions = ['.md', '.markdown', '.mdx', '.rst', '.adoc', '.asciidoc', '.html', '.htm'];
     if (link.kind.startsWith('rst')) inferredExtensions = ['.rst', '.md', '.markdown', '.html'];
     if (link.kind.startsWith('asciidoc')) inferredExtensions = ['.adoc', '.asciidoc', '.md', '.html'];
@@ -494,20 +365,9 @@ export function checkDocumentLinks({ docPath, content, root = PROJECT_ROOT, know
       ? [baseDestination]
       : [baseDestination, ...inferredExtensions.map(extension => `${baseDestination}${extension}`),
         ...['README.md', 'README.rst', 'README.adoc'].map(name => posix.join(baseDestination, name))];
-    const destination = candidates.find(candidate => {
-      const absoluteCandidate = resolve(root, candidate);
-      return existsSync(absoluteCandidate) || knownPaths.has(candidate) || [...knownPaths].some(path => path.startsWith(`${candidate.replace(/\/$/, '')}/`));
-    }) ?? baseDestination;
-    const absolute = resolve(root, destination);
-    if (absolute !== root && !absolute.startsWith(root + sep)) {
-      issues.push(`${docPath}:${link.line} 链接越出仓库根目录：${target}`);
-      continue;
-    }
-    const indexedDirectory = [...knownPaths].some(path => path.startsWith(`${destination.replace(/\/$/, '')}/`));
-    const routePath = siteContent ? posix.relative('launcher/public', destination) : '';
-    const isAppRoute = routePath && routePath !== '..' && !routePath.startsWith('../') && appRoutePaths.has(routePath);
-    const exists = existsSync(absolute) || knownPaths.has(destination) || indexedDirectory || isAppRoute;
-    if (!exists) {
+    const destination = candidates.find(exists);
+    if (!destination) {
+      if (published && appRoutePaths.has(posix.relative('launcher/public', baseDestination))) continue;
       issues.push(`${docPath}:${link.line} 链接目标不存在：${target}`);
       continue;
     }
@@ -539,6 +399,7 @@ function readDocument(path, root, knownPaths, readIndexedFile) {
 
 export function documentTitle(path, content) {
   const extension = extname(path).toLowerCase();
+  if (path === INDEX_PATH) return '文档总表';
   const lines = content.replace(/^\uFEFF/, '').split(/\r?\n/);
   let frontMatter = false;
   const usable = [];
@@ -550,6 +411,10 @@ export function documentTitle(path, content) {
   for (let i = 0; i < usable.length; i++) {
     const line = usable[i].trim();
     if (!line) continue;
+    if (extension === '.html') {
+      const heading = line.match(/<h[1-6]\b[^>]*>(.*?)<\/h[1-6]>/i);
+      if (heading) return heading[1].replace(/<[^>]*>/g, '').trim();
+    }
     const markdown = line.match(/^#{1,6}\s+(.+?)\s*#*$/);
     if (markdown) return markdown[1].replace(/[`*_]/g, '').trim();
     const asciidoc = line.match(/^=\s+(.+)$/);
@@ -568,28 +433,38 @@ export function documentTitle(path, content) {
 }
 
 export function documentCategory(path) {
-  const name = path.split('/').at(-1) ?? path;
-  if (LICENSE_TEXT_NAME.test(name) || /(?:^|\/)licen[sc]es?\//i.test(path) || /^(?:AUTHORS|ACKNOWLEDGEMENTS?)(?:\.|$)/i.test(name)) return '许可证与声明';
-  if (/^AGENTS\.md$/i.test(name)) return '协作约定';
-  if (path.split('/').includes('archive') || /^CHANGELOG\.txt$/i.test(name)) return '历史记录';
+  const name = posix.basename(path);
+  if (isLicense(path) || /^(?:AUTHORS|ACKNOWLEDGEMENTS?)(?:\.|$)/i.test(name)) return '许可证与声明';
+  if (['launcher/ASSETS.md', 'launcher/THIRD_PARTY.md', 'launcher/app/components/launcher/tracker-attribution.md',
+       'native/assets/fonts/README.md'].includes(path)) return '许可证与声明';
+  if (['native/ios/Runner/Assets.xcassets/LaunchImage.imageset/README.md',
+       'common/families/pc98/pmd-player/pmd-core/README.md'].includes(path)) return '上游资料';
+  if (path === 'launcher/README.md') return '随包说明';
+  if (path.split('/').includes('archive') || path.startsWith('docs/history/') || /^CHANGELOG\.txt$/i.test(name)) return '历史记录';
+  if (/(?:^|\/)(?:third[_-]?party|vendor(?:ed)?|upstream)\//i.test(path) || /^README-UPSTREAM\./i.test(name)) return '上游资料';
+  if (path.includes('/payload/') || path.includes('/tools/standalone/')) return '随包说明';
   if (path === INDEX_PATH) return '文档总表';
-  if (path.startsWith('docs/adaptation/')) return '适配指南';
-  if (path.startsWith('docs/history/')) return '历史记录';
+  if (['docs/README.md', 'README.md', 'README.en.md', 'CONTRIBUTING.md', 'WORKSPACE.md'].includes(path)) return '项目入口';
+  if (name === 'AGENTS.md') return '协作约定';
+  if (path.startsWith('docs/play/')) return '玩家指南';
+  if (path.startsWith('docs/design/')) return '架构说明';
+  if (path.startsWith('docs/dev/')) return '开发指南';
+  if (path === 'docs/games.md' || path.startsWith('docs/games/')) return '作品差异';
+  if (path === 'docs/migration.md') return '迁移分工';
   if (path.startsWith('docs/migration/')) return '迁移记录';
-  if (path.startsWith('docs/architecture/')) return '架构说明';
-  if (/^ports\/[^/]+\/README(?:\.[^.]+)?\.md$/i.test(path) || path === 'ports/README.md') return '作品入口';
-  if (path.startsWith('ports/')) return '作品源码文档';
-  if (path.startsWith('common/')) return '公共库';
-  if (path.startsWith('launcher/')) return 'Launcher';
-  if (path.startsWith('services/relay/')) return 'Relay 服务';
-  if (path.startsWith('services/turn/')) return 'TURN 服务';
-  if (path.startsWith('services/telemetry/')) return 'Telemetry 服务';
-  if (path.startsWith('services/')) return '服务';
-  if (path.startsWith('tools/')) return '开发工具';
-  if (path.startsWith('.github/')) return 'CI 与协作模板';
-  if (['README.md', 'README.en.md', 'CONTRIBUTING.md', 'WORKSPACE.md'].includes(path)) return '项目入口';
   if (path.startsWith('docs/')) return '项目文档';
+  if (path.startsWith('.github/')) return 'CI 与协作模板';
   return '其他说明';
+}
+
+export function documentPlacementIssue(path) {
+  if (!DOCUMENT_EXTENSIONS.has(extname(path).toLowerCase())) return null;
+  if (!/^(?:common|launcher|native|ports|services|tests|tools)\//.test(path)) return null;
+  if (['历史记录', '许可证与声明', '上游资料', '随包说明'].includes(documentCategory(path))) return null;
+  if (posix.basename(path).toUpperCase() === 'ADAPTATION.MD') {
+    return `${path} 是已撤除的适配表。用构建结果和共用测试验证，接入方法写入 docs/dev/。`;
+  }
+  return `${path} 分散在源码目录。请把通用说明合入 docs/ 下的对应主题，作品差异写入 docs/games.md。`;
 }
 
 export function renderDocumentIndex(documents, { root = PROJECT_ROOT } = {}) {
@@ -600,52 +475,26 @@ export function renderDocumentIndex(documents, { root = PROJECT_ROOT } = {}) {
   const lines = [
     '# 文档总表',
     '',
-    `共 ${sorted.length} 份可读文档，包含贡献入口、适配说明、服务文档、生成报告、许可证和历史记录。由 \`npm run docs:index\` 更新。`,
+    '第一次阅读请从[文档首页](README.md)开始。',
     '',
-    '项目说明按当前目录重写；许可证保留原文，生成报告由各自工具更新。原有 498 份 Markdown 的逐篇去向见[旧文档去向](history/INDEX.md)。',
+    `本表按用途列出 ${sorted.length} 份文档，包括许可和历史记录。运行 \`npm run docs:index\` 更新。`,
     '',
-    '| 类别 | 路径 | 标题 |',
-    '| --- | --- | --- |',
   ];
+  const sections = new Map(['', ...FOLDED_CATEGORIES].map(name => [name, []]));
   for (const document of sorted) {
+    const rows = sections.get(document.category) ?? sections.get('');
     const destination = slash(relative(resolve(root, 'docs'), resolve(root, document.path))) || 'INDEX.md';
     const title = document.title.replaceAll('|', '｜').replace(/\s+/g, ' ').trim();
-    lines.push(`| ${document.category} | [${document.path}](${destination}) | ${title} |`);
+    rows.push(`| ${document.category} | [${document.path}](${destination}) | ${title} |`);
   }
-  return `${lines.join('\n')}\n`;
-}
-
-export function validateDocumentIndex(content, expectedPaths) {
-  const issues = [];
-  const listed = [];
-  let foundHeader = false;
-  for (const line of content.split(/\r?\n/)) {
-    const cells = cellsFromTableLine(line);
-    if (!cells || isTableSeparator(line)) continue;
-    if (cells[0] === '类别' && cells[1] === '路径' && cells[2] === '标题') { foundHeader = true; continue; }
-    const match = cells[1]?.match(/^\[([^\]]+)\]\([^)]+\)$/);
-    if (!match) {
-      issues.push(`docs/INDEX.md 文档路径单元格格式无效：${cells[1] ?? ''}`);
-      continue;
-    }
-    if (cells.length !== 3) issues.push(`docs/INDEX.md ${match[1]} 表格列数应为 3，实际为 ${cells.length}。`);
-    const path = match[1];
-    if (!cells[0] || !cells[2]) issues.push(`docs/INDEX.md ${path} 缺少类别或标题。`);
-    const category = documentCategory(path);
-    if (cells[0] !== category) issues.push(`docs/INDEX.md ${path} 应归入“${category}”，运行 npm run docs:index 更新。`);
-    listed.push(path);
+  for (const [name, rows] of sections) {
+    if (!rows.length) continue;
+    if (name) lines.push('<details>', `<summary>${name}（${rows.length}）</summary>`, '');
+    lines.push('| 类别 | 路径 | 标题 |', '| --- | --- | --- |', ...rows);
+    if (name) lines.push('', '</details>');
+    lines.push('');
   }
-  if (!foundHeader) issues.push('docs/INDEX.md 缺少“类别 | 路径 | 标题”表头。');
-  const counts = new Map();
-  for (const path of listed) counts.set(path, (counts.get(path) ?? 0) + 1);
-  for (const path of expectedPaths) {
-    if (!counts.has(path)) issues.push(`docs/INDEX.md 漏列文档：${path}`);
-  }
-  for (const path of counts.keys()) {
-    if (!expectedPaths.has(path)) issues.push(`docs/INDEX.md 列出不存在或非文档文件：${path}`);
-    if (counts.get(path) > 1) issues.push(`docs/INDEX.md 重复列出文档：${path}`);
-  }
-  return issues;
+  return lines.join('\n');
 }
 
 function repositoryState(root) {
@@ -654,7 +503,7 @@ function repositoryState(root) {
   const deletedResult = git(root, ['ls-files', '--deleted', '-z'], { encoding: 'buffer' });
   if (deletedResult.status !== 0) throw new Error(deletedResult.stderr.toString('utf8').trim() || '无法读取 Git 删除清单');
   const allPaths = new Set(nulSeparated(listedResult.stdout.toString('utf8')));
-  const deleted = new Set(nulSeparated(deletedResult.stdout.toString('utf8')));
+  const deleted = nulSeparated(deletedResult.stdout.toString('utf8'));
   for (const path of deleted) allPaths.delete(path);
   const sparseResult = git(root, ['config', '--bool', 'core.sparseCheckout']);
   const sparse = sparseResult.status === 0 && sparseResult.stdout.trim() === 'true';
@@ -667,93 +516,44 @@ function readIndexedFile(root, path) {
   return result.stdout.toString('utf8');
 }
 
-function readRepositoryFile(root, path, knownPaths) {
-  const absolute = resolve(root, path);
-  if (existsSync(absolute) && statSync(absolute).isFile()) return readFileSync(absolute, 'utf8');
-  if (knownPaths.has(path)) return readIndexedFile(root, path);
-  return null;
-}
-
-function collectDocuments(root, allPaths, { includeIndex = true } = {}) {
-  const paths = new Set([...allPaths].filter(isDocumentationPath));
-  if (includeIndex) paths.add(INDEX_PATH);
+function collectDocuments(root, allPaths) {
   const documents = [];
-  for (const path of paths) {
-    const content = readRepositoryFile(root, path, allPaths);
-    if (content === null) {
-      if (path === INDEX_PATH && !allPaths.has(path)) continue;
-      documents.push({ path, content, title: documentTitle(path, ''), category: documentCategory(path), unreadable: true });
-      continue;
-    }
-    if (isNumericalDump(path, content)) continue;
-    documents.push({ path, content, title: documentTitle(path, content), category: documentCategory(path) });
+  const readIndexed = path => readIndexedFile(root, path);
+  for (const path of allPaths) {
+    if (!isDocumentationPath(path)) continue;
+    const content = readDocument(path, root, allPaths, readIndexed);
+    if (content !== null && isGeneratedValue(path, content)) continue;
+    documents.push({ path, content, title: documentTitle(path, content ?? ''), category: documentCategory(path) });
   }
   return documents;
 }
 
-function isNumericalDump(path, content) {
-  if (extname(path).toLowerCase() !== '.txt') return false;
+function isGeneratedValue(path, content) {
+  if (extname(path).toLowerCase() !== '.txt' || isLicense(path)) return false;
+  if (/^[a-f0-9]{7,64}$/i.test(content.trim())) return true;
   const lines = content.split(/\r?\n/).map(line => line.trim()).filter(Boolean);
   if (lines.length < 8) return false;
   const numeric = lines.filter(line => /^[\d\s,.;:+\-eExXa-fA-F%()]+$/.test(line)).length;
   return numeric / lines.length >= 0.9;
 }
 
-function checklistData(root) {
-  const checklist = JSON.parse(readFileSync(resolve(root, CHECKLIST_PATH), 'utf8'));
-  const source = readFileSync(resolve(root, CAPABILITIES_PATH), 'utf8');
-  return { checklist, requiredContracts: extractRequiredBehaviorContracts(source) };
-}
-
-function checkGuides(checklist, documents, issues) {
-  const guides = new Map();
-  for (const {id, file} of checklist.sections) {
-    const path = posix.join(posix.dirname(CHECKLIST_PATH), file);
-    const guide = documents.find(document => document.path === path);
-    if (!guide?.content) issues.push('缺少检查指南 ' + path);
-    if (guides.has(id)) issues.push('检查指南分组重复 ' + id);
-    guides.set(id, documentAnchors(guide?.content ?? ''));
-  }
-  for (const {section, id} of checklist.checks) {
-    if (!guides.get(section)?.has(id?.toLowerCase())) issues.push('检查指南缺少对应章节 ' + id);
-  }
-}
-
-function checkSourceReadmes(root, allPaths, issues) {
-  const sources = readRuntimeSources(root);
-  const owners = new Map();
-  for (const game of Object.keys(sources.builds.games)) {
-    for (const { directory, recipe } of gameSources(game, sources)) {
-      if (!recipe) continue;
-      if (!/^ports\/[\w-]+$/.test(directory)) {
-        issues.push(game + ' 缺少有效的 ports/ 源码目录。');
-        continue;
-      }
-      const owner = owners.get(directory);
-      if (owner && owner !== game) issues.push(directory + ' 同时归属两个作品。');
-      owners.set(directory, game);
-    }
-  }
-  for (const directory of owners.keys()) {
-    const path = directory + '/README.md';
-    if (readRepositoryFile(root, path, allPaths) === null) issues.push(path + ' 不在工作区或 Git index 中。');
-  }
-  return owners.size;
-}
-
 function addDocumentLinkChecks(root, allPaths, documents) {
   const issues = [];
   const readIndexed = path => readIndexedFile(root, path);
+  const directories = directoriesOf(allPaths);
   for (const document of documents) {
     if (document.content === null) {
       issues.push(`${document.path} 已登记但工作区与 Git index 均无法读取。`);
       continue;
     }
+    const misplaced = documentPlacementIssue(document.path);
+    if (misplaced) issues.push(misplaced);
     issues.push(...checkDocumentLinks({
       docPath: document.path,
       content: document.content,
       root,
       knownPaths: allPaths,
+      directories,
       readIndexedFile: readIndexed,
     }));
   }
@@ -761,45 +561,37 @@ function addDocumentLinkChecks(root, allPaths, documents) {
 }
 
 export function assertIndexWriteAllowed(documents) {
-  const unreadable = documents.filter(document => document.unreadable || document.content === null);
+  const unreadable = documents.filter(document => document.content === null);
   if (unreadable.length) throw new Error(`生成总表前需要读取这些文档：${unreadable.map(document => document.path).join('、')}。请检查工作区或 Git 索引中的文件。`);
 }
 
-function writeIndex(root, documents) {
-  assertIndexWriteAllowed(documents);
-  const path = resolve(root, INDEX_PATH);
-  const rows = documents.map(({ path: documentPath, title, category }) => ({ path: documentPath, title, category }));
-  if (!rows.some(document => document.path === INDEX_PATH)) rows.push({ path: INDEX_PATH, title: '文档总表', category: '文档总表' });
-  writeFileSync(path, renderDocumentIndex(rows, { root }), 'utf8');
-}
-
-export function runChecks({ root = PROJECT_ROOT, writeIndex: shouldWriteIndex = false } = {}) {
+export function runChecks({ root = PROJECT_ROOT, writeIndex = false } = {}) {
   const issues = [];
-  const state = repositoryState(root);
-  const { checklist, requiredContracts } = checklistData(root);
-  issues.push(...validateChecklistContractMap(checklist, requiredContracts));
-
-  if (shouldWriteIndex) {
-    const documents = collectDocuments(root, state.allPaths);
-    writeIndex(root, documents);
+  const { allPaths, sparse } = repositoryState(root);
+  const documents = collectDocuments(root, allPaths);
+  let index = documents.find(document => document.path === INDEX_PATH);
+  if (writeIndex) {
+    assertIndexWriteAllowed(documents);
+    if (!index) {
+      index = { path: INDEX_PATH, category: documentCategory(INDEX_PATH), title: documentTitle(INDEX_PATH, '') };
+      documents.push(index);
+      allPaths.add(INDEX_PATH);
+    }
+    index.content = renderDocumentIndex(documents, { root });
+    writeFileSync(resolve(root, INDEX_PATH), index.content, 'utf8');
+  } else if (!index) {
+    issues.push('缺少 docs/INDEX.md。运行 npm run docs:index 生成。');
+  } else if (index.content?.replaceAll('\r\n', '\n') !== renderDocumentIndex(documents, { root })) {
+    issues.push('docs/INDEX.md 与当前文档不一致。运行 npm run docs:index 更新。');
   }
 
-  const portCount = checkSourceReadmes(root, state.allPaths, issues);
   const progressRenderer = resolve(root, 'tools/docs/render-touhou-progress.mjs');
   if (existsSync(progressRenderer) && existsSync(resolve(root, 'docs/TOUHOU_PROGRESS.md'))) {
     const progress = spawnSync(process.execPath, [progressRenderer, '--check'], {cwd: root, encoding: 'utf8'});
     if (progress.error || progress.status !== 0) issues.push(`进度图检查失败：${progress.error?.message ?? progress.stderr.trim()}`);
   }
-  const documents = collectDocuments(root, state.allPaths);
-  checkGuides(checklist, documents, issues);
-  issues.push(...addDocumentLinkChecks(root, state.allPaths, documents));
-  const indexContent = readRepositoryFile(root, INDEX_PATH, state.allPaths);
-  if (indexContent === null) {
-    issues.push('缺少 docs/INDEX.md；运行 node tools/docs/check.mjs --write-index 生成。');
-  } else {
-    issues.push(...validateDocumentIndex(indexContent, new Set(documents.map(document => document.path))));
-  }
-  return { issues, documentCount: documents.length, sparse: state.sparse, portCount };
+  issues.push(...addDocumentLinkChecks(root, allPaths, documents));
+  return { issues, documentCount: documents.length, sparse };
 }
 
 function usage() {
@@ -807,7 +599,7 @@ function usage() {
     'node tools/docs/check.mjs',
     'node tools/docs/check.mjs --write-index',
     '',
-    '统一检查每个 Runtime 构建目录的 README、能力契约覆盖、全仓文档链接与 docs/INDEX.md。',
+    '检查文档索引、相对链接、章节锚点、玩家帮助与进度图。',
   ].join('\n');
 }
 
@@ -819,10 +611,10 @@ function main(args) {
   const result = runChecks({ writeIndex: args.includes('--write-index') });
   if (result.issues.length) {
     for (const issue of result.issues) console.error(`✗ ${issue}`);
-    console.error(`文档检查失败：${result.issues.length} 项；扫描 ${result.documentCount} 份文档、${result.portCount} 个源码目录。`);
+    console.error(`文档检查失败：${result.issues.length} 项；扫描 ${result.documentCount} 份文档。`);
     process.exitCode = 1;
   } else {
-    console.log(`文档检查通过：扫描 ${result.documentCount} 份文档、${result.portCount} 个源码目录。`);
+    console.log(`文档检查通过：扫描 ${result.documentCount} 份文档。`);
   }
 }
 
