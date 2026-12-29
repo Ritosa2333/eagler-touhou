@@ -30,6 +30,10 @@ jobs:
         node-version: 24
     - run: node tools/ports/sync.mjs status th12 --all
     - run: node --test tools/ports/sync.test.mjs tools/ports/mp.test.mjs
+    - name: Verify th09 spectator admission and playback from source
+      run: |
+        node --test ports/th09/web/tests/server/shared-netplay.test.mjs ports/th09/web/tests/server/spectator-*.test.mjs
+        node ports/th09/web/tests/multiplayer/spectator-output.mjs
     - name: Review multiplayer impact
       run: |
         node tools/ports/sync.mjs review all --base "$EAGLER_CI_BASE" > "$RUNNER_TEMP/mp-review.txt"
