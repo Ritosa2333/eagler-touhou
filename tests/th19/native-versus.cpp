@@ -18,6 +18,7 @@ template <class F> void rejects(F test, const char *error) {
     }
     throw std::runtime_error(error);
 }
+constexpr Word frames = 600;
 struct Run {
     std::vector<Packet> stream;
     std::vector<Packet> sums;
@@ -47,7 +48,7 @@ Run exercise(Match config, Word seat, bool late) {
     }
     check(room.phase() == Versus::Phase::Battle, "selection never reached the match");
     check(!room.confirmed() && result.stream.size() == (seat ? 0 : 1), "selection leaked into gameplay");
-    for (Word tick = 0; room.confirmed() < 240 && tick < 400; ++tick) {
+    for (Word tick = 0; room.confirmed() < frames && tick < frames + 160; ++tick) {
         const bool change = tick == 130 || tick == 131;
         room.step({1u | (change ? 128u : 0u)}, tick % 60 == 0);
         while (!sent.empty()) {
@@ -61,6 +62,16 @@ Run exercise(Match config, Word seat, bool late) {
             }
             if (!tick) {
                 check(packet.size() == 21 && packet[6] == config.delay, "bad input delay");
+                if (late) {
+                    // Frame 300 is valid under T19N. Storing it directly in
+                    // the 256-frame ring would alias the earlier frame 44.
+                    auto future = packet;
+                    future[6] = 300 & 255;
+                    future[7] = 300 >> 8;
+                    room.receive(future);
+                    future[10] ^= 1;
+                    rejects([&] { room.receive(future); }, "conflicting future input accepted");
+                }
                 auto invalid = packet;
                 invalid[12] = 2;
                 rejects([&] { room.receive(invalid); }, "invalid direct input accepted");
@@ -83,7 +94,7 @@ Run exercise(Match config, Word seat, bool late) {
             }
         }
     }
-    check(room.confirmed() == 240 && result.sums.size() == 2, "missing confirmed hash packets");
+    check(room.confirmed() == frames && result.sums.size() == frames / 120, "missing confirmed hash packets");
     result.repairs = room.repairs();
     return result;
 }
@@ -99,7 +110,7 @@ int main(int argc, char **argv) try {
     const auto repaired = exercise(config, 0, true);
     check(repaired.repairs && repaired.stream == normal.stream,
           "repaired recording differs from confirmed run");
-    check(repaired.stream.size() == 241, "expected begin and 240 confirmed frames");
+    check(repaired.stream.size() == frames + 1, "expected begin and all confirmed frames");
     const auto other = exercise(config, 1, true);
     check(other.stream.empty() && other.sums == normal.sums,
           "other seat changed the result or published twice");
@@ -114,13 +125,13 @@ int main(int argc, char **argv) try {
             observer.receive(normal.stream[i]);
         while (observer.frame() < observer.received())
             check(observer.step(false), "observer stopped early");
-        check(observer.frame() == 240, "incomplete spectator replay");
+        check(observer.frame() == frames, "incomplete spectator replay");
     }
     config.rollback = false;
     const auto lockstep = exercise(config, 0, true);
     check(!lockstep.repairs && lockstep.sums == normal.sums, "delayed lockstep diverged");
-    std::printf("TH19 two seats + observer, 240 inputs, %u repair, identical hashes at 120 and 240\n",
-                repaired.repairs);
+    std::printf("TH19 two seats + observer, %u inputs, %u repair, identical hashes every 120 frames\n",
+                frames, repaired.repairs);
     return 0;
 } catch (const std::exception &e) {
     std::fprintf(stderr, "%s\n", e.what());
