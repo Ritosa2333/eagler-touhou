@@ -47,6 +47,7 @@ class GameBattle {
     std::array<std::unique_ptr<Partner>,2> partners;
     u32 partner_count=0;
     bool primary_retired=false;
+    unsigned wipe_frames=0;
     struct GhostMotion {u32 random=1,clock=0;i32 dx=0,dy=0;};
     std::array<GhostMotion,3> ghosts{};
     struct TransferGesture {u8 life=0,power=0;};

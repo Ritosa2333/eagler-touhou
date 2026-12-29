@@ -20,7 +20,7 @@ struct SessionSetup {
     bool challenge = false, keep_bullets_on_miss = false;
 
     bool valid() const;
-    static constexpr std::uint32_t GameplayVersion = 3;
+    static constexpr std::uint32_t GameplayVersion = 4;
     std::uint32_t gameplay_abi() const;
     std::uint32_t replay_abi(std::uint32_t version) const;
 };

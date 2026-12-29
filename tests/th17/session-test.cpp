@@ -282,13 +282,15 @@ void challenge_replay_rules() {
         require(decoded.load(replay.data(),replay.size()),"load replay with challenge rules");
         require(decoded.current_rules(),"recorded with the current gameplay rules");
         auto metadata=decoded.info().config;
-        metadata.gameplayAbi=setup.replay_abi(2);
-        Netplay::InputReplay earlier;
-        require(earlier.Begin(metadata)&&earlier.Append(0,1,inputs,2)&&earlier.Encode(&replay),
-                "write a recording with the earlier gameplay ABI");
-        ReplayArchive old;
-        require(old.load(replay.data(),replay.size())&&old.name()=="MISS"&&!old.current_rules(),
-                "pre-transfer replay metadata stays readable without enabling playback");
+        for(unsigned version : {2u,3u}){
+            metadata.gameplayAbi=setup.replay_abi(version);
+            Netplay::InputReplay earlier;
+            require(earlier.Begin(metadata)&&earlier.Append(0,1,inputs,2)&&earlier.Encode(&replay),
+                    "write a recording with an earlier gameplay ABI");
+            ReplayArchive old;
+            require(old.load(replay.data(),replay.size())&&old.name()=="MISS"&&!old.current_rules(),
+                    "old replay metadata stays readable without enabling incompatible playback");
+        }
         require(decoded.setup().challenge==setup.challenge&&decoded.setup().keep_bullets_on_miss==setup.keep_bullets_on_miss,"replay restores both challenge rules");
         require(decoded.setup().gameplay_abi()!=previous_abi,"bullet rule distinguishes room compatibility");
         previous_abi=decoded.setup().gameplay_abi();
