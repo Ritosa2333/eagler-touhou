@@ -10,6 +10,7 @@ import {checkouts} from './checkouts.mjs';
 const digest = bytes => createHash('sha256').update(bytes).digest('hex');
 const outputs = ['touhou12.mjs', 'touhou12.wasm'];
 const shared = '../../common/include/eagler/Shared.hpp';
+const archive = '../../common/src/io/Tha1Archive.cpp';
 const netplay = '../../common/core/netplay/NetplayCore.cpp';
 const chat = '../../common/browser/multiplayer-quick-chat-model.mts';
 
@@ -39,7 +40,7 @@ for (const {directory, entry} of checkouts) {
       'third_party/stb_vorbis/stb_vorbis.h', 'portable/sdl/scripts/gen-cp932.py',
       'scripts/build-sdl.mjs', 'scripts/sdl-build-inputs.mjs', 'scripts/toolchain.mjs',
       '../../common/browser/peer.mjs', '../../common/contracts/shared.mjs', shared,
-      '../../common/src/Shared.cpp', '../../common/third_party/imgui/imgui.cpp']) put(path);
+      archive, '../../common/src/Shared.cpp', '../../common/third_party/imgui/imgui.cpp']) put(path);
     if (port === 'th12-mp') {
       for (const path of [netplay, chat, '../../common/platform/web/netplay/BrowserPeerTransport.cpp',
         '../../common/platform/JournalMemory.hpp', '../../common/CMakeLists.txt',
@@ -73,7 +74,7 @@ for (const {directory, entry} of checkouts) {
     });
   }
 
-  for (const path of port === 'th12-mp' ? [shared, netplay, chat] : [shared]) {
+  for (const path of port === 'th12-mp' ? [shared, archive, netplay, chat] : [shared, archive]) {
     test(`${port} SDL packaging rejects changes to ${path}`, t => {
       const {put, verify} = fixture(t);
       put(path, 'edited');

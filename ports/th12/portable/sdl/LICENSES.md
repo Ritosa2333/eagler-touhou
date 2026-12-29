@@ -11,4 +11,4 @@
 | `third_party/miniaudio.h` | [miniaudio 原始许可](third_party/miniaudio.LICENSE) |
 | `third_party/khronos/` | 各头文件内保留的 Khronos 许可；来源提交见 `source.json` |
 
-`Archive.cpp` 的 TH12 归档参数沿原移植使用 thpatch/thtk 的研究资料。原版游戏、角色、文字、图像、音乐与音效归上海爱丽丝幻乐团所有。本目录不分发原版资源。
+[公共归档读取器](../../../../common/src/io/Tha1Archive.cpp) 的 TH12 归档参数沿原移植使用 thpatch/thtk 的研究资料。原版游戏、角色、文字、图像、音乐与音效归上海爱丽丝幻乐团所有。本目录不分发原版资源。

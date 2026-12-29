@@ -17,7 +17,8 @@ export function verifySdlMixer(t, port) {
     '-I', join(import.meta.dirname, 'offline'), '-I', source,
     '-I', resolve(import.meta.dirname, '../../common/include'), '-I', join(root, 'third_party/stb_vorbis'),
     join(import.meta.dirname, 'sdl-audio.cpp'),
-    ...['Audio.cpp', 'Archive.cpp', 'BgmStream.cpp', 'Platform.cpp'].map(name => join(source, name)),
+    resolve(import.meta.dirname, '../../common/src/io/Tha1Archive.cpp'),
+    ...['Audio.cpp', 'BgmStream.cpp', 'Platform.cpp'].map(name => join(source, name)),
     '-o', program,
   ], {...options, timeout: 120000});
   const output = execFileSync(program, [], {...options, stdio: 'pipe', timeout: 30000});
