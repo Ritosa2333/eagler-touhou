@@ -8,7 +8,7 @@ namespace th13test {
 // pickup tests. No player's archive is needed.
 struct MovementOnly : th13::EclResourceProvider {
     bool read(const std::string& name, std::vector<th13::u8>& bytes) override {
-        if (name != "pl00a.sht") return false;
+        if (name != "pl00a.sht" && name != "pl01a.sht" && name != "pl02a.sht") return false;
         bytes.assign(0xf5, 0);
         bytes[2] = 1;
         bytes[0x20] = 4;
