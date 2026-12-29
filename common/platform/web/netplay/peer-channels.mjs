@@ -95,6 +95,7 @@ export function createPeerChannels({createAdaptivePeerRoute, hostRouteControl, M
             if (![...this.peers.values()].every(peer => peer.inputOpen && peer.controlOpen)) return;
             this.rtcReadySent = true;
             this.sendSignal({type: 'rtc-ready', rtcReplace: this.playerCount === 2,
+                ...(this.waitOnInputLoss && {rtcWait:true}),
                 ...(this.canSurveySwarm() && {rtcRouteSurvey: true})});
         },
         canSurveySwarm() {
@@ -274,6 +275,11 @@ export function createPeerChannels({createAdaptivePeerRoute, hostRouteControl, M
                 if (this.route === 'rtc') this.updateRtcPath().catch(() => {});
                 return;
             }
+            if (this.rtcReplacing && this.rtcWaitGranted &&
+                (peer.pc.connectionState === 'failed' || peer.pc.iceConnectionState === 'failed')) {
+                this.replacementFailed();
+                return;
+            }
             if (!this.route && (peer.pc.connectionState === 'failed' || peer.pc.iceConnectionState === 'failed')) {
                 this.sendSignal({ type: 'rtc-failed' });
                 return;
@@ -344,7 +350,7 @@ export function createPeerChannels({createAdaptivePeerRoute, hostRouteControl, M
         },
         async ensurePeer(peerId) {
             if (!Number.isInteger(peerId) || peerId < 0 || peerId >= this.playerCount) return;
-            if (peerId === this.localPlayer || this.peers.has(peerId) || typeof RTCPeerConnection !== 'function') return;
+            if (this.rtcFailureReported || peerId === this.localPlayer || this.peers.has(peerId) || typeof RTCPeerConnection !== 'function') return;
             if (this.preparedRtc && this.preparedRtc.iceServers !== this.iceServers) this.closePreparedRtc();
             const pc = this.preparedRtc?.pc ?? new RTCPeerConnection({iceServers: this.iceServers,
                 iceTransportPolicy: this.initialIceRelayOnly ? 'relay' : this.iceTransportPolicy});
@@ -374,7 +380,8 @@ export function createPeerChannels({createAdaptivePeerRoute, hostRouteControl, M
                 initialRelayRoute: () => this.initialRelayRoute,
                 detectDirect: pc => this.selectedCandidateSummary(pc).then(summary => summary?.path === 'direct').catch(() => false),
                 alive: () => !this.closed && !this.failed && !this.disconnected && this.route !== 'relay',
-                running: () => this.route === 'rtc' && !this.rtcReplacing && globalThis.__eaglerNetplayLanActive === true,
+                running: () => this.route === 'rtc' && !this.rtcReplacing &&
+                    (globalThis.__eaglerNetplayLanActive === true || (this.waitOnInputLoss && peer.adaptive?.recovering())),
                 visible: () => !globalThis.document?.hidden && !globalThis.__eaglerNetplayCalibrationSuspended,
                 receive: data => this.receivePeerData(peer, data),
                 failed: message => {
@@ -450,10 +457,11 @@ export function createPeerChannels({createAdaptivePeerRoute, hostRouteControl, M
             }
         },
         async handleSignal(message) {
-            if ((message.generation ?? 0) !== this.rtcGeneration) return;
+            if (this.rtcFailureReported || (message.generation ?? 0) !== this.rtcGeneration) return;
             const peerId = Number(message.from);
             if (!Number.isInteger(peerId) || peerId < 0 || peerId >= this.playerCount || peerId === this.localPlayer) return;
             await this.ensurePeer(peerId);
+            if (this.rtcFailureReported || (message.generation ?? 0) !== this.rtcGeneration) return;
             const peer = this.peers.get(peerId);
             if (!peer) return;
             const path = peer.primary || peer;

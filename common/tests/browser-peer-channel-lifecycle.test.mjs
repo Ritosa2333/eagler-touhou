@@ -9,7 +9,7 @@ const start=source.indexOf('EM_JS(int, eagler_peer_connect,'),begin=source.index
 const end=source.indexOf('\n});',begin);
 assert(start>=0&&end>begin);
 
-function fixture(PeerConnection){
+function fixture(PeerConnection, flags=0){
   class Socket {
     static OPEN=1;static CONNECTING=0;static CLOSING=2;
     readyState=1;send(){}close(){this.readyState=3;}
@@ -24,7 +24,7 @@ function fixture(PeerConnection){
     setTimeout:fn=>{timers.set(++timerId,fn);return timerId;},clearTimeout:id=>timers.delete(id),
     setInterval:()=>1,clearInterval(){}};
   const connect=runInNewContext('(relayUrlPtr,tagPtr,localPlayer,playerCount,stageSpectatorHistory)=>'+source.slice(begin,end+2),environment);
-  assert.equal(connect(0,100,0,2,0),1);
+  assert.equal(connect(0,100,0,2,flags),1);
   const state=global.__eaglerPeerTransport;
   const pc={connectionState:'connected',iceConnectionState:'connected',signalingState:'stable',
     sctp:{state:'connected'},close(){},async getStats(){return new Map();}};
@@ -317,4 +317,123 @@ test('an open inactive peer still receives ICE, and its errors stay local to it'
     assert.equal(f.state.disconnected,false);
     assert.equal(added,1);
   }finally{f.state.close();}
+});
+
+
+for (const wait of [false,true]) test('only interactive pairs advertise wait on both RTC startup paths, wait='+wait,async()=>{
+  const f=fixture(undefined,wait?4:0),s=f.state;
+  const sent=[];
+  s.signal.send=wire=>sent.push(JSON.parse(wire));
+  try {
+    s.maybeReportRtcReady();
+    f.peer.adaptive={selectStartup:()=>true,close(){}};
+    s.rtcStartupActive=true;
+    s.signal.onmessage({data:JSON.stringify({type:'rtc-startup-select',serial:0})});
+    await s.signalTasks;
+    assert.deepEqual(sent.map(row=>row.type),['rtc-ready','rtc-startup-selected']);
+    for(const row of sent) {
+      assert.equal(row.rtcReplace,true);
+      assert.equal(row.rtcWait,wait||undefined);
+    }
+  }finally{s.close();}
+});
+
+for(const local of [false,true]) for(const grant of [false,true]) test(
+  'replacement timeout requires both local wait and relay permission, local='+local+' grant='+grant,async()=>{
+    const f=fixture(undefined,local?4:0),s=f.state;
+    const sent=[];
+    s.signal.send=wire=>sent.push(JSON.parse(wire));
+    s.rtcReplaceCapable=true;
+    try{
+      await s.replaceRtcTransport({type:'rtc-replacing',generation:1,rtcWait:grant});
+      const expire=f.timers.get(s.rtcReplaceTimer);
+      expire();
+      assert.equal(s.disconnected,!(local&&grant));
+      if(!local||!grant)return;
+      assert.ok(s.isRecovering());
+      expire();
+      assert.deepEqual(sent,[{type:'rtc-replace-failed',generation:1}]);
+      await s.replaceRtcTransport({type:'rtc-replaced',generation:1});
+      assert.ok(s.isRecovering(),'late success cannot revive a failed attempt');
+      await s.replaceRtcTransport({type:'rtc-replacing',generation:2,rtcWait:true});
+      expire();
+      assert.equal(sent.length,1,'an old timer must not end the new generation');
+      s.notifyRunDeparture();
+      assert.deepEqual(sent.at(-1),{type:'peer-disconnected'});
+    }finally{s.close();}
+  });
+
+test('failed RTC setup retires once and the next generation uses the new TURN configuration',async()=>{
+  let attempts=0,received;
+  class PeerConnection {
+    constructor(config){
+      if (++attempts===1) throw Error('temporary RTC setup failure');
+      received=config.iceServers;
+    }
+    close(){}
+  }
+  const f=fixture(PeerConnection,4),s=f.state;
+  s.localPlayer=1;
+  const sent=[];
+  s.signal.send=wire=>sent.push(JSON.parse(wire));
+  const signal=async row=>{s.signal.onmessage({data:JSON.stringify(row)});await s.signalTasks;};
+  s.rtcReplaceCapable=true;
+  try{
+    await signal({type:'rtc-replacing',generation:1,rtcWait:true});
+    await signal({type:'rtc-replace',generation:1,rtcWait:true});
+    await signal({type:'rtc-replace',generation:1,rtcWait:true});
+    await signal({type:'signal',generation:1,from:0});
+    assert.equal(attempts,1);
+    assert.ok(!s.disconnected&&s.isRecovering());
+    assert.deepEqual(sent,[{type:'rtc-replace-failed',generation:1}]);
+    const iceServers=[{urls:'turn:relay.invalid'}];
+    await signal({type:'rtc-replacing',generation:2,rtcWait:true});
+    await signal({type:'rtc-replace',generation:2,rtcWait:true,iceServers});
+    assert.deepEqual(structuredClone(received),iceServers);
+    const peer=s.peers.get(0);
+    peer.inputOpen=peer.controlOpen=true;
+    s.maybeReportRtcReady();
+    assert.equal(sent.at(-1).generation,2);
+    await signal({type:'rtc-replaced',generation:2});
+    assert.ok(!s.disconnected&&!s.isRecovering());
+  } finally{s.close();}
+});
+
+test('a pending offer cannot hold the next authorized attempt behind it',async()=>{
+  let release,started;
+  const offering=new Promise(resolve=>{started=resolve;});
+  class PeerConnection {
+    createDataChannel(label){return {label,close(){}};}
+    createOffer(){return new Promise(resolve=>{release=resolve;started();});}
+    close(){}
+  }
+  const f=fixture(PeerConnection,4),s=f.state;
+  const signal=row=>s.signal.onmessage({data:JSON.stringify(row)});
+  try{
+    s.rtcReplaceCapable=true;
+    signal({type:'rtc-replacing',generation:1,rtcWait:true});
+    signal({type:'rtc-replace',generation:1,rtcWait:true});
+    await offering;
+    const pending=s.signalTasks;
+    signal({type:'rtc-replacing',generation:2,rtcWait:true});
+    await Promise.resolve();
+    assert.equal(s.rtcGeneration,2);
+    release({type:'offer'});
+    await pending;
+    assert.ok(s.rtcReplacing&&!s.disconnected&&!s.rtcFailureReported);
+  }finally{release?.({type:'offer'});s.close();}
+});
+
+for(const event of ['peer-disconnected','rtc-replace-failed','close'])test('retry wait still ends on '+event,async()=>{
+  const f=fixture(undefined,4),s=f.state;
+  s.rtcReplaceCapable=true;
+  try{
+    await s.replaceRtcTransport({type:'rtc-replacing',generation:1,rtcWait:true});
+    await s.replaceRtcTransport({type:'rtc-replaced',generation:1});
+    assert.ok(s.isRecovering(),'completion before local ready must not reopen the route');
+    if(event==='close')s.signal.onclose();
+    else s.signal.onmessage({data:JSON.stringify({type:event,from:1,generation:1})});
+    await s.signalTasks;
+    assert.ok(s.disconnected&&!s.isRecovering());
+  }finally{s.close();}
 });

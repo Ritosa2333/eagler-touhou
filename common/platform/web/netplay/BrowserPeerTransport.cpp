@@ -24,7 +24,8 @@ bool BrowserPeerTransport::Connect(const char *relayUrl, std::uint8_t localPlaye
 #ifdef EAGLER_BROWSER_PEER
     return relayUrl && relayUrl[0] &&
            eagler_peer_connect(relayUrl, profile_.tag, localPlayer, playerCount,
-                               (stageSpectatorHistory ? 1 : 0) | (profile_.room.manualRouteConfirmation ? 2 : 0)) != 0;
+                               (stageSpectatorHistory ? 1 : 0) | (profile_.room.manualRouteConfirmation ? 2 : 0) |
+                               (profile_.room.waitOnInputLoss ? 4 : 0)) != 0;
 #else
     (void)relayUrl; (void)localPlayer; (void)playerCount; (void)stageSpectatorHistory;
     lastError_ = "browser peer transport is Web-only";

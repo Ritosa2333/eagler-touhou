@@ -9,6 +9,7 @@
 EM_JS(int, eagler_peer_connect, (const char *relayUrlPtr, const char *tagPtr, int localPlayer, int playerCount, int stageSpectatorHistory), {
     // The existing five-argument Wasm import uses bit 0 for stage history.
     const hostRouteControl = !!(stageSpectatorHistory & 2);
+    const waitOnInputLoss = playerCount === 2 && !!(stageSpectatorHistory & 4);
     stageSpectatorHistory &= 1;
     const decode = ptr => {
         const end = HEAPU8.indexOf(0, ptr);
@@ -962,6 +963,7 @@ EM_JS(int, eagler_peer_connect, (const char *relayUrlPtr, const char *tagPtr, in
                     if (![...this.peers.values()].every(peer => peer.inputOpen && peer.controlOpen)) return;
                     this.rtcReadySent = true;
                     this.sendSignal({type: 'rtc-ready', rtcReplace: this.playerCount === 2,
+                        ...(this.waitOnInputLoss && {rtcWait:true}),
                         ...(this.canSurveySwarm() && {rtcRouteSurvey: true})});
                 },
                 canSurveySwarm() {
@@ -1141,6 +1143,11 @@ EM_JS(int, eagler_peer_connect, (const char *relayUrlPtr, const char *tagPtr, in
                         if (this.route === 'rtc') this.updateRtcPath().catch(() => {});
                         return;
                     }
+                    if (this.rtcReplacing && this.rtcWaitGranted &&
+                        (peer.pc.connectionState === 'failed' || peer.pc.iceConnectionState === 'failed')) {
+                        this.replacementFailed();
+                        return;
+                    }
                     if (!this.route && (peer.pc.connectionState === 'failed' || peer.pc.iceConnectionState === 'failed')) {
                         this.sendSignal({ type: 'rtc-failed' });
                         return;
@@ -1211,7 +1218,7 @@ EM_JS(int, eagler_peer_connect, (const char *relayUrlPtr, const char *tagPtr, in
                 },
                 async ensurePeer(peerId) {
                     if (!Number.isInteger(peerId) || peerId < 0 || peerId >= this.playerCount) return;
-                    if (peerId === this.localPlayer || this.peers.has(peerId) || typeof RTCPeerConnection !== 'function') return;
+                    if (this.rtcFailureReported || peerId === this.localPlayer || this.peers.has(peerId) || typeof RTCPeerConnection !== 'function') return;
                     if (this.preparedRtc && this.preparedRtc.iceServers !== this.iceServers) this.closePreparedRtc();
                     const pc = this.preparedRtc?.pc ?? new RTCPeerConnection({iceServers: this.iceServers,
                         iceTransportPolicy: this.initialIceRelayOnly ? 'relay' : this.iceTransportPolicy});
@@ -1241,7 +1248,8 @@ EM_JS(int, eagler_peer_connect, (const char *relayUrlPtr, const char *tagPtr, in
                         initialRelayRoute: () => this.initialRelayRoute,
                         detectDirect: pc => this.selectedCandidateSummary(pc).then(summary => summary?.path === 'direct').catch(() => false),
                         alive: () => !this.closed && !this.failed && !this.disconnected && this.route !== 'relay',
-                        running: () => this.route === 'rtc' && !this.rtcReplacing && globalThis.__eaglerNetplayLanActive === true,
+                        running: () => this.route === 'rtc' && !this.rtcReplacing &&
+                            (globalThis.__eaglerNetplayLanActive === true || (this.waitOnInputLoss && peer.adaptive?.recovering())),
                         visible: () => !globalThis.document?.hidden && !globalThis.__eaglerNetplayCalibrationSuspended,
                         receive: data => this.receivePeerData(peer, data),
                         failed: message => {
@@ -1317,10 +1325,11 @@ EM_JS(int, eagler_peer_connect, (const char *relayUrlPtr, const char *tagPtr, in
                     }
                 },
                 async handleSignal(message) {
-                    if ((message.generation ?? 0) !== this.rtcGeneration) return;
+                    if (this.rtcFailureReported || (message.generation ?? 0) !== this.rtcGeneration) return;
                     const peerId = Number(message.from);
                     if (!Number.isInteger(peerId) || peerId < 0 || peerId >= this.playerCount || peerId === this.localPlayer) return;
                     await this.ensurePeer(peerId);
+                    if (this.rtcFailureReported || (message.generation ?? 0) !== this.rtcGeneration) return;
                     const peer = this.peers.get(peerId);
                     if (!peer) return;
                     const path = peer.primary || peer;
@@ -1436,10 +1445,23 @@ EM_JS(int, eagler_peer_connect, (const char *relayUrlPtr, const char *tagPtr, in
                 },
                 handleChannelUnavailable(peer, message) {
                     if (!this.route) this.sendSignal({type: 'rtc-failed'});
+                    else if (this.rtcReplacing && this.rtcWaitGranted) this.replacementFailed();
                     else if (this.route === 'rtc' && !peer.adaptive?.recover()) {
                         if (this.rtcReplaceCapable) this.requestRtcReplacement();
                         else this.fail(message);
                     }
+                },
+                replacementFailed(reason = 'WebRTC transport replacement failed') {
+                    if (!this.rtcReplacing || this.rtcFailureReported || this.closed || this.disconnected || this.relayReleased) return;
+                    this.rtcFailureReported = true;
+                    clearTimeout(this.rtcReplaceTimer);
+                    this.rtcReplaceTimer = null;
+                    this.sendSignal({type:'rtc-replace-failed', generation:this.rtcGeneration});
+                    if (!this.rtcWaitGranted) return this.fail(reason);
+                    // The server owns retry timing. Keep the run and its departure
+                    // control live, without accepting more signals for this attempt.
+                    this.retirePeers();
+                    this.onReceive?.();
                 },
                 async replaceRtcTransport(message) {
                     const {generation, type} = message;
@@ -1449,25 +1471,36 @@ EM_JS(int, eagler_peer_connect, (const char *relayUrlPtr, const char *tagPtr, in
                         clearTimeout(this.rtcReplaceTimer);
                         this.rtcReplaceRequested = false;
                         this.rtcReplacing = true;
+                        this.rtcWaitGranted = this.waitOnInputLoss && message.rtcWait === true;
+                        this.rtcFailureReported = false;
                         this.rtcGeneration = generation;
                         this.rtcSurveyUntil = 0;
                         this.rtcReadySent = false;
                         this.retirePeers();
-                        this.rtcReplaceTimer = setTimeout(() => this.fail('WebRTC transport replacement timed out'), 17000);
+                        this.rtcReplaceTimer = setTimeout(() => {
+                            if (!this.rtcReplacing || generation !== this.rtcGeneration) return;
+                            if (this.rtcWaitGranted) this.replacementFailed();
+                            else this.fail('WebRTC transport replacement timed out');
+                        }, 17000);
                         this.onReceive?.();
                     } else if (this.rtcReplacing && generation === this.rtcGeneration) {
+                        if (type === 'rtc-replace-failed') return this.fail('WebRTC transport replacement failed', false);
+                        if (this.rtcFailureReported) return;
                         if (type === 'rtc-replace') {
+                            this.rtcWaitGranted ||= this.waitOnInputLoss && message.rtcWait === true;
+                            if (Array.isArray(message.iceServers)) this.iceServers = message.iceServers;
+                            if (Array.isArray(message.fallbackIceServers)) this.fallbackIceServers = message.fallbackIceServers;
                             await this.ensurePeer(1 - this.localPlayer);
+                            if (generation !== this.rtcGeneration || this.rtcFailureReported) return;
                             for (const peer of this.peers.values()) peer.adaptive?.start();
                         }
-                        if (type === 'rtc-replaced') {
+                        if (type === 'rtc-replaced' && this.rtcReadySent) {
                             clearTimeout(this.rtcReplaceTimer);
                             this.rtcReplaceTimer = null;
-                            this.rtcReplacing = false;
+                            this.rtcReplacing = this.rtcWaitGranted = false;
                             this.updateRtcPath().catch(() => {});
                             this.onReceive?.();
                         }
-                        if (type === 'rtc-replace-failed') this.fail('WebRTC transport replacement failed', false);
                     }
                 },
                 setRoute(mode) {
@@ -1561,7 +1594,9 @@ EM_JS(int, eagler_peer_connect, (const char *relayUrlPtr, const char *tagPtr, in
                             this.ensurePeer(Number(message.player)).catch(error => this.sendSignal({ type: 'rtc-failed', error: String(error) }));
                         } else if (message.type === 'signal') {
                             this.signalTasks = this.signalTasks.then(() => this.closed || this.disconnected || this.relayReleased ? null : this.handleSignal(message)).catch(error => {
+                                if ((message.generation ?? 0) !== this.rtcGeneration) return;
                                 if (!this.route) this.sendSignal({ type: 'rtc-failed', error: String(error) });
+                                else if (this.rtcReplacing && this.rtcWaitGranted) this.replacementFailed();
                                 else this.fail(`RTC signaling error: ${error}`);
                             });
                         } else if (message.type === 'rtc-startup') {
@@ -1583,7 +1618,7 @@ EM_JS(int, eagler_peer_connect, (const char *relayUrlPtr, const char *tagPtr, in
                                 }
                                 this.rtcStartupTurnIce = null;
                                 this.sendSignal({type:'rtc-startup-selected', serial:message.serial, rtcReplace:true,
-                                    rtcRouteSurvey:this.canSurveySwarm()});
+                                    ...(this.waitOnInputLoss && {rtcWait:true}), rtcRouteSurvey:this.canSurveySwarm()});
                             });
                         } else if (message.type === 'rtc-standby' || message.type === 'rtc-standby-signal') {
                             if (this.rtcStartupActive && message.type === 'rtc-standby' && message.serial === 1)
@@ -1604,9 +1639,13 @@ EM_JS(int, eagler_peer_connect, (const char *relayUrlPtr, const char *tagPtr, in
                         } else if (message.type === 'rtc-replace-capable') {
                             this.rtcReplaceCapable = true;
                         } else if (['rtc-replacing','rtc-replace','rtc-replaced','rtc-replace-failed'].includes(message.type)) {
+                            // The previous createOffer/setRemoteDescription may still be
+                            // pending when the relay retires an unsuccessful generation.
+                            if (message.type === 'rtc-replacing' && this.rtcWaitGranted &&
+                                message.generation === this.rtcGeneration + 1) this.signalTasks = Promise.resolve();
                             this.signalTasks = this.signalTasks.then(() => this.replaceRtcTransport(message)).catch(error => {
-                                this.sendSignal({type:'rtc-replace-failed', generation:this.rtcGeneration});
-                                this.fail(`RTC transport replacement error: ${error}`);
+                                if (message.generation === this.rtcGeneration)
+                                    this.replacementFailed(`RTC transport replacement error: ${error}`);
                             });
                         } else if (message.type === 'ice-restart-request') {
                             const peerId = Number(message.from);
@@ -1630,7 +1669,8 @@ EM_JS(int, eagler_peer_connect, (const char *relayUrlPtr, const char *tagPtr, in
                         this.signalConnectTimer = null;
                         this.signal = null;
                         if (this.closed) return;
-                        if (this.route === 'rtc') this.scheduleSignalReconnect();
+                        if (this.rtcReplacing && this.rtcWaitGranted) this.fail('WebRTC replacement signaling closed', false);
+                        else if (this.route === 'rtc') this.scheduleSignalReconnect();
                         else if (!this.route && this.relay?.readyState !== WebSocket.OPEN) this.fail('WebRTC signaling unavailable', false);
                     };
                 },
@@ -1695,7 +1735,7 @@ EM_JS(int, eagler_peer_connect, (const char *relayUrlPtr, const char *tagPtr, in
             relay: null, signal: null, peers: new Map(), received: [], receivedHead: 0, pendingSignals: [],
             receivedBytes: 0, pendingReceivedBytes: 0, pendingReceivedPackets: 0,
             maxReceivedPackets: 16384, maxReceivedBytes: 16 * 1024 * 1024,
-            localPlayer, playerCount, tag, legacyGlobal,
+            localPlayer, playerCount, tag, legacyGlobal, waitOnInputLoss,
             restartVote: relay.searchParams.get('restartVote') === '1',
             controlLabel: `${tag}-control`, inputLabel: `${tag}-input`,
             route: null, failed: false, disconnected: false, error: String(), closed: false,
@@ -1713,7 +1753,8 @@ EM_JS(int, eagler_peer_connect, (const char *relayUrlPtr, const char *tagPtr, in
             relayReleased: false,
             preparedRtc: null,
             rtcReplaceCapable: false, rtcGeneration: 0, rtcReplacing: false, rtcReplaceTimer: null,
-            rtcReplaceRequested: false, signalTasks: Promise.resolve(),
+            rtcReplaceRequested: false, rtcWaitGranted: false, rtcFailureReported: false,
+            signalTasks: Promise.resolve(),
             adaptiveSwarm: false, initialRelayRoute: 'turn', rtcSurveyUntil: 0,
             nat4Observers: [],
             iceServers: Array.isArray(Module.eaglerOptions?.netplayIceServers)
