@@ -21,6 +21,7 @@ extension _RoomMessages on RoomController {
           );
         }
       case 'room-product':
+        if (!_acceptInstance(epoch, raw['roomInstance'])) return;
         final product = raw['product'];
         final next = _relay.products[product];
         if (raw['code'] != code ||
@@ -99,9 +100,29 @@ extension _RoomMessages on RoomController {
     );
   }
 
+  // Legacy Relays omit this field. Once a room has supplied it, a reused
+  // code or a response without the binding cannot resume this session.
+  bool _acceptInstance(int epoch, Object? value) {
+    if (value == _roomInstance) return true;
+    if (_roomInstance == null &&
+        value is String &&
+        RegExp(r'^[a-zA-Z0-9_-]{1,64}$').hasMatch(value)) {
+      _roomInstance = value;
+      return true;
+    }
+    _interrupted(
+      epoch,
+      RoomProblem.unavailable,
+      terminal: RoomProblem.unavailable,
+    );
+    return false;
+  }
+
   void _receiveSnapshot(int epoch, Map<String, dynamic> raw) {
-    final updated = RoomSnapshot.parse(raw['room'], game);
-    if (updated == null) return;
+    final room = raw['room'];
+    if (room is! Map<String, dynamic>) return;
+    final updated = RoomSnapshot.parse(room, game);
+    if (updated == null || !_acceptInstance(epoch, room['roomInstance'])) return;
     final previous = snapshot;
     final spectatorNotice =
         raw['type'] == 'spectator-start' || raw['type'] == 'spectator-waiting';
@@ -175,7 +196,7 @@ extension _RoomMessages on RoomController {
       final spectatorStart =
           raw['type'] == 'spectator-start' && nextRole is RoomSpectating;
       if (missedStart || playerStart || spectatorStart) {
-        _gameStart = raw['room'] as Map<String, dynamic>;
+        _gameStart = room;
         watchReady = spectatorStart;
       }
     }

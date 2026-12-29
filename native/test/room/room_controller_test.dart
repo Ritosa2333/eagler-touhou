@@ -181,6 +181,89 @@ void main() {
     },
   );
 
+  const instance = 'a8f32c37-93fe-4a1f-87a8-66197e8912db';
+  test('a redirected invitation keeps the room instance through launch and handback', () async {
+    final (:controller, :repository) = _make();
+    final first = await _open(controller, repository);
+    expect(repository.addresses.single.queryParameters, isNot(contains('roomInstance')));
+    first.incoming.add({
+      'type': 'room-product',
+      'product': 'th10mp',
+      'code': '4157',
+      'roomInstance': instance,
+    });
+    await _settle();
+    expect(repository.addresses.last.queryParameters['roomInstance'], instance);
+    final channel = repository.channels.last;
+    final generation = 'ab' * 32;
+    final room = {
+      ..._room(seats: [_me, 'fixture-peer-id'], phase: 'starting'),
+      'startSerial': 1,
+      'runtimeGeneration': generation,
+      'roomInstance': instance,
+    };
+    channel.incoming.add({'type': 'state', 'room': room, 'roomHandoff': 1});
+    channel.incoming.add({'type': 'start', 'room': room, 'serial': 1});
+    await _settle();
+    final launch = controller.nativeGameStart(generation)!;
+    for (final key in ['signal', 'gameplay']) {
+      final query = Uri.parse(launch[key] as String).queryParameters;
+      expect(query['roomInstance'], instance);
+      expect(query['room'], 'th10mp-4157');
+    }
+    controller.bindNativeGame(1);
+    NativeRoomPort.receiveFrame('{"type":"room-game-ready","serial":1}');
+    await channel.drop(code: 4008, reason: 'room handed off');
+    NativeRoomPort.receiveFrame(
+      '{"type":"room-handoff-result","owner":"game","serial":1,"ok":true}',
+    );
+    NativeRoomPort.receiveFrame(jsonEncode({
+      'type': 'room-handoff-ready',
+      'owner': 'lobby',
+      'serial': 1,
+      'ticket': 'a' * 43,
+    }));
+    await _settle();
+    expect(repository.addresses.last.queryParameters['roomInstance'], instance);
+    expect(repository.addresses.last.queryParameters['intent'], 'handoff');
+    await repository.channels.last.drop();
+  });
+
+  for (final replacement in ['same product', 'redirect', 'missing instance']) {
+    test('recovery never follows a reused code ($replacement)', () async {
+      final (:controller, :repository) = _make(
+        request: const RoomRequest(game: _game, code: '4157', watch: true),
+      );
+      final first = await _open(controller, repository);
+      _state(first, {..._room(spectators: [_me]), 'roomInstance': instance});
+      await _settle();
+      await first.drop();
+      controller.reconnect();
+      await _settle();
+      expect(repository.addresses.last.queryParameters['roomInstance'], instance);
+      final channel = repository.channels.last;
+      const otherInstance = '3ef73b98-3a6e-467a-b5c9-4e0309c390ec';
+      if (replacement == 'redirect') {
+        channel.incoming.add({
+          'type': 'room-product',
+          'product': 'th10mp',
+          'code': '4157',
+          'roomInstance': otherInstance,
+        });
+      } else {
+        _state(channel, {
+          ..._room(),
+          if (replacement != 'missing instance') 'roomInstance': otherInstance,
+        });
+      }
+      await _settle();
+      expect(controller.connection, RoomConnection.closed);
+      expect(controller.notice, RoomProblem.unavailable);
+      expect(repository.channels, hasLength(2));
+      expect(channel.sent, isEmpty);
+    });
+  }
+
   test('product redirect cycles still fail before admission', () async {
     final (:controller, :repository) = _make();
     await _open(controller, repository);
