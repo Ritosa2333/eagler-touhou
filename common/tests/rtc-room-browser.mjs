@@ -46,8 +46,8 @@ async function until(ready, label) {
   throw Error(label + '\n' + log);
 }
 
-async function run(origin, nativeSeat) {
-  const room = 'th09mp-rtc-loopback-' + (nativeSeat ?? 'web');
+async function run(origin, nativeSeat, retry = false) {
+  const room = 'th09mp-rtc-loopback-' + (nativeSeat ?? 'web') + (retry ? '-retry' : '');
   const generation = 'a'.repeat(64);
   const clients = [], pages = [], errors = [];
   let echo;
@@ -81,13 +81,13 @@ async function run(origin, nativeSeat) {
       pages.push(page);
       page.on('pageerror', error => errors.push(error.message));
       await page.evaluate(bridge);
-      await page.evaluate(({url, seat}) => {
+      await page.evaluate(({url, seat, retry}) => {
         window.Module = {eaglerOptions:{}};
         window.HEAPU8 = new Uint8Array(1024);
         HEAPU8.set(new TextEncoder().encode(url), 0);
         HEAPU8.set(new TextEncoder().encode('th09'), 512);
         window.__eaglerNetplayLanActive = true;
-        if (!connect(0, 512, seat, 2, 0)) throw Error(__eaglerPeerTransport.error);
+        if (!connect(0, 512, seat, 2, retry ? 4 : 0)) throw Error(__eaglerPeerTransport.error);
         window.state = __eaglerPeerTransport;
         window.other = 1 - seat;
         window.peer = () => state.peers.get(other);
@@ -95,7 +95,7 @@ async function run(origin, nativeSeat) {
           HEAPU8.set([sequence, seat], 640);
           return sequence === 2 ? send_to(other, 640, 2) : send(640, 2, 1);
         };
-      }, {url, seat});
+      }, {url, seat, retry});
     }
     const page = pages[0];
     const remote = pages[1] ?? page;
@@ -125,8 +125,23 @@ async function run(origin, nativeSeat) {
     assert.ok(await page.evaluate(() => first === peer().pc && !state.disconnected));
     if (echo) {
       await wait(page, () => state.rtcReplaceCapable);
-      await page.evaluate(() => peer().inputDc.close());
-      await wait(page, () => state.rtcGeneration === 1 && !state.rtcReplacing && is_open() && peer().pc !== first);
+      await page.evaluate(retry => {
+        // Keep both signaling sockets open, but withhold the first replacement's
+        // SDP and ICE from the browser so that the real relay timer expires.
+        window.withheld = 0;
+        if (retry) {
+          const receive = state.signal.onmessage;
+          state.signal.onmessage = event => {
+            const packet = JSON.parse(event.data);
+            if (packet.type === 'signal' && packet.generation === 1) ++withheld;
+            else receive(event);
+          };
+        }
+        peer().inputDc.close();
+      }, retry);
+      await page.waitForFunction(generation => state.rtcGeneration === generation &&
+        !state.rtcReplacing && is_open() && peer().pc !== first, retry ? 2 : 1, {timeout:retry ? 35000 : 15000});
+      if (retry) assert.ok(await page.evaluate(() => withheld > 0 && !state.disconnected));
     } else {
       await page.evaluate(() => {
         window.iceId = () => first.localDescription.sdp.match(/^a=ice-ufrag:(.+)$/m)[1];
@@ -144,13 +159,14 @@ async function run(origin, nativeSeat) {
       const [code] = await exit;
       assert.equal(code, 0);
       assert.ok(log.includes('RTC REPLACE room=' + room + ' run=1 generation=1'));
+      if (retry) assert.ok(log.includes('RTC REPLACE room=' + room + ' run=1 generation=2'));
     } else {
       assert.equal(await remote.evaluate(() => publish(4)), 1);
       await receive(page, 4, 1);
     }
     assert.deepEqual(errors, []);
     console.log(JSON.stringify({room, nativeSeat, signalReconnect:true, sameRun:true,
-      recovery:echo ? 'replacement' : 'ICE restart'}));
+      recovery:retry ? 'replacement retry' : echo ? 'replacement' : 'ICE restart'}));
   } catch (error) {
     console.error(log);
     for (const page of pages) console.error(await page.evaluate(() => ({
@@ -173,6 +189,8 @@ try {
   await run(origin);
   await run(origin, 0);
   await run(origin, 1);
+  await run(origin, 0, true);
+  await run(origin, 1, true);
 } finally {
   relay.kill();
   await browser.close();

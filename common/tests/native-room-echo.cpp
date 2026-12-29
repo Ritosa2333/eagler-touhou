@@ -15,7 +15,7 @@ int main(int argc, char **argv) try {
     const auto local = static_cast<std::uint8_t>(argv[2][0] - '0');
     const auto remote = static_cast<std::uint8_t>(1 - local);
     Room room;
-    room.Connect(argv[1], "th09", local, 2, false, {}, {true, false});
+    room.Connect(argv[1], "th09", local, 2, false, {}, Netplay::RoomCapabilities::InteractiveUdp(false));
     unsigned expected = 1;
     std::uint64_t firstRevision = 0;
     const auto deadline = std::chrono::steady_clock::now() + 45s;
