@@ -83,3 +83,60 @@ test('the game observes its own room, drops old actions and discards a late path
   assert.equal(hud.active,false);
   assert.equal(module.sendRoomHudChat,undefined);
 });
+
+test('a local wait can end before handoff and after a lost lobby, but never from a retired HUD',async t=>{
+  const original = globalThis.WebSocket;
+  globalThis.WebSocket = Socket;
+  globalThis.document = {documentElement:{lang:'zh'}};
+  t.after(()=>{globalThis.WebSocket = original; delete globalThis.document;});
+  const rounds = [];
+  let attached = false, requested = false, returns = 0;
+  const module = {
+    FS:{analyzePath:()=>({exists:true})},
+    HEAPU8:new Uint8Array(4096),
+    _eagler_room_hud_buffer:()=>0,
+    _eagler_room_hud_open(){attached = true;},
+    _eagler_room_hud_begin(round){rounds.push(round);},
+    _eagler_room_hud_commit(){},
+    _eagler_room_hud_favorite(){},
+    _eagler_room_hud_input:()=>0,
+    _eagler_room_hud_return_requested() {
+      assert.ok(attached);
+      const result = requested;
+      requested = false;
+      return result;
+    },
+    _eagler_room_hud_close(){attached = requested = false;},
+  };
+  const hud = createRoomHudBridge({module,onReturn:()=>{returns++;}});
+  t.after(()=>hud.close());
+  const url = 'ws://localhost/?room=TEST&lobby=a';
+  const socket = hud.openRoomSocket(url,7);
+  assert.equal(attached,true);
+  assert.equal(hud.active,false);
+  requested = true;
+  hud.frame();
+  await Promise.resolve();
+  assert.equal(returns,1);
+  socket.receive({type:'state',room:{startSerial:7,seats:[{clientId:'a'},{clientId:'b'}]}});
+  socket.receive({type:'room-handoff-result',ok:true,serial:7,owner:'game'});
+  assert.equal(hud.active,true);
+  socket.dispatchEvent(new Event('close'));
+  assert.equal(hud.active,false);
+  assert.equal(module.sendRoomHudChat,undefined);
+  assert.equal(rounds.at(-1),0);
+  assert.equal(attached,true);
+  requested = true;
+  hud.frame();
+  hud.frame();
+  await Promise.resolve();
+  assert.equal(returns,2);
+  requested = true;
+  hud.frame();
+  hud.openRoomSocket(url,8);
+  await Promise.resolve();
+  assert.equal(returns,2);
+  hud.close();
+  assert.equal(attached,false);
+  hud.frame();
+});

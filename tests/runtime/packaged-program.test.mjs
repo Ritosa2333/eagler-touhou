@@ -195,17 +195,30 @@ test('th09 validates its shared game, room functions and 96-bit handshake before
     assert.deepEqual(readFileSync(resolve(output, 'runtime-release.json')), accepted);
   };
   const loader = readFileSync(resolve(source, 'th09.mjs'));
+  const legacy = readFileSync(resolve(source, 'manifest.json'));
+  const manifest = JSON.parse(legacy);
+  const execution = {sha256: files['th09.wasm'].sha256, loaderSha256: files['th09.mjs'].sha256};
+  const attest = value => replace('manifest.json', Buffer.from(JSON.stringify({...manifest, execution: value})));
+  attest(execution);
+  await verifyRuntimeProgram(source, 'th09', 'normal', files);
+  // A different loader can have exactly the same size and Wasm URL.
+  replace('th09.mjs', Buffer.from(loader.toString().replace('load()', 'boot()')));
+  await reject(/executable identity/);
+  replace('th09.mjs', loader);
+  attest({...execution, sha256: '0'.repeat(64)});
+  await reject(/executable identity/);
+  attest({sha256: execution.sha256});
+  await reject(/executable identity/);
+  replace('manifest.json', legacy);
   replace('other.wasm', wasmFixture(programFunctions('th10', 'normal')));
   replace('th09.mjs', Buffer.from(loader.toString().replace('th09.wasm', 'other.wasm')));
   await reject(/shell.*program/);
   replace('th09.mjs', loader);
-  const metadata = readFileSync(resolve(source, 'manifest.json'));
-  const manifest = JSON.parse(metadata);
   replace('manifest.json', Buffer.from(JSON.stringify({
     ...manifest, features: {...manifest.features, thprac: true},
   })));
   await reject(/THPrac/);
-  replace('manifest.json', metadata);
+  replace('manifest.json', legacy);
   version('0'.repeat(24));
   await reject(/build does not match/);
   const required = WebAssembly.Module.exports(new WebAssembly.Module(readFileSync(resolve(source, 'th09.wasm'))))

@@ -1,0 +1,16 @@
+import assert from 'node:assert/strict';
+import {spawnSync} from 'node:child_process';
+import {readFileSync,mkdirSync,writeFileSync} from 'node:fs';
+import {resolve} from 'node:path';
+import {WASI} from 'node:wasi';
+const sdk=process.env.WASI_SDK_BIN || (process.env.WASI_SDK_ROOT && resolve(process.env.WASI_SDK_ROOT,'bin'));
+if(!sdk)throw Error('Set WASI_SDK_ROOT or WASI_SDK_BIN');
+const compiler=resolve(sdk,process.platform==='win32'?'clang++.exe':'clang++');
+const root=process.env.TH09_TEST_OUTPUT||resolve(import.meta.dirname,'../../../../ports/th09/artifacts');
+const directory='touch-bomb';
+const out=resolve(root,directory);mkdirSync(out,{recursive:true});
+const built=spawnSync(compiler,['-I'+resolve(process.env.EAGLER_COMMON_ROOT||resolve(import.meta.dirname,'../../../../common'),'include'),'--target=wasm32-wasip1','-O2','-std=c++17','-fno-exceptions','-fno-rtti','-mexec-model=reactor','-Wl,--no-entry','-Wl,--export-memory',resolve(import.meta.dirname,'touch-bomb-check.cpp'),'-o',resolve(out,'verify.wasm')],{encoding:'utf8',windowsHide:true});
+if(built.status||built.error)throw built.error??Error(built.stdout+built.stderr);
+const wasi=new WASI({version:'preview1',args:[],env:{}}),{instance}=await WebAssembly.instantiate(readFileSync(resolve(out,'verify.wasm')),{wasi_snapshot_preview1:wasi.wasiImport});wasi.initialize(instance);
+const failure=instance.exports.verify(),report={passed:failure===0,failure,checks:['touch bomb while immobile','focus preserved','no movement after hit','pulse expiry before respawn','double tap across hit','double tap during deathbomb','no menu/dialogue/replay bomb carryover','movement recovery']};
+writeFileSync(resolve(out,process.argv.includes('--before')?'before.json':'report.json'),JSON.stringify(report,null,2)+'\n');console.log(JSON.stringify(report));assert.equal(failure,0);

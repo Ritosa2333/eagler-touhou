@@ -12,6 +12,7 @@ const relayRoleParams = Object.freeze([
   "directory",
   "member",
   "intent",
+  "resetReady",
   "visibility",
   "disableCheatMovement",
   "unrated",
@@ -69,7 +70,7 @@ export function multiplayerTransportRoomId(product: string, roomCode: string): s
 
 export function buildMultiplayerLobbyRelayUrl(
   baseUrl: string,
-  { product, roomCode, roomInstance, clientId, memberId, intent, visibility, disableCheatMovement, unrated, disableLocalChargePriority, reworkPoFV, disableFocus, rapidFire, showHitboxes, ballCount, initialSpares, initialBombs, challengeMode, challengeKeepBullets, chapterThreshold, th19Rules, prankMode, playerCount, difficulty }: { product: string; roomCode: string; roomInstance?: string; clientId: string; memberId?: string; intent?: string; visibility?: "public" | "private"; disableCheatMovement?: boolean; unrated?: boolean; disableLocalChargePriority?: boolean; reworkPoFV?: boolean; disableFocus?:boolean; rapidFire?:boolean; showHitboxes?:boolean; ballCount?:number; initialSpares?:number; initialBombs?:number; challengeMode?:boolean; challengeKeepBullets?:boolean; chapterThreshold?:number; th19Rules?:number[]; prankMode?:boolean; playerCount?: number; difficulty?: number },
+  { product, roomCode, roomInstance, clientId, memberId, intent, resetReady, visibility, disableCheatMovement, unrated, disableLocalChargePriority, reworkPoFV, disableFocus, rapidFire, showHitboxes, ballCount, initialSpares, initialBombs, challengeMode, challengeKeepBullets, chapterThreshold, th19Rules, prankMode, playerCount, difficulty }: { product: string; roomCode: string; roomInstance?: string; clientId: string; memberId?: string; intent?: string; resetReady?: boolean; visibility?: "public" | "private"; disableCheatMovement?: boolean; unrated?: boolean; disableLocalChargePriority?: boolean; reworkPoFV?: boolean; disableFocus?:boolean; rapidFire?:boolean; showHitboxes?:boolean; ballCount?:number; initialSpares?:number; initialBombs?:number; challengeMode?:boolean; challengeKeepBullets?:boolean; chapterThreshold?:number; th19Rules?:number[]; prankMode?:boolean; playerCount?: number; difficulty?: number },
 ): MultiplayerLobbyRelayUrl {
   const url = relayUrl(baseUrl);
   clearRelayRole(url);
@@ -79,6 +80,7 @@ export function buildMultiplayerLobbyRelayUrl(
   url.searchParams.set("lobby", clientId);
   if (memberId) url.searchParams.set("member", memberId);
   if (intent === "join" || intent === "create") url.searchParams.set("intent", intent);
+  if (resetReady) url.searchParams.set("resetReady", "1");
   if (intent === "create") {
     url.searchParams.set("visibility", visibility === "private" ? "private" : "public");
     url.searchParams.set("disableCheatMovement", disableCheatMovement ? "1" : "0");

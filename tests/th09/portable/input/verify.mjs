@@ -1,0 +1,14 @@
+import {spawnSync} from 'node:child_process';
+import {readFileSync,mkdirSync} from 'node:fs';
+import {resolve} from 'node:path';
+import {WASI} from 'node:wasi';
+const sdk=process.env.WASI_SDK_BIN || (process.env.WASI_SDK_ROOT && resolve(process.env.WASI_SDK_ROOT,'bin'));
+if(!sdk)throw Error('Set WASI_SDK_ROOT or WASI_SDK_BIN');
+const compiler=resolve(sdk,process.platform==='win32'?'clang++.exe':'clang++');
+const root=process.env.TH09_TEST_OUTPUT||resolve(import.meta.dirname,'../../../../ports/th09/artifacts');
+const directory='motion';
+const out=resolve(root,directory);mkdirSync(out,{recursive:true});
+const result=spawnSync(compiler,['--target=wasm32-wasip1','-O2','-ffp-contract=off','-std=c++17','-fno-exceptions','-fno-rtti','-mexec-model=reactor','-Wl,--no-entry','-Wl,--export-memory',resolve(import.meta.dirname,'verify.cpp'),'-o',resolve(out,'verify.wasm')],{encoding:'utf8',windowsHide:true});
+if(result.status||result.error)throw result.error??Error(result.stdout+result.stderr);
+const wasi=new WASI({version:'preview1',args:[],env:{}}),{instance}=await WebAssembly.instantiate(readFileSync(resolve(out,'verify.wasm')),{wasi_snapshot_preview1:wasi.wasiImport});wasi.initialize(instance);
+const failure=instance.exports.verify();console.log(JSON.stringify({passed:!failure,failure}));if(failure)process.exitCode=1;

@@ -8,15 +8,15 @@ import {resolve,dirname,relative} from 'node:path';
 import {fileURLToPath,pathToFileURL} from 'node:url';
 import {createHash} from 'node:crypto';
 const workspace=resolve(fileURLToPath(new URL('../',import.meta.url))),game='th08',root=resolve(workspace,'web');
-const presentationLab=process.argv.includes('--presentation-lab'),multiplayerFixtures=process.argv.includes('--multiplayer-fixtures');
+const multiplayerFixtures=process.argv.includes('--multiplayer-fixtures');
 const multiplayer=process.argv.includes('--multiplayer')||multiplayerFixtures,printPlan=(process.argv.includes('--print-plan')||printingRuntimeInputs);
 const resourceTrace=process.argv.includes('--resource-trace');
 if(resourceTrace&&!multiplayer)throw Error('--resource-trace requires a multiplayer build');
-if(presentationLab&&multiplayer)throw Error('Presentation Lab and multiplayer are separate build variants.');
+if(process.argv.includes('--presentation-lab'))throw Error('Presentation Lab and multiplayer are separate build variants. Use ports/th08.');
 const fixture = multiplayerFixtures
   ? (await import('../../../tests/runtime/multiplayer-fixtures.mjs')).multiplayerFixtures(game)
   : null;
-const profile=multiplayerFixtures?'multiplayer-fixtures':multiplayer?'multiplayer':presentationLab?'presentation-lab':'sdl3',
+const profile=multiplayerFixtures?'multiplayer-fixtures':multiplayer?'multiplayer':'sdl3',
  out=process.env.TH08_OUTPUT?resolve(root,process.env.TH08_OUTPUT):resolve(process.env.TH08_MP_BUILD_ROOT||resolve(root,'artifacts',profile));
 if(!printPlan)if(!printingRuntimeInputs)mkdirSync(out,{recursive:true});
 const netplayRoot=resolve(process.env.EAGLER_COMMON_ROOT??resolve(workspace,'../../common'));
@@ -41,7 +41,6 @@ const wasmExportHeader=resolve(imgui,'../../include/eagler/wasm/Export.hpp');
 const compilerHeader=resolve(imgui,'../../include/eagler/compiler/Intrinsics.hpp');
 const common=['-O2','-g0','-fno-strict-aliasing','-ffp-contract=off','-DTH_SDL3=1','-DTH_NATIVE_PLATFORM=1','-DIMGUI_DISABLE_WIN32_FUNCTIONS','--use-port=sdl3','--use-port=sdl3_ttf','-I'+resolve(workspace,'portable/sdl'),'-I'+imgui];
 if(resourceTrace)common.push('-DTH_MULTIPLAYER_RESOURCE_TRACE=1');
-if(presentationLab){if(game!=='th08')throw Error('Presentation lab currently supports TH08 only');common.push('-DTH_PRESENTATION_AUDIT=1');}
 // thcrap-style offline language pack for th08. ON by default, matching the
 // always-on thprac convention; TH_ENABLE_THCRAP=0 builds the strict Japanese
 // regression baseline (LocalizationStub, no /thcrap/th08/ override reads).
@@ -97,6 +96,6 @@ const inventory=Object.fromEntries(sourceFiles.map(p=>[relative(workspace,p).rep
 for(const [path,expected] of capturedInputs)if(sha(readFileSync(path))!==expected)throw Error('Source changed during compilation; do not publish this mixed build. Rebuild: '+path);
 const sdkMetadata=resolve(sdk,'touhou-sdk.json');
 const toolchain=existsSync(sdkMetadata)?JSON.parse(readFileSync(sdkMetadata)):{emsdkRoot:relative(workspace,sdk).replaceAll('\\','/'),layout:'external'};
-const report={builtAt,game,kind:'cpp-sdl3',profile,variant:multiplayerFixtures?'multiplayer-fixtures':multiplayer?'multiplayer':'normal',diagnostic:presentationLab||multiplayerFixtures,version:game==='th10'?'3.5.1-sdl3':'3.4.1-sdl3',features:{thprac:game==='th08',languages:thcrap,focusHitbox:false},...{architecture:{loop:multiplayer&&game==='th08'?'cpp-netplay-bounded-catchup-paced':'cpp-original-cadence-skip-expired-single-tick',audio:'miniaudio-sdl3',renderer:'cpp-gles-semantic-batched',graphicsInterface:'semantic-state-texture-matrix',vertexUpload:'web-bufferData-direct-game-batches-cached-vao',files:'sdl-io-idbfs',fonts:'sdl3-ttf',input:'cpp-sdl',launcher:'eagler-touhou/1'}},sdlVersion:'3.4.2',sources,sourceFiles:inventory,sharedSources:['Renderer.cpp','Renderer.hpp','Shaders.hpp','GraphicsState.hpp','AssetPixelFormat.hpp','RenderCommands.hpp','LegacyGraphics.hpp','ExactFloat.hpp','MotionTrack.hpp'],bytes:wasm.length,sha256:sha(wasm),loaderSha256:sha(readFileSync(output)),imports:WebAssembly.Module.imports(module),exports:WebAssembly.Module.exports(module),toolchain};
+const report={builtAt,game,kind:'cpp-sdl3',profile,variant:multiplayerFixtures?'multiplayer-fixtures':multiplayer?'multiplayer':'normal',diagnostic:multiplayerFixtures,version:game==='th10'?'3.5.1-sdl3':'3.4.1-sdl3',features:{thprac:game==='th08',languages:thcrap,focusHitbox:false},...{architecture:{loop:multiplayer&&game==='th08'?'cpp-netplay-bounded-catchup-paced':'cpp-original-cadence-skip-expired-single-tick',audio:'miniaudio-sdl3',renderer:'cpp-gles-semantic-batched',graphicsInterface:'semantic-state-texture-matrix',vertexUpload:'web-bufferData-direct-game-batches-cached-vao',files:'sdl-io-idbfs',fonts:'sdl3-ttf',input:'cpp-sdl',launcher:'eagler-touhou/1'}},sdlVersion:'3.4.2',sources,sourceFiles:inventory,sharedSources:['Renderer.cpp','Renderer.hpp','Shaders.hpp','GraphicsState.hpp','AssetPixelFormat.hpp','RenderCommands.hpp','LegacyGraphics.hpp','ExactFloat.hpp','MotionTrack.hpp'],bytes:wasm.length,sha256:sha(wasm),loaderSha256:sha(readFileSync(output)),imports:WebAssembly.Module.imports(module),exports:WebAssembly.Module.exports(module),toolchain};
 report.symbolMap={file:program.symbols,sha256:sha(readFileSync(resolve(out,program.symbols)))};
 writeFileSync(resolve(out,'build.json'),JSON.stringify(report,null,2)+'\n');console.log(JSON.stringify({game,bytes:wasm.length,sha256:report.sha256,output},null,2));

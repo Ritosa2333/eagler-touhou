@@ -114,7 +114,7 @@ function launch(i,base,initial) {
     const ref=child('seat-'+i,pkg.entry,['--archive',join(content,'th09.dat'),'--save',save,'--content',content,'--no-music','--launcher-room'],
         {...profile(save),SDL_WINDOW_ACTIVATE_WHEN_SHOWN:'0',SDL_WINDOW_ACTIVATE_WHEN_RAISED:'0',SDL_AUDIODRIVER:'dummy',
             ...(linux ? {SDL_VIDEODRIVER:'x11',DISPLAY:displays[i]} : {SDL_VIDEODRIVER:'windows'}),
-            TH09_TEST_UDP_TRACE:'1',TH09_TEST_SPECTATOR_TRACE:'1'});
+            SDL_LOGGING:'app=debug'});
     ref.display=displays[i];
     ref.frames=()=>ref.output.split(/\r?\n/).filter(l=>l.startsWith('EAGLER_ROOM ')).map(l=>{
        try {return JSON.parse(l.slice(12));}catch{return {};}
@@ -235,7 +235,7 @@ async function play(base,run) {
     assert.ok(received(),'guest receives the in-game HUD shortcut');
     await toggleChat();
     const guestHandoffMs=await takeRoom(1);
-    for(let tap=0;tap<8&&!clients.every(c=>c.log.includes('UDP_FRAME'));tap++){
+    for(let tap=0;tap<8&&!clients.every(c=>c.log.includes('th09 confirmed'));tap++){
         for(const player of clients) await post(player,0x100,90,0x002c0001);
         await sleep(170);
         for(const player of clients) await post(player,0x101,90,0xc02c0001);
@@ -246,8 +246,8 @@ async function play(base,run) {
     // consuming any input. Wait for a frame beyond that match's beginning.
     const spectator=await until(()=>{
         let begin;
-        for (const [,event,value] of watcher.log.matchAll(/TH09_TEST_SPECTATOR_(BEGIN|FRAME) (\d+)(?=\s)/g)) {
-            if (event==='BEGIN') begin=Number(value);
+        for (const [,event,value] of watcher.log.matchAll(/th09 spectator (begin|frame) (\d+)(?=\s)/g)) {
+            if (event==='begin') begin=Number(value);
             else if (begin!==undefined && Number(value)>begin) return {begin, frame:Number(value)};
         }
     },'spectator playback past match start',45000);
@@ -292,7 +292,7 @@ async function play(base,run) {
     assert.deepEqual(exits,[0,0,0]);
     const hashes = clients.slice(0,2).map(({name,log}) => {
         const samples = new Map();
-        for (const [,frame,hash] of log.matchAll(/TH09_TEST_UDP_FRAME (\d+) (\d+)/g)) {
+        for (const [,frame,hash] of log.matchAll(/th09 confirmed (\d+) (\d+)/g)) {
             if (samples.has(frame))
                 assert.equal(Number(hash),samples.get(frame),name+' changed its confirmed hash at frame '+frame);
             samples.set(frame,Number(hash));
@@ -304,7 +304,7 @@ async function play(base,run) {
     assert.ok(playerFrameHashes.length, 'No comparable frame samples');
     for (const {frame,host,guest} of playerFrameHashes) assert.equal(host,guest,'Frame '+frame);
     const report={product,hostLeavesFirst,playerFrameHashes,generation,realNativeProcesses:3,
-        spectator,spectatorFrameCount:watcher.log.match(/TH09_TEST_SPECTATOR_FRAME (\d+)/g)?.at(-1),gameplayReady:true,serial:initial.serial,handoffMs,
+        spectator,spectatorFrameCount:watcher.log.match(/th09 spectator frame (\d+)/g)?.at(-1),gameplayReady:true,serial:initial.serial,handoffMs,
         oldSocketClose,seatContinuous:true,handbackMs,guestHandoffMs,guestHandbackMs,
         frontendChatForwarded:true,hudShortcut:firstPhrase,returnedFromMatch:true,normalExitCodes:exits,
         roomAdapter:'desktop launcher stdin and stdout protocol',relayUdpOffsetFixture:false};

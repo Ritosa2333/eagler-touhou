@@ -166,6 +166,13 @@ void roomRecreation(const char* font) {
     };
     check(touch(SDL_EVENT_FINGER_DOWN) && touch(SDL_EVENT_FINGER_CANCELED) &&
         !TakeRoomReturnRequest(),"cancelled wait tap");
+    check(touch(SDL_EVENT_FINGER_DOWN),"capture before focus loss");
+    SDL_Event lost{};
+    lost.type=SDL_EVENT_WINDOW_FOCUS_LOST;
+    lost.window.windowID=current;
+    HandleRoomChatEvent(lost);
+    step(0);
+    check(!TakeRoomReturnRequest(),"focus loss clicked exit");
     check(touch(SDL_EVENT_FINGER_DOWN),"capture tap while waiting");
     SetWaitingForPeer(false);
     check(touch(SDL_EVENT_FINGER_UP) && !TakeRoomReturnRequest(),"late release after recovery");

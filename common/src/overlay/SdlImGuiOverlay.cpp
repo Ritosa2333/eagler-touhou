@@ -3,6 +3,7 @@
 
 #include <SDL3/SDL.h>
 #include <imgui.h>
+#include <imgui_internal.h>
 #include <imgui_freetype.h>
 #include <imgui_impl_opengl3.h>
 #include <algorithm>
@@ -100,6 +101,9 @@ void SdlImGuiOverlay::Close() {
 void SdlImGuiOverlay::SuspendInput() {
     if (!state) return;
     ContextScope scope(state->context);
+    // A cancelled touch or lost focus is not a button release. ImGui would
+    // otherwise activate the pressed item on the next frame.
+    ImGui::ClearActiveID();
     auto& io = ImGui::GetIO();
     std::fill(std::begin(io.KeysDown), std::end(io.KeysDown), false);
     std::fill(std::begin(io.MouseDown), std::end(io.MouseDown), false);

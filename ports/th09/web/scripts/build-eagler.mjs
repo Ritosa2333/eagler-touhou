@@ -36,6 +36,10 @@ if (!Number.isFinite(Date.parse(build.builtAt))) throw Error('Rebuild TH09 to re
 if (build.kind !== 'th09-native-web-release-candidate' || build.sha256 !== sha256(wasm)) {
   throw Error('TH09 release WASM does not match its build attestation');
 }
+const loader = readFileSync(resolve(compiled, 'th09.mjs'));
+if (build.loaderSha256 !== sha256(loader)) {
+  throw Error('TH09 loader does not match this WASM build. Rebuild TH09 before packaging.');
+}
 const exports = new Set(WebAssembly.Module.exports(new WebAssembly.Module(wasm)).map(entry => entry.name));
 const required = [
   'eagler_room_hud_open','eagler_room_hud_buffer','eagler_room_hud_peer','eagler_room_hud_name',
@@ -60,11 +64,14 @@ if (missing.length) throw Error(`TH09 multiplayer WASM is missing exports: ${mis
 mkdirSync(output, { recursive: true });
 for (const [name, source] of inputs) {
   mkdirSync(resolve(output, name, '..'), { recursive: true });
-  if (hud.has(name)) writeFileSync(resolve(output,name),roomHudModule(source));
+  if (name === 'th09.mjs') writeFileSync(resolve(output, name), loader);
+  else if (name === 'th09.wasm') writeFileSync(resolve(output, name), wasm);
+  else if (hud.has(name)) writeFileSync(resolve(output,name),roomHudModule(source));
   else if(name==='competition-replay-upload.mjs')writeFileSync(resolve(output,name),readFileSync(source,'utf8').replace('../contracts/competition.mjs','./competition.mjs'));
   else copyFileSync(source, resolve(output, name));
 }
 writeFileSync(resolve(output, 'manifest.json'), JSON.stringify({
+  execution: { sha256: build.sha256, loaderSha256: build.loaderSha256 },
   game: 'th09', protocol: 'eagler-touhou/1', features: { thprac: false, languages: true, focusHitbox: false },
 }, null, 2) + '\n');
 // version.json is generation-local: shared-netplay.mjs compares both peers'

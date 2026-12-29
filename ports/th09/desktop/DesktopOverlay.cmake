@@ -42,10 +42,6 @@ eagler_add_room_chat(th09)
 set_property(TARGET th09 APPEND PROPERTY EAGLER_NATIVE_RUNTIME_FILES
     "${EAGLER_COMMON_ROOT}/fonts/blend.bin" "${EAGLER_COMMON_ROOT}/fonts/codepages.bin"
     "${EAGLER_COMMON_ROOT}/fonts/msgothic.ttc" "${EAGLER_COMMON_ROOT}/fonts/Umefont.LICENSE.html")
-option(TH09_NATIVE_ROOM_TEST "Enable unattended native room validation" OFF)
-if(TH09_NATIVE_ROOM_TEST)
-    target_compile_definitions(th09 PRIVATE TH09_NATIVE_ROOM_TEST=1)
-endif()
 add_custom_command(TARGET th09 POST_BUILD
     COMMAND "${CMAKE_COMMAND}" -E copy_if_different "${account_imgui}/LICENSE.txt" "$<TARGET_FILE_DIR:th09>/LICENSE-ImGui.txt"
     COMMAND "${CMAKE_COMMAND}" -E copy_if_different "${EAGLER_COMMON_ROOT}/fonts/unifont.otf" "$<TARGET_FILE_DIR:th09>/unifont.otf"

@@ -1,6 +1,5 @@
 #include "PlayerSimulation.hpp"
 #include "Presentation.hpp"
-#include "PresentationAudit.hpp"
 #ifdef TH_ENABLE_MULTIPLAYER_GAMEPLAY
 #include "../multiplayer/PlayerPresentation.hpp"
 #endif
@@ -163,7 +162,6 @@ bool PlayerSimulation::draw(const Vec2& offset,bool impacts,u8 proximity_alpha){
         return !failed;
     }
 #endif
-    TH08_AUDIT_SCOPE(Player,&state.motion,state.motion.animation.currentTimeInScript.current,impacts?1:0);
     const bool failed_before=failed;const auto shot_failure_before=shots.failure;
     if(!presentation::render_only)synchronize_shots();shots.draw(impacts,offset,proximity_alpha);if(!presentation::render_only)failed|=shots.failure!=PlayerShots::Failure::None;
     if(!impacts){

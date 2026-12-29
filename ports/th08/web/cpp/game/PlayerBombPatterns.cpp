@@ -116,19 +116,4 @@ bool PlayerBombPatterns::draw_marisa(const Vec2& offset){
 void PlayerBombPatterns::draw_yukari(const Vec2& offset){
     tint(0x802020d0);auto& object=objects.objects[0];const Vec3 position=presentation_position(0);for(i32 i=0;i<2;++i){auto& source=object.animation[i];AnmVm copy;if(presentation::render_only){copy=source;presentation_visual(0,u32(i),copy);}auto& vm=presentation::render_only?copy:source;TH08_AUDIT_SCOPE(PlayerBomb,&object,source.currentTimeInScript.current,(u32(object.state)<<8)|u32(i));vm.pos=add(position,vm.pos2);vm.pos.x=Scalar::add(offset.x,vm.pos.x);vm.pos.y=Scalar::add(offset.y,vm.pos.y);vm.pos.z=i?0:.01f;actions.draw(vm,true);}
 }
-#if defined(TH_PRESENTATION_AUDIT)
-const float* PlayerBombPatterns::audit_presentation_sample(uintptr_t object,u32 part)const{
-    static float out[24];std::fill(out,out+24,0.0f);
-    const auto* begin=objects.objects;const auto* end=objects.objects+128;const auto* current=reinterpret_cast<const PlayerBombObject*>(object);
-    if(current<begin||current>=end||part>=8)return out;
-    const size_t index=size_t(current-begin);const auto& before=presentation_previous[index];const auto& vm=current->animation[part];
-    const auto& visual=part?presentation_additional[part-1]:before.visual;const i32 previous_age=part?presentation_additional_age[part-1]:before.age;
-    out[0]=float(index);out[1]=float(before.state);out[2]=float(current->state);out[3]=float(before.script);out[4]=float(vm.scriptIndex);
-    out[5]=float(previous_age);out[6]=float(vm.currentTimeInScript.current);out[7]=before.position.x;out[8]=before.position.y;out[9]=before.position.z;
-    out[10]=current->position.x;out[11]=current->position.y;out[12]=current->position.z;out[13]=visual.scale.x;out[14]=visual.scale.y;
-    out[15]=vm.scale.x;out[16]=vm.scale.y;out[17]=float(visual.color1.a);out[18]=float(vm.color1.a);out[19]=float(visual.continuous);
-    out[20]=float(presentation::VisualSample::continuous_fields(vm));out[21]=float(presentation_marker.last_epoch&0xffffffu);out[22]=float(bomb.timer.current);out[23]=float(current->frame);
-    return out;
-}
-#endif
 }

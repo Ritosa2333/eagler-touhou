@@ -26,11 +26,12 @@ store.save("th06mp", {
   roomSettingsOpen: true,
 });
 
+assert.equal("ready" in JSON.parse(storage.getItem(multiplayerRoomSessionStorageKey("th06mp"))), false,
+  "a document cannot save a player's ready decision");
 assert.deepEqual(store.load({ product: "th06mp", roomCode: "1234", playerCounts: [2, 3], difficulties: ["0", "1", "2", "3"] }), {
   product: "th06mp",
   room: { code: "1234", playerCount: 3, difficulty: 3, created: true, visibility: "public", disableCheatMovement: false },
   seat: 2,
-  ready: true,
   spectatorRequested: false,
   roomSettingsOpen: true,
 }, "restored room state must normalize catalog-bounded fields and never restore spectator intent for a seated player");
@@ -61,7 +62,6 @@ assert.deepEqual(store.load({ product: "th07mp", roomCode: "4321", playerCounts:
   product: "th07mp",
   room: { code: "4321", playerCount: 3, difficulty: 0, created: false, visibility: "public", disableCheatMovement: false },
   seat: null,
-  ready: true,
   spectatorRequested: true,
   roomSettingsOpen: true,
 });

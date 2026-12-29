@@ -123,4 +123,4 @@ cmake --build artifacts/check-th17 --target th17-multiplayer-session
 ctest --test-dir artifacts/check-th17 -R '^th17-multiplayer-session$' --no-tests=error --output-on-failure
 ```
 
-[三席回归](../../common/tests/frame-driver-test.cpp)还覆盖重演期间收到更早的修正。在启用测试的公共组件构建目录运行 `ctest -R '^eagler-common[.]frame-driver$' --no-tests=error --output-on-failure`。时钟和输出分别核对 [th08 帧调度](../../tests/th08/network-frame-schedule-test.cpp)和 [th09 实际世界回放](../../ports/th09/web/tests/multiplayer/output-history-browser.mjs)。
+[三席回归](../../common/tests/frame-driver-test.cpp)还覆盖重演期间收到更早的修正。在启用测试的公共组件构建目录运行 `ctest -R '^eagler-common[.]frame-driver$' --no-tests=error --output-on-failure`。时钟和输出分别核对 [th08 帧调度](../../tests/th08/network-frame-schedule-test.cpp)和 [th09 实际世界回放](../../tests/th09/web/multiplayer/output-history-browser.mjs)。

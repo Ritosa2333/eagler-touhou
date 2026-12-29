@@ -6,9 +6,6 @@
 #include <chrono>
 #include <future>
 #include <thread>
-#if TH09_NATIVE_ROOM_TEST
-#include "../../../common/tests/NativeRoomHandoffAutomation.hpp"
-#endif
 
 #include <SDL3/SDL_stdinc.h>
 #include <array>
@@ -150,9 +147,6 @@ public:
 
 NativeLobby::Config lobbyConfig(std::string relay, std::string client, std::string member) {
     NativeLobby::Config config{std::move(relay),"th09mp",std::move(client),std::move(member),2,site()};
-#if TH09_NATIVE_ROOM_TEST
-    config.allowLocalAccountTest = !environment("TH09_NATIVE_ROOM_AUTOMATION").empty();
-#endif
     config.extension = std::make_shared<LobbyRatings>();
     return config;
 }
@@ -197,10 +191,6 @@ void RoomLobby::Close() {
 
 bool RoomLobby::Poll() {
     if (!service) return false;
-#if TH09_NATIVE_ROOM_TEST
-    static const auto automation = environment("TH09_NATIVE_ROOM_AUTOMATION");
-    if (!automation.empty()) Netplay::testing::PumpRoomHandoff(*service,automation);
-#endif
     auto next = service->TakeSnapshot();
     if (!next.is_object()) return false;
     snapshot = std::move(next);

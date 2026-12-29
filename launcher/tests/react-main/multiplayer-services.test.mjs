@@ -1504,7 +1504,8 @@ test('room restores created directory session and dispose preserves reload stora
   assert.equal(socket.sent.some(message => message.type === 'settings'), false);
   assert.equal(service.getSnapshot().room.difficulty, 2);
   assert.equal(service.getSnapshot().seat, 0);
-  assert.equal(service.getSnapshot().ready, true);
+  assert.equal(service.getSnapshot().ready, false);
+  assert.equal(request.get('resetReady'), '1');
   assert.equal(service.getSnapshot().roomSettingsOpen, true);
   service.dispose();
   assert.ok(session.getItem(owner.multiplayerRoomSessionStorageKey('th06mp')));
@@ -1642,6 +1643,117 @@ async function withLocalRelay(exercise, env = {}) {
   }
 }
 
+// Exercise the browser's actual socket close, the first snapshot on a new
+// document, a delayed old close, and the back-forward cache restore path.
+for (const [product,transition] of [['th08mp','reload'], ['th09mp','bfcache'], ['th10mp','overlap']])
+  test('a prepared seat needs a fresh click after ' + transition + ' in ' + product, {timeout:15000}, async () => {
+    await withLocalRelay(async ({fixture,sockets,wait}) => {
+      const code = '8040', memberId = () => 'returning_member_8040';
+      const host = fixture(), guest = fixture({memberId});
+      const lobby = () => host.service.getSnapshot();
+      guest.identity.retainLobbyClientId(product,'returning_8040');
+      host.service.enterRoom(product,code,true);
+      await wait(() => lobby().room?.seats?.[0], 'host seated');
+      guest.service.enterRoom(product,code,false);
+      await wait(() => guest.service.getSnapshot().room?.synced, 'joined');
+      await guest.service.takeSeat(1);
+      await wait(() => guest.service.getSnapshot().seat === 1 && lobby().room.seats[1], 'guest seated');
+      await host.service.toggleReady();
+      await guest.service.toggleReady();
+      await wait(() => lobby().canStart, 'both ready');
+      const before = lobby().room, original = before.seats[1];
+      const url = 'https://launcher.invalid/?j=' + owner.encodeRoomInvite({g:product, r:code, f:true});
+      const restored = transition === 'bfcache' ? guest :
+        fixture({sessions:guest.sessions, identity:guest.identity, memberId});
+      if (transition !== 'overlap') {
+        guest.service.pageHide();
+        if (transition === 'reload') guest.service.dispose();
+        await wait(() => !lobby().canStart,'host start blocked');
+        const seat = lobby().room.seats[1];
+        assert.equal(seat?.clientId,original.clientId);
+        assert.equal(seat.offline,true);
+        assert.equal(seat.ready,false);
+      }
+      const published = [];
+      restored.service.subscribe(() => published.push(restored.service.getSnapshot().ready));
+      if (transition === 'bfcache') restored.service.pageShow(true);
+      else assert.equal(restored.service.restoreInvite(url),true);
+      assert.equal(restored.service.getSnapshot().ready,false);
+      await wait(() => restored.service.getSnapshot().connected && restored.service.getSnapshot().room?.synced &&
+        !lobby().room.seats[1]?.offline && !lobby().canStart, 'same seat online without consent');
+      if (transition === 'overlap') guest.service.dispose();
+      assert.equal(published.includes(true),false,'no transient ready before the first click');
+      assert.equal(restored.service.getSnapshot().seat,1);
+      assert.equal(lobby().room.roomInstance,before.roomInstance);
+      assert.equal(lobby().room.seats[0].ready,true);
+      assert.equal(lobby().room.seats[1].ready,false);
+      // Relay must enforce it even if a previously enabled start was in flight.
+      sockets[0].send(JSON.stringify({type:'start'}));
+      await wait(() => host.events.some(([type]) => type === 'notify') || lobby().startSerial > 0,'start answered');
+      assert.equal(lobby().startSerial,0);
+      assert.equal(lobby().room.phase,'lobby');
+      await restored.service.toggleReady();
+      await wait(() => lobby().canStart,'manual re-confirmation');
+      restored.service.leave();
+      await wait(() => lobby().room.seats[1] === null,'deliberate departure bypasses the grace period');
+      assert.equal(guest.session.getItem(owner.multiplayerRoomSessionStorageKey(product)),null);
+    });
+  });
+
+test('a lone owner can reload into the same private room without replacing the selected loadout', {timeout:15000}, async () => {
+  await withLocalRelay(async ({fixture,wait,sockets}) => {
+    const product = 'th08mp', code = '8042', host = fixture();
+    const current = () => host.service.getSnapshot();
+    host.service.enterRoom(product,code,true);
+    await wait(() => current().room?.seats?.[0], 'only host seated');
+    host.service.setRoomSettings({visibility:'private'});
+    host.service.changeLoadout(1);
+    await wait(() => current().room.visibility === 'private' && current().room.seats[0].loadout === 1, 'host settings');
+    await host.service.toggleReady();
+    await wait(() => current().room.seats[0].ready, 'host prepared');
+    const {roomInstance} = current().room;
+    host.service.pageHide();
+    host.service.dispose();
+    await wait(() => sockets[0].readyState === WebSocket.CLOSED, 'old document closed');
+    // Local preferences may not have been saved, e.g. in a private window.
+    const restored = fixture({sessions:host.sessions, identity:host.identity});
+    const next = () => restored.service.getSnapshot();
+    const url = 'https://launcher.invalid/?j=' + owner.encodeRoomInvite({g:product,r:code,f:true});
+    assert.equal(restored.service.restoreInvite(url),true);
+    await wait(() => next().room?.seats?.[0]?.resource?.status === 'ready', 'resources rechecked');
+    assert.equal(next().room.roomInstance,roomInstance);
+    assert.equal(next().room.visibility,'private');
+    assert.equal(next().seat,0);
+    assert.equal(next().room.seats[0].loadout,1);
+    assert.equal(next().ready,false);
+    await restored.service.toggleReady();
+    await wait(() => next().room.seats[0].ready, 'owner prepared again');
+    sockets[1].terminate();
+    await wait(() => !next().connected, 'socket lost without a document change');
+    restored.clock.tick(650);
+    await wait(() => next().connected && next().room.synced, 'owner socket recovered');
+    assert.equal(next().ready,true,'an in-place transport retry keeps the fresh click');
+  });
+});
+
+test('a page that stays closed releases a reserved host when the configured grace expires', {timeout:15000}, async () => {
+  await withLocalRelay(async ({fixture,wait}) => {
+    const product = 'th10mp', code = '8041', host = fixture(), guest = fixture({memberId:()=> 'member_8041'});
+    guest.identity.retainLobbyClientId(product,'guest_8041');
+    host.service.enterRoom(product,code,true);
+    await wait(() => host.service.getSnapshot().room?.seats?.[0], 'host seated');
+    guest.service.enterRoom(product,code,false);
+    const seat = () => guest.service.getSnapshot().room?.seats?.[0];
+    await wait(() => seat(), 'guest sees host');
+    host.service.dispose();
+    await wait(() => seat()?.offline || !seat(), 'disconnect observed');
+    assert.equal(seat()?.offline,true);
+    await wait(() => seat() === null,'reservation expired');
+    await guest.service.takeSeat(0);
+    await wait(() => guest.service.getSnapshot().seat === 0, 'freed seat usable');
+  },{EAGLER_NETPLAY_LOBBY_RECONNECT_GRACE_MS:'600'});
+});
+
 test('live relay restores a private room without publishing stale host settings', { timeout: 15000 }, async () => {
   await withLocalRelay(async ({fixture, sockets, wait}) => {
     const host = fixture(), product = 'th08mp', code = '8034';
@@ -1756,8 +1868,8 @@ for (const destination of ['th08mp', 'th10mp']) test('a saved participant cannot
     await guest.service.takeSeat(1);
     await wait(() => guest.service.getSnapshot().seat === 1, 'participant seated');
     const saved = guest.session.getItem(owner.multiplayerRoomSessionStorageKey(product));
-    // Close both sockets, preserving the last document snapshot.
-    guest.service.dispose();
+    // Deliberately vacate both seats, then try the stale document snapshot.
+    guest.service.leave();
     await wait(() => host.service.getSnapshot().room?.seats?.[1] === null, 'participant left');
     host.service.leave();
     await wait(() => sockets.every(s => s.readyState === WebSocket.CLOSED), 'first room closed');

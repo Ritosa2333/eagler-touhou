@@ -2106,6 +2106,21 @@ function normalizeDisplayName(value) {
     .join('');
 }
 
+// Returning to a seat from another document requires a fresh ready click.
+// Keep the other seats and the current settings version intact.
+function resetParticipantReady(room, clientId) {
+  if (room.lobby.phase !== 'lobby') return false;
+  const seat = room.lobby.seats[lobbySeatOf(room, clientId)];
+  if (!seat) return false;
+  seat.ready = false;
+  seat.readyVersion = 0;
+  // The previous document's resources are no longer mounted. Its successor
+  // must recheck them without invalidating the other players' ready votes.
+  seat.resource = null;
+  seat.runtimeGeneration = undefined;
+  return true;
+}
+
 function invalidateLobbyReady(room) {
   room.lobby.settingsVersion++;
   for (const seat of room.lobby.seats) {
@@ -2385,6 +2400,9 @@ function handleLobbyConnection(socket, roomId, clientId, memberId, intent, initi
   }
   const previous = room.lobbyClients.get(clientId);
   const resumingSeat = !previous && lobbySeatOf(room, clientId) >= 0;
+  // A replacement connection can arrive before the previous document closes.
+  // Invalidate before the first snapshot or a queued start can see the old vote.
+  const resetReady = !handoff && initialPolicy?.resetReady && resetParticipantReady(room, clientId);
   if (!handoff && previous && previous !== socket && previous.readyState === WebSocket.OPEN)
     previous.close(1000, 'lobby reconnected');
   room.lobbyClients.set(clientId, socket);
@@ -2427,7 +2445,7 @@ function handleLobbyConnection(socket, roomId, clientId, memberId, intent, initi
     sendLobby(socket,{type:'chat-history',...history,room:room.id,entries});
   }).catch(()=>{});
   listenTogether?.sync(room, clientId);
-  if (pendingDisconnect || resumingSeat) broadcastLobby(room);
+  if (pendingDisconnect || resumingSeat || resetReady) broadcastLobby(room);
   let probeBudget = 0,
     probeWindow = Date.now();
   const acceptLobby = createRelayMessageGate({
@@ -3344,6 +3362,7 @@ function handleLobbyConnection(socket, roomId, clientId, memberId, intent, initi
         if (seatChanged) invalidateLobbyReady(room);
         if (seatChanged || spectatorChanged) broadcastLobby(room);
       } else if (lobbySeatOf(room, clientId) >= 0) {
+        if (code === 1000 && String(reason) === 'page hidden') resetParticipantReady(room, clientId);
         reserveRoomRole(room, clientId);
         // Keep the seat visible during a short network transition. Clients can
         // show it as reconnecting instead of presenting an empty room.
@@ -3582,6 +3601,7 @@ server.on('connection', (socket, request) => {
       return;
     }
     handleLobbyConnection(socket, roomId, lobbyClient, memberId, url.searchParams.get('intent'), {
+      resetReady: url.searchParams.get('resetReady') === '1',
       visibility: url.searchParams.get('visibility'),
       disableCheatMovement: url.searchParams.get('disableCheatMovement') === '1',
       unrated: url.searchParams.get('unrated') === '1',

@@ -2,9 +2,6 @@
 #include "RoomLobby.hpp"
 #include <imgui.h>
 #include <SDL3/SDL.h>
-#if TH09_NATIVE_ROOM_TEST
-#include <GLES3/gl3.h>
-#endif
 #include "Th09QuickChat.hpp"
 
 #include <eagler/overlay/AccountPanel.hpp>
@@ -23,9 +20,6 @@
 #include <optional>
 #include <string_view>
 #include <utility>
-#if TH09_NATIVE_ROOM_TEST
-#include <fstream>
-#endif
 
 namespace Th09Overlay {
 namespace {
@@ -61,28 +55,7 @@ constexpr int chatBottomMargin(ChatPlacement placement) {
 }
 
 struct HudMargins { int left = 16, chatRight = 0, chatBottom = chatBottomMargin(defaultChatPlacement), bottom = 14; };
-#if TH09_NATIVE_ROOM_TEST
-struct Preview {
-    bool enabled = false, controls = true, editing = false;
-    std::array<char,256> name{"花映塚试玩玩家"};
-    int whr = 1111, route = 0, rtt = 11, variation = 8;
-    MatchStats stats{2,8,1,1};
-    ChatPlacement chatPlacement = defaultChatPlacement;
-    HudMargins margins;
-    std::vector<ChatLine> messages;
-    Bounds panel;
-};
-Preview preview;
-constexpr const char* previewRoutes[]{"nat4","UDP","direct","Swarm","TURN"};
-#endif
 
-bool previewEnabled() {
-#if TH09_NATIVE_ROOM_TEST
-    return preview.enabled;
-#else
-    return false;
-#endif
-}
 std::string routeSwitchText;
 std::string directPort;
 bool directPage = false;
@@ -116,15 +89,10 @@ bool gameOwnsInput() {
         phase == RoomPhase::spectating || phase == RoomPhase::results;
 }
 
-bool roomChatAvailable() { return !directPage && (gameOwnsInput() || previewEnabled()); }
-
+bool roomChatAvailable() { return !directPage && gameOwnsInput(); }
 
 void updateCursor() {
-    const bool needed = visible || routeSwitchAvailable
-#if TH09_NATIVE_ROOM_TEST
-        || (preview.enabled && preview.controls)
-#endif
-        ;
+    const bool needed = visible || routeSwitchAvailable;
     if (needed == cursorOwned) return;
     cursorOwned = needed;
     if (needed) {
@@ -212,13 +180,6 @@ void choosePhrase(unsigned slot) {
     const auto index = composer.Index(slot);
     if (index >= th09::desktop::quickPhrases.size()) return;
     const auto& phrase = th09::desktop::quickPhrases[index];
-#if TH09_NATIVE_ROOM_TEST
-    if (preview.enabled) {
-        if (preview.messages.size() == 5) preview.messages.erase(preview.messages.begin());
-        preview.messages.push_back({preview.name.data(),std::string(phrase.text)});
-        return;
-    }
-#endif
     sendPhrase(std::string(phrase.id));
 }
 
@@ -231,13 +192,6 @@ void drawConnection(ImDrawList& draw, float left, float bottom, float scale) {
     auto status = connectionStatus;
     std::string name;
     std::optional<int> whr;
-#if TH09_NATIVE_ROOM_TEST
-    if (preview.enabled) {
-        status = {{previewRoutes[preview.route],preview.rtt,preview.variation,false},2};
-        name = preview.name.data();
-        if (preview.whr >= 0) whr = preview.whr;
-    } else
-#endif
     {
         if (status.link.route.empty() || !status.player) return;
         const auto& roster = seats(room());
@@ -256,27 +210,16 @@ void drawConnection(ImDrawList& draw, float left, float bottom, float scale) {
 }
 
 void drawMatchStats(ImDrawList& draw, float left, float scale) {
-    const auto stats =
-#if TH09_NATIVE_ROOM_TEST
-        preview.enabled ? std::optional<MatchStats>(preview.stats) :
-#endif
-        matchStats.Take();
+    const auto stats = matchStats.Take();
     if (stats) eagler::overlay::DrawMatchStats(draw,{left,canvas.min.y + scale},scale,*stats,lobbyGui.BoldFont());
 }
 
 void drawChatPicker(float width, float scale) {
-    const auto result = composer.Draw(width,scale,field(snapshot,"registered",false) || previewEnabled(),
+    const auto result = composer.Draw(width,scale,field(snapshot,"registered",false),
         th09::desktop::quickPhrases.size(),[](unsigned index){ return th09::desktop::quickPhrases[index].text; });
     if (result.returnToRoom) returnRequest = true;
     if (result.slot >= 0) choosePhrase(static_cast<unsigned>(result.slot));
     if (result.text.empty()) return;
-#if TH09_NATIVE_ROOM_TEST
-    if (preview.enabled) {
-        if (preview.messages.size() == 5) preview.messages.erase(preview.messages.begin());
-        preview.messages.push_back({preview.name.data(),result.text});
-        return;
-    }
-#endif
     send({{"type","free-chat"},{"text",result.text},{"serial",field(room(),"startSerial",0u)}});
 }
 
@@ -294,80 +237,18 @@ void drawChatHud(float right, float bottom, float scale) {
         return;
     }
 
-    const auto& messages =
-#if TH09_NATIVE_ROOM_TEST
-        preview.enabled ? preview.messages :
-#endif
-        gameChat;
     const auto* font = lobbyGui.BoldFont();
     if (!font) font = ImGui::GetFont();
-    const auto hit = gameChatHud.Draw(canvas,right,bottom,scale,messages,font,visible,drawChatPicker);
+    const auto hit = gameChatHud.Draw(canvas,right,bottom,scale,gameChat,font,visible,drawChatPicker);
     chatToggle = hit.toggle;
     chatHistory = hit.history;
     chatPanel = hit.picker;
     if (hit.togglePressed) toggleChat();
 }
 
-#if TH09_NATIVE_ROOM_TEST
-void drawPreviewControls(float scale) {
-    preview.panel = {};
-    if (!preview.enabled || !preview.controls) return;
-    ImGui::SetNextWindowPos({canvas.min.x + 16 * scale,canvas.min.y + 38 * scale},ImGuiCond_FirstUseEver);
-    ImGui::SetNextWindowSize({258 * scale,0});
-    ImGui::Begin("浮层调试  F8",nullptr,ImGuiWindowFlags_AlwaysAutoResize | ImGuiWindowFlags_NoSavedSettings);
-    ImGui::SetWindowFontScale(.78f * scale);
-    ImGui::SetNextItemWidth(145 * scale);
-    ImGui::InputText("昵称",preview.name.data(),preview.name.size());
-    preview.editing = ImGui::IsItemActive();
-    ImGui::SetNextItemWidth(145 * scale);
-    ImGui::Combo("线路",&preview.route,previewRoutes,IM_ARRAYSIZE(previewRoutes));
-    ImGui::SetNextItemWidth(145 * scale);
-    ImGui::InputInt("WHR",&preview.whr);
-    preview.editing |= ImGui::IsItemActive();
-    ImGui::SetNextItemWidth(145 * scale);
-    ImGui::InputInt("延迟 ms",&preview.rtt);
-    preview.editing |= ImGui::IsItemActive();
-    ImGui::SetNextItemWidth(145 * scale);
-    ImGui::InputInt("抖动 ms",&preview.variation);
-    preview.editing |= ImGui::IsItemActive();
-    const auto margin = [&](const char* name, int& value, int minimum) {
-        ImGui::SetNextItemWidth(145 * scale);
-        ImGui::SliderInt(name,&value,minimum,120,"%d px",ImGuiSliderFlags_AlwaysClamp);
-        preview.editing |= ImGui::IsItemActive();
-    };
-    margin("左边距",preview.margins.left,0);
-    margin("聊天右边距",preview.margins.chatRight,0);
-    int placement = static_cast<int>(preview.chatPlacement);
-    ImGui::SetNextItemWidth(145 * scale);
-    if (ImGui::Combo("聊天位置",&placement,"框外\0贴能量条\0")) {
-        preview.chatPlacement = static_cast<ChatPlacement>(placement);
-        preview.margins.chatBottom = chatBottomMargin(preview.chatPlacement);
-    }
-    margin("聊天下边距",preview.margins.chatBottom,0);
-    margin("下边距",preview.margins.bottom,13);
-    bool open = visible;
-    if (ImGui::Checkbox("展开聊天",&open)) {
-        if (open) { visible = true; updateCursor(); }
-        else hide();
-    }
-    if (ImGui::Button("加入样例")) choosePhrase(8);
-    ImGui::SameLine();
-    if (ImGui::Button("清空聊天")) preview.messages.clear();
-    const auto at = ImGui::GetWindowPos(), size = ImGui::GetWindowSize();
-    preview.panel = {at,{at.x + size.x,at.y + size.y}};
-    ImGui::End();
-}
-#endif
-
 void drawHud() {
     const float scale = std::min((canvas.max.x - canvas.min.x)/640.f,(canvas.max.y - canvas.min.y)/480.f);
     HudMargins margins;
-#if TH09_NATIVE_ROOM_TEST
-    if (preview.enabled) {
-        drawPreviewControls(scale);
-        margins = preview.margins;
-    }
-#endif
     const float left = canvas.min.x + margins.left * scale;
     const float bottom = canvas.max.y - margins.bottom * scale;
     auto* draw = ImGui::GetBackgroundDrawList();
@@ -396,7 +277,6 @@ void drawHud() {
     const float right = canvas.max.x - margins.chatRight * scale;
     drawChatHud(right,canvas.max.y - margins.chatBottom * scale,scale);
 }
-
 
 void lobbyAction(const std::string& action, const std::string& value = {}) {
     if (action == "open-direct" || action == "close-direct") {
@@ -641,10 +521,6 @@ void loadRoomIdentity() {
 
 bool Open(SDL_Window* window) {
     owner = window;
-#if TH09_NATIVE_ROOM_TEST
-    preview = {};
-    preview.enabled = environment("TH09_NATIVE_HUD_PREVIEW") == "1";
-#endif
     build.clear();
     generation.clear();
     return true;
@@ -667,9 +543,6 @@ void Close() {
     directPort.clear();
     connectionStatus = {};
     matchStats.Update({});
-#if TH09_NATIVE_ROOM_TEST
-    preview = {};
-#endif
     chatPanel = chatHistory = switchButton = chatToggle = {};
     chatFinger.reset();
     composer.editing = pointerPressed = false;
@@ -683,7 +556,7 @@ void Close() {
 bool ShowLobby() {
     if (!owner || !ensureLobbyGui()) return false;
     loadRoomIdentity();
-    if (!previewEnabled() && !directPage && !room_lobby().Open()) issue = "尚未配置联机服务器";
+    if (!directPage && !room_lobby().Open()) issue = "尚未配置联机服务器";
     if (!visible) {
         visible = true;
         updateCursor();
@@ -712,19 +585,7 @@ bool HandleEvent(const SDL_Event& event) {
         }
         return true;
     }
-#if TH09_NATIVE_ROOM_TEST
-    if (preview.enabled && event.type == SDL_EVENT_KEY_DOWN && !event.key.repeat && event.key.scancode == SDL_SCANCODE_F8) {
-        preview.controls = !preview.controls;
-        preview.editing = false;
-        lobbyGui.SuspendInput();
-        updateCursor();
-        return true;
-    }
-    if (preview.enabled && preview.editing &&
-        (event.type == SDL_EVENT_KEY_DOWN || event.type == SDL_EVENT_KEY_UP ||
-         event.type == SDL_EVENT_TEXT_EDITING || event.type == SDL_EVENT_TEXT_INPUT)) return lobbyGui.HandleEvent(event);
-#endif
-    if (visible && !gameOwnsInput() && !previewEnabled() && accountForm && lobbyGui.HandleEvent(event)) return true;
+    if (visible && !gameOwnsInput() && accountForm && lobbyGui.HandleEvent(event)) return true;
     if (event.type == SDL_EVENT_KEY_DOWN && event.key.scancode == SDL_SCANCODE_ESCAPE && escapeAvailable) {
         if (!event.key.repeat) escapeRequest = true;
         return true;
@@ -741,13 +602,10 @@ bool HandleEvent(const SDL_Event& event) {
         toggleChat();
         return true;
     }
-    if (visible && !gameOwnsInput() && !previewEnabled()) return lobbyGui.HandleEvent(event);
+    if (visible && !gameOwnsInput()) return lobbyGui.HandleEvent(event);
     if (event.type == SDL_EVENT_WINDOW_FOCUS_LOST) {
         pointerPressed = composer.editing = false;
         chatFinger.reset();
-#if TH09_NATIVE_ROOM_TEST
-        preview.editing = false;
-#endif
         return lobbyGui.HandleEvent(event);
     }
     if (visible && event.type == SDL_EVENT_KEY_DOWN && event.key.scancode == SDL_SCANCODE_ESCAPE && !composer.editing) {
@@ -775,11 +633,7 @@ bool HandleEvent(const SDL_Event& event) {
             (chatFinger || hitChatToggle(event.button.x,event.button.y,true))) return true;
         const bool hit = chatPanel.Contains(event.button.x,event.button.y) ||
             chatHistory.Contains(event.button.x,event.button.y) ||
-            switchButton.Contains(event.button.x,event.button.y) || hitChatToggle(event.button.x,event.button.y)
-#if TH09_NATIVE_ROOM_TEST
-            || (preview.enabled && preview.panel.Contains(event.button.x,event.button.y))
-#endif
-            ;
+            switchButton.Contains(event.button.x,event.button.y) || hitChatToggle(event.button.x,event.button.y);
         if (event.type == SDL_EVENT_MOUSE_BUTTON_DOWN && event.button.button == SDL_BUTTON_LEFT)
             pointerPressed = hit;
         const bool handled = pointerPressed || hit;
@@ -792,9 +646,6 @@ bool HandleEvent(const SDL_Event& event) {
 }
 
 bool CapturesKeyboard() {
-#if TH09_NATIVE_ROOM_TEST
-    if (preview.enabled) return preview.editing || composer.editing;
-#endif
     return visible && (!gameOwnsInput() || composer.editing);
 }
 
@@ -803,101 +654,7 @@ bool NeedsPresentation() {
 }
 
 void Composite(int x, int y, int width, int height) {
-#if TH09_NATIVE_ROOM_TEST
-    static const auto automation = environment("TH09_NATIVE_ROOM_AUTOMATION");
-    static unsigned tick = 0;
-    if (!automation.empty() && ++tick % 20 == 0) {
-        const auto input = std::filesystem::path(automation) / "action.json";
-        std::ifstream file(input);
-        if (file) {
-            auto command = Json::parse(file,nullptr,false);
-            file.close();
-            std::filesystem::remove(input);
-            const auto kind = field(command,"type",std::string{});
-            if (kind == "hud-preview" && preview.enabled) {
-                preview.whr = field(command,"whr",preview.whr);
-                preview.rtt = field(command,"rtt",preview.rtt);
-                preview.variation = field(command,"variation",preview.variation);
-                preview.margins.left = std::clamp(field(command,"left",preview.margins.left),0,120);
-                preview.margins.chatRight = std::clamp(field(command,"right",preview.margins.chatRight),0,120);
-                if (command.contains("chatPlacement")) {
-                    preview.chatPlacement = field(command,"chatPlacement",std::string{}) == "gauge" ?
-                        ChatPlacement::overGauge : ChatPlacement::outsidePlayfield;
-                    preview.margins.chatBottom = chatBottomMargin(preview.chatPlacement);
-                }
-                preview.margins.chatBottom = std::clamp(field(command,"chatBottom",preview.margins.chatBottom),0,120);
-                preview.margins.bottom = std::clamp(field(command,"bottom",preview.margins.bottom),13,120);
-                preview.controls = field(command,"controls",preview.controls);
-                const auto name = field(command,"name",std::string(preview.name.data()));
-                const auto copied = eagler::overlay::CompactHudText(name,124);
-                SDL_strlcpy(preview.name.data(),copied.c_str(),preview.name.size());
-                if (field(command,"chat",false)) choosePhrase(8);
-                if (field(command,"open",false)) ShowLobby();
-                else hide();
-            } else if (kind == "show") ShowLobby();
-            else if (kind == "hide") hide();
-            else if (kind == "chat-touch") {
-                SDL_Event touch{};
-                touch.type = field(command,"down",true) ? SDL_EVENT_FINGER_DOWN : SDL_EVENT_FINGER_UP;
-                touch.tfinger.windowID = SDL_GetWindowID(owner);
-                touch.tfinger.fingerID = 1;
-                touch.tfinger.x = field(command,"x",0.f);
-                touch.tfinger.y = field(command,"y",0.f);
-                const bool consumed = HandleEvent(touch);
-                SDL_Log("TH09_TEST_CHAT_TOUCH consumed=%d open=%d",consumed,visible);
-            }
-            else if (kind == "return-room") returnRequest = true;
-            else if (kind == "lobby-action" && ShowLobby() && !gameOwnsInput())
-                lobbyAction(field(command,"action",std::string{}),field(command,"value",std::string{}));
-            else if (kind == "resize") SDL_SetWindowSize(owner,
-                std::clamp(field(command,"width",320),320,1920),
-                std::clamp(field(command,"height",240),240,1080));
-            else if (kind == "lobby-input" && visible) {
-                SDL_Event event{};
-                const auto value = field(command,"value",std::string{});
-                if (command.contains("wheel")) {
-                    event.type = SDL_EVENT_MOUSE_MOTION;
-                    event.motion.windowID = SDL_GetWindowID(owner);
-                    event.motion.x = field(command,"x",0.f);
-                    event.motion.y = field(command,"y",0.f);
-                    HandleEvent(event);
-                    SDL_Event wheel{};
-                    wheel.type = SDL_EVENT_MOUSE_WHEEL;
-                    wheel.wheel.windowID = SDL_GetWindowID(owner);
-                    wheel.wheel.mouse_x = event.motion.x;
-                    wheel.wheel.mouse_y = event.motion.y;
-                    wheel.wheel.y = field(command,"wheel",0.f);
-                    event = wheel;
-                } else if (command.contains("x") && command.contains("y")) {
-                    event.type = field(command,"down",true) ? SDL_EVENT_MOUSE_BUTTON_DOWN : SDL_EVENT_MOUSE_BUTTON_UP;
-                    event.button.windowID = SDL_GetWindowID(owner);
-                    event.button.button = SDL_BUTTON_LEFT;
-                    event.button.x = field(command,"x",0.f);
-                    event.button.y = field(command,"y",0.f);
-                } else if (const auto key = field(command,"key",std::string{}); !key.empty()) {
-                    event.type = field(command,"down",true) ? SDL_EVENT_KEY_DOWN : SDL_EVENT_KEY_UP;
-                    event.key.windowID = SDL_GetWindowID(owner);
-                    event.key.scancode = SDL_GetScancodeFromName(key.c_str());
-                } else {
-                    event.type = SDL_EVENT_TEXT_INPUT;
-                    event.text.windowID = SDL_GetWindowID(owner);
-                    event.text.text = value.c_str();
-                }
-                if (event.type == SDL_EVENT_MOUSE_WHEEL) HandleEvent(event);
-                else lobbyGui.HandleEvent(event);
-            } else if ((kind == "udp-listen" || kind == "udp-join") && ShowLobby()) {
-                lobbyAction("open-direct");
-                lobbyAction(kind == "udp-listen" ? "direct-listen" : "direct-join",field(command,"endpoint",std::string{}));
-            } else if (kind == "esc" || kind == "confirm") {
-                SDL_Event event{};
-                event.type = SDL_EVENT_KEY_DOWN;
-                event.key.scancode = kind == "confirm" ? SDL_SCANCODE_Z : SDL_SCANCODE_ESCAPE;
-                SDL_PushEvent(&event);
-            } else send(std::move(command));
-        }
-    }
-#endif
-    const bool showLobby = visible && !gameOwnsInput() && !previewEnabled();
+    const bool showLobby = visible && !gameOwnsInput();
     const bool showHud = roomChatAvailable() || (visible && gameOwnsInput()) || recovering || escapeAvailable || !connectionStatus.link.route.empty() || matchStats ||
         !gameChat.empty() || !routeSwitchText.empty();
     rendered = (showLobby || showHud) && width > 0 && height > 0;
@@ -918,32 +675,6 @@ void Composite(int x, int y, int width, int height) {
     }
     if (std::exchange(closeLobbyRequested,false)) hide();
     const auto renderDuration = SDL_GetTicksNS() - frameStarted;
-#if TH09_NATIVE_ROOM_TEST
-    if (!automation.empty()) {
-        const auto directory = std::filesystem::path(automation);
-        const bool wholeWindow = std::filesystem::remove(directory / "capture-window");
-        if (wholeWindow || std::filesystem::remove(directory / "capture")) {
-            int shotX = x, shotY = windowH - y - height, shotWidth = width, shotHeight = height;
-            if (wholeWindow) {
-                shotX = shotY = 0;
-                if (!SDL_GetWindowSizeInPixels(owner,&shotWidth,&shotHeight)) return;
-            }
-            if (shotWidth <= 0 || shotHeight <= 0) return;
-            SDL_Log("th09 overlay capture %dx%d",shotWidth,shotHeight);
-            std::vector<unsigned char> rgba(static_cast<size_t>(shotWidth) * shotHeight * 4);
-            GLint readFramebuffer = 0;
-            glGetIntegerv(GL_READ_FRAMEBUFFER_BINDING,&readFramebuffer);
-            glBindFramebuffer(GL_READ_FRAMEBUFFER,0);
-            glReadPixels(shotX,shotY,shotWidth,shotHeight,GL_RGBA,GL_UNSIGNED_BYTE,rgba.data());
-            glBindFramebuffer(GL_READ_FRAMEBUFFER,readFramebuffer);
-            if (auto* surface = SDL_CreateSurfaceFrom(shotWidth,shotHeight,SDL_PIXELFORMAT_RGBA32,rgba.data(),shotWidth*4)) {
-                SDL_FlipSurface(surface,SDL_FLIP_VERTICAL);
-                SDL_SaveBMP(surface,(directory / "overlay.bmp").string().c_str());
-                SDL_DestroySurface(surface);
-            }
-        }
-    }
-#endif
     static const bool benchmark = !environment("EAGLER_TH09_OVERLAY_BENCH").empty();
     if (benchmark) {
         static unsigned samples = 0;
@@ -1023,14 +754,6 @@ void AdoptRoom(const Json& options) {
 
 void RefreshLobby() {
     snapshot = room_lobby().Snapshot();
-#if TH09_NATIVE_ROOM_TEST
-    if (SDL_getenv("TH09_NATIVE_ROOM_AUTOMATION")) {
-        const auto state = Json{{"code",field(snapshot,"code",std::string{})},
-            {"room",field(snapshot,"room",Json{})},{"start",field(snapshot,"start",Json{})},
-            {"build",build},{"generation",generation},{"issue",issue}}.dump();
-        SDL_Log("TH09_TEST_LOBBY %s",state.c_str());
-    }
-#endif
     updateGameChat();
 }
 
