@@ -38,6 +38,7 @@ public:
     }
     std::uint32_t CaptureFrame()const{return next_capture_;}
     bool InitialInputsReady()const;
+    bool WaitingForPeer()const{return !retired_&&channel_.WaitingForConfirmedInput();}
     bool CanStart()const;
     bool FeedPlayback(std::uint32_t,const Netplay::FrameInput*,unsigned);
     bool FeedSpectator(std::uint32_t);

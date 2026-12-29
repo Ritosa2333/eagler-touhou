@@ -18,9 +18,6 @@ std::uint64_t clock_us(){
     return std::uint64_t(std::chrono::duration_cast<std::chrono::microseconds>(std::chrono::steady_clock::now().time_since_epoch()).count());
 #endif
 }
-Netplay::SessionChannelConfig channel_policy(unsigned mode,unsigned allowance=0){
-    Netplay::SessionChannelConfig p;p.adonisPhase=mode!=0;p.adonisPredictionFrames=p.adonisPhase?allowance:0;p.inputResendMs=16;return p;
-}
 bool valid_input(const Netplay::FrameInput& input){
     const std::array<Netplay::FrameInput,3> wire{input,{}, {}};
     std::array<MultiplayerInput,3> native;
@@ -76,7 +73,7 @@ bool NetplayRuntime::Connect(const char* url){
     transport_.BeginSpectatorSession(setup_.session_id,setup_.seed);
     now_ms_=clock_us()/1000;network_=true;
     if(setup_.mode==0){
-        if(!channel_.BeginSession(gate_.Config(),now_ms_,channel_policy(0)))return Fail("TH11 direct session bootstrap failed");
+        if(!channel_.BeginSession(gate_.Config(),now_ms_,Netplay::SessionChannelConfig::ForRoom(Mode())))return Fail("TH11 direct session bootstrap failed");
         timing_ready_=true;
     }else calibration_.Prepare(gate_.Config(),Mode(),setup_.automatic,setup_.requested_delay,setup_.prediction_reserve);
     return true;
@@ -130,7 +127,7 @@ bool NetplayRuntime::Pump(bool ready,bool capture_follows){
         const auto choice=calibration_.Startup().Selected();
         if(setup_.mode==0||(setup_.mode==1&&choice.prediction)||choice.prediction>2||choice.delay>9||NextFrame()!=0||next_capture_)return Fail("TH11 received an invalid calibration result");
         auto setup=setup_;setup.input_delay=choice.delay;setup.measured_prediction=choice.prediction;
-        if(!Configure(setup,choice.delay)||!channel_.BeginSession(gate_.Config(),now_ms_,channel_policy(setup.mode,choice.prediction)))return Fail("TH11 calibration commit failed");
+        if(!Configure(setup,choice.delay)||!channel_.BeginSession(gate_.Config(),now_ms_,Netplay::SessionChannelConfig::ForRoom(Mode(),choice.prediction)))return Fail("TH11 calibration commit failed");
         calibration_.Applied();timing_ready_=true;
     }
     if(calibration_.Waiting()){UpdatePacing(false);return true;}
@@ -371,7 +368,7 @@ bool NetplayRuntime::BeginNextRun(std::uint32_t seed){
     publish_tail_.Clear();publish_failed_=false;
     transport_.BeginSpectatorSession(setup_.session_id,setup_.seed);
     if(network_){
-        if(!setup_.mode){if(!channel_.BeginSession(gate_.Config(),now_ms_,channel_policy(0)))return Fail("TH11 next direct session failed");timing_ready_=true;}
+        if(!setup_.mode){if(!channel_.BeginSession(gate_.Config(),now_ms_,Netplay::SessionChannelConfig::ForRoom(Mode())))return Fail("TH11 next direct session failed");timing_ready_=true;}
         else calibration_.Prepare(gate_.Config(),Mode(),setup.automatic,setup.requested_delay,setup.prediction_reserve,&previous);
     }return true;
 }
