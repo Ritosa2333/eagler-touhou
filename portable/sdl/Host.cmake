@@ -9,7 +9,7 @@ if(NOT TARGET SDL3::SDL3)
     find_package(SDL3 CONFIG REQUIRED)
 endif()
 
-add_library(th128_sdl STATIC portable/sdl/StageSession.cpp portable/sdl/TitleRenderer.cpp portable/sdl/TitleSession.cpp
+add_library(th128_sdl STATIC portable/sdl/MainSettings.cpp portable/sdl/StageSession.cpp portable/sdl/TitleRenderer.cpp portable/sdl/TitleSession.cpp
     "${EAGLER_COMMON_ROOT}/src/io/Tha1Archive.cpp")
 target_include_directories(th128_sdl PUBLIC portable/sdl "${EAGLER_COMMON_ROOT}/include")
 target_link_libraries(th128_sdl PUBLIC th128_runtime SDL3::SDL3 PRIVATE nlohmann_json::nlohmann_json)
@@ -41,7 +41,9 @@ if(BUILD_TESTING AND NOT CMAKE_CROSSCOMPILING)
     set(TH128_TEST_ARCHIVE "" CACHE FILEPATH "Locally supplied TH128 DATA for the SDL integration test")
     if(TH128_TEST_ARCHIVE)
         add_executable(th128_session_test ../../tests/th128/native-title.cpp)
-        target_link_libraries(th128_session_test PRIVATE th128_sdl)
+        target_link_libraries(th128_session_test PRIVATE th128_sdl nlohmann_json::nlohmann_json)
         add_test(NAME th128_title COMMAND th128_session_test "${TH128_TEST_ARCHIVE}" "${CMAKE_CURRENT_BINARY_DIR}/test-saves")
+        set_tests_properties(th128_title PROPERTIES ENVIRONMENT
+            "EAGLER_BGM_VOLUME=;EAGLER_SFX_VOLUME=;EAGLER_VOLUME_GLOBAL=")
     endif()
 endif()
