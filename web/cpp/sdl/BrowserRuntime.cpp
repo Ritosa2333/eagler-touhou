@@ -59,7 +59,7 @@ EM_JS(int, th15_browser_read_only, (), {return Module.eaglerOptions?.netplaySpec
 void th15_browser_frame(int,double,unsigned) {}
 bool th15_host_has_focus(){return SDL_GetKeyboardFocus()!=nullptr;}
 bool th15_browser_keyboard_owned(){return false;}
-void th15_browser_keyboard_reset(){eagler::input::Keyboard().Clear();}
+void th15_browser_keyboard_reset(){eagler::input::Keyboard().Clear();SDL_ResetKeyboard();}
 bool th15_browser_read_only(){return false;}
 extern "C" int th15_mp_replay_save();
 #endif
@@ -371,8 +371,8 @@ void clear_inputs(bool preserve_keyboard=false){
  }else ThpracUi::cancel_pointer();
 #ifdef __EMSCRIPTEN__
  EM_ASM({if(Module.eaglerControls)Module.eaglerControls.thpracKeyboardBits=0;});
-#endif
  SDL_ResetKeyboard();
+#endif
  if(app){
   if(!preserve_keyboard)app->practice.input.reset();
   app->keyboard_state={};app->touch={};
