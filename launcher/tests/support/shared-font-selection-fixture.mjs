@@ -1,6 +1,3 @@
-import {readFileSync} from 'node:fs';
-import vm from 'node:vm';
-import {transformSync} from 'esbuild';
 import {build} from 'esbuild';
 import {mkdir,mkdtemp,rm} from 'node:fs/promises';
 import {resolve} from 'node:path';
@@ -23,7 +20,8 @@ async function select(product,language='ja',practice=false,installed=[],game='fi
  const {sharedResources}=api;
  const files=Object.fromEntries(installed.map((target,i)=>[i,{target}]));
  const generation=installed.length?{descriptor:{base:{files:Object.keys(files)},files},files:Object.fromEntries(Object.keys(files).map(k=>[k,{objectId:'installed'}]))}:null;
- return sharedResources({game,language,thprac:practice,generation,host:{shared:{vanillaFont:'shared/msgothic.ttc',unicodeFont:'shared/unifont.otf'}},baseUrl:'https://mirror.invalid/',translate:x=>x}).map(x=>x.path);
+ const resources=await sharedResources({game,language,thprac:practice,generation,host:{shared:{vanillaFont:'shared/msgothic.ttc',unicodeFont:'shared/unifont.otf'}},baseUrl:'https://mirror.invalid/',translate:x=>x});
+ return resources.map(x=>x.path);
 }
 
 return {select, close: () => rm(work,{recursive:true,force:true})};
