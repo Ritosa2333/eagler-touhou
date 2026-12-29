@@ -1422,10 +1422,92 @@ for (const event of ['same turn', 'waiting', 'prior acknowledgement', 'target oc
       if (event === 'leave') {service.leave(); service.enterRoom('th08mp', '1234', false); sockets[1].open();}
       release(event !== 'cancel');
       await Promise.all([first, latest]);
+      if (event === 'prior acknowledgement') {
+        socket.message({type: 'error', error: 'P3 已被占用'});
+        sync([null, self, peer]);
+        sync([null, self, null]);
+        assert.equal(service.getSnapshot().seat, 1, 'a rejected P3 must not retry when the peer leaves');
+      }
       const moves = sockets.flatMap(s => s.sent.filter(m => m.type === 'take-seat').map(m => m.seat));
       assert.deepEqual(moves, event === 'prior acknowledgement' ? [1, 2] :
         ['waiting', 'same turn', 'old target occupied'].includes(event) ? [2] : []);
       assert.equal(socket.sent.some(m => m.type === 'set-ready'), false);
+    } finally {
+      service.dispose();
+    }
+  });
+}
+
+for (const event of [
+  'both replies', 'between replies', 'P3 rejected', 'P2 occupied', 'cancel', 'disconnect', 'leave', 'start',
+  'movement cancelled', 'movement pending', 'movement confirmed',
+]) {
+  test('TH08 P2 then P3 then P2 keeps the last valid choice across earlier replies: ' + event, async () => {
+    const {service, sockets, identity, ports, decisions, settings} = roomFixture();
+    const id = identity.lobbyClientId('th08mp');
+    const self = {clientId: id, loadout: 0}, peer = {clientId: 'other12345', loadout: 1};
+    service.enterRoom('th08mp', '1234', false);
+    const socket = sockets[0];
+    const sync = (seats, extra) => socket.message({type: 'state', room: roomState(id, {
+      playerCount: 3, roomInstance: 'three_seats', settingsVersion: 3, seats, ...extra,
+    })});
+    const moves = () => sockets.flatMap(s => s.sent.filter(m => m.type === 'take-seat').map(m => m.seat + 1));
+    try {
+      socket.open();
+      sync([self, null, null]);
+      await service.takeSeat(1);
+      await service.takeSeat(2);
+      assert.deepEqual(moves(), [2, 3]);
+      let release;
+      ports.beforeRoleChange = () => new Promise(resolve => {release = resolve;});
+      const last = service.takeSeat(1);
+      await flush();
+      sync([null, self, null]);
+      sync([null, self, null]);
+      assert.equal(service.getSnapshot().seat, 1);
+      if (event === 'between replies') {
+        release(true);
+        await last;
+      }
+      if (event === 'P3 rejected') {
+        socket.message({type: 'error', error: 'P3 已被占用'});
+        sync([null, self, peer]);
+        sync([null, self, null]);
+      } else {
+        sync([null, null, self]);
+        sync([null, null, self]);
+      }
+      if (event === 'both replies') {
+        sync([null, peer, self], {settingsVersion: 2});
+        sync([null, peer, self], {roomInstance: 'another_room'});
+      }
+      if (event === 'P2 occupied') {sync([null, peer, self]); sync([null, null, self]);}
+      if (event === 'disconnect') {socket.close(1006); service.reconnect(); sockets[1].open();}
+      if (event === 'leave') {service.leave(); service.enterRoom('th08mp', '4321', false); sockets[1].open();}
+      if (event === 'start') sync([null, null, self], {startSerial: 1, phase: 'starting'});
+      if (event.startsWith('movement')) {
+        settings.touchMovementMode = 'touch-unlimited';
+        sync([null, null, self], {disableCheatMovement: true});
+        assert.ok(decisions.getSnapshot());
+        if (event !== 'movement cancelled') {
+          release(true);
+          await flush();
+          assert.deepEqual(moves(), [2, 3], 'no seat changes behind the movement dialog');
+        }
+        decisions.resolve(event === 'movement confirmed' ? 'confirm' : 'cancel');
+        await flush();
+      }
+      if (!['between replies', 'movement pending', 'movement confirmed'].includes(event)) release(event !== 'cancel');
+      await last;
+      const accepted = ['both replies', 'between replies', 'movement confirmed'].includes(event);
+      assert.deepEqual(moves(), accepted ? [2, 3, 2] : [2, 3]);
+      if (accepted) {
+        assert.equal(service.getSnapshot().seat, 2, 'only the final Relay reply can move us back');
+        sync([null, self, null]);
+        assert.equal(service.getSnapshot().seat, 1);
+      }
+      if (event === 'P3 rejected') assert.equal(service.getSnapshot().seat, 1);
+      assert.equal(sockets.some(s => s.sent.some(m => m.type === 'set-ready')), false);
     } finally {
       service.dispose();
     }
@@ -2206,7 +2288,7 @@ for (const [product,transition] of [['th08mp','reload'], ['th09mp','bfcache'], [
     });
   });
 
-test('reconnecting after a missed seat acknowledgement keeps the move seen by the other client', {timeout: 15000}, async () => {
+async function withDelayedTh08SeatReply(check) {
   await withLocalRelay(async ({fixture, sockets, wait}) => {
     const host = fixture(), observer = fixture({memberId: () => 'viewer_member'});
     const product = 'th08mp', code = '8038';
@@ -2226,19 +2308,50 @@ test('reconnecting after a missed seat acknowledgement keeps the move seen by th
     await host.service.takeSeat(1);
     await wait(() => seats()[1]?.clientId === id, 'viewer sees P2');
     assert.equal(state().seat, 0);
-    sockets[0].terminate();
-    sockets[0].resume();
+    const finalSeat = await check({host, state, seats, id, wait, observer, socket: sockets[0]});
+    // The rename follows any seat claim on the same connection.
+    host.service.setDisplayName('Z');
+    await wait(() => seats().some(seat => seat?.name === 'Z') && state().room.seats.some(seat => seat?.name === 'Z'),
+      'both clients see the renamed player');
+    assert.equal(seats()[0], null);
+    assert.equal(seats()[finalSeat]?.clientId, id);
+    assert.equal(state().seat, finalSeat);
+  });
+}
+
+test('reconnecting after a missed seat acknowledgement keeps the move seen by the other client', {timeout: 15000}, async () => {
+  await withDelayedTh08SeatReply(async ({host, state, wait, socket}) => {
+    socket.terminate();
+    socket.resume();
     await wait(() => !state().connected, 'old socket closed');
     host.clock.tick(650);
     await wait(() => state().connected && state().room.synced, 'new socket admitted');
-    // The rename follows any automatic seat claim on the same connection.
-    host.service.setDisplayName('Z');
-    await wait(() => seats().some(seat => seat?.name === 'Z'), 'viewer sees the renamed player');
-    assert.equal(seats()[0], null);
-    assert.equal(seats()[1]?.clientId, id);
-    assert.equal(state().seat, 1);
+    return 1;
   });
 });
+
+for (const clicks of [3, 4]) {
+  test(`TH08 Relay keeps the last of ${clicks} alternating clicks when earlier seat replies arrive together`, {timeout: 15000}, async () => {
+    await withDelayedTh08SeatReply(async ({host, state, seats, id, wait, observer, socket}) => {
+      for (let i = 1; i < clicks - 1; i++) {
+        const seat = 1 + i % 2;
+        await host.service.takeSeat(seat);
+        await wait(() => seats()[seat]?.clientId === id, 'viewer sees each earlier move');
+      }
+      assert.equal(state().seat, 0);
+      const target = clicks % 2 ? 1 : 2;
+      let release;
+      host.ports.beforeRoleChange = () => new Promise(resolve => {release = resolve;});
+      const choice = host.service.takeSeat(target);
+      await wait(() => !!release, 'last choice in preparation');
+      socket.resume();
+      await wait(() => state().room.settingsVersion === observer.service.getSnapshot().room.settingsVersion, 'earlier replies');
+      release(true);
+      await choice;
+      return target;
+    });
+  });
+}
 
 test('a lone owner can reload into the same private room without replacing the selected loadout', {timeout:15000}, async () => {
   await withLocalRelay(async ({fixture,wait,sockets}) => {
