@@ -17,7 +17,7 @@ export function navigateSurfaceLayer(location: Location, navigate: (to: To | num
   const prior = current[id];
   if ((prior?.value ?? null) === value) return;
   const position = readPageHistory(location.state)?.position;
-  if (value === null && prior && position !== undefined && prior.parentPosition < position) {
+  if (value === null && prior && position !== undefined && prior.parentPosition >= 0 && prior.parentPosition < position) {
     void navigate(prior.parentPosition - position);
     return;
   }

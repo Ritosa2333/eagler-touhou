@@ -21,6 +21,7 @@ before(async () => {
   work = await mkdtemp(resolve(project, '.cache/navigation-policy-'));
   const file = resolve(work, 'policy.mjs');
   await build({absWorkingDir: project, stdin: {resolveDir: project, loader: 'ts', contents: `
+    export {navigateSurfaceLayer} from './app/navigation/surface-layer.tsx';
     export {readPageHistory, nextPageHistory, parentDistance} from './app/navigation/page-history.ts';
     export {launcherBaseUrl, routerDestination, isLauncherHomePath} from './app/navigation/addresses.ts';
     export {SurfaceNavigationProvider, useSurfaceNavigation, preserveSameRoomDirectoryOrigin} from './app/navigation/surface-navigation.tsx';
@@ -104,6 +105,30 @@ for (const [path, context, page] of [
   assert.equal(owner.readPageHistory(state()).page, page);
   await settle(() => mounted.router.navigate(-1));
   assert.equal(href(), '/u/en.html');
+});
+
+test('closing an installation opened before room history is seeded keeps the invite', () => {
+  const location = {pathname: '/', search: '?game=th04mp&mpRoom=1234&lobbyAction=join', hash: ''};
+  for (const seeded of [false, true]) {
+    const room = owner.nextPageHistory(null, 'room', false);
+    const writes = [];
+    const navigate = (...args) => writes.push(args);
+    const state = seeded ? {launcherPageHistory: room} : {};
+    owner.navigateSurfaceLayer({...location, state}, navigate, 'session', {}, 'game-installation', true);
+    const [href, opened] = writes.pop();
+    // While a deep link opens the install dialog, the router can finish
+    // establishing the room entry before it commits the dialog history.
+    const current = {...opened.state, launcherPageHistory: owner.nextPageHistory(room, 'room', false)};
+    owner.navigateSurfaceLayer({...location, state: current}, navigate, 'session',
+      current.launcherLocalLayers.values, 'game-installation', null);
+    const [target, options] = writes.pop();
+    if (seeded) assert.equal(target, -1);
+    else {
+      assert.equal(target, href);
+      assert.equal(options.replace, true);
+      assert.equal(options.state.launcherLocalLayers, undefined);
+    }
+  }
 });
 
 test('a direct multiplayer link keeps unrelated fields on both Back steps', async () => {
