@@ -1729,7 +1729,7 @@ EM_JS(int, eagler_peer_connect, (const char *relayUrlPtr, const char *tagPtr, in
                     this.closePreparedRtc();
                     if (this.replayTimer != null) clearTimeout(this.replayTimer);
                     this.replayTimer = null;
-                    this.onReceive = this.onDisconnect = null;
+                    this.onReceive = this.onDisconnect = this.pollHiddenInput = null;
                     this.closeSockets('transport close');
                     this.retirePeers();
                     this.received.length = 0;
@@ -1769,6 +1769,29 @@ EM_JS(int, eagler_peer_connect, (const char *relayUrlPtr, const char *tagPtr, in
                 ? Module.eaglerOptions.netplayIceServers : [],
             iceTransportPolicy: preferTurn ? 'relay' : 'all',
             allowWebsocketFallback: Module.eaglerOptions?.netplayAllowWebsocketFallback === true,
+            // rAF pauses in a hidden tab. A live RTC partner can still fill
+            // the bounded queue with retries. Only an active player shell
+            // may drain them through its existing network-only native poll.
+            canPollHiddenInput() {
+                return this.waitOnInputLoss && this.route === 'rtc' && !this.rtcReplacing &&
+                    !this.closed && !this.failed && !this.disconnected && !this.relayReleased &&
+                    globalThis.__eaglerPeerTransport === this && globalThis.document?.hidden &&
+                    globalThis.__eaglerNetplayLanActive && !globalThis.__eaglerNetplayCalibrationSuspended &&
+                    !this.onReceive && this.received.length - this.receivedHead >= 32;
+            },
+            scheduleHiddenPoll() {
+                const poll = this.pollHiddenInput;
+                if (!poll || this.hiddenPollPending || !this.canPollHiddenInput()) return;
+                this.hiddenPollPending = true;
+                queueMicrotask(() => {
+                    try {
+                        if (poll !== this.pollHiddenInput || !this.canPollHiddenInput()) return;
+                        if (!poll()) this.pollHiddenInput = null;
+                    } finally {
+                        this.hiddenPollPending = false;
+                    }
+                });
+            },
             receiveBinary(data, rtcPeer = -1) {
                 if (this.closed || this.failed || this.disconnected) return;
                 const size = data instanceof Blob ? data.size : data?.byteLength;
@@ -1791,6 +1814,7 @@ EM_JS(int, eagler_peer_connect, (const char *relayUrlPtr, const char *tagPtr, in
                     if (rtcPeer >= 0) packet.rtcPeer = rtcPeer;
                     this.received.push(packet);
                     this.onReceive?.();
+                    if (this.pollHiddenInput) this.scheduleHiddenPoll();
                 };
                 if (data instanceof ArrayBuffer) enqueue(new Uint8Array(data));
                 else if (ArrayBuffer.isView(data)) enqueue(new Uint8Array(data.buffer.slice(data.byteOffset, data.byteOffset + data.byteLength)));

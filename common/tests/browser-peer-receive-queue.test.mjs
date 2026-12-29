@@ -122,3 +122,94 @@ assert.equal(copy(200, 8), 8);
 assert.equal(state.receivedBytes, 0);
 state.close();
 console.log('browser player receive queue bounds and lifecycle: PASS');
+
+// A hidden player's rAF is suspended while other seats keep retransmitting.
+// Exercise both the enqueue turn and retirement before the deferred native poll.
+globalThis.document = {hidden: true};
+globalThis.__eaglerNetplayLanActive = true;
+const burst = (peer, count = 32) => {
+  for (let i = 0; i < count; ++i) peer.receiveBinary(byte, 1);
+};
+let polls = 0;
+function hiddenPlayer(count = 2, flags = 4) {
+  assert.equal(connect(0, 100, 0, count, flags), 1);
+  const peer = globalThis.__eaglerPeerTransport;
+  peer.route = 'rtc';
+  peer.pollHiddenInput = () => {
+    ++polls;
+    while (peer.receivedBytes) {
+      assert.equal(sender(), 1);
+      assert.equal(copy(144, 1), 1);
+      assert.equal(HEAPU8[144], 7);
+    }
+    return true;
+  };
+  return peer;
+}
+state = hiddenPlayer(3);
+burst(state, 31);
+await Promise.resolve();
+assert.equal(polls, 0);
+burst(state, 2);
+assert.equal(polls, 0, 'never re-enter a native call on the enqueue stack');
+await Promise.resolve();
+assert.equal(polls, 1);
+assert.equal(state.receivedBytes, 0);
+const batches = state.maxReceivedPackets / 32 + 1;
+for (let round = 0; round < batches; ++round) {
+  burst(state);
+  await Promise.resolve();
+}
+assert.equal(polls, 1 + batches);
+assert(!state.failed);
+polls = 0;
+assert.equal(state.receivedBytes, 0);
+
+for (const invalidate of [
+  () => { document.hidden = false; },
+  () => { globalThis.__eaglerNetplayLanActive = false; },
+  () => { globalThis.__eaglerNetplayCalibrationSuspended = true; },
+  peer => { peer.onReceive = () => {}; },
+  peer => { peer.route = 'relay'; },
+  peer => { peer.rtcReplacing = true; },
+  peer => { peer.relayReleased = true; },
+  peer => { peer.disconnected = true; },
+  peer => { peer.failed = true; },
+  peer => { peer.pollHiddenInput = () => assert.fail('stale work entered the next launch'); },
+  peer => { peer.close(); },
+  () => { globalThis.__eaglerPeerTransport = {}; },
+  () => { assert.equal(copy(144, 1), 1); },
+]) {
+  state = hiddenPlayer();
+  burst(state);
+  invalidate(state);
+  await Promise.resolve();
+  assert.equal(polls, 0, String(invalidate));
+  state.close();
+  document.hidden = true;
+  globalThis.__eaglerNetplayLanActive = true;
+  globalThis.__eaglerNetplayCalibrationSuspended = false;
+}
+state = hiddenPlayer(2, 0);
+burst(state);
+await Promise.resolve();
+assert.equal(polls, 0);
+state = hiddenPlayer();
+let notices = 0;
+state.onReceive = () => ++notices;
+burst(state);
+state.onReceive = null;
+await Promise.resolve();
+assert.equal(notices, 32);
+assert.equal(polls, 0);
+burst(state, 1);
+await Promise.resolve();
+assert.equal(polls, 1);
+state.pollHiddenInput = () => { ++polls; return false; };
+burst(state);
+await Promise.resolve();
+burst(state);
+await Promise.resolve();
+assert.equal(polls, 2, 'preserve the first native failure for the normal runtime error path');
+state.close();
+console.log('hidden interactive player receive ownership: PASS');

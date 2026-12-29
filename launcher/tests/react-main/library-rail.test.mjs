@@ -23,7 +23,7 @@ before(async () => {
     export {LibraryCards} from './app/components/launcher/LibraryCards.tsx';
     export {LocaleProvider} from './app/i18n.tsx';
     export {createLibraryProducts} from './app/components/launcher/products.ts';
-  `}, outfile: output, bundle: true, platform: 'node', format: 'esm', jsx: 'automatic', packages: 'external', logLevel: 'silent', plugins: [{
+  `}, outfile: output, bundle: true, loader: {'.webp': 'dataurl'}, platform: 'node', format: 'esm', jsx: 'automatic', packages: 'external', logLevel: 'silent', plugins: [{
     name: 'pinned-library', setup(ctx) {
       ctx.onResolve({filter: /^pinned-library$/}, () => ({path: 'original', namespace: 'pinned'}));
       ctx.onLoad({filter: /.*/, namespace: 'pinned'}, () => ({loader: 'ts', contents: pinned}));

@@ -143,7 +143,7 @@ before(async () => {
       const selected=useStoreSelector(store,value=>({label:value[field]}),shallowEqual);
       onRender();return <output>{selected.label}</output>;
     }
-  `}, outfile, bundle:true, platform:'node', format:'esm', packages:'external', jsx:'automatic', loader:{'.css':'empty'}, logLevel:'silent'});
+  `}, outfile, bundle:true, platform:'node', format:'esm', packages:'external', jsx:'automatic', loader:{'.css':'empty','.webp':'dataurl'}, logLevel:'silent'});
   api = await import(pathToFileURL(outfile).href);
 });
 afterEach(async () => {

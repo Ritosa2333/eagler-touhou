@@ -64,6 +64,14 @@ node scripts/verify-runtime-release.mjs /path/to/unpacked-runtime-release
 
 退出全屏只改变布局，原游戏和播放位置继续保留。退出旁观、换席位和退出房间各自改变不同的状态。用[房间会话](../../launcher/app/session/room-session.ts)核对谁还持有连接、显示表面与输入。超时恢复读取 `RuntimeWaitTimeoutError.waitKind`，判断失败的是初始化还是首帧。翻译后的错误文本只用于显示。
 
+#### 等待隐藏的参战页
+
+从仓库根目录运行 `node --test common/tests/browser-peer-*.test.mjs`，检查[输入等待](../design/netplay.md)与接收队列。实际浏览器另测以下步骤。
+
+1. 用独立的测试身份开本地 RTC 房间。th08 三席和 th10 双席分别开始一局。记下本局编号、原席、游戏帧和确认帧。让一名玩家所在标签页进入后台，确认游戏文档的 `document.hidden` 为真，其他玩家继续留在前台。
+2. 维持十分钟，记录两端的连接、接收队列、采样帧及存档写入。后台页仍能收包时，应可回确认，游戏与采样帧保持不变。等待期间前台页能选择退出。切回原页或把它拖入可见窗口后，核对原局恢复且双方确认帧继续推进。th09 单独核对既有收包路径，切回后需要两端都能出新帧。
+3. 另起一局，在前台等待期间点两次返回房间。核对只通知一次离场，原席回到未准备状态。再点退房后刷新大厅，旧邀请和延迟回执都不得带玩家回房。
+
 ### 移动端功能键
 
 产品目录的 `touchFunction` 指定键值、标签、动作和触发方式。[功能键](../../launcher/src/launcher/touch-function-key.mts)记录占用它的指针，[触控服务](../../launcher/app/services/player-touch.ts)沿用宿主键盘通道。未声明和观看模式不显示该键。
@@ -144,10 +152,11 @@ npm run test:storage:browser -- --fixture-root /path/to/fixtures
 node --test tests/runtime/temporary-save.test.mjs
 cd launcher
 bun --bun run vitest run tests/react-main/runtime-service.test.mjs
-bun --bun run vitest run tests/react-main/browser-session-mounted.test.mjs -t 'temporary multiplayer saves'
+bun --bun run vitest run tests/react-main/browser-session-mounted.test.mjs -t 'temporary multiplayer saves|legacy multiplayer save warnings'
 ```
 
 1. 同源开两页。第一页保存标记文件，第二页进入房间。先看预览前的提示，再核对全屏标记和设置里的说明。第二页应能读到已保存的标记。
 2. 两页都进入游戏。第一页再保存一个文件，第二页改动同名文件，切到后台后退出。重开检查两份文件，不得丢失或被临时页覆盖。交换退出顺序，确认原写入页先关时临时页仍不回写。
 3. 冻结第一页后打开另两页。分别在有无 Web Locks 的环境中检查，同一时刻最多一个页面能保存。空的协调库名称以 `eagler:multiplayer-save:` 开头，实际文件留在各作品的 IDBFS 库。检查挂载、主动同步、页面隐藏和退出时的真实事务。
-4. 用不支持临时副本的完整旧程序复验占用提示。第二页应当没有游戏文档或写入。历史程序作为首个写入页时没有新版的写前复核，单独记录异常关库结果。
+4. 用不支持临时副本的完整旧程序复验占用提示。第二页应当没有游戏文档或写入。用未声明写前复核的程序作为第一页。浏览器没有 Web Locks 时，应在准备前看到覆盖风险提醒，仍能正常保存。全屏、设置和退局后的预览都要核对。启用 Web Locks 或换到已声明复核的程序后，提醒应消失。第二页使用临时副本时只显示不回写的说明。
+5. 只在隔离配置中强制关闭测试协调库。让旧页在读取文件列表后暂停，另开一页写入标记，再放行旧页。新版程序须拒绝失去写入权的同步。没有原生锁又缺少复核的旧程序仍可能覆盖新标记，分别记录两页的文件字节和写入次数。
