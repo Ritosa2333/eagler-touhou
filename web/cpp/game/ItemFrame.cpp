@@ -34,7 +34,9 @@ bool ItemManager::update(ItemFrameContext& default_context){
         if(s.state==3){if(!special(s.kind))c.score.collection_timer=8;approach(s,c.player.position,c.rate);if(c.player_state==4){s.velocity.x=s.velocity.y=0;s.state=1;}}
         if(!skip_collection&&c.player_state!=2){
             const bool near=c.directed_item?std::abs(s.position.x-c.player.position.x)<=30&&std::abs(s.position.y-c.player.position.y)<=30:contains(c.bounds.item_near,s.position);
-            if(near){if(!c.collection.award(s)){error=c.collection.error;return false;}if(s.kind!=9&&(!immediate_sound||!immediate_sound(37))){error="Item pickup sound unavailable";return false;}if(!release(index+1))return false;continue;}
+            if(near){
+                // Directed lives were credited on the fifth press. Power still arrives on contact.
+                if(!(c.directed_item&&s.kind==5)&&!c.collection.award(s)){error=c.collection.error;return false;}if(s.kind!=9&&(!immediate_sound||!immediate_sound(37))){error="Item pickup sound unavailable";return false;}if(!release(index+1))return false;continue;}
             if(s.state!=3&&s.state!=4&&!special(s.kind)&&contains(c.held&8?c.bounds.graze:c.bounds.item_full,s.position)){s.state=4;s.attraction_speed=float(c.attraction_speed/3.f);}
         }
         for(AnmVm* vm:{slot.body.get(),slot.arrow.get()})if(vm&&vm->visual.visible()&&animations.tick_instance(*vm)<0){error=animations.error;return false;}

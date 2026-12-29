@@ -25,14 +25,11 @@ std::array<std::uint32_t,SessionSetup::Words> EncodeSessionSetup(const SessionSe
     for(unsigned i=0;i<3;++i){w[8+i*2]=s.selections[i];w[9+i*2]=0;}
     w[14]=s.mode;w[15]=s.automatic;w[16]=s.prediction_reserve;for(unsigned i=0;i<4;++i)w[17+i]=s.build[i];w[21]=std::uint32_t(s.challenge)+2*std::uint32_t(s.keep_bullets_on_miss);w[22]=multiplayer_chapter_threshold(s.player_count,s.chapter_threshold);return w;
 }
-namespace {
-std::uint32_t gameplay_abi(const SessionSetup& s,std::uint32_t version){
+std::uint32_t ReplayGameplayAbi(const SessionSetup& s,std::uint32_t version){
     std::uint32_t h=2166136261u;const auto word=[&](std::uint32_t n){for(unsigned i=0;i<4;++i){h^=(n>>(i*8))&255;h*=16777619u;}};
     word(0x54483135u);word(version);word(s.player_count);word(s.difficulty);
     for(auto selection:s.selections)word(selection);word(std::uint32_t(s.challenge)+2*std::uint32_t(s.keep_bullets_on_miss));word(multiplayer_chapter_threshold(s.player_count,s.chapter_threshold));word(s.automatic);word(s.requested_delay);
     word(s.input_delay);word(s.prediction_reserve);for(auto build:s.build)word(build);if(s.mode!=1){word(0x52423135u);word(s.mode);}return h?h:1;
 }
-}
-std::uint32_t GameplayAbi(const SessionSetup& s){return gameplay_abi(s,SessionSetup::GameplayVersion);}
-std::uint32_t ReplayAbiBeforeStageFlowFix(const SessionSetup& s){return gameplay_abi(s,20);}
+std::uint32_t GameplayAbi(const SessionSetup& s){return ReplayGameplayAbi(s,SessionSetup::GameplayVersion);}
 }

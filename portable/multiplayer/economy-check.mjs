@@ -8,13 +8,14 @@ const result=spawnSync('python',[emcc,'-O2','-std=c++17','-sDEFAULT_TO_CXX=1','-
 if(result.error||result.status)throw result.error??Error(result.stdout+result.stderr);
 const run=spawnSync(process.execPath,[resolve(out,'check.cjs')],{encoding:'utf8'});if(run.status)throw Error(run.stdout+run.stderr);console.log(run.stdout);
 const read=p=>readFileSync(resolve(root,p),'utf8'),rules=read('web/cpp/game/MultiplayerRules.cpp');
-for(const gate of ['(p.keys.held&1)!=0','distance2(p.player->motion.position,q.player->motion.position)>400','AdvanceLifeTransfer(p.life_hold','p.power_gap>24','++p.power_taps>=5'])assert(rules.includes(gate),gate);
-assert(rules.includes('else if(mp_spawn_transfer(5')&&rules.includes('if(receiver>=0&&mp_spawn_transfer(3'),'deduct only after successful spawn');
+for(const gate of ['!(p.keys.held&1)','distance<=400','TryLifeTransfer(p.life_hold','p.power_gap>24','++p.power_taps>=5'])assert(rules.includes(gate),gate);
+assert(rules.includes('if(!mp_spawn_transfer(5')&&rules.includes('if(receiver>=0&&mp_spawn_transfer(3'),'deduct only after successful spawn');
 assert(read('web/cpp/game/MultiplayerPilot.cpp').includes('if(directed>=0&&power&&pilots[unsigned(directed)]->ghost){directed=-1;item.state=1;item.velocity={};}'));
 assert(read('web/cpp/game/MultiplayerPilot.cpp').includes('mp_gift_targets[index]=mp_item_targets[index]=-1'));
-assert(read('web/cpp/multiplayer/SessionSetup.hpp').includes('GameplayVersion=24'));
+assert(read('web/cpp/multiplayer/SessionSetup.hpp').includes('GameplayVersion=25'));
 assert(rules.includes('if(multiplayer_can_give_power(p.session.power,p.session.power_step))'));
-assert(read('web/cpp/game/BulletScene.cpp').includes('context.player=manager.multiplayer_target(slots[index]->state.motion.position)'));
+const bullets=read('web/cpp/game/BulletScene.cpp');
+assert(bullets.includes('const auto& state=slots[index]->state;')&&bullets.includes('context.player=manager.multiplayer_target(state.motion.position)'));
 assert(read('web/cpp/game/MultiplayerPilot.cpp').includes('laser_scene->multiplayer_target=enemy_world.multiplayer_target'));
 assert(read('web/cpp/game/LaserScene.cpp').includes('scene.multiplayer_target(motion.position)'));
 assert(read('web/cpp/game/MultiplayerPilot.cpp').includes('if(!pilot.alive()'));
@@ -28,4 +29,4 @@ assert(!application.includes('&& !multiplayer')&&!application.includes('&&'+ '!m
 assert.equal(battle.split('if(mp_rebinding&&!scene)return true;').length-1,2);
 assert(battle.includes('~Rebinding(){flag=false;}')&&battle.includes('rebinding(mp_rebinding)'));
 console.log('Spell completion timing and scoped stage HUD deferral: PASS (source gates are not a full stage-transition gameplay test)');
-console.log('TH11 action gates, successful-spawn resource deductions, gift recycling and gameplay ABI source gates: PASS (not a device/network oracle)');
+console.log('TH15 action gates, successful-spawn resource deductions, gift recycling and gameplay ABI source gates: PASS (not a device/network oracle)');
