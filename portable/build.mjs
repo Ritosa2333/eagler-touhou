@@ -3,7 +3,7 @@ import {printingRuntimeInputs, printRuntimeInputs, headerInputs} from '../../../
 import {compilerArguments} from '../../../tools/build/compiler-arguments.mjs';
 import {spawn, spawnSync} from 'node:child_process';
 import {readFileSync,writeFileSync,readdirSync,mkdirSync,existsSync,unlinkSync,statSync} from 'node:fs';
-import {checkProcess, checkWasm} from './build-harness.mjs';
+import {checkProcess, checkWasm} from './build-output.mjs';
 import {resolve} from 'node:path';
 import {fileURLToPath} from 'node:url';
 import {createHash} from 'node:crypto';
@@ -69,7 +69,7 @@ const clangCandidates = [resolve(sdk, 'upstream/bin/clang++'), resolve(sdk, 'ins
 compilerIdentity.backends = Object.fromEntries(clangCandidates.filter(existsSync).map(p => [p, createHash('sha256').update(readFileSync(p)).digest('hex')]));
 const sha = x => createHash('sha256').update(x).digest('hex');
 const sourceFiles = [...new Set([...sources.map(p => resolve(root, p)), ...allHeaders,
-  fileURLToPath(import.meta.url), fileURLToPath(new URL('./build-harness.mjs', import.meta.url)),
+  fileURLToPath(import.meta.url), fileURLToPath(new URL('./build-output.mjs', import.meta.url)),
   ...['source-object.mjs', 'runtime-inputs.mjs', 'compiler-arguments.mjs'].map(p =>
     fileURLToPath(new URL('../../../tools/build/' + p, import.meta.url)))])].sort();
 const inventory = Object.fromEntries(sourceFiles.map(p => [p, sha(readFileSync(p))]));

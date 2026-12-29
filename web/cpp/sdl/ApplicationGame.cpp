@@ -58,9 +58,6 @@ void ApplicationState::update_spell_time(bool active) {
     SpellTimeClock::End end;
     if (!spell_time_clock.end(now, end)) return;
     spell_time_packed = encode_spell_elapsed_time(end.seconds);
-    if (spell_time_pin_enabled_ && progress.stage >= 1 && progress.stage <= 7 && end.index >= 0 && end.index < 21) {
-        spell_time_packed = spell_time_pin_[u32(progress.stage)][u32(end.index)];
-    }
     if (replay_active || pending_replay_stage) {
         const ReplayStage* stage = pending_replay_stage;
         if (!stage) {
@@ -348,20 +345,12 @@ bool ApplicationState::dialogue_visible(bool visible) {
 bool ApplicationState::save_replay() { return save_replay_slot(1, "PLAYER"); }
 
 bool ApplicationState::save_replay_slot(i32 slot, const std::string& name) {
-    return save_replay_slot(slot, name, nullptr);
-}
-
-bool ApplicationState::save_replay_slot(i32 slot, const std::string& name, const ReplaySaveMeta* pinned) {
     if (slot < 1 || slot > 25) return fail("Invalid replay slot");
     std::vector<u8> bytes;
-    if (pinned) {
-        if (!recorder.encode(bytes, name, selection_score.score, *pinned)) return fail("Replay recording unavailable");
-    } else {
-        ReplaySaveMeta meta;
-        meta.slow_numerator = slow_num_;
-        meta.slow_denominator = slow_den_;
-        if (!recorder.encode(bytes, name, selection_score.score, meta)) return fail("Replay recording unavailable");
-    }
+    ReplaySaveMeta meta;
+    meta.slow_numerator = slow_num_;
+    meta.slow_denominator = slow_den_;
+    if (!recorder.encode(bytes, name, selection_score.score, meta)) return fail("Replay recording unavailable");
     char catalog_name[32];
     std::snprintf(catalog_name, sizeof catalog_name, "th13_%02d.rpy", slot);
     if (!import_replay_bytes(bytes.data(), bytes.size(), catalog_name))
