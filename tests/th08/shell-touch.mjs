@@ -127,6 +127,7 @@ async function harness({ordinary=false,multiplayer=!ordinary,holdInitialization=
   const ack=request=>acknowledgments.find(message=>message.request===request);
   const request=async fields=>{const id=send(fields);await until(()=>ack(id),'ACK '+fields.command);assert.equal(ack(id).ok,true,ack(id).error);return ack(id);};
   return {context,core,Module,native,calls,errors,notifications,document,window,frame,parent,send,ack,request,
+    releaseInitialization:initialization.release,
     async ready(){initialization.release();await until(()=>notifications.some(message=>message.event==='ready')||errors.length,'shell ready');assert.deepEqual(errors,[]);},
     async start(extra={}){
       await this.ready();await request({command:'configure',language:'lang_ja',music:'none',
@@ -365,7 +366,7 @@ test('a temporary TH08 room reads the current score and never mounts a writer',a
   assert.deepEqual(h.errors,[]);
 });
 
-test('the ordinary TH08 mount guards migration and rejects writes after the parent releases it',async()=>{
+async function ordinarySaveMount(){
   const h=await harness({ordinary:true,holdInitialization:true});
   const writer=new AbortController(),bindings=[],directions=[];
   h.parent.__eaglerSoloSaveSignalV1=(...args)=>{bindings.push(args);return writer.signal;};
@@ -378,6 +379,29 @@ test('the ordinary TH08 mount guards migration and rejects writes after the pare
   IDBFS.getLocalSet=(_,done)=>done(null,'local');
   IDBFS.getRemoteSet=(_,done)=>done(null,'remote');
   IDBFS.reconcile=(from,to,done)=>{directions.push([from,to]);done();};
+  return {h,writer,bindings,directions};
+}
+
+for(const phase of ['mount','populate','migration'])test(`ordinary TH08 reports a released writer once during ${phase}`,async()=>{
+  const {h,writer,directions}=await ordinarySaveMount();
+  if(phase==='mount')writer.abort();
+  else h.Module.IDBFS.getRemoteSet=(_,done)=>{
+    if(phase==='populate'||directions.length)writer.abort();
+    done(null,'remote');
+  };
+  h.releaseInitialization();
+  await until(()=>h.errors.length,'aborted initialization');
+  h.send({command:'launch'});
+  await settle();
+  assert.deepEqual(directions,phase==='migration'?[['remote','local']]:[]);
+  assert.deepEqual(h.notifications.map(message=>message.event),['error']);
+  assert.match(h.notifications[0].error,/AbortError/);
+  assert.equal(h.native.opens,0);
+});
+
+test('the ordinary TH08 mount guards migration and rejects writes after the parent releases it',async()=>{
+  const {h,writer,bindings,directions}=await ordinarySaveMount();
+  const {FS}=h.Module;
   await h.ready();
   assert.deepEqual(directions,[['remote','local'],['local','remote']]);
   assert.deepEqual([...FS.readFile('/savesth08/.migration-v3')],[1]);
