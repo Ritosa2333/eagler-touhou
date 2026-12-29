@@ -66,36 +66,11 @@ if(EAGLER_BUILD_SDL_HOST)
     target_sources(th10-mp PRIVATE desktop/Main.cpp portable/sdl/Renderer.cpp ${host_sources} ${host_multiplayer_sources})
     target_compile_definitions(th10-mp PRIVATE TH_SDL3=1 IMGUI_DISABLE_WIN32_FUNCTIONS NOMINMAX WIN32_LEAN_AND_MEAN)
     target_include_directories(th10-mp PRIVATE desktop portable/sdl "${imgui}")
-    option(TH10_MP_ROOM_TEST "Enable unattended native room validation" OFF)
-    if(TH10_MP_ROOM_TEST)
-        set_property(SOURCE desktop/Main.cpp APPEND PROPERTY COMPILE_DEFINITIONS TH10_MP_ROOM_TEST=1)
-    endif()
     option(TH10_MP_CHAT_PREVIEW "Build the local chat placement preview" OFF)
     option(TH10_MP_OVERLAY_PROBE "Measure touch and chat during a desktop replay" OFF)
     set(overlay_root "${EAGLER_COMMON_ROOT}")
     if(TH10_MP_OVERLAY_PROBE)
-        if(ANDROID OR TH10_MP_CHAT_PREVIEW)
-            message(FATAL_ERROR "Use the desktop replay probe separately from the chat preview")
-        endif()
-        set(probe "${EAGLER_COMMON_ROOT}/tests/overlay")
-        set(replay_probe "${CMAKE_CURRENT_SOURCE_DIR}/../../tests/th10/overlay-replay.cpp")
-        if(PROBE_BASELINE)
-            # Build the old hosts and their consumers against the same overlay interface.
-            set(overlay_root "${PROBE_BASELINE}")
-            set_property(SOURCE "${probe}/Scenario.cpp" "${replay_probe}"
-                APPEND PROPERTY COMPILE_DEFINITIONS PROBE_BASELINE)
-            set_property(SOURCE "${probe}/Scenario.cpp" "${EAGLER_COMMON_ROOT}/src/overlay/RoomChat.cpp"
-                "${overlay_root}/src/overlay/SdlImGuiOverlay.cpp" "${overlay_root}/src/input/NativeTouch.cpp"
-                APPEND PROPERTY INCLUDE_DIRECTORIES "${overlay_root}/include")
-        endif()
-        target_sources(th10-mp PRIVATE "${replay_probe}" "${probe}/Scenario.cpp"
-            "${overlay_root}/src/input/NativeTouch.cpp" "${overlay_root}/src/input/TouchPanels.cpp")
-        set_property(SOURCE "${replay_probe}" "${probe}/Scenario.cpp"
-            APPEND PROPERTY INCLUDE_DIRECTORIES "${probe}" "${overlay_root}/src")
-        set_property(SOURCE "${overlay_root}/src/input/NativeTouch.cpp" "${probe}/Scenario.cpp"
-            APPEND PROPERTY COMPILE_DEFINITIONS IMGUI_IMPL_OPENGL_ES3)
-        set_property(SOURCE "${imgui}/backends/imgui_impl_opengl3.cpp"
-            APPEND PROPERTY COMPILE_DEFINITIONS ImGui_ImplOpenGL3_RenderDrawData=SubmitOverlayDrawData)
+        include("${CMAKE_CURRENT_SOURCE_DIR}/../../tests/th10/OverlayReplay.cmake")
     elseif(TH10_MP_CHAT_PREVIEW)
         target_sources(th10-mp PRIVATE desktop/ChatPreview.cpp)
     elseif(NOT ANDROID)
