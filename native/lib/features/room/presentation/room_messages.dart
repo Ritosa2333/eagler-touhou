@@ -206,6 +206,9 @@ extension _RoomMessages on RoomController {
             'th08mp',
             'th09mp',
             'th10mp',
+            'th11mp',
+            'th15mp',
+            'th17mp',
           }.contains(game.multiplayerProduct)) {
         _supportsProgramCheck = true;
       }

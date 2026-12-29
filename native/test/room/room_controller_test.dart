@@ -1,5 +1,6 @@
 import 'dart:async';
 import 'dart:convert';
+import 'dart:io';
 
 import 'package:flutter_test/flutter_test.dart';
 import 'package:touhouonline/core/platform/native_room_port.dart';
@@ -122,7 +123,12 @@ Future<void> _settle() => Future<void>.delayed(Duration.zero);
       endpoint: Uri.parse('ws://127.0.0.1:9/relay'),
       origin: Uri.parse('http://127.0.0.1:9'),
       member: 'fixture-member-id',
-      products: {'th06mp': _game, 'th10mp': _other},
+      products: {
+        'th06mp': _game,
+        'th10mp': _other,
+        if (request.game != _game && request.game != _other)
+          request.game.multiplayerProduct: request.game,
+      },
     ),
     request: request,
     repository: repository,
@@ -156,7 +162,6 @@ void main() {
 
   group('program verification before starting', () {
     const instance = '25cc41c9-00be-4ff8-adab-873f65451499';
-    const request = RoomRequest(game: _other, code: '4157');
     final generation = 'a' * 64;
     final build = (generation: generation, webRtc: true);
     Map<String, Object?> room({bool ready = true, int version = 4}) => {
@@ -181,9 +186,10 @@ void main() {
     Future<({RoomController controller, _FakeChannel channel})> ready(
       Future<NativeRoomBuild?> Function(Game) read, {
       bool supported = true,
+      Game game = _other,
     }) async {
       final (:controller, :repository) = _make(
-        request: request,
+        request: RoomRequest(game: game, code: '4157'),
         readRoomBuild: read,
       );
       final channel = await _open(controller, repository);
@@ -200,6 +206,33 @@ void main() {
       _state(channel, room());
       await _settle();
       return (controller: controller, channel: channel);
+    }
+
+    for (final id in ['th11', 'th15', 'th17']) {
+      test('$id rechecks the prepared program on every start', () async {
+        final products = jsonDecode(
+          File('assets/game_catalog.json').readAsStringSync(),
+        ) as List;
+        final game = products
+            .cast<Map<String, dynamic>>()
+            .map(Game.fromJson)
+            .singleWhere((game) => game.id == id);
+        var installed = build;
+        final (:channel, :controller) = await ready((selected) async {
+          expect(selected.multiplayerProduct, game.multiplayerProduct);
+          return installed;
+        }, game: game);
+        channel.incoming.add(challenge('still-installed'));
+        await _settle();
+        installed = (generation: 'b' * 64, webRtc: true);
+        channel.incoming.add(challenge('replaced'));
+        await _settle();
+        expect(channel.of('program-checked'), [
+          {'type': 'program-checked', 'id': 'still-installed', 'ok': true},
+          {'type': 'program-checked', 'id': 'replaced', 'ok': false},
+        ]);
+        expect(controller.snapshot!.waiting, isTrue);
+      });
     }
 
     test('older relays use the original ready protocol', () async {
