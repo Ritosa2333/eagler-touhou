@@ -4,6 +4,18 @@
 #include <string>
 namespace th12host::gles {
 bool load(std::string& error);
+#if defined(EAGLER_NATIVE_TOUCH) && !defined(__ANDROID__)
+extern PFNGLACTIVETEXTUREPROC ActiveTexture;
+extern PFNGLBLENDEQUATIONPROC BlendEquation;
+extern PFNGLBLENDEQUATIONSEPARATEPROC BlendEquationSeparate;
+extern PFNGLBLENDFUNCSEPARATEPROC BlendFuncSeparate;
+extern PFNGLDETACHSHADERPROC DetachShader;
+extern PFNGLDRAWELEMENTSPROC DrawElements;
+extern PFNGLGETATTRIBLOCATIONPROC GetAttribLocation;
+extern PFNGLGETINTEGERVPROC GetIntegerv;
+extern PFNGLISENABLEDPROC IsEnabled;
+extern PFNGLUNIFORMMATRIX4FVPROC UniformMatrix4fv;
+#endif
 extern PFNGLATTACHSHADERPROC AttachShader;
 extern PFNGLBINDBUFFERPROC BindBuffer;
 extern PFNGLBINDFRAMEBUFFERPROC BindFramebuffer;
@@ -58,6 +70,18 @@ extern PFNGLVERTEXATTRIBPOINTERPROC VertexAttribPointer;
 extern PFNGLVIEWPORTPROC Viewport;
 }
 #ifndef TH12_GL_NO_ALIASES
+#if defined(EAGLER_NATIVE_TOUCH) && !defined(__ANDROID__)
+#define glActiveTexture th12host::gles::ActiveTexture
+#define glBlendEquation th12host::gles::BlendEquation
+#define glBlendEquationSeparate th12host::gles::BlendEquationSeparate
+#define glBlendFuncSeparate th12host::gles::BlendFuncSeparate
+#define glDetachShader th12host::gles::DetachShader
+#define glDrawElements th12host::gles::DrawElements
+#define glGetAttribLocation th12host::gles::GetAttribLocation
+#define glGetIntegerv th12host::gles::GetIntegerv
+#define glIsEnabled th12host::gles::IsEnabled
+#define glUniformMatrix4fv th12host::gles::UniformMatrix4fv
+#endif
 #define glAttachShader th12host::gles::AttachShader
 #define glBindBuffer th12host::gles::BindBuffer
 #define glBindFramebuffer th12host::gles::BindFramebuffer

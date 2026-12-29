@@ -95,12 +95,7 @@ bool Game::boot(){
         error="Original EXE tables are missing: supply th12.exe or the prepared platform tables";return false;
     }
     host::log("th12.exe: %s (%s)",exe.version.empty()?"unknown version, tables look valid":exe.version.c_str(),exe.sha256.c_str());
-    // Match the Web adapter's original 640x480 target; desktop keeps 2x output.
-#ifdef __EMSCRIPTEN__
-    constexpr u32 render_scale=1;
-#else
-    constexpr u32 render_scale=2;
-#endif
+    const u32 render_scale=runtime_options.render_scale;
     if(!gpu.initialize(render_scale,error)){error="renderer: "+error;return false;}
     if(!text.initialize())host::log("text: no Japanese font found; dialogue text is blank");
     host::log("text fonts: %s",text.font_names().c_str());
@@ -587,6 +582,16 @@ u32 Game::map_buttons(const PadSample& pad)const{
     for(int i=0;i<5;++i){const i32 b=joy[size_t(i)];if(b>=0&&b<32&&(pad.buttons>>b&1))held|=bits[i];x_bound|=b==5;y_bound|=b==6;}
     if(!x_bound&&(pad.buttons>>5&1))held|=InEnter;if(!y_bound&&(pad.buttons>>6&1))held|=InRetry;
     return held;
+}
+
+void Game::set_native_volume(int music,int effects,bool committed){
+    audio.set_volumes(music,effects);
+    if(!committed)return;
+    profile.set_volumes(music,effects);
+    if(menus){
+        menus->settings.bgm_volume=music;
+        menus->settings.se_volume=effects;
+    }
 }
 
 double Game::logical_interval()const{

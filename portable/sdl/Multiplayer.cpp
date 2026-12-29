@@ -8,6 +8,9 @@
 #include "game/StageFlow.hpp"
 #include "multiplayer/Session.hpp"
 #include "wasm/Api.hpp"
+#ifdef TH12_NATIVE_ROOM
+#include <eagler/overlay/RoomChat.hpp>
+#endif
 #ifdef __EMSCRIPTEN__
 #include <emscripten.h>
 #endif
@@ -61,7 +64,18 @@ void Game::multiplayer_room(){
 }
 void Game::multiplayer_frame(const PadSample& pad,u32 ticks,double now){
     using namespace th12::multiplayer;
-    const u32 ui=(map_buttons(pad)|pad.keyboard|pad.pressed);
+    u32 ui=map_buttons(pad)|pad.keyboard|pad.pressed;
+#ifdef TH12_NATIVE_ROOM
+    // Resolve controller assignments before handing input to chat, then
+    // suppress pointer motion and menu keys on the network capture.
+    if(ticks){
+        const auto keys=eagler::overlay::FilterRoomMenuInput(
+            (ui&0x3ff)|((ui&InEnter)?0x1000:0)|((ui&InRetry)?0x2000:0),
+            {InUp,InDown,InLeft,InRight,InShot|0x1000,InBomb|InPause});
+        ui=(keys&0x3ff)|((keys&0x1000)?InEnter:0)|((keys&0x2000)?InRetry:0);
+        if(eagler::overlay::RoomMenuOpen())motion_mode=0;
+    }
+#endif
     for(u32 n=0;n<ticks&&mp_playing&&!mp_result&&phase==Phase::Menu;++n){
         const auto before_score=th12_score_stored();
         const auto before_frame=th12::frame;const auto before_stage=th12::stageNumber;
