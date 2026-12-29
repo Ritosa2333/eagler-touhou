@@ -208,6 +208,45 @@ test('room return keeps the same engine, synchronizes first and rejects first fr
   }
 });
 
+test('an agreed room verifies the retained program before navigation and again before configuration', async () => {
+  const other = 'b'.repeat(64), entry = baseUrl + '__runtime/' + hash + '/entry.html';
+  const plan = {...managedPlan('th08'),runtimeVariant:'multiplayer',multiplayerProgram:{generation:hash,agreed:true}};
+  const options = [], f = fixture({async prepareCode(_entry, input) {
+    options.push(input);
+    return {url:entry, generation:hash};
+  }});
+  await f.prepare(plan, {roomReturn:true});
+  assert.equal(options[0].requireCurrent, true);
+  assert.equal(options[0].agreedRoom, true);
+  assert.equal(options[0].expectedGeneration, hash);
+  const epoch = f.service.getSnapshot().epoch, sends = f.outbound.length;
+  const configure = query => f.service.configurePreparedRoom(epoch, {
+    netplayMode:'lan',netplayPlayer:0,netplayUrl:'wss://relay.invalid/?room=th08mp-1234&run=7' + query,
+  });
+  for (const query of ['', '&runtimeGeneration=' + other, '&runtimeGeneration=' + hash + '&runtimeGeneration=' + other])
+    await assert.rejects(configure(query), /runtimeVersionMismatch/);
+  assert.equal(f.outbound.length, sends, 'the incorrect program did not receive a configuration');
+  const correct = configure('&runtimeGeneration=' + hash);
+  await flush();
+  f.ack('configure');
+  await correct;
+  assert.equal(f.service.getSnapshot().codeGeneration, hash);
+});
+
+test('a mismatched room selector result never loads the wrong program', async () => {
+  const other = 'b'.repeat(64);
+  const f = fixture({async prepareCode() {
+    return {url:baseUrl + '__runtime/' + other + '/entry.html', generation:other};
+  }});
+  const plan = {...managedPlan('th10'),runtimeVariant:'multiplayer',multiplayerProgram:{generation:hash,agreed:true}};
+  const pending = f.service.prepare(plan);
+  const rejected = assert.rejects(pending, /runtimeVersionMismatch/);
+  await flush();
+  assert.equal(f.navigations.some(url => url.includes(other)), false);
+  await rejected;
+  assert.equal(f.dataReads.length, 0);
+});
+
 test('native menu return cancels an unfinished first-frame wait without retiring the loaded engine',async()=>{
   const f=fixture(),plan=managedPlan('th11',{netplayMode:'lan',netplaySpectator:true,netplayPlayer:1,netplayUrl:'wss://relay.invalid/',alwaysHitbox:true});plan.runtimeVariant='multiplayer';await f.prepare(plan,{roomReturn:true});
   const document=f.runtime.document,epoch=f.service.getSnapshot().epoch;

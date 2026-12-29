@@ -107,6 +107,8 @@ export interface RoomOwnerSnapshot {
 }
 type RoomNameStatus = 'reviewing' | 'saved' | 'approved' | 'rejected' | 'invalid' | 'unavailable' | 'rate-limited';
 export interface RoomOperationContext {
+  /** Only a confirmed run can select a previously published program. */
+  agreedGeneration?: string;
   product: MultiplayerProductId;
   roomCode: string;
   epoch: number;

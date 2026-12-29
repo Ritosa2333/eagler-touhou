@@ -146,7 +146,7 @@ export interface RuntimePlan {
   runtimeHost?: SiteManifest;
   localCatalogRuntime?: boolean;
   /** Room agreement is available before native ready/configure. */
-  multiplayerProgram?: {generation?: string};
+  multiplayerProgram?: {generation?: string; agreed?: boolean};
   /** Exact current wire payload. Adonis options are passed through, never inferred. */
   configure: RuntimeCommandPayloads['configure'];
   /** Package resource IDs selected by the acquisition owner, excluding DATA/code. */
@@ -1028,6 +1028,16 @@ export function createRuntimeService(options: RuntimeServiceOptions) {
     if (source.origin !== origin) throw new Error('Runtime must share the Launcher origin');
     // Isolate asynchronous preparation from caller mutation of the plan/config.
     let plan = structuredClone(input);
+    const agreement = plan.multiplayerProgram?.agreed === true;
+    if (agreement) {
+      const expected = plan.multiplayerProgram?.generation;
+      if (checkOwner || plan.fileOnly || plan.runtimeVariant !== 'multiplayer' || !plan.generation ||
+          !expected || !/^[a-f0-9]{64}$/.test(expected)) throw new Error(options.translate('multiplayer.runtimeVersionMismatch'));
+      if (plan.configure.options?.netplayMode === 'lan') {
+        const requested = new URL(String(plan.configure.options.netplayUrl)).searchParams.getAll('runtimeGeneration');
+        if (requested.length !== 1 || requested[0] !== expected) throw new Error(options.translate('multiplayer.runtimeVersionMismatch'));
+      }
+    }
     const th128PreviewGeneration = String(plan.game) === 'th128' && plan.runtimeVariant === 'multiplayer'
       ? requireTh128MultiplayerPreview(plan, baseUrl) : null;
     if (th128PreviewGeneration) {
@@ -1087,6 +1097,7 @@ export function createRuntimeService(options: RuntimeServiceOptions) {
                 plan.runtimeVariant === 'multiplayer' && !plan.fileOnly &&
                 (checkOwner || plan.multiplayerProgram || plan.configure.options?.netplayMode === 'lan') ? {
                   requireCurrent: true,
+                  ...(agreement ? {agreedRoom:true} : {}),
                   expectedGeneration: plan.multiplayerProgram?.generation ?? (plan.configure.options?.netplayMode === 'lan'
                     ? new URL(String(plan.configure.options.netplayUrl)).searchParams.get('runtimeGeneration') ?? undefined
                     : undefined),
@@ -1100,6 +1111,8 @@ export function createRuntimeService(options: RuntimeServiceOptions) {
             entry = prepared.url; codeGeneration = prepared.generation;
             codeUpdate = prepared.checkForUpdate ? {epoch:token.id,check:prepared.checkForUpdate} : null;
           }
+          if (agreement && codeGeneration !== plan.multiplayerProgram?.generation)
+            throw new Error(options.translate('multiplayer.runtimeVersionMismatch'));
           const url = plan.generation
             ? new URL(managedRuntimeUrl(entry, plan.generation, plan.runtimeVariant, baseUrl)) : directPreloadRuntimeUrl(plan, baseUrl);
           if (url.origin !== origin) throw new Error('Runtime must share the Launcher origin');
@@ -1251,6 +1264,12 @@ export function createRuntimeService(options: RuntimeServiceOptions) {
         (!checkGame && (roomOptions.netplayMode !== 'lan' || !roomOptions.netplayUrl))) throw new RuntimeSessionSupersededError();
     const previewProgram = th128PreviewPrograms.get(token);
     if (previewProgram && !checkGame) requireTh128PreviewRoomGeneration(roomOptions.netplayUrl, previewProgram, plan.runtimeHost);
+    if (!checkGame && !previewProgram) {
+      const requested = new URL(String(roomOptions.netplayUrl)).searchParams.getAll('runtimeGeneration');
+      if ((requested.length || plan.multiplayerProgram?.agreed) &&
+          (requested.length !== 1 || !snapshot.codeGeneration || requested[0] !== snapshot.codeGeneration))
+        throw new Error(options.translate('multiplayer.runtimeVersionMismatch'));
+    }
     roomMenuConfigure ??= structuredClone(plan.configure);
     const product = PRODUCT_GAMES[plan.game];
     const configure = checkGame ? {...roomMenuConfigure, options: {...roomMenuConfigure.options,
