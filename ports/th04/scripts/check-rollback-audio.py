@@ -46,8 +46,9 @@ with ThreadingHTTPServer(('127.0.0.1', 0), handler) as server, sync_playwright()
             if(longRun){
                 // Force wrong full-window predictions across midboss creation,
                 // defeat, dialogue and the transition to the next stage.
-                const hashes=[];
+                const hashes=[],blink=[];
                 const gl=canvas.getContext('webgl');
+                const text=new Uint8Array(208*16*4);
                 let restores=0;
                 const row=f=>[32|512|(f%127<60?4:8)|(f%860===280?16:0),
                     32|(f%700===256?16:0),32|(f%989===12?16:0)];
@@ -64,8 +65,16 @@ with ThreadingHTTPServer(('127.0.0.1', 0), handler) as server, sync_playwright()
                         if(at%120===0)hashes.push(world.hash());
                         // Draw through the first midboss shake while all six
                         // snapshot slots are reused. A stale texture fails here.
-                        if(at%200===0 || (at>=3800&&at<3900)){
+                        const settlement=at>=9536&&at<9664&&at%4===0;
+                        if(at%200===0 || (at>=3800&&at<3900) || settlement){
                             world.draw(1);
+                            if(settlement){
+                                gl.readPixels(128,72,208,16,gl.RGBA,gl.UNSIGNED_BYTE,text);
+                                let yellow=0;
+                                for(let i=0;i<text.length;i+=4)
+                                    if(text[i]===255&&text[i+1]===255&&!text[i+2])yellow++;
+                                blink.push(yellow);
+                            }
                             const error=gl.getError();
                             if(error)throw Error('WebGL '+error+' at '+at+' seat '+seat);
                         }
@@ -73,7 +82,7 @@ with ThreadingHTTPServer(('127.0.0.1', 0), handler) as server, sync_playwright()
                 }
                 const stage=m._th04_stage_index(),hash=world.hash();
                 m._th05_shutdown();
-                return {stage,hash,hashes,restores};
+                return {stage,hash,hashes,restores,blink};
             }
             if(seat){
                 // P1 bombs while the guest repeatedly corrects the last five
@@ -132,6 +141,8 @@ with ThreadingHTTPServer(('127.0.0.1', 0), handler) as server, sync_playwright()
                 throw Error(JSON.stringify({seat,reference,guest}));
         }
         const baseline=await run(false,1,true),late=await run(true,2,true);
+        if(new Set(baseline.blink).size<2||baseline.blink.join()!==late.blink.join())
+            throw Error('settlement blink '+JSON.stringify([baseline.blink,late.blink]));
         const mismatch=baseline.hashes.findIndex((h,i)=>h!==late.hashes[i]);
         if(mismatch>=0||baseline.hash!==late.hash||late.stage<1||baseline.stage!==late.stage)
             throw Error(JSON.stringify({mismatch,stage:late.stage,hash:late.hash,expected:baseline.hash}));
