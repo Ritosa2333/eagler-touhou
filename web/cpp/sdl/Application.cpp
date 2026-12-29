@@ -50,7 +50,7 @@
 #ifdef __ANDROID__
 #include <eagler/presentation/SdlAndroidLifecycle.hpp>
 #else
-#include <eagler/presentation/SdlFullscreen.hpp>
+#include <eagler/input/FullscreenShortcut.hpp>
 #endif
 #include <eagler/presentation/SdlPresentationPacer.hpp>
 #include <fstream>
@@ -997,14 +997,7 @@ void poll_input_events(){
             continue;
         }
 #else
-        if(event.type==SDL_EVENT_WINDOW_MOVED||event.type==SDL_EVENT_WINDOW_RESIZED)
-            fullscreen.Remember(SDL_GL_GetCurrentWindow());
-        if(eagler::input::Keyboard().FullscreenShortcut(event)){
-            if(event.type==SDL_EVENT_KEY_DOWN&&!event.key.repeat&&
-               fullscreen.Toggle(SDL_GL_GetCurrentWindow())==eagler::presentation::SdlFullscreen::Change::Failed)
-                SDL_LogError(SDL_LOG_CATEGORY_APPLICATION,"Cannot toggle fullscreen: %s",SDL_GetError());
-            continue;
-        }
+        if(eagler::input::HandleFullscreenEvent(fullscreen,SDL_GL_GetCurrentWindow(),event))continue;
 #endif
         eagler::input::Keyboard().Handle(event);
         eagler::input::Gamepads().Handle(event);
