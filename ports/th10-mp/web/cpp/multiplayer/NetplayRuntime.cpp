@@ -1,7 +1,6 @@
 #include "NetplayRuntime.hpp"
 #include "InputLanes.hpp"
 #include "SpectatorStageState.hpp"
-#include <eagler/netplay/InputRepairBudget.hpp>
 #include <algorithm>
 #include <cmath>
 #include <cstdio>
@@ -45,11 +44,6 @@ Netplay::CoreConfig core_config(const SessionSetup& setup,std::uint64_t sessionI
     core.directTouchIsAbsolute=true;
     return core;
 }
-Netplay::SessionChannelConfig channel_policy(Netplay::AdonisMode mode,unsigned prediction=0){
-    Netplay::SessionChannelConfig config;config.adonisPhase=mode!=Netplay::AdonisMode::Rollback;
-    config.repairIntervalMs=Netplay::InputRepairBudget::StalledMs;
-    config.adonisPredictionFrames=prediction;if(config.adonisPhase)config.inputResendMs=16;return config;
-}
 std::uint64_t network_clock_us(){
 #ifdef __EMSCRIPTEN__
     return std::uint64_t(emscripten_get_now()*1000);
@@ -69,7 +63,7 @@ bool NetplayRuntime::Connect(const char* relayUrl){
     transport_.BeginSpectatorSession(gate_.Config().sessionId,setup_.seed);
     network_now_=network_clock();
     if(PreparingWorld())calibration_.Prepare(gate_.Config(),Mode(),setup_.input_delay_auto,setup_.input_delay,setup_.prediction_reserve);
-    else if(!channel_.BeginSession(gate_.Config(),network_now_,channel_policy(Mode()))){transport_.Close();return false;}
+    else if(!channel_.BeginSession(gate_.Config(),network_now_,Netplay::SessionChannelConfig::ForRoom(Mode()))){transport_.Close();return false;}
     network_enabled_=true;return true;
 }
 
@@ -247,7 +241,7 @@ bool NetplayRuntime::PumpNetwork(bool expectsInput,bool captureFollows){
         if(core_.HasLocalCapture(setup_.input_delay)||core_.LastSimulatedFrame()!=Netplay::INVALID_FRAME||
            !Configure(next,gate_.Config().sessionId))return false;
         setup_=next;
-        if(!channel_.BeginSession(gate_.Config(),network_now_,channel_policy(Mode(),choice.prediction)))return false;
+        if(!channel_.BeginSession(gate_.Config(),network_now_,Netplay::SessionChannelConfig::ForRoom(Mode(),choice.prediction)))return false;
         calibration_.Applied();
         if(!spectator_stage_publisher_.Reset('A',gate_.Config().playerCount,
                 gate_.Config().sessionId,gate_.Config().gameplayAbi)){
@@ -523,7 +517,7 @@ bool NetplayRuntime::BeginNextRun(SessionSetup& setup,u32 seed) noexcept {
             calibration_.Prepare(gate_.Config(),Netplay::AdonisMode(next.adonis_mode),
                 next.input_delay_auto,next.input_delay,next.prediction_reserve,&previous);
         }
-        else if(!channel_.BeginSession(gate_.Config(),network_now_,channel_policy(Netplay::AdonisMode(next.adonis_mode))))return false;
+        else if(!channel_.BeginSession(gate_.Config(),network_now_,Netplay::SessionChannelConfig::ForRoom(Netplay::AdonisMode(next.adonis_mode))))return false;
     }
     setup_=next;setup=next;generation_=generation;retired_=false;
     spectator_publish_frame_=0;spectator_publish_failed_=spectator_timing_sent_=false;

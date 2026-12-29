@@ -1,4 +1,5 @@
 #include <eagler/netplay/SessionChannel.hpp>
+#include <eagler/netplay/InputRepairBudget.hpp>
 
 #include <algorithm>
 #include <limits>
@@ -18,6 +19,18 @@ bool newer(std::uint32_t value, std::uint32_t previous)
 }
 }
 
+SessionChannelConfig SessionChannelConfig::ForRoom(AdonisMode mode, unsigned prediction)
+{
+    SessionChannelConfig policy;
+    static_assert(InputRepairBudget::StalledMs == InputRepairBudget::RetryMs);
+    policy.repairIntervalMs = InputRepairBudget::StalledMs;
+    policy.adonisPhase = mode != AdonisMode::Rollback;
+    policy.adonisPredictionFrames = prediction;
+    if (policy.adonisPhase) policy.inputResendMs = 16;
+    policy.waitOnConfirmedTimeout = true;
+    return policy;
+}
+
 SessionChannel::SessionChannel(PeerTransport &transport) : transport_(transport)
 {
     // Reserve once in a fixed order, not on the arrival of an unpredictable
@@ -35,7 +48,7 @@ void SessionChannel::Clear()
     policy_ = {};
     session_ = {};
     active_ = observedClock_ = helloSent_ = forceControl_ = forceInputs_ = false;
-    deferredInput_ = false;
+    deferredInput_ = waitingForConfirmedInput_ = false;
     failure_ = Failure::None;
     lastClock_ = beginTime_ = nextControl_ = nextInput_ = nextRetirementFence_ = 0;
     latestCapture_ = INVALID_FRAME;
@@ -94,7 +107,7 @@ bool SessionChannel::BeginSession(const SessionConfig &session, std::uint64_t no
     forceControl_ = true;
     forceInputs_ = false;
     beginTime_ = nextControl_ = nextInput_ = nextRetirementFence_ = nowMs;
-    deferredInput_ = false;
+    deferredInput_ = waitingForConfirmedInput_ = false;
     latestCapture_ = INVALID_FRAME;
     sentSequence_.fill(0);
     receivedSequence_.fill(0);
@@ -431,6 +444,7 @@ bool SessionChannel::Pump(SessionGate &gate, RollbackCore &core, std::uint64_t n
     if (failure_ != Failure::None) return false;
     if (!ObserveClock(nowMs)) return false;
     if (transport_.Failed()) return Fail(Failure::Transport);
+    waitingForConfirmedInput_ = false;
     gate.SetTransportAvailable(!transport_.Disconnected()&&!transport_.Recovering());
     if (transport_.Disconnected()) {
         for(auto& watchdog:watchdog_)watchdog.Disarm();
@@ -474,7 +488,10 @@ bool SessionChannel::Pump(SessionGate &gate, RollbackCore &core, std::uint64_t n
         if (transport_.Recovering() || !expectsInput || !gate.CanStart() || latestCapture_ == INVALID_FRAME)
             watchdog_[peer].Disarm();
         else if (watchdog_[peer].Observe(core.ConfirmedThrough(peer), nowMs, policy_.confirmedTimeoutMs))
-            return Fail(Failure::ConfirmedTimeout);
+        {
+            if (!policy_.waitOnConfirmedTimeout) return Fail(Failure::ConfirmedTimeout);
+            waitingForConfirmedInput_ = true;
+        }
     }
     return true;
 }

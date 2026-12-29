@@ -235,6 +235,29 @@ struct PacingFixture {
         left.state=left.checkpoints[f%RollbackSession::History];CHECK(left.session.Restored(f));
     }
 };
+void resume_after_input_stall() {
+    PacingFixture f;
+    f.advance(RollbackSession::History);
+    f.pump(1);
+    f.pump(20'001);
+    CHECK(f.left.session.Ready() && !f.left.session.Prepare().canAdvance);
+    CHECK(f.left.session.ConfirmedThrough()==INVALID_FRAME);
+    CHECK(!f.left.session.CanRetire());
+    f.actual(0,RollbackSession::History-1);
+    f.pump(20'002);
+    f.restore();
+    State reference;
+    for (unsigned frame=0;frame<RollbackSession::History;++frame) {
+        CHECK(f.left.step(0));
+        reference.step({input(0,frame),input(1,frame),{}});
+        CHECK(f.left.hashes[frame]==reference.hash);
+        CHECK(f.left.captureCount[frame]==1);
+    }
+    CHECK(f.left.session.ConfirmedThrough()==RollbackSession::History-1);
+    f.advance(1);
+    CHECK(f.left.session.Frame()==RollbackSession::History+1);
+    std::puts("Twenty-second interruption: same session, one capture per frame and full recovery PASS");
+}
 void input_batch_scopes() {
     {
         PacingFixture f;f.advance(8);f.actual(0,7);f.pump(20);
@@ -364,7 +387,7 @@ void after_present_recovery(){
     std::puts("After-present visible tick: exact reference, capture once, confirmation fence and history bound PASS");
 }
 int main(){
-    contracts();network_pacing();input_batch_scopes();after_present_recovery();
+    contracts();network_pacing();resume_after_input_stall();input_batch_scopes();after_present_recovery();
     for(bool deferInputs:{false,true})for(unsigned mode=0;mode<5;++mode)simulation(mode,deferInputs);
     return 0;
 }

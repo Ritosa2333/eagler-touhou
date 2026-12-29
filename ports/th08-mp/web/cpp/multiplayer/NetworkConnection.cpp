@@ -4,7 +4,6 @@
 #include <cmath>
 #include <cstdio>
 #include <cstring>
-#include <eagler/netplay/InputRepairBudget.hpp>
 namespace th08::multiplayer {
 namespace {
 std::uint64_t transport_now_us(){
@@ -14,17 +13,6 @@ const char* spectator_stage_label(std::uint32_t encoded){
     static constexpr const char* labels[]{"Stage 1","Stage 2","Stage 3","Stage 4A","Stage 4B",
         "Stage 5","Final A","Final B","Extra"};
     const auto stage=encoded&0xffu;return stage<9?labels[stage]:nullptr;
-}
-Netplay::SessionChannelConfig channel_policy(Netplay::AdonisMode mode,unsigned prediction=0){
-    Netplay::SessionChannelConfig policy;
-    // Match TH06/07's bounded stalled-tail repair, including each new epoch.
-    // Input is still sampled once; a repair only duplicates captured bytes.
-    static_assert(Netplay::InputRepairBudget::StalledMs==Netplay::InputRepairBudget::RetryMs);
-    policy.repairIntervalMs=Netplay::InputRepairBudget::StalledMs;
-    policy.adonisPhase=mode!=Netplay::AdonisMode::Rollback;
-    policy.adonisPredictionFrames=prediction;
-    if(policy.adonisPhase)policy.inputResendMs=16;
-    return policy;
 }
 }
 std::uint64_t NetworkConnection::Now(){return std::uint64_t(monotonic_ms());}
@@ -37,7 +25,7 @@ bool NetworkConnection::Connect(const char* relay){
     transport.BeginSpectatorSession(net.Config().sessionId,net.Setup().seed);
     spectator_publisher_started=false;
     if(net.PreparingWorld())calibration.Prepare(net.Config(),net.Mode(),net.Setup().input_delay_auto,net.InputDelay(),net.Setup().prediction_reserve);
-    else if(!channel.BeginSession(net.Config(),Now(),channel_policy(net.Mode()))){transport.Close();return false;}
+    else if(!channel.BeginSession(net.Config(),Now(),Netplay::SessionChannelConfig::ForRoom(net.Mode()))){transport.Close();return false;}
     enabled=true;invalid_input=false;capture_pump_pending=false;phase_debt_ms=0;input_gap_pacing.Reset(Now());return true;
 }
 bool NetworkConnection::ConnectSpectator(const char* relay,const char* id){
@@ -122,7 +110,7 @@ bool NetworkConnection::Pump(bool expects_input,bool capture_follows){
     if(calibration.NeedsApply()){
         const auto choice=calibration.Startup().Selected();
         if(!net.ApplyMeasuredTiming(choice.delay,choice.prediction)||
-           !channel.BeginSession(net.Config(),Now(),channel_policy(net.Mode(),choice.prediction)))return false;
+           !channel.BeginSession(net.Config(),Now(),Netplay::SessionChannelConfig::ForRoom(net.Mode(),choice.prediction)))return false;
         calibration.Applied();input_gap_pacing.Reset(Now());
     }
     if(calibration.Waiting()){input_gap_pacing.Reset(Now());return true;}
@@ -269,7 +257,7 @@ bool NetworkConnection::BeginGeneration(){capture_pump_pending=false;phase_debt_
     // Keep the previous terminal ACKs alive during measurement. The shared
     // calibrator discards only valid packets from this actually retired epoch.
     if(net.PreparingWorld()){calibration.Prepare(net.Config(),net.Mode(),net.Setup().input_delay_auto,net.InputDelay(),net.Setup().prediction_reserve,&retired_config);return true;}
-    return channel.BeginSession(net.Config(),Now(),channel_policy(net.Mode()));}
+    return channel.BeginSession(net.Config(),Now(),Netplay::SessionChannelConfig::ForRoom(net.Mode()));}
 void NetworkConnection::Close(){publication_tail.Clear();publication_retired=false;transport.Close();channel.Clear();calibration.Clear();retired_config={};enabled=false;invalid_input=false;capture_pump_pending=false;phase_debt_ms=0;input_gap_pacing.Reset(0);spectator_playback.Clear();spectator_view.Clear();spectator_publisher={};spectator_publisher_started=false;spectator_finished=false;spectator_publish_failed=false;spectator_timing_sent=false;spectator_deadline=0;spectator_error="";}
 double NetworkConnection::IntervalScale()const{
     const auto phase=channel.IntervalScale();

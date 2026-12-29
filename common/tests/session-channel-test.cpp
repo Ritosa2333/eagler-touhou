@@ -363,6 +363,71 @@ void backpressured_total_outage_still_times_out(){
     }
 }
 
+void room_input_stall_preserves_epoch(){
+    for (auto mode : {AdonisMode::Rollback, AdonisMode::Delay, AdonisMode::Hybrid}) {
+        const auto policy = SessionChannelConfig::ForRoom(mode, mode == AdonisMode::Hybrid ? 2 : 0);
+        for (std::uint8_t count : {2, 3}) {
+            Mesh mesh(count, policy.adonisPhase);
+            for (auto& p : mesh.peers) {
+                p->channel.Clear();
+                CHECK(p->channel.BeginSession(p->gate.Config(), mesh.now, policy));
+            }
+            mesh.barrier();
+            // Only one sender is unreachable. Packets from another healthy
+            // seat must not mask this gap or unlock the missing frame.
+            mesh.drop = [](auto from, auto, auto, const auto&) { return from == 1; };
+            for (auto& p : mesh.peers) capture(*p, 0, mesh.now);
+            mesh.pump(true);
+            auto& receiver = *mesh.peers[0];
+            auto& sender = *mesh.peers[1];
+            mesh.pump(true, policy.confirmedTimeoutMs - 1);
+            CHECK(!receiver.channel.WaitingForConfirmedInput());
+            if (count == 3) capture(*mesh.peers[2], 1, mesh.now);
+            mesh.pump(true, 1);
+            CHECK(receiver.channel.WaitingForConfirmedInput());
+            CHECK(receiver.core.ConfirmedThrough(1) == INVALID_FRAME);
+            if (count == 3) CHECK(receiver.core.ConfirmedThrough(2) == 1);
+            const auto repairs = sender.channel.RepairsSent();
+            mesh.pump(true, 60'000);
+            CHECK(receiver.channel.WaitingForConfirmedInput());
+            CHECK(sender.channel.RepairsSent() > repairs);
+            CHECK(receiver.channel.Active() && receiver.gate.CanStart());
+            CHECK(receiver.core.LastSimulatedFrame() == INVALID_FRAME);
+            mesh.drop = {};
+            mesh.pump(true, policy.repairIntervalMs);
+            mesh.pump(true);
+            CHECK(receiver.core.ConfirmedThrough(1) == 0);
+            for (auto& p : mesh.peers) {
+                CHECK(p->core.ConfirmedThroughAllRemotes() == 0);
+                const auto frame = p->core.PrepareFrame(0);
+                CHECK(frame.canAdvance);
+                for (std::uint8_t seat=0; seat<count; ++seat)
+                    CHECK(frame.inputs[seat] == sample(seat, 0));
+                CHECK(p->captures == (p->link.seat == 2 ? 2u : 1u));
+            }
+            // Advance *each* confirmation frontier before leaving the wait.
+            for (unsigned frame : {1u, 2u}) {
+                for (auto& p : mesh.peers) capture(*p, frame, mesh.now);
+                mesh.pump(true);
+            }
+            for (auto& p : mesh.peers) {
+                CHECK(!p->channel.WaitingForConfirmedInput());
+                CHECK(p->core.ConfirmedThroughAllRemotes() == 2);
+                CHECK(p->captures == 3);
+            }
+            mesh.pump(true, policy.confirmedTimeoutMs);
+            CHECK(receiver.channel.WaitingForConfirmedInput());
+            mesh.pump(false);
+            CHECK(!receiver.channel.WaitingForConfirmedInput());
+            mesh.pump(true);
+            CHECK(!receiver.channel.WaitingForConfirmedInput());
+            receiver.link.broken = true;
+            CHECK(!receiver.channel.Pump(receiver.gate, receiver.core, mesh.now, true));
+            CHECK(receiver.channel.Error() == SessionChannel::Failure::Transport);
+        }
+    }
+}
+
 void timeouts_and_invalid_ack(){
     {
         Mesh mesh(2);mesh.drop=[](std::uint8_t,std::uint8_t,bool,const std::vector<std::uint8_t>&){return true;};auto& p=*mesh.peers[0];
@@ -647,6 +712,7 @@ int main(){
     short_repair_policy();
     reliable_repairs_survive_fast_lane_backpressure();
     backpressured_total_outage_still_times_out();
+    room_input_stall_preserves_epoch();
     capture_send_coalesces_without_sequence_holes();
     deferred_send_flushes_without_fresh_capture();
     deferred_send_keeps_old_redundant_coverage();
