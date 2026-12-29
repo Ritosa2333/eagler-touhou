@@ -125,7 +125,7 @@ EMSCRIPTEN_KEEPALIVE int th15_probe_rollback_input(unsigned seat,unsigned frame,
 }
 EMSCRIPTEN_KEEPALIVE const unsigned* th15_probe_rollback_clock(){
  using namespace th15::sdl;static std::array<unsigned,4> value;
- value={network.NextFrame(),network.CaptureFrame(),network.Confirmed(),mp_replay_until};return value.data();
+ value={network.NextFrame(),network.CaptureFrame(),network.Confirmed(),network.Correcting()?network.CorrectionEnd():0u};return value.data();
 }
 EMSCRIPTEN_KEEPALIVE const unsigned* th15_probe_rollback_fingerprint(){
  using namespace th15;using namespace th15::sdl;static std::array<unsigned,2> result{};

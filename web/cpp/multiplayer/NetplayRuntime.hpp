@@ -1,6 +1,6 @@
 #pragma once
 #include "SessionSetup.hpp"
-#include <eagler/netplay/NetplayCore.hpp>
+#include <eagler/netplay/FrameDriver.hpp>
 #include <eagler/netplay/ConfirmedInputClock.hpp>
 #include <eagler/netplay/NetplaySession.hpp>
 #include "netplay/NetplayTransportConfig.hpp"
@@ -43,7 +43,14 @@ public:
     Netplay::FrameDecision Prepare(std::uint32_t)const;
     bool HasCorrection()const{return core_.HasRollbackRequest();}
     std::uint32_t CorrectionFrame()const{return core_.RollbackFrame();}
-    bool Rewind(std::uint32_t frame){return core_.RewindSimulationTo(frame)||Fail("TH15 correction history expired");}
+    bool Rewind(std::uint32_t frame){
+        return timeline_.Rewind(core_,frame,1)||Fail("TH15 correction history expired");
+    }
+    bool Correcting()const{return timeline_.Replaying();}
+    std::uint32_t CorrectionEnd()const{return timeline_.ReplayEnd();}
+    std::uint32_t PredictionFrontier()const{return ReadOnly()?NextFrame():timeline_.LiveFrame(core_);}
+    bool EndCorrection(bool boundary=false){return timeline_.FinishCorrection(core_,boundary);}
+    std::uint32_t OutputLimit()const{return timeline_.ConfirmedPrefix(core_);}
     bool RollbackEnabled()const{return setup_.mode!=1&&!ReadOnly();}
     bool Tentative(std::uint32_t frame)const{const auto confirmed=Confirmed();return RollbackEnabled()&&(confirmed==Netplay::INVALID_FRAME||frame>confirmed);}
     bool MarkSimulated(std::uint32_t,const Netplay::FrameDecision&);
@@ -96,6 +103,7 @@ private:
     SessionSetup setup_;
     Netplay::SessionGate gate_;
     Netplay::RollbackCore core_;
+    Netplay::FrameDriver::Timeline timeline_;
     Netplay::ConfirmedInputClock capture_clock_;
     std::uint64_t capture_now_us_=0;
     std::uint32_t next_capture_=0;
