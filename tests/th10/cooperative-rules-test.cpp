@@ -1,4 +1,6 @@
-#include "../web/cpp/multiplayer/CooperativeRules.hpp"
+#include "CooperativeRules.hpp"
+#include "../runtime/cooperative-life-cases.hpp"
+#include <eagler/netplay/RollbackJournal.hpp>
 
 #include <cassert>
 #include <eagler/gameplay/CooperativeRules.hpp>
@@ -49,7 +51,50 @@ void spirit(State& state, std::uint8_t seat, std::int16_t lives = -1) {
                                    state.seats[seat].power));
 }
 
-void no_teammate_in_range_resets_progress() {
+struct Fixture {
+    State state{};
+    FrameInput input{};
+    ItemProbe probes{};
+    unsigned held=0;
+    void reset() {
+        state=make_state(3);
+        input=input_at();
+        held=0;
+        probes={true,0,{},{}};
+    }
+    void place(unsigned seat,int lives,int x,bool ghost) {
+        assert(ReportNativeSeatOutcome(state,seat,ghost?LifeState::Spirit:LifeState::Alive,lives,40));
+        auto& controls=input.seats[seat];
+        controls.x=x*100;
+        controls.canInitiateLifeTransfer=controls.canReceiveLifeTransfer=!ghost;
+    }
+    void step(unsigned mask) {
+        for(unsigned seat=0;seat<3;++seat){
+            auto& controls=input.seats[seat];
+            controls.focus=(mask&(1u<<seat))!=0;
+            controls.focusPressed=controls.focus&&!(held&(1u<<seat));
+        }
+        held=mask;
+        AdvanceOneTick(state,input,{&probes,allocate_item});
+    }
+    int lives(unsigned seat)const{return state.seats[seat].lives;}
+    bool ghost(unsigned seat)const{return state.seats[seat].lifeState==LifeState::Spirit;}
+};
+void five_presses_and_corrected_input(){
+    Fixture f;
+    eagler::test::CheckLifeTransfers(f);
+    Netplay::RollbackJournal log;
+    assert(log.Reset({2,4096,16}));
+    eagler::test::CheckCorrectedLifeTransfer(f,[&]{
+        assert(log.BeginFrame(8)&&log.Touch(&f,sizeof f));
+    },[&]{
+        std::uint32_t restored=0;
+        assert(log.EndFrame()&&log.UndoTo(8,&restored)&&restored==8);
+    });
+    assert(f.probes.callCount==1&&f.probes.targets[0]==2);
+}
+
+void empty_fifth_press_costs_nothing() {
     State state = make_state(2);
     spirit(state, 1);
     FrameInput input = input_at(0, 2001);
@@ -216,6 +261,8 @@ void three_seat_life_items_commit_synchronously_and_independently() {
     assert(probe.givers[0] == 0 && probe.targets[0] == 2);
     assert(probe.givers[1] == 1 && probe.targets[1] == 2);
     assert(state.seats[0].lives == 1 && state.seats[1].lives == 1);
+    assert(result.events[0].targetLivesAfter==1&&result.events[1].targetLivesAfter==2);
+    assert(state.seats[2].lives==2);
     assert(state.seats[0].waitingForFocusRelease &&
            state.seats[1].waitingForFocusRelease);
 }
@@ -262,10 +309,10 @@ void each_seat_sees_prior_life_debits_when_selecting_a_recipient() {
     assert(probe.callCount == 3);
     assert(probe.givers[0] == 0 && probe.targets[0] == 1);
     assert(probe.givers[1] == 1 && probe.targets[1] == 0);
-    assert(probe.givers[2] == 2 && probe.targets[2] == 0);
-    assert(state.seats[0].lives == 1 && state.seats[1].lives == 1 &&
+    assert(probe.givers[2] == 2 && probe.targets[2] == 1);
+    assert(state.seats[0].lives == 2 && state.seats[1].lives == 3 &&
            state.seats[2].lives == 1);
-    // Later donors see the earlier debit; equal reserves choose the lower seat.
+    // The first two transfers cancel. The third giver sees the nearest tie.
     for (int tick = 0; tick < kRescueTicks; ++tick)
         assert(AdvanceOneTick(state, input, {&probe, allocate_item}).eventCount == 0);
     assert(probe.callCount == 3);
@@ -275,7 +322,7 @@ void equal_spirit_reserves_choose_the_lower_seat() {
     State state = make_state(3);
     spirit(state, 0);
     spirit(state, 1);
-    FrameInput input = input_at(0, 500, 1000);
+    FrameInput input = input_at(0, 2000, 1000);
     TickResult result{};
     for (int tick = 0; tick < kRescueTicks; ++tick)
         result = AdvanceOneTick(state, input);
@@ -305,7 +352,7 @@ void sequential_givers_keep_th07_rescue_frame_semantics() {
     assert(result.events[1].seat == 1 && result.events[1].targetSeat == 2);
     assert(probe.callCount == 1);
     assert(probe.givers[0] == 1 && probe.targets[0] == 2);
-    assert(state.seats[1].lives == 1);
+    assert(state.seats[1].lives == 1 && state.seats[2].lives == 1);
 }
 
 void life_awards_require_explicit_status_and_clamp_to_th10_cap() {
@@ -456,6 +503,7 @@ void rescue_uses_fixed_resources_without_charging_donor_power() {
 }
 
 int main() {
+    five_presses_and_corrected_input();
     static_assert(std::is_trivially_copyable<State>::value,
                   "state must be safe to copy into a rollback journal");
     {
@@ -465,7 +513,7 @@ int main() {
         for(unsigned frame=0;frame<100;++frame)assert(AdvanceOneTick(state,in).eventCount==0);
         assert(state.seats[1].lifeState==LifeState::Spirit&&state.seats[0].lives==2);
     }
-    no_teammate_in_range_resets_progress();
+    empty_fifth_press_costs_nothing();
     radius_is_inclusive_at_twenty_pixels();
     repeated_inputs_advance_logical_ticks_and_focus_release_gates_next_use();
     shoot_breaks_continuous_rescue_progress();

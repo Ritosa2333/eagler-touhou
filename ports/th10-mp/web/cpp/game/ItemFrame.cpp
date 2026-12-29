@@ -71,6 +71,11 @@ bool collect(Item& item,ItemFrameEnvironment& env){
 // 0x41afd0: one item within the manager's ordered regular/faith pool traversal.
 ItemUpdate Item::update(ItemFrameEnvironment& env){
     if(state==0)return ItemUpdate::Skipped;
+#ifdef TH_ENABLE_MULTIPLAYER_GAMEPLAY
+    if(env.life_already_awarded&&!env.collector_available){
+        state=0;return ItemUpdate::Skipped;
+    }
+#endif
     if(state==5){
         value_variant=wrapping_add(value_variant,-1);
         if(value_variant<0){state=2;env.initialize_animation(*this,wrapping_add(kind,0x176));}
@@ -101,7 +106,12 @@ ItemUpdate Item::update(ItemFrameEnvironment& env){
         else if(number(472.0f)<number(position.y)){state=0;env.economy->add_rank(-4);return ItemUpdate::Skipped;}
     }else if(state==3||state==4)attract(*this,env);
     if(*env.player_state!=2){
-        if(env.pickup_region->contains(position))return collect(*this,env)?ItemUpdate::FullPower:ItemUpdate::Skipped;
+        if(env.pickup_region->contains(position)){
+#ifdef TH_ENABLE_MULTIPLAYER_GAMEPLAY
+            if(env.life_already_awarded){state=0;return ItemUpdate::Skipped;}
+#endif
+            return collect(*this,env)?ItemUpdate::FullPower:ItemUpdate::Skipped;
+        }
         if(state!=3&&state!=4&&((*env.input_keys&4)?env.slow_region:env.fast_region)->contains(position)){
             state=4;attraction_speed=Scalar::mul(*env.player_attraction_speed,.3333333432674408f);
         }

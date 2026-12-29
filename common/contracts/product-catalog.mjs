@@ -579,7 +579,10 @@ export const PRODUCT_GAMES = Object.freeze({
             loadouts: TH10_MULTIPLAYER_LOADOUTS,
             peerTransportGlobal: "__th10PeerTransport",
             nativeUdp: true, nativeTag: "th10mp",
-            nativeProtocols: Object.freeze({ 1: "1ea82b979a6f87bbdc46e3ed9b4d8c3e1ecc86c6c46637fbfff2f256c0f2dfc8" }),
+            nativeProtocols: Object.freeze({
+                1: "1ea82b979a6f87bbdc46e3ed9b4d8c3e1ecc86c6c46637fbfff2f256c0f2dfc8",
+                2: "e5e03c8c0ba2d9cc26bb97137c183b568c540f0fde65b03b4f2fee714036d34c",
+            }),
             spectator: true,
             titleRoomEntry: false,
         }),

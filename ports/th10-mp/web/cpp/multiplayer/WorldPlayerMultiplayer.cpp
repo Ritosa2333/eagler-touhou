@@ -838,18 +838,6 @@ i32 World::draw_player(Player* player){
     // These alpha changes belong to presentation only. Restore the native VM
     // after drawing so rollback snapshots never retain a display decision.
     u32 alpha=player->state==3?0x50u:0xffu;
-    if(player->state==3){
-        u32 rescue_ticks=0;
-        for(u32 seat=0;seat<player_count;++seat){
-            const auto& rescue=cooperation.seats[seat];
-            if(rescue.rescueTarget==static_cast<std::int8_t>(pilot->seat)&&eagler::cooperative::TapCount(rescue.rescueTicks)>rescue_ticks)
-                rescue_ticks=eagler::cooperative::TapCount(rescue.rescueTicks);
-        }
-        if(rescue_ticks){
-            const u32 capped=std::min<u32>(rescue_ticks,multiplayer::kRescueTicks);
-            alpha=0x50u+(0xafu*capped)/multiplayer::kRescueTicks;
-        }
-    }
     if(!state.netplay_runtime.Spectator()&&!state.netplay_runtime.Playback()&&
        pilot->seat!=local_player&&local_player<player_count&&pilots[local_player].player){
         const auto& local=pilots[local_player].player->position;
@@ -876,7 +864,7 @@ i32 World::draw_player(Player* player){
         effects.rectangle({x-.5f,16.f,x+.5f,464.f},0xffffffff);
     }
     const auto& rescue=cooperation.seats[pilot->seat];
-    if(!high_refresh::render_only&&common.value&&rescue.rescueTarget>=0&&eagler::cooperative::TapCount(rescue.rescueTicks)>=3){
+    if(!high_refresh::render_only&&common.value&&eagler::cooperative::TapCount(rescue.rescueTicks)>=3){
         auto& text=*common.value;
         const auto scale=text.scale;const auto color=text.color;
         const auto camera=text.camera,shadow=text.shadow;
@@ -1046,6 +1034,7 @@ void World::update_cooperation(){
             if(donor.seat==0&&actors.gui)
                 actors.gui->update_lives(donor.game.lives);
         }else if(event.kind==multiplayer::EventKind::LifeItemTransferCommitted){
+            award_life_transfer(u32(event.targetSeat),event.targetLivesAfter);
             auto& donor=pilots[event.seat];
             donor.game.lives=event.giverLivesAfter;
             if(donor.seat==0&&actors.gui)

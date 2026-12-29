@@ -1,4 +1,4 @@
-#include "../web/cpp/game/Item.hpp"
+#include "../../ports/th10-mp/web/cpp/game/Item.hpp"
 #include <cassert>
 #include <cstdio>
 
@@ -47,6 +47,15 @@ int main(){
     p1.collect(7);
     assert(games[1].lives==4&&games[0].lives==2&&games[2].lives==9);
     p2.collect(7);assert(games[2].lives==9&&p2.lives_shown==9);
+    const auto rank=team.rank;
+    p1.life_already_awarded=true;
+    p1.collect(7);
+    assert(games[1].lives==4&&team.rank==rank);
+    p1.collector_available=false;
+    Item lost{};lost.kind=7;lost.state=3;lost.position={120,100,0};
+    assert(lost.update(p1)==ItemUpdate::Skipped);
+    assert(!lost.state&&games[1].lives==4&&team.rank==rank);
+    p1.collector_available=true;p1.life_already_awarded=false;
     games[0].item_value=10000;const auto score=team.score;
     p2.collect(2);assert(team.score>score&&games[0].score==games[1].score);
     assert(team.faith_timer.current>0);

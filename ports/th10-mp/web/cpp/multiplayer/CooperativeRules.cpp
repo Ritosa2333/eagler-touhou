@@ -71,37 +71,20 @@ void reset_wipe_if_anyone_alive(State& state) noexcept {
     }
 }
 
-std::int8_t select_receiver(const State& state, const FrameInput& input,
-                            std::uint8_t giver) noexcept {
-    std::int8_t best = -1;
-    bool bestIsSpirit = false;
-    for (std::uint8_t candidate = 0; candidate < state.seatCount; ++candidate) {
-        if (candidate == giver || !valid_position(input.seats[giver]) ||
-            !valid_position(input.seats[candidate]) ||
-            distance_squared(input.seats[giver], input.seats[candidate]) >
-                kRescueRadiusSquared) {
-            continue;
-        }
-
-        const SeatState& target = state.seats[candidate];
-        const bool isSpirit = target.lifeState == LifeState::Spirit;
-        const bool canReceiveLife =
-            target.lifeState == LifeState::Alive &&
-            input.seats[candidate].canReceiveLifeTransfer &&
-            target.lives < kMaxLives;
-        if (!isSpirit && !canReceiveLife) {
-            continue;
-        }
-
-        if (best < 0 || (isSpirit && !bestIsSpirit) ||
-            (isSpirit == bestIsSpirit && target.lives < state.seats[best].lives) ||
-            (isSpirit == bestIsSpirit && target.lives == state.seats[best].lives &&
-             candidate < static_cast<std::uint8_t>(best))) {
-            best = static_cast<std::int8_t>(candidate);
-            bestIsSpirit = isSpirit;
-        }
+void life_candidates(eagler::cooperative::LifeRecipient& best, const State& state,
+                     const FrameInput& input, std::uint8_t giver,
+                     const bool* revived) noexcept {
+    if (!valid_position(input.seats[giver])) return;
+    for (std::uint8_t seat = 0; seat < state.seatCount; ++seat) {
+        if (seat == giver || !valid_position(input.seats[seat])) continue;
+        const auto distance = distance_squared(input.seats[giver], input.seats[seat]);
+        if (distance > kRescueRadiusSquared) continue;
+        const auto& target = state.seats[seat];
+        const bool spirit = target.lifeState == LifeState::Spirit;
+        if (!spirit && (target.lifeState != LifeState::Alive || target.lives >= kMaxLives ||
+                        (!revived[seat] && !input.seats[seat].canReceiveLifeTransfer))) continue;
+        best.consider(seat, spirit, target.lives, distance);
     }
-    return best;
 }
 
 std::int8_t select_power_receiver(const State& state, const FrameInput& input,
@@ -247,6 +230,7 @@ TickResult AdvanceOneTick(State& state, const FrameInput& input,
         return result;
     }
 
+    bool revived[kMaxSeats]{};
     for (std::uint8_t giver = 0; giver < state.seatCount; ++giver) {
         SeatState& source = state.seats[giver];
         const SeatFrameInput& controls = input.seats[giver];
@@ -312,46 +296,32 @@ TickResult AdvanceOneTick(State& state, const FrameInput& input,
             continue;
         }
 
-        const std::int8_t target = select_receiver(state, input, giver);
-        if (target < 0) {
-            reset_rescue(source);
-            continue;
-        }
-        if (source.rescueTarget != target) {
-            source.rescueTicks = 0;
-            source.rescueTarget = target;
-        }
-        if(controls.shoot || source.lives<=0){reset_rescue(source);continue;}
-        if (!eagler::cooperative::AdvanceLifeTransfer(source.rescueTicks,
-                controls.focusPressed, !controls.shoot && source.lives > 0)) {
-            continue;
-        }
-
-        SeatState& receiver = state.seats[static_cast<std::uint8_t>(target)];
-        if (receiver.lifeState == LifeState::Spirit) {
-            --source.lives;
-            receiver.lifeState = LifeState::Alive;
-            if (receiver.lives < 0) receiver.lives = 0;
-            receiver.power = kMaxPower / 2;
-            source.waitingForFocusRelease = true;
-            reset_rescue(source);
-            reset_rescue(receiver);
-            append_event(result, EventKind::SpiritRevived, giver, target,
-                         source.lives, receiver.lives);
-        } else if (receiver.lifeState == LifeState::Alive &&
-                   receiver.lives < kMaxLives) {
-            reset_rescue(source);
-            if (allocator.allocate &&
-                allocator.allocate(allocator.context, giver,
-                                   static_cast<std::uint8_t>(target))) {
+        eagler::cooperative::TryLifeTransfer(source.rescueTicks, controls.focusPressed,
+            !controls.shoot && source.lives > 0,
+            [&](eagler::cooperative::LifeRecipient& best) {
+                life_candidates(best, state, input, giver, revived);
+            },
+            [&](const eagler::cooperative::LifeRecipient& best) {
+                const auto target = static_cast<std::uint8_t>(best.seat);
+                auto& receiver = state.seats[target];
+                if (best.revive) {
+                    receiver.lifeState = LifeState::Alive;
+                    if (receiver.lives < 0) receiver.lives = 0;
+                    receiver.power = kMaxPower / 2;
+                    reset_rescue(receiver);
+                    revived[target] = true;
+                } else {
+                    if (!allocator.allocate || !allocator.allocate(allocator.context, giver, target))
+                        return false;
+                    ++receiver.lives;
+                }
                 --source.lives;
                 source.waitingForFocusRelease = true;
-                append_event(result, EventKind::LifeItemTransferCommitted,
-                             giver, target, source.lives, receiver.lives);
-            }
-        } else {
-            reset_rescue(source);
-        }
+                append_event(result, best.revive ? EventKind::SpiritRevived :
+                             EventKind::LifeItemTransferCommitted, giver, target,
+                             source.lives, receiver.lives);
+                return true;
+            });
     }
 
     bool everyoneOut = true;
