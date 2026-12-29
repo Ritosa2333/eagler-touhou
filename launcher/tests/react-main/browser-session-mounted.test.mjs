@@ -1175,7 +1175,7 @@ test('th02 replay import finishes the file-only progress panel before returning 
 });
 
 test('actual BrowserLauncher: cold save export owns file-only preparation and retires its temporary native writer', async () => {
-  const f = await mountBrowser(), frame = node('#gameFrame'), previous = currentUrl();
+  const f = await mountBrowser({seedPackages: ['th06']}), frame = node('#gameFrame'), previous = currentUrl();
   await openGameSettingsGroup('fileOptions');
   await click('[data-action="export-save"]');
   await until(() => f.downloads.length === 1 && f.navigations.at(-1) === 'about:blank', 'cold export downloaded and released prepared owner');
@@ -1295,7 +1295,7 @@ test('actual BrowserLauncher: two queued Replay imports drain before a subsequen
   assert.equal(playerOpen(),true);assert.equal(node('#gameFrame'),frame);
 });
 for (const {launchedGame, phase} of [{launchedGame: 'th06', phase: 'running'}, {launchedGame: 'th07', phase: 'running'}, {launchedGame: 'th06', phase: 'loading'}]) test(`actual BrowserLauncher: acquisition-delayed queued Replay import cannot retire a newer accepted ${launchedGame} ${phase} Runtime`, async () => {
-  const f = await mountBrowser({initial: `/?game=${launchedGame}&keep=a%20b`, host: subsetHost(['th06', 'th07']), seedStorage(storage) {
+  const f = await mountBrowser({initial: `/?game=${launchedGame}&keep=a%20b`, host: subsetHost(['th06', 'th07']), seedPackages: ['th06', 'th07'], seedStorage(storage) {
     storage.values.set(api.gamePreferenceStorageKey(launchedGame), JSON.stringify({music: 'none', options: {touchEnabled: false, thpracEnabled: false}}));
   }}), session = api.getTestSession(), frame = node('#gameFrame');
   let releaseRead, held = false;
@@ -1349,16 +1349,31 @@ function developmentAcquisitionHost(ids) {
   }
   return host;
 }
-function heldPackageFetch() {
+function fileCarrierListening(session) {
+  const runtime = session.getRuntime().getSnapshot();
+  return runtime.fileOnly && runtime.phase === 'loading' && runtime.source && mounted.native.envelope?.epoch === runtime.epoch;
+}
+function heldPackageFetch(games = []) {
+  // A shared digest would let an installed game satisfy a different game's held download.
+  const host = developmentAcquisitionHost(games), downloads = new Map();
+  for (const [game, {gameData}] of Object.entries(host.games)) {
+    if (!gameData.source) continue;
+    const data = strToU8(gameData.source);
+    const sha256 = createHash('sha256').update(data).digest('hex');
+    downloads.set('/' + gameData.source, {game, data});
+    Object.assign(gameData, {bytes: data.length, sha256, version: 'sha256-' + sha256});
+  }
   const requests = new Map(), pending = new Map(), held = new Set();
   let releasing = false;
-  return {requests, fetchBoundary(url, init) {
-    const game = Object.keys(PRODUCT_GAMES).find(id => url.pathname.endsWith('/fixture-' + id + '.data')); if (!game) return null;
+  return {host, requests, fetchBoundary(url, init) {
+    const download = downloads.get(url.pathname);
+    if (!download) return null;
+    const {game, data} = download;
     let release; const promise = new Promise(resolve => {release = resolve;});
     const request = {signal: init.signal, released: false, release() {
       if (request.released) return;
       request.released = true; held.delete(request);
-      release(new Response(new Uint8Array([1, 2, 3])));
+      release(new Response(data));
     }};
     requests.set(game, request); held.add(request);
     for (const resolve of pending.get(game) ?? []) resolve(request);
@@ -1380,7 +1395,7 @@ function heldPackageFetch() {
   }, releaseAll() {releasing = true; for (const request of held) request.release();}};
 }
 test('held package fetch fixture drains current and future requests without releasing an active acquisition early', {timeout: 3000}, async () => {
-  const edge = heldPackageFetch(), controller = new AbortController();
+  const edge = heldPackageFetch(['th10', 'th11']), controller = new AbortController();
   const registered = edge.waitForRequest('th10');
   let completed = false;
   const response = edge.fetchBoundary(new URL('https://launcher.invalid/fixture-th10.data'), {signal: controller.signal}).then(value => {completed = true; return value;});
@@ -1388,10 +1403,10 @@ test('held package fetch fixture drains current and future requests without rele
   assert.equal(request, edge.requests.get('th10')); assert.equal(request.signal, controller.signal);
   assert.equal(request.released, false); assert.equal(completed, false, 'registration does not release the held fetch');
   edge.releaseAll();
-  assert.deepEqual([...new Uint8Array(await (await response).arrayBuffer())], [1, 2, 3]);
+  assert.equal(await (await response).text(), 'fixture-th10.data');
   const late = edge.fetchBoundary(new URL('https://launcher.invalid/fixture-th11.data'), {signal: controller.signal});
   assert.equal((await edge.waitForRequest('th11')).released, true);
-  assert.deepEqual([...new Uint8Array(await (await late).arrayBuffer())], [1, 2, 3]);
+  assert.equal(await (await late).text(), 'fixture-th11.data');
   edge.releaseAll();
 });
 test('held package fetch registration rejects an operation failure, early completion and a bounded missing request', {timeout: 3000}, async () => {
@@ -1402,8 +1417,8 @@ test('held package fetch registration rejects an operation failure, early comple
   edge.releaseAll();
 });
 for (const oldResult of ['success', 'failure', 'native-error']) test(`actual BrowserLauncher: old file preparation ${oldResult} preserves a newer epoch-null TH10 acquisition and its Cancel receiver`, async () => {
-  const edge = heldPackageFetch(), host = developmentAcquisitionHost(['th06', 'th10']);
-  const f = await mountBrowser({initial: '/?game=th10&keep=a%20b', host, fetchBoundary: edge.fetchBoundary, seedStorage(storage) {
+  const edge = heldPackageFetch(['th06', 'th10']);
+  const f = await mountBrowser({initial: '/?game=th10&keep=a%20b', host: edge.host, seedPackages: ['th06'], fetchBoundary: edge.fetchBoundary, seedStorage(storage) {
     storage.values.set(api.gamePreferenceStorageKey('th10'), JSON.stringify({music: 'none', options: {touchEnabled: false, thpracEnabled: false}}));
   }}), session = api.getTestSession();
   let releaseRead, rejectRead, held = false, imported, outcome, unsubscribe;
@@ -1415,7 +1430,8 @@ for (const oldResult of ['success', 'failure', 'native-error']) test(`actual Bro
     await until(() => held, 'old Replay import waits outside native ownership');
     await start({install:false});
     await React.act(async () => {await edge.waitForRequest('th10');});
-    await until(() => edge.requests.has('th10') && !session.transfer.getSnapshot().hidden, 'new Start owns real package acquisition');
+    await until(() => session.transfer.getSnapshot().networkOwned && !session.transfer.getSnapshot().hidden,
+      'the active request replaces the initial preparation message');
     assert.equal(session.getRuntime().getSnapshot().epoch, null);
     const before = session.transfer.getSnapshot();
     assert.equal(before.label, 'th10 fixture-th10.data'); assert.equal(before.cancelVisible, true); assert.equal(node('#transferCancel').hidden, false);
@@ -1423,7 +1439,7 @@ for (const oldResult of ['success', 'failure', 'native-error']) test(`actual Bro
     f.autoReady = false;
     await React.act(async () => {if (oldResult === 'failure') rejectRead(new Error('Held old acquisition failure')); else releaseRead();});
     if (oldResult !== 'failure') {
-      await until(() => session.getRuntime().getSnapshot().phase === 'loading', 'old task acquires only its file-only Runtime');
+      await until(() => fileCarrierListening(session), 'old task acquires only its file-only Runtime');
       assert.equal(session.getRuntime().getSnapshot().fileOnly, true);
       await React.act(async () => {f.native.emit('transfer', {kind: 'game', mode: 'base', loaded: 1, total: 3});});
       assert.equal(session.getRuntime().getSnapshot().progress.loaded, 1, 'genuine native file progress still reaches the canonical Runtime owner');
@@ -1443,8 +1459,8 @@ for (const oldResult of ['success', 'failure', 'native-error']) test(`actual Bro
   } finally {unsubscribe?.(); releaseRead(); api.setPackageReadGate(null); edge.releaseAll(); if (imported) await React.act(async () => {await imported;}); await tick();}
 });
 for (const startState of ['none', 'warning', 'accepted']) test(`actual BrowserLauncher: file acquisition Cancel with ${startState} newer Start targets its visible owner`, {timeout: 30_000}, async () => {
-  const edge = heldPackageFetch(), host = developmentAcquisitionHost(['th10', 'th11']);
-  await mountBrowser({initial: '/?game=th11&keep=a%20b', host, fetchBoundary: edge.fetchBoundary, seedStorage(storage) {
+  const edge = heldPackageFetch(['th10', 'th11']);
+  await mountBrowser({initial: '/?game=th11&keep=a%20b', host: edge.host, fetchBoundary: edge.fetchBoundary, seedStorage(storage) {
     for (const game of ['th10', 'th11']) storage.values.set(api.gamePreferenceStorageKey(game), JSON.stringify({music: 'none', options: {touchEnabled: false, thpracEnabled: false}}));
   }});
   const session = api.getTestSession(), newerStart = startState === 'accepted'; let preparing, imported, outcome;
@@ -1471,8 +1487,8 @@ for (const startState of ['none', 'warning', 'accepted']) test(`actual BrowserLa
   } finally {edge.releaseAll(); if (imported) await React.act(async () => {await imported;}); await tick();}
 });
 test('actual BrowserLauncher: queued import captured before held fullscreen cannot reclaim a cancelled newer Start recovery', async () => {
-  const edge = heldPackageFetch();
-  const f = await mountBrowser({initial: '/?game=th10', host: developmentAcquisitionHost(['th06', 'th10']), fetchBoundary: edge.fetchBoundary, seedStorage(storage) {
+  const edge = heldPackageFetch(['th06', 'th10']);
+  const f = await mountBrowser({initial: '/?game=th10', host: edge.host, seedPackages: ['th06'], fetchBoundary: edge.fetchBoundary, seedStorage(storage) {
     storage.values.set(api.gamePreferenceStorageKey('th10'), JSON.stringify({music: 'none', options: {touchEnabled: false, thpracEnabled: false}}));
   }}), session = api.getTestSession();
   let firstRead, secondRead, fullscreen, calls = 0, first, second;
@@ -1496,7 +1512,7 @@ test('actual BrowserLauncher: queued import captured before held fullscreen cann
     const recovery = session.gameData.getSnapshot(), transfer = session.transfer.getSnapshot(), previous = currentUrl();
     assert.equal(recovery.importOpen, true); assert.equal(!env.document.querySelector('.game-install-dialog'), false);
     f.autoReady = false; await React.act(async () => {secondRead();});
-    await until(() => session.getRuntime().getSnapshot().phase === 'loading', 'second import still acquires its own file Runtime');
+    await until(() => fileCarrierListening(session), 'second import still acquires its own file Runtime');
     assert.deepEqual(session.gameData.getSnapshot(), recovery, 'old onRuntimePlan cannot replace newer recovery with a direct-download attempt');
     await React.act(async () => {f.native.emit('ready'); assert.equal(await second, undefined);}); await tick();
     assert.equal(commands().filter(command => command === 'write').length, 2, 'both original queued imports retain their successful native writes');
@@ -1509,9 +1525,9 @@ test('actual BrowserLauncher: queued import captured before held fullscreen cann
     await React.act(async () => {await Promise.all([first, second].filter(Boolean));}); await tick();}
 });
 for (const newerStart of [false, true]) test(`actual BrowserLauncher: authenticated file-only exit ${newerStart ? 'preserves newer TH10 acquisition' : 'closes its current visible Player'}`, async () => {
-  const edge = heldPackageFetch();
+  const edge = heldPackageFetch(['th06', 'th10']);
   const f = await mountBrowser({initial: newerStart ? '/?game=th10' : '/?game=th06&preview=touch', autoReady: false,
-    host: developmentAcquisitionHost(['th06', 'th10']), fetchBoundary: edge.fetchBoundary, seedStorage(storage) {
+    host: edge.host, seedPackages: ['th06'], fetchBoundary: edge.fetchBoundary, seedStorage(storage) {
       storage.values.set(api.gamePreferenceStorageKey('th10'), JSON.stringify({music: 'none', options: {touchEnabled: false, thpracEnabled: false}}));
     }}), session = api.getTestSession();
   let releaseRead, held = false, imported, outcome;
@@ -1524,7 +1540,7 @@ for (const newerStart of [false, true]) test(`actual BrowserLauncher: authentica
     assert.equal(playerOpen(), true);
     const transfer = session.transfer.getSnapshot();
     await React.act(async () => {releaseRead();});
-    await until(() => session.getRuntime().getSnapshot().phase === 'loading', 'file-only carrier begins');
+    await until(() => fileCarrierListening(session), 'file-only carrier begins');
     assert.equal(session.getRuntime().getSnapshot().fileOnly, true);
     const epoch = session.getRuntime().getSnapshot().epoch, delivered = [];
     const unsubscribe = session.getRuntime().subscribeEvents(message => delivered.push(message));
@@ -2508,7 +2524,7 @@ for (const game of ['th06', 'th07', 'th08', 'th09', 'th10']) test(`actual Browse
 // warning is open. Main9560–9569 then opens/starts the current selected game.
 for (const boundary of ['warning', 'fullscreen']) test(`actual BrowserLauncher: late Host fallback during Start ${boundary} launches the current selected product`, async () => {
   const initial = '/?game=th07&keep=a%20b#retained';
-  const f = await mountBrowser({initial, holdHost: true, host: subsetHost(['th06']), seedStorage(storage) {
+  const f = await mountBrowser({initial, holdHost: true, host: subsetHost(['th06']), seedPackages: ['th06'], seedStorage(storage) {
     storage.values.set(api.gamePreferenceStorageKey('th07'), JSON.stringify({music: 'none', options: {touchEnabled: false}}));
   }});
   const frame = node('#gameFrame');
@@ -2538,7 +2554,7 @@ test('actual BrowserLauncher: Host fallback checks cloud saves for the game that
   let releaseFullscreen;
   api.setCloudRunProbe(() => Promise.resolve());
   const initial = '/?game=th07&keep=a%20b#retained';
-  const f = await mountBrowser({initial, holdHost: true, host: subsetHost(['th06']), seedStorage(storage) {
+  const f = await mountBrowser({initial, holdHost: true, host: subsetHost(['th06']), seedPackages: ['th06'], seedStorage(storage) {
     storage.values.set(api.gamePreferenceStorageKey('th07'), JSON.stringify({music: 'none', options: {touchEnabled: false}}));
   }});
   f.fullscreenReady = new Promise(resolve => {releaseFullscreen = resolve;});
@@ -2562,7 +2578,7 @@ test('actual BrowserLauncher: Host fallback checks cloud saves for the game that
 test('actual BrowserLauncher: late Host fallback before Start uses the current music warning without a touch warning', async () => {
   env.window.AudioContext = class {};
   try {
-    const f = await mountBrowser({initial: '/?game=th07&lang=en', holdHost: true, host: subsetHost(['th06']), seedStorage(storage) {
+    const f = await mountBrowser({initial: '/?game=th07&lang=en', holdHost: true, host: subsetHost(['th06']), seedPackages: ['th06'], seedStorage(storage) {
       storage.values.set(api.gamePreferenceStorageKey('th07'), JSON.stringify({music: 'midi', musicPreferenceExplicit: true, options: {touchEnabled: false}}));
       storage.values.set(api.gamePreferenceStorageKey('th06'), JSON.stringify({music: 'none', musicPreferenceExplicit: true, options: {touchEnabled: false}}));
     }});
@@ -2572,7 +2588,7 @@ test('actual BrowserLauncher: late Host fallback before Start uses the current m
     await acceptHeldHost(f);
     assert.equal(node('#musicSelect').value, 'none');
     await click('#libraryBack');
-    await click('#launch');
+    await pressStart();
     assert.equal(node('#decisionDialog').open, true); assert.match(node('#decisionMessage').textContent, /without music/i);
     assert.equal(playerOpen(), false); assert.deepEqual(f.navigations, []);
     await click('#decisionCancel');
