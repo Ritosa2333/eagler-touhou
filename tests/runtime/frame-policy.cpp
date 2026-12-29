@@ -191,6 +191,25 @@ bool advance() {
     return result == Session::Tick::Advanced;
 }
 }
+#elif FRAME_GAME == 128
+// The exported functions are the exact entrypoints called by the author peer.
+// TH128 sends JSON, so this probe needs no binary packet fixture.
+#include "../../ports/th128-mp/transport/frames.cpp"
+namespace {
+bool advance() {
+    auto* frames = th128_frames_create(3, 1, 0, 2);
+    assert(frames && th128_frames_put(frames, 1, 0, 1));
+    assert(th128_frames_put(frames, 0, 0, 32));
+    const bool advanced = th128_frames_prepare(frames, 0, false);
+    if (advanced) {
+        assert(th128_frames_buttons(frames, 1) == 1);
+        assert(th128_frames_finish(frames, 0));
+        assert(th128_frames_confirmed(frames) == Netplay::INVALID_FRAME);
+    }
+    th128_frames_close(frames);
+    return advanced;
+}
+}
 #else
 #error Missing frame policy fixture
 #endif
