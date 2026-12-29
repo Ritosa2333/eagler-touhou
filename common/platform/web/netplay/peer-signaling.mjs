@@ -1,4 +1,12 @@
 export function createPeerSignaling({relay, signalUrl}) {
+    let departureSent = false;
+    function notifyPeer(state) {
+        // A final notice is best effort. Never queue it for a later socket.
+        if (departureSent || state.closed || state.disconnected || state.relayReleased ||
+            state.route !== 'rtc' || state.signal?.readyState !== WebSocket.OPEN) return;
+        departureSent = true;
+        try { state.sendSignal({type:'peer-disconnected'}); } catch {}
+    }
     function detach(socket) {
         if (socket) socket.onopen = socket.onmessage = socket.onerror = socket.onclose = null;
     }
@@ -37,12 +45,15 @@ export function createPeerSignaling({relay, signalUrl}) {
                 this.openSignal();
             }
         },
+        // Only the current player's explicit return can end this run early.
+        // close() also runs during replacement, reload and normal completion.
+        notifyRunDeparture() {
+            if (this === globalThis.__eaglerPeerTransport && !this.failed && !this.isRecovering())
+                notifyPeer(this);
+        },
         fail(message, notify = true) {
             if (this.closed || this.failed || this.disconnected) return;
-            // A final notice is best effort. It must never open a new socket.
-            if (notify && this.route === 'rtc' && this.signal?.readyState === WebSocket.OPEN) {
-                try { this.sendSignal({type:'peer-disconnected'}); } catch {}
-            }
+            if (notify) notifyPeer(this);
             // Closed SCTP channels cannot be reopened by an ICE restart.
             // Keep the world intact and report a connection-ended state.
             this.disconnected = true;
