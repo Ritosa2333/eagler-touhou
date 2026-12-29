@@ -1303,14 +1303,25 @@ export function createRuntimeService(options: RuntimeServiceOptions) {
     update({phase:'prepared',launched:false,spectator:false,roomPreview:true,firstFrame:false,firstFrameTimedOut:false,
       runtimeInfo:{},netplayTiming:null,error:null});
   }
-  async function returnToRoom(): Promise<void> {
+  async function returnToRoom({leaveRun = false}: {leaveRun?: boolean} = {}): Promise<void> {
     const token = sessions.current(), plan = preparedPlan;
     if (!token || !plan || plan.fileOnly || plan.runtimeVariant !== 'multiplayer' || !snapshot.ready ||
         !snapshot.launched || !snapshot.roomReturnSupported || closing || fileSession || fileClosing)
       throw new Error(options.translate('runtime.roomReturnUnavailable'));
-    await sync(); assertCurrent(token);
-    const response = await send('return-room', {}, options.timeouts?.configure ?? 120_000);
-    assertCurrent(token);
+    // An engine can return on its own and launch again during either await.
+    // The document epoch alone cannot distinguish these launches.
+    const serial = roomLaunchSerial, run = roomReturnContext;
+    const assertLaunch = () => {
+      assertCurrent(token);
+      if (serial !== roomLaunchSerial) throw new RuntimeSessionSupersededError();
+    };
+    await sync();
+    assertLaunch();
+    if (!launchRequested) return completeRoomReturn(token);
+    const departure = leaveRun && run && !run.spectator && Number.isInteger(run.player) && run.player >= 0;
+    const response = await send('return-room', departure ? {leaveRun:true, launchSerial:serial} : {},
+      options.timeouts?.configure ?? 120_000);
+    assertLaunch();
     if (response.presented !== true) throw new Error('Native room menu did not present');
     await completeRoomReturn(token);
   }

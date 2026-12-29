@@ -60,7 +60,7 @@ node scripts/verify-runtime-release.mjs /path/to/unpacked-runtime-release
 | `configure`、`resources` | 交接语言、音乐、资源和启动选项。游戏应读取已选内容 |
 | `prepare-room` 返回 `presented: true` | 支持房间预览的程序已呈现原生菜单 |
 | `launch` 后的 `first-frame` | 本次启动已呈现首帧。核对相应的 `launchSerial` |
-| `return-room` | 支持回房的程序结束本局，释放临时输入，确认菜单重新呈现 |
+| `return-room` | 支持回房的程序结束本局，释放临时输入，确认菜单重新呈现。玩家明确退局时携带 `leaveRun: true` 和当前 `launchSerial`，程序核对后只通知本局对端一次。重开、观战退出和正常结算不发退局通知 |
 
 退出全屏只改变布局，原游戏和播放位置继续保留。退出旁观、换席位和退出房间各自改变不同的状态。用[房间会话](../../launcher/app/session/room-session.ts)核对谁还持有连接、显示表面与输入。超时恢复读取 `RuntimeWaitTimeoutError.waitKind`，判断失败的是初始化还是首帧。翻译后的错误文本只用于显示。
 

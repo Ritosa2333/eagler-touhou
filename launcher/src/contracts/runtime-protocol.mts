@@ -355,7 +355,7 @@ export interface RuntimeCommandPayloads {
   "direct-touch": { type: "down" | "move" | "up"; id: number; x: number; y: number };
   launch: {launchSerial?: number};
   "prepare-room": Record<string, never>;
-  "return-room": Record<string, never>;
+  "return-room": {leaveRun?: never; launchSerial?: never} | {leaveRun: true; launchSerial: number};
   list: Record<string, never>;
   read: { path: string };
   write: { path: string; bytes: number[]; replayMatch?: unknown };

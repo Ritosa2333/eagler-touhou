@@ -252,6 +252,48 @@ for (const native of [false,true]) test(`successful ${native?'native':'requested
   unsubscribe();
 });
 
+for (const [label, spectator, leaveRun] of [
+  ['explicit player exit',false,true],['internal restart',false,false],['spectator exit',true,true],
+]) test('return-room signals only the active player launch on ' + label, async()=>{
+  const f=fixture(),plan=managedPlan('th10',{netplayMode:'lan',netplayUrl:'wss://relay.invalid/?run=82',
+    netplayPlayer:0,netplaySpectator:spectator});
+  plan.runtimeVariant='multiplayer';
+  await f.prepare(plan,{roomReturn:true});
+  const launching=f.service.launch();await flush();const launched=f.ack('launch');await launching;
+  const returning=f.service.returnToRoom({leaveRun});
+  await flush();f.ack('sync');await flush();
+  const command=f.ack('return-room',{presented:true});
+  assert.equal(command.leaveRun,leaveRun && !spectator ? true : undefined);
+  if (command.leaveRun) assert.equal(command.launchSerial,launched.launchSerial);
+  await flush();f.ack('configure');await returning;
+});
+
+for(const pending of ['sync','return-room'])test('a late ' + pending + ' from a room exit cannot close the next launch in the same engine',async()=>{
+  const f=fixture(),plan=managedPlan('th10',{netplayMode:'lan',netplayUrl:'wss://relay.invalid/?run=82',netplayPlayer:0});
+  plan.runtimeVariant='multiplayer';
+  await f.prepare(plan,{roomReturn:true});
+  const epoch=f.service.getSnapshot().epoch;
+  const initial=f.service.launch();await flush();const first=f.ack('launch');await initial;
+  const returning=f.service.returnToRoom({leaveRun:true});
+  const rejected=assert.rejects(returning,/SUPERSEDED/);
+  await flush();
+  if(pending==='return-room'){f.ack('sync');await flush();}
+  // Native return completed independently while the command was in flight.
+  f.event('room-menu',{launchSerial:first.launchSerial});
+  await flush();f.ack('configure');await flush();
+  const configuring=f.service.configurePreparedRoom(epoch,{netplayMode:'lan',netplayUrl:'wss://relay.invalid/?run=83',netplayPlayer:0});
+  await flush();f.ack('configure');await configuring;
+  const launching=f.service.launch();await flush();const next=f.ack('launch');await launching;
+  assert.notEqual(first.launchSerial,next.launchSerial);
+  const count=f.outbound.length;
+  f.ack(pending,{presented:true});
+  await flush();
+  assert.equal(f.outbound.length,count);
+  await rejected;
+  assert.equal(f.service.getSnapshot().launched,true);
+  assert.equal(f.service.getSnapshot().epoch,epoch);
+});
+
 for(const failure of ['native-ack','not-presented','restore'])test(`failed room return ${failure} never emits a lifecycle receipt`,async()=>{
   const f=fixture(),plan=managedPlan('th11',{netplayMode:'lan',netplayUrl:'wss://relay.invalid/?run=8',netplayPlayer:0});plan.runtimeVariant='multiplayer';
   await f.prepare(plan,{roomReturn:true});const returns=[];f.service.subscribeRoomReturns(context=>returns.push(context));
