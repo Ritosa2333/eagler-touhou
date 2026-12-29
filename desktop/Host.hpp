@@ -4,6 +4,7 @@
 
 namespace th11::desktop {
 struct Options {
+    bool valid_output() const;
     std::filesystem::path content,save,archive,language,music_dir,replay,frame_times;
     std::filesystem::path touch_config;
     unsigned stage=0;
