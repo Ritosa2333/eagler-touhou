@@ -90,7 +90,6 @@ public:
     double frame_timing[3]{}; // the last frame's CPU ms: ticks, capture, draw (tools)
     i32 fixed_seed=-1;        // tools: the RNG seed of new games instead of the clock
 private:
-    friend struct GameHostTest;
     enum class Phase {Startup,Menu,Loading};
     struct Session {
         MenuRun run;i32 stage=1,hud_age=0;u32 previous=0,music_serial=0;

@@ -138,8 +138,6 @@ GameLaserWorld gameLaserWorld;
 laser::World& laserWorld = gameLaserWorld;
 laser::Collision GameLaserWorld::lineCollision(const laser::Vec3& p, float angle, float halfWidth,
                                                float length) {
-  if (oracleFixtureFlags & 2)
-    return laser::Collision::None;
   laser::PlayerCollision player;
   player.position = playerPosition();
   player.hitWidth = player.hitHeight = eb::playerHitboxes[character] * .5f;

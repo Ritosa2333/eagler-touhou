@@ -16,7 +16,7 @@ fs.mkdirSync(outputDirectory,{recursive:true});
 // State, poses and resolved motion are also used by the normal game/recording
 // path. Dedicated verifier hooks and partial-world setters are separate.
 const exports=['_malloc','_free','_th12_load_ecl','_th12_load_msg','_th12_select_stage','_th12_load_sht','_th12_start','_th12_state','_th12_state_size','_th12_tick','_th12_draw','_th12_draw_ptr','_th12_draw_stride','_th12_draw_version','_th12_hud','_th12_hud_size'];
-if(diagnostic)exports.push('_th12_diagnostic_build','_th12_diagnostic_state','_th12_diagnostic_state_size','_th12_oracle_fixture','_th12_set_initial','_th12_set_replay_economy','_th12_unsupported','_th12_rng16','_th12_rng32');
+if(diagnostic)exports.push('_th12_diagnostic_build','_th12_diagnostic_state','_th12_diagnostic_state_size','_th12_set_initial','_th12_set_replay_economy','_th12_unsupported','_th12_rng16','_th12_rng32');
 const cache=path.join(root,'artifacts/emscripten-cache');fs.mkdirSync(cache,{recursive:true});
 const temporary=path.join(root,'artifacts/emscripten-temp',diagnostic?'diagnostic-core':'core');fs.mkdirSync(temporary,{recursive:true});
 const thprac=process.env.TH12_THPRAC==='1',sharedSourceFiles={},buildFlags=[],sharedSources=[];
