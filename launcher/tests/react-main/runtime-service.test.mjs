@@ -5,7 +5,7 @@ import {authoredSourcesPlugin} from './authored-sources.mjs';
  */
 import {test, vi, beforeAll as before, afterAll as after, afterEach} from 'vitest';
 import assert from 'node:assert/strict';
-import {IDBFactory} from 'fake-indexeddb';
+import {IDBFactory, forceCloseDatabase} from 'fake-indexeddb';
 import {mkdir, mkdtemp, rm} from 'node:fs/promises';
 import {resolve} from 'node:path';
 import {fileURLToPath, pathToFileURL} from 'node:url';
@@ -1190,4 +1190,29 @@ for (const late of ['probe', 'upgrade']) test('runtime: a late database ' + late
     }
     assert.equal(closed, 1);
   } finally {vi.useRealTimers();}
+});
+
+test('runtime: a forcibly closed room database revokes only the current writer', async () => {
+  const {page} = roomWriterFixture(), a = page(), factory = new IDBFactory();
+  let db;
+  a.host.indexedDB = {open(...args) {
+    const request = factory.open(...args);
+    request.addEventListener('success', () => {db = request.result;});
+    return request;
+  }};
+  const preparing = a.service.prepare(mpPlan());
+  await vi.waitFor(() => assert.ok(a.navigations.length));
+  a.event('ready'); await flush(); a.ack('configure'); await preparing;
+  const {epoch} = a.service.getSnapshot(), signal = a.host.__eaglerRoomSaveSignalV1('th10', epoch);
+  assert.equal(signal.aborted, false);
+  assert.equal(a.host.__eaglerRoomSaveSignalV1('th10', epoch - 1), null);
+  assert.equal(a.host.__eaglerRoomSaveSignalV1('th09', epoch), null);
+  forceCloseDatabase(db);
+  await vi.waitFor(() => assert.equal(signal.aborted, true));
+  assert.equal(a.service.getSnapshot().temporarySave, true);
+  assert.equal(a.host.__eaglerRoomSaveSignalV1('th10', epoch), null);
+  await assert.rejects(a.service.send('write', {path:'scoreth10.dat',bytes:[1]}), /room.saveInUse/);
+  a.service.cancel();
+  a.service.dispose();
+  assert.equal(a.host.__eaglerRoomSaveSignalV1, undefined);
 });

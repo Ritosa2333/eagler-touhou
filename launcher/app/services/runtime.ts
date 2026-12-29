@@ -107,6 +107,7 @@ export interface RuntimeHost extends SaveHost {
   location: { href: string; origin: string };
   addEventListener(type: 'message', listener: (event: MessageEvent) => void): void;
   removeEventListener(type: 'message', listener: (event: MessageEvent) => void): void;
+  __eaglerRoomSaveSignalV1?: (game: string, epoch: number) => AbortSignal | null;
   __eaglerPrepareManagedRuntimeDataV1?: (request: ManagedDataRequest) => Promise<ManagedDataReceipt>;
   __eaglerReadRuntimeMusicV1?: (request: ManagedMusicRequest) => Promise<ArrayBuffer>;
   __eaglerUploadTh09ReplayV1?: typeof uploadTh09Replay;
@@ -445,6 +446,11 @@ export function createRuntimeService(options: RuntimeServiceOptions) {
   let resourceLease: {id: string; timer: Timer} | null = null;
   let saveWriter: ProductLock | null = null;
   let retiringWriter: ReturnType<typeof observeBlankFrame> | null = null;
+  function roomSaveSignal(game: string, epoch: number) {
+    const token = sessions.current();
+    return token && token.game === game && token.id === epoch && token.runtimeVariant === 'multiplayer' &&
+      saveWriter?.assert() ? saveWriter.signal : null;
+  }
   function retireSaveWriter() {
     if (frame.isConnected === false) retiringWriter?.finish();
     const writer = saveWriter;
@@ -1154,7 +1160,13 @@ export function createRuntimeService(options: RuntimeServiceOptions) {
               catch (error) { writer?.release(); throw error; }
               saveWriter = writer;
               temporarySave = !writer;
+              writer?.signal.addEventListener('abort', () => {
+                // Closing a writer normally detaches it first. An unexpected
+                // database close invalidates even an already-mounted backend.
+                if (saveWriter === writer) update({temporarySave: true, saveError: options.translate('room.saveInUse')});
+              }, {once: true});
             }
+            if (saveWriter && !saveWriter.assert()) throw new RoomSaveBusyError(options.translate('room.saveInUse'));
             url.searchParams.delete('temporarySave');
             if (temporarySave) {
               const supported = !plan.fileOnly && await supportsTemporarySave(url,
@@ -1793,6 +1805,7 @@ export function createRuntimeService(options: RuntimeServiceOptions) {
     disposed = true;
     audioMix.detach();
     host.removeEventListener('message', onMessage); frame.removeEventListener('load', onLoad);
+    if (host.__eaglerRoomSaveSignalV1 === roomSaveSignal) delete host.__eaglerRoomSaveSignalV1;
     if (host.__eaglerPrepareManagedRuntimeDataV1 === provideData) delete host.__eaglerPrepareManagedRuntimeDataV1;
     if(host.__eaglerCaptureReplayV1===captureReplay)delete host.__eaglerCaptureReplayV1;
     for(const queue of replayUploads.values())queue.close();
@@ -1831,6 +1844,7 @@ export function createRuntimeService(options: RuntimeServiceOptions) {
     finishDisposal();
     if (hadSession) warn(failure);
   }
+  host.__eaglerRoomSaveSignalV1 = roomSaveSignal;
   host.__eaglerPrepareManagedRuntimeDataV1 = provideData;
   host.__eaglerReadRuntimeMusicV1 = provideMusic;
   host.__eaglerUploadTh09ReplayV1 = uploadTh09Replay;

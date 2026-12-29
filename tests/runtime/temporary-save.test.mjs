@@ -1,7 +1,7 @@
 import assert from 'node:assert/strict';
 import {createRequire} from 'node:module';
 import test from 'node:test';
-import {loadTemporarySave} from '../../common/browser/save-sync.mjs';
+import {loadTemporarySave, roomSaveBackend} from '../../common/browser/save-sync.mjs';
 
 const {IDBFactory} = createRequire(new URL('../../launcher/package.json', import.meta.url))('fake-indexeddb');
 const idbfs = {DB_STORE_NAME:'FILE_DATA'};
@@ -77,4 +77,27 @@ test('a failed snapshot reports the read failure without falling back to persist
   await assert.rejects(loadTemporarySave(page), /临时存档.*memory full/);
   await assert.rejects(loadTemporarySave({...page, indexedDB:{open(){ throw Error('denied'); }}}), /临时存档.*denied/);
   await assert.rejects(loadTemporarySave({...page, namespace:'/savesth09'}), /namespace/);
+});
+
+test('a mounted save refuses to flush after losing its writer, even if another room now owns it', async () => {
+  const owner = new AbortController(), calls = [];
+  const original = {
+    ...idbfs,
+    syncfs(mount, populate, done) {calls.push([mount, populate]); done(null);},
+  };
+  const host = {__eaglerRoomSaveSignalV1(game, epoch) {
+    return game === 'th10' && epoch === 7 ? owner.signal : null;
+  }};
+  const backend = roomSaveBackend(original, host, 'th10', 7);
+  assert.equal(backend.DB_STORE_NAME, idbfs.DB_STORE_NAME);
+  assert.equal(roomSaveBackend(original, {}, 'th10', 7), original, 'legacy single-owner launcher');
+  assert.throws(() => roomSaveBackend(original, host, 'th10', 6), {name:'AbortError'});
+  const sync = populate => new Promise((resolve, reject) =>
+    backend.syncfs('slot', populate, error => error ? reject(error) : resolve()));
+  await sync(true);
+  await sync(false);
+  owner.abort();
+  host.__eaglerRoomSaveSignalV1 = () => new AbortController().signal;
+  await assert.rejects(sync(false), {name:'AbortError'});
+  assert.deepEqual(calls, [['slot', true], ['slot', false]]);
 });

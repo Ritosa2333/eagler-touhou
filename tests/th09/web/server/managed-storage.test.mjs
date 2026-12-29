@@ -71,9 +71,9 @@ async function openRuntime(directory, indexedDB, mode, temporary = false) {
   const {exportReplayName, importReplayName} = await packaged('motion-replay.mjs');
   const {createBrowserKeyboard} = await packaged('directory-keyboard.mjs');
   const {createAutoReplay} = await packaged('auto-replay.mjs');
-  const {loadTemporarySave} = await packaged('save-sync.mjs');
+  const {loadTemporarySave, roomSaveBackend} = await packaged('save-sync.mjs');
   const context = {
-    createRoomHudBridge, loadTemporarySave, indexedDB,
+    createRoomHudBridge, loadTemporarySave, roomSaveBackend, indexedDB,
     console, URLSearchParams, Uint8Array, ArrayBuffer, TextDecoder, performance,
     exportReplayName, importReplayName, createBrowserKeyboard, createAutoReplay, scanCodes: {},
     createModule: async () => core,

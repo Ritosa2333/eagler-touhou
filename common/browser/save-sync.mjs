@@ -32,6 +32,22 @@ export function createSaveSync(getModule){
  };
 }
 
+// The browser may forcibly close a coordination database (for example when
+// clearing site data). Bind the mount once: a stale document must never borrow
+// a later game's permission, even during pagehide or a direct FS.syncfs call.
+export function roomSaveBackend(idbfs,host,game,epoch){
+ if(typeof host.__eaglerRoomSaveSignalV1!=='function')return idbfs;
+ const signal=host.__eaglerRoomSaveSignalV1(game,epoch);
+ const lost=()=>new DOMException('Room save writer was released','AbortError');
+ if(!signal||signal.aborted)throw lost();
+ return Object.assign(Object.create(idbfs),{
+  syncfs(mount,populate,done){
+   if(signal.aborted)return done(lost());
+   return idbfs.syncfs(mount,populate,done);
+  },
+ });
+}
+
 // A second room must never have an IDBFS mount. Even a later FS.syncfs()
 // from another subsystem would reconcile its old snapshot over the owner.
 export async function loadTemporarySave({filesystem,idbfs,namespace,indexedDB,include=()=>true}){

@@ -9,7 +9,7 @@ import {bindOutsideTouches} from './eagler-host.mjs';
 import {createReplayFilePolicy} from './replay-file-policy.mjs';
 import {normalizeOptions,applyTouchOptions,touchControls,suspendRuntimeAudio,resumeRuntimeAudio,directTouch,ensureSharedFontAlias,installResources as installHostResources,observeMusicWrites,mountManagedData,isSupersededRuntimeError} from './eagler-host.mjs';
 import {initializeSaveStorage,migrateLegacySaves} from './save-storage.mjs';
-import {createSaveSync,loadTemporarySave} from './save-sync.mjs';
+import {createSaveSync,loadTemporarySave,roomSaveBackend} from './save-sync.mjs';
 const createRoomHud=/*TH10_ROOM_HUD*/null;
 // BEGIN GENERATED SPECTATOR PLAYBACK
 // Generated from eagler-common/browser/spectator-playback.mjs.
@@ -608,7 +608,8 @@ const initialized=(async()=>{
  });
  roomHud=createRoomHud?.({module:Module,heap:()=>new Uint8Array(core.memory.buffer),clearKeys:()=>keyboard.clear(),onReturn:()=>void stop(true).catch(error)});
  if(roomHud)window.__eaglerRoomHud=roomHud;
- storage=await initializeSaveStorage({game,runtimeVariant,setCompiledVariant:value=>core.sdl_files_variant(value),filesystem:Module.FS,idbfs:Module.IDBFS,sync,
+ storage=await initializeSaveStorage({game,runtimeVariant,setCompiledVariant:value=>core.sdl_files_variant(value),filesystem:Module.FS,sync,
+  idbfs:multiplayerRuntime&&!temporarySave?roomSaveBackend(Module.IDBFS,parent,game,epoch):Module.IDBFS,
   loadTemporary:temporarySave?args=>loadTemporarySave({...args,indexedDB}):null,
   beforeMount(){window.Module=Module;window.FS=Module.FS;observeMusicWrites(Module,core,game);}});
  practice=await createOptionalPractice({core,getApp:()=>app,canvas,clearKeys:clearKeyboard,setMusic:value=>core.sdl_music_enabled(value),setPaused:value=>core.sdl_loop_pause(value||document.hidden?1:0)});
