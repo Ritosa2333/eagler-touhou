@@ -795,6 +795,7 @@ bool ApplicationState::begin_run() {
         return fail(run->error.empty() ? "Multiplayer seat enable failed" : run->error);
     run->battle.sim.mp_boss_mitigation_legacy = mp_legacy_boss_mitigation;
     run->battle.item_manager.legacy_pickup_rewards = mp_legacy_pickup_rewards;
+    run->battle.item_manager.legacy_life_transfers = mp_legacy_life_transfers;
     run->battle.sim.mp_legacy_ecl_targeting = mp_legacy_ecl_targeting;
     if (carry_multiplayer) {
         auto& battle = run->battle;
