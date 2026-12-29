@@ -69,6 +69,7 @@ cmake --install $build --prefix $package --component NativeRuntime
 | `tests/th08/cooperation.test.mjs` | 三席救援、传递道具与音效归属、资源隔离、敌人受伤，以及两种编译模式下的死亡和 Last Spell |
 | `tests/th08/network-cadence.test.mjs` | 网络阻塞、纠正续跑、输入缺口调速、断线时的帧号与计数 |
 | `tests/th08/frame-driver.test.mjs` | 逐帧追赶、录像版本兼容、跨关输入和 ECL 快照 |
+| `tests/th08/presentation.test.mjs` | 多人距离淡化、使魔分层与色调、普通与多人特效槽位和游戏实现的编译 |
 | `tests/th08/rollback.test.mjs` | 声音事件、确认超前时的文件提交与更正、弹幕动画回滚后的完整字节 |
 
 逐帧追赶可将 `TH08_NETPLAY_BASELINE` 指向含旧版 `NetplayRuntime.cpp` 和 `NetplayRuntime.hpp` 的目录。跨关输入可将 `TH08_CONNECTION_BASELINE` 指向对照版本的 `NetworkConnection.cpp`。
