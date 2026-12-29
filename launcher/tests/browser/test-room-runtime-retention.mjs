@@ -7,6 +7,7 @@ import {resolve,extname,sep} from 'node:path';
 import {spawn} from 'node:child_process';
 import puppeteer from 'puppeteer-core';
 import {findChromiumExecutable} from '../../lib/chromium-executable.mjs';
+import {legacySlots} from '../../../common/contracts/legacy-preload-slots.mjs';
 import {PRODUCT_GAMES,multiplayerInputTimingPolicy} from '../../../common/contracts/product-catalog.mjs';
 const game=process.env.ROOM_RUNTIME_GAME;
 assert(PRODUCT_GAMES[game]?.multiplayer?.spectator,'ROOM_RUNTIME_GAME must support multiplayer spectators');
@@ -16,6 +17,18 @@ const runtime=resolve(process.env.ROOM_RUNTIME_ROOT),out=resolve('.cache/native-
 await mkdir(out,{recursive:true});
 const data=await readFile(process.env.ROOM_RUNTIME_DATA),fonts=new Map([
   ['/msgothic.ttc',await readFile(process.env.EAGLER_SHARED_GOTHIC)],['/unifont.otf',await readFile(process.env.EAGLER_SHARED_UNIFONT)]]);
+// TH06/07 mount individual files in MEMFS before preparing the room.
+// Accept a local TH06 preload container or the single TH07 DAT.
+const resources=[],parts=new Map();
+if(legacySlots[game]){
+  let offset=0;
+  for(const [path,size] of legacySlots[game]){
+    const url='/part/'+parts.size;
+    parts.set(url,data.subarray(offset,offset+size));offset+=size;
+    resources.push({path,url});
+  }
+  assert.equal(data.length,offset,'ROOM_RUNTIME_DATA does not match the '+game+' package layout');
+}
 let relayLog='',browser,page;
 const clients=[],errors=[],requests=[],relay=spawn(process.execPath,['services/relay/src/netplay-relay.mjs'],{
   cwd:resolve('..'),windowsHide:true,env:{...process.env,EAGLER_NETPLAY_RELAY_HOST:'127.0.0.1',EAGLER_NETPLAY_RELAY_PORT:'0',EAGLER_NETPLAY_STUN_URLS:'',EAGLER_NETPLAY_TH09_SPECTATOR_TIMELINE:'1'},stdio:['ignore','pipe','pipe']});
@@ -29,7 +42,8 @@ window.rpc=(n,command,fields={})=>new Promise((ok,no)=>{const f=document.querySe
 const server=createServer(async(req,res)=>{try{
   const path=new URL(req.url,'http://localhost').pathname;
   if(path==='/'){res.setHeader('content-type','text/html');res.end(html);return;}
-  if(path==='/data'){res.end(data);return;}
+  if(parts.has(path)){res.end(parts.get(path));return;}
+  if(!parts.size&&path==='/data'){res.end(data);return;}
   if(fonts.has(path)){res.end(fonts.get(path));return;}
   if(!path.startsWith('/runtime/'))throw Error('route');
   const file=resolve(runtime,path.slice(9));if(!file.startsWith(runtime+sep))throw Error('path');
@@ -58,10 +72,17 @@ try{
   browser=await puppeteer.launch({executablePath:await findChromiumExecutable(),headless:true,args:['--enable-unsafe-swiftshader','--autoplay-policy=no-user-gesture-required','--disable-background-timer-throttling','--disable-renderer-backgrounding']});
   page=await browser.newPage();page.on('pageerror',e=>errors.push(e.message));page.on('request',r=>requests.push(r.url()));
   page.on('dialog',dialog=>{errors.push(dialog.message());void dialog.dismiss();});
-  page.on('console',m=>console.log('Runtime:',m.text()));
+  page.on('console',m=>{
+    const message=m.text();
+    if(parts.size&&/GL_INVALID_OPERATION.*feedback loop/i.test(message))errors.push(message);
+    console.log('Runtime:',message);
+  });
   await page.setViewport({width:1920,height:540});await page.goto('http://127.0.0.1:'+server.address().port);
   await page.evaluate(()=>{for(let n=0;n<3;n++)addRuntime(n);});
   await page.waitForFunction(()=>events.filter(e=>e.event==='ready'&&e.roomReturn).length===3,{timeout:120000});
+  if(resources.length)await page.evaluate(async resources=>{
+    for(let n=0;n<3;n++)await rpc(n,'resources',{resources});
+  },resources);
   await page.evaluate(async()=>{for(let n=0;n<3;n++){await rpc(n,'configure',{music:'none',resources:[],runtimeResources:[],sharedResources:[{path:'/msgothic.ttc',url:'/msgothic.ttc'},{path:'/unifont.otf',url:'/unifont.otf'}],options:{touchEnabled:false}});await rpc(n,'prepare-room');}});
   const frames=()=>page.frames().filter(f=>f.url().includes('runtimeEpoch='));
   for(const frame of frames())await frame.evaluate(()=>{window.retainedModule=Module;window.retainedDocument=document;});
@@ -152,7 +173,7 @@ try{
   await wait(async()=>{const values=await Promise.all([0,2].map(n=>frames()[n].evaluate(playerFrame)));return values.every(v=>v>120);},'former spectator advances as a player');
   for(const frame of frames())assert(await frame.evaluate(()=>Module===retainedModule&&document===retainedDocument),'role changes retain every native game instance');
   const roleSwap={spectatorToPlayer:true,playerToSpectator:true,run};
-  assert(!requests.slice(initialRequests).some(u=>/\.(?:data|wasm|js|mjs)(?:\?|$)/.test(u)||u.endsWith('/data')),'spectator return/rejoin never reloads program or DATA');
+  assert(!requests.slice(initialRequests).some(u=>/\.(?:data|wasm|js|mjs)(?:\?|$)/.test(u)||u.endsWith('/data')||parts.has(new URL(u).pathname)),'spectator return/rejoin never reloads program or DATA');
   assert.deepEqual(errors,[]);await page.screenshot({path:resolve(out,'retained-role-swap.png')});
   await writeFile(resolve(out,'result.json'),JSON.stringify({passed:true,game,cycles,roleSwap,sameDocument:true,sameModule:true,noProgramOrDataReload:true,scope:'Production Wasm and original DATA, two local players and one spectator, real local Relay. No physical device or public-network acceptance.'},null,2));
   console.log(JSON.stringify({passed:true,game,cycles,roleSwap}));

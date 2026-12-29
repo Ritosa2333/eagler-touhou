@@ -282,6 +282,7 @@ ZunGraphics *GlesGraphics::Init()
     glTexParameteri(GL_TEXTURE_2D, GL_TEXTURE_MIN_FILTER, GL_LINEAR);
     glTexParameteri(GL_TEXTURE_2D, GL_TEXTURE_MAG_FILTER, GL_LINEAR);
     glFramebufferTexture2D(GL_FRAMEBUFFER, GL_COLOR_ATTACHMENT0, GL_TEXTURE_2D, gfx->fboColor, 0);
+    glBindTexture(GL_TEXTURE_2D, 0);
 
     glGenRenderbuffers(1, &gfx->fboDepth);
     glBindRenderbuffer(GL_RENDERBUFFER, gfx->fboDepth);
@@ -994,6 +995,7 @@ GfxTextureHandle GlesGraphics::CreateTexture()
 void GlesGraphics::BindTexture(GfxTextureHandle handle)
 {
     glBindTexture(GL_TEXTURE_2D, handle.id);
+    boundTexture = handle.id;
     GLES_PERF_INC(bindTextureCalls);
 }
 
@@ -1001,6 +1003,10 @@ void GlesGraphics::DeleteTexture(GfxTextureHandle handle)
 {
     GLuint tex = handle.id;
     glDeleteTextures(1, &tex);
+    if (boundTexture == tex)
+    {
+        boundTexture = 0;
+    }
 }
 
 void GlesGraphics::SetTextureImage(u32 width, u32 height, PixelFormat fmt, PixelDataType type,
@@ -1410,6 +1416,7 @@ void GlesGraphics::SwapBuffers()
     glUseProgram(this->blitProgram);
 
     glActiveTexture(GL_TEXTURE0);
+    const GLuint gameplayTexture = boundTexture;
     glBindTexture(GL_TEXTURE_2D, this->fboColor);
 
     glBindVertexArray(this->blitVao);
@@ -1457,6 +1464,9 @@ void GlesGraphics::SwapBuffers()
                  clearColor.bytes.b / 255.0f, clearColor.bytes.a / 255.0f);
 
     glUseProgram(this->shaderProgram);
+    // A stage transition may draw before the next explicit texture bind.
+    // Sampling fboColor while drawing into its own FBO is a feedback loop.
+    glBindTexture(GL_TEXTURE_2D, gameplayTexture);
     // The blit pass disturbs GL bindings outside the gameplay state cache.
     // Keep the conservative full invalidation contract on every platform.
     stateCache.Invalidate();

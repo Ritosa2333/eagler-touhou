@@ -151,6 +151,7 @@ class GlesGraphics : public ZunGraphics
     GLuint fbo = 0;
     GLuint fboColor = 0;
     GLuint fboDepth = 0;
+    GLuint boundTexture = 0;
 
     GLuint unitQuadVao = 0;
     GLuint unitQuadVbo = 0;
