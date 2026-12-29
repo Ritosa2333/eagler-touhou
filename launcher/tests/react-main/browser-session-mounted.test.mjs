@@ -474,6 +474,9 @@ for (const {game, touchDevice, rail} of [
     await click('.book-game-link[data-game="th06"]');
     await start();
     await until(() => api.getTestSession().getRuntime()?.getSnapshot().game === 'th06', 'new game starts');
+    // The game ID is visible while the new frame is still reading DATA.
+    await until(() => api.getTestSession().getRuntime()?.getSnapshot().launched, 'TH06 acknowledges launch');
+    assert.equal(f.outbound.findLast(message => message.command === 'launch')?.game, 'th06');
     assert.equal(node('#player').classList.contains('th13-desktop-tool-rail'), false);
   }
 });
