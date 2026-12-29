@@ -1,3 +1,4 @@
+#pragma once
 #include "netplay/NetplaySideEffects.hpp"
 #include <eagler/audio/ReplayMusicScope.hpp>
 
@@ -5,7 +6,7 @@
 #include <cstring>
 #include <iostream>
 
-int main()
+inline void CheckReplayMusic()
 {
     char path[256] = {};
     Netplay::SideEffects::ResetBgmHistory();
@@ -47,7 +48,4 @@ int main()
     Netplay::SideEffects::SetSpeculative(false);
     assert(Netplay::SideEffects::ConsumeCorrectedBgmPlay(path, sizeof(path)));
     assert(std::strcmp(path, "bgm/stage.mid") == 0);
-
-    std::cout << "TH07 rollback BGM reconciliation: PASS\n";
-    return 0;
 }

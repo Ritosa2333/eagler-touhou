@@ -1,3 +1,4 @@
+#include "CallbackGame.hpp"
 #include <eagler/netplay/SparsePoolCapture.hpp>
 #include <eagler/netplay/RollbackJournal.hpp>
 
@@ -33,7 +34,10 @@ int main()
 {
     Netplay::SparsePoolCapture<Count> capture;
     Netplay::RollbackJournal journal;
-    assert(journal.Reset({8, sizeof(World) + sizeof(Object), Count * 2}));
+    if constexpr (GameId == 6)
+        assert(journal.Reset({8, sizeof(World) + sizeof(Object), Count * 2}));
+    else
+        assert(journal.Reset({8, sizeof(World) + sizeof(Object), Count * 2, true}));
     const auto touch = [&](void *data, std::size_t bytes) { return journal.Touch(data, bytes); };
     const auto live = [](const Object &object) { return object.live != 0; };
     World world{};

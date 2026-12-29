@@ -1,3 +1,4 @@
+#include "CallbackGame.hpp"
 #include <eagler/netplay/SnapshotPolicy.hpp>
 #include <eagler/netplay/NetplayCore.hpp>
 #include <eagler/netplay/RollbackJournal.hpp>
@@ -26,7 +27,8 @@ Netplay::FrameInput Actual(unsigned player, unsigned frame)
 {
     Netplay::FrameInput input;
     input.buttons = static_cast<std::uint16_t>(((frame / 7 + player) % 4) | (frame % 41 == 0 ? 8 : 0));
-    input.analogMode = frame % 29 == 0 ? Netplay::AnalogMode::DirectTouchBegin : Netplay::AnalogMode::DirectTouchDelta;
+    input.analogMode = GameId == 6 ? Netplay::AnalogMode::DirectTouch :
+        (frame % 29 == 0 ? Netplay::AnalogMode::DirectTouchBegin : Netplay::AnalogMode::DirectTouchDelta);
     input.x = static_cast<float>(static_cast<int>((frame * 13 + player * 7) % 17) - 8);
     input.y = static_cast<float>(static_cast<int>((frame * 3 + player * 11) % 7) - 3);
     input.touchBomb = frame % 71 == player;
@@ -156,5 +158,5 @@ int main()
             std::printf("prefix %uP/%u: saved ticks always=%u demand=%u frontier=%u; corrections=%u replay=%u\n",
                         players, scenario, always.captured, conservative.captured, frontier.captured, frontier.corrected, frontier.replayed);
         }
-    std::puts("TH07 confirmed-prefix rollback: PASS (18 runs x 4200 frames)");
+    std::puts("confirmed-prefix rollback: PASS (18 runs x 4200 frames)");
 }

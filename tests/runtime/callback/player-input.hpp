@@ -1,18 +1,8 @@
+#pragma once
 #include <eagler/netplay/NetplayInput.hpp>
-#include "Multiplayer.hpp"
-#include "Supervisor.hpp"
-
 #include <cassert>
-#include <iostream>
 
-u16 g_CurFrameRawInput = 0;
-u16 g_CurFrameGameInputs[TH07_MULTI_MAX_PLAYERS] = {};
-u16 g_LastFrameRawInput = 0;
-u16 g_LastFrameGameInputs[TH07_MULTI_MAX_PLAYERS] = {};
-u16 g_IsEighthFrameOfHeldInput = 0;
-u16 g_NumOfFramesInputsWereHeld = 0;
-
-int main()
+inline void CheckPlayerInputs(void (*checkEdges)() = nullptr)
 {
     Netplay::FrameInput inputs[3];
     inputs[0].buttons = 0x10;
@@ -28,6 +18,7 @@ int main()
     assert(g_CurFrameGameInputs[0] == 0x10);
     assert(g_CurFrameGameInputs[1] == 0x20);
 
+    if (checkEdges) checkEdges();
     float x = 0.0f;
     float y = 0.0f;
     bool unlimited = false;
@@ -42,6 +33,4 @@ int main()
     Netplay::Input::ClearPlayerButtonOverrides();
     assert(!Netplay::Input::PlayerButtonOverridesActive());
     assert(!Netplay::Input::ReplayDirectTouch(1, &x, &y, &unlimited));
-    std::cout << "TH07 netplay input lanes: PASS\n";
-    return 0;
 }

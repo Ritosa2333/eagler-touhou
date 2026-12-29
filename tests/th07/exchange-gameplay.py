@@ -9,6 +9,7 @@ import argparse
 from pathlib import Path
 import shutil
 import subprocess
+import sys
 
 ROOT = Path(__file__).resolve().parents[2]
 PORT = ROOT / 'ports/th07'
@@ -38,17 +39,20 @@ def stage(destination, candidate):
     port = destination / 'ports/th07'
     port.mkdir(parents=True)
     shutil.copyfile(PORT / 'CMakeLists.txt', port / 'CMakeLists.txt')
-    for name in ('src', 'audit/source-contracts', 'resources', 'tests'):
+    for name in ('src', 'audit/source-contracts', 'resources'):
         shutil.copytree(PORT / name, port / name)
     for name, data in candidate.items():
         (port / 'src' / name).write_bytes(data)
     # Resolve the existing tests against the staged sources. Their __file__
     # paths determine the game root, so they must not be symlinks.
-    for name in ('tests/runtime/cooperative-rules.py', 'tests/th07/replay-input-test.cpp'):
-        (destination / name).parent.mkdir(parents=True, exist_ok=True)
-        shutil.copyfile(ROOT / name, destination / name)
+    for name in ('tests/runtime/callback', 'tests/th07'):
+        shutil.copytree(ROOT / name, destination / name,
+                        ignore=shutil.ignore_patterns('__pycache__'))
+    rules = Path('tests/runtime/cooperative-rules.py')
+    shutil.copyfile(ROOT / rules, destination / rules)
     (destination / 'common').symlink_to(ROOT / 'common', target_is_directory=True)
-    subprocess.run(['bash', PORT / 'scripts/run-core-tests.sh'], cwd=port, check=True)
+    subprocess.run([sys.executable, destination / 'tests/runtime/callback/run-core.py', 'th07'],
+                   cwd=port, check=True)
     print('Staged port for the same native host and room tests', port)
 
 

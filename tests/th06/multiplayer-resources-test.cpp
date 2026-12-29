@@ -9,6 +9,8 @@ GameManager g_GameManager;
 Supervisor g_Supervisor;
 GameManager::GameManager() = default;
 i32 activePlayerCount = 1;
+i32 participants = 1;
+i32 GetBossParticipantCount() { return participants; }
 i32 GetActivePlayerCount() { return activePlayerCount; }
 namespace MultiplayerGameplay
 {
@@ -30,6 +32,12 @@ int main()
         if (count == 3) assert(3 * GetMultiplayerRankPenalty(1600) == 1599);
     }
     activePlayerCount = 1;
+    participants = 3;
+    assert(GetMultiplayerBossDamageMultiplier() == 2.0f / 3.0f);
+    participants = 2;
+    assert(GetMultiplayerBossDamageMultiplier() == 0.75f);
+    participants = 1;
+    assert(GetMultiplayerBossDamageMultiplier() == 1.0f);
     g_GameManager.livesRemaining = 2;
     g_GameManager.bombsRemaining = 3;
     g_GameManager.currentPower = 64;

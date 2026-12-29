@@ -23,7 +23,7 @@ npm --prefix launcher run dev:workspace
 
 ## 源码与验证
 
-游戏逻辑在 `src/`，网络和多人代码在 `src/netplay/`、`src/multiplayer/`，浏览器适配在 `portable/`。核心检查从 `ports/th06/` 运行：`bash scripts/run-core-tests.sh`。CI CMake 预设位于 `CMakePresets.json`；它们是外置资源编译检查，不生成上面的含资源运行包。
+游戏逻辑在 `src/`，网络和多人代码在 `src/netplay/`、`src/multiplayer/`，浏览器适配在 `portable/`。在仓库根目录运行 `node tools/ports/required-tests.mjs tests/th06/core.test.mjs` 检查两种模式。追加 `-t replay-multiplayer` 可单测多人录像输入。用 `python tests/runtime/callback/run-core.py th06 --toolchain both` 对照原生与 WASM SAFE_HEAP 的回滚行为。CI CMake 预设位于 `CMakePresets.json`；它们是外置资源编译检查，不生成上面的含资源运行包。
 
 旁观以普通 Replay 节奏播放，进度积压由时间线操作定位。原生关卡与 Boss 音乐在重建中跟随场景切换。跨作持续播放检查位于 `ports/th07/tests/netplay-spectator-natural-browser.py`，传入作品、`--runtime-directory`、`--music-directory`、`--font`、`--relay` 和 `--output`；`--physical-input` 覆盖射击、方向、低速和 Bomb 输入，`--difficulty=4` 从原生 Extra 入口检查持续播放与定位后的状态一致性。`--join-frame=1800` 覆盖中途加入，`--join-stage=5` 在来源端切入第五关后开始计数。`--frames` 指定当前关头之后的检查长度，`--challenge` 使用原生挑战规则持续演算。`--until-end` 核对普通局尾帧消费与原生结果菜单，`--music=none` 运行独立的游戏状态场景。旁观游标直接读取原生报告，结算后的本机菜单状态单独记录。
 

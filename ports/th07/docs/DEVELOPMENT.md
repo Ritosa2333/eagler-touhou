@@ -23,7 +23,7 @@ npm --prefix launcher run dev:workspace
 
 ## 源码与验证
 
-游戏逻辑在 `src/`，网络和多人代码在 `src/netplay/`、`src/multiplayer/`，浏览器适配在 `portable/`。核心检查从 `ports/th07/` 运行：`bash scripts/run-core-tests.sh`。`CMakePresets.json` 中的 CI 预设使用外置资源执行编译检查；本地含资源的 Runtime 构建按本页上方步骤运行。
+游戏逻辑在 `src/`，网络和多人代码在 `src/netplay/`、`src/multiplayer/`，浏览器适配在 `portable/`。在仓库根目录运行 `node tools/ports/required-tests.mjs tests/th07/core.test.mjs` 检查两种模式。追加 `-t replay-multiplayer` 可单测多人录像输入。用 `python tests/runtime/callback/run-core.py th07 --toolchain both` 对照原生与 WASM SAFE_HEAP 的回滚行为。`CMakePresets.json` 中的 CI 预设使用外置资源执行编译检查；本地含资源的 Runtime 构建按本页上方步骤运行。
 
 红点使用最近未满 Power 优先的原生吸引。直接拾取、上线收点、满 Power 转樱点及双人局席位范围由 `tests/item-collection-browser.py` 驱动真实游戏验证。为独立的 Web 多人测试构建启用 `-DTH_ITEM_COLLECTION_FIXTURES=ON`，再运行 `python ports/th07/tests/item-collection-browser.py --runtime-directory=<测试构建目录> --font=<msgothic.ttc> --output=<结果.json>`；驱动覆盖梦 A／梦 B 的双人局与三人局。正式 Runtime 使用默认关闭的测试选项。
 
