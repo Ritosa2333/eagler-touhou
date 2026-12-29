@@ -40,6 +40,37 @@ void main() {
     room: multiplayer && replay == null,
   );
 
+  for (final multiplayer in [false, true]) {
+    test('TH10 uses the selected save directory (mp $multiplayer)', () {
+      final title = game('th10');
+      final profile = title.settings.runtime(multiplayer)!;
+      for (final path in ['chs', 'jp', 'chs/jp', 'jp/jp']) {
+        final directory = Directory('saves/$path/');
+        final args = desktopGameArguments(
+          profile,
+          const {'language': 'lang_zh-hans'},
+          locale: 'en-US',
+          archive: 'data',
+          save: directory.path,
+          languageScoped: title.files!.languageScoped,
+          content: 'content',
+          replay: null,
+          room: multiplayer,
+        );
+        final language = args.indexOf('--save-language');
+        expect(language, isNonNegative);
+        expect(args[language + 1], path.split('/').last);
+        final root = args[args.indexOf('--save') + 1];
+        final resolved = Directory(root).uri.resolve('${args[language + 1]}/');
+        expect(resolved, directory.uri);
+      }
+      expect(
+        arguments('th08', multiplayer: multiplayer),
+        isNot(contains('--save-language')),
+      );
+    });
+  }
+
   test('Desktop volume recovery matches the launch and retries a failed save', () async {
     final root = await Directory.systemTemp.createTemp('native-music-');
     addTearDown(() => root.delete(recursive: true));
