@@ -39,8 +39,12 @@ export class ScoreStore{
  import(input){const bytes=new Uint8Array(input),decoded=decodeScore(bytes),next={version:1,records:decoded.records,progress:Array.from(decoded.progress),native:base64(bytes),details:{}};if(!valid(next))throw Error('原版存档的进度超出游戏范围');this.backup();this.commit(next);return decoded;}
  reset(){this.backup();this.commit(fresh());}
  trackRecord(runtime,day,scene,previous,next){
-  const key=`${String(day+1).padStart(2,'0')}-${String(scene+1).padStart(2,'0')}`,p=runtime._stage_save_stats()/4,primary=runtime.HEAP32[p],earned=runtime.HEAP32[p+1];
-  const d=this.value.details[key]?structuredClone(this.value.details[key]):{attempts:Array(9).fill(0),clears:Array(10).fill(0)},attempts=Math.max(0,next[0]-previous[0]),clears=Math.max(0,next[1]-previous[1]);
+  const p=runtime._stage_save_stats()/4;
+  this.trackScene(day,scene,previous,next,runtime.HEAP32[p],runtime.HEAP32[p+1]);
+ }
+ trackScene(day,scene,previous,next,primary,earned){
+  const key=`${String(day+1).padStart(2,'0')}-${String(scene+1).padStart(2,'0')}`;
+  const d=this.value.details[key]?{attempts:[...this.value.details[key].attempts],clears:[...this.value.details[key].clears]}:{attempts:Array(9).fill(0),clears:Array(10).fill(0)},attempts=Math.max(0,next[0]-previous[0]),clears=Math.max(0,next[1]-previous[1]);
   if(primary>=0&&primary<9)d.attempts[primary]+=attempts;
   if(clears&&primary>=0&&primary<9){
    d.clears[primary]+=clears;

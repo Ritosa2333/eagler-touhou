@@ -43,7 +43,7 @@ static void backgroundTickCurrent(bool advanceObjects=true){
  }
  for(int n:bgOverlay)tickVM(n);++bgFrame;
 }
-struct BgTriangle {float key;float vertices[30];};static std::vector<BgTriangle> mesh;
+static std::vector<BgTriangle> mesh;
 static const Sprite* sprite(int bank,int id){for(auto&s:banks[bank].sprites)if(s.id==id)return &s;return nullptr;}
 // A compact texture alias leaves the native 31-float triangle ABI unchanged.
 // All 77 original archives contain at most 23 entries (the stride is 64).

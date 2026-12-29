@@ -8,7 +8,12 @@
 #include <cstdio>
 #include <vector>
 #include <deque>
+#include "Runtime.hpp"
+#ifdef __EMSCRIPTEN__
 #include <emscripten/emscripten.h>
+#else
+#define EMSCRIPTEN_KEEPALIVE
+#endif
 #include "NativeTables.hpp"
 #include "GameTime.hpp"
 #include "Thprac.hpp"
@@ -33,14 +38,12 @@ using VMIndexMap=std::vector<int>;
 static std::deque<VM> vms;static int used=0;
 static int vmHead[3]{-1,-1,-1},vmTail[3]{-1,-1,-1};
 struct DrawVM{int id,layer;float priority=-1;};static std::vector<DrawVM> vmDraw[3];
-struct Command{float texture,x0,y0,w0,h0,x,y,w,h,rotation,alpha,r,g,b,blend,layer;};
 static std::vector<Command> commands;
 // Native owner callbacks (Player/Bullet/Laser) have priorities independent of
 // the ANM layer. Keep this sorting metadata outside the 16-float renderer ABI.
 static std::vector<float> commandPriorities;
 struct CommandPriorityScope{size_t start;float priority;CommandPriorityScope(float value):start(commands.size()),priority(value){}
  ~CommandPriorityScope(){if(priority<0)return;commandPriorities.resize(commands.size(),-1.f);for(size_t k=start;k<commands.size();k++)if(commandPriorities[k]<0)commandPriorities[k]=priority;}};
-struct BootState{int screen=0,substate=0,selected=0,frame=0,ready=0,unknown=0,lastUnknown=0,message=0,bgm=100,se=80,page=0,screenFrame=0,detail=0,track=0,audioSerial=0,scene=0,request=0,requestSerial=0,itemSlot=0,primary=0,secondary=0,primaryId=0,secondaryId=0;};
 static BootState state;static int mainRoot=-1,cursorRoot=-1,titleFrames=0,pending=-1,transition=0;
 #include "SoundEvents.hpp"
 static const Script* findScript(int bank,int id){if(bank<0||bank>=32)return nullptr;for(auto& s:banks[bank].scripts)if(s.id==id)return &s;return nullptr;}
@@ -473,7 +476,14 @@ EMSCRIPTEN_KEEPALIVE int boot_commands(){
   commands.push_back({-429.f,shake.x,shake.y,shake.projectionX,shake.projectionY,0,0,0,0,0,0,0,0,0,0,0});
  }
  if(stage::status.active){stage::buildDrawMesh();for(const auto&pass:stage::backgroundDrawPasses){
-  uintptr_t address=reinterpret_cast<uintptr_t>(stage::drawMesh.data())+size_t(pass.offset)*sizeof(stage::BgTriangle);CommandPriorityScope priority(pass.pass==0?3.f:6.f);
+#ifdef __EMSCRIPTEN__
+  uintptr_t address=reinterpret_cast<uintptr_t>(stage::drawMesh.data())+size_t(pass.offset)*sizeof(stage::BgTriangle);
+#else
+  // Native pointers are wider than the Wasm ABI. Submit an index into the
+  // frame's draw mesh, resolved by stage_draw_mesh() below.
+  uintptr_t address=pass.offset;
+#endif
+  CommandPriorityScope priority(pass.pass==0?3.f:6.f);
   // Split pointers into exact 16-bit floats. Each STD owner retains its own fog.
   commands.push_back({-427.f,float(address&65535),float((address>>16)&65535),float(pass.count),float(pass.flags),pass.near,pass.far,pass.r,pass.g,pass.b,float(pass.pass),0,0,0,0,0});
  }stage::backgroundDrawTransition();}
@@ -568,3 +578,15 @@ EMSCRIPTEN_KEEPALIVE int boot_commands(){
  }commands.swap(sorted);return commands.size();}
 EMSCRIPTEN_KEEPALIVE const Command* boot_draw_buffer(){return commands.data();}
 }
+
+#ifndef __EMSCRIPTEN__
+const stage::BgTriangle* stage_draw_mesh(unsigned offset, unsigned count) {
+ const auto& mesh = stage::drawMesh;
+ return offset <= mesh.size() && count <= mesh.size()-offset ? mesh.data()+offset : nullptr;
+}
+bool stage_unpaused() { return stage::status.active && !stage::ui.kind; }
+PlayerView stage_player() {
+ return {stage::playerControlActive(),stage::status.px,stage::status.py,
+         stage_data::playerSpeed,stage_data::focusSpeed};
+}
+#endif
