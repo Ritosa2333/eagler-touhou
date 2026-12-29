@@ -761,7 +761,8 @@
             "vsync",
             "pixelPerfect",
             "inputLatency",
-            "oggFull"
+            "oggFull",
+            "desktopTouch"
           ],
           "replayTiming": "uncapped"
         },
