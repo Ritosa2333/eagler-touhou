@@ -1,4 +1,5 @@
 // Root runs this serially. Component PCM oracle, not a browser/SDL/performance gate.
+import test from 'node:test';
 import {spawn} from 'node:child_process';
 import {readFileSync,writeFileSync,mkdirSync,existsSync} from 'node:fs';
 import {resolve,relative,dirname,basename,extname} from 'node:path';
@@ -16,7 +17,7 @@ if(process.argv.includes('--run-wasm')){
   const module=await WebAssembly.compile(readFileSync(wasm));
   const instance=await WebAssembly.instantiate(module,{wasi_snapshot_preview1:wasi.wasiImport});
   process.exitCode=wasi.start(instance);
-}else{
+} else test('TH11 native pitch bypass with original samples', async () => {
   const sdk=resolve(process.env.WASI_SDK_ROOT||'D:/workspace/eagler/toolchains/wasi-sdk-34.0-x86_64-windows');
   const compiler=resolve(sdk,'bin',process.platform==='win32'?'clang++.exe':'clang++');
   const archive=resolve(option('--archive',process.env.TH11_TEST_ARCHIVE||resolve(workspace,'ports/th11/[th11] 东方地灵殿 (汉化版+日文版)/th11.dat')));
@@ -98,6 +99,6 @@ if(process.argv.includes('--run-wasm')){
     console.log(marker[0]);
     const dense=receipt.cases.find(value=>value.case==='dense-56-looping');
     console.log(JSON.stringify({denseMixMs:{original:dense.originalMixMs,candidate:dense.candidateMixMs},timingIsDiagnosticOnly:true}));
-  }catch(error){receipt.error=error?.stack||String(error);process.exitCode=1;console.error(String(error));}
+  }catch(error){receipt.error=error?.stack||String(error);throw error;}
   finally{receipt.completedAt=new Date().toISOString();save();console.log('Audio PCM receipt: '+resolve(out,'receipt.json'));}
-}
+});

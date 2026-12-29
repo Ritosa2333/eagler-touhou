@@ -193,7 +193,7 @@ jobs:
       with:
         path: ${{ runner.temp }}/${{ env.WASI_ARCHIVE }}
         key: wasi-sdk-${{ env.WASI_SHA256 }}
-    - name: Build and check PC-98 programs, the TH09 shared runtime and the TH19 Web modules
+    - name: Build and exercise the game runtimes and source tests
       run: |
         archive="$RUNNER_TEMP/$WASI_ARCHIVE"
         if [ ! -f "$archive" ]; then
@@ -231,6 +231,7 @@ jobs:
         cmake --build "$RUNNER_TEMP/th16" --target th16-harness --parallel 3
         export TH16_HARNESS="$RUNNER_TEMP/th16/th16-harness"
         export EAGLER_AUDIO_TEST_OUTPUT="$RUNNER_TEMP/th15-audio"
+        TH128_EMXX="$EMSDK/upstream/emscripten/em++" node ports/th128/tools/build-practice-ui.mjs
         node tests/runtime/source-suite.mjs
         node tools/ports/required-tests.mjs tools/testing tools/build/pc98-inputs.test.mjs tools/ports/check.test.mjs
         node tests/runtime/source-suite.mjs th09 th11 th11-mp th15 th15-mp th17 th17-mp

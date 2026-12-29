@@ -1,3 +1,4 @@
+const test = require('node:test');
 const assert = require('node:assert/strict');
 const {runtimeShell, lan} = require('../input/runtime-shell.cjs');
 
@@ -39,7 +40,6 @@ async function main() {
   assert.equal(Module.eaglerControls.bombSerial,2);
   assert.equal(bridge.submit({...message,command:'touch-cancel'}),true);
   assert.deepEqual(calls.pop(),['cancel']);
-  console.log('PASS immediate input validation, lifecycle, exact coordinate conversion and shared queued consumer');
 }
 
-main().catch(error => { console.error(error); process.exitCode = 1; });
+test('TH07 immediate input validates coordinates and submits to the queued consumer', main);

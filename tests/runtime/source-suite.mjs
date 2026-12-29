@@ -1,5 +1,5 @@
-// Public build. The full comparisons run with the owner's game files through
-// web-suite.mjs or tests/th16/run.sh. Keep direct selections strict.
+// The owner's files and installed runtimes are exercised through web-suite.mjs,
+// tests/th12/check.mjs, tests/th13/gate.mjs and tests/th16/run.sh.
 import {execFileSync} from 'node:child_process';
 import {mkdtempSync, readFileSync, rmSync} from 'node:fs';
 import {tmpdir} from 'node:os';
@@ -28,21 +28,44 @@ const comparisons = {
   ],
 };
 
-// These files exclusively run with a retail archive or executable. Other
-// TH16 files include self-contained samples, even when they also use DATA.
+// Files mixing archive comparisons and independent TH16 cases stay in the source run.
 const retail = new Set([
-  'anm-draw', 'anm-vm', 'archive', 'bomb', 'bullet', 'demo-replay', 'draw-long', 'draw', 'ending',
-  'enemy', 'game-over', 'item', 'laser', 'menu', 'music', 'player', 'restart', 'runtime-regressions',
-  'stage-all', 'stage-clear', 'stage-matrix', 'stage-run', 'stage', 'title-oracle',
-].map(name => 'th16/' + name + '.test.mjs'));
+  ...[
+    'anm-draw', 'anm-vm', 'archive', 'bomb', 'bullet', 'demo-replay', 'draw-long', 'draw', 'ending',
+    'enemy', 'game-over', 'item', 'laser', 'menu', 'music', 'player', 'restart', 'runtime-regressions',
+    'stage-all', 'stage-clear', 'stage-matrix', 'stage-run', 'stage', 'title-oracle',
+  ].map(name => 'th16/harness/' + name + '.test.mjs'),
+  ...[
+    'anm-angular-interpolation', 'anm-draw-flags', 'anm-update-gate', 'appearance-bounds', 'boss-hud',
+    'boss-ring', 'bullet-draw-rotation', 'bullet-visuals', 'draw-research', 'enemy-visuals', 'focus-indicator',
+    'message-visuals', 'native-menu-background-integration', 'native-title-menu', 'perfect-hud',
+    'performance/frozen-display', 'spell-visuals', 'transient-effects',
+  ].map(name => 'render/th128/' + name + '.test.mjs'),
+  ...['menu-ui-assets', 'stage-load-config', 'type6-loader'].map(name => 'resources/th128/' + name + '.test.mjs'),
+  'runtime/th128/runtime.test.mjs',
+  'netplay/th11/rollback/native-test.mjs', 'netplay/th11/rollback/world-rollback-test.mjs',
+  'replay/th15/external-world-replay.test.mjs', 'replay/th15/world-bootstrap.test.mjs',
+  'th09/web/oracle/archive.test.mjs', 'th15/web/test-suite.mjs',
+]);
+
+// The other gameplay probes use the extracted catalog, profiles or recorded runs.
+const standaloneGameplay = new Set([
+  'logic', 'enemy/spell-flags-prefix-equivalence', 'stage/terminal-carry', 'terminal-carry-frontend',
+].map(name => 'gameplay/th128/' + name + '.test.mjs'));
 
 export function sourcePlan(files) {
   const source = [], original = [], packaged = [];
   for (const file of files) {
     const [game, web, suite, name] = file.split('/');
-    if (retail.has(file) || file === 'th09/web/oracle/archive.test.mjs' || file === 'th15/web/test-suite.mjs' ||
+    if (retail.has(file) ||
+        (game === 'gameplay' && web === 'th128' && !standaloneGameplay.has(file)) ||
+        (game === 'netplay' && web === 'th11' && suite === 'audio') ||
+        (game === 'th12' && ['browser', 'logic', 'mp'].includes(web)) ||
+        (game === 'th15' && web === 'web' && suite === 'native') ||
         (Object.hasOwn(comparisons, game) && web === 'web' && suite === 'cpp')) original.push(file);
-    else if (file === 'th09/web/server/managed-storage.test.mjs' || file === 'th09/web/server/release.test.mjs' ||
+    else if (file === 'netplay/th15/web/module-test.mjs' || file === 'runtime/th128/runtime-publication.test.mjs' ||
+        (game === 'th13' && web === 'browser') ||
+        file === 'th09/web/server/managed-storage.test.mjs' || file === 'th09/web/server/release.test.mjs' ||
         file === 'th17/web/adapter-browser.test.mjs' ||
         (web === 'web' && suite === 'sdl' && ['th15', 'th17'].includes(game) &&
         (name.endsWith('-browser.test.mjs') || name === 'application-upload-equivalence.test.mjs'))) packaged.push(file);
@@ -83,7 +106,7 @@ if (import.meta.main) {
   } else {
     const files = await discoverNodeTests(resolve(checkout, 'tests'));
     const {source, original, packaged} = sourcePlan(files);
-    console.log('Source files:', source.length, 'Original comparisons:', original.length, 'Packaged browser:', packaged.length);
+    console.log('Source files:', source.length, 'Original comparisons:', original.length, 'Installed runtimes:', packaged.length);
     check(source.map(file => 'tests/' + file));
   }
 }

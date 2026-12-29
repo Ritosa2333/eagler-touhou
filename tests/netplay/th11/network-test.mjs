@@ -1,4 +1,5 @@
 // O2 real Runtime/core regression. Root serializes execution; fresh receipts retain failures.
+import test from 'node:test';
 import {spawnSync} from 'node:child_process';
 import {readFileSync,mkdirSync,writeFileSync,copyFileSync,readdirSync,existsSync} from 'node:fs';
 import {resolve,join,relative} from 'node:path';
@@ -133,7 +134,7 @@ console.log('PASS TH11 browser configure/identity rejection, URL admission prese
 }
 if(process.argv.includes('--run-suite')){
  await suite();
-}else{
+} else test('TH11 native network protocol, calibration and browser bridge', async () => {
  if(existsSync(resolve(out,'receipt.json')))throw Error('Existing receipt; choose a fresh --output directory');
  mkdirSync(out,{recursive:true});
  const receipt={schema:'th11-runtime-network/2',startedAt:new Date().toISOString(),completedAt:null,passed:false,root,output:out,
@@ -175,6 +176,6 @@ if(process.argv.includes('--run-suite')){
   for(const name of readdirSync(out).filter(p=>/\.(wasm|rpy)$/.test(p)))receipt.artifacts[name]={sha256:hash(readFileSync(resolve(out,name))),bytes:readFileSync(resolve(out,name)).length};
   const marker=result.stdout.match(/PASS TH11 rollback network: (\d+) groups, (\d+) checks/);
   if(!marker)throw Error('Missing rollback behavior completion marker');receipt.rollback={groups:Number(marker[1]),checks:Number(marker[2])};receipt.passed=true;
- }catch(error){receipt.error=error?.stack||String(error);process.exitCode=1;console.error(String(error));}
+ }catch(error){receipt.error=error?.stack||String(error);throw error;}
  finally{receipt.completedAt=new Date().toISOString();save();console.log('network receipt: '+resolve(out,'receipt.json'));}
-}
+});

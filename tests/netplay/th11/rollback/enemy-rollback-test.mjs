@@ -1,14 +1,14 @@
 // Root runs this dedicated real Enemy/ECL component check serially.
+import test from 'node:test';
 import {spawn} from 'node:child_process';
 import {readFileSync,readdirSync,existsSync,mkdirSync,writeFileSync,openSync,closeSync} from 'node:fs';
 import {resolve,relative} from 'node:path';
 import {createHash} from 'node:crypto';
 import {WASI} from 'node:wasi';
+import {wasiCompiler as compiler} from '../../../runtime/frame-driver.mjs';
 const root=resolve(import.meta.dirname,'../../../../ports/th11-mp');
-const sdk=process.env.WASI_SDK_ROOT||'D:/workspace/eagler/toolchains/wasi-sdk-34.0-x86_64-windows';
-const compiler=resolve(sdk,'bin/clang++.exe');
 const outArg=process.argv.find(s=>s.startsWith('--out='));
-const out=resolve(root,outArg?outArg.slice(6):'artifacts/multiplayer-enemy-rollback/o2-01');
+const out=resolve(root,outArg?outArg.slice(6):'artifacts/multiplayer-enemy-rollback/o2-'+Date.now()+'-'+process.pid);
 if(existsSync(resolve(out,'receipt.json')))throw Error('Output receipt exists; choose a new --out= directory');
 mkdirSync(out,{recursive:true});
 const common=resolve(root,'../../common'),game=resolve(root,'web/cpp/game');
@@ -36,31 +36,33 @@ const run=args=>new Promise((accept,reject)=>{
 });
 const receipt={schema:'th11-enemy-rollback-component/1',started,inputs:before,commands,variants:[],
  scope:'Real EnemyManager/EnemyScriptServices/ECL interpreter; synthetic decoded ECL and empty real ANM owner; fixture explicitly captures external environment/commands/target fields. Excludes complete world, deformation, renderer, network and performance acceptance.'};
-let exitCode=1;
-try{
- for(const mode of ['ordinary','multiplayer']){
-  const flags=[...baseFlags,...(mode==='multiplayer'?['-DTH11_MULTIPLAYER=1']:[])];
-  const wasm=resolve(out,'enemy-rollback-'+mode+'.wasm');
-  await run([...flags,...sources,'-Wl,--error-limit=0','-Wl,-z,stack-size=2097152','-Wl,--max-memory=536870912','-o',wasm]);
-  const stdout=resolve(out,mode+'.stdout.log'),stderr=resolve(out,mode+'.stderr.log');
-  const outFd=openSync(stdout,'w'),errFd=openSync(stderr,'w');let code;
+
+test('TH11 ordinary and multiplayer Enemy/ECL restore their rollback snapshots', async () => {
+  let exitCode=1;
   try{
-   const wasi=new WASI({version:'preview1',args:['enemy-rollback-test'],returnOnExit:true,stdout:outFd,stderr:errFd});
-   const instance=await WebAssembly.instantiate(await WebAssembly.compile(readFileSync(wasm)),{wasi_snapshot_preview1:wasi.wasiImport});
-   code=wasi.start(instance);
-  }finally{closeSync(outFd);closeSync(errFd);}
-  const output=readFileSync(stdout,'utf8'),errorOutput=readFileSync(stderr,'utf8');
-  process.stdout.write(mode+': '+output);if(errorOutput)process.stderr.write(errorOutput);
-  receipt.variants.push({mode,flags,wasm:{sha256:hash(readFileSync(wasm)),bytes:readFileSync(wasm).length},exitCode:code,stdout:output,stderr:errorOutput});
-  if(code)throw Error(mode+' component test exited '+code);
- }
- receipt.sourcesUnchanged=JSON.stringify(before)===JSON.stringify(manifest());
- if(!receipt.sourcesUnchanged)throw Error('Source inputs changed while compiling/testing');
- receipt.ok=true;exitCode=0;
-}catch(error){receipt.ok=false;receipt.error=String(error?.stack||error);process.stderr.write(receipt.error+'\n');}
-finally{
- receipt.finished=new Date().toISOString();receipt.exitCode=exitCode;
- if(receipt.sourcesUnchanged===undefined)receipt.sourcesUnchanged=JSON.stringify(before)===JSON.stringify(manifest());
- writeFileSync(resolve(out,'compiler.log'),log);writeFileSync(resolve(out,'receipt.json'),JSON.stringify(receipt,null,2)+'\n');
-}
-process.exitCode=exitCode;
+   for(const mode of ['ordinary','multiplayer']){
+    const flags=[...baseFlags,...(mode==='multiplayer'?['-DTH11_MULTIPLAYER=1']:[])];
+    const wasm=resolve(out,'enemy-rollback-'+mode+'.wasm');
+    await run([...flags,...sources,'-Wl,--error-limit=0','-Wl,-z,stack-size=2097152','-Wl,--max-memory=536870912','-o',wasm]);
+    const stdout=resolve(out,mode+'.stdout.log'),stderr=resolve(out,mode+'.stderr.log');
+    const outFd=openSync(stdout,'w'),errFd=openSync(stderr,'w');let code;
+    try{
+     const wasi=new WASI({version:'preview1',args:['enemy-rollback-test'],returnOnExit:true,stdout:outFd,stderr:errFd});
+     const instance=await WebAssembly.instantiate(await WebAssembly.compile(readFileSync(wasm)),{wasi_snapshot_preview1:wasi.wasiImport});
+     code=wasi.start(instance);
+    }finally{closeSync(outFd);closeSync(errFd);}
+    const output=readFileSync(stdout,'utf8'),errorOutput=readFileSync(stderr,'utf8');
+    process.stdout.write(mode+': '+output);if(errorOutput)process.stderr.write(errorOutput);
+    receipt.variants.push({mode,flags,wasm:{sha256:hash(readFileSync(wasm)),bytes:readFileSync(wasm).length},exitCode:code,stdout:output,stderr:errorOutput});
+    if(code)throw Error(mode+' component test exited '+code);
+   }
+   receipt.sourcesUnchanged=JSON.stringify(before)===JSON.stringify(manifest());
+   if(!receipt.sourcesUnchanged)throw Error('Source inputs changed while compiling/testing');
+   receipt.ok=true;exitCode=0;
+  }catch(error){receipt.ok=false;receipt.error=String(error?.stack||error);throw error;}
+  finally{
+   receipt.finished=new Date().toISOString();receipt.exitCode=exitCode;
+   if(receipt.sourcesUnchanged===undefined)receipt.sourcesUnchanged=JSON.stringify(before)===JSON.stringify(manifest());
+   writeFileSync(resolve(out,'compiler.log'),log);writeFileSync(resolve(out,'receipt.json'),JSON.stringify(receipt,null,2)+'\n');
+  }
+});

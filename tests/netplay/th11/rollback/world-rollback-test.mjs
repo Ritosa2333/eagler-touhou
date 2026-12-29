@@ -1,5 +1,6 @@
 // Full-title O2/WASI32 correctness gate. Only root schedules execution.
 // Native graphics fixtures exercise authored Draw but do not emulate a GPU.
+import test from 'node:test';
 import {spawn} from 'node:child_process';
 import {readFileSync,writeFileSync,mkdirSync,readdirSync,existsSync} from 'node:fs';
 import {resolve,relative,basename,dirname} from 'node:path';
@@ -15,7 +16,7 @@ if(process.argv.includes('--run-wasm')){
   const module=await WebAssembly.compile(readFileSync(file));
   const instance=await WebAssembly.instantiate(module,{wasi_snapshot_preview1:wasi.wasiImport});
   process.exitCode=wasi.start(instance);
-}else{
+} else test('TH11 native world rollback with the original archive', async () => {
   const suite=option('--suite','world');
   if(!['world','native','all'].includes(suite))throw Error('Invalid --suite');
   const sdk=resolve(process.env.WASI_SDK_ROOT||'D:/workspace/eagler/toolchains/wasi-sdk-34.0-x86_64-windows');
@@ -112,6 +113,6 @@ if(process.argv.includes('--run-wasm')){
       item.passed=result.exitCode===0;save();process.stdout.write(result.stdout);
     }
     checkSources();receipt.sourceStable=true;receipt.passed=receipt.suites.every(s=>s.passed);
-  }catch(error){receipt.error=error?.stack||String(error);process.exitCode=1;console.error(String(error));}
+  }catch(error){receipt.error=error?.stack||String(error);throw error;}
   finally{receipt.completedAt=new Date().toISOString();save();console.log('world/native receipt: '+resolve(out,'receipt.json'));}
-}
+});
