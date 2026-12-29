@@ -15,8 +15,9 @@ import 'package:touhouonline/features/game/data/game_preferences.dart';
 import 'package:touhouonline/features/game/data/game_resources.dart';
 import 'package:touhouonline/features/game/data/game_user_files.dart';
 import 'package:touhouonline/features/game/presentation/game_launcher.dart';
-import 'package:touhouonline/features/game/presentation/game_volume_field.dart';
 import 'package:touhouonline/shared/domain/game.dart';
+
+import '../app/widget_test.dart' as launcher;
 
 class _Storage extends KeyValueStore {
   bool fail = false;
@@ -54,34 +55,65 @@ void main() {
   GameVolumeSession session({bool global = true}) =>
       preferences.volumeSession(game, multiplayer: false, global: global);
 
-  testWidgets('a drag without confirmation does not own the field', (
+  testWidgets('an open settings page reflects the accepted exit fields', (
     tester,
   ) async {
     final run = session();
     expect(await run.prepare({}, null), initial);
     await tester.pumpWidget(
-      MaterialApp(
-        home: Scaffold(
-          body: GameVolumeField(
-            label: 'BGM',
-            value: 100,
-            save: (value) async {
-              await preferences.save(
-                game,
-                'bgmVolume',
-                value,
-                multiplayer: false,
-              );
-            },
-          ),
-        ),
+      launcher.fixture(
+        games: [game],
+        initialLocation: '/game/th11/settings',
+        gamePreferences: preferences,
+        accountApi: launcher.FixtureAccountApi(),
       ),
     );
-    tester.widget<Slider>(find.byType(Slider)).onChanged!(49);
-    await tester.pump();
-    expect(find.text('49%'), findsOneWidget);
-    expect(await run.finish(changed, run.run), changed);
+    await tester.pumpAndSettle();
+    final volume = find.byKey(const PageStorageKey('volume'));
+    await tester.ensureVisible(volume);
+    await tester.pumpAndSettle();
+    await tester.tap(volume);
+    await tester.pumpAndSettle();
+    Finder slider(String field) => find.descendant(
+      of: find.byKey(ValueKey(field)),
+      matching: find.byType(Slider),
+    );
+    final music = slider('bgmVolume'), effects = slider('sfxVolume');
+    await tester.ensureVisible(music);
+    await tester.pumpAndSettle();
+    await tester.tap(music);
+    await tester.pumpAndSettle();
+    expect(tester.widget<Slider>(music).value, 50);
+    expect(await run.finish(changed, run.run), {
+      'bgmVolume': 50,
+      'sfxVolume': 31,
+    });
+    await tester.pumpAndSettle();
+    expect(tester.widget<Slider>(music).value, 50);
+    expect(tester.widget<Slider>(effects).value, 31);
+
+    // A preview stays under the pointer, but only the release can save it.
+    final next = session();
+    await next.prepare({}, null);
+    await tester.ensureVisible(effects);
+    await tester.pumpAndSettle();
+    final drag = await tester.startGesture(tester.getCenter(effects));
+    await tester.pump(const Duration(milliseconds: 200));
+    await tester.pumpAndSettle();
+    expect(tester.widget<Slider>(effects).value, 50);
+    const receipt = {'bgmVolume': 12, 'sfxVolume': 19};
+    expect(await next.finish(receipt, next.run), receipt);
+    await tester.pumpAndSettle();
+    expect(tester.widget<Slider>(music).value, 12);
+    expect(tester.widget<Slider>(effects).value, 50);
+    expect(find.text('50%'), findsOneWidget);
+    await drag.up();
+    await tester.pumpAndSettle();
+    final saved = await preferences.load(game, multiplayer: false);
+    expect(saved.values['bgmVolume'], 12);
+    expect(saved.values['sfxVolume'], 50);
   });
+
   test(
     'a newer run rejects old receipts even with identical initial volumes',
     () async {
