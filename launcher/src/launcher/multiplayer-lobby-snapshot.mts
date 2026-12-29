@@ -34,6 +34,7 @@ export interface MultiplayerLobbySeat {
   loadout: number;
   ready: boolean;
   startupRoute?: StartupRoute;
+  nativeRuntime?: boolean;
   runtimeGeneration?: string;
   offline: boolean;
   controlMode: ReturnType<typeof multiplayerControlMode>;
@@ -245,6 +246,7 @@ export function normalizeMultiplayerLobbySnapshot(
       loadout,
       ready: !!seat.ready,
       ...(isStartupRoute(seat.startupRoute) ? {startupRoute:seat.startupRoute} : {}),
+      ...(seat.nativeRuntime === true ? {nativeRuntime:true} : {}),
       ...(typeof seat.runtimeGeneration === 'string' && /^[a-f0-9]{64}$/.test(seat.runtimeGeneration)
         ? {runtimeGeneration: seat.runtimeGeneration} : {}),
       offline: !!seat.offline,

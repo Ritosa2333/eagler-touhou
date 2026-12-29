@@ -553,6 +553,48 @@ function roomState(clientId, overrides = {}) {
     ...overrides,
   };
 }
+for (const {product, native, viewer = false, stale = false, mixed = false} of [
+  {product:'th01mp', native:true, mixed:true},
+  {product:'th02mp', native:true, viewer:true, mixed:true},
+  {product:'th03mp', native:true, mixed:true},
+  {product:'th02mp', native:true, stale:true},
+  {product:'th02mp', native:false},
+  {product:'th02mp', native:'true'},
+  {product:'th06mp', native:true},
+]) test(`${product} selects a room protocol from the current seats (native=${JSON.stringify(native)}, viewer=${viewer}, stale=${stale})`, async () => {
+  const f = roomFixture({
+    prepareResources: async () => ({runtimeGeneration:hash}),
+    relayUrl: () => mixed ? 'wss://relay.invalid/socket' : 'wss://relay.invalid/socket?pc98Native=1',
+  });
+  try {
+    if (viewer) {
+      const invite = owner.encodeRoomInvite({g:product, r:'1234', a:'join', s:true});
+      f.service.restoreInvite('https://launcher.invalid/?j=' + invite, product);
+    } else f.service.enterRoom(product, '1234', true);
+    await flush();
+    const socket = f.sockets[0], id = viewer ? 'other-host' : f.identity.lobbyClientId(product);
+    socket.open();
+    const seats = [
+      {clientId:id, name:'A', loadout:0, ready:true, runtimeGeneration:hash},
+      {clientId:'guest12345', name:'B', loadout:0, ready:true, nativeRuntime:native,
+       runtimeGeneration:stale ? 'b'.repeat(64) : hash},
+    ];
+    const room = roomState(id, {seats, predictionLimit:product==='th02mp'?6:8, phase:viewer?'playing':'lobby',
+      spectatorTimeline:viewer, startSerial:viewer?4:0, runtimeGeneration:hash});
+    socket.message({type:'state', roomDirectory:{runtimeVersions:true}, room});
+    await flush();
+    socket.message({type:viewer?'spectator-start':'start', serial:4, room:{...room, phase:viewer?'playing':'starting', startSerial:4}});
+    await flush();
+    const launch = f.events.find(([kind]) => kind === 'launch');
+    if (stale) return assert.equal(launch, undefined);
+    assert.ok(launch);
+    const query = new URL(launch[1].runtimeOptions.netplayUrl).searchParams;
+    assert.equal(query.get('runtimeGeneration'), hash);
+    assert.equal(query.get('pc98Native'), mixed ? '1' : null);
+    assert.equal(query.has('spectator'), viewer);
+  } finally { f.service.dispose(); }
+});
+
 test('th02 synchronizes the six-frame room cap and starts in the selected mode', async () => {
   for (const mode of [0, 1]) {
     const f = roomFixture();

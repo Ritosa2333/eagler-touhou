@@ -1467,6 +1467,13 @@ export function createMultiplayerRoom(ports: MultiplayerRoomPorts) {
       spectator = state.seat == null && state.spectatorRequested;
     if (!spectator && (state.seat == null || state.seat < 0 || state.seat >= room.playerCount))
       throw new Error(ports.translate('multiplayer.roomStateInvalid'));
+    const players = room.seats?.slice(0, room.playerCount) ?? [];
+    const pc98Native = /^th0[1-3]mp$/.test(product) && players.some(seat => seat?.nativeRuntime);
+    // A late spectator needs the same transport as the active seats. An
+    // incomplete or stale roster cannot authorize a change of protocol.
+    if (pc98Native && (!preparedRuntimeGeneration || players.length !== room.playerCount ||
+        players.some(seat => seat?.runtimeGeneration !== preparedRuntimeGeneration)))
+      throw new Error(ports.translate('multiplayer.runtimeVersionMismatch'));
     const url = buildMultiplayerGameplayRelayUrl(ports.relayUrl(product), {
       product,
       roomCode: room.code,
@@ -1474,6 +1481,7 @@ export function createMultiplayerRoom(ports: MultiplayerRoomPorts) {
       role: spectator ? { spectator: clientId } : { player: state.seat! },
       memberId: ports.memberId(),
       runtimeGeneration: room.runtimeGeneration,
+      pc98Native,
       restartVote: config.gameplay === 'cooperative' && restartVoteSupported,
     });
     const seen = new Set<number>();

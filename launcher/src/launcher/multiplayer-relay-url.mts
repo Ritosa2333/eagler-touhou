@@ -27,6 +27,7 @@ const relayRoleParams = Object.freeze([
   "prankMode",
   "difficulty",
   "runtimeGeneration",
+  "pc98Native",
   "restartVote",
 ]);
 
@@ -115,6 +116,7 @@ export function buildMultiplayerGameplayRelayUrl(
     role,
     memberId,
     runtimeGeneration,
+    pc98Native,
     restartVote,
   }: {
     product: string;
@@ -123,6 +125,7 @@ export function buildMultiplayerGameplayRelayUrl(
     role: MultiplayerGameplayRelayRole;
     memberId?: string;
     runtimeGeneration?: string;
+    pc98Native?: boolean;
     restartVote?: boolean;
   },
 ): string {
@@ -135,6 +138,7 @@ export function buildMultiplayerGameplayRelayUrl(
   if (runtimeGeneration) {
     if (!/^[a-f0-9]{64}$/.test(runtimeGeneration)) throw new TypeError('invalid Runtime generation');
     url.searchParams.set('runtimeGeneration', runtimeGeneration);
+    if (pc98Native) url.searchParams.set('pc98Native', '1');
   }
   if ("spectator" in role) url.searchParams.set("spectator", role.spectator);
   else url.searchParams.set("player", String(role.player));
