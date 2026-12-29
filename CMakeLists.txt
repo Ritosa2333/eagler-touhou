@@ -58,7 +58,7 @@ if(TH12_BUILD_SDL_HOST AND NOT EMSCRIPTEN AND NOT NINTENDO_SWITCH AND NOT ANDROI
     include("${EAGLER_COMMON_ROOT}/cmake/NativeTouch.cmake")
     eagler_enable_desktop_touch(th12_sdl_host LOADER_HEADER GraphicsApi.hpp)
   endif()
-  set_target_properties(touhou12 PROPERTIES OUTPUT_NAME "th12")
+  set_target_properties(touhou12 PROPERTIES OUTPUT_NAME "th12" CXX_STANDARD 20)
   set_property(TARGET touhou12 APPEND PROPERTY EAGLER_NATIVE_RUNTIME_FILES
     "${CMAKE_CURRENT_SOURCE_DIR}/src/native-tables.bin")
   eagler_install_native_runtime(touhou12 FONTS)
