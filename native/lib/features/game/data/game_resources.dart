@@ -258,8 +258,29 @@ class GameResources {
         target.parent.uri.resolve('resources/'),
       );
       await components.create(recursive: true);
-      final destination = Directory.fromUri(components.uri.resolve(generation));
-      if (!await destination.exists()) await staging.rename(destination.path);
+      // A previous import may have left the directory but lost or damaged a
+      // file. Keep any active mounts intact until switching the index.
+      while (true) {
+        final destination = Directory.fromUri(
+          components.uri.resolve(generation),
+        );
+        final kind = await FileSystemEntity.type(
+          destination.path,
+          followLinks: false,
+        );
+        if (kind == FileSystemEntityType.notFound) {
+          await staging.rename(destination.path);
+          break;
+        }
+        if (kind == FileSystemEntityType.directory &&
+            await _matchesResources(staging, destination)) {
+          break;
+        }
+        // Retry the same repair path on a later import of the same ZIP.
+        generation = sha256
+            .convert(utf8.encode('repair:$generation'))
+            .toString();
+      }
       for (final entry in imported.components.entries) {
         index[entry.key] = '$generation/${entry.value}';
       }
@@ -296,6 +317,30 @@ class GameResources {
     }
   }
 }
+
+Future<bool> _matchesResources(
+  Directory staged,
+  Directory installed,
+) => Isolate.run(() async {
+  final expected = <String>{};
+  await for (final entry in staged.list(recursive: true, followLinks: false)) {
+    if (entry is! File) continue;
+    expected.add(entry.path.substring(staged.uri.toFilePath().length));
+  }
+  await for (final entry in installed.list(
+    recursive: true,
+    followLinks: false,
+  )) {
+    if (entry is Directory) continue;
+    final relative = entry.path.substring(installed.uri.toFilePath().length);
+    if (entry is! File || !expected.remove(relative)) return false;
+    final source = File('${staged.path}/$relative');
+    if (await entry.length() != await source.length()) return false;
+    final digest = await sha256.bind(source.openRead()).first;
+    if (await sha256.bind(entry.openRead()).first != digest) return false;
+  }
+  return expected.isEmpty;
+});
 
 final _resourcePath = RegExp(r'^[a-f0-9]{64}/(music|lang_[a-z0-9-]+/thcrap)$');
 

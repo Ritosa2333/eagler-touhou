@@ -532,6 +532,24 @@ void main() {
   );
 
   test(
+    'retry repairs a damaged resource generation without losing other mounts',
+    () async {
+      final release = _release();
+      final file = await import('release.zip', release);
+      await import('en.zip', _language('lang_en'));
+      final previous = await GameResources.nativeMounts(file, 'lang_en');
+      await File('${previous.music}/th11_00.ogg').writeAsBytes([5, 6, 8]);
+      await import('release.zip', release);
+      final mounts = await GameResources.nativeMounts(file, 'lang_en');
+      expect(await File('${mounts.music}/th11_00.ogg').readAsBytes(), _music);
+      expect(mounts.language, previous.language);
+      expect(await file.readAsBytes(), _data);
+      await import('release.zip', release);
+      expect(await GameResources.nativeMounts(file, 'lang_en'), mounts);
+    },
+  );
+
+  test(
     'release and standalone imports keep independent native mounts',
     () async {
       final release = _release();
