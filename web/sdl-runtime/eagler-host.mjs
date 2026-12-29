@@ -91,7 +91,9 @@ export async function resumeRuntimeAudio(Module,core,isForeground=()=>true) {
  return true;
 }
 export function directTouch(core,canvas,message,viewport) {
- const type={down:0,move:1,up:2,cancel:2}[message.type??message.action];
+ const action=message.type??message.action;
+ if(action==='cancel'){core.sdl_touch_cancel();return;}
+ const type={down:0,move:1,up:2}[action];
  const x=Number(message.x),y=Number(message.y),id=Number(message.id);
  if(type===undefined||!Number.isFinite(x)||!Number.isFinite(y)||!Number.isSafeInteger(id))return;
  const rect=canvas.getBoundingClientRect();
