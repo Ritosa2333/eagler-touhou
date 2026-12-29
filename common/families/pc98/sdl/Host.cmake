@@ -1,4 +1,5 @@
 include_guard(GLOBAL)
+include("${CMAKE_CURRENT_LIST_DIR}/../../../cmake/NativeRuntime.cmake")
 
 if(NOT TARGET SDL3::SDL3)
     find_package(SDL3 3.2 CONFIG REQUIRED)
@@ -21,3 +22,16 @@ target_link_libraries(eagler_pc98_sdl PUBLIC SDL3::SDL3 SDL3_ttf::SDL3_ttf PRIVA
 if(TARGET eagler_android_touch)
     target_link_libraries(eagler_pc98_sdl PRIVATE eagler_android_touch)
 endif()
+
+function(eagler_install_pc98_host target multiplayer)
+    if(ANDROID)
+        return()
+    endif()
+    # Solo target names are product IDs. Room.cmake owns the network reader
+    # and its product ID. A local multiplayer host has neither.
+    if(NOT multiplayer)
+        set_property(TARGET ${target} PROPERTY CXX_STANDARD 20)
+        eagler_configure_native_receipt(${target} "${target}")
+    endif()
+    eagler_install_native_runtime(${target} ${ARGN})
+endfunction()

@@ -8,7 +8,6 @@ endif()
 
 if(NOT TARGET th01_core)
     include("../../common/families/pc98/sdl/Host.cmake")
-    include("../../common/cmake/NativeRuntime.cmake")
     include("../../common/cmake/NativeWasmCore.cmake")
     set(core "${CMAKE_CURRENT_SOURCE_DIR}/web/game.wasm")
     # Keep the installed Web core as the sole source. Do not check the
@@ -45,9 +44,7 @@ if(TH01_MULTIPLAYER)
     include("../../common/families/pc98/room/Room.cmake")
     eagler_pc98_room(${executable} th01mp)
 endif()
-if(NOT ANDROID)
-    eagler_install_native_runtime(${executable})
-endif()
+eagler_install_pc98_host(${executable} "${TH01_MULTIPLAYER}")
 
 include(CTest)
 if(BUILD_TESTING AND NOT ANDROID)
