@@ -41,7 +41,22 @@ static void fifth_press_uses_current_players() {
     assert(best.seat == 2);
 }
 
+static void team_wipe_counts_consecutive_logic_steps() {
+    unsigned frames = 0;
+    for (int i = 1; i < 180; ++i) assert(!AdvanceTeamWipe(frames, true));
+    assert(!AdvanceTeamWipe(frames, false) && frames == 0); // revived just in time
+    for (int i = 1; i < 180; ++i) assert(!AdvanceTeamWipe(frames, true));
+    const auto before = frames;
+    assert(AdvanceTeamWipe(frames, true));
+    for (int i = 0; i < 180; ++i) assert(!AdvanceTeamWipe(frames, true));
+    assert(frames == 180);
+    frames = before; // roll back the final step
+    assert(AdvanceTeamWipe(frames, true));
+    assert(!AdvanceTeamWipe(frames, false) && frames == 0);
+}
+
 int main(){
+    team_wipe_counts_consecutive_logic_steps();
     fifth_press_uses_current_players();
     std::uint8_t state=0;
     assert(!AdvanceLifeTransfer(state,true,true)&&TapCount(state)==1);
