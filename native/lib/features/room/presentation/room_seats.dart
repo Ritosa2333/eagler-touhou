@@ -64,8 +64,9 @@ extension _RoomSeats on RoomController {
         game,
         restrictMovement: restrictsMovement || relayRequiresCompatibleMode,
       );
-      if (!current() || !_canFinishSeatChoice(request.seat) || input == null)
+      if (!current() || input == null || !_canFinishSeatChoice(request.seat)) {
         return;
+      }
       if (restrictsMovement && input.movementMode == 'touch-unlimited') {
         input = await readInput(game, restrictMovement: true);
       }
