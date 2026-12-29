@@ -1,5 +1,5 @@
 #!/usr/bin/env node
-import {readRuntimeSources, runtimeSource} from './ports/runtime-sources.mjs';
+import {readRuntimeSources, runtimeSource, sourceOwners} from './ports/runtime-sources.mjs';
 import { appendFileSync } from 'node:fs';
 import { resolve, dirname, posix } from 'node:path';
 import { fileURLToPath } from 'node:url';
@@ -32,13 +32,10 @@ export function selectedPaths(game, variant = 'normal') {
   const repositories = variants.flatMap(name => {
     const definition = entry.variants[name];
     if (!definition || !['normal', 'multiplayer'].includes(name)) throw new Error(`${game} 没有 ${name} 构建。`);
-    const {owner} = runtimeSource(game, name, entry, workspace.repositories);
+    const owners = sourceOwners(game, name, {builds, layout: workspace});
     const base = definition.baseRuntime ? runtimeSource(game, definition.baseRuntime, entry, workspace.repositories).owner : null;
-    // A shared Web build can have a separate native multiplayer host.
-    const owners = new Set([owner]);
-    if (base) owners.add(base);
-    if (name === 'multiplayer' && workspace.repositories[game + 'mp']) owners.add(game + 'mp');
-    return [...owners].flatMap(id => [id, ...(workspace.checkoutDependencies[id] ?? [])]);
+    if (base) owners.push(base);
+    return owners.flatMap(key => [key, ...(workspace.checkoutDependencies[key] ?? [])]);
   });
   const directories = repositories.map(name => {
     if (!Object.hasOwn(workspace.repositories, name)) throw new Error(`未登记的源码目录：${name}`);

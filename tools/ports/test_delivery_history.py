@@ -48,6 +48,26 @@ class DeliveryHistoryTests(GitFixtureTestCase):
         self.git("commit", "-qm", "delivery")
         return history.delivery_snapshots(self.repo, "HEAD", {"th17": "ports/th17"})
 
+    def test_local_origin_is_the_introduction_not_a_later_edit(self):
+        self.git("add", ".")
+        self.git("commit", "-qm", "base")
+        self.write("ports/th17-mp/main.cpp", b"native")
+        self.git("add", ".")
+        self.git("commit", "-qm", "introduce")
+        origin = self.git("rev-parse", "HEAD").decode().strip()
+
+        def record(commit):
+            layout = {"repositories": {"th17mp": "ports/th17-mp"}, "localPortOrigins": {"th17mp": commit}}
+            self.write("tools/ports/workspace.json", json.dumps(layout).encode())
+            self.git("add", ".")
+            self.git("commit", "-qm", "record")
+
+        record(origin)
+        self.assertEqual(history.local_origins(self.repo, "HEAD"), {"ports/th17-mp": origin})
+        record(self.git("rev-parse", "HEAD").decode().strip())
+        with self.assertRaisesRegex(RuntimeError, "introducing"):
+            history.local_origins(self.repo, "HEAD")
+
     def test_adapted_source_keeps_original_delivery_identity(self):
         self.assertEqual(self.check()[0]["files"][0]["sha256"], self.digest)
 

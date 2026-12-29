@@ -1,5 +1,13 @@
 name: Native ports
 on:
+  workflow_call:
+    inputs:
+      games:
+        type: string
+      full:
+        type: boolean
+      platform:
+        type: boolean
   pull_request:
     paths:
       - '.github/workflows/native-ports.yml'
@@ -48,6 +56,11 @@ on:
       - 'ports/th17-mp/**'
       - 'tests/th0[89]/**'
       - 'tests/th1[0-7]/**'
+      - 'ports/th19/**'
+      - 'ports/th19-mp/**'
+      - 'tests/th19/**'
+      - 'tests/*/th19/**'
+      - 'tools/ci/native-matrix.*'
       - 'tests/*/th0[89]/**'
       - 'tests/*/th1[0-7]/**'
   workflow_dispatch:
@@ -56,7 +69,26 @@ permissions:
   contents: read
 
 jobs:
+  selection:
+    runs-on: ubuntu-latest
+    outputs:
+      linux: ${{ steps.matrix.outputs.linux }}
+      core-linux: ${{ steps.matrix.outputs.core-linux }}
+      core-windows: ${{ steps.matrix.outputs.core-windows }}
+    steps:
+      - uses: actions/checkout@v7
+        with:
+          sparse-checkout: tools/ci
+      - uses: actions/setup-node@v7
+        with:
+          node-version: 24
+      - id: matrix
+        run: node tools/ci/native-matrix.mjs
+        env:
+          GAMES: ${{ !inputs.full && inputs.games || '' }}
+          REQUESTED: ${{ inputs.games }}
   windows-room-tls:
+    if: "!inputs.games || inputs.full || inputs.platform"
     runs-on: windows-2022
     timeout-minutes: 25
     steps:
@@ -188,45 +220,14 @@ jobs:
           ctest --test-dir "$RUNNER_TEMP/devices" --output-on-failure --no-tests=error
 
   linux:
+    needs: selection
+    if: needs.selection.outputs.linux != '[]'
     runs-on: ubuntu-latest
     container: debian:trixie
     strategy:
       fail-fast: false
       matrix:
-        include:
-          - { port: th08, preset: linux-x64, arch: amd64, compiler: g++, emulator: '' }
-          - { port: th08-mp, preset: linux-arm64, arch: arm64, compiler: g++-aarch64-linux-gnu, emulator: qemu-aarch64 }
-          - { port: th09, preset: linux-arm64, arch: arm64, compiler: g++-aarch64-linux-gnu, emulator: qemu-aarch64 }
-          - { port: th10, preset: linux-x64, arch: amd64, compiler: g++, emulator: '' }
-          - { port: th10-mp, preset: linux-arm64, arch: arm64, compiler: g++-aarch64-linux-gnu, emulator: qemu-aarch64 }
-          - { port: th11, preset: linux-x64, arch: amd64, compiler: g++, emulator: '' }
-          - { port: th11, preset: linux-x86, arch: i386, compiler: g++-i686-linux-gnu, emulator: qemu-i386 }
-          - { port: th11, preset: linux-arm64, arch: arm64, compiler: g++-aarch64-linux-gnu, emulator: qemu-aarch64 }
-          - { port: th11, preset: linux-arm32, arch: armhf, compiler: g++-arm-linux-gnueabihf, emulator: qemu-arm }
-          - { port: th11-mp, preset: linux-x64, arch: amd64, compiler: g++, emulator: '' }
-          - { port: th11-mp, preset: linux-x86, arch: i386, compiler: g++-i686-linux-gnu, emulator: qemu-i386 }
-          - { port: th11-mp, preset: linux-arm64, arch: arm64, compiler: g++-aarch64-linux-gnu, emulator: qemu-aarch64 }
-          - { port: th11-mp, preset: linux-arm32, arch: armhf, compiler: g++-arm-linux-gnueabihf, emulator: qemu-arm }
-          - { port: th15, preset: linux-x64, arch: amd64, compiler: g++, emulator: '' }
-          - { port: th15, preset: linux-arm64, arch: arm64, compiler: g++-aarch64-linux-gnu, emulator: qemu-aarch64 }
-          - { port: th15-mp, preset: linux-x64, arch: amd64, compiler: g++, emulator: '' }
-          - { port: th15-mp, preset: linux-arm64, arch: arm64, compiler: g++-aarch64-linux-gnu, emulator: qemu-aarch64 }
-          - { port: th17, preset: linux-x64, arch: amd64, compiler: g++, emulator: qemu-x86_64 }
-          - { port: th12-mp, preset: linux-x64, arch: amd64, compiler: g++, emulator: qemu-x86_64 }
-          - { port: th17-mp, preset: linux-arm64, arch: arm64, compiler: g++-aarch64-linux-gnu, emulator: qemu-aarch64 }
-          - { port: th12, preset: linux-arm64, arch: arm64, compiler: g++-aarch64-linux-gnu, emulator: qemu-aarch64 }
-          - { port: th13, preset: linux-x64, arch: amd64, compiler: g++, emulator: '' }
-          - { port: th13, preset: linux-arm64, arch: arm64, compiler: g++-aarch64-linux-gnu, emulator: qemu-aarch64 }
-          - { port: th13-mp, preset: linux-x64, arch: amd64, compiler: g++, emulator: '' }
-          - { port: th13-mp, preset: linux-arm64, arch: arm64, compiler: g++-aarch64-linux-gnu, emulator: qemu-aarch64 }
-          - { port: th14, preset: linux-x64, arch: amd64, compiler: g++, emulator: '' }
-          - { port: th14, preset: linux-arm64, arch: arm64, compiler: g++-aarch64-linux-gnu, emulator: qemu-aarch64 }
-          - { port: th14-mp, preset: linux-x64, arch: amd64, compiler: g++, emulator: '' }
-          - { port: th14-mp, preset: linux-arm64, arch: arm64, compiler: g++-aarch64-linux-gnu, emulator: qemu-aarch64 }
-          - { port: th16, preset: linux-x64, arch: amd64, compiler: g++, emulator: '' }
-          - { port: th16, preset: linux-arm64, arch: arm64, compiler: g++-aarch64-linux-gnu, emulator: qemu-aarch64 }
-          - { port: th17, preset: linux-arm64, arch: arm64, compiler: g++-aarch64-linux-gnu, emulator: qemu-aarch64 }
-          - { port: th17-mp, preset: linux-x64, arch: amd64, compiler: g++, emulator: '' }
+        include: ${{ fromJSON(needs.selection.outputs.linux) }}
     steps:
       - name: Install target toolchain and SDL development files
         env:
@@ -326,15 +327,21 @@ jobs:
             th14-mp) set -- "-DTH14_LIBDATACHANNEL_SOURCE=$GITHUB_WORKSPACE/libdatachannel" ;;
             th15-mp) set -- "-DTH15_LIBDATACHANNEL_SOURCE=$GITHUB_WORKSPACE/libdatachannel" ;;
             th17-mp) set -- "-DTH17_LIBDATACHANNEL_SOURCE=$GITHUB_WORKSPACE/libdatachannel" ;;
+            th19-mp) set -- "-DTH19_LIBDATACHANNEL_SOURCE=$GITHUB_WORKSPACE/libdatachannel" ;;
             *) set -- ;;
           esac
           case "$PORT" in
             th08*) set -- "-DCMAKE_PREFIX_PATH=$RUNNER_TEMP/rtmidi-sdk" "$@" ;;
             *) set -- -DBUILD_TESTING=ON "$@" ;;
           esac
-          cmake --preset ${{ matrix.preset }} -DBUILD_TESTING=ON -DCMAKE_CROSSCOMPILING_EMULATOR=${{ matrix.emulator }} "$@"
-          cmake --build --preset ${{ matrix.preset }} --parallel 2
           build="../../artifacts/native/$PORT/${{ matrix.preset }}"
+          if [ "${{ matrix.plain }}" = true ]; then
+            cmake -S . -B "$build" -G Ninja -DCMAKE_BUILD_TYPE=Release -DBUILD_TESTING=ON "$@"
+            cmake --build "$build" --parallel 2
+          else
+            cmake --preset ${{ matrix.preset }} -DBUILD_TESTING=ON -DCMAKE_CROSSCOMPILING_EMULATOR=${{ matrix.emulator }} "$@"
+            cmake --build --preset ${{ matrix.preset }} --parallel 2
+          fi
           case "$PORT" in
             th08|th08-mp) ;;
             th09)
@@ -345,7 +352,7 @@ jobs:
             *) ctest --test-dir "$build" --no-tests=error --output-on-failure ;;
           esac
           case "$PORT" in
-            th08|th08-mp|th09|th10|th10-mp|th11|th11-mp|th12|th12-mp|th13|th13-mp|th14|th14-mp|th15|th15-mp|th16|th17|th17-mp)
+            th08|th08-mp|th09|th10|th10-mp|th11|th11-mp|th12|th12-mp|th13|th13-mp|th14|th14-mp|th15|th15-mp|th16|th17|th17-mp|th19-mp)
               cmake --install "$build" --prefix "$RUNNER_TEMP/native-install/$PORT" --component NativeRuntime
               ;;
           esac
@@ -371,6 +378,7 @@ jobs:
             "$RUNNER_TEMP/native-entry/${{ matrix.port }}" '${{ matrix.emulator }}'
 
   windows:
+    if: "!inputs.games || inputs.full || contains(fromJSON(inputs.games || '[]'), 'th17')"
     runs-on: windows-2022
     strategy:
       fail-fast: false
@@ -393,6 +401,8 @@ jobs:
         run: ctest --test-dir ../../artifacts/native/th17/${{ matrix.preset }} -C Release --no-tests=error --output-on-failure
 
   core-linux:
+    needs: selection
+    if: needs.selection.outputs.core-linux != '[]'
     name: Game cores | Linux | ${{ matrix.preset }} | ${{ matrix.ports }}
     runs-on: ${{ matrix.runner }}
     container: debian:trixie
@@ -400,17 +410,7 @@ jobs:
     strategy:
       fail-fast: false
       matrix:
-        include:
-          - { preset: linux-x64, runner: ubuntu-24.04, machine: x86_64, group: th08, ports: 'th08 th08-mp th09', identity: true }
-          - { preset: linux-x64, runner: ubuntu-24.04, machine: x86_64, group: th10, ports: 'th10 th10-mp th15 th15-mp' }
-          - { preset: linux-x64, runner: ubuntu-24.04, machine: x86_64, group: th13, ports: 'th13 th13-mp' }
-          - { preset: linux-x64, runner: ubuntu-24.04, machine: x86_64, group: th14, ports: 'th14 th14-mp' }
-          - { preset: linux-x64, runner: ubuntu-24.04, machine: x86_64, group: th16, ports: 'th16 th17 th17-mp' }
-          - { preset: linux-arm64, runner: ubuntu-24.04-arm, machine: aarch64, group: th08, ports: 'th08 th08-mp th09', identity: true }
-          - { preset: linux-arm64, runner: ubuntu-24.04-arm, machine: aarch64, group: th10, ports: 'th10 th10-mp th15 th15-mp' }
-          - { preset: linux-arm64, runner: ubuntu-24.04-arm, machine: aarch64, group: th13, ports: 'th13 th13-mp' }
-          - { preset: linux-arm64, runner: ubuntu-24.04-arm, machine: aarch64, group: th14, ports: 'th14 th14-mp' }
-          - { preset: linux-arm64, runner: ubuntu-24.04-arm, machine: aarch64, group: th16, ports: 'th16 th17 th17-mp' }
+        include: ${{ fromJSON(needs.selection.outputs.core-linux) }}
     env:
       EAGLER_CORE_PRESET: ${{ matrix.preset }}
       EAGLER_CORE_PORTS: ${{ matrix.ports }}
@@ -468,26 +468,15 @@ jobs:
           ctest --test-dir "$build" -R '^eagler-common.output-path$' --no-tests=error --output-on-failure
 
   core-windows:
+    needs: selection
+    if: needs.selection.outputs.core-windows != '[]'
     name: Game cores | Windows | ${{ matrix.preset }} | ${{ matrix.ports }}
     runs-on: ${{ matrix.runner }}
     timeout-minutes: 60
     strategy:
       fail-fast: false
       matrix:
-        include:
-          - { preset: windows-x64, runner: windows-2022, machine: X64, generator: 'Visual Studio 17 2022', group: th08, ports: 'th08 th08-mp th09', identity: true }
-          - { preset: windows-x64, runner: windows-2022, machine: X64, generator: 'Visual Studio 17 2022', group: th10, ports: 'th10 th10-mp th15 th15-mp' }
-          - { preset: windows-x86, runner: windows-2022, machine: X64, generator: 'Visual Studio 17 2022', group: th11, ports: 'th11 th11-mp' }
-          - { preset: windows-x64, runner: windows-2022, machine: X64, generator: 'Visual Studio 17 2022', group: th11, ports: 'th11 th11-mp' }
-          - { preset: windows-arm64, runner: windows-11-arm, machine: Arm64, generator: 'Visual Studio 18 2026', group: th11, ports: 'th11 th11-mp' }
-          - { preset: windows-x64, runner: windows-2022, machine: X64, generator: 'Visual Studio 17 2022', group: th13, ports: 'th13 th13-mp' }
-          - { preset: windows-x64, runner: windows-2022, machine: X64, generator: 'Visual Studio 17 2022', group: th14, ports: 'th14 th14-mp' }
-          - { preset: windows-x64, runner: windows-2022, machine: X64, generator: 'Visual Studio 17 2022', group: th16, ports: 'th16 th17 th17-mp' }
-          - { preset: windows-arm64, runner: windows-11-arm, machine: Arm64, generator: 'Visual Studio 18 2026', group: th08, ports: 'th08 th08-mp th09', identity: true }
-          - { preset: windows-arm64, runner: windows-11-arm, machine: Arm64, generator: 'Visual Studio 18 2026', group: th10, ports: 'th10 th10-mp th15 th15-mp' }
-          - { preset: windows-arm64, runner: windows-11-arm, machine: Arm64, generator: 'Visual Studio 18 2026', group: th13, ports: 'th13 th13-mp' }
-          - { preset: windows-arm64, runner: windows-11-arm, machine: Arm64, generator: 'Visual Studio 18 2026', group: th14, ports: 'th14 th14-mp' }
-          - { preset: windows-arm64, runner: windows-11-arm, machine: Arm64, generator: 'Visual Studio 18 2026', group: th16, ports: 'th16 th17 th17-mp' }
+        include: ${{ fromJSON(needs.selection.outputs.core-windows) }}
     env:
       EAGLER_CORE_PRESET: ${{ matrix.preset }}
       EAGLER_CORE_GENERATOR: ${{ matrix.generator }}
@@ -553,6 +542,7 @@ jobs:
           if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
 
   file-identity-mingw:
+    if: "!inputs.games || inputs.full || inputs.platform"
     name: Native file identity | MinGW x64
     runs-on: windows-2022
     steps:

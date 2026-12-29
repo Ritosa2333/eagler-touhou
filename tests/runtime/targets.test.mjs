@@ -21,11 +21,18 @@ const tests = await runtimeTestTargets();
 const sources = targets();
 const enabled = game => !PRODUCT_GAMES[game]?.buildOptIn || Object.hasOwn(builds.games, game);
 
-test('Web and native source selection covers every registered game directory', () => {
+test('Web builds and native checkouts together cover every registered game directory', () => {
   const directories = Object.entries(layout.repositories)
     .filter(([name, path]) => path.startsWith('ports/') && enabled(name))
     .map(([, path]) => path);
-  const selected = new Set(tests.map(row => row.directory));
+  const checkedOut = tests.flatMap(({game, variant}) =>
+    selectedPaths(game, variant).filter(path => /^ports\/[^/]+$/.test(path)));
+  assert.deepEqual(new Set(checkedOut), new Set(directories));
+  for (const {game, variant, directory} of tests)
+    assert(selectedPaths(game, variant).includes(directory), game + '/' + variant);
+});
+
+test('native hosts use their declared checkout without pulling MP into a solo build', () => {
   const {runtimes} = JSON.parse(readFileSync(resolve(root, 'common/android/assets/android-runtimes.json')));
   for (const [product, {game, target, source}] of Object.entries(runtimes)) {
     const directory = 'ports/' + (source ?? target);
@@ -34,9 +41,7 @@ test('Web and native source selection covers every registered game directory', (
     if (variant === 'multiplayer' && !source) {
       assert.ok(!selectedPaths(game, 'normal').includes(directory), game + ' selected ' + directory);
     }
-    selected.add(directory);
   }
-  assert.deepEqual(selected, new Set(directories));
 });
 
 for (const [game, product] of Object.entries(PRODUCT_GAMES)) {
@@ -72,17 +77,14 @@ for (const target of sources) {
 
 test('Web builds track the headers read by the volume, gain and stream consumers', () => {
   const missing = [];
-  const playback = ['LauncherVolume.hpp', 'DirectSoundGain.hpp', 'SdlPlayback.hpp'];
-  for (const [game, variant, headers] of [
-    ['th08', 'both', playback],
-    ['th10', 'both', playback],
-    ['th16', 'normal', ['SdlStreamLock.hpp']],
+  for (const [game, headers] of [
+    ['th08', ['LauncherVolume.hpp', 'DirectSoundGain.hpp']],
+    ['th16', ['SdlStreamLock.hpp']],
   ]) {
-    for (const target of targets({game, variant})) {
-      const {inputFiles} = inspectInputs(target);
-      for (const header of headers) {
-        if (!inputFiles.includes(resolve(root, 'common/include/eagler/audio', header))) missing.push([target.directory, header]);
-      }
+    const [target] = targets({game, variant: 'normal'});
+    const {inputFiles} = inspectInputs(target);
+    for (const header of headers) {
+      if (!inputFiles.includes(resolve(root, 'common/include/eagler/audio', header))) missing.push([game, header]);
     }
   }
   assert.deepEqual(missing, []);

@@ -143,17 +143,25 @@ function compare(port) {
   }
 }
 
+export function runSourceTests({source, original, packaged}) {
+  console.log('Source files:', source.length, 'Original comparisons:', original.length, 'Installed runtimes:', packaged.length);
+  for (const {target, files, names = []} of sourceRuns(source, original)) {
+    if (target) runPortTests(target, files, ...names);
+    else check(files, names);
+  }
+}
+
+export function comparisonPorts(games) {
+  const directories = Object.keys(comparisons).filter(id => games.includes(id)).flatMap(game =>
+    targets({game}).map(({directory}) => directory.split('/').at(-1)));
+  return [...new Set(directories)];
+}
+
 if (import.meta.main) {
   const ports = process.argv.slice(2);
   if (ports.length) {
     for (const port of ports) compare(port);
   } else {
-    const files = await discoverNodeTests(resolve(checkout, 'tests'));
-    const {source, original, packaged} = sourcePlan(files);
-    console.log('Source files:', source.length, 'Original comparisons:', original.length, 'Installed runtimes:', packaged.length);
-    for (const {target, files, names = []} of sourceRuns(source, original)) {
-      if (target) runPortTests(target, files, ...names);
-      else check(files, names);
-    }
+    runSourceTests(sourcePlan(await discoverNodeTests(resolve(checkout, 'tests'))));
   }
 }

@@ -68,7 +68,7 @@ test('TH075 multiplayer can prepare resources without adding multiplayer files t
 });
 
 test('multiplayer checkouts include the desktop and preparation sources used by their targets', () => {
-  for (const game of ['th08', 'th12']) {
+  for (const game of ['th08', 'th12', 'th19']) {
     assert.deepEqual(portPaths(selectedPaths(game)), [`ports/${game}`]);
     assert.deepEqual(new Set(portPaths(selectedPaths(game, 'multiplayer'))), new Set([`ports/${game}`, `ports/${game}-mp`]));
   }
