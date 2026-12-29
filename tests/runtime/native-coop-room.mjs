@@ -110,8 +110,11 @@ export async function nativeRoom({
         const record=line=>{
             peer.frame=frameOf(line,seat)??peer.frame;
             if (settlement && !spectator) {
-                const match=/\b(TH\d+)_ROOM_RESULTS (\d+)$/.exec(line);
-                if (match && match[1]===game.toUpperCase()) peer.result=Number(match[2]);
+                const match=/\b(TH\d+)_ROOM_RESULTS (\d+)(?: score=(-?\d+))?$/.exec(line);
+                if (match && match[1]===game.toUpperCase()) {
+                    peer.result=Number(match[2]);
+                    peer.resultScore=match[3];
+                }
             }
         };
         createInterface({input:proc.stderr}).on('line',line=>{
@@ -172,17 +175,21 @@ export async function nativeRoom({
     async function finishResults() {
         await wait(()=>peers.every(p=>p.result>0),'both result menus',300000);
         assert.equal(peers[0].result,peers[1].result,'Inconsistent end frames');
-        assert.ok(peers.every(p=>p.owner==='game' && !p.done));
+        assert.equal(peers[0].resultScore,peers[1].resultScore,'Inconsistent final scores');
+        assert.ok(peers.every(p=>p.owner==='game' && !p.done && !p.back));
         console.log(game,'both players reached results at frame',peers[0].result);
         await delay(2000);
         for (const p of [peers[exitSeat],peers[1-exitSeat]]) {
-            assert.ok(!p.done && p.owner==='game','The other player skipped this result menu');
+            // A peer disconnect can trigger a delayed handoff. No request
+            // to return to the lobby may precede this player's own input.
+            if (p.seat!==exitSeat) await delay(2000);
+            assert.ok(!p.done && !p.back && p.owner==='game','The other player skipped this result menu');
             const tap=async(key,ms=250)=>{
                 input(p.display,'keydown',key);
                 await delay(ms);
                 input(p.display,'keyup',key);
             };
-            await settlement.finish({seat:p.seat,save:p.save,tap,delay,returned:()=>p.done});
+            await settlement.finish({seat:p.seat,save:p.save,frames:p.result,tap,delay,returned:()=>p.done});
             await wait(()=>p.done,'seat '+p.seat+' to leave its own result menus',15000);
             returned(p);
             console.log(game,'seat',p.seat,'returned after local results');
