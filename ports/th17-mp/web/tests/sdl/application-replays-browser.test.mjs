@@ -1,7 +1,7 @@
 import test from 'node:test';import assert from 'node:assert/strict';import {readFileSync,readdirSync} from 'node:fs';import {writeFile} from 'node:fs/promises';import {resolve} from 'node:path';
 import {core,memory,string,root,report,sha} from '../cpp/helpers.mjs';import {launchBrowser} from '../../../../../tools/browser/launch.mjs';import {applicationServer,applicationPage,inspectApplication} from './application-fixture.mjs';
 
-import {expectedReplay} from './replay-playback-fixture.mjs';
+import {expectedReplay} from '../../../../../tests/th17/web/sdl/replay-playback-fixture.mjs';
 
 test('Full application playback agrees with the native-verified coupled core for all original demonstration inputs',{timeout:900000},async()=>{
  const server=await applicationServer();let browser;const observations=[];

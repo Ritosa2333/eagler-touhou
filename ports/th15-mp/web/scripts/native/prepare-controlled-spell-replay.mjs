@@ -1,7 +1,7 @@
 import {readFileSync,writeFileSync} from 'node:fs';
 import {resolve} from 'node:path';
-import {core,memory,string,root} from '../../tests/cpp/helpers.mjs';
-import {preloadStage} from '../../tests/cpp/stage-assets-fixture.mjs';
+import {core,memory,string,root} from '../../../../../tests/th15/web/cpp/helpers.mjs';
+import {preloadStage} from '../../../../../tests/th15/web/cpp/stage-assets-fixture.mjs';
 const c=await core(),source=readFileSync(resolve(root,'reference/assets/demo0.rpy')),file=c.allocate(source.length),replay=c.replay_create(),record=c.recording_create(),snapshot=c.allocate(0x238),name=c.allocate(16);
 try{
  memory(c,file,source.length).set(source);if(!c.replay_open(replay,file,source.length))throw Error(string(c,c.replay_error(replay)));

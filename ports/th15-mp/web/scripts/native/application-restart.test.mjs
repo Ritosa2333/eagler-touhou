@@ -1,6 +1,6 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import {oracle,report} from '../../tests/cpp/helpers.mjs';
+import {oracle,report} from '../../../../../tests/th15/web/cpp/helpers.mjs';
 test('Original application dispatch resets the selected stage and new-run flag for both restart destinations',async()=>{
  const m=await oracle(),base=0x4e77d0;let destroyed=0,calls=[],cases=0;
  try{

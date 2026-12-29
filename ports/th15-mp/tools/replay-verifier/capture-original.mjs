@@ -3,7 +3,7 @@ import {readFileSync,appendFileSync,writeFileSync,mkdirSync} from 'node:fs';
 import {resolve} from 'node:path';
 import {fileURLToPath,pathToFileURL} from 'node:url';
 import {createHash} from 'node:crypto';
-import {root} from '../../web/tests/cpp/helpers.mjs';
+import {root} from '../../../../tests/th15/web/cpp/helpers.mjs';
 import {inspectReplay} from './inspect-replay.mjs';
 import {capture,identity,row} from './observation.mjs';
 import {createOriginalWorld} from './original-world.mjs';
