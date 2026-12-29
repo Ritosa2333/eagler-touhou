@@ -82,6 +82,13 @@ Linux 下先运行 `npm ci --prefix services/relay`，再用 `node tests/th08/na
 
 要验证自然结算，在命令前加 `ROOM_RUNTIME_SETTLEMENT=1`，并将 `Xvfb` 和 `xdotool` 加入 PATH。[共用测试](../../tests/runtime/native-coop-room.mjs)等待两位玩家同帧进入结算，在独立显示器上先操作客人、再操作房主，核对各自回座。[th08 测试](../../tests/th08/native-room.mjs)还检查客人保存第一槽录像、房主放弃保存。th10 可单独用 `NATIVE_ROOM_STALL=1` 复验断流恢复和等待时主动退局。
 
+[th11](../../tests/th11/native-room.mjs)、[th15](../../tests/netplay/th15/native-room.mjs) 和 [th17](../../tests/th17/native-room.mjs) 也按这个顺序接收已安装的多人程序和 DAT 路径。分两次运行，使用同一对输入。自然结算和断流是互斥的场景。
+
+- `ROOM_RUNTIME_SETTLEMENT=1` 等两席确认同一终局，再依次检查各自的录像和回房。客人先退后，房主应仍能操作自己的菜单。
+- `NATIVE_ROOM_STALL=1` 要求可用的 WebRTC 和 ImageMagick 的 `import`。先暂停一端约 17.5 秒并恢复，双方必须继续推进。第二次等约 23.5 秒，两端仍然留在游戏且不再推进。测到等待按钮按下的画面变化，再松开退出。只看到回房可能是连接超时，不能单独证明按钮生效。
+
+要复验 Flutter 房主的启动请求，装好上述 Relay 依赖后，在 `native` 内执行 `TOUHOU_VERIFY_RELAY_ROOMS=1 flutter test test/room/room_session_test.dart`。测试在回环网络中依次创建三作的房间，替换客人的已准备程序后核对两席都需要重新准备，再验证手动四帧延迟和原程序交接。
+
 ## 浏览器交付
 
 运行[合作旁观](../../tools/ports/mp-browser.mjs)的 `ports:mp` 前，稀疏检出还需 `git sparse-checkout add services/relay`。从仓库根目录运行 `npm ci --prefix services/relay` 安装 Relay 及测试使用的 `ws`，准备浏览器和[多人运行包清单](../design/delivery.md#验证与交付)。
@@ -89,6 +96,22 @@ Linux 下先运行 `npm ci --prefix services/relay`，再用 `node tests/th08/na
 [浏览器入口](../../tools/browser/launch.mjs)使用本机 JavaScript 或 Python Playwright。Python 依赖见[安装清单](../../launcher/tests/requirements-browser.txt)。用 `PLAYWRIGHT_CHROMIUM_EXECUTABLE` 指定浏览器。默认使用软件渲染，`NATIVE_GPU=1` 或 `PIXEL_GPU=1` 可选本机 GPU。
 
 让[交付检查](../../tools/browser/verified-runtime.mjs)跟踪浏览器收到的脚本和 Wasm 响应，关页前执行 `await delivery.assertComplete()`。用 `node --test tools/browser/verified-runtime.test.mjs` 检查跨域重定向。只有候选脚本与 Wasm 都收到、字节都匹配才算通过。脚本被替换、Wasm 被替换和缺少 Wasm 都要报错。
+
+### 同一浏览器房间内的旁观、结算和再开
+
+[三实例测试](../../launcher/tests/browser/test-room-runtime-retention.mjs)使用 Chromium、两席玩家和一位迟到的旁观者。准备好 `launcher` 和 `services/relay` 的依赖。从仓库根目录运行下面的例子，将两个路径换成本机同作的多人包目录和 DAT 文件。包目录下应有 `th17.html` 和配套的程序文件。可用 `EAGLER_CHROME_PATH` 指定浏览器。
+
+```sh
+export ROOM_RUNTIME_GAME=th17
+export ROOM_RUNTIME_ROOT=/path/to/packages/th17-mp
+export ROOM_RUNTIME_DATA=/path/to/th17.dat
+export EAGLER_SHARED_GOTHIC="$PWD/common/fonts/msgothic.ttc"
+export EAGLER_SHARED_UNIFONT="$PWD/common/fonts/unifont.otf"
+cd launcher
+ROOM_RUNTIME_SETTLEMENT=1 ROOM_RUNTIME_STALL=1 node tests/browser/test-room-runtime-retention.mjs
+```
+
+换测 th11、th15 时同时更改作品名和两个路径。普通旁观和换席测试不需要这两个开关。th15 还要单跑一次不带结算的命令，检查掉线存档与启动器退局同时到达。软件渲染可按需加 `ROOM_RUNTIME_RENDER_SCALE=1`，只对支持原尺寸倍率的作品生效。检查 `launcher/.cache/native-room-retention/作品名/result.json`，核对重复旁观、第二局换席、网页与 Wasm 实例保留、程序和 DATA 无重载。再次运行同一作前先另存结果。
 
 ## 原生设备
 

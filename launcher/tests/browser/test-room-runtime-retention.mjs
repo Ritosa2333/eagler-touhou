@@ -10,17 +10,29 @@ import {findChromiumExecutable} from '../../lib/chromium-executable.mjs';
 import {legacySlots} from '../../../common/contracts/legacy-preload-slots.mjs';
 import {PRODUCT_GAMES,multiplayerInputTimingPolicy} from '../../../common/contracts/product-catalog.mjs';
 const game=process.env.ROOM_RUNTIME_GAME;
+// Three simultaneous instances can exceed the capacity of software rendering.
+// Keep the title's default unless the caller explicitly requests native size.
+const renderAtNativeSize=process.env.ROOM_RUNTIME_RENDER_SCALE;
+if(renderAtNativeSize!==undefined)assert.equal(renderAtNativeSize,'1','Only scale 1 is supported as an override');
+const rendering=renderAtNativeSize&&PRODUCT_GAMES[game]?.renderScales?.includes(1)?{renderScale:1}:{};
 const testStall=process.env.ROOM_RUNTIME_STALL==='1';
 const testSettlement=process.env.ROOM_RUNTIME_SETTLEMENT==='1';
-if(testSettlement)assert(['th08','th09','th10'].includes(game),'No settlement exercise for '+game);
-const settlementTest=!testSettlement?null:game==='th09'
-  ?await import('../../../tests/th09/web/browser/room-settlement.mjs')
-  :game==='th08'?await import('../../../tests/th08/multiplayer/room-settlement.mjs')
-  :await import('../../../tests/th10/browser/room-settlement.mjs');
+const settlementDrivers={
+  th08:()=>import('../../../tests/th08/multiplayer/room-settlement.mjs'),
+  th09:()=>import('../../../tests/th09/web/browser/room-settlement.mjs'),
+  th10:()=>import('../../../tests/th10/browser/room-settlement.mjs'),
+  th11:()=>import('../../../tests/th11/web/room-settlement.mjs'),
+  th15:()=>import('../../../tests/th15/web/room-settlement.mjs'),
+  th17:()=>import('../../../tests/th17/web/room-settlement.mjs'),
+};
+if(testSettlement)assert(Object.hasOwn(settlementDrivers,game),'No settlement exercise for '+game);
+const settlementTest=testSettlement?await settlementDrivers[game]():null;
 let settlement;
 let spectatorLink, spectatorStall;
-if(testStall)assert(['th08','th09','th10'].includes(game),'No stall exercise for '+game);
 assert(PRODUCT_GAMES[game]?.multiplayer?.spectator,'ROOM_RUNTIME_GAME must support multiplayer spectators');
+const waitOnInputLoss=PRODUCT_GAMES[game].multiplayer.waitOnInputLoss===true;
+if(Object.hasOwn(settlementDrivers,game))assert(waitOnInputLoss,'Room lost its wait and exit controls for '+game);
+if(testStall)assert(waitOnInputLoss,'No stall exercise for '+game);
 const timing=multiplayerInputTimingPolicy(PRODUCT_GAMES[game].multiplayer);
 for(const key of ['ROOM_RUNTIME_ROOT','ROOM_RUNTIME_DATA','EAGLER_SHARED_GOTHIC','EAGLER_SHARED_UNIFONT'])assert(process.env[key],key+' is required');
 const runtime=resolve(process.env.ROOM_RUNTIME_ROOT),out=resolve('.cache/native-room-retention',game);
@@ -79,7 +91,7 @@ try{
   }
   // On slower renderers the viewer's extra history rebuild can outlast a
   // Normal Stage 1 run. Use the original Easy spectator setting in this case.
-  const difficulty=game==='th08'&&testSettlement?3:game==='th10'&&(!testSettlement||spectatorLink)?0:1;
+  const difficulty=(game==='th08'||game==='th17')&&testSettlement?3:game==='th10'&&(!testSettlement||spectatorLink)?0:1;
   for(let actor=0;actor<3;actor++){
     const client=new WebSocket('ws://127.0.0.1:'+port+'/?'+new URLSearchParams({room,lobby:'retention_client_'+actor,member:'retention_member_'+actor,intent:actor?'join':'create',players:'2',difficulty:String(difficulty)}));clients.push(client);
     client.addEventListener('message',e=>{const message=JSON.parse(e.data);if(message.room)client.retentionRoom=message.room;});
@@ -100,14 +112,14 @@ try{
   if(resources.length)await page.evaluate(async resources=>{
     for(let n=0;n<3;n++)await rpc(n,'resources',{resources});
   },resources);
-  await page.evaluate(async()=>{for(let n=0;n<3;n++){await rpc(n,'configure',{music:'none',resources:[],runtimeResources:[],sharedResources:[{path:'/msgothic.ttc',url:'/msgothic.ttc'},{path:'/unifont.otf',url:'/unifont.otf'}],options:{touchEnabled:false}});await rpc(n,'prepare-room');}});
+  await page.evaluate(async rendering=>{for(let n=0;n<3;n++){await rpc(n,'configure',{music:'none',resources:[],runtimeResources:[],sharedResources:[{path:'/msgothic.ttc',url:'/msgothic.ttc'},{path:'/unifont.otf',url:'/unifont.otf'}],options:{...rendering,touchEnabled:false}});await rpc(n,'prepare-room');}},rendering);
   const frames=()=>page.frames().filter(f=>f.url().includes('runtimeEpoch='));
   for(const frame of frames())await frame.evaluate(()=>{window.retainedModule=Module;window.retainedDocument=document;});
   for(let actor=0;actor<2;actor++)await send(clients[actor],{type:'set-ready',ready:true},m=>m.room?.seats[actor]?.ready);
   const start=await send(clients[0],{type:'start',inputDelay:0,adonisMode:timing.rollback?0:1,predictionLimit:timing.predictionLimit},m=>m.type==='start');
   let run=start.serial,roles=[0,1,null];
   const gamePort=actor=>spectatorLink&&actor===2&&run===1?spectatorLink.port:port;
-  const options=actor=>({touchEnabled:testStall&&actor===0&&run===2,netplayMode:'lan',netplayUrl:'ws://127.0.0.1:'+gamePort(actor)+'/?'+new URLSearchParams({room,run:String(run),member:'retention_member_'+actor,...roles[actor]===null?{spectator:'retention_client_'+actor}:{player:String(roles[actor])}}),netplayPlayer:roles[actor]??0,netplayPlayerCount:2,netplaySeed:1234,netplayDifficulty:difficulty,netplayLoadouts:[{character:0,shot:0},{character:1,shot:0}],netplayInputDelay:0,netplayInputDelayAuto:false,netplayAdonisMode:timing.rollback?0:1,netplayPredictionLimit:timing.predictionLimit,netplaySpectator:roles[actor]===null,netplaySpectatorId:roles[actor]===null?'retention_client_'+actor:'',netplaySpectatorCount:1,netplaySpectatorTimeline:true,netplayInGameSelection:game==='th09'});
+  const options=actor=>({...rendering,touchEnabled:testStall&&actor===0&&run===2,netplayMode:'lan',netplayUrl:'ws://127.0.0.1:'+gamePort(actor)+'/?'+new URLSearchParams({room,run:String(run),member:'retention_member_'+actor,...roles[actor]===null?{spectator:'retention_client_'+actor}:{player:String(roles[actor])}}),netplayPlayer:roles[actor]??0,netplayPlayerCount:2,netplaySeed:1234,netplayDifficulty:difficulty,netplayLoadouts:[{character:0,shot:0},{character:1,shot:0}],netplayInputDelay:0,netplayInputDelayAuto:false,netplayAdonisMode:timing.rollback?0:1,netplayPredictionLimit:timing.predictionLimit,netplaySpectator:roles[actor]===null,netplaySpectatorId:roles[actor]===null?'retention_client_'+actor:'',netplaySpectatorCount:1,netplaySpectatorTimeline:true,netplayInGameSelection:game==='th09'});
   const configure=async(actor,serial)=>{
     await page.evaluate(async({actor,options})=>rpc(actor,'configure',{music:'none',options,resources:[],runtimeResources:[],sharedResources:[]}),{actor,options:options(actor)});
     // Give the running native title several ticks between protocol commands.
@@ -182,13 +194,11 @@ try{
     assert(players.every((s,i)=>!s.failed&&s.frame>beforeIdle[i]),'players keep advancing while the spectator stays at the menu');cycles.push({attempt:attempt+1,players});
     await page.evaluate(()=>{events=events.filter(e=>e.epoch!==3);});
   }
-  if(game==='th10'){
-    await moveApart(false);
-    // Let both players finish only after the spectator's idle-player checks.
-    if(settlementTest)settlement=await settlementTest.checkSettlement(page,frames());
-  }
-  if(game==='th08'&&settlementTest)settlement=await settlementTest.checkSettlement(page,frames());
-  if(game==='th15'){
+  if(game==='th10')await moveApart(false);
+  // TH09 settles with the spectator still connected. Cooperative games
+  // finish after the spectator's idle-player and reentry checks.
+  if(game!=='th09'&&settlementTest)settlement=await settlementTest.checkSettlement(page,frames());
+  if(game==='th15'&&!settlement?.returnedToRoom){
     // Disconnect starts an asynchronous save. Hold its IDBFS completion
     // while the launcher also asks the same player to return to the room.
     await page.evaluate(async()=>{
@@ -241,7 +251,7 @@ try{
   await configure(1,2);
   await page.waitForFunction(()=>events.some(e=>e.epoch===3&&e.event==='first-frame'&&e.launchSerial===4),{timeout:90000});
   await wait(async()=>{const values=await Promise.all([0,2].map(n=>frames()[n].evaluate(playerFrame)));return values.every(v=>v>120);},'former spectator advances as a player');
-  if(['th08','th09','th10'].includes(game)){
+  if(waitOnInputLoss){
     // A delayed exit from the first game must leave this same iframe and its new peer intact.
     const before=await Promise.all([0,2].map(n=>frames()[n].evaluate(playerFrame)));
     await assert.rejects(page.evaluate(()=>rpc(0,'return-room',{launchSerial:1,leaveRun:true})));
@@ -259,7 +269,7 @@ try{
       ({actor,launchSerial,client:clients[actor],frame:frames()[actor]}))});
   }
   assert.deepEqual(errors,[]);
-  await writeFile(resolve(out,'result.json'),JSON.stringify({passed:true,game,cycles,roleSwap,stall,spectatorStall,settlement,sameDocument:true,sameModule:true,noProgramOrDataReload:true,scope:'Production Wasm and original DATA, two local players and one spectator, real local Relay. No physical device or public-network acceptance.'},null,2));
-  console.log(JSON.stringify({passed:true,game,cycles,roleSwap,stall,spectatorStall,settlement}));
+  await writeFile(resolve(out,'result.json'),JSON.stringify({passed:true,game,difficulty,...rendering,cycles,roleSwap,stall,spectatorStall,settlement,sameDocument:true,sameModule:true,noProgramOrDataReload:true,scope:'Production Wasm and original DATA, two local players and one spectator, real local Relay. No physical device or public-network acceptance.'},null,2));
+  console.log(JSON.stringify({passed:true,game,difficulty,...rendering,cycles,roleSwap,stall,spectatorStall,settlement}));
 }catch(error){if(page){await writeFile(resolve(out,'failure.json'),JSON.stringify({error:String(error),errors,relayLog,events:await page.evaluate(()=>window.events).catch(()=>[]),native:await Promise.all(page.frames().filter(f=>f.url().includes('runtimeEpoch=')).map(f=>f.evaluate(()=>{const r=globalThis.__th08Runtime;return {globals:Object.fromEntries(Object.keys(globalThis).filter(k=>k.startsWith('__eaglerNetplay')&&['number','boolean','string'].includes(typeof globalThis[k])).map(k=>[k,globalThis[k]])),peer:(()=>{const p=globalThis.__eaglerPeerTransport;return p&&{closed:p.closed,retained:p.retainSpectatorHistory,route:p.route,relay:p.relay?.readyState};})(),th08:r&&{status:r.status(),netplay:Array.from(new Uint32Array(r.core.memory.buffer,r.core.multiplayer_netplay_status(r.app),15)),spectator:Array.from(new Uint32Array(r.core.memory.buffer,r.core.multiplayer_spectator_status(r.app),8))}};}).catch(()=>null)))},null,2));await page.screenshot({path:resolve(out,'failure.png')}).catch(()=>{});}throw error;}
 finally{spectatorLink?.close();for(const client of clients)client.close();await browser?.close();server.closeAllConnections();server.close();relay.kill();}
