@@ -63,7 +63,6 @@ public:
     int draw_th14_screen_strip(AnmVm&,const AnmVertex*,u32 count);
 private:
     bool* stage_depth_cache=nullptr;
-    friend struct AnmQuadProbeTh14;
     Matrix4 th14_world{};
     // Native shared screen quad. Other producers/lifetime remain candidate-only.
     AnmVertex th14_quad[4]={{{},1,0,{0,0}},{{},1,0,{1,0}},{{},1,0,{0,1}},{{},1,0,{1,1}}};

@@ -98,46 +98,4 @@ constexpr VertexAttributes attributes(VertexLayout layout) {
 }
 constexpr u32 stride(VertexLayout v) { return v==VertexLayout::ScreenColorUv?28:v==VertexLayout::WorldColorUv?24:20; }
 constexpr u32 vertex_count(Topology p,u32 n) { return p==Topology::Points?n:p==Topology::Lines?n*2:p==Topology::LineStrip?n+1:p==Topology::Triangles?n*3:n+2; }
-
-// These aliases preserve the original harness signatures in comparison-only
-// builds. Production owners use the enums above all the way to GLES.
-#ifdef TH_NATIVE_PLATFORM
-using BlendParameter=BlendFactor;
-using MatrixParameter=MatrixKind;
-using TopologyParameter=Topology;
-using LayoutParameter=VertexLayout;
-#else
-using BlendParameter=u32;
-using MatrixParameter=u32;
-using TopologyParameter=u32;
-using LayoutParameter=u32;
-#endif
-namespace Blends {
-#ifdef TH_NATIVE_PLATFORM
-constexpr auto One=BlendFactor::One, InverseSourceAlpha=BlendFactor::InverseSourceAlpha;
-#else
-constexpr u32 One=2, InverseSourceAlpha=6;
-#endif
-}
-namespace Matrices {
-#ifdef TH_NATIVE_PLATFORM
-constexpr auto World=MatrixKind::World, View=MatrixKind::View, Projection=MatrixKind::Projection, Texture=MatrixKind::Texture;
-#else
-constexpr u32 World=256, View=2, Projection=3, Texture=16;
-#endif
-}
-namespace Primitives {
-#ifdef TH_NATIVE_PLATFORM
-constexpr auto Points=Topology::Points, Lines=Topology::Lines, LineStrip=Topology::LineStrip, Triangles=Topology::Triangles, Strip=Topology::Strip, Fan=Topology::Fan;
-#else
-constexpr u32 Points=1, Lines=2, LineStrip=3, Triangles=4, Strip=5, Fan=6;
-#endif
-}
-namespace Layouts {
-#ifdef TH_NATIVE_PLATFORM
-constexpr auto World=VertexLayout::WorldUv, ColoredWorld=VertexLayout::WorldColorUv, Screen=VertexLayout::ScreenColorUv, Untextured=VertexLayout::ScreenColor;
-#else
-constexpr u32 World=0x102, ColoredWorld=0x142, Screen=0x144, Untextured=0x44;
-#endif
-}
 }
