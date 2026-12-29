@@ -1,5 +1,5 @@
 const motionMode=()=>document.getElementById('motionMode').value;
-const displayWeight=phase=>motionMode()==='extrapolation'?1+phase:motionMode()==='current'?1:phase;
+const displayWeight=(phase,mode=motionMode())=>mode==='extrapolation'?1+phase:mode==='current'?1:phase;
 import {LabController} from './controller.mjs';
 import {OWNERS,STATUS,compactReport,keyOf} from './analyzer.mjs';
 import {SOURCE_PATHS} from './owners.mjs';
@@ -11,7 +11,7 @@ function showBuild(build,prefix='基线'){$('build').textContent=`${prefix} ${St
 showBuild(identity);
 for(let i=1;i<OWNERS.length;i++){const option=document.createElement('option');option.value=String(i);option.textContent=OWNERS[i];$('owner').append(option);}
 status(identity.dataAvailable?'已找到测试 DATA；点击「启动实验」。':'请选择自己的 th08.dat，再启动实验。');
-const controls=['play','inspect','step','step10','stage1','alpha','scan','export','frames'];
+const controls=['motionMode','play','inspect','step','step10','stage1','alpha','scan','export','frames'];
 function enable(on){for(const id of controls)$(id).disabled=!on;}
 function failure(error){console.error(error);status(String(error?.message||error));$('health').className='notice error';$('health').textContent=String(error?.message||error);}
 async function action(fn){if(busy)return;busy=true;try{return await fn();}catch(e){failure(e);}finally{busy=false;}}
@@ -78,6 +78,7 @@ function renderReport(value){
  $('health').textContent=messages.join('。')||'重画未改变所监测的权威字段。点击对象查看属性证据；不是全游戏通过。';
  $('coverage').textContent=JSON.stringify(value.coverage,null,2);$('overlay').hidden=false;$('alpha').value='1';$('alphaValue').textContent='1.00';
  if(readOnly){
+  $('motionMode').value=value.mode||'interpolation';
   $('runtime').hidden=true;
   $('scene').textContent=`报告场景 ${value.scene?.status?.[0]??'未知'}`;
   const pictures=savedPictures();$('reportFrame').hidden=!pictures.length;$('empty').hidden=!!pictures.length;
@@ -87,10 +88,11 @@ function renderReport(value){
  renderRows();drawBoxes();if(!readOnly)updateScene();$('export').disabled=false;
 }
 function savedPictures(){return (Array.isArray(report?.images)?report.images:[]).slice(0,5).filter(p=>Number.isFinite(p.alpha)&&typeof p.png==='string'&&/^data:image\/png;base64,[A-Za-z0-9+/=]+$/.test(p.png));}
-function showSavedFrame(alpha){
+function showSavedFrame(phase){
+ const alpha=displayWeight(phase,report.mode||'interpolation');
  const pictures=savedPictures();if(!pictures.length)return;
  const nearest=pictures.reduce((a,b)=>Math.abs(b.alpha-alpha)<Math.abs(a.alpha-alpha)?b:a);
- $('reportFrame').src=nearest.png;$('alphaValue').textContent=`${nearest.alpha.toFixed(2)} · 保存的采样帧`;
+ $('reportFrame').src=nearest.png;$('alphaValue').textContent=`${phase.toFixed(2)} · 保存的采样帧权重 ${nearest.alpha.toFixed(2)}`;
  displayBounds=new Map((Array.isArray(nearest.boxes)?nearest.boxes:[]).slice(0,8192).map(b=>[b.key,b.bounds]));drawBoxes();
 }
 function visibleRows(){if(!report)return [];const query=$('search').value.trim().toLowerCase();return report.objects.filter(o=>(!$('owner').value||o.ownerId===Number($('owner').value))&&($('level').value==='all'||o.severity>=3)&&(!query||`${o.key} ${o.script} ${o.owner}`.toLowerCase().includes(query)));}

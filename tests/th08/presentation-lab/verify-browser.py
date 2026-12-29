@@ -118,8 +118,14 @@ def main():
                 assert page.locator('#play').is_disabled()
                 page.locator('#import').set_input_files(str(OUT / 'exported-frames.json'))
                 page.wait_for_function('!document.querySelector("#reportFrame").hidden && document.querySelector("#reportFrame").naturalWidth === 640')
-                page.locator('#alpha').fill('0')
-                page.wait_for_function('document.querySelector("#alphaValue").textContent.includes("0.00")')
+                assert frame_report['mode'] == 'extrapolation'
+                assert page.locator('#motionMode').is_disabled()
+                for i, frame in enumerate(frame_report['images']):
+                    phase = i / 4
+                    assert frame['alpha'] == 1 + phase
+                    page.locator('#alpha').fill(f'{phase:g}')
+                    assert page.locator('#alphaValue').inner_text().startswith(f'{phase:.2f}')
+                    assert page.locator('#reportFrame').get_attribute('src') == frame['png'], phase
                 page.screenshot(path=str(OUT / 'report-inspection.png'), full_page=True)
                 # Interactive use must work as well as deterministic stepping.
                 page.evaluate('presentationLab.boot().then(() => true)')
