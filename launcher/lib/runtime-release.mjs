@@ -17,27 +17,46 @@ const {hasSdlRuntimeContract, inspectSdlRuntime} = await loadCompiledContract('s
 
 export async function verifyRuntimeProgram(root, game, variant, files) {
   if (!hasSdlRuntimeContract(game)) return;
-  const {wasm, loader} = sdlProgramFiles(game, path => Object.hasOwn(files, path));
+  const shared = sharesRuntime(game);
+  const {wasm, loader} = shared ? {wasm: game + '.wasm', loader: game + '.mjs'}
+    : sdlProgramFiles(game, path => Object.hasOwn(files, path));
   const multiplayer = variant === 'multiplayer';
-  const product = multiplayer ? multiplayerProductIdForGame(game) : game;
-  const manifest = JSON.parse(await readFile(resolve(root, 'manifest.json'), 'utf8'));
-  const [binary, glue, shell] = await Promise.all([wasm, loader, 'shell.mjs'].map(path => readFile(resolve(root, path))));
-  const matches = (name, bytes, digest) => files[name]?.sha256 === digest &&
-    files[name]?.bytes === bytes.length && createHash('sha256').update(bytes).digest('hex') === digest;
-  if (manifest.game !== game || manifest.protocol !== HOST_PROTOCOL || (manifest.product ?? game) !== product ||
-      manifest.profile !== (multiplayer ? 'multiplayer' : 'production') ||
-      (manifest.variant ?? 'normal') !== variant || (manifest.features?.multiplayer ?? false) !== multiplayer ||
-      !matches(wasm, binary, manifest.execution?.sha256) || !matches(loader, glue, manifest.execution?.loaderSha256)) {
-    throw Error(game + '/' + variant + ': Wrong runtime manifest or executable identity');
+  const context = game + '/' + variant + ': ';
+  const read = async name => {
+    const bytes = await readFile(resolve(root, name));
+    if (files[name]?.bytes !== bytes.length || files[name].sha256 !== createHash('sha256').update(bytes).digest('hex')) {
+      throw Error(context + 'Wrong executable identity for ' + name);
+    }
+    return bytes;
+  };
+  const [binary, glue, shell, metadata] = await Promise.all([wasm, loader, 'shell.mjs', 'manifest.json'].map(read));
+  const manifest = JSON.parse(metadata);
+  if (manifest.game !== game || manifest.protocol !== HOST_PROTOCOL) throw Error(context + 'Wrong runtime manifest');
+  // TH09 chooses the mode at launch. Its handshake comes from version.json
+  // even in older releases with separate normal and multiplayer directories.
+  if (shared) {
+    const version = JSON.parse(await read('version.json'));
+    if (version.game !== game || version.build !== files[wasm].sha256.slice(0, 24)) {
+      throw Error(context + 'Web Runtime game build does not match its execution');
+    }
+  } else {
+    const product = multiplayer ? multiplayerProductIdForGame(game) : game;
+    if ((manifest.product ?? game) !== product || manifest.profile !== (multiplayer ? 'multiplayer' : 'production') ||
+        (manifest.variant ?? 'normal') !== variant || (manifest.features?.multiplayer ?? false) !== multiplayer ||
+        files[wasm].sha256 !== manifest.execution?.sha256 || files[loader].sha256 !== manifest.execution?.loaderSha256) {
+      throw Error(context + 'Wrong runtime manifest or executable identity');
+    }
   }
-  // Portable generations already require dependencies to exist. In these SDL
-  // shells the module actually imported and fetched must be the attested pair.
+  // TH09 lets the Emscripten loader resolve the Wasm. The other SDL shells
+  // fetch it themselves and hand its bytes to the imported factory.
   const references = runtimeScriptReferences(shell.toString('utf8'));
-  if (!references.some(ref => ref.kind === 'ImportDeclaration' && ref.specifier === './' + loader) ||
-      !references.some(ref => ref.kind === 'fetch' && ref.specifier === './' + wasm)) {
-    throw Error(game + '/' + variant + ': Runtime shell does not reference the selected program');
+  const loadsWasm = shared
+    ? runtimeScriptReferences(glue.toString('utf8')).some(ref => ref.kind === 'URL' && [wasm, './' + wasm].includes(ref.specifier))
+    : references.some(ref => ref.kind === 'fetch' && ref.specifier === './' + wasm);
+  if (!references.some(ref => ref.kind === 'ImportDeclaration' && ref.specifier === './' + loader) || !loadsWasm) {
+    throw Error(context + 'Runtime shell does not reference the selected program');
   }
-  inspectSdlRuntime(binary, game, multiplayer ? 'multiplayer' : 'sdl3', manifest.features);
+  inspectSdlRuntime(binary, game, shared ? 'shared' : multiplayer ? 'multiplayer' : 'sdl3', manifest.features);
 }
 
 export const LEGACY_RUNTIME_RELEASE_SCHEMA = "eagler-touhou/runtime-release/1";

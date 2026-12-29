@@ -216,6 +216,37 @@ test('frozen Web agreement survives native dependency updates and added targets'
   await assert.rejects(packageNativeRuntimes(recipe,output), /file mismatch/);
 });
 
+test('th09 native compatibility checks the shared Web binary before accepting its handshake', async t => {
+  const {writeSyntheticRuntimeRelease} = await import('../tests/support/runtime-release-fixture.mjs');
+  const {writeRuntimeGeneration} = await import('./runtime-generations.mjs');
+  const {wasmFixture, programFunctions} = await import('../../tests/runtime/sdl-program-fixture.mjs');
+  const root = await mkdtemp(join(tmpdir(), 'native-th09-web-'));
+  t.after(() => rm(root, {recursive: true, force: true}));
+  const {packages, receipt} = await installedFixtures(root, ['linux-x64']);
+  await receipt(packages[0], 'th09mp');
+  const site = join(root, 'site'), source = join(root, 'web');
+  const {games} = await writeSyntheticRuntimeRelease(site, {requiredGames:['th09']});
+  const sample = games.th09.runtime;
+  const pack = generation => packageNativeRuntimes({
+    product:'th09mp', packages, sources:{fixture:{revision:'contract-only'}}, compatibility:{kind:'web', site, generation},
+  }, join(root, 'output'));
+  const [current] = await pack(sample.generation);
+  const build = current.buildWords.slice(0, 3).map(word => word.toString(16).padStart(8, '0')).join('');
+  assert.equal(build, sample.files['th09.wasm'].sha256.slice(0, 24));
+  const names = Object.keys(sample.files);
+  for (const name of names) {
+    await mkdir(dirname(join(source, name)), {recursive:true});
+    await writeFile(join(source, name), await readFile(join(site, sample.root, name)));
+  }
+  const wrong = wasmFixture(programFunctions('th10', 'normal'));
+  await writeFile(join(source, 'th09.wasm'), wrong);
+  await writeFile(join(source, 'version.json'), JSON.stringify({game:'th09',
+    build:createHash('sha256').update(wrong).digest('hex').slice(0, 24)}));
+  const swapped = await writeRuntimeGeneration({site, source, root:'runtime/th09/', entry:'th09.html', names});
+  await assert.rejects(pack(swapped.generation), /Missing game function th09_game_open/);
+  assert.deepEqual(await pack(sample.generation), [current]);
+});
+
 for (const game of ['th08', 'th10']) {
   test(game + ' native compatibility uses the actual multiplayer Web program', async t => {
     const {writeSyntheticRuntimeRelease} = await import('../tests/support/runtime-release-fixture.mjs');

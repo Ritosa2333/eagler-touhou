@@ -129,3 +129,58 @@ for (const game of ['th08', 'th10']) {
     }
   });
 }
+
+test('th09 validates its shared game, room functions and 96-bit handshake before replacing a release', async t => {
+  const root = mkdtempSync(resolve(tmpdir(), 'th09-shared-program-'));
+  t.after(() => rmSync(root, {recursive: true, force: true}));
+  const seed = resolve(root, 'seed');
+  const entry = (await writeSyntheticRuntimeRelease(seed, {requiredGames: ['th09']})).games.th09;
+  const source = resolve(root, 'source'), output = resolve(root, 'output');
+  cpSync(resolve(seed, entry.runtime.root), source, {recursive: true});
+  const files = {...entry.runtime.files};
+  const replace = (name, bytes) => {
+    writeFileSync(resolve(source, name), bytes);
+    files[name] = identity(bytes);
+  };
+  const version = build => replace('version.json', Buffer.from(JSON.stringify({game: 'th09', build})));
+  const pack = () => {
+    writeFileSync(resolve(source, 'runtime-files.json'), JSON.stringify({
+      schema: 'eagler-touhou/runtime-directory/1', files,
+    }));
+    return spawnSync(process.execPath, [packageScript, '--games=th09', '--th09-build=' + source,
+      '--output=' + output], {encoding: 'utf8'});
+  };
+  const valid = pack();
+  assert.equal(valid.status, 0, valid.stderr);
+  const accepted = readFileSync(resolve(output, 'runtime-release.json'));
+  const {runtime, multiplayerRuntime} = JSON.parse(accepted).games.th09;
+  assert.deepEqual(runtime, multiplayerRuntime);
+  const reject = async reason => {
+    for (const variant of ['normal', 'multiplayer']) {
+      await assert.rejects(verifyRuntimeProgram(source, 'th09', variant, files), reason);
+    }
+    const result = pack();
+    assert.notEqual(result.status, 0);
+    assert.match(result.stderr, reason);
+    assert.deepEqual(readFileSync(resolve(output, 'runtime-release.json')), accepted);
+  };
+  const loader = readFileSync(resolve(source, 'th09.mjs'));
+  replace('other.wasm', wasmFixture(programFunctions('th10', 'normal')));
+  replace('th09.mjs', Buffer.from(loader.toString().replace('th09.wasm', 'other.wasm')));
+  await reject(/shell.*program/);
+  replace('th09.mjs', loader);
+  version('0'.repeat(24));
+  await reject(/build does not match/);
+  const required = WebAssembly.Module.exports(new WebAssembly.Module(readFileSync(resolve(source, 'th09.wasm'))))
+    .map(item => item.name);
+  for (const [functions, reason] of [
+    [programFunctions('th10', 'normal'), /Missing game function/],
+    [required.filter(name => name !== 'th09_peer_connect'), /Missing game function th09_peer_connect/],
+    [[...required, 'th09_probe_setup'], /diagnostic export/],
+    [[...required, 'th09_title_open'], /diagnostic export/],
+  ]) {
+    replace('th09.wasm', wasmFixture(functions));
+    version(files['th09.wasm'].sha256.slice(0, 24));
+    await reject(reason);
+  }
+});

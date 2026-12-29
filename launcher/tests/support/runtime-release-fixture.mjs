@@ -91,6 +91,16 @@ addEventListener('message',event=>{switch(event.data.command){case 'resources': 
             [`${stem}.js`]: js,
             [`${stem}.wasm`]: wasm,
           };
+      if (game === 'th09') {
+        payloads['shell.mjs'] = Buffer.from(`${directoryProtocolFixture(game)}
+import createModule from "./th09.mjs";
+createModule();`);
+        payloads['th09.mjs'] = Buffer.from('export default function load() { return new URL("th09.wasm", import.meta.url); }');
+        payloads['th09.wasm'] = wasmFixture(['th09_game_open', 'th09_peer_url_buffer', 'th09_peer_connect',
+          'th09_peer_state', 'th09_network_room_begin']);
+        payloads['version.json'] = Buffer.from(JSON.stringify({game, build: identity(payloads['th09.wasm']).sha256.slice(0, 24)}));
+        payloads['manifest.json'] = Buffer.from(JSON.stringify({game, protocol: 'eagler-touhou/1', features: entry.features}));
+      }
       if (game === 'th08' || game === 'th10') {
         const {wasm: name, loader} = sdlProgramFiles(game);
         payloads['shell.mjs'] = Buffer.from(`${directoryProtocolFixture(game)}
