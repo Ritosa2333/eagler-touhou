@@ -56,6 +56,7 @@ import {createRoomPreparation} from '../services/room-preparation';
 import {createRoomSession, type RoomSession} from './room-session';
 import type {RoomLaunchContext, RoomOperationContext, RoomPreparationProgress} from '../services/multiplayer-room';
 import {isGameDataAcquisitionFailure} from '../services/game-data-acquisition';
+import {coordinatesLocalSave, RuntimeSaveBusyError} from '../services/runtime-save';
 import {createRuntimeService, RuntimeSessionSupersededError, RuntimeWaitTimeoutError, type RuntimeService, type RuntimeSnapshot} from '../services/runtime';
 import {configureGameDisplay} from '../services/player-input';
 import {bindPixelPerfectDisplay, setPixelPerfectDisplay} from '../services/pixel-perfect-display';
@@ -1153,6 +1154,13 @@ export function createBrowserSession({document, window, entryPath, appShellDeplo
       try {await owner.launch({awaitFirstFrame: intent.awaitFirstFrame}); onAcknowledged();} finally {unsubscribe();}
     } catch (error) {
       if (error instanceof RuntimeSessionSupersededError || controller.signal.reason instanceof RuntimeSessionSupersededError || intent.signal?.aborted) return;
+      const attempt = singleLaunch;
+      if (error instanceof RuntimeSaveBusyError && intent.beforeStart && attempt && attempt.controller.signal === intent.signal) {
+        transfer.hide();
+        await decideStart('tab-unavailable', intent.signal);
+        attempt.controller.abort(new RuntimeSessionSupersededError());
+        return;
+      }
       operation.recoverDirectPreloadTimeout(error);
       if (intent.throwErrors) throw error;
       if (await gameData.handleLaunchFailure(error)) return;
@@ -1494,12 +1502,13 @@ export function createBrowserSession({document, window, entryPath, appShellDeplo
         await waiting;
       }
       let legacyScore: Awaited<ReturnType<typeof th10LegacyScore>> = null;
-      const deadline = product === 'th10' ? null : performance.now() + 2000;
+      const waitForLocalSave = coordinatesLocalSave(game);
+      const deadline = waitForLocalSave ? null : performance.now() + 2000;
       const cloudResult = cloudSyncReady.then(async () => {
         if (cloud.signal.aborted) return;
-        // The language choice can still change TH10's save directory until
-        // configuration succeeds. Do not start a comparison or restore earlier.
-        if (product === 'th10') await waitWithAbort(runtimeReady, cloud.signal);
+        // Let the local writer win before starting cloud review. Otherwise
+        // two tabs can take opposite locks. TH10 also needs its final language.
+        if (waitForLocalSave) await waitWithAbort(runtimeReady, cloud.signal);
         const awaitRuntime = async () => {
           await waitWithAbort(runtimeReady, cloud.signal);
           await finishProgress();
@@ -1873,21 +1882,22 @@ export function createBrowserSession({document, window, entryPath, appShellDeplo
     (product === 'th10' || product === 'th10mp') && activeSettings?.context.productId === product
       ? activeSettings.language : capturedSettings(product).language;
   const readLocalSaves=(product:ProductId,names:readonly string[])=>collectLocalSaveFiles({product,names,language:saveLanguage(product),indexedDB:window.indexedDB,runtime});
+  async function decideStart(kind: 'other-device' | 'tab-unavailable', signal: AbortSignal) {
+    const remote = kind === 'other-device';
+    return await decisions.askDecision({
+      title: t(remote ? 'cloudSave.otherPlayTitle' : 'cloudSave.tabHandoffFailed'),
+      message: t(remote ? 'cloudSave.otherPlayUnfinished' : 'cloudSave.sameBrowserActive'),
+      confirmText: t(remote ? 'cloudSave.continueAndOverwrite' : 'cloudSave.stopAndCheck'),
+      cancelText: t('cloudSave.stopAndCheck'),
+      hideCancel: !remote,
+      tone: remote ? 'danger' : 'normal',
+    }, signal) === 'confirm';
+  }
   const cloudSyncReady=accountsEnabled&&storage ? import('../services/cloud-save-sync').then(({createCloudSaveSync})=>{
     if(disposed)return;
     cloudSync=createCloudSaveSync({storage:storage!,read:readLocalSaves,isRunning:()=>!!runtime?.getSnapshot().launched||!!launchPending||!!roomSession?.service.getSnapshot().room,isPlaying:()=>!!runtime?.getSnapshot().launched,notify:key=>feedback.toast(t(key)),
       readForLaunch:(product,names)=>readLocalSaveFiles(product,names,saveLanguage(product),window.indexedDB),
-      async decideStart(kind, signal) {
-        const remote = kind === 'other-device';
-        return await decisions.askDecision({
-          title: t(remote ? 'cloudSave.otherPlayTitle' : 'cloudSave.tabHandoffFailed'),
-          message: t(remote ? 'cloudSave.otherPlayUnfinished' : 'cloudSave.sameBrowserActive'),
-          confirmText: t(remote ? 'cloudSave.continueAndOverwrite' : 'cloudSave.stopAndCheck'),
-          cancelText: t('cloudSave.stopAndCheck'),
-          hideCancel: !remote,
-          tone: remote ? 'danger' : 'normal',
-        }, signal) === 'confirm';
-      },
+      decideStart,
       async closeForHandoff(product) {
         const current = runtime?.getSnapshot();
         if (!current?.launched || snapshot.replayViewer || current.game !== gameIdForProduct(product) ||

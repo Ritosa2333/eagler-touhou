@@ -18,7 +18,7 @@ before(async () => {
   await mkdir(resolve(project, '.cache'), {recursive: true}); work = await mkdtemp(resolve(project, '.cache/react-main-runtime-'));
   const outfile = resolve(work, 'actual-service.mjs');
   await build({absWorkingDir: project, stdin: {resolveDir: project, loader: 'ts', contents: `
-    export {reserveSaveWriter} from './app/services/multiplayer-save.ts';
+    export {reserveSaveWriter} from './app/services/runtime-save.ts';
     export {createRuntimeService, RuntimeWaitTimeoutError} from './app/services/runtime.ts';
     export {prepareGame} from './app/services/game-preparation.ts';
     export {readManagedRuntimeData} from './src/launcher/runtime-preparation.mts';
@@ -1015,7 +1015,10 @@ test('runtime: an unguarded writer without Web Locks stays writable and warns on
   a.service.cancel(); b.service.cancel();
   await flush();
   assert.equal(a.service.getSnapshot().legacySaveRisk, false);
-  await a.prepare(managedPlan('th10'));
+  const afterRoom = a.navigations.length;
+  const solo = a.service.prepare(managedPlan('th10'));
+  await vi.waitFor(() => assert.ok(a.navigations.length > afterRoom));
+  a.event('ready'); await flush(); a.ack('configure'); await solo;
   assert.equal(a.service.getSnapshot().legacySaveRisk, false);
   a.service.cancel(); await flush();
   const before = a.navigations.length;
@@ -1056,7 +1059,8 @@ test('runtime: never mount an old writable shell or file manager on a busy datab
   assert.equal(b.programs.length, 1);
   assert.equal(requests.length, 3);
   await b.prepare(managedPlan('th10'));
-  assert.equal(requests.length, 3);
+  assert.equal(requests.length, 4);
+  assert.equal(requests.at(-1), 'eagler:solo-save:/savesth10');
 });
 
 test('runtime: temporary room startup requires an explicit memory-only acknowledgement', async () => {
@@ -1283,4 +1287,88 @@ test('runtime: a forcibly closed room database revokes only the current writer',
   a.service.cancel();
   a.service.dispose();
   assert.equal(a.host.__eaglerRoomSaveSignalV1, undefined);
+});
+
+for (const game of ['th08','th09','th10']) {
+  test('runtime: concurrent ' + game + ' solo pages cannot start two writable mounts before ready', async () => {
+    const {page, held} = roomWriterFixture(), pages = [page(), page()];
+    // Legacy migration can write before either page acknowledges ready.
+    // There is no cloud/account module involved in this race.
+    const pending = pages.map(p => p.service.prepare(managedPlan(game)).catch(error => error));
+    try {
+      await flush();
+      const owners = pages.filter(p => p.navigations.some(url => url !== 'about:blank'));
+      assert.equal(owners.length, 1, 'a second migration can overwrite newer local files');
+      assert.equal(pages.flatMap(p => p.outbound).length, 0);
+      const blocked = owners[0] === pages[0] ? 1 : 0;
+      assert.equal((await pending[blocked]).message, 'cloudSave.sameBrowserActive');
+      assert.equal(pages[blocked].service.getSnapshot().temporarySave, false);
+      assert.equal(pages[blocked].programs.length, 0);
+      assert.deepEqual([...held], ['eagler:solo-save:/saves' + game]);
+    } finally {
+      pages.forEach(p => p.service.cancel());
+      await Promise.all(pending);
+    }
+    await flush();
+    assert.equal(held.size, 0);
+    await pages[1].prepare(managedPlan(game));
+    assert.equal(pages[1].service.getSnapshot().temporarySave, false);
+  });
+}
+
+test('runtime: a TH10 solo save claim covers both languages and file-only mounts but not rooms', async () => {
+  const {page, held} = roomWriterFixture(), first = page(), other = page(), room = page();
+  await first.prepare(managedPlan('th10'));
+  const plan = managedPlan('th10');
+  plan.configure.language = 'lang_zh-hans';
+  for (const fileOnly of [true,false]) {
+    await assert.rejects(other.service.prepare({...plan, fileOnly}), /cloudSave.sameBrowserActive/);
+    assert.deepEqual(other.navigations, []);
+  }
+  await room.prepare(mpPlan());
+  assert.equal(room.service.getSnapshot().temporarySave, false);
+  assert.deepEqual([...held], ['eagler:solo-save:/savesth10','eagler:multiplayer-save:/savesth10-multiplayer']);
+  const epoch = first.service.getSnapshot().epoch;
+  const signal = first.host.__eaglerSoloSaveSignalV1('th10', epoch);
+  assert.equal(signal.aborted, false);
+  assert.equal(first.host.__eaglerSoloSaveSignalV1('th08', epoch), null);
+  assert.equal(first.host.__eaglerSoloSaveSignalV1('th10', epoch + 1), null);
+  assert.equal(first.host.__eaglerRoomSaveSignalV1('th10', epoch), null);
+  assert.equal(room.host.__eaglerSoloSaveSignalV1('th10', room.service.getSnapshot().epoch), null);
+  first.service.cancel();
+  await flush();
+  assert.equal(signal.aborted, true);
+  await other.prepare(plan);
+  assert.equal(other.service.getSnapshot().temporarySave, false);
+  assert.equal(room.service.getSnapshot().ready, true);
+});
+
+test('runtime: a solo player keeps the file mount exclusive without Web Locks', async () => {
+  const {page} = roomWriterFixture(), a = page(), b = page(), database = new IDBFactory();
+  let claimed;
+  a.host.navigator = b.host.navigator = {};
+  a.host.indexedDB = {open(...args) {
+    const request = database.open(...args);
+    request.addEventListener('success', () => {claimed = request.result;});
+    return request;
+  }};
+  b.host.indexedDB = database;
+  const first = a.service.prepare(managedPlan('th09'));
+  await vi.waitFor(() => assert.ok(a.navigations.length));
+  const epoch = a.service.getSnapshot().epoch;
+  const signal = a.host.__eaglerSoloSaveSignalV1('th09', epoch);
+  assert.equal(signal.aborted, false);
+  await assert.rejects(b.service.prepare(managedPlan('th09')), /cloudSave.sameBrowserActive/);
+  assert.deepEqual(b.navigations, []);
+  a.event('ready'); await flush(); a.ack('configure'); await first;
+  forceCloseDatabase(claimed);
+  await vi.waitFor(() => assert.equal(signal.aborted, true));
+  assert.equal(a.host.__eaglerSoloSaveSignalV1('th09', epoch), null);
+  assert.equal(a.service.getSnapshot().temporarySave, false);
+  assert.equal(a.service.getSnapshot().legacySaveRisk, false);
+  assert.ok(a.service.getSnapshot().saveError);
+  const next = b.service.prepare(managedPlan('th09'));
+  await vi.waitFor(() => assert.ok(b.navigations.length));
+  b.event('ready'); await flush(); b.ack('configure'); await next;
+  assert.equal(b.host.__eaglerSoloSaveSignalV1('th09', b.service.getSnapshot().epoch).aborted, false);
 });
