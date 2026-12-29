@@ -1,6 +1,5 @@
 #pragma once
 
-#ifdef __ANDROID__
 #include <SDL3/SDL_events.h>
 #include <SDL3/SDL_log.h>
 #include <atomic>
@@ -30,8 +29,9 @@ public:
     bool Pump(Apply apply) {
         SDL_PumpEvents();
         const auto state = pending_.fetch_and(~Changed);
-        if (state & DeviceReset) {
-            SDL_LogError(SDL_LOG_CATEGORY_APPLICATION, "Graphics device was reset; reopen the game");
+        if (state & (DeviceReset | DeviceLost)) {
+            SDL_LogError(SDL_LOG_CATEGORY_APPLICATION, "Graphics device was %s; reopen the game",
+                         state & DeviceLost ? "lost" : "reset");
             return false;
         }
         if (state & Changed) {
@@ -45,7 +45,7 @@ public:
     bool IsPaused() const { return paused_; }
 
 private:
-    static constexpr unsigned Paused = 1, Changed = 2, DeviceReset = 4;
+    static constexpr unsigned Paused = 1, Changed = 2, DeviceReset = 4, DeviceLost = 8;
 
     static bool SDLCALL Watch(void* data, SDL_Event* event) {
         auto& pending = static_cast<SdlAndroidLifecycle*>(data)->pending_;
@@ -61,6 +61,9 @@ private:
         case SDL_EVENT_RENDER_DEVICE_RESET:
             pending.fetch_or(DeviceReset);
             break;
+        case SDL_EVENT_RENDER_DEVICE_LOST:
+            pending.fetch_or(DeviceLost);
+            break;
         }
         return true;
     }
@@ -71,4 +74,3 @@ private:
 };
 
 }
-#endif
