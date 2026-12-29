@@ -13,7 +13,9 @@ const multiplayer=process.argv.includes('--multiplayer')||multiplayerFixtures,pr
 const resourceTrace=process.argv.includes('--resource-trace');
 if(resourceTrace&&!multiplayer)throw Error('--resource-trace requires a multiplayer build');
 if(presentationLab&&multiplayer)throw Error('Presentation Lab and multiplayer are separate build variants.');
-if(multiplayerFixtures&&game!=='th08')throw Error('TH08 owns these multiplayer fixtures.');
+const fixture = multiplayerFixtures
+  ? (await import('../../../tests/runtime/multiplayer-fixtures.mjs')).multiplayerFixtures(game)
+  : null;
 const profile=multiplayerFixtures?'multiplayer-fixtures':multiplayer?'multiplayer':presentationLab?'presentation-lab':'sdl3',
  out=process.env.TH08_OUTPUT?resolve(root,process.env.TH08_OUTPUT):resolve(process.env.TH08_MP_BUILD_ROOT||resolve(root,'artifacts',profile));
 if(!printPlan)if(!printingRuntimeInputs)mkdirSync(out,{recursive:true});
@@ -55,7 +57,7 @@ if(multiplayer){
  common.push(...hud.flags,'-DTH_ENABLE_MULTIPLAYER_GAMEPLAY=1','-DTH_ENABLE_NETPLAY=1','-I'+resolve(root,'cpp/multiplayer'),'-I'+resolve(netplayRoot,'include'));
  sources.push(...readdirSync(resolve(root,'cpp/multiplayer')).filter(n=>n.endsWith('.cpp')).map(n=>'cpp/multiplayer/'+n));
  sources.push(relative(root,resolve(netplayRoot,'platform/web/netplay/BrowserPeerTransport.cpp')).replaceAll('\\','/'),...['NetplayProtocol','NetplayCore','FrameDriver','NetplaySession','SessionChannel','RollbackJournal','InputReplay'].map(n=>relative(root,resolve(netplayRoot,'core/netplay',n+'.cpp')).replaceAll('\\','/')));
- if(multiplayerFixtures){common.push('-DTH_MULTIPLAYER_FIXTURES=1');sources.push('../portable/multiplayer/FixtureExports.cpp');}
+ if(multiplayerFixtures){common.push('-DTH_MULTIPLAYER_FIXTURES=1');sources.push(fixture.source);}
 }
 if(game==='th08')sources.push(...['imgui.cpp','imgui_draw.cpp','imgui_freetype.cpp','imgui_tables.cpp','imgui_widgets.cpp'].map(n=>resolve(imgui,n)));
 const shared=resolve(workspace,'portable/sdl'),numeric=resolve(workspace,'portable/numeric'),input=resolve(workspace,'portable/input'),renderer=resolve(shared,'Renderer.cpp');
@@ -68,7 +70,7 @@ await printRuntimeInputs({workspace,root,sources:[...sources,renderer,resolve(ro
 if(printPlan){console.log(JSON.stringify({game,profile,variant:multiplayerFixtures?'multiplayer-fixtures':multiplayer?'multiplayer':'normal',outputDirectory:out,flags,linkFlags,sources},null,2));process.exit(0);}
 if(multiplayer)hud.generate();
 const netplayHeaders=multiplayer?headers(resolve(netplayRoot,'include')):[];
-const fixtureHeaders=multiplayerFixtures?headers(resolve(workspace,'portable/multiplayer')):[];
+const fixtureHeaders=fixture?headers(fixture.directory):[];
 const dialogueHeaders=[resolve(netplayRoot,'include/eagler/input/DialogueGesture.hpp'),resolve(netplayRoot,'include/eagler/audio/WebSfx.hpp')];
 const hash=createHash('sha256');for(const path of [wasmExportHeader,compilerHeader,...headers(resolve(root,'cpp')),...headers(imgui),...headers(shared),...headers(numeric),...headers(input),...netplayHeaders,...hudInputs,...headers(resolve(netplayRoot,'include/eagler/thprac')),...dialogueHeaders,...fixtureHeaders].sort())hash.update(path).update(observed(path));
 const embedded=embeddedInputs(sources,root,observed);
