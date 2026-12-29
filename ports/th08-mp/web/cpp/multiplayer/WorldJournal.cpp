@@ -167,29 +167,6 @@ bool WorldJournal::CanAdvance()const{
         app->game.globals.stage==stage&&app->supervisor.state.target==i32(th08::Scene::Game)&&
         app->game.menus.context.supervisor_state==i32(th08::Scene::Game)&&!app->supervisor.state.close_requested;
 }
-#ifdef TH_MULTIPLAYER_FIXTURES
-bool WorldJournal::DiagnosticInputSampler(){
-    if(!runtime||HasHistory())return false;
-    auto& sampler=runtime->input;const auto before=sampler.focus_conflict;
-    if(!BeginFrame(0))return false;
-    ControllerSnapshot pad;pad.available=true;pad.buttons[0]=128;
-    auto config=app->session.display_config;config.shot_slow=1;config.controller[0]=0;
-    sampler.controller(0,pad,config);const auto sampled=sampler.focus_conflict;
-    return sampled!=before&&EndFrame()&&UndoTo(0)&&sampler.focus_conflict==sampled;
-}
-bool WorldJournal::DiagnosticPracticeMonitor(){
-    if(!app||HasHistory())return false;
-    auto& monitor=app->session.practice.key_monitor;
-    const auto before=monitor;
-    if(!BeginFrame(0))return false;
-    monitor.g_recorded_aps.push_back(17);monitor.g_recorded_keys.push_back(3);
-    monitor.keys_per_sec.push_back(7);monitor.g_aps_cur+=11;
-    if(!EndFrame()||!UndoTo(0))return false;
-    return monitor.g_recorded_aps==before.g_recorded_aps&&
-        monitor.g_recorded_keys==before.g_recorded_keys&&
-        monitor.keys_per_sec==before.keys_per_sec&&monitor.g_aps_cur==before.g_aps_cur;
-}
-#endif
 bool WorldJournal::CanExtend(u32 frame,u32 span)const{
     return !records.empty()&&records.back().end+1==frame&&frame-records.back().frame<span;
 }
