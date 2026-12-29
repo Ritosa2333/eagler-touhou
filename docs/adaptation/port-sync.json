@@ -5016,7 +5016,7 @@
     "th14": {
       "normal": "ports/th14",
       "multiplayer": "ports/th14-mp",
-      "base": "68ed8c16660d0c0a183e3954eb327581561df02e",
+      "base": "b8c817de7cd9e1693877a376101554457052f8cf",
       "history": [
         {
           "kind": "manual",
@@ -5180,6 +5180,14 @@
             "ports/th14-mp/runtimes/th12/portable/sdl/Renderer.hpp"
           ],
           "note": "多人版同步普通版的近裁剪面背景绘制优化，保留可见图元的绘制顺序。"
+        },
+        {
+          "kind": "manual",
+          "base": "68ed8c16660d0c0a183e3954eb327581561df02e",
+          "source": "b8c817de7cd9e1693877a376101554457052f8cf",
+          "targetHead": "647c140c2bf1c77e3595933c4e2b0c048dc19442",
+          "paths": [],
+          "note": "在当前分支沿 b8c817de7 继续同步。它与原记录 68ed8c166 的普通版和多人版目录树逐一相同，普通版树也对应 bf2026107 的第二父提交。"
         }
       ]
     },
