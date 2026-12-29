@@ -303,7 +303,11 @@ bool NetplayRuntime::Finish(bool restarting,bool local_results){
     if(spectator_&&stage_received_){
         if(!stage_playback_.History().Ended()||stage_playback_.Paused()||stage_playback_.Position()<stage_playback_.History().Received())return false;
         retired_=true;return true;
-    }const auto last=core_.LastSimulatedFrame();if(last==Netplay::INVALID_FRAME)return false;
+    }
+    const auto last=core_.LastSimulatedFrame();
+    // A confirmed prefix can be published during a correction. Retiring the
+    // world also requires the correction to be closed at that exact frame.
+    if(last==Netplay::INVALID_FRAME||timeline_.Confirmed(core_)!=last)return false;
     if(ReadOnly()){retired_=true;return true;}
     if(network_){if(!channel_.FlushRetirementFence(core_,last,now_ms_))return Fail("TH15 retirement input flush failed");
         if(!local_results){

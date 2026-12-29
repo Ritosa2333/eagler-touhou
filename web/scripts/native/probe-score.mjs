@@ -1,5 +1,5 @@
 // Development-only observation of the original saved-file boundary.
-import{writeFileSync,mkdirSync}from 'node:fs';import{resolve}from 'node:path';import{oracle,root,sha}from '../../tests/cpp/helpers.mjs';
+import{writeFileSync,mkdirSync}from 'node:fs';import{resolve}from 'node:path';import{oracle,root,sha}from '../../../../../tests/th15/web/cpp/helpers.mjs';
 const m=await oracle(),manager=m.allocate(0x33b54),directory=resolve(root,'artifacts/cpp/analysis/score');mkdirSync(directory,{recursive:true});let writes=[];
 try{
  m.view(0x503d86,1)[0]=0;m.u32(0x4e9a48,0xabcd1234);m.u32(0x4e9a4c,5432);m.replace(0x490f2b,'working directory boundary',()=>0);m.replace(0x402db0,'no previous score file boundary',()=>0,1);
