@@ -1,4 +1,5 @@
 // Set EAGLER_ROOM_SPECTATOR=1 to add a third process joining an active match.
+// EAGLER_ROOM_EXIT_SEAT=0 asks the host to leave first. The default is the guest.
 // node tests/runtime/callback-room.mjs /path/to/installed/bin/th07-mp /path/to/th07.dat
 import assert from 'node:assert/strict';
 import {spawnSync} from 'node:child_process';
@@ -39,7 +40,7 @@ try {
 }
 
 await nativeRoom({
-    game, runtime: game + 'mp',
+    game, runtime: game + 'mp', exitSeat: Number(process.env.EAGLER_ROOM_EXIT_SEAT ?? 1),
     setup: () => ({env: {EAGLER_CALLBACK_ROOM_TRACE: '1'}}),
     spectatorProgress: process.env.EAGLER_ROOM_SPECTATOR==='1' ? line => {
         const match = /^CALLBACK_ROOM_PLAYBACK (\d+)$/.exec(line);

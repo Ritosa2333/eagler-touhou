@@ -13,18 +13,19 @@ import {setTimeout as delay} from 'node:timers/promises';
 // room generation. Each title supplies only its progress signal.
 export async function nativeRoom({
     game, runtime, progress, setup=()=>({}), loadouts=[0,0], checkSave,
-    spectatorProgress, gameArgs=['--limit-presentation-to-60'], gameplayTimeout=30000,
+    spectatorProgress, gameArgs=['--limit-presentation-to-60'], gameplayTimeout=30000, exitSeat=1,
 }) {
     assert.equal(process.platform,'linux');
     assert.equal(process.argv.length,4,'Expected installed '+game+' executable and '+game+'.dat');
     const [entry,archive] = process.argv.slice(2).map(path=>resolve(path));
     const relayDir = resolve(import.meta.dirname,'../../services/relay');
     const {WebSocket} = createRequire(join(relayDir,'package.json'))('ws');
-    const work = mkdtempSync(join(tmpdir(),game+'-room-'));
     const children = new Set(), sockets = new Set();
     const room = runtime+'-8034';
     const players = loadouts.length;
     assert.ok(players===2 || players===3);
+    assert.ok(Number.isInteger(exitSeat) && exitSeat>=0 && exitSeat<players, 'Invalid departing seat');
+    const work = mkdtempSync(join(tmpdir(),game+'-room-'));
     const peers = loadouts.map((loadout,seat)=>({loadout,seat,client:'fixture-player-'+seat,member:'fixture-member-'+seat,frame:0}));
     let error, endpoint, serial;
     function fail(reason) { error ??= reason; }
@@ -145,7 +146,7 @@ export async function nativeRoom({
             endpoint ??= /listening (ws:\/\/127\.0\.0\.1:\d+)/.exec(line)?.[1];
         });
         await wait(()=>endpoint,'local relay');
-        const [host,guest] = peers;
+        const [host] = peers;
         for (const p of peers) {
             p.lobby=connect(p,p.seat?'join':'create');
             await wait(()=>p.lobby.state,'lobby connection');
@@ -162,10 +163,11 @@ export async function nativeRoom({
         await wait(()=>peers.every(p=>p.frame>=120),'active gameplay',gameplayTimeout);
         if (spectatorProgress) await visit(generation,env);
 
-        // SDL handles SIGTERM as a quit request. The host must return without a signal.
+        // SDL handles SIGTERM as a quit request. All other players must return without a signal.
         assert.ok(peers.every(p=>!p.done));
-        assert.ok(guest.proc.kill('SIGTERM'));
-        await wait(()=>peers.every(p=>p.done),'normal exit after guest departure',15000);
+        const departing=exitSeat===0?'host':exitSeat===1?'guest':'seat '+exitSeat;
+        assert.ok(peers[exitSeat].proc.kill('SIGTERM'));
+        await wait(()=>peers.every(p=>p.done),'normal exit after '+departing+' departure',15000);
         for (const p of peers) {
             returned(p);
             p.back.send({type:'run-returned',serial});
@@ -173,7 +175,7 @@ export async function nativeRoom({
         await wait(()=>peers.every(p=>p.back.state.room.phase==='lobby' &&
             peers.every(q=>{ const seat=p.back.state.room.seats[q.seat]; return seat?.clientId===q.client && !seat.offline; })),'all original seats');
         for (const p of peers) checkSave?.(p.save);
-        console.log(game, 'frames', ...peers.map(p=>p.frame), 'guest left first, all games exited normally and returned their seats');
+        console.log(game, 'frames', ...peers.map(p=>p.frame), departing+' left first, all games exited normally and returned their seats');
     } finally {
         for (const socket of sockets) socket.terminate();
         const closing = [...children].map(child=>once(child,'close'));
