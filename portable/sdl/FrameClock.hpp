@@ -1,6 +1,7 @@
 #pragma once
 #include <algorithm>
 #include <cmath>
+#include <eagler/presentation/FrameDeadline.hpp>
 namespace th12host {
 // The same clock drives SDL callbacks on desktop and requestAnimationFrame on Web.
 class FrameClock {
@@ -17,13 +18,19 @@ public:
             return 1;
         }
         period=std::clamp(period,1./9999.,1.);
-        if(previous<0){previous=now;return 0;}
+        if(previous<0||now<previous){previous=now;debt=0;return 0;}
         const double elapsed=std::clamp(now-previous,0.,4*interval);
         debt+=pace?pace(elapsed):elapsed;previous=now;
         // A tick may start on a slightly early callback. Carry that small
         // advance as negative debt so the clock still runs at its target rate.
-        const double available=std::max(0.,debt+std::min(early_tolerance,period/16));
-        const unsigned count=std::min(256u,unsigned(std::floor(available/period)));
+        const auto early=std::min(early_tolerance,period/16);
+        const auto count=eagler::presentation::DueFrameSlots(debt,period,early,256);
+        // Only explicit practice acceleration may consume a batch. Retire
+        // missed live deadlines without discarding the sub-frame phase.
+        if(count&&period>=interval){
+            debt=eagler::presentation::SingleFrameRemainingTime(debt,elapsed,period,early,count,false);
+            return 1;
+        }
         debt-=count*period;return count;
     }
     float alpha(double period=interval)const{return float(std::clamp(debt/period,0.,1.));}
