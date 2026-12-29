@@ -23,6 +23,8 @@ Eagler DATA 内置简、繁中文剧情，单人、合作和观战在进入游�
 
 在仓库根目录执行 `node tests/pc98/packaged-shell.mjs th02 ports/th02/build-eagler` 检查两版模块装载，再用 `node tests/th02/native-browser.mjs ports/th02/build-eagler` 检查实际 IDBFS 读写和画布重绘。后者用测试帧替代原版启动与步进，模拟画布恢复并核实没有重复采样或走步。
 
+用 `node tools/ports/required-tests.mjs tests/pc98/native-input.test.mjs -t th02` 验证短按跨帧保留与复位。将 `TH02_TEST_BUILD` 指向含 `full.mjs` 的构建目录，`TH02_TEST_DATA` 指向自备的 `th02.data`，运行 `node tools/ports/required-tests.mjs tests/th02/confirmed-browser.mjs`。Chromium 对比玩家、纠正后的同伴与观众，核对每帧音效和暂停状态。
+
 ## 源码许可与部署审核
 
 SoEW Native 自有代码按 [GPL-3.0-only](native-solo/LICENSE) 分发，保留上游 [MIT 版权声明](native-solo/LICENSE-MIT-ORIGINAL)。Runtime 随包发布许可证和 [NOTICE](native-solo/NOTICE)。NOTICE 登记编入 WASM 的 th98port 版本和组件；公开部署需要有对应的分发授权，以及与二进制匹配的源码。游戏 DATA、字体和独立音源的权利与代码许可证分开核对。

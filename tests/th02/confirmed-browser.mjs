@@ -5,9 +5,8 @@ import test from 'node:test';
 import {ManagedContent} from '../../ports/th02/web/managed-data.mjs';
 
 const build = process.env.TH02_TEST_BUILD, data = process.env.TH02_TEST_DATA;
-test('TH02 native effects survive correction and publish only once in frame order', {
-  skip: !(build && data) && 'Set TH02_TEST_BUILD and TH02_TEST_DATA',
-}, async () => {
+test('TH02 native effects survive correction and publish only once in frame order', async () => {
+  assert.ok(build && data, 'Set TH02_TEST_BUILD and TH02_TEST_DATA');
   const {launchBrowser} = await import('../../tools/browser/launch.mjs');
   const game = await ManagedContent.open(await readFile(data));
   const browser = await launchBrowser();

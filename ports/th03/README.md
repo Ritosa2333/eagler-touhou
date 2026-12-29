@@ -51,7 +51,7 @@ build/th03mp/th03-mp --content /path/to/th03.data --save /path/to/versus --fonts
 
 第一席使用方向键、Z、X、Shift、Space、Esc 和 Enter，第二席使用 WASD、J、L、K 和 Ctrl。支持 SDL 手柄。F11 切换全屏。桌面 `th03-mp` 和 Android `libth03mp.so` 当前提供本地双人对战，远程房间仍使用网页入口。
 
-在 `TH03_TEST_CLASSIC` 指定编译好的 `classic.js`，并在 `TH03_TEST_DATA` 指定自备的 `th03.data` 后，运行 `node --test tests/th03/native-controls.test.mjs` 可比较旧入口和新核心的逐帧输入，并在 Chromium 验证真实对局的快照恢复与旁观输入。
+用 `node tools/ports/required-tests.mjs tests/pc98/native-input.test.mjs -t th03` 核对双席蓄力、连射与暂停边沿。在 `TH03_TEST_CLASSIC` 指定编译好的 `classic.js`，并在 `TH03_TEST_DATA` 指定自备的 `th03.data` 后，运行 `node tools/ports/required-tests.mjs tests/th03/native-controls.mjs` 可比较旧入口和新核心的逐帧输入，并在 Chromium 验证真实对局的快照恢复与旁观输入。用 `-t "production Wasm"` 选取 4096 帧输入对照时，提供 `TH03_TEST_CLASSIC` 即可。
 
 ## 更新包
 
