@@ -2927,6 +2927,30 @@
               "note": "两侧验收记录分别归档，保留多人版开发入口与原有验证范围。多人版在普通核心上应用合作补丁，测试入口留在多人版 README。"
             }
           ]
+        },
+        "native-core": {
+          "paths": [
+            "CMakeLists.txt",
+            "src",
+            "portable",
+            "tools/build-runtime.mjs"
+          ],
+          "base": "8598b72a8a8efff157056cc7c1ef0787c0963f70",
+          "history": [
+            {
+              "kind": "manual",
+              "base": "bfa7bdf4b33179cd962a0377d4c8e7bc6a916f24",
+              "source": "8598b72a8a8efff157056cc7c1ef0787c0963f70",
+              "targetHead": "12c979c7f1aa24ad992625e3c2f74c3d079811f8",
+              "paths": [
+                "ports/th128-mp/portable/sdl/Host.cmake",
+                "ports/th128-mp/src/game/BulletCollisionRules.cpp",
+                "ports/th128-mp/src/game/GeometryPrecision.hpp",
+                "ports/th128-mp/src/game/PlayerShotTickRules.cpp"
+              ],
+              "note": "普通版和合作版从同一份源码清单编译碰撞与射击判定，共用 GeometryPrecision.hpp。合作版保留 world-coop.patch 和 Windows 临时目录校验。SDL 主程序的 UTF-8 编译设置、C++20 声明和安装回执归普通版，合作版构建目标为核心库。"
+            }
+          ]
         }
       }
     },
