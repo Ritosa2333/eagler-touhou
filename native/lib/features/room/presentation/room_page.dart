@@ -315,7 +315,7 @@ class _RoomPageState extends State<RoomPage> {
     var returned = false;
     try {
       Map<String, Object>? roomStart;
-      if (game.settings.runtime(true) != null) {
+      if (game.multiplayer) {
         final build = await widget.launcher.roomBuild(game);
         if (!mounted ||
             !_stillInRoom(game) ||

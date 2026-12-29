@@ -60,6 +60,15 @@ class GameLaunchService {
     return runner.roomBuild(game);
   }
 
+  Future<bool> _canImport(Game game, bool multiplayer) async {
+    final runner = runtime;
+    if (runner is! NativeGameRuntime || !runner._isDesktop) {
+      return game.settings.runtime(multiplayer) != null;
+    }
+    final session = runner.desktop ?? DesktopGameSession();
+    return await session.installed(game, multiplayer: multiplayer) != null;
+  }
+
   Future<T> withArchivedReplay<T>(
     Game game,
     String name,
@@ -98,9 +107,9 @@ class GameLaunchService {
     if (!isActive()) return null;
     if (data == null &&
         game.data != null &&
-        game.settings.runtime(multiplayer) != null &&
-        requestData != null) {
-      if (!await requestData() || !isActive()) return null;
+        requestData != null &&
+        await _canImport(game, multiplayer)) {
+      if (!isActive() || !await requestData() || !isActive()) return null;
       data = await resources.installedGame(game);
       if (data == null || !isActive()) return null;
     }

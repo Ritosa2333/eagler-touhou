@@ -351,12 +351,12 @@ void main() {
           jsonEncode({...receipt, 'target': 'windows-x64'}),
         );
         await rejected();
-        expect(await DesktopRuntime.installed(root, profile), isNull);
+        expect(await session.installed(title, multiplayer: true), isNull);
         await build.writeAsString(jsonEncode(receipt));
-        expect(await DesktopRuntime.installed(root, profile), isNotNull);
+        expect(await session.installed(title, multiplayer: true), isNotNull);
         await rejected();
         await entry.writeAsString(program.replaceAll('ab', 'ef'));
-        expect(await DesktopRuntime.installed(root, profile), isNull);
+        expect(await session.installed(title, multiplayer: true), isNull);
         await rejected();
         await build.delete();
         await runtime.writeAsString(jsonEncode(declaration));
@@ -471,7 +471,8 @@ void main() {
       await program.create(recursive: true);
       await program.writeAsBytes([1]);
       final target = Abi.current().toString().replaceAll('_', '-');
-      Future<DesktopRuntime?> read() => DesktopRuntime.installed(root, profile);
+      Future<DesktopRuntime?> read() =>
+          DesktopRuntime.installed(root, game('th09'), multiplayer: false);
 
       // Older local builds have neither a release nor a runtime manifest.
       expect(await read(), isNotNull);

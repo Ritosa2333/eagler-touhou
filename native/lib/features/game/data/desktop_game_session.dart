@@ -26,11 +26,11 @@ class DesktopGameSession {
   static bool _running = false;
   static const _roomFramePrefix = 'EAGLER_ROOM ';
 
+  Future<DesktopRuntime?> installed(Game game, {required bool multiplayer}) =>
+      DesktopRuntime.installed(root, game, multiplayer: multiplayer);
+
   Future<NativeRoomBuild?> roomBuild(Game game) async {
-    final runtime = await DesktopRuntime.installed(
-      root,
-      game.settings.runtime(true),
-    );
+    final runtime = await installed(game, multiplayer: true);
     if (runtime == null || runtime.generation == null) {
       debugPrint(
         'Room generation unavailable for ${game.id} | missing or invalid runtime',
@@ -107,10 +107,9 @@ class DesktopGameSession {
     _running = true;
     Directory? touchDirectory;
     try {
-      final profile = game.settings.runtime(multiplayer);
-      if (profile == null) return false;
-      final runtime = await DesktopRuntime.installed(root, profile);
+      final runtime = await installed(game, multiplayer: multiplayer);
       if (runtime == null) return false;
+      final profile = runtime.profile;
       if (roomStart != null) {
         if (!multiplayer || replayPath != null || runtime.generation == null) {
           return false;
