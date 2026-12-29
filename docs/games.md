@@ -35,7 +35,7 @@
 两作的核心检查在仓库根运行 `node tools/ports/required-tests.mjs tests/th06/core.test.mjs tests/th07/core.test.mjs`。两作都要另查普通版隔离和中途观战。
 
 - 装有 SDL3、SDL3_image 和 SDL3_ttf 开发包的 Linux 上，在仓库根运行 [`node tests/runtime/build-normal-isolated.mjs`](../tests/runtime/build-normal-isolated.mjs)，剥离多人源码后分别编译两作普通版。
-- [两作旁观检查](../ports/th07/tests/netplay-spectator-natural-browser.py)的首个参数为作品号。`--join-stage=5` 和 `--join-frame=1800` 可检查切关后中途加入。红魔乡还要看最后一帧播完能否进入本地结算、署名和保存录像。[结算与音乐定位记录](../archive/th06-spectator-browser-20261026/2026-10-26-spectator-browser.md)
+- [两作旁观检查](../tests/th07/netplay-spectator-natural-browser.py)的首个参数为作品号。`--join-stage=5` 和 `--join-frame=1800` 可检查切关后中途加入。红魔乡还要看最后一帧播完能否进入本地结算、署名和保存录像。[结算与音乐定位记录](../archive/th06-spectator-browser-20261026/2026-10-26-spectator-browser.md)
 
 ## th07
 
