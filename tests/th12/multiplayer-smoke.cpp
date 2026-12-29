@@ -103,11 +103,10 @@ void sharedStock(unsigned count) {
     auto& p=mp::pilots[s];p.px=int(s)*100*128;p.py=300*128;p.playerState=1;
     check(p.resources.bombs==2,"TH12 retains original two initial bombs");
   }
-  const auto collect=[&](int type,int seat=0,bool gift=false) {
+  const auto collect=[&](int type,int seat=0) {
     itemManager.reset();item_system::SpawnRequest request;
     request.type=type;request.position={float(seat*100),300};request.speed=0;
     auto* item=itemManager.spawn(request);check(item!=nullptr,"spawn shared stock pickup");
-    item->gift=gift;if(gift)item->recipient=seat;
     tickItems(false);check(!item->active(),"stock pickup is collected through the world");
   };
   for(int fragment:{2,3,4,0}) {
@@ -123,11 +122,18 @@ void sharedStock(unsigned count) {
   collect(6,1);collect(7);
   for(unsigned s=0;s<count;++s)check(mp::pilots[s].resources.lives==4&&mp::pilots[s].resources.bombs==4,
     "one natural life and bomb award one stock to all seats");
-  collect(6,1,true);
-  for(unsigned s=0;s<count;++s)check(mp::pilots[s].resources.lives==(s==1?5:4),"donated life remains exclusive to the recipient");
+  mp::pilots[1].px = 12 * 128;
+  for (int tap = 0; tap < 5; ++tap) { rules(8); rules(0); }
+  for (unsigned s = 0; s < count; ++s)
+    check(mp::pilots[s].resources.lives == (s == 0 ? 3 : s == 1 ? 5 : 4),
+          "donated life remains exclusive to the recipient");
+  for (unsigned f = 0; itemManager.activeCount() && f < 30; ++f) tickItems(false);
+  check(!itemManager.activeCount() && mp::pilots[1].resources.lives == 5,
+        "collecting an already donated life must not award it again");
+  mp::pilots[1].px = 100 * 128;
   mp::pilots[1].resources.lives=8;mp::pilots[1].resources.bombs=9;
   collect(6);collect(7);
-  for(unsigned s=0;s<count;++s)check(mp::pilots[s].resources.lives==(s==1?8:5)&&
+  for(unsigned s=0;s<count;++s)check(mp::pilots[s].resources.lives==(s==0?4:s==1?8:5)&&
     mp::pilots[s].resources.bombs==(s==1?9:5),"each seat independently retains the original stock caps");
   itemManager.reset();Enemy enemy;enemy.drop=6;enemy.dropCounts[6]=1;
   const auto calls=th12::random.calls;dropItems(enemy);
