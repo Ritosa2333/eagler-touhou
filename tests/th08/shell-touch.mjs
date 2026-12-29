@@ -11,13 +11,16 @@ import {SourceTextModule,SyntheticModule,createContext} from 'node:vm';
 // async command queue. Only native/platform dependencies are mocked. Override
 // TH08_SHELL_UNDER_TEST to run the queue regression against a frozen old shell.
 const {IDBFactory}=createRequire(new URL('../../launcher/package.json',import.meta.url))('fake-indexeddb');
-const {runtime, commonRoot, sourcePath, program} = shellPaths('th08');
+const roomShell = shellPaths('th08');
 async function until(predicate,label){
   for(let i=0;i<40;++i){if(predicate())return;await settle();}
   assert.fail('Did not reach '+label);
 }
 
-async function harness({multiplayer=true,holdInitialization=false,temporaryFlags=[],indexedDB=new IDBFactory()}={}){
+async function harness({ordinary=false,multiplayer=!ordinary,holdInitialization=false,temporaryFlags=[],indexedDB=new IDBFactory()}={}){
+  const {commonRoot,program}=roomShell;
+  const runtime=ordinary?resolve(import.meta.dirname,'../../ports/th08/web/sdl-runtime'):roomShell.runtime;
+  const sourcePath=ordinary?resolve(runtime,'shell.mjs'):roomShell.sourcePath;
   const acknowledgments=[],notifications=[],calls=[],errors=[];
   const canvas=events({focus(){},getBoundingClientRect:()=>({left:80,top:0,width:640,height:480})});
   const nodes={canvas,'#screen':canvas,'#error':{textContent:''},'#loading':{textContent:''}};
@@ -78,7 +81,7 @@ async function harness({multiplayer=true,holdInitialization=false,temporaryFlags
       arrayBuffer:async()=>new Uint8Array([1,2,3,4]).buffer};
   };
   const context=createContext({window,parent,document,location,innerWidth:800,innerHeight:480,
-    navigator:{},URL,URLSearchParams,TextEncoder,TextDecoder,Uint8Array,Uint32Array,Int32Array,ArrayBuffer,
+    navigator:{},DOMException,URL,URLSearchParams,TextEncoder,TextDecoder,Uint8Array,Uint32Array,Int32Array,ArrayBuffer,
     performance:{now:()=>3000,mark(){}},indexedDB,fetch,
     console:{log(){},warn(){},debug(){},error:value=>errors.push(String(value))},
     setInterval:(fn,ms)=>setInterval(fn,ms).unref(),clearInterval,
@@ -136,8 +139,8 @@ async function harness({multiplayer=true,holdInitialization=false,temporaryFlags
     requestReplay(){heap[256/4+9]=1;Module.runtimeFinish(0,0);}
   };
 }
-test('real shell: the Launcher owns both accepted and rejected native keys', async () => {
-  const h = await harness();
+for (const ordinary of [true, false]) test(`${ordinary?'ordinary':'multiplayer'} shell: the Launcher owns both accepted and rejected native keys`, async () => {
+  const h = await harness({ordinary});
   await h.start();
   checkKeyboardOwnership(h.context, h.window, () => h.calls.filter(call => call[0] === 'key')
     .map(call => call[2] ? 'down' : 'up'));
@@ -362,9 +365,34 @@ test('a temporary TH08 room reads the current score and never mounts a writer',a
   assert.deepEqual(h.errors,[]);
 });
 
+test('the ordinary TH08 mount guards migration and rejects writes after the parent releases it',async()=>{
+  const h=await harness({ordinary:true,holdInitialization:true});
+  const writer=new AbortController(),bindings=[],directions=[];
+  h.parent.__eaglerSoloSaveSignalV1=(...args)=>{bindings.push(args);return writer.signal;};
+  const {FS,IDBFS}=h.Module;
+  let backend;
+  FS.analyzePath=path=>({exists:path!=='/savesth08/.migration-v3'});
+  FS.mount=(type,options,path)=>{assert.equal(path,'/savesth08');backend=type;};
+  FS.syncfs=(populate,done)=>backend.syncfs({},populate,done);
+  IDBFS.syncfs=(_,populate,done)=>IDBFS.reconcile(populate?'remote':'local',populate?'local':'remote',done);
+  IDBFS.getLocalSet=(_,done)=>done(null,'local');
+  IDBFS.getRemoteSet=(_,done)=>done(null,'remote');
+  IDBFS.reconcile=(from,to,done)=>{directions.push([from,to]);done();};
+  await h.ready();
+  assert.deepEqual(directions,[['remote','local'],['local','remote']]);
+  assert.deepEqual([...FS.readFile('/savesth08/.migration-v3')],[1]);
+  await h.request({command:'write',path:'score.dat',bytes:[9]});
+  writer.abort();
+  const id=h.send({command:'write',path:'score.dat',bytes:[7]});
+  await until(()=>h.ack(id),'rejected stale save');
+  assert.equal(h.ack(id).ok,false);
+  assert.equal(directions.length,3);
+  assert.deepEqual(bindings,[['th08',23]]);
+});
+
 test('the primary TH08 runtime retains its writable mount and original replies',async()=>{
-  for(const multiplayer of [false,true]){
-    const h=await harness({multiplayer});
+  for(const options of [{ordinary:true},{multiplayer:false},{multiplayer:true}]){
+    const h=await harness(options);
     await h.ready();
     const ready=h.notifications.find(row=>row.event==='ready');
     assert(!('temporarySave' in ready));
