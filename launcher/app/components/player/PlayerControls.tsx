@@ -178,10 +178,15 @@ export function PlayerControls({
           network={network}
           calibration={session.calibration}
           onReturn={() => {
-            if (room.room && network.connection?.ended) {
+            if (room.room && network.returnToRoom) {
+              const sameRun = () => {
+                const current = session.room.service.getSnapshot();
+                return current.epoch === room.epoch && current.startSerial === room.startSerial;
+              };
+              if (!sameRun() || !gameplay?.getSnapshot().returnToRoom) return;
               void session
                 .requestRuntimeClose()
-                .then((closed) => (closed ? navigation.closeRoomFullscreen() : undefined))
+                .then((closed) => (closed && sameRun() ? navigation.closeRoomFullscreen() : undefined))
                 .catch(session.reportError);
             } else if (room.room)
               void session.exitRoomPlayerFullscreen().then(navigation.closeRoomFullscreen).catch(session.reportError);

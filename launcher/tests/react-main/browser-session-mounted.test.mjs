@@ -5748,7 +5748,8 @@ for(const failure of ['first frame','gameplay path'])test(`actual BrowserLaunche
  }finally{timers.restore();}
 });
 
-for(const game of multiplayerGames) test(`actual BrowserLauncher: ${game} Return to room restores its native menu and reuses the engine for the next start`,async()=>{
+for (const [game, recovery] of [...multiplayerGames.map(game => [game]), ['th08', 'embedded'], ['th08', 'fullscreen']])
+test(`actual BrowserLauncher: ${game} ${recovery ? recovery + ' reconnecting ' : ''}Return to room restores its native menu and reuses the engine for the next start`,async()=>{
  const product=game+'mp',fixture=mountedRoomFixture(game);
  const f=await mountSyncedRoom({initial:`/?game=${product}&mpRoom=1234`,...fixture,seedStorage(storage){
   storage.values.set(api.gamePreferenceStorageKey(product),JSON.stringify({music:'none',options:{touchEnabled:true,thpracEnabled:false}}));
@@ -5771,7 +5772,34 @@ for(const game of multiplayerGames) test(`actual BrowserLauncher: ${game} Return
  await React.act(async () => f.native.emit('first-frame', firstFrame));
  await until(()=>session.getSnapshot().roomLaunchStage===null,'gameplay path settled');
  assert.equal(session.getSnapshot().roomPlayerExpanded,true,'Start already expands the game for player input');
- if (peer) {
+ if (recovery) {
+  peer.isRecovering = () => true;
+  await until(() => session.getGameplayNetwork().getSnapshot().connection?.reconnecting, 'peer is reconnecting');
+  if (recovery === 'embedded') {
+   await click('#fullscreenToggle');
+   assert.equal(f.fullscreen,null);
+   assert.equal(session.getRuntime().getSnapshot().launched,true,'leaving fullscreen alone keeps the game running');
+   assert.equal(f.outbound.some(message => message.command === 'return-room'),false);
+   const stale = node('#netplayConnectionReturn');
+   await React.act(async () => {
+    peer.isRecovering = () => false;
+    session.getGameplayNetwork().refresh();
+    stale.click();
+   });
+   assert.equal(session.getRuntime().getSnapshot().launched,true,'a stale button cannot exit an already recovered game');
+   peer.isRecovering = () => true;
+   await React.act(async () => session.getGameplayNetwork().refresh());
+  }
+  const button = node('#netplayConnectionReturn');
+  assert.equal(button.textContent,'返回房间');
+  f.syncMode = 'hold';
+  await React.act(async () => {button.click(); button.click();});
+  await until(() => f.pendingSync.length === 1,'a double click starts a single save while reconnecting');
+  assert.equal(f.outbound.some(message => message.command === 'return-room'),false,'return waits for the save');
+  peer.isRecovering = () => false;
+  f.syncMode = 'auto';
+  await React.act(async () => f.native.respond(f.pendingSync.shift()));
+ } else if (peer) {
   peer.disconnected=true;
   await until(()=>session.getGameplayNetwork().getSnapshot().returnToRoom,'ended connection offers Return to room');
   await click('#netplayConnectionReturn');
@@ -5783,6 +5811,13 @@ for(const game of multiplayerGames) test(`actual BrowserLauncher: ${game} Return
  assert.equal(session.getRuntime().getSnapshot().roomPreview,true);
  assert.equal(session.getRuntime().getSnapshot().epoch,epoch);assert.equal(node('#gameFrame'),frame);
  assert.equal(f.outbound.filter(m=>m.command==='return-room').length,1,'Return ends the failed run even when presentation is already collapsed');
+ if (recovery) {
+  const departure = f.outbound.findLast(message => message.command === 'return-room');
+  assert.equal(departure.leaveRun,true);
+  assert.equal(departure.launchSerial,f.outbound.findLast(message => message.command === 'launch').launchSerial);
+  assert.equal(session.room.service.getSnapshot().seat,0);
+  assert.equal(socket.closes.length,0,'the player stays in the room');
+ }
  assert.equal(f.navigations.length,navigations);assert.equal(f.dataReads.length,reads);
  if (peer) peer.disconnected=false;
  await React.act(async()=>socket.message({type:'state',room:{...room,phase:'lobby',seats:room.seats.map(seat=>({...seat,ready:false}))}}));
