@@ -123,6 +123,16 @@ bool pump_android_lifecycle(){
     }
     return !stopping;
 }
+
+// Loading can outlast an Android surface. Let SDL bind the foreground window
+// before uploading more resources or initializing the first scene.
+bool resume_android_loading(){
+    while(pump_android_lifecycle()){
+        if(!android_lifecycle.IsPaused())return true;
+        SDL_Delay(10);
+    }
+    return false;
+}
 #endif
 
 bool graphics_ok(){
@@ -760,7 +770,23 @@ int main(int argc,char** argv){
     }
     const auto total=sdl_prepare_total();
     th08::u32 prepared=0;
-    for(;prepared<total;++prepared)if(sdl_prepare_next()<0)break;
+#ifdef __ANDROID__
+    Uint64 next_event_pump=0;
+#endif
+    for(;prepared<total;++prepared){
+#ifdef __ANDROID__
+        if(SDL_GetTicks()>=next_event_pump){
+            if(!resume_android_loading())break;
+            next_event_pump=SDL_GetTicks()+16;
+        }
+#endif
+        if(sdl_prepare_next()<0)break;
+    }
+#ifdef __ANDROID__
+    if(stopping||!resume_android_loading()){
+        result=exit_code;
+    }else
+#endif
     if(prepared!=total||!sdl_game_initialize()){
         SDL_LogError(SDL_LOG_CATEGORY_APPLICATION,"Cannot prepare th08 (%u/%u): %s",prepared,total,SDL_GetError());
     }else if(!options.replay.empty()){
