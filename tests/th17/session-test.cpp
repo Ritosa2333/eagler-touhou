@@ -245,6 +245,10 @@ void scenario(unsigned seats, bool rollback) {
         for(unsigned i=0;i<3;++i){
             require(sessions[0].tick(worlds[0])==waiting&&sessions[0].repair_pending()&&sessions[0].forward_deferred(),
                     "a sliced repair defers the unused forward tick");
+            require(sessions[0].prediction_head()==8&&sessions[0].next_frame()==5+i,
+                    "a replay slice moves only the simulation cursor");
+            require(sessions[0].confirmed_frames()==5&&!sessions[0].retire(now),
+                    "a completed prefix does not permit retirement during repair");
             require(worlds[0].frames_committed==5&&worlds[0].bombs_committed==3,
                     "contiguous corrected output is committed once before yielding");
             if(i==0){
