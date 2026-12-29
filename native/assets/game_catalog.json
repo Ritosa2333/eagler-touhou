@@ -1011,6 +1011,22 @@
             "replayFileName"
           ],
           "replayTiming": "paced"
+        },
+        "multiplayer": {
+          "product": "th12mp",
+          "target": "th12-mp",
+          "flags": [
+            "hitbox",
+            "limit60",
+            "vsync",
+            "pixelPerfect",
+            "renderScale",
+            "desktopTouch",
+            "resourceComponents",
+            "nativeTables",
+            "highRefresh",
+            "fullMusic"
+          ]
         }
       },
       "languages": [
@@ -1272,6 +1288,18 @@
             "resourceComponents"
           ],
           "replayTiming": "paced"
+        },
+        "multiplayer": {
+          "product": "th17mp",
+          "target": "th17-mp",
+          "flags": [
+            "hitbox",
+            "vsync",
+            "pixelPerfect",
+            "renderScale",
+            "desktopTouch",
+            "resourceComponents"
+          ]
         }
       }
     },
