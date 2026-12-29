@@ -81,7 +81,9 @@ struct Signals {
     std::vector<std::shared_ptr<rtc::WebSocket>> incoming;
 };
 
-void verify() {
+enum class GuestSignal { Closed, Delayed };
+
+void verify(GuestSignal signal, Room::Route initial) {
     rtc::WebSocketServer::Configuration config;
     config.port = 0;
     config.bindAddress = "127.0.0.1";
@@ -94,7 +96,7 @@ void verify() {
     Room players[2];
     std::shared_ptr<rtc::WebSocket> sockets[2];
     Datagram rendezvous;
-    Forwarder swarm;
+    Forwarder first, swarm;
     for (int seat : {0, 1}) {
         const auto url = "ws://127.0.0.1:" + std::to_string(server.port()) + "/" +
                          std::to_string(seat) + "?signal=1&run=7";
@@ -105,8 +107,9 @@ void verify() {
         do {
             for (auto &player : players) {
                 player.Pump();
-                if (player.Failed()) throw std::runtime_error(player.LastError());
+                if (player.Failed()) throw std::runtime_error(std::string(reason) + ": " + player.LastError());
             }
+            first.pump();
             swarm.pump();
             if (ready()) return;
             std::this_thread::sleep_for(1ms);
@@ -138,25 +141,36 @@ void verify() {
         }, type);
         return message;
     };
-    for (int seat : {0, 1}) send(seat, {{"type","native-udp-start"}, {"runNumber", 77},
-        {"roomKey","123456"}, {"rendezvous", rendezvous.endpoint()}, {"registration",std::to_string(seat)}});
-    unsigned ports[2]{};
-    wait([&] {
-        rendezvous.pump([&](ENetAddress from, ENetBuffer buffer, std::uint8_t *data) {
-            check(buffer.dataLength == 1 && (data[0] == '0' || data[0] == '1'), "unexpected mapping");
-            ports[data[0] - '0'] = from.port;
-        });
-        return ports[0] && ports[1];
-    }, "missing direct registrations");
-    for (int seat : {0, 1}) send(seat, {{"type","native-udp-peer"},
-        {"endpoint", "127.0.0.1:" + std::to_string(ports[1-seat])}});
+    const bool fromSwarm = initial == Room::Route::Swarm;
+    const Json initialWorker = fromSwarm ? Json(1) : Json(nullptr);
+    if (fromSwarm) {
+        for (int seat : {0, 1}) send(seat, {{"type","native-udp-swarm"}, {"runNumber",77},
+            {"roomKey","123456"}, {"address",first.relay.endpoint()}, {"peer",first.relay.endpoint()}, {"code",seat}});
+    } else {
+        for (int seat : {0, 1}) send(seat, {{"type","native-udp-start"}, {"runNumber", 77},
+            {"roomKey","123456"}, {"rendezvous", rendezvous.endpoint()}, {"registration",std::to_string(seat)}});
+        unsigned ports[2]{};
+        wait([&] {
+            rendezvous.pump([&](ENetAddress from, ENetBuffer buffer, std::uint8_t *data) {
+                check(buffer.dataLength == 1 && (data[0] == '0' || data[0] == '1'), "unexpected mapping");
+                ports[data[0] - '0'] = from.port;
+            });
+            return ports[0] && ports[1];
+        }, "missing direct registrations");
+        for (int seat : {0, 1}) send(seat, {{"type","native-udp-peer"},
+            {"endpoint", "127.0.0.1:" + std::to_string(ports[1-seat])}});
+    }
     for (int seat : {0, 1})
-        check(receive(seat, "native-udp-ready").at("path") == "direct", "wrong initial route");
+        check(receive(seat, "native-udp-ready").at("path") == (fromSwarm ? "swarm" : "direct"),
+              "wrong initial route");
     for (int seat : {0, 1}) {
         send(seat, {{"type","route"}, {"mode","native-udp"}});
-        send(seat, {{"type","udp-routes"}, {"direct",true}, {"workers",{0}}, {"worker",nullptr}});
+        send(seat, {{"type","udp-routes"}, {"direct",true}, {"workers",{0,1}}, {"worker",initialWorker}});
     }
     wait([&] { return players[0].ManualRoutes(1) && players[1].ManualRoutes(0); }, "no route choices");
+    for (int seat : {0, 1})
+        check(players[seat].ManualRoutes(1-seat)->current == (fromSwarm ? 1 : Room::Routes::direct),
+              "initial route list did not identify the active worker");
     const auto request = [&](unsigned id, unsigned run) {
         check(players[0].SelectRoute(1, 0), "worker zero not selectable");
         check(receive(0, "udp-switch").at("worker") == 0, "wrong worker");
@@ -169,19 +183,42 @@ void verify() {
     request(1, 78);
     for (int seat : {0, 1}) {
         check(receive(seat,"udp-switch-failed").at("id") == 1, "changed run accepted");
-        check(players[seat].LinkStatus(1-seat).route == Room::Route::Nat4, "lost old route on failed switch");
+        check(players[seat].LinkStatus(1-seat).route == initial, "lost old route on failed switch");
     }
     request(2, 77);
-    for (int seat : {0, 1})
+    for (int seat : {0, 1}) {
         check(receive(seat,"udp-switch-ready").at("id") == 2, "candidate not prepared");
-    const Bytes old{7,8}, next{9,10,20,30,40,50,60,70}, input{11,12};
-    send(1, {{"type","udp-switch-commit"}, {"id",1}}); // delayed decision for the rejected offer
+        check(players[seat].LinkStatus(1-seat).revision == 0, "readiness alone switched the route");
+    }
+    const Bytes old{7,8,17,18,27,28}, next{9,10,20,30,40,50,60,70}, input{11,12};
+    // Vary the advertised choices to observe when the guest has consumed
+    // both the list and any preceding decision on that WebSocket.
+    const auto guestList = [&](Json worker, Json workers) {
+        send(1, {{"type","udp-routes"}, {"direct",true}, {"workers",workers}, {"worker",worker}});
+        const Room::Routes *routes = nullptr;
+        wait([&] {
+            routes = players[1].ManualRoutes(0);
+            return routes && routes->choices.size() == workers.size() + 1;
+        }, "guest stopped receiving route lists");
+        return routes;
+    };
+    send(1, {{"type","udp-switch-commit"}, {"id",1}}); // rejected offer
+    const auto *pending = guestList(initialWorker, {0,1,2});
+    check(pending->busy && players[1].LinkStatus(0).revision == 0,
+          "stale commit switched the pending candidate");
+    if (signal == GuestSignal::Delayed) {
+        players[1].RefreshRoutes(0);
+        receive(1, "udp-routes"); // its reply will be held ahead of the commit
+    }
+    if (fromSwarm) first.dropOnce = old;
     check(players[0].SendControl(old.data(), old.size()), "old control rejected");
-    // The guest must recover via the old channel's ordered finish marker.
+    // The guest must recover via the old channel's ordered finish marker,
+    // including when its WebSocket has stalled without reporting a close.
     send(0, {{"type","udp-switch-commit"}, {"id",2}});
-    sockets[1]->close();
+    if (signal == GuestSignal::Closed) sockets[1]->close();
     wait([&] { return players[0].LinkStatus(1).revision && players[1].LinkStatus(0).revision; },
-         "one-sided commit stranded the guest");
+         signal == GuestSignal::Closed ? "closed signaling stranded the guest"
+                                       : "delayed signaling stranded the guest");
     for (int seat : {0, 1}) {
         const auto link = players[seat].LinkStatus(1-seat);
         check(link.route == Room::Route::Swarm && link.revision == 1, "switch committed more than once");
@@ -190,12 +227,25 @@ void verify() {
     check(players[0].SendRepairTo(1, next.data(), next.size()), "new repair rejected");
     Bytes packet;
     wait([&] { return players[1].Poll(&packet); }, "old control lost");
-    check(packet == old, "new repair overtook old control");
+    check(packet == old && first.dropOnce.empty(), "new repair overtook old control");
     wait([&] { return players[1].Poll(&packet); }, "repair did not survive packet loss");
     check(packet == next && swarm.dropOnce.empty() && swarm.forwarded, "wrong repair after loss");
     check(players[1].SendTo(0, input.data(), input.size()), "guest input rejected");
     wait([&] { return players[0].Poll(&packet); }, "guest input lost");
     check(packet == input && !players[1].Poll(&packet), "input mismatch or duplicate repair");
+    if (signal == GuestSignal::Delayed) {
+        const auto *routes = players[1].ManualRoutes(0);
+        check(routes && !routes->busy && routes->current == 0 && routes->result == Room::Routes::Result::Switched,
+              "guest did not finish the switch with live signaling");
+        const auto notice = routes->notice;
+        const auto *refreshed = guestList(initialWorker, {0,1});
+        check(!players[1].SelectRoute(0, 0) && refreshed->current == 0,
+              "delayed route list made the active worker selectable again");
+        send(1, {{"type","udp-switch-commit"}, {"id",2}});
+        const auto *after = guestList(0, {0,1,2});
+        check(after->notice == notice && players[1].LinkStatus(0).revision == 1,
+              "late commit applied the same handoff twice");
+    }
     for (auto &player : players) player.Shutdown();
     server.stop();
 }
@@ -203,8 +253,11 @@ void verify() {
 
 int main() {
     if (enet_initialize() != 0) return 1;
-    try { verify(); }
-    catch (const std::exception &error) {
+    try {
+        verify(GuestSignal::Closed, Room::Route::Nat4);
+        verify(GuestSignal::Delayed, Room::Route::Nat4);
+        verify(GuestSignal::Delayed, Room::Route::Swarm);
+    } catch (const std::exception &error) {
         std::fprintf(stderr, "%s\n", error.what());
         enet_deinitialize();
         return 1;
