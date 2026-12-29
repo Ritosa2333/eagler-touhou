@@ -1676,8 +1676,7 @@ for (const stage of ['marker','leases','ready']) for (const action of ['return',
   });
 }
 
-async function runningSoloWithFiles(game) {
-  const f = migrationPage();
+async function runningSoloWithFiles(game, f = migrationPage()) {
   await f.markMigrated(game);
   const preparing = f.service.prepare(managedPlan(game));
   await vi.waitFor(() => assert.equal(f.navigated().length,1));
@@ -1829,6 +1828,60 @@ for (const stage of ['title','dialog','sync','declined']) {
     assert.equal(f.retirements.length,1);
   });
 }
+
+test('runtime: losing the coordination database cannot acknowledge a finished game', async () => {
+  const f = migrationPage(), factory = f.host.indexedDB;
+  const open = factory.open.bind(factory);
+  let coordination;
+  factory.open = (name, ...args) => {
+    const request = open(name,...args);
+    if (name === 'eagler:solo-save:/savesth09')
+      request.addEventListener('success', () => {coordination = request.result;});
+    return request;
+  };
+  await runningSoloWithFiles('th09', f);
+  await f.legacy('th09');
+  const signal = f.host.__eaglerSoloSaveSignalV1('th09',f.service.getSnapshot().epoch);
+  f.event('exit',{status:'success'});
+  const closing = f.service.close({discardUnsaved:true});
+  await vi.waitFor(() => assert.equal(f.quits.length,1));
+  forceCloseDatabase(coordination);
+  await vi.waitFor(() => assert.equal(signal.aborted,true));
+  const acknowledgedByLoss = f.quits[0].signal.aborted || f.retirements.length > 0;
+  f.quits[0].resolve(true);
+  assert.equal(await closing,true);
+  assert.equal(acknowledgedByLoss,false);
+  assert.equal(f.retirements.length,1);
+});
+
+test('runtime: a second old document during the title Quit warning requires its own confirmation', async () => {
+  const f = await runningSoloWithFiles('th08');
+  await f.legacy('th08');
+  f.event('exit',{status:'success'});
+  const closing = f.service.close({discardUnsaved:true});
+  await vi.waitFor(() => assert.equal(f.quits.length,1));
+  await f.legacy('th08','1-another');
+  f.quits[0].resolve(true);
+  await vi.waitFor(() => assert.equal(f.quits.length,2));
+  assert.equal(f.retirements.length,0);
+  f.quits[1].resolve(true);
+  assert.equal(await closing,true);
+  assert.equal(f.syncs(),0);
+});
+
+test('runtime: frame teardown cancels the title Quit warning without an acknowledgement', async () => {
+  const f = await runningSoloWithFiles('th10');
+  await f.legacy('th10');
+  f.event('exit',{status:'success'});
+  const closing = f.service.close({discardUnsaved:true});
+  await vi.waitFor(() => assert.equal(f.quits.length,1));
+  f.frame.isConnected = false;
+  f.service.disposeDetachedFrame();
+  assert.equal(await closing,false);
+  assert.equal(f.quits[0].signal.aborted,true);
+  assert.equal(f.retirements.length,0);
+  assert.equal(f.syncs(),0);
+});
 
 test('runtime: modern room or file leases cannot hold up a normal exit', async () => {
   const f = await runningSoloWithFiles('th08');

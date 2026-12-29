@@ -409,7 +409,7 @@ export function createRuntimeService(options: RuntimeServiceOptions) {
   let preflight: PreflightOwner | null = null;
   let preflightEpoch: number | null = null;
   let closing: Promise<boolean> | null = null;
-  let liveClose: AbortController | null = null;
+  let closeStep: AbortController | null = null;
   let fileClosing: Promise<boolean> | null = null;
   interface FileSessionOwner { token: RuntimeSessionToken; promise: Promise<unknown>; invalidated: boolean; restarting: boolean; invalidate(): void }
   let fileSession: FileSessionOwner | null = null;
@@ -456,10 +456,10 @@ export function createRuntimeService(options: RuntimeServiceOptions) {
   let retiringWriter: ReturnType<typeof observeBlankFrame> | null = null;
   // An IndexedDB request queued behind a frozen page may never get even a
   // blocked event. Bound the storage operation, never the player's decision.
-  async function saveQuery<T>(task: Promise<T>, signal?: AbortSignal) {
+  async function saveQuery<T>(task: Promise<T>, signal?: AbortSignal, timeoutKey: 'error.storageTimeout' | 'cloudSave.migrationCheckTimeout' = 'error.storageTimeout') {
     const timeout = new AbortController();
     const linked = linkAbortSignals(timeout.signal, saveWriter?.signal, signal);
-    const timer = timers.setTimeout(() => timeout.abort(new Error(options.translate('cloudSave.migrationCheckTimeout'))),
+    const timer = timers.setTimeout(() => timeout.abort(new Error(options.translate(timeoutKey))),
       options.timeouts?.command ?? 15_000);
     try {return await waitWithAbort(task, linked.signal);}
     finally {timers.clearTimeout(timer); linked.dispose();}
@@ -482,6 +482,7 @@ export function createRuntimeService(options: RuntimeServiceOptions) {
     return saveWriter.signal;
   }
   function retireSaveWriter() {
+    closeStep?.abort();
     if (frame.isConnected === false) retiringWriter?.finish();
     const writer = saveWriter;
     if (!writer) return;
@@ -841,7 +842,7 @@ export function createRuntimeService(options: RuntimeServiceOptions) {
         invalidateFileSession();
         rejectPending(new RuntimeSessionSupersededError());
         update({phase: 'exited', exit, ready: false, launched: false, saveUnavailable: true});
-        liveClose?.abort();
+        closeStep?.abort();
       } else {
         reset(success ? 'exited' : 'error', success ? null : 'Runtime exited abnormally', exit, saveRisk);
       }
@@ -1136,7 +1137,7 @@ export function createRuntimeService(options: RuntimeServiceOptions) {
     let temporarySave: boolean | undefined;
     let migration: FirstSaveMigration | null = null;
     async function migrationQuery<T>(task: Promise<T>) {
-      try {return await saveQuery(task, signal);}
+      try {return await saveQuery(task, signal, 'cloudSave.migrationCheckTimeout');}
       finally {assertOperation();}
     }
     function discardDocument(owner: RuntimeSessionToken, reason: unknown) {
@@ -1786,6 +1787,11 @@ export function createRuntimeService(options: RuntimeServiceOptions) {
     update({fileOperationBusy: true});
     return session.promise as Promise<T>;
   }
+  async function runCloseStep(step: (signal: AbortSignal) => Promise<boolean>) {
+    closeStep = new AbortController();
+    try {return await step(closeStep.signal);}
+    finally {closeStep = null;}
+  }
   async function saveBeforeExit(token: RuntimeSessionToken, save: () => Promise<boolean>, signal: AbortSignal) {
     const writer = saveWriter, tabs = writer?.olderTabs, game = snapshot.game;
     if (!snapshot.launched || snapshot.fileOnly || !game || !writer || !tabs || !options.confirmLegacyExit)
@@ -1821,21 +1827,21 @@ export function createRuntimeService(options: RuntimeServiceOptions) {
       saved = true;
     }
   }
-  async function confirmFinishedGame(token: RuntimeSessionToken) {
+  async function confirmFinishedGame(token: RuntimeSessionToken, signal: AbortSignal) {
     const writer = saveWriter, tabs = writer?.olderTabs, game = snapshot.game;
     if (!writer || !tabs || !game || !options.confirmLegacyQuit) return true;
     // No further sync is possible. A failed read still warrants a warning.
     for (;;) {
       let ids: string[] | null;
-      try {ids = await saveQuery(tabs.conflicts());}
+      try {ids = writer.assert() ? await saveQuery(tabs.conflicts(), signal) : null;}
       catch (error) {if (writer.assert()) warn(error); ids = null;}
-      if (!sessions.isCurrent(token)) return false;
-      if (!writer.assert() || ids?.length === 0) return true;
-      const confirmed = await options.confirmLegacyQuit(game, writer.signal);
-      if (!sessions.isCurrent(token)) return false;
-      if (!writer.assert()) return true;
-      if (!confirmed) return false;
-      if (!ids) return true;
+      if (signal.aborted || !sessions.isCurrent(token)) return false;
+      if (ids?.length === 0) return true;
+      // Losing the coordination connection is not consent to drop the
+      // product lock. Only retiring the session can cancel this prompt.
+      const confirmed = await options.confirmLegacyQuit(game, signal);
+      if (!confirmed || signal.aborted || !sessions.isCurrent(token)) return false;
+      if (!ids || !writer.assert()) return true;
       tabs.confirm(ids);
     }
   }
@@ -1862,19 +1868,14 @@ export function createRuntimeService(options: RuntimeServiceOptions) {
     const task = (async () => {
       if (!discardUnsaved && !dryRun && token && snapshot.ready) {
         update({ phase: 'saving', saveError: null, closeError: null });
-        liveClose = new AbortController();
-        const {signal} = liveClose;
-        let leave: boolean;
-        try {
-          leave = await saveBeforeExit(token, () => confirmRuntimeClose({
-            runtimeReady: () => sessions.isCurrent(token) && snapshot.ready,
-            sync,
-            decide: async error => {
-              if (sessions.isCurrent(token)) update({ saveError: errorText(error) });
-              return decide ? decide(error, signal) : 'stay';
-            },
-          }), signal);
-        } finally {liveClose = null;}
+        const leave = await runCloseStep(signal => saveBeforeExit(token, () => confirmRuntimeClose({
+          runtimeReady: () => sessions.isCurrent(token) && snapshot.ready,
+          sync,
+          decide: async error => {
+            if (sessions.isCurrent(token)) update({ saveError: errorText(error) });
+            return decide ? decide(error, signal) : 'stay';
+          },
+        }), signal));
         if (terminalLossEpoch === token.id) return false;
         if (!sessions.isCurrent(token)) return !detachedFrameLost;
         // An explicit Stay resolves the pending close decision, including a
@@ -1884,7 +1885,10 @@ export function createRuntimeService(options: RuntimeServiceOptions) {
       if (!token || sessions.isCurrent(token)) {
         if (beforeReset) await beforeReset();
         if (token && !sessions.isCurrent(token)) return !detachedFrameLost && terminalLossEpoch === null;
-        if (token && snapshot.phase === 'exited' && !await confirmFinishedGame(token)) return false;
+        if (token && snapshot.phase === 'exited') {
+          const confirmed = await runCloseStep(signal => confirmFinishedGame(token, signal));
+          if (!confirmed || !sessions.isCurrent(token)) return false;
+        }
         const cleared = reset();
         if (cleared && (retiringWriter || beforeReset || options.onFrameRetired)) await waitForBlankFrame();
         if (cleared) options.onFrameRetired?.();
@@ -1894,7 +1898,7 @@ export function createRuntimeService(options: RuntimeServiceOptions) {
     })().catch(error => {
       // A dismissed/rejected UI decision is not consent to leave and must not
       // strand the service in its transient saving state.
-      if (token && sessions.isCurrent(token)) update({ phase: previousPhase, saveError: errorText(error) });
+      if (token && sessions.isCurrent(token)) update({ phase: snapshot.exit ? snapshot.phase : previousPhase, saveError: errorText(error) });
       throw error;
     }).finally(() => { if (closing === task) closing = null; });
     closing = task; return task;
