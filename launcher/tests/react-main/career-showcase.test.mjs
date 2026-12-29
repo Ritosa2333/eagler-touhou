@@ -9,7 +9,7 @@ let api, work;
 before(async () => {
   work = await mkdtemp(resolve(project, '.cache/career-chart-'));
   const outfile = resolve(work, 'records.mjs');
-  await build({absWorkingDir: project, stdin: {resolveDir: project, contents: "export * from './app/components/launcher/tracker-records.ts'; export * from './app/components/launcher/tracker-grid.ts'; export * from './app/components/launcher/tracker-renderer.ts';"}, outfile, bundle: true, platform: 'node', format: 'esm', logLevel: 'silent'});
+  await build({absWorkingDir: project, stdin: {resolveDir: project, contents: "export * from './app/components/launcher/tracker-records.ts'; export * from './app/components/launcher/tracker-grid.ts'; export * from './app/components/launcher/tracker-renderer.ts';"}, outfile, bundle: true, loader: {'.webp': 'dataurl'}, platform: 'node', format: 'esm', logLevel: 'silent'});
   api = await import(pathToFileURL(outfile).href);
 });
 after(async () => {await rm(work, {recursive: true, force: true});});
