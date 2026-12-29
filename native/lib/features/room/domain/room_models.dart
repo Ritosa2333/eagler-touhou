@@ -230,6 +230,7 @@ class RoomSnapshot {
     this.rules = const {},
     this.timing,
     this.serial = 0,
+    this.settingsVersion,
     this.title,
     this.startTiming = const {},
     this.startupRoutes = const [],
@@ -243,6 +244,7 @@ class RoomSnapshot {
   final Map<RoomRule, Object> rules;
   final RoomTiming? timing;
   final int serial;
+  final int? settingsVersion;
   final String? title;
   final Map<String, Object> startTiming;
   final List<String> startupRoutes;
@@ -254,6 +256,10 @@ class RoomSnapshot {
     final count = json['playerCount'];
     final seats = json['seats'];
     final phase = json['phase'];
+    final settingsVersion = json['settingsVersion'];
+    if (settingsVersion != null && (settingsVersion is! int || settingsVersion < 1)) {
+      return null;
+    }
     if (count is! int ||
         !(game.multiplayerRules?.playerCounts ?? const [2, 3]).contains(
           count,
@@ -302,6 +308,7 @@ class RoomSnapshot {
             rule: value,
       }),
       serial: json['startSerial'] is int ? json['startSerial'] as int : 0,
+      settingsVersion: settingsVersion as int?,
       startTiming: {
         for (final key in const [
           'adonisMode',

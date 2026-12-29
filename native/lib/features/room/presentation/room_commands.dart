@@ -82,6 +82,7 @@ extension RoomCommands on RoomController {
     final epoch = _epoch;
     final seat = localSeat;
     final seatRevision = _seatRevision;
+    final settingsVersion = snapshot?.settingsVersion;
     if (!connected || snapshot?.waiting != true || seat == null) return;
     if (!checkNativeBuild(build)) return;
     if (snapshot?.seats[seat]?.ready == true) {
@@ -98,6 +99,7 @@ extension RoomCommands on RoomController {
     );
     if (!_current(epoch) ||
         seatRevision != _seatRevision ||
+        snapshot?.settingsVersion != settingsVersion ||
         localSeat != seat ||
         _unsupportedTransport ||
         snapshot?.waiting != true ||
@@ -115,6 +117,7 @@ extension RoomCommands on RoomController {
     _send({
       'type': 'set-ready',
       'ready': true,
+      'settingsVersion': ?settingsVersion,
       'runtimeGeneration': build.generation,
       'nativeRuntime': true,
       'movementMode': input.movementMode,

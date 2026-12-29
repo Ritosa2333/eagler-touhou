@@ -320,6 +320,7 @@ class _RoomPageState extends State<RoomPage> {
             !_stillInRoom(game) ||
             session.localSeat != seat ||
             session.snapshot?.serial != snapshot?.serial ||
+            session.snapshot?.settingsVersion != snapshot?.settingsVersion ||
             session.snapshot?.waiting != snapshot?.waiting) {
           return;
         }

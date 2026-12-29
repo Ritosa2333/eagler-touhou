@@ -573,6 +573,9 @@ export function createMultiplayerRoom(ports: MultiplayerRoomPorts) {
       initialStock: config.initialStock,
     });
     if (!normalized || !config.versusRules&&normalized.th19Rules!==undefined || !config.randomPalette&&normalized.randomCirnoPalette!==undefined || !config.freezeMotivation&&normalized.freezeMotivationMultiplier!==undefined) return false;
+    if (source.settingsVersion !== undefined && (typeof source.settingsVersion !== 'number' ||
+        !Number.isSafeInteger(source.settingsVersion) || source.settingsVersion < 1)) return false;
+    if (room.settingsVersion !== undefined && normalized.settingsVersion < room.settingsVersion) return false;
     if (config.gameplay !== 'cooperative') {
       normalized.restartAvailable = false;
       normalized.restartVote = null;
@@ -592,7 +595,8 @@ export function createMultiplayerRoom(ports: MultiplayerRoomPorts) {
     }
     onState?.();
     state.startSerial = serial;
-    if (state.seat !== normalized.localSeat || normalized.phase !== 'lobby') resetReadyIntent();
+    if (state.seat !== normalized.localSeat || normalized.phase !== 'lobby' ||
+        room.settingsVersion !== normalized.settingsVersion) resetReadyIntent();
     const movementChanged = !room.disableCheatMovement && normalized.disableCheatMovement;
     if (normalized.timingChoice !== undefined) {
       state.timingChoice = normalized.timingChoice;
@@ -1379,6 +1383,9 @@ export function createMultiplayerRoom(ports: MultiplayerRoomPorts) {
       return;
     }
     if (readyCheck || roleChange || settingsReloadPending) return;
+    // Keep the version observed at the click, even across resource checks.
+    // A rule changed and then restored is still a new decision.
+    const settingsVersion = room.settingsVersion;
     const request: ReadyCheck = {phase: 'movement'};
     readyCheck = request;
     try {
@@ -1391,7 +1398,8 @@ export function createMultiplayerRoom(ports: MultiplayerRoomPorts) {
         ports.notify(ports.translate('multiplayer.runtimeRelayUpgrade'));
         return;
       }
-      if (send({type: 'set-ready', ready: true, ...input(), ...(preparedRuntimeGeneration ? {runtimeGeneration: preparedRuntimeGeneration} : {})})) {
+      if (send({type: 'set-ready', ready: true, settingsVersion, ...input(),
+          ...(preparedRuntimeGeneration ? {runtimeGeneration: preparedRuntimeGeneration} : {})})) {
         readyCancelled = false;
         state.ready = true;
         publish();

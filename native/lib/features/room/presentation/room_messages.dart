@@ -130,6 +130,7 @@ extension _RoomMessages on RoomController {
     // Neither socket can reopen a finished run or rewind a newer roster.
     if (previous != null &&
         (updated.serial < previous.serial ||
+            (updated.settingsVersion ?? 0) < (previous.settingsVersion ?? 0) ||
             updated.serial == previous.serial &&
                 previous.waiting &&
                 !updated.waiting)) {

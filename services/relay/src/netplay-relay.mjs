@@ -3041,6 +3041,13 @@ function handleLobbyConnection(socket, roomId, clientId, memberId, intent, initi
       return;
     }
     if (message.type === 'set-ready') {
+      // Acknowledge the current state without applying an older click, even
+      // when the owner restored the previous rules. Older clients omit it.
+      if (message.ready && message.settingsVersion !== undefined &&
+          message.settingsVersion !== room.lobby.settingsVersion) {
+        sendLobby(socket, {type: 'state', room: lobbySnapshot(room)});
+        return;
+      }
       // runtimeGeneration identifies gameplay compatibility across verified builds.
       // Once declared, every ready player must supply the same protocol identity.
       const generation = message.runtimeGeneration;

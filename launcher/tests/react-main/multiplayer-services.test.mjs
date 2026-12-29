@@ -1777,6 +1777,77 @@ async function withLocalRelay(exercise, env = {}) {
   }
 }
 
+for (const [stage, change] of [
+  ['checking', 'difficulty'], ['sent', 'difficulty'],
+  ['checking', 'restored'], ['sent', 'restored'],
+  ['checking', 'visibility'], ['sent', 'visibility'],
+]) {
+  test(`a delayed guest ready belongs to the rules at the click (${stage}, ${change})`, {timeout: 15000}, async () => {
+    await withLocalRelay(async ({fixture, sockets, wait}) => {
+      const product = 'th10mp', code = '8042';
+      const host = fixture();
+      const hostRoom = () => host.service.getSnapshot().room;
+      let release, held, checking = false, started = false;
+      const blocked = new Promise(resolve => {release = resolve;});
+      const guest = fixture({
+        memberId: () => 'ready_member_8042',
+        async prepareResources() {if (checking) {started = true; await blocked;}},
+      });
+      const guestState = () => guest.service.getSnapshot();
+      guest.identity.retainLobbyClientId(product, 'late_ready_8042');
+      host.service.enterRoom(product, code, true);
+      await wait(() => hostRoom()?.seats?.[0], 'host seated');
+      guest.service.enterRoom(product, code, false);
+      await wait(() => guestState().room?.synced, 'guest joined');
+      await guest.service.takeSeat(1);
+      await wait(() => guestState().seat === 1 && hostRoom().seats[1] &&
+        guestState().preparation?.status === 'ready', 'guest seated');
+      const socket = sockets[1], send = socket.send.bind(socket);
+      socket.send = data => {
+        const message = JSON.parse(String(data));
+        if (stage === 'sent' && message.type === 'set-ready' && message.ready && !held) held = data;
+        else send(data);
+      };
+      checking = stage === 'checking';
+      const oldDifficulty = hostRoom().difficulty;
+      const pending = guest.service.toggleReady();
+      await wait(() => checking ? started : !!held, 'pending ready');
+      const priorVersion = hostRoom().settingsVersion;
+      if (held) assert.equal(JSON.parse(held).settingsVersion, priorVersion);
+      const unchanged = change === 'visibility';
+      if (unchanged) {
+        host.service.setRoomSettings({visibility:'private'});
+        await wait(() => guestState().room.visibility === 'private', 'changed visibility');
+        assert.equal(guestState().room.settingsVersion, priorVersion);
+      } else {
+        host.service.setRoomSettings({difficulty: oldDifficulty === 0 ? 1 : 0});
+        await wait(() => guestState().room.difficulty !== oldDifficulty, 'changed difficulty');
+        if (change === 'restored') {
+          host.service.setRoomSettings({difficulty: oldDifficulty});
+          await wait(() => guestState().room.difficulty === oldDifficulty, 'restored difficulty');
+        }
+        assert.ok(guestState().room.settingsVersion > priorVersion);
+      }
+      release();
+      await pending;
+      if (held) send(held);
+      // A later action on the same socket is a barrier for the delayed message.
+      send(JSON.stringify({type:'resource-progress', status:'ready', stage:'runtime', percent:100, runtimePercent:99}));
+      await wait(() => hostRoom().seats[1]?.resource?.runtimePercent === 99 &&
+        guestState().room.seats[1]?.resource?.runtimePercent === 99, 'progress marker');
+      assert.equal(hostRoom().seats[1].ready, unchanged);
+      assert.equal(guestState().ready, unchanged);
+      if (!unchanged) await guest.service.toggleReady();
+      await host.service.toggleReady();
+      await wait(() => host.service.getSnapshot().canStart, 'both ready for this version');
+      if (held) send(held);
+      host.service.setRoomSettings({visibility: unchanged ? 'public' : 'private'});
+      await wait(() => guestState().room.visibility === (unchanged ? 'public' : 'private'), 'publicity only');
+      assert.equal(host.service.getSnapshot().canStart, true);
+    });
+  });
+}
+
 // Exercise the browser's actual socket close, the first snapshot on a new
 // document, a delayed old close, and the back-forward cache restore path.
 for (const [product,transition] of [['th08mp','reload'], ['th09mp','bfcache'], ['th10mp','overlap']])

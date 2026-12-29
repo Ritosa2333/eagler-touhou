@@ -579,6 +579,45 @@ void main() {
     expect(channel.of('take-seat').single['movementMode'], 'touch');
   });
 
+  for (final change in ['difficulty', 'restored', 'visibility']) {
+    test('delayed native ready follows the rules at click ($change)', () async {
+      final input = Completer<RoomInput?>();
+      final (:controller, :repository) = _make(
+        request: const RoomRequest(game: _other, code: '4157'),
+        readInput: (_, {required restrictMovement}) => input.future,
+      );
+      final channel = await _open(controller, repository);
+      final seated = _room(seats: ['fixture-host-id', _me]);
+      final initial = {...seated, 'settingsVersion': 2};
+      _state(channel, initial);
+      await _settle();
+      final build = (generation: 'ab' * 32, webRtc: true);
+      final ready = controller.prepareNativeGame(build);
+      if (change == 'visibility') {
+        _state(channel, {...initial, 'visibility': 'private'});
+      } else {
+        _state(channel, {...seated, 'difficulty': 2, 'settingsVersion': 3});
+        if (change == 'restored') {
+          _state(channel, {...seated, 'settingsVersion': 4});
+        }
+        _state(channel, initial); // obsolete roster cannot rewind the version
+      }
+      await _settle();
+      input.complete((movementMode: 'touch', touchEnabled: true));
+      await ready;
+      if (change != 'visibility') {
+        expect(channel.of('resource-progress'), isEmpty);
+        expect(channel.of('set-ready'), isEmpty);
+        await controller.prepareNativeGame(build);
+      }
+      expect(channel.of('set-ready').single['settingsVersion'], switch (change) {
+        'visibility' => 2,
+        'difficulty' => 3,
+        _ => 4,
+      });
+    });
+  }
+
   test('standing up invalidates pending ready and movement even on reseat', () async {
     final input = Completer<RoomInput?>();
     final (:controller, :repository) = _make(

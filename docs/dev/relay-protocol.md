@@ -24,12 +24,14 @@
 
 `state.room` 是当前快照。根据 `seats`、`spectators`、`phase` 和 `startSerial` 判断身份与所处阶段。成员状态与房间设置会改变准备资格，不要凭上一次请求成功自行推算。
 
+玩家点准备时记下 `state.room.settingsVersion`。确认资源或输入设置期间，若版本已变，取消这次准备。准备消息在路上时若版本已变，Relay 只回当前快照，不把旧点击记到新规则上。难度等玩法设置改回原值也要重新点准备。只改公开或私密不增加版本，保留准备。旧客户端可省略版本，Relay 无法替它判断点击时看到的设置。
+
 | 操作 | 字段和结果 |
 | --- | --- |
 | `take-seat`、`stand-up`、`spectate`、`leave-spectator` | 入座、起立、加入和离开观众席。选机使用 `set-loadout` |
 | `settings` | 传 `playerCount`、`difficulty` 及适用的规则。变化时核对 `settingsVersion` 与各席准备状态 |
 | `resource-progress` | 准备进度，可带 `nativeRuntime` 标记 |
-| `set-ready` | `ready`、`runtimeGeneration`、`movementMode`、`touchEnabled`、`mobileDevice`。原生席另报 `nativeRuntime` 和可用的 `swarmDirect` |
+| `set-ready` | `ready`、准备时看到的 `settingsVersion`、`runtimeGeneration`、`movementMode`、`touchEnabled`、`mobileDevice`。原生席另报 `nativeRuntime` 和可用的 `swarmDirect` |
 | `relay-preference` | `swarm` 控制下一局偏好。可用 `worker` 指定节点，`automatic: true` 表示自动测速结果 |
 | `start` | 协商 `inputDelay`、`adonisMode`、`inputDelayAuto`、`predictionReserve` 与可选 `predictionLimit` |
 | `quick-chat` | `serial` 和 `phrase` 对应当前局次和短语 |
