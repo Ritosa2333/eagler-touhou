@@ -73,11 +73,22 @@ export async function exerciseRoomStall({page, players, send, run}) {
       return {x:(rect.left + 454 * rect.width / 640) / innerWidth,
               y:(rect.top + 49 * rect.height / 480) / innerHeight};
     });
-    for (const type of ['down', 'up']) {
-      await page.evaluate(({actor, point, type}) => rpc(actor, 'direct-touch', {...point, type, id:14}),
-        {actor, point, type});
+    const sendTouch = type => page.evaluate(({actor, point, type}) => type === 'touch-cancel'
+      ? rpc(actor, 'touch-cancel')
+      : rpc(actor, 'direct-touch', {...point, type, id:14}), {actor, point, type});
+    for (const cancel of ['touch-cancel', 'cancel']) {
+      await sendTouch('down');
       await delay(200);
+      await sendTouch(cancel);
+      await delay(400);
+      await state();
+      assert.equal(await page.evaluate(({actor, launchSerial}) => events.some(e =>
+        e.event === 'room-menu' && e.epoch === actor + 1 && e.launchSerial === launchSerial),
+        {actor, launchSerial}), false, cancel + ' must not activate the exit button');
     }
+    await sendTouch('down');
+    await delay(200);
+    await sendTouch('up');
     await page.waitForFunction(({actor, launchSerial}) => events.some(e => e.event === 'room-menu' &&
       e.epoch === actor + 1 && e.launchSerial === launchSerial), {timeout:15000}, {actor, launchSerial});
     assert(await frame.evaluate(() => Module === retainedModule && document === retainedDocument &&
