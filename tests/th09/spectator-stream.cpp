@@ -1,4 +1,4 @@
-#include "../SpectatorStream.hpp"
+#include "SpectatorStream.hpp"
 #include <rtc/websocketserver.hpp>
 
 #include <algorithm>
@@ -91,6 +91,14 @@ std::uint32_t word(const Bytes& bytes, std::size_t offset) {
     return value;
 }
 
+float coordinate(const Bytes& packet, std::size_t offset) {
+    const auto bits = word(packet, offset);
+    float value;
+    static_assert(sizeof(value) == sizeof(bits));
+    std::memcpy(&value, &bits, sizeof(value));
+    return value;
+}
+
 void verifyPublisher(const char* wirePath) {
     Relay relay;
     const auto peer = relay.open();
@@ -98,12 +106,15 @@ void verifyPublisher(const char* wirePath) {
     std::array<std::uint8_t, 80> charge;
     for (unsigned i = 0; i < begin.size(); ++i) begin[i] = std::uint8_t(i * 3);
     for (unsigned i = 0; i < charge.size(); ++i) charge[i] = std::uint8_t(255 - i);
+    // A frame outside an open match must never enter the live stream.
+    Stream::publishInput(0, 1, 2, 0, 0, 0, 0, 0, 0, nullptr, 0);
     Stream::publishBegin(0, begin.data(), begin.size());
     constexpr unsigned frames = 2048;
     for (unsigned frame = 1; frame <= frames; ++frame)
         Stream::publishInput(frame, 0x1234, 0x5678, 1, 12.5f, 24.75f, 2, 48.5f, 96.25f, charge.data(), charge.size());
     Stream::publishRound(frames + 1, 3);
     Stream::publishEnd(frames + 2);
+    Stream::publishInput(frames + 3, 1, 2, 0, 0, 0, 0, 0, 0, nullptr, 0);
     std::array<std::uint32_t, 16> startup{};
     startup[1] = 4; startup[5] = 3; startup[6] = 5; startup[7] = 7; startup[8] = 11;
     startup[9] = 17; startup[10] = 1; startup[11] = 2; startup[13] = 3; startup[14] = 19; startup[15] = 23;
@@ -125,9 +136,16 @@ void verifyPublisher(const char* wirePath) {
             const auto& packet = packets[frame + 1];
             require(packet.size() == 127 && std::memcmp(packet.data() + 1, "T9SP", 4) == 0 && word(packet, 9) == frame &&
                     std::equal(charge.begin(), charge.end(), packet.begin() + 47), "input order or payload differs");
+            require(packet[25] == 0x34 && packet[26] == 0x12 && packet[27] == 1 &&
+                    coordinate(packet, 28) == 12.5f && coordinate(packet, 32) == 24.75f, "left input differs");
+            require(packet[36] == 0x78 && packet[37] == 0x56 && packet[38] == 2 &&
+                    coordinate(packet, 39) == 48.5f && coordinate(packet, 43) == 96.25f, "right input differs");
         }
-        require(std::memcmp(packets[frames + 2].data() + 1, "T9RD", 4) == 0 && word(packets[frames + 2], 25) == 3 &&
-                std::memcmp(packets.back().data() + 1, "T9SE", 4) == 0, "round or end tail differs");
+        const auto& round = packets[frames + 2];
+        require(round.size() == 29 && std::memcmp(round.data() + 1, "T9RD", 4) == 0 &&
+                word(round, 9) == frames + 1 && word(round, 25) == 3, "round marker differs");
+        require(packets.back().size() == 25 && std::memcmp(packets.back().data() + 1, "T9SE", 4) == 0 &&
+                word(packets.back(), 9) == frames + 2, "end frame differs");
         if (wirePath) {
             const auto output = std::unique_ptr<std::FILE, decltype(&std::fclose)>(std::fopen(wirePath, "wb"), &std::fclose);
             require(bool(output), "wire output failed");
