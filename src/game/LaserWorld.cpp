@@ -142,8 +142,6 @@ GameLaserWorld gameLaserWorld;
 laser::World& laserWorld = gameLaserWorld;
 laser::Collision GameLaserWorld::lineCollision(const laser::Vec3& p, float angle, float halfWidth,
                                                float length) {
-  if (oracleFixtureFlags & 2)
-    return laser::Collision::None;
   if(multiplayer::active) return multiplayer::laserCollision(p,angle,halfWidth,length,&grazers_);
   laser::PlayerCollision player;
   player.position = playerPosition();

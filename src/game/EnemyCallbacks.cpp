@@ -209,8 +209,6 @@ void customEnemyCollision(Enemy& e) {
   }
   special_geometry::World world;
   world.circleCollision = [](const special_geometry::Circle& c) {
-    if (oracleFixtureFlags & 2)
-      return special_geometry::Collision::None;
     const auto result = laser::collidePlayerCircle({c.center.x, c.center.y, c.center.z}, c.radius,
                                                    collisionPlayer());
     if (result.beginMiss)

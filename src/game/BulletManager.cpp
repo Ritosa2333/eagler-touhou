@@ -131,8 +131,6 @@ struct BulletWorld : eb::World {
     return const_cast<anm_logic::Scene&>(animationScene).find(key(state.id)) != nullptr;
   }
   eb::Collision playerCollision(eb::State& state) override {
-    if (oracleFixtureFlags & 2)
-      return eb::Collision::None;
     if(multiplayer::active) return multiplayer::bulletCollision(state);
     const auto result = eb::collideGeometry(state, pilot().px / 128.f, pilot().py / 128.f, eb::playerHitboxes[pilot().character]);
     // Native437810's outer graze branch precedes every state/dialogue gate.

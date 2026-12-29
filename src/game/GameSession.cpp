@@ -69,7 +69,6 @@ void startGame(int c, int s, int d, int seed, const int* replayInitial, const Se
   bossHud = {};
   bossMusic = practice::bossMusic();
   musicSerial = 0;
-  oracleFixtureFlags = 0;
   messageVM.reset();
   messageEvents.clear();
   spellState.reset();
