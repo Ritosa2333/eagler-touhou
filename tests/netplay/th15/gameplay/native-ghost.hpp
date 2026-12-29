@@ -70,11 +70,16 @@ void ghost_stage_rules(RetailAssets& files){
   auto& old=*retained.battle->pilots[seat];
   require(old.game_over(),retained.battle->error);
   for(unsigned n=0;n<331;++n)require(old.tick(),retained.battle->error);
+  for(unsigned s=0;s<count;++s)if(s!=seat)require(retained.battle->pilots[s]->game_over(),retained.battle->error);
+  for(unsigned n=0;n<179;++n)retained.step({});
+  require(retained.battle->mp_team_wipe==179&&!retained.output.game_overs,"stage fixture did not reach the final grace step");
   StageAssets left(files,retained.animations,&retained.assets),right(files,fresh.animations,&fresh.assets);
   require(left.load(2,0),left.error);require(right.load(2,0),right.error);
   retained.progress.stage=fresh.progress.stage=2;
   require(retained.battle->replace_stage(left.scripts,left.enemy_banks,left.spell_resources(0)),retained.battle->error);
   require(fresh.battle->replace_stage(right.scripts,right.enemy_banks,right.spell_resources(0)),fresh.battle->error);
+  require(!retained.battle->mp_team_wipe,"stage revival carried a pending team wipe");
+  for(unsigned s=0;s<count;++s)require(!retained.battle->pilots[s]->ghost,"stage failed to revive a ghost");
   auto& twin=*fresh.battle->pilots[seat];
   for(auto* pilot:{&old,&twin}){
    pilot->player->motion.position={0,400,0};pilot->player->motion.position_fixed={0,51200};

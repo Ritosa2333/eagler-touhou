@@ -20,7 +20,7 @@ using th15::profiling::capture_parts;
 #define CAPTURE_PART(index)
 #endif
 namespace th15::multiplayer {
-auto BattleFrameState::battle_fields(GameBattle& b){return std::tie(b.initialized,b.input,b.session,b.spell,b.score,b.bomb_enemies,b.stage,b.spell_visuals,b.mp_options,b.mp_enabled,b.mp_rebinding,b.mp_contact_seat,b.mp_item_targets,b.mp_gift_targets,b.mp_fragments,b.error);}
+auto BattleFrameState::battle_fields(GameBattle& b){return std::tie(b.initialized,b.input,b.session,b.spell,b.score,b.bomb_enemies,b.stage,b.spell_visuals,b.mp_options,b.mp_enabled,b.mp_rebinding,b.mp_contact_seat,b.mp_item_targets,b.mp_gift_targets,b.mp_fragments,b.mp_team_wipe,b.error);}
 auto BattleFrameState::pilot_fields(MultiplayerPilot& p){return std::tie(p.owned_session,p.owned_life_piece_tier,p.keys,p.input,p.ghost,p.spell_startup_bomb,p.ghost_clock,p.ghost_random,p.ghost_dx,p.ghost_dy,p.life_hold,p.power_taps,p.power_gap,p.life_latched,p.graze_animations);}
 auto BattleFrameState::visual_fields(PlayerAnmHost& v){auto& h=v.hitbox_display;return std::tie(h.child_template,h.environment,h.random,h.previous,h.rate,h.child_active,v.previous_focus_display,v.focus_handle,v.barrier_handle,v.option_handles);}
 auto BattleFrameState::life_fields(PlayerLife& l){return std::tie(l.practice,l.state,l.base_bombs,l.age,l.invulnerability,l.last_death_position,l.error);}

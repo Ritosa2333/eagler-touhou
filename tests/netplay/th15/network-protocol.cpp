@@ -33,10 +33,15 @@ void checksum(std::vector<unsigned char>& bytes){
 void legacy_replay_admission(){
  const std::array<unsigned,4> baseline{0x69cf52f0,0x644bdac4,0x784d5168,0xcab6de55};
  const auto current=setup(2,0,0).build;
- for(unsigned count:{2u,3u})for(unsigned delay:{0u,2u,9u})for(bool known:{true,false})for(unsigned rules:{20u,24u}){
+ for(unsigned count:{2u,3u})for(unsigned delay:{0u,2u,9u})for(bool known:{true,false})for(unsigned rules:{20u,24u,25u}){
   auto config=setup(count,count-1,delay);config.build=baseline;if(!known)config.build[3]^=1;
   Netplay::InputReplay old;Netplay::InputReplayConfig metadata;
   metadata.gameId=15;metadata.gameplayAbi=ReplayGameplayAbi(config,rules);
+  NetplayRuntime local,peer;CHECK(local.Reset(config));
+  auto remote=config;remote.local_player=0;CHECK(peer.Reset(remote));
+  auto hello=peer.Hello();hello.gameplayAbi=metadata.gameplayAbi;
+  CHECK(local.ApplySession(hello)==Netplay::SessionPacketResult::ContractMismatch);
+  CHECK(!local.CanStart());
   metadata.playerCount=count;metadata.recordedPlayer=config.local_player;
   metadata.description.resize(ReplayArchive::DescriptionBytes);
   const auto put=[&](unsigned at,unsigned value){for(unsigned i=0;i<4;++i)metadata.description[at+i]=static_cast<unsigned char>(value>>(i*8));};
@@ -46,7 +51,7 @@ void legacy_replay_admission(){
   for(unsigned frame=0;frame<180;++frame){std::array<Netplay::FrameInput,3> inputs;for(unsigned seat=0;seat<count;++seat)inputs[seat]=input(frame,seat);CHECK(old.Append(frame,frame<90?1:2,inputs.data(),count));}
   std::vector<unsigned char> bytes;CHECK(old.Encode(&bytes));ReplayArchive replay;
   CHECK(replay.Load(bytes.data(),bytes.size()));CHECK(replay.LegacyStageFlow()==(rules==20));
-  // The admitted stage-flow build predates the present life transfer rule.
+  // The admitted builds predate the current team wipe rule.
   CHECK(!replay.CompatibleBuild(current));CHECK(!replay.CompatibleBuild({}));
   CHECK(!replay.CompatibleBuild(config.build));
   CHECK(replay.Info().chapterCount==2&&replay.FrameCount()==180);

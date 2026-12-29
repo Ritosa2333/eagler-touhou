@@ -1,4 +1,5 @@
 #include "battle-digest.hpp"
+#include "multiplayer/FrameFence.hpp"
 #include "multiplayer/ItemFrameState.hpp"
 #include "multiplayer/BulletFrameState.hpp"
 #include "game/EnemyCallbacks.hpp"
@@ -169,8 +170,40 @@ static void cancel_item_reuse(RetailAssets& assets){
     require(manager.find(id)->state.state==5,"cancellation pickup starts in delayed state");
     Digest delayed;delayed.vm(*manager.find(id)->body);require(delayed.value==before.value,"delayed pickup lost its retained VM");
 }
+static void team_wipe_rollback(RetailAssets& assets){
+    using th15::multiplayer::FrameFence;
+    for(unsigned seats:{2u,3u}){
+        World world(assets,seats,seats-1,{0,1,3});auto& b=*world.battle;
+        for(unsigned seat=1;seat<seats;++seat)require(b.pilots[seat]->game_over(),b.error);
+        auto& last=*b.pilots[0];last.session.extra_lives=0;
+        world.step({});require(!b.mp_team_wipe,"zero stock counted as a ghost");
+        require(last.game_over(),b.error);
+        for(unsigned n=0;n<179;++n)world.step({});
+        require(b.mp_team_wipe==179&&!world.output.game_overs,"incorrect all-ghost count");
+        for(u32 flags:{0x10u,4u,0x4000u,0x10000u}){
+            world.progress.scene_flags=flags;
+            world.step({});
+            require(b.mp_team_wipe==179&&!world.output.game_overs,"inactive update consumed a grace step");
+        }
+        world.progress.scene_flags=0;
+        // PauseActivation guards the real result menu with the same fence.
+        b.game_over_begin=[&]{return FrameFence::allow()&&world.output.game_over();};
+        BattleFrameState saved;require(saved.capture(b),saved.error);const auto before=digest(world);
+        {
+            FrameFence::Scope speculative(true);b.mp_input({});
+            require(!b.step({})&&FrameFence::blocked,"speculation entered Game Over");
+        }
+        require(!world.output.game_overs,"predicted Game Over leaked to the local menu");
+        require(saved.restore(b)&&digest(world)==before&&b.mp_team_wipe==179,"rollback lost the final grace step");
+        require(last.revive(true),b.error);world.step({});
+        require(!b.mp_team_wipe&&!world.output.game_overs,"revival failed to clear pending Game Over");
+        require(saved.restore(b)&&digest(world)==before,"revival escaped rollback");
+        FrameFence::Scope confirmed(false);world.step({});
+        require(world.output.game_overs==1&&b.mp_team_wipe==180,"confirmed step lost Game Over");
+    }
+}
 int main(int argc,char** argv){
-    require(argc==2,"Pass TH15_TEST_ARCHIVE");conservative_contact_bounds();canonical_digest_padding();record_codec_reuse();RetailAssets assets(argv[1]);contact_cache_hit(assets);authored_bullet_callbacks(assets);cancel_item_reuse(assets);cold_bullet_reuse(assets);cold_item_reuse(assets);same_tick_movement(assets);unsigned replayed=0;double capture_ms=0,restore_ms=0;unsigned captures=0;
+    require(argc==2,"Pass TH15_TEST_ARCHIVE");conservative_contact_bounds();canonical_digest_padding();record_codec_reuse();RetailAssets assets(argv[1]);team_wipe_rollback(assets);contact_cache_hit(assets);authored_bullet_callbacks(assets);cancel_item_reuse(assets);cold_bullet_reuse(assets);cold_item_reuse(assets);same_tick_movement(assets);unsigned replayed=0;double capture_ms=0,restore_ms=0;unsigned captures=0;
     struct Case {unsigned players,local,stage;std::array<int,3> selection;};
     for(const Case config:std::array<Case,3>{{{3,2,1,{0,1,2}},{3,2,1,{3,3,0}},{2,1,7,{2,2,0}}}}){
         World world(assets,config.players,config.local,config.selection,false,config.stage);auto& b=*world.battle;EnemySpawnRequest main;main.routine="main";require(b.spawn(main),b.error);

@@ -33,6 +33,7 @@ bool MultiplayerPilot::revive(bool rescued){
     if(!player->visuals.pose(0)||!player->reset_for_stage())return world.fail(player->error);
     player->motion.position=position;player->motion.position_fixed={truncate_int(position.x*128),truncate_int(position.y*128)};player->motion.snap_options();
     player->life.age.set(60);player->life.invulnerability.set(rescued?280:120);
+    world.mp_team_wipe=0;
     ghost=false;ghost_clock=0;ghost_dx=ghost_dy=0;life_hold=power_taps=power_gap=0;life_latched=false;keys={};input={};spell_startup_bomb=false;
     return life_hud(session.extra_lives,session.life_pieces)&&bomb_hud(session.bombs,session.bomb_pieces);
 }
@@ -63,11 +64,12 @@ int GameBattle::mp_life_receiver(unsigned giver)const{
     return preview.seat;
 }
 bool GameBattle::mp_update_rules(){
+    const bool active=!(input.game_flags&(4|0x70|0x4000|0x10000));
     for(unsigned i=0;i<mp_options.seat_count;++i){auto& p=*pilots[i];const auto held=p.keys.held;
         if((p.keys.pressed&8)&&!(held&1))p.power_taps=p.power_gap=0;
         if(!(held&8))p.life_latched=false;
         if(p.power_gap<25)++p.power_gap;if(p.power_gap>24)p.power_taps=0;
-        if(!p.alive()||(input.game_flags&(4|0x70|0x4000|0x10000))){p.life_hold=0;continue;}
+        if(!p.alive()||!active){p.life_hold=0;continue;}
         bool valid=true;
         const bool sent=eagler::cooperative::TryLifeTransfer(p.life_hold,(p.keys.pressed&8)!=0,can_donate_life(p),
             [&](auto& best){life_candidates(*this,i,best);},
@@ -103,7 +105,15 @@ bool GameBattle::mp_update_rules(){
                 if(receiver>=0&&mp_spawn_transfer(3,p.player->motion.position,unsigned(receiver))){p.session.power-=p.session.power_step;if(!p.options_changed())return false;}
             }
         }
-    }return true;
+    }
+
+    // Count once after all pilots have updated. A zero stock can still
+    // belong to a live pilot or to one in the native death animation.
+    if(!active)return true;
+    bool all_ghost=!mp_options.challenge;
+    for(unsigned seat=0;seat<mp_options.seat_count;++seat)all_ghost&=pilots[seat]->ghost;
+    if(!eagler::cooperative::AdvanceTeamWipe(mp_team_wipe,all_ghost))return true;
+    return check(game_over_begin?game_over_begin():presentation.game_over(),"Multiplayer game-over failed");
 }
 }
 #endif

@@ -67,7 +67,11 @@ int main(int argc,char** argv){
  require(b.pilots[0]->game_over()&&world->output.game_overs==0,"Host death ended live teammates");
  picked.kind=4;require(b.mp_reward_item(picked)&&b.pilots[0]->ghost,"Chapter reward revived a ghost");
  require(b.pilots[1]->game_over()&&world->output.game_overs==0,"Second death ended live teammate");
- require(b.pilots[2]->game_over()&&world->output.game_overs==1,"All-ghost completion missing");
+ require(b.pilots[2]->game_over()&&world->output.game_overs==0,"All-ghost completion bypassed the grace period");
+ for(unsigned n=0;n<179;++n)world->step({});
+ require(world->output.game_overs==0,"Early team Game Over");
+ world->step({});require(world->output.game_overs==1,"Missing team Game Over at 180");
+ world->step({});require(world->output.game_overs==1,"Repeated team Game Over");
  {
   World transition(files,3,1,{0,1,3});auto& run=*transition.battle;auto* retained=run.pilots[2]->player;
   run.pilots[2]->session.power=137;run.pilots[2]->session.extra_lives=4;run.pilots[2]->session.bombs=1;run.pilots[2]->session.life_pieces=2;run.pilots[2]->session.bomb_pieces=3;run.pilots[2]->owned_life_piece_tier=4;

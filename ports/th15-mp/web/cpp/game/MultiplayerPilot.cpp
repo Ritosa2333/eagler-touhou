@@ -134,9 +134,7 @@ bool MultiplayerPilot::game_over(){
     }
     auto& shooting=player->frame.shooting;shooting.shot.set(-1);shooting.continuous.set(-1);shooting.auxiliary=0;shooting.auxiliary_active=false;
     player->shot_context.shoot_frame=-1;player->shot_context.laser_power.fill(0);
-    if(!stop_sound(20)||!stop_sound(30)||!stop_sound(55))return false;
-    bool live=false;for(unsigned s=0;s<world.mp_options.seat_count;++s)live|=!world.pilots[s]->ghost;
-    return live||world.check(world.game_over_begin?world.game_over_begin():world.presentation.game_over(),"Multiplayer game-over failed");
+    return stop_sound(20)&&stop_sound(30)&&stop_sound(55);
 }
 bool MultiplayerPilot::respawn_damage(const Vec3& p,float r,float g,i32 t,i32 v){return player->damage.circle(p,r,g,t,v)>0;}
 bool MultiplayerPilot::bomb_hud(i32 b,i32 p){return seat!=0||world.bomb_hud(b,p);}
