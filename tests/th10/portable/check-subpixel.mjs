@@ -21,6 +21,7 @@ const file=resolve(out,'renderer-check.wasm');
 execFileSync(process.env.TH_PYTHON??'python',[emcc(),...includes,
 '-O2','-std=c++17','-DTH_NATIVE_PLATFORM=1',...(multiplayer?['-DTH_ENABLE_MULTIPLAYER_GAMEPLAY=1']:[]),'-fno-exceptions','-fno-rtti','-sDEFAULT_TO_CXX=1',
 fixture('subpixel-check.cpp'),
+...(multiplayer?[fixture('../multiplayer/live-motion-disabled-stub.cpp')]:[]),
 ...['AnmRenderer','Arithmetic','GameMath'].map(n=>n==='AnmRenderer'&&process.env.TH_RENDERER_OBJECT?resolve(process.env.TH_RENDERER_OBJECT):sourceObjectPath(obj,root,resolve(root,'web/cpp/game',n+'.cpp'))),
 sourceObjectPath(obj,root,resolve(root,'web/cpp/rebuild/third_party/softfloat.c')),'-sSTANDALONE_WASM=1','-sSTACK_SIZE=1048576','-o',file],
 {env:{...process.env,EM_CONFIG:process.env.EM_CONFIG??resolve(sdk,'.emscripten')},windowsHide:true,stdio:'inherit'});

@@ -5795,6 +5795,9 @@ test('TH09 title can open another room on the same single-player game after leav
  const title='/ja.html?game=th09';
  const {f,session}=await openTh09TitleNetwork(title);
  const epoch=session.getRuntime().getSnapshot().epoch;
+ const currentWriter=()=>JSON.parse(f.storage.getItem('eagler-cloud-sync-v1:lock:th09'))?.token;
+ const writer=currentWriter();
+ assert.ok(writer);
  await click('#th09NetworkCreate');
  await until(()=>session.room.service.getSnapshot().preparation?.status==='ready','title room resources ready',15_000);
  await click('#mpLeaveRoom');
@@ -5808,11 +5811,15 @@ test('TH09 title can open another room on the same single-player game after leav
  await until(()=>currentUrl()===title&&!session.room.service.getSnapshot().room,'Back resumes the title');
  assert.equal(session.getPlayerMode(),'singleplayer');
  assert.equal(session.getRuntime().getSnapshot().epoch,epoch);
+ assert.equal(currentWriter(),writer,'the ordinary title still owns its save');
  assert.deepEqual(f.outbound.filter(message=>message.command==='network-cancel').map(message=>message.epoch),[epoch,epoch]);
 });
 
 test('TH09 native title room start keeps its loading cover until the gameplay path is ready',async()=>{
  const {f,session}=await openTh09TitleNetwork();
+ const soloKey='eagler-cloud-sync-v1:lock:th09';
+ const writer=JSON.parse(f.storage.getItem(soloKey))?.token;
+ assert.ok(writer,'the ordinary title owns its save');
  await React.act(async()=>{
   session.titleNetwork.setCode('1234');session.titleNetwork.join();
  });
@@ -5830,12 +5837,18 @@ test('TH09 native title room start keeps its loading cover until the gameplay pa
  assert.equal(socket.sent.slice(before).some(m=>m.type==='resources-changed'||m.type==='resource-progress'&&m.status!=='ready'),false,
   'rechecking the same title must leave the guest ready');
  room.seats[0].ready=true;
+ f.syncMode='hold';
  await React.act(async()=>socket.message({type:'start',serial:2,room:{...room,phase:'running',startSerial:2}}));
- await until(()=>node('#decisionDialog').open||session.getRuntime().getSnapshot().runtimeVariant==='multiplayer','title room starts swapping Runtime');
+ await until(()=>node('#decisionDialog').open||f.pendingSync.length===1,'title room starts swapping Runtime');
  if(node('#decisionDialog').open)await click('#decisionConfirm');
+ await until(()=>f.pendingSync.length===1,'the ordinary title must save before handing off');
+ assert.equal(JSON.parse(f.storage.getItem(soloKey))?.token,writer);
+ f.syncMode='auto';
+ await React.act(async()=>f.native.respond(f.pendingSync.shift()));
  await until(()=>session.getRuntime().getSnapshot().launched&&session.getRuntime().getSnapshot().runtimeVariant==='multiplayer','multiplayer Runtime launched');
  assert.equal(session.getSnapshot().roomLaunchStage,'runtime');
  assert.equal(session.getPlayerMode(),'multiplayer');
+ assert.equal(f.storage.getItem(soloKey),null,'the retired title must not block a new solo tab');
  const cover=node('#player .player-loading-cover');
  assert.equal(cover.querySelector('.loading-activity').dataset.loadingContext,'multiplayer');
  assert.ok(cover.querySelector('[data-loading-scene]'));

@@ -1,6 +1,11 @@
 import test from 'node:test';
 import {resolve} from 'node:path';
-import {runCpp} from './portable-cpp.mjs';
+import {runCpp, sdk} from './portable-cpp.mjs';
+
+// The resurrection case calls the real native dispatcher. Drop the unused
+// ECL instruction decoder, whose operand lookup needs the rest of the VM.
+const dispatcherFlags = ['-ffunction-sections', '-fdata-sections',
+  process.platform === 'darwin' && !sdk ? '-Wl,-dead_strip' : '-Wl,--gc-sections'];
 
 const cases = {
   'practice-config': ['PracticeConfig'],
@@ -23,7 +28,8 @@ for (const port of ['th08', 'th08-mp']) {
       sourceRoot: resolve(root, 'web/cpp'),
       sources: name === 'practice-replay-export' && port === 'th08-mp'
         ? [resolve(root, 'web/cpp/multiplayer/PlayerResources.cpp')] : [],
-      flags: ['-I' + resolve(root, 'portable'), '-ffp-contract=off', '-fno-strict-aliasing'],
+      flags: ['-I' + resolve(root, 'portable'), '-ffp-contract=off', '-fno-strict-aliasing',
+        ...(name === 'resurrection' ? dispatcherFlags : [])],
       multiplayer: port === 'th08-mp', game,
     }));
   }
