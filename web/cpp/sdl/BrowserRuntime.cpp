@@ -40,7 +40,7 @@ EM_JS(void, th15_browser_keyboard_reset, (), { Module.resetBrowserKeyboard?.(); 
 void th15_browser_frame(int,double,unsigned) {}
 bool th15_host_has_focus() { return SDL_GetKeyboardFocus()!=nullptr; }
 bool th15_browser_keyboard_owned() { return false; }
-void th15_browser_keyboard_reset(){eagler::input::Keyboard().Clear();}
+void th15_browser_keyboard_reset(){eagler::input::Keyboard().Clear();SDL_ResetKeyboard();}
 #endif
 namespace th15::sdl {
 namespace {
@@ -95,8 +95,8 @@ void clear_inputs(bool preserve_keyboard=false){
  }else ThpracUi::cancel_pointer();
 #ifdef __EMSCRIPTEN__
  EM_ASM({if(Module.eaglerControls)Module.eaglerControls.thpracKeyboardBits=0;});
-#endif
  SDL_ResetKeyboard();
+#endif
  if(app){
   if(!preserve_keyboard)app->practice.input.reset();
   app->keyboard_state={};app->touch={};
