@@ -43,7 +43,7 @@ export function selectCases(layer, {through, scope, cases = []}) {
     if (layer === 'native' && (!Array.isArray(tests) || !tests.length || new Set(tests).size !== tests.length ||
         tests.some(name => typeof name !== 'string' || !/^\w+$/.test(name))))
       throw Error('原生测试块为空、无效或重复 ' + id);
-    return {id, files: files.map(name => caseFile(layer, name)), tests};
+    return {id, files: files.map(name => caseFile(layer, name)), tests, movementOnly: entry.movementOnly === true};
   });
 }
 

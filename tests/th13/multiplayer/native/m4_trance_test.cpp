@@ -1,4 +1,4 @@
-#include "test_paths.hpp"
+#include "movement_fixture.hpp"
 #include "ecl/ecl_test_fixtures.hpp"
 #include "game/StageBattle.hpp"
 #include "multiplayer/WorldState.hpp"
@@ -31,10 +31,7 @@ public:
             out = stage;
             return true;
         }
-        if (name.size() > 4 && name.compare(name.size() - 4, 4, ".sht") == 0) {
-            return th13test::read_asset(name, out);
-        }
-        return false;
+        return th13test::read_movement_shot(name, out);
     }
     bool animation(u32, const std::string& name) override {
         if (animations) animations->push_back(name);
