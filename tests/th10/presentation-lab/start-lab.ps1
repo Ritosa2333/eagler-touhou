@@ -16,7 +16,17 @@ Push-Location $root
 try {
     if ($Build) {
         if (!$env:EMSDK) { $env:EMSDK = Join-Path $workspace 'toolchains/emsdk' }
-        if (!$env:EAGLER_FONT_ROOT) { $env:EAGLER_FONT_ROOT = Join-Path $workspace 'th10-eagler/build-eagler/fonts' }
+        if (!$env:EAGLER_FONT_ROOT) {
+            $env:EAGLER_FONT_ROOT = Join-Path $workspace 'common/fonts'
+            foreach ($base in $workspace, (Split-Path -Parent $root)) {
+                $legacy = Join-Path $base 'th10-eagler/build-eagler/fonts'
+                if ((Test-Path -LiteralPath (Join-Path $legacy 'blend.bin') -PathType Leaf) -and
+                    (Test-Path -LiteralPath (Join-Path $legacy 'codepages.bin') -PathType Leaf)) {
+                    $env:EAGLER_FONT_ROOT = $legacy
+                    break
+                }
+            }
+        }
         & $node portable/build.mjs --presentation-lab
         if ($LASTEXITCODE) { throw "Lab compilation failed: $LASTEXITCODE" }
         & $node portable/package-eagler.mjs --presentation-lab
