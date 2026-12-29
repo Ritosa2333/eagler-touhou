@@ -85,6 +85,8 @@ before(async () => {
     export {installParsedPackageZip} from './package/package-installer.mjs';
     export {resolveRoomInvite} from './src/launcher/route-state.mts';
     export {translate} from './app/i18n';
+    export {acquireProductSaveLock} from './app/services/save-lock';
+    export {reserveSaveWriter, runtimeSaveKey} from './app/services/runtime-save';
     export {gamePreferenceStorageKey, languagePreferenceStorageKey, sharedTouchPreferenceStorageKey} from './src/launcher/game-preferences.mts';
     export {createGameSettingsModel} from './app/models/game-settings.ts';
     export {touchLayoutStorageKey} from './src/launcher/touch-layout-model.mts';
@@ -1728,7 +1730,9 @@ for (const game of ['th08', 'th10']) test(`${game} first save migration waits fo
   await until(() => session.getRuntime().getSnapshot().launched, 'first migration completes');
   assert.equal(commands().filter(command => command === 'launch').length, 1);
   await back();
-  await until(() => !playerOpen() && !node('#launch').disabled, 'exit after the first migration');
+  await until(() => (!playerOpen() && !node('#launch').disabled) || node('#decisionDialog').open,
+    'exit after the first migration');
+  assert.equal(node('#decisionDialog').open, false, 'the same leases were already confirmed during migration');
 
   const before = f.navigations.length;
   await start();
@@ -1739,7 +1743,20 @@ for (const game of ['th08', 'th10']) test(`${game} first save migration waits fo
   await until(() => commands().filter(command => command === 'launch').length === 2, 'restart after migration');
 });
 
-for (const game of ['th08', 'th09', 'th10']) test(`${game} legacy runtime lease allows solo play without a pending migration`, async () => {
+async function checkSoloWriterAvailability(game, available) {
+  const {navigator, localStorage} = env.window;
+  const product = await api.acquireProductSaveLock(game, navigator.locks, localStorage);
+  const writer = await api.reserveSaveWriter(env.window, api.runtimeSaveKey(game, 'normal'));
+  try {
+    assert.equal(!!product, available, 'another launcher requesting the product lock');
+    assert.equal(!!writer, available, 'another launcher requesting the save writer');
+  } finally {
+    product?.release();
+    writer?.release();
+  }
+}
+
+for (const game of ['th08', 'th09', 'th10']) test(`${game} legacy runtime lease allows solo play and prompts before saving on exit`, async () => {
   const f = await mountLegacySolo(game);
   // TH09 has no migration, so its save never needs a marker.
   if (game !== 'th09') await putLocalFiles('/saves' + game, {'.migration-v3':[1]});
@@ -1747,10 +1764,42 @@ for (const game of ['th08', 'th09', 'th10']) test(`${game} legacy runtime lease 
   await until(() => f.native.location.href !== 'about:blank' || node('#decisionDialog').open, 'solo navigation');
   assert.equal(node('#decisionDialog').open, false);
   await React.act(async () => f.native.emit('ready'));
-  await until(() => commands().includes('launch'), 'solo launch');
+  const session = api.getTestSession();
+  await until(() => session.getRuntime().getSnapshot().launched, 'solo launch');
+  const gameDocument = f.native.document;
+  f.syncMode = 'hold';
+  const warning = async () => {
+    await until(() => node('#decisionDialog').open || f.pendingSync.length, 'exit checks for legacy tabs');
+    assert.equal(f.pendingSync.length, 0, 'wait for confirmation before starting a save');
+    assert.equal(node('#decisionTitle').textContent, api.translate('en', 'cloudSave.legacyExitTitle'));
+    assert.equal(node('#decisionMessage').textContent, api.translate('en', 'cloudSave.legacyExitWarning'));
+    assert.equal(node('#decisionConfirm').textContent, api.translate('en', 'cloudSave.legacyExitContinue'));
+    assert.equal(node('#decisionCancel').textContent, api.translate('en', 'action.stayInGame'));
+  };
+
+  await click('.touch-utility-row .game-settings-toggle');
+  await until(() => !!env.document.querySelector('.game-settings-popover'), 'settings opened');
+  await click('.game-settings-exit');
+  await warning();
+  await click('#decisionCancel');
+  await until(() => !node('#decisionDialog').open && session.getRuntime().getSnapshot().launched, 'Stay in game');
+  assert.equal(playerOpen(), true);
+  assert.equal(f.native.document, gameDocument);
+  assert.equal(f.pendingSync.length, 0);
+  await checkSoloWriterAvailability(game, false);
+
+  await back();
+  await warning();
+  await click('#decisionConfirm');
+  await until(() => f.pendingSync.length === 1, 'confirmed exit starts the native save');
+  assert.equal(f.native.document, gameDocument);
+  await React.act(async () => f.native.respond(f.pendingSync.shift()));
+  await until(() => !playerOpen() && !node('#launch').disabled, 'successful save closes the game');
+  assert.equal(commands().filter(command => command === 'sync').length, 1);
+  await checkSoloWriterAvailability(game, true);
 });
 
-for (const game of ['th08', 'th10']) test(`${game} legacy runtime lease does not block the separate room save`, async () => {
+for (const game of ['th08', 'th09', 'th10']) test(`${game} legacy runtime lease does not block the separate room save`, async () => {
   const f = await mountBrowser({initial:'/en.html?game=' + game + 'mp&mpRoom=1234', ...mountedRoomFixture(game),
     holdHost:true, socketBoundary:true, nativeRoomPreview:true});
   await React.act(async () => seedLegacyRuntime(game));
@@ -1765,6 +1814,10 @@ for (const game of ['th08', 'th10']) test(`${game} legacy runtime lease does not
     'multiplayer preview', 15_000);
   assert.equal(node('#decisionDialog').open, false);
   assert.match(f.native.location.href, /runtimeVariant=multiplayer/);
+  await click('#mpLeaveRoom');
+  await until(() => !api.getTestSession().room.service.getSnapshot().room || node('#decisionDialog').open,
+    'leaving the room uses its own save');
+  assert.equal(node('#decisionDialog').open, false);
 });
 
 for (const [game, cloud, legacy = false] of [
@@ -1841,7 +1894,8 @@ for (const [game, cloud, legacy = false] of [
   }
   f.syncMode = 'hold';
   await back();
-  await until(() => f.pendingSync.length === 1, 'Back waits for the active game to save');
+  await until(() => f.pendingSync.length === 1 || node('#decisionDialog').open, 'Back waits for the active game to save');
+  assert.equal(node('#decisionDialog').open, false, 'no old runtime lease, no exit confirmation');
   assert.deepEqual(held, new Set([solo, product]));
   await React.act(async () => f.native.respond(f.pendingSync.shift()));
   await until(() => !playerOpen() && !held.size, 'save and exit release the writer');
