@@ -4,6 +4,8 @@
 #include <cassert>
 #include <cstring>
 #include <cstdlib>
+#include <filesystem>
+#include <fstream>
 #include <vector>
 
 using Bytes = std::vector<unsigned char>;
@@ -93,6 +95,45 @@ static void awaitCallback(AudioDevice& device) {
     assert(frames(device) > before);
 }
 
+#if defined(CHECK_TH15)
+static void retryMusic(AudioDevice& device, bool damaged) {
+    const auto directory = "th15-missing-" + std::to_string(SDL_GetTicksNS());
+    assert(std::filesystem::create_directory(directory));
+    device.music_directory = directory;
+    const auto select = [&] {
+        return device.queue_music(2, -1, "probe.wav") && device.finish_music_requests();
+    };
+    assert(select() && device.error.empty());
+    float pcm[128]{};
+    assert(device.seek_music(512.25 / 44100) && device.mix(pcm, 64));
+    for (float value : pcm) assert(value == 0);
+
+    // Native decoding sniffs the bytes. Deliver our one-marker WAV through
+    // the optional track path, then repeat the same selection in this game.
+    Bytes bytes;
+    sample(bytes);
+    const auto path = directory + "/probe.ogg";
+    std::ofstream file(path, std::ios::binary);
+    file.write(reinterpret_cast<const char*>(bytes.data()), damaged ? 8 : bytes.size());
+    file.close();
+    assert(file);
+    const bool loaded = select();
+    assert(std::filesystem::remove(path) && std::filesystem::remove(directory));
+    if (damaged) {
+        assert(!loaded && device.error.find(path) != std::string::npos);
+        return;
+    }
+    assert(loaded && device.error.empty());
+    device.pause_music(true);
+    assert(device.seek_music(512.25 / 44100) && device.mix(pcm, 64));
+    for (float value : pcm) assert(value == 0);
+    device.pause_music(false);
+    assert(device.mix(pcm, 64));
+    assert(*std::max_element(pcm, pcm + 128) > 0.1f);
+    device.stop_music();
+}
+#endif
+
 int main() {
     Assets assets;
     for (int run = 0; run < 2; ++run) {
@@ -113,6 +154,9 @@ int main() {
             SDL_Delay(75);
             assert(frames(device) == paused);
             float pcm[128]{};
+#if defined(CHECK_TH15)
+            retryMusic(device, run != 0);
+#endif
 #if defined(TH11_MULTIPLAYER) || defined(TH15_MULTIPLAYER)
             device.spectator_silent(true);
             play(device);
