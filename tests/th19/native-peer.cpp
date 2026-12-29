@@ -15,14 +15,16 @@ int main(int argc, char **argv) try {
     th19::native::OrderedOutput output;
     auto &room = output.transport;
     const bool departure = std::string_view(argv[3]) == "departure";
+    const bool waitForBrowser = std::string_view(argv[3]) == "browser-departure";
     Netplay::RoomCapabilities capabilities;
-    capabilities.singleOrderedChannel = departure || std::string_view(argv[3]) == "ordered";
+    capabilities.singleOrderedChannel = waitForBrowser || departure || std::string_view(argv[3]) == "ordered";
     room.Connect(argv[1], "th19", seat, 2, false, {}, capabilities);
     const auto deadline = Clock::now() + 20s;
     unsigned sent = 0, received = 0;
+    bool echoed = false;
     while (Clock::now() < deadline) {
         if (!output.pump()) {
-            if (departure && seat == 1 && received == 64) {
+            if ((waitForBrowser || (departure && seat == 1)) && received == 64) {
                 std::puts("TH19 peer departure confirmed");
                 return 0;
             }
@@ -42,7 +44,13 @@ int main(int argc, char **argv) try {
                     throw std::runtime_error("TH19 ordered selection input lost or duplicated");
                 ++received;
             }
-            if (received == 64 && sent == 64) {
+            if (waitForBrowser) {
+                if (!echoed && received == 64) {
+                    std::puts("TH19 echo complete");
+                    std::fflush(stdout);
+                    echoed = true;
+                }
+            } else if (received == 64 && sent == 64) {
                 if (departure && seat == 1) {
                     // Simulate a game frame whose input is sampled after the
                     // other seat leaves, before the next signaling pump.

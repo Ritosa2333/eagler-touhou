@@ -1,7 +1,7 @@
 import assert from 'node:assert/strict';
 import test from 'node:test';
-import {PeerSocket} from '../web/sdl-runtime/peer-socket.mjs';
-import {Netplay} from '../web/sdl-runtime/netplay.mjs';
+import {PeerSocket} from '../../ports/th19/web/sdl-runtime/peer-socket.mjs';
+import {Netplay} from '../../ports/th19/web/sdl-runtime/netplay.mjs';
 
 async function captureIceConfiguration({player=0,fallback=[],serverMessage={}}={}){
  const OldSocket=globalThis.WebSocket,OldPeer=globalThis.RTCPeerConnection,sockets=[],configurations=[];
@@ -80,6 +80,8 @@ test('RTC must pass the shared route barrier before delivering game input',async
   await peer.control({type:'route',mode:'rtc'});
   assert.equal(peer.readyState,1);assert.equal(JSON.parse(received[0]).mode,'rtc');assert.equal(received[1],input);
   assert.throws(()=>peer.select('relay'),/conflict|冲突/);
+  peer.close();peer.close();
+  assert.deepEqual(sockets[0].sent.filter(m=>m.type==='peer-disconnected'),[{type:'peer-disconnected'}]);
  }finally{peer?.close();globalThis.WebSocket=OldSocket;globalThis.RTCPeerConnection=OldPeer;}
 });
 test('a server-selected Relay cannot silently bypass the client fallback preference',()=>{
@@ -151,6 +153,11 @@ test('launcher peer exposes the live TH19 RTC connection across the route barrie
   channel.readyState='closed';channel.onclose();
   assert.equal(exposed.inputOpen,false);
   assert.equal(exposed.controlOpen,false);
+  assert.equal(game.socket.readyState,2);
+  signal.onmessage({data:JSON.stringify({type:'peer-disconnected',from:1})});
+  await game.socket.serial;
+  assert.equal(game.socket.error.message,'对手已退出对局');
+  assert.equal(signal.sent.some(text=>JSON.parse(text).type==='peer-disconnected'),false);
  }finally{
   game?.close();
   for(const [key,descriptor] of saved){if(descriptor)Object.defineProperty(globalThis,key,descriptor);else delete globalThis[key];}

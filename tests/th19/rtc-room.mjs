@@ -1,5 +1,5 @@
 // Local production relay. Both native seats exercise the default split channels.
-// The two mixed cases use the unmodified browser TH19 PeerSocket and its one
+// The mixed cases use the unmodified browser TH19 PeerSocket and its one
 // reliable, ordered channel. No STUN service, account or game data is needed.
 import assert from 'node:assert/strict';
 import {spawn} from 'node:child_process';
@@ -27,8 +27,8 @@ async function until(ok,label) {
   throw Error(label+'\n'+log);
 }
 let browser;
-async function exercise(origin,web) {
-  const room='th19mp-'+(4321+web),generation='a'.repeat(64),clients=[],children=[];
+async function exercise(origin,web,exit='native') {
+  const room='th19mp-'+(4321+web+(exit==='web'?10:exit==='drop'?20:0)),generation='a'.repeat(64),clients=[],children=[];
   let page;
   try {
     for(const seat of [0,1]) {
@@ -51,7 +51,12 @@ async function exercise(origin,web) {
     for(const seat of [0,1]) {
       const url=origin+'/?room='+room+'&run=1&players=2&player='+seat+'&member=local_member_'+seat+'&runtimeGeneration='+generation;
       if(seat!==web) {
-        const child=spawn(executable,[url+'&signal=1',String(seat),web===-1?'split':web===-3?'departure':'ordered'],{stdio:'inherit'});
+        const mode=exit!=='native'?'browser-departure':web===-1?'split':web===-3?'departure':'ordered';
+        const child=spawn(executable,[url+'&signal=1',String(seat),mode]);
+        child.log='';child.errors='';
+        child.stdout.on('data',bytes=>child.log+=bytes);
+        child.stderr.on('data',bytes=>child.errors+=bytes);
+        child.on('close',()=>child.finished=true);
         children.push(child);
       } else {
         page=await browser.newPage();
@@ -59,6 +64,7 @@ async function exercise(origin,web) {
           const {PeerSocket}=await import('data:text/javascript,'+encodeURIComponent(peerSource));
           const socket=window.socket=new PeerSocket(url);
           window.received=0;
+          socket.onclose=event=>window.closedReason=event.reason;
           socket.onmessage=event=>{
             if(typeof event.data==='string')return;
             const packet=new Uint8Array(event.data);
@@ -69,10 +75,29 @@ async function exercise(origin,web) {
         },{url,peerSource});
       }
     }
-    await until(()=>children.every(child=>child.exitCode!==null),'RTC test did not finish');
-    for(const child of children)assert.equal(child.exitCode,0);
-    if(page)assert.equal(await page.evaluate(()=>window.received),64);
-    console.log('TH19 local relay OK',web<0?(web===-1?'native split':web===-3?'departure':'native ordered'):'browser seat '+web);
+    if(page&&exit!=='native'){
+      // Do not tear down SCTP until the other side consumed every echo.
+      const [peer]=children;
+      await until(()=>peer.finished||peer.log.includes('TH19 echo complete'),'native echo barrier');
+      assert.equal(peer.finished,undefined,peer.errors);
+      await page.evaluate(exit=>{
+        if(exit==='web')window.socket.close();
+        else window.socket.channel.close();
+      },exit);
+    }
+    await until(()=>children.every(child=>child.finished),'RTC test did not finish');
+    for(const child of children){
+      assert.equal(child.exitCode,exit==='drop'?1:0,child.errors);
+      if(exit==='drop')assert.match(child.errors,/TH19 transport failed/);
+    }
+    if(page){
+      assert.equal(await page.evaluate(()=>window.received),64);
+      if(exit==='native'){
+        await page.waitForFunction(()=>window.closedReason,null,{timeout:5000});
+        assert.equal(await page.evaluate(()=>window.closedReason),'对手已退出对局');
+      }
+    }
+    console.log('TH19 local relay OK',web<0?(web===-1?'native split':web===-3?'departure':'native ordered'):'browser seat '+web+' exit '+exit);
   } finally {
     for(const child of children)if(child.exitCode===null)child.kill();
     for(const client of clients)client.ws.close();
@@ -90,6 +115,9 @@ try {
   browser=await chromium.launch({headless:true});
   await exercise(origin,0);
   await exercise(origin,1);
+  await exercise(origin,0,'web');
+  await exercise(origin,1,'web');
+  await exercise(origin,0,'drop');
 } finally {
   relay.kill();
   await browser?.close();

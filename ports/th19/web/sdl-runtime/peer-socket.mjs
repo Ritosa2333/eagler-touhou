@@ -22,7 +22,7 @@ export class PeerSocket {
   if(this.pc)return;
   this.pc=new RTCPeerConnection({iceServers:this.iceServers,iceTransportPolicy:this.options.netplayPreferTurn?'relay':'all'});
   this.pc.onicecandidate=event=>{if(event.candidate)this.signalMessage({type:'signal',to:this.peer,candidate:event.candidate.toJSON()});};
-  this.pc.onconnectionstatechange=()=>{if(this.pc.connectionState==='failed'){if(this.readyState===1)this.fail(Error('WebRTC 连接中断'));else this.signalMessage({type:'rtc-failed'});}};
+  this.pc.onconnectionstatechange=()=>{if(!this.closed&&this.readyState!==2&&this.pc.connectionState==='failed'){if(this.readyState===1)this.fail(Error('WebRTC 连接中断'));else this.signalMessage({type:'rtc-failed'});}};
   this.pc.ondatachannel=event=>this.attach(event.channel);
   if(this.side===0){
    this.attach(this.pc.createDataChannel('th19-input',{ordered:true}));
@@ -35,8 +35,17 @@ export class PeerSocket {
   this.channel=channel;channel.binaryType='arraybuffer';
   channel.onopen=()=>{this.signalMessage({type:'rtc-ready'});this.open();};
   channel.onmessage=event=>{if(this.readyState===1)this.onmessage?.(event);else{if(this.pending.length>=256)return this.fail(Error('RTC 启动消息过多'));this.pending.push(event);}};
-  channel.onclose=()=>{if(!this.closed&&this.route==='rtc')this.fail(Error('对手的数据通道已关闭'));};
-  channel.onerror=()=>{if(!this.closed&&this.route==='rtc')this.fail(Error('对局数据通道错误'));};
+  const unavailable=message=>{
+   if(this.closed||this.readyState===2||this.route!=='rtc')return;
+   const lost=()=>this.fail(Error(message));
+   if(this.readyState!==1||this.signal.readyState!==WebSocket.OPEN)return lost();
+   // SCTP can close before the relay forwards a normal departure. Suspend
+   // input while waiting for the same bounded grace period as native RTC.
+   this.readyState=2;
+   this.timeout=setTimeout(lost,1000);
+  };
+  channel.onclose=()=>unavailable('对手的数据通道已关闭');
+  channel.onerror=()=>unavailable('对局数据通道错误');
  }
  async control(message){
   if(this.closed)return;
@@ -95,7 +104,7 @@ export class PeerSocket {
   this.relay.onerror=()=>{if(this.route==='relay')this.fail(Error('中继连接失败'));};
  }
  open(){
-  if(this.closed||this.readyState===1||!this.route)return;
+  if(this.readyState!==0||!this.route)return;
   if(this.route==='rtc'&&this.channel?.readyState!=='open'||this.route==='relay'&&this.relay?.readyState!==WebSocket.OPEN)return;
   clearTimeout(this.timeout);this.readyState=1;this.onopen?.();
   this.onmessage?.({data:JSON.stringify({type:'route',mode:this.route})});
@@ -110,5 +119,16 @@ export class PeerSocket {
   else throw Error('旁观上传连接已断开');
  }
  fail(error){if(this.closed)return;this.error=error;this.onerror?.({error});this.close();}
- close(){if(this.closed)return;this.closed=true;this.readyState=3;clearTimeout(this.timeout);this.channel?.close();this.pc?.close();this.relay?.close();this.signal?.close();this.pending.length=0;this.onclose?.({reason:this.error?.message||''});}
+ close(notify=true){
+  if(this.closed)return;
+  this.closed=true;
+  // The relay distinguishes an explicit departure from a transport fault.
+  // Never echo a received departure or report one on a failed channel.
+  if(notify&&!this.error&&this.route==='rtc'&&this.readyState===1){
+   try{this.signalMessage({type:'peer-disconnected'});}catch{}
+  }
+  this.readyState=3;clearTimeout(this.timeout);
+  this.channel?.close();this.pc?.close();this.relay?.close();this.signal?.close();
+  this.pending.length=0;this.onclose?.({reason:this.error?.message||''});
+ }
 }
