@@ -9,7 +9,7 @@ import {idbfsBytes, openIdbfsDatabase, type IdBfsEntry} from './idbfs';
 export type LocalSaveReader=(product:ProductId,names:readonly string[])=>Promise<File[]>;
 export interface LocalManagedFile {path:string;size:number;bytes?:Uint8Array;replayMatch?:Th09ReplayMatch}
 export type LocalFileSelection = string | ((path: string, size: number) => boolean);
-export const th10ScoreName = (language: string) => language === 'lang_zh-hans' ? 'scoreth10c.dat' : 'scoreth10.dat';
+const th10CloudScoreName = (language: string) => language === 'lang_zh-hans' ? 'scoreth10c.dat' : 'scoreth10.dat';
 export const maxStoredFileBytes = 64 * 1024 * 1024;
 export const maxHsobFileBytes = 16 * 1024 * 1024;
 export const maxCheckpointBytes = 100 * 1024 * 1024 + 96;
@@ -76,7 +76,7 @@ export function validateLocalSaveFile(bytes:Uint8Array,total:number) {
 export function localSaveTargets(product: ProductId, names: readonly string[], language: string) {
   if (product !== 'th10' && product !== 'th10mp') return names.map(name => ({name, path: name}));
   const score = PRODUCT_GAMES.th10.storage.scoreFile;
-  const preferred = th10ScoreName(language);
+  const preferred = th10CloudScoreName(language);
   const label = names.includes(preferred) ? preferred : score;
   return names.filter(name => !isTh10Score(name) || name === label)
     .map(name => ({name, path: name === label ? score : name}));

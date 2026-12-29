@@ -1116,6 +1116,10 @@ export function createRuntimeService(options: RuntimeServiceOptions) {
           const url = plan.generation
             ? new URL(managedRuntimeUrl(entry, plan.generation, plan.runtimeVariant, baseUrl)) : directPreloadRuntimeUrl(plan, baseUrl);
           if (url.origin !== origin) throw new Error('Runtime must share the Launcher origin');
+          // TH10 selects its file directory from the URL before configure.
+          // A file-only frame never receives a configure command.
+          if (plan.game === 'th10' && plan.fileOnly)
+            url.searchParams.set('language', plan.configure.language === 'lang_zh-hans' ? 'lang_zh-hans' : 'ja');
           if (plan.game === 'hsob' && plan.fileOnly) url.searchParams.set('fileOnly', '1');
           if (String(plan.game) === 'th128') url.searchParams.set('managedPackage', '1');
           url.searchParams.set(RUNTIME_EPOCH_QUERY_PARAMETER, String(token.id));

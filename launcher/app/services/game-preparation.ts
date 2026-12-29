@@ -304,6 +304,7 @@ async function finishPlan(input: GamePreparationInput, initial: RuntimePlan, gua
 export async function prepareFilePlan(input: FilePreparationInput): Promise<RuntimePlan> {
   const acquired = await input.acquisition.acquire(requestFor(input, false)); checkPreparationAbort(input.signal);
   const plan = {...identityPlan(input, acquired), fileOnly: true};
+  if (plan.game === 'th10') plan.configure.language = input.settings.language;
   await mountCloudLanguage(input, plan);
   input.onRuntimePlan?.(structuredClone(plan)); checkPreparationAbort(input.signal); return plan;
 }

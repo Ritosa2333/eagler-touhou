@@ -617,6 +617,22 @@ test('main 507–532 and descriptor policy: an explicitly empty non-OGG resource
   assert.ok(r.writes.includes('/game/empty.cfg'));
 });
 
+for (const productId of ['th10','th10mp']) for (const language of ['ja','lang_zh-hans'])
+  test(productId + ' file-only frame opens the ' + language + ' directory without starting gameplay', async () => {
+    const state = settingsFixture({productId, language, languages:[{id:'ja',pack:null},{id:'lang_zh-hans',pack:{url:'must-not-fetch.zip',bytes:3,sha256:hash}}]});
+    const installed = generation();
+    installed.game = installed.descriptor.game = installed.descriptor.runtimeRequirement.target = 'th10';
+    const acquisition = {acquire:async()=>({kind:'managed',generation:installed}), getMetadata:()=>({siteManifest:null})};
+    const plan = await api.prepareFilePlan(gameInput({acquisition}, state, {productId}));
+    const r = runtimeFixture();
+    await r.service.prepare(plan);
+    const url = new URL(r.navigations.at(-1));
+    assert.deepEqual(url.searchParams.getAll('language'), [language]);
+    assert.equal(plan.runtimeVariant, productId === 'th10mp' ? 'multiplayer' : 'normal');
+    assert.equal(r.service.getSnapshot().fileOnly, true);
+    assert.equal(r.outbound.some(message => ['configure','launch','write'].includes(message.command)), false);
+  });
+
 test('main 6263: file-only reaches native ready without configure, MIDI, language or gameplay', async () => {
   const f = acquisitionFixture({catalogValue: catalog('newer')}); let decisions = 0, midi = 0;
   const state = settingsFixture({music: 'ogg-full', language: 'lang_en', languages: [{id: 'ja', pack: null}, {id: 'lang_en', pack: {url: 'must-not-fetch.zip', bytes: 3, sha256: hash}}]});
