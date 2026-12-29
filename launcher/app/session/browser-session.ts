@@ -12,6 +12,7 @@ import {DEFAULT_PRODUCT_ID, DEFAULT_MULTIPLAYER_PRODUCT_ID, PRODUCT_IDS, PRODUCT
 import type {SiteManifest} from '../../src/contracts/site-manifest.mts';
 import {detectUiLocale, isUiLocale, isUiMessageKey, localeHome, saveUiLocalePreference, type UiLocale} from '../../src/launcher/i18n.mts';
 import {replayImportAcceptFor} from '../../src/launcher/replay-files.mts';
+import {replayFilePolicy} from '../../src/launcher/replay-storage-policy.mts';
 import {discouragedBrowserId} from '../../src/launcher/browser-support.mts';
 import {createMultiplayerIdentityStore, multiplayerMemberId} from '../../src/launcher/multiplayer-identity.mts';
 import {createMultiplayerRoomSessionStore} from '../../src/launcher/multiplayer-room-session.mts';
@@ -501,6 +502,7 @@ export function createBrowserSession({document, window, baseUrl: configuredBaseU
       preparationEpoch = owner.getSnapshot().epoch;
       const ready = await preparing;
       if (ready.epoch !== owner.getSnapshot().epoch) throw new RuntimeSessionSupersededError();
+      if (ready.fileOnly && ownsPresentation()) transfer.hide();
       if (ready.epoch !== null) temporaryFiles.set(product, ready.epoch);
     } catch (error) {
       // A published-code retry may have advanced this prepare to a later epoch.
@@ -1180,7 +1182,7 @@ export function createBrowserSession({document, window, baseUrl: configuredBaseU
   }
   function prepareReplayWorkspace(product: ProductId): Promise<void> {
     if (switchingReplayProduct || !replays?.getSnapshot().open) return Promise.reject(new RuntimeSessionSupersededError());
-    if (product === 'hsob') return Promise.resolve();
+    if (replayFilePolicy(product).fileOnly) return Promise.resolve();
     const owner = requiredRuntime(), state = owner.getSnapshot();
     if (snapshot.replayViewer && state.launched && state.game === gameIdForProduct(product) && state.runtimeVariant === (isMultiplayerProductId(product) ? 'multiplayer' : 'normal')) return Promise.resolve();
     if (replayPreparation) return replayPreparation;

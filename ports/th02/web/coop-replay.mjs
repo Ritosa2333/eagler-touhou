@@ -51,28 +51,30 @@ export function decodeReplay(bytes){
 }
 
 export const saveRoot='/soew/savemp';
-const fileName=/^th02mp_(?:\d{2}|ud[0-9a-f]{4})\.rpy$/i;
+const multiplayerFile=/^th02mp_(?:\d{2}|ud[0-9a-f]{4})\.rpy$/i;
+const soloFile=/^(?!.*\.\.)[a-z0-9_(). -]{1,196}\.rep$/i;
 const folderName=name=>name.length>0&&name.length<=128&&!/[<>:"\\|?*\x00-\x1f\x7f]/.test(name)&&!/[. ]$/.test(name);
-export async function openReplayFiles(module){
-    const fs=module.FS,dir=saveRoot+'/replay';
+export async function openReplayFiles(module,multiplayer){
+    const fs=module.FS,root=multiplayer?saveRoot:'/soew/rep';
+    const dir=multiplayer?root+'/replay':root,fileName=multiplayer?multiplayerFile:soloFile;
     const sync=populate=>new Promise((resolve,reject)=>fs.syncfs(populate,error=>error?reject(error):resolve()));
-    fs.mkdirTree(saveRoot);
-    fs.mount(module.IDBFS,{},saveRoot);
+    fs.mkdirTree(root);
+    fs.mount(module.IDBFS,{},root);
     await sync(true);
-    fs.mkdirTree(dir);
+    if(multiplayer)fs.mkdirTree(dir);
     const physical=path=>{
         const parts=typeof path==='string'?path.split('/'):[];
         if(parts[0]!=='replay'||!fileName.test(parts.at(-1))||
-            !(parts.length===2||parts.length===3&&folderName(parts[1])))throw Error('多人录像路径无效');
-        return saveRoot+'/'+path;
+            !(parts.length===2||multiplayer&&parts.length===3&&folderName(parts[1])))throw Error('录像路径无效');
+        return dir+'/'+parts.slice(1).join('/');
     };
     const read=path=>fs.readFile(physical(path));
-    function list(prefix='replay'){
+    function list(prefix='replay',folder=dir){
         const result=[];
-        for(const name of fs.readdir(saveRoot+'/'+prefix)){
+        for(const name of fs.readdir(folder)){
             const path=prefix+'/'+name;
-            const stat=fs.lstat(saveRoot+'/'+path);
-            if(fs.isDir(stat.mode)&&prefix==='replay'&&folderName(name))result.push(...list(path));
+            const stat=fs.lstat(folder+'/'+name);
+            if(multiplayer&&fs.isDir(stat.mode)&&prefix==='replay'&&folderName(name))result.push(...list(path,folder+'/'+name));
             else if(fs.isFile(stat.mode)&&fileName.test(name))result.push({path,size:stat.size,modifiedAt:stat.mtime.getTime()});
         }
         return result;
@@ -99,7 +101,8 @@ export async function openReplayFiles(module){
             if(command==='write'){
                 if(!(bytes instanceof Uint8Array)&&(!Array.isArray(bytes)||bytes.some(b=>!own(b,0,255))))throw Error('录像数据无效');
                 const data=new Uint8Array(bytes);
-                decodeReplay(data);
+                if(multiplayer)decodeReplay(data);
+                else if(data.length<32||data.length>10000193||new TextDecoder().decode(data.subarray(0,8))!=='SOEWRPLY')throw Error('封魔录录像无效');
                 await write(path,data);
             }else if(command==='remove'){
                 fs.unlink(physical(path));
