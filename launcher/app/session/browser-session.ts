@@ -1176,6 +1176,10 @@ export function createBrowserSession({document, window, entryPath, appShellDeplo
     if (current.phase === 'prepared' && current.epoch !== null &&
         (current.roomPreview && current.game === gameIdForProduct(context.product) && current.runtimeVariant === 'multiplayer' ||
           preloaded?.product === context.product && preloaded.epoch === current.epoch)) {
+      if (context.agreedGeneration !== undefined && current.codeGeneration !== context.agreedGeneration) {
+        roomSession?.service.resourcesChanged();
+        throw new Error(t('multiplayer.runtimeVersionMismatch'));
+      }
       // The ready-room iframe can predate a change to this player's display option.
       const latestSettings = settings.getSnapshot();
       const roomOptions = gameIdForProduct(context.product) === 'th128' && latestSettings?.context.productId === context.product
@@ -1187,7 +1191,10 @@ export function createBrowserSession({document, window, entryPath, appShellDeplo
       if (preloaded?.epoch === current.epoch) void preloaded.prepared.startBackground().catch(reportError);
       // The prepared plan and permanent iframe remain the room's title owner.
       transfer.launchAcknowledged(); feedback.playerStatus(t('runtime.ready')); frame?.focus({preventScroll: true});
-    } else if (fromTitle || coldRestart) await configuredLaunch(context.product, {signal: context.signal, multiplayer: {kind: 'room', options: context.runtimeOptions}, awaitFirstFrame: true, throwErrors: true});
+    } else if (fromTitle || coldRestart) await configuredLaunch(context.product, {
+      signal: context.signal, multiplayer: {kind: 'room', options: context.runtimeOptions, agreedGeneration: context.agreedGeneration},
+      awaitFirstFrame: true, throwErrors: true,
+    });
     else throw new Error(t('room.resourcesUnavailable'));
     if (!context.isCurrent()) throw new RuntimeSessionSupersededError();
     publish({roomLaunchStage: 'path'});
@@ -1675,7 +1682,9 @@ export function createBrowserSession({document, window, entryPath, appShellDeplo
         const {agreement, reinstalled} = preparedResources;
         const cached = roomPreload, current = runtime?.getSnapshot();
         if (current?.launched && !titleNetwork.getSnapshot().open) return agreement;
-        const generation = current?.codeGeneration ?? (cached?.epoch === current?.epoch ? cached?.prepared.plan.multiplayerProgram?.generation : undefined);
+        // The requested plan cannot attest which program a retained document actually loaded.
+        const generation = current?.codeGeneration ?? (context.agreedGeneration === undefined && cached?.epoch === current?.epoch
+          ? cached?.prepared.plan.multiplayerProgram?.generation : undefined);
         if (!reinstalled && current?.game === gameIdForProduct(context.product) &&
             current.runtimeVariant === 'multiplayer' && current.phase === 'prepared' &&
             (current.roomPreview || cached?.product === context.product && cached.epoch === current.epoch) &&
@@ -1704,13 +1713,15 @@ export function createBrowserSession({document, window, entryPath, appShellDeplo
           if (owner.getSnapshot().epoch !== null) await owner.close({discardUnsaved: true});
           if (!context.isCurrent()) return;
           const prepared = await waitWithAbort(prepareGame({...operation.input,
-            multiplayer: {kind: 'room-preload', runtimeGeneration: agreement?.runtimeGeneration},
+            multiplayer: {kind: 'room-preload', runtimeGeneration: agreement?.runtimeGeneration, agreedGeneration: context.agreedGeneration},
             onProgress(value) {if (!context.isCurrent()) return; operation.input.onProgress?.(value);
               if (!preparingResources) return;
               report(roomResourceProgress(value));},
             onRuntimePlan(plan) {operation.input.onRuntimePlan?.(plan); report({status: 'preparing', stage: 'runtime', percent: null, error: '', title: t('room.preparingRuntime')});},
           }), context.signal);
           if (!context.isCurrent()) return;
+          if (context.agreedGeneration !== undefined && prepared.runtimeSnapshot.codeGeneration !== context.agreedGeneration)
+            throw new Error(t('multiplayer.runtimeVersionMismatch'));
           roomPreload = {product: context.product, epoch: prepared.runtimeSnapshot.epoch!, prepared};
           preparingResources = false;
           if (skipOptional) roomMusicConsentEpoch = roomPreload.epoch;

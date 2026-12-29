@@ -26,9 +26,9 @@ import {selectTh128Edition, th128MountedLanguage} from '../../src/launcher/th128
 import type {RuntimePlan, RuntimeService, RuntimeSnapshot} from './runtime';
 
 export type MultiplayerPreparation =
-  | {kind: 'room'; options: MultiplayerRuntimeOptions}
+  | {kind: 'room'; options: MultiplayerRuntimeOptions; agreedGeneration?: string}
   | {kind: 'replay'}
-  | {kind: 'room-preload'; runtimeGeneration?: string}
+  | {kind: 'room-preload'; runtimeGeneration?: string; agreedGeneration?: string}
   | {kind: 'preflight'};
 export interface FilePreparationInput {
   productId: ProductId;
@@ -350,10 +350,16 @@ export async function prepareGame(input: GamePreparationInput & {runtime: Runtim
   const acquired = await input.acquisition.acquire(requestFor(input, true));
   checkPreparationAbort(input.signal);
   const initial = await initialGamePlan(input, acquired);
-  if (input.multiplayer?.kind === 'room') initial.multiplayerProgram = {
-    generation: new URL(input.multiplayer.options.netplayUrl).searchParams.get('runtimeGeneration') ?? undefined,
-  };
-  if (input.multiplayer?.kind === 'room-preload') initial.multiplayerProgram = {generation: input.multiplayer.runtimeGeneration};
+  const multiplayer = input.multiplayer;
+  if (multiplayer?.kind === 'room' || multiplayer?.kind === 'room-preload') {
+    const agreed = multiplayer.agreedGeneration !== undefined;
+    const ids = multiplayer.kind === 'room'
+      ? new URL(multiplayer.options.netplayUrl).searchParams.getAll('runtimeGeneration') : [multiplayer.runtimeGeneration];
+    const generation = ids[0];
+    if (ids.length > 1 || (agreed && (generation !== multiplayer.agreedGeneration || !generation || !/^[a-f0-9]{64}$/.test(generation))))
+      throw new Error(input.translate('multiplayer.runtimeVersionMismatch'));
+    initial.multiplayerProgram = agreed ? {generation, agreed: true} : {generation};
+  }
   input.onRuntimePlan?.(structuredClone(initial)); checkPreparationAbort(input.signal);
   let prepared: PreparedGamePlan | null = null;
   const runtimeSnapshot = await input.runtime.prepareWithReady(initial, async epoch => {

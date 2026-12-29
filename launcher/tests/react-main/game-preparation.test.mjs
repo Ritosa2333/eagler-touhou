@@ -522,6 +522,21 @@ for (const kind of ['room', 'room-preload']) test(`${kind} program version polic
   assert.deepEqual(prepared.plan.multiplayerProgram,{generation:hash});
 });
 
+for (const kind of ['room', 'room-preload']) test(`${kind} binds a retained program only to the matching room agreement`, async () => {
+  const calls=[],f=acquisitionFixture(),state=settingsFixture({productId:'th06mp'});
+  const r=runtimeFixture([],{prepareCode:async(entry,options)=>{calls.push(options);return {url:new URL(entry,baseUrl).href,generation:hash,cached:true};}});
+  const multiplayer=kind==='room-preload'?{kind,runtimeGeneration:hash}:{kind,options:{
+    netplayMode:'lan',netplayUrl:'wss://relay.invalid/?runtimeGeneration='+hash,netplayPlayer:0,netplayPlayerCount:2,netplaySeed:1,netplayDifficulty:0,
+  }};
+  const prepare=agreedGeneration=>api.prepareGame(gameInput(f,state,{productId:'th06mp',runtime:r.service,multiplayer:{...multiplayer,agreedGeneration}}));
+  await assert.rejects(prepare('b'.repeat(64)),{message:t('multiplayer.runtimeVersionMismatch')});
+  assert.equal(calls.length,0);
+  const prepared=await prepare(hash);
+  assert.deepEqual(prepared.plan.multiplayerProgram,{generation:hash,agreed:true});
+  assert.equal(calls[0].expectedGeneration,hash);
+  assert.equal(calls[0].agreedRoom,true);
+});
+
 for(const resourceMode of ['hosted','external'])for(const kind of ['room-preload','room'])test(`th075 ${resourceMode} ${kind} uses the managed Package and ignores the old direct asset URL`,async()=>{
   const base=host(),sample=base.games.th06,initial=generation();
   initial.game=initial.descriptor.game=initial.descriptor.runtimeRequirement.target='th075';
