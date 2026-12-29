@@ -1,4 +1,7 @@
 #include "Output.hpp"
+#ifdef EAGLER_PC98_ROOM
+#include "Room.hpp"
+#endif
 #include "Portable.hpp"
 #include "frame_pacing.hpp"
 #include <eagler/presentation/SdlGameViewport.hpp>
@@ -74,7 +77,32 @@ void AuxiliaryKeys(const Keys& previous, const Keys& keys) {
     bind(SDL_SCANCODE_RALT,165);
 }
 
-class Session final : public pc98::Game {
+class Session final : public pc98::Game
+#ifdef EAGLER_PC98_ROOM
+    , public pc98::RoomGame
+#endif
+{
+#ifdef EAGLER_PC98_ROOM
+    pc98::Room* room_=nullptr;
+    std::array<unsigned,16> saved_{};
+    bool Capture(unsigned slot) override {
+        saved_[slot]=soew_full_coop_frame();
+        return soew_full_coop_save(saved_[slot])!=0;
+    }
+    void Restore(unsigned slot) override {
+        if (!soew_full_coop_restore(saved_[slot])) throw std::runtime_error("TH02 rollback failed");
+    }
+    void CatchUp(bool silent) override { soew_full_coop_audio_gate(silent); }
+    bool Step(pc98::RoomFrame& row,bool,bool) override {
+        const auto& values=row.inputs;
+        const int status=soew_full_confirmed_step(row.frame,double(values[0]),double(values[1]),double(values[2]));
+        if (!status || soew_full_coop_frame()!=row.frame+1) throw std::runtime_error("TH02 room step failed");
+        return status!=2;
+    }
+    void Publish(const pc98::RoomFrame& row,bool) override {
+        if (!soew_full_coop_confirm(row.frame)) throw std::runtime_error("TH02 confirmation out of sequence");
+    }
+#endif
     Output& host_;
     bool coop_, music_, hitbox_;
     int track_ = -1;
@@ -101,7 +129,11 @@ class Session final : public pc98::Game {
 
 public:
     Session(Output& host, bool coop, const pc98::Options& options)
-        : host_(host), coop_(coop), music_(options.music), hitbox_(options.alwaysHitbox) {}
+        : host_(host), coop_(coop), music_(options.music), hitbox_(options.alwaysHitbox) {
+#ifdef EAGLER_PC98_ROOM
+        room_=options.room;
+#endif
+    }
 
     void SetVolumes(int music, int effects) override {
         soew_full_audio_levels(music / 100., effects / 100.);
@@ -193,11 +225,18 @@ public:
         const bool active = scene==1 && scene_==1;
         if (coop_) {
             const auto motion = Motion(input.unlimited, active);
-            const auto frame = soew_full_coop_frame();
-            const unsigned second = Buttons(input,1);
-            const int status = soew_full_confirmed_step(frame, double(CoopButtons(first)|motion), CoopButtons(second), 0);
-            if (!status || soew_full_coop_frame()!=frame+1) throw std::runtime_error("Co-op step failed");
-            if (status == 2) return false;
+#ifdef EAGLER_PC98_ROOM
+            if (room_) {
+                if (!room_->Advance(*this,CoopButtons(first)|motion,input.keys[SDL_SCANCODE_F5])) return false;
+            } else
+#endif
+            {
+                const auto frame = soew_full_coop_frame();
+                const unsigned second = Buttons(input,1);
+                const int status = soew_full_confirmed_step(frame, double(CoopButtons(first)|motion), CoopButtons(second), 0);
+                if (!status || soew_full_coop_frame()!=frame+1) throw std::runtime_error("Co-op step failed");
+                if (status == 2) return false;
+            }
             const int wanted = music_ ? soew_full_coop_track() : -1;
             if (wanted != track_) {
                 track_ = wanted;
@@ -233,6 +272,17 @@ int Play(pc98::Options options, bool coop) {
     const int music = options.music ? 1 : 0;
     if (soew_full_start(coop,language,music,options.alwaysHitbox,1,1))
         throw std::runtime_error("Cannot start TH02");
+#ifdef EAGLER_PC98_ROOM
+    if (options.room) {
+        const auto& r=options.room->Rules();
+        unsigned rules=unsigned(r.focus)|(unsigned(r.rapid)<<1)|(unsigned(r.restrictSpeed)<<2)|
+                       (unsigned(r.challenge)<<3)|(unsigned(r.keepBullets)<<4);
+        if (!soew_full_start_confirmed_coop(r.players,r.difficulty==4?5:0,std::min(3u,r.difficulty),
+                r.spares,r.bombs,r.loadouts[0],r.loadouts[1],r.loadouts[2],r.seed,rules,
+                language,r.spectator?-1:int(r.seat),music,1))
+            throw std::runtime_error("Cannot start TH02 room");
+    } else
+#endif
     if (coop && !soew_full_start_confirmed_coop(2,0,1,2,3,0,1,2,1234,3,language,0,music,1))
         throw std::runtime_error("Cannot start TH02 local co-op");
     Session game(host,coop,options);
