@@ -6,7 +6,7 @@ import {dirname, join, resolve} from 'node:path';
 import {fileURLToPath} from 'node:url';
 
 const here = dirname(fileURLToPath(import.meta.url));
-const root = resolve(here, '..', '..');
+const root = resolve(here, '../../..');
 const corpus = JSON.parse(await readFile(join(here, 'corpus.json'), 'utf8'));
 for (const fixture of corpus.cases.filter(entry => entry.sourceUrl && entry.replaySha256)) {
   const destination = resolve(root, fixture.source);

@@ -6,8 +6,8 @@ from pathlib import Path
 from playwright.sync_api import sync_playwright
 
 
-ROOT = Path(__file__).resolve().parents[2]
-DEFAULT_OUT = ROOT / 'artifacts/replay-verifier/current-demo'
+ROOT = Path(__file__).resolve().parents[3]
+DEFAULT_OUT = ROOT / 'artifacts/validation/th08/replay-verifier/current-demo'
 
 
 BOOTSTRAP = r'''async fixture => {
