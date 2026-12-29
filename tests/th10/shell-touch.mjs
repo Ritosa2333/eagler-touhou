@@ -333,18 +333,25 @@ for(const multiplayer of [false,true]){
 }
 
 test('temporary room keeps its own saves across previews, two runs and page exit',async t=>{
-  const {IDBFactory}=createRequire(new URL('../../launcher/package.json',import.meta.url))('fake-indexeddb');
+  const {IDBFactory,IDBObjectStore}=createRequire(new URL('../../launcher/package.json',import.meta.url))('fake-indexeddb');
   const indexedDB=new IDBFactory(),root='/savesth10-multiplayer/jp/';
   const db=await new Promise((resolve,reject)=>{
     const request=indexedDB.open('/savesth10-multiplayer',21);
     request.onupgradeneeded=()=>{
       const store=request.result.createObjectStore('FILE_DATA');
-      store.put({mode:0o100644,contents:Uint8Array.of(1)},root+'scoreth10.dat');
+      for(const lang of ['jp','chs']){
+        const prefix='/savesth10-multiplayer/'+lang+'/';
+        store.put({mode:0o100644,contents:Uint8Array.of(lang==='jp'?1:2)},prefix+'scoreth10.dat');
+        store.put({mode:0o100644,contents:lang==='jp'?Uint8Array.of(99):null},prefix+'scoreth10c.dat');
+      }
     };
     request.onsuccess=()=>resolve(request.result);
     request.onerror=()=>reject(request.error);
   });
   t.after(()=>db.close());
+  const reads=[],get=IDBObjectStore.prototype.get;
+  t.mock.method(IDBObjectStore.prototype,'get',function(key){reads.push(key);return get.call(this,key);});
+  const scan=t.mock.method(IDBObjectStore.prototype,'openCursor');
   const h=await harness({temporarySave:true,indexedDB});
   await h.configure({netplayMode:undefined});
   const assertTemporary=message=>{
@@ -352,6 +359,10 @@ test('temporary room keeps its own saves across previews, two runs and page exit
     assert.equal(message.temporarySaveVersion,1);
   };
   assertTemporary(h.notifications.find(m=>m.event==='ready'));
+  // A value cursor would decode the obsolete records before we could filter them.
+  assert.equal(scan.mock.callCount(),0);
+  assert.deepEqual(reads,['/savesth10-multiplayer/chs/scoreth10.dat',root+'scoreth10.dat']);
+  assert.equal(h.Module.FS.readFile(reads[0])[0],2);
   const read=async path=>(await h.request({command:'read',path})).bytes;
   assert.deepEqual(await read('scoreth10.dat'),[1]);
   await h.request({command:'prepare-room'});

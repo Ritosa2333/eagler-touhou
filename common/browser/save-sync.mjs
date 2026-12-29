@@ -34,7 +34,7 @@ export function createSaveSync(getModule){
 
 // A second room must never have an IDBFS mount. Even a later FS.syncfs()
 // from another subsystem would reconcile its old snapshot over the owner.
-export async function loadTemporarySave({filesystem,idbfs,namespace,indexedDB}){
+export async function loadTemporarySave({filesystem,idbfs,namespace,indexedDB,include=()=>true}){
  if(!['/savesth08-multiplayer','/savesth09mp','/savesth10-multiplayer'].includes(namespace))
   throw Error('Invalid multiplayer save namespace');
  let db;
@@ -60,19 +60,31 @@ export async function loadTemporarySave({filesystem,idbfs,namespace,indexedDB}){
    const tx=db.transaction(store,'readonly');
    tx.oncomplete=()=>resolve();
    tx.onabort=()=>reject(tx.error);
-   tx.objectStore(store).openCursor().onsuccess=event=>{
+   const files=tx.objectStore(store),keys=[];
+   // Finish the key scan before issuing reads. Interleaving gets would reset
+   // cursor prefetch, and a value cursor would decode even excluded saves.
+   files.openKeyCursor().onsuccess=event=>{
     const cursor=event.target.result;
-    if(!cursor)return;
     try{
-     const {key,value}=cursor;
-     // No links, absolute aliases, dot components or paths outside this mount.
-     if(typeof key==='string'&&key.startsWith(namespace+'/')&&
-        !key.slice(namespace.length+1).split('/').some(part=>!part||part==='.'||part==='..'||/[\\\0]/.test(part))&&
-        filesystem.isFile(value.mode)){
-      filesystem.mkdirTree(key.slice(0,key.lastIndexOf('/')));
-      filesystem.writeFile(key,value.contents,{canOwn:true});
+     if(cursor){
+      const {key}=cursor;
+      if(typeof key==='string'&&key.startsWith(namespace+'/')){
+       const path=key.slice(namespace.length+1);
+       if(!path.split('/').some(part=>!part||part==='.'||part==='..'||/[\\\0]/.test(part))&&include(path))
+        keys.push(key);
+      }
+      cursor.continue();
+      return;
      }
-     cursor.continue();
+     // Queue every selected file while the same readonly transaction is live.
+     for(const key of keys)files.get(key).onsuccess=read=>{
+      try{
+       const value=read.target.result;
+       if(!filesystem.isFile(value.mode))return;
+       filesystem.mkdirTree(key.slice(0,key.lastIndexOf('/')));
+       filesystem.writeFile(key,value.contents,{canOwn:true});
+      }catch(error){reject(error);tx.abort();}
+     };
     }catch(error){reject(error);tx.abort();}
    };
   });
