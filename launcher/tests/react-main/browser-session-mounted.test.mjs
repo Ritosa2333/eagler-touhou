@@ -1691,6 +1691,54 @@ function th10SaveFixture(product = 'th10') {
   return {options, repair() {repaired = true;}};
 }
 
+async function mountTh10ScoreComparison({label, prior = false, local, cloudBytes = [7,8,9]}) {
+  enableCloudSessions();
+  const fixture = th10SaveFixture();
+  fixture.repair();
+  const requests = [], score = Uint8Array.from(cloudBytes), digest = createHash('sha256').update(score).digest('hex');
+  const product = {id:'th10', game:'th10', multiplayer:false, files:['scoreth10.dat','scoreth10c.dat'],
+    requiredFiles:['scoreth10.dat','scoreth10c.dat'], revision:1};
+  const saved = {product:'th10', revision:1, uploadedAt:'2026-11-05T00:00:00.000Z',
+    files:[{name:label, bytes:score.length, sha256:digest}],
+    statistics:{game:'th10',parserVersion:1,format:'test',complete:true,playtimeSeconds:null,
+      applicationTimeSeconds:null,playCount:12,clearCount:null,loadouts:[],progress:[],warnings:[]}};
+  api.setAccountRequest(async path => {
+    requests.push(path);
+    if (path === 'v1/me/cloud-saves') return {products:[product], saves:[saved], limits:{fileBytes:4194304,totalBytes:8388608,files:6}};
+    if (path === 'v1/me/cloud-saves/th10/1/download') return new NativeBlob([zipSync({[label]:score})]);
+    if (path.endsWith('/sessions')) return {started:true};
+    throw Error('Unexpected cloud request ' + path);
+  });
+  const f = await mountBrowser({initial:'/en.html?game=th10', ...fixture.options}), session = api.getTestSession();
+  await until(() => session.cloudSync && api.testAccountSession.getSnapshot().status === 'member','cloud sync ready');
+  if (prior) {
+    product.files.push('th10.cfg');
+    f.storage.setItem('eagler-cloud-sync-v1:save:th10',JSON.stringify({
+      product:'th10',owner:'alice',revision:1,runId:null,verifiedBase:true,unclaimed:false,fingerprint:label + ':' + digest,
+    }));
+  }
+  await React.act(async () => {await putLocalFiles('/savesth10',Object.fromEntries(Object.entries(local).map(([name,bytes]) => ['chs/'+name,bytes])));});
+  f.storedFiles = new Map(Object.entries(local));
+  await start();
+  await until(() => env.document.querySelector('.decision-version details'),'compare the selected TH10 files');
+  return {f,session,requests};
+}
+
+for (const label of ['scoreth10c.dat','scoreth10.dat']) test('actual BrowserLauncher: TH10 restore maps only the selected cloud label ' + label, async () => {
+  const local = {'scoreth10.dat':[1,2,3],'scoreth10c.dat':[4,5,6]};
+  const {f, session, requests} = await mountTh10ScoreComparison({label,local});
+  await click('#decisionConfirm');
+  const compatible = label === 'scoreth10c.dat';
+  await until(() => session.getRuntime().getSnapshot().launched,'launch follows verified restore');
+  assert.deepEqual(f.outbound.filter(m => m.command === 'write').map(m => [m.path,m.bytes]),
+    compatible ? [['scoreth10.dat',[7,8,9]]] : []);
+  assert.equal(f.outbound.some(m => m.command === 'remove' || m.path === 'scoreth10c.dat'),false);
+  assert.deepEqual(f.storedFiles.get('scoreth10c.dat'),[4,5,6]);
+  assert.deepEqual(f.storedFiles.get('scoreth10.dat'),compatible ? [7,8,9] : [1,2,3]);
+  assert.equal(requests.some(path => path.endsWith('/preview') || path.endsWith('/th10')),false);
+  if (!compatible) assert.equal(session.cloudSync.getSnapshot()?.error,'cloudSave.restoreFailed');
+});
+
 for (const choice of ['retry', 'japanese', 'cancel', 'skip']) test('actual BrowserLauncher: TH10 save selection after language failure — ' + choice, async () => {
   enableCloudSessions();
   const fixture = th10SaveFixture();

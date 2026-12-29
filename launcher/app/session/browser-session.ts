@@ -2,7 +2,7 @@ import {inputSuffix} from '../models/game-profile';
 import type {LauncherWindow} from '../../src/launcher/app-types.mts';
 import {COMPETITIONS} from '../../../common/contracts/competition.mjs';
 import {competitionApi} from '../models/competitive-games';
-import {collectLocalSaveFiles, readLocalSaveFiles, readLocalManagedFiles} from '../services/local-save-storage';
+import {collectLocalSaveFiles, localSaveTargets, readLocalSaveFiles, readLocalManagedFiles} from '../services/local-save-storage';
 import {accountsEnabled} from '../release-features';
 import type {CloudSaveSync} from '../services/cloud-save-sync';
 import {createRelayEntryRouting} from '../../src/launcher/relay-entry-routing.mts';
@@ -1842,13 +1842,14 @@ export function createBrowserSession({document, window, entryPath, appShellDeplo
     initializationPromise = metadataRetry.initialize();
     return initializationPromise;
   }
-  const readLocalSaves=(product:ProductId,names:readonly string[])=>collectLocalSaveFiles({product,names,language:capturedSettings(product).language,indexedDB:window.indexedDB,runtime});
+  const saveLanguage = (product: ProductId) =>
+    (product === 'th10' || product === 'th10mp') && activeSettings?.context.productId === product
+      ? activeSettings.language : capturedSettings(product).language;
+  const readLocalSaves=(product:ProductId,names:readonly string[])=>collectLocalSaveFiles({product,names,language:saveLanguage(product),indexedDB:window.indexedDB,runtime});
   const cloudSyncReady=accountsEnabled&&storage ? import('../services/cloud-save-sync').then(({createCloudSaveSync})=>{
     if(disposed)return;
     cloudSync=createCloudSaveSync({storage:storage!,read:readLocalSaves,isRunning:()=>!!runtime?.getSnapshot().launched||!!launchPending||!!roomSession?.service.getSnapshot().room,isPlaying:()=>!!runtime?.getSnapshot().launched,notify:key=>feedback.toast(t(key)),
-      readForLaunch:(product,names)=>readLocalSaveFiles(product,names,
-        product === 'th10' && activeSettings?.context.productId === product ? activeSettings.language : capturedSettings(product).language,
-        window.indexedDB),
+      readForLaunch:(product,names)=>readLocalSaveFiles(product,names,saveLanguage(product),window.indexedDB),
       async decideStart(kind, signal) {
         const remote = kind === 'other-device';
         return await decisions.askDecision({
@@ -1875,17 +1876,28 @@ export function createBrowserSession({document, window, entryPath, appShellDeplo
         return runtime.close({discardUnsaved: true});
       },
       async restore(product,snapshot,signal,allowedFiles,preparing=false,beforeWrite){
+        const language = product === 'th10' ? saveLanguage(product) : null;
         const {readCloudSaveArchive,writeCloudSaveArchive}=await import('../services/cloud-save-restore');
-        const archive=await readCloudSaveArchive(snapshot,signal,allowedFiles);
+        let archive=await readCloudSaveArchive(snapshot,signal,allowedFiles);
+        if (language !== null) {
+          // Verify the original archive before mapping its labels. The writer
+          // also removes absent files, so never give it the legacy c path.
+          const targets = localSaveTargets(product, allowedFiles, language);
+          archive = Object.fromEntries(targets.filter(({name}) => Object.hasOwn(archive, name)).map(({name,path}) => [path, archive[name]!]));
+          if (!Object.hasOwn(archive, PRODUCT_GAMES.th10.storage.scoreFile)) throw new Error(t('cloudSave.restoreFailed'));
+          allowedFiles = targets.map(({path}) => path);
+        }
         await beforeWrite?.();
-        if (runtime?.getSnapshot().launched || !preparing&&launchPending || signal.aborted) throw new RuntimeSessionSupersededError();
+        const changedLanguage = () => language !== null && language !== saveLanguage(product);
+        if (runtime?.getSnapshot().launched || !preparing&&launchPending || signal.aborted || changedLanguage()) throw new RuntimeSessionSupersededError();
         await prepareFiles(product,{signal});
         const owner = requiredRuntime(), epoch = owner.getSnapshot().epoch;
         if (epoch === null) throw new RuntimeSessionSupersededError();
         let writing: Promise<void> | undefined;
         try {
-          if (signal.aborted) throw new DOMException('Cancelled','AbortError');
+          if (signal.aborted || changedLanguage()) throw new DOMException('Cancelled','AbortError');
           await owner.withFileSession(gameIdForProduct(product), access => {
+            if (changedLanguage()) throw new RuntimeSessionSupersededError();
             writing = writeCloudSaveArchive(access, archive, signal, allowedFiles);
             return writing;
           }, {runtimeVariant:'normal', epoch});
