@@ -53,8 +53,5 @@ public:
     // False identifies a callback that has not yet been recovered or invalid data.
     bool update(PlayerBombKind);
     bool draw(PlayerBombKind,const Vec2& offset);
-#if defined(TH_PRESENTATION_AUDIT)
-    const float* audit_presentation_sample(uintptr_t object,u32 part)const;
-#endif
 };
 }

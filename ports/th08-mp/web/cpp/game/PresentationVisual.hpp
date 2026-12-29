@@ -52,9 +52,6 @@ struct VisualSample {
     static bool close_position(const Vec3& a,const Vec3& b){const float x=b.x-a.x,y=b.y-a.y,z=b.z-a.z;return x*x+y*y+z*z<16384.f;}
     void apply(const AnmVm& current,AnmVm& draw,float t,u32 fields=Attributes,u32 owner_continuous=0)const{
         if(!render_only||!active||t==1||!matches(current))return;
-#if defined(TH_PRESENTATION_AUDIT)
-        if(audit_hold_interpolation)return;
-#endif
         const u32 mask=fields&(continuous|continuous_fields(current)|owner_continuous);
         if((mask&Position)&&close_position(pos,current.pos))draw.pos=vector(pos,current.pos,t);
         if((mask&Offset)&&close_position(pos2,current.pos2))draw.pos2=vector(pos2,current.pos2,t);
@@ -73,9 +70,6 @@ struct VisualSample {
     // discrete, but preserve an authored alpha fade across the active channel.
     void apply_active_opacity(const AnmVm& current,AnmVm& draw,float t,u32 evidence=Opacity,u32 previous_submitted_factor=128,u32 current_submitted_factor=128)const{
         if(!render_only||!active||t==1||!matches(current)||!((continuous|continuous_fields(current))&evidence))return;
-#if defined(TH_PRESENTATION_AUDIT)
-        if(audit_hold_interpolation)return;
-#endif
         const u8 from=secondary?color2.a:color1.a,to=current.flag17?current.color2.a:current.color1.a;
         const auto submit=[](u8 value,u32 factor){return std::min(u32(value)*factor/128,255u);};
         const u32 target=u32(std::clamp(std::lround(mix(float(submit(from,previous_submitted_factor)),float(submit(to,current_submitted_factor)),t)),0l,255l));

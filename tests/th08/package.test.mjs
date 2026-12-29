@@ -3,6 +3,7 @@ import {roomHudFiles} from '../../common/tools/web-room-hud.mjs';
 import assert from 'node:assert/strict';
 import {mkdtempSync, mkdirSync, readFileSync, rmSync, writeFileSync, existsSync} from 'node:fs';
 import {tmpdir} from 'node:os';
+import {execFileSync} from 'node:child_process';
 import {dirname, join, resolve} from 'node:path';
 import test, {after} from 'node:test';
 import {
@@ -26,6 +27,8 @@ function makeFixture() {
     return absolute;
   }
   const source = Buffer.from('packager source identity');
+  const labSource = 'web/cpp/game/AnmRenderer.cpp';
+  const ordinary = resolve(import.meta.dirname, '../../ports/th08');
   write('web/cpp/game/AnmRenderer.cpp', 'TH08 game marker');
   write('web/cpp/game/source.cpp', source);
   write('web/sdl-runtime/th08.html', '<!doctype html><head></head><body></body>');
@@ -69,7 +72,9 @@ function makeFixture() {
       version: '3.4.1-sdl3',
       features: {thprac: true, languages: true, focusHitbox: false},
       architecture: {loop: 'test'},
-      sourceFiles: {'web/cpp/game/source.cpp': sha256(source)},
+      sourceFiles: diagnostic
+        ? {[labSource]: sha256(readFileSync(resolve(ordinary, labSource)))}
+        : {'web/cpp/game/source.cpp': sha256(source)},
       exports: compiled.map(name => ({name, kind: 'function'})),
       sha256: sha256(wasm),
       loaderSha256: sha256(loader),
@@ -84,15 +89,13 @@ test('package plans isolate ordinary, multiplayer and presentation-lab outputs',
   try {
     const normal = resolvePackagePlan(root, []);
     const multiplayer = resolvePackagePlan(root, ['--multiplayer']);
-    const lab = resolvePackagePlan(root, ['--presentation-lab']);
+    assert.throws(() => resolvePackagePlan(root, ['--presentation-lab']), /Use ports\/th08/);
     assert.equal(normal.buildRoot, resolve(root, 'web/artifacts/sdl3'));
     assert.equal(normal.out, resolve(root, 'build-eagler'));
     assert.equal(multiplayer.buildRoot, resolve(root, 'web/artifacts/multiplayer'));
     assert.equal(multiplayer.out, resolve(root, 'build-eagler-multiplayer'));
     assert.equal(multiplayer.variant, 'multiplayer');
     assert.notEqual(normal.out, multiplayer.out);
-    assert.equal(lab.buildRoot, resolve(root, 'web/artifacts/presentation-lab'));
-    assert.equal(lab.out, resolve(root, 'artifacts/presentation-lab/runtime'));
     assert.throws(() => resolvePackagePlan(root, ['--multiplayer', '--presentation-lab']), /separate build variants/);
   } finally {
     dispose();
@@ -104,7 +107,12 @@ test('ordinary, multiplayer and diagnostic packages retain their manifests and f
   try {
     const normal = packageEagler({root, fonts, commonRoot, args: []});
     const multiplayer = packageEagler({root, fonts, commonRoot, args: ['--multiplayer']});
-    const lab = packageEagler({root, fonts, commonRoot, args: ['--presentation-lab']});
+    const lab = JSON.parse(execFileSync(process.execPath, ['portable/package-eagler.mjs', '--presentation-lab'], {
+      cwd: resolve(import.meta.dirname, '../../ports/th08'), encoding: 'utf8',
+      env: {...process.env, EAGLER_FONT_ROOT: fonts,
+        TH08_OUTPUT: resolve(root, 'web/artifacts/presentation-lab'),
+        EAGLER_RUNTIME_OUTPUT: resolve(root, 'artifacts/presentation-lab/runtime')},
+    }));
     assert.equal(normal.out, resolve(root, 'build-eagler'));
     assert.equal(multiplayer.out, resolve(root, 'build-eagler-multiplayer'));
     assert.equal(lab.out, resolve(root, 'artifacts/presentation-lab/runtime'));

@@ -27,9 +27,6 @@ public:
     void interpolate(u32 index,Vec3& output,const Vec3& initial,const Vec3& final,const Vec3& initial_derivative,const Vec3& final_derivative);
     void tint(u32 color);
     SceneCamera presentation_camera()const;
-#if defined(TH_PRESENTATION_AUDIT)
-    bool audit_cameras(SceneCamera& previous,SceneCamera& current,bool& rebased)const;
-#endif
     bool invalid=false;
     BackgroundState& state;BackgroundContext& context;
 private:

@@ -1,7 +1,6 @@
 import {readFileSync} from 'node:fs';
 import {resolve} from 'node:path';
 import {fileURLToPath, pathToFileURL} from 'node:url';
-import {createRequire} from 'node:module';
 
 const common = process.env.EAGLER_COMMON_ROOT ?? resolve(import.meta.dirname, '../../../common');
 const {writeSdlPackage} = await import(pathToFileURL(resolve(common, 'tools/write-sdl-package.mjs')).href);
@@ -12,23 +11,21 @@ export {sha256};
 export function resolvePackagePlan(root, args = []) {
   if (args.includes('--multiplayer-fixtures')) throw Error('Multiplayer fixtures cannot be packaged');
   const game = 'th08';
-  const presentationLab = args.includes('--presentation-lab');
   const multiplayer = args.includes('--multiplayer');
-  if (presentationLab && multiplayer) {
-    throw Error('Presentation Lab and multiplayer are separate build variants.');
+  if (args.includes('--presentation-lab')) {
+    throw Error('Presentation Lab and multiplayer are separate build variants. Use ports/th08.');
   }
 
-  const buildProfile = presentationLab ? 'presentation-lab' : multiplayer ? 'multiplayer' : 'sdl3';
+  const buildProfile = multiplayer ? 'multiplayer' : 'sdl3';
   const variant = multiplayer ? 'multiplayer' : 'normal';
-  const out = process.env.EAGLER_RUNTIME_OUTPUT ? resolve(process.env.EAGLER_RUNTIME_OUTPUT) : presentationLab
-    ? resolve(root, 'artifacts/presentation-lab/runtime')
+  const out = process.env.EAGLER_RUNTIME_OUTPUT ? resolve(process.env.EAGLER_RUNTIME_OUTPUT)
     : multiplayer ? resolve(root, 'build-eagler-multiplayer') : resolve(root, 'build-eagler');
   const buildRoot = process.env.TH08_OUTPUT ? resolve(root, 'web', process.env.TH08_OUTPUT)
     : resolve(process.env.TH08_MP_BUILD_ROOT || resolve(root, 'web/artifacts', buildProfile));
-  return {game, presentationLab, multiplayer, buildProfile, variant, out, buildRoot};
+  return {game, multiplayer, buildProfile, variant, out, buildRoot};
 }
 
-export function createRuntimeManifest({game, build, presentationLab, multiplayer}) {
+export function createRuntimeManifest({game, build, multiplayer}) {
   const features = {
     thprac: build.features?.thprac === true,
     languages: build.features?.languages === true,
@@ -40,7 +37,7 @@ export function createRuntimeManifest({game, build, presentationLab, multiplayer
     builtAt: build.builtAt,
     protocol: 'eagler-touhou/1',
     adapter: 'sdl3-eagler',
-    profile: presentationLab ? 'presentation-lab' : multiplayer ? 'multiplayer' : 'production',
+    profile: multiplayer ? 'multiplayer' : 'production',
     ...(multiplayer ? {product: game + 'mp', variant: 'multiplayer'} : {}),
     version: build.version,
     features,
@@ -62,13 +59,10 @@ export function packageEagler({
   commonRoot = process.env.EAGLER_COMMON_ROOT ?? resolve(root, '../../common'),
 } = {}) {
   const plan = resolvePackagePlan(root, args);
-  const {game, presentationLab, multiplayer, buildProfile, variant, out, buildRoot} = plan;
+  const {game, multiplayer, buildProfile, variant, out, buildRoot} = plan;
   if (!fonts) throw Error('Set EAGLER_FONT_ROOT to the private SDL-native font resource directory');
 
-  const labExports = presentationLab
-    ? createRequire(import.meta.url)('../../../tests/th08/presentation-lab/native-abi.mjs').TH08_PRESENTATION_LAB_EXPORTS
-    : [];
-  const {build, program, wasm, loader} = readSdlBuild(root, buildRoot, game, buildProfile, labExports);
+  const {build, program, wasm, loader} = readSdlBuild(root, buildRoot, game, buildProfile, []);
 
   const entry = game + '.html';
   const fontNames = ['blend.bin', 'cp932.bin'];
@@ -91,7 +85,7 @@ export function packageEagler({
     const bytes = readFileSync(resolve(fonts, name));
     return {name, bytes, entry: {path: '/fonts/' + name, url: './fonts/' + name, bytes: bytes.length}};
   });
-  const manifest = createRuntimeManifest({game, build, presentationLab, multiplayer});
+  const manifest = createRuntimeManifest({game, build, multiplayer});
   const manifestBytes = Buffer.from(JSON.stringify(manifest, null, 2) + '\n');
   const resourcesBytes = Buffer.from(JSON.stringify({
     schema: 'eagler-sdl-resources/1', game, resources: resources.map(item => item.entry),

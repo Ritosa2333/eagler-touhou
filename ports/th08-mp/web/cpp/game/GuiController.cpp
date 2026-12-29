@@ -2,7 +2,6 @@
 #include "GuiController.hpp"
 #include "Presentation.hpp"
 #include "PresentationVisual.hpp"
-#include "PresentationAudit.hpp"
 #include <cstdio>
 namespace th08 {
 namespace {
@@ -35,9 +34,9 @@ AnmVm GuiController::presentation_vm(const AnmVm& source)const{
     const float ox=source.pos2.x-before->pos2.x,oy=source.pos2.y-before->pos2.y;if(ox*ox+oy*oy<16384.0f)draw.pos2={presentation::lerp_world(before->pos2.x,source.pos2.x),presentation::lerp_world(before->pos2.y,source.pos2.y),presentation::lerp_world(before->pos2.z,source.pos2.z)};
     return draw;
 }
-void GuiController::draw_presented_no_rotation(AnmVm& vm){TH08_AUDIT_SCOPE(Gui,&vm,vm.currentTimeInScript.current,0);if(presentation::render_only){auto draw=presentation_vm(vm);renderer.draw_no_rotation(draw);}else renderer.draw_no_rotation(vm);}
-void GuiController::draw_presented_2d(AnmVm& vm){TH08_AUDIT_SCOPE(Gui,&vm,vm.currentTimeInScript.current,0);if(presentation::render_only){auto draw=presentation_vm(vm);renderer.draw_2d(draw);}else renderer.draw_2d(vm);}
-void GuiController::draw_presented_world(AnmVm& vm){TH08_AUDIT_SCOPE(Gui,&vm,vm.currentTimeInScript.current,0);if(presentation::render_only){auto draw=presentation_vm(vm);renderer.draw_world(draw);}else renderer.draw_world(vm);}
+void GuiController::draw_presented_no_rotation(AnmVm& vm){if(presentation::render_only){auto draw=presentation_vm(vm);renderer.draw_no_rotation(draw);}else renderer.draw_no_rotation(vm);}
+void GuiController::draw_presented_2d(AnmVm& vm){if(presentation::render_only){auto draw=presentation_vm(vm);renderer.draw_2d(draw);}else renderer.draw_2d(vm);}
+void GuiController::draw_presented_world(AnmVm& vm){if(presentation::render_only){auto draw=presentation_vm(vm);renderer.draw_world(draw);}else renderer.draw_world(vm);}
 Vec3 GuiController::presentation_text_position(const GuiFormattedText& current,const GuiFormattedText& before)const{
     if(!presentation::active||!presentation_state.valid||current.display!=before.display||current.timer.current<before.timer.current)return current.position;
     const float dx=current.position.x-before.position.x,dy=current.position.y-before.position.y;if(dx*dx+dy*dy>=16384.0f)return current.position;
