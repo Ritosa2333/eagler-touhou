@@ -8,7 +8,7 @@
     "start:legacy": "node scripts/native/http-server.mjs --dist --port 8088",
     "dev": "node scripts/native/http-server.mjs --port 8089",
     "build": "node scripts/native/build.mjs",
-    "test": "node --test tests/native-*.test.mjs",
+    "test": "node ../../../tests/runtime/web-suite.mjs th11-mp browser",
     "check": "node scripts/check.mjs",
     "test:browser": "node scripts/native/browser-test.mjs",
     "test:pixels": "node scripts/native/d3d-pixel-check.mjs",
