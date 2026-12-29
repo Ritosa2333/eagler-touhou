@@ -59,7 +59,10 @@ if(CHECK_TOUCH_DISPLAY)
         "${imgui}/imgui.cpp" "${imgui}/imgui_draw.cpp" "${imgui}/imgui_tables.cpp"
         "${imgui}/imgui_widgets.cpp" "${imgui}/imgui_freetype.cpp")
     target_include_directories(native-touch PRIVATE "${imgui}")
-    target_compile_definitions(native-touch PRIVATE IMGUI_DISABLE_WIN32_FUNCTIONS
+    # Feed phone insets to the desktop SDL driver while keeping the rendering
+    # and event paths identical to those in the game.
+    target_compile_definitions(native-touch PRIVATE SDL_GetWindowSafeArea=TestGetWindowSafeArea
+        IMGUI_DISABLE_WIN32_FUNCTIONS
         TOUCH_FONT_PREFIX="${root}/native/assets/fonts/touch-sc")
     target_link_libraries(native-touch PRIVATE Freetype::Freetype "${gles}")
     include("${root}/common/cmake/NativeTouch.cmake")

@@ -9,6 +9,13 @@
 
 using namespace eagler::touch;
 
+static SDL_Rect insetsArea;
+
+extern "C" bool SDLCALL TestGetWindowSafeArea(SDL_Window* window, SDL_Rect* area) {
+    *area = insetsArea;
+    return area->w > 0 || SDL_GetWindowSize(window, &area->w, &area->h);
+}
+
 static void verify(int width, int height, float focusX) {
     auto* window = SDL_CreateWindow("Touch surface", width, height, SDL_WINDOW_OPENGL);
     assert(window);
@@ -25,14 +32,14 @@ static void verify(int width, int height, float focusX) {
         return color[0] + color[1] + color[2];
     };
     assert(pixel(focusX) && pixel(1 - focusX));
-    auto finger = [&](SDL_EventType type, SDL_FingerID id, float x) {
+    auto finger = [&](SDL_EventType type, SDL_FingerID id, float x, float y = .5f) {
         SDL_Event event{};
         event.type = type;
         event.tfinger.windowID = SDL_GetWindowID(window);
         event.tfinger.touchID = 1;
         event.tfinger.fingerID = id;
         event.tfinger.x = x;
-        event.tfinger.y = .5f;
+        event.tfinger.y = y;
         assert(ProcessEvent(event, nullptr));
     };
     finger(SDL_EVENT_FINGER_DOWN, 1, focusX);
@@ -50,6 +57,68 @@ static void verify(int width, int height, float focusX) {
     controls = Sample();
     assert(!controls.focus && !controls.fire);
     verifyInterruptedActions(window);
+
+    // A system bar can change the safe area without resizing the window.
+    // Explicit placements remain relative to that area in both orientations.
+    const bool portrait = height > width;
+    insetsArea = portrait ? SDL_Rect{0, 36, 540, 852} : SDL_Rect{0, 36, 888, 504};
+    Render(window);
+    const float x = (portrait ? 399.f : 231.f) / width;
+    const float y = (portrait ? 462.f : 282.f) / height;
+    finger(SDL_EVENT_FINGER_DOWN, 3, x, y);
+    assert(Sample().focus && !Sample().fire);
+    finger(SDL_EVENT_FINGER_UP, 3, x, y);
+    assert(!Sample().focus);
+    insetsArea = {};
+    SDL_GL_DestroyContext(context);
+    SDL_DestroyWindow(window);
+}
+
+static void defaults(int width, int height, SDL_Rect safe, float left, float top, float scale) {
+    insetsArea = safe;
+    auto* window = SDL_CreateWindow("Touch controls", width, height, SDL_WINDOW_OPENGL);
+    assert(window);
+    auto context = SDL_GL_CreateContext(window);
+    assert(context);
+    glClearColor(0, 0, 0, 1);
+    glClear(GL_COLOR_BUFFER_BIT);
+    Render(window);
+    assert(Healthy());
+
+    auto press = [&](float dx, float dy, bool focus, bool fire, int bombs) {
+        const auto before = Sample().bomb;
+        SDL_Event event{};
+        event.tfinger.windowID = SDL_GetWindowID(window);
+        event.tfinger.touchID = event.tfinger.fingerID = 1;
+        event.tfinger.x = (left + dx * scale) / width;
+        event.tfinger.y = (top + dy * scale) / height;
+        event.type = SDL_EVENT_FINGER_DOWN;
+        assert(ProcessEvent(event, nullptr));
+        const auto held = Sample();
+        assert(held.focus == focus && held.fire == fire && held.bomb == before + bombs);
+        event.type = SDL_EVENT_FINGER_UP;
+        assert(ProcessEvent(event, nullptr));
+        assert(!Sample().focus && !Sample().fire);
+    };
+    // In portrait the 48dp bottom inset used to push Bomb through Focus.
+    // Locate the visible bottom edge at x=194, outside the Bomb circle.
+    // Hitting the same row at x=93 must still hold Focus, not spend a bomb.
+    if (width == 540 && height == 960 && safe.h == 852) {
+        unsigned char column[960][4]{};
+        glReadPixels(194, 0, 1, height, GL_RGBA, GL_UNSIGNED_BYTE, column);
+        assert(glGetError() == GL_NO_ERROR);
+        int row = 0;
+        while (row < height && !column[row][0]) ++row;
+        assert(row < height);
+        const float y = height - 1 - row - 14 * scale;
+        press(48, (y - top) / scale, true, false, 0);
+    }
+    // Check both ends of each row and both gaps.
+    for (float dy : {2.f, 58.f}) press(32, dy, false, true, 0);
+    for (float dy : {70.f, 100.f, 122.f}) press(48, dy, true, false, 0);
+    for (float dy : {64.f, 128.f}) press(48, dy, false, false, 0);
+    for (float dy : {134.f, 147.f, 226.f}) press(48, dy, false, false, 1);
+    Shutdown();
     SDL_GL_DestroyContext(context);
     SDL_DestroyWindow(window);
 }
@@ -73,11 +142,23 @@ int main() {
     }
     const auto path = "native-touch-" + std::to_string(SDL_GetTicksNS()) + ".json";
     std::ofstream(path) << config;
-    const bool loaded = Configure(path.c_str(), {FireMode::Held});
-    std::remove(path.c_str());
-    assert(loaded);
+    assert(Configure(path.c_str(), {FireMode::Held}));
     verify(960, 540, .25f);
     verify(540, 960, .75f);
     Shutdown();
+    for (const auto* name : {"portrait", "landscape"}) config["profiles"][name]["custom"] = false;
+    std::ofstream(path) << config;
+    const auto layout = [&](int w, int h, SDL_Rect safe, float x, float y, float scale) {
+        assert(Configure(path.c_str(), {FireMode::Held}));
+        defaults(w, h, safe, x, y, scale);
+    };
+    layout(540, 960, {0, 36, 540, 852}, 21, 537, 1.5f);
+    layout(960, 540, {0, 36, 888, 504}, 84, 126, 1.5f);
+    layout(540, 960, {0, 0, 540, 960}, 21, 594, 1.5f);
+    // 405px minus the insets and both 6dp margins leaves 279px for 228dp.
+    layout(960, 405, {0, 36, 960, 297}, 84, 45, 279.f / 228);
+    // The narrow layout is constrained by width instead of height.
+    layout(270, 960, {0, 0, 270, 960}, 21, 594, 228.f / 168);
+    std::remove(path.c_str());
     SDL_Quit();
 }
