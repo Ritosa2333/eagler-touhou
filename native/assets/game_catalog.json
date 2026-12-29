@@ -195,6 +195,17 @@
             "desktopTouch",
             "resourceComponents"
           ]
+        },
+        "multiplayer": {
+          "product": "th06mp",
+          "target": "th06-mp",
+          "flags": [
+            "hitbox",
+            "limit60",
+            "vsync",
+            "desktopTouch",
+            "resourceComponents"
+          ]
         }
       }
     },
@@ -294,6 +305,17 @@
         "single": {
           "product": "th07",
           "target": "th07",
+          "flags": [
+            "hitbox",
+            "limit60",
+            "vsync",
+            "desktopTouch",
+            "resourceComponents"
+          ]
+        },
+        "multiplayer": {
+          "product": "th07mp",
+          "target": "th07-mp",
           "flags": [
             "hitbox",
             "limit60",

@@ -5,8 +5,16 @@
       "game": "th06", "target": "th06", "room": "none", "image": true,
       "launch": { "hitbox": true, "limit60": true, "vsync": true, "desktopTouch": true, "resourceComponents": true }
     },
+    "th06mp": {
+      "game": "th06", "target": "th06-mp", "room": "required", "source": "th06", "image": true,
+      "launch": { "hitbox": true, "limit60": true, "vsync": true, "desktopTouch": true, "resourceComponents": true }
+    },
     "th07": {
       "game": "th07", "target": "th07", "room": "none", "image": true,
+      "launch": { "hitbox": true, "limit60": true, "vsync": true, "desktopTouch": true, "resourceComponents": true }
+    },
+    "th07mp": {
+      "game": "th07", "target": "th07-mp", "room": "required", "source": "th07", "image": true,
       "launch": { "hitbox": true, "limit60": true, "vsync": true, "desktopTouch": true, "resourceComponents": true }
     },
     "th08": {
