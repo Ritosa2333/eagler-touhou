@@ -3,7 +3,7 @@ import test from 'node:test';
 import {createFrameTimeline} from '../../ports/th128-mp/runtime/frame-driver.mjs';
 import {makeCoopRules} from '../../ports/th128-mp/runtime/coop-rules.mjs';
 import {createCoopLockstep} from '../../ports/th128-mp/runtime/coop-lockstep.mjs';
-import {createTimeline} from './test-frames.mjs';
+import {createTimeline} from './frame-model.mjs';
 
 function makeRules(players, inputDelay, rollbackWindow) {
   return makeCoopRules({

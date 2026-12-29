@@ -1,4 +1,4 @@
-import {createTimeline} from './test-frames.mjs';
+import {createTimeline} from './frame-model.mjs';
 import assert from 'node:assert/strict';
 import test from 'node:test';
 import {setImmediate as turn} from 'node:timers/promises';

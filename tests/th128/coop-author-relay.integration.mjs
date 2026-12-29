@@ -1,4 +1,4 @@
-import {createTimeline} from './test-frames.mjs';
+import {createTimeline} from './frame-model.mjs';
 import assert from 'node:assert/strict';
 import {spawn} from 'node:child_process';import {once} from 'node:events';import {setTimeout as sleep} from 'node:timers/promises';
 import {join,resolve} from 'node:path';import {readFile} from 'node:fs/promises';import {createHash} from 'node:crypto';import {pathToFileURL} from 'node:url';
