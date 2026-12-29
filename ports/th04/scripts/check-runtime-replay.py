@@ -179,7 +179,7 @@ with ThreadingHTTPServer(('127.0.0.1',0),partial(Site,directory=root)) as server
     page=launch()
     page.evaluate("""async()=>{
         await rpc('launch');
-        const {start,roomTick,validateHeader,validateRow}=await import('./managed-room.mjs');
+        const {start,roomTick,tick:soloTick,validateHeader,validateRow}=await import('./managed-room.mjs');
         const {viewer,encode,decode}=await import('./managed-replay.mjs');
         const {createLocalSpectator}=await import('./pc98-local-spectator.mjs');
         const header={game:'04',version:3,players:2,tickMs:1000/56,spectatorInputOnly:true,rules:[2,1,2,2,0,318,0,0,0]};
@@ -241,29 +241,60 @@ with ThreadingHTTPServer(('127.0.0.1',0),partial(Site,directory=root)) as server
         }
         watch.stop();
         const team={...header,players:3,rules:[3,1,5,2,0,17904,0,0,0]};
-        const tape=[];
-        start(m,team.rules,-1);
+        const gl=canvas.getContext('webgl'),label=new Uint8Array(208*16*4);
+        function bonusVisible(){
+            gl.readPixels(128,72,208,16,gl.RGBA,gl.UNSIGNED_BYTE,label);
+            expect(!gl.getError(),'bonus label readback');
+            return label.some((red,j)=>j%4===0&&red===255&&label[j+1]===255&&!label[j+2]);
+        }
+        function step(i,row,blink){
+            const settlement=i>=9384&&i<9512;
+            roomTick(m,row,settlement);
+            if(settlement)blink.push(bonusVisible());
+        }
+        const tape=[],liveBlink=[];
+        start(m,team.rules,0);
         for(let i=0;i<54000;i++){
             const row=[0,1,2].map(seat=>{
                 const state=field=>m._th04_local_state(seat,field),x=state(0);
                 const move=x<191?8:x>193?4:0;
                 return 32|512|move|(state(5)>32&&state(3)>0?16:0);
             });
-            roomTick(m,row,false);
+            step(i,row,liveBlink);
             tape.push(row);
         }
+        expect(liveBlink.filter(Boolean).length===96,'bonus label duty cycle');
         const live=m._th04_coop_hash();
         for(const [version,stage5] of [[3,53134],[4,53100]]){
             const rec=decode(encode({...team,version},tape,[0,9889,20764,33862,stage5]));
             start(m,rec.rules,-1);
-            const starts=[0];
+            const starts=[0],blink=[];
             for(let i=0;i<rec.frames;i++){
-                roomTick(m,rec.row(i),false);
+                step(i,rec.row(i),blink);
                 if(m._th04_stage_index()===starts.length)starts.push(i+1);
             }
+            expect(blink.join()===liveBlink.join(),'room v'+version+' bonus label after rewind');
             expect(starts.join()===rec.starts.join(),'room v'+version+' stages '+starts);
             if(version===4)expect(m._th04_coop_hash()===live,'new recording diverged');
         }
+        const soloPath='/savesth04/replay/solo.rpy';
+        start(m,[1,1,5,2,0,318,0,0,0],0);
+        m._th05_key(90,1);
+        m._th05_key(162,1);
+        for(let i=0;i<11000&&m._th04_stage_index()===0;i++){
+            m._th05_key(88,+(m._th04_local_state(0,5)>32&&m._th04_local_state(0,3)>0));
+            tick(1);
+        }
+        expect(file('save',soloPath),'save solo stage');
+        function soloBlink(){
+            expect(file('open',soloPath,0),'reopen solo stage');
+            tick(10272);
+            return Array.from({length:128},()=>{soloTick(m,[0,0,0]);return bonusVisible()});
+        }
+        const first=soloBlink();
+        expect(first.filter(Boolean).length===96,'solo bonus label duty cycle');
+        tick(180);
+        expect(first.join()===soloBlink().join(),'solo bonus label after rewind');
     }""")
     page.close()
     browser.close()
