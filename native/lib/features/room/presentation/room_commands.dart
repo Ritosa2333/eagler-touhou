@@ -177,15 +177,21 @@ extension RoomCommands on RoomController {
           'inputDelay',
           'inputDelayAuto',
           'predictionReserve',
-          'disableLocalChargePriority',
           'reworkPoFV',
-          'spectatorTimeline',
-          'challengeMode',
-          'challengeKeepBullets',
-          'chapterThreshold',
           'th19Rules',
         ])
           if (start[key] case final Object value) key: value,
+        for (final key in const [
+          'disableCheatMovement',
+          'rapidFire',
+          'spectatorTimeline',
+        ])
+          if (start[key] case final bool value) key: value,
+        // Rules belong to the admitted start frame, even when a newer
+        // roster arrives while the game is being prepared.
+        for (final rule in RoomRule.values)
+          if (rule.parse(start[rule.name], game) case final Object value)
+            rule.name: value,
         'spectatorCount': state.spectators.length,
         'seats': [
           for (final player in state.seats) {'loadout': player?.loadout ?? 0},

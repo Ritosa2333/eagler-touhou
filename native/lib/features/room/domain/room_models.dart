@@ -310,12 +310,13 @@ class RoomSnapshot {
       serial: json['startSerial'] is int ? json['startSerial'] as int : 0,
       settingsVersion: settingsVersion as int?,
       startTiming: {
-        for (final key in const [
-          'adonisMode',
-          'inputDelay',
-          'predictionReserve',
-        ])
+        for (final key in const ['adonisMode', 'inputDelay'])
           if (json[key] case final int value) key: value,
+        // Relay publishes a reserve for every room but accepts it in a
+        // start request only when the game measures its startup delay.
+        if (json['predictionReserve'] case final int reserve
+            when game.multiplayerRules?.timing?.measuredStartup == true)
+          'predictionReserve': reserve,
         if (json['inputDelayAuto'] case final bool value)
           'inputDelayAuto': value,
       },

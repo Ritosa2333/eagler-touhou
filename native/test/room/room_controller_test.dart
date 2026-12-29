@@ -1172,6 +1172,134 @@ void main() {
     expect(channel.of('take-seat').single['seat'], 1);
   });
 
+  for (final (number, settings) in const [
+    ('01', {'ballCount': 9}),
+    ('02', {
+      'disableCheatMovement': true,
+      'disableFocus': true,
+      'rapidFire': false,
+      'initialSpares': 0,
+      'initialBombs': 1,
+      'challengeMode': true,
+      'challengeKeepBullets': true,
+    }),
+    ('03', {'disableFocus': false, 'showHitboxes': true}),
+    ('04', {'initialSpares': 5, 'initialBombs': 0, 'challengeMode': true}),
+    ('05', {'initialSpares': 1, 'initialBombs': 3}),
+  ]) {
+    test('TH$number keeps its room rules for players and spectators', () async {
+      final measured = number == '05';
+      final game = Game(
+        id: 'th$number',
+        number: number,
+        title: 'TH$number',
+        subtitle: '',
+        category: BookCategory.pc98,
+        nameOrder: 0,
+        multiplayer: true,
+        multiplayerRules: MultiplayerRules(
+          product: 'th${number}mp',
+          playerCounts: const [2],
+          difficulties: const ['Easy', 'Normal'],
+          challengeMode: settings.containsKey('challengeMode'),
+          timing: (
+            rollback: number != '01',
+            measuredStartup: measured,
+            runtimeTiming: !measured,
+            manualDelayLimit: measured ? 9 : 8,
+          ),
+        ),
+      );
+      final (:controller, :repository) = _make(
+        request: RoomRequest(game: game, code: '4157'),
+      );
+      var channel = await _open(controller, repository);
+      final generation = 'af' * 32;
+      final timing = {
+        'adonisMode': 1,
+        'inputDelay': measured ? 3 : 0,
+        'inputDelayAuto': false,
+      };
+      _state(channel, {
+        ..._room(),
+        ...settings,
+        ...timing,
+        'predictionReserve': 1,
+        'seats': [
+          for (final id in [_me, 'fixture-peer-id'])
+            {..._participant(id), 'ready': true},
+        ],
+      });
+      await _settle();
+      await controller.prepareNativeGame((generation: generation, webRtc: true));
+      expect(channel.of('start').single, {
+        'type': 'start',
+        ...timing,
+        if (measured) 'predictionReserve': 1,
+      });
+
+      Future<Map> start(
+        int serial,
+        Map<String, Object?> rules, {
+        bool watch = false,
+      }) async {
+        channel.incoming.add({
+          'type': watch ? 'spectator-start' : 'start',
+          'serial': serial,
+          'room': {
+            ..._room(
+              seats: [watch ? 'fixture-host-id' : _me, 'fixture-peer-id'],
+              spectators: [if (watch) _me],
+              phase: watch ? 'running' : 'starting',
+            ),
+            'startSerial': serial,
+            'runtimeGeneration': generation,
+            ...rules,
+            if (watch) 'spectatorTimeline': true,
+          },
+        });
+        await _settle();
+        final launch = controller.nativeGameStart(generation)!;
+        expect(launch['spectator'], watch);
+        final room = launch['room'] as Map;
+        for (final entry in rules.entries) {
+          if (entry.value == null) {
+            expect(room, isNot(contains(entry.key)));
+          } else {
+            expect(room, containsPair(entry.key, entry.value));
+          }
+        }
+        expect(room['spectatorTimeline'], watch ? true : isNull);
+        return room;
+      }
+
+      await start(1, settings);
+      await start(2, {
+        ...settings,
+        if (number == '02') 'rapidFire': true,
+      }, watch: true);
+      if (number != '02') return;
+      await start(3, {
+        'rapidFire': null,
+        'disableCheatMovement': false,
+        'initialBombs': 0,
+        'initialSpares': null,
+      });
+      _state(channel, {..._room(), 'startSerial': 3});
+      channel.incoming.add({
+        'type': 'room-product',
+        'product': 'th10mp',
+        'code': '4157',
+      });
+      await _settle();
+      expect(controller.nativeGameStart(generation), isNull);
+      channel = repository.channels.last;
+      final switched = await start(4, {'disableCheatMovement': true});
+      expect(switched, isNot(contains('initialBombs')));
+      expect(switched, isNot(contains('rapidFire')));
+    });
+  }
+
   test('a native launch keeps the chapter rule but uses the latest spectator count', () async {
     final (:controller, :repository) = _make();
     final channel = await _open(controller, repository);
