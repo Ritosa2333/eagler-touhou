@@ -29,7 +29,7 @@ test('normal, multiplayer and standalone TH19 packages keep the matching frame m
     copy('common/browser/browser-gamepad-input.hpp');
     copy('common/core/netplay/NetplayCore.cpp');
     for (const name of ['BattleInputs.cpp','WebBattleInputs.cpp','BattleInputs.hpp','Versus.hpp'])
-      copy('ports/th19-mp/' + name);
+      copy('ports/th19/multiplayer/' + name);
     const programs = ['th19.mjs','th19.wasm',frame,'th19-frames-build.json'];
     for (const name of programs) cpSync(join(input, name), join(objects, name));
 
@@ -41,7 +41,7 @@ test('normal, multiplayer and standalone TH19 packages keep the matching frame m
       return JSON.parse(execFileSync(process.execPath, args, {env, encoding:'utf8', stdio:'pipe'}));
     }
     const normal = run('normal',false,true), multi = run('multi',true,true);
-    for (const file of ['../th19-mp/BattleInputs.cpp','../th19-mp/WebBattleInputs.cpp','../../common/core/netplay/NetplayCore.cpp']) {
+    for (const file of ['multiplayer/BattleInputs.cpp','multiplayer/WebBattleInputs.cpp','../../common/core/netplay/NetplayCore.cpp']) {
       assert.ok(multi.translationUnits.includes(file) && multi.inputs[file]);
       assert.ok(!normal.translationUnits.includes(file) && !normal.inputs[file]);
     }
@@ -106,7 +106,7 @@ test('normal, multiplayer and standalone TH19 packages keep the matching frame m
     appendFileSync(join(out,'common/core/netplay/NetplayCore.cpp'), '\n');
     assert.throws(bad, /inventory differs/);
     assert.ok(!existsSync(join(out,'bad')));
-    rmSync(join(out,'ports/th19-mp'),{recursive:true});
+    rmSync(join(out,'ports/th19/multiplayer'),{recursive:true});
     run('isolated',false);
     rmSync(join(owner,'runtime'),{recursive:true});
     const solo = run('ports/th19/runtime',false);

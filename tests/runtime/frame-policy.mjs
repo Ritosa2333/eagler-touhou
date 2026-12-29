@@ -29,7 +29,7 @@ function compile(file, flags = []) {
 function consumer(game) {
   const title = 'th' + game;
   const special = { '06': 'th06/src', '07': 'th07/src', '09': 'th09/web/cpp/multiplayer',
-    '12': 'th12-mp/src/multiplayer', '19': 'th19-mp', '128': 'th128-mp/transport' };
+    '12': 'th12-mp/src/multiplayer', '19': 'th19/multiplayer', '128': 'th128-mp/transport' };
   const path = pc98.includes(game) ? 'common/families/pc98' : 'ports/' + (special[game] ?? title + '-mp/web/cpp/multiplayer');
   const flags = ['-I' + path, '-DFRAME_GAME=' + Number(game), '-DTH' + game + '_MULTIPLAYER=1'];
   const probe = 'tests/runtime/frame-policy.cpp';

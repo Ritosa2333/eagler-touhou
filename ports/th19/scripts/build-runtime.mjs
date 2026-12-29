@@ -28,7 +28,7 @@ const flags=['-O2',args.includes('--debug')?'-g2':'-g0','-std=c++17','-fno-excep
 // The Launcher compiles one game and then packages each variant from that
 // object directory. Only the multiplayer page needs the second WASM module.
 const frameName='th19-frames.wasm',receiptName='th19-frames-build.json';
-const mp=resolve(root,'../th19-mp');
+const mp=resolve(root,'multiplayer');
 const frameSources=[resolve(mp,'BattleInputs.cpp'),resolve(mp,'WebBattleInputs.cpp'),resolve(common,'core/netplay/NetplayCore.cpp')];
 const frameHeaders=[resolve(mp,'BattleInputs.hpp'),resolve(mp,'Versus.hpp'),resolve(common,'include/eagler/input/FrameInput.hpp'),
  ...['FrameDriver','JournalTimeline','NetplayCore','NetplayProtocol'].map(name=>resolve(common,'include/eagler/netplay/'+name+'.hpp'))];
