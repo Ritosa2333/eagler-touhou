@@ -250,6 +250,13 @@ static void CheckMultiplayerInput()
         combined |= ReplayExtension::players[player].buttons;
     }
     assert(g_CurFrameInput == combined);
+    // Player two's new direction must not count as a local button edge.
+    g_LastFrameGameInputs[0] = buttons[0];
+    g_LastFrameGameInputs[1] = 0;
+    assert(!WAS_PRESSED_GAME(buttons[1]));
+    assert(!WAS_PRESSED_GAME(buttons[0]));
+    g_LastFrameGameInputs[0] = 0;
+    assert(WAS_PRESSED_GAME(buttons[0]));
 }
 #endif
 

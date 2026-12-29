@@ -41,7 +41,7 @@ CASES = {
     "rollback-journal": [str(COMMON / "tests/rollback-journal-test.cpp"), COMMON_JOURNAL],
     "frame-budget": ["tests/netplay-frame-budget-test.cpp"],
     "frame-advantage": ["tests/netplay-frame-advantage-test.cpp"],
-    "netplay-core": ["tests/netplay-core-test.cpp", COMMON_CORE,
+    "netplay-core": ["../../tests/runtime/cooperative-core.cpp", "-I../../tests/th07", COMMON_CORE,
                      COMMON_PROTOCOL, str(COMMON / "core/netplay/NetplaySession.cpp")],
 }
 

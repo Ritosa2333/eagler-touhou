@@ -1,53 +1,10 @@
 #include "netplay/NetplaySideEffects.hpp"
-#include <eagler/audio/ReplayMusicScope.hpp>
 
 #include <cassert>
-#include <cstring>
 #include <iostream>
 
 int main()
 {
-    char path[256] = {};
-    Netplay::SideEffects::ResetBgmHistory();
-
-    Netplay::SideEffects::SetSpeculative(false);
-    assert(!Netplay::SideEffects::ObserveBgmPlay("bgm/stage.mid"));
-
-    Netplay::SideEffects::SetSpeculative(true);
-    assert(Netplay::SideEffects::ObserveBgmPlay("bgm/stage.mid"));
-    assert(!Netplay::SideEffects::ConsumeCorrectedBgmPlay(path, sizeof(path)));
-
-    assert(Netplay::SideEffects::ObserveBgmPlay("bgm/boss.mid"));
-    assert(Netplay::SideEffects::ObserveBgmPlay("bgm/stage.mid"));
-    assert(!Netplay::SideEffects::ConsumeCorrectedBgmPlay(path, sizeof(path)));
-
-    assert(Netplay::SideEffects::ObserveBgmPlay("bgm/boss.mid"));
-    Netplay::SideEffects::SetSpeculative(false);
-    assert(Netplay::SideEffects::ConsumeCorrectedBgmPlay(path, sizeof(path)));
-    assert(std::strcmp(path, "bgm/boss.mid") == 0);
-    assert(!Netplay::SideEffects::ConsumeCorrectedBgmPlay(path, sizeof(path)));
-
-    // Restoring/seeking a read-only Replay emits its persistent music state,
-    // while the same historical scope continues to suppress transient SFX.
-    Netplay::SideEffects::SetSpeculative(true);
-    {
-        eagler::audio::ReplayMusicScope replay;
-        assert(Netplay::SideEffects::IsSpeculative());
-        assert(!Netplay::SideEffects::SuppressMusic());
-        assert(!Netplay::SideEffects::ObserveBgmPlay("bgm/stage.mid"));
-        {
-            eagler::audio::ReplayMusicScope nested;
-            assert(!Netplay::SideEffects::ObserveBgmPlay("bgm/boss.mid"));
-        }
-        assert(!Netplay::SideEffects::SuppressMusic());
-        assert(!Netplay::SideEffects::ConsumeCorrectedBgmPlay(path, sizeof(path)));
-    }
-    assert(Netplay::SideEffects::SuppressMusic());
-    assert(Netplay::SideEffects::ObserveBgmPlay("bgm/stage.mid"));
-    Netplay::SideEffects::SetSpeculative(false);
-    assert(Netplay::SideEffects::ConsumeCorrectedBgmPlay(path, sizeof(path)));
-    assert(std::strcmp(path, "bgm/stage.mid") == 0);
-
     using namespace Netplay::SideEffects;
     assert(!RecordCommittedMiss(0));
     assert(MissFrameVisible(CurrentMissFrameTag()));
@@ -106,6 +63,6 @@ int main()
     assert(ConsumeConfirmedMisses(71, 100) == 0);
     assert(ConsumeConfirmedMisses(72, 0) == 5);
     assert(ConsumeConfirmedMisses(72, 0) == 0);
-    std::cout << "TH06 rollback BGM and confirmed Miss presentation: PASS\n";
+    std::cout << "TH06 confirmed Miss presentation: PASS\n";
     return 0;
 }

@@ -48,6 +48,6 @@ int main()
     assert(Netplay::SideEffects::ConsumeCorrectedBgmPlay(path, sizeof(path)));
     assert(std::strcmp(path, "bgm/stage.mid") == 0);
 
-    std::cout << "TH07 rollback BGM reconciliation: PASS\n";
+    std::cout << "rollback BGM reconciliation: PASS\n";
     return 0;
 }

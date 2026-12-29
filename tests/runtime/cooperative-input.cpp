@@ -1,16 +1,12 @@
 #include <eagler/netplay/NetplayInput.hpp>
-#include "Multiplayer.hpp"
-#include "Supervisor.hpp"
+#include <netplay/NetplayInputConfig.hpp>
 
 #include <cassert>
+#include <cstdint>
 #include <iostream>
 
-u16 g_CurFrameRawInput = 0;
-u16 g_CurFrameGameInputs[TH07_MULTI_MAX_PLAYERS] = {};
-u16 g_LastFrameRawInput = 0;
-u16 g_LastFrameGameInputs[TH07_MULTI_MAX_PLAYERS] = {};
-u16 g_IsEighthFrameOfHeldInput = 0;
-u16 g_NumOfFramesInputsWereHeld = 0;
+std::uint16_t g_CurFrameGameInputs[Netplay::MAX_PLAYERS] = {};
+std::uint16_t g_LastFrameGameInputs[Netplay::MAX_PLAYERS] = {};
 
 int main()
 {
@@ -39,9 +35,14 @@ int main()
     assert(Netplay::Input::PlayerTouchBomb(1));
     assert(!Netplay::Input::ReplayDirectTouch(2, &x, &y, &unlimited));
 
+    inputs[0].buttons = 0x40;
+    Netplay::Input::SetPlayerInputOverrides(inputs, 1);
+    assert(g_LastFrameGameInputs[0] == 0x10 && g_LastFrameGameInputs[1] == 0x20);
+    assert(g_CurFrameGameInputs[0] == 0x40 && g_CurFrameGameInputs[1] == 0);
+    assert(!Netplay::Input::ReplayDirectTouch(1, &x, &y, &unlimited));
     Netplay::Input::ClearPlayerButtonOverrides();
     assert(!Netplay::Input::PlayerButtonOverridesActive());
     assert(!Netplay::Input::ReplayDirectTouch(1, &x, &y, &unlimited));
-    std::cout << "TH07 netplay input lanes: PASS\n";
+    std::cout << "netplay input lanes: PASS\n";
     return 0;
 }

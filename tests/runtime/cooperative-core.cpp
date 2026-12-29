@@ -1,4 +1,4 @@
-#include "Multiplayer.hpp"
+#include "cooperative-protocol.hpp"
 #include <eagler/netplay/NetplayCore.hpp>
 #include <eagler/netplay/NetplaySession.hpp>
 
@@ -36,7 +36,12 @@ static void TestProtocolRoundTrip()
 
     std::vector<std::uint8_t> wire;
     assert(EncodeInputPacket(packet, &wire));
+    assert(wire.size() > 4 && wire[0] == 'E' && wire[1] == '0' + gameId && wire[2] == 'N' && wire[3] == 'P');
     InputPacket decoded;
+    const auto magic = wire[1];
+    wire[1] = magic == '6' ? '7' : '6';
+    assert(!DecodeInputPacket(wire.data(), wire.size(), &decoded));
+    wire[1] = magic;
     assert(DecodeInputPacket(wire.data(), wire.size(), &decoded));
     assert(decoded.sessionId == packet.sessionId);
     assert(decoded.sequence == 99 && decoded.ackSequence == 96);
@@ -60,7 +65,7 @@ static void TestProtocolRoundTrip()
     hello.sessionId = 0x1111222233334444ull;
     hello.seed = 0x4a3d;
     hello.gameplayAbi = 1;
-    hello.gameId = 7;
+    hello.gameId = gameId;
     hello.senderPlayer = 1;
     hello.playerCount = 2;
     hello.phase = SessionPhase::Hello;
@@ -72,13 +77,13 @@ static void TestProtocolRoundTrip()
     assert(DecodeSessionPacket(wire.data(), wire.size(), &decodedHello));
     assert(decodedHello.sessionId == hello.sessionId);
     assert(decodedHello.seed == hello.seed && decodedHello.gameplayAbi == 1);
-    assert(decodedHello.gameId == 7 && decodedHello.senderPlayer == 1);
+    assert(decodedHello.gameId == gameId && decodedHello.senderPlayer == 1);
     assert(decodedHello.phase == SessionPhase::Hello);
 
     SpectatorFramePacket spectator;
     spectator.sessionId = packet.sessionId;
     spectator.frame = 42;
-    spectator.gameplayAbi = 2;
+    spectator.gameplayAbi = spectatorSampleAbi;
     spectator.playerCount = 3;
     spectator.inputs[0] = packet.inputs[0];
     spectator.inputs[1] = packet.inputs[1];
@@ -102,7 +107,7 @@ static SessionConfig MakeSessionConfig(std::uint8_t localPlayer)
     config.sessionId = 0x123456789abcdef0ull;
     config.seed = 0x4a3d;
     config.gameplayAbi = 1;
-    config.gameId = 7;
+    config.gameId = gameId;
     config.playerCount = 2;
     config.localPlayer = localPlayer;
     return config;
@@ -114,7 +119,7 @@ static void TestCooperativeRulesAbiGate()
     {
         SessionConfig config = MakeSessionConfig(0);
         config.playerCount = count;
-        config.gameplayAbi = TH07_MULTI_NETPLAY_ABI;
+        config.gameplayAbi = netplayAbi;
         SessionGate current;
         assert(current.Reset(config));
         for (std::uint8_t peerId = 1; peerId < count; ++peerId)
@@ -131,7 +136,7 @@ static void TestCooperativeRulesAbiGate()
             assert(current.Apply(decoded) == SessionPacketResult::ContractMismatch);
             assert(!current.PeerHello(peerId) && !current.CanStart());
 
-            peerConfig.gameplayAbi = TH07_MULTI_NETPLAY_ABI;
+            peerConfig.gameplayAbi = netplayAbi;
             SessionGate newPeer;
             assert(newPeer.Reset(peerConfig));
             assert(EncodeSessionPacket(newPeer.BuildPacket(SessionPhase::Hello), &wire));
@@ -257,7 +262,7 @@ static void TestPredictionFiltersEdgeInputs()
     cfg.playerCount = 2;
     cfg.localPlayer = 0;
     cfg.maxRollbackFrames = 8;
-    cfg.predictableButtons = 0x01f5; // TH07 direction/focus/shoot/skip
+    cfg.predictableButtons = 0x01f5; // direction/focus/shoot/skip
     assert(core.Reset(cfg));
 
     FrameInput initial;
@@ -539,6 +544,6 @@ int main()
     TestThreePlayerIndependentPrediction();
     TestLossReorderDuplicateAndAckShrink();
     TestFinalUpstreamRedundancyWindow();
-    std::cout << "TH07 netplay core: PASS\n";
+    std::cout << "TH0" << gameId << " netplay core: PASS\n";
     return 0;
 }
