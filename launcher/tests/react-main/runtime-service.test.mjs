@@ -1,3 +1,4 @@
+import {legacyPreload} from '../fixtures/legacy-preload.mjs';
 import {authoredSourcesPlugin} from './authored-sources.mjs';
 /** SYNTHETIC Runtime service boundary. No browser, engine, save durability or
  * first rendered pixel claim. Main app:4241–4289,5948–5983 and unchanged
@@ -66,8 +67,7 @@ function directPlan(game = 'th06', options = {}) {
   const entry = `runtime/${game}/${game}.html`;
   const gameInfo = {runtime: entry, gameData: {path: owners.PRODUCT_GAMES[game].package.dataTarget.slice(1), bytes: 1, sha256: hash,
     version: `sha256-${hash}`, layout: `sha256-${'b'.repeat(64)}`}, music: {midi: {files: []}}};
-  if (game === 'th06' || game === 'th07') Object.assign(gameInfo.gameData, {path:game+'.data', bytes:game==='th06'?8064942:23829135,
-    layout:game==='th06'?'sha256-76aa8caba0fe81153fb27d4f46ab2bbb37288526fc3507b98702687c949d6e00':'sha256-4b437bfce0ee44c23ab95d7ede7a00cfefdf980df10a006c6e2ab9875c183433'});
+  if (legacyPreload[game]) Object.assign(gameInfo.gameData, legacyPreload[game]);
   return {game, runtimeVariant: 'normal', generation: null, entry, publishedRuntime: false,
     directPreloadHost: {schema: 'eagler-touhou/site-manifest/1', protocol: 'eagler-touhou/1', profile: 'web-validation-test',
       shared: {resourceMode: 'hosted', vanillaFont: 'msgothic.ttc', unicodeFont: 'unifont.otf'}, games: {[game]: gameInfo}},

@@ -1,3 +1,4 @@
+import {legacyPreload} from '../fixtures/legacy-preload.mjs';
 import {authoredSourcesPlugin} from './authored-sources.mjs';
 /** Main-derived preparation adapter fixtures. The real adapter, Runtime owner,
  * descriptor parser and settings model are bundled below. Native messages,
@@ -143,8 +144,8 @@ function added(source, ids, id = `${source.id}-optional`) {
 function host(extra = {}, legacy = false) {
   return api.validateSiteManifest({schema: 'eagler-touhou/site-manifest/1', protocol: 'eagler-touhou/1', profile: 'web-validation-test',
     shared: {resourceMode: 'hosted', vanillaFont: 'msgothic.ttc', unicodeFont: 'unifont.otf'},
-    games: {th06: {runtime: './runtime/th06/th06.html', gameData: {path: legacy ? 'th06.data' : '紅魔郷CM.DAT', bytes: legacy ? 8064942 : bytes.length, sha256: hash,
-      version: `sha256-${hash}`, layout: legacy ? 'sha256-76aa8caba0fe81153fb27d4f46ab2bbb37288526fc3507b98702687c949d6e00' : `sha256-${'b'.repeat(64)}`}, music: {midi: {files: []}}, ...extra}}});
+    games: {th06: {runtime: './runtime/th06/th06.html', gameData: {sha256: hash, version: 'sha256-' + hash,
+      ...(legacy ? legacyPreload.th06 : {path: '紅魔郷CM.DAT', bytes: bytes.length, layout: 'sha256-' + 'b'.repeat(64)})}, music: {midi: {files: []}}, ...extra}}});
 }
 function catalog(revision = 'package-r1') {return {schema: 'eagler-touhou/release-catalog/1', games: {th06: {revision, descriptor: 'games/th06/package.json'}}};}
 test('cached DATA with an incompatible layout upgrades before it is pinned for launch', async () => {

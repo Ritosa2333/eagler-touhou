@@ -1,3 +1,4 @@
+import {legacyPreload} from '../fixtures/legacy-preload.mjs';
 import {authoredSourcesPlugin} from './authored-sources.mjs';
 /** Production BrowserLauncher and BrowserSession with synthetic DOM, routing,
  * Runtime messages, network and storage edges.
@@ -1581,7 +1582,7 @@ function fixtureDataLayout(game) {
   return PRODUCT_GAMES[game]?.dataLayout ?? `sha256-${'b'.repeat(64)}`;
 }
 
-function importPackageFile(game = 'th06', gameVersion) {
+function importPackageFile(game = 'th06', {gameVersion, dataLayout = fixtureDataLayout(game)} = {}) {
   const dataTarget=api.PRODUCT_GAMES[game].package.dataTarget,dataSource=dataTarget.slice(1);
   // Identical fixture bytes would collapse DATA and both fonts into one cached object.
   const payloads = {[dataSource]: new Uint8Array([1, 2, 3]), 'msgothic.ttc': strToU8('ttcf'), 'unifont.otf': strToU8('OTTO')};
@@ -1589,7 +1590,7 @@ function importPackageFile(game = 'th06', gameVersion) {
     .map(([id, source, target]) => [id, {source, target, revision: `${id}-r1`, bytes: payloads[source].length,
       sha256: createHash('sha256').update(payloads[source]).digest('hex')}]));
   const descriptor = {schema: 'eagler-touhou/package/1', game, gameVersion, revision: 'synthetic-import-r1',
-    runtimeRequirement: {protocol: 'eagler-touhou/1', target: game, dataFile: 'game-data', dataLayout: fixtureDataLayout(game)},
+    runtimeRequirement: {protocol: 'eagler-touhou/1', target: game, dataFile: 'game-data', dataLayout},
     files, base: {files: ['game-data', 'font', 'unicode']}, components: {}};
   const archive = zipSync({'package.json': strToU8(JSON.stringify(descriptor)), ...payloads}, {level: 0});
   return new NativeFile([archive], `${game}.zip`, {type: 'application/zip'});
@@ -1635,7 +1636,7 @@ test('actual BrowserLauncher: downloads and add-ons lists local visual packs and
   await click('.book-sidebar-footer a[href*="section=installs"]');
   await until(() => env.document.querySelector('.game-install-page .beauty-packs-empty'), 'empty visual packs section');
   await React.act(async () => {
-    for (const game of ['th06', 'th07']) await session.acquisition.importPackage({game, file: importPackageFile(game, 'beauty')});
+    for (const game of ['th06', 'th07']) await session.acquisition.importPackage({game, file: importPackageFile(game, {gameVersion: 'beauty'})});
   });
   const packs = () => node('.game-install-page .beauty-packs');
   const toggles = () => [...packs().querySelectorAll('[role="switch"]')].map(item => item.getAttribute('aria-checked'));
@@ -2964,6 +2965,18 @@ for (const kind of ['launch', undefined]) test(`actual BrowserLauncher: failed-r
   await React.act(async () => {session.room.service.leave();});
 });
 
+async function mountDirectPreload(locale) {
+  const host = siteManifest();
+  Object.assign(host.games.th06.gameData, legacyPreload.th06);
+  const f = await mountBrowser({autoReady: false, host});
+  const session = api.getTestSession();
+  await React.act(async () => {session.setLocale(locale);});
+  await start({install: false});
+  await until(() => session.getRuntime().getSnapshot().source && session.gameData.getSnapshot().attempt,
+    'the legacy Host starts its own direct DATA request');
+  assert.equal(session.getRuntime().getSnapshot().generationId, null);
+  return f;
+}
 function capturePreparationTimers() {
   const originalSet = globalThis.setTimeout, originalClear = globalThis.clearTimeout, timers = [];
   globalThis.setTimeout = (callback, delay, ...args) => {
@@ -2996,10 +3009,8 @@ async function pinnedDirectTimeoutUnlocks(message, current = true) {
 for (const locale of ['zh-CN', 'en']) test(`actual BrowserLauncher: typed direct preload timeout recovers in ${locale} before showing the startup error`, async () => {
   const timers = capturePreparationTimers();
   try {
-    const f = await mountBrowser({autoReady: false}), session = api.getTestSession();
-    await React.act(async () => {session.setLocale(locale);});
-    await start(); await until(() => timers.live(120_000).length === 1 && session.getRuntime().getSnapshot().phase === 'loading', 'real direct Runtime waits the unchanged 120s ready deadline');
-    assert.equal(session.getRuntime().getSnapshot().generationId, null);
+    const f = await mountDirectPreload(locale), session = api.getTestSession();
+    await until(() => timers.live(120_000).length === 1 && session.getRuntime().getSnapshot().phase === 'loading', 'real direct Runtime waits the unchanged 120s ready deadline');
     await React.act(async () => {f.native.emit('transfer', {kind: 'game', mode: 'runtime', loaded: 100, total: 100});});
     const attempt = session.gameData.getSnapshot().attempt;
     assert.equal(attempt.firstByte, true); assert.equal(attempt.downloadComplete, true); assert.equal(attempt.unlocked, false);
@@ -3021,7 +3032,7 @@ for (const locale of ['zh-CN', 'en']) test(`actual BrowserLauncher: typed direct
       ? '游戏运行组件加载已超时。\n你可以继续等待；如果当前下载太慢，也可以点击「打开链接」取得游戏包后导入。手动导入的本地版本不会被服务器自动替换，只有你主动选择更新时才会更新。'
       : 'The game Runtime load timed out.\nYou can keep waiting. If the current download is too slow, use Open link to get and import the package. A manually imported local version is not replaced automatically; it changes only when you explicitly update it.');
     await click('#startupErrorClose'); f.autoReady = true;
-    await React.act(async () => {await session.gameData.importFile(importPackageFile());});
+    await React.act(async () => {await session.gameData.importFile(importPackageFile('th06', {dataLayout: legacyPreload.th06.layout}));});
     assert.equal(session.getRuntime().getSnapshot().launched, false); assert.equal(session.getRuntime().getSnapshot().epoch, null);
     assert.equal(session.gameData.getSnapshot().attempt, null); assert.equal(playerOpen(), true);
     await back(); await start();
@@ -3032,8 +3043,7 @@ for (const locale of ['zh-CN', 'en']) test(`actual BrowserLauncher: typed direct
 test('actual BrowserLauncher: direct timeout refreshes dismissed recovery reason without reopening it', async () => {
   const timers = capturePreparationTimers();
   try {
-    const f = await mountBrowser({autoReady: false}), session = api.getTestSession();
-    await React.act(async () => {session.setLocale('zh-CN');}); await start();
+    const f = await mountDirectPreload('zh-CN'), session = api.getTestSession();
     await until(() => timers.live(120_000).length === 1, 'real direct Runtime ready wait');
     await React.act(async () => {f.native.emit('transfer', {kind: 'game', loaded: 1, total: 100}); timers.fire(timers.live(20_000)[0]);});
     assert.equal(!env.document.querySelector('.game-install-dialog'), false); const originalReason = api.getTestSession().gameData.getSnapshot().reason;
@@ -3049,8 +3059,13 @@ test('actual BrowserLauncher: direct timeout refreshes dismissed recovery reason
 for (const scenario of ['managed timeout', 'native error', 'native timeout prose', 'closed timeout']) test(`actual BrowserLauncher: ${scenario} cannot unlock unrelated direct import recovery`, async () => {
   const timers = capturePreparationTimers();
   try {
-    const f = await mountBrowser({autoReady: false, seedPackages: scenario === 'managed timeout' ? ['th06'] : []}), session = api.getTestSession();
-    await React.act(async () => {session.setLocale('zh-CN');}); await start();
+    const managed = scenario === 'managed timeout';
+    const f = managed ? await mountBrowser({autoReady: false, seedPackages: ['th06']}) : await mountDirectPreload('zh-CN');
+    const session = api.getTestSession();
+    if (managed) {
+      await React.act(async () => {session.setLocale('zh-CN');});
+      await start();
+    }
     await until(() => timers.live(120_000).length === 1, 'actual native-ready deadline');
     if (scenario.startsWith('native ')) await React.act(async () => {f.native.emit('error', {error: scenario === 'native timeout prose' ? '音频初始化超时' : 'fixture engine failed'});});
     else if (scenario === 'closed timeout') {
@@ -3444,9 +3459,9 @@ for (const testBuild of [false, true]) test(`BrowserSession preserves entry test
 });
 
 test('actual BrowserLauncher: direct fallback import retires its loading epoch and ignores late ready', async () => {
-  const f = await mountBrowser({autoReady: false}), session = api.getTestSession(); await start();
-  await until(() => session.getRuntime().getSnapshot().phase === 'loading', 'direct load starts');
-  await React.act(async () => {session.gameData.unlock('slow'); await session.gameData.importFile(importPackageFile());});
+  const f = await mountDirectPreload('en'), session = api.getTestSession();
+  assert.equal(session.getRuntime().getSnapshot().phase, 'loading');
+  await React.act(async () => {session.gameData.unlock('slow'); await session.gameData.importFile(importPackageFile('th06', {dataLayout: legacyPreload.th06.layout}));});
   assert.equal(session.getRuntime().getSnapshot().epoch, null);
   assert.equal(session.getRuntime().getSnapshot().launched, false);
   assert.equal(session.gameData.getSnapshot().attempt, null);
