@@ -865,6 +865,28 @@ void main() {
     expect(controller.nativeGameStart(generation)?['spectator'], isTrue);
   });
 
+  test('a retired room cannot detach the next room with the same serial', () async {
+    final previous = _make();
+    final current = _make();
+    for (final session in [previous, current]) {
+      final channel = await _open(session.controller, session.repository);
+      channel.incoming.add({
+        'type': 'state',
+        'roomHandoff': 1,
+        'room': {
+          ..._room(seats: [_me, 'fixture-peer-id'], phase: 'running'),
+          'startSerial': 1,
+        },
+      });
+      await _settle();
+      session.controller.bindNativeGame(1);
+    }
+    previous.controller.unbindNativeGame(1, returned: true);
+    NativeRoomPort.receiveFrame('{"type":"room-game-ready","serial":1}');
+    expect(previous.repository.channels.single.of('prepare-room-handoff'), isEmpty);
+    expect(current.repository.channels.single.of('prepare-room-handoff'), hasLength(1));
+  });
+
   test('a late game exit cannot rejoin a room that has expired', () async {
     final (:controller, :repository) = _make();
     final channel = await _open(controller, repository);
