@@ -52,9 +52,8 @@ for(const [directory,group] of directories){
   continue;
  }
  if(directory==='ports/th128'){
-  for(const file of ['upstream-touch.test.mjs','full-touch-page.test.mjs']){
-   await import(pathToFileURL(resolve(root,directory,'tests/thprac128',file)));
-  }
+  await import('../../tests/th128/normal/thprac128/upstream-touch.test.mjs');
+  await import('../../tests/th128/normal/thprac128/full-touch-page.test.mjs');
   continue;
  }
  const header=resolve(root,directory,'portable/input/TouchController.hpp');
