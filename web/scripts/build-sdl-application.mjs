@@ -22,7 +22,7 @@ const imguiRoot=resolve(commonRoot,'third_party/imgui');
 const target=JSON.parse(readFileSync(resolve(root,'target.json'),'utf8'));
 const out=resolve(root,process.env.TH17_OUTPUT||(multiplayer?'artifacts/sdl-multiplayer':release?'artifacts/sdl-release':'artifacts/sdl-application'));
 const objects=resolve(out,'objects');if(!printingRuntimeInputs)mkdirSync(objects,{recursive:true});
-const env={...process.env,EM_CONFIG:resolve(sdk,'.emscripten'),EMSDK:sdk,EMCC_CORES:'4'};
+const env={...process.env,EM_CONFIG:resolve(sdk,'.emscripten'),EMSDK:sdk,EMCC_CORES:process.env.EMCC_CORES??'4'};
 // Keep strict floating-point semantics; whole-program optimization can inline
 // the small animation/render interfaces without changing replay arithmetic.
 const optimize=process.env.TH17_OPTIMIZE!=='baseline';
