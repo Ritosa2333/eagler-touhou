@@ -35,6 +35,13 @@ export function runtimeSource(game, variant, entry, repositories) {
   return {game, variant, owner, directory: repositories[owner], recipe, definition};
 }
 
+// Web can share a recipe while native multiplayer still has its own source.
+export function sourceOwners(game, variant, {builds, layout}) {
+  const {owner} = runtimeSource(game, variant, builds.games[game], layout.repositories);
+  const native = game + 'mp';
+  return variant === 'multiplayer' && owner !== native && layout.repositories[native] ? [owner, native] : [owner];
+}
+
 export function gameSources(game, {builds, layout}) {
   const entry = builds.games[game];
   if (!entry) throw new Error('Unknown game: ' + game);

@@ -21,11 +21,15 @@ const tests = await runtimeTestTargets();
 const sources = targets();
 const enabled = game => !PRODUCT_GAMES[game]?.buildOptIn || Object.hasOwn(builds.games, game);
 
-test('source selection covers every registered game directory', () => {
+test('Web builds and native checkouts together cover every registered game directory', () => {
   const directories = Object.entries(layout.repositories)
     .filter(([name, path]) => path.startsWith('ports/') && enabled(name))
     .map(([, path]) => path);
-  assert.deepEqual(new Set(tests.map(row => row.directory)), new Set(directories));
+  const checkedOut = tests.flatMap(({game, variant}) =>
+    selectedPaths(game, variant).filter(path => /^ports\/[^/]+$/.test(path)));
+  assert.deepEqual(new Set(checkedOut), new Set(directories));
+  for (const {game, variant, directory} of tests)
+    assert(selectedPaths(game, variant).includes(directory), game + '/' + variant);
 });
 
 for (const [game, product] of Object.entries(PRODUCT_GAMES)) {

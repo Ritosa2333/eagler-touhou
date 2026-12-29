@@ -1,5 +1,5 @@
 #!/usr/bin/env node
-import {readRuntimeSources, runtimeSource} from './ports/runtime-sources.mjs';
+import {readRuntimeSources, runtimeSource, sourceOwners} from './ports/runtime-sources.mjs';
 import { appendFileSync } from 'node:fs';
 import { resolve, dirname, posix } from 'node:path';
 import { fileURLToPath } from 'node:url';
@@ -31,9 +31,10 @@ export function selectedPaths(game, variant = 'normal') {
   const repositories = variants.flatMap(name => {
     const definition = entry.variants[name];
     if (!definition || !['normal', 'multiplayer'].includes(name)) throw new Error(`${game} 没有 ${name} 构建。`);
-    const {owner} = runtimeSource(game, name, entry, workspace.repositories);
+    const owners = sourceOwners(game, name, {builds, layout: workspace});
     const base = definition.baseRuntime ? runtimeSource(game, definition.baseRuntime, entry, workspace.repositories).owner : null;
-    return [owner, ...(base ? [base] : []), ...(workspace.checkoutDependencies[owner] ?? [])];
+    if (base) owners.push(base);
+    return owners.flatMap(key => [key, ...(workspace.checkoutDependencies[key] ?? [])]);
   });
   const directories = repositories.map(name => {
     if (!Object.hasOwn(workspace.repositories, name)) throw new Error(`未登记的源码目录：${name}`);

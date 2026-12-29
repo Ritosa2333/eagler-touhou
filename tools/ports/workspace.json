@@ -38,6 +38,7 @@
     "th05": "ports/th05",
     "th05mp": "ports/th05-mp",
     "th19": "ports/th19",
+    "th19mp": "ports/th19-mp",
     "th14": "ports/th14",
     "th14mp": "ports/th14-mp",
     "th01": "ports/th01",
@@ -47,7 +48,11 @@
     "thsss": "ports/thsss",
     "th143": "ports/th143"
   },
+  "localPortOrigins": {
+    "th19mp": "188327a0a199981cf63756ca6e327b4a74e666c4"
+  },
   "checkoutDependencies": {
+    "th19mp": ["th19"],
     "th075mp": ["th075"],
     "th08mp": ["th08"],
     "th09": ["th09Evidence"],

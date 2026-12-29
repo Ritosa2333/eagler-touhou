@@ -1,16 +1,16 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import {readRuntimeSources} from '../ports/runtime-sources.mjs';
-import {affectedComponents, frontendAffected} from './affected-components.mjs';
+import {affectedComponents, frontendAffected, planChecks, requiredJobs} from './affected-components.mjs';
 const {layout: workspace, builds} = readRuntimeSources();
 
 test('Launcher-only contribution does not schedule native consumers', () => {
   assert.deepEqual(affectedComponents(['launcher/app/routes/home.tsx'], workspace, builds), ['launcher']);
 });
-test('frontend and workflow changes do not schedule game or service suites', () => {
+test('changing the selector itself requires a fresh full baseline', () => {
   const files = ['launcher/app/routes/home.tsx', '.github/workflows/ci.yml', 'tools/ci/affected-components.mjs'];
   assert.equal(frontendAffected(files), true);
-  assert.deepEqual(affectedComponents(files, workspace, builds), ['launcher']);
+  assert.deepEqual(affectedComponents(files, workspace, builds), affectedComponents(null, workspace, builds));
   assert.equal(frontendAffected(['docs/README.md', 'ports/th12/src/main.cpp']), false);
 });
 test('an ordinary fix schedules its independently maintained MP source', () => {
@@ -28,7 +28,8 @@ test('game tests select their source owners across both modes and test layouts',
     ['tests/th17/replay-layout.cpp', 'ports/th17', 'ports/th17-mp'],
     ['tests/th17/native.cmake', 'ports/th17', 'ports/th17-mp'],
     ['tests/netplay/th128/delivery/native-overlay.test.mjs', 'ports/th128', 'ports/th128-mp'],
-    ['tests/runtime/game-window.mjs'],
+    ['ports/th19-mp/CMakeLists.txt', 'ports/th19', 'ports/th19-mp'],
+    ['tests/th19/native.cpp', 'ports/th19', 'ports/th19-mp'],
   ]) {
     assert.deepEqual(affectedComponents([file], workspace, builds), ['launcher', ...owners], file);
     assert.equal(frontendAffected([file]), false, file);
@@ -39,7 +40,9 @@ test('shared common changes schedule every declared Runtime consumer', () => {
   for (const path of Object.values(workspace.repositories).filter(path => path.startsWith('ports/')))
     assert(affected.includes(path));
   assert(affected.includes('common'));
-  for (const name of ['relay', 'turn', 'telemetry']) assert(affected.includes(workspace.repositories[name]));
+  assert(!affected.includes(workspace.repositories.relay));
+  const contracts = affectedComponents(['common/contracts/messages.mjs'], workspace, builds);
+  for (const name of ['relay', 'turn', 'telemetry']) assert(contracts.includes(workspace.repositories[name]));
 });
 
 test('standalone service changes schedule their own gate and Launcher integration', () => {
@@ -69,6 +72,31 @@ test('frontend builds follow the assets and modules imported by the launcher', (
     assert.equal(frontendAffected([path]), true, path);
   }
   assert.equal(frontendAffected(['ports/th09/desktop/Main.cpp', 'ports/th09/web/sdl-runtime/managed.mjs', 'docs/README.md']), false);
+});
+
+test('shared fixtures cover consumers even when no port file changed', () => {
+  for (const path of ['tests/runtime/cooperative-life-cases.hpp', 'tests/runtime/game-window.mjs']) {
+    const plan = planChecks([path], workspace, builds);
+    for (const id of ['th06', 'th07', 'th08', 'th10', 'th11', 'th12', 'th13', 'th15', 'th17'])
+      assert(plan.games.includes(id), id);
+    assert(!plan.affected.includes('services/relay'));
+  }
+});
+
+test('native launcher work selects platform tests even without a Web change', () => {
+  const plan = planChecks(['native/lib/game.dart'], workspace, builds);
+  assert(plan.platform);
+  assert(!plan.frontend);
+  assert.deepEqual(plan.games, []);
+  assert(planChecks(['native/assets/touch_layout_catalog.json'], workspace, builds).frontend);
+});
+
+test('PC-98 fixtures, packaged save isolation, and guides reach their actual jobs', () => {
+  const plan = file => planChecks([file], workspace, builds);
+  assert.deepEqual(plan('tests/pc98/packaged-shell.mjs').games, ['th01', 'th02', 'th03', 'th04', 'th05']);
+  assert(requiredJobs(plan('tests/th09/web/server/managed-storage.test.mjs'), true).includes('web-runtime'));
+  assert.deepEqual(requiredJobs(plan('docs/README.md'), true), []);
+  assert.deepEqual(requiredJobs(plan('launcher/app/services/runtime.ts'), true), ['frontend']);
 });
 
 test('source configuration changes reach frontend and game checks', () => {

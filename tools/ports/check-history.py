@@ -53,10 +53,13 @@ class Repository:
     def document(self, head, path):
         return json.loads(self.git("show", f"{head}:{path}"))
 
-    def workspace(self, head):
+    def layout(self, head):
         current = "tools/ports/workspace.json"
         path = current if self.git("ls-tree", "--name-only", head, current) else "launcher/config/workspace.json"
-        return self.document(head, path)["repositories"]
+        return self.document(head, path)
+
+    def workspace(self, head):
+        return self.layout(head)["repositories"]
 
     def directories(self, head):
         if not self.git("ls-tree", "-d", "--name-only", head, "ports"):
@@ -147,6 +150,25 @@ def subtree_records(repo, head):
     return records
 
 
+def local_origins(repo, head):
+    """Native-only sources first written in this repository have no upstream split."""
+    layout = repo.layout(head)
+    records = {}
+    for owner, origin in layout.get("localPortOrigins", {}).items():
+        directory = layout["repositories"].get(owner, "")
+        if not DIRECTORY.fullmatch(directory) or directory in records:
+            raise RuntimeError(f"Invalid local port directory: {owner}")
+        sha(origin, "local source")
+        if not repo.ancestor(origin, head):
+            raise RuntimeError(f"{directory}: local source commit is not an ancestor")
+        parents = repo.git("rev-list", "--parents", "-1", origin).split()[1:]
+        if (len(parents) != 1 or directory not in repo.directories(origin)
+                or directory in repo.directories(parents[0]) or directory not in repo.directories(head)):
+            raise RuntimeError(f"{directory}: expected the commit introducing the local port")
+        records[directory] = origin
+    return records
+
+
 def original_identity(record):
     subtree = record["subtree"]
     return (record["destination"], record["commit"], subtree["upstreamCommit"],
@@ -225,6 +247,7 @@ def verify(repo, head="HEAD", base=None, jobs=1, *, changed_only=False, subtree=
 
     records = subtree_records(repo, head)
     snapshots = delivery_snapshots(repo, head, workspace)
+    local = local_origins(repo, head)
     exports = {record["destination"] for record in records}
     if subtree is not None:
         if subtree not in exports:
@@ -261,6 +284,9 @@ def verify(repo, head="HEAD", base=None, jobs=1, *, changed_only=False, subtree=
                  for entry in base_imports if entry["target"] != "launcher"}
         known.update(record["destination"] for record in records)
         known.update(record["destination"] for record in snapshots)
+        if not local_origins(repo, base).items() <= local.items():
+            raise RuntimeError("Retained local source records changed")
+        known.update(local)
         for old in delivery_snapshots(repo, base, repo.workspace(base)):
             current = next((row for row in snapshots if row["destination"] == old["destination"]), None)
             if current is None or any(current.get(key) != old.get(key) for key in ("source", "sourceManifest", "sourceCommit", "sourceKind")) or any(row not in current["files"] for row in old["files"]):
