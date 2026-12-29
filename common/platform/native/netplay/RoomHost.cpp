@@ -1,4 +1,5 @@
 #include <eagler/netplay/RoomHost.hpp>
+#include <eagler/netplay/RoomRestart.hpp>
 
 #include <SDL3/SDL.h>
 #ifdef __ANDROID__
@@ -185,6 +186,13 @@ void RoomHost::Pump(bool ready) {
         activity.Publish({{"type","room-handoff-ready"},{"ticket",offer->ticket},
             {"expiresAt",offer->expiresAt},{"owner","lobby"},{"serial",offer->serial}});
     }
+}
+
+bool RoomHost::AdoptRestart(RoomRestart& sequence) {
+    if (!lobby_ || !ownsRoom_ || !sequence.ForClient(client_) || sequence.Serial()!=serial_) return false;
+    if (!sequence.Observe(lobby_->TakeSnapshot())) return false;
+    serial_=sequence.Serial();
+    return true;
 }
 
 void RoomHost::Finish() {

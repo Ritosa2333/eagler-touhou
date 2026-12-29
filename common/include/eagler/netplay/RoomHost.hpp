@@ -5,6 +5,8 @@
 
 namespace eagler::netplay {
 
+class RoomRestart;
+
 class RoomHost {
 public:
 #ifndef __ANDROID__
@@ -14,6 +16,8 @@ public:
     ~RoomHost();
     void Pump(bool ready);
     void Finish();
+    // Opt in only when the game retains its own lobby between rounds.
+    bool AdoptRestart(RoomRestart& sequence);
     bool OwnsRoom() const { return ownsRoom_; }
     Netplay::NativeLobby* Connection() const { return lobby_.get(); }
 

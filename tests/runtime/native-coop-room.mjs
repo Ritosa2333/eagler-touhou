@@ -13,7 +13,7 @@ import {setTimeout as delay} from 'node:timers/promises';
 // room generation. Each title supplies only its progress signal.
 export async function nativeRoom({
     game, runtime, progress, setup=()=>({}), loadouts=[0,0], checkSave,
-    spectatorProgress, gameArgs=['--limit-presentation-to-60'], gameplayTimeout=30000, exitSeat=1,
+    spectatorProgress, gameArgs=['--limit-presentation-to-60'], gameplayTimeout=30000, exitSeat=1, restartProgress,
 }) {
     assert.equal(process.platform,'linux');
     assert.equal(process.argv.length,4,'Expected installed '+game+' executable and '+game+'.dat');
@@ -84,10 +84,18 @@ export async function nativeRoom({
         });
         createInterface({input:proc.stdout}).on('line',line=>{
             if (!line.startsWith('EAGLER_ROOM ')) {
+                const resumed=restartProgress?.(line);
+                if (resumed) {
+                    peer.resumed=resumed;
+                    peer.frame=0;
+                }
                 peer.frame=frameOf(line)??peer.frame;
                 return;
             }
             const row = JSON.parse(line.slice('EAGLER_ROOM '.length));
+            if (restartProgress && row.room?.startSerial===serial) peer.vote=row.room.restartVote;
+            if (restartProgress && row.type==='start' && row.room?.restartFrom===serial && row.serial===serial+1)
+                peer.nextRun=row.serial;
             if (row.serial!==serial) return;
             if (row.type==='room-game-ready') peer.lobby.send({type:'prepare-room-handoff',owner:'game',serial});
             if (row.type==='room-handoff-result' && row.ok) peer.owner=row.owner;
@@ -162,6 +170,20 @@ export async function nativeRoom({
         await handoff(peers);
         await wait(()=>peers.every(p=>p.frame>=120),'active gameplay',gameplayTimeout);
         if (spectatorProgress) await visit(generation,env);
+
+        if (restartProgress) {
+            host.send({type:'restart-request',serial});
+            const vote=await wait(()=>peers.every(p=>p.vote?.status==='voting') && host.vote,'restart vote');
+            for (const p of peers) {
+                assert.equal(p.vote.id,vote.id);
+                p.send({type:'restart-vote',serial,id:vote.id,accept:true});
+            }
+            await wait(()=>peers.every(p=>p.nextRun===serial+1),'relay restart',15000);
+            ++serial;
+            await wait(()=>peers.every(p=>p.resumed===serial),'native restart');
+            await wait(()=>peers.every(p=>p.frame>=120),'restarted gameplay',gameplayTimeout);
+            console.log(game, 'restarted run',serial,'frames',...peers.map(p=>p.frame));
+        }
 
         // SDL handles SIGTERM as a quit request. All other players must return without a signal.
         assert.ok(peers.every(p=>!p.done));
