@@ -1,5 +1,7 @@
 const fs = require('node:fs');
 const path = require('node:path');
+const {spawn} = require('node:child_process');
+const {setTimeout: wait} = require('node:timers/promises');
 const serviceRoot = path.resolve(process.env.EAGLER_RELAY_ROOT || path.join(__dirname, '../../services/relay'));
 
 function requireDirectoryEnv(name, description) {
@@ -52,4 +54,31 @@ function requireHostNodeModule(moduleName) {
   return require(resolved);
 }
 
-module.exports = { requireDirectoryEnv, requireHostFile, requireHostNodeModule };
+async function startRelay(t, options = {}) {
+  const file = requireHostFile('server/netplay-relay.mjs', 'netplay relay');
+  const relay = spawn(process.execPath, [file], {
+    env: {PATH: process.env.PATH, EAGLER_NETPLAY_PUBLIC_NICKNAMES: '0', ...options,
+      EAGLER_NETPLAY_RELAY_HOST: '127.0.0.1', EAGLER_NETPLAY_RELAY_PORT: '0'},
+    stdio: ['ignore', 'pipe', 'pipe'], windowsHide: true,
+  });
+  let log = '', error;
+  relay.once('error', cause => { error = cause; });
+  for (const stream of [relay.stdout, relay.stderr]) stream.on('data', text => { log += text; });
+  t.after(() => relay.kill());
+  async function until(check, description) {
+    const end = Date.now() + 5500;
+    for (;;) {
+      if (error) throw error;
+      const result = check();
+      if (result) return result;
+      if (relay.exitCode !== null || relay.signalCode || Date.now() >= end) {
+        throw new Error(description + '\n' + log);
+      }
+      await wait(10);
+    }
+  }
+  const address = await until(() => /listening (ws:\/\/127\.0\.0\.1:\d+)\s/.exec(log)?.[1], 'Relay startup');
+  return {address, until};
+}
+
+module.exports = { requireDirectoryEnv, requireHostFile, requireHostNodeModule, startRelay };

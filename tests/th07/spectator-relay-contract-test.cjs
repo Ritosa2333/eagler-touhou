@@ -1,8 +1,6 @@
 const test = require('node:test');
 const assert = require('node:assert/strict');
-const {spawn} = require('node:child_process');
-const {setTimeout: wait} = require('node:timers/promises');
-const {requireHostFile} = require('./integration-support.cjs');
+const {startRelay} = require('./integration-support.cjs');
 
 // TH07's stage initializer and End delimit the live timeline. The former
 // grace-period timeout applies only to rooms without a spectator timeline.
@@ -23,28 +21,10 @@ function stagePacket(kind, frame) {
 }
 
 test('TH07 admits a late spectator from frame zero and keeps the live stream read-only', async t => {
-  const relay = spawn(process.execPath, [requireHostFile('server/netplay-relay.mjs', 'netplay relay')], {
-    env: {...process.env, EAGLER_NETPLAY_RELAY_HOST: '127.0.0.1', EAGLER_NETPLAY_RELAY_PORT: '0',
-      EAGLER_NETPLAY_STUN_URLS: '', EAGLER_NETPLAY_PUBLIC_NICKNAMES: '0'},
-    stdio: ['ignore', 'pipe', 'pipe'],
-  });
-  let log = '';
   const sockets = [];
-  t.after(() => {
-    for (const ws of sockets) ws.close();
-    relay.kill();
-  });
-  for (const stream of [relay.stdout, relay.stderr]) stream.on('data', text => log += text);
-  async function until(check, description) {
-    const end = Date.now() + 5500;
-    while (!check()) {
-      if (relay.exitCode !== null || Date.now() >= end) assert.fail(description + '\n' + log);
-      await wait(10);
-    }
-  }
-  const address = /listening (ws:\/\/127\.0\.0\.1:\d+)/;
-  await until(() => address.test(log), 'Relay startup');
-  const base = address.exec(log)[1] + '/?room=th07mp-6713';
+  t.after(() => { for (const ws of sockets) ws.close(); });
+  const {address, until} = await startRelay(t, {EAGLER_NETPLAY_STUN_URLS: ''});
+  const base = address + '/?room=th07mp-6713';
   async function connect(query, id) {
     const ws = new WebSocket(base + '&' + query + '&member=private_' + id);
     sockets.push(ws);
