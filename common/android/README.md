@@ -14,7 +14,7 @@ th12 的作品目标将数据表打包为 `native-th12-tables.bin`，宿主按�
 
 Flutter 校验 DATA 和运行包身份，再向 Relay 发送准备。游戏通过共用宿主报告就绪、接手房间连接并转发聊天。Binder 通知正常退出和进程异常退出。th09 和 th10mp 的双原生双人房通过 N4 建立 ENet 连接，直连失败时使用 Swarm UDP。
 
-启动器按运行库目录生成单人和多人设置。判定点、同步和音乐按本次启动快照传递。th09 和 th11 支持流式 OGG，th08、th08mp、th10 和 th10mp 还支持全量解码。缺曲时可继续使用音效。音乐导入与实机听音单独验收。
+启动器按运行库目录生成单人和多人设置。判定点、同步和音乐按本次启动快照传递。th09 和 th11 支持流式 OGG，th08、th08mp、th10 和 th10mp 还支持全量解码。使用 `resourceComponents` 的作品在缺少外部音乐目录时关闭音乐。若曲目在 DATA 中，另设 `embeddedMusic`，这样单独挂载语言包时仍可播放内置音乐。选择关闭音乐时两种来源均传 `--no-music`。音乐导入与实机听音单独验收。
 
 在 `native/` 执行 `flutter build apk --release --target-platform android-arm64`。需要 Android SDK、NDK 28.2.13676358、CMake 3.31.6、JDK 21 与 Node.js 22.18 以上版本。th10 运行时要求 GLES 3，启动器沿原有设备范围。最低 API 跟随 Flutter，当前为 24，实机为 Android 11 arm64。x64 构建入口尚待设备验收。
 
