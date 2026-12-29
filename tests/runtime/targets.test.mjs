@@ -72,14 +72,17 @@ for (const target of sources) {
 
 test('Web builds track the headers read by the volume, gain and stream consumers', () => {
   const missing = [];
-  for (const [game, headers] of [
-    ['th08', ['LauncherVolume.hpp', 'DirectSoundGain.hpp']],
-    ['th16', ['SdlStreamLock.hpp']],
+  const playback = ['LauncherVolume.hpp', 'DirectSoundGain.hpp', 'SdlPlayback.hpp'];
+  for (const [game, variant, headers] of [
+    ['th08', 'both', playback],
+    ['th10', 'both', playback],
+    ['th16', 'normal', ['SdlStreamLock.hpp']],
   ]) {
-    const [target] = targets({game, variant: 'normal'});
-    const {inputFiles} = inspectInputs(target);
-    for (const header of headers) {
-      if (!inputFiles.includes(resolve(root, 'common/include/eagler/audio', header))) missing.push([game, header]);
+    for (const target of targets({game, variant})) {
+      const {inputFiles} = inspectInputs(target);
+      for (const header of headers) {
+        if (!inputFiles.includes(resolve(root, 'common/include/eagler/audio', header))) missing.push([target.directory, header]);
+      }
     }
   }
   assert.deepEqual(missing, []);
