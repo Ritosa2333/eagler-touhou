@@ -456,7 +456,10 @@ bool AudioDevice::initialize(bool device) {
 #if defined(TH_NATIVE_PLATFORM) && !defined(__EMSCRIPTEN__)
 #ifdef TH13_PREPARED_CONTENT
     if (prepared_content.mounted()) {
-        if (!a.open_music(fmt, runtime_paths.asset("thbgm.ogg"), error)) return false;
+        if (prepared_content.music().empty())
+            a.soundtrack_absent = true;
+        else if (!a.open_music(fmt, runtime_paths.asset("thbgm.ogg"), error))
+            return false;
     } else
 #endif
     if (!a.open_pcm(fmt, runtime_paths.asset("thbgm.dat"), error)) return false;
