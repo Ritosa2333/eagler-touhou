@@ -1,6 +1,26 @@
 part of 'room_controller.dart';
 
 extension _RoomHandoff on RoomController {
+  void _reportGameReturn() {
+    final serial = _returnedSerial;
+    final channel = _channel;
+    if (!_supportsRunReturn ||
+        serial == null ||
+        channel == _reportedReturnChannel ||
+        snapshot?.serial != serial ||
+        snapshot?.waiting != false ||
+        localSeat == null) {
+      return;
+    }
+    if (_send({
+      'type': 'run-returned',
+      'serial': serial,
+      if (_launchFailed && _supportsProgramCheck) 'launchFailed': true,
+    })) {
+      _reportedReturnChannel = channel;
+    }
+  }
+
   void _requestGameHandoff() {
     final serial = _gameSerial;
     if (!_gameReady ||

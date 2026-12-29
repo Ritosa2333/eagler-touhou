@@ -133,7 +133,7 @@ test('per-file and aggregate byte limits accept 4/8 MiB and reject overflow', as
   await assert.rejects(readLocalSaveFiles('th06', ['a.dat', 'b.dat', 'c.dat'], 'ja', totalTooLarge), /upload limit/);
 });
 
-test('TH10 language selects only its preferred score alias and preserves an available fallback', async () => {
+test('TH10 reads the game score in the selected directory and retains the requested cloud label', async () => {
   const factory = new IDBFactory();
   await seededDb(factory, '/savesth10', [
     ['jp/scoreth10.dat', new Uint8Array([10])], ['jp/scoreth10c.dat', new Uint8Array([11])],
@@ -144,12 +144,38 @@ test('TH10 language selects only its preferred score alias and preserves an avai
   assert.deepEqual(jp.map(file => file.name), ['scoreth10.dat']);
   assert.deepEqual([...await fileBytes(jp[0])], [10]);
   assert.deepEqual(chs.map(file => file.name), ['scoreth10c.dat']);
-  assert.deepEqual([...await fileBytes(chs[0])], [21]);
+  assert.deepEqual([...await fileBytes(chs[0])], [20]);
 
   const fallback = new IDBFactory();
   await seededDb(fallback, '/savesth10', [['chs/scoreth10.dat', new Uint8Array([30])]]);
   const onlyAvailable = await readLocalSaveFiles('th10', ['scoreth10.dat', 'scoreth10c.dat'], 'lang_zh-hans', fallback);
-  assert.deepEqual(onlyAvailable.map(file => file.name), ['scoreth10.dat']);
+  assert.deepEqual(onlyAvailable.map(file => file.name), ['scoreth10c.dat']);
+  assert.deepEqual([...await fileBytes(onlyAvailable[0])], [30]);
+  const plain = await readLocalSaveFiles('th10', ['scoreth10.dat'], 'lang_zh-hans', fallback);
+  assert.deepEqual(plain.map(file => file.name), ['scoreth10.dat']);
+  assert.deepEqual([...await fileBytes(plain[0])], [30]);
+});
+
+for (const product of ['th10','th10mp']) test(product + ' never reads the legacy c file for play or preview', async () => {
+  const indexedDB = new IDBFactory(), mp = product === 'th10mp';
+  const names = ['scoreth10c.dat','scoreth10.dat','th10.cfg'], language = 'lang_zh-hans';
+  await seededDb(indexedDB, mp ? '/savesth10-multiplayer' : '/savesth10', [
+    ['chs/scoreth10c.dat', new Uint8Array([99])], ['chs/th10.cfg', new Uint8Array([12])],
+  ]);
+  const pending = await readLocalSaveFiles(product, names, language, indexedDB);
+  assert.deepEqual(pending.map(file => file.name), ['th10.cfg']);
+  const [legacy] = await readLocalManagedFiles(product, language, indexedDB, 'scoreth10c.dat');
+  assert.deepEqual([...legacy.bytes], [99], 'explicit management still sees the original');
+  const order = [];
+  const runtime = runtimeFor({game:'th10', variant:mp?'multiplayer':'normal', session:async (_game, operation) =>
+    operation({sync:async () => order.push('sync'), send:async (_type, {path}) => {
+      order.push(path);
+      return {bytes:[path === 'scoreth10.dat' ? 21 : 12]};
+    }})});
+  const files = await collectLocalSaveFiles({product, names, language, indexedDB, runtime});
+  assert.deepEqual(order, ['sync','scoreth10.dat','th10.cfg']);
+  assert.deepEqual(files.map(file => file.name), ['scoreth10c.dat','th10.cfg']);
+  assert.deepEqual([...await fileBytes(files[0])], [21]);
 });
 
 test('normal and multiplayer saves use separate stores; TH12 MP uses its own DB with shared root policy', async () => {

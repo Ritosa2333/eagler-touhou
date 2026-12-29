@@ -78,7 +78,7 @@ def main():
                 boot_fixture.build(site, "b", environment, runtime_only=True)
                 reject_multiplayer(page, origin, "双方重新准备", expectedGeneration=generation_a)
                 assert handler.manifest_responses[-1] == 200, "changed publication did not reach the browser"
-                boot_fixture.mark("multiplayer-revalidates-and-refuses-old-agreement")
+                boot_fixture.mark("ordinary-room-preparation-revalidates-and-refuses-previous-generation")
                 wasm_b = boot_fixture.runtime_file(site, "empty.wasm").relative_to(site).as_posix()
                 # Legacy labels are not reliable: reproduce the old glue/new
                 # Wasm cache without modifying the already committed snapshot.
@@ -97,6 +97,17 @@ def main():
                 assert value(page, "A", "fixtureWorker") == "a"
                 assert value(page, "B", "fixtureWorker") == "b"
                 boot_fixture.mark("verified-update-used-next-start-live-A-still-pinned")
+                # Only seats that agreed on A before publication can still use it.
+                # Read the real worker's verified snapshot without repinning solo.
+                before = len(handler.manifest_responses)
+                retained = boot_fixture.prepare_fixture(page, origin, agreedRoom=True, expectedGeneration=generation_a)
+                assert retained.evaluate("p => p.cached && p.generation") == generation_a
+                retained.dispose()
+                assert handler.manifest_responses[before:], "agreed room skipped online publication check"
+                ordinary = boot_fixture.prepare_fixture(page, origin)
+                assert ordinary.evaluate("p => p.generation") == update["generation"]
+                ordinary.dispose()
+                boot_fixture.mark("agreed-room-verifies-retained-A-without-changing-default-B")
                 boot_fixture.build(site, "c", environment, runtime_only=True)
                 c_wasm = boot_fixture.runtime_file(site, "empty.wasm")
                 valid_c_wasm = c_wasm.read_bytes()
@@ -109,6 +120,7 @@ def main():
                 reject_multiplayer(page, origin, "empty.wasm")
                 outage(context, True)
                 reject_multiplayer(page, origin, "版本检查失败")
+                reject_multiplayer(page, origin, "版本检查失败", agreedRoom=True, expectedGeneration=generation_a)
                 boot_fixture.mark("multiplayer-refuses-corrupt-and-unverified-programs")
                 assert launch(page, origin, "b", "offlineB") is None, "offline metadata cannot announce an update"
                 boot_fixture.assert_network_unavailable(page, origin)

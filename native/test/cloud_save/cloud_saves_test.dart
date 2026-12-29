@@ -280,6 +280,73 @@ void main() {
     );
   });
 
+  test(
+    'TH10 uses its playable Chinese score while keeping the legacy file',
+    () async {
+      final root = await Directory.systemTemp.createTemp('native-th10-scores-');
+      addTearDown(() => root.delete(recursive: true));
+      final catalog = jsonDecode(
+        await File('assets/game_catalog.json').readAsString(),
+      ) as List;
+      final game = catalog
+          .cast<Map<String, dynamic>>()
+          .map(Game.fromJson)
+          .singleWhere((game) => game.id == 'th10');
+      const score = 'scoreth10.dat';
+      const label = 'scoreth10c.dat';
+      const product = CloudSaveProduct(
+        id: 'th10',
+        revision: 1,
+        files: [score, label],
+        requiredFiles: [score, label],
+      );
+      final exported = <String>[];
+      final files = GameUserFiles(
+        appDirectory: () async => root,
+        exporter: (name, file) async {
+          expect(name, score);
+          exported.add(await file.readAsString());
+          return true;
+        },
+      );
+      for (final multiplayer in [false, true]) {
+        final workspace = files.workspace(
+          game,
+          multiplayer: multiplayer,
+          language: 'lang_zh-hans',
+        )!;
+        final directory = await (await workspace.directory()).create(
+          recursive: true,
+        );
+        final current = File.fromUri(directory.uri.resolve(score));
+        final legacy = File.fromUri(directory.uri.resolve(label));
+        await legacy.writeAsString('preserved');
+        expect(await workspace.exportSave(), isNull);
+        expect(await current.exists(), isFalse);
+        if (!multiplayer) {
+          expect(
+            await workspace.cloudLocalFiles(product, const CloudSaveLimits()),
+            isEmpty,
+          );
+        }
+
+        final progress = multiplayer ? 'room' : 'solo';
+        await current.writeAsString(progress);
+        expect(await workspace.exportSave(), isTrue);
+        if (!multiplayer) {
+          final preview = await workspace.cloudLocalFiles(
+            product,
+            const CloudSaveLimits(),
+          );
+          expect(preview.single.name, label);
+          expect(utf8.decode(preview.single.bytes), progress);
+        }
+        expect(await legacy.readAsString(), 'preserved');
+      }
+      expect(exported, ['solo', 'room']);
+    },
+  );
+
   final th09 = Platform.environment['TOUHOU_CAPTURE_TH09_SCORE'];
   test('verified cloud ZIP round-trips a real th09 save', () async {
     final temporary = await Directory.systemTemp.createTemp(

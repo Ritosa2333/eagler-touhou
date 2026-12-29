@@ -2,7 +2,7 @@ import {inputSuffix} from '../models/game-profile';
 import type {LauncherWindow} from '../../src/launcher/app-types.mts';
 import {COMPETITIONS} from '../../../common/contracts/competition.mjs';
 import {competitionApi} from '../models/competitive-games';
-import {collectLocalSaveFiles, readLocalSaveFiles, readLocalManagedFiles} from '../services/local-save-storage';
+import {collectLocalSaveFiles, localSaveTargets, readLocalSaveFiles, readLocalManagedFiles, th10LegacyScore} from '../services/local-save-storage';
 import {accountsEnabled} from '../release-features';
 import type {CloudSaveSync} from '../services/cloud-save-sync';
 import {createRelayEntryRouting} from '../../src/launcher/relay-entry-routing.mts';
@@ -48,7 +48,7 @@ import {createReplayModel, type ReplayModel} from '../models/replays';
 import {relocateReplayPlayback} from '../services/replay-relocation';
 import {createMetadataService, installedGamePlayable, requiresLocalGameData} from '../services/metadata';
 import {createPackageAcquisition, type PreparationProgress} from '../services/package-acquisition';
-import {prepareFilePlan, prepareGame, prepareGameCheck, prepareRoomResourcePlan, type MultiplayerPreparation, type GamePreparationInput, type PreparedGame} from '../services/game-preparation';
+import {prepareFilePlan, prepareGame, prepareGameCheck, prepareRoomResourcePlan, requiresSaveLanguagePack, SaveLanguagePackError, type MultiplayerPreparation, type GamePreparationInput, type PreparedGame} from '../services/game-preparation';
 import {musicModeLabel} from '../services/game-resources';
 import {resolveMusicAvailability} from '../../src/launcher/music-availability.mts';
 import {createPreparationNetwork, packageNetworkMetadata} from '../services/preparation-network';
@@ -1073,6 +1073,11 @@ export function createBrowserSession({document, window, entryPath, appShellDeplo
       onUpdateReady: epoch => gameUpdates?.ready({product, gameVersion:clickSettings.gameVersion, epoch}),
       onBackgroundError: (error, message) => {if (message) console.warn(message, error); else console.warn(error);}};
     return {owner, clickSettings, controller, input,
+      skipOptionalDownloads() {
+        input.settings = {...clickSettings, language: requiresSaveLanguagePack(clickSettings) ? clickSettings.language : 'ja',
+          music: 'none', musicPreference: 'none'};
+        optionalAbort?.abort();
+      },
       recoverDirectPreloadTimeout(error: unknown) {
         // Main app5979–5982 unlocks the current direct preload before showing
         // its startup failure. Runtime may already have reset its failed epoch;
@@ -1085,15 +1090,38 @@ export function createBrowserSession({document, window, entryPath, appShellDeplo
   }
   async function configuredLaunch(product: ProductId, intent: {skipOptional?: boolean; multiplayer?: MultiplayerPreparation; replayPath?: string; replayWorkspace?: boolean; signal?: AbortSignal; awaitFirstFrame?: boolean; throwErrors?: boolean; beforeStart?():Promise<'continue'|'reload'|'cancel'>; onStarted?(epoch: number): void} = {}) {
     const operation = preparationIntent(product, intent.multiplayer, intent.signal, intent.replayPath), {owner, clickSettings, controller} = operation;
-    if (intent.skipOptional) {
-      operation.input.settings = {...clickSettings, language: 'ja', music: 'none', musicPreference: 'none'};
-      optionalAbort?.abort();
-    }
+    if (intent.skipOptional) operation.skipOptionalDownloads();
     try {
       if (owner.getSnapshot().epoch !== null && !await retirePlayer(owner)) return;
       const input = {...operation.input, replayWorkspace: intent.replayWorkspace};
-      let prepared = await prepareGame(input);
+      let prepared: PreparedGame;
+      for (;;) {
+        try {prepared = await prepareGame(input); break;}
+        catch (error) {
+          // Only a fresh single-player attempt may change its save selection.
+          // Room checks and reloads after restoring a save must fail in place.
+          const attempt = singleLaunch;
+          if (!(error instanceof SaveLanguagePackError) || !attempt || attempt.controller.signal !== intent.signal) throw error;
+          input.signal.throwIfAborted();
+          const choice = await decisions.askDecision({message: error.message, confirmText: t('action.retry'),
+            secondaryText: t('language.switchToJapanese'), cancelText: t('action.cancel')}, input.signal);
+          input.signal.throwIfAborted();
+          if (choice === 'cancel' || settings.getSnapshot()?.context.productId !== product) {
+            attempt.controller.abort(new RuntimeSessionSupersededError());
+            return;
+          }
+          if (choice === 'secondary') {
+            settings.setLanguage('ja');
+            input.settings = {...input.settings, language: 'ja'};
+          }
+          if (input.optionalDownloadSignal?.aborted) {
+            optionalAbort = new AbortController();
+            input.optionalDownloadSignal = optionalAbort.signal;
+          }
+        }
+      }
       if(intent.beforeStart){
+        if (product === 'th10') activeSettings = {...clickSettings, language: prepared.language};
         transfer.hide();
         const decision=await intent.beforeStart();
         if(decision==='cancel')throw new RuntimeSessionSupersededError();
@@ -1165,7 +1193,8 @@ export function createBrowserSession({document, window, entryPath, appShellDeplo
     // Native title previews already completed this consent before room-ready;
     // never put a fresh dialog between synchronized Start and network binding.
     const needsMusicConsent = !context.restarting && context.snapshot.seat != null && roomMusicConsentEpoch !== requiredRuntime().getSnapshot().epoch;
-    if (needsMusicConsent && !await confirmMusicWarnings(context.signal)) return;
+    if (needsMusicConsent && !await confirmMusicWarnings(context.signal))
+      throw new DOMException(t('room.resourcesCancelled'), 'AbortError');
     if (!context.isCurrent()) throw new RuntimeSessionSupersededError();
     if (needsMusicConsent) roomMusicConsentEpoch = requiredRuntime().getSnapshot().epoch;
     publish({roomLaunchStage: 'runtime', spectatorViewer: context.snapshot.spectatorRequested});
@@ -1455,15 +1484,20 @@ export function createBrowserSession({document, window, entryPath, appShellDeplo
         await initialChoice;
         await waiting;
       }
-      const deadline = performance.now() + 2000;
-      const cloudResult = cloudSyncReady.then(() => {
+      let legacyScore: Awaited<ReturnType<typeof th10LegacyScore>> = null;
+      const deadline = product === 'th10' ? null : performance.now() + 2000;
+      const cloudResult = cloudSyncReady.then(async () => {
         if (cloud.signal.aborted) return;
+        // The language choice can still change TH10's save directory until
+        // configuration succeeds. Do not start a comparison or restore earlier.
+        if (product === 'th10') await waitWithAbort(runtimeReady, cloud.signal);
         const awaitRuntime = async () => {
           await waitWithAbort(runtimeReady, cloud.signal);
           await finishProgress();
           cloud.signal.throwIfAborted();
         };
         return cloudSync?.beforeStart(product, cloud.signal, {
+          missingGameScore: legacyScore === 'only',
           beforeDecision: awaitRuntime,
           beforeRestore: awaitRuntime,
         });
@@ -1473,8 +1507,12 @@ export function createBrowserSession({document, window, entryPath, appShellDeplo
         await configuredLaunch(product, {
           skipOptional, signal,
           async beforeStart() {
+            if (product === 'th10') {
+              legacyScore = await waitWithAbort(th10LegacyScore(product, saveLanguage(product), window.indexedDB).catch(() => null), signal);
+              signal.throwIfAborted();
+            }
             ready();
-            timeout = setTimeout(offerLocalLaunch, Math.max(0, deadline - performance.now()));
+            timeout = setTimeout(offerLocalLaunch, deadline === null ? 2000 : Math.max(0, deadline - performance.now()));
             try {
               const result = await waitWithAbort(cloudResult, cloud.signal) ?? 'continue';
               if (result === 'cancel') controller.abort(new RuntimeSessionSupersededError());
@@ -1486,6 +1524,7 @@ export function createBrowserSession({document, window, entryPath, appShellDeplo
             }
           },
           onStarted(epoch) {
+            if (legacyScore && !cloudSync?.getSnapshot()?.error) feedback.toast(t('language.legacyScore'), 6500);
             void cloudSyncReady.then(() => {
               const current = owner.getSnapshot();
               if (!disposed && !signal.aborted && current.launched && current.epoch === epoch)
@@ -1703,10 +1742,7 @@ export function createBrowserSession({document, window, entryPath, appShellDeplo
         }
         const operation = preparationIntent(context.product, {kind: 'room-preload'}, context.signal);
         const skipOptional = roomOptionalDownloadSkip.has(context.signal);
-        if (skipOptional) {
-          operation.input.settings = {...operation.clickSettings, language: 'ja', music: 'none', musicPreference: 'none'};
-          optionalAbort?.abort();
-        }
+        if (skipOptional) operation.skipOptionalDownloads();
         let preparingResources = true;
         try {
           const owner = operation.owner;
@@ -1733,6 +1769,10 @@ export function createBrowserSession({document, window, entryPath, appShellDeplo
           preparingResources = false;
           if (skipOptional) roomMusicConsentEpoch = roomPreload.epoch;
           await presentPreview(prepared.runtimeSnapshot.epoch!);
+          if (context.product === 'th10mp' && prepared.language === 'lang_zh-hans') {
+            const legacy = await waitWithAbort(th10LegacyScore(context.product, prepared.language, window.indexedDB).catch(() => null), context.signal);
+            if (legacy && context.isCurrent()) feedback.toast(t('language.legacyScore'), 6500);
+          }
           return agreement;
         } finally {operation.finish({hideTransfer: true});}
       });
@@ -1820,11 +1860,14 @@ export function createBrowserSession({document, window, entryPath, appShellDeplo
     initializationPromise = metadataRetry.initialize();
     return initializationPromise;
   }
-  const readLocalSaves=(product:ProductId,names:readonly string[])=>collectLocalSaveFiles({product,names,language:capturedSettings(product).language,indexedDB:window.indexedDB,runtime});
+  const saveLanguage = (product: ProductId) =>
+    (product === 'th10' || product === 'th10mp') && activeSettings?.context.productId === product
+      ? activeSettings.language : capturedSettings(product).language;
+  const readLocalSaves=(product:ProductId,names:readonly string[])=>collectLocalSaveFiles({product,names,language:saveLanguage(product),indexedDB:window.indexedDB,runtime});
   const cloudSyncReady=accountsEnabled&&storage ? import('../services/cloud-save-sync').then(({createCloudSaveSync})=>{
     if(disposed)return;
     cloudSync=createCloudSaveSync({storage:storage!,read:readLocalSaves,isRunning:()=>!!runtime?.getSnapshot().launched||!!launchPending||!!roomSession?.service.getSnapshot().room,isPlaying:()=>!!runtime?.getSnapshot().launched,notify:key=>feedback.toast(t(key)),
-      readForLaunch:(product,names)=>readLocalSaveFiles(product,names,capturedSettings(product).language,window.indexedDB),
+      readForLaunch:(product,names)=>readLocalSaveFiles(product,names,saveLanguage(product),window.indexedDB),
       async decideStart(kind, signal) {
         const remote = kind === 'other-device';
         return await decisions.askDecision({
@@ -1851,17 +1894,28 @@ export function createBrowserSession({document, window, entryPath, appShellDeplo
         return runtime.close({discardUnsaved: true});
       },
       async restore(product,snapshot,signal,allowedFiles,preparing=false,beforeWrite){
+        const language = product === 'th10' ? saveLanguage(product) : null;
         const {readCloudSaveArchive,writeCloudSaveArchive}=await import('../services/cloud-save-restore');
-        const archive=await readCloudSaveArchive(snapshot,signal,allowedFiles);
+        let archive=await readCloudSaveArchive(snapshot,signal,allowedFiles);
+        if (language !== null) {
+          // Verify the original archive before mapping its labels. The writer
+          // also removes absent files, so never give it the legacy c path.
+          const targets = localSaveTargets(product, allowedFiles, language);
+          archive = Object.fromEntries(targets.filter(({name}) => Object.hasOwn(archive, name)).map(({name,path}) => [path, archive[name]!]));
+          if (!Object.hasOwn(archive, PRODUCT_GAMES.th10.storage.scoreFile)) throw new Error(t('cloudSave.restoreFailed'));
+          allowedFiles = targets.map(({path}) => path);
+        }
         await beforeWrite?.();
-        if (runtime?.getSnapshot().launched || !preparing&&launchPending || signal.aborted) throw new RuntimeSessionSupersededError();
+        const changedLanguage = () => language !== null && language !== saveLanguage(product);
+        if (runtime?.getSnapshot().launched || !preparing&&launchPending || signal.aborted || changedLanguage()) throw new RuntimeSessionSupersededError();
         await prepareFiles(product,{signal});
         const owner = requiredRuntime(), epoch = owner.getSnapshot().epoch;
         if (epoch === null) throw new RuntimeSessionSupersededError();
         let writing: Promise<void> | undefined;
         try {
-          if (signal.aborted) throw new DOMException('Cancelled','AbortError');
+          if (signal.aborted || changedLanguage()) throw new DOMException('Cancelled','AbortError');
           await owner.withFileSession(gameIdForProduct(product), access => {
+            if (changedLanguage()) throw new RuntimeSessionSupersededError();
             writing = writeCloudSaveArchive(access, archive, signal, allowedFiles);
             return writing;
           }, {runtimeVariant:'normal', epoch});

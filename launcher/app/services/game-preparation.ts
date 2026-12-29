@@ -13,6 +13,7 @@ import type {TouchLayout} from '../../src/launcher/touch-layout-model.mts';
 import type {Translate} from '../i18n';
 import type {SettingsSnapshot} from '../models/game-settings';
 import {linkAbortSignals} from './abort-signals';
+import {errorText} from './error-text';
 import {prepareLanguagePack, type PreparedLanguagePack} from './language-pack';
 import {checkPreparationAbort, preparationErrorText, type AcquisitionRequest, type PackageAcquisition,
   type PackageAcquisitionResult, type PreparationProgress} from './package-acquisition';
@@ -24,6 +25,14 @@ import {TH128_INSTALLED_LANGUAGE, th128InstalledConfigure, th128LanguageAvailabl
 import {prepareTh128CloudLanguage} from './th128-cloud-language';
 import {selectTh128Edition, th128MountedLanguage} from '../../src/launcher/th128-managed-package.mts';
 import type {RuntimePlan, RuntimeService, RuntimeSnapshot} from './runtime';
+
+// TH10 mounts separate Japanese and Simplified Chinese saves, even when
+// the underlying game DATA is identical. A translation failure must not
+// silently change which files a launch can read or replace.
+export function requiresSaveLanguagePack(settings: SettingsSnapshot) {
+  return settings.gameId === 'th10' && settings.language === 'lang_zh-hans';
+}
+export class SaveLanguagePackError extends Error {}
 
 export type MultiplayerPreparation =
   | {kind: 'room'; options: MultiplayerRuntimeOptions; agreedGeneration?: string}
@@ -219,12 +228,18 @@ async function finishPlan(input: GamePreparationInput, initial: RuntimePlan, gua
       runtimePack = await prepareLanguagePack({game: settings.gameId, entry, baseUrl: input.baseUrl,
         signal: optional.signal, translate: t, fetchImpl: acquisition.fetchImpl, onProgress: input.onProgress,
         onLanguageDownloadActivity: input.onLanguageDownloadActivity, network: acquisition.languageNetwork, ...input.language});
+      if (requiresSaveLanguagePack(settings) && runtimePack?.language !== language)
+        throw new Error(t('language.localMissing'));
     }
   } catch (error) {
     guard();
     if (!input.optionalDownloadSignal?.aborted && error instanceof Error && error.name === 'AbortError') throw error;
-    language = 'ja';
     input.onTransferHide?.();
+    if (requiresSaveLanguagePack(settings)) {
+      const reason = input.optionalDownloadSignal?.aborted ? t('runtime.downloadCancelled') : errorText(error, t);
+      throw new SaveLanguagePackError(t('language.separateSaves', {reason}), {cause: error});
+    }
+    language = 'ja';
     if (!input.optionalDownloadSignal?.aborted) input.onWarning?.(t('language.launchFallback', {language: entry?.title || entry?.id || t('language.fallbackName'), reason: preparationErrorText(error)}));
   } finally {optional.dispose();}
   guard();
@@ -289,6 +304,7 @@ async function finishPlan(input: GamePreparationInput, initial: RuntimePlan, gua
 export async function prepareFilePlan(input: FilePreparationInput): Promise<RuntimePlan> {
   const acquired = await input.acquisition.acquire(requestFor(input, false)); checkPreparationAbort(input.signal);
   const plan = {...identityPlan(input, acquired), fileOnly: true};
+  if (plan.game === 'th10') plan.configure.language = input.settings.language;
   await mountCloudLanguage(input, plan);
   input.onRuntimePlan?.(structuredClone(plan)); checkPreparationAbort(input.signal); return plan;
 }

@@ -35,6 +35,7 @@ type ProductLock = { signal: AbortSignal; assert(): boolean; release(): void };
 type ActiveRun = { product: ProductId; owner: string; lease?: ProductLock };
 type LaunchCloudState = { product: ProductId; user: string; revision: number; pending: CloudSaveList['pending'] };
 type LaunchReview = {
+  missingGameScore?: boolean;
   beforeDecision(): Promise<void>;
   beforeRestore(): Promise<void>;
 };
@@ -577,11 +578,15 @@ export function createCloudSaveSync(ports: Ports) {
         const unowned = !!previous && !base;
         const quarantined = needsReview(product);
         const deleted = !latest && current.revision > (base?.revision ?? 0);
+        // A config alone can appear browser-ahead of an old synchronized
+        // score. Starting a new score must not silently replace that version.
+        const reviewNewScore = launch?.missingGameScore && relation === 'browser-ahead' && !!latest &&
+          !files.some(file => current.requiredFiles.includes(file.name));
         let choice: 'local' | 'cloud' | 'cancel' = 'local';
         if (confirmOverwrite) {
           choice = !files.length && latest ? 'cloud' : 'local';
         } else if (!preparing || (relation !== 'same' && relation !== 'cloud-ahead' &&
-          (quarantined || unowned || deleted || (!!latest && relation !== 'browser-ahead')))) {
+          (quarantined || unowned || deleted || reviewNewScore || (!!latest && relation !== 'browser-ahead')))) {
           const decision = new AbortController();
           const comparisonScope = linkAbortSignals(linked.signal, decision.signal);
           try {

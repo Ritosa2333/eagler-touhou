@@ -142,6 +142,14 @@ ctest --test-dir artifacts/udp --no-tests=error --output-on-failure -R '^eagler-
 
 [切线测试](../../common/tests/native-room-handoff-test.cpp)用环回转发器丢弃旧线路控制包和新线路修复包，核对重传顺序、同局切换和迟到的提交。另在启用 WebRTC 的构建目录执行 `cmake --build BUILD --target eagler_common_rtc_room_browser`，用 Chromium 验双浏览器重启 ICE 和混合双席各自更换连接。跨机器实战按[接入验证](../design/netplay.md#接入验证)记录双方路线与确认末帧。
 
+### 原生安装与合作房间
+
+普通版完成 CMake 安装后，用 `node tests/runtime/native-solo-install.mjs th08 安装目录 构建目录/install_manifest_NativeRuntime.txt` [核对安装回执和坏包回退](../../tests/runtime/native-solo-install.mjs)。th10 使用同一命令并替换作品名和路径。测试只改临时副本，可检查交叉编译的 Windows 包。
+
+Linux 下先运行 `npm ci --prefix services/relay`，再用 `node tests/th08/native-room.mjs 已安装的多人程序 本地游戏数据文件` 验证迟到旁观、退局和原座恢复。[th10 的入口](../../tests/th10/native-room.mjs)参数相同。两作各用自己的程序和数据。脚本启动本机 Relay，为各席位分配临时存档目录，并用 `--frame-times` 记录对局进度和帧耗时。
+
+要验证自然结算，在命令前加 `ROOM_RUNTIME_SETTLEMENT=1`，并将 `Xvfb` 和 `xdotool` 加入 PATH。[共用测试](../../tests/runtime/native-coop-room.mjs)等待两位玩家同帧进入结算，在独立显示器上先操作客人、再操作房主，核对各自回座。[th08 测试](../../tests/th08/native-room.mjs)还检查客人用映射到 Z 的 A 键确认并保存第一槽录像、房主用默认按键放弃保存。th10 可单独用 `NATIVE_ROOM_STALL=1` 复验断流恢复和等待时主动退局。
+
 ## 浏览器交付
 
 运行[合作旁观](../../tools/ports/mp-browser.mjs)的 `ports:mp` 前，稀疏检出还需 `git sparse-checkout add services/relay`。从仓库根目录运行 `npm ci --prefix services/relay` 安装 Relay 及测试使用的 `ws`，准备浏览器和[多人运行包清单](../design/delivery.md#验证与交付)。

@@ -8,7 +8,7 @@ import {RuntimeSessionSupersededError, type RuntimeService, type RuntimeFileSess
 import type {SettingsDecision, SettingsFileAction} from '../components/settings/types';
 import {
   isCheckpointPath, isManagedPath, isTh10Score, managedFileLimit, maxHsobFileBytes,
-  maxStoredFileBytes, th10ScoreName, type LocalFileSelection, type LocalManagedFile,
+  maxStoredFileBytes, type LocalFileSelection, type LocalManagedFile,
 } from './local-save-storage';
 
 export type ImportFileKind = 'save' | 'replay' | 'hint';
@@ -128,7 +128,7 @@ export function createFileActions(options: FileActionsOptions) {
         return result;
       }, {...variant, readOnly: true, epoch: initial.epoch ?? undefined});
     }
-    return {read, assertCurrent, isCurrent: source.isCurrent, language: source.language};
+    return {read, assertCurrent, isCurrent: source.isCurrent};
   }
 
   async function exportFiles(kind: 'save' | 'replay', product: ProductId): Promise<void> {
@@ -139,11 +139,9 @@ export function createFileActions(options: FileActionsOptions) {
     feedback.toast(t('file.exportPreparing', {kind: label}));
     try {
       if (kind === 'save' && !supportsSaveArchive(game)) {
-        const files = await source.read(game === 'th10' ? isTh10Score : score);
+        const files = await source.read(score);
         source.assertCurrent();
-        const selected = game === 'th10'
-          ? files.find(file => file.path === th10ScoreName(source.language)) ?? files.find(file => isTh10Score(file.path))
-          : files.find(file => file.path === score);
+        const selected = files.find(file => file.path === score);
         if (!selected) throw missing();
         if (!selected.bytes || selected.bytes.length > maxStoredFileBytes) throw Error(t('runtime.invalidFileContent'));
         options.download(selected.path, copyBuffer(selected.bytes), 'application/octet-stream');
@@ -300,11 +298,11 @@ export function createFileActions(options: FileActionsOptions) {
   }
   // Finish validation before closing a running game. Replay names are
   // allocated later under the exclusive file lock.
-  async function readImport(kind: 'save' | 'hint', file: File, product: ProductId, language: string, scorePath?: string) {
+  async function readImport(kind: 'save' | 'hint', file: File, product: ProductId, scorePath?: string) {
     const game = gameIdForProduct(product), lowerName = file.name.toLowerCase();
     let files: ImportEntry[];
     if (kind === 'save' && lowerName.endsWith(saveExtension(product))) {
-      const path = scorePath ?? (game === 'th10' ? th10ScoreName(language) : PRODUCT_GAMES[game].storage.scoreFile);
+      const path = scorePath ?? PRODUCT_GAMES[game].storage.scoreFile;
       if (file.size > managedFileLimit(product, path)) throw new Error(t('file.importStoredTooLarge'));
       files = [{path, bytes: new Uint8Array(await file.arrayBuffer())}];
     } else if (kind === 'save' && supportsSaveArchive(game) && lowerName.endsWith('.zip')) {
@@ -333,7 +331,7 @@ export function createFileActions(options: FileActionsOptions) {
     if (!file.size) throw new Error(t('file.emptyImport'));
     if (file.size > maxImportBytes) throw new Error(t('file.importTooLarge'));
     const source = captureRead(product);
-    const prepared = kind === 'replay' ? null : await readImport(kind, file, product, source.language, scorePath);
+    const prepared = kind === 'replay' ? null : await readImport(kind, file, product, scorePath);
     if (prepared) source.assertCurrent();
     // A queued import cannot consume a newer Player's Runtime while retaining an
     // older presentation callback. Check before preparation can close an owner,

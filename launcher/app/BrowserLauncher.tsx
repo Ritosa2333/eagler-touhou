@@ -1,7 +1,6 @@
 import {LaunchActions} from './components/launcher/LaunchActions';
 import type {LauncherWindow} from '../src/launcher/app-types.mts';
 import {UI_LOCALES, UI_LOCALE_LABELS, isUiLocale, localeHome, withUiLanguage} from '../src/launcher/i18n.mts';
-import {updateSearchParameters} from '../src/launcher/url-query.mts';
 import {lazy, Suspense, useEffect, useLayoutEffect, useMemo, useRef, useState, useSyncExternalStore} from 'react';
 import {createPortal} from 'react-dom';
 import {useLocation} from 'react-router';
@@ -265,10 +264,7 @@ function Directory({session, network, active, ...props}: LobbySurfaceProps & {se
   }, [session, active]);
   useEffect(() => {session.directory.selectProduct(productFilters.length === 1 ? productFilters[0] : viewingProduct);}, [session, productFilters, viewingProduct]);
   return <LobbyDirectoryView {...props} interactive={active} initialRows={document.documentElement.hasAttribute('data-lobby-boot')} service={session.directory} products={products}
-    viewingProduct={viewingProduct} productFilters={productFilters} onProductFiltersChange={ids => {
-      const search = updateSearchParameters(location.search, {game: null, games: ids.join(',') || null});
-      navigation.navigateAddress(location.pathname + search + location.hash);
-    }}
+    viewingProduct={viewingProduct} productFilters={productFilters} onProductFiltersChange={navigation.selectLobbyProduct}
     assetUrl={path => new URL(path, session.baseUrl).href}
     onNetwork={() => {navigation.openInfoDialog('lobbyNetworkDialog'); void network.current?.run();}}
     onReplay={() => {void session.openReplayViewer(directory.selectedProduct || directory.products[0] || 'th06mp').catch(session.reportError);}}

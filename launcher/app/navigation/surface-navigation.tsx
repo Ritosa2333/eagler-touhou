@@ -122,7 +122,7 @@ interface SurfaceNavigation extends SurfaceAddress {
   filterProductId: ProductId | null;
   navigateAddress(address: string): void;
   openOptions(productId: ProductId): void;
-  selectLobbyProduct(productId: ProductId | ''): void;
+  selectLobbyProduct(selection: ProductId | '' | readonly string[]): void;
   openDirectory(productId: ProductId): void;
   setLocaleAddress(locale: UiLocale): void;
   restoreRoomRoute(input: {product: ProductId; code: string; fromDirectory: boolean}): void;
@@ -773,10 +773,12 @@ export function SurfaceNavigationProvider({dirty, isEditing, onDiscard, decision
         {replace: true, preventScrollReset: true, state});
     }
   }
-  function selectLobbyProduct(productId: ProductId | '') {
-    if (address.context !== 'lobby' || address.surface !== 'library' ||
-        (productId && !isMultiplayerProductId(productId)) || blocker.state !== 'unblocked') return;
-    const next = withQuery(location, {games: null, game: productId || null});
+  function selectLobbyProduct(selection: ProductId | '' | readonly string[]) {
+    if (address.context !== 'lobby' || address.surface !== 'library' || blocker.state !== 'unblocked') return;
+    const game = typeof selection === 'string' ? selection : '';
+    const games = typeof selection === 'string' ? [] : selection;
+    if ((game && !isMultiplayerProductId(game)) || !games.every(isMultiplayerProductId)) return;
+    const next = withQuery(location, {games: games.join(',') || null, game: game || null});
     if (next.search === location.search) return;
     void navigate(next, {replace: true, preventScrollReset: true, state: withoutEntry(location.state)});
   }

@@ -190,7 +190,7 @@ void main() {
       channel.incoming.add({
         'type': 'state',
         'room': room(ready: false),
-        'roomDirectory': {'programCheck': supported},
+        'roomDirectory': {'programCheck': supported, 'runReturn': true},
       });
       await _settle();
       await controller.prepareNativeGame(build);
@@ -211,6 +211,71 @@ void main() {
       await _settle();
       expect(channel.of('program-checked'), isEmpty);
       expect(controller.canStart, isTrue);
+    });
+
+    test('only a failed start can cancel its own pending gameplay path', () async {
+      final (:channel, :controller) = await ready((_) async => build);
+      void start(int serial) {
+        channel.incoming.add({
+          'type': 'start',
+          'serial': serial,
+          'room': {
+            ...room(),
+            'startSerial': serial,
+            'runtimeGeneration': generation,
+            'phase': 'starting',
+          },
+        });
+      }
+
+      start(3);
+      await _settle();
+      controller.gameReturned(2, launchFailed: true);
+      expect(channel.of('run-returned'), isEmpty);
+      controller.gameReturned(3, launchFailed: true);
+      controller.gameReturned(3, launchFailed: true);
+      expect(channel.of('run-returned').single, {
+        'type': 'run-returned',
+        'serial': 3,
+        'launchFailed': true,
+      });
+      _state(channel, {...room(), 'startSerial': 3});
+      await _settle();
+      start(4);
+      await _settle();
+      controller.gameReturned(4);
+      expect(channel.of('run-returned').last, {
+        'type': 'run-returned',
+        'serial': 4,
+      });
+    });
+
+    test('a ready host can request a check after losing the local build', () async {
+      final (:channel, :controller) = await ready((_) async => null);
+      expect(controller.actOnPreparedSeat(), isTrue);
+      expect(channel.of('start'), hasLength(1));
+      channel.incoming.add(challenge('after-removal'));
+      await _settle();
+      expect(channel.of('program-checked').single['ok'], isFalse);
+      _state(channel, room(ready: false, version: 5));
+      await _settle();
+      expect(controller.actOnPreparedSeat(), isFalse);
+      expect(channel.of('start'), hasLength(1));
+    });
+
+    test('withdrawing readiness does not need a working native build', () async {
+      final (:channel, :controller) = await ready((_) async => null);
+      _state(channel, {
+        ...room(),
+        'seats': [
+          {..._participant(_me), 'ready': true},
+          null,
+        ],
+      });
+      await _settle();
+      expect(controller.actOnPreparedSeat(), isTrue);
+      expect(channel.of('set-ready').last['ready'], isFalse);
+      expect(channel.of('start'), isEmpty);
     });
 
     for (final result in ['match', 'changed', 'missing', 'exception']) {
@@ -684,6 +749,109 @@ void main() {
     expect(channel.of('set-ready'), isEmpty);
   });
 
+  group('choosing another open seat', () {
+    Map<String, Object?> three({int local = 0, int? occupied}) => {
+      ..._room(
+        seats: [
+          for (var index = 0; index < 3; index++)
+            index == local ? _me : (index == occupied ? 'peer-8765' : null),
+        ],
+      ),
+      'playerCount': 3,
+    };
+    const input = (movementMode: 'joystick', touchEnabled: false);
+
+    for (final change in ['none', 'first taken', 'last taken', 'stand', 'watch']) {
+      test('use the last open seat during one input check ($change)', () async {
+        var reads = 0;
+        final loading = Completer<RoomInput?>();
+        final (:controller, :repository) = _make(
+          readInput: (_, {required restrictMovement}) {
+            reads++;
+            return loading.future;
+          },
+        );
+        final channel = await _open(controller, repository);
+        _state(channel, three());
+        await _settle();
+        final first = controller.takeSeat(1);
+        final last = controller.takeSeat(2);
+        // Occupied and out-of-range buttons do not replace a valid click.
+        await controller.takeSeat(0);
+        await controller.takeSeat(3);
+        switch (change) {
+          case 'first taken':
+            _state(channel, three(occupied: 1));
+          case 'last taken':
+            _state(channel, three(occupied: 2));
+            _state(channel, three());
+          case 'stand':
+            controller.standUp();
+          case 'watch':
+            controller.spectate();
+        }
+        await _settle();
+        loading.complete(input);
+        await Future.wait([first, last]);
+        expect(reads, 1);
+        final attempt = channel.of('take-seat');
+        if (change == 'none' || change == 'first taken') {
+          expect(attempt.single['seat'], 2);
+        } else {
+          expect(attempt, isEmpty);
+        }
+      });
+    }
+
+    test('only retry the latest destination after a movement change', () async {
+      final (:controller, :repository) = _make(
+        readInput: (_, {required restrictMovement}) async => (
+          movementMode: restrictMovement ? 'touch' : 'touch-unlimited',
+          touchEnabled: true,
+        ),
+      );
+      final channel = await _open(controller, repository);
+      _state(channel, three());
+      await _settle();
+      await controller.takeSeat(1);
+      await controller.takeSeat(2);
+      for (final seat in [1, 2]) {
+        channel.incoming.add({
+          'type': 'error',
+          'code': 'movement-policy',
+          'seat': seat,
+        });
+      }
+      await _settle();
+      final attempts = channel.of('take-seat');
+      expect(attempts.map((message) => message['seat']), [1, 2, 2]);
+      expect(attempts.last['movementMode'], 'touch');
+    });
+
+    test('a prior seat can be confirmed while checking the next choice', () async {
+      final loading = Completer<RoomInput?>();
+      var reads = 0;
+      final (:controller, :repository) = _make(
+        readInput: (_, {required restrictMovement}) =>
+            ++reads == 1 ? Future.value(input) : loading.future,
+      );
+      final channel = await _open(controller, repository);
+      _state(channel, three());
+      await _settle();
+      await controller.takeSeat(1);
+      final last = controller.takeSeat(2);
+      _state(channel, three(local: 1));
+      await _settle();
+      expect(controller.localSeat, 1);
+      loading.complete(input);
+      await last;
+      expect(channel.of('take-seat').map((message) => message['seat']), [1, 2]);
+      _state(channel, three(local: 2));
+      await _settle();
+      expect(controller.localSeat, 2);
+    });
+  });
+
   test('a delayed seat request cannot undo a switch to spectator', () async {
     final input = Completer<RoomInput?>();
     final (:controller, :repository) = _make(
@@ -721,11 +889,12 @@ void main() {
     oldInput.completeError(Exception('previous seat request'));
     await first;
     expect(controller.notice, isNull);
-    // Finishing the old attempt must not release the new attempt's guard.
+    // The stale failure cannot release the input check. A later click
+    // changes the destination without opening a third check.
     await controller.takeSeat(0);
     newInput.complete((movementMode: 'touch', touchEnabled: true));
     await second;
-    expect(channel.of('take-seat').single['seat'], 1);
+    expect(channel.of('take-seat').single['seat'], 0);
     expect(channel.of('take-seat').single['movementMode'], 'touch');
   });
 

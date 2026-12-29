@@ -413,14 +413,33 @@ test('an empty save ZIP cannot retire a running player or overwrite a checkpoint
   assert.equal(f.state.launched,true);
 });
 
-for (const product of ['th10','th10mp']) test(`${product} writes the Chinese score under its game filename and verifies the same bytes`,async()=>{
-  const f=fixture({product,language:'lang_zh-hans'});
-  f.stored.set('scoreth10.dat',[1]);
-  await f.actions.importFile('save',save(),product);
-  assert.deepEqual(f.stored.get('scoreth10.dat'),[1]);
-  assert.deepEqual(f.stored.get('scoreth10c.dat'),[3,7,9]);
-  assert.ok(f.events.includes('read:scoreth10c.dat'));
-});
+for (const product of ['th10','th10mp']) {
+  test(product + ' default Chinese import and export use the game score, preserving the legacy file', async () => {
+    const f = fixture({product,language:'lang_zh-hans'});
+    f.stored.set('scoreth10.dat',[1]);
+    f.stored.set('scoreth10c.dat',[2]);
+    await f.actions.run('export-save',product);
+    assert.equal(f.downloads[0].name,'scoreth10.dat');
+    assert.deepEqual(f.downloads[0].bytes,[1]);
+    await f.actions.importFile('save',save(),product);
+    assert.deepEqual(f.stored.get('scoreth10.dat'),[3,7,9]);
+    assert.deepEqual(f.stored.get('scoreth10c.dat'),[2]);
+    assert.ok(f.events.includes('read:scoreth10.dat'));
+    assert.equal(f.events.some(event => event.endsWith(':scoreth10c.dat')),false);
+  });
+  test(product + ' old Chinese score is available only through explicit file management', async () => {
+    const f = fixture({product,language:'lang_zh-hans',confirm:false});
+    f.stored.set('scoreth10c.dat',[2]);
+    await f.actions.run('export-save',product);
+    assert.equal(f.downloads.length,0);
+    await f.actions.manage(product,'download','scoreth10c.dat');
+    assert.equal(f.downloads[0].name,'scoreth10c.dat');
+    assert.deepEqual(f.downloads[0].bytes,[2]);
+    await f.actions.importFile('save',save(),product);
+    assert.deepEqual(f.stored.get('scoreth10.dat'),[3,7,9]);
+    assert.deepEqual(f.stored.get('scoreth10c.dat'),[2]);
+  });
+}
 
 test('file manager verifies the written config after reopening before reporting success', async () => {
   const f = fixture({corrupt:true});

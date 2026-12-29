@@ -2,14 +2,14 @@ import {readThsssFiles} from './thsss-storage';
 import {replayStorageLocation} from '../../src/launcher/replay-storage-policy.mts';
 import type {Th09ReplayMatch} from '../../../common/formats/th09-replay.mjs';
 import type {ProductId} from '../../src/contracts/product-catalog.mts';
-import {gameIdForProduct, isMultiplayerProductId} from '../../src/contracts/product-catalog.mts';
+import {gameIdForProduct, isMultiplayerProductId, PRODUCT_GAMES} from '../../src/contracts/product-catalog.mts';
 import type {RuntimeService} from './runtime';
 import {idbfsBytes, openIdbfsDatabase, type IdBfsEntry} from './idbfs';
 
 export type LocalSaveReader=(product:ProductId,names:readonly string[])=>Promise<File[]>;
 export interface LocalManagedFile {path:string;size:number;bytes?:Uint8Array;replayMatch?:Th09ReplayMatch}
 export type LocalFileSelection = string | ((path: string, size: number) => boolean);
-export const th10ScoreName = (language: string) => language === 'lang_zh-hans' ? 'scoreth10c.dat' : 'scoreth10.dat';
+const th10CloudScoreName = (language: string) => language === 'lang_zh-hans' ? 'scoreth10c.dat' : 'scoreth10.dat';
 export const maxStoredFileBytes = 64 * 1024 * 1024;
 export const maxHsobFileBytes = 16 * 1024 * 1024;
 export const maxCheckpointBytes = 100 * 1024 * 1024 + 96;
@@ -20,6 +20,24 @@ export function managedFileLimit(product: ProductId, path: string) {
 }
 export const isManagedPath = (path: string) => !/^replay\//i.test(path) && !/\.rpyx?$/i.test(path);
 export const isTh10Score = (name: string) => /^scoreth10c?\.dat$/.test(name);
+
+/** Check presence only. The inactive score is never read for a launch. */
+export async function th10LegacyScore(product: 'th10' | 'th10mp', language: string, factory: IDBFactory) {
+  if (language !== 'lang_zh-hans') return null;
+  const {database: name, root} = replayStorageLocation(product, language);
+  const database = await openIdbfsDatabase(factory, name);
+  if (!database) return null;
+  try {
+    return await new Promise<'only' | 'both' | null>((resolve, reject) => {
+      const transaction = database.transaction('FILE_DATA', 'readonly');
+      const store = transaction.objectStore('FILE_DATA');
+      const legacy = store.getKey(root + '/scoreth10c.dat');
+      const active = store.getKey(root + '/' + PRODUCT_GAMES.th10.storage.scoreFile);
+      transaction.oncomplete = () => resolve(legacy.result === undefined ? null : active.result === undefined ? 'only' : 'both');
+      transaction.onabort = () => reject(transaction.error);
+    });
+  } finally {database.close();}
+}
 
 /** Browse committed user files without starting a native instance. */
 export async function readLocalManagedFiles(product:ProductId,language:string,factory:IDBFactory,selection?:LocalFileSelection):Promise<LocalManagedFile[]> {
@@ -70,9 +88,18 @@ export function validLocalSaveNames(names:readonly string[]) {
 export function validateLocalSaveFile(bytes:Uint8Array,total:number) {
   if(!bytes.length||bytes.length>4*1024*1024||total>8*1024*1024)throw new Error('Local save exceeds the upload limit');
 }
-export function localSaveFiles(files:{name:string;bytes:Uint8Array;modifiedAt?:number}[],product:ProductId,language:string) {
-  const preferred=th10ScoreName(language);
-  if((product==='th10'||product==='th10mp')&&files.some(file=>file.name===preferred))files=files.filter(file=>!isTh10Score(file.name)||file.name===preferred);
+// Cloud manifests can distinguish the two languages by name. The Web
+// game distinguishes them by directory and uses the same filename in both.
+// Resolve this before reading so an unused legacy file is never included.
+export function localSaveTargets(product: ProductId, names: readonly string[], language: string) {
+  if (product !== 'th10' && product !== 'th10mp') return names.map(name => ({name, path: name}));
+  const score = PRODUCT_GAMES.th10.storage.scoreFile;
+  const preferred = th10CloudScoreName(language);
+  const label = names.includes(preferred) ? preferred : score;
+  return names.filter(name => !isTh10Score(name) || name === label)
+    .map(name => ({name, path: name === label ? score : name}));
+}
+function localSaveFiles(files:{name:string;bytes:Uint8Array;modifiedAt?:number}[]) {
   return files.map(file=>new File([new Uint8Array(file.bytes)],file.name,{type:'application/octet-stream',lastModified:file.modifiedAt&&file.modifiedAt>0&&file.modifiedAt<=8.64e15?file.modifiedAt:0}));
 }
 /** Reads one committed transaction. Runtime remains the only IDBFS writer. */
@@ -85,7 +112,7 @@ export async function readLocalSaveFiles(product:ProductId,names:readonly string
       total += bytes.length;
       validateLocalSaveFile(bytes, total);
       return {name: path, bytes};
-    }), product, language);
+    }));
   }
   if(product==='th128') {
     const files=names.includes('scoreth128.dat')?await readLocalManagedFiles(product,language,factory,'scoreth128.dat'):[];
@@ -97,8 +124,8 @@ export async function readLocalSaveFiles(product:ProductId,names:readonly string
     const files=await new Promise<{name:string;bytes:Uint8Array;modifiedAt?:number}[]>((resolve,reject)=>{
       const transaction=database.transaction('FILE_DATA','readonly'),store=transaction.objectStore('FILE_DATA'),files:{name:string;bytes:Uint8Array;modifiedAt?:number}[]=[];
       let total=0,problem:unknown;
-      for(const name of names) {
-        const request=store.get(root+'/'+name);
+      for(const {name, path} of localSaveTargets(product, names, language)) {
+        const request=store.get(root+'/'+path);
         request.onsuccess=()=>{
           try {
             const entry=request.result as IdBfsEntry|undefined;if(!entry)return;
@@ -111,7 +138,7 @@ export async function readLocalSaveFiles(product:ProductId,names:readonly string
       transaction.onerror=transaction.onabort=()=>reject(problem??transaction.error??new Error('Could not read local saves'));
       transaction.oncomplete=()=>resolve(files);
     });
-    return localSaveFiles(files,product,language);
+    return localSaveFiles(files);
   } finally {database.close();}
 }
 
@@ -123,9 +150,9 @@ export async function collectLocalSaveFiles({product,names,language,indexedDB,ru
   if(!runtime||!current?.ready||current.game!==gameIdForProduct(product)||current.runtimeVariant!==variant)return readLocalSaveFiles(product,names,language,indexedDB);
   return runtime.withFileSession(gameIdForProduct(product),async access=>{
     await access.sync();const files:{name:string;bytes:Uint8Array;modifiedAt?:number}[]=[];let total=0;
-    for(const name of names) {
+    for(const {name, path} of localSaveTargets(product, names, language)) {
       try {
-        const response=await access.send('read',{path:name});
+        const response=await access.send('read',{path});
         if(!Array.isArray(response.bytes)||response.bytes.length>4*1024*1024)throw new Error('Invalid Runtime save contents');
         for(let index=0;index<response.bytes.length;index++)if(!Object.prototype.hasOwnProperty.call(response.bytes,index)||!Number.isInteger(response.bytes[index])||response.bytes[index]<0||response.bytes[index]>255)throw new Error('Invalid Runtime save contents');
         const bytes=new Uint8Array(response.bytes);total+=bytes.length;validateLocalSaveFile(bytes,total);files.push({name,bytes});
@@ -137,6 +164,6 @@ export async function collectLocalSaveFiles({product,names,language,indexedDB,ru
       const bytes=new Uint8Array(await saved.arrayBuffer());
       if(bytes.every((value,index)=>value===file.bytes[index]))file.modifiedAt=saved.lastModified;
     }
-    return localSaveFiles(files,product,language);
+    return localSaveFiles(files);
   },{readOnly:true,runtimeVariant:variant,epoch:current.epoch??undefined});
 }

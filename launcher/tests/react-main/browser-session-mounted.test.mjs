@@ -60,6 +60,7 @@ before(async () => {
   work = await mkdtemp(resolve(process.env.EAGLER_TEST_OUTPUT_DIR || project, '.cache/react-main-browser-session-'));
   const outfile = resolve(work, 'actual-browser-entry.mjs');
   await build({absWorkingDir: project, stdin: {resolveDir: project, loader: 'ts', contents: `
+    export {readLocalSaveFiles,readLocalManagedFiles} from './app/services/local-save-storage.ts';
     export {CloudSaves} from './app/components/launcher/CloudSaves.tsx';
     export {BrowserLauncher} from './app/BrowserLauncher.tsx';
     export {GameInstallShortcut} from './app/components/launcher/GameInstallProgress.tsx';
@@ -1668,7 +1669,201 @@ async function delayScoreRead(root) {
   return () => resume();
 }
 
-test('actual BrowserLauncher: changing TH10 language discards the old read and selects the matching score alias', async () => {
+function th10SaveFixture(product = 'th10') {
+  const host = developmentAcquisitionHost(['th10']);
+  if (product === 'th10mp') host.shared.netplayRelay = 'wss://relay.invalid/socket';
+  const id = 'lang_zh-hans';
+  const manifest = {schema:'eagler-touhou/thcrap-static-pack/1', game:'th10', language:id, runtimeVersion:'fixture',
+    files:[{path:'/thcrap/th10/translation.json', bytes:2}]};
+  const archive = zipSync({'manifest.json':strToU8(JSON.stringify(manifest)), 'thcrap/th10/translation.json':strToU8('{}')});
+  const language = {id, title:'简体中文', pack:{url:'lang/zh.zip', bytes:archive.length, runtimeVersion:'fixture',
+    sha256:createHash('sha256').update(archive).digest('hex'), files:1}};
+  host.games.th10.languages.push(language);
+  host.games.th10.languageOptions.push(language);
+  const corrupt = archive.slice();
+  corrupt[0] ^= 1;
+  let repaired = false;
+  const options = {host, seedPackages:['th10'], seedStorage(storage) {
+    storage.values.set(api.gamePreferenceStorageKey('th10'), JSON.stringify({music:'none', options:{touchEnabled:false, thpracEnabled:false}}));
+    storage.values.set(api.languagePreferenceStorageKey('th10'), id);
+  }, fetchBoundary(url) {
+    if (url.pathname.endsWith('/lang/zh.zip')) return new Response(repaired ? archive : corrupt);
+  }};
+  return {options, repair() {repaired = true;}};
+}
+
+async function mountTh10ScoreComparison({label, prior = false, local, cloudBytes = [7,8,9]}) {
+  enableCloudSessions();
+  const fixture = th10SaveFixture();
+  fixture.repair();
+  const requests = [], score = Uint8Array.from(cloudBytes), digest = createHash('sha256').update(score).digest('hex');
+  const product = {id:'th10', game:'th10', multiplayer:false, files:['scoreth10.dat','scoreth10c.dat'],
+    requiredFiles:['scoreth10.dat','scoreth10c.dat'], revision:1};
+  const saved = {product:'th10', revision:1, uploadedAt:'2026-11-05T00:00:00.000Z',
+    files:[{name:label, bytes:score.length, sha256:digest}],
+    statistics:{game:'th10',parserVersion:1,format:'test',complete:true,playtimeSeconds:null,
+      applicationTimeSeconds:null,playCount:12,clearCount:null,loadouts:[],progress:[],warnings:[]}};
+  api.setAccountRequest(async path => {
+    requests.push(path);
+    if (path === 'v1/me/cloud-saves') return {products:[product], saves:[saved], limits:{fileBytes:4194304,totalBytes:8388608,files:6}};
+    if (path === 'v1/me/cloud-saves/th10/1/download') return new NativeBlob([zipSync({[label]:score})]);
+    if (path.endsWith('/sessions')) return {started:true};
+    throw Error('Unexpected cloud request ' + path);
+  });
+  const f = await mountBrowser({initial:'/en.html?game=th10', ...fixture.options}), session = api.getTestSession();
+  await until(() => session.cloudSync && api.testAccountSession.getSnapshot().status === 'member','cloud sync ready');
+  if (prior) {
+    product.files.push('th10.cfg');
+    f.storage.setItem('eagler-cloud-sync-v1:save:th10',JSON.stringify({
+      product:'th10',owner:'alice',revision:1,runId:null,verifiedBase:true,unclaimed:false,fingerprint:label + ':' + digest,
+    }));
+  }
+  await React.act(async () => {await putLocalFiles('/savesth10',Object.fromEntries(Object.entries(local).map(([name,bytes]) => ['chs/'+name,bytes])));});
+  f.storedFiles = new Map(Object.entries(local));
+  await start();
+  await until(() => env.document.querySelector('.decision-version details'),'compare the selected TH10 files');
+  return {f,session,requests};
+}
+
+test('actual BrowserLauncher: TH10 old c score alone does not block offline local play', async () => {
+  const fixture = th10SaveFixture();
+  fixture.repair();
+  const f = await mountBrowser({initial:'/en.html?game=th10', ...fixture.options}), session = api.getTestSession();
+  await React.act(async () => {await putLocalFiles('/savesth10',{'chs/scoreth10c.dat':[7,8,9]});});
+  await start();
+  await until(() => session.getRuntime().getSnapshot().launched,'local game opens with no account');
+  assert.match(node('#toastText').textContent,/scoreth10c\.dat/);
+  assert.equal(f.outbound.some(m => m.command === 'write' || m.command === 'remove' || m.path === 'scoreth10c.dat'),false);
+  const [legacy] = await api.readLocalManagedFiles('th10','lang_zh-hans',env.window.indexedDB,'scoreth10c.dat');
+  assert.deepEqual([...legacy.bytes],[7,8,9]);
+});
+
+test('actual BrowserLauncher: TH10 old c score alone cannot authorize replacing its previous cloud copy', async () => {
+  const label = 'scoreth10c.dat', local = {[label]:[7,8,9],'th10.cfg':[4]};
+  const {f,session,requests} = await mountTh10ScoreComparison({label,prior:true,local});
+  assert.deepEqual(requests,['v1/me/cloud-saves']);
+  assert.equal(commands().includes('launch'),false);
+  await click('#decisionCancel');
+  await until(() => session.getRuntime().getSnapshot().launched,'continue with local files only');
+  assert.match(node('#toastText').textContent,/scoreth10c\.dat/);
+  assert.equal(f.storage.getItem('eagler-cloud-sync-v1:review:th10'),'1');
+  assert.deepEqual(f.storedFiles.get(label),local[label]);
+  assert.equal(f.outbound.some(m => m.command === 'write' || m.command === 'remove'),false);
+  await React.act(async () => {await putLocalFiles('/savesth10',{'chs/scoreth10.dat':[1]});});
+  await back();
+  await until(() => !playerOpen(),'finish local session');
+  await session.cloudSync.flush();
+  assert.deepEqual(requests,['v1/me/cloud-saves']);
+});
+
+for (const label of ['scoreth10c.dat','scoreth10.dat']) test('actual BrowserLauncher: TH10 restore maps only the selected cloud label ' + label, async () => {
+  const local = {'scoreth10.dat':[1,2,3],'scoreth10c.dat':[4,5,6]};
+  const {f, session, requests} = await mountTh10ScoreComparison({label,local});
+  await click('#decisionConfirm');
+  const compatible = label === 'scoreth10c.dat';
+  await until(() => session.getRuntime().getSnapshot().launched,'launch follows verified restore');
+  assert.deepEqual(f.outbound.filter(m => m.command === 'write').map(m => [m.path,m.bytes]),
+    compatible ? [['scoreth10.dat',[7,8,9]]] : []);
+  assert.equal(f.outbound.some(m => m.command === 'remove' || m.path === 'scoreth10c.dat'),false);
+  assert.deepEqual(f.storedFiles.get('scoreth10c.dat'),[4,5,6]);
+  assert.deepEqual(f.storedFiles.get('scoreth10.dat'),compatible ? [7,8,9] : [1,2,3]);
+  assert.equal(requests.some(path => path.endsWith('/preview') || path.endsWith('/th10')),false);
+  if (!compatible) assert.equal(session.cloudSync.getSnapshot()?.error,'cloudSave.restoreFailed');
+});
+
+for (const choice of ['retry', 'japanese', 'cancel', 'skip']) test('actual BrowserLauncher: TH10 save selection after language failure — ' + choice, async () => {
+  enableCloudSessions();
+  const fixture = th10SaveFixture();
+  const requests = [], previews = [];
+  const product = {id:'th10', game:'th10', multiplayer:false, files:['scoreth10.dat','th10.cfg'], requiredFiles:['scoreth10.dat'], revision:1};
+  const localNames = [...product.files];
+  if (choice === 'retry') {
+    product.files.splice(1, 0, 'scoreth10c.dat');
+    product.requiredFiles.push('scoreth10c.dat');
+  }
+  const saved = {product:'th10', revision:1, uploadedAt:'2026-11-05T00:00:00.000Z',
+    files:[{name:'scoreth10.dat', bytes:3, sha256:createHash('sha256').update(Uint8Array.of(7,8,9)).digest('hex')}],
+    statistics:{game:'th10', parserVersion:1, format:'test', complete:true, playtimeSeconds:null,
+      applicationTimeSeconds:null, playCount:12, clearCount:null, loadouts:[], progress:[], warnings:[]}};
+  api.setAccountRequest(async (path, _options, body) => {
+    requests.push(path);
+    if (path === 'v1/me/cloud-saves') return {products:[product], saves:[saved], limits:{fileBytes:4194304,totalBytes:8388608,files:6}};
+    if (path === 'v1/me/cloud-saves/th10/preview') {
+      for (const file of body.getAll('files')) previews.push([file.name, [...new Uint8Array(await file.arrayBuffer())]]);
+      return saved;
+    }
+    throw Error('Unexpected cloud request ' + path);
+  });
+  const originals = {'jp/scoreth10.dat':[1,2,3], 'chs/scoreth10.dat':[4,5,6], 'chs/scoreth10c.dat':[9,9,9], 'jp/th10.cfg':[1], 'chs/th10.cfg':[2]};
+  globalThis.FormData = NativeFormData;
+  try {
+    const f = await mountBrowser({initial:'/en.html?game=th10', ...fixture.options}), session = api.getTestSession();
+    await until(() => session.cloudSync && api.testAccountSession.getSnapshot().status === 'member', 'cloud sync ready');
+    await React.act(async () => {await putLocalFiles('/savesth10', originals);});
+    const preference = () => f.storage.getItem(api.languagePreferenceStorageKey('th10'));
+    if (choice === 'skip') await React.act(async () => {void session.launch('th10', true);});
+    else await start();
+    await until(() => node('#decisionDialog').open && /Japanese/.test(node('#decisionSecondary').textContent), 'offer a language choice');
+    assert.equal(preference(), 'lang_zh-hans');
+    assert.equal(commands().some(cmd => ['configure','launch','write','remove'].includes(cmd)), false);
+    assert.deepEqual(requests, []);
+    if (choice === 'cancel') {
+      await click('#decisionCancel');
+      await until(() => !playerOpen(), 'cancel returns to TH10');
+      assert.equal(preference(), 'lang_zh-hans');
+      assert.deepEqual(requests, []);
+      assert.equal(commands().includes('launch'), false);
+    } else {
+      const japanese = choice === 'japanese';
+      if (!japanese) fixture.repair();
+      await click(japanese ? '#decisionSecondary' : '#decisionConfirm');
+      await until(() => env.document.querySelector('.decision-version details'), 'show this language’s local files');
+      assert.deepEqual(previews, []);
+      await click('.decision-comparison button');
+      await until(() => previews.length === 2, 'send only the authorized preview');
+      const root = japanese ? 'jp' : 'chs';
+      assert.deepEqual(previews, [[choice === 'retry' ? 'scoreth10c.dat' : 'scoreth10.dat', originals[root + '/scoreth10.dat']],
+        ['th10.cfg', originals[root + '/th10.cfg']]]);
+      await click('#decisionCancel');
+      await until(() => session.getRuntime().getSnapshot().launched, 'start the selected local game');
+      assert.equal(preference(), japanese ? 'ja' : 'lang_zh-hans');
+      assert.deepEqual(f.outbound.filter(m => m.command === 'configure').map(m => m.language), [preference()]);
+      assert.equal(commands().filter(cmd => cmd === 'launch').length, 1);
+      assert.deepEqual(requests, ['v1/me/cloud-saves','v1/me/cloud-saves/th10/preview']);
+    }
+    assert.equal(commands().some(cmd => ['write','remove'].includes(cmd)), false);
+    for (const [language, root] of [['ja','jp'], ['lang_zh-hans','chs']]) {
+      const files = await api.readLocalSaveFiles('th10', localNames, language, env.window.indexedDB);
+      assert.deepEqual(await Promise.all(files.map(async file => [file.name, [...new Uint8Array(await file.arrayBuffer())]])),
+        localNames.map(name => [name, originals[root + '/' + name]]));
+    }
+    const [legacy] = await api.readLocalManagedFiles('th10', 'lang_zh-hans', env.window.indexedDB, 'scoreth10c.dat');
+    assert.deepEqual([...legacy.bytes], originals['chs/scoreth10c.dat']);
+  } finally {globalThis.FormData = env.window.FormData;}
+});
+
+for (const next of ['lang_zh-hans', 'ja']) test('actual BrowserLauncher: TH10 room retries with ' + next + ' before becoming ready', async () => {
+  const fixture = th10SaveFixture('th10mp');
+  const f = await mountSyncedRoom({initial:'/en.html?game=th10mp&mpRoom=1234', ...fixture.options});
+  const room = api.getTestSession().room.service;
+  await until(() => room.getSnapshot().preparation?.status === 'failed', 'the selected language failed', 15_000);
+  assert.match(room.getSnapshot().preparation.error, /Japanese/);
+  assert.equal(commands().some(cmd => ['configure','prepare-room','launch','write','remove'].includes(cmd)), false);
+  assert.equal(f.sockets[0].sent.some(message => message.type === 'set-ready' && message.ready), false);
+  await React.act(async () => {await putLocalFiles('/savesth10-multiplayer',{'chs/scoreth10c.dat':[1,2,3]});});
+  if (next === 'lang_zh-hans') fixture.repair();
+  else await React.act(async () => {
+    const language = node('#mpLanguageSelect');
+    language.value = 'ja';
+    language.dispatchEvent(new env.window.Event('change', {bubbles:true}));
+  });
+  await click('#mpRoomResourceRetry');
+  await until(() => room.getSnapshot().preparation?.status === 'ready', 'retry prepares the same room', 15_000);
+  assert.deepEqual(f.outbound.filter(m => m.command === 'configure').map(m => m.language), [next]);
+  assert.equal(node('#toastText').textContent.includes('scoreth10c.dat'), next === 'lang_zh-hans');
+});
+
+test('actual BrowserLauncher: changing TH10 language discards the old read and exports the score opened by the game', async () => {
   const host = developmentAcquisitionHost(['th10']);
   const language = {id:'lang_zh-hans',title:'简体中文',pack:{url:'lang/zh.zip',bytes:3,sha256:'c'.repeat(64),runtimeVersion:'fixture',files:1}};
   host.games.th10.languages.push(language);
@@ -1686,8 +1881,8 @@ test('actual BrowserLauncher: changing TH10 language discards the old read and s
   assert.equal(f.downloads.length,0);
   await click('[data-action="export-save"]');
   await until(()=>f.downloads.length===1,'current language score downloaded');
-  assert.equal(f.downloads[0].name,'scoreth10c.dat');
-  assert.deepEqual([...new Uint8Array(await resolveObjectURL(f.downloads[0].url).arrayBuffer())],[3]);
+  assert.equal(f.downloads[0].name,'scoreth10.dat');
+  assert.deepEqual([...new Uint8Array(await resolveObjectURL(f.downloads[0].url).arrayBuffer())],[2]);
 });
 
 test('actual BrowserLauncher: a missing normal score cannot fall back to the multiplayer database', async () => {
@@ -3256,6 +3451,30 @@ test('actual BrowserLauncher: a late manifest keeps the new selection and its mu
   }
 });
 
+test('one Forward restores the last directory filter after returning to the library', async () => {
+  const host = subsetHost(['th07', 'th09']);
+  host.shared.netplayRelay = 'wss://relay.invalid/socket';
+  const f = await mountBrowser({initial: '/', host, socketBoundary: true, directoryTransport: true, actualHistory: true});
+  await click('.book-lobby-link');
+  await until(() => f.sockets.length > 0, 'directory opened');
+  const directory = f.sockets[0];
+  await React.act(async () => {
+    directory.open();
+    directory.message({type: 'directory', version: 1, product: '', rooms: [], total: 0});
+  });
+  const toggle = product => `[data-lobby-rail-product="${product}"] [role="checkbox"]`;
+  await click(toggle('th07mp'));
+  await click(toggle('th09mp'));
+  const shared = currentUrl();
+  assert.equal(new URLSearchParams(env.window.location.search).get('games'), 'th07mp,th09mp');
+  await browserBack();
+  await until(() => currentUrl() === '/', 'Back returns directly to the library');
+  await React.act(async () => {env.window.history.forward();});
+  await until(() => currentUrl() === shared, 'Forward restores both games together');
+  for (const product of ['th07mp', 'th09mp']) assert.equal(node(toggle(product)).getAttribute('aria-checked'), 'true');
+  assert.equal(node('#lobbyOptionsDialog').open, false);
+});
+
 test('actual BrowserLauncher: the game strip supports single and multiple filters', async () => {
   const {session,directorySocket} = await liveActualDirectory();
   await until(() => !node('[data-lobby-toggle="th07mp"]').disabled, 'TH07 checkbox becomes interactive');
@@ -4582,6 +4801,32 @@ test('room start binds the run to its native preload without a second navigation
   assert.equal(departure.launchSerial, f.outbound.findLast(message => message.command === 'launch').launchSerial);
   assert.equal(session.room.service.getSnapshot().room?.code, '1234');
   assert.equal(socket.closes.length, 0);
+});
+
+test('TH08 room buttons use the last choice before and after sending a seat change', async () => {
+  const f = await mountSyncedRoom({initial: '/?game=th08mp&mpRoom=1234', ...mountedRoomFixture('th08'), nativeRoomPreview: true});
+  const service = api.getTestSession().room.service, socket = f.sockets[0];
+  await until(() => service.getSnapshot().preparation?.status === 'ready', 'native menu presented', 15_000);
+  const self = {clientId: new URL(socket.url).searchParams.get('lobby'), name: 'A', loadout: 0};
+  const sync = seat => React.act(async () => socket.message({type: 'state', room: {
+    playerCount: 3, difficulty: 1, phase: 'lobby', spectators: [],
+    seats: [0, 1, 2].map(i => i === seat ? self : null),
+  }}));
+  const button = index => `[data-mp-seat-drop="${index}"] button`;
+  const moves = () => socket.sent.filter(m => m.type === 'take-seat').map(m => m.seat);
+  await sync(0);
+  await React.act(async () => {node(button(1)).click(); node(button(2)).click();});
+  assert.deepEqual(moves(), [2]);
+  assert.equal(service.getSnapshot().seat, 0);
+  await sync(2);
+  assert.equal(service.getSnapshot().seat, 2);
+  await click(button(0));
+  await click(button(1));
+  assert.deepEqual(moves(), [2, 0, 1]);
+  await sync(0);
+  await sync(1);
+  assert.equal(service.getSnapshot().seat, 1);
+  assert.equal(socket.sent.some(m => m.type === 'set-ready'), false);
 });
 
 for (const role of ['choose', 'player', 'spectator']) test(`a redirected room invitation preserves the visitor's choice (${role})`, async () => {

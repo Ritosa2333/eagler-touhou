@@ -18,6 +18,7 @@ const settlementTest=!testSettlement?null:game==='th09'
   :game==='th08'?await import('../../../tests/th08/multiplayer/room-settlement.mjs')
   :await import('../../../tests/th10/browser/room-settlement.mjs');
 let settlement;
+let spectatorLink, spectatorStall;
 if(testStall)assert(['th08','th09','th10'].includes(game),'No stall exercise for '+game);
 assert(PRODUCT_GAMES[game]?.multiplayer?.spectator,'ROOM_RUNTIME_GAME must support multiplayer spectators');
 const timing=multiplayerInputTimingPolicy(PRODUCT_GAMES[game].multiplayer);
@@ -71,7 +72,14 @@ const versusPlayback=()=>{const c=Module;return Array.from(c.HEAPU32.subarray(c.
 try{
   await wait(()=>/listening ws:\/\/127.0.0.1:(\d+)/.test(relayLog),'Relay startup');
   const port=/listening ws:\/\/127.0.0.1:(\d+)/.exec(relayLog)[1],room=game+'mp-1234';
-  const difficulty=game==='th08'&&testSettlement?3:game==='th10'&&!testSettlement?0:1;
+  if(process.env.ROOM_RUNTIME_SPECTATOR_STALL==='1'){
+    assert.equal(game,'th10','No spectator upload exercise for '+game);
+    const {openSpectatorLink}=await import('../../../tests/th10/browser/spectator-stall.mjs');
+    spectatorLink=await openSpectatorLink(port);
+  }
+  // On slower renderers the viewer's extra history rebuild can outlast a
+  // Normal Stage 1 run. Use the original Easy spectator setting in this case.
+  const difficulty=game==='th08'&&testSettlement?3:game==='th10'&&(!testSettlement||spectatorLink)?0:1;
   for(let actor=0;actor<3;actor++){
     const client=new WebSocket('ws://127.0.0.1:'+port+'/?'+new URLSearchParams({room,lobby:'retention_client_'+actor,member:'retention_member_'+actor,intent:actor?'join':'create',players:'2',difficulty:String(difficulty)}));clients.push(client);
     client.addEventListener('message',e=>{const message=JSON.parse(e.data);if(message.room)client.retentionRoom=message.room;});
@@ -98,7 +106,8 @@ try{
   for(let actor=0;actor<2;actor++)await send(clients[actor],{type:'set-ready',ready:true},m=>m.room?.seats[actor]?.ready);
   const start=await send(clients[0],{type:'start',inputDelay:0,adonisMode:timing.rollback?0:1,predictionLimit:timing.predictionLimit},m=>m.type==='start');
   let run=start.serial,roles=[0,1,null];
-  const options=actor=>({touchEnabled:testStall&&actor===0&&run===2,netplayMode:'lan',netplayUrl:'ws://127.0.0.1:'+port+'/?'+new URLSearchParams({room,run:String(run),member:'retention_member_'+actor,...roles[actor]===null?{spectator:'retention_client_'+actor}:{player:String(roles[actor])}}),netplayPlayer:roles[actor]??0,netplayPlayerCount:2,netplaySeed:1234,netplayDifficulty:difficulty,netplayLoadouts:[{character:0,shot:0},{character:1,shot:0}],netplayInputDelay:0,netplayInputDelayAuto:false,netplayAdonisMode:timing.rollback?0:1,netplayPredictionLimit:timing.predictionLimit,netplaySpectator:roles[actor]===null,netplaySpectatorId:roles[actor]===null?'retention_client_'+actor:'',netplaySpectatorCount:1,netplaySpectatorTimeline:true,netplayInGameSelection:game==='th09'});
+  const gamePort=actor=>spectatorLink&&actor===2&&run===1?spectatorLink.port:port;
+  const options=actor=>({touchEnabled:testStall&&actor===0&&run===2,netplayMode:'lan',netplayUrl:'ws://127.0.0.1:'+gamePort(actor)+'/?'+new URLSearchParams({room,run:String(run),member:'retention_member_'+actor,...roles[actor]===null?{spectator:'retention_client_'+actor}:{player:String(roles[actor])}}),netplayPlayer:roles[actor]??0,netplayPlayerCount:2,netplaySeed:1234,netplayDifficulty:difficulty,netplayLoadouts:[{character:0,shot:0},{character:1,shot:0}],netplayInputDelay:0,netplayInputDelayAuto:false,netplayAdonisMode:timing.rollback?0:1,netplayPredictionLimit:timing.predictionLimit,netplaySpectator:roles[actor]===null,netplaySpectatorId:roles[actor]===null?'retention_client_'+actor:'',netplaySpectatorCount:1,netplaySpectatorTimeline:true,netplayInGameSelection:game==='th09'});
   const configure=async(actor,serial)=>{
     await page.evaluate(async({actor,options})=>rpc(actor,'configure',{music:'none',options,resources:[],runtimeResources:[],sharedResources:[]}),{actor,options:options(actor)});
     // Give the running native title several ticks between protocol commands.
@@ -132,6 +141,8 @@ try{
     await configure(2,attempt+1);
     await page.waitForFunction(serial=>events.some(e=>e.epoch===3&&e.event==='first-frame'&&e.launchSerial===serial),{timeout:90000},attempt+1);
     if(game==='th09')await wait(async()=>{const p=await viewer.evaluate(versusPlayback);return p[2]>30&&p[1]>0;},'native versus spectator playback');
+    else if(spectatorLink&&attempt===0)
+      await page.waitForFunction(()=>events.some(e=>e.epoch===3&&e.spectatorPlayback?.edge>30),{timeout:90000});
     else await page.waitForFunction(()=>events.some(e=>e.epoch===3&&e.spectatorPlayback?.position>30),{timeout:90000});
     if(attempt===0&&game==='th09'){
       await viewer.evaluate(()=>document.getElementById('spectatorPause').click());
@@ -154,6 +165,9 @@ try{
       await page.waitForFunction(target=>{const p=events.findLast(e=>e.epoch===3&&e.spectatorPlayback)?.spectatorPlayback;return p?.paused&&!p.seeking&&p.position===target;},{timeout:30000},target);
       await control('live');
       await page.waitForFunction(()=>{const p=events.findLast(e=>e.epoch===3&&e.spectatorPlayback)?.spectatorPlayback;return p?.following&&!p.paused&&!p.seeking;});
+      if(spectatorLink)spectatorStall=await spectatorLink.exercise(page,wait);
+    }else if(spectatorLink&&attempt===1){
+      await spectatorLink.leaveDuringLiveSeek(page);
     }
     if(game==='th09'&&settlementTest&&attempt===2)settlement=await settlementTest.checkSettlement(page,frames());
     if(game==='th09'&&attempt===1){
@@ -245,7 +259,7 @@ try{
       ({actor,launchSerial,client:clients[actor],frame:frames()[actor]}))});
   }
   assert.deepEqual(errors,[]);
-  await writeFile(resolve(out,'result.json'),JSON.stringify({passed:true,game,cycles,roleSwap,stall,settlement,sameDocument:true,sameModule:true,noProgramOrDataReload:true,scope:'Production Wasm and original DATA, two local players and one spectator, real local Relay. No physical device or public-network acceptance.'},null,2));
-  console.log(JSON.stringify({passed:true,game,cycles,roleSwap,stall,settlement}));
+  await writeFile(resolve(out,'result.json'),JSON.stringify({passed:true,game,cycles,roleSwap,stall,spectatorStall,settlement,sameDocument:true,sameModule:true,noProgramOrDataReload:true,scope:'Production Wasm and original DATA, two local players and one spectator, real local Relay. No physical device or public-network acceptance.'},null,2));
+  console.log(JSON.stringify({passed:true,game,cycles,roleSwap,stall,spectatorStall,settlement}));
 }catch(error){if(page){await writeFile(resolve(out,'failure.json'),JSON.stringify({error:String(error),errors,relayLog,events:await page.evaluate(()=>window.events).catch(()=>[]),native:await Promise.all(page.frames().filter(f=>f.url().includes('runtimeEpoch=')).map(f=>f.evaluate(()=>{const r=globalThis.__th08Runtime;return {globals:Object.fromEntries(Object.keys(globalThis).filter(k=>k.startsWith('__eaglerNetplay')&&['number','boolean','string'].includes(typeof globalThis[k])).map(k=>[k,globalThis[k]])),peer:(()=>{const p=globalThis.__eaglerPeerTransport;return p&&{closed:p.closed,retained:p.retainSpectatorHistory,route:p.route,relay:p.relay?.readyState};})(),th08:r&&{status:r.status(),netplay:Array.from(new Uint32Array(r.core.memory.buffer,r.core.multiplayer_netplay_status(r.app),15)),spectator:Array.from(new Uint32Array(r.core.memory.buffer,r.core.multiplayer_spectator_status(r.app),8))}};}).catch(()=>null)))},null,2));await page.screenshot({path:resolve(out,'failure.png')}).catch(()=>{});}throw error;}
-finally{for(const client of clients)client.close();await browser?.close();server.closeAllConnections();server.close();relay.kill();}
+finally{spectatorLink?.close();for(const client of clients)client.close();await browser?.close();server.closeAllConnections();server.close();relay.kill();}

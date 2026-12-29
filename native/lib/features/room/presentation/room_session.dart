@@ -59,13 +59,15 @@ class RoomSession extends ChangeNotifier {
   void setStartupRoute(String route) => controller.setStartupRoute(route);
   bool get canStart => controller.canStart;
 
+  bool actOnPreparedSeat() => controller.actOnPreparedSeat();
   bool checkNativeBuild(NativeRoomBuild build) =>
       controller.checkNativeBuild(build);
   Future<void> prepareNativeGame(NativeRoomBuild build) =>
       controller.prepareNativeGame(build);
   Map<String, Object>? nativeGameStart(String generation) =>
       controller.nativeGameStart(generation);
-  void gameReturned(int serial) => controller.gameReturned(serial);
+  void gameReturned(int serial, {bool launchFailed = false}) =>
+      controller.gameReturned(serial, launchFailed: launchFailed);
   void bindNativeGame(int serial) => controller.bindNativeGame(serial);
   void unbindNativeGame(int serial, {required bool returned}) =>
       controller.unbindNativeGame(serial, returned: returned);
