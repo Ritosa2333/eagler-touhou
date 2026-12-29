@@ -1,6 +1,7 @@
 #pragma once
 #include <algorithm>
 #include <cmath>
+#include <eagler/presentation/FrameDeadline.hpp>
 namespace th12host {
 // The same clock drives SDL callbacks on desktop and requestAnimationFrame on Web.
 class FrameClock {
@@ -11,16 +12,21 @@ public:
     unsigned advance(double now,double period=interval,double (*pace)(double)=nullptr,
                      bool smooth_rollback=false,double early=0){
         period=std::clamp(period,1./9999.,1.);
-        if(previous<0){previous=now;return 0;}
+        if(previous<0||now<previous){previous=now;debt=0;return 0;}
         const double elapsed=std::clamp(now-previous,0.,4*interval);
         debt+=pace?pace(elapsed):elapsed;previous=now;
-        unsigned count=unsigned(std::clamp(std::floor((debt+early+1e-9)/period),0.,256.));
+        auto count=eagler::presentation::DueFrameSlots(debt,period,early,256);
         // Near 60 Hz, keep one update per callback while timing jitter
         // straddles a tick boundary. Retain any borrowed time in debt so
         // sustained peer pacing and genuine stalls still adjust the rate.
         const double margin=period*.3;
-        if(smooth_rollback&&std::abs(elapsed-period)<=margin&&
-           debt>=period-margin&&debt<2*period+margin)count=1;
+        if(smooth_rollback&&!count&&std::abs(elapsed-period)<=margin&&debt>=period-margin)count=1;
+        // Only explicit practice acceleration may consume a batch. Retire
+        // missed live deadlines without discarding the sub-frame phase.
+        if(count&&period>=interval){
+            debt=eagler::presentation::SingleFrameRemainingTime(debt,elapsed,period,early,count,false);
+            return 1;
+        }
         debt-=count*period;return count;
     }
     float alpha(double period=interval)const{return float(std::clamp(debt/period,0.,1.));}
