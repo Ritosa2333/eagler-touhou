@@ -5,7 +5,7 @@ import {printingRuntimeInputs, printRuntimeInputs, headerInputs} from '../../../
 import {compilerArguments} from '../../../tools/build/compiler-arguments.mjs';
 import {spawn, spawnSync} from 'node:child_process';
 import {readFileSync, writeFileSync, readdirSync, mkdirSync, existsSync, unlinkSync, statSync} from 'node:fs';
-import {checkProcess, checkWasm} from './build-harness.mjs';
+import {checkProcess, checkWasm} from './build-checks.mjs';
 import {resolve} from 'node:path';
 import {fileURLToPath} from 'node:url';
 import {createHash} from 'node:crypto';
@@ -52,7 +52,6 @@ const flags = [...common, '-DTH_ENABLE_THPRAC=' + Number(thprac),
 
 const sources = [
   ...readdirSync(resolve(root, 'cpp/game')).filter(n => n.endsWith('.cpp')).map(n => 'cpp/game/' + n),
-  ...readdirSync(resolve(root, 'cpp/platform')).filter(n => n.endsWith('.cpp')).map(n => 'cpp/platform/' + n),
   ...readdirSync(resolve(root, 'cpp/sdl')).filter(n => n.endsWith('.cpp')).map(n => 'cpp/sdl/' + n),
   ...(thprac ? ['imgui.cpp', 'imgui_draw.cpp', 'imgui_widgets.cpp', 'imgui_tables.cpp', 'imgui_freetype.cpp'].map(name => resolve(imgui, name)) : []),
   '../portable/sdl/Renderer.cpp',  // 语义 GLES 渲染后端（与 th13/th15 同源）
@@ -77,7 +76,7 @@ const compilerIdentity = {emcc, emccSha256: createHash('sha256').update(readFile
   version: version.stdout, python, config: existsSync(env.EM_CONFIG) ? createHash('sha256').update(readFileSync(env.EM_CONFIG)).digest('hex') : null};
 const sha = x => createHash('sha256').update(x).digest('hex');
 const sourceFiles = [...new Set([...sources.map(p => resolve(root, p)), ...allHeaders,
-  fileURLToPath(import.meta.url), fileURLToPath(new URL('./build-harness.mjs', import.meta.url)),
+  fileURLToPath(import.meta.url), fileURLToPath(new URL('./build-checks.mjs', import.meta.url)),
   ...['source-object.mjs', 'runtime-inputs.mjs', 'compiler-arguments.mjs'].map(p =>
     fileURLToPath(new URL('../../../tools/build/' + p, import.meta.url)))])].sort();
 const inventory = Object.fromEntries(sourceFiles.map(p => [p, sha(readFileSync(p))]));

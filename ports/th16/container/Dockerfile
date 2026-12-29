@@ -48,14 +48,14 @@ FROM base AS emsdk
         && rm -rf .git downloads/zips
     ENV EMSDK=/opt/emsdk
 
-# ---------- wasi-sdk（portable/build-harness.mjs 的无头 harness，固定 34） ----------
+# ---------- wasi-sdk（tests/th16/build-harness.mjs 的无头 harness，固定 34） ----------
 FROM base AS wasi
     ARG WASI_URL=https://github.com/WebAssembly/wasi-sdk/releases/download/wasi-sdk-34/wasi-sdk-34.0-x86_64-linux.tar.gz
     RUN curl -fsSL "$WASI_URL" | tar -xz -C /opt/ \
         && mv /opt/wasi-sdk-34.0*x86_64* /opt/wasi-sdk
     ENV WASI_SDK_PATH=/opt/wasi-sdk
 
-# ---------- python 依赖（tools/oracle/*.py：Unicorn 直跑原版） ----------
+# ---------- python 依赖（tests/th16/tools/oracle/*.py：Unicorn 直跑原版） ----------
 FROM base AS pydeps
     RUN python3 -m venv /opt/venv \
         && /opt/venv/bin/pip install --no-cache-dir \
@@ -90,7 +90,7 @@ FROM base AS dev
         TH16_PYTHON=/opt/venv/bin/python \
         LD_LIBRARY_PATH=/opt/thtk/lib \
         PYTHONDONTWRITEBYTECODE=1
-    # clang++：tests/run.sh 的本机 harness 编译器，与 emcc / wasi-sdk 同为 clang 系。
+    # clang++：tests/th16/run.sh 的本机 harness 编译器，与 emcc / wasi-sdk 同为 clang 系。
     # PYTHONDONTWRITEBYTECODE：挂载卷里不落 __pycache__。
     ARG DEV_UID=1000
     ARG DEV_GID=1000
