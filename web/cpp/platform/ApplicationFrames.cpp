@@ -1,7 +1,6 @@
 #include "../game/CallbackNames.hpp"
 #include "Application.hpp"
 #include "../game/TextFormat.hpp"
-#include "../game/PresentationAudit.hpp"
 #ifdef TH_ENABLE_MULTIPLAYER_GAMEPLAY
 #include "../multiplayer/LiveMotionObservation.hpp"
 #include "../multiplayer/CallbackWorkTiming.hpp"
@@ -66,7 +65,7 @@ i32 AppLoop::update(){
     owner.multiplayer_waiting=false;
     if(owner.multiplayer_active())return owner.multiplayer_update();
 #endif
-    owner.engine.snapshot_presentation();const i32 result=owner.engine.update_all();if(result&&result!=-1)presentation_audit::simulation_tick();return result;
+    owner.engine.snapshot_presentation();const i32 result=owner.engine.update_all();return result;
 }
 void AppLoop::update_audio(){
 #ifdef TH_ENABLE_MULTIPLAYER_GAMEPLAY
@@ -91,7 +90,6 @@ void AppLoop::draw(){
     if(multiplayer::live_motion::enabled)
         multiplayer::live_motion::BeginDraw(owner,multiplayer::live_motion::DrawKind::Authored);
 #endif
-    presentation_audit::begin_reference();
 #ifdef TH_ENABLE_MULTIPLAYER_GAMEPLAY
     multiplayer::callback_work_timing::PhaseScope work_phase(
         multiplayer::callback_work_timing::state,
@@ -125,7 +123,6 @@ void AppLoop::present(){
 #ifdef TH_ENABLE_MULTIPLAYER_GAMEPLAY
     owner.multiplayer_observe_authored_boundary(true);
 #endif
-    presentation_audit::end_frame();
 }
 AppStatistics::AppStatistics(Application& a):owner(a){current=&a.statistics;chain=&a.chain;callbacks=&a.engine.callback_environment;game=&a.session_view;text=&a.common_view;timing_counters=a.timing_counters;timing_samples=a.timing_samples;pending_screen=&a.state.pending_screen;frame_skip=&a.state.configuration.options[4];draw_callback=callback_id::FrameStatisticsDraw;}
 void* AppStatistics::allocate(u32 bytes){return std::malloc(bytes);}Extended AppStatistics::time(){return owner.time();}

@@ -28,7 +28,10 @@ const thprac=process.env.TH_ENABLE_THPRAC==='1'||process.argv.includes('--thprac
 const imgui=resolve(commonRoot,'third_party/imgui');
 const common=['-O2','-g0','-fno-strict-aliasing','-ffp-contract=off','-DTH_SDL3=1','-DTH_NATIVE_PLATFORM=1','-DIMGUI_DISABLE_WIN32_FUNCTIONS','--use-port=sdl3','--use-port=sdl3_ttf','-I'+resolve(workspace,'portable/sdl'),'-I'+imgui,...(thcrap?['-DTH_ENABLE_THCRAP=1']:[]),...(thprac?['-DTH_ENABLE_THPRAC=1']:[])];
 common.push('-I'+commonInclude);
-if(presentationLab)common.push('-DTH_PRESENTATION_AUDIT=1');
+const diagnostic = presentationLab
+  ? (await import('../../../tests/th10/presentation-lab/instrumentation.mjs')).instrumentation(workspace)
+  : null;
+if (diagnostic) common.push(...diagnostic.flags);
 const excluded = new Set(['LegacyBridge.cpp','LegacyCallbacks.cpp','Exports.cpp','Freestanding.cpp',thcrap?'LocalizationStub.cpp':'Localization.cpp']);
 const sources=readdirSync(resolve(root,'cpp/game')).filter(n=>n.endsWith('.cpp')&&!excluded.has(n)).map(n=>'cpp/game/'+n);
 const hud=webRoomHudBuild(commonRoot,out);
@@ -55,6 +58,7 @@ const fixture = fixtures
   ? (await import('../../../tests/runtime/multiplayer-fixtures.mjs')).multiplayerFixtures(game)
   : null;
 if (fixture) sources.push(fixture.source);
+if (diagnostic) sources.push(...diagnostic.sources);
 const headers = [
   ...headerInputs(commonInclude, resolve(commonRoot, 'browser'), imgui, shared,
     resolve(workspace, 'portable/numeric'), resolve(workspace, 'portable/input')),
@@ -64,7 +68,7 @@ const headers = [
 ];
 const soft = resolve(root, 'cpp/rebuild/third_party/softfloat.c');
 const units = [...sources, renderer, soft];
-await printRuntimeInputs({workspace, root, sources: units, headers: [catalog, ...headers, ...roomHudInputs], flags});
+await printRuntimeInputs({workspace, root, sources: units, headers: [catalog, ...diagnostic?.inputs ?? [], ...headers, ...roomHudInputs], flags});
 if(printPlan){console.log(JSON.stringify({game,profile,variant:multiplayer?'multiplayer':'normal',outputDirectory:out,flags,linkFlags,sources},null,2));process.exit(0);}
 const inputs = [import.meta.filename, catalog, resolve(workspace, 'portable/common-root.mjs'),
   resolve(workspace, 'portable', game + '-services.json'),
@@ -72,6 +76,10 @@ const inputs = [import.meta.filename, catalog, resolve(workspace, 'portable/comm
 // The fixture lives outside the production source roots. Keep its source
 // and the selecting module in this diagnostic build's identity.
 if (fixture) inputs.push(fixture.source, resolve(workspace, '../../tests/runtime/multiplayer-fixtures.mjs'));
+if (diagnostic) {
+  inputs.push(...diagnostic.inputs, ...diagnostic.sources.map(source => resolve(root, source)));
+}
+const compileFlags = diagnostic ? [...flags, ...diagnostic.prepare(out, readFileSync)] : flags;
 const notice = resolve(root, 'cpp/game/THPRAC-LICENSE.txt');
 if (existsSync(notice)) inputs.push(notice);
 rmSync(resolve(out, 'build.json'), {force: true});
@@ -83,10 +91,10 @@ if (multiplayer) hud.generate();
 
 console.log('Build ' + game + ' C++ / SDL3 / Emscripten');
 // Populate SDL's port cache once before parallel translation units use it.
-const rendererObject = await compiler.compile(renderer, flags);
+const rendererObject = await compiler.compile(renderer, compileFlags);
 const softObject = await compiler.compile(soft, [...common, '-std=c11', '-DSOFTFLOAT_FAST_INT64', '-DINLINE_LEVEL=5']);
 const buildJobs = Math.max(1, Math.min(16, Number.parseInt(process.env.TH_BUILD_JOBS, 10) || 4));
-const outputs = await compiler.compileAll(sources.map(source => resolve(root, source)), flags, buildJobs);
+const outputs = await compiler.compileAll(sources.map(source => resolve(root, source)), compileFlags, buildJobs);
 const program = sdlProgramFiles(game);
 const output = resolve(out, program.loader);
 const hostImports=[];

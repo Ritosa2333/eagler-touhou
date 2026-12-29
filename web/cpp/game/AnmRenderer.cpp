@@ -1,6 +1,5 @@
 #include <eagler/compiler/Intrinsics.hpp>
 #include "AnmRenderer.hpp"
-#include "PresentationAudit.hpp"
 #ifdef TH_ENABLE_MULTIPLAYER_GAMEPLAY
 #include "../multiplayer/LiveMotionObservation.hpp"
 #endif
@@ -130,7 +129,7 @@ i32 AnmRenderer::submit(const AnmVm& vm,u32 flags,bool flip_u){
     if(manager.current_texture!=vm.sprite->texture){manager.current_texture=vm.sprite->texture;flush();environment.set_texture(manager.current_texture);}
     if(manager.cached_draw_state[2]!=1){flush();manager.cached_draw_state[2]=1;}
     if(!(flags&2)){u32 color=vm.flags&0x8000?vm.secondary_color:vm.color;if(manager.tint_enabled){u32 result=0;for(u32 shift=0;shift<32;shift+=8)result|=modulate_channel(color>>shift,manager.tint>>shift)<<shift;color=result;}for(u32 i=0;i<4;++i)q[i].color=color;}
-    presentation_audit::capture(vm,q,4);apply_state(vm);
+    apply_state(vm);
 #ifdef TH_ENABLE_MULTIPLAYER_GAMEPLAY
     if(multiplayer::live_motion::capture_active)
         multiplayer::live_motion::CaptureQuad(vm,q,*environment.viewport);
