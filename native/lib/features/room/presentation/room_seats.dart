@@ -8,6 +8,27 @@ class _SeatRequest {
 }
 
 extension _RoomSeats on RoomController {
+  Future<void> _restoreLoadout(int epoch) async {
+    if (!_current(epoch)) return;
+    _pendingLoadout = null;
+    final read = readLoadout;
+    final rules = game.multiplayerRules;
+    if (_preferredLoadout != null ||
+        read == null ||
+        rules == null ||
+        rules.loadoutFields.isEmpty) {
+      return;
+    }
+    try {
+      final saved = await read(game);
+      if (_current(epoch) && saved != null && rules.acceptsLoadout(saved)) {
+        _preferredLoadout = saved;
+      }
+    } on Exception {
+      // An unavailable local preference must not block admission.
+    }
+  }
+
   bool _seatAvailable(int index) {
     final state = snapshot;
     return connected &&
@@ -80,7 +101,7 @@ extension _RoomSeats on RoomController {
         'type': 'take-seat',
         'nativeRuntime': true,
         'seat': seat,
-        'loadout': 0,
+        'loadout': loadout,
         'movementMode': input.movementMode,
         'touchEnabled': input.touchEnabled,
       });
@@ -117,6 +138,16 @@ extension _RoomSeats on RoomController {
     required bool changedRole,
     required bool changedRun,
   }) {
+    final seat = localSeat;
+    final confirmed = seat == null ? null : snapshot!.seats[seat]?.loadout;
+    if (changedRole || changedRun || confirmed == _pendingLoadout) {
+      _pendingLoadout = null;
+    }
+    if (!loadoutPending &&
+        confirmed != null &&
+        game.multiplayerRules?.acceptsLoadout(confirmed) == true) {
+      _preferredLoadout = confirmed;
+    }
     final pendingSeat = _pendingSeat?.seat;
     // A Relay acknowledgement for the previous destination may arrive while
     // the next click is checking input. Preserve that click only. A ready

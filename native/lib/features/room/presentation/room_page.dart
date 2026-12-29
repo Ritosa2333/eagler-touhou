@@ -103,6 +103,7 @@ class _RoomPageState extends State<RoomPage> {
       relay: relay,
       request: widget.request,
       readInput: _readRoomInput,
+      readLoadout: widget.launcher.preferences.roomLoadout,
       readRoomBuild: widget.launcher.roomBuild,
       onMovementRestricted: () => unawaited(_correctRoomMovement()),
       onPhrase: (phrase) {
@@ -746,6 +747,7 @@ class _RoomPageState extends State<RoomPage> {
             ),
           ),
         ),
+        if (room.showLoadout) _loadoutControls(context, room),
         _spectators(context, room, snapshot, ratings, panelFill),
       ],
     );
@@ -1056,6 +1058,22 @@ class _RoomPageState extends State<RoomPage> {
                 label,
                 style: text.titleSmall,
                 maxLines: 1,
+                overflow: TextOverflow.ellipsis,
+              ),
+            if (room.game.multiplayerRules case final rules?
+                when rules.acceptsLoadout(participant.loadout))
+              Text(
+                rules.loadoutFields
+                    .map(
+                      (field) =>
+                          field.labels[bundledLanguage(
+                            Localizations.localeOf(context),
+                          )]![participant.loadout],
+                    )
+                    .join(' · '),
+                style: text.bodySmall?.copyWith(color: muted),
+                textAlign: TextAlign.center,
+                maxLines: 2,
                 overflow: TextOverflow.ellipsis,
               ),
             if (ratings != null && participant.account != null)

@@ -1,6 +1,38 @@
 part of 'room_page.dart';
 
 extension on _RoomPageState {
+  Future<void> _chooseLoadout(RoomSession room, int? index) async {
+    if (_launching || _leaving || index == null || !room.setLoadout(index)) {
+      return;
+    }
+    try {
+      await widget.launcher.preferences.saveRoomLoadout(room.game, index);
+    } on Exception {
+      if (mounted) _notice(context.strings.inputSaveFailed);
+    }
+  }
+
+  Widget _loadoutControls(BuildContext context, RoomSession room) {
+    final language = bundledLanguage(Localizations.localeOf(context));
+    final rules = room.game.multiplayerRules!;
+    return Wrap(
+      alignment: WrapAlignment.center,
+      spacing: 8,
+      runSpacing: 4,
+      children: [
+        for (final field in rules.loadoutChoices(room.loadout, language))
+          LauncherSelect<int>(
+            label: field.title,
+            value: room.loadout,
+            labels: field.labels,
+            onChanged: room.canChangeLoadout && !_launching && !_leaving
+                ? (value) => _chooseLoadout(room, value)
+                : null,
+          ),
+      ],
+    );
+  }
+
   Widget _actions(
     BuildContext context,
     RoomSession room,
@@ -47,7 +79,9 @@ extension on _RoomPageState {
     final textOnlyLaunch =
         compactLeaveSeat &&
         launchButtonWidth + 2 * (iconTarget + spacing) > available;
-    final launch = connected && !_launching ? () => _launch(room) : null;
+    final launch = connected && !_launching && !room.loadoutPending
+        ? () => _launch(room)
+        : null;
     final colors = Theme.of(context).colorScheme;
     final secondary = TextButton.styleFrom(
       foregroundColor: colors.onSurface,

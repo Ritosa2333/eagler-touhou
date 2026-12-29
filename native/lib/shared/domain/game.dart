@@ -202,12 +202,19 @@ typedef RoomTimingPolicy = ({
   int manualDelayLimit,
 });
 
+typedef RoomLoadoutField = ({
+  Map<String, String> title,
+  List<int> values,
+  Map<String, List<String>> labels,
+});
+
 class MultiplayerRules {
   const MultiplayerRules({
     required this.product,
     required this.playerCounts,
     required this.difficulties,
     this.selectInGame = false,
+    this.loadoutFields = const [],
     this.challengeMode = false,
     this.timing,
   });
@@ -217,6 +224,17 @@ class MultiplayerRules {
     return MultiplayerRules(
       product: row['product'] as String,
       selectInGame: row['selectInGame'] == true,
+      loadoutFields: [
+        for (final field in row['loadoutFields'] as List? ?? const [])
+          (
+            title: Map<String, String>.from(field['title'] as Map),
+            values: List<int>.from(field['values'] as List),
+            labels: {
+              for (final entry in (field['labels'] as Map).entries)
+                entry.key as String: List<String>.from(entry.value as List),
+            },
+          ),
+      ],
       challengeMode: row['challengeMode'] == true,
       timing:
           timing is Map<String, dynamic> && timing['manualDelayLimit'] is int
@@ -242,6 +260,36 @@ class MultiplayerRules {
   final bool selectInGame;
   final bool challengeMode;
   final RoomTimingPolicy? timing;
+  final List<RoomLoadoutField> loadoutFields;
+
+  bool acceptsLoadout(int index) =>
+      index >= 0 &&
+      loadoutFields.isNotEmpty &&
+      index < loadoutFields.first.values.length;
+
+  // Relay stores one flat index. Keep every other dimension fixed when
+  // switching a character, shot, support or spirit.
+  Iterable<({String title, Map<int, String> labels})> loadoutChoices(
+    int selected,
+    String language,
+  ) sync* {
+    if (!acceptsLoadout(selected)) return;
+    for (final field in loadoutFields) {
+      final labels = field.labels[language]!;
+      yield (
+        title: field.title[language]!,
+        labels: {
+          for (final (index, label) in labels.indexed)
+            if (loadoutFields.every(
+              (other) =>
+                  other == field ||
+                  other.values[index] == other.values[selected],
+            ))
+              index: label,
+        },
+      );
+    }
+  }
 }
 
 class Game {

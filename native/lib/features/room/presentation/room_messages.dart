@@ -38,6 +38,7 @@ extension _RoomMessages on RoomController {
           return;
         }
         game = next;
+        _preferredLoadout = null;
         _gameStart = null;
         _nativePairOnly = false;
         _startRequested = false;
@@ -56,6 +57,7 @@ extension _RoomMessages on RoomController {
           _movementRefused(raw['seat']);
           return;
         }
+        _pendingLoadout = null;
         final message = cleanLabel(raw['error'], 120);
         _phase = _phase.withNotice(
           RoomProblem.rejected,

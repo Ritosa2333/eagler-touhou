@@ -20,6 +20,7 @@ class RoomSession extends ChangeNotifier {
     void Function(String)? onPhrase,
     VoidCallback? onMovementRestricted,
     required RoomInputLoader readInput,
+    Future<int?> Function(Game)? readLoadout,
     Future<NativeRoomBuild?> Function(Game)? readRoomBuild,
     RoomRepository? repository,
   }) : controller = RoomController(
@@ -30,6 +31,7 @@ class RoomSession extends ChangeNotifier {
          onPhrase: onPhrase,
          onMovementRestricted: onMovementRestricted,
          readInput: readInput,
+         readLoadout: readLoadout,
          readRoomBuild: readRoomBuild,
        ) {
     controller.addListener(notifyListeners);
@@ -55,6 +57,11 @@ class RoomSession extends ChangeNotifier {
   bool get ownsRoom => controller.ownsRoom;
   bool get restrictsMovement => controller.restrictsMovement;
   bool get restrictsLocalMovement => controller.restrictsLocalMovement;
+  int get loadout => controller.loadout;
+  bool get loadoutPending => controller.loadoutPending;
+  bool get showLoadout => controller.showLoadout;
+  bool get canChangeLoadout => controller.canChangeLoadout;
+  bool setLoadout(int index) => controller.setLoadout(index);
   bool get canChooseStartupRoute => controller.canChooseStartupRoute;
   void setStartupRoute(String route) => controller.setStartupRoute(route);
   bool get canStart => controller.canStart;

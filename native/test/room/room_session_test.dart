@@ -983,6 +983,41 @@ void main() {
             ),
             '$title 作品规则写入并回读',
           );
+          if (title == 'th05') {
+            final guest = connect(RoomRequest(game: game, code: session.code));
+            await _until(guest, () => guest.connected, '访客进入选机大厅');
+            expect(guest.setLoadout(1), isTrue);
+            await guest.takeSeat(1);
+            await _until(
+              session,
+              () => session.snapshot!.seats[1]?.loadout == 1,
+              '访客带选机入座',
+            );
+            await _until(guest, () => guest.localSeat == 1, '访客就座');
+            final build = (generation: '1' * 64, webRtc: true);
+            await session.prepareNativeGame(build);
+            await guest.prepareNativeGame(build);
+            await _until(session, () => session.canStart, '双方准备');
+            final previous = session.snapshot!.settingsVersion!;
+            expect(guest.setLoadout(3), isTrue);
+            await _until(
+              session,
+              () => session.snapshot!.seats[1]?.loadout == 3,
+              '房主看见访客更换自机',
+            );
+            expect(session.snapshot!.seats.first!.loadout, 0);
+            expect(
+              session.snapshot!.seats.every((seat) => !seat!.ready),
+              isTrue,
+            );
+            expect(session.snapshot!.settingsVersion, greaterThan(previous));
+            expect(session.canStart, isFalse);
+            await _until(guest, () => !guest.loadoutPending, '访客选机已确认');
+            guest.spectate();
+            await _until(guest, () => guest.watching, '访客转为观众');
+            expect(guest.setLoadout(0), isFalse);
+            await guest.leave();
+          }
           if (title == 'th09') {
             final interrupted = _DropStart();
             final opponent = connect(

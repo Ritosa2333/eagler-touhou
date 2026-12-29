@@ -21,6 +21,7 @@ import 'package:touhouonline/features/lobby/domain/lobby_models.dart';
 import 'package:touhouonline/shared/domain/room_common.dart';
 import 'package:touhouonline/features/lobby/presentation/lobby_page.dart';
 import 'package:touhouonline/features/room/presentation/room_page.dart';
+import 'package:touhouonline/shared/ui/launcher_controls.dart';
 import 'package:touhouonline/shared/ui/launcher_panel.dart';
 import 'package:touhouonline/features/room/domain/room_phrases.dart';
 import 'package:touhouonline/features/room/presentation/room_quick_picker.dart';
@@ -99,6 +100,9 @@ class _RoomServer {
       final command = jsonDecode(raw as String) as Map<String, dynamic>;
       commands.add(command);
       switch (command['type']) {
+        case 'set-loadout':
+          mine['loadout'] = command['loadout'];
+          publish();
         case 'startup-route':
           mine['startupRoute'] = command['route'];
           publish();
@@ -260,9 +264,11 @@ void main() {
   final settingsOutput = Platform.environment['TOUHOU_ROOM_SETTINGS_CAPTURE'];
   final policyOutput = Platform.environment['TOUHOU_ROOM_POLICY_CAPTURE'];
   late final Map<String, dynamic> fixture;
-  late final Game th05;
+  late final Game th05, th06;
   setUpAll(() async {
-    th05 = (await Game.load()).singleWhere((game) => game.id == 'th05');
+    final games = await Game.load();
+    th05 = games.singleWhere((game) => game.id == 'th05');
+    th06 = games.singleWhere((game) => game.id == 'th06');
     fixture = jsonDecode(
       File('tools/room-fixture.json').readAsStringSync(),
     ) as Map<String, dynamic>;
@@ -489,6 +495,94 @@ void main() {
       }
     });
   }
+
+  testWidgets(
+    'room preserves the shot when switching character on a narrow phone',
+    (tester) async {
+      _viewport(tester, const Size(320, 640));
+      const language = LauncherLanguage.english;
+      final strings = lookupLauncherStrings(language.locale);
+      final game = th06;
+      final preferences = GamePreferenceStore(KeyValueStore());
+      final server = (await tester.runAsync(
+        () async => _RoomServer(
+          await HttpServer.bind(InternetAddress.loopbackIPv4, 0),
+          fixture,
+        ),
+      ))!;
+      try {
+        await HttpOverrides.runWithHttpOverrides(() async {
+          await tester.pumpWidget(
+            launcher.fixture(
+              preferences: LauncherPreferences(
+                KeyValueStore(),
+                ThemeMode.dark,
+                true,
+                language: language,
+              ),
+              gamePreferences: preferences,
+              lobbyDirectory: _RoomDirectory(server.address, game),
+              accountApi: launcher.FixtureAccountApi(),
+              games: [game],
+            ),
+          );
+          await tester.pumpAndSettle();
+          await tester.runAsync(() => _enter(tester, strings));
+          final selectors = find.byType(LauncherSelect<int>);
+          expect(selectors, findsNWidgets(2));
+          Future<void> select(int field, int index) async {
+            final picker = selectors.at(field);
+            final label = tester
+                .widget<LauncherSelect<int>>(picker)
+                .labels[index]!;
+            await _tap(tester, picker);
+            await _tap(tester, find.widgetWithText(MenuItemButton, label));
+            await tester.runAsync(
+              () => _until(
+                tester,
+                () =>
+                    tester.widget<LauncherSelect<int>>(picker).onChanged !=
+                    null,
+              ),
+            );
+            expect(server.commands.last, {
+              'type': 'set-loadout',
+              'loadout': index,
+            });
+          }
+
+          await select(1, 1);
+          await select(0, 3);
+          expect(
+            tester.widget<LauncherSelect<int>>(selectors.last).labels[3],
+            '[B] Laser',
+          );
+          expect(await preferences.roomLoadout(game), 3);
+          expect(await preferences.roomLoadout(th05), isNull);
+          await tester.runAsync(() async {
+            await tester.tap(_roomAction(strings.roomWatch));
+            await _until(
+              tester,
+              () => find.text(strings.roomLeaveSpectator).evaluate().isNotEmpty,
+            );
+            expect(selectors, findsNothing);
+            await tester.binding.handlePopRoute();
+            await _until(
+              tester,
+              () => find.byType(RoomPage).evaluate().isEmpty,
+            );
+            await _until(tester, () => server.leaveReason == 'leave room');
+          });
+          await tester.pumpAndSettle();
+          expect(find.byType(LobbyPage), findsOneWidget);
+          expect(tester.takeException(), isNull);
+        }, _WebSocketOverride());
+      } finally {
+        await tester.pumpWidget(const SizedBox.shrink());
+        await tester.runAsync(server.close);
+      }
+    },
+  );
 
   for (final (device, size, language) in [
     ('desktop', const Size(1440, 734), LauncherLanguage.simplifiedChinese),

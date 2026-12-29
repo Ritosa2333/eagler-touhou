@@ -5,6 +5,11 @@ import {PRODUCT_GAMES,PRODUCT_IDS,gameIdForProduct,isMultiplayerProductId,multip
 import {bookGameShortTitle} from '../../launcher/app/components/launcher/products.ts';
 import {createKeyboardPreferences} from '../../launcher/src/launcher/keyboard-preferences.mts';
 import {defaultGamepadProfile} from '../../launcher/src/launcher/gamepad-mapping.mts';
+import {roomLoadoutFieldConfig} from '../../launcher/app/models/room-loadout-fields.ts';
+import messageKeys from '../../launcher/messages/keys.json' with {type:'json'};
+import zh from '../../launcher/messages/zh-CN.json' with {type:'json'};
+import en from '../../launcher/messages/en.json' with {type:'json'};
+import ja from '../../launcher/messages/ja.json' with {type:'json'};
 import {localKeyboardPreset} from '../../launcher/src/launcher/th09-local-input.mts';
 import {touchLayoutControlMeta,touchLayoutScaleMin,touchLayoutScaleMax} from '../../launcher/src/launcher/touch-layout-model.mts';
 import {replayStorageLocation} from '../../launcher/src/launcher/replay-storage-policy.mts';
@@ -14,11 +19,38 @@ if (!source) throw new Error('Usage: bun native/tools/generate-catalog.mjs <site
 const directory=new URL('../assets/',import.meta.url);
 const gameCatalog=new URL('game_catalog.json',directory);
 
+// Reuse the room's field order, localized labels and flat Relay indices.
+function roomLoadouts(id) {
+  const config=PRODUCT_GAMES[id].multiplayer;
+  if (!config || config.inGameSelection || config.inGameCharacterSelection || config.loadouts.length<2) return;
+  const {loadouts,loadoutFields}=roomLoadoutFieldConfig(id,config);
+  const fields=loadoutFields??[{
+    labelKey:loadouts.every(row=>row.character===loadouts[0].character)?'multiplayer.shotType':'multiplayer.character',
+  }];
+  const localized=render=>Object.fromEntries(Object.entries({'zh-CN':zh,en,ja}).map(([locale,messages])=>[
+    locale,render(key=>{
+      const entry=messageKeys[key], value=messages[entry?.id];
+      if (!entry || entry.params.length || typeof value!=='string') throw new Error('Missing literal '+locale+'/'+key);
+      return value;
+    }),
+  ]));
+  return fields.map((field,i)=>{
+    const options=loadouts.map((row,index)=>row.selection?.[i]??{value:index,labelKey:row.labelKey});
+    return {
+      title:localized(t=>t(field.labelKey)),
+      values:options.map(option=>option.value),
+      labels:localized(t=>options.map(({value,labelKey})=>
+        (field.lettered?'['+String.fromCharCode(65+value)+'] ':'')+t(labelKey))),
+    };
+  });
+}
+
 // A host update must leave the selected release, DATA identities, covers and
 // player-facing product availability unchanged.
 if (source==='--refresh-launch') {
   const catalog=JSON.parse(await readFile(gameCatalog,'utf8'));
-  for (const {id,multiplayer,settings} of catalog) {
+  for (const {id,multiplayer,settings,multiplayerRules} of catalog) {
+    if (multiplayerRules) multiplayerRules.loadoutFields=roomLoadouts(id);
     const profiles=nativeLaunchProfiles(id,multiplayer);
     for (const key of ['nativeLaunch','desktopLaunch']) {
       if (profiles[key]) settings[key]=profiles[key];
@@ -91,7 +123,7 @@ const games=available.filter(id=>!isMultiplayerProductId(id)).map(id=>{
     ...(mp && { multiplayerRules: { product:mp, playerCounts:game.multiplayer.playerCounts,
       difficulties:game.multiplayer.difficulties, selectInGame:game.multiplayer.inGameSelection===true,
       challengeMode:game.multiplayer.gameplay==='cooperative'&&game.multiplayer.challengeMode!==false,
-      ...(timing && {timing}) } }),
+      ...(timing && {timing}), loadoutFields:roomLoadouts(id) } }),
     data,
     ...(game.package.maxImportBytes && {packageMaxBytes:game.package.maxImportBytes}),
     files,settings:{highRefresh:game.support.highRefreshRate===true,features,

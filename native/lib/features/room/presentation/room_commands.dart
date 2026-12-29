@@ -60,7 +60,44 @@ extension RoomCommands on RoomController {
     }
   }
 
+  int get loadout => _pendingLoadout ?? _preferredLoadout ?? 0;
+  bool get loadoutPending => _pendingLoadout != null;
+  bool get showLoadout =>
+      snapshot?.waiting == true &&
+      !watching &&
+      !_wantWatch &&
+      game.multiplayerRules?.loadoutFields.isNotEmpty == true;
+
+  bool get canChangeLoadout =>
+      showLoadout &&
+      connected &&
+      !_startRequested &&
+      _gameSerial == null &&
+      _requestedSeats.isEmpty &&
+      !loadoutPending;
+
+  bool setLoadout(int index) {
+    if (!canChangeLoadout ||
+        index == loadout ||
+        !game.multiplayerRules!.acceptsLoadout(index)) {
+      return false;
+    }
+    if (localSeat == null) {
+      _preferredLoadout = index;
+    } else {
+      if (!_send({'type': 'set-loadout', 'loadout': index})) return false;
+      _pendingLoadout = index;
+      // Cancel local readiness checks even before the new roster arrives.
+      _seatRevision++;
+      _programCheckId = null;
+      _preparedGeneration = null;
+    }
+    _roomChanged();
+    return true;
+  }
+
   bool get canStart =>
+      !loadoutPending &&
       !_unsupportedTransport &&
       ownsRoom &&
       snapshot?.seats.every(
@@ -96,7 +133,12 @@ extension RoomCommands on RoomController {
     final seat = localSeat;
     final seatRevision = _seatRevision;
     final settingsVersion = snapshot?.settingsVersion;
-    if (!connected || snapshot?.waiting != true || seat == null) return;
+    if (!connected ||
+        loadoutPending ||
+        snapshot?.waiting != true ||
+        seat == null) {
+      return;
+    }
     if (!checkNativeBuild(build)) return;
     if (_actOnReadySeat()) return;
     final input = await readInput(

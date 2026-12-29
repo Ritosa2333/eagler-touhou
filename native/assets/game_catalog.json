@@ -28,7 +28,42 @@
         "measuredStartup": true,
         "runtimeTiming": false,
         "manualDelayLimit": 9
-      }
+      },
+      "loadoutFields": [
+        {
+          "title": {
+            "zh-CN": "角色",
+            "en": "Character",
+            "ja": "キャラクター"
+          },
+          "values": [
+            0,
+            1,
+            2,
+            3
+          ],
+          "labels": {
+            "zh-CN": [
+              "博丽灵梦",
+              "雾雨魔理沙",
+              "魅魔",
+              "幽香"
+            ],
+            "en": [
+              "Reimu Hakurei",
+              "Marisa Kirisame",
+              "Mima",
+              "Yuuka"
+            ],
+            "ja": [
+              "博麗霊夢",
+              "霧雨魔理沙",
+              "魅魔",
+              "幽香"
+            ]
+          }
+        }
+      ]
     },
     "data": {
       "name": "th05.data",
@@ -117,7 +152,75 @@
         "Extra"
       ],
       "selectInGame": false,
-      "challengeMode": true
+      "challengeMode": true,
+      "loadoutFields": [
+        {
+          "title": {
+            "zh-CN": "角色",
+            "en": "Character",
+            "ja": "キャラクター"
+          },
+          "values": [
+            0,
+            0,
+            1,
+            1
+          ],
+          "labels": {
+            "zh-CN": [
+              "灵梦",
+              "灵梦",
+              "魔理沙",
+              "魔理沙"
+            ],
+            "en": [
+              "Reimu",
+              "Reimu",
+              "Marisa",
+              "Marisa"
+            ],
+            "ja": [
+              "霊夢",
+              "霊夢",
+              "魔理沙",
+              "魔理沙"
+            ]
+          }
+        },
+        {
+          "title": {
+            "zh-CN": "机体类型",
+            "en": "Shot type",
+            "ja": "ショットタイプ"
+          },
+          "values": [
+            0,
+            1,
+            0,
+            1
+          ],
+          "labels": {
+            "zh-CN": [
+              "[A] 诱导",
+              "[B] 前方集中",
+              "[A] 魔法导弹",
+              "[B] 激光"
+            ],
+            "en": [
+              "[A] Homing",
+              "[B] Focused forward",
+              "[A] Magic missile",
+              "[B] Laser"
+            ],
+            "ja": [
+              "[A] 誘導",
+              "[B] 前方集中",
+              "[A] マジックミサイル",
+              "[B] レーザー"
+            ]
+          }
+        }
+      ]
     },
     "data": {
       "name": "th06.data",
@@ -235,7 +338,91 @@
         "Phantasm"
       ],
       "selectInGame": false,
-      "challengeMode": true
+      "challengeMode": true,
+      "loadoutFields": [
+        {
+          "title": {
+            "zh-CN": "角色",
+            "en": "Character",
+            "ja": "キャラクター"
+          },
+          "values": [
+            0,
+            0,
+            1,
+            1,
+            2,
+            2
+          ],
+          "labels": {
+            "zh-CN": [
+              "灵梦",
+              "灵梦",
+              "魔理沙",
+              "魔理沙",
+              "咲夜",
+              "咲夜"
+            ],
+            "en": [
+              "Reimu",
+              "Reimu",
+              "Marisa",
+              "Marisa",
+              "Sakuya",
+              "Sakuya"
+            ],
+            "ja": [
+              "霊夢",
+              "霊夢",
+              "魔理沙",
+              "魔理沙",
+              "咲夜",
+              "咲夜"
+            ]
+          }
+        },
+        {
+          "title": {
+            "zh-CN": "机体类型",
+            "en": "Shot type",
+            "ja": "ショットタイプ"
+          },
+          "values": [
+            0,
+            1,
+            0,
+            1,
+            0,
+            1
+          ],
+          "labels": {
+            "zh-CN": [
+              "[A] 诱导",
+              "[B] 前方集中",
+              "[A] 魔法导弹",
+              "[B] 激光",
+              "[A] 锁定飞刀",
+              "[B] 广角飞刀"
+            ],
+            "en": [
+              "[A] Homing",
+              "[B] Focused forward",
+              "[A] Magic missile",
+              "[B] Laser",
+              "[A] Lock-on knives",
+              "[B] Wide knives"
+            ],
+            "ja": [
+              "[A] 誘導",
+              "[B] 前方集中",
+              "[A] マジックミサイル",
+              "[B] レーザー",
+              "[A] ロックオンナイフ",
+              "[B] 広角ナイフ"
+            ]
+          }
+        }
+      ]
     },
     "data": {
       "name": "th07.data",
@@ -451,7 +638,74 @@
         "measuredStartup": true,
         "runtimeTiming": false,
         "manualDelayLimit": 9
-      }
+      },
+      "loadoutFields": [
+        {
+          "title": {
+            "zh-CN": "角色",
+            "en": "Character",
+            "ja": "キャラクター"
+          },
+          "values": [
+            0,
+            1,
+            2,
+            3,
+            4,
+            5,
+            6,
+            7,
+            8,
+            9,
+            10,
+            11
+          ],
+          "labels": {
+            "zh-CN": [
+              "灵梦 & 紫",
+              "魔理沙 & 爱丽丝",
+              "咲夜 & 蕾米莉亚",
+              "妖梦 & 幽幽子",
+              "灵梦",
+              "紫",
+              "魔理沙",
+              "爱丽丝",
+              "咲夜",
+              "蕾米莉亚",
+              "妖梦",
+              "幽幽子"
+            ],
+            "en": [
+              "Reimu & Yukari",
+              "Marisa & Alice",
+              "Sakuya & Remilia",
+              "Youmu & Yuyuko",
+              "Reimu",
+              "Yukari",
+              "Marisa",
+              "Alice",
+              "Sakuya",
+              "Remilia",
+              "Youmu",
+              "Yuyuko"
+            ],
+            "ja": [
+              "霊夢＆紫",
+              "魔理沙＆アリス",
+              "咲夜＆レミリア",
+              "妖夢＆幽々子",
+              "霊夢",
+              "紫",
+              "魔理沙",
+              "アリス",
+              "咲夜",
+              "レミリア",
+              "妖夢",
+              "幽々子"
+            ]
+          }
+        }
+      ]
     },
     "data": {
       "name": "th08.data",
@@ -699,7 +953,91 @@
         "measuredStartup": true,
         "runtimeTiming": false,
         "manualDelayLimit": 9
-      }
+      },
+      "loadoutFields": [
+        {
+          "title": {
+            "zh-CN": "角色",
+            "en": "Character",
+            "ja": "キャラクター"
+          },
+          "values": [
+            0,
+            0,
+            0,
+            1,
+            1,
+            1
+          ],
+          "labels": {
+            "zh-CN": [
+              "灵梦",
+              "灵梦",
+              "灵梦",
+              "魔理沙",
+              "魔理沙",
+              "魔理沙"
+            ],
+            "en": [
+              "Reimu",
+              "Reimu",
+              "Reimu",
+              "Marisa",
+              "Marisa",
+              "Marisa"
+            ],
+            "ja": [
+              "霊夢",
+              "霊夢",
+              "霊夢",
+              "魔理沙",
+              "魔理沙",
+              "魔理沙"
+            ]
+          }
+        },
+        {
+          "title": {
+            "zh-CN": "机体类型",
+            "en": "Shot type",
+            "ja": "ショットタイプ"
+          },
+          "values": [
+            0,
+            1,
+            2,
+            0,
+            1,
+            2
+          ],
+          "labels": {
+            "zh-CN": [
+              "[A] 诱导",
+              "[B] 前方集中",
+              "[C] 封印",
+              "[A] 高威力",
+              "[B] 贯通激光",
+              "[C] 固定子机"
+            ],
+            "en": [
+              "[A] Homing",
+              "[B] Focused forward",
+              "[C] Sealing",
+              "[A] Power",
+              "[B] Piercing",
+              "[C] Fixed options"
+            ],
+            "ja": [
+              "[A] 誘導",
+              "[B] 前方集中",
+              "[C] 封印",
+              "[A] 高威力",
+              "[B] 貫通レーザー",
+              "[C] 設置オプション"
+            ]
+          }
+        }
+      ]
     },
     "data": {
       "name": "th10.data",
@@ -834,7 +1172,91 @@
         "measuredStartup": true,
         "runtimeTiming": false,
         "manualDelayLimit": 9
-      }
+      },
+      "loadoutFields": [
+        {
+          "title": {
+            "zh-CN": "角色",
+            "en": "Character",
+            "ja": "キャラクター"
+          },
+          "values": [
+            0,
+            0,
+            0,
+            1,
+            1,
+            1
+          ],
+          "labels": {
+            "zh-CN": [
+              "灵梦",
+              "灵梦",
+              "灵梦",
+              "魔理沙",
+              "魔理沙",
+              "魔理沙"
+            ],
+            "en": [
+              "Reimu",
+              "Reimu",
+              "Reimu",
+              "Marisa",
+              "Marisa",
+              "Marisa"
+            ],
+            "ja": [
+              "霊夢",
+              "霊夢",
+              "霊夢",
+              "魔理沙",
+              "魔理沙",
+              "魔理沙"
+            ]
+          }
+        },
+        {
+          "title": {
+            "zh-CN": "支援角色",
+            "en": "Support",
+            "ja": "支援キャラ"
+          },
+          "values": [
+            0,
+            1,
+            2,
+            0,
+            1,
+            2
+          ],
+          "labels": {
+            "zh-CN": [
+              "[A] 紫",
+              "[B] 萃香",
+              "[C] 文",
+              "[A] 爱丽丝",
+              "[B] 帕秋莉",
+              "[C] 荷取"
+            ],
+            "en": [
+              "[A] Yukari",
+              "[B] Suika",
+              "[C] Aya",
+              "[A] Alice",
+              "[B] Patchouli",
+              "[C] Nitori"
+            ],
+            "ja": [
+              "[A] 紫",
+              "[B] 萃香",
+              "[C] 文",
+              "[A] アリス",
+              "[B] パチュリー",
+              "[C] にとり"
+            ]
+          }
+        }
+      ]
     },
     "data": {
       "name": "th11.dat",
@@ -961,7 +1383,91 @@
         "measuredStartup": true,
         "runtimeTiming": false,
         "manualDelayLimit": 9
-      }
+      },
+      "loadoutFields": [
+        {
+          "title": {
+            "zh-CN": "角色",
+            "en": "Character",
+            "ja": "キャラクター"
+          },
+          "values": [
+            0,
+            0,
+            1,
+            1,
+            2,
+            2
+          ],
+          "labels": {
+            "zh-CN": [
+              "灵梦",
+              "灵梦",
+              "魔理沙",
+              "魔理沙",
+              "早苗",
+              "早苗"
+            ],
+            "en": [
+              "Reimu",
+              "Reimu",
+              "Marisa",
+              "Marisa",
+              "Sanae",
+              "Sanae"
+            ],
+            "ja": [
+              "霊夢",
+              "霊夢",
+              "魔理沙",
+              "魔理沙",
+              "早苗",
+              "早苗"
+            ]
+          }
+        },
+        {
+          "title": {
+            "zh-CN": "机体类型",
+            "en": "Shot type",
+            "ja": "ショットタイプ"
+          },
+          "values": [
+            0,
+            1,
+            0,
+            1,
+            0,
+            1
+          ],
+          "labels": {
+            "zh-CN": [
+              "[A] 前方集中",
+              "[B] 诱导",
+              "[A] 贯通激光",
+              "[B] 广范围",
+              "[A] 诱导蛇弹",
+              "[B] 炸裂蛙弹"
+            ],
+            "en": [
+              "[A] Focused forward",
+              "[B] Homing",
+              "[A] Piercing",
+              "[B] Spread",
+              "[A] Homing snakes",
+              "[B] Exploding frogs"
+            ],
+            "ja": [
+              "[A] 前方集中",
+              "[B] 誘導",
+              "[A] 貫通レーザー",
+              "[B] 広範囲",
+              "[A] 誘導蛇弾",
+              "[B] 炸裂カエル弾"
+            ]
+          }
+        }
+      ]
     },
     "data": {
       "name": "th12.dat",
@@ -1106,7 +1612,42 @@
         "measuredStartup": true,
         "runtimeTiming": false,
         "manualDelayLimit": 9
-      }
+      },
+      "loadoutFields": [
+        {
+          "title": {
+            "zh-CN": "角色",
+            "en": "Character",
+            "ja": "キャラクター"
+          },
+          "values": [
+            0,
+            1,
+            2,
+            3
+          ],
+          "labels": {
+            "zh-CN": [
+              "博丽灵梦",
+              "雾雨魔理沙",
+              "东风谷早苗",
+              "铃仙·优昙华院·因幡"
+            ],
+            "en": [
+              "Reimu Hakurei",
+              "Marisa Kirisame",
+              "Sanae Kochiya",
+              "Reisen Udongein Inaba"
+            ],
+            "ja": [
+              "博麗霊夢",
+              "霧雨魔理沙",
+              "東風谷早苗",
+              "鈴仙・優曇華院・イナバ"
+            ]
+          }
+        }
+      ]
     },
     "data": {
       "name": "th15.dat",
@@ -1236,7 +1777,115 @@
         "measuredStartup": false,
         "runtimeTiming": false,
         "manualDelayLimit": 9
-      }
+      },
+      "loadoutFields": [
+        {
+          "title": {
+            "zh-CN": "角色",
+            "en": "Character",
+            "ja": "キャラクター"
+          },
+          "values": [
+            0,
+            0,
+            0,
+            1,
+            1,
+            1,
+            2,
+            2,
+            2
+          ],
+          "labels": {
+            "zh-CN": [
+              "灵梦",
+              "灵梦",
+              "灵梦",
+              "魔理沙",
+              "魔理沙",
+              "魔理沙",
+              "妖梦",
+              "妖梦",
+              "妖梦"
+            ],
+            "en": [
+              "Reimu",
+              "Reimu",
+              "Reimu",
+              "Marisa",
+              "Marisa",
+              "Marisa",
+              "Youmu",
+              "Youmu",
+              "Youmu"
+            ],
+            "ja": [
+              "霊夢",
+              "霊夢",
+              "霊夢",
+              "魔理沙",
+              "魔理沙",
+              "魔理沙",
+              "妖夢",
+              "妖夢",
+              "妖夢"
+            ]
+          }
+        },
+        {
+          "title": {
+            "zh-CN": "动物灵",
+            "en": "Animal Spirit",
+            "ja": "動物霊"
+          },
+          "values": [
+            0,
+            1,
+            2,
+            0,
+            1,
+            2,
+            0,
+            1,
+            2
+          ],
+          "labels": {
+            "zh-CN": [
+              "狼灵",
+              "水獭灵",
+              "鹰灵",
+              "狼灵",
+              "水獭灵",
+              "鹰灵",
+              "狼灵",
+              "水獭灵",
+              "鹰灵"
+            ],
+            "en": [
+              "Wolf",
+              "Otter",
+              "Eagle",
+              "Wolf",
+              "Otter",
+              "Eagle",
+              "Wolf",
+              "Otter",
+              "Eagle"
+            ],
+            "ja": [
+              "オオカミ霊",
+              "カワウソ霊",
+              "オオワシ霊",
+              "オオカミ霊",
+              "カワウソ霊",
+              "オオワシ霊",
+              "オオカミ霊",
+              "カワウソ霊",
+              "オオワシ霊"
+            ]
+          }
+        }
+      ]
     },
     "data": {
       "name": "th17.dat",
