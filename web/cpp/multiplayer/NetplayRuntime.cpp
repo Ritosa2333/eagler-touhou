@@ -161,10 +161,8 @@ bool NetplayRuntime::DrainSpectatorFrames(){
 void NetplayRuntime::PublishConfirmedSpectatorFrames(){
     if(Correcting()||HasRollbackRequest()||retired_||spectator_||playback_||setup_.localPlayer!=0||
        spectator_publish_failed_)return;
-    const auto confirmed=core_.ConfirmedThroughAllRemotes();
-    const auto last=core_.LastSimulatedFrame();
-    if(confirmed==Netplay::INVALID_FRAME||last==Netplay::INVALID_FRAME)return;
-    const auto through=std::min(confirmed,last);
+    const auto through=ConfirmedFrame(),last=LastSimulatedFrame();
+    if(through==Netplay::INVALID_FRAME)return;
     if(transport_.SpectatorState()<0||(through>=spectator_stage_publisher_.Published()&&
        through-spectator_stage_publisher_.Published()>=Netplay::INPUT_HISTORY_SIZE)){
         spectator_publish_failed_=true;transport_.StopSpectators();return;}
@@ -313,9 +311,8 @@ const char* NetplayRuntime::NetworkError()const{
 }
 
 bool NetplayRuntime::CanRetireRun()const{
-    const auto last=core_.LastSimulatedFrame(),confirmed=core_.ConfirmedThroughAllRemotes();
-    if(!CanStart()||Correcting()||core_.HasRollbackRequest()||last==Netplay::INVALID_FRAME||
-       confirmed==Netplay::INVALID_FRAME||confirmed<last)return false;
+    const auto last=LastSimulatedFrame();
+    if(!CanStart()||last==Netplay::INVALID_FRAME||ConfirmedFrame()!=last)return false;
     if(spectator_)return true;
     return !network_enabled_||channel_.CanRetire(core_,last);
 }
@@ -324,17 +321,14 @@ bool NetplayRuntime::PrepareTransitionFence(bool local_results){
     if(!FlushNetworkInputs())return false;
     const auto last=core_.LastSimulatedFrame();
     if(!CanStart()||Correcting()||core_.HasRollbackRequest()||last==Netplay::INVALID_FRAME)return false;
-    if(spectator_||!network_enabled_){
-        const auto confirmed=core_.ConfirmedThroughAllRemotes();
-        return confirmed!=Netplay::INVALID_FRAME&&confirmed>=last;
-    }
+    if(spectator_||!network_enabled_)return ConfirmedFrame()==last;
     // Once the title has selected a different screen it no longer owns a
     // future gameplay frame that can naturally repair the current fast-lane
     // tail. Push the terminal input and ACK over the reliable lane now; both
     // peers keep pumping until SessionChannel's ordinary retirement fence is
     // actually satisfied.
     if(!channel_.FlushRetirementFence(core_,last,network_now_))return false;
-    if(local_results){const auto confirmed=core_.ConfirmedThroughAllRemotes();return confirmed!=Netplay::INVALID_FRAME&&confirmed>=last;}
+    if(local_results)return ConfirmedFrame()==last;
     return channel_.CanRetire(core_,last);
 }
 
@@ -428,7 +422,7 @@ bool NetplayRuntime::RecordSpectatorFrame(u32 frame,u32 stage,
 
 bool NetplayRuntime::Configure(const SessionSetup& setup,std::uint64_t sessionId) noexcept {
     if(!setup.configured||!sessionId)return false;
-    EndCorrection();input_gap_pacing_.Reset(network_now_);network_input_gap_tail_.Reset(network_now_);
+    timeline_={};input_gap_pacing_.Reset(network_now_);network_input_gap_tail_.Reset(network_now_);
     initial_wait_started_=false;initial_wait_since_=0;initial_wait_error_.clear();
     const u32 words[]{setup.version>=5?5u:setup.version>=4?4u:3u,setup.playerCount,setup.localPlayer,setup.difficulty,setup.seed,
         u32(sessionId),u32(sessionId>>32),setup.input_delay_auto?0u:setup.input_delay,setup.loadouts[0].character,setup.loadouts[0].shot,
@@ -462,7 +456,7 @@ void NetplayRuntime::Clear() noexcept {
     publication_tail_.Clear();
     FlushNetworkInputs();
     transport_.Close();channel_.Clear();calibration_.Clear();phase_debt_ms_=0;network_enabled_=false;network_now_=0;playback_=false;
-    EndCorrection();input_gap_pacing_.Reset(0);network_input_gap_tail_.Reset(0);
+    timeline_={};input_gap_pacing_.Reset(0);network_input_gap_tail_.Reset(0);
     network_gap_tail_enabled_=network_tail_presentation_enabled_=network_gap_pacing_locked_=false;
     initial_wait_started_=false;initial_wait_since_=0;initial_wait_error_.clear();
     spectator_=spectator_retired_=false;spectator_publish_frame_=spectator_receive_frame_=0;
@@ -479,7 +473,7 @@ bool NetplayRuntime::FinishGameplay(){
     if(local_results_)return true;
     if(ReadOnly()||!PrepareTransitionFence(true))return false;
     if(network_enabled_&&!setup_.localPlayer&&!spectator_publish_failed_){
-        if(!publication_tail_.Freeze(spectator_stage_publisher_,core_.ConfirmedThroughAllRemotes(),core_.LastSimulatedFrame(),
+        if(!publication_tail_.Freeze(spectator_stage_publisher_,ConfirmedFrame(),LastSimulatedFrame(),
             [&](std::uint32_t frame,auto& inputs){return ConfirmedInputs(frame,&inputs);},network_now_,{},true)){
             spectator_publish_failed_=true;transport_.StopSpectators();
         }
@@ -500,7 +494,7 @@ bool NetplayRuntime::RetireRun() noexcept {
         if(PreparingWorld()&&!spectator_timing_sent_)
             timing=Netplay::MakeAdonisSpectatorTiming(calibration_.Startup(),gate_.Config(),setup_.input_delay_auto).Encode();
         if((PreparingWorld()&&!spectator_timing_sent_&&timing.empty())||!publication_tail_.Freeze(
-            spectator_stage_publisher_,core_.ConfirmedThroughAllRemotes(),core_.LastSimulatedFrame(),
+            spectator_stage_publisher_,ConfirmedFrame(),LastSimulatedFrame(),
             [&](std::uint32_t frame,auto& inputs){return ConfirmedInputs(frame,&inputs);},network_now_,timing,false)){
             std::fprintf(stderr,"th10 spectator stopped: retirement-tail frame=%u\n",spectator_stage_publisher_.Published());
             spectator_publish_failed_=true;transport_.StopSpectators();

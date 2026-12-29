@@ -152,11 +152,11 @@ void World::stop_session(){if(!actors.session)return;
     // A page may close with speculative work still present. Only a fully
     // reconciled native boundary contributes to persistent local records.
     const auto& runtime=state.netplay_runtime;
-    const auto last=runtime.LastSimulatedFrame(),confirmed=runtime.ConfirmedThroughAllRemotes();
+    const auto last=runtime.LastSimulatedFrame();
     if(scores.multiplayer_active()&&!scores.replay_read_only()&&
        !runtime.HasRollbackRequest()&&!engine.rollback_state&&
        (!state.multiplayer_session.sessionId||
-        (last!=Netplay::INVALID_FRAME&&confirmed!=Netplay::INVALID_FRAME&&confirmed>=last)))
+        (last!=Netplay::INVALID_FRAME&&runtime.ConfirmedFrame()==last)))
         if(!scores.checkpoint_multiplayer(calendar.timestamp()))fail();
     if(audio.manager.command_sink==&audio_events)audio.manager.command_sink=nullptr;
     engine.rollback_state=nullptr;engine.netplay_frame=Netplay::INVALID_FRAME;

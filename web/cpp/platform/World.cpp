@@ -133,7 +133,7 @@ bool World::commit_audio(){
     // here too, including music commands during silent fast-forward.
     if(runtime.StagePlaybackReady())return audio.update()>=0;
     if(runtime.Correcting()||runtime.HasRollbackRequest())return true;
-    return audio_events.CommitThrough(runtime.ConfirmedThroughAllRemotes(),
+    return audio_events.CommitThrough(runtime.ConfirmedFrame(),
         runtime.LastSimulatedFrame(),audio.manager,[](void* context){
             auto& audio=*static_cast<Audio*>(context);audio.advance_fades();
             return audio.update()>=0;
