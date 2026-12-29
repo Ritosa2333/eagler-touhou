@@ -17,7 +17,7 @@ std::vector<std::uint8_t> ReplayArchive::Description(const char* name,std::uint3
 bool ReplayArchive::Metadata(const Netplay::InputReplayInfo& info,SessionSetup& setup,std::uint64_t& timestamp,std::uint32_t& score,bool& completed,std::string& name,bool& legacy){
     const auto& c=info.config;const auto& d=c.description;
     if(c.gameId!=15||d.size()!=DescriptionBytes||get(d.data())!=Magic||get(d.data()+4)!=Version||
-       (get(d.data()+8)!=SessionSetup::GameplayVersion&&get(d.data()+8)!=24&&get(d.data()+8)!=20)||get(d.data()+12)>9||(get(d.data()+28)&~3u))return false;
+       (get(d.data()+8)!=SessionSetup::GameplayVersion&&get(d.data()+8)!=25&&get(d.data()+8)!=24&&get(d.data()+8)!=20)||get(d.data()+12)>9||(get(d.data()+28)&~3u))return false;
     std::array<std::uint32_t,SessionSetup::Words> words{};for(unsigned i=0;i<words.size();++i)words[i]=get(d.data()+40+i*4);
     SessionSetup next;if(!DecodeSessionSetup(next,words.data(),words.size()))return false;next.input_delay=get(d.data()+12);
     const bool old=get(d.data()+8)==20;

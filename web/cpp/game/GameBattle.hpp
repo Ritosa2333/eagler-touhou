@@ -90,6 +90,7 @@ public:
     std::array<int,ItemManager::pool_size> mp_item_targets{};
     std::array<int,ItemManager::pool_size> mp_gift_targets{};
     i32 mp_fragments=0;
+    unsigned mp_team_wipe=0;
     bool mp_reward_fragment();bool mp_update_rules();
     int mp_life_receiver(unsigned)const;bool mp_spawn_transfer(i32,const Vec3&,unsigned);
     bool mp_enable(const MultiplayerOptions&,const std::array<ShtResource,4>&,const std::array<int,4>&);
