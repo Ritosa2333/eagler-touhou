@@ -1725,6 +1725,58 @@ test('runtime: an older tab opening during the final sync needs consent and a se
   assert.equal(f.exits.length,1);
 });
 
+for (const failure of ['unavailable', 'timeout']) for (const stage of ['before', 'after']) {
+  test('runtime: '+failure+' legacy lease check '+stage+' sync still lets the player stay or confirm exit', async () => {
+    const f = await runningSoloWithFiles('th10');
+    const epoch = f.service.getSnapshot().epoch;
+    const writer = f.host.__eaglerSoloSaveSignalV1('th10',epoch);
+    const factory = f.host.indexedDB, open = factory.open.bind(factory);
+    let blocked = false, stalled;
+    factory.open = (name, ...args) => {
+      if (blocked && name === 'eagler-touhou-package-store-v1') {
+        if (failure === 'unavailable') throw new Error('package database unavailable');
+        return stalled = {};
+      }
+      return open(name,...args);
+    };
+    for (const leave of [false, true]) {
+      blocked = stage === 'before';
+      const syncs = f.syncs(), decisions = f.exits.length;
+      const closed = f.service.close();
+      if (!blocked) {
+        await vi.waitFor(() => assert.equal(f.syncs(),syncs+1));
+        blocked = true;
+        f.ack('sync');
+      }
+      if (failure === 'timeout') {
+        await vi.waitFor(() => assert.ok(stalled));
+        f.timers.advance(16_000);
+      }
+      await vi.waitFor(() => assert.equal(f.exits.length,decisions+1));
+      const beforeDecision = f.syncs();
+      assert.equal(beforeDecision,syncs + Number(stage === 'after'));
+      assert.equal(writer.aborted,false);
+      f.exits.at(-1).resolve(leave);
+      if (leave) {
+        await vi.waitFor(() => assert.equal(f.syncs(),beforeDecision+1));
+        f.ack('sync');
+      }
+      assert.equal(await closed,leave);
+      if (stalled) {
+        let released = false;
+        stalled.result = {objectStoreNames:{contains:()=>false},close(){released=true;}};
+        stalled.onsuccess({target:stalled});
+        await flush();
+        assert.equal(released,true);
+        stalled = null;
+      }
+      assert.equal(f.exits.length,decisions+1);
+      assert.equal(writer.aborted,leave);
+      assert.equal(f.service.getSnapshot().epoch,leave ? null : epoch);
+    }
+  });
+}
+
 test('runtime: modern room or file leases cannot hold up a normal exit', async () => {
   const f = await runningSoloWithFiles('th08');
   for (const id of ['normal-1-writable','multiplayer-1-preview']) await f.legacy('th08',id);
