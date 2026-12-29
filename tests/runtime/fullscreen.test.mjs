@@ -34,6 +34,16 @@ int main() {
     assert(w.style == decorated && w.w == 640 && w.h == 480);
     assert(w.outer.x == -656 && w.outer.y == -519 && w.outer.w == 656 && w.outer.h == 519);
 
+    // Some hosts only remember the initial placement. Move and resize
+    // between toggles without dispatching a separate placement update.
+    w.w = 800;
+    w.h = 600;
+    w.outer = {70, 80, 816, 639};
+    assert(mode.Toggle(&w) == Change::Entered);
+    assert(mode.Toggle(&w) == Change::Restored);
+    assert(w.style == decorated && w.w == 800 && w.h == 600);
+    assert(w.outer.x == 70 && w.outer.y == 80 && w.outer.w == 816 && w.outer.h == 639);
+
     w.w = 960;
     w.h = 720;
     w.outer = {125, 120, 984, 779};
