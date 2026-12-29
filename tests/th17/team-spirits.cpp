@@ -1,16 +1,16 @@
-#include "../../cpp/game/ItemSpirits.hpp"
-#include "../../cpp/game/EnemyCallbacks.hpp"
-#include "../../cpp/game/BulletScene.hpp"
-#include "../../cpp/game/EnemyAnmHost.hpp"
-#include "../../cpp/game/LaserScene.hpp"
-#include "../../cpp/game/Hud.hpp"
-#include "../../cpp/game/SpellRecords.hpp"
-#include "../../cpp/game/AnmCoordinates.hpp"
-#include "../../cpp/game/PlayerShots.hpp"
-#include "../../cpp/game/PlayerShooting.hpp"
-#include "../../cpp/multiplayer/FrameImage.hpp"
-#include "../../cpp/multiplayer/AnmCheckpoint.hpp"
-#include "../../cpp/multiplayer/SnapshotCompare.hpp"
+#include "game/ItemSpirits.hpp"
+#include "game/EnemyCallbacks.hpp"
+#include "game/BulletScene.hpp"
+#include "game/EnemyAnmHost.hpp"
+#include "game/LaserScene.hpp"
+#include "game/Hud.hpp"
+#include "game/SpellRecords.hpp"
+#include "game/AnmCoordinates.hpp"
+#include "game/PlayerShots.hpp"
+#include "game/PlayerShooting.hpp"
+#include "multiplayer/FrameImage.hpp"
+#include "multiplayer/AnmCheckpoint.hpp"
+#include "multiplayer/SnapshotCompare.hpp"
 #include <algorithm>
 #include <array>
 #include <cstdlib>
@@ -182,9 +182,17 @@ void shared_fragments(unsigned seats, i32 difficulty) {
             require(items->update(first,partners),"gift chases its assigned teammate");
         require(!item.state,"assigned teammate collected the gift");
     };
+    require(ItemCollection::life(stocks[1],host),"credit the assigned teammate before the flight");
     send_gift(ItemKind::Life);
     require(stocks[0].extra_lives==2&&stocks[1].extra_lives==4&&stocks[2].extra_lives==2,
-            "only the assigned teammate receives the gifted life");
+            "the flight cannot grant a second life");
+    second.active=false;
+    send_gift(ItemKind::Life);
+    second.active=true;
+    require(stocks[0].extra_lives==2&&stocks[1].extra_lives==4&&stocks[2].extra_lives==2,
+            "an inactive recipient cannot redirect a settled life to the field");
+    pickup(i32(ItemKind::Life));
+    require(stocks[1].extra_lives==5,"ordinary pickups still earn a life");
     send_gift(ItemKind::LargePower);
     require(stocks[0].power==100&&stocks[1].power==200&&stocks[2].power==100,
             "gift is worth one full Power and cannot be intercepted");

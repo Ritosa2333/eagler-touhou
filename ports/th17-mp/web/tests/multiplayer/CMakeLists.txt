@@ -14,7 +14,7 @@ add_test(NAME th17-multiplayer-session COMMAND th17-multiplayer-session)
 
 
 set(game ../../cpp/game)
-add_executable(th17-team-spirits team-spirits.cpp
+add_executable(th17-team-spirits ../../../../../tests/th17/team-spirits.cpp
     ../../cpp/multiplayer/AnimationState.cpp
     ../../cpp/multiplayer/PickupState.cpp
     ../../cpp/multiplayer/ProjectileState.cpp
@@ -71,6 +71,7 @@ target_sources(th17-team-spirits PRIVATE
     ${game}/PlayerShotHits.cpp ${game}/PlayerShots.cpp ${game}/PlayerShooting.cpp ${game}/SegmentIntersection.cpp
     ${game}/ShtResource.cpp ${game}/StationaryLaserProgram.cpp)
 set_source_files_properties(${game}/LaserScene.cpp PROPERTIES COMPILE_DEFINITIONS TH17_MULTIPLAYER=1)
+target_include_directories(th17-team-spirits PRIVATE ../../cpp)
 target_compile_features(th17-team-spirits PRIVATE cxx_std_17)
 include("../../../../../common/cmake/NativeCompiler.cmake")
 eagler_configure_native_compiler(th17-multiplayer-session)

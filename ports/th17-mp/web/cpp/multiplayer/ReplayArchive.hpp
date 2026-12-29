@@ -10,6 +10,9 @@ public:
     bool append(std::uint32_t frame,std::uint32_t stage,const Netplay::FrameInput*);
     bool load(const std::uint8_t*,std::size_t);
     bool encode(std::vector<std::uint8_t>&,const char* name,std::uint32_t score,bool completed) const;
+    // Previous recordings stay inspectable, but their input stream must
+    // only run under the original rules and executable.
+    bool current_rules() const {return inputs_.Loaded()&&info().config.gameplayAbi==setup_.gameplay_abi();}
     const SessionSetup& setup() const{return setup_;}
     const Netplay::InputReplayInfo& info() const{return inputs_.Info();}
     const Netplay::InputReplay::Frame* frame(std::uint32_t n) const{return inputs_.FrameAt(n);}

@@ -1006,7 +1006,7 @@ EMSCRIPTEN_KEEPALIVE int th17_mp_spectator_result(const unsigned char* bytes,uns
  if(!room||!room->spectator||!room->playback.History().Ended()||room->playback.Paused()||
     room->playback.Seeking()||room->playback.Position()<room->playback.History().Received())return 0;
  th17::multiplayer::ReplayArchive replay;
- if(!replay.load(bytes,count)||replay.setup().room!=room->setup.room||
+ if(!replay.load(bytes,count)||!replay.current_rules()||replay.setup().room!=room->setup.room||
     replay.setup().gameplay_abi()!=room->setup.gameplay_abi())return 0;
  room->replay=std::move(replay);room->confirmed_score=room->replay.score();room->local_results=true;
  app->room_replay_save=[](th17::i32 slot,const std::array<char,9>& name,bool completed){
