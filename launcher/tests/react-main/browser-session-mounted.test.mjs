@@ -5396,8 +5396,10 @@ for(const game of multiplayerGames) test(`actual BrowserLauncher: ${game} Return
  if (peer) peer.disconnected=false;
  await React.act(async()=>socket.message({type:'state',room:{...room,phase:'lobby',seats:room.seats.map(seat=>({...seat,ready:false}))}}));
  await until(()=>!node('#mpReady').disabled,'Relay lobby acknowledgement restores room actions');
+ const beforeReady=socket.sent.length;
  await click('#mpReady');
- assert.ok(socket.sent.some(message=>message.type==='set-ready'&&message.ready===true),'Ready can be submitted through the actual room control');
+ await until(()=>socket.sent.slice(beforeReady).some(message=>message.type==='set-ready'&&message.ready===true),
+  'Ready can be submitted through the actual room control',15_000);
  await React.act(async()=>socket.message({type:'start',serial:3,room:{...room,startSerial:3}}));
  await until(()=>f.outbound.filter(m=>m.command==='launch').length===2,'next Start reuses the retained engine',15_000);
  assert.equal(f.outbound.filter(m=>m.command==='return-room').length,1,'new Start consumes the retained native title without a second return');
