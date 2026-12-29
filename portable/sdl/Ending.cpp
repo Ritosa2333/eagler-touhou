@@ -22,7 +22,7 @@ bool decode_ending_message(const std::vector<u8>& d,std::vector<EndingCommand>& 
     while(cursor+4<=d.size()){
         EndingCommand c;std::memcpy(&c.time,&d[cursor],2);c.op=d[cursor+2];const u8 length=d[cursor+3];const size_t end=cursor+4+length;
         if(end>d.size()){error="ending MSG command past the end";return false;}
-        const u8* payload=&d[cursor+4];
+        const u8* payload=d.data()+cursor+4;
         if(length%4==0)for(size_t i=0;i<length;i+=4){i32 v;std::memcpy(&v,payload+i,4);c.ints.push_back(v);}
         if(c.op==3&&!decode_text(payload,length,c.text)){error="ending text without terminator";return false;}
         if(c.op==7){if(length<5){error="ending bank command";return false;}c.ints.assign(1,0);std::memcpy(&c.ints[0],payload,4);c.file=c_string(payload+4,length-4);}

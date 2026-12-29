@@ -183,7 +183,7 @@ void finishEnemyUpdate(Enemy& e) {
   // 413d8b calls 439ed0 before the HP immunity filters. Impact callbacks,
   // source accumulation and the stored-score hit award still run in immunity.
   e.flags &= ~0x100000u; // Native413d57 clears the preceding tick's hurt flag.
-  if (!(oracleFixtureFlags & 1) && !e.hidden && !(e.flags & 0x21u)) {
+  if (!e.hidden && !(e.flags & 0x21u)) {
     int damage = customEnemyDamage(e);
     if (dialogue)
       damage = 0; // Native413db9 still runs the query and impact callbacks first.
@@ -228,7 +228,7 @@ void finishEnemyUpdate(Enemy& e) {
   resolveEnemyInterrupt(e, false);
   if (!e.active)
     return;
-  if (!(oracleFixtureFlags & 2) && e.active && !(e.flags & (2 | 32 | 0x2000000)) &&
+  if (e.active && !(e.flags & (2 | 32 | 0x2000000)) &&
       !e.bodyImmunityTicks) {
     multiplayer::enemyCollision(e);
   }
