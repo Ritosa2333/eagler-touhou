@@ -408,7 +408,7 @@ try {
   desktopSignal.send({type:'signal',to:1,candidate:candidate(addresses[0])});
   webSignal.send({type:'signal',to:0,candidate:candidate(addresses[1])});
   await until(() => webSignal.received.some(message => message.candidate?.candidate.includes('42next')));
-  desktopSignal.send({type:'rtc-ready',rtcReplace:true,swarmDirect:true});
+  desktopSignal.send({type:'rtc-ready',rtcReplace:true,rtcWait:true,swarmDirect:true});
   webSignal.send({type:'rtc-ready',rtcReplace:true});
   await until(() => webSignal.received.some(message => message.type === 'route' && message.mode === 'rtc'));
   assert.ok(desktopSignal.received.some(message => message.type === 'rtc-replace-capable'));
@@ -417,6 +417,8 @@ try {
     await until(() => peer.received.some(message => message.type === 'rtc-replacing' && message.generation === 1));
     await until(() => peer.received.some(message => message.type === 'rtc-replace' && message.generation === 1));
   }
+  assert.equal(desktopSignal.received.find(message => message.type === 'rtc-replacing').rtcWait, undefined,
+    'one capable seat must not change a legacy peer’s replacement deadline');
   const newGrant = desktopSignal.received.find(message => message.type === 'rtc-replace').swarmGrant;
   assert.ok(newGrant && newGrant.credential !== desktopPeers.swarmGrant.credential);
   assert.equal(webSignal.received.find(message => message.type === 'rtc-replace').swarmGrant, undefined);
@@ -684,7 +686,7 @@ try {
       }
       for (const peer of signal) {
         await until(() => peer.received.some(message => message.type === 'rtc-startup-select' && message.serial === 1));
-        peer.send({type:'rtc-startup-selected',serial:1,rtcRouteSurvey:true});
+        peer.send({type:'rtc-startup-selected',serial:1,rtcRouteSurvey:true,rtcReplace:true,rtcWait:true});
       }
       await until(() => signal.every(peer => peer.received.some(message => message.type === 'route' && message.mode === 'rtc')));
       signal[0].send({type:'rtc-route-unavailable',route:'turn'});
@@ -692,6 +694,37 @@ try {
         const standby = await until(() => peer.received.find(message => message.type === 'rtc-standby' && message.serial > 1));
         assert.equal(standby.route,'turn');
         assert.deepEqual(standby.iceServers.map(server => server.urls),[[ordinaryTurnUrl]]);
+      }
+      if (nativeSeats === 1) {
+        // Only established, consenting peers retry transport loss. Old signals,
+        // delayed failures and stale ready messages cannot finish the new pair.
+        signal[0].send({type:'rtc-replace-request',generation:0});
+        for (const current of [1,2]) {
+          for (const peer of signal) {
+            const replacing = await until(() => peer.received.find(m => m.type === 'rtc-replacing' && m.generation === current));
+            assert.equal(replacing.rtcWait, true);
+            const replace = await until(() => peer.received.find(m => m.type === 'rtc-replace' && m.generation === current));
+            assert.equal(replace.rtcWait, true);
+            assert.ok(replace.iceServers.some(server => server.urls.includes(ordinaryTurnUrl)));
+          }
+          if (current === 1) {
+            for (const peer of signal) peer.send({type:'rtc-replace-failed',generation:1});
+            for (const peer of signal) peer.send({type:'rtc-ready',generation:1});
+          }
+        }
+        signal[0].send({type:'rtc-ready',generation:2});
+        signal[1].send({type:'rtc-ready',generation:1});
+        signal[1].send({type:'rtc-replace-failed',generation:1});
+        await delay(50);
+        assert.ok(signal.every(peer => !peer.received.some(m => ['rtc-replaced','rtc-replace-failed'].includes(m.type))));
+        signal[1].send({type:'rtc-ready',generation:2});
+        await until(() => signal.every(peer => peer.received.some(m => m.type === 'rtc-replaced' && m.generation === 2)));
+        assert.ok(web.every(peer => peer.state()?.phase === 'running' && peer.state().startSerial === 1));
+        signal[1].send({type:'rtc-replace-request',generation:2});
+        await until(() => signal[0].received.some(m => m.type === 'rtc-replace' && m.generation === 3));
+        signal[1].ws.close(1000);
+        await until(() => signal[0].received.some(m => m.type === 'rtc-replace-failed' && m.generation === 3));
+        await until(() => web.every(peer => peer.state()?.phase === 'lobby'));
       }
     }
     for (const {ws} of [...signal,...web]) ws.terminate();
