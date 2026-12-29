@@ -1,5 +1,16 @@
 // Shared Launcher options -> title-owned admission. This module does not drive
 // gameplay, resample controls, implement signaling or own a room lifecycle.
+// Room admission and diagnostics identify the whole frozen directory. The
+// peer handshake instead compares the executable, as native Web references do.
+export function multiplayerRuntimeIdentity(manifest, href) {
+ const sha256=manifest?.execution?.sha256;
+ if(typeof sha256!=='string'||!/^[a-f0-9]{64}$/i.test(sha256))throw Error('Invalid TH08 Runtime build identity');
+ const buildWords=Array.from({length:4},(_,i)=>Number.parseInt(sha256.slice(i*8,i*8+8),16));
+ if(!buildWords.some(Boolean))throw Error('Empty TH08 Runtime build identity');
+ const directory=new URL('.',href).pathname.split('/').filter(Boolean).at(-1)||'';
+ return {sha256,buildWords,generation:/^[a-f0-9]{64}$/i.test(directory)?directory:sha256};
+}
+
 export function validateMultiplayerOptions(value={}) {
  if(value.netplayMode!=='lan')return null;
  const url=new URL(value.netplayUrl),room=url.searchParams.get('room'),run=url.searchParams.get('run');
