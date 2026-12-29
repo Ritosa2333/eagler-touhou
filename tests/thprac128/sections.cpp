@@ -1,5 +1,5 @@
 #include "game/StageWorld.hpp"
-#include "../ecl-fixture.hpp"
+#include "../../../../tests/th128/normal/ecl-fixture.hpp"
 #include "D:/Codex-th128-owned-20261108/menu-lifecycle-fixes-20261113/thprac-reference-20261117/upstream-th128-section-recorder-v2.hpp"
 #include <fstream>
 #include <iostream>

@@ -1,6 +1,6 @@
 #include "ecl/EclProgram.hpp"
 #include "ecl/EclVm.hpp"
-#include "../ecl-fixture.hpp"
+#include "../../../../tests/th128/normal/ecl-fixture.hpp"
 #include <cmath>
 #include <cstdio>
 #include <fstream>
