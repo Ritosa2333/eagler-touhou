@@ -11,7 +11,7 @@
 #endif
 namespace th11::Localization {
 const char* Root() noexcept {
-#if defined(_WIN32) && !defined(__EMSCRIPTEN__) && defined(TH_NATIVE_PLATFORM) && defined(TH_ENABLE_THCRAP)
+#if !defined(__EMSCRIPTEN__) && defined(TH_NATIVE_PLATFORM) && defined(TH_ENABLE_THCRAP)
     static const auto root=RuntimeHost::AssetPath(PORT_TITLE==14?"thcrap/th14/":"thcrap/th11/");
     return root.c_str();
 #else

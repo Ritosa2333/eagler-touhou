@@ -1,15 +1,12 @@
 #pragma once
 
+#include "../../th14/desktop/Launch.hpp"
+
 #include <SDL3/SDL_events.h>
 #include <cstdint>
 #include <string>
 
 namespace th11::desktop {
-struct Paths {
-    std::string assets, saves, font;
-};
-inline Paths paths;
-
 struct ReplayFrame {
     unsigned stage = 0, cursor = 0, consumed = 0, expected = 0;
     std::uint64_t score = 0;
@@ -23,7 +20,7 @@ struct FrameTiming {
 void schedule(void (*callback)(void*), void* data, int delay);
 struct RoomFrame {
     unsigned cursor = 0, confirmed = 0, corrections = 0, resimulated = 0, stage = 0;
-    bool open = false, active = false, spectator = false, finished = false, uploading = false;
+    bool open = false, active = false, spectator = false, finished = false, uploading = false, connected = false;
 };
 
 bool event(const SDL_Event& event);

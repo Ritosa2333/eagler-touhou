@@ -45,7 +45,8 @@ target_link_libraries(th14mp_runtime PUBLIC eagler::session_channel eagler::inpu
 
 if(EAGLER_BUILD_SDL_HOST)
     file(GLOB platform_sources CONFIGURE_DEPENDS "${cpp}/sdl/*.cpp")
-    add_executable(th14-mp desktop/Main.cpp "${runtime}/portable/sdl/Renderer.cpp"
+    add_executable(th14-mp desktop/Main.cpp ../th14/desktop/Launch.cpp "${runtime}/portable/sdl/Renderer.cpp"
+        "../../common/platform/native/netplay/RoomHost.cpp"
         "${cpp}/multiplayer/RoomTh14.cpp" ${platform_sources})
     target_compile_definitions(th14-mp PRIVATE TH14_NATIVE_ROOM=1)
     target_link_libraries(th14-mp PRIVATE th14mp_runtime SDL3::SDL3 SDL3_ttf::SDL3_ttf
@@ -56,7 +57,7 @@ if(EAGLER_BUILD_SDL_HOST)
     eagler_link_native_gles(th14-mp TH14_GLES)
     eagler_configure_native_compiler(th14-mp)
     eagler_configure_native_identity(th14-mp desktop/Main.cpp th14mp)
-    eagler_install_native_runtime(th14-mp)
+    eagler_install_native_runtime(th14-mp FONTS)
 endif()
 
 if(BUILD_TESTING)
