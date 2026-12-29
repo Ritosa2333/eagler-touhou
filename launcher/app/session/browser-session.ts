@@ -1158,7 +1158,8 @@ export function createBrowserSession({document, window, entryPath, appShellDeplo
     // Native title previews already completed this consent before room-ready;
     // never put a fresh dialog between synchronized Start and network binding.
     const needsMusicConsent = !context.restarting && context.snapshot.seat != null && roomMusicConsentEpoch !== requiredRuntime().getSnapshot().epoch;
-    if (needsMusicConsent && !await confirmMusicWarnings(context.signal)) return;
+    if (needsMusicConsent && !await confirmMusicWarnings(context.signal))
+      throw new DOMException(t('room.resourcesCancelled'), 'AbortError');
     if (!context.isCurrent()) throw new RuntimeSessionSupersededError();
     if (needsMusicConsent) roomMusicConsentEpoch = requiredRuntime().getSnapshot().epoch;
     publish({roomLaunchStage: 'runtime', spectatorViewer: context.snapshot.spectatorRequested});

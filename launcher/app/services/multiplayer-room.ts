@@ -279,7 +279,7 @@ export function createMultiplayerRoom(ports: MultiplayerRoomPorts) {
   let gameOwner: {serial: number; open: (url: string) => RoomSocket} | null = null;
   let restartVoteSupported = false;
   let unsubscribeRoomReturn: (() => void) | null = null;
-  let returnedRun: {epoch: number; serial: number; clientId: string; player: number; returned: boolean; sentSocket: RoomSocket | null} | null = null;
+  let returnedRun: {epoch: number; serial: number; clientId: string; player: number; returned: boolean; launchFailed?: boolean; sentSocket: RoomSocket | null} | null = null;
   function clearRoomReturn() {
     unsubscribeRoomReturn?.();
     unsubscribeRoomReturn = null;
@@ -291,7 +291,8 @@ export function createMultiplayerRoom(ports: MultiplayerRoomPorts) {
         !socket || socket.readyState !== 1 || run.sentSocket === socket ||
         state.startSerial !== run.serial || room?.phase === 'lobby' ||
         clientId !== run.clientId || room.seats?.[run.player]?.clientId !== run.clientId) return;
-    socket.send(JSON.stringify({type: 'run-returned', serial: run.serial}));
+    socket.send(JSON.stringify({type: 'run-returned', serial: run.serial,
+      ...(run.launchFailed && programCheckSupported ? {launchFailed:true} : {})}));
     run.sentSocket = socket;
   }
   let hostEdits: Partial<Pick<MultiplayerRoomState, 'playerCount' | 'difficulty' | 'th19Rules'>> = {};
@@ -1751,6 +1752,13 @@ export function createMultiplayerRoom(ports: MultiplayerRoomPorts) {
     const owned = {...context(controller.signal, valid),
       ...(room.runtimeGeneration ? {agreedGeneration: room.runtimeGeneration} : {})};
     launching = {controller, current: owned.isCurrent};
+    function releaseFailedStart() {
+      if (!owned.isCurrent() || room?.phase !== 'starting' || state.seat == null ||
+          state.spectatorRequested || !serial || returnedRun?.serial === serial && returnedRun.returned) return;
+      clearRoomReturn();
+      returnedRun = {epoch, serial, clientId, player: state.seat, returned: true, launchFailed: true, sentSocket: null};
+      reportRoomReturn();
+    }
     state.launchBusy = true;
     publish();
     try {
@@ -1761,6 +1769,7 @@ export function createMultiplayerRoom(ports: MultiplayerRoomPorts) {
         // Room state alone does not authorize starting a spectator Runtime.
         if (state.spectatorRequested && state.seat == null)
           resourceRetrySpectatorSerial = state.startSerial;
+        else releaseFailedStart();
         return;
       }
       resourceRetrySpectatorSerial = 0;
@@ -1768,6 +1777,7 @@ export function createMultiplayerRoom(ports: MultiplayerRoomPorts) {
       if (state.seat != null && !(await ensureMovementAllowed())) {
         if (startSerial !== undefined && owned.isCurrent() && (!state.connected || socket !== movementSocket))
           appliedStartSerial = previousStart;
+        else releaseFailedStart();
         return;
       }
       if (!owned.isCurrent()) return;
@@ -1790,6 +1800,7 @@ export function createMultiplayerRoom(ports: MultiplayerRoomPorts) {
           Number(new URL(options.netplayUrl, 'http://localhost').searchParams.get('run')) ||
           state.startSerial;
     } catch (error) {
+      releaseFailedStart();
       if (owned.isCurrent()) await ports.operationFailed(error, 'launch', owned);
     } finally {
       roomSignal.removeEventListener('abort',cancel);

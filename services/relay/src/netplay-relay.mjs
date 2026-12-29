@@ -2861,6 +2861,15 @@ function handleLobbyConnection(socket, roomId, clientId, memberId, intent, initi
           run.memberIds?.get(clientId) !== memberId || roomDirectory.memberIdFor(roomId, clientId) !== memberId) return;
       run.returnedLobbyClients.add(clientId);
       finishRestartVote(room, run, 'cancelled');
+      // A verified Runtime can still disappear between the start message
+      // and the first gameplay socket. There may be no route timer at all.
+      if (message.launchFailed === true && room.lobby.seats[seat]?.programCheck &&
+          room.lobby.phase === 'starting' && !run.route && !run.ended) {
+        failRoute(roomId, String(message.serial), run, 'A player could not start the game');
+        resetLobbyAfterRun(room);
+        maybeDeleteRun(room, String(message.serial), run);
+        return;
+      }
       // Logical return is independent of the transports that still echo the
       // final input ACK and serve completed history to slower spectators.
       if (run.lobbyClientIds.every(id => run.returnedLobbyClients.has(id))) {

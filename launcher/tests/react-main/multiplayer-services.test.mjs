@@ -4,6 +4,7 @@ import { authoredSourcesPlugin } from './authored-sources.mjs';
 import { test, vi, beforeAll as before, afterAll as after, describe } from 'vitest';
 import assert from 'node:assert/strict';
 import { execFileSync, spawn } from 'node:child_process';
+import { once } from 'node:events';
 import { WebSocket } from 'ws';
 import { runInNewContext } from 'node:vm';
 import { mkdir, mkdtemp, rm } from 'node:fs/promises';
@@ -1775,6 +1776,60 @@ async function withLocalRelay(exercise, env = {}) {
     relay.kill();
     if (relay.exitCode === null) await new Promise((resolve) => relay.once('exit', resolve));
   }
+}
+
+for (const failure of ['one seat', 'both seats']) {
+  test(`a verified room can start again after a launch fails before the gameplay path opens (${failure})`,
+    {timeout: 15000}, async () => {
+      await withLocalRelay(async ({fixture, sockets, wait}) => {
+        const product = 'th08mp', launched = [[], []];
+        let fail = true;
+        async function join(seat) {
+          const id = 'launch_failure_' + seat;
+          const player = fixture({
+            memberId: () => 'member_' + id,
+            prepareResources: async () => ({runtimeGeneration: hash}),
+            async launch(context) {
+              launched[seat].push(context);
+              if (fail && (seat === 1 || failure === 'both seats')) throw Error('prepared iframe lost');
+            },
+          });
+          player.identity.retainLobbyClientId(product, id);
+          player.service.enterRoom(product, '8044', seat === 0);
+          const state = () => player.service.getSnapshot();
+          await wait(() => state().room?.synced, 'joined');
+          if (seat) await player.service.takeSeat(seat);
+          await wait(() => state().seat === seat && state().preparation?.status === 'ready', 'seated');
+          return player.service;
+        }
+        const players = [await join(0), await join(1)];
+        const host = () => players[0].getSnapshot();
+        const instance = host().room.roomInstance;
+        async function start() {
+          for (const player of players) await player.toggleReady();
+          await wait(() => host().canStart, 'ready again');
+          players[0].start();
+        }
+        await start();
+        await wait(() => launched[1].length === 1, 'start reached guest');
+        await wait(() => players.every(player => {
+          const state = player.getSnapshot();
+          return state.startSerial === 1 && state.room.phase === 'lobby' && !state.ready;
+        }), 'failed start released without waiting for a gameplay connection');
+        assert.equal(host().room.roomInstance, instance);
+        assert.ok(launched.flat().every(context => !context.isCurrent()));
+        fail = false;
+        await start();
+        await wait(() => launched.every(list => list.at(-1)?.snapshot.startSerial === 2), 'second start');
+        sockets[1].send(JSON.stringify({type:'run-returned', serial:1, launchFailed:true}));
+        const pong = once(sockets[1], 'pong');
+        sockets[1].ping();
+        await pong;
+        assert.ok(launched.every(list => list.at(-1).isCurrent()));
+        assert.equal(host().room.phase, 'starting');
+        assert.equal(host().room.roomInstance, instance);
+      });
+    });
 }
 
 for (const change of ['retained', 'missing', 'substituted', 'rules']) {
