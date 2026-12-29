@@ -26,7 +26,7 @@ before(async () => {
   ({createFileActions, createReplayMutationQueue, RuntimeSessionSupersededError} = await import(pathToFileURL(outfile).href));
 });
 after(async () => {if (work) await rm(work, {recursive: true, force: true});});
-function fixture({ready = true, launched = false, confirm = true, corrupt = false, keepHint = false, prepareReady = Promise.resolve(), assertImportOwnership = () => {}, capturePresentation = false, readLocalFiles, onSaveChanged, language = 'ja', product = 'th06'} = {}) {
+function fixture({ready = true, launched = false, confirm = true, corrupt = false, keepHint = false, afterWrite, beforeRead, prepareReady = Promise.resolve(), assertImportOwnership = () => {}, capturePresentation = false, readLocalFiles, onSaveChanged, language = 'ja', product = 'th06'} = {}) {
   const events = [], stored = new Map(), storedMatches = new Map(), downloads = [], feedback = [], decisions = [];
   const state = {ready, launched, language, epoch: ready ? 1 : null,
     game: ready ? product.replace(/mp$/, '') : null,
@@ -41,9 +41,15 @@ function fixture({ready = true, launched = false, confirm = true, corrupt = fals
       async sync() {assertCurrent(); events.push('sync');},
       async send(command, payload) {
         assertCurrent(); events.push(`${command}:${payload.path ?? ''}`);
-        if (command === 'write') {stored.set(payload.path, [...payload.bytes]); if(payload.replayMatch)storedMatches.set(payload.path,payload.replayMatch);return {};}
+        if (command === 'write') {
+          stored.set(payload.path, [...payload.bytes]);
+          if (payload.replayMatch) storedMatches.set(payload.path,payload.replayMatch);
+          await afterWrite?.(payload.path, stored);
+          return {};
+        }
         if (command === 'remove') {if (!keepHint) stored.delete(payload.path); return {};}
         if (command === 'list') return {files: [...stored].map(([path, bytes]) => ({path, size: bytes.length, ...(storedMatches.has(path)?{replayMatch:storedMatches.get(path)}:{})}))};
+        beforeRead?.(payload.path);
         if (!stored.has(payload.path)) throw Object.assign(new Error('missing'), {errno: 44});
         return {bytes: corrupt && active > 1 ? [255] : stored.get(payload.path)};
       },
@@ -431,4 +437,90 @@ test('a failed delete readback cannot refresh statistics as if the score was rem
   await assert.rejects(f.actions.manage('th10','delete','scoreth10c.dat'),/runtime.invalidFileEntry/);
   assert.deepEqual(changed,[]);
   assert.deepEqual(f.stored.get('scoreth10c.dat'),[1]);
+});
+
+async function saveZip(entries) {
+  const {zipSync} = await import('fflate');
+  const archive = zipSync(Object.fromEntries(entries.map(([path, data]) => [path, Uint8Array.from(data)])));
+  return new File([archive], 'backup.zip');
+}
+
+for (const product of ['th15', 'th15mp', 'hsob']) {
+  const [score, created, replaced, unrelated] = product === 'hsob'
+    ? ['Package_common_SaveData.dat', 'config.dat', 'Package_common_Config.dat', 'Package_common_Other.dat']
+    : ['scoreth15.dat', 'autosave/save0_0.dat', 'autosave/save0_1.dat', 'autosave/save3_4.dat'];
+  for (const problem of ['quota', 'truncated']) {
+    test(`${product} restores an interrupted archive after ${problem}, including the last attempted file`, async () => {
+      let failed = false;
+      const changed = [];
+      const f = fixture({product, onSaveChanged:game => changed.push(game), afterWrite(path, stored) {
+        if (path !== replaced || failed) return;
+        failed = true;
+        // Like FS.writeFile followed by an unsuccessful sync, the failing
+        // command has already changed the file when its promise rejects.
+        if (problem === 'quota') throw new DOMException('Storage full', 'QuotaExceededError');
+        stored.set(path, stored.get(path).slice(1));
+      }});
+      const original = new Map([[score,[0,255,4]], [replaced,[7,8]], [unrelated,[11]]]);
+      for (const [path, data] of original) f.stored.set(path, [...data]);
+      const file = await saveZip([[score,[9,1]], [created,[5]], [replaced,[2,3,4]]]);
+      await assert.rejects(f.actions.importFile('save', file, product),
+        problem === 'quota' ? {name:'QuotaExceededError'} : /file.saveVerifyFailed/);
+      assert.ok(failed);
+      assert.deepEqual(f.stored, original);
+      assert.equal(f.events.some(event => event.endsWith(':' + unrelated)), false);
+      assert.deepEqual(f.completedContexts, []);
+      assert.deepEqual(changed, []);
+      assert.equal(f.events.includes('retire'), false);
+      assert.equal(f.feedback.some(([, text]) => text.startsWith('file.importedRestart')), false);
+    });
+  }
+}
+
+test('a backup read failure leaves every archive target untouched', async () => {
+  const f = fixture({product:'th15',beforeRead(path) {
+    if (path === 'autosave/save0_0.dat') throw Error('unreadable original');
+  }});
+  f.stored.set('scoreth15.dat', [1]);
+  f.stored.set('autosave/save0_0.dat', [2]);
+  const file = await saveZip([['scoreth15.dat',[9]], ['autosave/save0_0.dat',[8]]]);
+  await assert.rejects(f.actions.importFile('save',file,'th15'), /unreadable original/);
+  assert.deepEqual(f.events.filter(event => /^(write|remove):/.test(event)), []);
+  assert.deepEqual([...f.stored], [['scoreth15.dat',[1]], ['autosave/save0_0.dat',[2]]]);
+});
+
+test('an archive losing ownership between writes undoes only the files it attempted', async () => {
+  const f = fixture({product:'th15', afterWrite(path) {
+    if (path === 'autosave/save0_0.dat') f.state.language = 'lang_zh-hans';
+  }});
+  f.stored.set('scoreth15.dat', [1]);
+  const file = await saveZip([['scoreth15.dat',[9]], ['autosave/save0_0.dat',[8]], ['autosave/save0_1.dat',[3]]]);
+  await assert.rejects(f.actions.importFile('save',file,'th15'), RuntimeSessionSupersededError);
+  assert.deepEqual([...f.stored], [['scoreth15.dat',[1]]]);
+  assert.equal(f.events.some(event => event.endsWith(':autosave/save0_1.dat')), false);
+  assert.equal(f.events.filter(event => event.startsWith('lock:')).length, 1);
+  assert.deepEqual(f.completedContexts, []);
+});
+
+test('an incomplete restore reports the write error and still attempts the other originals', async () => {
+  const failed = Error('checkpoint write failed'), recovery = Error('checkpoint restore failed');
+  let writes = 0;
+  const f = fixture({product:'th15', afterWrite(path, stored) {
+    if (path !== 'autosave/save0_0.dat') return;
+    if (++writes === 1) throw failed;
+    stored.set(path, [0]);
+    throw recovery;
+  }});
+  f.stored.set('scoreth15.dat', [1]);
+  f.stored.set('autosave/save0_0.dat', [2]);
+  const file = await saveZip([['scoreth15.dat',[9]], ['autosave/save0_0.dat',[8]]]);
+  await assert.rejects(f.actions.importFile('save',file,'th15'), error => {
+    assert.ok(error instanceof AggregateError);
+    assert.equal(error.cause, failed);
+    assert.ok(error.errors.includes(recovery));
+    assert.match(error.message, /file.saveVerifyFailed/);
+    return true;
+  });
+  assert.deepEqual(f.stored.get('scoreth15.dat'), [1]);
+  assert.deepEqual(f.completedContexts, []);
 });

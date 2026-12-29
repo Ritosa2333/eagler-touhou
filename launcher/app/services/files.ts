@@ -220,10 +220,81 @@ export function createFileActions(options: FileActionsOptions) {
     if (files.some(item => !item.bytes.length)) throw new Error(t('file.emptyImport'));
     if (files.some(item => item.bytes.length > managedFileLimit(product, item.path))) throw new Error(t('file.importStoredTooLarge'));
   }
+  async function matchesWrite(access: RuntimeFileSession, item: ImportEntry) {
+    const actual = bytes(await access.send('read', {path: item.path}));
+    return actual.length === item.bytes.length && item.bytes.every((byte, index) => byte === actual[index]);
+  }
   async function verifyWrite(access: RuntimeFileSession, item: ImportEntry) {
-    const expected = item.bytes;
-    const actual = new Uint8Array(bytes(await access.send('read', {path: item.path})));
-    if (actual.length !== expected.length || actual.some((byte, index) => byte !== expected[index])) throw new Error(t('file.saveVerifyFailed'));
+    if (!await matchesWrite(access, item)) throw new Error(t('file.saveVerifyFailed'));
+  }
+  // TH15 persists each score/checkpoint write separately. Keep a bounded copy
+  // of only the archive targets under the same exclusive Runtime file session.
+  async function writeSaveArchive(access: RuntimeFileSession, product: ProductId, files: ImportEntry[], current: () => boolean) {
+    const stored = new Map(listing(await access.send('list', {})).map(entry => [entry.path, entry.size]));
+    const originals = new Map<string, Uint8Array>();
+    let total = 0;
+    for (const {path} of files) {
+      const size = stored.get(path);
+      if (size === undefined) continue;
+      if (!Number.isSafeInteger(size) || size <= 0) throw new Error(t('runtime.invalidFileContent'));
+      total += size;
+      if (size > managedFileLimit(product, path) || total > maxSaveArchiveExpandedBytes)
+        throw new Error(t('file.importArchiveExpandedTooLarge'));
+      const data = bytes(await access.send('read', {path}));
+      if (data.length !== size) throw new Error(t('runtime.invalidFileContent'));
+      originals.set(path, new Uint8Array(data));
+    }
+
+    const attempted: string[] = [];
+    try {
+      for (const {path, bytes: data} of files) {
+        if (!current()) throw new RuntimeSessionSupersededError();
+        // FS.writeFile can succeed before the corresponding sync fails.
+        attempted.push(path);
+        await access.send('write', {path, bytes:Array.from(data)});
+      }
+      access = await access.restart({sync:false});
+      for (const item of files) await verifyWrite(access, item);
+      if (!current()) throw new RuntimeSessionSupersededError();
+      return access;
+    } catch (error) {
+      if (!attempted.length) throw error;
+      const failures: unknown[] = [];
+      // A failed native validation or aborted IndexedDB commit can leave the
+      // last file unchanged. Don't spend more quota rewriting such a file.
+      const last = attempted.at(-1)!;
+      for (const path of attempted.reverse()) {
+        const original = originals.get(path);
+        if (original && path === last) {
+          try {
+            if (await matchesWrite(access, {path, bytes:original})) continue;
+          } catch (failure) {
+            if (failure instanceof RuntimeSessionSupersededError) throw failure;
+            // An unreadable target still needs its previous contents.
+          }
+        }
+        try {
+          if (original) await access.send('write', {path, bytes:Array.from(original)});
+          else await access.send('remove', {path});
+        } catch (failure) {
+          if (failure instanceof RuntimeSessionSupersededError) throw failure;
+          if (!original && failure && typeof failure === 'object' && 'errno' in failure && failure.errno === 44) continue;
+          failures.push(failure);
+        }
+      }
+      try {
+        access = await access.restart();
+        const restored = new Set(listing(await access.send('list', {})).map(entry => entry.path));
+        for (const path of attempted) {
+          const original = originals.get(path);
+          if (original) await verifyWrite(access, {path, bytes:original});
+          else if (restored.has(path)) throw new Error(t('file.saveVerifyFailed'));
+        }
+      } catch (failure) {failures.push(failure);}
+      if (failures.length) throw new AggregateError([error, ...failures],
+        [message(error), t('file.saveVerifyFailed'), ...failures.map(message)].join('\n'), {cause:error});
+      throw error;
+    }
   }
   // Finish validation before closing a running game. Replay names are
   // allocated later under the exclusive file lock.
@@ -312,11 +383,13 @@ export function createFileActions(options: FileActionsOptions) {
       else if (!source.isCurrent()) throw new RuntimeSessionSupersededError();
       if (game === 'hsob' && kind === 'replay' && files.some(({bytes}) =>
         bytes.length <= 10 || new TextDecoder().decode(bytes.subarray(0, 6)) !== 'REPLAY')) throw new Error(t('runtime.invalidFileContent'));
-      for (const item of files) await access.send('write', {path: item.path, bytes: Array.from(item.bytes), ...(item.replayMatch ? {replayMatch: item.replayMatch} : {})});
-      if (kind !== 'replay') {
-        access = await access.restart({sync: false});
-        for (const item of files) {
-          await verifyWrite(access, item);
+      if (kind === 'save' && lowerName.endsWith('.zip')) {
+        access = await writeSaveArchive(access, product, files, source.isCurrent);
+      } else {
+        for (const item of files) await access.send('write', {path: item.path, bytes: Array.from(item.bytes), ...(item.replayMatch ? {replayMatch: item.replayMatch} : {})});
+        if (kind !== 'replay') {
+          access = await access.restart({sync: false});
+          for (const item of files) await verifyWrite(access, item);
         }
       }
       count = files.length;
