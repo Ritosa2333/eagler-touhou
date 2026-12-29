@@ -7,6 +7,8 @@ struct Pc98Rollback {
     RollbackCore core;
     FrameDriver::Timeline timeline;
     bool importing = false;
+    bool exact = false;
+    FrameDriver::Timeline::Recovery recovery = FrameDriver::Timeline::Recovery::BeforeStep;
     FrameDecision prepared{};
     std::uint32_t preparedFrame = INVALID_FRAME;
 };
@@ -47,12 +49,19 @@ int pc98_rollback_remote(Pc98Rollback *state, unsigned slot, unsigned frame, uns
     return static_cast<int>(state->core.SubmitRemoteInput(static_cast<std::uint8_t>(slot), frame,
                                                          input(buttons, mode, x, y, flags)));
 }
-int pc98_rollback_prepare(Pc98Rollback *state, unsigned frame) {
+static int prepare(Pc98Rollback *state, unsigned frame, bool exact, bool present) {
+    using Recovery = FrameDriver::Timeline::Recovery;
     state->importing = false;
-    state->prepared = state->timeline.Prepare(state->core, frame);
+    state->exact = exact;
+    state->recovery = present && !state->timeline.Replaying() && state->core.HasRollbackRequest()
+        ? Recovery::AfterPresent : Recovery::BeforeStep;
+    state->prepared = state->timeline.Prepare(state->core, frame, exact, state->recovery);
     state->preparedFrame = state->prepared.canAdvance ? frame : INVALID_FRAME;
     return state->prepared.canAdvance;
 }
+int pc98_rollback_prepare(Pc98Rollback *state, unsigned frame) { return prepare(state, frame, false, false); }
+int pc98_rollback_prepare_exact(Pc98Rollback *state, unsigned frame) { return prepare(state, frame, true, false); }
+int pc98_rollback_prepare_present(Pc98Rollback *state, unsigned frame) { return prepare(state, frame, false, true); }
 // TH04 builds one immutable worker batch ahead of the live cursor. Looking
 // ahead does not authorize a commit or reserve a later live decision.
 int pc98_rollback_plan(Pc98Rollback *state, unsigned frame) {
@@ -67,6 +76,8 @@ int pc98_rollback_begin_dispatched(Pc98Rollback *state, unsigned frame) {
     state->prepared = state->core.PrepareFrame(frame);
     state->preparedFrame = state->prepared.canAdvance ? frame : INVALID_FRAME;
     state->importing = true;
+    state->exact = false;
+    state->recovery = FrameDriver::Timeline::Recovery::BeforeStep;
     return state->prepared.canAdvance;
 }
 unsigned pc98_rollback_buttons(Pc98Rollback *state, unsigned slot) { return state->prepared.inputs[slot].buttons; }
@@ -87,7 +98,7 @@ static bool commit(Pc98Rollback *state, unsigned frame, bool dispatched) {
     if (frame == INVALID_FRAME || state->preparedFrame != frame ||
         frame != state->timeline.Next(state->core) || (state->importing && !dispatched)) return false;
     state->preparedFrame = INVALID_FRAME;
-    if (!state->timeline.Finish(state->core, frame, state->prepared)) {
+    if (!state->timeline.Finish(state->core, frame, state->prepared, state->exact, state->recovery)) {
         // A worker can already have executed a prediction before authority
         // arrived. Record the actual decision, then repair it before release.
         // Synchronous callers must always pass the exact prepared decision.
@@ -102,6 +113,12 @@ unsigned pc98_rollback_settled(Pc98Rollback *state) { return state->timeline.Con
 unsigned pc98_rollback_dirty(Pc98Rollback *state) { return state->core.RollbackFrame(); }
 int pc98_rollback_rewind(Pc98Rollback *state, unsigned frame) {
     if (!state->timeline.Rewind(state->core, frame, 1)) return 0;
+    state->preparedFrame = INVALID_FRAME;
+    return 1;
+}
+// TH03's charge observations can disagree even with exact keyboard input.
+int pc98_rollback_rewind_auxiliary(Pc98Rollback *state, unsigned frame) {
+    if (!state->timeline.Rewind(state->core, frame, 1, frame)) return 0;
     state->preparedFrame = INVALID_FRAME;
     return 1;
 }

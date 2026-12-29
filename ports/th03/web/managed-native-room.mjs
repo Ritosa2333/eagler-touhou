@@ -2,6 +2,8 @@ import {setRoomRules} from './native-room-rules.mjs';
 import {createNativeMusic,nativeMusicSource} from './native-music-player.mjs';
 import {createManagedTransport} from './managed-transport.mjs';
 import {createNativeMatch} from './native-match.mjs';
+import {timelineOptions} from './native-rollback.mjs';
+import {Pc98RollbackCore,loadRollbackCore} from './pc98-rollback-client.mjs';
 import {createRollbackMatch} from './native-match-rollback.mjs';
 import {queueConfirmedAudio,synthesizeConfirmedAudio} from './native-confirmed-audio.mjs';
 import {prepareRoomChannel} from './native-room-start.mjs';
@@ -218,7 +220,7 @@ export const managedAPI={
   transport=createManagedTransport(options,roles,error=>starting?inbox.fail(error):report(error));
   const channel=transport.channelFor(roles[1-seat]),inbox=prepareRoomChannel(channel);
   transport.connect();
-  const [native]=await Promise.all([prepareEngine(signal),inbox.opened]);signal.throwIfAborted();engine=native;
+  const [native,module]=await Promise.all([prepareEngine(signal),loadRollbackCore(),inbox.opened]);signal.throwIfAborted();engine=native;
   bgm=createNativeMusic({onError:error=>__eaglerPC98Emit({event:'music-error',message:error.message}),source:options.musicSource,muted:music==='none',readTrack:readMusicTrack});engine._th03_classic_external_music(1);
   setRoomRules(engine,options.netplayDifficulty,options.netplaySeed);const result=engine._th03_classic_create_versus();if(result!==1)throw Error('原生游戏启动失败：'+result);if(typeof options.th03ReducedFlash==='boolean')engine._th03_classic_reduced_flash(+options.th03ReducedFlash);
   bgm.setSource(nativeMusicSource(engine._th03_classic_music_source(),options.musicSource??'original'));
@@ -260,7 +262,7 @@ export const managedAPI={
   const rollback=options.netplayAdonisMode===0,factory=rollback?createRollbackMatch:createNativeMatch;
   const onShot=rollback?prepareShot(engine):undefined;
   const confirmedAudio=rollback?queueConfirmedAudio(commands=>{bgm.commands(commands);play(synthesizeConfirmedAudio(native,commands));},{onError:report}):undefined;
-  match=inbox.attach(()=>factory({seat,channel,engine,onShot,confirmedAudio,schedule:scheduleRecovery,sample:()=>{const playing=engine._th03_classic_scene()===9&&match?.pause.state.owner===null;if(playing!==lastPlaying){input.discardMotion();lastPlaying=playing;}let bits=input.sample({play:playing});if(menuChoice){bits=2048|menuChoice;menuChoice=0;}const motion=options.touchEnabled&&playing?input.motion():{};localPoint=playing&&roomHitboxes;return packTouch(bits,{...motion});},options:{restartVote,rapid:options.th03RapidFire!==false,focus:options.netplayDisableFocus!==true},
+  match=inbox.attach(()=>factory({seat,core:new Pc98RollbackCore(module,timelineOptions(seat)),channel,engine,onShot,confirmedAudio,schedule:scheduleRecovery,sample:()=>{const playing=engine._th03_classic_scene()===9&&match?.pause.state.owner===null;if(playing!==lastPlaying){input.discardMotion();lastPlaying=playing;}let bits=input.sample({play:playing});if(menuChoice){bits=2048|menuChoice;menuChoice=0;}const motion=options.touchEnabled&&playing?input.motion():{};localPoint=playing&&roomHitboxes;return packTouch(bits,{...motion});},options:{restartVote,rapid:options.th03RapidFire!==false,focus:options.netplayDisableFocus!==true},
    onConfirmedInput(frame,inputs,meta){
     if(meta?.restartRequested)globalThis.__eaglerPC98Emit({event:'runtime-info',netplayRestartRequested:true});
     recorder.append(inputs,meta?.charge);

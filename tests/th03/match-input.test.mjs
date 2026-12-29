@@ -2,12 +2,18 @@ import assert from 'node:assert/strict';
 import {resolve} from 'node:path';
 import {pathToFileURL} from 'node:url';
 import {test} from 'node:test';
+import {readFile} from 'node:fs/promises';
+import {Pc98RollbackCore} from '../../common/families/pc98/rollback-client.mjs';
 
 // Set TH03_TEST_RUNTIME to repeat these cases against a built directory.
 // TH03_TEST_CORE links the real patched simulation instead of only tracking calls.
 const root = resolve(process.env.TH03_TEST_RUNTIME || resolve(import.meta.dirname, '../../ports/th03/web'));
 const load = name => import(pathToFileURL(resolve(root, name + '.mjs')));
 const {packTouch} = await import(pathToFileURL(resolve(root, 'touch-input.js')));
+const {timelineOptions}=await load('native-rollback');
+const timeline=await WebAssembly.compile(await readFile(process.env.TH03_TEST_RUNTIME
+  ? resolve(root,'rollback-core.wasm')
+  : resolve(import.meta.dirname,'../../common/families/pc98/rollback-core.wasm')));
 const {createNativeMatch} = await load('native-match');
 const {createRollbackMatch} = await load('native-match-rollback');
 const {createMatchInput} = await load('native-match-input');
@@ -71,7 +77,7 @@ async function play(pairs, {seat = 0, lockstep = false, delay = 0} = {}) {
     }, terminate() {}})});
   const channel = {send: text => emitted.push(JSON.parse(text))};
   const match = (lockstep ? createNativeMatch : createRollbackMatch)({
-    seat, engine, channel, now: () => 0, schedule: callback => tasks.push(callback),
+    seat, core:new Pc98RollbackCore(timeline,timelineOptions(seat)), engine, channel, now: () => 0, schedule: callback => tasks.push(callback),
     onError: assert.fail, sample: () => pairs[samples++][seat],
     confirmedAudio: {push: bytes => audio.push([...bytes]), stop() {}},
     onConfirmedInput(frame, inputs, meta) {
@@ -186,7 +192,7 @@ for (const seat of [0, 1]) test('late seat ' + (2 - seat) + ' matches on-time pl
 test('failed lockstep does not publish a frame or record an input', async () => {
   const engine = await instrument(), channel = {send() {}}, events = [];
   engine._th03_classic_step_pair = () => -1;
-  const match = createNativeMatch({seat: 0, engine, channel, sample: () => 0,
+  const match = createNativeMatch({seat: 0, core:new Pc98RollbackCore(timeline,timelineOptions(0)), engine, channel, sample: () => 0,
     onError: () => events.push('error'), onFrame: () => events.push('frame'),
     onConfirmedInput: () => events.push('confirmed')});
   match.tick();
@@ -208,4 +214,59 @@ test('the spectator rejects a damaged charge sample before consuming the pause e
   assert.deepEqual(engine.calls, []);
   assert.equal(replica.step({inputs: [128, 0], native: null}), false);
   assert.equal(replica.pause.state.owner, 0);
+});
+
+test('late charge alone corrects an exact keyboard frame and releases effects once', async () => {
+  const engine = await instrument(), channel = {send() {}}, tasks=[], published=[], commands=[];
+  const core = new Pc98RollbackCore(timeline,timelineOptions(0));
+  const idle = [0,0,-1,0], charging = [1024,0,-1,4];
+  engine._th03_classic_surrender_allowed = () => 1;
+  engine._th03_classic_charge_set = () => {};
+  engine._th03_classic_charge_get = (_seat,field) => idle[field];
+  const match = createRollbackMatch({seat:0,core,engine,channel,sample:()=>0,onError:assert.fail,
+    now:()=>0, schedule:step=>tasks.push(step),
+    onConfirmedInput:(frame,_,record)=>published.push([frame,record.charge]),
+    confirmedAudio:{push:bytes=>commands.push([...bytes]),stop(){}}});
+  const deliver = msg=>channel.onmessage({data:JSON.stringify(msg)});
+  deliver({type:'native-rollback-input',frame:0,input:0});
+  assert(match.tick());
+  assert.equal(core.settled,1);
+  assert.equal(core.dirty,null);
+  assert.deepEqual(published,[]);
+  deliver({type:'native-charge',frame:0,sample:charging});
+  assert(match.tick());
+  assert.equal(match.frame,2);
+  assert.deepEqual(published,[]);
+  while(tasks.length) tasks.shift()();
+  assert.equal(match.rollbacks,1);
+  assert.deepEqual(published,[[0,[idle,charging]]]);
+  assert.equal(commands.length,1);
+  deliver({type:'native-charge',frame:0,sample:charging});
+  assert.equal(commands.length,1);
+  match.stop();
+});
+
+test('a queued correction keeps one paint before replay without repeating touch motion', async () => {
+  const engine = await instrument(), tasks=[], channel={send() {}}, published=[];
+  const core = new Pc98RollbackCore(timeline,timelineOptions(0));
+  const match = createRollbackMatch({seat:0,core,engine,channel,sample:()=>0,onError:assert.fail,
+    now:()=>0,schedule:step=>tasks.push(step),confirmedAudio:{push(){},stop(){}},
+    onConfirmedInput:(frame,pair)=>published.push([frame,pair[1]])});
+  assert(match.tick());
+  const first = packTouch(1024|16|2,{x:-8192,y:8191,begin:true,active:true,unlimited:true});
+  const held = packTouch(1024|2,{active:true,unlimited:true});
+  const deliver = (frame,input)=>channel.onmessage({data:JSON.stringify({type:'native-rollback-input',frame,input})});
+  deliver(0,first);
+  assert.equal(core.dirty,0);
+  assert.equal(core.prepare(1),null);
+  assert(match.tick());
+  assert.equal(match.frame,2);
+  assert.deepEqual(published,[]);
+  while(tasks.length)tasks.shift()();
+  assert.equal(core.dirty,null);
+  assert.deepEqual(published,[[0,first]]);
+  deliver(1,held);
+  assert.deepEqual(published,[[0,first],[1,held]]);
+  assert.equal(match.rollbacks,1);
+  match.stop();
 });

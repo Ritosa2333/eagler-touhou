@@ -7,7 +7,7 @@ import {ownsShot,confirmedAudioCommands,synthesizeConfirmedAudio} from './native
 const RECOVERY_STEPS=4,RECOVERY_MS=5;
 const POSE_DELAY=4,POSE_UNITS=8;
 
-export function createRollbackMatch({seat,channel,engine,sample,options={},onFrame=()=>{},onConfirmedInput=()=>{},onShot,confirmedAudio,onError=()=>{},now=()=>performance.now(),schedule=callback=>setTimeout(callback,0)}){
+export function createRollbackMatch({seat,core,channel,engine,sample,options={},onFrame=()=>{},onConfirmedInput=()=>{},onShot,confirmedAudio,onError=()=>{},now=()=>performance.now(),schedule=callback=>setTimeout(callback,0)}){
   const input=createMatchInput(engine,options), pause=input.pause;
   const outputs=new Map(),proofs=new Map(),remoteProofs=new Map();let running=true,lastProgress=now(),confirmedInput=[0,0];
   const metadata=()=>({scene:engine._th03_classic_scene(),round:engine._th03_semantic_round?.()??-1,serial:engine._th03_classic_match_serial?.()??0,characters:[engine._th03_selection_index?.(0)??-1,engine._th03_selection_index?.(1)??-1],winner:engine._th03_classic_match_winner?.()??-1});
@@ -34,7 +34,7 @@ export function createRollbackMatch({seat,channel,engine,sample,options={},onFra
   const snapshot=()=>{const slot=freeSlots.pop();if(slot===undefined)throw Error('原生回滚历史已满');if(!engine._th03_classic_capture(slot)){freeSlots.push(slot);return null;}captures++;return {slot,input:input.capture()};};
   const release=s=>{engine._th03_classic_release_visual?.(s.slot);freeSlots.push(s.slot);};
   const restore=s=>{if(!engine._th03_classic_restore(s.slot))throw Error('原生回滚状态恢复失败');restores++;input.restore(s.input);};
-  const sync=new NativeRollback({seat,send:text=>channel.send(text),canSpeculate:inputs=>pause.state.owner===null&&!(engine._th03_classic_scene()===9&&((inputs[0]|inputs[1])&(128|2048))),capture:snapshot,restore,release,onError,maxPrediction:NATIVE_ROLLBACK_SLOTS,canConfirm:frame=>frame<correction&&(!needsCharge(frame)||(localCharge.has(frame)&&!!remoteCharge.get(frame))),onCaptureUnavailable(frame){if(!supportsCharge||!needsCharge(frame))return false;chargeBoundaries.add(frame);channel.send(JSON.stringify({type:'native-charge-boundary',frame}));return true;},step(inputs,frame,speculative){
+  const sync=new NativeRollback({seat,core,send:text=>channel.send(text),canSpeculate:inputs=>pause.state.owner===null&&!(engine._th03_classic_scene()===9&&((inputs[0]|inputs[1])&(128|2048))),capture:snapshot,restore,release,onError,maxPrediction:NATIVE_ROLLBACK_SLOTS,canConfirm:frame=>frame<correction&&(!needsCharge(frame)||(localCharge.has(frame)&&!!remoteCharge.get(frame))),onCaptureUnavailable(frame){if(!supportsCharge||!needsCharge(frame))return false;chargeBoundaries.add(frame);channel.send(JSON.stringify({type:'native-charge-boundary',frame}));return true;},step(inputs,frame,speculative){
     // Scene transitions may consult the native music clock (e.g. WIN).
     if(!speculative&&engine._th03_classic_scene()!==9)confirmedAudio?.flush();
     const recordedInputs=[...inputs];

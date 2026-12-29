@@ -15,5 +15,16 @@ export function unpackTouch(value){
     ...(Math.floor(value/TOUCH_BEGIN)%2===1?{begin:true}:{}),active:Math.floor(value/2**40)%2===1,unlimited:Math.floor(value/2**41)%2===1};
 }
 
+// Keep held touch state in the predictable mask. The two displacements and
+// gesture edge go through the analog lane, which never repeats a delta.
+export function toFrameInput(value){
+  const {x,y,begin}=unpackTouch(value);
+  return {buttons:(value&4095)|((Math.floor(value/2**40)&15)<<12),
+    mode:begin?4:x||y?3:0,x,y,flags:0};
+}
+export function fromFrameInput({buttons,x,y,mode}){
+  return (buttons&4095)+(x&16383)*4096+(y&16383)*2**26+(buttons>>12)*2**40+(mode===4?TOUCH_BEGIN:0);
+}
+
 // Strip only the unlimited bit; preserve movement, buttons and display flags.
 export function limitTouch(value,allowed){return !allowed&&Math.floor(value/2**41)%2===1?value-2**41:value;}

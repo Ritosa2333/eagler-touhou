@@ -56,6 +56,9 @@ test('TH03 Runtime rebundles all executable dependencies without changing instal
    assert(names.includes(name),name);
    assert(Object.keys(inputs).some(path=>path.endsWith('/'+name)),name);
   }
+  assert(names.includes('pc98-rollback-client.mjs')&&names.includes('rollback-core.wasm'));
+  assert(inputs['../../common/families/pc98/rollback-client.mjs']);
+  assert(inputs['../../common/families/pc98/rollback-core.wasm']);
   assert(inputs['../../tools/ports/th03-native-probe/apply_native_options.py']);
   assert(inputs['../../tools/ports/th03-native-probe/match-ui-text.hpp']);
   assert(!names.includes('th03.data'));
