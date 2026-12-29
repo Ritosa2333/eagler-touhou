@@ -14,7 +14,8 @@ const options = {cwd: root, stdio: 'inherit', windowsHide: true};
 const core = readFileSync(join(root, common, 'NetplayCore.cpp'), 'utf8');
 const current = 'if (confirmedOnly)';
 const changed = 'if (confirmedOnly || core.Configuration().allowPrediction)';
-const games = ['06', '07', '08', '09', '10', '11', '12', '13', '15', '17', '19', '128'];
+const pc98 = ['01', '02', '04'];
+const games = [...pc98, '06', '07', '08', '09', '10', '11', '12', '13', '15', '17', '19', '128'];
 
 let serial = 0;
 function compile(file, flags = []) {
@@ -29,14 +30,14 @@ function consumer(game) {
   const title = 'th' + game;
   const special = { '06': 'th06/src', '07': 'th07/src', '09': 'th09/web/cpp/multiplayer',
     '12': 'th12-mp/src/multiplayer', '19': 'th19-mp', '128': 'th128-mp/transport' };
-  const path = 'ports/' + (special[game] ?? title + '-mp/web/cpp/multiplayer');
+  const path = pc98.includes(game) ? 'common/families/pc98' : 'ports/' + (special[game] ?? title + '-mp/web/cpp/multiplayer');
   const flags = ['-I' + path, '-DFRAME_GAME=' + Number(game), '-DTH' + game + '_MULTIPLAYER=1'];
   const probe = 'tests/runtime/frame-policy.cpp';
   // T19N supplies its own input codec and links only the shared core.
   if (game === '19') return [probe, path + '/BattleInputs.cpp'].map(file => compile(file, flags));
   const files = [probe, common + 'NetplayProtocol.cpp'];
   if (game === '11') flags.push('-DTH11_DEVELOPMENT_HARNESS=0');
-  if (game === '128') flags.push('-Icommon/tests/fixtures/include'); // Unused binary codec
+  if (pc98.includes(game) || game === '128') flags.push('-Icommon/tests/fixtures/include');
   else if (game === '09') files.push(path + '/RollbackSession.cpp');
   else if (game === '17') files.push(path + '/Session.cpp');
   else if (!['06', '07'].includes(game)) {

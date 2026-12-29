@@ -89,6 +89,8 @@ ctest --test-dir build/runtime-test -C Release --output-on-failure
 
 ## 对局推进
 
+th01、th02、th04 的 Web 玩家端通过 [PC-98 的帧接口](families/pc98/rollback-bridge.cpp)使用共同主控。th02 在当前调用内完成单步，th01 与 th04 还要处理派给 Worker 的输入。输入派发后才到达的更正可以触发重演，确认范围始终止于已完成且没有分歧的帧。运行 `node --test tests/pc98/frame-driver.test.mjs` 可核对随仓库提供的 WebAssembly。
+
 th06 和 th07 的玩家端使用 [FrameDriver](core/netplay/FrameDriver.cpp)。每局重置输入核心与主控，收包后先调用 `Reconcile()`。分段重演未完成时可继续采集和发送本机输入，等待恢复后再调用 `Advance()`。首帧等全员到齐，后续可按作品的暂停、结束等状态要求完整输入。主控只在单步成功后记录输入和推进帧号。作品负责保存与恢复游戏状态、执行单步、提交纠正后的音效和已确认的结果，观战发送可以按独立游标重试。
 
 th08 的[多人对局](../ports/th08-mp/web/cpp/multiplayer/RollbackDriver.cpp)把更新与绘制分开，使用同一套 [FrameDriver::Timeline](include/eagler/netplay/FrameDriver.hpp) 管理帧号、重演范围和连续确认。允许预测时，首帧仍须等一号位的准确路线，其他席位可以预测。绘制结束后由 `FinishFrame()` 记录本帧。分段重演追上原进度后，必须先调用 `EndCorrection()` 才能开始下一帧。遇到场景边界时，由作品明确结束这一段重演。

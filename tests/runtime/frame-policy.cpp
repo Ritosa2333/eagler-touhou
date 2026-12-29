@@ -4,7 +4,49 @@
 #include <cstdio>
 #include <eagler/netplay/FrameDriver.hpp>
 
-#if FRAME_GAME == 6 || FRAME_GAME == 7
+#if FRAME_GAME == 1 || FRAME_GAME == 2 || FRAME_GAME == 4
+#include "../../common/families/pc98/rollback-bridge.cpp"
+namespace {
+bool advance() {
+    // Mirror each Web queue's input mask, tap horizon and worker handoff.
+    struct Profile { unsigned players, limit, held, directions, horizon; };
+    constexpr Profile profile = FRAME_GAME == 1 ? Profile{2, 8, 15, 3, 6} :
+                                FRAME_GAME == 2 ? Profile{3, 6, 0x41f, 15, 2} :
+                                                  Profile{3, 12, 32 | 64 | 2048 | 15, 15, 3};
+    auto *state = pc98_rollback_create(profile.players, 0, profile.limit, profile.held,
+                                      profile.directions, profile.horizon);
+    assert(state);
+    const auto finish = [&](unsigned frame) {
+        if (FRAME_GAME == 4) {
+            const auto mask = pc98_rollback_predicted(state);
+            const auto local = pc98_rollback_buttons(state, 0);
+            assert(pc98_rollback_begin_dispatched(state, frame));
+            for (unsigned seat = 0; seat < profile.players; ++seat)
+                pc98_rollback_set_decision(state, seat, seat ? 0 : local, 0, 0, 0, 0, (mask >> seat) & 1);
+        }
+        if (FRAME_GAME == 2) assert(pc98_rollback_commit(state, frame));
+        else assert(pc98_rollback_commit_dispatched(state, frame));
+        if (FRAME_GAME == 4) pc98_rollback_refresh(state);
+    };
+    for (unsigned frame = 0; frame < 2; ++frame) {
+        assert(pc98_rollback_local(state, frame, 0, 0, 0, 0, 0));
+        for (unsigned seat = 1; seat < profile.players; ++seat)
+            assert(pc98_rollback_remote(state, seat, frame, 0, 0, 0, 0, 0) == 0);
+        assert(pc98_rollback_prepare(state, frame));
+        finish(frame);
+    }
+    assert(pc98_rollback_local(state, 2, 1, 0, 0, 0, 0));
+    const bool advanced = pc98_rollback_prepare(state, 2);
+    if (advanced) {
+        assert(pc98_rollback_buttons(state, 0) == 1);
+        finish(2);
+    }
+    assert(pc98_rollback_settled(state) == 1);
+    pc98_rollback_destroy(state);
+    return advanced;
+}
+}
+#elif FRAME_GAME == 6 || FRAME_GAME == 7
 namespace {
 class Driver final : public Netplay::FrameDriver {
 public:
