@@ -3942,7 +3942,7 @@ test(`room Leave retires the ${mobileDevice?'mobile':'desktop'} ${game} ${specta
  const product=game+'mp',host=developmentAcquisitionHost([game]);host.shared.netplayRelay='wss://relay.invalid/socket';host.shared.testBuild=true;
  const invite=api.encodeRoomInvite({g:product,r:'1234',f:true,a:'join',s:spectator});
  const challenge = mobileDevice && !spectator && (game === 'th06' || game === 'th07');
- const f=await mountBrowser({initial:'/?j='+invite,host,socketBoundary:true,actualHistory:true,seedPackages:[game],seedStorage(storage){
+ const f=await mountBrowser({initial:'/?lang=en&j='+invite,host,socketBoundary:true,actualHistory:true,seedPackages:[game],seedStorage(storage){
   storage.values.set(api.gamePreferenceStorageKey(game),JSON.stringify({music:'none',options:{thpracEnabled:false}}));
  }}),session=api.getTestSession();
  await until(()=>session.room.service.getSnapshot().preparation?.status==='ready','room native menu loaded',15_000);
@@ -4478,7 +4478,7 @@ test('ordinary game loading reports success only after its first frame',async()=
  assert.equal(cover.isConnected,false,'the loader leaves when a real frame arrives');
 });
 
-test('TH09 native title room start keeps its loading cover until the gameplay path is ready',async()=>{
+for(const spectator of [false,true])test(`TH09 native title room start waits for the gameplay path | ${spectator?'late spectator':'player'}`,async()=>{
  const host=developmentAcquisitionHost(['th09']);host.shared.netplayRelay='wss://relay.invalid/socket';
  const f=await mountBrowser({initial:'/?game=th09',host,socketBoundary:true,seedPackages:['th09'],seedStorage(storage){
   for(const product of ['th09','th09mp'])storage.values.set(api.gamePreferenceStorageKey(product),JSON.stringify({music:'none'}));
@@ -4495,11 +4495,24 @@ test('TH09 native title room start keeps its loading cover until the gameplay pa
  });
  await until(()=>f.sockets.length>0,'title room opened');
  const socket=f.sockets[0],localId=new URL(socket.url).searchParams.get('lobby');
- const room={code:'1234',playerCount:2,difficulty:1,phase:'lobby',inputDelay:0,adonisMode:0,predictionLimit:8,startSerial:0,
-  seats:[{clientId:localId,name:'A',loadout:0,ready:false},{clientId:'peer',name:'B',loadout:1,ready:false}],spectators:[]};
+ const room={code:'1234',playerCount:2,difficulty:1,phase:spectator?'running':'lobby',inputDelay:0,adonisMode:0,predictionLimit:8,startSerial:spectator?2:0,
+  seats:[{clientId:spectator?'host_1234':localId,name:'A',loadout:0,ready:false},{clientId:'peer',name:'B',loadout:1,ready:false}],spectators:[],spectatorTimeline:true};
  await React.act(async()=>{socket.open();socket.message({type:'state',room});});
  await until(()=>session.room.service.getSnapshot().preparation?.status==='ready','title room resources ready',15_000);
- await React.act(async()=>socket.message({type:'start',serial:2,room:{...room,phase:'running',startSerial:2}}));
+ if(spectator){
+  await click('#mpSpectatorJoin');
+  const requests=()=>socket.sent.filter(m=>m.type==='spectate').length;
+  assert.equal(requests(),1);
+  room.spectators=[{clientId:localId,name:'C'}];
+  await React.act(async()=>socket.message({type:'spectator-waiting',serial:2,room}));
+  await until(()=>requests()===2,'the title retries admission while the stream starts');
+  f.syncMode='hold';
+  await React.act(async()=>socket.message({type:'spectator-start',serial:2,room}));
+  await until(()=>f.pendingSync.length,'the title saves before handing off to the spectator');
+  assert.equal(session.getRuntime().getSnapshot().runtimeVariant,'normal');
+  f.syncMode='auto';
+  await React.act(async()=>f.native.respond(f.pendingSync.shift()));
+ }else await React.act(async()=>socket.message({type:'start',serial:2,room:{...room,phase:'running',startSerial:2}}));
  await until(()=>node('#decisionDialog').open||session.getRuntime().getSnapshot().runtimeVariant==='multiplayer','title room starts swapping Runtime');
  if(node('#decisionDialog').open)await click('#decisionConfirm');
  await until(()=>session.getRuntime().getSnapshot().launched&&session.getRuntime().getSnapshot().runtimeVariant==='multiplayer','multiplayer Runtime launched');
@@ -4511,10 +4524,16 @@ test('TH09 native title room start keeps its loading cover until the gameplay pa
  await until(()=>session.getSnapshot().roomLaunchStage==='path','first frame still waits for gameplay transport');
  assert.equal(cover.isConnected,true);
  f.native.Module={eaglerOptions:{netplayMode:'lan'}};
- f.native.__eaglerNetplayTransport='relay';
+ assert.equal(f.native.options.netplaySpectator,spectator);
+ f.native.__eaglerNetplaySpectator=spectator;
+ f.native.__eaglerNetplayTransport=spectator?'spectator':'relay';
  f.native[api.multiplayerConfigForProduct('th09mp').peerTransportGlobal]={peers:new Map(),relay:{readyState:1}};
  await until(()=>session.getSnapshot().roomLaunchStage===null,'transport ready uncovers the game');
  assert.equal(cover.isConnected,false);
+ if(spectator){
+  await React.act(async()=>socket.message({type:'spectator-start',serial:2,room}));
+  assert.equal(f.outbound.filter(m=>m.command==='launch').length,2,'a repeated admission does not restart the viewer');
+ }
 });
 
 test('room game check shows the shared activity until its first frame',async()=>{

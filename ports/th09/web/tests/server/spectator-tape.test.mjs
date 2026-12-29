@@ -30,6 +30,20 @@ test('round annotations preserve the input cursor and reset only on a new match'
 });
 
 const packet=(length,frame,round=0)=>{const bytes=new Uint8Array(length),data=new DataView(bytes.buffer);data.setUint32(8,frame,true);if(length===28)data.setUint32(24,round,true);return bytes;};
+test('live jitter keeps the timeline edge at the played cursor until the safety lead recovers',()=>{
+  const tape=new SpectatorTape();
+  tape.append(packet(102,1800));
+  for(let n=1800;n<2000;++n)tape.append(packet(46,n));
+  while(tape.peek())tape.shift();
+  const view=tape.timeline(1930);
+  assert.equal(view.edge,130);
+  assert.equal(view.position,130);
+  assert.equal(view.total,200);
+  for(let n=2000;n<2021;++n)tape.append(packet(46,n));
+  assert.equal(tape.timeline(1930).edge,131);
+  tape.append(packet(24,2021));
+  assert.equal(tape.timeline(1930).edge,221);
+});
 test('starting the next played match releases the old archive and keeps current-match seeking',()=>{
   const tape=new SpectatorTape();
   tape.append(packet(102,100));tape.append(packet(46,100));tape.append(packet(28,101,1));tape.append(packet(46,101));tape.append(packet(24,102));

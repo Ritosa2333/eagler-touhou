@@ -89,7 +89,7 @@ function openRuntime({epoch = 73, holdModule = false, holdData = false, holdConn
   const elements = new Map();
   document.querySelector = selector => {
     if (selector === 'canvas') return canvas;
-    if (!elements.has(selector)) elements.set(selector, {textContent: ''});
+    if (!elements.has(selector)) elements.set(selector, {...eventTarget(), textContent: ''});
     return elements.get(selector);
   };
   const files = new Set();
@@ -106,9 +106,10 @@ function openRuntime({epoch = 73, holdModule = false, holdData = false, holdConn
     unlink(path) {files.delete(path);},
   };
   const memory = new ArrayBuffer(4096);
+  let storageRevision = 0;
   const core = {FS, IDBFS: {}, HEAPU8: new Uint8Array(memory), HEAP32: new Int32Array(memory), SDL3: {},
     _th09_title_status: () => 0, _th09_session_status: () => 32, _th09_touch_state: () => 64,
-    _th09_error: () => 512, _th09_storage_revision: () => 0,
+    _th09_error: () => 512, _th09_storage_revision: () => storageRevision,
     _th09_prepare_loading: () => 1, _th09_save_snapshot: () => 1,
     _th09_game_open: () => {native('game-open', []);return 1;},
     _th09_room_preview: enabled => {native('room-preview', [enabled]);return 1;},
@@ -270,6 +271,7 @@ function openRuntime({epoch = 73, holdModule = false, holdData = false, holdConn
         readyEmitted: emitted.some(row => row.event === 'ready')};
     },
     async checkpoint() {for (let turn = 0; turn < 16; turn++) await Promise.resolve();},
+    changeStorage() {storageRevision++;},
     blockNextSync() {
       assert.equal(nextSyncGate, null);const gate = deferred();gate.started = false;
       nextSyncGate = gate;syncGates.push(gate);return gate;
@@ -568,6 +570,42 @@ test('launched before connect settles does not qualify active input', async t =>
     inputAcknowledgedWhileConnectPending: before.pending === 0,
     noOldInputReplayWhenConnectSettles: inputs(runtime, start).filter(row => row.seq < completed).length === 0,
   });
+});
+
+test('leaving a read-only spectator skips a new storage flush while player sync waits for persistence', async t => {
+  for (const spectator of [false, true]) {
+    const runtime = openRuntime();
+    t.after(() => runtime.close());
+    await runtime.launch('touch', {netplayMode: 'lan', netplaySpectator: spectator});
+    const flush = runtime.blockNextSync();
+    const request = runtime.send('sync');
+    await runtime.checkpoint();
+    assert.equal(flush.started, !spectator, 'only a player needs a new save');
+    assert.equal(runtime.replies.has(request), spectator);
+    flush.release();
+    await runtime.idle();
+    runtime.ok(request);
+  }
+});
+
+test('leaving a spectator still waits for unsaved configuration changes', async t => {
+  const runtime = openRuntime();
+  t.after(() => runtime.close());
+  await runtime.launch('touch', {netplayMode: 'lan', netplaySpectator: true});
+  runtime.changeStorage();
+  const flush = runtime.blockNextSync();
+  const request = runtime.send('sync');
+  await runtime.checkpoint();
+  assert.equal(flush.started, true);
+  assert.equal(runtime.replies.has(request), false);
+  flush.release();
+  await runtime.idle();
+  runtime.ok(request);
+  const extra = runtime.blockNextSync();
+  const repeat = runtime.send('sync');
+  await runtime.checkpoint();
+  assert.equal(extra.started, false);
+  runtime.ok(repeat);
 });
 
 test('real onClose stop revokes receipt-time input and queued launch/configure while sync drains', async t => {
