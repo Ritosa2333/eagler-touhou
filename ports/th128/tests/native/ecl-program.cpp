@@ -1,5 +1,5 @@
 #include "ecl/EclProgram.hpp"
-#include "../ecl-fixture.hpp"
+#include "../../../../tests/th128/normal/ecl-fixture.hpp"
 
 #include <cstdio>
 #include <fstream>

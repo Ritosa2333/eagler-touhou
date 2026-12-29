@@ -4,8 +4,8 @@ import {createHash} from 'node:crypto';
 import {mkdtempSync,mkdirSync,rmSync,writeFileSync} from 'node:fs';
 import {join} from 'node:path';
 import {tmpdir} from 'node:os';
-import {describeCoreInputs,matchesBuiltCore,packageDataLayout} from '../tools/build-runtime.mjs';
-import {readLauncherCorePayload} from '../tools/package-launcher-runtime.mjs';
+import {describeCoreInputs,matchesBuiltCore,packageDataLayout} from '../../../ports/th128/tools/build-runtime.mjs';
+import {readLauncherCorePayload} from '../../../ports/th128/tools/package-launcher-runtime.mjs';
 
 function receipt(wasmEh){
   const {sourceFiles,hostInputs,compilerFlags}=describeCoreInputs({wasmEh});

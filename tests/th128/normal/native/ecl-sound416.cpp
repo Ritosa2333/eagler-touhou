@@ -12,7 +12,11 @@ int main(){
  assert(world.setAppearanceBoundsProvider([](int,int){return th128::enemy::Bounds{64,64};},error));
  if(!world.enableLocalEnemyPasses(error)){std::cerr<<world.error()<<' '<<error<<'\n';return 1;}
  assert(world.tick());assert(world.tick());assert(id==67&&x==-32);assert(world.frame()==2);
- assert(requests.size()==2&&requests[0].bank==2&&requests[0].script==37&&requests[1].bank==2&&requests[1].script==42&&requests[1].layer==8);
+ assert(requests.size()==4&&requests[0].bank==2&&requests[0].script==37);
+ assert(requests[1].bank==2&&requests[1].script==42&&requests[1].layer==8);
+ // The two subsequent animation selections come from the movement pass.
+ assert(requests[2].bank==2&&requests[2].script==38&&requests[2].layer==7);
+ assert(requests[3].bank==2&&requests[3].script==40&&requests[3].layer==7);
  for(int rank=0;rank<4;++rank){
   auto ranked=program({{"main",join({instruction(257,spawn,0,0,255,6),instruction(0,{},20)})},{"boss",join({instruction(40,{4}),instruction(436,{floatBits(0),floatBits(1),floatBits(2),floatBits(4),floatBits(8)},0,1),instruction(304,{floatBits(0),floatBits(0)},0,2),instruction(0,{},20)})}});
   th128::StageWorld selected;assert(selected.load("rank436.ecl",ranked.data(),ranked.size(),error)&&selected.start("rank436.ecl",rank,1));

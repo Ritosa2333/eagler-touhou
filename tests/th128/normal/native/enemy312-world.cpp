@@ -21,7 +21,10 @@ int main(){
             require(world.tick(),world.error());require(world.entities()[1].x==0,"duplicate constructor guard does not advance pair/movement");
             require(world.tick(),world.error());const auto moved=world.entities()[1];
             require(std::bit_cast<std::uint32_t>(moved.angle)==3203963541u,"actual selected direction matches native seed0/player-left sample");
-            require(std::bit_cast<std::uint32_t>(moved.speed)==1072913449u,"actual first mode4 speed matches complete native pair helper");
+            // Mode 4 decelerates quadratically, with each intermediate rounded to float.
+            const float remaining = 1.f - 1.f / 40.f;
+            constexpr float initialSpeed = 2.f;
+            require(moved.speed == initialSpeed * (remaining * remaining),"actual first mode4 speed matches complete native pair helper");
             require(moved.x>0&&moved.y<144&&moved.y>=112,"actual movement uses chosen direction and404 bounds");
             require(world.randomCalls()==3,"pair ticks do not consume additional RNG");
         }

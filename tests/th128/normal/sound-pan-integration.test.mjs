@@ -1,15 +1,11 @@
 import assert from 'node:assert/strict';
 import test from 'node:test';
 import fs from 'node:fs';
-import path from 'node:path';
-import {GameSoundQueue} from '../site/runtime/sound.mjs';
+import {gameArchive} from './archive.mjs';
+import {GameSoundQueue} from '../../../ports/th128/site/runtime/sound.mjs';
 
-const root=path.resolve(import.meta.dirname,'..');
-const bindings=JSON.parse(fs.readFileSync(path.join(root,'local/runtime/sound-bindings.json'),'utf8'));
-const sounds=path.join(root,'local/generations/8c71c316a4b24e68827f9fc560242050/ja/sounds');
-
-function wavChannels(name){
-  const bytes=fs.readFileSync(path.join(sounds,name));
+function wavChannels(input){
+  const bytes=Buffer.from(input);
   assert.equal(bytes.toString('ascii',0,4),'RIFF');
   assert.equal(bytes.toString('ascii',8,12),'WAVE');
   let offset=12;
@@ -44,10 +40,18 @@ function queueWith(buffer){
   return {queue,nodes};
 }
 
-test('every prepared SE WAV remains mono or stereo and production load fails closed otherwise',async()=>{
-  const names=new Set(Object.values(bindings.sounds).map(sound=>sound.name));
+if(process.env.TH128_TEST_ARCHIVE) test('all archived SE WAV files have mono or stereo channels',()=>{
+  const archive=gameArchive(),names=archive.names.filter(name=>name.startsWith('se_')&&name.endsWith('.wav'));
+  assert.equal(names.length,64);
+  for(const name of names)assert.ok([1,2].includes(wavChannels(archive.read(name))),name);
+});
+if(process.env.TH128_SOUND_BINDINGS) test('all 76 prepared SE bindings point to original mono or stereo files',()=>{
+  const archive=gameArchive(),bindings=JSON.parse(fs.readFileSync(process.env.TH128_SOUND_BINDINGS,'utf8'));
   assert.equal(Object.keys(bindings.sounds).length,76);
-  for(const name of names)assert.ok([1,2].includes(wavChannels(name)),`${name} channel count`);
+  for(const {name} of Object.values(bindings.sounds))assert.ok([1,2].includes(wavChannels(archive.read(name))),name);
+});
+
+test('production load rejects an unsupported channel count',async()=>{
   const originalFetch=globalThis.fetch;
   globalThis.fetch=async()=>({ok:true,arrayBuffer:async()=>new ArrayBuffer(1)});
   try{

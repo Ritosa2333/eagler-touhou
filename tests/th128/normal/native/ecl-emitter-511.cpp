@@ -42,7 +42,7 @@ int main() {
             require(copied.load("emitter511.ecl", data.data(), data.size(), error), error);
             require(copied.start("emitter511.ecl", 1, 0), error);
             require(copied.tick(), copied.error());
-            const auto& emitter = copied.entities()[0].emitter0;
+            const auto emitter = copied.entities()[0].emitter0;
             require(copied.frame() == 1, "511 must not add a tick");
             require(copied.bullets().activeCount() == 0 && copied.entities()[0].x == 0,
                     "511 must not emit a bullet or move the entity");

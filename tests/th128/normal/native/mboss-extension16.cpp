@@ -88,9 +88,18 @@ int main() {
                     "mode2 boundary must retain targetAnglePrefix behavior");
         }
         {
+            auto absoluteMode = record;
+            absoluteMode.parameterC = 1;
+            const auto absolute = initializeExtension16(absoluteMode, 3.f, .5f);
+            require(absolute && absolute->mode == 1 && absolute->angleMode == 0, "absolute mode1");
+            auto boundary = *absolute;
+            boundary.time = boundary.period;
+            boundary.fraction = float(boundary.time);
+            const auto step = stepExtension16(boundary, 3.f, .5f, {1, 2, 0}, {0, 0, .1f}, {0, 400, 0}, -1);
+            require(step && step->angle == record.parameterR, "mode1 uses the authored absolute angle");
             auto unknownMode = record;
-            unknownMode.parameterC = 1;
-            require(!initializeExtension16(unknownMode, 3.f, .5f), "unknown mode1 must remain rejected");
+            unknownMode.parameterC = 3;
+            require(!initializeExtension16(unknownMode, 3.f, .5f), "unknown mode3 must remain rejected");
             auto callback = record;
             callback.callback = 1;
             require(!initializeExtension16(callback, 3.f, .5f), "nonzero callback must remain rejected");

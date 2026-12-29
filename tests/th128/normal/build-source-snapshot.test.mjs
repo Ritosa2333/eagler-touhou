@@ -6,7 +6,7 @@ import {fileURLToPath} from 'node:url';
 import {spawnSync} from 'node:child_process';
 import {tmpdir} from 'node:os';
 
-const root=path.resolve(path.dirname(fileURLToPath(import.meta.url)),'..');
+const root=path.resolve(path.dirname(fileURLToPath(import.meta.url)),'../../../ports/th128');
 test('runtime publication rejects compiler-time source changes before replacing the last good manifest',t=>{
   const temporary=fs.mkdtempSync(path.join(tmpdir(),'th128-runtime-source-race-'));
   t.after(()=>fs.rmSync(temporary,{recursive:true,force:true}));
@@ -34,7 +34,7 @@ test('runtime publication rejects compiler-time source changes before replacing 
     'source.write_bytes(source.read_bytes()+b"\\n")',
   ].join('\n')+'\n');
   const result=spawnSync(process.execPath,[path.join(fixture,'tools/build-runtime.mjs')],
-    {cwd:fixture,encoding:'utf8',timeout:30000,env:{...process.env,TH128_EMCC:compiler,TH128_PYTHON:process.env.TH128_PYTHON??'python'}});
+    {cwd:fixture,encoding:'utf8',timeout:30000,env:{...process.env,TH128_EMCC:compiler,TH128_PYTHON:process.env.TH128_PYTHON??(process.platform==='win32'?'python':'python3')}});
   assert.notEqual(result.status,0,'source-changing compiler must not publish a generation');
   assert.match(result.stdout+result.stderr,/source.*changed.*compil/i);
   assert.equal(fs.readFileSync(manifest,'utf8'),previous);

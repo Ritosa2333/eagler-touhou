@@ -1,5 +1,5 @@
 #include "ecl/EclVm.hpp"
-#include "../ecl-fixture.hpp"
+#include "../../../../tests/th128/normal/ecl-fixture.hpp"
 #include <iostream>
 using namespace ecl_fixture;
 int main(){try{int opcode=0;std::uint32_t first=0,second=0;while(std::cin>>opcode>>first>>second){

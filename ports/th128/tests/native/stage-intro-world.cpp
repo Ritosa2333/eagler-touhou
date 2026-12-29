@@ -1,4 +1,4 @@
-#include "../ecl-fixture.hpp"
+#include "../../../../tests/th128/normal/ecl-fixture.hpp"
 #include <cassert>
 #include <cstdint>
 #include <cstdio>

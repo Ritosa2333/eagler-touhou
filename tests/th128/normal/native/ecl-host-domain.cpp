@@ -130,8 +130,17 @@ int main(){
             instruction(0,{},100)})},{"child",join({instruction(0,{},100)})}});
         th128::StageWorld world;std::string reason;
         makeWorld(world,data,reason);
-        require(!world.enableLocalEnemyPasses(reason),"world keeps in-table unregistered 600 as an explicit fault");
-        require(world.faulted()&&world.error().find("unregistered host opcode 600")!=std::string::npos,world.error());
+        require(!world.enableLocalEnemyPasses(reason),"world rejects a malformed opcode 600 laser setup");
+        require(world.faulted()&&world.error().find("host declined opcode 600")!=std::string::npos,world.error());
+        require(world.spawnCount()==0,"a rejected in-table host opcode never executes the next spawn");
+    }
+    {
+        const auto data=program({{"main",join({instruction(603,{1}),instruction(257,spawnWords("child",0,100,20),0,0,255,6),
+            instruction(0,{},100)})},{"child",join({instruction(0,{},100)})}});
+        th128::StageWorld world;std::string reason;
+        makeWorld(world,data,reason);
+        require(!world.enableLocalEnemyPasses(reason),"world keeps in-table unregistered 603 as an explicit fault");
+        require(world.faulted()&&world.error().find("unregistered host opcode 603")!=std::string::npos,world.error());
         require(world.spawnCount()==0,"a rejected in-table host opcode never executes the next spawn");
     }
     std::puts("PASS original host-miss domain is explicit, range-bounded and does not replace registered callbacks");

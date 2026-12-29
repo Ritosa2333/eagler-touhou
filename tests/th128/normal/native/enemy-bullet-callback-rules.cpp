@@ -1,4 +1,4 @@
-#include "EnemyBulletCallbackRules.hpp"
+#include "game/EnemyBulletCallbackRules.hpp"
 #include <cmath>
 #include <cstdio>
 #include <exception>

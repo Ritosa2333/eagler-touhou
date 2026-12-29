@@ -1,7 +1,7 @@
 #include "game/StageWorld.hpp"
 #include "game/BulletVisuals.hpp"
 #include "game/Type25TransactionHost.hpp"
-#include "../ecl-fixture.hpp"
+#include "../../../../tests/th128/normal/ecl-fixture.hpp"
 #include <algorithm>
 #include <array>
 #include <bit>
