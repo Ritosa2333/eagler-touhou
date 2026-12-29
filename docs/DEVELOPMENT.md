@@ -42,7 +42,7 @@ cmake --install artifacts/native/th12-mp --config Release --component NativeRunt
 
 观众播完尾部并收到同局、同构建的完整录像后，进入本机原生选槽与署名流程。保存沿本作编码器写入多人录像，旁观过程及结算不计入玩家成绩。返回房间先清理会话输入与异步操作，再等待同一原生标题实际呈现。
 
-`test:sdl` 检查浏览器边界与适配模块。原生 CTest 的 `th12_native_smoke`、`th12_multiplayer_menu_safety` 检查席位菜单、回滚和输入编码。共有 `ports:mp` 的 `--lifecycle --restart=both --recover --wait-end` 检查真实连接、重开、旁观恢复、尾帧和原生录像保存。
+在本目录运行 `npm run test:sdl` 检查多人版的浏览器边界与适配模块。两版共用的输入和协议检查见[开发入口](../../th12/docs/DEVELOPMENT.md#应用与平台边界)。原生 CTest 的 `th12_native_smoke`、`th12_multiplayer_menu_safety` 检查席位菜单、回滚和输入编码。共有 `ports:mp` 的 `--lifecycle --restart=both --recover --wait-end` 检查真实连接、重开、旁观恢复、尾帧和原生录像保存。
 
 飞向 UFO 的道具在移动后重新核对各席位的接触拾取范围。吸收期间释放先前的自机吸附归属，实际接触者取得道具；未接触时继续向 UFO 移动。`th12_native_smoke` 覆盖双人、三人、点道具与 P 点的接触拾取及随机数一致性。
 
