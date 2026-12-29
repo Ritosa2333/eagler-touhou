@@ -3,7 +3,7 @@ project(th17_multiplayer_tests LANGUAGES CXX)
 enable_testing()
 
 add_subdirectory(../../../../../common common)
-add_executable(th17-multiplayer-session session-test.cpp
+add_executable(th17-multiplayer-session ../../../../../tests/th17/session-test.cpp
     ../../cpp/game/FrameScheduler.cpp
     ../../cpp/multiplayer/FrameState.cpp
     ../../cpp/multiplayer/Session.cpp
