@@ -17,7 +17,7 @@ const sdk=resolve(workspace,'th08/tools/emsdk');
 const emcc=['install/emscripten/emcc.py','upstream/emscripten/emcc.py'].map(p=>resolve(sdk,p)).find(existsSync);
 const env={...process.env,EM_CONFIG:resolve(sdk,'.emscripten'),EMSDK:sdk};
 const compile=args=>{const r=spawnSync('python',[emcc,...args],{env,encoding:'utf8',windowsHide:true});if(r.status!==0)throw Error(r.stdout+r.stderr);};
-compile(['-std=c++17','-O2','-c',resolve(root,'tests/cpp/thcrap-layout.cpp'),'-o',resolve(out,'layout.o')]);
+compile(['-std=c++17','-O2','-c','-I'+root,resolve(import.meta.dirname,'../../../../../tests/th11/web/cpp/thcrap-layout.cpp'),'-o',resolve(out,'layout.o')]);
 compile(['-sDEFAULT_TO_CXX=1',resolve(out,'layout.o'),'-o',resolve(out,'layout.cjs')]);
 const unit=spawnSync(process.execPath,[resolve(out,'layout.cjs')],{encoding:'utf8'});
 assert.equal(unit.status,0,unit.stdout+unit.stderr);console.log(unit.stdout.trim());
