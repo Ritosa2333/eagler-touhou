@@ -415,15 +415,20 @@ class _RoomPageState extends State<RoomPage> {
     context: context,
     animationStyle: LauncherControl.overlayMotion(context),
     builder: (dialog) {
-      final settings = GameSettingsPage(
-        game: room.game,
-        multiplayer: true,
-        store: widget.launcher.preferences,
-        files: widget.launcher.files,
-        launchService: widget.launcher,
-        launcherPreferences: widget.preferences,
-        room: room,
-        onBack: () => Navigator.of(dialog).pop(),
+      // The host can change the room's game while this dialog stays open.
+      final settings = ListenableBuilder(
+        listenable: room,
+        builder: (_, _) => GameSettingsPage(
+          key: ValueKey(room.game.id),
+          game: room.game,
+          multiplayer: true,
+          store: widget.launcher.preferences,
+          files: widget.launcher.files,
+          launchService: widget.launcher,
+          launcherPreferences: widget.preferences,
+          room: room,
+          onBack: () => Navigator.of(dialog).pop(),
+        ),
       );
       return MediaQuery.sizeOf(dialog).width <= launcherCompactWidth
           ? Dialog.fullscreen(child: settings)

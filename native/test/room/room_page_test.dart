@@ -160,10 +160,12 @@ class _RoomServer {
 }
 
 class _RoomDirectory extends LobbyDirectory {
-  _RoomDirectory(this.address, [this.game = _game]) : super([game]);
+  _RoomDirectory(Uri address, [Game game = _game])
+    : this.withGames(address, [game]);
+  _RoomDirectory.withGames(this.address, this.games) : super(games);
 
   final Uri address;
-  final Game game;
+  final List<Game> games;
   String? occupied;
   @override
   String? get occupiedRoomCode => occupied;
@@ -178,7 +180,7 @@ class _RoomDirectory extends LobbyDirectory {
     endpoint: address,
     origin: Uri.http('127.0.0.1:${address.port}'),
     member: 'test-room-member',
-    products: {game.multiplayerProduct: game},
+    products: {for (final game in games) game.multiplayerProduct: game},
   );
 }
 
@@ -261,8 +263,10 @@ void main() {
   final policyOutput = Platform.environment['TOUHOU_ROOM_POLICY_CAPTURE'];
   late final Map<String, dynamic> fixture;
   late final Game th05;
+  late final List<Game> games;
   setUpAll(() async {
-    th05 = (await Game.load()).singleWhere((game) => game.id == 'th05');
+    games = await Game.load();
+    th05 = games.singleWhere((game) => game.id == 'th05');
     fixture = jsonDecode(
       File('tools/room-fixture.json').readAsStringSync(),
     ) as Map<String, dynamic>;
@@ -273,6 +277,110 @@ void main() {
       await loadFonts(Directory(Platform.environment['TOUHOU_CAPTURE_FONTS']!));
     }
   });
+
+  testWidgets(
+    'open room settings follow a title switch during volume recovery',
+    (tester) async {
+      _viewport(tester, const Size(1440, 734));
+      final first = games.singleWhere((game) => game.id == 'th06');
+      final next = games.singleWhere((game) => game.id == 'th07');
+      final store = GamePreferenceStore(KeyValueStore());
+      for (final game in [first, next]) {
+        await store.save(
+          game,
+          GamePreferences.scopeKey,
+          false,
+          multiplayer: true,
+        );
+      }
+      await store.save(next, 'bgmVolume', 72, multiplayer: true);
+      final run = store.volumeSession(first, multiplayer: true, global: false);
+      await run.prepare({}, null);
+      final frames = jsonDecode(jsonEncode(fixture)) as Map<String, dynamic>;
+      frames['state']['room']['roomInstance'] = 'same-room';
+      final server = (await tester.runAsync(
+        () async => _RoomServer(
+          await HttpServer.bind(InternetAddress.loopbackIPv4, 0),
+          frames,
+        ),
+      ))!;
+      final strings = lookupLauncherStrings(
+        LauncherLanguage.simplifiedChinese.locale,
+      );
+      final trigger = _roomAction(strings.gameSettings);
+      final page = find.byType(GameSettingsPage);
+      GameSettingsPage current() => tester.widget<GameSettingsPage>(page);
+      final music = find.descendant(
+        of: find.byKey(const ValueKey('bgmVolume')),
+        matching: find.byType(Slider),
+      );
+      Future<double> volume() async {
+        if (music.evaluate().isEmpty) {
+          await _tap(tester, find.byKey(const PageStorageKey('volume')));
+        }
+        await tester.ensureVisible(music);
+        await tester.pumpAndSettle();
+        return tester.widget<Slider>(music).value;
+      }
+
+      try {
+        await HttpOverrides.runWithHttpOverrides(() async {
+          await tester.pumpWidget(
+            launcher.fixture(
+              games: [first, next],
+              gamePreferences: store,
+              accountApi: launcher.FixtureAccountApi(),
+              lobbyDirectory: _RoomDirectory.withGames(server.address, [
+                first,
+                next,
+              ]),
+            ),
+          );
+          await tester.pumpAndSettle();
+          await tester.runAsync(() => _enter(tester, strings));
+          await _tap(tester, trigger);
+          expect(current().game.id, first.id);
+          expect(await volume(), 100);
+          await _tap(tester, music);
+          expect(await volume(), 50);
+          await tester.runAsync(() async {
+            server.clients.single.add(
+              jsonEncode({
+                'type': 'room-product',
+                'product': next.multiplayerProduct,
+                'code': '4157',
+                'roomInstance': 'same-room',
+              }),
+            );
+            await _until(
+              tester,
+              () => server.requests.length == 2 && current().room!.connected,
+            );
+          });
+          await tester.pumpAndSettle();
+          final beforeResize = current().game.id;
+          expect(server.requests.last['room'], 'th07mp-4157');
+          tester.view.physicalSize = const Size(1260, 734);
+          await tester.pumpAndSettle();
+          final afterResize = current().game.id;
+          final shown = await volume();
+          final accepted = await run.finish({
+            'bgmVolume': 12,
+            'sfxVolume': 31,
+          }, run.run);
+          await tester.pumpAndSettle();
+          expect(accepted, {'bgmVolume': 50, 'sfxVolume': 31});
+          expect(
+            [beforeResize, afterResize, shown, await volume()],
+            [next.id, next.id, 72, 72],
+          );
+        }, _WebSocketOverride());
+      } finally {
+        await tester.pumpWidget(const SizedBox.shrink());
+        await tester.runAsync(server.close);
+      }
+    },
+  );
 
   for (final (device, size, language, suffix) in [
     ('desktop', const Size(1440, 734), LauncherLanguage.simplifiedChinese, ''),
