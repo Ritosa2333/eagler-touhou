@@ -66,7 +66,7 @@ class RoomController extends ChangeNotifier {
   int _epoch = 0;
   int? _seatOnAdmission;
   _SeatRequest? _pendingSeat;
-  final _requestedSeats = <int>{};
+  final _requestedSeats = <int, int>{};
   int _seatRevision = 0;
   int? _unrestrictedSeatAttempt;
   int _movementRevision = 0;
@@ -175,18 +175,19 @@ class RoomController extends ChangeNotifier {
     _gamePort.observe(_receiveGameFrame);
   }
 
-  void unbindNativeGame(int serial, {required bool returned}) {
+  void unbindNativeGame(
+    int serial, {
+    required bool returned,
+    bool launchFailed = false,
+  }) {
     if (_gameSerial != serial) return;
-    _gameSerial = null;
-    _gameReady = false;
-    _takingGameRoom = false;
-    _gameOwnsRoom = false;
-    _handoffChat = null;
-    _handoffDeadline?.cancel();
-    _gamePort.observe(null);
+    final failedHere = launchFailed && localSeat == _gameSeat;
+    _endGameHandoff();
     final refresh = _identityRefreshPending;
     _identityRefreshPending = false;
-    if (returned) gameReturned(serial);
+    if (returned || failedHere) {
+      gameReturned(serial, launchFailed: failedHere);
+    }
     if (!_closed && _channel == null && connected) {
       // The ordinary reconnect already requests a fresh identity.
       _interrupted(_epoch, RoomProblem.disconnected);

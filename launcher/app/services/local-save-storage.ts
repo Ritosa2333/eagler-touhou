@@ -31,8 +31,8 @@ export async function th10LegacyScore(product: 'th10' | 'th10mp', language: stri
     return await new Promise<'only' | 'both' | null>((resolve, reject) => {
       const transaction = database.transaction('FILE_DATA', 'readonly');
       const store = transaction.objectStore('FILE_DATA');
-      const legacy = store.getKey(root + '/scoreth10c.dat');
-      const active = store.getKey(root + '/' + PRODUCT_GAMES.th10.storage.scoreFile);
+      const legacy = store.getKey(`${root}/scoreth10c.dat`);
+      const active = store.getKey(`${root}/${PRODUCT_GAMES.th10.storage.scoreFile}`);
       transaction.oncomplete = () => resolve(legacy.result === undefined ? null : active.result === undefined ? 'only' : 'both');
       transaction.onabort = () => reject(transaction.error);
     });
@@ -125,7 +125,7 @@ export async function readLocalSaveFiles(product:ProductId,names:readonly string
       const transaction=database.transaction('FILE_DATA','readonly'),store=transaction.objectStore('FILE_DATA'),files:{name:string;bytes:Uint8Array;modifiedAt?:number}[]=[];
       let total=0,problem:unknown;
       for(const {name, path} of localSaveTargets(product, names, language)) {
-        const request=store.get(root+'/'+path);
+        const request=store.get(`${root}/${path}`);
         request.onsuccess=()=>{
           try {
             const entry=request.result as IdBfsEntry|undefined;if(!entry)return;

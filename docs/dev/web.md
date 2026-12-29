@@ -135,3 +135,19 @@ npm run test:storage:browser -- --fixture-root /path/to/fixtures
 ```
 
 可用 `--games th06 th07` 限定范围，用 `--package th08=/path/to/content.zip` 指定导入包。检查正常退出、刷新和恢复后字节是否一致。另跑 `--cases restore-failure`，注入首次恢复失败，游戏不得误报就绪。报告位于 `artifacts/validation/runtime-storage/`。未跑实际程序和设备时记录缺口。
+
+#### 多人模式下同时打开两页
+
+在独立浏览器配置中用本地房间和测试存档验证 th08、th09、th10。按[存档与录像](../design/runtime.md#存档与录像)核对每页实际获得的权限。可先从仓库根目录运行下列检查。
+
+```sh
+node --test tests/runtime/temporary-save.test.mjs
+cd launcher
+bun --bun run vitest run tests/react-main/runtime-service.test.mjs
+bun --bun run vitest run tests/react-main/browser-session-mounted.test.mjs -t 'temporary multiplayer saves'
+```
+
+1. 同源开两页。第一页保存标记文件，第二页进入房间。先看预览前的提示，再核对全屏标记和设置里的说明。第二页应能读到已保存的标记。
+2. 两页都进入游戏。第一页再保存一个文件，第二页改动同名文件，切到后台后退出。重开检查两份文件，不得丢失或被临时页覆盖。交换退出顺序，确认原写入页先关时临时页仍不回写。
+3. 冻结第一页后打开另两页。分别在有无 Web Locks 的环境中检查，同一时刻最多一个页面能保存。空的协调库名称以 `eagler:multiplayer-save:` 开头，实际文件留在各作品的 IDBFS 库。检查挂载、主动同步、页面隐藏和退出时的真实事务。
+4. 用不支持临时副本的完整旧程序复验占用提示。第二页应当没有游戏文档或写入。历史程序作为首个写入页时没有新版的写前复核，单独记录异常关库结果。

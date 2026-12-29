@@ -112,6 +112,7 @@ export interface BrowserNavigationPorts {
 export interface BrowserSessionSnapshot {
   locale: UiLocale;
   runtime: RuntimeSnapshot | null;
+  roomTemporarySave?: boolean;
   playerOpen: boolean;
   roomPlayerExpanded?: boolean;
   touchHelpOpen: boolean;
@@ -206,10 +207,23 @@ export function createBrowserSession({document, window, entryPath, appShellDeplo
   const spectatorPlayback = createSpectatorPlayback();
   const playbackWakeLock = createPlaybackWakeLock(document, window.navigator.wakeLock);
   const syncPlaybackWakeLock = () => playbackWakeLock.setWatching(preferTouchSettings() && playbackKeepsScreenAwake(snapshot, spectatorPlayback.getSnapshot()));
+  let mountedRoomEpoch: number | undefined;
   function publish(patch: Partial<BrowserSessionSnapshot>) {
     if (disposed) return;
     if (patch.playerOpen === true) playerIntentRevision++;
-    snapshot = Object.freeze({...snapshot, ...patch, ...(patch.playerOpen === false ? {roomPlayerExpanded: false} : {})});
+    const next = {...snapshot, ...patch, ...(patch.playerOpen === false ? {roomPlayerExpanded: false} : {})};
+    const current = next.runtime;
+    // A retained room preview and its running game share a document. A late
+    // update from that document must not label a different room or a file view.
+    if (current?.epoch !== snapshot.runtime?.epoch) {
+      const room = roomSession?.service.getSnapshot();
+      mountedRoomEpoch = room?.room && room.product && current?.epoch != null && current.game === gameIdForProduct(room.product)
+        ? room.epoch : undefined;
+    }
+    next.roomTemporarySave = current?.temporarySave === true &&
+      current.runtimeVariant === 'multiplayer' && !current.fileOnly && !next.replayViewer &&
+      mountedRoomEpoch !== undefined && mountedRoomEpoch === roomSession?.service.getSnapshot().epoch;
+    snapshot = Object.freeze(next);
     syncPlaybackWakeLock();
     for (const listener of listeners) listener(); appShell?.notifyActivityChanged(); gameUpdates?.flush();
   }
@@ -1901,7 +1915,12 @@ export function createBrowserSession({document, window, entryPath, appShellDeplo
           // Verify the original archive before mapping its labels. The writer
           // also removes absent files, so never give it the legacy c path.
           const targets = localSaveTargets(product, allowedFiles, language);
-          archive = Object.fromEntries(targets.filter(({name}) => Object.hasOwn(archive, name)).map(({name,path}) => [path, archive[name]!]));
+          const selected: typeof archive = Object.create(null);
+          for (const {name, path} of targets) {
+            const bytes = archive[name];
+            if (Object.hasOwn(archive, name) && bytes !== undefined) selected[path] = bytes;
+          }
+          archive = selected;
           if (!Object.hasOwn(archive, PRODUCT_GAMES.th10.storage.scoreFile)) throw new Error(t('cloudSave.restoreFailed'));
           allowedFiles = targets.map(({path}) => path);
         }

@@ -9,6 +9,8 @@ import 'package:touhouonline/features/game/data/game_file_picker.dart';
 import 'package:touhouonline/shared/domain/game.dart';
 import 'package:touhouonline/features/th09/data/th09_replay_match.dart';
 
+part 'game_user_paths.dart';
+
 enum GameUserFileKind { save, replay, hint }
 
 typedef ReplayEntry = ({String path, int size, Th09ReplayMatch? match});
@@ -113,7 +115,10 @@ class GameFileWorkspace {
       'game-user-data/${replay.namespace}$suffix',
       directory: true,
     );
-    return Directory.fromUri(location);
+    final folder = Directory.fromUri(location);
+    return catalog.languageScoped
+        ? _languageSaveDirectory(folder, catalog.score)
+        : folder;
   }
 
   Future<T> _stage<T>(Future<T> Function(Directory) action) async {
@@ -714,35 +719,6 @@ class GameFileWorkspace {
     }
     throw const GameFileError(GameFileIssue.replaySlotsFull);
   }
-}
-
-Future<Uri> _checkedLocation(
-  Directory root,
-  String path, {
-  bool directory = false,
-}) async {
-  if (!isGameFilePath(path)) {
-    throw const GameFileError(GameFileIssue.invalidPath);
-  }
-  final parts = path.split('/');
-  var uri = root.uri;
-  for (final (index, part) in parts.indexed) {
-    final isDirectory = directory || index < parts.length - 1;
-    final entity = uri.resolveUri(Uri(pathSegments: [part]));
-    final type = await FileSystemEntity.type(
-      File.fromUri(entity).path,
-      followLinks: false,
-    );
-    if (type != FileSystemEntityType.notFound &&
-        type !=
-            (isDirectory
-                ? FileSystemEntityType.directory
-                : FileSystemEntityType.file)) {
-      throw const GameFileError(GameFileIssue.cannotReadLocal);
-    }
-    uri = isDirectory ? uri.resolveUri(Uri(pathSegments: [part, ''])) : entity;
-  }
-  return uri;
 }
 
 Future<Uint8List> _readFileInput(GameFileInput source, int maximum) async {

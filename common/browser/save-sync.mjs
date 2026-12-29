@@ -31,3 +31,90 @@ export function createSaveSync(getModule){
   return current;
  };
 }
+
+// The browser may forcibly close a coordination database (for example when
+// clearing site data). Bind the mount once: a stale document must never borrow
+// a later game's permission, even during pagehide or a direct FS.syncfs call.
+export function roomSaveBackend(idbfs,host,game,epoch){
+ if(typeof host.__eaglerRoomSaveSignalV1!=='function')return idbfs;
+ const signal=host.__eaglerRoomSaveSignalV1(game,epoch);
+ const lost=()=>new DOMException('Room save writer was released','AbortError');
+ if(!signal||signal.aborted)throw lost();
+ return Object.assign(Object.create(idbfs),{
+  syncfs(mount,populate,done){
+   if(signal.aborted)return done(lost());
+   // IDBFS.syncfs scans keys asynchronously, then reconcile opens a
+   // readwrite transaction synchronously. Check ownership at that boundary
+   // without changing the SDK object used by other mounts.
+   return idbfs.getLocalSet(mount,(error,local)=>{
+    if(error)return done(error);
+    idbfs.getRemoteSet(mount,(error,remote)=>{
+     if(signal.aborted)return done(lost());
+     if(error)return done(error);
+     idbfs.reconcile(populate?remote:local,populate?local:remote,done);
+    });
+   });
+  },
+ });
+}
+
+// A second room must never have an IDBFS mount. Even a later FS.syncfs()
+// from another subsystem would reconcile its old snapshot over the owner.
+export async function loadTemporarySave({filesystem,idbfs,namespace,indexedDB,include=()=>true}){
+ if(!['/savesth08-multiplayer','/savesth09mp','/savesth10-multiplayer'].includes(namespace))
+  throw Error('Invalid multiplayer save namespace');
+ let db;
+ try{
+  db=await new Promise((resolve,reject)=>{
+   // Do not request IDBFS's version or create a database on an empty profile.
+   const request=indexedDB.open(namespace);
+   let missing=false;
+   request.onupgradeneeded=()=>{
+    missing=true;
+    request.transaction.abort();
+   };
+   request.onerror=event=>{
+    event.preventDefault();
+    if(missing&&request.error?.name==='AbortError')resolve(null);
+    else reject(request.error);
+   };
+   request.onsuccess=()=>resolve(request.result);
+  });
+  if(!db)return;
+  await new Promise((resolve,reject)=>{
+   const store=idbfs.DB_STORE_NAME;
+   const tx=db.transaction(store,'readonly');
+   tx.oncomplete=()=>resolve();
+   tx.onabort=()=>reject(tx.error);
+   const files=tx.objectStore(store),keys=[];
+   // Finish the key scan before issuing reads. Interleaving gets would reset
+   // cursor prefetch, and a value cursor would decode even excluded saves.
+   files.openKeyCursor().onsuccess=event=>{
+    const cursor=event.target.result;
+    try{
+     if(cursor){
+      const {key}=cursor;
+      if(typeof key==='string'&&key.startsWith(namespace+'/')){
+       const path=key.slice(namespace.length+1);
+       if(!path.split('/').some(part=>!part||part==='.'||part==='..'||/[\\\0]/.test(part))&&include(path))
+        keys.push(key);
+      }
+      cursor.continue();
+      return;
+     }
+     // Queue every selected file while the same readonly transaction is live.
+     for(const key of keys)files.get(key).onsuccess=read=>{
+      try{
+       const value=read.target.result;
+       if(!filesystem.isFile(value.mode))return;
+       filesystem.mkdirTree(key.slice(0,key.lastIndexOf('/')));
+       filesystem.writeFile(key,value.contents,{canOwn:true});
+      }catch(error){reject(error);tx.abort();}
+     };
+    }catch(error){reject(error);tx.abort();}
+   };
+  });
+ }catch(error){
+  throw Error('读取临时存档失败：'+(error?.message??error),{cause:error});
+ }finally{db?.close();}
+}

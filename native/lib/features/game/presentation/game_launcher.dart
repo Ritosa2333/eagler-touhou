@@ -234,6 +234,7 @@ class NativeGameRuntime implements GameLauncher {
       volumeSession: volumeSession,
       dataPath: dataPath,
       userDataPath: userDataPath,
+      languageScoped: game.files?.languageScoped == true,
       replayPath: replayPath,
       roomStart: roomStart,
       musicPath: nativeResources?.music,

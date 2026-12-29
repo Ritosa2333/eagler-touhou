@@ -267,10 +267,13 @@ export function createMultiplayerRoom(ports: MultiplayerRoomPorts) {
     movement?: Promise<boolean>;
   };
   let roomDecision: RoomDecision | undefined;
-  type SeatChoice = {index: number; task?: Promise<void>};
+  type SeatChoice = {index: number; confirmed?: number; task?: Promise<void>};
   type RoleChange = RoomOperationContext & {choice?: SeatChoice};
   let roleChange: RoleChange | undefined;
-  let sentSeat: number | undefined;
+  // A seat can recur before the first reply. Count moves per seat and
+  // consume one only on an actual change, since Relay repeats rosters.
+  const sentSeats = new Map<number, number>();
+  let lastSentSeat: number | undefined;
   type ReadyCheck = {phase: 'movement' | 'resources'};
   let readyCheck: ReadyCheck | null = null;
   let readyCancelled = false, resetReadyOnAdmission = false;
@@ -671,7 +674,16 @@ export function createMultiplayerRoom(ports: MultiplayerRoomPorts) {
       startupRoutes: normalized.startupRoutes,
       adonisMode: normalized.adonisMode ?? 0,
     });
+    const previousSeat = state.seat;
     state.seat = normalized.localSeat;
+    if (state.seat != null && state.seat !== previousSeat) {
+      const pending = sentSeats.get(state.seat);
+      if (pending) {
+        if (roleChange?.choice) roleChange.choice.confirmed = state.seat;
+        if (pending === 1) sentSeats.delete(state.seat);
+        else sentSeats.set(state.seat, pending - 1);
+      }
+    }
     if (state.seat != null) {
       const seat = normalized.seats[state.seat];
       if (!seat) return false;
@@ -1022,6 +1034,7 @@ export function createMultiplayerRoom(ports: MultiplayerRoomPorts) {
           retrySpectatorAdmission();
         } else if (message.code === 'movement-policy') {
           const seat = Number(message.seat);
+          sentSeats.delete(seat);
           if (room) room.disableCheatMovement = true;
           publish();
           void ensureMovementAllowed(state.seat == null ? seat : undefined).then((ok) => {
@@ -1260,7 +1273,11 @@ export function createMultiplayerRoom(ports: MultiplayerRoomPorts) {
     return request;
   }
   function retireInvalidDecision() {
-    if (sentSeat !== undefined && !canTakeSeat(sentSeat)) sentSeat = undefined;
+    if (!canChangeSeats()) sentSeats.clear();
+    for (const seat of sentSeats.keys())
+      if (seat !== state.seat && !seatAvailable(seat)) sentSeats.delete(seat);
+    // No intervening move remains if the only target is already ours.
+    if (sentSeats.size === 1 && state.seat != null) sentSeats.delete(state.seat);
     if (roleChange && !roleChange.isCurrent()) roleChange = undefined;
     const request = roomDecision;
     if (request && !request.valid()) {
@@ -1282,15 +1299,18 @@ export function createMultiplayerRoom(ports: MultiplayerRoomPorts) {
     return !!room && Number.isInteger(index) && index >= 0 && index < (hostEdits.playerCount ?? room.playerCount) &&
       index !== state.seat && !room.seats?.[index];
   }
-  function canTakeSeat(index: number) {
-    return state.connected && !!room?.synced && room.phase === 'lobby' && seatAvailable(index);
+  function canChangeSeats() {
+    return state.connected && !!room?.synced && room.phase === 'lobby';
   }
+  function canTakeSeat(index: number) {
+    return canChangeSeats() && seatAvailable(index);
+  }
+  const movementRequired = () => room?.disableCheatMovement === true && ports.settings().touchMovementMode === 'touch-unlimited';
   function ensureMovementAllowed(target?: number): Promise<boolean> {
-    const required = () => room?.disableCheatMovement === true && ports.settings().touchMovementMode === 'touch-unlimited';
-    if (!required()) return Promise.resolve(true);
+    if (!movementRequired()) return Promise.resolve(true);
     if (roomDecision?.movement) return roomDecision.movement;
     const sameRole = captureRole();
-    const request = beginRoomDecision(() => required() && sameRole() && (target === undefined || seatAvailable(target)));
+    const request = beginRoomDecision(() => movementRequired() && sameRole() && (target === undefined || seatAvailable(target)));
     if (!request) return Promise.resolve(false);
     request.movement = ports.decisions
       .askDecision({
@@ -1310,10 +1330,14 @@ export function createMultiplayerRoom(ports: MultiplayerRoomPorts) {
   async function changeRole(commit: () => void, choice?: SeatChoice) {
     if (roleChange) return;
     const sameRole = captureRole();
-    // Relay may confirm the preceding move while this handoff is waiting.
-    const previous = choice && sentSeat;
-    const valid = onCurrentConnection(() => (sameRole() || previous !== undefined && state.seat === previous) &&
-      (!choice || canTakeSeat(choice.index)));
+    const valid = onCurrentConnection(() => {
+      if (!choice) return sameRole();
+      const confirmed = state.seat === choice.confirmed;
+      // In P2 → P3 → P2, the first P2 snapshot need not settle the last
+      // click. P3 can still take effect before Relay reads the final request.
+      return (sameRole() || confirmed) && (canTakeSeat(choice.index) ||
+        confirmed && state.seat === choice.index && sentSeats.size > 0);
+    });
     const owned: RoleChange = {...context(ownerController.signal, () => roleChange === owned && valid()), choice};
     roleChange = owned;
     try {
@@ -1322,6 +1346,8 @@ export function createMultiplayerRoom(ports: MultiplayerRoomPorts) {
       launching = queuedLaunch = null;
       state.launchBusy = false;
       if (ports.beforeRoleChange && !await ports.beforeRoleChange(owned)) return;
+      // The movement policy may have changed during asynchronous preparation.
+      if (choice && movementRequired() && (!owned.isCurrent() || !(await roomDecision?.movement))) return;
       if (owned.isCurrent()) commit();
     } finally {
       if (roleChange === owned) roleChange = undefined;
@@ -1345,7 +1371,9 @@ export function createMultiplayerRoom(ports: MultiplayerRoomPorts) {
         name: state.displayName,
         ...input(),
       })) {
-        sentSeat = choice.index;
+        if (lastSentSeat !== choice.index || !sentSeats.has(choice.index))
+          sentSeats.set(choice.index, (sentSeats.get(choice.index) ?? 0) + 1);
+        lastSentSeat = choice.index;
         readyCheck = null;
       }
     }, choice);

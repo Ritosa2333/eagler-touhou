@@ -43,7 +43,8 @@ export function QuickChatVolumeField({preferences}: {preferences: SitePreference
   }/>;
 }
 
-export function GameSettingsPopover({ model, preferences, exit }: {
+export function GameSettingsPopover({ model, preferences, exit, notice }: {
+  notice?: string;
   preferences?: SitePreferencesModel;
   model: GameSettingsModel;
   exit?: { label: string; onSelect(): void };
@@ -61,6 +62,7 @@ export function GameSettingsPopover({ model, preferences, exit }: {
         <OptionSwitch id="playerReducedFlashToggle" label={t('settings.reduceFlash')} checked={state.options.th03ReducedFlash}
           onChange={() => model.setOption('th03ReducedFlash', !state.options.th03ReducedFlash)}/>
       }/>}
+      {notice && <p className="text-sm" role="status">{notice}</p>}
       <GameAudioFields model={model} />
       {preferences && <QuickChatVolumeField preferences={preferences}/>}
       {exit && <div className="game-settings-actions">

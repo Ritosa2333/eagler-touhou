@@ -21,6 +21,18 @@ extension _RoomHandoff on RoomController {
     }
   }
 
+  void _endGameHandoff() {
+    _gameSerial = null;
+    _gameSeat = null;
+    _gameReady = false;
+    _takingGameRoom = false;
+    _gameOwnsRoom = false;
+    _handoffChat = null;
+    _handoffDeadline?.cancel();
+    _handoffDeadline = null;
+    _gamePort.observe(null);
+  }
+
   void _requestGameHandoff() {
     final serial = _gameSerial;
     if (!_gameReady ||

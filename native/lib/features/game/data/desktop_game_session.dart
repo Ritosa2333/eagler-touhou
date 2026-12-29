@@ -170,6 +170,7 @@ class DesktopGameSession {
           locale: locale,
           archive: dataPath,
           save: saves.path,
+          languageScoped: game.files?.languageScoped == true,
           content: entry.parent.path,
           replay: replayPath,
           musicDirectory: resources?.music,
@@ -299,6 +300,7 @@ List<String> desktopGameArguments(
   required String locale,
   required String archive,
   required String save,
+  bool languageScoped = false,
   required String content,
   required String? replay,
   required bool room,
@@ -307,11 +309,21 @@ List<String> desktopGameArguments(
   String? musicDirectory,
 }) {
   final has = profile.flags.contains;
+  // The workspace already points to the playable directory. The runtime
+  // appends its language to --save, independently of the practice UI locale.
+  final folder = Directory(save);
+  final language = languageScoped
+      ? folder.uri.pathSegments.where((part) => part.isNotEmpty).lastOrNull
+      : null;
+  if (languageScoped && language != 'chs' && language != 'jp') {
+    throw ArgumentError.value(save, 'save', 'Expected a language folder');
+  }
   return [
     '--archive',
     _nativePath(archive),
     '--save',
-    _nativePath(save),
+    _nativePath(language == null ? save : folder.parent.path),
+    if (language != null) ...['--save-language', language],
     '--content',
     _nativePath(content),
     if (languagePack != null) ...['--language-pack', _nativePath(languagePack)],

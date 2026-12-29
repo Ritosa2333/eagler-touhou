@@ -5,6 +5,8 @@ import {isCompetition} from '../../../common/contracts/competition.mjs';
 // behavioral authority; first-frame and localized fallback policy are restored
 // below. No candidate UI, core replacement or test oracle is imported.
 import type {Translate} from '../i18n';
+import {multiplayerSaveKey, reserveSaveWriter, RoomSaveBusyError, supportsTemporarySave, type SaveHost} from './multiplayer-save';
+import type {ProductLock} from './save-lock';
 import {directPreloadRuntimeUrl} from './direct-preload-runtime';
 import {liveRuntimeEntryAuthorized, requireTh128MultiplayerPreview, requireTh128PreviewRoomGeneration} from './runtime-entry-authority';
 import {errorText} from './error-text';
@@ -101,10 +103,11 @@ interface CapturedReplay {
   bytes: Uint8Array;
   replayScope?: string;
 }
-export interface RuntimeHost {
+export interface RuntimeHost extends SaveHost {
   location: { href: string; origin: string };
   addEventListener(type: 'message', listener: (event: MessageEvent) => void): void;
   removeEventListener(type: 'message', listener: (event: MessageEvent) => void): void;
+  __eaglerRoomSaveSignalV1?: (game: string, epoch: number) => AbortSignal | null;
   __eaglerPrepareManagedRuntimeDataV1?: (request: ManagedDataRequest) => Promise<ManagedDataReceipt>;
   __eaglerReadRuntimeMusicV1?: (request: ManagedMusicRequest) => Promise<ArrayBuffer>;
   __eaglerUploadTh09ReplayV1?: typeof uploadTh09Replay;
@@ -190,6 +193,7 @@ export interface RuntimeSnapshot {
   readonly fileOperationBusy: boolean;
   /** Current token's authored plan role; presentation only, never an RPC bypass. */
   readonly fileOnly: boolean;
+  readonly temporarySave?: boolean;
   readonly game: GameId | null;
   readonly runtimeVariant?: RuntimePlan['runtimeVariant'];
   readonly epoch: number | null;
@@ -290,7 +294,7 @@ export class RuntimeSessionSupersededError extends Error {
 export class RuntimeOperationError extends Error { errno?: number }
 class LocalOggBytesError extends Error {}
 const initialSnapshot = (): RuntimeSnapshot => Object.freeze({
-  phase: 'idle', fileOperationBusy: false, fileOnly: false, game: null, epoch: null, generationId: null, codeGeneration: null, source: null,
+  phase: 'idle', fileOperationBusy: false, fileOnly: false, temporarySave: false, game: null, epoch: null, generationId: null, codeGeneration: null, source: null,
   ready: false, launched: false, nativeTouch: false, firstFrame: false, firstFrameTimedOut: false, spectator: false, error: null, saveError: null,
   saveUnavailable: false, closeError: null,
   saveRoot: null, scoreFile: null, configFiles: Object.freeze([]), runtimeInfo: Object.freeze({}),
@@ -442,6 +446,29 @@ export function createRuntimeService(options: RuntimeServiceOptions) {
     waiters.clear();
   }
   let resourceLease: {id: string; timer: Timer} | null = null;
+  let saveWriter: ProductLock | null = null;
+  let retiringWriter: ReturnType<typeof observeBlankFrame> | null = null;
+  function roomSaveSignal(game: string, epoch: number) {
+    const token = sessions.current();
+    return token && token.game === game && token.id === epoch && token.runtimeVariant === 'multiplayer' &&
+      saveWriter?.assert() ? saveWriter.signal : null;
+  }
+  function retireSaveWriter() {
+    if (frame.isConnected === false) retiringWriter?.finish();
+    const writer = saveWriter;
+    if (!writer) return;
+    saveWriter = null;
+    // Navigation is only a request. The document may still flush IDBFS in
+    // pagehide, even if close times out or its successor gets cancelled.
+    if (frame.isConnected === false || isBlankFrame()) {
+      writer.release();
+      return;
+    }
+    retiringWriter = observeBlankFrame(() => {
+      retiringWriter = null;
+      writer.release();
+    });
+  }
   function releaseLease() {
     const previous = lease; lease = null;
     if (previous) {
@@ -521,6 +548,7 @@ export function createRuntimeService(options: RuntimeServiceOptions) {
       return false;
     }
     if (!fileOwner) invalidateFileSession();
+    retireSaveWriter();
     operation++;
     finishProgramTransfers(); sessions.clear(); generations.clear(); releaseLease();
     rejectPending(new RuntimeSessionSupersededError());
@@ -715,6 +743,11 @@ export function createRuntimeService(options: RuntimeServiceOptions) {
         runtimeDocument = identity.document;
       }
       catch (error) { fail(error); return; }
+      if (snapshot.temporarySave &&
+          (message.temporarySave !== true || message.temporarySaveVersion !== 1)) {
+        fail(new RoomSaveBusyError(options.translate('room.saveInUse')));
+        return;
+      }
       if (!snapshot.fileOnly) {
         try { audioMix.attach(runtime, token.game); }
         catch (error) { audioMix.detach(); warn(error); }
@@ -1055,6 +1088,8 @@ export function createRuntimeService(options: RuntimeServiceOptions) {
     const product = PRODUCT_GAMES[plan.game];
     let oggIds = localOggIds(plan);
     const excluded: string[] = [];
+    const saveKey = host.navigator ? multiplayerSaveKey(plan.game, plan.runtimeVariant) : null;
+    let temporarySave: boolean | undefined;
     let token: RuntimeSessionToken | null = null;
     const abort = () => {
       if (token && sessions.isCurrent(token) && ticket === operation && !launchRequested && !closing) {
@@ -1075,6 +1110,8 @@ export function createRuntimeService(options: RuntimeServiceOptions) {
           generationId: plan.generation?.id ?? null, saveRoot: product.storage.saveRoot,
           scoreFile: product.storage.scoreFile, configFiles: product.storage.configFiles,
           spectator: plan.configure.options?.netplaySpectator === true });
+        if (retiringWriter) await waitForBlankFrame();
+        assertOperation(); assertCurrent(token);
         if (plan.generation) await retain(token, plan.generation); assertOperation(); assertCurrent(token);
         let codeGeneration: string | null = null;
         try {
@@ -1118,6 +1155,29 @@ export function createRuntimeService(options: RuntimeServiceOptions) {
           const url = plan.generation
             ? new URL(managedRuntimeUrl(entry, plan.generation, plan.runtimeVariant, baseUrl)) : directPreloadRuntimeUrl(plan, baseUrl);
           if (url.origin !== origin) throw new Error('Runtime must share the Launcher origin');
+          if (saveKey) {
+            if (temporarySave === undefined) {
+              const writer = await reserveSaveWriter(host, saveKey);
+              try { assertOperation(); assertCurrent(token); }
+              catch (error) { writer?.release(); throw error; }
+              saveWriter = writer;
+              temporarySave = !writer;
+              writer?.signal.addEventListener('abort', () => {
+                // Closing a writer normally detaches it first. An unexpected
+                // database close invalidates even an already-mounted backend.
+                if (saveWriter === writer) update({temporarySave: true, saveError: options.translate('room.saveInUse')});
+              }, {once: true});
+            }
+            if (saveWriter && !saveWriter.assert()) throw new RoomSaveBusyError(options.translate('room.saveInUse'));
+            url.searchParams.delete('temporarySave');
+            if (temporarySave) {
+              const supported = !plan.fileOnly && await supportsTemporarySave(url,
+                (input, init) => network.fetch(input, init, packageNetworkMetadata(plan.game, input, baseUrl, options.translate)), signal);
+              assertOperation(); assertCurrent(token);
+              if (!supported) throw new RoomSaveBusyError(options.translate('room.saveInUse'));
+              url.searchParams.set('temporarySave', '1');
+            }
+          }
           // TH10 selects its file directory from the URL before configure.
           // A file-only frame never receives a configure command.
           if (plan.game === 'th10' && plan.fileOnly)
@@ -1125,7 +1185,7 @@ export function createRuntimeService(options: RuntimeServiceOptions) {
           if (plan.game === 'hsob' && plan.fileOnly) url.searchParams.set('fileOnly', '1');
           if (String(plan.game) === 'th128') url.searchParams.set('managedPackage', '1');
           url.searchParams.set(RUNTIME_EPOCH_QUERY_PARAMETER, String(token.id));
-          update({ source: url.href, codeGeneration });
+          update({ source: url.href, codeGeneration, temporarySave: temporarySave === true });
           const ready = waitFor('ready', token, options.timeouts?.ready ?? 120_000);
           void ready.catch(() => {});
           replaceFrameLocation(url.href, token);
@@ -1133,7 +1193,7 @@ export function createRuntimeService(options: RuntimeServiceOptions) {
           break;
         } catch (error) {
           assertOperation(); assertCurrent(token);
-          if (th128PreviewGeneration || !codeGeneration || attempt === 2) throw error;
+          if (error instanceof RoomSaveBusyError || th128PreviewGeneration || !codeGeneration || attempt === 2) throw error;
           excluded.push(codeGeneration);
           replaceFrameLocation('about:blank', token);
           finishProgramTransfers(token.id); sessions.clear(); generations.clear(); releaseLease(); rejectPending(error);
@@ -1505,6 +1565,8 @@ export function createRuntimeService(options: RuntimeServiceOptions) {
       return Promise.reject(new Error('Lifecycle commands must use prepare, launch or sync'));
     }
     if (preflightEpoch !== null) return Promise.reject(new Error('Game-check files are owned by its Runtime preparation'));
+    if (snapshot.temporarySave && (command === 'write' || command === 'remove'))
+      return Promise.reject(new RoomSaveBusyError(options.translate('room.saveInUse')));
     if (fileSession || fileClosing) return Promise.reject(new Error('Runtime file access is already in progress'));
     if (command === 'spectator-playback' && (!snapshot.launched || !snapshot.spectator || snapshot.game === 'th09'))
       return Promise.reject(new Error('Spectator playback is unavailable for this Runtime'));
@@ -1516,6 +1578,7 @@ export function createRuntimeService(options: RuntimeServiceOptions) {
   function withFileSession<T>(game: GameId, operation: (access: RuntimeFileSession) => Promise<T>,
     {readOnly = false, replayMutation = false, runtimeVariant, epoch}: {readOnly?: boolean; replayMutation?: boolean; runtimeVariant?: 'normal' | 'multiplayer'; epoch?: number} = {}): Promise<T> {
     const token = sessions.current();
+    if (snapshot.temporarySave && !readOnly) return Promise.reject(new RoomSaveBusyError(options.translate('room.saveInUse')));
     const readableRunning = (readOnly || replayMutation) && snapshot.phase === 'running' && snapshot.launched;
     if (!token || preflightEpoch !== null || disposed || closing || fileClosing || fileSession ||
         (!readableRunning && (launchRequested || snapshot.launched || snapshot.phase !== 'prepared')) ||
@@ -1653,7 +1716,7 @@ export function createRuntimeService(options: RuntimeServiceOptions) {
         if (beforeReset) await beforeReset();
         if (token && !sessions.isCurrent(token)) return !detachedFrameLost && terminalLossEpoch === null;
         const cleared = reset();
-        if (cleared && (beforeReset || options.onFrameRetired)) await waitForBlankFrame();
+        if (cleared && (retiringWriter || beforeReset || options.onFrameRetired)) await waitForBlankFrame();
         if (cleared) options.onFrameRetired?.();
         return cleared;
       }
@@ -1666,27 +1729,49 @@ export function createRuntimeService(options: RuntimeServiceOptions) {
     }).finally(() => { if (closing === task) closing = null; });
     closing = task; return task;
   }
+  function isBlankFrame() {
+    try {
+      const runtime = frame.contentWindow, document = runtime?.document as {URL?: string; readyState?: string} | undefined;
+      return runtime?.location.href === 'about:blank' && !!document &&
+        (document.URL === undefined || document.URL === 'about:blank') && document.readyState !== 'loading';
+    } catch {return false;}
+  }
+  function observeBlankFrame(onCommit?: () => void) {
+    let finished = false;
+    let resolve!: () => void;
+    const committed = new Promise<void>(done => {resolve = done;});
+    const changed: EventListener = () => {if (isBlankFrame()) finish();};
+    function finish() {
+      if (finished) return;
+      finished = true;
+      frame.removeEventListener('load', changed);
+      onCommit?.();
+      resolve();
+    }
+    frame.addEventListener('load', changed);
+    return {committed, finish, timedOut: false};
+  }
   function waitForBlankFrame(): Promise<void> {
-    const isBlank = () => {
-      try {
-        const runtime = frame.contentWindow, document = runtime?.document as {URL?: string; readyState?: string} | undefined;
-        return runtime?.location.href === 'about:blank' && !!document &&
-          (document.URL === undefined || document.URL === 'about:blank') && document.readyState !== 'loading';
-      } catch {return false;}
-    };
-    if (isBlank()) return Promise.resolve();
-    // location.replace requests navigation; it does not commit it synchronously.
+    if (isBlankFrame()) {
+      retiringWriter?.finish();
+      return Promise.resolve();
+    }
     // Popping the host history before the child commits can cancel retirement
     // and preserve the old game document in the next launch's parent entry.
+    const pending = retiringWriter ?? observeBlankFrame();
+    if (pending.timedOut) {
+      replaceFrameLocation('about:blank', null);
+      pending.timedOut = false;
+      if (isBlankFrame()) pending.finish();
+    }
     return new Promise<void>((resolve, reject) => {
-      const changed: EventListener = () => {if (isBlank()) finish();};
-      const finish = (error?: Error) => {
-        frame.removeEventListener('load', changed); timers.clearTimeout(timeout);
-        if (error) reject(error); else resolve();
-      };
-      const timeout = timers.setTimeout(() => finish(new Error('Runtime iframe retirement did not complete')), options.timeouts?.ready ?? 120000);
-      frame.addEventListener('load', changed);
-      if (isBlank()) finish();
+      const timeout = timers.setTimeout(() => {
+        // Bound this caller, not the ownership of a still-live game.
+        if (pending === retiringWriter) pending.timedOut = true;
+        else pending.finish();
+        reject(new Error('Runtime iframe retirement did not complete'));
+      }, options.timeouts?.ready ?? 120000);
+      void pending.committed.then(() => {timers.clearTimeout(timeout); resolve();});
     });
   }
   function cancel() {
@@ -1723,6 +1808,7 @@ export function createRuntimeService(options: RuntimeServiceOptions) {
     disposed = true;
     audioMix.detach();
     host.removeEventListener('message', onMessage); frame.removeEventListener('load', onLoad);
+    if (host.__eaglerRoomSaveSignalV1 === roomSaveSignal) delete host.__eaglerRoomSaveSignalV1;
     if (host.__eaglerPrepareManagedRuntimeDataV1 === provideData) delete host.__eaglerPrepareManagedRuntimeDataV1;
     if(host.__eaglerCaptureReplayV1===captureReplay)delete host.__eaglerCaptureReplayV1;
     for(const queue of replayUploads.values())queue.close();
@@ -1746,6 +1832,7 @@ export function createRuntimeService(options: RuntimeServiceOptions) {
       ? 'Runtime iframe was removed before save/close; unsaved progress may be lost'
       : 'Runtime iframe was removed while its session was active');
     detachedFrameLost = hadSession;
+    retireSaveWriter();
     invalidateFileSession();
     operation++; finishProgramTransfers(); sessions.clear(); generations.clear(); releaseLease();
     rejectPending(failure);
@@ -1753,13 +1840,14 @@ export function createRuntimeService(options: RuntimeServiceOptions) {
     preflightEpoch = null;
     // Do not post input/sync or navigate a frame which its DOM owner destroyed.
     update({ phase: hadSession ? 'error' : snapshot.phase, ready: false, launched: false,
-      epoch: null, source: null, firstFrame: false, th128RoomPath: undefined, progress: null,
+      epoch: null, source: null, firstFrame: false, th128RoomPath: undefined, progress: null, temporarySave: false,
       saveUnavailable: hadSession || snapshot.saveUnavailable,
       error: snapshot.error ?? (hadSession ? failure.message : null),
       saveError: mayHaveUnsavedProgress ? failure.message : snapshot.saveError });
     finishDisposal();
     if (hadSession) warn(failure);
   }
+  host.__eaglerRoomSaveSignalV1 = roomSaveSignal;
   host.__eaglerPrepareManagedRuntimeDataV1 = provideData;
   host.__eaglerReadRuntimeMusicV1 = provideMusic;
   host.__eaglerUploadTh09ReplayV1 = uploadTh09Replay;

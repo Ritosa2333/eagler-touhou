@@ -82,6 +82,10 @@ if(modes.includes('replay'))report.harness['check-replay.py']=hash(resolve(impor
 if(hostMode)for(const file of ['th08.html','shell.mjs','startup-branding.mjs','eagler-host.mjs','save-storage.mjs','multiplayer-host.mjs','practice.mjs','practice-config.mjs','practice-sections.mjs']){
  const key='../../../ports/th08-mp/web/sdl-runtime/'+file;report.harness[key]=hash(resolve(import.meta.dirname,key));
 }
+if(hostMode)for(const file of ['runtime-inbox.mjs','save-sync.mjs','adonis-calibration.mjs']){
+ const common=process.env.EAGLER_COMMON_ROOT??resolve(root,'../../common');
+ report.harness['../../../common/browser/'+file]=hash(resolve(common,'browser',file));
+}
 let server,relay;
 const children=[];
 const ready=(child,pattern)=>new Promise((done,reject)=>{const t=setTimeout(()=>reject(Error('Server timeout')),15000);

@@ -2513,6 +2513,22 @@
     "id": "room_cancelDownload",
     "params": []
   },
+  "room.saveInUse": {
+    "id": "room_saveInUse",
+    "params": []
+  },
+  "room.temporarySave": {
+    "id": "room_temporarySave",
+    "params": []
+  },
+  "room.temporarySaveBadge": {
+    "id": "room_temporarySaveBadge",
+    "params": []
+  },
+  "room.temporarySaveLabel": {
+    "id": "room_temporarySaveLabel",
+    "params": []
+  },
   "room.retryDownload": {
     "id": "room_retryDownload",
     "params": []

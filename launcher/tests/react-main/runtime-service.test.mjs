@@ -5,6 +5,7 @@ import {authoredSourcesPlugin} from './authored-sources.mjs';
  */
 import {test, vi, beforeAll as before, afterAll as after, afterEach} from 'vitest';
 import assert from 'node:assert/strict';
+import {IDBFactory, forceCloseDatabase} from 'fake-indexeddb';
 import {mkdir, mkdtemp, rm} from 'node:fs/promises';
 import {resolve} from 'node:path';
 import {fileURLToPath, pathToFileURL} from 'node:url';
@@ -17,6 +18,7 @@ before(async () => {
   await mkdir(resolve(project, '.cache'), {recursive: true}); work = await mkdtemp(resolve(project, '.cache/react-main-runtime-'));
   const outfile = resolve(work, 'actual-service.mjs');
   await build({absWorkingDir: project, stdin: {resolveDir: project, loader: 'ts', contents: `
+    export {reserveSaveWriter} from './app/services/multiplayer-save.ts';
     export {createRuntimeService, RuntimeWaitTimeoutError} from './app/services/runtime.ts';
     export {prepareGame} from './app/services/game-preparation.ts';
     export {readManagedRuntimeData} from './src/launcher/runtime-preparation.mts';
@@ -919,4 +921,298 @@ test('replay capture belongs to the current seated player after a reused room fr
     await f.service.close({discardUnsaved:true}); f.service.dispose();
     assert.equal(await stale, undefined);
   } finally {vi.unstubAllGlobals();}
+});
+
+const temporarySave = {temporarySave: true, temporarySaveVersion: 1};
+function roomWriterFixture() {
+  const held = new Set(), requests = [];
+  const locks = {async request(key, options, run) {
+    requests.push(key);
+    assert.deepEqual(options, {mode: 'exclusive', ifAvailable: true});
+    if (held.has(key)) return run(null);
+    held.add(key);
+    try {return await run({name: key});} finally {held.delete(key);}
+  }};
+  function page(source = 'export const temporarySaveVersion=1;') {
+    const programs = [];
+    const f = fixture({serviceOptions: {async fetchImpl(url) {
+      programs.push(new URL(url));
+      return new Response(source);
+    }}});
+    f.host.navigator = {locks};
+    return {...f, programs};
+  }
+  return {page, held, requests};
+}
+const mpPlan = (game = 'th10') => ({...managedPlan(game), runtimeVariant:'multiplayer'});
+
+for (const [game, database] of [['th08','/savesth08-multiplayer'], ['th09','/savesth09mp'], ['th10','/savesth10-multiplayer']]) {
+  test('runtime: ' + game + ' holds one persistent writer across room preparation and release', async () => {
+    const {page, held, requests} = roomWriterFixture(), a = page(), b = page();
+    const plan = mpPlan(game);
+    await a.prepare(plan);
+    assert.deepEqual([...held], ['eagler:multiplayer-save:' + database]);
+    assert.equal(a.programs.length, 0);
+    assert.equal(new URL(a.runtime.location.href).searchParams.has('temporarySave'), false);
+    const spectator = structuredClone(plan);
+    spectator.configure.language = 'lang_zh-hans';
+    spectator.configure.options.netplaySpectator = true;
+    await b.prepare(spectator, temporarySave);
+    assert.equal(b.service.getSnapshot().temporarySave, true);
+    assert.equal(b.programs[0].href, new URL('shell.mjs', b.runtime.location.href).href);
+    assert.equal(new URL(b.runtime.location.href).searchParams.get('temporarySave'), '1');
+    assert.equal(requests.length, 2);
+    await assert.rejects(b.service.withFileSession(game, () => assert.fail('No temporary import')), /room.saveInUse/);
+    await assert.rejects(b.service.send('remove', {path:'replay/sample.rpy'}), /room.saveInUse/);
+    a.service.cancel();
+    await flush();
+    assert.equal(held.size, 0);
+    assert.equal(b.service.getSnapshot().temporarySave, true);
+    b.service.cancel();
+    await b.prepare(plan);
+    assert.equal(b.service.getSnapshot().temporarySave, false);
+    b.service.cancel();
+    await flush();
+    assert.equal(held.size, 0);
+  });
+}
+
+test('runtime: never mount an old writable shell or file manager on a busy database', async () => {
+  const {page, requests} = roomWriterFixture(), a = page(), b = page('// old shell');
+  await a.prepare(mpPlan());
+  for (const fileOnly of [false,true]) {
+    await assert.rejects(b.service.prepare({...mpPlan(),fileOnly}), /room.saveInUse/);
+    assert.deepEqual(b.navigations, []);
+    assert.equal(b.service.getSnapshot().temporarySave, false);
+  }
+  assert.equal(b.programs.length, 1);
+  assert.equal(requests.length, 3);
+  await b.prepare(managedPlan('th10'));
+  assert.equal(requests.length, 3);
+});
+
+test('runtime: temporary room startup requires an explicit memory-only acknowledgement', async () => {
+  const {page} = roomWriterFixture(), owner = page(), other = page();
+  await owner.prepare(mpPlan());
+  const preparing = other.service.prepare(mpPlan());
+  const rejected = assert.rejects(preparing, /room.saveInUse/);
+  await flush();
+  other.event('ready', {temporarySave:true, temporarySaveVersion:0});
+  await rejected;
+  assert.equal(other.outbound.some(row => row.command === 'configure'), false);
+  assert.equal(other.navigations.at(-1), 'about:blank');
+});
+
+test('runtime: cancelling a second room while a previous document retires never releases its save early', async () => {
+  const {page, held} = roomWriterFixture(), a = page();
+  await a.prepare(mpPlan());
+  const replace = a.runtime.location.replace;
+  let commit;
+  a.runtime.location.replace = url => {
+    assert.equal(url, 'about:blank');
+    commit = () => {replace(url);for (const notify of [...a.loadListeners]) notify();};
+  };
+  try {
+    a.service.cancel();
+    const next = a.service.prepare(mpPlan());
+    const superseded = assert.rejects(next, /superseded/i);
+    await flush();
+    a.service.cancel();
+    await flush();
+    assert.equal(held.size, 1);
+    commit();
+    await superseded;
+    await flush();
+    assert.equal(held.size, 0);
+  } finally {
+    commit?.();
+    a.runtime.location.replace = replace;
+  }
+});
+
+test('runtime: late blank commit releases the room writer after a close timeout and allows retry', async () => {
+  const {page, held} = roomWriterFixture(), a = page();
+  await a.prepare(mpPlan());
+  const replace = a.runtime.location.replace;
+  a.runtime.location.replace = url => assert.equal(url, 'about:blank');
+  const rejected = assert.rejects(a.service.close({discardUnsaved:true}), /retirement did not complete/);
+  a.timers.advance(120_000);
+  await rejected;
+  assert.equal(held.size, 1);
+  a.runtime.location.replace = replace;
+  replace('about:blank');
+  for (const notify of [...a.loadListeners]) notify();
+  await flush();
+  assert.equal(held.size, 0);
+  assert.equal(a.loadListeners.size, 1);
+  await a.prepare(mpPlan());
+  assert.equal(a.service.getSnapshot().temporarySave, false);
+});
+
+test('runtime: detaching a retiring room frees its writer and pending navigation wait', async () => {
+  const {page, held} = roomWriterFixture(), a = page();
+  await a.prepare(mpPlan());
+  a.runtime.location.replace = url => assert.equal(url, 'about:blank');
+  const closing = a.service.close({discardUnsaved:true});
+  await flush();
+  assert.equal(held.size, 1);
+  a.frame.isConnected = false;
+  a.service.disposeDetachedFrame();
+  await flush();
+  assert.equal(held.size, 0);
+  assert.equal(a.loadListeners.size, 0);
+  assert.equal(a.timers.pending.size, 0);
+  await closing;
+});
+
+test('runtime: a blocked room navigation keeps its writer until a successful close', async () => {
+  const {page, held} = roomWriterFixture(), a = page(), b = page();
+  await a.prepare(mpPlan());
+  const replace = a.runtime.location.replace;
+  a.runtime.location.replace = () => { throw new Error('blocked'); };
+  assert.equal(await a.service.close({discardUnsaved:true}), false);
+  assert.equal(held.size, 1);
+  await b.prepare(mpPlan(), temporarySave);
+  assert.equal(b.service.getSnapshot().temporarySave, true);
+  a.runtime.location.replace = replace;
+  assert.equal(await a.service.close({discardUnsaved:true}), true);
+  await flush();
+  assert.equal(held.size, 0);
+});
+
+test('runtime: a cancelled request releases a late writer without replacing its successor', async () => {
+  const {page, held} = roomWriterFixture(), a = page();
+  const locks = a.host.navigator.locks;
+  let grant;
+  a.host.navigator.locks = {request(...args) {
+    return new Promise(resolve => {grant = () => resolve(locks.request(...args));});
+  }};
+  const superseded = assert.rejects(a.service.prepare(mpPlan('th08')), /superseded/i);
+  await flush();
+  a.service.cancel();
+  a.host.navigator.locks = locks;
+  await a.prepare(mpPlan('th10'));
+  grant();
+  await superseded;
+  await flush();
+  assert.deepEqual([...held], ['eagler:multiplayer-save:/savesth10-multiplayer']);
+});
+
+test('runtime: retry a cancelled blank navigation without handing over the writer early', async () => {
+  const {page, held} = roomWriterFixture(), a = page();
+  await a.prepare(mpPlan());
+  const replace = a.runtime.location.replace;
+  a.runtime.location.replace = url => assert.equal(url, 'about:blank');
+  const rejected = assert.rejects(a.service.close({discardUnsaved:true}), /retirement did not complete/);
+  a.timers.advance(120_000);
+  await rejected;
+  assert.equal(held.size, 1);
+  a.runtime.location.replace = replace;
+  assert.equal(await a.service.close({discardUnsaved:true}), true);
+  assert.equal(a.navigations.at(-1), 'about:blank');
+  assert.equal(held.size, 0);
+});
+
+const roomKey = 'eagler:multiplayer-save:/savesth10-multiplayer';
+test('runtime: a frozen room without Web Locks retains its writer and never opens the game database', async () => {
+  const indexedDB = new IDBFactory(), storage = new Map();
+  const host = {navigator:{}, indexedDB, localStorage:{
+    getItem:key => storage.get(key), setItem:(key,value) => storage.set(key,value), removeItem:key => storage.delete(key),
+  }};
+  const first = await owners.reserveSaveWriter(host, roomKey);
+  assert.ok(first);
+  const now = Date.now(), clock = vi.spyOn(Date, 'now').mockReturnValue(now + 60_000);
+  let next;
+  try {
+    next = await owners.reserveSaveWriter(host, roomKey);
+    assert.equal(next, null);
+    assert.equal(first.assert(), true);
+    assert.deepEqual((await indexedDB.databases()).map(db => db.name), [roomKey]);
+  } finally {
+    clock.mockRestore();
+    first.release();
+    next?.release();
+  }
+  const reopened = await owners.reserveSaveWriter(host, roomKey);
+  assert.ok(reopened);
+  reopened.release();
+});
+
+test('runtime: only one simultaneous claimant may own a new or existing room database', async () => {
+  const host = {navigator:{}, indexedDB:new IDBFactory()};
+  for (let i = 0; i < 2; i++) {
+    const claims = await Promise.all(Array.from({length:3}, () => owners.reserveSaveWriter(host, roomKey)));
+    const writers = claims.filter(Boolean);
+    try {assert.equal(writers.length, 1);}
+    finally {for (const writer of writers) writer.release();}
+  }
+});
+
+test('runtime: Web Locks and legacy tabs must still share a single writer', async () => {
+  const {page, held} = roomWriterFixture(), indexedDB = new IDBFactory();
+  const modern = {navigator:page().host.navigator, indexedDB}, legacy = {navigator:{}, indexedDB};
+  for (const [a,b] of [[modern,legacy],[legacy,modern]]) {
+    const first = await owners.reserveSaveWriter(a, roomKey);
+    assert.ok(first);
+    const next = await owners.reserveSaveWriter(b, roomKey);
+    try {assert.equal(next, null);}
+    finally {first.release(); next?.release();}
+    await flush();
+    assert.equal(held.size, 0);
+  }
+});
+
+for (const late of ['probe', 'upgrade']) test('runtime: a late database ' + late + ' cannot keep a writer after timeout', async () => {
+  const requests = [], host = {navigator:{}, indexedDB:{open(key, version) {
+    const request = {key, version};
+    requests.push(request);
+    return request;
+  }}};
+  vi.useFakeTimers({toFake:['setTimeout','clearTimeout']});
+  try {
+    let closed = 0, aborted = 0;
+    const pending = owners.reserveSaveWriter(host, roomKey);
+    const probe = requests[0];
+    probe.result = {version:2, close() {closed++;}};
+    if (late === 'upgrade') {
+      probe.onsuccess();
+      assert.equal(requests[1].version, 3);
+    }
+    vi.advanceTimersByTime(10_000);
+    assert.equal(await pending, null);
+    if (late === 'probe') {
+      probe.onsuccess();
+      assert.equal(requests.length, 1);
+    } else {
+      requests[1].transaction = {abort() {aborted++;}};
+      requests[1].onupgradeneeded();
+      assert.equal(aborted, 1);
+    }
+    assert.equal(closed, 1);
+  } finally {vi.useRealTimers();}
+});
+
+test('runtime: a forcibly closed room database revokes only the current writer', async () => {
+  const {page} = roomWriterFixture(), a = page(), factory = new IDBFactory();
+  let db;
+  a.host.indexedDB = {open(...args) {
+    const request = factory.open(...args);
+    request.addEventListener('success', () => {db = request.result;});
+    return request;
+  }};
+  const preparing = a.service.prepare(mpPlan());
+  await vi.waitFor(() => assert.ok(a.navigations.length));
+  a.event('ready'); await flush(); a.ack('configure'); await preparing;
+  const {epoch} = a.service.getSnapshot(), signal = a.host.__eaglerRoomSaveSignalV1('th10', epoch);
+  assert.equal(signal.aborted, false);
+  assert.equal(a.host.__eaglerRoomSaveSignalV1('th10', epoch - 1), null);
+  assert.equal(a.host.__eaglerRoomSaveSignalV1('th09', epoch), null);
+  forceCloseDatabase(db);
+  await vi.waitFor(() => assert.equal(signal.aborted, true));
+  assert.equal(a.service.getSnapshot().temporarySave, true);
+  assert.equal(a.host.__eaglerRoomSaveSignalV1('th10', epoch), null);
+  await assert.rejects(a.service.send('write', {path:'scoreth10.dat',bytes:[1]}), /room.saveInUse/);
+  a.service.cancel();
+  a.service.dispose();
+  assert.equal(a.host.__eaglerRoomSaveSignalV1, undefined);
 });

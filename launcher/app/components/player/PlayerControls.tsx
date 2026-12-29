@@ -417,6 +417,8 @@ function PlayerUtilities({
   const spectating = session.getPlayerMode() === 'spectator';
   const inRoom = navigation.roomCode !== null;
   const fullscreen = session.isPlayerFullscreen();
+  const temporarySave = inRoom && state.roomTemporarySave ? t('room.temporarySave') : undefined;
+  const fullscreenTitle = t(fullscreen ? 'player.exitFullscreenTitle' : 'player.enterFullscreenTitle');
   const multiplayer = multiplayerConfigForProduct(settings.context.productId);
   const canReturnToRoom = state.runtime?.runtimeVariant === 'multiplayer' &&
     (state.runtime.roomReturnSupported || multiplayer?.gameOwnsRoomSocket === true);
@@ -474,12 +476,14 @@ function PlayerUtilities({
             type="button"
             data-fullscreen={fullscreen}
             aria-label={t(fullscreen ? 'player.exitFullscreen' : 'player.enterFullscreen')}
-            title={t(fullscreen ? 'player.exitFullscreenTitle' : 'player.enterFullscreenTitle')}
+            title={temporarySave ? `${fullscreenTitle} · ${temporarySave}` : fullscreenTitle}
+            aria-description={temporarySave}
             onClick={() => {
               void session.togglePlayerFullscreen();
             }}
           >
             <FullscreenIcons />
+            {temporarySave && <span className="temporary-save-badge" aria-hidden="true">{t('room.temporarySaveBadge')}</span>}
           </UiButton>
         )}
         {!roomWorkspace && !spectating && (
@@ -527,7 +531,7 @@ function PlayerUtilities({
           <small id="gameZoomScale">100%</small>
         </UiButton>}
         {!roomWorkspace && state.runtime?.ready && !state.runtime.nativeTouch && (
-          <GameSettingsPopover model={session.settings}
+          <GameSettingsPopover model={session.settings} notice={temporarySave}
             exit={state.runtime.launched && !state.replayViewer && !spectating
               ? {label: t(inRoom ? canReturnToRoom ? 'netplay.return' : 'player.leaveRoom' : 'player.exitGame'),
                 onSelect: inRoom && !canReturnToRoom ? session.requestRoomLeave : navigation.closeSurface}

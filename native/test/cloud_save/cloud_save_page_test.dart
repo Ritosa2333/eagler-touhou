@@ -709,6 +709,7 @@ void main() {
           return true;
         },
       );
+      File? outerScore;
       final (matchingFile, otherFile) = (await tester.runAsync(() async {
         Future<File> seed(String language) async {
           final workspace = files.workspace(
@@ -727,6 +728,13 @@ void main() {
           await File.fromUri(
             matching.parent.uri.resolve('scoreth10c.dat'),
           ).writeAsString('legacy progress');
+          outerScore = matching;
+          final played = File.fromUri(
+            matching.parent.uri.resolve('jp/scoreth10.dat'),
+          );
+          await played.parent.create();
+          await played.writeAsString('played');
+          return (played, await seed(otherLanguage));
         }
         return (matching, await seed(otherLanguage));
       }))!;
@@ -829,8 +837,12 @@ void main() {
       expect(api.downloads, [1, 1]);
       expect(await tester.runAsync(matchingFile.readAsBytes), bytes);
       if (cloudLanguage == 'lang_zh-hans') {
+        expect(
+          await tester.runAsync(outerScore!.readAsString),
+          'local sample for $cloudLanguage',
+        );
         final legacy = File.fromUri(
-          matchingFile.parent.uri.resolve('scoreth10c.dat'),
+          outerScore!.parent.uri.resolve('scoreth10c.dat'),
         );
         expect(await tester.runAsync(legacy.readAsString), 'legacy progress');
       }

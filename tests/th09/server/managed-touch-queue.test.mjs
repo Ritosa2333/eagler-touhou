@@ -18,19 +18,21 @@ const keyboardURL = new URL('./directory-keyboard.mjs', runtimeURL);
 const local = runtimeURL.href === authored.href;
 const replayURL = local ? authoredReplay : new URL('./motion-replay.mjs', runtimeURL);
 const hudURL = new URL('../../../common/browser/room-hud-bridge.mjs', import.meta.url);
+const saveSyncURL = local ? new URL('../../../common/browser/save-sync.mjs', import.meta.url) : new URL('./save-sync.mjs', runtimeURL);
+const {loadTemporarySave, roomSaveBackend} = await import(saveSyncURL);
 const {createRoomHudBridge} = await import(hudURL);
 const {createAutoReplay} = local ? await loadRuntime('auto-replay.mjs') : await import(new URL('./auto-replay.mjs', runtimeURL));
 const [{createBrowserKeyboard}, {exportReplayName, importReplayName}] =
   await Promise.all([import(keyboardURL.href), import(replayURL.href)]);
 const sourceFiles = [
-  ['managed', runtimeURL], ['keyboard', keyboardURL], ['replay', replayURL], ['hud', hudURL],
+  ['managed', runtimeURL], ['keyboard', keyboardURL], ['replay', replayURL], ['hud', hudURL], ['saveSync', saveSyncURL],
   ['test', new URL(import.meta.url)],
 ];
 const sourceTexts = await Promise.all(sourceFiles.map(async ([name, url]) => [name, await readFile(url, 'utf8')]));
 const sourceIdentity = Object.fromEntries(sourceTexts.map(([name, text]) =>
   [name, createHash('sha256').update(text).digest('hex')]));
 const runtimeSource = sourceTexts.find(([name]) => name === 'managed')[1];
-const runtimeBody = runtimeSource.replace(/^import .*;\r?\n/gm, '');
+const runtimeBody = runtimeSource.replace(/^import .*;\r?\n/gm, '').replace(/^export (?=const temporarySaveVersion\b)/m, '');
 assert.ok(!/^import /m.test(runtimeBody), 'fixture must account for every module dependency');
 
 const ORIGIN = 'https://managed-touch-queue.invalid';
@@ -186,6 +188,7 @@ function openRuntime({epoch = 73, variant = 'multiplayer', holdModule = false, h
     clearTimeout: id => {const index = jobs.findIndex(job => job.id === id);if (index >= 0) jobs.splice(index, 1);},
     __eaglerPeerTransport: {notifyRunDeparture: () => note('departure')},
     createRoomHudBridge(options) {hudReturn = options.onReturn;return createRoomHudBridge(options);},
+    loadTemporarySave, roomSaveBackend,
     createBrowserKeyboard, exportReplayName, importReplayName, createAutoReplay, scanCodes: {KeyZ: 44},
     createModule: async callbacks => {moduleCallbacks = callbacks;await moduleGate.promise;return core;},
     installStartupBranding: async () => {},

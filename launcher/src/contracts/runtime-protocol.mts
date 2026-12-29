@@ -377,7 +377,7 @@ export interface RuntimeCommandPayloads {
  * Runtime should prefer an existing event over inventing another event name.
  */
 export interface RuntimeEventPayloads {
-  ready: { saveRoot?: string; roomPreview?: boolean; roomReturn?: boolean };
+  ready: { saveRoot?: string; roomPreview?: boolean; roomReturn?: boolean; temporarySave?: boolean; temporarySaveVersion?: number };
   transfer: { mode?: string; loaded?: number; total?: number; failed?: number; path?: string; [key: string]: unknown };
   "first-frame": {launchSerial?: number; th128RoomPath?: 'rtc' | 'relay' | 'spectator-relay'};
   "room-menu": {launchSerial?: number};

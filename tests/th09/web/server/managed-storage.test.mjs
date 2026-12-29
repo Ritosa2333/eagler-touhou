@@ -3,29 +3,47 @@ import assert from 'node:assert/strict';
 import {createHash} from 'node:crypto';
 import {spawnSync} from 'node:child_process';
 import {cp, mkdir, mkdtemp, readFile, rm, writeFile} from 'node:fs/promises';
+import {createRequire} from 'node:module';
 import {tmpdir} from 'node:os';
 import {join} from 'node:path';
 import {fileURLToPath, pathToFileURL} from 'node:url';
 import vm from 'node:vm';
 
+const {IDBFactory} = createRequire(new URL('../../../../launcher/package.json', import.meta.url))('fake-indexeddb');
+
 // Execute the generated shells, with persistence keyed by the actual IDBFS
 // mount point. This checks file ownership and reload ordering, not game logic.
-async function openRuntime(directory, databases, mode) {
+async function openRuntime(directory, indexedDB, mode, saveFlags = [], effects = []) {
   const files = new Map(), links = new Map();
-  let mount;
+  let mount, ready;
   const normalize = path => path.startsWith('/save/') ? links.get('/save') + path.slice(5) : path;
   const FS = {
     mkdirTree() {},
     mount(_type, _options, root) { mount = root; },
     symlink(target, path) { links.set(path, target); },
     syncfs(populate, done) {
-      if (populate) {
-        for (const [path, bytes] of databases.get(mount) || []) files.set(path, bytes.slice());
-      } else {
-        databases.set(mount, new Map([...files].filter(([path]) => path.startsWith(mount + '/'))
-          .map(([path, bytes]) => [path, bytes.slice()])));
-      }
-      done();
+      assert.ok(mount, 'a temporary save must never invoke IDBFS sync');
+      const request = indexedDB.open(mount, 21);
+      request.onupgradeneeded = () => request.result.createObjectStore('FILE_DATA');
+      request.onerror = () => done(request.error);
+      request.onsuccess = () => {
+        const db = request.result;
+        const tx = db.transaction('FILE_DATA', populate ? 'readonly' : 'readwrite');
+        tx.oncomplete = () => {db.close(); done();};
+        tx.onabort = () => {db.close(); done(tx.error);};
+        const store = tx.objectStore('FILE_DATA');
+        if (populate) {
+          const scan = store.openCursor();
+          scan.onsuccess = () => {
+            const entry = scan.result;
+            if (entry) {files.set(entry.key, entry.value.contents); entry.continue();}
+          };
+        } else {
+          store.clear();
+          for (const [path, contents] of files) if (path.startsWith(mount + '/'))
+            store.put({mode: 0o100644, contents, timestamp: new Date()}, path);
+        }
+      };
     },
     writeFile(path, bytes) { files.set(normalize(path), Uint8Array.from(bytes)); },
     readFile(path) {
@@ -38,12 +56,12 @@ async function openRuntime(directory, databases, mode) {
       return [...new Set([...files.keys()].filter(key => key.startsWith(path + '/'))
         .map(key => key.slice(path.length + 1).split('/')[0]))];
     },
-    stat(path) { return files.has(path) ? {mode: 1, size: files.get(path).length} : {mode: 0}; },
-    isFile(mode) { return mode === 1; },
+    stat(path) { return files.has(path) ? {mode: 0o100644, size: files.get(path).length} : {mode: 0}; },
+    isFile(mode) { return (mode & 0o170000) === 0o100000; },
     isDir(mode) { return mode === 0; },
     analyzePath(path) { return {exists: files.has(normalize(path))}; },
   };
-  const core = {FS, IDBFS: {}, HEAPU8: new Uint8Array(2048),
+  const core = {FS, IDBFS: {DB_STORE_NAME: 'FILE_DATA'}, HEAPU8: new Uint8Array(2048),
     _eagler_room_hud_buffer: () => 0,
     _th09_file_buffer: () => 8, _th09_file_valid: () => 1,
     _th09_keys_clear() {}, _th09_loop_pause() {}};
@@ -53,24 +71,26 @@ async function openRuntime(directory, databases, mode) {
   const {exportReplayName, importReplayName} = await packaged('motion-replay.mjs');
   const {createBrowserKeyboard} = await packaged('directory-keyboard.mjs');
   const {createAutoReplay} = await packaged('auto-replay.mjs');
+  const {loadTemporarySave, roomSaveBackend} = await packaged('save-sync.mjs');
   const context = {
-    createRoomHudBridge,
+    createRoomHudBridge, loadTemporarySave, roomSaveBackend, indexedDB,
     console, URLSearchParams, Uint8Array, ArrayBuffer, TextDecoder, performance,
     exportReplayName, importReplayName, createBrowserKeyboard, createAutoReplay, scanCodes: {},
-    createModule: async () => core,
-    location: {search: '?managedData=1&runtimeEpoch=1' + (mode ? '&runtimeVariant=' + mode : ''), origin: 'https://test.invalid'},
-    window: {addEventListener() {}},
+    createModule: async () => {effects.push('module'); return core;},
+    location: {search: '?managedData=1&runtimeEpoch=1' + (mode ? '&runtimeVariant=' + mode : '')
+      + saveFlags.map(value => '&temporarySave=' + encodeURIComponent(value)).join(''), origin: 'https://test.invalid'},
+    window: {addEventListener(name) {if (name === 'message') effects.push('receiver');}},
     document: {querySelector: () => element,
       body: element, addEventListener() {}},
-    parent: {postMessage() {}, __eaglerPrepareManagedRuntimeDataV1: async () => ({buffer: new ArrayBuffer(1000000)})},
+    parent: {postMessage(message) {if (message.event === 'ready') ready = message;}, __eaglerPrepareManagedRuntimeDataV1: async () => ({buffer: new ArrayBuffer(1000000)})},
     fetch: async () => ({ok: true, arrayBuffer: async () => new ArrayBuffer(1)}),
   };
   context.window.document = context.document;
   context.document.defaultView = context.window;
   context.window.frameElement = {isConnected: true, contentWindow: context.window, contentDocument: context.document};
-  const source = (await readFile(join(directory, 'shell.mjs'), 'utf8')).replace(/^import .*;\r?\n/gm, '');
+  const source = (await readFile(join(directory, 'shell.mjs'), 'utf8')).replace(/^import .*;\r?\n/gm, '').replace(/^export (?=const temporarySaveVersion\b)/m, '');
   const command = await vm.runInNewContext('(async()=>{\n' + source + '\nawait initialized; return command;})()', context);
-  return {command, FS, mount, links};
+  return {command, FS, mount, links, ready};
 }
 
 test('one packaged shell isolates normal and multiplayer saves and Replay across reloads', async () => {
@@ -106,7 +126,7 @@ test('one packaged shell isolates normal and multiplayer saves and Replay across
     assert.equal(result.status, 0, result.stderr);
     const directory = join(temporary, 'build-eagler');
     assert.deepEqual(JSON.parse(await readFile(join(directory, 'manifest.json'))).execution, execution);
-    const databases = new Map();
+    const databases = new IDBFactory();
     const normal = await openRuntime(directory, databases);
     const multiplayer = await openRuntime(directory, databases, 'multiplayer');
     await assert.rejects(openRuntime(directory, databases, 'invalid'), /Invalid TH09 Runtime variant/);
@@ -128,6 +148,48 @@ test('one packaged shell isolates normal and multiplayer saves and Replay across
         assert.deepEqual(Array.from(result.bytes), [marker]);
       }
     }
+    for (const flags of [[''], ['0'], ['true'], ['1 '], ['1', '1'], ['0', '1'], ['1', '']]) {
+      const effects = [];
+      await assert.rejects(openRuntime(directory, databases, 'multiplayer', flags, effects), /临时存档参数/);
+      assert.deepEqual(effects, [], 'reject before installing the command receiver or creating the filesystem');
+    }
+    const normalAgain = await openRuntime(directory, databases, 'normal', ['1']);
+    assert.equal(normalAgain.mount, normal.mount);
+    assert.equal(normalAgain.ready.temporarySave, undefined);
+    assert.equal(multiplayer.ready.temporarySave, undefined);
+    const ordinary = await openRuntime(directory, databases, 'normal', ['', '1']);
+    assert.equal(ordinary.mount, normal.mount);
+    assert.equal(ordinary.FS.readFile('/save/score.dat')[0], 1);
+    const replay = 'replay/guest/th9_ud0000.rpy';
+    await multiplayer.command({command: 'write', path: replay, bytes: [3], replayMatch: {
+      schema: 'eagler-touhou/th09-match-replay/1', names: ['guest', 'host'], startedAt: 1, frames: 90, winner: 1,
+    }});
+    const copy = await openRuntime(directory, databases, 'multiplayer', ['1']);
+    assert.equal(copy.mount, undefined);
+    assert.equal(copy.ready.temporarySave, true);
+    assert.equal(copy.ready.temporarySaveVersion, 1);
+    assert.equal(copy.links.get('/save'), multiplayer.mount);
+    assert.equal(copy.FS.readFile('/save/score.dat')[0], 2);
+    assert.equal(copy.FS.readFile('/save/' + replay)[0], 3);
+    const listing = await copy.command({command: 'list'});
+    assert.equal(listing.files.find(item => item.path === replay).replayMatch.frames, 90);
+    await assert.rejects(copy.command({command: 'remove', path: replay}), /临时副本/);
+    await assert.rejects(copy.command({command: 'write', path: 'score.dat', bytes: [6]}), /临时副本/);
+
+    // The first tab saves after the copy was populated. In-game writes in the
+    // second tab stay readable there, without restoring the old directory.
+    const newer = 'replay/guest/th9_ud0001.rpy';
+    await multiplayer.command({command: 'write', path: newer, bytes: [4]});
+    await multiplayer.command({command: 'write', path: 'score.dat', bytes: [5]});
+    copy.FS.writeFile('/save/score.dat', [7]);
+    copy.FS.writeFile('/save/' + newer, [8]);
+    const synced = await copy.command({command: 'sync'});
+    assert.equal(synced.temporarySave, true);
+    assert.equal(synced.temporarySaveVersion, 1);
+    assert.equal((await copy.command({command: 'read', path: newer})).bytes[0], 8);
+    const fresh = await openRuntime(directory, databases, 'multiplayer');
+    assert.equal(fresh.FS.readFile('/save/score.dat')[0], 5);
+    assert.equal(fresh.FS.readFile('/save/' + newer)[0], 4);
     await assert.rejects(multiplayer.command({command: 'read', path: '/savesth09/score.dat'}), /存档路径无效/);
     await multiplayer.command({command: 'remove', path: 'replay/th9_01.rpy'});
     await multiplayer.command({command: 'sync'});

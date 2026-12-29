@@ -219,7 +219,17 @@ public final class GameActivity extends SDLActivity {
             boolean unpaced = playingReplay && diagnostics != null && diagnostics.optBoolean("unpacedReplay");
             ArrayList<String> args = new ArrayList<>();
             Collections.addAll(args, "--content", launch.getString("content"),
-                "--archive", launch.getString("dataPath"), "--save", launch.getString("userDataPath"));
+                "--archive", launch.getString("dataPath"));
+            String saves = launch.getString("userDataPath");
+            if (launch.optBoolean("languageScoped")) {
+                // The executable appends this folder itself. Keep the full
+                // path in the launch record for replay selection and recovery.
+                File folder = new File(saves);
+                String language = folder.getName();
+                if (folder.getParent() == null || !("chs".equals(language) || "jp".equals(language)))
+                    throw new IllegalArgumentException("Expected a language folder");
+                Collections.addAll(args, "--save", folder.getParent(), "--save-language", language);
+            } else Collections.addAll(args, "--save", saves);
             if (!launch.isNull("touchConfig"))
                 Collections.addAll(args, "--touch-config", launch.getString("touchConfig"));
             if (!launch.isNull("roomStart"))

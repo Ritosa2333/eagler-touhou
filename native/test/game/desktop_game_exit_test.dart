@@ -25,6 +25,9 @@ void main() {
       final root = await Directory.systemTemp.createTemp('desktop-exit-');
       addTearDown(() => root.delete(recursive: true));
       final session = DesktopGameSession(root: root);
+      final saves = game.files?.languageScoped == true
+          ? Directory.fromUri(root.uri.resolve('chs/'))
+          : root;
       final generation = 'ab' * 32;
       await _installHost(root, game, generation);
 
@@ -32,7 +35,7 @@ void main() {
         game: game,
         multiplayer: !solo || run == 2,
         dataPath: 'data',
-        userDataPath: root.path,
+        userDataPath: saves.path,
         preferences: {},
         keyboard: '',
         gamepads: const [],
@@ -74,7 +77,7 @@ void main() {
       expect(await launch(2), isTrue);
       expect(frames, [if (!solo) 1, 2]);
       if (!solo) expect(await stale, isFalse);
-      expect(await File('${root.path}/blocked').exists(), isFalse);
+      expect(await File.fromUri(saves.uri.resolve('blocked')).exists(), isFalse);
       expect(NativeRoomPort.desktopSend, isNull);
     }, skip: !Platform.isLinux);
   }

@@ -25,6 +25,7 @@ export interface RoomViewContext {
   transfer?: import('../../models/transfer').TransferSnapshot;
   launched: boolean;
   previewReady?: boolean;
+  temporarySave?: boolean;
   th09NetworkOverlayOpen: boolean;
   launchStage: 'path' | 'preparing' | null;
   checking?: boolean;

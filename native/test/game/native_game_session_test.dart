@@ -147,6 +147,8 @@ void main() {
     messenger.setMockMethodCallHandler(channel, (call) async {
       if (call.method != 'launch') return null;
       final args = call.arguments as Map;
+      expect(args['languageScoped'], isTrue);
+      expect(args['userDataPath'], 'saves/chs');
       expect(args['replayPath'], file);
       expect(args.containsKey('roomStart'), isFalse);
       modes.add(args['multiplayer'] as bool);
@@ -166,7 +168,7 @@ void main() {
         localDuel: null,
         touch: touch,
         dataPath: 'th10.data',
-        userDataPath: 'saves',
+        userDataPath: 'saves/chs',
         replayPath: file,
       );
       expect(status, GameLaunchStatus.started);
