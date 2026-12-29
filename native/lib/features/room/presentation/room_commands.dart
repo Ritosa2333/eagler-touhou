@@ -81,7 +81,7 @@ extension RoomCommands on RoomController {
   Future<void> prepareNativeGame(NativeRoomBuild build) async {
     final epoch = _epoch;
     final seat = localSeat;
-    final serial = snapshot?.serial;
+    final seatRevision = _seatRevision;
     if (!connected || snapshot?.waiting != true || seat == null) return;
     if (!checkNativeBuild(build)) return;
     if (snapshot?.seats[seat]?.ready == true) {
@@ -97,7 +97,7 @@ extension RoomCommands on RoomController {
       restrictMovement: restrictsLocalMovement,
     );
     if (!_current(epoch) ||
-        snapshot?.serial != serial ||
+        seatRevision != _seatRevision ||
         localSeat != seat ||
         _unsupportedTransport ||
         snapshot?.waiting != true ||
@@ -195,19 +195,21 @@ extension RoomCommands on RoomController {
     int index, {
     bool relayRequiresCompatibleMode = false,
   }) async {
-    if (_takingSeat || !_seatAvailable(index)) return;
+    if (_pendingSeat != null || !_seatAvailable(index)) return;
     final epoch = _epoch;
-    _takingSeat = true;
+    final revision = _seatRevision;
+    bool current() => _current(epoch) && revision == _seatRevision;
+    _pendingSeat = index;
     try {
       var input = await readInput(
         game,
         restrictMovement: restrictsMovement || relayRequiresCompatibleMode,
       );
-      if (!_current(epoch) || !_seatAvailable(index) || input == null) return;
+      if (!current() || !_seatAvailable(index) || input == null) return;
       if (restrictsMovement && input.movementMode == 'touch-unlimited') {
         input = await readInput(game, restrictMovement: true);
       }
-      if (!_current(epoch) || !_seatAvailable(index) || input == null) return;
+      if (!current() || !_seatAvailable(index) || input == null) return;
       if ((restrictsMovement || relayRequiresCompatibleMode) &&
           input.movementMode == 'touch-unlimited') {
         return;
@@ -224,12 +226,12 @@ extension RoomCommands on RoomController {
           ? index
           : null;
     } on Exception {
-      if (_current(epoch)) {
+      if (current()) {
         _setNotice(RoomProblem.rejected);
         _commandsChanged();
       }
     } finally {
-      _takingSeat = false;
+      if (current()) _pendingSeat = null;
     }
   }
 
@@ -238,10 +240,14 @@ extension RoomCommands on RoomController {
     if (!connected || seat == null || snapshot?.waiting != true) return;
     final epoch = _epoch;
     final revision = ++_movementRevision;
+    final seatRevision = _seatRevision;
+    bool current() =>
+        _current(epoch) &&
+        seatRevision == _seatRevision &&
+        revision == _movementRevision;
     try {
       final input = await readInput(game, restrictMovement: false);
-      if (!_current(epoch) ||
-          revision != _movementRevision ||
+      if (!current() ||
           localSeat != seat ||
           snapshot?.waiting != true ||
           input == null ||
@@ -254,7 +260,7 @@ extension RoomCommands on RoomController {
         'touchEnabled': input.touchEnabled,
       });
     } on Exception {
-      if (_current(epoch) && revision == _movementRevision) {
+      if (current()) {
         _setNotice(RoomProblem.rejected);
         _commandsChanged();
       }

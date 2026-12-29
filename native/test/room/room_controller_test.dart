@@ -375,6 +375,94 @@ void main() {
     expect(channel.of('set-ready'), isEmpty);
   });
 
+  test('a delayed seat request cannot undo a switch to spectator', () async {
+    final input = Completer<RoomInput?>();
+    final (:controller, :repository) = _make(
+      readInput: (_, {required restrictMovement}) => input.future,
+    );
+    final channel = await _open(controller, repository);
+    _state(channel, _room());
+    await _settle();
+    final taking = controller.takeSeat(1);
+    controller.spectate();
+    expect(channel.of('spectate'), hasLength(1));
+    _state(channel, _room(spectators: [_me]));
+    await _settle();
+    input.complete((movementMode: 'joystick', touchEnabled: false));
+    await taking;
+    expect(channel.of('take-seat'), isEmpty);
+    expect(controller.watching, isTrue);
+  });
+
+  test('a seat vacated twice requires a fresh request', () async {
+    final oldInput = Completer<RoomInput?>();
+    final newInput = Completer<RoomInput?>();
+    final reads = [oldInput, newInput];
+    final (:controller, :repository) = _make(
+      readInput: (_, {required restrictMovement}) => reads.removeAt(0).future,
+    );
+    final channel = await _open(controller, repository);
+    _state(channel, _room());
+    await _settle();
+    final first = controller.takeSeat(1);
+    _state(channel, _room(seats: [null, 'other-player']));
+    _state(channel, _room());
+    await _settle();
+    final second = controller.takeSeat(1);
+    oldInput.completeError(Exception('previous seat request'));
+    await first;
+    expect(controller.notice, isNull);
+    // Finishing the old attempt must not release the new attempt's guard.
+    await controller.takeSeat(0);
+    newInput.complete((movementMode: 'touch', touchEnabled: true));
+    await second;
+    expect(channel.of('take-seat').single['seat'], 1);
+    expect(channel.of('take-seat').single['movementMode'], 'touch');
+  });
+
+  test('standing up invalidates pending ready and movement even on reseat', () async {
+    final input = Completer<RoomInput?>();
+    final (:controller, :repository) = _make(
+      readInput: (_, {required restrictMovement}) => input.future,
+    );
+    final channel = await _open(controller, repository);
+    final seated = _room(seats: ['fixture-host-id', _me]);
+    _state(channel, seated);
+    await _settle();
+    final ready = controller.prepareNativeGame((
+      generation: 'ab' * 32,
+      webRtc: true,
+    ));
+    final change = controller.refreshMovement();
+    controller.standUp();
+    _state(channel, _room(seats: ['fixture-host-id', null]));
+    _state(channel, seated);
+    await _settle();
+    input.complete((movementMode: 'touch', touchEnabled: true));
+    await Future.wait([ready, change]);
+    expect(channel.of('resource-progress'), isEmpty);
+    expect(channel.of('set-ready'), isEmpty);
+    expect(channel.of('movement'), isEmpty);
+    await controller.refreshMovement();
+    expect(channel.of('movement').single['movementMode'], 'touch');
+  });
+
+  test('peer updates leave the pending local seat request intact', () async {
+    final input = Completer<RoomInput?>();
+    final (:controller, :repository) = _make(
+      readInput: (_, {required restrictMovement}) => input.future,
+    );
+    final channel = await _open(controller, repository);
+    _state(channel, _room());
+    await _settle();
+    final taking = controller.takeSeat(1);
+    _state(channel, _room(seats: ['fixture-host-id', null]));
+    await _settle();
+    input.complete((movementMode: 'joystick', touchEnabled: false));
+    await taking;
+    expect(channel.of('take-seat').single['seat'], 1);
+  });
+
   test('a late game exit cannot rejoin a room that has expired', () async {
     final (:controller, :repository) = _make();
     final channel = await _open(controller, repository);

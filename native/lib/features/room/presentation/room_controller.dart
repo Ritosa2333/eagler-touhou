@@ -59,7 +59,8 @@ class RoomController extends ChangeNotifier {
   int _attempt = 0;
   int _epoch = 0;
   int? _seatOnAdmission;
-  bool _takingSeat = false;
+  int? _pendingSeat;
+  int _seatRevision = 0;
   int? _unrestrictedSeatAttempt;
   int _movementRevision = 0;
   Map<String, dynamic>? _gameStart;
@@ -420,6 +421,9 @@ class RoomController extends ChangeNotifier {
           _reportedReturnChannel = null;
         }
         final first = !connected;
+        final previousSeat = localSeat;
+        final wasWatching = watching;
+        final previous = snapshot;
         // A redirect changes the target, but only a snapshot admits the
         // invitation. A later deliberate product change may return here.
         final firstAdmission = snapshot == null;
@@ -447,7 +451,19 @@ class RoomController extends ChangeNotifier {
           notice: _phase.notice,
           serverDetail: _phase.serverDetail,
         );
-        if (_unrestrictedSeatAttempt case final seat?
+        final pendingSeat = _pendingSeat;
+        // A move away and back can leave the same seat number and run.
+        // Invalidate pending input as soon as that ownership changes.
+        if (first ||
+            previousSeat != localSeat ||
+            wasWatching != watching ||
+            previous?.serial != updated.serial ||
+            previous?.waiting != updated.waiting ||
+            (pendingSeat != null && !_seatAvailable(pendingSeat))) {
+          _seatRevision++;
+          _pendingSeat = null;
+          _unrestrictedSeatAttempt = null;
+        } else if (_unrestrictedSeatAttempt case final seat?
             when !_seatAvailable(seat)) {
           _unrestrictedSeatAttempt = null;
         }
