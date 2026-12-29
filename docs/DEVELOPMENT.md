@@ -66,6 +66,8 @@ cmake --install $build --prefix $package --component NativeRuntime
 
 帧推进、录像版本兼容、跨关输入和 ECL 快照用 `node tools/ports/required-tests.mjs tests/th08/frame-driver.test.mjs`。可将 `TH08_NETPLAY_BASELINE` 指向含旧版 `NetplayRuntime.cpp` 和 `NetplayRuntime.hpp` 的目录，或将 `TH08_CONNECTION_BASELINE` 指向对照版本的 `NetworkConnection.cpp`。前者只替换逐帧追赶场景的运行时，后者只替换跨关输入场景的连接实现。
 
+回滚侧的声音事件、文件写入与弹幕快照执行 `node tools/ports/required-tests.mjs tests/th08/rollback.test.mjs`。确认帧超前时只允许写入已经模拟的帧，未提交的同名文件可被纠正。弹幕样本按更新和绘制使用的动画修改数据，再核对回滚后的完整字节。
+
 双人和三人对局按席位消费移动、射击与低速输入，共享菜单和对话沿独立的合并输入推进。`portable/multiplayer/check-admission.py` 在真实原生帧与输入包交接中逐席核对实际消费的按键。
 
 同一房间可由不同 Relay 入口接入。会话 ID 绑定作品、房间和局次，实际连接地址独立选择。Launcher 的 `test:room-title-preload:browser -- th08 0` 在 `ROOM_PREVIEW_MIXED_RELAY=1` 下使用同一 Relay 的两个地址，检查标题预加载、双人开局与相同逻辑帧的世界状态。
