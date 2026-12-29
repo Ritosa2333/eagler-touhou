@@ -10,7 +10,7 @@ import { isAbortError, linkAbortSignals, waitWithAbort } from './abort-signals';
 import { AccountRequestError } from './account-client';
 import { accountSession } from './account-session';
 import {
-  type CloudSaveList, type CloudSaveSnapshot, type SelectedCloudSave,
+  CloudSaveRecoveryError, type CloudSaveList, type CloudSaveSnapshot, type SelectedCloudSave,
   completeCloudSaveSession, listCloudSaves, startCloudSaveSession, supportsCloudSaveSync, uploadCloudSave,
 } from './cloud-saves';
 import type { LocalSaveReader } from './local-save-storage';
@@ -621,6 +621,14 @@ export function createCloudSaveSync(ports: Ports) {
           try {
             await ports.restore(product, {...latest, owner: user}, restoreSignal.signal, current.files, preparing, launch?.beforeRestore);
           } catch (error) {
+            if (error instanceof CloudSaveRecoveryError) {
+              // Neither launch nor the next background upload may write a
+              // version whose rollback has not been confirmed.
+              launchData = null;
+              flagReview(product);
+              if (!disposed) warn(product, 'cloudSave.restoreUnverified');
+              return 'cancel';
+            }
             if (linked.signal.aborted) throw error;
             if (preparing) {
               launchData = null;

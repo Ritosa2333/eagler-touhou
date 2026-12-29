@@ -1230,8 +1230,9 @@ async function withSaveComparison(entry, exercise, onPreview) {
   enableCloudSessions();
   const requests = [];
   const product = {id:'th06', game:'th06', multiplayer:false, files:comparisonFiles.map(([name])=>name), requiredFiles:['score.dat'], revision:1};
+  const score = Uint8Array.of(7,8,9);
   const cloud = {product:'th06', revision:1, uploadedAt:'2026-11-05T00:00:00.000Z',
-    files:[{name:'score.dat', bytes:3, sha256:'c'.repeat(64)}],
+    files:[{name:'score.dat', bytes:score.length, sha256:createHash('sha256').update(score).digest('hex')}],
     statistics:{game:'th06', parserVersion:1, format:'test', complete:true, playtimeSeconds:null,
       applicationTimeSeconds:null, playCount:12, clearCount:null, loadouts:[], progress:[], warnings:[]}};
   api.setAccountRequest(async (path, {signal}, body) => {
@@ -1246,6 +1247,7 @@ async function withSaveComparison(entry, exercise, onPreview) {
       await onPreview?.(signal);
       return {...cloud, statistics:{...cloud.statistics,playCount:731}};
     }
+    if (path === 'v1/me/cloud-saves/th06/1/download') return new NativeBlob([zipSync({'score.dat':score})]);
     if (path === 'v1/me/cloud-saves/th06') return {...cloud,revision:2};
     throw Error('Unexpected request '+path);
   });
@@ -1302,6 +1304,57 @@ for (const entry of ['management','launch']) test(`actual BrowserLauncher: cloud
       await until(() => api.getTestSession().getRuntime().getSnapshot().launched, 'the local-only game starts');
       assert.equal(requests.length, 1);
     }
+  }));
+
+for (const intact of [true,false]) test(`actual BrowserLauncher: cloud restore double failure with original ${intact?'intact':'changed'}`, () =>
+  withSaveComparison('launch', async requests => {
+    const f=mounted, session=api.getTestSession();
+    f.storedFiles=new Map(comparisonFiles);
+    f.writeMode='fail';
+    const respond=f.native.respond;
+    let writes=0;
+    f.native.respond=(message,response)=>{
+      if (message.command==='write' && ++writes===1 && !intact)
+        f.storedFiles.set(message.path,[99]); // A write may fail after modifying a file.
+      respond(message,response);
+    };
+    const startAt=f.outbound.length;
+    await click('#decisionConfirm');
+    const expected=intact?'cloudSave.restoreFailed':'cloudSave.restoreUnverified';
+    await until(()=>session.cloudSync.getSnapshot()?.error===expected,'the actual restore reports its recovery state');
+    await until(()=>intact?session.getRuntime().getSnapshot().launched:!playerOpen(),'the launch follows the recovery result');
+    const commands=f.outbound.slice(startAt);
+    assert.deepEqual(commands.filter(m=>m.command==='write').map(m=>[m.path,m.bytes]),
+      [['score.dat',[7,8,9]],['score.dat',[4,5,6]]]);
+    assert.equal(writes,2);
+    const synced=commands.findIndex(m=>m.command==='sync');
+    assert.ok(synced>=0);
+    assert.equal(commands[synced+1]?.command,'read');
+    assert.equal(commands[synced+1]?.path,'score.dat');
+    assert.equal(commands.some(m=>m.command==='launch'),intact);
+    assert.deepEqual(requests,[]);
+    if (!intact) {
+      assert.equal(commands.filter(m=>m.command==='sync').length,1,'closing must not sync unverified bytes again');
+      assert.equal(node('#toastText').textContent,api.translate(session.getSnapshot().locale,expected));
+    }
+  }));
+
+test('actual BrowserLauncher: a lost file session cannot report a verified cloud rollback', () =>
+  withSaveComparison('launch', async requests => {
+    const f=mounted, session=api.getTestSession();
+    f.storedFiles=new Map(comparisonFiles);
+    f.writeMode='hold';
+    await click('#decisionConfirm');
+    await until(()=>f.pendingWrite.length===1,'cloud replacement reaches the file session');
+    await React.act(async()=>f.native.emit('exit',{status:'success'}));
+    await until(()=>session.cloudSync.getSnapshot()?.error==='cloudSave.restoreUnverified','lost writer is marked for review');
+    await until(()=>!playerOpen(),'lost file session cannot launch a game');
+    const count=f.outbound.length;
+    await React.act(async()=>f.native.respond(f.pendingWrite[0]));
+    await tick();
+    assert.deepEqual(f.outbound.slice(count).filter(m=>['write','sync','launch'].includes(m.command)),[]);
+    assert.equal(session.cloudSync.getSnapshot()?.error,'cloudSave.restoreUnverified');
+    assert.deepEqual(requests,[]);
   }));
 
 test('actual BrowserLauncher: cloud save preview never authorizes the separate manual overwrite', () =>

@@ -10634,6 +10634,10 @@
     "id": "cloudSave_restoreFailed",
     "params": []
   },
+  "cloudSave.restoreUnverified": {
+    "id": "cloudSave_restoreUnverified",
+    "params": []
+  },
   "cloudSave.comparing": {
     "id": "cloudSave_comparing",
     "params": []

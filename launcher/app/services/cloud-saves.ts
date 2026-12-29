@@ -46,6 +46,12 @@ const profile=z.object({career:z.boolean(),records:z.boolean(),playtimeSeconds:t
 export type CloudSaveList=z.infer<typeof listing>;
 export type CloudSaveSnapshot=z.infer<typeof snapshot>;
 export type SelectedCloudSave = CloudSaveSnapshot & {owner: string};
+export class CloudSaveRecoveryError extends AggregateError {
+  constructor(errors: unknown[]) {
+    super(errors, 'Cloud save restore failed and the original files could not be verified');
+    this.name = 'CloudSaveRecoveryError';
+  }
+}
 export type SaveStatistics=z.infer<typeof statistics>;
 export type SaveProgress=SaveStatistics['progress'][number];
 export type SpellCardCapture=z.infer<typeof spellCard>;
