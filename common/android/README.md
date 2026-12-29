@@ -4,6 +4,12 @@ Flutter 启动器在同一 App 的 `:game` 进程运行游戏。进程按作品�
 
 默认 APK 构建 th10。可在作品列表中按需加入 th12 和 th15。三作合包示例为 `-PeaglerAndroidPorts=th08,th08mp,th09,th10,th10mp`。th08 和 th08mp 共用 DATA，th09 两种模式共用运行库。th10 单人和多人分别加载 `libth10.so`、`libth10mp.so`，沿用同一份 DATA。SDL、ImGui、C++ 运行库和触控在同包内共享。多人包共享房间、聊天、TLS 和传输依赖。
 
+需要本地构建依赖时，可在用户的 `gradle.properties` 中填写下列路径，或为单次构建传入 `-P名称=绝对路径`。未设置的项沿用对应 CMake 目标的查找方式。
+
+- th02 用 `TH98PORT_DIR` 指向 th98port 源码目录。需要从源码构建 zlib 1.4 时，用 `FETCHCONTENT_SOURCE_DIR_ZLIB` 指向解压目录。
+- th03 用 `TH03_SOURCE` 指向该作锁定版本的 th98port Git 工作树或 Git 导出归档。
+- 需要 wasm2c 的目标用 `WABT_ROOT` 指向构建机的 WABT 安装目录，包含 `bin/wasm2c`、头文件和运行库源码。
+
 接入作品时，在[运行库目录](assets/android-runtimes.json)登记目标、房间身份策略及原生入口支持的参数。Gradle、CMake 和安装后的宿主读取同一份目录。启动器按作品和单人或多人模式选库。离线看多人录像时传 `--replay`，联机时传 `--room-json` 并校验运行库身份。th10 沿用原触控会话目录，以便接收升级前未处理的偏好回执。
 
 th11、th12 和 th15 按组件导入资源。以 th11 为例，在详情页选择「导入」安装含原版 DAT、Ogg 曲目和语言包的 ZIP。已有 DAT 时可以单独导入 thcrap 语言包。下次启动时按「游戏语言」设置加载，选择日本語使用原版文本。
