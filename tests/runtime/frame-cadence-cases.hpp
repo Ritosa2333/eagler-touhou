@@ -1,8 +1,9 @@
+#pragma once
 #include "sdl/FrameCadence.hpp"
 #include "sdl/PresentationCadence.hpp"
 #include <cassert>
-int main(){
- for(unsigned hz:{15u,20u,30u,60u,90u,120u,144u,165u}){
+inline void checkFrameCadence(){
+ for(unsigned hz:{15u,20u,30u,60u,90u,120u,144u,165u,240u}){
   touhou::sdl::FrameCadence clock;unsigned ticks=0;
   for(unsigned i=0;i<hz*60;++i)ticks+=clock.advance(1./hz);
   assert(ticks==(hz<60?hz:60)*60);
@@ -26,10 +27,11 @@ int main(){
   touhou::sdl::PresentationCadence display;
   for(unsigned i=0;i<hz*2;++i)assert(!display.advance(1./hz));
  }
- for(unsigned hz:{90u,120u,144u,165u}){
+ for(unsigned hz:{90u,120u,144u,165u,240u}){
   touhou::sdl::PresentationCadence display;
   bool high=false;for(unsigned i=0;i<hz;++i)high=display.advance(1./hz);
   assert(high);
+  // One missed display callback must not collapse high-refresh presentation.
   assert(display.advance(.03));
   assert(display.advance(1./hz));
   for(unsigned i=0;i<touhou::sdl::PresentationCadence::disable_samples-1;++i)assert(display.advance(1./60.));
