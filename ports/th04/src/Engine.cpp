@@ -1,6 +1,9 @@
 #include "Engine.hpp"
 #include "Mailbox.hpp"
 #include <protocol.h>
+#ifdef __ANDROID__
+#include <SDL_main.h>
+#endif
 #include <mem.h>
 #include <algorithm>
 #include <array>
@@ -45,6 +48,10 @@ struct Runner {
         previous=keys;
     }
     void Run() {
+#ifdef __ANDROID__
+        // SDLActivity starts the SDL3 host. The embedded SDL2 has its own entry state.
+        SDL_SetMainReady();
+#endif
         int status=-1;
         try { status=server_run(); }
         catch (...) { std::fprintf(stderr,"TH04 emulator stopped unexpectedly\n"); }
