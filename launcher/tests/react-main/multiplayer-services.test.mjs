@@ -8,7 +8,7 @@ import { once } from 'node:events';
 import { createServer } from 'node:http';
 import { WebSocket } from 'ws';
 import { runInNewContext } from 'node:vm';
-import { mkdir, mkdtemp, rm } from 'node:fs/promises';
+import { access, mkdir, mkdtemp, rm } from 'node:fs/promises';
 import { resolve } from 'node:path';
 import { fileURLToPath, pathToFileURL } from 'node:url';
 import { build } from 'esbuild';
@@ -1972,8 +1972,11 @@ test('room snapshots do not start a lobby, an already running round or an unadmi
 });
 
 async function withLocalRelay(exercise, env = {}) {
-  const relay = spawn(process.execPath, ['src/netplay-relay.mjs'], {
-    cwd: resolve(project, '../services/relay'),
+  const cwd = resolve(project, '../services/relay');
+  const entry = 'src/netplay-relay.mjs';
+  await access(resolve(cwd, entry));
+  const relay = spawn(process.execPath, [entry], {
+    cwd,
     windowsHide: true,
     stdio: ['ignore', 'pipe', 'pipe'],
     env: {
@@ -1984,12 +1987,14 @@ async function withLocalRelay(exercise, env = {}) {
       EAGLER_NETPLAY_STUN_URLS: '',
     },
   });
+  await once(relay, 'spawn');
   let log = '';
   const sockets = [], fixtures = [];
   const wait = async (predicate, label) => {
     const deadline = Date.now() + 5000;
     while (Date.now() < deadline) {
       if (predicate()) return;
+      if (relay.exitCode !== null || relay.signalCode !== null) throw Error(label + ': Relay stopped. ' + log);
       await new Promise((resolve) => setTimeout(resolve, 20));
     }
     throw Error(label + ': ' + log);
@@ -2021,8 +2026,11 @@ async function withLocalRelay(exercise, env = {}) {
   } finally {
     for (const f of fixtures) f.service.dispose();
     for (const socket of sockets) socket.terminate();
-    relay.kill();
-    if (relay.exitCode === null) await new Promise((resolve) => relay.once('exit', resolve));
+    if (relay.exitCode === null && relay.signalCode === null) {
+      const exit = once(relay, 'exit');
+      relay.kill();
+      await exit;
+    }
   }
 }
 
