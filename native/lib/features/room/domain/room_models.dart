@@ -273,6 +273,8 @@ class RoomSnapshot {
         ? advertised.whereType<String>().where(const {'auto', 'direct', 'turn', 'swarm'}.contains).toSet()
         : const <String>{};
     final observers = json['spectators'];
+    final timingPolicy = game.multiplayerRules?.timing;
+    final measured = timingPolicy?.measuredStartup == true;
     final title = cleanLabel(json['roomName'], 32);
     return RoomSnapshot(
       options: (
@@ -301,7 +303,7 @@ class RoomSnapshot {
           if (seats[i] case {'startupRoute': final String route} when routes.contains(route))
             i: route,
       }),
-      timing: _parseTiming(json, game.multiplayerRules?.timing),
+      timing: _parseTiming(json, timingPolicy),
       rules: Map.unmodifiable({
         for (final rule in RoomRule.values)
           if (rule.parse(json[rule.name], game) case final Object value)
@@ -310,14 +312,16 @@ class RoomSnapshot {
       serial: json['startSerial'] is int ? json['startSerial'] as int : 0,
       settingsVersion: settingsVersion as int?,
       startTiming: {
-        for (final key in const [
-          'adonisMode',
-          'inputDelay',
-          'predictionReserve',
-        ])
+        for (final key in const ['adonisMode', 'inputDelay'])
           if (json[key] case final int value) key: value,
-        if (json['inputDelayAuto'] case final bool value)
-          'inputDelayAuto': value,
+        // The Relay publishes defaults for every room but only accepts
+        // these fields at start when the product measures startup latency.
+        if (measured) ...{
+          if (json['predictionReserve'] case final int value)
+            'predictionReserve': value,
+          if (json['inputDelayAuto'] case final bool value)
+            'inputDelayAuto': value,
+        },
       },
       title: title.isEmpty ? null : title,
     );

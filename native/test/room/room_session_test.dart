@@ -672,7 +672,8 @@ void main() {
               .map(Game.fromJson)
               .where(
                 (game) =>
-                    const ['th05', 'th08', 'th09', 'th10', 'th15'].contains(game.id),
+                    const ['th05', 'th08', 'th09', 'th10', 'th11', 'th15', 'th17']
+                        .contains(game.id),
               );
       final relayGames = [_game, _other, ...published];
       HttpServer? manifest;
@@ -720,6 +721,7 @@ void main() {
           bool host = false,
           RoomRepository? repository,
           RoomInputLoader? readInput,
+          Future<NativeRoomBuild?> Function(Game)? readRoomBuild,
         }) {
           final spoken = <String>[];
           final client = RoomSession(
@@ -733,6 +735,7 @@ void main() {
                     products: access.products,
                   ),
             request: request,
+            readRoomBuild: readRoomBuild,
             readInput:
                 readInput ??
                 (_, {required restrictMovement}) async =>
@@ -995,6 +998,82 @@ void main() {
             await opponent.leave();
           }
           await session.leave();
+        }
+        for (final id in ['th11', 'th15', 'th17']) {
+          final game = relayGames.singleWhere((game) => game.id == id);
+          final prepared = (generation: 'ab' * 32, webRtc: true);
+          final replacement = (generation: 'cd' * 32, webRtc: true);
+          var local = prepared;
+          var verifications = 0;
+          final owner = connect(
+            RoomRequest(
+              game: game,
+              code: '61${game.number}',
+              create: (
+                players: 2,
+                difficulty: 1,
+                private: true,
+                limitMovement: false,
+                unrated: false,
+              ),
+            ),
+            readRoomBuild: (_) async => prepared,
+          );
+          await _until(owner, () => owner.ownsRoom, '$id 房主入座');
+          final peer = connect(
+            RoomRequest(game: game, code: owner.code, autoSeat: true),
+            readRoomBuild: (_) async {
+              verifications++;
+              return local;
+            },
+          );
+          await _until(peer, () => peer.localSeat == 1, '$id 客人入座');
+          for (final replaced in [true, false]) {
+            if (!replaced) {
+              const manual = (rollback: false, frames: 4);
+              owner.changeTiming(manual);
+              for (final player in [owner, peer]) {
+                await _until(
+                  player,
+                  () => player.snapshot!.timing == manual,
+                  '$id 双方确认四帧输入延迟',
+                );
+              }
+            }
+            local = prepared;
+            await owner.prepareNativeGame(prepared);
+            await peer.prepareNativeGame(prepared);
+            await _until(owner, () => owner.canStart, '$id 两席已准备');
+            if (replaced) local = replacement;
+            expect(owner.actOnPreparedSeat(), isTrue);
+            for (final player in [owner, peer]) {
+              if (replaced) {
+                await _until(
+                  player,
+                  () => player.snapshot!.seats.every(
+                    (seat) => seat?.ready == false,
+                  ),
+                  '$id 确认后换版要求双方重新准备',
+                );
+                expect(player.snapshot!.waiting, isTrue);
+                expect(player.snapshot!.serial, 0);
+              } else {
+                await _until(
+                  player,
+                  () => player.nativeGameStart(prepared.generation) != null,
+                  '$id 重新核实原程序后第一局开始',
+                );
+                expect(player.snapshot!.serial, 1);
+                final start = player.nativeGameStart(prepared.generation)!;
+                expect(start['room'], containsPair('inputDelay', 4));
+                expect(start['room'], containsPair('adonisMode', 1));
+              }
+              expect(player.nativeGameStart(replacement.generation), isNull);
+            }
+            expect(verifications, replaced ? 1 : 2);
+          }
+          await peer.leave();
+          await owner.leave();
         }
         final timedGame = relayGames.singleWhere((game) => game.id == 'th08');
         final timeOwner = connect(

@@ -222,6 +222,26 @@ void main() {
           expect(selected.multiplayerProduct, game.multiplayerProduct);
           return installed;
         }, game: game);
+        // The Relay includes measurement defaults even for games without
+        // startup probes. Echoing predictionReserve then rejects the start.
+        _state(channel, {
+          ...room(),
+          'adonisMode': 1,
+          'inputDelay': 4,
+          'inputDelayAuto': false,
+          'predictionReserve': 2,
+        });
+        await _settle();
+        expect(controller.actOnPreparedSeat(), isTrue);
+        expect(channel.of('start').single, {
+          'type': 'start',
+          'adonisMode': 1,
+          'inputDelay': 4,
+          if (id != 'th17') ...{
+            'inputDelayAuto': false,
+            'predictionReserve': 2,
+          },
+        });
         channel.incoming.add(challenge('still-installed'));
         await _settle();
         installed = (generation: 'b' * 64, webRtc: true);
