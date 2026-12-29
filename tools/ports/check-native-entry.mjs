@@ -34,7 +34,9 @@ const {runtimes} = JSON.parse(await readFile(catalog, 'utf8'));
 const runtime = Object.values(runtimes).find(row => row.target === port && row.room === 'required');
 const rules = PRODUCT_GAMES[runtime?.game]?.multiplayer;
 const cooperative = rules?.gameplay === 'cooperative';
-const versus = runtime?.game === 'th19' && rules?.gameplay === 'versus';
+const versus = rules?.gameplay === 'versus';
+const th19 = versus && runtime.game === 'th19';
+const pc98 = ['th01','th02','th03','th04'].includes(runtime?.game);
 const legacyDirectories = !runtime && ['th13-mp', 'th14-mp', 'th17-mp'].includes(port);
 const callback = ['th06-mp', 'th07-mp'].includes(port);
 const [contentFlag, saveFlag] = legacyDirectories ? ['--data-dir', '--save-dir'] : ['--content', '--save'];
@@ -62,9 +64,9 @@ if (cooperative || versus) {
   // Callback hosts validate the room and archive before initializing SDL.
   const reachedDevice = new RegExp(videoFailure.source + '|Cannot open ' + port + ': .*missing-content' +
     '|Cannot open ' + runtime.game + ' content or video:', 'i');
-  const accepted = versus ? /Invalid TH19 archive: .*missing-content/i :
+  const accepted = th19 ? /Invalid TH19 archive: .*missing-content/i :
     callback ? new RegExp('Cannot prepare ' + runtime.game + ' launch:') : reachedDevice;
-  assert.match(valid, versus ? /TH19 expects a valid launcher room/ : callback ? /Missing launcher room/ : reachedDevice);
+  assert.match(valid, th19 ? /TH19 expects a valid launcher room/ : callback ? /Missing launcher room/ : reachedDevice);
   const generation = invoke(prepared.entry, ['--room-generation'], undefined, 0).stdout.trim();
   assert.equal(generation, prepared.runtimeGeneration);
   const launch = {
@@ -72,23 +74,28 @@ if (cooperative || versus) {
     gameplay:'ws://127.0.0.1:1/?room=' + product + '-1234&run=2&player=1',
     room:{runtimeGeneration:generation, seats:[{loadout:0},{loadout:Math.min(1, rules.loadouts.length - 1)}], difficulty:1},
   };
-  if (versus) {
+  if (th19) {
     launch.signal = 'ws://127.0.0.1:1/';
     launch.room.th19Rules = TH19_VERSUS_RULES;
   }
   assert.match(run(prepared.entry, launch), accepted);
   assert.match(run(prepared.entry, {...launch, seat:2}, true), /Invalid cooperative room parameter/);
   assert.match(run(prepared.entry, {...launch, room:{...launch.room, runtimeGeneration:'stale'}}, true),
-    versus ? /Invalid TH19 room generation/ :
+    th19 ? /Invalid TH19 room generation/ :
       /requires the prepared Runtime generation|Room generation does not match this installation/);
   if (versus) {
     const observe = {...launch, spectator:true, seat:null,
       gameplay:'ws://127.0.0.1:1/?room=' + product + '-1234&run=2&spectator=' + launch.client};
     delete observe.signal;
     assert.match(run(prepared.entry, observe), accepted);
-    for (const th19Rules of [TH19_VERSUS_RULES.slice(1), [1, ...TH19_VERSUS_RULES.slice(1)]])
-      assert.match(run(prepared.entry, {...launch, room:{...launch.room, th19Rules}}, true),
-        /Invalid TH19 (?:versus )?rules/);
+    if (th19) {
+      for (const th19Rules of [TH19_VERSUS_RULES.slice(1), [1, ...TH19_VERSUS_RULES.slice(1)]])
+        assert.match(run(prepared.entry, {...launch, room:{...launch.room, th19Rules}}, true),
+          /Invalid TH19 (?:versus )?rules/);
+    } else if (runtime.game === 'th03') {
+      assert.match(run(prepared.entry, {...launch, room:{...launch.room, seats:[...launch.room.seats, {}]}}, true),
+        /TH03 requires two players/);
+    }
   } else {
     const automatic = rules.inputTiming?.measuredStartup === true;
     assert.match(run(prepared.entry, {...launch, spectator:true, seat:null,
@@ -112,11 +119,13 @@ await cp(join(wrong, build.entry), join(wrong, variant.entry));
 variant.files.push({...originalEntry, path:variant.entry});
 metadata.generation = nativeRuntimeGeneration(metadata);
 await writeFile(declaration, JSON.stringify(metadata));
-const rejected = run(join(wrong, build.entry));
+// PC-98 also supports local play without a room. Exercise the actual
+// network identity reader for the replacement executable in this case.
+const rejected = pc98 ? invoke(join(wrong, build.entry), ['--room-generation']).stderr : run(join(wrong, build.entry));
 await writeFile(join(output, 'different-entry.log'), rejected);
 assert.match(rejected, /entry does not identify the running program/);
 await writeFile(join(output, 'result.json'), JSON.stringify({port, target:build.target,
   entry:relative(output, prepared.entry), validPackageReachedSdl:videoFailure.test(valid),
-  validRoomReachedArchive:callback || versus,
+  validRoomReachedArchive:callback || th19,
   cooperativeLaunchChecked:cooperative, versusLaunchChecked:versus, differentFileEntryRejected:true}, null, 2) + '\n');
 console.log(`${port} | ${build.target} | prepared entry and different-file rejection passed`);
