@@ -56,20 +56,21 @@ if(EXISTS "${TH15_TEST_ARCHIVE}")
     add_test(NAME th15_battle_rollback COMMAND th15_battle_rollback "${TH15_TEST_ARCHIVE}")
     add_test(NAME th15_dense_rollback COMMAND th15_rollback_stress "${TH15_TEST_ARCHIVE}" 480)
 endif()
-file(GLOB NETWORK_SOURCES "${EAGLER_COMMON_ROOT}/src/netplay/*.cpp")
-list(FILTER NETWORK_SOURCES EXCLUDE REGEX "NetplayInput\\.cpp$")
-add_library(th15_rollback_network STATIC ${NETWORK_SOURCES}
+add_subdirectory("${EAGLER_COMMON_ROOT}" eagler-common EXCLUDE_FROM_ALL)
+add_library(th15_rollback_network STATIC
     "${TITLE_ROOT}/web/cpp/multiplayer/NetplayRuntime.cpp"
     "${TITLE_ROOT}/web/cpp/multiplayer/SessionSetup.cpp"
     "${TITLE_ROOT}/web/cpp/multiplayer/ReplayArchive.cpp"
     "${TITLE_ROOT}/web/cpp/multiplayer/InputLanes.cpp")
 target_compile_features(th15_rollback_network PUBLIC cxx_std_17)
 target_compile_definitions(th15_rollback_network PUBLIC TH15_MULTIPLAYER=1 TH_NATIVE_PLATFORM=1)
-target_include_directories(th15_rollback_network PUBLIC "${TITLE_ROOT}/web/cpp/multiplayer" "${EAGLER_COMMON_ROOT}/include")
+target_include_directories(th15_rollback_network PUBLIC "${TITLE_ROOT}/web/cpp/multiplayer")
+target_link_libraries(th15_rollback_network PUBLIC eagler::netplay_headers PRIVATE
+    eagler::session_channel eagler::input_replay eagler::browser_peer_transport)
 if(MSVC)
     target_compile_options(th15_rollback_network PUBLIC /utf-8 /fp:strict)
 endif()
-add_executable(th15_network_rollback ../multiplayer/network-protocol.cpp)
+add_executable(th15_network_rollback "${TITLE_ROOT}/../../tests/th15/network-protocol.cpp")
 target_link_libraries(th15_network_rollback PRIVATE th15_rollback_network)
 add_test(NAME th15_network_rollback COMMAND th15_network_rollback)
 add_executable(th15_shared_startup "${EAGLER_COMMON_ROOT}/tests/adonis-startup-test.cpp")
