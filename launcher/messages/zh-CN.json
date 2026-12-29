@@ -686,6 +686,7 @@
   "room_cancelDownload": "取消下载",
   "room_saveInUse": "另一页正使用这份存档。请先关闭那一页再重试。",
   "room_temporarySave": "另一页正使用这份存档。本页用临时副本，进度和录像不会保存到本机。",
+  "room_temporarySaveBadge": "临时档",
   "room_temporarySaveLabel": "临时副本 · 不保存到本机",
   "room_retryDownload": "重试",
   "room_peerDownloading": "当前文件 {percent}%",

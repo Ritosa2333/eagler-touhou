@@ -112,6 +112,7 @@ export interface BrowserNavigationPorts {
 export interface BrowserSessionSnapshot {
   locale: UiLocale;
   runtime: RuntimeSnapshot | null;
+  roomTemporarySave?: boolean;
   playerOpen: boolean;
   roomPlayerExpanded?: boolean;
   touchHelpOpen: boolean;
@@ -206,10 +207,23 @@ export function createBrowserSession({document, window, entryPath, appShellDeplo
   const spectatorPlayback = createSpectatorPlayback();
   const playbackWakeLock = createPlaybackWakeLock(document, window.navigator.wakeLock);
   const syncPlaybackWakeLock = () => playbackWakeLock.setWatching(preferTouchSettings() && playbackKeepsScreenAwake(snapshot, spectatorPlayback.getSnapshot()));
+  let mountedRoomEpoch: number | undefined;
   function publish(patch: Partial<BrowserSessionSnapshot>) {
     if (disposed) return;
     if (patch.playerOpen === true) playerIntentRevision++;
-    snapshot = Object.freeze({...snapshot, ...patch, ...(patch.playerOpen === false ? {roomPlayerExpanded: false} : {})});
+    const next = {...snapshot, ...patch, ...(patch.playerOpen === false ? {roomPlayerExpanded: false} : {})};
+    const current = next.runtime;
+    // A retained room preview and its running game share a document. A late
+    // update from that document must not label a different room or a file view.
+    if (current?.epoch !== snapshot.runtime?.epoch) {
+      const room = roomSession?.service.getSnapshot();
+      mountedRoomEpoch = room?.room && room.product && current?.epoch != null && current.game === gameIdForProduct(room.product)
+        ? room.epoch : undefined;
+    }
+    next.roomTemporarySave = current != null && 'temporarySave' in current && current.temporarySave === true &&
+      current.runtimeVariant === 'multiplayer' && !current.fileOnly && !next.replayViewer &&
+      mountedRoomEpoch !== undefined && mountedRoomEpoch === roomSession?.service.getSnapshot().epoch;
+    snapshot = Object.freeze(next);
     syncPlaybackWakeLock();
     for (const listener of listeners) listener(); appShell?.notifyActivityChanged(); gameUpdates?.flush();
   }

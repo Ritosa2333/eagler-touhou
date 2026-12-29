@@ -2521,6 +2521,10 @@
     "id": "room_temporarySave",
     "params": []
   },
+  "room.temporarySaveBadge": {
+    "id": "room_temporarySaveBadge",
+    "params": []
+  },
   "room.temporarySaveLabel": {
     "id": "room_temporarySaveLabel",
     "params": []

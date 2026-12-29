@@ -686,6 +686,7 @@
   "room_cancelDownload": "ダウンロードをキャンセル",
   "room_saveInUse": "別のタブでこのセーブデータを使用中です。そのタブを閉じてから、もう一度お試しください。",
   "room_temporarySave": "別のタブでこのセーブデータを使用中です。このタブでは一時コピーを使うため、進行状況とリプレイはこの端末に保存されません。",
+  "room_temporarySaveBadge": "一時用",
   "room_temporarySaveLabel": "一時コピー・端末への保存なし",
   "room_retryDownload": "再試行",
   "room_peerDownloading": "現在のファイル {percent}%",

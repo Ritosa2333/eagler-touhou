@@ -686,6 +686,7 @@
   "room_cancelDownload": "Cancel download",
   "room_saveInUse": "Another tab is using this save. Close that tab and try again.",
   "room_temporarySave": "Another tab is using this save. This tab uses a temporary copy. Progress and replays won’t be saved on this device.",
+  "room_temporarySaveBadge": "Temp",
   "room_temporarySaveLabel": "Temporary copy · No local saves",
   "room_retryDownload": "Retry",
   "room_peerDownloading": "Current file {percent}%",
