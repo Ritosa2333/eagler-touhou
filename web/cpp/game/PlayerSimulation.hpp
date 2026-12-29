@@ -105,8 +105,5 @@ public:
     bool draw(const Vec2& screen_offset,bool impacts=false,u8 proximity_alpha=255);
     Vec3 presentation_position()const;
     bool invalid()const noexcept{return failed;}
-#if defined(TH_PRESENTATION_AUDIT)
-    const float* audit_bomb_presentation(uintptr_t object,u32 part)const{return patterns.audit_presentation_sample(object,part);}
-#endif
 };
 }

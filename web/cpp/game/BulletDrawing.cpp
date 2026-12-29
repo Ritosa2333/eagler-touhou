@@ -1,7 +1,6 @@
 #include "BulletDrawing.hpp"
 #include "GameMath.hpp"
 #include "Presentation.hpp"
-#include "PresentationAudit.hpp"
 #ifdef TH_MULTIPLAYER_FIXTURES
 #include "../multiplayer/MotionCadenceProbe.hpp"
 #endif
@@ -22,7 +21,6 @@ void BulletDrawing::snapshot(){
     for(size_t i=0;i<previous_lasers.size();++i){const auto& l=state.lasers[i];auto& p=previous_lasers[i];p.active=l.in_use!=0;if(p.active){const auto& vm=l.animation[0];p.position=l.position;p.angle=l.angle;p.start_offset=l.start_offset;p.end_offset=l.end_offset;p.scale_x=vm.scale.x;p.scale_y=vm.scale.y;p.age=l.timer.current;p.state=l.state;p.script=vm.scriptIndex;p.color=l.color;for(u32 n=0;n<2;++n)p.visual[n].capture(l.animation[n]);}}
 }
 bool BulletDrawing::bullet(BulletState& b,const Vec2& origin,u32 previous_opacity_factor,u32 current_opacity_factor){
-    TH08_AUDIT_SCOPE(Bullet,&b,b.active_time.current,u32(b.state));
     auto& source=b.sprites.animation[b.state>=2&&b.state<=5?b.state-1:0];
 #ifdef TH_ENABLE_MULTIPLAYER_GAMEPLAY
     if(!presentation::render_only&&b.state==5&&!actions.before_cancel_vm(b))return false;
@@ -50,7 +48,6 @@ bool BulletDrawing::bullet(BulletState& b,const Vec2& origin,u32 previous_opacit
     actions.draw(*vm);return true;
 }
 void BulletDrawing::laser(LaserState& l,const Vec2& origin){
-    TH08_AUDIT_SCOPE(Laser,&l,l.timer.current,u32(l.state));
     const auto current_position=[&](float distance,float depth){const float c=cosine(l.angle).to_float(),s=sine(l.angle).to_float();return Vec3{(number(c)*number(distance)+number(l.position.x)).to_float(),(number(s)*number(distance)+number(l.position.y)).to_float(),depth};};
     const auto current_offset=[&](AnmVm& vm){vm.pos.x=Scalar::add(origin.x,vm.pos.x);vm.pos.y=Scalar::add(origin.y,vm.pos.y);};
     if(!presentation::render_only){

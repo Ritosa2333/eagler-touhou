@@ -1,6 +1,5 @@
 #include "EffectSystem.hpp"
 #include "Presentation.hpp"
-#include "PresentationAudit.hpp"
 #include "GameMath.hpp"
 #ifdef TH_ENABLE_MULTIPLAYER_GAMEPLAY
 #include "../multiplayer/JournalTouch.hpp"
@@ -287,7 +286,7 @@ JobResult EffectSystem::update(){
     state.frames=wrapping_add(state.frames,1);return state.frames%300==100&&values.tampered()?JobResult::Exit:JobResult::Continue;
 }
 void EffectSystem::draw_list(u32 index,float depth,bool offset_before_depth){
-    for(auto* e=state.sentinels[index].next;e;e=e->next){TH08_AUDIT_SCOPE(Effect,e,e->age.current,u32(e->kind));
+    for(auto* e=state.sentinels[index].next;e;e=e->next){
         u8 alpha=255;
         bool local_familiar=false;
 #ifdef TH_ENABLE_MULTIPLAYER_GAMEPLAY
@@ -318,7 +317,7 @@ void EffectSystem::draw_list(u32 index,float depth,bool offset_before_depth){
         if(offset_before_depth){add(draw->pos,draw->pos2);draw->pos.z=depth;}else{draw->pos.z=depth;add(draw->pos,draw->pos2);}renderer.draw_2d(*draw);
     }
 }
-JobResult EffectSystem::draw(){draw_list(0,.07f,false);for(auto* e=state.sentinels[2].next;e;e=e->next){TH08_AUDIT_SCOPE(Effect,e,e->age.current,u32(e->kind));EffectState copy;EffectState* draw=e;u8 alpha=255;
+JobResult EffectSystem::draw(){draw_list(0,.07f,false);for(auto* e=state.sentinels[2].next;e;e=e->next){EffectState copy;EffectState* draw=e;u8 alpha=255;
 #ifdef TH_ENABLE_MULTIPLAYER_GAMEPLAY
         if(e->miss_effect_seat&&player_view_alpha)alpha=player_view_alpha(player_view,i32(e->miss_effect_seat-1),true);
 #endif
@@ -334,18 +333,7 @@ JobResult EffectSystem::draw_background(){
     // Quality 1 returns before its first object, as in 4281e0; the odd/even
     // check is a return from the loop, not a skip to the next particle.
     if(quality<2)return JobResult::Continue;
-    for(auto* e=state.sentinels[1].next;e;e=e->next){TH08_AUDIT_SCOPE(Effect,e,e->age.current,u32(e->kind));EffectState copy;EffectState* draw=e;if(presentation::render_only){copy=*e;copy.position=presentation_position(*e);presentation_visual(*e,copy);draw=&copy;}draw->pos=draw->position;if(draw->layer==4)renderer.draw_2d(*draw);else if(draw->layer==1)renderer.draw_facing_camera(*draw,(draw->kind==51||draw->kind==63)?projected:nullptr,this);else renderer.draw_world(*draw);}
+    for(auto* e=state.sentinels[1].next;e;e=e->next){EffectState copy;EffectState* draw=e;if(presentation::render_only){copy=*e;copy.position=presentation_position(*e);presentation_visual(*e,copy);draw=&copy;}draw->pos=draw->position;if(draw->layer==4)renderer.draw_2d(*draw);else if(draw->layer==1)renderer.draw_facing_camera(*draw,(draw->kind==51||draw->kind==63)?projected:nullptr,this);else renderer.draw_world(*draw);}
     return JobResult::Continue;
 }
-#if defined(TH_PRESENTATION_AUDIT)
-const float* EffectSystem::audit_presentation_sample(uintptr_t object)const{
-    static float out[16];std::fill(out,out+16,0.0f);
-    const auto* begin=state.objects;const auto* end=state.objects+effect_pool_layout::object_count;const auto* current=reinterpret_cast<const EffectState*>(object);
-    if(current<begin||current>=end)return out;const size_t index=size_t(current-begin);const auto& before=presentation_previous[index];
-    out[0]=before.active?1.0f:0.0f;out[1]=float(before.age);out[2]=float(before.kind);out[3]=before.visual.scale.x;out[4]=before.visual.scale.y;
-    out[5]=float(before.visual.color1.a);out[6]=float(before.visual.continuous);out[7]=before.position.x;out[8]=before.position.y;
-    out[9]=current->scale.x;out[10]=current->scale.y;out[11]=float(current->color1.a);out[12]=float(presentation::VisualSample::continuous_fields(*current));
-    out[13]=current->position.x;out[14]=current->position.y;out[15]=float(presentation_marker.last_epoch&0xffffffu);return out;
-}
-#endif
 }

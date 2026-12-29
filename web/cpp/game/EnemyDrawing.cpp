@@ -1,7 +1,6 @@
 #include "EnemyDrawing.hpp"
 #include "GameMath.hpp"
 #include "Presentation.hpp"
-#include "PresentationAudit.hpp"
 #include <optional>
 #include <cmath>
 namespace th08 {
@@ -68,7 +67,6 @@ bool trail_strip(EclVm& enemy,EnemyTrail& trail,AnmVm& vm,EnemyDrawActions& acti
     if(count>2)actions.strip(vm,trail.vertices,count);return true;
 }
 bool draw_enemy(EclVm& enemy,const Vec2& offset,EnemyDrawActions& actions){
-    TH08_AUDIT_SCOPE_FLAGS(Enemy,&enemy,enemy.lifetime.current,0,actions.discrete_motion(enemy)?audit::DiscreteMotion:0);
     RenderOnlyEnemyRestore restore(enemy);
     AnmVm copies[3];AnmVm* vms=enemy.animation;if(presentation::render_only){for(u32 i=0;i<3;++i){copies[i]=enemy.animation[i];actions.visual(enemy,i,copies[i]);}vms=copies;}
     struct FamiliarRestore {AnmVm& vm;ZunColor color;bool tint;
@@ -80,7 +78,7 @@ bool draw_enemy(EclVm& enemy,const Vec2& offset,EnemyDrawActions& actions){
         if(form)main.color2.d3dColor=signed_bits((u32(main.color1.a/2)<<24)|0x2020c0);
     }
     const Vec3 draw_position=actions.position(enemy);const float draw_direction=actions.direction(enemy);
-    const auto satellite=[&](u32 index){TH08_AUDIT_SCOPE(Enemy,&enemy,enemy.lifetime.current,index);auto& vm=vms[index];if(vm.scriptIndex<0)return;if(vm.type)rotate(vm,index==1?draw_direction:-draw_direction);place(vm,draw_position,(enemy.flags2&0x100)?main.pos2:vm.pos2,offset,.3f);actions.sprite(vm);};
+    const auto satellite=[&](u32 index){auto& vm=vms[index];if(vm.scriptIndex<0)return;if(vm.type)rotate(vm,index==1?draw_direction:-draw_direction);place(vm,draw_position,(enemy.flags2&0x100)?main.pos2:vm.pos2,offset,.3f);actions.sprite(vm);};
     satellite(1);if(enemy.flags&0x2000000)rotate(main,draw_direction);
     place(main,draw_position,main.pos2,offset,.25f);
     std::optional<EnemyTrail> trail_copy;
@@ -91,7 +89,6 @@ bool draw_enemy(EclVm& enemy,const Vec2& offset,EnemyDrawActions& actions){
         const Vec2 scale=main.scale;const ZunColor color=main.color1;
         if(!(trail.flags&8)){
             for(i32 j=trail.length-1;j>0;j-=trail.step)if(!(trail.points[j].position.x<-990)){
-                TH08_AUDIT_SCOPE(Enemy,&enemy,enemy.lifetime.current,u32(100+j));
                 if(enemy.flags&0x2000000)rotate(main,trail.points[j].angle);
                 if(trail.flags&2)main.scale.x=(number(scale.x)-Extended::from_int(j)*number(scale.x)/Extended::from_int(trail.length)).to_float();
                 if(trail.flags&4)main.color1.a=u8(color.a-i32(color.a)*j/trail.length);
@@ -146,20 +143,6 @@ float EnemyDrawing::direction(EclVm& enemy){
     if(!presentation::active)return enemy.direction.z;const auto found=previous.find(&enemy);if(found==previous.end()||!found->second.active||enemy.lifetime.current<found->second.age||enemy.main_context.subroutine!=found->second.subroutine)return enemy.direction.z;
     constexpr float pi=3.1415927410125732f,tau=6.2831854820251465f;float delta=enemy.direction.z-found->second.direction;if(delta>pi)delta-=tau;else if(delta<-pi)delta+=tau;return add_angle(found->second.direction+delta*presentation::world_alpha,0);
 }
-#if defined(TH_PRESENTATION_AUDIT)
-const float* EnemyDrawing::audit_presentation_sample(uintptr_t object,u32 index)const{
-    static float out[28];std::fill(out,out+28,0.0f);if(index>=3)return out;
-    auto* enemy=reinterpret_cast<EclVm*>(object);const auto found=previous.find(enemy);if(found==previous.end()||!found->second.active)return out;
-    const auto& sample=found->second;const auto& before=sample.visual[index];const auto& current=enemy->animation[index];
-    out[0]=1;out[1]=float(sample.age);out[2]=float(enemy->lifetime.current);out[3]=float(sample.subroutine);out[4]=float(enemy->main_context.subroutine);out[5]=float(index);
-    out[6]=float(before.continuous);out[7]=float(presentation::VisualSample::continuous_fields(current));out[8]=current.usePosOffset?1.0f:0.0f;
-    out[9]=before.visible?1.0f:0.0f;out[10]=current.visible?1.0f:0.0f;out[11]=before.matches(current)?1.0f:0.0f;
-    out[12]=before.pos2.x;out[13]=before.pos2.y;out[14]=before.pos2.z;out[15]=current.pos2.x;out[16]=current.pos2.y;out[17]=current.pos2.z;
-    out[18]=before.pos.x;out[19]=before.pos.y;out[20]=before.pos.z;out[21]=current.pos.x;out[22]=current.pos.y;out[23]=current.pos.z;
-    out[24]=float(current.interpCurrentTimers[AnmInterp_Pos].current);out[25]=float(current.interpEndTimers[AnmInterp_Pos].current);out[26]=float(current.currentTimeInScript.current);out[27]=float(current.scriptIndex);
-    return out;
-}
-#endif
 bool draw_enemy_layers(EclVm* const* layers,i32 first,i32 last,const Vec2& offset,EnemyDrawActions& actions){
     if(first<0||last>4)return false;
     const i32 form=actions.familiar_form();
