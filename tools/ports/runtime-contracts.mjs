@@ -1,4 +1,5 @@
 import assert from 'node:assert/strict';
+import {th128HeldTouchTests} from './shared-checks.mjs';
 import {nodeChecks} from './required-tests.mjs';
 import {cmakeShell, root, slash, targets} from './inputs.mjs';
 import {selectedPortGames} from './port-selection.mjs';
@@ -175,21 +176,21 @@ async function runtimeChecks({game, variant, product, directory, nativeFiles, ro
   }
   const th13ManagedShellTest = 'tests/managed-shell.test.mjs';
   const protocolFiles = game === 'th13' ? [...files, th13ManagedShellTest] : files;
-  if (game === 'th128' && variant === 'multiplayer') {
-    return [
-      ['runtime-protocol',['tests/managed-room.test.mjs','tests/coop-room.test.mjs']],
-      ['native-gamepad',['tests/seat-input.test.mjs','tests/managed-menu-input.test.mjs']],
-      ['spectator-playback',['tests/managed-spectator-run.test.mjs','tests/managed-spectator-playback.test.mjs']],
-    ].map(([id, tests]) => result(id, [...files, ...tests], () => runTests(tests)));
-  }
   if (game === 'th128') {
-    return [
-      ['runtime-protocol',['tests/launcher-session/managed-entry.test.mjs','tests/launcher-session/runtime-mount.test.mjs']],
-      ['native-gamepad',['tests/web-input/gamepad-stage.test.mjs','tests/web-input/gamepad-eight-way.test.mjs']],
-      ['touch-sensitivity',['tests/thprac128/upstream-touch.test.mjs','tests/thprac128/full-touch-page.test.mjs']],
-    ].map(([id,tests])=>result(id,[...files,...tests],()=>{
-      if (id === 'native-gamepad') assert.ok(native.includes('int th128_world_input('));
-      runTests(tests);
+    const multiplayer = variant === 'multiplayer';
+    const tests = names => names.map(name => 'tests/th128/' + variant + '/' + name + '.test.mjs');
+    const checks = multiplayer ? [
+      ['runtime-protocol', tests(['managed-room', 'coop-room'])],
+      ['native-gamepad', tests(['seat-input', 'managed-menu-input'])],
+      ['spectator-playback', tests(['managed-spectator-run', 'managed-spectator-playback'])],
+    ] : [
+      ['runtime-protocol', tests(['launcher-session/managed-entry', 'launcher-session/runtime-mount'])],
+      ['native-gamepad', tests(['web-input/gamepad-stage', 'web-input/gamepad-eight-way'])],
+      ['touch-sensitivity', th128HeldTouchTests],
+    ];
+    return checks.map(([id, cases]) => result(id, [...files.map(name => directory + '/' + name), ...cases], () => {
+      if (!multiplayer && id === 'native-gamepad') assert.ok(native.includes('int th128_world_input('));
+      runTests(cases.map(name => resolve(root, name)));
     }));
   }
   records.push(result('runtime-protocol', protocolFiles, () => {

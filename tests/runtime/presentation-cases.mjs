@@ -15,7 +15,7 @@ export const presentationCases = Object.freeze({
   th075: {kind:'native-clock', source:'web/cpp/sdl/BrowserRuntime.cpp'},
   th11: {practiceClock: true, kind:'native-clock', source:'web/cpp/sdl/Application.cpp'},
   th12: {kind:'runtime', source:'portable/sdl/Application.cpp', scripts:['../../tests/th12/sdl-clock.test.mjs']},
-  th128: {kind:'runtime', scripts:['tests/performance/timing.test.mjs','tests/performance/frame-presentation.test.mjs']},
+  th128: {kind:'runtime', scripts:['../../tests/th128/normal/performance/timing.test.mjs','../../tests/th128/normal/performance/frame-presentation.test.mjs']},
   th13: {kind:'native-clock', source:'web/cpp/sdl/BrowserRuntime.cpp'},
   th143: {kind:'replay-timing', source:'web/main.js'},
   th15: {practiceClock: true, kind:'native-clock', source:'web/cpp/sdl/BrowserRuntime.cpp'},

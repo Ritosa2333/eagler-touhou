@@ -6,7 +6,7 @@ import {tmpdir} from 'node:os';
 import {execFileSync} from 'node:child_process';
 import {pathToFileURL} from 'node:url';
 import {root} from './inputs.mjs';
-import {selectedSources} from './shared-checks.mjs';
+import {selectedSources,th128HeldTouchTests} from './shared-checks.mjs';
 const sources=selectedSources('held-touch-continuity');
 const directories=Map.groupBy(sources,target=>target.directory);
 function native(directory, fixture, includes, sources=[], prepare=()=>{}) {
@@ -52,8 +52,8 @@ for(const [directory,group] of directories){
   continue;
  }
  if(directory==='ports/th128'){
-  for(const file of ['upstream-touch.test.mjs','full-touch-page.test.mjs']){
-   await import(pathToFileURL(resolve(root,directory,'tests/thprac128',file)));
+  for(const file of th128HeldTouchTests){
+   await import(pathToFileURL(resolve(root,file)));
   }
   continue;
  }

@@ -9,7 +9,7 @@ import {selectedSources} from './shared-checks.mjs';
 for(const target of selectedSources('immediate-sfx-routing')){
  if(target.game==='th128'){
   const file=target.variant==='multiplayer'?'coop-sound.test.mjs':'sound.test.mjs';
-  await import(pathToFileURL(resolve(root,target.directory,'tests',file)));
+  await import(pathToFileURL(resolve(root,'tests',target.game,target.variant,file)));
  }
  test(`${target.game} ${target.variant} compiles its SFX output route`,()=>checkOutput(target));
 }

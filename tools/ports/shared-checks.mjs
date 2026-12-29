@@ -4,6 +4,12 @@ import {selectedPortGames} from './port-selection.mjs';
 
 const {gates} = JSON.parse(readFileSync(new URL('./shared-checks.json', import.meta.url), 'utf8'));
 
+// Both the TH128 sensitivity check and the held-touch suite run these files.
+export const th128HeldTouchTests = [
+  'tests/th128/normal/thprac128/upstream-touch.test.mjs',
+  'tests/th128/normal/thprac128/full-touch-page.test.mjs',
+];
+
 function applies(gate, {game, variant}) {
   return !gate.excludeGames?.includes(game) && (!gate.games || gate.games.includes(game)) &&
     (!gate.variants || gate.variants.includes(variant));

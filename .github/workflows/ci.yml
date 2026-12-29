@@ -165,7 +165,6 @@ jobs:
     - run: node common/tools/transport-profiles.mjs --check
     - run: node common/tools/sync-adaptive-peer-route.mjs --check
     - run: node common/tools/sync-startup-developers.mjs --check
-    - run: node --test ports/th128-mp/tests/native-overlay.test.mjs
     - run: python3 -m pip install -r services/edge-home/requirements.txt -r launcher/tests/requirements-browser.txt
     - run: python3 -m unittest discover -s services/edge-home -p 'test_sync.py'
     - run: node launcher/scripts/audit-publication.mjs --workspace
