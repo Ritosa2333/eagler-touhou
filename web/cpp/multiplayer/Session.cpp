@@ -61,7 +61,8 @@ bool Session::begin(const SessionSetup& setup, std::uint64_t now_ms) {
 #if TH17_ROOM_BENCHMARK
     benchmark_touch_first_=benchmark_touch_end_=0;
 #endif
-    next_capture_ = next_commit_ = replay_end_ = 0;
+    next_capture_ = next_commit_ = 0;
+    timeline_ = {};
     corrections_ = resimulated_ = 0;
     error_ = nullptr;
     if (!setup.valid()) return fail("Invalid TH17 room setup");
@@ -91,12 +92,11 @@ bool Session::begin(const SessionSetup& setup, std::uint64_t now_ms) {
 }
 
 std::uint32_t Session::next_frame() const {
-    const auto last = core_.LastSimulatedFrame();
-    return last == Netplay::INVALID_FRAME ? 0 : last + 1;
+    return timeline_.Next(core_);
 }
 
 std::uint32_t Session::prediction_head() const {
-    return std::max(next_frame(), replay_end_);
+    return timeline_.LiveFrame(core_);
 }
 
 bool Session::has_confirmed_forward_input() const {
@@ -144,7 +144,7 @@ void Session::capture_phase(bool confirmed, std::uint64_t now_us, bool continuou
     // recovering peer cover another refresh before it starves its partners.
     const bool waiting = repair_pending() || next_frame() - next_commit_ >= rollback_frames;
     const auto lead = !setup_.rollback ? 0u :
-        confirmed ? Netplay::ConfirmedInputClock::MaxLead : replay_end_ ? 3u : waiting ? 2u : 0u;
+        confirmed ? Netplay::ConfirmedInputClock::MaxLead : timeline_.Replaying() ? 3u : waiting ? 2u : 0u;
     // Keep the sampling deadline established by the last physical input.
     // Entering an exact-input phase must not postpone an already due sample.
     continuous_touch_ = setup_.rollback && continuous_touch;
@@ -173,7 +173,7 @@ bool Session::capture_input(const Netplay::FrameInput& input, std::uint64_t now_
 
 bool Session::retire(std::uint64_t now_ms) {
     const auto frame=core_.LastSimulatedFrame();
-    if(frame==Netplay::INVALID_FRAME||next_commit_!=frame+1)return false;
+    if(repair_pending()||frame==Netplay::INVALID_FRAME||next_commit_!=frame+1)return false;
     if(!channel_.FlushRetirementFence(core_,frame,now_ms))return fail("TH17 terminal input flush failed");
     if(!channel_.CanRetire(core_,frame))return false;
     return channel_.Retire(core_,frame,now_ms)||fail("TH17 session retirement failed");
@@ -181,8 +181,10 @@ bool Session::retire(std::uint64_t now_ms) {
 
 bool Session::commit(World& world) {
     std::array<Netplay::FrameInput, Netplay::MAX_PLAYERS> inputs;
-    while (core_.ConfirmedInputs(next_commit_, &inputs)) {
-        if (!world.confirm(next_commit_, inputs)) return fail("TH17 could not commit a confirmed frame");
+    const auto through = timeline_.ConfirmedPrefix(core_);
+    while (through != Netplay::INVALID_FRAME && next_commit_ <= through) {
+        if (!core_.ConfirmedInputs(next_commit_, &inputs) ||
+            !world.confirm(next_commit_, inputs)) return fail("TH17 could not commit a confirmed frame");
         ++next_commit_;
     }
     return true;
@@ -190,7 +192,7 @@ bool Session::commit(World& world) {
 
 Session::Tick Session::simulate(World& world) {
     const auto frame = next_frame();
-    const auto decision = core_.PrepareFrame(frame);
+    const auto decision = timeline_.Prepare(core_, frame);
     const auto confirmed = core_.ConfirmedThroughAllRemotes();
     if (!frame && (!next_capture_ || confirmed == Netplay::INVALID_FRAME || confirmed < setup_.delay)) return Tick::Waiting;
     const bool speculative = confirmed == Netplay::INVALID_FRAME || frame > confirmed;
@@ -198,7 +200,7 @@ Session::Tick Session::simulate(World& world) {
     // Continuous absolute targets rarely match an extrapolated drag at a
     // turn. With the local slot already sent, give near-arriving touch
     // samples one refresh to catch up before paying for a checkpoint.
-    if (speculative && continuous_touch_ && !replay_end_ &&
+    if (speculative && continuous_touch_ && !timeline_.Replaying() &&
         confirmed != Netplay::INVALID_FRAME && confirmed + 1 == frame &&
         touch_wait_frame_ != frame && !behind_peer()) {
         bool missing_touch = false;
@@ -225,11 +227,11 @@ Session::Tick Session::simulate(World& world) {
     const bool stepped=world.step(frame, decision);
     world.speculating(false);
     if(!stepped&&speculative&&world.blocked()&&world.restore(frame))return Tick::Waiting;
-    if (!stepped || !core_.MarkSimulated(frame, decision)) {
+    if (!stepped || !timeline_.Finish(core_, frame, decision)) {
         fail("TH17 could not simulate the agreed frame");
         return Tick::Failed;
     }
-    if(frame<replay_end_)++resimulated_;
+    if (timeline_.Replaying()) ++resimulated_;
     return Tick::Advanced;
 }
 
@@ -240,28 +242,31 @@ Session::Tick Session::tick(World& world, bool advance) {
 
     if (core_.HasRollbackRequest()) {
         const auto first = core_.RollbackFrame();
-        replay_end_ = std::max(replay_end_, next_frame());
-        if (first < next_commit_ || !world.restore(first) || !core_.RewindSimulationTo(first)) {
+        if (first < next_commit_ || !world.restore(first) || !timeline_.Rewind(core_, first, 1)) {
             fail("TH17 rollback checkpoint expired");
             return Tick::Failed;
         }
         ++corrections_;
     }
 
-    const bool correcting = replay_end_ != 0;
-    for (unsigned replayed = 0; next_frame() < replay_end_; ++replayed) {
-        if (replayed && !world.replay_budget(replayed, replay_end_ - next_frame())) {
+    const bool correcting = timeline_.Replaying();
+    const auto end = prediction_head();
+    for (unsigned replayed = 0; next_frame() < end; ++replayed) {
+        if (replayed && !world.replay_budget(replayed, end - next_frame())) {
             forward_deferred_ = advance;
             return commit(world) ? Tick::Waiting : Tick::Failed;
         }
-        world.replaying(next_frame() + 1 < replay_end_);
+        world.replaying(next_frame() + 1 < end);
         const auto result = simulate(world);
         world.replaying(false);
         if (result != Tick::Advanced) {
             return result == Tick::Waiting && !commit(world) ? Tick::Failed : result;
         }
     }
-    replay_end_ = 0;
+    if (correcting && !timeline_.FinishCorrection(core_)) {
+        fail("TH17 rollback did not reach the live frame");
+        return Tick::Failed;
+    }
     if (!commit(world)) return Tick::Failed;
     // Keep this tick when a small correction leaves room for the next update.
     if (correcting && (!advance || !world.replay_budget(1, 0))) {
