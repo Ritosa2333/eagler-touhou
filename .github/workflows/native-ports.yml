@@ -178,6 +178,7 @@ jobs:
           sparse-checkout: |
             common
             launcher/lib
+            tests/runtime
             tools/ports
             ports/th08/desktop
             ports/th12/portable/prepared

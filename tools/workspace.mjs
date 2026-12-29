@@ -12,7 +12,7 @@ export const publishedDocs = ['docs/play/', 'docs/dev/self-host/', 'docs/TOUHOU_
 export const frontendInputs = [
   'launcher/', 'common/', ...publishedDocs,
   'native/assets/touch_layout_catalog.json',
-  'services/relay/src/',
+  'services/relay/src/', 'services/relay/package.json', 'services/relay/package-lock.json',
   'tests/storage/th128/native-score/score-fixture.mjs',
   'tests/runtime/sdl-program-fixture.mjs',
   'ports/th128/site/runtime/',

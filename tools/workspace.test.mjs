@@ -12,7 +12,7 @@ test('one game includes its shared test inputs without selecting unrelated games
   assert.deepEqual(portPaths(frontend), []);
   assert.equal(covers(frontend, 'ports/th09/web/sdl-runtime/managed.mjs'), false);
   for (const file of ['common/browser/competition-replay-upload.mjs', 'native/assets/touch_layout_catalog.json',
-    'services/relay/src/netplay-relay.mjs',
+    'services/relay/src/netplay-relay.mjs', 'services/relay/package.json', 'services/relay/package-lock.json',
     'tests/storage/th128/native-score/score-fixture.mjs', 'tests/runtime/sdl-program-fixture.mjs',
     'common/formats/th09-replay.mjs', 'ports/th128/site/runtime/title-records.mjs',
     'ports/th143/web/launcher-statistics.mjs', 'docs/TOUHOU_PROGRESS.md', 'docs/play/faq.md',

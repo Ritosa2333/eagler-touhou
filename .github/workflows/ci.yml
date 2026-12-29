@@ -80,6 +80,8 @@ jobs:
       with:
         bun-version-file: launcher/.bun-version
     - run: bun run install:locked
+    - run: npm ci --omit=dev --ignore-scripts
+      working-directory: services/relay
     - run: node --test lib/native-runtime-release.test.mjs
     - uses: actions/setup-python@v7
       with:
@@ -280,6 +282,10 @@ jobs:
         test -n "$tag"
         git fetch --depth=1 origin "$tag:$tag"
         test "$(git rev-parse "$tag^{commit}")" = "$(git rev-parse HEAD)"
+    - name: Install the Linux keyboard plugin headers
+      run: |
+        sudo apt-get update
+        sudo apt-get install -y --no-install-recommends libgtk-3-dev libx11-dev libxi-dev
     - run: ../flutter-sdk/bin/flutter test --concurrency=2
       working-directory: native
   source-contracts:
@@ -299,6 +305,7 @@ jobs:
           ports/th10
           ports/th10-mp
           ports/th11
+          native/assets/fonts
           tests/th09/web
           tests/runtime
     - uses: actions/setup-node@v7
