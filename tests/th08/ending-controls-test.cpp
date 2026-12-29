@@ -1,9 +1,9 @@
-#include "../web/cpp/game/Ending.hpp"
-#include "../web/cpp/game/TitleMenus.hpp"
-#include "../web/cpp/game/Dialogue.hpp"
+#include "game/Ending.hpp"
+#include "game/TitleMenus.hpp"
+#include "game/Dialogue.hpp"
 #include "input/TouchController.hpp"
 #ifdef TH_ENABLE_MULTIPLAYER_GAMEPLAY
-#include "../web/cpp/multiplayer/TextureJournal.hpp"
+#include "multiplayer/TextureJournal.hpp"
 // No graphics journal is bound in this script/input fixture.
 namespace th08::multiplayer {bool TextureJournal::Touch(u32,bool){return true;}bool TextureJournal::MayMutate(){return true;}}
 #endif
@@ -11,8 +11,10 @@ namespace th08::multiplayer {bool TextureJournal::Touch(u32,bool){return true;}b
 #include <cstdio>
 using namespace th08;
 // Resource/log ports are unused: this fixture supplies synthetic scripts.
-extern "C" void SDL_Log(const char*,...){}
-namespace th08 { bool sdl_read_file(const char*,std::vector<u8>&){return false;} }
+namespace th08::RuntimeHost {
+void Log(const char*,...){}
+bool ReadFile(const char*,std::vector<u8>&){return false;}
+}
 struct Backend final:SpriteBackend {
     PipelineState state;
     PipelineState& pipeline() override{return state;}
