@@ -15,6 +15,6 @@ struct EffectState:AnmVm {
     SpriteVertex* vertices;EffectState* next;
 };
 static_assert(sizeof(void*)!=4||sizeof(EffectState)==0x360);
-static_assert(sizeof(void*)!=4||offsetof(EffectState,position)==0x2a4&&offsetof(EffectState,age)==0x338);
-static_assert(sizeof(void*)!=4||offsetof(EffectState,update)==0x348&&offsetof(EffectState,vertices)==0x358);
+static_assert(sizeof(void*)!=4||(offsetof(EffectState,position)==0x2a4&&offsetof(EffectState,age)==0x338));
+static_assert(sizeof(void*)!=4||(offsetof(EffectState,update)==0x348&&offsetof(EffectState,vertices)==0x358));
 }
