@@ -10,6 +10,7 @@
 #include <eagler/presentation/SdlFullscreen.hpp>
 #include <eagler/presentation/SdlSwapInterval.hpp>
 #include <array>
+#include <exception>
 #include <string_view>
 
 namespace th19::native {
@@ -124,12 +125,25 @@ bool Session::open(int argc, char **argv, std::uint32_t seed) {
     return SDL_GL_GetCurrentWindow() != nullptr;
 }
 
-int run(int argc, char **argv) {
+int run(int argc, char **argv, FrameSource *source) {
     Session session;
     if (!session.open(argc, argv, static_cast<std::uint32_t>(SDL_GetTicksNS()))) {
         SDL_LogError(SDL_LOG_CATEGORY_APPLICATION, "%s", SDL_GetError());
         return 1;
     }
+    // A room session must release its checkpoints before the game closes.
+    struct Close {
+        FrameSource *source;
+        ~Close() {
+            if (source) {
+                try {
+                    source->close();
+                } catch (const std::exception &error) {
+                    SDL_LogError(SDL_LOG_CATEGORY_APPLICATION, "TH19 room shutdown failed: %s", error.what());
+                }
+            }
+        }
+    } close{source};
     auto *window = SDL_GL_GetCurrentWindow();
     if (!window)
         return 1;
@@ -188,10 +202,15 @@ int run(int argc, char **argv) {
                 continue;
             keyboard.Handle(event);
         }
-        if (background || unfocused)
+        if (background || (unfocused && !source))
             continue;
-        sample_input();
-        step();
+        if (!unfocused)
+            sample_input();
+        if (source) {
+            if (!source->advance(!unfocused))
+                return 0;
+        } else
+            step();
         if (!eagler::touch::Healthy())
             return 1;
     }
