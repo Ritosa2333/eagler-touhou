@@ -241,6 +241,20 @@ test('joystick sends changed axes immediately and releases without a queued fram
   assert.equal(f.sent.at(-1).joystickX, 0); assert.equal(f.sent.at(-1).joystickY, 0);
   assert.equal(f.elements.joystickKnob.style.transform, 'translate(-50%,-50%)');
 });
+test('a scaled joystick draws the knob under the pointer without changing its axes', () => {
+  for (const scale of [.75, 1, 1.5]) {
+    const f = fixture({movement: 'joystick-free'});
+    const {joystick, joystickKnob} = f.elements;
+    Object.defineProperties(joystick, {offsetWidth: {value: 100}, offsetHeight: {value: 100}});
+    joystick.getBoundingClientRect = () => ({left: 10, top: 40, width: 100 * scale, height: 100 * scale});
+    f.pointer('joystick', 'pointerdown', {clientX: 10 + 75 * scale, clientY: 40 + 50 * scale});
+    assert.equal(f.sent.at(-1).joystickX, 22441);
+    assert.equal(f.sent.at(-1).joystickY, 0);
+    assert.equal(joystickKnob.style.transform, 'translate(calc(-50% + 25px),calc(-50% + 0px))');
+    f.pointer('joystick', 'pointercancel');
+    assert.equal(f.sent.at(-1).joystickX, 0);
+  }
+});
 test('fighter stick releases outside the joystick when pointer capture fails', async () => {
   const f = fixture({game: 'th075', movement: 'joystick'});
   f.elements.joystick.setPointerCapture = () => {throw new Error('capture unavailable');};

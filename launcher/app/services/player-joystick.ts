@@ -30,7 +30,11 @@ export function bindPlayerJoystick({element, knob, allowed, movement, axes, flus
     const dx = event.clientX - rect.left - rect.width / 2, dy = event.clientY - rect.top - rect.height / 2;
     const distance = Math.hypot(dx, dy), clamped = Math.min(distance, maxTravel);
     const ux = distance > 0 ? dx / distance : 0, uy = distance > 0 ? dy / distance : 0;
-    knob.style.transform = `translate(calc(-50% + ${ux * clamped}px),calc(-50% + ${uy * clamped}px))`;
+    // Pointer deltas include the parent's transform. Translate the knob in
+    // local CSS pixels so a scaled joystick follows the finger just once.
+    const localX = ux * clamped * (element.offsetWidth || rect.width) / rect.width;
+    const localY = uy * clamped * (element.offsetHeight || rect.height) / rect.height;
+    knob.style.transform = `translate(calc(-50% + ${localX}px),calc(-50% + ${localY}px))`;
     const radial = Math.min(1, distance / maxTravel), magnitude = radial <= .16 ? 0 : (radial - .16) / (1 - .16);
     const x = Math.round(ux * magnitude * 32767), y = Math.round(uy * magnitude * 32767);
     if (event.type === 'pointermove' && x === lastX && y === lastY) return;
