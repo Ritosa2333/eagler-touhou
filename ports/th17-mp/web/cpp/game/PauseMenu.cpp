@@ -10,12 +10,18 @@ bool PauseMenu::disable(i32 entry){return check(state.menu.disable(entry),"Pause
 bool PauseMenu::navigate(u32 pressed,u32 repeated,i32 label,bool visual){auto& menu=state.menu;menu.reserved=menu.selected;if((pressed|repeated)&0x10)menu.step(-1);if((pressed|repeated)&0x20)menu.step(1);return menu.reserved==menu.selected||((!visual||interrupt(state.menu_animation,i32(i16(menu.selected))+label))&&sound(10));}
 bool PauseMenu::replay_slots(){for(i32 slot=0;slot<25;slot++)if(!check(host.read_replay_slot(slot,replays[slot]),"Pause replay catalog failed"))return false;return true;}
 bool PauseMenu::write_replay(i32 slot,const std::array<char,9>& name){return slot>=0&&slot<25&&check(host.save_named_replay(slot,name),"Pause named replay save failed")&&check(host.read_replay_slot(slot,replays[slot]),"Saved replay catalog refresh failed");}
+bool PauseMenu::restrict_room_results(){
+ // Closing the slot picker restores the cursor but clears its disabled entries.
+ if(!state.room_results)return true;
+ return (state.menu.is_disabled(0)||disable(0))&&disable(4);
+}
 bool PauseMenu::prepare_results_menu(){
  state.select_phase(6);auto& menu=state.menu;menu.count=5;menu.wrap=1;i32 script,selected=0;
  if(!(state.flags&4)&&!(progress.scoring.mode_flags&0x30)){
   script=163;if(progress.scoring.continues>0&&!disable(2))return false;if(progress.ranking_default<1){if(!disable(0))return false;selected=1;}
  }else{script=164;if(!disable(0)||!disable(3))return false;menu.select(0);selected=(state.flags&4)?menu.selected:4;}
  state.menu_animation=animations.create_overlay(state.front_bank,script);if(!check(state.menu_animation!=0,"Pause result menu creation failed"))return false;
+ if(!restrict_room_results())return false;
  menu.select(selected);return interrupt(state.menu_animation,3,true)&&interrupt(state.menu_animation,i32(i16(menu.selected))+7);
 }
 bool PauseMenu::update(u32 pressed,u32 repeated){
@@ -56,7 +62,7 @@ bool PauseMenu::update(u32 pressed,u32 repeated){
  case 11:
   if(age<10)break;if(!navigate(pressed,repeated,0,false))return false;
   if(pressed&0x80001){state.flags=(state.flags&~1u)|2;phase(12);if(!check(host.prepare_replay_save(state.result_mode!=0&&!(progress.scoring.mode_flags&0x30)),"Replay save finalization failed"))return false;return check(names.prepare(),"Replay name preparation failed")&&sound(7);}
-  if(pressed&0x102){state.flags&=~3u;menu.pop();menu.count=5;menu.wrap=true;if(!interrupt(state.menu_animation,i32(i16(menu.selected))+7))return false;replays={};if(state.screen==PauseScreen::Pause){phase(16);menu.select(1);}else{phase(6);if(!freeze(false))return false;if(progress.scoring.mode_flags&0x30)if(!disable(0)||!disable(3))return false;}return sound(9);}break;
+  if(pressed&0x102){state.flags&=~3u;menu.pop();menu.count=5;menu.wrap=true;if(!interrupt(state.menu_animation,i32(i16(menu.selected))+7))return false;replays={};if(state.screen==PauseScreen::Pause){phase(16);menu.select(1);}else{phase(6);if(!freeze(false))return false;if(progress.scoring.mode_flags&0x30)if(!disable(0)||!disable(3))return false;if(!restrict_room_results())return false;}return sound(9);}break;
  case 12:case 15:return check(names.update(pressed,repeated),"Pause name editor failed");
  case 14:
   if(age==20&&(!freeze(true)||!check(host.open_options(32.f),"Pause options opening failed")))return false;

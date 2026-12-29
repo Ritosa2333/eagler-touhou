@@ -1,7 +1,8 @@
 // node tests/th17/native-room.mjs /path/to/installed/bin/th17-mp /path/to/th17.dat
+// ROOM_RUNTIME_SETTLEMENT=1 plays until both local menus close independently.
 import assert from 'node:assert/strict';
 import {execFileSync,spawnSync} from 'node:child_process';
-import {mkdtempSync,rmSync} from 'node:fs';
+import {mkdtempSync,readFileSync,readdirSync,rmSync} from 'node:fs';
 import {tmpdir} from 'node:os';
 import {join,resolve} from 'node:path';
 import {nativeRoom} from '../runtime/native-coop-room.mjs';
@@ -34,10 +35,28 @@ try {
     rmSync(cwd,{recursive:true,force:true});
 }
 
+const results = new Map();
 await nativeRoom({
     game:'th17', runtime:'th17mp',
+    settlement:process.env.ROOM_RUNTIME_SETTLEMENT==='1' ? {
+        difficulty:3,
+        async finish({seat,save,tap,delay,returned}) {
+            const directory = join(save,'replay');
+            const replays = readdirSync(directory).filter(file=>/^th17mp_\d\d\.rpy$/.test(file))
+                .map(file=>readFileSync(join(directory,file)));
+            assert.ok(replays.some(data=>data.toString('ascii',0,8)==='EAGLRPY1' &&
+                data[20]===2 && data[21]===seat && data.readUInt32LE(32)===results.get(seat)),
+                'Expected a complete replay for this seat');
+            for (let n=0; n<12 && !returned(); ++n) {
+                await tap('z');
+                await delay(350);
+            }
+        },
+    } : undefined,
     setup:()=>({args:['--render-scale','1'],env:{TH17_TEST_ROOM_TRACE:'1'}}),
-    progress(line) {
+    progress(line,seat) {
+        const result = /^TH17_ROOM_RESULTS (\d+)$/.exec(line);
+        if (result) results.set(seat,Number(result[1]));
         const row = /^TH17_ROOM_FRAME (\d+) (\d+) /.exec(line);
         if (row) return Math.min(Number(row[1]),Number(row[2]));
     },

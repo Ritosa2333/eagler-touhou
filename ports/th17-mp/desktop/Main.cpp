@@ -399,6 +399,8 @@ int run(const Options& options){
             }
         }
         if(trace&&after.open){
+            if(!state.results&&after.results)
+                std::printf("TH17_ROOM_RESULTS %u\n",after.frame);
             if(after.frame>=traced_frame+120){
                 traced_frame=after.frame;
                 std::printf("TH17_ROOM_FRAME %u %u %u %u %u\n",after.frame,after.confirmed,
