@@ -95,7 +95,7 @@ export function createPeerChannels({createAdaptivePeerRoute, hostRouteControl, M
             if (![...this.peers.values()].every(peer => peer.inputOpen && peer.controlOpen)) return;
             this.rtcReadySent = true;
             this.sendSignal({type: 'rtc-ready', rtcReplace: this.playerCount === 2,
-                ...(this.waitOnInputLoss && {rtcWait:true}),
+                ...(this.playerCount === 2 && this.waitOnInputLoss && {rtcWait:true}),
                 ...(this.canSurveySwarm() && {rtcRouteSurvey: true})});
         },
         canSurveySwarm() {
@@ -158,11 +158,19 @@ export function createPeerChannels({createAdaptivePeerRoute, hostRouteControl, M
                 this.rtcReplaceRequested || peer.recoveryTimer || peer.restartInFlight) return;
             const failed = peer.pc.connectionState === 'failed' || peer.pc.iceConnectionState === 'failed';
             const disconnected = peer.pc.connectionState === 'disconnected' || peer.pc.iceConnectionState === 'disconnected';
-            const inputStalled = () => peer.lastInputSentAt &&
-                !(performance.now() < this.inputStallResumeAt) &&
-                Date.now() - peer.lastReceivedAt >= 3000 &&
-                (globalThis.__eaglerNetplayLanActive === true ||
-                 Number(peer.inputDc?.bufferedAmount || 0) + Number(peer.controlDc?.bufferedAmount || 0) >= 32768);
+            const inputStalled = () => {
+                if (!peer.lastInputSentAt || performance.now() < this.inputStallResumeAt ||
+                    Date.now() - peer.lastReceivedAt < 3000) return false;
+                const buffered = Number(peer.inputDc?.bufferedAmount || 0) + Number(peer.controlDc?.bufferedAmount || 0);
+                if (buffered >= 32768) return true;
+                // A background tab can stop sampling input with both channels
+                // still open. Leave that wait to the game. A backed-up lane,
+                // actual ICE loss and negotiated route replacement still probe.
+                if (this.waitOnInputLoss && !this.rtcReplaceCapable && peer.pc.connectionState === 'connected' &&
+                    ['connected','completed'].includes(peer.pc.iceConnectionState) &&
+                    peer.inputDc?.readyState === 'open' && peer.controlDc?.readyState === 'open') return false;
+                return globalThis.__eaglerNetplayLanActive === true;
+            };
             const stalled = silentStall && inputStalled();
             if (!failed && !disconnected && !stalled) return;
             if (peer.adaptive?.recover()) return;

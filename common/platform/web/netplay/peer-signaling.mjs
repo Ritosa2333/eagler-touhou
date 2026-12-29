@@ -252,7 +252,7 @@ export function createPeerSignaling({relay, signalUrl}) {
                         }
                         this.rtcStartupTurnIce = null;
                         this.sendSignal({type:'rtc-startup-selected', serial:message.serial, rtcReplace:true,
-                            ...(this.waitOnInputLoss && {rtcWait:true}), rtcRouteSurvey:this.canSurveySwarm()});
+                            ...(this.playerCount === 2 && this.waitOnInputLoss && {rtcWait:true}), rtcRouteSurvey:this.canSurveySwarm()});
                     });
                 } else if (message.type === 'rtc-standby' || message.type === 'rtc-standby-signal') {
                     if (this.rtcStartupActive && message.type === 'rtc-standby' && message.serial === 1)

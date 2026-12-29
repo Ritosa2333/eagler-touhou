@@ -9,7 +9,7 @@
 EM_JS(int, eagler_peer_connect, (const char *relayUrlPtr, const char *tagPtr, int localPlayer, int playerCount, int stageSpectatorHistory), {
     // The existing five-argument Wasm import uses bit 0 for stage history.
     const hostRouteControl = !!(stageSpectatorHistory & 2);
-    const waitOnInputLoss = playerCount === 2 && !!(stageSpectatorHistory & 4);
+    const waitOnInputLoss = !!(stageSpectatorHistory & 4);
     stageSpectatorHistory &= 1;
     const decode = ptr => {
         const end = HEAPU8.indexOf(0, ptr);
@@ -963,7 +963,7 @@ EM_JS(int, eagler_peer_connect, (const char *relayUrlPtr, const char *tagPtr, in
                     if (![...this.peers.values()].every(peer => peer.inputOpen && peer.controlOpen)) return;
                     this.rtcReadySent = true;
                     this.sendSignal({type: 'rtc-ready', rtcReplace: this.playerCount === 2,
-                        ...(this.waitOnInputLoss && {rtcWait:true}),
+                        ...(this.playerCount === 2 && this.waitOnInputLoss && {rtcWait:true}),
                         ...(this.canSurveySwarm() && {rtcRouteSurvey: true})});
                 },
                 canSurveySwarm() {
@@ -1026,11 +1026,19 @@ EM_JS(int, eagler_peer_connect, (const char *relayUrlPtr, const char *tagPtr, in
                         this.rtcReplaceRequested || peer.recoveryTimer || peer.restartInFlight) return;
                     const failed = peer.pc.connectionState === 'failed' || peer.pc.iceConnectionState === 'failed';
                     const disconnected = peer.pc.connectionState === 'disconnected' || peer.pc.iceConnectionState === 'disconnected';
-                    const inputStalled = () => peer.lastInputSentAt &&
-                        !(performance.now() < this.inputStallResumeAt) &&
-                        Date.now() - peer.lastReceivedAt >= 3000 &&
-                        (globalThis.__eaglerNetplayLanActive === true ||
-                         Number(peer.inputDc?.bufferedAmount || 0) + Number(peer.controlDc?.bufferedAmount || 0) >= 32768);
+                    const inputStalled = () => {
+                        if (!peer.lastInputSentAt || performance.now() < this.inputStallResumeAt ||
+                            Date.now() - peer.lastReceivedAt < 3000) return false;
+                        const buffered = Number(peer.inputDc?.bufferedAmount || 0) + Number(peer.controlDc?.bufferedAmount || 0);
+                        if (buffered >= 32768) return true;
+                        // A background tab can stop sampling input with both channels
+                        // still open. Leave that wait to the game. A backed-up lane,
+                        // actual ICE loss and negotiated route replacement still probe.
+                        if (this.waitOnInputLoss && !this.rtcReplaceCapable && peer.pc.connectionState === 'connected' &&
+                            ['connected','completed'].includes(peer.pc.iceConnectionState) &&
+                            peer.inputDc?.readyState === 'open' && peer.controlDc?.readyState === 'open') return false;
+                        return globalThis.__eaglerNetplayLanActive === true;
+                    };
                     const stalled = silentStall && inputStalled();
                     if (!failed && !disconnected && !stalled) return;
                     if (peer.adaptive?.recover()) return;
@@ -1618,7 +1626,7 @@ EM_JS(int, eagler_peer_connect, (const char *relayUrlPtr, const char *tagPtr, in
                                 }
                                 this.rtcStartupTurnIce = null;
                                 this.sendSignal({type:'rtc-startup-selected', serial:message.serial, rtcReplace:true,
-                                    ...(this.waitOnInputLoss && {rtcWait:true}), rtcRouteSurvey:this.canSurveySwarm()});
+                                    ...(this.playerCount === 2 && this.waitOnInputLoss && {rtcWait:true}), rtcRouteSurvey:this.canSurveySwarm()});
                             });
                         } else if (message.type === 'rtc-standby' || message.type === 'rtc-standby-signal') {
                             if (this.rtcStartupActive && message.type === 'rtc-standby' && message.serial === 1)
