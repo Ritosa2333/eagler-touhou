@@ -19,7 +19,7 @@ for (const game of games) {
   try {
     const port = join(work, 'ports', game);
     for (const name of ['src', 'resources', 'CMakeLists.txt']) copy(join(root, 'ports', game, name), join(port, name));
-    for (const name of ['include', 'fonts']) copy(join(root, 'common', name), join(work, 'common', name));
+    for (const name of ['include', 'fonts', 'third_party/stb_vorbis']) copy(join(root, 'common', name), join(work, 'common', name));
     const build = join(work, 'build');
     execFileSync('cmake', ['-S', port, '-B', build, '-DTH_EXTERNAL_ASSETS=ON', '-DTH_ENABLE_NETPLAY=OFF',
       '-DTH_ENABLE_MULTIPLAYER_GAMEPLAY=OFF', '-DCMAKE_BUILD_TYPE=Release'], {stdio: 'inherit'});

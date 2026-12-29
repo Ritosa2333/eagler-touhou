@@ -83,7 +83,7 @@ set(TH06_SOURCES
     src/pbg3/Pbg3Archive.cpp
     src/pbg3/Pbg3Parser.cpp
     src/thirdparty/sjis_converter.cpp
-    src/thirdparty/stb_vorbis.c
+    "${EAGLER_COMMON_ROOT}/third_party/stb_vorbis/stb_vorbis.c"
     src/utils.cpp
 )
 
