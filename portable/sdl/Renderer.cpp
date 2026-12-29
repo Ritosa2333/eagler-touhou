@@ -417,7 +417,28 @@ glEnableVertexAttribArray(0);glVertexAttribPointer(0,transformed?4:3,GL_FLOAT,fa
  else if(index){u32 b=upload(indices,GL_ELEMENT_ARRAY_BUFFER,index,n*(indexFormat==IndexType::UInt16?2:4),65536);glDrawElements(mode,n,indexFormat==IndexType::UInt16?GL_UNSIGNED_SHORT:GL_UNSIGNED_INT,reinterpret_cast<void*>(b));}
  else glDrawArrays(mode,first,n);g.rendered=true;
 }
-void Renderer::clear(u32 flags,u32 c,float depth,u32 stencil,const i32* rects,u32 count){flush();const auto& v=state.viewport;i32 box[]{i32(v.x),i32(v.y),i32(v.x+v.width),i32(v.y+v.height)};if(!rects){rects=box;count=1;}if(deferredRaster&&queue_raster_clear(flags,c,depth,stencil,rects,count))return;auto& g=target(state.target,state.depth);glEnable(GL_SCISSOR_TEST);glColorMask(true,true,true,true);glDepthMask(true);drawState.pipeline.colorMask=15;drawState.pipeline.depthWrite=true;auto rgba=color(c);glClearColor(rgba[0],rgba[1],rgba[2],rgba[3]);glClearDepthf(depth);glClearStencil(stencil);glStencilMask(255);GLbitfield bits=(flags&1?GL_COLOR_BUFFER_BIT:0)|(flags&2?GL_DEPTH_BUFFER_BIT:0)|(flags&4?GL_STENCIL_BUFFER_BIT:0);for(u32 i=0;i<count;i++){const i32* p=rects+i*4;glScissor(p[0],p[1],p[2]-p[0],p[3]-p[1]);glClear(bits);}glDisable(GL_SCISSOR_TEST);g.rendered=true;}
+void Renderer::clear(u32 flags,u32 c,float depth,u32 stencil,const i32* rects,u32 count){
+ flush();
+ const auto& v=state.viewport;
+ i32 box[]{i32(v.x),i32(v.y),i32(v.x+v.width),i32(v.y+v.height)};
+ if(!rects){rects=box;count=1;}
+#ifdef __EMSCRIPTEN__
+ // Match finish_batch(). Native draws execute immediately, so deferring
+ // only the clear would erase those draws at the next raster fence.
+ if(deferredRaster&&queue_raster_clear(flags,c,depth,stencil,rects,count))return;
+#endif
+ auto& g=target(state.target,state.depth);
+ glEnable(GL_SCISSOR_TEST);glColorMask(true,true,true,true);glDepthMask(true);
+ drawState.pipeline.colorMask=15;drawState.pipeline.depthWrite=true;
+ auto rgba=color(c);
+ glClearColor(rgba[0],rgba[1],rgba[2],rgba[3]);glClearDepthf(depth);glClearStencil(stencil);glStencilMask(255);
+ GLbitfield bits=(flags&1?GL_COLOR_BUFFER_BIT:0)|(flags&2?GL_DEPTH_BUFFER_BIT:0)|(flags&4?GL_STENCIL_BUFFER_BIT:0);
+ for(u32 i=0;i<count;i++){
+  const i32* p=rects+i*4;
+  glScissor(p[0],p[1],p[2]-p[0],p[3]-p[1]);glClear(bits);
+ }
+ glDisable(GL_SCISSOR_TEST);g.rendered=true;
+}
 void Renderer::copy(u32 src,const i32* rect,u32 dst,const i32* point){flush_raster();flush();auto& a=surface(src);auto& b=surface(dst);bind_framebuffer(GL_READ_FRAMEBUFFER,a.framebuffer);bind_framebuffer(GL_DRAW_FRAMEBUFFER,b.framebuffer);glDisable(GL_SCISSOR_TEST);glBlitFramebuffer(rect[0],rect[1],rect[2],rect[3],point[0],point[1],point[0]+rect[2]-rect[0],point[1]+rect[3]-rect[1],GL_COLOR_BUFFER_BIT,GL_NEAREST);b.rendered=true;b.version=resolve(owner,dst).version+1;}
 bool Renderer::resample(u32 src,const i32* from,u32 dst,const i32* to,const float* weights,u32 width,u32 height){
  flush_raster();
