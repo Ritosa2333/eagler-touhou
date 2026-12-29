@@ -276,11 +276,27 @@ extension RoomCommands on RoomController {
 
   void spectate() {
     if (watching || localSeat != null && snapshot?.waiting != true) return;
-    _send({'type': 'spectate'});
+    if (_send({'type': 'spectate'})) {
+      _watchCancelled = false;
+      _wantWatch = true;
+    }
   }
 
   void stopSpectating() {
-    if (watching) _send({'type': 'leave-spectator'});
+    final live = _phase;
+    if (live is! RoomLive || !watching || !_send({'type': 'leave-spectator'})) {
+      return;
+    }
+    // Revoke the launch before Relay confirms the change of membership.
+    _watchCancelled = true;
+    _wantWatch = false;
+    _gameStart = null;
+    _phase = RoomLive(
+      snapshot: live.snapshot,
+      role: live.role,
+      watchReady: false,
+    );
+    _roomChanged();
   }
 
   void changeOptions(

@@ -102,6 +102,24 @@ extension _RoomMessages on RoomController {
   void _receiveSnapshot(int epoch, Map<String, dynamic> raw) {
     final updated = RoomSnapshot.parse(raw['room'], game);
     if (updated == null) return;
+    final previous = snapshot;
+    final spectatorNotice =
+        raw['type'] == 'spectator-start' || raw['type'] == 'spectator-waiting';
+    // Validate the notification before it can replace the current roster,
+    // pending commands or launch parameters with a snapshot from another run.
+    if (raw['type'] != 'state' &&
+        (raw['serial'] != updated.serial ||
+            updated.serial < 1 ||
+            updated.serial < (previous?.serial ?? 0))) {
+      return;
+    }
+    if (spectatorNotice &&
+        (_watchCancelled ||
+            (localSeat != null &&
+                previous?.waiting == false &&
+                previous?.serial == updated.serial))) {
+      return;
+    }
     if (raw['type'] == 'state') {
       final capabilities = raw['roomDirectory'];
       if (capabilities is Map && capabilities['runReturn'] == true) {
@@ -116,7 +134,6 @@ extension _RoomMessages on RoomController {
     final first = !connected;
     final previousSeat = localSeat;
     final wasWatching = watching;
-    final previous = snapshot;
     // A redirect changes the target, but only a snapshot admits the
     // invitation. A later deliberate product change may return here.
     final firstAdmission = previous == null;
@@ -152,9 +169,7 @@ extension _RoomMessages on RoomController {
       final playerStart = raw['type'] == 'start' && nextRole is RoomSeated;
       final spectatorStart =
           raw['type'] == 'spectator-start' && nextRole is RoomSpectating;
-      final announced =
-          (playerStart || spectatorStart) && raw['serial'] == updated.serial;
-      if (updated.serial > 0 && (missedStart || announced)) {
+      if (missedStart || playerStart || spectatorStart) {
         _gameStart = raw['room'] as Map<String, dynamic>;
         watchReady = spectatorStart;
       }
@@ -187,6 +202,7 @@ extension _RoomMessages on RoomController {
     _attempt = 0;
     _deadline?.cancel();
 
+    if (localSeat != null) _watchCancelled = false;
     if (first) {
       if (raw['accountChallenge'] case final String challenge
           when challenge.length <= 128 && identityTicket != null) {
@@ -195,6 +211,9 @@ extension _RoomMessages on RoomController {
       if (_seatOnAdmission case final int seat) {
         _seatOnAdmission = null;
         if (localSeat == null) takeSeat(seat);
+      } else if (_watchCancelled && watching) {
+        // A disconnect may have interrupted the previous leave command.
+        _send({'type': 'leave-spectator'});
       } else if (_wantWatch && !watching && localSeat == null) {
         spectate();
       } else if (firstAdmission &&
@@ -209,7 +228,7 @@ extension _RoomMessages on RoomController {
         }
       }
     } else {
-      _wantWatch = watching;
+      _wantWatch = watching && !_watchCancelled;
     }
     _recheckTransport();
     _reportGameReturn();

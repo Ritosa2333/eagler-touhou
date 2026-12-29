@@ -146,8 +146,8 @@ Future<_FakeChannel> _open(
   return repository.channels.last;
 }
 
-void _state(_FakeChannel channel, Map<String, Object?> room, [String? type]) =>
-    channel.incoming.add({'type': type ?? 'state', 'room': room});
+void _state(_FakeChannel channel, Map<String, Object?> room) =>
+    channel.incoming.add({'type': 'state', 'room': room});
 
 void main() {
   TestWidgetsFlutterBinding.ensureInitialized();
@@ -517,6 +517,69 @@ void main() {
     });
   }
 
+  test('old start and waiting notices cannot replace a newer run', () async {
+    final (:controller, :repository) = _make();
+    final channel = await _open(controller, repository);
+    final generation = 'ab' * 32;
+    final current = {
+      ..._room(seats: [_me, 'fixture-peer-id'], phase: 'starting'),
+      'startSerial': 2,
+      'runtimeGeneration': generation,
+    };
+    final old = {
+      ..._room(seats: ['fixture-host-id', 'fixture-peer-id'], spectators: [_me], phase: 'running'),
+      'startSerial': 1,
+      'runtimeGeneration': generation,
+    };
+    channel.incoming.add({'type': 'start', 'serial': 2, 'room': current});
+    await _settle();
+    expect(controller.nativeGameStart(generation)?['run'], 2);
+    for (final type in ['spectator-start', 'spectator-waiting']) {
+      channel.incoming.add({
+        'type': type,
+        'serial': 2,
+        'room': {...old, 'startSerial': 2},
+      });
+      await _settle();
+      expect(controller.localSeat, 0);
+      expect(controller.nativeGameStart(generation)?['run'], 2);
+    }
+    for (final type in ['spectator-start', 'spectator-waiting', 'start']) {
+      for (final serial in [1, 2]) {
+        channel.incoming.add({'type': type, 'serial': serial, 'room': old});
+        await _settle();
+        expect(controller.snapshot?.serial, 2, reason: type);
+        expect(controller.localSeat, 0);
+        expect(controller.nativeGameStart(generation)?['run'], 2);
+      }
+    }
+  });
+
+  test('reconnect retries a spectator departure lost before confirmation', () async {
+    final (:controller, :repository) = _make();
+    final first = await _open(controller, repository);
+    final watching = {
+      ..._room(spectators: [_me], phase: 'running'),
+      'startSerial': 1,
+    };
+    _state(first, watching);
+    await _settle();
+    controller.stopSpectating();
+    expect(first.of('leave-spectator'), hasLength(1));
+    await first.drop();
+    await _settle();
+    controller.reconnect();
+    await _settle();
+    await _settle();
+    final second = repository.channels.last;
+    _state(second, watching);
+    _state(second, watching);
+    await _settle();
+    expect(second.of('leave-spectator'), hasLength(1));
+    expect(second.of('spectate'), isEmpty);
+    expect(controller.watchReady, isFalse);
+  });
+
   test('a spectator needs a new admission after leaving mid-run', () async {
     final (:controller, :repository) = _make();
     final channel = await _open(controller, repository);
@@ -540,8 +603,16 @@ void main() {
     await _settle();
     expect(controller.nativeGameStart(generation)?['spectator'], isTrue);
     controller.stopSpectating();
-    _state(channel, playing);
-    await _settle();
+    expect(controller.watchReady, isFalse);
+    expect(controller.nativeGameStart(generation), isNull);
+    for (final state in [watching, playing]) {
+      _state(channel, state);
+      channel.incoming.add({'type': 'spectator-start', 'serial': 1, 'room': watching});
+      await _settle();
+      expect(controller.watchReady, isFalse);
+      expect(controller.nativeGameStart(generation), isNull);
+    }
+    expect(controller.watching, isFalse);
     controller.spectate();
     _state(channel, watching);
     await _settle();
@@ -654,11 +725,14 @@ void main() {
     expect(live.watchReady, isTrue);
     expect(controller.watching, isTrue);
 
-    _state(
-      channel,
-      _room(spectators: [_me], phase: 'lobby'),
-      'spectator-waiting',
-    );
+    channel.incoming.add({
+      'type': 'spectator-waiting',
+      'serial': 1,
+      'room': {
+        ..._room(spectators: [_me], phase: 'running'),
+        'startSerial': 1,
+      },
+    });
     await _settle();
     expect((controller.phase as RoomLive).watchReady, isFalse);
   });
