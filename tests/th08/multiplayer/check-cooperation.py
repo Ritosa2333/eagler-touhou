@@ -116,6 +116,23 @@ def give_life(page, count):
     return pending, status(page)
 
 
+def life_transfer(browser):
+    page = boot(browser)
+    assert call(page, 'multiplayerSmoke.fixturePlace(0,180,384)') == 1
+    assert call(page, 'multiplayerSmoke.fixturePlace(1,190,384)') == 1
+    initial = status(page)
+    assert initial[5] == initial[10] == 0, initial
+    pending, received = give_life(page, 2)
+    assert (pending[8], pending[13]) == (initial[8], initial[13]), pending
+    assert (received[8], received[13]) == (initial[8] - 1, initial[13] + 1), received
+    call(page, 'multiplayerSmoke.ticks(30)')
+    final = status(page)
+    assert (final[8], final[13]) == (received[8], received[13]), final
+    page.close()
+    return {'case': 'native-life-transfer', 'passed': True,
+            'afterFourPresses': pending, 'received': received, 'afterFlight': final}
+
+
 def rescue(browser):
     page = boot(browser)
     before_death = status(page)
@@ -368,7 +385,7 @@ with sync_playwright() as playwright:
     browser = playwright.chromium.launch(headless=True, args=['--enable-unsafe-swiftshader'])
     try:
         report['browser']=browser.version
-        cases=(stage_resources_and_loadout_bombs,separated_power_drops,grazed_bullet_still_hits,death_clear_uses_barrier_owner,point_of_collection_owner,no_global_power_conversion,nearest_power_routing,rescue,spirit_extends_and_banked_rescue,three_player_rescue,three_player_power_gift,wipe_ends_run,targeted_item_lifetime,full_item_pool,released_gift_and_reuse)
+        cases=(stage_resources_and_loadout_bombs,separated_power_drops,grazed_bullet_still_hits,death_clear_uses_barrier_owner,point_of_collection_owner,no_global_power_conversion,nearest_power_routing,life_transfer,rescue,spirit_extends_and_banked_rescue,three_player_rescue,three_player_power_gift,wipe_ends_run,targeted_item_lifetime,full_item_pool,released_gift_and_reuse)
         selected=[case for case in cases if args.case=='all' or case.__name__==args.case]
         assert selected,'unknown native cooperation case'
         for case in selected:
