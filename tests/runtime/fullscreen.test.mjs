@@ -79,6 +79,34 @@ int main() {
     w.flags = 0;
     assert(mode.Toggle(&w) == Change::Entered && mode.IsFullscreen(&w));
     assert(mode.Toggle(&w) == Change::Restored && !mode.IsFullscreen(&w));
+
+    // A fixed X11 window can keep the monitor's size hints after the
+    // window manager clears fullscreen. Preserve its actual client size.
+    w.w = 800;
+    w.h = 600;
+    assert(mode.Toggle(&w) == Change::Entered);
+    w.w = 1280;
+    w.h = 960;
+    assert(mode.Toggle(&w) == Change::Restored && w.w == 800 && w.h == 600);
+    w.flags = SDL_WINDOW_FULLSCREEN;
+    w.w = 960;
+    assert(mode.Toggle(&w) == Change::Restored && w.w == 960);
+    assert(mode.Toggle(&w) == Change::Entered);
+    SDL_Window next;
+    next.id = 2;
+    next.flags = SDL_WINDOW_FULLSCREEN;
+    assert(mode.Toggle(&next) == Change::Restored && next.w == 640 && next.h == 480);
+    assert(mode.Toggle(&w) == Change::Restored);
+
+    w.flags = SDL_WINDOW_RESIZABLE;
+    assert(mode.Toggle(&w) == Change::Entered);
+    w.w = 1024;
+    assert(mode.Toggle(&w) == Change::Restored && w.w == 1024);
+    w.flags = 0;
+    driver = "wayland";
+    assert(mode.Toggle(&w) == Change::Entered);
+    w.w = 900;
+    assert(mode.Toggle(&w) == Change::Restored && w.w == 900);
 }
 `, {includes});
 });
