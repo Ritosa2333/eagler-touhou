@@ -1,11 +1,12 @@
 #include <eagler/io/OutputPath.hpp>
 #include <eagler/io/NativeRuntime.hpp>
+#include <eagler/netplay/CooperativeRoomLaunch.hpp>
+#include <eagler/netplay/RoomHost.hpp>
 #include "Host.hpp"
 #include "../web/cpp/sdl/HostPaths.hpp"
 #include "../web/cpp/multiplayer/SessionSetup.hpp"
 
 #include <SDL3/SDL.h>
-#define SDL_MAIN_HANDLED
 #include <SDL3/SDL_main.h>
 #include <nlohmann/json.hpp>
 #include <cstdio>
@@ -17,9 +18,10 @@ namespace th11::desktop {
 namespace {
 namespace fs=std::filesystem;
 Options config;
+std::string room_json;
 
 void usage(){
-    std::puts("th11-mp --content DIRECTORY [--save DIRECTORY] [--room FILE | --replay FILE [--uncapped] [--logic-only]]\n"
+    std::puts("th11-mp --content DIRECTORY [--save DIRECTORY] [--touch-config FILE] [--launcher-room | --room FILE | --replay FILE [--uncapped] [--logic-only]]\n"
               "        [--no-music] [--no-vsync] [--always-hitbox] [--limit-presentation-to-60] [--frame-times FILE] [--archive FILE] [--language-pack DIRECTORY] [--music-dir DIRECTORY]");
 }
 
@@ -32,12 +34,25 @@ bool parse(int argc,char** argv){
         if(name=="--no-music"){config.music=false;continue;}
         if(name=="--uncapped"){config.uncapped=true;continue;}
         if(name=="--limit-presentation-to-60"){config.limit=true;continue;}
+#ifndef __ANDROID__
+        if(name=="--launcher-room"&&room_json.empty()){
+            room_json=eagler::netplay::RoomHost::ReadLaunch();
+            continue;
+        }
+#endif
         if(i+1>=argc)return false;
+#ifdef __ANDROID__
+        if(name=="--room-json"&&room_json.empty()){
+            room_json=argv[++i];
+            continue;
+        }
+#endif
         const auto path=fs::u8path(argv[++i]);
         if(name=="--content")config.content=path;
         else if(name=="--save")config.save=path;
         else if(name=="--room")config.room=path;
         else if(name=="--archive")config.archive=path;
+        else if(name=="--touch-config")config.touch_config=path;
         else if(name=="--music-dir")config.music_dir=path;
         else if(name=="--language-pack")config.language=path;
         else if(name=="--replay")config.replay=path;
@@ -45,10 +60,14 @@ bool parse(int argc,char** argv){
         else return false;
     }
     if(eagler::io::OutputAliasesInput(config.frame_times,
-                                    {config.replay, config.room, config.archive})){
+                                    {config.replay, config.room, config.archive, config.touch_config})){
         std::fputs("Frame-time output refers to an input file\n",stderr);
         return false;
     }
+#ifdef __ANDROID__
+    if(room_json.empty())return false;
+#endif
+    if(!room_json.empty()&&(!config.room.empty()||!config.replay.empty()))return false;
     return !config.content.empty()&&(config.room.empty()||config.replay.empty())&&
         (!(config.uncapped||config.logic_only)||!config.replay.empty());
 }
@@ -84,12 +103,50 @@ Room load_room(){
     return room;
 }
 
+Room launcher_room(const eagler::io::NativeRuntime& runtime){
+    if(room_json.size()>32768)throw std::runtime_error("Room setup is too large");
+    const auto data=nlohmann::json::parse(room_json);
+    const eagler::netplay::CooperativeRoomLaunch room(data,"th11mp");
+    if(room.generation!=runtime.runtimeGeneration)
+        throw std::runtime_error("th11 room requires the prepared Runtime generation");
+    const auto& settings=data.at("room");
+    multiplayer::SessionSetup setup;
+    setup.version=multiplayer::SessionSetup::Version;
+    setup.session_id=room.session[0]|(std::uint64_t(room.session[1])<<32);
+    setup.player_count=room.count;
+    setup.local_player=room.seat;
+    setup.difficulty=room.difficulty;
+    setup.seed=room.seed;
+    setup.selections=room.loadouts;
+    setup.mode=room.mode;
+    setup.requested_delay=setup.input_delay=room.mode==2&&settings.contains("inputDelay")?
+        room.Number(settings.at("inputDelay"),9):room.delay;
+    setup.automatic=room.mode==2?settings.value("inputDelayAuto",false):room.automatic;
+    setup.prediction_reserve=room.reserve;
+    setup.challenge=room.challenge;
+    setup.keep_bullets_on_miss=room.keepBullets;
+    setup.build=runtime.build;
+    if(!setup.valid())throw std::runtime_error("Invalid th11 room gameplay settings");
+    const auto words=multiplayer::EncodeSessionSetup(setup);
+    return {{words.begin(),words.end()},room.relay,room.spectator?room.client:std::string{},room.client,room.run};
+}
+
 int startup(int argc,char** argv){
     std::setvbuf(stdout,nullptr,_IONBF,0);
     if(argc==2&&std::string_view(argv[1])=="--help"){usage();return 0;}
-    if(!parse(argc,argv)){usage();return 2;}
     try{
+#ifndef __ANDROID__
+        if(argc==2&&std::string_view(argv[1])=="--room-generation"){
+            const auto runtime=eagler::io::ReadDesktopNativeRuntime("th11mp",EAGLER_NATIVE_TARGET);
+            return std::puts(runtime.runtimeGeneration.c_str())<0?1:0;
+        }
+#endif
+        if(!parse(argc,argv)){usage();return 2;}
+#ifdef __ANDROID__
+        const auto runtime=eagler::io::ReadAndroidRoomRuntime("th11mp-room-runtime.json");
+#else
         const auto runtime=eagler::io::ReadDesktopNativeRuntime("th11mp",EAGLER_NATIVE_TARGET);
+#endif
         if(runtime.OutputAliases(config.frame_times))throw std::runtime_error("Frame-time output refers to a Runtime input");
         config.build=runtime.build;
         if(config.save.empty()){
@@ -98,7 +155,9 @@ int startup(int argc,char** argv){
             config.save=fs::u8path(path);
             SDL_free(path);
         }
-        return run();
+        if(room_json.empty())return run(nullptr);
+        const auto launch=launcher_room(runtime);
+        return run(&launch);
     }
     catch(const std::exception& error){std::fprintf(stderr,"%s\n",error.what());return 1;}
 }
@@ -121,4 +180,4 @@ std::string th11::sdl_host_path(const char* path){
         return (config.save/std::filesystem::u8path(name.substr(prefix.size()))).u8string();
     return (config.content/std::filesystem::u8path(name.substr(1))).u8string();
 }
-int main(int argc,char** argv){return SDL_RunApp(argc,argv,th11::desktop::startup,nullptr);}
+int main(int argc,char** argv){return th11::desktop::startup(argc,argv);}

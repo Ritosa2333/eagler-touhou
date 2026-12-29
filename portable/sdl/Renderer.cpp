@@ -1,4 +1,4 @@
-#ifdef EAGLER_WEB_ROOM_HUD
+#if defined(EAGLER_WEB_ROOM_HUD) || defined(TH11_NATIVE_ROOM)
 #include <eagler/overlay/RoomChat.hpp>
 #endif
 #include "Renderer.hpp"
@@ -497,16 +497,23 @@ bool Renderer::commit(){if(!pending)return false;flush_raster();auto s=resolve(o
      GL_COLOR_BUFFER_BIT,eagler::presentation::NearestScalingEnabled() ? GL_NEAREST : GL_LINEAR);
  drawState=DrawStateCache{};
 #ifdef EAGLER_NATIVE_TOUCH
+#ifdef __ANDROID__
+ display_timing.BeforeSwap(window);
+#endif
  eagler::touch::Render(window);
 #endif
-#ifdef EAGLER_WEB_ROOM_HUD
+#if defined(EAGLER_WEB_ROOM_HUD) || defined(TH11_NATIVE_ROOM)
  eagler::overlay::DrawRoomHud(window,viewport.x,viewport.y,viewport.width,viewport.height);
 #endif
 #if defined(EAGLER_NATIVE_TOUCH) || defined(EAGLER_WEB_ROOM_HUD)
  // The shared UI uses its own program, vertex array and texture bindings.
  currentProgram=currentLayout=0;boundTexture=readFramebuffer=drawFramebuffer=~0u;
 #endif
- if(!SDL_GL_SwapWindow(window)){
+ const bool presented=SDL_GL_SwapWindow(window);
+#ifdef __ANDROID__
+ display_timing.AfterSwap(presented);
+#endif
+ if(!presented){
   failure=SDL_GetError();
   return false;
  }
