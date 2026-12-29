@@ -2,12 +2,11 @@ import assert from 'node:assert/strict';
 import {createHash} from 'node:crypto';
 import {mkdirSync, mkdtempSync, rmSync, writeFileSync} from 'node:fs';
 import {tmpdir} from 'node:os';
-import {dirname, join, relative, resolve} from 'node:path';
+import {basename, dirname, join, resolve} from 'node:path';
 import test, {after} from 'node:test';
 import {verifySdlMixer} from './sdl-audio.mjs';
+import {checkouts} from './checkouts.mjs';
 
-const ports = ['th12', 'th12-mp'];
-const local = ports.find(port => relative(resolve(import.meta.dirname, '../../ports', port), process.cwd()) === '');
 const digest = bytes => createHash('sha256').update(bytes).digest('hex');
 const outputs = ['touhou12.mjs', 'touhou12.wasm'];
 const shared = '../../common/include/eagler/Shared.hpp';
@@ -20,9 +19,10 @@ after(() => {
   if (common !== undefined) process.env.EAGLER_COMMON_ROOT = common;
 });
 
-for (const port of local ? [local] : ports) {
+for (const {directory, entry} of checkouts) {
+  const port = basename(directory);
   const {sdlBuildInputs, verifySdlBuild, practiceEnabled = false} =
-    await import(`../../ports/${port}/scripts/sdl-build-inputs.mjs`);
+    await import(new URL('scripts/sdl-build-inputs.mjs', entry));
 
   test(`${port} SDL mixer recovers paused music without muting effects`, t => verifySdlMixer(t, port));
 

@@ -106,7 +106,7 @@ export async function checkRuntimeSource({game, variant, product, directory, nat
     return results;
   }
   if (game === 'th12') {
-    const testFile='tests/managed-adapter.test.mjs';
+    const testFile='../../tests/th12/managed-adapter.test.mjs';
     return [
       ['runtime-protocol',['RUNTIME-01','RUNTIME-02','RUNTIME-03'],'managed protocol:'],
       ['touch-sensitivity',['TOUCH-14'],'managed touch:'],

@@ -8,6 +8,8 @@
 
 Web 的 `site/game-sdl.mjs` 接主站协议、资源安装、映射后的输入和浏览器存档。浏览器边界不推进游戏、不渲染游戏场景。`src/sdl-content.mjs` 把原素材包挂载到虚拟文件系统，语言包、字体与 DATA 继续由主站安装。
 
+在作品目录运行 `npm run test:sdl` 检查当前版本。要同时核对两版的启动顺序、旧局按键、触控和手柄，在主仓库根目录运行 `node tools/ports/required-tests.mjs tests/th12/managed-adapter.test.mjs`。旧网页入口的画面与房间预览由[独立样本](../../../tests/th12/legacy-browser.test.mjs)验证，需要先[安装网页依赖](../../../CONTRIBUTING.md#2-运行要改的组件)。
+
 ## 构建与输出
 
 需要 Node.js 22+、Python 3、CMake 3.24+；Web 使用根 CI 登记的 Emscripten 版本，见[构建指南](../../../docs/adaptation/build.md#工具链)。SDL3 和 FreeType 的源码版本与散列固定在 `portable/sdl/Host.cmake`。

@@ -12,7 +12,14 @@ import {
 import { runtimeProtocolFiles } from '../../tools/ports/runtime-contracts.mjs';
 import { workspacePath } from "../lib/workspace-layout.mjs";
 import {execFileSync} from 'node:child_process';
-import {nativeNodeExecutable} from './support/node-runtime.mjs';
+import {nodeChecks} from '../../tools/ports/required-tests.mjs';
+import {resolve} from 'node:path';
+
+test('th12 runtime protocol and touch', () => {
+  const file = resolve(import.meta.dirname, '../../tests/th12/managed-adapter.test.mjs');
+  const {executable, args} = nodeChecks([file], ['managed protocol:', 'managed touch:']);
+  execFileSync(executable, args, {encoding: 'utf8', windowsHide: true});
+});
 
 test("runtime protocol contract", async () => {
 /** L0 static contract. Preconditions: workspace Runtime Shell sources.
@@ -43,11 +50,7 @@ for (const [game, paths] of Object.entries(shellSources)) {
     for (const owner of ['th05','th05mp']) execFileSync(process.execPath,['--test',workspacePath(owner,'tests/managed-adapter.test.mjs')],{encoding:'utf8',windowsHide:true});
     continue;
   }
-  if (game === 'th12') {
-    execFileSync(nativeNodeExecutable(),['--test','--test-name-pattern=managed (protocol|touch):',workspacePath(game,'tests/managed-adapter.test.mjs')],
-      {encoding:'utf8',windowsHide:true});
-    continue;
-  }
+  if (game === 'th12') continue;
   if (game === 'hsob' || game === 'thsss') {
     // Import-only / sibling-host titles keep protocol owners outside this ports tree.
     continue;
