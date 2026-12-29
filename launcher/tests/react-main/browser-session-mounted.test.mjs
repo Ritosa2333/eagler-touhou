@@ -4837,6 +4837,108 @@ test('room start binds the run to its native preload without a second navigation
   assert.equal(socket.closes.length, 0);
 });
 
+for (const nextCode of [null, '8937', '7654']) {
+  test(`TH10 Leave beats the pending return to the old room (${nextCode ?? 'stay in lobby'})`, async t => {
+    const game = 'th10', product = 'th10mp', fixture = mountedRoomFixture(game);
+    const invite = api.encodeRoomInvite({g: product, r: '8937', f: true});
+    const f = await mountSyncedRoom({initial: '/?j=' + invite, ...fixture, actualHistory: true, directoryTransport: true,
+      seedStorage(storage) {
+        storage.values.set(api.gamePreferenceStorageKey(product), JSON.stringify({music: 'none', options: {thpracEnabled: false}}));
+      }});
+    const session = api.getTestSession(), service = session.room.service;
+    await until(() => service.getSnapshot().preparation?.status === 'ready', 'prepared room', 15_000);
+    const lobby = f.sockets[0], localId = new URL(lobby.url).searchParams.get('lobby');
+    const room = {code: '8937', roomInstance: 'instance_8937', playerCount: 2, difficulty: 1, phase: 'running',
+      inputDelay: 0, predictionLimit: 8, startSerial: 2,
+      seats: [{clientId: localId, name: 'A', loadout: 0, ready: true}, {clientId: 'peer', name: 'B', loadout: 1, ready: true}], spectators: []};
+    const state = {type: 'state', roomHandoff: 1, room};
+    const offer = owner => ({type: 'room-handoff-ready', owner, serial: 2, ticket: 'a'.repeat(43), expiresAt: Date.now() + 5000});
+    const accept = owner => ({type: 'room-handoff-result', owner, serial: 2, ok: true});
+    await React.act(async () => {
+      lobby.message(state);
+      lobby.message({type: 'start', serial: 2, room});
+    });
+    await until(() => node('#decisionDialog').open || session.getRuntime().getSnapshot().launched, 'music');
+    if (node('#decisionDialog').open) await click('#decisionConfirm');
+    await until(() => session.getRuntime().getSnapshot().launched, 'started', 15_000);
+    f.native.WebSocket = env.window.WebSocket;
+    const {firstFrame} = connectRoomRuntime(f.native, game, fixture, 'player');
+    await React.act(async () => f.native.emit('first-frame', firstFrame));
+    await until(() => lobby.sent.some(m => m.type === 'prepare-room-handoff'), 'requested game ownership');
+    let engine;
+    await React.act(async () => {
+      lobby.message(offer('game'));
+      engine = f.sockets.at(-1);
+      engine.open();
+      engine.message(state);
+      engine.message(accept('game'));
+      lobby.close(4008, 'room handed off');
+    });
+    if (f.fullscreen) await React.act(async () => env.document.exitFullscreen());
+    else if (session.getSnapshot().roomPlayerExpanded) await React.act(async () => session.togglePlayerFullscreen());
+    await until(() => node('#player').classList.contains('room-workspace'), 'the game stays embedded');
+    if (!nextCode) {
+      const syncs = () => f.outbound.filter(message => message.command === 'sync').length;
+      const before = syncs();
+      f.syncMode = 'fail';
+      await click('.game-settings-toggle');
+      await click('.game-settings-exit');
+      assert.equal(syncs(), before + 1);
+      assert.equal(session.getRuntime().getSnapshot().launched, true, 'a failed save retains the running game');
+      assert.equal(service.getSnapshot().room.roomInstance, room.roomInstance);
+      assert.equal(engine.closes.length, 0);
+      f.syncMode = 'auto';
+    }
+    await click('.game-settings-toggle');
+    await click('.game-settings-exit');
+    await until(() => engine.sent.some(m => m.type === 'prepare-room-handoff'), 'requested lobby ownership');
+    const returned = {...state, room: {...room, phase: 'lobby', seats: room.seats.map(seat => ({...seat, ready: false}))}};
+    await React.act(async () => {
+      engine.message(returned);
+      engine.message(offer('lobby'));
+    });
+    // Depart once before the new connection opens and once after Relay
+    // retires the old one, while the new acknowledgement is still pending.
+    const candidate = f.sockets.at(-1);
+    assert.notEqual(candidate, engine);
+    if (nextCode) await React.act(async () => {
+      candidate.open();
+      engine.close(4008, 'room handed off');
+    });
+    // Follow another invitation as soon as the real Router commits the lobby,
+    // before the pending player exit can normalize the previous room URL.
+    let departed = false, nextLocation;
+    t.onTestFinished(f.router.subscribe(({location}) => {
+      if (departed || location.pathname !== '/lobby.html') return;
+      departed = true;
+      if (nextCode) queueMicrotask(() => {
+        service.enterRoom(product, nextCode, false);
+        nextLocation = f.router.state.location;
+        const next = f.sockets.at(-1);
+        next.open();
+        next.message({...returned, room: {...returned.room, code: nextCode, roomInstance: 'new_instance', startSerial: 0}});
+      });
+    }));
+    await click('#mpLeaveRoom');
+    assert.ok(departed);
+    assert.ok(candidate.closes.some(close => close.reason === 'leave room'));
+    await React.act(async () => {
+      candidate.message(returned);
+      candidate.message(accept('lobby'));
+    });
+    await tick();
+    if (nextCode) {
+      assert.equal(service.getSnapshot().room?.code, nextCode);
+      assert.equal(service.getSnapshot().room?.roomInstance, 'new_instance');
+      assert.equal(f.router.state.location.key, nextLocation.key, 'the prior close cannot rewrite even a same-code invite');
+    } else {
+      assert.equal(service.getSnapshot().room, null);
+      assert.ok(currentUrl().startsWith('/lobby.html'));
+      assert.equal(f.sockets.filter(s => new URL(s.url).searchParams.has('lobby')).length, 3);
+    }
+  });
+}
+
 test('TH08 room buttons use the last choice before and after sending a seat change', async () => {
   const f = await mountSyncedRoom({initial: '/?game=th08mp&mpRoom=1234', ...mountedRoomFixture('th08'), nativeRoomPreview: true});
   const service = api.getTestSession().room.service, socket = f.sockets[0];

@@ -914,6 +914,10 @@ export function SurfaceNavigationProvider({dirty, isEditing, onDiscard, decision
     // main mpReturnToDirectory replaces a concrete destination. History distance
     // may be stale after reload or child-frame traversal; never depend on it to
     // finish a departure whose membership has already been cleared.
+    // Leaving also settles a pending game-to-room socket transfer. Its
+    // completion can run before React observes the blocker reset below.
+    runtimeCloseTask.current = null;
+    pendingRoomReturn.current = null;
     if (blocker.state === 'blocked') blocker.reset();
     roomPolicyNavigation.current = true;
     try {
