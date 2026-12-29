@@ -3209,6 +3209,30 @@ test('actual BrowserLauncher: a late manifest keeps the new selection and its mu
   }
 });
 
+test('one Forward restores the last directory filter after returning to the library', async () => {
+  const host = subsetHost(['th07', 'th09']);
+  host.shared.netplayRelay = 'wss://relay.invalid/socket';
+  const f = await mountBrowser({initial: '/', host, socketBoundary: true, directoryTransport: true, actualHistory: true});
+  await click('.book-lobby-link');
+  await until(() => f.sockets.length > 0, 'directory opened');
+  const directory = f.sockets[0];
+  await React.act(async () => {
+    directory.open();
+    directory.message({type: 'directory', version: 1, product: '', rooms: [], total: 0});
+  });
+  const toggle = product => `[data-lobby-rail-product="${product}"] [role="checkbox"]`;
+  await click(toggle('th07mp'));
+  await click(toggle('th09mp'));
+  const shared = currentUrl();
+  assert.equal(new URLSearchParams(env.window.location.search).get('games'), 'th07mp,th09mp');
+  await browserBack();
+  await until(() => currentUrl() === '/', 'Back returns directly to the library');
+  await React.act(async () => {env.window.history.forward();});
+  await until(() => currentUrl() === shared, 'Forward restores both games together');
+  for (const product of ['th07mp', 'th09mp']) assert.equal(node(toggle(product)).getAttribute('aria-checked'), 'true');
+  assert.equal(node('#lobbyOptionsDialog').open, false);
+});
+
 test('actual BrowserLauncher: the game strip supports single and multiple filters', async () => {
   const {session,directorySocket} = await liveActualDirectory();
   await until(() => !node('[data-lobby-toggle="th07mp"]').disabled, 'TH07 checkbox becomes interactive');
