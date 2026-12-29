@@ -1,9 +1,8 @@
 #pragma once
+#include <eagler/presentation/FrameDeadline.hpp>
 #include <algorithm>
 #include <cmath>
 namespace touhou::sdl {
-// Keep every 60 Hz update through short display stalls. Bound both work per
-// callback and retained debt so a slow device cannot enter an endless spiral.
 struct FrameCadence {
     static constexpr double interval=1./60.;
     double debt=0;
@@ -14,6 +13,11 @@ struct FrameCadence {
     explicit FrameCadence(double roundingTolerance=0):tolerance(std::clamp(roundingTolerance,0.,interval/2.)){}
     void reset(){debt=0;}
     unsigned advance(double seconds,double period=interval){
+        if (period == interval) {
+            const auto early = std::max(tolerance, eagler::presentation::WebFrameEarlyTolerance(interval));
+            return eagler::presentation::AdvanceOrdinaryFrame(debt, seconds, early);
+        }
+        // A custom practice speed may still request several updates.
         const double rounding=std::min(tolerance,period/2.);
         debt=std::min(.1,debt+std::clamp(seconds,0.,.1));
         const auto ticks=std::min(4u,unsigned(std::max(0.,std::floor((debt+rounding+1.e-9)/period))));

@@ -17,7 +17,7 @@ export const presentationCases = Object.freeze({
   ]},
   th13: {kind: 'native-clock', source: 'web/cpp/sdl/BrowserRuntime.cpp'},
   th143: {kind: 'replay-timing', source: 'web/main.js'},
-  th15: {practiceClock: true, kind: 'native-clock', source: 'web/cpp/sdl/BrowserRuntime.cpp'},
+  th15: {practiceClock: true, kind: 'native-clock', source: 'web/cpp/sdl/BrowserRuntime.cpp', script: cadence, args: ['th15']},
   th16: {kind: 'runtime', script: 'tests/th16/check-frame-cadence.mjs'},
   th17: {kind: 'runtime', script: 'tests/runtime/th17/check-frame-cadence.mjs'},
   th19: {kind: 'runtime', script: 'tests/th19/check-frame-cadence.mjs'},

@@ -73,6 +73,20 @@ int main() {
     assert(clock.advance(.01) == 0);
     assert(clock.advance(-1) == 0);
 
+    // The room schedules pending steps separately. Only the ordinary host
+    // expires all of the missed opportunities in one callback.
+    FrameCadence host{interval / 2};
+#ifdef TH17_MULTIPLAYER
+    assert(host.advance(.1, interval) == 4);
+    assert(host.advance(0, interval) == 2);
+#else
+    for (double gap : {.055, .1, 2.}) {
+        host.reset();
+        assert(host.advance(gap, interval) == 1);
+        assert(host.advance(0, interval) == 0);
+    }
+#endif
+
     // Practice speed can request two updates per display interval.
     clock.reset();
     assert(clock.advance(interval, interval / 2) == 2);
