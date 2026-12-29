@@ -8,6 +8,7 @@ enum class PauseScreen:i32 {Inactive=0,Pause=1,GameOver=2,Results=3};
 struct PauseState {
     Timer age,selection_age;MenuCursor menu,names;
     PauseScreen screen=PauseScreen::Inactive,previous=PauseScreen::Inactive;
+    bool room_results=false;
     i32 phase=0,result_mode=0;u32 flags=0;
     u32 menu_animation=0,snapshot_animation=0;i32 front_bank=-1;
     float saved_rate=1;i32 saved_frame_skip=0;

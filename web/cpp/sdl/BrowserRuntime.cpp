@@ -374,7 +374,7 @@ struct RoomRuntime : multiplayer::World {
   // transport so callback jitter does not change packet and retry timings.
   session.capture_phase(entered&&!can_predict(),std::uint64_t((input_time>=0?input_time:now)*1000),app->touch.mode==2);
   replay_deadline=now+8;
-  if(spectator)return receive_spectator();
+  if(spectator)return local_results||receive_spectator();
   if(playing_replay)return true;
   if(local_results){session.pump(now_ms);publish(true);return true;}
   return session.pump(now_ms,capture_follows&&!terminal)||app->fail(session.error());
@@ -401,10 +401,19 @@ struct RoomRuntime : multiplayer::World {
   }
   // The opening loader keeps the outgoing title alive until it constructs Stage 1.
   const bool returned_to_title=app->title&&app->loading_destination==AppScene::Uninitialized;
-  if(entered&&(returned_to_title||app->exiting)&&session.confirmed_frames()==session.next_frame()){
+  const bool results=app->pause&&(app->pause->state.screen==PauseScreen::GameOver||
+                                 app->pause->state.screen==PauseScreen::Results);
+  // Ranking, name entry and replay slots belong to the local player. Finish
+  // the last shared input first, including the remote acknowledgement.
+  if(entered&&(results||app->ending||returned_to_title||app->exiting)&&
+     !session.repair_pending()&&session.confirmed_frames()==session.next_frame()){
    terminal=true;
    if(!session.retire(now_ms))return !*session.error()||app->fail(session.error());
-   if(app->title&&app->flow.title_return_reason==3)app->completed_recording=true;
+   if(app->ending||(app->title&&app->flow.title_return_reason==3))app->completed_recording=true;
+   if(results){
+    app->pause->state.room_results=true;
+    app->progress.ranking_default=0;
+   }
    local_results=true;
    if(!save_replay(-1,nullptr,app->completed_recording))return false;
    publish(true);
@@ -936,7 +945,12 @@ EMSCRIPTEN_KEEPALIVE int th17_mp_spectator_result(const unsigned char* bytes,uns
  app->completed_recording=room->replay.completed();
  if(!app->prepare_live_replay(app->completed_recording))return 0;
  // The final recorded frame can already have released the stage and its pause menu.
- return !app->scene()||app->finish_practice();
+ if(!app->scene())return 1;
+ if(!app->pause||app->pause->state.screen==th17::PauseScreen::Inactive)
+  if(!app->finish_practice())return 0;
+ app->pause->state.room_results=true;
+ app->progress.ranking_default=0;
+ return 1;
 }
 EMSCRIPTEN_KEEPALIVE void th17_room_close(){th17::sdl::room.reset();}
 EMSCRIPTEN_KEEPALIVE const unsigned* th17_room_status(){
@@ -1104,7 +1118,9 @@ RoomFrame room_frame(){
     state.open=true;
     state.spectator=room->spectator;
     state.connected=room->transport.IsOpen();
-    state.peer_left=room->transport.PeerDisconnected();
+    state.results=room->local_results;
+    state.peer_left=!state.results&&room->transport.PeerDisconnected();
+    if(state.results&&th17_phase()==4)state.exiting=true;
     state.stage=unsigned(app->progress.stage);
     state.frame=room->spectator?room->playback.Position():
         room->playing_replay?room->playback_frame:room->session.next_frame();
