@@ -19,6 +19,10 @@ int main(int argc, char** argv) {
                              "[--language ja|en|zh-CN|zh-TW] [--no-music] [--no-vsync] [--fullscreen] [--always-hitbox]\n");
         return 2;
     }
+#ifdef EAGLER_PC98_ROOM
+    std::unique_ptr<eagler::pc98::Room> prepared;
+    if (!eagler::pc98::Room::Prepare(options,2,EAGLER_NATIVE_TARGET,prepared)) return 1;
+#endif
     if (!SDL_Init(SDL_INIT_VIDEO | SDL_INIT_GAMEPAD)) {
         SDL_LogError(SDL_LOG_CATEGORY_APPLICATION, "Cannot open SDL: %s", SDL_GetError());
         return 1;
@@ -32,7 +36,8 @@ int main(int argc, char** argv) {
     int result = 1;
     try {
 #ifdef EAGLER_PC98_ROOM
-        auto room=eagler::pc98::Room::Open(options,2,EAGLER_NATIVE_TARGET);
+        auto room=std::move(prepared);
+        if (room) room->Connect();
         options.room=room.get();
 #endif
         result = soew::portable::Play(std::move(options), coop);

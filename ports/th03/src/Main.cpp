@@ -335,8 +335,9 @@ int Play(pc98::Options options) {
         th03::runtime_font::Install([](unsigned c, bool unicode, std::uint8_t* glyph) { current->Draw(c, unicode, glyph); });
     } else th03::runtime_font::Install(nullptr);
 #ifdef EAGLER_PC98_ROOM
-    auto room=pc98::Room::Open(options,3,EAGLER_NATIVE_TARGET);
+    auto* room=options.room;
     if (room) {
+        room->Connect();
         if (!th03_classic_room_rank(room->Rules().difficulty)) throw std::runtime_error("Invalid rank");
         th03_classic_room_seed(room->Rules().seed);
     }
@@ -347,7 +348,7 @@ int Play(pc98::Options options) {
     const auto created = versus ? th03_classic_create_versus() : th03_classic_create();
     if (created != 1) throw std::runtime_error("Cannot open TH03 content " + std::to_string(created));
 #ifdef EAGLER_PC98_ROOM
-    if (room) game.Attach(room.get());
+    if (room) game.Attach(room);
 #endif
     pc98::Run(game, options, {gameId, 9328.0 / 526315.0, {SDL_AUDIO_S32, 2, 48000}});
     return 0;
@@ -366,13 +367,23 @@ int main(int argc, char** argv) {
                              "[--language ja|en|zh-CN|zh-TW] [--no-music] [--no-vsync] [--fullscreen] [--always-hitbox]\n", gameId);
         return 2;
     }
+#ifdef EAGLER_PC98_ROOM
+    std::unique_ptr<pc98::Room> prepared;
+    if (!pc98::Room::Prepare(options,3,EAGLER_NATIVE_TARGET,prepared)) return 1;
+#endif
     if (!SDL_Init(SDL_INIT_VIDEO | SDL_INIT_GAMEPAD)) {
         SDL_LogError(SDL_LOG_CATEGORY_APPLICATION, "Cannot open SDL: %s", SDL_GetError());
         return 1;
     }
     SDL_InitSubSystem(SDL_INIT_AUDIO);
     int result = 1;
-    try { result = Play(std::move(options)); }
+    try {
+#ifdef EAGLER_PC98_ROOM
+        auto room=std::move(prepared);
+        options.room=room.get();
+#endif
+        result = Play(std::move(options));
+    }
     catch (const std::exception& error) { SDL_LogError(SDL_LOG_CATEGORY_APPLICATION, "%s", error.what()); }
     SDL_Quit();
     return result;

@@ -42,7 +42,10 @@ class Room {
 public:
     ~Room();
     static int PrintGeneration(unsigned title,const char* target);
-    static std::unique_ptr<Room> Open(const Options&,unsigned title,const char* target);
+    // Parse and verify the launch before touching SDL, content or save files.
+    // A local game succeeds with no room and needs no Runtime package.
+    static bool Prepare(const Options&,unsigned title,const char* target,std::unique_ptr<Room>&);
+    void Connect();
     const RoomRules& Rules() const;
     bool Advance(RoomGame& game,std::uint64_t input,const Input& controls);
     bool Pointer(int type,float x,float y);

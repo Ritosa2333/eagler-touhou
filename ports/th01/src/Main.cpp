@@ -257,6 +257,10 @@ int main(int argc,char** argv) {
                             "[--no-music] [--no-vsync] [--fullscreen]\n");
         return 2;
     }
+#ifdef EAGLER_PC98_ROOM
+    std::unique_ptr<pc98::Room> prepared;
+    if (!pc98::Room::Prepare(options,1,EAGLER_NATIVE_TARGET,prepared)) return 1;
+#endif
     if (!SDL_Init(SDL_INIT_VIDEO|SDL_INIT_GAMEPAD)) {
         SDL_LogError(SDL_LOG_CATEGORY_APPLICATION,"Cannot open SDL: %s",SDL_GetError());
         return 1;
@@ -269,7 +273,8 @@ int main(int argc,char** argv) {
         pc98::Content content;
         const auto root=content.Open(options.archive.empty()?options.content:options.archive,"th01","");
 #ifdef EAGLER_PC98_ROOM
-        auto room=pc98::Room::Open(options,1,EAGLER_NATIVE_TARGET);
+        auto room=std::move(prepared);
+        if (room) room->Connect();
         options.room=room.get();
 #endif
         Player game(root,options);

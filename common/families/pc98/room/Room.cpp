@@ -118,8 +118,7 @@ struct Room::Impl {
           host(Product(title),launch.relay,launch.client,launch.run),code(data.at("code").get<std::string>()),
           restart(code,generation,launch.client,launch.run,rules.players,rules.seat,rules.spectator),
           transport(Product(title),{true,false}),channel(transport),spectators(Header(launch,rules)) {
-        if (launch.generation!=generation) throw std::runtime_error("PC-98 Runtime generation mismatch");
-        Begin();
+        if (launch.generation!=generation) throw std::runtime_error("PC-98 requires the prepared Runtime generation");
     }
 
     void Begin() {
@@ -302,17 +301,23 @@ int Room::PrintGeneration(unsigned title,const char* target) {
     try { return std::puts(Generation(title,target).c_str())<0?1:0; }
     catch (const std::exception& error) { std::fprintf(stderr,"%s\n",error.what()); return 1; }
 }
-std::unique_ptr<Room> Room::Open(const Options& options,unsigned title,const char* target) {
+bool Room::Prepare(const Options& options,unsigned title,const char* target,std::unique_ptr<Room>& room) try {
 #ifdef __ANDROID__
-    if (options.roomJson.empty()) return {};
+    if (options.roomJson.empty()) return true;
     const auto& text=options.roomJson;
 #else
-    if (!options.launcherRoom) return {};
+    if (!options.launcherRoom) return true;
     const auto text=netplay::RoomHost::ReadLaunch();
 #endif
     if (text.size()>32*1024) throw std::runtime_error("PC-98 room setup too large");
-    return std::unique_ptr<Room>(new Room(std::make_unique<Impl>(title,Json::parse(text),Generation(title,target))));
+    const auto generation=Generation(title,target);
+    room.reset(new Room(std::make_unique<Impl>(title,Json::parse(text),generation)));
+    return true;
+} catch (const std::exception& error) {
+    std::fprintf(stderr,"%s\n",error.what());
+    return false;
 }
+void Room::Connect() { impl_->Begin(); }
 const RoomRules& Room::Rules() const { return impl_->rules; }
 bool Room::Advance(RoomGame& game,std::uint64_t input,const Input& controls) {
     return impl_->Tick(game,input,controls);
