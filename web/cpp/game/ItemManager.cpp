@@ -259,7 +259,10 @@ void ItemManager::update_seats(const ItemCollector* seats, i32 seat_count) {
         if (item.target_seat >= 0 || (item.state != 3 && item.state != 4)) item.tracking_seat = -1;
         if (item.tracking_seat >= seat_count || (item.tracking_seat >= 0 && !seats[item.tracking_seat].eligible))
             item.tracking_seat = -1;
-        if (item.target_seat >= 0 && (item.target_seat >= seat_count || !seats[item.target_seat].eligible)) continue;
+        if (item.target_seat >= 0 && (item.target_seat >= seat_count || !seats[item.target_seat].eligible)) {
+            if (item.type == ItemExtraLife && !legacy_life_transfers) retire_item(item);
+            continue;
+        }
         const bool personal_power = seat_count >= 2 && item.target_seat < 0 && is_power_item(item.type);
         if (personal_power && item.tracking_seat >= 0) {
             const HudPlayerState* hud = seats[item.tracking_seat].player;
@@ -406,8 +409,11 @@ void ItemManager::collect_check(Item& item, const ItemCollector& player, const I
     HudScoreState& score_state = *player.score;
     if (item.target_seat >= 0) {
         if (item.type == ItemExtraLife) {
-            hud.extra_lives = std::min(8, hud.extra_lives + 1);
-            if (life_changed) life_changed(item.target_seat, std::max(0, hud.extra_lives), hud.life_pieces);
+            // In replay versions 1..5 the flight still owns the award.
+            if (legacy_life_transfers) {
+                hud.extra_lives = std::min(8, hud.extra_lives + 1);
+                if (life_changed) life_changed(item.target_seat, std::max(0, hud.extra_lives), hud.life_pieces);
+            }
         } else if (collect_power_big(hud.power_step)) {
             if (option_power_changed) option_power_changed();
             push_level_up(item);

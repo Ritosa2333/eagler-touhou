@@ -2533,34 +2533,58 @@ void StageBattle::update_transfers() {
         auto& hud = seat_huds[size_t(donor)];
         const auto& input = seat_inputs[size_t(donor)];
         const bool active = !dialog && !state.ghost && !state.dead && state.phase == StagePlayerState::Phase::Active;
-        eagler::cooperative::LifeRecipient life;
+        const bool legacy = item_manager.legacy_life_transfers;
+        const bool focus_pressed = (input.pressed & 8u) != 0;
+        const bool can_give = active && !(input.held & 1u) && hud.extra_lives > 0;
+        const auto candidates = [&](eagler::cooperative::LifeRecipient& best) {
+            for (i32 target = 0; target < seat_count; ++target) {
+                if (target == donor) continue;
+                const auto& other = seats[size_t(target)];
+                const auto stock = seat_huds[size_t(target)].extra_lives;
+                if (other.ghost) {
+                    if (!legacy && other.ghost_just_entered) continue;
+                } else if (other.dead || other.phase != StagePlayerState::Phase::Active || stock >= 8) continue;
+                const float dx = other.x - state.x, dy = other.y - state.y;
+                const float distance = dx * dx + dy * dy;
+                if (distance <= 400.f) best.consider(target, other.ghost, stock, legacy ? 0.f : distance);
+            }
+        };
+        const auto give = [&](const eagler::cooperative::LifeRecipient& best) {
+            if (best.revive) {
+                if (!rescue_seat(donor, best.seat)) return false;
+                bomb_seats |= u8(1u << best.seat);
+            } else {
+                if (!item_manager.spawn_targeted_item(state.x, state.y, ItemExtraLife, best.seat)) return false;
+                --hud.extra_lives;
+                if (!legacy) ++seat_huds[size_t(best.seat)].extra_lives;
+            }
+            life_seats |= u8(1u << donor);
+            if (!legacy) life_seats |= u8(1u << best.seat);
+            return true;
+        };
+        if (legacy) {
+            // Old recordings required a nearby pilot throughout the gesture.
+            eagler::cooperative::LifeRecipient best;
+            if (can_give) candidates(best);
+            if (eagler::cooperative::AdvanceLifeTransfer(state.life_transfer_state, focus_pressed, best.seat >= 0))
+                give(best);
+        } else {
+            eagler::cooperative::TryLifeTransfer(state.life_transfer_state, focus_pressed, can_give, candidates, give);
+        }
+
+        // Rapid fire still needs a non-full recipient while counting and
+        // delivers a power level only when the targeted item is picked up.
         eagler::cooperative::PowerRecipient power;
         for (i32 target = 0; active && target < seat_count; ++target) {
             if (target == donor) continue;
             const auto& other = seats[size_t(target)];
             const auto& other_hud = seat_huds[size_t(target)];
+            if (other.ghost || other.dead || other.phase != StagePlayerState::Phase::Active ||
+                other_hud.power >= other_hud.max_power) continue;
             const float dx = other.x - state.x, dy = other.y - state.y;
-            if (dx * dx + dy * dy > 400.f) continue;
-            const bool available = !other.dead && other.phase == StagePlayerState::Phase::Active;
-            if (other.ghost || (available && other_hud.extra_lives < 8))
-                life.consider(target, other.ghost, other_hud.extra_lives);
-            if (!other.ghost && available && other_hud.power < other_hud.max_power)
-                power.consider(target, other_hud.power, other_hud.power_step);
+            if (dx * dx + dy * dy <= 400.f) power.consider(target, other_hud.power, other_hud.power_step);
         }
-        const i32 life_target = life.seat, power_target = power.seat;
-        if (eagler::cooperative::AdvanceLifeTransfer(state.life_transfer_state, (input.pressed & 8u) != 0,
-                                                     active && !(input.held & 1u) && hud.extra_lives > 0 &&
-                                                         life_target >= 0)) {
-            if (seats[size_t(life_target)].ghost) {
-                if (rescue_seat(donor, life_target)) {
-                    life_seats |= u8(1u << donor);
-                    bomb_seats |= u8(1u << life_target);
-                }
-            } else if (item_manager.spawn_targeted_item(state.x, state.y, ItemExtraLife, life_target)) {
-                --hud.extra_lives;
-                life_seats |= u8(1u << donor);
-            }
-        }
+        const i32 power_target = power.seat;
         if (eagler::cooperative::AdvanceLifeTransfer(state.power_transfer_state, (input.pressed & 1u) != 0,
                                                      active && hud.power >= hud.power_step && power_target >= 0) &&
             item_manager.spawn_targeted_item(state.x, state.y, ItemBigPower, power_target))
