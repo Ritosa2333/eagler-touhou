@@ -112,8 +112,10 @@ std::uint32_t position_of(SoundBuffer& b) {
         return std::uint32_t(web_sfx::cursor(&b) * block_align(b) % b.length);
     }
     if (b.voice_ready) {
+        auto* sound = static_cast<ma_sound*>(b.voice);
+        if (!b.loop && ma_sound_at_end(sound)) { b.playing = false; return b.cursor = 0; }
         ma_uint64 frame = 0;
-        ma_sound_get_cursor_in_pcm_frames(static_cast<ma_sound*>(b.voice), &frame);
+        ma_sound_get_cursor_in_pcm_frames(sound, &frame);
         return std::uint32_t(frame * block_align(b) % b.length);
     }
     const auto pos = b.cursor + std::uint32_t((host.clock_ms - b.started_ms) * b.frequency / 1000) * block_align(b);
@@ -132,7 +134,9 @@ SoundBuffer::~SoundBuffer() {
 }
 
 HRESULT SoundBuffer::GetStatus(DWORD* out) {
-    if (web_sfx::contains(this)) position_of(*this);
+    // Pause uses this bit to decide which effects to restart. A one-shot
+    // can end in either the browser voice or the software mixer.
+    position_of(*this);
     if (out) *out = playing ? (DSBSTATUS_PLAYING | (loop ? DSBSTATUS_LOOPING : 0u)) : 0u;
     return S_OK;
 }
