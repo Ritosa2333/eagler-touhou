@@ -1,0 +1,180 @@
+#include <eagler/netplay/ScheduledInputSender.hpp>
+
+#include <cassert>
+#include <cstdio>
+
+using namespace Netplay;
+
+namespace {
+using Bytes = std::vector<std::uint8_t>;
+std::uint64_t now = 0;
+unsigned clockReads = 0;
+std::uint64_t Clock() { ++clockReads; return now; }
+
+struct Link : PeerTransport
+{
+    struct Transmission {
+        std::uint8_t peer;
+        bool repair;
+        Bytes wire;
+        InputPacket Decode() const
+        {
+            InputPacket packet;
+            assert(DecodeInputPacket(wire.data(), wire.size(), &packet));
+            return packet;
+        }
+    };
+    std::vector<Transmission> sent;
+    bool reject = false;
+    bool IsOpen() const override { return true; }
+    bool Failed() const override { return false; }
+    bool Disconnected() const override { return false; }
+    bool Poll(Bytes *) override { return false; }
+    bool SendControl(const std::uint8_t *, std::size_t) override { assert(false); return false; }
+    std::size_t BufferedAmount() const override { return 0; }
+    bool SendTo(std::uint8_t peer, const std::uint8_t *p, std::size_t n) override
+    {
+        if (reject) return false;
+        sent.push_back({peer, false, Bytes(p, p + n)});
+        return true;
+    }
+    bool SendRepairTo(std::uint8_t peer, const std::uint8_t *p, std::size_t n) override
+    {
+        sent.push_back({peer, true, Bytes(p, p + n)});
+        return true;
+    }
+};
+
+void CheckDelivery()
+{
+    // P2 plays with P1 and P3. Only P1 loses the first frame.
+    static RollbackCore local, slow, fast;
+    CoreConfig cfg;
+    cfg.sessionId = 321;
+    cfg.playerCount = 3;
+    cfg.localPlayer = 1;
+    assert(local.Reset(cfg));
+    cfg.localPlayer = 0;
+    assert(slow.Reset(cfg));
+    cfg.localPlayer = 2;
+    assert(fast.Reset(cfg));
+    assert(local.ScheduleLocalInput(0, 0x41));
+    assert(fast.ScheduleLocalInput(0, 0x20));
+    assert(slow.ScheduleLocalInput(0, 0x10));
+
+    Link link;
+    ScheduledInputSender sender;
+    std::array<std::uint32_t, MAX_PLAYERS> remote{8, INVALID_FRAME, 13};
+    const auto send = [&](std::uint64_t time) {
+        now = time;
+        link.sent.clear();
+        assert(sender.Send(local, link, 0, 10, remote, Clock));
+    };
+    send(0);
+    assert(link.sent.size() == 2 && link.sent[0].peer == 0 && link.sent[1].peer == 2);
+    auto first = link.sent[0].Decode();
+    assert(first.senderPlayer == 1 && first.senderFrame == 10 && first.latestFrame == 0);
+    assert(first.sequence == 1 && first.ackSequence == 0 && first.frameAdvantage == 2);
+    auto other = link.sent[1].Decode();
+    assert(other.sequence == 2 && other.frameAdvantage == -3);
+    assert(fast.ApplyInputPacket(other));
+    const auto reply = fast.BuildInputPacket(1, 0, 99, 2);
+    assert(local.ApplyInputPacket(reply));
+    sender.ObserveSequence(reply.sequence);
+    sender.ObserveSequence(90);
+
+    send(79);
+    assert(link.sent.size() == 2 && link.sent[1].Decode().inputCount == 0);
+    send(80);
+    assert(link.sent.size() == 3 && sender.PacketsSent() == 6);
+    assert(link.sent[0].peer == 0 && !link.sent[0].repair && link.sent[1].peer == 0 && link.sent[1].repair);
+    assert(link.sent[0].wire == link.sent[1].wire && !link.sent[2].repair && link.sent[2].peer == 2);
+    const auto repair = link.sent[1].Decode();
+    assert(repair.sequence == 5 && repair.ackSequence == 99 && repair.inputs[0].buttons == 0x41);
+    assert(repair.ackFrame == INVALID_FRAME && link.sent[2].Decode().ackFrame == 0);
+    assert(slow.ApplyInputPacket(repair) && slow.ConfirmedThrough(1) == 0);
+    assert(slow.ApplyInputPacket(first) && slow.ConfirmedThrough(1) == 0);
+    send(159);
+    assert(link.sent.size() == 2);
+    send(160);
+    assert(link.sent.size() == 3 && link.sent[1].repair);
+    assert(local.ApplyInputPacket(slow.BuildInputPacket(1, 0, 8, 5)));
+    send(240);
+    assert(link.sent.size() == 2 && link.sent[0].Decode().inputCount == 0);
+    assert(local.ScheduleLocalInput(1, 0x42));
+    sender.ResetSession();
+    link.sent.clear();
+    assert(sender.Send(local, link, 1, 2, remote, Clock));
+    assert(link.sent.size() == 2 && link.sent[0].Decode().sequence == 1 && link.sent[0].Decode().ackSequence == 0);
+    now += 80;
+    link.sent.clear();
+    assert(sender.Send(local, link, 1, 2, remote, nullptr));
+    assert(link.sent.size() == 2);
+    now += 80;
+    sender.ResetRepairs();
+    link.sent.clear();
+    assert(sender.Send(local, link, 1, 2, remote, Clock));
+    assert(link.sent.size() == 2 && link.sent[0].Decode().sequence == 5);
+    now += 80;
+    link.sent.clear();
+    assert(sender.Send(local, link, 1, 2, remote, Clock));
+    assert(link.sent.size() == 4 && link.sent[1].repair && link.sent[3].repair);
+    assert(link.sent[0].wire == link.sent[1].wire && link.sent[2].wire == link.sent[3].wire);
+    assert(sender.PacketsSent() == 20);
+    link.sent.clear();
+    sender.SendFinal(local, link, 0);
+    assert(link.sent.empty());
+    sender.SendFinal(local, link, 2);
+    assert(link.sent.size() == 4 && !link.sent[0].repair && link.sent[1].repair);
+    assert(link.sent[0].wire == link.sent[1].wire && link.sent[2].wire == link.sent[3].wire);
+    assert(sender.PacketsSent() == 20);
+    const auto reads = clockReads;
+    link.reject = true;
+    link.sent.clear();
+    assert(!sender.Send(local, link, 1, 2, remote, Clock) && link.sent.empty());
+    assert(clockReads == reads && sender.PacketsSent() == 20);
+    // A blocked fast lane must not prevent the final reliable delivery to either peer.
+    sender.SendFinal(local, link, 2);
+    assert(link.sent.size() == 2 && link.sent[0].repair && link.sent[1].repair);
+    assert(link.sent[0].peer == 0 && link.sent[1].peer == 2);
+    for (const auto &tx : link.sent) {
+        const auto packet = tx.Decode();
+        assert(packet.latestFrame == 1 && packet.senderFrame == 2 && packet.inputs[0].buttons == 0x42);
+    }
+    bool broadcast = false;
+    assert(sender.Broadcast(local, 1, 2, [&](const std::uint8_t *p, std::size_t n) {
+        InputPacket packet;
+        assert(!broadcast && DecodeInputPacket(p, n, &packet));
+        assert(packet.senderFrame == 2 && packet.ackFrame == INVALID_FRAME);
+        broadcast = true;
+        return true;
+    }));
+    assert(broadcast);
+    assert(sender.PacketsSent() == 21);
+
+    // With a single opponent the broadcast can carry that opponent's ACK.
+    cfg.playerCount = 2;
+    cfg.localPlayer = 0;
+    assert(local.Reset(cfg));
+    cfg.localPlayer = 1;
+    assert(fast.Reset(cfg));
+    sender.ResetSession();
+    assert(local.ScheduleLocalInput(0, 5) && fast.ScheduleLocalInput(0, 6));
+    assert(local.ApplyInputPacket(fast.BuildInputPacket(0, 0, 1, 0)));
+    assert(!sender.Broadcast(local, 0, 3, [](const auto *, auto) { return false; }));
+    assert(sender.PacketsSent() == 21);
+    assert(sender.Broadcast(local, 0, 3, [&](const std::uint8_t *p, std::size_t n) {
+        InputPacket packet;
+        assert(DecodeInputPacket(p, n, &packet));
+        assert(packet.ackFrame == 0 && packet.sequence == 2 && packet.senderPlayer == 0);
+        return fast.ApplyInputPacket(packet);
+    }));
+    assert(sender.PacketsSent() == 22 && fast.ConfirmedThrough(0) == 0);
+}
+} // namespace
+
+int main()
+{
+    CheckDelivery();
+    std::puts("two independent ACKs, repair on loss and final delivery: PASS");
+}

@@ -25,8 +25,9 @@ def run(game, mode, output):
         subprocess.run([binary], check=True, cwd=output)
 
     if mode != 'replay':
-        check('protocol', shared / 'cooperative-core.cpp', common / 'NetplayCore.cpp',
-              common / 'NetplayProtocol.cpp', common / 'NetplaySession.cpp')
+        wire = [common / 'NetplayCore.cpp', common / 'NetplayProtocol.cpp']
+        check('protocol', shared / 'cooperative-core.cpp', *wire, common / 'NetplaySession.cpp')
+        check('delivery', shared / 'cooperative-delivery.cpp', *wire)
         check('input', shared / 'cooperative-input.cpp', common / 'NetplayInput.cpp',
               flags=['-DTH_ENABLE_MULTIPLAYER_GAMEPLAY'])
         effects = src / 'netplay/NetplaySideEffects.cpp'
@@ -53,8 +54,7 @@ def run(game, mode, output):
     if mode == 'all':
         subprocess.run([sys.executable, '-B', shared / 'cooperative-rules.py', game], check=True)
         if game == 'th07':
-            for script in ('netplay-input-repair-contract-test.py',
-                           'multiplayer-localization-texture-slot-test.py', 'texture-binding-contract-test.py'):
+            for script in ('multiplayer-localization-texture-slot-test.py', 'texture-binding-contract-test.py'):
                 subprocess.run([sys.executable, '-B', src.parent / 'audit/source-contracts' / script], check=True)
         check('journal', ROOT / 'common/tests/rollback-journal-test.cpp', common / 'RollbackJournal.cpp')
 
