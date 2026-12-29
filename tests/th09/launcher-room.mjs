@@ -1,5 +1,5 @@
 import assert from 'node:assert/strict';
-import {QUICK_CHAT_PHRASES} from '../../../../common/contracts/multiplayer-quick-chat.mjs';
+import {QUICK_CHAT_PHRASES} from '../../common/contracts/multiplayer-quick-chat.mjs';
 import {spawn} from 'node:child_process';
 import {once} from 'node:events';
 import {randomInt} from 'node:crypto';
@@ -14,7 +14,7 @@ import {setTimeout as sleep} from 'node:timers/promises';
 // Only the temporary profiles, local Relay and children started here are used.
 const [manifest, contentRoot, output] = process.argv.slice(2);
 assert.ok(manifest && contentRoot && output, 'Expected package JSON, content directory and fresh output directory');
-const root = resolve(import.meta.dirname, '../../../..');
+const root = resolve(import.meta.dirname, '../..');
 const product = 'th09mp';
 const content = resolve(contentRoot);
 const work = resolve(output);
@@ -26,12 +26,17 @@ const {WebSocket} = createRequire(join(root,'services/relay/package.json'))('ws'
 mkdirSync(work);
 const children=[], sockets=[];
 const linux=process.platform==='linux', displays=[];
+function profile(save) {
+    return linux ? {HOME:save,XDG_CONFIG_HOME:join(save,'config'),XDG_DATA_HOME:join(save,'data'),
+        XDG_CACHE_HOME:join(save,'cache')} : {USERPROFILE:save,APPDATA:save,LOCALAPPDATA:save};
+}
 function child(name,executable,args,env={}) {
     const process = spawn(executable,args,{cwd:work,windowsHide:true,env:{...globalThis.process.env,...env},
         stdio:['pipe','pipe','pipe']});
     const ref={name,process,log:'',output:'',expectedExit:false};
     children.push(ref);
     process.on('error', error=>ref.error=error);
+    process.on('close', ()=>ref.closed=true);
     for(const stream of [process.stdout,process.stderr]) stream.on('data',value=>{
         ref.log += String(value);
         if(stream===process.stdout) ref.output += String(value);
@@ -42,8 +47,8 @@ async function until(read, description, timeout=18000) {
     const end=Date.now()+timeout;
     while(Date.now()<end) {
         for(const ref of children)
-            if(ref.error||!ref.expectedExit&&ref.process.exitCode!==null)
-                throw Error(ref.name+' exited '+ref.process.exitCode+' '+ref.error);
+            if(ref.error||!ref.expectedExit&&ref.closed)
+                throw Error(ref.name+' exited '+(ref.error??ref.process.signalCode??ref.process.exitCode));
         const value=read();
         if(value) return value;
         await sleep(40);
@@ -107,7 +112,7 @@ function launch(i,base,initial) {
     const save=join(work,'save-'+i);
     mkdirSync(save,{recursive:true});
     const ref=child('seat-'+i,pkg.entry,['--archive',join(content,'th09.dat'),'--save',save,'--content',content,'--no-music','--launcher-room'],
-        {SDL_WINDOW_ACTIVATE_WHEN_SHOWN:'0',SDL_WINDOW_ACTIVATE_WHEN_RAISED:'0',SDL_AUDIODRIVER:'dummy',
+        {...profile(save),SDL_WINDOW_ACTIVATE_WHEN_SHOWN:'0',SDL_WINDOW_ACTIVATE_WHEN_RAISED:'0',SDL_AUDIODRIVER:'dummy',
             ...(linux ? {SDL_VIDEODRIVER:'x11',DISPLAY:displays[i]} : {SDL_VIDEODRIVER:'windows'}),
             TH09_TEST_UDP_TRACE:'1',TH09_TEST_SPECTATOR_TRACE:'1'});
     ref.display=displays[i];
@@ -135,13 +140,13 @@ try {
         const save=join(work,'save-local');
         mkdirSync(save);
         const local=child('local',pkg.entry,['--archive',join(content,'th09.dat'),'--save',save,'--content',content,'--no-music'],{
-            EAGLER_DESKTOP_ROOM:'invalid',TH09_LAUNCHER_ROOM:'invalid',SDL_AUDIODRIVER:'dummy',
+            ...profile(save),EAGLER_DESKTOP_ROOM:'invalid',TH09_LAUNCHER_ROOM:'invalid',SDL_AUDIODRIVER:'dummy',
             ...(linux ? {SDL_VIDEODRIVER:'x11',DISPLAY:displays[0]} : {SDL_VIDEODRIVER:'windows'})});
         await until(()=>local.log.includes('SDL GL swap interval'),'ordinary game startup');
         await sleep(2000);
         local.expectedExit=true;
         await post(local,0x10);
-        await until(()=>local.process.exitCode!==null,'ordinary game exit');
+        await until(()=>local.closed,'ordinary game exit');
         assert.equal(local.process.exitCode,0);
         assert.doesNotMatch(local.log,/EAGLER_ROOM |parse error/);
     }
@@ -237,7 +242,15 @@ async function play(base,run) {
         await sleep(230);
     }
     const watcher=launch(2,base,initial);
-    await until(()=>/TH09_TEST_SPECTATOR_FRAME /.test(watcher.log),'spectator frames',45000);
+    // A late viewer can emit its first trace at the restart cursor before
+    // consuming any input. Wait for a frame beyond that match's beginning.
+    const spectator=await until(()=>{
+        let begin;
+        for (const [,event,value] of watcher.log.matchAll(/TH09_TEST_SPECTATOR_(BEGIN|FRAME) (\d+)(?=\s)/g)) {
+            if (event==='BEGIN') begin=Number(value);
+            else if (begin!==undefined && Number(value)>begin) return {begin, frame:Number(value)};
+        }
+    },'spectator playback past match start',45000);
     clients.push(watcher);
     for(const target of clients)target.expectedExit=true;
     const hostLeavesFirst = process.argv.includes('--host-leaves-first');
@@ -271,22 +284,30 @@ async function play(base,run) {
     // The launcher acknowledges immediately, while the departing guest
     // can still be draining its final input packets.
     if (hostLeavesFirst) {
-        await until(()=>clients[1].process.exitCode!==null, 'guest returns after host departure', 14000);
+        await until(()=>clients[1].closed, 'guest returns after host departure', 14000);
         if (watcher.process.exitCode===null) await post(watcher,0x10);
     }
-    await until(()=>clients.every(ref=>ref.process.exitCode!==null),'normal process exit',14000);
+    await until(()=>clients.every(ref=>ref.closed),'normal process exit',14000);
     const exits=clients.map(ref=>ref.process.exitCode);
-    const hashes = clients.slice(0,2).map(({log}) =>
-        new Map([...log.matchAll(/TH09_TEST_UDP_FRAME (\d+) (\d+)/g)].map(([,frame,hash]) => [frame,Number(hash)])));
+    assert.deepEqual(exits,[0,0,0]);
+    const hashes = clients.slice(0,2).map(({name,log}) => {
+        const samples = new Map();
+        for (const [,frame,hash] of log.matchAll(/TH09_TEST_UDP_FRAME (\d+) (\d+)/g)) {
+            if (samples.has(frame))
+                assert.equal(Number(hash),samples.get(frame),name+' changed its confirmed hash at frame '+frame);
+            samples.set(frame,Number(hash));
+        }
+        return samples;
+    });
     const playerFrameHashes = [...hashes[0]].filter(([frame]) => hashes[1].has(frame))
         .map(([frame,host]) => ({frame:Number(frame), host, guest:hashes[1].get(frame)}));
     assert.ok(playerFrameHashes.length, 'No comparable frame samples');
     for (const {frame,host,guest} of playerFrameHashes) assert.equal(host,guest,'Frame '+frame);
-    const report={product,hostLeavesFirst,playerFrameHashes,generation,realNativeProcesses:3,spectatorFrameCount:watcher.log.match(/TH09_TEST_SPECTATOR_FRAME (\d+)/g)?.at(-1),gameplayReady:true,serial:initial.serial,handoffMs,
+    const report={product,hostLeavesFirst,playerFrameHashes,generation,realNativeProcesses:3,
+        spectator,spectatorFrameCount:watcher.log.match(/TH09_TEST_SPECTATOR_FRAME (\d+)/g)?.at(-1),gameplayReady:true,serial:initial.serial,handoffMs,
         oldSocketClose,seatContinuous:true,handbackMs,guestHandoffMs,guestHandbackMs,
         frontendChatForwarded:true,hudShortcut:firstPhrase,returnedFromMatch:true,normalExitCodes:exits,
         roomAdapter:'desktop launcher stdin and stdout protocol',relayUdpOffsetFixture:false};
     writeFileSync(join(work,run===1?'result.json':'result-'+run+'.json'),JSON.stringify(report,null,2)+'\n');
     console.log(JSON.stringify(report));
-    assert.deepEqual(exits,[0,0,0]);
 }

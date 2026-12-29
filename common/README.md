@@ -85,7 +85,7 @@ ctest --test-dir build/runtime-test -C Release --output-on-failure
 
 作品使用 [NativeRoomDependencies.cmake](cmake/NativeRoomDependencies.cmake) 接入 SDK，默认支持混合房。指定 `-DEAGLER_COMMON_NATIVE_WEBRTC=OFF` 后，游戏数据只走原生 UDP。连接仍需 WebSocket 信令、房间交接和观战，TLS 使用 OpenSSL。此配置需要[固定版本的 SDK 源码与补丁](third_party/libdatachannel/README.md)。对端要求 WebRTC 时，纯原生客户端向宿主报告连接失败。
 
-启动器持有大厅，游戏接管会话后沿用交接的身份和座位。独立运行仍可打开目录、登录和选房。连接工作线程接受替换或取消，交接成功后由使用方驱动会话。见[生命周期回归](tests/native-room-lifecycle-test.cpp)和[双人加观战验收](../ports/th09/desktop/tests/launcher-room.mjs)。
+启动器持有大厅，游戏接管会话后沿用交接的身份和座位。独立运行仍可打开目录、登录和选房。连接工作线程接受替换或取消，交接成功后由使用方驱动会话。见[生命周期回归](tests/native-room-lifecycle-test.cpp)和[双人加观战验收](../tests/th09/launcher-room.mjs)。
 
 ## 对局推进
 
