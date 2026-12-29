@@ -208,6 +208,10 @@ jobs:
         export TH03_TEST_CLASSIC="$PC98_TEST_PROGRAMS/th03/native-core/classic.js"
         node tools/ports/required-tests.mjs tests/th03/native-controls.mjs -t 'production Wasm'
         export CHROMIUM_PATH="$(command -v google-chrome)"
+        for game in th01 th02 th04; do
+          node tests/pc98/packaged-shell.mjs "$game" "$PC98_TEST_PROGRAMS/$game/build-eagler"
+        done
+        node tests/th02/native-browser.mjs "$PC98_TEST_PROGRAMS/th02/build-eagler"
         th03="$PC98_TEST_PROGRAMS/th03"
         node launcher/scripts/package-runtime-release.mjs --games=th03 \
           --th03-build="$th03/build-eagler" --th03-multiplayer-build="$th03/build-eagler" --output="$th03/release"

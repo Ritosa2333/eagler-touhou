@@ -87,6 +87,8 @@ node tools/ports/required-tests.mjs tests/th01
 
 梦时空的 4096 帧输入对照可在命令末尾加 `-t "production Wasm"` 单独运行，提供 `TH03_TEST_CLASSIC` 即可。[双席回滚对照](../games/pc98.md#网页与对照)使用同一构建的控制器与模拟核心，比较准时输入、迟到纠正、录像与旁观。
 
+程序检查用合成 DATA 在 Chromium 里打开四作的普通和多人入口。对灵异传、封魔录和幻想乡，运行 `node tests/pc98/packaged-shell.mjs 作品编号 构建目录` 核对装载模块、存档目录与退出。封魔录另运行 `node tests/th02/native-browser.mjs 构建目录`，通过 IDBFS 重开存档和录像，核对预览与观战的写入隔离。恢复主画布和离屏画布时，采样与模拟计数应保持原值。
+
 ### 同步与来源
 
 单作同步、合并预览和历史投影见[同步与来源历史](port-sync.md)。用 `python tools/ports/check-history.py --subtree ports/th12` 检查一个目录导出的内容和父链。
