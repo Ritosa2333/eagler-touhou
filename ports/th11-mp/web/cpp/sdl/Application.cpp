@@ -1734,7 +1734,11 @@ bool run_live(std::vector<FrameSample>& samples,const Room* launch,eagler::netpl
 #endif
         if(host){
             host->Pump(app.netplay.Transport().IsOpen());
-            if(eagler::overlay::TakeRoomReturnRequest()||app.netplay.Transport().PeerDisconnected())break;
+            // Once the final frame is exact, each seat owns its result menu.
+            // A peer may return to the lobby while this player is still saving.
+            const bool local_results=app.multiplayer_local_results&&app.netplay.Retired();
+            if(eagler::overlay::TakeRoomReturnRequest()||
+               (!local_results&&app.netplay.Transport().PeerDisconnected()))break;
         }
         pacer.Wait();
         poll_input_events();
