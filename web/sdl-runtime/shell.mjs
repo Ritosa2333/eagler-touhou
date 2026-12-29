@@ -630,4 +630,10 @@ const initialized=(async()=>{
  window.__th10Runtime={core,Module,get app(){return app;},status,launch,stop,command};
  initializedReady=true;
  emit('ready',multiplayerRuntime?{roomPreview:true,roomReturn:typeof core.sdl_room_return==='function',...saveStatus}:{});
-})().catch(e=>{if(isSupersededRuntimeError(e)){console.debug('Runtime navigation superseded');return false;}error(e);throw e;});
+})().catch(e=>{
+ if(isSupersededRuntimeError(e)){console.debug('Runtime navigation superseded');return false;}
+ error(e);
+ // A rejected snapshot cannot accept queued room commands or retry as a writer.
+ if(temporarySave)return false;
+ throw e;
+});
