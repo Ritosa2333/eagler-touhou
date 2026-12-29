@@ -1301,6 +1301,9 @@ EMSCRIPTEN_KEEPALIVE int th11_room_preview(){
     using namespace th11::sdl;
     if(!app.initialized||app.netplay.Configured()||app.multiplayer_world)return 0;
     app.multiplayer_local_results=false;
+#if defined(EAGLER_WEB_ROOM_HUD) || defined(TH11_NATIVE_ROOM)
+    eagler::overlay::SetWaitingForPeer(false);
+#endif
     clear_inputs();app.session.suppress_title_demo();app.room_preview=true;return 1;
 #else
     return 0;
@@ -1523,6 +1526,11 @@ static bool display_frame(double time){
             stats=eagler::overlay::MatchStats{app.hud_rollback_depth,app.netplay.PredictionLimit(),
                 app.netplay.Setup().input_delay,{}};
         eagler::overlay::SetRoomMatchStats(stats);
+        const bool waiting=app.netplay.WaitingForPeer();
+        eagler::overlay::SetWaitingForPeer(waiting);
+        // Give the HUD fresh touch and keyboard events over the retained
+        // game surface. A rollback may still be writing intermediate frames.
+        if(waiting&&ok&&!advanced&&!draw&&!app.netplay.Correcting())app.graphics.present();
         app.hud_rollback_depth=0;
 #endif
         {auto measured=app.rollback_timer(11);app.graphics.backend.commit();}app.graphics.backend.defer=false;
