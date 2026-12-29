@@ -79,7 +79,7 @@ for (const selection of [...ordinary, {game: 'th11', variant: 'multiplayer'}]) {
     const hooks = registerHooks({resolve(name, context, next) {
       if (context.parentURL === shell) {
         if (stubs.has(name)) return {url: 'data:text/javascript,' + encodeURIComponent(stubs.get(name)) + '#' + game + variant, shortCircuit: true};
-        if (name === './runtime-inbox.mjs' || name === './direct-input-bridge.mjs') {
+        if (['./runtime-inbox.mjs', './direct-input-bridge.mjs', './save-sync.mjs'].includes(name)) {
           return {url: new URL('../../common/browser/' + name, import.meta.url).href, shortCircuit: true};
         }
       }

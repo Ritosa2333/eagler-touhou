@@ -144,6 +144,20 @@ npm run test:storage:browser -- --fixture-root /path/to/fixtures
 
 可用 `--games th06 th07` 限定范围，用 `--package th08=/path/to/content.zip` 指定导入包。检查正常退出、刷新和恢复后字节是否一致。另跑 `--cases restore-failure`，注入首次恢复失败，游戏不得误报就绪。报告位于 `artifacts/validation/runtime-storage/`。未跑实际程序和设备时记录缺口。
 
+#### 普通模式下同时打开两页
+
+在独立的同源浏览器配置中分别测试 th08、th09、th10，使用测试存档。挂载和云同步检查可在仓库根目录运行。
+
+```sh
+cd launcher
+bun --bun run vitest run tests/react-main/browser-session-mounted.test.mjs -t 'keeps the first solo save writer'
+bun --bun run vitest run tests/react-main/cloud-save-sync.test.mjs tests/react-main/runtime-service.test.mjs
+```
+
+1. 让第一局产生一份初始存档里没有的文件。另开一页启动同一作品，确认提示占用。第二页不得载入游戏文档、迁移旧档或写入存档库。第一局仍可操作。另开同作多人版，核对两边分别读写各自的库。
+2. 保持第一局在保存中，确认第二页仍不能启动。第一局保存退出后，直接在第二页重试，检查新增文件和原始字节。重复测试关闭账号、云同步模块不可用和浏览器没有 Web Locks 三种情况。
+3. 第一页用仍占有产品锁的旧启动器，第二页用新版并阻断其云同步模块。交换新旧顺序再验一次。旧网页可能先载入文档再提示占用，须额外核对旧版是否执行了首次迁移。未申请产品锁的历史网页无需刷新也可能继续写入，单独记录这项限制。
+
 #### 多人模式下同时打开两页
 
 在独立浏览器配置中用本地房间和测试存档验证 th08、th09、th10。按[存档与录像](../design/runtime.md#存档与录像)核对每页实际获得的权限。可先从仓库根目录运行下列检查。

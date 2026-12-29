@@ -19,7 +19,7 @@ const local = runtimeURL.href === authored.href;
 const replayURL = local ? authoredReplay : new URL('./motion-replay.mjs', runtimeURL);
 const hudURL = new URL('../../../common/browser/room-hud-bridge.mjs', import.meta.url);
 const saveSyncURL = local ? new URL('../../../common/browser/save-sync.mjs', import.meta.url) : new URL('./save-sync.mjs', runtimeURL);
-const {loadTemporarySave, roomSaveBackend} = await import(saveSyncURL);
+const {loadTemporarySave, roomSaveBackend, soloSaveBackend} = await import(saveSyncURL);
 const {createRoomHudBridge} = await import(hudURL);
 const {createAutoReplay} = local ? await loadRuntime('auto-replay.mjs') : await import(new URL('./auto-replay.mjs', runtimeURL));
 const [{createBrowserKeyboard}, {exportReplayName, importReplayName}] =
@@ -68,7 +68,7 @@ function eventTarget() {
 }
 
 function openRuntime({epoch = 73, variant = 'multiplayer', holdModule = false, holdData = false, holdConnect = false,
-  autoPresent = true, hasFocus = true, observeInitialization = true} = {}) {
+  autoPresent = true, hasFocus = true, observeInitialization = true, soloWriter} = {}) {
   const trace = [], replies = new Map(), emitted = [], jobs = [], gates = new Map();
   const window = eventTarget(), document = eventTarget(), body = eventTarget();
   const moduleGate = deferred(), dataGate = deferred(), connectGate = deferred(), syncGates = [];
@@ -156,6 +156,21 @@ function openRuntime({epoch = 73, variant = 'multiplayer', holdModule = false, h
       return {buffer: new ArrayBuffer(1000000)};
     },
   };
+  if (soloWriter) {
+    parent.__eaglerSoloSaveSignalV1 = () => soloWriter;
+    let revision = 0;
+    core._th09_save_snapshot = () => {++revision;return 1;};
+    core._th09_storage_revision = () => revision;
+    Object.assign(core.IDBFS, {
+      getLocalSet(_mount, done) {done(null, 'local');},
+      getRemoteSet(_mount, done) {done(null, 'remote');},
+      reconcile(from, to, done) {note('reconcile', {from, to});done();},
+    });
+    FS.mount = (backend, _options, mountpoint) => {
+      assert.equal(mountpoint, '/savesth09');
+      FS.syncfs = (populate, done) => backend.syncfs({mountpoint}, populate, done);
+    };
+  }
   function schedule(callback, delay = 0, kind = 'timer') {
     assert.ok(jobs.length < 16, 'fixture scheduling queue overflow');
     const id = ++jobSerial;
@@ -188,7 +203,7 @@ function openRuntime({epoch = 73, variant = 'multiplayer', holdModule = false, h
     clearTimeout: id => {const index = jobs.findIndex(job => job.id === id);if (index >= 0) jobs.splice(index, 1);},
     __eaglerPeerTransport: {notifyRunDeparture: () => note('departure')},
     createRoomHudBridge(options) {hudReturn = options.onReturn;return createRoomHudBridge(options);},
-    loadTemporarySave, roomSaveBackend,
+    loadTemporarySave, roomSaveBackend, soloSaveBackend,
     createBrowserKeyboard, exportReplayName, importReplayName, createAutoReplay, scanCodes: {KeyZ: 44},
     createModule: async callbacks => {moduleCallbacks = callbacks;await moduleGate.promise;return core;},
     installStartupBranding: async () => {},
@@ -958,6 +973,35 @@ test('touch-policy configure fences awaiting resources and stays fenced after fa
   });
 });
 
+
+for (const beforeExit of ['', 'visibilitychange', 'storage revision']) {
+  test('solo writer loss reports one save failure on ' + (beforeExit ? beforeExit + ' and ' : '') + 'pagehide', async t => {
+    const owner = new AbortController();
+    const runtime = openRuntime({variant: 'normal', soloWriter: owner.signal});
+    t.after(() => runtime.close());
+    await runtime.launch();
+    owner.abort();
+    const request = runtime.send('sync');
+    await runtime.idle();
+    assert.equal(runtime.replies.get(request)?.ok, false);
+    assert.match(runtime.replies.get(request).error, /AbortError/);
+    runtime.noFatal();
+    if (beforeExit === 'visibilitychange') runtime.hide();
+    if (beforeExit === 'storage revision') {
+      runtime.frameTick(true);
+      await nodeTurn();
+      assert.equal(runtime.emitted.filter(message => message.event === 'error').length, 1);
+    }
+    runtime.pagehide();
+    // No command observes either background promise. Give node:test a turn
+    // to surface an unhandled rejection before checking the fatal notification.
+    await nodeTurn();
+    const failures = runtime.emitted.filter(message => message.event === 'error');
+    assert.equal(failures.length, 1);
+    assert.equal(runtime.replies.get(request).error, 'AbortError: ' + failures[0].error);
+    assert.deepEqual(runtime.trace.filter(row => row.kind === 'reconcile').map(row => row.from), ['remote']);
+  });
+}
 
 for (const phase of ['module', 'data']) {
   test('pre-init pagehide settles queued command ACKs at the ' + phase + ' boundary', async t => {

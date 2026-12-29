@@ -140,7 +140,7 @@ test('ordinary, multiplayer and diagnostic packages retain their manifests and f
       const isMultiplayer=directory===multiplayer.out;
       assert.deepEqual(readFileSync(resolve(directory, 'runtime-inbox.mjs')),
         readFileSync(resolve(commonRoot, 'browser/runtime-inbox.mjs')));
-      if(isMultiplayer)assert.deepEqual(readFileSync(resolve(directory,'save-sync.mjs')),
+      assert.deepEqual(readFileSync(resolve(directory,'save-sync.mjs')),
         readFileSync(resolve(commonRoot,'browser/save-sync.mjs')));
       const shell=readFileSync(resolve(directory,'shell.mjs'),'utf8');
       assert.equal(shell.includes('./room-hud-bridge.mjs'),isMultiplayer);

@@ -5,6 +5,7 @@ import { test, vi, beforeAll as before, afterAll as after, describe } from 'vite
 import assert from 'node:assert/strict';
 import { execFileSync, spawn } from 'node:child_process';
 import { once } from 'node:events';
+import { createServer } from 'node:http';
 import { WebSocket } from 'ws';
 import { runInNewContext } from 'node:vm';
 import { mkdir, mkdtemp, rm } from 'node:fs/promises';
@@ -12,6 +13,8 @@ import { resolve } from 'node:path';
 import { fileURLToPath, pathToFileURL } from 'node:url';
 import { build } from 'esbuild';
 import {managedPlan, runtimeFixture} from './runtime-service-fixture.mjs';
+import {issueRoomNickname} from '../../../common/contracts/account-nickname-ticket.mjs';
+import {signReplayReceipt} from '../../../common/contracts/competition-replay-receipt.mjs';
 import {createReplayUploads} from '../../../common/browser/competition-replay-upload.mjs';
 import {PRODUCT_GAMES, multiplayerConfigForProduct, multiplayerInputTimingPolicy} from '../../../common/contracts/product-catalog.mjs';
 const spectatorProducts = Object.entries(PRODUCT_GAMES).filter(([, product]) => product.multiplayer?.spectator).map(([game]) => game + 'mp');
@@ -4078,6 +4081,178 @@ test('only a matching seated player reports a final result once, scoped to the g
     const reports=socket.sent.filter(m=>m.type==='competition-match').map(m=>[m.serial,m.frames,m.winner]);
     assert.deepEqual(reports,[[1,300,undefined],[1,500,0],[2,500,1]]);
   } finally {service.dispose();}
+});
+
+test('Web replay receipts stay with their Relay duel when room, run and start are reused', {timeout: 20000}, async () => {
+  const game = 'th09', product = 'th09mp', code = '8937', start = 10;
+  const secret = 'local-fixture-only-competition-at-least-32-characters';
+  const rounds = [], uploads = [], notices = [];
+  // Relay talks only to this loopback fixture. Replay bytes stay in memory.
+  const api = createServer(async (request, response) => {
+    let body = '';
+    for await (const chunk of request) body += chunk;
+    response.setHeader('Content-Type', 'application/json');
+    if (request.url.includes('/chat/events')) return setTimeout(() => response.end('[]'), 100);
+    if (request.url.includes('/chat/history')) return response.end('{"entries":[],"throughId":0}');
+    if (request.url !== '/api/internal/th09/rounds') return response.end('{"bannedUntil":0}');
+    const round = JSON.parse(body);
+    rounds.push(round);
+    response.end(JSON.stringify({
+      players: [{games: 1, wins: 1}, {games: 1, wins: 0}],
+      settlement: {game, id: rounds.length, author: 'fixture', settledAt: Date.now(), changes: []},
+      replayUpload: {game, token: 'local-grant-' + rounds.length, expiresAt: Date.now() + 15000},
+    }));
+  });
+  // Keep both Web runtimes alive across the two distinct room lifetimes.
+  const frames = [0, 1].map(() => runtimeFixture(owner, {prepareCode: async entry => ({url: entry, generation: hash})}));
+  let username;
+  vi.stubGlobal('__multiplayerAccountRequest', (_path, {challenge}) => ({
+    ticket: issueRoomNickname(secret, challenge, username, {userId: username, sessionId: 'test-' + username, profile: {username}}),
+  }));
+  vi.stubGlobal('fetch', (path, {headers, body}) => new Promise(resolve => {
+    uploads.push({path, token: headers.Authorization, bytes: [...body],
+      finish: receipt => resolve({ok: true, json: async () => ({receipt})})});
+  }));
+  try {
+    api.listen(0, '127.0.0.1');
+    await once(api, 'listening');
+    for (const frame of frames) await frame.prepare({...managedPlan(game), runtimeVariant: 'multiplayer'}, {roomReturn: true});
+    await withLocalRelay(async ({fixture, sockets, wait}) => {
+      const seats = frames.map((frame, seat) => {
+        const f = fixture({
+          memberId: () => 'member_web_' + seat,
+          runtime: () => frame.service,
+          isLaunched: () => frame.service.getSnapshot().launched,
+          prepareResources: async () => ({runtimeGeneration: hash}),
+          async launch({runtimeOptions}) {
+            const configuring = frame.service.configurePreparedRoom(frame.service.getSnapshot().epoch, runtimeOptions);
+            await flush(); frame.ack('configure'); await configuring;
+            const launching = frame.service.launch();
+            await flush(); frame.ack('launch'); await launching;
+          },
+        });
+        f.identity.retainLobbyClientId(product, 'web_user_' + seat);
+        return f;
+      });
+      const players = seats.map(f => f.service);
+      const primary = frames[0], epoch = primary.service.getSnapshot().epoch;
+      // Inspect both sides of the handoff. A bad notice from Web must fail
+      // the test even if Relay would then reject the stale receipt.
+      function observe(socket, messages) {
+        socket.on('message', data => messages.push(JSON.parse(data.toString())));
+        const send = socket.send.bind(socket);
+        socket.send = data => {
+          const message = JSON.parse(data);
+          if (message.type === 'competition-replay-saved') notices.push(message.receipt);
+          send(data);
+        };
+        return socket;
+      }
+      let previous;
+      for (const id of [1, 2]) {
+        const messages = seats.map(() => []);
+        for (const [seat, player] of players.entries()) {
+          username = seat ? 'testbob' : 'testalice';
+          player.enterRoom(product, code, seat === 0);
+          observe(sockets.at(-1), messages[seat]);
+          await wait(() => messages[seat].some(m => m.type === 'nickname-status' && m.registered), 'local player admitted');
+          if (seat) await player.takeSeat(seat);
+          await wait(() => player.getSnapshot().seat === seat && player.getSnapshot().preparation?.status === 'ready', 'seat ready');
+        }
+        for (const player of players) await player.toggleReady();
+        await wait(() => players[0].getSnapshot().canStart, 'both ready');
+        players[0].start();
+        await wait(() => frames.every(frame => frame.service.getSnapshot().launched), 'both Web players launched');
+        // Simulate the game frame's ready signal, then let the real Relay
+        // admit both routes and replace each original lobby socket.
+        const channels = [];
+        for (const [seat, frame] of frames.entries()) {
+          const url = new URL(frame.service.getLauncherControlContext().options.netplayUrl);
+          url.searchParams.set('players', '2');
+          for (const signal of [false, true]) {
+            if (signal) url.searchParams.set('signal', '1');
+            const socket = new WebSocket(url);
+            channels.push(socket);
+            sockets.push(socket);
+            if (signal) socket.on('open', () => socket.send(JSON.stringify({type: 'rtc-ready'})));
+          }
+          const openGame = address => observe(seats[seat].ports.createSocket(address), messages[seat]);
+          assert.equal(await players[seat].transferRoomToGame(1, openGame), true);
+        }
+        await wait(() => players.every(player => player.getSnapshot().room?.phase === 'running'), 'gameplay admitted');
+        const room = messages[0].find(m => m.type === 'start').room;
+        const options = primary.service.getLauncherControlContext().options;
+        const url = new URL(options.netplayUrl), scope = url.searchParams.get('replayScope');
+        const session = product + '-' + code + '/1';
+        assert.equal(url.searchParams.get('run'), '1');
+        assert.equal(url.searchParams.get('roomInstance'), room.roomInstance);
+        assert.ok(scope?.endsWith('.' + room.competitionDuelId));
+        const capture = (value, replayScope) => primary.host.__eaglerCaptureReplayV1({
+          game, epoch, session, start, replayScope, bytes: Uint8Array.of(value),
+        });
+        if (previous) {
+          assert.notEqual(room.roomInstance, previous.room.roomInstance);
+          assert.notEqual(room.competitionDuelId, previous.room.competitionDuelId);
+          assert.notEqual(scope, previous.scope);
+          capture(99, previous.scope);
+        }
+        capture(id, scope);
+        capture(id, scope);
+        const result = {game, version: 1, start, frames: 4000, winner: 0, characters: [0, 1]};
+        for (const player of players) {player.acceptMatch(result); player.acceptMatch(result);}
+        await wait(() => uploads.length === id, 'synthetic upload');
+        const grant = messages[0].find(m => m.type === 'competition-replay-upload');
+        assert.equal(grant.session, session);
+        assert.equal(grant.start, start);
+        assert.equal(grant.duelId, room.competitionDuelId);
+        const round = rounds[id - 1];
+        assert.deepEqual(round.players, ['testalice', 'testbob']);
+        assert.equal(round.duelId, grant.duelId);
+        assert.equal(round.roundId, '1:10');
+        // Retrying the same grant must return the first task's receipt,
+        // even after a different duel reuses this exact session and frame.
+        const request = {...grant, replayScope: scope};
+        const retry = primary.service.requestReplayUpload(request);
+        assert.equal(uploads[id - 1].path, '/api/v1/th09/replays');
+        assert.deepEqual(uploads[id - 1].bytes, [id]);
+        assert.equal(uploads[id - 1].token, 'Bearer local-grant-' + id);
+        const uploadedAt = Date.now();
+        const receipt = signReplayReceipt(secret, {...round, uploadedAt}, game);
+        if (previous) {
+          // Finish A only after B has its own grant and upload in flight.
+          uploads[0].finish(previous.receipt);
+          assert.equal(await previous.retry, previous.receipt);
+          await flush();
+          assert.deepEqual(notices, [], 'the late first receipt cannot be forwarded to the new room');
+          uploads[1].finish(receipt);
+          assert.equal(await retry, receipt);
+          assert.equal(await primary.service.requestReplayUpload(request), receipt);
+          await wait(() => messages.every(list => list.some(m => m.settlement?.replayUploadedAt === uploadedAt)), 'both players see the current receipt');
+          assert.deepEqual(notices, [receipt]);
+          for (const list of messages) {
+            assert.deepEqual(list.flatMap(m => m.settlement?.replayUploadedAt ? [m.settlement.id] : []), [2]);
+          }
+          assert.equal(uploads.length, 2);
+          assert.equal(rounds.length, 2);
+        }
+        previous = {room, scope, receipt, retry};
+        for (const socket of channels) socket.close();
+        await wait(() => players.every(player => player.getSnapshot().room?.phase === 'lobby'), 'both games returned');
+        for (const frame of frames) {
+          const {launchSerial} = frame.outbound.findLast(m => m.command === 'launch');
+          frame.event('room-menu', {launchSerial}); await flush(); frame.ack('configure'); await flush();
+        }
+        for (const player of players) player.leave();
+        await wait(() => sockets.every(s => s.readyState === WebSocket.CLOSED), 'old room retired');
+      }
+    }, {ACCOUNT_RELAY_SECRET: secret, ACCOUNT_API_INTERNAL_URL: 'http://127.0.0.1:' + api.address().port,
+      EAGLER_NETPLAY_PUBLIC_NICKNAMES: '0', EAGLER_NETPLAY_COMPETITION_OUTBOX: resolve(work, 'rounds.sqlite')});
+  } finally {
+    vi.unstubAllGlobals();
+    for (const frame of frames) {await frame.service.close({discardUnsaved: true}); frame.service.dispose();}
+    api.closeAllConnections();
+    await new Promise(resolve => api.close(resolve));
+  }
 });
 
 test('TH19 live relay settles matching reports from both Web seats, including a late final before rematch',

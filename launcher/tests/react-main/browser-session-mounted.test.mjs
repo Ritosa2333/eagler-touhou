@@ -474,8 +474,10 @@ for (const {game, touchDevice, rail} of [
     await until(() => env.document.querySelector('.book-game-link[data-game="th06"]'), 'the detail returns to the library');
     await click('.book-game-link[data-game="th06"]');
     await start();
-    await until(() => f.outbound.some(message => message.game === 'th06' && message.command === 'launch'), 'th06 finishes loading and launches');
-    assert.equal(api.getTestSession().getRuntime()?.getSnapshot().game, 'th06');
+    await until(() => api.getTestSession().getRuntime()?.getSnapshot().game === 'th06', 'new game starts');
+    // The game ID is visible while the new frame is still reading DATA.
+    await until(() => api.getTestSession().getRuntime()?.getSnapshot().launched, 'TH06 acknowledges launch');
+    assert.equal(f.outbound.findLast(message => message.command === 'launch')?.game, 'th06');
     assert.equal(node('#player').classList.contains('th13-desktop-tool-rail'), false);
   }
 });
@@ -1669,6 +1671,86 @@ async function delayScoreRead(root) {
   await until(()=>resume,'read waiting on IndexedDB');
   return () => resume();
 }
+
+for (const [game, cloud, legacy = false] of [
+  ['th08', 'disabled'], ['th09', 'guest'], ['th10', 'disabled'], ['th10', 'unavailable'],
+  ['th08', 'guest', true], ['th10', 'unavailable', true],
+]) test(`actual BrowserLauncher: ${game} keeps the first solo save writer until exit (cloud ${cloud})${legacy ? ' with a previous launcher' : ''}`, async t => {
+  const solo = 'eagler:solo-save:/saves' + game, product = 'eagler-cloud-sync-v1:product:' + game;
+  const key = legacy ? product : solo;
+  const navigator = env.window.navigator, previous = Object.getOwnPropertyDescriptor(navigator, 'locks');
+  const held = new Set(), exit = Promise.withResolvers();
+  const locks = {async request(name, options, run) {
+    if (typeof options === 'function') return options({name});
+    if (name !== solo && name !== product) return run({name});
+    assert.deepEqual(options, {mode:'exclusive', ifAvailable:true});
+    if (held.has(name)) return run(null);
+    held.add(name);
+    try {return await run({name});} finally {held.delete(name);}
+  }};
+  Object.defineProperty(navigator, 'locks', {configurable:true, value:locks});
+  t.onTestFinished(() => {
+    exit.resolve();
+    if (previous) Object.defineProperty(navigator, 'locks', previous);
+    else delete navigator.locks;
+  });
+  if (cloud !== 'disabled') enableCloudSessions({member:false});
+  if (cloud === 'unavailable') {
+    // Let the real cloud service fail during initialization, before it can reserve a product.
+    const channel = Object.getOwnPropertyDescriptor(env.window, 'BroadcastChannel');
+    t.onTestFinished(() => {
+      if (channel) Object.defineProperty(env.window, 'BroadcastChannel', channel);
+      else delete env.window.BroadcastChannel;
+    });
+    env.window.BroadcastChannel = class {constructor() {throw Error('Cloud sync could not initialize');}};
+  }
+  const first = locks.request(key, {mode:'exclusive', ifAvailable:true}, () => exit.promise);
+  const f = await mountBrowser({initial:'/en.html?game=' + game, autoReady:false,
+    host:developmentAcquisitionHost([game]), seedPackages:[game], seedStorage(storage) {
+      storage.values.set(api.gamePreferenceStorageKey(game), JSON.stringify({music:'none', options:{touchEnabled:false, thpracEnabled:false}}));
+    }});
+  const session = api.getTestSession();
+  assert.equal(Boolean(session.cloudSync), cloud === 'guest');
+  await start();
+  // A fresh TH08/10 document can migrate and write IDBFS before sending ready.
+  const navigated = () => f.navigations.some(url => url !== 'about:blank');
+  await until(() => navigated() || node('#decisionDialog').open || session.startupError.getSnapshot().open, 'check save ownership before mounting');
+  assert.equal(navigated(), false, 'the second page cannot even mount a game that might migrate saves');
+  assert.equal(session.startupError.getSnapshot().open, false);
+  assert.equal(node('#decisionDialog').open, true);
+  assert.equal(node('#decisionTitle').textContent, 'Another tab is still open');
+  assert.equal(node('#decisionMessage').textContent, 'Close the game in the other tab, then start it here.');
+  assert.equal(node('#decisionConfirm').textContent, 'Stop and check');
+  await click('#decisionConfirm');
+  await until(() => !playerOpen() && !node('#launch').disabled, 'the second page returns to Start');
+  assert.equal(navigated(), false);
+  assert.deepEqual(commands(), []);
+  assert.deepEqual(held, new Set([key]), 'stopping this attempt only releases the second page’s locks');
+
+  exit.resolve();
+  await first;
+  await start();
+  await until(navigated, 'Start retries after the first page exits');
+  assert.deepEqual(held, new Set([solo, product]), 'new writer owns both save locks before ready');
+  await React.act(async () => f.native.emit('ready'));
+  await until(() => session.getRuntime().getSnapshot().launched, 'retry opens the game');
+  assert.equal(commands().filter(command => command === 'launch').length, 1);
+  if (legacy) {
+    f.syncMode = 'fail';
+    await back();
+    await until(() => node('#decisionDialog').open, 'save error before retirement');
+    assert.match(node('#decisionMessage').textContent, /Synthetic native sync failure/);
+    await click('#decisionCancel');
+    assert.equal(playerOpen(), true);
+    assert.deepEqual(held, new Set([solo, product]), 'remaining in the game retains both locks');
+  }
+  f.syncMode = 'hold';
+  await back();
+  await until(() => f.pendingSync.length === 1, 'Back waits for the active game to save');
+  assert.deepEqual(held, new Set([solo, product]));
+  await React.act(async () => f.native.respond(f.pendingSync.shift()));
+  await until(() => !playerOpen() && !held.size, 'save and exit release the writer');
+});
 
 function th10SaveFixture(product = 'th10') {
   const host = developmentAcquisitionHost(['th10']);

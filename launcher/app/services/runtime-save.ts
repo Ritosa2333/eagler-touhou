@@ -7,14 +7,19 @@ export interface SaveHost {
   readonly indexedDB?: IDBFactory;
 }
 
-export class RoomSaveBusyError extends Error {}
-export type RoomSaveWriter = ProductLock & {readonly nativeLock: boolean};
+export class RuntimeSaveBusyError extends Error {}
+export type RuntimeSaveWriter = ProductLock & {readonly nativeLock: boolean};
 
-// Emscripten reconciles an entire mount, even when the two rooms only
-// changed different languages or files. Lock the database, not a room,
-// release, player or individual language folder.
-export function multiplayerSaveKey(game: GameId, variant: string): string | null {
-  if (variant !== 'multiplayer' || !['th08', 'th09', 'th10'].includes(game)) return null;
+export function coordinatesLocalSave(game: GameId): boolean {
+  return game === 'th08' || game === 'th09' || game === 'th10';
+}
+
+// Emscripten reconciles the entire mount, including files not touched by
+// this tab. Language folders in one database must share a single writer.
+export function runtimeSaveKey(game: GameId, variant: string): string | null {
+  if (!coordinatesLocalSave(game)) return null;
+  if (variant === 'normal') return `eagler:solo-save:${replayStorageLocation(game).database}`;
+  if (variant !== 'multiplayer') return null;
   const product = multiplayerProductIdForGame(game);
   if (!product) throw new Error('Missing multiplayer storage identity');
   return `eagler:multiplayer-save:${replayStorageLocation(product).database}`;
@@ -61,7 +66,7 @@ function claimWriterConnection(factory: IDBFactory, key: string): Promise<IDBDat
   });
 }
 
-export async function reserveSaveWriter(host: SaveHost, key: string): Promise<RoomSaveWriter | null> {
+export async function reserveSaveWriter(host: SaveHost, key: string): Promise<RuntimeSaveWriter | null> {
   let fast: ProductLock | null = null;
   try {
     // Web Locks reject busy requests without queuing. Tabs with different
