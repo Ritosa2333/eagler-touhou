@@ -410,7 +410,20 @@ async function resumeForegroundAudio(forcePause=false){
  if(forcePause)core.sdl_loop_pause(1);
  return resumeRuntimeAudio(Module,core,()=>(!localReplay.active||!localReplay.audioPaused)&&!!core&&!!app&&launched&&!closing&&!touchRetired&&ownsTouchDocument()&&!document.hidden);
 }
-async function stop(){if(closing)return;if(roomOwned&&!options.replayViewer){closing=true;try{await save();await command({command:'return-room'});emit('room-menu');}finally{closing=false;}return;}roomHud?.close();closing=true;localReplay.close();spectatorPlayback.stop();invalidateTouches();calibration?.stop();clearKeyboard();try{practice?.close();core.sdl_loop_stop();await save();core.sdl_game_close();window.dispatchEvent(new CustomEvent('touhou-midi-close'));await sync(false);app=0;launched=false;emit('exit',{code:0,status:'success'});}finally{removeResourceTraceHostButton();closing=false;}}
+async function stop(leaveRun=false){
+ if(closing)return;
+ if(roomOwned&&!options.replayViewer){
+  const serial=launchSerial;
+  closing=true;
+  try{
+   await save();
+   if(!launched||launchSerial!==serial||touchRetired||!ownsTouchDocument())return;
+   await command({command:'return-room',leaveRun,launchSerial:serial});
+   emit('room-menu');
+  }finally{closing=false;}
+  return;
+ }
+ roomHud?.close();closing=true;localReplay.close();spectatorPlayback.stop();invalidateTouches();calibration?.stop();clearKeyboard();try{practice?.close();core.sdl_loop_stop();await save();core.sdl_game_close();window.dispatchEvent(new CustomEvent('touhou-midi-close'));await sync(false);app=0;launched=false;emit('exit',{code:0,status:'success'});}finally{removeResourceTraceHostButton();closing=false;}}
 let localReplayStart=0;
 const localReplay=createNativeLocalReplay({core:()=>core,module:()=>Module,
  physical:value=>root()+'/'+storage.relativeSave(value),stopLoop:()=>{clearKeyboard();core.sdl_loop_stop();},pauseAudio:paused=>core.sdl_loop_pause(+paused),resumeAudio:()=>resumeForegroundAudio(),
@@ -522,30 +535,37 @@ async function command(message){
  }
  case 'spectator-playback':return spectatorPlayback.command(message);
  case 'playback':if(!launched||options.replayViewer!==true)throw Error('请先打开录像管理器');return localReplay.command(message);
- case 'prepare-room':roomOwned=true;{
+ case 'prepare-room':{
   if(!multiplayerRuntime||launched)throw Error('Invalid room preview owner');
+  roomOwned=true;
   await initializeTitle({roomTitle:true});
   if(!core.sdl_room_preview())throw Error('Native room preview rejected');
   roomPreview=true;core.sdl_loop_start();
   const deadline=performance.now()+60000;
   while(!core.sdl_room_preview_ready()){
-   if(closing||touchRetired||performance.now()>deadline)throw Error('Native room title did not become ready');
+   if(closing||touchRetired||!ownsTouchDocument()||performance.now()>deadline)throw Error('Native room title did not become ready');
    await new Promise(requestAnimationFrame);
   }
   return {presented:true};
  }
- case 'return-room':roomOwned=true;{
+ case 'return-room':{
+  if(message.leaveRun===true&&(!launched||!Number.isSafeInteger(launchSerial)||launchSerial<1||
+     message.launchSerial!==launchSerial||touchRetired||!ownsTouchDocument()))
+   throw Error('Expired TH08 room launch');
   if(!multiplayerRuntime||!core.sdl_room_return)throw Error('Room menu return is unavailable');
+  roomOwned=true;
+  if(message.leaveRun===true&&options.netplayMode==='lan'&&!options.netplaySpectator&&!options.replayViewer)
+   globalThis.__eaglerPeerTransport?.notifyRunDeparture?.();
   roomHud?.close();spectatorPlayback.stop();calibration?.stop();clearKeyboard();core.sdl_loop_stop();
   if(!core.sdl_room_return())throw Error('Native room return rejected');
   roomPreview=true;core.sdl_loop_pause(document.hidden?1:0);core.sdl_loop_start();const deadline=performance.now()+60000;
   while(!core.sdl_room_preview_ready()){
-   if(closing||touchRetired||performance.now()>deadline)throw Error('Native room title did not become ready');
+   if(touchRetired||!ownsTouchDocument()||performance.now()>deadline)throw Error('Native room title did not become ready');
    await new Promise(requestAnimationFrame);
   }
   launched=false;launchSettled=false;return {presented:true};
  }
- case 'launch':launchSerial=Number(message.launchSerial)||0;await launch();return {};
+ case 'launch':if(!launched){launchSerial=Number(message.launchSerial)||0;await launch();}return {};
  case 'sync':await save();return {};
  case 'list':return {files:listLocalReplayFiles(Module.FS,root(),storage.relativeSave,path=>({path:multiplayerRuntime?path:exportReplayName(path,Module.FS.readFile(root()+'/'+path),8)}))};
  case 'read':{let path=storage.relativeSave(message.path);if(!multiplayerRuntime&&path.endsWith('.rpyx'))path=path.slice(0,-1);return {bytes:Array.from(Module.FS.readFile(root()+'/'+path))};}
@@ -590,7 +610,10 @@ const initialized=(async()=>{
   beforeMount(){window.Module=Module;window.FS=Module.FS;observeMusicWrites(Module,core,game);}});
  practice=createPractice({core,getApp:()=>app,canvas,clearKeys:clearKeyboard,setMusic:value=>core.sdl_music_enabled(value),setPaused:value=>core.sdl_loop_pause(value||document.hidden?1:0)});
  Module.FS.mkdirTree(storage.namespace+'/replay');await migrateSaves();await mountData();cstring('#screen',core.sdl_canvas);
- roomHud=createRoomHud?.({module:Module,heap:()=>new Uint8Array(core.memory.buffer),clearKeys:clearKeyboard,onReturn:()=>void stop().catch(error)});
+ roomHud=createRoomHud?.({module:Module,heap:()=>new Uint8Array(core.memory.buffer),clearKeys:clearKeyboard,onReturn:()=>{
+  const serial=launchSerial;
+  enqueue(()=>{if(launched&&serial===launchSerial)return stop(true);});
+ }});
  if(roomHud)window.__eaglerRoomHud=roomHud;
  Module.runtimePrepare=()=>!document.hidden;
  calibration=createAdonisCalibration?.({core,getApp:()=>app,getOptions:()=>options,emit,game,

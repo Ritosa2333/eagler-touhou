@@ -1,3 +1,4 @@
+import {multiplayerRuntimeIdentity} from '../../ports/th08-mp/web/sdl-runtime/multiplayer-host.mjs';
 import test from 'node:test';
 import {checkKeyboardOwnership, controls, count, direct, events, gate, inputDuringWait, settle, shellPaths} from '../runtime/live-input.mjs';
 import assert from 'node:assert/strict';
@@ -52,6 +53,8 @@ async function harness({multiplayer=true,holdInitialization=false}={}){
     sdl_game_initialize(){++native.initializations;return 1;},
     sdl_loop_pause:value=>calls.push(['pause',value]),sdl_loop_start:()=>calls.push(['start']),sdl_loop_stop:()=>calls.push(['stop']),
     sdl_music_enabled(){},sdl_music_source(){},sdl_ogg_decode_mode(){},save(){},
+    sdl_room_preview:()=>1,sdl_room_preview_ready:()=>1,
+    sdl_room_return(){calls.push(['return']);return 1;},
     sdl_game_status:()=>64,sdl_stats:()=>128,sdl_audio_stats:()=>192,
     multiplayer_netplay_status:()=>320,multiplayer_replay_status:()=>256,multiplayer_replay_request:()=>0,
     multiplayer_replay_viewer:()=>1,multiplayer_replay_reopen(){++native.reopens;heap[256/4+9]=0;begin();return 512;},
@@ -89,7 +92,7 @@ async function harness({multiplayer=true,holdInitialization=false}={}){
     './motion-replay.mjs':{exportReplayName:path=>path,importReplayName:path=>path},
     './save-storage.mjs':{initializeSaveStorage:async({beforeMount,sync})=>{beforeMount();await sync(true);return {
       namespace:'/saves',root:()=>'/saves',relativeSave:path=>path};},migrateLegacySaves:async()=>{}},
-    './multiplayer-host.mjs':{validateMultiplayerOptions:options=>options.netplayMode==='lan'?
+    './multiplayer-host.mjs':{multiplayerRuntimeIdentity,validateMultiplayerOptions:options=>options.netplayMode==='lan'?
       {seed:1234,adonisMode:0,spectator:!!options.netplaySpectator}:null,
       configureMultiplayer:async()=>{},updateNetworkDiagnostics(){},networkError:()=>''},
     './adonis-calibration.mjs':{createAdonisCalibration:()=>({stop(){},start(){},pump(){}})},
@@ -119,7 +122,7 @@ async function harness({multiplayer=true,holdInitialization=false}={}){
   };
   const ack=request=>acknowledgments.find(message=>message.request===request);
   const request=async fields=>{const id=send(fields);await until(()=>ack(id),'ACK '+fields.command);assert.equal(ack(id).ok,true,ack(id).error);return ack(id);};
-  return {context,core,Module,native,calls,errors,document,window,frame,parent,send,ack,request,
+  return {context,core,Module,native,calls,errors,notifications,document,window,frame,parent,send,ack,request,
     async ready(){initialization.release();await until(()=>notifications.some(message=>message.event==='ready')||errors.length,'shell ready');assert.deepEqual(errors,[]);},
     async start(extra={}){
       await this.ready();await request({command:'configure',language:'lang_ja',music:'none',
@@ -239,3 +242,39 @@ test('real shell: letterbox pointers share lifecycle eligibility and cannot revi
   pointer('pointerdown',60);assert.equal(count(h,'touch'),3);
 });
 
+test('only an explicit departure from the active TH08 launch notifies its peer', async()=>{
+  const h=await harness();
+  await h.ready();
+  await h.request({command:'configure',music:'none',options:{}});
+  await h.request({command:'prepare-room'});
+  const start=async(launchSerial,spectator=false)=>{
+    await h.request({command:'configure',music:'none',options:{netplayMode:'lan',netplaySpectator:spectator}});
+    await h.request({command:'launch',launchSerial});
+    h.context.__eaglerPeerTransport={notifyRunDeparture(){h.calls.push(['depart',launchSerial]);}};
+  };
+  const leaves=()=>h.calls.filter(([name])=>name==='depart'||name==='return');
+  await start(1);
+  await h.request({command:'return-room'});
+  await start(2);
+  await h.request({command:'launch',launchSerial:99});
+  const stale=h.send({command:'return-room',leaveRun:true,launchSerial:1});
+  await until(()=>h.ack(stale),'expired launch');
+  assert.equal(h.ack(stale).ok,false);
+  assert.deepEqual(leaves(),[['return']]);
+  const reply=await h.request({command:'return-room',leaveRun:true,launchSerial:2});
+  assert.equal(reply.presented,true);
+  assert.deepEqual(leaves(),[['return'],['depart',2],['return']]);
+  const duplicate=h.send({command:'return-room',leaveRun:true,launchSerial:2});
+  await until(()=>h.ack(duplicate),'already returned');
+  assert.equal(h.ack(duplicate).ok,false);
+  await start(3,true);
+  await h.request({command:'return-room',leaveRun:true,launchSerial:3});
+  assert.deepEqual(leaves(),[['return'],['depart',2],['return'],['return']]);
+  await start(4);
+  let previews=0;
+  h.core.sdl_room_preview_ready=()=>++previews>1;
+  await h.window.__th08Runtime.stop(true);
+  assert.equal(previews,2);
+  assert.equal(h.notifications.at(-1).event,'room-menu');
+  assert.deepEqual(leaves().slice(-2),[['depart',4],['return']]);
+});
