@@ -4568,6 +4568,7 @@ for (const role of ['choose', 'player', 'spectator']) test(`a redirected room in
   assert.equal(node('#mpRoomConnection').textContent, api.translate(session.getSnapshot().locale, 'multiplayer.syncingMembers'));
   await React.act(async () => {
     next.message({type: 'state', room: {code: '4079', roomInstance, playerCount: 2, difficulty: 1, phase: 'lobby',
+      ...(roomInstance ? {startSerial: 0} : {}),
       seats: [{clientId: 'room_owner', name: 'A', loadout: 0}, null], spectators: []}});
   });
   await until(() => !!session.getSnapshot().installationJob, 'confirmed game installation');
