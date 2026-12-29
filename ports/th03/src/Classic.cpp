@@ -151,6 +151,12 @@ int drain() {
 }
 th03::host::SoloControls& th03::host::Solo() { return solo; }
 th03::host::MatchControls& th03::host::Match() { return match; }
+void th03::host::SetVolumes(int music, int effects) {
+    if (!::audio) return;
+    music_volume = std::clamp(music, 0, 100);
+    effect_volume = std::clamp(effects, 0, 100);
+    (void)::audio->set_user_volumes(music_external ? 0 : music_volume, effect_volume);
+}
 void th03::host::SetPaths(const std::filesystem::path& content, const std::filesystem::path& save) {
     content_root = content;
     save_root = save;

@@ -1,4 +1,4 @@
-# TH03 原生网页版本
+# TH03 原生核心与网页入口
 
 [适配检查](ADAPTATION.md)
 
@@ -32,6 +32,26 @@ node ports/th03/scripts/dev.mjs
 单机在游戏内的「游戏设置」切换连射和低速移动，在「画面设置」切换画面平滑，三项默认开启。低速开启后，按住 Space 才减速。联机由房间统一决定双方是否可低速；连射默认开启，关闭连射只影响自己。画面平滑只插值渲染位置，不改变游戏逻辑或录像输入。
 
 单机「设置 → 声音设置 → 音乐版本」可选择跟随前端、原版、幺乐团，切换会立即应用，退出设置后保存。前端的音乐选项保留。构建时可将幺乐团 Vol. 4 的 Opus 音轨放在 `ports/th03/web/bgm/akyu`，或通过 `TH03_NATIVE_AKYU` 指向已有音轨目录。
+
+## SDL 单机与本地双人
+
+从本地 th98port 检出或其 Git 归档构建，固定版本为 `0139181441e9eb895a311da66aa08463ba98ac54`。需要 C++23、Python 3.10 以上、SDL3、SDL3_ttf 和 nlohmann_json。未安装 JSON 包时可用 `-DFETCHCONTENT_SOURCE_DIR_JSON=/path/to/json` 指定本机源码。构建只写构建目录，不下载游戏或上游源码。
+
+```sh
+cmake -S ports/th03 -B build/th03 -DTH03_SOURCE=/path/to/th98port
+cmake --build build/th03 --parallel 2
+ctest --test-dir build/th03 --output-on-failure
+build/th03/th03 --content /path/to/th03.data --save /path/to/solo --fonts common/fonts
+cmake -S ports/th03 -B build/th03mp -DTH03_SOURCE=/path/to/th98port -DTH03_MULTIPLAYER=ON
+cmake --build build/th03mp --parallel 2 --target th03-mp
+build/th03mp/th03-mp --content /path/to/th03.data --save /path/to/versus --fonts common/fonts
+```
+
+`--content` 还可以指向包含 `th03.data` 的目录，或解包后的 `native-th03` 目录。指定 `--archive` 时从该数据包读取游戏，保留 `--content` 下的共享字体。退出时清理本次临时资源树。未指定 `--save` 时按入口选择不同的 SDL 用户目录。缺少机器字体和 New Classic 字形包的版本使用上游 Classic 玩法，按需从共享字体绘字。New Classic 内容仍按上游档案校验，两种模式的菜单和录像功能有别。
+
+第一席使用方向键、Z、X、Shift、Space、Esc 和 Enter，第二席使用 WASD、J、L、K 和 Ctrl。支持 SDL 手柄。F11 切换全屏。桌面 `th03-mp` 和 Android `libth03mp.so` 当前提供本地双人对战，远程房间仍使用网页入口。
+
+在 `TH03_TEST_CLASSIC` 指定编译好的 `classic.js`，并在 `TH03_TEST_DATA` 指定自备的 `th03.data` 后，运行 `node --test tests/th03/native-controls.test.mjs` 可比较旧入口和新核心的逐帧输入，并在 Chromium 验证真实对局的快照恢复与旁观输入。
 
 ## 更新包
 
