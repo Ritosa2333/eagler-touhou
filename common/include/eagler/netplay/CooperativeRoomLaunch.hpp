@@ -29,7 +29,7 @@ struct CooperativeRoomLaunch {
         return value.get<Word>();
     }
 
-    CooperativeRoomLaunch(const Json& launch, const std::string& product) {
+    CooperativeRoomLaunch(const Json& launch, const std::string& product, Word maxDifficulty = 4) {
         const auto& room = launch.at("room");
         const auto& seats = room.at("seats");
         if (!seats.is_array() || (seats.size() != 2 && seats.size() != 3))
@@ -51,7 +51,7 @@ struct CooperativeRoomLaunch {
         seat = spectator ? 0 : Number(launch.at("seat"),count-1);
         seed = Word(std::stoul(code) & 0xffffu);
         session = io::RoomSessionIdentity(product + ":" + product + "-" + code + ":" + std::to_string(run));
-        difficulty = room.contains("difficulty") ? Number(room.at("difficulty"),4) : 1;
+        difficulty = room.contains("difficulty") ? Number(room.at("difficulty"),maxDifficulty) : 1;
         mode = room.contains("adonisMode") ? Number(room.at("adonisMode"),2) : 0;
         delay = mode == 1 && room.contains("inputDelay") ? Number(room.at("inputDelay"),9) : 0;
         automatic = mode == 1 && room.value("inputDelayAuto",false);

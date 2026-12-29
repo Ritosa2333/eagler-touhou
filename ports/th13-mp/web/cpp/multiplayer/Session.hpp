@@ -239,7 +239,7 @@ public:
     bool HasRollbackRequest() const { return rollback_pending_; }
     bool PredictedFrame() const;
 
-    std::uint32_t SimFrame() const { return sim_frame_; }
+    std::uint32_t SimFrame() const { return active_ ? runtime_.NextFrame() : 0; }
     double IntervalScale() const { return runtime_.IntervalScale(); }
     bool Correcting() const { return runtime_.Correcting(); }
     std::uint32_t ConfirmedThrough() const { return runtime_.ConfirmedThroughAll(); }
@@ -289,12 +289,11 @@ private:
     std::size_t timing_head_ = 0, timing_count_ = 0;
     std::uint64_t timing_overflow_ = 0;
     GameRandom* visual_rng_ = nullptr;
-    std::uint32_t sim_frame_ = 0;
     bool simulating_ = false;
     bool world_finished_ = false, world_completed_ = false, spectator_finished_ = false;
     bool active_ = false;
     bool frame_simulated_ = false;
-    bool frame_granted_ = false;
+    Netplay::FrameDecision granted_decision_{};
     bool prediction_barrier_ = false;
     bool rollback_pending_ = false;
     bool rollback_failed_ = false;

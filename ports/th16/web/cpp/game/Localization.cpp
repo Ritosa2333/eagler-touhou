@@ -1,3 +1,4 @@
+#include "FilePath.hpp"
 #include "Localization.hpp"
 #include "SpellPracticeTable.hpp"
 
@@ -12,7 +13,7 @@ u32 le32(const u8* p) { return u32(le16(p)) | (u32(le16(p + 2)) << 16); }
 }  // namespace
 
 void Localization::load() {
-    enabled_ = std::ifstream(root + "runtime-language.txt").good();
+    enabled_ = std::ifstream(native_file_path(root + "runtime-language.txt")).good();
     const char* files[TableCount] = {
         "localization/spells.etl", "localization/themes.etl",
         "localization/musiccmt.etl", "localization/music-warning.etl",
@@ -47,7 +48,7 @@ bool Localization::read(const char* name, std::vector<u8>& bytes) const {
     for (char& c : path) if (c == '\\') c = '/';
     if (path.empty() || path.front() == '/' || path.find("..") != std::string::npos ||
         path.find(':') != std::string::npos) return false;
-    std::ifstream file(root + path, std::ios::binary | std::ios::ate);
+    std::ifstream file(native_file_path(root + path), std::ios::binary | std::ios::ate);
     if (!file) return false;
     const auto length = file.tellg();
     if (length <= 0 || length > std::streamoff(kMaxResourceBytes)) return false;

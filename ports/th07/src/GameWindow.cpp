@@ -255,7 +255,7 @@ RenderResult GameWindow::Render()
     }
 
     this->accumulator += elapsed;
-#ifdef __EMSCRIPTEN__
+#if defined(__EMSCRIPTEN__) || defined(EAGLER_CALLBACK_HOST)
     const bool limitPresentationTo60 = EaglerOptions::LimitPresentationTo60();
 #else
     constexpr bool limitPresentationTo60 = false;
@@ -301,7 +301,9 @@ RenderResult GameWindow::Render()
             lastSimulationTickAdvanced = true;
         }
         Netplay::Th07DeterminismProbe::AfterSimulationTick(chainRes);
+#ifndef EAGLER_CALLBACK_HOST
         Netplay::Th07LanCoreProbe::OnSimulationTick();
+#endif
 #else
         chainRes = g_Chain.RunCalcChain();
 #endif
@@ -618,7 +620,11 @@ ZunResult GameWindow::CreateGameWindow()
     SDL_SetHint(SDL_HINT_TOUCH_MOUSE_EVENTS, "1");
     SDL_SetHint(SDL_HINT_MOUSE_TOUCH_EVENTS, "0");
 
+#ifdef EAGLER_CALLBACK_HOST
+    if (!SDL_Init(SDL_INIT_VIDEO | SDL_INIT_GAMEPAD))
+#else
     if (!SDL_Init(SDL_INIT_VIDEO))
+#endif
     {
         g_GameErrorContext.Fatal("Direct3D オブジェクトは何故か作成出来なかった\n");
         return ZUN_ERROR;

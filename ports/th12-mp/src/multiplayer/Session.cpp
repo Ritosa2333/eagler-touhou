@@ -41,10 +41,8 @@ bool Session::simulate(const Netplay::FrameDecision& decision){
   records_.push_back(std::move(record));return true;
 }
 bool Session::commit(){
-  if(network.Correcting()||network.RollbackFrame()!=Netplay::INVALID_FRAME)return true;
-  auto confirmed=network.Confirmed();const auto last=network.LastFrame();
-  if(confirmed==Netplay::INVALID_FRAME||last==Netplay::INVALID_FRAME)return true;
-  const auto through=std::min(confirmed,last);
+  const auto through=network.OutputLimit();
+  if(through==Netplay::INVALID_FRAME)return true;
   if(network.AllowsRollback()&&!network.SetCommitLimit(through))return fail("TH12 confirmed frame fence failed");
   if(!replay_.Recording()&&!replay_.Begin(network.Setup(),uint64_t(std::time(nullptr))))return fail("TH12 Replay initialization failed");
   while(!records_.empty()&&records_.front().frame<=through){

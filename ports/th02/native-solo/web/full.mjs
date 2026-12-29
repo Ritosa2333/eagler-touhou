@@ -298,7 +298,7 @@ export async function playFull(canvas, content = new URL('./content/', import.me
     const focus = () => {
         const next=!document.hidden&&(hosted?parent.document.hasFocus():document.hasFocus());
         wasm._soew_host_focus(next);
-        if(focused&&!next)onFocusLost?.();
+        if(focused&&!next){wasm._soew_full_virtual_reset();onFocusLost?.();}
         focused=next;
     };
     listen(window,'focus',focus);
@@ -361,6 +361,8 @@ export async function playFull(canvas, content = new URL('./content/', import.me
     const player = {key:deliverKey, focused:()=>focused, unlock:unlockAudio, stop, sync:() => sync(false),
         setAudioLevels:(music,effects)=>wasm._soew_full_audio_levels(music,effects),
         inputScene:(x=-1,y=-1)=>wasm._soew_full_input_scene(x,y),
+        virtualHeld:()=>wasm._soew_full_virtual_held(),
+        sampleVirtual(mask,physical){if(wasm._soew_full_virtual_input(mask,physical))unlockAudio();},
         panelPointer({type,x,y}){
             if(type==='cancel')wasm._soew_host_pointer(533,0,0,0);
             else wasm._soew_host_pointer({down:513,move:512,up:514}[type],
@@ -372,26 +374,21 @@ export async function playFull(canvas, content = new URL('./content/', import.me
             musicTrack:wantedTrack,playing:music.playing&&(!confirmedCoop||confirmedCoop.music===3||pcm.playing)&&
                 !roomPaused&&!playbackPaused&&!audioPaused&&audio?.state==='running',
             ...(confirmedCoop?{sfx:wasm._soew_full_coop_effects(),paused:roomPaused}: {})}})};
-    const pendingAudio=new Map();
     if (confirmedCoop) player.confirmed = {
         restore(frame) {
             if(!wasm._soew_full_coop_restore(frame))throw Error('SoEW rollback snapshot unavailable');
-            for(const at of pendingAudio.keys())if(at>=frame)pendingAudio.delete(at);
         },
         confirm(frame) {
-            const audio=pendingAudio.get(frame);
-            if(!audio)return;
-            if(!wasm._soew_full_coop_confirm(frame))throw Error('SoEW confirmation out of sequence');
-            syncConfirmedAudio(...audio);
-            pendingAudio.delete(frame);
+            const status=wasm._soew_full_coop_confirm(frame);
+            if(!status)throw Error('SoEW confirmation out of sequence');
+            if(status===2)syncConfirmedAudio();
         },
         step(frame, masks, speculative=false) {
             if(speculative&&!wasm._soew_full_coop_save(frame))throw Error('SoEW rollback capture failed');
             wasm._soew_full_coop_audio_gate(playbackPaused);
             const result = wasm._soew_full_confirmed_step(frame,...masks);
             if (!result) throw Error(lastError ?? 'SoEW refused the confirmed frame');
-            if(speculative)pendingAudio.set(frame,[Boolean(wasm._soew_full_coop_paused()),wasm._soew_full_coop_track()]);
-            else syncConfirmedAudio();
+            if(!speculative)syncConfirmedAudio();
             return result === 2;
         },
         hash: () => wasm._soew_full_confirmed_hash() >>> 0,

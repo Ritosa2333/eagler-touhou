@@ -129,4 +129,7 @@ struct SoundPlayer
 #endif
 };
 
+#ifdef EAGLER_CALLBACK_HOST
+void ApplyLauncherVolume(int music, int effects, bool committed);
+#endif
 extern SoundPlayer g_SoundPlayer;

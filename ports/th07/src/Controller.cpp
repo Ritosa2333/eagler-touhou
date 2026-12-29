@@ -1,3 +1,9 @@
+#ifdef EAGLER_CALLBACK_HOST
+#include <eagler/input/SdlCallbackInput.hpp>
+#ifdef TH_ENABLE_NETPLAY
+#include <eagler/overlay/RoomChat.hpp>
+#endif
+#endif
 #include "EaglerOptions.hpp"
 #include "browser-gamepad-input.hpp"
 #include "Controller.hpp"
@@ -48,7 +54,12 @@ u32 Controller::SetButton(u16 *outButtons, i32 controllerButton, u32 thButton)
 
 u16 Controller::GetControllerInput(u16 buttons)
 {
+#ifdef EAGLER_CALLBACK_HOST
+    if (eagler::touch::CapturesInput()) return 0;
+    const int mapped = eagler::input::GameplayPad(-1);
+#else
     const int mapped = eagler::input::BrowserGamepadState();
+#endif
     if (mapped >= 0)
     {
         buttons |= static_cast<u16>(mapped & 0x1ff);
@@ -180,7 +191,11 @@ u16 Controller::GetInput()
 
     if (!EaglerOptions::BrowserKeyboardAvailable())
     {
+#ifdef EAGLER_CALLBACK_HOST
+        const bool *keys = eagler::input::GameplayKeys(eagler::touch::CapturesInput());
+#else
         const bool *keys = SDL_GetKeyboardState(NULL);
+#endif
 
         buttons |= KEY_PRESSED(SDL_SCANCODE_UP, TH_BUTTON_UP);
         buttons |= KEY_PRESSED(SDL_SCANCODE_DOWN, TH_BUTTON_DOWN);
@@ -236,6 +251,11 @@ u16 Controller::GetInput()
             buttons |= TH_BUTTON_UP;
     }
     buttons |= Touch::GetButtonBits();
+#if defined(EAGLER_CALLBACK_HOST) && defined(TH_ENABLE_NETPLAY)
+    if (eagler::overlay::RoomChatCapturesKeyboard()) buttons = 0;
+    buttons = eagler::overlay::FilterRoomMenuInput(buttons, {TH_BUTTON_UP, TH_BUTTON_DOWN,
+        TH_BUTTON_LEFT, TH_BUTTON_RIGHT, TH_BUTTON_SHOOT | TH_BUTTON_ENTER, TH_BUTTON_BOMB | TH_BUTTON_MENU});
+#endif
     buttons = PracticeRuntime::FilterGameplayInput(buttons);
 #ifdef TH_ENABLE_NETPLAY
     return Netplay::Input::ResolveLocal(buttons);

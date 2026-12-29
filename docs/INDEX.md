@@ -1,6 +1,6 @@
 # 文档总表
 
-共 890 份可读文档，包含贡献入口、适配说明、服务文档、生成报告、许可证和历史记录。由 `npm run docs:index` 更新。
+共 894 份可读文档，包含贡献入口、适配说明、服务文档、生成报告、许可证和历史记录。由 `npm run docs:index` 更新。
 
 项目说明按当前目录重写；许可证保留原文，生成报告由各自工具更新。原有 498 份 Markdown 的逐篇去向见[旧文档去向](history/INDEX.md)。
 
@@ -30,7 +30,7 @@
 | 作品入口 | [ports/README.md](../ports/README.md) | 选择游戏 |
 | 作品入口 | [ports/th01/README.md](../ports/th01/README.md) | TH01 主项目适配 |
 | 作品入口 | [ports/th02/README.md](../ports/th02/README.md) | TH02 东方封魔录 · SoEW Native |
-| 作品入口 | [ports/th03/README.md](../ports/th03/README.md) | TH03 原生网页版本 |
+| 作品入口 | [ports/th03/README.md](../ports/th03/README.md) | TH03 原生核心与网页入口 |
 | 作品入口 | [ports/th04/README.md](../ports/th04/README.md) | th04 ｜ 从主启动器进入 |
 | 作品入口 | [ports/th05-mp/README.md](../ports/th05-mp/README.md) | 東方怪綺談 ｜ 原生多人版 |
 | 作品入口 | [ports/th05/README.md](../ports/th05/README.md) | 東方怪綺談 ｜ uth05win for Eagler |
@@ -732,6 +732,10 @@
 | 许可证与声明 | [ports/th02/native-solo/LICENSE](../ports/th02/native-solo/LICENSE) | LICENSE |
 | 许可证与声明 | [ports/th02/native-solo/LICENSE-MIT-ORIGINAL](../ports/th02/native-solo/LICENSE-MIT-ORIGINAL) | LICENSE MIT ORIGINAL |
 | 许可证与声明 | [ports/th02/native-solo/NOTICE](../ports/th02/native-solo/NOTICE) | NOTICE |
+| 许可证与声明 | [ports/th03/src/licenses/98fmplayer.LICENSE](../ports/th03/src/licenses/98fmplayer.LICENSE) | 98fmplayer |
+| 许可证与声明 | [ports/th03/src/licenses/TinySoundFont.LICENSE](../ports/th03/src/licenses/TinySoundFont.LICENSE) | TinySoundFont |
+| 许可证与声明 | [ports/th03/src/licenses/unifont.LICENSE](../ports/th03/src/licenses/unifont.LICENSE) | unifont |
+| 许可证与声明 | [ports/th03/src/licenses/ymfm.LICENSE](../ports/th03/src/licenses/ymfm.LICENSE) | ymfm |
 | 许可证与声明 | [ports/th04/web/room-ui-assets/LICENSE.txt](../ports/th04/web/room-ui-assets/LICENSE.txt) | MIT License |
 | 许可证与声明 | [ports/th04/web/vendor/dosbox-x/LICENSE](../ports/th04/web/vendor/dosbox-x/LICENSE) | LICENSE |
 | 许可证与声明 | [ports/th04/web/vendor/dosbox-x/NOTICE.md](../ports/th04/web/vendor/dosbox-x/NOTICE.md) | DOSBox-X / js-dos runtime for TH04 |

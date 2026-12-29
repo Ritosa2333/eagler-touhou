@@ -1,37 +1,42 @@
-import {execFileSync} from 'node:child_process';
-import {mkdtempSync, rmSync} from 'node:fs';
-import {tmpdir} from 'node:os';
 import {join, resolve} from 'node:path';
 import test from 'node:test';
+import {runFrameTests} from '../runtime/frame-driver.mjs';
+import {common, cpp, runCpp, sdk} from './portable-cpp.mjs';
 
-const root = resolve(import.meta.dirname, '../..');
-const title = resolve(root, 'ports/th08-mp/web/cpp/multiplayer');
-const common = resolve(root, 'common/core/netplay');
+const title = join(cpp, 'multiplayer');
+const core = join(common, 'core/netplay');
+const sessions = [join(title, 'SessionSetup.cpp'), join(title, 'NetplayRuntime.cpp')];
+const transport = ['NetplayProtocol', 'NetplayCore', 'NetplaySession'].map(name => join(core, name + '.cpp'));
+const replay = [join(title, 'ReplayArchive.cpp'), join(core, 'InputReplay.cpp')];
+const baseline = process.env.TH08_NETPLAY_BASELINE;
 
-function check(t, scenario, extra, runtime = title) {
-  const out = mkdtempSync(join(tmpdir(), 'th08-netplay-'));
-  t.after(() => rmSync(out, {recursive: true, force: true}));
-  const program = join(out, process.platform === 'win32' ? 'test.exe' : 'test');
-  const options = {cwd: out, stdio: 'inherit', windowsHide: true};
-  execFileSync(process.env.CXX || 'g++', [
-    '-std=c++17', '-UNDEBUG', '-fno-exceptions', '-fno-rtti', '-DTH_ENABLE_MULTIPLAYER_GAMEPLAY=1',
-    '-I' + runtime, '-I' + title, '-I' + resolve(root, 'ports/th08-mp/tests'),
-    '-I' + resolve(root, 'common/include'),
-    join(title, 'SessionSetup.cpp'), join(runtime, 'NetplayRuntime.cpp'),
-    ...['NetplayProtocol','NetplayCore','FrameDriver','NetplaySession'].map(name => join(common, name + '.cpp')),
-    ...extra, join(import.meta.dirname, scenario), '-o', program,
-  ], options);
-  execFileSync(program, [], options);
-}
+test('th08 catches up to on-time input, closes correction and replays only confirmed frames', async t => {
+  if (!sdk && !baseline) {
+    return runFrameTests(t, {
+      title, sources: [...sessions, ...replay],
+      scenarios: ['netplay-runtime', 'replay-archive'].map(name => join(import.meta.dirname, name + '-test.cpp')),
+    });
+  }
 
-test('th08 catches up to on-time input and closes correction before the next live frame', t => {
-  // A frozen NetplayRuntime.cpp/.hpp pair can reproduce the old frontier bug.
-  const baseline = process.env.TH08_NETPLAY_BASELINE;
-  check(t, 'netplay-runtime-test.cpp', [], baseline ? resolve(baseline) : title);
+  // Keep a frozen runtime pair isolated from the current Replay and capture owners.
+  const runtime = baseline ? resolve(baseline) : title;
+  await t.test('netplay-runtime', child => runCpp(child, 'netplay-runtime', {
+    flags: ['-I' + runtime],
+    sources: [join(title, 'SessionSetup.cpp'), join(runtime, 'NetplayRuntime.cpp'), ...transport],
+  }));
+  await t.test('replay-archive', child => runCpp(child, 'replay-archive', {
+    sources: [...sessions, ...transport, ...replay],
+  }));
 });
 
 test('th08 reuses sent captures across an early stage boundary and commits only simulated frames', t => {
-  check(t, 'network-capture-boundary-test.cpp', [
-    join(title, 'NetworkConnection.cpp'), join(common, 'SessionChannel.cpp'),
-  ]);
+  // This test supplies its own recording transport to observe packets emitted by NetworkConnection.
+  const connection = process.env.TH08_CONNECTION_BASELINE
+    ? resolve(process.env.TH08_CONNECTION_BASELINE) : join(title, 'NetworkConnection.cpp');
+  return runCpp(t, 'network-capture-boundary', {
+    sources: [connection, ...sessions, ...transport, join(core, 'SessionChannel.cpp')],
+  });
 });
+
+test('th08 ECL rollback ignores padding and preserves adjacent script state',
+  t => runCpp(t, 'canonical-context', {flags: ['-Wno-invalid-offsetof']}));

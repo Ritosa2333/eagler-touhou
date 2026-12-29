@@ -16,11 +16,11 @@ Flutter 校验 DATA 和运行包身份，再向 Relay 发送准备。游戏通�
 
 启动器按运行库目录生成单人和多人设置。判定点、同步和音乐按本次启动快照传递。th09 和 th11 支持流式 OGG，th08、th08mp、th10 和 th10mp 还支持全量解码。使用 `resourceComponents` 的作品在缺少外部音乐目录时关闭音乐。若曲目在 DATA 中，另设 `embeddedMusic`，这样单独挂载语言包时仍可播放内置音乐。选择关闭音乐时两种来源均传 `--no-music`。音乐导入与实机听音单独验收。
 
-在 `native/` 执行 `flutter build apk --release --target-platform android-arm64`。需要 Android SDK、NDK 28.2.13676358、CMake 3.31.6、JDK 21 与 Node.js 22.18 以上版本。th10 运行时要求 GLES 3，启动器沿原有设备范围。最低 API 跟随 Flutter，当前为 24，实机为 Android 11 arm64。x64 构建入口尚待设备验收。
+在 `native/` 执行 `flutter build apk --release --target-platform android-arm64`。应用使用 Android SDK 36、NDK 28.2.13676358、CMake 3.31.6、JDK 21 与 Node.js 22.18 以上版本。当前锁定的 JNI 插件还需要 SDK 35 和 CMake 3.22.1。th10 运行时要求 GLES 3，启动器沿原有设备范围。最低 API 跟随 Flutter，当前为 24，实机为 Android 11 arm64。x64 构建入口尚待设备验收。
 
 [Android 构建配置](CMakeLists.txt)固定 SDL 3.4.12 和 SDL_ttf 3.2.2 的来源及校验值。[NativeJson.cmake](../cmake/NativeJson.cmake) 固定 Android 使用的 json 3.12.0。`sdl3/java` 来自同版 SDL 发布归档。JNI 类和方法通过 R8 规则保留，依赖许可随 APK 打包。发布配置统一使用 RelWithDebInfo。
 
-验收 APK 时用 `python common/android/check-apk.py APK --readelf LLVM_READELF --abi arm64-v8a --runtime th08 --runtime th08mp --runtime th09 --runtime th10 --runtime th10mp --cmake-build BUILD_DIR`。指定同一 ABI 的构建目录与实际运行库。检查器比对 Flutter 启动参数、Build ID、未剥离符号和动态依赖，并报告各库体积。运行库的 ELF 记录名必须与 APK 中的库名一致，且须导出 SDL 宿主实际调用的 `SDL_main`。需要 SDL_image 的作品共用 `libSDL3_image.so`，检查器按 `IMG_Load_IO` 核对解码入口归属。
+验收 APK 时用 `python common/android/check-apk.py APK --readelf LLVM_READELF --abi arm64-v8a --runtime th08 --runtime th08mp --runtime th09 --runtime th10 --runtime th10mp --cmake-build BUILD_DIR`。指定同一 ABI 的构建目录与实际运行库。Gradle 构建用该 ABI 含 `CMakeCache.txt` 的目录，检查器按其中的 `CMAKE_LIBRARY_OUTPUT_DIRECTORY` 查找未剥离的库。检查器比对 Flutter 启动参数、Build ID、未剥离符号和动态依赖，并报告各库体积。运行库的 ELF 记录名必须与 APK 中的库名一致，且须导出 SDL 宿主实际调用的 `SDL_main`。需要 SDL_image 的作品共用 `libSDL3_image.so`，检查器按 `IMG_Load_IO` 核对解码入口归属。
 
 保留构建时的许可原件。检查器按构建目录的 `android-licenses.tsv` 逐份核对原件与 APK 中的文件。目标在 `EAGLER_ANDROID_LICENSES` 声明专用文件，同名文件须逐字节一致。显式空字符串只表示该目标没有单独打包的声明，报告显示空列表，不能证明已审清全部依赖。只有 APK 时用 `--require-shared-fonts` 替代 `--cmake-build`，私有符号和许可来源未核，`licenseSources` 为 `null`。
 
@@ -47,6 +47,8 @@ th10、th11、th12 和 th15 右下角可查看显示间隔、最近 3 秒峰值�
 设备验收包使用 Android SDK 的 `Instrumentation`，与正式 APK 的依赖隔离。从 `native/android/` 构建 `gradlew assembleReleaseAndroidTest -Ptarget-platform=android-arm64`，分别安装正式包与验收包。验收沿真实启动器启动游戏，由外部 UI 自动化操作，帧时落在 App 私有目录。
 
 设备验证统一使用工具链内 Android SDK 的 `adb`，通过 `adb server-status` 核对常驻服务的路径、版本和 USB 后端。先使用 SDK 默认后端，设备兼容配置与分项证据放在归档中。
+
+验收包的 `game` 参数选择已实现帧时采集的作品，默认 `th10`。`sessions` 指定至少一局，收到本局 `exit` 通知后再开始下一局。验收包核对实际启动作品，按该局的触控和回执路径留证，退出后检查新采集的帧时文件含有样本。th10 普通游戏可传入 `inputLatency`（`stable`、`adaptive` 或 `front`）覆盖本次启动快照。测试录像时省略该参数。
 
 录像先经现有界面导入，再向 `com.touhouonline.touhouonline.test/com.touhouonline.touhouonline.NativeGameDiagnostics` 传入 `replayName`、`stage` 和 `unpacedReplay`。`replayName` 使用入库后的文件名。关卡由调用方明确指定，复用现有 `--stage`，与 Web 的元数据检查和选关分工一致。th10 显式全速验算使用交换间隔 0 并跳过宿主等待；正常速度回放接入 Web 与原生共用的游戏循环，固定 60 Hz 逻辑，高刷额外帧沿已有预测绘制。录像上限与计时采样按实际呈现计数。可选 `limit60` 覆盖本次启动快照，存储偏好不变；退出后回收新的帧时与呈现记录。
 

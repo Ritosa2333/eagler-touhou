@@ -17,6 +17,8 @@ namespace th16::sdl::paths {
 
 #ifndef __EMSCRIPTEN__
 inline std::string assets;    // --data-dir：th16.data 或 th16.dat、thbgm.dat、fonts/、thcrap/th16/
+inline std::string supplied_archive;
+inline std::string language;
 inline std::string saves;     // --save-dir：scoreth16.dat、th16.cfg、replay/th16_XX.rpy
 inline std::string gothic;    // --font：ＭＳ ゴシック
 inline std::string mapping;   // --font-map：CP932 → Unicode 表（131072 字节）
@@ -63,6 +65,7 @@ inline std::string save(std::string_view file = {}) {
 
 // 0x448c10 的档案：启动器数据包 th16.data，其次原版 th16.dat
 inline std::string archive() {
+    if (!supplied_archive.empty()) return supplied_archive;
     const std::string data = asset("th16.data");
     return exists(data) ? data : asset("th16.dat");
 }

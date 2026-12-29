@@ -1,4 +1,7 @@
 #pragma once
+#ifdef EAGLER_CALLBACK_HOST
+#include <SDL3/SDL_init.h>
+#endif
 
 #include <cstdint>
 #ifdef __EMSCRIPTEN__
@@ -22,6 +25,9 @@ int SpectatorControl(const char *run, const char *action, std::uint32_t frame);
 // Production RTC negotiation starts while the title/loading chain is still
 // presenting. Stage 1 must not be dispatched until this becomes true.
 bool TransportReady();
+#ifdef EAGLER_CALLBACK_HOST
+SDL_AppResult PumpRoom();
+#endif
 bool LastTickAdvanced();
 void ReturnToRoom();
 void BeginRoomRun();

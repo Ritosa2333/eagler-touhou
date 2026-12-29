@@ -19,6 +19,42 @@
 #include "pbg3/Pbg3Archive.hpp"
 #include "utils.hpp"
 
+#ifdef EAGLER_CALLBACK_HOST
+#include <eagler/io/SdlCallbackLaunch.hpp>
+using eagler::io::callbackLaunch;
+#include <eagler/io/SdlReadFile.hpp>
+#include "i18n.hpp"
+
+namespace {
+#include "Th06Preload.inc"
+// SDL_IOFromConstMem borrows its backing store for the lifetime of each
+// open archive. No decompressed or extracted cache is written to disk.
+std::vector<std::uint8_t> preload;
+std::string archiveDir;
+}
+
+bool FileSystem::PrepareArchives()
+{
+    namespace fs = std::filesystem;
+    std::error_code error;
+    auto path = fs::u8path(callbackLaunch.archive);
+    if (path.filename() == fs::u8path(TH_JP_CM_DAT_FILE))
+        path = path.parent_path();
+    if (!fs::is_directory(path, error))
+        return eagler::io::ReadSdlFile(callbackLaunch.archive.c_str(), preload, preloadBytes)
+            && preload.size() == preloadBytes;
+    for (const auto &slot : slots)
+    {
+        if (std::string_view(slot.name).find(".DAT") == std::string_view::npos)
+            continue;
+        if (fs::file_size(path / fs::u8path(slot.name), error) != slot.size || error)
+            return false;
+    }
+    archiveDir = eagler::io::SdlCallbackLaunch::Path(path) + "/";
+    return true;
+}
+#endif
+
 u32 g_LastFileSize;
 bool g_LastFileWasRuntimeOverride;
 
@@ -84,7 +120,10 @@ u8 *FileSystem::OpenRuntimeOverride(const char *filepath)
         relative == ".." || relative.rfind("../", 0) == 0 || relative.find("/../") != std::string::npos ||
         (relative.size() >= 3 && relative.compare(relative.size() - 3, 3, "/..") == 0))
         return NULL;
-#ifdef __EMSCRIPTEN__
+#ifdef EAGLER_CALLBACK_HOST
+    const auto &root = callbackLaunch.language;
+    if (root.empty()) return NULL;
+#elif defined(__EMSCRIPTEN__)
     const std::string root = "/thcrap/th06/";
 #else
     const std::string root = "thcrap/th06/";
@@ -102,6 +141,9 @@ std::string FileSystem::GetBasePath(const char *filepath)
 {
     if (filepath == nullptr)
         return {};
+#ifdef EAGLER_CALLBACK_HOST
+    return callbackLaunch.Resource(filepath);
+#endif
 #if defined(TH_EXTERNAL_ASSETS)
     const char *path = nullptr;
 #if defined(__ANDROID__)
@@ -122,7 +164,9 @@ std::string FileSystem::GetPrefPath(const char *filepath)
 {
     while (filepath[0] == '.' && (filepath[1] == '/' || filepath[1] == '\\'))
         filepath += 2;
-#ifdef __EMSCRIPTEN__
+#ifdef EAGLER_CALLBACK_HOST
+    return callbackLaunch.save + filepath;
+#elif defined(__EMSCRIPTEN__)
     return std::string(EaglerOptions::MultiplayerStorageEnabled() ? "/savesth06-multiplayer/" : "/savesth06/") + filepath;
 #elif defined(__ANDROID__) || defined(__APPLE__)
     static char *prefPath = SDL_GetPrefPath("TeamShanghaiAlice", "th06");
@@ -136,7 +180,20 @@ SDL_IOStream *FileSystem::OpenFileStream(const char *filepath, const char *mode)
 {
     if (filepath == NULL || mode == NULL)
         return NULL;
-#if defined(__EMSCRIPTEN__) || defined(__ANDROID__) || defined(__APPLE__)
+#ifdef EAGLER_CALLBACK_HOST
+    if (std::strcmp(mode, "rb") == 0)
+    {
+        for (const auto &slot : slots)
+            if (std::strcmp(filepath, slot.name) == 0)
+            {
+                if (!preload.empty()) return SDL_IOFromConstMem(preload.data() + slot.offset, slot.size);
+                return SDL_IOFromFile((archiveDir + filepath).c_str(), mode);
+            }
+        if (std::strncmp(filepath, "bgm/", 4) == 0)
+            return SDL_IOFromFile(GetBasePath(filepath).c_str(), mode);
+    }
+    return SDL_IOFromFile(GetPrefPath(filepath).c_str(), mode);
+#elif defined(__EMSCRIPTEN__) || defined(__ANDROID__) || defined(__APPLE__)
     const bool writes = std::strchr(mode, 'w') || std::strchr(mode, 'a') || std::strchr(mode, '+');
     const std::string prefPath = GetPrefPath(filepath);
     SDL_IOStream *prefStream = SDL_IOFromFile(prefPath.c_str(), mode);
@@ -159,7 +216,11 @@ SDL_IOStream *FileSystem::OpenFileStream(const char *filepath, const char *mode)
 
 FILE *FileSystem::FopenUTF8(const char *filepath, const char *mode)
 {
-#if defined(__EMSCRIPTEN__) || defined(__ANDROID__) || defined(__APPLE__)
+#ifdef EAGLER_CALLBACK_HOST
+    const std::string saved = GetPrefPath(filepath);
+    filepath = saved.c_str();
+#endif
+#if !defined(EAGLER_CALLBACK_HOST) && (defined(__EMSCRIPTEN__) || defined(__ANDROID__) || defined(__APPLE__))
     const std::string prefPath = GetPrefPath(filepath);
     const bool writes = std::strchr(mode, 'w') || std::strchr(mode, 'a') || std::strchr(mode, '+');
     FILE *file = std::fopen(prefPath.c_str(), mode);
@@ -192,7 +253,9 @@ FILE *FileSystem::FopenUTF8(const char *filepath, const char *mode)
 
 void FileSystem::CreateDir(const char *path)
 {
-#if defined(__EMSCRIPTEN__) || defined(__ANDROID__) || defined(__APPLE__)
+#ifdef EAGLER_CALLBACK_HOST
+    SDL_CreateDirectory(GetPrefPath(path).c_str());
+#elif defined(__EMSCRIPTEN__) || defined(__ANDROID__) || defined(__APPLE__)
     std::filesystem::create_directories(GetPrefPath(path));
 #elif defined(_WIN32)
     _mkdir(path);

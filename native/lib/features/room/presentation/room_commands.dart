@@ -171,8 +171,11 @@ extension RoomCommands on RoomController {
           'spectatorTimeline',
           'challengeMode',
           'challengeKeepBullets',
+          'chapterThreshold',
+          'th19Rules',
         ])
           if (start[key] case final Object value) key: value,
+        'spectatorCount': state.spectators.length,
         'seats': [
           for (final player in state.seats) {'loadout': player?.loadout ?? 0},
         ],

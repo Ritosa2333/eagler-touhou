@@ -50,7 +50,7 @@ public:
 
     // 打开 th16.dat / 建图形与音频设备 / 装载启动幕。无音频设备（无 SDL 或打不开）不致命：仅静音。
     // 原生传入 replay 时不进启动幕与标题：装入该回放直接开局（--replay 验收），物理键盘与手柄不再采样
-    bool initialize(const char* archive_path, u32 render_scale, const char* replay = nullptr);
+    bool initialize(const char* archive_path, u32 render_scale, const char* replay = nullptr, unsigned replay_stage = 0);
     // 固定一个逻辑步（含绘制链）+ Present（测试/步进/不限帧回放用）。返回 false = 致命错误。
     bool step(FrameTiming* timing = nullptr);
     // 按墙钟推进（rAF 时间戳秒），普通速度走 0 或 1 步。练习加速时每步都跑绘制链，

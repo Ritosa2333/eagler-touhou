@@ -1,0 +1,68 @@
+#include "Host.hpp"
+#include <SDL3/SDL.h>
+#include <array>
+#include <stdexcept>
+
+namespace pc98 = eagler::pc98;
+namespace {
+void Check(bool condition, const char* message) {
+    if (!condition) throw std::runtime_error(message);
+}
+
+struct DisplayTest : pc98::Game {
+    int ticks = 0, draws = 0;
+    bool current = false;
+    std::array<std::uint32_t, 4> image{};
+    void SetVolumes(int, int) override {}
+    void Pointer(int, int, float, float) override {}
+    void Cancel() override {}
+    bool Advance(const pc98::Input& input, pc98::Audio&) override {
+        ++ticks;
+        if (ticks == 2) {
+            Check(current, "Missing presentation on surface restore");
+            Check(input.keys[SDL_SCANCODE_Z], "Lost a short press");
+        }
+        if (ticks == 3) {
+            Check(!input.keys[SDL_SCANCODE_Z], "Repeated key pulse");
+            return false;
+        }
+        image.fill(ticks);
+        return true;
+    }
+    const void* Pixels(bool restore) override {
+        if (restore) {
+            Check(ticks == 1 && image[0] == 1, "Restoring a surface advanced the game");
+            current = true;
+        }
+        if (++draws == 1) {
+            SDL_Event event{};
+            for (bool down : {true, false}) {
+                event.type = down ? SDL_EVENT_KEY_DOWN : SDL_EVENT_KEY_UP;
+                event.key.scancode = SDL_SCANCODE_Z;
+                event.key.down = down;
+                Check(SDL_PushEvent(&event), "Cannot simulate key press");
+            }
+            event.type = SDL_EVENT_RENDER_DEVICE_RESET;
+            Check(SDL_PushEvent(&event), "Cannot simulate device reset");
+        }
+        return image.data();
+    }
+};
+}
+
+int main() {
+    if (!SDL_Init(SDL_INIT_VIDEO | SDL_INIT_AUDIO)) return 1;
+    int result = 0;
+    try {
+        DisplayTest game;
+        pc98::Options options;
+        options.vsync = false;
+        pc98::Run(game, options, {"PC-98", .001, {SDL_AUDIO_S32, 2, 48000}, 2, 2});
+        Check(game.ticks == 3 && game.draws >= 3, "Wrong live or restored frame count");
+    } catch (const std::exception& error) {
+        SDL_Log("%s", error.what());
+        result = 1;
+    }
+    SDL_Quit();
+    return result;
+}

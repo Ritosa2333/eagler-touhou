@@ -1,5 +1,6 @@
 #pragma once
 #include <eagler/netplay/ConfirmedInputClock.hpp>
+#include <eagler/netplay/FrameDriver.hpp>
 #include <eagler/netplay/SessionChannel.hpp>
 
 namespace th17::multiplayer {
@@ -58,7 +59,7 @@ public:
     bool capture_input(const Netplay::FrameInput&, std::uint64_t now_ms);
     bool retire(std::uint64_t now_ms);
     Tick tick(World&, bool advance = true);
-    bool repair_pending() const { return replay_end_ != 0 || core_.HasRollbackRequest(); }
+    bool repair_pending() const { return timeline_.Replaying() || core_.HasRollbackRequest(); }
     std::uint32_t next_frame() const;
     std::uint32_t prediction_head() const;
     bool forward_deferred() const { return forward_deferred_; }
@@ -84,6 +85,7 @@ private:
     SessionSetup setup_;
     Netplay::SessionGate gate_;
     Netplay::RollbackCore core_;
+    Netplay::FrameDriver::Timeline timeline_;
     Netplay::SessionChannel channel_;
     Netplay::ConfirmedInputClock capture_clock_;
     std::uint64_t capture_now_us_ = 0;
@@ -94,7 +96,7 @@ private:
     std::uint32_t benchmark_touch_first_=0,benchmark_touch_end_=0;
     bool benchmark_touch_budgeted_=false;
 #endif
-    std::uint32_t next_capture_ = 0, next_commit_ = 0, replay_end_ = 0;
+    std::uint32_t next_capture_ = 0, next_commit_ = 0;
     std::uint32_t corrections_ = 0, resimulated_ = 0;
     const char* error_ = nullptr;
 };

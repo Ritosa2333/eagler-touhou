@@ -17,8 +17,12 @@
 #include "Th07CanonicalHash.hpp"
 #include "Th07RollbackState.hpp"
 #include "NetplayTransportConfig.hpp"
+#ifdef EAGLER_CALLBACK_HOST
+#include <eagler/netplay/SdlCallbackRoom.hpp>
+#else
 #include <eagler/netplay/BrowserPeerTransport.hpp>
 #include <eagler/netplay/WebSocketTransport.hpp>
+#endif
 #include <eagler/netplay/SpectatorStagePlayback.hpp>
 #include <eagler/netplay/SpectatorStagePublisher.hpp>
 #include <eagler/netplay/SpectatorPublicationTail.hpp>
@@ -72,8 +76,13 @@ constexpr std::uint32_t GAME_ID_TH07 = 7;
 static std::uint32_t GameplayAbi() { return TH07_MULTI_NETPLAY_ABI | (MultiplayerGameplay::IsChallengeMode() ? 0x10000u : 0u) | (MultiplayerGameplay::KeepBulletsOnMiss() ? 0x20000u : 0u); }
 constexpr std::uint32_t DEFAULT_TEST_FRAMES = 300;
 
+#ifdef EAGLER_CALLBACK_HOST
+using eagler::netplay::callbackRoom;
+NativeStagePeerTransport g_StageTransport{Netplay::TransportConfig::Profile};
+#else
 WebSocketTransport g_Transport;
-BrowserPeerTransport g_BrowserPeerTransport{Netplay::TransportConfig::Profile};
+BrowserPeerTransport g_StageTransport{Netplay::TransportConfig::Profile};
+#endif
 RollbackCore g_Core;
 class StageDriver final : public FrameDriver
 {
@@ -421,13 +430,13 @@ void RetireGameplaySession()
             auto packet=g_Core.BuildInputPacket(peer,g_SimFrame-1,g_Sequence++,g_LastReceivedSequence);
             packet.senderFrame=g_SimFrame;std::vector<std::uint8_t> wire;
             if(EncodeInputPacket(packet,&wire)){
-                g_BrowserPeerTransport.SendTo(peer,wire.data(),wire.size());
-                g_BrowserPeerTransport.SendRepairTo(peer,wire.data(),wire.size());
+                g_StageTransport.SendTo(peer,wire.data(),wire.size());
+                g_StageTransport.SendRepairTo(peer,wire.data(),wire.size());
             }
         }
     }
     if (!g_SpectatorMode && g_LocalPlayer == 0 && g_SpectatorPublisherReady &&
-        g_ProductionTransportStarted && g_BrowserPeerTransport.IsOpen())
+        g_ProductionTransportStarted && g_StageTransport.IsOpen())
     {
         const bool ended = g_SimFrame && g_SpectatorPublicationTail.Freeze(
             g_SpectatorPublisher, g_Driver.ConfirmedFrame(), g_SimFrame - 1,
@@ -438,7 +447,7 @@ void RetireGameplaySession()
             }, SDL_GetTicks(), {},
             g_Supervisor.curState != SUPERVISOR_STATE_RESTART_FROM_BEGINNING &&
             g_Supervisor.curState != SUPERVISOR_STATE_RESTART_STAGE);
-        if (!ended) g_BrowserPeerTransport.StopSpectators(false);
+        if (!ended) g_StageTransport.StopSpectators(false);
         g_SpectatorPublisherReady = false;
     }
     SetReconcileTimerMode(false);
@@ -452,7 +461,7 @@ void RetireGameplaySession()
         g_SpectatorRunRetired = true;
         if (ProductionLanMode() && g_ProductionTransportStarted)
         {
-            g_BrowserPeerTransport.Close();
+            g_StageTransport.Close();
             g_ProductionTransportStarted = false;
         }
     }
@@ -484,9 +493,10 @@ void RetireGameplaySession()
 
 bool TransportConnect(const char *url)
 {
-    if (ProductionLanMode())
-        return g_BrowserPeerTransport.Connect(url, g_LocalPlayer, g_PlayerCount, true);
-    return g_Transport.Connect(url);
+#ifndef EAGLER_CALLBACK_HOST
+    if (!ProductionLanMode()) return g_Transport.Connect(url);
+#endif
+    return g_StageTransport.Connect(url, g_LocalPlayer, g_PlayerCount, true);
 }
 
 bool ReadSpectatorId(char *out, std::size_t capacity)
@@ -496,6 +506,8 @@ bool ReadSpectatorId(char *out, std::size_t capacity)
         return false;
     EM_ASM({ stringToUTF8(Module.eaglerOptions?.netplaySpectatorId || "", $0, $1); }, out, capacity);
     return out[0] != '\0';
+#elif defined(EAGLER_CALLBACK_HOST)
+    return SDL_strlcpy(out, callbackRoom.launch->client.c_str(), capacity) < capacity;
 #else
     (void)out; (void)capacity;
     return false;
@@ -507,6 +519,8 @@ bool SpectatorModeRequested()
 #ifdef __EMSCRIPTEN__
     return ProductionLanMode() &&
            EM_ASM_INT({ return Module.eaglerOptions?.netplaySpectator ? 1 : 0; }) != 0;
+#elif defined(EAGLER_CALLBACK_HOST)
+    return callbackRoom.launch->spectator;
 #else
     return false;
 #endif
@@ -514,40 +528,62 @@ bool SpectatorModeRequested()
 
 bool TransportIsOpen()
 {
-    return ProductionLanMode() ? g_BrowserPeerTransport.IsOpen() : g_Transport.IsOpen();
+#ifndef EAGLER_CALLBACK_HOST
+    if (!ProductionLanMode()) return g_Transport.IsOpen();
+#endif
+    return g_StageTransport.IsOpen();
 }
 
 bool TransportFailed()
 {
-    return ProductionLanMode() ? g_BrowserPeerTransport.Failed() : g_Transport.Failed();
+#ifndef EAGLER_CALLBACK_HOST
+    if (!ProductionLanMode()) return g_Transport.Failed();
+#endif
+    return g_StageTransport.Failed();
 }
 
 bool TransportSend(const std::uint8_t *data, std::size_t size, bool control = false)
 {
+#ifdef EAGLER_CALLBACK_HOST
+    if (control) return g_StageTransport.SendControl(data, size);
+    for (std::uint8_t peer = 0; peer < g_PlayerCount; ++peer)
+        if (peer != g_LocalPlayer && !g_StageTransport.SendTo(peer, data, size)) return false;
+    return true;
+#else
     if (!ProductionLanMode())
         return g_Transport.Send(data, size);
-    return control ? g_BrowserPeerTransport.SendControl(data, size)
-                   : g_BrowserPeerTransport.Send(data, size);
+    return control ? g_StageTransport.SendControl(data, size)
+                   : g_StageTransport.Send(data, size);
+#endif
 }
 
 bool TransportSendTo(std::uint8_t peer, const std::uint8_t *data, std::size_t size)
 {
-    return ProductionLanMode() && g_BrowserPeerTransport.SendTo(peer, data, size);
+    return ProductionLanMode() && g_StageTransport.SendTo(peer, data, size);
 }
 
 bool TransportPoll(std::vector<std::uint8_t> *packet)
 {
-    return ProductionLanMode() ? g_BrowserPeerTransport.Poll(packet) : g_Transport.Poll(packet);
+#ifndef EAGLER_CALLBACK_HOST
+    if (!ProductionLanMode()) return g_Transport.Poll(packet);
+#endif
+    return g_StageTransport.Poll(packet);
 }
 
 std::size_t TransportBufferedAmount()
 {
-    return ProductionLanMode() ? g_BrowserPeerTransport.BufferedAmount() : g_Transport.BufferedAmount();
+#ifndef EAGLER_CALLBACK_HOST
+    if (!ProductionLanMode()) return g_Transport.BufferedAmount();
+#endif
+    return g_StageTransport.BufferedAmount();
 }
 
 const std::string &TransportLastError()
 {
-    return ProductionLanMode() ? g_BrowserPeerTransport.LastError() : g_Transport.LastError();
+#ifndef EAGLER_CALLBACK_HOST
+    if (!ProductionLanMode()) return g_Transport.LastError();
+#endif
+    return g_StageTransport.LastError();
 }
 
 bool ProbeMode()
@@ -623,6 +659,8 @@ bool ProductionLanMode()
     return EM_ASM_INT({
         return !Module.eaglerRoomPreview && Module.eaglerOptions?.netplayMode === 'lan' ? 1 : 0;
     }) != 0;
+#elif defined(EAGLER_CALLBACK_HOST)
+    return callbackRoom.launch != nullptr;
 #else
     return false;
 #endif
@@ -711,7 +749,7 @@ void PublishConfirmedSpectatorFrames()
                 state.lastSendSucceeded = false;
             }, static_cast<unsigned>(wire.size()));
 #endif
-            const bool result = g_BrowserPeerTransport.SendSpectator(wire.data(), wire.size());
+            const bool result = g_StageTransport.SendSpectator(wire.data(), wire.size());
 #ifdef __EMSCRIPTEN__
             EM_ASM({
                 const state = globalThis.__eaglerNetplaySpectatorPublish ||= {};
@@ -773,7 +811,7 @@ void DisableSpectatorPublisher(std::uint32_t frame, const char *reason)
     g_SpectatorPublisherReady = false;
     g_SpectatorLaneStopped = true;
     if (!reason) reason = "unknown";
-    g_BrowserPeerTransport.StopSpectators(false);
+    g_StageTransport.StopSpectators(false);
     std::printf("netplay spectator TH07: publisher stopped frame=%u reason=%s\n",
                 frame, reason);
 #ifdef __EMSCRIPTEN__
@@ -790,7 +828,7 @@ void DisableSpectatorPublisher(std::uint32_t frame, const char *reason)
 bool DrainSpectatorFrames()
 {
     std::uint64_t session;std::uint32_t seed;
-    if(g_BrowserPeerTransport.TakeSpectatorSession(&session,&seed)){
+    if(g_StageTransport.TakeSpectatorSession(&session,&seed)){
         g_SpectatorPlayback.Clear();g_HavePendingSpectatorBootstrap=false;
         g_PendingSpectatorBootstrap={};g_SpectatorNativeStageReady=false;g_NextSpectatorReceiveFrame=0;
     }
@@ -899,6 +937,8 @@ std::uint8_t ReadPlayerCount()
         return count === 3 ? 3 : 2;
     });
     return static_cast<std::uint8_t>(value);
+#elif defined(EAGLER_CALLBACK_HOST)
+    return callbackRoom.launch->count;
 #else
     return 2;
 #endif
@@ -1040,6 +1080,8 @@ bool UsePhysicalInput()
         return false;
     return ProductionLanMode() ||
            EM_ASM_INT({ return Module.eaglerOptions?.netplayPhysicalInput ? 1 : 0; }) != 0;
+#elif defined(EAGLER_CALLBACK_HOST)
+    return ProductionLanMode();
 #else
     return false;
 #endif
@@ -1188,6 +1230,8 @@ std::uint8_t ReadPlayer()
 #ifdef __EMSCRIPTEN__
     const int value = EM_ASM_INT({ return Module.eaglerOptions?.netplayPlayer ?? -1; });
     return value >= 0 && value < g_PlayerCount ? static_cast<std::uint8_t>(value) : 0xff;
+#elif defined(EAGLER_CALLBACK_HOST)
+    return callbackRoom.launch->seat;
 #else
     return 0xff;
 #endif
@@ -1200,6 +1244,8 @@ bool ReadUrl(char *out, std::size_t capacity)
         return false;
     EM_ASM({ stringToUTF8(Module.eaglerOptions?.netplayUrl || "", $0, $1); }, out, capacity);
     return out[0] != '\0';
+#elif defined(EAGLER_CALLBACK_HOST)
+    return SDL_strlcpy(out, callbackRoom.launch->relay.c_str(), capacity) < capacity;
 #else
     (void)out;
     (void)capacity;
@@ -1225,7 +1271,7 @@ bool StartProductionTransportEarly()
         return false;
     const bool connected = g_SpectatorMode
         ? ReadSpectatorId(spectatorId, sizeof(spectatorId)) &&
-          g_BrowserPeerTransport.ConnectSpectator(url, spectatorId, g_PlayerCount, true)
+          g_StageTransport.ConnectSpectator(url, spectatorId, g_PlayerCount, true)
         : TransportConnect(url);
     if (!connected)
         return false;
@@ -1633,7 +1679,7 @@ bool Initialize()
         char spectatorId[65] = {};
         if (!g_ProductionTransportStarted &&
             (!ReadSpectatorId(spectatorId, sizeof(spectatorId)) ||
-             !g_BrowserPeerTransport.ConnectSpectator(url, spectatorId, g_PlayerCount, true)))
+             !g_StageTransport.ConnectSpectator(url, spectatorId, g_PlayerCount, true)))
             return false;
     }
     else if (!g_Session.Reset(sessionConfig) ||
@@ -1670,7 +1716,7 @@ bool Initialize()
         g_SpectatorPublisher.Reset('7', g_PlayerCount, CurrentSessionId(), GameplayAbi());
     if(g_SpectatorPublisherReady){
         g_SpectatorPublicationTail.Clear();
-        g_BrowserPeerTransport.BeginSpectatorSession(CurrentSessionId(),sessionConfig.seed);
+        g_StageTransport.BeginSpectatorSession(CurrentSessionId(),sessionConfig.seed);
     }
 #ifdef TH_DEV_TOOLS
     if (UseReplayPlaybackCycle())
@@ -2189,7 +2235,7 @@ bool SendScheduledLocalFrame(std::uint32_t frame)
                 return false;
             if (g_ReliableInputRepair && g_InputRepairBudgets[peer].ShouldRepair(
                     packet.firstInputFrame, packet.inputCount != 0, SDL_GetTicks()))
-                (void)g_BrowserPeerTransport.SendRepairTo(peer, wire.data(), wire.size());
+                (void)g_StageTransport.SendRepairTo(peer, wire.data(), wire.size());
             ++g_SentPackets;
         }
         return true;
@@ -2767,6 +2813,13 @@ bool Active()
     return RequestedInternal() && g_Active;
 }
 
+#ifdef EAGLER_CALLBACK_HOST
+SDL_AppResult PumpRoom()
+{
+    return callbackRoom.Pump(g_StageTransport, TransportReady(), Active(), g_SimFrame, g_Driver.ConfirmedFrame());
+}
+#endif
+
 bool TransportReady()
 {
     return !ProductionLanMode() ||
@@ -2791,7 +2844,7 @@ bool Requested()
 void ReturnToRoom()
 {
     g_SpectatorPublicationTail.Clear();
-    g_BrowserPeerTransport.Close();
+    g_StageTransport.Close();
     g_ProductionTransportStarted = false;
     RetireGameplaySession();
     g_SpectatorRunRetired = true;
@@ -2904,12 +2957,12 @@ void RecordPresentationCost(double driverMs, double drawMs)
 int RunCalcChain()
 {
     const auto tail = g_SpectatorPublicationTail.Drain(SDL_GetTicks(),
-        g_BrowserPeerTransport.SpectatorState() < 0,
+        g_StageTransport.SpectatorState() < 0,
         [](const std::vector<std::uint8_t>& wire) {
-            return g_BrowserPeerTransport.SendSpectator(wire.data(), wire.size());
+            return g_StageTransport.SendSpectator(wire.data(), wire.size());
         }, []() {return SDL_GetTicksNS() / 1000;});
     if (tail == SpectatorPublicationTail::Result::Complete || tail == SpectatorPublicationTail::Result::Failed)
-        g_BrowserPeerTransport.StopSpectators(tail == SpectatorPublicationTail::Result::Complete);
+        g_StageTransport.StopSpectators(tail == SpectatorPublicationTail::Result::Complete);
     g_LastTickAdvanced = false;
     if (!RequestedInternal())
     {

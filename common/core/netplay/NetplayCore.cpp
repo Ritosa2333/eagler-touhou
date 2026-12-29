@@ -1,5 +1,5 @@
 #include <eagler/netplay/NetplayCore.hpp>
-#include <eagler/netplay/FrameDriver.hpp>
+#include <eagler/netplay/JournalTimeline.hpp>
 
 #include <algorithm>
 #include <utility>
@@ -838,21 +838,38 @@ bool RollbackCore::ApplyInputPacket(const InputPacket &packet, RemoteInputResult
 // consumers. Only the synchronous adapter requires the outer update loop.
 std::uint32_t FrameDriver::Timeline::Confirmed(const RollbackCore &core) const
 {
-    if (Replaying() || core.HasRollbackRequest())
-        return INVALID_FRAME;
+    return Replaying() || core.HasRollbackRequest() ? INVALID_FRAME : ConfirmedPrefix(core);
+}
+
+std::uint32_t FrameDriver::Timeline::ConfirmedPrefix(const RollbackCore &core) const
+{
     const auto remote = core.ConfirmedThroughAllRemotes();
     const auto local = core.ConfirmedThrough(core.Configuration().localPlayer);
     const auto last = core.LastSimulatedFrame();
     if (remote == INVALID_FRAME || local == INVALID_FRAME || last == INVALID_FRAME)
         return INVALID_FRAME;
-    return std::min({remote, local, last});
+    // One receive batch may close an older gap and correct a later frame.
+    // A per-frame owner may release up to, but never including, the mismatch.
+    const auto mismatch = core.RollbackFrame();
+    if (mismatch == 0)
+        return INVALID_FRAME;
+    const auto through = std::min({remote, local, last});
+    return mismatch == INVALID_FRAME ? through : std::min(through, mismatch - 1);
 }
 
 FrameDecision FrameDriver::Timeline::Prepare(const RollbackCore &core, std::uint32_t frame,
-                                             bool confirmedOnly) const
+                                             bool confirmedOnly, Recovery recovery) const
 {
-    if (frame == INVALID_FRAME || frame != Next(core) || core.HasRollbackRequest() ||
-        (Replaying() && frame > lastReplay_))
+    if (frame == INVALID_FRAME || frame != Next(core) || (Replaying() && frame > lastReplay_))
+        return {};
+    if (recovery == Recovery::AfterPresent)
+    {
+        if (Replaying() || confirmedOnly || !core.Configuration().allowPrediction ||
+            (core.HasRollbackRequest() &&
+             frame - core.RollbackFrame() >= core.Configuration().maxRollbackFrames))
+            return {};
+    }
+    else if (core.HasRollbackRequest())
         return {};
     if (confirmedOnly)
     {
@@ -864,19 +881,22 @@ FrameDecision FrameDriver::Timeline::Prepare(const RollbackCore &core, std::uint
 }
 
 bool FrameDriver::Timeline::Finish(RollbackCore &core, std::uint32_t frame,
-                                   const FrameDecision &decision, bool confirmedOnly) const
+                                   const FrameDecision &decision, bool confirmedOnly,
+                                   Recovery recovery) const
 {
     // A split update/draw must still match the decision at publication time.
-    const auto expected = Prepare(core, frame, confirmedOnly);
+    const auto expected = Prepare(core, frame, confirmedOnly, recovery);
     return decision.canAdvance && expected.canAdvance &&
            expected.predictedMask == decision.predictedMask && expected.inputs == decision.inputs &&
            core.MarkSimulated(frame, decision);
 }
 
 bool FrameDriver::Timeline::Rewind(RollbackCore &core, std::uint32_t first,
-                                   std::uint32_t checkpointSpan)
+                                   std::uint32_t checkpointSpan, std::uint32_t auxiliaryMismatch)
 {
-    const auto mismatch = core.RollbackFrame();
+    // A title may own another deterministic input lane, such as charge.
+    // Restoring it must also invalidate the ordinary simulated input tail.
+    const auto mismatch = std::min(core.RollbackFrame(), auxiliaryMismatch);
     const auto end = LiveFrame(core);
     if (mismatch == INVALID_FRAME || mismatch >= Next(core) || first > mismatch ||
         mismatch - first >= checkpointSpan || end - mismatch > core.Configuration().maxRollbackFrames ||
@@ -896,4 +916,80 @@ bool FrameDriver::Timeline::FinishCorrection(const RollbackCore &core, bool life
     return true;
 }
 
+bool JournalTimeline::Reconciled(const RollbackCore &core) const
+{
+    const auto last = core.LastSimulatedFrame();
+    const auto confirmed = core.ConfirmedThroughAllRemotes();
+    return !core.HasRollbackRequest() &&
+           (last == INVALID_FRAME || (confirmed != INVALID_FRAME && confirmed >= last));
+}
+
+bool JournalTimeline::SetWorldReady(const RollbackCore &core, bool ready)
+{
+    if (Replaying() || core.HasRollbackRequest() ||
+        (ready ? !core.Configuration().allowPrediction : !Reconciled(core)))
+        return false;
+    ready_ = ready;
+    return true;
+}
+
+FrameDecision JournalTimeline::Prepare(const RollbackCore &core, std::uint32_t frame,
+                                       Validator valid) const
+{
+    const auto decision = Timeline::Prepare(core, frame, !ready_);
+    if (decision.canAdvance)
+        for (std::uint8_t seat = 0; seat < core.Configuration().playerCount; ++seat)
+            if (!valid(decision.inputs[seat]))
+                return {};
+    return decision;
+}
+
+bool JournalTimeline::Finish(RollbackCore &core, std::uint32_t frame,
+                             const FrameDecision &decision, Validator valid) const
+{
+    for (std::uint8_t seat = 0; seat < core.Configuration().playerCount; ++seat)
+        if (!valid(decision.inputs[seat]))
+            return false;
+    return Timeline::Finish(core, frame, decision, !ready_);
+}
+
+bool JournalTimeline::Rewind(RollbackCore &core, std::uint32_t first)
+{
+    return ready_ && (committed_ == INVALID_FRAME || first > committed_) &&
+           Timeline::Rewind(core, first, 1);
+}
+
+bool JournalTimeline::FinishCorrection(const RollbackCore &core, bool lifecycleBoundary)
+{
+    return (!lifecycleBoundary || Reconciled(core)) &&
+           Timeline::FinishCorrection(core, lifecycleBoundary);
+}
+
+std::uint32_t JournalTimeline::OutputLimit(const RollbackCore &core, Output output) const
+{
+    if (!Replaying())
+        return Confirmed(core);
+    return output == Output::SealedPrefix && Reconciled(core)
+               ? core.LastSimulatedFrame() : INVALID_FRAME;
+}
+
+bool JournalTimeline::Commit(const RollbackCore &core, std::uint32_t through, Output output)
+{
+    const auto limit = OutputLimit(core, output);
+    if (limit == INVALID_FRAME || through > limit || (Replaying() && through != limit) ||
+        (committed_ != INVALID_FRAME && through < committed_))
+        return false;
+    std::array<FrameInput, MAX_PLAYERS> exact;
+    if (!core.ConfirmedInputs(through, &exact))
+        return false;
+    committed_ = through;
+    return true;
+}
+
+bool JournalTimeline::Read(const RollbackCore &core, std::uint32_t frame,
+                           std::array<FrameInput, MAX_PLAYERS> &out, Output output) const
+{
+    return (!Replaying() || output == Output::SealedPrefix) && !core.HasRollbackRequest() &&
+           committed_ != INVALID_FRAME && frame <= committed_ && core.ConfirmedInputs(frame, &out);
+}
 } // namespace Netplay

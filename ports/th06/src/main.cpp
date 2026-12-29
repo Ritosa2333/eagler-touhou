@@ -37,6 +37,10 @@
 
 #ifdef TH_ENABLE_NETPLAY
 #include "netplay/Th06LanStageProbe.hpp"
+#ifdef EAGLER_CALLBACK_HOST
+#include <eagler/netplay/SdlCallbackRoom.hpp>
+using eagler::netplay::callbackRoom;
+#endif
 #endif
 #ifdef TH_ENABLE_MULTIPLAYER_GAMEPLAY
 #include "multiplayer/GameplaySession.hpp"
@@ -168,6 +172,11 @@ static ChainCallbackResult StartNetplayGame(MainMenu *menu)
     endingCycleTest = EM_ASM_INT({
         return Module.eaglerOptions?.netplayEndingCycle ? 1 : 0;
     }) != 0;
+#elif defined(EAGLER_CALLBACK_HOST)
+    requestedDifficulty = callbackRoom.launch->difficulty;
+    requestedPlayerCount = callbackRoom.launch->count;
+    localSlot = callbackRoom.launch->seat;
+    requestedSeed = callbackRoom.launch->seed;
 #endif
     if (localSlot < 0 || localSlot >= requestedPlayerCount)
         localSlot = 0;
@@ -180,6 +189,9 @@ static ChainCallbackResult StartNetplayGame(MainMenu *menu)
 #ifdef __EMSCRIPTEN__
     gameplaySession.challengeMode = EM_ASM_INT({ return Module.eaglerOptions?.netplayChallengeMode === true ? 1 : 0; }) != 0;
     gameplaySession.keepBulletsOnMiss = gameplaySession.challengeMode && EM_ASM_INT({ return Module.eaglerOptions?.netplayChallengeKeepBullets === true ? 1 : 0; });
+#elif defined(EAGLER_CALLBACK_HOST)
+    gameplaySession.challengeMode = callbackRoom.launch->challenge;
+    gameplaySession.keepBulletsOnMiss = callbackRoom.launch->keepBullets;
 #endif
     for (i32 playerId = 0; playerId < requestedPlayerCount; ++playerId)
     {
@@ -196,6 +208,9 @@ static ChainCallbackResult StartNetplayGame(MainMenu *menu)
             const value = Number(entry?.shot);
             return Number.isInteger(value) && value >= 0 && value <= 1 ? value : 0;
         }, playerId);
+#elif defined(EAGLER_CALLBACK_HOST)
+        character = callbackRoom.launch->loadouts[playerId] / 2;
+        shot = callbackRoom.launch->loadouts[playerId] % 2;
 #endif
         gameplaySession.players[playerId].active = true;
         gameplaySession.players[playerId].character = static_cast<u8>(character);
@@ -292,8 +307,44 @@ extern "C" EMSCRIPTEN_KEEPALIVE void TouhouWebSetAudioActive(i32 active)
 }
 #endif
 
+#ifdef EAGLER_CALLBACK_HOST
+#include <eagler/input/SdlCallbackInput.hpp>
+
+static void NativePointer(int type, int id, float x, float y)
+{
+    SDL_TouchFingerEvent event{};
+    event.touchID = -1;
+    event.fingerID = id;
+    event.x = x;
+    event.y = y;
+    event.type = type == 0 ? SDL_EVENT_FINGER_DOWN : type == 1 ? SDL_EVENT_FINGER_MOTION : SDL_EVENT_FINGER_UP;
+    if (type == 0) Touch::FingerDown(event);
+    else if (type == 1) Touch::FingerMotion(event);
+    else Touch::FingerUp(event);
+}
+#endif
+
 SDL_AppResult SDL_AppInit(void **appstate, int argc, char **argv)
 {
+#ifdef EAGLER_CALLBACK_HOST
+    auto &launch = eagler::io::callbackLaunch;
+    if (!launch.Parse(argc, argv)) return SDL_APP_FAILURE;
+#ifdef TH_ENABLE_NETPLAY
+    const auto roomResult = callbackRoom.Prepare("th06mp", EAGLER_NATIVE_TARGET, 4, 4);
+    if (roomResult != SDL_APP_CONTINUE) return roomResult;
+    g_NetplayLanProduction = true;
+#else
+    if (launch.generation || launch.launcherRoom || launch.roomJson) return SDL_APP_FAILURE;
+#endif
+    if (!(FileSystem::PrepareArchives()) ||
+        !SDL_CreateDirectory(launch.save.c_str()) ||
+        !eagler::input::InitializeCallbackInput<ApplyLauncherVolume>())
+    {
+        SDL_LogError(SDL_LOG_CATEGORY_APPLICATION, "Cannot prepare th06 launch: %s", SDL_GetError());
+        return SDL_APP_FAILURE;
+    }
+    *appstate = &launch;
+#endif
     (void)appstate;
     for (int index = 1; index < argc; index++)
         if (std::strcmp(argv[index], "--music-room") == 0)
@@ -625,6 +676,13 @@ SDL_AppResult SDL_AppInit(void **appstate, int argc, char **argv)
 
 SDL_AppResult SDL_AppIterate(void *appstate)
 {
+#ifdef EAGLER_CALLBACK_HOST
+    if (!eagler::touch::Healthy()) return SDL_APP_FAILURE;
+#ifdef TH_ENABLE_NETPLAY
+    const auto result = Netplay::Th06LanStageProbe::PumpRoom();
+    if (result != SDL_APP_CONTINUE) return result;
+#endif
+#endif
 #ifdef __EMSCRIPTEN__
     extern bool g_ReplayWorkspaceDriving;
     if (g_ReplayWorkspaceDriving) return SDL_APP_CONTINUE;
@@ -640,6 +698,8 @@ SDL_AppResult SDL_AppIterate(void *appstate)
     playerLaunchAllowed = EM_ASM_INT({
         return !Module.eaglerRoomPreview && !Module.eaglerOptions?.netplaySpectator ? 1 : 0;
     }) != 0;
+#elif defined(EAGLER_CALLBACK_HOST)
+    playerLaunchAllowed = !callbackRoom.launch->spectator;
 #endif
     if (g_NetplayLanProduction && playerLaunchAllowed && !g_NetplayProductionDispatched &&
         g_MainMenu.chainCalc != nullptr &&
@@ -853,6 +913,17 @@ SDL_AppResult SDL_AppIterate(void *appstate)
 
 SDL_AppResult SDL_AppEvent(void *appstate, SDL_Event *event)
 {
+#ifdef EAGLER_CALLBACK_HOST
+    if (!eagler::touch::Healthy()) return SDL_APP_FAILURE;
+#ifdef TH_ENABLE_NETPLAY
+    if (eagler::overlay::HandleRoomChatEvent(*event)) return SDL_APP_CONTINUE;
+#endif
+    if (eagler::input::CallbackEvent(*event, NativePointer))
+    {
+        if (eagler::touch::CapturesInput()) Touch::CancelTouches();
+        return SDL_APP_CONTINUE;
+    }
+#endif
     (void)appstate;
 #ifdef TH_ENABLE_THPRAC
     ThpracImGui::ProcessEvent(*event);
@@ -947,6 +1018,14 @@ SDL_AppResult SDL_AppEvent(void *appstate, SDL_Event *event)
 
 void SDL_AppQuit(void *appstate, SDL_AppResult result)
 {
+#ifdef EAGLER_CALLBACK_HOST
+    if (!appstate) return;
+#ifdef TH_ENABLE_NETPLAY
+    Netplay::Th06LanStageProbe::ReturnToRoom();
+    callbackRoom.Finish();
+#endif
+    eagler::input::ShutdownCallbackInput();
+#endif
     (void)appstate;
     (void)result;
 

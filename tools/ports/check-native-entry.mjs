@@ -1,7 +1,9 @@
 import assert from 'node:assert/strict';
 import {spawnSync} from 'node:child_process';
+import {existsSync} from 'node:fs';
 import {cp, readFile, writeFile} from 'node:fs/promises';
-import {join, resolve} from 'node:path';
+import {join, relative, resolve} from 'node:path';
+import {PRODUCT_GAMES} from '../../common/contracts/product-catalog.mjs';
 import {nativeRuntimeGeneration, packageNativeRuntimes} from '../../launcher/lib/native-runtime-release.mjs';
 
 const [port, installation, manifest, destination, emulator, ...emulatorArgs] = process.argv.slice(2);
@@ -26,7 +28,13 @@ const unavailableDriver = 'native-entry-not-a-driver';
 Object.assign(env, {SDL_VIDEO_DRIVER:unavailableDriver, SDL_VIDEODRIVER:unavailableDriver,
   SDL_AUDIO_DRIVER:'dummy', SDL_AUDIODRIVER:'dummy'});
 // Current hosts take the launcher arguments. Older standalone runners use directory flags.
-const legacyDirectories = ['th13-mp', 'th14-mp', 'th17-mp'].includes(port);
+const catalog = new URL('../../common/android/assets/android-runtimes.json', import.meta.url);
+const {runtimes} = JSON.parse(await readFile(catalog, 'utf8'));
+const runtime = Object.values(runtimes).find(row => row.target === port && row.room === 'required');
+const rules = PRODUCT_GAMES[runtime?.game]?.multiplayer;
+const cooperative = rules?.gameplay === 'cooperative';
+const legacyDirectories = !runtime && ['th13-mp', 'th14-mp', 'th17-mp'].includes(port);
+const callback = ['th06-mp', 'th07-mp'].includes(port);
 const [contentFlag, saveFlag] = legacyDirectories ? ['--data-dir', '--save-dir'] : ['--content', '--save'];
 function invoke(entry, args, input, status = 1) {
   const result = spawnSync(emulator || entry, emulator ? [...emulatorArgs, entry, ...args] : args,
@@ -35,35 +43,42 @@ function invoke(entry, args, input, status = 1) {
   assert.equal(result.status, status, result.stdout + result.stderr);
   return result;
 }
-const run = (entry, launch) => {
-  const args = [contentFlag, join(output, 'missing-content'), saveFlag, join(output, 'save')];
+const run = (entry, launch, rejected = false) => {
+  const save = join(output, rejected ? 'rejected-save' : 'save');
+  const args = [contentFlag, join(output, 'missing-content'), saveFlag, save];
+  if (callback) args.push('--archive', join(output, 'missing-archive'));
   if (launch) args.push('--launcher-room');
   const result = invoke(entry, args, launch && JSON.stringify(launch) + '\n');
+  if (rejected) assert.equal(existsSync(save), false, 'Rejected room touched game saves');
   return result.stdout + result.stderr;
 };
 const valid = run(prepared.entry);
 await writeFile(join(output, 'valid-package.log'), valid);
 assert.doesNotMatch(valid, /Native Runtime:/);
-if (['th08-mp', 'th10-mp'].includes(port)) {
-  const reachedVideo = /SDL|video|Cannot (?:open|initialize)/i;
-  assert.match(valid, reachedVideo);
+const videoFailure = /native-entry-not-a-driver|SDL_Init|Cannot (?:open|initialize) (?:SDL|video)/i;
+if (cooperative) {
+  // Callback hosts validate the room and archive before initializing SDL.
+  const reachedDevice = new RegExp(videoFailure.source + '|Cannot open ' + port + ': .*missing-content' +
+    '|Cannot open ' + runtime.game + ' content or video:', 'i');
+  const accepted = callback ? new RegExp('Cannot prepare ' + runtime.game + ' launch:') : reachedDevice;
+  assert.match(valid, callback ? /Missing launcher room/ : reachedDevice);
   const generation = invoke(prepared.entry, ['--room-generation'], undefined, 0).stdout.trim();
   assert.equal(generation, prepared.runtimeGeneration);
   const launch = {
     code:'1234', run:2, seat:1, client:'test_player_02',
     gameplay:'ws://127.0.0.1:1/?room=' + product + '-1234&run=2&player=1',
-    room:{runtimeGeneration:generation, seats:[{loadout:0},{loadout:1}], difficulty:1},
+    room:{runtimeGeneration:generation, seats:[{loadout:0},{loadout:Math.min(1, rules.loadouts.length - 1)}], difficulty:1},
   };
-  // With a valid handoff the game reaches the intentionally unavailable video
-  // driver. A stale generation or invalid seat must fail before device setup.
-  assert.match(run(prepared.entry, launch), reachedVideo);
-  assert.match(run(prepared.entry, {...launch, seat:2}), /Invalid cooperative room parameter/);
-  assert.match(run(prepared.entry, {...launch, room:{...launch.room, runtimeGeneration:'stale'}}),
-    /requires the prepared Runtime generation/);
+  assert.match(run(prepared.entry, launch), accepted);
+  assert.match(run(prepared.entry, {...launch, seat:2}, true), /Invalid cooperative room parameter/);
+  assert.match(run(prepared.entry, {...launch, room:{...launch.room, runtimeGeneration:'stale'}}, true),
+    /requires the prepared Runtime generation|Room generation does not match this installation/);
+  const automatic = rules.inputTiming?.measuredStartup === true;
   assert.match(run(prepared.entry, {...launch, spectator:true, seat:null,
     gameplay:'ws://127.0.0.1:1/?room=' + product + '-1234&run=2&spectator=' + launch.client,
-    room:{...launch.room, seats:[...launch.room.seats,{loadout:2}], challengeMode:true,
-      challengeKeepBullets:true, adonisMode:1, inputDelayAuto:true}}), reachedVideo);
+    room:{...launch.room, seats:[...launch.room.seats,{loadout:Math.min(2, rules.loadouts.length - 1)}],
+      challengeMode:true, challengeKeepBullets:!!rules.challengeKeepBullets, adonisMode:1,
+      inputDelayAuto:automatic, inputDelay:automatic ? 0 : 2}}), accepted);
 } else {
   assert.equal(valid.trim().replace(/^SDL_Init: /, ''), unavailableDriver + ' not available');
 }
@@ -83,5 +98,7 @@ const rejected = run(join(wrong, build.entry));
 await writeFile(join(output, 'different-entry.log'), rejected);
 assert.match(rejected, /entry does not identify the running program/);
 await writeFile(join(output, 'result.json'), JSON.stringify({port, target:build.target,
-  validPackageReachedSdl:true, differentFileEntryRejected:true}, null, 2) + '\n');
+  entry:relative(output, prepared.entry), validPackageReachedSdl:videoFailure.test(valid),
+  validRoomReachedArchive:callback,
+  cooperativeLaunchChecked:cooperative, differentFileEntryRejected:true}, null, 2) + '\n');
 console.log(`${port} | ${build.target} | prepared entry and different-file rejection passed`);

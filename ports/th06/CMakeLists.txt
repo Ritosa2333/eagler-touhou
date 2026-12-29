@@ -6,7 +6,7 @@ set(CMAKE_CXX_STANDARD 20)
 set(CMAKE_CXX_STANDARD_REQUIRED ON)
 set(CMAKE_EXPORT_COMPILE_COMMANDS ON)
 
-set(EAGLER_COMMON_ROOT "${CMAKE_SOURCE_DIR}/../../common"
+set(EAGLER_COMMON_ROOT "${CMAKE_CURRENT_SOURCE_DIR}/../../common"
     CACHE PATH "Shared monorepo common source")
 
 set(TH_GOTHIC_FONT_FILE "${EAGLER_COMMON_ROOT}/fonts/msgothic.ttc" CACHE FILEPATH "Shared Ume Gothic runtime font")
@@ -18,12 +18,22 @@ option(TH_ENABLE_THPRAC "Build the archived thprac integration" OFF)
 option(TH_ENABLE_THCRAP "Build the archived thcrap localization integration" OFF)
 option(TH_ENABLE_NETPLAY "Build the isolated TH06 rollback-netplay runtime" OFF)
 option(TH_ENABLE_MULTIPLAYER_GAMEPLAY "Build TH06 multiplayer gameplay without requiring a transport" OFF)
+option(EAGLER_BUILD_SDL_HOST "Build the native launcher SDL host" OFF)
+if(ANDROID AND TARGET eagler_android_touch)
+    set(EAGLER_BUILD_SDL_HOST ON)
+    set(TH_ENABLE_NETPLAY "${EAGLER_ANDROID_ROOM_MANIFEST}")
+    set(TH_ENABLE_MULTIPLAYER_GAMEPLAY OFF)
+endif()
 set(THPRAC_IMGUI_ROOT "${EAGLER_COMMON_ROOT}/third_party/imgui" CACHE PATH "Dear ImGui 1.82 source used by the optional desktop thprac integration")
 set(TH_WEB_MUSIC "BASE" CACHE STRING "Bundled Web music payload: BASE, MIDI, WAV, or OGG")
 set_property(CACHE TH_WEB_MUSIC PROPERTY STRINGS BASE MIDI WAV OGG)
 set(TH06_ASSET_ROOT "${CMAKE_SOURCE_DIR}/assets" CACHE PATH "TH06 original asset directory")
 set(TH06_OGG_ROOT "${CMAKE_SOURCE_DIR}/assets-ogg" CACHE PATH "TH06 generated OGG asset directory")
 set(TH_UNIFONT_FILE "${CMAKE_SOURCE_DIR}/../../dependencies/unifont-15.1.05/unifont-15.1.05.otf" CACHE FILEPATH "GNU Unifont OTF used by localized text and thprac")
+if(EAGLER_BUILD_SDL_HOST AND NOT EMSCRIPTEN)
+    set(TH_ENABLE_THCRAP ON)
+    set(TH_UNIFONT_FILE "${EAGLER_COMMON_ROOT}/fonts/unifont.otf")
+endif()
 if((TH_ENABLE_THCRAP OR TH_ENABLE_THPRAC) AND NOT (EMSCRIPTEN AND TH_WEB_SHARED_FONT) AND NOT EXISTS "${TH_UNIFONT_FILE}")
     message(FATAL_ERROR "GNU Unifont is required: ${TH_UNIFONT_FILE}")
 endif()
@@ -116,9 +126,6 @@ endif()
 # Keep the ordinary TH06 binary free of netplay objects.  As with TH07, the
 # normal and multiplayer runtimes are produced from separate build trees by
 # toggling these options rather than by runtime-disabling a single fat binary.
-if(TH_ENABLE_NETPLAY OR TH_ENABLE_MULTIPLAYER_GAMEPLAY)
-    include("${EAGLER_COMMON_ROOT}/cmake/EaglerCommon.cmake")
-endif()
 
 if(TH_ENABLE_NETPLAY)
     list(APPEND TH06_SOURCES
@@ -140,7 +147,7 @@ elseif(WIN32)
 elseif(APPLE)
     list(APPEND TH06_SOURCES src/midi/MidiCoreAudio.cpp)
     set(TH06_MIDI_COREAUDIO ON)
-elseif(UNIX AND NOT EMSCRIPTEN)
+elseif(UNIX AND NOT EMSCRIPTEN AND NOT ANDROID)
     find_package(ALSA QUIET)
     if(ALSA_FOUND)
         list(APPEND TH06_SOURCES src/midi/MidiAlsa.cpp)
@@ -155,7 +162,24 @@ endif()
 # GLES and the SDL3 callback lifecycle are introduced during the source
 # migration. Keeping legacy renderers out of this target prevents accidentally
 # treating the old WebGL experiment as the new architecture.
-if(ANDROID)
+if(EAGLER_BUILD_SDL_HOST AND NOT EMSCRIPTEN)
+    include("${EAGLER_COMMON_ROOT}/cmake/SdlCallbackRuntime.cmake")
+    set(host_options)
+    if(TH_ENABLE_NETPLAY)
+        list(APPEND host_options ROOM)
+    endif()
+    if(TH_ENABLE_THPRAC)
+        list(APPEND host_options IMGUI_CORE)
+    endif()
+    find_program(TH06_JS_RUNTIME NAMES node bun REQUIRED)
+    set(slots "${CMAKE_CURRENT_BINARY_DIR}/Th06Preload.inc")
+    add_custom_command(OUTPUT "${slots}"
+        COMMAND "${TH06_JS_RUNTIME}" "${CMAKE_CURRENT_SOURCE_DIR}/scripts/generate-preload.mjs" "${slots}"
+        DEPENDS scripts/generate-preload.mjs "${EAGLER_COMMON_ROOT}/contracts/legacy-preload-slots.mjs"
+        VERBATIM)
+    eagler_add_callback_runtime(th06 TH_EXEC_NAME ${host_options} SOURCES ${TH06_SOURCES} "${slots}")
+    target_include_directories(${TH_EXEC_NAME} PRIVATE "${CMAKE_CURRENT_BINARY_DIR}")
+elseif(ANDROID)
     add_library(main SHARED ${TH06_SOURCES})
     set(TH_EXEC_NAME main)
 else()
@@ -177,10 +201,15 @@ if(NOT EMSCRIPTEN AND NOT ANDROID AND NOT APPLE)
     endif()
 endif()
 target_include_directories(${TH_EXEC_NAME} PRIVATE src src/pbg3)
+if(TH_ENABLE_NETPLAY OR TH_ENABLE_MULTIPLAYER_GAMEPLAY)
+    include("${EAGLER_COMMON_ROOT}/cmake/EaglerCommon.cmake")
+endif()
 if(TH_ENABLE_NETPLAY)
     eagler_common_link_netplay_base(${TH_EXEC_NAME})
-    eagler_common_link_browser_peer_transport(${TH_EXEC_NAME})
-    target_link_libraries(${TH_EXEC_NAME} PRIVATE eagler::websocket_transport)
+    if(NOT EAGLER_BUILD_SDL_HOST OR EMSCRIPTEN)
+        eagler_common_link_browser_peer_transport(${TH_EXEC_NAME})
+        target_link_libraries(${TH_EXEC_NAME} PRIVATE eagler::websocket_transport)
+    endif()
 endif()
 if(TH_ENABLE_NETPLAY OR TH_ENABLE_MULTIPLAYER_GAMEPLAY)
     eagler_common_link_netplay_input(${TH_EXEC_NAME})
@@ -257,6 +286,18 @@ if(EMSCRIPTEN)
 
 endif()
 
+if(TH06_MIDI_ALSA)
+    target_compile_definitions(${TH_EXEC_NAME} PRIVATE LIBASOUND_MIDI_SUPPORT)
+    target_link_libraries(${TH_EXEC_NAME} PRIVATE ALSA::ALSA)
+elseif(TH06_MIDI_COREAUDIO)
+    target_compile_definitions(${TH_EXEC_NAME} PRIVATE COREAUDIO_MIDI_SUPPORT)
+    target_link_libraries(${TH_EXEC_NAME} PRIVATE "-framework AudioToolbox" "-framework AudioUnit")
+endif()
+
+if(EAGLER_BUILD_SDL_HOST AND NOT EMSCRIPTEN)
+    return()
+endif()
+
 # Emscripten has no maintained SDL3_image port, matching th07 reallyportable we
 # vendor the complete SDL3 stack for browser builds and use it as a fallback on
 # desktop platforms.
@@ -312,14 +353,6 @@ if(TH_ENABLE_THPRAC AND TH_USE_VENDORED_SDL)
 endif()
 
 target_link_libraries(${TH_EXEC_NAME} PRIVATE SDL3::SDL3 SDL3_image::SDL3_image SDL3_ttf::SDL3_ttf)
-
-if(TH06_MIDI_ALSA)
-    target_compile_definitions(${TH_EXEC_NAME} PRIVATE LIBASOUND_MIDI_SUPPORT)
-    target_link_libraries(${TH_EXEC_NAME} PRIVATE ALSA::ALSA)
-elseif(TH06_MIDI_COREAUDIO)
-    target_compile_definitions(${TH_EXEC_NAME} PRIVATE COREAUDIO_MIDI_SUPPORT)
-    target_link_libraries(${TH_EXEC_NAME} PRIVATE "-framework AudioToolbox" "-framework AudioUnit")
-endif()
 
 if(APPLE)
     enable_language(OBJC)

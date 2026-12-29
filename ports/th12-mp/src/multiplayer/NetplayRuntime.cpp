@@ -48,8 +48,8 @@ bool NetplayRuntime::Configure(const SessionSetup& setup,unsigned delay,bool rea
     core.predictableButtons=0xf9;core.directionButtons=0xf0;core.prediction=Netplay::InputPrediction::ConfirmedHold;
     core.directTouchIsAbsolute=true;
     if(!gate_.Reset(gate)||!core_.Reset(core))return Fail("TH12 input core rejected setup");
-    setup_=setup;configured_=true;retired_=world_ready_=false;
-    next_=next_capture_=0;correction_end_=commit_limit_=Netplay::INVALID_FRAME;
+    setup_=setup;configured_=true;retired_=false;
+    next_capture_=0;timeline_={};
     capture_clock_.Reset();capture_now_us_=0;capture_ui_=false;
     pacing_statistics_={{1,8,0,0,0,1,1,0}};return true;
 }
@@ -61,7 +61,7 @@ void NetplayRuntime::Clear(){
     phase_debt_ms_=0;error_.clear();spectator_frames_.clear();publish_tail_.Clear();status_.fill(0);
     spectator_stage_playback_.Clear();spectator_stage_view_.Clear();spectator_stage_publisher_={};
     spectator_recorded_frames_={};
-    world_ready_=false;next_=next_capture_=0;correction_end_=commit_limit_=Netplay::INVALID_FRAME;
+    next_capture_=0;timeline_={};
 }
 bool NetplayRuntime::Reset(const SessionSetup& setup){Clear();base_session_=setup.session_id;return Configure(setup,setup.input_delay);}
 bool NetplayRuntime::Connect(const char* url){
@@ -89,7 +89,7 @@ bool NetplayRuntime::ConnectSpectator(const char* url,const char* id){
 bool NetplayRuntime::BeginPlayback(const SessionSetup& setup){Clear();if(!Configure(setup,0,true))return false;playback_=timing_ready_=true;return true;}
 bool NetplayRuntime::CanStart()const{return configured_&&error_.empty()&&(playback_||(spectator_?timing_ready_:!calibration_.Waiting()&&gate_.CanStart()));}
 bool NetplayRuntime::NeedsCapture()const{return CanStart()&&!ReadOnly()&&!retired_&&!Correcting()&&
-    capture_clock_.CanCapture(next_capture_,next_,setup_.mode==1||capture_ui_,capture_now_us_)&&!core_.HasLocalCapture(next_capture_);}
+    capture_clock_.CanCapture(next_capture_,timeline_.Next(core_),setup_.mode==1||capture_ui_,capture_now_us_)&&!core_.HasLocalCapture(next_capture_);}
 bool NetplayRuntime::Capture(std::uint32_t frame,const Netplay::FrameInput& input){
     if(!NeedsCapture()||frame!=next_capture_||!valid_input(input)||!core_.ScheduleLocalInput(frame,input))return Fail("Invalid or repeated TH12 physical capture");
     ++next_capture_;
@@ -134,78 +134,36 @@ bool NetplayRuntime::FlushDeferredInputs(){
     return !network_||ReadOnly()||channel_.FlushDeferredInputs(core_,now_ms_)||Fail(channel_.ErrorText());
 }
 Netplay::FrameDecision NetplayRuntime::Prepare(std::uint32_t frame)const{
-    if(!CanStart()||!InitialInputsReady()||retired_||frame!=next_||frame==Netplay::INVALID_FRAME||core_.HasRollbackRequest())return {};
-    const auto confirmed=Confirmed();
-    if(AllowsRollback()&&!world_ready_&&(confirmed==Netplay::INVALID_FRAME||frame>confirmed))return {};
-    const auto decision=core_.PrepareFrame(frame);
-    if(decision.canAdvance)for(unsigned s=0;s<setup_.player_count;++s)if(!valid_input(decision.inputs[s]))return {};
-    return decision;
+    if(!CanStart()||!InitialInputsReady()||retired_)return {};
+    return timeline_.Prepare(core_,frame,valid_input);
 }
 bool NetplayRuntime::MarkSimulated(std::uint32_t frame,const Netplay::FrameDecision& d){
-    const auto expected=Prepare(frame);
-    if(!expected.canAdvance||!d.canAdvance||d.predictedMask!=expected.predictedMask||d.inputs!=expected.inputs||
-       !core_.MarkSimulated(frame,d))return Fail("TH12 logical frame decision changed before commit");
-    ++next_;
-    // Legacy exact playback and delay paths have no title prediction history.
-    // Rollback-capable drivers grant their own post-retirement output limit.
+    if(!CanStart()||!InitialInputsReady()||retired_||!timeline_.Finish(core_,frame,d,valid_input))
+        return Fail("TH12 logical frame decision changed before commit");
+    // Delay and read-only worlds have no rollback records to retire.
     if(!AllowsRollback()&&!SetCommitLimit(frame))return Fail("TH12 exact output frontier rejected");
     return true;
 }
 bool NetplayRuntime::ConfirmedInputs(std::uint32_t f,std::array<Netplay::FrameInput,3>& out)const{
-    return CanStart()&&!Correcting()&&!core_.HasRollbackRequest()&&commit_limit_!=Netplay::INVALID_FRAME&&f<=commit_limit_&&core_.ConfirmedInputs(f,&out);
+    return CanStart()&&timeline_.Read(core_,f,out);
 }
 bool NetplayRuntime::InputsReconciledBeforeNext()const{
-    const auto c=Confirmed();return CanStart()&&!core_.HasRollbackRequest()&&(next_==0||(c!=Netplay::INVALID_FRAME&&c>=next_-1));
+    return CanStart()&&timeline_.Reconciled(core_);
 }
 bool NetplayRuntime::SetWorldReady(bool ready){
-    if(!configured_||Correcting()||core_.HasRollbackRequest()||(ready&&!AllowsRollback())||(!ready&&!InputsReconciledBeforeNext()))return false;
-    world_ready_=ready;return true;
+    return configured_&&(ready?AllowsRollback():CanStart())&&timeline_.SetWorldReady(core_,ready);
 }
 bool NetplayRuntime::BeginCorrection(std::uint32_t first){
-    if(!AllowsRollback()||!CanStart()||!world_ready_||Correcting()||first!=core_.RollbackFrame()||first>=next_||
-       next_-first>setup_.prediction_limit||(commit_limit_!=Netplay::INVALID_FRAME&&first<=commit_limit_))return false;
-    const auto end=next_;if(!core_.RewindSimulationTo(first))return false;
-    correction_end_=end;next_=first;return true;
+    return !Correcting()&&CanStart()&&timeline_.Rewind(core_,first);
 }
 bool NetplayRuntime::RestartCorrection(std::uint32_t first){
-    if(!AllowsRollback()||!CanStart()||!world_ready_||!Correcting()||first!=core_.RollbackFrame()||first>=next_||
-       next_>correction_end_||correction_end_-first>setup_.prediction_limit||
-       (commit_limit_!=Netplay::INVALID_FRAME&&first<=commit_limit_))return false;
-    if(!core_.RewindSimulationTo(first))return false;next_=first;return true;
+    return Correcting()&&CanStart()&&timeline_.Rewind(core_,first);
 }
 bool NetplayRuntime::EndCorrection(bool lifecycleBoundary){
-    if(!Correcting()||core_.HasRollbackRequest()||next_>correction_end_||
-       (lifecycleBoundary?!InputsReconciledBeforeNext():next_!=correction_end_))return false;
-    correction_end_=Netplay::INVALID_FRAME;return true;
+    return (!lifecycleBoundary||CanStart())&&timeline_.FinishCorrection(core_,lifecycleBoundary);
 }
 bool NetplayRuntime::SetCommitLimit(std::uint32_t through){
-    const auto last=core_.LastSimulatedFrame();
-    if(!CanStart()||Correcting()||core_.HasRollbackRequest()||through==Netplay::INVALID_FRAME||last==Netplay::INVALID_FRAME||through>last||
-       (commit_limit_!=Netplay::INVALID_FRAME&&through<commit_limit_))return false;
-    std::array<Netplay::FrameInput,3> exact;
-    if(!core_.ConfirmedInputs(through,&exact))return false;
-    commit_limit_=through;return true;
-}
-bool NetplayRuntime::CommitReconciledPrefix(std::uint32_t through){
-    if(!Correcting())return SetCommitLimit(through);
-    // The caller has completed Update, semantic Draw and all owner seals.
-    // A contiguous all-peer actual prefix cannot acquire a new rollback
-    // request; conflicting replacements of actual input remain fatal.
-    if(!AllowsRollback()||!InputsReconciledBeforeNext()||!next_||
-       next_>correction_end_||through!=next_-1||through!=core_.LastSimulatedFrame()||
-       (commit_limit_!=Netplay::INVALID_FRAME&&through<commit_limit_))return false;
-    std::array<Netplay::FrameInput,3> inputs;
-    if(!core_.ConfirmedInputs(through,&inputs))return false;
-    commit_limit_=through;return true;
-}
-bool NetplayRuntime::CommittedPrefixInputs(std::uint32_t frame,std::array<Netplay::FrameInput,3>& out)const{
-    return CanStart()&&!core_.HasRollbackRequest()&&commit_limit_!=Netplay::INVALID_FRAME&&
-        frame<=commit_limit_&&core_.ConfirmedInputs(frame,&out);
-}
-bool NetplayRuntime::CanReplayConfirmed()const{
-    if(!Correcting()||next_>=correction_end_||!InputsReconciledBeforeNext())return false;
-    const auto decision=Prepare(next_);
-    return decision.canAdvance&&!decision.predictedMask;
+    return CanStart()&&timeline_.Commit(core_,through);
 }
 Netplay::RemoteInputResult NetplayRuntime::SubmitRemote(unsigned seat,std::uint32_t frame,const Netplay::FrameInput& input){
     const auto first=RemoteInputFrontier();
@@ -311,9 +269,8 @@ bool NetplayRuntime::RecordSpectatorFrame(std::uint32_t frame,std::uint32_t stag
 void NetplayRuntime::PublishConfirmedSpectatorFrames(){
     if(!network_||ReadOnly()||retired_||setup_.local_player||!spectator_publisher_started_||publish_failed_||
        Correcting()||core_.HasRollbackRequest())return;
-    const auto confirmed=core_.ConfirmedThroughAllRemotes(),last=core_.LastSimulatedFrame();
-    if(confirmed==Netplay::INVALID_FRAME||last==Netplay::INVALID_FRAME)return;
-    const auto through=std::min(confirmed,last);
+    const auto through=CommittedThrough(),last=LastFrame();
+    if(through==Netplay::INVALID_FRAME)return;
     if(transport_.SpectatorState()<0){publish_failed_=true;transport_.StopSpectators();return;}
     if(setup_.mode&&!timing_sent_){
         auto timing=Netplay::MakeAdonisSpectatorTiming(calibration_.Startup(),gate_.Config(),setup_.automatic).Encode();
@@ -337,7 +294,7 @@ void NetplayRuntime::FreezePublicationTail(bool restarting){
         timing=Netplay::MakeAdonisSpectatorTiming(calibration_.Startup(),gate_.Config(),setup_.automatic).Encode();
         if(timing.empty()){publish_failed_=true;transport_.StopSpectators();return;}
     }
-    if(!publish_tail_.Freeze(spectator_stage_publisher_,core_.ConfirmedThroughAllRemotes(),core_.LastSimulatedFrame(),
+    if(!publish_tail_.Freeze(spectator_stage_publisher_,CommittedThrough(),LastFrame(),
         [&](std::uint32_t frame,std::array<Netplay::FrameInput,Netplay::MAX_PLAYERS>& inputs){return ConfirmedInputs(frame,inputs);},now_ms_,timing,!restarting)){
         publish_failed_=true;transport_.StopSpectators();return;
     }
@@ -359,7 +316,7 @@ bool NetplayRuntime::Finish(bool restarting){
         retired_=true;return true;
     }
     const auto last=core_.LastSimulatedFrame();if(last==Netplay::INVALID_FRAME)return false;
-    if(Correcting()||core_.HasRollbackRequest()||!InputsReconciledBeforeNext()||commit_limit_!=last)return false;
+    if(Correcting()||core_.HasRollbackRequest()||!InputsReconciledBeforeNext()||CommittedThrough()!=last)return false;
     if(ReadOnly()){retired_=true;return true;}
     if(network_){if(!channel_.FlushRetirementFence(core_,last,now_ms_))return Fail("TH12 retirement input flush failed");
         if(!channel_.CanRetire(core_,last))return false;

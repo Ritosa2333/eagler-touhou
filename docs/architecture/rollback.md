@@ -154,7 +154,7 @@ th15 的实时联机循环复用公共 `PendingFrameSchedule`。缺包保留当�
 6. 对稀疏池捕获或 coalesced restore 保留密集字节路径作 oracle；比较完整对象字节和最终规范世界。
 7. 只有帧日志、输出提交和资源退休三个边界一致后，再测捕获 CPU、恢复字节、重模拟帧数和 Present 间隔。
 
-仓库内可直接定位的验证入口包括公共 [`rollback-journal-test.cpp`](../../common/tests/rollback-journal-test.cpp)、[`netplay-input-test.cpp`](../../common/tests/netplay-input-test.cpp)、[`confirmed-input-clock-test.cpp`](../../common/tests/confirmed-input-clock-test.cpp)，TH08 [`network-frame-schedule-test.cpp`](../../ports/th08-mp/tests/network-frame-schedule-test.cpp)，以及 TH09 [`frame-schedule.cpp`](../../ports/th09/web/tests/multiplayer/frame-schedule.cpp)、[`after-present.cpp`](../../ports/th09/web/tests/multiplayer/after-present.cpp)、[`output-history-browser.mjs`](../../ports/th09/web/tests/multiplayer/output-history-browser.mjs)。按[运行验收模板](../adaptation/record-template.md)记录提交、输入、环境和结果链接。
+仓库内可直接定位的验证入口包括公共 [`rollback-journal-test.cpp`](../../common/tests/rollback-journal-test.cpp)、[`netplay-input-test.cpp`](../../common/tests/netplay-input-test.cpp)、[`confirmed-input-clock-test.cpp`](../../common/tests/confirmed-input-clock-test.cpp)，TH08 [`network-frame-schedule-test.cpp`](../../tests/th08/network-frame-schedule-test.cpp)，以及 TH09 [`frame-schedule.cpp`](../../ports/th09/web/tests/multiplayer/frame-schedule.cpp)、[`after-present.cpp`](../../ports/th09/web/tests/multiplayer/after-present.cpp)、[`output-history-browser.mjs`](../../ports/th09/web/tests/multiplayer/output-history-browser.mjs)。按[运行验收模板](../adaptation/record-template.md)记录提交、输入、环境和结果链接。
 
 ## 症状、原因与检查点
 

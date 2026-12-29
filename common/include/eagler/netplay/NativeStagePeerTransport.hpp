@@ -38,6 +38,8 @@ public:
     std::size_t BufferedAmount() const override;
     const std::string& LastError() const;
     const char* Mode() const;
+    // The room overlay must select routes on the same live connection as gameplay.
+    NativeRoomTransport& Routes() { return peer_; }
     NativeRoomTransport::Link LinkStatus(std::uint8_t remote) const { return peer_.LinkStatus(remote); }
 
     void BeginSpectatorSession(std::uint64_t session,std::uint32_t seed);

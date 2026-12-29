@@ -1,4 +1,5 @@
 #pragma once
+#include <eagler/netplay/FrameDriver.hpp>
 #include <eagler/netplay/SessionChannel.hpp>
 #include <eagler/netplay/AdonisStartup.hpp>
 #include <deque>
@@ -38,19 +39,24 @@ public:
     bool Ready() const { return configured_ && gate_.CanStart() && !Failed(); }
     bool Failed() const override { return failed_ || invalidInput_ || transport_.Failed(); }
     const char* Error() const { return error_; }
-    std::uint32_t Frame() const { return next_; }
+    std::uint32_t Frame() const { return timeline_.Next(core_); }
     std::uint32_t RollbackFrame() const { const auto a=core_.RollbackFrame(),b=charges_.RollbackFrame();return a<b?a:b; }
     std::uint32_t ConfirmedThrough() const;
     bool ConfirmedInputs(std::uint32_t frame, std::array<Netplay::FrameInput, Netplay::MAX_PLAYERS>* out) const;
-    bool InputsReconciledBeforeNext() const { const auto c=core_.ConfirmedThroughAllRemotes();return !HasRollback()&&(!charges_.Enabled()||charges_.ConfirmedCount()>=next_)&&(next_==0||(c!=Netplay::INVALID_FRAME&&c>=next_-1)); }
-    void FinishExactBoundary(){if(InputsReconciledBeforeNext())replayEnd_=next_;}
+    bool InputsReconciledBeforeNext() const {
+        return !HasRollback() && (!charges_.Enabled() || charges_.ConfirmedCount() >= Frame()) &&
+               (!Frame() || timeline_.ConfirmedPrefix(core_) == Frame() - 1);
+    }
+    void FinishExactBoundary() {
+        if (InputsReconciledBeforeNext()) timeline_.FinishCorrection(core_, true);
+    }
     bool CanRetire() const;
     bool Retire(std::uint64_t now);
     double IntervalScale() const;
     // Keep the diagnostic slot stable. Missing input now uses the hard history
     // bound without slowing every fresh local sample before that bound.
     double NetworkIntervalScale() const { return 1; }
-    std::uint32_t PredictionFrontier() const { return next_ > replayEnd_ ? next_ : replayEnd_; }
+    std::uint32_t PredictionFrontier() const { return timeline_.LiveFrame(core_); }
     std::uint32_t RemoteInputFrontier() const;
     std::uint32_t MissingRemoteInputs() const;
     std::uint32_t TakeRollbackDepth() { return core_.TakeRollbackDepth(); }
@@ -65,6 +71,7 @@ public:
 private:
     ChargeHistory charges_;ChargeChannel chargeChannel_;bool chargeRequested_=false;
     std::uint64_t chargeNow_=0;
+    bool MayStep(bool beforeRecovery) const;
     bool HasRollback()const{return RollbackFrame()!=Netplay::INVALID_FRAME;}
     bool Configure(const Netplay::SessionConfig&,std::uint64_t now,std::uint8_t delay,
                    Netplay::AdonisMode mode,unsigned predictionReserve=0);
@@ -80,9 +87,10 @@ private:
     bool SendHash(const HashSlot& slot);
     Netplay::PeerTransport& transport_;
     Netplay::RollbackCore core_;
+    Netplay::FrameDriver::Timeline timeline_;
     Netplay::SessionGate gate_;
     Netplay::SessionChannel channel_;
-    std::uint32_t next_ = 0, replayEnd_ = 0, captures_ = 0, corrections_ = 0, resimulated_ = 0;
+    std::uint32_t captures_ = 0, corrections_ = 0, resimulated_ = 0;
     bool configured_ = false, failed_ = false, invalidInput_ = false;
     Netplay::AdonisMode mode_ = Netplay::AdonisMode::Rollback;
     std::uint8_t inputDelay_ = 0;

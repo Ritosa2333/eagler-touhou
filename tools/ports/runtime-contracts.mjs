@@ -1,6 +1,7 @@
 import assert from 'node:assert/strict';
 import {nodeChecks} from './required-tests.mjs';
-import {cmakeShell, root, slash} from './inputs.mjs';
+import {cmakeShell, root, slash, targets} from './inputs.mjs';
+import {selectedPortGames} from './port-selection.mjs';
 import {readFileSync} from 'node:fs';
 import {basename, resolve, relative} from 'node:path';
 import {createRequire} from 'node:module';
@@ -11,6 +12,17 @@ import {RUNTIME_PROTOCOL_COMMANDS, RUNTIME_PROTOCOL_COMMAND_BEHAVIOR, RUNTIME_PR
 
 const require = createRequire(new URL('../../launcher/package.json', import.meta.url));
 const {parse} = require('acorn');
+
+export const pc98Games = ['th01', 'th02', 'th03', 'th04'];
+
+// targets() includes locally buildable shells, including source-backed prebuilt releases.
+export function protocolOwners(env = process.env) {
+  const sources = targets({variant: env.EAGLER_PORT_CHECK_VARIANT});
+  const games = selectedPortGames([...new Set(sources.map(({game}) => game))], env, 'runtime protocol');
+  // PC-98 executes mode-specific launch sequences even in a shared directory.
+  const selected = sources.filter(({game}) => games.includes(game));
+  return [...Map.groupBy(selected, target => pc98Games.includes(target.game) ? target : target.directory).values()];
+}
 
 export function runtimeProtocolFiles(files, common) {
   const shell = files.find(path => basename(path) === 'shell.mjs');
@@ -32,7 +44,7 @@ export function runtimeSources(target) {
 
 function runtimeModules({game, variant}) {
   if (game === 'th143') return ['web/shell.mjs', 'web/main.js', 'web/host-motion.mjs'];
-  if (['th01', 'th02', 'th03', 'th04'].includes(game)) return ['web/managed-shell.mjs', 'web/managed-input.mjs'];
+  if (pc98Games.includes(game)) return ['web/managed-shell.mjs', 'web/managed-input.mjs'];
   if (game === 'th05') return ['web/managed.mjs','web/shell.mjs','web/input.mjs'];
   if (game === 'th12') return ['src/managed-shell.mjs', 'src/managed-input.mjs', 'site/game-sdl.mjs'];
   if (game === 'th09') return ['web/sdl-runtime/managed.mjs'];
@@ -47,7 +59,7 @@ function runtimeModules({game, variant}) {
   return ['web/sdl-runtime/shell.mjs', 'web/sdl-runtime/eagler-host.mjs'];
 }
 
-function result(id, checks, files, operation, {complete = true, level = 'source-contract'} = {}) {
+function runCheck(id, checks, files, operation, {complete = true, level = 'source-contract'} = {}) {
   try {
     operation();
     return {id, status: 'passed', level, checks, files, complete};
@@ -56,8 +68,25 @@ function result(id, checks, files, operation, {complete = true, level = 'source-
   }
 }
 
+/** Select only the requested checks, without executing unrelated test programs. */
+export async function checkRuntimeSource(options, requested) {
+  const checks = await runtimeChecks(options);
+  if (requested === undefined) return checks.map(check => check.run());
+  if (!requested.length || new Set(requested).size !== requested.length)
+    throw new Error('Expected a nonempty list of distinct source checks');
+  const selected = requested.map(id => {
+    const check = checks.find(item => item.id === id);
+    if (!check) throw new Error(`${options.game}/${options.variant}: missing check ${id}`);
+    return check;
+  });
+  return selected.map(check => check.run());
+}
+
 /** Each source owner is checked separately, including separate MP owners. */
-export async function checkRuntimeSource({game, variant, product, directory, nativeFiles, root, runtime}) {
+async function runtimeChecks({game, variant, product, directory, nativeFiles, root, runtime}) {
+  function result(id, ...args) {
+    return {id, run: () => runCheck(id, ...args)};
+  }
   function runTests(tests, ...names) {
     const {executable, args} = nodeChecks(tests, names);
     execFileSync(executable, args, {cwd: resolve(root, directory), encoding: 'utf8', windowsHide: true});
@@ -78,24 +107,25 @@ export async function checkRuntimeSource({game, variant, product, directory, nat
     ].map(([id, checks]) => result(id, checks, inputs, () => checkTh143Host(directory, id),
       {level: 'module', complete: false}));
   }
-  if (['th01', 'th02', 'th03', 'th04'].includes(game)) {
-    const testFile = '../../tests/runtime/pc98-adapters.test.mjs';
-    const results = [
+  if (pc98Games.includes(game)) {
+    const testFile = '../../tests/pc98/managed-adapter.test.mjs';
+    const rows = [
       ['runtime-protocol', ['RUNTIME-01', 'RUNTIME-02', 'RUNTIME-03'], 'protocol'],
       ['touch-sensitivity', ['TOUCH-14'], 'touch'],
       ['native-gamepad', ['INPUT-04'], 'gamepad'],
-    ].map(([id, checks, name]) => result(id, checks, [...files, testFile], () =>
-      runTests([testFile], `pc98 ${name}: ${game}/${variant}`)));
+    ].map(([id, checks, name]) => result(id, checks, [...files, testFile],
+      () => runTests([testFile], `${game}/${variant} pc98 ${name}:`)));
     if (game === 'th02') {
-      const test = 'tests/native-data.test.mjs';
-      results.push(result('native-data', ['PACKAGE-02'], ['web/managed-data.mjs', test], () => runTests([test])));
+      const dataTest = 'tests/native-data.test.mjs';
+      rows.push(result('native-data', ['PACKAGE-02'], ['web/managed-data.mjs', dataTest],
+        () => runTests([dataTest])));
     }
     if (game === 'th03' && variant === 'multiplayer') {
       const tests = ['tests/native-lockstep.test.mjs', 'tests/native-rollback.test.mjs'];
-      results.push(result('native-runtime-tests', ['RUNTIME-01', 'RUNTIME-02', 'RUNTIME-03'],
+      rows.push(result('native-runtime-tests', ['RUNTIME-01', 'RUNTIME-02', 'RUNTIME-03'],
         [...files, ...tests], () => runTests(tests)));
     }
-    return results;
+    return rows;
   }
   if (game === 'th05') {
     const testFile='tests/managed-adapter.test.mjs';
@@ -183,7 +213,7 @@ export async function checkRuntimeSource({game, variant, product, directory, nat
       runTests([th13ManagedShellTest], 'managed frame callback reports the actual SDL audio queue');
     }
   }));
-  const touchFiles = inline ? [...protocolFiles,'src/EaglerOptions.hpp'] : protocolFiles;
+  const touchFiles = inline ? [...protocolFiles, 'src/EaglerOptions.hpp'] : protocolFiles;
   records.push(result('touch-sensitivity', ['TOUCH-14'], touchFiles, () => {
     if (!inline) {
       assert.ok(source.includes(`Math.max(${TOUCH_SENSITIVITY_MIN},Math.min(${TOUCH_SENSITIVITY_MAX},`));
@@ -191,14 +221,19 @@ export async function checkRuntimeSource({game, variant, product, directory, nat
     } else {
       assert.ok(source.includes(`touchSensitivity < ${TOUCH_SENSITIVITY_MIN}`));
       assert.ok(source.includes(`touchSensitivity > ${TOUCH_SENSITIVITY_MAX}`));
-      const header = read('src/EaglerOptions.hpp');
-      const bridge = /\bTouchSensitivity\s*\(\s*\)\s*\{\s*#ifdef\s+__EMSCRIPTEN__\s*return[^;]*?EM_ASM_DOUBLE\(\{([^]*?)\}\)\s*\)/.exec(header);
-      assert.ok(bridge, 'Native touch sensitivity bridge is missing');
-      const min = TOUCH_SENSITIVITY_MIN, max = TOUCH_SENSITIVITY_MAX;
-      for (const [value, percent] of [[undefined,min],[min-1,min],[min,min],[150,150],[max,max],[max+1,max]]) {
-        const Module = {eaglerOptions: {touchSensitivity:value}};
-        const scale = runInNewContext('(function(){' + bridge[1] + '})()', {Module});
-        assert.equal(scale, percent / 100, 'Native touch sensitivity ' + value);
+      // Exercise the JS actually embedded by Emscripten, including conversion
+      // from the Launcher's percent to the motion multiplier consumed by C++.
+      const native = read('src/EaglerOptions.hpp');
+      const adapter = /\bTouchSensitivity\s*\(\s*\)\s*\{[^}]*?EM_ASM_DOUBLE\s*\(\s*\{([\s\S]*?)\}\s*\)/.exec(native);
+      assert.ok(adapter, 'Missing native touch sensitivity adapter');
+      const sensitivity = runInNewContext(`Module => {${adapter[1]}}`);
+      for (const [percent, expected] of [
+        [undefined, 1], [NaN, 1], [Infinity, 1], [237, 2.37],
+        [TOUCH_SENSITIVITY_MIN - 1, 1], [TOUCH_SENSITIVITY_MIN, 1],
+        [TOUCH_SENSITIVITY_MAX, 3], [TOUCH_SENSITIVITY_MAX + 1, 3],
+      ]) {
+        const actual = sensitivity({eaglerOptions: {touchSensitivity: percent}});
+        assert.equal(actual, expected, `Motion multiplier for ${percent}%`);
       }
     }
     if (game === 'th13') {

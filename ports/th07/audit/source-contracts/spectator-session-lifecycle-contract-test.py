@@ -13,7 +13,7 @@ def require(label: str, condition: bool) -> None:
 
 
 def check(game: str, source_name: str) -> None:
-    source = (ROOT / f"{game}-eagler" / "src" / "netplay" / source_name).read_text(
+    source = (ROOT / game / "src" / "netplay" / source_name).read_text(
         encoding="utf-8"
     )
     require(f"{game}: spectator retirement latch exists", "g_SpectatorRunRetired" in source)
@@ -21,7 +21,7 @@ def check(game: str, source_name: str) -> None:
     require(
         f"{game}: retired spectator closes its old read-only transport",
         "g_SpectatorRunRetired = true;" in retire
-        and "g_BrowserPeerTransport.Close();" in retire
+        and "g_StageTransport.Close();" in retire
         and "g_ProductionTransportStarted = false;" in retire,
     )
     run_calc = source.split("if (!RequestedInternal())", 1)[1]

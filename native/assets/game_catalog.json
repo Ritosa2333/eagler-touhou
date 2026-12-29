@@ -183,7 +183,31 @@
         "ogg-stream",
         "ogg-full",
         "none"
-      ]
+      ],
+      "nativeLaunch": {
+        "single": {
+          "product": "th06",
+          "target": "th06",
+          "flags": [
+            "hitbox",
+            "limit60",
+            "vsync",
+            "desktopTouch",
+            "resourceComponents"
+          ]
+        },
+        "multiplayer": {
+          "product": "th06mp",
+          "target": "th06-mp",
+          "flags": [
+            "hitbox",
+            "limit60",
+            "vsync",
+            "desktopTouch",
+            "resourceComponents"
+          ]
+        }
+      }
     },
     "nameOrder": 6
   },
@@ -276,7 +300,31 @@
         "ogg-stream",
         "ogg-full",
         "none"
-      ]
+      ],
+      "nativeLaunch": {
+        "single": {
+          "product": "th07",
+          "target": "th07",
+          "flags": [
+            "hitbox",
+            "limit60",
+            "vsync",
+            "desktopTouch",
+            "resourceComponents"
+          ]
+        },
+        "multiplayer": {
+          "product": "th07mp",
+          "target": "th07-mp",
+          "flags": [
+            "hitbox",
+            "limit60",
+            "vsync",
+            "desktopTouch",
+            "resourceComponents"
+          ]
+        }
+      }
     },
     "nameOrder": 9
   },
@@ -963,6 +1011,22 @@
             "replayFileName"
           ],
           "replayTiming": "paced"
+        },
+        "multiplayer": {
+          "product": "th12mp",
+          "target": "th12-mp",
+          "flags": [
+            "hitbox",
+            "limit60",
+            "vsync",
+            "pixelPerfect",
+            "renderScale",
+            "desktopTouch",
+            "resourceComponents",
+            "nativeTables",
+            "highRefresh",
+            "fullMusic"
+          ]
         }
       },
       "languages": [
@@ -1210,7 +1274,34 @@
         "ogg-stream",
         "ogg-full",
         "none"
-      ]
+      ],
+      "nativeLaunch": {
+        "single": {
+          "product": "th17",
+          "target": "th17",
+          "flags": [
+            "hitbox",
+            "vsync",
+            "pixelPerfect",
+            "renderScale",
+            "desktopTouch",
+            "resourceComponents"
+          ],
+          "replayTiming": "paced"
+        },
+        "multiplayer": {
+          "product": "th17mp",
+          "target": "th17-mp",
+          "flags": [
+            "hitbox",
+            "vsync",
+            "pixelPerfect",
+            "renderScale",
+            "desktopTouch",
+            "resourceComponents"
+          ]
+        }
+      }
     },
     "nameOrder": 5
   }

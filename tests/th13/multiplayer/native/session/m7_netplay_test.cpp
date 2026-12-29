@@ -1,5 +1,8 @@
 #include "ecl/ecl_test_fixtures.hpp"
+#include "game/StageBattle.hpp"
+#include "multiplayer/Session.hpp"
 #include "multiplayer/InputLanes.hpp"
+#include <memory>
 #include "multiplayer/NetplayRuntime.hpp"
 #include "multiplayer/SessionSetup.hpp"
 
@@ -195,4 +198,58 @@ TEST(confirmed_hash_lockstep) {
     }
     CHECK(host_a.ConfirmedThroughAll() == Netplay::INVALID_FRAME);
     CHECK(host_a.LastSimulated() == Netplay::INVALID_FRAME);
+}
+
+TEST(replay_releases_completed_effects_once) {
+    auto setup = validSetup();
+    setup.version = SessionSetup::Version;
+    setup.mode = 2;
+    setup.input_delay = setup.requested_delay = 0;
+    const auto words = EncodeSessionSetup(setup);
+    auto battle = std::make_unique<StageBattle>();
+    GameRandom visual;
+    auto host = std::make_unique<Session>();
+    CHECK(host->Configure(words.data(), words.size()));
+    CHECK(host->BeginLocalSimulation());
+    host->BindWorld(battle.get(), &visual, nullptr);
+
+    unsigned recordings = 0, outputs = 0;
+    host->confirmed_sink = [&](unsigned frame, unsigned, const auto& inputs) {
+        CHECK_EQ(frame, recordings);
+        CHECK_EQ(inputs[1].buttons, frame ? 0x20u : 0u);
+        ++recordings;
+    };
+    auto step = [&](unsigned frame) {
+        if (!host->CanSimulate()) { CHECK(false); return; }
+        const bool predicted = host->PredictedFrame();
+        host->SetConfirmedOutput([&, frame, predicted] {
+            CHECK(!predicted);
+            CHECK_EQ(frame, outputs);
+            ++outputs;
+            return true;
+        });
+        host->OnFrameSimulated();
+        CHECK(!host->LastRollbackFailed());
+        CHECK_EQ(host->SimFrame(), frame + 1);
+    };
+    CHECK(host->SubmitRemote(1, 0, {}) == Netplay::RemoteInputResult::Accepted);
+    for (unsigned frame = 0; frame < 6; ++frame) {
+        CHECK(host->CaptureLocal(0, frame));
+        host->AdvanceCapturePhase();
+        step(frame);
+    }
+    CHECK_EQ(recordings, 1u);
+    CHECK_EQ(outputs, 1u);
+    for (unsigned frame = 1; frame < 6; ++frame)
+        CHECK(host->SubmitRemote(1, frame, Netplay::FrameInput(0x20)) ==
+              Netplay::RemoteInputResult::RollbackRequired);
+    CHECK(host->Pump(7));
+    CHECK_EQ(host->Restores(), 1u);
+    for (unsigned frame = 1; frame < 6; ++frame) {
+        CHECK(host->Correcting());
+        step(frame);
+        CHECK_EQ(recordings, frame + 1);
+        CHECK_EQ(outputs, recordings);
+    }
+    CHECK(host->AllFramesCommitted());
 }

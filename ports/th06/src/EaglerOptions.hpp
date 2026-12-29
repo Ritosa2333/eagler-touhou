@@ -4,6 +4,9 @@
 
 #ifdef __EMSCRIPTEN__
 #include <emscripten/emscripten.h>
+#elif defined(EAGLER_CALLBACK_HOST)
+#include <eagler/input/NativeTouch.hpp>
+#include <eagler/io/SdlCallbackLaunch.hpp>
 #endif
 
 namespace EaglerOptions
@@ -12,6 +15,8 @@ inline bool LimitPresentationTo60()
 {
 #ifdef __EMSCRIPTEN__
     return EM_ASM_INT({ return !!Module.eaglerOptions?.limitPresentationTo60; }) != 0;
+#elif defined(EAGLER_CALLBACK_HOST)
+    return eagler::io::callbackLaunch.limit60;
 #else
     return false;
 #endif
@@ -21,6 +26,8 @@ inline bool TouchEnabled()
 {
 #ifdef __EMSCRIPTEN__
     return EM_ASM_INT({ return !!Module.eaglerOptions?.touchEnabled; }) != 0;
+#elif defined(EAGLER_CALLBACK_HOST)
+    return eagler::touch::Sample().enabled;
 #else
     return false;
 #endif
@@ -30,6 +37,8 @@ inline bool UnlimitedTouch()
 {
 #ifdef __EMSCRIPTEN__
     return EM_ASM_INT({ return !!Module.eaglerOptions?.unlimitedTouch; }) != 0;
+#elif defined(EAGLER_CALLBACK_HOST)
+    return eagler::touch::Sample().mode == 1;
 #else
     return false;
 #endif
@@ -39,6 +48,8 @@ inline bool TouchMovementIsJoystick()
 {
 #ifdef __EMSCRIPTEN__
     return EM_ASM_INT({ return (Module.eaglerOptions?.touchMovementMode || 'touch') === 'joystick'; }) != 0;
+#elif defined(EAGLER_CALLBACK_HOST)
+    return eagler::touch::Sample().mode == 2;
 #else
     return false;
 #endif
@@ -48,6 +59,8 @@ inline bool TouchMovementIsFreeJoystick()
 {
 #ifdef __EMSCRIPTEN__
     return EM_ASM_INT({ return (Module.eaglerOptions?.touchMovementMode || 'touch') === 'joystick-free'; }) != 0;
+#elif defined(EAGLER_CALLBACK_HOST)
+    return eagler::touch::Sample().mode == 3;
 #else
     return false;
 #endif
@@ -60,6 +73,8 @@ inline bool TouchMovementUsesJoystick()
         const mode = Module.eaglerOptions?.touchMovementMode || 'touch';
         return mode === 'joystick' || mode === 'joystick-free';
     }) != 0;
+#elif defined(EAGLER_CALLBACK_HOST)
+    return eagler::touch::Sample().mode >= 2;
 #else
     return false;
 #endif
@@ -73,6 +88,8 @@ inline f32 TouchSensitivity()
         if (!Number.isFinite(value)) return 1.0;
         return Math.min(300, Math.max(100, value)) / 100.0;
     }));
+#elif defined(EAGLER_CALLBACK_HOST)
+    return eagler::touch::Sample().sensitivity;
 #else
     return 1.0f;
 #endif
@@ -82,6 +99,8 @@ inline bool DoubleTapBombEnabled()
 {
 #ifdef __EMSCRIPTEN__
     return EM_ASM_INT({ return !!Module.eaglerOptions?.doubleTapBombEnabled; }) != 0;
+#elif defined(EAGLER_CALLBACK_HOST)
+    return eagler::touch::Sample().doubleTap;
 #else
     return false;
 #endif
@@ -91,6 +110,8 @@ inline i32 TouchJoystickX()
 {
 #ifdef __EMSCRIPTEN__
     return EM_ASM_INT({ return Module.eaglerControls?.joystickX | 0; });
+#elif defined(EAGLER_CALLBACK_HOST)
+    return eagler::touch::Sample().joystickX;
 #else
     return 0;
 #endif
@@ -100,6 +121,8 @@ inline i32 TouchJoystickY()
 {
 #ifdef __EMSCRIPTEN__
     return EM_ASM_INT({ return Module.eaglerControls?.joystickY | 0; });
+#elif defined(EAGLER_CALLBACK_HOST)
+    return eagler::touch::Sample().joystickY;
 #else
     return 0;
 #endif
@@ -109,6 +132,8 @@ inline bool TouchBombZoneEnabled()
 {
 #ifdef __EMSCRIPTEN__
     return EM_ASM_INT({ return Module.eaglerOptions?.touchBombZoneEnabled !== false; }) != 0;
+#elif defined(EAGLER_CALLBACK_HOST)
+    return false;
 #else
     return true;
 #endif
@@ -118,6 +143,8 @@ inline bool AlwaysShowHitbox()
 {
 #ifdef __EMSCRIPTEN__
     return EM_ASM_INT({ return !!Module.eaglerOptions?.alwaysHitbox; }) != 0;
+#elif defined(EAGLER_CALLBACK_HOST)
+    return eagler::io::callbackLaunch.hitbox;
 #else
     return false;
 #endif
@@ -136,6 +163,8 @@ inline bool TouchFocusUsesTwoFingers()
 {
 #ifdef __EMSCRIPTEN__
     return EM_ASM_INT({ return (Module.eaglerOptions?.touchFocusMode || 'hold-button') === 'two-finger'; }) != 0;
+#elif defined(EAGLER_CALLBACK_HOST)
+    return eagler::touch::Sample().twoFinger;
 #else
     return true;
 #endif
@@ -145,6 +174,8 @@ inline bool TouchFocusButtonEnabled()
 {
 #ifdef __EMSCRIPTEN__
     return EM_ASM_INT({ return !!Module.eaglerControls?.focusEnabled; }) != 0;
+#elif defined(EAGLER_CALLBACK_HOST)
+    return eagler::touch::Sample().focus;
 #else
     return false;
 #endif
@@ -163,6 +194,8 @@ inline bool TouchFireEnabled()
 {
 #ifdef __EMSCRIPTEN__
     return EM_ASM_INT({ return Module.eaglerControls?.fireEnabled !== false; }) != 0;
+#elif defined(EAGLER_CALLBACK_HOST)
+    return eagler::touch::Sample().fire;
 #else
     return false;
 #endif
@@ -172,6 +205,8 @@ inline i32 TouchBombSerial()
 {
 #ifdef __EMSCRIPTEN__
     return EM_ASM_INT({ return Module.eaglerControls?.bombSerial | 0; });
+#elif defined(EAGLER_CALLBACK_HOST)
+    return eagler::touch::Sample().bomb;
 #else
     return 0;
 #endif
@@ -181,6 +216,8 @@ inline i32 TouchEscapeSerial()
 {
 #ifdef __EMSCRIPTEN__
     return EM_ASM_INT({ return Module.eaglerControls?.escapeSerial | 0; });
+#elif defined(EAGLER_CALLBACK_HOST)
+    return eagler::touch::Sample().escape;
 #else
     return 0;
 #endif

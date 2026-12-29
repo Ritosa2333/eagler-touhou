@@ -3,6 +3,7 @@ from pathlib import Path
 from shutil import copyfile
 import sys
 from apply_ui_text import apply_ui_text
+from apply_runtime_font import apply_runtime_font
 from apply_match_text import apply_match_text
 from apply_native_options import apply_native_options
 from apply_visual_effects import apply_visual_effects
@@ -970,3 +971,5 @@ if backend_text.count('\t\tvs_process.reset();') != 3:
     raise SystemExit('Unexpected VS process retirement sites')
 backend_path.write_text(backend_text.replace('\t\tvs_process.reset();',
     '\t\tth03_active_vs_backend = selection ? this : nullptr;\n\t\tvs_process.reset();'), encoding='utf-8', newline='\n')
+
+apply_runtime_font(root, replace)

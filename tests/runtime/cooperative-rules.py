@@ -422,8 +422,12 @@ void test(){
  for(int stock: {0,1,3}){
   reset();challenge=true;lives[0]=stock;Player*p=&g_Players[0];
   for(int n=0;n<20;++n){
+   // A replacement core must consume the negotiated challenge rule on
+   // each respawn, including a change from keeping to clearing bullets.
+   keepBullets = (n % 2 == 0);
    g_ItemManager=ItemManager{};power[0]=80;p->playerState=PLAYER_STATE_DEAD;p->respawnTimer=1;
    DeathTick(p);p->invulnerabilityTimer=30;DeathTick(p);
+   assert(p->suppressRespawnClear == keepBullets);
    assert(g_ItemManager.emitted.size()==18&&power[0]==64);
    assert(std::count(g_ItemManager.emitted.begin(),g_ItemManager.emitted.end(),ITEM_FULL_POWER)==0);
    assert(lives[0]==stock&&bombs[0]==0&&p->playerState==PLAYER_STATE_SPAWNING);

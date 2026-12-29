@@ -24,6 +24,17 @@ def build_id(notes, library):
 
 def check_linked_symbols(build, libraries, runtimes, readelf):
     """Inspect local definitions stripped from the APK, matching each ELF by build ID."""
+    # Gradle redirects all native targets into the variant's ABI directory.
+    # A standalone NDK build leaves each library under its own target tree.
+    cache = build / "CMakeCache.txt"
+    output_directory = None
+    if cache.is_file():
+        for line in cache.read_text(encoding="utf-8").splitlines():
+            if line.startswith("CMAKE_LIBRARY_OUTPUT_DIRECTORY:"):
+                value = line.partition("=")[2]
+                if value:
+                    output_directory = build / value
+                break
     owners = {symbol: [] for symbol in SYMBOLS}
     for name, info in libraries.items():
         if not PACKAGED_DEPENDENCY.fullmatch(name) and name not in runtimes:
@@ -31,7 +42,9 @@ def check_linked_symbols(build, libraries, runtimes, readelf):
         if name == "libc++_shared.so":
             continue
         directory = build
-        if name in runtimes:
+        if output_directory is not None:
+            directory = output_directory
+        elif name in runtimes:
             directory /= f"game-{name[3:-3]}"
         elif name.startswith("libSDL3"):
             directory = directory / "sdk" / name[3:-3].replace("SDL3", "SDL")

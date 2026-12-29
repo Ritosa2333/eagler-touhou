@@ -1,3 +1,4 @@
+#include "FilePath.hpp"
 #include "ReplayRecording.hpp"
 
 #include "GameGlobals.hpp"
@@ -38,7 +39,7 @@ bool ensure_replay_dir(const char* directory) {
     char path[512];
     std::snprintf(path, sizeof(path), "%s/replay", directory);
 #if defined(_WIN32)
-    _mkdir(path);
+    _wmkdir(native_file_path(path).c_str());
 #else
     ::mkdir(path, 0755);
 #endif
@@ -242,10 +243,10 @@ bool ReplayRecording::write_slot(const char* directory, int slot, const char* pl
     ensure_replay_dir(directory);
     char path[512];
     std::snprintf(path, sizeof(path), "%s/replay/th16_%02d.rpy", directory, slot);
-    std::ofstream out(path, std::ios::binary);
+    std::ofstream out(native_file_path(path), std::ios::binary);
     if (!out) {
         std::snprintf(path, sizeof(path), "%s/th16_%02d.rpy", directory, slot);
-        out.open(path, std::ios::binary);
+        out.open(native_file_path(path), std::ios::binary);
     }
     if (!out) {
         error = "open for write failed";

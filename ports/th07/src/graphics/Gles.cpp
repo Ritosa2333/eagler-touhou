@@ -1,3 +1,11 @@
+#ifdef EAGLER_CALLBACK_HOST
+#include <eagler/input/NativeTouch.hpp>
+#ifdef TH_ENABLE_NETPLAY
+#include <eagler/overlay/RoomChat.hpp>
+#endif
+#include <eagler/io/SdlCallbackLaunch.hpp>
+#include <eagler/presentation/SdlGameViewport.hpp>
+#endif
 #include "Gles.hpp"
 #ifdef __EMSCRIPTEN__
 #include <eagler/replay/Presentation.hpp>
@@ -281,7 +289,11 @@ ZunGraphics *GlesGraphics::Init()
         Supervisor::DebugPrint("SDL_GL_SetSwapInterval failed: %s\n", SDL_GetError());
     }
 #else
+#ifdef EAGLER_CALLBACK_HOST
+    if (!SDL_GL_SetSwapInterval(eagler::io::callbackLaunch.noVsync ? 0 : 1))
+#else
     if (!SDL_GL_SetSwapInterval(1))
+#endif
     {
         // Presentation pacing still has a display-refresh fallback in GameWindow,
         // but strict swap interval 1 is the desired path because adaptive VSync
@@ -1354,6 +1366,10 @@ void GlesGraphics::SwapBuffers()
     glClear(GL_COLOR_BUFFER_BIT);
 
     // the original game didnt pillarbox but that looks really ugly so im pillarboxing anyways
+#ifdef EAGLER_CALLBACK_HOST
+    const auto view = eagler::presentation::SdlGameViewport(drawableWidth, drawableHeight);
+    glViewport(view.x, drawableHeight - view.y - view.height, view.width, view.height);
+#else
     f32 targetAspect = 640.0f / 480.0f;
     f32 windowAspect = (f32)drawableWidth / (f32)drawableHeight;
 
@@ -1378,6 +1394,7 @@ void GlesGraphics::SwapBuffers()
     }
 
     glViewport(dstX, dstY, dstWidth, dstHeight);
+#endif
 
     glDisable(GL_BLEND);
     glDisable(GL_DEPTH_TEST);
@@ -1399,6 +1416,12 @@ void GlesGraphics::SwapBuffers()
     glBindRenderbuffer(
         GL_RENDERBUFFER,
         SDL_GetNumberProperty(props, SDL_PROP_WINDOW_UIKIT_OPENGL_RENDERBUFFER_NUMBER, 0));
+#endif
+#ifdef EAGLER_CALLBACK_HOST
+    eagler::touch::Render(g_GameWindow.window);
+#ifdef TH_ENABLE_NETPLAY
+    eagler::overlay::DrawRoomHud(g_GameWindow.window, view.x, view.y, view.width, view.height);
+#endif
 #endif
     SDL_GL_SwapWindow(g_GameWindow.window);
     GLES_PERF_INC(swapCalls);

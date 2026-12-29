@@ -54,6 +54,27 @@ SoundBufferIdxVolume SOUND_BUFFER_IDX_VOL[38] = {
     {24, -900, 20},  {25, -500, 90},  {26, -300, 100}, {27, -300, 100}, {24, -300, 20},
     {19, 0, 50},     {28, -300, 100}, {29, -300, 100}};
 
+#ifdef EAGLER_CALLBACK_HOST
+static float musicGain = 1.0f, effectsGain = 1.0f;
+
+static void UpdateLauncherVolume()
+{
+    if (g_SoundPlayer.backgroundMusic)
+        ma_sound_set_volume(g_SoundPlayer.backgroundMusic, musicGain);
+    for (size_t i = 0; i < sizeof(SOUND_BUFFER_IDX_VOL) / sizeof(*SOUND_BUFFER_IDX_VOL); ++i)
+        if (g_SoundPlayer.soundBuffers[i])
+            ma_sound_set_volume(g_SoundPlayer.soundBuffers[i],
+                                ma_volume_db_to_linear(SOUND_BUFFER_IDX_VOL[i].volume / 100.0f) * effectsGain);
+}
+
+void ApplyLauncherVolume(int music, int effects, bool)
+{
+    musicGain = music / 100.0f;
+    effectsGain = effects / 100.0f;
+    UpdateLauncherVolume();
+}
+#endif
+
 const char *g_SFXList[30] = {
     "data/wav/se_plst00.wav",   "data/wav/se_enep00.wav",   "data/wav/se_pldead00.wav",
     "data/wav/se_power0.wav",   "data/wav/se_power1.wav",   "data/wav/se_tan00.wav",
@@ -1256,6 +1277,9 @@ ZunResult SoundPlayer::InitSoundBuffers()
         ma_sound_set_volume(this->soundBuffers[i],
                             ma_volume_db_to_linear(SOUND_BUFFER_IDX_VOL[i].volume / 100.0f));
     }
+#ifdef EAGLER_CALLBACK_HOST
+    UpdateLauncherVolume();
+#endif
     return ZUN_SUCCESS;
 }
 
@@ -1369,6 +1393,9 @@ loop:
                 Supervisor::DebugPrint("Sound : Play Stage\n");
                 if (this->backgroundMusic)
                 {
+#ifdef EAGLER_CALLBACK_HOST
+                    ma_sound_set_volume(this->backgroundMusic, musicGain);
+#endif
                     ma_sound_start(this->backgroundMusic);
                     ObserveBgmPlayback(*this, *commandCursor);
                 }
@@ -1401,6 +1428,9 @@ loop:
         else if (commandCursor->arg2 == 4)
         {
             Supervisor::DebugPrint("Sound : Play Stage\n");
+#ifdef EAGLER_CALLBACK_HOST
+            ma_sound_set_volume(this->backgroundMusic, musicGain);
+#endif
             ma_sound_start(this->backgroundMusic);
             ObserveBgmPlayback(*this, *commandCursor);
         }
@@ -1475,6 +1505,9 @@ loop:
         {
             if (this->backgroundMusic)
             {
+#ifdef EAGLER_CALLBACK_HOST
+                ma_sound_set_volume(this->backgroundMusic, musicGain);
+#endif
                 ma_sound_start(this->backgroundMusic);
             }
         }

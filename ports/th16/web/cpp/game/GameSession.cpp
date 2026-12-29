@@ -1,3 +1,4 @@
+#include "FilePath.hpp"
 #include "GameSession.hpp"
 #include "GameConfig.hpp"
 
@@ -112,9 +113,14 @@ bool GameSession::load_replay_file(const char* path) {
     return bind_loaded_replay_();
 }
 
-bool GameSession::start_replay_file(const char* path) {
+bool GameSession::start_replay_file(const char* path, unsigned stage) {
     if (!load_replay_file(path)) return false;
-    apply_replay_start(-1);
+    if (stage && std::none_of(replay_file_.stages.begin(), replay_file_.stages.end(),
+                               [stage](const auto& segment) { return segment.stage == i32(stage); })) {
+        failure = "Requested stage is missing from replay";
+        return false;
+    }
+    apply_replay_start(i32(stage) - 1);
     return start_game_direct(1);
 }
 
@@ -391,7 +397,7 @@ bool GameSession::load_boot_banks(bool high_resolution_ascii) {
     scores.reset();
     for (u16& n : scores.stats.noise) n = animations.visual_rng.next16();
     if (!score_path.empty()) {
-        std::ifstream in(score_path, std::ios::binary);
+        std::ifstream in(native_file_path(score_path), std::ios::binary);
         if (in) {
             const std::vector<u8> bytes((std::istreambuf_iterator<char>(in)), std::istreambuf_iterator<char>());
             scores.load_image(bytes.data(), u32(bytes.size()));
@@ -531,7 +537,7 @@ bool GameSession::load_config() {
     // 0x43c050：读 <游戏目录>/th16.cfg → 校验（失败整块回默认）→ 无论如何回写一份
     bool valid = false;
     if (!config_path.empty()) {
-        std::ifstream in(config_path, std::ios::binary);
+        std::ifstream in(native_file_path(config_path), std::ios::binary);
         if (in) {
             const std::vector<u8> bytes((std::istreambuf_iterator<char>(in)), std::istreambuf_iterator<char>());
             valid = config::decode(globals, bytes.data(), u32(bytes.size()));
@@ -549,7 +555,7 @@ bool GameSession::save_config() {
     if (config_path.empty()) return false;
     u8 image[config::kSize];
     config::encode(globals, image);
-    std::ofstream out(config_path, std::ios::binary);
+    std::ofstream out(native_file_path(config_path), std::ios::binary);
     if (!out) return false;
     out.write(reinterpret_cast<const char*>(image), std::streamsize(config::kSize));
     out.close();
@@ -1714,7 +1720,7 @@ void GameSession::restart_play_clock() {
 bool GameSession::save_scores() {
     if (score_path.empty()) return false;
     const std::vector<u8> bytes = scores.save_image();
-    std::ofstream out(score_path, std::ios::binary);
+    std::ofstream out(native_file_path(score_path), std::ios::binary);
     if (!out) return false;
     out.write(reinterpret_cast<const char*>(bytes.data()), std::streamsize(bytes.size()));
     out.close();

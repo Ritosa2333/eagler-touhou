@@ -1,3 +1,6 @@
+#ifdef EAGLER_CALLBACK_HOST
+#include <eagler/io/SdlCallbackLaunch.hpp>
+#endif
 #include "Supervisor.hpp"
 #include "AnmManager.hpp"
 #include "AsciiManager.hpp"
@@ -987,6 +990,9 @@ ZunResult Supervisor::LoadConfig(const char *path)
     {
         g_Supervisor.cfg.musicMode = static_cast<MusicMode>(webMusicMode);
     }
+#elif defined(EAGLER_CALLBACK_HOST)
+    const auto &launch = eagler::io::callbackLaunch;
+    g_Supervisor.cfg.musicMode = launch.noMusic ? OFF : launch.music.empty() ? MIDI : WAV;
 #endif
     if (((this->cfg.opts >> GCOS_DONT_USE_VERTEX_BUF) & 1) != 0)
     {

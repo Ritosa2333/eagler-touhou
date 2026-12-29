@@ -1,25 +1,25 @@
 #include "FontDevice.hpp"
 #include "RuntimePaths.hpp"
+#include <eagler/io/SdlReadFile.hpp>
+#include <eagler/text/Cp932Table.hpp>
 #include "../game/Dialogue.hpp"
 #include <SDL3/SDL.h>
 #include <algorithm>
 namespace th17::sdl {
 bool FontDevice::initialize(){
  if(!original_ready){
-  size_t size=0;auto* mapping=static_cast<u8*>(SDL_LoadFile(
+  std::vector<u8> mapping;
+  const auto load=[&](const std::string& file,size_t expected){
+   return eagler::io::ReadSdlFile(file.c_str(),mapping,expected)&&mapping.size()==expected;
+  };
+  const auto defaults=[&](const char* path,size_t expected){return load(paths::asset(path+1),expected);};
 #ifdef __EMSCRIPTEN__
-      "/fonts/cp932.bin",
+  const bool valid=eagler::text::ReadCp932Table(defaults)&&original_font.initialize(mapping.data(),eagler::text::cp932Bytes);
 #else
-      paths::mapping.c_str(),
-#endif
-      &size));
-#ifdef __EMSCRIPTEN__
-  const bool valid=original_font.initialize(mapping,size);
-#else
+  const bool mapped=paths::mapping.empty()?eagler::text::ReadCp932Table(defaults):load(paths::mapping,eagler::text::cp932Bytes);
   const auto shared=paths::asset("fonts/msgothic.ttc");
-  const bool valid=original_font.initialize(mapping,size,paths::gothic_font(),shared.c_str(),paths::unifont.c_str());
+  const bool valid=mapped&&original_font.initialize(mapping.data(),eagler::text::cp932Bytes,paths::gothic_font(),shared.c_str(),paths::unifont.c_str());
 #endif
-  SDL_free(mapping);
   if(!valid){error="Shared MS Gothic font or CP932 mapping unavailable";return false;}
   raster.glyphs.renderer(&original_font,[](void* owner,TextureImage& image,i32 x,i32 y,u32 font,u32 color,const std::string& text){
       return static_cast<eagler::text::RuntimeFontRaster*>(owner)->draw(image,x,y,font,color,text);
