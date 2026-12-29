@@ -5,12 +5,12 @@ import {createCoopLockstep} from './coop-lockstep.mjs';
 const barrier='th128-coop-barrier/2';
 // R is a shared restart request; peers acknowledge the same last frame, without asking
 // each human to vote or manufacturing remote inputs for a machine which is behind.
-export async function createCoopMatch({rules,localPlayer,allowedMask,openEngine,send,signal,onConfirmed=()=>{}}){
+export async function createCoopMatch({rules,localPlayer,allowedMask,openEngine,createTimeline,send,signal,onConfirmed=()=>{}}){
  const n=rules.players,owner=new AbortController(),live=signal?AbortSignal.any([signal,owner.signal]):owner.signal;
  let current,restart=null,closed=false,error=null,previous=null;
  function check(){live.throwIfAborted();if(closed)throw Error('Closed co-op room');if(error)throw error;}
  async function open(r){const key=await coopFingerprint(r),tape=await createConfirmedHistory({rules:r,allowedMask});live.throwIfAborted();const engine=await openEngine(r,live);
-  try{live.throwIfAborted();const result={reason:null};const round=await createCoopLockstep({rules:r,localSeat:localPlayer,engine,send,onConfirmed(row,effects){
+  try{live.throwIfAborted();const result={reason:null};const round=await createCoopLockstep({createTimeline,rules:r,localSeat:localPlayer,engine,send,onConfirmed(row,effects){
     if(tape.status().end)return;
     tape.append(row);onConfirmed(r,row,effects);
     if(effects?.cleared||effects?.teamOver)result.reason=effects.cleared?'cleared':'team-over';
