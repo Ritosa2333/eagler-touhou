@@ -1777,6 +1777,83 @@ async function withLocalRelay(exercise, env = {}) {
   }
 }
 
+for (const change of ['retained', 'missing', 'substituted', 'rules']) {
+  test(`an agreed room program is checked by both players before starting (${change})`, {timeout: 15000}, async () => {
+    await withLocalRelay(async ({fixture, sockets, wait}) => {
+      const product = 'th10mp', next = 'b'.repeat(64);
+      let published = hash, release;
+      const blocked = new Promise(resolve => {release = resolve;});
+      const checks = [[], []], launched = [];
+      async function join(seat) {
+        const id = 'program_8024_' + seat;
+        const player = fixture({
+          memberId: () => 'member_' + id,
+          async prepareResources(context) {
+            const generation = context.agreedGeneration;
+            if (!generation) return {runtimeGeneration: published};
+            checks[seat].push(generation);
+            if (seat === 1 && generation === hash) {
+              await blocked;
+              if (change === 'missing') throw new Error('archived program unavailable');
+              if (change === 'substituted') return {runtimeGeneration: next};
+            }
+            return {runtimeGeneration: generation};
+          },
+          launch: async context => {launched.push(context);},
+        });
+        player.identity.retainLobbyClientId(product, id);
+        const service = player.service;
+        service.enterRoom(product, '8024', seat === 0);
+        await wait(() => service.getSnapshot().room?.synced, 'program room joined');
+        if (seat) await service.takeSeat(seat);
+        await wait(() => service.getSnapshot().seat === seat && service.getSnapshot().preparation?.status === 'ready', 'seated');
+        return service;
+      }
+      const host = await join(0), guest = await join(1);
+      const state = () => host.getSnapshot();
+      async function start() {
+        await host.toggleReady();
+        await guest.toggleReady();
+        await wait(() => state().canStart, 'both players ready');
+        host.start();
+      }
+      await start();
+      published = next;
+      const version = state().room.settingsVersion;
+      await wait(() => checks.every(list => list.length) || launched.length, 'preflight');
+      assert.deepEqual(checks, [[hash], [hash]]);
+      assert.equal(launched.length, 0);
+      assert.equal(state().room.phase, 'lobby');
+      assert.equal(state().startSerial, 0);
+      if (change === 'rules') {
+        host.setRoomSettings({difficulty: state().room.difficulty === 0 ? 1 : 0});
+        await wait(() => guest.getSnapshot().room.settingsVersion > version, 'rules changed during verification');
+      } else if (change === 'retained') {
+        host.setRoomSettings({visibility:'private'});
+        await wait(() => guest.getSnapshot().room.visibility === 'private', 'changed visibility');
+      }
+      release();
+      const retained = change === 'retained';
+      if (!retained) {
+        await wait(() => !state().ready && !guest.getSnapshot().ready, 'both votes cleared');
+        assert.equal(state().startSerial, 0);
+        assert.equal(launched.length, 0);
+        assert.equal(state().room.phase, 'lobby');
+        assert.ok(sockets.every(socket => socket.readyState === WebSocket.OPEN));
+        await start();
+      }
+      await wait(() => launched.length === 2, 'exactly one launch per player');
+      const expected = retained ? hash : next;
+      assert.equal(state().startSerial, 1);
+      for (const context of launched) {
+        assert.equal(context.agreedGeneration, expected);
+        assert.equal(new URL(context.runtimeOptions.netplayUrl).searchParams.get('runtimeGeneration'), expected);
+      }
+      for (const list of checks) assert.deepEqual(list, retained ? [hash] : [hash, next]);
+    });
+  });
+}
+
 for (const [stage, change] of [
   ['checking', 'difficulty'], ['sent', 'difficulty'],
   ['checking', 'restored'], ['sent', 'restored'],
@@ -2550,6 +2627,16 @@ test('a different program revokes room readiness before confirming the new progr
   } finally {
     service.dispose();
   }
+});
+
+test('an agreed room still requires an online check for its exact program', async () => {
+  const fixture = preparationFixture({});
+  const prepared = await fixture.service.prepare({...fixture.context, agreedGeneration: hash}, fixture.report);
+  const runtime = fixture.events.find(([kind]) => kind === 'runtime')[2];
+  assert.equal(runtime.requireCurrent, true);
+  assert.equal(runtime.agreedRoom, true);
+  assert.equal(runtime.expectedGeneration, hash);
+  assert.equal(prepared.agreement.runtimeGeneration, hash);
 });
 
 test('room preparation uses canonical package-only install and verifies current Runtime without app-shell worker', async () => {

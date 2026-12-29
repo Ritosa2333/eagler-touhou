@@ -941,6 +941,7 @@ function maybeDeleteRoom(roomId, room) {
     if (room.runs.size) return;
     lobbyBroadcaster.clear(room);
     listenTogether?.close(room);
+    cancelProgramCheck(room);
     rooms.delete(roomId);
     const code = numericRoomCode(roomId);
     if (roomCodes.get(code) === roomId) roomCodes.delete(code);
@@ -1803,6 +1804,53 @@ function swarmProbeWorkers(room) {
   return room.lobby.playerCount === 2 && swarmAvailable ? swarmWorkers.current().slice(0, 24) : [];
 }
 
+// A site's current publication may change after both players clicked Ready.
+// Keep the run unallocated until each capable player can still open the
+// agreed program. A check belongs to one set of seats and connections.
+function cancelProgramCheck(room) {
+  if (!room.programCheck) return;
+  clearTimeout(room.programCheck.timer);
+  delete room.programCheck;
+}
+
+function checkLobbyProgram(room, seats, runtimeGeneration, start) {
+  if (room.programCheck) return;
+  const pending = new Set(seats.filter(seat => seat.programCheck).map(seat => seat.clientId));
+  if (!runtimeGeneration || !pending.size) return start();
+  const sockets = seats.map(seat => room.lobbyClients.get(seat.clientId));
+  const {settingsVersion, startSerial} = room.lobby;
+  const id = randomUUID();
+  const current = () => rooms.get(room.id) === room && room.lobby.phase === 'lobby' &&
+    room.lobby.settingsVersion === settingsVersion && room.lobby.startSerial === startSerial &&
+    room.lobby.playerCount === seats.length && seats.every((seat, i) =>
+      room.lobby.seats[i] === seat && seat.ready && seat.readyVersion === settingsVersion &&
+      seat.runtimeGeneration === runtimeGeneration && (!seat.resource || seat.resource.status === 'ready') &&
+      room.lobbyClients.get(seat.clientId) === sockets[i] && sockets[i].readyState === WebSocket.OPEN);
+  function finish(ok) {
+    if (room.programCheck?.id !== id) return;
+    cancelProgramCheck(room);
+    if (!current()) return;
+    if (ok) return start();
+    invalidateLobbyReady(room);
+    broadcastLobby(room);
+    for (const socket of sockets) sendLobby(socket, {type:'error', code:'runtime-version',
+      error:'无法核实本局已确认的游戏运行包，请重新准备。'});
+  }
+  const timer = setTimeout(() => finish(false), 60000);
+  timer.unref();
+  room.programCheck = {
+    timer, id, current,
+    respond(clientId, message) {
+      if (message.id !== id || !pending.delete(clientId)) return;
+      if (message.ok !== true || !pending.size) finish(message.ok === true);
+    },
+  };
+  for (const clientId of pending) sendLobby(room.lobbyClients.get(clientId), {
+    type:'verify-program', id, roomInstance:room.roomInstance,
+    settingsVersion, serial:startSerial + 1, runtimeGeneration,
+  });
+}
+
 function startLobbyRun(room, activeSeats, runtimeGeneration, restartFrom) {
   const roomId = room.id;
   room.lobby.phase = 'starting';
@@ -2068,6 +2116,7 @@ function sendRoomMessage(room, message) {
 }
 
 function broadcastLobby(room, payload = null) {
+  if (room.programCheck && !room.programCheck.current()) cancelProgramCheck(room);
   reconcileDuel(room);
   lobbyBroadcaster.publish(room, payload);
 }
@@ -2189,6 +2238,7 @@ function switchLobbyProduct(room, product) {
   if (!code || typeof product !== 'string' || !multiplayerConfigForProduct(product)) return false;
   const targetId = `${product}-${code}`;
   if (rooms.has(targetId) || !abuseGuard.moveRoom(room.id, targetId)) return false;
+  cancelProgramCheck(room);
   const next = newRoom(targetId, room);
   const previous = room.lobby;
   next.lobby.visibility = previous.visibility;
@@ -2416,7 +2466,7 @@ function handleLobbyConnection(socket, roomId, clientId, memberId, intent, initi
   sendLobby(socket, {
     type: 'state',
     room: lobbySnapshot(room),
-    roomDirectory: { version: 1, controlModes: true, runtimeVersions: true, runReturn: true, restartVote: true, globalRoomCodes: !!code },
+    roomDirectory: { version: 1, controlModes: true, runtimeVersions: true, programCheck: true, runReturn: true, restartVote: true, globalRoomCodes: !!code },
     roomActions: 1,
     roomHandoff: 1,
     roomNames: !!nicknameService,
@@ -2840,6 +2890,10 @@ function handleLobbyConnection(socket, roomId, clientId, memberId, intent, initi
       });
       return;
     }
+    if (message.type === 'program-checked') {
+      room.programCheck?.respond(clientId, message);
+      return;
+    }
     if (message.type === 'resources-changed' && (seat >= 0 || room.lobby.spectators.has(clientId))) {
       if (room.lobby.phase === 'lobby') {
         invalidateLobbyReady(room);
@@ -3089,6 +3143,7 @@ function handleLobbyConnection(socket, roomId, clientId, memberId, intent, initi
         occupant.preferSwarm = swarmAvailable && message.preferSwarm;
       const wasReady = occupant.ready && occupant.readyVersion === room.lobby.settingsVersion;
       occupant.ready = !!message.ready;
+      occupant.programCheck = occupant.ready && !!generation && message.programCheck === true;
       if (message.ready) occupant.runtimeGeneration = generation;
       occupant.readyVersion = occupant.ready ? room.lobby.settingsVersion : 0;
       broadcastLobby(room);
@@ -3341,15 +3396,17 @@ function handleLobbyConnection(socket, roomId, clientId, memberId, intent, initi
         sendLobby(socket, { type: 'error', error: 'invalid input timing' });
         return;
       }
-      const rollback = !!room.multiplayer && timingPolicy.rollback && adonisMode !== 1;
-      room.lobby.inputDelay = rollback ? 0 : inputDelay;
-      room.lobby.adonisMode = rollback ? 0 : adonisMode;
-      room.lobby.inputDelayAuto = rollback ? false : inputDelayAuto;
-      room.lobby.predictionReserve = predictionReserve;
-      room.lobby.timing = null;
-      if (room.multiplayer?.inputTiming?.fixedStartPrediction) room.lobby.predictionLimit = rollback ? timingPolicy.predictionLimit : 0;
-      else if (configurablePredictionLimit != null) room.lobby.predictionLimit = predictionLimit;
-      startLobbyRun(room, activeSeats, runtimeGeneration);
+      checkLobbyProgram(room, activeSeats, runtimeGeneration, () => {
+        const rollback = !!room.multiplayer && timingPolicy.rollback && adonisMode !== 1;
+        room.lobby.inputDelay = rollback ? 0 : inputDelay;
+        room.lobby.adonisMode = rollback ? 0 : adonisMode;
+        room.lobby.inputDelayAuto = rollback ? false : inputDelayAuto;
+        room.lobby.predictionReserve = predictionReserve;
+        room.lobby.timing = null;
+        if (room.multiplayer?.inputTiming?.fixedStartPrediction) room.lobby.predictionLimit = rollback ? timingPolicy.predictionLimit : 0;
+        else if (configurablePredictionLimit != null) room.lobby.predictionLimit = predictionLimit;
+        startLobbyRun(room, activeSeats, runtimeGeneration);
+      });
       return;
     }
     sendLobby(socket, { type: 'error', error: 'unknown lobby message' });
@@ -3358,6 +3415,7 @@ function handleLobbyConnection(socket, roomId, clientId, memberId, intent, initi
   socket.on('close', (code, reason) => {
     if (room.lobbyClients.get(clientId) === socket) {
       room.lobbyClients.delete(clientId);
+      if (lobbySeatOf(room, clientId) >= 0) cancelProgramCheck(room);
       if (lobbySeatOf(room, clientId) >= 0)
         finishRestartVote(room, room.runs.get(String(room.lobby.startSerial)), 'cancelled');
       listenTogether?.disconnect(room, clientId);
