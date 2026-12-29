@@ -1,5 +1,15 @@
 # Configure only on test builds, after the selected host has its dependencies.
 set(TH09_TEST_DIR "${CMAKE_CURRENT_LIST_DIR}")
+add_executable(th09_motion_extrapolation_test "${TH09_TEST_DIR}/web/cpp/motion-extrapolation.cpp")
+target_include_directories(th09_motion_extrapolation_test PRIVATE web)
+target_link_libraries(th09_motion_extrapolation_test PRIVATE th09_runtime)
+if(MSVC)
+    target_compile_options(th09_motion_extrapolation_test PRIVATE /UNDEBUG)
+else()
+    target_compile_options(th09_motion_extrapolation_test PRIVATE -UNDEBUG)
+endif()
+add_test(NAME th09.motion-extrapolation COMMAND th09_motion_extrapolation_test)
+
 find_program(TH09_TEST_NODE_EXECUTABLE NAMES node node.exe REQUIRED)
 add_test(NAME th09.versus-replay
     COMMAND "${TH09_TEST_NODE_EXECUTABLE}" "${CMAKE_CURRENT_SOURCE_DIR}/../../tools/ports/required-tests.mjs"

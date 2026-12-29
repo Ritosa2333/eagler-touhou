@@ -96,7 +96,11 @@ test.each(selectedDirectories('preload-replay-storage'))('$game replay extension
   }
 
   requireText(gameWindow, "preserveReplayCadence", `${game} replay playback has an explicit original-style cadence mode`);
-  requireMatch(gameWindow, /if \((?:\(limitPresentationTo60 \|\| preserveReplayCadence\) && targetDt\s*==\s*baseTargetDt|limitPresentationTo60 \|\| preserveReplayCadence)\)/, `${game} replay playback never uses multi-tick accumulator catch-up`);
+  const ordinary = gameWindow.split('if (!accelerated)')[1]?.split(/\}\s*else\s*\{/)[0] ?? '';
+  requireText(ordinary, 'SingleFrameRemainingTime(', `${game} ordinary playback consumes one due frame`);
+  requireText(ordinary, 'limitPresentationTo60 && !preserveReplayCadence', `${game} replay keeps its own timing`);
+  if (ordinary.match(/runSimulationTick\(\)/g)?.length !== 1 || /\b(?:while|for)\s*\(/.test(ordinary))
+    throw new Error(`${game}: ordinary replay must not run catch-up ticks`);
 
   if (practice.includes("ReplayUnsafeAssistUsedThisRun") || result.includes("ReplayUnsafeAssistUsedThisRun") ||
       practice.includes("ResetReplayDeterminismUsage")) {

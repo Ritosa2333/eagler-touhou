@@ -2,7 +2,8 @@ import test from 'node:test';
 import assert from 'node:assert/strict';
 import {execFileSync} from 'node:child_process';
 import {createHash} from 'node:crypto';
-import {readFileSync} from 'node:fs';
+import {mkdtempSync, readFileSync, rmSync} from 'node:fs';
+import {tmpdir} from 'node:os';
 import {resolve} from 'node:path';
 import {fileURLToPath} from 'node:url';
 import {embeddedInputs} from './runtime-inputs.mjs';
@@ -33,18 +34,22 @@ test('large input inventories finish writing to a pipe before the builder exits'
   assert.deepEqual(report.compilerFlags,flags);
 });
 
-test('game builds track window input with or without the optional room HUD',()=>{
+test('game builds track window input with or without the optional room HUD',t=>{
+  const output=mkdtempSync(resolve(tmpdir(),'th09-inputs-'));
+  t.after(()=>rmSync(output,{recursive:true,force:true}));
   const cwd=new URL('../../',import.meta.url);
-  for(const [script,enable] of [
+  for(const [script,enable,withoutHud=script] of [
     ['ports/th08/portable/build.mjs'],
-    ['ports/th09/web/scripts/build-sdl.mjs','--release'],
+    // Both CLI modes build the production host. Only the presentation test
+    // entry supplies a diagnostic application without the room overlay.
+    ['ports/th09/web/scripts/build-sdl.mjs','--release','tests/th09/web/build-presentation.mjs'],
     ['ports/th10/portable/build.mjs'],
     ['ports/th11/portable/build.mjs'],
     ['ports/th10-mp/portable/build.mjs','--multiplayer'],
   ]){
-    const inputs=(...flags)=>JSON.parse(execFileSync(process.execPath,[script,...flags,'--print-inputs'],
-      {cwd,encoding:'utf8',maxBuffer:4*1024*1024})).inputs;
-    const disabled=inputs(), enabled=enable ? inputs(enable) : undefined;
+    const inputs=(entry,...flags)=>JSON.parse(execFileSync(process.execPath,[entry,...flags,'--print-inputs'],
+      {cwd,env:{...process.env,TH09_OUTPUT:output},encoding:'utf8',maxBuffer:4*1024*1024})).inputs;
+    const disabled=inputs(withoutHud), enabled=enable ? inputs(script,enable) : undefined;
     const windowInput='common/include/eagler/input/SdlWindowInput.hpp';
     const expected=createHash('sha256').update(readFileSync(new URL(windowInput,cwd))).digest('hex');
     for(const manifest of [disabled,enabled].filter(Boolean)){
