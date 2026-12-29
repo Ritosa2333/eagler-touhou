@@ -11,8 +11,8 @@ from zipfile import ZipFile
 
 
 MACHINES = {"arm64-v8a": 183, "x86_64": 62}
-SYMBOLS = ("SDL_Init", "TTF_Init", "hb_buffer_create", "FT_Init_FreeType", "SSL_new")
-PACKAGED_DEPENDENCY = re.compile(r"lib(?:eagler_android_\w+|SDL3(?:_ttf)?|c\+\+_shared)\.so")
+SYMBOLS = ("SDL_Init", "IMG_Load_IO", "TTF_Init", "hb_buffer_create", "FT_Init_FreeType", "SSL_new")
+PACKAGED_DEPENDENCY = re.compile(r"lib(?:eagler_android_\w+|SDL3(?:_ttf|_image)?|c\+\+_shared)\.so")
 
 
 def build_id(notes, library):
@@ -34,7 +34,7 @@ def check_linked_symbols(build, libraries, runtimes, readelf):
         if name in runtimes:
             directory /= f"game-{name[3:-3]}"
         elif name.startswith("libSDL3"):
-            directory /= "sdk/SDL_ttf" if name == "libSDL3_ttf.so" else "sdk/SDL"
+            directory = directory / "sdk" / name[3:-3].replace("SDL3", "SDL")
         library = directory / name
         output = subprocess.run([readelf, "--notes", "--symbols", "--wide", str(library)],
                                 check=True, capture_output=True, text=True).stdout
@@ -46,6 +46,8 @@ def check_linked_symbols(build, libraries, runtimes, readelf):
                 owners[fields[7]].append(name)
     expected = {"SDL_Init": "libSDL3.so", "TTF_Init": "libSDL3_ttf.so",
                 "FT_Init_FreeType": "libSDL3_ttf.so", "hb_buffer_create": "libSDL3_ttf.so"}
+    if "libSDL3_image.so" in libraries:
+        expected["IMG_Load_IO"] = "libSDL3_image.so"
     if "libeagler_android_room_host.so" in libraries:
         expected["SSL_new"] = "libeagler_android_room_host.so"
     for symbol, found in owners.items():
@@ -54,7 +56,7 @@ def check_linked_symbols(build, libraries, runtimes, readelf):
     return owners
 
 
-def library_info(archive, entry, expected_machine, readelf, scratch):
+def library_info(archive, entry, expected_machine, readelf, scratch, *, runtime):
     extracted = scratch / Path(entry.filename).name
     with archive.open(entry) as source:
         data = source.read()
@@ -67,11 +69,23 @@ def library_info(archive, entry, expected_machine, readelf, scratch):
         check=True, capture_output=True, text=True,
     ).stdout
     dependencies = re.findall(r"\(NEEDED\).*\[([^\]]+)\]", output)
+    if runtime:
+        sonames = re.findall(r"\(SONAME\).*\[([^\]]+)\]", output)
+        if sonames != [extracted.name]:
+            raise ValueError(f"{entry.filename}: expected SONAME {extracted.name}, found {sonames}")
     definitions = set()
+    has_main = False
     for line in output.splitlines():
         parts = line.split()
         if len(parts) >= 8 and parts[0][:-1].isdigit() and parts[6] != "UND":
-            definitions.add(parts[7].split("@", 1)[0])
+            symbol = parts[7].split("@", 1)[0]
+            definitions.add(symbol)
+            # SDLActivity looks up SDL_main through the dynamic loader.
+            if (symbol == "SDL_main" and parts[3] == "FUNC" and parts[4] in ("GLOBAL", "WEAK")
+                    and parts[5] in ("DEFAULT", "PROTECTED")):
+                has_main = True
+    if runtime and not has_main:
+        raise ValueError(f"{entry.filename}: missing exported SDL_main function")
     info = {"bytes": entry.file_size, "needed": dependencies}
     if "Build ID:" in output:
         info["buildId"] = build_id(output, extracted.name)
@@ -139,6 +153,7 @@ def inspect(path, abis, runtime_names, readelf, require_shared_fonts, build=None
             if runtime not in catalog:
                 raise ValueError(f"Runtime absent from Android catalog: {runtime}")
         check_launch_options(archive, catalog, runtime_names)
+        runtime_files = {f"lib{runtime}.so" for runtime in catalog}
         if require_shared_fonts:
             if archive.getinfo("assets/codepages.bin").file_size != 2 * 65536 * 2:
                 raise ValueError("Expected CP932 and CP936 in codepages.bin")
@@ -155,7 +170,8 @@ def inspect(path, abis, runtime_names, readelf, require_shared_fonts, build=None
                 name = Path(entry.filename).name
                 if name in libraries:
                     raise ValueError(f"Duplicate APK library entry: {entry.filename}")
-                info, definitions = library_info(archive, entry, MACHINES[abi], readelf, Path(directory))
+                info, definitions = library_info(archive, entry, MACHINES[abi], readelf, Path(directory),
+                                                 runtime=name in runtime_files)
                 libraries[name] = info
                 for symbol in definitions.intersection(SYMBOLS):
                     owners[symbol].append(name)
@@ -176,6 +192,9 @@ def inspect(path, abis, runtime_names, readelf, require_shared_fonts, build=None
                         raise ValueError(f"{abi}: {name} needs missing {dependency}")
             if owners["SDL_Init"] != ["libSDL3.so"]:
                 raise ValueError(f"{abi}: expected one shared SDL3, found {owners['SDL_Init']}")
+            image = ["libSDL3_image.so"] if "libSDL3_image.so" in libraries else []
+            if owners["IMG_Load_IO"] != image:
+                raise ValueError(f"{abi}: expected IMG_Load_IO in {image}, found {owners['IMG_Load_IO']}")
             if owners["SSL_new"] and owners["SSL_new"] != ["libeagler_android_room_host.so"]:
                 raise ValueError(f"{abi}: unexpected OpenSSL owners {owners['SSL_new']}")
             if require_shared_fonts and (owners["TTF_Init"] != ["libSDL3_ttf.so"]
