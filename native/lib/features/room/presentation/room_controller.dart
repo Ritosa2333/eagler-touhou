@@ -26,6 +26,7 @@ class RoomController extends ChangeNotifier {
     required RoomRequest request,
     required this.repository,
     this.identityTicket,
+    this.readRoomBuild,
     this.onPhrase,
     this.onMovementRestricted,
     required this.readInput,
@@ -42,6 +43,7 @@ class RoomController extends ChangeNotifier {
   final void Function(String)? onPhrase;
   final VoidCallback? onMovementRestricted;
   final RoomInputLoader readInput;
+  final Future<NativeRoomBuild?> Function(Game)? readRoomBuild;
   final String _clientId;
   final _visitedProducts = <String>{};
   RoomChannel? _channel;
@@ -71,6 +73,9 @@ class RoomController extends ChangeNotifier {
   bool _nativePairOnly = false;
   bool _cancelInFlight = false;
   bool _supportsRunReturn = false;
+  bool _supportsProgramCheck = false;
+  String? _preparedGeneration;
+  String? _programCheckId;
   int? _returnedSerial;
   RoomChannel? _reportedReturnChannel;
   final _gamePort = NativeRoomPort();
@@ -256,6 +261,8 @@ class RoomController extends ChangeNotifier {
   Future<void> _connect() async {
     if (_closed) return;
     final epoch = ++_epoch;
+    _supportsProgramCheck = false;
+    _programCheckId = null;
     _unrestrictedSeatAttempt = null;
     _connecting = true;
     _deadline?.cancel();

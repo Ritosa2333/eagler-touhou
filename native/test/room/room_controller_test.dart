@@ -113,6 +113,7 @@ Future<void> _settle() => Future<void>.delayed(Duration.zero);
 ({RoomController controller, _FakeRepository repository}) _make({
   RoomRequest request = const RoomRequest(game: _game, code: '4157'),
   RoomInputLoader? readInput,
+  Future<NativeRoomBuild?> Function(Game)? readRoomBuild,
   Future<String?> Function(String)? identityTicket,
 }) {
   final repository = _FakeRepository();
@@ -127,6 +128,7 @@ Future<void> _settle() => Future<void>.delayed(Duration.zero);
     repository: repository,
     identityTicket: identityTicket,
     clientId: _me,
+    readRoomBuild: readRoomBuild,
     readInput:
         readInput ??
         (_, {required restrictMovement}) async =>
@@ -151,6 +153,154 @@ void _state(_FakeChannel channel, Map<String, Object?> room) =>
 
 void main() {
   TestWidgetsFlutterBinding.ensureInitialized();
+
+  group('program verification before starting', () {
+    const instance = '25cc41c9-00be-4ff8-adab-873f65451499';
+    const request = RoomRequest(game: _other, code: '4157');
+    final generation = 'a' * 64;
+    final build = (generation: generation, webRtc: true);
+    Map<String, Object?> room({bool ready = true, int version = 4}) => {
+      ..._room(),
+      'seats': [
+        {..._participant(_me), 'ready': ready},
+        {..._participant('fixture-peer'), 'ready': true},
+      ],
+      'roomInstance': instance,
+      'settingsVersion': version,
+      'startSerial': 2,
+    };
+    Map<String, Object?> challenge(String id) => {
+      'type': 'verify-program',
+      'id': id,
+      'roomInstance': instance,
+      'serial': 3,
+      'settingsVersion': 4,
+      'runtimeGeneration': generation,
+    };
+
+    Future<({RoomController controller, _FakeChannel channel})> ready(
+      Future<NativeRoomBuild?> Function(Game) read, {
+      bool supported = true,
+    }) async {
+      final (:controller, :repository) = _make(
+        request: request,
+        readRoomBuild: read,
+      );
+      final channel = await _open(controller, repository);
+      channel.incoming.add({
+        'type': 'state',
+        'room': room(ready: false),
+        'roomDirectory': {'programCheck': supported},
+      });
+      await _settle();
+      await controller.prepareNativeGame(build);
+      final sent = channel.of('set-ready').single;
+      expect(sent['runtimeGeneration'], generation);
+      expect(sent['programCheck'], supported ? true : null);
+      _state(channel, room());
+      await _settle();
+      return (controller: controller, channel: channel);
+    }
+
+    test('older relays use the original ready protocol', () async {
+      final (:channel, :controller) = await ready(
+        (_) async => fail('unexpected program check'),
+        supported: false,
+      );
+      channel.incoming.add(challenge('request-1'));
+      await _settle();
+      expect(channel.of('program-checked'), isEmpty);
+      expect(controller.canStart, isTrue);
+    });
+
+    for (final result in ['match', 'changed', 'missing', 'exception']) {
+      test('reports $result only for this ready seat', () async {
+        final (:channel, :controller) = await ready((game) async {
+          expect(game.id, _other.id);
+          return switch (result) {
+            'match' => build,
+            'changed' => (generation: 'b' * 64, webRtc: true),
+            'missing' => null,
+            _ => throw Exception('unavailable'),
+          };
+        });
+        channel.incoming.add(challenge('request-1'));
+        await _settle();
+        expect(channel.of('program-checked').single, {
+          'type': 'program-checked',
+          'id': 'request-1',
+          'ok': result == 'match',
+        });
+        expect(controller.snapshot!.waiting, isTrue);
+      });
+    }
+
+    test('a different generation in the challenge cannot be substituted', () async {
+      final (:channel, :controller) = await ready(
+        (_) async => fail('unexpected read'),
+      );
+      channel.incoming.add({
+        ...challenge('changed'),
+        'runtimeGeneration': 'b' * 64,
+      });
+      await _settle();
+      expect(channel.of('program-checked').single['ok'], isFalse);
+      expect(controller.snapshot!.waiting, isTrue);
+    });
+
+    test('stale, mismatched and repeated checks do not read another program',
+        () async {
+      var reads = 0;
+      final (:channel, :controller) = await ready((_) async {
+        reads++;
+        return build;
+      });
+      for (final wrong in [
+        {'serial': 2},
+        {'settingsVersion': 3},
+        {'roomInstance': 'other'},
+        {'id': ''},
+      ]) {
+        channel.incoming.add({...challenge('invalid'), ...wrong});
+      }
+      channel.incoming.add(challenge('valid'));
+      channel.incoming.add(challenge('valid'));
+      await _settle();
+      expect(reads, 1);
+      expect(channel.of('program-checked').single['id'], 'valid');
+      expect(controller.canStart, isTrue);
+    });
+
+    for (final change in ['seat', 'settings', 'socket', 'ready', 'request']) {
+      test('a late answer cannot outlive the $change', () async {
+        final pending = Completer<NativeRoomBuild?>();
+        final (:channel, :controller) = await ready((_) => pending.future);
+        channel.incoming.add(challenge('old'));
+        await _settle();
+        switch (change) {
+          case 'seat':
+            _state(channel, {...room(), 'seats': [null, null]});
+            _state(channel, room());
+          case 'settings':
+            _state(channel, room(version: 5));
+          case 'socket':
+            controller.refreshIdentity();
+          case 'ready':
+            _state(channel, room(ready: false));
+            _state(channel, room());
+          case 'request':
+            channel.incoming.add(challenge('new'));
+        }
+        await _settle();
+        pending.complete(build);
+        await _settle();
+        expect(
+          channel.of('program-checked').map((answer) => answer['id']),
+          change == 'request' ? ['new'] : isEmpty,
+        );
+      });
+    }
+  });
 
   test(
     'an invitation survives redirects and only requests the first seat once',

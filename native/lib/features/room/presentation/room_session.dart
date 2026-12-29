@@ -20,6 +20,7 @@ class RoomSession extends ChangeNotifier {
     void Function(String)? onPhrase,
     VoidCallback? onMovementRestricted,
     required RoomInputLoader readInput,
+    Future<NativeRoomBuild?> Function(Game)? readRoomBuild,
     RoomRepository? repository,
   }) : controller = RoomController(
          relay: relay,
@@ -29,6 +30,7 @@ class RoomSession extends ChangeNotifier {
          onPhrase: onPhrase,
          onMovementRestricted: onMovementRestricted,
          readInput: readInput,
+         readRoomBuild: readRoomBuild,
        ) {
     controller.addListener(notifyListeners);
   }

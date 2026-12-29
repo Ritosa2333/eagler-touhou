@@ -114,10 +114,12 @@ extension RoomCommands on RoomController {
       'percent': 100,
       'nativeRuntime': true,
     });
+    _preparedGeneration = build.generation;
     _send({
       'type': 'set-ready',
       'ready': true,
       'settingsVersion': ?settingsVersion,
+      if (_supportsProgramCheck) 'programCheck': true,
       'runtimeGeneration': build.generation,
       'nativeRuntime': true,
       'movementMode': input.movementMode,

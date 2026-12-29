@@ -6,6 +6,8 @@ extension _RoomMessages on RoomController {
     if (!_current(epoch)) return;
 
     switch (raw['type']) {
+      case 'verify-program':
+        unawaited(_verifyProgram(epoch, raw));
       case 'room-handoff-ready':
         if (raw['ticket'] case final String ticket
             when _takingGameRoom &&
@@ -69,6 +71,58 @@ extension _RoomMessages on RoomController {
         _roomChanged();
       case 'state' || 'start' || 'spectator-start' || 'spectator-waiting':
         _receiveSnapshot(epoch, raw);
+    }
+  }
+
+  Future<void> _verifyProgram(int epoch, Map<String, dynamic> raw) async {
+    final read = readRoomBuild;
+    final id = raw['id'];
+    final state = snapshot;
+    final seat = localSeat;
+    final generation = _preparedGeneration;
+    if (!_supportsProgramCheck ||
+        read == null ||
+        !connected ||
+        state == null ||
+        !state.waiting ||
+        seat == null ||
+        state.seats[seat]?.ready != true ||
+        generation == null ||
+        id is! String ||
+        id.isEmpty ||
+        id.length > 64 ||
+        id == _programCheckId ||
+        _roomInstance == null ||
+        raw['roomInstance'] != _roomInstance ||
+        state.settingsVersion == null ||
+        raw['settingsVersion'] != state.settingsVersion ||
+        raw['serial'] != state.serial + 1) {
+      return;
+    }
+    _programCheckId = id;
+    final revision = _seatRevision;
+    var ok = false;
+    try {
+      if (raw['runtimeGeneration'] == generation) {
+        final build = await read(game);
+        ok = build != null &&
+            build.generation == generation &&
+            (build.webRtc != false ||
+                state.seats.length == 2 &&
+                    state.seats[1 - seat]?.nativeRuntime == true);
+      }
+    } on Exception {
+      // A missing or invalid native runtime must cancel this start.
+    }
+    if (_current(epoch) &&
+        _programCheckId == id &&
+        revision == _seatRevision &&
+        localSeat == seat &&
+        snapshot?.waiting == true &&
+        snapshot?.seats[seat]?.ready == true &&
+        snapshot?.settingsVersion == state.settingsVersion &&
+        snapshot?.serial == state.serial) {
+      _send({'type': 'program-checked', 'id': id, 'ok': ok});
     }
   }
 
@@ -152,6 +206,16 @@ extension _RoomMessages on RoomController {
       if (capabilities is Map && capabilities['runReturn'] == true) {
         _supportsRunReturn = true;
       }
+      if (capabilities is Map &&
+          capabilities['programCheck'] == true &&
+          readRoomBuild != null &&
+          const {
+            'th08mp',
+            'th09mp',
+            'th10mp',
+          }.contains(game.multiplayerProduct)) {
+        _supportsProgramCheck = true;
+      }
       if (raw['roomHandoff'] == 1) _supportsHandoff = true;
     }
     if (updated.waiting || updated.serial != _returnedSerial) {
@@ -208,6 +272,16 @@ extension _RoomMessages on RoomController {
       notice: _phase.notice,
       serverDetail: _phase.serverDetail,
     );
+    if (!sameSeat ||
+        !sameRun ||
+        !updated.waiting ||
+        previous?.settingsVersion != updated.settingsVersion ||
+        previousSeat != null &&
+            previous?.seats[previousSeat]?.ready == true &&
+            updated.seats[previousSeat]?.ready != true) {
+      _programCheckId = null;
+      _preparedGeneration = null;
+    }
     final pendingSeat = _pendingSeat;
     // A move away and back can leave the same seat number and run.
     // Invalidate pending input as soon as that ownership changes.
