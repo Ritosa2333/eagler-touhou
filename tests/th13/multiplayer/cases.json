@@ -45,7 +45,7 @@
     {"id": "m7.contract_asset_mismatch", "files": ["session/m7_netplay_test.cpp"], "tests": ["contract_asset_mismatch"]},
     {"id": "m7.frame_zero_load_barrier", "files": ["session/m7_netplay_test.cpp"], "tests": ["frame_zero_load_barrier"]},
     {"id": "m7.device_seat_isolation", "files": ["session/m7_netplay_test.cpp"], "tests": ["device_seat_isolation"]},
-    {"id": "m7.confirmed_hash_lockstep", "files": ["session/m7_netplay_test.cpp"], "tests": ["confirmed_hash_lockstep"]},
+    {"id": "m7.confirmed_hash_lockstep", "files": ["session/m7_netplay_test.cpp"], "tests": ["confirmed_hash_lockstep", "replay_releases_completed_effects_once"]},
     {"id": "m8.rollback_one_three_twelve", "files": ["mixer/m8_rollback_test.cpp"], "tests": ["rollback_one_three_twelve", "wire_digest_detects"]},
     {"id": "m8.delay_zero_two_nine", "files": ["mixer/m8_rollback_test.cpp"], "tests": ["delay_zero_two_nine", "capture_phase_lockstep"]},
     {"id": "m8.jitter_loss_reorder_duplicate", "files": ["mixer/m8_rollback_test.cpp"], "tests": ["jitter_loss_reorder_duplicate"]},
