@@ -4,7 +4,7 @@
     {
       "path": "common/android/assets/android-runtimes.json",
       "hashMode": "lf-text",
-      "sha256": "bea09370dddb2e1258b2ba809e48e382db22eb7b2caa3076ba3cfff7dde4c46b",
+      "sha256": "f87270bde3ac64cb6fc1ce8d358ce72eccd812e3cc98d3f19dc802df8ad7ff44",
       "classification": "android-runtime-catalog",
       "evidence": [
         {
