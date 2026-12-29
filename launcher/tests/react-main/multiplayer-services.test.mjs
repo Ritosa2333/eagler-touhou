@@ -4203,6 +4203,12 @@ test('Web replay receipts stay with their Relay duel when room, run and start ar
           assert.notEqual(room.competitionDuelId, previous.room.competitionDuelId);
           assert.notEqual(scope, previous.scope);
           capture(99, previous.scope);
+          // Old games echo only the public session. It is now ambiguous.
+          capture(98);
+        } else {
+          // The first room is the only known owner of this session.
+          capture(id);
+          capture(97, scope);
         }
         capture(id, scope);
         capture(id, scope);
