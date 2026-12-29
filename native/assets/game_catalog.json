@@ -891,6 +891,18 @@
             "resourceComponents"
           ],
           "replayTiming": "uncapped"
+        },
+        "multiplayer": {
+          "product": "th11mp",
+          "target": "th11-mp",
+          "flags": [
+            "hitbox",
+            "limit60",
+            "vsync",
+            "pixelPerfect",
+            "desktopTouch",
+            "resourceComponents"
+          ]
         }
       },
       "languages": [
@@ -1145,6 +1157,18 @@
             "resourceComponents"
           ],
           "replayTiming": "paced"
+        },
+        "multiplayer": {
+          "product": "th15mp",
+          "target": "th15-mp",
+          "flags": [
+            "hitbox",
+            "vsync",
+            "pixelPerfect",
+            "renderScale",
+            "desktopTouch",
+            "resourceComponents"
+          ]
         }
       },
       "languages": [

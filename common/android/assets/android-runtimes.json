@@ -1,6 +1,10 @@
 {
   "defaultRuntime": "th10",
   "runtimes": {
+    "th02": {
+      "game": "th02", "target": "th02", "room": "none",
+      "launch": { "hitbox": true, "vsync": true, "desktopTouch": true }
+    },
     "th03": {
       "game": "th03", "target": "th03", "room": "none",
       "launch": { "hitbox": true, "vsync": true, "desktopTouch": true }
@@ -48,6 +52,10 @@
       "launch": { "practice": true, "hitbox": true, "adaptivePacing": true, "limit60": true, "vsync": true, "pixelPerfect": true, "desktopTouch": true, "resourceComponents": true,
         "replay": { "firstStage": 1, "lastStage": 7, "timing": "uncapped" } }
     },
+    "th11mp": {
+      "game": "th11", "target": "th11-mp", "room": "required",
+      "launch": { "hitbox": true, "limit60": true, "vsync": true, "pixelPerfect": true, "desktopTouch": true, "resourceComponents": true }
+    },
     "th12": {
       "game": "th12", "target": "th12", "room": "none",
       "launch": { "practice": true, "hitbox": true, "adaptivePacing": true, "limit60": true, "vsync": true, "pixelPerfect": true, "renderScale": true,
@@ -71,6 +79,10 @@
       "game": "th15", "target": "th15", "room": "none",
       "launch": { "practice": true, "hitbox": true, "vsync": true, "pixelPerfect": true, "renderScale": true, "desktopTouch": true, "resourceComponents": true,
         "replay": { "firstStage": 1, "lastStage": 7, "timing": "paced" } }
+    },
+    "th15mp": {
+      "game": "th15", "target": "th15-mp", "room": "required",
+      "launch": { "hitbox": true, "vsync": true, "pixelPerfect": true, "renderScale": true, "desktopTouch": true, "resourceComponents": true }
     },
     "th16": {
       "game": "th16", "target": "th16", "room": "none",
