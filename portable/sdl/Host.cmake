@@ -34,6 +34,8 @@ else()
 endif()
 target_link_libraries(th128 PRIVATE th128_sdl)
 eagler_configure_native_compiler(th128)
+# The receipt reads the host's declared standard, not the core's transitive features.
+set_property(TARGET th128 th128_sdl PROPERTY CXX_STANDARD 20)
 target_compile_definitions(th128 PRIVATE EAGLER_NATIVE_TOUCH=1)
 if(NOT ANDROID)
     eagler_configure_native_receipt(th128 th128)
