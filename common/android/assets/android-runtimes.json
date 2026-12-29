@@ -1,6 +1,14 @@
 {
   "defaultRuntime": "th10",
   "runtimes": {
+    "th06": {
+      "game": "th06", "target": "th06", "room": "none", "image": true,
+      "launch": { "hitbox": true, "limit60": true, "vsync": true, "desktopTouch": true, "resourceComponents": true }
+    },
+    "th07": {
+      "game": "th07", "target": "th07", "room": "none", "image": true,
+      "launch": { "hitbox": true, "limit60": true, "vsync": true, "desktopTouch": true, "resourceComponents": true }
+    },
     "th08": {
       "game": "th08", "target": "th08", "room": "none",
       "launch": { "practice": true, "hitbox": true, "adaptivePacing": true, "limit60": true, "vsync": true, "pixelPerfect": true, "oggFull": true, "desktopTouch": true,

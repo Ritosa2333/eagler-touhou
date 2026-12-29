@@ -183,7 +183,20 @@
         "ogg-stream",
         "ogg-full",
         "none"
-      ]
+      ],
+      "nativeLaunch": {
+        "single": {
+          "product": "th06",
+          "target": "th06",
+          "flags": [
+            "hitbox",
+            "limit60",
+            "vsync",
+            "desktopTouch",
+            "resourceComponents"
+          ]
+        }
+      }
     },
     "nameOrder": 6
   },
@@ -276,7 +289,20 @@
         "ogg-stream",
         "ogg-full",
         "none"
-      ]
+      ],
+      "nativeLaunch": {
+        "single": {
+          "product": "th07",
+          "target": "th07",
+          "flags": [
+            "hitbox",
+            "limit60",
+            "vsync",
+            "desktopTouch",
+            "resourceComponents"
+          ]
+        }
+      }
     },
     "nameOrder": 9
   },

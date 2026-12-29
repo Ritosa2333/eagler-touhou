@@ -321,7 +321,7 @@ void main() {
         .map((line) => line.split('#').first.replaceAll(r'\', '/'))
         .join('\n');
     final paths = RegExp(r'\bports/[^"\s)]+').allMatches(cmake);
-    expect(paths.map((match) => match[0]), [r'ports/${target}']);
+    expect(paths.map((match) => match[0]), [r'ports/${source}']);
   });
 
   test('main.dart stays a bootstrap entry', () {

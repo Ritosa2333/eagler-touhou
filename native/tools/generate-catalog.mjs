@@ -8,8 +8,9 @@ import {touchLayoutControlMeta,touchLayoutScaleMin,touchLayoutScaleMax} from '..
 import {replayStorageLocation} from '../../launcher/src/launcher/replay-storage-policy.mts';
 
 const [source] = process.argv.slice(2);
-if (!source) throw new Error('Usage: bun native/tools/generate-catalog.mjs <site-manifest.json>');
-const manifest=JSON.parse(await readFile(source,'utf8'));
+if (!source) throw new Error('Usage: bun native/tools/generate-catalog.mjs <site-manifest.json> | --refresh-launch');
+const directory=new URL('../assets/',import.meta.url);
+const gameCatalog=new URL('game_catalog.json',directory);
 const androidCatalog=new URL('../../common/android/assets/android-runtimes.json',import.meta.url);
 const runtimes=Object.values(JSON.parse(await readFile(androidCatalog,'utf8')).runtimes);
 
@@ -23,11 +24,28 @@ function launchProfiles(id) {
       flags:Object.keys(launch).filter(key=>launch[key]===true),
       ...(launch.replay && {replayTiming:launch.replay.timing}),
     };
-    if (room!=='required') result.single=profile;
-    if (room!=='none') result.multiplayer=profile;
+    if (!['required','optional','none'].includes(room)) throw new Error('Unknown room policy for '+id);
+    for (const mode of ['single','multiplayer']) {
+      if (room===(mode==='single'?'required':'none')) continue;
+      if (result[mode]) throw new Error('Conflicting native launch profiles for '+id+' '+mode);
+      result[mode]=profile;
+    }
   }
   return result;
 }
+// A host update must leave the selected release, DATA identities, covers and
+// player-facing product availability unchanged.
+if (source==='--refresh-launch') {
+  const catalog=JSON.parse(await readFile(gameCatalog,'utf8'));
+  for (const {id,settings} of catalog) {
+    const profiles=launchProfiles(id);
+    if (Object.keys(profiles).length) settings.nativeLaunch=profiles;
+    else delete settings.nativeLaunch;
+  }
+  await writeFile(gameCatalog,JSON.stringify(catalog,null,2)+'\n');
+  process.exit(0);
+}
+const manifest=JSON.parse(await readFile(source,'utf8'));
 const products=PRODUCT_IDS.filter(id=>productEnabledForBuild(id,manifest.shared.testBuild===true));
 const available=products.filter(id=>{
   const game=manifest.games[gameIdForProduct(id)];
@@ -86,12 +104,11 @@ const games=available.filter(id=>!isMultiplayerProductId(id)).map(id=>{
 });
 const nameOrder=new Map([...games].sort((a,b)=>a.title.localeCompare(b.title,'zh-CN')).map((game,index)=>[game.id,index]));
 for(const game of games) game.nameOrder=nameOrder.get(game.id);
-const directory=new URL('../assets/',import.meta.url);
 const covers=new URL('../assets/book-covers/',import.meta.url);
 const webCovers=new URL('../../launcher/app/components/launcher/book-covers/',import.meta.url);
 await mkdir(covers,{recursive:true});
 await Promise.all(games.map(game=>copyFile(new URL(game.artwork,webCovers),new URL(game.artwork,covers))));
-await writeFile(new URL('game_catalog.json',directory),JSON.stringify(games,null,2)+'\n');
+await writeFile(gameCatalog,JSON.stringify(games,null,2)+'\n');
 const keyboardLayouts=Object.fromEntries([undefined,'th075','th19'].map(scope=>{
   const model=createKeyboardPreferences(null,scope);
   model.selectLayout('wasd');

@@ -83,7 +83,14 @@ void main() {
               entry['room'] != (multiplayer ? 'none' : 'required'),
         );
         expect(matching.length, lessThanOrEqualTo(1));
-        final launch = matching.firstOrNull?['launch'] as Map?;
+        final runtime = matching.firstOrNull;
+        final launch = runtime?['launch'] as Map?;
+        final profile = game.settings.runtime(multiplayer);
+        expect(profile?.target, runtime?['target'], reason: game.id);
+        if (runtime != null) {
+          final product = runtime['room'] == 'none' ? game.id : '${game.id}mp';
+          expect(profile?.product, product, reason: game.id);
+        }
         expect(
           game.settings.runtime(multiplayer)?.flags,
           launch?.entries

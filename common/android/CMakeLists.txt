@@ -12,10 +12,17 @@ set(EAGLER_ANDROID_PORT "${default_runtime}" CACHE STRING "Native games to packa
 string(JSON runtime_count LENGTH "${catalog}" runtimes)
 math(EXPR last_runtime "${runtime_count} - 1")
 set(android_room_enabled OFF)
+set(android_image_enabled OFF)
 foreach(index RANGE "${last_runtime}")
     string(JSON runtime MEMBER "${catalog}" runtimes "${index}")
     string(JSON room_policy GET "${catalog}" runtimes "${runtime}" room)
     list(APPEND registered_runtimes "${runtime}")
+    if(runtime IN_LIST EAGLER_ANDROID_PORT)
+        string(JSON image ERROR_VARIABLE no_image GET "${catalog}" runtimes "${runtime}" image)
+        if(NOT no_image AND image)
+            set(android_image_enabled ON)
+        endif()
+    endif()
     if(room_policy STREQUAL "none")
         continue()
     endif()
@@ -73,6 +80,10 @@ FetchContent_Declare(SDL
     BINARY_DIR "${CMAKE_CURRENT_BINARY_DIR}/sdk/SDL"
     SUBBUILD_DIR "${CMAKE_CURRENT_BINARY_DIR}/sdk/SDL-populate")
 FetchContent_MakeAvailable(SDL)
+if(android_image_enabled)
+    include("../cmake/AndroidImage.cmake")
+    eagler_add_android_image()
+endif()
 
 # The pinned SDL_ttf keeps its vendored FreeType and HarfBuzz static inside
 # one Android library. The game runtimes and ImGui link to that same library.
@@ -152,7 +163,7 @@ if(android_room_enabled)
     eagler_add_native_room_dependencies("${CMAKE_CURRENT_SOURCE_DIR}/.." "${EAGLER_ANDROID_ROOM_DEPS}/libdatachannel")
     add_library(eagler_android_room_host SHARED ../platform/native/netplay/RoomHost.cpp)
     target_include_directories(eagler_android_room_host PUBLIC "${CMAKE_CURRENT_SOURCE_DIR}")
-    # Both games call this layer directly. Include the complete public APIs and
+    # Room-enabled games call this layer directly. Include the complete public APIs and
     # link their transitive ENet, TLS, curl and WebSocket libraries once.
     set(android_room_components
         eagler_common_native_runtime eagler_common_native_room_services
@@ -175,7 +186,15 @@ function(eagler_add_android_runtime runtime)
     string(JSON target GET "${catalog}" runtimes "${runtime}" target)
     string(TOUPPER "${runtime}" runtime_upper)
     set(EAGLER_ANDROID_ROOM_MANIFEST "${EAGLER_ANDROID_${runtime_upper}_ROOM_MANIFEST}")
-    add_subdirectory("../../ports/${target}" "game-${runtime}")
+    # Some ports build separate ordinary and multiplayer targets from one source tree.
+    string(JSON source ERROR_VARIABLE no_source GET "${catalog}" runtimes "${runtime}" source)
+    if(no_source)
+        set(source "${target}")
+    endif()
+    if(NOT source MATCHES "^[a-z0-9]+(-mp)?$")
+        message(FATAL_ERROR "Invalid source directory for Android runtime: ${runtime}")
+    endif()
+    add_subdirectory("../../ports/${source}" "game-${runtime}")
     target_link_libraries("${target}" PRIVATE eagler_android_touch)
     if(EAGLER_ANDROID_ROOM_MANIFEST)
         target_link_libraries("${target}" PRIVATE eagler_android_room_chat)

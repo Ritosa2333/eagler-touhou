@@ -64,7 +64,7 @@ Windows 上项目和 Pub 缓存跨盘时，两个插件的 Kotlin 增量缓存�
 
 修改规格后运行 `node tools/check-specs.mjs`，检查需求编号的唯一性和本地截图、文档链接。该检查不代替页面验收。
 
-在 `native/` 运行 `bun tools/generate-catalog.mjs <站点发布清单>`。生成器读取同仓库的产品目录、输入预设及归档的网页触控坐标，打包作品清单、书架封面和设置模板。运行 `node tools/generate-progress-catalog.mjs` 从网页生成通关机体名称与符卡关卡表。
+在 `native/` 运行 `bun tools/generate-catalog.mjs <站点发布清单>`。只更新现有作品的启动参数时，运行 `bun tools/generate-catalog.mjs --refresh-launch`，保留这次发布选中的作品、资源身份和封面。生成器读取同仓库的产品目录、输入预设及归档的网页触控坐标，打包作品清单、书架封面和设置模板。运行 `node tools/generate-progress-catalog.mjs` 从网页生成通关机体名称与符卡关卡表。
 
 ## 截图复现
 
