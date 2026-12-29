@@ -75,11 +75,18 @@ async function exercise(origin,web,exit='native') {
         },{url,peerSource});
       }
     }
-    if(page&&exit!=='native'){
-      // Do not tear down SCTP until the other side consumed every echo.
-      const [peer]=children;
-      await until(()=>peer.finished||peer.log.includes('TH19 echo complete'),'native echo barrier');
-      assert.equal(peer.finished,undefined,peer.errors);
+    // Both native seats must consume every packet before either closes SCTP.
+    await until(()=>children.some(c=>c.finished)||children.every(c=>c.log.includes('TH19 echo complete')),
+      'native echo barrier');
+    for(const child of children)assert.equal(child.finished,undefined,child.errors);
+    if(exit==='native'){
+      children[0].stdin.end('finish\n');
+      if(web===-3){
+        await until(()=>children[0].finished,'first native seat did not exit');
+        assert.equal(children[0].exitCode,0,children[0].errors);
+      }
+      children[1]?.stdin.end('finish\n');
+    }else{
       await page.evaluate(exit=>{
         if(exit==='web')window.socket.close();
         else window.socket.channel.close();

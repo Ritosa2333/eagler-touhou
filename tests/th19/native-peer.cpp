@@ -2,7 +2,9 @@
 
 #include <chrono>
 #include <cstdio>
+#include <iostream>
 #include <stdexcept>
+#include <string>
 #include <thread>
 
 int main(int argc, char **argv) try {
@@ -28,7 +30,7 @@ int main(int argc, char **argv) try {
                 std::puts("TH19 peer departure confirmed");
                 return 0;
             }
-            throw std::runtime_error("Unexpected departure");
+            throw std::runtime_error("Unexpected departure after " + std::to_string(received) + " packets");
         }
         if (output.ready()) {
             while (sent < 64) {
@@ -44,21 +46,21 @@ int main(int argc, char **argv) try {
                     throw std::runtime_error("TH19 ordered selection input lost or duplicated");
                 ++received;
             }
-            if (waitForBrowser) {
-                if (!echoed && received == 64) {
-                    std::puts("TH19 echo complete");
-                    std::fflush(stdout);
-                    echoed = true;
-                }
-            } else if (received == 64 && sent == 64) {
+            if (!echoed && received == 64 && sent == 64) {
+                std::puts("TH19 echo complete");
+                std::fflush(stdout);
+                echoed = true;
+                if (waitForBrowser)
+                    continue;
+                // Hold the transport open until the harness verifies both peers.
+                std::string command;
+                if (!(std::cin >> command) || command != "finish")
+                    throw std::runtime_error("Missing TH19 finish barrier");
                 if (departure && seat == 1) {
-                    // Simulate a game frame whose input is sampled after the
-                    // other seat leaves, before the next signaling pump.
-                    std::this_thread::sleep_for(450ms);
+                    // Sample a frame after the other seat leaves, before pumping again.
                     output.send({'T', '1', '9', 'N', 1, 8, 64, 0, 0, 0, 1, 0});
                     continue;
                 }
-                std::this_thread::sleep_for(200ms);
                 std::printf("TH19 seat %u sent and received 64 ordered packets\n", seat);
                 return 0;
             }
