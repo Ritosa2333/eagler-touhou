@@ -48,6 +48,7 @@ test('standalone service changes schedule their own gate and Launcher integratio
 
 test('frontend builds follow the assets and modules imported by the launcher', () => {
   for (const path of ['docs/TOUHOU_PROGRESS.md', 'native/assets/touch_layout_catalog.json',
+    'tests/runtime/sdl-program-fixture.mjs',
     'ports/th128/site/runtime/native-score-file.mjs', 'ports/th143/web/score-codec.mjs',
     'common/formats/th09-replay.mjs']) {
     assert.equal(frontendAffected([path]), true, path);

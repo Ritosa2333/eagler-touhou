@@ -11,6 +11,7 @@ const {layout: workspace, builds} = readRuntimeSources();
 export const frontendInputs = [
   'launcher/', 'common/',
   'docs/TOUHOU_PROGRESS.md',
+  'tests/runtime/sdl-program-fixture.mjs',
   'native/assets/touch_layout_catalog.json',
   'ports/th128/site/runtime/',
   'ports/th143/web/',
@@ -34,8 +35,8 @@ export function selectedPaths(game, variant = 'normal') {
     if (!Object.hasOwn(workspace.repositories, name)) throw new Error(`未登记的源码目录：${name}`);
     return workspace.repositories[name];
   });
-  const requested = new Set([...paths, 'tests', ...directories]);
-  return [...requested].filter(path => !directories.some(dir => path.startsWith(dir + '/')));
+  const requested = [...new Set([...paths, 'tests', ...directories])];
+  return requested.filter(path => !requested.some(dir => path.startsWith(dir + '/')));
 }
 
 function runGit(args, options = {}) {
