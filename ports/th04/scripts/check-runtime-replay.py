@@ -19,13 +19,16 @@ with ThreadingHTTPServer(('127.0.0.1',0),partial(Site,directory=root)) as server
     cleanup.callback(server.shutdown)
     browser=pw.chromium.launch(channel='chrome',args=['--enable-unsafe-swiftshader','--autoplay-policy=no-user-gesture-required'])
     url=f'http://127.0.0.1:{server.server_port}/build-eagler/th04.html?runtimeEpoch=1'
-    def launch(standalone=False):
+    def launch(standalone=False, spectator=False):
         page=browser.new_page()
         def expose(route):
             response=route.fetch()
             body=response.text().replace('requestAnimationFrame(frame)','(window.advance=frame,0)').replace('if(mp&&!options.replayViewer){','window.m=m; if(mp&&!options.replayViewer){',1)
             route.fulfill(response=response,body=body)
         page.route('**/managed-shell.mjs',expose)
+        if spectator:
+            page.route('**/pc98-spectator-channel.mjs',lambda route:route.fulfill(
+                content_type='text/javascript',body='export const createPc98SpectatorChannel=()=>window.watchChannel()'))
         page.on('console',lambda msg: print(msg.text[:180],flush=True) if msg.type=='log' else None)
         page.add_init_script("""window.__eaglerPrepareManagedRuntimeDataV1=async()=>({buffer:await (await fetch('../content/th04.data')).arrayBuffer()});
         let id=0;
@@ -176,12 +179,11 @@ with ThreadingHTTPServer(('127.0.0.1',0),partial(Site,directory=root)) as server
             expect(masks.join()==='32,256,128,32,16','masks');
         }""",standalone)
         page.close()
-    page=launch()
+    page=launch(spectator=True)
     page.evaluate("""async()=>{
         await rpc('launch');
-        const {start,roomTick,tick:soloTick,validateHeader,validateRow}=await import('./managed-room.mjs');
+        const {start,roomTick,tick:soloTick,watchRoom}=await import('./managed-room.mjs');
         const {viewer,encode,decode}=await import('./managed-replay.mjs');
-        const {createLocalSpectator}=await import('./pc98-local-spectator.mjs');
         const header={game:'04',version:3,players:2,tickMs:1000/56,spectatorInputOnly:true,rules:[2,1,2,2,0,318,0,0,0]};
         const rows=Array.from({length:179},(_,i)=>[i>=90?8:0,0,0]);
         const canvas=document.querySelector('canvas');
@@ -219,27 +221,25 @@ with ThreadingHTTPServer(('127.0.0.1',0),partial(Site,directory=root)) as server
             expect(state.frame===frame&&x()===(frame?280:160)&&before===reference[frame],'replay frame');
         }
         api.stop();
-        let channel,last;
-        const watch=createLocalSpectator({game:'04',options:{netplayUrl:'ws://localhost/?room=test&run=1'},
-            stable:JSON.stringify,validateHeader,validateRow,onError:fail,joinLive:false,
-            channelFactory:()=>channel={postMessage({viewer,first}){
-                queueMicrotask(()=>channel.onmessage({data:{type:'slice',viewer,first,header,available:rows.length,rows:rows.slice(first,first+60)}}));
-            },close(){}},
-            createReplica(h,{onFrame}){
-                start(m,h.rules,-1);
-                let frame=0;
-                return {get frame(){return frame},advance(row){roomTick(m,row);frame++},
-                    present(){m._th05_present();last=[frame,x(),image()];onFrame(canvas)},stop(){}};
-            }});
-        watch.pause(true);
-        await wait(()=>watch.received===179&&watch.frames);
-        for(const frame of [119,120,121]){
-            watch.seek(frame);
-            await wait(()=>!watch.seeking);
-            console.log('watch '+[frame,last[0],last[1],last[2]===reference[frame]]);
-            expect(last[0]===frame&&last[1]===160+4*(frame-90)&&last[2]===reference[frame],'watch frame');
+        window.watchChannel=()=>({postMessage({viewer,first}){
+            queueMicrotask(()=>this.onmessage({data:{type:'slice',viewer,first,header,available:rows.length,rows:rows.slice(first,first+60)}}));
+        },close(){}});
+        const present=m._th05_present,images=[];
+        m._th05_present=()=>{present();images.push(image())};
+        const watch=watchRoom({m,canvas,options:{netplayUrl:'ws://localhost/?room=test&run=1'},
+            emit:e=>state=e.spectatorPlayback,fail});
+        watch.playback({action:'pause'});
+        await wait(()=>state.received===rows.length&&!state.seeking);
+        for(const frame of [119,120,121,119,0]){
+            images.length=0;
+            watch.playback({action:'seek',frame});
+            await wait(()=>!state.seeking);
+            console.log('watch '+[frame,state.position,x(),images.at(-1)===reference[frame]]);
+            expect(state.position===frame&&x()===(frame?160+4*(frame-90):160)&&images.at(-1)===reference[frame],'watch frame '+frame);
+            if(frame)expect(!images.includes(reference[0]),'unexpected opening frame');
         }
         watch.stop();
+        m._th05_present=present;
         const team={...header,players:3,rules:[3,1,5,2,0,17904,0,0,0]};
         const gl=canvas.getContext('webgl'),label=new Uint8Array(208*16*4);
         function bonusVisible(){
@@ -286,15 +286,26 @@ with ThreadingHTTPServer(('127.0.0.1',0),partial(Site,directory=root)) as server
             tick(1);
         }
         expect(file('save',soloPath),'save solo stage');
-        function soloBlink(){
+        function soloBlink(pause){
             expect(file('open',soloPath,0),'reopen solo stage');
             tick(10272);
-            return Array.from({length:128},()=>{soloTick(m,[0,0,0]);return bonusVisible()});
+            const blink=[];
+            for(let i=0;i<128;i++){
+                if(pause&&i===32){
+                    for(const key of [128,0,0,0,0,0,32,0]){
+                        soloTick(m,[key,0,0]);
+                        expect(m._th05_replay_frame()===10304&&bonusVisible()===blink.at(-1),'paused bonus label');
+                    }
+                }
+                soloTick(m,[0,0,0]);
+                blink.push(bonusVisible());
+            }
+            return blink;
         }
-        const first=soloBlink();
-        expect(first.filter(Boolean).length===96,'solo bonus label duty cycle');
+        const first=soloBlink(false);
+        expect(first.indexOf(true)===32&&first.filter(Boolean).length===96,'solo bonus label duty cycle');
         tick(180);
-        expect(first.join()===soloBlink().join(),'solo bonus label after rewind');
+        expect(first.join()===soloBlink(true).join(),'solo bonus label after rewind');
     }""")
     page.close()
     browser.close()
