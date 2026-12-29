@@ -20,7 +20,7 @@ template <class F> void rejects(F test, const char *error) {
 }
 constexpr Word frames = 600;
 struct Run {
-    std::vector<Packet> stream;
+    std::vector<Packet> stream, recording;
     std::vector<Packet> sums;
     Word repairs = 0;
 };
@@ -30,7 +30,8 @@ Run exercise(Match config, Word seat, bool late) {
     Run result;
     Versus room(
         config, seat, [&](const Packet &p) { sent.push_back(p); },
-        [&](const Packet &p) { result.stream.push_back(p); });
+        [&](const Packet &p) { result.stream.push_back(p); },
+        [&](const Packet &p) { result.recording.push_back(p); });
     room.step({}, false);
     check(sent.size() == 1 && sent.front()[5] == 1, "hello not sent");
     auto bad = sent.front();
@@ -116,6 +117,9 @@ int main(int argc, char **argv) try {
           "repaired recording differs from confirmed run");
     check(repaired.stream.size() == frames + 1, "expected begin and all confirmed frames");
     const auto other = exercise(config, 1, true);
+    check(normal.recording == normal.stream && repaired.recording == normal.stream &&
+              other.recording == normal.stream,
+          "one seat lost confirmed inputs or kept a prediction in its local recording");
     check(other.stream.empty() && other.sums == normal.sums,
           "other seat changed the result or published twice");
     check(th19_room_title(), "failed to reset title for observer");

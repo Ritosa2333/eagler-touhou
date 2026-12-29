@@ -3,6 +3,9 @@
 import assert from 'node:assert/strict';
 import {spawn, spawnSync} from 'node:child_process';
 import {once} from 'node:events';
+import {readdirSync, readFileSync} from 'node:fs';
+import {join} from 'node:path';
+import {decodeTh19Replay, TH19_FRAME_BYTES} from '../../common/contracts/th19-recording.mjs';
 import {nativeRoom} from '../runtime/native-coop-room.mjs';
 
 const displays = [];
@@ -33,7 +36,7 @@ function confirm() {
     }
 }
 
-let timer;
+let timer, recording;
 try {
     assert.equal(spawnSync('xdotool',['version']).status,0,'xdotool is required');
     await startDisplay();
@@ -47,6 +50,17 @@ try {
             const env = {TH19_TEST_ROOM_TRACE:'1',LP_NUM_THREADS:'1'};
             if (!spectator) Object.assign(env,{SDL_VIDEODRIVER:'x11',DISPLAY:displays[seat].name});
             return {env};
+        },
+        checkSave(save) {
+            const directory = join(save,'replay');
+            assert.deepEqual(readdirSync(directory),['th19_ud0000.rpy']);
+            const {meta,payload} = decodeTh19Replay(readFileSync(join(directory,'th19_ud0000.rpy')));
+            assert.equal(meta.partial,true);
+            assert.deepEqual(meta.names,['P1','P2']);
+            assert.ok(meta.frames>=120);
+            const prefix = payload.subarray(0,120*TH19_FRAME_BYTES);
+            if (recording) assert.deepEqual(prefix,recording);
+            recording = prefix;
         },
         progress(line) {
             const match = /^TH19_ROOM_FRAME player (\d+)$/.exec(line);
