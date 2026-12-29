@@ -13,7 +13,8 @@ import {createPackageAcquisition} from '../app/services/package-acquisition';
 import {startPreparedGameBackground} from '../app/services/game-preparation-background';
 import {usesOnDemandOgg} from '../app/services/game-music-selection';
 import {putPackageResourceObjects,readPackageObject,putPackageObject,garbageCollectPackageStore,retainPackageGeneration,releasePackageGeneration,readCurrentPackageGeneration} from '../package/package-store.mjs';
-import { generationKey, openPackageStore, putPackageObjects, readPackageObjects } from "../package/package-store.mjs";
+import { generationKey, openPackageStore, putPackageObjects, readPackageObjects, readPackageLeaseIds,
+  PACKAGE_STORE_DB, PACKAGE_STORE_DB_VERSION, PACKAGE_LEASES } from "../package/package-store.mjs";
 
 test("package store contract", async () => {
 assert.throws(() => generationKey("th99", "generation-1"), /game id/,
@@ -39,6 +40,78 @@ assert.match(source, /value\?\.blob instanceof Blob \|\| value\?\.data instanceo
   "Package Store records must keep accepting both Blob and ArrayBuffer storage");
 
 console.log("Package Store crash-atomic commit and large-object storage: PASS");
+});
+
+function idbResult(request) {
+  return new Promise((resolve, reject) => {
+    request.onsuccess = () => resolve(request.result);
+    request.onerror = () => reject(request.error);
+  });
+}
+
+test('package store open rejects on timeout or blockage and closes late connections', async () => {
+  const calls = [];
+  let request;
+  const indexedDBFactory = {open(...args) {calls.push(args); request = {}; return request;}};
+  let closed = 0;
+  const late = {target: {result: {close() {closed++;}}}};
+  await assert.rejects(openPackageStore(indexedDBFactory, {timeoutMs: 0}), /Package Store open timed out/);
+  request.onsuccess(late);
+  assert.equal(closed, 1);
+  const reading = readPackageLeaseIds('th08', {indexedDBFactory});
+  request.onblocked();
+  await assert.rejects(reading, /Package Store open blocked/);
+  request.onsuccess(late);
+  assert.equal(closed, 2);
+  assert.deepEqual(calls, [[PACKAGE_STORE_DB, PACKAGE_STORE_DB_VERSION], [PACKAGE_STORE_DB]]);
+});
+
+test('package lease reads leave missing and older databases alone', async () => {
+  const indexedDBFactory = new IDBFactory(), options = {indexedDBFactory};
+  await assert.rejects(readPackageLeaseIds('th99', options), /game id/);
+  await assert.rejects(readPackageLeaseIds('th08', {indexedDBFactory: null}), /IndexedDB unavailable/);
+  assert.deepEqual(await readPackageLeaseIds('th08', options), []);
+  assert.deepEqual(await indexedDBFactory.databases(), []);
+
+  const request = indexedDBFactory.open(PACKAGE_STORE_DB, 1);
+  request.onupgradeneeded = () => request.result.createObjectStore('objects');
+  const older = await idbResult(request);
+  let changes = 0;
+  older.onversionchange = () => {changes++; older.close();};
+  try {
+    assert.deepEqual(await readPackageLeaseIds('th08', options), []);
+    assert.equal(changes, 0);
+    assert.deepEqual([...older.objectStoreNames], ['objects']);
+    assert.deepEqual(await indexedDBFactory.databases(), [{name: PACKAGE_STORE_DB, version: 1}]);
+  } finally {older.close();}
+});
+
+test('package lease reads observe committed competitors without renewing or cleaning records', async () => {
+  const indexedDBFactory = new IDBFactory(), options = {indexedDBFactory, now: Date.UTC(2026, 0, 10)};
+  const week = 7 * 24 * 60 * 60 * 1000;
+  const retain = (game, leaseId, age) => retainPackageGeneration(game, 'data-a', {...options, leaseId, now: options.now - age});
+  const [initial] = await Promise.all([readPackageLeaseIds('th10', options), retain('th10', 'first', 0)]);
+  assert.deepEqual(initial, [], 'a missing-store probe cannot prevent the concurrent installation');
+  await retain('th10', 'runtime-th10-2-other', week - 1);
+  await retain('th10', 'expired', week);
+  await retain('th10', 'older', week + 1);
+  await retain('th10', 'multiplayer', 0);
+  await retain('th08', 'another-game', 0);
+  const db = await openPackageStore(indexedDBFactory);
+  try {
+    const rows = () => idbResult(db.transaction(PACKAGE_LEASES).objectStore(PACKAGE_LEASES).getAll());
+    const before = await rows();
+    assert.deepEqual(await readPackageLeaseIds('th10', options), ['first', 'multiplayer', 'runtime-th10-2-other']);
+    assert.deepEqual(await readPackageLeaseIds('th08', options), ['another-game']);
+    assert.deepEqual(await rows(), before, 'even expired leases must stay byte-for-byte unchanged');
+
+    const writer = db.transaction(PACKAGE_LEASES, 'readwrite');
+    writer.objectStore(PACKAGE_LEASES).delete('first');
+    const pending = readPackageLeaseIds('th10', options);
+    assert.deepEqual(await pending, ['multiplayer', 'runtime-th10-2-other']);
+    await releasePackageGeneration('multiplayer', options);
+    assert.deepEqual(await readPackageLeaseIds('th10', {...options, now: options.now + 1}), []);
+  } finally {db.close();}
 });
 
 test('package object batches preserve bytes and reject partial writes', async () => {

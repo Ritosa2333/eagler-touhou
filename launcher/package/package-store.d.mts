@@ -51,6 +51,10 @@ export function garbageCollectPackageStore(options?: {
   leaseStaleMs?: number;
 }): Promise<{ generationsDeleted: number; objectsDeleted: number }>;
 
+export function readPackageLeaseIds(
+  game: string, options?: { indexedDBFactory?: IDBFactory; now?: number },
+): Promise<string[]>;
+
 export function retainPackageGeneration(
   game: string, generationId: string,
   options: { leaseId: string; now?: number; indexedDBFactory?: IDBFactory },

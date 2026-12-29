@@ -150,13 +150,16 @@ npm run test:storage:browser -- --fixture-root /path/to/fixtures
 
 ```sh
 cd launcher
-bun --bun run vitest run tests/react-main/browser-session-mounted.test.mjs -t 'keeps the first solo save writer'
+bun --bun run vitest run tests/test-package-store-contract.mjs
+bun --bun run vitest run tests/react-main/browser-session-mounted.test.mjs -t 'legacy runtime lease|keeps the first solo save writer'
 bun --bun run vitest run tests/react-main/cloud-save-sync.test.mjs tests/react-main/runtime-service.test.mjs
 ```
 
 1. 让第一局产生一份初始存档里没有的文件。另开一页启动同一作品，确认提示占用。第二页不得载入游戏文档、迁移旧档或写入存档库。第一局仍可操作。另开同作多人版，核对两边分别读写各自的库。
 2. 保持第一局在保存中，确认第二页仍不能启动。第一局保存退出后，直接在第二页重试，检查新增文件和原始字节。重复测试关闭账号、云同步模块不可用和浏览器没有 Web Locks 三种情况。
 3. 第一页用仍占有产品锁的旧启动器，第二页用新版并阻断其云同步模块。交换新旧顺序再验一次。旧网页可能先载入文档再提示占用，须额外核对旧版是否执行了首次迁移。未申请产品锁的历史网页无需刷新也可能继续写入，单独记录这项限制。
+4. 在旧单人页读档后、取得产品锁前暂停加载。th08、th10 首次迁移分别试旧页先到和新文档挂载后旧页才到。取消并刷新，确认仍在游戏载入前提示。实际关闭旧单人页后确认。若先前已经挂载，核对新文档重读存档，浏览器返回只向新文档同步。另试禁用 localStorage、让查询超时和让旧记录过期。
+5. 三作均用已完成迁移的样本再做一次。启动不提示，正常退出时先选留在本局，确认原局可操作且两把锁都在。再通过浏览器返回，实际关闭旧页后确认退出。让另一旧页在首次保存中才读档，核对确认后有第二次同步回执。重开逐字节检查成绩和录像。旧记录不会因玩家确认而被删除，下一局可能再次提示。
 
 #### 多人模式下同时打开两页
 

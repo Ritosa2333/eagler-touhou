@@ -10116,6 +10116,34 @@
     "id": "cloudSave_sameBrowserActive",
     "params": []
   },
+  "cloudSave.legacyMigrationTitle": {
+    "id": "cloudSave_legacyMigrationTitle",
+    "params": []
+  },
+  "cloudSave.legacyMigrationWarning": {
+    "id": "cloudSave_legacyMigrationWarning",
+    "params": []
+  },
+  "cloudSave.legacyMigrationContinue": {
+    "id": "cloudSave_legacyMigrationContinue",
+    "params": []
+  },
+  "cloudSave.migrationCheckTimeout": {
+    "id": "cloudSave_migrationCheckTimeout",
+    "params": []
+  },
+  "cloudSave.legacyExitTitle": {
+    "id": "cloudSave_legacyExitTitle",
+    "params": []
+  },
+  "cloudSave.legacyExitWarning": {
+    "id": "cloudSave_legacyExitWarning",
+    "params": []
+  },
+  "cloudSave.legacyExitContinue": {
+    "id": "cloudSave_legacyExitContinue",
+    "params": []
+  },
   "cloudSave.review": {
     "id": "cloudSave_review",
     "params": []
