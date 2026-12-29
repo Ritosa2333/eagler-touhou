@@ -1,6 +1,5 @@
-#include <eagler/netplay/NativeRoomTransport.hpp>
+#include "../../ports/th19-mp/OrderedOutput.hpp"
 
-#include <array>
 #include <chrono>
 #include <cstdio>
 #include <stdexcept>
@@ -13,22 +12,27 @@ int main(int argc, char **argv) try {
         (std::string_view(argv[2]) != "0" && std::string_view(argv[2]) != "1"))
         throw std::runtime_error("Expected local signaling URL and seat");
     const auto seat = unsigned(argv[2][0] - '0');
-    Netplay::NativeRoomTransport room;
+    th19::native::OrderedOutput output;
+    auto &room = output.transport;
+    const bool departure = std::string_view(argv[3]) == "departure";
     Netplay::RoomCapabilities capabilities;
-    capabilities.singleOrderedChannel = std::string_view(argv[3]) == "ordered";
+    capabilities.singleOrderedChannel = departure || std::string_view(argv[3]) == "ordered";
     room.Connect(argv[1], "th19", seat, 2, false, {}, capabilities);
     const auto deadline = Clock::now() + 20s;
     unsigned sent = 0, received = 0;
     while (Clock::now() < deadline) {
-        room.Pump();
-        if (room.Failed() || room.Disconnected())
-            throw std::runtime_error("RTC peer failed: " + room.LastError());
-        if (room.IsOpen()) {
+        if (!output.pump()) {
+            if (departure && seat == 1 && received == 64) {
+                std::puts("TH19 peer departure confirmed");
+                return 0;
+            }
+            throw std::runtime_error("Unexpected departure");
+        }
+        if (output.ready()) {
             while (sent < 64) {
-                const std::array<std::uint8_t, 12> message{'T', '1', '9', 'N', 1, 8, std::uint8_t(sent),
-                                                           0,   0,   0,   1,   0};
-                if (!room.SendControl(message.data(), message.size()))
-                    break;
+                const std::vector<std::uint8_t> message{'T', '1', '9', 'N', 1, 8, std::uint8_t(sent),
+                                                        0,   0,   0,   1,   0};
+                output.send(message);
                 ++sent;
             }
             std::vector<std::uint8_t> message;
@@ -39,6 +43,13 @@ int main(int argc, char **argv) try {
                 ++received;
             }
             if (received == 64 && sent == 64) {
+                if (departure && seat == 1) {
+                    // Simulate a game frame whose input is sampled after the
+                    // other seat leaves, before the next signaling pump.
+                    std::this_thread::sleep_for(450ms);
+                    output.send({'T', '1', '9', 'N', 1, 8, 64, 0, 0, 0, 1, 0});
+                    continue;
+                }
                 std::this_thread::sleep_for(200ms);
                 std::printf("TH19 seat %u sent and received 64 ordered packets\n", seat);
                 return 0;

@@ -51,7 +51,7 @@ async function exercise(origin,web) {
     for(const seat of [0,1]) {
       const url=origin+'/?room='+room+'&run=1&players=2&player='+seat+'&member=local_member_'+seat+'&runtimeGeneration='+generation;
       if(seat!==web) {
-        const child=spawn(executable,[url+'&signal=1',String(seat),web===-1?'split':'ordered'],{stdio:'inherit'});
+        const child=spawn(executable,[url+'&signal=1',String(seat),web===-1?'split':web===-3?'departure':'ordered'],{stdio:'inherit'});
         children.push(child);
       } else {
         page=await browser.newPage();
@@ -72,7 +72,7 @@ async function exercise(origin,web) {
     await until(()=>children.every(child=>child.exitCode!==null),'RTC test did not finish');
     for(const child of children)assert.equal(child.exitCode,0);
     if(page)assert.equal(await page.evaluate(()=>window.received),64);
-    console.log('TH19 local relay OK',web<0?(web===-1?'native split':'native ordered'):'browser seat '+web);
+    console.log('TH19 local relay OK',web<0?(web===-1?'native split':web===-3?'departure':'native ordered'):'browser seat '+web);
   } finally {
     for(const child of children)if(child.exitCode===null)child.kill();
     for(const client of clients)client.ws.close();
@@ -85,6 +85,7 @@ try {
   const origin=address.exec(log)[1];
   await exercise(origin,-1);
   await exercise(origin,-2);
+  await exercise(origin,-3);
   const {chromium}=await loadPlaywright();
   browser=await chromium.launch({headless:true});
   await exercise(origin,0);
