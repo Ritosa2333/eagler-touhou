@@ -394,16 +394,15 @@ for(const [event,down] of [['keydown',1],['keyup',0]])window.addEventListener(ev
  if(keyboard.mapNative(e,down)){e.preventDefault();e.stopImmediatePropagation();return;}
  keyboard.event(e,down);
 },{capture:true});
-// Hiding and then leaving the page can start two saves. Both promises need
-// a rejection handler, but only the first failure should retire the runtime.
-let hiddenSaveFailed=false;
-function saveOnHide(){
- void save().catch(error=>{
-  if(hiddenSaveFailed)return;
-  hiddenSaveFailed=true;
-  fatal(error);
- });
+// A native storage revision, visibilitychange and pagehide can all reject
+// for the same writer. Observe each promise and retire the document once.
+let backgroundSaveFailed=false;
+function backgroundSaveError(error){
+ if(backgroundSaveFailed)return;
+ backgroundSaveFailed=true;
+ fatal(error);
 }
+function saveOnHide(){void save().catch(backgroundSaveError);}
 document.addEventListener('visibilitychange',()=>{if(launched||roomPreview){clearKeyboard();neutralTouch();core._th09_loop_pause(+(document.hidden||networkOverlayPending||(!roomPreview&&options.netplayMode==='lan'&&(netplay?.recovering||netplay?.disconnected||(!netplay?.active&&!netplay?.finished)))));if(document.hidden)saveOnHide();}});
 window.addEventListener('blur',()=>{clearKeyboard();neutralTouch();});
 // Ordinary Android/iOS Launcher touch uses the parent owner. Retain this
@@ -415,7 +414,7 @@ for(const [name,type] of [['pointerdown',0],['pointermove',1],['pointerup',2],['
 canvas.addEventListener('webglcontextlost',e=>{e.preventDefault();clearKeyboard();fatal(Error('图形环境失效，请退出后重新开始。'));});window.addEventListener('pagehide',()=>{revokeLifetime(true);replayPlayer?.close();clearKeyboard();if(launched){netplay?.close();core._th09_loop_pause(1);saveOnHide();}});
 const initialized=(async()=>{
  const initializingLifetime=lifetime;let last=performance.now(),lastFrames=0,lastPresents=0;
-  core=await createModule({canvas,resetBrowserKeyboard:()=>keyboard.clear(),printErr:console.error,onNetworkRequest:openNetwork,onNetworkReplayBoundary:replayBoundary,onNetworkMatchDecided:matchDecided,onNetworkResult:()=>netplay?.result(),onNetworkInput:(...args)=>netplay?.input(...args),onNetworkSpectatorBegin:(...args)=>netplay?.beginMatch(...args),onNetworkSpectatorEnd:frame=>netplay?.endMatch(frame),onNetworkSpectatorRound:(frame,round,replayFrame)=>{autoReplay?.roundStart(replayFrame);netplay?.roundStart(frame,round);},onNetworkSpectatorFrame:(...args)=>netplay?.publish(...args),onGameFrame(ok,ms){if(!ok){fatal(Error(err()));return;}roomHud?.frame();netplay?.frame();showRouteSwitch();if(launched&&!first&&!stopPending&&presentations()!==launchPresentations){first=true;emit('first-frame');}const current=core._th09_storage_revision();if(current!==revision){revision=current;void sync().catch(fatal);}const now=performance.now(),frames=status().title[0];if(now-last>=1000){const metrics=core._th09_game_metrics?.(),presents=metrics?core.HEAPU32[(metrics>>>2)+9]:frames;emit('frame-health',{fps:((presents-lastPresents)>>>0)*1000/(now-last),simulationFps:(frames-lastFrames)*1000/(now-last),maxGapMs:ms});lastPresents=presents;emit('audio-health',{backend:'script',robust:core.SDL3?.audioContext?.state==='running'});last=now;lastFrames=frames;}const title=status().title;if(title[7]===0||(netplay?.finished&&title[1]&&title[2]===1)||(netplay?.spectator&&!netplay.timelineExperiment&&title[1]&&(title[2]===14||title[2]===1)))void stop().catch(fatal);}});
+  core=await createModule({canvas,resetBrowserKeyboard:()=>keyboard.clear(),printErr:console.error,onNetworkRequest:openNetwork,onNetworkReplayBoundary:replayBoundary,onNetworkMatchDecided:matchDecided,onNetworkResult:()=>netplay?.result(),onNetworkInput:(...args)=>netplay?.input(...args),onNetworkSpectatorBegin:(...args)=>netplay?.beginMatch(...args),onNetworkSpectatorEnd:frame=>netplay?.endMatch(frame),onNetworkSpectatorRound:(frame,round,replayFrame)=>{autoReplay?.roundStart(replayFrame);netplay?.roundStart(frame,round);},onNetworkSpectatorFrame:(...args)=>netplay?.publish(...args),onGameFrame(ok,ms){if(!ok){fatal(Error(err()));return;}roomHud?.frame();netplay?.frame();showRouteSwitch();if(launched&&!first&&!stopPending&&presentations()!==launchPresentations){first=true;emit('first-frame');}const current=core._th09_storage_revision();if(current!==revision){revision=current;void sync().catch(backgroundSaveError);}const now=performance.now(),frames=status().title[0];if(now-last>=1000){const metrics=core._th09_game_metrics?.(),presents=metrics?core.HEAPU32[(metrics>>>2)+9]:frames;emit('frame-health',{fps:((presents-lastPresents)>>>0)*1000/(now-last),simulationFps:(frames-lastFrames)*1000/(now-last),maxGapMs:ms});lastPresents=presents;emit('audio-health',{backend:'script',robust:core.SDL3?.audioContext?.state==='running'});last=now;lastFrames=frames;}const title=status().title;if(title[7]===0||(netplay?.finished&&title[1]&&title[2]===1)||(netplay?.spectator&&!netplay.timelineExperiment&&title[1]&&(title[2]===14||title[2]===1)))void stop().catch(fatal);}});
  assertLifetime(initializingLifetime,core);
  if(runtimeVariant==='multiplayer'){
   roomHud=createRoomHudBridge({module:core,versus:true,clearKeys:()=>keyboard.clear(),onReturn:()=>{

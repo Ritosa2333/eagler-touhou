@@ -158,6 +158,9 @@ function openRuntime({epoch = 73, variant = 'multiplayer', holdModule = false, h
   };
   if (soloWriter) {
     parent.__eaglerSoloSaveSignalV1 = () => soloWriter;
+    let revision = 0;
+    core._th09_save_snapshot = () => {++revision;return 1;};
+    core._th09_storage_revision = () => revision;
     Object.assign(core.IDBFS, {
       getLocalSet(_mount, done) {done(null, 'local');},
       getRemoteSet(_mount, done) {done(null, 'remote');},
@@ -971,8 +974,8 @@ test('touch-policy configure fences awaiting resources and stays fenced after fa
 });
 
 
-for (const hideFirst of [false, true]) {
-  test('solo writer loss reports one save failure on ' + (hideFirst ? 'visibilitychange and pagehide' : 'pagehide'), async t => {
+for (const beforeExit of ['', 'visibilitychange', 'storage revision']) {
+  test('solo writer loss reports one save failure on ' + (beforeExit ? beforeExit + ' and ' : '') + 'pagehide', async t => {
     const owner = new AbortController();
     const runtime = openRuntime({variant: 'normal', soloWriter: owner.signal});
     t.after(() => runtime.close());
@@ -983,7 +986,12 @@ for (const hideFirst of [false, true]) {
     assert.equal(runtime.replies.get(request)?.ok, false);
     assert.match(runtime.replies.get(request).error, /AbortError/);
     runtime.noFatal();
-    if (hideFirst) runtime.hide();
+    if (beforeExit === 'visibilitychange') runtime.hide();
+    if (beforeExit === 'storage revision') {
+      runtime.frameTick(true);
+      await nodeTurn();
+      assert.equal(runtime.emitted.filter(message => message.event === 'error').length, 1);
+    }
     runtime.pagehide();
     // No command observes either background promise. Give node:test a turn
     // to surface an unhandled rejection before checking the fatal notification.
