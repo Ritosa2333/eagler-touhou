@@ -2,6 +2,9 @@
 
 #ifdef TH12_NATIVE_ROOM
 #include <eagler/io/NativeRuntime.hpp>
+#include <eagler/overlay/RoomChat.hpp>
+#include <SDL3/SDL_timer.h>
+#include "LauncherSetup.hpp"
 #include <eagler/io/OutputPath.hpp>
 #include "Game.hpp"
 #include "RuntimeOptions.hpp"
@@ -19,19 +22,42 @@ namespace th12host {
 bool DesktopRoom::configure(int argc,char** argv,std::string& error){
     eagler::io::NativeRuntime runtime;
     try{
+#ifdef __ANDROID__
+        runtime=eagler::io::ReadAndroidRoomRuntime("th12mp-room-runtime.json");
+#else
         runtime=eagler::io::ReadDesktopNativeRuntime("th12mp",EAGLER_NATIVE_TARGET);
+        if(argc==2&&std::string_view(argv[1])=="--room-generation"){
+            query=true;
+            if(std::puts(runtime.runtimeGeneration.c_str())<0){error="Cannot report room identity";return false;}
+            return true;
+        }
+#endif
     }catch(const std::exception& e){error=e.what();return false;}
-    std::string file;
+    std::string file,launch;
     for(int i=1;i<argc;++i){
         const std::string_view arg=argv[i];
         if(arg=="--uncapped"){command_line=true;fast_replay=true;}
+#ifdef __ANDROID__
+        else if(arg=="--room-json"){
+            if(!launch.empty()||++i==argc||!*argv[i]){error="Invalid room launch";return false;}
+            launch=argv[i];
+#else
+        else if(arg=="--launcher-room"){
+            if(!launch.empty()){error="Repeated room launch";return false;}
+            try{launch=eagler::netplay::RoomHost::ReadLaunch();}
+            catch(const std::exception& e){error=e.what();return false;}
+#endif
+            if(launch.empty()||launch.size()>64*1024){error="Invalid room launch size";return false;}
+            command_line=true;
+        }
         else if(arg=="--room"||arg=="--replay"||arg=="--frame-times"){
             command_line=true;
             if(++i==argc||!*argv[i]){error="Missing value for "+std::string(arg);return false;}
             (arg=="--room"?file:arg=="--replay"?replay_file:timing_file)=argv[i];
         }else if((arg=="--data-dir"||arg=="--content"||arg=="--save-dir"||arg=="--save"||
-                  arg=="--archive"||arg=="--language-pack"||arg=="--music-dir"||arg=="--thprac-locale")&&i+1<argc)++i;
+                  arg=="--render-scale"||arg=="--touch-config"||arg=="--archive"||arg=="--language-pack"||arg=="--music-dir"||arg=="--thprac-locale")&&i+1<argc)++i;
     }
+    if(!launch.empty()&&(!file.empty()||replaying())){error="Choose one room or replay";return false;}
     if(replaying()&&!file.empty()){error="Choose --room or --replay";return false;}
     if(!replaying()&&(fast_replay||recording_times())){
         error="--uncapped and --frame-times require --replay";return false;
@@ -55,27 +81,39 @@ bool DesktopRoom::configure(int argc,char** argv,std::string& error){
         if(recording_times())frames.reserve(replay.FrameCount()+512);
         return true;
     }
-    if(file.empty())return true;
-    std::vector<u8> bytes;
-    if(!host::read_file(file,bytes,64u*1024u)){error="Cannot read room configuration";return false;}
+    if(file.empty()&&launch.empty())return true;
     try{
-        const auto config=nlohmann::json::parse(bytes);
-        const auto& raw=config.at("setup");
-        if(!raw.is_array()||raw.size()>words.size())throw std::runtime_error("invalid setup words");
-        word_count=unsigned(raw.size());
-        for(unsigned n=0;n<word_count;++n){
-            if(!raw[n].is_number_unsigned()||raw[n].get<u64>()>UINT32_MAX)throw std::runtime_error("invalid setup word");
-            words[n]=raw[n].get<u32>();
+        if(!launch.empty()){
+            const eagler::netplay::CooperativeRoomLaunch room(nlohmann::json::parse(launch),"th12mp");
+            setup=launcher_setup(room,runtime);
+            words=th12::multiplayer::EncodeSessionSetup(setup);
+            word_count=unsigned(words.size());
+            relay=room.relay;
+            if(room.spectator)viewer=room.client;
+            lobby=std::make_unique<eagler::netplay::RoomHost>("th12mp",relay,room.client,room.run);
+        }else{
+            std::vector<u8> bytes;
+            if(!host::read_file(file,bytes,64u*1024u)){error="Cannot read room configuration";return false;}
+            const auto config=nlohmann::json::parse(bytes);
+            if(config.contains("runtimeGeneration")&&config.at("runtimeGeneration")!=runtime.runtimeGeneration)
+                throw std::runtime_error("Room generation differs from installed Runtime");
+            const auto& raw=config.at("setup");
+            if(!raw.is_array()||raw.size()>words.size())throw std::runtime_error("invalid setup words");
+            word_count=unsigned(raw.size());
+            for(unsigned n=0;n<word_count;++n){
+                if(!raw[n].is_number_unsigned()||raw[n].get<u64>()>UINT32_MAX)throw std::runtime_error("invalid setup word");
+                words[n]=raw[n].get<u32>();
+            }
+            if(!th12::multiplayer::DecodeSessionSetup(setup,words.data(),word_count))throw std::runtime_error("invalid session setup");
+            if(setup.build!=runtime.build)throw std::runtime_error("Room build differs from installed Runtime");
+            relay=config.at("relay").get<std::string>();
+            viewer=config.value("spectator",std::string{});
+            if(!viewer.empty()&&(viewer.size()<8||viewer.size()>64||
+                viewer.find_first_not_of("ABCDEFGHIJKLMNOPQRSTUVWXYZabcdefghijklmnopqrstuvwxyz0123456789_-")!=std::string::npos))
+                throw std::runtime_error("invalid spectator identity");
+            if(relay.empty())throw std::runtime_error("missing relay URL");
+            visible=config.value("localPlayerVisible",false);
         }
-        if(!th12::multiplayer::DecodeSessionSetup(setup,words.data(),word_count))throw std::runtime_error("invalid session setup");
-        if(setup.build!=runtime.build)throw std::runtime_error("Room build differs from installed Runtime");
-        relay=config.at("relay").get<std::string>();
-        viewer=config.value("spectator",std::string{});
-        if(!viewer.empty()&&(viewer.size()<8||viewer.size()>64||
-            viewer.find_first_not_of("ABCDEFGHIJKLMNOPQRSTUVWXYZabcdefghijklmnopqrstuvwxyz0123456789_-")!=std::string::npos))
-            throw std::runtime_error("invalid spectator identity");
-        if(relay.empty())throw std::runtime_error("missing relay URL");
-        visible=config.value("localPlayerVisible",false);
     }catch(const std::exception& e){error="Invalid room configuration: "+std::string(e.what());return false;}
     runtime_options.thprac=false;
     phase=Phase::Title;
@@ -103,7 +141,34 @@ void DesktopRoom::return_title(Game& game,const char* reason){
     if(trace)host::log("TH12_ROOM_RETURN");
 }
 
+void DesktopRoom::attach_chat(){
+    if(!lobby)return;
+    auto& transport=th12::multiplayer::session.network.Transport();
+    eagler::overlay::AttachNativeRoomChat(*lobby,host::paths().font_file("unifont.otf"),
+        eagler::overlay::RoomChatLayout::Cooperative,&transport.Routes());
+}
+
+void DesktopRoom::pump_lobby(){
+    if(!lobby)return;
+    auto& network=th12::multiplayer::session.network;
+    lobby->Pump(phase==Phase::Playing&&network.CanStart());
+    const auto now=SDL_GetTicks();
+    if(phase!=Phase::Playing||!viewer.empty()||now<next_link_sample)return;
+    next_link_sample=now+500;
+    for(u8 peer=0;peer<setup.player_count;++peer){
+        if(peer==setup.local_player)continue;
+        const auto link=network.Transport().LinkStatus(peer);
+        eagler::overlay::SetRoomPeerLink(peer,links[peer].Observe(link),link.lossPermille);
+    }
+}
+
 void DesktopRoom::close(){
+    if(lobby){
+        eagler::overlay::DetachRoomChat();
+        lobby->Finish();
+        lobby.reset();
+        returned_to_launcher=true;
+    }
     if(phase==Phase::Idle)return;
     th12::multiplayer::session.stop();
     final_replay.clear();
@@ -114,6 +179,8 @@ void DesktopRoom::advance(Game& game){
     using th12::multiplayer::session;
     auto& network=session.network;
     if(phase==Phase::Idle||phase==Phase::Complete)return;
+    pump_lobby();
+    if(lobby&&eagler::overlay::TakeRoomReturnRequest()){return_title(game);return;}
     if(!game.error.empty()){return_title(game,game.error.c_str());return;}
     if(phase==Phase::Title){
         if(!game.multiplayer_ready())return;
@@ -185,6 +252,7 @@ void DesktopRoom::advance(Game& game){
     if(trace&&frontier>=traced+60){
         traced=frontier;
         host::log("TH12_ROOM_FRAME %u %d",frontier,int(network.Spectator()));
+        if(!network.Spectator())host::log("TH12_ROOM_COMMITTED %u",session.committed());
     }
     if(trace_hashes&&frontier&&frontier!=traced_hash){
         traced_hash=frontier;
