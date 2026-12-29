@@ -110,9 +110,9 @@ bool RollbackDriver::apply_file_event(const char* path,const u8* data,u32 size){
 bool RollbackDriver::Commit(){
     auto& net=runtime.app.session.netplay;
     if(net.Correcting()||net.RollbackFrame()!=Netplay::INVALID_FRAME)return true;
-    auto through=net.ConfirmedThrough();const auto last=net.LastFrame();
-    if(through!=Netplay::INVALID_FRAME&&last!=Netplay::INVALID_FRAME&&bound){
-        const auto next=std::min(through,last)+1;world->DiscardBefore(next);textures->DiscardBefore(next);
+    auto through=net.ConfirmedFrame();const auto last=net.LastFrame();
+    if(through!=Netplay::INVALID_FRAME&&bound){
+        const auto next=through+1;world->DiscardBefore(next);textures->DiscardBefore(next);
     }
     // A partially confirmed interval can still rewind its exact prefix.
     // Defer irreversible outputs until the whole checkpoint is retired.
