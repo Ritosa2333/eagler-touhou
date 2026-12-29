@@ -44,6 +44,9 @@ if(multiplayer)source.push(...files('cpp/multiplayer'),resolve(commonRoot,'platf
 const headerFiles=dir=>readdirSync(dir,{withFileTypes:true}).flatMap(e=>e.isDirectory()?headerFiles(resolve(dir,e.name)):/\.(h|hpp|inc)$/.test(e.name)?[resolve(dir,e.name)]:[]);
 const headers=[...headerFiles(resolve(root,'cpp')),...headerFiles(resolve(workspace,'portable/sdl')),...headerFiles(resolve(workspace,'portable/input')),...headerInputs(resolve(commonRoot,'include/eagler/input'),resolve(commonRoot,'include/eagler/audio'),resolve(commonRoot,'browser'),resolve(commonRoot,'include/eagler/text'),resolve(commonRoot,'include/eagler/thprac')),...hud.inputs,...headerFiles(imguiRoot),...headerInputs(hud.overlay,resolve(commonRoot,'include/eagler/overlay'))].sort();
 headers.push(resolve(commonRoot,'include/eagler/io/SdlReadFile.hpp'),resolve(commonRoot,'include/eagler/presentation/SdlGameViewport.hpp'));
+headers.push(resolve(commonRoot,'include/eagler/wasm/Export.hpp'));
+if(multiplayer)headers.push(resolve(commonRoot,'include/eagler/gameplay/CooperativeRules.hpp'),
+  resolve(commonRoot,'include/eagler/replay/Workspace.hpp'));
 if(multiplayer)headers.push(...headerInputs(resolve(commonRoot,'include/eagler/netplay')));
 const embedded=embeddedInputs(source,root);
 await printRuntimeInputs({workspace,root,sources:source,headers,flags:common});
