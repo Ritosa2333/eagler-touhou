@@ -1,4 +1,4 @@
-#ifdef EAGLER_WEB_ROOM_HUD
+#if defined(EAGLER_WEB_ROOM_HUD) || defined(EAGLER_NATIVE_TOUCH)
 #include <eagler/overlay/RoomChat.hpp>
 #endif
 #include <eagler/presentation/Extrapolation.hpp>
@@ -35,6 +35,8 @@
 #include <emscripten/html5.h>
 #else
 #include "../../../desktop/Host.hpp"
+#include "RuntimePaths.hpp"
+#include <eagler/input/NativeTouch.hpp>
 #define EMSCRIPTEN_KEEPALIVE
 #endif
 #include <algorithm>
@@ -92,7 +94,7 @@ struct MpFrame {
 std::array<MpFrame,13> mp_frames;
 u32 mp_commit_frame=0;
 multiplayer::PredictionBoundary mp_boundary;
-#ifdef EAGLER_WEB_ROOM_HUD
+#if defined(EAGLER_WEB_ROOM_HUD) || defined(EAGLER_NATIVE_TOUCH)
 u32 hud_rollback_depth=0;
 #endif
 u32 mp_corrections=0,mp_replayed_frames=0,mp_last_depth=0,mp_peak_depth=0;
@@ -213,7 +215,7 @@ bool mp_tick(u32 held,bool physical=true,bool forward=true){
   mp_menu=image.menu;mp_menu_edges=image.menu_edges;mp_stage=image.stage_before;mp_spectator_stage=image.spectator_before;
   if(!network.Rewind(first)){last_error=network.Error();return false;}
   mp_boundary.clear();
-#ifdef EAGLER_WEB_ROOM_HUD
+#if defined(EAGLER_WEB_ROOM_HUD) || defined(EAGLER_NATIVE_TOUCH)
   hud_rollback_depth=std::max(hud_rollback_depth,end-first);
 #endif
   ++mp_corrections;mp_last_depth=end-first;mp_peak_depth=std::max(mp_peak_depth,mp_last_depth);
@@ -367,7 +369,14 @@ bool draw_live_fps(){
 #endif
 void add_controller(SDL_JoystickID id){if(!eagler::input::ClaimGamepad(id)&&!controller)controller=SDL_OpenJoystick(id);}
 // Stage loads retain physical holds and their edge history.
+#ifdef EAGLER_NATIVE_TOUCH
+bool android_back=false;
+#endif
 void clear_inputs(bool preserve_keyboard=false){
+#ifdef EAGLER_NATIVE_TOUCH
+ android_back=false;
+ eagler::touch::Cancel();
+#endif
  practice_pointers.reset();gestures.reset();
  if(!preserve_keyboard){
   th15_browser_keyboard_reset();ThpracUi::reset_input();
@@ -435,15 +444,36 @@ u32 sample_controller(u32& buttons){
  const auto hat=SDL_GetNumJoystickHats(controller)>0?SDL_GetJoystickHat(controller,0):0;
  if(hat&SDL_HAT_UP)keys|=0x10;if(hat&SDL_HAT_DOWN)keys|=0x20;if(hat&SDL_HAT_LEFT)keys|=0x40;if(hat&SDL_HAT_RIGHT)keys|=0x80;return keys;
 }
+#ifdef EAGLER_NATIVE_TOUCH
+void native_controls(){
+ if(eagler::touch::SetGameState(app->progress.replay||network.ReadOnly(),false,false))th15_touch_cancel();
+ if(eagler::touch::SyncControls(gestures)&&!mp_started&&app->scene())app->scene()->battle.player->motion.touch={};
+}
+void native_pointer(int type,int id,float x,float y){
+ native_controls();
+ th15_touch(unsigned(type),id,x,y);
+}
+#endif
 void poll_events(){
  SDL_Event event;while(SDL_PollEvent(&event)){
-#ifdef EAGLER_WEB_ROOM_HUD
+#ifndef __EMSCRIPTEN__
+  if(!eagler::input::IsGameWindowEvent(event))continue;
+#endif
+#if defined(EAGLER_WEB_ROOM_HUD) || defined(EAGLER_NATIVE_TOUCH)
   if(eagler::overlay::HandleRoomChatEvent(event))continue;
 #endif
 #ifndef __EMSCRIPTEN__
-  if(!eagler::input::IsGameWindowEvent(event)||desktop::event(event))continue;
+  if(desktop::event(event))continue;
   eagler::input::Keyboard().Handle(event);
   eagler::input::Gamepads().Handle(event);
+#endif
+#ifdef EAGLER_NATIVE_TOUCH
+  if(event.type==SDL_EVENT_WINDOW_FOCUS_LOST)eagler::touch::Cancel();
+  if(eagler::touch::ProcessEvent(event,native_pointer))continue;
+  if(event.type==SDL_EVENT_FINGER_CANCELED||event.type==SDL_EVENT_WINDOW_PIXEL_SIZE_CHANGED){
+   eagler::touch::Cancel();clear_inputs(true);continue;
+  }
+  if(event.type==SDL_EVENT_KEY_DOWN&&event.key.key==SDLK_AC_BACK&&!event.key.repeat){android_back=true;continue;}
 #endif
   ThpracUi::process_event(event,float(render_scale));
   if(event.type==SDL_EVENT_WINDOW_FOCUS_LOST){clear_inputs();lost_focus=!th15_host_has_focus();}
@@ -477,6 +507,11 @@ bool sample_and_tick(){
  bool keys[256]{};const auto* physical=eagler::input::GameplayKeys(th15_browser_keyboard_owned());
  for(const auto& key:keyboard_map)if(key.hosted||(physical&&key.native!=SDL_SCANCODE_UNKNOWN&&physical[key.native])){if(key.vk<256)keys[key.vk]=true;if(key.vk>=160&&key.vk<=165)keys[16+(key.vk-160)/2]=true;if(key.scan==28||key.scan==156)keys[13]=true;if(key.scan==14)keys[8]=true;if(key.scan==15)keys[9]=true;}
  const int mappedPad=eagler::input::GameplayPad(eagler::input::BrowserGamepadState());eagler::input::ApplyGamepadVirtualKeys(keys,mappedPad);
+#ifdef EAGLER_NATIVE_TOUCH
+ native_controls();
+ keys[27]|=android_back;android_back=false;
+ for(int key=1;key<256;++key)keys[key]|=eagler::touch::KeyDown(key);
+#endif
  app->keyboard_state.format=2;for(u32 i=0;i<256;i++)app->keyboard_state.keys[i]=keys[i]?128:0;
  const auto sample=gestures.sample(touch_state(),SDL_GetTicks(),keys[16],keys[37]||keys[38]||keys[39]||keys[40]);
  for(u32 i=0;i<256;i++)keys[i]=keys[i]||sample.keys[i];app->touch={sample.motion,sample.x,sample.y};
@@ -494,6 +529,11 @@ bool sample_and_tick(){
   for(auto [mask,key]:actions)if(state[key])held|=mask;
   if(state[161])held|=8;if(state[67])held|=0xa00;if(state[17])held|=0x200;
  }
+#ifdef EAGLER_NATIVE_TOUCH
+ if(eagler::touch::CapturesInput()||eagler::overlay::RoomChatCapturesKeyboard()){
+  held=buttons=0;app->keyboard_state={};app->touch={};
+ }
+#endif
  controls.update(held);app->controller_buttons=buttons;
  app->numbered_chapter=0;for(u32 i=1;i<=9;i++)if(keys[48+i]){app->numbered_chapter=i;break;}
  const bool focus=lost_focus;lost_focus=false;
@@ -510,15 +550,20 @@ bool sample_and_tick(){
  if(ok){window_ticks++;const double duration=now-window_start;if(duration>=1){measured_fps=float(window_ticks/duration);window_ticks=0;window_start=now;}}
  return ok;
 }
-#ifdef __EMSCRIPTEN__
-void commit_browser_frame(double begin,double time,unsigned completed,bool ok,bool interpolate){
-#if TH15_MULTIPLAYER
-#ifdef EAGLER_WEB_ROOM_HUD
+#if defined(EAGLER_WEB_ROOM_HUD) || defined(EAGLER_NATIVE_TOUCH)
+void update_room_stats(){
  std::optional<eagler::overlay::MatchStats> stats;
  if(mp_started&&!mp_local_results&&!network.ReadOnly()&&app->scene())
   stats=eagler::overlay::MatchStats{hud_rollback_depth,network.RollbackEnabled()?network.MaxRollbackFrames:0,network.Setup().input_delay,{}};
  eagler::overlay::SetRoomMatchStats(stats);
  hud_rollback_depth=0;
+}
+#endif
+#ifdef __EMSCRIPTEN__
+void commit_browser_frame(double begin,double time,unsigned completed,bool ok,bool interpolate){
+#if TH15_MULTIPLAYER
+#ifdef EAGLER_WEB_ROOM_HUD
+ update_room_stats();
 #endif
  if(ok)ok=draw_live_fps();
 #endif
@@ -713,6 +758,17 @@ EMSCRIPTEN_KEEPALIVE int th15_validate_file(unsigned kind,const unsigned char* d
 EMSCRIPTEN_KEEPALIVE void th15_key(unsigned scan,unsigned down){for(auto& key:th15::sdl::keyboard_map)if(key.scan==scan)key.hosted=down!=0;}
 EMSCRIPTEN_KEEPALIVE void th15_keys_clear(){th15::sdl::clear_inputs();}
 EMSCRIPTEN_KEEPALIVE void th15_music_enabled(unsigned enabled){using namespace th15::sdl;music_enabled=enabled!=0;if(app){app->audio_device.music_enabled=music_enabled;app->audio_device.refresh_volume();}}
+#ifdef EAGLER_NATIVE_TOUCH
+void th15_set_native_volume(int music,int effects,bool committed){
+ using namespace th15::sdl;
+ if(!app)return;
+ if(committed){
+  app->volumes.music_volume=music;
+  app->volumes.sound_volume=effects;
+ }
+ app->audio_device.set_volumes(music,effects);
+}
+#endif
 EMSCRIPTEN_KEEPALIVE const unsigned* th15_audio_statistics(){using namespace th15::sdl;return app?app->audio_device.statistics():nullptr;}
 EMSCRIPTEN_KEEPALIVE void th15_audio_close(){using namespace th15::sdl;if(app)app->audio_device.close();}
 EMSCRIPTEN_KEEPALIVE void th15_loop_stop(){using namespace th15::sdl;running=false;++loop_epoch;
@@ -943,7 +999,9 @@ RoomFrame room_frame(){
         bool(app->title)&&!loading&&!mp_started,app->exiting&&(!mp_started||network.Retired()),network.UploadPending(),
         mp_playback&&frame==mp_replay.FrameCount(),mp_started&&!network.ReadOnly()&&
         network.CalibrationStatus()[1]==unsigned(Netplay::AdonisStartup::Stage::Unavailable)+1,
-        score,mp_playback?mp_replay.Score():0,mp_local_results};
+        score,mp_playback?mp_replay.Score():0,mp_local_results,
+        mp_started&&network.NativeTransport().IsOpen(),
+        mp_started&&network.NativeTransport().PeerDisconnected()};
 }
 
 bool needs_service(){
@@ -1003,7 +1061,9 @@ bool frame(double seconds,bool continuation,FrameTiming* timing){
     }
     if(ok)ok=draw_live_fps();
     measure(&FrameTiming::update_draw);
+    update_room_stats();
     const bool presented=backend.commit();
+    if(!eagler::touch::Healthy())return app->fail("Touch rendering failed");
     backend.defer=false;
     measure(&FrameTiming::present);
     if(const char* error=backend.error();*error){
@@ -1015,6 +1075,12 @@ bool frame(double seconds,bool continuation,FrameTiming* timing){
     presentation_fps=visible_fps.value();
     measure(&FrameTiming::audio);
     return ok;
+}
+
+void attach_room_chat(eagler::netplay::RoomHost& host){
+    using namespace sdl;
+    eagler::overlay::AttachNativeRoomChat(host,paths::unifont,eagler::overlay::RoomChatLayout::Cooperative,
+        network.Spectator()?nullptr:&network.NativeTransport().Routes());
 }
 
 bool leave_room(){
@@ -1072,6 +1138,7 @@ void shutdown(){
         SDL_CloseJoystick(controller);
         controller=nullptr;
     }
+    eagler::touch::Shutdown();
     ThpracUi::shutdown();
     if(app)app->scheduler.remove(fps_drawing);
     app.reset();

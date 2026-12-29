@@ -80,6 +80,7 @@ public:
     const std::uint32_t* CalibrationStatus(){return calibration_.Status();}
     void ShareSpectatorReplay(const std::uint8_t*,std::size_t);
 #ifdef TH15_NATIVE_ROOM
+    Netplay::NativeStagePeerTransport& NativeTransport(){return transport_;}
     void SetSpectatorCount(unsigned count){initial_spectators_=count;}
     bool TakeSpectatorReplay(std::vector<std::uint8_t>& bytes){return transport_.TakeSpectatorReplay(bytes);}
     bool UploadPending()const{return !publish_tail_.empty()||transport_.HasPendingSpectatorReplay();}
