@@ -1032,6 +1032,26 @@
               "note": "普通版与多人版沿用同一 SDL 播放设备生命周期，失败后可重开，最低音量沿用 73ad97d1f 的完全静音。保留 Android MIDI 分支、原生回调及 Web 队列，启动音量继续由共享桌面入口传入。"
             }
           ]
+        },
+        "launcher-volume": {
+          "paths": [
+            "web/cpp/platform/BrowserRuntime.cpp",
+            "web/cpp/platform/BrowserRuntime.hpp"
+          ],
+          "base": "73ad97d1f19828e1d91492bf359ae383de1a01d5",
+          "history": [
+            {
+              "kind": "manual",
+              "base": "c84448cad639f927550fc857faaf5364b7dd3e43",
+              "source": "73ad97d1f19828e1d91492bf359ae383de1a01d5",
+              "targetHead": "e2bd2790c7f0406421ec8dd8403301c89bc1492d",
+              "paths": [
+                "ports/th08-mp/web/cpp/platform/BrowserRuntime.cpp",
+                "ports/th08-mp/web/cpp/platform/BrowserRuntime.hpp"
+              ],
+              "note": "多人版接入普通版的 LauncherVolume，首次载入启动值，菜单确认回写两路音量，触控预览沿用临时配置。回滚的音频事件和观战静音继续交由多人版处理。"
+            }
+          ]
         }
       }
     },
