@@ -109,8 +109,9 @@ export function createMetadataService(options: MetadataServiceOptions) {
     snapshot = Object.freeze({...snapshot, ...patch});
     for (const listener of listeners) listener();
   }
-  async function refreshInstalled(game?: GameId): Promise<void> {
+  async function readInstalled(game?: GameId, initializing = false): Promise<void> {
     if (disposed) return;
+    const firstEmpty = new Map<GameId, () => boolean>();
     const games = game ? [game] : Object.keys(PRODUCT_GAMES) as GameId[];
     await Promise.all(games.map(async id => {
       const version = (reads.get(id) ?? 0) + 1;
@@ -118,11 +119,19 @@ export function createMetadataService(options: MetadataServiceOptions) {
       const gameVersion = options.getGameVersion?.(id) ?? loadGameVersion(options.storage, id);
       try {
         const result = await readCurrentPackageGeneration(id, {indexedDBFactory: options.indexedDBFactory, gameVersion});
-        if (disposed || reads.get(id) !== version || gameVersion !== (options.getGameVersion?.(id) ?? loadGameVersion(options.storage, id))) return;
-        const installed = new Map(snapshot.installed);
-        if (result.generation) installed.set(id, result.generation);
-        else installed.delete(id);
-        publish({installed, installedChecked: new Set(snapshot.installedChecked).add(id)});
+        const current = () => !disposed && reads.get(id) === version &&
+          gameVersion === (options.getGameVersion?.(id) ?? loadGameVersion(options.storage, id));
+        if (!current()) return;
+        // Each notification rebuilds the launcher. Batch only first-time empty
+        // checks during initialization. Changes and explicit refreshes stay immediate.
+        if (initializing && !result.generation && !snapshot.installed.has(id)) {
+          if (!snapshot.installedChecked.has(id)) firstEmpty.set(id, current);
+        } else {
+          const installed = new Map(snapshot.installed);
+          if (result.generation) installed.set(id, result.generation);
+          else installed.delete(id);
+          publish({installed, installedChecked: new Set(snapshot.installedChecked).add(id)});
+        }
         // Optional availability must not hold up selected-package hydration.
         const beauty = gameVersion === 'beauty' ? Promise.resolve(result) : readCurrentPackageGeneration(id, {indexedDBFactory: options.indexedDBFactory, gameVersion: 'beauty'});
         void beauty.then(value => {
@@ -139,6 +148,11 @@ export function createMetadataService(options: MetadataServiceOptions) {
           publish({installedChecked: new Set(snapshot.installedChecked).add(id)});
       }
     }));
+    if (firstEmpty.size && !disposed) {
+      const checked = new Set(snapshot.installedChecked);
+      for (const [id, current] of firstEmpty) if (current()) checked.add(id);
+      if (checked.size !== snapshot.installedChecked.size) publish({installedChecked: checked});
+    }
   }
   async function fetchMetadata<T>(file: string | URL, read: (response: Response) => Promise<T>): Promise<T> {
     const controller = new AbortController();
@@ -192,7 +206,7 @@ export function createMetadataService(options: MetadataServiceOptions) {
     publish({phase: 'loading', metadataErrors: []});
     // Local package availability never waits for either network request, and a
     // slow/unavailable IndexedDB cannot hold remote metadata initialization.
-    void refreshInstalled();
+    void readInstalled(undefined, true);
     initialization = loadRemoteMetadata(fetchJson).then(async result => {
       if (disposed) return;
       const siteManifest = result.siteManifest.ok ? result.siteManifest.value : snapshot.siteManifest;
@@ -260,7 +274,7 @@ export function createMetadataService(options: MetadataServiceOptions) {
   return {
     subscribe(listener: () => void) {listeners.add(listener); return () => {listeners.delete(listener);};},
     getSnapshot: () => snapshot,
-    initialize, refreshInstalled, settingsContext,
+    initialize, refreshInstalled: (game?: GameId) => readInstalled(game), settingsContext,
     /** Display hint from the canonical deferred migration/read owner. Launch
      * still rereads Package Store and never treats this map as DATA authority. */
     acceptInstalledHint(game: GameId, generation: InstalledPackageGeneration) {
