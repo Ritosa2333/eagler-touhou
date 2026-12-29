@@ -1,15 +1,12 @@
-#include <eagler/io/OutputPath.hpp>
 #include "Host.hpp"
 
 #include <SDL3/SDL.h>
 #include <SDL3/SDL_main.h>
 
-#include <charconv>
 #include <cstdio>
 #include <deque>
 #include <filesystem>
 #include <fstream>
-#include <memory>
 #include <string_view>
 #include <vector>
 
@@ -34,47 +31,6 @@ void service_tasks() {
     }
 }
 
-struct Options {
-    std::string replay, frame_times;
-    bool uncapped = false;
-    unsigned stage = 0;
-};
-
-bool parse(Options& options, int argc, char** argv) {
-    if (const auto* base = SDL_GetBasePath()) paths.assets = std::string(base) + "assets";
-    std::unique_ptr<char, decltype(&SDL_free)> pref(SDL_GetPrefPath("EaglerTouhou", "th14"), SDL_free);
-    if (pref) paths.saves = pref.get();
-    if (const char* windows = SDL_getenv("WINDIR"))
-        paths.font = std::string(windows) + "/Fonts/msgothic.ttc";
-    for (int i = 1; i < argc; ++i) {
-        const std::string_view arg(argv[i]);
-        if (arg == "--uncapped") {
-            options.uncapped = true;
-            continue;
-        }
-        if (++i == argc) return false;
-        if (arg == "--data-dir") paths.assets = argv[i];
-        else if (arg == "--save-dir") paths.saves = argv[i];
-        else if (arg == "--font") paths.font = argv[i];
-        else if (arg == "--replay") options.replay = argv[i];
-        else if (arg == "--frame-times") options.frame_times = argv[i];
-        else if (arg == "--stage") {
-            const std::string_view value(argv[i]);
-            const auto end = value.data() + value.size();
-            const auto result = std::from_chars(value.data(), end, options.stage);
-            if (result.ec != std::errc{} || result.ptr != end || options.stage < 1 || options.stage > 7)
-                return false;
-        } else return false;
-    }
-    if(eagler::io::OutputAliasesInput(std::filesystem::u8path(options.frame_times),
-                                    {std::filesystem::u8path(options.replay)})){
-        std::fputs("Frame-time output refers to an input file\n",stderr);
-        return false;
-    }
-    return !paths.assets.empty() && !paths.saves.empty() && SDL_CreateDirectory(paths.saves.c_str()) &&
-        (!options.replay.empty() || (!options.uncapped && options.frame_times.empty() && !options.stage));
-}
-
 struct WorkSample {
     unsigned stage, cursor;
     std::uint64_t score, elapsed, work;
@@ -84,8 +40,7 @@ struct WorkSample {
 
 bool write_samples(const Options& options, const std::vector<WorkSample>& samples) {
     const auto& path=options.frame_times;
-    if(eagler::io::OutputAliasesInput(std::filesystem::u8path(path),
-                                    {std::filesystem::u8path(options.replay)}))return false;
+    if (!options.valid_output()) return false;
     if (path.empty()) return true;
     std::ofstream file(std::filesystem::u8path(path));
     file << "stage,cursor,score,elapsed_ns,work_ns,active_gameplay,update_draw_ns,present_ns,audio_ns\n";
@@ -98,6 +53,7 @@ bool write_samples(const Options& options, const std::vector<WorkSample>& sample
 }
 
 int run(const Options& options) {
+    if (options.no_music) th11_music_enabled(0);
     if (!th11_initialize()) {
         std::fprintf(stderr, "%s\n", th11_error());
         return 1;
@@ -192,8 +148,10 @@ void set_replay_file(std::string path) { dropped_replay = std::move(path); }
 int main(int argc, char** argv) {
     std::setvbuf(stdout, nullptr, _IONBF, 0);
     Options options;
-    if (!parse(options, argc, argv)) {
-        std::fputs("th14 [--data-dir DIR] [--save-dir DIR] [--font TTC] [--replay FILE [--stage N] [--uncapped] [--frame-times CSV]]\n", stderr);
+    if (!options.parse(argc, argv, false)) {
+        std::fputs("th14 [--archive FILE] [--content DIR | --data-dir DIR] [--save DIR | --save-dir DIR]\n"
+                   "     [--font TTC] [--music-dir DIR] [--no-music] [--language-pack DIR]\n"
+                   "     [--replay FILE [--stage N] [--uncapped] [--frame-times CSV]]\n", stderr);
         return 2;
     }
     return run(options);

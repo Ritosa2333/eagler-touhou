@@ -10,7 +10,7 @@
 namespace th11::runtime {
 inline std::string asset_path(std::string_view name) {
 #if defined(TH_NATIVE_PLATFORM) && !defined(__EMSCRIPTEN__)
-    return desktop::paths.assets + "/" + std::string(name);
+    return desktop::paths.asset(name);
 #else
     return "/" + std::string(name);
 #endif
