@@ -207,8 +207,12 @@ test('th09 validates its shared game, room functions and 96-bit handshake before
   attest(execution);
   await verifyRuntimeProgram(source, 'th09', 'normal', files);
   // A different loader can have exactly the same size and Wasm URL.
-  replace('th09.mjs', Buffer.from(loader.toString().replace('load()', 'boot()')));
+  replace('th09.mjs', Buffer.from(loader.toString().replace('function load(', 'function boot(')));
   await reject(/executable identity/);
+  replace('th09.mjs', Buffer.from(loader.toString()
+    .replace('wasmExports["th09_peer_connect"]', 'wasmExports["th09_peer_state"]')));
+  attest({...execution, loaderSha256: files['th09.mjs'].sha256});
+  await reject(/loader bindings/);
   replace('th09.mjs', loader);
   attest({...execution, sha256: '0'.repeat(64)});
   await reject(/executable identity/);

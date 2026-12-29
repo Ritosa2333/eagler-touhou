@@ -34,7 +34,8 @@ export async function verifyRuntimeProgram(root, game, variant, files) {
   if (manifest.game !== game || manifest.protocol !== HOST_PROTOCOL) throw Error(context + 'Wrong runtime manifest');
   // Older shared TH09 packages predate the loader attestation. Once declared,
   // both digests must match, even if the directory inventory was rebuilt.
-  if ((!shared || Object.hasOwn(manifest, 'execution')) &&
+  const legacyShared = shared && !Object.hasOwn(manifest, 'execution');
+  if (!legacyShared &&
       (files[wasm].sha256 !== manifest.execution?.sha256 || files[loader].sha256 !== manifest.execution?.loaderSha256)) {
     throw Error(context + 'Wrong runtime manifest or executable identity');
   }
@@ -75,10 +76,10 @@ export async function verifyRuntimeProgram(root, game, variant, files) {
   }
   const profile = shared ? 'shared' : multiplayer ? 'multiplayer' : 'sdl3';
   const program = inspectSdlRuntime(binary, game, profile, manifest.features);
-  if (!shared) {
+  if (!legacyShared) {
     // The shell may supply the bytes itself. The loader still binds the game,
     // practice and room entry points, independently of both file digests.
-    const api = name => /^(?:th075|sdl|graphics|application|practice|multiplayer|eagler_room_hud)_/.test(name);
+    const api = name => /^(?:th075|th09|sdl|graphics|application|practice|multiplayer|eagler_room_hud)_/.test(name);
     const expected = WebAssembly.Module.exports(program.wasm)
       .filter(item => item.kind === 'function' && api(item.name)).map(item => item.name);
     if (!isDeepStrictEqual(new Set(expected), new Set([...wasmBindings].filter(api)))) {
