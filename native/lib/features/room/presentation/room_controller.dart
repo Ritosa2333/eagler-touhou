@@ -302,7 +302,12 @@ class RoomController extends ChangeNotifier {
     if (!_current(epoch) || _channel != channel) return;
     if (channel.closeCode == 4008 && channel.closeReason == 'room handed off') {
       _channel = null;
-      if (!_takingGameRoom && !_gameOwnsRoom) {
+      // Relay only closes the old socket this way after transferring ownership.
+      // Native may still be catching up on a spectator stream. A normal join
+      // would now evict the game. Keep waiting for its own ACK or failure.
+      if (_takingGameRoom) {
+        _handoffDeadline?.cancel();
+      } else if (!_gameOwnsRoom) {
         _interrupted(epoch, RoomProblem.disconnected);
       }
       return;
