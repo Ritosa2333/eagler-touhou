@@ -90,7 +90,7 @@ const linkFlags = multiplayer ? ['-lwebsocket'] : [];
 // export names stable when it is linked. Do not set private compiler options
 // or use DECLARE_ASM_MODULE_EXPORTS=0 (which changes module scoping).
 if(lto)linkFlags.push('-lexports.js');
-const sharedHeaders=['audio/WebSfx.hpp','audio/SdlStreamLock.hpp','audio/DirectSoundGain.hpp','audio/LauncherVolume.hpp','compiler/Intrinsics.hpp','io/SdlReadFile.hpp','input/TouchController.hpp','text/Cp932Table.hpp']
+const sharedHeaders=['audio/WebSfx.hpp','audio/SdlPlayback.hpp','audio/SdlStreamLock.hpp','audio/DirectSoundGain.hpp','audio/LauncherVolume.hpp','compiler/Intrinsics.hpp','io/SdlReadFile.hpp','input/TouchController.hpp','text/Cp932Table.hpp']
   .map(name=>resolve(netplayRoot,'include/eagler',name));
 sharedHeaders.push(...['LauncherKeyboard.hpp','LauncherGamepad.hpp','SdlWindowInput.hpp']
   .map(name=>resolve(netplayRoot,'include/eagler/input',name)));

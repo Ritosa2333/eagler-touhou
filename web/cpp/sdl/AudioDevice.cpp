@@ -27,6 +27,7 @@
 #include <cerrno>
 #include <eagler/audio/WebSfx.hpp>
 #include <eagler/audio/DirectSoundGain.hpp>
+#include <eagler/audio/SdlPlayback.hpp>
 #include <eagler/audio/SdlStreamLock.hpp>
 namespace web_sfx = eagler::audio::web_sfx;
 namespace th11::sdl {
@@ -77,16 +78,18 @@ struct AudioDevice::Impl {
         }
     }
 #endif
-    ~Impl(){
+    void close(){
 #ifndef __EMSCRIPTEN__
-        if(stream)SDL_DestroyAudioStream(stream);
+        eagler::audio::ClosePlayback(stream);
 #endif
         music.reset();for(auto& sound:sounds)sound.reset();
 #ifdef __EMSCRIPTEN__
-        if(stream)SDL_DestroyAudioStream(stream);
+        eagler::audio::ClosePlayback(stream);
 #endif
         if(engine_ready)ma_engine_uninit(&engine);
+        engine_ready=ready=false;
     }
+    ~Impl(){close();}
     // TH11 never changes pitch. Skip the unity-rate resampler and its one-PCM-
     // frame history; miniaudio still enables conversion for unequal source rates.
     bool attach(Voice& v){if(ma_sound_init_from_data_source(&engine,&v.decoder,MA_SOUND_FLAG_NO_SPATIALIZATION|MA_SOUND_FLAG_NO_PITCH,nullptr,&v.sound)!=MA_SUCCESS)return false;v.attached=true;return true;}
@@ -96,13 +99,15 @@ AudioDevice::AudioDevice():impl(std::make_unique<Impl>()){}
 AudioDevice::~AudioDevice()=default;
 void AudioDevice::close(){effects.reset();impl=std::make_unique<Impl>();}
 bool AudioDevice::initialize(GameResources& resources){
-    if(impl->ready)return true;if(impl->engine_ready)impl=std::make_unique<Impl>();auto& a=*impl;auto engine=ma_engine_config_init();engine.noDevice=MA_TRUE;engine.channels=2;engine.sampleRate=44100;engine.defaultVolumeSmoothTimeInPCMFrames=0;
+    if(impl->ready)return true;
+    auto& a=*impl;
+    struct Startup {Impl& mixer;~Startup(){if(!mixer.ready)mixer.close();}} startup{a};
+    auto engine=ma_engine_config_init();engine.noDevice=MA_TRUE;engine.channels=2;engine.sampleRate=44100;engine.defaultVolumeSmoothTimeInPCMFrames=0;
     if(ma_engine_init(&engine,&a.engine)!=MA_SUCCESS){error="Unable to initialize audio mixer";return false;}a.engine_ready=true;
 #ifdef TH11_MULTIPLAYER
     if(a.spectator_silent)ma_engine_set_volume(&a.engine,0.f);
 #endif
-    SDL_SetHint(SDL_HINT_AUDIO_DEVICE_SAMPLE_FRAMES,"1024");const SDL_AudioSpec spec{SDL_AUDIO_F32,2,44100};
-    if(SDL_InitSubSystem(SDL_INIT_AUDIO))a.stream=SDL_OpenAudioDeviceStream(SDL_AUDIO_DEVICE_DEFAULT_PLAYBACK,&spec,nullptr,nullptr);
+    a.stream=eagler::audio::OpenStereoPlayback(44100);
     if(!a.stream){error=SDL_GetError();return false;}
     for(u32 n=0;n<a.samples.size();++n)if(!resources.read(sound_samples[n],a.samples[n])){error=std::string("Missing sound: ")+sound_samples[n];return false;}
     for(u32 n=0;n<a.sounds.size();++n){auto voice=std::make_unique<Impl::Voice>();const auto& bytes=a.samples[sound_definitions[n].sample];auto config=ma_decoder_config_init(ma_format_f32,2,44100);
@@ -121,10 +126,8 @@ bool AudioDevice::initialize(GameResources& resources){
 #ifndef __EMSCRIPTEN__
     a.pending_enabled=music_enabled;
     if(!SDL_SetAudioStreamGetCallback(a.stream,Impl::fill,&a)){error=SDL_GetError();return false;}
-    a.ready=true;if(!SDL_ResumeAudioStreamDevice(a.stream)){a.ready=false;error=SDL_GetError();return false;}
-#else
-    SDL_ResumeAudioStreamDevice(a.stream);a.ready=true;
 #endif
+    a.ready=true;if(!SDL_ResumeAudioStreamDevice(a.stream)){a.ready=false;error=SDL_GetError();return false;}
     error.clear();return true;
 }
 bool AudioDevice::music(i32 track){
