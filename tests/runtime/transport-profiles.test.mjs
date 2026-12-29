@@ -54,14 +54,22 @@ test('a shared source directory keeps its multiplayer profile whichever mode is 
     assert.match(generated, /Profile\{Tag, "th09", "th9",\s*RoomCapabilities::InteractiveUdp\(true\)/);
 });
 
-test('an RTC-only room keeps its wait and exit controls after regeneration', t => {
-    const {root, put} = fixture(t);
-    const targets = [{game: 'th08', directory: 'ports/rtc', variant: 'multiplayer'}];
-    put('ports/rtc/peer.cpp', '#include "NetplayTransportConfig.hpp"\n');
-    syncTransportProfiles(targets, {root});
-    const generated = readFileSync(resolve(root, 'ports/rtc/NetplayTransportConfig.hpp'), 'utf8');
-    assert.match(generated, /Profile\{Tag, "th08", "th8",\s*RoomCapabilities::InteractiveRtc\(\)/);
-});
+for (const [game, nativeTag, replayPrefix] of [
+    ['th08', 'th08', 'th8'],
+    ['th11', 'th11', 'th11'],
+    ['th15', 'th15mp', 'th15mp'],
+    ['th17', 'th17mp', 'th17mp'],
+]) {
+    test(game + ' keeps its RTC wait and exit controls after regeneration', t => {
+        const {root, put} = fixture(t);
+        const targets = [{game, directory: 'ports/rtc', variant: 'multiplayer'}];
+        put('ports/rtc/peer.cpp', '#include "NetplayTransportConfig.hpp"\n');
+        syncTransportProfiles(targets, {root});
+        const generated = readFileSync(resolve(root, 'ports/rtc/NetplayTransportConfig.hpp'), 'utf8');
+        const profile = 'Profile{Tag, "' + nativeTag + '", "' + replayPrefix + '", RoomCapabilities::InteractiveRtc()';
+        assert.ok(generated.replace(/\s+/g, ' ').includes(profile), generated);
+    });
+}
 
 test('script transports and test-only includes need no profile, retired headers are reported and preserved', t => {
     const {root, put} = fixture(t);
