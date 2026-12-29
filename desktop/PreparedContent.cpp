@@ -165,7 +165,11 @@ bool PreparedContent::parse(std::string& error) {
     for (const auto& name : required_assets())
         if (!files_.contains(name)) return fail("missing " + name);
     if (!shards) {
-        if (!read("thbgm.ogg", music_) || music_.size() > 64 * mib) return fail("missing or oversized music");
+        // The launcher's retail importer also supports a DAT without a
+        // soundtrack. In that case an external --music-dir can supply it.
+        if (!files_.contains("thbgm.ogg")) return true;
+        if (files_.at("thbgm.ogg").size > 64 * mib) return fail("oversized music");
+        read("thbgm.ogg", music_);
     } else {
         if (shards != shard_count || files_.contains("thbgm.ogg")) return fail("incomplete or duplicate music");
         std::size_t total = 0;
