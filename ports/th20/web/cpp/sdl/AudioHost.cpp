@@ -504,8 +504,10 @@ struct MusicFile {
         SDL_SetError("%s", message.c_str());
     }
     void resource_changed() {
+        // A short track can still own a decoder bound to the old file.
+        // Keep the virtual cursor and reopen on the next read.
+        if (waiting || (valid && reported[track])) reset();
         reported.fill(false);
-        if (waiting) { const auto n = track; reset(); track = n; }
     }
 };
 Sint64 musicSize(void*) { return Sint64(music_size); }
