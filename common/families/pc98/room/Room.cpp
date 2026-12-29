@@ -3,6 +3,8 @@
 #include <eagler/netplay/CooperativeRoomLaunch.hpp>
 #include <eagler/netplay/FrameDriver.hpp>
 #include <eagler/netplay/RoomHost.hpp>
+#include <eagler/netplay/RoomRestart.hpp>
+#include <eagler/presentation/SdlGameViewport.hpp>
 #include <eagler/netplay/SessionChannel.hpp>
 #include <algorithm>
 #include <cmath>
@@ -96,6 +98,8 @@ struct Room::Impl {
     Setup launch;
     RoomRules rules;
     netplay::RoomHost host;
+    std::string code;
+    netplay::RoomRestart restart;
     NativeStagePeerTransport transport;
     SessionChannel channel;
     SessionGate gate;
@@ -106,14 +110,20 @@ struct Room::Impl {
     std::array<bool,maxSlots> snapshots{};
     unsigned confirmed=0,capture=0,corrections=0;
     bool trace=SDL_getenv("EAGLER_PC98_ROOM_TRACE")!=nullptr;
-    bool restartHeld=false;
+    bool restartHeld=false,declineHeld=false;
     bool started=false;
 
     Impl(unsigned title,const Json& data,const std::string& generation)
         : launch(data,Product(title),title==2?4:3),rules(RulesFor(title,launch,data.at("room"))),
-          host(Product(title),launch.relay,launch.client,launch.run),
+          host(Product(title),launch.relay,launch.client,launch.run),code(data.at("code").get<std::string>()),
+          restart(code,generation,launch.client,launch.run,rules.players,rules.seat,rules.spectator),
           transport(Product(title),{true,false}),channel(transport),spectators(Header(launch,rules)) {
         if (launch.generation!=generation) throw std::runtime_error("PC-98 Runtime generation mismatch");
+        Begin();
+    }
+
+    void Begin() {
+        const unsigned title=rules.title;
         if (rules.spectator) {
             spectators.Join(launch.relay,launch.client);
             return;
@@ -139,9 +149,40 @@ struct Room::Impl {
             throw std::runtime_error("Cannot start PC-98 room: "+transport.LastError());
     }
 
-    void Restart() {
-        if (host.OwnsRoom() && host.Connection())
-            host.Connection()->Send({{"type","restart-request"},{"serial",launch.run}});
+    void Restart(bool accept=true) {
+        if (!host.OwnsRoom() || !host.Connection() || rules.spectator) return;
+        if (!restart.Vote().empty())
+            host.Connection()->Send({{"type","restart-vote"},{"serial",launch.run},{"id",restart.Vote()},{"accept",accept}});
+        else if (accept) host.Connection()->Send({{"type","restart-request"},{"serial",launch.run}});
+    }
+
+    void NewRun(RoomGame& game) {
+        transport.Close();
+        channel.Clear();
+        timeline={};
+        for (unsigned slot=0;slot<maxSlots;++slot) if (snapshots[slot]) game.Release(slot);
+        snapshots={};
+        rows={};
+        confirmed=capture=corrections=0;
+        started=false;
+        auto& url=launch.relay;
+        auto key=url.find("?run=");
+        if (key==url.npos) key=url.find("&run=");
+        if (key==url.npos) throw std::runtime_error("Missing PC-98 room run");
+        key+=5;
+        const auto end=url.find('&',key);
+        if (url.substr(key,end-key)!=std::to_string(launch.run)) throw std::runtime_error("Unexpected PC-98 room run");
+        launch.run=restart.Serial();
+        url.replace(key,end-key,std::to_string(launch.run));
+        const auto product=Product(rules.title);
+        launch.session=io::RoomSessionIdentity(product+":"+product+"-"+code+":"+std::to_string(launch.run));
+        spectators=Spectator(Header(launch,rules));
+        game.Restart();
+        Begin();
+        if (trace) {
+            std::printf("PC98_ROOM_RESTARTED %u\n",launch.run);
+            std::fflush(stdout);
+        }
     }
 
     void Publish(RoomGame& game) {
@@ -165,7 +206,12 @@ struct Room::Impl {
         core.DiscardSimulatedBefore(confirmed);
     }
 
-    bool Tick(RoomGame& game,std::uint64_t input,bool restart) {
+    bool Tick(RoomGame& game,std::uint64_t input,const Input& controls) {
+        host.Pump(false);
+        if (host.AdoptRestart(restart)) {
+            NewRun(game);
+            return true;
+        }
         if (rules.spectator) {
             const auto before=spectators.Watched();
             const auto running=spectators.Watch(game,rules.players);
@@ -177,15 +223,18 @@ struct Room::Impl {
             return running;
         }
         transport.Pump();
-        if (started && (transport.Disconnected() || transport.PeerDisconnected())) return false;
+        if (started && (transport.Disconnected() || transport.PeerDisconnected())) return restart.Countdown();
         const auto now=SDL_GetTicks();
         if (!channel.Pump(gate,core,now,started))
             throw std::runtime_error("PC-98 session failed "+std::to_string(unsigned(channel.Error()))+" "+transport.LastError());
         host.Pump(gate.CanStart());
         if (!gate.CanStart()) return true;
         started=true;
-        if (restart && !restartHeld) Restart();
-        restartHeld=restart;
+        const bool accept=controls.keys[SDL_SCANCODE_F5],decline=controls.keys[SDL_SCANCODE_F6];
+        if (accept && !restartHeld) Restart();
+        if (decline && !declineHeld) Restart(false);
+        restartHeld=accept;
+        declineHeld=decline;
         if (capture<=timeline.LiveFrame(core)) {
             if (!core.ScheduleLocalInput(capture,ToFrame(rules.title,input)) ||
                 !channel.LocalCaptured(core,capture,now)) throw std::runtime_error("Cannot queue PC-98 input");
@@ -265,7 +314,31 @@ std::unique_ptr<Room> Room::Open(const Options& options,unsigned title,const cha
     return std::unique_ptr<Room>(new Room(std::make_unique<Impl>(title,Json::parse(text),Generation(title,target))));
 }
 const RoomRules& Room::Rules() const { return impl_->rules; }
-bool Room::Advance(RoomGame& game,std::uint64_t input,bool restart) {
-    return impl_->Tick(game,input,restart);
+bool Room::Advance(RoomGame& game,std::uint64_t input,const Input& controls) {
+    return impl_->Tick(game,input,controls);
+}
+bool Room::Pointer(int type,float x,float y) {
+    if (impl_->restart.Vote().empty() || y<0 || y>.15f || x<.15f || x>.85f) return false;
+    if (type==0) impl_->Restart(x<.5f);
+    return true;
+}
+void Room::Overlay(SDL_Renderer* renderer) const {
+    const auto& vote=impl_->restart;
+    if (vote.Vote().empty() && !vote.Countdown()) return;
+    const auto view=presentation::SdlGameViewport(SDL_GetRenderWindow(renderer));
+    const SDL_Rect viewport{view.x,view.y,view.width,view.height};
+    SDL_SetRenderViewport(renderer,&viewport);
+    SDL_SetRenderScale(renderer,view.width/640.f,view.height/400.f);
+    const SDL_FRect banner{96,0,448,60};
+    SDL_SetRenderDrawColor(renderer,22,16,33,255);
+    SDL_RenderFillRect(renderer,&banner);
+    SDL_SetRenderDrawColor(renderer,255,255,255,255);
+    if (vote.Countdown()) SDL_RenderDebugText(renderer,248,24,"Restarting...");
+    else {
+        SDL_RenderDebugText(renderer,136,24,"F5  Restart");
+        SDL_RenderDebugText(renderer,394,24,"F6  Decline");
+    }
+    SDL_SetRenderScale(renderer,1,1);
+    SDL_SetRenderViewport(renderer,nullptr);
 }
 }

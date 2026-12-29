@@ -88,6 +88,7 @@ public:
         }
         Mix(paused,gain,out);
     }
+    void Stop() { playing_={}; cursor_=0; fractional_=0; }
     void Trigger(unsigned id) {
         if (id<sounds_.size() && !sounds_[id].empty()) playing_=sounds_[id];
     }
@@ -122,6 +123,16 @@ class Player final : public pc98::Game
     std::array<Checkpoint,16> history_;
     std::array<Output,16> outputs_{};
     bool paused_=false;
+    std::vector<std::uint8_t> initial_;
+    void Restart() override {
+        Cancel();
+        audio_.Stop();
+        session_.Game().Restore(initial_);
+        session_.State()={};
+        outputs_={};
+        paused_=false;
+    }
+    void Overlay(SDL_Renderer* renderer) override { if (room_) room_->Overlay(renderer); }
     bool Capture(unsigned slot) override {
         history_[slot]={session_.State(),session_.Game().Capture()};
         return true;
@@ -154,7 +165,10 @@ public:
         : session_(root,options.save,coop,options.room?options.room->Rules().players:2,
                    options.room?options.room->Rules().balls:2,options.room?options.room->Rules().difficulty:1),
           audio_(root),room_(options.room) {
-        if (room_) session_.Game().Stocks(room_->Rules().spares,room_->Rules().bombs);
+        if (room_) {
+            session_.Game().Stocks(room_->Rules().spares,room_->Rules().bombs);
+            initial_=session_.Game().Capture();
+        }
     }
 #else
         : session_(root,options.save,coop), audio_(root) {}
@@ -162,6 +176,9 @@ public:
     void SetVolumes(int,int effects) override { gain_=std::clamp(effects,0,100)/100.f; }
     void Cancel() override { pointer_.reset(); begin_=false; pulse_=0; dx_=0; }
     void Pointer(int type,int id,float x,float y) override {
+#ifdef EAGLER_PC98_ROOM
+        if (room_ && room_->Pointer(type,x,y)) return;
+#endif
         if (type==0) {
             if (pointer_) { pulse_|=playing_?8:128; return; }
             pointer_=id;
@@ -214,7 +231,7 @@ public:
         }
 #ifdef EAGLER_PC98_ROOM
         if (room_) {
-            if (!room_->Advance(*this,first,input.keys[SDL_SCANCODE_F5])) return false;
+            if (!room_->Advance(*this,first,input)) return false;
             session_.Render(room_->Rules().seat);
             audio_.Mix(paused_,gain_,output);
             return true;

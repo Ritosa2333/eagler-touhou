@@ -23,6 +23,7 @@ struct RoomFrame {
 class RoomGame {
 public:
     virtual ~RoomGame()=default;
+    virtual void Restart()=0;
     virtual bool CanPredict(const RoomFrame&) { return true; }
     virtual bool Capture(unsigned slot)=0;
     virtual void Restore(unsigned slot)=0;
@@ -43,6 +44,8 @@ public:
     static int PrintGeneration(unsigned title,const char* target);
     static std::unique_ptr<Room> Open(const Options&,unsigned title,const char* target);
     const RoomRules& Rules() const;
-    bool Advance(RoomGame& game,std::uint64_t input,bool restart);
+    bool Advance(RoomGame& game,std::uint64_t input,const Input& controls);
+    bool Pointer(int type,float x,float y);
+    void Overlay(SDL_Renderer* renderer) const;
 };
 }

@@ -77,6 +77,17 @@ void AuxiliaryKeys(const Keys& previous, const Keys& keys) {
     bind(SDL_SCANCODE_RALT,165);
 }
 
+#ifdef EAGLER_PC98_ROOM
+void StartRoom(const pc98::RoomRules& r,int language,int music) {
+    unsigned rules=unsigned(r.focus)|(unsigned(r.rapid)<<1)|(unsigned(r.restrictSpeed)<<2)|
+                   (unsigned(r.challenge)<<3)|(unsigned(r.keepBullets)<<4);
+    if (!soew_full_start_confirmed_coop(r.players,r.difficulty==4?5:0,std::min(3u,r.difficulty),
+            r.spares,r.bombs,r.loadouts[0],r.loadouts[1],r.loadouts[2],r.seed,rules,
+            language,r.spectator?-1:int(r.seat),music,1))
+        throw std::runtime_error("Cannot start TH02 room");
+}
+#endif
+
 class Session final : public pc98::Game
 #ifdef EAGLER_PC98_ROOM
     , public pc98::RoomGame
@@ -84,6 +95,14 @@ class Session final : public pc98::Game
 {
 #ifdef EAGLER_PC98_ROOM
     pc98::Room* room_=nullptr;
+    int language_=0;
+    void Restart() override {
+        Cancel();
+        track_=-1;
+        soew_full_coop_audio_gate(false);
+        StartRoom(room_->Rules(),language_,music_);
+    }
+    void Overlay(SDL_Renderer* renderer) override { if (room_) room_->Overlay(renderer); }
     std::array<unsigned,16> saved_{};
     bool Capture(unsigned slot) override {
         saved_[slot]=soew_full_coop_frame();
@@ -132,6 +151,7 @@ public:
         : host_(host), coop_(coop), music_(options.music), hitbox_(options.alwaysHitbox) {
 #ifdef EAGLER_PC98_ROOM
         room_=options.room;
+        language_=options.language=="en" ? 1 : options.language=="zh-CN" ? 2 : options.language=="zh-TW" ? 3 : 0;
 #endif
     }
 
@@ -177,6 +197,9 @@ public:
     }
 
     void Pointer(int type, int id, float x, float y) override {
+#ifdef EAGLER_PC98_ROOM
+        if (room_ && room_->Pointer(type,x,y)) return;
+#endif
         const int px = int(std::round(x*640)), py = int(std::round(y*400));
         if (type == 0) {
             if (pointer_) { pulse_ |= 128; return; }
@@ -227,7 +250,7 @@ public:
             const auto motion = Motion(input.unlimited, active);
 #ifdef EAGLER_PC98_ROOM
             if (room_) {
-                if (!room_->Advance(*this,CoopButtons(first)|motion,input.keys[SDL_SCANCODE_F5])) return false;
+                if (!room_->Advance(*this,CoopButtons(first)|motion,input)) return false;
             } else
 #endif
             {
@@ -274,13 +297,7 @@ int Play(pc98::Options options, bool coop) {
         throw std::runtime_error("Cannot start TH02");
 #ifdef EAGLER_PC98_ROOM
     if (options.room) {
-        const auto& r=options.room->Rules();
-        unsigned rules=unsigned(r.focus)|(unsigned(r.rapid)<<1)|(unsigned(r.restrictSpeed)<<2)|
-                       (unsigned(r.challenge)<<3)|(unsigned(r.keepBullets)<<4);
-        if (!soew_full_start_confirmed_coop(r.players,r.difficulty==4?5:0,std::min(3u,r.difficulty),
-                r.spares,r.bombs,r.loadouts[0],r.loadouts[1],r.loadouts[2],r.seed,rules,
-                language,r.spectator?-1:int(r.seat),music,1))
-            throw std::runtime_error("Cannot start TH02 room");
+        StartRoom(options.room->Rules(),language,music);
     } else
 #endif
     if (coop && !soew_full_start_confirmed_coop(2,0,1,2,3,0,1,2,1234,3,language,0,music,1))

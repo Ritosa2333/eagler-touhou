@@ -8,6 +8,10 @@ await nativeRoom({
     loadouts:process.env.PC98_THREE_SEATS?[0,0,0]:[0,0],
     setup:()=>({env:{EAGLER_PC98_ROOM_TRACE:'1'}}),
     gameArgs:[],
+    restartProgress(line) {
+        const row=/PC98_ROOM_RESTARTED (\d+)/.exec(line);
+        if (row) return Number(row[1]);
+    },
     spectatorProgress(line) {
         const row=/PC98_ROOM_WATCHED (\d+)/.exec(line);
         if (row) return Number(row[1]);
