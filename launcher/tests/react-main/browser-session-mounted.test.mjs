@@ -2038,9 +2038,8 @@ test('resource management Back unwinds subpages and confirmations before closing
 });
 
 test('an import-only installation leads with import and closes without leaving the game', async () => {
-  const f=await mountBrowser({initial:'/?game=th07',host:subsetHost(['th07'])});
+  const f=await mountBrowser({initial:'/?game=th07&lang=zh-CN',host:subsetHost(['th07'])});
   const session=api.getTestSession();
-  await React.act(async () => session.setLocale('zh-CN'));
   session.installation.plan=async()=>({required:[{id:'data',title:'Game data',ready:false,downloadable:false}],music:{id:'music',title:'Music',ready:false,downloadable:false},languages:[],dataReady:false});
   const detailKey=f.router.state.location.key;
   for(const close of ['back','button']) {
@@ -2085,7 +2084,7 @@ test('book details read only current single-player cloud statistics and keep the
       limits: {fileBytes: 1024, totalBytes: 2048, files: 6},
     };
   });
-  await mountBrowser({initial: '/', host: subsetHost(['th06', 'th07'])});
+  await mountBrowser({initial: '/en.html', host: subsetHost(['th06', 'th07'])});
   assert.equal(requests, 0, 'the game grid does not fetch private statistics');
   await click('.book-grid [data-book-product="th06"]');
   const th06 = '[data-statistics-game="th06"][data-cloud-record="true"]', th07 = '[data-statistics-game="th07"][data-cloud-record="true"]';
