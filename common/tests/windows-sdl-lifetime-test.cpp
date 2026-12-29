@@ -26,7 +26,7 @@ int eventCount() {
         const auto result = PssWalkSnapshot(snapshot, PSS_WALK_HANDLES, marker, &entry, sizeof(entry));
         if (result == ERROR_NO_MORE_ITEMS) break;
         check(result);
-        if (entry.ObjectType == PSS_OBJECT_TYPE_EVENT) ++events;
+        if ((entry.Flags & PSS_HANDLE_HAVE_TYPE) && entry.ObjectType == PSS_OBJECT_TYPE_EVENT) ++events;
     }
     check(PssWalkMarkerFree(marker));
     check(PssFreeSnapshot(process, snapshot));
