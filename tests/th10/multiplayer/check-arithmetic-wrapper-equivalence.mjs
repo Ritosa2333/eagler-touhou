@@ -34,8 +34,8 @@ const artifacts=resolve(root,'artifacts'),withinArtifacts=relative(artifacts,out
 assert(withinArtifacts&&!withinArtifacts.startsWith('..')&&!isAbsolute(withinArtifacts),
        'Use an isolated directory below this worktree artifacts directory.');
 assert(output.endsWith('.json'),'--output must name a JSON receipt.');
-const manifestPath=resolve(root,'tests/fixtures/arithmetic-flatten/manifest.json');
-const probePath=resolve(root,'tests/arithmetic-wrapper-equivalence-probe.cpp');
+const manifestPath=resolve(import.meta.dirname,'fixtures/arithmetic-flatten/manifest.json');
+const probePath=resolve(import.meta.dirname,'arithmetic-wrapper-equivalence-probe.cpp');
 const runnerPath=fileURLToPath(import.meta.url);
 const sha=bytes=>createHash('sha256').update(bytes).digest('hex');
 const normalized=path=>relative(root,path).replaceAll('\\','/');
@@ -51,11 +51,11 @@ const expectedDependencies=[
 const manifest=JSON.parse(readFileSync(manifestPath,'utf8'));
 assert.equal(manifest.schema,1);
 assert.equal(manifest.source,'web/cpp/game/Arithmetic.cpp');
-assert.equal(manifest.snapshot,'tests/fixtures/arithmetic-flatten/Arithmetic.cpp');
+assert.equal(manifest.snapshot,'fixtures/arithmetic-flatten/Arithmetic.cpp');
 assert.equal(manifest.candidate.attribute,'__attribute__((flatten)) ');
 assert.deepEqual(manifest.candidate.operators,['+','-','*','/']);
 assert.deepEqual(Object.keys(manifest.dependencies).sort(),[...expectedDependencies].sort());
-const baselinePath=resolve(root,manifest.snapshot);
+const baselinePath=resolve(import.meta.dirname,manifest.snapshot);
 const liveArithmetic=resolve(root,manifest.source);
 const pinned=readFileSync(baselinePath);
 assert.equal(pinned.length,manifest.snapshotBytes,'Pinned source byte count');

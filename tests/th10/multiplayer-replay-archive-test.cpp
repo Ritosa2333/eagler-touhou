@@ -1,5 +1,5 @@
 #include "../../ports/th10-mp/web/cpp/multiplayer/ReplayArchive.hpp"
-#include "../../ports/th10-mp/tests/multiplayer-contract-fixture.hpp"
+#include "multiplayer/multiplayer-contract-fixture.hpp"
 #include <cassert>
 #include <cstring>
 #include <cstdio>
