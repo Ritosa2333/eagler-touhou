@@ -1073,7 +1073,7 @@ body.mp-room-active #mpRoomView.mp-room-view{animation:mp-room-surface-in .18s c
   left:var(--touch-practice-x);top:var(--touch-practice-y);right:auto;
   transform-origin:top left;transform:scale(var(--touch-action-scale,1));
 }
-.player.touch-enabled.touch-joystick-enabled:not(.touch-layout-custom):not(:has(.native-actions)) #touchEscape{
+#player.touch-enabled.touch-joystick-enabled:not(.touch-layout-custom):not(:has(.native-actions)) #touchEscape{
   left:var(--touch-pause-x);top:var(--touch-pause-y);
 }
 .player.touch-enabled.touch-joystick-enabled:not(.touch-layout-custom):not(:has(.native-actions)) #touchRestart{

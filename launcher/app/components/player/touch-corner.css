@@ -26,4 +26,41 @@
 #player.touch-enabled:not(.room-workspace,.touch-layout-custom):has(>[data-touch-corner-action])>#touchRestart {
   top:var(--touch-corner-top);left:calc(var(--touch-corner-left) + var(--touch-corner-step));
 }
+/* Keep the editor's collision rectangle and every preview icon on screen.
+ * The 1px border is part of the 4px inset around the 44px controls. */
+#player .touch-layout-reserved-zone {
+  max-width:calc(100% - max(8px,env(safe-area-inset-left)) - max(8px,env(safe-area-inset-right)));
+  max-height:calc(100% - max(8px,env(safe-area-inset-top)) - max(8px,env(safe-area-inset-bottom)));
+  padding:3px;
+}
+#player .reserved-tool,
+#player.touch-joystick-enabled:not(.touch-layout-custom) .touch-utility-row>button {
+  flex-shrink:1;min-width:0;min-height:0;
+}
+/* The magnifier can add a fifth tool. Keep the strip one button deep
+ * and let the visible buttons share the remaining space on its long axis. */
+#player .touch-layout-reserved-zone,
+#player.touch-joystick-enabled:not(.touch-layout-custom) .touch-utility-row {
+  gap:clamp(2px,calc(10% - 12px),8px);
+}
+@media(orientation:landscape){
+  #player.touch-joystick-enabled:not(.touch-layout-custom) .touch-utility-row {
+    bottom:max(12px,env(safe-area-inset-bottom));
+  }
+}
+@media(orientation:portrait){
+  #player.touch-joystick-enabled:not(.touch-layout-custom) .touch-utility-row {
+    left:max(12px,env(safe-area-inset-left));
+  }
+  #player .reserved-tool,
+  #player.touch-joystick-enabled:not(.touch-layout-custom) .game-zoom-toggle strong {
+    font-size:min(12px,5vw);text-wrap:balance;
+  }
+}
+/* fitJoystickDefaults places ESC below the toolbar on narrower screens. */
+@media(orientation:portrait) and (min-width:280px){
+  #player.touch-joystick-enabled:not(.touch-layout-custom) .touch-utility-row {
+    left:calc(var(--touch-corner-left) + var(--touch-corner-step));
+  }
+}
 }
