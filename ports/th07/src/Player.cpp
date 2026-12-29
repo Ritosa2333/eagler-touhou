@@ -995,53 +995,6 @@ i32 UpdateMultiplayerDeath(Player *player)
 }
 } // namespace
 
-bool VerifyThreePlayerLifeTransferSelectionRules()
-{
-    if (!MultiplayerGameplay::IsMultiplayer() || GetActivePlayerCount() != 3 ||
-        !g_GameManager.globals)
-        return false;
-
-    Player &giver = g_Player;
-    Player &player2 = g_Player2;
-    Player &player3 = g_Player3;
-    const ZunVec3 savedPosition2 = player2.pos;
-    const ZunVec3 savedPosition3 = player3.pos;
-    const i8 savedState2 = player2.playerState;
-    const i8 savedState3 = player3.playerState;
-    const i32 savedLives2 = GetPlayerLives(1);
-    const i32 savedLives3 = GetPlayerLives(2);
-
-    player2.pos = giver.pos;
-    player2.pos.x += 10.0f;
-    player3.pos = giver.pos;
-    player3.pos.x -= 10.0f;
-
-    player2.playerState = PLAYER_STATE_ALIVE;
-    player3.playerState = PLAYER_STATE_SPIRIT;
-    SetPlayerLives(1, 0);
-    SetPlayerLives(2, 7);
-    Player *spiritWinner = SelectLifeTransferReceiver(&giver);
-
-    player3.playerState = PLAYER_STATE_ALIVE;
-    SetPlayerLives(1, 2);
-    SetPlayerLives(2, 1);
-    Player *lowLifeWinner = SelectLifeTransferReceiver(&giver);
-
-    SetPlayerLives(1, 1);
-    SetPlayerLives(2, 1);
-    Player *slotWinner = SelectLifeTransferReceiver(&giver);
-
-    player2.pos = savedPosition2;
-    player3.pos = savedPosition3;
-    player2.playerState = savedState2;
-    player3.playerState = savedState3;
-    SetPlayerLives(1, savedLives2);
-    SetPlayerLives(2, savedLives3);
-
-    return spiritWinner == &player3 && lowLifeWinner == &player3 &&
-           slotWinner == &player2;
-}
-
 u8 GetPlayerOverlapAlpha(const Player *player)
 {
     return CalculatePlayerOverlapAlpha(player);

@@ -34,6 +34,7 @@ def function(text, signature):
 
 stub = r'''
 #include <eagler/gameplay/CooperativeRules.hpp>
+#include <eagler/netplay/RollbackJournal.hpp>
 #include "cooperative-life-cases.hpp"
 #include <algorithm>
 #include <cassert>
@@ -165,7 +166,7 @@ if SIX:
 stub = stub.replace('TRANSFER_POLICY', policy)
 marker = re.search(r'item->settledLifeTransfer = [^;]+;', ITEMS).group()
 stub = stub.replace('SETTLEMENT_MARK', marker)
-constant_names = ['LIFE_GIVE_HOLD_FRAMES','LIFE_GIVE_WAIT_RELEASE_TOKEN','RESOURCE_TRANSFER_DISTANCE_SQ',
+constant_names = ['LIFE_GIVE_WAIT_RELEASE_TOKEN','RESOURCE_TRANSFER_DISTANCE_SQ',
  'POWER_GIVE_TAPS_REQUIRED','POWER_GIVE_TAP_WINDOW','POWER_GIVE_AMOUNT','POWER_GIVE_PROMPT_AFTER',
  'REVIVABLE_DRIFT_SPEED','PLAYER_SPIRIT_DRIFT_SPEED','RESCUE_BOMBS','RESCUE_POWER','RESCUE_CLEAR_RADIUS']
 constants = ''
@@ -211,7 +212,7 @@ else:
     functions += 'void ExtendFromLifeItem(Player* p){AddPlayerLives(p->initParam,1);}'
 guard = 'curItem' if SIX else 'item'
 functions += 'void CollectLife(Item *item, Player *targetPlayer) { Item *curItem=item; do {\n'
-pickup = ITEMS.index('targetPlayer->CalcItemBoxCollision(', ITEMS.index('g_GameManager.DecreaseSubrank(3)'))
+pickup = ITEMS.rindex('targetPlayer->CalcItemBoxCollision(', 0, ITEMS.index('case ITEM_LIFE:'))
 functions += function(ITEMS[pickup:], 'if (' + guard + '->settledLifeTransfer)')
 functions += 'switch(item->type) {' + ITEMS[ITEMS.index('case ITEM_LIFE:'):ITEMS.index('case ITEM_FULL_POWER:', ITEMS.index('case ITEM_LIFE:'))]
 functions += '} item->isInUse=false; } while(false); }\n'
@@ -255,7 +256,35 @@ struct LifeFixture {
  int lives(unsigned seat)const{return GetPlayerLives(seat);}
  bool ghost(unsigned seat)const{return g_Players[seat].playerState==PLAYER_STATE_SPIRIT;}
 };
+void checkLifeCorrection(){
+ LifeFixture world;
+ world.reset();
+ world.place(0,2,0,false);
+ world.place(1,2,4,false);
+ world.place(2,2,12,false);
+ for(int tap=0;tap<4;++tap){world.step(1);world.step(0);}
+ // Record the fifth step with the real journal, then replay it after
+ // a late movement changes which partner is nearest.
+ Netplay::RollbackJournal journal;
+ assert(journal.Reset({2,128*1024,16}));
+ assert(journal.BeginFrame(8));
+ auto touch=[&](auto& state){assert(journal.Touch(&state,sizeof(state)));};
+ touch(world);touch(g_Players);touch(lives);touch(g_ItemManager.items);
+ world.step(1);
+ assert(journal.EndFrame());
+ assert(lives[0]==1&&lives[1]==3&&lives[2]==2);
+ assert(journal.UndoTo(8));
+ assert(lives[0]==2&&lives[1]==2&&lives[2]==2);
+ assert(!g_ItemManager.items[0].isInUse);
+ world.place(1,2,18,false);
+ world.step(1);
+ assert(lives[0]==1&&lives[1]==2&&lives[2]==3);
+ assert(g_ItemManager.items[0].state==TRANSFER_STATE(2));
+ for(int n=0;n<30;++n)world.step(0);
+ assert(lives[0]==1&&lives[1]==2&&lives[2]==3);
+}
 void test(){
+ checkLifeCorrection();
  LifeFixture world;
  eagler::test::CheckLifeTransfers(world);
  // Reusing a freed slot for an ordinary life must still award one stock.
@@ -452,12 +481,13 @@ with tempfile.TemporaryDirectory(prefix='coop-rules-') as temp:
     source=Path(temp)/'rules.cpp'
     source.write_text(stub+constants+functions+main)
     emxx=os.environ.get('EMXX')
+    common=ROOT.parents[1]/'common'
+    compiler=emxx or os.environ.get('CXX','c++')
+    output=Path(temp)/('rules.cjs' if emxx else 'rules')
+    command=[compiler,'-std=c++20','-O0','-g','-I',common/'include','-I',Path(__file__).resolve().parent,
+             source,common/'core/netplay/RollbackJournal.cpp','-o',output]
     if emxx:
-        output=Path(temp)/'rules.cjs'
-        subprocess.run([emxx,'-std=c++20','-O0','-I'+str(ROOT.parents[1]/'common/include'),'-I'+str(Path(__file__).resolve().parent),
-                        '-sENVIRONMENT=node','-sEXIT_RUNTIME=1',str(source),'-o',str(output)],check=True)
-        subprocess.run(['node',str(output)],check=True)
-    else:
-        subprocess.run([os.environ.get('CXX','c++'),'-std=c++20','-O0','-g',
-                        '-I'+str(ROOT.parents[1]/'common/include'),'-I'+str(Path(__file__).resolve().parent),str(source),'-o',str(Path(temp)/'rules')],check=True)
-        subprocess.run([str(Path(temp)/'rules')],check=True)
+        # O0 reset() constructs a second 1,100-slot item pool on the stack.
+        command+=['-sSTACK_SIZE=1048576','-sSAFE_HEAP=1','-sENVIRONMENT=node','-sEXIT_RUNTIME=1']
+    subprocess.run(command,check=True)
+    subprocess.run(['node',output] if emxx else [output],check=True)

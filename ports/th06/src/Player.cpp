@@ -345,7 +345,6 @@ i32 NormalizePlayerAnmScript(const Player *player, i32 script)
     return script - PlayerAnmOffset(player) + ANM_OFFSET_PLAYER;
 }
 
-constexpr i32 LIFE_GIVE_HOLD_FRAMES = 5;
 constexpr i32 LIFE_GIVE_WAIT_RELEASE_TOKEN = -1;
 constexpr f32 RESOURCE_TRANSFER_DISTANCE_SQ = 20.0f * 20.0f;
 constexpr i32 POWER_GIVE_TAPS_REQUIRED = 5;
