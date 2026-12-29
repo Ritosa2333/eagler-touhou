@@ -814,6 +814,72 @@ void main() {
     },
   );
 
+  for (final gameFirst in [false, true]) {
+    testWidgets('late transfer keeps the same seat (game first: $gameFirst)', (
+      tester,
+    ) async {
+      final (:controller, :repository) = _make();
+      controller.start();
+      await tester.pump();
+      final channel = repository.channels.single;
+      channel.incoming.add({
+        'type': 'state',
+        'roomHandoff': 1,
+        'room': {
+          ..._room(seats: [_me, 'fixture-peer-id'], phase: 'running'),
+          'startSerial': 5,
+          'roomInstance': instance,
+        },
+      });
+      await tester.pump();
+      final toGame = <dynamic>[];
+      NativeRoomPort.desktopSend = (payload) async {
+        toGame.add(jsonDecode(payload));
+        return true;
+      };
+      addTearDown(() => NativeRoomPort.desktopSend = null);
+      controller.bindNativeGame(5);
+      const ready = '{"type":"room-game-ready","serial":5}';
+      NativeRoomPort.receiveFrame(ready);
+      NativeRoomPort.receiveFrame(ready);
+      expect(channel.of('prepare-room-handoff'), hasLength(1));
+      channel.incoming.add({
+        'type': 'room-handoff-ready',
+        'owner': 'game',
+        'serial': 5,
+        'ticket': 'a' * 43,
+      });
+      await tester.pump();
+      expect(toGame.single['ticket'], 'a' * 43);
+      await tester.pump(const Duration(milliseconds: 6850));
+      final result = {
+        'type': 'room-handoff-result',
+        'owner': 'game',
+        'serial': 5,
+        'ok': true,
+      };
+      if (gameFirst) NativeRoomPort.receiveFrame(jsonEncode(result));
+      channel.incoming.add(result);
+      await channel.drop(code: 4008, reason: 'room handed off');
+      NativeRoomPort.receiveFrame(ready);
+      await tester.pump(const Duration(seconds: 2));
+      expect(repository.channels, hasLength(1));
+      expect(controller.localSeat, 0);
+      expect(controller.chat.phrase('wait', 5), isTrue);
+      if (!gameFirst) {
+        expect(toGame, hasLength(1));
+        NativeRoomPort.receiveFrame(jsonEncode(result));
+      }
+      await tester.pump();
+      expect(toGame.map((row) => row['type']), [
+        'room-handoff-ready',
+        'quick-chat',
+      ]);
+      expect(controller.connected, isTrue);
+      controller.unbindNativeGame(5, returned: true);
+    });
+  }
+
   for (final transferred in [false, true]) {
     testWidgets(
       'a missing transfer or failed game still recovers ($transferred)',

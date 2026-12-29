@@ -21,15 +21,19 @@ extension _RoomHandoff on RoomController {
     }
   }
 
+  void _clearHandoffRequest() {
+    _takingGameRoom = false;
+    _handoffRetryDelay?.cancel();
+    _handoffRetryDelay = null;
+  }
+
   void _endGameHandoff() {
     _gameSerial = null;
     _gameSeat = null;
     _gameReady = false;
-    _takingGameRoom = false;
+    _clearHandoffRequest();
     _gameOwnsRoom = false;
     _handoffChat = null;
-    _handoffDeadline?.cancel();
-    _handoffDeadline = null;
     _gamePort.observe(null);
   }
 
@@ -43,7 +47,8 @@ extension _RoomHandoff on RoomController {
         snapshot?.waiting != false ||
         localSeat != _gameSeat ||
         (localSeat == null && !watching) ||
-        _takingGameRoom ||
+        _channel?.isOpen != true ||
+        _handoffRetryDelay != null ||
         _gameOwnsRoom) {
       return;
     }
@@ -53,13 +58,12 @@ extension _RoomHandoff on RoomController {
       'owner': 'game',
     });
     if (_takingGameRoom) {
-      _handoffDeadline = Timer(const Duration(seconds: 6), () {
-        _takingGameRoom = false;
-        _handoffChat = null;
-        if (_channel == null) {
-          _interrupted(_epoch, RoomProblem.disconnected);
-        }
-      });
+      // A repeated ready may retry after six seconds. The original offer can
+      // still succeed, so keep accepting this run's ACK in either socket order.
+      _handoffRetryDelay = Timer(
+        const Duration(seconds: 6),
+        () => _handoffRetryDelay = null,
+      );
     }
   }
 
@@ -81,8 +85,7 @@ extension _RoomHandoff on RoomController {
         _interrupted(_epoch, RoomProblem.disconnected);
       case 'room-handoff-result':
         if (_takingGameRoom && frame['serial'] == serial) {
-          _handoffDeadline?.cancel();
-          _takingGameRoom = false;
+          _clearHandoffRequest();
           _gameOwnsRoom = frame['ok'] == true && frame['owner'] == 'game';
           if (_gameOwnsRoom) _gameReady = false;
           final pending = _handoffChat;

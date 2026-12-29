@@ -90,7 +90,7 @@ class RoomController extends ChangeNotifier {
   bool _gameOwnsRoom = false;
   bool _identityRefreshPending = false;
   Map<String, Object>? _handoffChat;
-  Timer? _handoffDeadline;
+  Timer? _handoffRetryDelay;
 
   late final chat = RoomChat(
     (message) => (localSeat != null || watching) && _send(message),
@@ -302,9 +302,7 @@ class RoomController extends ChangeNotifier {
       _channel = null;
       // Relay has transferred this socket. Rejoining before the native ACK
       // would evict a game still catching up on the spectator stream.
-      if (_takingGameRoom) {
-        _handoffDeadline?.cancel();
-      } else if (!_gameOwnsRoom) {
+      if (!_takingGameRoom && !_gameOwnsRoom) {
         _interrupted(epoch, RoomProblem.disconnected);
       }
       return;
@@ -329,8 +327,7 @@ class RoomController extends ChangeNotifier {
 
   void _interrupted(int epoch, RoomProblem problem, {RoomProblem? terminal}) {
     if (!_current(epoch)) return;
-    _handoffDeadline?.cancel();
-    _takingGameRoom = false;
+    _clearHandoffRequest();
     _handoffChat = null;
     ++_epoch;
     _connecting = false;
