@@ -245,7 +245,9 @@ class _GameDetailState extends State<GameDetail> {
     if (_openingImport || data == null) return false;
     _openingImport = true;
     try {
-      final existing = forLaunch ? null : await widget.resources.installed(data);
+      final existing = forLaunch
+          ? null
+          : await widget.resources.installedGame(widget.game);
       if (!mounted) return false;
       final imported = await showDialog<bool>(
         context: context,

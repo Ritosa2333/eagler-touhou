@@ -776,6 +776,7 @@ export declare const PRODUCT_GAMES: Readonly<{
         package: Readonly<{
             dataFileId: "game-data";
             dataTarget: "/th12.data";
+            nativePreparedArchive: Readonly<{name: string; bytes: number; sha256: string; layout: string}>;
             nativeArchive: Readonly<{path: string; bytes: number; sha256: string}>;
             musicSourceDirectories: Readonly<{
                 ogg: "music";

@@ -24,7 +24,7 @@ final _musicTarget = RegExp(r'^/music/([a-zA-Z0-9_-]+\.ogg)$');
 final _languageId = RegExp(r'^lang_[a-z0-9-]+$');
 
 typedef ImportedGameResources = ({
-  bool hasData,
+  GameData? data,
   Map<String, String> components,
 });
 
@@ -34,7 +34,7 @@ Future<ImportedGameResources> extractGameResources(
   String staging,
   Game game,
 ) async {
-  final data = game.data!;
+  var data = game.data!;
   final supportsComponents =
       game.settings.runtime(false)?.flags.contains('resourceComponents') ??
       false;
@@ -52,7 +52,7 @@ Future<ImportedGameResources> extractGameResources(
     if (supportsComponents && manifest['schema'] == _languageSchema) {
       final id = _checkedLanguage(manifest['language'], languages);
       await _extractLanguage(zip, manifest, id, game, staging, budget);
-      return (hasData: false, components: {id: '$id/thcrap'});
+      return (data: null, components: {id: '$id/thcrap'});
     }
 
     final Object? declaration;
@@ -71,7 +71,14 @@ Future<ImportedGameResources> extractGameResources(
       }
       descriptors = files;
       declaration = files[requirement['dataFile']];
-      if (declaration is! Map || declaration['target'] != '/${data.name}') {
+      if (declaration is! Map) throw _invalidArchive;
+      final prepared = game.preparedData;
+      if (prepared != null &&
+          declaration['target'] == '/${prepared.file.name}') {
+        if (requirement['dataLayout'] != prepared.layout) throw _invalidArchive;
+        if (declaration['sha256'] == null) throw _checksum;
+        data = prepared.file;
+      } else if (declaration['target'] != '/${data.name}') {
         throw _invalidArchive;
       }
       dataSource = declaration['source'];
@@ -120,7 +127,7 @@ Future<ImportedGameResources> extractGameResources(
         ),
       );
     }
-    return (hasData: true, components: components);
+    return (data: data, components: components);
   } on ArchiveException {
     throw _invalidArchive;
   } on FormatException {

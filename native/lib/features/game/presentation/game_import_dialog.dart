@@ -65,7 +65,11 @@ class _GameDataImportDialogState extends State<GameDataImportDialog> {
       setState(
         () => _error = switch (error.reason) {
           DataImportError.filename => strings.importPackageIncorrectName(
-            [widget.game.data!.name, ...widget.game.dataAliases].join(' / '),
+            [
+              widget.game.data!.name,
+              ?widget.game.preparedData?.file.name,
+              ...widget.game.dataAliases,
+            ].join(' / '),
           ),
           DataImportError.size => strings.importPackageSizeMismatch,
           DataImportError.checksum => strings.importPackageDigestMismatch,
@@ -234,12 +238,16 @@ class _GameDataImportDialogState extends State<GameDataImportDialog> {
                     spacing: 10,
                     children: [
                       Text(strings.importPackageHelp),
-                      Text(
-                        '${data.name}  |  ${(data.bytes / (1024 * 1024)).toStringAsFixed(1)} MiB',
-                        style: theme.textTheme.bodySmall?.copyWith(
-                          color: theme.colorScheme.onSurfaceVariant,
+                      for (final file in [
+                        data,
+                        ?widget.game.preparedData?.file,
+                      ])
+                        Text(
+                          '${file.name}  |  ${(file.bytes / (1024 * 1024)).toStringAsFixed(1)} MiB',
+                          style: theme.textTheme.bodySmall?.copyWith(
+                            color: theme.colorScheme.onSurfaceVariant,
+                          ),
                         ),
-                      ),
                       if (message != null)
                         Semantics(liveRegion: true, child: Text(message)),
                       if (progress != null)

@@ -36,6 +36,13 @@ enum BookCategory {
 typedef NativeRoomBuild = ({String generation, bool? webRtc});
 
 typedef GameData = ({String name, int bytes, String sha256});
+typedef PreparedGameData = ({GameData file, String layout});
+
+GameData _gameData(Map<String, dynamic> row) => (
+  name: row['name'] as String,
+  bytes: row['bytes'] as int,
+  sha256: row['sha256'] as String,
+);
 
 typedef GameLanguage = ({String id, String title, int bytes});
 
@@ -230,6 +237,7 @@ class Game {
     this.shortTitle = '',
     this.multiplayerRules,
     this.data,
+    this.preparedData,
     this.dataAliases = const [],
     this.packageMaxBytes = 256 * 1024 * 1024,
     this.files,
@@ -253,11 +261,14 @@ class Game {
           )
         : null,
     artwork: row['artwork'] as String?,
-    data: (
-      name: row['data']['name'] as String,
-      bytes: row['data']['bytes'] as int,
-      sha256: row['data']['sha256'] as String,
-    ),
+    data: _gameData((row['data'] as Map).cast<String, dynamic>()),
+    preparedData: switch (row['data']['prepared']) {
+      final Map prepared => (
+        file: _gameData(prepared.cast<String, dynamic>()),
+        layout: prepared['layout'] as String,
+      ),
+      _ => null,
+    },
     dataAliases: (row['data']['aliases'] as List?)?.cast<String>() ?? const [],
     packageMaxBytes: row['packageMaxBytes'] as int? ?? 256 * 1024 * 1024,
     files: GameFilesCatalog.fromJson(row['files'] as Map<String, dynamic>),
@@ -279,6 +290,7 @@ class Game {
 
   String get multiplayerProduct => multiplayerRules?.product ?? '${id}mp';
   final GameData? data;
+  final PreparedGameData? preparedData;
   final List<String> dataAliases;
   final int packageMaxBytes;
   final GameFilesCatalog? files;

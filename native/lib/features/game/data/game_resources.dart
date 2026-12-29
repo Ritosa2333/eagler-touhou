@@ -66,23 +66,47 @@ class GameResources {
     }
   }
 
-  Future<File> _destination(GameData data) async {
+  Future<File> _destination(GameData data, {GameData? owner}) async {
     if (!RegExp(r'^[a-zA-Z0-9._-]+\.(data|dat)$').hasMatch(data.name) ||
         !RegExp(r'^[a-f0-9]{64}$').hasMatch(data.sha256) ||
+        (owner != null && !RegExp(r'^[a-f0-9]{64}$').hasMatch(owner.sha256)) ||
         data.bytes <= 0) {
       throw const FormatException('Invalid installed game data descriptor');
     }
     final app = await _appDirectory();
     return File.fromUri(
-      app.uri.resolve('game-data/${data.sha256}/${data.name}'),
+      app.uri.resolve('game-data/${owner?.sha256 ?? data.sha256}/${data.name}'),
     );
   }
 
   Future<File?> installed(GameData? data) async {
     if (data == null) return null;
-    final file = await _destination(data);
+    return _verified(await _destination(data), data);
+  }
+
+  Future<File?> _verified(File file, GameData data) async {
     if (!await file.exists() || await file.length() != data.bytes) return null;
     return await verifyFileDigest(file.path, data.sha256) ? file : null;
+  }
+
+  // Both formats use the same game assets and component index. Keep the
+  // original DAT intact and prefer the most recently imported valid file.
+  Future<File?> installedGame(Game game) async {
+    final data = game.data;
+    final prepared = game.preparedData?.file;
+    if (data == null || prepared == null) return installed(data);
+    final original = await _destination(data);
+    final alternative = await _destination(prepared, owner: data);
+    final imported = await alternative.stat();
+    if (imported.type != FileSystemEntityType.file) {
+      return _verified(original, data);
+    }
+    if (imported.modified.isAfter((await original.stat()).modified)) {
+      return await _verified(alternative, prepared) ??
+          await _verified(original, data);
+    }
+    return await _verified(original, data) ??
+        await _verified(alternative, prepared);
   }
 
   static Future<NativeGameResources> nativeMounts(
@@ -107,12 +131,16 @@ class GameResources {
     GameFileInput source, {
     required void Function(DataImportProgress) progress,
   }) async {
-    final data = game.data;
-    if (data == null) {
+    final original = game.data;
+    if (original == null) {
       throw const GameDataImportException(DataImportError.filename);
     }
     final name = source.name.toLowerCase();
     final zipped = name.endsWith('.zip');
+    final prepared = game.preparedData?.file;
+    final data = prepared != null && name == prepared.name.toLowerCase()
+        ? prepared
+        : original;
     if (!zipped &&
         name != data.name.toLowerCase() &&
         !game.dataAliases.any((alias) => alias.toLowerCase() == name)) {
@@ -127,7 +155,7 @@ class GameResources {
       throw const GameDataImportException(DataImportError.size);
     }
 
-    final target = await _destination(data);
+    final target = await _destination(data, owner: original);
     await target.parent.create(recursive: true);
     final transaction = await target.parent.createTemp('import-');
     final draft = File.fromUri(transaction.uri.resolve(data.name));
@@ -167,7 +195,7 @@ class GameResources {
         throw const GameDataImportException(DataImportError.size);
       }
       final staging = Directory.fromUri(transaction.uri.resolve('resources/'));
-      ImportedGameResources imported = (hasData: true, components: {});
+      ImportedGameResources imported = (data: data, components: {});
       if (zipped) {
         progress((phase: DataImportPhase.extracting, percent: null));
         final archivePath = sourceFile.path;
@@ -179,40 +207,48 @@ class GameResources {
         );
       }
       progress((phase: DataImportPhase.verifying, percent: null));
-      if (imported.hasData && !await verifyFileDigest(draft.path, data.sha256)) {
+      final selected = imported.data;
+      if (selected != null &&
+          !await verifyFileDigest(draft.path, selected.sha256)) {
         throw const GameDataImportException(DataImportError.checksum);
       }
-      if (imported.components.isEmpty) return await draft.rename(target.path);
+      final destination = selected == null
+          ? target
+          : await _destination(selected, owner: original);
+      if (imported.components.isEmpty) {
+        return await draft.rename(destination.path);
+      }
       final generation = (await sha256.bind(sourceFile.openRead()).first)
           .toString();
-      await _installResources(
-        target,
-        data,
+      return await _installResources(
+        destination,
+        game,
         draft,
         staging,
         generation,
         imported,
       );
-      return target;
     } finally {
       await transaction.delete(recursive: true);
     }
   }
 
-  Future<void> _installResources(
+  Future<File> _installResources(
     File target,
-    GameData data,
+    Game game,
     File draft,
     Directory staging,
     String generation,
     ImportedGameResources imported,
   ) async {
-    final previous = _pendingInstalls[target.path];
+    final key = target.parent.path;
+    final previous = _pendingInstalls[key];
     final installation = Completer<void>();
-    _pendingInstalls[target.path] = installation.future;
+    _pendingInstalls[key] = installation.future;
     try {
       await previous;
-      if (!imported.hasData && await installed(data) == null) {
+      final active = imported.data == null ? await installedGame(game) : target;
+      if (active == null) {
         throw const GameDataImportException(DataImportError.archive);
       }
       final index = await _resourceIndex(target.parent);
@@ -222,7 +258,7 @@ class GameResources {
       await components.create(recursive: true);
       final destination = Directory.fromUri(components.uri.resolve(generation));
       if (!await destination.exists()) await staging.rename(destination.path);
-      if (imported.hasData) await draft.rename(target.path);
+      if (imported.data != null) await draft.rename(target.path);
       for (final entry in imported.components.entries) {
         index[entry.key] = '$generation/${entry.value}';
       }
@@ -231,18 +267,17 @@ class GameResources {
       );
       await indexDraft.writeAsString(jsonEncode(index), flush: true);
       await indexDraft.rename(_resourceIndexFile(target.parent).path);
+      return active;
     } finally {
       installation.complete();
-      if (_pendingInstalls[target.path] == installation.future) {
-        _pendingInstalls.remove(target.path);
+      if (_pendingInstalls[key] == installation.future) {
+        _pendingInstalls.remove(key);
       }
     }
   }
 }
 
-final _resourcePath = RegExp(
-  r'^[a-f0-9]{64}/(music|lang_[a-z0-9-]+/thcrap)$',
-);
+final _resourcePath = RegExp(r'^[a-f0-9]{64}/(music|lang_[a-z0-9-]+/thcrap)$');
 
 File _resourceIndexFile(Directory data) =>
     File.fromUri(data.uri.resolve('resources.json'));
