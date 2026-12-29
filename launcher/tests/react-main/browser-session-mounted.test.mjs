@@ -1678,17 +1678,17 @@ async function seedLegacyRuntime(game, epoch = 1) {
   await api.retainPackageGeneration(game, generation.id, {leaseId: `runtime-${game}-${epoch}-abc123`});
 }
 
-async function mountLegacySolo(game) {
+async function mountSoloForLeaseCheck(game, {legacy = false} = {}) {
   const f = await mountBrowser({initial:'/en.html?game=' + game, autoReady:false,
     host:developmentAcquisitionHost([game]), seedPackages:[game], seedStorage(storage) {
       storage.values.set(api.gamePreferenceStorageKey(game), JSON.stringify({music:'none', options:{touchEnabled:false, thpracEnabled:false}}));
     }});
-  await React.act(async () => seedLegacyRuntime(game));
+  if (legacy) await React.act(async () => seedLegacyRuntime(game));
   return f;
 }
 
 for (const game of ['th08', 'th10']) test(`${game} first save migration waits for confirmation of a legacy runtime lease`, async () => {
-  const f = await mountLegacySolo(game);
+  const f = await mountSoloForLeaseCheck(game, {legacy:true});
   // Exercise both an existing save without the marker and a first-ever mount.
   if (game === 'th08') await putLocalFiles('/savesth08', {'previous.bin':[7]});
   const session = api.getTestSession();
@@ -1756,16 +1756,21 @@ async function checkSoloWriterAvailability(game, available) {
   }
 }
 
-for (const game of ['th08', 'th09', 'th10']) test(`${game} legacy runtime lease allows solo play and prompts before saving on exit`, async () => {
-  const f = await mountLegacySolo(game);
+async function launchSoloForLeaseCheck(game, options) {
+  const f = await mountSoloForLeaseCheck(game, options);
   // TH09 has no migration, so its save never needs a marker.
-  if (game !== 'th09') await putLocalFiles('/saves' + game, {'.migration-v3':[1]});
+  if (game !== 'th09') await React.act(async () => putLocalFiles('/saves' + game, {'.migration-v3':[1]}));
   await start();
   await until(() => f.native.location.href !== 'about:blank' || node('#decisionDialog').open, 'solo navigation');
   assert.equal(node('#decisionDialog').open, false);
   await React.act(async () => f.native.emit('ready'));
   const session = api.getTestSession();
   await until(() => session.getRuntime().getSnapshot().launched, 'solo launch');
+  return {f, session};
+}
+
+for (const game of ['th08', 'th09', 'th10']) test(`${game} legacy runtime lease allows solo play and prompts before saving on exit`, async () => {
+  const {f, session} = await launchSoloForLeaseCheck(game, {legacy:true});
   const gameDocument = f.native.document;
   f.syncMode = 'hold';
   const warning = async () => {
@@ -1797,6 +1802,78 @@ for (const game of ['th08', 'th09', 'th10']) test(`${game} legacy runtime lease 
   await until(() => !playerOpen() && !node('#launch').disabled, 'successful save closes the game');
   assert.equal(commands().filter(command => command === 'sync').length, 1);
   await checkSoloWriterAvailability(game, true);
+});
+
+for (const game of ['th08', 'th09', 'th10']) test(`${game} title Quit keeps both locks until the old tab warning is acknowledged`, async () => {
+  const {f} = await launchSoloForLeaseCheck(game);
+  await React.act(async () => f.native.emit('first-frame'));
+  await React.act(async () => seedLegacyRuntime(game));
+  const previous = currentUrl();
+  await React.act(async () => f.native.emit('exit', {status:'success', code:0}));
+  await until(() => node('#decisionDialog').open || !playerOpen(), 'successful native Quit checks for old tabs');
+  assert.equal(node('#decisionDialog').open, true);
+  assert.equal(node('#decisionTitle').textContent, api.translate('en', 'cloudSave.legacyQuitTitle'));
+  assert.equal(node('#decisionMessage').textContent, api.translate('en', 'cloudSave.legacyQuitWarning'));
+  assert.equal(node('#decisionConfirm').textContent, api.translate('en', 'cloudSave.legacyQuitContinue'));
+  assert.equal(env.document.querySelector('#decisionCancel'), null, 'the game has already exited');
+  // Escape dispatches a cancel event on a modal dialog. It is not an acknowledgement.
+  await React.act(async () => node('#decisionDialog').dispatchEvent(new env.window.Event('cancel', {cancelable:true})));
+  await tick();
+  await until(() => node('#decisionDialog').open || !playerOpen(), 'the warning survives Escape');
+  assert.equal(node('#decisionDialog').open, true);
+  await checkSoloWriterAvailability(game, false);
+  assert.equal(commands().includes('sync'), false, 'there is no live receiver after native Quit');
+  await click('#decisionConfirm');
+  await until(() => !node('#decisionDialog').open && !playerOpen() && !node('#launch').disabled, 'return to the game in the library');
+  assert.equal(currentUrl(), previous);
+  assert.equal(commands().includes('sync'), false);
+  assert.equal(commands().filter(command => command === 'launch').length, 1);
+  await checkSoloWriterAvailability(game, true);
+});
+
+for (const [game, scenario, exit] of [
+  ['th09', 'no other tab', {status:'success'}],
+  ['th10', 'current leases', {status:'success'}],
+  ['th08', 'nonzero code', {status:'success', code:1}],
+  ['th09', 'abnormal exit', {status:'error'}],
+]) test(`${game} title Quit skips the old tab warning for ${scenario}`, async () => {
+  const {f} = await launchSoloForLeaseCheck(game);
+  if (scenario === 'current leases') await React.act(async () => {
+    const {generation} = await api.readCurrentPackageGeneration(game);
+    for (const mode of ['normal', 'multiplayer'])
+      await api.retainPackageGeneration(game, generation.id, {leaseId:`runtime-${game}-${mode}-2-abc123`});
+  });
+  else if (scenario !== 'no other tab') await React.act(async () => seedLegacyRuntime(game));
+  await React.act(async () => f.native.emit('exit', exit));
+  await until(() => !playerOpen() || node('#decisionDialog').open, 'native exit returns without confirmation');
+  assert.equal(node('#decisionDialog').open, false);
+  assert.equal(commands().includes('sync'), false);
+  await checkSoloWriterAvailability(game, true);
+});
+
+test('th09 title Quit from a multiplayer game check returns to its room despite a legacy solo lease', async () => {
+  const f = await mountBrowser({initial:'/en.html?game=th09mp&mpRoom=1234', ...mountedRoomFixture('th09'), socketBoundary:true});
+  const session = api.getTestSession();
+  await until(() => f.sockets.length, 'room transport');
+  const socket = f.sockets[0], clientId = new URL(socket.url).searchParams.get('lobby');
+  await React.act(async () => {
+    socket.open();
+    socket.message({type:'state', room:{code:'1234', playerCount:2, difficulty:1, phase:'lobby', startSerial:0,
+      seats:[{clientId, name:'A', loadout:0, ready:false}, null], spectators:[]}});
+  });
+  await until(() => session.room.service.getSnapshot().preparation?.status === 'ready', 'room game check available', 15_000);
+  await click('[data-mp-seat="0"] .mp-seat-edit');
+  await click('#mpCheckGame');
+  await until(() => session.getRuntime().getSnapshot().launched, 'room game check launched');
+  assert.equal(session.getRuntime().getSnapshot().runtimeVariant, 'multiplayer');
+  await React.act(async () => f.native.emit('first-frame'));
+  await React.act(async () => seedLegacyRuntime('th09'));
+  await React.act(async () => f.native.emit('exit', {status:'success', code:0}));
+  await until(() => (!session.getSnapshot().playerOpen && !session.getRuntime().getSnapshot().launched) ||
+    node('#decisionDialog').open, 'return to room without a solo warning');
+  assert.equal(node('#decisionDialog').open, false);
+  assert.equal(session.room.service.getSnapshot().room.code, '1234');
+  assert.equal(node('#player').classList.contains('room-workspace'), true);
 });
 
 for (const game of ['th08', 'th09', 'th10']) test(`${game} legacy runtime lease does not block the separate room save`, async () => {
