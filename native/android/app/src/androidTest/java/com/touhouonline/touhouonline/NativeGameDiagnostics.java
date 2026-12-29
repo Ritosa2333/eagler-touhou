@@ -9,17 +9,20 @@ import android.net.Uri;
 import android.os.Bundle;
 import android.os.SystemClock;
 import org.json.JSONObject;
+import java.io.BufferedReader;
 import java.io.File;
 import java.io.FileInputStream;
 import java.io.FileOutputStream;
-import java.util.concurrent.atomic.AtomicInteger;
+import java.io.FileReader;
 
 /** Platform-only diagnostic adapter. UIAutomator2 drives the real launcher.
  * Test dependencies are outside the minified production APK's class loader. */
 public final class NativeGameDiagnostics extends Instrumentation {
     private static final String APP="com.touhouonline.touhouonline";
     private Bundle arguments;
-    private final AtomicInteger launches=new AtomicInteger();
+    private volatile int finished;
+    private volatile File preferences;
+    private volatile Exception launchFailure;
     private File evidence;
 
     @Override public void onCreate(Bundle args){
@@ -47,7 +50,17 @@ public final class NativeGameDiagnostics extends Instrumentation {
     @Override public void onStart(){
         ActivityMonitor monitor=null;
         try{
+            int expected=Integer.parseInt(arguments.getString("sessions","1"));
+            if(expected<1)throw new IllegalArgumentException("Expected at least one game session");
+            String game=arguments.getString("game","th10");
+            if(!game.matches("th[0-9]+"))throw new IllegalArgumentException("Invalid game");
+            String latency=arguments.getString("inputLatency");
+            if(latency!=null&&(!"th10".equals(game)||arguments.containsKey("replayName")
+                    ||!("stable".equals(latency)||"adaptive".equals(latency)||"front".equals(latency))))
+                throw new IllegalArgumentException("Expected a TH10 gameplay input latency mode");
             Context target=getTargetContext();
+            File frames=new File(target.getFilesDir(),game+"-frame-times.csv");
+            File presentation=new File(frames.getPath()+".present.csv");
             evidence=new File(target.getExternalFilesDir(null),"native-touch-tests");
             if(!evidence.isDirectory()&&!evidence.mkdirs())throw new IllegalStateException("Cannot create evidence directory");
             monitor=new ActivityMonitor(){
@@ -55,8 +68,12 @@ public final class NativeGameDiagnostics extends Instrumentation {
                     if(intent.getComponent()!=null&&(APP+".GameActivity").equals(intent.getComponent().getClassName())){
                         try{
                             JSONObject snapshot=new JSONObject(intent.getStringExtra("launch"));
+                            if(preferences!=null||finished>=expected)throw new IllegalStateException("Previous session has not been recorded");
+                            if(!game.equals(snapshot.getString("game")))
+                                throw new IllegalArgumentException("Expected "+game+", got "+snapshot.getString("game"));
                             String limit60=arguments.getString("limit60");
                             if(limit60!=null)snapshot.getJSONObject("preferences").put("frameLimit60Enabled",Boolean.parseBoolean(limit60));
+                            if(latency!=null)snapshot.getJSONObject("preferences").put("inputLatency",latency);
                             String replayName=arguments.getString("replayName");
                             if(replayName!=null){
                                 if(!replayName.equals(new File(replayName).getName()))throw new IllegalArgumentException("Expected an imported replay filename");
@@ -69,43 +86,53 @@ public final class NativeGameDiagnostics extends Instrumentation {
                             String stage=arguments.getString("stage");
                             if(stage!=null)diagnostics.put("replayStage",Integer.parseInt(stage));
                             snapshot.put("diagnostics",diagnostics);
-                            File frames=new File(getTargetContext().getFilesDir(),"th10-frame-times.csv");
                             if(frames.exists()&&!frames.delete())throw new IllegalStateException("Cannot replace previous frame capture");
-                            File presentation=new File(frames.getPath()+".present.csv");
                             if(presentation.exists()&&!presentation.delete())throw new IllegalStateException("Cannot replace previous presentation capture");
                             intent.putExtra("launch",snapshot.toString());
-                            int number=launches.incrementAndGet();
+                            int number=finished+1;
                             try(FileOutputStream out=new FileOutputStream(new File(evidence,"launch-"+number+".json"))){
                                 out.write(snapshot.toString().getBytes(java.nio.charset.StandardCharsets.UTF_8));
                             }
                             copy(new File(snapshot.getString("touchConfig")),"touch-"+number+".json");
+                            preferences=new File(snapshot.getString("uiState"));
                             status("launch",number);
-                        }catch(Exception error){throw new IllegalStateException("Invalid launch snapshot",error);}
+                        }catch(Exception error){
+                            launchFailure=error;
+                            return new ActivityResult(Activity.RESULT_CANCELED,null);
+                        }
                     }
                     return null;
                 }
             };
             addMonitor(monitor);
-            target.startActivity(new Intent(Intent.ACTION_VIEW,Uri.parse("touhouonline://open/?game=th10"))
-                .setPackage(APP).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK));
-            int expected=Integer.parseInt(arguments.getString("sessions","1")),finished=0,seen=0;boolean running=false;
+            Uri page=Uri.parse("touhouonline://open/").buildUpon().appendQueryParameter("game",game).build();
+            target.startActivity(new Intent(Intent.ACTION_VIEW,page).setPackage(APP).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK));
+            boolean running=false;
             long deadline=SystemClock.elapsedRealtime()+Long.parseLong(arguments.getString("timeoutMs","1800000"));
             while(finished<expected&&SystemClock.elapsedRealtime()<deadline){
-                int current=launches.get();
-                if(current!=seen){seen=current;running=false;}
-                if(seen>finished&&gamePid()>0)running=true;
-                if(running&&gamePid()==0){
-                    File root=new File(target.getFilesDir(),"native-runtime/shared");
-                    File capture=new File(target.getFilesDir(),"th10-frame-times.csv");
-                    if(!capture.isFile())throw new IllegalStateException("Game exited without a frame capture");
-                    copy(capture,"frames-"+seen+".csv");
-                    copy(new File(capture.getPath()+".present.csv"),"present-"+seen+".csv");
-                    copy(new File(root,"touch-session.json"),"touch-"+seen+".json");
-                    copy(new File(root,"touch-state.json"),"preferences-"+seen+".json");
-                    finished=seen;running=false;status("exit",finished);
+                if(launchFailure!=null)throw launchFailure;
+                File session=preferences;
+                if(session!=null){
+                    if(gamePid()>0)running=true;
+                    else if(running){
+                        try(BufferedReader reader=new BufferedReader(new FileReader(frames))){
+                            String header=reader.readLine(),row=reader.readLine();
+                            if(header==null||row==null||row.trim().isEmpty())
+                                throw new IllegalStateException("Game exited without any frame samples");
+                        }
+                        int number=finished+1;
+                        copy(frames,"frames-"+number+".csv");
+                        copy(presentation,"present-"+number+".csv");
+                        copy(session,"preferences-"+number+".json");
+                        finished=number;
+                        running=false;
+                        preferences=null;
+                        status("exit",number);
+                    }
                 }
                 SystemClock.sleep(50);
             }
+            if(launchFailure!=null)throw launchFailure;
             Bundle result=new Bundle();result.putInt("sessions",finished);
             if(finished!=expected)throw new IllegalStateException("Timed out waiting for game exit");
             finish(Activity.RESULT_OK,result);
