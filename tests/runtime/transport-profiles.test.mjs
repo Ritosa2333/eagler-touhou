@@ -30,7 +30,7 @@ test('transport profiles follow the multiplayer consumer even when its output di
     syncTransportProfiles(targets, {root});
     check();
     const generated = readFileSync(file, 'utf8');
-    assert.match(generated, /"th10mp"/);
+    assert.match(generated, /Profile\{Tag, "th10", "th10",\s*RoomCapabilities::InteractiveUdp\(false\)/);
     utimesSync(file, 1000, 1000);
     const modified = statSync(file).mtimeMs;
     syncTransportProfiles(targets, {root});
@@ -48,7 +48,8 @@ test('a shared source directory keeps its multiplayer profile whichever mode is 
     put('ports/shared/transport/peer.cpp', '#include "include/netplay/NetplayTransportConfig.hpp"\n');
     syncTransportProfiles(targets, {root});
     syncTransportProfiles(targets.reverse(), {root, check: true});
-    assert.match(readFileSync(resolve(root, 'ports/shared/transport/include/netplay/NetplayTransportConfig.hpp'), 'utf8'), /"th09"/);
+    assert.match(readFileSync(resolve(root, 'ports/shared/transport/include/netplay/NetplayTransportConfig.hpp'), 'utf8'),
+        /Profile\{Tag, "th09", "th9",\s*RoomCapabilities::InteractiveUdp\(true\)/);
 });
 
 test('script transports and test-only includes need no profile, retired headers are reported and preserved', t => {

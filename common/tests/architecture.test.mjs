@@ -51,6 +51,10 @@ test('a new transport can use independent tags, recording prefix and room capabi
   assert.match(transportHeader('nova',mock), /Tag, "nova2", "archive",\s*\{true, false\}/);
   multiplayer.manualRouteConfirmation = true;
   assert.match(transportHeader('nova',mock), /\{true, true\}/);
+  multiplayer.waitOnInputLoss = true;
+  assert.match(transportHeader('nova',mock), /RoomCapabilities::InteractiveUdp\(true\)/);
+  multiplayer.nativeUdp = false;
+  assert.throws(() => transportHeader('nova',mock), /requires native UDP/);
   multiplayer.nativeUdp = 'false';
   assert.throws(() => transportHeader('nova',mock), /Invalid transport flag/);
 });

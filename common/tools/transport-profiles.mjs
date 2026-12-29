@@ -10,9 +10,14 @@ export function transportHeader(id, game) {
     if (mode.peerTransportGlobal !== '__' + id + 'PeerTransport' ||
         ![id, native, prefix].every(value => typeof value === 'string' && /^[A-Za-z0-9_-]{1,32}$/.test(value)))
         throw new Error('Invalid peer transport profile for ' + id);
-    for (const flag of [mode.nativeUdp, mode.manualRouteConfirmation]) {
+    for (const flag of [mode.nativeUdp, mode.manualRouteConfirmation, mode.waitOnInputLoss]) {
         if (flag !== undefined && typeof flag !== 'boolean') throw new Error('Invalid transport flag for ' + id);
     }
+    if (mode.waitOnInputLoss && !mode.nativeUdp) throw new Error('Waiting on input loss requires native UDP for ' + id);
+    const manual = mode.manualRouteConfirmation === true;
+    const capabilities = mode.waitOnInputLoss
+        ? `RoomCapabilities::InteractiveUdp(${manual})`
+        : `{${mode.nativeUdp === true}, ${manual}}`;
     return `#pragma once
 
 #include <eagler/netplay/TransportProfile.hpp>
@@ -20,7 +25,7 @@ export function transportHeader(id, game) {
 namespace Netplay::TransportConfig {
 inline constexpr char Tag[] = "${id}";
 inline constexpr TransportProfile Profile{Tag, "${native}", "${prefix}",
-    {${mode.nativeUdp === true}, ${mode.manualRouteConfirmation === true}}};
+    ${capabilities}};
 }
 `;
 }

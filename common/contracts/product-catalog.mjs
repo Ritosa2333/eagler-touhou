@@ -518,7 +518,7 @@ export const PRODUCT_GAMES = Object.freeze({
             difficulties: TH09_MULTIPLAYER_DIFFICULTIES,
             loadouts: TH09_MULTIPLAYER_LOADOUTS,
             peerTransportGlobal: "__th09PeerTransport",
-            nativeUdp: true, manualRouteConfirmation: true,
+            nativeUdp: true, manualRouteConfirmation: true, waitOnInputLoss: true,
             nativeProtocols: Object.freeze({ 1: "3c5dd4f8b97290c8d2df6a2947f97beb179e020b1c8c57b201a9486f5ac2f150" }),
             spectator: true, spectatorTimeline: "confirmed-inputs",
             titleRoomEntry: true,
@@ -578,7 +578,7 @@ export const PRODUCT_GAMES = Object.freeze({
             difficulties: STANDARD_MULTIPLAYER_DIFFICULTIES,
             loadouts: TH10_MULTIPLAYER_LOADOUTS,
             peerTransportGlobal: "__th10PeerTransport",
-            nativeUdp: true, nativeTag: "th10mp",
+            nativeUdp: true, waitOnInputLoss: true,
             nativeProtocols: Object.freeze({
                 1: "1ea82b979a6f87bbdc46e3ed9b4d8c3e1ecc86c6c46637fbfff2f256c0f2dfc8",
                 2: "e5e03c8c0ba2d9cc26bb97137c183b568c540f0fde65b03b4f2fee714036d34c",
