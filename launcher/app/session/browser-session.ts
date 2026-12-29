@@ -1226,7 +1226,18 @@ export function createBrowserSession({document, window, entryPath, appShellDeplo
     if (fromTitle) {
       const owner = requiredRuntime();
       if (owner.getSnapshot().runtimeVariant === 'multiplayer' && owner.getSnapshot().roomReturnSupported) await owner.returnToRoom();
-      else {await owner.sync(); if (!context.isCurrent()) throw new RuntimeSessionSupersededError(); await owner.close({discardUnsaved:true});}
+      else {
+        // The ordinary TH09 title stays open while browsing rooms. Only a
+        // committed transition retires that writer and its cloud journal.
+        const title = localPlay;
+        await owner.sync();
+        if (!context.isCurrent()) throw new RuntimeSessionSupersededError();
+        if (!await owner.close({discardUnsaved:true})) throw new RuntimeSessionSupersededError();
+        if (title && localPlay === title) {
+          releaseLocalPlay();
+          cloudSync?.finished();
+        }
+      }
       if (!context.isCurrent()) throw new RuntimeSessionSupersededError();
       titleNetwork.close(false);
     }
