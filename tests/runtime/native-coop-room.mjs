@@ -14,7 +14,9 @@ function input(display,...args) {
         timeout:3000,encoding:'utf8'}).trim();
 }
 
-function clickWaitingExit(display,pid) {
+// Explicit RTC stalls also need ImageMagick's "import" in PATH. A failed
+// transport replacement can otherwise look like a successful button press.
+function clickWaitingExit(display,pid,verifyPress) {
     const mouse=(...args)=>input(display,...args);
     const id=mouse('search','--onlyvisible','--pid',String(pid));
     assert.match(id,/^\d+$/);
@@ -23,15 +25,45 @@ function clickWaitingExit(display,pid) {
     // The shared HUD places the button center at (454,49) on a 640x480 canvas.
     const scale=Math.min(width/640,height/480);
     const x=Math.round((width-640*scale)/2+454*scale), y=Math.round((height-480*scale)/2+49*scale);
-    mouse('windowfocus',id,'mousemove','--window',id,String(x),String(y),'sleep','0.2',
-        'mousedown','1','sleep','0.2','mouseup','1');
+    mouse('windowfocus',id,'mousemove','--window',id,String(x),String(y),'sleep','0.2');
+    if (!verifyPress) return mouse('mousedown','1','sleep','0.2','mouseup','1');
+    const picture=()=>{
+        const image=execFileSync('import',['-silent','-window',id,'-depth','8','rgb:-'],
+            {env:{...process.env,DISPLAY:display},timeout:5000,maxBuffer:width*height*3+4096});
+        assert.equal(image.length,width*height*3,'Expected one RGB image of the game window');
+        return image;
+    };
+    const before=picture();
+    mouse('sleep','0.3');
+    const hover=picture();
+    mouse('mousedown','1','sleep','0.3');
+    try {
+        const down=picture();
+        // Measure just inside the button, with an equally sized control area
+        // on the static part of the same banner to reject scene transitions.
+        const dx=Math.round(36*scale), dy=Math.round(13*scale);
+        const changed=(center,other)=>{
+            let pixels=0;
+            for(let row=y-dy; row<y+dy; ++row) for(let col=center-dx; col<center+dx; ++col) {
+                const i=3*(row*width+col);
+                if (Math.abs(hover[i]-other[i])>8 || Math.abs(hover[i+1]-other[i+1])>8 ||
+                    Math.abs(hover[i+2]-other[i+2])>8) ++pixels;
+            }
+            return pixels/(4*dx*dy);
+        };
+        const idle=changed(x,before), button=changed(x,down), banner=changed(x-3*dx,down);
+        console.log('Waiting HUD changed pixels', {idle,button,banner});
+        assert.ok(idle<0.1 && button>0.5 && banner<0.1,'Expected a visible local HUD press before release');
+    } finally {
+        mouse('mouseup','1');
+    }
 }
 
 // Uses a private relay, separate save folders and the installed game's real
 // room generation. Each title supplies only its progress signal.
 export async function nativeRoom({
     game, runtime, progress, setup=()=>({}), loadouts=[0,0], checkSave,
-    spectatorProgress, gameArgs=['--limit-presentation-to-60'], gameplayTimeout=30000, exitSeat=1, restartProgress, webSeat, inputStall=false, settlement,
+    spectatorProgress, gameArgs=['--limit-presentation-to-60'], gameplayTimeout=30000, exitSeat=1, restartProgress, webSeat, inputStall=false, stallRoute='native-udp', settlement,
 }) {
     assert.equal(process.platform,'linux');
     assert.equal(process.argv.length,4,'Expected installed '+game+' executable and '+game+'.dat');
@@ -43,7 +75,10 @@ export async function nativeRoom({
     const players = loadouts.length;
     assert.ok(players===2 || players===3);
     assert.ok(Number.isInteger(exitSeat) && exitSeat>=0 && exitSeat<players, 'Invalid departing seat');
-    if (inputStall) assert.ok(players===2 && !webSeat,'Expected two native players');
+    if (inputStall) {
+        assert.ok(players===2 && !webSeat,'Expected two native players');
+        assert.ok(['native-udp','rtc'].includes(stallRoute),'Expected a native room transport');
+    }
     const work = mkdtempSync(join(tmpdir(),game+'-room-'));
     const peers = loadouts.map((loadout,seat)=>({loadout,seat,client:'fixture-player-'+seat,member:'fixture-member-'+seat,frame:0}));
     const nativePeers=peers.filter(p=>p.seat!==webSeat?.seat);
@@ -53,7 +88,7 @@ export async function nativeRoom({
     }
     if (settlement) assert.ok(players===2 && !webSeat && !inputStall && !restartProgress,
         'Settlement requires two native players in one uninterrupted run');
-    let error, endpoint, serial, web, udpRun;
+    let error, endpoint, serial, web, observedRoute;
     function fail(reason) { error ??= reason; }
     async function wait(read, description, timeout=10000) {
         const end = Date.now()+timeout;
@@ -145,7 +180,7 @@ export async function nativeRoom({
                 chapterThreshold:initial.chapterThreshold,
                 seats:initial.seats.slice(0,players).map(s=>({loadout:s.loadout}))}});
     }
-    // Stop one established UDP peer without closing its sockets. A second
+    // Stop one established peer without closing its sockets. A second
     // interruption must still allow the active player to leave via the HUD.
     async function interrupt(leave) {
         const paused=peers[1-exitSeat], active=peers[exitSeat];
@@ -154,12 +189,14 @@ export async function nativeRoom({
         try {
             await delay(2000); // let queued inputs and progress reports drain
             frames=peers.map(p=>p.frame);
-            await delay(15500);
+            // On RTC, leave only after the initial replacement attempt can
+            // time out. The room must remain open for the user's decision.
+            await delay(leave && stallRoute==='rtc' ? 21500 : 15500);
             assert.ok(peers.every(p=>!p.done && p.owner==='game'),'A stalled game returned to the lobby');
             assert.deepEqual(peers.map(p=>p.frame),frames,'Gameplay advanced without peer input');
             console.log(game,'waiting for input, frames',...frames);
             if (leave) {
-                clickWaitingExit(active.display,active.proc.pid);
+                clickWaitingExit(active.display,active.proc.pid,stallRoute==='rtc');
                 await wait(()=>active.done,'HUD exit while the other game is stopped');
                 returned(active);
                 console.log(game,'left via waiting HUD before peer resumed');
@@ -259,7 +296,9 @@ export async function nativeRoom({
             EAGLER_NETPLAY_STUN_URLS:'',EAGLER_NETPLAY_TURN_URLS:'',EAGLER_NETPLAY_SWARM_CONTROL_URL:'ws://127.0.0.1:1/'});
         relay.stderr.pipe(process.stderr,{end:false});
         createInterface({input:relay.stdout}).on('line',line=>{
-            if (inputStall && line.startsWith('ROUTE room='+room+' run='+serial+' mode=native-udp')) udpRun=serial;
+            const prefix='ROUTE room='+room+' run='+serial+' mode=';
+            if (inputStall && line.startsWith(prefix))
+                observedRoute={serial,mode:line.slice(prefix.length).split(' ',1)[0]};
             endpoint ??= /listening (ws:\/\/127\.0\.0\.1:\d+)/.exec(line)?.[1];
         });
         await wait(()=>endpoint,'local relay');
@@ -285,7 +324,8 @@ export async function nativeRoom({
         await handoff(nativePeers);
         await wait(()=>peers.every(p=>p.frame>=(webSeat?.minimumFrames??120)),'active gameplay',gameplayTimeout);
         if (inputStall) {
-            assert.equal(udpRun,serial,'Expected a native UDP route for the current run');
+            assert.deepEqual(observedRoute,{serial,mode:stallRoute},'Unexpected current room transport');
+            console.log(game,'verified',stallRoute,'route for run',serial);
             await interrupt(false);
         }
         if (spectatorProgress) await visit(generation,env);

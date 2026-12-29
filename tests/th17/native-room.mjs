@@ -1,5 +1,7 @@
 // node tests/th17/native-room.mjs /path/to/installed/bin/th17-mp /path/to/th17.dat
+// NATIVE_ROOM_STALL=1 exercises waiting, recovery and an explicit HUD exit.
 // ROOM_RUNTIME_SETTLEMENT=1 plays until both local menus close independently.
+// The RTC stall check uses Xvfb, xdotool and ImageMagick import.
 import assert from 'node:assert/strict';
 import {execFileSync,spawnSync} from 'node:child_process';
 import {mkdtempSync,readFileSync,readdirSync,rmSync} from 'node:fs';
@@ -37,6 +39,7 @@ try {
 
 await nativeRoom({
     game:'th17', runtime:'th17mp',
+    inputStall:process.env.NATIVE_ROOM_STALL==='1', stallRoute:'rtc',
     settlement:process.env.ROOM_RUNTIME_SETTLEMENT==='1' ? {
         difficulty:3,
         async finish({seat,save,frames,tap,delay,returned}) {
