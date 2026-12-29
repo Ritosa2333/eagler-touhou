@@ -1,7 +1,7 @@
 import assert from 'node:assert/strict';
 import {test} from 'node:test';
 import {buildMultiplayerGameplayRelayUrl} from '../../../launcher/src/launcher/multiplayer-relay-url.mts';
-import {envelope,fakeWindow,flush} from '../../../ports/th128/tests/launcher-session/environment.mjs';
+import {envelope,fakeWindow,flush} from '../normal/launcher-session/environment.mjs';
 import {readTh128RoomOptions,mountManagedTh128Room} from '../../../ports/th128-mp/runtime/managed-room.mjs';
 
 const identity={coreSHA256:'a'.repeat(64),resourceSHA256:'b'.repeat(64),generation:'c'.repeat(64)};

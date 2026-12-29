@@ -5,7 +5,7 @@ import{createThprac128Session,prepareThprac128Native,readThprac128Native,thprac1
 import{createThprac128Recorder}from'../../site/runtime/thprac128-recording.mjs';
 import{readThprac128Replay,Thprac128ReplayPlayback}from'../../site/runtime/thprac128-replay.mjs';
 import{OwnedReplayStore}from'../../site/runtime/sound.mjs';
-import{createReplayIDB}from'../launcher-session/replay-idb.mjs';
+import{createReplayIDB}from'../../../../tests/th128/normal/launcher-session/replay-idb.mjs';
 const [coreHome,output]=process.argv.slice(2),W='D:/Codex-th128-owned-20261108/menu-lifecycle-fixes-20261113';
 const sha=b=>createHash('sha256').update(b).digest('hex');const raw=fs.readFileSync(W+'/Web-delivery-20261116/resource-package-dat-ogg-v2/extracted/games/th128/th128.dat');assert.equal(sha(raw),'38be25a5f1b0bf5e88dd7f66e34e295338d6bb968794a1ff587337f46b3db045');
 const dat=openTh128Dat(new Uint8Array(raw)),cache=new Map(),asset=name=>{if(!cache.has(name))cache.set(name,dat.read(name));return cache.get(name);};
