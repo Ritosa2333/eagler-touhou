@@ -229,7 +229,7 @@ void main() {
     expect(invalid.music, isNull);
   });
 
-  for (final id in ['th12', 'th15']) {
+  for (final id in ['th12', 'th15', 'th16']) {
     test('$id accepts a web language pack and rolls back invalid imports', () async {
       final game = _catalogGame(id);
       Future<File> add(String name, Uint8List bytes) =>
@@ -269,7 +269,7 @@ void main() {
       final dir = '${en.language}/$id';
       expect(await File('$dir/$texture').readAsBytes(), [8]);
       expect((await GameResources.nativeMounts(file, 'ja')).language, isNull);
-      if (id == 'th15') {
+      if (id == 'th15' || id == 'th16') {
         expect(
           await File('$dir/runtime-language.txt').readAsString(),
           'lang_en',
@@ -285,7 +285,7 @@ void main() {
           _pack(id, {
             ...payload,
             if (id == 'th12') 'overlay.json': utf8.encode('{}'),
-            if (id == 'th15') 'runtime-language.txt': utf8.encode('ja'),
+            if (id == 'th15' || id == 'th16') 'runtime-language.txt': utf8.encode('ja'),
           }),
         ),
         throwsA(isA<GameDataImportException>()),
