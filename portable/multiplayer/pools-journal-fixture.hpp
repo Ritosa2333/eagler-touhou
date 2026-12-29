@@ -29,7 +29,7 @@ inline const u32* pools_journal_probe(GameplayScene& game,GameplaySession& sessi
         const auto start=reinterpret_cast<std::uintptr_t>(game.projectile_pool.lasers);
         if(!laser||address<start||address>=start+sizeof(game.projectile_pool.lasers)||!laser->in_use)return false;
         auto* item=game.items.spawn({180,140,0},1,2);
-        if(!item||!item->active||!game.items.spawn_for_player({180,138,0},2,0,1))return false;
+        if(!item||!item->active||!game.items.spawn_life_gift({180,138,0},1,false))return false;
         const Vec3 next_params{.5f,30,6};
         auto* reused=game.effect_system.fixed_player(1,11,35,{190,120,.1f},0xffeeeeff,&next_params);
         if(reused!=initial||reused->vertices!=vertices)return false;

@@ -11,6 +11,10 @@ namespace th08 {
 namespace multiplayer {class PoolsJournal;}
 #endif
 struct ItemState {
+#ifdef TH_ENABLE_MULTIPLAYER_GAMEPLAY
+    // A journalled presentation state. The life was already awarded on launch.
+    static constexpr i8 delivered_life=7;
+#endif
     AnmVm animation;Vec3 position,velocity,target;Timer timer;
     i8 type=0,active=0,onscreen=0,state=0,max_value=0;u8 padding[3]{};ItemState* next=nullptr;ItemState* previous=nullptr;
 };

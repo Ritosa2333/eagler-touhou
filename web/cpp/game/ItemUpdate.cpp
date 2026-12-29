@@ -26,6 +26,24 @@ void ItemUpdate::update(){
 #endif
         ItemUpdatePlayer* selected=owner<players.size()?player(owner):nullptr;
         if(selected&&!selected->available)selected=nullptr;
+#ifdef TH_ENABLE_MULTIPLAYER_GAMEPLAY
+        if(p->state==ItemState::delivered_life){
+            // The animation has one destination and cannot be picked up,
+            // retargeted, converted into bombs or charged as a missed drop.
+            if(!selected||!selected->context||p->timer.current>=12){
+                actions.removed(*p);pool.remove(*p);continue;
+            }
+            const auto& end=selected->context->player;
+            const auto approach=[](float from,float to){
+                return Scalar::add(from,Scalar::mul(Scalar::sub(to,from),.25f));
+            };
+            p->position.x=approach(p->position.x,end.x);
+            p->position.y=approach(p->position.y,end.y);
+            p->timer.tick(timing);
+            if(p->animation.currentInstruction)actions.animation_step(p->animation);
+            continue;
+        }
+#endif
         ItemUpdatePlayer* physics=selected?selected:first_player();
         if(!physics||!physics->context||!physics->human||!physics->focused){
             // A pool may outlive all available seats during a disconnect.
