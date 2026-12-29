@@ -51,7 +51,7 @@ extern eb::World& bulletWorld;
 extern int &power, &lives, &bombs, &score;
 extern int invuln, deathWindow, bombTimer, previousHeld, fireFrame, eventBits, dialogue, spell,
     ended;
-extern int playerState, playerStateTicks, oracleFixtureFlags;
+extern int playerState, playerStateTicks;
 extern float playerStateTime, playerInvulnerabilityTime, playerTotalTime;
 extern int playerPreviousStateTicks; // Player+a30, damage query cadence gate.
 extern u32 playerFlags;
