@@ -1,6 +1,5 @@
 #pragma once
 #include "WorldCheckpoint.hpp"
-#include <type_traits>
 template<class T> void rb_assign(T& a,const T& b){a=b;}
 template<class T,size_t N> void rb_assign(T (&a)[N],const T (&b)[N]){for(size_t i=0;i<N;++i)rb_assign(a[i],b[i]);}
 struct ApplicationCheckpoint {
