@@ -1,16 +1,24 @@
-#include "../web/cpp/multiplayer/NetworkConnection.hpp"
+#include "NetworkConnection.hpp"
 #include <cassert>
 #include <cstdio>
 using namespace th08::multiplayer;
 using namespace Netplay;
-double emscripten_get_now(){return 1000;}
 static std::vector<std::vector<std::uint8_t>> sent_inputs;
 // Transport-independent protocol test. Browser RTC/Relay acceptance is separate.
 namespace Netplay {
 BrowserPeerTransport::~BrowserPeerTransport()=default;
-bool BrowserPeerTransport::Connect(const char*,std::uint8_t,std::uint8_t){return true;}
-bool BrowserPeerTransport::ConnectSpectator(const char*,const char*,std::uint8_t){return true;}
+bool BrowserPeerTransport::Connect(const char*,std::uint8_t,std::uint8_t,bool){return true;}
+bool BrowserPeerTransport::ConnectSpectator(const char*,const char*,std::uint8_t,bool){return true;}
 void BrowserPeerTransport::Close(){}
+void BrowserPeerTransport::ReleaseRelayPresence(){}
+bool BrowserPeerTransport::Recovering()const{return false;}
+bool BrowserPeerTransport::Disconnected()const{return false;}
+bool BrowserPeerTransport::CalibrationSuspended()const{return false;}
+void BrowserPeerTransport::BeginSpectatorSession(std::uint64_t,std::uint32_t){}
+bool BrowserPeerTransport::TakeSpectatorSession(std::uint64_t*,std::uint32_t*){return false;}
+int BrowserPeerTransport::SpectatorState()const{return -1;}
+void BrowserPeerTransport::StopSpectators(bool){}
+bool BrowserPeerTransport::Poll(std::vector<std::uint8_t>*,int*){return false;}
 bool BrowserPeerTransport::IsOpen()const{return true;}
 bool BrowserPeerTransport::Failed()const{return false;}
 bool BrowserPeerTransport::SendTo(std::uint8_t,const std::uint8_t* bytes,std::size_t size){sent_inputs.emplace_back(bytes,bytes+size);return true;}
@@ -20,6 +28,8 @@ bool BrowserPeerTransport::SendSpectator(const std::uint8_t*,std::size_t){return
 bool BrowserPeerTransport::HasSpectators()const{return false;}
 bool BrowserPeerTransport::Poll(std::vector<std::uint8_t>*){return false;}
 std::size_t BrowserPeerTransport::BufferedAmount()const{return 0;}
+std::size_t BrowserPeerTransport::BufferedInputAmount()const{return 0;}
+std::size_t BrowserPeerTransport::BufferedControlAmount()const{return 0;}
 const std::string& BrowserPeerTransport::LastError()const{return lastError_;}
 const char* BrowserPeerTransport::Mode()const{return "fixture";}
 }
@@ -45,8 +55,10 @@ static void boundary(unsigned count){
         assert(net.SubmitRemote(peer,frame,FrameInput(1))!=RemoteInputResult::InvalidPlayer);
     assert(net.RollbackFrame()==0&&net.BeginCorrection(0));
     assert(net.MarkSimulated(0,net.Prepare(0)));
+    assert(net.ConfirmedFrame()==INVALID_FRAME);
     // The exact timeline reaches a native stage/resource boundary early.
     assert(net.EndCorrection(true)&&net.NextFrame()==1&&net.SetWorldReady(false));
+    assert(net.ConfirmedThrough()==4&&net.ConfirmedFrame()==0);
     assert(connection.Channel().LatestCapture()==4);
     const auto sent=connection.Channel().PacketsSent();
     for(unsigned frame=1;frame<5;++frame){
@@ -55,6 +67,7 @@ static void boundary(unsigned count){
         assert(connection.Captured(frame));
         assert(connection.Channel().LatestCapture()==4);
         assert(net.MarkSimulated(frame,net.Prepare(frame)));
+        assert(net.ConfirmedFrame()==frame);
     }
     assert(connection.Channel().PacketsSent()==sent); // old frames are not fresh sends
     assert(net.CaptureLocal(5,FrameInput(128))&&connection.Captured(5));

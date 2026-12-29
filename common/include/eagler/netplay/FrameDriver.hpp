@@ -13,6 +13,29 @@ public:
     enum class AdvanceResult { WaitingForPeers, Waiting, Advanced, Stopped, Failed };
     enum class RestoreResult { Restored, RetiredStage, Failed };
 
+    // Some titles finish a frame after drawing, others step synchronously.
+    // Both paths use this cursor and the same contiguous confirmation rules.
+    // The core owns simulated history. Only the discarded tail needs saving.
+    class Timeline
+    {
+    public:
+        std::uint32_t Next(const RollbackCore &core) const;
+        std::uint32_t LiveFrame(const RollbackCore &core) const;
+        std::uint32_t Confirmed(const RollbackCore &core) const;
+        FrameDecision Prepare(const RollbackCore &core, std::uint32_t frame,
+                              bool confirmedOnly = false) const;
+        bool Finish(RollbackCore &core, std::uint32_t frame, const FrameDecision &decision,
+                    bool confirmedOnly = false) const;
+        bool Rewind(RollbackCore &core, std::uint32_t first,
+                    std::uint32_t checkpointSpan = INPUT_HISTORY_SIZE);
+        bool FinishCorrection(const RollbackCore &core, bool lifecycleBoundary = false);
+        bool Replaying() const { return lastReplay_ != INVALID_FRAME; }
+        std::uint32_t LastReplayFrame() const { return lastReplay_; }
+
+    private:
+        std::uint32_t lastReplay_ = INVALID_FRAME;
+    };
+
     explicit FrameDriver(RollbackCore &core) : core_(core) {}
     FrameDriver(const FrameDriver &) = delete;
     FrameDriver &operator=(const FrameDriver &) = delete;
@@ -21,9 +44,9 @@ public:
     bool Reconcile();
     AdvanceResult Advance(std::uint32_t &next, bool confirmedOnly);
 
-    bool Replaying() const { return nextReplay_ != INVALID_FRAME; }
-    std::uint32_t NextReplayFrame() const { return nextReplay_; }
-    std::uint32_t LastReplayFrame() const { return lastReplay_; }
+    bool Replaying() const { return timeline_.Replaying(); }
+    std::uint32_t NextReplayFrame() const { return Replaying() ? timeline_.Next(core_) : INVALID_FRAME; }
+    std::uint32_t LastReplayFrame() const { return timeline_.LastReplayFrame(); }
     std::uint32_t ConfirmedFrame() const { return confirmed_; }
 
 protected:
@@ -44,8 +67,7 @@ private:
     bool Replay();
 
     RollbackCore &core_;
-    std::uint32_t nextReplay_ = INVALID_FRAME;
-    std::uint32_t lastReplay_ = INVALID_FRAME;
+    Timeline timeline_;
     std::uint32_t confirmed_ = INVALID_FRAME;
     bool stopped_ = false;
 };

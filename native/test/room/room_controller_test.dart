@@ -146,8 +146,8 @@ Future<_FakeChannel> _open(
   return repository.channels.last;
 }
 
-void _state(_FakeChannel channel, Map<String, Object?> room, [String? type]) =>
-    channel.incoming.add({'type': type ?? 'state', 'room': room});
+void _state(_FakeChannel channel, Map<String, Object?> room) =>
+    channel.incoming.add({'type': 'state', 'room': room});
 
 void main() {
   TestWidgetsFlutterBinding.ensureInitialized();
@@ -261,6 +261,64 @@ void main() {
     },
   );
 
+  test('identity refresh waits for the game to return its room', () async {
+    final (:controller, :repository) = _make();
+    final first = await _open(controller, repository);
+    final room = {
+      ..._room(seats: [_me, 'fixture-peer-id'], phase: 'running'),
+      'startSerial': 5,
+    };
+    first.incoming.add({
+      'type': 'state',
+      'room': room,
+      'roomHandoff': 1,
+      'roomDirectory': {'runReturn': true},
+    });
+    await _settle();
+    controller.bindNativeGame(5);
+    NativeRoomPort.receiveFrame('{"type":"room-game-ready","serial":5}');
+    controller.refreshIdentity();
+    await _settle();
+    expect(first.closed, isFalse, reason: 'handoff is still pending');
+    await first.drop(code: 4008, reason: 'room handed off');
+    NativeRoomPort.receiveFrame(
+      '{"type":"room-handoff-result","owner":"game","serial":5,"ok":true}',
+    );
+    controller.refreshIdentity();
+    await _settle();
+    expect(repository.channels, hasLength(1));
+    expect(controller.ownsRoom, isTrue);
+    NativeRoomPort.receiveFrame(
+      jsonEncode({
+        'type': 'room-handoff-ready',
+        'owner': 'lobby',
+        'serial': 5,
+        'ticket': 'a' * 43,
+      }),
+    );
+    await _settle();
+    final returned = repository.channels.last;
+    expect(repository.addresses.last.queryParameters['intent'], 'handoff');
+    _state(returned, room);
+    returned.incoming.add({
+      'type': 'room-handoff-result',
+      'owner': 'lobby',
+      'serial': 5,
+      'ok': true,
+    });
+    await _settle();
+    controller.unbindNativeGame(5, returned: true);
+    await _settle();
+    expect(returned.of('run-returned').single['serial'], 5);
+    expect(returned.closed, isTrue);
+    expect(repository.channels, hasLength(3), reason: 'one identity refresh');
+    expect(repository.addresses.last.queryParameters['intent'], 'join');
+    _state(repository.channels.last, {...room, 'phase': 'lobby'});
+    await _settle();
+    expect(controller.ownsRoom, isTrue);
+    expect(repository.channels.last.of('run-returned'), isEmpty);
+  });
+
   test('a delayed account reply stays with its original lobby socket', () async {
     final ticket = Completer<String?>();
     final (:controller, :repository) = _make(
@@ -315,6 +373,254 @@ void main() {
     await prepare;
     expect(channel.of('resource-progress'), isEmpty);
     expect(channel.of('set-ready'), isEmpty);
+  });
+
+  test('a delayed seat request cannot undo a switch to spectator', () async {
+    final input = Completer<RoomInput?>();
+    final (:controller, :repository) = _make(
+      readInput: (_, {required restrictMovement}) => input.future,
+    );
+    final channel = await _open(controller, repository);
+    _state(channel, _room());
+    await _settle();
+    final taking = controller.takeSeat(1);
+    controller.spectate();
+    expect(channel.of('spectate'), hasLength(1));
+    _state(channel, _room(spectators: [_me]));
+    await _settle();
+    input.complete((movementMode: 'joystick', touchEnabled: false));
+    await taking;
+    expect(channel.of('take-seat'), isEmpty);
+    expect(controller.watching, isTrue);
+  });
+
+  test('a seat vacated twice requires a fresh request', () async {
+    final oldInput = Completer<RoomInput?>();
+    final newInput = Completer<RoomInput?>();
+    final reads = [oldInput, newInput];
+    final (:controller, :repository) = _make(
+      readInput: (_, {required restrictMovement}) => reads.removeAt(0).future,
+    );
+    final channel = await _open(controller, repository);
+    _state(channel, _room());
+    await _settle();
+    final first = controller.takeSeat(1);
+    _state(channel, _room(seats: [null, 'other-player']));
+    _state(channel, _room());
+    await _settle();
+    final second = controller.takeSeat(1);
+    oldInput.completeError(Exception('previous seat request'));
+    await first;
+    expect(controller.notice, isNull);
+    // Finishing the old attempt must not release the new attempt's guard.
+    await controller.takeSeat(0);
+    newInput.complete((movementMode: 'touch', touchEnabled: true));
+    await second;
+    expect(channel.of('take-seat').single['seat'], 1);
+    expect(channel.of('take-seat').single['movementMode'], 'touch');
+  });
+
+  test('standing up invalidates pending ready and movement even on reseat', () async {
+    final input = Completer<RoomInput?>();
+    final (:controller, :repository) = _make(
+      readInput: (_, {required restrictMovement}) => input.future,
+    );
+    final channel = await _open(controller, repository);
+    final seated = _room(seats: ['fixture-host-id', _me]);
+    _state(channel, seated);
+    await _settle();
+    final ready = controller.prepareNativeGame((
+      generation: 'ab' * 32,
+      webRtc: true,
+    ));
+    final change = controller.refreshMovement();
+    controller.standUp();
+    _state(channel, _room(seats: ['fixture-host-id', null]));
+    _state(channel, seated);
+    await _settle();
+    input.complete((movementMode: 'touch', touchEnabled: true));
+    await Future.wait([ready, change]);
+    expect(channel.of('resource-progress'), isEmpty);
+    expect(channel.of('set-ready'), isEmpty);
+    expect(channel.of('movement'), isEmpty);
+    await controller.refreshMovement();
+    expect(channel.of('movement').single['movementMode'], 'touch');
+  });
+
+  test('peer updates leave the pending local seat request intact', () async {
+    final input = Completer<RoomInput?>();
+    final (:controller, :repository) = _make(
+      readInput: (_, {required restrictMovement}) => input.future,
+    );
+    final channel = await _open(controller, repository);
+    _state(channel, _room());
+    await _settle();
+    final taking = controller.takeSeat(1);
+    _state(channel, _room(seats: ['fixture-host-id', null]));
+    await _settle();
+    input.complete((movementMode: 'joystick', touchEnabled: false));
+    await taking;
+    expect(channel.of('take-seat').single['seat'], 1);
+  });
+
+  test('a missed start resumes only a seated player on the matching build', () async {
+    final (:controller, :repository) = _make();
+    final first = await _open(controller, repository);
+    final generation = 'ca' * 32;
+    final room = _room(seats: ['fixture-host-id', _me]);
+    _state(first, {...room, 'startSerial': 1});
+    await _settle();
+    await first.drop();
+    controller.reconnect();
+    await _settle();
+    final channel = repository.channels.last;
+    final starting = {
+      ...room,
+      'phase': 'starting',
+      'startSerial': 2,
+      'runtimeGeneration': generation,
+      'inputDelay': 3,
+    };
+    _state(channel, starting);
+    await _settle();
+    expect(controller.nativeGameStart('bb' * 32), isNull);
+    final start = controller.nativeGameStart(generation)!;
+    expect(start['seat'], 1);
+    expect(start['run'], 2);
+    expect((start['room'] as Map)['inputDelay'], 3);
+    controller.gameReturned(2);
+    _state(channel, starting);
+    await _settle();
+    expect(controller.nativeGameStart(generation), isNull);
+  });
+
+  for (final (scenario, phase, seats) in [
+    ('changed seat', 'starting', [_me, 'fixture-host-id']),
+    ('already running', 'running', ['fixture-host-id', _me]),
+  ]) {
+    test('a reconnect snapshot cannot launch a game if $scenario', () async {
+      final (:controller, :repository) = _make();
+      final first = await _open(controller, repository);
+      _state(first, _room(seats: ['fixture-host-id', _me]));
+      await _settle();
+      await first.drop();
+      controller.reconnect();
+      await _settle();
+      _state(repository.channels.last, {
+        ..._room(seats: seats, phase: phase),
+        'startSerial': 1,
+        'runtimeGeneration': 'ab' * 32,
+      });
+      await _settle();
+      expect(controller.connected, isTrue);
+      expect(controller.nativeGameStart('ab' * 32), isNull);
+    });
+  }
+
+  test('old start and waiting notices cannot replace a newer run', () async {
+    final (:controller, :repository) = _make();
+    final channel = await _open(controller, repository);
+    final generation = 'ab' * 32;
+    final current = {
+      ..._room(seats: [_me, 'fixture-peer-id'], phase: 'starting'),
+      'startSerial': 2,
+      'runtimeGeneration': generation,
+    };
+    final old = {
+      ..._room(seats: ['fixture-host-id', 'fixture-peer-id'], spectators: [_me], phase: 'running'),
+      'startSerial': 1,
+      'runtimeGeneration': generation,
+    };
+    channel.incoming.add({'type': 'start', 'serial': 2, 'room': current});
+    await _settle();
+    expect(controller.nativeGameStart(generation)?['run'], 2);
+    for (final type in ['spectator-start', 'spectator-waiting']) {
+      channel.incoming.add({
+        'type': type,
+        'serial': 2,
+        'room': {...old, 'startSerial': 2},
+      });
+      await _settle();
+      expect(controller.localSeat, 0);
+      expect(controller.nativeGameStart(generation)?['run'], 2);
+    }
+    for (final type in ['spectator-start', 'spectator-waiting', 'start']) {
+      for (final serial in [1, 2]) {
+        channel.incoming.add({'type': type, 'serial': serial, 'room': old});
+        await _settle();
+        expect(controller.snapshot?.serial, 2, reason: type);
+        expect(controller.localSeat, 0);
+        expect(controller.nativeGameStart(generation)?['run'], 2);
+      }
+    }
+  });
+
+  test('reconnect retries a spectator departure lost before confirmation', () async {
+    final (:controller, :repository) = _make();
+    final first = await _open(controller, repository);
+    final watching = {
+      ..._room(spectators: [_me], phase: 'running'),
+      'startSerial': 1,
+    };
+    _state(first, watching);
+    await _settle();
+    controller.stopSpectating();
+    expect(first.of('leave-spectator'), hasLength(1));
+    await first.drop();
+    await _settle();
+    controller.reconnect();
+    await _settle();
+    await _settle();
+    final second = repository.channels.last;
+    _state(second, watching);
+    _state(second, watching);
+    await _settle();
+    expect(second.of('leave-spectator'), hasLength(1));
+    expect(second.of('spectate'), isEmpty);
+    expect(controller.watchReady, isFalse);
+  });
+
+  test('a spectator needs a new admission after leaving mid-run', () async {
+    final (:controller, :repository) = _make();
+    final channel = await _open(controller, repository);
+    final generation = 'ab' * 32;
+    final playing = {
+      ..._room(seats: ['fixture-host-id', 'fixture-peer-id'], phase: 'running'),
+      'startSerial': 1,
+      'runtimeGeneration': generation,
+    };
+    final watching = {
+      ...playing,
+      'spectators': [_participant(_me)],
+    };
+    _state(channel, watching);
+    await _settle();
+    expect(controller.watchReady, isFalse);
+    channel.incoming.add({'type': 'spectator-start', 'serial': 2, 'room': watching});
+    await _settle();
+    expect(controller.watchReady, isFalse);
+    channel.incoming.add({'type': 'spectator-start', 'serial': 1, 'room': watching});
+    await _settle();
+    expect(controller.nativeGameStart(generation)?['spectator'], isTrue);
+    controller.stopSpectating();
+    expect(controller.watchReady, isFalse);
+    expect(controller.nativeGameStart(generation), isNull);
+    for (final state in [watching, playing]) {
+      _state(channel, state);
+      channel.incoming.add({'type': 'spectator-start', 'serial': 1, 'room': watching});
+      await _settle();
+      expect(controller.watchReady, isFalse);
+      expect(controller.nativeGameStart(generation), isNull);
+    }
+    expect(controller.watching, isFalse);
+    controller.spectate();
+    _state(channel, watching);
+    await _settle();
+    expect(controller.watchReady, isFalse);
+    expect(controller.nativeGameStart(generation), isNull);
+    channel.incoming.add({'type': 'spectator-start', 'serial': 1, 'room': watching});
+    await _settle();
+    expect(controller.nativeGameStart(generation)?['spectator'], isTrue);
   });
 
   test('a late game exit cannot rejoin a room that has expired', () async {
@@ -401,26 +707,32 @@ void main() {
     expect(channel.of('spectate'), hasLength(1));
     expect(controller.watchReady, isFalse);
 
-    _state(
-      channel,
-      _room(
-        seats: ['fixture-host-id', 'fixture-peer-id'],
-        spectators: [_me],
-        phase: 'running',
-      ),
-      'spectator-start',
-    );
+    channel.incoming.add({
+      'type': 'spectator-start',
+      'serial': 1,
+      'room': {
+        ..._room(
+          seats: ['fixture-host-id', 'fixture-peer-id'],
+          spectators: [_me],
+          phase: 'running',
+        ),
+        'startSerial': 1,
+      },
+    });
     await _settle();
     final live = controller.phase as RoomLive;
     expect(live.role, isA<RoomSpectating>());
     expect(live.watchReady, isTrue);
     expect(controller.watching, isTrue);
 
-    _state(
-      channel,
-      _room(spectators: [_me], phase: 'lobby'),
-      'spectator-waiting',
-    );
+    channel.incoming.add({
+      'type': 'spectator-waiting',
+      'serial': 1,
+      'room': {
+        ..._room(spectators: [_me], phase: 'running'),
+        'startSerial': 1,
+      },
+    });
     await _settle();
     expect((controller.phase as RoomLive).watchReady, isFalse);
   });

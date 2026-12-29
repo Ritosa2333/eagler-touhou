@@ -16,6 +16,7 @@ import 'package:touhouonline/features/room/presentation/room_state.dart';
 
 part 'room_commands.dart';
 part 'room_handoff.dart';
+part 'room_messages.dart';
 
 /// Owns admission, reconnect, seat and spectator logic of one room session.
 /// Sockets and JSON framing stay behind [RoomRepository].
@@ -54,12 +55,14 @@ class RoomController extends ChangeNotifier {
   // A connection attempt is in flight.
   bool _connecting = false;
   bool _wantWatch;
+  bool _watchCancelled = false;
   bool _closed = false;
   bool _disposed = false;
   int _attempt = 0;
   int _epoch = 0;
   int? _seatOnAdmission;
-  bool _takingSeat = false;
+  int? _pendingSeat;
+  int _seatRevision = 0;
   int? _unrestrictedSeatAttempt;
   int _movementRevision = 0;
   Map<String, dynamic>? _gameStart;
@@ -74,6 +77,7 @@ class RoomController extends ChangeNotifier {
   bool _supportsHandoff = false;
   bool _takingGameRoom = false;
   bool _gameOwnsRoom = false;
+  bool _identityRefreshPending = false;
   Map<String, Object>? _handoffChat;
   Timer? _handoffDeadline;
 
@@ -130,7 +134,14 @@ class RoomController extends ChangeNotifier {
   }
 
   void refreshIdentity() {
-    if (!_closed && connected) unawaited(_connect());
+    if (_closed || !connected) return;
+    // A normal join would retire the pending handoff or compete with the
+    // game's live socket. Refresh once the launcher has the room back.
+    if (_gameSerial != null) {
+      _identityRefreshPending = true;
+      return;
+    }
+    unawaited(_connect());
   }
 
   void gameReturned(int serial) {
@@ -159,9 +170,14 @@ class RoomController extends ChangeNotifier {
     _handoffChat = null;
     _handoffDeadline?.cancel();
     _gamePort.observe(null);
+    final refresh = _identityRefreshPending;
+    _identityRefreshPending = false;
     if (returned) gameReturned(serial);
     if (!_closed && _channel == null && connected) {
+      // The ordinary reconnect already requests a fresh identity.
       _interrupted(_epoch, RoomProblem.disconnected);
+    } else if (refresh) {
+      refreshIdentity();
     }
   }
 
@@ -304,224 +320,7 @@ class RoomController extends ChangeNotifier {
     );
   }
 
-  void _receive(int epoch, Map<String, dynamic> raw) {
-    if (!_current(epoch)) return;
-
-    switch (raw['type']) {
-      case 'room-handoff-ready':
-        if (raw['ticket'] case final String ticket
-            when _takingGameRoom &&
-                raw['owner'] == 'game' &&
-                raw['serial'] == _gameSerial) {
-          unawaited(
-            _gamePort.send({
-              'type': 'room-handoff-ready',
-              'owner': 'game',
-              'serial': _gameSerial!,
-              'ticket': ticket,
-            }),
-          );
-        }
-      case 'room-product':
-        final product = raw['product'];
-        final next = _relay.products[product];
-        if (raw['code'] != code ||
-            next == null ||
-            _visitedProducts.length >= 4 ||
-            !_visitedProducts.add(next.multiplayerProduct)) {
-          _interrupted(
-            epoch,
-            RoomProblem.unavailableGame,
-            terminal: RoomProblem.unavailableGame,
-          );
-          return;
-        }
-        game = next;
-        _gameStart = null;
-        _nativePairOnly = false;
-        _startRequested = false;
-        _admitted = true;
-        _wantWatch = _wantWatch || raw['spectator'] == true;
-        unawaited(_connect());
-      case 'chat-status' ||
-          'chat-history' ||
-          'chat-retract' ||
-          'chat-result' ||
-          'free-chat' ||
-          'quick-chat':
-        final current = snapshot;
-        if (!connected || current == null) return;
-        final isSpectator = raw['spectator'] == true;
-        chat.receive(
-          raw,
-          room: _roomId,
-          serial: current.serial,
-          localClient: _clientId,
-          seated: localSeat != null,
-          participantName: (seat, client) {
-            if (seat == -1 && isSpectator) {
-              for (final person in current.spectators) {
-                if (person.id == client) {
-                  return person.name;
-                }
-              }
-            } else if (seat >= 0 && seat < current.seats.length) {
-              final player = current.seats[seat];
-              if (player?.id == client) {
-                return player!.name.isEmpty ? 'P${seat + 1}' : player.name;
-              }
-            }
-            return null;
-          },
-        );
-      case 'error':
-        if (raw['code'] == 'movement-policy') {
-          final seat = _unrestrictedSeatAttempt;
-          _unrestrictedSeatAttempt = null;
-          if (seat != null && raw['seat'] == seat && _seatAvailable(seat)) {
-            unawaited(_takeSeat(seat, relayRequiresCompatibleMode: true));
-          } else {
-            _setNotice(RoomProblem.movementRequired);
-            notifyListeners();
-          }
-          return;
-        }
-        final message = cleanLabel(raw['error'], 120);
-        _phase = _phase.withNotice(
-          RoomProblem.rejected,
-          serverDetail: message.isEmpty ? null : message,
-        );
-        notifyListeners();
-      case 'state' || 'start' || 'spectator-start' || 'spectator-waiting':
-        final updated = RoomSnapshot.parse(raw['room'], game);
-        if (updated == null) return;
-        if (raw['type'] == 'state') {
-          final capabilities = raw['roomDirectory'];
-          if (capabilities is Map && capabilities['runReturn'] == true) {
-            _supportsRunReturn = true;
-          }
-          if (raw['roomHandoff'] == 1) _supportsHandoff = true;
-        }
-        if (updated.waiting || updated.serial != _returnedSerial) {
-          _returnedSerial = null;
-          _reportedReturnChannel = null;
-        }
-        final first = !connected;
-        // A redirect changes the target, but only a snapshot admits the
-        // invitation. A later deliberate product change may return here.
-        final firstAdmission = snapshot == null;
-        if (first) {
-          _visitedProducts
-            ..clear()
-            ..add(game.multiplayerProduct);
-        }
-        final wasRestricted = restrictsMovement;
-        var watchReady = _phase.watchReady;
-        if (raw['type'] == 'spectator-start') watchReady = true;
-        if (raw['type'] == 'spectator-waiting' || updated.waiting) {
-          watchReady = false;
-          _gameStart = null;
-          _startRequested = false;
-        } else if (const ['start', 'spectator-start'].contains(raw['type']) &&
-            raw['serial'] == updated.serial &&
-            updated.serial > 0) {
-          _gameStart = raw['room'] as Map<String, dynamic>;
-        }
-        _phase = RoomLive(
-          snapshot: updated,
-          role: RoomRole.of(updated, _clientId),
-          watchReady: watchReady,
-          notice: _phase.notice,
-          serverDetail: _phase.serverDetail,
-        );
-        if (_unrestrictedSeatAttempt case final seat?
-            when !_seatAvailable(seat)) {
-          _unrestrictedSeatAttempt = null;
-        }
-        _connecting = false;
-        _admitted = true;
-        _attempt = 0;
-        _deadline?.cancel();
-
-        if (first) {
-          if (raw['accountChallenge'] case final String challenge
-              when challenge.length <= 128 && identityTicket != null) {
-            unawaited(_registerIdentity(epoch, challenge));
-          }
-          if (_seatOnAdmission case final int seat) {
-            _seatOnAdmission = null;
-            if (localSeat == null) takeSeat(seat);
-          } else if (_wantWatch && !watching && localSeat == null) {
-            spectate();
-          } else if (firstAdmission &&
-              _request.autoSeat &&
-              !watching &&
-              localSeat == null) {
-            final empty = updated.seats.indexWhere((seat) => seat == null);
-            if (updated.waiting && empty >= 0) {
-              takeSeat(empty);
-            } else if (game.id != 'th09') {
-              spectate();
-            }
-          }
-        } else {
-          _wantWatch = watching;
-        }
-        _recheckTransport();
-        _reportGameReturn();
-        notifyListeners();
-        if (!wasRestricted && restrictsLocalMovement && updated.waiting) {
-          onMovementRestricted?.call();
-        }
-    }
-  }
-
-  Future<void> _registerIdentity(int epoch, String challenge) async {
-    final channel = _channel;
-    if (channel == null || _gameOwnsRoom) return;
-    try {
-      final ticket = await identityTicket!(challenge);
-      // The lobby and game can change owners without changing the epoch.
-      if (_current(epoch) &&
-          _channel == channel &&
-          !_gameOwnsRoom &&
-          ticket != null) {
-        _send({'type': 'account-nickname', 'ticket': ticket});
-      }
-    } on Exception {
-      // The room keeps the Relay's guest identity if account binding fails.
-    }
-  }
-
-  bool _send(Map<String, Object> value) {
-    if (_gameOwnsRoom && _gameSerial != null) {
-      unawaited(_gamePort.send(value));
-      return true;
-    }
-    final channel = _channel;
-    // Relay can close the old socket before the game has forwarded its
-    // acknowledgement. Hold only an unsent chat for this run, never replay
-    // commands that may already have reached the room.
-    if (_takingGameRoom &&
-        channel?.isOpen != true &&
-        value['serial'] == _gameSerial &&
-        (value['type'] == 'free-chat' || value['type'] == 'quick-chat')) {
-      if (_handoffChat != null) return false;
-      _handoffChat = value;
-      return true;
-    }
-    if (!connected || channel == null || !channel.isOpen) return false;
-    _phase = _phase.withNotice(null);
-    try {
-      channel.send(value);
-      return true;
-    } on Object {
-      _interrupted(_epoch, RoomProblem.rejected);
-      return false;
-    }
-  }
-
-  void _commandsChanged() => notifyListeners();
+  void _roomChanged() => notifyListeners();
 
   void _interrupted(int epoch, RoomProblem problem, {RoomProblem? terminal}) {
     if (!_current(epoch)) return;

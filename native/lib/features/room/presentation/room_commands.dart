@@ -23,7 +23,7 @@ extension RoomCommands on RoomController {
     final previous = notice;
     _nativePairOnly = build.webRtc == false;
     _recheckTransport();
-    if (notice != previous) _commandsChanged();
+    if (notice != previous) _roomChanged();
     return !_unsupportedTransport;
   }
 
@@ -81,7 +81,7 @@ extension RoomCommands on RoomController {
   Future<void> prepareNativeGame(NativeRoomBuild build) async {
     final epoch = _epoch;
     final seat = localSeat;
-    final serial = snapshot?.serial;
+    final seatRevision = _seatRevision;
     if (!connected || snapshot?.waiting != true || seat == null) return;
     if (!checkNativeBuild(build)) return;
     if (snapshot?.seats[seat]?.ready == true) {
@@ -97,7 +97,7 @@ extension RoomCommands on RoomController {
       restrictMovement: restrictsLocalMovement,
     );
     if (!_current(epoch) ||
-        snapshot?.serial != serial ||
+        seatRevision != _seatRevision ||
         localSeat != seat ||
         _unsupportedTransport ||
         snapshot?.waiting != true ||
@@ -137,6 +137,7 @@ extension RoomCommands on RoomController {
         start == null ||
         state == null ||
         state.waiting ||
+        (!spectator && _returnedSerial == state.serial) ||
         start['startSerial'] != state.serial ||
         start['runtimeGeneration'] != generation ||
         (!spectator && seat == null)) {
@@ -195,19 +196,21 @@ extension RoomCommands on RoomController {
     int index, {
     bool relayRequiresCompatibleMode = false,
   }) async {
-    if (_takingSeat || !_seatAvailable(index)) return;
+    if (_pendingSeat != null || !_seatAvailable(index)) return;
     final epoch = _epoch;
-    _takingSeat = true;
+    final revision = _seatRevision;
+    bool current() => _current(epoch) && revision == _seatRevision;
+    _pendingSeat = index;
     try {
       var input = await readInput(
         game,
         restrictMovement: restrictsMovement || relayRequiresCompatibleMode,
       );
-      if (!_current(epoch) || !_seatAvailable(index) || input == null) return;
+      if (!current() || !_seatAvailable(index) || input == null) return;
       if (restrictsMovement && input.movementMode == 'touch-unlimited') {
         input = await readInput(game, restrictMovement: true);
       }
-      if (!_current(epoch) || !_seatAvailable(index) || input == null) return;
+      if (!current() || !_seatAvailable(index) || input == null) return;
       if ((restrictsMovement || relayRequiresCompatibleMode) &&
           input.movementMode == 'touch-unlimited') {
         return;
@@ -224,12 +227,12 @@ extension RoomCommands on RoomController {
           ? index
           : null;
     } on Exception {
-      if (_current(epoch)) {
+      if (current()) {
         _setNotice(RoomProblem.rejected);
-        _commandsChanged();
+        _roomChanged();
       }
     } finally {
-      _takingSeat = false;
+      if (current()) _pendingSeat = null;
     }
   }
 
@@ -238,10 +241,14 @@ extension RoomCommands on RoomController {
     if (!connected || seat == null || snapshot?.waiting != true) return;
     final epoch = _epoch;
     final revision = ++_movementRevision;
+    final seatRevision = _seatRevision;
+    bool current() =>
+        _current(epoch) &&
+        seatRevision == _seatRevision &&
+        revision == _movementRevision;
     try {
       final input = await readInput(game, restrictMovement: false);
-      if (!_current(epoch) ||
-          revision != _movementRevision ||
+      if (!current() ||
           localSeat != seat ||
           snapshot?.waiting != true ||
           input == null ||
@@ -254,9 +261,9 @@ extension RoomCommands on RoomController {
         'touchEnabled': input.touchEnabled,
       });
     } on Exception {
-      if (_current(epoch) && revision == _movementRevision) {
+      if (current()) {
         _setNotice(RoomProblem.rejected);
-        _commandsChanged();
+        _roomChanged();
       }
     }
   }
@@ -269,11 +276,27 @@ extension RoomCommands on RoomController {
 
   void spectate() {
     if (watching || localSeat != null && snapshot?.waiting != true) return;
-    _send({'type': 'spectate'});
+    if (_send({'type': 'spectate'})) {
+      _watchCancelled = false;
+      _wantWatch = true;
+    }
   }
 
   void stopSpectating() {
-    if (watching) _send({'type': 'leave-spectator'});
+    final live = _phase;
+    if (live is! RoomLive || !watching || !_send({'type': 'leave-spectator'})) {
+      return;
+    }
+    // Revoke the launch before Relay confirms the change of membership.
+    _watchCancelled = true;
+    _wantWatch = false;
+    _gameStart = null;
+    _phase = RoomLive(
+      snapshot: live.snapshot,
+      role: live.role,
+      watchReady: false,
+    );
+    _roomChanged();
   }
 
   void changeOptions(

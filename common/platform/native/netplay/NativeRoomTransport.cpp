@@ -118,7 +118,9 @@ void NativeRoomTransport::Impl::manualSignal(const Json &message, const std::str
             if (value.is_number_unsigned() && routes.choices.size() < 25)
                 routes.choices.push_back(value.get<std::int64_t>());
         }
-        routes.current = worker();
+        // A list queued before the handoff can arrive after the peer's UDP
+        // marker. Only the initial path needs its worker from signaling.
+        if (!revision) routes.current = worker();
         return;
     }
     if (type == "udp-switch-rejected") {
@@ -199,9 +201,9 @@ void NativeRoomTransport::Impl::pumpSwitch()
                 return finishSwitch(false);
             prepared = true;
         }
-        // A peer that received the commit can finish the handoff even if
-        // our signaling socket closed immediately before its copy arrived.
-        if (prepared && !socket->IsOpen() && roomUdp->PeerFinished()) return finishSwitch(true);
+        // The peer sends this ordered marker only after committing. Waiting for
+        // a stalled WebSocket to close can outlast the old path's drain window.
+        if (prepared && roomUdp->PeerFinished()) return finishSwitch(true);
     }
     if (Clock::now() >= switchDeadline || (!prepared && !socket->IsOpen())) finishSwitch(false);
 }

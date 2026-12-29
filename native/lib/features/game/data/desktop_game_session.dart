@@ -128,8 +128,8 @@ class DesktopGameSession {
         }
       }
       final entry = runtime.entry;
-      final launch = roomStart == null ? '' : jsonEncode(roomStart);
-      if (utf8.encode(launch).length > 32 * 1024) {
+      final launch = roomStart == null ? null : jsonEncode(roomStart);
+      if (launch != null && utf8.encode(launch).length > 32 * 1024) {
         throw PlatformException(code: 'invalid_launch');
       }
       final saves = await Directory(userDataPath).create(recursive: true);
@@ -209,44 +209,66 @@ class DesktopGameSession {
           },
         },
       );
-      Future<void> collectVolumes() async {
-        if (volumeSession != null) {
-          await recoverVolumes(
-            receipt,
-            volumes,
-            useGlobalSettings,
-            volumeSession.finish,
-          );
-        }
+      final code = await _waitForGame(process, launch);
+      if (volumeSession != null) {
+        await recoverVolumes(
+          receipt,
+          volumes,
+          useGlobalSettings,
+          volumeSession.finish,
+        );
       }
-
-      if (roomStart == null) {
-        final output = process.stdout.drain<void>();
-        final errors = process.stderr.drain<void>();
-        await process.stdin.close();
-        final code = await process.exitCode;
-        await Future.wait([output, errors]);
-        await collectVolumes();
-        if (code != 0) {
-          throw PlatformException(code: 'game_failed', details: code);
-        }
-        return true;
+      if (code != 0) {
+        throw PlatformException(code: 'game_failed', details: code);
       }
-      var exited = false;
-      final exit = process.exitCode.then((code) {
-        exited = true;
-        return code;
-      });
-      final inputEnded = process.stdin.done.then<void>(
-        (_) {},
-        onError: (Object _) {},
+      return true;
+    } on ProcessException catch (error) {
+      throw PlatformException(
+        code: 'game_launch_failed',
+        message: error.message,
       );
+    } finally {
+      _running = false;
+      if (touchDirectory != null) {
+        try {
+          await touchDirectory.delete(recursive: true);
+        } on FileSystemException catch (error) {
+          debugPrint('Cannot remove temporary touch config | $error');
+        }
+      }
+    }
+  }
+
+  static Future<int> _waitForGame(Process process, String? launch) async {
+    void pipeError(Object error) => debugPrint('Game output failed | $error');
+    final errors = process.stderr.listen(null, onError: pipeError);
+    final output = launch == null
+        ? process.stdout.listen(null, onError: pipeError)
+        : process.stdout
+              .transform(const Utf8Decoder(allowMalformed: true))
+              .transform(const LineSplitter())
+              .listen((line) {
+                if (line.startsWith(_roomFramePrefix) &&
+                    line.length <= 128 * 1024) {
+                  NativeRoomPort.receiveFrame(
+                    line.substring(_roomFramePrefix.length),
+                  );
+                }
+              }, onError: pipeError);
+    var exited = false;
+    var sending = Future<void>.value();
+    try {
+      if (launch == null) {
+        await process.stdin.close();
+        return await process.exitCode;
+      }
+      process.stdin.done.ignore();
       process.stdin.writeln(launch);
-      var sending = process.stdin.flush();
-      unawaited(
-        sending.onError((Object _, StackTrace _) {
+      sending = process.stdin.flush().then<void>(
+        (_) {},
+        onError: (Object _) {
           process.kill();
-        }),
+        },
       );
       NativeRoomPort.desktopSend = (payload) {
         if (exited || utf8.encode(payload).length >= 128 * 1024) {
@@ -263,42 +285,16 @@ class DesktopGameSession {
         sending = sent.then<void>((_) {});
         return sent;
       };
-      final read = process.stdout
-          .transform(const Utf8Decoder(allowMalformed: true))
-          .transform(const LineSplitter())
-          .forEach((line) {
-            if (line.startsWith(_roomFramePrefix) &&
-                line.length <= 128 * 1024) {
-              NativeRoomPort.receiveFrame(
-                line.substring(_roomFramePrefix.length),
-              );
-            }
-          });
-      final stderr = process.stderr.drain<void>();
-      final code = await exit;
-      unawaited(
-        process.stdin.close().then<void>((_) {}, onError: (Object _) {}),
-      );
-      await Future.wait<void>([read, stderr, inputEnded]);
-      await collectVolumes();
-      if (code != 0) {
-        throw PlatformException(code: 'game_failed', details: code);
-      }
-      return true;
-    } on ProcessException catch (error) {
-      throw PlatformException(
-        code: 'game_launch_failed',
-        message: error.message,
-      );
+      return await process.exitCode;
     } finally {
-      NativeRoomPort.desktopSend = null;
-      _running = false;
-      if (touchDirectory != null) {
-        try {
-          await touchDirectory.delete(recursive: true);
-        } on FileSystemException catch (error) {
-          debugPrint('Cannot remove temporary touch config | $error');
-        }
+      exited = true;
+      if (launch != null) NativeRoomPort.desktopSend = null;
+      // Helpers can inherit both pipes and outlive the game. Stop receiving
+      // room frames at the game's exit instead of waiting for their EOF.
+      await Future.wait([output.cancel(), errors.cancel()]);
+      if (launch != null) {
+        await sending;
+        await process.stdin.close().then<void>((_) {}, onError: (Object _) {});
       }
     }
   }

@@ -91,6 +91,10 @@ ctest --test-dir build/runtime-test -C Release --output-on-failure
 
 th06 和 th07 的玩家端使用 [FrameDriver](core/netplay/FrameDriver.cpp)。每局重置输入核心与主控，收包后先调用 `Reconcile()`。分段重演未完成时可继续采集和发送本机输入，等待恢复后再调用 `Advance()`。首帧等全员到齐，后续可按作品的暂停、结束等状态要求完整输入。主控只在单步成功后记录输入和推进帧号。作品负责保存与恢复游戏状态、执行单步、提交纠正后的音效和已确认的结果，观战发送可以按独立游标重试。
 
+th08 的[多人对局](../ports/th08-mp/web/cpp/multiplayer/RollbackDriver.cpp)把更新与绘制分开，使用同一套 [FrameDriver::Timeline](include/eagler/netplay/FrameDriver.hpp) 管理帧号、重演范围和连续确认。允许预测时，首帧仍须等一号位的准确路线，其他席位可以预测。绘制结束后由 `FinishFrame()` 记录本帧。分段重演追上原进度后，必须先调用 `EndCorrection()` 才能开始下一帧。遇到场景边界时，由作品明确结束这一段重演。
+
+在仓库根目录运行 `node --test tests/th08/frame-driver.test.mjs`，核对准时和迟到输入的结果、纠正结束前的推进限制、跨场景采样复用和已模拟帧的提交范围。
+
 [三席回归](tests/frame-driver-test.cpp)使用协议编解码传递输入，覆盖五帧迟到、重演期间收到更早的修正、重开与失败退出。在公共组件构建目录运行 `ctest -R eagler-common.frame-driver --output-on-failure`。传输配置用仓库根目录的 `node common/tools/transport-profiles.mjs --check` 核对。
 
 ## CMake 组件

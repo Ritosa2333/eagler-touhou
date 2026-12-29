@@ -11,6 +11,29 @@ import {runBrowserReport} from './browser-report.mjs';
 import {runtimeTestTargets,selectRuntimeInputs,runtimeTargetKey,identifyRuntimeInputs} from './runtime-targets.mjs';
 import {PRODUCT_GAMES} from '../../common/contracts/product-catalog.mjs';
 
+export function assertRecoverySource(viewer) {
+  // A spectator can still be playing a long buffer after the source has ended.
+  // Disconnecting now cannot demonstrate receipt of any new live input.
+  assert.ok(!viewer.menu && viewer.playback && !viewer.playback.ended,
+    'The source game ended before the spectator disconnect. Use a shorter --frames interval or a longer match.');
+}
+
+export function assertLateSpectator(current, late) {
+  assert.ok(late, 'The game ended before the second spectator joined. Check --frames and retry.');
+  if (late.playback && current.playback) assert.equal(late.playback.run, current.playback.run);
+  else assert.ok(late.menu || current.menu, 'completed spectators own their local result menu');
+}
+
+export async function closeRoomContexts(contexts) {
+  // Closing a player first ends the live stream and reports a spurious
+  // disconnect to any spectator pages still observing it.
+  for (const spectator of [true, false]) {
+    const group = contexts.filter(endpoint => endpoint.spectator === spectator);
+    await Promise.all(group.map(({context}) => context.close().catch(() => {})));
+  }
+}
+
+if (import.meta.main) {
 const arg=(name,fallback)=>process.argv.find(v=>v.startsWith(`--${name}=`))?.slice(name.length+3)??fallback;
 assert.ok(arg('output'),'Required: --manifest=private-runtime-inputs.json --output=results');
 const root=resolve(import.meta.dirname,'../..'),output=resolve(arg('output'));
@@ -172,7 +195,7 @@ try{
     loadouts:Array.from({length:players},(_,i)=>{const l=PRODUCT_GAMES[t.game].multiplayer.loadouts[i%PRODUCT_GAMES[t.game].multiplayer.loadouts.length];return {character:l.character,shot:l.shot};}),
     ...timing,spectatorCount:1,spectatorTimeline:true,challengeMode:challenge,iceServers:[]};
    const add=async(member,spectator=false,launchNow=true)=>{
-    const context=await browser.newContext({viewport:{width:1000,height:760}});contexts.push(context);
+    const context=await browser.newContext({viewport:{width:1000,height:760}});contexts.push({context,spectator});
     if(route==='relay')await context.addInitScript(()=>Object.defineProperty(window,'RTCPeerConnection',{configurable:true,value:undefined}));
     const page=await context.newPage(),endpoint={page,member,spectator,seat:spectator?null:member.seat};endpoints.push(endpoint);
     page.on('pageerror',error=>row.errors.push(String(error)));page.on('response',r=>{if(r.status()>=400)row.httpErrors.push({url:r.url(),status:r.status()});});
@@ -280,6 +303,7 @@ try{
     row.sustained=await progress(viewer,s=>s.playback.position>=start+duration||complete(s),'sustained native playback');});
    if(recover)await step('spectator-connection-recovery',async()=>{
     const before=await inspect(viewer),sourcesBefore=await Promise.all(sources.map(inspect));
+    assertRecoverySource(before);
     const {dropped}=await relayFault('drop-spectator',{spectator:viewer.member.client});
     assert.equal(dropped,true,'terminate the actual receiver socket at the real Relay');
     const after=await progress(viewer,s=>s.receiveEpoch>before.receiveEpoch&&s.playback.received>before.playback.received+120&&s.playback.position>=s.playback.min+120&&!s.playback.seeking,'recovered native playback');
@@ -305,11 +329,11 @@ try{
     const after=await progress(viewer,s=>s.spectatorSession?.session===sourceAfter.spectatorSession.session&&s.playback.run.startsWith('s'+sourceAfter.spectatorSession.session+'_')&&s.receiveEpoch>before.receiveEpoch&&s.playback.position>=s.playback.min+120&&!s.playback.seeking,'viewer resumes after '+method+' restart');
     (row.restarts??=[]).push({method,before,sourceBefore,sourceAfter,after});
    });
-   const late=await step('late-join-after-recovery',()=>join(viewer));
-   if(late){row.late=await inspect(late);const current=await inspect(viewer);
-    if(row.late.playback&&current.playback)assert.equal(row.late.playback.run,current.playback.run);
-    else assert.ok(row.late.menu||current.menu,'completed spectators own their local result menu');}
-   if(waitsForEnd(challenge)||(await inspect(viewer)).playback.ended)await step('normal-end-buffer-drain',async()=>{
+   const admissionStep='late-join-after-recovery';
+   const late=await step(admissionStep,()=>join(viewer));
+   row.late=late?await inspect(late):null;
+   const current=await inspect(viewer);
+   if(waitsForEnd(challenge)||current.menu||current.playback.ended)await step('normal-end-buffer-drain',async()=>{
     if(!complete(await inspect(viewer))){
      await control('pause');const paused=await progress(viewer,s=>s.playback.paused,'pause before completion');
      const ended=await progress(viewer,s=>s.playback.ended,'source normal End');
@@ -367,6 +391,9 @@ try{
      }
     }
    });
+   // Keep the first spectator's replay tail even if the game ended during the second admission.
+   row.stage=admissionStep;
+   assertLateSpectator(current,row.late);
    await step('screenshots',async()=>{for(const [i,e]of endpoints.entries())await e.page.screenshot({path:resolve(output,`${id}-${e.spectator?'viewer':'player'}-${i}.png`)});});
    if(stopStream){
     assert.equal((await inspect(viewer)).playback.ended,false,'forced stream failure requires a live source game');
@@ -377,7 +404,7 @@ try{
       else state.relay.send(new Uint8Array([0xe8,0x53,0x54,0x4f,0x50,1]));
      },PRODUCT_GAMES[t.game].multiplayer.peerTransportGlobal);
      const stopped=[];
-     for(const e of [viewer,late].filter(Boolean))stopped.push(await until(async()=>{
+     for(const e of [viewer,late])stopped.push(await until(async()=>{
       const state=await inspect(e);if(!state.failed||!state.terminal.length)return null;
       assert.ok(state.terminal.some(event=>event.event==='error'||event.event==='exit'&&event.status!=='success'),'native receiver must report abnormal stream termination');return state;
      },'abnormal spectator exit'));
@@ -387,9 +414,10 @@ try{
    }
    assert.deepEqual(row.errors,[]);assert.deepEqual(row.consoleErrors,[]);assert.deepEqual(row.httpErrors,[]);row.passed=true;
   }catch(error){row.passed=false;row.error=String(error.stack||error);row.failure=[];for(const [i,e]of endpoints.entries())try{row.failure.push(await inspect(e));await e.page.screenshot({path:resolve(output,`${id}-failure-${i}.png`)});}catch{}
-  }finally{for(const c of contexts)await c.close().catch(()=>{});await browser?.close();for(const s of sockets)s.close();
+  }finally{await closeRoomContexts(contexts);await browser?.close();for(const s of sockets)s.close();
    await until(()=>sockets.every(s=>s.readyState===WebSocket.CLOSED),'lobby cleanup',10000);relay?.kill();if(row.errors.length||row.consoleErrors.length||row.httpErrors.length)row.passed=false;await save();console.log(`${id} ${row.passed?'PASS':'FAIL'} ${row.stage} ${row.error?.split('\n')[0]??''}`);}
  }
 }finally{server.close();relay?.kill();await writeFile(resolve(output,'relay.log'),relayLog);}
 });
 if(!result.passed){console.error(result.failure??'MP cases failed');process.exitCode=1;}
+}
