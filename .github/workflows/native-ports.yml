@@ -30,6 +30,7 @@ on:
       - 'ports/th13/**'
       - 'ports/th13-mp/**'
       - 'tests/th09/**'
+      - 'tests/th12/**'
       - 'tests/th13/**'
       - 'ports/th14/**'
       - 'ports/th14-mp/**'
@@ -178,6 +179,7 @@ jobs:
             tools/ports/check-native-entry.mjs
             ports/th08/desktop
             ports/th10/tests
+            tests/th12
             tests/th13
             ports/th14/tests/native
             ports/${{ matrix.port }}
