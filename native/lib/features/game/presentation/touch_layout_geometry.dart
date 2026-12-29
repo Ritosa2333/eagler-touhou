@@ -20,6 +20,11 @@ Rect touchSafeArea(BuildContext context, Size size) {
   );
 }
 
+double _clampCenter(double center, double extent, double span) {
+  final margin = math.min(span / 2, extent / 2 + 6);
+  return center.clamp(margin, span - margin);
+}
+
 // Web's authored defaults use edge/centre anchors. A captured desktop
 // coordinate table cannot be scaled into a phone's landscape layout.
 TouchProfile responsiveTouchDefaults(
@@ -34,41 +39,55 @@ TouchProfile responsiveTouchDefaults(
     double left,
     double top,
     double width,
-    double height,
-  ) {
+    double height, {
+    double scale = 1,
+  }) {
     final previous = controls[control]!;
     controls[control] = (
       position: Offset(
         (left + width / 2 - safe.left) / safe.width,
         (top + height / 2 - safe.top) / safe.height,
       ),
-      scale: previous.scale,
+      scale: previous.scale * scale,
       priority: previous.priority,
     );
   }
 
-  final left = portrait ? 8.0 : 56.0;
-  place(
-    TouchControl.focus,
-    left,
-    portrait ? size.height - 176 : size.height / 2 - 28,
-    136,
-    56,
+  // Match NativeTouch.cpp. Fit the whole action group in the safe area
+  // before positioning each row, so the bottom inset cannot cause overlap.
+  final scale = math.min(
+    1.0,
+    math.min(
+      math.max(1, safe.width - 12) / 168,
+      math.max(1, safe.height - 12) / 228,
+    ),
   );
-  place(
-    TouchControl.fire,
-    left,
+  double origin(double anchor, double start, double span, double extent) =>
+      start +
+      _clampCenter(anchor - start + extent / 2, extent, span) -
+      extent / 2;
+  final left = origin(portrait ? 8 : 56, safe.left, safe.width, 168 * scale);
+  final top = origin(
     portrait ? size.height - 244 : size.height / 2 - 96,
-    64,
-    60,
+    safe.top,
+    safe.height,
+    228 * scale,
   );
-  place(
-    TouchControl.bomb,
-    left,
-    portrait ? size.height - 112 : size.height / 2 + 36,
-    96,
-    96,
-  );
+  for (final (control, x, y, width, height) in [
+    (TouchControl.fire, 0, 0, 64, 60),
+    (TouchControl.focus, 0, 68, 136, 56),
+    (TouchControl.bomb, 0, 132, 96, 96),
+    (TouchControl.function, 104, 132, 64, 64),
+  ]) {
+    place(
+      control,
+      left + x * scale,
+      top + y * scale,
+      width * scale,
+      height * scale,
+      scale: scale,
+    );
+  }
   final narrow = size.width <= 760;
   final stick = touchControlSize(template, TouchControl.joystick, size);
   final edge = narrow ? 10.0 : 18.0;
@@ -141,15 +160,21 @@ Rect touchControlRect(
     ),
   );
   final size = base * scale;
-  double offset(double position, double extent, double span) {
-    final margin = math.min(span / 2, extent / 2 + 6);
-    return (position * span).clamp(margin, span - margin);
-  }
 
   return Rect.fromCenter(
     center: Offset(
-      safe.left + offset(placement.position.dx, size.width, safe.width),
-      safe.top + offset(placement.position.dy, size.height, safe.height),
+      safe.left +
+          _clampCenter(
+            placement.position.dx * safe.width,
+            size.width,
+            safe.width,
+          ),
+      safe.top +
+          _clampCenter(
+            placement.position.dy * safe.height,
+            size.height,
+            safe.height,
+          ),
     ),
     width: size.width,
     height: size.height,

@@ -72,18 +72,21 @@ struct NativePeerTransport::Impl
     rtc::Configuration config;
     std::vector<std::shared_ptr<Peer>> peers;
     std::shared_ptr<Signals> signals = std::make_shared<Signals>();
+    bool singleOrdered = false;
     bool opened = false;
     bool closed = false;
     std::size_t nextChannel = 0;
 };
 
 NativePeerTransport::NativePeerTransport(std::string tag, std::uint8_t localPlayer,
-                                         std::uint8_t playerCount, rtc::Configuration config)
+                                         std::uint8_t playerCount, rtc::Configuration config,
+                                         bool singleOrderedChannel)
     : impl_(std::make_unique<Impl>())
 {
     if (playerCount < 2 || localPlayer >= playerCount || tag.empty() || tag.size() > 32
         || tag.find_first_not_of("ABCDEFGHIJKLMNOPQRSTUVWXYZabcdefghijklmnopqrstuvwxyz0123456789-_") != std::string::npos)
         throw std::invalid_argument("Invalid peer transport configuration");
+    impl_->singleOrdered = singleOrderedChannel;
     impl_->inputLabel = tag + "-input";
     impl_->controlLabel = tag + "-control";
     impl_->localPlayer = localPlayer;
@@ -128,19 +131,30 @@ void NativePeerTransport::AddPeer(std::uint8_t player)
         signals->push(player, std::move(candidate));
     });
     connection->onDataChannel([weak = std::weak_ptr(peer), inputLabel = state.inputLabel,
-                                controlLabel = state.controlLabel](Channel channel) {
+                                controlLabel = state.controlLabel, single = state.singleOrdered](Channel channel) {
         auto peer = weak.lock();
         if (!peer) return;
         std::lock_guard lock(peer->mutex);
+        if (single) {
+            const auto reliability = channel->reliability();
+            if (channel->label() == inputLabel && !peer->control && !reliability.unordered &&
+                !reliability.maxRetransmits && !reliability.maxPacketLifeTime)
+                peer->control = std::move(channel);
+            return;
+        }
         if (channel->label() == inputLabel && !peer->input) peer->input = std::move(channel);
         else if (channel->label() == controlLabel && !peer->control) peer->control = std::move(channel);
     });
     if (state.localPlayer < player) {
-        rtc::DataChannelInit input;
-        input.reliability.unordered = true;
-        input.reliability.maxRetransmits = 0;
-        peer->control = connection->createDataChannel(state.controlLabel);
-        peer->input = connection->createDataChannel(state.inputLabel, input);
+        if (state.singleOrdered) {
+            peer->control = connection->createDataChannel(state.inputLabel);
+        } else {
+            rtc::DataChannelInit input;
+            input.reliability.unordered = true;
+            input.reliability.maxRetransmits = 0;
+            peer->control = connection->createDataChannel(state.controlLabel);
+            peer->input = connection->createDataChannel(state.inputLabel, input);
+        }
         connection->setLocalDescription(rtc::Description::Type::Offer);
     }
     state.peers[player] = std::move(peer);
@@ -215,7 +229,8 @@ bool NativePeerTransport::IsOpen() const
         const auto &peer = impl_->peers[index];
         if (!peer) return false;
         const auto [input, control] = peer->channels();
-        if (!input || !input->isOpen() || !control || !control->isOpen()) return false;
+        if (!control || !control->isOpen()) return false;
+        if (!impl_->singleOrdered && (!input || !input->isOpen())) return false;
     }
     impl_->opened = true;
     return true;
@@ -297,7 +312,7 @@ bool NativePeerTransport::SendText(std::uint8_t player, bool control, std::strin
 {
     if (player >= impl_->peers.size() || !impl_->peers[player]) return false;
     const auto [input, reliable] = impl_->peers[player]->channels();
-    const auto &channel = control ? reliable : input;
+    const auto &channel = (control || impl_->singleOrdered) ? reliable : input;
     if (!channel || !channel->isOpen() || message.size() > channel->maxMessageSize() ||
         channel->bufferedAmount() > (control ? 32768 : 4096)) return false;
     try { channel->send(std::move(message)); return true; }
@@ -309,7 +324,8 @@ bool NativePeerTransport::Disconnected() const { return impl_->opened && !IsOpen
 bool NativePeerTransport::SendTo(std::uint8_t player, const std::uint8_t *data, std::size_t size)
 {
     if (player >= impl_->peers.size() || !impl_->peers[player]) return false;
-    return send(impl_->peers[player]->channels().first, data, size);
+    const auto [input, control] = impl_->peers[player]->channels();
+    return send(impl_->singleOrdered ? control : input, data, size);
 }
 
 bool NativePeerTransport::SendRepairTo(std::uint8_t player, const std::uint8_t *data, std::size_t size)

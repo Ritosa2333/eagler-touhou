@@ -16,7 +16,7 @@ class NativePeerTransport final : public PeerTransport
 {
 public:
     NativePeerTransport(std::string tag, std::uint8_t localPlayer, std::uint8_t playerCount,
-                        rtc::Configuration config = {});
+                        rtc::Configuration config = {}, bool singleOrderedChannel = false);
     ~NativePeerTransport() override;
 
     void AddPeer(std::uint8_t player);

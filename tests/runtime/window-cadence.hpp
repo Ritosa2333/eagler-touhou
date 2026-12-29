@@ -72,12 +72,12 @@ int main() {
 #ifndef TEST_WEB
     checkRefreshBudget();
 #endif
-    configureSwap();
+    ConfigurePresentationSwap();
 #ifdef EAGLER_CALLBACK_HOST
     eagler::io::callbackLaunch.noVsync = true;
-    configureSwap();
+    ConfigurePresentationSwap();
     eagler::io::callbackLaunch.noVsync = false;
-    configureSwap();
+    ConfigurePresentationSwap();
 #endif
     for (int value : intervals) std::printf("%d ", value);
     std::puts("");

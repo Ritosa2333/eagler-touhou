@@ -1,6 +1,8 @@
 #include <eagler/netplay/NativeRoomTransport.hpp>
+#include <nlohmann/json.hpp>
 #include <rtc/websocketserver.hpp>
 
+#include <array>
 #include <atomic>
 #include <chrono>
 #include <cstdio>
@@ -26,6 +28,74 @@ void wait(Test ready, const char *reason) {
         std::this_thread::sleep_for(5ms);
     }
 }
+
+#if EXPECT_WEBRTC
+enum class Notice { Delayed, Missing, Error };
+
+// A three-player mesh has no pair-only replacement route. Deliver the
+// departure to one survivor before SCTP closes and to the other afterwards.
+void departure(Notice notice) {
+    using Json = nlohmann::json;
+    rtc::WebSocketServer::Configuration config;
+    config.port = 0;
+    config.bindAddress = "127.0.0.1";
+    rtc::WebSocketServer server(config);
+    auto endpoints = std::make_shared<Endpoints>();
+    server.onClient([endpoints](std::shared_ptr<rtc::WebSocket> socket) {
+        std::lock_guard lock(endpoints->mutex);
+        endpoints->sockets.push_back(std::move(socket));
+    });
+    std::array<Netplay::NativeRoomTransport,3> rooms;
+    std::array<std::shared_ptr<rtc::WebSocket>,3> sockets;
+    std::array<bool,3> ready{};
+    for (int seat : {0,1,2}) {
+        const auto url = "ws://127.0.0.1:" + std::to_string(server.port()) + "/" + std::to_string(seat) + "?signal=1";
+        rooms[seat].Connect(url, "exit-order", seat, 3, false, {}, {});
+    }
+    wait([&] {
+        std::lock_guard lock(endpoints->mutex);
+        for (auto &socket : endpoints->sockets)
+            if (socket->isOpen()) sockets.at(socket->path().value().at(1)-'0') = socket;
+        return sockets[0] && sockets[1] && sockets[2];
+    },"RTC signaling did not open");
+    const auto send = [&](int seat, const Json &row) { sockets[seat]->send(row.dump()); };
+    for (int seat : {0,1,2})
+        send(seat, {{"type","peers"},{"peers",{(seat+1)%3,(seat+2)%3}}});
+    wait([&] {
+        for (int seat : {0,1,2}) {
+            while (auto raw = sockets[seat]->receive()) {
+                auto row = Json::parse(std::get<std::string>(*raw));
+                if (row.at("type") == "rtc-ready") ready[seat] = true;
+                if (row.at("type") == "signal") {
+                    row["from"] = seat;
+                    send(row.at("to").get<int>(),row);
+                }
+            }
+        }
+        return ready[0] && ready[1] && ready[2];
+    },"RTC data channels did not open");
+    for (int seat : {0,1,2}) send(seat, {{"type","route"},{"mode","rtc"}});
+    wait([&] {
+        for (auto &room : rooms) room.Pump();
+        return rooms[0].IsOpen() && rooms[1].IsOpen() && rooms[2].IsOpen();
+    },"RTC route did not start");
+
+    const Json left{{"type","peer-disconnected"},{"from",1}};
+    send(2,left);
+    wait([&] { rooms[2].Pump(); return rooms[2].PeerDisconnected(); }, "early notice lost");
+    rooms[1].Shutdown();
+    auto &survivor = rooms[0];
+    wait([&] { survivor.Pump(); return survivor.Disconnected() || survivor.Recovering(); }, "channel still open");
+    if (survivor.Failed() || survivor.Disconnected() || survivor.PeerDisconnected())
+        throw std::runtime_error("RTC close was classified before relay notice");
+    if (notice == Notice::Delayed) send(0,left);
+    if (notice == Notice::Error) send(0,{{"type","route-error"},{"error","signaling failed"}});
+    wait([&] { survivor.Pump(); return survivor.Disconnected(); }, "unbounded RTC departure wait");
+    if (survivor.PeerDisconnected() != (notice == Notice::Delayed) || survivor.Recovering() ||
+        !survivor.Failed() || (notice == Notice::Error && survivor.LastError() != "signaling failed"))
+        throw std::runtime_error("RTC close misclassified");
+}
+#endif
 }
 
 int main() try {
@@ -85,6 +155,12 @@ int main() try {
     if (std::chrono::steady_clock::now()-began >= 2s) throw std::runtime_error("blocked shutdown");
     if (endpoints->wrongCapabilities) throw std::runtime_error("bad protocol advertisement");
     server.stop();
+#if EXPECT_WEBRTC
+    departure(Notice::Delayed);
+    departure(Notice::Missing);
+    departure(Notice::Error);
+    departure(Notice::Delayed);
+#endif
 } catch (const std::exception &error) {
     std::fprintf(stderr,"%s\n",error.what());
     return 1;

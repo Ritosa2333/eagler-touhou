@@ -64,3 +64,19 @@ node ports/th02/tests/native-coop-network-browser.mjs
 ```
 
 大厅测试覆盖建房、开局、任一席暂停和中途观战；设 `TH02_TEST_AKYU=1` 验证按曲下载与音效并行播放。传输测试验证缺帧时关卡停表、BGM 不中断以及恢复后的状态一致性；设 `TH02_TEST_SEATS=2`、`TH02_TEST_ROUTE=rtc` 覆盖 WebRTC 直连。
+
+## SDL 单机与本地双人
+
+SDL 入口和 Web 共用 SoEW Native 的游戏循环、输入、回放和合作核心。构建需要 C++23、SDL3、SDL3_ttf、nlohmann_json、zlib 1.4 以及按 [bootstrap.ps1](native-solo/bootstrap.ps1) 准备的 th98port 源码，固定版本为 `5d7e1ba0b139c4b048478f62bdd0f027082c7d08`。本地依赖与游戏素材均放在工作树外。发行条件见 [NOTICE](native-solo/NOTICE)。
+
+```sh
+cmake -S ports/th02 -B "$BUILD" -DTH98PORT_DIR="$TH98PORT" \
+  -DFETCHCONTENT_SOURCE_DIR_ZLIB="$ZLIB" -DBUILD_TESTING=ON -DTH02_TEST_DATA="$DATA/th02.data"
+cmake --build "$BUILD" -j2
+ctest --test-dir "$BUILD" --output-on-failure
+"$BUILD/th02" --content "$DATA" --save "$SAVE/th02" --fonts common/fonts --language zh-CN
+```
+
+在另一个构建目录添加 `-DTH02_MULTIPLAYER=ON` 可构建 `th02-mp`，请传入单独的 `--save "$SAVE/th02mp"`。省略该选项时两个程序使用各自的 SDL 个人目录。普通版在 `user/` 和 `rep/` 保存设置与回放。本地双人从第一关开始，玩家一用方向键、Z、X、Shift，玩家二用 WASD、J、L、K。两个手柄可分别控制自己的角色。Android 库分别为 `th02` 和 `th02mp`。SDL 路径使用本地音源，未接入 Web 按曲加载的录音或远程房间。
+
+在 `TH02_TEST_BUILD` 指定编译好的 Web 目录、`TH02_TEST_DATA` 指定本地数据包，运行 `node --test tests/th02/confirmed-browser.test.mjs` 可比较浏览器两席和观战者的状态、暂停与音效确认顺序。

@@ -262,7 +262,7 @@ bool Application::initialize(const char* archive_path, u32 render_scale, const c
     if (initialized) return true;
 #ifndef __EMSCRIPTEN__
     // 原生：语言包随数据目录，成绩 / 配置 / 回放写存档目录，OGG 乐曲取 --music-dir 或数据目录的 music/
-    session.localization.root = (paths::language.empty() ? paths::asset("thcrap/th16") : paths::language) + "/";
+    session.localization.root = paths::language_root() + "/";
     session.save_directory = paths::saves;
     if (music_directory.empty()) music_directory = paths::music_directory();
 #endif

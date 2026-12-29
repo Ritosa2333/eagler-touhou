@@ -4,6 +4,7 @@ import {existsSync} from 'node:fs';
 import {cp, readFile, writeFile} from 'node:fs/promises';
 import {join, relative, resolve} from 'node:path';
 import {PRODUCT_GAMES} from '../../common/contracts/product-catalog.mjs';
+import {TH19_VERSUS_RULES} from '../../common/contracts/th19-versus-rules.mjs';
 import {nativeRuntimeGeneration, packageNativeRuntimes} from '../../launcher/lib/native-runtime-release.mjs';
 
 const [port, installation, manifest, destination, emulator, ...emulatorArgs] = process.argv.slice(2);
@@ -33,6 +34,7 @@ const {runtimes} = JSON.parse(await readFile(catalog, 'utf8'));
 const runtime = Object.values(runtimes).find(row => row.target === port && row.room === 'required');
 const rules = PRODUCT_GAMES[runtime?.game]?.multiplayer;
 const cooperative = rules?.gameplay === 'cooperative';
+const versus = runtime?.game === 'th19' && rules?.gameplay === 'versus';
 const legacyDirectories = !runtime && ['th13-mp', 'th14-mp', 'th17-mp'].includes(port);
 const callback = ['th06-mp', 'th07-mp'].includes(port);
 const [contentFlag, saveFlag] = legacyDirectories ? ['--data-dir', '--save-dir'] : ['--content', '--save'];
@@ -56,12 +58,13 @@ const valid = run(prepared.entry);
 await writeFile(join(output, 'valid-package.log'), valid);
 assert.doesNotMatch(valid, /Native Runtime:/);
 const videoFailure = /native-entry-not-a-driver|SDL_Init|Cannot (?:open|initialize) (?:SDL|video)/i;
-if (cooperative) {
+if (cooperative || versus) {
   // Callback hosts validate the room and archive before initializing SDL.
   const reachedDevice = new RegExp(videoFailure.source + '|Cannot open ' + port + ': .*missing-content' +
     '|Cannot open ' + runtime.game + ' content or video:', 'i');
-  const accepted = callback ? new RegExp('Cannot prepare ' + runtime.game + ' launch:') : reachedDevice;
-  assert.match(valid, callback ? /Missing launcher room/ : reachedDevice);
+  const accepted = versus ? /Invalid TH19 archive: .*missing-content/i :
+    callback ? new RegExp('Cannot prepare ' + runtime.game + ' launch:') : reachedDevice;
+  assert.match(valid, versus ? /TH19 expects a valid launcher room/ : callback ? /Missing launcher room/ : reachedDevice);
   const generation = invoke(prepared.entry, ['--room-generation'], undefined, 0).stdout.trim();
   assert.equal(generation, prepared.runtimeGeneration);
   const launch = {
@@ -69,16 +72,31 @@ if (cooperative) {
     gameplay:'ws://127.0.0.1:1/?room=' + product + '-1234&run=2&player=1',
     room:{runtimeGeneration:generation, seats:[{loadout:0},{loadout:Math.min(1, rules.loadouts.length - 1)}], difficulty:1},
   };
+  if (versus) {
+    launch.signal = 'ws://127.0.0.1:1/';
+    launch.room.th19Rules = TH19_VERSUS_RULES;
+  }
   assert.match(run(prepared.entry, launch), accepted);
   assert.match(run(prepared.entry, {...launch, seat:2}, true), /Invalid cooperative room parameter/);
   assert.match(run(prepared.entry, {...launch, room:{...launch.room, runtimeGeneration:'stale'}}, true),
-    /requires the prepared Runtime generation|Room generation does not match this installation/);
-  const automatic = rules.inputTiming?.measuredStartup === true;
-  assert.match(run(prepared.entry, {...launch, spectator:true, seat:null,
-    gameplay:'ws://127.0.0.1:1/?room=' + product + '-1234&run=2&spectator=' + launch.client,
-    room:{...launch.room, seats:[...launch.room.seats,{loadout:Math.min(2, rules.loadouts.length - 1)}],
-      challengeMode:true, challengeKeepBullets:!!rules.challengeKeepBullets, adonisMode:1,
-      inputDelayAuto:automatic, inputDelay:automatic ? 0 : 2}}), accepted);
+    versus ? /Invalid TH19 room generation/ :
+      /requires the prepared Runtime generation|Room generation does not match this installation/);
+  if (versus) {
+    const observe = {...launch, spectator:true, seat:null,
+      gameplay:'ws://127.0.0.1:1/?room=' + product + '-1234&run=2&spectator=' + launch.client};
+    delete observe.signal;
+    assert.match(run(prepared.entry, observe), accepted);
+    for (const th19Rules of [TH19_VERSUS_RULES.slice(1), [1, ...TH19_VERSUS_RULES.slice(1)]])
+      assert.match(run(prepared.entry, {...launch, room:{...launch.room, th19Rules}}, true),
+        /Invalid TH19 (?:versus )?rules/);
+  } else {
+    const automatic = rules.inputTiming?.measuredStartup === true;
+    assert.match(run(prepared.entry, {...launch, spectator:true, seat:null,
+      gameplay:'ws://127.0.0.1:1/?room=' + product + '-1234&run=2&spectator=' + launch.client,
+      room:{...launch.room, seats:[...launch.room.seats,{loadout:Math.min(2, rules.loadouts.length - 1)}],
+        challengeMode:true, challengeKeepBullets:!!rules.challengeKeepBullets, adonisMode:1,
+        inputDelayAuto:automatic, inputDelay:automatic ? 0 : 2}}), accepted);
+  }
 } else {
   assert.equal(valid.trim().replace(/^SDL_Init: /, ''), unavailableDriver + ' not available');
 }
@@ -99,6 +117,6 @@ await writeFile(join(output, 'different-entry.log'), rejected);
 assert.match(rejected, /entry does not identify the running program/);
 await writeFile(join(output, 'result.json'), JSON.stringify({port, target:build.target,
   entry:relative(output, prepared.entry), validPackageReachedSdl:videoFailure.test(valid),
-  validRoomReachedArchive:callback,
-  cooperativeLaunchChecked:cooperative, differentFileEntryRejected:true}, null, 2) + '\n');
+  validRoomReachedArchive:callback || versus,
+  cooperativeLaunchChecked:cooperative, versusLaunchChecked:versus, differentFileEntryRejected:true}, null, 2) + '\n');
 console.log(`${port} | ${build.target} | prepared entry and different-file rejection passed`);

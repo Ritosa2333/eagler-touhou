@@ -1,6 +1,9 @@
 #pragma once
 #include <eagler/wasm/Export.hpp>
 #include <SDL3/SDL.h>
+#ifdef __ANDROID__
+#include <eagler/presentation/AndroidDisplayTiming.hpp>
+#endif
 #include "GraphicsState.hpp"
 #include <GLES3/gl3.h>
 #include <array>
@@ -27,6 +30,9 @@ struct State {
 };
 class Renderer : public StateCommands {
 public:
+#ifdef __ANDROID__
+    eagler::presentation::AndroidDisplayTiming display_timing;
+#endif
     using Resolve=Surface(*)(void*,u32);
     Statistics stats{};State state{};bool defer=false;
     // Host-only 80-byte model quad. Screen vertices and instance data remain

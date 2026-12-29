@@ -108,11 +108,15 @@ C:/packages/th09/bin/th09.exe --replay C:/replays/demo.rpy --uncapped --frame-ti
 
 | 验证类别 | 先准备的输入 | 命令与产物 |
 | --- | --- | --- |
+| 对战录像、按键、触控和观战 | Node.js 22.18 以上，无需素材或房间 SDK | 从主仓库根目录运行 `node tools/ports/required-tests.mjs tests/th09/server`。用 `npm run test:spectator-timeline --prefix ports/th09/web` 聚焦观战时间轴与跨局回看。只测对战录像暂停与跳转时指定 `tests/th09/server/replay-player.test.mjs`。开启 `BUILD_TESTING` 且可找到 Node 时，`ctest -R th09.versus-replay` 也检查播放器与上传回执 |
 | WASI 源码模块 | Node.js 22.18 以上；WASI SDK 34.0 安装目录 | `$env:WASI_SDK_ROOT='C:\tools\wasi-sdk-34.0-x86_64-windows'` 后运行 [cpp/build.mjs](../web/scripts/cpp/build.mjs)：`node ports/th09/web/scripts/cpp/build.mjs`。产物：`ports/th09/web/artifacts/cpp/game-core-test.wasm`、`game-core-test-build.json`。 |
 | 原版 C++ 对照 | 上表 WASI 模块；日文 1.50a `th09.exe`、`th09.dat`、`thbgm.dat`；`ports/th09/web/reference/native/unicorn-bounded.wasm`；Node 依赖 `@alexaltea/unicorn-js@2.1.4` | 首次运行 `npm --prefix ports/th09/web ci` 和 `npm install --prefix ports/th09/web --no-save --package-lock=false @alexaltea/unicorn-js@2.1.4`；之后运行 `npm --prefix ports/th09/web test`。 |
 | 对战回滚组件 | WASI SDK 34.0；仓库 `common/`；Node.js 22.18 以上 | 设置 `$env:WASI_SDK_BIN='C:\tools\wasi-sdk-34.0-x86_64-windows\bin'`、`$env:EAGLER_COMMON_ROOT=(Resolve-Path 'common').Path`，运行 `npm --prefix ports/th09/web run test:rollback`。报告写入 `ports/th09/web/artifacts/multiplayer-tests/`。 |
-| 原生观战与房间服务 | 原生房间 SDK、`-DBUILD_TESTING=ON` 和 [集中用例](../../../tests/th09/)。房间服务联测另需 WebRTC、Node.js 与 OpenSSL 命令行 | 构建 `th09_texture_rollback_test`、`th09_spectator_stream_test`、`th09_replay_delivery_test`，启用 WebRTC 时另建 `th09_room_services_test`，运行 `ctest --test-dir BUILD -R '^th09[.]' --no-tests=error --output-on-failure`。检查纹理回滚、观战顺序、反压、版本拒绝、多盘录像配对、上传和回执。`EAGLER_NATIVE_REPLAY_TEST_FILE` 可指定真实录像输入。 |
+| 原生观战与房间服务 | 原生房间 SDK、`-DBUILD_TESTING=ON` 和 [集中用例](../../../tests/th09/)。房间服务联测另需 WebRTC、Node.js 与 OpenSSL 命令行 | 构建 `th09_texture_rollback_test`、`th09_spectator_stream_test`、`th09_replay_delivery_test`，启用 WebRTC 时另建 `th09_room_services_test`，运行 `ctest --test-dir BUILD -R '^th09[.]' --no-tests=error --output-on-failure`。检查纹理回滚、观战双席按键与触控坐标、回合顺序、反压、版本拒绝、多盘录像配对、上传和回执。`EAGLER_NATIVE_REPLAY_TEST_FILE` 可指定真实录像输入。 |
+| 桌面双人、观战与大厅交接 | 以 `-DTH09_NATIVE_ROOM_TEST=ON` 构建的 [th09mp 原生运行包](../../../docs/adaptation/build.md#原生运行包准备)、已安装依赖的 `services/relay` 和含 `th09.dat` 与字体表的资源目录。Linux 另需 Xvfb 与 xdotool，Windows 需 Python | 从主仓库根目录运行 [联测](../../../tests/th09/launcher-room.mjs) `node tests/th09/launcher-room.mjs PACKAGE.json CONTENT NEW_OUTPUT`。`PACKAGE.json` 保存准备命令输出的本机包列表，输出目录须不存在。用 `--check-local` 同查单机启动，`--host-leaves-first` 检查房主先退，`--reopen` 在交还大厅、客席重连后再开一局。 |
 | Ghidra 源码分析 | th09 原版 EXE；Ghidra 与 JDK 安装目录 | 设置 `$env:TH09_DECOMP_TOOLS='C:\tools\decomp'`，运行 `npm --prefix ports/th09/web run cpp:analyze`。分析产物写入 `ports/th09/web/artifacts/cpp/analysis/`。 |
+
+在 `ports/th09/web/` 运行 `npm run test:server` 会同时检查游戏行为、发布站点、打包后的存档、Relay 和字体输入。完整检查还需安装该目录的依赖，准备 `artifacts/sdl-release/site/manifest.json` 所在的站点，以及 `artifacts/sdl-release/th09.wasm` 或 `TH09_RELEASE_WASM` 指定的发布版模块。
 
 用 [external-replay.test.mjs](../web/tests/cpp/external-replay.test.mjs) 对照原版录像时，`TH09_REPLAY_FILE` 指定录像，双人对战用 `TH09_REPLAY_STAGE=9`。设置 `TH09_RNG_CHECK=1` 可逐帧核对 RNG 种子、调用次数、回放进度和回合结算。
 
@@ -224,7 +228,7 @@ Runtime 在 HELLO 前完成配置，并将蓄力规则和批次协议纳入 game
 - `web/tests/multiplayer/local-charge.cpp`：原有射击行为、停顿、自动低速与待释放技能。
 - `web/tests/multiplayer/charge-history.cpp`：不可变记录、接收确认、回滚恢复、环形历史、录像编解码和触控轨道共存。
 - `web/tests/multiplayer/charge-channel.cpp`：20 分钟记录环复用、无序批次、最早缺帧补发、双向丢包、ACK 丢失、快速通道中断、可靠通道阻塞和拥塞恢复。
-- `web/tests/server/spectator-rewind.test.mjs`：当前局回看、下一局释放旧局前缀及蓄力记录逐字节保留。
+- `tests/th09/server/spectator-rewind.test.mjs`：当前局回看、下一局释放旧局前缀及蓄力记录逐字节保留。
 - `web/tests/multiplayer/local-charge-browser.mjs`：双方咲夜 C2、延迟与抖动下的实际 HUD、独立确认记录模拟、录像和旁观逐帧对照。`CHAINED_SKILLS=1` 测试双方连续技能，`PAUSE_CYCLE=1` 核对暂停记录与原生录像帧的衔接。
 - `web/tests/multiplayer/local-charge-compatibility.mjs`：`PC_BUILD` 为当前开发构建，`BASELINE_BUILD` 为保留的修改前开发构建，关闭功能后比较 6000 帧状态及原生录像字节。
 - `web/tests/multiplayer/legacy-replay-compatibility.mjs`：`TH09_REPLAY_FILE` 指向九关旧版样例 `th9_udyt22.rpy`，比较完整原生回放与旧触控录像。基线、本地优先开启和关闭三种配置逐帧核对 48 项场景状态及 8 项播放状态。

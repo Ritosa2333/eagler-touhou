@@ -25,17 +25,22 @@ target_compile_features(launcher-volume PRIVATE cxx_std_17)
 target_include_directories(launcher-volume PRIVATE "${root}/common/include")
 target_link_libraries(launcher-volume PRIVATE SDL3::SDL3)
 
-set(th11 "${root}/ports/th11/web/cpp")
-device_check(th11-device callback-audio.cpp "${th11}/sdl/AudioDevice.cpp"
-    "${th11}/game/SoundEffects.cpp" "${th11}/game/EclResource.cpp")
-target_include_directories(th11-device PRIVATE "${th11}")
-target_compile_definitions(th11-device PRIVATE CHECK_TH11=1)
-foreach(game IN ITEMS 15 17)
-    set(cpp "${root}/ports/th${game}/web/cpp")
-    device_check(th${game}-device callback-audio.cpp "${cpp}/sdl/AudioDevice.cpp"
-        "${cpp}/game/SoundEffects.cpp" "${cpp}/game/MusicLayout.cpp" "${cpp}/game/MusicCommands.cpp")
-    target_include_directories(th${game}-device PRIVATE "${cpp}")
-    target_compile_definitions(th${game}-device PRIVATE CHECK_TH${game}=1)
+foreach(game IN ITEMS 11 15 17)
+    foreach(mode IN ITEMS "" "-mp")
+        set(cpp "${root}/ports/th${game}${mode}/web/cpp")
+        set(name "th${game}${mode}-device")
+        device_check(${name} callback-audio.cpp "${cpp}/sdl/AudioDevice.cpp" "${cpp}/game/SoundEffects.cpp")
+        if(game EQUAL 11)
+            target_sources(${name} PRIVATE "${cpp}/game/EclResource.cpp")
+        else()
+            target_sources(${name} PRIVATE "${cpp}/game/MusicLayout.cpp" "${cpp}/game/MusicCommands.cpp")
+        endif()
+        target_include_directories(${name} PRIVATE "${cpp}")
+        target_compile_definitions(${name} PRIVATE CHECK_TH${game}=1)
+        if(mode STREQUAL "-mp")
+            target_compile_definitions(${name} PRIVATE TH${game}_MULTIPLAYER=1)
+        endif()
+    endforeach()
 endforeach()
 set(th16 "${root}/ports/th16/web/cpp")
 device_check(th16-device callback-audio.cpp "${th16}/sdl/AudioDevice.cpp"
@@ -59,7 +64,10 @@ if(CHECK_TOUCH_DISPLAY)
         "${imgui}/imgui.cpp" "${imgui}/imgui_draw.cpp" "${imgui}/imgui_tables.cpp"
         "${imgui}/imgui_widgets.cpp" "${imgui}/imgui_freetype.cpp")
     target_include_directories(native-touch PRIVATE "${imgui}")
-    target_compile_definitions(native-touch PRIVATE IMGUI_DISABLE_WIN32_FUNCTIONS
+    # Feed phone insets to the desktop SDL driver while keeping the rendering
+    # and event paths identical to those in the game.
+    target_compile_definitions(native-touch PRIVATE SDL_GetWindowSafeArea=TestGetWindowSafeArea
+        IMGUI_DISABLE_WIN32_FUNCTIONS
         TOUCH_FONT_PREFIX="${root}/native/assets/fonts/touch-sc")
     target_link_libraries(native-touch PRIVATE Freetype::Freetype "${gles}")
     include("${root}/common/cmake/NativeTouch.cmake")

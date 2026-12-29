@@ -418,8 +418,9 @@ void NativeRoomTransport::Connect(const std::string &signalUrl, std::string tag,
         url += url.find('?') == std::string::npos ? "?nativeUdp=1" : "&nativeUdp=1";
         url += "&udpSwitch=1";
     }
-    auto next = Impl::create(playerCount == 2, preferTurn, initialRoute,
+    auto next = Impl::create(playerCount == 2 && !capabilities.singleOrderedChannel, preferTurn, initialRoute,
                              capabilities.manualRouteConfirmation, url);
+    next->singleOrderedChannel = capabilities.singleOrderedChannel;
     next->signalUrl = std::move(url);
     next->nativeUdpCapable = nativeUdp;
     next->service = std::move(service);

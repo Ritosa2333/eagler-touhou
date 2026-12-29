@@ -55,7 +55,11 @@ bool ApplicationState::prepare_platform(){
  });
 #endif
  const auto data_path=paths::archive();
- if(SDL_GetPathInfo(data_path.c_str(),nullptr)){
+ const bool have_archive=SDL_GetPathInfo(data_path.c_str(),nullptr);
+#ifndef __EMSCRIPTEN__
+ if(!have_archive&&!paths::supplied_archive.empty())return fail("Cannot read the selected TH15 archive");
+#endif
+ if(have_archive){
  // Read directly into the archive owner: SDL_LoadFile plus assign kept two
  // full temporary archive buffers alive and forced an unnecessary heap growth.
  auto* file=SDL_IOFromFile(data_path.c_str(),"rb");if(!file)return fail("Unable to open original th15.dat");const auto size=SDL_GetIOSize(file);

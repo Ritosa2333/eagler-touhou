@@ -4,7 +4,12 @@
 #include <string>
 
 namespace th19::native {
-int run(int argc, char **argv);
+struct FrameSource {
+    virtual ~FrameSource() = default;
+    virtual bool advance(bool focused) = 0;
+    virtual void close() = 0;
+};
+int run(int argc, char **argv, FrameSource *source = nullptr);
 // A game process owns its SDL device, loaded archive and audio output.
 struct Session {
     Session() = default;

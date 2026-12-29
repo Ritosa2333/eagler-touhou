@@ -27,7 +27,7 @@ namespace web_sfx = eagler::audio::web_sfx;
 #endif
 
 #define STB_VORBIS_HEADER_ONLY
-#include "thirdparty/stb_vorbis.c"
+#include <eagler/audio/StbVorbis.hpp>
 
 // This would all be a lot easier with SDL_mixer, but SDL_mixer doesn't permit any way of doing custom
 //   loop points that would be accurate to the sample like EoSD needs. So instead we get to read WAVs and

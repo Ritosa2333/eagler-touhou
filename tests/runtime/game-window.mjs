@@ -13,20 +13,6 @@ function definition(source, signature) {
   return source.slice(start, end + 2);
 }
 
-// Compile the whole platform branch, including nested launch options.
-function swapOptions(source, game) {
-  const call = source.indexOf('SDL_GL_SetSwapInterval(');
-  const start = source.lastIndexOf('#ifdef __EMSCRIPTEN__', call);
-  assert.ok(call > start && start >= 0, game + ' swap options missing');
-  const block = source.slice(start);
-  let depth = 0;
-  for (const line of block.matchAll(/^[ \t]*#\s*(if|ifdef|ifndef|endif)\b.*$/gm)) {
-    depth += line[1] === 'endif' ? -1 : 1;
-    if (depth === 0 && line.index > call - start) return block.slice(0, line.index + line[0].length);
-  }
-  assert.fail(game + ' incomplete swap options');
-}
-
 export function checkGameWindow(test, game) {
   test(game + ' web render cadence', () => verifyGameWindow(game, 'web'));
   test(game + ' native render cadence', () => verifyGameWindow(game, 'native'));
@@ -67,7 +53,7 @@ async function verifyGameWindow(game, host) {
     '#include "window-devices.hpp"',
     'namespace EaglerOptions {', definition(options, 'inline bool LimitPresentationTo60()'), '}',
     entry,
-    'void configureSwap() {', swapOptions(graphics, game), '}',
+    definition(graphics, 'static void ConfigurePresentationSwap()'),
     definition(window, 'RenderResult GameWindow::Render()'),
     '#include "window-cadence.hpp"',
     'void runCases() {',
@@ -93,9 +79,7 @@ async function verifyGameWindow(game, host) {
     assert.equal(swaps, limit ? steps : 10 * hz, label);
     assert.equal(web ? audio : paced, 10 * hz, label);
     if (limit) assert.equal(interpolated, 0, label);
-    if (limit || replay) {
-      assert.equal(maxTicks, 1, label);
-      if (gap) assert.equal(stallTicks, 1, label);
-    }
+    assert.equal(maxTicks, 1, label);
+    if (gap) assert.equal(stallTicks, 1, label);
   }
 }

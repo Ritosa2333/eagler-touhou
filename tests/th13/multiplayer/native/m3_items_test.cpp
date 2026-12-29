@@ -1,4 +1,5 @@
 #include "test_paths.hpp"
+#include "movement_fixture.hpp"
 #include "ecl/ecl_test_fixtures.hpp"
 #include "game/StageBattle.hpp"
 #include "multiplayer/WorldState.hpp"
@@ -648,22 +649,7 @@ TEST(personal_power_routing) {
 }
 
 TEST(pickup_owner_changes_on_corrected_input_at_trance_boundary) {
-    // Only horizontal movement is needed. Use one empty shot block so this
-    // scenario can run without loading the player's game resources.
-    struct Movement final : EclResourceProvider {
-        bool read(const std::string& name, std::vector<u8>& bytes) override {
-            if (name != "pl00a.sht") return false;
-            bytes.assign(0xf5, 0);
-            bytes[2] = 1;
-            bytes[0x20] = 4;
-            bytes[0xf4] = 0xff;
-            const float speed = 4.f;
-            std::memcpy(bytes.data() + 0x10, &speed, sizeof speed);
-            return true;
-        }
-        bool animation(u32, const std::string&) override { return false; }
-    } movement;
-
+    MovementOnly movement;
     for (i32 count : {2, 3}) for (i32 remaining : {2, 1}) {
         Fixture f;
         CHECK(f.init());

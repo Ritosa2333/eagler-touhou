@@ -496,7 +496,10 @@ void Controller::ResetKeyboard(void)
     EaglerOptions::ResetBrowserKeyboard();
     keyboardState = SDL_GetKeyboardState(NULL);
 
-    // Ensure IMEs are disabled so they don't interfer with EoSD input
+#ifndef __ANDROID__
+    // Android routes Back to the IME after even a short start/stop pair.
+    // Only the owner of an actual text field should open it on mobile.
+    // Ensure IMEs are disabled so they don't interfere with EoSD input
     //   Doesn't work on Wine :( but hopefully works on Windows?
     //   We both start and stop due to this bug https://github.com/libsdl-org/SDL/issues/13172
     //   Since I can't test on Windows, it's good to be on the safe side
@@ -505,4 +508,5 @@ void Controller::ResetKeyboard(void)
         SDL_StartTextInput(g_GameWindow.window);
         SDL_StopTextInput(g_GameWindow.window);
     }
+#endif
 }

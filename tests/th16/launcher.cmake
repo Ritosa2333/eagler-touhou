@@ -12,6 +12,32 @@ set(ENV{APPDATA} "${root}/home")
 set(ENV{XDG_DATA_HOME} "${root}/home")
 set(ENV{SDL_AUDIODRIVER} "dummy")
 file(WRITE "${file}" "input")
+
+# The launcher may place the selected language outside --content. Its font
+# must come from that pack, with the shared face as the fallback.
+function(check_font dir expected)
+    execute_process(COMMAND "${FONT_READER}" content ${ARGN} WORKING_DIRECTORY "${root}"
+        OUTPUT_VARIABLE actual COMMAND_ERROR_IS_FATAL ANY)
+    if(NOT "${actual}" STREQUAL "${dir}\n${expected}")
+        message(FATAL_ERROR "unexpected TH16 language root or font: ${actual}")
+    endif()
+endfunction()
+file(WRITE "${root}/content/fonts/unifont.otf" "shared")
+file(WRITE "${root}/content/thcrap/th16/runtime-language.txt" "lang_en")
+check_font(content/thcrap/th16 content/fonts/unifont.otf)
+file(WRITE "${root}/pack/localization/options.json" [=[{"fontFile":"subset.otf"}]=])
+file(WRITE "${root}/pack/fonts/subset.otf" "test")
+check_font(pack "" pack)
+file(WRITE "${root}/pack/runtime-language.txt" "lang_en")
+check_font(pack pack/fonts/subset.otf pack)
+file(WRITE "${root}/pack/outside.otf" "not a font resource")
+foreach(name IN ITEMS ../outside.otf absent.ttf subset.txt)
+    file(WRITE "${root}/pack/localization/options.json" "{\"fontFile\":\"${name}\"}")
+    check_font(pack content/fonts/unifont.otf pack)
+endforeach()
+file(WRITE "${root}/pack/localization/options.json" "broken")
+check_font(pack content/fonts/unifont.otf pack)
+
 function(launch expected pattern)
     execute_process(COMMAND "${GAME}" --content "${CONTENT}" --save "${save}" ${ARGN}
         RESULT_VARIABLE code OUTPUT_VARIABLE out ERROR_VARIABLE err TIMEOUT 60)

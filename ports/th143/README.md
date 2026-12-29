@@ -32,7 +32,24 @@ node ports/th143/tools/convert-music.mjs "path/to/th143.dat" "path/to/thbgm.dat"
 
 键盘和手柄改键、触摸按键、直接拖动、缩放和音乐／音效音量使用 Launcher 的共享设置。启用 thprac 后，游戏内按 Backspace 打开原版 ImGui 练习菜单，F12 打开高级选项，练习界面使用中文。
 
-## 构建
+## SDL 原生宿主
+
+Windows 和 Android 与 Web 一起使用 `cpp/core/BootRuntime.cpp`。SDL 宿主接收 `--archive`、`--content`、`--save`，可选传入 `--music-dir`、`--no-music`、`--touch-config`、`--always-hitbox`、`--no-vsync` 和 `--limit-presentation-to-60`。原生版可从场景选择界面读取已有的预览，新的通关预览暂存到本次会话结束。原生版未接入 Web 的练习菜单和独立录像播放器。
+
+构建时会嵌入本作已有的资源、场景、录像、存档和文字模块。QuickJS-NG 仅运行这些固定模块。离线构建可向 CMake 传入 `-DFETCHCONTENT_SOURCE_DIR_TH143_QJS=/path/to/quickjs-0.12.1`。内核版本、源包摘要见 [CMakeLists.txt](CMakeLists.txt)，许可随运行时安装。Android 使用[公共入口](../../common/android/)选择 `th143`。
+
+桌面需要 CMake 3.27、SDL3、SDL3_image、SDL3_ttf、FreeType 和 GLES 3。在仓库根目录运行以下命令可编译宿主并独立验证解码和拍照。测试用几何色块检查旋转、跨边界取样、叠加界面、预览和重试清理，并由 Web 读回合成成绩和触控录像。测试无需原作数据，覆盖范围不包括零售关卡。
+
+```sh
+cmake -S ports/th143 -B artifacts/th143-native -G Ninja
+cmake --build artifacts/th143-native --target th143
+cmake --install artifacts/th143-native --prefix artifacts/th143-install --component NativeRuntime
+cmake -S tests/th143 -B artifacts/th143-check -G Ninja
+cmake --build artifacts/th143-check --target th143-native-test
+node tests/th143/native-check.mjs artifacts/th143-check/th143-native-test artifacts/th143-install
+```
+
+## Web 构建
 
 需要 Node.js 24、Python 3、Emscripten SDK，以及启动器和本作的依赖。在仓库根目录运行：
 

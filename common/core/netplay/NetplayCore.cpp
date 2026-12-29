@@ -328,6 +328,7 @@ FrameInput RollbackCore::HeldConfirmedInput(std::uint8_t player, std::uint32_t c
     if (!slot) return {};
     auto held = slot->input;
     held.buttons &= config_.predictableButtons;
+    if (!config_.predictAnalog) return FrameInput(held.buttons);
     held.touchBomb = false;
     if (held.analogMode == AnalogMode::DirectTouchDelta || held.analogMode == AnalogMode::DirectTouchBegin)
     {

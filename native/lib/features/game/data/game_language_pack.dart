@@ -15,10 +15,10 @@ void prepareGameLanguagePack(
     } else if (!names.contains('/thcrap/th12/native-translations.bin')) {
       throw const FormatException('Invalid language pack');
     }
-  } else if (game == 'th15') {
+  } else if (game == 'th15' || game == 'th16') {
     // The web shell writes this marker after mounting an offline pack.
     final marker = File('$directory/runtime-language.txt');
-    if (names.contains('/thcrap/th15/runtime-language.txt')) {
+    if (names.contains('/thcrap/$game/runtime-language.txt')) {
       if (!marker.existsSync() || marker.readAsStringSync() != id) {
         throw const FormatException('Inconsistent language marker');
       }

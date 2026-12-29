@@ -142,10 +142,23 @@ void Geometry(SDL_Window* window){
             b.x=sx+offset(x-sx+w/2,w,sw);
             b.y=sy+offset(y-sy+h/2,h,sh);
         };
-        place(Focus,left,portrait?height-176:height/2-28,136,56);
-        place(Fire,left,portrait?height-244:height/2-96,64,60);
-        place(Bomb,left,portrait?height-112:height/2+36,96,96);
-        place(Function,left+104,portrait?height-112:height/2+36,64,64);
+        // Clamp all three rows together. Moving Bomb up independently for
+        // the navigation bar would cover the lower half of Focus.
+        const float scale=std::min({1.f,std::max(1.f,sw-12)/168,std::max(1.f,sh-12)/228});
+        const float groupW=168*scale,groupH=228*scale;
+        const float top=portrait?height-244:height/2-96;
+        const float originX=sx+offset(left-sx+groupW/2,groupW,sw);
+        const float originY=sy+offset(top-sy+groupH/2,groupH,sh);
+        const auto action=[&](Control c,float x,float y,float w,float h){
+            auto& b=state.boxes[c];
+            b.x=originX+x*scale;b.y=originY+y*scale;
+            b.w=w*scale;b.h=h*scale;
+            b.scale=scale*Number(controls.at(names[c]),"scale",1,.6f,3);
+        };
+        action(Fire,0,0,64,60);
+        action(Focus,0,68,136,56);
+        action(Bomb,0,132,96,96);
+        action(Function,104,132,64,64);
         const float stick=width<=760?112:128,edge=width<=760?10:18;
         place(Joystick,edge,height-edge-stick,stick,stick);
         place(Escape,12,12,44,44);place(Restart,width<=760?8:10,width<=760?58:60,width<=760?40:42,width<=760?40:42);

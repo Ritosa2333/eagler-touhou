@@ -24,7 +24,7 @@ namespace web_sfx = eagler::audio::web_sfx;
 #define MINIAUDIO_IMPLEMENTATION
 #include "miniaudio.h"
 
-#include "thirdparty/stb_vorbis.c"
+#include <eagler/audio/StbVorbis.hpp>
 
 static void ObserveBgmPlayback(SoundPlayer& player, const SoundPlayerCommand& command)
 {

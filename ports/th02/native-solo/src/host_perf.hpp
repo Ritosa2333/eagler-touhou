@@ -6,7 +6,7 @@
 #include <cstddef>
 #include <cstdint>
 #include <ostream>
-#ifdef _WIN32
+#if defined(_WIN32) && !defined(SOEW_SDL_HOST)
 #include <windows.h>
 #include <psapi.h>
 #endif
@@ -185,7 +185,7 @@ public:
         next_resource_=last_timer_+std::chrono::seconds(5);
         Resource sample{};
         sample.at_us=us(started_,last_timer_);sample.buffers=buffers;
-#ifdef _WIN32
+#if defined(_WIN32) && !defined(SOEW_SDL_HOST)
         const auto process=GetCurrentProcess();
         PROCESS_MEMORY_COUNTERS_EX memory{};memory.cb=sizeof(memory);
         sample.private_valid=K32GetProcessMemoryInfo(process,reinterpret_cast<PROCESS_MEMORY_COUNTERS*>(&memory),sizeof(memory))!=FALSE;

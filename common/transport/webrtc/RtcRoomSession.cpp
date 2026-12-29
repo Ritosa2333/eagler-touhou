@@ -84,6 +84,7 @@ struct NativeRoomTransport::Impl::Rtc final : Impl
     unsigned generation = 0;
     IceTraffic outgoingIce, incomingIce;
     Clock::time_point iceStarted{}, firstRemoteSdp{}, firstLocalSdp{};
+    Clock::time_point departureDeadline{};
 
     bool sendSurvey(Json message)
     {
@@ -120,8 +121,10 @@ struct NativeRoomTransport::Impl::Rtc final : Impl
 #ifdef RTC_HAS_STUN_OBSERVATIONS
         config.enableStunObservations = observeStun && !preferTurn;
 #endif
-        transport = std::make_unique<NativePeerTransport>(tag, player, count, std::move(config));
-        if (count == 2) {
+        transport = std::make_unique<NativePeerTransport>(tag, player, count, std::move(config), singleOrderedChannel);
+        // The adaptive route's extra channels and latency probes are not part
+        // of a single ordered application stream.
+        if (count == 2 && !singleOrderedChannel) {
             // Each desktop grant permits one allocation. A seat without
             // public TURN credentials uses the other seat's relay.
             auto standby = iceConfiguration(fallbackIceServers.is_array() ? fallbackIceServers : iceServers, false);
@@ -333,7 +336,9 @@ struct NativeRoomTransport::Impl::Rtc final : Impl
         const auto *active = state.Active();
         const bool adaptiveFailed = state.adaptive && state.adaptive->Failed();
         const bool silentStall = state.adaptive && state.adaptive->Stalled();
-        const bool unhealthy = active && (active->Failed() || active->Disconnected() || adaptiveFailed || silentStall);
+        const bool closed = active && active->Disconnected();
+        const bool unhealthy = active && (active->Failed() || closed || adaptiveFailed || silentStall);
+        if (!closed || state.replacing) state.departureDeadline = {};
         if (state.startupActive && !state.socket->IsClosed() && Clock::now() < state.deadline) {
             if (state.transport && state.transport->Failed() && !state.startupPrimaryFailed) {
                 state.send({{"type", "rtc-startup-quality"}, {"serial", 0}, {"quality", nullptr}});
@@ -345,6 +350,7 @@ struct NativeRoomTransport::Impl::Rtc final : Impl
                 state.error = "WebRTC transport replacement failed";
             }
         } else if (state.route && unhealthy && state.adaptive && state.adaptive->Recover()) {
+            state.departureDeadline = {};
             return;
         } else if (state.route && unhealthy && state.replaceCapable) {
             if (silentStall) std::fputs("RTC path stopped responding; requesting replacement\n", stderr);
@@ -358,8 +364,18 @@ struct NativeRoomTransport::Impl::Rtc final : Impl
         } else if (!state.route && (state.socket->IsClosed() || Clock::now() >= state.deadline)) {
             state.error = "The room did not establish a WebRTC connection";
         }
-        if (state.route && !state.replacing && active && active->Disconnected() && !state.disconnected) {
+        if (state.route && !state.replacing && closed && !state.disconnected) {
+            // The data channel can close before the relay forwards the other
+            // player's exit. Keep pumping signaling without echoing our own
+            // disconnect as evidence of a remote departure.
+            if (state.error.empty() && state.socket->IsOpen()) {
+                const auto now = Clock::now();
+                if (state.departureDeadline == Clock::time_point{})
+                    state.departureDeadline = now + std::chrono::seconds(1);
+                if (now < state.departureDeadline) return;
+            }
             state.disconnected = true;
+            if (state.error.empty()) state.error = "WebRTC channel closed without a peer departure";
             if (state.socket->IsOpen()) state.send({{"type", "peer-disconnected"}});
         }
     }
@@ -379,7 +395,9 @@ struct NativeRoomTransport::Impl::Rtc final : Impl
 
     RouteSwitchStatus switchStatus() const override { return adaptive ? adaptive->SwitchStatus() : RouteSwitchStatus{}; }
     bool confirm() override { return adaptive && adaptive->ConfirmOffer(); }
-    bool recovering() const override { return adaptive && adaptive->Recovering(); }
+    bool recovering() const override {
+        return departureDeadline != Clock::time_point{} || (adaptive && adaptive->Recovering());
+    }
     void setActive(bool active) override { adaptiveActive = active; }
     bool sendControl(const std::uint8_t *data, std::size_t size) override
     {

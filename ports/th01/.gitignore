@@ -6,6 +6,8 @@
 !/README.md
 !/README-NETPLAY.md
 !/web/
+!/CMakeLists.txt
+!/src/
 !/server.py
 !/lan_server.py
 !/replay_history.py

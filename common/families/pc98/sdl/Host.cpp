@@ -227,6 +227,11 @@ void Run(Game& game, const Options& options, Display display) {
                 texture.reset(); redraw = published; break;
             case SDL_EVENT_WINDOW_EXPOSED: case SDL_EVENT_WINDOW_PIXEL_SIZE_CHANGED:
                 redraw = published; break;
+            case SDL_EVENT_WINDOW_ENTER_FULLSCREEN: case SDL_EVENT_WINDOW_LEAVE_FULLSCREEN:
+                game.Fullscreen(event.type == SDL_EVENT_WINDOW_ENTER_FULLSCREEN); break;
+            case SDL_EVENT_MOUSE_MOTION: case SDL_EVENT_MOUSE_WHEEL:
+            case SDL_EVENT_MOUSE_BUTTON_DOWN: case SDL_EVENT_MOUSE_BUTTON_UP:
+                game.Mouse(window.get(), event); break;
             case SDL_EVENT_FINGER_CANCELED: game.Cancel(); break;
             case SDL_EVENT_FINGER_DOWN: case SDL_EVENT_FINGER_MOTION: case SDL_EVENT_FINGER_UP: {
                 const auto view = SdlGameViewport(window.get());

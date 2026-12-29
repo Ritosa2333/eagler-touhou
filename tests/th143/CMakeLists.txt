@@ -1,0 +1,13 @@
+cmake_minimum_required(VERSION 3.27)
+project(th143_native_check LANGUAGES C CXX)
+set(port "${CMAKE_CURRENT_SOURCE_DIR}/../../ports/th143")
+find_package(SDL3 3.2 CONFIG REQUIRED)
+include(../../common/cmake/NativeJson.cmake)
+include(../../common/cmake/NativeGles.cmake)
+add_subdirectory("${port}" runtime EXCLUDE_FROM_ALL)
+add_executable(th143-native-test native.cpp
+    "${port}/cpp/native/Resources.cpp" "${port}/cpp/native/Renderer.cpp")
+target_include_directories(th143-native-test PRIVATE ../../common/include "${CMAKE_CURRENT_BINARY_DIR}/runtime")
+target_link_libraries(th143-native-test PRIVATE th143_js SDL3::SDL3 nlohmann_json::nlohmann_json)
+eagler_link_native_gles(th143-native-test EAGLER_GLES)
+eagler_configure_native_compiler(th143-native-test)

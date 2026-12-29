@@ -437,7 +437,7 @@ struct PracticeStore {
             static std::atomic<unsigned long long> sequence{0};temp=path;
             temp+=".tmp-"+std::to_string(std::chrono::steady_clock::now().time_since_epoch().count())+"-"+std::to_string(sequence++);
             const auto data=std::string("{\n  \"version\": 5,\n  \"stage\": ")+std::to_string(value.stage)+",\n  \"section\": "+std::to_string(static_cast<int>(value.section))+",\n  \"chapter_id\": "+std::to_string(value.chapter_id)+",\n  \"boss_phase\": "+std::to_string(value.boss_phase)+",\n  \"shot\": "+std::to_string(value.shot)+",\n  \"rank\": "+std::to_string(value.rank)+",\n  \"dynamic_rank\": "+std::to_string(value.dynamic_rank)+",\n  \"power\": "+std::to_string(value.power)+",\n  \"lives\": "+std::to_string(value.lives)+",\n  \"bombs\": "+std::to_string(value.bombs)+",\n  \"respawn_bombs\": "+std::to_string(value.respawn_bombs)+",\n  \"dialogue\": "+std::to_string(static_cast<int>(value.dialogue))+",\n  \"seed_mode\": "+std::to_string(static_cast<int>(value.seed_mode))+",\n  \"seed\": "+std::to_string(value.seed)+"\n}\n";
-#ifdef _WIN32
+#if defined(_WIN32) && !defined(SOEW_SDL_HOST)
             const auto file=CreateFileW(temp.c_str(),GENERIC_WRITE,0,nullptr,CREATE_NEW,FILE_ATTRIBUTE_NORMAL,nullptr);
             if(file==INVALID_HANDLE_VALUE)throw std::runtime_error("Cannot create temporary practice config");
             DWORD written=0;

@@ -175,12 +175,16 @@ RenderResult GameWindow::Render()
 #endif
     const bool preserveReplayCadence = g_GameManager.isInReplay != 0 || spectatorViewing;
 
+    // Presentation frequency never multiplies ordinary gameplay updates.
+    // Practice and developer fast-forward explicitly request a different rate.
+    bool accelerated = targetDt < baseTargetDt;
 #ifdef TH_DEV_TOOLS
     // Developer fast-forward: run extra 60 Hz simulation passes proportional
     // to the real elapsed time, like the original's frame-count manipulation,
     // while keeping the presentation rate unchanged. F5 cycles the speed.
     if (g_DevSpeedMultiplier > 1.0f)
     {
+        accelerated = true;
         this->accumulator += elapsed * (g_DevSpeedMultiplier - 1.0);
     }
 #endif
@@ -252,7 +256,7 @@ RenderResult GameWindow::Render()
     }
     else
 #endif
-    if ((limitPresentationTo60 || preserveReplayCadence) && targetDt==baseTargetDt)
+    if (!accelerated)
     {
         const f64 early = eagler::presentation::FrameEarlyTolerance(targetDt);
         const auto slots = eagler::presentation::DueFrameSlots(this->accumulator, targetDt, early);

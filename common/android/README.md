@@ -22,7 +22,7 @@ Flutter 校验 DATA 和运行包身份，再向 Relay 发送准备。游戏通�
 
 验收 APK 时用 `python common/android/check-apk.py APK --readelf LLVM_READELF --abi arm64-v8a --runtime th08 --runtime th08mp --runtime th09 --runtime th10 --runtime th10mp --cmake-build BUILD_DIR`。指定同一 ABI 的构建目录与实际运行库。Gradle 构建用该 ABI 含 `CMakeCache.txt` 的目录，检查器按其中的 `CMAKE_LIBRARY_OUTPUT_DIRECTORY` 查找未剥离的库。检查器比对 Flutter 启动参数、Build ID、未剥离符号和动态依赖，并报告各库体积。运行库的 ELF 记录名必须与 APK 中的库名一致，且须导出 SDL 宿主实际调用的 `SDL_main`。需要 SDL_image 的作品共用 `libSDL3_image.so`，检查器按 `IMG_Load_IO` 核对解码入口归属。
 
-保留构建时的许可原件。检查器按构建目录的 `android-licenses.tsv` 逐份核对原件与 APK 中的文件。目标在 `EAGLER_ANDROID_LICENSES` 声明专用文件，同名文件须逐字节一致。显式空字符串只表示该目标没有单独打包的声明，报告显示空列表，不能证明已审清全部依赖。只有 APK 时用 `--require-shared-fonts` 替代 `--cmake-build`，私有符号和许可来源未核，`licenseSources` 为 `null`。
+保留构建时的许可原件。检查器按构建目录的 `android-licenses.tsv` 逐份核对原件与 APK 中的文件。目标在 `EAGLER_ANDROID_LICENSES` 声明专用文件，同名文件逐字节相同时共用一份。仅 LF 与 CRLF 换行不同时，额外的原件以 SHA-256 后缀区分，分别核对。正文不同会使配置失败。显式空字符串只表示该目标没有单独打包的声明，报告显示空列表，不能证明已审清全部依赖。只有 APK 时用 `--require-shared-fonts` 替代 `--cmake-build`，私有符号和许可来源未核，`licenseSources` 为 `null`。
 
 SDL_ttf、FreeType 和 HarfBuzz 共用一份动态库。ImGui 通过这份库访问 FreeType，HarfBuzz 只供库内使用。升级后实机核对游戏文字、触控和聊天。
 
@@ -45,6 +45,8 @@ th10 稳定档、th11、th12 和 th15 单机常速锁 60 帧并开启垂直同�
 th10、th11、th12 和 th15 右下角可查看显示间隔、最近 3 秒峰值和长间隔次数，齿轮菜单的“显示帧时间”控制本次会话。读数来自 EGL 实际呈现时间，通常延后约 0.2 秒。长间隔按目标帧周期的 1.25 倍计数。锁 60 帧时阈值约 20.83 ms，高帧率时跟随实际刷新率。设备未提供时间戳时显示“无显示时间”。浮层不拦截触控，全速回放不采样。采样每帧最多查询 4 次，队列与历史有界，关闭浮层后停止查询，不写文件或创建线程。[显示记录核验](../../archive/android-display-hud-20261208/README.md)
 
 设备验收包使用 Android SDK 的 `Instrumentation`，与正式 APK 的依赖隔离。从 `native/android/` 构建 `gradlew assembleReleaseAndroidTest -Ptarget-platform=android-arm64`，分别安装正式包与验收包。验收沿真实启动器启动游戏，由外部 UI 自动化操作，帧时落在 App 私有目录。
+
+检查退出回执时，用 th10 连开两局，第一局从齿轮菜单退出，第二局按一次系统返回。确认两次都先出现 `Game main returned 0`，再回到原作品详情。两局须各有自己的帧记录和音量会话编号。输入法可见时先由输入法处理返回。宿主收到返回后向 SDL 请求退出，若游戏线程 5 秒仍未结束则关闭页面，保留失败回执。
 
 设备验证统一使用工具链内 Android SDK 的 `adb`，通过 `adb server-status` 核对常驻服务的路径、版本和 USB 后端。先使用 SDK 默认后端，设备兼容配置与分项证据放在归档中。
 

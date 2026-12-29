@@ -9,6 +9,9 @@ export async function printPC98Inputs({port, disks = false, pmd = false}) {
   // Fingerprint files present in this checkout. A precompiled core is required.
   const resources = new Set(baseline.resources.map(name => 'web/' + name));
   const inputs = ['source-import.json'];
+  if (baseline.game === 'th01') inputs.push(
+    'src/Menus.hpp', 'src/SoloWeb.cpp', 'src/multiplayer/State.hpp',
+    'src/multiplayer/RoomWeb.cpp', 'src/multiplayer/RoomWeb.mjs');
   async function visit(directory, prefix) {
     let entries;
     try { entries = await readdir(directory, {withFileTypes:true}); }
@@ -17,6 +20,7 @@ export async function printPC98Inputs({port, disks = false, pmd = false}) {
       if (entry.isSymbolicLink()) throw Error('Source symlinks are not accepted');
       const name = `${prefix}/${entry.name}`;
       if (entry.isDirectory()) {
+        if (name === '../../common/families/pc98/sdl') continue;
         if (!/^(?:node_modules|\.cache|build|reports|__pycache__)$/.test(entry.name))
           await visit(resolve(directory,entry.name),name);
       } else if (resources.has(name) || /\.(?:m?js|cjs|html|css|json|cpp|c|h|hpp|inc|asm|nasm|wat|wasm|py|sh|rs|toml|lock)$/.test(entry.name)) inputs.push(name);
@@ -25,7 +29,10 @@ export async function printPC98Inputs({port, disks = false, pmd = false}) {
   for (const directory of ['web','scripts','patches','tools']) await visit(resolve(port,directory),directory);
   await visit(resolve(port,'../../common/browser'),'../../common/browser');
   await visit(resolve(port,'../../common/families/pc98'),'../../common/families/pc98');
-  inputs.push('../../common/include/eagler/netplay/NetplayCore.hpp',
+  inputs.push('../../common/include/eagler/input/FrameInput.hpp',
+    '../../common/include/eagler/netplay/FrameDriver.hpp',
+    '../../common/include/eagler/netplay/JournalTimeline.hpp',
+    '../../common/include/eagler/netplay/NetplayCore.hpp',
     '../../common/include/eagler/netplay/NetplayProtocol.hpp',
     '../../common/core/netplay/NetplayCore.cpp', '../../common/core/netplay/NetplayProtocol.cpp',
     '../../common/tests/fixtures/include/netplay/NetplayProtocolConfig.hpp',

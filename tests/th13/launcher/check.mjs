@@ -47,6 +47,22 @@ try {
   const test = (body, expected) => { writeFileSync(data, body); check([data], expected); };
   const good = archive(packaged);
   test(good, 'fixture-title.anm' + embedded);
+  // A player can import the retail DAT without a soundtrack.
+  const pulse = Buffer.alloc(108);
+  pulse.write('RIFF');
+  pulse.writeUInt32LE(pulse.length - 8, 4);
+  pulse.write('WAVEfmt ', 8);
+  pulse.writeUInt32LE(16, 16);
+  pulse.writeUInt16LE(1, 20); // PCM
+  pulse.writeUInt16LE(1, 22); // mono
+  pulse.writeUInt32LE(44100, 24);
+  pulse.writeUInt32LE(88200, 28);
+  pulse.writeUInt16LE(2, 32);
+  pulse.writeUInt16LE(16, 34);
+  pulse.write('data', 36);
+  pulse.writeUInt32LE(pulse.length - 44, 40);
+  pulse.writeInt16LE(30000, 44);
+  test(archive(base.map(([name, bytes]) => [name, name.endsWith('.wav') ? pulse : bytes])), 'fixture-title.anm');
   test(archive([...base, ['thbgm.ogg', embedded]]), 'fixture-title.anm' + embedded);
   test(archive(packaged, files => files[0].offset++), /extent/);
   test(archive(packaged, files => files[0].bytes = Number.MAX_SAFE_INTEGER), /extent/);
@@ -62,6 +78,8 @@ try {
   test(archive([...base, ...makeShards('BAD!' + embedded.slice(4))]), /Vorbis/);
   writeFileSync(data, good);
   for (const [name, bytes] of makeShards(external)) writeFileSync(join(directory, name), bytes);
+  check([data, directory], 'fixture-title.anm' + external);
+  writeFileSync(data, archive(base));
   check([data, directory], 'fixture-title.anm' + external);
   writeFileSync(join(directory, 'thbgm-p03.part'), 'x');
   check([data, directory], /shard length/);

@@ -27,6 +27,18 @@ endif()
 target_include_directories(th09_runtime PUBLIC web/cpp/game web/cpp/multiplayer "${EAGLER_COMMON_ROOT}/include")
 eagler_configure_native_compiler(th09_runtime)
 
+set(TH09_TEST_DIR "${CMAKE_CURRENT_SOURCE_DIR}/../../tests/th09")
+if(BUILD_TESTING)
+    # These tests exercise the authored replay player and upload adapter without the room SDK.
+    find_program(TH09_TEST_NODE_EXECUTABLE NAMES node node.exe)
+    if(TH09_TEST_NODE_EXECUTABLE)
+        add_test(NAME th09.versus-replay
+            COMMAND "${TH09_TEST_NODE_EXECUTABLE}" "${CMAKE_CURRENT_SOURCE_DIR}/../../tools/ports/required-tests.mjs"
+                    "${TH09_TEST_DIR}/server/replay-player.test.mjs"
+                    "${TH09_TEST_DIR}/server/replay-receipt.test.mjs")
+    endif()
+endif()
+
 if(EAGLER_BUILD_SDL_HOST)
     include("../../common/cmake/NativeRuntime.cmake")
     include("../../common/cmake/NativeGles.cmake")
@@ -103,17 +115,11 @@ if(EAGLER_BUILD_SDL_HOST)
         target_compile_definitions(th09 PRIVATE TH09_NATIVE_ROOM=1)
         target_sources(th09 PRIVATE desktop/SpectatorStream.cpp)
         if(BUILD_TESTING)
-            enable_testing()
-            add_executable(th09_spectator_stream_test desktop/tests/spectator-stream-test.cpp desktop/SpectatorStream.cpp)
+            add_executable(th09_spectator_stream_test "${TH09_TEST_DIR}/spectator-stream.cpp" desktop/SpectatorStream.cpp)
+            target_include_directories(th09_spectator_stream_test PRIVATE desktop)
             target_link_libraries(th09_spectator_stream_test PRIVATE eagler::native_peer_transport eagler::websocket_sdk)
             add_test(NAME th09.spectator-stream COMMAND th09_spectator_stream_test)
             set_tests_properties(th09.spectator-stream PROPERTIES TIMEOUT 30)
-            find_program(TH09_TEST_NODE_EXECUTABLE NAMES node node.exe)
-            if(TH09_TEST_NODE_EXECUTABLE)
-                add_test(NAME th09.versus-replay
-                    COMMAND "${TH09_TEST_NODE_EXECUTABLE}" --test "${CMAKE_CURRENT_SOURCE_DIR}/web/tests/server/replay-player.test.mjs"
-                            "${CMAKE_CURRENT_SOURCE_DIR}/web/tests/server/replay-receipt.test.mjs")
-            endif()
         endif()
         if(ANDROID)
             if(EAGLER_ANDROID_ROOM_MANIFEST)
@@ -148,7 +154,6 @@ if(EAGLER_BUILD_SDL_HOST)
         add_subdirectory("${EAGLER_COMMON_ROOT}" eagler-common EXCLUDE_FROM_ALL)
     endif()
     target_link_libraries(th09 PRIVATE eagler::session_channel)
-    set(TH09_TEST_DIR "${CMAKE_CURRENT_SOURCE_DIR}/../../tests/th09")
     if(BUILD_TESTING AND NOT ANDROID AND EXISTS "${TH09_TEST_DIR}")
         add_executable(th09_texture_rollback_test
             "${TH09_TEST_DIR}/texture-rollback.cpp" web/cpp/sdl/GraphicsDevice.cpp)

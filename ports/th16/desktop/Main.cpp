@@ -17,7 +17,7 @@
 #include <eagler/presentation/SdlFullscreen.hpp>
 #include <eagler/presentation/SdlSwapInterval.hpp>
 #include "sdl/Application.hpp"
-#include "sdl/RuntimePaths.hpp"
+#include "LanguageFont.hpp"
 
 #include <SDL3/SDL.h>
 #include <SDL3/SDL_main.h>
@@ -187,6 +187,7 @@ int run(const Options& options) {
     }
     if (!eagler::touch::Initialize<volume>(options.touch_config.c_str())) return 1;
     eagler::touch::SetReplayMode(benchmark);
+    paths::language_font = paths::pack_font();
     auto app = std::make_unique<Application>();
     if (!app->initialize(paths::archive().c_str(), options.scale, benchmark ? options.replay.c_str() : nullptr, options.stage)) {
         std::fprintf(stderr, "%s\n", app->failure.c_str());

@@ -88,6 +88,26 @@ set_property(TARGET {target} PROPERTY EAGLER_ANDROID_LICENSES "${{CMAKE_CURRENT_
         with self.assertRaises(FileNotFoundError):
             self.check(targets)
 
+    def test_line_endings_keep_both_originals_and_remove_stale_variants(self):
+        notices = self.assets / "licenses"
+        targets = {"solo": "solo", "coop": "other"}
+        (self.root / "android/solo/library.LICENSE").write_bytes(b"line 1\nline 2\n")
+        (self.root / "android/other/library.LICENSE").write_bytes(b"line 1\r\nline 2\r\n")
+        for selected in ("solo;coop", "coop;solo"):
+            self.configure(selected)
+            result = self.check(targets)
+            self.assertEqual(len(list(notices.glob("library*.txt"))), 2)
+            for target in targets.values():
+                self.assertEqual((notices / result[target][0]).read_bytes(),
+                                 (self.root / f"android/{target}/library.LICENSE").read_bytes())
+            variant = next(notices.glob("library-*.txt"))
+            variant.write_bytes((notices / "library.txt").read_bytes())
+            with self.assertRaises(ValueError):
+                self.check(targets)
+        self.configure("solo")
+        self.assertEqual(self.check({"solo": "solo"})["solo"], ["library.txt"])
+        self.assertFalse(list(notices.glob("library-*.txt")))
+
     def test_rejects_incomplete_and_stale_assets(self):
         self.configure("solo")
         self.check({"solo": "solo"})

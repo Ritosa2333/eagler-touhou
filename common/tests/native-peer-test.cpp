@@ -26,9 +26,9 @@ void signal(Transport& source, Transport& destination, std::uint8_t player) {
     }
 }
 
-void verifyCloseWithUnreadMessages() {
-    auto sender = std::make_unique<Transport>("close-test", 0, 2);
-    auto receiver = std::make_unique<Transport>("close-test", 1, 2);
+void verifyCloseWithUnreadMessages(bool ordered = false) {
+    auto sender = std::make_unique<Transport>("close-test", 0, 2, rtc::Configuration{}, ordered);
+    auto receiver = std::make_unique<Transport>("close-test", 1, 2, rtc::Configuration{}, ordered);
     sender->AddPeer(1);
     receiver->AddPeer(0);
     auto deadline = Clock::now() + 10s;
@@ -48,14 +48,17 @@ void verifyCloseWithUnreadMessages() {
         require(Clock::now() < deadline, "could not publish the unread-message fixture");
         packet[0] = std::uint8_t(accepted);
         packet[1] = std::uint8_t(accepted >> 8);
-        if (sender->SendControl(packet.data(), packet.size())) ++accepted;
+        const auto sent = ordered && !(accepted & 1)
+            ? sender->SendTo(1, packet.data(), packet.size())
+            : sender->SendControl(packet.data(), packet.size());
+        if (sent) ++accepted;
         else std::this_thread::sleep_for(1ms);
     }
     std::this_thread::sleep_for(500ms);
     bool control = false;
     const auto message = receiver->PollMessage(control);
     const auto* bytes = message ? std::get_if<rtc::binary>(&*message) : nullptr;
-    require(bytes && bytes->size() == packet.size() && (*bytes)[0] == rtc::byte{0} &&
+    require(control && bytes && bytes->size() == packet.size() && (*bytes)[0] == rtc::byte{0} &&
             (*bytes)[1] == rtc::byte{0}, "receiver did not retain the first ordered packet");
     std::this_thread::sleep_for(100ms);
     std::printf("unread fixture sent=%u buffered=%zu\n", accepted, sender->BufferedAmount());
@@ -71,6 +74,6 @@ void verifyCloseWithUnreadMessages() {
 
 int main() {
     std::setvbuf(stdout, nullptr, _IONBF, 0);
-    try { verifyCloseWithUnreadMessages(); }
+    try { verifyCloseWithUnreadMessages(); verifyCloseWithUnreadMessages(true); }
     catch (const std::exception& error) { std::fprintf(stderr, "%s\n", error.what()); return 1; }
 }

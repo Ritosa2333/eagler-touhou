@@ -9,6 +9,9 @@
 #include <commdlg.h>
 #include <bcrypt.h>
 #include "app_icon_resource.h"
+#ifdef SOEW_SDL_HOST
+#include "Portable.hpp"
+#endif
 #include "th03/assets/decode.hpp"
 #include <algorithm>
 #include <array>
@@ -182,7 +185,7 @@ void dump(const Frame &frame, const fs::path &path) {
     if(!stream) throw std::runtime_error("Dump write failed");
 }
 void jp_text(Frame &frame,std::wstring_view text,int x,int y,std::uint32_t color) {
-#ifdef __EMSCRIPTEN__
+#if defined(__EMSCRIPTEN__) || defined(SOEW_SDL_HOST)
     browser_paint_cells(frame.pixels.data(),frame.w,frame.h,text,x,y,color);
 #else
     // Fixed 8/16px cells, monochrome GDI glyphs. NOT a PC98 ROM font.
@@ -228,7 +231,7 @@ int display_text_width(std::wstring_view text,soew::Language lang){
     }
     return width;
 }
-#ifdef __EMSCRIPTEN__
+#if defined(__EMSCRIPTEN__) || defined(SOEW_SDL_HOST)
 class ChineseFont {
     bool traditional_;
 public:
@@ -379,7 +382,7 @@ void display_text(Frame &frame,std::wstring_view text,int x,int y,std::uint32_t 
     if(!chinese_display(lang)){jp_text(frame,text,x,y,color);return;}
     auto &font=chinese_font(lang);
     text=fit_display_text(text,std::min(max_width,frame.w-x),lang);
-#ifdef __EMSCRIPTEN__
+#if defined(__EMSCRIPTEN__) || defined(SOEW_SDL_HOST)
     if(!text.empty())font.paint(frame,text,x,y,color);
 #else
     while(!text.empty()){
@@ -1159,13 +1162,13 @@ struct App {
     bool display_frames_active=false;
     bool paced_paint_due=false;
     unsigned display_retraces=1;
-#ifdef __EMSCRIPTEN__
+#if defined(__EMSCRIPTEN__) || defined(SOEW_SDL_HOST)
     unsigned retrace_fraction=0;
     std::uint64_t confirmed_scroll_us=0;
 #endif
     soew::LockedGameClock locked_clock;
     unsigned presentation_phase(unsigned pace,unsigned num=1,unsigned den=1)const{
-#ifdef __EMSCRIPTEN__
+#if defined(__EMSCRIPTEN__) || defined(SOEW_SDL_HOST)
         return locked_clock.display_phase(pace,soew::scroll_subpixels,retrace_fraction,num,den);
 #else
         return locked_clock.subframe(pace,soew::scroll_subpixels,num,den);
@@ -1181,7 +1184,7 @@ struct App {
     bool publish_audio(AudioPreview::Prepared &&prepared,bool paused,bool reuse=false){
         return audio.publish(std::move(prepared),WAVE_MAPPER,paused,reuse)&&audio.set_levels(output_levels());
     }
-#ifdef __EMSCRIPTEN__
+#if defined(__EMSCRIPTEN__) || defined(SOEW_SDL_HOST)
     AudioPreview coop_music;
     bool coop_effects_gated=false;
     bool quiet_browser_boot=false;
@@ -1376,7 +1379,7 @@ Frame zunsoft_frame(const ZunSoftAssets &assets,const soew::ZunSoftOpening &anim
 }
 void save_settings(App &app){if(!app.settings_enabled||!app.settings||app.replay_playback)return;if(!app.settings->save(soew::Settings::from(app.menu,app.practice_tools.options))){app.settings_warning=app.settings->warning;std::cerr<<"Settings not saved: "<<app.settings_warning<<'\n';}else app.settings_warning=app.settings->warning;}
 template<class F> auto prepare_on_host(F work){
-#ifdef __EMSCRIPTEN__
+#if defined(__EMSCRIPTEN__) || defined(SOEW_SDL_HOST)
     std::promise<decltype(work())> ready;
     try{ready.set_value(work());}catch(...){ready.set_exception(std::current_exception());}
     return ready.get_future();
@@ -1388,8 +1391,10 @@ constexpr soew::LocalizedText preview_stopped{L"試聴を停止しました",L"P
 void audio_error(App &app){std::cerr<<"Audio preview error: "<<app.audio.error()<<'\n';app.audio_status={L"音声の出力を停止しました",L"Audio error; output stopped",L"音频出错，已停止播放",L"音訊出錯，已停止播放"};app.audio.stop();app.fm_enabled=false;}
 void update_audio_levels(App &app){
     if(!app.audio.set_levels(app.output_levels()))audio_error(app);
-#ifdef __EMSCRIPTEN__
+#if defined(__EMSCRIPTEN__) || defined(SOEW_SDL_HOST)
     if(app.coop_music.active()&&!app.coop_music.set_levels(app.output_levels()))app.coop_music.stop();
+#endif
+#ifdef __EMSCRIPTEN__
     soew_web_akyu_gain(soew::akyu_output_trim*app.output_levels().music/100.0f);
 #endif
 }
@@ -1453,7 +1458,7 @@ bool live_assist_controls(const App &app){
         !app.run_pause_menu&&!app.practice_result&&!app.practice_escape&&!app.practice_visible&&
         !app.practice_builder&&!app.practice_load&&!app.practice_audio_load&&!app.replay_menu.active();
 }
-#ifdef __EMSCRIPTEN__
+#if defined(__EMSCRIPTEN__) || defined(SOEW_SDL_HOST)
 // The dialogue backdrop, portrait and HUD are frozen during text reveal and
 // its confirmation gate. Wipes, flashes and open overlays still paint normally.
 struct DialoguePaintState {
@@ -1817,7 +1822,7 @@ void launch_stage(App &app,int id,bool stage4_trial=false){
         config.english=language==soew::Language::English;
     }
     app.stage_scene=soew::load_replay_scene(app.assets_root,config,language);
-#ifdef __EMSCRIPTEN__
+#if defined(__EMSCRIPTEN__) || defined(SOEW_SDL_HOST)
     app.stage_scene->always_focus_point=app.browser_always_hitbox;
 #endif
     if(app.local_coop){
@@ -1856,11 +1861,11 @@ void transition_page(App &app,std::function<void()> commit,bool confirm_delay=fa
     app.page_transition.start(confirm_delay?PageTransition::ConfirmDelay:PageTransition::FadeOut);
     app.page_transition_clock.defer_batch(host_ms());
 }
-#ifdef __EMSCRIPTEN__
+#if defined(__EMSCRIPTEN__) || defined(SOEW_SDL_HOST)
 void leave_browser_coop();
 #endif
 void return_to_title(App &app){
-#ifdef __EMSCRIPTEN__
+#if defined(__EMSCRIPTEN__) || defined(SOEW_SDL_HOST)
     if(app.local_coop){leave_browser_coop();return;}
 #endif
     app.stage_intro.cancel();
@@ -1886,7 +1891,7 @@ void publish_replay(App &app,soew::NativeReplay replay,std::unique_ptr<soew::Enc
     if(!app.menu.plays_akyu()||run.config.music==Menu::music_off)app.menu.music=run.config.music;
     app.menu.autofire=run.config.autofire;app.menu.reduced=run.config.reduced;
     app.stage_scene.emplace(std::move(*scene));app.replay_session.emplace(std::move(session));
-#ifdef __EMSCRIPTEN__
+#if defined(__EMSCRIPTEN__) || defined(SOEW_SDL_HOST)
     app.stage_scene->always_focus_point=app.browser_always_hitbox;
 #endif
     app.run_entry_stage=app.stage_scene->stage;app.run_entry_stage4_trial=run.config.stage4_trial;app.run_pause_menu=false;
@@ -2743,7 +2748,7 @@ void advance_practice(App &app,bool at_page_cut=false){
     if(!replace_output)stop_gameplay_bgm(app);
     app.practice_retry_release=app.practice_retry&&!app.smoke;app.practice_retry=false;app.last_paint_practice=false;
     app.stage_scene.emplace(std::move(*next));app.practice_session.emplace(recipe,soew::practice_checkpoint(recipe),seed);app.practice_builder.reset();app.practice_result=app.practice_escape=false;app.practice_visible=false;
-#ifdef __EMSCRIPTEN__
+#if defined(__EMSCRIPTEN__) || defined(SOEW_SDL_HOST)
     app.stage_scene->always_focus_point=app.browser_always_hitbox;
 #endif
     app.hud_input=0;
@@ -2852,7 +2857,7 @@ void activate_practice_tool_row(HWND hwnd,App &app,int index,int delta=1){
 }
 bool set_fullscreen(HWND hwnd,App &app,bool enabled){
     if(enabled==app.window_fullscreen)return true;
-#ifdef __EMSCRIPTEN__
+#if defined(__EMSCRIPTEN__) || defined(SOEW_SDL_HOST)
     browser_fullscreen(enabled);
     return true;
 #else
@@ -3209,7 +3214,7 @@ LRESULT CALLBACK window_proc(HWND hwnd, UINT message, WPARAM w, LPARAM l) {
             caption(hwnd,*app);InvalidateRect(hwnd,nullptr,FALSE);return 0;
         }
         if(w==VK_F8&&!repeat&&!app->opening.active&&!app->scores_visible&&!app->about_visible&&!app->menu.options&&!app->menu.music_room&&!app->menu.shot_screen){
-#ifdef __EMSCRIPTEN__
+#if defined(__EMSCRIPTEN__) || defined(SOEW_SDL_HOST)
             browser_pick_replay();
 #else
             wchar_t path[32768]{};
@@ -3681,7 +3686,7 @@ LRESULT CALLBACK window_proc(HWND hwnd, UINT message, WPARAM w, LPARAM l) {
         }
         if(const auto dark=app->page_transition.darkness())
             for(auto &pixel:app->composed.pixels)pixel=opening_tone(pixel,dark,false);
-#ifdef __EMSCRIPTEN__
+#if defined(__EMSCRIPTEN__) || defined(SOEW_SDL_HOST)
         soew_host_aspect(app->crt);
         GetClientRect(hwnd,&client);
 #endif
@@ -3797,7 +3802,7 @@ LRESULT CALLBACK window_proc(HWND hwnd, UINT message, WPARAM w, LPARAM l) {
         if(w==2){
             const auto now=host_ms();
             ++app->timer_callbacks;
-#ifdef __EMSCRIPTEN__
+#if defined(__EMSCRIPTEN__) || defined(SOEW_SDL_HOST)
             // The browser output queue uses its own clock, even while the
             // network has not delivered the next complete input row.
             if(app->confirmed_coop){
@@ -3956,7 +3961,7 @@ LRESULT CALLBACK window_proc(HWND hwnd, UINT message, WPARAM w, LPARAM l) {
                     if(!enabled||app->stage_scene->paused){app->z_input.clear();app->dialogue_hold.clear();app->mima_dialogue_tap.reset(z_held);}
                 }
                 unsigned iterations=0,logic_frames=0;
-#ifdef __EMSCRIPTEN__
+#if defined(__EMSCRIPTEN__) || defined(SOEW_SDL_HOST)
                 const auto dialogue_before=static_dialogue_paint(*app);
 #endif
                 {
@@ -4010,7 +4015,7 @@ LRESULT CALLBACK window_proc(HWND hwnd, UINT message, WPARAM w, LPARAM l) {
                             if(!app->stage_entry_release&&(app->local_coop_input[0]&(soew::Shot|soew::Bomb|soew::OK)))group=true;
                         }
                         std::uint64_t pointer=0;
-#ifdef __EMSCRIPTEN__
+#if defined(__EMSCRIPTEN__) || defined(SOEW_SDL_HOST)
                         if(gameplay&&!app->stage_entry_release)pointer=std::uint64_t(soew_web_touch_motion());
                         if(!coop&&!app->stage_entry_release&&context==soew::NativeReplayContext::Dialogue&&soew_web_dialogue_fast_forward())
                             fast=true;
@@ -4082,7 +4087,7 @@ LRESULT CALLBACK window_proc(HWND hwnd, UINT message, WPARAM w, LPARAM l) {
                 if(logic_frames)app->logic_rate.advanced(host_us(),logic_frames);
                 if(app->host_perf)app->host_perf->simulation_steps(iterations);
                 if(steps||app->display_frames_active){
-#ifdef __EMSCRIPTEN__
+#if defined(__EMSCRIPTEN__) || defined(SOEW_SDL_HOST)
                     if(!dialogue_before||dialogue_before!=static_dialogue_paint(*app))
 #endif
                     InvalidateRect(hwnd,nullptr,FALSE);
@@ -4182,7 +4187,7 @@ LRESULT CALLBACK window_proc(HWND hwnd, UINT message, WPARAM w, LPARAM l) {
             }
             return 0;
         }
-#ifndef __EMSCRIPTEN__
+#if !defined(__EMSCRIPTEN__) && !defined(SOEW_SDL_HOST)
         if(app->smoke) {
             KillTimer(hwnd, 1);
             for(unsigned f:{0u,20u,49u,67u,68u,73u,78u,85u,Opening::flash_end,Opening::flash_end+6,Opening::end-1}) {
@@ -4789,7 +4794,7 @@ struct HostDisplay {
         return true;
     }
     bool present_if_due(HWND hwnd,App &app,std::uint64_t now){
-#ifdef __EMSCRIPTEN__
+#if defined(__EMSCRIPTEN__) || defined(SOEW_SDL_HOST)
         app.display_retraces=cadence.consume_browser(now);
         app.retrace_fraction=cadence.browser_subframe(now,soew::scroll_subpixels);
 #else
@@ -4808,7 +4813,7 @@ struct HostDisplay {
     }
 };
 void run_window_loop(HWND hwnd,App &app){
-#ifdef __EMSCRIPTEN__
+#if defined(__EMSCRIPTEN__) || defined(SOEW_SDL_HOST)
     browser_frame_callback([](HWND window,void *state)->double{
         static HostDisplay display;
         auto &app=*static_cast<App *>(state);
@@ -4875,7 +4880,7 @@ void run_window_loop(HWND hwnd,App &app){
     }
 #endif
 }
-#ifdef __EMSCRIPTEN__
+#if defined(__EMSCRIPTEN__) || defined(SOEW_SDL_HOST)
 extern "C" {
 EMSCRIPTEN_KEEPALIVE int soew_full_start(int quiet,int language,int music,int always_hitbox,double music_gain,double effect_gain);
 EMSCRIPTEN_KEEPALIVE int soew_full_import_replay();
@@ -4918,6 +4923,12 @@ extern "C" EMSCRIPTEN_KEEPALIVE int soew_full_virtual_input(unsigned mask,unsign
         [](unsigned key,bool down){soew_host_key(key,down,false,0);});
 }
 void leave_browser_coop(){DestroyWindow(browser_hwnd);}
+#ifdef SOEW_SDL_HOST
+extern "C" void soew_host_close(){
+    if(browser_hwnd)DestroyWindow(browser_hwnd);
+    browser_app.coop_music.stop();
+}
+#endif
 extern "C" EMSCRIPTEN_KEEPALIVE void soew_full_fullscreen_changed(bool enabled){
     browser_app.window_fullscreen=enabled;
     browser_app.dialogue_hold.clear();
@@ -5084,7 +5095,11 @@ extern "C" EMSCRIPTEN_KEEPALIVE unsigned soew_full_logic_frames(){
 }
 int soew_full_import_replay(){
     try{
+#ifdef SOEW_SDL_HOST
+        launch_replay(browser_app,soew::portable::replay);
+#else
         launch_replay(browser_app,"/soew/import.rep");
+#endif
         caption(browser_hwnd,browser_app);InvalidateRect(browser_hwnd,nullptr,FALSE);
         return 1;
     }catch(const std::exception &error){
@@ -5107,7 +5122,10 @@ int soew_full_start(int quiet,int language,int music,int always_hitbox,double mu
 int wmain(int argc, wchar_t **argv) {
 #endif
     try {
-#ifdef __EMSCRIPTEN__
+#ifdef SOEW_SDL_HOST
+        const auto& install_dir=soew::portable::save;
+        auto assets=soew::portable::content;
+#elif defined(__EMSCRIPTEN__)
         const fs::path install_dir="/soew";
         fs::path assets=install_dir/"content";
 #else
@@ -5279,7 +5297,7 @@ int wmain(int argc, wchar_t **argv) {
             std::cout << "viewport_checks=" << checks + 2 << " menu_checks=" << test_menu() << " japanese_checks=" << jp_checks << " chinese_ascii_checks=" << test_chinese_ascii() << " chinese_ending_checks=" << test_chinese_ending() << " english_dialogue_checks=" << test_english_dialogue() << " opening_checks=" << test_opening() << " zunsoft_checks=" << soew::test_zunsoft_opening() << " failures=0\n"; return 0;
         }
         if(async_practice_test&&(smoke||test||dump_only||timed_test||score_timed_test))throw std::runtime_error("Async practice test cannot be combined with other test modes");
-#ifdef __EMSCRIPTEN__
+#if defined(__EMSCRIPTEN__) || defined(SOEW_SDL_HOST)
         App &app=browser_app;
 #else
         App app{};
@@ -5301,12 +5319,12 @@ int wmain(int argc, wchar_t **argv) {
         catch(const std::exception& error){std::cerr<<"Chinese display pack unavailable: "<<error.what()<<'\n';}
         try { app.chinese_story=soew::ChineseDisplayPack::load(assets,[](std::string_view){},soew::ChineseDisplayPack::Scope::Story); }
         catch(const std::exception& error){
-#ifdef __EMSCRIPTEN__
+#if defined(__EMSCRIPTEN__) || defined(SOEW_SDL_HOST)
             if(app.browser_language>=0||app.quiet_browser_boot)throw;
 #endif
             std::cerr<<"Chinese story pack unavailable: "<<error.what()<<'\n';
         }
-#ifdef __EMSCRIPTEN__
+#if defined(__EMSCRIPTEN__) || defined(SOEW_SDL_HOST)
         if((app.browser_language>=0||app.quiet_browser_boot)&&!app.chinese_story)
             throw std::runtime_error("TH02 DATA: missing chinese-story-v1.pack");
 #endif
@@ -5332,7 +5350,7 @@ int wmain(int argc, wchar_t **argv) {
             app.menu.language=*language_override;
         }
         if(practice_language_override)app.menu.language=*practice_language_override;
-#ifdef __EMSCRIPTEN__
+#if defined(__EMSCRIPTEN__) || defined(SOEW_SDL_HOST)
         if(app.browser_language>=0)app.menu.language=soew::Language(app.browser_language);
         if(app.browser_music>=0)app.menu.music=app.browser_music==Menu::music_akyu&&!app.menu.akyu_available?Menu::music_fm:app.browser_music;
 #endif
@@ -5475,7 +5493,7 @@ int wmain(int argc, wchar_t **argv) {
             dump(opening_frame(app),dump_path);return 0;
         }
         if(!replay_file.empty()||extra_trial||stage4_trial||stage5_trial||async_practice_test||smoke||skip_opening||options_dump||shots_dump||scores_dump||music_dump)app.opening.skip();
-#ifdef __EMSCRIPTEN__
+#if defined(__EMSCRIPTEN__) || defined(SOEW_SDL_HOST)
         if(app.quiet_browser_boot)app.opening.skip();
 #endif
         const auto zunsoft_root=assets/"zunsoft";
@@ -5516,7 +5534,7 @@ int wmain(int argc, wchar_t **argv) {
         }
         refresh_extra_unlock(app);
         app.smoke = smoke;app.audio_test_silent=smoke||async_practice_test;app.gameplay_audio_enabled=true;
-#ifdef __EMSCRIPTEN__
+#if defined(__EMSCRIPTEN__) || defined(SOEW_SDL_HOST)
         const auto hwnd=browser_hwnd=browser_window(window_proc,&app);
 #else
         SetProcessDpiAwarenessContext(DPI_AWARENESS_CONTEXT_PER_MONITOR_AWARE_V2);
@@ -5535,14 +5553,14 @@ int wmain(int argc, wchar_t **argv) {
         }
         if(app.opening.active)start_zunsoft(app);
         caption(hwnd, app);
-#ifndef __EMSCRIPTEN__
+#if !defined(__EMSCRIPTEN__) && !defined(SOEW_SDL_HOST)
         ShowWindow(hwnd, app.window_fullscreen?SW_SHOW:SW_SHOWNORMAL);
 #endif
         UpdateWindow(hwnd);
         if(smoke && !SetTimer(hwnd, 1, 200, nullptr)) throw std::runtime_error("Test timer failed");
         app.score_timed_test=score_timed_test;
         app.timed_test=timed_test;app.test_started=host_ms();app.clock.reset(app.test_started);
-#ifndef __EMSCRIPTEN__
+#if !defined(__EMSCRIPTEN__) && !defined(SOEW_SDL_HOST)
         if(timed_test){SetWindowPos(hwnd,HWND_TOPMOST,20,20,1000,700,SWP_SHOWWINDOW);SetForegroundWindow(hwnd);SetFocus(hwnd);}
 #endif
         if(!replay_file.empty()){
@@ -5561,7 +5579,7 @@ int wmain(int argc, wchar_t **argv) {
             app.notice=app.tr(L"４面互換試遊　Z：ショット　X：ボム　P：一時停止　Esc：メニュー",L"Stage 4 compatibility trial | Z: shot | X: Bomb | P: pause | Esc: menu");
             caption(hwnd,app);InvalidateRect(hwnd,nullptr,FALSE);
         }else if(!app.opening.active&&!app.title_audio_started
-#ifdef __EMSCRIPTEN__
+#if defined(__EMSCRIPTEN__) || defined(SOEW_SDL_HOST)
             &&!app.quiet_browser_boot
 #endif
         ){app.title_audio_started=true;start_preview(app,0);}

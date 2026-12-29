@@ -82,7 +82,8 @@ export function createConfirmedPeerRun({count,seat,delay,identity,transport,worl
     }
     const complete=at=>rows.every(row=>row.has(at));
     function settle(){
-        while(settled<frame&&complete(settled)){
+        const safePrefix=core?core.settled:frame;
+        while(settled<safePrefix&&complete(settled)){
             const masks=rows.map(row=>row.get(settled));
             while(masks.length<3)masks.push(0);
             if(core)world.confirm(settled);

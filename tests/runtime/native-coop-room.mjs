@@ -11,7 +11,7 @@ import {setTimeout as delay} from 'node:timers/promises';
 
 // Uses a private relay, separate save folders and the installed game's real
 // room generation. Each title supplies only its progress signal.
-export async function nativeRoom({game, runtime, progress, setup=()=>({})}) {
+export async function nativeRoom({game, runtime, progress, setup=()=>({}), loadouts=[0,0], checkSave}) {
     assert.equal(process.platform,'linux');
     assert.equal(process.argv.length,4,'Expected installed '+game+' executable and '+game+'.dat');
     const [entry,archive] = process.argv.slice(2).map(path=>resolve(path));
@@ -20,7 +20,9 @@ export async function nativeRoom({game, runtime, progress, setup=()=>({})}) {
     const work = mkdtempSync(join(tmpdir(),game+'-room-'));
     const children = new Set(), sockets = new Set();
     const room = runtime+'-8034';
-    const peers = [0,1].map(seat=>({seat,client:'fixture-player-'+seat,member:'fixture-member-'+seat,frame:0}));
+    const players = loadouts.length;
+    assert.ok(players===2 || players===3);
+    const peers = loadouts.map((loadout,seat)=>({loadout,seat,client:'fixture-player-'+seat,member:'fixture-member-'+seat,frame:0}));
     let error, endpoint, serial;
     function fail(reason) { error ??= reason; }
     async function wait(read, description, timeout=10000) {
@@ -42,7 +44,7 @@ export async function nativeRoom({game, runtime, progress, setup=()=>({})}) {
         return child;
     }
     function connect(peer,intent,ticket) {
-        const query = new URLSearchParams({room,intent,lobby:peer.client,member:peer.member,players:2});
+        const query = new URLSearchParams({room,intent,lobby:peer.client,member:peer.member,players});
         const socket = new WebSocket(endpoint+'/?'+query);
         sockets.add(socket);
         const channel = {send:row=>socket.send(JSON.stringify(row))};
@@ -58,9 +60,9 @@ export async function nativeRoom({game, runtime, progress, setup=()=>({})}) {
     }
     function launch(peer,initial,generation,env) {
         const {client,seat,member} = peer;
-        const query = new URLSearchParams({room,member,player:seat,run:serial,players:2,runtimeGeneration:generation});
+        const query = new URLSearchParams({room,member,player:seat,run:serial,players,runtimeGeneration:generation});
         const gameplay = endpoint+'/?'+query;
-        const save = join(work,'seat-'+seat);
+        const save = peer.save = join(work,'seat-'+seat);
         mkdirSync(save);
         const {args=[], env: extra={}}=setup(save);
         const proc = peer.proc = start(entry,['--archive',archive,'--save',save,'--content',dirname(entry),
@@ -87,7 +89,8 @@ export async function nativeRoom({game, runtime, progress, setup=()=>({})}) {
         });
         peer.send({code:'8034',run:serial,seat,client,gameplay,signal:gameplay+'&signal=1',spectator:false,
             room:{runtimeGeneration:generation,difficulty:initial.difficulty,adonisMode:initial.adonisMode,
-                seats:initial.seats.slice(0,2).map(s=>({loadout:s.loadout}))}});
+                chapterThreshold:initial.chapterThreshold,
+                seats:initial.seats.slice(0,players).map(s=>({loadout:s.loadout}))}});
     }
     try {
         const env = {PATH:process.env.PATH,HOME:work,XDG_RUNTIME_DIR:work,SDL_VIDEODRIVER:'offscreen',
@@ -113,11 +116,11 @@ export async function nativeRoom({game, runtime, progress, setup=()=>({})}) {
         for (const p of peers) {
             p.lobby=connect(p,p.seat?'join':'create');
             await wait(()=>p.lobby.state,'lobby connection');
-            p.lobby.send({type:'take-seat',seat:p.seat,loadout:0,nativeRuntime:true});
+            p.lobby.send({type:'take-seat',seat:p.seat,loadout:p.loadout,nativeRuntime:true});
             await wait(()=>p.lobby.state.room.seats[p.seat]?.clientId===p.client,'seat assignment');
         }
         for (const p of peers) p.lobby.send({type:'set-ready',ready:true,nativeRuntime:true,runtimeGeneration:generation});
-        await wait(()=>host.lobby.state.room.seats.slice(0,2).every(s=>s?.ready),'both players ready');
+        await wait(()=>peers.every(p=>host.lobby.state.room.seats[p.seat]?.ready),'all players ready');
         host.lobby.send({type:'start',adonisMode:0});
         await wait(()=>peers.every(p=>p.lobby.start),'start');
         serial=host.lobby.start.serial;
@@ -137,8 +140,9 @@ export async function nativeRoom({game, runtime, progress, setup=()=>({})}) {
             p.back.send({type:'run-returned',serial});
         }
         await wait(()=>peers.every(p=>p.back.state.room.phase==='lobby' &&
-            peers.every(q=>{ const seat=p.back.state.room.seats[q.seat]; return seat?.clientId===q.client && !seat.offline; })),'both original seats');
-        console.log(game, 'frames', ...peers.map(p=>p.frame), 'guest left first, both games exited normally and returned their seats');
+            peers.every(q=>{ const seat=p.back.state.room.seats[q.seat]; return seat?.clientId===q.client && !seat.offline; })),'all original seats');
+        for (const p of peers) checkSave?.(p.save);
+        console.log(game, 'frames', ...peers.map(p=>p.frame), 'guest left first, all games exited normally and returned their seats');
     } finally {
         for (const socket of sockets) socket.terminate();
         const closing = [...children].map(child=>once(child,'close'));

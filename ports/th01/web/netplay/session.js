@@ -277,7 +277,7 @@ export class NetSession{
       let budget=4,progressed=false;const started=performance.now();
       const confirm=()=>{
         if(this.queue.dirty!==null)return;
-        const prefix=Math.min(this.queue.frame,this.queue.confirmed);
+        const prefix=Math.min(this.queue.frame,this.queue.confirmed,this.queue.core.settled);
         if(prefix<=this.confirmedPrefix)return;
         this.confirmedPrefix=prefix;this.recorder.confirm(prefix,false);this.game.confirm?.(prefix);
         for(const [frame,checksum] of this.pendingHashes)if(frame<=prefix){this.pendingHashes.delete(frame);this.hashes.set(frame,checksum);this.send(checksum);this.checkHashes();}

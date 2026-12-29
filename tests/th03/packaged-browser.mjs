@@ -63,7 +63,7 @@ try {
     assert(loaded.has('managed-native-solo.mjs'));
     for (const module of ['managed-native-room', 'native-match', 'native-match-rollback',
       'native-match-input', 'native-versus-pause', 'native-confirmed-driver', 'native-charge-history',
-      'native-lockstep', 'native-rollback', 'managed-transport', 'native-room-recorder']) {
+      'native-lockstep', 'native-rollback', 'pc98-rollback-client', 'managed-transport', 'native-room-recorder']) {
       assert.equal(loaded.has(module + '.mjs'), variant === 'multiplayer', variant + ': ' + module);
     }
     const rpc = async (command, fields = {}, ok = true) => {

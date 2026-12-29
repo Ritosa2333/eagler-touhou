@@ -13,6 +13,8 @@ const commonFiles=['runtime-fonts.mjs','directory-keyboard.mjs','keyboard-input-
 const staticRuntimeFiles=[
  ...webFiles.map(name=>[name,resolve(port,'web',name)]),
  ...commonFiles.map(name=>[name,resolve(repo,'common/browser',name)]),
+ ['pc98-rollback-client.mjs',resolve(repo,'common/families/pc98/rollback-client.mjs')],
+ ['rollback-core.wasm',resolve(repo,'common/families/pc98/rollback-core.wasm')],
  ['story-languages.mjs',resolve(repo,'common/contracts/th03/story-languages.mjs')],
 ];
 if(args['print-inputs']){

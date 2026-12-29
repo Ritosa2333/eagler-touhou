@@ -144,7 +144,7 @@ export class RollbackQueue {
     this.updateConfirmed();
   }
   updateConfirmed(){while(this.inputs.every((lane,slot)=>this.isOffline(slot,this.confirmed)||lane.has(this.confirmed)))this.confirmed++;}
-  peek(allowPrediction=true){
+  peek(allowPrediction=true,planning=false){
     this.waitReason='';
     if(this.active&&this.frame-this.confirmed>=MAX_ROLLBACK){this.waitReason='window';return null;}
     if(this.inputs.every((lane,slot)=>this.isOffline(slot,this.frame)||lane.has(this.frame)))return this.inputs.map((lane,slot)=>this.isOffline(slot,this.frame)?0:lane.get(this.frame));
@@ -152,7 +152,7 @@ export class RollbackQueue {
     if(!allowPrediction){this.waitReason='prediction-disabled';return null;}
     if(!this.inputs[this.slot].has(this.frame)){this.waitReason='local-input';return null;}
     for(const [slot,at] of this.offline)if(this.frame>=at&&!this.inputs[slot].has(this.frame)){this.inputs[slot].set(this.frame,0);this.core.submit(slot,this.frame,this.decode(0));}
-    const row=this.core.prepare(this.frame);return row?row.map(value=>this.encode(value)):null;
+    const row=this.core.prepare(this.frame,planning);return row?row.map(value=>this.encode(value)):null;
   }
   commit(pair){
     for(const [slot,at] of this.offline)if(this.frame>=at&&!this.inputs[slot].has(this.frame)){this.inputs[slot].set(this.frame,0);this.core.submit(slot,this.frame,this.decode(0));}

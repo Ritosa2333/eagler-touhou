@@ -199,6 +199,34 @@ const char *imguiFragmentShaderSource =
 #endif
 // clang-format on
 
+static void ConfigurePresentationSwap()
+{
+#ifdef __EMSCRIPTEN__
+    // Browser presentation is driven by requestAnimationFrame. Keep the
+    // previously validated Emscripten swap behavior; native strict-VSync work
+    // must not change this path.
+    g_PresentationVsyncEnabled = SDL_GL_SetSwapInterval(-1) || SDL_GL_SetSwapInterval(1);
+    if (!g_PresentationVsyncEnabled)
+    {
+        utils::DebugPrint("SDL_GL_SetSwapInterval failed: %s\n", SDL_GetError());
+    }
+#else
+#ifdef EAGLER_CALLBACK_HOST
+    const int interval = eagler::io::callbackLaunch.noVsync ? 0 : 1;
+#else
+    constexpr int interval = 1;
+#endif
+    // Native strict VSync avoids tearing. An explicitly disabled interval
+    // still uses GameWindow's refresh-rate pacing.
+    const bool applied = SDL_GL_SetSwapInterval(interval);
+    g_PresentationVsyncEnabled = applied && interval != 0;
+    if (!applied)
+    {
+        utils::DebugPrint("SDL_GL_SetSwapInterval(%d) failed: %s\n", interval, SDL_GetError());
+    }
+#endif
+}
+
 GfxInterface *GlesGraphics::Init()
 {
     GlesGraphics *gfx = new (std::nothrow) GlesGraphics();
@@ -274,30 +302,7 @@ GfxInterface *GlesGraphics::Init()
                           (void *)offsetof(RenderVertexInfo, textureUV));
     glBindVertexArray(0);
 
-#ifdef __EMSCRIPTEN__
-    // Browser presentation is driven by requestAnimationFrame. Keep the
-    // previously validated Emscripten swap behavior; native strict-VSync work
-    // must not change this path.
-    g_PresentationVsyncEnabled = SDL_GL_SetSwapInterval(-1) || SDL_GL_SetSwapInterval(1);
-    if (!g_PresentationVsyncEnabled)
-    {
-        utils::DebugPrint("SDL_GL_SetSwapInterval failed: %s\n", SDL_GetError());
-    }
-#else
-#ifdef EAGLER_CALLBACK_HOST
-    const int interval = eagler::io::callbackLaunch.noVsync ? 0 : 1;
-    g_PresentationVsyncEnabled = SDL_GL_SetSwapInterval(interval) && interval != 0;
-#else
-    g_PresentationVsyncEnabled = SDL_GL_SetSwapInterval(1);
-#endif
-    if (!g_PresentationVsyncEnabled)
-    {
-        // The native GameWindow also caps presentation to the current display
-        // refresh rate, but strict interval 1 is preferred because adaptive
-        // VSync (-1) may tear on missed refresh deadlines.
-        utils::DebugPrint("SDL_GL_SetSwapInterval(1) failed: %s\n", SDL_GetError());
-    }
-#endif
+    ConfigurePresentationSwap();
 
     u32 vertexShader = CompileShader(GL_VERTEX_SHADER, vertexShaderSource);
     u32 fragmentShader = CompileShader(GL_FRAGMENT_SHADER, fragmentShaderSource);

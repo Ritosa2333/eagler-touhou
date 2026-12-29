@@ -42,7 +42,7 @@ export class FrameQueue{
   commit(){
     // Register the decision made before the Worker ran, then check whether
     // authoritative inputs arrived while that decision was in flight.
-    this.core.commit(this.frame);this.frame++;
+    this.core.commitDispatched(this.frame);this.frame++;
     if(this.rollback)this.refreshCorrection();
   }
   rewind(frame){this.core.rewind(frame);this.frame=frame;this.dirty=null;}

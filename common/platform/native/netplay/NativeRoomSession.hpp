@@ -34,6 +34,7 @@ struct NativeRoomTransport::Impl
     std::string signalUrl;
     std::unique_ptr<NativeRoomSocket> socket;
     bool relayReleased = false;
+    bool singleOrderedChannel = false;
     std::unique_ptr<NativeUdpTransport> roomUdp;
     bool nativeUdpCapable = false, nativeMode = false, nativeFailed = false;
     Routes routes;

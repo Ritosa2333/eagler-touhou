@@ -10,6 +10,7 @@ import io.flutter.plugin.common.MethodChannel
 
 class MainActivity : FlutterActivity() {
     private var gameBridge: NativeGameBridge? = null
+    private var duplicateLauncher = false
     override fun getDartEntrypointArgs(): List<String>? {
         val args = super.getDartEntrypointArgs()
         return if (packageManager.hasSystemFeature(PackageManager.FEATURE_TOUCHSCREEN))
@@ -17,6 +18,7 @@ class MainActivity : FlutterActivity() {
     }
 
     override fun configureFlutterEngine(engine: FlutterEngine) {
+        if (duplicateLauncher) return
         super.configureFlutterEngine(engine)
         val room = MethodChannel(engine.dartExecutor.binaryMessenger, "touhouonline/native-game-room")
         gameBridge = NativeGameBridge(this) { frame -> room.invokeMethod("frame", frame) }
@@ -33,8 +35,13 @@ class MainActivity : FlutterActivity() {
     override fun onDestroy() { gameBridge?.dispose(); super.onDestroy() }
 
     override fun onCreate(savedInstanceState: Bundle?) {
+        // A cold deep link and a later home-screen launch have different intents.
+        // Keep the game and its original result receiver together in that task.
+        duplicateLauncher = intent.action == Intent.ACTION_MAIN &&
+            intent.hasCategory(Intent.CATEGORY_LAUNCHER) && !isTaskRoot
         setIntent(intent.withLauncherQuery())
         super.onCreate(savedInstanceState)
+        if (duplicateLauncher) finish()
     }
 
     override fun onNewIntent(intent: Intent) {

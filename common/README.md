@@ -85,9 +85,11 @@ ctest --test-dir build/runtime-test -C Release --output-on-failure
 
 作品使用 [NativeRoomDependencies.cmake](cmake/NativeRoomDependencies.cmake) 接入 SDK，默认支持混合房。指定 `-DEAGLER_COMMON_NATIVE_WEBRTC=OFF` 后，游戏数据只走原生 UDP。连接仍需 WebSocket 信令、房间交接和观战，TLS 使用 OpenSSL。此配置需要[固定版本的 SDK 源码与补丁](third_party/libdatachannel/README.md)。对端要求 WebRTC 时，纯原生客户端向宿主报告连接失败。
 
-启动器持有大厅，游戏接管会话后沿用交接的身份和座位。独立运行仍可打开目录、登录和选房。连接工作线程接受替换或取消，交接成功后由使用方驱动会话。见[生命周期回归](tests/native-room-lifecycle-test.cpp)和[双人加观战验收](../ports/th09/desktop/tests/launcher-room.mjs)。
+启动器持有大厅，游戏接管会话后沿用交接的身份和座位。独立运行仍可打开目录、登录和选房。连接工作线程接受替换或取消，交接成功后由使用方驱动会话。见[生命周期回归](tests/native-room-lifecycle-test.cpp)和[双人加观战验收](../tests/th09/launcher-room.mjs)。
 
 ## 对局推进
+
+th01、th02、th04 的 Web 玩家端通过 [PC-98 的帧接口](families/pc98/rollback-bridge.cpp)使用共同主控。th02 在当前调用内完成单步，th01 与 th04 还要处理派给 Worker 的输入。输入派发后才到达的更正可以触发重演，确认范围始终止于已完成且没有分歧的帧。运行 `node --test tests/pc98/frame-driver.test.mjs` 可核对随仓库提供的 WebAssembly。
 
 th06 和 th07 的玩家端使用 [FrameDriver](core/netplay/FrameDriver.cpp)。每局重置输入核心与主控，收包后先调用 `Reconcile()`。分段重演未完成时可继续采集和发送本机输入，等待恢复后再调用 `Advance()`。首帧等全员到齐，后续可按作品的暂停、结束等状态要求完整输入。主控只在单步成功后记录输入和推进帧号。作品负责保存与恢复游戏状态、执行单步、提交纠正后的音效和已确认的结果，观战发送可以按独立游标重试。
 
@@ -101,6 +103,10 @@ th10 的[多人对局](../ports/th10-mp/web/cpp/platform/Application.cpp)也使�
 
 [th13](../ports/th13-mp/web/cpp/multiplayer/Session.cpp)、[th15](../ports/th15-mp/web/cpp/sdl/BrowserRuntime.cpp) 和 [th17](../ports/th17-mp/web/cpp/multiplayer/Session.cpp) 逐帧交付记录。`ConfirmedPrefix()` 给出本机与所有对端都已确认、且本机已模拟的连续范围。刚收到的输入同时补齐了旧缺口、又推翻了后续预测时，只能交付分歧之前的记录。作品仍须逐帧核对实际采用的输入，按序交付音效、录像等副作用。th15 可以在场景切换时结束本段重演，复用已采集的本机输入。th17 的连续触控等待和每次重演预算由作品控制，重演未结束时不能退房。
 
+[th19 原生对战](../ports/th19-mp/Versus.cpp) 保留选角和 T19N 的 300 帧收包窗口，未来输入到达模拟帧时才交给公共历史。战斗沿用连续确认的按键与短按预测，触控位移、炸弹和暂停只生效一次。更正后的帧遇到不可预测的场景边界时结束重演，已确认的音效和 T19S 观战记录才可逐帧交付。浏览器仍使用本作的 RollbackSession。
+
+[th128 同场合作](../ports/th128-mp/runtime/coop-lockstep.mjs) 通过[联机模块](../ports/th128-mp/transport/frames.cpp)调用同一套主控。双人或三人共用一个关卡快照，每轮重开使用独立的输入历史。先恢复首个分歧帧，重演完成后再逐帧发布确认的效果。旧版双人竞速的传输模块与录像协议独立。真实 WebAssembly 与对照模型的运行方法见[作品测试入口](../ports/th128-mp/README.md#测试入口)。
+
 在仓库根目录运行以下检查。需要 Node.js 和支持 C++20 的编译器。th17 的会话回归使用独立 CMake 构建目录。
 
 ```sh
@@ -109,6 +115,8 @@ cmake -S ports/th17-mp/web/tests/multiplayer -B artifacts/check-th17
 cmake --build artifacts/check-th17 --target th17-multiplayer-session
 ctest --test-dir artifacts/check-th17 -R '^th17-multiplayer-session$' --no-tests=error --output-on-failure
 ```
+
+在仓库根目录运行 `node tests/runtime/frame-policy.mjs` 可复验公共规则的改动和撤回。脚本在临时目录把「允许预测」改为「等待远端确认」，依次核对原判据拒绝新行为、新判据接受新行为、撤回规则后新判据失效、恢复原判据后通过。每项都要打印 `advance wait advance`。th06 和 th07 使用各自的协议和同步推进接口，其他作品使用自己的会话或运行时。整个检查无需零售资源或房间服务。
 
 [三席回归](tests/frame-driver-test.cpp)使用协议编解码传递输入，覆盖五帧迟到、重演期间收到更早的修正、重开与失败退出。在公共组件构建目录运行 `ctest -R eagler-common.frame-driver --output-on-failure`。传输配置用仓库根目录的 `node common/tools/transport-profiles.mjs --check` 核对。
 

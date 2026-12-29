@@ -214,6 +214,35 @@ const char *imguiFragmentShaderSource =
 #endif
 // clang-format on
 
+static void ConfigurePresentationSwap()
+{
+#ifdef __EMSCRIPTEN__
+    if (!SDL_GL_SetSwapInterval(-1) && !SDL_GL_SetSwapInterval(1))
+    {
+        Supervisor::DebugPrint("SDL_GL_SetSwapInterval failed: %s\n", SDL_GetError());
+    }
+#else
+#ifdef EAGLER_CALLBACK_HOST
+    const int interval = eagler::io::callbackLaunch.noVsync ? 0 : 1;
+#else
+    constexpr int interval = 1;
+#endif
+    // Native strict VSync avoids tearing. An explicitly disabled interval
+    // still uses GameWindow's refresh-rate pacing.
+    const bool applied = SDL_GL_SetSwapInterval(interval);
+    if (!applied)
+    {
+        Supervisor::DebugPrint("SDL_GL_SetSwapInterval(%d) failed: %s\n", interval, SDL_GetError());
+    }
+    if (const char *nativePerf = std::getenv("EAGLER_NATIVE_PERF"); nativePerf && nativePerf[0] == '1')
+    {
+        i32 swapInterval = 0;
+        SDL_GL_GetSwapInterval(&swapInterval);
+        Supervisor::DebugPrint("GL_SWAP_INTERVAL=%d\n", swapInterval);
+    }
+#endif
+}
+
 ZunGraphics *GlesGraphics::Init()
 {
     GlesGraphics *gfx = new GlesGraphics;
@@ -283,30 +312,7 @@ ZunGraphics *GlesGraphics::Init()
                           (void *)offsetof(RenderVertexInfo, textureUV));
     glBindVertexArray(0);
 
-#ifdef __EMSCRIPTEN__
-    if (!SDL_GL_SetSwapInterval(-1) && !SDL_GL_SetSwapInterval(1))
-    {
-        Supervisor::DebugPrint("SDL_GL_SetSwapInterval failed: %s\n", SDL_GetError());
-    }
-#else
-#ifdef EAGLER_CALLBACK_HOST
-    if (!SDL_GL_SetSwapInterval(eagler::io::callbackLaunch.noVsync ? 0 : 1))
-#else
-    if (!SDL_GL_SetSwapInterval(1))
-#endif
-    {
-        // Presentation pacing still has a display-refresh fallback in GameWindow,
-        // but strict swap interval 1 is the desired path because adaptive VSync
-        // (-1) can tear when frames miss the refresh deadline.
-        Supervisor::DebugPrint("SDL_GL_SetSwapInterval(1) failed: %s\n", SDL_GetError());
-    }
-    if (const char *nativePerf = std::getenv("EAGLER_NATIVE_PERF"); nativePerf && nativePerf[0] == '1')
-    {
-        i32 swapInterval = 0;
-        SDL_GL_GetSwapInterval(&swapInterval);
-        Supervisor::DebugPrint("GL_SWAP_INTERVAL=%d\n", swapInterval);
-    }
-#endif
+    ConfigurePresentationSwap();
 
     u32 vertexShader = CompileShader(GL_VERTEX_SHADER, vertexShaderSource);
     u32 fragmentShader = CompileShader(GL_FRAGMENT_SHADER, fragmentShaderSource);

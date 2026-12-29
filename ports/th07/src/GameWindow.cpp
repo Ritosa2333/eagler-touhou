@@ -256,9 +256,15 @@ RenderResult GameWindow::Render()
     constexpr bool spectatorViewing = false;
 #endif
     const bool preserveReplayCadence = g_GameManager.replay != 0 || spectatorViewing;
+    // Presentation frequency never multiplies ordinary gameplay updates.
+    // Practice and developer fast-forward explicitly request a different rate.
+    bool accelerated = targetDt < baseTargetDt;
 #ifdef TH_DEV_TOOLS
     if (g_DevSpeedMultiplier > 1.0f)
+    {
+        accelerated = true;
         this->accumulator += elapsed * (g_DevSpeedMultiplier - 1.0f);
+    }
 #endif
 
     i32 chainRes = CHAIN_CALLBACK_RESULT_CONTINUE;
@@ -358,7 +364,7 @@ RenderResult GameWindow::Render()
     }
     else
 #endif
-    if (limitPresentationTo60 || preserveReplayCadence)
+    if (!accelerated)
     {
         const f64 early = eagler::presentation::FrameEarlyTolerance(targetDt);
         const auto slots = eagler::presentation::DueFrameSlots(this->accumulator, targetDt, early);

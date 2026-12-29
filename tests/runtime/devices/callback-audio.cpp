@@ -112,16 +112,30 @@ int main() {
             const auto paused = frames(device);
             SDL_Delay(75);
             assert(frames(device) == paused);
-            play(device);
             float pcm[128]{};
+#if defined(TH11_MULTIPLAYER) || defined(TH15_MULTIPLAYER)
+            device.spectator_silent(true);
+            play(device);
+            assert(device.mix(pcm, 64));
+            for (float sample : pcm) assert(sample == 0);
+            device.spectator_silent(false);
+#endif
+            play(device);
             assert(device.mix(pcm, 64));
             assert(*std::max_element(pcm, pcm + 128) > 0.1f);
             device.suspend(false);
             awaitCallback(device);
 #if !defined(TH16_HAS_SDL)
             assert(!device.statistics()[3]);
+            // Closing the game must release its own audio reference only.
+            if (run) assert(SDL_InitSubSystem(SDL_INIT_AUDIO));
             device.close();
             assert(!device.statistics()[0]);
+            if (run) {
+                assert(SDL_WasInit(SDL_INIT_AUDIO) & SDL_INIT_AUDIO);
+                SDL_QuitSubSystem(SDL_INIT_AUDIO);
+            }
+            assert(!(SDL_WasInit(SDL_INIT_AUDIO) & SDL_INIT_AUDIO));
             assert(device.initialize(assets));
             awaitCallback(device);
 #else
