@@ -1,5 +1,6 @@
 #include "NativeHost.hpp"
 #include "Versus.hpp"
+#include "OrderedOutput.hpp"
 
 #include <SDL3/SDL_main.h>
 #include <SDL3/SDL.h>
@@ -8,7 +9,6 @@
 #include <eagler/io/NativeRuntime.hpp>
 #include <eagler/netplay/CooperativeRoomLaunch.hpp>
 #include <eagler/netplay/NativeRoomSocket.hpp>
-#include <eagler/netplay/NativeRoomTransport.hpp>
 #include <eagler/netplay/RoomHost.hpp>
 #include <algorithm>
 #include <cstdio>
@@ -58,7 +58,7 @@ class Room final : public FrameSource {
     Match match;
     std::string signal;
     std::unique_ptr<Host> host;
-    std::unique_ptr<Netplay::NativeRoomTransport> connection;
+    OrderedOutput output;
     std::unique_ptr<Netplay::NativeRoomSocket> relay;
     std::unique_ptr<Netplay::NativeSpectatorSender> sender;
     std::unique_ptr<Versus> players;
@@ -118,17 +118,11 @@ class Room final : public FrameSource {
         }
         th19_touch_side(launch.seat);
         players = std::make_unique<Versus>(
-            match, launch.seat,
-            [this](const Packet &p) {
-                if (connection->BufferedAmount() > 256 * 1024 ||
-                    !connection->SendControl(p.data(), p.size()))
-                    throw std::runtime_error("TH19 ordered channel unavailable");
-            },
+            match, launch.seat, [this](const Packet &p) { output.send(p); },
             [this](const Packet &p) { publish(p); });
-        connection = std::make_unique<Netplay::NativeRoomTransport>();
         Netplay::RoomCapabilities capabilities;
         capabilities.singleOrderedChannel = true;
-        connection->Connect(signal, "th19", launch.seat, 2, false, {}, capabilities);
+        output.transport.Connect(signal, "th19", launch.seat, 2, false, {}, capabilities);
         if (launch.seat == 0) {
             try {
                 relay = std::make_unique<Netplay::NativeRoomSocket>(launch.relay);
@@ -192,14 +186,13 @@ class Room final : public FrameSource {
             throw std::runtime_error("TH19 peer timed out");
         if (observer)
             return watch();
-        connection->Pump();
-        host->Pump(connection->IsOpen());
-        if (connection->Failed() || connection->Disconnected())
-            throw std::runtime_error("TH19 peer disconnected");
-        if (!connection->IsOpen())
+        if (!output.pump())
+            return false;
+        host->Pump(output.ready());
+        if (!output.ready())
             return true;
         Packet packet;
-        for (int i = 0; i < 256 && connection->Poll(&packet); ++i) {
+        for (int i = 0; i < 256 && output.transport.Poll(&packet); ++i) {
             players->receive(packet);
             received = SDL_GetTicks();
         }
@@ -210,8 +203,7 @@ class Room final : public FrameSource {
     void close() override {
         players.reset();
         observer.reset();
-        if (connection)
-            connection->Shutdown();
+        output.transport.Shutdown();
         const auto deadline = SDL_GetTicks() + 500;
         while (publishing && (!pending.empty() || (sender && sender->Pending())) &&
                SDL_GetTicks() < deadline) {
