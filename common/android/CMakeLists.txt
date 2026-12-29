@@ -194,6 +194,8 @@ function(eagler_add_android_runtime runtime)
     if(NOT source MATCHES "^[a-z0-9]+(-mp)?$")
         message(FATAL_ERROR "Invalid source directory for Android runtime: ${runtime}")
     endif()
+    # Every Android entry needs its SDL host, independent of sibling option defaults.
+    set(EAGLER_BUILD_SDL_HOST ON)
     add_subdirectory("../../ports/${source}" "game-${runtime}")
     target_link_libraries("${target}" PRIVATE eagler_android_touch)
     if(EAGLER_ANDROID_ROOM_MANIFEST)
