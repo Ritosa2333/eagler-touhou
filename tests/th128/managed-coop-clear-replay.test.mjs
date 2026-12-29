@@ -1,9 +1,10 @@
+import {createTimeline} from './test-frames.mjs';
 import assert from 'node:assert/strict';
 import test from 'node:test';
 import {setImmediate as turn} from 'node:timers/promises';
-import {makeCoopRules} from '../runtime/coop-rules.mjs';
-import {readMultiplayerReplay} from '../runtime/confirmed-history.mjs';
-import {launchManagedRun} from '../runtime/managed-run.mjs';
+import {makeCoopRules} from '../../ports/th128-mp/runtime/coop-rules.mjs';
+import {readMultiplayerReplay} from '../../ports/th128-mp/runtime/confirmed-history.mjs';
+import {launchManagedRun} from '../../ports/th128-mp/runtime/managed-run.mjs';
 
 for(const stage of [5,16])test(`a sealed clear of stage ${stage} enters slot/name save, never the HTML clear banner`,async t=>{
   const build={coreSHA256:'a'.repeat(64),resourceSHA256:'b'.repeat(64)},rules=makeCoopRules({schema:'th128-coop/1',mode:'same-stage-coop',matchId:'postrun-save',epoch:1,players:2,route:stage===16?'EX':'A',difficulty:stage===16?4:1,challengeMode:false,seed:421,inputDelay:0,rollbackWindow:0,...build});
@@ -14,7 +15,7 @@ for(const stage of [5,16])test(`a sealed clear of stage ${stage} enters slot/nam
     t.after(()=>{if(descriptor)Object.defineProperty(globalThis,name,descriptor);else delete globalThis[name];});
   }
   t.after(()=>life.abort());
-  const runs=await Promise.all([0,1].map(seat=>launchManagedRun({room:{role:'player',rules,seat},build,canvas:{},signal:life.signal,
+  const runs=await Promise.all([0,1].map(seat=>launchManagedRun({createTimeline,room:{role:'player',rules,seat},build,canvas:{},signal:life.signal,
     openPauseArt:async()=>({frame(){return null;},postrunFrame(save){return save.records;},close(){}}),
     async openEnding({onComplete}){ending.push([seat,'opened']);let ready=false;return {key(){ready=true;return true;},async advance(){if(ready){ready=false;ending.push([seat,'finished']);onComplete();}},close(){}};},
     async openReplaySave(bytes,{postrun,gameOver,signal}){

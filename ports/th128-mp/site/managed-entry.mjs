@@ -7,6 +7,7 @@ import {installPageLifecycle,mountLauncherSession} from '../../th128/site/runtim
 import {readManagedProgram,readManagedProgramBytes} from '../runtime/managed-program.mjs';
 import {openManagedTh128StageResources} from '../runtime/managed-stage-resources.mjs';
 import {mountManagedTh128Room} from '../runtime/managed-room.mjs';
+import {createFrameTimeline} from '../runtime/frame-driver.mjs';
 import {openAuthorPeerLink} from '../runtime/author-peer.mjs';
 import {createManagedView} from '../runtime/managed-view.mjs';
 import {launchManagedRun} from '../runtime/managed-run.mjs';
@@ -147,8 +148,11 @@ try{
     async launchRoom({room,present,signal,config}){
       const launch=++roomLaunch;
       roomTitle=false;titleMusic.hide();view.stopTitle();replay.suspend();titleControls.hidden=true;show('正在连接房间…');
-      activeRun=null;postrunReview=false;results.suspend(false);results.hide();activeRun=await launchManagedRun({room,canvas,view,onLocalResult:value=>{if(!signal.aborted)void results.show(value.result==='team-over'?null:value);},
-        onNativeResult:nativeResult,
+      activeRun=null;postrunReview=false;results.suspend(false);results.hide();
+      const module=room.role==='player'?await peerFactory({wasmBinary:peerWasm,eaglerOptions:room.transport}):null;
+      signal.throwIfAborted();
+      activeRun=await launchManagedRun({room,canvas,view,onLocalResult:value=>{if(!signal.aborted)void results.show(value.result==='team-over'?null:value);},
+        createTimeline:options=>createFrameTimeline(module,options),onNativeResult:nativeResult,
         onReplaySaveActive(active){if(launch===roomLaunch&&!signal.aborted)results.suspend(active);},
         openReplaySave:(bytes,options)=>openCoopReplaySave({bytes,...options,resources,factory:coopFactory,shelf,
           onSaved(){if(shelfShown)void refreshShelf();},
@@ -158,7 +162,7 @@ try{
         present(actual,path){const acknowledged=present(actual,path);if(acknowledged){show('');canvas.focus({preventScroll:true});}return acknowledged;},
         onError:report,onStatus:value=>{if(value.replaySaveError)show('录像保存菜单无法打开：'+value.replaySaveError);else bridge.runtimeInfo(value);},
         async openPeer(selection,onMessage,ownerSignal){
-          const module=await peerFactory({wasmBinary:peerWasm,eaglerOptions:selection.transport});ownerSignal.throwIfAborted();
+          ownerSignal.throwIfAborted();
           return openAuthorPeerLink({module,room:selection,onMessage,signal:ownerSignal});
         }});return activeRun;
     },disposeResources:dispose,

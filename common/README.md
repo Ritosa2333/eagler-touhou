@@ -101,6 +101,8 @@ th10 的[多人对局](../ports/th10-mp/web/cpp/platform/Application.cpp)也使�
 
 [th13](../ports/th13-mp/web/cpp/multiplayer/Session.cpp)、[th15](../ports/th15-mp/web/cpp/sdl/BrowserRuntime.cpp) 和 [th17](../ports/th17-mp/web/cpp/multiplayer/Session.cpp) 逐帧交付记录。`ConfirmedPrefix()` 给出本机与所有对端都已确认、且本机已模拟的连续范围。刚收到的输入同时补齐了旧缺口、又推翻了后续预测时，只能交付分歧之前的记录。作品仍须逐帧核对实际采用的输入，按序交付音效、录像等副作用。th15 可以在场景切换时结束本段重演，复用已采集的本机输入。th17 的连续触控等待和每次重演预算由作品控制，重演未结束时不能退房。
 
+[th128 同场合作](../ports/th128-mp/runtime/coop-lockstep.mjs) 通过[联机模块](../ports/th128-mp/transport/frames.cpp)调用同一套主控。双人或三人共用一个关卡快照，每轮重开使用独立的输入历史。先恢复首个分歧帧，重演完成后再逐帧发布确认的效果。旧版双人竞速的传输模块与录像协议独立。真实 WebAssembly 与对照模型的运行方法见[作品测试入口](../ports/th128-mp/README.md#测试入口)。
+
 在仓库根目录运行以下检查。需要 Node.js 和支持 C++20 的编译器。th17 的会话回归使用独立 CMake 构建目录。
 
 ```sh

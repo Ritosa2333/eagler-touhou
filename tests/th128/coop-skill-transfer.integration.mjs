@@ -1,11 +1,12 @@
+import {createTimeline} from './test-frames.mjs';
 // Run with original world-input.json and an isolated native fixture core: append CoopStockFixture.inc to its scratch WorldExports.cpp, then link the _th128_coop_test_* exports.
 // The release core must not expose the fixture exports.
 import assert from 'node:assert/strict';
 import {test} from 'node:test';
-import {balanceFixture,row} from './coop-balance-fixture.mjs';
-import {createCoopLockstep} from '../runtime/coop-lockstep.mjs';
-import {makeCoopRules} from '../runtime/coop-rules.mjs';
-import {prepareA13Preview} from '../runtime/preview-world.mjs';
+import {balanceFixture,row} from '../../ports/th128-mp/tests/coop-balance-fixture.mjs';
+import {createCoopLockstep} from '../../ports/th128-mp/runtime/coop-lockstep.mjs';
+import {makeCoopRules} from '../../ports/th128-mp/runtime/coop-rules.mjs';
+import {prepareA13Preview} from '../../ports/th128-mp/runtime/preview-world.mjs';
 const B=2,stock=10000,cap=20000;
 const {build,options}=await balanceFixture();let module;
 const actual=await prepareA13Preview({...options,async factory(spec){return module=await options.factory(spec);}});
@@ -140,7 +141,7 @@ for(const n of [2,3]){
      const rules=makeCoopRules({schema:'th128-coop/1',mode:'same-stage-coop',matchId:'team-perfect',
        epoch:1,players:n,route:'A',difficulty:1,challengeMode:false,seed:34772,
        inputDelay:0,rollbackWindow:2,...build});
-     peer=await createCoopLockstep({rules,localSeat,engine:g,send:packet=>packets.push(packet),
+     peer=await createCoopLockstep({createTimeline,rules,localSeat,engine:g,send:packet=>packets.push(packet),
        onConfirmed:(row,effects)=>confirmed.push({row,effects})});
      peer.announce();
      for(let seat=0;seat<localSeat;seat++)peer.receive({...packets[0],seat},seat);

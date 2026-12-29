@@ -1,8 +1,9 @@
+import {createTimeline} from './test-frames.mjs';
 import assert from 'node:assert/strict';
 import {spawn} from 'node:child_process';import {once} from 'node:events';import {setTimeout as sleep} from 'node:timers/promises';
 import {join,resolve} from 'node:path';import {readFile} from 'node:fs/promises';import {createHash} from 'node:crypto';import {pathToFileURL} from 'node:url';
-import {makeCoopRules} from '../runtime/coop-rules.mjs';import {prepareCoopStage} from '../runtime/preview-world.mjs';import {createCoopLockstep} from '../runtime/coop-lockstep.mjs';import {openRelayLink} from '../runtime/relay-link.mjs';
-import {createConfirmedHistory,readMultiplayerReplay} from '../runtime/confirmed-history.mjs';import {createTh128SpectatorEncoder,createTh128SpectatorDecoder} from '../runtime/spectator-wire.mjs';import {openTh128SpectatorRelay} from '../runtime/spectator-link.mjs';
+import {makeCoopRules} from '../../ports/th128-mp/runtime/coop-rules.mjs';import {prepareCoopStage} from '../../ports/th128-mp/runtime/preview-world.mjs';import {createCoopLockstep} from '../../ports/th128-mp/runtime/coop-lockstep.mjs';import {openRelayLink} from '../../ports/th128-mp/runtime/relay-link.mjs';
+import {createConfirmedHistory,readMultiplayerReplay} from '../../ports/th128-mp/runtime/confirmed-history.mjs';import {createTh128SpectatorEncoder,createTh128SpectatorDecoder} from '../../ports/th128-mp/runtime/spectator-wire.mjs';import {openTh128SpectatorRelay} from '../../ports/th128-mp/runtime/spectator-link.mjs';
 const [relayDir,pin,js,binary]=process.argv.slice(2),config=JSON.parse(await readFile(pin));const sha=b=>createHash('sha256').update(b).digest('hex'),read=async p=>new Uint8Array(await readFile(p)),dat=await read(config.dat),wasm=await read(binary);assert.equal(sha(dat),config.datSHA256);
 const overrides={bullet9:config.type9,bullet32:config.type32,...Object.fromEntries(Object.entries(config.bullets).map(([k,v])=>['bullet'+k,v]))};const build={coreSHA256:sha(wasm),resourceSHA256:sha(dat)},resources={build,read:k=>k==='wasm'?wasm:k==='dat'?dat:read(overrides[k]??config[k])};
 const factory=(await import(pathToFileURL(resolve(js)))).default;const child=spawn(process.execPath,[join(resolve(relayDir),'services/relay/src/netplay-relay.mjs')],{cwd:resolve(relayDir),windowsHide:true,env:{...process.env,EAGLER_NETPLAY_RELAY_HOST:'127.0.0.1',EAGLER_NETPLAY_RELAY_PORT:'0',EAGLER_NETPLAY_GAMEPLAY_RELAY_FALLBACK:'1',EAGLER_NETPLAY_PUBLIC_NICKNAMES:'0',EAGLER_NETPLAY_STUN_URLS:''}});
@@ -24,7 +25,7 @@ try{const port=Number((await wait(()=>/listening ws:\/\/127\.0\.0\.1:(\d+)/.exec
   for(let i=0;i<n;i++){
    const owner=await prepared.openCoopStage(rules);worlds.push(owner);const tape=await createConfirmedHistory({rules,allowedMask:763});tracks.push(tape);if(i===0)encoder=await createTh128SpectatorEncoder(tape.header,build);
    const link=openRelayLink({url:addr(game(i)),players:n,localPlayer:i,requireRoute:true,spectatorUpload:i===0,onError:e=>{if(!closing)errors.push(e);},onMessage:(msg,sender)=>{if(i===0&&sender===n-1&&msg.kind==='input'&&msg.frame===40){late=[msg,sender];return;}sessions[i].receive(msg,sender);}});links.push(link);
-   sessions.push(await createCoopLockstep({rules,localSeat:i,engine:owner,send:v=>link.send(v),onConfirmed:r=>{tape.append(r);if(i===0)link.sendSpectator(encoder.frame(r));}}));
+   sessions.push(await createCoopLockstep({createTimeline,rules,localSeat:i,engine:owner,send:v=>link.send(v),onConfirmed:r=>{tape.append(r);if(i===0)link.sendSpectator(encoder.frame(r));}}));
   }
   await Promise.all(links.map(l=>l.ready));for(let i=0;i<n;i++)sig.push(await connect({...game(i),signal:'1'}));for(const x of sig)x.send({type:'rtc-failed'});
   await wait(()=>sig.every(x=>x.rows.some(r=>r.type==='route'&&r.mode==='relay')),'relay mode');await Promise.all(links.map(l=>l.routeReady));sessions.forEach(s=>s.announce());await wait(()=>sessions.every(s=>s.status().ready),'ready exchange');links[0].sendSpectator(encoder.announce());links[0].sendSpectator(encoder.open());

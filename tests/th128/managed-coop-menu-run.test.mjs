@@ -1,9 +1,10 @@
+import {createTimeline} from './test-frames.mjs';
 import assert from 'node:assert/strict';
 import test from 'node:test';
 import {setImmediate as turn} from 'node:timers/promises';
-import {makeCoopRules} from '../runtime/coop-rules.mjs';
-import {readMultiplayerReplay} from '../runtime/confirmed-history.mjs';
-import {launchManagedRun} from '../runtime/managed-run.mjs';
+import {makeCoopRules} from '../../ports/th128-mp/runtime/coop-rules.mjs';
+import {readMultiplayerReplay} from '../../ports/th128-mp/runtime/confirmed-history.mjs';
+import {launchManagedRun} from '../../ports/th128-mp/runtime/managed-run.mjs';
 
 test('two managed seats paint local selection only at the shared fence, restart, then expose only the newly sealed result',async t=>{
   const build={coreSHA256:'a'.repeat(64),resourceSHA256:'b'.repeat(64)},rules=makeCoopRules({schema:'th128-coop/1',mode:'same-stage-coop',matchId:'menu-run',epoch:1,players:2,route:'A',difficulty:1,challengeMode:false,seed:421,inputDelay:0,rollbackWindow:0,...build});
@@ -16,7 +17,7 @@ test('two managed seats paint local selection only at the shared fence, restart,
   }
   t.after(()=>life.abort());
   const requests=[];
-  const canvases=[{},{}],runs=await Promise.all([0,1].map(seat=>launchManagedRun({room:{role:'player',rules,seat,restartVote:seat===1},onStatus:value=>{if(value.netplayRestartRequested)requests.push(seat);},build,canvas:canvases[seat],signal:life.signal,
+  const canvases=[{},{}],runs=await Promise.all([0,1].map(seat=>launchManagedRun({createTimeline,room:{role:'player',rules,seat,restartVote:seat===1},onStatus:value=>{if(value.netplayRestartRequested)requests.push(seat);},build,canvas:canvases[seat],signal:life.signal,
     async openReplaySave(bytes,{gameOver,signal}){
       assert.equal(gameOver,false);const tape=await readMultiplayerReplay(bytes,build);
       saveMenus[seat].push(tape);let done=false;
