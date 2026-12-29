@@ -11,6 +11,13 @@ import {runBrowserReport} from './browser-report.mjs';
 import {runtimeTestTargets,selectRuntimeInputs,runtimeTargetKey,identifyRuntimeInputs} from './runtime-targets.mjs';
 import {PRODUCT_GAMES} from '../../common/contracts/product-catalog.mjs';
 
+export function assertLateSpectator(current, late) {
+  assert.ok(late, 'The game ended before the second spectator joined. Check --frames and retry.');
+  if (late.playback && current.playback) assert.equal(late.playback.run, current.playback.run);
+  else assert.ok(late.menu || current.menu, 'completed spectators own their local result menu');
+}
+
+if (import.meta.main) {
 const arg=(name,fallback)=>process.argv.find(v=>v.startsWith(`--${name}=`))?.slice(name.length+3)??fallback;
 assert.ok(arg('output'),'Required: --manifest=private-runtime-inputs.json --output=results');
 const root=resolve(import.meta.dirname,'../..'),output=resolve(arg('output'));
@@ -305,11 +312,11 @@ try{
     const after=await progress(viewer,s=>s.spectatorSession?.session===sourceAfter.spectatorSession.session&&s.playback.run.startsWith('s'+sourceAfter.spectatorSession.session+'_')&&s.receiveEpoch>before.receiveEpoch&&s.playback.position>=s.playback.min+120&&!s.playback.seeking,'viewer resumes after '+method+' restart');
     (row.restarts??=[]).push({method,before,sourceBefore,sourceAfter,after});
    });
-   const late=await step('late-join-after-recovery',()=>join(viewer));
-   if(late){row.late=await inspect(late);const current=await inspect(viewer);
-    if(row.late.playback&&current.playback)assert.equal(row.late.playback.run,current.playback.run);
-    else assert.ok(row.late.menu||current.menu,'completed spectators own their local result menu');}
-   if(waitsForEnd(challenge)||(await inspect(viewer)).playback.ended)await step('normal-end-buffer-drain',async()=>{
+   const admissionStep='late-join-after-recovery';
+   const late=await step(admissionStep,()=>join(viewer));
+   row.late=late?await inspect(late):null;
+   const current=await inspect(viewer);
+   if(waitsForEnd(challenge)||current.menu||current.playback.ended)await step('normal-end-buffer-drain',async()=>{
     if(!complete(await inspect(viewer))){
      await control('pause');const paused=await progress(viewer,s=>s.playback.paused,'pause before completion');
      const ended=await progress(viewer,s=>s.playback.ended,'source normal End');
@@ -367,6 +374,9 @@ try{
      }
     }
    });
+   // Keep the first spectator's replay tail even if the game ended during the second admission.
+   row.stage=admissionStep;
+   assertLateSpectator(current,row.late);
    await step('screenshots',async()=>{for(const [i,e]of endpoints.entries())await e.page.screenshot({path:resolve(output,`${id}-${e.spectator?'viewer':'player'}-${i}.png`)});});
    if(stopStream){
     assert.equal((await inspect(viewer)).playback.ended,false,'forced stream failure requires a live source game');
@@ -377,7 +387,7 @@ try{
       else state.relay.send(new Uint8Array([0xe8,0x53,0x54,0x4f,0x50,1]));
      },PRODUCT_GAMES[t.game].multiplayer.peerTransportGlobal);
      const stopped=[];
-     for(const e of [viewer,late].filter(Boolean))stopped.push(await until(async()=>{
+     for(const e of [viewer,late])stopped.push(await until(async()=>{
       const state=await inspect(e);if(!state.failed||!state.terminal.length)return null;
       assert.ok(state.terminal.some(event=>event.event==='error'||event.event==='exit'&&event.status!=='success'),'native receiver must report abnormal stream termination');return state;
      },'abnormal spectator exit'));
@@ -393,3 +403,4 @@ try{
 }finally{server.close();relay?.kill();await writeFile(resolve(output,'relay.log'),relayLog);}
 });
 if(!result.passed){console.error(result.failure??'MP cases failed');process.exitCode=1;}
+}

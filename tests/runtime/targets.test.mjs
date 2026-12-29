@@ -4,6 +4,7 @@ import {PRODUCT_GAMES} from '../../common/contracts/product-catalog.mjs';
 import {builds, inspectInputs, layout, root, slash, targets} from '../../tools/ports/inputs.mjs';
 import {selectedPaths} from '../../tools/workspace.mjs';
 import {runtimeTestTargets, roomRuntimeTargets, buildRuntimeTestTargets, selectRuntimeInputs, resultCoverage, runtimeTargetKey, identifyRuntimeInputs} from '../../tools/ports/runtime-targets.mjs';
+import {assertLateSpectator} from '../../tools/ports/mp-browser.mjs';
 import {runBrowserReport} from '../../tools/ports/browser-report.mjs';
 import {createHash} from 'node:crypto';
 import {mkdtemp, writeFile, readFile, rm} from 'node:fs/promises';
@@ -145,6 +146,18 @@ test('missing, repeated, failed and unexpected cases never form a passing run', 
   for (const rows of [[], [{id: 'normal', passed: true}], [{id: 'normal', passed: true}, {id: 'normal', passed: true}],
     [{id: 'normal', passed: true}, {id: 'challenge', passed: false}], [...expected, 'extra'].map(id => ({id, passed: true}))])
     assert.equal(resultCoverage(expected, rows).complete, false);
+});
+
+test('finishing playback cannot replace admission of the second spectator', () => {
+  const current = {playback: {run: 's123', ended: true, position: 4200, received: 4200}};
+  const late = {playback: {run: 's123', position: 160}};
+  const results = {menu: true, playback: null};
+  for (const viewer of [current, results]) {
+    assert.throws(() => assertLateSpectator(viewer, null), /second spectator/);
+    assert.doesNotThrow(() => assertLateSpectator(viewer, late));
+  }
+  assert.doesNotThrow(() => assertLateSpectator(current, results));
+  assert.throws(() => assertLateSpectator(current, {playback: {run: 's999'}}));
 });
 
 test('a browser run retains partial progress and only passes after every required case', async t => {
