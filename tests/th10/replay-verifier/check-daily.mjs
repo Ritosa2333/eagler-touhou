@@ -1,13 +1,15 @@
-import {sdlProgramFiles} from '../../../../common/contracts/product-catalog.mjs';
+import {sdlProgramFiles} from '../../../common/contracts/product-catalog.mjs';
 // Run the two immutable-golden daily lanes against one identified SP Runtime.
 // No oracle operation, build mutation, expected-data update or tick cropping.
 import {fork,spawn,execFileSync} from 'node:child_process';
 import {createServer} from 'node:net';
+import {fixtureRoot} from './fixture-root.mjs';
 import {createHash,randomUUID} from 'node:crypto';
 import {existsSync,mkdirSync,readFileSync,writeFileSync,createWriteStream} from 'node:fs';
 import {resolve} from 'node:path';
 
-const root=resolve(import.meta.dirname,'../..');
+// The instrumented single-player lab and its IPC-ready server live here.
+const root=resolve(import.meta.dirname,'../../../ports/th10-mp');
 const flag=process.argv.find(value=>value.startsWith('--run-id='));
 const id=flag?.slice(9)||randomUUID();
 if(!/^[A-Za-z0-9_-]{1,80}$/.test(id))throw Error('Invalid daily run identifier');
@@ -20,8 +22,7 @@ const build=JSON.parse(readFileSync(buildPath));
 const runtime=resolve(root,'artifacts/presentation-lab/runtime');
 const {files} = JSON.parse(readFileSync(resolve(runtime, 'runtime-files.json')));
 const {wasm} = sdlProgramFiles('th10', name => Object.hasOwn(files, name));
-const fixtureRoot=resolve(process.env.TH10_REPLAY_FIXTURE_ROOT||resolve(root,'tools/replay-verifier/fixtures/original'));
-const corpus=JSON.parse(readFileSync(resolve(root,'tools/replay-verifier/corpus.json')));
+const corpus=JSON.parse(readFileSync(resolve(import.meta.dirname,'corpus.json')));
 const report={schema:'th10/replay-daily-run/v1',id,passed:false,phase:'starting',pid:process.pid,
   wasm:build.sha256,sourceDigest:build.sourceDigest,runtimeInventory:hash(resolve(runtime,'runtime-files.json')),tests:[]};
 const save=()=>writeFileSync(resolve(out,'run.json'),JSON.stringify(report,null,2)+'\n');
@@ -85,14 +86,14 @@ try{
   });
   const url='http://127.0.0.1:'+port+'/';
   for(const {name,path} of fixtures){
-    await run('capture-'+name,['-u','tools/replay-verifier/capture-current-replay.py',
+    await run('capture-'+name,['-u',resolve(import.meta.dirname,'capture-current-replay.py'),
       '--url',url,'--replay',path,
       '--output',resolve(out,name+'.json')],45*60*1000);
     const evidence=JSON.parse(readFileSync(resolve(out,name+'.json')));
     if(!evidence.complete||evidence.build?.wasm!==build.sha256||
        evidence.build?.runtimeInventory!==report.runtimeInventory)throw Error(name+' capture identity/completion mismatch');
   }
-  await run('compare',['tools/replay-verifier/run-daily-gate.mjs','--capture-root',out,
+  await run('compare',[resolve(import.meta.dirname,'run-daily-gate.mjs'),'--capture-root',out,
     '--common-root','../../common','--report',resolve(out,'daily-result.json')],120000);
   if(!JSON.parse(readFileSync(resolve(out,'daily-result.json'))).passed)throw Error('Daily comparison did not pass');
   if(hash(resolve(runtime,wasm))!==build.sha256||
