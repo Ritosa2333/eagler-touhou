@@ -47,6 +47,8 @@ try {
   const test = (body, expected) => { writeFileSync(data, body); check([data], expected); };
   const good = archive(packaged);
   test(good, 'fixture-title.anm' + embedded);
+  // A player can import the retail DAT without a soundtrack.
+  test(archive(base), 'fixture-title.anm');
   test(archive([...base, ['thbgm.ogg', embedded]]), 'fixture-title.anm' + embedded);
   test(archive(packaged, files => files[0].offset++), /extent/);
   test(archive(packaged, files => files[0].bytes = Number.MAX_SAFE_INTEGER), /extent/);
@@ -62,6 +64,8 @@ try {
   test(archive([...base, ...makeShards('BAD!' + embedded.slice(4))]), /Vorbis/);
   writeFileSync(data, good);
   for (const [name, bytes] of makeShards(external)) writeFileSync(join(directory, name), bytes);
+  check([data, directory], 'fixture-title.anm' + external);
+  writeFileSync(data, archive(base));
   check([data, directory], 'fixture-title.anm' + external);
   writeFileSync(join(directory, 'thbgm-p03.part'), 'x');
   check([data, directory], /shard length/);

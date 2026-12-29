@@ -35,5 +35,5 @@ int main(int argc, char** argv) {
     if (!content.read("title.anm", text) || content.read("../title.anm", text)) return 3;
     std::cout.write(reinterpret_cast<const char*>(text.data()), text.size());
     const auto& music = content.music();
-    std::cout.write(reinterpret_cast<const char*>(music.data()), music.size());
+    if (!music.empty()) std::cout.write(reinterpret_cast<const char*>(music.data()), music.size());
 }
