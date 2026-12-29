@@ -172,6 +172,19 @@ th07 将两处游戏参数改成 7，并换用对应路径。确认 `replay-veri
 node --test common/testkit/presentation-lab/controller-core.test.mjs common/testkit/presentation-lab/release-contract.test.mjs
 ```
 
+### th08 绘制检查
+
+设置 `EMSDK`，让 `EAGLER_FONT_ROOT` 指向同时含 `blend.bin` 和 `cp932.bin` 的本地目录，`TH08_LAB_DATA` 指向自备的游戏数据文件。安装 Python Playwright 和 Chromium。前两条命令构建并打包诊断程序。启动服务后另开终端执行最后一条命令。
+
+```sh
+node ports/th08/portable/build.mjs --presentation-lab
+node ports/th08/portable/package-eagler.mjs --presentation-lab
+node tests/th08/presentation-lab/serve.mjs
+python tests/th08/presentation-lab/verify-browser.py
+```
+
+Windows 可在 PowerShell 用 `./tests/th08/presentation-lab/start-lab.ps1 -Build` 代替前三条命令。此脚本在未设置 `EAGLER_FONT_ROOT` 时查找 `ports/th08/build-eagler/fonts`。
+
 ### th11 帧间位移巡检
 
 设置 `EMSDK`、含 `cp932.bin` 的 `EAGLER_FONT_ROOT`、Gothic 字体 `TH11_LAB_FONT` 和自备数据 `TH11_LAB_DATA`。启动服务后另开终端执行最后一条命令。

@@ -17,6 +17,12 @@ try {
     if ($Build) {
         if (!$env:EMSDK) { $env:EMSDK = Join-Path $workspace 'toolchains/emsdk' }
         if (!$env:EAGLER_FONT_ROOT) { $env:EAGLER_FONT_ROOT = Join-Path $root 'build-eagler/fonts' }
+        $missing = 'blend.bin', 'cp932.bin' | Where-Object {
+            -not (Test-Path -LiteralPath (Join-Path $env:EAGLER_FONT_ROOT $_) -PathType Leaf)
+        }
+        if ($missing) {
+            throw "Missing $($missing -join ', ') in '$env:EAGLER_FONT_ROOT'. Set EAGLER_FONT_ROOT to the directory containing both TH08 font tables."
+        }
         & $node portable/build.mjs --th08 --presentation-lab
         if ($LASTEXITCODE) { throw "Lab compilation failed: $LASTEXITCODE" }
         & $node portable/package-eagler.mjs --presentation-lab
