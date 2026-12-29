@@ -230,7 +230,7 @@ with ThreadingHTTPServer(('127.0.0.1',0),partial(Site,directory=root)) as server
             emit:e=>state=e.spectatorPlayback,fail});
         watch.playback({action:'pause'});
         await wait(()=>state.received===rows.length&&!state.seeking);
-        for(const frame of [119,120,121,119,0]){
+        for(const frame of [119,120,121,119,0,121]){
             images.length=0;
             watch.playback({action:'seek',frame});
             await wait(()=>!state.seeking);
@@ -238,8 +238,20 @@ with ThreadingHTTPServer(('127.0.0.1',0),partial(Site,directory=root)) as server
             expect(state.position===frame&&x()===(frame?160+4*(frame-90):160)&&images.at(-1)===reference[frame],'watch frame '+frame);
             if(frame)expect(!images.includes(reference[0]),'unexpected opening frame');
         }
+        const now=performance.now;
+        performance.now=()=>0;
+        watch.playback({action:'seek',frame:119});
+        await new Promise(r=>setTimeout(r,0));
+        watch.playback({action:'pause'});
+        performance.now=now;
+        expect(state.paused&&!state.seeking&&state.position>0&&state.position<119,'seek interrupted');
         watch.stop();
         m._th05_present=present;
+        start(m,header.rules,-1);
+        for(let i=0;i<state.position;i++)roomTick(m,rows[i]);
+        present();
+        console.log('interrupted '+[state.position,images.at(-1)===image()]);
+        expect(images.at(-1)===image(),'paused seek image');
         const team={...header,players:3,rules:[3,1,5,2,0,17904,0,0,0]};
         const gl=canvas.getContext('webgl'),label=new Uint8Array(208*16*4);
         function bonusVisible(){
