@@ -125,7 +125,8 @@ class GamePreferenceStore {
         volume.global == useGlobal &&
         (pending.isEmpty
             ? volume.source == null && volume.next != null
-            : pending['run'] == volume.source &&
+            : volume.source != null &&
+                  pending['run'] == volume.source &&
                   pending['title'] == game.id &&
                   pending['multiplayer'] == multiplayer &&
                   pending['profile'] == profile);

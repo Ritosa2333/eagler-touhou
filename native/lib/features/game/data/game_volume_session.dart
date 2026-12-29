@@ -16,7 +16,10 @@ class GameVolumeSession {
   Future<Map<String, int>> prepare(Map<String, int> changes, String? source) =>
       _write(changes, source, run);
 
-  Future<Map<String, int>> finish(Map<String, int> changes, String? source) =>
-      // Older desktop programs return an untagged record in their save directory.
-      _write(source == null || source == run ? changes : const {}, run, null);
+  Future<Map<String, int>> finish(Map<String, int> changes, String? source) {
+    // Read the saved levels without consuming either launch's ownership.
+    if (source != null && source != run) return _write(const {}, null, null);
+    // Older desktop programs return an untagged record in their save directory.
+    return _write(changes, run, null);
+  }
 }

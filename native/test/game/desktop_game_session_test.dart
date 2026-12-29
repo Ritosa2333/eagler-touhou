@@ -57,6 +57,8 @@ void main() {
       '{"global":1,"initial":70,"bgmVolume":50}',
       '{"global":1,"initial":75,"bgmVolume":101}',
       '{"global":1,"initial":75,"bgmVolume":75}',
+      '{"global":1,"initial":75,"bgmVolume":50,"volumeRun":null}',
+      '{"global":1,"initial":75,"bgmVolume":50,"volumeRun":12}',
       '{"global":1',
     ]) {
       await file.writeAsString(invalid);

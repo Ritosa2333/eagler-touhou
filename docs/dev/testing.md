@@ -160,8 +160,8 @@ ctest --test-dir build/devices -C Release --output-on-failure
 
 输入用虚拟手柄检查插拔、失焦和重按。音频用 SDL 的 dummy 驱动和内存 PCM 样本检查回调供数，Windows 另验 th20 的队列补充。听感与实体设备延迟仍需实机确认。
 
-- Linux 下可把 `TOUHOU_TEST_VOLUME_HOST` 设为 `build/devices/launcher-volume` 的绝对路径。在 `native/` 运行 `flutter test test/game/game_volume_session_test.dart`，检查退出后保存的音量。
-- 有 GLES 3 显示环境时，配置加 `-DCHECK_TOUCH_DISPLAY=ON`。需要 FreeType、GLESv2 和项目的 JSON 依赖。重建窗口后比较横竖屏布局、像素、双指操作和失焦状态。
+- Windows 和 Linux 下把 `TOUHOU_TEST_VOLUME_HOST` 设为本次构建的 `launcher-volume` 可执行文件绝对路径。Visual Studio 的 Release 构建通常位于 `build/devices/Release/launcher-volume.exe`。在 `native/` 运行 `flutter test test/game/game_volume_session_test.dart`。两路音量从 100 开始，游戏返回音乐 12、音效 31。启动器依次验证未改、确认 49、确认 49 再恢复 100，下一局的音乐分别为 12、49、100，音效均为 31。另查写入失败重试和旧局回执晚到。
+- 有 GLES 3 显示环境时，配置加 `-DCHECK_TOUCH_DISPLAY=ON`。需要 FreeType、GLESv2 和项目的 JSON 依赖。设备和局内交互检查都可以用 `GLES_INCLUDE`、`GLES_LIBRARY` 指定头文件目录和库文件。重建窗口后比较横竖屏布局、像素、双指操作和失焦状态。
 
 ### 局内菜单与触控
 

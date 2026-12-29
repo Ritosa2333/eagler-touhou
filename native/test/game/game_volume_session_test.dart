@@ -11,10 +11,12 @@ import 'package:shared_preferences_platform_interface/in_memory_shared_preferenc
 import 'package:shared_preferences_platform_interface/shared_preferences_async_platform_interface.dart';
 import 'package:touhouonline/core/storage/key_value_store.dart';
 import 'package:touhouonline/features/game/data/desktop_game_session.dart';
+import 'package:touhouonline/features/game/data/desktop_volume.dart';
 import 'package:touhouonline/features/game/data/game_preferences.dart';
 import 'package:touhouonline/features/game/data/game_resources.dart';
 import 'package:touhouonline/features/game/data/game_user_files.dart';
 import 'package:touhouonline/features/game/presentation/game_launcher.dart';
+import 'package:touhouonline/features/game/presentation/game_settings_controller.dart';
 import 'package:touhouonline/features/game/presentation/game_volume_field.dart';
 import 'package:touhouonline/shared/domain/game.dart';
 
@@ -94,6 +96,31 @@ void main() {
       expect(await latest.finish(changed, latest.run), initial);
     },
   );
+  test('a late desktop file cannot retire the current volume owner', () async {
+    final old = session(), current = session(), next = session();
+    await old.prepare({}, null);
+    await current.prepare({}, null);
+    final root = await Directory.systemTemp.createTemp('volume-delivery-');
+    addTearDown(() => root.delete(recursive: true));
+    final file = File('${root.path}/.eagler-volume.json');
+    Future<void> publish(String run) async {
+      await file.writeAsString(
+        jsonEncode({
+          'global': 1,
+          'initial': 100,
+          'initialSfx': 100,
+          'volumeRun': run,
+          ...changed,
+        }),
+      );
+    }
+
+    await publish(old.run);
+    expect(await recoverVolumes(file, initial, true, current.finish), initial);
+    expect(await file.exists(), isFalse);
+    await publish(current.run);
+    expect(await recoverVolumes(file, initial, true, next.prepare), changed);
+  });
   test(
     'an edit from another global title only claims the edited channel',
     () async {
@@ -140,8 +167,10 @@ void main() {
       );
     },
   );
+  final host = Platform.environment['TOUHOU_TEST_VOLUME_HOST'];
   for (final platform in [
     TargetPlatform.android,
+    if (Platform.isWindows) TargetPlatform.windows,
     if (Platform.isLinux) TargetPlatform.linux,
   ]) {
     for (final scenario in [
@@ -234,9 +263,9 @@ void main() {
               }
             });
           } else {
-            final program = File('${root.path}/native-runtime/th11/bin/th11');
+            final entry = Platform.isWindows ? 'th11.exe' : 'th11';
+            final program = File('${root.path}/native-runtime/th11/bin/$entry');
             await program.create(recursive: true);
-            final host = Platform.environment['TOUHOU_TEST_VOLUME_HOST'];
             if (host != null) {
               await File(host).copy(program.path);
             } else {
@@ -248,10 +277,12 @@ while ! test -f release; do i=$((i+1)); test $i -le 500 || exit 1; sleep .01; do
 printf '{"global":%s,"initial":%s,"initialSfx":%s,"bgmVolume":12,"sfxVolume":31,"volumeRun":"%s"}' "$EAGLER_VOLUME_GLOBAL" "$EAGLER_BGM_VOLUME" "$EAGLER_SFX_VOLUME" "$EAGLER_VOLUME_RUN" > .eagler-volume.json
 ''');
             }
-            expect(
-              (await Process.run('chmod', ['+x', program.path])).exitCode,
-              0,
-            );
+            if (!Platform.isWindows) {
+              expect(
+                (await Process.run('chmod', ['+x', program.path])).exitCode,
+                0,
+              );
+            }
           }
           final first = start(store);
           try {
@@ -267,19 +298,27 @@ printf '{"global":%s,"initial":%s,"initialSfx":%s,"bgmVolume":12,"sfxVolume":31,
               }
               expect(File('${saves.path}/observed').existsSync(), isTrue);
             }
-            Future<void> edit(int value) =>
-                store.save(game, 'bgmVolume', value, multiplayer: true);
+            final controls = GameSettingsController(
+              game: game,
+              multiplayer: true,
+              store: store,
+            );
+            addTearDown(controls.dispose);
+            final settings = await controls.initial;
+            Future<bool> edit(int value) =>
+                controls.save(controls.updated ?? settings, 'bgmVolume', value);
             if (scenario == 'confirm' ||
                 scenario == 'restore' ||
                 scenario == 'failed receipt') {
-              await edit(49);
+              expect(await edit(49), isTrue);
             }
             if (scenario == 'restore' || scenario == 'failed receipt') {
-              await edit(100);
+              expect(await edit(100), isTrue);
             }
             if (scenario == 'failed edit') {
               storage.fail = true;
-              await expectLater(edit(49), throwsA(isA<FileSystemException>()));
+              expect(await edit(49), isFalse);
+              expect(controls.updated, isNull);
             }
             if (scenario == 'failed receipt') storage.fail = true;
           } finally {
@@ -322,6 +361,9 @@ printf '{"global":%s,"initial":%s,"initialSfx":%s,"bgmVolume":12,"sfxVolume":31,
           expect(reopened.values['bgmVolume'], expected);
           expect(reopened.values['sfxVolume'], 31);
         },
+        skip: platform == TargetPlatform.windows && host == null
+            ? 'Set TOUHOU_TEST_VOLUME_HOST to the launcher-volume executable'
+            : false,
       );
     }
   }
