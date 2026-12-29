@@ -45,3 +45,20 @@ if(WIN32)
     th04_replace("${dll}" "long FAR PASCAL fluid_win32_wndproc" "LRESULT CALLBACK fluid_win32_wndproc")
     th04_replace("${dll}" "(long)DefWindowProc" "DefWindowProc")
 endif()
+
+# DOSBox-X mutates the process environment with pointers into its own DSO.
+# The SDL3 host owns all devices and does not need SDL 1.2 workarounds.
+# Avoid leaving invalid putenv strings behind after a room restart.
+set(runner "${NATIVE_DIR}/jsdos/dosbox-x/jsdos-x-main.cpp")
+file(READ "${runner}" source)
+string(FIND "${source}" "/* -- SDL init hackery */" begin)
+if(begin GREATER_EQUAL 0)
+    string(SUBSTRING "${source}" 0 ${begin} before)
+    string(SUBSTRING "${source}" ${begin} -1 after)
+    string(FIND "${after}" "sdl.init_ignore = true;" end)
+    if(end LESS 0)
+        message(FATAL_ERROR "TH04 js-dos SDL initialization changed")
+    endif()
+    string(SUBSTRING "${after}" ${end} -1 after)
+    file(WRITE "${runner}" "${before}${after}")
+endif()

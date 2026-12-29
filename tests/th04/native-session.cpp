@@ -1,5 +1,5 @@
 #include "Disk.hpp"
-#include "Engine.hpp"
+#include "Machine.hpp"
 #include <algorithm>
 #include <cstdio>
 #include <filesystem>
@@ -17,16 +17,16 @@ int main(int argc,char** argv) {
         eagler::pc98::Content saves;
         const auto save=saves.Workspace();
         const auto before=fs::current_path();
-        {
+        for (int run=0;run<(coop?2:1);++run) {
             th04::Disk disk(archive,content,save,japanese,coop);
             const auto score=fs::file_size("game/GENSO/GENSOU.SCR");
             unsigned displays=0,pcm=0;
             bool title=false,battle=false,visible=false;
             int initial=0,moved=0;
-            th04_engine_start(coop);
+            th04::Machine machine(coop);
             for (int i=0;i<1200;++i) {
                 Th04Frame frame{};
-                const int step=th04_engine_step(!coop && i>200 && i%46<14?(i%8<4?32u:256u):0u,32u|8u,&frame);
+                const int step=machine.Advance(!coop && i>200 && i%46<14?(i%8<4?32u:256u):0u,32u|8u,frame);
                 if (step!=1) break;
                 const std::string_view program=frame.program?frame.program:"";
                 if (!(i%120)) std::printf("TH04 tick %d presents %u program %s play %u\n",i,frame.displays,frame.program?frame.program:"",frame.gameTicks);
@@ -43,7 +43,6 @@ int main(int argc,char** argv) {
                 }
                 if (battle && displays>100 && (!coop || moved>32)) break;
             }
-            th04_engine_stop();
             if (!title || !visible || !pcm || displays<30)
                 throw std::runtime_error("TH04 did not render a title with audio");
             if (coop && moved<=32) throw std::runtime_error("TH04 second seat did not move");

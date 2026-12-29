@@ -1,5 +1,5 @@
 #include "Disk.hpp"
-#include "Engine.hpp"
+#include "Machine.hpp"
 #include "Host.hpp"
 #include <SDL3/SDL_main.h>
 #include <algorithm>
@@ -13,14 +13,25 @@ namespace pc98=eagler::pc98;
 namespace fs=std::filesystem;
 constexpr double tick=9328./526315;
 
-unsigned Buttons(const pc98::Input& input) {
+#ifdef TH_ENABLE_MULTIPLAYER_GAMEPLAY
+constexpr bool cooperative=true;
+constexpr char gameId[]="th04mp";
+#else
+constexpr bool cooperative=false;
+constexpr char gameId[]="th04";
+#endif
+
+unsigned Buttons(const pc98::Input& input,unsigned seat) {
     unsigned value=0;
-    constexpr SDL_Scancode keys[]{SDL_SCANCODE_UP,SDL_SCANCODE_DOWN,SDL_SCANCODE_LEFT,SDL_SCANCODE_RIGHT,
+    constexpr SDL_Scancode first[]{SDL_SCANCODE_UP,SDL_SCANCODE_DOWN,SDL_SCANCODE_LEFT,SDL_SCANCODE_RIGHT,
         SDL_SCANCODE_X,SDL_SCANCODE_Z,SDL_SCANCODE_LSHIFT,SDL_SCANCODE_ESCAPE,SDL_SCANCODE_RETURN};
-    for (unsigned i=0;i<std::size(keys);++i) if (input.keys[keys[i]]) value|=1u<<i;
-    if (input.keys[SDL_SCANCODE_RSHIFT]) value|=64;
-    if (input.keys[SDL_SCANCODE_AC_BACK]) value|=128;
-    if (auto* pad=input.pads[0]) {
+    constexpr SDL_Scancode second[]{SDL_SCANCODE_W,SDL_SCANCODE_S,SDL_SCANCODE_A,SDL_SCANCODE_D,
+        SDL_SCANCODE_L,SDL_SCANCODE_J,SDL_SCANCODE_K};
+    const auto* keys=seat?second:first;
+    for (unsigned i=0;i<(seat?std::size(second):std::size(first));++i) if (input.keys[keys[i]]) value|=1u<<i;
+    if (!seat && input.keys[SDL_SCANCODE_RSHIFT]) value|=64;
+    if (!seat && input.keys[SDL_SCANCODE_AC_BACK]) value|=128;
+    if (auto* pad=input.pads[seat]) {
         constexpr SDL_GamepadButton buttons[]{SDL_GAMEPAD_BUTTON_DPAD_UP,SDL_GAMEPAD_BUTTON_DPAD_DOWN,
             SDL_GAMEPAD_BUTTON_DPAD_LEFT,SDL_GAMEPAD_BUTTON_DPAD_RIGHT,SDL_GAMEPAD_BUTTON_EAST,SDL_GAMEPAD_BUTTON_SOUTH,
             SDL_GAMEPAD_BUTTON_LEFT_SHOULDER,SDL_GAMEPAD_BUTTON_START,SDL_GAMEPAD_BUTTON_NORTH};
@@ -35,6 +46,7 @@ unsigned Buttons(const pc98::Input& input) {
 }
 
 class Player final : public pc98::Game {
+    th04::Machine machine_{cooperative};
     Th04Frame frame_{};
     static inline const std::array<std::uint32_t,640*400> blank_{};
     unsigned bombs_=0,escapes_=0,pulse_=0;
@@ -43,8 +55,7 @@ class Player final : public pc98::Game {
     float volume_;
     bool muted_;
 public:
-    explicit Player(bool muted):volume_(muted?0.f:1.f),muted_(muted) { th04_engine_start(false); }
-    ~Player() override { th04_engine_stop(); }
+    explicit Player(bool muted):volume_(muted?0.f:1.f),muted_(muted) {}
     void SetVolumes(int music,int effects) override {
         volume_=muted_?0.f:std::clamp(std::min(music,effects),0,100)*.01f;
     }
@@ -57,7 +68,7 @@ public:
         }
     }
     bool Advance(const pc98::Input& input,pc98::Audio& out) override {
-        auto value=Buttons(input)|pulse_;
+        auto value=Buttons(input,0)|pulse_;
         pulse_=0;
         if (input.touch) {
             if (input.bombs!=bombs_) value|=16;
@@ -73,7 +84,7 @@ public:
         bombs_=input.bombs;escapes_=input.escapes;
         if ((value&3)==3) value&=~3u;
         if ((value&12)==12) value&=~12u;
-        const int result=th04_engine_step(value,0,&frame_);
+        const int result=machine_.Advance(value,cooperative?Buttons(input,1):0,frame_);
         if (result<0) throw std::runtime_error("TH04 PC-98 emulation failed");
         if (!result || fs::exists("game/EGLQUIT.TXT")) return false;
         if (frame_.rate!=44100) throw std::runtime_error("Unexpected TH04 sample rate");
@@ -84,13 +95,13 @@ public:
 };
 
 void Run(pc98::Options options) {
-    pc98::ResolvePaths(options,"th04");
+    pc98::ResolvePaths(options,gameId);
     options.content=fs::absolute(options.content.empty()?fs::path("."):options.content);
     const bool japanese=options.language=="ja" || options.language=="jp";
-    th04::Disk disk(options.archive,options.content,options.save,japanese,false);
+    th04::Disk disk(options.archive,options.content,options.save,japanese,cooperative);
     {
         Player game(!options.music);
-        pc98::Run(game,options,{"th04",tick,{SDL_AUDIO_F32,1,44100}});
+        pc98::Run(game,options,{gameId,tick,{SDL_AUDIO_F32,1,44100}});
     }
     disk.Save();
 }
