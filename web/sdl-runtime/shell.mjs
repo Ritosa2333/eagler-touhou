@@ -362,7 +362,20 @@ function closeAudio(){
  if(borrowed)s.audioContext=undefined;
  try{core.th11_audio_close();}finally{if(borrowed)s.audioContext=context;}
 }
-async function stop({returnToMenu=false}={}){if(stopping)return;if(roomOwned&&!options.replayViewer){stopping=true;try{await save();await command({command:'return-room'});emit('room-menu');}finally{stopping=false;}return;}roomHud?.close();localReplay.close();spectatorPlayback.stop();invalidateTouches();stopping=true;try{clearKeyboard();core.th11_loop_stop();await save();multiplayer?.stop();closeAudio();launched=false;emit('exit',{code:0,status:'success',...(multiplayerRuntime&&returnToMenu?{returnToMenu:true}:{})});}finally{stopping=false;}}
+async function stop({returnToMenu=false,leaveRun=false}={}){
+ if(stopping)return;
+ if(roomOwned&&!options.replayViewer){
+  const serial=launchSerial;
+  stopping=true;
+  try{
+   await save();
+   if(!launched||launchSerial!==serial||touchRetired||!ownsTouchDocument())return;
+   await command({command:'return-room',leaveRun,launchSerial:serial});
+   emit('room-menu');
+  }finally{stopping=false;}
+  return;
+ }
+ roomHud?.close();localReplay.close();spectatorPlayback.stop();invalidateTouches();stopping=true;try{clearKeyboard();core.th11_loop_stop();await save();multiplayer?.stop();closeAudio();launched=false;emit('exit',{code:0,status:'success',...(multiplayerRuntime&&returnToMenu?{returnToMenu:true}:{})});}finally{stopping=false;}}
 function path(value){const name=String(value).replaceAll('\\','/').toLowerCase().replace(multiplayerRuntime?/^\/savesth11(?:mp)?\//:/^\/savesth11\//,'').replace(/^\//,'');const valid=multiplayerRuntime?/^replay\/(?:[^./\\\x00-\x1f][^/\\\x00-\x1f]{0,127}\/)?th11_(?:\d{2}|ud[a-z0-9]{4})\.rpy$/:/^(?:scoreth11\.dat|th11\.cfg|replay\/(?:[^./\\\x00-\x1f][^/\\\x00-\x1f]{0,127}\/)?th11_(?:\d{2}|ud[a-z0-9]{4})\.rpyx?)$/;if(!valid.test(name))throw Error('存档路径无效');return name;}
 const localReplay=createNativeLocalReplay({core:()=>core,module:()=>Module,physical:value=>saveRoot+'/'+path(value),replayState:()=>{const p=core.eagler_replay_state(),v=Array.from(new Uint32Array(core.memory.buffer,p,5));const u=multiplayerRuntime?new Uint32Array(core.memory.buffer,core.th11_mp_replay_ui_status(),12):null;return {frame:v[0],total:v[1],ended:!!v[2],stage:v[3],startStage:v[4],bootstrapTarget:u?.[4]??0};},stopLoop:()=>{clearKeyboard();core.th11_loop_stop();},pauseAudio:paused=>core.sdl_loop_pause(+paused),resumeAudio:()=>resumeForegroundAudio(),onState:playback=>emit('runtime-info',{playback}),onError:error});
 async function initializeTitle(receivedTouchLifetime=touchLifetime){
@@ -422,15 +435,21 @@ async function command(m,receivedTouchLifetime=touchLifetime){
   await initializeTitle(receivedTouchLifetime);
   if(!core.th11_room_preview())throw Error(coreError()||'Room preview rejected');
   roomPreview=true;core.th11_loop_start();$('#loading').textContent='';await new Promise(requestAnimationFrame);return {presented:true};
- case 'return-room':roomOwned=true;
+ case 'return-room':
   if(!multiplayerRuntime)throw Error('Room menu return is unavailable');
+  if(m.leaveRun===true&&(!launched||!Number.isSafeInteger(launchSerial)||launchSerial<1||
+     m.launchSerial!==launchSerial||touchRetired||!ownsTouchDocument()))
+   throw Error('Expired TH11 room launch');
+  roomOwned=true;
+  if(m.leaveRun===true&&options.netplayMode==='lan'&&!options.netplaySpectator&&!options.replayViewer)
+   globalThis.__eaglerPeerTransport?.notifyRunDeparture?.();
   roomHud?.close();spectatorPlayback.stop();clearKeyboard();core.th11_loop_stop();multiplayer.stop();
   core.eagler_touch_configure?.(0,0);
   delete Module.onTouchPreferences;
   delete Module.onTouchPanel;
   if(!core.th11_return_title()||!core.th11_room_preview())throw Error(coreError()||'Native room return rejected');
   roomPreview=true;launched=false;launchSettled=false;core.th11_loop_start();await new Promise(requestAnimationFrame);return {presented:true};
- case 'launch':launchSerial=Number(m.launchSerial)||0;await launch(receivedTouchLifetime);return {};
+ case 'launch':if(!launched)launchSerial=Number(m.launchSerial)||0;await launch(receivedTouchLifetime);return {};
  case 'sync':await save();return {};
  case 'list':return {files:listLocalReplayFiles(Module.FS,saveRoot,path)};
  case 'read':return {bytes:Array.from(Module.FS.readFile(saveRoot+'/'+path(m.path)))};
@@ -490,7 +509,7 @@ const initialized=(async()=>{
  window.Module=Module;window.FS=Module.FS;window.core=core;
  Module.eaglerSetGameVolumes=core.eagler_game_volumes;
  Module.onTouchExit=()=>queueMicrotask(()=>void stop().catch(error));
- roomHud=createRoomHud?.({module:Module,clearKeys:clearKeyboard,onReturn:()=>void stop().catch(error)});
+ roomHud=createRoomHud?.({module:Module,clearKeys:clearKeyboard,onReturn:()=>void stop({leaveRun:true}).catch(error)});
  if(roomHud)window.__eaglerRoomHud=roomHud;
  observeMusicWrites(Module,core,game);
  Module.FS.mkdirTree(saveRoot);Module.FS.mount(Module.IDBFS,{},saveRoot);await sync(true);
