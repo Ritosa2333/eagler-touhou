@@ -199,6 +199,28 @@ void main() {
     }
   });
 
+  test('embedded music follows the setting without an external directory', () {
+    const profile = NativeLaunchProfile(
+      product: 'th13',
+      target: 'th13',
+      flags: {'resourceComponents', 'embeddedMusic'},
+    );
+    for (final music in ['ogg-stream', 'none']) {
+      final args = desktopGameArguments(
+        profile,
+        {'music': music},
+        locale: 'ja',
+        archive: 'game.dat',
+        save: 'saved',
+        content: 'bin',
+        replay: null,
+        room: false,
+      );
+      expect(args, isNot(contains('--music-dir')));
+      expect(args.contains('--no-music'), music == 'none');
+    }
+  });
+
   test('th12 and th15 use their own replay and presentation options', () {
     const path = 'saved/replay/a.rpy';
     final th12 = arguments('th12', replay: path);

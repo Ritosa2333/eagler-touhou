@@ -1,4 +1,4 @@
-#include "../web/cpp/multiplayer/NetplayRuntime.hpp"
+#include "../../ports/th10-mp/web/cpp/multiplayer/NetplayRuntime.hpp"
 #include <cassert>
 #include <vector>
 
@@ -75,6 +75,7 @@ int main(){
     assert(!host.RetireRun());
     assert(host.SubmitRemote(1,0,FrameInput(2))==RemoteInputResult::RollbackRequired);
     assert(!host.RetireRun()); // confirmation alone cannot discard correction
-    assert(host.RewindSimulationTo(0));
-    assert(host.MarkSimulated(0,host.Prepare(0))&&host.RetireRun());
+    assert(host.BeginCorrection(0));
+    assert(host.MarkSimulated(0,host.Prepare(0))&&!host.RetireRun());
+    assert(host.EndCorrection()&&host.RetireRun());
 }

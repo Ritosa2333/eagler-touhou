@@ -8,9 +8,9 @@
       "classification": "android-runtime-catalog",
       "evidence": [
         {
-          "path": "common/android/README.md",
+          "path": "native/android/app/src/main/java/com/touhouonline/touhouonline/AndroidRuntimeCatalog.java",
           "hashMode": "lf-text",
-          "sha256": "44b578afc7cde01d435040b2908e9e534e77398550670846a3ca6e8ffae5a237"
+          "sha256": "42f8d76b9566df259ba24caeccc5859f89c1dae18a337d22b872fd250cdf2db1"
         }
       ]
     },

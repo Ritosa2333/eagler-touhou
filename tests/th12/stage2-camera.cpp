@@ -1,7 +1,7 @@
 #ifdef NDEBUG
 #undef NDEBUG
 #endif
-#include "../../src/stage_logic.hpp"
+#include "stage_logic.hpp"
 #include <cassert>
 #include <fstream>
 #include <iostream>
@@ -23,6 +23,10 @@ int main(int argc, char** argv) {
   int checked = 0;
   for (std::sregex_iterator at(json.begin(), json.end(), row), end; at != end; ++at) {
     const int target = std::stoi((*at)[1]);
+    if (target <= frame) {
+      std::cerr << "Duplicate or out-of-order camera frame " << target << " in " << argv[1] << "\n";
+      return 1;
+    }
     while (frame < target) {
       assert(state.tick(world));
       ++frame;

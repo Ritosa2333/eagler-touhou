@@ -205,7 +205,10 @@ public final class GameActivity extends SDLActivity {
                 args.add("--no-vsync");
             }
             String music = preferences.optString("music");
-            if ("none".equals(music) || (capabilities.optBoolean("resourceComponents") && launch.isNull("musicPath")))
+            // A title can mount language packs separately while reading music from its archive.
+            boolean needsMusicDirectory = capabilities.optBoolean("resourceComponents")
+                && !capabilities.optBoolean("embeddedMusic");
+            if ("none".equals(music) || (needsMusicDirectory && launch.isNull("musicPath")))
                 args.add("--no-music");
             else if (capabilities.optBoolean("fullMusic") && "ogg-full".equals(music)) args.add("--full-music");
             else if (capabilities.optBoolean("oggFull") && "ogg-full".equals(music)) args.add("--ogg-full");

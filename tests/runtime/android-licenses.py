@@ -1,14 +1,17 @@
 import io
+import json
 from pathlib import Path
 import runpy
 import subprocess
 import tempfile
 import unittest
+from unittest.mock import patch
 from zipfile import ZipFile
 
 
 ANDROID = Path(__file__).resolve().parents[2] / "common/android"
-check_licenses = runpy.run_path(str(ANDROID / "check-apk.py"))["check_licenses"]
+apk = runpy.run_path(str(ANDROID / "check-apk.py"))
+check_licenses = apk["check_licenses"]
 
 
 class AndroidLicenses(unittest.TestCase):
@@ -111,6 +114,59 @@ set_property(TARGET other PROPERTY EAGLER_ANDROID_LICENSES "")
         self.configure("coop")
         with self.assertRaises(ValueError):
             self.check({"coop": "other"})
+
+
+class AndroidRuntimeLibraries(unittest.TestCase):
+    def setUp(self):
+        self.libraries = {
+            "libsample.so": ("SDL_main", ("libSDL3.so", "libSDL3_image.so")),
+            "libSDL3.so": ("SDL_Init", ()),
+            "libSDL3_image.so": ("IMG_Load_IO", ("libSDL3.so",)),
+        }
+
+    def inspect(self, *, soname="libsample.so", entry="FUNC GLOBAL DEFAULT 14 SDL_main"):
+        archive = io.BytesIO()
+        with ZipFile(archive, "w") as package:
+            profile = {"target": "sample", "flags": []}
+            package.writestr("assets/flutter_assets/assets/game_catalog.json", json.dumps([
+                {"id": "demo", "settings": {"nativeLaunch": {"single": profile}}}
+            ]))
+            package.writestr("assets/android-runtimes.json", json.dumps({"runtimes": {
+                "sample": {"target": "sample", "game": "demo", "room": "none", "launch": {}}
+            }}))
+            for name in self.libraries:
+                package.writestr("lib/x86_64/" + name, b"\x7fELF\x02\x01" + bytes(12) + b">\0")
+
+        def readelf(command, **kwargs):
+            name = Path(command[-1]).name
+            symbol, needed = self.libraries[name]
+            library = soname if name == "libsample.so" else name
+            definition = entry if symbol == "SDL_main" else f"FUNC GLOBAL DEFAULT 14 {symbol}"
+            dynamic = "".join(f"(NEEDED) Shared library: [{lib}]\n" for lib in needed)
+            output = f"{dynamic}(SONAME) Library soname: [{library}]\n  9: 0001 100 {definition}\n"
+            return subprocess.CompletedProcess(command, 0, stdout=output)
+
+        with patch.object(subprocess, "run", readelf):
+            return apk["inspect"](archive, ["x86_64"], ["sample"], "readelf", False)["x86_64"]
+
+    def test_image_is_shared_only_when_used(self):
+        self.assertEqual(self.inspect()["symbolOwners"]["IMG_Load_IO"], ["libSDL3_image.so"])
+        self.libraries["libother.so"] = ("IMG_Load_IO", ())
+        with self.assertRaisesRegex(ValueError, "IMG_Load_IO"):
+            self.inspect()
+        del self.libraries["libother.so"], self.libraries["libSDL3_image.so"]
+        with self.assertRaisesRegex(ValueError, "missing libSDL3_image.so"):
+            self.inspect()
+        self.libraries["libsample.so"] = ("SDL_main", ("libSDL3.so",))
+        self.assertEqual(self.inspect()["symbolOwners"]["IMG_Load_IO"], [])
+
+    def test_filename_cannot_replace_runtime_identity_or_entry_point(self):
+        with self.assertRaisesRegex(ValueError, "libother.so"):
+            self.inspect(soname="libother.so")
+        for entry in ("FUNC GLOBAL DEFAULT UND SDL_main", "FUNC GLOBAL HIDDEN 14 SDL_main",
+                      "OBJECT GLOBAL DEFAULT 14 SDL_main", "FUNC GLOBAL DEFAULT 14 different"):
+            with self.subTest(entry=entry), self.assertRaisesRegex(ValueError, "SDL_main"):
+                self.inspect(entry=entry)
 
 
 if __name__ == "__main__":

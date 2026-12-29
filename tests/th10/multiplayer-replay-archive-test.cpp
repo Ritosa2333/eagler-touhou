@@ -1,5 +1,5 @@
-#include "../web/cpp/multiplayer/ReplayArchive.hpp"
-#include "multiplayer-contract-fixture.hpp"
+#include "../../ports/th10-mp/web/cpp/multiplayer/ReplayArchive.hpp"
+#include "../../ports/th10-mp/tests/multiplayer-contract-fixture.hpp"
 #include <cassert>
 #include <cstring>
 #include <cstdio>
@@ -357,12 +357,14 @@ int main(){
         assert(tape.Commit(runtime));assert(tape.Frames()==(i<2?i+1:2));
     }
     assert(runtime.SubmitRemote(0,2,FrameInput(2))==RemoteInputResult::RollbackRequired);
-    assert(runtime.RewindSimulationTo(2));
+    assert(tape.Commit(runtime)&&tape.Frames()==2);
+    assert(runtime.BeginCorrection(2)&&!runtime.EndCorrection());
     for(unsigned i=2;i<5;++i){
         if(i>2)assert(runtime.SubmitRemote(0,i,FrameInput(2))==RemoteInputResult::Accepted);
         assert(tape.Stamp(i,7));assert(runtime.MarkSimulated(i,runtime.Prepare(i)));
+        assert(tape.Commit(runtime)&&tape.Frames()==2);
     }
-    assert(tape.Commit(runtime)&&tape.Frames()==5);
+    assert(runtime.EndCorrection()&&tape.Commit(runtime)&&tape.Frames()==5);
     assert(runtime.RetireRun());assert(runtime.BeginNextRun(setup,54321));
     assert(tape.NextGeneration(1));assert(!tape.NextGeneration(1));
     other=setup;other.localPlayer=0;assert(peer.Reset(other,setup.sessionId));handshake(runtime,peer);

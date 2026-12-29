@@ -93,7 +93,7 @@ public:
     bool BeginCorrection(std::uint32_t first,std::uint32_t checkpointSpan=1);
     // A yielded correction keeps its original forward frontier. A later
     // mismatch may restart history without taking another physical sample.
-    std::uint32_t CorrectionEnd()const{return Correcting()?timeline_.LiveFrame(core_):Netplay::INVALID_FRAME;}
+    std::uint32_t CorrectionEnd()const{return timeline_.ReplayEnd();}
     bool RestartCorrection(std::uint32_t first,std::uint32_t checkpointSpan=1);
     bool EndCorrection(bool lifecycle_boundary=false);
     bool Correcting()const{return timeline_.Replaying();}

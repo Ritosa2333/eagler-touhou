@@ -1,12 +1,13 @@
 #ifdef NDEBUG
 #undef NDEBUG
 #endif
-#include "../../src/game/EclInterpreter.hpp"
-#include "../../src/game/GameState.hpp"
+#include "game/EclInterpreter.hpp"
+#include "game/GameState.hpp"
 #include <cassert>
 #include <fstream>
 #include <iostream>
 #include <regex>
+#include <set>
 using namespace th12;
 static void command2(Enemy& e,int op,int a=0,int b=0){
  std::array<u8,24> bytes{};u16 size=24;std::memcpy(bytes.data()+6,&size,2);
@@ -20,9 +21,13 @@ int main(int argc,char** argv){
  // Synthetic, sprite-free bank keeps this original-instruction comparison asset-independent.
  std::array<u8,64> bytes{};u32 version=7;std::memcpy(bytes.data(),&version,4);std::string error;
  for(int bank=1;bank<=8;++bank){assert(animationScene.registry.loadBank(bank,bytes.data(),bytes.size(),error));auto data=animationScene.registry.bank(bank);data->scripts.resize(32);}
- int count=0;
+ std::set<std::pair<int, float>> inputs;
  for(std::sregex_iterator i(json.begin(),json.end(),row),end;i!=end;++i){
   const auto& r=*i;const int previous=std::stoi(r[1]),direction=std::stoi(r[3]);const float velocity=std::stof(r[2]);
+  if(!inputs.emplace(previous,velocity).second){
+   std::cerr<<"Duplicate movement sample in "<<argv[1]<<" for direction "<<previous<<" and velocity "<<velocity<<"\n";
+   return 1;
+  }
   for(int bank=1;bank<=8;++bank){
    Enemy e;e.id=1;e.bank=bank;command2(e,262,0,7);assert(e.flags&0x80000u);
    assert(e.movementAnimation==7&&e.movementDirection==0);
@@ -44,9 +49,8 @@ int main(int argc,char** argv){
    e.animationVelocityX=-1;id=animationScene.find(enemyAnimationKey(1,0))->id;
    synchronizeEnemyMovementAnimation(e);assert(animationScene.find(enemyAnimationKey(1,0))->id==id);
   }
-  ++count;
  }
- assert(count==27);
+ assert(inputs.size()==27);
  Enemy e;e.x=1;e.ax=1.029f;combinePosition(e);assert(e.animationVelocityX>.028f&&e.animationVelocityX<.030f);
  std::cout<<"PASS: 27 original motion-transition cases across 8 banks, offsets, command ownership and pre-floor velocity\n";
 }

@@ -15,6 +15,7 @@ if(process.argv.includes('--print-inputs')){
   const inputs=Object.fromEntries([...new Set(files)].sort().map(file=>{const bytes=fs.readFileSync(file);return [path.relative(root,file).split(path.sep).join('/'),{bytes:bytes.length,sha256:createHash('sha256').update(bytes).digest('hex')}];}));
   const translationUnits=[
     ...Object.keys(inputs).filter(name=>/^(src\/game|portable\/sdl)\/[^/]+\.cpp$/.test(name)&&name!=='portable/sdl/Memory.cpp'),
+    ...Object.keys(inputs).filter(name=>name.endsWith('/src/io/Tha1Archive.cpp')),
     'src/wasm/Exports.cpp',
     ...(practice?[practiceUi,...practice.sources.map(file=>path.relative(root,file).split(path.sep).join('/'))]:[]),
   ];

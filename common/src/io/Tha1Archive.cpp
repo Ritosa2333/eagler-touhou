@@ -1,13 +1,18 @@
+// SPDX-License-Identifier: CC0-1.0
+// Adapted from saekaze/th12-switch, portable/sdl/Archive (see the TH12 port's
+// source and license records). TH12 and TH128 use the same THA1 parameters.
 // THA1 reader: the TH11 port's codec (game/Archive.cpp, ResourceCrypt.cpp,
 // Lzss.cpp), reading entries from the file on demand instead of mapping the
 // whole archive.
-#include "Archive.hpp"
+#include <eagler/io/Tha1Archive.hpp>
 #include <algorithm>
 #include <cctype>
 #include <cstring>
 
-namespace th12host {
+namespace eagler::io::tha1 {
 namespace {
+using i32 = std::int32_t;
+using i64 = std::int64_t;
 u32 word(const u8* p){return u32(p[0])|u32(p[1])<<8|u32(p[2])<<16|u32(p[3])<<24;}
 void put_word(std::vector<u8>& b,u32 v){for(int i=0;i<4;++i)b.push_back(u8(v>>(8*i)));}
 // thtk thdat95.c th12_crypt_params, chosen by (sum of name bytes) & 7.
@@ -67,12 +72,13 @@ Archive::~Archive(){close();}
 void Archive::close(){if(file)std::fclose(file);file=nullptr;directory.clear();entries.clear();index.clear();}
 bool Archive::open(const std::string& path){
     close();
-    if(host::exists(path+"/sig.anm")||host::exists(path+"/default.ecl")){
+    if (files_.exists && files_.list_files && files_.read_file &&
+        (files_.exists(path + "/sig.anm") || files_.exists(path + "/default.ecl"))) {
         directory=path;
-        for(const auto& name:host::list_files(path)){index.emplace(lower(name),entries.size());entries.push_back({name,0,0,0});}
+        for(const auto& name:files_.list_files(path)){index.emplace(lower(name),entries.size());entries.push_back({name,0,0,0});}
         error.clear();return true;
     }
-    file=host::open_file(path,"rb");if(!file){error="cannot open "+path;return false;}
+    file=files_.open_file(path,"rb");if(!file){error="cannot open "+path;return false;}
     std::fseek(file,0,SEEK_END);const long length=std::ftell(file);std::fseek(file,0,SEEK_SET);
     const auto fail=[&](const char* why){error=path+": "+why;close();return false;};
     if(length<16)return fail("too small");const u32 size=u32(length);
@@ -106,7 +112,7 @@ const Archive::Entry* Archive::find(const std::string& name)const{
 }
 bool Archive::read(const std::string& name,std::vector<u8>& output){
     output.clear();const Entry* e=find(name);
-    if(!directory.empty()&&e)return host::read_file(directory+"/"+e->name,output,128*1024*1024);
+    if(!directory.empty()&&e)return files_.read_file(directory+"/"+e->name,output,128*1024*1024);
     if(!file||!e){std::lock_guard<std::mutex> lock(mutex);error="missing "+name;return false;}
     std::vector<u8> raw(e->packed),decoded(e->packed);
     {std::lock_guard<std::mutex> lock(mutex);

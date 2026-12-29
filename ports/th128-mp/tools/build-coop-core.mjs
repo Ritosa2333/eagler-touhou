@@ -1,7 +1,8 @@
 import {createHash} from 'node:crypto';
-import {readFile,writeFile,mkdir,stat,mkdtemp,copyFile} from 'node:fs/promises';
+import {readFile,writeFile,mkdir,stat,copyFile} from 'node:fs/promises';
 import {dirname,join,resolve,relative,isAbsolute} from 'node:path';
 import {spawn} from 'node:child_process';
+import {projectCoopCore} from './project-coop-core.mjs';
 import {describeCoreInputs} from '../../th128/tools/build-runtime.mjs';
 // A separate out-of-tree MP translation unit. Never patches or replaces the ordinary core.
 const [outArg,choice]=process.argv.slice(2);
@@ -14,28 +15,14 @@ const run=(exe,args,cwd,capture=false)=>new Promise((accept,reject)=>{const ch=s
 const version=await run(python,[emcc,'--version'],normal,true);if(!version.includes('4.0.22'))throw Error('requires Emscripten 4.0.22');
 const base=describeCoreInputs(),headers=Object.entries(base.sourceFiles).filter(([k])=>!k.endsWith('.cpp'));
 const shared=['-std=c++20','-O2','-fno-fast-math','-ffp-contract=off','-fexceptions','-I'+join(normal,'src')];
-const patchFiles=['world-coop.patch'].map(name=>join(mp,'native',name));
-const patches=await Promise.all(patchFiles.map(async file=>(await readFile(file,'utf8')).replaceAll('\r\n','\n')));
-const overlayText=patches.join('\n');
-// Every projected header can affect common translation units and their cache keys.
-const projections=[...new Set([...overlayText.matchAll(/^--- a\/(src\/[^\n]+)$/gm)].map(x=>x[1]))];
-if(!projections.includes('src/runtime/WorldExports.cpp')||!projections.includes('src/game/LaserWholeLineEffectsOwner.hpp'))throw Error('Invalid cooperative native projection');
-const headerPatch=overlayText.split(/(?=^--- a\/src\/)/m).filter(s=>/^--- a\/[^\n]+\.hpp\n/.test(s)).join('');
-const salt=sha(JSON.stringify([version,shared,headers,headerPatch]));await mkdir(out,{recursive:true});const objects=join(out,'objects');await mkdir(objects,{recursive:true});
-const stage=await mkdtemp(join(out,'compile-')),patchedUnits=projections.filter(file=>file.endsWith('.cpp'));const exists=async p=>!!(await stat(p).catch(()=>null))?.isFile();
-let overlay='',native='';
-{
- overlay=overlayText;native=(await Promise.all(['CoopSeats.inc','CoopClear.inc','CoopLife.inc','CoopReplaySave.inc','CoopItemHooks.hpp','CoopPhysics.hpp','CoopBossHealth.hpp'].map(n=>readFile(join(mp,'native',n),'utf8')))).join('\n');
- for(const name of Object.keys(base.sourceFiles).filter(p=>p.startsWith('src/')&&!p.endsWith('.cpp'))){await mkdir(dirname(join(stage,name)),{recursive:true});await copyFile(join(normal,name),join(stage,name));}
- for(const u of patchedUnits){await mkdir(dirname(join(stage,u)),{recursive:true});await copyFile(join(normal,u),join(stage,u));}
- for(const [index,patch] of patches.entries()){
-  const file=join(stage,'projection-'+index+'.patch');await writeFile(file,patch);
-  await run('git',['-c','core.autocrlf=false','apply','--ignore-space-change','--whitespace=nowarn',file],stage,true);
- }
-}
+await mkdir(out,{recursive:true});
+const {stage,overlay,headerPatch,patchedUnits}=projectCoopCore(base,out);
+const native=(await Promise.all(['CoopSeats.inc','CoopClear.inc','CoopLife.inc','CoopReplaySave.inc','CoopItemHooks.hpp','CoopPhysics.hpp','CoopBossHealth.hpp'].map(n=>readFile(join(mp,'native',n),'utf8')))).join('\n');
+const salt=sha(JSON.stringify([version,shared,headers,headerPatch]));
+const objects=join(out,'objects');await mkdir(objects,{recursive:true});
+const exists=async p=>!!(await stat(p).catch(()=>null))?.isFile();
 const all=base.translationUnits.filter(u=>!choice||!patchedUnits.includes(u));const links=new Array(all.length);let cursor=0;
 async function worker(){while(cursor<all.length){const i=cursor++,unit=all[i],patched=patchedUnits.includes(unit),source=resolve(stage,unit);
- if(!patched){await mkdir(dirname(source),{recursive:true});await copyFile(join(normal,unit),source);}
  const key=sha(JSON.stringify([salt,unit,base.sourceFiles[unit],patched?sha(overlay+native):''])),obj=join(objects,key+'.o');links[i]=obj;if(await exists(obj))continue;
  const tmp=join(stage,key+'.o');await run(python,[emcc,source,'-I'+join(stage,'src'),'-I'+join(mp,'native'),...shared,...(patched?['-I'+dirname(join(normal,unit)),'-I'+join(mp,'native')]:[]),'-c','-o',tmp],normal);await copyFile(tmp,obj);
 }}

@@ -10,17 +10,17 @@ th11、th12 和 th15 按组件导入资源。以 th11 为例，在详情页选�
 
 th12 的作品目标将数据表打包为 `native-th12-tables.bin`，宿主按运行库清单挂载。th12 和 th15 支持 1 倍和 2 倍渲染，默认值取自[产品目录](../contracts/product-catalog.mjs)。两作录像默认按正常速度播放，全速验算传 `--uncapped`。th12 的 `--replay` 只接受存档下 `replay/` 中的文件名。
 
-用 `node launcher/scripts/prepare-native-runtime.mjs android-th08mp-room PACKAGE TARGET` 从兼容包生成房间身份清单。th09 和 th10mp 分别把子命令换成 `android-th09-room` 和 `android-th10mp-room`。Gradle 接收 `-PeaglerTh08mpRoomManifest`、`-PeaglerTh09RoomManifest`、`-PeaglerTh10mpRoomManifest` 和 `-PeaglerAndroidRoomDeps`。共用依赖目录含打过补丁的 `libdatachannel/`，每个 Android ABI 下有 `openssl/` 和 `curl/`。
+用 `node launcher/scripts/prepare-native-runtime.mjs android-<library>-room PACKAGE TARGET` 从兼容包生成房间身份清单。`<library>` 取[运行库清单](assets/android-runtimes.json)中支持房间的库名。共用入口 th09 使用 `android-th09-room`，独立入口 th10mp 使用 `android-th10mp-room`。两种入口都核对多人产品和目标平台。Gradle 接收 `-PeaglerTh09RoomManifest`、`-PeaglerTh10mpRoomManifest` 等对应属性和 `-PeaglerAndroidRoomDeps`。共用依赖目录含打过补丁的 `libdatachannel/`，每个 Android ABI 下有 `openssl/` 和 `curl/`。
 
 Flutter 校验 DATA 和运行包身份，再向 Relay 发送准备。游戏通过共用宿主报告就绪、接手房间连接并转发聊天。Binder 通知正常退出和进程异常退出。th09 和 th10mp 的双原生双人房通过 N4 建立 ENet 连接，直连失败时使用 Swarm UDP。
 
-启动器按运行库目录生成单人和多人设置。判定点、同步和音乐按本次启动快照传递。th09 和 th11 支持流式 OGG，th08、th08mp、th10 和 th10mp 还支持全量解码。缺曲时可继续使用音效。音乐导入与实机听音单独验收。
+启动器按运行库目录生成单人和多人设置。判定点、同步和音乐按本次启动快照传递。th09 和 th11 支持流式 OGG，th08、th08mp、th10 和 th10mp 还支持全量解码。使用 `resourceComponents` 的作品在缺少外部音乐目录时关闭音乐。若曲目在 DATA 中，另设 `embeddedMusic`，这样单独挂载语言包时仍可播放内置音乐。选择关闭音乐时两种来源均传 `--no-music`。音乐导入与实机听音单独验收。
 
 在 `native/` 执行 `flutter build apk --release --target-platform android-arm64`。需要 Android SDK、NDK 28.2.13676358、CMake 3.31.6、JDK 21 与 Node.js 22.18 以上版本。th10 运行时要求 GLES 3，启动器沿原有设备范围。最低 API 跟随 Flutter，当前为 24，实机为 Android 11 arm64。x64 构建入口尚待设备验收。
 
 [Android 构建配置](CMakeLists.txt)固定 SDL 3.4.12 和 SDL_ttf 3.2.2 的来源及校验值。[NativeJson.cmake](../cmake/NativeJson.cmake) 固定 Android 使用的 json 3.12.0。`sdl3/java` 来自同版 SDL 发布归档。JNI 类和方法通过 R8 规则保留，依赖许可随 APK 打包。发布配置统一使用 RelWithDebInfo。
 
-验收 APK 时用 `python common/android/check-apk.py APK --readelf LLVM_READELF --abi arm64-v8a --runtime th08 --runtime th08mp --runtime th09 --runtime th10 --runtime th10mp --cmake-build BUILD_DIR`。指定同一 ABI 的构建目录与实际运行库。检查器比对 Flutter 启动参数、Build ID、未剥离符号和动态依赖，并报告各库体积。
+验收 APK 时用 `python common/android/check-apk.py APK --readelf LLVM_READELF --abi arm64-v8a --runtime th08 --runtime th08mp --runtime th09 --runtime th10 --runtime th10mp --cmake-build BUILD_DIR`。指定同一 ABI 的构建目录与实际运行库。检查器比对 Flutter 启动参数、Build ID、未剥离符号和动态依赖，并报告各库体积。运行库的 ELF 记录名必须与 APK 中的库名一致，且须导出 SDL 宿主实际调用的 `SDL_main`。需要 SDL_image 的作品共用 `libSDL3_image.so`，检查器按 `IMG_Load_IO` 核对解码入口归属。
 
 保留构建时的许可原件。检查器按构建目录的 `android-licenses.tsv` 逐份核对原件与 APK 中的文件。目标在 `EAGLER_ANDROID_LICENSES` 声明专用文件，同名文件须逐字节一致。显式空字符串只表示该目标没有单独打包的声明，报告显示空列表，不能证明已审清全部依赖。只有 APK 时用 `--require-shared-fonts` 替代 `--cmake-build`，私有符号和许可来源未核，`licenseSources` 为 `null`。
 
