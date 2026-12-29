@@ -1,6 +1,6 @@
-#include "../../web/cpp/multiplayer/NetplayRuntime.hpp"
-#include "../../web/cpp/multiplayer/InputLanes.hpp"
-#include "../../web/cpp/multiplayer/ReplayArchive.hpp"
+#include "../../ports/th15-mp/web/cpp/multiplayer/NetplayRuntime.hpp"
+#include "../../ports/th15-mp/web/cpp/multiplayer/InputLanes.hpp"
+#include "../../ports/th15-mp/web/cpp/multiplayer/ReplayArchive.hpp"
 #include <array>
 #include <vector>
 #include <cstdio>
@@ -124,7 +124,10 @@ void rollback_protocol(){
   for(unsigned seat=1;seat<count;++seat)for(unsigned frame=1;frame<=12;++frame){const auto result=runtime.SubmitRemote(seat,frame,corrected);CHECK(result==Netplay::RemoteInputResult::RollbackRequired||result==Netplay::RemoteInputResult::Accepted);}
   CHECK(runtime.HasCorrection()&&runtime.CorrectionFrame()==1);CHECK(runtime.Rewind(1));CHECK(!runtime.HasCorrection()&&runtime.NextFrame()==1);
   for(unsigned frame=1;frame<=12;++frame){decision=runtime.Prepare(frame);CHECK(decision.canAdvance&&!decision.predictedMask&&decision.inputs[0]==input(frame,0)&&runtime.MarkSimulated(frame,decision));}
-  CHECK(runtime.NeedsCapture()&&runtime.Capture(13,{}));decision=runtime.Prepare(13);CHECK(decision.canAdvance&&runtime.MarkSimulated(13,decision));CHECK(runtime.NextFrame()==14);
+  CHECK(runtime.Correcting()&&runtime.CorrectionEnd()==13&&runtime.NextFrame()==13);
+  CHECK(runtime.NeedsCapture()&&runtime.Capture(13,{}));
+  CHECK(!runtime.Prepare(13).canAdvance&&runtime.EndCorrection());
+  decision=runtime.Prepare(13);CHECK(decision.canAdvance&&runtime.MarkSimulated(13,decision));CHECK(runtime.NextFrame()==14);
  }
  std::puts("PASS TH15 rollback/hybrid actual correction, 12-frame horizon and fresh advancement");
 }
