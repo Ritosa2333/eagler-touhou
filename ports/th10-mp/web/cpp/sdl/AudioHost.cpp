@@ -41,6 +41,7 @@
 #include "MusicLayout.hpp"
 #include <eagler/audio/WebSfx.hpp>
 #include <eagler/audio/DirectSoundGain.hpp>
+#include <eagler/audio/SdlPlayback.hpp>
 #ifndef __EMSCRIPTEN__
 #include <eagler/audio/SdlStreamLock.hpp>
 #endif
@@ -107,24 +108,26 @@ struct Host {
         // short gain ramp to the game's own fades.
         cfg.defaultVolumeSmoothTimeInPCMFrames=0;
         if(ma_engine_init(&cfg,&engine)!=MA_SUCCESS){error=1;return false;}
-        // SDL Emscripten doubles this request to a 2048-frame output block.
-        SDL_SetHint(SDL_HINT_AUDIO_DEVICE_SAMPLE_FRAMES,"1024");
-        SDL_AudioSpec spec{SDL_AUDIO_F32,2,44100};
-        if(SDL_InitSubSystem(SDL_INIT_AUDIO))stream=SDL_OpenAudioDeviceStream(SDL_AUDIO_DEVICE_DEFAULT_PLAYBACK,&spec,
 #ifdef __EMSCRIPTEN__
-            nullptr,nullptr);
+        // SDL Emscripten doubles this request to a 2048-frame output block.
+        stream=eagler::audio::OpenStereoPlayback(44100);
 #else
-            fill,this);
+        stream=eagler::audio::OpenStereoPlayback(44100,"1024",fill,this);
 #endif
-        if(!stream){ma_engine_uninit(&engine);error=2;return false;}
-        ready=true;
+        if(stream){
+            ready=true;error=0;
 #ifdef TH_ENABLE_MULTIPLAYER_GAMEPLAY
-        paused=caller_paused||replay_seeking;
-        if(paused)SDL_PauseAudioStreamDevice(stream);else SDL_ResumeAudioStreamDevice(stream);
+            paused=caller_paused||replay_seeking;
 #else
-        paused=false;SDL_ResumeAudioStreamDevice(stream);
+            paused=false;
 #endif
-        web_sfx::suspend(paused);return true;
+            if(paused||SDL_ResumeAudioStreamDevice(stream)){
+                web_sfx::suspend(paused);return true;
+            }
+            eagler::audio::ClosePlayback(stream);
+            ready=false;
+        }
+        ma_engine_uninit(&engine);error=2;return false;
     }
     Buffer* get(u32 id){auto it=objects.find(id);return it==objects.end()?nullptr:it->second.get();}
 #if defined(TH_ENABLE_MULTIPLAYER_GAMEPLAY) && !defined(__EMSCRIPTEN__)
@@ -135,11 +138,11 @@ struct Host {
     void destroy(){
 #ifndef __EMSCRIPTEN__
         // Join the device callback before releasing any mixer-owned object.
-        if(stream)SDL_DestroyAudioStream(stream);stream=nullptr;
+        eagler::audio::ClosePlayback(stream);
 #endif
         objects.clear();events.clear();
 #ifdef __EMSCRIPTEN__
-        if(stream)SDL_DestroyAudioStream(stream);stream=nullptr;
+        eagler::audio::ClosePlayback(stream);
 #endif
         if(ready)ma_engine_uninit(&engine);ready=false;
 #ifdef TH_ENABLE_MULTIPLAYER_GAMEPLAY

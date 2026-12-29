@@ -1490,6 +1490,24 @@
               "note": "两侧验收记录分别归档，保留多人版开发入口与原有验证范围。"
             }
           ]
+        },
+        "audio-playback": {
+          "paths": [
+            "web/cpp/sdl/AudioHost.cpp"
+          ],
+          "base": "42545dd007c5e71e0cad43bfa5fa7f336680c7ac",
+          "history": [
+            {
+              "kind": "manual",
+              "base": "6c7bb7787dee11d2a2d8ea8e21935f8beee4119e",
+              "source": "42545dd007c5e71e0cad43bfa5fa7f336680c7ac",
+              "targetHead": "eacea116b54b99dfccf3a25dc848fa70f68ba341",
+              "paths": [
+                "ports/th10-mp/web/cpp/sdl/AudioHost.cpp"
+              ],
+              "note": "接收 SDL 设备开关、首次启动失败清理与重试，保留多人版调用方暂停和录像定位的独立状态。设备打开时继承两者，结束定位后按调用方状态恢复。"
+            }
+          ]
         }
       }
     },
