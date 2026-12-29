@@ -12,4 +12,4 @@
 
 快进至上游 `6e28c016b` 后，重新组装 `1.00b-thp-c9cfc498fcdc` 并用相同延迟复测：[双人](upstream-6e28c016b-2p.json)比对 1,815 帧，[三人](upstream-6e28c016b-3p.json)比对 2,350 帧，[手动延迟](upstream-6e28c016b-manual-2p.json)比对 605 帧，全部一致。双人观战和录像依然重现第 500 帧。
 
-复现命令见 [TH14 适配文档](../../docs/adaptation/th14.md)。
+复现命令见 [TH14 适配文档](https://github.com/Ritosa2333/eagler-touhou/blob/e7d6cccfecd37ae332c7a7571edce54feb0b2ba5/docs/adaptation/th14.md)。

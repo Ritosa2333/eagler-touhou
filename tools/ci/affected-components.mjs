@@ -24,6 +24,7 @@ export function affectedComponents(files, workspace, builds) {
       file.startsWith('launcher/config/') || sourceInputs.includes(file))) return all.sort();
   for (const directory of runtimes) if (files.some(file => file === directory || file.startsWith(directory + '/'))) affected.add(directory);
   for (const directory of services) if (files.some(file => file === directory || file.startsWith(directory + '/'))) affected.add(directory);
+  if (files.includes('docs/dev/relay-deploy.md')) affected.add(workspace.repositories.relay);
   // Ordinary and MP fixes require semantic review together, even when the
   // source branches were imported into two directories.
   for (const [game, entry] of Object.entries(builds.games)) {

@@ -8,18 +8,22 @@ import { spawnSync } from 'node:child_process';
 const root = resolve(dirname(fileURLToPath(import.meta.url)), '..');
 const {layout: workspace, builds} = readRuntimeSources();
 
+export const publishedDocs = ['docs/play/', 'docs/dev/self-host/', 'docs/TOUHOU_PROGRESS.md'];
 export const frontendInputs = [
-  'launcher/', 'common/',
-  'docs/TOUHOU_PROGRESS.md',
+  'launcher/', 'common/', ...publishedDocs,
   'native/assets/touch_layout_catalog.json',
   'ports/th128/site/runtime/',
   'ports/th143/web/',
 ];
 
+function checkoutRoots(directories) {
+  return [...new Set(directories)].filter(path => !directories.some(dir => path.startsWith(dir + '/')));
+}
+
 export function selectedPaths(game, variant = 'normal') {
   const paths = ['tools', ...frontendInputs.map(input =>
     input.endsWith('/') ? input.slice(0, -1) : posix.dirname(input))];
-  if (game === 'frontend') return paths;
+  if (game === 'frontend') return checkoutRoots(paths);
   const entry = builds.games[game];
   if (!entry) throw new Error(`未知作品：${game}。运行 node tools/workspace.mjs list 查看作品。`);
   const variants = variant === 'both' ? ['normal', 'multiplayer'].filter(name => entry.variants[name]) : [variant];
@@ -34,8 +38,7 @@ export function selectedPaths(game, variant = 'normal') {
     if (!Object.hasOwn(workspace.repositories, name)) throw new Error(`未登记的源码目录：${name}`);
     return workspace.repositories[name];
   });
-  const requested = new Set([...paths, 'tests', ...directories]);
-  return [...requested].filter(path => !directories.some(dir => path.startsWith(dir + '/')));
+  return checkoutRoots([...paths, 'tests', ...directories]);
 }
 
 function runGit(args, options = {}) {
@@ -63,6 +66,9 @@ function main(args) {
       console.log(list);
       if (process.env.GITHUB_OUTPUT) {
         appendFileSync(process.env.GITHUB_OUTPUT, 'paths<<EAGLER_PATHS\n' + list + '\nEAGLER_PATHS\n');
+        if (game === 'frontend') {
+          appendFileSync(process.env.GITHUB_OUTPUT, 'published_docs<<EAGLER_DOCS\n' + publishedDocs.join('\n') + '\nEAGLER_DOCS\n');
+        }
       }
       return;
     }
@@ -75,7 +81,7 @@ function main(args) {
     console.log(`所需目录：${paths.join(', ')}`);
     console.log(game === 'frontend'
       ? '运行 bun install --cwd launcher --frozen-lockfile --ignore-scripts，然后运行 bun run dev。'
-      : '见 ports/README.md 中的 ' + game + ' 和 docs/adaptation/build.md。');
+      : '见 docs/games.md#' + game + ' 和 docs/design/delivery.md。');
   } else if (command === 'help' || command === '--help') {
     console.log('node tools/workspace.mjs list\nnode tools/workspace.mjs paths th10 --variant=both\nnode tools/workspace.mjs select th10 --variant=both\nnode tools/workspace.mjs select frontend\n\nselect 为稀疏检出增加所需目录，保留已选择的组件。');
   } else throw new Error(`未知命令：${command}。运行 node tools/workspace.mjs help。`);

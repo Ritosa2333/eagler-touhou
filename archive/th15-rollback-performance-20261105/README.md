@@ -22,7 +22,7 @@ ANM 值状态与动态几何分离，快照采用每页 64 个 VM 的稳定存�
 
 [机器记录](verification.json)保存机器、浏览器、素材、驱动和 WASM 身份，以及逐场景统计、工作计数与端点一致性。实关矩阵覆盖一面和 Extra 的双人／三人，并补测三人较晚的帧区间。人工近满池场景额外发射 1932 颗慢速子弹，单独记录预算结果。
 
-复现步骤与环境变量见[开发指南](../../ports/th15-mp/docs/DEVELOPMENT.md#回滚与运行诊断)。
+复现步骤与环境变量见[开发指南](https://github.com/Ritosa2333/eagler-touhou/blob/e7d6cccfecd37ae332c7a7571edce54feb0b2ba5/ports/th15-mp/docs/DEVELOPMENT.md#回滚与运行诊断)。
 
 ## 验收结果
 

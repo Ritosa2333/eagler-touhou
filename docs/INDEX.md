@@ -1,8 +1,8 @@
 # 文档总表
 
-共 900 份可读文档，包含贡献入口、适配说明、服务文档、生成报告、许可证和历史记录。由 `npm run docs:index` 更新。
+第一次阅读请从[文档首页](README.md)开始。
 
-项目说明按当前目录重写；许可证保留原文，生成报告由各自工具更新。原有 498 份 Markdown 的逐篇去向见[旧文档去向](history/INDEX.md)。
+本表按用途列出 705 份文档，包括许可和历史记录。运行 `npm run docs:index` 更新。
 
 | 类别 | 路径 | 标题 |
 | --- | --- | --- |
@@ -10,266 +10,57 @@
 | 项目入口 | [README.en.md](../README.en.md) | 项目 README |
 | 项目入口 | [README.md](../README.md) | 项目 README |
 | 项目入口 | [WORKSPACE.md](../WORKSPACE.md) | 工作区 |
+| 项目入口 | [docs/README.md](README.md) | 从选择作品到结束一局 |
+| 玩家指南 | [docs/play/about.html](play/about.html) | 贡献方式 |
+| 玩家指南 | [docs/play/faq.md](play/faq.md) | 常见问题 |
+| 玩家指南 | [docs/play/first-use.md](play/first-use.md) | 首次使用须知 |
+| 玩家指南 | [docs/play/multiplayer.md](play/multiplayer.md) | 联机玩法介绍 |
+| 玩家指南 | [docs/play/privacy.en.md](play/privacy.en.md) | Privacy Policy |
+| 玩家指南 | [docs/play/privacy.ja.md](play/privacy.ja.md) | プライバシーポリシー |
+| 玩家指南 | [docs/play/privacy.md](play/privacy.md) | 隐私条款 |
+| 玩家指南 | [docs/play/terms.ja.md](play/terms.ja.md) | 利用規約 |
+| 玩家指南 | [docs/play/terms.md](play/terms.md) | Terms of Service |
+| 玩家指南 | [docs/play/terms.zh-CN.md](play/terms.zh-CN.md) | 服务条款 |
+| 架构说明 | [docs/design/delivery.md](design/delivery.md) | 把一作交付给玩家 |
+| 架构说明 | [docs/design/netplay-protocol.md](design/netplay-protocol.md) | 联机协议与兼容边界 |
+| 架构说明 | [docs/design/netplay.md](design/netplay.md) | 联机的一局怎样运行 |
+| 架构说明 | [docs/design/runtime.md](design/runtime.md) | 一局游戏怎样运行 |
+| 开发指南 | [docs/dev/common.md](dev/common.md) | 使用共享运行库 |
+| 开发指南 | [docs/dev/native-ui.md](dev/native-ui.md) | 原生启动器界面 |
+| 开发指南 | [docs/dev/native.md](dev/native.md) | 原生启动器开发 |
+| 开发指南 | [docs/dev/port-sync.md](dev/port-sync.md) | 普通版修复怎样进入多人版 |
+| 开发指南 | [docs/dev/relay-deploy.md](dev/relay-deploy.md) | 部署 Relay |
+| 开发指南 | [docs/dev/relay-protocol.md](dev/relay-protocol.md) | Relay 客户端协议 |
+| 开发指南 | [docs/dev/self-host/EXTERNAL_RESOURCE_MODE.md](dev/self-host/EXTERNAL_RESOURCE_MODE.md) | 外置资源模式 |
+| 开发指南 | [docs/dev/self-host/SELF-HOSTING-REFERENCE.md](dev/self-host/SELF-HOSTING-REFERENCE.md) | 自托管参考 |
+| 开发指南 | [docs/dev/self-host/SELF-HOSTING.md](dev/self-host/SELF-HOSTING.md) | 自行托管 |
+| 开发指南 | [docs/dev/services.md](dev/services.md) | 站点服务 |
+| 开发指南 | [docs/dev/site-recovery.md](dev/site-recovery.md) | 网页入口回退 |
+| 开发指南 | [docs/dev/testing.md](dev/testing.md) | 验证共享能力和游戏接入 |
+| 开发指南 | [docs/dev/web-release.md](dev/web-release.md) | 网页发布与回退 |
+| 开发指南 | [docs/dev/web-ui.md](dev/web-ui.md) | Web 控件与页面手册 |
+| 开发指南 | [docs/dev/web.md](dev/web.md) | Web 启动器开发 |
+| 作品差异 | [docs/games.md](games.md) | 各作差异 |
+| 作品差异 | [docs/games/pc98-build.md](games/pc98-build.md) | th01 至 th04 服务器构建 |
+| 作品差异 | [docs/games/pc98.md](games/pc98.md) | PC-98 作品的构建输入与复验 |
+| 作品差异 | [docs/games/th075-language.md](games/th075-language.md) | th075 语言资源准备 |
+| 作品差异 | [docs/games/th09.md](games/th09.md) | th09 ｜ 花映塚的房间、技能停顿与录像 |
+| 作品差异 | [docs/games/th12.md](games/th12.md) | th12 ｜ 东方星莲船 |
+| 作品差异 | [docs/games/th128.md](games/th128.md) | th128 ｜ 共同资源与同场合作 |
+| 作品差异 | [docs/games/th13.md](games/th13.md) | th13 ｜ 东方神灵庙 |
+| 作品差异 | [docs/games/th14.md](games/th14.md) | th14 ｜ 辉针城的运行包和合作模式 |
+| 作品差异 | [docs/games/th16.md](games/th16.md) | th16 ｜ 天空璋的原版对照 |
+| 迁移分工 | [docs/migration.md](migration.md) | 六组怎样把现有作品迁到三端 |
+| 项目文档 | [docs/TOUHOU_PROGRESS.md](TOUHOU_PROGRESS.md) | TOUHOU_PROGRESS |
+| 协作约定 | [AGENTS.md](../AGENTS.md) | Agent 协作 |
+| CI 与协作模板 | [.github/PULL_REQUEST_TEMPLATE.md](../.github/PULL_REQUEST_TEMPLATE.md) | 改变了什么 |
 | 文档总表 | [docs/INDEX.md](INDEX.md) | 文档总表 |
-| 适配指南 | [docs/adaptation/README.md](adaptation/README.md) | 接入启动器 |
-| 适配指南 | [docs/adaptation/build.md](adaptation/build.md) | 源码与构建 |
-| 适配指南 | [docs/adaptation/input.md](adaptation/input.md) | 键盘、手柄与触控 |
-| 适配指南 | [docs/adaptation/localization.md](adaptation/localization.md) | 语言与练习 |
-| 适配指南 | [docs/adaptation/maintenance.md](adaptation/maintenance.md) | 维护已有作品 |
-| 适配指南 | [docs/adaptation/multiplayer.md](adaptation/multiplayer.md) | 多人接入与规则 |
-| 适配指南 | [docs/adaptation/port-sync.md](adaptation/port-sync.md) | 普通版与多人版同步 |
-| 适配指南 | [docs/adaptation/presentation.md](adaptation/presentation.md) | 画面与声音 |
-| 适配指南 | [docs/adaptation/reconstruction.md](adaptation/reconstruction.md) | 重建原作行为与底层移植 |
-| 适配指南 | [docs/adaptation/record-template.md](adaptation/record-template.md) | 验证记录模板 |
-| 适配指南 | [docs/adaptation/runtime.md](adaptation/runtime.md) | 启动与资源 |
-| 适配指南 | [docs/adaptation/storage.md](adaptation/storage.md) | 存档与 Replay |
-| 适配指南 | [docs/adaptation/th05-presentation.md](adaptation/th05-presentation.md) | TH05 判定点与多人配色 |
-| 适配指南 | [docs/adaptation/th05-spectators.md](adaptation/th05-spectators.md) | TH05 合作观战 |
-| 适配指南 | [docs/adaptation/th14.md](adaptation/th14.md) | th14 网站接入 |
-| 适配指南 | [docs/adaptation/validation.md](adaptation/validation.md) | 验证与交付 |
-| 作品入口 | [ports/README.md](../ports/README.md) | 选择游戏 |
-| 作品入口 | [ports/th01/README.md](../ports/th01/README.md) | TH01 主项目适配 |
-| 作品入口 | [ports/th02/README.md](../ports/th02/README.md) | TH02 东方封魔录 · SoEW Native |
-| 作品入口 | [ports/th03/README.md](../ports/th03/README.md) | TH03 原生核心与网页入口 |
-| 作品入口 | [ports/th04/README.md](../ports/th04/README.md) | th04 ｜ 从主启动器进入 |
-| 作品入口 | [ports/th05-mp/README.md](../ports/th05-mp/README.md) | 東方怪綺談 ｜ 原生多人版 |
-| 作品入口 | [ports/th05/README.md](../ports/th05/README.md) | 東方怪綺談 ｜ uth05win for Eagler |
-| 作品入口 | [ports/th06/README.md](../ports/th06/README.md) | 東方紅魔郷 TH06 |
-| 作品入口 | [ports/th07/README.md](../ports/th07/README.md) | 東方妖々夢 TH07 |
-| 作品入口 | [ports/th075-mp/README.md](../ports/th075-mp/README.md) | 東方萃夢想 MP |
-| 作品入口 | [ports/th075/README.md](../ports/th075/README.md) | 東方萃夢想 |
-| 作品入口 | [ports/th08-mp/README.md](../ports/th08-mp/README.md) | 東方永夜抄 TH08 多人版 |
-| 作品入口 | [ports/th08/README.md](../ports/th08/README.md) | 東方永夜抄 TH08 |
-| 作品入口 | [ports/th09/README.md](../ports/th09/README.md) | 東方花映塚 th09 |
-| 作品入口 | [ports/th10-mp/README.md](../ports/th10-mp/README.md) | 東方風神録 TH10 多人版 |
-| 作品入口 | [ports/th10/README.md](../ports/th10/README.md) | 東方風神録 TH10 |
-| 作品入口 | [ports/th11-mp/README.md](../ports/th11-mp/README.md) | 東方地霊殿 th11 多人版 |
-| 作品入口 | [ports/th11/README.md](../ports/th11/README.md) | 東方地霊殿 TH11 |
-| 作品入口 | [ports/th12-mp/README.md](../ports/th12-mp/README.md) | 东方星莲船多人合作版 |
-| 作品入口 | [ports/th12/README.md](../ports/th12/README.md) | th12 ｜ 东方星莲船普通版 |
-| 作品入口 | [ports/th128-mp/README.md](../ports/th128-mp/README.md) | 妖精大战争 · Web 多人联机 |
-| 作品入口 | [ports/th128/README.md](../ports/th128/README.md) | th128 ｜ 妖精大战争 |
-| 作品入口 | [ports/th13-mp/README.md](../ports/th13-mp/README.md) | th13 ｜ 东方神灵庙多人版 |
-| 作品入口 | [ports/th13/README.md](../ports/th13/README.md) | 东方神灵庙（th13）移植 |
-| 作品入口 | [ports/th14-mp/README.md](../ports/th14-mp/README.md) | th14 多人版 |
-| 作品入口 | [ports/th143/README.md](../ports/th143/README.md) | 弾幕アマノジャク（TH143） |
-| 作品入口 | [ports/th15-mp/README.md](../ports/th15-mp/README.md) | 東方紺珠伝 th15 多人版 |
-| 作品入口 | [ports/th15/README.md](../ports/th15/README.md) | 東方紺珠伝 TH15 |
-| 作品入口 | [ports/th16/README.md](../ports/th16/README.md) | th16 ｜ 东方天空璋 |
-| 作品入口 | [ports/th17-mp/README.md](../ports/th17-mp/README.md) | th17 MP ｜ 东方鬼形兽联机版 |
-| 作品入口 | [ports/th17/README.md](../ports/th17/README.md) | TH17 · 东方鬼形兽 |
-| 作品入口 | [ports/th19/README.md](../ports/th19/README.md) | 东方兽王园 TH19 |
-| 作品入口 | [ports/th20/README.md](../ports/th20/README.md) | TH20 · 东方锦上京 |
-| 作品入口 | [ports/thsss/README.en.md](../ports/thsss/README.en.md) | thsss README |
-| 作品入口 | [ports/thsss/README.md](../ports/thsss/README.md) | thsss ｜ 东方夏夜祭 |
-| 作品适配表 | [ports/th01/ADAPTATION.md](../ports/th01/ADAPTATION.md) | th01 适配检查 |
-| 作品适配表 | [ports/th02/ADAPTATION.md](../ports/th02/ADAPTATION.md) | th02 适配检查 |
-| 作品适配表 | [ports/th03/ADAPTATION.md](../ports/th03/ADAPTATION.md) | th03 适配检查 |
-| 作品适配表 | [ports/th04/ADAPTATION.md](../ports/th04/ADAPTATION.md) | th04 适配检查 |
-| 作品适配表 | [ports/th05-mp/ADAPTATION.md](../ports/th05-mp/ADAPTATION.md) | th05 MP 适配检查 |
-| 作品适配表 | [ports/th05/ADAPTATION.md](../ports/th05/ADAPTATION.md) | th05 适配检查 |
-| 作品适配表 | [ports/th06/ADAPTATION.md](../ports/th06/ADAPTATION.md) | th06 适配检查 |
-| 作品适配表 | [ports/th07/ADAPTATION.md](../ports/th07/ADAPTATION.md) | th07 适配检查 |
-| 作品适配表 | [ports/th075-mp/ADAPTATION.md](../ports/th075-mp/ADAPTATION.md) | th075 MP 适配检查 |
-| 作品适配表 | [ports/th075/ADAPTATION.md](../ports/th075/ADAPTATION.md) | th075 适配检查 |
-| 作品适配表 | [ports/th08-mp/ADAPTATION.md](../ports/th08-mp/ADAPTATION.md) | th08 MP 适配检查 |
-| 作品适配表 | [ports/th08/ADAPTATION.md](../ports/th08/ADAPTATION.md) | th08 适配检查 |
-| 作品适配表 | [ports/th09/ADAPTATION.md](../ports/th09/ADAPTATION.md) | th09 适配检查 |
-| 作品适配表 | [ports/th10-mp/ADAPTATION.md](../ports/th10-mp/ADAPTATION.md) | th10 MP 适配检查 |
-| 作品适配表 | [ports/th10/ADAPTATION.md](../ports/th10/ADAPTATION.md) | th10 适配检查 |
-| 作品适配表 | [ports/th11-mp/ADAPTATION.md](../ports/th11-mp/ADAPTATION.md) | th11 MP 适配检查 |
-| 作品适配表 | [ports/th11/ADAPTATION.md](../ports/th11/ADAPTATION.md) | th11 适配检查 |
-| 作品适配表 | [ports/th12-mp/ADAPTATION.md](../ports/th12-mp/ADAPTATION.md) | th12 MP 适配检查 |
-| 作品适配表 | [ports/th12/ADAPTATION.md](../ports/th12/ADAPTATION.md) | th12 适配检查 |
-| 作品适配表 | [ports/th128-mp/ADAPTATION.md](../ports/th128-mp/ADAPTATION.md) | th128 MP 适配检查 |
-| 作品适配表 | [ports/th128/ADAPTATION.md](../ports/th128/ADAPTATION.md) | th128 适配检查 |
-| 作品适配表 | [ports/th13-mp/ADAPTATION.md](../ports/th13-mp/ADAPTATION.md) | th13 MP 适配检查 |
-| 作品适配表 | [ports/th13/ADAPTATION.md](../ports/th13/ADAPTATION.md) | th13 适配检查 |
-| 作品适配表 | [ports/th143/ADAPTATION.md](../ports/th143/ADAPTATION.md) | th143 适配检查 |
-| 作品适配表 | [ports/th15-mp/ADAPTATION.md](../ports/th15-mp/ADAPTATION.md) | th15 MP 适配检查 |
-| 作品适配表 | [ports/th15/ADAPTATION.md](../ports/th15/ADAPTATION.md) | th15 适配检查 |
-| 作品适配表 | [ports/th16/ADAPTATION.md](../ports/th16/ADAPTATION.md) | th16 适配检查 |
-| 作品适配表 | [ports/th17-mp/ADAPTATION.md](../ports/th17-mp/ADAPTATION.md) | th17 MP 适配检查 |
-| 作品适配表 | [ports/th17/ADAPTATION.md](../ports/th17/ADAPTATION.md) | th17 适配检查 |
-| 作品适配表 | [ports/th19/ADAPTATION.md](../ports/th19/ADAPTATION.md) | th19 适配检查 |
-| 作品适配表 | [ports/th20/ADAPTATION.md](../ports/th20/ADAPTATION.md) | th20 适配检查 |
-| 作品适配表 | [ports/thsss/ADAPTATION.md](../ports/thsss/ADAPTATION.md) | thsss 适配检查 |
-| 作品源码文档 | [ports/th01/README-NETPLAY.md](../ports/th01/README-NETPLAY.md) | 原生移植版 UDP 联机 |
-| 作品源码文档 | [ports/th01/README-PUBLIC.md](../ports/th01/README-PUBLIC.md) | 公网联机 |
-| 作品源码文档 | [ports/th01/README-UPSTREAM.md](../ports/th01/README-UPSTREAM.md) | TH01《东方灵异传》· 原生移植与多人合作 |
-| 作品源码文档 | [ports/th02/native-solo/PC98-FIDELITY.md](../ports/th02/native-solo/PC98-FIDELITY.md) | TH02 原作还原清单 |
-| 作品源码文档 | [ports/th02/native-solo/README.md](../ports/th02/native-solo/README.md) | SoEW Native — 東方封魔録 for Windows and the Web |
-| 作品源码文档 | [ports/th02/native-solo/WEB.md](../ports/th02/native-solo/WEB.md) | SoEW Native Web：完整单人版 |
-| 作品源码文档 | [ports/th03/README-UPSTREAM.md](../ports/th03/README-UPSTREAM.md) | TH03《东方梦时空》· DOSBox-X 性能版 |
-| 作品源码文档 | [ports/th03/ROLLBACK.md](../ports/th03/ROLLBACK.md) | TH03 原生联机回滚 |
-| 作品源码文档 | [ports/th04/LAN-试玩说明.md](../ports/th04/LAN-试玩说明.md) | th04 ｜ 局域网试玩 |
-| 作品源码文档 | [ports/th04/README-UPSTREAM.md](../ports/th04/README-UPSTREAM.md) | th04 ｜ 独立试玩 |
-| 作品源码文档 | [ports/th05-mp/README-UPSTREAM.md](../ports/th05-mp/README-UPSTREAM.md) | 这是被vibe coding魔改的uth05win |
-| 作品源码文档 | [ports/th05-mp/docs/MULTIPLAYER.md](../ports/th05-mp/docs/MULTIPLAYER.md) | th05 合作模式与构建 |
-| 作品源码文档 | [ports/th05/README-UPSTREAM.md](../ports/th05/README-UPSTREAM.md) | 这是被vibe coding魔改的uth05win |
-| 作品源码文档 | [ports/th05/docs/DEVELOPMENT.md](../ports/th05/docs/DEVELOPMENT.md) | TH05 开发指南 |
-| 作品源码文档 | [ports/th06/docs/DEVELOPMENT.md](../ports/th06/docs/DEVELOPMENT.md) | TH06 开发指南 |
-| 作品源码文档 | [ports/th07/docs/DEVELOPMENT.md](../ports/th07/docs/DEVELOPMENT.md) | TH07 开发指南 |
-| 作品源码文档 | [ports/th07/vendored/README.md](../ports/th07/vendored/README.md) | 第三方构建依赖 |
-| 作品源码文档 | [ports/th075-mp/docs/DEVELOPMENT.md](../ports/th075-mp/docs/DEVELOPMENT.md) | 萃梦想多人版开发 |
-| 作品源码文档 | [ports/th075/docs/DEVELOPMENT.md](../ports/th075/docs/DEVELOPMENT.md) | 萃梦想普通版开发 |
-| 作品源码文档 | [ports/th08-mp/docs/DEVELOPMENT.md](../ports/th08-mp/docs/DEVELOPMENT.md) | TH08 多人版开发指南 |
-| 作品源码文档 | [ports/th08/docs/DEVELOPMENT.md](../ports/th08/docs/DEVELOPMENT.md) | TH08 开发指南 |
-| 作品源码文档 | [ports/th09/docs/DEVELOPMENT.md](../ports/th09/docs/DEVELOPMENT.md) | th09 开发指南 |
-| 作品源码文档 | [ports/th09/docs/NETPLAY-STOPS.md](../ports/th09/docs/NETPLAY-STOPS.md) | th09 联机技能停顿 |
-| 作品源码文档 | [ports/th09/web/cpp/third_party/miniz/README.md](../ports/th09/web/cpp/third_party/miniz/README.md) | miniz README |
-| 作品源码文档 | [ports/th09/web/reference/MIT-TH08-codec.txt](../ports/th09/web/reference/MIT-TH08-codec.txt) | MIT License |
-| 作品源码文档 | [ports/th10-mp/docs/DEVELOPMENT.md](../ports/th10-mp/docs/DEVELOPMENT.md) | th10 多人版开发指南 |
-| 作品源码文档 | [ports/th10/docs/DEVELOPMENT.md](../ports/th10/docs/DEVELOPMENT.md) | th10 开发指南 |
-| 作品源码文档 | [ports/th11-mp/docs/DEVELOPMENT.md](../ports/th11-mp/docs/DEVELOPMENT.md) | th11 多人版开发指南 |
-| 作品源码文档 | [ports/th11/docs/DEVELOPMENT.md](../ports/th11/docs/DEVELOPMENT.md) | th11 开发指南 |
-| 作品源码文档 | [ports/th12-mp/docs/BUILD.md](../ports/th12-mp/docs/BUILD.md) | 构建与验证 |
-| 作品源码文档 | [ports/th12-mp/docs/CONTENT_PREPARATION.md](../ports/th12-mp/docs/CONTENT_PREPARATION.md) | 准备自己的 TH12 游戏资源 |
-| 作品源码文档 | [ports/th12-mp/docs/DEVELOPMENT.md](../ports/th12-mp/docs/DEVELOPMENT.md) | th12 ｜ 星莲船多人版开发指南 |
-| 作品源码文档 | [ports/th12-mp/docs/LAUNCHER_INTEGRATION.md](../ports/th12-mp/docs/LAUNCHER_INTEGRATION.md) | Launcher 接入 |
-| 作品源码文档 | [ports/th12-mp/docs/LOCALIZATION.md](../ports/th12-mp/docs/LOCALIZATION.md) | thcrap 本地化 |
-| 作品源码文档 | [ports/th12-mp/docs/ROLLBACK_CADENCE.md](../ports/th12-mp/docs/ROLLBACK_CADENCE.md) | 多人回滚与可见帧率 |
-| 作品源码文档 | [ports/th12-mp/portable/sdl/LICENSES.md](../ports/th12-mp/portable/sdl/LICENSES.md) | SDL 原生层来源与许可 |
-| 作品源码文档 | [ports/th12-mp/third_party/stb_vorbis/README.md](../ports/th12-mp/third_party/stb_vorbis/README.md) | stb_vorbis README |
-| 作品源码文档 | [ports/th12/decompiled/README.md](../ports/th12/decompiled/README.md) | TH12 1.00b 反编译索引 |
-| 作品源码文档 | [ports/th12/docs/BUILD.md](../ports/th12/docs/BUILD.md) | 构建与验证 |
-| 作品源码文档 | [ports/th12/docs/CONTENT_PREPARATION.md](../ports/th12/docs/CONTENT_PREPARATION.md) | 准备自己的 th12 游戏资源 |
-| 作品源码文档 | [ports/th12/docs/CPP-RESTORATION.md](../ports/th12/docs/CPP-RESTORATION.md) | C++ runtime |
-| 作品源码文档 | [ports/th12/docs/DEVELOPMENT.md](../ports/th12/docs/DEVELOPMENT.md) | 星莲船开发入口 |
-| 作品源码文档 | [ports/th12/docs/FULL_GAME_FLOW.md](../ports/th12/docs/FULL_GAME_FLOW.md) | th12 旧网页前端流程 |
-| 作品源码文档 | [ports/th12/docs/LAUNCHER_INTEGRATION.md](../ports/th12/docs/LAUNCHER_INTEGRATION.md) | Launcher 接入 |
-| 作品源码文档 | [ports/th12/docs/LOCALIZATION.md](../ports/th12/docs/LOCALIZATION.md) | thcrap 本地化 |
-| 作品源码文档 | [ports/th12/docs/behavior.md](../ports/th12/docs/behavior.md) | th12 ｜ 原版行为与移植对照 |
-| 作品源码文档 | [ports/th12/portable/sdl/LICENSES.md](../ports/th12/portable/sdl/LICENSES.md) | SDL 原生层来源与许可 |
-| 作品源码文档 | [ports/th12/portable/sdl/README.md](../ports/th12/portable/sdl/README.md) | TH12 SDL3 / GLES 共用应用 |
-| 作品源码文档 | [ports/th12/src/audio/README.md](../ports/th12/src/audio/README.md) | Streaming OGG music in the legacy Web player |
-| 作品源码文档 | [ports/th12/src/practice/DAMAGE-SOURCES.md](../ports/th12/src/practice/DAMAGE-SOURCES.md) | ReimuA damage sources across stages |
-| 作品源码文档 | [ports/th12/src/practice/INTEGRATION.md](../ports/th12/src/practice/INTEGRATION.md) | TH12 Purple THPrac integration |
-| 作品源码文档 | [ports/th12/third_party/stb_vorbis/README.md](../ports/th12/third_party/stb_vorbis/README.md) | stb_vorbis README |
-| 作品源码文档 | [ports/th12/tools/frame-inspector/README.md](../ports/th12/tools/frame-inspector/README.md) | th12 ｜ 在 Windows 上逐帧对照原版 |
-| 作品源码文档 | [ports/th12/tools/replay-verifier/README.md](../ports/th12/tools/replay-verifier/README.md) | TH12 Replay verification |
-| 作品源码文档 | [ports/th128/docs/DEVELOPMENT.md](../ports/th128/docs/DEVELOPMENT.md) | th128 单机开发 |
-| 作品源码文档 | [ports/th128/docs/STATUS.md](../ports/th128/docs/STATUS.md) | th128 单机验证范围 |
-| 作品源码文档 | [ports/th128/docs/WEB_DELIVERY.md](../ports/th128/docs/WEB_DELIVERY.md) | th128 启动器接入 |
-| 作品源码文档 | [ports/th128/docs/research/freeze-rules.md](../ports/th128/docs/research/freeze-rules.md) | TH128 freeze-rule recovery: bounded original-byte evidence |
-| 作品源码文档 | [ports/th128/docs/research/replay-browser.md](../ports/th128/docs/research/replay-browser.md) | Bounded TH128 browser-host replay codec |
-| 作品源码文档 | [ports/th128/docs/research/replay.md](../ports/th128/docs/research/replay.md) | Bounded native TH128 replay codec |
-| 作品源码文档 | [ports/th128/tools/standalone/README.md](../ports/th128/tools/standalone/README.md) | 妖精大战争 · Runtime116 v8 |
-| 作品源码文档 | [ports/th13-mp/docs/DEVELOPMENT.md](../ports/th13-mp/docs/DEVELOPMENT.md) | th13 ｜ 构建并验证多人版 |
-| 作品源码文档 | [ports/th13-mp/web/sdl-runtime/build-badge.txt](../ports/th13-mp/web/sdl-runtime/build-badge.txt) | cea70e4f |
-| 作品源码文档 | [ports/th13/docs/ASSETS.md](../ports/th13/docs/ASSETS.md) | th13 资源格式清单 |
-| 作品源码文档 | [ports/th13/docs/DECOMP.md](../ports/th13/docs/DECOMP.md) | th13 反编译函数地图 |
-| 作品源码文档 | [ports/th13/docs/DEVELOPMENT.md](../ports/th13/docs/DEVELOPMENT.md) | th13 开发指南 |
-| 作品源码文档 | [ports/th13/docs/fidelity-map.md](../ports/th13/docs/fidelity-map.md) | TH13 保真地图 |
-| 作品源码文档 | [ports/th13/docs/plans/anm-pipeline.md](../ports/th13/docs/plans/anm-pipeline.md) | TH13 ANM（v8）管线行为规格与移植方案 |
-| 作品源码文档 | [ports/th13/docs/plans/draw-contract.md](../ports/th13/docs/plans/draw-contract.md) | 语义绘制清单契约（draw contract）v1 |
-| 作品源码文档 | [ports/th13/docs/plans/ecl-vm.md](../ports/th13/docs/plans/ecl-vm.md) | th13 ECL 虚拟机（ECL v13）行为规格 |
-| 作品源码文档 | [ports/th13/docs/plans/event-contract.md](../ports/th13/docs/plans/event-contract.md) | stage1 事件契约（oracle 对拍合同） |
-| 作品源码文档 | [ports/th13/docs/plans/hud-capture-plan.md](../ports/th13/docs/plans/hud-capture-plan.md) | 对局窗 HUD 捕获面扩展方案（S2 前置研究报告） |
-| 作品源码文档 | [ports/th13/docs/plans/oracle-entry.md](../ports/th13/docs/plans/oracle-entry.md) | TH13 原版可直调入口施工图（Unicorn oracle） |
-| 作品源码文档 | [ports/th13/docs/plans/render-chain.md](../ports/th13/docs/plans/render-chain.md) | TH13 渲染提交链逆向 —— 假设备语义捕获施工图 |
-| 作品源码文档 | [ports/th13/docs/plans/replay.md](../ports/th13/docs/plans/replay.md) | 录像（.rpy）格式与回放注入 |
-| 作品源码文档 | [ports/th13/docs/plans/results-flow.md](../ports/th13/docs/plans/results-flow.md) | th13 Stage 终了 → 结算 → 下一关 / 标题 / 结局 场景链（反编译研究报告） |
-| 作品源码文档 | [ports/th13/docs/plans/results-overlay-anatomy.md](../ports/th13/docs/plans/results-overlay-anatomy.md) | 结算幕（对局内覆盖层）静态解剖（S3 关键前置研究报告） |
-| 作品源码文档 | [ports/th13/docs/plans/scoredat.md](../ports/th13/docs/plans/scoredat.md) | scoreth13.dat 原版格式与 TH13SAVE 镜像 |
-| 作品源码文档 | [ports/th13/docs/plans/title-anm-blueprint.md](../ports/th13/docs/plans/title-anm-blueprint.md) | th13 主菜单 ANM 蓝图（title.anm / titlev.anm 脚本号总表与重锚方案） |
-| 作品源码文档 | [ports/th13/docs/plans/ui-base.md](../ports/th13/docs/plans/ui-base.md) | TH13–15 同代引擎 UI 基座移植方案 |
-| 作品源码文档 | [ports/th13/tools/replay-verifier/README.md](../ports/th13/tools/replay-verifier/README.md) | replay-verifier |
-| 作品源码文档 | [ports/th13/web/sdl-runtime/build-badge.txt](../ports/th13/web/sdl-runtime/build-badge.txt) | cea70e4f |
-| 作品源码文档 | [ports/th15-mp/docs/DEVELOPMENT.md](../ports/th15-mp/docs/DEVELOPMENT.md) | th15 多人版开发指南 |
-| 作品源码文档 | [ports/th15-mp/web/docs/mobile-gpu-diagnostics.md](../ports/th15-mp/web/docs/mobile-gpu-diagnostics.md) | th15 移动端 GPU 诊断 |
-| 作品源码文档 | [ports/th15/docs/DEVELOPMENT.md](../ports/th15/docs/DEVELOPMENT.md) | TH15 开发指南 |
-| 作品源码文档 | [ports/th15/web/docs/mobile-gpu-diagnostics.md](../ports/th15/web/docs/mobile-gpu-diagnostics.md) | TH15 移动端 GPU 诊断 |
-| 作品源码文档 | [ports/th16/docs/ASSETS.md](../ports/th16/docs/ASSETS.md) | th16 资源与格式 |
-| 作品源码文档 | [ports/th16/docs/DEVELOPMENT.md](../ports/th16/docs/DEVELOPMENT.md) | th16 ｜ 开发与验证 |
-| 作品源码文档 | [ports/th16/docs/plans/roadmap.md](../ports/th16/docs/plans/roadmap.md) | th16 ｜ 还需要验证什么 |
-| 作品源码文档 | [ports/th17-mp/docs/DEVELOPMENT.md](../ports/th17-mp/docs/DEVELOPMENT.md) | TH17 MP 开发指南 |
-| 作品源码文档 | [ports/th17/docs/DEVELOPMENT.md](../ports/th17/docs/DEVELOPMENT.md) | TH17 开发指南 |
-| 作品源码文档 | [ports/th19/docs/DEVELOPMENT.md](../ports/th19/docs/DEVELOPMENT.md) | TH19 开发与构建 |
-| 作品源码文档 | [ports/th19/docs/REPLAY.md](../ports/th19/docs/REPLAY.md) | 旁观与扩展录像 |
-| 作品源码文档 | [ports/th20/docs/DEVELOPMENT.md](../ports/th20/docs/DEVELOPMENT.md) | TH20 开发指南 |
-| 作品源码文档 | [ports/thsss/README-UPSTREAM.md](../ports/thsss/README-UPSTREAM.md) | README UPSTREAM |
-| 作品源码文档 | [ports/thsss/docs/float-verify-patches.md](../ports/thsss/docs/float-verify-patches.md) | VERIFY 浮点对齐补丁（遗留） |
-| 作品源码文档 | [ports/thsss/docs/replay-verify-windows.md](../ports/thsss/docs/replay-verify-windows.md) | Replay verification on Windows |
-| 作品源码文档 | [ports/thsss/docs/x87-native-math.md](../ports/thsss/docs/x87-native-math.md) | Native x87 math in the browser port |
-| 公共库 | [common/README.md](../common/README.md) | common/ |
-| 公共库 | [common/android/README.md](../common/android/README.md) | Android 游戏宿主 |
-| 公共库 | [common/browser/README.md](../common/browser/README.md) | 浏览器共享模块 |
-| 公共库 | [common/contracts/README.md](../common/contracts/README.md) | 客户端与服务端契约 |
-| 公共库 | [common/docs/input-replay.md](../common/docs/input-replay.md) | 多人输入 Replay |
-| 公共库 | [common/docs/thprac.md](../common/docs/thprac.md) | 共用 thprac 工具 |
-| 公共库 | [common/families/pc98/pmd-player/pmd-core/README.md](../common/families/pc98/pmd-player/pmd-core/README.md) | pmd-core |
-| 公共库 | [common/fonts/README.md](../common/fonts/README.md) | 共享字体与字形 |
-| 公共库 | [common/testkit/presentation-lab/CONTRACT.md](../common/testkit/presentation-lab/CONTRACT.md) | Presentation Lab 接入契约 |
-| 公共库 | [common/testkit/presentation-lab/README.md](../common/testkit/presentation-lab/README.md) | Presentation Lab |
-| 公共库 | [common/testkit/replay-verifier/README.md](../common/testkit/replay-verifier/README.md) | Replay Verifier |
-| 公共库 | [common/testkit/replay-verifier/windows-present-observer/README.md](../common/testkit/replay-verifier/windows-present-observer/README.md) | Windows D3D8 Present 观察器 |
-| 公共库 | [common/third_party/libdatachannel/README.md](../common/third_party/libdatachannel/README.md) | 原生 WebRTC 依赖补丁 |
-| 公共库 | [common/third_party/stb_vorbis/README.md](../common/third_party/stb_vorbis/README.md) | stbvorbis 1.22 |
-| Launcher | [launcher/ASSETS.md](../launcher/ASSETS.md) | 资源来源与生成 |
-| Launcher | [launcher/README.en.md](../launcher/README.en.md) | launcher README |
-| Launcher | [launcher/README.md](../launcher/README.md) | launcher README |
-| Launcher | [launcher/THIRD_PARTY.md](../launcher/THIRD_PARTY.md) | 第三方软件与资源致谢 |
-| Launcher | [launcher/app/components/launcher/tracker-attribution.md](../launcher/app/components/launcher/tracker-attribution.md) | Touhou 1CC chart |
-| Launcher | [launcher/compat/README.md](../launcher/compat/README.md) | 旧数据迁移 |
-| Launcher | [launcher/content/MULTIPLAYER.md](../launcher/content/MULTIPLAYER.md) | 联机玩法介绍 |
-| Launcher | [launcher/content/PRIVACY_POLICY.en.md](../launcher/content/PRIVACY_POLICY.en.md) | Privacy Policy |
-| Launcher | [launcher/content/PRIVACY_POLICY.ja.md](../launcher/content/PRIVACY_POLICY.ja.md) | プライバシーポリシー |
-| Launcher | [launcher/content/PRIVACY_POLICY.md](../launcher/content/PRIVACY_POLICY.md) | 隐私条款 |
-| Launcher | [launcher/content/TERMS_OF_SERVICE.ja.md](../launcher/content/TERMS_OF_SERVICE.ja.md) | 利用規約 |
-| Launcher | [launcher/content/TERMS_OF_SERVICE.md](../launcher/content/TERMS_OF_SERVICE.md) | Terms of Service |
-| Launcher | [launcher/content/TERMS_OF_SERVICE.zh-CN.md](../launcher/content/TERMS_OF_SERVICE.zh-CN.md) | 服务条款 |
-| Launcher | [launcher/docs/ARCHITECTURE.md](../launcher/docs/ARCHITECTURE.md) | 启动器结构与职责 |
-| Launcher | [launcher/docs/DEVELOPMENT.md](../launcher/docs/DEVELOPMENT.md) | 前端与一个游戏的本地联调 |
-| Launcher | [launcher/docs/EXTERNAL_RESOURCE_MODE.md](../launcher/docs/EXTERNAL_RESOURCE_MODE.md) | 外置资源模式 |
-| Launcher | [launcher/docs/FAQ.md](../launcher/docs/FAQ.md) | 常见问题 |
-| Launcher | [launcher/docs/GAME_ADAPTER_CONTRACT.md](../launcher/docs/GAME_ADAPTER_CONTRACT.md) | 网页游戏接入与能力核对 |
-| Launcher | [launcher/docs/PWA.md](../launcher/docs/PWA.md) | 安装与离线使用 |
-| Launcher | [launcher/docs/README.md](../launcher/docs/README.md) | 启动器文档 |
-| Launcher | [launcher/docs/RELEASE.md](../launcher/docs/RELEASE.md) | 正式站点部署 |
-| Launcher | [launcher/docs/RUNTIME_STORAGE_TESTING.md](../launcher/docs/RUNTIME_STORAGE_TESTING.md) | Runtime 存档验证 |
-| Launcher | [launcher/docs/SELF_HOSTING.md](../launcher/docs/SELF_HOSTING.md) | 自行托管 |
-| Launcher | [launcher/docs/SELF_HOSTING_REFERENCE.md](../launcher/docs/SELF_HOSTING_REFERENCE.md) | 自托管参考 |
-| Launcher | [launcher/docs/TOUCH_FUNCTION_KEY.md](../launcher/docs/TOUCH_FUNCTION_KEY.md) | 移动端功能键 |
-| Launcher | [launcher/docs/TOUHOU_PROGRESS.md](../launcher/docs/TOUHOU_PROGRESS.md) | 东方作品进度 |
-| Launcher | [launcher/docs/assets/game-covers/README.md](../launcher/docs/assets/game-covers/README.md) | 游戏封面 |
-| Launcher | [launcher/docs/frontend-tooling.md](../launcher/docs/frontend-tooling.md) | 前端检查与测试 |
-| Launcher | [launcher/docs/paraglide-i18n.md](../launcher/docs/paraglide-i18n.md) | 界面语言与消息编译 |
-| Launcher | [launcher/docs/ui-controls.md](../launcher/docs/ui-controls.md) | 启动器 UI ｜ 源码研究与扩展设计 |
-| Launcher | [launcher/examples/deployment/README.md](../launcher/examples/deployment/README.md) | HTTP 配置示例 |
-| Launcher | [launcher/integrations/LOCALIZATION.md](../launcher/integrations/LOCALIZATION.md) | 语言包与字体 |
-| Launcher | [launcher/integrations/RUNTIME_CONTRACT.md](../launcher/integrations/RUNTIME_CONTRACT.md) | Runtime 语言包与 thprac 接口 |
-| Launcher | [launcher/lib/README.md](../launcher/lib/README.md) | lib/ 目录归属 |
-| Launcher | [launcher/package/README.md](../launcher/package/README.md) | 游戏 Package |
-| Launcher | [launcher/scripts/README.md](../launcher/scripts/README.md) | 命令行脚本 |
-| Launcher | [launcher/tests/README.md](../launcher/tests/README.md) | 测试 |
-| Launcher | [launcher/tests/fixtures/ui-history/README.md](../launcher/tests/fixtures/ui-history/README.md) | Fixed UI history fixtures |
-| Launcher | [launcher/tools/maintainer/EXTERNAL_RECOVERY_LANE.md](../launcher/tools/maintainer/EXTERNAL_RECOVERY_LANE.md) | 恢复 External 站点 |
-| Launcher | [launcher/tools/maintainer/PUBLIC_RELEASE_ASSETS.md](../launcher/tools/maintainer/PUBLIC_RELEASE_ASSETS.md) | 公开下载附件 |
-| Launcher | [launcher/tools/maintainer/README.md](../launcher/tools/maintainer/README.md) | 维护工具 |
-| Launcher | [launcher/tools/maintainer/operator-delivery/README.md](../launcher/tools/maintainer/operator-delivery/README.md) | 部署交接模板 |
-| Launcher | [launcher/tools/maintainer/operator-delivery/payload/README.md](../launcher/tools/maintainer/operator-delivery/payload/README.md) | Eagler Touhou 部署包 |
-| Launcher | [launcher/tools/maintainer/operator-delivery/payload/services/README.md](../launcher/tools/maintainer/operator-delivery/payload/services/README.md) | 部署服务 |
-| Relay 服务 | [services/relay/README.md](../services/relay/README.md) | Relay 服务 |
-| Relay 服务 | [services/relay/deploy/README.md](../services/relay/deploy/README.md) | 部署 Relay |
-| Relay 服务 | [services/relay/docs/protocol.md](../services/relay/docs/protocol.md) | Relay 客户端协议 |
-| TURN 服务 | [services/turn/README.md](../services/turn/README.md) | TURN 配置工具 |
-| Telemetry 服务 | [services/telemetry/README.md](../services/telemetry/README.md) | 服务状态与联机遥测 |
-| 服务 | [services/edge-home/README.md](../services/edge-home/README.md) | 正式站点边缘分发 |
-| 服务 | [services/resource-router/README.md](../services/resource-router/README.md) | 资源下载服务 |
-| 开发工具 | [tools/README.md](../tools/README.md) | 开发工具 |
-| 开发工具 | [tools/browser/README.md](../tools/browser/README.md) | 浏览器测试工具 |
-| 开发工具 | [tools/ci/README.md](../tools/ci/README.md) | CI 来源资产清单 |
-| 开发工具 | [tools/ports/README.md](../tools/ports/README.md) | 各作源码检查 |
-| 架构说明 | [docs/architecture/competition.md](architecture/competition.md) | 对战资料与评分 |
-| 架构说明 | [docs/architecture/migration.md](architecture/migration.md) | 六组怎样把现有作品迁到三端 |
-| 架构说明 | [docs/architecture/native-platforms.md](architecture/native-platforms.md) | 多平台宿主与交付 |
-| 架构说明 | [docs/architecture/netplay-routing.md](architecture/netplay-routing.md) | 联机自适应选路 |
-| 架构说明 | [docs/architecture/netplay.md](architecture/netplay.md) | 联机输入时序与 Adonis |
-| 架构说明 | [docs/architecture/rollback.md](architecture/rollback.md) | 回滚运行参考 |
-| 架构说明 | [docs/architecture/site-recovery.md](architecture/site-recovery.md) | 网页入口回退 |
-| 架构说明 | [docs/architecture/source-layout.md](architecture/source-layout.md) | 游戏源码目录 |
-| 架构说明 | [docs/architecture/spectator.md](architecture/spectator.md) | 旁观协议 |
+
+<details>
+<summary>迁移记录（13）</summary>
+
+| 类别 | 路径 | 标题 |
+| --- | --- | --- |
 | 迁移记录 | [docs/migration/README.md](migration/README.md) | Monorepo 迁移记录 |
 | 迁移记录 | [docs/migration/local-workspace-20261019.md](migration/local-workspace-20261019.md) | 本地工作区归并 ｜ 2026-10-19 |
 | 迁移记录 | [docs/migration/pc98-subtree-20261026.md](migration/pc98-subtree-20261026.md) | TH01–TH04 子树维护 |
@@ -283,6 +74,241 @@
 | 迁移记录 | [docs/migration/th143.md](migration/th143.md) | TH143 移植 |
 | 迁移记录 | [docs/migration/th17-subtree-20261106.md](migration/th17-subtree-20261106.md) | TH17 普通版与多人版目录历史 |
 | 迁移记录 | [docs/migration/thsss-subtree-20261122.md](migration/thsss-subtree-20261122.md) | thsss 独立源码与子树维护 |
+
+</details>
+
+<details>
+<summary>上游资料（10）</summary>
+
+| 类别 | 路径 | 标题 |
+| --- | --- | --- |
+| 上游资料 | [common/families/pc98/pmd-player/pmd-core/README.md](../common/families/pc98/pmd-player/pmd-core/README.md) | pmd-core |
+| 上游资料 | [common/third_party/stb_vorbis/README.md](../common/third_party/stb_vorbis/README.md) | stbvorbis 1.22 |
+| 上游资料 | [native/ios/Runner/Assets.xcassets/LaunchImage.imageset/README.md](../native/ios/Runner/Assets.xcassets/LaunchImage.imageset/README.md) | Launch Screen Assets |
+| 上游资料 | [ports/th01/README-UPSTREAM.md](../ports/th01/README-UPSTREAM.md) | TH01《东方灵异传》· 原生移植与多人合作 |
+| 上游资料 | [ports/th02/native-solo/README-UPSTREAM.md](../ports/th02/native-solo/README-UPSTREAM.md) | SoEW Native — 東方封魔録 for Windows and the Web |
+| 上游资料 | [ports/th03/README-UPSTREAM.md](../ports/th03/README-UPSTREAM.md) | TH03《东方梦时空》· DOSBox-X 性能版 |
+| 上游资料 | [ports/th04/README-UPSTREAM.md](../ports/th04/README-UPSTREAM.md) | th04 ｜ 独立试玩 |
+| 上游资料 | [ports/th09/web/cpp/third_party/miniz/README.md](../ports/th09/web/cpp/third_party/miniz/README.md) | miniz README |
+| 上游资料 | [ports/th12-mp/third_party/stb_vorbis/README.md](../ports/th12-mp/third_party/stb_vorbis/README.md) | stb_vorbis README |
+| 上游资料 | [ports/th12/third_party/stb_vorbis/README.md](../ports/th12/third_party/stb_vorbis/README.md) | stb_vorbis README |
+
+</details>
+
+<details>
+<summary>随包说明（5）</summary>
+
+| 类别 | 路径 | 标题 |
+| --- | --- | --- |
+| 随包说明 | [launcher/README.md](../launcher/README.md) | Eagler Touhou 网页启动器 |
+| 随包说明 | [launcher/tools/maintainer/operator-delivery/payload/AGENTS.md](../launcher/tools/maintainer/operator-delivery/payload/AGENTS.md) | 部署代理约定 |
+| 随包说明 | [launcher/tools/maintainer/operator-delivery/payload/README.md](../launcher/tools/maintainer/operator-delivery/payload/README.md) | Eagler Touhou 部署包 |
+| 随包说明 | [launcher/tools/maintainer/operator-delivery/payload/services/README.md](../launcher/tools/maintainer/operator-delivery/payload/services/README.md) | 部署服务 |
+| 随包说明 | [ports/th128/tools/standalone/README.md](../ports/th128/tools/standalone/README.md) | 妖精大战争 · Runtime116 v8 |
+
+</details>
+
+<details>
+<summary>许可证与声明（188）</summary>
+
+| 类别 | 路径 | 标题 |
+| --- | --- | --- |
+| 许可证与声明 | [archive/th17-development-20261030/THIRD-PARTY-NOTICES.txt](../archive/th17-development-20261030/THIRD-PARTY-NOTICES.txt) | Original game and assets: Team Shanghai Alice / ZUN. |
+| 许可证与声明 | [common/LICENSE](../common/LICENSE) | LICENSE |
+| 许可证与声明 | [common/android/sdl3/LICENSE.txt](../common/android/sdl3/LICENSE.txt) | LICENSE |
+| 许可证与声明 | [common/contracts/LICENSE](../common/contracts/LICENSE) | LICENSE |
+| 许可证与声明 | [common/families/pc98/pmd-player/LICENSE](../common/families/pc98/pmd-player/LICENSE) | LICENSE |
+| 许可证与声明 | [common/families/pc98/pmd-player/NOTICE](../common/families/pc98/pmd-player/NOTICE) | NOTICE |
+| 许可证与声明 | [common/fonts/OFL-Unifont.txt](../common/fonts/OFL-Unifont.txt) | OFL Unifont |
+| 许可证与声明 | [common/include/eagler/thprac/THPRAC-LICENSE.txt](../common/include/eagler/thprac/THPRAC-LICENSE.txt) | MIT License |
+| 许可证与声明 | [common/third_party/curl/COPYING](../common/third_party/curl/COPYING) | COPYING |
+| 许可证与声明 | [common/third_party/imgui/LICENSE.txt](../common/third_party/imgui/LICENSE.txt) | The MIT License (MIT) |
+| 许可证与声明 | [common/third_party/libdatachannel/NOTICE](../common/third_party/libdatachannel/NOTICE) | NOTICE |
+| 许可证与声明 | [common/third_party/lucide/LICENSE](../common/third_party/lucide/LICENSE) | LICENSE |
+| 许可证与声明 | [common/third_party/rtmidi/LICENSE](../common/third_party/rtmidi/LICENSE) | LICENSE |
+| 许可证与声明 | [common/third_party/wabt/WABT.LICENSE](../common/third_party/wabt/WABT.LICENSE) | WABT |
+| 许可证与声明 | [launcher/ASSETS.md](../launcher/ASSETS.md) | 资源来源与生成 |
+| 许可证与声明 | [launcher/LICENSE](../launcher/LICENSE) | LICENSE |
+| 许可证与声明 | [launcher/THIRD_PARTY.md](../launcher/THIRD_PARTY.md) | 第三方软件与资源致谢 |
+| 许可证与声明 | [launcher/app/components/launcher/tracker-attribution.md](../launcher/app/components/launcher/tracker-attribution.md) | Touhou 1CC chart |
+| 许可证与声明 | [launcher/public/assets/LICENSE-Phosphor.txt](../launcher/public/assets/LICENSE-Phosphor.txt) | MIT License |
+| 许可证与声明 | [launcher/public/assets/brand/LICENSE.txt](../launcher/public/assets/brand/LICENSE.txt) | Creative Commons Legal Code |
+| 许可证与声明 | [launcher/public/assets/fonts/OFL-ChillRoundGothic.txt](../launcher/public/assets/fonts/OFL-ChillRoundGothic.txt) | OFL ChillRoundGothic |
+| 许可证与声明 | [launcher/public/assets/fonts/OFL-IBMPlexMono.txt](../launcher/public/assets/fonts/OFL-IBMPlexMono.txt) | OFL IBMPlexMono |
+| 许可证与声明 | [launcher/public/assets/fonts/OFL-NotoSansJP.txt](../launcher/public/assets/fonts/OFL-NotoSansJP.txt) | Google Inc. |
+| 许可证与声明 | [launcher/public/assets/fonts/OFL-NotoSansSC.txt](../launcher/public/assets/fonts/OFL-NotoSansSC.txt) | Google Inc. |
+| 许可证与声明 | [launcher/public/assets/fonts/OFL-Unifont.txt](../launcher/public/assets/fonts/OFL-Unifont.txt) | OFL Unifont |
+| 许可证与声明 | [launcher/public/assets/fonts/OFL-YatraOne.txt](../launcher/public/assets/fonts/OFL-YatraOne.txt) | OFL YatraOne |
+| 许可证与声明 | [launcher/public/assets/room-icons-LICENSE.txt](../launcher/public/assets/room-icons-LICENSE.txt) | MIT License |
+| 许可证与声明 | [launcher/public/vendor/browser-image-compression.LICENSE](../launcher/public/vendor/browser-image-compression.LICENSE) | browser image compression |
+| 许可证与声明 | [launcher/public/vendor/country-flag-icons.LICENSE](../launcher/public/vendor/country-flag-icons.LICENSE) | country flag icons |
+| 许可证与声明 | [launcher/public/vendor/fflate.LICENSE](../launcher/public/vendor/fflate.LICENSE) | fflate |
+| 许可证与声明 | [launcher/public/vendor/normalize-wheel.LICENSE](../launcher/public/vendor/normalize-wheel.LICENSE) | normalize wheel |
+| 许可证与声明 | [launcher/public/vendor/react-easy-crop.LICENSE](../launcher/public/vendor/react-easy-crop.LICENSE) | react easy crop |
+| 许可证与声明 | [launcher/public/vendor/uzip.LICENSE](../launcher/public/vendor/uzip.LICENSE) | uzip |
+| 许可证与声明 | [launcher/public/vendor/webaudio-tinysynth.LICENSE](../launcher/public/vendor/webaudio-tinysynth.LICENSE) | webaudio tinysynth |
+| 许可证与声明 | [native/assets/fonts/OFL-NotoSansJP.txt](../native/assets/fonts/OFL-NotoSansJP.txt) | Google Inc. |
+| 许可证与声明 | [native/assets/fonts/OFL-NotoSansSC.txt](../native/assets/fonts/OFL-NotoSansSC.txt) | Google Inc. |
+| 许可证与声明 | [native/assets/fonts/README.md](../native/assets/fonts/README.md) | 触控字体 |
+| 许可证与声明 | [native/licenses/ThScoreFileConverter.txt](../native/licenses/ThScoreFileConverter.txt) | ThScoreFileConverter |
+| 许可证与声明 | [ports/th01/web/room-ui-assets/LICENSE.txt](../ports/th01/web/room-ui-assets/LICENSE.txt) | MIT License |
+| 许可证与声明 | [ports/th02/native-solo/LICENSE](../ports/th02/native-solo/LICENSE) | LICENSE |
+| 许可证与声明 | [ports/th02/native-solo/LICENSE-MIT-ORIGINAL](../ports/th02/native-solo/LICENSE-MIT-ORIGINAL) | LICENSE MIT ORIGINAL |
+| 许可证与声明 | [ports/th02/native-solo/LICENSES.md](../ports/th02/native-solo/LICENSES.md) | SoEW Native translations |
+| 许可证与声明 | [ports/th02/native-solo/NOTICE](../ports/th02/native-solo/NOTICE) | NOTICE |
+| 许可证与声明 | [ports/th03/src/licenses/98fmplayer.LICENSE](../ports/th03/src/licenses/98fmplayer.LICENSE) | 98fmplayer |
+| 许可证与声明 | [ports/th03/src/licenses/TinySoundFont.LICENSE](../ports/th03/src/licenses/TinySoundFont.LICENSE) | TinySoundFont |
+| 许可证与声明 | [ports/th03/src/licenses/unifont.LICENSE](../ports/th03/src/licenses/unifont.LICENSE) | unifont |
+| 许可证与声明 | [ports/th03/src/licenses/ymfm.LICENSE](../ports/th03/src/licenses/ymfm.LICENSE) | ymfm |
+| 许可证与声明 | [ports/th04/web/room-ui-assets/LICENSE.txt](../ports/th04/web/room-ui-assets/LICENSE.txt) | MIT License |
+| 许可证与声明 | [ports/th04/web/vendor/dosbox-x/LICENSE](../ports/th04/web/vendor/dosbox-x/LICENSE) | LICENSE |
+| 许可证与声明 | [ports/th04/web/vendor/dosbox-x/NOTICE.md](../ports/th04/web/vendor/dosbox-x/NOTICE.md) | DOSBox-X / js-dos runtime for TH04 |
+| 许可证与声明 | [ports/th04/web/vendor/np2/LICENSE](../ports/th04/web/vendor/np2/LICENSE) | LICENSE |
+| 许可证与声明 | [ports/th04/web/vendor/np2/NOTICE.md](../ports/th04/web/vendor/np2/NOTICE.md) | Upstream components |
+| 许可证与声明 | [ports/th05-mp/LICENSE](../ports/th05-mp/LICENSE) | LICENSE |
+| 许可证与声明 | [ports/th05-mp/third_party/imgui/LICENSE.txt](../ports/th05-mp/third_party/imgui/LICENSE.txt) | The MIT License (MIT) |
+| 许可证与声明 | [ports/th05/LICENSE](../ports/th05/LICENSE) | LICENSE |
+| 许可证与声明 | [ports/th05/third_party/imgui/LICENSE.txt](../ports/th05/third_party/imgui/LICENSE.txt) | The MIT License (MIT) |
+| 许可证与声明 | [ports/th06/LICENSE](../ports/th06/LICENSE) | LICENSE |
+| 许可证与声明 | [ports/th06/portable/THPRAC-LICENSE.txt](../ports/th06/portable/THPRAC-LICENSE.txt) | MIT License |
+| 许可证与声明 | [ports/th06/src/thirdparty/STB_LICENSE](../ports/th06/src/thirdparty/STB_LICENSE) | STB_LICENSE |
+| 许可证与声明 | [ports/th07/LICENSE](../ports/th07/LICENSE) | LICENSE |
+| 许可证与声明 | [ports/th07/portable/THPRAC-LICENSE.txt](../ports/th07/portable/THPRAC-LICENSE.txt) | MIT License |
+| 许可证与声明 | [ports/th07/src/thirdparty/STB_LICENSE](../ports/th07/src/thirdparty/STB_LICENSE) | STB_LICENSE |
+| 许可证与声明 | [ports/th075-mp/LICENSE](../ports/th075-mp/LICENSE) | LICENSE |
+| 许可证与声明 | [ports/th075-mp/THIRD-PARTY-NOTICES.txt](../ports/th075-mp/THIRD-PARTY-NOTICES.txt) | Original game and assets: Twilight Frontier / Team Shanghai Alice. |
+| 许可证与声明 | [ports/th075-mp/portable/LICENSE.eagler-common](../ports/th075-mp/portable/LICENSE.eagler-common) | LICENSE |
+| 许可证与声明 | [ports/th075-mp/portable/sdl/third_party/miniaudio.LICENSE](../ports/th075-mp/portable/sdl/third_party/miniaudio.LICENSE) | miniaudio |
+| 许可证与声明 | [ports/th075/LICENSE](../ports/th075/LICENSE) | LICENSE |
+| 许可证与声明 | [ports/th075/THIRD-PARTY-NOTICES.txt](../ports/th075/THIRD-PARTY-NOTICES.txt) | Original game and assets: Twilight Frontier / Team Shanghai Alice. |
+| 许可证与声明 | [ports/th075/portable/LICENSE.eagler-common](../ports/th075/portable/LICENSE.eagler-common) | LICENSE |
+| 许可证与声明 | [ports/th075/portable/sdl/third_party/miniaudio.LICENSE](../ports/th075/portable/sdl/third_party/miniaudio.LICENSE) | miniaudio |
+| 许可证与声明 | [ports/th08-mp/portable/sdl/third_party/miniaudio.LICENSE](../ports/th08-mp/portable/sdl/third_party/miniaudio.LICENSE) | miniaudio |
+| 许可证与声明 | [ports/th08-mp/web/assets/native/vendor/SpessaSynth.LICENSE](../ports/th08-mp/web/assets/native/vendor/SpessaSynth.LICENSE) | SpessaSynth |
+| 许可证与声明 | [ports/th08-mp/web/assets/native/vendor/stb-vorbis.LICENSE](../ports/th08-mp/web/assets/native/vendor/stb-vorbis.LICENSE) | stb vorbis |
+| 许可证与声明 | [ports/th08-mp/web/assets/vendor/th10-rebuilt.LICENSE](../ports/th08-mp/web/assets/vendor/th10-rebuilt.LICENSE) | th10 rebuilt |
+| 许可证与声明 | [ports/th08-mp/web/cpp/game/THPRAC-LICENSE.txt](../ports/th08-mp/web/cpp/game/THPRAC-LICENSE.txt) | MIT License |
+| 许可证与声明 | [ports/th08-mp/web/cpp/sdl/third_party/miniaudio.LICENSE](../ports/th08-mp/web/cpp/sdl/third_party/miniaudio.LICENSE) | miniaudio |
+| 许可证与声明 | [ports/th08-mp/web/reference/eagler-th07/LICENSE](../ports/th08-mp/web/reference/eagler-th07/LICENSE) | LICENSE |
+| 许可证与声明 | [ports/th08-mp/web/tools/Node.LICENSE](../ports/th08-mp/web/tools/Node.LICENSE) | Node |
+| 许可证与声明 | [ports/th08/portable/sdl/third_party/miniaudio.LICENSE](../ports/th08/portable/sdl/third_party/miniaudio.LICENSE) | miniaudio |
+| 许可证与声明 | [ports/th08/web/assets/native/vendor/SpessaSynth.LICENSE](../ports/th08/web/assets/native/vendor/SpessaSynth.LICENSE) | SpessaSynth |
+| 许可证与声明 | [ports/th08/web/assets/native/vendor/stb-vorbis.LICENSE](../ports/th08/web/assets/native/vendor/stb-vorbis.LICENSE) | stb vorbis |
+| 许可证与声明 | [ports/th08/web/assets/vendor/th10-rebuilt.LICENSE](../ports/th08/web/assets/vendor/th10-rebuilt.LICENSE) | th10 rebuilt |
+| 许可证与声明 | [ports/th08/web/cpp/game/THPRAC-LICENSE.txt](../ports/th08/web/cpp/game/THPRAC-LICENSE.txt) | MIT License |
+| 许可证与声明 | [ports/th08/web/cpp/sdl/third_party/miniaudio.LICENSE](../ports/th08/web/cpp/sdl/third_party/miniaudio.LICENSE) | miniaudio |
+| 许可证与声明 | [ports/th08/web/reference/eagler-th07/LICENSE](../ports/th08/web/reference/eagler-th07/LICENSE) | LICENSE |
+| 许可证与声明 | [ports/th08/web/tools/Node.LICENSE](../ports/th08/web/tools/Node.LICENSE) | Node |
+| 许可证与声明 | [ports/th09/portable/sdl/third_party/miniaudio.LICENSE](../ports/th09/portable/sdl/third_party/miniaudio.LICENSE) | miniaudio |
+| 许可证与声明 | [ports/th09/web/THIRD-PARTY-NOTICES.txt](../ports/th09/web/THIRD-PARTY-NOTICES.txt) | TH09 C++ / SDL3 browser reconstruction |
+| 许可证与声明 | [ports/th09/web/cpp/licenses/th08-reference-MIT.txt](../ports/th09/web/cpp/licenses/th08-reference-MIT.txt) | MIT License |
+| 许可证与声明 | [ports/th09/web/cpp/third_party/miniz/LICENSE](../ports/th09/web/cpp/third_party/miniz/LICENSE) | LICENSE |
+| 许可证与声明 | [ports/th09/web/licenses/Emscripten.txt](../ports/th09/web/licenses/Emscripten.txt) | Emscripten is available under 2 licenses, the MIT license and the |
+| 许可证与声明 | [ports/th09/web/licenses/FreeType.txt](../ports/th09/web/licenses/FreeType.txt) | The FreeType Project LICENSE |
+| 许可证与声明 | [ports/th09/web/licenses/SDL3.txt](../ports/th09/web/licenses/SDL3.txt) | SDL3 |
+| 许可证与声明 | [ports/th09/web/licenses/SDL3_ttf.txt](../ports/th09/web/licenses/SDL3_ttf.txt) | SDL3_ttf |
+| 许可证与声明 | [ports/th09/web/licenses/TH08-codec.txt](../ports/th09/web/licenses/TH08-codec.txt) | MIT License |
+| 许可证与声明 | [ports/th09/web/licenses/miniaudio.txt](../ports/th09/web/licenses/miniaudio.txt) | This software is available as a choice of the following licenses. Choose |
+| 许可证与声明 | [ports/th09/web/licenses/stb_image.h.txt](../ports/th09/web/licenses/stb_image.h.txt) | LICENSE |
+| 许可证与声明 | [ports/th09/web/licenses/stb_vorbis.h.txt](../ports/th09/web/licenses/stb_vorbis.h.txt) | ALTERNATIVE A - MIT License |
+| 许可证与声明 | [ports/th09/web/licenses/ws.txt](../ports/th09/web/licenses/ws.txt) | ws |
+| 许可证与声明 | [ports/th09/web/reference/MIT-TH08-codec.txt](../ports/th09/web/reference/MIT-TH08-codec.txt) | MIT License |
+| 许可证与声明 | [ports/th09/web/reference/upstream/thprac/LICENCE](../ports/th09/web/reference/upstream/thprac/LICENCE) | LICENCE |
+| 许可证与声明 | [ports/th09/web/reference/upstream/thtk/COPYING](../ports/th09/web/reference/upstream/thtk/COPYING) | COPYING |
+| 许可证与声明 | [ports/th10-mp/portable/sdl/third_party/miniaudio.LICENSE](../ports/th10-mp/portable/sdl/third_party/miniaudio.LICENSE) | miniaudio |
+| 许可证与声明 | [ports/th10-mp/web/assets/vendor/th10-rebuilt.LICENSE](../ports/th10-mp/web/assets/vendor/th10-rebuilt.LICENSE) | th10 rebuilt |
+| 许可证与声明 | [ports/th10-mp/web/cpp/game/THPRAC-LICENSE.txt](../ports/th10-mp/web/cpp/game/THPRAC-LICENSE.txt) | MIT License |
+| 许可证与声明 | [ports/th10-mp/web/cpp/rebuild/third_party/fast_float.LICENSE](../ports/th10-mp/web/cpp/rebuild/third_party/fast_float.LICENSE) | fast_float |
+| 许可证与声明 | [ports/th10-mp/web/cpp/sdl/third_party/miniaudio.LICENSE](../ports/th10-mp/web/cpp/sdl/third_party/miniaudio.LICENSE) | miniaudio |
+| 许可证与声明 | [ports/th10-mp/web/reference/eagler-th07/LICENSE](../ports/th10-mp/web/reference/eagler-th07/LICENSE) | LICENSE |
+| 许可证与声明 | [ports/th10-mp/web/tools/Node.LICENSE](../ports/th10-mp/web/tools/Node.LICENSE) | Node |
+| 许可证与声明 | [ports/th10/portable/sdl/third_party/miniaudio.LICENSE](../ports/th10/portable/sdl/third_party/miniaudio.LICENSE) | miniaudio |
+| 许可证与声明 | [ports/th10/web/assets/vendor/th10-rebuilt.LICENSE](../ports/th10/web/assets/vendor/th10-rebuilt.LICENSE) | th10 rebuilt |
+| 许可证与声明 | [ports/th10/web/cpp/game/THPRAC-LICENSE.txt](../ports/th10/web/cpp/game/THPRAC-LICENSE.txt) | MIT License |
+| 许可证与声明 | [ports/th10/web/cpp/rebuild/third_party/fast_float.LICENSE](../ports/th10/web/cpp/rebuild/third_party/fast_float.LICENSE) | fast_float |
+| 许可证与声明 | [ports/th10/web/cpp/sdl/third_party/miniaudio.LICENSE](../ports/th10/web/cpp/sdl/third_party/miniaudio.LICENSE) | miniaudio |
+| 许可证与声明 | [ports/th10/web/reference/eagler-th07/LICENSE](../ports/th10/web/reference/eagler-th07/LICENSE) | LICENSE |
+| 许可证与声明 | [ports/th10/web/tools/Node.LICENSE](../ports/th10/web/tools/Node.LICENSE) | Node |
+| 许可证与声明 | [ports/th11-mp/LICENSE-launcher.txt](../ports/th11-mp/LICENSE-launcher.txt) | GNU GENERAL PUBLIC LICENSE |
+| 许可证与声明 | [ports/th11-mp/THIRD-PARTY-NOTICES.txt](../ports/th11-mp/THIRD-PARTY-NOTICES.txt) | Original game and assets: Team Shanghai Alice / ZUN. |
+| 许可证与声明 | [ports/th11-mp/portable/sdl/third_party/miniaudio.LICENSE](../ports/th11-mp/portable/sdl/third_party/miniaudio.LICENSE) | miniaudio |
+| 许可证与声明 | [ports/th11-mp/web/cpp/game/THPRAC-LICENSE.txt](../ports/th11-mp/web/cpp/game/THPRAC-LICENSE.txt) | MIT License |
+| 许可证与声明 | [ports/th11/LICENSE-launcher.txt](../ports/th11/LICENSE-launcher.txt) | GNU GENERAL PUBLIC LICENSE |
+| 许可证与声明 | [ports/th11/THIRD-PARTY-NOTICES.txt](../ports/th11/THIRD-PARTY-NOTICES.txt) | Original game and assets: Team Shanghai Alice / ZUN. |
+| 许可证与声明 | [ports/th11/portable/sdl/third_party/miniaudio.LICENSE](../ports/th11/portable/sdl/third_party/miniaudio.LICENSE) | miniaudio |
+| 许可证与声明 | [ports/th11/web/cpp/game/THPRAC-LICENSE.txt](../ports/th11/web/cpp/game/THPRAC-LICENSE.txt) | MIT License |
+| 许可证与声明 | [ports/th12-mp/LICENSE](../ports/th12-mp/LICENSE) | LICENSE |
+| 许可证与声明 | [ports/th12-mp/NOTICE.md](../ports/th12-mp/NOTICE.md) | Copyright and license scope |
+| 许可证与声明 | [ports/th12-mp/portable/sdl/LICENSES.md](../ports/th12-mp/portable/sdl/LICENSES.md) | SDL 原生层来源与许可 |
+| 许可证与声明 | [ports/th12-mp/portable/sdl/licenses/CC0-1.0.txt](../ports/th12-mp/portable/sdl/licenses/CC0-1.0.txt) | Creative Commons Legal Code |
+| 许可证与声明 | [ports/th12-mp/portable/sdl/licenses/TH12-MIT.txt](../ports/th12-mp/portable/sdl/licenses/TH12-MIT.txt) | MIT License |
+| 许可证与声明 | [ports/th12-mp/portable/sdl/third_party/miniaudio.LICENSE](../ports/th12-mp/portable/sdl/third_party/miniaudio.LICENSE) | miniaudio |
+| 许可证与声明 | [ports/th12-mp/portable/sdl/third_party/stb_image.LICENSE](../ports/th12-mp/portable/sdl/third_party/stb_image.LICENSE) | stb_image |
+| 许可证与声明 | [ports/th12-mp/src/practice/THPRAC-LICENSE.txt](../ports/th12-mp/src/practice/THPRAC-LICENSE.txt) | MIT License |
+| 许可证与声明 | [ports/th12-mp/third_party/stb_vorbis/LICENSE](../ports/th12-mp/third_party/stb_vorbis/LICENSE) | LICENSE |
+| 许可证与声明 | [ports/th12/LICENSE](../ports/th12/LICENSE) | LICENSE |
+| 许可证与声明 | [ports/th12/NOTICE.md](../ports/th12/NOTICE.md) | Copyright and license scope |
+| 许可证与声明 | [ports/th12/portable/sdl/LICENSES.md](../ports/th12/portable/sdl/LICENSES.md) | SDL 原生层来源与许可 |
+| 许可证与声明 | [ports/th12/portable/sdl/licenses/CC0-1.0.txt](../ports/th12/portable/sdl/licenses/CC0-1.0.txt) | Creative Commons Legal Code |
+| 许可证与声明 | [ports/th12/portable/sdl/licenses/TH12-MIT.txt](../ports/th12/portable/sdl/licenses/TH12-MIT.txt) | MIT License |
+| 许可证与声明 | [ports/th12/portable/sdl/third_party/miniaudio.LICENSE](../ports/th12/portable/sdl/third_party/miniaudio.LICENSE) | miniaudio |
+| 许可证与声明 | [ports/th12/portable/sdl/third_party/stb_image.LICENSE](../ports/th12/portable/sdl/third_party/stb_image.LICENSE) | stb_image |
+| 许可证与声明 | [ports/th12/src/practice/THPRAC-LICENSE.txt](../ports/th12/src/practice/THPRAC-LICENSE.txt) | MIT License |
+| 许可证与声明 | [ports/th12/third_party/stb_vorbis/LICENSE](../ports/th12/third_party/stb_vorbis/LICENSE) | LICENSE |
+| 许可证与声明 | [ports/th128/NOTICE.md](../ports/th128/NOTICE.md) | 来源、许可与分发范围 |
+| 许可证与声明 | [ports/th128/docs/research/replay-license.txt](../ports/th128/docs/research/replay-license.txt) | MIT License |
+| 许可证与声明 | [ports/th128/licenses/EAGLER-TOUCH-NOTICE.md](../ports/th128/licenses/EAGLER-TOUCH-NOTICE.md) | Eagler Touhou touch source attribution |
+| 许可证与声明 | [ports/th128/licenses/THPRAC-MIT.txt](../ports/th128/licenses/THPRAC-MIT.txt) | MIT License |
+| 许可证与声明 | [ports/th128/licenses/Tweet-META-MIT.txt](../ports/th128/licenses/Tweet-META-MIT.txt) | MIT License |
+| 许可证与声明 | [ports/th128/licenses/eagler-touhou-launcher-GPL-3.0.txt](../ports/th128/licenses/eagler-touhou-launcher-GPL-3.0.txt) | GNU GENERAL PUBLIC LICENSE |
+| 许可证与声明 | [ports/th128/licenses/eagler-touhou-th12-MIT.txt](../ports/th128/licenses/eagler-touhou-th12-MIT.txt) | MIT License |
+| 许可证与声明 | [ports/th128/licenses/kikones34-MIT.txt](../ports/th128/licenses/kikones34-MIT.txt) | MIT License |
+| 许可证与声明 | [ports/th128/src/animation/UPSTREAM_LICENSE.txt](../ports/th128/src/animation/UPSTREAM_LICENSE.txt) | MIT License |
+| 许可证与声明 | [ports/th128/src/ecl/UPSTREAM_LICENSE.txt](../ports/th128/src/ecl/UPSTREAM_LICENSE.txt) | MIT License |
+| 许可证与声明 | [ports/th13-mp/LICENSE](../ports/th13-mp/LICENSE) | LICENSE |
+| 许可证与声明 | [ports/th13-mp/NOTICE.md](../ports/th13-mp/NOTICE.md) | Source and asset notices |
+| 许可证与声明 | [ports/th13-mp/portable/sdl/third_party/miniaudio.LICENSE](../ports/th13-mp/portable/sdl/third_party/miniaudio.LICENSE) | miniaudio |
+| 许可证与声明 | [ports/th13/LICENSE](../ports/th13/LICENSE) | LICENSE |
+| 许可证与声明 | [ports/th13/NOTICE.md](../ports/th13/NOTICE.md) | Source and asset notices |
+| 许可证与声明 | [ports/th13/portable/sdl/third_party/miniaudio.LICENSE](../ports/th13/portable/sdl/third_party/miniaudio.LICENSE) | miniaudio |
+| 许可证与声明 | [ports/th13/web/cpp/game/THPRAC-LICENSE.txt](../ports/th13/web/cpp/game/THPRAC-LICENSE.txt) | MIT License |
+| 许可证与声明 | [ports/th14-mp/runtimes/th12/portable/sdl/third_party/miniaudio.LICENSE](../ports/th14-mp/runtimes/th12/portable/sdl/third_party/miniaudio.LICENSE) | miniaudio |
+| 许可证与声明 | [ports/th14/runtimes/th12/portable/sdl/third_party/miniaudio.LICENSE](../ports/th14/runtimes/th12/portable/sdl/third_party/miniaudio.LICENSE) | miniaudio |
+| 许可证与声明 | [ports/th143/cpp/native/QuickJS-NG.LICENSE](../ports/th143/cpp/native/QuickJS-NG.LICENSE) | QuickJS NG |
+| 许可证与声明 | [ports/th143/web/licenses/freetype-FTL.txt](../ports/th143/web/licenses/freetype-FTL.txt) | The FreeType Project LICENSE |
+| 许可证与声明 | [ports/th143/web/licenses/imgui-MIT.txt](../ports/th143/web/licenses/imgui-MIT.txt) | The MIT License (MIT) |
+| 许可证与声明 | [ports/th143/web/licenses/thprac-MIT.txt](../ports/th143/web/licenses/thprac-MIT.txt) | MIT License |
+| 许可证与声明 | [ports/th15-mp/LICENSE](../ports/th15-mp/LICENSE) | LICENSE |
+| 许可证与声明 | [ports/th15-mp/portable/browser/LICENSE.eagler-common](../ports/th15-mp/portable/browser/LICENSE.eagler-common) | LICENSE |
+| 许可证与声明 | [ports/th15-mp/portable/sdl/third_party/miniaudio.LICENSE](../ports/th15-mp/portable/sdl/third_party/miniaudio.LICENSE) | miniaudio |
+| 许可证与声明 | [ports/th15-mp/web/cpp/game/THPRAC-LICENSE.txt](../ports/th15-mp/web/cpp/game/THPRAC-LICENSE.txt) | MIT License |
+| 许可证与声明 | [ports/th15/LICENSE](../ports/th15/LICENSE) | LICENSE |
+| 许可证与声明 | [ports/th15/portable/browser/LICENSE.eagler-common](../ports/th15/portable/browser/LICENSE.eagler-common) | LICENSE |
+| 许可证与声明 | [ports/th15/portable/sdl/third_party/miniaudio.LICENSE](../ports/th15/portable/sdl/third_party/miniaudio.LICENSE) | miniaudio |
+| 许可证与声明 | [ports/th15/web/cpp/game/THPRAC-LICENSE.txt](../ports/th15/web/cpp/game/THPRAC-LICENSE.txt) | MIT License |
+| 许可证与声明 | [ports/th16/portable/sdl/third_party/miniaudio.LICENSE](../ports/th16/portable/sdl/third_party/miniaudio.LICENSE) | miniaudio |
+| 许可证与声明 | [ports/th16/web/cpp/game/THPRAC-LICENSE.txt](../ports/th16/web/cpp/game/THPRAC-LICENSE.txt) | MIT License |
+| 许可证与声明 | [ports/th17-mp/LICENSE-launcher.txt](../ports/th17-mp/LICENSE-launcher.txt) | GNU GENERAL PUBLIC LICENSE |
+| 许可证与声明 | [ports/th17-mp/THIRD-PARTY-NOTICES.txt](../ports/th17-mp/THIRD-PARTY-NOTICES.txt) | Original game and assets: Team Shanghai Alice / ZUN. |
+| 许可证与声明 | [ports/th17-mp/portable/sdl/third_party/miniaudio.LICENSE](../ports/th17-mp/portable/sdl/third_party/miniaudio.LICENSE) | miniaudio |
+| 许可证与声明 | [ports/th17/LICENSE-launcher.txt](../ports/th17/LICENSE-launcher.txt) | GNU GENERAL PUBLIC LICENSE |
+| 许可证与声明 | [ports/th17/THIRD-PARTY-NOTICES.txt](../ports/th17/THIRD-PARTY-NOTICES.txt) | Original game and assets: Team Shanghai Alice / ZUN. |
+| 许可证与声明 | [ports/th17/portable/sdl/third_party/miniaudio.LICENSE](../ports/th17/portable/sdl/third_party/miniaudio.LICENSE) | miniaudio |
+| 许可证与声明 | [ports/th19-mp/licenses/miniaudio.LICENSE](../ports/th19-mp/licenses/miniaudio.LICENSE) | miniaudio |
+| 许可证与声明 | [ports/th19/portable/sdl/third_party/miniaudio.LICENSE](../ports/th19/portable/sdl/third_party/miniaudio.LICENSE) | miniaudio |
+| 许可证与声明 | [ports/th20/portable/sdl/third_party/miniaudio.LICENSE](../ports/th20/portable/sdl/third_party/miniaudio.LICENSE) | miniaudio |
+| 许可证与声明 | [ports/thsss/LICENSE](../ports/thsss/LICENSE) | LICENSE |
+| 许可证与声明 | [services/relay/LICENSE](../services/relay/LICENSE) | LICENSE |
+| 许可证与声明 | [services/telemetry/LICENSE](../services/telemetry/LICENSE) | LICENSE |
+| 许可证与声明 | [services/turn/LICENSE](../services/turn/LICENSE) | LICENSE |
+
+</details>
+
+<details>
+<summary>历史记录（440）</summary>
+
+| 类别 | 路径 | 标题 |
+| --- | --- | --- |
 | 历史记录 | [archive/README.md](../archive/README.md) | 历史记录 |
 | 历史记录 | [archive/android-adb-20261205/README.md](../archive/android-adb-20261205/README.md) | Android 11 USB 调试诊断 |
 | 历史记录 | [archive/android-adb-20261206/README.md](../archive/android-adb-20261206/README.md) | Android 11 调试连接复查 |
@@ -316,7 +342,33 @@
 | 历史记录 | [archive/native-platform-audit-20261130/README.md](../archive/native-platform-audit-20261130/README.md) | 原生多平台架构审查 |
 | 历史记录 | [archive/native-platform-audit-20261130/native-platforms-details.md](../archive/native-platform-audit-20261130/native-platforms-details.md) | 原生平台架构与验证记录 ｜ 2026 年 12 月 14 日 |
 | 历史记录 | [archive/native-remote-review-20261213/README.md](../archive/native-remote-review-20261213/README.md) | 原生分支 237 文件复核与 Windows 启动验收 |
+| 历史记录 | [archive/native-ui-20261128/README.md](../archive/native-ui-20261128/README.md) | 原生启动器的历史界面对照 |
 | 历史记录 | [archive/netplay-seats-20261202/README.md](../archive/netplay-seats-20261202/README.md) | 1P、2P 与跨网建连 ｜ 2026-12-02 |
+| 历史记录 | [archive/ports/th02/PC98-FIDELITY.md](../archive/ports/th02/PC98-FIDELITY.md) | TH02 原作还原清单 |
+| 历史记录 | [archive/ports/th05/README-UPSTREAM.md](../archive/ports/th05/README-UPSTREAM.md) | 这是被vibe coding魔改的uth05win |
+| 历史记录 | [archive/ports/th12/README.md](../archive/ports/th12/README.md) | th12 ｜ 还原与验证记录 |
+| 历史记录 | [archive/ports/th128/freeze-rules.md](../archive/ports/th128/freeze-rules.md) | TH128 freeze-rule recovery: bounded original-byte evidence |
+| 历史记录 | [archive/ports/th128/replay-browser.md](../archive/ports/th128/replay-browser.md) | Bounded TH128 browser-host replay codec |
+| 历史记录 | [archive/ports/th128/replay.md](../archive/ports/th128/replay.md) | Bounded native TH128 replay codec |
+| 历史记录 | [archive/ports/th13/ASSETS.md](../archive/ports/th13/ASSETS.md) | th13 资源格式清单 |
+| 历史记录 | [archive/ports/th13/DECOMP.md](../archive/ports/th13/DECOMP.md) | th13 反编译函数地图 |
+| 历史记录 | [archive/ports/th13/fidelity-map.md](../archive/ports/th13/fidelity-map.md) | TH13 保真地图 |
+| 历史记录 | [archive/ports/th13/plans/anm-pipeline.md](../archive/ports/th13/plans/anm-pipeline.md) | TH13 ANM（v8）管线行为规格与移植方案 |
+| 历史记录 | [archive/ports/th13/plans/draw-contract.md](../archive/ports/th13/plans/draw-contract.md) | 语义绘制清单契约（draw contract）v1 |
+| 历史记录 | [archive/ports/th13/plans/ecl-vm.md](../archive/ports/th13/plans/ecl-vm.md) | th13 ECL 虚拟机（ECL v13）行为规格 |
+| 历史记录 | [archive/ports/th13/plans/event-contract.md](../archive/ports/th13/plans/event-contract.md) | stage1 事件契约（oracle 对拍合同） |
+| 历史记录 | [archive/ports/th13/plans/hud-capture-plan.md](../archive/ports/th13/plans/hud-capture-plan.md) | 对局窗 HUD 捕获面扩展方案（S2 前置研究报告） |
+| 历史记录 | [archive/ports/th13/plans/oracle-entry.md](../archive/ports/th13/plans/oracle-entry.md) | TH13 原版可直调入口施工图（Unicorn oracle） |
+| 历史记录 | [archive/ports/th13/plans/render-chain.md](../archive/ports/th13/plans/render-chain.md) | TH13 渲染提交链逆向 —— 假设备语义捕获施工图 |
+| 历史记录 | [archive/ports/th13/plans/replay.md](../archive/ports/th13/plans/replay.md) | 录像（.rpy）格式与回放注入 |
+| 历史记录 | [archive/ports/th13/plans/results-flow.md](../archive/ports/th13/plans/results-flow.md) | th13 Stage 终了 → 结算 → 下一关 / 标题 / 结局 场景链（反编译研究报告） |
+| 历史记录 | [archive/ports/th13/plans/results-overlay-anatomy.md](../archive/ports/th13/plans/results-overlay-anatomy.md) | 结算幕（对局内覆盖层）静态解剖（S3 关键前置研究报告） |
+| 历史记录 | [archive/ports/th13/plans/scoredat.md](../archive/ports/th13/plans/scoredat.md) | scoreth13.dat 原版格式与 TH13SAVE 镜像 |
+| 历史记录 | [archive/ports/th13/plans/title-anm-blueprint.md](../archive/ports/th13/plans/title-anm-blueprint.md) | th13 主菜单 ANM 蓝图（title.anm / titlev.anm 脚本号总表与重锚方案） |
+| 历史记录 | [archive/ports/th13/plans/ui-base.md](../archive/ports/th13/plans/ui-base.md) | TH13–15 同代引擎 UI 基座移植方案 |
+| 历史记录 | [archive/ports/thsss/float-verify-patches.md](../archive/ports/thsss/float-verify-patches.md) | VERIFY 浮点对齐补丁（遗留） |
+| 历史记录 | [archive/ports/thsss/replay-verify-windows.md](../archive/ports/thsss/replay-verify-windows.md) | Replay verification on Windows |
+| 历史记录 | [archive/ports/thsss/x87-native-math.md](../archive/ports/thsss/x87-native-math.md) | Native x87 math in the browser port |
 | 历史记录 | [archive/relay-entry-20261027/deployment.md](../archive/relay-entry-20261027/deployment.md) | Relay 入口自动切换发布 |
 | 历史记录 | [archive/relay-session-identity-20261028/README.md](../archive/relay-session-identity-20261028/README.md) | 多入口会话匹配 |
 | 历史记录 | [archive/rollback-zero-delay-th12-performance-20261028/README.md](../archive/rollback-zero-delay-th12-performance-20261028/README.md) | 回滚零输入延迟与 TH12 采集开销 |
@@ -674,7 +726,6 @@
 | 历史记录 | [archive/turn-fallback-20261028/README.md](../archive/turn-fallback-20261028/README.md) | TURN 选择同步 |
 | 历史记录 | [archive/versus-spectator-20261208/README.md](../archive/versus-spectator-20261208/README.md) | 对战观战验收 |
 | 历史记录 | [archive/windows-native-main-alignment-20261129/README.md](../archive/windows-native-main-alignment-20261129/README.md) | Windows 原生 ｜ 主线对齐复测 |
-| 历史记录 | [docs/history/INDEX.md](history/INDEX.md) | 旧文档去向 |
 | 历史记录 | [docs/history/README.md](history/README.md) | 历史与迁移 |
 | 历史记录 | [docs/history/port-sync-20261023.md](history/port-sync-20261023.md) | 普通版到 MP 全量同步 ｜ 2026-10-23 |
 | 历史记录 | [docs/history/port-sync-audit.md](history/port-sync-audit.md) | 普通版与 MP 提交对账 |
@@ -698,211 +749,5 @@
 | 历史记录 | [ports/th13/archive/th13-spell-name-alignment-20261105/README.md](../ports/th13/archive/th13-spell-name-alignment-20261105/README.md) | 神灵庙符卡名右对齐 |
 | 历史记录 | [ports/th13/archive/th13-spell-ring-follow-20261105/README.md](../ports/th13/archive/th13-spell-ring-follow-20261105/README.md) | 神灵庙符卡环跟随 |
 | 历史记录 | [ports/th13/archive/th13-trance-decimal-anchor-20261105/README.md](../ports/th13/archive/th13-trance-decimal-anchor-20261105/README.md) | 神灵庙灵界倒计时小数点定位 |
-| 许可证与声明 | [archive/th17-development-20261030/THIRD-PARTY-NOTICES.txt](../archive/th17-development-20261030/THIRD-PARTY-NOTICES.txt) | Original game and assets: Team Shanghai Alice / ZUN. |
-| 许可证与声明 | [common/LICENSE](../common/LICENSE) | LICENSE |
-| 许可证与声明 | [common/android/sdl3/LICENSE.txt](../common/android/sdl3/LICENSE.txt) | LICENSE |
-| 许可证与声明 | [common/contracts/LICENSE](../common/contracts/LICENSE) | LICENSE |
-| 许可证与声明 | [common/families/pc98/pmd-player/LICENSE](../common/families/pc98/pmd-player/LICENSE) | LICENSE |
-| 许可证与声明 | [common/families/pc98/pmd-player/NOTICE](../common/families/pc98/pmd-player/NOTICE) | NOTICE |
-| 许可证与声明 | [common/fonts/OFL-Unifont.txt](../common/fonts/OFL-Unifont.txt) | OFL Unifont |
-| 许可证与声明 | [common/include/eagler/thprac/THPRAC-LICENSE.txt](../common/include/eagler/thprac/THPRAC-LICENSE.txt) | MIT License |
-| 许可证与声明 | [common/third_party/curl/COPYING](../common/third_party/curl/COPYING) | COPYING |
-| 许可证与声明 | [common/third_party/imgui/LICENSE.txt](../common/third_party/imgui/LICENSE.txt) | The MIT License (MIT) |
-| 许可证与声明 | [common/third_party/lucide/LICENSE](../common/third_party/lucide/LICENSE) | LICENSE |
-| 许可证与声明 | [common/third_party/rtmidi/LICENSE](../common/third_party/rtmidi/LICENSE) | LICENSE |
-| 许可证与声明 | [common/third_party/wabt/WABT.LICENSE](../common/third_party/wabt/WABT.LICENSE) | WABT |
-| 许可证与声明 | [launcher/LICENSE](../launcher/LICENSE) | LICENSE |
-| 许可证与声明 | [launcher/content/FIRST_USE_NOTICE.md](../launcher/content/FIRST_USE_NOTICE.md) | 首次使用须知 |
-| 许可证与声明 | [launcher/public/assets/LICENSE-Phosphor.txt](../launcher/public/assets/LICENSE-Phosphor.txt) | MIT License |
-| 许可证与声明 | [launcher/public/assets/brand/LICENSE.txt](../launcher/public/assets/brand/LICENSE.txt) | Creative Commons Legal Code |
-| 许可证与声明 | [launcher/public/assets/fonts/OFL-ChillRoundGothic.txt](../launcher/public/assets/fonts/OFL-ChillRoundGothic.txt) | OFL ChillRoundGothic |
-| 许可证与声明 | [launcher/public/assets/fonts/OFL-IBMPlexMono.txt](../launcher/public/assets/fonts/OFL-IBMPlexMono.txt) | OFL IBMPlexMono |
-| 许可证与声明 | [launcher/public/assets/fonts/OFL-NotoSansJP.txt](../launcher/public/assets/fonts/OFL-NotoSansJP.txt) | Google Inc. |
-| 许可证与声明 | [launcher/public/assets/fonts/OFL-NotoSansSC.txt](../launcher/public/assets/fonts/OFL-NotoSansSC.txt) | Google Inc. |
-| 许可证与声明 | [launcher/public/assets/fonts/OFL-Unifont.txt](../launcher/public/assets/fonts/OFL-Unifont.txt) | OFL Unifont |
-| 许可证与声明 | [launcher/public/assets/fonts/OFL-YatraOne.txt](../launcher/public/assets/fonts/OFL-YatraOne.txt) | OFL YatraOne |
-| 许可证与声明 | [launcher/public/assets/room-icons-LICENSE.txt](../launcher/public/assets/room-icons-LICENSE.txt) | MIT License |
-| 许可证与声明 | [launcher/public/vendor/browser-image-compression.LICENSE](../launcher/public/vendor/browser-image-compression.LICENSE) | browser image compression |
-| 许可证与声明 | [launcher/public/vendor/country-flag-icons.LICENSE](../launcher/public/vendor/country-flag-icons.LICENSE) | country flag icons |
-| 许可证与声明 | [launcher/public/vendor/fflate.LICENSE](../launcher/public/vendor/fflate.LICENSE) | fflate |
-| 许可证与声明 | [launcher/public/vendor/normalize-wheel.LICENSE](../launcher/public/vendor/normalize-wheel.LICENSE) | normalize wheel |
-| 许可证与声明 | [launcher/public/vendor/react-easy-crop.LICENSE](../launcher/public/vendor/react-easy-crop.LICENSE) | react easy crop |
-| 许可证与声明 | [launcher/public/vendor/uzip.LICENSE](../launcher/public/vendor/uzip.LICENSE) | uzip |
-| 许可证与声明 | [launcher/public/vendor/webaudio-tinysynth.LICENSE](../launcher/public/vendor/webaudio-tinysynth.LICENSE) | webaudio tinysynth |
-| 许可证与声明 | [native/assets/fonts/OFL-NotoSansJP.txt](../native/assets/fonts/OFL-NotoSansJP.txt) | Google Inc. |
-| 许可证与声明 | [native/assets/fonts/OFL-NotoSansSC.txt](../native/assets/fonts/OFL-NotoSansSC.txt) | Google Inc. |
-| 许可证与声明 | [native/licenses/ThScoreFileConverter.txt](../native/licenses/ThScoreFileConverter.txt) | ThScoreFileConverter |
-| 许可证与声明 | [ports/th01/web/room-ui-assets/LICENSE.txt](../ports/th01/web/room-ui-assets/LICENSE.txt) | MIT License |
-| 许可证与声明 | [ports/th02/native-solo/LICENSE](../ports/th02/native-solo/LICENSE) | LICENSE |
-| 许可证与声明 | [ports/th02/native-solo/LICENSE-MIT-ORIGINAL](../ports/th02/native-solo/LICENSE-MIT-ORIGINAL) | LICENSE MIT ORIGINAL |
-| 许可证与声明 | [ports/th02/native-solo/NOTICE](../ports/th02/native-solo/NOTICE) | NOTICE |
-| 许可证与声明 | [ports/th03/src/licenses/98fmplayer.LICENSE](../ports/th03/src/licenses/98fmplayer.LICENSE) | 98fmplayer |
-| 许可证与声明 | [ports/th03/src/licenses/TinySoundFont.LICENSE](../ports/th03/src/licenses/TinySoundFont.LICENSE) | TinySoundFont |
-| 许可证与声明 | [ports/th03/src/licenses/unifont.LICENSE](../ports/th03/src/licenses/unifont.LICENSE) | unifont |
-| 许可证与声明 | [ports/th03/src/licenses/ymfm.LICENSE](../ports/th03/src/licenses/ymfm.LICENSE) | ymfm |
-| 许可证与声明 | [ports/th04/web/room-ui-assets/LICENSE.txt](../ports/th04/web/room-ui-assets/LICENSE.txt) | MIT License |
-| 许可证与声明 | [ports/th04/web/vendor/dosbox-x/LICENSE](../ports/th04/web/vendor/dosbox-x/LICENSE) | LICENSE |
-| 许可证与声明 | [ports/th04/web/vendor/dosbox-x/NOTICE.md](../ports/th04/web/vendor/dosbox-x/NOTICE.md) | DOSBox-X / js-dos runtime for TH04 |
-| 许可证与声明 | [ports/th04/web/vendor/np2/LICENSE](../ports/th04/web/vendor/np2/LICENSE) | LICENSE |
-| 许可证与声明 | [ports/th04/web/vendor/np2/NOTICE.md](../ports/th04/web/vendor/np2/NOTICE.md) | Upstream components |
-| 许可证与声明 | [ports/th05-mp/LICENSE](../ports/th05-mp/LICENSE) | LICENSE |
-| 许可证与声明 | [ports/th05-mp/third_party/imgui/LICENSE.txt](../ports/th05-mp/third_party/imgui/LICENSE.txt) | The MIT License (MIT) |
-| 许可证与声明 | [ports/th05/LICENSE](../ports/th05/LICENSE) | LICENSE |
-| 许可证与声明 | [ports/th05/third_party/imgui/LICENSE.txt](../ports/th05/third_party/imgui/LICENSE.txt) | The MIT License (MIT) |
-| 许可证与声明 | [ports/th06/LICENSE](../ports/th06/LICENSE) | LICENSE |
-| 许可证与声明 | [ports/th06/portable/THPRAC-LICENSE.txt](../ports/th06/portable/THPRAC-LICENSE.txt) | MIT License |
-| 许可证与声明 | [ports/th06/src/thirdparty/STB_LICENSE](../ports/th06/src/thirdparty/STB_LICENSE) | STB_LICENSE |
-| 许可证与声明 | [ports/th07/LICENSE](../ports/th07/LICENSE) | LICENSE |
-| 许可证与声明 | [ports/th07/portable/THPRAC-LICENSE.txt](../ports/th07/portable/THPRAC-LICENSE.txt) | MIT License |
-| 许可证与声明 | [ports/th07/src/thirdparty/STB_LICENSE](../ports/th07/src/thirdparty/STB_LICENSE) | STB_LICENSE |
-| 许可证与声明 | [ports/th075-mp/LICENSE](../ports/th075-mp/LICENSE) | LICENSE |
-| 许可证与声明 | [ports/th075-mp/THIRD-PARTY-NOTICES.txt](../ports/th075-mp/THIRD-PARTY-NOTICES.txt) | Original game and assets: Twilight Frontier / Team Shanghai Alice. |
-| 许可证与声明 | [ports/th075-mp/portable/LICENSE.eagler-common](../ports/th075-mp/portable/LICENSE.eagler-common) | LICENSE |
-| 许可证与声明 | [ports/th075-mp/portable/sdl/third_party/miniaudio.LICENSE](../ports/th075-mp/portable/sdl/third_party/miniaudio.LICENSE) | miniaudio |
-| 许可证与声明 | [ports/th075/LICENSE](../ports/th075/LICENSE) | LICENSE |
-| 许可证与声明 | [ports/th075/THIRD-PARTY-NOTICES.txt](../ports/th075/THIRD-PARTY-NOTICES.txt) | Original game and assets: Twilight Frontier / Team Shanghai Alice. |
-| 许可证与声明 | [ports/th075/portable/LICENSE.eagler-common](../ports/th075/portable/LICENSE.eagler-common) | LICENSE |
-| 许可证与声明 | [ports/th075/portable/sdl/third_party/miniaudio.LICENSE](../ports/th075/portable/sdl/third_party/miniaudio.LICENSE) | miniaudio |
-| 许可证与声明 | [ports/th08-mp/portable/sdl/third_party/miniaudio.LICENSE](../ports/th08-mp/portable/sdl/third_party/miniaudio.LICENSE) | miniaudio |
-| 许可证与声明 | [ports/th08-mp/web/assets/native/vendor/SpessaSynth.LICENSE](../ports/th08-mp/web/assets/native/vendor/SpessaSynth.LICENSE) | SpessaSynth |
-| 许可证与声明 | [ports/th08-mp/web/assets/native/vendor/stb-vorbis.LICENSE](../ports/th08-mp/web/assets/native/vendor/stb-vorbis.LICENSE) | stb vorbis |
-| 许可证与声明 | [ports/th08-mp/web/assets/vendor/th10-rebuilt.LICENSE](../ports/th08-mp/web/assets/vendor/th10-rebuilt.LICENSE) | th10 rebuilt |
-| 许可证与声明 | [ports/th08-mp/web/cpp/game/THPRAC-LICENSE.txt](../ports/th08-mp/web/cpp/game/THPRAC-LICENSE.txt) | MIT License |
-| 许可证与声明 | [ports/th08-mp/web/cpp/sdl/third_party/miniaudio.LICENSE](../ports/th08-mp/web/cpp/sdl/third_party/miniaudio.LICENSE) | miniaudio |
-| 许可证与声明 | [ports/th08-mp/web/reference/eagler-th07/LICENSE](../ports/th08-mp/web/reference/eagler-th07/LICENSE) | LICENSE |
-| 许可证与声明 | [ports/th08-mp/web/tools/Node.LICENSE](../ports/th08-mp/web/tools/Node.LICENSE) | Node |
-| 许可证与声明 | [ports/th08/portable/sdl/third_party/miniaudio.LICENSE](../ports/th08/portable/sdl/third_party/miniaudio.LICENSE) | miniaudio |
-| 许可证与声明 | [ports/th08/web/assets/native/vendor/SpessaSynth.LICENSE](../ports/th08/web/assets/native/vendor/SpessaSynth.LICENSE) | SpessaSynth |
-| 许可证与声明 | [ports/th08/web/assets/native/vendor/stb-vorbis.LICENSE](../ports/th08/web/assets/native/vendor/stb-vorbis.LICENSE) | stb vorbis |
-| 许可证与声明 | [ports/th08/web/assets/vendor/th10-rebuilt.LICENSE](../ports/th08/web/assets/vendor/th10-rebuilt.LICENSE) | th10 rebuilt |
-| 许可证与声明 | [ports/th08/web/cpp/game/THPRAC-LICENSE.txt](../ports/th08/web/cpp/game/THPRAC-LICENSE.txt) | MIT License |
-| 许可证与声明 | [ports/th08/web/cpp/sdl/third_party/miniaudio.LICENSE](../ports/th08/web/cpp/sdl/third_party/miniaudio.LICENSE) | miniaudio |
-| 许可证与声明 | [ports/th08/web/reference/eagler-th07/LICENSE](../ports/th08/web/reference/eagler-th07/LICENSE) | LICENSE |
-| 许可证与声明 | [ports/th08/web/tools/Node.LICENSE](../ports/th08/web/tools/Node.LICENSE) | Node |
-| 许可证与声明 | [ports/th09/portable/sdl/third_party/miniaudio.LICENSE](../ports/th09/portable/sdl/third_party/miniaudio.LICENSE) | miniaudio |
-| 许可证与声明 | [ports/th09/web/THIRD-PARTY-NOTICES.txt](../ports/th09/web/THIRD-PARTY-NOTICES.txt) | TH09 C++ / SDL3 browser reconstruction |
-| 许可证与声明 | [ports/th09/web/cpp/licenses/th08-reference-MIT.txt](../ports/th09/web/cpp/licenses/th08-reference-MIT.txt) | MIT License |
-| 许可证与声明 | [ports/th09/web/cpp/third_party/miniz/LICENSE](../ports/th09/web/cpp/third_party/miniz/LICENSE) | LICENSE |
-| 许可证与声明 | [ports/th09/web/licenses/Emscripten.txt](../ports/th09/web/licenses/Emscripten.txt) | Emscripten is available under 2 licenses, the MIT license and the |
-| 许可证与声明 | [ports/th09/web/licenses/FreeType.txt](../ports/th09/web/licenses/FreeType.txt) | The FreeType Project LICENSE |
-| 许可证与声明 | [ports/th09/web/licenses/SDL3.txt](../ports/th09/web/licenses/SDL3.txt) | SDL3 |
-| 许可证与声明 | [ports/th09/web/licenses/SDL3_ttf.txt](../ports/th09/web/licenses/SDL3_ttf.txt) | SDL3_ttf |
-| 许可证与声明 | [ports/th09/web/licenses/TH08-codec.txt](../ports/th09/web/licenses/TH08-codec.txt) | MIT License |
-| 许可证与声明 | [ports/th09/web/licenses/miniaudio.txt](../ports/th09/web/licenses/miniaudio.txt) | This software is available as a choice of the following licenses. Choose |
-| 许可证与声明 | [ports/th09/web/licenses/stb_image.h.txt](../ports/th09/web/licenses/stb_image.h.txt) | LICENSE |
-| 许可证与声明 | [ports/th09/web/licenses/stb_vorbis.h.txt](../ports/th09/web/licenses/stb_vorbis.h.txt) | ALTERNATIVE A - MIT License |
-| 许可证与声明 | [ports/th09/web/licenses/ws.txt](../ports/th09/web/licenses/ws.txt) | ws |
-| 许可证与声明 | [ports/th09/web/reference/upstream/thprac/LICENCE](../ports/th09/web/reference/upstream/thprac/LICENCE) | LICENCE |
-| 许可证与声明 | [ports/th09/web/reference/upstream/thtk/COPYING](../ports/th09/web/reference/upstream/thtk/COPYING) | COPYING |
-| 许可证与声明 | [ports/th10-mp/portable/sdl/third_party/miniaudio.LICENSE](../ports/th10-mp/portable/sdl/third_party/miniaudio.LICENSE) | miniaudio |
-| 许可证与声明 | [ports/th10-mp/web/assets/vendor/th10-rebuilt.LICENSE](../ports/th10-mp/web/assets/vendor/th10-rebuilt.LICENSE) | th10 rebuilt |
-| 许可证与声明 | [ports/th10-mp/web/cpp/game/THPRAC-LICENSE.txt](../ports/th10-mp/web/cpp/game/THPRAC-LICENSE.txt) | MIT License |
-| 许可证与声明 | [ports/th10-mp/web/cpp/rebuild/third_party/fast_float.LICENSE](../ports/th10-mp/web/cpp/rebuild/third_party/fast_float.LICENSE) | fast_float |
-| 许可证与声明 | [ports/th10-mp/web/cpp/sdl/third_party/miniaudio.LICENSE](../ports/th10-mp/web/cpp/sdl/third_party/miniaudio.LICENSE) | miniaudio |
-| 许可证与声明 | [ports/th10-mp/web/reference/eagler-th07/LICENSE](../ports/th10-mp/web/reference/eagler-th07/LICENSE) | LICENSE |
-| 许可证与声明 | [ports/th10-mp/web/tools/Node.LICENSE](../ports/th10-mp/web/tools/Node.LICENSE) | Node |
-| 许可证与声明 | [ports/th10/portable/sdl/third_party/miniaudio.LICENSE](../ports/th10/portable/sdl/third_party/miniaudio.LICENSE) | miniaudio |
-| 许可证与声明 | [ports/th10/web/assets/vendor/th10-rebuilt.LICENSE](../ports/th10/web/assets/vendor/th10-rebuilt.LICENSE) | th10 rebuilt |
-| 许可证与声明 | [ports/th10/web/cpp/game/THPRAC-LICENSE.txt](../ports/th10/web/cpp/game/THPRAC-LICENSE.txt) | MIT License |
-| 许可证与声明 | [ports/th10/web/cpp/rebuild/third_party/fast_float.LICENSE](../ports/th10/web/cpp/rebuild/third_party/fast_float.LICENSE) | fast_float |
-| 许可证与声明 | [ports/th10/web/cpp/sdl/third_party/miniaudio.LICENSE](../ports/th10/web/cpp/sdl/third_party/miniaudio.LICENSE) | miniaudio |
-| 许可证与声明 | [ports/th10/web/reference/eagler-th07/LICENSE](../ports/th10/web/reference/eagler-th07/LICENSE) | LICENSE |
-| 许可证与声明 | [ports/th10/web/tools/Node.LICENSE](../ports/th10/web/tools/Node.LICENSE) | Node |
-| 许可证与声明 | [ports/th11-mp/LICENSE-launcher.txt](../ports/th11-mp/LICENSE-launcher.txt) | GNU GENERAL PUBLIC LICENSE |
-| 许可证与声明 | [ports/th11-mp/THIRD-PARTY-NOTICES.txt](../ports/th11-mp/THIRD-PARTY-NOTICES.txt) | Original game and assets: Team Shanghai Alice / ZUN. |
-| 许可证与声明 | [ports/th11-mp/portable/sdl/third_party/miniaudio.LICENSE](../ports/th11-mp/portable/sdl/third_party/miniaudio.LICENSE) | miniaudio |
-| 许可证与声明 | [ports/th11-mp/web/cpp/game/THPRAC-LICENSE.txt](../ports/th11-mp/web/cpp/game/THPRAC-LICENSE.txt) | MIT License |
-| 许可证与声明 | [ports/th11/LICENSE-launcher.txt](../ports/th11/LICENSE-launcher.txt) | GNU GENERAL PUBLIC LICENSE |
-| 许可证与声明 | [ports/th11/THIRD-PARTY-NOTICES.txt](../ports/th11/THIRD-PARTY-NOTICES.txt) | Original game and assets: Team Shanghai Alice / ZUN. |
-| 许可证与声明 | [ports/th11/portable/sdl/third_party/miniaudio.LICENSE](../ports/th11/portable/sdl/third_party/miniaudio.LICENSE) | miniaudio |
-| 许可证与声明 | [ports/th11/web/cpp/game/THPRAC-LICENSE.txt](../ports/th11/web/cpp/game/THPRAC-LICENSE.txt) | MIT License |
-| 许可证与声明 | [ports/th12-mp/LICENSE](../ports/th12-mp/LICENSE) | LICENSE |
-| 许可证与声明 | [ports/th12-mp/NOTICE.md](../ports/th12-mp/NOTICE.md) | Copyright and license scope |
-| 许可证与声明 | [ports/th12-mp/portable/sdl/licenses/CC0-1.0.txt](../ports/th12-mp/portable/sdl/licenses/CC0-1.0.txt) | Creative Commons Legal Code |
-| 许可证与声明 | [ports/th12-mp/portable/sdl/licenses/TH12-MIT.txt](../ports/th12-mp/portable/sdl/licenses/TH12-MIT.txt) | MIT License |
-| 许可证与声明 | [ports/th12-mp/portable/sdl/third_party/miniaudio.LICENSE](../ports/th12-mp/portable/sdl/third_party/miniaudio.LICENSE) | miniaudio |
-| 许可证与声明 | [ports/th12-mp/portable/sdl/third_party/stb_image.LICENSE](../ports/th12-mp/portable/sdl/third_party/stb_image.LICENSE) | stb_image |
-| 许可证与声明 | [ports/th12-mp/src/practice/THPRAC-LICENSE.txt](../ports/th12-mp/src/practice/THPRAC-LICENSE.txt) | MIT License |
-| 许可证与声明 | [ports/th12-mp/third_party/stb_vorbis/LICENSE](../ports/th12-mp/third_party/stb_vorbis/LICENSE) | LICENSE |
-| 许可证与声明 | [ports/th12/LICENSE](../ports/th12/LICENSE) | LICENSE |
-| 许可证与声明 | [ports/th12/NOTICE.md](../ports/th12/NOTICE.md) | Copyright and license scope |
-| 许可证与声明 | [ports/th12/portable/sdl/licenses/CC0-1.0.txt](../ports/th12/portable/sdl/licenses/CC0-1.0.txt) | Creative Commons Legal Code |
-| 许可证与声明 | [ports/th12/portable/sdl/licenses/TH12-MIT.txt](../ports/th12/portable/sdl/licenses/TH12-MIT.txt) | MIT License |
-| 许可证与声明 | [ports/th12/portable/sdl/third_party/miniaudio.LICENSE](../ports/th12/portable/sdl/third_party/miniaudio.LICENSE) | miniaudio |
-| 许可证与声明 | [ports/th12/portable/sdl/third_party/stb_image.LICENSE](../ports/th12/portable/sdl/third_party/stb_image.LICENSE) | stb_image |
-| 许可证与声明 | [ports/th12/src/practice/THPRAC-LICENSE.txt](../ports/th12/src/practice/THPRAC-LICENSE.txt) | MIT License |
-| 许可证与声明 | [ports/th12/third_party/stb_vorbis/LICENSE](../ports/th12/third_party/stb_vorbis/LICENSE) | LICENSE |
-| 许可证与声明 | [ports/th128/NOTICE.md](../ports/th128/NOTICE.md) | 来源、许可与分发范围 |
-| 许可证与声明 | [ports/th128/docs/research/replay-license.txt](../ports/th128/docs/research/replay-license.txt) | MIT License |
-| 许可证与声明 | [ports/th128/licenses/EAGLER-TOUCH-NOTICE.md](../ports/th128/licenses/EAGLER-TOUCH-NOTICE.md) | Eagler Touhou touch source attribution |
-| 许可证与声明 | [ports/th128/licenses/THPRAC-MIT.txt](../ports/th128/licenses/THPRAC-MIT.txt) | MIT License |
-| 许可证与声明 | [ports/th128/licenses/Tweet-META-MIT.txt](../ports/th128/licenses/Tweet-META-MIT.txt) | MIT License |
-| 许可证与声明 | [ports/th128/licenses/eagler-touhou-launcher-GPL-3.0.txt](../ports/th128/licenses/eagler-touhou-launcher-GPL-3.0.txt) | GNU GENERAL PUBLIC LICENSE |
-| 许可证与声明 | [ports/th128/licenses/eagler-touhou-th12-MIT.txt](../ports/th128/licenses/eagler-touhou-th12-MIT.txt) | MIT License |
-| 许可证与声明 | [ports/th128/licenses/kikones34-MIT.txt](../ports/th128/licenses/kikones34-MIT.txt) | MIT License |
-| 许可证与声明 | [ports/th128/src/animation/UPSTREAM_LICENSE.txt](../ports/th128/src/animation/UPSTREAM_LICENSE.txt) | MIT License |
-| 许可证与声明 | [ports/th128/src/ecl/UPSTREAM_LICENSE.txt](../ports/th128/src/ecl/UPSTREAM_LICENSE.txt) | MIT License |
-| 许可证与声明 | [ports/th13-mp/LICENSE](../ports/th13-mp/LICENSE) | LICENSE |
-| 许可证与声明 | [ports/th13-mp/NOTICE.md](../ports/th13-mp/NOTICE.md) | Source and asset notices |
-| 许可证与声明 | [ports/th13-mp/portable/sdl/third_party/miniaudio.LICENSE](../ports/th13-mp/portable/sdl/third_party/miniaudio.LICENSE) | miniaudio |
-| 许可证与声明 | [ports/th13/LICENSE](../ports/th13/LICENSE) | LICENSE |
-| 许可证与声明 | [ports/th13/NOTICE.md](../ports/th13/NOTICE.md) | Source and asset notices |
-| 许可证与声明 | [ports/th13/portable/sdl/third_party/miniaudio.LICENSE](../ports/th13/portable/sdl/third_party/miniaudio.LICENSE) | miniaudio |
-| 许可证与声明 | [ports/th13/web/cpp/game/THPRAC-LICENSE.txt](../ports/th13/web/cpp/game/THPRAC-LICENSE.txt) | MIT License |
-| 许可证与声明 | [ports/th14-mp/runtimes/th12/portable/sdl/third_party/miniaudio.LICENSE](../ports/th14-mp/runtimes/th12/portable/sdl/third_party/miniaudio.LICENSE) | miniaudio |
-| 许可证与声明 | [ports/th14/runtimes/th12/portable/sdl/third_party/miniaudio.LICENSE](../ports/th14/runtimes/th12/portable/sdl/third_party/miniaudio.LICENSE) | miniaudio |
-| 许可证与声明 | [ports/th143/cpp/native/QuickJS-NG.LICENSE](../ports/th143/cpp/native/QuickJS-NG.LICENSE) | QuickJS NG |
-| 许可证与声明 | [ports/th143/web/licenses/freetype-FTL.txt](../ports/th143/web/licenses/freetype-FTL.txt) | The FreeType Project LICENSE |
-| 许可证与声明 | [ports/th143/web/licenses/imgui-MIT.txt](../ports/th143/web/licenses/imgui-MIT.txt) | The MIT License (MIT) |
-| 许可证与声明 | [ports/th143/web/licenses/thprac-MIT.txt](../ports/th143/web/licenses/thprac-MIT.txt) | MIT License |
-| 许可证与声明 | [ports/th15-mp/LICENSE](../ports/th15-mp/LICENSE) | LICENSE |
-| 许可证与声明 | [ports/th15-mp/portable/browser/LICENSE.eagler-common](../ports/th15-mp/portable/browser/LICENSE.eagler-common) | LICENSE |
-| 许可证与声明 | [ports/th15-mp/portable/sdl/third_party/miniaudio.LICENSE](../ports/th15-mp/portable/sdl/third_party/miniaudio.LICENSE) | miniaudio |
-| 许可证与声明 | [ports/th15-mp/web/cpp/game/THPRAC-LICENSE.txt](../ports/th15-mp/web/cpp/game/THPRAC-LICENSE.txt) | MIT License |
-| 许可证与声明 | [ports/th15/LICENSE](../ports/th15/LICENSE) | LICENSE |
-| 许可证与声明 | [ports/th15/portable/browser/LICENSE.eagler-common](../ports/th15/portable/browser/LICENSE.eagler-common) | LICENSE |
-| 许可证与声明 | [ports/th15/portable/sdl/third_party/miniaudio.LICENSE](../ports/th15/portable/sdl/third_party/miniaudio.LICENSE) | miniaudio |
-| 许可证与声明 | [ports/th15/web/cpp/game/THPRAC-LICENSE.txt](../ports/th15/web/cpp/game/THPRAC-LICENSE.txt) | MIT License |
-| 许可证与声明 | [ports/th16/portable/sdl/third_party/miniaudio.LICENSE](../ports/th16/portable/sdl/third_party/miniaudio.LICENSE) | miniaudio |
-| 许可证与声明 | [ports/th16/web/cpp/game/THPRAC-LICENSE.txt](../ports/th16/web/cpp/game/THPRAC-LICENSE.txt) | MIT License |
-| 许可证与声明 | [ports/th17-mp/LICENSE-launcher.txt](../ports/th17-mp/LICENSE-launcher.txt) | GNU GENERAL PUBLIC LICENSE |
-| 许可证与声明 | [ports/th17-mp/THIRD-PARTY-NOTICES.txt](../ports/th17-mp/THIRD-PARTY-NOTICES.txt) | Original game and assets: Team Shanghai Alice / ZUN. |
-| 许可证与声明 | [ports/th17-mp/portable/sdl/third_party/miniaudio.LICENSE](../ports/th17-mp/portable/sdl/third_party/miniaudio.LICENSE) | miniaudio |
-| 许可证与声明 | [ports/th17/LICENSE-launcher.txt](../ports/th17/LICENSE-launcher.txt) | GNU GENERAL PUBLIC LICENSE |
-| 许可证与声明 | [ports/th17/THIRD-PARTY-NOTICES.txt](../ports/th17/THIRD-PARTY-NOTICES.txt) | Original game and assets: Team Shanghai Alice / ZUN. |
-| 许可证与声明 | [ports/th17/portable/sdl/third_party/miniaudio.LICENSE](../ports/th17/portable/sdl/third_party/miniaudio.LICENSE) | miniaudio |
-| 许可证与声明 | [ports/th19-mp/licenses/miniaudio.LICENSE](../ports/th19-mp/licenses/miniaudio.LICENSE) | miniaudio |
-| 许可证与声明 | [ports/th19/portable/sdl/third_party/miniaudio.LICENSE](../ports/th19/portable/sdl/third_party/miniaudio.LICENSE) | miniaudio |
-| 许可证与声明 | [ports/th20/portable/sdl/third_party/miniaudio.LICENSE](../ports/th20/portable/sdl/third_party/miniaudio.LICENSE) | miniaudio |
-| 许可证与声明 | [ports/thsss/LICENSE](../ports/thsss/LICENSE) | LICENSE |
-| 许可证与声明 | [services/relay/LICENSE](../services/relay/LICENSE) | LICENSE |
-| 许可证与声明 | [services/telemetry/LICENSE](../services/telemetry/LICENSE) | LICENSE |
-| 许可证与声明 | [services/turn/LICENSE](../services/turn/LICENSE) | LICENSE |
-| 协作约定 | [AGENTS.md](../AGENTS.md) | Agent 协作 |
-| 协作约定 | [launcher/tools/maintainer/operator-delivery/payload/AGENTS.md](../launcher/tools/maintainer/operator-delivery/payload/AGENTS.md) | 部署代理约定 |
-| CI 与协作模板 | [.github/PULL_REQUEST_TEMPLATE.md](../.github/PULL_REQUEST_TEMPLATE.md) | 改变了什么 |
-| 项目文档 | [docs/README.md](README.md) | 开发与验收 |
-| 项目文档 | [docs/TOUHOU_PROGRESS.md](TOUHOU_PROGRESS.md) | TOUHOU_PROGRESS |
-| 项目文档 | [docs/pc98-server-build.md](pc98-server-build.md) | TH01–TH04 服务器构建 |
-| 项目文档 | [docs/th075-thcrap.md](th075-thcrap.md) | th075 语言资源准备 |
-| 其他说明 | [native/README.md](../native/README.md) | 东方 Online Flutter 启动器 |
-| 其他说明 | [native/assets/fonts/README.md](../native/assets/fonts/README.md) | 触控字体 |
-| 其他说明 | [native/docs/acceptance.md](../native/docs/acceptance.md) | 迁移验收 |
-| 其他说明 | [native/docs/account.md](../native/docs/account.md) | 账号统一使用正式站网页 |
-| 其他说明 | [native/docs/appearance.md](../native/docs/appearance.md) | 主题与背景 |
-| 其他说明 | [native/docs/architecture.md](../native/docs/architecture.md) | 原生启动器架构 |
-| 其他说明 | [native/docs/baseline.md](../native/docs/baseline.md) | 网页启动器迁移基准 |
-| 其他说明 | [native/docs/cloud-saves.md](../native/docs/cloud-saves.md) | 云存档 |
-| 其他说明 | [native/docs/comparison.md](../native/docs/comparison.md) | 网页、Pencil 与 Flutter 对照 |
-| 其他说明 | [native/docs/evidence/current/README.md](../native/docs/evidence/current/README.md) | 截图采集登记 |
-| 其他说明 | [native/docs/game.md](../native/docs/game.md) | 游戏详情、通关进度与单作设置 |
-| 其他说明 | [native/docs/inbox.md](../native/docs/inbox.md) | 消息中心 |
-| 其他说明 | [native/docs/library.md](../native/docs/library.md) | 书架与主导航 |
-| 其他说明 | [native/docs/lobby.md](../native/docs/lobby.md) | 联机大厅 |
-| 其他说明 | [native/docs/platforms.md](../native/docs/platforms.md) | 平台启动与原生边界 |
-| 其他说明 | [native/docs/profile.md](../native/docs/profile.md) | 个人主页和账号内容使用网页 |
-| 其他说明 | [native/docs/room.md](../native/docs/room.md) | 联机房间 |
-| 其他说明 | [native/docs/site-content.md](../native/docs/site-content.md) | 站点入口与网页 |
-| 其他说明 | [native/docs/th09-ratings.md](../native/docs/th09-ratings.md) | 花映塚评分与对局 |
-| 其他说明 | [native/ios/Runner/Assets.xcassets/LaunchImage.imageset/README.md](../native/ios/Runner/Assets.xcassets/LaunchImage.imageset/README.md) | Launch Screen Assets |
-| 其他说明 | [tests/runtime/devices/README.md](../tests/runtime/devices/README.md) | 原生输入和音频设备检查 |
+
+</details>

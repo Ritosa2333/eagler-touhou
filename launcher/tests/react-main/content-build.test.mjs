@@ -13,12 +13,12 @@ let work, source;
 const build = (...args) => execute(process.execPath, ['scripts/build-content-pages.mjs', '--quiet', ...args], {cwd: source});
 beforeAll(async () => {
   work = await mkdtemp(resolve(project, '.cache/content-build-')); source = resolve(work, 'source');
-  for (const path of ['scripts/build-content-pages.mjs', 'lib/atomic-file.mjs', 'lib/build-lock.mjs', 'lib/build-lock-host.mjs', 'lib/node-runtime.mjs', 'lib/localized-compatibility.mjs', 'lib/site-brand.mjs',
-    'messages/compatibility.json', 'messages/keys.json', 'messages/zh-CN.json', 'messages/en.json', 'messages/ja.json', 'docs/FAQ.md',
+  for (const path of ['scripts/build-content-pages.mjs', 'lib/atomic-file.mjs', 'lib/build-lock.mjs', 'lib/build-lock-host.mjs', 'lib/node-runtime.mjs', 'lib/localized-compatibility.mjs', 'lib/site-brand.mjs', 'lib/help-sources.mjs',
+    'messages/compatibility.json', 'messages/keys.json', 'messages/zh-CN.json', 'messages/en.json', 'messages/ja.json',
     'public/compatibility.html', 'app/ui/tokens.css', 'app/ui/document-controls.css']) {
     await mkdir(dirname(resolve(source, path)), {recursive: true}); await cp(resolve(project, path), resolve(source, path));
   }
-  await cp(resolve(project, 'content'), resolve(source, 'content'), {recursive: true});
+  await cp(resolve(project, '../docs/play'), resolve(source, '../docs/play'), {recursive: true});
   await symlink(resolve(project, 'node_modules'), resolve(source, 'node_modules'), process.platform === 'win32' ? 'junction' : 'dir');
 });
 afterAll(async () => {if (work) await rm(work, {recursive: true, force: true});});
@@ -55,7 +55,7 @@ test('failed content checks preserve the actual file and release ownership for a
 });
 
 test('one authored FAQ update supplies the shared message without generating a second page', async () => {
-  const path = resolve(source, 'docs/FAQ.md');
+  const path = resolve(source, '../docs/play/faq.md');
   await writeFile(path, await readFile(path, 'utf8') + '\n\n## 存档导出入口\n\n从作品选项栏导出存档。\n');
   await build(); await build('--check');
   const messages = JSON.parse(await readFile(resolve(source, 'messages/zh-CN.json'), 'utf8'));

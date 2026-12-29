@@ -7,7 +7,7 @@
 
 <div>
   <p>
-    <a href="launcher/README.en.md"><img src="https://img.shields.io/badge/Play-Online-E5322D?style=flat-square" alt="Play online"></a>
+    <a href="https://touhouonline.com/"><img src="https://img.shields.io/badge/Play-Online-E5322D?style=flat-square" alt="Play online"></a>
     <a href="https://discord.gg/HwVz9ZTSF"><img src="https://img.shields.io/badge/Discord-5865F2?style=flat-square&amp;logo=discord&amp;logoColor=white" alt="Discord"></a>
     <a href="https://qm.qq.com/q/eeUrxIltug?from=tim"><img src="launcher/docs/assets/qq-badge.svg" alt="QQ Group 1124121427"></a>
     <img src="https://img.shields.io/badge/Chromium-%E2%89%A5108-4285F4?style=flat-square&amp;logo=googlechrome&amp;logoColor=white" alt="Chromium >=108">
@@ -19,10 +19,11 @@
 
 Eagler Touhou **reconstructs**, **ports**, and **enhances** Touhou games and **builds multiplayer mods** for them. Reconstruction focuses on reproducing the original game behavior.
 
-This monorepo contains the [game ports](ports/), the [launcher](launcher/README.en.md), multiplayer services, and testing tools.
+This monorepo contains the [game ports](ports/), the [launcher](docs/dev/web.md), multiplayer services, and testing tools.
 
-> [!WARNING]
-> The games currently run on the Web. We plan to support Windows, Linux, macOS, Android, iOS, and HarmonyOS natively, with ChromeOS also under consideration.
+[Play online](https://touhouonline.com/) | [Help](docs/play/faq.md) | [Multiplayer](docs/play/multiplayer.md)
+
+This branch targets the Web, Windows and Android. Native support varies by game and mode. See the [native launcher guide](docs/dev/native.md) in Chinese.
 
 ## Adaptation Progress
 
@@ -46,7 +47,7 @@ When adding a title, fixing a bug, or adding a feature, see the [development and
 > The account server and its `/api/` implementation are closed source.\
 > Self-hosted sites can run multiplayer with accounts disabled.
 
-[Build your own site from source](launcher/docs/SELF_HOSTING.md) | [Update the official site](launcher/docs/RELEASE.md)
+[Build your own site from source](docs/dev/self-host/SELF-HOSTING.md) | [Update the official site](docs/dev/web-release.md)
 
 ## Licenses
 

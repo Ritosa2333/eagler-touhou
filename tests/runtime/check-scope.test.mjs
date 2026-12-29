@@ -4,7 +4,7 @@ import {readdirSync} from 'node:fs';
 import {presentationCases} from './presentation-cases.mjs';
 import {root, targets} from '../../tools/ports/inputs.mjs';
 import {checkRuntimeSource, protocolOwners, runtimeSources} from '../../tools/ports/runtime-contracts.mjs';
-import {STATUS_SCHEMA, checkStates, validateStatusReport} from '../../tools/ports/status.mjs';
+import {STATUS_SCHEMA, validateStatusReport} from '../../tools/ports/status.mjs';
 import {checkRuns, selectedDirectories, selectedSources, workspaceRuns} from '../../tools/ports/shared-checks.mjs';
 
 const sample = targets().filter(({game}) => ['th05', 'th06', 'th12'].includes(game));
@@ -143,9 +143,8 @@ test('a broken SDL channel fails the module without changing the immediate sound
   const routing = select('immediate-sfx-routing').find(item => item.targets.includes(target));
   const passed = {...routing.gate, status: 'passed'};
   const failed = {...run.gate, status: 'failed', error: 'left and right swapped'};
-  const state = gates => checkStates({port: target, variant: target.variant,
-    checks: [{id: 'AUDIO-07'}], gates, notApplicableFor: () => null});
-  assert.deepEqual(state([passed, failed]), state([passed]));
+  assert.equal(routing.gate.level, 'source-contract');
+  assert.equal(run.gate.level, 'module');
   const report = {schema: STATUS_SCHEMA, targets: [
     {...target, sourceDigest: 'a'.repeat(64), gates: [passed, failed]},
   ]};

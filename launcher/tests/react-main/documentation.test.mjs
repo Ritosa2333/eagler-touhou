@@ -1,3 +1,4 @@
+import {helpSources} from '../../lib/help-sources.mjs';
 import {isolateGitFixture} from '../../../tools/testing/git-fixture.mjs';
 import {test,beforeAll,afterAll,onTestFinished} from 'vitest';
 import assert from 'node:assert/strict';
@@ -19,7 +20,7 @@ beforeAll(async()=>{
 afterAll(async()=>{await rm(work,{recursive:true,force:true});});
 const markup=body=>renderToStaticMarkup(createElement('div',null,body));
 test('embedded terms resolve local donation links within the deployment mount',()=>{
-  const html=markup(api.renderHelpContent('<a href="assets/donation.webp">Donate</a><a href="terms.html#rule">Rule</a><a href="https://example.org/">External</a>',new URL('https://eagler.invalid/app/terms.html'),'en'));
+  const html=markup(api.renderHelpContent('<a href="/assets/donation.webp">Donate</a><a href="terms.html#rule">Rule</a><a href="https://example.org/">External</a>',new URL('https://eagler.invalid/app/terms.html'),'en'));
   assert.ok(html.includes('href="/app/assets/donation.webp"'));
   assert.ok(html.includes('href="https://example.org/"'));
   assert.ok(html.includes('href="/app/terms.html#rule"'));
@@ -40,20 +41,28 @@ test('document rendering drops executable content and limits nested fragments',(
 });
 test('document history follows content provenance and detects uncommitted edits',async()=>{
   onTestFinished(isolateGitFixture());
-  const repo=resolve(work,'repo');await mkdir(repo);
+  const repo=resolve(work,'repo');const launcher=resolve(repo,'launcher');await mkdir(launcher,{recursive:true});
   const git=(...args)=>execFileSync('git',['-c','user.name=Doc Writer','-c','user.email=docs@example.invalid',...args],{cwd:repo,encoding:'utf8',stdio:['ignore','pipe','pipe']});
   git('init','-q');
-  for(const doc of api.helpDocuments){await mkdir(dirname(resolve(repo,doc.source)),{recursive:true});await writeFile(resolve(repo,doc.source),'Published content\n');}
-  for(const locale of ['en','ja']){await mkdir(resolve(repo,'messages'),{recursive:true});await writeFile(resolve(repo,`messages/${locale}.json`),JSON.stringify(Object.fromEntries(api.helpDocuments.map(doc=>[doc.content.replaceAll('.','_'),'Published content'])),null,2)+'\n');}
+  for(const files of Object.values(helpSources)){
+    for(const name of Object.values(files)){
+      const source=resolve(launcher,name);
+      await mkdir(dirname(source),{recursive:true});
+      await writeFile(source,'Published content\n');
+    }
+  }
+  for(const locale of ['en','ja']){await mkdir(resolve(launcher,'messages'),{recursive:true});await writeFile(resolve(launcher,`messages/${locale}.json`),JSON.stringify(Object.fromEntries(api.helpDocuments.map(doc=>[doc.content.replaceAll('.','_'),'Published content'])),null,2)+'\n');}
   git('add','.');git('commit','-qm','Initial documents');
-  const original=api.readDocumentHistory(repo);assert.equal(original['zh-CN'].faq.author,'Doc Writer');assert.equal(original.en.faq.author,'Doc Writer');
-  const file=resolve(repo,'messages/en.json'),catalog=JSON.parse(await readFile(file,'utf8'));catalog.other='An unrelated control';await writeFile(file,JSON.stringify(catalog,null,2)+'\n');
+  const original=api.readDocumentHistory(launcher);assert.equal(original['zh-CN'].faq.author,'Doc Writer');assert.equal(original.en.faq.author,'Doc Writer');
+  const file=resolve(launcher,'messages/en.json'),catalog=JSON.parse(await readFile(file,'utf8'));catalog.other='An unrelated control';await writeFile(file,JSON.stringify(catalog,null,2)+'\n');
   git('add','.');git('-c','user.name=Other Writer','commit','-qm','Change another control');
-  assert.equal(api.readDocumentHistory(repo).en.faq.commit,original.en.faq.commit,'Unrelated message edits do not replace the document author');
-  await writeFile(resolve(repo,'docs/FAQ.md'),'Uncommitted revision\n');catalog.content_faq='Uncommitted translation';await writeFile(file,JSON.stringify(catalog,null,2)+'\n');
-  const dirty=api.readDocumentHistory(repo);assert.equal(dirty['zh-CN'].faq.pending,true);assert.equal(dirty.en.faq.pending,true);
-  const japanese=await readFile(resolve(repo,'messages/ja.json'),'utf8');git('rm','messages/ja.json');git('commit','-qam','Remove translation fixture');await writeFile(resolve(repo,'messages/ja.json'),japanese);
-  assert.equal(api.readDocumentHistory(repo).ja.about.pending,true,'Untracked translations are explicitly marked');
+  assert.equal(api.readDocumentHistory(launcher).en.faq.commit,original.en.faq.commit,'Unrelated message edits do not replace the document author');
+  await writeFile(resolve(repo,'docs/play/faq.md'),'Uncommitted revision\n');catalog.content_faq='Uncommitted translation';await writeFile(file,JSON.stringify(catalog,null,2)+'\n');
+  await writeFile(resolve(repo,'docs/play/privacy.en.md'),'Updated policy\n');
+  const dirty=api.readDocumentHistory(launcher);assert.equal(dirty.en.privacy.pending,true);
+  assert.equal(dirty.ja.privacy.pending,false);assert.equal(dirty['zh-CN'].faq.pending,true);assert.equal(dirty.en.faq.pending,true);
+  const japanese=await readFile(resolve(launcher,'messages/ja.json'),'utf8');git('rm','launcher/messages/ja.json');git('commit','-qam','Remove translation fixture');await writeFile(resolve(launcher,'messages/ja.json'),japanese);
+  assert.equal(api.readDocumentHistory(launcher).ja.about.pending,true,'Untracked translations are explicitly marked');
 });
 
 test('all documentation languages render their authored headings and preserve About contact links',()=>{
@@ -62,6 +71,7 @@ test('all documentation languages render their authored headings and preserve Ab
     assert.ok(html.length>100,`${locale} ${page.id}`);assert.ok(toc.length>0);
     for(const heading of toc)assert.ok(html.includes(`id="${heading.url.slice(1)}"`));
     assert.ok(!html.includes('<h1'),'Page title is provided by DocsTitle');
+    if(page.id==='terms')assert.ok(html.includes('href="/app/assets/donation.webp"'));
     if(page.id==='privacy'){
       assert.equal(toc[0].title,{'zh-CN':'我们收集哪些信息',en:'What we collect',ja:'収集する情報'}[locale]);
       assert.doesNotMatch(html,/<(?:blockquote|em)\b/);

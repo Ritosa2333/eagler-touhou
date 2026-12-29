@@ -24,4 +24,4 @@
 
 正式运行包已更新至[测试站](https://test.touhouonline.com/)。WASM 为 `409d5fccc8cc65ab0fc7d56b81f657a82b5df545a0cc83ae5efa1b4efc395444`，公开路径的 15 个文件均通过字节、类型和缓存检查。
 
-输入驱动、环境变量和分组性能命令见[开发指南](../../ports/th15-mp/docs/DEVELOPMENT.md#回滚与运行诊断)。机器记录保存构建、驱动身份、各场景统计、恢复不变量与正式包验证。
+输入驱动、环境变量和分组性能命令见[开发指南](https://github.com/Ritosa2333/eagler-touhou/blob/e7d6cccfecd37ae332c7a7571edce54feb0b2ba5/ports/th15-mp/docs/DEVELOPMENT.md#回滚与运行诊断)。机器记录保存构建、驱动身份、各场景统计、恢复不变量与正式包验证。

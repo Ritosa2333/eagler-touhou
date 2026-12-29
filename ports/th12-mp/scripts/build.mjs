@@ -11,7 +11,7 @@ const environment=diagnostic?'web,node':process.env.TH12_BROWSER_BUILD==='1'?'we
 const outputDirectory=path.resolve(root,process.env.TH12_CORE_OUTPUT_DIR||(diagnostic?'artifacts/diagnostic-runtime':'site/runtime'));
 const ordinaryDirectory=path.resolve(root,'site/runtime');
 if(diagnostic&&(outputDirectory===ordinaryDirectory||outputDirectory.startsWith(ordinaryDirectory+path.sep)))throw Error('Diagnostic artifacts must not overwrite the player Runtime');
-if(!fs.existsSync(compiler))throw Error('Emscripten 4.0.22 is required; see docs/BUILD.md.');
+if(!fs.existsSync(compiler))throw Error('Emscripten 4.0.22 is required; see docs/design/delivery.md.');
 fs.mkdirSync(outputDirectory,{recursive:true});
 // State, poses and resolved motion are also used by the normal game/recording
 // path. Dedicated verifier hooks and partial-world setters are separate.

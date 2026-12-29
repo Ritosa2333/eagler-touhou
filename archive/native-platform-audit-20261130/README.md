@@ -1,6 +1,6 @@
 # 原生多平台架构审查
 
-本记录保存 2026-11-30 的审查范围及后续验证证据。当前问题、处理状态及后续验收统一维护在[原生多平台架构](../../docs/architecture/native-platforms.md)。
+本记录保存 2026-11-30 的审查范围及后续验证证据。当前问题、处理状态及后续验收统一维护在[原生多平台架构](https://github.com/Ritosa2333/eagler-touhou/blob/e7d6cccfecd37ae332c7a7571edce54feb0b2ba5/docs/architecture/native-platforms.md)。
 
 ## 源码基线
 
@@ -67,7 +67,7 @@ x64 联机版另从实际 Windows SDL 窗口入口播完 Web 房间保存的 2,6
 
 隐藏 SharedArrayBuffer 后，两种模式均请求单线程 WASM，堆为 ArrayBuffer，worker 数量为 0。另有模拟 iOS 策略的桌面浏览器记录。移动设备行为需要实机验证。[单线程回退](web-single-thread.json)
 
-审查时 main 的组装入口已统一采用单线程启动壳，同时保留 pthread 产物。上述记录确认旧产物选择与初始化，当前策略以[组装入口](../../launcher/scripts/assemble-th14-runtime.mjs)为准。录像、游戏画面、音频与房间行为按[原生多平台验收](../../docs/architecture/native-platforms.md#推进与验收)执行。
+审查时 main 的组装入口已统一采用单线程启动壳，同时保留 pthread 产物。上述记录确认旧产物选择与初始化，当前策略以[组装入口](../../launcher/scripts/assemble-th14-runtime.mjs)为准。录像、游戏画面、音频与房间行为按[原生多平台验收](https://github.com/Ritosa2333/eagler-touhou/blob/e7d6cccfecd37ae332c7a7571edce54feb0b2ba5/docs/architecture/native-platforms.md#推进与验收)执行。
 
 ## 原生 SDL 复测
 
@@ -146,7 +146,7 @@ Linux 普通版注入第 300 次画面提交失败后返回 1，报告预期错�
 
 ## Windows 运行包
 
-th13、th14 的普通版和联机版共用 CMake 运行依赖收集，安装 `NativeRuntime` 组件得到独立程序目录。程序、显式 EGL/GLES DLL 和传递依赖均检查目标架构。故意提供 x86 GLES、混用两套运行库或缺少 DLL 时，安装在生成程序目录前失败。objdump 与 dumpbin 两种扫描方式产生的 th13 包逐文件哈希相同。[源码与实际运行记录](native-runtime-bundle-validation.json) | [构建用法](../../docs/adaptation/build.md#windows-运行目录) | [CMake 运行依赖](https://cmake.org/cmake/help/v3.31/command/file.html#get-runtime-dependencies)
+th13、th14 的普通版和联机版共用 CMake 运行依赖收集，安装 `NativeRuntime` 组件得到独立程序目录。程序、显式 EGL/GLES DLL 和传递依赖均检查目标架构。故意提供 x86 GLES、混用两套运行库或缺少 DLL 时，安装在生成程序目录前失败。objdump 与 dumpbin 两种扫描方式产生的 th13 包逐文件哈希相同。[源码与实际运行记录](native-runtime-bundle-validation.json) | [构建用法](https://github.com/Ritosa2333/eagler-touhou/blob/e7d6cccfecd37ae332c7a7571edce54feb0b2ba5/docs/adaptation/build.md#windows-运行目录) | [CMake 运行依赖](https://cmake.org/cmake/help/v3.31/command/file.html#get-runtime-dependencies)
 
 独立启动先复现裸程序缺库的 `0xc0000135`。补齐库后，同一旧程序在 SDL 默认上下文中启动失败，只补 `SDL_OPENGL_ES_DRIVER=1` 即播完同一录像。Windows 直接链接 GLES 的 15 个渲染入口现于 SDL 初始化前共用驱动选择，全部重建通过。th12 动态解析 GL 函数，沿用既有选择。[SDL 驱动约定](https://wiki.libsdl.org/SDL3/SDL_HINT_OPENGL_ES_DRIVER)
 
@@ -485,7 +485,7 @@ WASI32 与 x64 的现有 Enemy/ECL、变形和回滚组件均通过，新增返�
 
 以不存在的原生入口和未知目标重建来源元数据后，通用文件校验仍通过。这符合其文件完整性职责，也明确了原生准备需要补充的选择约束：产品模式、平台、架构、入口及已验证文件集合。现有 `fileSetIdentity` 可标识本次 14 个制品文件的集合，集合身份本身不证明它们能够同房。
 
-该审查提出复用发布校验并核对原生目标，再向宿主提供本机制品和兼容版本。随后 th11、th15 多人版的实现与验收见下节。[当前接入约定](../../docs/architecture/native-platforms.md#运行包身份与兼容版本) | [源码与结果](native-compatibility-audit.json) | [真实文件清单与验收驱动](native-identity-preparation-evidence.zip)
+该审查提出复用发布校验并核对原生目标，再向宿主提供本机制品和兼容版本。随后 th11、th15 多人版的实现与验收见下节。[当前接入约定](https://github.com/Ritosa2333/eagler-touhou/blob/e7d6cccfecd37ae332c7a7571edce54feb0b2ba5/docs/architecture/native-platforms.md#运行包身份与兼容版本) | [源码与结果](native-compatibility-audit.json) | [真实文件清单与验收驱动](native-identity-preparation-evidence.zip)
 
 ## 原生准备流程接入
 
@@ -508,7 +508,7 @@ Windows 使用 GCC 16.2、CRT 14 和 SDL 3.4.12，Linux 使用 GCC 14.2 和 SDL 
 
 两个 Windows 实际程序合计通过 26 项启动拒绝，覆盖错误产品、目标、集合、入口、路径、超限声明、损坏文件、缺失声明及输出别名。复核曾发现计时输出可以覆盖发布清单，实际复现后将发布清单、部署记录和校验文件纳入输入保护；修复后均在游戏前拒绝。另以真实安装回执验证 6 项错误目标、产品及入口哈希拒绝。准备工具的合同回归已加入 CI，当前 CI 仍未构建这批原生游戏。
 
-本次覆盖 Windows/Linux x64 的两个多人入口及声明内的精确制品集合。原生大厅 Ready/Start 接线、其余作品迁移、同架构 ABI 与系统依赖约束、其他应用布局、跨主机玩家 RTC、完整世界与 RNG 长输入、硬件音频和设备生命周期继续按[架构表](../../docs/architecture/native-platforms.md#当前问题与进度)验收。旧录像继续使用其录制集合的准入约定。[使用方法](../../docs/adaptation/build.md#原生运行包准备) | [源码与结果](native-compatibility-audit.json) | [构建回执、逐帧数据与验收驱动](native-runtime-preparation-evidence.zip)
+本次覆盖 Windows/Linux x64 的两个多人入口及声明内的精确制品集合。原生大厅 Ready/Start 接线、其余作品迁移、同架构 ABI 与系统依赖约束、其他应用布局、跨主机玩家 RTC、完整世界与 RNG 长输入、硬件音频和设备生命周期继续按[架构表](https://github.com/Ritosa2333/eagler-touhou/blob/e7d6cccfecd37ae332c7a7571edce54feb0b2ba5/docs/architecture/native-platforms.md#当前问题与进度)验收。旧录像继续使用其录制集合的准入约定。[使用方法](https://github.com/Ritosa2333/eagler-touhou/blob/e7d6cccfecd37ae332c7a7571edce54feb0b2ba5/docs/adaptation/build.md#原生运行包准备) | [源码与结果](native-compatibility-audit.json) | [构建回执、逐帧数据与验收驱动](native-runtime-preparation-evidence.zip)
 
 ## th09 原生平台接入
 
@@ -687,7 +687,7 @@ Linux 当前完整游戏目标另以单任务编译并安装，944 项登记源�
 
 ### 原生 WebSocket 证书校验
 
-固定 SDK 在 Windows 上会跳过 WebSocket 证书验证，本地自签名证书可在未受信任时建立连接。依赖补丁移除该分支，复用 `VerifiedTlsTransport`，共用宿主提供 Windows 系统根证书，证书不可用时明确失败。构建检查阻止误用旧 SDK。[上游固定版本](https://github.com/paullouisageneau/libdatachannel/blob/bdc5ff28e9d3b863144c94a677ecf5bf043aaf15/src/impl/websocket.cpp) | [接入说明](../../common/third_party/libdatachannel/README.md)
+固定 SDK 在 Windows 上会跳过 WebSocket 证书验证，本地自签名证书可在未受信任时建立连接。依赖补丁移除该分支，复用 `VerifiedTlsTransport`，共用宿主提供 Windows 系统根证书，证书不可用时明确失败。构建检查阻止误用旧 SDK。[上游固定版本](https://github.com/paullouisageneau/libdatachannel/blob/bdc5ff28e9d3b863144c94a677ecf5bf043aaf15/src/impl/websocket.cpp) | [接入说明](https://github.com/Ritosa2333/eagler-touhou/blob/e7d6cccfecd37ae332c7a7571edce54feb0b2ba5/common/third_party/libdatachannel/README.md)
 
 Windows OpenSSL 后端的完整 SDK 与共用传输重新构建，通过原有普通 WebSocket 用例及 TLS 证书矩阵。受信任连接完整发送 32 条有序输入和 2,097,169 字节录像，未知根、错误根及主机名不匹配均被拒绝。同一拒绝用例在旧 SDK 上明确失败，服务端持有连接至判定，避免将提前断开误计为验证通过。全程未修改系统信任库。
 

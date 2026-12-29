@@ -76,7 +76,7 @@ try{
   for(const target of targets){
     const record={game:target.game,variant:target.variant,id:target.id,checks:[],errors:[],consoleErrors:[],httpErrors:[],observations:{}};
     report.targets.push(record);
-    const check=async(id,checks,operation,{complete=false,fatal=true}={})=>{try{const observation=await operation();record.checks.push({id,checks,complete,status:'passed',observation});return observation;}catch(error){record.checks.push({id,checks,complete,status:'failed',error:String(error.stack||error)});if(fatal)throw error;}finally{await save();}};
+    const check=async(id,operation,{complete=false,fatal=true}={})=>{try{const observation=await operation();record.checks.push({id,complete,status:'passed',observation});return observation;}catch(error){record.checks.push({id,complete,status:'failed',error:String(error.stack||error)});if(fatal)throw error;}finally{await save();}};
     const context=await browser.newContext({viewport:{width:1100,height:820}});
     if(gamepad)await prepareVirtualGamepad(context,gamepadBundle);
     const page=await context.newPage();
@@ -98,11 +98,11 @@ try{
       await page.evaluate(fields=>send('keyboard',{...fields,down:false}),fields);await page.waitForTimeout(180);
     };
     try{
-      await check('runtime-input-identity',['BUILD-04'],async()=>{
+      await check('runtime-input-identity',async()=>{
         record.inputs = await identifyRuntimeInputs(target);
         return record.inputs.runtime;
       });
-      await check('runtime-ready',['RUNTIME-01'],async()=>{
+      await check('runtime-ready',async()=>{
         await page.goto(`http://127.0.0.1:${server.address().port}/host/${target.id}`);
         await page.waitForFunction(()=>events.some(event=>event.event==='ready'),null,{timeout:120000});
         frame=page.frames().find(frame=>frame.url().includes(`/runtime/${target.id}/`));assert.ok(frame);
@@ -110,7 +110,7 @@ try{
         assert.equal(ready.protocol,'eagler-touhou/1');assert.equal(ready.game,target.game);assert.equal(ready.epoch,1);return ready;
       });
       if(target.variant==='multiplayer'&&!target.options?.netplayMode)throw Error('Multiplayer requires a real room scenario and explicit Runtime options');
-      await check('configure-launch-first-frame',['RUNTIME-02'],async()=>{
+      await check('configure-launch-first-frame',async()=>{
         const sharedResources=Object.keys(config.shared??{}).map(name=>({path:`/${name}`,url:`/shared/${name}`}));
         await page.evaluate(({sharedResources,options})=>rpc('configure',{language:'ja',music:'none',resources:[],runtimeResources:[],sharedResources,thpracCatalog:[],options:{alwaysHitbox:false,touchEnabled:false,thpracEnabled:false,limitPresentationTo60:false,...options}}),{sharedResources,options:target.options??{}});
         await page.evaluate(()=>rpc('launch'));
@@ -120,17 +120,17 @@ try{
       },{complete:true});
       record.observations.title=await inspect();
       await page.screenshot({path:resolve(output,target.id+'-title.png')});
-      await check('reject-unknown-command',['RUNTIME-03'],async()=>{
+      await check('reject-unknown-command',async()=>{
         const error=await page.evaluate(async()=>{try{await rpc('acceptance-invalid-command');return null;}catch(error){return error.message;}});
         assert.ok(error);assert.ok(!error.startsWith('Timeout:'));return error;
       });
-      await check('save-list-and-flush',['SAVE-02'],async()=>{
+      await check('save-list-and-flush',async()=>{
         const result=await page.evaluate(()=>rpc('list'));
         assert.ok(Array.isArray(result.files));await page.evaluate(()=>rpc('sync'));
         const escaped=await page.evaluate(async()=>{try{await rpc('read',{path:'../outside-acceptance.dat'});return null;}catch(error){return error.message;}});
         assert.ok(escaped&&!escaped.startsWith('Timeout:'));return {files:result.files,directoryEscapeRejected:escaped};
       });
-      await check('physical-keyboard-path',['INPUT-01'],async()=>{
+      await check('physical-keyboard-path',async()=>{
         await frame.locator('canvas').first().focus();
         for(let i=0;i<(target.game==='th20'?28:12);i++)await key('KeyZ','z',90);
         await key('ControlLeft','Control',17,1600);
@@ -139,11 +139,11 @@ try{
         await page.screenshot({path:resolve(output,target.id+'-keyboard.png')});
         return stage;
       });
-      if(gamepad)await check('native-gamepad-sampling',['INPUT-04','INPUT-06'],async()=>{
+      if(gamepad)await check('native-gamepad-sampling',async()=>{
         await bindProtocolHostGamepad(page,target.game,1);
         return probeNativeGamepad(page,frame);
       },{fatal:false});
-      await check('pause-and-restart',['RUNTIME-06'],async()=>{
+      await check('pause-and-restart',async()=>{
         await key('Escape','Escape',27);await page.waitForTimeout(500);
         const paused=await inspect();await page.screenshot({path:resolve(output,target.id+'-paused.png')});
         await key('KeyR','r',82);await page.waitForTimeout(1000);
@@ -162,18 +162,18 @@ try{
         }
         return record.observations.restart;
       },{fatal:false});
-      await check('resize-and-continued-rendering',[],async()=>{
+      await check('resize-and-continued-rendering',async()=>{
         await page.setViewportSize({width:800,height:1000});
         await page.locator('iframe').evaluate(element=>{element.style.width='780px';element.style.height='900px';});
         await page.waitForTimeout(1800);await page.screenshot({path:resolve(output,target.id+'-portrait.png')});
         return inspect();
       });
-      await check('runtime-errors',[],async()=>{
+      await check('runtime-errors',async()=>{
         assert.deepEqual(record.errors,[]);
         const fatal=await page.evaluate(()=>events.filter(event=>['error','abort'].includes(event.event)));
         assert.deepEqual(fatal,[]);assert.deepEqual(record.httpErrors,[]);assert.deepEqual(record.consoleErrors,[]);return true;
       });
-      await check('reload-storage-and-epoch',['SAVE-03','SAVE-04','RUNTIME-01'],async()=>{
+      await check('reload-storage-and-epoch',async()=>{
         await page.evaluate(()=>rpc('sync'));
         const listed=(await page.evaluate(()=>rpc('list'))).files;
         const storage=PRODUCT_GAMES[target.game].storage;

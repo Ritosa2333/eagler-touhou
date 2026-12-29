@@ -5,6 +5,7 @@ import {Callout} from '@fumadocs/base-ui/components/callout';
 import {contentElements, contentClasses} from '../../../src/launcher/content-fragment.mts';
 import {withUiLanguage, type UiLocale} from '../../../src/launcher/i18n.mts';
 
+type DocumentLinks = {href:string; src:string};
 type Node = DefaultTreeAdapterMap['node'];
 const tableContainers = new Set(['table', 'thead', 'tbody', 'tr']);
 const plainText = (node:Node,depth=0):string => depth>64?'':node.nodeName==='#text' ? (node as DefaultTreeAdapterMap['textNode']).value : 'childNodes' in node ? node.childNodes.map(child=>plainText(child,depth+1)).join('') : '';
@@ -17,11 +18,13 @@ export function renderHelpContent(html:string, base:URL, locale:UiLocale, toc?:T
   return renderHelpNodes(parseFragment(html).childNodes, base, locale, toc);
 }
 
-function renderHelpNodes(nodes: Node[], base:URL, locale:UiLocale, toc?:TOCItemType[]) {
-  const safeHref=(value:string,mail=false)=>{
+function renderHelpNodes(nodes: Node[], base:URL, locale:UiLocale, toc?:TOCItemType[], links?:DocumentLinks) {
+  const safeHref=(value:string,attribute:'href'|'src')=>{
     if(!value.trim())return undefined;
-    let url:URL; try{url=new URL(value,base);}catch{return undefined;}
-    if(!['http:','https:',...(mail?['mailto:']:[])].includes(url.protocol))return undefined;
+    const origin = value.startsWith('#') ? base : links?.[attribute] ?? base;
+    const href = !links && value.startsWith('/assets/') ? value.slice(1) : value;
+    let url:URL; try{url=new URL(href,origin);}catch{return undefined;}
+    if(!['http:','https:',...(attribute==='href'?['mailto:']:[])].includes(url.protocol))return undefined;
     if(url.origin!==base.origin)return url.href;
     // Embedded documents share the prerender base; never expose that origin in links.
     const local = toc || base.origin === 'https://eagler.invalid';
@@ -50,11 +53,11 @@ function renderHelpNodes(nodes: Node[], base:URL, locale:UiLocale, toc?:TOCItemT
       toc.push({title:plainText(node),url:'#'+id,depth:Number(tag[1])});
     }
     if(tag==='a'){
-      props.href=source.href?safeHref(source.href,true):undefined;
+      props.href=source.href?safeHref(source.href,'href'):undefined;
       if(source.target==='_blank'){props.target='_blank';props.rel='noopener noreferrer';}
     }
     if(tag==='img'){
-      props.src=source.src?safeHref(source.src):undefined;
+      props.src=source.src?safeHref(source.src,'src'):undefined;
       if(!props.src)return null;
       props.alt=source.alt||'';props.loading='lazy';
     }
@@ -83,9 +86,9 @@ function renderHelpNodes(nodes: Node[], base:URL, locale:UiLocale, toc?:TOCItemT
   return nodes.map((node,index)=>render(node,index));
 }
 
-export function prepareHelpDocument(html:string, base:string, locale:UiLocale) {
+export function prepareHelpDocument(html:string, base:string, locale:UiLocale, links?:DocumentLinks) {
   const toc:TOCItemType[]=[];
-  const body=renderHelpContent(html,new URL(base,'https://eagler.invalid'),locale,toc);
+  const body=renderHelpNodes(parseFragment(html).childNodes,new URL(base,'https://eagler.invalid'),locale,toc,links);
   return {body,toc};
 }
 

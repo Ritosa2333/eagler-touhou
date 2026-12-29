@@ -1,6 +1,6 @@
 // Shared game transport policy. Embedded into BrowserPeerTransport by
 // tools/sync-adaptive-peer-route.mjs; no runtime module download is required.
-// Design references and the wire contract live in docs/architecture/netplay-routing.md.
+// Design references and the wire contract live in docs/design/netplay-protocol.md.
 export function createAdaptivePeerRoute(options) {
     const prefix = 'etr1:';
     const now = options.now || (() => globalThis.performance?.now?.() ?? Date.now());

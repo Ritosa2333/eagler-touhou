@@ -35,10 +35,20 @@ class LauncherReleasePolicy(unittest.TestCase):
                 subprocess.run(shlex.split(source["run"]), check=True, cwd=ROOT, capture_output=True,
                                env={**os.environ, "GITHUB_OUTPUT": str(output)})
                 lines = output.read_text(encoding="utf-8").splitlines()
-                name, end = lines[0].split("<<")
-                self.assertEqual(name, "paths")
-                self.assertEqual(lines[-1], end)
-                self.assertEqual(lines[1:-1], expected.splitlines())
+                values = {}
+                while lines:
+                    name, end = lines[0].split("<<")
+                    stop = lines.index(end)
+                    values[name] = lines[1:stop]
+                    lines = lines[stop + 1:]
+                self.assertEqual(values["paths"], expected.splitlines())
+                if job == "plan":
+                    plan = next(step for step in jobs[job]["steps"] if step.get("id") == "plan")
+                    self.assertEqual(plan["env"]["PUBLISHED_DOCS"], "${{ steps.frontend_paths.outputs.published_docs }}")
+                    published = tuple(values["published_docs"])
+                    self.assertTrue("docs/play/multiplayer.md".startswith(published))
+                    self.assertTrue("docs/dev/self-host/SELF-HOSTING.md".startswith(published))
+                    self.assertFalse("docs/design/runtime.md".startswith(published))
 
     def test_first_publication_requires_import_identity_or_selected_hosted_metadata(self):
         jq = shutil.which("jq")

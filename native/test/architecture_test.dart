@@ -2,7 +2,7 @@ import 'dart:io';
 
 import 'package:flutter_test/flutter_test.dart';
 
-// Structural rules for the launcher. docs/architecture.md describes the layout these
+// Structural rules for the launcher. docs/dev/native.md describes the layout these
 // rules protect; each allowlist below is a ceiling that only shrinks.
 
 final _lib = Directory('lib');

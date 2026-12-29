@@ -19,11 +19,12 @@ export async function writeRelayPackage(target) {
 export async function packageRelay(output) {
   const target=resolve(output);
   try {await access(target);throw Error('Relay output already exists: '+target);}catch(error){if(error.code!=='ENOENT')throw error;}
+  const guide = await readFile(resolve(root,'../../docs/dev/relay-deploy.md'));
   await mkdir(target,{recursive:true});
   await buildNetplayRelay(resolve(target,'server'));
   await writeRelayPackage(target);
   await cp(resolve(root,'deploy'),resolve(target,'deploy'),{recursive:true});
-  await copyFile(resolve(root,'LICENSE'),resolve(target,'LICENSE'));
+  await writeFile(resolve(target,'deploy/README.md'),guide);
   console.log('Standalone Relay package: '+target);
 }
 if(process.argv[1]&&import.meta.url===pathToFileURL(resolve(process.argv[1])).href){

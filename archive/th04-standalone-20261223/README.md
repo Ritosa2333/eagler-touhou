@@ -1,6 +1,6 @@
 # TH04《东方幻想乡》· DOSBox-X 单机与合作版
 
-> 这是独立试玩版的历史记录。文中的游戏盘、部分构建工具和 `reports/` 原始报告未随本次接入提供。[主项目运行方法](../../ports/th04/README.md) | [独立试玩入口](../../ports/th04/README-UPSTREAM.md) | [多人输入时序记录](联机同时操作卡顿优化记录.md)
+> 这是独立试玩版的历史记录。文中的游戏盘、部分构建工具和 `reports/` 原始报告未随本次接入提供。[主项目运行方法](https://github.com/Ritosa2333/eagler-touhou/blob/e7d6cccfecd37ae332c7a7571edce54feb0b2ba5/ports/th04/README.md) | [独立试玩入口](../../ports/th04/README-UPSTREAM.md) | [多人输入时序记录](联机同时操作卡顿优化记录.md)
 
 单人入口已接入 [TH04 网页练习工具](TH04-PRACTICE-WEB.md)：默认原版完整流程，F12 选择定点，Backspace 展开辅助，Tab 查看统计。支持阶段练习、手动结算／重试、独立 BGM 与练习 REP；验证范围及尚未全面验收的组合见该说明。实现依据为 TH02／TH04 练习器交接（原工作区本地文件 `../TH02-04-PRACTICE-PORTING.md`）。
 
