@@ -62,7 +62,7 @@ async function harness({multiplayer=true,holdInitialization=false,holdData=false
     th11_key:(...args)=>calls.push(['key',...args]),th11_keys_clear:cancel,
     th11_initialize(){++native.initializations;cancel();return 1;},
     th11_prepare_loading:()=>1,th11_draw_loading:()=>1,th11_always_hitbox(){},th11_music_enabled(){},
-    th11_phase:()=>0,th11_return_title:()=>1,th11_error:()=>0,th11_save_scores:()=>1,
+    th11_phase:()=>0,th11_room_preview:()=>1,th11_return_title:()=>1,th11_error:()=>0,th11_save_scores:()=>1,
     th11_loop_start(){++native.starts;calls.push(['start']);},th11_loop_stop:()=>calls.push(['stop']),
     sdl_loop_pause:value=>calls.push(['pause',value]),th11_audio_close:()=>calls.push(['audio-close'])
   };
@@ -306,4 +306,21 @@ test('real shell: letterbox and managed pointer owners share cancellation eligib
   h.document.hidden=false;h.document.dispatchEvent({type:'visibilitychange'});await settle();
   pointer('pointermove',90);assert.equal(count(h,'touch'),2);
   pointer('pointerdown',60);assert.equal(count(h,'touch'),3);
+});
+
+test('a stale room departure cannot stop the next game in the retained document',async()=>{
+  const h=await harness();
+  await h.ready();
+  await h.request({command:'configure',music:'none',options:{netplayMode:'lan'}});
+  await h.request({command:'launch',launchSerial:2});
+  await h.request({command:'launch',launchSerial:1});
+  const stale=h.send({command:'return-room',leaveRun:true,launchSerial:1});
+  await until(()=>h.ack(stale),'stale departure rejection');
+  assert.equal(h.ack(stale).ok,false);
+  assert.equal(h.window.__th11Runtime.app,1);
+  assert.equal(count(h,'stop'),0);
+  assert.equal(h.native.starts,1);
+  const valid=await h.request({command:'return-room',leaveRun:true,launchSerial:2});
+  assert.equal(valid.presented,true);
+  assert.equal(h.window.__th11Runtime.app,0);
 });
