@@ -64,7 +64,17 @@ export async function checkSettlement(page, frames) {
       e.event === 'room-menu' && e.launchSerial === 1 && e.epoch === epoch),
       {timeout:30000}, actor + 1);
     assert.deepEqual(await returns(), actor ? [2] : [2, 1]);
-    await until('TH11 retained menu', ([a,b]) => b.phase === 0 && (actor ? result(a) : a.phase === 0));
+    const [retained] = await until('TH11 retained menu', ([a,b]) => b.phase === 0 && (actor ? result(a) : a.phase === 0));
+    if (actor === 1) {
+      // A peer leaving may deliver a delayed disconnect after the guest has
+      // already returned. Keep the host idle through that interval.
+      await delay(2500);
+      const [idle] = await read();
+      assert.deepEqual(await returns(), [2]);
+      assert.ok(result(idle) && !idle.failure, JSON.stringify(idle));
+      assert.equal(idle.menu, retained.menu);
+      assert.equal(idle.frame, host.frame);
+    }
   }
   return {stage:host.stage, frame:host.frame, confirmed:[host.confirmed, guest.confirmed],
     recorded:recorded.map(replay => replay.frames), gameOver:true, guestExitedFirst:true, returnedToRoom:true};
