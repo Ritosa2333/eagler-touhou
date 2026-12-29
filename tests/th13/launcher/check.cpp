@@ -1,6 +1,7 @@
 // Exercise the same launcher readers as the SDL process without requiring
 // game data, a display or a network connection.
 #include "PreparedContent.hpp"
+#include "sdl/AudioDevice.hpp"
 #ifdef TH13_MULTIPLAYER
 #include "LauncherRoom.hpp"
 #endif
@@ -26,7 +27,7 @@ int main(int argc, char** argv) {
 #endif
     if (argc < 2 || argc > 3) return 2;
     std::string error;
-    th13::sdl::PreparedContent content;
+    auto& content = th13::sdl::prepared_content;
     if (!content.load(argv[1], error, argc > 2 ? argv[2] : "")) {
         std::cerr << error;
         return 1;
@@ -35,5 +36,23 @@ int main(int argc, char** argv) {
     if (!content.read("title.anm", text) || content.read("../title.anm", text)) return 3;
     std::cout.write(reinterpret_cast<const char*>(text.data()), text.size());
     const auto& music = content.music();
-    if (!music.empty()) std::cout.write(reinterpret_cast<const char*>(music.data()), music.size());
+    if (!music.empty()) {
+        std::cout.write(reinterpret_cast<const char*>(music.data()), music.size());
+        return 0;
+    }
+
+    // With only the DAT, commands for the missing soundtrack must stay
+    // harmless, including the trance transition. Item sounds still play.
+    th13::sdl::AudioDevice audio;
+    if (!audio.initialize(false) || !audio.queue_music(1, 0, "th13_01.wav") || !audio.trance_music(true) ||
+        !audio.trance_music(false) || audio.music_requests_pending() || !audio.enqueue(0x25)) {
+        std::cerr << audio.error;
+        return 4;
+    }
+    audio.update();
+    float pcm[64]{};
+    if (!audio.mix(pcm, 32) || audio.statistics().started != 1 || !audio.statistics().nonzero_samples) {
+        std::cerr << audio.error;
+        return 5;
+    }
 }
