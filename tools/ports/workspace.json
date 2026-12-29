@@ -37,6 +37,7 @@
     "th05": "ports/th05",
     "th05mp": "ports/th05-mp",
     "th19": "ports/th19",
+    "th19mp": "ports/th19-mp",
     "th14": "ports/th14",
     "th14mp": "ports/th14-mp",
     "th01": "ports/th01",
@@ -49,6 +50,7 @@
   "checkoutDependencies": {
     "th075mp": ["th075"],
     "th13": ["th13Baseline"],
-    "th13mp": ["th13", "th13Baseline"]
+    "th13mp": ["th13", "th13Baseline"],
+    "th19mp": ["th19"]
   }
 }
