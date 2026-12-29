@@ -33,7 +33,7 @@ function softFloat(sourceRoot) {
 // The same authored case runs on a local C++17 compiler or the requested WASI SDK.
 // A configured SDK must work. A failed compile or a failed main propagates to Node.
 export async function runCpp(t, name, {
-  sources = [], flags = [], multiplayer = true, game = [], compileOnly = [], sourceRoot = cpp,
+  sources = [], flags = [], multiplayer = true, game = [], compileOnly = [], sourceRoot = cpp, stdin,
 } = {}) {
   const out = mkdtempSync(join(tmpdir(), 'th08-'));
   t.after(() => rmSync(out, {recursive: true, force: true}));
@@ -58,12 +58,12 @@ export async function runCpp(t, name, {
     join(import.meta.dirname, name + '-test.cpp'), ...(game.length ? [softFloat(sourceRoot)] : []), '-o', program,
   ], options);
   if (!sdk) {
-    execFileSync(program, [], options);
+    execFileSync(program, [], stdin === undefined ? options : {...options, stdio: [stdin, 'inherit', 'inherit']});
     return;
   }
 
   const {WASI} = await import('node:wasi');
-  const wasi = new WASI({version: 'preview1', args: [], env: {}, returnOnExit: true});
+  const wasi = new WASI({version: 'preview1', args: [], env: {}, stdin, returnOnExit: true});
   const bytes = readFileSync(program);
   const {instance} = await WebAssembly.instantiate(bytes, {wasi_snapshot_preview1: wasi.wasiImport});
   const status = wasi.start(instance);
