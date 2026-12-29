@@ -355,7 +355,7 @@ export function createPeerSignaling({relay, signalUrl}) {
             this.closePreparedRtc();
             if (this.replayTimer != null) clearTimeout(this.replayTimer);
             this.replayTimer = null;
-            this.onReceive = this.onDisconnect = null;
+            this.onReceive = this.onDisconnect = this.pollHiddenInput = null;
             this.closeSockets('transport close');
             this.retirePeers();
             this.received.length = 0;
