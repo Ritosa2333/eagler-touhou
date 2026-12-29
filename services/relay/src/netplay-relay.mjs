@@ -305,6 +305,7 @@ const spectatorConnectGraceMs = Math.max(
     10,
   ) || 60000,
 );
+const th09SpectatorTimeline = envValue('EAGLER_NETPLAY_TH09_SPECTATOR_TIMELINE', [], '1') === '1';
 const spectatorMaxBufferedBytes = Math.max(
   64 * 1024,
   Number.parseInt(
@@ -644,7 +645,7 @@ function maybeDeleteRun(room, runId, run) {
 function startSpectatorGrace(roomId, room, runId, run) {
   if (run.spectatorGraceTimer) clearTimeout(run.spectatorGraceTimer);
   run.spectatorTimeline =
-    roomId.startsWith('th19mp-') || process.env.EAGLER_NETPLAY_TH09_SPECTATOR_TIMELINE === '1' && roomId.startsWith('th09mp-');
+    roomId.startsWith('th19mp-') || th09SpectatorTimeline && roomId.startsWith('th09mp-');
   run.spectatorAdmissionOpen = true;
   run.onSpectatorAvailabilityChange = run.spectatorTimeline ? () => roomDirectory.changed() : null;
   clearSpectatorHistory(run);
@@ -1839,7 +1840,7 @@ function lobbySnapshot(room) {
     }} : {}),
     spectators,
     spectatorCount: spectators.length,
-    ...((process.env.EAGLER_NETPLAY_TH09_SPECTATOR_TIMELINE === '1' && room.id.startsWith('th09mp-')) ||
+    ...((th09SpectatorTimeline && room.id.startsWith('th09mp-')) ||
         room.runs.get(String(room.lobby.startSerial))?.spectatorStages ||
         room.runs.get(String(room.lobby.startSerial))?.spectatorPc98 ||
         (room.id.startsWith('th075mp-') && room.runs.get(String(room.lobby.startSerial))?.spectatorTimeline)
