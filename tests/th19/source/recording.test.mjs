@@ -1,14 +1,20 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import {readFileSync} from 'node:fs';
+import * as relay from '../../../common/contracts/th19-recording.mjs';
 import {th19StreamBegin,th19StreamFrame,th19StreamEnd,parseTh19StreamPacket,encodeTh19Replay,decodeTh19Replay,th19InputEdges} from '../../../ports/th19/web/sdl-runtime/th19-recording.mjs';
 import {Netplay} from '../../../ports/th19/web/sdl-runtime/netplay.mjs';
 import {createReplayPlayer,createVersusRecorder,ConfirmedTimeline,VersusReplayRunner} from '../../../ports/th19/web/sdl-runtime/replay-session.mjs';
 const build='a'.repeat(64),config={rules:[0,1,1,4,4,1,1,0,0],protocol:1,build,seed:123,difficulty:3,characters:[0,18],delay:0,rollback:true};
 const input={keys:3,direct:1,x:1.25,y:-2.5};
 test('standalone Runtime and Relay decode the exact same recording protocol',()=>{
- const shared=new URL('../../../common/contracts/th19-recording.mjs',import.meta.url);
- assert.equal(readFileSync(new URL('../../../ports/th19/web/sdl-runtime/th19-recording.mjs',import.meta.url),'utf8'),readFileSync(shared,'utf8'));
+ for (const [local,remote] of [
+  [th19StreamBegin(config),relay.th19StreamBegin(config)],
+  [th19StreamFrame(0,input,input,{hash:0xffffffff,result:2}),relay.th19StreamFrame(0,input,input,{hash:0xffffffff,result:2})],
+  [th19StreamEnd(1),relay.th19StreamEnd(1)],
+ ]) {
+  assert.deepEqual(remote,local);
+  assert.deepEqual(relay.parseTh19StreamPacket(local),parseTh19StreamPacket(remote));
+ }
  assert.deepEqual(parseTh19StreamPacket(th19StreamBegin(config)).config,config);
  assert.deepEqual(parseTh19StreamPacket(th19StreamFrame(0,input,input,{hash:0xffffffff,result:2})),{kind:'frame',frame:0,left:input,right:input,hash:0xffffffff,result:2,played:false});
  assert.equal(parseTh19StreamPacket(th19StreamEnd(1)).frame,1);
@@ -18,6 +24,8 @@ test('standalone Runtime and Relay decode the exact same recording protocol',()=
 test('portable versus file validates CRC, sequence, result and metadata',()=>{
  const meta={kind:'versus',config,build,seed:123,frames:1,startedAt:0};
  const bytes=encodeTh19Replay(meta,th19StreamFrame(0,input,input,{played:true}));assert.equal(decodeTh19Replay(bytes).meta.frames,1);
+ assert.deepEqual(relay.decodeTh19Replay(bytes),decodeTh19Replay(bytes));
+ assert.deepEqual(relay.encodeTh19Replay(meta,relay.th19StreamFrame(0,input,input,{played:true})),bytes);
  const corrupt=bytes.slice();corrupt[corrupt.length-10]^=1;assert.throws(()=>decodeTh19Replay(corrupt),/校验/);
  assert.throws(()=>encodeTh19Replay({...meta,frames:2},th19StreamFrame(0,input,input)));
  assert.throws(()=>encodeTh19Replay(meta,th19StreamFrame(1,input,input)),/不连续/);

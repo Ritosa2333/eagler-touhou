@@ -3,7 +3,7 @@ import {readFileSync} from 'node:fs';
 import {basename, dirname, resolve} from 'node:path';
 import {fileURLToPath,pathToFileURL} from 'node:url';
 import {createHash} from 'node:crypto';
-import {core,memory,root} from '../../web/tests/cpp/helpers.mjs';
+import {core,memory,root} from '../../../../tests/th11/web/cpp/helpers.mjs';
 import {identity,candidateRow} from './observation.mjs';
 const repo=fileURLToPath(new URL('../../',import.meta.url)),corpus=JSON.parse(readFileSync(new URL('./corpus.json',import.meta.url)));
 const common=resolve(process.env.EAGLER_COMMON_ROOT||fileURLToPath(new URL('../../../../common',import.meta.url)));

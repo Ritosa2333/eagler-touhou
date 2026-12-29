@@ -11,6 +11,11 @@ const digest = bytes => createHash('sha256').update(bytes).digest('hex');
 
 const ports = new Set(globSync('ports/*/web/{tests/cpp/helpers,scripts/cpp/build}.mjs', {cwd: root})
   .map(file => file.split(/[\\/]/)[1]));
+for (const file of globSync('tests/*/web/cpp/core-exports.cpp', {cwd: root})) {
+  const game = file.split(/[\\/]/)[1];
+  ports.add(game);
+  if (existsSync(join(root, 'ports', game + '-mp'))) ports.add(game + '-mp');
+}
 
 for (const port of [...ports].sort()) {
   const sdk = process.env.WASI_SDK_ROOT || (port === 'th09' && process.env.WASI_SDK_BIN)
@@ -26,13 +31,22 @@ for (const port of [...ports].sort()) {
     const wasm = join(out, 'game-core-test.wasm');
     const report = join(out, 'game-core-test-build.json');
     const cached = new Date('2000-01-01T00:00:00Z');
-    const entry = 'scripts/cpp/build.mjs';
-    const env = {...process.env, TH_BUILD_JOBS: '1', TH11_CORE_TEST_OUTPUT: out, EAGLER_COMMON_ROOT: join(root, 'common')};
+    const game = port.replace(/-mp$/, '');
+    const moved = existsSync(join(root, 'tests', game, 'web/cpp/core-exports.cpp'));
+    const fixtures = moved ? '../../../tests/' + game + '/web' : 'tests';
+    const entry = moved ? '../../../tests/runtime/wasi-comparison.mjs' : 'scripts/cpp/build.mjs';
+    const env = {...process.env, TH_BUILD_JOBS: '1', EAGLER_TEST_PORT: port,
+      [game.toUpperCase() + '_CORE_TEST_OUTPUT']: out, EAGLER_COMMON_ROOT: join(root, 'common')};
     if (port.startsWith('th17') && !env.TH17_WASI_CXX) {
       env.TH17_WASI_CXX = resolve(env.WASI_SDK_ROOT, 'bin', process.platform === 'win32' ? 'clang++.exe' : 'clang++');
     }
     cpSync(join(root, 'tools/build'), join(checkout, 'tools/build'), {recursive: true});
-    for (const file of [entry, 'tests/cpp/helpers.mjs', 'target.json', 'scripts/native/machine.mjs', 'scripts/native/pe.mjs']) {
+    if (moved) {
+      for (const file of ['tests/runtime/web-target.mjs', 'tests/' + game + '/web/target.mjs']) {
+        cpSync(join(root, file), join(checkout, file));
+      }
+    }
+    for (const file of [entry, fixtures + '/cpp/helpers.mjs', 'target.json', 'scripts/native/machine.mjs', 'scripts/native/pe.mjs']) {
       cpSync(join(root, 'ports', port, 'web', file), join(web, file));
     }
     delete env.TH11_CORE_TEST_FILE;
@@ -45,7 +59,7 @@ for (const port of [...ports].sort()) {
     }
     const graphics = '../portable/sdl/GraphicsState.hpp';
     const pixel = 'cpp/renderer/PixelFormat.hpp';
-    const snapshot = 'tests/world-snapshot.hpp';
+    const snapshot = fixtures + '/world-snapshot.hpp';
     write(graphics, '#define USE_PIXEL_HEADER 1');
     write(pixel, 'constexpr int format = 1;');
     write(snapshot, 'constexpr int seed = 17;');
@@ -57,13 +71,13 @@ for (const port of [...ports].sort()) {
       constexpr int format = 3;
       #endif`);
     write('cpp/game/Texture.cpp', '#include "Texture.hpp"\nint texture() { return format; }');
-    write('tests/cpp/core-exports.cpp', `#include "../world-snapshot.hpp"
+    write(fixtures + '/cpp/core-exports.cpp', `#include "../world-snapshot.hpp"
       int texture();
       extern "C" __attribute__((export_name("format"))) int read_format() { return texture(); }
       extern "C" __attribute__((export_name("seed"))) int read_seed() { return seed; }`);
 
     function build() {
-      return spawnSync(process.execPath, [entry, '--test'], {cwd: web, windowsHide: true, encoding: 'utf8', env});
+      return spawnSync(process.execPath, [entry, moved ? port : '--test'], {cwd: web, windowsHide: true, encoding: 'utf8', env});
     }
     function check(expected, count) {
       const run = build();
@@ -106,7 +120,7 @@ for (const port of [...ports].sort()) {
 
     function consume() {
       return spawnSync(process.execPath, ['--input-type=module', '-e', `
-        import {core} from './tests/cpp/helpers.mjs';
+        import {core} from './${fixtures}/cpp/helpers.mjs';
         const {format, seed} = await core();
         console.log(JSON.stringify([format(), seed()]));
       `], {cwd: web, windowsHide: true, encoding: 'utf8', env});

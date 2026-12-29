@@ -34,7 +34,8 @@ const run=args=>{
  return new Promise((resolveRun,reject)=>{const p=spawn('python',[emcc,...(response?['@'+response]:args)],{cwd:root,env,windowsHide:true,stdio:['ignore','pipe','pipe']});let log='';for(const s of [p.stdout,p.stderr])s.on('data',b=>{log+=b;process.stdout.write(b);});p.on('error',reject);p.on('exit',code=>code?reject(Error('TH15 SDL build failed '+code+'\n'+log)):resolveRun());}).finally(()=>{if(response)unlinkSync(response);});
 };
 const files=dir=>readdirSync(resolve(root,dir),{withFileTypes:true}).flatMap(e=>e.isDirectory()?files(dir+'/'+e.name):e.name.endsWith('.cpp')?[resolve(root,dir,e.name)]:[]);
-const source=[...files('cpp/game'),...files('cpp/sdl'),...(release?[]:[resolve(root,'tests/sdl/application-exports.cpp')]),resolve(workspace,'portable/sdl/Renderer.cpp')];
+if (!release) common.push('-I'+root);
+const source=[...files('cpp/game'),...files('cpp/sdl'),...(release?[]:[resolve(root,'../../../tests/th15/web/sdl/application-exports.cpp')]),resolve(workspace,'portable/sdl/Renderer.cpp')];
 if(thprac)source.push(...['imgui.cpp','imgui_draw.cpp','imgui_tables.cpp','imgui_widgets.cpp','imgui_freetype.cpp'].map(p=>resolve(imgui,p)));
 const headers=sdlRuntimeHeaders(commonInclude,[
  ...headerInputs(resolve(root,'cpp'),imgui,resolve(workspace,'portable/sdl'),resolve(workspace,'portable/input')),

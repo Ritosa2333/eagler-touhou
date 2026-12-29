@@ -72,13 +72,8 @@ bool FrameDriver::Replay()
         {
             auto from = mismatch;
             const auto restored = Restore(mismatch, last, from);
-            if (restored == RestoreResult::RetiredStage && !Replaying())
-            {
-                // Preserve the titles' stage transition policy. A partial
-                // replay, in contrast, can never be accepted as live state.
-                core_.ClearRollbackRequest();
-                return true;
-            }
+            // A retired stage has no checkpoint to correct the world. Keep
+            // the mismatch pending and stop before committing predicted input.
             if (restored != RestoreResult::Restored || !timeline_.Rewind(core_, from))
                 return false;
         }

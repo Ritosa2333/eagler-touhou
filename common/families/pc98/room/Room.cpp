@@ -39,6 +39,11 @@ RoomRules RulesFor(unsigned title,const Setup& launch,const Json& settings) {
     }
     if (settings.contains("initialSpares")) rules.spares=Setup::Number(settings.at("initialSpares"),9);
     if (settings.contains("initialBombs")) rules.bombs=Setup::Number(settings.at("initialBombs"),9);
+    if (title==4) {
+        for (auto shot:rules.loadouts) if (shot>3) throw std::runtime_error("Invalid TH04 loadout");
+        if (rules.spares>5 || rules.bombs>2 || launch.challenge)
+            throw std::runtime_error("Unsupported TH04 launch settings");
+    }
     rules.spectator=launch.spectator;
     if (title==1 && settings.contains("ballCount")) {
         rules.balls=Setup::Number(settings.at("ballCount"),9);
@@ -50,19 +55,24 @@ RoomRules RulesFor(unsigned title,const Setup& launch,const Json& settings) {
     return rules;
 }
 
-std::string Header(const Setup& launch,const RoomRules& rules) {
-    return Json{{"game","0"+std::to_string(rules.title)},{"players",rules.players},
+std::string Header(const Setup& launch,const RoomRules& rules,bool japanese) {
+    auto header=Json{{"game","0"+std::to_string(rules.title)},{"players",rules.players},
         {"runtimeGeneration",launch.generation},{"session",launch.session},{"difficulty",rules.difficulty},
         {"ballCount",rules.balls},{"loadouts",rules.loadouts},{"seed",rules.seed},{"mode",launch.mode},
         {"delay",launch.delay},{"focus",rules.focus},{"rapidFire",rules.rapid},{"hitboxes",rules.hitboxes},
         {"restrictSpeed",rules.restrictSpeed},{"challenge",rules.challenge},{"keepBullets",rules.keepBullets},
-        {"spares",rules.spares},{"bombs",rules.bombs},{"spectatorInputOnly",true}}.dump();
+        {"spares",rules.spares},{"bombs",rules.bombs},{"spectatorInputOnly",true}};
+    // These two disk editions contain different original files. Keep
+    // language-independent titles on their existing negotiated identity.
+    if (rules.title==4) header["disk"]=japanese?"jp":"zh";
+    return header.dump();
 }
 }
 
 struct Room::Impl {
     Setup launch;
     RoomRules rules;
+    bool japanese;
     netplay::RoomHost host;
     std::string code;
     netplay::RoomRestart restart;
@@ -77,11 +87,11 @@ struct Room::Impl {
     bool restartHeld=false,declineHeld=false;
     bool started=false;
 
-    Impl(unsigned title,const Json& data,const std::string& generation)
-        : launch(data,Product(title),title==2?4:3),rules(RulesFor(title,launch,data.at("room"))),
+    Impl(unsigned title,const Json& data,const std::string& generation,bool jp)
+        : launch(data,Product(title),(title==2 || title==4)?4:3),rules(RulesFor(title,launch,data.at("room"))),japanese(jp),
           host(Product(title),launch.relay,launch.client,launch.run),code(data.at("code").get<std::string>()),
           restart(code,generation,launch.client,launch.run,rules.players,rules.seat,rules.spectator),
-          transport(Product(title),{true,false}),session(transport),spectators(Header(launch,rules)) {
+          transport(Product(title),{true,false}),session(transport),spectators(Header(launch,rules,japanese)) {
         if (launch.generation!=generation) throw std::runtime_error("PC-98 requires the prepared Runtime generation");
     }
 
@@ -92,7 +102,7 @@ struct Room::Impl {
         }
         // Bind every seat to the installed generation and negotiated room
         // rules, independent of display language, local saves or audio level.
-        const auto abi=io::RoomSessionIdentity(Header(launch,rules))[1];
+        const auto abi=io::RoomSessionIdentity(Header(launch,rules,japanese))[1];
         if (!session.Begin(rules,launch.session,abi,launch.mode,launch.delay,SDL_GetTicks()) ||
             !transport.Connect(launch.relay.c_str(),rules.seat,rules.players,true))
             throw std::runtime_error("Cannot start PC-98 room: "+transport.LastError());
@@ -124,7 +134,7 @@ struct Room::Impl {
         url.replace(key,end-key,std::to_string(launch.run));
         const auto product=Product(rules.title);
         launch.session=io::RoomSessionIdentity(product+":"+product+"-"+code+":"+std::to_string(launch.run));
-        spectators=Spectator(Header(launch,rules));
+        spectators=Spectator(Header(launch,rules,japanese));
         game.Restart();
         Begin();
         if (trace) {
@@ -259,7 +269,8 @@ bool Room::Prepare(const Options& options,unsigned title,const char* target,std:
 #endif
     if (text.size()>32*1024) throw std::runtime_error("PC-98 room setup too large");
     const auto generation=Generation(title,target);
-    room.reset(new Room(std::make_unique<Impl>(title,Json::parse(text),generation)));
+    room.reset(new Room(std::make_unique<Impl>(title,Json::parse(text),generation,
+                                             options.language=="ja" || options.language=="jp")));
     return true;
 } catch (const std::exception& error) {
     std::fprintf(stderr,"%s\n",error.what());

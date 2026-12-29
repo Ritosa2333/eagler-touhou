@@ -628,6 +628,14 @@ function getRun(room, runId) {
   return run;
 }
 
+function lobbyOwnsStart(room, runId, run) {
+  return !run.route && !run.ended && room.lobby.phase === 'starting' &&
+    String(room.lobby.startSerial) === String(runId) &&
+    run.lobbyClientIds?.every((id, player) => room.lobby.seats[player]?.clientId === id &&
+      (room.lobbyClients.has(id) || room.lobbyDisconnectTimers.has(id))) &&
+    !run.lobbyClientIds.every(id => run.returnedLobbyClients.has(id));
+}
+
 function maybeDeleteRun(room, runId, run) {
   if (run.signalReconnectTimer && !run.ended && !run.releasedPlayers?.size) return;
   if (
@@ -646,11 +654,7 @@ function maybeDeleteRun(room, runId, run) {
   }
   // The Launcher still owns a run while its players load their runtimes.
   // Expiring spectator admission must not retire that pending start.
-  if (!run.route && !run.ended && room.lobby.phase === 'starting' &&
-      String(room.lobby.startSerial) === String(runId) &&
-      run.lobbyClientIds?.every((id, player) => room.lobby.seats[player]?.clientId === id &&
-        (room.lobbyClients.has(id) || room.lobbyDisconnectTimers.has(id))) &&
-      !run.lobbyClientIds.every(id => run.returnedLobbyClients.has(id))) return;
+  if (lobbyOwnsStart(room, runId, run)) return;
   if (run.routeTimer) clearTimeout(run.routeTimer);
   clearTimeout(run.restartVote?.timer);
   if (run.spectatorGraceTimer) clearTimeout(run.spectatorGraceTimer);
@@ -1059,6 +1063,15 @@ function maybeStartRouteTimer(roomId, runId, room, run) {
     run.nat4 ? Math.max(7500, rtcTimeoutMs) : rtcTimeoutMs;
   run.routeTimer = setTimeout(() => {
     run.routeTimer = null;
+    // A seated player still loading the runtime has opened neither channel.
+    // Once all gameplay sockets exist a missing signal must still fall back.
+    if (waitingForSignaling && lobbyOwnsStart(room, runId, run) &&
+        !run.returnedLobbyClients.size && !run.releasedPlayers?.size && !run.disconnectedPlayers?.size &&
+        run.lobbyClientIds.some((id, player) => !run.clients.has(player) && !run.signalClients.has(player) &&
+          run.memberIds.get(id) === roomDirectory.memberIdFor(roomId, id))) {
+      maybeStartRouteTimer(roomId, runId, room, run);
+      return;
+    }
     run.rtcFailed = true;
     run.rtcFailureReason = waitingForSignaling ? 'A player did not join WebRTC signaling' : 'WebRTC connection timed out';
     maybeResolveRoute(roomId, runId, room, run);

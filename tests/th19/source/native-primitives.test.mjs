@@ -1,7 +1,7 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import { readFileSync } from 'node:fs';
-import { nativeTimerStep } from '../../../ports/th19/tools/replay/native-timer.mjs';
+import { nativeTimerStep } from './native-timer.mjs';
 import { nativeRandomStep } from '../../../ports/th19/tools/replay/junowen-format.mjs';
 const fixture = JSON.parse(readFileSync(new URL('./fixtures/native-primitives.json', import.meta.url), 'utf8'));
 

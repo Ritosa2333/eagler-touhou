@@ -19,6 +19,7 @@ public:
     Content& operator=(const Content&) = delete;
     ~Content();
 
+    std::filesystem::path Workspace();
     std::filesystem::path Open(std::filesystem::path source, std::string_view game, std::string_view prefix);
 
 private:

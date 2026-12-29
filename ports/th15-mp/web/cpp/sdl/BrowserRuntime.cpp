@@ -170,6 +170,10 @@ bool mp_apply_confirmed(const Netplay::SpectatorFramePacket& packet,bool histori
  if(!app->step(mp_menu.held,mp_menu.pressed,mp_menu.repeated,60,false)){last_error=app->failure;return false;}
  return true;
 }
+bool mp_results_pending(){
+ return !network.ReadOnly()&&(app->title||app->ending||app->pending_destination==15||
+    (app->pause&&(app->pause->state.screen==PauseScreen::GameOver||app->pause->state.screen==PauseScreen::Results)));
+}
 bool mp_tick(u32 held,bool physical=true,bool forward=true){
  if(mp_local_results){
   if(!network.Pump(false)){last_error=network.Error();return false;}
@@ -279,22 +283,28 @@ bool mp_tick(u32 held,bool physical=true,bool forward=true){
   journal.valid=true;
   if(!network.MarkSimulated(frame,decision)){last_error=network.Error();return false;}
   mp_boundary.completed(frame);
+  const bool terminal=app->exiting||mp_results_pending();
   if(replaying){
    ++mp_replayed_frames;
-   if(network.NextFrame()==network.CorrectionEnd()&&!network.EndCorrection()){
+   // The corrected exit may precede the old prediction frontier. Only a
+   // fully confirmed step may discard the remaining predicted tail.
+   const bool corrected_exit=terminal&&!tentative;
+   if((corrected_exit||network.NextFrame()==network.CorrectionEnd())&&!network.EndCorrection(corrected_exit)){
     last_error="TH15 replay did not reach the live frame";return false;
    }
   }
   if(!mp_commit_frames())return false;
   // Test whether this was a recovery tick before advancing it. Finishing the
   // final replay must still allow the new frame that follows it.
-  if(!replaying||app->exiting||app->pending_load)break;
+  if(!replaying||terminal||app->pending_load)break;
  }
 
  // Rankings and stored names belong to each browser, after the common ending fence.
- if(!network.ReadOnly()&&(app->title||app->ending||app->pending_destination==15||
-    (app->pause&&(app->pause->state.screen==PauseScreen::GameOver||app->pause->state.screen==PauseScreen::Results)))){
-  if(!network.Finish(false,true)&&*network.Error()){last_error=network.Error();return false;}
+ if(mp_results_pending()){
+  if(!network.Finish(false,true)){
+   if(*network.Error()){last_error=network.Error();return false;}
+   return true;
+  }
   if(!mp_finish_recording())return false;
  }
  if(app->exiting)return mp_finish_run();return true;
@@ -921,7 +931,7 @@ EMSCRIPTEN_KEEPALIVE void th15_touch_stick(float x,float y){using namespace th15
 #if TH15_DEVELOPMENT_HARNESS
 // Diagnostic ownership observations; excluded from player release builds.
 #if TH15_MULTIPLAYER
-#include "../../tests/sdl/rollback-performance.inc"
+#include "rollback-performance.inc"
 #endif
 EMSCRIPTEN_KEEPALIVE const int* th15_probe_practice_state(){using namespace th15::sdl;static std::array<int,20> v{};v.fill(0);if(app){const auto& p=app->practice;v={p.enabled,p.menu,p.accepted,p.cancelled,p.advanced_visible,p.tracker_visible,p.menu_visible,p.active,p.replay,p.configured.section,p.run.section,p.assisted,p.input.fast_retry_count_down,p.input.enable_fast_retry,p.show_keyboard_monitor,p.configured.reisen_shield,p.run.reisen_shield,int(p.misses),int(p.bombs),p.configured.stage};}return v.data();}
 EMSCRIPTEN_KEEPALIVE const int* th15_probe_practice_options(){using namespace th15::sdl;static std::array<int,13> v{};if(app){const auto& p=app->practice;v={p.input.disable_xkey,p.input.disable_shiftkey,p.input.disable_zkey,p.input.force_shiftkey,p.input.enable_fast_retry,p.show_keyboard_monitor,p.map_inf_life_to_no_continue,p.shooting_down_rate,p.force_boss_move_down,p.disable_master_display,p.show_lock_timer,p.all_clear_bonus,p.flip_screen_y};}return v.data();}

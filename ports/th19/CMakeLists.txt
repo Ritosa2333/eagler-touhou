@@ -1,5 +1,6 @@
 cmake_minimum_required(VERSION 3.27)
 project(th19 LANGUAGES C CXX)
+option(BUILD_TESTING "Build TH19 tests" OFF)
 
 include(portable/sdl/Runtime.cmake)
 
@@ -19,11 +20,5 @@ endif()
 
 include(CTest)
 if(BUILD_TESTING AND NOT CMAKE_CROSSCOMPILING)
-    set(TH19_TEST_ARCHIVE "" CACHE FILEPATH "Locally supplied TH19 DATA for the SDL integration test")
-    if(TH19_TEST_ARCHIVE)
-        add_executable(th19_session_test ../../tests/th19/native-session.cpp)
-        target_link_libraries(th19_session_test PRIVATE th19_sdl OpenGL::GLES3)
-        add_test(NAME th19_session COMMAND th19_session_test --archive "${TH19_TEST_ARCHIVE}"
-            --content "${EAGLER_COMMON_ROOT}" --save "${CMAKE_CURRENT_BINARY_DIR}/test-saves" --no-music)
-    endif()
+    include("../../tests/th19/native.cmake")
 endif()

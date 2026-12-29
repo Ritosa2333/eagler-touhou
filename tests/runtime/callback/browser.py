@@ -31,6 +31,8 @@ def fixture_handler(game):
             # Keep /tests/*.html on the same origin as /build-*/ and /assets/.
             # The HTTP root remains the selected port, never the full workspace.
             route = urlsplit(path).path
+            if game == "th06" and route == "/tests/legacy-preload-slots.mjs":
+                return str(ROOT / "common/contracts/legacy-preload-slots.mjs")
             if route.startswith("/tests/"):
                 name = route.removeprefix("/tests/")
                 if name == Path(name).name and name.endswith(".html"):

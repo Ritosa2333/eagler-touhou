@@ -454,6 +454,7 @@ void main() {
       'difficulty': 3,
       'inputDelay': 4,
       'predictionReserve': 2,
+      'spectatorCount': 0,
       'seats': [
         {'loadout': 0},
         {'loadout': 1},

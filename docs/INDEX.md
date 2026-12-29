@@ -2,7 +2,7 @@
 
 第一次阅读请从[文档首页](README.md)开始。
 
-本表按用途列出 736 份文档，包括许可和历史记录。运行 `npm run docs:index` 更新。
+本表按用途列出 738 份文档，包括许可和历史记录。运行 `npm run docs:index` 更新。
 
 | 类别 | 路径 | 标题 |
 | --- | --- | --- |
@@ -109,7 +109,7 @@
 </details>
 
 <details>
-<summary>许可证与声明（189）</summary>
+<summary>许可证与声明（191）</summary>
 
 | 类别 | 路径 | 标题 |
 | --- | --- | --- |
@@ -160,6 +160,8 @@
 | 许可证与声明 | [ports/th03/src/licenses/TinySoundFont.LICENSE](../ports/th03/src/licenses/TinySoundFont.LICENSE) | TinySoundFont |
 | 许可证与声明 | [ports/th03/src/licenses/unifont.LICENSE](../ports/th03/src/licenses/unifont.LICENSE) | unifont |
 | 许可证与声明 | [ports/th03/src/licenses/ymfm.LICENSE](../ports/th03/src/licenses/ymfm.LICENSE) | ymfm |
+| 许可证与声明 | [ports/th04/src/licenses/DOSBox-X.COPYING](../ports/th04/src/licenses/DOSBox-X.COPYING) | DOSBox X |
+| 许可证与声明 | [ports/th04/src/licenses/SDL2.LICENSE.txt](../ports/th04/src/licenses/SDL2.LICENSE.txt) | SDL2.LICENSE |
 | 许可证与声明 | [ports/th04/web/room-ui-assets/LICENSE.txt](../ports/th04/web/room-ui-assets/LICENSE.txt) | MIT License |
 | 许可证与声明 | [ports/th04/web/vendor/dosbox-x/LICENSE](../ports/th04/web/vendor/dosbox-x/LICENSE) | LICENSE |
 | 许可证与声明 | [ports/th04/web/vendor/dosbox-x/NOTICE.md](../ports/th04/web/vendor/dosbox-x/NOTICE.md) | DOSBox-X / js-dos runtime for TH04 |

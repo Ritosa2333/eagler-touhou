@@ -3,15 +3,20 @@ from __future__ import annotations
 """Real th06/th07 native Replay spectator restore and playback controls.
 
 Run from the repository root after building the web targets. The browser test
-requires Python Playwright and the local relay's Node dependencies.
+requires Python Playwright and the local relay's Node dependencies. Each
+selected game's root must also provide assets/msgothic.ttc and its local
+assets/th06.data or assets/th07.dat.
 
     $env:EAGLER_WORKSPACE = (Get-Location).Path
     $env:TH_EAGLER_TH06_ROOT = Join-Path $env:EAGLER_WORKSPACE 'ports/th06'
     $env:TH_EAGLER_TH07_ROOT = Join-Path $env:EAGLER_WORKSPACE 'ports/th07'
     $env:EAGLER_RELAY_ROOT = Join-Path $env:EAGLER_WORKSPACE 'services/relay'
+    python -u tests/th07/netplay-spectator-stage2-browser.py th06 th07 --players-only --rtc
     python -u tests/th07/netplay-spectator-stage2-browser.py th06 th07 --force-relay
     python -u tests/th07/netplay-spectator-stage2-browser.py th06 th07 --players=3
 
+The spectator checks require TH_DEV_TOOLS for the matching initial replay
+state. The player-only boundary check runs with the normal multiplayer build.
 Stage 2 late joining verifies native Replay initialization and the following
 600 ticks, automatic segment following, pause, cross-stage seek and live input.
 """
@@ -165,7 +170,7 @@ def snapshot(page, frame: int) -> dict:
         """async frame => {
           const artifact = await (globalThis.__spectatorRuntimeArtifact || Promise.resolve(null));
           const runtime = document.getElementById('runtime')?.contentWindow;
-          const transport = runtime?.__th06PeerTransport || runtime?.__th07PeerTransport;
+          const transport = runtime?.__eaglerPeerTransport;
           const native = runtime?.Module;
           let nativePlayback = null;
           const readPlayback = native?._th06_mp_spectator_state || native?._th07_mp_spectator_state;
@@ -199,7 +204,7 @@ def snapshot(page, frame: int) -> dict:
             checkpointFrame: Number(runtime?.__eaglerNetplayLanCheckpointFrame ?? -1),
             checkpointHash: String(runtime?.__eaglerNetplayLanCheckpointHash || ''),
             checkpointStage: Number(runtime?.__eaglerNetplayLanCheckpointStage ?? -1),
-            checkpointConfirmed: Number(runtime?.__eaglerNetplayLanCheckpointConfirmed ?? -1),
+            checkpointConfirmed: Number(runtime?.__stageConfirmed ?? runtime?.__eaglerNetplayLanCheckpointConfirmed ?? -1),
             checkpointPredictedMask: Number(runtime?.__eaglerNetplayLanCheckpointPredictedMask ?? -1),
             checkpointCaptureFrame: Number(runtime?.__eaglerNetplayLanCheckpointCaptureFrame ?? -1),
             checkpointCaptureHash: String(runtime?.__eaglerNetplayLanCheckpointCaptureHash || ''),
@@ -404,9 +409,50 @@ def wait_live_window(game, source_pages, viewer, baseline_position: int,
                          f"{latest}")
 
 
+def verify_player_transition(game, pages, failures, route):
+    deadline = time.monotonic() + 1200
+    target = 300
+    checked = False
+    progress = 0
+    while time.monotonic() < deadline:
+        values = [snapshot(page, target) for page in pages]
+        if any(failures) or any(v["hostFailure"] or v["failed"] for v in values):
+            raise AssertionError(f"stage transition failed: {failures} {values}")
+        frontier = min(min(v["frame"], v["confirmed"]) for v in values)
+        if frontier >= progress:
+            print(f"{game.upper()} players frame={frontier} "
+                  f"stages={[v['highestStage'] for v in values]} "
+                  f"rollback={[v['rollback'] for v in values]}", flush=True)
+            progress += 300
+        if frontier >= target:
+            if any(v['route'] != route or v['spectator'] for v in values):
+                raise AssertionError(f"unexpected player route: {values}")
+            hashes = [v['hash'] for v in values]
+            if not all(hashes) or len(set(hashes)) != 1:
+                raise AssertionError(f"player mismatch at {target}: {values}")
+            if checked:
+                print(f"{game.upper()} stage transition PASS frame={target} hash={hashes[0]} "
+                      f"rollback={[v['rollback'] for v in values]}", flush=True)
+                return
+            if all(v["stageTransition"] and v["checkpointFrame"] > 0 for v in values):
+                frame = values[0]["checkpointFrame"]
+                for value in values:
+                    if (value["highestStage"] != 2 or value["checkpointFrame"] != frame or
+                            not value["checkpointHash"] or value["checkpointHash"] != values[0]["checkpointHash"]):
+                        raise AssertionError(f"unequal Stage 2 starts: {values}")
+                    if not frame - 1 <= value["checkpointConfirmed"] < 0xffffffff:
+                        raise AssertionError(f"Stage 1 still had unconfirmed frames: {values}")
+                print(f"{game.upper()} stage 2 start={frame} hash={values[0]['checkpointHash']} "
+                      f"confirmed={[v['checkpointConfirmed'] for v in values]}", flush=True)
+                target = (frame // 20 + 4) * 20
+                checked = True
+        time.sleep(.25)
+    raise AssertionError(f"stage transition timed out: {values}")
+
+
 def run_game(game: str, force_relay: bool, spectator_delay_ms: int = 0,
              retry_continue: bool = False, browser_channel: str | None = None,
-             player_count: int = 2) -> None:
+             player_count: int = 2, players_only: bool = False) -> None:
     root = port_root(game)
     runtime_build = "build-web-th07-netplay-replay-audit"
     runtime_wasm_sha256 = ""
@@ -446,10 +492,10 @@ def run_game(game: str, force_relay: bool, spectator_delay_ms: int = 0,
     spectator_id = "spectator_0003"
     env = os.environ.copy()
     env.update({
-        "TH07_RELAY_HOST": "127.0.0.1",
-        "TH07_RELAY_PORT": str(relay_port),
-        "TH07_STUN_URLS": "",
-        "TH07_RTC_TIMEOUT_MS": "1000" if force_relay else "4500",
+        "EAGLER_NETPLAY_RELAY_HOST": "127.0.0.1",
+        "EAGLER_NETPLAY_RELAY_PORT": str(relay_port),
+        "EAGLER_NETPLAY_STUN_URLS": "",
+        "EAGLER_NETPLAY_RTC_TIMEOUT_MS": "1000" if force_relay else "4500",
     })
     http = subprocess.Popen(
         server_command(game, http_port),
@@ -491,11 +537,27 @@ def run_game(game: str, force_relay: bool, spectator_delay_ms: int = 0,
             pages = []
             failures = [""] * (player_count + 1)
             member_ids = ["member_p1_000001", "member_p2_000002", "member_p3_000003"]
-            for index in range(player_count + 1):
+            for index in range(player_count if players_only else player_count + 1):
                 context = browser.new_context()
                 if force_relay:
                     context.add_init_script("delete globalThis.RTCPeerConnection")
                 page = context.new_page()
+                if players_only and game == "th07":
+                    # TH06 publishes this value with the checkpoint already.
+                    # Record the remote frontier in the same synchronous tick
+                    # that registers stage 2, before the next packet can arrive.
+                    page.add_init_script("""(() => {
+                      let highest;
+                      Object.defineProperty(globalThis, "__eaglerNetplayLanHighestStage", {
+                        configurable: true,
+                        get() { return highest; },
+                        set(stage) {
+                          if (stage === 2 && highest === 1)
+                            globalThis.__stageConfirmed = globalThis.__eaglerNetplayLanConfirmed;
+                          highest = stage;
+                        }
+                      });
+                    })();""")
                 page.add_init_script("""(() => {
                   globalThis.__spectatorPlaybackReport = null;
                   addEventListener('message', event => {const m=event.data||{};
@@ -516,12 +578,14 @@ def run_game(game: str, force_relay: bool, spectator_delay_ms: int = 0,
                 if is_initial_viewer and spectator_delay_ms > 0:
                     time.sleep(spectator_delay_ms / 1000.0)
                 query = {
+                    "managedData": 1,
                     "player": index if not is_initial_viewer else 0,
                     "players": player_count,
                     "relay": relay_query + ("&member=" + (member_ids[index] if not is_initial_viewer else "member_view_0003")) + ("&spectator=" + spectator_id if is_initial_viewer else ""),
                 }
                 if game == "th06":
                     query["runtimeBuild"] = runtime_build
+                    query["frames"] = 12000
                 if not is_initial_viewer:
                     query["stage"] = "1"
                 if retry_continue and game == "th06":
@@ -531,8 +595,6 @@ def run_game(game: str, force_relay: bool, spectator_delay_ms: int = 0,
                 page.goto(f"{host}?{urllib.parse.urlencode(query)}", wait_until="load", timeout=30_000)
 
             player_pages = pages[:player_count]
-            initial_viewer = pages[player_count]
-            viewers = [initial_viewer]
 
             checkpoint = 900 if retry_continue and game == "th06" else 300
             endpoint_artifacts = [snapshot(page, checkpoint) for page in pages]
@@ -541,6 +603,11 @@ def run_game(game: str, force_relay: bool, spectator_delay_ms: int = 0,
             print(f"{game.upper()} served runtime artifact identity: "
                   f"{[(v['servedRuntimeBuild'], v['servedWasmUrl'], v['servedWasmSha256'], v['runtimePath']) for v in endpoint_artifacts]}",
                   flush=True)
+            if players_only:
+                verify_player_transition(game, pages, failures, "relay" if force_relay else "rtc")
+                return
+            initial_viewer = pages[player_count]
+            viewers = [initial_viewer]
             deadline = time.time() + 180
             values = None
             next_status = time.time()
@@ -686,6 +753,7 @@ def run_game(game: str, force_relay: bool, spectator_delay_ms: int = 0,
             late_viewer.on("pageerror", lambda error, i=late_failure_index:
                     failures.__setitem__(i, f"late spectator: {error}"))
             query = {
+                "managedData": 1,
                 "player": 0, "players": player_count,
                 "relay": relay_query + "&member=member_view_0004&spectator=" + late_id,
                 "spectator": 1, "spectatorId": late_id,
@@ -986,7 +1054,7 @@ def main() -> int:
         if value.startswith("--browser-channel="):
             browser_channel = value.split("=", 1)[1]
             continue
-        if value in {"--rtc", "--force-relay", "--debug-fast-stage2-restore"}:
+        if value in {"--rtc", "--force-relay", "--debug-fast-stage2-restore", "--players-only"}:
             continue
         if value == "--retry":
             retry_continue = True
@@ -1003,12 +1071,15 @@ def main() -> int:
             spectator_delay_ms = max(0, int(value.split("=", 1)[1]))
             continue
         games.append(value)
+    if "--players-only" in sys.argv and (retry_continue or spectator_delay_ms or
+                                        "--debug-fast-stage2-restore" in sys.argv):
+        raise SystemExit("--players-only cannot select spectator checks")
     games = games or ["th06", "th07"]
     for game in games:
         if game not in {"th06", "th07"}:
             raise SystemExit(f"unknown game: {game}")
         run_game(game, force_relay, spectator_delay_ms, retry_continue,
-                 browser_channel, player_count)
+                 browser_channel, player_count, "--players-only" in sys.argv[1:])
     return 0
 
 

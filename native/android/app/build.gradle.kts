@@ -1,4 +1,5 @@
 import groovy.json.JsonSlurper
+import java.security.MessageDigest
 
 plugins {
     id("com.android.application")
@@ -6,7 +7,6 @@ plugins {
     id("dev.flutter.flutter-gradle-plugin")
 }
 
-val runtimeAssets=layout.buildDirectory.dir("generated/native-runtime-assets")
 val catalogFile = layout.projectDirectory.file("../../../common/android/assets/android-runtimes.json")
 @Suppress("UNCHECKED_CAST")
 val runtimeCatalog = JsonSlurper().parseText(providers.fileContents(catalogFile).asText.get()) as Map<String, Any?>
@@ -14,6 +14,43 @@ val runtimeCatalog = JsonSlurper().parseText(providers.fileContents(catalogFile)
 val androidRuntimes = runtimeCatalog.getValue("runtimes") as Map<String, Map<String, Any?>>
 val roomDeps = providers.gradleProperty("eaglerAndroidRoomDeps")
     .orElse(providers.gradleProperty("eaglerTh09RoomDeps"))
+
+val selectedAbis = providers.gradleProperty("target-platform").orElse("android-arm64").get()
+    .split(",").mapNotNull { when (it) {
+        "android-arm64" -> "arm64-v8a"
+        "android-x64" -> "x86_64"
+        else -> null
+    } }.toSet()
+require(selectedAbis.isNotEmpty()) { "Native runtimes support android-arm64 and android-x64" }
+val runtimes = providers.gradleProperty("eaglerAndroidPorts")
+    .orElse(runtimeCatalog.getValue("defaultRuntime") as String).get().split(",")
+require(runtimes.all { it in androidRuntimes }) { "Unsupported Android runtime" }
+
+val roomManifests = androidRuntimes.filterValues { it.getValue("room") != "none" }
+    .mapValues { (runtime, entry) ->
+        val property = "eagler${runtime.replaceFirstChar { it.uppercaseChar() }}RoomManifest"
+        val manifest = providers.gradleProperty(property).orNull?.let { layout.projectDirectory.file(it) }
+        require(manifest == null || runtime in runtimes) { "$property requires the $runtime runtime" }
+        require(entry.getValue("room") != "required" || runtime !in runtimes || manifest != null) {
+            "$runtime requires $property"
+        }
+        manifest
+    }
+
+// Each CMake cache only tracks the notices and room files it generated.
+// Reusing another selection's directory can ship stale files on switching back.
+val assetKey = MessageDigest.getInstance("SHA-256").apply {
+    update(selectedAbis.sorted().joinToString(",").toByteArray())
+    update(runtimes.joinToString(",", prefix = "/").toByteArray())
+    for ((runtime, manifest) in roomManifests) {
+        if (manifest == null) continue
+        val contents = providers.fileContents(manifest).asBytes.orNull
+            ?: error("Missing Android room manifest for $runtime at ${manifest.asFile}")
+        update("/$runtime/${contents.size}/".toByteArray())
+        update(contents)
+    }
+}.digest().take(12).joinToString("") { "%02x".format(it) }
+val runtimeAssets = layout.buildDirectory.dir("generated/native-runtime-assets/$assetKey")
 
 android {
     testBuildType="release"
@@ -43,19 +80,10 @@ android {
         testInstrumentationRunner="com.touhouonline.touhouonline.NativeGameDiagnostics"
         minSdk = flutter.minSdkVersion
         ndk {
-            val requested = providers.gradleProperty("target-platform").orElse("android-arm64").get().split(",")
             abiFilters.clear()
-            abiFilters.addAll(requested.mapNotNull { when (it) {
-                "android-arm64" -> "arm64-v8a"
-                "android-x64" -> "x86_64"
-                else -> null
-            } })
-            require(abiFilters.isNotEmpty()) { "Native runtimes support android-arm64 and android-x64" }
+            abiFilters.addAll(selectedAbis)
         }
         externalNativeBuild { cmake {
-            val runtimes = providers.gradleProperty("eaglerAndroidPorts")
-                .orElse(runtimeCatalog.getValue("defaultRuntime") as String).get().split(",")
-            require(runtimes.all { it in androidRuntimes }) { "Unsupported Android runtime" }
             arguments.addAll(listOf("-DEAGLER_ANDROID_PORT=${runtimes.joinToString(";")}", "-DBUILD_TESTING=OFF", "-DANDROID_STL=c++_shared", "-DEAGLER_ANDROID_ASSET_DIR=${runtimeAssets.get().asFile.absolutePath}"))
             // Keep local source paths opt-in and use the CMake names.
             val localInputs = listOf(
@@ -67,20 +95,10 @@ android {
                     arguments.add("-D$name=${file(path).absolutePath}")
                 }
             }
-            var withRooms = false
-            for ((runtime, entry) in androidRuntimes) {
-                val room = entry.getValue("room") as String
-                if (room == "none") continue
-                val property = "eagler${runtime.replaceFirstChar { it.uppercaseChar() }}RoomManifest"
-                val manifestPath = providers.gradleProperty(property).orNull?.let { file(it).absolutePath }
-                require(manifestPath == null || runtime in runtimes) { "$property requires the $runtime runtime" }
-                require(room != "required" || runtime !in runtimes || manifestPath != null) {
-                    "$runtime requires $property"
-                }
-                arguments.add("-DEAGLER_ANDROID_${runtime.uppercase()}_ROOM_MANIFEST=${manifestPath.orEmpty()}")
-                withRooms = withRooms || manifestPath != null
+            for ((runtime, manifest) in roomManifests) {
+                arguments.add("-DEAGLER_ANDROID_${runtime.uppercase()}_ROOM_MANIFEST=${manifest?.asFile?.absolutePath.orEmpty()}")
             }
-            if (withRooms) {
+            if (roomManifests.values.any { it != null }) {
                 require(roomDeps.isPresent) { "Android multiplayer requires its shared native dependencies" }
                 arguments.add("-DEAGLER_ANDROID_ROOM_DEPS=${file(roomDeps.get()).absolutePath}")
             }

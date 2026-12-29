@@ -15,24 +15,25 @@ const target = sdk ? ['--target=wasm32-wasip1'] : [];
 const compiler = sdk ? resolve(sdk, 'bin/clang++' + suffix) : process.env.CXX || 'g++';
 
 // SoftFloat is a C translation unit shared by both gameplay modes.
-let build;
+const builds = new Map();
 after(() => {
-  if (build) rmSync(build, {recursive: true, force: true});
+  for (const build of builds.values()) rmSync(build, {recursive: true, force: true});
 });
-function softFloat() {
-  if (build) return join(build, 'softfloat.o');
-  build = mkdtempSync(join(tmpdir(), 'th08-arithmetic-'));
+function softFloat(sourceRoot) {
+  if (builds.has(sourceRoot)) return join(builds.get(sourceRoot), 'softfloat.o');
+  const build = mkdtempSync(join(tmpdir(), 'th08-arithmetic-'));
+  builds.set(sourceRoot, build);
   const object = join(build, 'softfloat.o');
   const cc = sdk ? resolve(sdk, 'bin/clang' + suffix) : process.env.CC || 'gcc';
   execFileSync(cc, [...target, '-std=c11', '-O2', '-DSOFTFLOAT_FAST_INT64', '-DINLINE_LEVEL=5',
-    '-c', join(cpp, 'third_party/softfloat.c'), '-o', object], {cwd: build, windowsHide: true, stdio: 'inherit'});
+    '-c', join(sourceRoot, 'third_party/softfloat.c'), '-o', object], {cwd: build, windowsHide: true, stdio: 'inherit'});
   return object;
 }
 
 // The same authored case runs on a local C++17 compiler or the requested WASI SDK.
 // A configured SDK must work. A failed compile or a failed main propagates to Node.
 export async function runCpp(t, name, {
-  sources = [], flags = [], multiplayer = true, game = [], compileOnly = [],
+  sources = [], flags = [], multiplayer = true, game = [], compileOnly = [], sourceRoot = cpp,
 } = {}) {
   const out = mkdtempSync(join(tmpdir(), 'th08-'));
   t.after(() => rmSync(out, {recursive: true, force: true}));
@@ -43,18 +44,18 @@ export async function runCpp(t, name, {
     '-O2', '-std=c++17', '-UNDEBUG', '-fno-exceptions', '-fno-rtti',
     ...(multiplayer ? ['-DTH_ENABLE_MULTIPLAYER_GAMEPLAY=1'] : []),
     '-I' + join(common, 'include'), ...flags,
-    '-I' + cpp, '-I' + join(cpp, 'multiplayer'), '-I' + join(cpp, 'game'),
+    '-I' + sourceRoot, '-I' + join(sourceRoot, 'multiplayer'), '-I' + join(sourceRoot, 'game'),
   ];
   // The two effect owners must also compile in both modes. Linking them would
   // pull in the full renderer, which the slot-routing test does not instantiate.
   for (const unit of compileOnly) {
-    execFileSync(compiler, [...compileFlags, '-c', join(cpp, 'game', unit + '.cpp'),
+    execFileSync(compiler, [...compileFlags, '-c', join(sourceRoot, 'game', unit + '.cpp'),
       '-o', join(out, unit + '.o')], options);
   }
   execFileSync(compiler, [
     ...compileFlags, ...(sdk ? ['-Wl,-z,stack-size=1048576'] : []),
-    ...sources, ...game.map(unit => join(cpp, 'game', unit + '.cpp')),
-    join(import.meta.dirname, name + '-test.cpp'), ...(game.length ? [softFloat()] : []), '-o', program,
+    ...sources, ...game.map(unit => join(sourceRoot, 'game', unit + '.cpp')),
+    join(import.meta.dirname, name + '-test.cpp'), ...(game.length ? [softFloat(sourceRoot)] : []), '-o', program,
   ], options);
   if (!sdk) {
     execFileSync(program, [], options);

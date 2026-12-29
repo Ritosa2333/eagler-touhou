@@ -55,7 +55,14 @@ public:
     bool Begin(const RoomRules& rules,const std::array<std::uint32_t,2>& id,unsigned abi,
                unsigned mode,unsigned delay,std::uint64_t now) {
         const unsigned title=rules.title;
-        if (title<1 || title>3 || rules.players<2 || rules.players>(title==3?2u:3u) ||
+        // The mixed-room browser reactor supports the first three cores.
+        // The native DOSBox-X machine has a separate execution identity.
+#ifdef EAGLER_WASI_BROWSER_PEER
+        constexpr unsigned lastTitle=3;
+#else
+        constexpr unsigned lastTitle=4;
+#endif
+        if (title<1 || title>lastTitle || rules.players<2 || rules.players>(title==3?2u:3u) ||
             rules.seat>=rules.players || mode>2 || delay>9) return false;
         title_=title;
         count_=rules.players;
@@ -67,7 +74,9 @@ public:
         config.localPlayer=std::uint8_t(rules.seat);
         config.sessionId=id[0]|(std::uint64_t(id[1])<<32);
         config.inputDelay=std::uint8_t(delay);
-        config.allowPrediction=mode==0;
+        // A native DOSBox-X continuation includes the worker call stack.
+        // TH04 can only enter a tick after all exact inputs arrive.
+        config.allowPrediction=mode==0 && title!=4;
         config.predictAnalog=false;
         config.recheckPredictionFrontier=true;
         config.maxRollbackFrames=title==3?16:title==2?6:8;

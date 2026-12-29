@@ -53,7 +53,7 @@
 
 ## th08
 
-永夜抄的两版都启用练习和翻译。桌面资源目录包含 `game/th08.dat`、`fonts/` 下的 `cp932.bin`、`blend.bin`、`msgothic.ttc`，以及根目录的 `unifont.otf`。原生音乐选 `--music ogg`、`midi` 或 `none`。OGG 放在 `bgm-ogg/`，MIDI 需要 RtMidi 与可用输出端口。[回放基准](../ports/th08/tools/replay-verifier/golden/manifest.json)中的 Extra 从 `--stage 8` 开始。
+永夜抄的两版都启用练习和翻译。桌面资源目录包含 `game/th08.dat`、`fonts/` 下的 `cp932.bin`、`blend.bin`、`msgothic.ttc`，以及根目录的 `unifont.otf`。原生音乐选 `--music ogg`、`midi` 或 `none`。OGG 放在 `bgm-ogg/`，MIDI 需要 RtMidi 与可用输出端口。[回放基准](../tests/th08/replay-verifier/golden/manifest.json)中的 Extra 从 `--stage 8` 开始。
 
 [跨关时的 Bomb 奖励](../ports/th08-mp/web/cpp/multiplayer/CooperativeResources.hpp)逐席结算。幽冥组、单妖梦或单幽幽子进入下一关时，库存不足三枚就补一枚。[关卡入口](../ports/th08-mp/web/cpp/game/GameplayScene.cpp)保留旧录像的行为。回归时用一席两枚、另一席三枚的组合，再播放修复前的录像。结局与保存菜单由各端自行推进，不能把菜单按键追加到最后一帧对局输入。
 
@@ -152,7 +152,7 @@ node tests/th143/web-preview.mjs ports/th143/web
 
 鬼形兽普通版的增强练习在选完动物灵后打开。练习录像保留起点、阶段和灵体，导入时也识别桌面 thprac 的 `USER/PRAC` 参数。修改分段表后，用[生成器](../ports/th17/portable/generate-thprac.mjs)和同一份 thprac 源码执行 `--check`。
 
-多人录像按章节区分同一关的多次重试。旁观从[关头快照](../ports/th17-mp/web/cpp/multiplayer/StageEntry.cpp)恢复，检查共享动物灵、各席资源与位置、随机数状态和按键边沿。桌面设置 `TH17_TEST_ROOM_STATE=1` 可记录包含世界哈希的状态。比较不同客户端时先核对帧号和本机席位。见[房间对照](../ports/th17-mp/web/tests/multiplayer/room-browser.mjs)、[来源与继承关系](migration/th17mp-eagler-20261106.json)及[第三方声明](../ports/th17-mp/THIRD-PARTY-NOTICES.txt)。
+多人录像按章节区分同一关的多次重试。旁观从[关头快照](../ports/th17-mp/web/cpp/multiplayer/StageEntry.cpp)恢复，检查共享动物灵、各席资源与位置、随机数状态和按键边沿。桌面设置 `TH17_TEST_ROOM_STATE=1` 可记录包含世界哈希的状态。比较不同客户端时先核对帧号和本机席位。见[房间对照](../tests/th17/web/multiplayer/room-browser.mjs)、[来源与继承关系](migration/th17mp-eagler-20261106.json)及[第三方声明](../ports/th17-mp/THIRD-PARTY-NOTICES.txt)。
 
 ## th19
 

@@ -167,6 +167,8 @@ th04-network-fault.json
 !/scripts/
 !/tests/
 !/.gitattributes
+!/CMakeLists.txt
+!/src/
 !/README-UPSTREAM.md
 !/ADAPTATION.md
 !/source-import.json

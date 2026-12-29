@@ -6,6 +6,7 @@ if(EMSCRIPTEN)
 endif()
 
 include("../../common/cmake/NativeCompiler.cmake")
+option(BUILD_TESTING "Build TH16 tests" OFF)
 include(CTest)
 option(EAGLER_BUILD_SDL_HOST "Build the native SDL desktop application" ON)
 
@@ -61,30 +62,8 @@ if(EAGLER_BUILD_SDL_HOST)
     if(NOT ANDROID)
         eagler_install_native_runtime(th16 FONTS)
     endif()
-
-    include("tests/native/AudioDeviceTest.cmake")
-    th16_add_audio_device_test(th16)
 endif()
 
 if(BUILD_TESTING)
-    include("tests/native/CoreTests.cmake")
-endif()
-
-if(BUILD_TESTING AND TARGET th16 AND NOT ANDROID)
-    set(TH16_TEST_ARCHIVE "" CACHE FILEPATH "Optional local th16.dat for the native launcher replay test")
-    set(test_dir "${CMAKE_CURRENT_SOURCE_DIR}/../../tests/th16")
-    add_executable(th16-launcher-font "${test_dir}/launcher-font.cpp")
-    target_include_directories(th16-launcher-font PRIVATE desktop web/cpp ../../common/include)
-    target_link_libraries(th16-launcher-font PRIVATE SDL3::SDL3 nlohmann_json::nlohmann_json)
-    eagler_configure_native_compiler(th16-launcher-font)
-    if(TH16_TEST_ARCHIVE)
-        add_executable(th16-launcher-replay "${test_dir}/launcher-replay.cpp")
-        target_link_libraries(th16-launcher-replay PRIVATE th16_runtime)
-        th16_configure(th16-launcher-replay)
-        set(generator "-DGENERATOR=$<TARGET_FILE:th16-launcher-replay>")
-    endif()
-    add_test(NAME th16-launcher COMMAND ${CMAKE_COMMAND} "-DGAME=$<TARGET_FILE:th16>"
-        "-DEMULATOR=${CMAKE_CROSSCOMPILING_EMULATOR}"
-        "-DCONTENT=${CMAKE_CURRENT_SOURCE_DIR}/../../common" "-DARCHIVE=${TH16_TEST_ARCHIVE}"
-        "-DFONT_READER=$<TARGET_FILE:th16-launcher-font>" ${generator} -P "${test_dir}/launcher.cmake")
+    include("../../tests/th16/native.cmake")
 endif()

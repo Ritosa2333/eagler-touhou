@@ -59,14 +59,16 @@ int main(){
     assert(state==0); // held Shift never donates
     LifeRecipient life;
     assert(life.seat == -1);
-    life.consider(2, false, 0);
-    life.consider(1, true, 4);
-    life.consider(0, false, 0);
+    life.consider(2, false, 0, 16);
+    life.consider(1, true, 4, 16);
+    life.consider(0, false, 0, 16);
     assert(life.seat == 1);
-    life.consider(2, true, 3);
+    life.consider(2, true, 3, 16);
     assert(life.seat == 2);
-    life.consider(0, true, 3);
+    life.consider(0, true, 3, 16);
     assert(life.seat == 0);
+    life.consider(1, true, 3, 1);
+    assert(life.seat == 1); // distance also breaks a tie between two ghosts
     PowerRecipient gift;
     gift.consider(2, 60, 12);
     gift.consider(1, 100, 20);

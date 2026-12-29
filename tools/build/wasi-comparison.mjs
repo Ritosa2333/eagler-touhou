@@ -8,9 +8,9 @@ const clang = process.platform === 'win32' ? 'clang++.exe' : 'clang++';
 
 export async function buildComparison(entry, {
   game, wasm, report, bin, compiler, flagsFor = () => ({}), reportSharedHeaders = false,
+  web = resolve(dirname(entry), '../..'), workspace = dirname(web),
+  fixture = resolve(web, 'tests/cpp/core-exports.cpp'),
 }) {
-  const web = resolve(dirname(entry), '../..');
-  const workspace = dirname(web);
   const out = dirname(wasm);
   const staging = resolve(out, 'game-core-test.tmp.wasm');
   rmSync(staging, {force: true});
@@ -32,7 +32,7 @@ export async function buildComparison(entry, {
   ];
   const sources = readdirSync(resolve(web, 'cpp/game')).filter(file => file.endsWith('.cpp')).sort()
     .map(file => 'cpp/game/' + file);
-  sources.push('tests/cpp/core-exports.cpp');
+  sources.push(relative(web, fixture).replaceAll('\\', '/'));
   const build = createObjectCompiler({
     workspace, cwd: web, command: [command], objects: resolve(out, 'objects'), sources, headers: [],
     commonRoot, inputs: [entry, import.meta.filename], responseDirectory: out,

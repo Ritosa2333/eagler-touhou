@@ -8,4 +8,8 @@ await nativeRoom({
         const match = /TH08_ROOM_FRAME (\d+) 0/.exec(line);
         if (match) return Number(match[1]);
     },
+    spectatorProgress(line) {
+        const match = /TH08_ROOM_FRAME (\d+) 1/.exec(line);
+        if (match) return Number(match[1]);
+    },
 });

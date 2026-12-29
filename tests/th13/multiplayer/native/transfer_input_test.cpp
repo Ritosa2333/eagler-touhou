@@ -4,6 +4,8 @@
 #include <eagler/gameplay/CooperativeRules.hpp>
 #include "movement_fixture.hpp"
 #include "test_paths.hpp"
+#include <memory>
+#include "../../../runtime/cooperative-life-cases.hpp"
 using namespace th13;
 using namespace th13test;
 namespace {
@@ -16,12 +18,13 @@ struct Host final : StageBattleServices {
 struct Provider final : MovementOnly {
     std::vector<u8> stage;
     std::vector<std::string>* animations = nullptr;
+    bool useMovementFixture = false;
     Provider() { std::vector<u8> main; emit(main,0,23,0,0xff,0,{60000});
         emit(main,0,10,0,0xff,0,{}); stage=build_scpt({{"main",main}}, {"enemy.anm","st01enm.anm"}); }
     bool read(const std::string& name,std::vector<u8>& out) override {
         if(name=="transfer.ecl"){out=stage;return true;}
         const char* root = std::getenv("TH13_NATIVE_ASSET_ROOT");
-        if (root && *root) return th13test::read_asset(name, out);
+        if (!useMovementFixture && root && *root) return th13test::read_asset(name, out);
         return MovementOnly::read(name, out);
     }
     bool animation(u32,const std::string& name) override{
@@ -62,10 +65,30 @@ struct Fixture {
     i32 target() { const auto* item = gift(); return item ? item->target_seat : -1; }
     void settle(){for(i32 frame=0;frame<20&&gift();++frame)this->frame();}
 };
+struct LifeSteps {
+    std::unique_ptr<Fixture> game;
+    void reset() {
+        game = std::make_unique<Fixture>();
+        game->provider.useMovementFixture = true;
+        eagler::test::RequireLifeTransfer(game->init(3), "TH13 multiplayer fixture failed to initialize");
+    }
+    void place(unsigned seat, int stock, int x, bool ghost) {
+        game->place(i32(seat), float(x), 400);
+        auto& state = game->battle.seats[seat];
+        state.ghost = state.dead = ghost;
+        game->battle.seat_huds[seat].extra_lives = stock;
+    }
+    void step(unsigned mask) {
+        game->frame((mask & 1) ? 8 : 0, (mask & 2) ? 8 : 0, (mask & 4) ? 8 : 0);
+    }
+    int lives(unsigned seat) const { return game->battle.seat_huds[seat].extra_lives; }
+    bool ghost(unsigned seat) const { return game->battle.seats[seat].ghost; }
+};
 u32 taps(u8 state){return eagler::cooperative::TapCount(state);}
 }
 TEST(gift_not_broadcast) {
-    // Seat 2 offers the gift. Both candidates qualify, but seat 1 is nearer.
+    // Equal stocks. The nearer player receives life on the fifth press.
+    // Power follows seat order and reaches the recipient on pickup.
     for (const u32 button : {8u, 1u}) {
         Fixture f;
         if (!f.init(3)) return;
@@ -82,33 +105,57 @@ TEST(gift_not_broadcast) {
             if (tap) f.frame();
             f.frame(0, 0, button);
         }
-        CHECK_EQ(f.target(), 0);
-        CHECK_EQ(hud[0].extra_lives, 2);
-        CHECK_EQ(hud[0].power, 200);
         const int life = button == 8 ? 1 : 0;
         const int power = button == 1 ? hud[2].power_step : 0;
+        CHECK_EQ(f.target(), life ? 1 : 0);
+        CHECK_EQ(hud[0].extra_lives, 2);
+        CHECK_EQ(hud[0].power, 200);
+        CHECK_EQ(hud[1].extra_lives, 2 + life);
+        CHECK_EQ(hud[1].power, 200);
         CHECK_EQ(hud[2].extra_lives, 2 - life);
         CHECK_EQ(hud[2].power, 200 - power);
         f.battle.defer_item_side = false;
         f.settle();
         CHECK(!f.gift());
         f.frame();
-        CHECK_EQ(hud[0].extra_lives, 2 + life);
+        CHECK_EQ(hud[0].extra_lives, 2);
         CHECK_EQ(hud[0].power, 200 + power);
-        CHECK_EQ(hud[1].extra_lives, 2);
+        CHECK_EQ(hud[1].extra_lives, 2 + life);
         CHECK_EQ(hud[1].power, 200);
         CHECK_EQ(hud[2].extra_lives, 2 - life);
         CHECK_EQ(hud[2].power, 200 - power);
     }
 }
 
+TEST(life_fifth_press_and_corrected_flight) {
+    LifeSteps f;
+    eagler::test::CheckLifeTransfers(f);
+    GameRandom visual{129};
+    multiplayer::WorldState checkpoint;
+    eagler::test::CheckCorrectedLifeTransfer(f,
+        [&] { CHECK(checkpoint.capture(f.game->battle, visual)); },
+        [&] { CHECK(checkpoint.restore(f.game->battle, visual)); });
+    f.reset();
+    f.place(0, 2, 0, false);
+    f.place(1, 2, 18, false);
+    f.place(2, 2, 80, false);
+    f.game->battle.defer_item_side = true;
+    f.game->taps(8);
+    CHECK_EQ(f.lives(0), 1); CHECK_EQ(f.lives(1), 3);
+    CHECK(f.game->gift());
+    f.place(1, 3, 18, true);
+    f.game->battle.defer_item_side = false;
+    f.step(0);
+    CHECK(!f.game->gift());
+    CHECK_EQ(f.lives(0), 1); CHECK_EQ(f.lives(1), 3); CHECK_EQ(f.lives(2), 2);
+}
 TEST(life_five_edges_targeted_no_broadcast) {
     Fixture f;if(!f.init(3))return;f.place(1,20,400);f.place(2,21,400);
     f.battle.defer_item_side=true;
     f.battle.seat_huds[0].extra_lives=3;f.battle.seat_huds[1].extra_lives=0;
     f.taps(8,4);CHECK(!f.gift());CHECK_EQ(f.battle.seat_huds[0].extra_lives,3);
     f.frame();f.frame(8);CHECK_EQ(f.target(),1);
-    CHECK_EQ(f.battle.seat_huds[0].extra_lives,2);
+    CHECK_EQ(f.battle.seat_huds[0].extra_lives,2);CHECK_EQ(f.battle.seat_huds[1].extra_lives,1);
     f.battle.defer_item_side=false;f.settle();CHECK(!f.gift());
     CHECK_EQ(f.battle.seat_huds[0].extra_lives,2);CHECK_EQ(f.battle.seat_huds[1].extra_lives,1);
     CHECK_EQ(f.battle.seat_huds[2].extra_lives,2);
@@ -126,8 +173,17 @@ TEST(life_hold_fire_timeout_distance_boundaries) {
     Fixture edge;if(!edge.init())return;for(i32 tap=0;tap<5;++tap){edge.frame(8);if(tap<4)for(i32 i=0;i<23;++i)edge.frame();}
     edge.settle();CHECK_EQ(edge.battle.seat_huds[0].extra_lives,1);CHECK_EQ(edge.battle.seat_huds[1].extra_lives,3);
     Fixture away;if(!away.init())return;away.taps(8,3);away.place(1,20.01f,400);away.frame();
-    CHECK_EQ(away.battle.seats[0].life_transfer_state,0);away.place(1,20,400);away.taps(8,2);
-    CHECK_EQ(away.battle.seat_huds[0].extra_lives,2);
+    CHECK_EQ(taps(away.battle.seats[0].life_transfer_state),3u);away.place(1,20,400);away.taps(8,2);
+    CHECK_EQ(away.battle.seat_huds[0].extra_lives,1);CHECK_EQ(away.battle.seat_huds[1].extra_lives,3);
+
+    Fixture legacy;if(!legacy.init(3))return;legacy.battle.item_manager.legacy_life_transfers=true;
+    legacy.place(2,80,400);legacy.taps(8,3);legacy.place(1,21,400);legacy.frame();
+    CHECK_EQ(legacy.battle.seats[0].life_transfer_state,0);
+    legacy.place(1,20,400);legacy.place(2,-4,400);legacy.battle.defer_item_side=true;
+    legacy.taps(8);CHECK_EQ(legacy.target(),1);
+    CHECK_EQ(legacy.battle.seat_huds[0].extra_lives,1);CHECK_EQ(legacy.battle.seat_huds[1].extra_lives,2);
+    legacy.battle.defer_item_side=false;legacy.settle();
+    CHECK_EQ(legacy.battle.seat_huds[1].extra_lives,3);CHECK_EQ(legacy.battle.seat_huds[2].extra_lives,2);
 }
 TEST(life_three_seat_priority_and_fixed_donor_order) {
     Fixture tie;if(!tie.init(3))return;tie.place(1,10,400);tie.place(2,-10,400);

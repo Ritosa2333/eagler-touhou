@@ -7,14 +7,16 @@ import {fileURLToPath} from 'node:url';
 import {mkdirSync,createWriteStream,readdirSync,copyFileSync,existsSync,writeFileSync} from 'node:fs';
 import {createServer} from 'node:net';
 import {build} from 'esbuild';
-const project=resolve(fileURLToPath(new URL('../../',import.meta.url))),workspace=resolve(project,'../..');
+const project=resolve(fileURLToPath(new URL('../../',import.meta.url))),workspace=resolve(project,'..');
 const game=process.argv.includes('--th06')?'th06':process.argv.includes('--th07')?'th07':process.argv.includes('--th10')?'th10':'th08';
 const repoOption=process.argv.find(value=>value.startsWith('--repo='));
 if(repoOption&&!['th08','th10'].includes(game))throw Error('--repo is supported by the TH08/TH10 directory Runtime checks only');
-const repo=resolve(repoOption?repoOption.slice('--repo='.length):resolve(workspace,game==='th10'?'worktrees/th10-multiplayer':game+'-eagler'));
+const repo=resolve(repoOption?repoOption.slice('--repo='.length):resolve(workspace,'ports',game+(['th08','th10'].includes(game)?'-mp':'')));
+const drivers=resolve(workspace,'tests',game,'multiplayer');
 const ownerGit=(...args)=>execFileSync('git',['-c','safe.directory='+repo,'-C',repo,...args],{encoding:'utf8',windowsHide:true,stdio:['ignore','pipe','pipe']}).trim();
 const ownerBranch=ownerGit('branch','--show-current');
-if(['th08','th10'].includes(game)&&ownerBranch!=='eagler-mp')throw Error(`${game} MP Replay check requires an eagler-mp checkout; ${repo} is on ${ownerBranch||'detached HEAD'}. Select the MP checkout with --repo=PATH.`);
+if(['th08','th10'].includes(game)&&!existsSync(resolve(repo,'web/cpp/multiplayer')))
+ throw Error('Select a multiplayer source directory with --repo=PATH');
 const laterStage=game==='th10'&&process.argv.includes('--stage2');
 const output=resolve(project,'artifacts/replay-workspace/'+game+'mp'+(laterStage?'-stage2':''));mkdirSync(output,{recursive:true});
 writeFileSync(resolve(output,'owner.json'),JSON.stringify({game,repo,branch:ownerBranch,commit:ownerGit('rev-parse','HEAD')},null,2)+'\n');
@@ -43,10 +45,12 @@ try{
   await runPython(resolve(project,'tests/browser/test-local-replay-th0xmp.py'),['--game',game,'--relay',`ws://127.0.0.1:${relay}`,'--output',resolve(output,'report.json'),'--players',playerCount]);
  }else{
  const reservation=createServer();await new Promise(ok=>reservation.listen(0,'127.0.0.1',ok));const freePort=reservation.address().port;await new Promise(ok=>reservation.close(ok));
- const port=await service(resolve(repo,'portable/multiplayer/serve.mjs'),{PORT:String(freePort),EAGLER_WORKSPACE:workspace,EAGLER_COMMON_ROOT:resolve(workspace,'eagler-common'),TH08_MP_FONT:resolve(workspace,'games/th06/msgothic.ttc'),TH10_MP_FONT:resolve(workspace,'games/th06/msgothic.ttc'),TH10_MP_PROFILE:'multiplayer-fixtures',
-  TH08_MP_DATA:process.env.TH08_MP_DATA||'D:/workspace/东方测试.zip/TouhouDev/[th08] 东方永夜抄 (日文版)/th08.dat'},true);
+ const port=await service(resolve(drivers,'serve.mjs'),{
+  PORT:String(freePort),EAGLER_WORKSPACE:process.env.EAGLER_WORKSPACE||workspace,
+  [game.toUpperCase()+'_MP_OWNER']:repo,TH10_MP_PROFILE:'multiplayer-fixtures',
+ },true);
  const args=['--url',`http://127.0.0.1:${port}/`,'--output',resolve(output,'report.json'),...(laterStage?['--case','stage','--target-stage','2','--record-only','--players',playerCount==='all'?'2':playerCount]:transport?['--relay',`ws://127.0.0.1:${relay}`,'--mode','workspace','--players',playerCount]:game==='th10'?['--cases','record','--lags','0','--players',playerCount]:['--recordings',resolve(project,'artifacts/replay-workspace/fixtures/th08mp')])];
- const script=game==='th08'&&!transport?resolve(project,'tests/browser/test-local-replay-th08mp.py'):resolve(repo,'portable/multiplayer/'+(laterStage?'check-replay-completion.py':'check-replay.py'));
+ const script=game==='th08'&&!transport?resolve(project,'tests/browser/test-local-replay-th08mp.py'):resolve(drivers,(laterStage?'check-replay-completion.py':'check-replay.py'));
  await runPython(script,args);
  const fixtures=resolve(project,'artifacts/replay-workspace/fixtures/'+game+'mp'+(laterStage?'-stage2':''));mkdirSync(fixtures,{recursive:true});
  readdirSync(output).filter(name=>name.endsWith('.rpyx')).forEach((name,i)=>copyFileSync(resolve(output,name),resolve(fixtures,'demo'+i+(game==='th08'?'.rpyx':'.rpy'))));

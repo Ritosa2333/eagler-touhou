@@ -73,9 +73,45 @@ void blocked_boundary() {
     }
     assert(r.NeedsCapture() && r.OutputLimit() == 4);
 }
+
+void corrected_exit(unsigned seats, bool retry) {
+    Match match(seats, 0);
+    auto& r = match.local();
+    match.capture(0);
+    match.receive(0);
+    match.step(0, false);
+    for (unsigned frame = 1; frame <= 3; ++frame) {
+        match.capture(frame);
+        match.step(frame, true);
+    }
+    const auto waiting = [&] {
+        assert(!r.Finish(retry, !retry) && !r.Retired() && !*r.Error());
+    };
+    waiting();
+    // The whole remote packet is present, but the exit has not been replayed.
+    for (unsigned frame = 1; frame <= 3; ++frame)
+        for (unsigned seat = 1; seat < seats; ++seat)
+            r.SubmitRemote(seat, frame, Match::input(seat, frame));
+    assert(r.HasCorrection() && r.CorrectionFrame() == 1 && r.OutputLimit() == 0);
+    waiting();
+    assert(r.Rewind(1));
+    const auto used = match.step(1, false);
+    waiting();
+    // The corrected first step ended this world. The discarded tail must
+    // never enter a retry, Replay or spectator stream.
+    assert(r.EndCorrection(true));
+    FrameTest::Inputs exact{};
+    assert(r.OutputLimit() == 1 && r.ConfirmedInputs(1, exact) && exact == used);
+    assert(!r.ConfirmedInputs(2, exact));
+    assert(r.Finish(retry, !retry) && r.Retired());
+    if (retry) assert(r.BeginNextRun(313) && !r.Retired() && r.NextFrame() == 0);
+}
 }
 int main() {
     blocked_boundary();
     for (unsigned seats : {2u, 3u})
+    {
+        for (bool retry : {false, true}) corrected_exit(seats, retry);
         for (unsigned mode : {0u, 1u, 2u}) run(seats, mode);
+    }
 }

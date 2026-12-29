@@ -14,7 +14,7 @@ import {
 } from './check.mjs';
 
 test('license inventory includes license directories and excludes notice code and generated HTML', () => {
-  for (const path of ['ports/th09/web/licenses/FreeType.txt', 'ports/th09/web/cpp/licenses/th08-reference-MIT.txt',
+  for (const path of ['ports/th04/src/licenses/DOSBox-X.COPYING', 'ports/th09/web/licenses/FreeType.txt', 'ports/th09/web/cpp/licenses/th08-reference-MIT.txt',
     'ports/th09/web/reference/MIT-TH08-codec.txt', 'ports/th06/src/thirdparty/STB_LICENSE']) {
     assert.equal(isDocumentationPath(path), true, path);
     assert.equal(documentCategory(path), '许可证与声明', path);

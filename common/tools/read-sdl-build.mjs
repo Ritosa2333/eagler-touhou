@@ -20,8 +20,11 @@ export function readSdlBuild(root, buildRoot, game, profile, labExports) {
   }
   if (!Number.isFinite(Date.parse(build.builtAt))) throw Error('Rebuild Runtime with build timestamp');
   const sources = Object.keys(build.sourceFiles ?? {});
-  if (!sources.some(name => name.startsWith('web/cpp/game/')) ||
-      sources.includes('portable/multiplayer/FixtureExports.cpp') !== (profile === 'multiplayer-fixtures')) {
+  const fixtureEntries = sources.filter(path => path.endsWith('/FixtureExports.cpp'));
+  const expectedFixtures = profile === 'multiplayer-fixtures'
+    ? fixtureEntries.length === 1 && fixtureEntries[0] === `../../tests/${game}/multiplayer/FixtureExports.cpp`
+    : fixtureEntries.length === 0;
+  if (!sources.some(name => name.startsWith('web/cpp/game/')) || !expectedFixtures) {
     throw Error(game + ': Build manifest is missing its source identity inventory or has the wrong fixture sources');
   }
   const {program, wasm, loader} = readSdlArtifacts(root, buildRoot, game, build);

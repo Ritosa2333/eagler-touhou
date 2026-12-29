@@ -158,7 +158,45 @@ try{
     await page.evaluate(()=>{events=events.filter(e=>e.epoch!==3);});
   }
   if(game==='th10')await moveApart(false);
-  await page.evaluate(async()=>Promise.all([0,1].map(async n=>{await rpc(n,'sync');await rpc(n,'return-room');})));
+  if(game==='th15'){
+    // Disconnect starts an asynchronous save. Hold its IDBFS completion
+    // while the launcher also asks the same player to return to the room.
+    await page.evaluate(async()=>{
+      await Promise.all([rpc(0,'sync'),rpc(1,'sync')]);
+      const player=document.querySelector('#p1').contentWindow;
+      const peer=player.__eaglerPeerTransport,fs=player.FS;
+      const saved=new Promise((resolve,reject)=>{
+        const timeout=setTimeout(()=>reject(Error('TH15 did not save after peer departure')),30000);
+        const disconnected=peer.onDisconnect;
+        peer.onDisconnect=()=>{
+          peer.onDisconnect=disconnected;
+          const sync=fs.syncfs;
+          fs.syncfs=(populate,done)=>{
+            fs.syncfs=sync;
+            sync.call(fs,populate,error=>{clearTimeout(timeout);resolve(()=>done(error));});
+          };
+          disconnected();
+        };
+      });
+      await rpc(0,'return-room');
+      const release=await saved;
+      const delivered=new Promise(resolve=>{
+        function receive({data}){
+          if(data?.command!=='return-room')return;
+          player.removeEventListener('message',receive);
+          resolve();
+        }
+        player.addEventListener('message',receive);
+      });
+      const returning=rpc(1,'return-room');
+      await delivered;
+      await new Promise(requestAnimationFrame);
+      const premature=player.Module._th15_phase()===0||peer.closed;
+      release();
+      await returning;
+      if(premature)throw Error('TH15 returned before the disconnected player finished saving');
+    });
+  }else await page.evaluate(async()=>Promise.all([0,1].map(async n=>{await rpc(n,'sync');await rpc(n,'return-room');})));
   await wait(()=>clients[0].retentionRoom?.phase==='lobby','both players return to the same room');
   await send(clients[2],{type:'leave-spectator'},m=>m.room&&!m.room.spectators.some(s=>s.clientId==='retention_client_2'));
   await send(clients[1],{type:'spectate'},m=>m.room?.spectators.some(s=>s.clientId==='retention_client_1'));

@@ -20,6 +20,14 @@ if(TH12_ENABLE_THPRAC)
 endif()
 
 if(TH12_MULTIPLAYER)
+  add_executable(th12_native_smoke "${CMAKE_CURRENT_LIST_DIR}/multiplayer-smoke.cpp")
+  target_link_libraries(th12_native_smoke PRIVATE th12_runtime)
+  add_test(NAME th12_native_smoke COMMAND th12_native_smoke)
+
+  add_executable(th12_cooperative_life "${CMAKE_CURRENT_LIST_DIR}/cooperative-life.cpp")
+  target_link_libraries(th12_cooperative_life PRIVATE th12_runtime)
+  add_test(NAME th12_cooperative_life COMMAND th12_cooperative_life)
+
   add_executable(th12_multiplayer_assets "${CMAKE_CURRENT_LIST_DIR}/multiplayer-assets.cpp")
   target_link_libraries(th12_multiplayer_assets PRIVATE th12_runtime)
   set(TH12_TEST_DATA "" CACHE FILEPATH "Local th12.data for multiplayer rollback and stage transitions")

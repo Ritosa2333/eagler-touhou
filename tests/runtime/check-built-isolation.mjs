@@ -30,7 +30,7 @@ const fixture = readBuild('multiplayer', 'multiplayer-fixtures');
 for (const name of mp.multiplayer) assert.ok(fixture.multiplayer.includes(name), name);
 if (game === 'th08') {
   for (const name of ['enemy', 'screen', 'pools', 'resources', 'world', 'correction']) {
-    const path = 'portable/multiplayer/' + name + (name === 'correction' ? '' : '-journal') + '-fixture.hpp';
+    const path = '../../tests/th08/multiplayer/' + name + (name === 'correction' ? '' : '-journal') + '-fixture.hpp';
     assert.ok(fixture.sources.includes(path), path);
     assert.ok(!normal.sources.includes(path) && !mp.sources.includes(path), path);
   }
