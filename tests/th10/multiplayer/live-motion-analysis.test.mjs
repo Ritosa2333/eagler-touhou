@@ -1,6 +1,6 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import {analyzeLiveMotion} from '../portable/multiplayer/live-motion-analysis.mjs';
+import {analyzeLiveMotion} from './live-motion-analysis.mjs';
 
 // These fixtures describe known raster translations, not correlation outputs.
 // The raw layout below is copied from the native ABI, independently of parser
