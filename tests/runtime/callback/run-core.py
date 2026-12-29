@@ -56,7 +56,7 @@ def native_cases(game):
     tests = ROOT / "tests" / game
     # LTO discards the unused device and rendering entry points. Replay tests
     # still compile the game's real Replay owner in both gameplay modes.
-    replay = ["-flto", tests / "replay-input-test.cpp", "src/ReplayManager.cpp"]
+    replay = ["-flto", tests / "replay-input-test.cpp", "src/ReplayManager.cpp", "src/Rng.cpp"]
     effects = "src/netplay/NetplaySideEffects.cpp"
     if game == "th06":
         replay.extend(["src/Gui.cpp", "src/ZunTimer.cpp", "src/Chain.cpp",
@@ -66,7 +66,8 @@ def native_cases(game):
             "multiplayer-resources": [*MULTIPLAYER, tests / "multiplayer-resources-test.cpp", "src/MultiplayerResources.cpp"],
         }
     else:
-        replay.append("src/pbg4/Lzss.cpp")
+        replay.extend(["-Ivendored/SDL_image/include", "src/pbg4/Lzss.cpp", "src/GameManager.cpp",
+                       "src/Supervisor.cpp", "src/Chain.cpp"])
         local = {
             "lzss": [tests / "lzss-test.cpp", "src/pbg4/Lzss.cpp"],
             "missile": [*MULTIPLAYER, "-flto", tests / "missile-test.cpp", "src/Player.cpp", "src/Rng.cpp"],
@@ -74,10 +75,13 @@ def native_cases(game):
                         tests / "texture-test.cpp", "src/AnmManager.cpp", "src/AnmVm.cpp",
                         "src/TextHelper.cpp", "src/Localization.cpp"],
         }
+    replay_mp = [*MULTIPLAYER, *replay, effects, INPUT]
+    if game == "th07":
+        replay_mp.append("src/MultiplayerResources.cpp")
     return {
         **local,
         "replay-ordinary": replay,
-        "replay-multiplayer": [*MULTIPLAYER, *replay, effects, INPUT],
+        "replay-multiplayer": replay_mp,
         "replay-compatibility": [*MULTIPLAYER, "-flto", HERE / "replay-compatibility-test.cpp", "src/ReplayExtension.cpp"],
         "netplay-input": [*MULTIPLAYER, tests / "netplay-input-test.cpp", INPUT],
         "netplay-side-effects": [tests / "netplay-side-effects-test.cpp", effects],

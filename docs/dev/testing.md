@@ -39,6 +39,8 @@ git submodule update --init --depth=1 -- ports/th06/vendored/SDL ports/th07/vend
 node tools/ports/required-tests.mjs tests/th07/core.test.mjs -t missile -t texture
 ```
 
+在 `launcher/` 运行 `bun run test:replay-determinism`，用相同的检查入口验证红魔乡和妖妖梦的普通与多人回放。输入流覆盖按键边沿、对话和实时输入隔离。关卡入口恢复种子、角色、资源、得分与录像光标，妖妖梦另核对结界、录像版本和慢速模式。显示回调按不同刷新率和长帧检查推进次数。
+
 ### 构建测试程序
 
 根 CI 用本次构建的四作 PC-98 程序核对两种模式的模块清单和字节，再用兽王园的主程序与帧模块验证迟到输入。PC-98 测试用夹具提供数据，梦时空的 4096 帧输入对照直接调用生产核心。复跑时准备 WASI SDK 34、Emscripten 6.0.9、PowerShell 7、CMake、Ninja、NASM 和 Rust 的 `wasm32-unknown-unknown` 目标，将 `WASI_SDK_ROOT` 和 `EMSDK` 指向各自的 SDK 根目录。

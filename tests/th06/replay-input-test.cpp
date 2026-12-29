@@ -6,10 +6,11 @@
 #include "Controller.hpp"
 #include "GameManager.hpp"
 #include "Gui.hpp"
-#include "ReplayExtension.hpp"
+#include "../runtime/callback/replay-fixture.hpp"
 #include "ReplayManager.hpp"
+#include "Rng.hpp"
 #include "Stage.hpp"
-#include "Touch.hpp"
+#include <cstddef>
 #include "utils.hpp"
 #ifdef TH_ENABLE_NETPLAY
 #include <eagler/netplay/NetplayInput.hpp>
@@ -55,33 +56,6 @@ ZunResult Supervisor::PlayMidiFile(i32) { return ZUN_SUCCESS; }
 ZunResult Supervisor::PlayAudio(const char *) { return ZUN_SUCCESS; }
 ZunResult Supervisor::FadeOutMusic(f32) { return ZUN_SUCCESS; }
 void Supervisor::TickTimer(i32 *frames, f32 *) { ++*frames; }
-namespace Touch
-{
-bool WasUsedThisRun() { return false; }
-bool UsedTouchToBomb() { return false; }
-bool UsedCheatMovementThisRun() { return false; }
-void SetReplayUsageState(bool, bool, bool) {}
-void BeginReplayTouchFrame() {}
-void ApplyReplayTouchEvent(i32, f32, f32, u32, u32, u32) {}
-i32 GetReplayTouchPoints(ReplayTouchPoint *, i32) { return 0; }
-}
-namespace ReplayExtension
-{
-static bool multiplayer = false;
-static std::array<eagler::input::FrameInput, 3> players{};
-void CaptureTouchState(bool, bool, bool) {}
-void RecordFrame(i32, i32) {}
-void RecordMultiplayerFrame(i32, i32, const eagler::input::FrameInput *, std::size_t) {}
-void SetPlaybackFrame(i32, i32) {}
-bool GetPlaybackTouchState(bool *, bool *, bool *) { return false; }
-const TouchEvent *GetPlaybackTouchEvents(std::size_t *count) { *count = 0; return nullptr; }
-bool GetMultiplayerPlaybackFrame(i32, i32, eagler::input::FrameInput *out, std::size_t count)
-{
-    if (!multiplayer) return false;
-    std::copy_n(players.begin(), std::min(count, players.size()), out);
-    return true;
-}
-}
 
 // Match Supervisor's pre-Replay hardware sampling, including the ordinary P1
 // mirror used by a multiplayer-capable binary without synchronized overrides.
@@ -260,8 +234,54 @@ static void CheckMultiplayerInput()
 }
 #endif
 
+static void CheckStageRestore()
+{
+    struct Recording {
+        ReplayHeader header{};
+        StageReplayData previous{}, stage{}, next{};
+    };
+    static Recording file;
+    file.header.shottypeChara = 3;
+    file.header.difficulty = 2;
+    file.header.stageReplayDataOffsets[2] = offsetof(Recording, next);
+    file.previous.score = 19300;
+    auto &stage = file.stage;
+    stage.randomSeed = 1731;
+    stage.rank = 7;
+    stage.livesRemaining = 3;
+    stage.bombsRemaining = 2;
+    stage.power = 84;
+    stage.pointItemsCollected = 21;
+    stage.powerItemCountForScore = 9;
+    ReplayData data{&file.header, {&file.previous}};
+    ReplayManager playback{};
+    playback.replayData = &data;
+    playback.replayFileSize = sizeof(file);
+    g_GameManager.currentStage = 2;
+    assert(ReplayManager::AddedCallbackDemo(&playback) == ZUN_ERROR);
+    data.stageReplayData[1] = &stage;
+    for (int seed : {41, 27991})
+    {
+        g_Rng.Initialize(seed);
+        g_Rng.GetRandomU16();
+        g_GameManager.livesRemaining = 0;
+        g_GameManager.currentPower = 0;
+        playback.frameId = 127;
+        assert(ReplayManager::AddedCallbackDemo(&playback) == ZUN_SUCCESS);
+        assert(playback.frameId == 0 && playback.replayInputs == stage.replayInputs);
+        assert(playback.replayInputEnd == reinterpret_cast<const ReplayDataInput *>(&file.next));
+        assert(g_Rng.seed == 1731 && g_Rng.generationCount == 0);
+        assert(g_GameManager.character == 1 && g_GameManager.shotType == 1 && g_GameManager.difficulty == 2);
+        assert(g_GameManager.rank == 7 && g_GameManager.currentPower == 84);
+        assert(g_GameManager.livesRemaining == 3 && g_GameManager.bombsRemaining == 2);
+        assert(g_GameManager.pointItemsCollected == 21 && g_GameManager.powerItemCountForScore == 9);
+        assert(g_GameManager.score == 19300 && g_GameManager.guiScore == 19300);
+    }
+}
+
 int main()
 {
+    CheckStageRestore();
     CheckRecordedInput();
     CheckDialogue();
 #ifdef TH_ENABLE_MULTIPLAYER_GAMEPLAY
