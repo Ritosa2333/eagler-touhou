@@ -49,14 +49,19 @@
 
 | 当前接入 | 必须额外核对的边界 |
 | --- | --- |
+| [th01 至 th04](../../common/families/pc98/rollback-bridge.cpp) | 工作线程回报已执行的输入时，以实际执行值检查分歧。原生[房间](../../common/families/pc98/room/Session.hpp)和网页都从已模拟的连续前缀交付结果 |
+| [th05](../../ports/th05-mp/portable/Netplay.cpp) | 一次收齐多帧也逐步释放声音。跨回调重演时，音效、录像和旁观共用上次提交的位置，追上后交付纠正结果 |
 | th06、th07 | 同步主控先纠正再推进。跨关不能丢掉上一段未核实的结果 |
+| [th075](../../ports/th075-mp/web/cpp/multiplayer/DelaySession.hpp) | 精确输入和预测共用采样位置。双方退出时先解决已知分歧，再丢弃未确认的尾段 |
 | [th08](../../ports/th08-mp/web/cpp/multiplayer/RollbackDriver.cpp) | 允许预测时，首帧仍需一号位给出准确路线，其他席可以预测。绘制完成后才记录本帧，追上后显式结束纠正 |
 | [th10](../../ports/th10-mp/web/cpp/platform/Application.cpp) | 每席要等到对方首份实际采样，延迟产生的中性输入不算。切屏可提前结束本段，重演过程中暂缓提交 |
 | [th09](../../ports/th09/web/cpp/multiplayer/RollbackSession.cpp) | 启用独立蓄力记录时，取它和常规输入中更早的分歧，提交须等两路确认。`AfterPresent` 可在八帧历史内先模拟当前画面再纠正，重演中禁用 |
 | [th11](../../ports/th11-mp/web/cpp/multiplayer/NetplayRuntime.cpp)、[th12](../../ports/th12-mp/src/multiplayer/Session.cpp) | [JournalTimeline](../../common/include/eagler/netplay/JournalTimeline.hpp) 在世界未就绪时等完整输入。th11 完成更新和绘制并释放快照后可提交已封闭的一段。th12 等整段重演结束，逐帧核对实际采用值再写录像、旁观和音效 |
+| [th128](../../ports/th128-mp/transport/frames.cpp) | 每次开局独立管理历史。各席用相同的中性输入填充延迟，重演结束后才提交结果 |
 | [th13](../../ports/th13-mp/web/cpp/multiplayer/Session.cpp)、[th15](../../ports/th15-mp/web/cpp/sdl/BrowserRuntime.cpp)、[th17](../../ports/th17-mp/web/cpp/multiplayer/Session.cpp) | 可逐帧交付分歧之前的记录。th15 切场时允许结束本段重演，复用已采样输入。th17 控制连续触控等待和重演预算，重演未完不能退房 |
+| [th14](../../ports/th14-mp/runtimes/th12/th12_web/cpp/multiplayer/RoomTh14.cpp) | 逐帧核对所有席的实际输入。重开指令保留在录像里，旁观与房间状态跟随同份确认记录 |
 
-以上说明现有调用如何保护结果，不要求新作品各写一套主控。
+[帧驱动测试](../../tests/runtime/frame-driver.mjs)把作品适配器与联机核心一起编译。以 [th05](../../tests/th05/frame-driver.cpp) 为例，同一段输入按时送达、提前整批送达或在重演途中再次纠正，逐次检查可见帧和音效。用 [th14 房间测试](../../tests/th14/room-frames.cpp) 对比两席、三席的世界状态、录像字节和旁观进度。
 
 ### 世界和外部效果
 
