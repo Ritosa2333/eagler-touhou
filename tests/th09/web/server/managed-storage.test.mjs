@@ -77,24 +77,35 @@ test('one packaged shell isolates normal and multiplayer saves and Replay across
   const temporary = await mkdtemp(join(tmpdir(), 'th09-storage-'));
   try {
     await mkdir(join(temporary, 'scripts'));
-    await cp(new URL('../../scripts/build-eagler.mjs', import.meta.url), join(temporary, 'scripts/build-eagler.mjs'));
-    await cp(new URL('../../sdl-runtime/', import.meta.url), join(temporary, 'sdl-runtime'), {recursive: true});
+    await cp(new URL('../../../../ports/th09/web/scripts/build-eagler.mjs', import.meta.url), join(temporary, 'scripts/build-eagler.mjs'));
+    await cp(new URL('../../../../ports/th09/web/sdl-runtime/', import.meta.url), join(temporary, 'sdl-runtime'), {recursive: true});
     const compiled = join(temporary, 'artifacts/sdl-release'), fonts = join(temporary, 'assets/sdl-native');
     await mkdir(compiled, {recursive: true}); await mkdir(fonts, {recursive: true});
     // Use the release ABI, whose required multiplayer exports are validated.
-    const wasm = await readFile(process.env.TH09_RELEASE_WASM || new URL('../../artifacts/sdl-release/th09.wasm', import.meta.url));
+    const wasm = await readFile(process.env.TH09_RELEASE_WASM || new URL('../../../../ports/th09/web/artifacts/sdl-release/th09.wasm', import.meta.url));
     await writeFile(join(compiled, 'th09.wasm'), wasm);
-    await writeFile(join(compiled, 'th09.mjs'), 'export default function() {}');
+    const loader = 'export default function() {}';
+    const execution = {
+      sha256: createHash('sha256').update(wasm).digest('hex'),
+      loaderSha256: createHash('sha256').update(loader).digest('hex'),
+    };
+    await writeFile(join(compiled, 'th09.mjs'), loader.replace('() {}','(){} '));
     await writeFile(join(compiled, 'build.json'), JSON.stringify({kind: 'th09-native-web-release-candidate',
-      builtAt: new Date().toISOString(), sha256: createHash('sha256').update(wasm).digest('hex')}));
+      builtAt: new Date().toISOString(), ...execution}));
     for (const name of ['cp932.bin', 'blend.bin']) await writeFile(join(fonts, name), 'fixture');
     const env = {...process.env}; delete env.TH09_OUTPUT; delete env.TH09_RUNTIME_ASSETS;
     delete env.TH09_PACKAGE_OUTPUT; delete env.EAGLER_RUNTIME_OUTPUT;
-    env.EAGLER_COMMON_ROOT = fileURLToPath(new URL('../../../../../common/',import.meta.url));
-    const result = spawnSync(process.execPath, [join(temporary, 'scripts/build-eagler.mjs')],
+    env.EAGLER_COMMON_ROOT = fileURLToPath(new URL('../../../../common/',import.meta.url));
+    const pack = () => spawnSync(process.execPath, [join(temporary, 'scripts/build-eagler.mjs')],
       {encoding: 'utf8', windowsHide: true, env});
+    const mixed = pack();
+    assert.notEqual(mixed.status, 0, 'an equally sized loader from another build must be rejected');
+    assert.match(mixed.stderr, /loader/i);
+    await writeFile(join(compiled, 'th09.mjs'), loader);
+    const result = pack();
     assert.equal(result.status, 0, result.stderr);
     const directory = join(temporary, 'build-eagler');
+    assert.deepEqual(JSON.parse(await readFile(join(directory, 'manifest.json'))).execution, execution);
     const databases = new Map();
     const normal = await openRuntime(directory, databases);
     const multiplayer = await openRuntime(directory, databases, 'multiplayer');
