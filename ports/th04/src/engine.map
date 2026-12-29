@@ -1,0 +1,4 @@
+{
+    global: th04_engine_*;
+    local: *;
+};

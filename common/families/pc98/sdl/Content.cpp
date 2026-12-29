@@ -55,6 +55,11 @@ Content::~Content() {
     if (!temporary_.empty()) fs::remove_all(temporary_, ignored);
 }
 
+fs::path Content::Workspace() {
+    if (temporary_.empty()) temporary_=TemporaryDirectory();
+    return temporary_;
+}
+
 fs::path Content::Open(fs::path source, std::string_view game, std::string_view prefix) {
     if (!temporary_.empty()) throw std::logic_error("Content package already open");
     if (fs::is_directory(source)) {
@@ -69,14 +74,17 @@ fs::path Content::Open(fs::path source, std::string_view game, std::string_view 
     std::array<unsigned char, 12> header{};
     file.read(reinterpret_cast<char*>(header.data()), header.size());
     const auto length = header[8] | (header[9] << 8) | (header[10] << 16) | (unsigned(header[11]) << 24);
-    if (std::string_view(reinterpret_cast<char*>(header.data()), 8) != "EPC98PK1"
+    const auto magic=std::string_view(reinterpret_cast<char*>(header.data()), 8);
+    const bool original=game=="th04" && magic=="UTH04PK1";
+    if ((!original && magic!="EPC98PK1")
         || length < 2 || length > 4 * 1024 * 1024 || length > size - header.size())
         throw std::runtime_error("Invalid PC-98 content header");
     std::string json(length, '\0');
     file.read(json.data(), length);
     const auto manifest = nlohmann::json::parse(json);
     const auto& files = manifest.at("files");
-    if (manifest.at("schema") != "eagler-touhou/pc98-content/1" || manifest.at("game") != game
+    const auto schema=original?"eagler-touhou/uth04-content/1":"eagler-touhou/pc98-content/1";
+    if (manifest.at("schema") != schema || manifest.at("game") != game
         || !files.is_array() || files.empty() || files.size() > 10000)
         throw std::runtime_error("Wrong PC-98 content manifest");
     temporary_ = TemporaryDirectory();
@@ -91,6 +99,8 @@ fs::path Content::Open(fs::path source, std::string_view game, std::string_view 
             || !bytes || bytes > payload - offset)
             throw std::runtime_error("Invalid PC-98 content entry");
         offset += bytes;
+        if (original && name!="東方幻想.郷" && name!="幻想郷ED.DAT")
+            throw std::runtime_error("Unexpected TH04 original content entry");
         if (!name.starts_with(prefix)) {
             file.seekg(bytes, std::ios::cur);
             continue;
