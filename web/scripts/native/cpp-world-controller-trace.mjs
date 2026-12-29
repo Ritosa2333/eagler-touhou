@@ -1,7 +1,7 @@
 import {readFileSync,writeFileSync} from 'node:fs';
 import {resolve} from 'node:path';
-import {core,memory,string,root} from '../../tests/cpp/helpers.mjs';
-import {preloadStage} from '../../tests/cpp/stage-assets-fixture.mjs';
+import {core,memory,string,root} from '../../../../../tests/th15/web/cpp/helpers.mjs';
+import {preloadStage} from '../../../../../tests/th15/web/cpp/stage-assets-fixture.mjs';
 const specs=[{stage:3,character:1,frames:7339},{stage:2,character:0,frames:6620},{stage:1,character:2,frames:6269}],c=await core(),out=c.allocate(64),observations=[];
 try{for(let index=0;index<3;index++){
  const spec=specs[index],asset=preloadStage(c,spec.stage,spec.character),run=c.run_session_create(asset.fixture),bytes=readFileSync(resolve(root,'reference/assets/demo'+index+'.rpy')),file=c.allocate(bytes.length),program=c.stage_assets_program(asset.fixture),phases=[];
