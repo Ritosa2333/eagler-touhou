@@ -798,6 +798,27 @@ for (const replacement of [undefined, 'other_room']) test('a bound reconnect wai
   f.service.dispose();
 });
 
+test('a reconnect cannot take an expired seat or reuse its old loadout', async () => {
+  for (const expired of [false, true]) {
+    const {service, sockets, identity} = await joinedRoom();
+    const id = identity.lobbyClientId('th06mp'), roomInstance = 'same_room';
+    try {
+      sockets[0].message({type: 'state', room: roomState(id, {roomInstance})});
+      sockets[0].close(1006);
+      service.reconnect();
+      const next = sockets[1];
+      next.open();
+      const seats = [expired ? null : {clientId: id, name: 'A', loadout: 1}, null];
+      next.message({type: 'state', room: roomState(id, {roomInstance, seats})});
+      const claims = next.sent.filter(m => m.type === 'take-seat');
+      assert.deepEqual(claims.map(m => [m.seat, m.loadout]), expired ? [] : [[0, 1]]);
+      assert.equal(service.getSnapshot().seat, expired ? null : 0);
+    } finally {
+      service.dispose();
+    }
+  }
+});
+
 test('a replacement room socket restores the same game once and cannot reclaim it after return',async()=>{
   const f=await joinedRoom({isLaunched:()=>true}), id=f.identity.lobbyClientId('th06mp');
   const state={type:'state',roomHandoff:1,room:roomState(id,{phase:'running',startSerial:7,roomInstance:'room_owned'})};
@@ -2042,6 +2063,40 @@ for (const [product,transition] of [['th08mp','reload'], ['th09mp','bfcache'], [
       assert.equal(guest.session.getItem(owner.multiplayerRoomSessionStorageKey(product)),null);
     });
   });
+
+test('reconnecting after a missed seat acknowledgement keeps the move seen by the other client', {timeout: 15000}, async () => {
+  await withLocalRelay(async ({fixture, sockets, wait}) => {
+    const host = fixture(), observer = fixture({memberId: () => 'viewer_member'});
+    const product = 'th08mp', code = '8038';
+    observer.identity.retainLobbyClientId(product, 'viewer_client');
+    const state = () => host.service.getSnapshot();
+    const seats = () => observer.service.getSnapshot().room?.seats;
+    host.service.enterRoom(product, code, true);
+    await wait(() => state().room?.seats?.[0], 'owner joined');
+    host.service.setRoomSettings({playerCount: 3});
+    await wait(() => state().room.playerCount === 3, 'three seats');
+    observer.service.enterRoom(product, code, false);
+    await wait(() => seats()?.[0], 'viewer sees original seat');
+    const id = seats()[0].clientId;
+
+    // Relay receives the move, but only the other client sees its response.
+    sockets[0].pause();
+    await host.service.takeSeat(1);
+    await wait(() => seats()[1]?.clientId === id, 'viewer sees P2');
+    assert.equal(state().seat, 0);
+    sockets[0].terminate();
+    sockets[0].resume();
+    await wait(() => !state().connected, 'old socket closed');
+    host.clock.tick(650);
+    await wait(() => state().connected && state().room.synced, 'new socket admitted');
+    // The rename follows any automatic seat claim on the same connection.
+    host.service.setDisplayName('Z');
+    await wait(() => seats().some(seat => seat?.name === 'Z'), 'viewer sees the renamed player');
+    assert.equal(seats()[0], null);
+    assert.equal(seats()[1]?.clientId, id);
+    assert.equal(state().seat, 1);
+  });
+});
 
 test('a lone owner can reload into the same private room without replacing the selected loadout', {timeout:15000}, async () => {
   await withLocalRelay(async ({fixture,wait,sockets}) => {

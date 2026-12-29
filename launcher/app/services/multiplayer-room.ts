@@ -19,6 +19,7 @@ import {
 import {multiplayerDisplayInitial, type MultiplayerIdentityStore} from '../../src/launcher/multiplayer-identity.mts';
 import {
   normalizeMultiplayerLobbySnapshot,
+  type NormalizedMultiplayerLobbySnapshot,
   type MultiplayerResourceProgress,
   type StartupRoute,
 } from '../../src/launcher/multiplayer-lobby-snapshot.mts';
@@ -596,7 +597,7 @@ export function createMultiplayerRoom(ports: MultiplayerRoomPorts) {
         Math.floor((ports.random?.() ?? Math.random()) * 250),
     );
   }
-  function applySnapshot(value: unknown, start?: number, onState?: () => void): boolean {
+  function applySnapshot(value: unknown, start?: number, onState?: (roster: NormalizedMultiplayerLobbySnapshot) => void): boolean {
     const config = policy(), source = record(value);
     if (!room || !config || !source) return false;
     const {roomInstance, phase} = source;
@@ -636,14 +637,7 @@ export function createMultiplayerRoom(ports: MultiplayerRoomPorts) {
       duelId = id;
     }
     if (roomInstance) room.roomInstance = roomInstance;
-    if (onState && resetReadyOnAdmission) {
-      // Reuse only the seat still reserved for this client. Storage can lag
-      // the selected loadout, or the seat may have expired while away.
-      state.seat = normalized.localSeat;
-      if (state.seat != null)
-        state.preferredLoadout = normalized.seats[state.seat]?.loadout ?? state.preferredLoadout;
-    }
-    onState?.();
+    onState?.(normalized);
     state.startSerial = serial;
     if (state.seat !== normalized.localSeat || normalized.phase !== 'lobby' ||
         room.settingsVersion !== normalized.settingsVersion) resetReadyIntent();
@@ -795,16 +789,20 @@ export function createMultiplayerRoom(ports: MultiplayerRoomPorts) {
       if (!awaitingRoom) resumeRole();
       publish();
     });
-    function resumeRole() {
+    function resumeRole(roster?: NormalizedMultiplayerLobbySnapshot) {
       awaitingRoom = false;
       state.connected = true;
       reconnectAttempt = 0;
-      if (state.seat != null) {
+      // A move may have reached Relay just before the socket closed. Only
+      // reclaim the seat and loadout Relay still holds for this client.
+      const reserved = reconnecting || resetReadyOnAdmission ? roster : undefined;
+      const seat = reserved ? reserved.localSeat : state.seat;
+      if (seat != null) {
         send({
           type: 'take-seat',
-          seat: state.seat,
-          loadout: state.preferredLoadout,
-          ready: state.ready,
+          seat,
+          loadout: reserved?.seats[seat]?.loadout ?? state.preferredLoadout,
+          ready: state.seat === seat && state.ready,
           name: state.displayName,
           ...input(),
         });
@@ -932,7 +930,7 @@ export function createMultiplayerRoom(ports: MultiplayerRoomPorts) {
         return;
       }
       if (message.type === 'state') {
-        if (!applySnapshot(message.room, undefined, () => {
+        if (!applySnapshot(message.room, undefined, roster => {
           if (typeof message.roomNames === 'boolean') state.roomNames = message.roomNames;
           if (!accountIdentityRequested && typeof message.accountChallenge === 'string') {
             accountIdentityRequested = true;
@@ -948,7 +946,7 @@ export function createMultiplayerRoom(ports: MultiplayerRoomPorts) {
           if (record(message.roomDirectory)?.programCheck === true) programCheckSupported = true;
           if (record(message.roomDirectory)?.runReturn === true) runReturnSupported = true;
           if (record(message.roomDirectory)?.restartVote === true) restartVoteSupported = true;
-          if (awaitingRoom) resumeRole();
+          if (awaitingRoom) resumeRole(roster);
         })) return;
         intent = 'join';
         ports.routes.settleInvite();
