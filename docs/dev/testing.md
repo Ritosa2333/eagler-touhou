@@ -34,7 +34,9 @@ node tools/ports/required-tests.mjs tests/practice tests/th128
 
 [源码检查](../../tests/runtime/source-suite.mjs)按输入分开执行。准备好下文的 PC-98 和兽王园程序、[天空璋测试程序](../games/th16.md#本机复验)、Relay 运行依赖和 FFmpeg 后，运行 `node tests/runtime/source-suite.mjs`。它列出源码、原作对照、完整浏览器包三类文件的数量。文件内同时存在固定样本和原盘场景时，分别报告执行与跳过的用例。
 
-设置 `WASI_SDK_ROOT` 后，运行 `node tests/runtime/source-suite.mjs th11 th11-mp th15 th15-mp th17 th17-mp`。每个目标单独编译，输出核心摘要，直接验证地灵殿的模拟帧计数、绀珠传的脚本边界和鬼形兽的动画对象回收。可单独指定其中任一目标。
+设置 `WASI_SDK_ROOT` 后，运行 `node tests/runtime/source-suite.mjs th09 th11 th11-mp th15 th15-mp th17 th17-mp`。每个目标单独编译，输出核心摘要，直接验证花映塚的输入顺序、攻击队列与弹幕重置，地灵殿的模拟帧计数，绀珠传的脚本边界和鬼形兽的动画对象回收。可单独指定其中任一目标。
+
+花映塚的普通档和多人档可用同一份发行程序验收。设置 `EMSDK`，运行 `node ports/th09/web/scripts/build-sdl.mjs --release`，再运行 `node tools/ports/required-tests.mjs tests/th09/web/server/managed-storage.test.mjs`。自定义构建目录时，把 `TH09_RELEASE_WASM` 指向生成的 `th09.wasm`。原版归档对照和完整站点检查分别运行 `node --test tests/th09/web/oracle/archive.test.mjs`、`node --test tests/th09/web/server/release.test.mjs`。
 
 原作对照从 [Web 测试入口](../../tests/runtime/web-suite.mjs)选模式。以绀珠传多人版为例，先运行 `node tests/runtime/wasi-comparison.mjs th15-mp`，备好目标版本的程序和数据后运行 `node tests/runtime/web-suite.mjs th15-mp cpp`。验完整浏览器包时改用 `sdl`，在末尾追加文件名可指定必跑场景。天空璋使用 `bash tests/th16/run.sh`。
 

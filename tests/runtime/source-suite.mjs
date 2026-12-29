@@ -9,6 +9,11 @@ import {nodeChecks} from '../../tools/ports/required-tests.mjs';
 import {checkout, webTarget} from './web-target.mjs';
 
 const comparisons = {
+  th09: [
+    ['attack-queue', 'Round reset discards queued attacks even when the next update is frozen'],
+    ['bullet-draw', 'Resetting bullets clears draw indices before the next update'],
+    ['network-input', 'Network inputs wait for both players and preserve ordered frames under jitter'],
+  ],
   th11: [
     ['frame-statistics', 'frame windows count simulated ticks once'],
   ],
@@ -34,9 +39,10 @@ export function sourcePlan(files) {
   const source = [], original = [], packaged = [];
   for (const file of files) {
     const [game, web, suite, name] = file.split('/');
-    if (retail.has(file) || file === 'th15/web/test-suite.mjs' ||
+    if (retail.has(file) || file === 'th09/web/oracle/archive.test.mjs' || file === 'th15/web/test-suite.mjs' ||
         (Object.hasOwn(comparisons, game) && web === 'web' && suite === 'cpp')) original.push(file);
-    else if (file === 'th17/web/adapter-browser.test.mjs' ||
+    else if (file === 'th09/web/server/managed-storage.test.mjs' || file === 'th09/web/server/release.test.mjs' ||
+        file === 'th17/web/adapter-browser.test.mjs' ||
         (web === 'web' && suite === 'sdl' && ['th15', 'th17'].includes(game) &&
         (name.endsWith('-browser.test.mjs') || name === 'application-upload-equivalence.test.mjs'))) packaged.push(file);
     else source.push(file);

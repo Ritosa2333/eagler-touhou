@@ -191,7 +191,7 @@ jobs:
       with:
         path: ${{ runner.temp }}/${{ env.WASI_ARCHIVE }}
         key: wasi-sdk-${{ env.WASI_SHA256 }}
-    - name: Build and check PC-98 programs and the TH19 paired Web modules
+    - name: Build and check PC-98 programs, the TH09 shared runtime and the TH19 Web modules
       run: |
         archive="$RUNNER_TEMP/$WASI_ARCHIVE"
         if [ ! -f "$archive" ]; then
@@ -217,6 +217,8 @@ jobs:
         node launcher/scripts/package-runtime-release.mjs --games=th03 \
           --th03-build="$th03/build-eagler" --th03-multiplayer-build="$th03/build-eagler" --output="$th03/release"
         node tests/th03/packaged-browser.mjs "$th03/release" "$th03/content/th03.data"
+        TH09_OUTPUT="$RUNNER_TEMP/th09" node ports/th09/web/scripts/build-sdl.mjs --release
+        TH09_RELEASE_WASM="$RUNNER_TEMP/th09/th09.wasm" node tools/ports/required-tests.mjs tests/th09/web/server/managed-storage.test.mjs
         export TH19_BUILD_DIR="$RUNNER_TEMP/th19/objects"
         export TH19_OUTPUT_DIR="$RUNNER_TEMP/th19/multiplayer"
         node ports/th19/scripts/build-runtime.mjs --release --multiplayer
@@ -228,7 +230,7 @@ jobs:
         export EAGLER_AUDIO_TEST_OUTPUT="$RUNNER_TEMP/th15-audio"
         node tests/runtime/source-suite.mjs
         node tools/ports/required-tests.mjs tools/testing tools/build/pc98-inputs.test.mjs tools/ports/check.test.mjs
-        node tests/runtime/source-suite.mjs th11 th11-mp th15 th15-mp th17 th17-mp
+        node tests/runtime/source-suite.mjs th09 th11 th11-mp th15 th15-mp th17 th17-mp
     - run: node tools/ports/check.mjs --shared-workspace
   source-contracts:
     needs: scope

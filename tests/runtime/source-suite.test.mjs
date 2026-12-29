@@ -6,12 +6,16 @@ import {sourcePlan} from './source-suite.mjs';
 
 test('source discovery keeps standalone inputs and separates original files and installed programs', () => {
   const source = [
+    'th09/server/replay-player.test.mjs', 'th09/web/server/relay.test.mjs',
+    'th09/web/multiplayer/smoothness-window.test.mjs',
     'th11/web/browser/touch-ownership.test.mjs', 'th15/web/sdl/missing-music.test.mjs',
     'th16/rng.test.mjs', 'th16/new-case.test.mjs', 'th17/web/sdl/gpu-timing.test.mjs',
     'th11/frame-driver.test.mjs', 'th14/web/cpp/fresh.test.mjs',
   ];
-  const original = ['th11/web/cpp/frame-statistics.test.mjs', 'th15/web/test-suite.mjs', 'th16/anm-draw.test.mjs'];
-  const packaged = ['th15/web/sdl/audio-browser.test.mjs', 'th17/web/adapter-browser.test.mjs',
+  const original = ['th09/web/oracle/archive.test.mjs', 'th09/web/cpp/attack-queue.test.mjs',
+    'th11/web/cpp/frame-statistics.test.mjs', 'th15/web/test-suite.mjs', 'th16/anm-draw.test.mjs'];
+  const packaged = ['th09/web/server/managed-storage.test.mjs', 'th09/web/server/release.test.mjs',
+    'th15/web/sdl/audio-browser.test.mjs', 'th17/web/adapter-browser.test.mjs',
     'th17/web/sdl/application-upload-equivalence.test.mjs'];
   assert.deepEqual(sourcePlan([...source, ...original, ...packaged]), {source, original, packaged});
 });
