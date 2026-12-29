@@ -1,7 +1,7 @@
 // node tests/th08/native-room.mjs /path/to/installed/bin/th08-mp /path/to/th08.dat
 // ROOM_RUNTIME_SETTLEMENT=1 additionally uses private Xvfb displays and xdotool.
 import assert from 'node:assert/strict';
-import {existsSync,statSync} from 'node:fs';
+import {existsSync,readFileSync,statSync} from 'node:fs';
 import {join} from 'node:path';
 import {nativeRoom} from '../runtime/native-coop-room.mjs';
 
@@ -23,7 +23,16 @@ const settlement=process.env.ROOM_RUNTIME_SETTLEMENT==='1' ? {
 await nativeRoom({
     game: 'th08', runtime: 'th08mp', settlement,
     loadouts:settlement ? [0,1] : [0,0],
-    setup: () => ({env: {TH08_TEST_ROOM_TRACE:'1'}}),
+    setup: save => ({args:['--frame-times',join(save,'gameplay.csv')]}),
+    checkSave(save) {
+        const [header,...rows]=readFileSync(join(save,'gameplay.csv'),'utf8').trim().split(/\r?\n/);
+        const columns=header.split(',');
+        const frame=columns.indexOf('replay_frame'), work=columns.indexOf('work_ns');
+        assert.ok(rows.some(row=>{
+            const fields=row.split(',');
+            return Number(fields[frame])>=120 && Number(fields[work])>0;
+        }),'Missing room frame measurements during play');
+    },
     progress(line) {
         const match = /TH08_ROOM_FRAME (\d+) 0/.exec(line);
         if (match) return Number(match[1]);

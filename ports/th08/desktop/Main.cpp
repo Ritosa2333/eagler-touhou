@@ -555,7 +555,6 @@ int run_room(BrowserRuntime& runtime,const Room& room){
             return 1;
         }
         auto& network=runtime.network_driver()->Network();
-        const bool trace=SDL_getenv("TH08_TEST_ROOM_TRACE")!=nullptr;
         u32 traced=0;
         bool traced_results=false;
         std::vector<u8> replay;
@@ -609,12 +608,12 @@ int run_room(BrowserRuntime& runtime,const Room& room){
             if(profile&&last_tick_timing().submitted)
                 record_frame(times,previous,before,work,runtime.app,position,
                     active_gameplay(runtime.app)&&(!net.Spectator()||!network.StagePlayback().Paused()));
-            if(trace&&!traced_results&&!net.Spectator()&&net.Retired()&&
+            if(profile&&!traced_results&&!net.Spectator()&&net.Retired()&&
                runtime.app.supervisor.state.active==i32(Scene::GameResults)){
                 SDL_Log("TH08_ROOM_RESULTS %u",position);
                 traced_results=true;
             }
-            if(trace&&position!=Netplay::INVALID_FRAME&&position>=traced+60){
+            if(profile&&position!=Netplay::INVALID_FRAME&&position>=traced+60){
                 traced=position;
                 SDL_Log("TH08_ROOM_FRAME %u %u",position,net.Spectator());
             }
@@ -635,7 +634,7 @@ int run_room(BrowserRuntime& runtime,const Room& room){
             if(stopping&&exit_code==0)return 0;
             sdl_loop_stop();
             if(!sdl_room_return())return 1;
-            if(trace)SDL_Log("TH08_ROOM_RETURN");
+            if(profile)SDL_Log("TH08_ROOM_RETURN");
             stopping=false;
             exit_code=0;
             sdl_loop_start();
