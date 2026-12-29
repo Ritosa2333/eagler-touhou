@@ -54,7 +54,7 @@ if(multiplayer){
  sources.push(...hud.sources);
  common.push(...hud.flags,'-DTH_ENABLE_MULTIPLAYER_GAMEPLAY=1','-DTH_ENABLE_NETPLAY=1','-I'+resolve(root,'cpp/multiplayer'),'-I'+resolve(netplayRoot,'include'));
  sources.push(...readdirSync(resolve(root,'cpp/multiplayer')).filter(n=>n.endsWith('.cpp')).map(n=>'cpp/multiplayer/'+n));
- sources.push(relative(root,resolve(netplayRoot,'platform/web/netplay/BrowserPeerTransport.cpp')).replaceAll('\\','/'),...['NetplayProtocol','NetplayCore','NetplaySession','SessionChannel','RollbackJournal','InputReplay'].map(n=>relative(root,resolve(netplayRoot,'core/netplay',n+'.cpp')).replaceAll('\\','/')));
+ sources.push(relative(root,resolve(netplayRoot,'platform/web/netplay/BrowserPeerTransport.cpp')).replaceAll('\\','/'),...['NetplayProtocol','NetplayCore','FrameDriver','NetplaySession','SessionChannel','RollbackJournal','InputReplay'].map(n=>relative(root,resolve(netplayRoot,'core/netplay',n+'.cpp')).replaceAll('\\','/')));
  if(multiplayerFixtures){common.push('-DTH_MULTIPLAYER_FIXTURES=1');sources.push('../portable/multiplayer/FixtureExports.cpp');}
 }
 if(game==='th08')sources.push(...['imgui.cpp','imgui_draw.cpp','imgui_freetype.cpp','imgui_tables.cpp','imgui_widgets.cpp'].map(n=>resolve(imgui,n)));

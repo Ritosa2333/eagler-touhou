@@ -1,6 +1,6 @@
-#include "../web/cpp/multiplayer/NetplayRuntime.hpp"
-#include "../web/cpp/multiplayer/SpectatorStream.hpp"
-#include "../web/cpp/multiplayer/InputSample.hpp"
+#include "NetplayRuntime.hpp"
+#include "SpectatorStream.hpp"
+#include "InputSample.hpp"
 #include "support/previous-rule-contract.hpp"
 #include <cassert>
 #include <cstdio>
@@ -129,7 +129,8 @@ static void session_and_inputs(unsigned count){
     for(unsigned frame=1;frame<=3;++frame){
         assert(peers[0].CaptureLocal(frame,FrameInput(1)));
         const auto predicted=peers[0].Prepare(frame);assert(predicted.canAdvance&&predicted.predictedMask);
-        assert(predicted.inputs[1].buttons==(frame<=2?64:0));
+        // One held direction has no confirmed series of short taps.
+        assert(predicted.inputs[1].buttons==64);
         assert(peers[0].MarkSimulated(frame,predicted));
     }
     assert(!peers[0].SetWorldReady(false)&&!peers[0].CanRetire());
@@ -537,6 +538,18 @@ static void correction_continuation_late_inputs(unsigned count,unsigned checkpoi
         assert(decision.canAdvance&&!decision.predictedMask&&!r.CanCapture());
         states[frame+1]=step(states[frame],decision);assert(r.MarkSimulated(frame,decision));
     }
+    // All inputs for the next live step can already be present before the
+    // presentation callback has closed this correction. No update can start
+    // and no completed frame may be published across that boundary.
+    assert(exact.CaptureLocal(end,input(0,end)));
+    for(unsigned seat=1;seat<count;++seat){
+        assert(r.SubmitRemote(seat,end,input(seat,end))==RemoteInputResult::Accepted);
+        assert(exact.SubmitRemote(seat,end,input(seat,end))==RemoteInputResult::Accepted);
+    }
+    const auto future=exact.Prepare(end);
+    assert(future.canAdvance&&!future.predictedMask&&r.ConfirmedThrough()==end);
+    assert(!r.Prepare(end).canAdvance&&!r.MarkSimulated(end,future));
+    assert(!r.ConfirmedInputs(end-1,corrected)&&!r.CanRetire());
     assert(r.EndCorrection()&&!r.Correcting()&&r.CorrectionEnd()==Netplay::INVALID_FRAME&&
            r.NextFrame()==end&&r.NextCaptureFrame()==end+1&&r.HasCapture(end));
     for(unsigned frame=0;frame<end;++frame){
@@ -550,11 +563,6 @@ static void correction_continuation_late_inputs(unsigned count,unsigned checkpoi
     Netplay::InputPacket packet;assert(Netplay::DecodeInputPacket(bytes.data(),bytes.size(),&packet));
     assert(packet.firstInputFrame<=end&&packet.latestFrame==end&&
            packet.inputs[end-packet.firstInputFrame]==input(0,end));
-    assert(exact.CaptureLocal(end,input(0,end)));
-    for(unsigned seat=1;seat<count;++seat){
-        assert(r.SubmitRemote(seat,end,input(seat,end))==RemoteInputResult::Accepted);
-        assert(exact.SubmitRemote(seat,end,input(seat,end))==RemoteInputResult::Accepted);
-    }
     const auto resumed=r.Prepare(end),confirmed=exact.Prepare(end);
     assert(resumed.canAdvance&&confirmed.canAdvance&&!resumed.predictedMask&&resumed.inputs==confirmed.inputs);
     assert(step(states[end],resumed)==step(reference[end],confirmed));

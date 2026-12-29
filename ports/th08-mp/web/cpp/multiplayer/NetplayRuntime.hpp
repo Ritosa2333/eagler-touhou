@@ -1,6 +1,6 @@
 #pragma once
 #include "SessionSetup.hpp"
-#include <eagler/netplay/NetplayCore.hpp>
+#include <eagler/netplay/FrameDriver.hpp>
 #include <eagler/netplay/ConfirmedInputClock.hpp>
 #include <eagler/netplay/NetplaySession.hpp>
 #include <eagler/netplay/AdonisTiming.hpp>
@@ -27,7 +27,7 @@ public:
     bool CanStart()const{return configured_&&!retired_&&(spectator_?spectator_timing_ready_:playback_||gate_.CanStart());}
     const Netplay::SessionConfig& Config()const{return gate_.Config();}
     const SessionSetup& Setup()const{return setup_;}
-    std::uint32_t NextFrame()const{return next_;}
+    std::uint32_t NextFrame()const{return timeline_.Next(core_);}
     std::uint32_t NextCaptureFrame()const{return next_capture_;}
     std::uint32_t InputDelay()const{return setup_.input_delay;}
     Netplay::AdonisMode Mode()const{return Netplay::AdonisMode(setup_.adonis_mode);}
@@ -39,7 +39,7 @@ public:
         capture_ui_=exactUi;capture_now_us_=nowUs;
     }
     bool CanCapture()const{return !ReadOnly()&&CanStart()&&!Correcting()&&
-        capture_clock_.CanCapture(next_capture_,next_,capture_ui_,capture_now_us_);}
+        capture_clock_.CanCapture(next_capture_,NextFrame(),capture_ui_,capture_now_us_);}
     bool HasCapture(std::uint32_t frame)const{return core_.HasLocalCapture(frame);}
     bool HasLocalFrame(std::uint32_t frame)const{return core_.InputPresent(std::uint8_t(setup_.local_player),frame);}
     std::uint32_t LastFrame()const{return core_.LastSimulatedFrame();}
@@ -69,10 +69,11 @@ public:
     Netplay::FrameDecision Prepare(std::uint32_t frame)const;
     bool MarkSimulated(std::uint32_t frame,const Netplay::FrameDecision&);
     std::uint32_t ConfirmedThrough()const{return core_.ConfirmedThroughAllRemotes();}
+    std::uint32_t ConfirmedFrame()const{return timeline_.Confirmed(core_);}
     // Network shortage follows the highest live simulation frontier, not
     // the rewound cursor or the independent physical capture frontier.
     std::uint32_t PredictionFrontier()const{
-        return Correcting()&&correction_end_>next_?correction_end_:next_;
+        return timeline_.LiveFrame(core_);
     }
     std::uint32_t RemoteInputFrontier()const{
         const auto confirmed=ConfirmedThrough();
@@ -92,10 +93,10 @@ public:
     bool BeginCorrection(std::uint32_t first,std::uint32_t checkpointSpan=1);
     // A yielded correction keeps its original forward frontier. A later
     // mismatch may restart history without taking another physical sample.
-    std::uint32_t CorrectionEnd()const{return correction_end_;}
+    std::uint32_t CorrectionEnd()const{return Correcting()?timeline_.LiveFrame(core_):Netplay::INVALID_FRAME;}
     bool RestartCorrection(std::uint32_t first,std::uint32_t checkpointSpan=1);
     bool EndCorrection(bool lifecycle_boundary=false);
-    bool Correcting()const{return correction_end_!=Netplay::INVALID_FRAME;}
+    bool Correcting()const{return timeline_.Replaying();}
     bool CanRetire()const;
     bool Retire();
     bool RetireSpectator(){if(!spectator_)return false;retired_=true;world_ready_=false;return true;}
@@ -118,7 +119,8 @@ private:
     bool capture_ui_=false;
     SessionSetup setup_{};
     std::uint64_t base_session_id_=0;
-    std::uint32_t next_=0,next_capture_=0,generation_=0,correction_end_=Netplay::INVALID_FRAME;
+    Netplay::FrameDriver::Timeline timeline_;
+    std::uint32_t next_capture_=0,generation_=0;
     bool configured_=false,retired_=false,world_ready_=false,spectator_=false,playback_=false;
     bool spectator_timing_ready_=true;
 };

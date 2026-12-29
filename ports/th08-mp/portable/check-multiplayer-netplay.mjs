@@ -10,10 +10,10 @@ const out=resolve(root,'artifacts/multiplayer-tests');mkdirSync(out,{recursive:t
 const common=resolve(process.env.EAGLER_COMMON_ROOT??resolve(root,'../../common')),title=resolve(root,'web/cpp/multiplayer');
 const wasm=resolve(out,'netplay-runtime.wasm');
 const sources=[...['SessionSetup','NetplayRuntime'].map(name=>resolve(title,name+'.cpp')),
-  ...['NetplayProtocol','NetplayCore','NetplaySession'].map(name=>resolve(common,'core/netplay',name+'.cpp')),
-  resolve(root,'tests/netplay-runtime-test.cpp')];
+  ...['NetplayProtocol','NetplayCore','FrameDriver','NetplaySession'].map(name=>resolve(common,'core/netplay',name+'.cpp')),
+  resolve(root,'../../tests/th08/netplay-runtime-test.cpp')];
 execFileSync(compiler,['--target=wasm32-wasip1','-O2','-std=c++17','-fno-exceptions','-fno-rtti',
-  '-DTH_ENABLE_MULTIPLAYER_GAMEPLAY=1','-I'+title,'-I'+resolve(common,'include'),
+  '-DTH_ENABLE_MULTIPLAYER_GAMEPLAY=1','-I'+title,'-I'+resolve(root,'tests'),'-I'+resolve(common,'include'),
   '-Wl,-z,stack-size=1048576',...sources,'-o',wasm],{windowsHide:true,stdio:'inherit'});
 const wasi=new WASI({version:'preview1',args:[],env:{},returnOnExit:true});
 const {instance}=await WebAssembly.instantiate(readFileSync(wasm),{wasi_snapshot_preview1:wasi.wasiImport});

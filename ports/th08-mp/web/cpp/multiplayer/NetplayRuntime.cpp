@@ -37,7 +37,7 @@ bool NetplayRuntime::configure(const SessionSetup& setup) noexcept {
     session.playerCount=std::uint8_t(setup.player_count);session.localPlayer=std::uint8_t(setup.local_player);
     const auto core=core_config(validated,std::uint8_t(validated.input_delay));
     if(!gate_.Reset(session)||!core_.Reset(core))return false;
-    setup_=validated;next_=next_capture_=0;correction_end_=Netplay::INVALID_FRAME;
+    setup_=validated;next_capture_=0;timeline_={};
     capture_clock_.Reset();capture_now_us_=0;capture_ui_=false;
     configured_=true;retired_=world_ready_=false;return true;
 }
@@ -54,7 +54,7 @@ bool NetplayRuntime::Reset(const SessionSetup& setup) noexcept {
 void NetplayRuntime::Clear() noexcept {
     gate_.Clear();core_.Clear();setup_={};base_session_id_=0;
     capture_clock_.Reset();capture_now_us_=0;capture_ui_=false;
-    next_=next_capture_=generation_=0;correction_end_=Netplay::INVALID_FRAME;
+    next_capture_=generation_=0;timeline_={};
     configured_=retired_=world_ready_=spectator_=playback_=false;
 }
 bool NetplayRuntime::MarkReady(){
@@ -79,11 +79,11 @@ bool NetplayRuntime::CaptureLocal(std::uint32_t frame,const Netplay::FrameInput&
     ++next_capture_;capture_clock_.Captured(capture_now_us_);return true;
 }
 bool NetplayRuntime::CaptureLeadInBootstrap(const Netplay::FrameInput& input){
-    return !ReadOnly()&&CanStart()&&!Correcting()&&next_==0&&setup_.local_player==0&&
+    return !ReadOnly()&&CanStart()&&!Correcting()&&NextFrame()==0&&setup_.local_player==0&&
         setup_.input_delay>0&&ValidInput(input)&&core_.SetLocalLeadInInput(0,input);
 }
 bool NetplayRuntime::BeginSpectator(){
-    if(!configured_||retired_||ReadOnly()||next_||generation_||setup_.local_player!=0||
+    if(!configured_||retired_||ReadOnly()||NextFrame()||generation_||setup_.local_player!=0||
        LastFrame()!=Netplay::INVALID_FRAME||core_.HasLocalCapture(0))return false;
     if(!core_.Reset(core_config(setup_,0)))return false;
     spectator_=true;world_ready_=false;spectator_timing_ready_=setup_.version<6||setup_.adonis_mode==0;return true;
@@ -97,17 +97,17 @@ bool NetplayRuntime::apply_spectator_timing(unsigned delay,unsigned prediction,s
 bool NetplayRuntime::FeedSpectator(const Netplay::SpectatorFramePacket& packet){
     if(!spectator_||!CanStart()||packet.sessionId!=Config().sessionId||
        packet.gameplayAbi!=Config().gameplayAbi||packet.playerCount!=setup_.player_count||
-       packet.frame!=next_||next_==Netplay::INVALID_FRAME||core_.HasLocalCapture(next_))return false;
+       packet.frame!=NextFrame()||NextFrame()==Netplay::INVALID_FRAME||core_.HasLocalCapture(NextFrame()))return false;
     return FeedAuthoritative(packet.frame,packet.inputs);
 }
 bool NetplayRuntime::BeginPlayback(){
-    if(!configured_||retired_||ReadOnly()||next_||generation_||
+    if(!configured_||retired_||ReadOnly()||NextFrame()||generation_||
        LastFrame()!=Netplay::INVALID_FRAME||core_.HasLocalCapture(0))return false;
     if(!core_.Reset(core_config(setup_,0)))return false;
     playback_=true;world_ready_=false;return true;
 }
 bool NetplayRuntime::FeedPlayback(std::uint32_t frame,const std::array<Netplay::FrameInput,Netplay::MAX_PLAYERS>& inputs){
-    return playback_&&CanStart()&&frame==next_&&!core_.HasLocalCapture(frame)&&FeedAuthoritative(frame,inputs);
+    return playback_&&CanStart()&&frame==NextFrame()&&!core_.HasLocalCapture(frame)&&FeedAuthoritative(frame,inputs);
 }
 bool NetplayRuntime::FeedAuthoritative(std::uint32_t frame,const std::array<Netplay::FrameInput,Netplay::MAX_PLAYERS>& inputs){
     if(frame==Netplay::INVALID_FRAME)return false;
@@ -135,34 +135,15 @@ Netplay::RemoteInputResult NetplayRuntime::SubmitRemote(std::uint8_t seat,std::u
     return core_.SubmitRemoteInput(seat,frame,input);
 }
 Netplay::FrameDecision NetplayRuntime::Prepare(std::uint32_t frame)const {
-    if(!CanStart()||frame!=next_||frame==Netplay::INVALID_FRAME||
-       core_.HasRollbackRequest())return {};
-    const auto confirmed=ConfirmedThrough();
-    const auto first=confirmed==Netplay::INVALID_FRAME?0:confirmed+1;
-    // A later exact packet does not make an earlier gap recoverable. Bound the
-    // entire pending interval even if the current frame itself is available.
-    if(frame>=first&&(!world_ready_||frame-first>=setup_.prediction_limit))return {};
-    return core_.PrepareFrame(frame);
+    if(!CanStart())return {};
+    return timeline_.Prepare(core_,frame,!world_ready_);
 }
 bool NetplayRuntime::MarkSimulated(std::uint32_t frame,const Netplay::FrameDecision& decision){
-    if(frame!=next_)return false;
-    const auto expected=Prepare(frame);
-    if(!expected.canAdvance||!decision.canAdvance||expected.predictedMask!=decision.predictedMask||
-       expected.inputs!=decision.inputs)return false;
-    if(!core_.MarkSimulated(frame,decision))return false;
-    ++next_;return true;
+    return CanStart()&&timeline_.Finish(core_,frame,decision,!world_ready_);
 }
 bool NetplayRuntime::ConfirmedInputs(std::uint32_t frame,
     std::array<Netplay::FrameInput,Netplay::MAX_PLAYERS>& out)const {
-    if(!CanStart()||Correcting()||core_.HasRollbackRequest()||LastFrame()==Netplay::INVALID_FRAME||
-       frame>LastFrame()||ConfirmedThrough()==Netplay::INVALID_FRAME||frame>ConfirmedThrough())return false;
-    std::array<Netplay::FrameInput,Netplay::MAX_PLAYERS> result{};
-    const auto exact=core_.PrepareFrame(frame);
-    if(!exact.canAdvance||exact.predictedMask)return false;
-    for(std::uint8_t seat=0;seat<setup_.player_count;++seat){
-        if(!core_.UsedInput(seat,frame,&result[seat])||result[seat]!=exact.inputs[seat])return false;
-    }
-    out=result;return true;
+    return CanStart()&&!Correcting()&&!core_.HasRollbackRequest()&&core_.ConfirmedInputs(frame,&out);
 }
 bool NetplayRuntime::SetWorldReady(bool ready){
     if(!AllowsRollback()&&ready)return false;
@@ -172,37 +153,18 @@ bool NetplayRuntime::SetWorldReady(bool ready){
     world_ready_=ready;return true;
 }
 bool NetplayRuntime::BeginCorrection(std::uint32_t first,std::uint32_t checkpointSpan){
-    if(!AllowsRollback())return false;
-    if(!CanStart()||!world_ready_||Correcting()||!core_.HasRollbackRequest()||
-       checkpointSpan<1||checkpointSpan>3||first>core_.RollbackFrame()||
-       core_.RollbackFrame()-first>=checkpointSpan||first>=next_||
-       next_-core_.RollbackFrame()>setup_.prediction_limit||
-       next_-first>setup_.prediction_limit+checkpointSpan-1)return false;
-    const auto end=next_;
-    if(!core_.RewindSimulationTo(first))return false;
-    correction_end_=end;next_=first;return true;
+    return !Correcting()&&AllowsRollback()&&CanStart()&&world_ready_&&checkpointSpan<=3&&
+        timeline_.Rewind(core_,first,checkpointSpan);
 }
 bool NetplayRuntime::RestartCorrection(std::uint32_t first,std::uint32_t checkpointSpan){
-    if(!AllowsRollback()||!CanStart()||!world_ready_||!Correcting()||
-       !core_.HasRollbackRequest()||checkpointSpan<1||checkpointSpan>3||
-       next_>correction_end_||core_.RollbackFrame()>=next_||
-       first>core_.RollbackFrame()||core_.RollbackFrame()-first>=checkpointSpan||
-       correction_end_-core_.RollbackFrame()>setup_.prediction_limit||
-       correction_end_-first>setup_.prediction_limit+checkpointSpan-1)return false;
-    // Rewind clears the handled request and only the used-input history.
-    // Validate against the original end, not this chunk's smaller cursor.
-    if(!core_.RewindSimulationTo(first))return false;
-    next_=first;return true;
+    return Correcting()&&AllowsRollback()&&CanStart()&&world_ready_&&checkpointSpan<=3&&
+        timeline_.Rewind(core_,first,checkpointSpan);
 }
 bool NetplayRuntime::EndCorrection(bool lifecycle_boundary){
-    if(!Correcting()||core_.HasRollbackRequest()||
-       (!lifecycle_boundary&&next_!=correction_end_))return false;
-    correction_end_=Netplay::INVALID_FRAME;return true;
+    return timeline_.FinishCorrection(core_,lifecycle_boundary);
 }
 bool NetplayRuntime::CanRetire()const {
-    return CanStart()&&!Correcting()&&!core_.HasRollbackRequest()&&
-        LastFrame()!=Netplay::INVALID_FRAME&&ConfirmedThrough()!=Netplay::INVALID_FRAME&&
-        ConfirmedThrough()>=LastFrame();
+    return CanStart()&&LastFrame()!=Netplay::INVALID_FRAME&&ConfirmedFrame()==LastFrame();
 }
 bool NetplayRuntime::Retire(){
     if(!CanRetire())return false;
