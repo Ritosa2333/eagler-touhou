@@ -206,8 +206,14 @@ public final class GameActivity extends SDLActivity {
             }
             String music = preferences.optString("music");
             // A title can mount language packs separately while reading music from its archive.
-            boolean needsMusicDirectory = capabilities.optBoolean("resourceComponents")
-                && !capabilities.optBoolean("embeddedMusic");
+            boolean components = capabilities.optBoolean("resourceComponents");
+            if (components && !launch.isNull("languagePath")) {
+                File language = new File(launch.getString("languagePath"), launch.getString("game"));
+                Collections.addAll(args, "--language-pack", language.getPath());
+            }
+            if (components && !"none".equals(music) && !launch.isNull("musicPath"))
+                Collections.addAll(args, "--music-dir", launch.getString("musicPath"));
+            boolean needsMusicDirectory = components && !capabilities.optBoolean("embeddedMusic");
             if ("none".equals(music) || (needsMusicDirectory && launch.isNull("musicPath")))
                 args.add("--no-music");
             else if (capabilities.optBoolean("fullMusic") && "ogg-full".equals(music)) args.add("--full-music");
