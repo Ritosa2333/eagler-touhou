@@ -57,6 +57,9 @@ std::uint32_t contract(const SessionSetup& setup,std::uint32_t revision) noexcep
 }
 }
 std::uint32_t gameplay_contract(const SessionSetup& setup) noexcept {
+    return contract(setup,0x08000019u);
+}
+std::uint32_t replay_contract_before_immediate_gifts(const SessionSetup& setup) noexcept {
     return contract(setup,0x08000018u);
 }
 std::uint32_t replay_contract_before_stage_bomb_fix(const SessionSetup& setup) noexcept {

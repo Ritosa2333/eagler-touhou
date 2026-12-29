@@ -1,9 +1,11 @@
 import {join} from 'node:path';
 import test from 'node:test';
-import {cpp, runCpp, sdk} from './portable-cpp.mjs';
+import {cpp, common, runCpp, sdk} from './portable-cpp.mjs';
 
 test('th08 three-seat rescue, gift priority and full-party retry', t => runCpp(t, 'cooperative-lifecycle', {
-  sources: [join(cpp, 'multiplayer/CooperativeLifecycle.cpp')],
+  game: ['Arithmetic', 'GameValues', 'Rng'],
+  sources: [join(cpp, 'multiplayer/CooperativeLifecycle.cpp'), join(cpp, 'multiplayer/PlayerResources.cpp'),
+    join(common, 'core/netplay/RollbackJournal.cpp')],
 }));
 
 test('th08 overflow transfers pickup, sound and Replay credit to the recipient', t => runCpp(t, 'item-overflow', {

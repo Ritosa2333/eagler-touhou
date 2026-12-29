@@ -120,14 +120,17 @@ ItemState* ItemSystem::spawn_single(const Vec3& position,i32 type,i32 mode){
 #endif
     return item;
 }
-bool ItemSystem::spawn_for_player(const Vec3& position,i32 type,i32 mode,u32 seat){
-    if(seat>=3||!owners[seat].available)return false;
-    auto* item=spawn_single(position,type,mode);
+bool ItemSystem::spawn_life_gift(const Vec3& position,u32 seat,bool legacy){
+    // The second donor can target a just-rescued player before the roster is
+    // synchronized. The policy has checked that seat in this same tick.
+    if(seat>=3||!owners[seat].player||(legacy&&!owners[seat].available))return false;
+    auto* item=spawn_single(position,5,1);
     if(!item)return false;
     const u32 index=item_index(*item);
     if(index>=ItemPoolState::capacity)return false;
     item_owners[index]=u8(seat);
     gift_recipients[index]=u8(seat);
+    if(!legacy)item->state=ItemState::delivered_life;
     return true;
 }
 bool ItemSystem::spawn_power_gift(const Vec3& position,u32 seat){
@@ -170,6 +173,7 @@ u32 ItemSystem::overflow_owner(ItemState& item,u32 collector){
 u32 ItemSystem::owner_for(ItemState& item){
     const u32 index=item_index(item);if(index>=ItemPoolState::capacity)return no_owner;
     const u8 recipient=gift_recipients[index];
+    if(item.state==ItemState::delivered_life)return recipient;
     if(recipient<3&&owners[recipient].available&&owners[recipient].player){
         item_owners[index]=recipient;return overflow_owner(item,recipient);
     }
@@ -238,7 +242,10 @@ void ItemSystem::award_team_extend(){
         owner.player->status().context.hud_flags=owner.reward_input.hud_flags;
         synchronize(owner);
     }
-    if(awarded){actions.sound(28,0);rank.add(200);}
+    if(awarded)announce_extend();
+}
+void ItemSystem::announce_extend(){
+    actions.sound(28,0);rank.add(200);
 }
 void ItemSystem::convert_power_items(ItemState& collected){
     (void)collected;
@@ -256,8 +263,8 @@ bool ItemSystem::update(){
     return !failed;
 }
 bool ItemSystem::draw(const Vec2& offset){if(failed)return false;pool.draw(offset);return !failed;}
-void ItemSystem::collect_all(){for(auto* item=state->head.next;item;item=item->next){const u32 seat=owner_for(*item);if(seat<3){item_owners[item_index(*item)]=u8(seat);item->state=1;item->velocity={0,-.5f,0};}}}
-void ItemSystem::collect_all(u32 seat){if(seat>=3||!owners[seat].available)return;for(auto* item=state->head.next;item;item=item->next)if(owner_for(*item)==seat){item_owners[item_index(*item)]=u8(seat);item->state=1;item->velocity={0,-.5f,0};}}
+void ItemSystem::collect_all(){for(auto* item=state->head.next;item;item=item->next){if(item->state==ItemState::delivered_life)continue;const u32 seat=owner_for(*item);if(seat<3){item_owners[item_index(*item)]=u8(seat);item->state=1;item->velocity={0,-.5f,0};}}}
+void ItemSystem::collect_all(u32 seat){if(seat>=3||!owners[seat].available)return;for(auto* item=state->head.next;item;item=item->next)if(item->state!=ItemState::delivered_life&&owner_for(*item)==seat){item_owners[item_index(*item)]=u8(seat);item->state=1;item->velocity={0,-.5f,0};}}
 void ItemSystem::cancel_homing(){for(auto* item=state->head.next;item;item=item->next)if(item->state==1){item->state=0;item->velocity={0,-.9f,0};}}
 void ItemSystem::cancel_homing(u32 seat){
     if(seat>=3)return;

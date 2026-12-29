@@ -10,7 +10,7 @@ struct PoolActions:ItemPoolActions {
     void effect(i32,const Vec3&,i32,u32)override{}void draw(AnmVm&)override{}
 };
 struct Actions:ItemUpdateActions {
-    unsigned forwarded=0,collected=0,removed_items=0,sounds=0;
+    unsigned forwarded=0,collected=0,removed_items=0,sounds=0,penalties=0;
     u32 assigned=0,collector=3,sound_owner=3;
     u32 owner_for(ItemState&)override{return assigned;}
     u32 auto_collect_owner(ItemState&)override{return 3;}
@@ -23,7 +23,7 @@ struct Actions:ItemUpdateActions {
     void collect(u32 seat,ItemState&)override{++collected;collector=seat;}
     void item_sound(u32 seat,i32,i32)override{++sounds;sound_owner=seat;}
     void removed(ItemState&)override{++removed_items;}
-    void animation_step(AnmVm&)override{}void sound(i32,i32)override{}void subtract_rank(i32)override{}
+    void animation_step(AnmVm&)override{}void sound(i32,i32)override{}void subtract_rank(i32)override{++penalties;}
 };
 int main(){
     auto state=std::make_unique<ItemPoolState>();state->reset();Rng random;PoolActions pool_actions;
@@ -42,5 +42,20 @@ int main(){
     assert(actions.collected==1&&actions.collector==1);
     assert(actions.sounds==1&&actions.sound_owner==1);
     assert(!context.replay_flags&&(recipient.replay_flags&0x40));
+    // A life that has been credited is visible near the receiver, but
+    // neither contact nor a lost target may collect it a second time.
+    for(bool disappears:{false,true}){
+        actions.assigned=1;
+        recipient.replay_flags=0;
+        item.active=1;item.type=5;item.state=ItemState::delivered_life;
+        item.position={8,360,0};item.timer.set(0);
+        update.set_player_available(1,true);
+        update.update();
+        assert(item.active&&item.position.x>0&&item.position.x<8);
+        if(disappears)update.set_player_available(1,false);
+        for(int i=0;i<20&&item.active;++i)update.update();
+        assert(!item.active&&!recipient.replay_flags&&!context.replay_flags);
+        assert(actions.sounds==1&&actions.collected==1&&actions.penalties==0);
+    }
     std::puts("th08 post-motion Power overflow and recipient collection: PASS");
 }

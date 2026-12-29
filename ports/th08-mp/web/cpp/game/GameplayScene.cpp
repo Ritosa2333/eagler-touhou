@@ -314,7 +314,7 @@ JobResult GameplayScene::draw_players(bool impacts){
             const auto& p=pilot(seat).status().motion.movement.position;
             const auto& c=cooperation.seats[seat];
             if(c.power_taps>=3){text.color=0xffe2edbd;ascii.add_format({p.x+32.f,p.y-6.f,0},false,"P %u/5",u32(c.power_taps));}
-            else if(eagler::cooperative::TapCount(c.progress)>=3&&c.target>=0){text.color=0xffd5efc8;ascii.add_format({p.x+30.f,p.y-8.f,0},false,"L %u/5",eagler::cooperative::TapCount(c.progress));}
+            else if(eagler::cooperative::TapCount(c.progress)>=3){text.color=0xffd5efc8;ascii.add_format({p.x+30.f,p.y-8.f,0},false,"L %u/5",eagler::cooperative::TapCount(c.progress));}
         }
         text.color=color;text.scale_x=scale.x;text.scale_y=scale.y;text.gui=gui;text.selected=selected;
         if(enhance&&!paused&&!retrying&&!menus.context.pause_state&&!menus.context.show_retry&&

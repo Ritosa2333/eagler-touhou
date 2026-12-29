@@ -584,6 +584,8 @@ int main(){
         auto hello=peer.SessionPacket(SessionPhase::Hello);
         hello.gameplayAbi=previous_adonis_contract(remote);
         assert(n.ApplySession(hello)==Netplay::SessionPacketResult::ContractMismatch&&!n.CanStart());
+        hello.gameplayAbi=replay_contract_before_immediate_gifts(remote);
+        assert(n.ApplySession(hello)==Netplay::SessionPacketResult::ContractMismatch&&!n.CanStart());
         hello.gameplayAbi=previous_life_contract(remote);
         assert(n.ApplySession(hello)==Netplay::SessionPacketResult::ContractMismatch&&!n.CanStart());
     }
