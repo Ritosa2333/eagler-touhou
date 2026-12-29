@@ -175,7 +175,7 @@ RenderResult GameWindow::Render()
     const f64 clampedElapsed = std::clamp(elapsed, 0.0, 0.1);
     this->accumulator += clampedElapsed;
 
-#ifdef __EMSCRIPTEN__
+#if defined(__EMSCRIPTEN__) || defined(EAGLER_CALLBACK_HOST)
     const bool limitPresentationTo60 = EaglerOptions::LimitPresentationTo60();
 #else
     constexpr bool limitPresentationTo60 = false;

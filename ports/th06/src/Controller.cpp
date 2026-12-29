@@ -1,3 +1,6 @@
+#ifdef EAGLER_CALLBACK_HOST
+#include <eagler/input/SdlCallbackInput.hpp>
+#endif
 #include "EaglerOptions.hpp"
 #include "browser-gamepad-input.hpp"
 #ifdef TH_ENABLE_THPRAC
@@ -19,7 +22,7 @@
 
 // DIFFABLE_STATIC(JOYCAPSA, g_JoystickCaps)
 static u16 g_FocusButtonConflictState;
-static u8 *keyboardState;
+static const bool *keyboardState;
 static bool g_EnterSuppressed;
 
 u16 Controller::GetJoystickCaps(void)
@@ -46,7 +49,12 @@ u16 Controller::GetJoystickCaps(void)
 
 u16 Controller::GetControllerInput(u16 buttons)
 {
+#ifdef EAGLER_CALLBACK_HOST
+    if (eagler::touch::CapturesInput()) return 0;
+    const int mapped = eagler::input::GameplayPad(-1);
+#else
     const int mapped = eagler::input::BrowserGamepadState();
+#endif
     if (mapped >= 0)
     {
         g_FocusButtonConflictState = 0;
@@ -408,6 +416,9 @@ u16 Controller::GetInput(void)
 
     u16 buttons = 0;
 
+#ifdef EAGLER_CALLBACK_HOST
+    keyboardState = eagler::input::GameplayKeys(eagler::touch::CapturesInput());
+#endif
     if (keyboardState != NULL && !EaglerOptions::BrowserKeyboardAvailable())
     {
         buttons |= KEYBOARD_KEY_PRESSED(TH_BUTTON_UP, SDL_SCANCODE_UP);
@@ -475,7 +486,7 @@ void Controller::SetEnterSuppressed(bool suppressed)
 void Controller::ResetKeyboard(void)
 {
     EaglerOptions::ResetBrowserKeyboard();
-    keyboardState = (u8 *)SDL_GetKeyboardState(NULL);
+    keyboardState = SDL_GetKeyboardState(NULL);
 
     // Ensure IMEs are disabled so they don't interfer with EoSD input
     //   Doesn't work on Wine :( but hopefully works on Windows?

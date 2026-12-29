@@ -292,8 +292,41 @@ extern "C" EMSCRIPTEN_KEEPALIVE void TouhouWebSetAudioActive(i32 active)
 }
 #endif
 
+#ifdef EAGLER_CALLBACK_HOST
+#include <eagler/input/SdlCallbackInput.hpp>
+
+static void NativePointer(int type, int id, float x, float y)
+{
+    SDL_TouchFingerEvent event{};
+    event.touchID = -1;
+    event.fingerID = id;
+    event.x = x;
+    event.y = y;
+    event.type = type == 0 ? SDL_EVENT_FINGER_DOWN : type == 1 ? SDL_EVENT_FINGER_MOTION : SDL_EVENT_FINGER_UP;
+    if (type == 0) Touch::FingerDown(event);
+    else if (type == 1) Touch::FingerMotion(event);
+    else Touch::FingerUp(event);
+}
+#endif
+
 SDL_AppResult SDL_AppInit(void **appstate, int argc, char **argv)
 {
+#ifdef EAGLER_CALLBACK_HOST
+    auto &launch = eagler::io::callbackLaunch;
+    if (!launch.Parse(argc, argv) || launch.generation || launch.launcherRoom || launch.roomJson)
+    {
+        SDL_LogError(SDL_LOG_CATEGORY_APPLICATION, "Invalid th06 launch arguments");
+        return SDL_APP_FAILURE;
+    }
+    if (!(FileSystem::PrepareArchives()) ||
+        !SDL_CreateDirectory(launch.save.c_str()) ||
+        !eagler::input::InitializeCallbackInput<ApplyLauncherVolume>())
+    {
+        SDL_LogError(SDL_LOG_CATEGORY_APPLICATION, "Cannot prepare th06 launch: %s", SDL_GetError());
+        return SDL_APP_FAILURE;
+    }
+    *appstate = &launch;
+#endif
     (void)appstate;
     for (int index = 1; index < argc; index++)
         if (std::strcmp(argv[index], "--music-room") == 0)
@@ -625,6 +658,9 @@ SDL_AppResult SDL_AppInit(void **appstate, int argc, char **argv)
 
 SDL_AppResult SDL_AppIterate(void *appstate)
 {
+#ifdef EAGLER_CALLBACK_HOST
+    if (!eagler::touch::Healthy()) return SDL_APP_FAILURE;
+#endif
 #ifdef __EMSCRIPTEN__
     extern bool g_ReplayWorkspaceDriving;
     if (g_ReplayWorkspaceDriving) return SDL_APP_CONTINUE;
@@ -853,6 +889,14 @@ SDL_AppResult SDL_AppIterate(void *appstate)
 
 SDL_AppResult SDL_AppEvent(void *appstate, SDL_Event *event)
 {
+#ifdef EAGLER_CALLBACK_HOST
+    if (!eagler::touch::Healthy()) return SDL_APP_FAILURE;
+    if (eagler::input::CallbackEvent(*event, NativePointer))
+    {
+        if (eagler::touch::CapturesInput()) Touch::CancelTouches();
+        return SDL_APP_CONTINUE;
+    }
+#endif
     (void)appstate;
 #ifdef TH_ENABLE_THPRAC
     ThpracImGui::ProcessEvent(*event);
@@ -947,6 +991,10 @@ SDL_AppResult SDL_AppEvent(void *appstate, SDL_Event *event)
 
 void SDL_AppQuit(void *appstate, SDL_AppResult result)
 {
+#ifdef EAGLER_CALLBACK_HOST
+    if (!appstate) return;
+    eagler::input::ShutdownCallbackInput();
+#endif
     (void)appstate;
     (void)result;
 

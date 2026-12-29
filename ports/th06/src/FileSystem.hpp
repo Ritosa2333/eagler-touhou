@@ -8,6 +8,9 @@
 
 namespace FileSystem
 {
+#ifdef EAGLER_CALLBACK_HOST
+bool PrepareArchives();
+#endif
 // Wrapper to open a UTF-8 path string on systems that might not have first-class UTF-8 support (WINDOWS!!!)
 // This should probably be moved to proper filesystem abstraction interface if / when
 //   std::filesystem needs to be replaced for portability to systems that might not have

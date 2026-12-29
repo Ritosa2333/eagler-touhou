@@ -1,3 +1,6 @@
+#ifdef EAGLER_CALLBACK_HOST
+#include <eagler/io/SdlCallbackLaunch.hpp>
+#endif
 #include "Supervisor.hpp"
 
 #include <SDL3/SDL.h>
@@ -1204,6 +1207,10 @@ ZunResult Supervisor::LoadConfig(const char *configFilename)
         // stream them instead of retaining a second full in-memory copy.
         g_Supervisor.cfg.preloadBgm = 0;
     }
+#elif defined(EAGLER_CALLBACK_HOST)
+    const auto &launch = eagler::io::callbackLaunch;
+    g_Supervisor.cfg.musicMode = launch.noMusic ? MUSIC_OFF : launch.music.empty() ? MUSIC_MIDI : MUSIC_WAV;
+    g_Supervisor.cfg.preloadBgm = 0;
 #endif
     if (this->cfg.noVertexBuffers)
     {

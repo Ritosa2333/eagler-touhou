@@ -1,3 +1,8 @@
+#ifdef EAGLER_CALLBACK_HOST
+#include <eagler/input/NativeTouch.hpp>
+#include <eagler/io/SdlCallbackLaunch.hpp>
+#include <eagler/presentation/SdlGameViewport.hpp>
+#endif
 #include "Gles.hpp"
 
 #include <SDL3/SDL_error.h>
@@ -276,7 +281,12 @@ GfxInterface *GlesGraphics::Init()
         utils::DebugPrint("SDL_GL_SetSwapInterval failed: %s\n", SDL_GetError());
     }
 #else
+#ifdef EAGLER_CALLBACK_HOST
+    const int interval = eagler::io::callbackLaunch.noVsync ? 0 : 1;
+    g_PresentationVsyncEnabled = SDL_GL_SetSwapInterval(interval) && interval != 0;
+#else
     g_PresentationVsyncEnabled = SDL_GL_SetSwapInterval(1);
+#endif
     if (!g_PresentationVsyncEnabled)
     {
         // The native GameWindow also caps presentation to the current display
@@ -1481,6 +1491,10 @@ void GlesGraphics::SwapBuffers()
     glClear(GL_COLOR_BUFFER_BIT);
 
     // the original game didnt pillarbox but that looks really ugly so im pillarboxing anyways
+#ifdef EAGLER_CALLBACK_HOST
+    const auto view = eagler::presentation::SdlGameViewport(drawableWidth, drawableHeight);
+    glViewport(view.x, drawableHeight - view.y - view.height, view.width, view.height);
+#else
     f32 targetAspect = 640.0f / 480.0f;
     f32 windowAspect = (f32)drawableWidth / (f32)drawableHeight;
 
@@ -1505,6 +1519,7 @@ void GlesGraphics::SwapBuffers()
     }
 
     glViewport(dstX, dstY, dstWidth, dstHeight);
+#endif
 
     glDisable(GL_BLEND);
     glDisable(GL_DEPTH_TEST);
@@ -1525,6 +1540,9 @@ void GlesGraphics::SwapBuffers()
     glBindRenderbuffer(
         GL_RENDERBUFFER,
         SDL_GetNumberProperty(props, SDL_PROP_WINDOW_UIKIT_OPENGL_RENDERBUFFER_NUMBER, 0));
+#endif
+#ifdef EAGLER_CALLBACK_HOST
+    eagler::touch::Render(g_GameWindow.window);
 #endif
     SDL_GL_SwapWindow(g_GameWindow.window);
 

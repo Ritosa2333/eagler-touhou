@@ -247,10 +247,13 @@ void GetWindowSize(i32 *w, i32 *h)
 {
     *w = 640;
     *h = 480;
+    // The native overlay already mapped the game viewport to 640x480.
+#ifndef EAGLER_CALLBACK_HOST
     if (g_GameWindow.window)
     {
         SDL_GetWindowSize(g_GameWindow.window, w, h);
     }
+#endif
 }
 
 f32 GetSwipeThreshold();

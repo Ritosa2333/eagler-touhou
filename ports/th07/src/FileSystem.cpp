@@ -8,6 +8,11 @@
 #include "Supervisor.hpp"
 #include "pbg4/Pbg4Archive.hpp"
 
+#ifdef EAGLER_CALLBACK_HOST
+#include <eagler/io/SdlCallbackLaunch.hpp>
+using eagler::io::callbackLaunch;
+#endif
+
 u32 g_LastFileSize;
 bool g_LastFileWasRuntimeOverride;
 
@@ -60,7 +65,10 @@ u8 *FileSystem::OpenRuntimeOverride(const char *filepath)
         relative == ".." || relative.rfind("../", 0) == 0 || relative.find("/../") != std::string::npos ||
         (relative.size() >= 3 && relative.compare(relative.size() - 3, 3, "/..") == 0))
         return NULL;
-#ifdef __EMSCRIPTEN__
+#ifdef EAGLER_CALLBACK_HOST
+    const auto &root = callbackLaunch.language;
+    if (root.empty()) return NULL;
+#elif defined(__EMSCRIPTEN__)
     const std::string root = "/thcrap/th07/";
 #else
     const std::string root = "thcrap/th07/";
@@ -193,6 +201,10 @@ i32 FileSystem::WriteDataToFile(const char *filename, const void *out, u32 bytes
 
 std::string FileSystem::GetBasePath(const char *filename)
 {
+#ifdef EAGLER_CALLBACK_HOST
+    if (std::string_view(filename) == "th07.dat") return callbackLaunch.archive;
+    return callbackLaunch.Resource(filename);
+#endif
 #if defined(TH_EXTERNAL_ASSETS)
     const char *path = nullptr;
 #if defined(__ANDROID__)
@@ -215,7 +227,9 @@ std::string FileSystem::GetBasePath(const char *filename)
 
 std::string FileSystem::GetPrefPath(const char *filename)
 {
-#if defined(__EMSCRIPTEN__)
+#ifdef EAGLER_CALLBACK_HOST
+    return callbackLaunch.save + filename;
+#elif defined(__EMSCRIPTEN__)
     return std::string(EaglerOptions::MultiplayerStorageEnabled() ? "/savesth07-multiplayer/" : "/savesth07/") + filename;
 #elif defined(TH_EXTERNAL_ASSETS)
     return GetBasePath(filename);

@@ -919,6 +919,17 @@ void SoundPlayer::PlaySoundByIdx(SoundIdx idx)
 #endif
 }
 
+#ifdef EAGLER_CALLBACK_HOST
+static float musicGain = 1.0f, effectsGain = 1.0f;
+
+void ApplyLauncherVolume(int music, int effects, bool)
+{
+    const std::lock_guard lock(g_SoundPlayer.soundBufMutex);
+    musicGain = music / 100.0f;
+    effectsGain = effects / 100.0f;
+}
+#endif
+
 bool SoundPlayer::MixAudio(u32 samples)
 {
     if (this->audioStream == NULL || samples == 0 || (samples & 1) != 0)
@@ -954,6 +965,10 @@ bool SoundPlayer::MixAudio(u32 samples)
         }
     }
 
+#ifdef EAGLER_CALLBACK_HOST
+    if (effectsGain != 1.0f)
+        for (auto &sample : mixBuffer) sample = static_cast<i32>(sample * effectsGain);
+#endif
     if (HasBackgroundMusicSource(this->backgroundMusic))
     {
         u32 samplesMixed = 0;
@@ -977,6 +992,9 @@ bool SoundPlayer::MixAudio(u32 samples)
             fadeoutMult = 1.0f;
         }
 
+#ifdef EAGLER_CALLBACK_HOST
+        fadeoutMult *= musicGain;
+#endif
         while (samplesMixed < samples / 2)
         {
             u32 samplesToMix =
