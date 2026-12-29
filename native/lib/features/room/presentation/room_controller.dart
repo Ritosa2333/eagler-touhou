@@ -181,17 +181,12 @@ class RoomController extends ChangeNotifier {
     bool launchFailed = false,
   }) {
     if (_gameSerial != serial) return;
-    _gameSerial = null;
-    _gameReady = false;
-    _takingGameRoom = false;
-    _gameOwnsRoom = false;
-    _handoffChat = null;
-    _handoffDeadline?.cancel();
-    _gamePort.observe(null);
+    final failedHere = launchFailed && localSeat == _gameSeat;
+    _endGameHandoff();
     final refresh = _identityRefreshPending;
     _identityRefreshPending = false;
-    if (returned || (launchFailed && localSeat == _gameSeat)) {
-      gameReturned(serial, launchFailed: launchFailed);
+    if (returned || failedHere) {
+      gameReturned(serial, launchFailed: failedHere);
     }
     if (!_closed && _channel == null && connected) {
       // The ordinary reconnect already requests a fresh identity.
