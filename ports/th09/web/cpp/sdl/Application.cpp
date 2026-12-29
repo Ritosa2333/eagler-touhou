@@ -1311,9 +1311,6 @@ TH09_EXPORT("th09_game_restart") u32 th09_game_restart(){if(!probe||!probe->in_t
 // A later correction cannot make an earlier unpublished record expendable.
 bool publish_rollback_outputs(){
     TH09_PERF_SCOPE(publish_cost,ConfirmedPublish);
-#if TH09_NATIVE_ROOM_TEST
-    static const bool traceUdp = SDL_getenv("TH09_TEST_UDP_TRACE") != nullptr;
-#endif
     const auto through=rollback.ConfirmedThrough();
     while(through!=Netplay::INVALID_FRAME&&rollback_published<=through){
         auto& record=rollback_frames[rollback_published%rollback_frames.size()];
@@ -1338,11 +1335,12 @@ bool publish_rollback_outputs(){
             if(!network_selection||record.gameplay)th09_network_spectator_frame(rollback_published,in[0].buttons,in[1].buttons,mode(in[0]),in[0].x,in[0].y,mode(in[1]),in[1].x,in[1].y,charges.data(),rollback.LocalChargePriority()?80:0);}
         if(record.round>0)th09_network_spectator_round(rollback_published+1,u32(record.round),record.replayRoundFrame);
         if(network.side==0&&record.hasEnd)th09_network_spectator_end(rollback_published+record.gameplay,record.winner);
-        if(network.active&&(rollback_published+1)%120==0&&!rollback.Verify(rollback_published+1,record.hash)){probe->error=rollback.Error();return false;}
-#if TH09_NATIVE_ROOM_TEST
-        if (traceUdp && record.gameplay && rollback_published % 60 == 0)
-            SDL_Log("TH09_TEST_UDP_FRAME %u %u", rollback_published, record.hash);
+        if(network.active&&(rollback_published+1)%120==0){
+            if(!rollback.Verify(rollback_published+1,record.hash)){probe->error=rollback.Error();return false;}
+#if TH09_NATIVE_ROOM
+            if(record.gameplay)SDL_LogDebug(SDL_LOG_CATEGORY_APPLICATION,"th09 confirmed %u %u",rollback_published+1,record.hash);
 #endif
+        }
         ++rollback_published;
         TH09_PERF_COUNT(PublishedFrames,1);
     }
@@ -1639,6 +1637,9 @@ u32 spectator_tick(u32 render,u32 dueTicks=1){
             if(packet.localCharge&&probe->world&&!probe->in_title)for(auto& field:probe->world->battle->fields)field.player->finish_charge_frame();
             spectator_after_restart=false;
             rollback_active=prior;++spectator_simulated;++spectator_last_ticks;
+#if TH09_NATIVE_ROOM
+            if(ok&&spectator_simulated%60==0)SDL_LogDebug(SDL_LOG_CATEGORY_APPLICATION,"th09 spectator frame %u",spectator_simulated);
+#endif
             if(probe->world&&probe->session&&(probe->world->rules.progress.round_frames<priorRoundFrames||probe->session->frames<priorSessionFrames))
                 spectator_playback.Boundary(spectator_simulated,u32(probe->world->rules.progress.round));
             if(!was_title&&probe->in_title){spectator_mode=false;spectator_frames.clear();break;}
@@ -2317,10 +2318,7 @@ static bool apply_native_spectator_packet(const std::vector<u8>& packet, bool& d
             deferred = true;
             return true;
         }
-#if TH09_NATIVE_ROOM_TEST
-        if (SDL_getenv("TH09_TEST_SPECTATOR_TRACE"))
-            SDL_Log("TH09_TEST_SPECTATOR_BEGIN %u %u %u", frame, spectator_simulated, spectator_next);
-#endif
+        SDL_LogDebug(SDL_LOG_CATEGORY_APPLICATION, "th09 spectator begin %u", frame);
         std::memcpy(th09_spectator_begin_buffer(), packet.data() + 24, packet.size() - 24);
         return th09_spectator_restart(frame, u32(packet.size() - 24)) != 0;
     }
@@ -2474,10 +2472,6 @@ int run_desktop(bool no_vsync, const std::optional<std::string>& launcher) {
     std::vector<u8> pendingSpectatorPacket;
     bool publishedTiming = false;
     Uint64 roomDeadline = 0;
-#if TH09_NATIVE_ROOM_TEST
-    const bool traceSpectator = SDL_getenv("TH09_TEST_SPECTATOR_TRACE") != nullptr;
-    u32 lastSpectatorTrace = 0;
-#endif
     Uint64 nextConnectionStatus = 0;
     eagler::overlay::NativeRoomLink linkHistory;
 #if TH09_NATIVE_OVERLAY
@@ -2491,9 +2485,6 @@ int run_desktop(bool no_vsync, const std::optional<std::string>& launcher) {
         th09::desktop::closeSpectatorStream();
         waiting = viewing = match_finished = false;
         roomDeadline = 0;
-#if TH09_NATIVE_ROOM_TEST
-        lastSpectatorTrace = 0;
-#endif
         nextConnectionStatus = 0;
         linkHistory = {};
         eagler::overlay::SetRoomMatchStats({});
@@ -2857,12 +2848,6 @@ int run_desktop(bool no_vsync, const std::optional<std::string>& launcher) {
             const auto presentations = probe->graphics.backend.stats.presentations;
 #endif
             const bool frameOk = run_frame(now_ms(), epoch);
-#if TH09_NATIVE_ROOM && TH09_NATIVE_ROOM_TEST
-            if (traceSpectator && frameOk && viewing && spectator_simulated >= lastSpectatorTrace + 60) {
-                lastSpectatorTrace = spectator_simulated;
-                SDL_Log("TH09_TEST_SPECTATOR_FRAME %u", lastSpectatorTrace);
-            }
-#endif
             if(frameOk&&probe->motionPending)present_motion_midpoint();
             if(const char* error=probe->graphics.backend.error();*error){
                 probe->error=error;
