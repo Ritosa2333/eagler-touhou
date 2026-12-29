@@ -6,20 +6,13 @@
 #include <emscripten/emscripten.h>
 #define EAGLER_BROWSER_PEER
 #elif defined(__wasi__) && defined(EAGLER_WASI_BROWSER_PEER)
-// WASI reactors use the same JS bindings as the Emscripten host. Declare
-// the imports here, and let the assembly script emit the matching JS bodies.
 #define EAGLER_BROWSER_PEER
-#define EM_JS(result,name,params,...) \
-    __attribute__((import_module("browser_peer"),import_name(#name))) result name params
 #endif
 
 namespace Netplay
 {
 #ifdef EAGLER_BROWSER_PEER
 #include "BrowserPeerBridge.inc"
-#if defined(__wasi__) && defined(EAGLER_WASI_BROWSER_PEER)
-#undef EM_JS
-#endif
 #endif
 
 BrowserPeerTransport::~BrowserPeerTransport() { Close(); }

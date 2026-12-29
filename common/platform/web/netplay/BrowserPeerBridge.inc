@@ -1,4 +1,11 @@
 // Emscripten bindings. Update generated sections with common/tools/sync-adaptive-peer-route.mjs.
+#if defined(__wasi__) && defined(EAGLER_WASI_BROWSER_PEER) && !defined(__EMSCRIPTEN__)
+// WASI reactors use the same JS bindings as the Emscripten host. Declare
+// the imports here, and let the assembly script emit the matching JS bodies.
+#define EM_JS(result,name,params,...) \
+    __attribute__((import_module("browser_peer"),import_name(#name))) result name params
+#endif
+
 EM_JS(int, eagler_peer_connect, (const char *relayUrlPtr, const char *tagPtr, int localPlayer, int playerCount, int stageSpectatorHistory), {
     // The existing five-argument Wasm import uses bit 0 for stage history.
     const hostRouteControl = !!(stageSpectatorHistory & 2);
@@ -2281,3 +2288,7 @@ EM_JS(void, eagler_peer_copy_mode, (char *out, int capacity), {
     HEAPU8.set(bytes.subarray(0, count), out);
     HEAPU8[out + count] = 0;
 });
+
+#if defined(__wasi__) && defined(EAGLER_WASI_BROWSER_PEER) && !defined(__EMSCRIPTEN__)
+#undef EM_JS
+#endif
