@@ -529,6 +529,13 @@ void ItemManager::OnUpdate()
 #ifdef TH_ENABLE_MULTIPLAYER_GAMEPLAY
         if (HasFixedItemTarget(item) && !ItemPlayerActive(targetPlayer))
         {
+            // The life already arrived. Do not redirect the animation or
+            // turn its abandoned throw into a missed item.
+            if (item->settledLifeTransfer)
+            {
+                item->isInUse = 0;
+                continue;
+            }
             item->autoCollect = 0;
             item->state = 0;
             targetPlayer = GetClosestActivePlayer(&item->pos);
@@ -632,6 +639,10 @@ void ItemManager::OnUpdate()
         if (g_GameManager.arcadeRegionSize.y + 16.0f <= item->pos.y)
         {
             item->isInUse = 0;
+#ifdef TH_ENABLE_MULTIPLAYER_GAMEPLAY
+            if (item->settledLifeTransfer)
+                continue;
+#endif
             g_GameManager.DecreaseSubrank(3);
             continue;
         }
@@ -1039,6 +1050,10 @@ void ItemManager::ActivateAllItems()
             continue;
         }
 
+#ifdef TH_ENABLE_MULTIPLAYER_GAMEPLAY
+        if (item->settledLifeTransfer)
+            continue;
+#endif
         if (item->state == 1)
         {
             item->state = 0;

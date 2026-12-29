@@ -211,7 +211,8 @@ else:
     functions += 'void ExtendFromLifeItem(Player* p){AddPlayerLives(p->initParam,1);}'
 guard = 'curItem' if SIX else 'item'
 functions += 'void CollectLife(Item *item, Player *targetPlayer) { Item *curItem=item; do {\n'
-functions += function(ITEMS, 'if (' + guard + '->settledLifeTransfer)')
+pickup = ITEMS.index('targetPlayer->CalcItemBoxCollision(', ITEMS.index('g_GameManager.DecreaseSubrank(3)'))
+functions += function(ITEMS[pickup:], 'if (' + guard + '->settledLifeTransfer)')
 functions += 'switch(item->type) {' + ITEMS[ITEMS.index('case ITEM_LIFE:'):ITEMS.index('case ITEM_FULL_POWER:', ITEMS.index('case ITEM_LIFE:'))]
 functions += '} item->isInUse=false; } while(false); }\n'
 

@@ -95,7 +95,7 @@ try:
                     values = page.evaluate("""() => {
                       if (globalThis.__spectatorSmokeFailure) throw Error(globalThis.__spectatorSmokeFailure);
                       const w=document.getElementById('runtime').contentWindow;
-                      return [0,1,2,3,4,5].map(i => {
+                      return [0,1,2,3,4,5,6,7,8,9].map(i => {
                         w.Module._th07_item_collection_fixture(i); return w.__itemFixtureResult;
                       });
                     }""")
@@ -106,8 +106,13 @@ try:
                     assert values[2]['type'] == values[3]['type'] == 7, values
                     assert values[4]['power'][:2] == [101, 64], values[4]
                     assert values[5]['power'][:2] == [128, 72], values[5]
+                    assert values[6]['lives'] == [3, 2], values[6]
+                    assert values[7]['lives'] == [2, 3] and values[7]['frames'] > 1, values[7]
+                    assert values[8]['lives'] == [2, 3] and values[8]['frames'] == 6, values[8]
+                    assert values[7]['subrankChange'] == values[8]['subrankChange'] == 0, values[7:9]
+                    assert values[9]['lives'] == [3, 2] and values[9]['frames'] > 1, values[9]
                     assert all(v['slots'][2] == (count == 3) for v in values), values
-                    print(f'th07 {count}P native Power collection: PASS', flush=True)
+                    print(f'th07 {count}P native power and life collection: PASS', flush=True)
                 finally:
                     context.close()
             report['passed'] = True
