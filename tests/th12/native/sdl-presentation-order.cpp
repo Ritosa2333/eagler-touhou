@@ -19,7 +19,7 @@ int main(){
   buckets.sort(indices,[&](auto i){return priority[i];},[&](auto i){return order[i];});assert(indices==expected);
  }
  for(unsigned frame=0;frame<100;frame++){
-  std::vector<Record> records;for(unsigned i=0;i<3000;i++)records.push_back({random()});index.build(records.data(),records.size());
+  std::vector<Record> records;for(unsigned i=0;i<3000;i++)records.push_back({static_cast<unsigned>(random())});index.build(records.data(),records.size());
   for(unsigned i=0;i<records.size();i++){unsigned expected=i;for(unsigned n=0;n<i;n++)if(records[n].id==records[i].id){expected=n;break;}assert(index.find(records[i].id)==expected);}
  }
  std::puts("priority buckets and epoch lookup match stable ordering, fallback, duplicate IDs and frame resets");

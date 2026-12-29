@@ -55,7 +55,7 @@ int main(int argc,char** argv) {
     ufoManager.inventory.append(1);ended=2;th12_tick(0,0);
     require(th12_continue_game()==1,"Continue sample was rejected");
     std::printf("%d %d %d %d %d %d %d %d %d %d %d %d\n",
-      fullGameFlow.continueCount,score,power,lives,bombs,resources.pointValueStored,graze,
+      fullGameFlow.continueCount,resources.scoreStored,power,lives,bombs,resources.pointValueStored,graze,
       resources.lifeFragments,resources.bombFragments,resources.rank,replayStageGlobals[1],
       ufoManager.inventory.count);
     return 0;
@@ -114,7 +114,7 @@ int main(int argc,char** argv) {
     fullGameFlow.recordHeader.resources.power==347&&fullGameFlow.recordHeader.x==-4321&&
     fullGameFlow.recordHeader.nativeGlobals[1]==7,
     "Recorder next-stage header lost the immutable pre-main boundary");
-  require(score==12345678&&power==347&&lives==5&&bombs==4&&graze==9876&&
+  require(resources.scoreStored==12345678&&power==347&&lives==5&&bombs==4&&graze==9876&&
     resources.lifeFragments==3&&resources.bombFragments==2&&resources.pointValueStored==1595310&&
     resources.rank==retained.resources.rank&&replayStageGlobals==retained.nativeGlobals,
     "Cross-stage global resources or extend threshold did not survive");
@@ -147,8 +147,13 @@ int main(int argc,char** argv) {
           "Practice advanced to a different stage");
   start(6,true);installClearMessage();tickMessage(0,0);
   require(score==600000,"Sixth-stage practice received the main-game final resource bonus");
-  th12_start(0,0,1,1234);installClearMessage();tickMessage(0,0);
-  require(score==600000+stage_award::final(6,1,power,lives,bombs,resources.pointValueStored)/10,
+  th12_start(0,0,1,1234);
+  // MSG 21 credits the team in the multiplayer core. A fresh pilot owns
+  // the carry resources, while the room owns the running team total.
+  require(resources.scoreStored==0,"Legacy start retained the previous pilot score");
+  const int beforeAward=score;
+  installClearMessage();tickMessage(0,0);
+  require(score-beforeAward==600000+stage_award::final(6,1,power,lives,bombs,resources.pointValueStored)/10,
           "Legacy sixth-stage final resource bonus changed");
   // Original post-boss MSG:21,4,6 at time50, then0 at80. Execute
   // the real retail MSG and ANM banks through the same gameplay callbacks.
@@ -196,7 +201,7 @@ int main(int argc,char** argv) {
   require(!canContinueFullGame()&&th12_continue_game()==0,"Extra incorrectly offersContinue");
   start(2);ended=2;th12_tick(0,0);require(canContinueFullGame(),"Story game over lacksContinue");
   require(th12_continue_game()==1&&stageNumber==2&&power==400&&lives==2&&bombs==2&&
-    score==0&&graze==0&&resources.rank==-512&&fullGameFlow.continueCount==1,
+    resources.scoreStored==0&&graze==0&&resources.rank==-512&&fullGameFlow.continueCount==1,
     "Continue did not restart the current stage with original resources");
   int32_t header[17]={0,51200,143,2,2,1234,1000000,0,0,0,0,0,0,0,0,0,0};
   require(th12_start_replay(0,0,1,1234,header,17)==1,"Legacy replay failed to start");
