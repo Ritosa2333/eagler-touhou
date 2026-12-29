@@ -975,6 +975,9 @@ test('TH128 uses the shared install sheet for local and published DATA', async (
   await until(() => env.document.querySelector('.game-install-dialog input[type=file]'), 'shared file picker');
   const dataStatus = () => env.document.querySelector('.install-resource-required li .install-resource-status')?.textContent;
   await until(() => dataStatus() === api.translate('en','installResources.importOnly'), 'mismatched package requires local files');
+  // Ready is published before the current metadata refresh has settled.
+  await React.act(async () => {await session.metadata.initialize();});
+  assert.equal(session.metadata.getSnapshot().releaseCatalog.games.th128.revision, revision);
   revision = host.games.th128.package.revision;
   await React.act(async () => {await session.metadata.initialize();});
   await until(() => dataStatus() === api.translate('en','installResources.downloadable'), 'matching package can download');
@@ -2251,6 +2254,10 @@ for (const {launchedGame, phase} of [{launchedGame: 'th06', phase: 'running'}, {
     assert.equal(session.getRuntime().getSnapshot().epoch, null); assert.equal(commands().includes('write'), false);
     if (phase === 'loading') f.autoReady = false;
     await start({install:false}); await until(() => session.getRuntime().getSnapshot().phase === phase, 'newer accepted Start acquires its Runtime while old file preparation is outside native ownership');
+    if (phase === 'loading') {
+      // A loading epoch can be visible before the frame starts navigation.
+      await until(() => f.native.envelope?.epoch === session.getRuntime().getSnapshot().epoch, 'the held document starts navigation');
+    }
     const running = session.getRuntime().getSnapshot(), beforeRelease = [...f.order], previous = currentUrl(), transfer = session.transfer.getSnapshot();
     assert.equal(running.launched, phase === 'running'); assert.equal(playerOpen(), true);
     f.autoReady = true; // Only subsequent navigations auto-ready; the held document still waits.
