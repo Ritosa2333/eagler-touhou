@@ -1,3 +1,4 @@
+#include "FilePath.hpp"
 #include "ReplayFile.hpp"
 
 #include "Lzss.hpp"
@@ -28,7 +29,7 @@ bool valid_touch_frame(const ReplayStageSegment& seg, const ReplayTouch& touch) 
 }
 
 bool ReplayFile::open_file(const char* path) {
-    std::ifstream in(path, std::ios::binary);
+    std::ifstream in(native_file_path(path), std::ios::binary);
     if (!in) {
         error = "open failed";
         return false;
@@ -277,7 +278,7 @@ bool ReplayFile::encode(std::vector<u8>& out, const std::vector<u8>& user_blocks
 bool ReplayFile::write_file(const char* path) {
     std::vector<u8> bytes;
     if (!encode(bytes)) return false;
-    std::ofstream out(path, std::ios::binary);
+    std::ofstream out(native_file_path(path), std::ios::binary);
     if (!out) {
         error = "write open failed";
         return false;
@@ -293,9 +294,9 @@ bool ReplayFile::write_file(const char* path) {
 bool replay_slot_path(const char* directory, int slot, char* out, size_t out_n) {
     if (directory == nullptr || out == nullptr || out_n == 0 || slot < 1 || slot > 100) return false;
     std::snprintf(out, out_n, "%s/th16_%02d.rpy", directory, slot);
-    if (std::FILE* f = std::fopen(out, "rb")) { std::fclose(f); return true; }
+    if (std::FILE* f = open_binary_input(out)) { std::fclose(f); return true; }
     std::snprintf(out, out_n, "%s/replay/th16_%02d.rpy", directory, slot);
-    if (std::FILE* f = std::fopen(out, "rb")) { std::fclose(f); return true; }
+    if (std::FILE* f = open_binary_input(out)) { std::fclose(f); return true; }
     // 返回首选路径（即使尚不存在），供 save 写入
     std::snprintf(out, out_n, "%s/th16_%02d.rpy", directory, slot);
     return false;

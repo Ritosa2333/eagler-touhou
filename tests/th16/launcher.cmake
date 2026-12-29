@@ -2,10 +2,10 @@
 # locations. No user profile or original game data is needed by the CLI tests.
 string(RANDOM LENGTH 12 suffix)
 set(root "${CMAKE_CURRENT_BINARY_DIR}/th16-host-${suffix}")
-set(save "${root}/save")
+set(save "${root}/存档")
 set(file "${root}/controls.json")
 set(missing "${root}/absent.dat")
-set(replay "${root}/stages.rpy")
+set(replay "${root}/验收录像.rpy")
 file(MAKE_DIRECTORY "${root}/home")
 set(ENV{HOME} "${root}/home")
 set(ENV{APPDATA} "${root}/home")
@@ -34,7 +34,8 @@ endif()
 # With a local archive, exercise the real SDL, renderer, stage loader and
 # replay cursor. This replay has no stage 3, and stage 2 is not its first slot.
 if(ARCHIVE)
-    execute_process(COMMAND "${GENERATOR}" "${replay}" COMMAND_ERROR_IS_FATAL ANY)
+    execute_process(COMMAND "${GENERATOR}" "${root}/stages.rpy" COMMAND_ERROR_IS_FATAL ANY)
+    file(RENAME "${root}/stages.rpy" "${replay}")
     launch(1 "Requested stage is missing" --archive "${ARCHIVE}" --replay "${replay}" --stage 3)
     launch(0 "TH16_REPLAY_END stage=2 frame=12" --archive "${ARCHIVE}" --replay "${replay}" --stage 2
         --no-music --no-vsync --frame-times "${root}/frames.csv")
