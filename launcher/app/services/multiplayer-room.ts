@@ -231,7 +231,8 @@ export function createMultiplayerRoom(ports: MultiplayerRoomPorts) {
     const account = ports.competitionAccountRevision?.();
     return account === null ? undefined : [epoch, account ?? 0, duel ?? ''].join('.');
   }
-  let pendingRestartSerial = 0;
+  let launching: {controller: AbortController; current: () => boolean} | null = null;
+  let queuedLaunch: {current: () => boolean; start?: number; restarting: boolean} | null = null;
   let retryAfterResult: {id: string; serial: number; seat: number; socket: RoomSocket | null} | null = null;
   let spectatorRetryTimer: ReturnType<typeof setTimeout> | null = null;
   function cancelSpectatorRetry() {
@@ -646,6 +647,8 @@ export function createMultiplayerRoom(ports: MultiplayerRoomPorts) {
       reportedResourceKey = '';
     }
     resetReadyOnAdmission = false;
+    if (launching && !launching.current()) launching.controller.abort();
+    if (queuedLaunch && !queuedLaunch.current()) queuedLaunch = null;
     publish();
     if (state.preparation) reportProgress(state.preparation);
     else void prepareResources();
@@ -1052,7 +1055,7 @@ export function createMultiplayerRoom(ports: MultiplayerRoomPorts) {
     state.spectatorRequested = false;
     state.roomSettingsOpen = false;
     state.startSerial = 0;
-    pendingRestartSerial = 0;
+    launching = queuedLaunch = null;
     retryAfterResult = null;
     restartVoteSupported = false;
     appliedStartSerial = 0;
@@ -1242,7 +1245,6 @@ export function createMultiplayerRoom(ports: MultiplayerRoomPorts) {
       });
     return request.movement;
   }
-  let launchController: AbortController | null = null;
   async function changeRole(commit: () => void, available?: () => boolean) {
     if (roleChange) return;
     const sameRole = captureRole();
@@ -1250,7 +1252,9 @@ export function createMultiplayerRoom(ports: MultiplayerRoomPorts) {
     const owned: RoomOperationContext = context(ownerController.signal, () => roleChange === owned && valid());
     roleChange = owned;
     try {
-      launchController?.abort();launchController = null;state.launchBusy = false;
+      launching?.controller.abort();
+      launching = queuedLaunch = null;
+      state.launchBusy = false;
       if (ports.beforeRoleChange && !await ports.beforeRoleChange(owned)) return;
       if (owned.isCurrent()) commit();
     } finally {
@@ -1647,15 +1651,12 @@ export function createMultiplayerRoom(ports: MultiplayerRoomPorts) {
     if (room?.restartFrom !== serial - 1 || serial <= appliedStartSerial ||
         state.seat == null && !state.spectatorRequested) return;
     if (state.spectatorRequested && launchedSpectatorSerial === serial) return;
-    pendingRestartSerial = serial;
-    launchQueuedRestart();
+    void launch(serial, true);
   }
-  function launchQueuedRestart() {
-    if (!pendingRestartSerial || state.launchBusy) return;
-    const serial = pendingRestartSerial;
-    pendingRestartSerial = 0;
-    if (room?.restartFrom === serial - 1 && state.startSerial === serial &&
-        (state.seat != null || state.spectatorRequested)) void launch(serial, true);
+  function drainQueuedLaunch() {
+    const next = queuedLaunch;
+    queuedLaunch = null;
+    if (next?.current()) void launch(next.start, next.restarting);
   }
   function requestRestart(accept?: boolean, runtimeSerial = state.startSerial, voteId?: string) {
     if (policy()?.gameplay !== 'cooperative' || !room?.restartAvailable || !state.connected || state.seat == null ||
@@ -1669,27 +1670,29 @@ export function createMultiplayerRoom(ports: MultiplayerRoomPorts) {
       send({type: 'restart-vote', serial, id: vote.id, accept});
   }
   async function launch(startSerial?: number, restarting = false) {
-    if (
-      !room ||
-      !product ||
-      roleChange ||
-      state.launchBusy ||
-      (startSerial !== undefined && (startSerial <= appliedStartSerial || startSerial !== state.startSerial)) ||
-      (!restarting && ports.isLaunched() && !ports.canReuseRuntime?.())
-    )
+    if (!room || !product || roleChange ||
+        startSerial !== undefined && (startSerial <= appliedStartSerial || startSerial !== state.startSerial)) return;
+    const serial = state.startSerial, sameRole = captureRole();
+    const valid = () => state.startSerial === serial && sameRole() && (!restarting || room?.restartFrom === serial - 1);
+    if (state.launchBusy) {
+      // A slow preload or runtime handoff can outlive a run. Never launch
+      // twice into the same iframe or drop the next one-shot start.
+      if (!launching?.current()) queuedLaunch = {current: valid, start: startSerial, restarting};
       return;
+    }
+    if (!restarting && ports.isLaunched() && !ports.canReuseRuntime?.()) return;
     const previousStart = appliedStartSerial;
     if (startSerial !== undefined) appliedStartSerial = startSerial;
     const controller = new AbortController(), roomSignal = ownerController.signal;
     const cancel = () => controller.abort();
     roomSignal.addEventListener('abort',cancel,{once:true});
-    launchController = controller;
-    const owned = context(controller.signal), sameRole = captureRole();
+    const owned = context(controller.signal, valid);
+    launching = {controller, current: owned.isCurrent};
     state.launchBusy = true;
     publish();
     try {
       await prepareResources();
-      if (!owned.isCurrent() || !sameRole()) return;
+      if (!owned.isCurrent()) return;
       if (state.preparation?.status !== 'ready') {
         // Remember only a real launch that was stopped by missing resources.
         // Room state alone does not authorize starting a spectator Runtime.
@@ -1700,11 +1703,11 @@ export function createMultiplayerRoom(ports: MultiplayerRoomPorts) {
       resourceRetrySpectatorSerial = 0;
       const movementSocket = socket;
       if (state.seat != null && !(await ensureMovementAllowed())) {
-        if (startSerial !== undefined && owned.isCurrent() && sameRole() && (!state.connected || socket !== movementSocket))
+        if (startSerial !== undefined && owned.isCurrent() && (!state.connected || socket !== movementSocket))
           appliedStartSerial = previousStart;
         return;
       }
-      if (!owned.isCurrent() || !sameRole()) return;
+      if (!owned.isCurrent()) return;
       const options = runtimeOptions();
       clearRoomReturn();
       const runtime = ports.runtime?.(), runtimeEpoch = runtime?.getSnapshot().epoch;
@@ -1727,11 +1730,11 @@ export function createMultiplayerRoom(ports: MultiplayerRoomPorts) {
       if (owned.isCurrent()) await ports.operationFailed(error, 'launch', owned);
     } finally {
       roomSignal.removeEventListener('abort',cancel);
-      if (launchController === controller) {
-        launchController = null;
+      if (launching?.controller === controller) {
+        launching = null;
         state.launchBusy = false;
         publish();
-        launchQueuedRestart();
+        drainQueuedLaunch();
       }
     }
   }
@@ -1773,6 +1776,7 @@ export function createMultiplayerRoom(ports: MultiplayerRoomPorts) {
         state.checkBusy = false;
         state.launchBusy = false;
         publish();
+        drainQueuedLaunch();
       }
     }
   }

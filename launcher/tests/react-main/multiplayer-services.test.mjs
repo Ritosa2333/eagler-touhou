@@ -1584,6 +1584,67 @@ test('a late spectator admission cannot reopen a finished room while its observe
   service.dispose();
 });
 
+test('a slow previous preparation cannot consume the next one-shot start', async () => {
+  let finish;
+  const resources = new Promise(resolve => { finish = resolve; });
+  const {service, sockets, identity, events} = roomFixture({prepareResources: () => resources});
+  service.enterRoom('th08mp', '1234', false);
+  const socket = sockets[0], id = identity.lobbyClientId('th08mp');
+  socket.open();
+  const starting = roomState(id, {roomInstance: 'first_room', phase: 'starting', startSerial: 1});
+  socket.message({type: 'state', room: starting});
+  await flush();
+  assert.equal(service.getSnapshot().launchBusy, true);
+  socket.message({type: 'state', room: {...starting, phase: 'lobby'}});
+  socket.message({type: 'start', serial: 2, room: {...starting, startSerial: 2}});
+  finish();
+  await flush();
+  assert.deepEqual(events.filter(([kind]) => kind === 'launch').map(([, c]) => c.snapshot.startSerial), [2]);
+  assert.equal(service.getSnapshot().launchBusy, false);
+  service.dispose();
+});
+
+for (const outcome of ['running', 'returned', 'left']) {
+  test(`a queued launch after a slow room handoff follows the latest seat and run (${outcome})`, async () => {
+    let finish;
+    const slow = new Promise(resolve => { finish = resolve; });
+    const launches = [];
+    const {service, sockets, identity, events} = roomFixture({
+      async launch(context) {
+        launches.push(context);
+        if (launches.length === 1) {
+          await slow;
+          throw new Error('superseded launch');
+        }
+      },
+    });
+    service.enterRoom('th10mp', '1234', false);
+    const socket = sockets[0], id = identity.lobbyClientId('th10mp');
+    socket.open();
+    const starting = roomState(id, {roomInstance: 'first_room', phase: 'starting', startSerial: 1});
+    const second = {...starting, startSerial: 2};
+    socket.message({type: 'state', room: starting});
+    await flush();
+    assert.equal(launches.length, 1);
+    socket.message({type: 'state', room: {...starting, phase: 'running'}});
+    assert.equal(launches[0].isCurrent(), true);
+    socket.message({type: 'state', room: {...starting, phase: 'lobby'}});
+    assert.equal(launches[0].isCurrent(), false);
+    assert.equal(launches[0].signal.aborted, true);
+    socket.message({type: 'state', room: second});
+    socket.message({type: 'start', serial: 2, room: second});
+    assert.equal(launches.length, 1, 'the same runtime cannot process concurrent launches');
+    socket.message({type: 'state', room: {...second, phase: outcome === 'returned' ? 'lobby' : 'running'}});
+    if (outcome === 'left') service.leave();
+    finish();
+    await flush();
+    assert.deepEqual(launches.map(c => c.snapshot.startSerial), outcome === 'running' ? [1, 2] : [1]);
+    assert.equal(events.some(([kind]) => kind === 'operation-error'), false);
+    assert.equal(service.getSnapshot().launchBusy, false);
+    service.dispose();
+  });
+}
+
 test('room serial/reconnect/terminal handling distinguishes observed rounds from applied starts and rejects old sockets', async () => {
   const fixture = await joinedRoom(),
     { service, sockets, clock, identity, events } = fixture;
