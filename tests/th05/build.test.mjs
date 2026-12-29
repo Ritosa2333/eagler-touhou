@@ -36,6 +36,7 @@ for (const multiplayer of [false, true]) {
     assert.ok(report.compilerFlags.includes('-include'));
     assert.equal(files.some(path => path.includes('/netplay/')), multiplayer);
     assert.equal(files.includes('../../common/include/eagler/input/FrameInput.hpp'), multiplayer);
+    assert.equal(files.includes('../../common/include/eagler/netplay/FrameDriver.hpp'), multiplayer);
     assert.ok(!files.includes('../../common/include/eagler/netplay/AdonisConnection.hpp'));
     assert.equal(report.translationUnits.includes('../../common/core/netplay/NetplayCore.cpp'), multiplayer);
     assert.equal(files.includes('resources/player-art/source.json'), multiplayer);

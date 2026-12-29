@@ -1,7 +1,7 @@
 #include "../Game/Coop/Rollback.h"
 #include "../Game/Stage/Stage.h"
 #include "../Game/Game.h"
-#include <eagler/netplay/NetplayCore.hpp>
+#include <eagler/netplay/FrameDriver.hpp>
 #include <eagler/netplay/RollbackJournal.hpp>
 #include <eagler/netplay/RollbackReplayBudget.hpp>
 #include <algorithm>
@@ -17,26 +17,26 @@ extern "C" unsigned th05_coop_checksum();
 namespace th5w { namespace coop {
 namespace {
 Netplay::RollbackCore core;
+Netplay::FrameDriver::Timeline timeline;
 Netplay::RollbackJournal journal;
 constexpr int MaxPredictionFrames=8;
-unsigned nextFrame=0,frontier=0,rollbacks=0,resimulated=0,predicted=0,lastBytes=0,worldRevision=0;
+int committed=-1;
+unsigned rollbacks=0,resimulated=0,predicted=0,lastBytes=0,worldRevision=0;
 bool active=false,audioOpen=false;
 unsigned audioFrame=0;
 struct AudioEvent {int kind,index;double value;std::string name;};
 std::map<unsigned,std::vector<AudioEvent>> audio;
 std::map<unsigned,unsigned> hashes;
 
-int Confirmed(){auto value=core.ConfirmedThroughAllRemotes();return value==Netplay::INVALID_FRAME?-1:int(value);}
 CStage* Stage(){auto* game=CGame::s_pCurGame;return game&&game->m_curSchemeID==4?static_cast<CStage*>(game->m_pCurScheme):nullptr;}
 struct JournalSink:CaptureSink {
  void Bytes(void* address,unsigned size) override {if(!journal.Touch(address,size))throw std::runtime_error("TH05 rollback capture exceeded its bounds");}
 };
 
-
 void Commit(){
- if(core.HasRollbackRequest()||nextFrame<frontier)return;
- const int through=std::min(Confirmed(),int(nextFrame)-1);
- for(auto it=audio.begin();it!=audio.end()&&int(it->first)<=through;){
+ const auto through=timeline.Confirmed(core);
+ if(through==Netplay::INVALID_FRAME||int(through)<=committed)return;
+ for(auto it=audio.begin();it!=audio.end()&&it->first<=through;){
   for(const auto& event:it->second){
    if(event.kind==0)web::PlaySound(event.index);
    else if(event.kind==1)web::MusicTrack(event.name.c_str());
@@ -44,19 +44,22 @@ void Commit(){
   }
   it=audio.erase(it);
  }
- journal.DiscardBefore(unsigned(through+1));
+ journal.DiscardBefore(through+1);
+ committed=int(through);
  while(hashes.size()>8)hashes.erase(hashes.begin());
 }
 
 bool Simulate(){
- const auto decision=core.PrepareFrame(nextFrame);if(!decision.canAdvance)return false;
- const bool exact=Confirmed()>=int(nextFrame);
- auto* stage=Stage();bool boundary=!stage||!stage->RollbackPredictable();
- // Menus and scene changes require confirmed input. A Bomb changes journaled
- // gameplay state and can run on the same frame as the local press.
- for(int i=0;i<Run().count;i++)if(decision.inputs[i].buttons&(4096|8192|16384|32768))boundary=true;
- if(boundary&&!exact)return false;
- if(!exact){
+ const auto nextFrame=timeline.Next(core);
+ auto* stage=Stage();
+ const bool confirmedOnly=!stage||!stage->RollbackPredictable();
+ const auto decision=timeline.Prepare(core,nextFrame,confirmedOnly);
+ if(!decision.canAdvance)return false;
+ const auto remote=core.ConfirmedThroughAllRemotes();
+ if(remote==Netplay::INVALID_FRAME||remote<nextFrame){
+  // Keep scene changes behind the contiguous input prefix, including a
+  // known menu command following a gap. Bombs stay in the gameplay journal.
+  for(int i=0;i<Run().count;i++)if(decision.inputs[i].buttons&(4096|8192|16384|32768))return false;
   if(!journal.BeginFrame(nextFrame))throw std::runtime_error("TH05 rollback history unavailable");
   // This whole pass only reads world bytes. Batch its large ranges into one
   // native TypedArray copy before any input or gameplay mutation begins.
@@ -75,10 +78,9 @@ bool Simulate(){
  const int success=th05_tick(0);audioOpen=false;
  if(!success)throw std::runtime_error("TH05 netplay simulation failed");
  ++worldRevision;
- if(!core.MarkSimulated(nextFrame,decision))throw std::runtime_error("TH05 input decision rejected");
+ if(!timeline.Finish(core,nextFrame,decision,confirmedOnly))throw std::runtime_error("TH05 input decision rejected");
  if(decision.predictedMask)++predicted;
- ++nextFrame;
- if(nextFrame%120==0)hashes[nextFrame]=th05_coop_checksum();
+ if((nextFrame+1)%120==0)hashes[nextFrame+1]=th05_coop_checksum();
  return true;
 }
 }
@@ -92,7 +94,8 @@ extern "C" {
 EMSCRIPTEN_KEEPALIVE int th05_net_reset(int delay,int limit){
  using namespace th5w::coop;
  if(delay<0||delay>9||limit<0||limit>MaxPredictionFrames)return 0;
- active=false;audioOpen=false;audio.clear();hashes.clear();nextFrame=frontier=rollbacks=resimulated=predicted=lastBytes=worldRevision=0;
+ active=false;audioOpen=false;audio.clear();hashes.clear();timeline={};committed=-1;
+ rollbacks=resimulated=predicted=lastBytes=worldRevision=0;
  Netplay::CoreConfig config;config.playerCount=Run().count;config.localPlayer=Run().local;config.inputDelay=delay;
  config.maxRollbackFrames=limit?limit:MaxPredictionFrames;config.allowPrediction=limit!=0;
  config.predictableButtons=15|32|64;config.directionButtons=15;config.prediction=Netplay::InputPrediction::ConfirmedHold;
@@ -117,22 +120,24 @@ static int Advance(){
  using namespace th5w::coop;if(!active)return 0;
  if(core.HasRollbackRequest()){
   const unsigned target=core.RollbackFrame();unsigned restored=0;
-  if(!journal.UndoTo(target,&restored)||restored!=target||!core.RewindSimulationTo(target))throw std::runtime_error("TH05 rollback restore failed");
-  nextFrame=target;++rollbacks;
+  if(!journal.UndoTo(target,&restored)||restored!=target||!timeline.Rewind(core,target,1))throw std::runtime_error("TH05 rollback restore failed");
+  ++rollbacks;
   audio.erase(audio.lower_bound(target),audio.end());hashes.erase(hashes.upper_bound(target),hashes.end());
  }
  const double start=emscripten_get_now();unsigned replayed=0;
- while(nextFrame<frontier){
+ while(timeline.Next(core)<timeline.LiveFrame(core)){
   // A cheap correction can replay the whole prediction window in one slice.
   // Keep the wall-clock budget on slower devices or busy scenes.
   if(replayed>=MaxPredictionFrames||(replayed>0&&(emscripten_get_now()-start)*1000000>=Netplay::RollbackReplayBudget::SliceBudgetNs))return 0;
-  if(!Simulate()){Commit();return 0;}++replayed;++resimulated;
+  if(!Simulate())return 0;
+  ++replayed;++resimulated;
  }
- Commit();if(!Simulate())return 0;++frontier;Commit();return 1;
+ if(timeline.Replaying()&&!timeline.FinishCorrection(core))throw std::runtime_error("TH05 rollback incomplete");
+ Commit();if(!Simulate())return 0;Commit();return 1;
 }
 EMSCRIPTEN_KEEPALIVE int th05_net_advance(){try{return Advance();}catch(const std::exception& error){th5w::coop::active=false;th5w::coop::audioOpen=false;th5w::web::ReportError(error.what());return -1;}}
-EMSCRIPTEN_KEEPALIVE int th05_net_confirmed(){using namespace th5w::coop;int through=std::min(Confirmed(),int(nextFrame)-1);if(core.HasRollbackRequest())through=std::min(through,int(core.RollbackFrame())-1);return through;}
-EMSCRIPTEN_KEEPALIVE unsigned th05_net_stat(int field){using namespace th5w::coop;switch(field){case 0:return rollbacks;case 1:return resimulated;case 2:return predicted;case 3:return lastBytes;case 4:return unsigned(journal.FrameCount());case 5:return nextFrame;case 6:return frontier;case 7:return unsigned(audio.size());case 8:return worldRevision;default:return 0;}}
+EMSCRIPTEN_KEEPALIVE int th05_net_confirmed(){return th5w::coop::committed;}
+EMSCRIPTEN_KEEPALIVE unsigned th05_net_stat(int field){using namespace th5w::coop;switch(field){case 0:return rollbacks;case 1:return resimulated;case 2:return predicted;case 3:return lastBytes;case 4:return unsigned(journal.FrameCount());case 5:return timeline.Next(core);case 6:return timeline.LiveFrame(core);case 7:return unsigned(audio.size());case 8:return worldRevision;default:return 0;}}
 EMSCRIPTEN_KEEPALIVE unsigned th05_net_hash(unsigned frame){using namespace th5w::coop;auto it=hashes.find(frame);return it==hashes.end()?0:it->second;}
-EMSCRIPTEN_KEEPALIVE void th05_net_close(){using namespace th5w::coop;active=false;audioOpen=false;audio.clear();hashes.clear();journal.Clear();core.Clear();}
+EMSCRIPTEN_KEEPALIVE void th05_net_close(){using namespace th5w::coop;active=false;audioOpen=false;audio.clear();hashes.clear();journal.Clear();core.Clear();timeline={};committed=-1;}
 }
