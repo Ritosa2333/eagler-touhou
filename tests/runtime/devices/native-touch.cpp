@@ -20,7 +20,7 @@ extern "C" bool SDLCALL TestGetWindowSafeArea(SDL_Window* window, SDL_Rect* area
 }
 
 static void verify(int width, int height, float focusX) {
-    auto* window = SDL_CreateWindow("Touch surface", width, height, SDL_WINDOW_OPENGL);
+    auto* window = SDL_CreateWindow("Touch surface", width, height, SDL_WINDOW_OPENGL | SDL_WINDOW_HIDDEN);
     assert(window);
     auto context = SDL_GL_CreateContext(window);
     assert(context);
@@ -79,7 +79,7 @@ static void verify(int width, int height, float focusX) {
 
 static void defaults(int width, int height, SDL_Rect safe, float left, float top, float scale) {
     insetsArea = safe;
-    auto* window = SDL_CreateWindow("Touch controls", width, height, SDL_WINDOW_OPENGL);
+    auto* window = SDL_CreateWindow("Touch controls", width, height, SDL_WINDOW_OPENGL | SDL_WINDOW_HIDDEN);
     assert(window);
     auto context = SDL_GL_CreateContext(window);
     assert(context);
@@ -127,6 +127,7 @@ static void defaults(int width, int height, SDL_Rect safe, float left, float top
 }
 
 int main() {
+    SDL_SetHint(SDL_HINT_OPENGL_ES_DRIVER, "1");
     assert(SDL_Init(SDL_INIT_VIDEO));
     SDL_GL_SetAttribute(SDL_GL_CONTEXT_PROFILE_MASK, SDL_GL_CONTEXT_PROFILE_ES);
     SDL_GL_SetAttribute(SDL_GL_CONTEXT_MAJOR_VERSION, 3);

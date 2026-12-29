@@ -23,8 +23,12 @@ function(eagler_link_native_gles target prefix)
             NO_DEFAULT_PATH REQUIRED)
     endif()
     if(WIN32)
-        # FindOpenGL discovers desktop GL on Windows. Resolve the GLES SDK
-        # from CMAKE_PREFIX_PATH when the caller did not pin a root or pair.
+        # Older ANGLE headers gate the core GLES entry points on this switch.
+        target_compile_definitions(${target} PRIVATE GL_GLEXT_PROTOTYPES=1)
+    endif()
+    if(WIN32 OR CMAKE_VERSION VERSION_LESS 3.27)
+        # FindOpenGL defaults to desktop GL on Windows. Before CMake 3.27
+        # it has no GLES3 component on any host.
         eagler_native_architecture(architecture)
         find_path(${prefix}_INCLUDE GLES3/gl3.h REQUIRED)
         find_library(${prefix}_LIBRARY NAMES GLESv3 GLESv2 libGLESv2
