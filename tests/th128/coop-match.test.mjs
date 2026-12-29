@@ -1,6 +1,20 @@
 import {createTimeline} from './frame-model.mjs';
 import assert from 'node:assert/strict';import test from 'node:test';
 import {createCoopMatch} from '../../ports/th128-mp/runtime/coop-match.mjs';import {makeCoopRules} from '../../ports/th128-mp/runtime/coop-rules.mjs';import {readMultiplayerReplay} from '../../ports/th128-mp/runtime/confirmed-history.mjs';
+
+// Each seat prepares its next engine asynchronously. Count acknowledged rounds,
+// since a turn through the event loop need not finish even one preparation.
+async function finishRestart(peers, pump) {
+  const deadline = performance.now() + 3000;
+  while (peers.some(peer => peer.status().epoch === 1)) {
+    if (performance.now() >= deadline) {
+      assert.fail('Restart stalled at epochs ' + peers.map(peer => peer.status().epoch).join(', '));
+    }
+    await new Promise(resolve => setTimeout(resolve, 1));
+    await pump();
+  }
+}
+
 for(const n of [2,3])test(`${n} participant common restart seals the same confirmed tail before next independent World`,async()=>{
  const build={coreSHA256:'a'.repeat(64),resourceSHA256:'b'.repeat(64)},rules=makeCoopRules({...build,schema:'th128-coop/1',mode:'same-stage-coop',matchId:'restart-local',epoch:1,players:n,route:'EX',difficulty:4,challengeMode:true,seed:92,inputDelay:0,rollbackWindow:2});
  const peers=[],q=[],closed=[],openings=[];function factory(i,r){const logs=[],t=new Map();openings.push([i,r.epoch]);return {checkpoint(){const token={};t.set(token,logs.slice());return token;},restore(x){assert.ok(t.has(x));logs.splice(0,logs.length,...t.get(x));},release(x){assert.equal(t.delete(x),true);},step(row){assert.equal(row.frame,logs.length);logs.push(row);},close(){assert.equal(t.size,0);closed.push([i,r.epoch]);}};}
@@ -8,7 +22,11 @@ for(const n of [2,3])test(`${n} participant common restart seals the same confir
  async function drain(){for(let j=0;j<32;j++){while(q.length){const [i,m]=q.shift();for(let s=0;s<n;s++)if(s!==i)await peers[s].receive(m,i);}await Promise.resolve();peers.forEach(p=>p.flush());if(!q.length)await new Promise(r=>setImmediate(r));if(!q.length)break;}}
  try{peers.forEach(p=>p.announceStart());await drain();assert.ok(peers.every(p=>p.status().startup.canStart));
  for(let f=0;f<3;f++){for(let i=0;i<n;i++)peers[i].tick(()=>64<<Math.min(i,1));await drain();}
- peers[0].tick(()=>1);peers[n-1].requestRestart();await drain();for(const deadline=performance.now()+3000;performance.now()<deadline&&peers.some(p=>p.status().epoch===1);){await new Promise(resolve=>setTimeout(resolve,1));for(const p of peers)if(p.status().epoch===1)p.tick(()=>0);await drain();}
+ peers[0].tick(()=>1);peers[n-1].requestRestart();await drain();
+ await finishRestart(peers, async () => {
+   for (const peer of peers) if (peer.status().epoch === 1) peer.tick(() => 0);
+   await drain();
+ });
  assert.deepEqual(openings.length,n*2);const bytes=peers[0].previousReplay(),archive=await readMultiplayerReplay(bytes,build);assert.deepEqual(archive.status(),{nextFrame:4,end:'restart'});
  for(const p of peers){assert.equal(p.status().epoch,2);assert.equal(p.status().history.nextFrame,0);assert.deepEqual(p.previousReplay(),bytes);assert.equal(p.spectatorSource().header.rules.players,n);p.tick(()=>2);}await drain();
  assert.equal(closed.length,n);assert.ok(peers.every(p=>p.status().history.nextFrame===1));
@@ -26,7 +44,8 @@ for(const n of [2,3])test(`P${n} pauses the shared World at one confirmed bounda
  for(let i=0;i<20;i++)for(const p of peers)assert.equal(p.tick(()=>{throw Error('paused input sampled');}).advanced,false);
  peers[0].togglePause();await fan();assert.ok(peers.every(p=>p.status().phase==='running'));peers.forEach(p=>p.tick(()=>16));await fan();assert.deepEqual(frames,Array(n).fill(3));
  peers[0].togglePause();peers[n-1].togglePause();await fan();assert.ok(peers.every(p=>p.status().phase==='paused'));peers[n-1].requestRestart();await fan();
- for(const deadline=performance.now()+3000;performance.now()<deadline&&peers.some(p=>p.status().epoch===1);){await new Promise(resolve=>setTimeout(resolve,1));await fan();}assert.ok(peers.every(p=>p.status().epoch===2&&p.status().phase==='running'));assert.deepEqual(frames,Array(n).fill(0));
+ await finishRestart(peers, fan);
+ assert.ok(peers.every(p=>p.status().epoch===2&&p.status().phase==='running'));assert.deepEqual(frames,Array(n).fill(0));
  }finally{peers.forEach(p=>p.close());}
 });
 test('P3 can end a paused match without creating a new World; all results and saved tails agree before independent return',async()=>{
@@ -84,11 +103,10 @@ for (const players of [2, 3]) {
       assert.equal(replay.read(215999).inputs.at(-1).held, 64);
       assert.equal(replay.read(216000), null);
       if (rules.inputDelay === 0) {
-        for (let turn = 0; turn < 32 && peers.some(peer => peer.status().epoch === 1); turn++) {
-          await new Promise(resolve => setImmediate(resolve));
+        await finishRestart(peers, () => {
           peers.forEach(peer => peer.flush());
           deliver();
-        }
+        });
         peers.forEach(peer => {
           assert.equal(peer.status().epoch, 2, 'in-flight restart completes after the last frame');
           assert.deepEqual(peer.previousReplay(), bytes);
