@@ -5,8 +5,8 @@ import {isCompetition} from '../../../common/contracts/competition.mjs';
 // behavioral authority; first-frame and localized fallback policy are restored
 // below. No candidate UI, core replacement or test oracle is imported.
 import type {Translate} from '../i18n';
-import {firstSaveMigration, runtimeLeaseId, runtimeSaveKey, reserveSaveWriter, RuntimeSaveBusyError, supportsTemporarySave, type RuntimeSaveWriter, type SaveHost} from './runtime-save';
-import {linkAbortSignals} from './abort-signals';
+import {runtimeLeaseId, runtimeSaveKey, reserveSaveWriter, RuntimeSaveBusyError, supportsTemporarySave, type FirstSaveMigration, type RuntimeSaveWriter, type SaveHost} from './runtime-save';
+import {linkAbortSignals, waitWithAbort} from './abort-signals';
 import {directPreloadRuntimeUrl} from './direct-preload-runtime';
 import {liveRuntimeEntryAuthorized, requireTh128MultiplayerPreview, requireTh128PreviewRoomGeneration} from './runtime-entry-authority';
 import {errorText} from './error-text';
@@ -1111,7 +1111,17 @@ export function createRuntimeService(options: RuntimeServiceOptions) {
     const excluded: string[] = [];
     const saveKey = host.navigator ? runtimeSaveKey(plan.game, plan.runtimeVariant) : null;
     let temporarySave: boolean | undefined;
-    let migration: Awaited<ReturnType<typeof firstSaveMigration>> = null;
+    let migration: FirstSaveMigration | null = null;
+    // An IndexedDB request queued behind a frozen page may never get even a
+    // blocked event. Bound the storage operation, never the player's decision.
+    async function migrationQuery<T>(task: Promise<T>) {
+      const timeout = new AbortController();
+      const linked = linkAbortSignals(timeout.signal, saveWriter?.signal, signal);
+      const timer = timers.setTimeout(() => timeout.abort(new Error(options.translate('cloudSave.migrationCheckTimeout'))),
+        options.timeouts?.command ?? 15_000);
+      try {return await waitWithAbort(task, linked.signal);}
+      finally {timers.clearTimeout(timer); linked.dispose(); assertOperation();}
+    }
     function discardDocument(owner: RuntimeSessionToken, reason: unknown) {
       replaceFrameLocation('about:blank', owner);
       finishProgramTransfers(owner.id); sessions.clear(); generations.clear(); releaseLease(); rejectPending(reason);
@@ -1120,7 +1130,7 @@ export function createRuntimeService(options: RuntimeServiceOptions) {
     async function checkMigration(owner: RuntimeSessionToken) {
       if (!migration || !saveWriter) return false;
       const writer = saveWriter;
-      const ids = await migration.conflicts();
+      const ids = await migrationQuery(migration.conflicts());
       assertOperation(); assertCurrent(owner);
       if (!ids.length) return false;
       if (!options.confirmLegacyMigration) throw new RuntimeSaveBusyError(options.translate('cloudSave.sameBrowserActive'));
@@ -1223,10 +1233,9 @@ export function createRuntimeService(options: RuntimeServiceOptions) {
                   rejectPending(new RuntimeSaveBusyError(options.translate('cloudSave.sameBrowserActive')));
                 update({temporarySave: plan.runtimeVariant === 'multiplayer', saveError: options.translate('room.saveInUse')});
               }, {once: true});
-              if (writer && plan.runtimeVariant === 'normal') {
-                migration = await firstSaveMigration(host, plan.game);
+              if (writer?.firstMigration) {
+                migration = await migrationQuery(writer.firstMigration());
                 assertOperation(); assertCurrent(token);
-                migration?.begin();
               }
             }
             if (saveWriter && !saveWriter.assert()) throw new RuntimeSaveBusyError(options.translate('room.saveInUse'));
@@ -1270,7 +1279,11 @@ export function createRuntimeService(options: RuntimeServiceOptions) {
         if (!migration) break;
         const remount = await checkMigration(token);
         assertOperation(); assertCurrent(token);
-        if (!remount) {migration.finish(); break;}
+        if (!remount) {
+          await migrationQuery(migration.finish());
+          assertOperation(); assertCurrent(token);
+          break;
+        }
         // A legacy tab joined during migration. It may have changed files
         // while the dialog was open. Read them into a fresh document before
         // configuring, without excluding the current program as corrupt.

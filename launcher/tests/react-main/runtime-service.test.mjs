@@ -1601,3 +1601,66 @@ test('runtime: a late response to a cancelled migration cannot configure a newer
   assert.equal((await retry).name,'AbortError');
   assert.equal(f.navigated().length,0);
 });
+
+test('runtime: a cancelled late migration still needs confirmation after a reload without localStorage', async () => {
+  const first = migrationPage(), plan = managedPlan('th08');
+  delete first.host.localStorage;
+  const pending = first.service.prepare(plan).catch(e => e);
+  await vi.waitFor(() => assert.equal(first.navigated().length,1));
+  await first.legacy('th08');
+  await first.markMigrated('th08');
+  first.event('ready');
+  await vi.waitFor(() => assert.equal(first.decisions.length,1));
+  first.decisions[0].resolve(false);
+  assert.equal((await pending).name,'AbortError');
+  const next = migrationPage();
+  next.host.indexedDB = first.host.indexedDB;
+  delete next.host.localStorage;
+  const second = next.service.prepare(plan).catch(e => e);
+  await vi.waitFor(() => assert.ok(next.navigated().length || next.decisions.length));
+  assert.equal(next.navigated().length,0);
+  assert.equal(next.decisions.length,1);
+  next.decisions[0].resolve(false);
+  assert.equal((await second).name,'AbortError');
+});
+
+for (const stage of ['marker','leases','ready']) for (const action of ['return','timeout']) {
+  test('runtime: '+action+' releases a stalled first-save '+stage+' query', async () => {
+    const f = migrationPage(), factory = f.host.indexedDB, controller = new AbortController();
+    let stalled, pause = stage !== 'ready';
+    f.host.indexedDB = {open(name, ...rest) {
+      if (pause && name === (stage === 'marker' ? '/savesth10' : 'eagler-touhou-package-store-v1')) {
+        stalled = {};
+        return stalled;
+      }
+      return factory.open(name,...rest);
+    }};
+    let result;
+    const pending = f.service.prepare(managedPlan('th10'),controller.signal).catch(e => {result=e;});
+    if (stage === 'ready') {
+      await vi.waitFor(() => assert.equal(f.navigated().length,1));
+      pause = true;
+      f.event('ready');
+    }
+    await vi.waitFor(() => assert.ok(stalled));
+    if (action === 'return') controller.abort();
+    else f.timers.advance(16_000);
+    await flush();
+    const settled = result;
+    // Complete the obsolete query too. It must not start another mount.
+    pause = false;
+    let closed = false;
+    stalled.result = {version:21, objectStoreNames:{contains:()=>false}, close() {closed=true;}};
+    stalled.onsuccess({target:stalled});
+    await flush();
+    if (!settled) f.service.cancel();
+    await pending;
+    assert.ok(settled,'the caller must not wait for IndexedDB to resume');
+    assert.equal(closed,true);
+    assert.equal(f.service.getSnapshot().epoch,null);
+    assert.equal(f.outbound.some(m=>m.command==='configure'),false);
+    assert.equal(f.codeCalls.length,1);
+    if (action === 'return') assert.equal(result.name,'AbortError');
+    else assert.equal(result.message,'cloudSave.migrationCheckTimeout');
+  });
+}

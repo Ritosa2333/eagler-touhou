@@ -7,11 +7,20 @@ import {openIdbfsDatabase} from './idbfs';
 export interface SaveHost {
   readonly navigator?: Pick<Navigator, 'locks'>;
   readonly indexedDB?: IDBFactory;
-  readonly localStorage?: Storage;
 }
 
 export class RuntimeSaveBusyError extends Error {}
-export type RuntimeSaveWriter = ProductLock & {readonly nativeLock: boolean};
+export type RuntimeSaveWriter = ProductLock & {
+  readonly nativeLock: boolean;
+  firstMigration?(): Promise<FirstSaveMigration | null>;
+};
+export type FirstSaveMigration = {
+  conflicts(): Promise<string[]>;
+  confirm(ids: readonly string[]): void;
+  finish(): Promise<void>;
+};
+const migrationGames = ['th08','th10'] as const;
+const migrationStore = 'migration';
 
 export function coordinatesLocalSave(game: GameId): boolean {
   return game === 'th08' || game === 'th09' || game === 'th10';
@@ -39,27 +48,35 @@ async function hasMigrated(factory: IDBFactory, name: string): Promise<boolean> 
   } finally {db.close();}
 }
 
-export async function firstSaveMigration(host: SaveHost, game: GameId) {
-  if (game !== 'th08' && game !== 'th10') return null;
-  const factory = host.indexedDB;
-  if (!factory) return null;
-  const name = replayStorageLocation(game).database;
-  // A ready document may already have written the marker when the player
-  // cancels a late warning. Keep the check pending across retries/reloads.
-  const key = 'eagler:pending-migration:' + name;
-  let pending = false;
-  try {pending = host.localStorage?.getItem(key) === '1';} catch {}
-  if (!pending && await hasMigrated(factory, name)) return null;
+// This one flag lives on the coordination connection we already hold. A
+// cancelled ready document may have written the IDBFS migration marker, but
+// the next tab still needs to check for older pages, even without localStorage.
+function pendingMigration(db: IDBDatabase, pending?: boolean): Promise<boolean> {
+  return new Promise((resolve, reject) => {
+    const tx = db.transaction(migrationStore, pending === undefined ? 'readonly' : 'readwrite');
+    const store = tx.objectStore(migrationStore);
+    const read = pending === undefined ? store.get('pending') : null;
+    if (pending === true) store.put(true, 'pending');
+    if (pending === false) store.delete('pending');
+    tx.oncomplete = () => resolve(pending ?? read?.result === true);
+    tx.onabort = () => reject(tx.error);
+  });
+}
+
+async function firstSaveMigration(factory: IDBFactory, db: IDBDatabase, game: GameId): Promise<FirstSaveMigration | null> {
+  if (!await pendingMigration(db)) {
+    if (await hasMigrated(factory, replayStorageLocation(game).database)) return null;
+    await pendingMigration(db, true);
+  }
   const confirmed = new Set<string>();
   const legacy = new RegExp('^runtime-' + game + '-[0-9]+-');
   return {
-    begin() {try {host.localStorage?.setItem(key, '1');} catch {}},
     async conflicts() {
       const leases = await readPackageLeaseIds(game, {indexedDBFactory: factory});
       return leases.filter(id => legacy.test(id) && !confirmed.has(id));
     },
     confirm(ids: readonly string[]) {for (const id of ids) confirmed.add(id);},
-    finish() {try {host.localStorage?.removeItem(key);} catch {}},
+    async finish() {await pendingMigration(db, false);},
   };
 }
 
@@ -76,8 +93,8 @@ export function runtimeSaveKey(game: GameId, variant: string): string | null {
 
 // A frozen tab can miss any localStorage heartbeat and later flush stale
 // files. An open connection excludes version upgrades until its owner leaves.
-// This empty coordination database never opens or upgrades the IDBFS store.
-function claimWriterConnection(factory: IDBFactory, key: string): Promise<IDBDatabase | null> {
+// This upgrade is confined to the coordination database, never IDBFS.
+function claimWriterConnection(factory: IDBFactory, key: string, trackMigration: boolean): Promise<IDBDatabase | null> {
   return new Promise(resolve => {
     let settled = false;
     const finish = (db: IDBDatabase | null) => {
@@ -97,8 +114,10 @@ function claimWriterConnection(factory: IDBFactory, key: string): Promise<IDBDat
       request.onerror = event => {event.preventDefault(); finish(null);};
       request.onblocked = () => finish(null);
       request.onupgradeneeded = () => {
-        if (settled) request.transaction?.abort();
-        else upgraded = true;
+        if (settled) {request.transaction?.abort(); return;}
+        if (trackMigration && !request.result.objectStoreNames.contains(migrationStore))
+          request.result.createObjectStore(migrationStore);
+        upgraded = true;
       };
       request.onsuccess = () => {
         const db = request.result;
@@ -127,12 +146,14 @@ export async function reserveSaveWriter(host: SaveHost, key: string): Promise<Ru
     }
     const factory = host.indexedDB;
     if (!factory) return fast && {...fast, nativeLock: true};
-    const db = await claimWriterConnection(factory, key);
+    const game = migrationGames.find(id => runtimeSaveKey(id, 'normal') === key);
+    const db = await claimWriterConnection(factory, key, !!game);
     if (!db) {fast?.release(); return null;}
     const controller = new AbortController();
     db.onclose = () => controller.abort();
     return {
       nativeLock: !!fast,
+      firstMigration: game ? () => firstSaveMigration(factory, db, game) : undefined,
       signal: controller.signal,
       assert: () => !controller.signal.aborted && (!fast || fast.assert()),
       release() {

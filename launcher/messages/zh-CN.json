@@ -2462,6 +2462,7 @@
   "cloudSave_legacyMigrationTitle": "迁移存档前，请检查旧网页",
   "cloudSave_legacyMigrationWarning": "这款游戏的旧版单人页可能仍在迁移存档，会覆盖新进度。请先保存并关闭旧版单人页。若只开着多人页，或旧页已经关闭，可以继续。",
   "cloudSave_legacyMigrationContinue": "已关闭旧版单人页，继续",
+  "cloudSave_migrationCheckTimeout": "检查存档迁移状态超时。请先关闭这款游戏的旧网页，再重试。",
   "cloudSave_review": "比较并选择存档",
   "cloudSave_useCloud": "使用云端存档",
   "cloudSave_useLocal": "使用本地存档",
