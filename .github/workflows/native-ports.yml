@@ -256,9 +256,9 @@ jobs:
           PORTS: ${{ matrix.ports || matrix.port }}
         run: |
           games=${PORTS//-mp/}
-          git ls-tree -rd --name-only HEAD tests |
+          git -c safe.directory="$GITHUB_WORKSPACE" ls-tree -rd --name-only HEAD tests |
             grep -E "^tests/([^/]+/)?(${games// /|})$" |
-            git sparse-checkout add --stdin
+            git -c safe.directory="$GITHUB_WORKSPACE" sparse-checkout add --stdin
       - uses: actions/setup-node@v7
         if: endsWith(matrix.port, '-mp') || matrix.port == 'th09' || matrix.port == 'th13'
         with:
