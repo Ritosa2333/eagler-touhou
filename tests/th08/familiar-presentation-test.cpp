@@ -2,9 +2,14 @@
 #include "FamiliarEffectView.hpp"
 #include <cassert>
 #include <cstdio>
+#include <cstdlib>
 #include <vector>
 
 using namespace th08;
+// EnemyDrawing also defines the hardware-backed actions. The layer test must
+// deliver every sprite to Draw, even when a native compiler devirtualizes calls.
+i32 th08::AnmRenderer::draw_2d(AnmVm&,bool){std::abort();}
+i32 th08::AnmRenderer::draw_vertices(AnmVm&,const SpriteVertex*,i32){std::abort();}
 namespace {
 struct Draw:EnemyDrawActions {
     i32 form=-1;std::vector<AnmVm> sprites;
