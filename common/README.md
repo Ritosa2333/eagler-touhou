@@ -95,7 +95,20 @@ th08 的[多人对局](../ports/th08-mp/web/cpp/multiplayer/RollbackDriver.cpp)�
 
 th10 的[多人对局](../ports/th10-mp/web/cpp/platform/Application.cpp)也使用这套主控。联网开局时，每席都要收到对方第一份实际采集的输入，延迟产生的中性输入不能解除等待。纠正时从存档点重新计算，遇到切屏才允许提前结束。音效、录像、观战和成绩使用共同确认的已模拟帧，重演未结束时暂缓提交。
 
-在仓库根目录运行 `node --test tests/th08/frame-driver.test.mjs tests/th10/frame-driver.test.mjs`，核对准时和迟到输入的结果、纠正结束前的推进限制、跨场景采样复用和已模拟帧的提交范围。
+[th09](../ports/th09/web/cpp/multiplayer/RollbackSession.cpp) 除按键和触控外，还会收到单独的蓄力结果。恢复时取两路最早的分歧帧。允许显示后再纠正时，`Recovery::AfterPresent` 允许在八帧历史范围内先模拟当前画面，重演期间不能走这条路径。两路输入都确认后才能提交。
+
+[th11](../ports/th11-mp/web/cpp/multiplayer/NetplayRuntime.cpp) 和 [th12](../ports/th12-mp/src/multiplayer/NetplayRuntime.cpp) 共用 [JournalTimeline](include/eagler/netplay/JournalTimeline.hpp)。世界尚未准备好时等待完整输入。作品逐帧持有快照，重演从首个分歧帧开始。th11 在更新和绘制都完成、快照已释放后可以单独提交这一段，th12 等到整段重演结束。
+
+[th13](../ports/th13-mp/web/cpp/multiplayer/Session.cpp)、[th15](../ports/th15-mp/web/cpp/sdl/BrowserRuntime.cpp) 和 [th17](../ports/th17-mp/web/cpp/multiplayer/Session.cpp) 逐帧交付记录。`ConfirmedPrefix()` 给出本机与所有对端都已确认、且本机已模拟的连续范围。刚收到的输入同时补齐了旧缺口、又推翻了后续预测时，只能交付分歧之前的记录。作品仍须逐帧核对实际采用的输入，按序交付音效、录像等副作用。th15 可以在场景切换时结束本段重演，复用已采集的本机输入。th17 的连续触控等待和每次重演预算由作品控制，重演未结束时不能退房。
+
+在仓库根目录运行以下检查。需要 Node.js 和支持 C++20 的编译器。th17 的会话回归使用独立 CMake 构建目录。
+
+```sh
+node --test --test-concurrency=1 tests/th08/frame-driver.test.mjs tests/th09/frame-driver.test.mjs tests/th10/frame-driver.test.mjs tests/runtime/journal-frame-driver.test.mjs tests/th13/frame-driver.test.mjs tests/th15/frame-driver.test.mjs
+cmake -S ports/th17-mp/web/tests/multiplayer -B artifacts/check-th17
+cmake --build artifacts/check-th17 --target th17-multiplayer-session
+ctest --test-dir artifacts/check-th17 -R '^th17-multiplayer-session$' --no-tests=error --output-on-failure
+```
 
 [三席回归](tests/frame-driver-test.cpp)使用协议编解码传递输入，覆盖五帧迟到、重演期间收到更早的修正、重开与失败退出。在公共组件构建目录运行 `ctest -R eagler-common.frame-driver --output-on-failure`。传输配置用仓库根目录的 `node common/tools/transport-profiles.mjs --check` 核对。
 
