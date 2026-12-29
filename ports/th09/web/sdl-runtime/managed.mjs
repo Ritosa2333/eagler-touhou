@@ -14,7 +14,9 @@ const runtimeVariant=query.get('runtimeVariant')??'normal';
 if(!['normal','multiplayer'].includes(runtimeVariant))throw Error('Invalid TH09 Runtime variant');
 const saveRoot=runtimeVariant==='multiplayer'?'/savesth09mp':'/savesth09';
 export const temporarySaveVersion=1;
-const temporarySave=runtimeVariant==='multiplayer'&&query.get('temporarySave')==='1';
+const temporarySave=runtimeVariant==='multiplayer'&&query.has('temporarySave');
+if(temporarySave&&(query.getAll('temporarySave').length!==1||query.get('temporarySave')!=='1'))
+ throw Error('无效的临时存档参数。');
 const saveStatus=Object.freeze(temporarySave?{temporarySave:true,temporarySaveVersion}:{});
 const epoch=Number(query.get('runtimeEpoch')),validEpoch=Number.isSafeInteger(epoch)&&epoch>0;
 const runtimeDocument=document,hosted=parent!==window,ownerFrame=hosted?window.frameElement:null;
