@@ -248,6 +248,7 @@ export function createBrowserSession({document, window, entryPath, appShellDeplo
   let roomPreload: {product: ProductId; epoch: number; prepared: PreparedGame} | null = null;
   let roomPreloadTask: Promise<unknown> = Promise.resolve();
   let roomLeaveTask: Promise<void> | null = null;
+  let departingRoomCode: string | null = null;
   let returningForRestart = false;
   let replayRoomEpoch: number | null = null;
   function retireChangedSettings() {
@@ -667,7 +668,10 @@ export function createBrowserSession({document, window, entryPath, appShellDeplo
       if (disposed || roomSession!.service.getSnapshot().epoch !== room.epoch) return;
       if (!await requestRuntimeClose({leaveRoom:true})) return;
       if (roomSession!.service.getSnapshot().epoch === room.epoch) roomSession!.service.leave();
-    }).catch(reportError).finally(() => {roomLeaveTask = null;});
+    }).catch(reportError).finally(() => {
+      roomLeaveTask = null;
+      appShell?.notifyActivityChanged();
+    });
     return roomLeaveTask;
   }
   async function prepareRoomRoleChange(context: RoomOperationContext): Promise<boolean> {
@@ -1675,7 +1679,10 @@ export function createBrowserSession({document, window, entryPath, appShellDeplo
     reload: () => window.location.reload(), timers: window, fetchImpl: window.fetch.bind(window),
     activity: () => ({launched: runtime?.getSnapshot().launched === true, runtimeReady: runtime?.getSnapshot().ready === true,
       runtimeSessionActive: runtime?.getSnapshot().epoch != null, touchLayoutEditing: touchLayout.getSnapshot().isEditing,
-      blockingOperation: !!blockingDownload || !!fileDownload || updating || downloadingMusic || downloadingPackage || downloadingLanguage, gameDataAttempt: !!gameData.getSnapshot().attempt,
+      // Runtime clears its epoch before the iframe has unloaded. Reloading
+      // the old invitation here would turn an explicit leave into a rejoin.
+      blockingOperation: !!roomLeaveTask || !!departingRoomCode || !!blockingDownload || !!fileDownload || updating || downloadingMusic || downloadingPackage || downloadingLanguage,
+      gameDataAttempt: !!gameData.getSnapshot().attempt,
       launchInFlight: snapshot.activity > 0 || !!launchPending || roomSession?.service.getSnapshot().launchBusy === true,
       decisionOpen: document.querySelector('dialog[open]') !== null, replayOpen: replays?.getSnapshot().open === true}),
   });
@@ -1886,6 +1893,8 @@ export function createBrowserSession({document, window, entryPath, appShellDeplo
         if (input.message && !input.removed) {
           try {sessionStorage?.setItem('eagler-lobby-message', input.message);} catch {}
         }
+        // The Router may still be loading the directory after leave() returns.
+        departingRoomCode = roomCodeFromUrl(navigation?.routeUrl ?? window.location.href) || null;
         const destination = requiredNavigation().leaveRoomRoute(input);
         if (!input.message && destination === 'options') {
           pendingRoomReturnProduct = settings.getSnapshot()!.context.productId;
@@ -2095,6 +2104,10 @@ export function createBrowserSession({document, window, entryPath, appShellDeplo
       if(singleLaunch && !snapshot.playerOpen && (value.productId !== singleLaunch.product || !value.hasSelection || value.context === 'lobby'))
         singleLaunch.controller.abort(new RuntimeSessionSupersededError());
       navigation = value;
+      if (departingRoomCode && roomCodeFromUrl(value.routeUrl ?? window.location.href) !== departingRoomCode) {
+        departingRoomCode = null;
+        appShellOwner.notifyActivityChanged();
+      }
       if (pendingHostSelection) {value.applyHostSelection(pendingHostSelection); pendingHostSelection = null;}
       return () => {if (navigation === value) navigation = null;};
     },
