@@ -35,22 +35,7 @@ void require(bool ok, const char *error) {
     if (!ok)
         throw std::runtime_error(error);
 }
-void validate(const Input &input) {
-    require(BattleInputs::valid(input), "Invalid TH19 input");
-}
-void validate(const Match &match) {
-    require(match.build.size() == 64 &&
-                match.build.find_first_not_of("0123456789abcdef") == std::string::npos && match.seed &&
-                match.difficulty <= 3 && match.delay <= 8 && match.characters[0] < 19 &&
-                match.characters[1] < 19,
-            "Invalid TH19 match");
-    const auto &r = match.rules;
-    constexpr Word limits[] = {7, 3, 4, 5, 5, 4, 4, 39, 39};
-    for (int i = 0; i < 9; ++i)
-        require(r[i] < limits[i], "Invalid TH19 rule");
-    require(!r[0] && r[3] == r[4] && r[5] == 1 && r[6] == 1 && (r[2] != 2 || (r[7] < 2 && r[8] < 2)),
-            "Invalid TH19 versus rules");
-}
+void validate(const Input &input) { require(BattleInputs::valid(input), "Invalid TH19 input"); }
 std::string config(const Match &match) {
     // Web checks JSON.stringify(config), including property order.
     return Json{{"rules", match.rules},           {"protocol", 1},
@@ -131,6 +116,18 @@ Packet recorded(Word frame, const Record &record) {
 }
 } // namespace
 
+void Match::validate() const {
+    require(build.size() == 64 && build.find_first_not_of("0123456789abcdef") == std::string::npos &&
+                seed && difficulty <= 3 && delay <= 8 && characters[0] < 19 && characters[1] < 19,
+            "Invalid TH19 match");
+    const auto &r = rules;
+    constexpr Word limits[] = {7, 3, 4, 5, 5, 4, 4, 39, 39};
+    for (int i = 0; i < 9; ++i)
+        require(r[i] < limits[i], "Invalid TH19 rule");
+    require(!r[0] && r[3] == r[4] && r[5] == 1 && r[6] == 1 && (r[2] != 2 || (r[7] < 2 && r[8] < 2)),
+            "Invalid TH19 versus rules");
+}
+
 struct Versus::Impl {
     Match match;
     Word side;
@@ -148,7 +145,7 @@ struct Versus::Impl {
     Impl(Match m, Word seat, Send output, Send observer)
         : match(std::move(m)), side(seat), send(std::move(output)), publish(std::move(observer)),
           hello(config(match)) {
-        validate(match);
+        match.validate();
         require(side <= 1 && bool(send), "Invalid TH19 player");
     }
     ~Impl() {
@@ -180,7 +177,7 @@ struct Versus::Impl {
         match.characters = {(*selected)[0], (*selected)[1]};
         match.rules[7] = (*selected)[2];
         match.rules[8] = (*selected)[3];
-        validate(match);
+        match.validate();
         th19_network_end();
         started = false;
         begin(match, false);
@@ -347,14 +344,16 @@ struct Versus::Impl {
         r.played = th19_played_frames() != 0;
         if ((frame + 1) % 120 == 0)
             r.hash = th19_network_hash();
-        require(battle.timeline.Finish(battle.core, frame, battle.decision), "TH19 input changed during step");
+        require(battle.timeline.Finish(battle.core, frame, battle.decision),
+                "TH19 input changed during step");
         records.emplace(frame++, std::move(r));
         return true;
     }
     void reconcile() {
         const auto first = battle.core.RollbackFrame();
         if (first != Netplay::INVALID_FRAME) {
-            require(snapshots.count(first) && th19_checkpoint_load(snapshots.at(first)), "Expired TH19 checkpoint");
+            require(snapshots.count(first) && th19_checkpoint_load(snapshots.at(first)),
+                    "Expired TH19 checkpoint");
             require(battle.timeline.Rewind(battle.core, first, 1), "TH19 correction escaped history");
             for (auto it = snapshots.lower_bound(first); it != snapshots.end(); it = snapshots.erase(it))
                 th19_checkpoint_release(it->second);
@@ -448,7 +447,7 @@ struct Observer::Impl {
     Word current = 0, received = 0;
     std::deque<Record> queue;
 
-    explicit Impl(Match initial) : match(std::move(initial)) { validate(match); }
+    explicit Impl(Match initial) : match(std::move(initial)) { match.validate(); }
     ~Impl() {
         if (started)
             th19_network_end();
@@ -471,7 +470,7 @@ struct Observer::Impl {
             resolved.characters = characters.get<decltype(match.characters)>();
             resolved.rules[7] = rules[7];
             resolved.rules[8] = rules[8];
-            validate(resolved);
+            resolved.validate();
             require(config(resolved) == actual.dump(), "Different TH19 spectator build or settings");
             begin(resolved, false);
             started = true;

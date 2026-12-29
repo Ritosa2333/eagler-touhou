@@ -18,6 +18,7 @@ struct Input {
     }
 };
 struct Match {
+    void validate() const;
     std::string build;
     Word seed = 1, difficulty = 1, delay = 0;
     bool rollback = true;

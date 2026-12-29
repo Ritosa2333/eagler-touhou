@@ -1,0 +1,41 @@
+#pragma once
+
+#include "Versus.hpp"
+#include <eagler/netplay/CooperativeRoomLaunch.hpp>
+#include <stdexcept>
+
+namespace th19::native {
+// Validate the launcher request before opening any SDL device or room socket.
+struct RoomSetup {
+    using Launch = eagler::netplay::CooperativeRoomLaunch;
+    Launch launch;
+    Match match;
+    std::string signal;
+    RoomSetup(const nlohmann::json &request, const std::string &generation) : launch(request, "th19mp") {
+        if (launch.generation != generation || launch.count != 2 || launch.difficulty > 3)
+            throw std::runtime_error("Invalid TH19 room generation or seat count");
+        if (!launch.spectator)
+            signal = request.at("signal").get<std::string>();
+        const auto &room = request.at("room");
+        match.build = generation;
+        match.seed = launch.seed ^ (launch.run * 0x9e3779b9u);
+        if (!match.seed)
+            match.seed = 1;
+        match.difficulty = launch.difficulty;
+        match.delay = room.contains("inputDelay") ? Launch::Number(room.at("inputDelay"), 8) : 0;
+        match.rollback = launch.mode != 1;
+        // The title permits mirror matches. Each seat still needs a
+        // complete, valid initial selection before in-game character select.
+        for (std::size_t i = 0; i < match.characters.size(); ++i)
+            match.characters[i] = Launch::Number(room.at("seats").at(i).at("loadout"), 18);
+        if (room.contains("th19Rules")) {
+            const auto &rules = room.at("th19Rules");
+            if (!rules.is_array() || rules.size() != 9)
+                throw std::runtime_error("Invalid TH19 rules");
+            for (std::size_t i = 0; i < match.rules.size(); ++i)
+                match.rules[i] = Launch::Number(rules[i], 38);
+        }
+        match.validate();
+    }
+};
+} // namespace th19::native
