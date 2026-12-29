@@ -40,28 +40,60 @@ bool GameBattle::mp_spawn_transfer(i32 kind,const Vec3& position,unsigned target
     const auto id=items->spawn(kind,position,0,0);if(!id)return false;
     mp_gift_targets[id-1]=int(target);return true;
 }
-int GameBattle::mp_life_receiver(unsigned giver)const{
-    if(giver>=mp_options.seat_count)return -1;const auto& p=*pilots[giver];int receiver=-1;
-    if(!p.alive()||(p.keys.held&1)!=0||p.life_latched||p.session.extra_lives<=0)return -1;
-    for(unsigned j=0;j<mp_options.seat_count;++j){if(giver==j)continue;const auto& q=*pilots[j];
-        if((!q.alive()&&!q.ghost)||(!q.ghost&&q.session.extra_lives>=8)||distance2(p.player->motion.position,q.player->motion.position)>400)continue;
-        if(receiver<0||q.ghost>pilots[unsigned(receiver)]->ghost||(q.ghost==pilots[unsigned(receiver)]->ghost&&q.session.extra_lives<pilots[unsigned(receiver)]->session.extra_lives))receiver=int(j);
-    }return receiver;
+namespace {
+bool can_donate_life(const MultiplayerPilot& p){
+    return p.alive()&&!(p.keys.held&1)&&!p.life_latched&&p.session.extra_lives>0;
 }
-// Five Focus edges while not shooting give a life within 20px.
-// Five Shoot edges give one Power; both gestures use a 24-frame window.
+void life_candidates(const GameBattle& battle,unsigned giver,eagler::cooperative::LifeRecipient& best){
+    const auto& p=*battle.pilots[giver];
+    for(unsigned j=0;j<battle.mp_options.seat_count;++j){
+        if(j==giver)continue;
+        const auto& q=*battle.pilots[j];
+        if(!q.ghost&&(!q.alive()||q.session.extra_lives>=8))continue;
+        const double distance=distance2(p.player->motion.position,q.player->motion.position);
+        if(distance<=400)best.consider(int(j),q.ghost,q.session.extra_lives,distance);
+    }
+}
+}
+// A HUD preview never reserves a recipient or controls the donor's taps.
+int GameBattle::mp_life_receiver(unsigned giver)const{
+    if(giver>=mp_options.seat_count||!pilots[giver]||!can_donate_life(*pilots[giver]))return -1;
+    eagler::cooperative::LifeRecipient preview;
+    life_candidates(*this,giver,preview);
+    return preview.seat;
+}
 bool GameBattle::mp_update_rules(){
     for(unsigned i=0;i<mp_options.seat_count;++i){auto& p=*pilots[i];const auto held=p.keys.held;
         if((p.keys.pressed&8)&&!(held&1))p.power_taps=p.power_gap=0;
         if(!(held&8))p.life_latched=false;
         if(p.power_gap<25)++p.power_gap;if(p.power_gap>24)p.power_taps=0;
         if(!p.alive()||(input.game_flags&(4|0x70|0x4000|0x10000))){p.life_hold=0;continue;}
-        int receiver=mp_life_receiver(i);
-        if(receiver>=0){if(eagler::cooperative::AdvanceLifeTransfer(p.life_hold,(p.keys.pressed&8)!=0,true)){auto& q=*pilots[unsigned(receiver)];bool transferred=false;
-            if(q.ghost){--p.session.extra_lives;transferred=q.revive(true);if(!transferred)return false;if(!p.sound(17,true))return false;}
-            else if(mp_spawn_transfer(5,p.player->motion.position,unsigned(receiver))){--p.session.extra_lives;transferred=true;}
-            if(transferred){p.life_latched=true;p.life_hold=0;if(!p.life_hud(p.session.extra_lives,p.session.life_pieces))return false;}
-        }}else p.life_hold=0;
+        bool valid=true;
+        const bool sent=eagler::cooperative::TryLifeTransfer(p.life_hold,(p.keys.pressed&8)!=0,can_donate_life(p),
+            [&](auto& best){life_candidates(*this,i,best);},
+            [&](const auto& best){
+                const auto seat=unsigned(best.seat);
+                auto& q=*pilots[seat];
+                if(best.revive)valid=q.revive(true)&&p.sound(17,true);
+                else{
+                    if(!mp_spawn_transfer(5,p.player->motion.position,seat))return false;
+                    ItemState life;life.kind=5;
+                    valid=q.collection->award(life);
+                }
+                if(!valid){
+                    q.session.extra_lives=best.lives;
+                    q.ghost=best.revive;
+                    return false;
+                }
+                --p.session.extra_lives;
+                return true;
+            });
+        if(!valid)return false;
+        if(sent){
+            p.life_latched=true;
+            if(!p.life_hud(p.session.extra_lives,p.session.life_pieces))return false;
+        }
+        int receiver=-1;
         if(p.keys.pressed&1){if(p.power_gap>24)p.power_taps=0;p.power_gap=0;
             if(++p.power_taps>=5){p.power_taps=0;receiver=-1;
                 if(multiplayer_can_give_power(p.session.power,p.session.power_step))for(unsigned j=0;j<mp_options.seat_count;++j){if(i==j)continue;const auto& q=*pilots[j];

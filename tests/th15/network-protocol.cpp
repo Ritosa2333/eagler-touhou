@@ -33,27 +33,27 @@ void checksum(std::vector<unsigned char>& bytes){
 void legacy_replay_admission(){
  const std::array<unsigned,4> baseline{0x69cf52f0,0x644bdac4,0x784d5168,0xcab6de55};
  const auto current=setup(2,0,0).build;
- for(unsigned count:{2u,3u})for(unsigned delay:{0u,2u,9u})for(bool known:{true,false}){
+ for(unsigned count:{2u,3u})for(unsigned delay:{0u,2u,9u})for(bool known:{true,false})for(unsigned rules:{20u,24u}){
   auto config=setup(count,count-1,delay);config.build=baseline;if(!known)config.build[3]^=1;
   Netplay::InputReplay old;Netplay::InputReplayConfig metadata;
-  metadata.gameId=15;metadata.gameplayAbi=ReplayAbiBeforeStageFlowFix(config);
+  metadata.gameId=15;metadata.gameplayAbi=ReplayGameplayAbi(config,rules);
   metadata.playerCount=count;metadata.recordedPlayer=config.local_player;
   metadata.description.resize(ReplayArchive::DescriptionBytes);
   const auto put=[&](unsigned at,unsigned value){for(unsigned i=0;i<4;++i)metadata.description[at+i]=static_cast<unsigned char>(value>>(i*8));};
-  put(0,ReplayArchive::Magic);put(4,ReplayArchive::Version);put(8,20);put(12,delay);
+  put(0,ReplayArchive::Magic);put(4,ReplayArchive::Version);put(8,rules);put(12,delay);
   const auto words=EncodeSessionSetup(config);for(unsigned i=0;i<words.size();++i)put(40+i*4,words[i]);
   CHECK(old.Begin(metadata));
   for(unsigned frame=0;frame<180;++frame){std::array<Netplay::FrameInput,3> inputs;for(unsigned seat=0;seat<count;++seat)inputs[seat]=input(frame,seat);CHECK(old.Append(frame,frame<90?1:2,inputs.data(),count));}
   std::vector<unsigned char> bytes;CHECK(old.Encode(&bytes));ReplayArchive replay;
-  CHECK(replay.Load(bytes.data(),bytes.size()));CHECK(replay.LegacyStageFlow());
-  const bool compatible=known;
-  CHECK(replay.CompatibleBuild(current)==compatible);CHECK(!replay.CompatibleBuild({}));
-  CHECK(replay.CompatibleBuild(config.build)==compatible);
+  CHECK(replay.Load(bytes.data(),bytes.size()));CHECK(replay.LegacyStageFlow()==(rules==20));
+  // The admitted stage-flow build predates the present life transfer rule.
+  CHECK(!replay.CompatibleBuild(current));CHECK(!replay.CompatibleBuild({}));
+  CHECK(!replay.CompatibleBuild(config.build));
   CHECK(replay.Info().chapterCount==2&&replay.FrameCount()==180);
   for(unsigned frame=0;frame<180;++frame)CHECK(*replay.FrameAt(frame)==*old.FrameAt(frame));
   CHECK(replay.Encode(bytes,"LEGACY",0,false));ReplayArchive restored;
-  CHECK(restored.Load(bytes.data(),bytes.size())&&restored.LegacyStageFlow());
-  CHECK(restored.CompatibleBuild(current)==compatible);
+  CHECK(restored.Load(bytes.data(),bytes.size())&&restored.LegacyStageFlow()==(rules==20));
+  CHECK(!restored.CompatibleBuild(current)&&!restored.CompatibleBuild(config.build));
   replay.Clear();CHECK(!replay.LegacyStageFlow()&&!replay.CompatibleBuild(current));
  }
 }
