@@ -14,6 +14,10 @@ add_library(probe_imgui STATIC
     "${imgui}/imgui_tables.cpp" "${imgui}/imgui_widgets.cpp" "${backend}")
 target_compile_features(probe_imgui PUBLIC cxx_std_17)
 target_compile_definitions(probe_imgui PUBLIC IMGUI_IMPL_OPENGL_ES3 IMGUI_DISABLE_WIN32_FUNCTIONS NOMINMAX WIN32_LEAN_AND_MEAN)
+if(WIN32)
+    # The Windows ANGLE headers gate GLES entry points on this definition.
+    target_compile_definitions(probe_imgui PUBLIC GL_GLEXT_PROTOTYPES=1)
+endif()
 target_include_directories(probe_imgui PUBLIC "${imgui}" "${imgui}/backends" "${GLES_INCLUDE}" "${JSON_INCLUDE}")
 target_link_libraries(probe_imgui PUBLIC SDL3::SDL3 Freetype::Freetype "${GLES_LIBRARY}")
 # Record submissions from the actual renderers. The instrumentation is local to this executable.

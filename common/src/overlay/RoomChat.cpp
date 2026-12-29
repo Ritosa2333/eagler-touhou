@@ -319,7 +319,8 @@ bool RoomMenuOpen() {
 }
 
 std::uint16_t FilterRoomMenuInput(std::uint16_t held, RoomMenuBindings bindings) {
-    if (!ready || !chatAvailable) return held;
+    // Losing chat closes the menu while peer input can continue. Run the
+    // same release gate on that transition as on an explicit close.
     nav.keys = bindings;
     const auto previous = std::exchange(nav.previous,held);
     const bool wasOpen = std::exchange(nav.active,RoomMenuOpen());
@@ -359,18 +360,15 @@ bool HandleRoomChatEvent(const SDL_Event& event) {
     }
     if ((event.type == SDL_EVENT_KEY_DOWN || event.type == SDL_EVENT_KEY_UP) &&
         event.key.windowID && event.key.windowID != id) return false;
-    if (nav.keys.confirm && !composer.editing &&
-        (event.type == SDL_EVENT_KEY_DOWN || event.type == SDL_EVENT_KEY_UP) &&
-        BoundToGame(event.key.scancode)) return false;
-    if (event.type == SDL_EVENT_KEY_UP &&
-        (event.key.scancode == SDL_SCANCODE_LALT || event.key.scancode == SDL_SCANCODE_RALT)) {
-        selecting.reset();
-        expanded = !expanded;
-        if (!expanded) CancelInput();
-        return true;
-    }
     if (!composer.editing && (event.type == SDL_EVENT_KEY_DOWN || event.type == SDL_EVENT_KEY_UP)) {
         const auto key = event.key.scancode;
+        if (nav.keys.confirm && BoundToGame(key)) return false;
+        if (event.type == SDL_EVENT_KEY_UP && (key == SDL_SCANCODE_LALT || key == SDL_SCANCODE_RALT)) {
+            selecting.reset();
+            expanded = !expanded;
+            if (!expanded) CancelInput();
+            return true;
+        }
         const bool press = event.type == SDL_EVENT_KEY_DOWN && !event.key.repeat;
         if (key == SDL_SCANCODE_TAB && !(event.key.mod & (SDL_KMOD_ALT | SDL_KMOD_CTRL | SDL_KMOD_GUI))) {
             for (unsigned seat = 0; seat < peers.size(); ++seat) {
