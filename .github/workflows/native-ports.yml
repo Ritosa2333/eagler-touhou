@@ -192,6 +192,10 @@ jobs:
         env:
           PORTS: ${{ matrix.ports || matrix.port }}
         run: |
+          # The checkout action's temporary Git config ends with its step.
+          if [ "$RUNNER_OS" = Linux ]; then
+            git config --global --add safe.directory "$GITHUB_WORKSPACE"
+          fi
           games=${PORTS//-mp/}
           git ls-tree -rd --name-only HEAD tests |
             grep -E "^tests/([^/]+/)?(${games// /|})$" |
@@ -211,8 +215,8 @@ jobs:
       - name: Apply the native room transport patches
         if: endsWith(matrix.port, '-mp') || matrix.port == 'th09'
         run: |
-          git -C libdatachannel apply "$GITHUB_WORKSPACE/common/third_party/libdatachannel/libdatachannel.patch"
-          git -C libdatachannel/deps/libjuice apply "$GITHUB_WORKSPACE/common/third_party/libdatachannel/libjuice.patch"
+          git -c safe.directory="$GITHUB_WORKSPACE/libdatachannel" -C libdatachannel apply "$GITHUB_WORKSPACE/common/third_party/libdatachannel/libdatachannel.patch"
+          git -c safe.directory="$GITHUB_WORKSPACE/libdatachannel/deps/libjuice" -C libdatachannel/deps/libjuice apply "$GITHUB_WORKSPACE/common/third_party/libdatachannel/libjuice.patch"
       - uses: actions/checkout@v7
         if: startsWith(matrix.port, 'th08')
         with:
@@ -334,6 +338,11 @@ jobs:
           test "$(uname -m)" = '${{ matrix.machine }}'
           apt-get update
           apt-get install -y --no-install-recommends git ca-certificates cmake ninja-build g++
+      - uses: actions/setup-node@v7
+        if: contains(matrix.ports, 'th09')
+        with:
+          node-version: 24
+          package-manager-cache: false
       - uses: actions/checkout@v7
         with:
           sparse-checkout: |

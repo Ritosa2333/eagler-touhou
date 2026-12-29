@@ -226,6 +226,11 @@ jobs:
     - uses: actions/setup-node@v7
       with:
         node-version: 24
+    - uses: oven-sh/setup-bun@v2
+      with:
+        bun-version-file: launcher/.bun-version
+    - run: bun run install:locked
+      working-directory: launcher
     - name: Build this commit's release WASM and exercise both modes
       run: |
         version=$(node --input-type=module -e "import {candidateInputs, readRuntimeSources} from './tools/ports/runtime-sources.mjs'; console.log(candidateInputs('th09', readRuntimeSources()).emsdk)")
@@ -267,6 +272,14 @@ jobs:
         ref: ${{ steps.sdk.outputs.revision }}
         path: flutter-sdk
         persist-credentials: false
+    - name: Restore the stable release tag of the pinned SDK
+      working-directory: flutter-sdk
+      run: |
+        # The SDK derives its version from Git. A shallow SHA alone reports 0.0.0.
+        tag=$(git ls-remote --tags origin | awk -v head="$(git rev-parse HEAD)" '$1==head && $2 ~ /^refs\/tags\/[0-9]+\.[0-9]+\.[0-9]+$/ {print $2}')
+        test -n "$tag"
+        git fetch --depth=1 origin "$tag:$tag"
+        test "$(git rev-parse "$tag^{commit}")" = "$(git rev-parse HEAD)"
     - run: ../flutter-sdk/bin/flutter test --concurrency=2
       working-directory: native
   source-contracts:
@@ -281,6 +294,13 @@ jobs:
           ports/th05
           ports/th05-mp
           ports/th06
+          ports/th08
+          ports/th09
+          ports/th10
+          ports/th10-mp
+          ports/th11
+          tests/th09/web
+          tests/runtime
     - uses: actions/setup-node@v7
       with:
         node-version: 24
