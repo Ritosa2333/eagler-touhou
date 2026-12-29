@@ -99,7 +99,7 @@ struct LaserWorld {
     virtual bool th14_line_spawn(const u8*){return false;}
 #endif
 };
-struct AnmRenderer;
+class AnmRenderer;
 #if PORT_TITLE == 16
 void laser_th16_line_initialize_state(Th16LaserLine&,const u8*,LaserWorld&)noexcept;
 bool laser_th16_line_initialize(Th16LaserLine&,const u8*,AnmResource&,AnmEnvironment&,LaserWorld&,u16);
