@@ -1,4 +1,4 @@
-#include "../web/cpp/game/SpellHistory.hpp"
+#include "game/SpellHistory.hpp"
 #include <cassert>
 #include <cstring>
 using namespace th08;

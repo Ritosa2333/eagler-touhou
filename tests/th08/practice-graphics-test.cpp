@@ -1,5 +1,5 @@
-#include "../web/cpp/game/GraphicsMath.hpp"
-#include "../web/cpp/game/PracticeRsqrtTables.hpp"
+#include "game/GraphicsMath.hpp"
+#include "game/PracticeRsqrtTables.hpp"
 #include <cassert>
 #include <cmath>
 #include <cstring>

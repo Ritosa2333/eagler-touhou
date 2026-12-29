@@ -33,7 +33,7 @@ assert.ok(source.includes("if(arrows)clear_motion();"), "physical/hosted arrow i
 assert.ok(source.includes("const bool bomb=bomb_ticks>0;if(bomb_ticks>0)--bomb_ticks;"), "bomb pulse must be consumed while movement is blocked");
 // Exercise the real controller for deathbomb, context transitions and menu
 // gestures instead of requiring an obsolete unguarded Bomb assignment.
-console.log(await runNativeCpp(await readFile(workspacePath("th08", "portable/eagler-touch-check.cpp"), "utf8"),
+console.log(await runNativeCpp(await readFile(new URL("../../tests/th08/eagler-touch-test.cpp", import.meta.url), "utf8"),
   {includes:[workspacePath("th08", "portable"),workspacePath("common", "include")]}));
 
 assert.equal(th08Motion, th10Motion, "TH08/TH10 MotionTrack implementations must remain byte-identical");

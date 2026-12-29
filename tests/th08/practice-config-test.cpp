@@ -2,10 +2,10 @@
 // Mirrors upstream thprac ReplaySaveParam/ReplayLoadParam for th08 ('USER' /
 // 'PRAC' block holding THPracParam::GetJson()) and the THGuiRep State(1/2/3)
 // candidate lifecycle used by the title replay menu.
-#include "../web/cpp/game/PracticeConfig.hpp"
-#include "../web/cpp/game/PracticeSections.hpp"
-#include "../web/cpp/game/PracticeVersion.hpp"
-#include "../portable/input/MotionTrack.hpp"
+#include "game/PracticeConfig.hpp"
+#include "game/PracticeSections.hpp"
+#include "game/PracticeVersion.hpp"
+#include "input/MotionTrack.hpp"
 #include <cassert>
 #include <cstring>
 #include <string>

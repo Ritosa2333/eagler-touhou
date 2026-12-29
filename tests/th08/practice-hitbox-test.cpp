@@ -1,4 +1,4 @@
-#include "../web/cpp/game/BulletState.hpp"
+#include "game/BulletState.hpp"
 #include <algorithm>
 #include <cassert>
 #include <cmath>
@@ -27,7 +27,7 @@ struct BrowserRuntime {
         bool in_game()const{return true;}
     } app;
 };
-#include "../web/cpp/sdl/PracticeHitbox.inc"
+#include "sdl/PracticeHitbox.inc"
 }
 int main(){
     auto runtime=std::make_unique<th08::BrowserRuntime>();auto& game=runtime->app.game;

@@ -1,5 +1,5 @@
 #include <eagler/thprac/PracticeInput.hpp>
-#include "../web/cpp/game/Types.hpp"
+#include "game/Types.hpp"
 #include <cassert>
 using namespace th08;
 int main(){

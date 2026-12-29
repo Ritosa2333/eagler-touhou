@@ -1,4 +1,4 @@
-#include "../web/cpp/game/PracticeHistoryDigits.hpp"
+#include "game/PracticeHistoryDigits.hpp"
 #include <cassert>
 #include <cmath>
 #include <string>

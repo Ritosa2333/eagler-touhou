@@ -1,4 +1,4 @@
-#include "../web/cpp/game/PracticeRsqrtTables.hpp"
+#include "game/PracticeRsqrtTables.hpp"
 #include <cassert>
 #include <cstring>
 using th08::PracticeRsqrtTables;

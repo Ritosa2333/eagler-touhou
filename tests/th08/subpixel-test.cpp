@@ -1,4 +1,4 @@
-#include "../web/cpp/game/AnmRenderer.hpp"
+#include "game/AnmRenderer.hpp"
 #include <cassert>
 #include <cmath>
 #include <cstdio>

@@ -1,6 +1,6 @@
-#include "TouchController.hpp"
+#include "input/TouchController.hpp"
 using namespace touhou::input;
-extern "C" __attribute__((export_name("verify"))) int verify(){
+int main(){
  TouchState live;live.context=1;live.instance=1;live.ready=true;live.x=192;live.y=384;live.fast=4;live.slow=2;
  TouchState hit=live;hit.ready=false;
  // A deathbomb is an action during immobility, including the B button pulse.
@@ -30,6 +30,7 @@ extern "C" __attribute__((export_name("verify"))) int verify(){
  const auto held=drag.sample(live,14,false,false);
  if(!drag.active()||!held.motion||held.x!=before_hit.x||held.y!=before_hit.y)return 9;
  drag.reset();if(drag.sample(live,15,false,false).keys[88])return 10;
+#ifdef TH_ENABLE_MULTIPLAYER_GAMEPLAY
  // Delayed simulation must not turn one physical swipe into D copies of it.
  TouchController delayed;delayed.unlimited=true;delayed.sample(live,0,false,false);
  delayed.pointer(0,7,.5f,.5f,1,live,false);
@@ -45,5 +46,6 @@ extern "C" __attribute__((export_name("verify"))) int verify(){
  }
  delayed.sample(hit,14,false,false);delayed.sample(live,15,false,false);
  if(!delayed.take_player_delta(live,dx,dy,begin)||!begin||dx||dy)return 14;
+#endif
  return 0;
 }

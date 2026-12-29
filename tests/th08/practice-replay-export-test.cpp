@@ -3,7 +3,7 @@
 // THMOTION append -> ReplayFile::decode -> practice_replay_read -> motion load.
 #include "game/ReplayExport.hpp"
 #include "game/PracticeSections.hpp"
-#include "../../portable/input/MotionTrack.hpp"
+#include "input/MotionTrack.hpp"
 #include <cassert>
 #include <cstring>
 using namespace th08;
@@ -23,6 +23,9 @@ int main(){
     PracticeConfig config;config.stage=4;config.section=TH08_ST4A_BOSS1;config.life=4;config.bomb=2;config.power=112;
     config.gauge=3000;config.score=123456780;config.graze=123;config.point_total=45;config.point_stage=6;
     config.time=700;config.value=765430;config.night=3;config.familiar=12;config.rank=14;config.rankLock=0;
+    // Stage indices are zero-based. Section 4A cannot start a 4B replay.
+    assert(!config.valid()&&practice_replay_block(config).empty());
+    config.section=TH08_ST4B_BOSS1;
     const auto block=practice_replay_block(config);assert(!block.empty());
     bytes.insert(bytes.end(),block.begin(),block.end());
 

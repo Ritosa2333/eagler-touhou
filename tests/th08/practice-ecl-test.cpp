@@ -1,4 +1,4 @@
-#include "../web/cpp/game/EclProgram.hpp"
+#include "game/EclProgram.hpp"
 #include <cassert>
 #include <vector>
 using namespace th08;

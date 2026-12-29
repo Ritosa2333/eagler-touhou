@@ -4,8 +4,7 @@ export const presentationCases = Object.freeze({
   th05: {kind: "standalone", scripts: ["tests/presentation.mjs"]},
   ...Object.fromEntries(gameWindowGames.map(game => [game, {kind: 'game-window'}])),
   th08: Object.freeze({practiceClock: true, kind: "runtime", scripts: Object.freeze([
-    "portable/check-high-refresh-contract.mjs",
-    "portable/check-presentation-purity.mjs",
+    "../../tests/th08/presentation-timing.test.mjs",
   ]) }),
   th10: Object.freeze({practiceClock: true, kind: "runtime", scripts: Object.freeze([
     "portable/check-high-refresh-contract.mjs",
