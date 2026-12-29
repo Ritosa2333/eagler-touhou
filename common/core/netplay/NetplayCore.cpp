@@ -858,10 +858,18 @@ std::uint32_t FrameDriver::Timeline::ConfirmedPrefix(const RollbackCore &core) c
 }
 
 FrameDecision FrameDriver::Timeline::Prepare(const RollbackCore &core, std::uint32_t frame,
-                                             bool confirmedOnly) const
+                                             bool confirmedOnly, Recovery recovery) const
 {
-    if (frame == INVALID_FRAME || frame != Next(core) || core.HasRollbackRequest() ||
-        (Replaying() && frame > lastReplay_))
+    if (frame == INVALID_FRAME || frame != Next(core) || (Replaying() && frame > lastReplay_))
+        return {};
+    if (recovery == Recovery::AfterPresent)
+    {
+        if (Replaying() || confirmedOnly || !core.Configuration().allowPrediction ||
+            (core.HasRollbackRequest() &&
+             frame - core.RollbackFrame() >= core.Configuration().maxRollbackFrames))
+            return {};
+    }
+    else if (core.HasRollbackRequest())
         return {};
     if (confirmedOnly)
     {
@@ -873,19 +881,22 @@ FrameDecision FrameDriver::Timeline::Prepare(const RollbackCore &core, std::uint
 }
 
 bool FrameDriver::Timeline::Finish(RollbackCore &core, std::uint32_t frame,
-                                   const FrameDecision &decision, bool confirmedOnly) const
+                                   const FrameDecision &decision, bool confirmedOnly,
+                                   Recovery recovery) const
 {
     // A split update/draw must still match the decision at publication time.
-    const auto expected = Prepare(core, frame, confirmedOnly);
+    const auto expected = Prepare(core, frame, confirmedOnly, recovery);
     return decision.canAdvance && expected.canAdvance &&
            expected.predictedMask == decision.predictedMask && expected.inputs == decision.inputs &&
            core.MarkSimulated(frame, decision);
 }
 
 bool FrameDriver::Timeline::Rewind(RollbackCore &core, std::uint32_t first,
-                                   std::uint32_t checkpointSpan)
+                                   std::uint32_t checkpointSpan, std::uint32_t auxiliaryMismatch)
 {
-    const auto mismatch = core.RollbackFrame();
+    // A title may own another deterministic input lane, such as charge.
+    // Restoring it must also invalidate the ordinary simulated input tail.
+    const auto mismatch = std::min(core.RollbackFrame(), auxiliaryMismatch);
     const auto end = LiveFrame(core);
     if (mismatch == INVALID_FRAME || mismatch >= Next(core) || first > mismatch ||
         mismatch - first >= checkpointSpan || end - mismatch > core.Configuration().maxRollbackFrames ||

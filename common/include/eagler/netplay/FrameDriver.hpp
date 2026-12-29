@@ -33,12 +33,16 @@ public:
         // slice. Other consumers wait for the entire correction to close.
         std::uint32_t ConfirmedPrefix(const RollbackCore &core) const;
         std::uint32_t Confirmed(const RollbackCore &core) const;
+        // A title with a post-presentation repair pass may issue a bounded
+        // speculative update before restoring. This never permits publication.
+        enum class Recovery { BeforeStep, AfterPresent };
         FrameDecision Prepare(const RollbackCore &core, std::uint32_t frame,
-                              bool confirmedOnly = false) const;
+                              bool confirmedOnly = false, Recovery recovery = Recovery::BeforeStep) const;
         bool Finish(RollbackCore &core, std::uint32_t frame, const FrameDecision &decision,
-                    bool confirmedOnly = false) const;
+                    bool confirmedOnly = false, Recovery recovery = Recovery::BeforeStep) const;
         bool Rewind(RollbackCore &core, std::uint32_t first,
-                    std::uint32_t checkpointSpan = INPUT_HISTORY_SIZE);
+                    std::uint32_t checkpointSpan = INPUT_HISTORY_SIZE,
+                    std::uint32_t auxiliaryMismatch = INVALID_FRAME);
         bool FinishCorrection(const RollbackCore &core, bool lifecycleBoundary = false);
         bool Replaying() const { return lastReplay_ != INVALID_FRAME; }
         std::uint32_t LastReplayFrame() const { return lastReplay_; }

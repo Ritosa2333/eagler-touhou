@@ -31,6 +31,9 @@ function compile(args){
   if(result.error)throw result.error;
   if(result.status!==0)throw Error(result.stdout+result.stderr);
 }
+const sharedSession = [resolve(root,'cpp/multiplayer/RollbackSession.cpp'),
+  ...['NetplayCore','NetplayProtocol','NetplaySession','SessionChannel'].map(n=>resolve(common,'core/netplay',n+'.cpp'))];
+const sessionTests = resolve(root,'../../../tests/th09');
 const suites={
   'charge-channel':[],
   'charge-history':['ChargeReplayTrack','Lzss','ReplayCompression','TouchMotionTrack'].map(n=>resolve(root,'cpp/game',n+'.cpp')),
@@ -47,12 +50,10 @@ const suites={
   'touch-controller':[],
   'keyboard-shot':['KeyboardInput','GameInput','InputFrame'].map(n=>resolve(root,'cpp/game',n+'.cpp')),
   'frame-audio':[resolve(root,'cpp/game/SoundEffects.cpp')],
-  session:[resolve(root,'cpp/multiplayer/RollbackSession.cpp'),
-    ...['NetplayCore','NetplayProtocol','NetplaySession','SessionChannel'].map(n=>resolve(common,'core/netplay',n+'.cpp'))],
-  adonis:[resolve(root,'cpp/multiplayer/RollbackSession.cpp'),
-    ...['NetplayCore','NetplayProtocol','NetplaySession','SessionChannel'].map(n=>resolve(common,'core/netplay',n+'.cpp'))],
-  'mobile-prediction':[resolve(root,'cpp/multiplayer/RollbackSession.cpp'),
-    ...['NetplayCore','NetplayProtocol','NetplaySession','SessionChannel'].map(n=>resolve(common,'core/netplay',n+'.cpp'))],
+  session:sharedSession,
+  'charge-session':sharedSession,
+  adonis:sharedSession,
+  'mobile-prediction':sharedSession,
   'dynamic-state':[resolve(root,'cpp/multiplayer/DynamicState.cpp')],
   'enemy-capture':[resolve(root,'cpp/multiplayer/WorldState.cpp'),resolve(root,'cpp/multiplayer/DynamicState.cpp'),
     resolve(common,'core/netplay/RollbackJournal.cpp')],
@@ -68,10 +69,11 @@ for(const name of requested)if(!Object.hasOwn(suites,name))throw Error('Unknown 
 for(const [suite,implementation] of Object.entries(suites)){
   if(requested.length&&!requested.includes(suite))continue;
   const wasm=resolve(out,suite+'.wasm');
-  const sources=[resolve(root,'tests/multiplayer',suite+'.cpp'),...implementation];
+  const cases = implementation===sharedSession ? sessionTests : resolve(root,'tests/multiplayer');
+  const sources=[resolve(cases,suite+'.cpp'),...implementation];
   // Included fixtures are not compiled twice; retain their transitive C++ input.
   const sourceInputs=[...sources];
-  if(['adonis','mobile-prediction'].includes(suite))sourceInputs.push(resolve(root,'tests/multiplayer/session.cpp'));
+  if(implementation===sharedSession && suite!=='session')sourceInputs.push(resolve(sessionTests,'session.cpp'));
   if(suite==='touch-controller')sourceInputs.push(resolve(root,'../portable/input/touch-bomb-check.cpp'));
   // RTTI is a test oracle for dynamic-type preservation only. Production
   // implementations and all attack constructors are checked without it below.
