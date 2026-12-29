@@ -99,6 +99,12 @@ int play(w2c_env& h) {
                 pause();
             }
             if (input::CancelsPointerInput(event)) cancel(game);
+            else if (event.type == SDL_EVENT_WINDOW_PIXEL_SIZE_CHANGED) {
+                // The overlay drops contacts when its pixel geometry changes.
+                // Retire the same drag in the game without releasing keys.
+                touch::Cancel();
+                w2c_th20_sdl_touch_cancel(game);
+            }
             input::Gamepads().Handle(event);
             if ((event.type == SDL_EVENT_GAMEPAD_ADDED || event.type == SDL_EVENT_GAMEPAD_REMOVED) &&
                 !input::Gamepads().Enabled()) h.padEvents.push_back(event.gdevice);
