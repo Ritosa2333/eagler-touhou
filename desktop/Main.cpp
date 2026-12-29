@@ -59,8 +59,7 @@ bool parse(int argc,char** argv){
         else if(name=="--frame-times")config.frame_times=path;
         else return false;
     }
-    if(eagler::io::OutputAliasesInput(config.frame_times,
-                                    {config.replay, config.room, config.archive, config.touch_config})){
+    if(!config.valid_output()){
         std::fputs("Frame-time output refers to an input file\n",stderr);
         return false;
     }
@@ -72,6 +71,14 @@ bool parse(int argc,char** argv){
         (!(config.uncapped||config.logic_only)||!config.replay.empty());
 }
 
+}
+
+bool Options::valid_output() const {
+    if(frame_times.empty())return true;
+    return !eagler::io::OutputAliasesInput(frame_times,{
+        replay, room, touch_config, archive.empty()?content/"th11.dat":archive,
+        content/"msgothic.ttc", content/"fonts/msgothic.ttc", content/"unifont.otf",
+        content/"fonts/codepages.bin", content/"fonts/cp932.bin"});
 }
 
 const Options& options(){return config;}
