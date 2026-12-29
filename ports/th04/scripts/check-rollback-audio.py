@@ -47,6 +47,7 @@ with ThreadingHTTPServer(('127.0.0.1', 0), handler) as server, sync_playwright()
                 // Force wrong full-window predictions across midboss creation,
                 // defeat, dialogue and the transition to the next stage.
                 const hashes=[];
+                const gl=canvas.getContext('webgl');
                 let restores=0;
                 const row=f=>[32|512|(f%127<60?4:8)|(f%860===280?16:0),
                     32|(f%700===256?16:0),32|(f%989===12?16:0)];
@@ -61,7 +62,13 @@ with ThreadingHTTPServer(('127.0.0.1', 0), handler) as server, sync_playwright()
                     for(;at<end;at++){
                         if(world.step(at,row(at),false))throw Error('early exit at '+at);
                         if(at%120===0)hashes.push(world.hash());
-                        if(at%200===0)world.draw(1);
+                        // Draw through the first midboss shake while all six
+                        // snapshot slots are reused. A stale texture fails here.
+                        if(at%200===0 || (at>=3800&&at<3900)){
+                            world.draw(1);
+                            const error=gl.getError();
+                            if(error)throw Error('WebGL '+error+' at '+at+' seat '+seat);
+                        }
                     }
                 }
                 const stage=m._th04_stage_index(),hash=world.hash();

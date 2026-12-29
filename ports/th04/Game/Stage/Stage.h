@@ -91,7 +91,6 @@ protected:
 	bool m_resumeAfterBossDialogue=false;
  practice::BossBarAnimation m_bossBar;
  practice::BossRingAnimation m_bossRings[2];
-	CPlayfieldShake m_playfieldShake;
 	int m_shakeFromFrame = -1, m_shakeUntilFrame = -1;
  int m_lockTimer,m_lockPhase,m_lockKind,m_fastRetryCountdown;
 	bool m_bInBossBattle;
@@ -200,6 +199,7 @@ class CStage : public CScheme, public StageState
 friend struct PracticeTests;
 	int FinishFrame();
 	bool ExitsToMaine() const;
+	CPlayfieldShake m_playfieldShake;
 	void StartPlayfieldShake(int frames) {
 		// ReC98 th04_main.asm:382,403 and th04/main/playfld.cpp:58-64:
 		// playfield_shake_update_and_render runs later in this same body.
