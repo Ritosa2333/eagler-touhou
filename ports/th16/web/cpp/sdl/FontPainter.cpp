@@ -114,7 +114,7 @@ struct FontPainter::Faces final : TextGlyphSource {
         const std::string meiryo = paths::font_path("meiryo.ttc");
         const std::string localized = paths::font_path("thcrap.otf");
         size_t locale_size = 0;
-        if (void* locale = SDL_LoadFile(paths::asset("thcrap/th16/runtime-language.txt").c_str(), &locale_size)) {
+        if (void* locale = SDL_LoadFile((paths::language_root() + "/runtime-language.txt").c_str(), &locale_size)) {
             english = std::string_view(static_cast<const char*>(locale), locale_size) == "lang_en";
             SDL_free(locale);
         }

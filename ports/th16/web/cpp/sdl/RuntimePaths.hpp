@@ -18,7 +18,8 @@ namespace th16::sdl::paths {
 #ifndef __EMSCRIPTEN__
 inline std::string assets;    // --data-dir：th16.data 或 th16.dat、thbgm.dat、fonts/、thcrap/th16/
 inline std::string supplied_archive;
-inline std::string language;
+inline std::string language;  // --language-pack: thcrap/th16
+inline std::string language_font;
 inline std::string saves;     // --save-dir：scoreth16.dat、th16.cfg、replay/th16_XX.rpy
 inline std::string gothic;    // --font：ＭＳ ゴシック
 inline std::string mapping;   // --font-map：CP932 → Unicode 表（131072 字节）
@@ -34,6 +35,13 @@ inline std::string asset(std::string_view file) {
 #endif
 }
 
+inline std::string language_root() {
+#ifndef __EMSCRIPTEN__
+    if (!language.empty()) return language;
+#endif
+    return asset("thcrap/th16");
+}
+
 inline bool exists(const std::string& path) { return SDL_GetPathInfo(path.c_str(), nullptr); }
 
 // 字体文件（msgothic.ttc / msmincho.ttc / meiryo.ttc / thcrap.otf）：先找数据目录，再找其 fonts/；
@@ -41,6 +49,7 @@ inline bool exists(const std::string& path) { return SDL_GetPathInfo(path.c_str(
 inline std::string font_path(std::string_view name) {
 #ifndef __EMSCRIPTEN__
     if (name == "msgothic.ttc" && !gothic.empty()) return gothic;
+    if (name == "thcrap.otf" && !language_font.empty()) return language_font;
 #endif
     const std::string plain = asset(name);
     if (exists(plain)) return plain;
