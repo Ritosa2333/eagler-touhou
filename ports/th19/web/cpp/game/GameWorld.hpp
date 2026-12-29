@@ -246,11 +246,13 @@ struct Enemy {
     void apply_suika_steering(unsigned controls,float target_x,float target_y){
         if(native_update_callback!=3)return;
         const float pi=3.141592741f;
-        float target=std::atan2(target_y-y,target_x-x);
+        // 4fbf55 uses a fixed downward heading, not the player's position.
+        float target=pi*.5f;
         // The native callback adds the side movement quarter-turn only when
         // the corresponding opponent-direction flag is present.
         target+=((controls&64)?pi*.25f:(controls&128)?-pi*.25f:0.f);
-        float heading=std::atan2(vy,vx);
+        // 4fbea0 reads Enemy+80/+84: published, quantized displacement.
+        float heading=float(std::atan2(double(combined_dy),double(combined_dx)));
         angle=std::remainder(heading+(target-heading)*.05f,2*pi);
     }
 

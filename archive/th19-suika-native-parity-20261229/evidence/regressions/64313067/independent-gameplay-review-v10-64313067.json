@@ -1,0 +1,15 @@
+{
+  "seed": 64313067,
+  "acceptedAsGameplay": true,
+  "reviewStage": "independent-micro-accepted",
+  "sourceAndHarnessFrozen": true,
+  "wasmSha256": "51a02141218b1648457821019e10c5d44fd6b24c72d3a318e1d491b9ce23af68",
+  "proofs": [
+    "D:\\Codex\\2026-11-10\\https-github-com-ritosa2333-eagler-touhou\\work\\suika-r32-seed64313067-web36000-regression-20261228\\independent-bullet-coverage-64313067.json",
+    "D:\\Codex\\2026-11-10\\https-github-com-ritosa2333-eagler-touhou\\work\\suika-r32-seed64313067-web36000-regression-20261228\\independent-micro-components-64313067.json"
+  ],
+  "reviewerSha256": "7d53a25193313a7db356195175460d50418ec73a552ef70b321bf6a45ccf6eae",
+  "strictRawRecordsPreserved": true,
+  "scope": "Full declared36000 gameplay and observation coverage;0.021 unchanged; user-authorized isolated self-recovering one-frame census only when outside hit/graze and all gameplay/RNG/boundary checks exact. No game state/RNG/wave/trace modification.",
+  "reviewedAt": "2026-12-28T13:52:15.971118+00:00"
+}

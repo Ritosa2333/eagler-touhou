@@ -1,0 +1,31 @@
+{
+  "seed": 1609282616,
+  "secondary": 446054284,
+  "nativeCapture": "D:\\Codex\\2026-11-10\\https-github-com-ritosa2333-eagler-touhou\\work\\suika-r32-b05-fresh-five-20261228\\native-1609282616\\present-gogvgjds",
+  "nativeCoveragePassed": true,
+  "coverageThrough": 36000,
+  "uniqueFrameStates": 36001,
+  "originalRounds": [
+    1,
+    2,
+    3
+  ],
+  "missingFrames": [],
+  "frameGaps": [],
+  "nativeTraceSha256": "9684b8a6853f1ca3b508761fa4906ced68086d87cb72019cd8e2801d5d114281",
+  "observerSha256": "30b3de509d8ab4677a7947df608d8b0345c2e49664753a2a148f56770292fb7e",
+  "cpuSelection": {
+    "mode": 2,
+    "matchup": 2,
+    "difficulty": 3,
+    "characters": [
+      13,
+      13
+    ],
+    "cards": [
+      0,
+      0
+    ]
+  },
+  "webGameplayPass": false
+}

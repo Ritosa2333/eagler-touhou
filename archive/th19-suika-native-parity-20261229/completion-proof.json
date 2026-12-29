@@ -1,0 +1,170 @@
+{
+  "accepted": true,
+  "character": "伊吹萃香",
+  "characterId": 13,
+  "scope": "Default36000 + five historical failure regressions36000 + B05 five fresh seeds first-attempt gameplay5/5 each36000; not pixel-perfect animation acceptance",
+  "freshBatch": "D:\\Codex\\2026-11-10\\https-github-com-ritosa2333-eagler-touhou\\work\\suika-r32-b05-fresh-five-20261228",
+  "wasmSha256": "51a02141218b1648457821019e10c5d44fd6b24c72d3a318e1d491b9ce23af68",
+  "frozenHashesVerified": {
+    "sourceHashes": true,
+    "harnessHashes": true,
+    "runtimeHashes": true
+  },
+  "firstAttemptGameplayPass": true,
+  "strictRngFiveOfFive": false,
+  "seeds": [
+    {
+      "seed": 213971925,
+      "secondary": 838908456,
+      "frames": 36000,
+      "roundBoundaries": [
+        11106,
+        21974
+      ],
+      "secondaryWindows": [],
+      "strictBulletDifferentFrames": 0,
+      "maxCoordinateDelta": 0,
+      "review": "D:\\Codex\\2026-11-10\\https-github-com-ritosa2333-eagler-touhou\\work\\suika-r32-b05-fresh-five-20261228\\independent-gameplay-review-v11-213971925.json",
+      "reportSha256": "d15eccf797203d3ec8c3869261e934343007c5b35cde9f67d38767ad78fe4982"
+    },
+    {
+      "seed": 1609282616,
+      "secondary": 446054284,
+      "frames": 36000,
+      "roundBoundaries": [
+        11337,
+        24961
+      ],
+      "secondaryWindows": [
+        [
+          24178,
+          24182
+        ]
+      ],
+      "strictBulletDifferentFrames": 0,
+      "maxCoordinateDelta": 0,
+      "review": "D:\\Codex\\2026-11-10\\https-github-com-ritosa2333-eagler-touhou\\work\\suika-r32-b05-fresh-five-20261228\\independent-gameplay-review-v11-1609282616.json",
+      "reportSha256": "e7b6388ea20aabaca045f9f95bcff74409d26afc072821937e8bfdb04be3332b"
+    },
+    {
+      "seed": 767020300,
+      "secondary": 1809193196,
+      "frames": 36000,
+      "roundBoundaries": [
+        14704,
+        27021
+      ],
+      "secondaryWindows": [
+        [
+          14175,
+          14177
+        ]
+      ],
+      "strictBulletDifferentFrames": 0,
+      "maxCoordinateDelta": 0,
+      "review": "D:\\Codex\\2026-11-10\\https-github-com-ritosa2333-eagler-touhou\\work\\suika-r32-b05-fresh-five-20261228\\independent-gameplay-review-v11-767020300.json",
+      "reportSha256": "1de2749c83f15598dbc0a7b5cdbf8238ef004821257dcec36056ecd0b90536ec"
+    },
+    {
+      "seed": 1600067828,
+      "secondary": 229165172,
+      "frames": 36000,
+      "roundBoundaries": [
+        12870,
+        28337
+      ],
+      "secondaryWindows": [],
+      "strictBulletDifferentFrames": 0,
+      "maxCoordinateDelta": 0,
+      "review": "D:\\Codex\\2026-11-10\\https-github-com-ritosa2333-eagler-touhou\\work\\suika-r32-b05-fresh-five-20261228\\independent-gameplay-review-v11-1600067828.json",
+      "reportSha256": "62c9926b04708d5c7bc07db6959c11dc6e5d35cd29c8811f2864e502ab831d57"
+    },
+    {
+      "seed": 794371438,
+      "secondary": 31055779,
+      "frames": 36000,
+      "roundBoundaries": [
+        14258,
+        34563
+      ],
+      "secondaryWindows": [
+        [
+          12213,
+          12215
+        ],
+        [
+          12217,
+          12221
+        ],
+        [
+          21508,
+          21521
+        ],
+        [
+          21524,
+          21537
+        ],
+        [
+          21539,
+          21539
+        ],
+        [
+          21543,
+          21543
+        ],
+        [
+          33165,
+          33231
+        ]
+      ],
+      "strictBulletDifferentFrames": 0,
+      "maxCoordinateDelta": 0,
+      "review": "D:\\Codex\\2026-11-10\\https-github-com-ritosa2333-eagler-touhou\\work\\suika-r32-b05-fresh-five-20261228\\independent-gameplay-review-v11-794371438.json",
+      "reportSha256": "173aaf98b575a62b49e6c29a587ab54bfd68e3d57f175bad42c4410107e1419f"
+    }
+  ],
+  "publicStatus": "http://38.22.95.250:18480/",
+  "publicStatusCompleted": 5,
+  "publicImagesVerified": [
+    {
+      "seed": 213971925,
+      "url": "/images/suika-r32-b05-fresh-five-20261228-seed-213971925/frame-33974.png",
+      "httpStatus": 200,
+      "bytes": 2239139
+    },
+    {
+      "seed": 1609282616,
+      "url": "/images/suika-r32-b05-fresh-five-20261228-seed-1609282616/frame-30961.png",
+      "httpStatus": 200,
+      "bytes": 2034858
+    },
+    {
+      "seed": 767020300,
+      "url": "/images/suika-r32-b05-fresh-five-20261228-seed-767020300/frame-33021.png",
+      "httpStatus": 200,
+      "bytes": 1960857
+    },
+    {
+      "seed": 1600067828,
+      "url": "/images/suika-r32-b05-fresh-five-20261228-seed-1600067828/frame-34337.png",
+      "httpStatus": 200,
+      "bytes": 2093340
+    },
+    {
+      "seed": 794371438,
+      "url": "/images/suika-r32-b05-fresh-five-20261228-seed-794371438/frame-35163.png",
+      "httpStatus": 200,
+      "bytes": 2003635
+    }
+  ],
+  "suikaPushed": false,
+  "verifiedAt": "2026-12-28T14:30:20.277973+00:00",
+  "historicalRegressionGatesVerified": [
+    "D:\\Codex\\2026-11-10\\https-github-com-ritosa2333-eagler-touhou\\work\\suika-r32-seed64313067-web36000-regression-20261228\\final-gate.json",
+    "D:\\Codex\\2026-11-10\\https-github-com-ritosa2333-eagler-touhou\\work\\suika-r32-seed1155284846-web36000-regression-20261228\\final-gate.json",
+    "D:\\Codex\\2026-11-10\\https-github-com-ritosa2333-eagler-touhou\\work\\suika-r32-seed2026920206-web36000-regression-20261228\\final-gate.json",
+    "D:\\Codex\\2026-11-10\\https-github-com-ritosa2333-eagler-touhou\\work\\suika-r32-seed1938653778-web36000-regression-20261228\\final-gate.json",
+    "D:\\Codex\\2026-11-10\\https-github-com-ritosa2333-eagler-touhou\\work\\suika-r32-seed876495882-web36000-regression-20261228\\final-gate.json"
+  ],
+  "defaultGateVerified": "D:\\Codex\\2026-11-10\\https-github-com-ritosa2333-eagler-touhou\\work\\suika-r32-web36000-20261228\\final-gate.json"
+}

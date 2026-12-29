@@ -1,0 +1,15 @@
+node:internal/fs/promises:1038
+  const result = await PromisePrototypeThen(
+                 ^
+
+Error: ENOENT: no such file or directory, stat 'D:\Codex\2026-11-10\https-github-com-ritosa2333-eagler-touhou\work\eagler-touhou-marisa\ports\th19\content\music\th19_01.ogg'
+    at async stat (node:internal/fs/promises:1038:18)
+    at async verify (file:///D:/Codex/2026-11-10/https-github-com-ritosa2333-eagler-touhou/work/eagler-touhou-marisa/ports/th19/scripts/check-project.mjs:11:63)
+    at async file:///D:/Codex/2026-11-10/https-github-com-ritosa2333-eagler-touhou/work/eagler-touhou-marisa/ports/th19/scripts/check-project.mjs:15:52 {
+  errno: -4058,
+  code: 'ENOENT',
+  syscall: 'stat',
+  path: 'D:\\Codex\\2026-11-10\\https-github-com-ritosa2333-eagler-touhou\\work\\eagler-touhou-marisa\\ports\\th19\\content\\music\\th19_01.ogg'
+}
+
+Node.js v24.16.0

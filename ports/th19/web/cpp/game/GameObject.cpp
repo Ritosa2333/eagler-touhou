@@ -62,12 +62,9 @@ bool EclVm::game_object(const EclInstruction& ins){
             if(!has_host)return false;const int index=param_i32(ins,0);
             for(auto&e:world_->enemies)if(e.id==host_id){auto it=e.laser_shooters.find(index);
                 if(it==e.laser_shooters.end())return false;
-                // EXE 0x4fbea0 updates the small Suika actor's angle before
-                // ExAttackFunc emits its shooter. Preserve that angle in the
-                // descriptor; leaving the initial value (0) fires right.
-                auto shooter=it->second;
-                if(e.native_update_callback==3)shooter.angle=e.angle;
-                return world_->fire_bullets(shooter,e.x,e.y);}
+                // ExAttackFunc supplies its firing direction through opcode 604
+                // (-9958: actual combined displacement). Preserve that descriptor.
+                return world_->fire_bullets(it->second,e.x,e.y);}
             return false;
         }
 

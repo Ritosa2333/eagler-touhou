@@ -250,9 +250,10 @@ bool GameWorld::queue_extra_attack(int character,float x,float y,int variant,con
         f.duration=(AnmVm::random_checkpoint(true)&65535u)%60u+70u;
         f.tangent_start=AnmVm::rand_signed_unit(100.f,true);
         f.tangent_end=AnmVm::rand_signed_unit(100.f,true);
-    }else if(reward_mode==2&&(character==10||character==11||character==12)){
+    }else if(reward_mode==2&&(character==10||character==11||character==12||character==13)){
         // Saki 423a40 also samples low-word70..129, then two primary tangents.
         // 0x421ae0 low-word duration, then 421c30/421ca6 primary tangents.
+        // Suika 426750/4268a0/426916 uses the same primary duration/tangents.
         AnmVm::rand_integer(true);
         f.duration=(AnmVm::random_checkpoint(true)&65535u)%60u+70u;
         f.tangent_start=AnmVm::rand_signed_unit(100.f,true);
@@ -339,8 +340,9 @@ int GameWorld::send_native_extra_credit(GameWorld& target,const std::vector<cons
             const float ty=AnmVm::rand_unit(true)*128.f+128.f;
             if(result_phase){++native_extra_sequence;++sent;continue;}
             if(!target.queue_extra_attack(character,tx,ty,0,source))break;
-        }else if(reward_mode==2&&character==12){
+        }else if(reward_mode==2&&(character==12||character==13)){
             // 0x425629/425691: primary signed128 X, then unit32 Y.
+            // Suika 426ca4/426d0c uses the same destination draws.
             const float tx=AnmVm::rand_signed_unit(128.f,true);
             const float ty=AnmVm::rand_unit(true)*32.f;
             if(result_phase){++native_extra_sequence;++sent;continue;}
@@ -426,7 +428,7 @@ int GameWorld::send_native_extra_credit(GameWorld& target,const std::vector<cons
         }
         if(character==14)target.sound_events.push_back(44);
         auto&flight=target.extra_flights.back();flight.credit_birth=true;flight.source_x=attack_credit_x;flight.source_y=attack_credit_y;
-        if(character!=0&&character!=1&&character!=8&&character!=9&&!(reward_mode==2&&(character==2||character==3||character==4||character==11||character==12)))native_extra_reservations.push_back(flight.duration+240);
+        if(character!=0&&character!=1&&character!=8&&character!=9&&!(reward_mode==2&&(character==2||character==3||character==4||character==11||character==12||character==13)))native_extra_reservations.push_back(flight.duration+240);
         ++native_extra_sequence;++sent;
     }
     for(auto&t:native_extra_reservations)if(t>0&&--t==0)--native_extra_reserved_count;
@@ -511,7 +513,10 @@ bool GameWorld::fire_bullets(const LaserShooter&s,float ox,float oy){
         // 0x4f42b3 reads the unwrapped stack angle retained at 0x4f3ba6.
         b.vx=float(std::cos(double(p.launch_angle))*p.speed);
         b.vy=float(std::sin(double(p.launch_angle))*p.speed);
-        b.launch_speed=p.speed;
+        // 0x4f3a89..0x4f3ab9 stores the linear row speed at Bullet+0x66c
+        // before mode-specific random or paired-row launch-speed selection.
+        // Death-chain transits read this retained scalar at 0x51ca73.
+        b.launch_speed=s.count2>1?s.speed-(s.speed-s.speed2)*row/(s.count2-1):s.speed;
         b.cancel_script=nativeBulletCancelScript(b.kind,b.color);b.visual_heading=p.angle;b.changes.records=s.changes;b.change_sound=s.end_sound;
         if(bullet_scripts){auto it=bullet_scripts->find(nativeBulletAnimation(s.type));if(it!=bullet_scripts->end()){
             b.animation.bind_entry(it->second.stream,it->second.len,bullet_scripts);
@@ -1863,8 +1868,6 @@ void GameWorld::step_enemy_script(Enemy& enemy){
         enemy.spawn_hold=2;
         return;
     }
-    // EXE 0x4fbea0 updates Suika's aim before ExAttackFunc reads it.
-    enemy.apply_suika_steering(opponent_controls,opponent_x,opponent_y);
     // The separately allocated VM survives enemy-vector growth during step().
     if(!enemy.vm)return;
     const auto index=&enemy-enemies.data();
@@ -2372,7 +2375,7 @@ void GameWorld::resolve_marisa_extra_arrivals(u32 newer_than,bool result_phase,G
     for(auto it=extra_flights.rbegin();it!=extra_flights.rend();++it){
         auto& flight=*it;
         if(traceOpeningRng&&battle_frame>=28510&&battle_frame<=28530)std::printf("ENEMYDBG {\"event\":\"extra-arrival-pending-input\",\"frame\":%d,\"flight\":%u,\"character\":%d,\"age\":%d,\"duration\":%d,\"registered\":%d,\"newerThan\":%u,\"position\":[%.9g,%.9g],\"source\":[%.9g,%.9g]}\n",battle_frame,flight.id,flight.character,flight.age,flight.duration,int(flight.arrival_registered),newer_than,flight.x,flight.y,flight.source_x,flight.source_y);
-        if((flight.character!=0&&flight.character!=1&&flight.character!=2&&flight.character!=3&&flight.character!=4&&flight.character!=5&&flight.character!=6&&flight.character!=7&&flight.character!=8&&flight.character!=9&&flight.character!=10&&flight.character!=11&&flight.character!=12)||flight.age<flight.duration||flight.id<=newer_than)continue;
+        if((flight.character!=0&&flight.character!=1&&flight.character!=2&&flight.character!=3&&flight.character!=4&&flight.character!=5&&flight.character!=6&&flight.character!=7&&flight.character!=8&&flight.character!=9&&flight.character!=10&&flight.character!=11&&flight.character!=12&&flight.character!=13)||flight.age<flight.duration||flight.id<=newer_than)continue;
         extern bool traceOpeningRng;
         if(traceOpeningRng)std::printf("ENEMYDBG {\"frame\":%d,\"event\":\"extra-flight-arrival\",\"flight\":%u,\"age\":%d,\"duration\":%d,\"script\":%d,\"source\":[%.9g,%.9g],\"target\":[%.9g,%.9g]}\n",battle_frame,flight.id,flight.age,flight.duration,flight.script,flight.source_x,flight.source_y,flight.x,flight.y);
         if(!result_phase&&!flight.arrival_registered){
@@ -2403,7 +2406,7 @@ void GameWorld::resolve_marisa_extra_arrivals(u32 newer_than,bool result_phase,G
                 enemies[actorIndex].attack_entry=Enemy::AttackEntry::StepScript;
             }
 
-            if(flight.character==11||flight.character==12){
+            if(flight.character==11||flight.character==12||flight.character==13){
                 auto& actor=enemies[actorIndex];
                 actor.absolute_base_x=snapEnemyCoordinate(flight.x);
                 actor.absolute_base_y=snapEnemyCoordinate(flight.y);
@@ -2543,13 +2546,13 @@ void GameWorld::tick_wave(bool tickSpiritMeter,
     ++battle_frame;
     for(auto&f:extra_flights){
         // 0x53d177 checks Marisa's flight age before 0x53d270 advances it.
-        if(reward_mode==2&&(f.character==0||f.character==1||f.character==2||f.character==3||f.character==4||f.character==5||f.character==6||f.character==7||f.character==8||f.character==9||f.character==10||f.character==11||f.character==12)){
+        if(reward_mode==2&&(f.character==0||f.character==1||f.character==2||f.character==3||f.character==4||f.character==5||f.character==6||f.character==7||f.character==8||f.character==9||f.character==10||f.character==11||f.character==12||f.character==13)){
             extern bool traceOpeningRng;
             if(traceOpeningRng&&f.character==3)std::printf("ENEMYDBG {\"frame\":%d,\"event\":\"flight-clock\",\"id\":%u,\"age\":%d,\"duration\":%d,\"target\":[%.9g,%.9g]}\n",battle_frame,f.id,f.age,f.duration,f.x,f.y);
             // Ran/Orin/Yachie ECL arrivals register after this frame's native flight pass.
             // 0x419e4f attack-credit flights register before it and tick at birth.
             // Keep these phases distinct even when the target world ticks later.
-            if((f.character!=3&&f.character!=7&&f.character!=8&&f.character!=9&&f.character!=10&&f.character!=11&&f.character!=12)||f.credit_birth||f.birth_frame!=extra_frame)++f.age;
+            if((f.character!=3&&f.character!=7&&f.character!=8&&f.character!=9&&f.character!=10&&f.character!=11&&f.character!=12&&f.character!=13)||f.credit_birth||f.birth_frame!=extra_frame)++f.age;
             continue;
         }
         // Orin 0x41cf3a checks the flight timer before 0x41d00c advances it.
@@ -2991,6 +2994,10 @@ void GameWorld::tick_wave(bool tickSpiritMeter,
         if(script_step&&enemies[i].active&&
            ((move_before_script&&!script_updated)||converted_this_tick))step_enemy_script(enemies[i]);
         auto& updated=enemies[i];
+        // 0x509274 follows ECL 0x50925f: opcode 624 can install callback 3
+        // on this very visit, after movement and before the next displacement.
+        if(updated.active&&updated.native_update_callback==3)
+            updated.apply_suika_steering(opponent_controls,opponent_x,opponent_y);
         // The Nazrin EX accepts projectile contacts on its arrival visit.
         const bool recoilBirth=updated.hold_after_birth_update&&updated.native_update_callback==1;
         if(updated.hold_after_birth_update&&!recoilBirth){

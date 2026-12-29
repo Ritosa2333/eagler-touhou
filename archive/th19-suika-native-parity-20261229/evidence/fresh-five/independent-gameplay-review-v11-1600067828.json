@@ -1,0 +1,15 @@
+{
+  "seed": 1600067828,
+  "acceptedAsGameplay": true,
+  "reviewStage": "independent-micro-accepted",
+  "sourceAndHarnessFrozen": true,
+  "wasmSha256": "51a02141218b1648457821019e10c5d44fd6b24c72d3a318e1d491b9ce23af68",
+  "proofs": [
+    "D:\\Codex\\2026-11-10\\https-github-com-ritosa2333-eagler-touhou\\work\\suika-r32-b05-fresh-five-20261228\\independent-bullet-coverage-1600067828.json",
+    "D:\\Codex\\2026-11-10\\https-github-com-ritosa2333-eagler-touhou\\work\\suika-r32-b05-fresh-five-20261228\\independent-micro-components-1600067828.json"
+  ],
+  "reviewerSha256": "a988415ad1d5d39157b17267614ed127edf21b9d218711cfe1ca3f1a17fe9fb1",
+  "strictRawRecordsPreserved": true,
+  "scope": "Full declared36000 gameplay and observation coverage;0.021 unchanged; user-authorized isolated self-recovering one-frame census only when outside hit/graze and all gameplay/RNG/boundary checks exact. No game state/RNG/wave/trace modification.",
+  "reviewedAt": "2026-12-28T14:23:16.349700+00:00"
+}

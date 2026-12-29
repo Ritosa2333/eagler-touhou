@@ -1,0 +1,6 @@
+Traceback (most recent call last):
+  File "D:\Codex\2026-11-10\https-github-com-ritosa2333-eagler-touhou\work\eagler-touhou-marisa\tools\ports\project-history.py", line 356, in <module>
+    report = project(repository, args.head, args.game, args.write_refs, args.track_normal)
+  File "D:\Codex\2026-11-10\https-github-com-ritosa2333-eagler-touhou\work\eagler-touhou-marisa\tools\ports\project-history.py", line 132, in project
+    raise RuntimeError("Game requires separate normal and multiplayer directories")
+RuntimeError: Game requires separate normal and multiplayer directories

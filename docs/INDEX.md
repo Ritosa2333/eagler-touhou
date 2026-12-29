@@ -487,6 +487,7 @@
 | 历史记录 | [archive/th19-versus-settings-20261105/README.md](../archive/th19-versus-settings-20261105/README.md) | TH19 专属输入与对局设置验收 |
 | 历史记录 | [archive/th19-yachie-native-parity-20261226/README.md](../archive/th19-yachie-native-parity-20261226/README.md) | 吉吊八千慧 B18：新增五组首跑玩法验收 |
 | 历史记录 | [archive/th19-yuuma-native-parity-20261228/README.md](../archive/th19-yuuma-native-parity-20261228/README.md) | 饕餮尤魔原版机制与新五组首跑验收 |
+| 历史记录 | [archive/th19-suika-native-parity-20261229/README.md](../archive/th19-suika-native-parity-20261229/README.md) | 伊吹萃香默认与新五组首跑玩法验收 |
 | 历史记录 | [archive/thprac-information-touch-20261027/README.md](../archive/thprac-information-touch-20261027/README.md) | THPrac 信息窗触控归属 |
 | 历史记录 | [archive/turn-fallback-20261028/README.md](../archive/turn-fallback-20261028/README.md) | TURN 选择同步 |
 | 历史记录 | [docs/history/INDEX.md](history/INDEX.md) | 旧文档去向 |

@@ -1,0 +1,27 @@
+{
+  "through": 36000,
+  "requested": 36000,
+  "checks": {
+    "fullCoverage": true,
+    "primaryEveryFrameExact": true,
+    "cpuEveryFrameExact": true,
+    "positionEveryFrameExact": true,
+    "roundEveryFrameExact": true,
+    "noOverrideOrFailure": true,
+    "sameFrozenWasm": true
+  },
+  "validation": {
+    "capturedThrough": 36000,
+    "coverageOk": true,
+    "browserErrors": [],
+    "primaryRngDifference": null,
+    "substantivePrimaryRngDifference": null,
+    "secondaryRngDifference": null,
+    "cpuDifference": null,
+    "playerDifference": null,
+    "roundClockDifference": null,
+    "report": "D:\\Codex\\2026-11-10\\https-github-com-ritosa2333-eagler-touhou\\work\\suika-r32-seed2026920206-web36000-regression-20261228\\captures\\th19-web-cEqCVJ\\report.json",
+    "regressionOnly": true,
+    "firstAttemptGameplayPass": false
+  }
+}
