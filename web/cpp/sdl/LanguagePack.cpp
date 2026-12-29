@@ -1,4 +1,5 @@
 #include "LanguagePack.hpp"
+#include "RuntimePaths.hpp"
 #include "../game/AnmTextureDecode.hpp"
 #include <SDL3/SDL.h>
 namespace th13::sdl {
@@ -30,7 +31,7 @@ bool language_message_allowed(std::string_view name) {
            suffix(name, ".msg");
 }
 bool language_texture_allowed(std::string_view name) { return language_asset_allowed(name) && suffix(name, ".png"); }
-std::string language_asset_path(std::string_view base) { return std::string("/thcrap/th13/") + std::string(base); }
+std::string language_asset_path(std::string_view base) { return runtime_paths.language + "/" + std::string(base); }
 std::string language_texture_path(std::string_view name) { return language_asset_path(name); }
 bool apply_language_png(th13::AnmTexture& texture, const u8* bytes, u32 size) {
     if (texture.kind != th13::AnmTexture::Kind::Embedded || !texture.width || !texture.height) return false;
@@ -52,7 +53,7 @@ bool apply_language_png(th13::AnmTexture& texture, const u8* bytes, u32 size) {
 }
 bool language_pack_active() {
     size_t size = 0;
-    auto* data = static_cast<char*>(SDL_LoadFile("/thcrap/th13/runtime-language.txt", &size));
+    auto* data = static_cast<char*>(SDL_LoadFile(language_asset_path("runtime-language.txt").c_str(), &size));
     if (!data) return false;
     const bool active = std::string(data, size).find("lang_zh-hans") != std::string::npos;
     SDL_free(data);
