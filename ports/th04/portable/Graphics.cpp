@@ -177,16 +177,18 @@ static size_t recorded=0;
 static bool recording=false, moving=false, reusable=false;
 static int phase=256;
 static Offset offset;
-struct Sample { unsigned frame=0; float x=0,y=0; Offset delta; };
+struct MotionPoint { unsigned pass=0; float x=0,y=0; };
+struct Sample { MotionPoint from,to; Offset delta; int spawnTick=-1; };
 static std::unordered_map<const void*,Sample> samples;
-static unsigned frame=0;
+static unsigned motionPass=0,previousFramePass=0;
 
-void BeginMotion(bool enabled) {
+void BeginMotion(bool enabled,bool sameFrame) {
     recorded=0;
     screenPasses.clear();
     recording=reusable=enabled;
     moving=false;
-    ++frame;
+    if(!sameFrame) previousFramePass=motionPass;
+    ++motionPass;
     if(!enabled) samples.clear();
 }
 void EndMotion() { recording=false; }
@@ -199,24 +201,34 @@ void FramebufferEffect(const std::function<void()>& draw) {
     Flush();
     recording=true;
 }
-void Forget(const void* slot) { if(!samples.empty()) samples.erase(slot); }
+static int motionTick=-1;
+void SetMotionTick(int tick) { motionTick=tick; }
+void Forget(const void* slot) {
+    if(motionTick<0) { samples.erase(slot); return; }
+    auto& s=samples[slot];
+    if(s.spawnTick==motionTick) return;
+    s={};
+    s.spawnTick=motionTick;
+}
 
 Offset Track(const void* slot,float x,float y,bool snapped) {
     if(!recording) return {};
     auto& s=samples[slot];
-    if(s.frame==frame) return s.delta;
+    if(s.to.pass==motionPass) return s.delta;
+    if(s.to.pass==previousFramePass) s.from=s.to;
     x/=16; y/=16;
     const float dx=snapped ? x-std::floor(x) : 0;
     const float dy=snapped ? y-std::floor(y) : 0;
-    const bool continuous=s.frame && s.frame+1==frame &&
-        std::abs(x-s.x)<=64 && std::abs(y-s.y)<=64;
-    s={frame,x,y,{dx+(continuous?s.x-x:0),dy+(continuous?s.y-y:0),dx,dy}};
+    const bool continuous=s.from.pass && s.from.pass==previousFramePass &&
+        std::abs(x-s.from.x)<=64 && std::abs(y-s.from.y)<=64;
+    s.to={motionPass,x,y};
+    s.delta={dx+(continuous?s.from.x-x:0),dy+(continuous?s.from.y-y:0),dx,dy};
     return s.delta;
 }
 Offset Follow(const void* slot) {
     if(!recording || !slot) return {};
     const auto it=samples.find(slot);
-    return it!=samples.end() && it->second.frame==frame ? it->second.delta : Offset{};
+    return it!=samples.end() && it->second.to.pass==motionPass ? it->second.delta : Offset{};
 }
 Motion::Motion(Offset value):saved(offset) { offset=value; }
 Motion::~Motion() { offset=saved; }

@@ -1343,6 +1343,7 @@ int CStage::StepFrame(unsigned short liveInput)
 	original::Frame(!m_bInBossBattle,m_curScore);
 	if (!original::StageRulesEnabled()) original::CompleteFrame();
 	m_curFrame++;
+	web::graphics::SetMotionTick(m_playerCount>1?m_curFrame:-1);
 
 	CheckMidBoss();
 #ifdef TH04_DETAIL_AUDIT

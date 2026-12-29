@@ -36,9 +36,9 @@ function applyMotion(m,masks){
         m._th04_touch(seat,t.x,t.y,+t.active,t.begin?1:0,+t.unlimited,(word>>6)&1);
     }
 }
-function drawRoom(m,phase){
+function drawRoom(m,phase,sameFrame=false){
     m._th05_motion(phase,0);
-    if(!m._th04_coop_draw())throw Error('TH04 draw failed');
+    if(!m._th04_coop_draw(+sameFrame))throw Error('TH04 draw failed');
 }
 export function roomTick(m,row,render=true){
     m._th04_input_age(...row.map(word=>Math.floor(word/ageUnit)));
@@ -107,14 +107,16 @@ export function predictedWorld(m,count,seat){
             pending.delete(frame);
             for(const [method,args] of events)output[method](...args);
         },
-        draw(phase){
+        draw(phase,sameFrame=false){
             for(const p of remotes){
+                if(!sameFrame){
+                    p.x=m._th04_local_state(p.i,19);
+                    p.y=m._th04_local_state(p.i,20);
+                    p.image=m._th04_local_state(p.i,21);
+                }
                 m._th04_track_remote(p.i,p.x,p.y,p.image);
-                p.x=m._th04_local_state(p.i,19);
-                p.y=m._th04_local_state(p.i,20);
-                p.image=m._th04_local_state(p.i,21);
             }
-            drawRoom(m,phase);
+            drawRoom(m,phase,sameFrame);
         },
         hash:()=>m._th04_coop_hash()>>>0
     };
@@ -220,8 +222,9 @@ export async function joinRoom({m,options,input,emit,fail,exit,saveReplay}){
             advance();
             if(ended)return peer.frame;
             const smooth=refreshMs<tickMs*.75;
-            if(displayedFrame!==peer.frame||displayedCorrections!==peer.corrections){
-                world.draw(smooth?clock.stepDue/tickMs:1);
+            const sameFrame=displayedFrame===peer.frame;
+            if(!sameFrame||displayedCorrections!==peer.corrections){
+                world.draw(smooth?clock.stepDue/tickMs:1,sameFrame);
                 m._th05_present();
                 displayedFrame=peer.frame;
                 displayedCorrections=peer.corrections;

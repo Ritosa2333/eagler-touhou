@@ -224,11 +224,11 @@ EMSCRIPTEN_KEEPALIVE int th04_local_state(int seat, int field) {
 	}
 }
 EMSCRIPTEN_KEEPALIVE int th05_initialize(){if(game)return 0;failed=false;return Guard([]{game=std::make_unique<th5w::CGame>();game->Run();if(!game->m_pCurScheme)throw std::runtime_error("TH04 initialization failed");});}
-static void DrawCurrentFrame() {
+static void DrawCurrentFrame(bool sameFrame=false) {
     using namespace th5w;
     const auto* stage=game->m_curSchemeID==4 ? static_cast<CStage*>(game->m_pCurScheme) : nullptr;
     web::graphics::BeginMotion(stage && !lastStep && (CStage::splitViews ||
-        (CGame::GVar().m_options.smoothMotion && !practice::AdvancedOpen() && stage->MotionAllowed())));
+        (CGame::GVar().m_options.smoothMotion && !practice::AdvancedOpen() && stage->MotionAllowed())),sameFrame);
     game->m_pCurScheme->Draw();
     practice::DrawStatus();
     practice::EndFrame();
@@ -273,11 +273,11 @@ EMSCRIPTEN_KEEPALIVE int th05_tick(int render){return TickGame(render,-1);}
 EMSCRIPTEN_KEEPALIVE int th04_coop_step(int keys){
     return TickGame(0,keys);
 }
-EMSCRIPTEN_KEEPALIVE int th04_coop_draw(){
-    return Guard([]{
+EMSCRIPTEN_KEEPALIVE int th04_coop_draw(int sameFrame){
+    return Guard([sameFrame]{
         th5w::web::graphics::BeginFrame();
         th5w::practice::BeginFrame();
-        DrawCurrentFrame();
+        DrawCurrentFrame(sameFrame!=0);
     });
 }
 #endif
