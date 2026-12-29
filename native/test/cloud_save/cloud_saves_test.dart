@@ -340,6 +340,16 @@ void main() {
           );
           expect(preview.single.name, label);
           expect(utf8.decode(preview.single.bytes), progress);
+          final nested = File.fromUri(directory.uri.resolve('jp/$score'));
+          await nested.parent.create();
+          await nested.writeAsString('played');
+          final selected = await workspace.cloudLocalFiles(
+            product,
+            const CloudSaveLimits(),
+          );
+          expect(selected.single.name, label);
+          expect(utf8.decode(selected.single.bytes), 'played');
+          expect(await current.readAsString(), progress);
         }
         expect(await legacy.readAsString(), 'preserved');
       }
