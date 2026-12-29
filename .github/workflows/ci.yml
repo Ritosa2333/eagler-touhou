@@ -175,6 +175,7 @@ jobs:
         bun-version-file: launcher/.bun-version
     - run: bun run install:locked
       working-directory: launcher
+    - run: npm ci --prefix services/relay --ignore-scripts --omit=dev
     - run: >-
         git submodule update --init --depth=1 -- ':(glob)ports/*/vendored/SDL'
         ports/th07/vendored/SDL_image ports/th07/vendored/SDL_ttf
