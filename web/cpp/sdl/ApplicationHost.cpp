@@ -483,18 +483,16 @@ bool frame(double timestamp,void* epoch){
 #ifdef TH_ENABLE_MULTIPLAYER_GAMEPLAY
     if(rollback_clock&&!unfinished_accounted&&completed<offered)
         network_schedule.defer(offered-completed);
-    // Spectator backlog is confirmed history, separate from live recovery.
-    if(!rollback_clock&&tick_due){
-        for(th10::u32 i=1;!result&&application->multiplayer_spectator_catchup_budget()>1&&
-            Netplay::FrameBudget::CanStartTick(i,std::uint64_t(std::max(0.,host_clock_ms()-callback_begin)*1.e6));++i){
-            const auto before=runtime.LastSimulatedFrame();
-            const double step_started=timing.start();
-            work_timing::InputRegion work_input;
-            result=application->step(true,callback_begin);
-            timing.step(step_started,step_started,true);
-            work_input.Close();
-            if(runtime.LastSimulatedFrame()!=before+1u)break;
-        }
+    // The stage player consumes up to four confirmed packets per step and
+    // yields after 4 ms. Allow one extra batch within the host's 8 ms start
+    // budget. Its position is independent of the rollback core's last frame.
+    if(!rollback_clock&&tick_due&&!result&&application->multiplayer_spectator_catchup_budget()>1&&
+       Netplay::FrameBudget::CanStartTick(1,std::uint64_t(std::max(0.,host_clock_ms()-callback_begin)*1.e6))){
+        const double step_started=timing.start();
+        work_timing::InputRegion work_input;
+        result=application->step(true,callback_begin);
+        timing.step(step_started,step_started,true);
+        work_input.Close();
     }
 #endif
     const double present_started=timing.start();
