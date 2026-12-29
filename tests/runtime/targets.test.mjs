@@ -21,11 +21,22 @@ const tests = await runtimeTestTargets();
 const sources = targets();
 const enabled = game => !PRODUCT_GAMES[game]?.buildOptIn || Object.hasOwn(builds.games, game);
 
-test('source selection covers every registered game directory', () => {
+test('Web and native source selection covers every registered game directory', () => {
   const directories = Object.entries(layout.repositories)
     .filter(([name, path]) => path.startsWith('ports/') && enabled(name))
     .map(([, path]) => path);
-  assert.deepEqual(new Set(tests.map(row => row.directory)), new Set(directories));
+  const selected = new Set(tests.map(row => row.directory));
+  const {runtimes} = JSON.parse(readFileSync(resolve(root, 'common/android/assets/android-runtimes.json')));
+  for (const [product, {game, target, source}] of Object.entries(runtimes)) {
+    const directory = 'ports/' + (source ?? target);
+    const variant = product === game ? 'normal' : 'multiplayer';
+    assert.ok(selectedPaths(game, variant).includes(directory), product + ' needs ' + directory);
+    if (variant === 'multiplayer' && !source) {
+      assert.ok(!selectedPaths(game, 'normal').includes(directory), game + ' selected ' + directory);
+    }
+    selected.add(directory);
+  }
+  assert.deepEqual(selected, new Set(directories));
 });
 
 for (const [game, product] of Object.entries(PRODUCT_GAMES)) {

@@ -33,7 +33,11 @@ export function selectedPaths(game, variant = 'normal') {
     if (!definition || !['normal', 'multiplayer'].includes(name)) throw new Error(`${game} 没有 ${name} 构建。`);
     const {owner} = runtimeSource(game, name, entry, workspace.repositories);
     const base = definition.baseRuntime ? runtimeSource(game, definition.baseRuntime, entry, workspace.repositories).owner : null;
-    return [owner, ...(base ? [base] : []), ...(workspace.checkoutDependencies[owner] ?? [])];
+    // A shared Web build can have a separate native multiplayer host.
+    const owners = new Set([owner]);
+    if (base) owners.add(base);
+    if (name === 'multiplayer' && workspace.repositories[game + 'mp']) owners.add(game + 'mp');
+    return [...owners].flatMap(id => [id, ...(workspace.checkoutDependencies[id] ?? [])]);
   });
   const directories = repositories.map(name => {
     if (!Object.hasOwn(workspace.repositories, name)) throw new Error(`未登记的源码目录：${name}`);
