@@ -9,9 +9,13 @@ import {dirname, join, resolve} from 'node:path';
 import {createInterface} from 'node:readline';
 import {setTimeout as delay} from 'node:timers/promises';
 
-function clickWaitingExit(display,pid) {
-    const mouse=(...args)=>execFileSync('xdotool',args,{env:{...process.env,DISPLAY:display},
+function input(display,...args) {
+    return execFileSync('xdotool',args,{env:{...process.env,DISPLAY:display},
         timeout:3000,encoding:'utf8'}).trim();
+}
+
+function clickWaitingExit(display,pid) {
+    const mouse=(...args)=>input(display,...args);
     const id=mouse('search','--onlyvisible','--pid',String(pid));
     assert.match(id,/^\d+$/);
     const size=mouse('getwindowgeometry','--shell',id);
@@ -27,7 +31,7 @@ function clickWaitingExit(display,pid) {
 // room generation. Each title supplies only its progress signal.
 export async function nativeRoom({
     game, runtime, progress, setup=()=>({}), loadouts=[0,0], checkSave,
-    spectatorProgress, gameArgs=['--limit-presentation-to-60'], gameplayTimeout=30000, exitSeat=1, restartProgress, webSeat, inputStall=false,
+    spectatorProgress, gameArgs=['--limit-presentation-to-60'], gameplayTimeout=30000, exitSeat=1, restartProgress, webSeat, inputStall=false, settlement,
 }) {
     assert.equal(process.platform,'linux');
     assert.equal(process.argv.length,4,'Expected installed '+game+' executable and '+game+'.dat');
@@ -47,7 +51,9 @@ export async function nativeRoom({
         assert.equal(webSeat.seat,exitSeat,'The browser seat must leave first');
         assert.ok(!restartProgress,'This fixture votes through the native launcher pipe');
     }
-    let error, endpoint, serial, web, display, udpRun;
+    if (settlement) assert.ok(players===2 && !webSeat && !inputStall && !restartProgress,
+        'Settlement requires two native players in one uninterrupted run');
+    let error, endpoint, serial, web, udpRun;
     function fail(reason) { error ??= reason; }
     async function wait(read, description, timeout=10000) {
         const end = Date.now()+timeout;
@@ -69,6 +75,7 @@ export async function nativeRoom({
     }
     function connect(peer,intent,ticket) {
         const query = new URLSearchParams({room,intent,lobby:peer.client,member:peer.member,players});
+        if (settlement && intent==='create') query.set('difficulty',String(settlement.difficulty));
         const socket = new WebSocket(endpoint+'/?'+query);
         sockets.add(socket);
         const channel = {send:row=>socket.send(JSON.stringify(row))};
@@ -91,8 +98,8 @@ export async function nativeRoom({
         const save = peer.save = join(work,spectator?'spectator':'seat-'+seat);
         mkdirSync(save);
         const {args=[], env: extra={}}=setup(save,seat,spectator);
-        if (display && !spectator && seat===exitSeat)
-            env={...env,SDL_VIDEODRIVER:'x11',DISPLAY:display};
+        if (peer.display)
+            env={...env,SDL_VIDEODRIVER:'x11',DISPLAY:peer.display};
         const proc = peer.proc = start(entry,['--archive',archive,'--save',save,'--content',dirname(entry),
             '--no-music',...gameArgs,...args,'--launcher-room'],{...env,HOME:save,...extra});
         peer.send = frame=>proc.stdin.write(JSON.stringify(frame)+'\n');
@@ -100,8 +107,15 @@ export async function nativeRoom({
             if (code!==0) fail(Error((spectator?'Spectator':'Seat '+seat)+' exited with '+(code??signal)));
             peer.done=true;
         });
+        const record=line=>{
+            peer.frame=frameOf(line,seat)??peer.frame;
+            if (settlement && !spectator) {
+                const match=/\b(TH\d+)_ROOM_RESULTS (\d+)$/.exec(line);
+                if (match && match[1]===game.toUpperCase()) peer.result=Number(match[2]);
+            }
+        };
         createInterface({input:proc.stderr}).on('line',line=>{
-            peer.frame=frameOf(line)??peer.frame;
+            record(line);
             if (line.includes('ERROR:') || process.env.EAGLER_ROOM_VERBOSE) console.error(line);
         });
         createInterface({input:proc.stdout}).on('line',line=>{
@@ -111,7 +125,7 @@ export async function nativeRoom({
                     peer.resumed=resumed;
                     peer.frame=0;
                 }
-                peer.frame=frameOf(line)??peer.frame;
+                record(line);
                 return;
             }
             const row = JSON.parse(line.slice('EAGLER_ROOM '.length));
@@ -142,7 +156,7 @@ export async function nativeRoom({
             assert.deepEqual(peers.map(p=>p.frame),frames,'Gameplay advanced without peer input');
             console.log(game,'waiting for input, frames',...frames);
             if (leave) {
-                clickWaitingExit(display,active.proc.pid);
+                clickWaitingExit(active.display,active.proc.pid);
                 await wait(()=>active.done,'HUD exit while the other game is stopped');
                 returned(active);
                 console.log(game,'left via waiting HUD before peer resumed');
@@ -153,6 +167,25 @@ export async function nativeRoom({
         if (!leave) {
             await wait(()=>peers.every((p,i)=>p.frame>=frames[i]+120),'same run resuming after pause',gameplayTimeout);
             console.log(game,'resumed run',serial,'frames',...peers.map(p=>p.frame));
+        }
+    }
+    async function finishResults() {
+        await wait(()=>peers.every(p=>p.result>0),'both result menus',300000);
+        assert.equal(peers[0].result,peers[1].result,'Inconsistent end frames');
+        assert.ok(peers.every(p=>p.owner==='game' && !p.done));
+        console.log(game,'both players reached results at frame',peers[0].result);
+        await delay(2000);
+        for (const p of [peers[exitSeat],peers[1-exitSeat]]) {
+            assert.ok(!p.done && p.owner==='game','The other player skipped this result menu');
+            const tap=async(key,ms=250)=>{
+                input(p.display,'keydown',key);
+                await delay(ms);
+                input(p.display,'keyup',key);
+            };
+            await settlement.finish({seat:p.seat,save:p.save,tap,delay,returned:()=>p.done});
+            await wait(()=>p.done,'seat '+p.seat+' to leave its own result menus',15000);
+            returned(p);
+            console.log(game,'seat',p.seat,'returned after local results');
         }
     }
     async function handoff(group) {
@@ -197,12 +230,13 @@ export async function nativeRoom({
     try {
         const env = {PATH:process.env.PATH,HOME:work,XDG_RUNTIME_DIR:work,SDL_VIDEODRIVER:'offscreen',
             SDL_AUDIODRIVER:'dummy',LP_NUM_THREADS:'2'};
-        if (inputStall) {
+        for (const peer of nativePeers) {
+            if (!settlement && !(inputStall && peer.seat===exitSeat)) continue;
             const server=start('Xvfb',['-displayfd','1','-nolisten','tcp','-screen','0','1024x768x24','-noreset'],env);
             server.stderr.pipe(process.stderr,{end:false});
             const output=createInterface({input:server.stdout});
-            output.once('line',line=>{if (/^\d+$/.test(line)) display=':'+line;});
-            await wait(()=>display,'private display');
+            output.once('line',line=>{if (/^\d+$/.test(line)) peer.display=':'+line;});
+            await wait(()=>peer.display,'private display for seat '+peer.seat);
         }
         const generation = execFileSync(entry,['--room-generation'],{cwd:work,env,encoding:'utf8'}).trim();
         assert.match(generation,/^[a-f0-9]{64}$/);
@@ -274,7 +308,8 @@ export async function nativeRoom({
             p.done=true;
             p.back=p.lobby;
             p.back.send({type:'run-returned',serial});
-        } else if (inputStall) await interrupt(true);
+        } else if (settlement) await finishResults();
+        else if (inputStall) await interrupt(true);
         else assert.ok(peers[exitSeat].proc.kill('SIGTERM'));
         await wait(()=>peers.every(p=>p.done),'normal exit after '+departing+' departure',15000);
         for (const p of nativePeers) {
