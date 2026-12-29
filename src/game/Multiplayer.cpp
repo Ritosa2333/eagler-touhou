@@ -222,25 +222,45 @@ void tickRules() {
     if (p.powerGap < 25) ++p.powerGap;
     if (p.powerGap > 24) p.powerTaps = 0;
     if (!alive(s) || dialogue || fullGameFlow.status != FullGameStatus::Playing) { p.lifeTaps = 0; continue; }
-    int receiver = -1;
-    if (!(held&1) && !p.lifeLatched && p.resources.lives>0) {
-      for (unsigned j=0;j<options.count;++j) {
-        const auto& q=pilots[j]; if(j==s||(!alive(j)&&!q.ghost)||(!q.ghost&&q.resources.lives>=8)||distance2(p,q)>400)continue;
-        if(receiver<0||q.ghost>pilots[unsigned(receiver)].ghost||
-           (q.ghost==pilots[unsigned(receiver)].ghost&&q.resources.lives<pilots[unsigned(receiver)].resources.lives))receiver=int(j);
-      }
-    }
-    if (eagler::cooperative::AdvanceLifeTransfer(p.lifeTaps,(pressed&8)!=0,receiver>=0)) {
-      auto& q=pilots[unsigned(receiver)]; bool delivered=false;
-      if(q.ghost) { --p.resources.lives;revive(unsigned(receiver),true);delivered=true; }
-      else if(auto* item=itemManager.spawn(6,{p.px/128.f,p.py/128.f})) { item->recipient=receiver;item->gift=true;item->state=item_system::State::CollectedAbove;item->attractionSpeed=8;--p.resources.lives;delivered=true; }
-      if(delivered)p.lifeLatched=true;
-    }
+    eagler::cooperative::TryLifeTransfer(p.lifeTaps, (pressed & 8) != 0,
+        !(held & 1) && !p.lifeLatched && p.resources.lives > 0,
+        [&](eagler::cooperative::LifeRecipient& best) {
+          for (unsigned j = 0; j < options.count; ++j) {
+            const auto& q = pilots[j];
+            if (j == s || (!q.ghost && (!alive(j) || q.resources.lives >= 8))) continue;
+            const auto distance = distance2(p, q);
+            if (distance <= 400) best.consider(int(j), q.ghost, q.resources.lives, distance);
+          }
+        },
+        [&](const eagler::cooperative::LifeRecipient& best) {
+          const auto seat = unsigned(best.seat);
+          if (best.revive) {
+            revive(seat, true);
+          } else {
+            // Reserve the animation before changing either pilot's stock.
+            auto* item = itemManager.spawn(item_system::Kind::Life, {p.px / 128.f, p.py / 128.f});
+            if (!item) return false;
+            item->recipient = best.seat;
+            item->gift = true;
+            item->state = item_system::State::CollectedAbove;
+            item->attractionSpeed = 8;
+            Scope owner(seat);
+            auto& resources = pilot().resources;
+            const auto rank = resources.rank;
+            item_system::collectOrdinary(resources, *item, {});
+            syncRank(rank);
+            sound_system::queue.play(18, 0, false);
+            showExtendNotice();
+          }
+          --p.resources.lives;
+          p.lifeLatched = true;
+          return true;
+        });
     if(pressed&1) {
       p.powerGap=0;
       if(++p.powerTaps>=5) {
         p.powerTaps=0;
-        receiver=eagler::cooperative::LowestPower(options.count,
+        const int receiver=eagler::cooperative::LowestPower(options.count,
           [&](unsigned j){return j!=s&&alive(j)&&pilots[j].resources.power<pilots[j].resources.maxPower&&distance2(p,pilots[j])<=400;},
           [&](unsigned j){return pilots[j].resources.power;},[&](unsigned j){return pilots[j].resources.powerStep;});
         if(receiver>=0&&p.resources.power>=p.resources.powerStep)
@@ -390,6 +410,12 @@ void itemPlayer(item_system::Entity& item, item_system::PlayerView& out) {
   const bool homing=item.state==S::DelayedPoint||item.state==S::Automatic||item.state==S::Aggregate||
     item.state==S::CollectedAbove||item.state==S::CollectedNear;
   int seat=item.recipient;
+  if (item.gift && item.kind() == item_system::Kind::Life &&
+      (seat < 0 || !alive(unsigned(seat)))) {
+    // Already delivered. Losing the target must not redirect the flight.
+    item.state = S::Inactive;
+    return;
+  }
   if (seat >= int(options.count)) item.recipient = seat = -1;
   if(seat>=0&&(!alive(unsigned(seat)))) {item.recipient=seat=-1;if(!homing){item.state=S::Falling;item.velocity={};}}
   auto choosePower=[&]{return eagler::cooperative::NearestPowerRecipient(options.count,

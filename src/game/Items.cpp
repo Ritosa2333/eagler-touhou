@@ -196,7 +196,10 @@ void Manager::tick(const FrameView& frame, const EventSink& sink) {
   for (auto& e : entities) {
     if (!e.active())
       continue;
-    if (frame.selectPlayer) frame.selectPlayer(e, p);
+    if (frame.selectPlayer) {
+      frame.selectPlayer(e, p);
+      if (!e.active()) continue;
+    }
     if (frame.selectPlayer && p.state == 2 &&
         (e.state == State::Automatic || e.state == State::CollectedAbove ||
          e.state == State::CollectedNear || e.state == State::Aggregate)) {
