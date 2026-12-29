@@ -19,21 +19,3 @@ export function routerDestination(address: string, baseUrl: string): string {
   if (url.origin !== base.origin || (url.pathname !== mount && !url.pathname.startsWith(mount + '/'))) throw new Error('Navigation must stay within the Launcher mount');
   return (url.pathname.slice(mount.length) || '/') + url.search + url.hash;
 }
-
-const directOrigin = import.meta.env?.VITE_ACCOUNT_DIRECT_ORIGIN;
-const productionApi = 'https://direct-api.touhouonline.com';
-
-export function accountOrigin() {
-  // A production build also runs on mirrors. Keep unrelated self-hosts isolated.
-  const site = globalThis.location?.origin;
-  if (!directOrigin || !site?.startsWith('https://')) return '';
-  if (directOrigin === 'https://direct-api.' + site.slice('https://'.length)) return directOrigin;
-  if (directOrigin !== productionApi && directOrigin !== productionApi + ':8443') return '';
-  if (site === 'https://test.touhouonline.com') return 'https://direct-api.test.touhouonline.com';
-  return site === 'https://touhouonline.com' || site === 'https://ritosa.cyou' ||
-    site === 'https://cn-site.touhouonline.com:8443' ? directOrigin : '';
-}
-
-export function accountAssetUrl(path: string) {
-  return path.startsWith('/api/') ? accountOrigin() + path : path;
-}

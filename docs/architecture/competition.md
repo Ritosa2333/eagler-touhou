@@ -18,7 +18,9 @@ Runtime 通过 `runtime-info.match` 报告 `{version:1, game, start, frames, win
 
 主站将报告转为大厅的 `competition-match` 消息。Relay 校验当前作品、运行批次和入座身份，双方的起始帧、时长、胜者与角色一致后才写入队列。队列重启续传，API 幂等接收。th09 的旧消息格式继续由同一确认入口处理。
 
-API 返回上传凭证，Relay 通过 `competition-replay-upload` 发给两位玩家。Host 按作品、房间批次和起始帧匹配原生录像，向 `POST /api/v1/<game>/replays` 上传二进制。字节复制到 Host 后，已开始的上传独立于游戏 iframe 完成。有效期内重试临时网络错误，重复上传不重复计数。
+API 返回上传凭证，Relay 通过 `competition-replay-upload` 发给两位玩家。Host 按作品、房间批次和起始帧匹配原生录像。复制录像后，上传可独立于游戏 iframe 完成。
+
+[Launcher](../../launcher/app/services/account-replay.ts) 先匿名探测账号入口，再向选定地址的 `POST /api/v1/<game>/replays` 上传。临时网络错误只在凭证有效期内用原地址重试，重复上传不重复计数。
 
 API 校验录像格式和对应对局，返回按作品签名的回执。主站将其转为 `competition-replay-saved`，Relay 验签后播报上传完成。新作品的结算消息为 `competition-rating`，th09 兼容既有 `th09-rating` 消息，结算内容携带 `game`。
 

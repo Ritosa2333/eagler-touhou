@@ -1,4 +1,4 @@
-import {accountAssetUrl} from '../../navigation/addresses';
+import {useAccountAssetUrl} from '../../services/account-route';
 import {competitionApi,competitiveGames,competitionCharacterName,type RatedGame} from '../../models/competitive-games';
 import {useEffect, useState, type ReactNode} from 'react';
 import {z} from 'zod';
@@ -35,6 +35,7 @@ export function DuelReplayGroup({game='th09',username, duelId, count, watch, sum
   game?:RatedGame;username: string; duelId: string; count: number; watch?: WatchMatchReplay;
   summary?: ReactNode; className: string; currentRoundId?: string; disabled?: boolean; open?: boolean;
 }) {
+  const accountAssetUrl = useAccountAssetUrl();
   const {t, locale} = useLocale();
   const {state: account} = useAccountSession();
   const accountLoading = account.status === 'loading';

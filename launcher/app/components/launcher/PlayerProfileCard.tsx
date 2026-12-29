@@ -1,4 +1,4 @@
-import {accountAssetUrl} from '../../navigation/addresses';
+import {useAccountAssetUrl} from '../../services/account-route';
 import {CompetitionContext} from '../../models/competition-context';
 import {competitionCharacterName,competitiveGames,type CompetitiveGame} from '../../models/competitive-games';
 import {PRODUCT_GAMES} from '../../../src/contracts/product-catalog.mts';
@@ -73,6 +73,7 @@ export function PlayerProfileCard({username,name,avatar:thumbnail,highResolution
     ?? details?.characters ?? favorites ?? [] : [];
   const total = showRating && showTotal ? ratingCard?.rating ?? (scores ? boardRating?.rating : details?.total) : undefined;
   const number = new Intl.NumberFormat(locale);
+  const accountAssetUrl = useAccountAssetUrl();
   const avatar = thumbnail && accountAssetUrl(thumbnail);
   const highResolutionAvatar = fullSize && accountAssetUrl(fullSize);
   const [decodedAvatar, setDecodedAvatar] = useState<string>();

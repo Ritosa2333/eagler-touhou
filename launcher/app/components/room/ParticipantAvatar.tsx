@@ -1,4 +1,4 @@
-import {accountAssetUrl} from '../../navigation/addresses';
+import {useAccountAssetUrl} from '../../services/account-route';
 import {useContext, useEffect, useState, type ComponentPropsWithoutRef} from 'react';
 import type {RoomAccountProfile} from '../../../src/launcher/room-account-profile.mts';
 import {withUiLanguage} from '../../../src/launcher/i18n.mts';
@@ -89,6 +89,7 @@ function MemberAvatar({
   const {locale, t} = useLocale();
   const cards = useContext(RatingCardsContext);
   const username = encodeURIComponent(profile.username);
+  const accountAssetUrl = useAccountAssetUrl();
   const url = profile.avatar ? accountAssetUrl('/api/v1/profiles/' + username + '/avatar/' + profile.avatar) : '';
   const src = useRoomAvatar(username, url);
   const label = t('room.viewProfile', {name: name || profile.username});
