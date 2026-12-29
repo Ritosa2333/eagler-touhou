@@ -73,6 +73,16 @@ test('TH09 shared rpy/rpyx file slots cannot overwrite or delete each other duri
   assert.deepEqual(f.files.get(path),[1,2,3]);assert.deepEqual(f.files.get('replay/th9_ud0001.rpy'),[4]);
   assert.ok(f.toasts.some(text=>text.includes('replay.nameExists')));
 });
+test('th02 solo downloads the original REP without sending unsupported playback commands', async () => {
+  const path='replay/slot-00.rep',bytes=Uint8Array.of(83,79,69,87,82,80,76,89,0,128,255);
+  const inspected=[],f=fixture({cold:true,viewer:true,inspect:async(...args)=>inspected.push(args),
+    storage:{async read(){return [{path,bytes,size:bytes.length}];}}});
+  await f.model.open('th02');
+  await f.model.download(path);
+  await tick();
+  assert.deepEqual(f.downloads,[{name:'slot-00.rep',bytes:[...bytes],mime:'application/octet-stream'}]);
+  assert.deepEqual(inspected,[]);
+});
 test('opens original loading state before paint, lists only sorted replay files, initial animation only', async () => {
   const f = fixture(); const opening = f.model.open('th06');
   assert.equal(f.model.getSnapshot().phase, 'loading'); await opening;

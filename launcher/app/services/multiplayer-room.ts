@@ -221,8 +221,12 @@ export function createMultiplayerRoom(ports: MultiplayerRoomPorts) {
   function spectatorFollowsRestart() {
     return launchedSpectatorSerial > 0 && room?.restartFrom === launchedSpectatorSerial;
   }
+  function canStartSpectator() {
+    return !ports.isLaunched() ||
+      (ports.canReuseRuntime?.() === true && ports.runtime?.()?.getSnapshot().runtimeVariant === 'normal');
+  }
   function retrySpectatorAdmission() {
-    if (spectatorRetryTimer !== null || ports.isLaunched() && !spectatorFollowsRestart()) return;
+    if (spectatorRetryTimer !== null || !canStartSpectator() && !spectatorFollowsRestart()) return;
     const ownedEpoch = epoch;
     spectatorRetryTimer = later(() => {
       spectatorRetryTimer = null;
@@ -838,7 +842,7 @@ export function createMultiplayerRoom(ports: MultiplayerRoomPorts) {
         state.startSerial = Math.max(state.startSerial, Number(message.serial) || 0);
         publish();
         if (state.spectatorRequested && room?.restartFrom) queueRestart(state.startSerial);
-        else if (state.spectatorRequested && !ports.isLaunched()) void launch();
+        else if (state.spectatorRequested && canStartSpectator()) void launch();
       } else if (message.type === 'spectator-waiting') {
         applySnapshot(message.room);
         if (room?.spectatorTimeline && state.spectatorRequested) retrySpectatorAdmission();
@@ -1674,7 +1678,7 @@ export function createMultiplayerRoom(ports: MultiplayerRoomPorts) {
     void prepareResources().then(() => {
       if (!owned.isCurrent() || !spectatorSerial || resourceRetrySpectatorSerial !== spectatorSerial ||
           state.startSerial !== spectatorSerial || !state.spectatorRequested || state.seat != null ||
-          room?.phase === 'lobby' || state.preparation?.status !== 'ready' || state.launchBusy || ports.isLaunched()) return;
+          room?.phase === 'lobby' || state.preparation?.status !== 'ready' || state.launchBusy || !canStartSpectator()) return;
       resourceRetrySpectatorSerial = 0;
       void launch();
     });
@@ -1835,7 +1839,7 @@ export function createMultiplayerRoom(ports: MultiplayerRoomPorts) {
       !state.spectatorRequested ||
       !state.connected ||
       room.phase === 'lobby' ||
-      ports.isLaunched() && !spectatorFollowsRestart() ||
+      !canStartSpectator() && !spectatorFollowsRestart() ||
       state.launchBusy ||
       state.startSerial <= launchedSpectatorSerial ||
       state.startSerial <= spectatorResumeSerial

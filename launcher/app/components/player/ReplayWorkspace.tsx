@@ -49,8 +49,9 @@ export function ReplayWorkspace({session, products = []}: {session: BrowserSessi
   const open = navigation.infoDialogOpen('replayDialog') && files.open;
   const game = files.productId ? gameIdForProduct(files.productId) : 'th09', versus = game === 'th09' || files.productId === 'th03mp';
   const displayName = (name: string) => game === 'th03' ? th03ReplayLabel(name, t('replay.ui.heading'), locale) : name;
-  const fileOnly = game === 'hsob';
-  const supportsMove = !fileOnly && files.productId !== null && !replayFilePolicy(files.productId).flatReplayDirectory;
+  const filePolicy = files.productId && replayFilePolicy(files.productId);
+  const fileOnly = filePolicy?.fileOnly;
+  const supportsMove = filePolicy && !fileOnly && !filePolicy.flatReplayDirectory;
   const title = PRODUCT_GAMES[game].title;
   const multiplayer = files.productId !== null && isMultiplayerProductId(files.productId);
   const choices = useMemo(() => products.filter(product => isMultiplayerProductId(product) === multiplayer), [products, multiplayer]);
@@ -87,7 +88,7 @@ export function ReplayWorkspace({session, products = []}: {session: BrowserSessi
   }
   const importFile = async (file: File) => {
     setError('');
-    if (!isReplayImportFileName(file.name, files.productId ?? undefined)) throw Error(t(fileOnly ? 'replay.hsobImport' : 'file.chooseReplay'));
+    if (!isReplayImportFileName(file.name, files.productId ?? undefined)) throw Error(t(game === 'hsob' ? 'replay.hsobImport' : 'file.chooseReplay'));
     await session.importFile('replay', file, files.productId!);
   };
   async function close() {

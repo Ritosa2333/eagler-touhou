@@ -27,6 +27,20 @@ function motionReplay(version){
   if(version===2){view.setUint32(80,31,true);view.setFloat32(84,12.5,true);view.setFloat32(88,-6.25,true);}
   return extendedReplay('THMOTION',version,payload);
 }
+test('th02 lists and downloads native REP files directly from the separate replay mount',async()=>{
+  const factory=new IDBFactory(),reader=createReplayStorageReader(()=>({indexedDB:factory,keyRange:IDBKeyRange}));
+  const bytes=Uint8Array.of(83,79,69,87,82,80,76,89,0,128,255);
+  await seed(factory,'/soew/rep',[
+    ['slot-00.rep',signedBytes(bytes)],['old.rep',bytes],['backup/slot-01.rep',bytes],
+    ['slot-00.slowdown',bytes],['th02mp_00.rpy',bytes],
+  ]);
+  await seed(factory,'/soew/save',[['replay/slot-00.rep',Uint8Array.of(1)]]);
+  const paths=['replay/old.rep','replay/slot-00.rep'];
+  assert.deepEqual((await reader.list('th02')).map(row=>row.path),paths);
+  assert.deepEqual((await reader.read('th02',{directory:'replay'})).map(row=>row.path),paths);
+  for(const path of paths)assert.deepEqual((await reader.read('th02',{path}))[0].bytes,bytes);
+  assert.deepEqual(await reader.read('th02mp'),[]);
+});
 test('th02 multiplayer reads its own replay slots and folders separately from solo',async()=>{
   const factory=new IDBFactory(),reader=createReplayStorageReader(()=>({indexedDB:factory,keyRange:IDBKeyRange}));
   await seed(factory,'/soew/savemp',[

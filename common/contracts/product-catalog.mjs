@@ -127,7 +127,7 @@ export const PRODUCT_GAMES = Object.freeze({
         package:Object.freeze({dataFileId:'game-data',dataTarget:'/th02.data',musicSourceDirectories:Object.freeze({ogg:'music'}),musicMounts:Object.freeze({ogg:'/bgm/akyu'})}),
         musicCapabilities:Object.freeze({midi:false}),musicRuntime:Object.freeze({localOggConfigureMode:'runtime-selection',embeddedOgg:true,onDemandOgg:true,sources:Object.freeze(['original','akyu'])}),touchFire:TOGGLE_TOUCH_FIRE,
         support:Object.freeze({highRefreshRate:false,sourceRepository:'https://github.com/IxinorTyan/SoEW-native'}),
-        replay:Object.freeze({prefix:'th02',extensions:Object.freeze([]),naming:'filename'}),
+        replay:Object.freeze({prefix:'th02',extensions:Object.freeze(['rep']),naming:'filename',mount:'/soew/rep'}),
         multiplayerRuntime:'./runtime/th02/multiplayer/th02.html',
         multiplayer:Object.freeze({titleKey:'game.title.th02mp',gameplay:'cooperative',playerCounts:STANDARD_MULTIPLAYER_PLAYER_COUNTS,difficulties:STANDARD_MULTIPLAYER_DIFFICULTIES,
             loadouts:Object.freeze(['fast','balanced','slow'].map((name,shot)=>Object.freeze({labelKey:'multiplayer.loadout.th02_'+name,glyph:'霊',character:0,shot}))),peerTransportGlobal:'__th02PeerTransport',relaySourceEnvelope:true,spectator:true,titleRoomEntry:false,preflightWithoutRoom:true,challengeMode:true,challengeKeepBullets:true,

@@ -7,8 +7,10 @@ namespace th09::multiplayer {
 // before accepting a fixed forward target. Never changes player pacing.
 struct SpectatorPlayback {
     static constexpr std::uint32_t Delay = 90;
+    static constexpr std::uint32_t MinimumLead = 60;
     static constexpr std::uint32_t Capacity = 131072;
     bool paused = false, following = false, seeking = false, ended = false;
+    bool buffered = false;
     std::uint32_t target = 0, roundStart = 0, round = 0;
     void Boundary(std::uint32_t frame, std::uint32_t nextRound) {
         roundStart = frame; round = nextRound;
@@ -39,10 +41,16 @@ struct SpectatorPlayback {
         if(played >= target) seeking = false;
         return seeking;
     }
-    std::uint32_t Available(std::uint32_t played, std::uint32_t received) const {
-        if(paused || Limit(received) <= played) return 0;
-        return std::min(Limit(received) - played,
-            seeking ? target > played ? target - played : 0 : Limit(received) - played);
+    std::uint32_t Available(std::uint32_t played, std::uint32_t received) {
+        if(paused) return 0;
+        const auto edge = Limit(received);
+        if(edge > played) {
+            buffered = true;
+            if(!seeking) return edge - played;
+            return target > played ? std::min(edge, target) - played : 0;
+        }
+        if(received <= played || received - played <= MinimumLead) buffered = false;
+        return buffered && !seeking ? received - played - MinimumLead : 0;
     }
 };
 }

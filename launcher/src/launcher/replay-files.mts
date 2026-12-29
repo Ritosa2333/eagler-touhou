@@ -175,7 +175,10 @@ export function allocateReplayName(
   const product=Object.values(PRODUCT_GAMES).find(game=>game.replay.prefix===prefix);
   const extensions=product && 'extensions' in product.replay ? product.replay.extensions as readonly string[] : ['rpy','rpyx'];
   if(prefix !== 'th128mp' && !extensions.includes(extension.slice(1)))return null;
-  const sanitized = sanitizeReplayImportName(sourceName);
+  let sanitized = sanitizeReplayImportName(sourceName);
+  if (prefix === 'th02') {
+    sanitized = /^slot-\d{2}\.rep$/i.test(sanitized) ? sanitized.toLowerCase() : sanitized.replace(/\.rep$/i, '.rep');
+  }
   if (isValidReplayName(prefix, sanitized)) {
     const name = prefix === hsobReplayPrefix
       ? `${prefix}${hsobReplayName.exec(sanitized)![1].toLowerCase()}.dat`
