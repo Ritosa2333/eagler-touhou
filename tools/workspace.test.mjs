@@ -75,7 +75,6 @@ test('native hosts include shared preparation and reference inputs in multiplaye
     th08: ['desktop/Main.cpp'],
     th12: ['portable/prepared/Host.cmake', 'portable/prepared/Content.cpp'],
     th13: ['desktop/PreparedContent.cmake', 'web/sdl-runtime/runtime-assets.mjs'],
-    th14: ['tests/native/script-reference-test.cpp', 'tests/native/music-prepare-test.cpp'],
   })) {
     assert.ok(!selectedPaths(game, 'normal').includes('ports/' + game + '-mp'));
     for (const variant of ['multiplayer', 'both']) {
@@ -85,6 +84,17 @@ test('native hosts include shared preparation and reference inputs in multiplaye
         assert.ok(covers(paths, file), file);
         assert.ok(existsSync(resolve(import.meta.dirname, '..', file)), file);
       }
+    }
+  }
+});
+
+test('TH14 native tests use the selected mode without checking out the other source tree', () => {
+  for (const variant of ['normal', 'multiplayer']) {
+    const paths = selectedPaths('th14', variant);
+    assert.deepEqual(portPaths(paths), [variant === 'normal' ? 'ports/th14' : 'ports/th14-mp']);
+    for (const file of ['native.cmake', 'script-reference-test.cpp', 'music-prepare-test.cpp']) {
+      assert.ok(covers(paths, 'tests/th14/' + file), file);
+      assert.ok(existsSync(resolve(import.meta.dirname, '../tests/th14', file)), file);
     }
   }
 });
