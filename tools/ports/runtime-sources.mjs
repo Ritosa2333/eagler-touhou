@@ -4,11 +4,11 @@ import {posix, resolve} from 'node:path';
 export const sourceBuildKinds = Object.freeze(['cmake', 'node', 'managed-import']);
 
 // Keep the release diff and the compiler cache on the same set of files.
-// Local linking consumes an already staged Runtime and cannot change its contents.
+// Source audits and local linking run outside the game build.
 export function isRuntimeSourcePath(path) {
   return !/(^|\/)(docs|tests)(\/|$)|\.(md|rst)$|\.(test|spec)\.[cm]?[jt]sx?$/i.test(path) &&
-    !/\/audit\/source-contracts\/[^/]+-test\.cjs$/.test(path) &&
-    !/^ports\/[^/]+\/scripts\/link-runtime\.mjs$/.test(path);
+    !/^ports\/[^/]+\/audit\/source-contracts\//.test(path) &&
+    !/^ports\/[^/]+\/scripts\/(link-runtime\.mjs|run-core-tests\.sh)$/.test(path);
 }
 
 export function readRuntimeSources(root = resolve(import.meta.dirname, '../..')) {

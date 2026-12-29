@@ -126,6 +126,8 @@ test('Runtime cache reuses frontend-only changes and invalidates native inputs a
     for (const file of ['launcher/app/components/Card.tsx','docs/TOUHOU_PROGRESS.md','launcher/app/routes/help.tsx',
       'launcher/src/launcher/keyboard-mapping.mts','launcher/app/i18n/zh.json','ports/alternate/docs/guide.txt',
       'ports/alternate/scripts/build.test.mjs','ports/alternate/tests/fixture.cpp','ports/alternate/README.md',
+      'ports/alternate/scripts/run-core-tests.sh','ports/alternate/audit/source-contracts/input-test.py',
+      'ports/alternate/audit/source-contracts/window-mode-contract.mjs','ports/alternate/audit/source-contracts/inventory.json',
       'common/tests/resource-gate.mjs','tools/build/compiler.test.mjs','tools/ports/sync.mjs']) {
       await put(file, 'frontend or diagnostics');
     }
@@ -140,9 +142,13 @@ test('Runtime cache reuses frontend-only changes and invalidates native inputs a
     await put('launcher/lib/compiler.mjs', 'export const compiler = 2;');commit();
     const compiler = runtimeBuildInputKey(root,'th06',plan());assert.notEqual(compiler,original);
     assert.notEqual(runtimeBuildInputKey(root,'th06',plan(),'different-sdk'),compiler);
+    await put('ports/alternate/scripts/generate-purple-thprac.mjs', '// emits a game header');
+    assert.throws(()=>runtimeBuildInputKey(root,'th06',plan()),/clean source/);
+    commit();
+    const generator = runtimeBuildInputKey(root,'th06',plan());assert.notEqual(generator,compiler);
     await put('ports/alternate/game.cpp','native changed');
     assert.throws(()=>runtimeBuildInputKey(root,'th06',plan()),/clean source/);
-    commit();const native=runtimeBuildInputKey(root,'th06',plan());assert.notEqual(native,original);
+    commit();const native=runtimeBuildInputKey(root,'th06',plan());assert.notEqual(native,generator);
     await put('common/shared.hpp','shared changed');commit();assert.notEqual(runtimeBuildInputKey(root,'th06',plan()),native);
     const shared = runtimeBuildInputKey(root, 'th06', plan());
     await put('launcher/lib/program-input.mjs', 'export const identity = 2;');
@@ -237,6 +243,10 @@ test("release planning separates publication changes from game compilation", asy
     assert.deepEqual(plan(publication).updates, []);
     await put('ports/th08/web/program.test.mjs', '// gameplay check');
     await put('ports/th08/scripts/link-runtime.mjs', '// link local development output');
+    await put('ports/th08/scripts/run-core-tests.sh', '# run core tests');
+    await put('ports/th08/audit/source-contracts/frame-test.py', '# source check');
+    await put('ports/th08/audit/source-contracts/input.mjs', '// source check');
+    await put('ports/th08/audit/source-contracts/inventory.json', '{}');
     await put('ports/th08/docs/credits.txt', 'attribution');
     assert.deepEqual(plan(commit()).updates, [], 'tests, local links and documentation never replace an installed game');
     await put('launcher/lib/disk-layout.mjs', '// disk input after');
