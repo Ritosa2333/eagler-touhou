@@ -5,7 +5,7 @@ import {decodeReplay,encodeReplay} from '../../site/runtime/replay.mjs';
 import {nativeReplayToFile,OwnedReplayPlayback,OwnedReplayStore} from '../../site/runtime/sound.mjs';
 import {readTouchReplay,nativeTouchReplayBlock} from '../../site/runtime/touch-replay.mjs';
 import {readThprac128Replay,Thprac128ReplayPlayback} from '../../site/runtime/thprac128-replay.mjs';
-import {createReplayIDB} from '../launcher-session/replay-idb.mjs';
+import {createReplayIDB} from '../../../../tests/th128/normal/launcher-session/replay-idb.mjs';
 const original=new Uint8Array(readFileSync('D:/Codex-th128-owned-20261108/menu-lifecycle-fixes-20261113/case1099-ordinary-original-MSG-legal-touch-RED/run/ordinary-aux-native.bin'));
 const source=decodeReplay(nativeReplayToFile(original));
 const actualAuxiliary=[[11806,513,1,0],[11807,512,0,1],[11808,544,32,0]];

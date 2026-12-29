@@ -6,7 +6,7 @@ import assert from 'node:assert/strict';
 import {parseEclIncludes} from '../../site/runtime/ecl-includes.mjs';
 import {nativeReplayToFile,OwnedReplayPlayback,OwnedReplayStore} from '../../site/runtime/sound.mjs';
 import {decodeReplay} from '../../site/runtime/replay.mjs';
-import {createReplayIDB} from '../launcher-session/replay-idb.mjs';
+import {createReplayIDB} from '../../../../tests/th128/normal/launcher-session/replay-idb.mjs';
 const [component,original,catalogPath,out]=process.argv.slice(2);
 const catalog=JSON.parse(await fs.readFile(catalogPath,'utf8'));
 const sha=b=>createHash('sha256').update(b).digest('hex');
