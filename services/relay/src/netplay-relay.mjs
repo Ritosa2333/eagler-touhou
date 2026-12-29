@@ -529,11 +529,13 @@ function rejectRoomCreation(socket) {
   socket.close(4008, 'room creation limit');
 }
 
-function newRoom(id, chatScope = 'room-' + randomUUID()) {
+function newRoom(id, previous) {
   const multiplayer = multiplayerPolicyForRoomId(id);
   return {
     id,
-    chatScope,
+    // Public room codes can be reused. A title switch keeps the same room.
+    roomInstance: previous?.roomInstance ?? randomUUID(),
+    chatScope: previous?.chatScope ?? 'room-' + randomUUID(),
     createdAt: Date.now(),
     lastActivityAt: Date.now(),
     multiplayer,
@@ -1976,6 +1978,7 @@ function lobbySnapshot(room) {
     .filter(([clientId]) => room.lobbyClients.has(clientId))
     .map(([clientId, name]) => ({ clientId, name, profile: publicRoomProfile(room, clientId) }));
   return {
+    roomInstance: room.roomInstance,
     roomName: room.lobby.roomName ?? null,
     playerCount: room.lobby.playerCount,
     difficulty: room.lobby.difficulty,
@@ -2125,7 +2128,8 @@ function resetLobbyAfterRun(room) {
 }
 
 function sendRoomProduct(socket, roomId, code, spectator = false) {
-  sendLobby(socket, {type: 'room-product', product: roomId.split('-')[0], code, spectator});
+  sendLobby(socket, {type: 'room-product', product: roomId.split('-')[0], code, spectator,
+    roomInstance: rooms.get(roomId).roomInstance});
   socket.close(4007, 'room product changed');
 }
 
@@ -2170,7 +2174,7 @@ function switchLobbyProduct(room, product) {
   if (!code || typeof product !== 'string' || !multiplayerConfigForProduct(product)) return false;
   const targetId = `${product}-${code}`;
   if (rooms.has(targetId) || !abuseGuard.moveRoom(room.id, targetId)) return false;
-  const next = newRoom(targetId, room.chatScope);
+  const next = newRoom(targetId, room);
   const previous = room.lobby;
   next.lobby.visibility = previous.visibility;
   next.lobby.roomName = previous.roomName;
@@ -3558,6 +3562,16 @@ server.on('connection', (socket, request) => {
   }
   const runId = url.searchParams.get('run') || '0';
   const lobbyClient = url.searchParams.get('lobby') || '';
+  // Check before redirects, handoffs, seat recovery or implicit creation.
+  // Fresh invitations resolve by code. Recovery is bound to one room lifetime.
+  const expectedRoom = url.searchParams.get('roomInstance');
+  if (expectedRoom !== null && rooms.get(roomCodes.get(roomCode) ?? roomId)?.roomInstance !== expectedRoom) {
+    if (lobbyClient) {
+      sendLobby(socket, {type: 'error', code: 'room-unavailable', error: '房间已关闭，请返回大厅刷新。'});
+      socket.close(4007, 'room unavailable');
+    } else socket.close(1008, 'room unavailable');
+    return;
+  }
   if (/^[A-Za-z0-9_-]{1,64}$/.test(roomId) && /^[A-Za-z0-9_-]{8,64}$/.test(lobbyClient)) {
     if (!/^[A-Za-z0-9_-]{8,64}$/.test(memberId) || memberId === lobbyClient) {
       socket.close(1008, 'private member identity required');
