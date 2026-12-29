@@ -1057,7 +1057,7 @@
           "paths": [
             "web/cpp/sdl/GameHost.cpp"
           ],
-          "base": "14f6158bf5d521c993f2f48e9d52ef44f855eaad",
+          "base": "aac50f1cd746fbdf4cd3aaa3b61cd8b8859e976f",
           "history": [
             {
               "kind": "manual",
@@ -1068,6 +1068,15 @@
                 "ports/th08-mp/web/cpp/sdl/GameHost.cpp"
               ],
               "note": "两版共用启动器键盘映射、手柄分席和窗口事件过滤，失焦与切后台释放输入。多人版沿用桌面触控与音量回调，聊天和观战快捷键先于游戏按键处理。普通版画面测量留在实验构建，多人回滚保留自己的时序。"
+            },
+            {
+              "base": "14f6158bf5d521c993f2f48e9d52ef44f855eaad",
+              "source": "aac50f1cd746fbdf4cd3aaa3b61cd8b8859e976f",
+              "targetHead": "aac50f1cd746fbdf4cd3aaa3b61cd8b8859e976f",
+              "paths": [
+                "ports/th08-mp/web/cpp/sdl/GameHost.cpp"
+              ],
+              "note": "两版从共享桌面入口按原始量程取样，清键时释放触点。多人版保留聊天室、观战、回放和回滚输入边界。"
             }
           ]
         }
