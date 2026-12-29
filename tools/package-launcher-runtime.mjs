@@ -16,7 +16,7 @@ if (process.argv.length === 3 && process.argv[2] === '--print-inputs') {
     {cwd: owner, encoding:'utf8'}).split('\0').filter(Boolean);
   for (const path of [...files, peer, '../../common/platform/web/netplay/BrowserPeerBridge.inc',
     '../../common/include/eagler/netplay/TransportProfile.hpp', '../../common/include/eagler/netplay/BrowserPeerTransport.hpp',
-    '../../common/include/eagler/netplay/PeerTransport.hpp', ...['build-coop-core','build-coop-peer','package-launcher-runtime',
+    '../../common/include/eagler/netplay/PeerTransport.hpp', ...['build-coop-core','project-coop-core','build-coop-peer','package-launcher-runtime',
       'package-managed-runtime','project-browser-programs','project-coop-audio'].map(tool => 'tools/' + tool + '.mjs')]) {
     inputs[path] = createHash('sha256').update(await readFile(resolve(owner,path))).digest('hex');
   }
