@@ -148,14 +148,33 @@ test('an explicit departure signals the current RTC run once without closing it'
   assert.deepEqual(sent,[{type:'peer-disconnected'}]);
 });
 
+test('recovery does not announce departure unless the player explicitly leaves',()=>{
+  for(const recovering of [
+    ({state})=>{state.rtcReplacing=true;},
+    ({peer})=>{peer.recoveryPending=true;},
+  ]) {
+    const automatic=fixture();
+    recovering(automatic);
+    assert.equal(automatic.state.isRecovering(),true);
+    automatic.state.close();
+    assert.deepEqual(automatic.sent,[]);
+
+    const manual=fixture();
+    recovering(manual);
+    manual.state.notifyRunDeparture();
+    manual.state.notifyRunDeparture();
+    assert.deepEqual(manual.sent,[{type:'peer-disconnected'}]);
+    assert.equal(manual.state.pendingSignals.length,0);
+    manual.state.close();
+  }
+});
+
 test('closing or replacing a transport does not imply a player left',()=>{
   for (const prepare of [
     ({state})=>state.close(),
     ({state})=>state.releaseRelayPresence(),
     ({global})=>{global.__eaglerPeerTransport={};},
     ({state})=>state.signal.close(1006,'interrupted'),
-    ({state})=>{state.rtcReplacing=true;},
-    ({peer})=>{peer.recoveryPending=true;},
     ({state})=>state.signal.onmessage({data:JSON.stringify({type:'peer-disconnected',from:1})}),
   ]) {
     const f=fixture();

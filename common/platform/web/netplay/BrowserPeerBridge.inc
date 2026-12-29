@@ -1398,7 +1398,8 @@ EM_JS(int, eagler_peer_connect, (const char *relayUrlPtr, const char *tagPtr, in
                 // Only the current player's explicit return can end this run early.
                 // close() also runs during replacement, reload and normal completion.
                 notifyRunDeparture() {
-                    if (this === globalThis.__eaglerPeerTransport && !this.failed && !this.isRecovering())
+                    // A player can also choose to leave during an ICE restart.
+                    if (this === globalThis.__eaglerPeerTransport && !this.failed)
                         notifyPeer(this);
                 },
                 fail(message, notify = true) {
