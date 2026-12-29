@@ -110,6 +110,8 @@ cmake --build artifacts/check-th17 --target th17-multiplayer-session
 ctest --test-dir artifacts/check-th17 -R '^th17-multiplayer-session$' --no-tests=error --output-on-failure
 ```
 
+在仓库根目录运行 `node tests/runtime/frame-policy.mjs` 可复验公共规则的改动和撤回。脚本在临时目录把「允许预测」改为「等待远端确认」，依次核对原判据拒绝新行为、新判据接受新行为、撤回规则后新判据失效、恢复原判据后通过。每项都要打印 `advance wait advance`。th06 和 th07 使用各自的协议和同步推进接口，其他作品使用自己的会话或运行时。整个检查无需零售资源或房间服务。
+
 [三席回归](tests/frame-driver-test.cpp)使用协议编解码传递输入，覆盖五帧迟到、重演期间收到更早的修正、重开与失败退出。在公共组件构建目录运行 `ctest -R eagler-common.frame-driver --output-on-failure`。传输配置用仓库根目录的 `node common/tools/transport-profiles.mjs --check` 核对。
 
 ## CMake 组件
