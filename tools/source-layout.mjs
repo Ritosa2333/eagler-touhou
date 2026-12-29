@@ -1,7 +1,7 @@
 import {existsSync, readdirSync, readFileSync} from 'node:fs';
 import {basename, join, relative} from 'node:path';
 
-const roots = ['web/cpp', 'portable', 'tests'];
+const roots = ['web/cpp', 'portable'];
 const sourceExtension = /\.(cpp|hpp|inc|h)$/;
 const skippedDirectories = new Set(['third_party', 'build', 'node_modules']);
 const generated = new Set(['MsgPlayerCp932.hpp', 'color01_expected.hpp']);

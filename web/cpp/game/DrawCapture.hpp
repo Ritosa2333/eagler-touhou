@@ -15,13 +15,6 @@ public:
 
     bool open_output(const char* path);
     bool close_output() noexcept;
-    bool legacy_harness() const noexcept {
-#ifdef __EMSCRIPTEN__
-        return false;
-#else
-        return true;
-#endif
-    }
     void begin_frame(u32 frame);
     bool end_frame();
     void clear_device_texture() noexcept {
@@ -35,11 +28,6 @@ public:
     u64 quads() const noexcept { return quads_; }
     u64 ups() const noexcept { return ups_; }
     u32 zero_op_frames() const noexcept { return zero_frames_; }
-    u64 digest() const noexcept { return digest_; }
-    void seed_digest(u64 value) noexcept {
-        digest_ = value;
-        digest_enabled_ = true;
-    }
     const std::string& error() const noexcept { return error_; }
     long output_position() const noexcept { return out_ ? std::ftell(out_) : 0; }
 
@@ -81,8 +69,6 @@ private:
     std::string line_;
     u32 frame_ = 0, seq_ = 0, zero_frames_ = 0;
     u64 frames_out_ = 0, quads_ = 0, ups_ = 0;
-    u64 digest_ = 0xcbf29ce484222325ull;
-    bool digest_enabled_ = false;
     std::string error_;
 
 #if defined(_MSC_VER) && !defined(__clang__)
