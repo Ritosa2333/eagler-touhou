@@ -26,9 +26,9 @@ export async function runFrameTests(t, {title, sources, scenarios, flags = [], s
     compile(['-c', resolve(root, file), '-o', object]);
     return object;
   });
-  for (const file of scenarios) {
+  for (const [index, file] of scenarios.entries()) {
     await t.test(file, () => {
-      const program = join(out, process.platform === 'win32' ? 'test.exe' : 'test');
+      const program = join(out, 'test-' + index + (process.platform === 'win32' ? '.exe' : ''));
       compile([resolve(root, file), ...objects, '-o', program]);
       execFileSync(program, [], options);
     });
