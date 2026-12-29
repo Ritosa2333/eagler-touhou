@@ -4,7 +4,7 @@
 #include "BackgroundScript.hpp"
 #include "PracticeConfig.hpp"
 #ifdef TH_MULTIPLAYER_FIXTURES
-#include "../multiplayer/MotionCadenceProbe.hpp"
+#include <MotionCadenceProbe.hpp>
 #endif
 #if defined(TH_ENABLE_MULTIPLAYER_GAMEPLAY)
 #include "../multiplayer/PlayerResources.hpp"

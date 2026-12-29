@@ -22,7 +22,7 @@
 #include "../multiplayer/RollbackDriver.hpp"
 #endif
 #ifdef TH_MULTIPLAYER_FIXTURES
-#include "../multiplayer/MotionCadenceProbe.hpp"
+#include <MotionCadenceProbe.hpp>
 #endif
 #ifdef __EMSCRIPTEN__
 #include <emscripten/html5.h>
@@ -76,8 +76,7 @@ touhou::input::TouchState forward_touch_state;
 int forward_touch_stage=-1;
 bool forward_interpolation_ready=false;
 #ifdef TH_MULTIPLAYER_FIXTURES
-bool fixture_full_hidden_draw=false;
-double fixture_cadence[8]{};
+#include <GameHostProbe.inc>
 #endif
 #endif
 PracticeCadence practice_cadence;double practice_period=1./60.;
@@ -278,9 +277,6 @@ void poll(){if(!runtime)return;
 }
 int tick(){poll();if(runtime)runtime->app.session.practice.input.gui_tick();return !runtime||!runtime->step(false,frame_begin)?runtime&&(runtime->status(2)||runtime->status(4))?2:1:0;}
 #ifdef TH_ENABLE_MULTIPLAYER_GAMEPLAY
-#ifdef TH_MULTIPLAYER_FIXTURES
-u32 audio_service_calls=0;
-#endif
 bool service_frame_audio(){
 #ifdef TH_MULTIPLAYER_FIXTURES
     ++audio_service_calls;
@@ -549,10 +545,7 @@ bool frame(double now,void* epoch
     }
     if(presented&&runtime)runtime->app.statistics.presentation_frame();
 #ifdef TH_MULTIPLAYER_FIXTURES
-    fixture_cadence[0]=runtime&&runtime->network_driver()?runtime->network_driver()->Network().IntervalScale():1.;
-    fixture_cadence[1]=runtime?runtime->app.session.netplay.MissingRemoteInputs():0;
-    fixture_cadence[2]=network_schedule.retry_pending();fixture_cadence[3]=network_schedule.debt_seconds();
-    fixture_cadence[4]=completed;fixture_cadence[5]=high;fixture_cadence[6]=interpolate;fixture_cadence[7]=presentation_alpha;
+    record_cadence(completed,high,interpolate,presentation_alpha);
 #endif
     {
 #ifndef __EMSCRIPTEN__
@@ -578,17 +571,7 @@ extern "C" {
 #endif
 void sdl_keys_clear();
 #ifdef TH_MULTIPLAYER_FIXTURES
-EX("mp_fixture_full_hidden_draw") void mp_fixture_full_hidden_draw(u32 enabled){fixture_full_hidden_draw=enabled!=0;}
-EX("mp_fixture_motion_sample") const double* mp_fixture_motion_sample(){return multiplayer::motion_probe::Data();}
-EX("mp_fixture_cadence_sample") const double* mp_fixture_cadence_sample(){return fixture_cadence;}
-EX("mp_fixture_pacing") const double* mp_fixture_pacing(){
-    static double out[3]{};out[0]=1;out[1]=0;out[2]=network_schedule.debt_seconds();
-    if(runtime&&runtime->network_driver()){
-        const auto& network=runtime->network_driver()->Network();
-        out[0]=network.IntervalScale();out[1]=network.Channel().FrameLead();
-    }
-    return out;
-}
+#include <GameHostExports.inc>
 #endif
 EX("sdl_game_open") BrowserRuntime* sdl_game_open(u32 milliseconds){if(runtime)return nullptr;sdl_keys_clear();prepared=frames=warm_mask=0;elapsed=double(milliseconds)/1000.;reset_cadence();display_cadence.reset();presentation_gate.reset();last=-1;touch.begin_session();
     runtime=std::make_unique<BrowserRuntime>();if(!sdl_attach(runtime.get())||!sdl_load_assets(*runtime)){runtime.reset();sdl_detach();return nullptr;}
@@ -694,9 +677,6 @@ EX("sdl_loop_tick") i32 sdl_loop_tick(BrowserRuntime* r,double seconds,u32 profi
 #endif
     }
 }
-#ifdef TH_MULTIPLAYER_FIXTURES
-EX("mp_fixture_audio_service_calls") u32 mp_fixture_audio_service_calls(){return audio_service_calls;}
-#endif
 EX("sdl_game_close") void sdl_game_close(){sdl_loop_stop();sdl_keys_clear();touch.reset();
 #ifdef EAGLER_NATIVE_TOUCH
     eagler::touch::Shutdown();

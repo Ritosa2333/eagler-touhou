@@ -2,7 +2,7 @@
 // the MIT reference credited in cpp/licenses/th08-reference-MIT.txt.
 #include "AnmRenderer.hpp"
 #ifdef TH_MULTIPLAYER_FIXTURES
-#include "../multiplayer/MotionCadenceProbe.hpp"
+#include <MotionCadenceProbe.hpp>
 #endif
 #include "GameMath.hpp"
 #include "GraphicsMath.hpp"
@@ -32,23 +32,7 @@ bool outside_viewport(float min_x,float max_x,float min_y,float max_y,const View
 // Compare original Extended bounds with exact f64 comparisons across all
 // arithmetic modes, arbitrary f32 bits, and wrapped u32 viewport edges.
 #ifdef TH_MULTIPLAYER_FIXTURES
-bool fixture_native_clip_probe(){
-    const auto precision=arithmetic_precision();const auto rounding=arithmetic_rounding();const bool enabled=diagnostic_native_clip;
-    struct Restore {Precision p;Rounding r;bool enabled;~Restore(){arithmetic_mode(p,r);diagnostic_native_clip=enabled;}} restore{precision,rounding,enabled};
-    u32 bits=0x10263008u;
-    const auto next=[&](){bits=bits*1664525u+1013904223u;return bits;};
-    const auto random=[&](){const u32 value=next();float f;std::memcpy(&f,&value,4);return f;};
-    for(auto p:{Precision::Single,Precision::Double,Precision::Extended})for(auto r:{Rounding::NearestEven,Rounding::TowardZero,Rounding::Down,Rounding::Up}){
-        arithmetic_mode(p,r);
-        for(u32 n=0;n<4096;++n){
-            Viewport viewport;viewport.x=next();viewport.y=next();viewport.width=next();viewport.height=next();
-            const float min_x=random(),max_x=random(),min_y=random(),max_y=random();
-            diagnostic_native_clip=false;const bool reference=outside_viewport(min_x,max_x,min_y,max_y,viewport);
-            diagnostic_native_clip=true;if(outside_viewport(min_x,max_x,min_y,max_y,viewport)!=reference)return false;
-        }
-    }
-    return true;
-}
+#include <AnmRendererProbe.inc>
 #endif
 AnmRenderer::AnmRenderer(SpriteBackend& output) : backend(output) {
     pending.reserve(6 * 4096);
