@@ -1,7 +1,7 @@
 import {playFull} from './native/full.mjs';
 import {createManagedTransport} from './native/network/managed-transport.mjs';
 import {ConfirmedRoomClock,createConfirmedPeerRun,validCoopInput} from './native-coop-peers.mjs';
-import {Pc98RollbackCore,loadRollbackCore} from './rollback-client.mjs';
+import {Pc98RollbackCore,loadRollbackCore,instantiateRollback} from './rollback-client.mjs';
 import {packTouch} from './touch-input.js';
 import {nativeSettings,nativeLanguage,nativeMusic} from './native-settings.mjs';
 import {createPc98SpectatorPublisher} from './pc98-spectator-publisher.mjs';
@@ -52,48 +52,59 @@ export function createNativeRoom({input,emit,audioLevels}){
             const rules=roomRules(options,language),count=rules[0],seat=options.netplayPlayer;
             const limit=options.netplayAdonisMode===0?options.netplayPredictionLimit:0;
             if(!own(limit,0,6))throw Error('无效的回滚帧数');
-            delay=limit?0:3;
-            const module=limit?await loadRollbackCore():null;
+            const url=new URL(options.netplayUrl);
+            const mixed=url.searchParams.get('pc98Native')==='1';
+            const bridge=mixed?await import('./pc98-web-room.mjs'):null;
+            delay=mixed?(options.netplayInputDelay??0):limit?0:3;
+            const module=await loadRollbackCore();
             if(closed)return;
             const clock=new ConfirmedRoomClock(tickMs),rows=[];
-            let ended=false,checkedFrame=0;
+            let ended=false,checkedFrame=0,checkedHash;
             canvas=roomCanvas(document.querySelector('#game'));
             player=await playFull(canvas,undefined,{
                 hosted:true,audioLevels,settings:nativeSettings({options,music,language}),confirmedCoop:{rules,seat,music:nativeMusic(music,options)},
                 beforeFrame(){
-                    if(!peer?.ready||ended)return;
-                    clock.frame(performance.now(),peer);
+                    if(!peer||ended||closed)return;
+                    try{
+                        peer.pump?.();
+                        if(!peer.ready)return;
+                        clock.frame(performance.now(),peer);
+                    }catch(error){fail(error);return;}
                     if(peer.finished){
                         ended=true;publisher?.kick();
-                        void (async()=>{await publisher?.seal();await transport.finish();if(!closed){stop();emit({event:'exit',code:0});}})().catch(fail);
+                        void (async()=>{await publisher?.seal();await transport.finish?.();if(!closed){stop();emit({event:'exit',code:0});}})().catch(fail);
                     }
                 },
             });
             if(closed){player.stop();return;}
-            transport=createManagedTransport(options,roles,fail,'TH02');
+            transport=mixed?bridge.openRoom({title:2,options,canvas,module,instantiate:instantiateRollback}):
+                createManagedTransport(options,roles,fail,'TH02');
             const status=globalThis.__th02PeerTransport=transport.status;
-            const url=new URL(options.netplayUrl);
             const identity=[url.searchParams.get('room'),url.searchParams.get('run'),url.searchParams.get('runtimeGeneration'),rules.slice(0,-1)];
             if(seat===0){
                 const tape={get length(){return rows.length;},slice:(a,b)=>rows.slice(a,b),get end(){return ended;}};
-                publisher=createPc98SpectatorPublisher({game:'02',players:count,version:3,spectatorInputOnly:true,tickMs,rules},tape,()=>status.relay,fail);
+                publisher=createPc98SpectatorPublisher(transport.header??{game:'02',players:count,version:3,spectatorInputOnly:true,tickMs,rules},tape,()=>status.relay,fail);
             }
-            const rollback=limit?{limit,core:new Pc98RollbackCore(module,{
-                players:count,slot:seat,limit,held:0x41f,directions:15,directionFrames:2,
-            })}:null;
-            peer=createConfirmedPeerRun({count,seat,delay,identity,transport,world:player.confirmed,rollback,fail,
+            const game={world:player.confirmed,
                 sample(){
                     const bits=input.sample();
                     const buttons=(bits&15)|((bits&16)<<1)|((bits&32)>>1)|((bits&64)<<4)|((bits&128)>>1)|((bits&256)>>1);
                     return packTouch(buttons,options.touchEnabled?input.motion():undefined);
                 },
-                checkpoint(frame){checkedFrame=Math.max(checkedFrame,frame);},
+                checkpoint(frame,hash){checkedFrame=frame;checkedHash=hash;},
                 confirmed(_frame,masks){if(seat===0){rows.push(masks);publisher.kick();}},
-            });
-            status.timing=()=>({frame:peer.frame,confirmed:peer.confirmedFrame,corrections:peer.corrections,checkedFrame,playoutLead:clock.playoutLead,waits:clock.waits,catchups:clock.catchups});
+            };
+            if(mixed)peer=bridge.connectGame({...game,room:transport});
+            else{
+                const rollback={limit,core:new Pc98RollbackCore(module,{
+                    players:count,slot:seat,limit:Math.max(1,limit),held:0x41f,directions:15,directionFrames:2,
+                })};
+                peer=createConfirmedPeerRun({...game,count,seat,delay,identity,transport,rollback,fail});
+            }
+            status.timing=()=>({frame:peer.frame,confirmed:peer.confirmedFrame,corrections:peer.corrections,checkedFrame,checkedHash,playoutLead:clock.playoutLead,waits:clock.waits,catchups:clock.catchups});
             keys=new AbortController();
             for(const target of [window,parent])target.addEventListener('keydown',player.unlock,{capture:true,signal:keys.signal});
-            canvas.focus();player.unlock();peer.start();
+            canvas.focus();player.unlock();peer.start?.();
         },
         inputScene:()=>player?.inputScene()??0,
         unlock:()=>player?.unlock(),
@@ -124,7 +135,15 @@ export function createNativeRoomSpectator(emit,audioLevels){
         if(globalThis.__th02PeerTransport===status)delete globalThis.__th02PeerTransport;
         emit({event:'runtime-info',spectatorPlayback:null});
     }
+    let nativeHeader;
     function validateHeader(h){
+            if(nativeHeader){
+                const {tickMs:tick,...wire}=h;
+                if((tick!==undefined&&tick!==tickMs)||JSON.stringify(wire)!==JSON.stringify(nativeHeader))
+                    throw Error('观战开局规则与本局不一致');
+                h.tickMs=tickMs;
+                return;
+            }
             if(h?.game!=='02'||h.version!==3||h.spectatorInputOnly!==true||h.tickMs!==tickMs||![2,3].includes(h.players)||
                 h.rules?.length!==11||h.rules[0]!==h.players||![0,5].includes(h.rules[1])||!own(h.rules[2],0,3)||
                 h.rules.slice(3,5).some(v=>!own(v,0,5))||h.rules.slice(5,8).some(v=>!own(v,0,2))||
@@ -133,15 +152,18 @@ export function createNativeRoomSpectator(emit,audioLevels){
     }
     return {
         async start({options,music,language}){
-            run='pc98_02_'+new URL(options.netplayUrl).searchParams.get('run');
+            const url=new URL(options.netplayUrl);
+            run='pc98_02_'+url.searchParams.get('run');
+            nativeHeader=url.searchParams.get('pc98Native')==='1'?
+                (await import('./pc98-web-room.mjs')).roomHeader(instantiateRollback(await loadRollbackCore()),2,options):null;
             canvas=roomCanvas(document.querySelector('#game'));
             const onError=error=>{stop();emit({event:'error',message:error.message});};
             viewer=createLocalSpectator({game:'02',options,smoothPresentation:true,stable:JSON.stringify,validateHeader,
-                validateRow(row,h){if(!Array.isArray(row)||row.length!==3||row.some((v,i)=>!validCoopInput(v)||(i>=h.players&&v)))throw Error('观战输入无效');},
+                validateRow(row,h){if(!Array.isArray(row)||row.length!==(nativeHeader?h.players:3)||row.some((v,i)=>!validCoopInput(v)||(i>=h.players&&v)))throw Error('观战输入无效');},
                 channelFactory(){channel=createPc98SpectatorChannel(options,onError);globalThis.__th02PeerTransport=status;return channel;},
                 async createReplica(header,{onFrame}){
                     const instance=await playFull(canvas,undefined,{hosted:true,manualFrames:true,audioLevels,
-                        confirmedCoop:{rules:[...header.rules.slice(0,-1),nativeLanguage(language)],seat:-1,music:nativeMusic(music,options)}});
+                        confirmedCoop:{rules:nativeHeader?roomRules(options,language):[...header.rules.slice(0,-1),nativeLanguage(language)],seat:-1,music:nativeMusic(music,options)}});
                     player=instance;instance.pausePlayback(muted());
                     const gestures=new AbortController();
                     for(const target of [window,parent])for(const name of ['click','keydown'])target.addEventListener(name,instance.unlock,{capture:true,signal:gestures.signal});

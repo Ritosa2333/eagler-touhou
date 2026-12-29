@@ -61,6 +61,7 @@ const games=available.filter(id=>!isMultiplayerProductId(id)).map(id=>{
   const music=[];
   const {path,bytes,sha256}=game.package.nativeArchive??published.gameData;
   const data={name:path.split('/').at(-1),bytes,sha256};
+  if (game.package.nativePreparedArchive) data.prepared=game.package.nativePreparedArchive;
   const aliases=game.package.rawDataImport?.fileNames.filter(name=>name.toLowerCase()!==data.name.toLowerCase());
   if (aliases?.length) data.aliases=aliases;
   if (published.music?.ogg?.files?.length) {

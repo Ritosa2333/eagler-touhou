@@ -78,18 +78,19 @@ if(EAGLER_BUILD_SDL_HOST)
             message(FATAL_ERROR "Use the desktop replay probe separately from the chat preview")
         endif()
         set(probe "${EAGLER_COMMON_ROOT}/tests/overlay")
+        set(replay_probe "${CMAKE_CURRENT_SOURCE_DIR}/../../tests/th10/overlay-replay.cpp")
         if(PROBE_BASELINE)
             # Build the old hosts and their consumers against the same overlay interface.
             set(overlay_root "${PROBE_BASELINE}")
-            set_property(SOURCE "${probe}/Scenario.cpp" tests/overlay-replay.cpp
+            set_property(SOURCE "${probe}/Scenario.cpp" "${replay_probe}"
                 APPEND PROPERTY COMPILE_DEFINITIONS PROBE_BASELINE)
             set_property(SOURCE "${probe}/Scenario.cpp" "${EAGLER_COMMON_ROOT}/src/overlay/RoomChat.cpp"
                 "${overlay_root}/src/overlay/SdlImGuiOverlay.cpp" "${overlay_root}/src/input/NativeTouch.cpp"
                 APPEND PROPERTY INCLUDE_DIRECTORIES "${overlay_root}/include")
         endif()
-        target_sources(th10-mp PRIVATE tests/overlay-replay.cpp "${probe}/Scenario.cpp"
+        target_sources(th10-mp PRIVATE "${replay_probe}" "${probe}/Scenario.cpp"
             "${overlay_root}/src/input/NativeTouch.cpp" "${overlay_root}/src/input/TouchPanels.cpp")
-        set_property(SOURCE tests/overlay-replay.cpp "${probe}/Scenario.cpp"
+        set_property(SOURCE "${replay_probe}" "${probe}/Scenario.cpp"
             APPEND PROPERTY INCLUDE_DIRECTORIES "${probe}" "${overlay_root}/src")
         set_property(SOURCE "${overlay_root}/src/input/NativeTouch.cpp" "${probe}/Scenario.cpp"
             APPEND PROPERTY COMPILE_DEFINITIONS IMGUI_IMPL_OPENGL_ES3)
@@ -145,25 +146,7 @@ endif()
 
 include(CTest)
 if(BUILD_TESTING)
-    include(../th10/tests/ScriptReferences.cmake)
-    th10_add_script_reference_test(th10-mp-script-references "${CMAKE_CURRENT_SOURCE_DIR}/web/cpp")
-    th10_add_animation_reference_test(th10-mp-animation-references "${CMAKE_CURRENT_SOURCE_DIR}/web/cpp" TH_ENABLE_MULTIPLAYER_GAMEPLAY=1)
-    th10_add_stage_reference_test(th10-mp-stage-references "${CMAKE_CURRENT_SOURCE_DIR}/web/cpp" TH_ENABLE_MULTIPLAYER_GAMEPLAY=1)
-    th10_add_menu_reference_test(th10-mp-menu-references "${CMAKE_CURRENT_SOURCE_DIR}/web/cpp" TH_ENABLE_MULTIPLAYER_GAMEPLAY=1)
-    th10_add_runtime_reference_test(th10-mp-runtime-references "${CMAKE_CURRENT_SOURCE_DIR}/web/cpp" TH_ENABLE_MULTIPLAYER_GAMEPLAY=1)
-    add_executable(th10-mp-localization-host ../th10/tests/localization-host-test.cpp)
-    target_link_libraries(th10-mp-localization-host PRIVATE th10mp_runtime)
-    eagler_configure_native_compiler(th10-mp-localization-host)
-    add_test(NAME th10-mp-localization-host COMMAND th10-mp-localization-host)
-    if(EAGLER_BUILD_SDL_HOST)
-        th10_add_audio_reference_test(th10-mp-audio-references "${CMAKE_CURRENT_SOURCE_DIR}/web/cpp" TH_ENABLE_MULTIPLAYER_GAMEPLAY=1)
-        add_executable(th10-mp-file-host tests/file-host-test.cpp web/cpp/sdl/FileHost.cpp)
-        target_include_directories(th10-mp-file-host PRIVATE desktop)
-        target_compile_definitions(th10-mp-file-host PRIVATE TH_NATIVE_PLATFORM=1 TH_ENABLE_MULTIPLAYER_GAMEPLAY=1 TH_ENABLE_NETPLAY=1 NOMINMAX WIN32_LEAN_AND_MEAN)
-        target_link_libraries(th10-mp-file-host PRIVATE SDL3::SDL3)
-        th10_configure_reference_test(th10-mp-file-host "${CMAKE_CURRENT_SOURCE_DIR}/web/cpp" FALSE "${CMAKE_CURRENT_BINARY_DIR}/file-host-work")
-        if(WIN32)
-            set_property(TEST th10-mp-file-host APPEND PROPERTY ENVIRONMENT_MODIFICATION "PATH=path_list_prepend:$<TARGET_FILE_DIR:SDL3::SDL3>")
-        endif()
-    endif()
+    include(../../tests/th10/ScriptReferences.cmake)
+    th10_add_reference_tests(th10-mp th10mp_runtime ON TH_ENABLE_MULTIPLAYER_GAMEPLAY=1)
+    th10_add_multiplayer_file_test()
 endif()

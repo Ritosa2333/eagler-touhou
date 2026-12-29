@@ -20,6 +20,8 @@ class Resources {
 public:
     explicit Resources(const Bytes& codepages);
     ~Resources();
+    Bytes loadPreview(const std::string& folder,int day,int scene);
+    void savePreview(const std::string& folder,int day,int scene,const Bytes& pixels);
     Json metadata(const char* operation, const Json& args = nullptr, const Bytes& data = {});
     Bytes binary(const char* operation, const Json& args = nullptr, const Bytes& data = {});
 };

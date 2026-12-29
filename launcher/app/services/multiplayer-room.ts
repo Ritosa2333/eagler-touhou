@@ -1467,6 +1467,13 @@ export function createMultiplayerRoom(ports: MultiplayerRoomPorts) {
       spectator = state.seat == null && state.spectatorRequested;
     if (!spectator && (state.seat == null || state.seat < 0 || state.seat >= room.playerCount))
       throw new Error(ports.translate('multiplayer.roomStateInvalid'));
+    const players = room.seats?.slice(0, room.playerCount) ?? [];
+    const pc98Native = /^th0[1-3]mp$/.test(product) && players.some(seat => seat?.nativeRuntime);
+    // A late spectator needs the same transport as the active seats. An
+    // incomplete or stale roster cannot authorize a change of protocol.
+    if (pc98Native && (!preparedRuntimeGeneration || players.length !== room.playerCount ||
+        players.some(seat => seat?.runtimeGeneration !== preparedRuntimeGeneration)))
+      throw new Error(ports.translate('multiplayer.runtimeVersionMismatch'));
     const url = buildMultiplayerGameplayRelayUrl(ports.relayUrl(product), {
       product,
       roomCode: room.code,
@@ -1474,6 +1481,7 @@ export function createMultiplayerRoom(ports: MultiplayerRoomPorts) {
       role: spectator ? { spectator: clientId } : { player: state.seat! },
       memberId: ports.memberId(),
       runtimeGeneration: room.runtimeGeneration,
+      pc98Native,
       restartVote: config.gameplay === 'cooperative' && restartVoteSupported,
     });
     const seen = new Set<number>();
@@ -1977,22 +1985,30 @@ export function createMultiplayerRoom(ports: MultiplayerRoomPorts) {
         typeof value !== 'object'
       )
         return;
-      const game=competitionForProduct(product),raw=value as Record<string,unknown>;
+      const game = competitionForProduct(product), raw = value as Record<string, unknown>, serial = state.startSerial;
+      if (!room || !product || !serial) return;
+      // The lobby can already show the next run while the old player is
+      // finishing. Never label that result with the new lobby serial.
+      const controls = ports.runtime?.()?.getLauncherControlContext();
+      if (controls?.game !== (game ?? 'th19') || controls.runtimeVariant !== 'multiplayer' || controls.options.netplaySpectator) return;
+      const owner = multiplayerGameplayPlayer(controls.options.netplayUrl);
+      if (owner?.session !== `${multiplayerTransportRoomId(product, room.code)}/${serial}` || owner.player !== state.seat) return;
       if (game) {
-        const match = normalizeMatch(game, raw), serial = state.startSerial;
-        if (!match || !room || !product || !serial || (reportedFinal?.serial === serial && match.start <= reportedFinal.start)) return;
-        // The lobby can already show the next run while the old player is
-        // finishing. Never label that result with the new lobby serial.
-        const controls = ports.runtime?.()?.getLauncherControlContext();
-        if (controls?.game !== game || controls.runtimeVariant !== 'multiplayer' || controls.options.netplaySpectator) return;
-        const owner = multiplayerGameplayPlayer(controls.options.netplayUrl);
-        if (owner?.session !== `${multiplayerTransportRoomId(product, room.code)}/${serial}` || owner.player !== state.seat) return;
+        const match = normalizeMatch(game, raw);
+        if (!match || (reportedFinal?.serial === serial && match.start <= reportedFinal.start)) return;
         if (send({type:'competition-match', serial, ...match}) && match.winner !== undefined)
           reportedFinal = {serial, start: match.start};
         return;
       }
-      // th19 keeps its existing live scoreboard and is not a rated competition.
-      if(state.seat===0)send({type:'th09-match',serial:state.startSerial,start:raw.start,frames:raw.frames,...(raw.winner!==undefined?{winner:raw.winner}:{})});
+      // TH19's unrated panel settles only after both players confirm the
+      // same frame and winner. A rematch can reuse both the iframe and URL base.
+      const {start, frames, winner} = raw;
+      if (product !== 'th19mp' || raw.session !== owner.session || raw.player !== owner.player ||
+          controls.options.netplayPlayer !== owner.player || reportedFinal?.serial === serial ||
+          start !== 0 || typeof frames !== 'number' || !Number.isInteger(frames) || frames < 1 || frames > 60*60*60 ||
+          (winner !== undefined && winner !== 0 && winner !== 1)) return;
+      if (send({type:'th09-match', serial, start, frames, ...(winner === undefined ? {} : {winner})}) && winner !== undefined)
+        reportedFinal = {serial, start};
     },
     noteActivity,
     setRoomSettingsOpen(open: boolean) {

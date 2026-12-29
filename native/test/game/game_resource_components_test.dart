@@ -150,6 +150,112 @@ void main() {
     resources = GameResources(appDirectory: () async => root);
   });
 
+  test(
+    'TH12 imports either verified archive and shares optional components',
+    () async {
+      final catalog = jsonDecode(
+        File('assets/game_catalog.json').readAsStringSync(),
+      ) as List;
+      final row = catalog.singleWhere((entry) => entry['id'] == 'th12') as Map;
+      final actual = Game.fromJson(row.cast<String, dynamic>());
+      expect(actual.data!.name, 'th12.dat');
+      expect(actual.data!.bytes, 31320247);
+      expect(actual.preparedData!.file.name, 'th12.data');
+      expect(actual.preparedData!.file.bytes, 88852083);
+      final prepared = Uint8List.fromList(utf8.encode('TH12PK01'));
+      final game = Game.fromJson({
+        ...row.cast<String, dynamic>(),
+        'data': {
+          'name': 'th12.dat',
+          'bytes': _data.length,
+          'sha256': _hash(_data),
+          'prepared': {
+            'name': 'th12.data',
+            'bytes': prepared.length,
+            'sha256': _hash(prepared),
+            'layout': actual.preparedData!.layout,
+          },
+        },
+      });
+      Future<File> add(String name, Uint8List bytes) =>
+          resources.importData(game, _input(name, bytes), progress: (_) {});
+      Future<File?> current() => resources.installedGame(game);
+
+      final data = await add('TH12.DATA', prepared);
+      expect(data.uri.pathSegments.last, 'th12.data');
+      expect((await current())!.path, data.path);
+      expect(await resources.installed(game.data), isNull);
+      final pack = _pack('th12', {
+        'native-translations.bin': [1, 2],
+      });
+      expect((await add('en.zip', pack)).path, data.path);
+      final mounts = await GameResources.nativeMounts(data, 'lang_en');
+      expect(mounts.language, isNotNull);
+      await data.setLastModified(DateTime(2001));
+      final original = await add('th12.dat', _data);
+      expect((await current())!.path, original.path);
+      expect(await data.readAsBytes(), prepared);
+      expect(await GameResources.nativeMounts(original, 'lang_en'), mounts);
+
+      Uint8List zip({String? layout, String? digest}) => _zip({
+        'package.json': utf8.encode(
+          jsonEncode({
+            'schema': 'eagler-touhou/package/1',
+            'game': 'th12',
+            'runtimeRequirement': {
+              'protocol': 'eagler-touhou/1',
+              'target': 'th12',
+              'dataFile': 'game-data',
+              'dataLayout': layout ?? actual.preparedData!.layout,
+            },
+            'files': {
+              'game-data': {
+                'source': 'games/th12/th12.data',
+                'target': '/th12.data',
+                'bytes': prepared.length,
+                'sha256': digest ?? _hash(prepared),
+              },
+            },
+          }),
+        ),
+        'games/th12/th12.data': prepared,
+      });
+      await original.setLastModified(DateTime(2002));
+      expect((await add('web.zip', zip())).path, data.path);
+      expect((await current())!.path, data.path);
+      for (final (name, bytes, reason) in [
+        ('th12.dat', prepared, DataImportError.size),
+        ('th12.data', _data, DataImportError.size),
+        ('th12.data', Uint8List(prepared.length), DataImportError.checksum),
+        ('th12.dat', Uint8List(_data.length), DataImportError.checksum),
+        ('web.zip', zip(layout: 'wrong'), DataImportError.archive),
+        ('web.zip', zip(digest: _hash(_data)), DataImportError.checksum),
+      ]) {
+        await expectLater(
+          add(name, bytes),
+          throwsA(
+            isA<GameDataImportException>().having(
+              (error) => error.reason,
+              'reason',
+              reason,
+            ),
+          ),
+        );
+        expect((await current())!.path, data.path);
+        expect(await original.readAsBytes(), _data);
+        expect(await data.readAsBytes(), prepared);
+      }
+      await data.writeAsBytes(Uint8List(prepared.length));
+      expect((await current())!.path, original.path);
+      await original.writeAsBytes(Uint8List(_data.length));
+      expect(await current(), isNull);
+      await expectLater(
+        add('en.zip', pack),
+        throwsA(isA<GameDataImportException>()),
+      );
+    },
+  );
+
   test('Declared retail names share one verified archive and preserve it on failure', () async {
     final catalog =
         jsonDecode(File('assets/game_catalog.json').readAsStringSync()) as List;

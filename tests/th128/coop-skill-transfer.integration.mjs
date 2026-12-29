@@ -1,9 +1,9 @@
-import {createTimeline} from './frame-fixture.mjs';
+import {createTimeline} from './frame-model.mjs';
 // Run with original world-input.json and an isolated native fixture core: append CoopStockFixture.inc to its scratch WorldExports.cpp, then link the _th128_coop_test_* exports.
 // The release core must not expose the fixture exports.
 import assert from 'node:assert/strict';
 import {test} from 'node:test';
-import {balanceFixture,row} from '../../ports/th128-mp/tests/coop-balance-fixture.mjs';
+import {balanceFixture,row} from './multiplayer/coop-balance-fixture.mjs';
 import {createCoopLockstep} from '../../ports/th128-mp/runtime/coop-lockstep.mjs';
 import {makeCoopRules} from '../../ports/th128-mp/runtime/coop-rules.mjs';
 import {prepareA13Preview} from '../../ports/th128-mp/runtime/preview-world.mjs';

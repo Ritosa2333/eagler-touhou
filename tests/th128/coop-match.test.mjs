@@ -1,4 +1,4 @@
-import {createTimeline} from './frame-fixture.mjs';
+import {createTimeline} from './frame-model.mjs';
 import assert from 'node:assert/strict';import test from 'node:test';
 import {createCoopMatch} from '../../ports/th128-mp/runtime/coop-match.mjs';import {makeCoopRules} from '../../ports/th128-mp/runtime/coop-rules.mjs';import {readMultiplayerReplay} from '../../ports/th128-mp/runtime/confirmed-history.mjs';
 for(const n of [2,3])test(`${n} participant common restart seals the same confirmed tail before next independent World`,async()=>{

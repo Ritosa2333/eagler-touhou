@@ -40,6 +40,7 @@ void soew_full_fullscreen_changed(bool);
 void soew_full_virtual_reset();
 int soew_full_virtual_input(unsigned, unsigned);
 int soew_full_start_confirmed_coop(int, int, int, int, int, int, int, int, std::uint32_t, unsigned, int, int, int, int);
+void soew_full_coop_audio_gate(int);
 int soew_full_coop_paused();
 int soew_full_coop_track();
 int soew_full_coop_music(int);

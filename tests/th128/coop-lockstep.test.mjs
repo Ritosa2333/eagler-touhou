@@ -1,4 +1,4 @@
-import {createTimeline} from './frame-fixture.mjs';
+import {createTimeline} from './frame-model.mjs';
 import assert from 'node:assert/strict';
 import test from 'node:test';
 import {makeCoopRules} from '../../ports/th128-mp/runtime/coop-rules.mjs';

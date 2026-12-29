@@ -25,13 +25,38 @@ const flags=['-O2',args.includes('--debug')?'-g2':'-g0','-std=c++17','-fno-excep
  '-sSTACK_SIZE=1048576','-sINITIAL_MEMORY=134217728','-sMAXIMUM_MEMORY=1073741824','-sFILESYSTEM=1',
  '-lidbfs.js','-sEXPORTED_RUNTIME_METHODS=FS,HEAPU8,HEAP32','-sINVOKE_RUN=0','-sEXIT_RUNTIME=0',
  '-sMIN_WEBGL_VERSION=2','-sMAX_WEBGL_VERSION=2'];
+// The Launcher compiles one game and then packages each variant from that
+// object directory. Only the multiplayer page needs the second WASM module.
+const frameName='th19-frames.wasm',receiptName='th19-frames-build.json';
+const mp=resolve(root,'multiplayer');
+const frameSources=[resolve(mp,'BattleInputs.cpp'),resolve(mp,'WebBattleInputs.cpp'),resolve(common,'core/netplay/NetplayCore.cpp')];
+const frameHeaders=[resolve(mp,'BattleInputs.hpp'),resolve(mp,'Versus.hpp'),resolve(common,'include/eagler/input/FrameInput.hpp'),
+ ...['FrameDriver','JournalTimeline','NetplayCore','NetplayProtocol'].map(name=>resolve(common,'include/eagler/netplay/'+name+'.hpp'))];
+const frameFlags=['-std=c++17','-O2','-fno-exceptions','-fno-rtti','--no-entry','-sSTANDALONE_WASM=1',
+ '-sFILESYSTEM=0','-sSTACK_SIZE=65536','-sINITIAL_MEMORY=1048576','-sDEFAULT_TO_CXX=1'];
+const frameFiles=[...frameSources,...frameHeaders];
+const frameInputId=()=>sha256(JSON.stringify([frameFlags,...frameFiles.map(file=>[slash(relative(root,file)),sha256(readFileSync(file))])]));
+const frameReceipt=(directory,inputs)=>({
+ schema:'th19-frames/1',inputs,
+ artifacts:Object.fromEntries(['th19.mjs','th19.wasm',frameName].map(name=>[name,sha256(readFileSync(resolve(directory,name)))])),
+});
+function verifyFrames(directory){
+ const receipt=resolve(directory,receiptName);
+ if(!existsSync(receipt))throw Error('Missing TH19 frame build receipt. Rebuild before multiplayer packaging.');
+ const expected=frameReceipt(directory,frameInputId());
+ if(JSON.stringify(JSON.parse(readFileSync(receipt,'utf8')))!==JSON.stringify(expected))
+  throw Error('TH19 frame module, game build or source inventory differs');
+ return expected.artifacts[frameName];
+}
 if(args.includes('--print-inputs')){
- const names=[...new Set([...sources,...headers])].sort();
+ const names=[...new Set([...sources,...headers,...(multiplayer?frameFiles:[])])].sort();
  const inputs=Object.fromEntries(names.map(name=>{const bytes=readFileSync(name);return [slash(relative(root,name)),{bytes:bytes.length,sha256:sha256(bytes)}];}));
- console.log(JSON.stringify({schema:'eagler-touhou/runtime-inputs/1',directory:'th19',variant,translationUnits:sources.map(name=>slash(relative(root,name))),inputs,compilerFlags:flags},null,2));
+ console.log(JSON.stringify({schema:'eagler-touhou/runtime-inputs/1',directory:'th19',variant,translationUnits:(multiplayer?[...sources,...frameSources]:sources).map(name=>slash(relative(root,name))),inputs,compilerFlags:flags,...(multiplayer?{frameFlags}:{})},null,2));
 }else{
  const output=resolve(process.env.TH19_OUTPUT_DIR||resolve(root,'runtime'));
  const standalone=output===resolve(root,'runtime');
+ const paired=standalone&&commonAvailable&&existsSync(mp);
+ const includeFrames=multiplayer||paired;
  const build=resolve(process.env.TH19_BUILD_DIR||resolve(root,'web/artifacts/sdl3'));
  let loader=resolve(build,'th19.mjs');
  if(!args.includes('--package-only')){
@@ -44,20 +69,46 @@ if(args.includes('--print-inputs')){
   if(config)env.EM_CONFIG=config;
   const python=process.env.TH19_PYTHON||process.env.TH_PYTHON||process.env.EMSDK_PYTHON||(process.platform==='win32'?'python':'python3');
   mkdirSync(build,{recursive:true});
-  await new Promise((accept,reject)=>{const child=spawn(python,[compiler,...flags,...sources,'-o',loader],{cwd:root,env,windowsHide:true,stdio:'inherit'});child.once('error',reject);child.once('exit',code=>code===0?accept():reject(Error(`TH19 compilation failed (${code})`)));});
+  const compile=parameters=>new Promise((accept,reject)=>{
+   const child=spawn(python,[compiler,...parameters],{cwd:root,env,windowsHide:true,stdio:'inherit'});
+   child.once('error',reject);
+   child.once('exit',code=>code===0?accept():reject(Error('TH19 compilation failed: '+code)));
+  });
+  await compile([...flags,...sources,'-o',loader]);
+  // A standalone distribution includes both HTML pages. A normal-only source
+  // checkout can still emit its isolated game without the multiplayer files.
+  if(includeFrames||(process.env.TH19_BUILD_DIR&&frameFiles.every(file=>existsSync(file)))){
+   const inputs=frameInputId();
+   await compile([...frameFlags,'-I'+resolve(common,'include'),...frameSources,'-o',resolve(build,frameName)]);
+   if(inputs!==frameInputId())throw Error('TH19 frame inputs changed during compilation');
+   writeFileSync(resolve(build,receiptName),JSON.stringify(frameReceipt(build,inputs))+'\n');
+  }
  }else if(!existsSync(loader))loader=resolve(root,'runtime/th19.mjs');
+ const frameId=includeFrames?verifyFrames(dirname(loader)):null;
+ if(!includeFrames&&existsSync(resolve(output,frameName)))
+  throw Error('Use a separate ordinary TH19 output directory without a multiplayer frame module');
  mkdirSync(output,{recursive:true});
  const shellDirectory=resolve(root,'web/sdl-runtime');
- const names=['resource-integrity.mjs','shell.mjs','managed.css','keyboard.mjs','netplay.mjs','peer-socket.mjs','rollback-session.mjs','native-adapter.mjs','th19-recording.mjs','replay-session.mjs','directory-keyboard.mjs','keyboard-owners.mjs','keyboard-input-bridge.mjs'];
- for(const name of names)copyFileSync(resolve(shellDirectory,name),resolve(output,name));
+ const names=['resource-integrity.mjs','shell.mjs','managed.css','keyboard.mjs','netplay.mjs','peer-socket.mjs','frame-asset.mjs','rollback-session.mjs','native-adapter.mjs','th19-recording.mjs','replay-session.mjs','directory-keyboard.mjs','keyboard-owners.mjs','keyboard-input-bridge.mjs'];
+ for(const name of names){
+  const target=resolve(output,name);
+  if(!includeFrames&&name==='frame-asset.mjs')writeFileSync(target,'export const frameAsset = null;\n');
+  else copyFileSync(resolve(shellDirectory,name),target);
+ }
  let html=readFileSync(resolve(shellDirectory,'managed.html'),'utf8').replace('content="normal"',`content="${variant}"`);
  writeFileSync(resolve(output,'th19.html'),html);
- if(!multiplayer&&standalone)writeFileSync(resolve(output,'th19-multiplayer.html'),html.replace('content="normal"','content="multiplayer"'));
- for(const extension of ['mjs','wasm']){const source=resolve(dirname(loader),`th19.${extension}`),target=resolve(output,`th19.${extension}`);if(source!==target)copyFileSync(source,target);}
- const buildInputs=[...names,'th19.mjs','th19.wasm'].map(name=>[name,sha256(readFileSync(resolve(output,name)))]);
+ if(!multiplayer&&paired)writeFileSync(resolve(output,'th19-multiplayer.html'),html.replace('content="normal"','content="multiplayer"'));
+ const programs=['th19.mjs','th19.wasm',...(includeFrames?[frameName]:[])];
+ for(const name of programs){const source=resolve(dirname(loader),name),target=resolve(output,name);if(source!==target)copyFileSync(source,target);}
+ const buildInputs=[...names,...programs].map(name=>[name,sha256(readFileSync(resolve(output,name)))]);
  const buildId=sha256(JSON.stringify(buildInputs));
- writeFileSync(resolve(output,'manifest.json'),JSON.stringify({game:'th19',protocol:'eagler-touhou/1',variant,buildId,features:{thprac:false,languages:false,focusHitbox:false}},null,2)+'\n');
- const artifacts=['th19.html',...names,'th19.mjs','th19.wasm','manifest.json',...(!multiplayer&&standalone?['th19-multiplayer.html']:[])];
+ const programHashes=new Map(buildInputs);
+ const manifest={game:'th19',product:multiplayer?'th19mp':'th19',protocol:'eagler-touhou/1',variant,
+  profile:multiplayer?'multiplayer':'production',buildId,...(frameId?{frameId}:{}),
+  execution:{sha256:programHashes.get('th19.wasm'),loaderSha256:programHashes.get('th19.mjs')},
+  features:{thprac:false,languages:false,focusHitbox:false,multiplayer}};
+ writeFileSync(resolve(output,'manifest.json'),JSON.stringify(manifest,null,2)+'\n');
+ const artifacts=['th19.html',...names,...programs,'manifest.json',...(!multiplayer&&paired?['th19-multiplayer.html']:[])];
  const files=Object.fromEntries(artifacts.map(name=>{const bytes=readFileSync(resolve(output,name));return [name,{bytes:bytes.length,sha256:sha256(bytes)}];}));
  writeFileSync(resolve(output,'runtime-files.json'),JSON.stringify({schema:'eagler-touhou/runtime-directory/1',game:'th19',variant,files},null,2)+'\n');
  console.log(JSON.stringify({output,variant,files:Object.keys(files),wasm:files['th19.wasm'].sha256}));

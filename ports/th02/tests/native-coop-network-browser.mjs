@@ -7,10 +7,12 @@ import {createRequire} from 'node:module';
 import {resolve} from 'node:path';
 import {findChromiumExecutable} from '../../../launcher/lib/chromium-executable.mjs';
 import {previewServer} from '../native-solo/web/serve.mjs';
+import {ManagedContent} from '../web/managed-data.mjs';
 
 const root=resolve(import.meta.dirname,'../../..');
 const {launch}=createRequire(new URL('../../../launcher/package.json',import.meta.url))('puppeteer-core');
 const build=resolve(process.argv[2]??resolve(root,'ports/th02/native-solo/build-web'));
+const content=process.env.TH02_TEST_DATA?await ManagedContent.open(await readFile(process.env.TH02_TEST_DATA)):null;
 const count=Number(process.env.TH02_TEST_SEATS??2);
 const route=process.env.TH02_TEST_ROUTE??'rtc';
 const generation='a'.repeat(64);
@@ -49,6 +51,8 @@ function lobby(seat){
 const served=new Map([
     ['/peer.mjs',resolve(root,'ports/th02/web/native-coop-peers.mjs')],
     ['/touch-input.js',resolve(root,'ports/th02/web/touch-input.js')],
+    ['/rollback-client.mjs',resolve(root,'common/families/pc98/rollback-client.mjs')],
+    ['/rollback-core.wasm',resolve(root,'common/families/pc98/rollback-core.wasm')],
     ['/full.mjs',resolve(root,'ports/th02/native-solo/web/full.mjs')],
     ['/managed-transport.mjs',resolve(root,'common/browser/managed-transport.mjs')],
     ['/input-transport.mjs',resolve(root,'common/browser/input-transport.mjs')],
@@ -56,6 +60,7 @@ const served=new Map([
 const fixture=`<!doctype html><canvas width="640" height="400" style="width:640px;height:400px"></canvas>
 <script type="module">
 import {playFull} from './full.mjs';
+import {Pc98RollbackCore,loadRollbackCore} from './rollback-client.mjs';
 import {ConfirmedRoomClock,createConfirmedPeerRun} from './peer.mjs';
 import {packTouch} from './touch-input.js';
 import {createManagedTransport} from './managed-transport.mjs';
@@ -73,6 +78,7 @@ window.launch = async (options, rules) => {
     state.transport=transport.status;
     peer=createConfirmedPeerRun({
         count,seat,delay:options.netplayInputDelay,identity:[options.netplayUrl.replace(/member=[^&]+/,'member='),rules],
+        rollback:{limit:0,core:new Pc98RollbackCore(await loadRollbackCore(),{players:count,slot:seat,limit:1,held:0x41f,directions:15,directionFrames:2})},
         transport,world:player.confirmed,fail,checkpoint:(frame,hash)=>{state.hashes[frame]=hash;},
         sample(){const f=state.samples++;const buttons=(f%97<27?(seat%2?8:4):0)|(f%47<18?16:0)|(f===180&&seat===1?32:0)|(f%120>65?1024:0);
             return packTouch(buttons,{active:seat===1&&f>=150&&f<180,begin:f===150,x:48,y:-16,unlimited:false});}
@@ -88,7 +94,12 @@ const assets=site.listeners('request')[0];
 site.removeListener('request',assets);
 site.on('request',async(req,res)=>{
     if(req.url==='/test.html'){res.setHeader('Content-Type','text/html');res.end(fixture);}
-    else if(served.has(req.url)){res.setHeader('Content-Type','text/javascript');res.end(await readFile(served.get(req.url)));}
+    else if(content&&req.url.startsWith('/content/')){
+        const response=await content.fetch('native'+decodeURIComponent(req.url));
+        res.writeHead(response.status,Object.fromEntries(response.headers));
+        res.end(Buffer.from(await response.arrayBuffer()));
+    }
+    else if(served.has(req.url)){res.setHeader('Content-Type',req.url.endsWith('.wasm')?'application/wasm':'text/javascript');res.end(await readFile(served.get(req.url)));}
     else assets(req,res);
 });
 let browser;
@@ -145,8 +156,10 @@ try{
     }
     await waitForRun(state=>state.frame>=50&&state.audio.playing,'first frames and FM playback');
     await pages.at(-1).evaluate(()=>{window.run.hold=true;});
-    await sleep(400);
-    const stalled=await status();
+    // Sampling reaches a cap of 12 playout ticks, two reserves and the
+    // current row. Wait for those retraces even on a slow headless runner.
+    const stalled=await waitForRun((s,i,states)=>i===count-1||
+        (s.frame===states.at(-1).samples+delay&&s.samples-s.frame===15),'bounded delayed input');
     await sleep(200);
     const later=await status();
     assert.deepEqual(later.map(s=>s.frame),stalled.map(s=>s.frame),'a missing seat must stall every simulation clock');

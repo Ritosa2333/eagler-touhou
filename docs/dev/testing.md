@@ -32,7 +32,7 @@ node tools/ports/required-tests.mjs tests/practice tests/th128
 
 [根 CI](../../.github/workflows/ci.yml) 通过[同一入口](../../tools/testing/discovery.mjs)递归查找 Node 测试。每个目录都要找到测试文件，每个文件都要有实际通过的用例。共享夹具放在 `fixtures/` 或使用普通模块名。指定必跑场景时，传入一个文件，用 `-t` 选择用例名片段。每个片段都要匹配，命中的用例必须执行。
 
-在完整检出中，`node tools/ports/required-tests.mjs tests/runtime/cooperative-rules.test.mjs -t th07` 从当前源码编译妖妖梦的结界与练习资源扣减场景。需要 Node.js 24、Python 3 和 C++17 编译器。
+在完整检出中，`node tools/ports/required-tests.mjs tests/th07/core.test.mjs -t cooperative-rules` 从当前源码编译妖妖梦的结界与练习资源扣减场景。需要 Node.js 24、Python 3 和 C++17 编译器。用 `node tools/ports/required-tests.mjs tests/th06/core.test.mjs tests/th07/core.test.mjs tests/runtime/callback/options.test.mjs` 逐项验证两作的协议、三席补发、输入、回滚、回放和网页选项。完整套件使用 C++20 和 SDL3 头文件。
 
 ### PC-98 启动与输入
 

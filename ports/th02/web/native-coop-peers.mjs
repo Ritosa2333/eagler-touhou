@@ -15,15 +15,19 @@ const maxPlayoutLead = 12;
 const captureReserve = maxPlayoutLead + 2;
 const stablePlayoutFrames = 120;
 
-export function createConfirmedPeerRun({count,seat,delay,identity,transport,world,sample,fail,rollback=null,checkpoint=()=>{},confirmed=()=>{}}){
+export function createConfirmedPeerRun({count,seat,delay,identity,transport,world,sample,fail,rollback,checkpoint=()=>{},confirmed=()=>{}}){
     if (![2,3].includes(count) || !integer(seat,0,count-1) || !integer(delay,0,9)) throw Error('Invalid TH02 peer run');
-    const runIdentity = JSON.stringify([TH02_NATIVE_COOP_PROTOCOL,count,delay,identity,rollback?.limit??0]);
+    const runIdentity = JSON.stringify([TH02_NATIVE_COOP_PROTOCOL,count,delay,identity,rollback.limit]);
     const rows = Array.from({length:count},()=>new Map(Array.from({length:delay},(_,i)=>[i,0])));
     const peers = [];
     const hashes = new Map();
     let frame=0, settled=0, corrections=0, nextCapture=delay, closed=false, finished=false;
-    const core=rollback?.core, digests=new Map();
-    if(core&&(!integer(rollback.limit,1,6)||delay!==0))throw Error('Invalid TH02 rollback settings');
+    const {core,limit}=rollback, digests=new Map();
+    if(!core||!integer(limit,0,6)||(limit&&delay!==0))throw Error('Invalid TH02 rollback settings');
+    // The delayed path has a fully authoritative neutral prefix. Register it
+    // for every seat before future input is captured or received out of order.
+    for(let at=0;at<delay;++at)for(let owner=0;owner<count;++owner)
+        core.submit(owner,at,{buttons:0,mode:0,x:0,y:0,flags:0});
     const ready = () => !closed && peers.every(peer=>peer.hello);
     const broadcast = message => {
         const text = JSON.stringify(message);
@@ -32,7 +36,7 @@ export function createConfirmedPeerRun({count,seat,delay,identity,transport,worl
     function close(){
         if(closed)return;
         closed=true;
-        core?.close();
+        core.close();
         transport.close();
     }
     const guard = action => (...args) => {
@@ -46,11 +50,9 @@ export function createConfirmedPeerRun({count,seat,delay,identity,transport,worl
         const old=rows[owner].get(at);
         if(old!==undefined&&old!==mask)throw Error('Conflicting TH02 seat input');
         if(old!==undefined)return;
-        if(core){
-            const touch=unpackTouch(mask);
-            core.submit(owner,at,{buttons:mask%4096,mode:touch.active?(touch.begin?4:3):0,
-                x:touch.x,y:touch.y,flags:(touch.unlimited?1:0)|(touch.radial?2:0)});
-        }
+        const touch=unpackTouch(mask);
+        core.submit(owner,at,{buttons:mask%4096,mode:touch.active?(touch.begin?4:3):0,
+            x:touch.x,y:touch.y,flags:(touch.unlimited?1:0)|(touch.radial?2:0)});
         rows[owner].set(at,mask);
     }
     function check(owner,at,hash){
@@ -82,11 +84,11 @@ export function createConfirmedPeerRun({count,seat,delay,identity,transport,worl
     }
     const complete=at=>rows.every(row=>row.has(at));
     function settle(){
-        const safePrefix=core?core.settled:frame;
+        const safePrefix=core.settled;
         while(settled<safePrefix&&complete(settled)){
             const masks=rows.map(row=>row.get(settled));
             while(masks.length<3)masks.push(0);
-            if(core)world.confirm(settled);
+            world.confirm(settled);
             confirmed(settled,masks);
             for(const row of rows)row.delete(settled);
             ++settled;
@@ -100,21 +102,21 @@ export function createConfirmedPeerRun({count,seat,delay,identity,transport,worl
     }
     function simulate(){
         const speculative=settled<frame||!complete(frame);
-        if(speculative&&(!core||frame-settled>=rollback.limit))return false;
-        const decision=core?.prepare(frame);
-        if(core&&!decision)return false;
+        if(limit&&speculative&&frame-settled>=limit)return false;
+        const decision=limit?core.prepare(frame):core.prepareExact(frame);
+        if(!decision)return false;
         // Never repeat a touch displacement. Only held buttons are predictable.
         const masks=rows.map((row,i)=>row.get(frame)??decision[i].buttons);
         while(masks.length<3)masks.push(0);
         finished=world.step(frame,masks,speculative);
-        core?.commit(frame);
+        core.commit(frame);
         ++frame;
         if(frame%hashInterval===0)digests.set(frame,world.hash());
         settle();
         return true;
     }
     function reconcile(){
-        if(!core||closed)return;
+        if(closed)return;
         const dirty=core.dirty,end=frame;
         if(dirty!==null){
             if(dirty<settled||dirty>=frame)throw Error('TH02 correction outside rollback window');
@@ -132,7 +134,7 @@ export function createConfirmedPeerRun({count,seat,delay,identity,transport,worl
         reconcile:guard(reconcile),
         capture:guard(()=>{
             if(!ready()||finished)return false;
-            if(core ? nextCapture!==frame||frame-settled>=rollback.limit : nextCapture>frame+delay+captureReserve)return false;
+            if(limit ? nextCapture!==frame||frame-settled>=limit : nextCapture>frame+delay+captureReserve)return false;
             const future=nextCapture++,mask=sample();
             insert(seat,future,mask);
             broadcast({type:'input',frame:future,mask});
@@ -151,7 +153,7 @@ export function createConfirmedPeerRun({count,seat,delay,identity,transport,worl
         get ready(){return ready();},
         get frame(){return frame;},
         get captured(){return nextCapture-delay;},
-        get rollback(){return !!core;},
+        get rollback(){return limit>0;},
         get confirmedFrame(){return settled;},
         get corrections(){return corrections;},
         get finished(){return finished&&settled===frame;},

@@ -54,6 +54,7 @@ struct Options {
         return !eagler::io::OutputAliasesInput(u8path(frame_times), {
             u8path(room), u8path(replay), u8path(touch_config), u8path(sdl::paths::archive()),
             u8path(sdl::paths::mapping), u8path(sdl::paths::gothic), u8path(sdl::paths::unifont),
+            u8path(sdl::paths::asset("fonts/msgothic.ttc")),
             u8path(sdl::paths::asset("fonts/codepages.bin")), u8path(sdl::paths::asset("fonts/cp932.bin"))});
     }
 };

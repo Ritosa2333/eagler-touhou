@@ -1,13 +1,29 @@
 {
   "defaultRuntime": "th10",
   "runtimes": {
+    "th01": {
+      "game": "th01", "target": "th01", "room": "none",
+      "launch": { "vsync": true, "desktopTouch": true }
+    },
+    "th01mp": {
+      "game": "th01", "target": "th01-mp", "room": "required", "source": "th01",
+      "launch": { "vsync": true, "desktopTouch": true }
+    },
     "th02": {
       "game": "th02", "target": "th02", "room": "none",
+      "launch": { "hitbox": true, "vsync": true, "desktopTouch": true }
+    },
+    "th02mp": {
+      "game": "th02", "target": "th02-mp", "room": "required", "source": "th02",
       "launch": { "hitbox": true, "vsync": true, "desktopTouch": true }
     },
     "th03": {
       "game": "th03", "target": "th03", "room": "none",
       "launch": { "hitbox": true, "vsync": true, "desktopTouch": true }
+    },
+    "th03mp": {
+      "game": "th03", "target": "th03-mp", "room": "required", "source": "th03",
+      "launch": { "vsync": true, "desktopTouch": true }
     },
     "th06": {
       "game": "th06", "target": "th06", "room": "none", "image": true,

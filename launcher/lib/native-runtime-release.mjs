@@ -1,7 +1,10 @@
 import {createHash, randomUUID} from 'node:crypto';
 import {copyFile, mkdir, readFile, realpath, rename, rm, stat, writeFile} from 'node:fs/promises';
 import {dirname, isAbsolute, relative, resolve} from 'node:path';
+import {isDeepStrictEqual} from 'node:util';
 import {gameIdForProduct, HOST_PROTOCOL, isMultiplayerProductId, isProductId, PRODUCT_GAMES, sdlProgramFiles} from '../../common/contracts/product-catalog.mjs';
+import {PC98_EXECUTABLES} from '../../common/families/pc98/runtime-execution.mjs';
+import {multiplayerProgram} from '../../common/families/pc98/runtime-program.mjs';
 import {createFileIdentityReader} from './file-identity.mjs';
 import {fileSetIdentity, verifyReleaseManifest, writeReleaseManifest} from './release-manifest.mjs';
 
@@ -53,13 +56,14 @@ function resolveCompatibility(product, protocol, reference, verified) {
 function webRoot(product) {
   const game = gameIdForProduct(product), entry = PRODUCT_GAMES[game]?.multiplayerRuntime;
   if (!product.endsWith('mp') || typeof entry !== 'string') throw new Error('Native compatibility needs a multiplayer product');
-  return {game, root:entry.replace(/^\.\//, '').slice(0, entry.replace(/^\.\//, '').lastIndexOf('/') + 1)};
+  const path = entry.replace(/^\.\//, ''), offset = path.lastIndexOf('/') + 1;
+  return {game, root:path.slice(0, offset), entry:path.slice(offset)};
 }
 
 function webExecution(program, game) {
   const files = new Map(program.files.map(file => [file.path, file]));
   const programFiles = PRODUCT_GAMES[game].sdlProgram ? sdlProgramFiles(game, path => files.has(path)) : null;
-  const execution = files.get(programFiles?.wasm ?? game + '.wasm');
+  const execution = files.get(programFiles?.wasm ?? PC98_EXECUTABLES[game] ?? game + '.wasm');
   if (!execution) throw new Error('Native Runtime Web execution is missing');
   return execution;
 }
@@ -76,9 +80,10 @@ async function compatibilityFromReference(reference, product) {
   // The pure contract runs on the repository's Node >=22.18 baseline. Native
   // verification does not need the browser contract compiler or its build lock.
   const {canonicalRuntimePayload, validateRuntimeGeneration} = await import('../src/contracts/runtime-generations.mts');
-  const {game, root} = webRoot(product);
+  const {game, root, entry} = webRoot(product);
   const program = validateRuntimeGeneration(reference);
-  if (reference.root !== root || sha(canonicalRuntimePayload(program.entry, program.files)) !== program.generation)
+  if (reference.root !== root || program.entry !== entry ||
+      sha(canonicalRuntimePayload(program.entry, program.files)) !== program.generation)
     throw new Error('Native Runtime Web reference mismatch');
   const execution = webExecution(program, game);
   // These are the existing game handshakes: th09 uses 96 bits, the stage games 128.
@@ -108,6 +113,14 @@ async function readWebCompatibility(input, product, output, identify, observed) 
     const version = JSON.parse(await readFile(resolve(directory, 'version.json'), 'utf8'));
     if (version.game !== game || version.build !== execution.sha256.slice(0, 24))
       throw new Error('Web Runtime game build does not match its execution');
+  } else if (Object.hasOwn(PC98_EXECUTABLES, game)) {
+    // One directory serves both modes. In particular, a rollback helper
+    // cannot stand in for the gameplay core even with a valid file digest.
+    const files = Object.fromEntries(program.files.filter(file => file.path !== 'manifest.json')
+      .map(({path, bytes, sha256}) => [path, {bytes, sha256}]));
+    if (!isDeepStrictEqual(files, manifest.files) ||
+        !isDeepStrictEqual(manifest.multiplayer, multiplayerProgram(game, files)))
+      throw new Error('Web Runtime PC-98 multiplayer program mismatch');
   } else if (PRODUCT_GAMES[game].sdlProgram) {
     const {runtimeFileNames, verifyRuntimeProgram} = await import('./runtime-release.mjs');
     const files = Object.fromEntries(program.files.map(file => [file.path, file]));

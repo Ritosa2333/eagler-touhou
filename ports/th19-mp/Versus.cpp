@@ -1,4 +1,5 @@
 #include "BattleInputs.hpp"
+#include "Wire.hpp"
 #include <nlohmann/json.hpp>
 #include <algorithm>
 #include <cstring>
@@ -18,6 +19,7 @@ void th19_network_end();
 Word th19_network_step(Word, Word, Word, float, float, float, float, Word, Word, Word);
 Word th19_network_hash();
 Word th19_played_frames();
+int th19_network_winner();
 Word th19_checkpoint_save();
 Word th19_checkpoint_load(Word);
 void th19_checkpoint_release(Word);
@@ -54,16 +56,6 @@ void begin(const Match &match, bool selection) {
 }
 Word play(Word frame, const Input &a, const Input &b, bool present) {
     return th19_network_step(frame, a.keys, b.keys, a.x, a.y, b.x, b.y, a.direct, b.direct, present);
-}
-void put(Packet &p, unsigned at, Word n, unsigned size = 4) {
-    for (unsigned i = 0; i < size; ++i)
-        p[at + i] = std::uint8_t(n >> (8 * i));
-}
-Word get(const Packet &p, unsigned at, unsigned size = 4) {
-    Word n = 0;
-    for (unsigned i = 0; i < size; ++i)
-        n |= Word(p[at + i]) << (8 * i);
-    return n;
 }
 Word bits(float value) {
     Word n;
@@ -103,6 +95,7 @@ struct Record {
     std::array<Input, 2> inputs;
     Word result = 0, hash = 0;
     bool played = false;
+    int winner = -1;
     std::vector<int> sounds;
 };
 Packet recorded(Word frame, const Record &record) {
@@ -115,6 +108,15 @@ Packet recorded(Word frame, const Record &record) {
     return p;
 }
 } // namespace
+
+void MatchStats::confirm(Word count, bool played, int result) {
+    if (!played || winner >= 0 || count <= frames || count > maxFrames)
+        return;
+    if (result < 0 && count % 600)
+        return;
+    frames = count;
+    winner = result;
+}
 
 void Match::validate() const {
     require(build.size() == 64 && build.find_first_not_of("0123456789abcdef") == std::string::npos &&
@@ -131,7 +133,7 @@ void Match::validate() const {
 struct Versus::Impl {
     Match match;
     Word side;
-    Send send, publish;
+    Send send, publish, record;
     std::string hello;
     Phase phase = Phase::Hello;
     bool started = false, peerReady = false;
@@ -141,10 +143,11 @@ struct Versus::Impl {
     std::map<Word, Word> hashes, peerHashes, snapshots;
     std::map<Word, Record> records;
     BattleInputs battle;
+    MatchStats stats;
 
-    Impl(Match m, Word seat, Send output, Send observer)
+    Impl(Match m, Word seat, Send output, Send observer, Send recorder)
         : match(std::move(m)), side(seat), send(std::move(output)), publish(std::move(observer)),
-          hello(config(match)) {
+          record(std::move(recorder)), hello(config(match)) {
         match.validate();
         require(side <= 1 && bool(send), "Invalid TH19 player");
     }
@@ -158,6 +161,8 @@ struct Versus::Impl {
         send(p);
     }
     void watch(const Packet &p) {
+        if (record)
+            record(p);
         if (!side && publish)
             publish(p);
     }
@@ -342,6 +347,7 @@ struct Versus::Impl {
         }
         require(r.result == 1 || r.result == 2, "Invalid TH19 simulation cursor");
         r.played = th19_played_frames() != 0;
+        r.winner = th19_network_winner();
         if ((frame + 1) % 120 == 0)
             r.hash = th19_network_hash();
         require(battle.timeline.Finish(battle.core, frame, battle.decision),
@@ -372,6 +378,9 @@ struct Versus::Impl {
             const auto &r = records.at(confirmed);
             for (const auto sound : r.sounds)
                 th19_rollback_effect_commit(sound);
+            // Use the original frame's result. The live simulation may be
+            // several predicted frames ahead of this irreversible commit.
+            stats.confirm(confirmed + 1, r.played, r.winner);
             watch(recorded(confirmed, r));
             if (snapshots.count(confirmed)) {
                 th19_checkpoint_release(snapshots.at(confirmed));
@@ -432,12 +441,13 @@ struct Versus::Impl {
     }
 };
 
-Versus::Versus(Match match, Word side, Send send, Send publish)
-    : session(std::make_unique<Impl>(std::move(match), side, std::move(send), std::move(publish))) {}
+Versus::Versus(Match match, Word side, Send send, Send publish, Send record)
+    : session(std::make_unique<Impl>(std::move(match), side, std::move(send), std::move(publish), std::move(record))) {}
 Versus::~Versus() = default;
 void Versus::receive(const Packet &packet) { session->receive(packet); }
 void Versus::step(Input input, bool present) { session->step(input, present); }
 Word Versus::confirmed() const { return session->confirmed; }
+MatchStats Versus::stats() const { return session->stats; }
 Word Versus::repairs() const { return session->repairs; }
 Versus::Phase Versus::phase() const { return session->phase; }
 

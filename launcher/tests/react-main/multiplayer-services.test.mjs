@@ -553,6 +553,48 @@ function roomState(clientId, overrides = {}) {
     ...overrides,
   };
 }
+for (const {product, native, viewer = false, stale = false, mixed = false} of [
+  {product:'th01mp', native:true, mixed:true},
+  {product:'th02mp', native:true, viewer:true, mixed:true},
+  {product:'th03mp', native:true, mixed:true},
+  {product:'th02mp', native:true, stale:true},
+  {product:'th02mp', native:false},
+  {product:'th02mp', native:'true'},
+  {product:'th06mp', native:true},
+]) test(`${product} selects a room protocol from the current seats (native=${JSON.stringify(native)}, viewer=${viewer}, stale=${stale})`, async () => {
+  const f = roomFixture({
+    prepareResources: async () => ({runtimeGeneration:hash}),
+    relayUrl: () => mixed ? 'wss://relay.invalid/socket' : 'wss://relay.invalid/socket?pc98Native=1',
+  });
+  try {
+    if (viewer) {
+      const invite = owner.encodeRoomInvite({g:product, r:'1234', a:'join', s:true});
+      f.service.restoreInvite('https://launcher.invalid/?j=' + invite, product);
+    } else f.service.enterRoom(product, '1234', true);
+    await flush();
+    const socket = f.sockets[0], id = viewer ? 'other-host' : f.identity.lobbyClientId(product);
+    socket.open();
+    const seats = [
+      {clientId:id, name:'A', loadout:0, ready:true, runtimeGeneration:hash},
+      {clientId:'guest12345', name:'B', loadout:0, ready:true, nativeRuntime:native,
+       runtimeGeneration:stale ? 'b'.repeat(64) : hash},
+    ];
+    const room = roomState(id, {seats, predictionLimit:product==='th02mp'?6:8, phase:viewer?'playing':'lobby',
+      spectatorTimeline:viewer, startSerial:viewer?4:0, runtimeGeneration:hash});
+    socket.message({type:'state', roomDirectory:{runtimeVersions:true}, room});
+    await flush();
+    socket.message({type:viewer?'spectator-start':'start', serial:4, room:{...room, phase:viewer?'playing':'starting', startSerial:4}});
+    await flush();
+    const launch = f.events.find(([kind]) => kind === 'launch');
+    if (stale) return assert.equal(launch, undefined);
+    assert.ok(launch);
+    const query = new URL(launch[1].runtimeOptions.netplayUrl).searchParams;
+    assert.equal(query.get('runtimeGeneration'), hash);
+    assert.equal(query.get('pc98Native'), mixed ? '1' : null);
+    assert.equal(query.has('spectator'), viewer);
+  } finally { f.service.dispose(); }
+});
+
 test('th02 synchronizes the six-frame room cap and starts in the selected mode', async () => {
   for (const mode of [0, 1]) {
     const f = roomFixture();
@@ -3027,5 +3069,93 @@ test('only a matching seated player reports a final result once, scoped to the g
     role='player=0';service.acceptMatch({...match,winner:1});
     const reports=socket.sent.filter(m=>m.type==='competition-match').map(m=>[m.serial,m.frames,m.winner]);
     assert.deepEqual(reports,[[1,300,undefined],[1,500,0],[2,500,1]]);
+  } finally {service.dispose();}
+});
+
+test('TH19 live relay settles matching reports from both Web seats, including a late final before rematch',
+  {timeout: 20000}, async () => {
+  await withLocalRelay(async ({fixture, sockets, wait}) => {
+    const product = 'th19mp', code = '1935', session = product + '-' + code + '/1';
+    async function join(id, host) {
+      let options;
+      const runtime = {
+        getSnapshot: () => ({epoch: 41}),
+        getLauncherControlContext: () => ({game:'th19', runtimeVariant:'multiplayer', options}),
+        subscribeRoomReturns: () => () => {},
+      };
+      const f = fixture({memberId: () => 'member_' + id, runtime: () => runtime,
+        launch: async context => {options = context.runtimeOptions;}, isLaunched: () => !!options});
+      f.identity.retainLobbyClientId(product, id);
+      f.service.enterRoom(product, code, host);
+      await wait(() => f.service.getSnapshot().room?.synced, id + ' joined');
+      return {...f, options: () => options};
+    }
+    const host = await join('host_1935', true), guest = await join('guest_1935', false);
+    const players = [host, guest];
+    await guest.service.takeSeat(1);
+    await wait(() => guest.service.getSnapshot().seat === 1, 'guest seated');
+    for (const player of players) await player.service.toggleReady();
+    await wait(() => host.service.getSnapshot().canStart, 'both players ready');
+    host.service.start();
+
+    const channels = [];
+    for (const player of players) {
+      await wait(player.options, 'TH19 launch with gameplay URL');
+      assert.equal(await player.service.transferRoomToGame(1, player.ports.createSocket), true);
+      for (const signal of [false, true]) {
+        const address = new URL(player.options().netplayUrl);
+        address.searchParams.set('players', '2');
+        if (signal) address.searchParams.set('signal', '1');
+        const socket = new WebSocket(address);
+        channels.push(socket);
+        sockets.push(socket);
+        if (signal) socket.on('open', () => socket.send(JSON.stringify({type:'rtc-failed'})));
+      }
+    }
+    const all = check => players.every(p => check(p.service.getSnapshot().room));
+    await wait(() => all(room => room.phase === 'running'), 'TH19 route barrier');
+    for (const [player, f] of players.entries()) f.service.acceptMatch({session, player, start:0, frames:3600});
+    await wait(() => all(room => room.seats.slice(0, 2).every(seat => seat.stats?.minutes === 1)), 'two Web progress reports');
+    host.service.acceptMatch({session, player:0, start:0, frames:3611, winner:1});
+    for (const socket of channels) socket.close();
+    await wait(() => all(room => room.phase === 'lobby'), 'back to the same room');
+    assert.equal(host.service.getSnapshot().room.seats[1].stats.wins, 0);
+    guest.service.acceptMatch({session, player:1, start:0, frames:3611, winner:1});
+    await wait(() => all(room => room.seats[1].stats.wins === 1 && room.seats[0].stats.losses === 1),
+      'late P2 result matches P1 after gameplay sockets closed');
+  }, {EAGLER_NETPLAY_GAMEPLAY_RELAY_FALLBACK:'1'});
+});
+
+test('TH19 keeps final results with the original room, run and player when an iframe is reused', () => {
+  const options = {netplayUrl:'ws://relay.invalid/?room=th19mp-1234&run=1&player=0', netplayPlayer:0};
+  const controls = {game:'th19', runtimeVariant:'multiplayer', options};
+  const runtime = {getLauncherControlContext: () => controls};
+  const {service, identity, sockets} = roomFixture({runtime:() => runtime, isLaunched:() => true});
+  const id = identity.lobbyClientId('th19mp');
+  const report = {session:'th19mp-1234/1', player:0, start:0, frames:1818, winner:0};
+  const roster = startSerial => ({type:'state', room:roomState(id, {phase:'running', startSerial})});
+  try {
+    service.enterRoom('th19mp', '1234', false);
+    const socket = sockets[0];
+    socket.open();
+    socket.message(roster(1));
+    service.acceptMatch({...report, frames:600, winner:undefined});
+    socket.message(roster(2));
+    service.acceptMatch(report); // The lobby has changed but the game is still finishing.
+    options.netplayUrl = options.netplayUrl.replace('run=1', 'run=2');
+    service.acceptMatch(report); // An old runtime-info event arrives in the reused iframe.
+    const current = {...report, session:'th19mp-1234/2', winner:1};
+    for (const patch of [{session:undefined}, {session:'th19mp-1235/2'}, {player:1}, {start:1}, {frames:0}, {winner:2}])
+      service.acceptMatch({...current, ...patch});
+    options.netplaySpectator = true;
+    service.acceptMatch(current);
+    options.netplaySpectator = false;
+    service.acceptMatch(current);
+    service.acceptMatch(current);
+    service.acceptMatch({...current, frames:2400, winner:undefined});
+    assert.deepEqual(socket.sent.filter(m => m.type.endsWith('-match')), [
+      {type:'th09-match', serial:1, start:0, frames:600},
+      {type:'th09-match', serial:2, start:0, frames:1818, winner:1},
+    ]);
   } finally {service.dispose();}
 });

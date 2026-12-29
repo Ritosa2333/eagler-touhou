@@ -52,7 +52,7 @@ class GameLaunchService {
   Future<NativeRoomBuild?> roomBuild(Game game) async {
     final runner = runtime;
     if (runner is! NativeGameRuntime) return null;
-    if (await resources.installed(game.data) == null) {
+    if (await resources.installedGame(game) == null) {
       debugPrint('Room generation unavailable for ${game.id} | missing DATA');
       return null;
     }
@@ -93,14 +93,14 @@ class GameLaunchService {
       language: options.values['language'] as String,
     );
     if (!isActive()) return null;
-    var data = await resources.installed(game.data);
+    var data = await resources.installedGame(game);
     if (!isActive()) return null;
     if (data == null &&
         game.data != null &&
         game.settings.runtime(multiplayer) != null &&
         requestData != null) {
       if (!await requestData() || !isActive()) return null;
-      data = await resources.installed(game.data);
+      data = await resources.installedGame(game);
       if (data == null || !isActive()) return null;
     }
     final userData = await workspace?.directory();

@@ -2,8 +2,47 @@
 #include <cassert>
 #include <cstdint>
 #include <cstdio>
+#include <initializer_list>
 using namespace eagler::cooperative;
+
+static void fifth_press_uses_current_players() {
+    for (int near : {1, 2}) {
+        int scans = 0, commits = 0, lives[] = {2, 2, 2};
+        std::uint8_t taps = 0;
+        const auto press = [&](bool edge, bool available) {
+            return TryLifeTransfer(taps, edge, true, [&](LifeRecipient& best) {
+                ++scans;
+                if (available)
+                    for (int seat : {2, 1}) best.consider(seat, false, lives[seat], seat == near ? 1 : 4);
+            }, [&](const LifeRecipient& result) {
+                ++commits;
+                --lives[0];
+                ++lives[result.seat];
+                return true;
+            });
+        };
+        for (unsigned i = 0; i < 4; ++i) {
+            assert(!press(true, false));
+            assert(!press(false, true));
+        }
+        assert(scans == 0 && commits == 0);
+        const auto before = taps;
+        assert(!press(true, false) && scans == 1 && commits == 0 && lives[0] == 2);
+        taps = before; // A correction changes who can receive on this step.
+        assert(press(true, true) && scans == 2 && commits == 1);
+        assert(lives[0] == 1 && lives[near] == 3 && lives[3-near] == 2);
+        assert(!press(false, true) && commits == 1);
+    }
+    LifeRecipient best;
+    best.consider(0, false, 1, 1);
+    best.consider(1, false, 0, 4);
+    assert(best.seat == 1);
+    best.consider(2, true, 0, 9);
+    assert(best.seat == 2);
+}
+
 int main(){
+    fifth_press_uses_current_players();
     std::uint8_t state=0;
     assert(!AdvanceLifeTransfer(state,true,true)&&TapCount(state)==1);
     for(unsigned i=0;i<24;++i)assert(!AdvanceLifeTransfer(state,false,true));

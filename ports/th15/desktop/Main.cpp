@@ -32,6 +32,16 @@ struct Options {
     unsigned stage = 0, scale = 2;
     bool uncapped = false, music = true, no_vsync = false;
     std::string touch_config;
+
+    bool valid_output() const {
+        if(frame_times.empty())return true;
+        using std::filesystem::u8path;
+        return !eagler::io::OutputAliasesInput(u8path(frame_times), {
+            u8path(replay), u8path(touch_config), u8path(sdl::paths::archive()),
+            u8path(sdl::paths::mapping), u8path(sdl::paths::gothic), u8path(sdl::paths::unifont),
+            u8path(sdl::paths::asset("fonts/msgothic.ttc")),
+            u8path(sdl::paths::asset("fonts/codepages.bin")), u8path(sdl::paths::asset("fonts/cp932.bin"))});
+    }
 };
 
 bool argument_number(std::string_view text, unsigned& result, unsigned limit) {
@@ -84,8 +94,7 @@ bool parse(Options& result, int argc, char** argv) {
     }
     if (paths::gothic.empty()) paths::gothic = paths::asset("fonts/msgothic.ttc");
     if (paths::unifont.empty()) paths::unifont = paths::asset("unifont.otf");
-    if(eagler::io::OutputAliasesInput(std::filesystem::u8path(result.frame_times),
-                                    {std::filesystem::u8path(result.replay)})){
+    if(!result.valid_output()){
         std::fputs("Frame-time output refers to an input file\n",stderr);
         return false;
     }
@@ -102,8 +111,7 @@ struct Sample {
 
 bool write_frames(const Options& options, const std::vector<Sample>& samples) {
     const auto& path=options.frame_times;
-    if(eagler::io::OutputAliasesInput(std::filesystem::u8path(path),
-                                    {std::filesystem::u8path(options.replay)}))return false;
+    if (!options.valid_output()) return false;
     if (path.empty()) return true;
     std::ofstream file(std::filesystem::u8path(path));
     file << "stage,cursor,score,elapsed_ns,work_ns,active_gameplay,update_draw_ns,present_ns,audio_ns\n";

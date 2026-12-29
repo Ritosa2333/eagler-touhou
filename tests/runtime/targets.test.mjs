@@ -85,6 +85,28 @@ test('Web builds track the headers read by the volume, gain and stream consumers
   assert.deepEqual(missing, []);
 });
 
+for (const game of ['th11', 'th15', 'th17']) {
+  for (const target of targets({game})) {
+    test(`Web build tracks shared SDL and ImGui headers for ${runtimeTargetKey(target)}`, () => {
+      const {inputFiles} = inspectInputs(target);
+      const shared = [
+        'third_party/imgui/imgui_user.inl',
+        'include/eagler/input/LauncherKeyboard.hpp', 'include/eagler/input/LauncherGamepad.hpp',
+        'include/eagler/input/SdlWindowInput.hpp', 'include/eagler/audio/SdlPlayback.hpp',
+        'include/eagler/wasm/Export.hpp',
+      ];
+      if (game !== 'th17') shared.push('include/eagler/presentation/Extrapolation.hpp');
+      if (game !== 'th17' || target.variant === 'multiplayer') shared.push('include/eagler/replay/Workspace.hpp');
+      if ((game === 'th11' && target.variant === 'normal') || (game === 'th15' && target.variant === 'multiplayer')) {
+        assert.ok(inputFiles.includes(resolve(root, target.directory, 'web/cpp/sdl/browser-gamepad-input.hpp')));
+      } else {
+        shared.push('include/eagler/input/BrowserGamepad.hpp', 'browser/browser-gamepad-input.hpp');
+      }
+      assert.deepEqual(shared.filter(name => !inputFiles.includes(resolve(root, 'common', name))), []);
+    });
+  }
+}
+
 test('catalog selection filters cooperative games and rejects invalid requests', async () => {
   const cooperative = await runtimeTestTargets({variant: 'multiplayer', gameplay: 'cooperative'});
   assert.ok(cooperative.some(row => row.game === 'th12'));

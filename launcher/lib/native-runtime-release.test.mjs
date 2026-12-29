@@ -287,3 +287,43 @@ test('native compatibility reference needs no Web runtime and binds its verified
   await writeFile(referenceFile,'damaged native reference');
   await assert.rejects(packageNativeRuntimes(compatible,output), /release file mismatch/);
 });
+
+test('a shared PC-98 directory identifies the gameplay binary independently of rollback helpers', async t => {
+  const {writeRuntimeGeneration} = await import('./runtime-generations.mjs');
+  const {multiplayerProgram} = await import('../../common/families/pc98/runtime-program.mjs');
+  const root = await mkdtemp(join(tmpdir(), 'pc98-web-room-'));
+  t.after(() => rm(root, {recursive:true, force:true}));
+  const {packages, receipt} = await installedFixtures(root, ['linux-x64']);
+  await receipt(packages[0], 'th02mp');
+  const site = join(root, 'site'), source = join(root, 'web'), entry = 'th02.html';
+  const path = 'native/soew-full.wasm', helper = 'rollback-core.wasm';
+  await mkdir(join(source, 'native'), {recursive:true});
+  const files = {};
+  for (const [name, text] of Object.entries({
+    [entry]:'<html></html>', [path]:'game binary', [helper]:'helper binary', 'other.html':'<html></html>',
+  })) {
+    await writeFile(join(source, name), text);
+    files[name] = {bytes:Buffer.byteLength(text), sha256:createHash('sha256').update(text).digest('hex')};
+  }
+  const manifest = {game:'th02', protocol:'eagler-touhou/1', files, multiplayer:multiplayerProgram('th02', files)};
+  const pack = async (body, page = entry) => {
+    await writeFile(join(source, 'manifest.json'), JSON.stringify(body));
+    const {generation} = await writeRuntimeGeneration({site, root:'runtime/th02/multiplayer/',
+      entry:page, source, names:[...Object.keys(files), 'manifest.json']});
+    const [prepared] = await packageNativeRuntimes({product:'th02mp', sources:{fixture:{revision:'contract-only'}},
+      packages, compatibility:{kind:'web', site, generation}}, join(root, 'output'));
+    assert.equal(prepared.runtimeGeneration, generation);
+    return prepared;
+  };
+  const prepared = await pack(manifest);
+  assert.equal(prepared.buildWords[0], Number.parseInt(files[path].sha256.slice(0, 8), 16));
+  const wrong = /Web (?:Runtime|reference)/;
+  await assert.rejects(pack(manifest, 'other.html'), wrong);
+  for (const multiplayer of [
+    undefined, {...manifest.multiplayer, product:'th03mp'}, {...manifest.multiplayer, entry:'other.html'},
+    {...manifest.multiplayer, execution:{path:helper, ...files[helper]}},
+    {...manifest.multiplayer, execution:{path, ...files[path], bytes:1}},
+    {...manifest.multiplayer, execution:{path, ...files[path], sha256:files[helper].sha256}},
+  ]) await assert.rejects(pack({...manifest, multiplayer}), wrong);
+  await assert.rejects(pack({...manifest, files:{...files,[helper]:files[path]}}), wrong);
+});

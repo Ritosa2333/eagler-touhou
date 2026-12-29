@@ -1,4 +1,4 @@
-import{mountThprac128Menu}from'../../site/runtime/thprac128-menu.mjs';import{Element,flush}from'../practice-menu/surface.mjs';
+import{mountThprac128Menu}from'../../site/runtime/thprac128-menu.mjs';import{Element,flush}from'../../../../tests/th128/normal/practice-menu/surface.mjs';
 import fs from'node:fs';import path from'node:path';import assert from'node:assert/strict';import{createHash,webcrypto}from'node:crypto';import{pathToFileURL}from'node:url';
 import{installResourceFetchProvider,fetchResource}from'../../site/resource-fetch.mjs';
 import{createDatOggProvider}from'../../site/runtime/dat-ogg-provider.mjs';
@@ -6,7 +6,7 @@ import{createThprac128Session,prepareThprac128Native,readThprac128Native,thprac1
 import{createThprac128Tools,Thprac128LogicClock,validateThprac128Speed}from'../../site/runtime/thprac128-tools.mjs';
 import{createThprac128Recorder}from'../../site/runtime/thprac128-recording.mjs';import{readThprac128Replay,Thprac128ReplayPlayback}from'../../site/runtime/thprac128-replay.mjs';
 import{GameSoundQueue,StageMusic,OwnedReplayStore}from'../../site/runtime/sound.mjs';import{parseStd,StageBackground}from'../../site/runtime/renderer.mjs';
-import{loadOriginalType33ForWorld,originalType33Profile}from'../../site/runtime/original-bullet-type33.mjs';import{graph}from'../music-output/graph-fixture.mjs';
+import{loadOriginalType33ForWorld,originalType33Profile}from'../../site/runtime/original-bullet-type33.mjs';import{graph}from'../../../../tests/th128/normal/music-output/graph-fixture.mjs';
 const [coreHome,output]=process.argv.slice(2),W='D:/Codex-th128-owned-20261108/menu-lifecycle-fixes-20261113',R=path.resolve(import.meta.dirname,'../..'),assets=W+'/Web-delivery-20261116/resource-package-v1/extracted/games/th128/assets',base=assets+'/generations/8c71c316a4b24e68827f9fc560242050/zh';
 const sha=b=>createHash('sha256').update(b).digest('hex'),source=fs.readFileSync(R+'/site/play.mjs','utf8'),trace=[],requests=[],modules=[],audios=[];let checks=0,Factories=0,WorldStarts=0,ticks=0;
 const check=(value,label)=>{assert(value,label);++checks;};

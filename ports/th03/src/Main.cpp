@@ -2,6 +2,11 @@
 #include "Content.hpp"
 #include "Font.hpp"
 #include "Host.hpp"
+#ifdef EAGLER_PC98_ROOM
+#include "Room.hpp"
+#include <cstring>
+#include <vector>
+#endif
 #include "th03/eagler_runtime_font.hpp"
 #include <eagler/presentation/SdlGameViewport.hpp>
 #include <SDL3/SDL_main.h>
@@ -58,7 +63,11 @@ unsigned Buttons(const pc98::Input& input, int seat) {
     return bits;
 }
 
-class Session final : public pc98::Game {
+class Session final : public pc98::Game
+#ifdef EAGLER_PC98_ROOM
+    , public pc98::RoomGame
+#endif
+{
     bool alwaysHitbox_;
     std::uint64_t frame_ = 0;
     unsigned bomb_ = 0, escape_ = 0, pulse_ = 0;
@@ -67,11 +76,115 @@ class Session final : public pc98::Game {
     bool begin_ = false, playing_ = false;
     std::array<bool, 2> focused_{};
 
+#ifdef EAGLER_PC98_ROOM
+    pc98::Room* room_ = nullptr;
+    int music_=-1, effects_=-1;
+    std::array<std::vector<std::uint32_t>,16> commands_;
+    std::array<std::array<bool,2>,16> focusHistory_{};
+    std::vector<std::byte> pcm_;
+
+    void Restart() override {
+        Cancel();
+        focused_={};
+        pcm_.clear();
+        th03_classic_destroy();
+        th03_classic_room_seed(room_->Rules().seed);
+        if (!th03_classic_room_rank(room_->Rules().difficulty) || th03_classic_create_versus()!=1)
+            throw std::runtime_error("Cannot restart TH03 room");
+        Attach(room_);
+        if (music_>=0) th03::host::SetVolumes(music_,effects_);
+    }
+    bool Capture(unsigned slot) override {
+        focusHistory_[slot] = focused_;
+        return th03_classic_capture(slot) != 0;
+    }
+    void Restore(unsigned slot) override {
+        if (!th03_classic_restore(slot)) throw std::runtime_error("TH03 rollback failed");
+        focused_ = focusHistory_[slot];
+    }
+    void Release(unsigned slot) override { th03_classic_release_visual(slot); }
+    bool CanPredict(const pc98::RoomFrame& frame) override {
+        return th03_classic_scene()==9 && th03::host::Match().pause.owner<0 &&
+               !th03_classic_paused() && !((frame.inputs[0]|frame.inputs[1])&(128|2048));
+    }
+    bool Step(pc98::RoomFrame& frame,bool speculative,bool replaying) override {
+        auto& controls = th03::host::Match();
+        const auto& values = frame.inputs;
+        const auto [native,menu] = controls.Prepare({unsigned(values[0]&4095),unsigned(values[1]&4095)},
+            frame.frame,th03_classic_scene(),th03_classic_surrender_allowed(),true);
+        auto& commands = commands_[frame.frame%16];
+        commands.clear();
+        frame.restart = menu.restartRequested && menu.seat==int(room_->Rules().seat);
+        if (controls.pause.owner>=0) return true;
+        if (menu.action>1) th03_classic_surrender(menu.seat,menu.action==3);
+        const auto axis = [](std::uint64_t raw) { return int(raw&16383)-(raw&8192?16384:0); };
+        for (unsigned seat=0;seat<2;++seat) {
+            const auto value = menu.action ? 0 : values[seat];
+            focused_[seat] = room_->Rules().focus && (value&64);
+            th03_classic_touch(seat,(value>>40)&1,(value>>44)&1,(value>>41)&1,
+                               axis(value>>12),axis(value>>26));
+        }
+        th03_classic_assist_pair(focused_[0],focused_[1]);
+        th03_classic_speculative(speculative,replaying);
+        const int status=th03_classic_step_pair(native.first,native.second,native.system,native.charge);
+        th03_classic_speculative(0,0);
+        if (speculative && (status || th03_classic_boundary() || th03_classic_scene()!=9 || th03_classic_paused()))
+            return false;
+        if (status<0 || status==5) throw std::runtime_error("TH03 room step failed "+std::to_string(status));
+        commands.resize(th03_classic_audio_command_count());
+        if (!commands.empty()) std::memcpy(commands.data(),th03_classic_audio_commands(),commands.size()*4);
+        return status==0;
+    }
+    void Publish(const pc98::RoomFrame& frame,bool audible) override {
+        const auto& commands = commands_[frame.frame%16];
+        if (!commands.empty()) std::memcpy(th03_classic_audio_commands(),commands.data(),commands.size()*4);
+        if (th03_classic_audio_commit(int(commands.size()))!=0)
+            throw std::runtime_error("TH03 confirmed audio failed");
+        if (audible) {
+            const auto* data=static_cast<const std::byte*>(th03_classic_audio());
+            const auto count=th03_classic_audio_frames()*8;
+            if (count) pcm_.insert(pcm_.end(),data,data+count);
+        }
+    }
+    bool RoomFrame(const pc98::Input& input,unsigned buttons,bool playing,pc98::Audio& output) {
+        std::uint64_t value=buttons;
+        if (!(th03_classic_options()&1)) value|=1024;
+        if (playing && pointer_) {
+            const auto axis=[](float& distance) {
+                const int move=int(std::clamp(distance,-8192.f,8191.f));
+                distance-=move;
+                return std::uint64_t(move&16383);
+            };
+            value|=(axis(dx_)<<12)|(axis(dy_)<<26)|(1ull<<40)|
+                   (std::uint64_t(input.unlimited)<<41)|(std::uint64_t(begin_)<<44);
+            begin_=false;
+        }
+        pcm_.clear();
+        if (!room_->Advance(*this,value,input)) return false;
+        output={pcm_.data(),int(pcm_.size()),th03_classic_master_volume()/100.f};
+        return true;
+    }
+#endif
 public:
+#ifdef EAGLER_PC98_ROOM
+    void Attach(pc98::Room* room) {
+        room_=room;
+        alwaysHitbox_=room_->Rules().hitboxes;
+        if (th03_classic_step_pair(0,0,0,0)!=0 || th03_classic_scene()!=3)
+            throw std::runtime_error("TH03 selection unavailable");
+        th03_classic_defer_audio();
+    }
+#endif
     explicit Session(bool show) : alwaysHitbox_(show) {}
     ~Session() override { th03_classic_destroy(); th03::runtime_font::Install(nullptr); }
 
-    void SetVolumes(int music, int effects) override { th03::host::SetVolumes(music, effects); }
+    void SetVolumes(int music, int effects) override {
+#ifdef EAGLER_PC98_ROOM
+        music_=music;
+        effects_=effects;
+#endif
+        th03::host::SetVolumes(music, effects);
+    }
     void Cancel() override {
         pointer_.reset();
         dx_ = dy_ = 0;
@@ -80,6 +193,9 @@ public:
     }
 
     void Pointer(int type, int id, float x, float y) override {
+#ifdef EAGLER_PC98_ROOM
+        if (room_ && room_->Pointer(type,x,y)) return;
+#endif
         if (type == 0) {
             if (pointer_) { pulse_ |= 128; return; }
             pointer_ = id;
@@ -128,6 +244,9 @@ public:
         bomb_ = input.bombs;
         escape_ = input.escapes;
         if (playing && (input.touch ? input.fire : pointer_.has_value())) first |= 512;
+#ifdef EAGLER_PC98_ROOM
+        if (room_) return RoomFrame(input,first,playing,output);
+#endif
         const auto applyTouch = [&] {
             const int x = int(std::clamp(dx_, -8192.f, 8191.f)), y = int(std::clamp(dy_, -8192.f, 8191.f));
             th03_classic_touch(0, playing && pointer_, begin_, input.unlimited, x, y);
@@ -196,6 +315,9 @@ public:
         if constexpr (versus) marker(1, th03_classic_point_x2(), th03_classic_point_y2());
         SDL_SetRenderScale(renderer, 1, 1);
         SDL_SetRenderViewport(renderer, nullptr);
+#ifdef EAGLER_PC98_ROOM
+        if (room_) room_->Overlay(renderer);
+#endif
     }
 };
 
@@ -212,11 +334,22 @@ int Play(pc98::Options options) {
         current = &font;
         th03::runtime_font::Install([](unsigned c, bool unicode, std::uint8_t* glyph) { current->Draw(c, unicode, glyph); });
     } else th03::runtime_font::Install(nullptr);
+#ifdef EAGLER_PC98_ROOM
+    auto* room=options.room;
+    if (room) {
+        room->Connect();
+        if (!th03_classic_room_rank(room->Rules().difficulty)) throw std::runtime_error("Invalid rank");
+        th03_classic_room_seed(room->Rules().seed);
+    }
+#endif
     Session game(options.alwaysHitbox);
     th03_classic_external_music(!options.music);
     th03_classic_story_language(options.language == "en" ? 2 : options.language == "zh-CN" ? 3 : options.language == "zh-TW" ? 4 : 1);
     const auto created = versus ? th03_classic_create_versus() : th03_classic_create();
     if (created != 1) throw std::runtime_error("Cannot open TH03 content " + std::to_string(created));
+#ifdef EAGLER_PC98_ROOM
+    if (room) game.Attach(room);
+#endif
     pc98::Run(game, options, {gameId, 9328.0 / 526315.0, {SDL_AUDIO_S32, 2, 48000}});
     return 0;
 }
@@ -224,18 +357,33 @@ int Play(pc98::Options options) {
 
 int main(int argc, char** argv) {
     pc98::Options options;
+#ifdef EAGLER_PC98_ROOM
+    options.allowRoom=true;
+    if (argc==2 && std::string_view(argv[1])=="--room-generation")
+        return pc98::Room::PrintGeneration(3,EAGLER_NATIVE_TARGET);
+#endif
     if (!pc98::ParseOptions(options, argc, argv)) {
         std::fprintf(stderr, "%s --content DIRECTORY_OR_DATA [--archive FILE] [--save DIRECTORY] [--fonts DIRECTORY] "
                              "[--language ja|en|zh-CN|zh-TW] [--no-music] [--no-vsync] [--fullscreen] [--always-hitbox]\n", gameId);
         return 2;
     }
+#ifdef EAGLER_PC98_ROOM
+    std::unique_ptr<pc98::Room> prepared;
+    if (!pc98::Room::Prepare(options,3,EAGLER_NATIVE_TARGET,prepared)) return 1;
+#endif
     if (!SDL_Init(SDL_INIT_VIDEO | SDL_INIT_GAMEPAD)) {
         SDL_LogError(SDL_LOG_CATEGORY_APPLICATION, "Cannot open SDL: %s", SDL_GetError());
         return 1;
     }
     SDL_InitSubSystem(SDL_INIT_AUDIO);
     int result = 1;
-    try { result = Play(std::move(options)); }
+    try {
+#ifdef EAGLER_PC98_ROOM
+        auto room=std::move(prepared);
+        options.room=room.get();
+#endif
+        result = Play(std::move(options));
+    }
     catch (const std::exception& error) { SDL_LogError(SDL_LOG_CATEGORY_APPLICATION, "%s", error.what()); }
     SDL_Quit();
     return result;

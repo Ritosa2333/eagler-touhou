@@ -1,13 +1,16 @@
 #include "TitleSession.hpp"
+#include "MainSettings.hpp"
 #include "TitleRenderer.hpp"
 #include "StageSession.hpp"
 
 #include <eagler/io/Tha1Archive.hpp>
 #include <eagler/input/LauncherGamepad.hpp>
+#include <eagler/input/SdlJoystick.hpp>
 #include <eagler/input/LauncherTouch.hpp>
 #include <eagler/presentation/SdlSwapInterval.hpp>
 #include <eagler/presentation/SdlGameViewport.hpp>
 #include <nlohmann/json.hpp>
+#include <algorithm>
 #include <filesystem>
 #include <stdexcept>
 #include <vector>
@@ -79,7 +82,8 @@ struct TitleSession::Impl {
     Display display;
     TitleRenderer renderer;
     StageSession stage;
-    std::string content;
+    MainSettings settings;
+    std::string content, save;
     int difficulty = 0;
     eagler::io::tha1::Archive archive{{openArchive}};
     int loading = 24, drawCount = 0, page = 0, selection = 0;
@@ -97,14 +101,12 @@ struct TitleSession::Impl {
         renderer.upload(bank, bytes);
     }
     void prepare() {
-        // Same initial mapping and defaults as OriginalMainSettingsStore.
-        const int mapping[] = {0, 1, 3, 2, 4};
-        int bgm = 100, se = 80;
-        eagler::audio::launcherVolume.Load(bgm, se);
-        require(th128_title_settings_restore(bgm, se, 0, mapping, 5), "title settings");
+        const auto seen = settings.load(save);
+        require(th128_title_settings_restore(settings.bgm, settings.se, settings.rapid,
+                                             settings.mapping.data(), settings.mapping.size()), "title settings");
         require(th128_title_music_catalog(musicCatalog.data(), unsigned(musicCatalog.size()), 1),
                 "musiccmt.txt");
-        require(th128_title_music_prepare(0), "music catalog");
+        require(th128_title_music_prepare(seen), "music catalog");
         prepared = true;
     }
     void draw(bool startup) {
@@ -127,6 +129,7 @@ struct TitleSession::Impl {
 TitleSession::TitleSession(const Options &options) : impl(std::make_unique<Impl>()) {
     auto &host = *impl;
     host.content = options.content;
+    host.save = options.save;
     if (!host.archive.open(options.archive))
         throw std::runtime_error(host.archive.error);
     host.display.open(options.noVsync);
@@ -149,6 +152,29 @@ int TitleSession::page() const { return impl->page; }
 int TitleSession::selection() const { return impl->selection; }
 int TitleSession::drawCount() const { return impl->drawCount; }
 bool TitleSession::ready() const { return impl->ready; }
+
+unsigned TitleSession::samplePad(SDL_Joystick *joystick, int configured, unsigned &buttons) const {
+    const bool stage = impl->stage.active(), keyConfig = !stage && page() == 4;
+    buttons = 0;
+    if (!keyConfig && configured >= 0) {
+        // Keep the launcher's semantic buttons separate from the raw KeyConfig page.
+        constexpr unsigned menu[] = {1, 2, 0, 256, 16, 32, 64, 128, 0, 1, 0, 0};
+        constexpr unsigned game[] = {1, 2, 8, 256, 16, 32, 64, 128, 0, 1, 512, 0};
+        unsigned held = 0;
+        for (int i = 0; i < 12; ++i)
+            if (configured & (1 << i))
+                held |= stage ? game[i] : menu[i];
+        return held;
+    }
+    std::array<std::int16_t, 5> mapping{0, 1, 2, 4, 9};
+    if (!stage)
+        std::copy(impl->settings.mapping.begin(), impl->settings.mapping.end(), mapping.begin());
+    constexpr eagler::input::JoystickLayout<5> menu{{1, 2, 0x80000, 0, 256}, 64, 128, 16, 32};
+    constexpr eagler::input::JoystickLayout<5> game{{1, 2, 512, 8, 256}, 64, 128, 16, 32};
+    const auto held = eagler::input::SampleJoystick(joystick, mapping, stage ? game : menu, buttons);
+    buttons &= 0x7fffffffu;
+    return keyConfig ? held & 0xf0 : held;
+}
 
 void TitleSession::startStage() {
     auto &host = *impl;
@@ -191,6 +217,8 @@ TitleSession::Action TitleSession::tick(unsigned held, unsigned pressed, unsigne
     host.ready = state.at("ready") == 1 && state.at("transitioning") == 0;
     if (host.ready && !host.prepared)
         host.prepare();
+    else if (host.prepared)
+        host.settings.sync(state);
     if (const auto serial = th128_title_sound_begin_window()) {
         const auto sound = Json::parse(th128_title_sound_window_state());
         require(th128_title_sound_ack_window(serial, sound.at("count"), sound.at("baseLow"),

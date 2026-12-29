@@ -18,19 +18,34 @@ bool AdvanceLifeTransfer(Counter& state, bool pressed, bool eligible) noexcept {
     state = Counter(taps * 32 + remaining);
     return false;
 }
-// The caller decides who is in range and eligible. Revivals come first,
-// then fewer lives. Equal candidates always use the lower seat.
+// The title supplies only eligible candidates, using its own coordinates.
+// Prefer revivals, then fewer lives, then the nearer player. Resolve a
+// remaining tie by seat, independently of iteration order.
 struct LifeRecipient {
     int seat = -1;
     bool revive = false;
     int lives = 0;
+    double distanceSquared = 0;
 
-    void consider(int id, bool needsRevival, int stock) noexcept {
+    void consider(int id, bool needsRevival, int stock, double distance = 0) noexcept {
+        const bool nearer = distance < distanceSquared || (distance == distanceSquared && id < seat);
         if (seat < 0 || (needsRevival && !revive) ||
-            (needsRevival == revive && (stock < lives || (stock == lives && id < seat))))
-            *this = {id, needsRevival, stock};
+            (needsRevival == revive && (stock < lives || (stock == lives && nearer))))
+            *this = {id, needsRevival, stock, distance};
     }
 };
+
+// Store only the donor's taps in rollback state. Query recipients on the
+// final edge, after any earlier donors in the same step have committed.
+// The title checks capacity, then applies both stock changes or neither.
+// Presentation of the gift must never deliver another life on arrival.
+template<class Counter, class Candidates, class Commit>
+bool TryLifeTransfer(Counter& state, bool pressed, bool donorReady, Candidates candidates, Commit commit) {
+    if (!AdvanceLifeTransfer(state, pressed, donorReady)) return false;
+    LifeRecipient recipient;
+    candidates(recipient);
+    return recipient.seat >= 0 && commit(recipient);
+}
 
 // Compare power in whole upgrade units without rounding either fraction.
 struct PowerRecipient {

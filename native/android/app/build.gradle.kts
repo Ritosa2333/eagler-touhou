@@ -57,6 +57,12 @@ android {
                 .orElse(runtimeCatalog.getValue("defaultRuntime") as String).get().split(",")
             require(runtimes.all { it in androidRuntimes }) { "Unsupported Android runtime" }
             arguments.addAll(listOf("-DEAGLER_ANDROID_PORT=${runtimes.joinToString(";")}", "-DBUILD_TESTING=OFF", "-DANDROID_STL=c++_shared", "-DEAGLER_ANDROID_ASSET_DIR=${runtimeAssets.get().asFile.absolutePath}"))
+            // Keep local source paths opt-in and use the CMake names.
+            for (name in listOf("TH98PORT_DIR", "FETCHCONTENT_SOURCE_DIR_ZLIB", "TH03_SOURCE", "WABT_ROOT")) {
+                providers.gradleProperty(name).orNull?.takeIf { it.isNotBlank() }?.let { path ->
+                    arguments.add("-D$name=${file(path).absolutePath}")
+                }
+            }
             var withRooms = false
             for ((runtime, entry) in androidRuntimes) {
                 val room = entry.getValue("room") as String

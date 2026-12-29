@@ -1,5 +1,6 @@
 #include "NativeHost.hpp"
 #include "Versus.hpp"
+#include "Replay.hpp"
 #include "OrderedOutput.hpp"
 #include "RoomSetup.hpp"
 
@@ -12,6 +13,7 @@
 #include <eagler/netplay/RoomHost.hpp>
 #include <algorithm>
 #include <cstdio>
+#include <cstdlib>
 #include <cstring>
 #include <deque>
 #include <stdexcept>
@@ -58,11 +60,21 @@ class Room final : public FrameSource {
     OrderedOutput output;
     std::unique_ptr<Netplay::NativeRoomSocket> relay;
     std::unique_ptr<Netplay::NativeSpectatorSender> sender;
+    std::unique_ptr<Replay> replay;
     std::unique_ptr<Versus> players;
     std::unique_ptr<Observer> observer;
     std::deque<Packet> pending;
     Uint64 received = 0;
     bool publishing = false;
+    const bool trace = std::getenv("TH19_TEST_ROOM_TRACE") != nullptr;
+    Word reported = 0;
+
+    void progress(Word confirmed) {
+        if (trace && confirmed >= reported + 60) {
+            reported = confirmed;
+            std::printf("TH19_ROOM_FRAME %s %u\n", observer ? "observer" : "player", confirmed);
+        }
+    }
 
     void stopPublishing() {
         publishing = false;
@@ -114,9 +126,20 @@ class Room final : public FrameSource {
             return;
         }
         th19_touch_side(setup.launch.seat);
+        replay = std::make_unique<Replay>();
         players = std::make_unique<Versus>(
             setup.match, setup.launch.seat, [this](const Packet &p) { output.send(p); },
-            [this](const Packet &p) { publish(p); });
+            [this](const Packet &p) { publish(p); },
+            [this](const Packet &p) {
+                if (!replay)
+                    return;
+                try {
+                    replay->append(p);
+                } catch (const std::exception &error) {
+                    SDL_LogWarn(SDL_LOG_CATEGORY_APPLICATION, "TH19 recording stopped: %s", error.what());
+                    replay.reset();
+                }
+            });
         Netplay::RoomCapabilities capabilities;
         capabilities.singleOrderedChannel = true;
         output.transport.Connect(setup.signal, "th19", setup.launch.seat, 2, false, {}, capabilities);
@@ -149,6 +172,7 @@ class Room final : public FrameSource {
         for (unsigned i = 0; i < ticks; ++i)
             if (!observer->step(i + 1 == ticks))
                 return false;
+        progress(observer->frame());
         return true;
     }
 
@@ -173,6 +197,9 @@ class Room final : public FrameSource {
             received = SDL_GetTicks();
         }
         players->step(focused ? sample(setup.launch.seat) : Input{});
+        progress(players->confirmed());
+        if (auto report = setup.takeStats(players->stats(), host->OwnsRoom()); !report.is_null())
+            host->Connection()->Send(std::move(report));
         flush();
         return players->phase() != Versus::Phase::Complete;
     }
@@ -191,6 +218,14 @@ class Room final : public FrameSource {
         if (host)
             host->Finish();
         host.reset();
+        if (replay) {
+            try {
+                replay->save(host_path("/save/replay"));
+            } catch (const std::exception &error) {
+                SDL_LogWarn(SDL_LOG_CATEGORY_APPLICATION, "TH19 replay not saved: %s", error.what());
+            }
+            replay.reset();
+        }
     }
 };
 } // namespace

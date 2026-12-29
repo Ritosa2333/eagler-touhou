@@ -1,3 +1,4 @@
+import {multiplayerProgram} from '../../../common/families/pc98/runtime-program.mjs';
 import {printPC98Inputs} from '../../../tools/build/pc98-inputs.mjs';
 import {exportPC98Disks} from '../../../tools/build/pc98-disks.mjs';
 import {adaptPC98Practice} from '../../../common/browser/adapt-pc98-practice.mjs';
@@ -166,7 +167,7 @@ const manifestBytes=Buffer.from(JSON.stringify({schema:DATA_SCHEMA,game:'th04',f
 await writeFile(resolve(content,'th04.data'),Buffer.concat([header,manifestBytes,...payload]));
 await exportPC98Disks({game:'th04',output:content,entries,payload});
 const identities={};for(const name of [...new Set(runtime)].sort()){const bytes=await readFile(resolve(output,name));identities[name]={bytes:bytes.length,sha256:sha(bytes)};}
-await writeFile(resolve(output,'manifest.json'),JSON.stringify({game:'th04',protocol:'eagler-touhou/1',features:{thprac:false,languages:false,focusHitbox:false},files:identities},null,2)+'\n');
+await writeFile(resolve(output,'manifest.json'),JSON.stringify({game:'th04',protocol:'eagler-touhou/1',multiplayer:multiplayerProgram('th04',identities),features:{thprac:false,languages:false,focusHitbox:false},files:identities},null,2)+'\n');
 const manifestFile=await readFile(resolve(output,'manifest.json'));identities['manifest.json']={bytes:manifestFile.length,sha256:sha(manifestFile)};
 await writeFile(resolve(output,'runtime-files.json'),JSON.stringify({schema:'eagler-touhou/runtime-directory/1',files:identities},null,2)+'\n');
 await writeFile(resolve(content,'source.json'),JSON.stringify({schema:'eagler-touhou/pc98-import/1',upstream:'https://github.com/IxinorTyan/th04-coop-lab',revision,sourceInputs:input,dataLayout:'sha256-'+sha(JSON.stringify(DATA_LAYOUT_SPEC)),adaptation:'ports/th04/web'},null,2)+'\n');

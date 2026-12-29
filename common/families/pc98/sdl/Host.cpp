@@ -110,6 +110,9 @@ bool ParseOptions(Options& options, int argc, char** argv) {
         if (key == "--fullscreen") options.fullscreen = true;
         else if (key == "--no-vsync") options.vsync = false;
         else if (key == "--no-music") options.music = false;
+#ifndef __ANDROID__
+        else if (key == "--launcher-room" && options.allowRoom && !options.launcherRoom) options.launcherRoom=true;
+#endif
         else if (key == "--always-hitbox") options.alwaysHitbox = true;
         else {
             if (++i == argc) return false;
@@ -117,6 +120,9 @@ bool ParseOptions(Options& options, int argc, char** argv) {
             if (key == "--content") options.content = Utf8Path(value);
             else if (key == "--archive") options.archive = Utf8Path(value);
             else if (key == "--save") options.save = Utf8Path(value);
+#ifdef __ANDROID__
+            else if (key == "--room-json" && options.allowRoom && options.roomJson.empty()) options.roomJson=value;
+#endif
             else if (key == "--touch-config") options.touchConfig = value;
             else if (key == "--fonts") options.fonts = value;
             else if (key == "--language") options.language = value;

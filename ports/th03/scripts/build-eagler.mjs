@@ -1,3 +1,5 @@
+import {reactorInputs} from '../../../common/families/pc98/room/build-web.mjs';
+import {multiplayerProgram} from '../../../common/families/pc98/runtime-program.mjs';
 import {compressTh03File} from '../../../launcher/lib/th03-brotli.mjs';
 import {createHash} from 'node:crypto';
 import {readFile,writeFile,mkdir,readdir,copyFile,mkdtemp,rename,rm} from 'node:fs/promises';
@@ -22,7 +24,8 @@ if(args['print-inputs']){
  const adapters=(await readdir(core)).filter(name=>/^apply[-_].*\.py$|\.(?:hpp|inc)$/.test(name));
  await printRuntimeInputs({workspace:port,root:port,
   sources:[resolve(port,'src/Classic.cpp'),resolve(core,'visual.cpp')],
-  headers:['src/Classic.hpp','src/Controls.hpp',...staticRuntimeFiles.map(([,source])=>source),...['build-visual.ps1',...adapters].map(name=>resolve(core,name)),
+  headers:[...reactorInputs,
+   '../../common/families/pc98/runtime-execution.mjs','../../common/families/pc98/runtime-program.mjs','src/Classic.hpp','src/Controls.hpp',...staticRuntimeFiles.map(([,source])=>source),...['build-visual.ps1',...adapters].map(name=>resolve(core,name)),
    'scripts/build-eagler.mjs','source-import.json','../../launcher/lib/th03-brotli.mjs','../../tools/build/runtime-inputs.mjs'],
   flags:['game=th03','assembly=managed-import','native-core=external-precompiled']});
 }
@@ -70,7 +73,7 @@ try{
  const manifestBytes=Buffer.from(JSON.stringify({schema:DATA_SCHEMA,game:'th03',files:entries})),header=Buffer.alloc(12);header.write(DATA_MAGIC);header.writeUInt32LE(manifestBytes.length,8);await writeFile(resolve(content,'th03.data'),Buffer.concat([header,manifestBytes,...payload]));
  await compressTh03File(resolve(output,'native-classic.wasm'));await compressTh03File(resolve(content,'th03.data'));
  const identities={};for(const name of runtime.sort()){const bytes=await readFile(resolve(output,name));identities[name]={bytes:bytes.length,sha256:hash(bytes)};}
- await writeFile(resolve(output,'manifest.json'),JSON.stringify({game:'th03',protocol:'eagler-touhou/1',features:{thprac:false,languages:false,focusHitbox:false},files:identities},null,2)+'\n');const m=await readFile(resolve(output,'manifest.json'));identities['manifest.json']={bytes:m.length,sha256:hash(m)};await writeFile(resolve(output,'runtime-files.json'),JSON.stringify({schema:'eagler-touhou/runtime-directory/1',files:identities},null,2)+'\n');
+ await writeFile(resolve(output,'manifest.json'),JSON.stringify({game:'th03',protocol:'eagler-touhou/1',multiplayer:multiplayerProgram('th03',identities),features:{thprac:false,languages:false,focusHitbox:false},files:identities},null,2)+'\n');const m=await readFile(resolve(output,'manifest.json'));identities['manifest.json']={bytes:m.length,sha256:hash(m)};await writeFile(resolve(output,'runtime-files.json'),JSON.stringify({schema:'eagler-touhou/runtime-directory/1',files:identities},null,2)+'\n');
  await writeFile(resolve(content,'source.json'),JSON.stringify({schema:'eagler-touhou/pc98-import/1',upstream:'https://github.com/christianazinn/th98port',dataLayout:'sha256-'+hash(JSON.stringify(DATA_LAYOUT_SPEC)),adaptation:'native-th03'},null,2)+'\n');
  const destination=args['output-root']?resolve(args['output-root']):port;
  await mkdir(destination,{recursive:true});

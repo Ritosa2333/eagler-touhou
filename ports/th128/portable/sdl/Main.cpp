@@ -4,7 +4,6 @@
 #include <eagler/input/LauncherGamepad.hpp>
 #include <eagler/input/LauncherKeyboard.hpp>
 #include <eagler/input/NativeTouch.hpp>
-#include <eagler/input/SdlJoystick.hpp>
 #include <eagler/input/SdlWindowInput.hpp>
 #include <eagler/input/TouchController.hpp>
 #include <eagler/presentation/FrameDeadline.hpp>
@@ -54,7 +53,7 @@ struct Pad {
     }
     void handle(const SDL_Event &event) {
         eagler::input::Gamepads().Handle(event);
-        if (!joystick && event.type == SDL_EVENT_JOYSTICK_ADDED && !eagler::input::Gamepads().Enabled())
+        if (!joystick && event.type == SDL_EVENT_JOYSTICK_ADDED)
             joystick = SDL_OpenJoystick(event.jdevice.which);
         if (joystick && event.type == SDL_EVENT_JOYSTICK_REMOVED &&
             SDL_GetJoystickID(joystick) == event.jdevice.which) {
@@ -62,22 +61,8 @@ struct Pad {
             joystick = nullptr;
         }
     }
-    unsigned sample(unsigned &buttons) {
-        const int configured = eagler::input::GameplayPad(-1);
-        if (configured >= 0) {
-            const unsigned map[] = {1, 2, 8, 256, 16, 32, 64, 128, 512, 512, 512, 0};
-            unsigned bits = 0;
-            for (int i = 0; i < 12; ++i)
-                if (configured & (1 << i))
-                    bits |= map[i];
-            return bits;
-        }
-        constexpr std::array<std::int16_t, 5> mapping{0, 1, 3, 2, 4};
-        constexpr eagler::input::JoystickLayout<5> actions{{1, 2, 512, 0, 256}, 64, 128, 16, 32};
-        return eagler::input::SampleJoystick(joystick, mapping, actions, buttons);
-    }
 };
-unsigned input(Pad &pad, unsigned &buttons) {
+unsigned input(Pad &pad, const TitleSession &title, unsigned &buttons) {
     eagler::touch::SyncControls(gestures);
     if (eagler::touch::CapturesInput())
         return 0;
@@ -86,7 +71,7 @@ unsigned input(Pad &pad, unsigned &buttons) {
     const auto down = [&](int code, SDL_Scancode scan) {
         return keys[scan] || touch.keys[code] || eagler::touch::KeyDown(code);
     };
-    unsigned held = pad.sample(buttons);
+    unsigned held = title.samplePad(pad.joystick, eagler::input::GameplayPad(-1), buttons);
     if (down(90, SDL_SCANCODE_Z))
         held |= 1;
     if (down(88, SDL_SCANCODE_X))
@@ -167,8 +152,8 @@ int run(int argc, char **argv) {
         if (background || unfocused)
             continue;
         unsigned buttons = 0;
-        const auto held = input(pad, buttons);
-        const auto action = title.tick(held, held & ~previous, buttons & 0x7fffffffu);
+        const auto held = input(pad, title, buttons);
+        const auto action = title.tick(held, held & ~previous, buttons);
         previous = held;
         if (!eagler::touch::Healthy())
             return 1;

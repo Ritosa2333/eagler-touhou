@@ -32,10 +32,10 @@
 
 红魔乡和[妖妖梦](#th07)各有一套源码，普通版与多人版分别编译。两作都要初始化 SDL、SDL_image 和 SDL_ttf 子模块。两作都已检出时，在仓库根运行 `git submodule update --init --recursive -- ports/th06/vendored ports/th07/vendored`。Web 编译不需要游戏数据，运行红魔乡时再挂载原版六个 DAT，例如 `紅魔郷CM.DAT`，另外五个把 `CM` 换成 `ED`、`IN`、`MD`、`ST`、`TL`。
 
-改动公共代码时有两项容易漏验。
+两作的核心检查在仓库根运行 `node tools/ports/required-tests.mjs tests/th06/core.test.mjs tests/th07/core.test.mjs`。两作都要另查普通版隔离和中途观战。
 
 - 装有 SDL3、SDL3_image 和 SDL3_ttf 开发包的 Linux 上，在仓库根运行 [`node tests/runtime/build-normal-isolated.mjs`](../tests/runtime/build-normal-isolated.mjs)，剥离多人源码后分别编译两作普通版。
-- [两作旁观检查](../ports/th07/tests/netplay-spectator-natural-browser.py)的首个参数为作品号。`--join-stage=5` 和 `--join-frame=1800` 可检查切关后中途加入。红魔乡还要看最后一帧播完能否进入本地结算、署名和保存录像。[结算与音乐定位记录](../archive/th06-spectator-browser-20261026/2026-10-26-spectator-browser.md)
+- [两作旁观检查](../tests/th07/netplay-spectator-natural-browser.py)的首个参数为作品号。`--join-stage=5` 和 `--join-frame=1800` 可检查切关后中途加入。红魔乡还要看最后一帧播完能否进入本地结算、署名和保存录像。[结算与音乐定位记录](../archive/th06-spectator-browser-20261026/2026-10-26-spectator-browser.md)
 
 ## th07
 
@@ -121,7 +121,7 @@ th14、th15、th17 的多人程序都能以 `--room FILE` 读取大厅开局时�
 
 ### th143 原生拍照与预览
 
-Windows、Android 和 Web 共用 [BootRuntime](../ports/th143/cpp/core/BootRuntime.cpp)。原生端通过 QuickJS-NG 运行随包固定模块。SDL 入口用 `--archive`、`--content` 和 `--save` 指定归档、资源和存档。可读取已有预览，新通关预览只保留到本局会话结束。网页的练习菜单和独立录像播放器尚未接入原生端。
+Windows、Android 和 Web 共用 [BootRuntime](../ports/th143/cpp/core/BootRuntime.cpp)。原生端通过 QuickJS-NG 运行随包固定模块。SDL 入口用 `--archive`、`--content` 和 `--save` 指定归档、资源和存档。两种宿主都能在通关后把脚本捕获的预览写入存档目录的 `scXX_YY.dat`，再进入场景选择时按通关记录读取。网页的练习菜单和独立录像播放器尚未接入原生端。
 
 桌面需要 CMake 3.27、SDL3、SDL3_image、SDL3_ttf、FreeType 和 GLES 3。离线构建用 `-DFETCHCONTENT_SOURCE_DIR_TH143_QJS=PATH` 指向 [QuickJS-NG 0.12.1](../ports/th143/CMakeLists.txt)。Android 由[公共入口](../common/android/)选择 th143。以下各目录在仓库外指定。
 
@@ -132,9 +132,11 @@ cmake --install BUILD --prefix INSTALL --component NativeRuntime
 cmake -S tests/th143 -B CHECK -G Ninja
 cmake --build CHECK --target th143-native-test
 node tests/th143/native-check.mjs CHECK/th143-native-test INSTALL
+node --test tests/th143/scene-preview.test.mjs
+node tests/th143/web-preview.mjs ports/th143/web
 ```
 
-检查用合成色块验证旋转、越界取样、浮层、预览和重试清理，并用网页读回成绩与触控录像。它没有运行零售关卡。
+检查用合成色块验证旋转、越界取样、浮层、预览和重试清理，并用网页读回成绩、通关预览与触控录像。用 `EAGLER_CHROME_PATH` 指定 Chromium，另验损坏的预览。它没有运行零售关卡。
 
 ## th15
 
@@ -158,7 +160,21 @@ node tests/th143/native-check.mjs CHECK/th143-native-test INSTALL
 
 兽王园普通版与双人对战共用[程序源码](../ports/th19/scripts/build-runtime.mjs)和 [1.10c 数据](../ports/th19/game-resources.json)，分开打包、分开存档。两种模式共用本作按键方案。X 蓄力，松开释放，C 使用 Bomb。房主改规则后双方要重新准备，两人的初始生命数必须一致。
 
-网页 `.rpy` 是[扩展输入录像](../ports/th19/web/sdl-runtime/th19-recording.mjs)，不能据此认定原版可读。录像和旁观只接收已确认输入。双方要报告同一完赛帧和胜方，才更新比分。排查时先确认[对局是否真正进入战斗](../ports/th19/web/sdl-runtime/replay-session.mjs)，只完成选角和倒计时就退出不会保存录像。[原版格式核对](../archive/th19-gameplay-20261105/story-rank-and-replay-audit.md)
+网页与原生多人版录制的 `.rpy` 为 `eagler-touhou/th19-replay/2`，由网页播放。这是[扩展输入录像](../ports/th19/web/sdl-runtime/th19-recording.mjs)，不能据此认定原版可读。录像和旁观只接收已确认输入。双方要报告同一完赛帧和胜方，才更新比分。排查时先确认[对局是否真正进入战斗](../ports/th19/web/sdl-runtime/replay-session.mjs)，只完成选角和倒计时就退出不会保存录像。[原版格式核对](../archive/th19-gameplay-20261105/story-rank-and-replay-audit.md)
+
+混合房间要让原生包引用同一份已冻结的网页多人包。网页核对入口和模块所在目录、多人清单及房间的 `runtimeGeneration`，用该版本号握手、观战和保存录像。独立目录沿用 `manifest.json` 的 `buildId`。旧网页录像也要匹配当前清单的 `buildId`，跨版本回放请保留录制时的程序。
+
+按[Web 开发指南](dev/web.md)准备启动器依赖。设置 `TH19_EMSDK` 和本机 `TH19_TEST_ARCHIVE`，后者指向 `th19.dat`。在仓库根运行以下命令，核对普通版、多人版、实际数据和帧模块。若只检查源码，运行 `node tools/ports/required-tests.mjs tests/th19/source`。
+
+```sh
+export TH19_BUILD_DIR="$PWD/artifacts/th19/objects"
+export TH19_TEST_RUNTIME="$PWD/artifacts/th19/multiplayer"
+TH19_OUTPUT_DIR="$PWD/artifacts/th19/normal" node ports/th19/scripts/build-runtime.mjs --release
+TH19_PACKAGE_DIR="$TH19_TEST_RUNTIME" node ports/th19/portable/package-eagler.mjs --multiplayer
+node tools/ports/required-tests.mjs tests/th19
+```
+
+可单独运行[浏览器检查](../tests/th19/browser)。用 `TH19_HOST=127.0.0.1 npm start` 在 `ports/th19` 启动开发服务器，再从根目录运行 `node tests/th19/browser/recording-browser-smoke.mjs --url=http://127.0.0.1:PORT/`，将 PORT 换成实际端口。
 
 ## th20
 

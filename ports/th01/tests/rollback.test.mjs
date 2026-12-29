@@ -64,7 +64,7 @@ test('late remote input triggers bounded repair for two and three players',()=>{
     }
     q.capture(0);assert.equal(q.peek(),null,'prediction cannot exceed the safety window');
     q.receive(1,1,1);assert.equal(q.dirty,1);q.rewind(1);
-    assert.equal(q.peek()[1],1);q.commit(q.peek());assert.equal(q.predicted(1,2),1);
+    assert.equal(q.peek()[1],1);q.commit(q.peek());assert.equal(q.peek()[1],1);
   }
 });
 

@@ -1,6 +1,9 @@
 // SDL native files, UTF-8 paths and atomic profile/replay replacement.
 // Adapted from saekaze/th12-switch (CC0-1.0); see source.json.
 #include "Platform.hpp"
+#ifdef TH12_PREPARED_CONTENT
+#include "Content.hpp"
+#endif
 #include <SDL3/SDL.h>
 #include <cstdarg>
 #include <ctime>
@@ -79,16 +82,31 @@ void log(const char* fmt,...){
     std::fprintf(stderr,"%s\n",line);
     if(log_file){std::fprintf(log_file,"%s\n",line);std::fflush(log_file);}
 }
-bool exists(const std::string& path){std::error_code ec;return fs::exists(native_path(path),ec);}
+bool exists(const std::string& path){
+#ifdef TH12_PREPARED_CONTENT
+    if(prepared::mounted.find(path))return true;
+#endif
+    std::error_code ec;return fs::exists(native_path(path),ec);
+}
 bool make_directory(const std::string& path){std::error_code ec;const auto p=native_path(path);return fs::create_directories(p,ec)||fs::is_directory(p,ec);}
 std::vector<std::string> list_files(const std::string& folder){
     std::vector<std::string> names;std::error_code ec;
+#ifdef TH12_PREPARED_CONTENT
+    if(prepared::mounted.list(folder,names))return names;
+#endif
     for(fs::directory_iterator it(native_path(folder),ec),end;!ec&&it!=end;it.increment(ec)){
         const auto name=utf8(it->path().filename());if(!name.empty()&&name[0]!='.')names.push_back(name);
     }
     std::sort(names.begin(),names.end());return names;
 }
 bool read_file(const std::string& path,std::vector<u8>& data,u64 limit){
+#ifdef TH12_PREPARED_CONTENT
+    if(const auto* file=prepared::mounted.find(path)){
+        if(file->size()>limit)return false;
+        data=*file;
+        return true;
+    }
+#endif
     FILE* f=open_file(path,"rb");if(!f)return false;
     if(std::fseek(f,0,SEEK_END)!=0){std::fclose(f);return false;}
     const long size=std::ftell(f);std::rewind(f);

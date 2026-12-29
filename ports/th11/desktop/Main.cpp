@@ -59,14 +59,21 @@ bool parse(int argc,char** argv){
             config.locale=value=="ja"?2:value=="en"?1:0;
         else return false;
     }
-    if(eagler::io::OutputAliasesInput(config.frame_times,
-                                    {config.replay, config.archive, config.touch_config})){
+    if(!config.valid_output()){
         std::fputs("Frame-time output refers to an input file\n",stderr);
         return false;
     }
     return !config.content.empty()&&(config.demo<0||config.replay.empty())&&
         (!config.stage||!config.replay.empty())&&(config.playback()||(!config.pace_replay&&!config.logic_only&&config.frame_times.empty()));
 }
+}
+
+bool Options::valid_output() const {
+    if(frame_times.empty())return true;
+    return !eagler::io::OutputAliasesInput(frame_times,{
+        replay, touch_config, archive.empty()?content/"th11.dat":archive,
+        content/"msgothic.ttc", content/"fonts/msgothic.ttc", content/"unifont.otf",
+        content/"fonts/codepages.bin", content/"fonts/cp932.bin"});
 }
 
 const Options& options(){return config;}

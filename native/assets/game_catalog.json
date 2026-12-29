@@ -965,7 +965,13 @@
     "data": {
       "name": "th12.dat",
       "bytes": 31320247,
-      "sha256": "dca82df072ba51c4b74c3d41ea1cbdcb91f709ce7cfea23599ee52caa34f2d72"
+      "sha256": "dca82df072ba51c4b74c3d41ea1cbdcb91f709ce7cfea23599ee52caa34f2d72",
+      "prepared": {
+        "name": "th12.data",
+        "bytes": 88852083,
+        "sha256": "bedf5456e7aa7a1db673dfca410aa97f35fbefefcd08997b3d64fa62e736fcc4",
+        "layout": "sha256-94ee7257f452f635041170f868a8229c9deef1fc647e1897ca03adb328dd57df"
+      }
     },
     "files": {
       "score": "scoreth12.dat",

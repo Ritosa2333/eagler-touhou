@@ -27,7 +27,6 @@
 #include <emscripten.h>
 #include <emscripten/html5.h>
 #else
-#include <eagler/io/OutputPath.hpp>
 #include "Host.hpp"
 #include <eagler/presentation/SdlPresentationPacer.hpp>
 #include <eagler/presentation/SdlSwapInterval.hpp>
@@ -1021,7 +1020,7 @@ int run_replay(){
     }
     if(!app.error.empty())SDL_LogError(SDL_LOG_CATEGORY_APPLICATION,"%s",app.error.c_str());
     if(!config.frame_times.empty()){
-        if(eagler::io::OutputAliasesInput(config.frame_times,{config.replay,config.archive,config.touch_config}))return 1;
+        if(!config.valid_output())return 1;
         std::ofstream file(config.frame_times,std::ios::binary|std::ios::trunc);
         file<<"tick,stage,replay_frame,work_ns,active_gameplay,score_stored\n";
         for(size_t i=0;i<samples.size();++i){

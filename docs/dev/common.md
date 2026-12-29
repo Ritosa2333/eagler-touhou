@@ -24,8 +24,8 @@ C++ 从[公开头](../../common/include/eagler/)选接口，在[构建定义](..
 
 | 接入点 | 何时推进和交付 |
 | --- | --- |
-| [PC-98 网页帧接口](../../common/families/pc98/rollback-bridge.cpp) | th02 在调用内完成单步。th01、th04 派给 Worker 后收到更正仍可触发重演，确认范围止于已完成且没有分歧的帧 |
-| [th19 原生对战](../../ports/th19-mp/Versus.cpp) | 保留选角与 T19N 的 300 帧收包窗口。未来输入到达模拟帧才进入公共历史。战斗可预测短按，触控位移、炸弹和暂停只生效一次。纠正时遇到不可预测的场景边界就结束重演，逐帧提交已确认的音效和 T19S 观战记录。网页仍用本作的 RollbackSession |
+| [PC-98 网页帧接口](../../common/families/pc98/rollback-bridge.cpp) | th02 在调用内完成单步，th03 区分锁步和显示后纠正，重演每席的蓄力状态。th01、th04 派给 Worker 后收到更正仍可触发重演，确认范围止于已完成且没有分歧的帧 |
+| [th19 原生对战](../../ports/th19-mp/Versus.cpp) | 保留选角与 T19N 的 300 帧收包窗口。未来输入到达模拟帧才进入公共历史。战斗可预测短按，触控位移、炸弹和暂停只生效一次。纠正时遇到不可预测的场景边界就结束重演，逐帧提交已确认的音效和 T19S 观战记录。[网页双人版](../../ports/th19/web/sdl-runtime/rollback-session.mjs)也通过帧模块管理锁步和回滚，复验方法见[兽王园](../games.md#th19) |
 | [th128 同场合作](../../ports/th128-mp/runtime/coop-lockstep.mjs) | 两至三席共用关卡快照，每次重开另建输入历史。[联机模块](../../ports/th128-mp/transport/frames.cpp)从首个分歧帧恢复，重演完成后逐帧发布确认效果。旧双人竞速有独立的传输与录像协议 |
 
 ## 跨端契约
@@ -125,6 +125,7 @@ Flutter 把资源、存档和偏好交给同一应用的 `:game` 进程。该进
 [运行库目录](../../common/android/assets/android-runtimes.json)记录 Android 的构建目标、房间策略和启动参数。[Gradle](../../native/android/app/build.gradle.kts)从中选择目标。例如 th10 单人和多人共用 DATA，分别加载 `libth10.so` 与 `libth10mp.so`。th09 的两种模式共用一个库。桌面入口与该目录的现有关联见[交付指南](../design/delivery.md#android)。
 
 - 按[原生启动器](native.md#本地运行)准备 Flutter。应用使用 Android SDK 36、NDK 28.2.13676358、CMake 3.31.6、JDK 21 和 Node.js 22.18 以上版本。当前锁定的 JNI 插件另需 SDK 35 和 CMake 3.22.1。在 `native/` 运行 `flutter build apk --release --target-platform android-arm64`，默认打入 th10。
+- 本地依赖可以在用户的 `gradle.properties` 中指定，也可单次传入 `-P名称=绝对路径`。th02 的 `TH98PORT_DIR` 指向 th98port 源码目录，从源码构建 zlib 时用 `FETCHCONTENT_SOURCE_DIR_ZLIB` 指向解压目录。th03 的 `TH03_SOURCE` 指向锁定版本的 Git 工作树或导出归档。需要 wasm2c 的目标用 `WABT_ROOT` 选择构建机上含 `bin/wasm2c`、头文件和运行库源码的 WABT 安装目录。
 - Gradle 组合示例为 `-PeaglerAndroidPorts=th08,th08mp,th09,th10,th10mp`。需要房间的库还要传身份清单和依赖目录。
 - 用 `node launcher/scripts/prepare-native-runtime.mjs android-<library>-room PACKAGE TARGET` 生成房间身份清单。将 `<library>` 换成运行库目录中支持房间的库名，例如共用入口 `th09` 或独立入口 `th10mp`。[准备工具](../../launcher/scripts/prepare-native-runtime.mjs)核对兼容包的多人产品和目标平台 `TARGET`。把标准输出保存为 JSON 文件，将文件绝对路径传给 Gradle，例如 `-PeaglerTh09RoomManifest=FILE` 或 `-PeaglerTh10mpRoomManifest=FILE`。
 - `-PeaglerAndroidRoomDeps=DIR` 指向含已应用补丁的 `libdatachannel/` 和各 ABI 的 `openssl/`、`curl/` 的目录。游戏库共用 SDL 和字体库，依赖许可随 APK 分发。见[验包与真机检查](testing.md#android-真机)。
