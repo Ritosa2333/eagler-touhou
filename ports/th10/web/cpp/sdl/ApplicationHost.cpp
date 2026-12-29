@@ -1,5 +1,6 @@
 #ifdef __ANDROID__
 #include "PlayerFront.hpp"
+#include <eagler/presentation/AndroidSurface.hpp>
 #endif
 #include <eagler/wasm/Export.hpp>
 #include <eagler/presentation/Extrapolation.hpp>
@@ -82,7 +83,7 @@ bool frame(double timestamp,void* epoch){
         // A single loading owner can outlast Android's surface teardown.
         // Let SDL release or restore the EGL context before the next draw.
         SDL_PumpEvents();
-        if(!SDL_GL_GetCurrentContext()||SDL_HasEvent(SDL_EVENT_RENDER_DEVICE_RESET)){
+        if(!eagler::presentation::android_surface::CanSubmitAndroidFrame(SDL_GL_GetCurrentContext()!=nullptr)){
             return true; // The outer lifecycle pump owns suspension and reset.
         }
 #endif

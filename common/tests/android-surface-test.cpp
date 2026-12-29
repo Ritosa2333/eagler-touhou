@@ -16,6 +16,9 @@ static void Push(SDL_EventType type)
 
 static void CheckLifecycle(SDL_EventType failure)
 {
+    SDL_FlushEvents(SDL_EVENT_FIRST, SDL_EVENT_LAST);
+    assert(!CanSubmitAndroidFrame(false));
+    assert(CanSubmitAndroidFrame(true));
     SdlAndroidLifecycle lifecycle;
     assert(lifecycle.Start());
     unsigned transitions = 0;
@@ -33,11 +36,14 @@ static void CheckLifecycle(SDL_EventType failure)
     assert(lifecycle.Pump(apply));
     assert(!lifecycle.IsPaused());
     assert(transitions == 2);
+    assert(CanSubmitAndroidFrame(true));
 
     // A foreground event already in the queue must not restart a broken device.
     Push(SDL_EVENT_WILL_ENTER_BACKGROUND);
     Push(failure);
     Push(SDL_EVENT_DID_ENTER_FOREGROUND);
+    assert(!CanSubmitAndroidFrame(true));
+    assert(SDL_HasEvent(failure));
     assert(!lifecycle.Pump(apply));
     assert(!lifecycle.Pump(apply));
     assert(transitions == 2);
