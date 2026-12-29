@@ -52,6 +52,7 @@ export async function checkSettlement(page, frames) {
       } finally { Module._free(ptr); }
     }
   }, {actor, frame:host.frame});
+  const directionTicks = [];
   const finish = async actor => {
     const waitTicks = async count => {
       const start = (await read())[actor].tick;
@@ -61,11 +62,27 @@ export async function checkSettlement(page, frames) {
     const tap = async code => {
       const keyCode = {ArrowDown:40,ArrowUp:38,Escape:27,KeyZ:90,KeyX:88,KeyR:82}[code];
       const key = code.startsWith('Key') ? code.slice(-1).toLowerCase() : code;
-      for (const down of [true, false]) {
-        await page.evaluate(({actor,fields}) => rpc(actor,'keyboard',fields),
-          {actor,fields:{code,key,keyCode,location:0,down}});
-        await waitTicks(2);
+      // Keep the press and release in this page. Reading both frames over
+      // the debugger while holding a direction can trigger the 26-tick repeat.
+      const held = await page.evaluate(async ({actor,fields}) => {
+        const runtime = document.querySelector('#p'+actor).contentWindow;
+        await rpc(actor,'keyboard',{...fields,down:true});
+        const start = runtime.Module._th17_frame(), deadline = performance.now() + 30000;
+        try {
+          while (runtime.__eaglerNetplayLanActive && runtime.Module._th17_frame() < start + 2) {
+            if (performance.now() > deadline) throw Error('No result menu ticks for '+fields.code);
+            await new Promise(requestAnimationFrame);
+          }
+          return runtime.Module._th17_frame() - start;
+        } finally {
+          await rpc(actor,'keyboard',{...fields,down:false});
+        }
+      }, {actor,fields:{code,key,keyCode,location:0}});
+      if (code.startsWith('Arrow')) {
+        assert(held >= 2 && held < 26, 'Unexpected menu key duration '+held);
+        directionTicks.push(held);
       }
+      await waitTicks(2);
     };
     // Each player chooses a distinct slot beyond the automatic save.
     // The idle run scores below the initial ranking table.
@@ -113,5 +130,5 @@ export async function checkSettlement(page, frames) {
   assert(hostReplay, 'Missing host replay through the final shared frame');
   return {stage:host.stage, score:host.score, frame:host.frame,
     confirmed:[host.confirmed,guest.confirmed], replays:[hostReplay,guestReplay],
-    gameOver:true, guestExitedFirst:true, independentMenuWaitMs:2500, returnedToRoom:true};
+    gameOver:true, guestExitedFirst:true, independentMenuWaitMs:2500, directionTicks, returnedToRoom:true};
 }
