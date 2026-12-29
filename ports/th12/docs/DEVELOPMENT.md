@@ -10,6 +10,8 @@ Web 的 `site/game-sdl.mjs` 接主站协议、资源安装、映射后的输入�
 
 在作品目录运行 `npm run test:sdl` 检查当前版本。要同时核对两版的启动顺序、旧局按键、触控和手柄，在主仓库根目录运行 `node tools/ports/required-tests.mjs tests/th12/managed-adapter.test.mjs`。旧网页入口的画面与房间预览由[独立样本](../../../tests/th12/legacy-browser.test.mjs)验证，需要先[安装网页依赖](../../../CONTRIBUTING.md#2-运行要改的组件)。
 
+在主仓库根目录运行 `node tools/ports/required-tests.mjs tests/th12/sdl-replay.test.mjs`，用 C++ 编译器分别检查两版的原版录像读写、按键顺序和帧率。网页解码器回读原生录制结果。多人版还会启用 `TH12_MULTIPLAYER`，核对三人录像的记录席位、关卡长度与通关标记。无需游戏素材。
+
 两版原生核心共用[镜头、敌机动画、弹池与练习界面检查](../../../tests/th12/core.cmake)。在主仓库内以 `-DBUILD_TESTING=ON` 配置并构建后，运行 `ctest --test-dir <构建目录> --no-tests=error --output-on-failure`。练习界面还需要启用 `TH12_ENABLE_THPRAC`。独立导出不带根测试目录，构建游戏时使用 `-DBUILD_TESTING=OFF`。
 
 ## 构建与输出

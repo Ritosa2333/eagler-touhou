@@ -1,6 +1,9 @@
 // Exercise the real SDL replay codec without SDL, a window or retail assets.
 #include "Archive.hpp"
 #include "Replay.hpp"
+#ifdef TH12_MULTIPLAYER
+#include "multiplayer/ReplayArchive.hpp"
+#endif
 #include <cassert>
 #include <cstdio>
 #include <cstring>
@@ -24,6 +27,45 @@ bool read_file(const std::string& path,std::vector<u8>& data,u64 limit){
 }
 namespace {
 using namespace th12host;
+#ifdef TH12_MULTIPLAYER
+void multiplayer(){
+    th12::multiplayer::SessionSetup setup;
+    setup.session_id=123;setup.build={1,2,3,4};setup.difficulty=3;
+    setup.player_count=3;setup.local_player=2;setup.selections={0,2,5};
+    th12::multiplayer::ReplayArchive archive;
+    assert(archive.Begin(setup,1770000000));
+    const Netplay::FrameInput seats[]{Netplay::FrameInput(1),Netplay::FrameInput(2),Netplay::FrameInput(4)};
+    for(unsigned frame=0;frame<5;++frame)assert(archive.Append(frame,frame<3?1:2,seats,3));
+    for(bool completed:{false,true}){
+        std::vector<u8> file;
+        assert(archive.Encode(file,"SEAT3",1234,completed));
+        Replay replay;std::string error;
+        assert(parse_replay(file,replay,error));
+        assert(replay.info.character==2&&replay.info.shot==1&&replay.info.difficulty==3);
+        assert(replay.info.name=="SEAT3"&&replay.info.timestamp==1770000000&&replay.info.score_stored==1234);
+        assert(replay.info.final_stage==(completed?8:2));
+        assert(replay.stages.size()==2&&replay.stages[0].number==1&&replay.stages[0].frames==3);
+        assert(replay.stages[1].number==2&&replay.stages[1].frames==2);
+        file.pop_back();
+        assert(!parse_replay(file,replay,error));
+    }
+    std::puts("multiplayer archive passed");
+}
+#else
+void inputs(){
+    ReplayRecorder recorder(0,1,2,false,{});
+    recorder.begin_stage(1,0x3456,{});
+    unsigned held,pressed,released;
+    while(std::scanf("%u %u %u",&held,&pressed,&released)==3)recorder.push(held,pressed,released,60);
+    const auto file=recorder.encode("INPUTS",1770000000,0,0,1,0);
+    std::ofstream output("recording.rpy",std::ios::binary);
+    output.write(reinterpret_cast<const char*>(file.data()),file.size());
+    output.close();assert(output.good());
+    Replay replay;std::string error;
+    assert(parse_replay(file,replay,error));
+    for(unsigned frame=0;const auto input=replay.input(1,frame);++frame)
+        std::printf("%u %u %u\n",unsigned(input->held),unsigned(input->pressed),unsigned(input->released));
+}
 void word(std::vector<u8>& bytes,size_t offset,u32 value){std::memcpy(bytes.data()+offset,&value,4);}
 std::vector<u8> packed(const std::vector<u8>& raw){
     const auto plain=lzss_literals(raw);std::vector<u8> first(plain.size()),second(plain.size()),file(36);
@@ -74,8 +116,18 @@ void fps(){
     assert(replay.recorded_fps(2,0)==-1);
     assert(replay.recorded_fps(1,92)==-1);
 }
+#endif
 }
 int main(int argc,char** argv){
     if(argc!=2)return 2;
-    if(std::string(argv[1])=="bounds")bounds();else if(std::string(argv[1])=="fps")fps();else return 2;
+    const std::string mode(argv[1]);
+#ifdef TH12_MULTIPLAYER
+    if(mode!="multiplayer")return 2;
+    multiplayer();
+#else
+    if(mode=="bounds")bounds();
+    else if(mode=="fps")fps();
+    else if(mode=="inputs")inputs();
+    else return 2;
+#endif
 }
