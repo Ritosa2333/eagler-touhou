@@ -155,14 +155,22 @@ def library_info(archive, entry, expected_machine, readelf, scratch, *, runtime)
 
 def check_launch_options(archive, catalog, runtimes):
     games = json.loads(archive.read("assets/flutter_assets/assets/game_catalog.json"))
-    profiles = {game["id"]: game["settings"].get("nativeLaunch", {}) for game in games}
+    by_id = {game["id"]: game for game in games}
     for runtime in runtimes:
         entry = catalog[runtime]
+        game = by_id.get(entry["game"], {})
+        profiles = game.get("settings", {}).get("nativeLaunch", {})
         expected = {key for key, enabled in entry["launch"].items() if enabled is True}
         for mode, excluded in (("single", "required"), ("multiplayer", "none")):
             if entry["room"] == excluded:
                 continue
-            profile = profiles.get(entry["game"], {}).get(mode, {})
+            # An optional room shares its library with the ordinary game.
+            if mode == "multiplayer" and game.get("multiplayer") is not True:
+                if (entry["room"] == "optional" and game.get("multiplayer") is False
+                        and mode not in profiles and f"assets/{runtime}-room-runtime.json" not in archive.namelist()):
+                    continue
+                raise ValueError(f"{runtime}: multiplayer product is not selected")
+            profile = profiles.get(mode, {})
             if profile.get("target") != entry["target"]:
                 raise ValueError(f"{runtime}: Flutter {mode} target {profile.get('target')}, expected {entry['target']}")
             actual = profile.get("flags")

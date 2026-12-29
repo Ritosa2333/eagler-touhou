@@ -205,6 +205,32 @@ class AndroidRuntimeLibraries(unittest.TestCase):
         with patch.object(subprocess, "run", readelf):
             return apk["inspect"](archive, ["x86_64"], ["sample"], "readelf", False)["x86_64"]
 
+    def test_optional_room_allows_only_an_explicit_single_player_catalog_without_room_identity(self):
+        def check(selected, *, profile=False, identity=False, policy="optional", flags=None):
+            launch = {"single": {"target": "demo", "flags": [] if flags is None else flags}}
+            if profile:
+                launch["multiplayer"] = launch["single"]
+            game = {"id": "demo", "settings": {"nativeLaunch": launch}}
+            if selected is not None:
+                game["multiplayer"] = selected
+            catalog = {"demo": {"game": "demo", "target": "demo", "room": policy, "launch": {}}}
+            with ZipFile(io.BytesIO(), "w") as package:
+                package.writestr("assets/flutter_assets/assets/game_catalog.json", json.dumps([game]))
+                if identity:
+                    package.writestr("assets/demo-room-runtime.json", json.dumps({"runtimeGeneration": "a" * 64}))
+                apk["check_launch_options"](package, catalog, ["demo"])
+
+        check(False)
+        check(True, profile=True)
+        check(True, profile=True, identity=True)
+        for selected, options in ((None, {}), (0, {}), (True, {}), (False, {"profile": True}),
+                                  (False, {"identity": True}), (False, {"policy": "required"}),
+                                  (False, {"policy": "required", "profile": True})):
+            with self.subTest(selected=selected, options=options), self.assertRaisesRegex(ValueError, "multiplayer"):
+                check(selected, **options)
+        with self.assertRaisesRegex(ValueError, "single options"):
+            check(False, flags=["stale"])
+
     def test_gradle_unstripped_outputs_are_pinned_to_the_configured_abi_directory(self):
         symbols = {"libsample.so": [], "libSDL3.so": ["SDL_Init"], "libSDL3_image.so": ["IMG_Load_IO"],
                    "libSDL3_ttf.so": ["FT_Init_FreeType", "TTF_Init", "hb_buffer_create"]}
