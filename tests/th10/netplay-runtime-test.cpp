@@ -3,11 +3,16 @@
 
 #include <cassert>
 #include <limits>
+#include <string_view>
 #include "../runtime/correction-end.hpp"
 
 using namespace th10::multiplayer;
 
 namespace {
+constexpr auto transport = Netplay::TransportConfig::Profile;
+static_assert(std::string_view(transport.tag) == transport.nativeTag,
+              "Browser and native peers must open the same RTC channels");
+
 SessionSetup tail_setup(std::uint32_t delay=0){
     SessionSetup setup{};
     setup.version=5;setup.build[0]=1;setup.playerCount=2;

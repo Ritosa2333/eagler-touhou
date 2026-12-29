@@ -4,6 +4,6 @@
 
 namespace Netplay::TransportConfig {
 inline constexpr char Tag[] = "th10";
-inline constexpr TransportProfile Profile{Tag, "th10mp", "th10",
+inline constexpr TransportProfile Profile{Tag, Tag, "th10",
     {true, false}};
 }
