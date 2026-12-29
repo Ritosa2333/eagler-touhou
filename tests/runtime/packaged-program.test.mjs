@@ -85,7 +85,10 @@ for (const game of ['th075', 'th08', 'th10']) {
     t.after(() => rmSync(seed, {recursive: true, force: true}));
     const entry = (await writeSyntheticRuntimeRelease(seed, {requiredGames: [game]})).games[game];
     for (const [variant, source] of [['normal', entry.runtime], ['multiplayer', entry.multiplayerRuntime]]) {
-      const directory = resolve(seed, source.root);
+      // Each direction needs the other mode's original loader even after
+      // exercising the older -sdl file names.
+      const directory = resolve(seed, variant);
+      cpSync(resolve(seed, source.root), directory, {recursive: true});
       const files = {...source.files};
       const names = () => runtimeFileNames(game, files, variant);
       const verify = () => verifyRuntimeProgram(directory, game, variant, files);
@@ -115,6 +118,13 @@ for (const game of ['th075', 'th08', 'th10']) {
       writeFileSync(resolve(directory, loader), 'previous loader');
       await assert.rejects(verify, /executable identity/);
       writeFileSync(resolve(directory, loader), original);
+      const other = variant === 'normal' ? entry.multiplayerRuntime : entry.runtime;
+      write(loader, readFileSync(resolve(seed, other.root, loader)));
+      manifest.execution.loaderSha256 = files[loader].sha256;
+      write('manifest.json', JSON.stringify(manifest));
+      await assert.rejects(verify, /loader bindings/);
+      write(loader, original);
+      write('manifest.json', metadata);
       // A valid sibling binary may be present for another adapter. The shell
       // still has to run the program attested by this manifest.
       write('adapter.wasm', wasmFixture(programFunctions(game, 'normal')));
@@ -124,11 +134,6 @@ for (const game of ['th075', 'th08', 'th10']) {
         write('shell.mjs', shell + '\nfetch("./adapter.wasm");');
         await assert.rejects(verify, /shell.*program/);
         write('shell.mjs', shell);
-        const other = variant === 'normal' ? entry.multiplayerRuntime : entry.runtime;
-        write(loader, readFileSync(resolve(seed, other.root, loader)));
-        manifest.execution.loaderSha256 = files[loader].sha256;
-        write('manifest.json', JSON.stringify(manifest));
-        await assert.rejects(verify, /loader bindings/);
         write(loader, original.toString().replace(module, 'adapter.wasm') + '\n// new URL("' + module + '",import.meta.url)');
         manifest.execution.loaderSha256 = files[loader].sha256;
         write('manifest.json', JSON.stringify(manifest));

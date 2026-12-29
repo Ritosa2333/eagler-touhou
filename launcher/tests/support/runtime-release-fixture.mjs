@@ -110,7 +110,7 @@ createModule(${embedded ? '' : `fetch("./${name}")`});`);
         const functions = programFunctions(game, variant);
         const bind = fn => `Module["_${fn}"]=wasmExports["${fn}"];`;
         payloads[loader] = Buffer.from(`export default function load(Module, wasmExports) {
-  ${embedded ? functions.map(bind).join('\n  ') : ''}
+  ${functions.map(bind).join('\n  ')}
   ${embedded ? `return new URL("${name}",import.meta.url);` : ''}
 } // ${variant}`);
         payloads[name] = wasmFixture(functions);
