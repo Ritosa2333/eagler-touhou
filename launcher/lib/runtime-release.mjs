@@ -32,6 +32,12 @@ export async function verifyRuntimeProgram(root, game, variant, files) {
   const [binary, glue, shell, metadata] = await Promise.all([wasm, loader, 'shell.mjs', 'manifest.json'].map(read));
   const manifest = JSON.parse(metadata);
   if (manifest.game !== game || manifest.protocol !== HOST_PROTOCOL) throw Error(context + 'Wrong runtime manifest');
+  // Older shared TH09 packages predate the loader attestation. Once declared,
+  // both digests must match, even if the directory inventory was rebuilt.
+  if ((!shared || Object.hasOwn(manifest, 'execution')) &&
+      (files[wasm].sha256 !== manifest.execution?.sha256 || files[loader].sha256 !== manifest.execution?.loaderSha256)) {
+    throw Error(context + 'Wrong runtime manifest or executable identity');
+  }
   // TH09 chooses the mode at launch. Its handshake comes from version.json
   // even in older releases with separate normal and multiplayer directories.
   if (shared) {
@@ -42,9 +48,8 @@ export async function verifyRuntimeProgram(root, game, variant, files) {
   } else {
     const product = multiplayer ? multiplayerProductIdForGame(game) : game;
     if ((manifest.product ?? game) !== product || manifest.profile !== (multiplayer ? 'multiplayer' : 'production') ||
-        (manifest.variant ?? 'normal') !== variant || (manifest.features?.multiplayer ?? false) !== multiplayer ||
-        files[wasm].sha256 !== manifest.execution?.sha256 || files[loader].sha256 !== manifest.execution?.loaderSha256) {
-      throw Error(context + 'Wrong runtime manifest or executable identity');
+        (manifest.variant ?? 'normal') !== variant || (manifest.features?.multiplayer ?? false) !== multiplayer) {
+      throw Error(context + 'Wrong runtime manifest');
     }
     // Older TH10 shells use this override for the handshake. Native peers
     // always derive the same words from the WebAssembly digest.
