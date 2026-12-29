@@ -4124,6 +4124,20 @@ for(const outcome of ['retry','retry after required data','skip optional','cance
       await until(()=>!!env.document.querySelector('[data-install-action="download"]:not([disabled])'),'retry opens the installer');
       await click('[data-install-action="download"]');
       await until(()=>attempts.length===2,'retry owns a fresh download');
+      // The first transfer has a length, but a later file may not.
+      const partial = attempts[1].run;
+      await React.act(async () => {
+        const task = {id:'room-data',kind:'data',phase:'receiving',title:'Game data',label:'test.data',
+          loaded:524288,total:1048576,startedAt:0,updatedAt:1000};
+        partial.onTotals({completed:0,total:2,completedBytes:0,totalBytes:null});
+        partial.onNetwork({active:[task],count:1,loaded:task.loaded,total:task.total});
+      });
+      await until(() => !node('#transfer').hidden && node('#transferAmount').textContent.includes('0.5 MiB'),
+        'room retry shows the bytes received');
+      assert.equal(node('#transfer .transfer-bar').getAttribute('aria-valuenow'), null);
+      assert.equal(node('#transferAmount').textContent, '0.5 MiB');
+      assert.equal(node('#transferEta').textContent, '');
+      assert.equal(session.room.service.getSnapshot().preparation.percent, null);
       await React.act(async()=>{attempts[1].resolve();});
     }
     await until(()=>session.room.service.getSnapshot().preparation?.status==='ready','successful retry prepares the same room');

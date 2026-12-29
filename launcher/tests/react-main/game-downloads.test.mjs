@@ -145,3 +145,20 @@ test('unknown totals are indeterminate and a failed final job is still retryable
   await runs[1].done.promise;
   assert.equal(queue.getSnapshot().active, null);
 });
+
+test('package totals do not replace individual transfer sizes before a plan or during language downloads', async () => {
+  const {downloads, started} = fixture();
+  downloads.enqueue(job);
+  const run = started[0];
+  const progress = () => gameDownloadProgress(downloads.getSnapshot());
+  receive(run, 40, 100);
+  assert.equal(progress().percent, 40);
+  run.onTotals({completed: 0, total: 2, completedBytes: 0, totalBytes: null});
+  receive(run, 40, 100);
+  assert.equal(progress().total, null);
+  run.onNetwork({active: [{kind: 'language', phase: 'receiving', loaded: 50, total: 200, startedAt: 0, updatedAt: 1000}]});
+  assert.equal(progress().percent, 25);
+  assert.equal(progress().eta, 3);
+  run.resolve();
+  await turn();
+});
