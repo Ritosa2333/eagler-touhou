@@ -72,6 +72,12 @@ ctest --test-dir build/common -C Release --output-on-failure
 
 对比 th06 和 th07 的回滚存储开销，运行 `python tools/ports/benchmark-rollback-journal.py --before-ref REVISION --toolchain native`。将 `REVISION` 换成历史提交。工具用同一编译器轮换执行[同一负载](../../common/testkit/rollback-journal-benchmark.cpp)。测试 Wasm 时改用 `wasm` 并设置 `EMSDK`。这里测的是存储开销，不能推算完整一局的延迟。
 
+### 原生合作房间
+
+Linux 下先运行 `npm ci --prefix services/relay`，再用 `node tests/th08/native-room.mjs 已安装的多人程序 本地游戏数据文件` 验证迟到旁观、退局和原座恢复。[th10 的入口](../../tests/th10/native-room.mjs)参数相同。两作各用自己的程序和数据。脚本启动本机 Relay，为各席位分配临时存档目录，并用 `--frame-times` 记录对局进度和帧耗时。
+
+要验证自然结算，在命令前加 `ROOM_RUNTIME_SETTLEMENT=1`，并将 `Xvfb` 和 `xdotool` 加入 PATH。[共用测试](../../tests/runtime/native-coop-room.mjs)等待两位玩家同帧进入结算，在独立显示器上先操作客人、再操作房主，核对各自回座。[th08 测试](../../tests/th08/native-room.mjs)还检查客人保存第一槽录像、房主放弃保存。th10 可单独用 `NATIVE_ROOM_STALL=1` 复验断流恢复和等待时主动退局。
+
 ## 浏览器交付
 
 运行[合作旁观](../../tools/ports/mp-browser.mjs)的 `ports:mp` 前，稀疏检出还需 `git sparse-checkout add services/relay`。从仓库根目录运行 `npm ci --prefix services/relay` 安装 Relay 及测试使用的 `ws`，准备浏览器和[多人运行包清单](../design/delivery.md#验证与交付)。
