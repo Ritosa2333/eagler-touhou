@@ -14,8 +14,7 @@
 #include <eagler/presentation/SdlAndroidLifecycle.hpp>
 #include "../portable/sdl/Renderer.hpp"
 #else
-#include <eagler/input/LauncherKeyboard.hpp>
-#include <eagler/presentation/SdlFullscreen.hpp>
+#include <eagler/input/FullscreenShortcut.hpp>
 #endif
 #include <eagler/netplay/CooperativeRoomLaunch.hpp>
 #include <eagler/netplay/RoomHost.hpp>
@@ -438,14 +437,7 @@ int run(const Options& options){
 namespace th15::desktop {
 bool event(const SDL_Event& event){
 #ifndef __ANDROID__
-    if (event.type == SDL_EVENT_WINDOW_MOVED || event.type == SDL_EVENT_WINDOW_RESIZED)
-        fullscreen.Remember(SDL_GL_GetCurrentWindow());
-    if (eagler::input::Keyboard().FullscreenShortcut(event)) {
-        if (event.type == SDL_EVENT_KEY_DOWN && !event.key.repeat &&
-            fullscreen.Toggle(SDL_GL_GetCurrentWindow()) == eagler::presentation::SdlFullscreen::Change::Failed)
-            SDL_LogError(SDL_LOG_CATEGORY_APPLICATION, "Cannot toggle fullscreen: %s", SDL_GetError());
-        return true;
-    }
+    if (eagler::input::HandleFullscreenEvent(fullscreen, SDL_GL_GetCurrentWindow(), event)) return true;
 #endif
     if(event.type==SDL_EVENT_QUIT||event.type==SDL_EVENT_WINDOW_CLOSE_REQUESTED){
         quitting=true;

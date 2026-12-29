@@ -28,6 +28,8 @@
 #ifdef __ANDROID__
 #include <eagler/presentation/SdlAndroidLifecycle.hpp>
 #include "TouchHost.hpp"
+#elif !defined(__SWITCH__)
+#include <eagler/input/FullscreenShortcut.hpp>
 #endif
 #include <fstream>
 #define EMSCRIPTEN_KEEPALIVE
@@ -428,6 +430,9 @@ touhou::sdl::PresentationGate presentation_gate;
 unsigned presentation_draws=0;
 bool running=false,suspended=false;u32 loop_epoch=0;double previous_frame=-1;
 #ifndef __EMSCRIPTEN__
+#if !defined(__ANDROID__) && !defined(__SWITCH__)
+eagler::presentation::SdlFullscreen fullscreen;
+#endif
 bool closing=false;
 bool window_closed(const SDL_Event& event){return event.type==SDL_EVENT_QUIT||event.type==SDL_EVENT_WINDOW_CLOSE_REQUESTED;}
 #endif
@@ -528,6 +533,9 @@ bool sample_and_tick(){
         if(!eagler::input::IsGameWindowEvent(event))continue;
 #ifndef __EMSCRIPTEN__
         if(window_closed(event)){closing=true;return true;}
+#if !defined(__ANDROID__) && !defined(__SWITCH__)
+        if(eagler::input::HandleFullscreenEvent(fullscreen,SDL_GL_GetCurrentWindow(),event))continue;
+#endif
         eagler::input::Keyboard().Handle(event);
         eagler::input::Gamepads().Handle(event);
 #elif defined(EAGLER_NATIVE_TOUCH)
@@ -866,6 +874,9 @@ int run_replay(){
         while(SDL_PollEvent(&event)){
             if(!eagler::input::IsGameWindowEvent(event))continue;
             if(window_closed(event))return 1;
+#if !defined(__ANDROID__) && !defined(__SWITCH__)
+            if(eagler::input::HandleFullscreenEvent(fullscreen,SDL_GL_GetCurrentWindow(),event))continue;
+#endif
 #ifdef EAGLER_NATIVE_TOUCH
             eagler::touch::ProcessEvent(event,nullptr);
 #endif
@@ -930,6 +941,9 @@ int run(){
         SDL_LogError(SDL_LOG_CATEGORY_APPLICATION,"%s",app.error.c_str());
         return 1;
     }
+#if !defined(__ANDROID__) && !defined(__SWITCH__)
+    fullscreen.Remember(SDL_GL_GetCurrentWindow());
+#endif
     th11_always_hitbox(config.always_hitbox);
 #ifdef __ANDROID__
     app.graphics.backend.display_timing.SetEnabled(!config.logic_only&&(!config.playback()||config.pace_replay),config.limit);

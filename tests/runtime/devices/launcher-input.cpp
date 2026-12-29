@@ -1,5 +1,6 @@
 #include <eagler/input/LauncherGamepad.hpp>
 #include <eagler/input/LauncherKeyboard.hpp>
+#include <eagler/input/FullscreenShortcut.hpp>
 #include <cassert>
 
 using namespace eagler::input;
@@ -87,7 +88,45 @@ void gamepad() {
     SDL_QuitSubSystem(SDL_INIT_GAMEPAD);
 }
 
+#ifndef _WIN32
+// SDL's dummy video driver can exercise native fullscreen without a desktop.
+// Windows needs a real HWND for the borderless transition.
+void fullscreen() {
+    assert(SDL_SetHintWithPriority(SDL_HINT_VIDEO_DRIVER, "dummy", SDL_HINT_OVERRIDE));
+    assert(SDL_InitSubSystem(SDL_INIT_VIDEO));
+    auto* window = SDL_CreateWindow("Shortcut", 640, 480, 0);
+    assert(window);
+    eagler::presentation::SdlFullscreen mode;
+    SDL_Event e{};
+    e.type = SDL_EVENT_WINDOW_MOVED;
+    assert(!HandleFullscreenEvent(mode, window, e));
+    for (auto code : {SDL_SCANCODE_RETURN, SDL_SCANCODE_KP_ENTER}) {
+        const bool entering = code == SDL_SCANCODE_RETURN;
+        e.type = SDL_EVENT_KEY_DOWN;
+        e.key.scancode = code;
+        e.key.mod = SDL_KMOD_LALT;
+        e.key.repeat = false;
+        assert(HandleFullscreenEvent(mode, window, e));
+        assert(mode.IsFullscreen(window) == entering);
+        e.key.mod = SDL_KMOD_NONE;
+        e.key.repeat = true;
+        assert(HandleFullscreenEvent(mode, window, e));
+        e.type = SDL_EVENT_KEY_UP;
+        assert(HandleFullscreenEvent(mode, window, e));
+        assert(mode.IsFullscreen(window) == entering);
+        e.type = SDL_EVENT_KEY_DOWN;
+        e.key.repeat = false;
+        assert(!HandleFullscreenEvent(mode, window, e));
+    }
+    SDL_DestroyWindow(window);
+    SDL_QuitSubSystem(SDL_INIT_VIDEO);
+}
+#endif
+
 int main() {
     keyboard();
     gamepad();
+#ifndef _WIN32
+    fullscreen();
+#endif
 }
