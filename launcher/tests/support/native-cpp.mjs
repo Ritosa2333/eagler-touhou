@@ -16,6 +16,6 @@ export async function runNativeCpp(source, {includes = []} = {}) {
     return execFileSync(output, [], {encoding:'utf8', windowsHide:true, timeout:30000});
   } finally {
     if (dirname(resolve(directory)) !== resolve(tmpdir())) throw new Error('Unexpected native-check temporary directory');
-    await rm(directory, {recursive:true, force:true});
+    await rm(directory, {recursive:true, force:true, maxRetries:3});
   }
 }

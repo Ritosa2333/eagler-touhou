@@ -269,12 +269,7 @@ for (const [source, anchor, label] of [
     [src.practice, 'SDL_SCANCODE_TAB', 'THOverlay Tracker hotkey'],
     [src.player, 'PracticeRuntime::OverlayInvincible() ? PLAYER_STATE_INVULNERABLE : PLAYER_STATE_DEAD',
         'THOverlay F1 Player::Die immediate equivalent'],
-    [src.player, 'if (!PracticeRuntime::OverlayInfiniteLives())',
-        'THOverlay F2 lives decrement equivalent'],
-    [src.player, 'if (!PracticeRuntime::OverlayInfiniteBombs())',
-        'THOverlay F3 bomb decrement equivalent'],
-    [src.player, 'if (!PracticeRuntime::OverlayInfinitePower())',
-        'THOverlay F4 power decrement equivalent'],
+    // F2–F4 stock changes run through Player in tests/th07/border-and-practice.hpp.
     [src.ecl, 'if (!PracticeRuntime::OverlayTimeLock() && !enemy->isSurvivalSpellcard)',
         'THOverlay F5 spell bonus decay gate'],
     [src.enemy, 'PracticeRuntime::OverlayTimeLock() && g_GameManager.currentStage == 4',

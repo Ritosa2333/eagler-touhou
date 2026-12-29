@@ -1,24 +1,22 @@
 #!/usr/bin/env python3
-"""Execute exact production rule function bodies against a minimal world fixture.
-
-This is a focused behavior test, not a full game, rendering, transport or ECL test.
-The fixture stubs rendering/audio/item motion; selected production function bodies
-are extracted at run time so tests cannot silently exercise a parallel rules model.
-"""
+"""Run production player and item rules with controlled rendering, sound and item motion."""
 from pathlib import Path
 import argparse
 import os
 import re
 import subprocess
+import sys
 import tempfile
 
 parser = argparse.ArgumentParser(description=__doc__)
 parser.add_argument("game", choices=("th06", "th07"))
-game = parser.parse_args().game
+parser.add_argument("--print-source", action="store_true", help="Emit the fixture for the shared native compiler")
+args = parser.parse_args()
+game = args.game
 ROOT = Path(__file__).resolve().parents[2] / 'ports' / game
 SIX = game == "th06"
-PLAYER = (ROOT / 'src/Player.cpp').read_text()
-ITEMS = (ROOT / 'src/ItemManager.cpp').read_text()
+PLAYER = (ROOT / 'src/Player.cpp').read_text(encoding='utf-8')
+ITEMS = (ROOT / 'src/ItemManager.cpp').read_text(encoding='utf-8')
 
 def function(text, signature):
     start = text.index(signature)
@@ -41,6 +39,9 @@ stub = r'''
 #include <cstdio>
 #include <cstring>
 #include <vector>
+#ifdef NDEBUG
+#error Cooperative rule checks require assertions
+#endif
 using i32=int; using u8=uint8_t; using i8=int8_t; using u32=uint32_t; using f32=float;
 #define TH_ENABLE_MULTIPLAYER_GAMEPLAY
 #define TH06_MULTI_MAX_PLAYERS 3
@@ -67,7 +68,13 @@ struct Sprite { float scaleX=1,scaleY=1; ZunVec3 scale; Color color; int blendMo
  struct {int blendMode=0;}flags; };
 struct Shooter {int initialRespawnTimer=6,initialBombs=4; float cherryPenaltyMultiplier=.2f;};
 Shooter shooter;
-struct Effect {int inUseFlag=1;};
+struct Effect {
+ int inUseFlag=1;
+#ifdef TEST_TH07
+ struct {int interpStartTimes[5]{},interpEndTimes[5]{},easeModes[5]{},intVars1[1]{};
+   ZunVec3 scaleInterpInitial,scaleInterpFinal,angleVel;} vm;
+#endif
+};
 struct Player {
  bool suppressRespawnClear=false;
  int borderInvulnerabilityTime=0; Effect*borderEffect=nullptr;
@@ -77,7 +84,17 @@ struct Player {
  float previousHorizontalSpeed=0,previousVerticalSpeed=0,
  verticalMovementSpeedMultiplierDuringBomb=1,horizontalMovementSpeedMultiplierDuringBomb=1;
  Timer invulnerabilityTimer,teamBombProtectionTimer; ZunVec3 pos,prevPos,positionCenter; Sprite playerSprite;
- struct {int isInUse=0;}bombInfo; Shooter*shooterData=&shooter; bool shoot=false,pressed=false,focus_pressed=false;
+ struct {int isInUse=0;
+#ifdef TEST_TH07
+ int isFocus=0,bombDuration=0,cherryDrain=0;
+ struct Clock {bool HasTicked()const{return false;} void operator=(int){}} bombTimer;
+ void bombCalc(Player*){} void bombFocusCalc(Player*){}
+#endif
+ }bombInfo; Shooter*shooterData=&shooter; bool shoot=false,bomb=false,pressed=false,focus_pressed=false;
+#ifdef TEST_TH07
+ Timer borderTimer; Effect* effect=nullptr; int isBombing=0;
+ void ActivateBorder(); void BreakBorderNaturally(); void UpdateBorderAndBombState(); i32 UpdateDeath();
+#endif
  void BreakBorder(){hasBorder=0;} };
 Player g_Players[3]; bool g_PlayerActive[3]; bool absent[3],departed[3];
 int lives[3],bombs[3],power[3],g_powerGiveTaps[3],g_powerGiveWindow[3],g_teamWipeRetryFrames;
@@ -104,7 +121,7 @@ void SetPlayerLives(u8 p,int v){lives[p]=v;} void AddPlayerLives(u8 p,int v){liv
 void SetPlayerBombs(u8 p,int v){bombs[p]=challenge?0:v;} void SetPlayerPower(u8 p,int v){power[p]=v;}
 void AddPlayerPower(u8 p,int v){power[p]+=v;}
 #define WAS_PRESSED_PLAYER(p,b) ((b)==TH_BUTTON_FOCUS?(p)->focus_pressed:(p)->pressed)
-#define IS_PRESSED_PLAYER(p,b) ((p)->shoot)
+#define IS_PRESSED_PLAYER(p,b) ((b)==TH_BUTTON_BOMB?(p)->bomb:(p)->shoot)
 struct Item {bool isInUse=false; int type=0,state=0; ZunVec3 position;};
 struct ItemManager {Item items[ITEM_CAPACITY+1]; std::vector<int> emitted;
  bool CanSpawnItems(int count)const;
@@ -113,35 +130,77 @@ struct ItemManager {Item items[ITEM_CAPACITY+1]; std::vector<int> emitted;
   for(int i=0;i<ITEM_CAPACITY;++i)if(!items[i].isInUse){items[i]={true,type,state,*position};emitted.push_back(type);return items+i;}
   return items+ITEM_CAPACITY; }
  SPAWN_DROP_DECL
- void ActivateAllItems(){} } g_ItemManager;
+ void RemoveAllItems(){} void ActivateAllItems(){} } g_ItemManager;
 int GetItemTransferStateForPlayer(u8 p){return p+6;}
 int GetLifeTransferSpawnState(u8 p){return p==0?4:p==1?3:5;}
-struct {struct {int flag0=0,flag1=0,flag2=0;}flags;
+struct {
+ bool dialogue=false;int awards=0,starts=0;
+ bool HasCurrentMsgIdx()const{return dialogue;}
+ void ShowStatusPopup(int,int type){if(type==4)++awards;if(type==2)++starts;}
+ struct {int flag0=0,flag1=0,flag2=0;}flags;
  int lifeDisplayUpdateFrames=0,bombDisplayUpdateFrames=0,powerDisplayUpdateFrames=0,pointDisplayUpdateFrames=0;}g_Gui;
 struct {void PlaySoundByIdx(int,int=0){}}g_SoundPlayer;
 struct MultiplayerPlayerResources {int livesRemaining=0,bombsRemaining=0,currentPower=0;};
 MultiplayerPlayerResources g_MultiplayerPlayerResources[2];
 MultiplayerPlayerResources*GetSidecarResources(u8 p){return p>0&&p<3?&g_MultiplayerPlayerResources[p-1]:nullptr;}
 struct Config {int lifeCount=2;} config;
-struct Globals {int cherryStart=0;} globals;
+struct Globals {int cherryStart=0,bombsRemaining=0,livesRemaining=0,currentPower=0;} globals;
 struct {int powerItemCountForScore=0,currentPower=0,difficulty=0,isInPracticeMode=0,
  extraLives=0,isInRetryMenu=0,livesRemaining=0,cherry=100000,isInReplay=0;
  int&bombsRemaining=bombs[0]; Config*defaultCfg=&config;
  ZunVec3 arcadeRegionSize{384,448,0}; Globals*globals=&::globals;
+#ifdef TEST_TH07
+ int cherryMax=0,cherryPlus=0,character=0,score=0,bombsUsed=0;
+ bool replay=false;
+ void IncreaseCherryMax(int v){cherryMax+=v;} void IncreaseCherry(int v){cherry+=v;}
+ void AddScore(int v){score+=v;} bool CheckGameIntegrity(){return false;}
+ void AddBombsUsed(int v){bombsUsed+=v;} void AddBombsRemaining(int v){globals->bombsRemaining+=v;}
+ void AddLivesRemaining(int v){globals->livesRemaining+=v;} void AddCurrentPower(int v){globals->currentPower+=v;}
+ void SetBombsRemainingAndComputeCsum(int v){globals->bombsRemaining=v;}
+ void RegenerateGameIntegrityCsum(){}
+#endif
  void DecreaseSubrank(int){} void CheckGameIntegrityOnDeath(int){} }g_GameManager;
 constexpr int SUPERVISOR_STATE_GAMEMANAGER_REINIT=3;
 struct {struct {int bombCount=4;}defaultConfig;int curState=0;}g_Supervisor;
 struct {unsigned replayEventFlags=0;}replay;
 auto*g_ReplayManager=&replay;
+#ifdef TEST_TH07
+using u16=uint16_t;
+struct ReplayManager {static void RecordEventFlags(u16);};
+#else
 struct ReplayManager {static void RecordEventFlags(unsigned flags){replay.replayEventFlags|=flags;}};
-struct {struct {int captureScore=123,isCapturing=1,isActive=0;}spellcardInfo;}g_EnemyManager;
+#endif
+struct {struct {int captureScore=123,isCapturing=1,isActive=0,usedBomb=0;}spellcardInfo;}g_EnemyManager;
 struct {unsigned n=0;unsigned GetRandomU16(){return ++n;}}g_Rng;
 struct Anm {void SetAndExecuteScriptIdx(Sprite*,int){} void SetAnmIdxAndExecuteScript(Sprite*,int){}}anm;
 auto*g_AnmManager=&anm;
 int GetPlayerAnmScript(Player*,int v){return v;}
 float PlayerSpawnX(Player*){return 192;}
 int g_CurFrameInput=0,g_CurFrameRawInput=0;
-namespace PracticeRuntime {bool OverlayInfinitePower(){return false;}bool OverlayInfiniteLives(){return false;}
+#ifdef TEST_TH07
+constexpr int SOUND_BORDER_BREAK=1,SOUND_BORDER_ACTIVATE=2,SOUND_BORDER_ACTIVATE2=3,FALSE=0;
+int g_LastFrameRawInput=0, g_cherryMaxBreakGrowth[3]{};
+Player& g_Player=g_Players[0];
+bool g_SharedBorderTransition=false;
+int GetPlayerEffectSlot(Player*,int slot){return slot;}
+struct {
+ Effect pool[3]; int used=0;
+ Effect* SpawnSpecialEffect(int,ZunVec3*,int,int,u32){assert(used<3);return &pool[used++];}
+}g_EffectManager;
+struct PlayerBombInfo {static void SubtractCherryDrain(int){}};
+bool PlayerUsedTouch(Player*){return false;} bool PlayerUsedTouchToBomb(Player*){return false;}
+namespace Touch {constexpr int DEATHBOMB_TOLERANCE=0;}
+void AddPlayerBombs(u8 seat,int amount){bombs[seat]+=amount;}
+struct {bool infiniteLives=false,infinitePower=false,infiniteBombs=false;} g_Overlay;
+struct {bool mapInfiniteLivesToNoContinue=false;} g_AdvancedOptions;
+#endif
+namespace PracticeRuntime {
+#ifdef TEST_TH07
+ bool OverlayInfinitePower(); bool OverlayInfiniteLives(); bool OverlayInfiniteBombs();
+ void OnLifeDecrement(){}
+#else
+ bool OverlayInfinitePower(){return false;}bool OverlayInfiniteLives(){return false;}
+#endif
  bool OverlayAutoBomb(){return false;} void RecordTrackerMiss(){} }
 int GetMultiplayerRankPenalty(int amount){return amount;}
 struct BulletManager {int calls=0;ZunVec3 center;float radius=0;
@@ -162,7 +221,7 @@ for name in constant_names:
     if match:
         constants += match.group(0)+'\n'
     elif name.startswith('POWER_'):
-        header = (ROOT / 'src/Player.hpp').read_text()
+        header = (ROOT / 'src/Player.hpp').read_text(encoding='utf-8')
         match = re.search(r'(?:constexpr|const)\s+(?:i32|f32)\s+'+name+r'\s*=\s*[^;]+;',header)
         if match: constants += match.group(0)+'\n'
 
@@ -172,11 +231,11 @@ signatures = (['bool IsTerminalPlayerState(', 'bool IsLivingTransferPlayer(', 'b
  ['bool IsPlayerActiveForProximity(', 'bool IsPlayerActiveForLifeTransfer(',
  'Player *SelectPowerTransferReceiver(', 'bool IsPowerTransferArmed(', 'void UpdatePowerTransfer(',
  'Player *SelectLifeTransferReceiver(', 'void UpdateLifeTransfer('])
-functions = '' if SIX else function((ROOT / 'src/MultiplayerResources.cpp').read_text(), 'i32 GetPlayerInitialBombs(')
+functions = '' if SIX else function((ROOT / 'src/MultiplayerResources.cpp').read_text(encoding='utf-8'), 'i32 GetPlayerInitialBombs(')
 functions += ''.join(function(PLAYER,s) for s in signatures)
-functions += function((ROOT / 'src/MultiplayerResources.cpp').read_text(), 'void ResetMultiplayerPlayerResources(')
+functions += function((ROOT / 'src/MultiplayerResources.cpp').read_text(encoding='utf-8'), 'void ResetMultiplayerPlayerResources(')
 functions += function(PLAYER, 'i32 GetBossParticipantCount(')
-functions += function((ROOT / 'src/BombData.cpp').read_text(), 'static void GrantBombInvulnerability(')
+functions += function((ROOT / 'src/BombData.cpp').read_text(encoding='utf-8'), 'static void GrantBombInvulnerability(')
 functions += function(PLAYER, 'void UpdateTeamBombProtection(')
 functions += function(PLAYER, 'void PrepareMultiplayerStageRevival(')
 functions += function(ITEMS, 'bool ItemManager::CanSpawnItems(')
@@ -190,7 +249,25 @@ if SIX:
 else:
     functions += function(PLAYER, 'void ClearSharedBorderState(')
     functions += function(PLAYER,'i32 UpdateMultiplayerDeath(')
-    functions += 'void DeathTick(Player*p){UpdateMultiplayerDeath(p);}\n'
+    functions += 'void DeathTick(Player*p){p->UpdateDeath();}\n'
+    def source(name):
+        return (ROOT / 'src' / name).read_text(encoding='utf-8')
+    functions += function(source('ReplayManager.cpp'), 'void ReplayManager::RecordEventFlags(')
+    practice = source('PracticeRuntime.cpp')
+    functions += '#define TH_ENABLE_THPRAC\nnamespace PracticeRuntime {\n'
+    for option in ('Lives', 'Power', 'Bombs'):
+        functions += function(practice, f'bool OverlayInfinite{option}(')
+    functions += '}\n'
+    for signature in ('bool IsSharedBorderParticipant(', 'bool IsSharedBorderActive(',
+                      'void ActivateSharedBorder(', 'void Player::ActivateBorder(',
+                      'void Player::BreakBorderNaturally(', 'void Player::UpdateBorderAndBombState(',
+                      'i32 Player::UpdateDeath('):
+        functions += function(PLAYER, signature)
+    # Keep the actual per-seat dialogue settlement and the single-player fallthrough.
+    run = function(source('Gui.cpp'), 'ZunResult GuiImpl::RunMsg(')
+    end = run.index('if (g_Player.playerState != PLAYER_STATE_DEAD)')
+    start = run.rindex('#ifdef TH_ENABLE_MULTIPLAYER_GAMEPLAY', 0, end)
+    functions += 'void dialogueTick(){\n' + run[start:end] + '}\n'
 
 main = r'''
 void reset(int count=3){
@@ -201,7 +278,13 @@ void reset(int count=3){
 }
 void hold(Player*p,int n){p->isFocus=1;for(int i=0;i<n;++i){p->focus_pressed=true;UpdateLifeTransfer(p);p->focus_pressed=false;UpdateLifeTransfer(p);}}
 void tap(Player*p,int n){for(int i=0;i<n;++i){p->pressed=true;UpdatePowerTransfer(p);p->pressed=false;UpdatePowerTransfer(p);}}
+#ifdef TEST_TH07
+void testBorderAndPractice();
+#endif
 void test(){
+#ifdef TEST_TH07
+ testBorderAndPractice();
+#endif
  for(int count: {2,3}){
   reset(count);ZunVec3 origin;g_ItemManager.SpawnItem(&origin,ITEM_POWER_SMALL,0);
   for(int copy=1;copy<count;++copy)assert(g_ItemManager.items[copy].position.x!=g_ItemManager.items[copy-1].position.x);
@@ -374,12 +457,18 @@ startup = r"""
  'assert(g_MultiplayerPlayerResources[0].livesRemaining==2);assert(g_MultiplayerPlayerResources[0].currentPower==0);')
 if not SIX:
     stub = "#define TEST_TH07\n" + stub
+    border = (ROOT.parents[1] / 'tests/th07/border-and-practice.hpp').read_text(encoding='utf-8')
+    main += '\n' + border
 main = main.replace("TRANSFER_STATE", "GetItemTransferStateForPlayer" if SIX else "GetLifeTransferSpawnState")
 main = main.replace('void test(){', 'void test(){'+startup).replace('TERMINAL_BOMBS', '4' if SIX else '3')
 main = main.replace('INITIAL_BOMBS', '2' if SIX else '3')
+program = (stub + constants + functions + main).encode('utf-8')
+if args.print_source:
+    sys.stdout.buffer.write(program)
+    sys.exit(0)
 with tempfile.TemporaryDirectory(prefix='coop-rules-') as temp:
     source=Path(temp)/'rules.cpp'
-    source.write_text(stub+constants+functions+main)
+    source.write_bytes(program)
     emxx=os.environ.get('EMXX')
     if emxx:
         output=Path(temp)/'rules.cjs'
@@ -387,6 +476,7 @@ with tempfile.TemporaryDirectory(prefix='coop-rules-') as temp:
                         '-sENVIRONMENT=node','-sEXIT_RUNTIME=1',str(source),'-o',str(output)],check=True)
         subprocess.run(['node',str(output)],check=True)
     else:
-        subprocess.run([os.environ.get('CXX','c++'),'-std=c++20','-O0','-g',
-                        '-I'+str(ROOT.parents[1]/'common/include'),str(source),'-o',str(Path(temp)/'rules')],check=True)
-        subprocess.run([str(Path(temp)/'rules')],check=True)
+        output = Path(temp) / ('rules.exe' if os.name == 'nt' else 'rules')
+        subprocess.run([os.environ.get('CXX', 'g++' if os.name == 'nt' else 'c++'),'-std=c++17','-O0','-g',
+                        '-I'+str(ROOT.parents[1]/'common/include'),str(source),'-o',str(output)],check=True)
+        subprocess.run([str(output)],check=True)
