@@ -1,5 +1,8 @@
 #include <eagler/wasm/Export.hpp>
 #include "Renderer.hpp"
+#ifdef __ANDROID__
+#include <eagler/presentation/AndroidSurface.hpp>
+#endif
 #include <eagler/presentation/SdlGameViewport.hpp>
 #if defined(TH_NATIVE_PLATFORM) || defined(EAGLER_WEB_ROOM_HUD)
 #include <eagler/overlay/RoomChat.hpp>
@@ -406,6 +409,9 @@ bool Renderer::commit(){if(!pending)return false;auto s=resolve(owner,pending);a
  SDL_GL_SwapWindow(window);
 #else
  if(!SDL_GL_SwapWindow(window)){
+#ifdef __ANDROID__
+  if(eagler::presentation::RecoverAndroidSurface())return false;
+#endif
   failure=SDL_GetError();
   return false;
  }
