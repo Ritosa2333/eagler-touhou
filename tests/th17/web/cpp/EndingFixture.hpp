@@ -43,4 +43,3 @@ API(ending_frame_delete) void ending_frame_delete(EndingFrameFixture* p){delete 
 API(ending_frame_update) i32 ending_frame_update(EndingFrameFixture* p,u32 held,u32 pressed,u32 held_frames,float rate,u32 system){p->destination=-1;p->owner.events.clear();p->owner.texts.clear();p->frame.controls({held,pressed,held_frames,rate},system);return p->frame.update();}
 API(ending_frame_fields) i32 ending_frame_fields(EndingFrameFixture* p,u32 kind){return kind?p->destination:p->frame.frames;}
 API(ending_frame_error) const char* ending_frame_error(EndingFrameFixture* p){return p->frame.error.c_str();}
-

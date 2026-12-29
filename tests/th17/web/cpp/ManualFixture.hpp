@@ -23,4 +23,3 @@ API(title_manual_delete) void title_manual_delete(TitleManualFixture* p){delete 
 API(title_manual_update) i32 title_manual_update(TitleManualFixture* p){return p->menu.update();}
 API(manual_finished) void manual_finished(ManualFixture* p,u32 value){p->panel.finished=value;}
 API(title_manual_error) const char* title_manual_error(TitleManualFixture* p){return p->menu.error.c_str();}
-

@@ -66,4 +66,3 @@ API(stage_gameplay_enemy_counter) i32* stage_gameplay_enemy_counter(StageGamepla
 API(stage_gameplay_phase) void* stage_gameplay_phase(StageGameplayFixture* p,u32 phase){return &p->phases[phase];}
 API(stage_gameplay_popup_entries) PopupEntry* stage_gameplay_popup_entries(StageGameplayFixture* p){return p->game.popups.entries.data();}
 API(stage_gameplay_popup_cursor) u32 stage_gameplay_popup_cursor(StageGameplayFixture* p){return p->game.popups.cursor();}
-

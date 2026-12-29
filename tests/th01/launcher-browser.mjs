@@ -90,4 +90,3 @@ try{
   console.log('PASS full Launcher Package Store installation and TH01 solo presentation');
 }catch(error){await page.screenshot({path:resolve(out,'failure.png')});console.error(await page.evaluate(()=>document.body.innerText.slice(-3500)));throw error;}
 finally{await writeFile(resolve(out,'result.json'),JSON.stringify({errors,events},null,2));await browser.close();}
-

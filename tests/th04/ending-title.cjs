@@ -14,7 +14,7 @@ const inject=`sync.qa=async function(action,arg){
   h[at]=0xea;v.setUint16(at+1,entry-patch.code_segment*16,true);v.setUint16(at+3,segment,true);emulator.module.thDirtyMark?.(base,0x100000);
   return {m,d,base,resident};
  }
- 
+
  if(action==='advance'){
   for(let i=0;i<arg;i++){
    const n=q.tick++;const input=[q.opens.some(x=>/\\/OP\\.EXE$/i.test(x.path))?34:(n>=1500&&n%60<15?32:0),0,0];if(n===7702){capture(n);step(input,{frame:n});const expected=checksum();restore(n);step(input,{frame:n,replay:true});const actual=checksum();q.rollback={expected,actual};if(JSON.stringify(expected)!==JSON.stringify(actual))throw Error('title transition rollback differs');}else step(input,{frame:n});confirm(n+1);
@@ -32,11 +32,3 @@ const server=createServer((req,res)=>{try{let n=decodeURIComponent(new URL(req.u
  assert(!v.opens.some(x=>/\/MAIN\.EXE$/i.test(x.path)),'held ending controls must not start a new game at the title');
  assert.deepEqual(v.rollback?.actual,v.rollback?.expected,'title transition must replay identically');assert(v.rollback,'rollback must cover the title transition');
  console.log('TH04 ending returns to title without carrying held inputs; rollback passed');}finally{await b.close();server.close();}})().catch(e=>{console.error(e);process.exitCode=1;server.close()});
-
-
-
-
-
-
-
-

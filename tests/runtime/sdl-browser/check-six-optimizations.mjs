@@ -62,7 +62,7 @@ try {
   await page.screenshot({path:out+'/gles-'+label+'.png'});await context.close();
  }
  assert.deepEqual(runs.candidate.rows,runs.previous.rows,'Same input must produce identical gameplay and rendered pixels');
- 
+
  assert.equal(runs.candidate.counters.subUpdates,0,'No segmented vertex uploads in the production Web renderer');
  assert(runs.candidate.counters.replacements>100);assert(runs.candidate.counters.draws>100);
  assert(runs.candidate.counters.attrib<runs.previous.counters.attrib/10,'Fixed layouts should eliminate repeated attribute setup');

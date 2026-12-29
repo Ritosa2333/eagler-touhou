@@ -21,4 +21,3 @@ API(enemy_combat_timer) Timer* enemy_combat_timer(EnemyCombatFixture* p){return 
 API(enemy_combat_configure) void enemy_combat_configure(EnemyCombatFixture* p,i32 bomb,u32 available){p->bomb=bomb;p->available=available;p->bomb_calls=0;}
 API(enemy_combat_bomb_calls) i32 enemy_combat_bomb_calls(EnemyCombatFixture* p){return p->bomb_calls;}
 API(enemy_combat_shot) u32 enemy_combat_shot(EnemyCombatFixture* p,EnemyVariableFixture* e,u32 special,u32* out){EnemyShotDamage hit;hit.position=e->enemy.last_hit_position;if(!p->combat.shot_damage(e->enemy,special,hit))return 0;out[0]=u32(hit.amount);out[1]=hit.direct;out[2]=float_to_bits(hit.position.x);out[3]=float_to_bits(hit.position.y);out[4]=float_to_bits(hit.position.z);return 1;}
-
