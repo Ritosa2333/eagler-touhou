@@ -37,6 +37,7 @@ try {
 
 await nativeRoom({
     game:'th11', runtime:'th11mp',
+    inputStall:process.env.NATIVE_ROOM_STALL==='1', stallRoute:'rtc',
     setup:save=>({args:['--frame-times',join(save,'gameplay.csv')]}),
     progress(line) {
         const match = /^TH11_ROOM_FRAME (\d+) (\d+)$/.exec(line);
