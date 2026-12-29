@@ -277,7 +277,7 @@ export function createCloudSaveSync(ports: Ports) {
       if (needsReview(record.product)) throw new DOMException('Cancelled', 'AbortError');
     };
     verify();
-    const files = await ports.read(record.product, product.files);
+    const files = [...await ports.read(record.product, product.files)];
     verify();
     const fingerprint = await localSaveFingerprint(files);
     verify();
@@ -565,7 +565,9 @@ export function createCloudSaveSync(ports: Ports) {
         }
         const latest = data.saves.find(item => item.product === product && item.revision === current.revision) ?? null;
         const read = launch ? ports.readForLaunch ?? ports.read : ports.read;
-        const files = await bounded(() => read(product, current.files), linked.signal);
+        // The version shown, its fingerprint and any manual overwrite must
+        // refer to the same files, including after refreshing cloud metadata.
+        const files = [...await bounded(() => read(product, current.files), linked.signal)];
         verify();
         const fingerprint = await localSaveFingerprint(files);
         verify();
@@ -580,11 +582,20 @@ export function createCloudSaveSync(ports: Ports) {
           choice = !files.length && latest ? 'cloud' : 'local';
         } else if (!preparing || (relation !== 'same' && relation !== 'cloud-ahead' &&
           (quarantined || unowned || deleted || (!!latest && relation !== 'browser-ahead')))) {
-          const comparison = await compareSaveVersions(product, files, latest, relation, linked.signal);
-          verify();
-          await launch?.beforeDecision();
-          verify();
-          choice = await ports.decide(latest ? 'conflict' : 'claim', product, linked.signal, comparison, context);
+          const decision = new AbortController();
+          const comparisonScope = linkAbortSignals(linked.signal, decision.signal);
+          try {
+            const comparison = await compareSaveVersions(product, files, latest, relation, comparisonScope.signal);
+            verify();
+            await launch?.beforeDecision();
+            verify();
+            choice = await ports.decide(latest ? 'conflict' : 'claim', product, linked.signal, comparison, context);
+          } finally {
+            // A closed comparison cannot authorize preview, even if review
+            // goes on to refresh the revision or offer a different version.
+            decision.abort();
+            comparisonScope.dispose();
+          }
           verify();
           if (choice === 'cancel') {
             if (preparing) flagReview(product);

@@ -706,3 +706,28 @@ test('a successful cloud restore verifies both replacements and deletions before
   assert.deepEqual(files, new Map([[scoreName,[9,0,255]]]));
   assert.equal(retired, 1);
 });
+
+for (const choice of ['cancel','local']) test('manual preview expires on '+choice+' and cannot replace an approved file selection', async()=>{
+  const f=environment(), files=[makeFile(scoreName,[1,0,255]),makeFile(allowed[1],[2])];
+  f.current=listing({revision:3,files:[manifestFile(scoreName,[8])]});
+  let preview;
+  const sync=f.makeSync({files,decide:async(_kind,_product,_signal,comparison)=>{
+    assert.ok(!f.requests.some(r=>r.body instanceof FormData));
+    preview=comparison.preview;
+    await preview.request(signal());
+    assert.equal(f.uploaded.length,0);
+    files.splice(0,2,makeFile(scoreName,[99]));
+    return choice;
+  }});
+  await sync.resolve('th06',signal());
+  const outgoing=f.requests.filter(r=>r.body instanceof FormData);
+  assert.deepEqual(outgoing.map(r=>[r.path,r.body.get('baseRevision')]),[
+    ['v1/me/cloud-saves/th06/preview',null],
+    ...(choice==='local'?[['v1/me/cloud-saves/th06','3']]:[]),
+  ]);
+  for(const {body} of outgoing)assert.deepEqual(await Promise.all(body.getAll('files').map(async file=>
+    [file.name,[...new Uint8Array(await file.arrayBuffer())]])),[[scoreName,[1,0,255]],[allowed[1],[2]]]);
+  await assert.rejects(preview.request(signal()),{name:'AbortError'});
+  assert.equal(f.uploaded.length,choice==='local'?1:0);
+  assert.equal(f.reads.length,1);
+});

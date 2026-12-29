@@ -1225,10 +1225,11 @@ function enableCloudSessions({member = true, registration, onList, pending = []}
 }
 
 const NativeFormData = globalThis.FormData;
+const comparisonFiles = [['score.dat',[4,5,6]], [PRODUCT_GAMES.th06.storage.configFiles[0],[0,255,7]]];
 async function withSaveComparison(entry, exercise, onPreview) {
   enableCloudSessions();
   const requests = [];
-  const product = {id:'th06', game:'th06', multiplayer:false, files:['score.dat'], requiredFiles:['score.dat'], revision:1};
+  const product = {id:'th06', game:'th06', multiplayer:false, files:comparisonFiles.map(([name])=>name), requiredFiles:['score.dat'], revision:1};
   const cloud = {product:'th06', revision:1, uploadedAt:'2026-11-05T00:00:00.000Z',
     files:[{name:'score.dat', bytes:3, sha256:'c'.repeat(64)}],
     statistics:{game:'th06', parserVersion:1, format:'test', complete:true, playtimeSeconds:null,
@@ -1236,9 +1237,10 @@ async function withSaveComparison(entry, exercise, onPreview) {
   api.setAccountRequest(async (path, {signal}, body) => {
     if (path === 'v1/me/cloud-saves') return {products:[product], saves:[cloud], limits:{fileBytes:4194304,totalBytes:8388608,files:6}};
     if (body instanceof FormData) {
-      const file = body.get('files');
+      const files=await Promise.all(body.getAll('files').map(async file =>
+        [file.name,Array.from(new Uint8Array(await file.arrayBuffer()))]));
       requests.push({path, user:api.testAccountSession.getSnapshot().user?.username, revision:body.get('baseRevision'),
-        name:file.name, bytes:Array.from(new Uint8Array(await file.arrayBuffer()))});
+        fields:[...body.keys()], files});
     }
     if (path.endsWith('/preview')) {
       await onPreview?.(signal);
@@ -1262,7 +1264,8 @@ async function withSaveComparison(entry, exercise, onPreview) {
       });
       await new Promise((resolve, reject) => {
         const tx = database.transaction('FILE_DATA','readwrite');
-        tx.objectStore('FILE_DATA').put({mode:0o100666,timestamp:1,contents:new Uint8Array([4,5,6])}, '/savesth06/score.dat');
+        for (const [name,bytes] of [...comparisonFiles, ['unlisted.dat',[99]]])
+          tx.objectStore('FILE_DATA').put({mode:0o100666,timestamp:1,contents:new Uint8Array(bytes)}, '/savesth06/'+name);
         tx.oncomplete = resolve;
         tx.onabort = () => reject(tx.error);
       });
@@ -1288,12 +1291,12 @@ async function withSaveComparison(entry, exercise, onPreview) {
 for (const entry of ['management','launch']) test(`actual BrowserLauncher: cloud save preview requires a separate choice in ${entry}`, () =>
   withSaveComparison(entry, async requests => {
     const local = node('.decision-version');
-    assert.match(local.textContent,/score\.dat/);
+    assert.deepEqual([...local.querySelectorAll('details li span')].map(el=>el.textContent),comparisonFiles.map(([name])=>name));
     assert.deepEqual(requests, [], 'viewing the comparison keeps the file on this device');
     assert.match(node('.decision-comparison button').textContent,/alice/);
     await click('.decision-comparison button');
     await until(() => local.textContent.includes('731'), 'the preview belongs to the local card');
-    assert.deepEqual(requests,[{path:'v1/me/cloud-saves/th06/preview',user:'alice',revision:null,name:'score.dat',bytes:[4,5,6]}]);
+    assert.deepEqual(requests,[{path:'v1/me/cloud-saves/th06/preview',user:'alice',revision:null,fields:['files','files'],files:comparisonFiles}]);
     if (entry === 'launch') {
       await click('#decisionCancel');
       await until(() => api.getTestSession().getRuntime().getSnapshot().launched, 'the local-only game starts');
@@ -1316,9 +1319,9 @@ test('actual BrowserLauncher: cloud save preview never authorizes the separate m
     assert.doesNotMatch(node('#decisionDialog .decision-version').textContent,/731/);
     await click('#decisionSecondary');
     await until(() => requests.length === 2, 'the explicit overwrite sends a revision');
-    assert.deepEqual(requests.map(({path,revision,bytes}) => [path,revision,bytes]),[
-      ['v1/me/cloud-saves/th06/preview',null,[4,5,6]],
-      ['v1/me/cloud-saves/th06','1',[4,5,6]],
+    assert.deepEqual(requests.map(({path,revision,fields,files}) => [path,revision,fields,files]),[
+      ['v1/me/cloud-saves/th06/preview',null,['files','files'],comparisonFiles],
+      ['v1/me/cloud-saves/th06','1',['baseRevision','files','files'],comparisonFiles],
     ]);
   }));
 
