@@ -1,6 +1,7 @@
+import {runtimeModule} from './paths.mjs';
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import {bindOutsideTouches} from '../web/sdl-runtime/eagler-host.mjs';
+const {bindOutsideTouches}=await runtimeModule('eagler-host.mjs');
 
 test('outside gestures cross canvas without duplicate input and end once',()=>{
  const listeners=new Map(),calls=[];

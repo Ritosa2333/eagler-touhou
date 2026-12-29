@@ -1,13 +1,13 @@
-import {chromium} from 'file:///D:/workspace/东方测试.zip/TouhouDev/web/node_modules/playwright/index.mjs';
+import {port as game} from './paths.mjs';
+import {launchBrowser} from '../../../tools/browser/launch.mjs';
 import {readFileSync} from 'node:fs';
 import assert from 'node:assert/strict';
-const browser=await chromium.launch({executablePath:'C:/Program Files (x86)/Microsoft/Edge/Application/msedge.exe',headless:true});
+const browser=await launchBrowser();
 try{
- for(const game of ['th08','th10']){
   const context=await browser.newContext({viewport:{width:800,height:600},hasTouch:true,isMobile:true});
   const page=await context.newPage();
   await page.setContent('<meta name="viewport" content="width=device-width,initial-scale=1"><style>html,body{margin:0;width:100%;height:100%}canvas{position:absolute;left:80px;top:60px;width:640px;height:480px;touch-action:none}</style><canvas></canvas>');
-  const source=readFileSync('D:/workspace/eagler/worktrees/'+game+'-eagler-portable/'+'web/sdl-runtime/eagler-host.mjs','utf8');
+  const source=readFileSync(new URL('../../../ports/'+game+'/web/sdl-runtime/eagler-host.mjs',import.meta.url),'utf8');
   await page.evaluate(async source=>{
    const {bindOutsideTouches}=await import(URL.createObjectURL(new Blob([source],{type:'text/javascript'})));
    window.calls=[];window.native=[];
@@ -31,5 +31,4 @@ try{
   assert.deepEqual(await page.evaluate(()=>calls.map(c=>c[0])),[0,'cancel']);
   console.log(game+': browser letterbox drag, native ownership, blur PASS');
   await context.close();
- }
 }finally{await browser.close();}

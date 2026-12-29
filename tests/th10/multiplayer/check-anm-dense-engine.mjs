@@ -18,7 +18,7 @@ const out=resolve(root,'artifacts/anm-dense-engine');mkdirSync(out,{recursive:tr
 const common=resolve(root,'../../common');
 const compileFlags=['--target=wasm32-wasip1','-O2','-std=c++17','-Wall','-Wextra','-Werror',
   '-DTH_NATIVE_PLATFORM=1','-DTH_ENABLE_MULTIPLAYER_GAMEPLAY=1','-fno-exceptions','-fno-rtti',
-  '-ffp-contract=off','-fno-strict-aliasing','-I'+resolve(common,'include')];
+  '-ffp-contract=off','-fno-strict-aliasing','-I'+resolve(common,'include'),'-I'+root];
 const softfloatFlags=['--target=wasm32-wasip1','-O2','-x','c','-std=c11',
   '-DSOFTFLOAT_FAST_INT64','-DINLINE_LEVEL=5'];
 const linkFlags=['--target=wasm32-wasip1','-Wl,-z,stack-size=1048576'];
@@ -35,7 +35,7 @@ function compile(source,flags=compileFlags){
   for(const token of parseMakeDependencies(readFileSync(depfile,'utf8'))){
     const path=resolve(root,token);
     const name=relative(root,path);
-    if(!isSourceDependency(root,name) && !isSourceDependency(root,name,import.meta.dirname))throw new Error(`Project dependency outside checkout: ${path}`);
+    if(!isSourceDependency(root,name) && !isSourceDependency(root,name,resolve(import.meta.dirname,'..')))throw new Error(`Project dependency outside checkout: ${path}`);
     dependencies.add(path);
   }
   objects.set(source,object);return object;
@@ -48,7 +48,7 @@ const gameSources=['AnmRenderer','Arithmetic','GameMath'].map(name=>`web/cpp/gam
 const engineSources=['AnmVm','AnmInterpreter','AnmVariables','AnmFile','Timer','Interpolation','Rng']
   .map(name=>`web/cpp/game/${name}.cpp`);
 for(const [name,sources] of [
-  ['subpixel-check',['portable/subpixel-check.cpp',...gameSources]],
+  ['subpixel-check',['../../tests/th10/portable/subpixel-check.cpp',...gameSources]],
   ['anm-dense-engine',['../../tests/th10/multiplayer/anm-dense-engine-benchmark.cpp',...gameSources,...engineSources,
     '../../common/core/netplay/RollbackJournal.cpp']],
 ]){

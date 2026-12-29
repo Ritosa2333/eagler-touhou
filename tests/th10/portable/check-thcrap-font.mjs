@@ -1,22 +1,22 @@
+import {root, fixture, emcc, sdk, includes} from './paths.mjs';
 import {execFileSync} from 'node:child_process';
 import {mkdirSync,readFileSync} from 'node:fs';
 import {resolve} from 'node:path';
 import {createRequire} from 'node:module';
 import assert from 'node:assert/strict';
 import {pathToFileURL} from 'node:url';
-const root=resolve(import.meta.dirname,'..'),workspace=process.env.EAGLER_WORKSPACE;
+const workspace=process.env.EAGLER_WORKSPACE;
 if(!workspace)throw Error('Set EAGLER_WORKSPACE for private prepared language packs and original fonts');
-const {unzipSync}=createRequire(resolve(workspace,'eagler-touhou/package.json'))('fflate');
-const sdk=process.env.EMSDK??resolve(workspace,'th08/tools/emsdk');
+const {unzipSync}=createRequire(resolve(root,'../../launcher/package.json'))('fflate');
 const packs=resolve(process.env.TH10_LANGUAGE_PACKS??resolve(workspace,'prepared/th10-auto-dialogue/language'));
 const fonts=resolve(process.env.TH10_ORIGINAL_FONTS??resolve(workspace,'th10/build-eagler/fonts'));
 const out=resolve(root,'web/artifacts/thcrap-font');mkdirSync(out,{recursive:true});
 const loader=resolve(out,'check.mjs');
-execFileSync(process.env.TH_PYTHON??'python',[resolve(sdk,'install/emscripten/emcc.py'),
+execFileSync(process.env.TH_PYTHON??'python',[emcc(),...includes,
     '-O2','-std=c++17','-DTH_ENABLE_THCRAP=1','--use-port=sdl3','--use-port=sdl3_ttf',
     '-sDEFAULT_TO_CXX=1','--no-entry','-sMODULARIZE=1','-sEXPORT_ES6=1','-sENVIRONMENT=node',
     '-sALLOW_MEMORY_GROWTH=1','-sEXPORTED_RUNTIME_METHODS=FS','-sEXPORTED_FUNCTIONS=_test_font_layout',
-    resolve(root,'portable/thcrap-font-check.cpp'),'-o',loader],
+    fixture('thcrap-font-check.cpp'),'-o',loader],
     {env:{...process.env,EM_CONFIG:process.env.EM_CONFIG??resolve(sdk,'.emscripten')},windowsHide:true,stdio:'inherit'});
 const {default:create}=await import(pathToFileURL(loader));
 for(const language of ['lang_zh-hans','lang_en']){
