@@ -1,1 +1,2 @@
-import './build-runtime.mjs';
+import {main} from './build-runtime.mjs';
+await main();

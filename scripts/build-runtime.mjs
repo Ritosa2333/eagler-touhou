@@ -4,23 +4,20 @@ import {dirname,relative,resolve} from 'node:path';
 import {fileURLToPath} from 'node:url';
 import {spawn} from 'node:child_process';
 const root=fileURLToPath(new URL('../',import.meta.url));
-const args=process.argv.slice(2),allowed=new Set(['--print-inputs','--multiplayer','--release','--package-only','--debug']);
-for(const arg of args)if(!allowed.has(arg))throw Error(`Unknown build argument: ${arg}`);
-const multiplayer=args.includes('--multiplayer'),variant=multiplayer?'multiplayer':'normal';
 const sha256=bytes=>createHash('sha256').update(bytes).digest('hex');
 const slash=name=>name.replaceAll('\\','/');
 const walk=directory=>readdirSync(directory,{withFileTypes:true}).flatMap(entry=>entry.isDirectory()?walk(resolve(directory,entry.name)):[resolve(directory,entry.name)]);
 const common=resolve(process.env.EAGLER_COMMON_ROOT||resolve(root,'../../common'));
 const commonAvailable=existsSync(resolve(common,'include/eagler/input/BrowserGamepad.hpp'));
-const sources=['web/cpp/game','web/cpp/sdl'].flatMap(directory=>readdirSync(resolve(root,directory)).filter(n=>n.endsWith('.cpp')).sort().map(n=>resolve(root,directory,n)));
+export const sources=['web/cpp/game','web/cpp/sdl'].flatMap(directory=>readdirSync(resolve(root,directory)).filter(n=>n.endsWith('.cpp')).sort().map(n=>resolve(root,directory,n)));
 sources.push(resolve(root,'portable/sdl/Renderer.cpp'));
 const headers=['web/cpp','portable/sdl','portable/input'].flatMap(directory=>walk(resolve(root,directory))).filter(name=>/\.(?:h|hpp|inc)$/.test(name));
 if(commonAvailable)headers.push(resolve(common,'include/eagler/input/BrowserGamepad.hpp'),resolve(common,'browser/browser-gamepad-input.hpp'),resolve(common,'include/eagler/input/DialogueGesture.hpp'),resolve(common,'include/eagler/audio/WebSfx.hpp'),resolve(common,'include/eagler/presentation/FrameDeadline.hpp'));
 else headers.push(...walk(resolve(root,'portable/compat')).filter(name=>/\.(?:h|hpp|inc)$/.test(name)));
-const flags=['-O2',args.includes('--debug')?'-g2':'-g0','-std=c++17','-fno-exceptions','-fno-rtti','-ffp-contract=off',
+const compilerFlags=debug=>['-O2',debug?'-g2':'-g0','-std=c++17','-fno-exceptions','-fno-rtti','-ffp-contract=off',
  '-I'+resolve(root,'portable/input'),'-I'+resolve(root,'web/cpp/game'),'-I'+resolve(root,'web/cpp/sdl'),'-I'+resolve(root,'portable/sdl'),
  '-I'+(commonAvailable?resolve(common,'include'):resolve(root,'portable/compat')),
- '-DTH_NATIVE_PLATFORM=1','--use-port=sdl3','--no-entry','-sDEFAULT_TO_CXX=1',
+ '--use-port=sdl3','--no-entry','-sDEFAULT_TO_CXX=1',
  '-sMODULARIZE=1','-sEXPORT_ES6=1','-sENVIRONMENT=web,worker','-sALLOW_MEMORY_GROWTH=1',
  '-sSTACK_SIZE=1048576','-sINITIAL_MEMORY=134217728','-sMAXIMUM_MEMORY=1073741824','-sFILESYSTEM=1',
  '-lidbfs.js','-sEXPORTED_RUNTIME_METHODS=FS,HEAPU8,HEAP32','-sINVOKE_RUN=0','-sEXIT_RUNTIME=0',
@@ -48,18 +45,27 @@ function verifyFrames(directory){
   throw Error('TH19 frame module, game build or source inventory differs');
  return expected.artifacts[frameName];
 }
-if(args.includes('--print-inputs')){
- const names=[...new Set([...sources,...headers,...(multiplayer?frameFiles:[])])].sort();
- const inputs=Object.fromEntries(names.map(name=>{const bytes=readFileSync(name);return [slash(relative(root,name)),{bytes:bytes.length,sha256:sha256(bytes)}];}));
- console.log(JSON.stringify({schema:'eagler-touhou/runtime-inputs/1',directory:'th19',variant,translationUnits:(multiplayer?[...sources,...frameSources]:sources).map(name=>slash(relative(root,name))),inputs,compilerFlags:flags,...(multiplayer?{frameFlags}:{})},null,2));
-}else{
+export async function main(){
+ const args=process.argv.slice(2),allowed=new Set(['--print-inputs','--multiplayer','--release','--package-only','--debug']);
+ for(const arg of args)if(!allowed.has(arg))throw Error(`Unknown build argument: ${arg}`);
+ const multiplayer=args.includes('--multiplayer'),debug=args.includes('--debug');
+ if(args.includes('--print-inputs')){
+  const names=[...new Set([...sources,...headers,...(multiplayer?frameFiles:[])])].sort();
+  const inputs=Object.fromEntries(names.map(name=>{const bytes=readFileSync(name);return [slash(relative(root,name)),{bytes:bytes.length,sha256:sha256(bytes)}];}));
+  console.log(JSON.stringify({schema:'eagler-touhou/runtime-inputs/1',directory:'th19',variant:multiplayer?'multiplayer':'normal',translationUnits:(multiplayer?[...sources,...frameSources]:sources).map(name=>slash(relative(root,name))),inputs,compilerFlags:compilerFlags(debug),...(multiplayer?{frameFlags}:{})},null,2));
+  return;
+ }
  const output=resolve(process.env.TH19_OUTPUT_DIR||resolve(root,'runtime'));
  const standalone=output===resolve(root,'runtime');
  const paired=standalone&&commonAvailable&&existsSync(mp);
- const includeFrames=multiplayer||paired;
  const build=resolve(process.env.TH19_BUILD_DIR||resolve(root,'web/artifacts/sdl3'));
+ await buildRuntime({sources,build,output,paired,multiplayer,debug,packageOnly:args.includes('--package-only')});
+}
+
+export async function buildRuntime({sources,build,output,paired=false,multiplayer=false,debug=false,packageOnly=false}){
+ const variant=multiplayer?'multiplayer':'normal',includeFrames=multiplayer||paired;
  let loader=resolve(build,'th19.mjs');
- if(!args.includes('--package-only')){
+ if(!packageOnly){
   const candidates=[process.env.TH19_EMSDK,process.env.EMSDK,resolve(root,'../../toolchains/emsdk'),resolve(root,'tools/emsdk')].filter(Boolean).map(p=>resolve(p));
   let sdk,compiler;
   for(const candidate of candidates){const found=['upstream/emscripten/emcc.py','install/emscripten/emcc.py','emscripten/emcc.py','emcc.py'].map(p=>resolve(candidate,p)).find(existsSync);if(found){sdk=candidate;compiler=found;break;}}
@@ -74,7 +80,7 @@ if(args.includes('--print-inputs')){
    child.once('error',reject);
    child.once('exit',code=>code===0?accept():reject(Error('TH19 compilation failed: '+code)));
   });
-  await compile([...flags,...sources,'-o',loader]);
+  await compile([...compilerFlags(debug),...sources,'-o',loader]);
   // A standalone distribution includes both HTML pages. A normal-only source
   // checkout can still emit its isolated game without the multiplayer files.
   if(includeFrames||(process.env.TH19_BUILD_DIR&&frameFiles.every(file=>existsSync(file)))){
@@ -113,3 +119,4 @@ if(args.includes('--print-inputs')){
  writeFileSync(resolve(output,'runtime-files.json'),JSON.stringify({schema:'eagler-touhou/runtime-directory/1',game:'th19',variant,files},null,2)+'\n');
  console.log(JSON.stringify({output,variant,files:Object.keys(files),wasm:files['th19.wasm'].sha256}));
 }
+if(import.meta.main)await main();

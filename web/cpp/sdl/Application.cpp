@@ -750,7 +750,6 @@ float charge_area_x=0,charge_area_y=0;
 float option_lock_x=0,option_lock_y=400;
 };
 PlayerAttackState g_attacks[2];
-bool g_test_card_shoot_only=false;
 struct PlayerProjectile {float x,y,vx,vy;int age=0;th19::AnmVm vm;int option=0,type=0,update=0,laser_id=0;float offset_x=0,offset_y=0,length=0,angle=0,speed=0,turn_rate=0,acceleration=0;bool ending=false;u32 target_id=0;int damage=0;float hit_width=0,hit_height=0;bool consumed=false;float table_turn=0,table_acceleration=0;int lifetime=0,laser_duration=0,transition_frame=0,turn_wait=-1;bool charged=false;bool piercing=false;int hit_callback=0,hit_script=-1,init_callback=0;int side=0;bool ability_bank=false,effect_bank=false;float card_lock_y=0,hit_growth=0;int card_id=0;};
 std::vector<PlayerProjectile> g_player_projectiles;
 // Independent SHT hit ANMs survive the projectile that created them.
@@ -1158,7 +1157,7 @@ void load_web_clears(){
   for(int i=0;i<23;++i)g_trophy_unlocked[i]|=b[24+i];
   b=std::vector<u8>(b.begin()+5,b.begin()+24);
  }else{
-  // Legacy test clears have no source-save identity. Never merge them
+  // Legacy clears have no source-save identity. Never merge them
   // into an imported native save and turn locked content into unlocked.
   if(g_native_score_loaded||!read_file("/save/th19-character-clear.bin",b)||b.size()!=19)return;
  }
@@ -3333,8 +3332,7 @@ void start_dialogue() {
     g_story_session.begin(th19::STORY_ROUTES[g_char_sel]);
     enter_story_stage();
 }
-// Battle-result entry point. Only a real result (or the explicit test harness)
-// may enter post-battle dialogue; ending a wave never advances the route.
+// Only a battle result may enter post-battle dialogue. Ending a wave never advances the route.
 // The timeout flag is part of the result state from the first report frame;
 // native 515540 selects a different ANM pair before the result animation starts.
 bool begin_battle_report(int winner, bool timeout) {
@@ -4804,7 +4802,7 @@ void tick_player_shots(bool firing,bool focused){
     }
     };
     const int power=g_char_sel==3?g_attacks[0].ran_skill.power(g_player_power):g_player_power;
-    if(firing){if(!g_test_card_shoot_only)emit(0,power+(focused?5:0),g_shoot_frame,g_shoot_frame,false);for(const auto&o:g_card_options)if(o.side==0)emit(0,th19::cardOption(o.card_id)->group,g_shoot_frame,g_shoot_frame,false,&o);++g_shoot_frame;}else g_shoot_frame=0;
+    if(firing){emit(0,power+(focused?5:0),g_shoot_frame,g_shoot_frame,false);for(const auto&o:g_card_options)if(o.side==0)emit(0,th19::cardOption(o.card_id)->group,g_shoot_frame,g_shoot_frame,false,&o);++g_shoot_frame;}else g_shoot_frame=0;
     if(g_attacks[0].charge_attack.firing()){
         emit(0,g_attacks[0].charge_attack.group+(g_char_sel==3&&g_attacks[0].ran_skill.active()?1:0),g_attacks[0].charge_attack.frame,g_attacks[0].charge_attack.secondary_clock(),true);
         if(g_char_sel==1&&g_charge[0].last_release==2&&g_attacks[0].charge_attack.frame==0)emit(0,11,0,0,true);
@@ -6520,16 +6518,6 @@ TH19_EXPORT("th19_music_enabled") void th19_music_enabled(u32 enabled) {
     }
 }
 #ifdef __EMSCRIPTEN__
-__attribute__((export_name("th19_test_vs_rules"))) u32 th19_test_vs_rules(i32 action,i32 value){
-    if(action==10){g_vs_entry=0;g_char_sel=std::clamp(value/100,0,18);g_opp_sel=std::clamp(value%100,0,18);g_vs_rules[0]=1;g_vs_rules[1]=1;g_vs_rules[3]=1;g_vs_rules[4]=1;start_vs_match();g_vs_match.wins[0]=g_vs_match.target-1;begin_battle_report(value>=1900?1:0,false);}
-    if(action==9){g_vs_entry=0;g_char_sel=0;g_opp_sel=1;g_vs_rules[0]=1;g_vs_rules[1]=2;g_vs_rules[3]=1;g_vs_rules[4]=1;start_vs_match();g_vs_match.wins[0]=g_vs_match.target-1;begin_battle_report(0,false);}
-    if(action==4){g_vs_entry=2;g_char_sel=0;g_opp_sel=1;start_vs_match();}
-    if(action==0){g_vs_entry=0;g_vs_rules[0]=1;g_vs_rules[1]=1;g_vs_rules[3]=1;g_vs_rules[4]=2;g_vs_rules[5]=2;g_vs_rules[6]=3;g_char_sel=0;g_opp_sel=1;start_vs_match();}
-    if(action==1){g_vs_match.remaining=std::max(1,value);g_big_sprite=-1;}
-    if(action==2)resolve_story_battle(value==0);
-    if(action==3){g_stage_deaths[0]=value;g_stage_deaths[1]=0;for(auto&counts:g_vs_attack_counts)counts[0]=counts[1]=0;g_charge[0].ex_level=g_charge[1].ex_level=0;g_charge[0].boss_level=g_charge[1].boss_level=0;g_charge[0].energy=std::clamp(g_charge[0].thresholds[0],0,2500);g_charge[1].energy=std::clamp(g_charge[1].thresholds[0],0,2500);}
-    static i32 out[16];out[0]=g_vs_match.round;out[1]=g_vs_match.wins[0];out[2]=g_vs_match.wins[1];out[3]=g_vs_match.remaining;out[4]=g_battle_winner;out[5]=g_battle_report_frame;out[6]=g_p1_lives;out[7]=g_p2_lives;out[8]=g_barrier[0].recovery;out[9]=g_barrier[1].recovery;out[10]=g_screen;out[11]=g_vs_match.target;out[12]=g_battle_timeout;out[13]=g_cpu_automatic;out[14]=g_cpu_left_bits;out[15]=g_opponent_controls;return (u32)out;
-}
 __attribute__((export_name("th19_overlay_status"))) u32 th19_overlay_status(){
  static i32 out[4];out[0]=g_win_stars_drawn[0];out[1]=g_win_stars_drawn[1];out[2]=int(g_present_fps.value*1000);out[3]=g_fps_glyphs;return (u32)out;
 }
@@ -6568,41 +6556,6 @@ __attribute__((export_name("th19_chiyari_skill_status"))) u32 th19_chiyari_skill
     for(const auto&e:w.enemies)if(e.sprite==11){state[7]++;state[8]=int(e.x);state[9]=int(e.y);state[10]=int(e.sx*1000);state[11]=int(e.animation_files.size());}
     return (u32)state;
 }
-// Diagnostic preview changes the live background without changing route progression.
-__attribute__((export_name("th19_test_wave"))) i32 th19_test_wave(i32 wave){
-    if(!g_ecl_ready||wave<1||wave>22)return 0;
-    ++g_ecl_generation;
-    for(auto&field:g_ecl_fields){
-        field.world=th19::GameWorld{};field.world.spirit_rank=g_global_rank.value;field.world.spirit_rank_cap=g_global_rank.cap;
-        field.world.difficulty=g_story_difficulty;field.world.bullet_scripts=&g_bullet_scripts;field.world.bullet_sprite_sizes=&g_bullet_sprite_sizes;
-        for(const auto&p:field.programs)field.world.attach_program(*p);
-        field.vm.start("DebugSkipFunc");
-        char name[32];std::snprintf(name,sizeof name,"Wave%02d%s",(wave+1)/2,wave%2?"":"f");
-        field.world.spawn_enemy(name,0,0,0,0,0);
-    }
-    return 1;
-}
-__attribute__((export_name("th19_test_attack_rank"))) void th19_test_attack_rank(i32 rank){g_charge[0].boss_level=std::clamp(rank,0,7);g_charge[0].energy=2500;}
-// Original spell audit: deliver lethal damage through the gameplay path;
-// never substitute animation scripts or force the boss revival signal.
-__attribute__((export_name("th19_test_orin_revival"))) u32 th19_test_orin_revival(i32 action){
-    auto&w=g_ecl_fields[1].world;static i32 out[16];std::fill(std::begin(out),std::end(out),0);
-    if(action==1){
-        for(auto&e:w.enemies)if(e.active&&e.death_callback=="BossGirlDead"&&!(e.flags&3))w.damage_enemy(e,e.life+1);
-        w.finish_hit_feedback(0);
-    }
-    for(const auto&e:w.enemies)if(e.active){
-        if(e.id==w.boss_slots[0])out[0]=e.ecl_ints[1];
-        if(e.directional_base==46||e.sprite==45){
-            ++out[1];if(e.sprite==45)++out[2];if(!(e.flags&3))++out[3];
-            out[4]=e.id;out[5]=e.life;out[6]=e.sprite;out[7]=e.flags;
-            out[8]=e.animations[2].script;out[9]=int(e.x*1000);out[10]=int(e.y*1000);
-        }
-        if(e.vm&&e.vm->error())++out[11];
-    }
-    out[12]=w.field_ints[0];out[13]=w.defeated;out[14]=int(w.unhandled_opcodes.size());
-    return u32(out);
-}
 __attribute__((export_name("th19_opponent_attack_status"))) u32 th19_opponent_attack_status(){
     static i32 out[14];std::fill(std::begin(out),std::end(out),0);const auto&w=g_ecl_fields[1].world;
     out[0]=w.boss_occupied();out[1]=int(w.bullets.size());out[2]=int(w.lasers.size());out[3]=int(w.unhandled_opcodes.size());
@@ -6610,47 +6563,6 @@ __attribute__((export_name("th19_opponent_attack_status"))) u32 th19_opponent_at
         if(e.vm&&e.vm->error())++out[8];}
     for(const auto&b:w.bullets){if(b.animation.stream&&b.animation.visible&&b.animation.alpha>0)++out[9];if(b.kind==11)++out[10];if(b.kind==1)++out[11];}
     out[12]=w.spell.active;out[13]=w.spell.number;return (u32)out;
-}
-// Isolated visual audit: keep the original initialized Boss actor, then enter an
-// actual source-program phase. This does not assert natural story reachability.
-__attribute__((export_name("th19_test_spell_phase"))) i32 th19_test_spell_phase(i32 subIndex,i32 rank){
-    auto&w=g_ecl_fields[1].world;
-    // Negative rank requests an isolated original ECL actor preview, not a
-    // live gameplay trigger. Do not inherit the old Boss ANM slots or effects.
-    if(rank<0){
-        std::vector<const th19::EclProgram*> programs;const th19::EclProgram* source=nullptr;
-        for(const auto&p:g_ecl_fields[0].programs){programs.push_back(p.get());for(const auto&s:p->subs)if(s.name=="BossAttack")source=p.get();}
-        if(!source||subIndex<0||subIndex>=int(source->subs.size()))return 0;
-        w.enemies.clear();w.boss_slots.fill(0);w.spell={};w.bullets.clear();w.lasers.clear();w.extra_flights.clear();
-        if(rank==-2){ // Diagnostic: exercise credit -> flight -> original ECL, not direct actor spawn.
-            auto&sender=g_ecl_fields[0].world;sender.native_extra_reservations.clear();sender.native_extra_sequence=0;
-            sender.attack_credit_x=0;sender.attack_credit_y=220;sender.pending_native_attack_credit=300;
-            w.extra_arrivals=0;sender.send_native_extra_credit(w,programs,g_char_sel);
-        }else w.spawn_enemy(source->subs[subIndex].name,0,180,200,0,0,&programs);
-        g_player_collision_enabled=false;g_player_projectiles.clear();return 1;
-    }
-
-    for(auto&e:w.enemies)if(e.active&&(e.status_flags&0x80)&&e.vm){
-        const th19::EclProgram* source=nullptr;
-        for(const auto&p:g_ecl_fields[0].programs)for(const auto&s:p->subs)if(s.name=="BossAttack")source=p.get();
-        if(!source)return 0;const auto&p=*source;
-        if(subIndex<0||subIndex>=int(p.subs.size()))return 0;
-        e.attack_rank=rank;e.pending_phase.clear();e.phases={};
-        e.vm->start(p.subs[subIndex].name.c_str());
-        w.bullets.clear();w.lasers.clear();w.unhandled_opcodes.clear();w.spell.active=false;
-        g_player_collision_enabled=false;g_player_projectiles.clear();return 1;
-    }return 0;
-}
-__attribute__((export_name("th19_test_spell_diagnostics"))) u32 th19_test_spell_diagnostics(){
-    static i32 out[520];std::fill(std::begin(out),std::end(out),0);
-    const auto&w=g_ecl_fields[1].world;int n=0;
-    for(const auto&entry:w.unhandled_opcodes){if(n>=250)break;out[8+n*2]=entry.first;out[9+n*2]=entry.second;++n;}
-    out[0]=n;out[3]=int(w.extra_flights.size());out[4]=w.extra_arrivals;
-    out[5]=g_actor_visual_counts[1][1];out[6]=g_actor_visual_counts[1][2];out[7]=g_actor_visual_counts[1][3];
-    for(const auto&e:w.enemies)if(e.active){if(e.sprite>=0)++out[1];
-        if(!std::isfinite(e.x)||!std::isfinite(e.y))++out[2];}
-    for(const auto&b:w.bullets)if(!std::isfinite(b.x)||!std::isfinite(b.y))++out[2];
-    return (u32)out;
 }
 __attribute__((export_name("th19_charge_attack_status"))) u32 th19_charge_attack_status(){
     static i32 state[30];std::fill(std::begin(state),std::end(state),0);
@@ -6662,398 +6574,6 @@ __attribute__((export_name("th19_charge_attack_status"))) u32 th19_charge_attack
     state[20]=g_attacks[0].ran_skill.remaining;state[21]=int(g_player_options[0].size());state[22]=g_p1_bombs;state[23]=g_p1_fragments;state[24]=g_attacks[0].charge_area.enhanced;state[25]=g_barrier[0].invulnerable;
     state[26]=int(g_attacks[0].reimu_skills.size());state[27]=g_attacks[0].reimu_skills.empty()?-1:g_attacks[0].reimu_skills.front().state.frame;state[28]=int(g_attacks[0].skill_damage_circles.size());state[29]=g_ecl_fields[0].world.defeated;
     return (u32)state;
-}
-__attribute__((export_name("th19_test_cpu_runtime"))) u32 th19_test_cpu_runtime(i32 action,i32 value){
- if(action==6||action==7){
-    auto&w=g_ecl_fields[0].world;
-    if(action==6){w.bullets.clear();w.grazed_bullets=0;th19::LaserShooter shooter;shooter.type=0;shooter.speed=0;shooter.aim_mode=1;
-      w.fire_bullets(shooter,g_p1_x+20,g_p1_y);}
-    static i32 grazeStatus[4];grazeStatus[0]=w.grazed_bullets;
-    grazeStatus[1]=w.bullets.empty()?-1:w.bullets[0].graze.contactFrames;
-    grazeStatus[2]=w.bullets.empty()?-1:w.bullets[0].attached_effect.alpha;
-    grazeStatus[3]=w.bullets.empty()?-1:w.bullets[0].graze.stock;
-    return u32(grazeStatus);
- }
- if(action==8){ // Diagnostic repeat-aura fixture: preserve inactive first target in the vector.
-    auto&w=g_ecl_fields[0].world;g_player_collision_enabled=false;
-    if(value==0){g_ecl_fields[0].vm.start("DebugSkipFunc");w.enemies.clear();w.bullets.clear();w.lasers.clear();}
-    else for(auto&e:w.enemies)e.active=false;
-    auto&e=w.spawn_enemy("",value==0?-90.f:90.f,220,1000,0,0);e.vm.reset();e.status_flags=0x100000;e.sprite=0;
- }
- if(action==0){g_cpu_automatic=value!=0;}
- if(action==1){g_story_difficulty=std::clamp(value,0,3);g_cpu_difficulty.reset(g_story_difficulty,0);g_cpu_story.reset(1,g_story_difficulty);for(auto&f:g_ecl_fields)f.world.difficulty=g_story_difficulty;}
- if(action==2){g_charge[1].energy=2500;g_charge[1].cooldown=0;}
- if(action==3){g_ecl_fields[0].world.pending_story_credit+=value;}
- if(action==4){auto&w=g_ecl_fields[1].world;w.bullets.clear();auto&b=w.spawn_bullet();b.x=g_p2_x;b.y=g_p2_y-60;b.vy=2;b.kind=1;}
- if(action==5){g_cpu_story.reset(value,g_story_difficulty);g_ecl_fields[0].world.boss_slots={};g_ecl_fields[1].world.boss_slots={};}
- static i32 out[24];out[0]=g_cpu_automatic;out[1]=g_opponent_controls;out[2]=g_cpu_frames;out[3]=g_cpu_steers;
- out[4]=g_cpu_story.state;out[5]=g_cpu_story.credit;out[6]=g_cpu_story_events;out[7]=g_charge[1].charge;out[8]=g_charge[1].last_release;out[9]=g_charge[1].energy;
- for(int i=0;i<5;++i)out[10+i]=g_cpu_releases[i];out[15]=g_attacks[1].charge_attack.emitted;
- out[16]=g_attacks[1].charge_area.frame;out[17]=int(g_attacks[1].reimu_skills.size());out[18]=int(g_attacks[1].marisa_skills.size());out[19]=g_attacks[1].ran_skill.remaining;
- out[20]=g_attacks[1].chiyari_skill_spawns;out[21]=g_ecl_fields[0].world.story_boss_phase;out[22]=g_ecl_fields[0].world.story_final_boss;out[23]=g_charge[1].thresholds[1];return (u32)out;
-}
-__attribute__((export_name("th19_test_charge_region_graze"))) u32 th19_test_charge_region_graze(i32 setup){
-    static i32 out[8];auto&w=g_ecl_fields[0].world;
-    if(setup){g_player_collision_enabled=false;g_ecl_fields[0].vm.start("DebugSkipFunc");w.enemies.clear();w.bullets.clear();w.pickups.clear();w.pending_energy=0;
-        g_charge[0].energy=500;g_charge[0].charge=0;g_charge[0].held=true;w.charge_region={};w.charge_region.character=0;w.charge_region.held=true;w.charge_region.age=30;w.charge_region.x=g_p1_x;w.charge_region.y=g_p1_y;w.charge_region.radius=64;
-        auto&b=w.spawn_bullet();b.x=g_p1_x+60;b.y=g_p1_y;b.kind=0;b.state=1;b.vx=b.vy=0;}
-    w.tick_bullet_graze(g_p1_x,g_p1_y);out[0]=w.grazed_bullets;out[1]=w.pending_energy;out[2]=int(w.pickups.size());out[3]=w.bullets.empty()?0:w.bullets.front().graze.stock;out[4]=w.bullets.empty()?0:w.bullets.front().graze.contactFrames;out[5]=g_charge[0].energy;
-    if(w.pending_energy){g_charge[0].energy=std::clamp(g_charge[0].energy+w.pending_energy,0,2500);w.pending_energy=0;}out[6]=g_charge[0].energy;out[7]=int(w.bullets.size());return u32(out);
-}
-__attribute__((export_name("th19_test_cpu_input"))) u32 th19_test_cpu_input(i32 bits){
-    if(bits==-2){g_player_projectiles.clear();g_player_hit_effects.clear();for(auto&field:g_ecl_fields){auto&w=field.world;w.enemies.clear();
-        auto&e=w.spawn_enemy("",0,260,100000,0,0);e.sprite=0;e.hitbox_w=180;e.hitbox_h=24;e.vm.reset();}}
-    if(bits>=0){g_cpu_automatic=false;g_opponent_controls=u8(bits);}static i32 out[8];out[0]=g_opponent_controls;out[1]=g_opp_shoot_frame;out[2]=out[3]=0;
-    for(const auto&b:g_player_projectiles)++out[2+b.side];out[4]=int(g_p2_x*1000);out[5]=int(g_p2_y*1000);for(int side=0;side<2;++side)out[6+side]=g_ecl_fields[side].world.enemies.empty()?-1:g_ecl_fields[side].world.enemies[0].life;return u32(uintptr_t(out));
-}
-__attribute__((export_name("th19_test_player_damage"))) u32 th19_test_player_damage(i32 action){
-    static i32 out[12];
-    if(action==1){g_player_collision_enabled=true;g_p1_lives=g_p2_lives=5;
-        for(int side=0;side<2;++side){auto&f=g_ecl_fields[side];f.vm.start("DebugSkipFunc");
-            f.world.enemies.clear();f.world.bullets.clear();f.world.lasers.clear();f.world.death_chains.clear();
-            g_player_damage[side]={};g_barrier[side].reset();}
-    }
-    if(action==2||action==3){auto&w=g_ecl_fields[0].world;w.bullets.clear();
-        if(action==3){g_barrier[0].state=2;g_barrier[0].elapsed=0;g_barrier[0].invulnerable=0;g_player_damage[0]={};}
-        auto&b=w.spawn_bullet();b.x=g_p1_x;b.y=g_p1_y;b.kind=1;b.sprite=th19::nativeBulletSprite(1,0);
-    }
-    if(action==4){g_ecl_fields[0].world.bullets.clear();g_ecl_fields[1].world.bullets.clear();g_ecl_fields[0].world.lasers.clear();}
-    if(action==5||action==6){auto&w=g_ecl_fields[0].world;w.lasers.clear();w.bullets.clear();
-        th19::InfiniteLaser l;l.x=g_p1_x-50;l.y=g_p1_y;l.length=100;l.width=12;l.phase=action==5?3:2;
-        l.source.max_length=100;l.source.width=12;l.source.warning=l.source.hold=1000;l.source.type=38;l.source.color=6;
-        w.lasers.push_back(l);g_barrier[0].state=2;g_barrier[0].elapsed=0;g_barrier[0].invulnerable=0;g_player_damage[0]={};
-    }
-    for(int side=0;side<2;++side){out[side*6]=g_player_damage[side].state;out[side*6+1]=g_player_damage[side].frame;
-        out[side*6+2]=side?g_p2_lives:g_p1_lives;out[side*6+3]=g_barrier[side].invulnerable;
-        out[side*6+4]=int((side?g_p2_y:g_p1_y)*1000);out[side*6+5]=g_barrier[side].state;}
-    return (u32)out;
-}
-__attribute__((export_name("th19_test_tsukasa_reflection"))) u32 th19_test_tsukasa_reflection(i32 action){
-    auto&w=g_ecl_fields[0].world;static i32 out[5];
-    if(action==1){w.bullets.clear();g_ecl_fields[1].world.bullets.clear();g_reflected_flights.clear();g_reflection_arrivals=0;
-        for(int k=0;k<6;++k){auto&b=w.spawn_bullet();b.x=g_p1_x;b.y=g_p1_y-20-k*4;b.kind=k;b.color=k;b.sprite=96+k;b.vy=2;}}
-    out[0]=int(g_reflected_flights.size());out[1]=g_reflection_arrivals;out[2]=0;out[3]=0;out[4]=0;
-    for(const auto&b:w.bullets)if(b.state==1)++out[2];
-    for(const auto&b:g_ecl_fields[1].world.bullets)if(b.reflected){++out[3];out[4]|=1<<b.color;}
-    return (u32)out;
-}
-__attribute__((export_name("th19_test_spirit_routes"))) u32 th19_test_spirit_routes(i32 action){
-    static i32 out[18];
-    if(action==4){g_reflected_flights.clear();g_reflection_arrivals=0;g_spirit_clock=10800;
-        for(auto&f:g_ecl_fields){f.vm.start("DebugSkipFunc");auto&w=f.world;w.enemies.clear();w.bullets.clear();w.counter_bullet_requests.clear();w.pure_spirit_meter={};
-            w.pure_spirit_meter.add_bullets(1400,1,0,200);}}
-    if(action==3||action==5){g_spirit_flights.clear();g_spirit_arrivals=0;
-        if(action==5){g_reflected_flights.clear();g_reflection_arrivals=0;g_spirit_clock=0;}
-        for(auto&f:g_ecl_fields){f.vm.start("DebugSkipFunc");auto&w=f.world;w.enemies.clear();w.bullets.clear();w.spirit_requests.clear();w.pure_spirit_meter={};w.combo=0;w.difficulty=1;
-            w.reward_mode=action==5?0:-1;w.reward_stage=1;w.battle_frame=0;
-            for(int n=0;n<14;++n){auto&e=w.spawn_enemy("",0,200,1,0,0);e.sprite=0;w.damage_enemy(e,1);}
-        }}
-    if(action==2){g_spirit_flights.clear();
-        for(int side=0;side<2;++side){auto&f=g_ecl_fields[side];auto&w=f.world;f.vm.start("DebugSkipFunc");w.enemies.clear();w.bullets.clear();w.spirit_requests.clear();
-            const char*names[]={"GhostWolf","GhostOtterL","GhostEagle"};
-            for(int n=0;n<3;++n){auto&e=w.spawn_enemy(names[n],w.player_x+(n-1)*32,w.player_y-32,200,0,0);e.ecl_ints={1,0,1,0};}
-        }}
-    if(action==1){g_spirit_flights.clear();g_spirit_arrivals=0;g_spirit_clock=0;g_spirit_rng.state=1;
-        for(int side=0;side<2;++side){auto&w=g_ecl_fields[side].world;w.enemies.clear();w.spirit_requests.clear();
-            for(float distance:{40.f,90.f,180.f}){auto&e=w.spawn_enemy("",w.player_x,w.player_y-distance,1,0,0);
-                e.sprite=0;w.set_spirit_kind(e,1,true);e.ecl_ints[2]=2;w.damage_enemy(e,1);}
-        }}
-    out[0]=int(g_spirit_flights.size());out[1]=g_spirit_arrivals;out[2]=g_spirit_overflow;
-    out[3]=g_ecl_fields[0].world.counted_spirits();out[4]=g_ecl_fields[1].world.counted_spirits();
-    out[5]=int(g_ecl_fields[0].world.unhandled_opcodes.size());out[6]=int(g_ecl_fields[1].world.unhandled_opcodes.size());out[7]=g_spirit_clock;
-    for(int side=0;side<2;++side){out[8+side]=0;out[10+side]=0;out[12+side]=0;
-        for(const auto&e:g_ecl_fields[side].world.enemies)if(e.active&&(e.status_flags&0x700000u)){
-            out[8+side]+=bool(e.status_flags&0x80000u);out[10+side]+=int(e.speed*1000);++out[12+side];}}
-    out[14]=int(g_reflected_flights.size());out[15]=g_reflection_arrivals;out[16]=out[17]=0;
-    for(int side=0;side<2;++side)for(const auto&b:g_ecl_fields[side].world.bullets)if(b.reflected)out[16+side]|=1<<b.kind;
-    return (u32)out;
-}
-__attribute__((export_name("th19_test_shared_cancel"))) u32 th19_test_shared_cancel(i32 action){
-    auto&w=g_ecl_fields[0].world;static i32 state[6];
-    if(action==1){w.enemies.clear();w.lasers.clear();w.bullets.clear();w.death_chains.clear();
-        th19::InfiniteLaser l;l.id=w.next_id++;l.x=-64;l.y=200;l.angle=0;l.length=128;l.width=14;l.phase=2;
-        l.source.type=38;l.source.color=6;l.source.max_length=128;l.source.speed=0;l.source.hold=1000;w.lasers.push_back(l);
-    }
-    if(action==2)w.cancel_lasers_circle(-24,200,0);
-    state[0]=int(w.lasers.size());state[1]=0;for(const auto&l:w.lasers)state[1]+=l.fragment;
-    state[2]=w.lasers.empty()?0:int(w.lasers[0].length);state[3]=w.cancelled_bullets;
-    state[4]=int(w.death_chains.size());state[5]=w.defeated;return (u32)state;
-}
-__attribute__((export_name("th19_test_zanmu_targets"))) u32 th19_test_zanmu_targets(i32 reset){
-    auto&w=g_ecl_fields[0].world;
-    if(reset){w.enemies.clear();for(int i=0;i<6;++i){auto&e=w.spawn_enemy("",g_p1_x+(i-2)*30,g_p1_y-100,200,0,0);
-        e.status_flags=i==4?0x200000u:i==5?0x10800000u:0x10000000u;e.sprite=0;e.vm.reset();}}
-    static i32 s[4];s[0]=g_attacks[0].charge_area.converted_count;s[1]=g_attacks[0].charge_area.conversion_sequence;s[2]=0;s[3]=int(g_attacks[0].charge_area.radius());
-    for(const auto&e:w.enemies)if(e.active&&e.vm&&std::string(e.vm->current_sub_name()).find("Ghost")!=std::string::npos)++s[2];
-    return (u32)s;
-}
-// Deterministic audit entry points: same initialization/input/tick paths,
-// with waves suspended so enemies cannot consume the shots under inspection.
-__attribute__((export_name("th19_test_character"))) i32 th19_test_character(i32 ch){
-    if(ch<0||ch>=19)return 0;
-    memset(g_injected_keys,0,sizeof(g_injected_keys));g_paused=false;g_phase=PHASE_TITLE;g_screen=SCR_GAME;
-    g_story_switch.phase=0;g_trans=TRANS_NONE;g_confirm_delay=g_cancel_delay=g_game_load_frames=0;
-    g_char_sel=ch;g_story_session.begin(th19::STORY_ROUTES[ch]);g_opp_sel=g_story_session.opponent();g_story_session.skip_scene();start_game();
-    for(auto&field:g_ecl_fields){field.vm.start("DebugSkipFunc");field.world.enemies.clear();field.world.bullets.clear();}
-    g_cpu_automatic=false;g_opponent_controls=0;g_p1_bombs=g_p2_bombs=3;g_p1_fragments=g_p2_fragments=0;g_charge[0].energy=2500;game_tick();render();return 1;
-}
-__attribute__((export_name("th19_test_cpu_character"))) i32 th19_test_cpu_character(i32 ch){
-    if(ch<0||ch>=19)return 0;g_opp_sel=ch;start_game();
-    for(auto&field:g_ecl_fields){field.vm.start("DebugSkipFunc");field.world.enemies.clear();field.world.bullets.clear();}
-    game_tick();render();return 1;
-}
-__attribute__((export_name("th19_test_story_start"))) i32 th19_test_story_start(i32 ch){
-    if(ch<0||ch>=19)return 0;
-    memset(g_injected_keys,0,sizeof(g_injected_keys));g_paused=false;g_phase=PHASE_TITLE;
-    g_trans=TRANS_NONE;g_confirm_delay=g_cancel_delay=0;g_char_sel=ch;
-    start_dialogue();render();return 1;
-}
-// Original pl00 504-emitter fixture: observations only, except explicit source removal.
-__attribute__((export_name("th19_test_shot_trails"))) u32 th19_test_shot_trails(i32 clearSources){
-    if(clearSources){g_player_projectiles.clear();g_attacks[0].charge_attack={};}
-    static i32 result[12];std::fill(std::begin(result),std::end(result),0);
-    result[0]=int(g_player_projectiles.size());result[1]=int(g_player_hit_effects.size());
-    for(const auto& b:g_player_hit_effects)if(b.side==0){
-        result[2]=int(b.x*1000);result[3]=int(b.y*1000);result[4]=b.vm.alpha;
-        result[5]=b.vm.sprite;result[6]=int(b.vm.rot_z*1000);result[7]=b.vm.time;
-    }
-    for(const auto& b:g_player_projectiles)result[8]+=int(b.vm.children.size());
-    for(const auto& b:g_player_projectiles)if(b.side==0&&(b.vm.sprite==29||b.vm.sprite==30)){
-        ++result[9];result[10]=std::max(result[10],int(b.vm.sx*1000));result[11]=std::max(result[11],b.vm.alpha);
-    }
-    return (u32)result;
-}
-// Real ordinary SHT shots against one durable target; inspect flame aftermath.
-__attribute__((export_name("th19_test_flame_hit"))) u32 th19_test_flame_hit(i32 mode){
-    auto&w=g_ecl_fields[0].world;
-    if(mode==1){w.enemies.clear();w.bullets.clear();g_player_projectiles.clear();g_player_hit_effects.clear();g_attacks[0].skill_damage_circles.clear();
-        g_cpu_automatic=false;g_opponent_controls=0;g_test_card_shoot_only=false;
-        auto&e=w.spawn_enemy("",g_p1_x,g_p1_y-48,100000,0,0);e.sprite=0;e.hitbox_w=240;e.hitbox_h=24;e.vm.reset();
-    }
-    if(mode==2)g_player_projectiles.erase(std::remove_if(g_player_projectiles.begin(),g_player_projectiles.end(),[](const auto&b){return !b.ending;}),g_player_projectiles.end());
-    static i32 r[8];std::fill(std::begin(r),std::end(r),0);r[0]=w.enemies.empty()?-1:w.enemies.front().life;
-    r[1]=int(g_attacks[0].skill_damage_circles.size());
-    for(const auto&b:g_player_projectiles)if(b.side==0&&b.ending&&(b.hit_callback==3||b.hit_callback==4||b.hit_callback==9)){
-        ++r[2];r[3]+=int(b.vm.children.size());r[4]=b.vm.sprite;r[5]=int(b.speed*1000);r[6]+=b.damage;
-    }
-    r[7]=int(g_player_hit_effects.size());return (u32)r;
-}
-// Impact observations after real SHT collision; no synthetic hit callback.
-__attribute__((export_name("th19_test_shot_impact"))) u32 th19_test_shot_impact(i32 mode){
-    if(mode==1){th19_test_flame_hit(1);auto&e=g_ecl_fields[0].world.enemies.front();e.animation_files={"enemy.anm"};e.animations[0].file=2;e.animations[0].script=0;e.animations[0].generation++;}
-    if(mode==2){th19_test_flame_hit(2);g_attacks[0].charge_attack={};g_test_card_shoot_only=true;}
-    static i32 r[16];std::fill(std::begin(r),std::end(r),0);
-    auto&w=g_ecl_fields[0].world;r[0]=w.enemies.empty()?-1:w.enemies.front().life;
-    for(const auto&b:g_player_projectiles)if(b.side==0){++r[1];if(b.ending){++r[2];r[3]+=b.damage;r[4]+=b.vm.visible;r[5]+=int(b.vm.children.size());r[6]|=1<<b.hit_callback;}if(b.piercing)++r[7];}
-    r[8]=int(g_player_hit_effects.size());for(const auto&b:g_player_hit_effects)if(b.effect_bank){++r[9];r[10]=b.vm.r;r[11]=b.vm.g;r[12]=b.vm.b;r[13]=b.vm.alpha;}
-    return (u32)r;
-}
-// Observe held-X aura damage independently of ordinary shots and release skills.
-__attribute__((export_name("th19_test_biten_contact"))) u32 th19_test_biten_contact(i32 side,i32 setup){
-    side=std::clamp(side,0,1);auto&w=g_ecl_fields[side].world;static i32 out[1+32*12];
-    if(setup){g_player_collision_enabled=false;g_cpu_automatic=false;g_opponent_controls=0;
-        for(auto&f:g_ecl_fields){f.vm.start("DebugSkipFunc");f.world.enemies.clear();f.world.bullets.clear();}
-        g_player_projectiles.clear();std::vector<const th19::EclProgram*> source;
-        for(const auto&p:g_ecl_fields[1-side].programs)source.push_back(p.get());
-        w.receive_charge_attack(3,0,128,source);
-    }
-    out[0]=0;
-    for(const auto&e:w.enemies){const auto&a=e.animations[0];
-        if(a.file<2||a.file-2>=int(e.animation_files.size())||e.animation_files[a.file-2]!="pl14b.anm"||(a.script!=13&&a.script!=15)||out[0]>=32)continue;
-        auto*r=out+1+12*out[0]++;const float heading=std::atan2(e.vy,e.vx),c=std::cos(heading),s=std::sin(heading);
-        r[0]=e.age;r[1]=e.flags;r[2]=int(e.x*1000);r[3]=int(e.y*1000);r[4]=int(e.contact_angle*1000000);r[5]=int(heading*1000000);
-        r[6]=int(e.contact_w);r[7]=int(e.contact_h);
-        r[8]=th19::nativeEnemyRectangleContact(12*c,12*s,e.contact_angle,e.contact_w,e.contact_h,3);
-        r[9]=th19::nativeEnemyRectangleContact(-12*s,12*c,e.contact_angle,e.contact_w,e.contact_h,3);
-        r[10]=th19::nativeEnemyRectangleContact(20*c,20*s,e.contact_angle,e.contact_w,e.contact_h,3);r[11]=a.script;
-    }
-    return u32(out);
-}
-__attribute__((export_name("th19_test_aura_damage"))) u32 th19_test_aura_damage(i32 side,i32 setup){
-    static i32 out[8];side=std::clamp(side,0,1);auto&w=g_ecl_fields[side].world;
-    if(setup){g_player_collision_enabled=false;g_cpu_automatic=false;g_opponent_controls=0;
-        g_ecl_fields[side].vm.start("DebugSkipFunc");w.enemies.clear();w.bullets.clear();
-        g_player_projectiles.clear();g_player_hit_effects.clear();g_attacks[side]={};w.charge_region={};
-        auto&q=g_charge[side];q.energy=2500;q.charge=0;q.held=false;q.cooldown=0;
-        const float px=side?g_p2_x:g_p1_x,py=side?g_p2_y:g_p1_y;
-        for(float dx:{0.f,55.f,60.f}){auto&e=w.spawn_enemy("",px+dx,py,100000,0,0);
-            e.sprite=0;e.hitbox_w=e.hitbox_h=2;e.vm.reset();}
-    }
-    for(int i=0;i<3;++i)out[i]=i<int(w.enemies.size())?w.enemies[i].life:-1;
-    out[3]=w.charge_region.age;out[4]=w.charge_region.held;out[5]=int(w.charge_region.radius*1000);
-    out[6]=int(g_player_projectiles.size());out[7]=int(g_attacks[side].skill_damage_circles.size());return u32(out);
-}
-// Place stationary probes at a real SHT trap; production update handles cancellation.
-__attribute__((export_name("th19_test_enoko_cancel"))) u32 th19_test_enoko_cancel(i32 setup){
-    auto&w=g_ecl_fields[0].world;static i32 out[8];std::fill(std::begin(out),std::end(out),0);
-    if(setup){g_player_collision_enabled=false;w.bullets.clear();w.cancelled_bullets=0;
-        for(const auto&t:g_player_projectiles)if(t.init_callback==21&&t.age==t.transition_frame+10){
-            // The update's ten-tick advance is complete; these share its bite area.
-            for(int lock=0;lock<2;++lock){auto&b=w.spawn_bullet();b.state=1;b.kind=0;b.color=lock?1:3;b.hit_width=2;
-                b.x=t.x+(lock?6:-6);b.y=t.y;b.cancel_lock=lock?10000:0;b.vx=b.vy=0;}
-            auto&b=w.spawn_bullet();b.state=1;b.kind=0;b.color=3;b.hit_width=2;b.x=t.x+80;b.y=t.y;b.vx=b.vy=0;
-            break;
-        }
-    }
-    for(const auto&b:w.bullets)if(b.state==1||b.state==2){++out[0];if(b.cancel_lock)++out[1];}
-    out[2]=w.cancelled_bullets;
-    for(const auto&t:g_player_projectiles)if(t.init_callback==21){++out[3];out[4]=t.age;out[5]=t.transition_frame;}
-    render();return u32(out);
-}
-// Deterministic laser occlusion fixture: actual input/shots, two durable targets.
-__attribute__((export_name("th19_test_laser_targets"))) u32 th19_test_laser_targets(i32 reset){
-    auto&w=g_ecl_fields[0].world;
-    if(reset==3){ // Measure established beams without ordinary-shot/next-burst contamination.
-        g_player_projectiles.erase(std::remove_if(g_player_projectiles.begin(),g_player_projectiles.end(),[](const auto&b){return b.type!=2&&b.update!=9;}),g_player_projectiles.end());
-        g_attacks[0].charge_attack={};g_test_card_shoot_only=true;
-        int i=0;for(auto&e:w.enemies){e.life=100000;e.x=g_p1_x;e.y=g_p1_y-(i++?80.f:48.f);e.hitbox_w=1000;e.hitbox_h=24;}
-    }else if(reset){w.enemies.clear();g_player_projectiles.clear();g_player_hit_effects.clear();
-        for(float y:{260.f,150.f}){auto&e=w.spawn_enemy("",g_p1_x,y,100000,0,0);
-            e.sprite=0;e.hitbox_w=180;e.hitbox_h=24;e.vm.reset();}
-        if(reset==2){int i=0;for(auto&e:w.enemies){e.x=g_p1_x+(i++==0?-96:96);e.y=g_p1_y-48;e.hitbox_w=24;e.hitbox_h=80;}}}
-    static i32 state[6];std::fill(std::begin(state),std::end(state),0);
-    state[5]=int(g_player_hit_effects.size());
-    for(int i=0;i<2&&i<int(w.enemies.size());++i)state[i]=w.enemies[i].life;
-    for(const auto&b:g_player_projectiles)if(!b.ending&&(b.type==2||b.update==9)){
-        ++state[2];state[3]=std::max(state[3],int(b.length));if(b.hit_callback==8)++state[4];}
-    return (u32)state;
-}
-// Controlled feedback capture on a real C4 actor; never used by gameplay.
-__attribute__((export_name("th19_test_enemy_feedback"))) u32 th19_test_enemy_feedback(i32 mode){
-    static i32 result[4];std::fill(std::begin(result),std::end(result),0);
-    auto&w=g_ecl_fields[1].world;
-    for(auto&e:w.enemies)if(e.active&&(e.status_flags&0x80)&&e.sprite>=0){
-        if(mode>=0){e.hit_cooldown=0;e.age=mode==2?5:4;
-            int threshold=0;for(const auto&t:e.phases.entries)if(t.hp>=0){threshold=t.hp;break;}
-            e.life=threshold+(mode==0?1000:50);w.sound_events.clear();
-            if(mode==0)w.damage_enemy(e,1);
-            w.finish_hit_feedback(w.spell.active?1u:0u);}
-        result[0]=e.phase_health();result[1]=e.hit_cooldown;result[2]=e.feedback_color;
-        result[3]=w.sound_events.empty()?-1:w.sound_events.back();break;
-    }render();return (u32)result;
-}
-__attribute__((export_name("th19_test_ticks"))) void th19_test_ticks(i32 count){
-    const bool paused=g_loop_paused;g_loop_paused=false;
-    count=std::clamp(count,0,600);
-    for(int i=0;i<count;++i){g_skip_present=i+1<count;game_tick();}
-    g_skip_present=false;g_loop_paused=paused;g_fixed_step.reset();
-}
-// Saturate both original bullet emitters while exercising native retirement,
-// rendering and checkpoint code in the browser pressure test.
-// Gameplay parity fixture: drive production state and expose observations.
-__attribute__((export_name("th19_test_gameplay_parity"))) u32 th19_test_gameplay_parity(i32 action) {
-    auto& world = g_ecl_fields[0].world;
-    if (action == 1) {
-        for (auto& field : g_ecl_fields) {
-            field.vm.start("DebugSkipFunc");
-            field.world.enemies.clear();
-            field.world.bullets.clear();
-            field.world.combo_attack = {};
-        }
-        g_cpu_automatic = false;
-        g_opponent_controls = 0;
-        g_attack_warning = {};
-        g_player_projectiles.clear();
-    }
-    if (action == 2) {
-        g_p1_lives = 1;
-        g_barrier[0].state = 2;
-        g_charge[0].energy = g_charge[0].thresholds[2];
-    }
-    if (action == 3) {
-        for (auto& shot : g_player_projectiles) {
-            if (shot.init_callback != 21) continue;
-            auto& enemy = world.spawn_enemy("", shot.x, shot.y, 100000, 0, 0);
-            enemy.sprite = 0;
-            enemy.hitbox_w = enemy.hitbox_h = 48;
-            break;
-        }
-    }
-    if (action == 4) {
-        world.combo = 5;
-        for (int i = 0; i < 7; ++i) {
-            auto& enemy = world.spawn_enemy("", 0, 100, 1, 0, 0);
-            enemy.sprite = 0;
-            world.set_spirit_kind(enemy, 2, false);
-            world.damage_enemy(enemy, 1);
-        }
-    }
-    if (action == 5) g_barrier[0].state = 1;
-    static i32 state[20];
-    std::fill(std::begin(state), std::end(state), 0);
-    state[0] = g_charge[0].ex_level;
-    state[1] = g_charge[0].boss_level;
-    state[2] = g_charge[1].ex_level;
-    state[3] = g_charge[1].boss_level;
-    state[4] = g_gauge_warning[0].color();
-    state[5] = rb_draw_field_hud_hearts[0][0].color();
-    state[6] = g_vs_attack_counts[0][0];
-    state[7] = g_vs_attack_counts[0][1];
-    state[8] = g_charge[0].energy;
-    state[9] = g_barrier[0].state;
-    for (const auto& shot : g_player_projectiles) {
-        if (shot.init_callback == 21) ++state[10];
-    }
-    state[11] = world.combo_attack.extraCredit;
-    state[12] = world.combo_attack.bossCredit;
-    state[13] = g_attack_warning.tier;
-    state[14] = g_exit_requested;
-    state[15] = g_flash_phase;
-    state[16] = world.enemies.empty() ? -1 : world.enemies.back().life;
-    return u32(uintptr_t(state));
-}
-// Fixtures drive production round, collision and charge handlers.
-__attribute__((export_name("th19_test_charsel_anm"))) u32 th19_test_charsel_anm(){
-    static i32 out[22];std::fill(std::begin(out),std::end(out),0);out[0]=g_charsel_frame;out[1]=g_sub_vms.empty()?0:g_sub_vms.front().children.size();
-    if(!g_sub_vms.empty())for(int i=0;i<2;++i){int index=i?18:0;if(index>=int(g_sub_vms.front().children.size()))continue;
-        const auto&v=g_sub_vms.front().children[index];int p=2+i*10;
-        out[p]=v.time;out[p+1]=v.sprite;out[p+2]=v.alpha;out[p+3]=v.render_mode;out[p+4]=int(v.rot_y*1000000);out[p+5]=int(v.sx*1000000);out[p+6]=v.r;out[p+7]=int(v.x);out[p+8]=int(v.y);out[p+9]=int(v.sx*std::cos(v.rot_y)*1000000);
-    }return u32(out);
-}
-__attribute__((export_name("th19_test_round_charge"))) u32 th19_test_round_charge(i32 action,i32 value){
-    if(action==1){for(int side=0;side<2;++side){g_charge[side].ex_level=value;g_charge[side].boss_level=std::max(0,value-1);}}
-    if(action==2)start_vs_match(false);
-    if(action==3){g_player_damage[0]={};g_barrier[0].state=1;g_barrier[0].invulnerable=0;
-        g_charge[0].energy=2500;g_charge[0].charge=g_charge[0].thresholds[value==4?3:2];g_charge[0].held=true;g_charge[0].cooldown=0;
-        auto&b=g_ecl_fields[0].world.spawn_bullet();b.state=1;b.x=g_p1_x;b.y=g_p1_y;b.hit_width=4;b.kind=0;
-        g_big_sprite=-1;g_player_collision_enabled=true;check_player_contacts();tick_charge_release(0,true,false);}
-    if(action==4){g_player_damage[0]={};g_charge[0].energy=2500;g_charge[0].charge=g_charge[0].thresholds[value==4?3:2];g_charge[0].held=true;g_charge[0].cooldown=0;tick_charge_release(0,false,false);}
-    return th19_test_gameplay_parity(0);
-}
-__attribute__((export_name("th19_test_world_pressure"))) u32 th19_test_world_pressure(u32 retire){
- static u32 out[6];g_player_collision_enabled=false;
- for(int side=0;side<2;++side){auto&w=g_ecl_fields[side].world;
-  if(retire)for(auto&b:w.bullets)b.state=4;
-  th19::LaserShooter shot;shot.type=0;shot.count1=64;shot.count2=64;shot.speed=shot.speed2=0;w.fire_bullets(shot,0,100);
-  for(int n=0;n<100;++n){auto&e=w.spawn_enemy("",0,0,1,0,0);e.active=false;}
-  out[side*3]=w.bullets.size();out[side*3+1]=w.enemies.size();out[side*3+2]=w.dropped_bullets;
- }return u32(out);
-}
-__attribute__((export_name("th19_test_spirit_pressure"))) u32 th19_test_spirit_pressure(i32 count){
-    static u32 out[8];g_player_collision_enabled=false;
-    for(int side=0;side<2;++side){auto&w=g_ecl_fields[side].world;
-        if(count>0){g_ecl_fields[side].vm.start("DebugSkipFunc");
-            for(int i=0;i<std::min(count,2000);++i){
-                const auto arrival=th19::spiritArrival(0,2+i%3,0,0,true,false);
-                w.receive_spirit(arrival,float(i%20)*14-133,float(i/20%20)*18+30);
-            }
-        }
-        out[side*3]=w.enemies.size();out[side*3+1]=w.bullets.size();out[side*3+2]=w.spirit_requests.size();
-        auto nodes=[](auto&&self,const th19::AnmVm&v)->u32{u32 n=1;for(const auto&c:v.children)n+=self(self,c);return n;};
-        out[6+side]=0;for(const auto&entry:rb_draw_ecl_objects_animations[side])out[6+side]+=nodes(nodes,entry.second.vm);
-    }
-    return u32(out);
-}
-// Exercise actual dialogue input/timing without presenting each key edge.
-// Stops at battle/ending/title; it never injects a result or skips a scene.
-__attribute__((export_name("th19_test_story_pump"))) void th19_test_story_pump(){
-    const bool paused=g_loop_paused;g_loop_paused=false;
-    for(int i=0;i<600&&g_screen==SCR_DIALOG;++i){
-        g_injected_keys[SDL_SCANCODE_Z]=(i%20)<2;
-        g_skip_present=true;game_tick();
-    }
-    g_injected_keys[SDL_SCANCODE_Z]=false;g_skip_present=false;
-    g_loop_paused=paused;g_fixed_step.reset();render();
 }
 __attribute__((export_name("th19_character_combat_status"))) u32 th19_character_combat_status(){
     static i32 state[17];std::fill(std::begin(state),std::end(state),0);
@@ -7074,59 +6594,12 @@ __attribute__((export_name("th19_barrier_visual_status"))) u32 th19_barrier_visu
  out[i+3]=g_charge[side].level();out[i+4]=g_charge[side].last_release;out[i+5]=g_barrier[side].invulnerable;}
  return u32(out);
 }
-__attribute__((export_name("th19_test_barrier_hit"))) i32 th19_test_barrier_hit(i32 side){
-    if(!trigger_player_barrier(side))return 0;play_sfx(27);return 1;
-}
-__attribute__((export_name("th19_test_chain_hits"))) void th19_test_chain_hits(i32 side,i32 count){
-    if(side<0||side>1)return;
-    auto&w=g_ecl_fields[side].world;
-    for(int i=0;i<std::clamp(count,0,100);++i){th19::Enemy e;e.sprite=0;e.life=1;w.damage_enemy(e,1);}
-    render();
-}
 __attribute__((export_name("th19_background_preview"))) i32 th19_background_preview(i32 id,i32 frames) {
     if((g_screen!=SCR_GAME&&g_screen!=SCR_DIALOG)||id<0||id>=17)return 0;
     if(!load_world(id))return 0;
     for(int i=0;i<std::clamp(frames,0,15000);++i)tick_world();
     render();return 1;
 }
-// Diagnostic battle result injection; not bound to any gameplay input.
-// Lifecycle fixture: actual original BossAttack/BossDead scripts, without
-// a victory injection. Damage is forced to isolate the final-Boss handoff.
-__attribute__((export_name("th19_test_final_boss"))) i32 th19_test_final_boss(i32 action){
-    auto&w=g_ecl_fields[0].world;
-    if(action==0||action==2||action==3){
-        g_cpu_automatic=false;g_opponent_controls=0;g_player_collision_enabled=false;
-        w.enemies.clear();w.bullets.clear();w.lasers.clear();w.boss_slots={};
-        g_ecl_fields[0].vm.start("DebugSkipFunc");
-        w.story_final_boss=action==0;w.story_boss_phase=action==3?3:2;
-        std::vector<const th19::EclProgram*> source;
-        for(const auto&p:g_ecl_fields[1].programs)source.push_back(p.get());
-        return w.receive_charge_attack(4,0,0,source);
-    }
-    if(action==1){
-        for(auto&e:w.enemies)if(e.active&&(e.status_flags&0x80)){
-            e.pending_phase="BossDead";return 1;
-        }
-        return 0;
-    }
-    if(action==4)return w.spell.active;
-    return g_player_damage[1].state;
-}
-__attribute__((export_name("th19_test_battle_result"))) i32 th19_test_battle_result(i32 won) {
-    if(g_screen!=SCR_GAME)return 0;
-    (won?g_p2_lives:g_p1_lives)=-1; // deterministic defeated-player fixture
-    return resolve_story_battle(won!=0);
-}
-// Reward fixture: positive IDs reset, negative IDs append for combination tests.
-// No keyboard shortcut in normal gameplay.
-__attribute__((export_name("th19_test_card_reward"))) void th19_test_card_reward(i32 id){
-    const bool append=id<0;if(append)id=-id;
-    if(id<1||id>38)return;load_ability_cards();if(!append){g_owned_cards.clear();g_opponent_cards.clear();g_owned_card_vms.clear();g_opponent_card_vms.clear();g_cards_draw_frame=g_opponent_cards_draw_frame=-1;g_card_options.clear();}
-    begin_card_reward((id-1)/2);g_card_reward=id;g_card_reward_vm.sprite=5+2*id;
-    for(int i=0;i<120;++i)tick_card_reward(false);tick_card_reward(true);
-    for(int i=0;i<10;++i)tick_card_reward(false);g_card_reward_exit=-1;
-}
-__attribute__((export_name("th19_test_card_shoot_only"))) void th19_test_card_shoot_only(i32 enabled){g_test_card_shoot_only=enabled!=0;}
 // Read-only diagnostics for reward/inventory and native stat wiring.
 __attribute__((export_name("th19_card_status"))) u32 th19_card_status(){
     static i32 state[267];std::fill(std::begin(state),std::end(state),-1);
@@ -7134,22 +6607,6 @@ __attribute__((export_name("th19_card_status"))) u32 th19_card_status(){
     state[0]=g_card_reward;state[1]=g_card_reward_frame;state[2]=g_card_reward_exit;
     state[3]=int(g_owned_cards.size());state[4]=g_owned_cards.empty()?-1:g_owned_cards.back();
     state[5]=g_cards_dim;state[6]=g_charge[0].charge_speed_percent;state[7]=g_bombs[0].duration;state[8]=int(g_card_options.size());state[9]=0;for(const auto&b:g_player_projectiles)if(b.ability_bank)++state[9];state[10]=g_p1_bombs;return (u32)state;
-}
-__attribute__((export_name("th19_test_bomb"))) u32 th19_test_bomb(i32 action) {
-    auto&w=g_ecl_fields[0].world;
-    if(action==1){w.bullets.clear();for(float offset:{20.f,100.f,300.f})for(float dy:{0.f,-96.f,96.f}){
-        auto&b=w.spawn_bullet();b.x=g_p1_x+offset;b.y=g_p1_y+dy;b.hit_width=4;b.state=1;
-    }}
-    if(action==2)g_p1_bombs=0;
-    static i32 status[12];const auto&b=g_bombs[0];
-    status[0]=b.frame;status[1]=b.duration;status[2]=g_p1_bombs;status[3]=b.active();
-    status[4]=int(b.radius*1000);status[5]=int(b.x*1000);status[6]=int(b.y*1000);
-    status[7]=w.cancelled_bullets;status[8]=g_barrier[0].invulnerable;
-    status[9]=g_bomb_area[0].visible;status[10]=g_bomb_back[0].visible;status[11]=g_charge[0].energy;
-    return (u32)status;
-}
-__attribute__((export_name("th19_test_challenge_clear"))) void th19_test_challenge_clear(i32 difficulty,i32 continues,i32 lives){
- g_story_difficulty=std::clamp(difficulty,0,3);g_story_continues=std::max(0,continues);g_story_initial_lives=5;g_p1_lives=lives;g_story_challenge_run=true;g_vs_mode=0;g_ending_id=0;g_ending_return_screen=SCR_TITLE;enter_ending_clear();
 }
 __attribute__((export_name("th19_achievement_status"))) u32 th19_achievement_status(){
  static i32 s[9];s[0]=g_screen;s[1]=g_sub_sel;s[2]=g_achievement_detail_frame;s[3]=g_achievement_exiting;
@@ -7159,21 +6616,6 @@ __attribute__((export_name("th19_music_room_status"))) u32 th19_music_room_statu
  static i32 s[14];s[0]=g_screen;s[1]=g_sub_sel;s[2]=g_music_prompt;s[3]=g_music_revealed;s[4]=g_music_warning_shown;s[5]=g_music_age;
  s[6]=g_music_rows[g_sub_sel].color();s[7]=g_music_lines[0].alpha;s[8]=g_music_lines[7].alpha;
  s[9]=int(g_music_lines[0].y);s[10]=int(g_music_lines[7].y);s[11]=g_music_scroll;s[12]=g_music_exiting;s[13]=g_music_comment_track;return (u32)s;
-}
-__attribute__((export_name("th19_test_continue"))) u32 th19_test_continue(i32 stage){
- if(stage>=0){
-  g_vs_mode=0;g_char_sel=0;g_story_session.begin(th19::STORY_ROUTES[0]);
-  for(int i=0;i<std::min(stage,5);++i){g_story_session.skip_scene();g_story_session.resolve_battle(true);g_story_session.skip_scene();}
-  g_story_initial_lives=5;g_story_continues=0;g_story_challenge_run=true;g_trans=TRANS_NONE;
-  enter_story_stage();g_game_load_frames=0;g_story_session.skip_scene();g_p1_lives=0;
-  g_story_session.resolve_battle(false);g_story_playback.begin(g_story_session.scene());reset_dialogue_portraits();
- }
- static i32 s[9];s[0]=g_screen;s[1]=g_story_session.stage_index();s[2]=int(g_story_session.phase());
- s[3]=g_paused;s[4]=g_pause_animation.retryMenu;s[5]=g_p1_lives;s[6]=g_story_continues;s[7]=g_pause_choice;s[8]=g_story_playback.finished;return (u32)s;
-}
-__attribute__((export_name("th19_test_ending_flow"))) void th19_test_ending_flow(i32 ch){
-    g_char_sel=std::clamp(ch,0,18);g_ending_id=g_char_sel;g_ending_return_screen=SCR_TITLE;
-    g_screen=SCR_GAME;g_final_exit=0;g_trans=TRANS_NONE;g_paused=false;
 }
 __attribute__((export_name("th19_ending_status"))) u32 th19_ending_status(){static i32 s[8];s[0]=g_screen;s[1]=g_final_exit;s[2]=g_ending_group;s[3]=g_ending_tail;s[4]=g_staff_frame;s[5]=g_staff_fade;s[6]=int(g_staff_event);s[7]=g_ending_line;return (u32)s;}
 __attribute__((export_name("th19_boss_timer_status"))) u32 th19_boss_timer_status(){return (u32)g_timer_audit;}
@@ -7215,10 +6657,6 @@ __attribute__((export_name("th19_entry_status"))) u32 th19_entry_status(){
  s[9]=g_p1_lives;s[10]=g_p2_lives;s[11]=g_game_load_frames;return (u32)s;
 }
 __attribute__((export_name("th19_audio_path"))) const char* th19_audio_path(){return g_audio.current_music.c_str();}
-__attribute__((export_name("th19_test_vs_scene"))) u32 th19_test_vs_scene(i32 left,i32 right,u32 seed,i32 life0,i32 life1){
- g_char_sel=std::clamp(left,0,18);g_opp_sel=std::clamp(right,0,18);g_vs_scene_rng.state=seed?seed:1;
- g_vs_rules[3]=std::clamp(life0,1,5)-1;g_vs_rules[4]=std::clamp(life1,1,5)-1;g_vs_entry=0;start_vs_match();render();return th19_entry_status();
-}
 #endif
 TH19_EXPORT("th19_save_snapshot") u32 th19_save_snapshot() {
     return 1;
