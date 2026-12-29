@@ -2,6 +2,19 @@
   "schema": "eagler-touhou/reviewed-source-assets/1",
   "entries": [
     {
+      "path": "common/android/assets/android-runtimes.json",
+      "hashMode": "lf-text",
+      "sha256": "2e8cb89790a8fa5ba57b1e10175d4b90900d9650e1fb2c540b0468d5b00949ba",
+      "classification": "native-runtime-catalog",
+      "evidence": [
+        {
+          "path": "common/android/CMakeLists.txt",
+          "hashMode": "lf-text",
+          "sha256": "8c5b0438b4e09d220c2d2d07a515a2fbbcd17d6daee5013f291393fa5b81af6e"
+        }
+      ]
+    },
+    {
       "path": "common/fonts/msgothic.ttc",
       "hashMode": "bytes",
       "sha256": "46b4748d44e9038801c6d116ad7cc59271ef3c275785b385d541543e5db0f781",
