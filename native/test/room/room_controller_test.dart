@@ -250,6 +250,67 @@ void main() {
       });
     });
 
+    test('a failed preview never reports an unstarted run', () async {
+      final (:channel, :controller) = await ready((_) async => build);
+      expect(controller.snapshot?.waiting, isTrue);
+      controller.bindNativeGame(2);
+      controller.unbindNativeGame(2, returned: false, launchFailed: true);
+      expect(channel.of('run-returned'), isEmpty);
+    });
+
+    for (final (phase, supported, observer) in [
+      ('starting', true, false),
+      ('running', true, false),
+      ('starting', false, false),
+      ('starting', true, true),
+    ]) {
+      test(
+        'native process failure in $phase, programCheck $supported, observer $observer',
+        () async {
+          final (:channel, :controller) = await ready(
+            (_) async => build,
+            supported: supported,
+          );
+          channel.incoming.add({
+            'type': 'start',
+            'serial': 3,
+            'room': {
+              ...room(),
+              'startSerial': 3,
+              'runtimeGeneration': generation,
+              'phase': phase,
+              if (observer) ...{
+                'seats': [_participant('other'), _participant('fixture-peer')],
+                'spectators': [_participant(_me)],
+              },
+            },
+          });
+          await _settle();
+          expect(controller.snapshot?.phase, phase);
+          expect(controller.localSeat, observer ? null : 0);
+          controller.bindNativeGame(3);
+          void reportFailure(int run) => controller.unbindNativeGame(
+            run,
+            returned: false,
+            launchFailed: true,
+          );
+
+          reportFailure(2);
+          expect(channel.of('run-returned'), isEmpty);
+          reportFailure(3);
+          reportFailure(3);
+          expect(channel.of('run-returned'), [
+            if (!observer)
+              {
+                'type': 'run-returned',
+                'serial': 3,
+                if (phase == 'starting' && supported) 'launchFailed': true,
+              },
+          ]);
+        },
+      );
+    }
+
     test('a ready host can request a check after losing the local build', () async {
       final (:channel, :controller) = await ready((_) async => null);
       expect(controller.actOnPreparedSeat(), isTrue);

@@ -175,7 +175,11 @@ class RoomController extends ChangeNotifier {
     _gamePort.observe(_receiveGameFrame);
   }
 
-  void unbindNativeGame(int serial, {required bool returned}) {
+  void unbindNativeGame(
+    int serial, {
+    required bool returned,
+    bool launchFailed = false,
+  }) {
     if (_gameSerial != serial) return;
     _gameSerial = null;
     _gameReady = false;
@@ -186,7 +190,9 @@ class RoomController extends ChangeNotifier {
     _gamePort.observe(null);
     final refresh = _identityRefreshPending;
     _identityRefreshPending = false;
-    if (returned) gameReturned(serial);
+    if (returned || (launchFailed && localSeat == _gameSeat)) {
+      gameReturned(serial, launchFailed: launchFailed);
+    }
     if (!_closed && _channel == null && connected) {
       // The ordinary reconnect already requests a fresh identity.
       _interrupted(_epoch, RoomProblem.disconnected);

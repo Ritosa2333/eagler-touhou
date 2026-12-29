@@ -69,8 +69,15 @@ class RoomSession extends ChangeNotifier {
   void gameReturned(int serial, {bool launchFailed = false}) =>
       controller.gameReturned(serial, launchFailed: launchFailed);
   void bindNativeGame(int serial) => controller.bindNativeGame(serial);
-  void unbindNativeGame(int serial, {required bool returned}) =>
-      controller.unbindNativeGame(serial, returned: returned);
+  void unbindNativeGame(
+    int serial, {
+    required bool returned,
+    bool launchFailed = false,
+  }) => controller.unbindNativeGame(
+    serial,
+    returned: returned,
+    launchFailed: launchFailed,
+  );
 
   void start() => controller.start();
   void reconnect() => controller.reconnect();

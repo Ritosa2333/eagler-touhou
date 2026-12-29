@@ -381,19 +381,27 @@ class _RoomPageState extends State<RoomPage> {
         _notice(context.strings.runtimeUnavailable);
       }
     } on PlatformException catch (error) {
-      returned = error.code == 'game_failed';
+      // A process may exit before its first gameplay connection. For a
+      // requested start let the controller check whether it is still pending.
+      returned = startedRun == null && error.code == 'game_failed';
       if (mounted && !_leaving) _notice(context.strings.roomPrepareError);
     } on Exception {
       if (mounted && !_leaving) _notice(context.strings.roomPrepareError);
     } finally {
-      if (run != null) session.unbindNativeGame(run, returned: returned);
-      // The runtime or DATA can disappear between verification and launch.
-      // The peer has already received start, even if we never bound the game.
-      if (!returned &&
+      final failedStart =
+          !returned &&
           startedRun != null &&
           !_leaving &&
           identical(session.game, game) &&
-          session.localSeat == seat) {
+          session.localSeat == seat;
+      if (run != null) {
+        session.unbindNativeGame(
+          run,
+          returned: returned,
+          launchFailed: failedStart && startedRun == run,
+        );
+      } else if (failedStart) {
+        // The runtime or DATA can disappear before binding a process.
         session.gameReturned(startedRun, launchFailed: true);
       }
       if (mounted) {
