@@ -1,12 +1,28 @@
+#include "Arithmetic.hpp"
+namespace th08::background_math {
+// The fast expressions convert only dot3's final result to Extended. Fallback
+// expressions must convert every original operand. Count these conversions
+// only in this translation unit, forwarding the exact same arithmetic.
+struct Stats { u64 fast=0, fallback=0; };
+Stats stats;
+u32 conversions=0;
+template<class T> Extended number(T value) {
+    ++conversions;
+    return th08::number(value);
+}
+template<class F> auto measure(F expression) {
+    conversions=0;
+    auto result=expression();
+    if(conversions>1) ++stats.fallback; else ++stats.fast;
+    return result;
+}
+}
 #include "BackgroundMath.hpp"
 #include <array>
 #include <cstdio>
 #include <cstdlib>
 #include <cstring>
 using namespace th08;
-#ifndef TH_BACKGROUND_MATH_TEST
-#error This oracle requires TH_BACKGROUND_MATH_TEST.
-#endif
 namespace {
 u32 checks=0,rng=0x89abcdefu;
 u32 bits(float x){u32 v;std::memcpy(&v,&x,4);return v;}
@@ -18,11 +34,11 @@ void same(const Extended& got,const Extended& expected){++checks;if(got.signific
 void check(const std::array<float,6>& v){
     const auto a=v[0],b=v[1],c=v[2],d=v[3],e=v[4],f=v[5];
     // Frozen old expressions, independent of the guarded compound functions.
-    same(background_math::dot3(a,b,c,d,e,f),number(a)*number(d)+number(b)*number(e)+number(c)*number(f));
-    same(background_math::center(a,b,c,d),(number(a)+number(b)-number(c)+number(d)/number(2)).to_float(),"center");
-    same(background_math::translated(a,b,c),(number(a)+number(b)-number(c)).to_float(),"translated");
-    same(background_math::coordinate(a,b,c,d),(number(a)+number(b)+number(c)-number(d)).to_float(),"coordinate");
-    same(background_math::scaled_add(a,b,c),(number(b)*number(c)+number(a)).to_float(),"scaled_add");
+    same(background_math::measure([&]{return background_math::dot3(a,b,c,d,e,f);}),number(a)*number(d)+number(b)*number(e)+number(c)*number(f));
+    same(background_math::measure([&]{return background_math::center(a,b,c,d);}),(number(a)+number(b)-number(c)+number(d)/number(2)).to_float(),"center");
+    same(background_math::measure([&]{return background_math::translated(a,b,c);}),(number(a)+number(b)-number(c)).to_float(),"translated");
+    same(background_math::measure([&]{return background_math::coordinate(a,b,c,d);}),(number(a)+number(b)+number(c)-number(d)).to_float(),"coordinate");
+    same(background_math::measure([&]{return background_math::scaled_add(a,b,c);}),(number(b)*number(c)+number(a)).to_float(),"scaled_add");
 }
 }
 int main(){

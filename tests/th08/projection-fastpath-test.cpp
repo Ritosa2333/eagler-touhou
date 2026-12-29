@@ -1,4 +1,4 @@
-#include "GraphicsMath.hpp"
+#include "GraphicsMath.cpp"
 #include "GameMath.hpp"
 #include <array>
 #include <cstdio>
@@ -6,9 +6,6 @@
 #include <cstring>
 #include <initializer_list>
 
-#ifndef TH_PROJECTION_FASTPATH_TEST
-#error This standalone oracle requires TH_PROJECTION_FASTPATH_TEST.
-#endif
 
 using namespace th08;
 
@@ -138,6 +135,26 @@ Vec3 resolve_nan_reference(const Vec3& frozen,const Vec3& original,const char* l
     return original;
 }
 enum class Cache {Any,Miss,Hit,Fallback};
+struct ProjectionFastpathStats {
+    u64 translation_hits=0,translation_computations=0,translation_fallbacks=0;
+    u64 viewport_hits=0,viewport_fallbacks=0;
+} observed;
+// Probe the real translation composition with a marked cached row, restore
+// it, then exercise the ordinary projection on the untouched input.
+void observe_translation(const Vec3& position,const Vec3& input,const Matrix4& projection,
+                         const Matrix4& view,const Viewport* viewport) {
+    const auto saved=translation_cache;
+    const u32 marker=0x7fc3a62du;
+    translation_cache.rows[0][0]=value(marker);
+    Matrix4 transform;
+    if(!finite_vector(input)||(viewport&&(!finite_bits(bits(viewport->min_z))||
+                                          !finite_bits(bits(viewport->max_z))))||
+            !compose_translation(transform,position,projection,view))
+        ++observed.translation_fallbacks;
+    else if(bits(transform.m[0][0])==marker) ++observed.translation_hits;
+    else ++observed.translation_computations;
+    translation_cache=saved;
+}
 void diagnose_projection(const Vec3& position,const Vec3& input,const Matrix4& projection,const Matrix4& view,
                          const Viewport* viewport,const ProjectionFastpathStats& before,const ProjectionFastpathStats& after) {
     const auto vector=[](const char* name,const Vec3& v){
@@ -186,9 +203,10 @@ void check_translation(const Vec3& position,const Vec3& input,const Matrix4& pro
     Vec3 expected,actual{value(0x7fc12345u),value(0xffc54321u),value(0x80000000u)};
     legacy::project(expected,input,position,viewport,projection,view);
     if(has_nan(expected))expected=resolve_nan_reference(expected,original_projection_reference(position,input,projection,view,viewport),label);
-    const auto before=GraphicsMath::projection_fastpath_stats();
+    const auto before=observed;
+    observe_translation(position,input,projection,view,viewport);
     GraphicsMath::project_translation(actual,input,position,viewport,projection,view);
-    const auto after=GraphicsMath::projection_fastpath_stats();
+    const auto after=observed;
     if(bits(expected.x)!=bits(actual.x)||bits(expected.y)!=bits(actual.y)||bits(expected.z)!=bits(actual.z))
         diagnose_projection(position,input,projection,view,viewport,before,after);
     same_vector(expected,actual,label);
@@ -203,7 +221,7 @@ void check_matrix(const Vec3& position,const Matrix4& projection,const Matrix4& 
     Matrix4 expected,actual;legacy::compose(expected,projection,view,position);
     for(auto& row:actual.m)for(float& element:row)element=value(0x7fc54321u);
     const Matrix4 before=actual;
-    const bool result=GraphicsMath::translation_transform_for_test(actual,position,projection,view);
+    const bool result=compose_translation(actual,position,projection,view);
     if(accepted>=0)require(result==(accepted!=0),label,"unexpected composition acceptance");
     if(result)same_matrix(expected,actual,label);
     else same_matrix(before,actual,label);
@@ -212,9 +230,15 @@ void check_composed(const Vec3& input,const Matrix4& transform,const Viewport* v
     ++checks;++composed_cases;
     Vec3 expected,actual;legacy::project_composed(expected,input,viewport,transform);
     if(has_nan(expected))expected=resolve_nan_reference(expected,original_composed_reference(input,transform,viewport),label);
-    const auto before=GraphicsMath::projection_fastpath_stats();
+    const auto before=observed;
+    if(viewport){
+        Vec3 coordinate,mapped;
+        GraphicsMath::transform_coordinate(coordinate,input,transform);
+        if(viewport_compound(mapped,coordinate,*viewport)) ++observed.viewport_hits;
+        else ++observed.viewport_fallbacks;
+    }
     GraphicsMath::project_composed(actual,input,viewport,transform);
-    const auto after=GraphicsMath::projection_fastpath_stats();
+    const auto after=observed;
     same_vector(expected,actual,label);
     if(fast>=0){
         require(after.viewport_hits-before.viewport_hits==(viewport&&fast?1u:0u),label,"unexpected viewport fast-path count");
@@ -238,7 +262,7 @@ void key_and_fallbacks(Precision precision,Rounding rounding,GraphicsArithmetic 
     const auto view=base_view(),projection=base_projection();
     const Vec3 position{123.25f,-45.5f,17.125f},input{.25f,-.5f,.125f};
     const Viewport viewport{32,16,384,448,0,1};
-    GraphicsMath::reset_projection_fastpath_test();
+    translation_cache={};observed={};
     check_translation(position,input,projection,view,&viewport,Cache::Miss,"initial translation");
     check_translation(position,input,projection,view,&viewport,Cache::Hit,"repeated translation");
     check_translation({124.25f,-51.5f,19.125f},input,projection,view,&viewport,Cache::Hit,"position is recomputed on a hit");
@@ -399,8 +423,16 @@ void random_cases() {
                     bits(input.x)==0xa4a27ab8u&&bits(input.y)==0x9554e702u&&bits(input.z)==0x3f20d8d8u&&
                     bits(view.m[3][3])==0xffe346ecu,"recorded NaN regression","fixture identity changed");
             const auto original=original_projection_reference(position,input,projection,view,&changed);
+#ifdef __wasm__
             same_vector({value(0xffc00000u),value(0xffe346ecu),value(0xffe346ecu)},original,
                         "recorded original NaN payload regression");
+#else
+            // Native SIMD may choose either of these two competing NaNs.
+            // The candidate must still match its own unchanged helper bitwise.
+            for(float lane:{original.x,original.y,original.z})
+                require(bits(lane)==0xffc00000u||bits(lane)==0xffe346ecu,
+                        "recorded original NaN payload regression","unknown payload");
+#endif
             check_translation(position,input,projection,view,&changed,Cache::Fallback,"recorded NaN fallback keeps original payload bits");
         }
         check_matrix(position,projection,view,-1,"raw f32 matrix composition");
@@ -420,7 +452,7 @@ int main() {
         arithmetic_mode(precision,rounding);GraphicsMath::arithmetic(path);
         key_and_fallbacks(precision,rounding,path);
         viewport_cases();random_cases();
-        const auto stats=GraphicsMath::projection_fastpath_stats();
+        const auto stats=observed;
         require(stats.translation_hits>0&&stats.translation_computations>0&&stats.translation_fallbacks>0,
                 "coverage","missing translation cache, miss, or fallback");
         if(single_precision_nearest())require(stats.viewport_hits>0,"coverage","normal viewport did not use its fast path");

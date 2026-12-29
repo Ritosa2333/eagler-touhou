@@ -1,4 +1,4 @@
-#include "Camera.hpp"
+#include "Camera.cpp"
 #include "GraphicsMath.hpp"
 #include "GameMath.hpp"
 #include <array>
@@ -7,9 +7,6 @@
 #include <cstring>
 #include <initializer_list>
 
-#ifndef TH_CAMERA_CACHE_TEST
-#error This standalone oracle requires TH_CAMERA_CACHE_TEST.
-#endif
 
 using namespace th08;
 
@@ -79,6 +76,23 @@ void poison(Matrix4& matrix) {
     for(u32 row=0;row<4;++row)for(u32 column=0;column<4;++column)
         matrix.m[row][column]=value(0x4a000000u+(checks&0xffffu)*16+row*4+column);
 }
+// Inject a marker in a private derived row, then restore the cache before
+// comparing the real call bit-for-bit with the independent reference. Only a
+// cache hit can reproduce the marker. No counters are linked into gameplay.
+struct CameraCacheStats {
+    u64 screen_hits=0,screen_computations=0,scene_hits=0,scene_computations=0;
+} stats;
+template<class Cache,class Apply>
+void observe(Cache& cache, Apply apply, bool alias, u64& hits, u64& computations) {
+    const auto saved=cache;
+    const u32 marker=0x7fc3a62du;
+    cache.view.m[0][0]=value(marker);
+    cache.projection.m[0][0]=value(marker);
+    Matrix4 view,projection;
+    apply(view,alias?view:projection);
+    if(bits(view.m[0][0])==marker) ++hits; else ++computations;
+    cache=saved;
+}
 void check_stats(const CameraCacheStats& before,const CameraCacheStats& after,bool scene,bool hit,const char* label) {
     const u64 expected_hits=hit?1:0,expected_computations=hit?0:1;
     require(after.scene_hits-before.scene_hits==(scene?expected_hits:0),label,"unexpected scene hit count");
@@ -90,9 +104,11 @@ void check_screen(const Viewport& viewport,bool hit,const char* label) {
     ++checks;
     Matrix4 view,projection,expected_view,expected_projection;
     poison(view);poison(projection);
-    const auto before=Camera::cache_stats();
+    const auto before=stats;
+    observe(screen_cache,[&](auto& v,auto& p){Camera::screen(v,p,viewport);},
+            false,stats.screen_hits,stats.screen_computations);
     Camera::screen(view,projection,viewport);
-    check_stats(before,Camera::cache_stats(),false,hit,label);
+    check_stats(before,stats,false,hit,label);
     legacy::screen(expected_view,expected_projection,viewport);
     same_matrix(expected_view,view,label);same_matrix(expected_projection,projection,label);
 }
@@ -104,9 +120,11 @@ void check_scene(const SceneCamera& input,const Viewport& viewport,bool hit,cons
     actual.right={value(0x7fc10000u+(checks&0xffffu)),value(0x7f800000u),value(0x80000000u)};
     Matrix4 view,projection,expected_view,expected_projection;
     poison(view);poison(projection);
-    const auto before=Camera::cache_stats();
+    const auto before=stats;
+    observe(scene_cache,[&](auto& v,auto& p){auto copy=actual; Camera::scene(v,p,viewport,copy);},
+            false,stats.scene_hits,stats.scene_computations);
     Camera::scene(view,projection,viewport,actual);
-    check_stats(before,Camera::cache_stats(),true,hit,label);
+    check_stats(before,stats,true,hit,label);
     legacy::scene(expected_view,expected_projection,viewport,expected);
     same_matrix(expected_view,view,label);same_matrix(expected_projection,projection,label);
     same_camera(expected,actual,label);
@@ -134,17 +152,21 @@ float& input_field(SceneCamera& camera,u32 index) {
 void check_aliases(const SceneCamera& input,const Viewport& viewport) {
     ++checks;
     Matrix4 actual,expected;poison(actual);
-    auto before=Camera::cache_stats();
+    auto before=stats;
+    observe(screen_cache,[&](auto& v,auto& p){Camera::screen(v,p,viewport);},
+            true,stats.screen_hits,stats.screen_computations);
     Camera::screen(actual,actual,viewport);
-    check_stats(before,Camera::cache_stats(),false,false,"screen alias bypass");
+    check_stats(before,stats,false,false,"screen alias bypass");
     legacy::screen(expected,expected,viewport);
     same_matrix(expected,actual,"screen alias oracle");
 
     ++checks;
     auto actual_camera=input,expected_camera=input;poison(actual);
-    before=Camera::cache_stats();
+    before=stats;
+    observe(scene_cache,[&](auto& v,auto& p){auto copy=actual_camera; Camera::scene(v,p,viewport,copy);},
+            true,stats.scene_hits,stats.scene_computations);
     Camera::scene(actual,actual,viewport,actual_camera);
-    check_stats(before,Camera::cache_stats(),true,false,"scene alias bypass");
+    check_stats(before,stats,true,false,"scene alias bypass");
     legacy::scene(expected,expected,viewport,expected_camera);
     same_matrix(expected,actual,"scene alias oracle");
     same_camera(expected_camera,actual_camera,"scene alias camera oracle");
@@ -273,7 +295,6 @@ int main() {
     for(auto precision:precisions)for(auto rounding:roundings)for(auto path:graphics){
         check_combination(precision,rounding,path);++combinations;
     }
-    const auto stats=Camera::cache_stats();
     require(combinations==24&&stats.scene_hits>0&&stats.screen_hits>0,"coverage","missing arithmetic combination or cache hits");
     std::printf("camera-cache: PASS combinations=%u checks=%u sceneHits=%llu sceneComputations=%llu screenHits=%llu screenComputations=%llu\n",
         combinations,checks,static_cast<unsigned long long>(stats.scene_hits),static_cast<unsigned long long>(stats.scene_computations),
