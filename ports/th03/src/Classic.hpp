@@ -16,6 +16,18 @@ void SetPaths(const std::filesystem::path& content, const std::filesystem::path&
 extern "C" {
 int th03_classic_create();
 int th03_classic_create_versus();
+int th03_classic_room_rank(int);
+void th03_classic_room_seed(unsigned);
+void th03_classic_defer_audio();
+void* th03_classic_audio_commands();
+int th03_classic_audio_command_count();
+int th03_classic_audio_commit(int);
+void th03_classic_speculative(int,int);
+int th03_classic_capture(int);
+int th03_classic_restore(int);
+void th03_classic_release_visual(int);
+int th03_classic_boundary();
+int th03_classic_paused();
 void th03_classic_destroy();
 void th03_classic_story_language(int language);
 void th03_classic_external_music(int enabled);
