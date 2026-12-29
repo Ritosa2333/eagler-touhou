@@ -1489,6 +1489,8 @@
   "help_thpracReplayMobile": "在「触控设置」中启用 thprac 按键，点击「作弊和高级设置」，再点击游戏内小框展开或收起原有菜单。作弊选项可直接点击复选框。练习录像播放时请保持 thprac 开启；使用作弊也能保存，但回放可能失步。",
   "help_thpracMobilePanels": "显示 / 隐藏游戏内折叠菜单",
   "help_th128ThpracTouch": "在「触控设置」中启用 thprac 按键。点「作弊和高级设置」打开或收起 Backspace 面板，直接点游戏内的 F1–F7 选项来切换。点 F12 打开高级设置。",
+  "help_th13Thprac": "开启 thprac 后，在标题画面按 P。触屏玩家可在「按键布局与触控设置」开启「thprac 按键」，再点「作弊和高级设置」。应用练习点后，从 Game Start 进入普通关卡，从 Extra Start 进入额外关卡。练习局不保存录像。",
+  "help_th13ThpracKeyboard": "当前版本需要键盘。开启 thprac 后，在标题画面按 P 设置练习点，从 Game Start 或 Extra Start 进入。练习局不保存录像。",
   "player_switchLandscape": "切换到横屏",
   "player_switchPortrait": "切换到竖屏",
   "player_switchOrientationTitle": "切换屏幕方向",

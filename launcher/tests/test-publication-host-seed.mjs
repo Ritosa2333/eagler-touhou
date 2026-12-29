@@ -1,8 +1,33 @@
 import {test} from 'vitest';
 import assert from "node:assert/strict";
-import { createPublicationHostSeed, createImportOnlyGameEntry, publishedTh16Languages } from "../lib/publication-host-seed.mjs";
+import { createPublicationHostSeed, createImportOnlyGameEntry, publishedTh13Languages, publishedTh16Languages } from "../lib/publication-host-seed.mjs";
 import { PRODUCT_CONTENT } from "../lib/content-definition.mjs";
 import { normalizeProductSelection } from "../lib/product-selection.mjs";
+
+test("th13 only offers the verified translation for the original Japanese-only external package", () => {
+  const game = {
+    package: {descriptor: "th13.package.json", revision: "1e91ee0da7e6ec5c"},
+    languages: [], languageOptions: [{id: "ja", title: "日本語", pack: null}],
+  };
+  const host = {profile: "web-release-runtime-font-raster", shared: {resourceMode: "external"}, games: {th13: game}};
+  const path = "/games/th13/language/lang_zh-hans-e6517b4255949f41.zip";
+  const file = {bytes: 9013003, sha256: "e6517b4255949f4115da2bb92bd620f785a63d6cd9e1e0e85714c422f2b7919b"};
+  const inventory = {[path]: file};
+  assert.deepEqual(publishedTh13Languages(host), []);
+  assert.deepEqual(publishedTh13Languages(host, {}), []);
+  assert.deepEqual(publishedTh13Languages(host, {[path]: {...file, bytes: file.bytes - 1}}), []);
+  assert.deepEqual(publishedTh13Languages(host, {[path]: {...file, sha256: file.sha256.slice(0, 16) + "0".repeat(48)}}), []);
+  const packs = publishedTh13Languages(host, inventory);
+  assert.deepEqual(packs.map(({id, pack}) => [id, pack]), [["lang_zh-hans", {
+    url: path.slice(1), ...file, runtimeVersion: "independent", files: 109,
+  }]]);
+  assert.deepEqual(publishedTh13Languages({...host, shared: {resourceMode: "hosted"}}, inventory), []);
+  game.languages = packs;
+  assert.deepEqual(publishedTh13Languages(host, inventory), []);
+  game.languages = [];
+  game.package.revision = "0000000000000000";
+  assert.deepEqual(publishedTh13Languages(host, inventory), []);
+});
 
 test("only migrate the Japanese-only external th16 release on the official sites", () => {
   const game = {

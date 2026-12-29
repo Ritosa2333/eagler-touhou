@@ -8,7 +8,7 @@ import { useEffect, useSyncExternalStore, type ReactNode } from 'react';
 import { PRODUCT_GAMES, productFeatureAvailable } from '../../../src/contracts/product-catalog.mts';
 import { isMusicMode } from '../../../src/launcher/game-preferences.mts';
 import { resolveMusicAvailability } from '../../../src/launcher/music-availability.mts';
-import type { GameSettingsModel, SettingsDisclosureState } from '../../models/game-settings';
+import { practiceHelp, type GameSettingsModel, type SettingsDisclosureState } from '../../models/game-settings';
 import { useLocale } from '../../i18n';
 import { OptionsGroup, OptionsGroupHeading } from './OptionsGroup';
 import { InputSettings } from './InputSettings';
@@ -493,7 +493,7 @@ export function SettingsBody({
           id={id('thpracOption')}
           hidden={!productFeatureAvailable(state.gameId, 'thprac', context.hostFeatures)}
           label={'thprac'}
-          hint={t(multiplayer ? 'settings.thpracMultiplayerDisabled' : 'settings.thpracHint')}
+          hint={t(practiceHelp(state) ?? 'settings.thpracHint')}
           control={
             <OptionSwitch
               id={id('thpracToggle')}

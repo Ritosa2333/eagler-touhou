@@ -14,7 +14,7 @@ import {
   applySavedPlayerTouchLayout,
 } from '../../services/player-input';
 import type { PlayerTouch } from '../../services/player-touch';
-import type { SettingsSnapshot } from '../../models/game-settings';
+import { practiceHelp, type SettingsSnapshot } from '../../models/game-settings';
 import { playerUsesGameInput } from '../../models/player-mode';
 import { TouchHelp } from './TouchHelp';
 import { TitleNetworkOverlay } from './TitleNetworkOverlay';
@@ -457,6 +457,7 @@ function PlayerUtilities({
         nativeControls={'touchActions' in product}
         th19Charge={settings.gameId === 'th19'}
         th01={settings.gameId === 'th01'}
+        practiceHelp={practiceHelp(settings)}
         practiceTouchHelp={!settings.multiplayer && 'practiceTouchHelp' in product ? product.practiceTouchHelp : undefined}
         open={state.touchHelpOpen && !spectating && !roomWorkspace}
         onCloseRequest={session.closeTouchHelp}

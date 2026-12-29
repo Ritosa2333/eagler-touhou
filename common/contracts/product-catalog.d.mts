@@ -818,7 +818,7 @@ export declare const PRODUCT_GAMES: Readonly<{
         features: Readonly<{thprac: true; languages: false; focusHitbox: false}>;
     }>;
     th13: Readonly<{
-        practiceUI: "browser";
+        practiceUI: "browser"; practiceTouchHelp: "help.th13Thprac";
         testOnly: true;
         buildOptIn: true;
         number: "13";

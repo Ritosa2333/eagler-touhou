@@ -38,9 +38,9 @@ export function TouchControlPreview({settings, live, spectator = false, fireEnab
   const touchSurfaceVisible = !spectator && options.touchEnabled || editing;
   const nativeKeys = nativePracticeKeyGames.has(settings.gameId);
   const nativePractice = nativeKeys && !settings.multiplayer;
-  const th128Practice = th128Freeze && !settings.multiplayer && options.thpracEnabled;
+  const browserPractice = 'practiceUI' in game && game.practiceUI === 'browser' && !nativeKeys;
   const thpracVisible = !spectator && (nativeKeys ? nativePractice : options.thpracTouchControlsEnabled) && (options.touchEnabled || editing) &&
-    (!th128Freeze || th128Practice);
+    (!browserPractice || (!settings.multiplayer && options.thpracEnabled && !settings.context?.practiceKeyboardOnly));
   const extraU = 'thpracExtraFunctionKeys' in game && game.thpracExtraFunctionKeys.includes('U');
   return <>
     <nav className={`touch-hud${actions ? " native-actions" : ""}`} id="touchHud" aria-label={t('touch.leftControls')}>

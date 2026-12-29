@@ -15,12 +15,13 @@ export interface TouchHelpProps {
   nativeControls?: boolean;
   th19Charge?: boolean;
   th01?: boolean;
+  practiceHelp?: UiMessageKey;
   practiceTouchHelp?: UiMessageKey;
 }
 type HelpSection = 'controls' | 'touch' | 'orientation' | 'thprac';
 
 /** The Player owns seen gating and game refocus; help adds no history entry. */
-export const TouchHelp = memo(function TouchHelp({open, onCloseRequest, touchEnabled, focusMode, showIosFullscreenHelp, nativeControls = false, th19Charge = false, th01 = false, practiceTouchHelp}: TouchHelpProps) {
+export const TouchHelp = memo(function TouchHelp({open, onCloseRequest, touchEnabled, focusMode, showIosFullscreenHelp, nativeControls = false, th19Charge = false, th01 = false, practiceHelp, practiceTouchHelp}: TouchHelpProps) {
   const {t} = useLocale(), [expanded, setExpanded] = useState<HelpSection | null>(null);
   useLayoutEffect(() => {
     const player = document.getElementById('player');
@@ -57,7 +58,7 @@ export const TouchHelp = memo(function TouchHelp({open, onCloseRequest, touchEna
         <p>{t('help.rotateVaries')}</p>
         <h3>{t('help.autoRotate')}</h3><p>{t('help.autoRotateStep')}</p>
       </>)}
-      {!nativeControls && group('thprac', 'thprac', <>
+      {!nativeControls && group('thprac', 'thprac', practiceHelp ? <p>{t(practiceHelp)}</p> : <>
         <p>{t('help.thpracIntro')}</p>
         {touchEnabled ? practiceTouchHelp ? <p>{t(practiceTouchHelp)}</p> :
           <><p><strong>{t('touch.cheatsAndSettings')}</strong> | {t('help.thpracMobilePanels')}</p><p>{t('help.thpracReplayMobile')}</p></> : <>

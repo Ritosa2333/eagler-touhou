@@ -16,6 +16,7 @@ export interface SettingsContext {
   productId: ProductId;
   uiLocale: string;
   hostFeatures?: Parameters<typeof productFeatureAvailable>[2];
+  practiceKeyboardOnly?: boolean;
   languages: readonly LanguageCatalogEntry[];
   musicAvailability: MusicAvailabilityInput;
   webMidiAvailable: boolean;
@@ -45,6 +46,10 @@ export interface SettingsSnapshot {
   gameVersion: GameVersion;
   disclosure: Readonly<SettingsDisclosureState>;
   revision: number;
+}
+export function practiceHelp({gameId, multiplayer, context}: SettingsSnapshot) {
+  if (multiplayer) return 'settings.thpracMultiplayerDisabled';
+  if (gameId === 'th13') return context?.practiceKeyboardOnly ? 'help.th13ThpracKeyboard' : PRODUCT_GAMES.th13.practiceTouchHelp;
 }
 export interface SettingsChange {
   previous: SettingsSnapshot | null;

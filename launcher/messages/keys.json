@@ -5978,6 +5978,14 @@
     "id": "help_th128ThpracTouch",
     "params": []
   },
+  "help.th13Thprac": {
+    "id": "help_th13Thprac",
+    "params": []
+  },
+  "help.th13ThpracKeyboard": {
+    "id": "help_th13ThpracKeyboard",
+    "params": []
+  },
   "player.switchLandscape": {
     "id": "player_switchLandscape",
     "params": []
