@@ -9,11 +9,10 @@
 #include "LaserFrameState.hpp"
 #include "../game/RecordStore.hpp"
 #include <optional>
-#if TH15_DEVELOPMENT_HARNESS
+#if TH15_PROFILE_TIMINGS
 #include <emscripten.h>
-namespace {std::array<double,5> capture_parts{};}
-extern "C" EMSCRIPTEN_KEEPALIVE const double* th15_probe_capture_parts(){return capture_parts.data();}
-extern "C" EMSCRIPTEN_KEEPALIVE void th15_probe_capture_reset(){capture_parts.fill(0);}
+namespace th15::profiling {std::array<double,5> capture_parts{};}
+using th15::profiling::capture_parts;
 #define CAPTURE_BEGIN double capture_begin=emscripten_get_now()
 #define CAPTURE_PART(index) do{const auto now=emscripten_get_now();capture_parts[index]+=now-capture_begin;capture_begin=now;}while(false)
 #else

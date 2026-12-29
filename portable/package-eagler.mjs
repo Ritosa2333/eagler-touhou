@@ -20,7 +20,7 @@ for(const [path,expected] of Object.entries({...build.sources,...build.headers})
 const wasm=readFileSync(resolve(buildRoot,'th15.wasm'));
 if(hash(wasm)!==build.sha256)throw Error('Wasm build identity mismatch');
 for(const {name} of WebAssembly.Module.exports(new WebAssembly.Module(wasm)))
- if(/^(?:application_|th15_probe|sdl_test_|th15_spectator_lab_|audit_|presentation_lab_)/.test(name))throw Error('Diagnostic export in production: '+name);
+ if(/^(?:application_|th15_probe|sdl_test_|sdl_gpu_flags|sdl_capture_copies|th15_lab_|th15_spectator_lab_|audit_|presentation_lab_)/.test(name))throw Error('Diagnostic export in production: '+name);
 const fontNames=['cp932.bin'];
 const commonRoot=resolve(process.env.EAGLER_COMMON_NETPLAY_ROOT||resolve(root,'../../common'));
 const hudFiles=multiplayer?roomHudFiles(commonRoot):new Map();

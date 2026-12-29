@@ -277,7 +277,7 @@ int run(const Options& options){
     auto next=start,previous=start,next_service=start;
     std::uint64_t next_view=0;
     unsigned traced_frame=0;
-    const bool trace=SDL_getenv("TH15_TEST_ROOM_TRACE")!=nullptr;
+    const bool trace=!options.frame_times.empty();
     bool result_reported=false;
     bool ready_reported=false,ok=true,replay_started=false,replay_completed=false;
     std::string pending=options.replay.empty()?options.room:options.replay;
