@@ -51,7 +51,8 @@ export function createPlayerTouch(options: PlayerTouchOptions) {
   const {runtime, elements: el, iosWebKitTouch: ios, window: win, document: doc} = options;
   const cleanup: (() => void)[] = [], listeners = new Set<() => void>();
   const timers = new Set<number>();
-  let disposed = false, muted = false, heldFire = false, firePointer: number | null = null;
+  let disposed = false, muted = false, heldFire = false;
+  const firePointers = new Set<number>(), focusPointers = new Set<number>();
   let heldFireKey: Readonly<HostedKeySpec> | null = null, functionDown = false, thpracMenuOpen = false;
   let thpracPanelOpen = false, thpracPracticeOpen = false;
   let native: RuntimeMidiEventContext | null = null, unbindNative: (() => void) | null = null;
@@ -145,16 +146,25 @@ export function createPlayerTouch(options: PlayerTouchOptions) {
   on(el.focus, 'pointerdown', event => {
     if (ios || !allowed() || focusMode() === 'two-finger') return;
     event.preventDefault(); capture(el.focus, event);
+    if (focusMode() === 'hold-button') focusPointers.add(event.pointerId);
     setFocus(focusMode() === 'hold-button' ? true : !controls.focusEnabled);
   });
-  const releaseFocus = (event: PointerEvent) => {if (ios || focusMode() !== 'hold-button') return; event.preventDefault(); setFocus(false);};
+  const releaseFocus = (event: PointerEvent) => {
+    if (ios || focusMode() !== 'hold-button') return;
+    event.preventDefault();
+    if (focusPointers.delete(event.pointerId) && !focusPointers.size) setFocus(false);
+  };
   for (const type of ['pointerup', 'pointercancel', 'lostpointercapture'] as const) on(el.focus, type, releaseFocus);
   on(el.focus, 'touchstart', event => {
     if (!ios || !allowed() || focusMode() === 'two-finger') return;
+    if (focusMode() === 'hold-button') for (const touch of Array.from(event.changedTouches)) focusPointers.add(touch.identifier);
     event.preventDefault(); setFocus(focusMode() === 'hold-button' ? true : !controls.focusEnabled);
   }, {passive: false});
   for (const type of ['touchend', 'touchcancel'] as const) on(el.focus, type, event => {
-    if (!ios || focusMode() !== 'hold-button') return; event.preventDefault(); setFocus(false);
+    if (!ios || focusMode() !== 'hold-button') return;
+    event.preventDefault();
+    for (const touch of Array.from(event.changedTouches)) focusPointers.delete(touch.identifier);
+    if (!focusPointers.size) setFocus(false);
   }, {passive: false});
   on(el.focus, 'click', event => {if (event.detail === 0 && allowed() && focusMode() === 'toggle-button') setFocus(!controls.focusEnabled);});
   on(el.functionKey, 'pointerdown', event => {
@@ -179,16 +189,28 @@ export function createPlayerTouch(options: PlayerTouchOptions) {
       heldFire = false; const spec = heldFireKey; heldFireKey = null; publish(); if (spec) key(spec, false);
     }
   }
-  function releaseHeldTouchFire() {firePointer = null; setHeldFire(false);}
+  function releaseHeldTouchFire() {firePointers.clear(); setHeldFire(false);}
   on(el.fire, 'pointerdown', event => {
-    if (ios || firePointer !== null || !allowed() || !heldMode()) return;
-    event.preventDefault(); firePointer = event.pointerId; capture(el.fire, event); setHeldFire(true);
+    if (ios || !allowed() || !heldMode()) return;
+    event.preventDefault(); firePointers.add(event.pointerId); capture(el.fire, event); setHeldFire(true);
   });
   for (const type of ['pointerup', 'pointercancel', 'lostpointercapture'] as const) on(el.fire, type, event => {
-    if (ios || firePointer !== event.pointerId) return; event.preventDefault(); releaseHeldTouchFire();
+    if (ios || !firePointers.delete(event.pointerId)) return;
+    event.preventDefault();
+    if (!firePointers.size) setHeldFire(false);
   });
-  on(el.fire, 'touchstart', event => {if (ios && allowed() && heldMode()) {event.preventDefault(); setHeldFire(true);}}, {passive: false});
-  for (const type of ['touchend', 'touchcancel'] as const) on(el.fire, type, event => {if (ios) {event.preventDefault(); releaseHeldTouchFire();}}, {passive: false});
+  on(el.fire, 'touchstart', event => {
+    if (!ios || !allowed() || !heldMode()) return;
+    event.preventDefault();
+    for (const touch of Array.from(event.changedTouches)) firePointers.add(touch.identifier);
+    setHeldFire(true);
+  }, {passive: false});
+  for (const type of ['touchend', 'touchcancel'] as const) on(el.fire, type, event => {
+    if (!ios || !heldMode()) return;
+    event.preventDefault();
+    for (const touch of Array.from(event.changedTouches)) firePointers.delete(touch.identifier);
+    if (!firePointers.size) setHeldFire(false);
+  }, {passive: false});
   function pulse(spec: Readonly<HostedKeySpec>) {
     const captured = context(); if (!captured.launched) return;
     postHostedKey(captured, spec, true);
@@ -227,21 +249,25 @@ export function createPlayerTouch(options: PlayerTouchOptions) {
     on(button, 'click', event => {if (event.detail === 0 && allowed() && !button.hidden && !(button === el.fire && heldMode())) activate();});
   }
   function cancelPointers() {
-    clearCustomActions(); cancelTouchFunction(); direct.cancel(false); joystick.reset(false); controls.focusEnabled = false; publish();
+    clearCustomActions(); releaseHeldTouchFire(); cancelTouchFunction(); direct.cancel(false); joystick.reset(false);
+    focusPointers.clear(); controls.focusEnabled = false; publish();
     postTouchCancel(context()); syncControls();
   }
   function reset(notify = true) {
     const previousMuted = muted; if (!notify) muted = true;
     clearCustomActions(); releaseHeldTouchFire(); cancelTouchFunction(); direct.cancel(notify); joystick.reset(false);
     for (const timer of timers) win.clearTimeout(timer); timers.clear();
-    controls.focusEnabled = false; controls.bombSerial = 0; controls.escapeSerial = 0; thpracMenuOpen = false; thpracPanelOpen = false; thpracPracticeOpen = false;
+    focusPointers.clear(); controls.focusEnabled = false; controls.bombSerial = 0; controls.escapeSerial = 0; thpracMenuOpen = false; thpracPanelOpen = false; thpracPracticeOpen = false;
     muted = previousMuted; publish();
   }
   function sync() {
     if (disposed) return;
     const current = runtime.getInputContext();
     if (identity.epoch !== current.epoch || identity.target !== current.target || identity.game !== current.game) {reset(false); identity = current;}
-    if (!allowed()) {clearCustomActions(); releaseHeldTouchFire(); cancelTouchFunction(); direct.cancel(); joystick.reset();}
+    if (!allowed()) {
+      if (focusPointers.size) {focusPointers.clear(); controls.focusEnabled = false;}
+      clearCustomActions(); releaseHeldTouchFire(); cancelTouchFunction(); direct.cancel(); joystick.reset();
+    }
     const next = runtime.getMidiEventContext();
     if (native?.epoch !== next?.epoch || native?.document !== next?.document || native?.target !== next?.target) {
       unbindNative?.(); unbindNative = null; native = next;

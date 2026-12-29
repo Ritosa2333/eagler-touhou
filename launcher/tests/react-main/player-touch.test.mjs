@@ -185,6 +185,39 @@ test('TH09 held fire never also enables automatic pulse stream and releases on l
   assert.deepEqual(f.sent.filter(x => x.command === 'keyboard').map(x => [x.code, x.down]), [['KeyZ', true], ['KeyZ', false]]);
   assert.equal(f.sent.find(x => x.command === 'touch-controls').fireEnabled, false);
 });
+for (const ios of [false, true]) {
+  const path = ios ? 'iOS touch' : 'pointer';
+  for (const button of ['focus', 'fire']) {
+    test(`${path} ${button} follows the last held contact and ignores stale releases`, () => {
+      const f = fixture({game: 'th09', ios});
+      const contact = (id, down) => ios
+        ? f.iosEvent(button, down ? 'touchstart' : 'touchend', [{identifier: id}])
+        : f.pointer(button, down ? 'pointerdown' : 'pointerup', {pointerId: id});
+      const held = () => button === 'fire' ? f.touch.getSnapshot().heldFire : f.touch.getSnapshot().focusEnabled;
+      contact(1, true); contact(2, true);
+      assert.equal(held(), true);
+      contact(1, false);
+      assert.equal(held(), true);
+      f.touch.cancelPointers();
+      assert.equal(held(), false);
+      contact(3, true); contact(2, false);
+      assert.equal(held(), true);
+      contact(3, false);
+      assert.equal(held(), false);
+      if (button === 'fire') {
+        assert.deepEqual(f.sent.filter(m => m.command === 'keyboard').map(m => m.down), [true, false, true, false]);
+      }
+    });
+  }
+  test(`${path} cancelling gameplay ownership releases held fire without a subsequent up`, () => {
+    const f = fixture({game: 'th09', ios});
+    if (ios) f.iosEvent('fire', 'touchstart', [{identifier: 8}]);
+    else f.pointer('fire', 'pointerdown', {pointerId: 8});
+    f.touch.cancelPointers();
+    assert.equal(f.touch.getSnapshot().heldFire, false);
+    assert.deepEqual(f.sent.filter(m => m.command === 'keyboard').map(m => m.down), [true, false]);
+  });
+}
 test('single mobile practice entry changes native panel visibility without a Backspace pulse', () => {
   const f = fixture({game: 'th11'});
   f.pointer('thpracBackspace', 'pointerdown');
