@@ -7,6 +7,7 @@
 #include <charconv>
 #include <chrono>
 #include <cstring>
+#include <limits>
 #include <stdexcept>
 #include <utility>
 
@@ -579,6 +580,16 @@ void NativeUdpTransport::Pump()
         enet_peer_disconnect_now(std::exchange(peer_, nullptr), 0);
         if (!host_) error_ = "UDP 握手超时";
     }
+}
+
+void NativeUdpTransport::RetainWhileWaiting()
+{
+    if (!IsOpen()) return;
+    // Once both seats have accepted this route, an ACK gap is not a leave.
+    // Keep ENet retries, bounded send queues and explicit disconnect events.
+    // Both elapsed-time cutoffs must be disabled, including the retry limit.
+    constexpr auto noDeadline = (std::numeric_limits<enet_uint32>::max)();
+    enet_peer_timeout(peer_, 8, noDeadline, noDeadline);
 }
 
 std::optional<unsigned> NativeUdpTransport::RoundTripMs() const

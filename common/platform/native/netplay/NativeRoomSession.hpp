@@ -35,6 +35,7 @@ struct NativeRoomTransport::Impl
     std::unique_ptr<NativeRoomSocket> socket;
     bool relayReleased = false;
     bool singleOrderedChannel = false;
+    bool waitOnInputLoss = false;
     std::unique_ptr<NativeUdpTransport> roomUdp;
     bool nativeUdpCapable = false, nativeMode = false, nativeFailed = false;
     Routes routes;

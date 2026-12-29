@@ -44,6 +44,8 @@ public:
     void SetPunchPeer(std::string_view endpoint);
     void FallBackToSwarm(NativeUdpSwarmGrant grant);
     bool UsesSwarm() const { return bool(swarm_); }
+    // Only for an already negotiated, interactive room route.
+    void RetainWhileWaiting();
     bool FinishSending();
     bool PollInput(std::vector<std::uint8_t> *packet);
     bool FinishedReceiving() const { return finished_ && incoming_.empty(); }

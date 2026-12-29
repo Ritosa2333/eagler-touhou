@@ -121,6 +121,29 @@ int main()
             return !hostPacket.empty() && !guestPacket.empty() && !host->BufferedAmount();
         }));
         assert(hostPacket == input && guestPacket == control);
+        host->RetainWhileWaiting();
+        guest.RetainWhileWaiting();
+        // Pause the guest's receive loop for longer than both ENet's
+        // startup timeout and the room's input watchdog. Advance only the
+        // test process's ENet clock. The sockets and packets are real.
+        assert(host->SendRepairTo(1,control.data(),control.size()));
+        const auto start = enet_time_get();
+        for (unsigned ms = 100; ms <= 20'000; ms += 100) {
+            enet_time_set(start + ms);
+            host->Pump();
+            assert(host->IsOpen() && !host->Disconnected());
+        }
+        guestPacket.clear();
+        assert(pumpUntil(*host, guest, [&] {
+            if (guestPacket.empty()) guest.Poll(&guestPacket);
+            return !guestPacket.empty() && !host->BufferedAmount();
+        }));
+        assert(guestPacket == control && guest.Run() == run);
+        assert(!guest.Poll(&guestPacket));
+        assert(guest.SendTo(0,input.data(),input.size()));
+        assert(pumpUntil(*host, guest, [&] { return host->PollInput(&hostPacket); }));
+        assert(hostPacket == input);
+
         assert(host->SendRepairTo(1,control.data(),control.size()));
         assert(host->SendTo(1,input.data(),input.size()));
         assert(host->FinishSending());
