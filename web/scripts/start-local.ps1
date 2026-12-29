@@ -6,7 +6,7 @@ $ErrorActionPreference = 'Stop'
 try {
     $project = Split-Path -Parent $PSScriptRoot
     $workspace = Split-Path -Parent $project
-    $developmentGuide = Join-Path $workspace 'docs\DEVELOPMENT.md'
+    $developmentGuide = Join-Path (Split-Path -Parent (Split-Path -Parent $workspace)) 'docs\games.md#th11'
     $output = if ($Development) { 'artifacts\architecture-preview' } else { 'artifacts\sdl-release' }
     $release = Join-Path $project $output
     $manifestPath = Join-Path $release 'site\manifest.json'
