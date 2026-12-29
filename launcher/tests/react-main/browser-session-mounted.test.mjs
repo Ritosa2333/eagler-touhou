@@ -60,6 +60,7 @@ before(async () => {
   work = await mkdtemp(resolve(process.env.EAGLER_TEST_OUTPUT_DIR || project, '.cache/react-main-browser-session-'));
   const outfile = resolve(work, 'actual-browser-entry.mjs');
   await build({absWorkingDir: project, stdin: {resolveDir: project, loader: 'ts', contents: `
+    export {readLocalSaveFiles} from './app/services/local-save-storage.ts';
     export {CloudSaves} from './app/components/launcher/CloudSaves.tsx';
     export {BrowserLauncher} from './app/BrowserLauncher.tsx';
     export {GameInstallShortcut} from './app/components/launcher/GameInstallProgress.tsx';
@@ -1666,6 +1667,111 @@ async function delayScoreRead(root) {
   await until(()=>resume,'read waiting on IndexedDB');
   return () => resume();
 }
+
+function th10SaveFixture(product = 'th10') {
+  const host = developmentAcquisitionHost(['th10']);
+  if (product === 'th10mp') host.shared.netplayRelay = 'wss://relay.invalid/socket';
+  const id = 'lang_zh-hans';
+  const manifest = {schema:'eagler-touhou/thcrap-static-pack/1', game:'th10', language:id, runtimeVersion:'fixture',
+    files:[{path:'/thcrap/th10/translation.json', bytes:2}]};
+  const archive = zipSync({'manifest.json':strToU8(JSON.stringify(manifest)), 'thcrap/th10/translation.json':strToU8('{}')});
+  const language = {id, title:'简体中文', pack:{url:'lang/zh.zip', bytes:archive.length, runtimeVersion:'fixture',
+    sha256:createHash('sha256').update(archive).digest('hex'), files:1}};
+  host.games.th10.languages.push(language);
+  host.games.th10.languageOptions.push(language);
+  const corrupt = archive.slice();
+  corrupt[0] ^= 1;
+  let repaired = false;
+  const options = {host, seedPackages:['th10'], seedStorage(storage) {
+    storage.values.set(api.gamePreferenceStorageKey('th10'), JSON.stringify({music:'none', options:{touchEnabled:false, thpracEnabled:false}}));
+    storage.values.set(api.languagePreferenceStorageKey('th10'), id);
+  }, fetchBoundary(url) {
+    if (url.pathname.endsWith('/lang/zh.zip')) return new Response(repaired ? archive : corrupt);
+  }};
+  return {options, repair() {repaired = true;}};
+}
+
+for (const choice of ['retry', 'japanese', 'cancel', 'skip']) test('actual BrowserLauncher: TH10 save selection after language failure — ' + choice, async () => {
+  enableCloudSessions();
+  const fixture = th10SaveFixture();
+  const requests = [], previews = [];
+  const product = {id:'th10', game:'th10', multiplayer:false, files:['scoreth10.dat','th10.cfg'], requiredFiles:['scoreth10.dat'], revision:1};
+  const saved = {product:'th10', revision:1, uploadedAt:'2026-11-05T00:00:00.000Z',
+    files:[{name:'scoreth10.dat', bytes:3, sha256:createHash('sha256').update(Uint8Array.of(7,8,9)).digest('hex')}],
+    statistics:{game:'th10', parserVersion:1, format:'test', complete:true, playtimeSeconds:null,
+      applicationTimeSeconds:null, playCount:12, clearCount:null, loadouts:[], progress:[], warnings:[]}};
+  api.setAccountRequest(async (path, _options, body) => {
+    requests.push(path);
+    if (path === 'v1/me/cloud-saves') return {products:[product], saves:[saved], limits:{fileBytes:4194304,totalBytes:8388608,files:6}};
+    if (path === 'v1/me/cloud-saves/th10/preview') {
+      for (const file of body.getAll('files')) previews.push([file.name, [...new Uint8Array(await file.arrayBuffer())]]);
+      return saved;
+    }
+    throw Error('Unexpected cloud request ' + path);
+  });
+  const originals = {'jp/scoreth10.dat':[1,2,3], 'chs/scoreth10.dat':[4,5,6], 'jp/th10.cfg':[1], 'chs/th10.cfg':[2]};
+  globalThis.FormData = NativeFormData;
+  try {
+    const f = await mountBrowser({initial:'/en.html?game=th10', ...fixture.options}), session = api.getTestSession();
+    await until(() => session.cloudSync && api.testAccountSession.getSnapshot().status === 'member', 'cloud sync ready');
+    await React.act(async () => {await putLocalFiles('/savesth10', originals);});
+    const preference = () => f.storage.getItem(api.languagePreferenceStorageKey('th10'));
+    if (choice === 'skip') await React.act(async () => {void session.launch('th10', true);});
+    else await start();
+    await until(() => node('#decisionDialog').open && /Japanese/.test(node('#decisionSecondary').textContent), 'offer a language choice');
+    assert.equal(preference(), 'lang_zh-hans');
+    assert.equal(commands().some(cmd => ['configure','launch','write','remove'].includes(cmd)), false);
+    assert.deepEqual(requests, []);
+    if (choice === 'cancel') {
+      await click('#decisionCancel');
+      await until(() => !playerOpen(), 'cancel returns to TH10');
+      assert.equal(preference(), 'lang_zh-hans');
+      assert.deepEqual(requests, []);
+      assert.equal(commands().includes('launch'), false);
+    } else {
+      const japanese = choice === 'japanese';
+      if (!japanese) fixture.repair();
+      await click(japanese ? '#decisionSecondary' : '#decisionConfirm');
+      await until(() => env.document.querySelector('.decision-version details'), 'show this language’s local files');
+      assert.deepEqual(previews, []);
+      await click('.decision-comparison button');
+      await until(() => previews.length === 2, 'send only the authorized preview');
+      const root = japanese ? 'jp' : 'chs';
+      assert.deepEqual(previews, product.files.map(name => [name, originals[root + '/' + name]]));
+      await click('#decisionCancel');
+      await until(() => session.getRuntime().getSnapshot().launched, 'start the selected local game');
+      assert.equal(preference(), japanese ? 'ja' : 'lang_zh-hans');
+      assert.deepEqual(f.outbound.filter(m => m.command === 'configure').map(m => m.language), [preference()]);
+      assert.equal(commands().filter(cmd => cmd === 'launch').length, 1);
+      assert.deepEqual(requests, ['v1/me/cloud-saves','v1/me/cloud-saves/th10/preview']);
+    }
+    assert.equal(commands().some(cmd => ['write','remove'].includes(cmd)), false);
+    for (const [language, root] of [['ja','jp'], ['lang_zh-hans','chs']]) {
+      const files = await api.readLocalSaveFiles('th10', product.files, language, env.window.indexedDB);
+      assert.deepEqual(await Promise.all(files.map(async file => [file.name, [...new Uint8Array(await file.arrayBuffer())]])),
+        product.files.map(name => [name, originals[root + '/' + name]]));
+    }
+  } finally {globalThis.FormData = env.window.FormData;}
+});
+
+for (const next of ['lang_zh-hans', 'ja']) test('actual BrowserLauncher: TH10 room retries with ' + next + ' before becoming ready', async () => {
+  const fixture = th10SaveFixture('th10mp');
+  const f = await mountSyncedRoom({initial:'/en.html?game=th10mp&mpRoom=1234', ...fixture.options});
+  const room = api.getTestSession().room.service;
+  await until(() => room.getSnapshot().preparation?.status === 'failed', 'the selected language failed', 15_000);
+  assert.match(room.getSnapshot().preparation.error, /Japanese/);
+  assert.equal(commands().some(cmd => ['configure','prepare-room','launch','write','remove'].includes(cmd)), false);
+  assert.equal(f.sockets[0].sent.some(message => message.type === 'set-ready' && message.ready), false);
+  if (next === 'lang_zh-hans') fixture.repair();
+  else await React.act(async () => {
+    const language = node('#mpLanguageSelect');
+    language.value = 'ja';
+    language.dispatchEvent(new env.window.Event('change', {bubbles:true}));
+  });
+  await click('#mpRoomResourceRetry');
+  await until(() => room.getSnapshot().preparation?.status === 'ready', 'retry prepares the same room', 15_000);
+  assert.deepEqual(f.outbound.filter(m => m.command === 'configure').map(m => m.language), [next]);
+});
 
 test('actual BrowserLauncher: changing TH10 language discards the old read and selects the matching score alias', async () => {
   const host = developmentAcquisitionHost(['th10']);

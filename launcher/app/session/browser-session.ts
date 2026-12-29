@@ -48,7 +48,7 @@ import {createReplayModel, type ReplayModel} from '../models/replays';
 import {relocateReplayPlayback} from '../services/replay-relocation';
 import {createMetadataService, installedGamePlayable, requiresLocalGameData} from '../services/metadata';
 import {createPackageAcquisition, type PreparationProgress} from '../services/package-acquisition';
-import {prepareFilePlan, prepareGame, prepareGameCheck, prepareRoomResourcePlan, type MultiplayerPreparation, type GamePreparationInput, type PreparedGame} from '../services/game-preparation';
+import {prepareFilePlan, prepareGame, prepareGameCheck, prepareRoomResourcePlan, requiresSaveLanguagePack, SaveLanguagePackError, type MultiplayerPreparation, type GamePreparationInput, type PreparedGame} from '../services/game-preparation';
 import {musicModeLabel} from '../services/game-resources';
 import {resolveMusicAvailability} from '../../src/launcher/music-availability.mts';
 import {createPreparationNetwork, packageNetworkMetadata} from '../services/preparation-network';
@@ -1066,6 +1066,11 @@ export function createBrowserSession({document, window, entryPath, appShellDeplo
       onUpdateReady: epoch => gameUpdates?.ready({product, gameVersion:clickSettings.gameVersion, epoch}),
       onBackgroundError: (error, message) => {if (message) console.warn(message, error); else console.warn(error);}};
     return {owner, clickSettings, controller, input,
+      skipOptionalDownloads() {
+        input.settings = {...clickSettings, language: requiresSaveLanguagePack(clickSettings) ? clickSettings.language : 'ja',
+          music: 'none', musicPreference: 'none'};
+        optionalAbort?.abort();
+      },
       recoverDirectPreloadTimeout(error: unknown) {
         // Main app5979–5982 unlocks the current direct preload before showing
         // its startup failure. Runtime may already have reset its failed epoch;
@@ -1078,15 +1083,38 @@ export function createBrowserSession({document, window, entryPath, appShellDeplo
   }
   async function configuredLaunch(product: ProductId, intent: {skipOptional?: boolean; multiplayer?: MultiplayerPreparation; replayPath?: string; replayWorkspace?: boolean; signal?: AbortSignal; awaitFirstFrame?: boolean; throwErrors?: boolean; beforeStart?():Promise<'continue'|'reload'|'cancel'>; onStarted?(epoch: number): void} = {}) {
     const operation = preparationIntent(product, intent.multiplayer, intent.signal, intent.replayPath), {owner, clickSettings, controller} = operation;
-    if (intent.skipOptional) {
-      operation.input.settings = {...clickSettings, language: 'ja', music: 'none', musicPreference: 'none'};
-      optionalAbort?.abort();
-    }
+    if (intent.skipOptional) operation.skipOptionalDownloads();
     try {
       if (owner.getSnapshot().epoch !== null && !await retirePlayer(owner)) return;
       const input = {...operation.input, replayWorkspace: intent.replayWorkspace};
-      let prepared = await prepareGame(input);
+      let prepared: PreparedGame;
+      for (;;) {
+        try {prepared = await prepareGame(input); break;}
+        catch (error) {
+          // Only a fresh single-player attempt may change its save selection.
+          // Room checks and reloads after restoring a save must fail in place.
+          const attempt = singleLaunch;
+          if (!(error instanceof SaveLanguagePackError) || !attempt || attempt.controller.signal !== intent.signal) throw error;
+          input.signal.throwIfAborted();
+          const choice = await decisions.askDecision({message: error.message, confirmText: t('action.retry'),
+            secondaryText: t('language.switchToJapanese'), cancelText: t('action.cancel')}, input.signal);
+          input.signal.throwIfAborted();
+          if (choice === 'cancel' || settings.getSnapshot()?.context.productId !== product) {
+            attempt.controller.abort(new RuntimeSessionSupersededError());
+            return;
+          }
+          if (choice === 'secondary') {
+            settings.setLanguage('ja');
+            input.settings = {...input.settings, language: 'ja'};
+          }
+          if (input.optionalDownloadSignal?.aborted) {
+            optionalAbort = new AbortController();
+            input.optionalDownloadSignal = optionalAbort.signal;
+          }
+        }
+      }
       if(intent.beforeStart){
+        if (product === 'th10') activeSettings = {...clickSettings, language: prepared.language};
         transfer.hide();
         const decision=await intent.beforeStart();
         if(decision==='cancel')throw new RuntimeSessionSupersededError();
@@ -1449,9 +1477,12 @@ export function createBrowserSession({document, window, entryPath, appShellDeplo
         await initialChoice;
         await waiting;
       }
-      const deadline = performance.now() + 2000;
-      const cloudResult = cloudSyncReady.then(() => {
+      const deadline = product === 'th10' ? null : performance.now() + 2000;
+      const cloudResult = cloudSyncReady.then(async () => {
         if (cloud.signal.aborted) return;
+        // The language choice can still change TH10's save directory until
+        // configuration succeeds. Do not start a comparison or restore earlier.
+        if (product === 'th10') await waitWithAbort(runtimeReady, cloud.signal);
         const awaitRuntime = async () => {
           await waitWithAbort(runtimeReady, cloud.signal);
           await finishProgress();
@@ -1468,7 +1499,7 @@ export function createBrowserSession({document, window, entryPath, appShellDeplo
           skipOptional, signal,
           async beforeStart() {
             ready();
-            timeout = setTimeout(offerLocalLaunch, Math.max(0, deadline - performance.now()));
+            timeout = setTimeout(offerLocalLaunch, deadline === null ? 2000 : Math.max(0, deadline - performance.now()));
             try {
               const result = await waitWithAbort(cloudResult, cloud.signal) ?? 'continue';
               if (result === 'cancel') controller.abort(new RuntimeSessionSupersededError());
@@ -1697,10 +1728,7 @@ export function createBrowserSession({document, window, entryPath, appShellDeplo
         }
         const operation = preparationIntent(context.product, {kind: 'room-preload'}, context.signal);
         const skipOptional = roomOptionalDownloadSkip.has(context.signal);
-        if (skipOptional) {
-          operation.input.settings = {...operation.clickSettings, language: 'ja', music: 'none', musicPreference: 'none'};
-          optionalAbort?.abort();
-        }
+        if (skipOptional) operation.skipOptionalDownloads();
         let preparingResources = true;
         try {
           const owner = operation.owner;
@@ -1818,7 +1846,9 @@ export function createBrowserSession({document, window, entryPath, appShellDeplo
   const cloudSyncReady=accountsEnabled&&storage ? import('../services/cloud-save-sync').then(({createCloudSaveSync})=>{
     if(disposed)return;
     cloudSync=createCloudSaveSync({storage:storage!,read:readLocalSaves,isRunning:()=>!!runtime?.getSnapshot().launched||!!launchPending||!!roomSession?.service.getSnapshot().room,isPlaying:()=>!!runtime?.getSnapshot().launched,notify:key=>feedback.toast(t(key)),
-      readForLaunch:(product,names)=>readLocalSaveFiles(product,names,capturedSettings(product).language,window.indexedDB),
+      readForLaunch:(product,names)=>readLocalSaveFiles(product,names,
+        product === 'th10' && activeSettings?.context.productId === product ? activeSettings.language : capturedSettings(product).language,
+        window.indexedDB),
       async decideStart(kind, signal) {
         const remote = kind === 'other-device';
         return await decisions.askDecision({

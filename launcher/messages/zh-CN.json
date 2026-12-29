@@ -1163,6 +1163,8 @@
   "language_empty": "语言包内容为空",
   "language_sizeError": "语言包大小错误",
   "language_hashError": "语言包 SHA-256 校验失败",
+  "language_separateSaves": "简体中文语言包不可用（{reason}）。请重试或改选日文。日文版使用另一份存档。",
+  "language_switchToJapanese": "切换到日文存档",
   "language_launchFallback": "{language}语言包不可用，本次以日文原版启动：{reason}",
   "replay_unsupported": "当前游戏没有 Replay 文件管理适配器",
   "multiplayer_noProduct": "当前游戏没有联机产品入口",

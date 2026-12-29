@@ -1163,6 +1163,8 @@
   "language_empty": "Language pack is empty",
   "language_sizeError": "Language pack size is invalid",
   "language_hashError": "Language pack SHA-256 validation failed",
+  "language_separateSaves": "The Simplified Chinese language pack is unavailable. {reason}. Retry or switch to Japanese, which uses a separate save.",
+  "language_switchToJapanese": "Switch to Japanese and its save",
   "language_launchFallback": "{language} is unavailable; starting this launch in the original Japanese: {reason}",
   "replay_unsupported": "The current game has no Replay file-management adapter",
   "multiplayer_noProduct": "The current game has no multiplayer product entry",

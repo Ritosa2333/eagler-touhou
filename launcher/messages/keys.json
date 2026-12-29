@@ -4653,6 +4653,16 @@
     "id": "language_hashError",
     "params": []
   },
+  "language.separateSaves": {
+    "id": "language_separateSaves",
+    "params": [
+      "reason"
+    ]
+  },
+  "language.switchToJapanese": {
+    "id": "language_switchToJapanese",
+    "params": []
+  },
   "language.launchFallback": {
     "id": "language_launchFallback",
     "params": [
