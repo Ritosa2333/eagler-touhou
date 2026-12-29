@@ -336,4 +336,9 @@ const initialized=(async()=>{
  Module.runtimeStopped=()=>{};Module.runtimeNotice=message=>emit('notice',{message});Module.runtimeMidi=(op,data)=>{if(op===62&&music&&Module.touhouMusicMode==='midi')window.dispatchEvent(new CustomEvent('touhou-midi',{detail:{bytes:Array.from(data||[])}}));if(op===61)window.dispatchEvent(new CustomEvent('touhou-midi-close'));};Module.callMain=launch;
  window.__th08Runtime={core,Module,get app(){return app;},status,launch,stop,command};
  emit('ready');
-})().catch(e=>{if(isSupersededRuntimeError(e)){console.debug('Runtime navigation superseded');return false;}error(e);throw e;});
+})().catch(e=>{
+ if(isSupersededRuntimeError(e)){console.debug('Runtime navigation superseded');return false;}
+ error(e);
+ if(e?.name==='AbortError')return false;
+ throw e;
+});
