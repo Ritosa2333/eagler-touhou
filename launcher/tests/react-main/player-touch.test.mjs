@@ -143,6 +143,28 @@ test('TH02 cancelled contacts do not complete a menu tap', () => {
   ios.iosEvent('directSurface', 'touchcancel', [contact]);
   assert.deepEqual(ios.sent.map(x => x.type ?? x.command), ['down', 'touch-cancel']);
 });
+test.each(['pointercancel', 'lostpointercapture', 'touchcancel'])('TH20 %s cancels only an owned gesture and permits the next tap', reason => {
+  const ios = reason === 'touchcancel', f = fixture({game: 'th20', ios});
+  const send = (type, id) => {
+    if (ios) f.iosEvent('directSurface', type, [{identifier: id, clientX: 210, clientY: 320}]);
+    else f.pointer('directSurface', type, {pointerId: id});
+  };
+  const down = ios ? 'touchstart' : 'pointerdown', up = ios ? 'touchend' : 'pointerup';
+  f.zoom(true);
+  send(down, 1);
+  send(reason, 90); // Unrelated controls cannot cancel a movement contact.
+  send(down, 2);
+  send(reason, 2);
+  send(up, 2);
+  send(up, 1);
+  send(down, 2);
+  send(up, 2);
+  assert.deepEqual(f.zoomCalls, [['down', 1], ['down', 2], ['up', 1], ['up', 2], ['down', 2], ['up', 2]]);
+  assert.deepEqual(f.sent.map(x => [x.type ?? x.command, x.id]), [
+    ['down', -1000000], ['down', -1000001], ['touch-cancel', undefined],
+    ['down', -1000002], ['up', -1000002],
+  ]);
+});
 test.each(['pen', 'mouse'])('drawing tablet %s pointer moves through the direct stream', pointerType => {
   const f = fixture(); f.pointer('directSurface', 'pointerdown', {pointerType}); f.pointer('directSurface', 'pointermove', {pointerType, clientX: 300}); f.pointer('directSurface', 'pointerup', {pointerType});
   assert.deepEqual(f.sent.filter(x=>x.command==='direct-touch').map(x=>x.type), ['down','move','up']);
