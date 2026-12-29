@@ -569,8 +569,8 @@ bool ProcessEvent(const SDL_Event& event,Pointer pointer){
     if(contact.control==Joystick){if(type==2)state.controls.joystickX=state.controls.joystickY=0;else Stick(contact);}
     if(contact.control==Panel&&state.panels.Open())state.panels.Pointer(type,contact.id,x,y);
     if(contact.control==Count&&!state.panels.Open()){
-        const auto viewport=presentation::SdlGameViewport(window);
         if(type==1)ZoomMove();
+        const auto viewport=presentation::SdlGameViewport(window);
         if(state.controls.enabled&&!state.replay&&pointer)pointer(type,contact.id,viewport.TouchX(nx),viewport.TouchY(ny));
     }
     if(type==2){

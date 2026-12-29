@@ -1,4 +1,5 @@
 #include <eagler/input/NativeTouch.hpp>
+#include <eagler/presentation/SdlGameViewport.hpp>
 #include "../../th10/native-interruption.hpp"
 #include "../../../common/src/input/TouchLayer.hpp"
 #include <imgui.h>
@@ -6,6 +7,7 @@
 #include <GLES3/gl3.h>
 #include <nlohmann/json.hpp>
 #include <cassert>
+#include <cmath>
 #include <cstdio>
 #include <fstream>
 #include <string>
@@ -17,6 +19,44 @@ static SDL_Rect insetsArea;
 extern "C" bool SDLCALL TestGetWindowSafeArea(SDL_Window* window, SDL_Rect* area) {
     *area = insetsArea;
     return area->w > 0 || SDL_GetWindowSize(window, &area->w, &area->h);
+}
+
+static void verifyPinch(SDL_Window* window) {
+    // Two devices can report the same finger ID. Project each game point
+    // back through the destination used for the next framebuffer blit.
+    static int contact, phase;
+    static float gameX, gameY;
+    auto send = [&](SDL_EventType type, SDL_TouchID device, float x, float y) {
+        SDL_Event event{};
+        event.type = type;
+        event.tfinger.windowID = SDL_GetWindowID(window);
+        event.tfinger.touchID = device;
+        event.tfinger.fingerID = 1;
+        event.tfinger.x = x;
+        event.tfinger.y = y;
+        phase = -1;
+        assert(ProcessEvent(event, [](int type, int id, float x, float y) {
+            phase = type;
+            contact = id;
+            gameX = x;
+            gameY = y;
+        }));
+        assert(phase == (type == SDL_EVENT_FINGER_DOWN ? 0 : type == SDL_EVENT_FINGER_UP ? 2 : 1));
+        const auto view = eagler::presentation::SdlGameViewport(window);
+        assert(std::abs(view.x + gameX * view.width - x * view.drawableWidth) < .01f);
+        assert(std::abs(view.y + gameY * view.height - y * view.drawableHeight) < .01f);
+        return contact;
+    };
+    const auto initial = eagler::presentation::SdlGameViewport(window);
+    const int first = send(SDL_EVENT_FINGER_DOWN, 1, .45f, .5f);
+    const int second = send(SDL_EVENT_FINGER_DOWN, 2, .65f, .5f);
+    assert(first != second);
+    assert(send(SDL_EVENT_FINGER_MOTION, 1, .325f, .375f) == first);
+    assert(eagler::presentation::SdlGameViewport(window).width > initial.width);
+    assert(send(SDL_EVENT_FINGER_MOTION, 2, .75f, .6f) == second);
+    assert(send(SDL_EVENT_FINGER_UP, 2, .75f, .6f) == second);
+    assert(send(SDL_EVENT_FINGER_MOTION, 1, .4f, .42f) == first);
+    assert(send(SDL_EVENT_FINGER_UP, 1, .4f, .42f) == first);
 }
 
 static void verify(int width, int height, float focusX) {
@@ -72,6 +112,7 @@ static void verify(int width, int height, float focusX) {
     assert(Sample().focus && !Sample().fire);
     finger(SDL_EVENT_FINGER_UP, 3, x, y);
     assert(!Sample().focus);
+    verifyPinch(window);
     insetsArea = {};
     SDL_GL_DestroyContext(context);
     SDL_DestroyWindow(window);
@@ -132,7 +173,7 @@ int main() {
     SDL_GL_SetAttribute(SDL_GL_CONTEXT_MAJOR_VERSION, 3);
     SDL_GL_SetAttribute(SDL_GL_CONTEXT_MINOR_VERSION, 0);
     nlohmann::json config{{"schema", "eagler-touhou/native-touch/1"}, {"fontPrefix", TOUCH_FONT_PREFIX "-sc"},
-        {"density", 1.5}, {"locale", 1}, {"options", nlohmann::json::object()}};
+        {"density", 1.5}, {"locale", 1}, {"magnifierEnabled", true}, {"options", nlohmann::json::object()}};
     for (const auto& [name, x] : {std::pair{"landscape", .25}, std::pair{"portrait", .75}}) {
         auto& layout = config["profiles"][name];
         layout["custom"] = true;
