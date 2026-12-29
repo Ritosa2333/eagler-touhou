@@ -1908,7 +1908,12 @@ export function createBrowserSession({document, window, entryPath, appShellDeplo
           // Verify the original archive before mapping its labels. The writer
           // also removes absent files, so never give it the legacy c path.
           const targets = localSaveTargets(product, allowedFiles, language);
-          archive = Object.fromEntries(targets.filter(({name}) => Object.hasOwn(archive, name)).map(({name,path}) => [path, archive[name]!]));
+          const selected: typeof archive = Object.create(null);
+          for (const {name, path} of targets) {
+            const bytes = archive[name];
+            if (Object.hasOwn(archive, name) && bytes !== undefined) selected[path] = bytes;
+          }
+          archive = selected;
           if (!Object.hasOwn(archive, PRODUCT_GAMES.th10.storage.scoreFile)) throw new Error(t('cloudSave.restoreFailed'));
           allowedFiles = targets.map(({path}) => path);
         }
