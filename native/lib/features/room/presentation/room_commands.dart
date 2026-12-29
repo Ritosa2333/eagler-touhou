@@ -48,7 +48,7 @@ extension RoomCommands on RoomController {
     } else if (_gameSerial == null && _gameStart != null) {
       // The other seat can change between preparation and the start frame.
       _gameStart = null;
-      gameReturned(state.serial);
+      gameReturned(state.serial, launchFailed: true);
     }
     // A successful send clears old notices, including when we cancel readiness.
     if (connected) _setNotice(RoomProblem.webRtcRequired);

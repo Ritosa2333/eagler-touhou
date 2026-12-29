@@ -190,7 +190,7 @@ void main() {
       channel.incoming.add({
         'type': 'state',
         'room': room(ready: false),
-        'roomDirectory': {'programCheck': supported},
+        'roomDirectory': {'programCheck': supported, 'runReturn': true},
       });
       await _settle();
       await controller.prepareNativeGame(build);
@@ -211,6 +211,43 @@ void main() {
       await _settle();
       expect(channel.of('program-checked'), isEmpty);
       expect(controller.canStart, isTrue);
+    });
+
+    test('only a failed start can cancel its own pending gameplay path', () async {
+      final (:channel, :controller) = await ready((_) async => build);
+      void start(int serial) {
+        channel.incoming.add({
+          'type': 'start',
+          'serial': serial,
+          'room': {
+            ...room(),
+            'startSerial': serial,
+            'runtimeGeneration': generation,
+            'phase': 'starting',
+          },
+        });
+      }
+
+      start(3);
+      await _settle();
+      controller.gameReturned(2, launchFailed: true);
+      expect(channel.of('run-returned'), isEmpty);
+      controller.gameReturned(3, launchFailed: true);
+      controller.gameReturned(3, launchFailed: true);
+      expect(channel.of('run-returned').single, {
+        'type': 'run-returned',
+        'serial': 3,
+        'launchFailed': true,
+      });
+      _state(channel, {...room(), 'startSerial': 3});
+      await _settle();
+      start(4);
+      await _settle();
+      controller.gameReturned(4);
+      expect(channel.of('run-returned').last, {
+        'type': 'run-returned',
+        'serial': 4,
+      });
     });
 
     test('a ready host can request a check after losing the local build', () async {

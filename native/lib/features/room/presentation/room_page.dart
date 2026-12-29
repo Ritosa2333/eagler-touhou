@@ -325,6 +325,10 @@ class _RoomPageState extends State<RoomPage> {
             session.snapshot?.waiting != snapshot?.waiting) {
           return;
         }
+        if (startedRun != null && build == null) {
+          _notice(context.strings.roomPrepareError);
+          return;
+        }
         if (build != null) {
           _roomGeneration = build.generation;
           if (session.snapshot?.waiting == true && seat != null) {
@@ -370,7 +374,7 @@ class _RoomPageState extends State<RoomPage> {
       );
       returned =
           result == GameLaunchStatus.started ||
-          result == GameLaunchStatus.cancelled;
+          startedRun == null && result == GameLaunchStatus.cancelled;
       if (mounted &&
           !_leaving &&
           result == GameLaunchStatus.nativeRuntimeUnavailable) {
@@ -390,7 +394,7 @@ class _RoomPageState extends State<RoomPage> {
           !_leaving &&
           identical(session.game, game) &&
           session.localSeat == seat) {
-        session.gameReturned(startedRun);
+        session.gameReturned(startedRun, launchFailed: true);
       }
       if (mounted) {
         setState(() => _launching = false);

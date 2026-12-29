@@ -77,6 +77,7 @@ class RoomController extends ChangeNotifier {
   String? _preparedGeneration;
   String? _programCheckId;
   int? _returnedSerial;
+  bool _launchFailed = false;
   RoomChannel? _reportedReturnChannel;
   final _gamePort = NativeRoomPort();
   int? _gameSerial;
@@ -152,7 +153,7 @@ class RoomController extends ChangeNotifier {
     unawaited(_connect());
   }
 
-  void gameReturned(int serial) {
+  void gameReturned(int serial, {bool launchFailed = false}) {
     if (_closed ||
         _phase is RoomClosed ||
         snapshot?.serial != serial ||
@@ -161,6 +162,7 @@ class RoomController extends ChangeNotifier {
       return;
     }
     _returnedSerial = serial;
+    _launchFailed = launchFailed && snapshot?.phase == 'starting';
     _reportGameReturn();
     reconnect();
   }
@@ -202,7 +204,11 @@ class RoomController extends ChangeNotifier {
         localSeat == null) {
       return;
     }
-    if (_send({'type': 'run-returned', 'serial': serial})) {
+    if (_send({
+      'type': 'run-returned',
+      'serial': serial,
+      if (_launchFailed && _supportsProgramCheck) 'launchFailed': true,
+    })) {
       _reportedReturnChannel = channel;
     }
   }
