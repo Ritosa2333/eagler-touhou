@@ -68,6 +68,12 @@ public:
         stick_x = stick_y = 0;
         confirm_ticks = bomb_ticks = escape_ticks = 0;
     }
+    bool set_mode(int next) {
+        if (mode == next) return false;
+        mode = next;
+        cancel();
+        return true;
+    }
     void reset() {
         cancel();
         fire = false;

@@ -1,8 +1,12 @@
 #include "Host.hpp"
-#include "multiplayer/SessionSetup.hpp"
-#include "sdl/RuntimePaths.hpp"
+#include "LauncherOptions.hpp"
+#include "LauncherRoom.hpp"
+#include "multiplayer/Session.hpp"
 #include <eagler/io/NativeRuntime.hpp>
-#include <eagler/io/OutputPath.hpp>
+#include <eagler/netplay/RoomHost.hpp>
+#include <eagler/overlay/RoomChat.hpp>
+#include <eagler/presentation/SdlAndroidLifecycle.hpp>
+#include <eagler/presentation/SdlSwapInterval.hpp>
 
 #include <SDL3/SDL.h>
 #include <SDL3/SDL_main.h>
@@ -25,53 +29,36 @@ using namespace th13::sdl;
 using Json = nlohmann::json;
 eagler::io::NativeRuntime runtime;
 
-struct Options {
-    std::string room, replay, frame_times;
-    bool uncapped = false;
+struct Options : LauncherOptions {
+    std::string room, room_json;
 };
 
 bool parse_options(Options& options, int argc, char** argv) {
     if (const char* base = SDL_GetBasePath()) runtime_paths.assets = std::string(base) + "assets";
-    std::unique_ptr<char, decltype(&SDL_free)> saves(SDL_GetPrefPath("EaglerTouhou", "th13-mp"), SDL_free);
-    if (saves) runtime_paths.saves = saves.get();
     for (int i = 1; i < argc; ++i) {
         const std::string_view arg(argv[i]);
-        if (arg == "--uncapped") {
-            options.uncapped = true;
+        if (options.flag(arg)) continue;
+#ifndef __ANDROID__
+        if (arg == "--launcher-room" && options.room_json.empty()) {
+            options.room_json = eagler::netplay::RoomHost::ReadLaunch();
             continue;
         }
-        if (i + 1 == argc) return false;
-        const char* value = argv[++i];
-        if (arg == "--room")
-            options.room = value;
-        else if (arg == "--replay")
-            options.replay = value;
-        else if (arg == "--frame-times")
-            options.frame_times = value;
-        else if (arg == "--data-dir")
-            runtime_paths.assets = value;
-        else if (arg == "--save-dir")
-            runtime_paths.saves = value;
-        else if (arg == "--font")
-            runtime_paths.font = value;
-        else
+#endif
+        if (++i == argc || !*argv[i]) return false;
+#ifdef __ANDROID__
+        if (arg == "--room-json" && options.room_json.empty()) options.room_json = argv[i];
+#else
+        if (arg == "--room" && options.room.empty()) options.room = argv[i];
+#endif
+        else if (!options.option(arg, argv[i]))
             return false;
     }
-    if (eagler::io::OutputAliasesInput(
-            std::filesystem::u8path(options.frame_times),
-            {std::filesystem::u8path(options.replay), std::filesystem::u8path(options.room)})) {
+    if (options.overwrites_input(options.room)) {
         std::fputs("Frame-time output refers to an input file\n", stderr);
         return false;
     }
-    if (options.uncapped && options.replay.empty()) return false;
-    if (runtime_paths.font.empty()) {
-        if (const char* windows = SDL_getenv("WINDIR"))
-            runtime_paths.font = std::string(windows) + "/Fonts/msgothic.ttc";
-    }
-    if (runtime_paths.saves.empty() || !SDL_CreateDirectory(runtime_paths.saves.c_str())) {
-        return !runtime_paths.saves.empty() && fs::is_directory(fs::u8path(runtime_paths.saves));
-    }
-    return true;
+    if (!options.replay.empty()) return options.room.empty() && options.room_json.empty();
+    return !options.uncapped && (options.room.empty() || options.room_json.empty());
 }
 
 std::vector<unsigned char> read_bytes(const std::string& path, std::size_t maximum) {
@@ -88,8 +75,9 @@ struct Room {
     std::array<unsigned, th13::multiplayer::SessionSetup::Words> words{};
     std::string relay, spectator;
 
-    explicit Room(const std::string& path) {
-        const auto config = Json::parse(read_bytes(path, 64 * 1024));
+    explicit Room(const std::string& path) : Room(Json::parse(read_bytes(path, 64 * 1024))) {}
+
+    explicit Room(const Json& config) {
         const auto& setup = config.at("setup");
         if (!setup.is_array() || setup.size() != words.size()) throw std::runtime_error("invalid setup words");
         for (std::size_t i = 0; i < words.size(); ++i) {
@@ -102,6 +90,8 @@ struct Room {
             checked.build != runtime.build)
             throw std::runtime_error("th13 room requires the prepared Runtime build");
         relay = config.at("relay").get<std::string>();
+        if (relay.rfind("ws://", 0) != 0 && relay.rfind("wss://", 0) != 0)
+            throw std::runtime_error("Invalid TH13 room relay");
         spectator = config.value("spectator", std::string{});
         if (!spectator.empty() &&
             (spectator.size() < 8 || spectator.size() > 64 ||
@@ -182,7 +172,9 @@ bool start_replay(const Options& options) {
     return th13_mp_replay_load(bytes.data(), unsigned(bytes.size()), runtime.build.data()) && th13_mp_start();
 }
 
-int run(Options options) {
+int run(Options options, const Room* launch, eagler::netplay::RoomHost* host) {
+    const auto original_room = options.room;
+    if (!th13_desktop_input(options.touch_config.c_str(), !options.replay.empty())) return 1;
     if (!th13_initialize()) {
         report_error(th13_error());
         return 1;
@@ -192,8 +184,22 @@ int run(Options options) {
         report_error(SDL_GetError());
         return 1;
     }
+    th13_desktop_bind(options.hitbox, !options.no_music);
+    if ((options.no_vsync || options.uncapped) && eagler::presentation::SwapPacesFrames(window) &&
+        !eagler::presentation::ConfigureSwapSynchronization(true)) {
+        report_error(SDL_GetError());
+        return 1;
+    }
+#ifdef __ANDROID__
+    eagler::presentation::SdlAndroidLifecycle lifecycle;
+    if (!lifecycle.Start()) return 1;
+    eagler::presentation::AndroidFrameTiming timing_state;
+    eagler::presentation::SdlPresentationPacer pacer(window, true);
+    pacer.UseGameTiming(timing_state);
+#else
     SDL_SetWindowResizable(window, true);
-    SDL_SetWindowTitle(window, "th13 Multiplayer | F8 Room | F9 Leave");
+    SDL_SetWindowTitle(window, launch ? "Touhou 13 Multiplayer" : "th13 Multiplayer | F8 Room | F9 Leave");
+#endif
     enum class Phase { Title, Connecting, Playing, Replay };
     Phase phase = Phase::Title;
     if (!options.replay.empty()) {
@@ -210,16 +216,32 @@ int run(Options options) {
         options.room.clear();
         phase = Phase::Replay;
     }
-    th13_loop_start();
+    if (launch) {
+        auto& routes = th13::multiplayer::session.Runtime().Routes();
+        eagler::overlay::AttachNativeRoomChat(*host, runtime_paths.asset("unifont.otf"),
+                                              eagler::overlay::RoomChatLayout::Cooperative, &routes);
+        if (!th13_room_preview() || !launch->connect()) {
+            report_error("Cannot connect TH13 room");
+            return 1;
+        }
+        phase = Phase::Connecting;
+    } else {
+        th13_loop_start();
+    }
 
     timing = !options.frame_times.empty();
     std::vector<FrameWork> samples;
     const bool trace = SDL_getenv("TH13_TEST_ROOM_TRACE") != nullptr;
     if (timing) samples.reserve(360000);
-    std::uint64_t connecting_since = 0;
+    std::uint64_t connecting_since = SDL_GetTicksNS();
     unsigned traced_frame = 0;
     std::uint64_t next_view_trace = 0;
+    bool returned = false;
     auto leave = [&](bool completed = false) {
+        if (host) {
+            returned = true;
+            return true;
+        }
         if (completed) {
             th13_loop_stop();
             if (!th13_room_return()) return false;
@@ -236,16 +258,42 @@ int run(Options options) {
     auto previous = start;
     auto next = previous + interval;
     int result = 0;
-    for (;;) {
+    while (!returned) {
+#ifdef __ANDROID__
+        bool suspended = true;
+        if (!lifecycle.Pump([&](bool paused) {
+                pacer.Reset();
+                previous = SDL_GetTicksNS();
+                next = previous + interval;
+                if (!th13_desktop_suspend(paused)) suspended = false;
+            }) ||
+            !suspended)
+            return 1;
+        if (lifecycle.IsPaused()) {
+            SDL_Delay(10);
+            continue;
+        }
+#endif
         const bool uncapped = phase == Phase::Replay && options.uncapped;
         const auto time = SDL_GetTicksNS();
-        if (!uncapped && time < next) SDL_DelayPrecise(next - time);
+#ifdef __ANDROID__
+        if (!uncapped && eagler::presentation::SwapPacesFrames(window))
+            pacer.Wait();
+        else
+#endif
+            if (!uncapped && time < next)
+            SDL_DelayPrecise(next - time);
         const auto now = SDL_GetTicksNS();
         next += interval;
         if (uncapped || now > next + interval) next = now + interval;
         const double delta_ms = uncapped ? 1000. / 60. : (now - previous) / 1e6;
         previous = now;
 
+        if (host) {
+            auto& routes = th13::multiplayer::session.Runtime().Routes();
+            if (routes.PeerDisconnected()) break;
+            host->Pump(phase == Phase::Playing);
+        }
         if (phase == Phase::Connecting) {
             if (!th13_desktop_poll()) break;
             if (th13_mp_start()) {
@@ -254,6 +302,7 @@ int run(Options options) {
                 if (trace) std::puts("TH13_ROOM_START");
             } else if (*th13_mp_error() || now - connecting_since >= 30'000'000'000ull) {
                 report_error(*th13_mp_error() ? th13_mp_error() : "Timed out starting room");
+                if (host) return 1;
                 if (!leave()) {
                     result = 1;
                     break;
@@ -279,7 +328,9 @@ int run(Options options) {
                     result = 1;
                     break;
                 }
+                if (host && th13::multiplayer::session.Runtime().Routes().PeerDisconnected()) break;
                 report_error(th13_mp_error());
+                if (host) return 1;
                 if (!leave()) {
                     result = 1;
                     break;
@@ -355,9 +406,7 @@ int run(Options options) {
     }
 
     if (timing) {
-        if (eagler::io::OutputAliasesInput(fs::u8path(options.frame_times),
-                                           {fs::u8path(options.replay), fs::u8path(options.room)}))
-            return 1;
+        if (options.overwrites_input(original_room) || runtime.OutputAliases(fs::u8path(options.frame_times))) return 1;
         std::ofstream csv(fs::u8path(options.frame_times));
         csv << "frame,stage,phase,work_ns,ticks,rollback,presentations,time_ns,events_ns,network_ns,present_ns,audio_"
                "ns\n";
@@ -412,21 +461,46 @@ void th13_browser_work_frame(double, double, double, int stage, int, int phase, 
 
 int main(int argc, char** argv) {
     std::setvbuf(stdout, nullptr, _IONBF, 0);
-    Options options;
-    if (!parse_options(options, argc, argv)) {
-        report_error("th13-mp [--data-dir DIR] [--save-dir DIR] [--font FILE] [--room JSON] "
-                     "[--replay FILE [--uncapped]] [--frame-times CSV]");
-        return 2;
-    }
+    std::unique_ptr<eagler::netplay::RoomHost> host;
+    int result = 1;
     try {
+#ifndef __ANDROID__
+        if (argc == 2 && std::string_view(argv[1]) == "--room-generation") {
+            runtime = eagler::io::ReadDesktopNativeRuntime("th13mp", EAGLER_NATIVE_TARGET);
+            return std::puts(runtime.runtimeGeneration.c_str()) < 0 ? 1 : 0;
+        }
+#endif
+        Options options;
+        if (!parse_options(options, argc, argv)) {
+            report_error("th13-mp [--content DIR] [--archive FILE] [--save DIR] [--font FILE] [--touch-config FILE] "
+                         "[--language-pack DIR] [--music-dir DIR] [--no-music] [--always-hitbox] [--no-vsync] "
+                         "[--room JSON | --launcher-room | --replay FILE [--uncapped]] [--frame-times CSV]");
+            return 2;
+        }
+#ifdef __ANDROID__
+        runtime = eagler::io::ReadAndroidRoomRuntime("th13mp-room-runtime.json");
+#else
         runtime = eagler::io::ReadDesktopNativeRuntime("th13mp", EAGLER_NATIVE_TARGET);
+#endif
         if (runtime.OutputAliases(fs::u8path(options.frame_times)))
             throw std::runtime_error("Frame-time output refers to a Runtime input");
+        std::unique_ptr<Room> launch;
+        if (!options.room_json.empty()) {
+            if (options.room_json.size() > 32 * 1024 + 1) throw std::runtime_error("TH13 room setup too large");
+            const auto setup = th13::multiplayer::launcher_room(Json::parse(options.room_json), runtime);
+            launch = std::make_unique<Room>(setup);
+            host = std::make_unique<eagler::netplay::RoomHost>(
+                "th13mp", launch->relay, setup.at("lobbyClientId").get<std::string>(), setup.at("run").get<unsigned>());
+        }
+        if (!options.prepare("th13-mp")) return 1;
+        result = run(std::move(options), launch.get(), host.get());
     } catch (const std::exception& error) {
         report_error(error.what());
-        return 1;
     }
-    const int result = run(std::move(options));
+    if (host) {
+        eagler::overlay::DetachRoomChat();
+        host->Finish();
+    }
     th13_desktop_shutdown();
     return result;
 }

@@ -95,12 +95,11 @@ bool Session::Configure(const std::uint32_t* words, std::size_t count) {
     voice_captured_ = music_captured_ = voice_applied_ = music_applied_ = 0;
     pending_audio_ = nullptr;
     pending_audio_frame_ = 0;
-    sim_frame_ = 0;
     committed_ = restores_ = resimulated_ = checkpoints_ = 0;
     simulating_ = false;
     world_finished_ = world_completed_ = spectator_finished_ = false;
     frame_simulated_ = false;
-    frame_granted_ = false;
+    granted_decision_ = {};
     prediction_barrier_ = false;
     rollback_pending_ = false;
     rollback_failed_ = false;
@@ -125,7 +124,7 @@ bool Session::FinishWorldSimulation(bool completed) {
                 world_presentation_, world_scene_, transition_handle_ ? *transition_handle_ : 0)) {
             std::array<char,2048> domains{};
             digest_snapshot_.digest_domains(domains.data(), domains.size());
-            out << "{\"frames\":" << sim_frame_ << ",\"completed\":" << (completed ? "true" : "false")
+            out << "{\"frames\":" << SimFrame() << ",\"completed\":" << (completed ? "true" : "false")
                 << ",\"core\":\"" << std::hex << digest_snapshot_.digest_core()
                 << "\",\"full\":\"" << digest_snapshot_.digest()
                 << "\",\"host\":\"" << (digest_host ? digest_host() : 0)
@@ -136,8 +135,8 @@ bool Session::FinishWorldSimulation(bool completed) {
     world_finished_ = true;
     world_completed_ = completed;
     simulating_ = false;
-    runtime_.PublishSpectator(ConfirmedThrough(), sim_frame_ ? sim_frame_ - 1 : Netplay::INVALID_FRAME);
-    spectator_finished_ = runtime_.FinishSpectator(sim_frame_);
+    runtime_.PublishSpectator(ConfirmedThrough(), SimFrame() ? SimFrame() - 1 : Netplay::INVALID_FRAME);
+    spectator_finished_ = runtime_.FinishSpectator(SimFrame());
     return true;
 }
 
@@ -162,11 +161,10 @@ void Session::Stop(bool keep_terminal_transport) {
     voice_captured_ = music_captured_ = voice_applied_ = music_applied_ = 0;
     pending_audio_ = nullptr;
     pending_audio_frame_ = 0;
-    sim_frame_ = 0;
     committed_ = restores_ = resimulated_ = checkpoints_ = 0;
     simulating_ = false;
     frame_simulated_ = false;
-    frame_granted_ = false;
+    granted_decision_ = {};
     prediction_barrier_ = false;
     rollback_pending_ = false;
     rollback_failed_ = false;
@@ -185,12 +183,12 @@ bool Session::Pump(std::uint64_t now_ms, bool expects_input) {
     if (world_finished_) {
         if (!runtime_.PumpTerminal(now_ms)) return false;
         if (!spectator_finished_) {
-            runtime_.PublishSpectator(ConfirmedThrough(), sim_frame_ ? sim_frame_ - 1 : Netplay::INVALID_FRAME);
-            spectator_finished_ = runtime_.FinishSpectator(sim_frame_);
+            runtime_.PublishSpectator(ConfirmedThrough(), SimFrame() ? SimFrame() - 1 : Netplay::INVALID_FRAME);
+            spectator_finished_ = runtime_.FinishSpectator(SimFrame());
         }
         return true;
     }
-    if (frame_granted_ && record_back().has_snapshot) {
+    if (granted_decision_.canAdvance && record_back().has_snapshot) {
         auto& record = record_back();
         if (!record.snapshot.restore(*battle_, *visual_rng_, nullptr,
                 world_presentation_, world_scene_, transition_handle_) ||
@@ -207,7 +205,7 @@ bool Session::Pump(std::uint64_t now_ms, bool expects_input) {
         --record_count_;
         pending_audio_ = nullptr;
         pending_audio_frame_ = 0;
-        frame_granted_ = false;
+        granted_decision_ = {};
     }
     if (!runtime_.Pump(simulating_, now_ms, expects_input)) return false;
     if (!rollback_pending_ && runtime_.HasRollbackRequest()) rollback_pending_ = true;
@@ -254,8 +252,8 @@ void Session::BindWorld(th13::StageBattle* battle, GameRandom* visual,
     world_presentation_ = presentation;
     world_scene_ = scene;
     transition_handle_ = transition_handle;
-    if (battle_ && frame_granted_) {
-        const auto decision = runtime_.Prepare(sim_frame_);
+    if (battle_ && granted_decision_.canAdvance) {
+        const auto& decision = granted_decision_;
         for (unsigned seat = 0; seat < PlayerCount(); ++seat) {
             battle_->seat_inputs[seat] = frame_inputs_[seat];
             InputLanes::ApplyTouch(*battle_, seat, decision.inputs[seat]);
@@ -266,8 +264,9 @@ void Session::BindWorld(th13::StageBattle* battle, GameRandom* visual,
 bool Session::CanSimulate() {
     if (!active_ || !simulating_) return false;
     if (frame_simulated_) return false;
-    if (frame_granted_) return true;
-    const auto decision = runtime_.Prepare(sim_frame_);
+    if (granted_decision_.canAdvance) return true;
+    const auto frame = SimFrame();
+    const auto decision = runtime_.Prepare(frame);
     if (!decision.canAdvance) {
         ++stall_frames_;
         runtime_.NoteInputStarved();
@@ -282,7 +281,7 @@ bool Session::CanSimulate() {
     }
     if (decision.predictedMask && battle_ && visual_rng_) {
         Record& record = record_push();
-        record.frame = sim_frame_;
+        record.frame = frame;
         record.has_snapshot = true;
         record.inputs = decision.inputs;
         record.local_input = local_input_;
@@ -302,20 +301,20 @@ bool Session::CanSimulate() {
         ++checkpoints_;
     } else {
         Record& record = record_push();
-        record.frame = sim_frame_;
+        record.frame = frame;
         record.inputs = decision.inputs;
     }
     record_back().stage = stage_source ? stage_source() : 1u;
     auto& record = record_back();
     if (battle_ && visual_rng_ && (audit_enabled_ ||
-        sim_frame_ % NetplayRuntime::kDigestIntervalFrames == 0)) {
+        frame % NetplayRuntime::kDigestIntervalFrames == 0)) {
         WorldState* state = record.has_snapshot ? &record.snapshot : &digest_snapshot_;
         if (!record.has_snapshot && !state->capture(*battle_, *visual_rng_, nullptr,
                 world_presentation_, world_scene_, transition_handle_ ? *transition_handle_ : 0)) {
             rollback_failed_ = true;
             return false;
         }
-        record.has_wire_digest = sim_frame_ % NetplayRuntime::kDigestIntervalFrames == 0;
+        record.has_wire_digest = frame % NetplayRuntime::kDigestIntervalFrames == 0;
         record.audited = audit_enabled_;
         if (!record.has_snapshot) {
             record.wire_digest = state->digest_core();
@@ -329,7 +328,7 @@ bool Session::CanSimulate() {
                 ? diagnostic_host() : std::string{};
         }
     }
-    if (spectator_sink) spectator_sink(sim_frame_, decision.inputs);
+    if (spectator_sink) spectator_sink(frame, decision.inputs);
     menu_input_ = {};
     for (unsigned seat = 0; seat < PlayerCount(); ++seat) {
         auto& input = frame_inputs_[seat];
@@ -350,9 +349,9 @@ bool Session::CanSimulate() {
         }
     }
     pending_audio_ = &record_back().audio;
-    pending_audio_frame_ = sim_frame_;
-    frame_granted_ = true;
-    TraceTiming("apply", sim_frame_, decision.inputs[LocalSeat()].buttons,
+    pending_audio_frame_ = frame;
+    granted_decision_ = decision;
+    TraceTiming("apply", frame, decision.inputs[LocalSeat()].buttons,
                 decision.predictedMask | (runtime_.Correcting() ? 0x100u : 0));
     frame_granted_us_ = NowMicros();
     return true;
@@ -360,17 +359,22 @@ bool Session::CanSimulate() {
 
 void Session::OnFrameSimulated() {
     if (!active_ || !simulating_ || frame_simulated_) return;
-    if (!frame_granted_) return;
-    const auto decision = runtime_.Prepare(sim_frame_);
-    if (!runtime_.MarkSimulated(sim_frame_, decision)) {
+    if (!granted_decision_.canAdvance) return;
+    const auto& decision = granted_decision_;
+    const auto frame = SimFrame();
+    if (!runtime_.MarkSimulated(frame, decision)) {
 #ifdef TH13_MULTIPLAYER_DEBUG_ROLLBACK
         std::fprintf(stderr, "on-simulated: mark rejected sim=%u canAdvance=%d\n",
-                     sim_frame_, int(decision.canAdvance));
+                     frame, int(decision.canAdvance));
 #endif
+        rollback_failed_ = true;
+        simulating_ = false;
+        pending_audio_ = nullptr;
+        granted_decision_ = {};
         return;
     }
     frame_simulated_ = true;
-    TraceTiming("simulate", sim_frame_, decision.inputs[LocalSeat()].buttons,
+    TraceTiming("simulate", frame, decision.inputs[LocalSeat()].buttons,
                 runtime_.Correcting() ? 1 : 0);
     pending_audio_ = nullptr;
     pending_audio_frame_ = 0;
@@ -379,31 +383,31 @@ void Session::OnFrameSimulated() {
     if (update_elapsed > update_us_max_) update_us_max_ = update_elapsed;
     ++update_us_count_;
     if (runtime_.Correcting()) resim_us_sum_ += update_elapsed;
-    ++sim_frame_;
     if (runtime_.Correcting()) ++resimulated_during_correction_;
-    if (runtime_.Correcting() && sim_frame_ >= runtime_.CorrectionEnd()) {
+    if (runtime_.Correcting() && SimFrame() >= runtime_.CorrectionEnd()) {
         if (!runtime_.EndCorrection()) {
             simulating_ = false;
             return;
         }
         resimulated_ += resimulated_during_correction_;
-        TraceTiming("corrected", sim_frame_ - 1, resimulated_during_correction_);
+        TraceTiming("corrected", SimFrame() - 1, resimulated_during_correction_);
         resimulated_during_correction_ = 0;
     }
     Commit();
     frame_simulated_ = false;
-    frame_granted_ = false;
+    granted_decision_ = {};
 }
 
 bool Session::PredictedFrame() const {
     if (!active_ || !simulating_) return false;
-    return runtime_.Prepare(sim_frame_).predictedMask != 0;
+    if (granted_decision_.canAdvance) return granted_decision_.predictedMask != 0;
+    return runtime_.Prepare(SimFrame()).predictedMask != 0;
 }
 
 void Session::Commit() {
-    const auto confirmed = runtime_.ConfirmedThroughAll();
-    if (confirmed == 0xFFFFFFFFu) return;
-    while (record_count_ != 0 && record_front().frame < sim_frame_ && record_front().frame <= confirmed) {
+    const auto confirmed = runtime_.OutputLimit();
+    if (confirmed == Netplay::INVALID_FRAME) return;
+    while (record_count_ != 0 && record_front().frame <= confirmed) {
         auto& record = record_front();
         std::array<Netplay::FrameInput, 3> actual{};
         if (!runtime_.ConfirmedInputs(record.frame, actual) ||
@@ -514,7 +518,7 @@ std::string Session::DiagnosticJson() const {
         << ",\"playerCount\":" << PlayerCount()
         << ",\"difficulty\":" << setup.difficulty << ",\"seed\":" << setup.seed
         << ",\"mode\":" << setup.mode << ",\"challenge\":" << (setup.challenge ? "true" : "false")
-        << ",\"nextSimulationFrame\":" << sim_frame_ << ",\"captureFrame\":" << CaptureFrame()
+        << ",\"nextSimulationFrame\":" << SimFrame() << ",\"captureFrame\":" << CaptureFrame()
         << ",\"confirmedThrough\":";
     if (ConfirmedThrough() == Netplay::INVALID_FRAME) out << "null"; else out << ConfirmedThrough();
     out << ",\"inputDelay\":" << setup.input_delay << ",\"predictionLimit\":" << setup.prediction_limit
@@ -562,9 +566,10 @@ std::string Session::DiagnosticJson() const {
 bool Session::ExecuteRollback() {
     if (!rollback_pending_) return true;
     const auto target = runtime_.RollbackFrame();
+    const auto previous = SimFrame();
 #ifdef TH13_MULTIPLAYER_DEBUG_ROLLBACK
     std::fprintf(stderr, "rollback: execute target=%u sim=%u records=%zu\n",
-                 target, sim_frame_, record_count_);
+                 target, previous, record_count_);
     for (std::size_t logical = 0; logical < record_count_; ++logical)
         std::fprintf(stderr, "  record frame=%u snap=%d\n", record_at(logical).frame,
                      int(record_at(logical).has_snapshot));
@@ -595,7 +600,7 @@ bool Session::ExecuteRollback() {
         rollback_failed_ = true;
         return false;
     }
-    TraceTiming("restore", target, sim_frame_ - target);
+    TraceTiming("restore", target, previous - target);
     const bool was_correcting = runtime_.Correcting();
     const bool began = was_correcting ? runtime_.RestartCorrection(target)
                                       : runtime_.BeginCorrection(target);
@@ -603,7 +608,7 @@ bool Session::ExecuteRollback() {
 #ifdef TH13_MULTIPLAYER_DEBUG_ROLLBACK
         std::fprintf(stderr, "rollback: correction rejected target=%u correcting=%d next=%u end=%u restores=%u sim=%u\n",
                      target, int(runtime_.Correcting()), runtime_.NextFrame(),
-                     runtime_.CorrectionEnd(), restores_, sim_frame_);
+                     runtime_.CorrectionEnd(), restores_, previous);
 #endif
         rollback_pending_ = false;
         rollback_failed_ = true;
@@ -652,13 +657,12 @@ bool Session::ExecuteRollback() {
         dropped.confirmed_output = {};
     }
     record_count_ = record_logical;
-    const std::uint32_t distance = sim_frame_ > target ? sim_frame_ - target : 0;
+    const std::uint32_t distance = previous > target ? previous - target : 0;
     if (distance > max_rollback_distance_) max_rollback_distance_ = distance;
     last_rollback_distance_ = distance;
     rollback_distance_sum_ += distance;
-    sim_frame_ = target;
     frame_simulated_ = false;
-    frame_granted_ = false;
+    granted_decision_ = {};
     local_input_ = local_input_at_checkpoint;
     frame_inputs_ = frame_inputs_at_checkpoint;
     pending_audio_ = nullptr;
@@ -688,8 +692,7 @@ bool Session::ConsumeReplayedVoice(
 
 const GameInput* Session::LocalDelayedInput() {
     if (!active_ || !simulating_) return nullptr;
-    const auto decision = runtime_.Prepare(sim_frame_);
-    if (!decision.canAdvance) return nullptr;
+    if (!granted_decision_.canAdvance && !runtime_.Prepare(SimFrame()).canAdvance) return nullptr;
     return &local_input_;
 }
 

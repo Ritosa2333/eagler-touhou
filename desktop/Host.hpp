@@ -5,6 +5,10 @@
 #include <cstdint>
 
 extern "C" {
+int th13_desktop_input(const char* path, bool replay);
+void th13_desktop_bind(bool hitbox, bool music);
+int th13_desktop_suspend(bool paused);
+void th13_touch(unsigned type, int id, float x, float y);
 int th13_initialize();
 const char* th13_error();
 unsigned th13_phase();
@@ -17,6 +21,7 @@ int th13_mp_spectator_connect(const char* url, const char* id);
 int th13_mp_start();
 const char* th13_mp_error();
 const unsigned* th13_mp_status();
+int th13_room_preview();
 int th13_room_return_ready();
 int th13_room_return();
 const char* th13_mp_spectator_state();

@@ -9,7 +9,7 @@
 #else
 #include <eagler/netplay/BrowserPeerTransport.hpp>
 #endif
-#include <eagler/netplay/NetplayCore.hpp>
+#include <eagler/netplay/FrameDriver.hpp>
 #include <eagler/netplay/NetplaySession.hpp>
 #include <eagler/netplay/SessionChannel.hpp>
 #include <eagler/netplay/SpectatorStagePlayback.hpp>
@@ -51,6 +51,7 @@ public:
     bool Spectator() const { return spectator_; }
     bool StagePlaybackReady() const { return spectator_ && stage_received_ && stage_playback_.Ready(); }
 #ifdef TH13_NATIVE_ROOM
+    Netplay::NativeRoomTransport& Routes() { return transport_.Routes(); }
     bool TakeSpectatorReplay(std::vector<std::uint8_t>& bytes) { return transport_.TakeSpectatorReplay(bytes); }
     void ShareSpectatorReplay(const std::vector<std::uint8_t>& bytes) {
         transport_.ShareSpectatorReplay(bytes.data(), bytes.size(), true);
@@ -97,9 +98,9 @@ public:
     bool BeginCorrection(std::uint32_t first);
     bool RestartCorrection(std::uint32_t first);
     bool EndCorrection();
-    bool Correcting() const { return correction_end_ != Netplay::INVALID_FRAME; }
-    std::uint32_t CorrectionEnd() const { return correction_end_; }
-    std::uint32_t NextFrame() const { return next_frame_; }
+    bool Correcting() const { return timeline_.Replaying(); }
+    std::uint32_t CorrectionEnd() const { return timeline_.ReplayEnd(); }
+    std::uint32_t NextFrame() const { return timeline_.Next(core_); }
 
     bool CanStart() const { return gate_.CanStart(); }
     bool AllPeersHello() const { return gate_.AllPeersHello(); }
@@ -107,16 +108,15 @@ public:
     bool LocalReady() const { return gate_.LocalReady(); }
 
     Netplay::FrameDecision Prepare(std::uint32_t frame) const {
-        return core_.PrepareFrame(frame);
+        return timeline_.Prepare(core_, frame);
     }
     bool MarkSimulated(std::uint32_t frame, const Netplay::FrameDecision& decision) {
-        if (!core_.MarkSimulated(frame, decision)) return false;
-        if (!Correcting()) ++next_frame_;
-        else if (next_frame_ < correction_end_) ++next_frame_;
-        return true;
+        return timeline_.Finish(core_, frame, decision);
     }
+    std::uint32_t OutputLimit() const { return timeline_.ConfirmedPrefix(core_); }
     bool ConfirmedInputs(std::uint32_t frame, std::array<Netplay::FrameInput, 3>& out) const {
-        return core_.ConfirmedInputs(frame, &out);
+        const auto through = OutputLimit();
+        return through != Netplay::INVALID_FRAME && frame <= through && core_.ConfirmedInputs(frame, &out);
     }
 
     const SessionSetup& Setup() const { return setup_; }
@@ -200,8 +200,7 @@ private:
     bool local_simulation_ = false;
     std::uint32_t next_capture_ = 0;
     Netplay::RollbackCore core_;
-    std::uint32_t next_frame_ = 0;
-    std::uint32_t correction_end_ = Netplay::INVALID_FRAME;
+    Netplay::FrameDriver::Timeline timeline_;
     Netplay::SessionGate gate_;
 #ifdef TH13_NATIVE_ROOM
     Netplay::NativeStagePeerTransport transport_{Netplay::TransportConfig::Profile};
