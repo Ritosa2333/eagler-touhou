@@ -11,7 +11,6 @@ namespace th11::sdl {
 class AudioDevice final:public SoundOutput {
     struct Impl;std::unique_ptr<Impl> impl;
 #if PORT_TITLE == 14
-    friend struct AudioDeviceProbeTh14;
     float launcher_music_gain=1.f,launcher_effect_gain=1.f;
 #endif
 public:

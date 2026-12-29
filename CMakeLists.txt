@@ -6,7 +6,7 @@ if(EMSCRIPTEN)
 endif()
 
 include("../../common/cmake/NativeCompiler.cmake")
-include(CTest)
+option(BUILD_TESTING "Build the game tests" OFF)
 option(EAGLER_BUILD_SDL_HOST "Build the native SDL desktop application" ON)
 
 find_package(Threads REQUIRED)
@@ -61,5 +61,6 @@ if(EAGLER_BUILD_SDL_HOST)
 endif()
 
 if(BUILD_TESTING)
+    enable_testing()
     include("../../tests/th14/native.cmake")
 endif()
