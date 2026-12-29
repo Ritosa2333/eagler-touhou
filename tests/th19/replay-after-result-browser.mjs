@@ -1,7 +1,7 @@
 import assert from 'node:assert/strict';
 import {writeFileSync,mkdirSync} from 'node:fs';
 import {resolve} from 'node:path';
-import puppeteer from '../../../launcher/node_modules/puppeteer-core/lib/puppeteer/puppeteer-core.js';
+import puppeteer from '../../launcher/node_modules/puppeteer-core/lib/puppeteer/puppeteer-core.js';
 const browser=await puppeteer.launch({executablePath:process.env.TH19_BROWSER,headless:true,args:['--no-sandbox','--use-angle=swiftshader','--enable-unsafe-swiftshader']});
 try {
  const page=await browser.newPage();
@@ -11,13 +11,14 @@ try {
   const c=window.__TH19_HARNESS.frame.contentWindow.Module;c._th19_loop_stop();
   const {ConfirmedTimeline,VersusReplayRunner}=await import('/runtime/replay-session.mjs');
   const {th19StreamFrame,encodeTh19Replay,decodeTh19Replay,TH19_FRAME_BYTES}=await import('/runtime/th19-recording.mjs');
-  const {RollbackSession}=await import('/runtime/rollback-session.mjs');
+  const {RollbackSession,createBattleDriver,loadBattleFrames}=await import('/runtime/rollback-session.mjs');
   const {nativeRollbackCore}=await import('/runtime/native-adapter.mjs');
-  const build=(await(await fetch('/runtime/manifest.json')).json()).buildId;
+  const {buildId:build,frameId}=await (await fetch('/runtime/manifest.json')).json();
+  const driver=createBattleDriver(await loadBattleFrames(frameId),0,8);
   const config={rules:[0,1,1,4,4,1,1,0,0],protocol:1,build,seed:190001,difficulty:3,characters:[0,1],delay:0,rollback:true};
   const tape=new ConfirmedTimeline(config),start=new VersusReplayRunner(c,tape);start.reset();
   const a=f=>({keys:f%31<20?3:65,direct:0,x:0,y:0}),b=f=>({keys:f%17<8?129:1,direct:0,x:0,y:0});
-  const session=new RollbackSession(nativeRollbackCore(c),{commit:(f,e)=>tape.append(th19StreamFrame(f,e.left,e.right,e))});
+  const session=new RollbackSession(nativeRollbackCore(c),{driver,commit:(f,e)=>tape.append(th19StreamFrame(f,e.left,e.right,e))});
   for(let f=0;f<1200;f++){
    if(f>=3)session.receive(f-3,b(f-3));
    if(!session.advance(a(f)))throw Error('Prediction blocked at '+f);

@@ -26,3 +26,15 @@ TH19 的 C++ / SDL3 / WebAssembly 实现，提供独立浏览器入口与 Eagler
 ## 构建
 
 设置 `TH19_EMSDK` 后运行 `npm run build`，再运行 `npm run package:runtime` 与 `npm run package:multiplayer`。`npm test` 检查源码行为；`npm run check` 校验本机游戏资源与运行文件。完整步骤见开发指南。
+
+在仓库根目录复验联机帧主控时，设置 `TH19_EMSDK` 后运行以下命令。普通包和多人包复用同一套游戏核心。多人包另带 `th19-frames.wasm`，房间开始时按清单核验。单独的普通包不带该模块。完整源码的默认 `runtime/` 目录同时提供单人页和多人页。
+
+```sh
+export TH19_BUILD_DIR="$PWD/artifacts/th19/objects"
+export TH19_TEST_RUNTIME="$PWD/artifacts/th19/multiplayer"
+TH19_OUTPUT_DIR="$PWD/artifacts/th19/normal" node ports/th19/scripts/build-runtime.mjs --release
+TH19_PACKAGE_DIR="$TH19_TEST_RUNTIME" node ports/th19/portable/package-eagler.mjs --multiplayer
+node --test tests/th19/*.test.mjs
+```
+
+`--package-only` 会对照 `th19-frames-build.json` 校验帧模块的输入以及这次构建的游戏加载器、游戏模块和帧模块。缺件或不一致时重新编译，再打包。浏览器测试入口为 [双席选角与录像](../../tests/th19/network-selection-browser.mjs)、[结算后回放](../../tests/th19/replay-after-result-browser.mjs) 和 [暂停、结算与对话](../../tests/th19/netplay-ui-browser.mjs)。这些测试需要本机原版数据、`TH19_BROWSER` 指向浏览器、`TH19_TEST_URL` 指向已启动的本地 `tests/harness.html`。

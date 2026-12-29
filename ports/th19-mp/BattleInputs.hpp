@@ -11,7 +11,7 @@ struct BattleInputs {
     Netplay::FrameDecision decision;
 
     static bool valid(const Input &input);
-    bool reset(const Match &match, Word side);
+    bool reset(const Match &match, Word side, Word window = 8);
     bool capture(Word frame, const Input &input);
     bool receive(Word frame, const Input &input);
     bool prepare(Word frame, std::array<Input, 2> &inputs, bool &tentative);

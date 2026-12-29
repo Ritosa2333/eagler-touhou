@@ -2,6 +2,7 @@ import {sha256Hex} from './resource-integrity.mjs';
 import {createBrowserKeyboard} from './directory-keyboard.mjs';
 import createModule from './th19.mjs';
 import {Netplay} from './netplay.mjs';
+import {loadBattleFrames} from './rollback-session.mjs';
 import {scanCodes} from './keyboard.mjs';
 import {decodeTh19Replay,TH19_RECORDING_LIMITS} from './th19-recording.mjs';
 import {createVersusRecorder,createReplayPlayer,describeReplay} from './replay-session.mjs';
@@ -38,7 +39,7 @@ function clearKeyboard(){keyboard.clear();for(const code of [...inputSources.key
 const clearInput=()=>{core?._th19_touch_cancel();clearTouchKeys();joystickKeys.clear();inputSources.clear();netplay?.clear();core?._th19_keys_clear();};
 const motion=(x,y,direct)=>netplay?netplay.motion(x,y,direct):core?._th19_touch_motion(x,y,+!!direct);
 let core,gameOpened=false,roomOwned=false,launched=false,first=false,options={},configured=false,launchSerial=null,music=true,chain=Promise.resolve(),queue=Promise.resolve(),revision=0,stopping=false,touchUnlimited=false,touchGain=1;
-let player=null,build='',activeRecorder=null;
+let player=null,build='',frameId,activeRecorder=null;
 const immutableFiles=new Map();
 const touchKeys=new Set(),touchPointers=new Map(),touchOrigins=new Map(),touchLast=new Map(),joystickKeys=new Set();let touchBombSerial=0,touchEscapeSerial=0;const pulseTimers=new Map();
 const emit=(event,fields={})=>parent.postMessage({protocol,game,epoch,event,...fields},location.origin);
@@ -139,7 +140,8 @@ case 'launch':if(!configured)throw Error('请先配置游戏');launchSerial=Numb
  openGame();
  core._th19_loop_pause(0);launched=true;first=false;if(runtimeVariant==='multiplayer'&&options.netplayMode==='lan'){
  const recorder=activeRecorder=createVersusRecorder({build,names:options.netplayReplayNames,write:writeReplay,notice:message=>emit('notice',{message})});
- netplay=new Netplay(core,{onMatch:th09Match=>emit('runtime-info',{th09Match}),onPlayback:spectatorPlayback=>emit('runtime-info',{spectatorPlayback}),onBegin:config=>{if(options.netplayReplayAutoSave!==false)recorder.begin(config);},onConfirmed:bytes=>recorder.frame(bytes),onEnd:details=>recorder.end(details),onStatus:message=>emit('notice',{message}),onClose:message=>{emit('notice',{message});void stop().catch(fatal);},onResult:()=>{emit('notice',{message:'对局结束，已返回房间'});void stop().catch(fatal);}});
+ const frames=options.netplaySpectator===true?null:await loadBattleFrames(frameId);
+ netplay=new Netplay(core,{frames,onMatch:th09Match=>emit('runtime-info',{th09Match}),onPlayback:spectatorPlayback=>emit('runtime-info',{spectatorPlayback}),onBegin:config=>{if(options.netplayReplayAutoSave!==false)recorder.begin(config);},onConfirmed:bytes=>recorder.frame(bytes),onEnd:details=>recorder.end(details),onStatus:message=>emit('notice',{message}),onClose:message=>{emit('notice',{message});void stop().catch(fatal);},onResult:()=>{emit('notice',{message:'对局结束，已返回房间'});void stop().catch(fatal);}});
  core._th19_loop_pause(1);await netplay.connect(options);
  }else core._th19_loop_start();$('#loading').textContent='';window.__th19Runtime={core,status,save,command,netplay};emit('runtime-info',{renderer:'SDL3 / WebGL2 / C++',architecture:protocol,version:'th19-eagler-adapter-1'});}return {};
 case 'sync':if(!player?.active){await activeRecorder?.snapshot();}await save();return {};
@@ -243,7 +245,7 @@ async function restartNormal(meta){
 }
 const initialized=(async()=>{
  const response=await fetch(new URL('manifest.json',import.meta.url));if(!response.ok)throw Error('版本信息读取失败');
- const manifest=await response.json();if(!/^[a-f0-9]{64}$/.test(manifest.buildId))throw Error('版本信息无效');build=manifest.buildId;
+ const manifest=await response.json();if(!/^[a-f0-9]{64}$/.test(manifest.buildId))throw Error('版本信息无效');build=manifest.buildId;frameId=manifest.frameId;
  core=await newModule();
  bindModule();await mountSaves();core.FS.symlink(saveRoot,'/save');
  if(!validEpoch||query.get('managedData')!=='1'||parent===window||typeof parent.__eaglerPrepareManagedRuntimeDataV1!=='function')throw Error('请从 eagler-touhou 启动兽王园');

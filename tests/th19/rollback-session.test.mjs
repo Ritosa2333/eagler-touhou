@@ -1,11 +1,12 @@
+import {driver} from './web-frames.mjs';
 import assert from 'node:assert/strict';
 import test from 'node:test';
-import {RollbackSession} from '../web/sdl-runtime/rollback-session.mjs';
+import {RollbackSession} from '../../ports/th19/web/sdl-runtime/rollback-session.mjs';
 
 function fixture(){
  let world=0,serial=0;const snapshots=new Map(),commits=[];
  const core={save(){snapshots.set(++serial,world);return serial;},load(id){assert.ok(snapshots.has(id));world=snapshots.get(id);},release(id){snapshots.delete(id);},canPredict(){return true;},step(frame,left,right){world+=left.keys+right.keys;return {world,sounds:[frame]};}};
- return {core,snapshots,commits,value:()=>world,session:new RollbackSession(core,{window:8,commit:(frame,effects)=>commits.push({frame,world:effects.world})})};
+ return {core,snapshots,commits,value:()=>world,session:new RollbackSession(core,{driver:driver(0),window:8,commit:(frame,effects)=>commits.push({frame,world:effects.world})})};
 }
 const input=keys=>({keys,direct:0,x:0,y:0});
 test('late remote input restores the native checkpoint and commits corrected frames once',()=>{
