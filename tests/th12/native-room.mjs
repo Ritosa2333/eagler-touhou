@@ -1,4 +1,4 @@
-// Pass the installed multiplayer entry and either th12.dat or an SDL data directory.
+// Pass the installed multiplayer entry and th12.dat, th12.data, or an SDL data directory.
 import {nativeRoom} from '../runtime/native-coop-room.mjs';
 
 await nativeRoom({

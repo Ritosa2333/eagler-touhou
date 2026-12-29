@@ -1,6 +1,9 @@
 #ifdef TH12_NATIVE_THCRAP
 #include "WebLanguagePack.hpp"
 #include "Archive.hpp"
+#ifdef TH12_PREPARED_CONTENT
+#include "Content.hpp"
+#endif
 #include "Ending.hpp"
 #include "ExeTables.hpp"
 #include "TextRaster.hpp"
@@ -83,8 +86,15 @@ std::string unhex(const Json& field,size_t maximum=4096){
 
 std::vector<u8> verified_source(Archive& archive,const std::string& name,const Json& patch){
     std::vector<u8> source;
-    require(archive.read(name,source)&&source.size()>=12&&source.size()<=1024*1024&&
-        sha256_hex(source.data(),source.size())==text(patch.at("sourceSha256")),"original MSG mismatch");
+    require(archive.read(name,source)&&source.size()>=12&&source.size()<=1024*1024,"original MSG mismatch");
+    const auto& expected=text(patch.at("sourceSha256"));
+#ifdef TH12_PREPARED_CONTENT
+    if(const auto* original=prepared::mounted.original_ending(name,source)){
+        require(*original==expected,"original MSG mismatch");
+        return source;
+    }
+#endif
+    require(sha256_hex(source.data(),source.size())==expected,"original MSG mismatch");
     return source;
 }
 

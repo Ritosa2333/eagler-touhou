@@ -1,4 +1,7 @@
 #include "Game.hpp"
+#ifdef TH12_PREPARED_CONTENT
+#include "Content.hpp"
+#endif
 #ifndef __EMSCRIPTEN__
 #include <eagler/audio/LauncherVolume.hpp>
 #endif
@@ -83,6 +86,9 @@ bool Game::load_bank(i32 bank,const std::string& name,bool optional){
 
 bool Game::boot(){
     const auto& paths=host::paths();
+#ifdef TH12_PREPARED_CONTENT
+    if(!prepared::mounted.open(paths.archive,paths.data,error))return false;
+#endif
     load_translations();
     const auto retail=paths.data_file("th12.dat");
     const auto& input=paths.archive.empty()?(host::exists(retail)?retail:paths.data):paths.archive;
