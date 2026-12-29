@@ -185,7 +185,7 @@ with ThreadingHTTPServer(('127.0.0.1',0),partial(Site,directory=root)) as server
         const {start,roomTick,tick:soloTick,watchRoom}=await import('./managed-room.mjs');
         const {viewer,encode,decode}=await import('./managed-replay.mjs');
         const header={game:'04',version:3,players:2,tickMs:1000/56,spectatorInputOnly:true,rules:[2,1,2,2,0,318,0,0,0]};
-        const rows=Array.from({length:179},(_,i)=>[i>=90?8:0,0,0]);
+        const rows=Array.from({length:131},(_,i)=>[i>=90?8:0,0,0]);
         const canvas=document.querySelector('canvas');
         const image=()=>canvas.toDataURL();
         const x=()=>m._th04_local_state(0,0);
@@ -203,7 +203,7 @@ with ThreadingHTTPServer(('127.0.0.1',0),partial(Site,directory=root)) as server
         m._th05_draw();m._th05_present();reference[0]=image();
         for(let i=1;i<=121;i++){
             roomTick(m,rows[i-1]);
-            if(i>=119){m._th05_present();reference[i]=image()}
+            if(i===64||i>=119){m._th05_present();reference[i]=image()}
         }
         expect(reference[0]!==reference[120]&&reference[120]!==reference[121],'distinct frames');
         const bytes=encode(header,rows,[0]);
@@ -230,7 +230,7 @@ with ThreadingHTTPServer(('127.0.0.1',0),partial(Site,directory=root)) as server
             emit:e=>state=e.spectatorPlayback,fail});
         watch.playback({action:'pause'});
         await wait(()=>state.received===rows.length&&!state.seeking);
-        for(const frame of [119,120,121,119,0,121]){
+        for(const frame of [119,120,121,119,0]){
             images.length=0;
             watch.playback({action:'seek',frame});
             await wait(()=>!state.seeking);
@@ -238,20 +238,21 @@ with ThreadingHTTPServer(('127.0.0.1',0),partial(Site,directory=root)) as server
             expect(state.position===frame&&x()===(frame?160+4*(frame-90):160)&&images.at(-1)===reference[frame],'watch frame '+frame);
             if(frame)expect(!images.includes(reference[0]),'unexpected opening frame');
         }
-        const now=performance.now;
-        performance.now=()=>0;
-        watch.playback({action:'seek',frame:119});
-        await new Promise(r=>setTimeout(r,0));
-        watch.playback({action:'pause'});
-        performance.now=now;
-        expect(state.paused&&!state.seeking&&state.position>0&&state.position<119,'seek interrupted');
+        for(const action of ['pause','play','live']){
+            watch.playback({action:'seek',frame:121});
+            await wait(()=>!state.seeking&&state.position===121);
+            const now=performance.now;
+            performance.now=()=>0;
+            watch.playback({action:'seek',frame:119});
+            for(let batch=0;batch<2;batch++)await new Promise(r=>setTimeout(r,0));
+            watch.playback({action});
+            performance.now=now;
+            console.log('interrupted '+[action,state.position,images.at(-1)===reference[64]]);
+            expect(state.paused===(action==='pause')&&!state.seeking&&state.position===64,'seek interrupted');
+            expect(images.at(-1)===reference[64],action+' seek image');
+        }
         watch.stop();
         m._th05_present=present;
-        start(m,header.rules,-1);
-        for(let i=0;i<state.position;i++)roomTick(m,rows[i]);
-        present();
-        console.log('interrupted '+[state.position,images.at(-1)===image()]);
-        expect(images.at(-1)===image(),'paused seek image');
         const team={...header,players:3,rules:[3,1,5,2,0,17904,0,0,0]};
         const gl=canvas.getContext('webgl'),label=new Uint8Array(208*16*4);
         function bonusVisible(){
