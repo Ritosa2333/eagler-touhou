@@ -14,7 +14,7 @@ const options = {cwd: root, stdio: 'inherit', windowsHide: true};
 const core = readFileSync(join(root, common, 'NetplayCore.cpp'), 'utf8');
 const current = 'if (confirmedOnly)';
 const changed = 'if (confirmedOnly || core.Configuration().allowPrediction)';
-const pc98 = ['01', '02', '04'];
+const pc98 = ['01', '02', '03', '04'];
 const games = [...pc98, '06', '07', '08', '09', '10', '11', '12', '13', '15', '17', '19', '128'];
 
 let serial = 0;

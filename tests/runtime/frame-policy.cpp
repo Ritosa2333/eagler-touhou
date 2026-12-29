@@ -4,7 +4,7 @@
 #include <cstdio>
 #include <eagler/netplay/FrameDriver.hpp>
 
-#if FRAME_GAME == 1 || FRAME_GAME == 2 || FRAME_GAME == 4
+#if FRAME_GAME >= 1 && FRAME_GAME <= 4
 #include "../../common/families/pc98/rollback-bridge.cpp"
 namespace {
 bool advance() {
@@ -12,6 +12,7 @@ bool advance() {
     struct Profile { unsigned players, limit, held, directions, horizon; };
     constexpr Profile profile = FRAME_GAME == 1 ? Profile{2, 8, 15, 3, 6} :
                                 FRAME_GAME == 2 ? Profile{3, 6, 0x41f, 15, 2} :
+                                FRAME_GAME == 3 ? Profile{2, 16, 13935, 3, 16} :
                                                   Profile{3, 12, 32 | 64 | 2048 | 15, 15, 3};
     auto *state = pc98_rollback_create(profile.players, 0, profile.limit, profile.held,
                                       profile.directions, profile.horizon);
@@ -24,7 +25,7 @@ bool advance() {
             for (unsigned seat = 0; seat < profile.players; ++seat)
                 pc98_rollback_set_decision(state, seat, seat ? 0 : local, 0, 0, 0, 0, (mask >> seat) & 1);
         }
-        if (FRAME_GAME == 2) assert(pc98_rollback_commit(state, frame));
+        if (FRAME_GAME == 2 || FRAME_GAME == 3) assert(pc98_rollback_commit(state, frame));
         else assert(pc98_rollback_commit_dispatched(state, frame));
         if (FRAME_GAME == 4) pc98_rollback_refresh(state);
     };
@@ -36,7 +37,9 @@ bool advance() {
         finish(frame);
     }
     assert(pc98_rollback_local(state, 2, 1, 0, 0, 0, 0));
-    const bool advanced = pc98_rollback_prepare(state, 2);
+    if (FRAME_GAME == 3) assert(!pc98_rollback_prepare_exact(state, 2));
+    const bool advanced = FRAME_GAME == 3 ? pc98_rollback_prepare_present(state, 2)
+                                          : pc98_rollback_prepare(state, 2);
     if (advanced) {
         assert(pc98_rollback_buttons(state, 0) == 1);
         finish(2);
