@@ -338,6 +338,15 @@ bool frame(double timestamp,void* epoch){
         const double deadline=host_clock_ms()+2.;
         do{application->world->advance_loading_step();}while(application->world->loading&&host_clock_ms()<deadline);
         application->sync_views();
+#ifdef __ANDROID__
+        // A single loading owner can outlast Android's surface teardown.
+        // Let SDL release or restore the EGL context before the next draw.
+        SDL_PumpEvents();
+        if(!SDL_GL_GetCurrentContext()||SDL_HasEvent(SDL_EVENT_RENDER_DEVICE_RESET)){
+            timing.finish(0,CallbackTimingExit::Loading);
+            return true; // The outer lifecycle pump owns suspension and reset.
+        }
+#endif
         timing.add(CallbackTiming::LoadingWork,loading_started);
         if(application->world->loading){
             const double present_started=timing.start();
