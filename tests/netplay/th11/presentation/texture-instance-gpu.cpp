@@ -367,7 +367,22 @@ int main(){
         }
         std::printf("%s: %zu bytes match\n",names[id],result.size());
     }
+    // Native main returns before the static application is destroyed.
+    renderer->shutdown();
+    if(current()||SDL_GL_GetCurrentContext()||SDL_GL_GetCurrentWindow()||SDL_WasInit(0)){
+        std::fputs("Renderer left SDL devices active at shutdown\n",stderr);
+        return 1;
+    }
+    // Neither repeated shutdown nor the destructor owns a new SDL session.
+    if(!SDL_Init(SDL_INIT_EVENTS)){
+        std::fprintf(stderr,"SDL restart failed: %s\n",SDL_GetError());
+        return 1;
+    }
+    renderer->shutdown();
     renderer.reset();
-    return 0;
+    const bool active=SDL_WasInit(SDL_INIT_EVENTS)!=0;
+    SDL_Quit();
+    if(!active)std::fputs("Renderer stopped a later SDL session\n",stderr);
+    return active?0:1;
 }
 #endif

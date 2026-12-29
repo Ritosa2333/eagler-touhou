@@ -1632,6 +1632,15 @@ using namespace th11::sdl;
 #ifdef __ANDROID__
 eagler::presentation::SdlAndroidLifecycle lifecycle;
 #endif
+// SDLActivity can destroy its surface as soon as the native entry returns.
+// The static application outlives that call, so release its devices here.
+void shutdown_devices(){
+#ifdef TH_ENABLE_THPRAC
+    browser::ThpracUi::shutdown();
+#endif
+    sdl::app.audio.close();
+    sdl::app.graphics.backend.shutdown();
+}
 bool graphics_ok(){
     if(!eagler::touch::Healthy()){app.error="Touch overlay failed";return false;}
     if(const char* error=app.graphics.backend.error();*error){
@@ -1856,6 +1865,7 @@ int run(const Room* launch){
     if(!th11_initialize()){
         eagler::touch::Shutdown();
         std::fprintf(stderr,"%s\n",th11_error());
+        shutdown_devices();
         return 1;
     }
     std::vector<FrameSample> samples;
@@ -1882,7 +1892,7 @@ int run(const Room* launch){
     if(controller){SDL_CloseJoystick(controller);controller=nullptr;}
     eagler::input::CloseGamepads();
     eagler::touch::Shutdown();
-    th11_audio_close();
+    shutdown_devices();
     if(!config.frame_times.empty()){
         if(!config.valid_output())return 1;
         std::ofstream file(config.frame_times);

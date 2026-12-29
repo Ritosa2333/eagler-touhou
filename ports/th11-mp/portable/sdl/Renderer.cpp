@@ -88,6 +88,7 @@ bool Renderer::initialize([[maybe_unused]] bool unsynchronized){
  vertexQuadValid=false;
 #endif
  if(!SDL_Init(SDL_INIT_VIDEO|SDL_INIT_EVENTS)){failure=SDL_GetError();return false;}
+ ownsSdl=true;
  SDL_GL_SetAttribute(SDL_GL_CONTEXT_PROFILE_MASK,SDL_GL_CONTEXT_PROFILE_ES);SDL_GL_SetAttribute(SDL_GL_CONTEXT_MAJOR_VERSION,3);SDL_GL_SetAttribute(SDL_GL_CONTEXT_MINOR_VERSION,0);
  SDL_GL_SetAttribute(SDL_GL_ALPHA_SIZE,0);SDL_GL_SetAttribute(SDL_GL_DEPTH_SIZE,0);SDL_GL_SetAttribute(SDL_GL_STENCIL_SIZE,0);SDL_GL_SetAttribute(SDL_GL_DOUBLEBUFFER,1);
  window=SDL_CreateWindow("Touhou 11",640,480,eagler::presentation::SdlGameWindowFlags);if(!window){failure=SDL_GetError();return false;}
@@ -117,7 +118,29 @@ bool Renderer::initialize([[maybe_unused]] bool unsynchronized){
  glGenVertexArrays(1,&resampleVao);glGenTextures(1,&weightTexture);
  warming=false;set_current(this);return true;
 }
-Renderer::~Renderer(){discard();for(auto& [id,g]:surfaces){glDeleteTextures(1,&g.texture);glDeleteFramebuffers(1,&g.framebuffer);}for(auto& [id,d]:depths)glDeleteRenderbuffers(1,&d.buffer);for(auto& [k,p]:programs)glDeleteProgram(p.id);glDeleteProgram(resampleProgram);glDeleteVertexArrays(1,&resampleVao);glDeleteTextures(1,&weightTexture);glDeleteProgram(generic.id);for(auto& entry:layouts)glDeleteVertexArrays(1,&entry.second);for(auto& entry:residentLayouts)glDeleteVertexArrays(1,&entry.second);glDeleteBuffers(1,&residentQuadVbo);glDeleteShader(vertex);glDeleteBuffers(1,&vertices.id);glDeleteBuffers(1,&indices.id);glDeleteBuffers(1,&instances.id);glDeleteProgram(imguiProgram);glDeleteVertexArrays(1,&imguiVao);glDeleteBuffers(1,&imguiVbo);glDeleteBuffers(1,&imguiEbo);glDeleteTextures(1,&imguiFontTexture);if(context)SDL_GL_DestroyContext(context);if(window)SDL_DestroyWindow(window);if(active==this)active=nullptr;SDL_Quit();}
+Renderer::~Renderer(){shutdown();}
+void Renderer::shutdown(){
+ if(!ownsSdl)return;
+ ownsSdl=false;
+ discard();
+ if(context&&SDL_GL_GetCurrentContext()==context){
+    for(auto& [id,g]:surfaces){glDeleteTextures(1,&g.texture);glDeleteFramebuffers(1,&g.framebuffer);}
+    for(auto& [id,d]:depths)glDeleteRenderbuffers(1,&d.buffer);
+    for(auto& [k,p]:programs)glDeleteProgram(p.id);
+    glDeleteProgram(resampleProgram);glDeleteVertexArrays(1,&resampleVao);glDeleteTextures(1,&weightTexture);
+    glDeleteProgram(generic.id);
+    for(auto& entry:layouts)glDeleteVertexArrays(1,&entry.second);
+    for(auto& entry:residentLayouts)glDeleteVertexArrays(1,&entry.second);
+    glDeleteBuffers(1,&residentQuadVbo);
+    glDeleteShader(vertex);glDeleteBuffers(1,&vertices.id);glDeleteBuffers(1,&indices.id);glDeleteBuffers(1,&instances.id);
+    glDeleteProgram(imguiProgram);glDeleteVertexArrays(1,&imguiVao);
+    glDeleteBuffers(1,&imguiVbo);glDeleteBuffers(1,&imguiEbo);glDeleteTextures(1,&imguiFontTexture);
+ }
+ if(context){SDL_GL_DestroyContext(context);context=nullptr;}
+ if(window){SDL_DestroyWindow(window);window=nullptr;}
+ if(active==this)active=nullptr;
+ SDL_Quit();
+}
 void Renderer::bind_texture(GLuint id){if(boundTexture!=id){glBindTexture(GL_TEXTURE_2D,id);boundTexture=id;++stats.textureBinds;}}
 void Renderer::bind_framebuffer(GLenum target,GLuint id){
  const bool read=target!=GL_DRAW_FRAMEBUFFER,draw=target!=GL_READ_FRAMEBUFFER;

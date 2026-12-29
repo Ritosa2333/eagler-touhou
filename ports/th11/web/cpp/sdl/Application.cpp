@@ -810,6 +810,15 @@ bool pump_lifecycle(){
     });
 }
 #endif
+// SDLActivity can destroy its surface as soon as the native entry returns.
+// The static application outlives that call, so release its devices here.
+void shutdown_devices(){
+#ifdef TH_ENABLE_THPRAC
+    browser::ThpracUi::shutdown();
+#endif
+    sdl::app.audio.close();
+    sdl::app.graphics.backend.shutdown();
+}
 bool graphics_ok(){
 #ifdef EAGLER_NATIVE_TOUCH
     if(!eagler::touch::Healthy()){sdl::app.error="Touch overlay failed";return false;}
@@ -939,6 +948,7 @@ int run(){
         eagler::touch::Shutdown();
 #endif
         SDL_LogError(SDL_LOG_CATEGORY_APPLICATION,"%s",app.error.c_str());
+        shutdown_devices();
         return 1;
     }
 #if !defined(__ANDROID__) && !defined(__SWITCH__)
@@ -990,12 +1000,9 @@ int run(){
 #ifdef EAGLER_NATIVE_TOUCH
     eagler::touch::Shutdown();
 #endif
-#ifdef TH_ENABLE_THPRAC
-    browser::ThpracUi::shutdown();
-#endif
     if(controller){SDL_CloseJoystick(controller);controller=nullptr;}
     eagler::input::CloseGamepads();
-    app.audio.close();
+    shutdown_devices();
     return result;
 }
 }
