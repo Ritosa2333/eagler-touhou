@@ -179,12 +179,12 @@ static void joystick(int width, int height, SDL_Rect safe, float left, float top
     glClear(GL_COLOR_BUFFER_BIT);
     Render(window);
     assert(Healthy());
-    auto press = [&](int id, float x, float y) {
+    auto finger = [&](SDL_EventType type, int id, float x, float y) {
         unsigned char pixel[4]{};
         glReadPixels(int(x), height - 1 - int(y), 1, 1, GL_RGBA, GL_UNSIGNED_BYTE, pixel);
         assert(glGetError() == GL_NO_ERROR && (pixel[0] || pixel[1] || pixel[2]));
         SDL_Event event{};
-        event.type = SDL_EVENT_FINGER_DOWN;
+        event.type = type;
         event.tfinger.windowID = SDL_GetWindowID(window);
         event.tfinger.touchID = 1;
         event.tfinger.fingerID = id;
@@ -193,8 +193,12 @@ static void joystick(int width, int height, SDL_Rect safe, float left, float top
         assert(ProcessEvent(event, nullptr));
         return Sample();
     };
+    const auto press = [&](int id, float x, float y) {
+        return finger(SDL_EVENT_FINGER_DOWN, id, x, y);
+    };
     // The left thumb may keep moving while the right uses any action.
-    const auto stick = press(1, 150, std::min(height - 12, safe.y + safe.h) - 93);
+    const auto stickY = std::min(height - 12, safe.y + safe.h) - 93;
+    const auto stick = press(1, 150, stickY);
     assert(stick.joystickX > 0 && !stick.joystickY && !stick.bomb);
     const auto action = [&](int id, float x, float y) {
         const auto held = press(id, left + x * scale, top + y * scale);
@@ -209,18 +213,27 @@ static void joystick(int width, int height, SDL_Rect safe, float left, float top
     assert(KeyDown('C'));
     action(6, 116, 30);
     assert(PracticePanelsVisible());
+    action(8, 48, 96);
     const bool portrait = height > width;
     press(7, safe.x + safe.w - (portrait ? 207 : 39), safe.y + (portrait ? 39 : 195));
     assert(CapturesInput());
-    SDL_Event background{};
-    background.type = SDL_EVENT_WILL_ENTER_BACKGROUND;
-    ProcessEvent(background, nullptr);
+    // A motion and a partial release behind the panel cannot reactivate
+    // the old stick or the second held Focus when the panel closes.
+    finger(SDL_EVENT_FINGER_MOTION, 1, 50, stickY);
+    finger(SDL_EVENT_FINGER_UP, 3, left + 48 * scale, top + 96 * scale);
     SDL_Event escape{};
     escape.type = SDL_EVENT_KEY_DOWN;
     escape.key.key = SDLK_ESCAPE;
     assert(ProcessEvent(escape, nullptr) && !CapturesInput());
     const auto released = Sample();
     assert(!released.joystickX && !released.joystickY && !released.focus && !released.fire && !KeyDown('C'));
+    assert(press(9, 150, stickY).joystickX == stick.joystickX);
+    assert(finger(SDL_EVENT_FINGER_UP, 1, 50, stickY).joystickX == stick.joystickX);
+    assert(action(10, 48, 96).focus);
+    SDL_Event background{};
+    background.type = SDL_EVENT_WILL_ENTER_BACKGROUND;
+    ProcessEvent(background, nullptr);
+    assert(!Sample().joystickX && !Sample().focus);
     Shutdown();
     SDL_GL_DestroyContext(context);
     SDL_DestroyWindow(window);

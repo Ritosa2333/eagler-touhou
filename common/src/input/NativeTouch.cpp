@@ -229,7 +229,8 @@ void Activate(Control control){
         state.controls.focus=false;state.controls.joystickX=state.controls.joystickY=0;state.pinch={};CancelPulses();
         if(state.game.fire==FireMode::Held)state.controls.fire=state.firePressed=false;
         for(auto& entry:state.contacts)
-            if(entry.second.control==Count||entry.second.control==Function||(entry.second.control==Fire&&state.game.fire==FireMode::Held))
+            if(entry.second.control==Count||entry.second.control==Function||entry.second.control==Joystick||
+               entry.second.control==Focus||(entry.second.control==Fire&&state.game.fire==FireMode::Held))
                 entry.second.control=Ignored;
     }
 }
