@@ -20,7 +20,7 @@ test('TH06 pause buttons use the existing three-language labels and stable IDs',
     assert.match(labels,new RegExp(`\\{"[^"\\x00-\\x7f][^"]*", "${name}", "[^"\\x00-\\x7f][^"]*"\\}`));
   }
   assert.ok(source.includes('std::string(visible) + "###" + label'));
-  assert.ok(source.includes('SetItemFocusAlt("###Resume", true)'));
+  assert.ok(source.includes('ImGui::Button(localized.c_str(), size)'));
 });
 test('older TH08 and TH10 multiplayer shells also bind the canonical native and hosted keyboard paths',()=>{
   for(const title of ['th08','th10-mp']){

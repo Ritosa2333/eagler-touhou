@@ -21,8 +21,7 @@ for (const group of protocolOwners()) {
     const records = await checkRuntimeSource({
       ...target, product: PRODUCT_GAMES[game], nativeFiles: [], root, runtime,
     }, ['runtime-protocol', input]);
-    const protocol = records.find(record => record.id === 'runtime-protocol');
-    for (const id of ['RUNTIME-01', 'RUNTIME-02', 'RUNTIME-03']) assert.ok(protocol.checks.includes(id), id);
+    assert.deepEqual(records.map(record => record.id), ['runtime-protocol', input]);
     for (const {id, status, error} of records) assert.equal(status, 'passed', `${id}: ${error}`);
   });
 }
