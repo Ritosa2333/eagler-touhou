@@ -2,11 +2,6 @@
 #include "AnmOverlay.hpp"
 #include <algorithm>
 #include <cmath>
-#if TH17_DEVELOPMENT_HARNESS
-#include <emscripten.h>
-namespace {std::array<unsigned,32> render_modes{};}
-extern "C" EMSCRIPTEN_KEEPALIVE const unsigned* th17_probe_render_modes(){return render_modes.data();}
-#endif
 namespace th17 {
 using namespace touhou::graphics;
 namespace {u32 multiply_color(u32 a,u32 b){u32 out=0;for(u32 shift=0;shift<32;shift+=8)out|=std::min(255u,(((a>>shift)&255)*((b>>shift)&255))>>7)<<shift;return out;}}
@@ -179,9 +174,6 @@ int AnmRenderer::trail(AnmVm& vm){
 }
 int AnmRenderer::draw(AnmVm& vm){
     if(vm.hud_viewer&&vm.hud_viewer!=hud_viewer)return -1;
-#if TH17_DEVELOPMENT_HARNESS
- ++render_modes[vm.visual.draw_mode()&31];
-#endif
     if(vm.geometry.overlay)return overlay(vm);
     if(vm.geometry.trail)return trail(vm);
     const auto& v=vm.visual;if(vm.geometry.distortion&&!logical_only){flush();if(!material(vm))return -2;graphics.set_depth_mask(false);graphics.set_layout(VertexLayout::ScreenColorUv);graphics.primitives(Topology::Fan,31,vm.geometry.distortion->vertices.data(),sizeof(AnmGeometryVertex));}
