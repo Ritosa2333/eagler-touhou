@@ -54,6 +54,7 @@ public:
     void focus_lost();
     bool snapshot(); // '−': BMP into snapshot/
     void flush_profile(){if(menus)save_profile();}
+    void set_native_volume(int music,int effects,bool committed);
     void suspend_audio(bool paused){audio.suspend(paused);}
     void refresh_music(){audio.retry_music();}
     void set_motion(int mode,int x,int y){motion_mode=mode;motion_x=x;motion_y=y;}
