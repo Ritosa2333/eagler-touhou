@@ -20,6 +20,7 @@ on:
       - 'native/assets/fonts/**'
       - 'tests/runtime/devices/**'
       - 'tests/runtime/launcher-volume.cpp'
+      - 'tests/runtime/native-solo-install.mjs'
       - 'common/third_party/libdatachannel/**'
       - 'launcher/lib/native-runtime-release.mjs'
       - 'launcher/lib/th13-content-layout.mjs'
@@ -261,7 +262,6 @@ jobs:
             grep -E "^tests/([^/]+/)?(${games// /|})$" |
             git -c safe.directory="$GITHUB_WORKSPACE" sparse-checkout add --stdin
       - uses: actions/setup-node@v7
-        if: endsWith(matrix.port, '-mp') || matrix.port == 'th09' || matrix.port == 'th13'
         with:
           node-version: '24.13.0'
           package-manager-cache: false
@@ -354,6 +354,13 @@ jobs:
               ${{ matrix.emulator }} "$RUNNER_TEMP/native-install/$PORT/bin/$PORT" --help
               ;;
           esac
+
+      - name: Check standalone package and retry from the installed manifest
+        if: ${{ !endsWith(matrix.port, '-mp') && matrix.port != 'th09' }}
+        run: |
+          node tests/runtime/native-solo-install.mjs '${{ matrix.port }}' \
+            "$RUNNER_TEMP/native-install/${{ matrix.port }}" \
+            "artifacts/native/${{ matrix.port }}/${{ matrix.preset }}/install_manifest_NativeRuntime.txt"
 
       - name: Check prepared native entry and file binding
         if: endsWith(matrix.port, '-mp')
