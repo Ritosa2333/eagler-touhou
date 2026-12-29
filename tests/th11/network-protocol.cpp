@@ -1,7 +1,7 @@
-#include "../../web/cpp/multiplayer/NetplayRuntime.hpp"
-#include "../../web/cpp/multiplayer/InputLanes.hpp"
-#include "../../web/cpp/multiplayer/ReplayArchive.hpp"
-#include "../input/TouchController.hpp"
+#include "../../ports/th11-mp/web/cpp/multiplayer/NetplayRuntime.hpp"
+#include "../../ports/th11-mp/web/cpp/multiplayer/InputLanes.hpp"
+#include "../../ports/th11-mp/web/cpp/multiplayer/ReplayArchive.hpp"
+#include "../../ports/th11-mp/portable/input/TouchController.hpp"
 #include <array>
 #include <vector>
 #include <cstdio>

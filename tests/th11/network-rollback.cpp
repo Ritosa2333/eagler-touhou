@@ -1,7 +1,7 @@
-#include "../../web/cpp/multiplayer/NetplayRuntime.hpp"
-#include "../../web/cpp/multiplayer/InputLanes.hpp"
-#include "../../web/cpp/multiplayer/ReplayArchive.hpp"
-#include "../../web/cpp/game/GameInput.hpp"
+#include "../../ports/th11-mp/web/cpp/multiplayer/NetplayRuntime.hpp"
+#include "../../ports/th11-mp/web/cpp/multiplayer/InputLanes.hpp"
+#include "../../ports/th11-mp/web/cpp/multiplayer/ReplayArchive.hpp"
+#include "../../ports/th11-mp/web/cpp/game/GameInput.hpp"
 #include <array>
 #include <cstdio>
 #include <cstdlib>
@@ -77,7 +77,7 @@ void held_and_depth(unsigned count,int motion){
  f.prime(source);th11::GameInput game;game.update(source.buttons);
  for(unsigned frame=1;frame<=12;++frame){
   f.capture();auto d=f.step(true);
-  VERIFY(d.predictedMask==((1u<<count)-2));VERIFY(d.inputs[1].buttons==(frame<=3?0xf9:9));
+  VERIFY(d.predictedMask==((1u<<count)-2));VERIFY(d.inputs[1].buttons==0xf9);
   VERIFY(d.inputs[1].analogMode==source.analogMode&&d.inputs[1].x==source.x&&d.inputs[1].y==source.y);
   VERIFY(d.inputs[1].touchUsed==source.touchUsed&&d.inputs[1].unlimited==source.unlimited&&!d.inputs[1].touchBomb);
   game.update(d.inputs[1].buttons);VERIFY((game.pressed&9)==0&&((game.held&9)==9));
@@ -86,6 +86,24 @@ void held_and_depth(unsigned count,int motion){
  VERIFY(!r.SetWorldReady(false));f.capture();VERIFY(!r.Prepare(13).canAdvance);
  f.actual(13,value());VERIFY(!r.Prepare(13).canAdvance); // later exact slot cannot hide twelve missing worlds
  VERIFY(r.CaptureFrame()==14&&r.NextFrame()==13&&!r.NeedsCapture());
+}
+void short_taps(){
+ ++groups;Fixture f;auto& r=f.r();
+ const auto direction=value(0x10);
+ f.prime(direction);
+ // Three completed short taps precede a new press on frame six.
+ for(unsigned frame=1;frame<=6;++frame){
+  f.capture();f.actual(frame,frame%2?value(0):direction);f.step(false);
+  VERIFY(r.SetCommitLimit(frame));
+ }
+ for(unsigned frame=7;frame<=9;++frame){
+  f.capture();auto predicted=f.step(true);
+  VERIFY(predicted.inputs[1].buttons==(frame<9?0x10:0));
+ }
+ // A longer fourth press corrects the speculative release.
+ for(unsigned frame=7;frame<=9;++frame)f.actual(frame,direction);
+ VERIFY(r.RollbackFrame()==9&&r.BeginCorrection(9));
+ VERIFY(f.step(false).inputs[1]==direction&&r.EndCorrection()&&r.SetCommitLimit(9));
 }
 void stable_and_edges(){
  ++groups;Fixture f;auto& r=f.r();const auto held=value();f.prime(held);th11::GameInput game;game.update(9);
@@ -241,7 +259,7 @@ void readonly_and_hybrid(const char* direct_path,const char* hybrid_path){
 }
 }
 void rollback_tests(const char* direct_path,const char* hybrid_path){
- admission();held_and_depth(2,2);held_and_depth(3,3);stable_and_edges();
+ admission();held_and_depth(2,2);held_and_depth(3,3);short_taps();stable_and_edges();
  correction_frontiers(2);correction_frontiers(3);confirmed_history_prefix(2);confirmed_history_prefix(3);lifecycle_trim();confirmed_ui_pipeline();readonly_and_hybrid(direct_path,hybrid_path);
  std::printf("PASS TH11 rollback network: %u groups, %u checks; real gate/core/InputLanes/GameInput; no World or browser performance claim\n",groups,checks);
 }
