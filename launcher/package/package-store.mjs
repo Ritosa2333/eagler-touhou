@@ -158,11 +158,16 @@ export function generationKey(game, generationId) {
   return [game, generationId];
 }
 
-export async function openPackageStore(indexedDBFactory = globalThis.indexedDB, { timeoutMs = 15000 } = {}) {
+export async function openPackageStore(indexedDBFactory = globalThis.indexedDB, { timeoutMs } = {}) {
+  return openPackageDatabase(indexedDBFactory, { timeoutMs });
+}
+
+function openPackageDatabase(indexedDBFactory, { timeoutMs = 15000, existingOnly = false }) {
   if (!indexedDBFactory?.open) throw new Error("IndexedDB unavailable");
   return new Promise((resolve, reject) => {
-    const request = indexedDBFactory.open(PACKAGE_STORE_DB, PACKAGE_STORE_DB_VERSION);
-    let settled = false;
+    const request = existingOnly ? indexedDBFactory.open(PACKAGE_STORE_DB)
+      : indexedDBFactory.open(PACKAGE_STORE_DB, PACKAGE_STORE_DB_VERSION);
+    let settled = false, missing = false;
     const timer = setTimeout(() => {
       if (settled) return;
       settled = true;
@@ -178,6 +183,13 @@ export async function openPackageStore(indexedDBFactory = globalThis.indexedDB, 
       callback(value);
     };
     request.onupgradeneeded = event => {
+      // A versionless open can only upgrade a missing database. Roll back
+      // its creation even when the request arrives after our timeout.
+      if (existingOnly) {
+        missing = event.oldVersion === 0;
+        request.transaction.abort();
+        return;
+      }
       const db = event.target.result;
       const objects = db.objectStoreNames.contains(PACKAGE_OBJECTS)
         ? event.target.transaction.objectStore(PACKAGE_OBJECTS)
@@ -194,7 +206,10 @@ export async function openPackageStore(indexedDBFactory = globalThis.indexedDB, 
       db.onversionchange = () => db.close();
       resolve(db);
     });
-    request.onerror = finish(() => reject(request.error || new Error("cannot open Package Store")));
+    request.onerror = finish(event => {
+      if (missing) {event.preventDefault(); resolve(null);}
+      else reject(request.error || new Error("cannot open Package Store"));
+    });
     request.onblocked = finish(() => reject(new Error("Package Store open blocked")));
   });
 }
@@ -643,6 +658,25 @@ export async function readPackageObjectBySource(game, generationId, source, { in
     const normalized = normalizeStoredPackageObject(object);
     return normalized ? { fileId, declaration: generation.descriptor.files[fileId], objectId, ...normalized } : null;
   }, indexedDBFactory);
+}
+
+export async function readPackageLeaseIds(game, { indexedDBFactory = globalThis.indexedDB, now = Date.now() } = {}) {
+  assertGame(game);
+  const db = await openPackageDatabase(indexedDBFactory, { existingOnly: true });
+  if (!db) return [];
+  try {
+    if (!db.objectStoreNames.contains(PACKAGE_LEASES)) return [];
+    const transaction = db.transaction([PACKAGE_LEASES], "readonly");
+    const [leases] = await Promise.all([
+      requestResult(transaction.objectStore(PACKAGE_LEASES).getAll()),
+      transactionDone(transaction),
+    ]);
+    return leases.filter(lease => lease?.game === game && lease.generationId &&
+      typeof lease.leaseId === "string" && lease.leaseId && now - (Number(lease.updatedAt) || 0) < LEASE_STALE_MS)
+      .map(lease => lease.leaseId);
+  } finally {
+    db.close();
+  }
 }
 
 export async function retainPackageGeneration(game, generationId, { leaseId, now = Date.now(), indexedDBFactory } = {}) {
