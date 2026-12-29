@@ -31,7 +31,7 @@ async function harness({multiplayer=true,holdInitialization=false,withPractice=f
     body:events({style:{},appendChild:node=>overlays.push(node)}),
     createElement:()=>({style:{},setAttribute(){}}),querySelector:selector=>nodes[selector]??null});
   const location=new URL('http://localhost/runtime/th10.html?runtimeEpoch=23&managedData=1&gameGeneration=g1&runtimeVariant='+(multiplayer?'multiplayer':'normal'));
-  if(temporarySave)location.searchParams.set('temporarySave','1');
+  if(temporarySave)location.searchParams.set('temporarySave',temporarySave===true?'1':temporarySave);
   const window=events({}),frame={isConnected:true,contentDocument:document,contentWindow:window};
   window.frameElement=frame;
   const parent={location,document:{querySelector:()=>null},postMessage(message){
@@ -392,4 +392,21 @@ test('the primary room retains its normal writable save mount',async()=>{
   await h.request({command:'remove',path:'th10.cfg'});
   assert.equal((await h.request({command:'sync'})).temporarySave,undefined);
   assert.equal(count(h,'sync'),4);
+});
+
+test('invalid temporary parameters and failed reads stop before preview or file commands',async()=>{
+  for(const temporarySave of ['bad',true]){
+    const h=await harness({temporarySave,indexedDB:{open(){throw Error('storage unavailable');}}});
+    await until(()=>h.errors.length,'temporary room error');
+    assert.match(h.errors[0],temporarySave===true?/临时存档.*storage unavailable/:/临时存档参数/);
+    assert(!h.notifications.some(m=>m.event==='ready'));
+    assert.equal(h.notifications.filter(m=>m.event==='error').length,1);
+    h.send({command:'prepare-room'});
+    h.send({command:'sync'});
+    await settle();
+    assert.equal(count(h,'mount'),0);
+    assert.equal(count(h,'sync'),0);
+    assert.equal(h.native.opens,0);
+    assert.equal(h.errors.length,1);
+  }
 });
