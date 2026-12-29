@@ -8,7 +8,7 @@ import {bindOutsideTouches} from './eagler-host.mjs';
 import {exportReplayName,importReplayName} from './motion-replay.mjs';
 import {normalizeOptions,applyTouchOptions,touchControls,suspendRuntimeAudio,resumeRuntimeAudio,directTouch,ensureSharedFontAlias,installResources as installHostResources,observeMusicWrites,mountManagedData,isSupersededRuntimeError} from './eagler-host.mjs';
 import {initializeSaveStorage,migrateLegacySaves} from './save-storage.mjs';
-import {validateMultiplayerOptions,configureMultiplayer,updateNetworkDiagnostics,networkError} from './multiplayer-host.mjs';
+import {multiplayerRuntimeIdentity,validateMultiplayerOptions,configureMultiplayer,updateNetworkDiagnostics,networkError} from './multiplayer-host.mjs';
 // BEGIN GENERATED SPECTATOR PLAYBACK
 // Generated from eagler-common/browser/spectator-playback.mjs.
 // Native playback owns every cursor and restore. The shell only transports
@@ -577,12 +577,10 @@ const initialized=(async()=>{
  if(!Number.isSafeInteger(epoch)||epoch<=0)throw Error('Invalid runtimeEpoch navigation binding');
  if(multiplayerRuntime){
   const manifest=await fetch('./manifest.json').then(response=>{if(!response.ok)throw Error('Missing TH08 Runtime manifest');return response.json();});
-  const directory=new URL('.',location.href).pathname.split('/').filter(Boolean).at(-1)||'';
-  const sha=/^[a-f0-9]{64}$/i.test(directory)?directory:manifest?.execution?.sha256;
-  runtimeBuildIdentity=sha;runtimeWasmIdentity=manifest?.execution?.sha256||'';
-  if(typeof sha!=='string'||!/^[a-f0-9]{64}$/i.test(sha))throw Error('Invalid TH08 Runtime build identity');
-  runtimeBuildWords=Array.from({length:4},(_,i)=>Number.parseInt(sha.slice(i*8,i*8+8),16)>>>0);
-  if(!runtimeBuildWords.some(Boolean))throw Error('Empty TH08 Runtime build identity');
+  const identity=multiplayerRuntimeIdentity(manifest,location.href);
+  runtimeBuildIdentity=identity.generation;
+  runtimeWasmIdentity=identity.sha256;
+  runtimeBuildWords=identity.buildWords;
  }
  let audioContext;try{audioContext=parent.__touhouAudioContext||parent.__th10AudioContext;}catch{}
  Module=await createModule({canvas,noInitialRun:true,resetBrowserKeyboard:()=>keyboard.clear(),...(audioContext?{SDL3:{audioContext}}:{}),print:console.log,printErr:console.error,
