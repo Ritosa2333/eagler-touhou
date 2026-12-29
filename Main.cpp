@@ -13,7 +13,6 @@
 #include <eagler/netplay/RoomHost.hpp>
 #include <algorithm>
 #include <cstdio>
-#include <cstdlib>
 #include <cstring>
 #include <deque>
 #include <stdexcept>
@@ -66,13 +65,13 @@ class Room final : public FrameSource {
     std::deque<Packet> pending;
     Uint64 received = 0;
     bool publishing = false;
-    const bool trace = std::getenv("TH19_TEST_ROOM_TRACE") != nullptr;
     Word reported = 0;
 
     void progress(Word confirmed) {
-        if (trace && confirmed >= reported + 60) {
+        if (confirmed >= reported + 60) {
             reported = confirmed;
-            std::printf("TH19_ROOM_FRAME %s %u\n", observer ? "observer" : "player", confirmed);
+            SDL_LogDebug(SDL_LOG_CATEGORY_APPLICATION, "TH19_ROOM_FRAME %s %u",
+                         observer ? "observer" : "player", confirmed);
         }
     }
 
