@@ -61,7 +61,7 @@ class GameSettingScope {
       '$name.${defaultTargetPlatform.name}';
 
   Future<void> write(Map<String, dynamic> data) =>
-      _storage.setString(_key, jsonEncode(data));
+      _storage.commitString(_key, jsonEncode(data));
 
   // Publish the selector last so a failed copy never activates a partial profile.
   Future<void> _snapshotInputs(Map<String, dynamic> shared) async {

@@ -197,7 +197,10 @@ class GamePreferenceStore {
       }
       if (volume != null ||
           keys.any((key) => !GameSettingScope.deviceKeys.contains(key))) {
-        await _storage.setString(GameSettingScope.global, jsonEncode(shared));
+        await _storage.commitString(
+          GameSettingScope.global,
+          jsonEncode(shared),
+        );
       }
     }
     if (volume != null && keys.isNotEmpty) _volumeRevision.value++;
