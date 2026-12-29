@@ -176,6 +176,22 @@ test('iOS owns native touch sequence and HUD does not refocus an active movement
   f.iosEvent('directSurface', 'touchend', [contact]); f.pointer('bomb', 'pointerdown'); assert.equal(f.refocused(), 1);
   assert.deepEqual(f.sent.filter(x => x.command === 'direct-touch').map(x => x.type), ['down', 'up']);
 });
+test('iOS compatibility pointer IDs cannot move or release a different native touch', () => {
+  const f = fixture({ios: true});
+  const a = {identifier: 1, clientX: 110, clientY: 320};
+  const b = {identifier: 2, clientX: 310, clientY: 320};
+  f.iosEvent('directSurface', 'touchstart', [a, b]);
+  const [first, second] = f.sent;
+  // The PointerEvent for a can have the same numeric ID as Touch b.
+  for (const type of ['pointermove', 'pointerup', 'pointercancel', 'lostpointercapture']) {
+    f.pointer('directSurface', type, {pointerId: 2, clientX: 145});
+  }
+  f.iosEvent('directSurface', 'touchmove', [{...a, clientX: 145}]);
+  f.iosEvent('directSurface', 'touchend', [a, b]);
+  assert.deepEqual(f.sent.map(m => [m.type, m.id]), [
+    ['down', first.id], ['down', second.id], ['move', first.id], ['up', first.id], ['up', second.id],
+  ]);
+});
 test('zoom path remeasures moving frame and uses same direct stream', () => {
   const f = fixture(); f.zoom(true); f.pointer('directSurface', 'pointerdown'); f.pointer('directSurface', 'pointermove'); f.pointer('directSurface', 'pointerup');
   assert.equal(f.measures(), 3); assert.deepEqual(f.zoomCalls, [['down', 1], ['move', 1], ['up', 1]]);

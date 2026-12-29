@@ -27,15 +27,21 @@ export function bindPlayerDirectTouch({surface, frame, ios, zoom, context, allow
     return {x: (event.clientX - rect.left) / rect.width, y: (event.clientY - rect.top) / rect.height};
   }
   const zoomInput = (touch: Touch): GameZoomPointerInput => ({pointerId: touch.identifier, pointerType: 'touch', clientX: touch.clientX, clientY: touch.clientY, currentTarget: surface});
-  on('pointerdown', event => {
-    if ((ios && event.pointerType === 'touch') || surface.hidden || !allowed() || points.has(event.pointerId)) return;
+  function onPointer(type: 'pointerdown' | 'pointermove' | 'pointerup' | 'pointercancel' | 'lostpointercapture',
+    listener: (event: PointerEvent) => void) {
+    // iOS uses Touch.identifier. A compatibility PointerEvent can carry the
+    // same numeric ID as a different touch throughout the gesture.
+    on(type, event => {if (!ios || event.pointerType !== 'touch') listener(event);});
+  }
+  onPointer('pointerdown', event => {
+    if (surface.hidden || !allowed() || points.has(event.pointerId)) return;
     const p = point(event, points.size === 0 || zoom.isActive()); if (!p) return;
     event.preventDefault(); const contact = {id: nextId--, ...p}; points.set(event.pointerId, contact);
     try {surface.setPointerCapture(event.pointerId);} catch {}
     if (zoom.isActive()) zoom.beginPointer(event);
     postDirectTouch(context(), 'down', contact);
   });
-  on('pointermove', event => {
+  onPointer('pointermove', event => {
     const contact = points.get(event.pointerId); if (!contact) return;
     const p = point(event, zoom.isActive()); if (!p) return;
     event.preventDefault(); Object.assign(contact, p); if (zoom.isActive()) zoom.movePointer(event);
@@ -60,7 +66,7 @@ export function bindPlayerDirectTouch({surface, frame, ios, zoom, context, allow
     else postDirectTouch(runtime, 'up', contact);
     if (!points.size) invalidate();
   }
-  on('pointerup', release); on('pointercancel', release); on('lostpointercapture', release);
+  onPointer('pointerup', release); onPointer('pointercancel', release); onPointer('lostpointercapture', release);
   on('touchstart', event => {
     if (!ios || surface.hidden || !allowed()) return; event.preventDefault();
     for (const touch of Array.from(event.changedTouches)) {
