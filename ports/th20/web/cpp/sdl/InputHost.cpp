@@ -6,6 +6,7 @@
 // state; APIs that have no browser meaning report honest absence (XInput and
 // WinMM joysticks stay unconnected).
 #include "../../../src/input/input.hpp"
+#include "../../../src/key_config/key_config.hpp"
 #include "../../../src/program_entry/program_entry.hpp"
 #include "../../../src/game_session/session.hpp"
 #include "../../../src/player_entity/owner.hpp"
@@ -275,7 +276,19 @@ void sample_native_input() {
     playback_escape_ticks = 0;
     const auto sample = gestures.sample(state, SDL_GetTicks(), (synthetic_keys[16] & 0x80) != 0,
         (synthetic_keys[37] | synthetic_keys[38] | synthetic_keys[39] | synthetic_keys[40]) & 0x80);
-    std::memcpy(touch_keys, sample.keys, sizeof(touch_keys));
+    // Gestures use default virtual keys to name actions. Translate into a
+    // separate set so swapping two bindings never also presses the old key.
+    std::memset(touch_keys, 0, sizeof touch_keys);
+    const auto& defaults = key_config::default_bindings();
+    const auto& bindings = controller ? controller->mappings[0] : defaults;
+    const auto press_vk = [](std::uint32_t vk) { if (vk && vk < 256) touch_keys[vk] = true; };
+    for (unsigned n = 0; n < std::size(defaults.keyboard); ++n)
+        if (sample.keys[defaults.keyboard[n]]) press_vk(bindings.keyboard[n]);
+    touch_keys[17] = touch_keys[17] || sample.keys[17]; // fixed dialogue shortcut
+    if (state.context != 1) {
+        if (sample.keys[90]) press_vk(0x0d); // fixed confirm, in addition to Shoot
+        if (sample.keys[27]) press_vk(bindings.keyboard[1]); // menu cancel also uses Bomb
+    }
     analog_active = false; analog_unlimited = false; analog_x = analog_y = 0.f;
     if (sample.motion && state.ready) {
         // Free-direction movement: the shared controller owns the reachable
@@ -298,22 +311,6 @@ void sample_native_input() {
         recorder && recorder->mode == 0 && recorder->frame == -1 &&
         program_entry::graphics_state.field_0b18)
         platform::set_unlimited_touch_used(false);
-    if (!state.ready) {
-        // Menu/dialogue/dialogue-skip contexts: the shared controller emits Z
-        // for a tap and Escape for a two-finger tap. TH20's menus read the
-        // configured shoot/bomb/menu actions (default Z / X / Escape), so mirror
-        // the pulse onto those bindings as well; Enter is a fixed confirm VK.
-        const auto* bindings = controller ? &controller->mappings[0] : nullptr;
-        const auto press_vk = [](std::uint32_t vk) { if (vk && vk < 256) touch_keys[vk] = true; };
-        if (sample.keys[90]) {
-            touch_keys[0x0d] = true;
-            if (bindings) press_vk(bindings->keyboard[0]);
-        }
-        if (sample.keys[27] && bindings) {
-            press_vk(bindings->keyboard[3]);
-            press_vk(bindings->keyboard[1]);
-        }
-    }
 }
 
 // Port-owned direct-touch source for the recovered movement (TouchMotion.hpp).
