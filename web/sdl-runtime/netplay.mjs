@@ -1,6 +1,6 @@
 import {ConfirmedTimeline,VersusReplayRunner} from './replay-session.mjs';
 import {PeerSocket} from './peer-socket.mjs';
-import {RollbackSession} from './rollback-session.mjs';
+import {RollbackSession,createBattleDriver,putFrame} from './rollback-session.mjs';
 import {nativeRollbackCore} from './native-adapter.mjs';
 import {th19StreamBegin,th19StreamFrame,th19StreamEnd,parseTh19StreamPacket,TH19_RECORDING_LIMITS} from './th19-recording.mjs';
 // The shared lobby supplies seats, characters and the authenticated relay URL.
@@ -11,8 +11,8 @@ const keyBits={KeyZ:1,Enter:1,NumpadEnter:1,KeyX:2,KeyC:4,ShiftLeft:8,ShiftRight
 const neutral=()=>({keys:0,direct:0,x:0,y:0});
 
 export class Netplay {
- constructor(core,{onStatus=()=>{},onClose=()=>{},onResult=()=>{},onBegin=()=>{},onConfirmed=()=>{},onEnd=()=>{},onPlayback=()=>{},onMatch=()=>{}}={}){
-  this.onMatch=onMatch;this.matchReported=false;this.core=core;this.onStatus=onStatus;this.onClose=onClose;this.onResult=onResult;
+ constructor(core,{frames,onStatus=()=>{},onClose=()=>{},onResult=()=>{},onBegin=()=>{},onConfirmed=()=>{},onEnd=()=>{},onPlayback=()=>{},onMatch=()=>{}}={}){
+  this.frames=frames;this.onMatch=onMatch;this.matchReported=false;this.core=core;this.onStatus=onStatus;this.onClose=onClose;this.onResult=onResult;
   this.onBegin=onBegin;this.onConfirmed=onConfirmed;this.onEnd=onEnd;this.confirmedFrames=0;this.replayFlush=Promise.resolve();
   this.onPlayback=onPlayback;this.spectatorRevision=0;
   this.connected=false;this.active=false;this.finished=false;this.prepared=false;
@@ -213,10 +213,12 @@ export class Netplay {
   const workStart=performance.now();
   for(let count=0;count<steps;++count){
    const own=this.local.get(this.frame),other=this.remote.get(this.frame);
+   putFrame(this.driver,this.frame,false,own);putFrame(this.driver,this.frame,true,other);
+   if(this.driver.prepare(this.frame)!==1)throw Error('TH19 lockstep frame unavailable');
    const [left,right]=this.side===0?[own,other]:[other,own];
    const present=count===steps-1;
    const result=this.core._th19_network_step(this.frame,left.keys,right.keys,left.x,left.y,right.x,right.y,left.direct,right.direct,+present);
-   if(!result)throw Error('对局输入帧不连续');
+   if(!result||!this.driver.finish(this.frame)||this.driver.confirmed()!==this.frame)throw Error('对局输入帧不连续');
    this.confirm(this.frame,left,right,{result,winner:this.core._th19_network_winner?.()??-1,played:!!this.core._th19_played_frames(),hash:(this.frame+1)%120===0?this.core._th19_network_hash()>>>0:null});
    this.local.delete(this.frame);this.remote.delete(this.frame);++this.frame;--this.budget;
    globalThis.__eaglerNetplayLanFrame=globalThis.__eaglerNetplayLanConfirmed=this.frame;
@@ -267,13 +269,14 @@ export class Netplay {
   if(!this.core._th19_network_set_rules(...c.rules)||!this.core._th19_network_begin(c.seed,c.difficulty,...c.characters))throw Error('无法开始所选角色对局');
   this.selecting=false;this.prepared=true;this.clear();
   this.selectionLocal.clear();this.selectionRemote.clear();
+  this.driver=createBattleDriver(this.frames,this.side,this.rollbackEnabled?8:0);
   if(this.rollbackEnabled)this.prepareRollback();
   for(let i=0;i<this.delay;++i){this.local.set(i,neutral());this.remote.set(i,neutral());}
   this.send(packet(2));this.activate();
  }
  prepareRollback(){
   this.rollbackCore=nativeRollbackCore(this.core,{present:()=>this.rollbackPresent!==false});
-  this.rollback=new RollbackSession(this.rollbackCore,{side:this.side,window:8,
+  this.rollback=new RollbackSession(this.rollbackCore,{driver:this.driver,side:this.side,window:8,
    commit:(frame,effects)=>{
     this.rollbackCore.commit(effects);const confirmed=frame+1;
     this.confirm(frame,effects.left,effects.right,effects);
@@ -450,7 +453,7 @@ export class Netplay {
   this.finishRecording(true);
   this.connected=false;this.active=false;clearInterval(this.timer);this.timer=null;
   this.socket?.close();this.clear();
-  this.rollback?.close();this.rollback=null;
+  this.rollback?.close();this.rollback=null;this.driver=null;
   if(this.prepared||this.selectionStarted)this.core._th19_network_end();
   globalThis.__eaglerNetplayLanActive=false;
   if(reason)this.onClose(reason);
