@@ -175,7 +175,7 @@ static void th09_network_spectator_frame(unsigned frame, unsigned left, unsigned
 #include <memory>
 #include <utility>
 #if TH09_DEVELOPMENT_HARNESS
-#include "../../tests/world-snapshot.hpp"
+#include "world-snapshot.hpp"
 #endif
 namespace th09::sdl {
 #ifndef __EMSCRIPTEN__

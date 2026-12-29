@@ -33,6 +33,7 @@ for (const port of [...ports].sort()) {
     const cached = new Date('2000-01-01T00:00:00Z');
     const game = port.replace(/-mp$/, '');
     const moved = existsSync(join(root, 'tests', game, 'web/cpp/core-exports.cpp'));
+    if (port === 'th09') assert.ok(moved, 'TH09 comparison fixtures must be present in tests/th09/web');
     const fixtures = moved ? '../../../tests/' + game + '/web' : 'tests';
     const entry = moved ? '../../../tests/runtime/wasi-comparison.mjs' : 'scripts/cpp/build.mjs';
     const env = {...process.env, TH_BUILD_JOBS: '1', EAGLER_TEST_PORT: port,
@@ -62,6 +63,9 @@ for (const port of [...ports].sort()) {
     const snapshot = fixtures + '/world-snapshot.hpp';
     write(graphics, '#define USE_PIXEL_HEADER 1');
     write(pixel, 'constexpr int format = 1;');
+    if (port === 'th09') {
+      write('cpp/game/Replay.cpp', '#if !TH09_REPLAY_DIAGNOSTICS\n#error missing_replay_diagnostics\n#endif');
+    }
     write(snapshot, 'constexpr int seed = 17;');
     write('cpp/game/Unused.hpp', '#error unused');
     write('cpp/game/Texture.hpp', `#include "../../../portable/sdl/GraphicsState.hpp"
@@ -94,7 +98,7 @@ for (const port of [...ports].sort()) {
       return sourceHashes;
     }
 
-    check([1, 17], 2);
+    check([1, 17], port === 'th09' ? 3 : 2);
     write(pixel, 'constexpr int format = 2;');
     assert.equal(check([2, 17], 1)[pixel], digest(readFileSync(resolve(web, pixel))));
     write(graphics, '#define USE_PIXEL_HEADER 0');

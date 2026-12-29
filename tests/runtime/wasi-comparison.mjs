@@ -23,5 +23,14 @@ await buildComparison(import.meta.filename, {
   game, wasm, report, web, workspace: checkout, compiler,
   fixture: resolve(fixtures, 'cpp/core-exports.cpp'),
   reportSharedHeaders: game === 'th11',
-  flagsFor: () => ({compile: ['-I' + web, '-DEAGLER_TEST_MULTIPLAYER=' + Number(multiplayer)]}),
+  bin: game === 'th09' ? process.env.WASI_SDK_BIN : undefined,
+  flagsFor(bin) {
+    const compile = ['-I' + web, '-DEAGLER_TEST_MULTIPLAYER=' + Number(multiplayer)];
+    if (game !== 'th09') return {compile};
+    const sysroot = resolve(bin, '../share/wasi-sysroot');
+    return {
+      compile: [...compile, '-DTH09_REPLAY_DIAGNOSTICS=1', '-isystem', resolve(sysroot, 'include/wasm32-wasip1/noeh/c++/v1')],
+      link: ['-L' + resolve(sysroot, 'lib/wasm32-wasip1/noeh')],
+    };
+  },
 });
