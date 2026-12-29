@@ -1,6 +1,7 @@
 #include <eagler/wasm/Export.hpp>
 #include "Renderer.hpp"
 #ifdef __ANDROID__
+#include <eagler/presentation/AndroidSurface.hpp>
 #include "../../desktop/Host.hpp"
 #include "PlayerFront.hpp"
 #include <eagler/presentation/AndroidFrontBuffer.hpp>
@@ -415,6 +416,9 @@ bool Renderer::commit(){if(!pending)return false;auto s=resolve(owner,pending);a
  const bool swapped=SDL_GL_SwapWindow(window);
 #endif
  if(!swapped){
+#ifdef __ANDROID__
+  if(eagler::presentation::RecoverAndroidSurface())return false;
+#endif
   failure=SDL_GetError();
   return false;
  }
