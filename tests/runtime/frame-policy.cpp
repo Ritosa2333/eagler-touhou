@@ -191,6 +191,25 @@ bool advance() {
     return result == Session::Tick::Advanced;
 }
 }
+#elif FRAME_GAME == 19
+#include "BattleInputs.hpp"
+namespace {
+bool advance() {
+    using namespace th19::native;
+    BattleInputs battle;
+    Match match;
+    std::array<Input, 2> inputs{};
+    bool speculative = false;
+    assert(battle.reset(match, 0) && battle.capture(0, {1}));
+    const bool advanced = battle.prepare(0, inputs, speculative);
+    if (advanced) {
+        assert(speculative && inputs[0] == Input{1} && inputs[1] == Input{});
+        assert(battle.timeline.Finish(battle.core, 0, battle.decision));
+        assert(battle.timeline.Confirmed(battle.core) == Netplay::INVALID_FRAME);
+    }
+    return advanced;
+}
+}
 #elif FRAME_GAME == 128
 // The exported functions are the exact entrypoints called by the author peer.
 // TH128 sends JSON, so this probe needs no binary packet fixture.
