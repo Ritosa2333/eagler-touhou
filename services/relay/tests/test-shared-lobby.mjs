@@ -88,11 +88,19 @@ try {
   }
 
   const otherRoom = 'th09mp-19283746';
-  const collision = attempt(port, `room=${otherRoom}&lobby=collision_client&member=collision_member&intent=create`);
-  const collisionClosed = once(collision,'close');
-  const collisionError = await nextMessage(collision, message => message.type === 'error', 'global room code conflict');
-  assert.match(collisionError.error,/房间号已被使用/);
-  assert.equal((await collisionClosed)[0],4007);
+  for (const [target, intent, expected] of [
+    [otherRoom, 'create', /房间号已被使用/],
+    [room, 'create', /房间号已被使用/],
+    ['th08mp-81927364', 'join', /房间已关闭/],
+    [room + '&roomInstance=old-room', 'join', /房间已关闭/],
+  ]) {
+    const rejected = attempt(port, `room=${target}&lobby=collision_client&member=collision_member&intent=${intent}`);
+    const closed = once(rejected, 'close');
+    const error = await nextMessage(rejected, message => message.type === 'error', `${intent} ${target}`);
+    assert.match(error.error, expected);
+    assert.equal(error.code, 'room-unavailable', 'the localized close owns the notice');
+    assert.deepEqual((await closed).map(String), ['4007', 'room unavailable']);
+  }
 
   const wrongGame = attempt(port, `room=${otherRoom}&lobby=lookup_client&member=lookup_member&intent=join`);
   const redirected = await nextMessage(wrongGame, message => message.type === 'room-product', 'resolve room across titles');

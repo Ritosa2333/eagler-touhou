@@ -2385,6 +2385,16 @@ function publishRoomChatStatus(socket, room, clientId) {
     .catch(() => publish({registered:false}));
 }
 
+function rejectUnavailableRoom(socket, intent) {
+  // The launcher localizes the terminal close. Older clients still use the text.
+  sendLobby(socket, {
+    type: 'error',
+    code: 'room-unavailable',
+    error: intent === 'create' ? '房间号已被使用，请重新创建。' : '房间已关闭，请返回大厅刷新。',
+  });
+  socket.close(4007, 'room unavailable');
+}
+
 function handleLobbyConnection(socket, roomId, clientId, memberId, intent, initialPolicy, handoff = null) {
   if (swarmAvailable) void swarmWorkers.refresh().then(() => {
     const room = rooms.get(roomId);
@@ -2394,8 +2404,7 @@ function handleLobbyConnection(socket, roomId, clientId, memberId, intent, initi
   const current = roomCodes.get(code);
   if (current && current !== roomId) {
     if (intent === 'create') {
-      sendLobby(socket, {type: 'error', error: '房间号已被使用，请重新创建。'});
-      socket.close(4007, 'room unavailable');
+      rejectUnavailableRoom(socket, intent);
     } else {
       const spectator = roomDirectory.memberIdFor(current, clientId) === memberId &&
         rooms.get(current)?.lobby.spectators.has(clientId);
@@ -2434,11 +2443,7 @@ function handleLobbyConnection(socket, roomId, clientId, memberId, intent, initi
       !existing.lobbyClients.has(clientId) &&
       lobbySeatOf(existing, clientId) < 0)
   ) {
-    sendLobby(socket, {
-      type: 'error',
-      error: intent === 'join' ? '房间已关闭，请返回大厅刷新。' : '房间号已被使用，请重新创建。',
-    });
-    socket.close(4007, 'room unavailable');
+    rejectUnavailableRoom(socket, intent);
     return;
   }
   if (handoff) {
@@ -3709,10 +3714,8 @@ server.on('connection', (socket, request) => {
   // Fresh invitations resolve by code. Recovery is bound to one room lifetime.
   const expectedRoom = url.searchParams.get('roomInstance');
   if (expectedRoom !== null && rooms.get(roomCodes.get(roomCode) ?? roomId)?.roomInstance !== expectedRoom) {
-    if (lobbyClient) {
-      sendLobby(socket, {type: 'error', code: 'room-unavailable', error: '房间已关闭，请返回大厅刷新。'});
-      socket.close(4007, 'room unavailable');
-    } else socket.close(1008, 'room unavailable');
+    if (lobbyClient) rejectUnavailableRoom(socket, 'join');
+    else socket.close(1008, 'room unavailable');
     return;
   }
   if (/^[A-Za-z0-9_-]{1,64}$/.test(roomId) && /^[A-Za-z0-9_-]{8,64}$/.test(lobbyClient)) {

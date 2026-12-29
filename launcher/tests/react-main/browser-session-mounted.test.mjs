@@ -4159,6 +4159,9 @@ for (const locale of ['en', 'zh-CN']) for (const code of [4004, 4007, 4008, 4009
     const {f, session, socket} = await actualTerminalRoom({fromDirectory, locale});
     const expected = pinnedTerminalClose({code, fromDirectory: true, locale}), feedback = captureTerminalFeedback(session);
     const writesBefore = f.sessionStorage.writes.length, removesBefore = f.sessionStorage.removals.length;
+    if (code === 4007) await React.act(async () => {
+      socket.message({type: 'error', code: 'room-unavailable', error: '房间已关闭，请返回大厅刷新。'});
+    });
     await React.act(async () => {socket.close(code);});
     await until(() => session.room.service.getSnapshot().room === null && currentUrl().startsWith('/lobby.html'), 'terminal departure returns to its fixed lobby parent');
     await tick(); feedback.unsubscribe();
