@@ -30,7 +30,10 @@ struct Box {float x=0,y=0,w=0,h=0,scale=1,priority=0;bool visible=false;
     bool Contains(float px,float py,float radius=12)const{
         if(!visible||px<x||py<y||px>=x+w||py>=y+h)return false;
         radius=std::min({radius,w/2,h/2});
-        const float dx=px-std::clamp(px,x+radius,x+w-radius),dy=py-std::clamp(py,y+radius,y+h-radius);
+        // Clamp locally. Adding the origin before subtracting a fractional
+        // radius can round the upper bound below the lower one on circles.
+        const float dx=px-x-std::clamp(px-x,radius,w-radius);
+        const float dy=py-y-std::clamp(py-y,radius,h-radius);
         return dx*dx+dy*dy<=radius*radius;
     }};
 struct Contact {int id;Control control;float x,y;};

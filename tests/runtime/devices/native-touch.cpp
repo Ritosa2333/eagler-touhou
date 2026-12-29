@@ -168,7 +168,7 @@ static void defaults(int width, int height, SDL_Rect safe, float left, float top
     SDL_DestroyWindow(window);
 }
 
-static void joystick(int width, int height, SDL_Rect safe, float left, float top, float scale) {
+static void joystick(int width, int height, SDL_Rect safe, float left, float top, float scale, float diameter = 168) {
     insetsArea = safe;
     auto* window = SDL_CreateWindow("Joystick controls", width, height, SDL_WINDOW_OPENGL);
     assert(window);
@@ -198,7 +198,7 @@ static void joystick(int width, int height, SDL_Rect safe, float left, float top
         return finger(SDL_EVENT_FINGER_DOWN, id, x, y);
     };
     // The left thumb may keep moving while the right uses any action.
-    const auto stickY = std::min(height - 12, safe.y + safe.h) - 93;
+    const auto stickY = std::min(height - 12, safe.y + safe.h) - 9 - diameter / 2;
     const auto stick = press(1, 150, stickY);
     assert(stick.joystickX > 0 && !stick.joystickY && !stick.bomb);
     const auto action = [&](int id, float x, float y) {
@@ -291,6 +291,10 @@ int main() {
         joystick(960, 540, {0, 36, 888, 504}, 549, 126, 1.5f);
         assert(Configure(path.c_str(), {FireMode::Held}));
         joystick(960, 405, {0, 36, 960, 297}, 861 - 168 * 279.f / 228, 45, 279.f / 228);
+        // At 180dp the rows stack above the stick and both circles have
+        // fractional logical diameters. Exercise the rounded hit regions.
+        assert(Configure(path.c_str(), {FireMode::Held}));
+        joystick(270, 960, {0, 36, 270, 852}, 21, 715 - 228 * 228.f / 168, 228.f / 168, 152);
     }
     // TH03 sends U+21E7 for its held Shift button. Test the actual ImGui atlas
     // so a font fallback to '?' cannot pass by matching the configured text.
