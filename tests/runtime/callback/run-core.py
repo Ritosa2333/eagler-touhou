@@ -67,7 +67,13 @@ def native_cases(game):
         }
     else:
         replay.append("src/pbg4/Lzss.cpp")
-        local = {"lzss": [tests / "lzss-test.cpp", "src/pbg4/Lzss.cpp"]}
+        local = {
+            "lzss": [tests / "lzss-test.cpp", "src/pbg4/Lzss.cpp"],
+            "missile": [*MULTIPLAYER, "-flto", tests / "missile-test.cpp", "src/Player.cpp", "src/Rng.cpp"],
+            "texture": [*MULTIPLAYER, "-flto", "-Ivendored/SDL_image/include", "-Ivendored/SDL_ttf/include",
+                        tests / "texture-test.cpp", "src/AnmManager.cpp", "src/AnmVm.cpp",
+                        "src/TextHelper.cpp", "src/Localization.cpp"],
+        }
     return {
         **local,
         "replay-ordinary": replay,
@@ -76,14 +82,6 @@ def native_cases(game):
         "netplay-input": [*MULTIPLAYER, tests / "netplay-input-test.cpp", INPUT],
         "netplay-side-effects": [tests / "netplay-side-effects-test.cpp", effects],
     }
-
-
-def scripts(game):
-    result = {"cooperative-rules": [HERE.parent / "cooperative-rules.py", game]}
-    if game == "th07":
-        for name in ("multiplayer-localization-texture-slot", "texture-binding-contract"):
-            result[name] = [f"audit/source-contracts/{name}-test.py"]
-    return result
 
 
 def main():
@@ -100,7 +98,7 @@ def main():
     checks = {}
     if args.toolchain == "native":
         suite.update(native_cases(args.game))
-        checks = scripts(args.game)
+        checks = {"cooperative-rules": [HERE.parent / "cooperative-rules.py", args.game]}
     names = [*checks, *suite]
     if args.list:
         print(json.dumps(names))

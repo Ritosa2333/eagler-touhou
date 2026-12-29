@@ -175,7 +175,9 @@ jobs:
         bun-version-file: launcher/.bun-version
     - run: bun run install:locked
       working-directory: launcher
-    - run: git submodule update --init --depth=1 -- ':(glob)ports/*/vendored/SDL'
+    - run: >-
+        git submodule update --init --depth=1 -- ':(glob)ports/*/vendored/SDL'
+        ports/th07/vendored/SDL_image ports/th07/vendored/SDL_ttf
     - name: Set up the Web game compilers
       run: |
         sudo apt-get update -qq
