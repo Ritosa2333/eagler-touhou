@@ -70,6 +70,9 @@
 #define TH19_EXPORT(name) __attribute__((export_name(name)))
 #else
 #include "NativeHost.hpp"
+#ifdef _WIN32
+#include <filesystem>
+#endif
 #include <eagler/audio/LauncherVolume.hpp>
 #include <eagler/input/LauncherGamepad.hpp>
 #include <eagler/input/NativeTouch.hpp>
@@ -323,11 +326,20 @@ struct AudioEngine {
         char path[256];
         auto v = std::make_unique<AudioVoice>();
         ma_decoder_config cfg = ma_decoder_config_init(ma_format_f32, 2, 44100);
+        const auto open_music=[&] {
+            const auto selected=host_path(path);
+            if(selected.empty())return false;
+#ifdef _WIN32
+            return ma_decoder_init_file_w(std::filesystem::u8path(selected).c_str(),&cfg,&v->decoder)==MA_SUCCESS;
+#else
+            return ma_decoder_init_file(selected.c_str(),&cfg,&v->decoder)==MA_SUCCESS;
+#endif
+        };
         snprintf(path, sizeof path, "%s.ogg", base);
-        if (ma_decoder_init_file(host_path(path).c_str(), &cfg, &v->decoder) != MA_SUCCESS) {
+        if (!open_music()) {
             SDL_Log("[th19-audio] ogg decode failed: %s", path);
             snprintf(path, sizeof path, "%s.wav", base);
-            if (ma_decoder_init_file(host_path(path).c_str(), &cfg, &v->decoder) != MA_SUCCESS) { SDL_Log("[th19-audio] wav decode also failed: %s", path); return false; }
+            if (!open_music()) { SDL_Log("[th19-audio] wav decode also failed: %s", path); return false; }
         } else { SDL_Log("[th19-audio] ogg decode OK: %s", path); }
         v->decoded = true;
         ma_data_source_set_loop_point_in_pcm_frames(&v->decoder, intro / align, total / align);

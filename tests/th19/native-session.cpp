@@ -34,6 +34,7 @@ int main(int argc, char **argv) try {
     th19::native::Session session;
     require(session.open(argc, argv, 123456), "cannot open supplied DATA");
     require(th19::native::host_path("/save/../th19.dat").empty(), "save escaped its root");
+    require(th19::native::host_path("/music/th19_01.ogg").empty(), "disabled music retained its source");
     require(th19::native::host_path("/title.anm").empty(), "loose asset shadowed DATA");
     th19_record_begin();
     for (unsigned i = 0; i < 6; ++i)

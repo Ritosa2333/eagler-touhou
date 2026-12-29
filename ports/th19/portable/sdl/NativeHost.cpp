@@ -20,11 +20,6 @@ struct Options {
 } paths;
 
 const bool *sampled = nullptr;
-std::string parent(const std::string &path) {
-    const auto slash = path.find_last_of("/\\");
-    return slash == std::string::npos ? "." : path.substr(0, slash);
-}
-
 bool parse(int argc, char **argv) {
     paths = {};
     for (int i = 1; i < argc; ++i) {
@@ -51,7 +46,7 @@ bool parse(int argc, char **argv) {
     if (paths.archive.empty())
         paths.archive = paths.content + "/th19.dat";
     if (paths.music.empty())
-        paths.music = parent(paths.archive) + "/music/ogg";
+        paths.music = paths.content + "/music";
     SDL_PathInfo info{};
     if (!SDL_GetPathInfo(paths.archive.c_str(), &info) || info.type != SDL_PATHTYPE_FILE ||
         info.size < 16 || info.size > 512 * 1024 * 1024)
@@ -98,11 +93,7 @@ std::string host_path(const char *name) {
     if (key == "/th19.dat")
         return paths.archive;
     if (key == "/msgothic.ttc" || key == "/msgothic.ttf") {
-#ifdef __ANDROID__
-        return std::string("fonts") + name;
-#else
         return paths.content + "/fonts" + name;
-#endif
     }
     if (key.substr(0, 6) != "/save/" && key.substr(0, 7) != "/music/")
         return {};
