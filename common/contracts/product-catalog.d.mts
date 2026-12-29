@@ -745,7 +745,7 @@ export declare const PRODUCT_GAMES: Readonly<{
                 character: 1;
                 shot: 2;
             }>)[];
-            peerTransportGlobal: "__th11PeerTransport";
+            peerTransportGlobal: "__th11PeerTransport"; waitOnInputLoss: true;
             spectator: true;
             titleRoomEntry: false;
         }>;
@@ -1026,7 +1026,7 @@ export declare const PRODUCT_GAMES: Readonly<{
                 character: number;
                 shot: 0;
             }>[];
-            peerTransportGlobal: "__th15PeerTransport"; chapterReward:true; nativeTag: "th15mp"; spectatorReplayPrefix: "th15mp";
+            peerTransportGlobal: "__th15PeerTransport"; waitOnInputLoss: true; chapterReward:true; nativeTag: "th15mp"; spectatorReplayPrefix: "th15mp";
             spectator: true;
             titleRoomEntry: false;
         }>;
@@ -1920,7 +1920,7 @@ export declare function createLocalProductManifest(): {
                     character: 1;
                     shot: 2;
                 }>)[];
-                peerTransportGlobal: "__th11PeerTransport";
+                peerTransportGlobal: "__th11PeerTransport"; waitOnInputLoss: true;
                 spectator: true;
                 titleRoomEntry: false;
             }>;
@@ -2008,7 +2008,7 @@ export declare function createLocalProductManifest(): {
                     character: number;
                     shot: 0;
                 }>[];
-                peerTransportGlobal: "__th15PeerTransport"; chapterReward:true; nativeTag: "th15mp"; spectatorReplayPrefix: "th15mp";
+                peerTransportGlobal: "__th15PeerTransport"; waitOnInputLoss: true; chapterReward:true; nativeTag: "th15mp"; spectatorReplayPrefix: "th15mp";
                 spectator: true;
                 titleRoomEntry: false;
             }>;
