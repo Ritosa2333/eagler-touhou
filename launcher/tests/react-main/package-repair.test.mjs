@@ -5,6 +5,7 @@ import {resolve} from 'node:path';
 import {fileURLToPath, pathToFileURL} from 'node:url';
 import {build} from 'esbuild';
 import {IDBFactory, IDBKeyRange} from 'fake-indexeddb';
+import {zipSync, strToU8} from 'fflate';
 import {authoredSourcesPlugin} from './authored-sources.mjs';
 
 const project = fileURLToPath(new URL('../../', import.meta.url));
@@ -22,6 +23,7 @@ beforeAll(async () => {
     export {installPackageFromAcquisition} from './package/package-installer.mjs';
     export {repairInstalledPackage, installPublishedPackage} from './package/package-launcher.mjs';
     export {createPackageAcquisition} from './app/services/package-acquisition.ts';
+    export {prepareLanguagePack} from './app/services/language-pack.ts';
     export {sha256Hex} from './package/package-integrity.mjs';
   `}, outfile, bundle: true, format: 'esm', platform: 'node', packages: 'external',
     plugins: [authoredSourcesPlugin(project)]});
@@ -115,6 +117,40 @@ test('DATA-import policy rejects remote repair before requesting publication or 
   assert.equal((await api.store.readCurrentPackageGeneration('th06')).generation.id,installed.generation.id);
 });
 const request = {productId: 'th06', music: 'none', language: 'ja'};
+
+for (const state of ['valid', 'evicted', 'corrupt', 'truncated']) test(`background upgrade after language preparation (${state} cache)`, async () => {
+  const installed = await install(), next = descriptor('package-b'), language = 'lang_zh-hans';
+  const manifest = {schema: 'eagler-touhou/thcrap-static-pack/1', game: 'th06', language, runtimeVersion: 'test', files: []};
+  const archive = zipSync({'manifest.json': strToU8(JSON.stringify(manifest))});
+  const sha256 = await api.sha256Hex(archive), source = 'packs/zh.zip';
+  next.files.zh = {source, target: '/__eagler/language/lang_zh-hans.zip', bytes: archive.length, revision: sha256.slice(0, 16), sha256};
+  next.components.language = {type: 'language', entries: [{id: language, file: 'zh'}]};
+  const published = publication(next), downloads = [], cache = new Map(), previous = globalThis.caches;
+  const fetchImpl = async input => {
+    const url = new URL(input);
+    if (url.pathname !== '/' + source) return published.fetchImpl(input);
+    downloads.push(url.search);
+    return new Response(archive);
+  };
+  globalThis.caches = {open: async name => ({
+    match: async key => cache.get(name + key.url),
+    put: async (key, response) => cache.set(name + key.url, response),
+  })};
+  try {
+    await api.prepareLanguagePack({game: 'th06', baseUrl, translate: key => key, fetchImpl,
+      entry: {id: language, pack: {url: source, bytes: archive.length, sha256}}});
+    if (state === 'evicted') cache.clear();
+    if (state === 'corrupt' || state === 'truncated') cache.set(cache.keys().next().value,
+      new Response(state === 'corrupt' ? new Uint8Array(archive.length) : archive.slice(1)));
+    await acquisition({...published, fetchImpl}).startBackgroundUpdate(installed, {...request, language});
+    assert.deepEqual(downloads, state === 'valid' ? ['?v=' + sha256] : ['?v=' + sha256, '']);
+    const {generation} = await api.store.readCurrentPackageGeneration('th06');
+    assert.equal(generation.descriptor.revision, 'package-b');
+    assert.ok(await api.store.verifyPackageObject(generation.files.zh.objectId, archive.length, sha256));
+  } finally {
+    if (previous === undefined) delete globalThis.caches; else globalThis.caches = previous;
+  }
+});
 
 test('healthy installed resources launch offline without consulting the publication', async () => {
   const installed = await install();

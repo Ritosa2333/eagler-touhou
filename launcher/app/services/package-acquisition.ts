@@ -25,6 +25,7 @@ import {createRawDataImportPackageDescriptor, rawDataImportHashMatches, rawDataI
 import {replaceTh128RetailLanguage, retailRequiredFiles, retailFontTargets, retailSupplementalTargets} from '../../src/launcher/retail-package.mjs';
 import type {RetailInput} from './retail-package';
 import {sha256Hex} from '../../src/launcher/sha256.mts';
+import {LANGUAGE_PACK_CACHE, languagePackCacheKey} from '../../src/launcher/offline-language-index.mts';
 import type {Translate} from '../i18n';
 import {GameDataAcquisitionError} from './game-data-acquisition';
 import {runtimeOggFileIds} from './game-music-selection';
@@ -967,7 +968,19 @@ export function createPackageAcquisition({metadata, baseUrl, translate: t, fetch
       if (current.generation?.id !== installed.generation!.id) return;
       const result = await installPublished(game, {catalog, catalogUrl:publicationUrl, gameVersion:request.gameVersion ?? 'original', addComponents:[], preserveLocalSource:true,
         expectedGenerationId:installed.generation!.id,
-        fetchImpl:getPackageFetch(game), preferredLanguage:request.language});
+        fetchImpl:getPackageFetch(game), preferredLanguage:request.language,
+        async readCachedFile(descriptor, fileId) {
+          if (!descriptor.components.language?.entries?.some(entry => entry.id === request.language && entry.file === fileId)) return null;
+          const {bytes, sha256} = descriptor.files[fileId];
+          if (bytes == null || !sha256) return null;
+          try {
+            const cache = await globalThis.caches?.open(LANGUAGE_PACK_CACHE);
+            const response = await cache?.match(languagePackCacheKey(game, request.language, sha256, baseUrl));
+            if (!response?.ok) return null;
+            const data = await response.arrayBuffer();
+            return await packageObjectMatches({data}, bytes, sha256) ? data : null;
+          } catch {return null;}
+        }});
       if (result.generation.descriptor.revision !== published.revision) throw new Error('Downloaded Package does not match its publication');
       await installedChanged(game);
       request.onUpdateReady?.();

@@ -1,7 +1,7 @@
 import {readPackageObject} from '../../package/package-store.mjs';
 import {resolveLanguagePackSource, type LanguageCatalogEntry, type RemoteLanguagePackSource} from '../../src/launcher/language-catalog.mts';
 import {validateStaticLanguagePackEntries} from '../../src/launcher/language-pack-validation.mts';
-import {rememberOfflineLanguage} from '../../src/launcher/offline-language-index.mts';
+import {LANGUAGE_PACK_CACHE, languagePackCacheKey, rememberOfflineLanguage} from '../../src/launcher/offline-language-index.mts';
 import {sha256Hex} from '../../src/launcher/sha256.mts';
 import type {GameId} from '../../src/contracts/product-catalog.mts';
 import type {Translate} from '../i18n';
@@ -20,9 +20,7 @@ function browserCaches() {
 function browserStorage() {
   try {return globalThis.localStorage ?? null;} catch {return null;}
 }
-export function languagePackCacheKey(game: GameId, language: string, sha256: string, baseUrl: string) {
-  return new Request(new URL(`/__eagler-language/${game}/${language}/${sha256}`, new URL(baseUrl).origin));
-}
+export {languagePackCacheKey};
 /** Main app 6061–6228: one optional launch asset, never a durable language
  * preference mutation. An invalid cached object gets one verified redownload. */
 export async function prepareLanguagePack({game, entry, baseUrl, signal, translate: t, fetchImpl = globalThis.fetch,
@@ -119,7 +117,7 @@ export async function prepareLanguagePack({game, entry, baseUrl, signal, transla
     else if (object?.blob) archive = new Uint8Array(await object.blob.arrayBuffer());
     else throw new Error(t('language.localMissing'));
   } else {
-    try {cache = await caches?.open('eagler-touhou-language-packs-v1') ?? null;} catch {}
+    try {cache = await caches?.open(LANGUAGE_PACK_CACHE) ?? null;} catch {}
     cacheKey = languagePackCacheKey(game, pack.language, pack.sha256, baseUrl);
     const cached = cache ? await cache.match(cacheKey) : null; checkPreparationAbort(signal);
     if (cached) {archive = new Uint8Array(await cached.arrayBuffer()); fromCache = true; durableCache = true;}

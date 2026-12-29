@@ -22,6 +22,7 @@ export interface PackageInstallTotals {
 }
 
 export type PackageInstallTotalsListener = (totals: PackageInstallTotals) => void;
+export type ReadCachedPackageFile = (descriptor: PackageDescriptor, fileId: string) => Promise<ArrayBuffer | null>;
 
 export function installPackageFromAcquisition(options: {
   descriptor: PackageDescriptor;
@@ -43,6 +44,7 @@ export function installParsedPackageZip(
 
 export function installPackageFromRemote(descriptor: PackageDescriptor, options: {
   descriptorUrl: string;
+  readCachedFile?: ReadCachedPackageFile;
   verifyObject?: typeof verifyPackageObject;
   expectedGenerationId?: string | null;
   desiredFileIds?: readonly string[] | ((current: CurrentPackageGeneration) => readonly string[]);

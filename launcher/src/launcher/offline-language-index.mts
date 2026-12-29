@@ -1,4 +1,10 @@
+import type { GameId } from "../contracts/product-catalog.mjs";
 import type { LanguageCatalogEntry, RemoteLanguagePackSource } from "./language-catalog.mjs";
+
+export const LANGUAGE_PACK_CACHE = "eagler-touhou-language-packs-v1";
+export function languagePackCacheKey(game: GameId, language: string, sha256: string, baseUrl: string) {
+  return new Request(new URL(`/__eagler-language/${game}/${language}/${sha256}`, new URL(baseUrl).origin));
+}
 
 export const offlineLanguageIndexKey = (game: string) => `eagler-touhou-${game}-offline-language-index-v1`;
 
