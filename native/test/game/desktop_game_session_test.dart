@@ -342,7 +342,54 @@ void main() {
           }),
         );
         await rejected();
+        for (final malformed in [
+          {...declaration, 'generation': 'bad'},
+          {
+            ...declaration,
+            'compatibility': {'generation': generation},
+          },
+          {
+            ...declaration,
+            'compatibility': {
+              'generation': generation,
+              'buildWords': [1, 2, 0x100000000],
+            },
+          },
+        ]) {
+          await runtime.writeAsString(jsonEncode(malformed));
+          await rejected();
+        }
+
+        final room = File('${folder.path}/bin/native-room.json');
+        const udp = '{"webRtc":false}';
+        final bytes = utf8.encode(udp);
+        final transport = {
+          'path': 'bin/native-room.json',
+          'bytes': bytes.length,
+          'sha256': sha256.convert(bytes).toString(),
+        };
+        await runtime.writeAsString(
+          jsonEncode({
+            ...declaration,
+            'variants': [
+              {
+                ...variant,
+                'files': [file, transport],
+              },
+            ],
+          }),
+        );
+        await rejected();
+        await room.writeAsString('{"webRtc":true }');
+        await rejected();
+        await room.writeAsString(udp);
+        expect((await session.roomBuild(title))?.webRtc, isFalse);
+        await marker.delete();
+
+        // A loose profile from a previous install cannot limit a legacy host.
         await runtime.writeAsString(jsonEncode(declaration));
+        expect((await session.roomBuild(title))?.webRtc, isNull);
+        await marker.delete();
         expect(
           await session.launch(
             game: title,

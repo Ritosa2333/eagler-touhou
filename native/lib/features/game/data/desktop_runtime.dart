@@ -2,6 +2,7 @@ import 'dart:convert';
 import 'dart:ffi';
 import 'dart:io';
 
+import 'package:crypto/crypto.dart';
 import 'package:touhouonline/features/game/data/game_resources.dart';
 import 'package:touhouonline/shared/domain/game.dart';
 
@@ -10,10 +11,19 @@ import 'package:touhouonline/shared/domain/game.dart';
 /// the remaining files and the compatibility declaration. Local installs may
 /// carry just a CMake receipt, or neither document for older solo programs.
 class DesktopRuntime {
-  const DesktopRuntime._(this.entry, this.generation);
+  const DesktopRuntime._(this.entry, this.generation, this.webRtc);
 
   final File entry;
   final String? generation;
+  final bool? webRtc;
+
+  static bool _generation(Object? value) =>
+      value is String && RegExp(r'^[0-9a-f]{64}$').hasMatch(value);
+
+  static bool _buildWords(Object? words) =>
+      words is List &&
+      (words.length == 3 || words.length == 4) &&
+      words.every((word) => word is int && word >= 0 && word <= 0xffffffff);
 
   static String? get _target => switch (Abi.current()) {
     Abi.windowsX64 => 'windows-x64',
@@ -44,6 +54,7 @@ class DesktopRuntime {
       if (target == null) return null;
       String? digest;
       String? generation;
+      bool? webRtc;
       if (await build.exists()) {
         if (await build.length() > 64 * 1024) return null;
         final receipt = jsonDecode(await build.readAsString());
@@ -65,7 +76,8 @@ class DesktopRuntime {
         final declaration = jsonDecode(await runtime.readAsString());
         if (declaration is! Map ||
             declaration['schema'] != 'eagler-touhou/native-runtime/1' ||
-            declaration['product'] != profile.product) {
+            declaration['product'] != profile.product ||
+            !_generation(declaration['generation'])) {
           return null;
         }
         final variant = _unique(declaration['variants'], 'target', target);
@@ -78,21 +90,38 @@ class DesktopRuntime {
           return null;
         }
         digest = file['sha256'] as String;
-        final identity = declaration.containsKey('compatibility')
-            ? declaration['compatibility']
-            : declaration;
-        if (identity is! Map ||
-            identity['generation'] is! String ||
-            !RegExp(r'^[0-9a-f]{64}$')
-                .hasMatch(identity['generation'] as String)) {
-          return null;
+        generation = declaration['generation'] as String;
+        if (declaration.containsKey('compatibility')) {
+          final identity = declaration['compatibility'];
+          if (identity is! Map ||
+              !_generation(identity['generation']) ||
+              !_buildWords(identity['buildWords'])) {
+            return null;
+          }
+          generation = identity['generation'] as String;
         }
-        generation = identity['generation'] as String;
+
+        // Old hosts negotiate transport themselves. Never take a loose file
+        // from a previous installation as a capability of this generation.
+        const room = 'bin/native-room.json';
+        for (final item in variant['files'] as List) {
+          if (item is! Map || item['path'] != room) continue;
+          if (webRtc != null) return null;
+          final profileFile = File.fromUri(folder.resolve(room));
+          final size = await profileFile.length();
+          if (size > 1024 || item['bytes'] != size) return null;
+          final contents = await profileFile.readAsBytes();
+          if (sha256.convert(contents).toString() != item['sha256'])
+            return null;
+          final value = jsonDecode(utf8.decode(contents));
+          if (value is! Map || value['webRtc'] is! bool) return null;
+          webRtc = value['webRtc'] as bool;
+        }
       }
       if (digest != null && !await verifyFileDigest(entry.path, digest)) {
         return null;
       }
-      return DesktopRuntime._(entry, generation);
+      return DesktopRuntime._(entry, generation, webRtc);
     } on FormatException {
       return null;
     } on FileSystemException {
