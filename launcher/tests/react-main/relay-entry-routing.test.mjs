@@ -5,6 +5,7 @@ import {mkdtemp, rm} from 'node:fs/promises';
 import {tmpdir} from 'node:os';
 import {join} from 'node:path';
 import {pathToFileURL, fileURLToPath} from 'node:url';
+import {probeRelay} from '../../src/launcher/network-diagnostics.mts';
 const work = await mkdtemp(join(tmpdir(), 'relay-entry-'));
 await build({entryPoints: [fileURLToPath(new URL('../../src/launcher/relay-entry-routing.mts', import.meta.url))], bundle: true, platform: 'node', format: 'esm', outfile: join(work, 'routing.mjs')});
 const {createRelayEntryRouting} = await import(pathToFileURL(join(work, 'routing.mjs')));
@@ -108,6 +109,45 @@ test('blackholed primary is bounded and late events do not leak', async () => {
   await new Promise(resolve => setTimeout(resolve, 15));
   assert.equal(sockets.length, 2); sockets[1].open(); assert.equal(routed.readyState, 1);
   routed.close();
+});
+test('a slow fallback that opened the directory can also open a room within the same overall budget', async () => {
+  vi.useFakeTimers({toFake: ['setTimeout', 'clearTimeout', 'performance']});
+  try {
+    const {router, sockets} = fixture();
+    const directory = router.createSocket(primary + '?directory=1');
+    await flush();
+    vi.advanceTimersByTime(2000 + 3216);
+    sockets[1].open();
+    assert.equal(directory.readyState, 1);
+    const room = router.createSocket(router.resolve(primary) + '?lobby=1&room=th04-1234');
+    await flush();
+    vi.advanceTimersByTime(4044);
+    sockets[2].open();
+    assert.equal(room.readyState, 1);
+    assert.equal(sockets.length, 3);
+    const retry = router.createSocket(primary + '?directory=1');
+    await flush();
+    vi.advanceTimersByTime(10000);
+    assert.equal(retry.readyState, 3);
+    assert.deepEqual(retry.failedAttempts.map(entry => entry.host), ['backup.example', 'primary.example']);
+    room.close(); directory.close();
+  } finally {vi.useRealTimers();}
+});
+test('a routed diagnostic waits for the same handshake as the lobby before timing the first reply', async () => {
+  vi.useFakeTimers({toFake: ['setTimeout', 'clearTimeout', 'performance']});
+  try {
+    const {router, sockets} = fixture();
+    const result = probeRelay(primary + '?diagnostic=1', 6000, router.createSocket);
+    await vi.advanceTimersByTimeAsync(2000 + 3216);
+    assert.equal(sockets.length, 2);
+    const socket = sockets[1];
+    const message = data => socket.dispatchEvent(new MessageEvent('message', {data:JSON.stringify(data)}));
+    socket.send = data => message({type:'diagnostic-pong', nonce:JSON.parse(data).nonce});
+    socket.open();
+    message({type:'diagnostic-ready', iceServers:[]});
+    assert.deepEqual((await result).iceServers, []);
+    assert.equal(vi.getTimerCount(), 0);
+  } finally {vi.useRealTimers();}
 });
 test('explicit close cancels pending fallback', async () => {
   const {router, sockets} = fixture(10);

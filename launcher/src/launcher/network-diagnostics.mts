@@ -95,6 +95,14 @@ function validIceServers(value: unknown): RTCIceServer[] {
   }) as RTCIceServer[];
 }
 
+function waitForReply(socket: ReturnType<RelaySocketFactory>, timeoutMs: number, expire: () => void) {
+  let timer: ReturnType<typeof globalThis.setTimeout> | undefined;
+  const start = () => { timer = globalThis.setTimeout(expire, timeoutMs); };
+  if (socket.managesConnectTimeout) socket.addEventListener('open', start);
+  else start();
+  return () => clearTimeout(timer);
+}
+
 async function probeDiagnosticRelay(url: string, timeoutMs: number, createSocket: RelaySocketFactory): Promise<RelayProbe> {
   const socket = createSocket(url);
   const pongWaiters = new Map<string, (receivedAt: number) => void>();
@@ -104,7 +112,7 @@ async function probeDiagnosticRelay(url: string, timeoutMs: number, createSocket
     readyResolve = resolve;
     readyReject = reject;
   });
-  const timer = globalThis.setTimeout(() => readyReject?.(timeoutError("WebSocket")), timeoutMs);
+  const stopTimer = waitForReply(socket, timeoutMs, () => readyReject?.(timeoutError("WebSocket")));
   socket.addEventListener("message", event => {
     const message = websocketMessage(event.data);
     if (!message) return;
@@ -121,7 +129,7 @@ async function probeDiagnosticRelay(url: string, timeoutMs: number, createSocket
   socket.addEventListener("close", () => readyReject?.(new Error("WebSocket closed")));
   try {
     const configuration = await ready;
-    clearTimeout(timer);
+    stopTimer();
     const samples: number[] = [];
     for (let index = 0; index < 3; index++) {
       const nonce = `${Date.now().toString(36)}-${index}-${Math.random().toString(36).slice(2, 8)}`;
@@ -138,7 +146,7 @@ async function probeDiagnosticRelay(url: string, timeoutMs: number, createSocket
     }
     return { ...configuration, latencyMs: Math.max(1, Math.round(median(samples))) };
   } finally {
-    clearTimeout(timer);
+    stopTimer();
     pongWaiters.clear();
     try { socket.close(1000, "diagnostic complete"); } catch {}
   }
@@ -170,7 +178,7 @@ async function probeLegacyRelay(url: string, timeoutMs: number, createSocket: Re
     readyResolve = resolve;
     readyReject = reject;
   });
-  const timer = globalThis.setTimeout(() => readyReject?.(timeoutError("WebSocket signaling")), timeoutMs);
+  const stopTimer = waitForReply(socket, timeoutMs, () => readyReject?.(timeoutError("WebSocket signaling")));
   socket.addEventListener("message", event => {
     const message = websocketMessage(event.data);
     if (message?.type !== "peers") return;
@@ -184,7 +192,7 @@ async function probeLegacyRelay(url: string, timeoutMs: number, createSocket: Re
   try {
     return await ready;
   } finally {
-    clearTimeout(timer);
+    stopTimer();
     try { socket.close(1000, "diagnostic complete"); } catch {}
   }
 }
