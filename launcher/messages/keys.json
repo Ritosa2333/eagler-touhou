@@ -4653,6 +4653,10 @@
     "id": "language_hashError",
     "params": []
   },
+  "language.legacyScore": {
+    "id": "language_legacyScore",
+    "params": []
+  },
   "language.separateSaves": {
     "id": "language_separateSaves",
     "params": [

@@ -1163,6 +1163,7 @@
   "language_empty": "Language pack is empty",
   "language_sizeError": "Language pack size is invalid",
   "language_hashError": "Language pack SHA-256 validation failed",
+  "language_legacyScore": "This game uses scoreth10.dat. It won’t load scoreth10c.dat. You can still export that file from File manager.",
   "language_separateSaves": "The Simplified Chinese language pack is unavailable. {reason}. Retry or switch to Japanese, which uses a separate save.",
   "language_switchToJapanese": "Switch to Japanese and its save",
   "language_launchFallback": "{language} is unavailable; starting this launch in the original Japanese: {reason}",

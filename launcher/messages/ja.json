@@ -1163,6 +1163,7 @@
   "language_empty": "言語パックが空です",
   "language_sizeError": "言語パックのサイズが無効です",
   "language_hashError": "言語パックのSHA-256検証に失敗しました",
+  "language_legacyScore": "今回は scoreth10.dat を使用します。以前の scoreth10c.dat は読み込まれません。ファイル管理から個別にエクスポートできます。",
   "language_separateSaves": "簡体字中国語の言語パックを利用できません（{reason}）。再試行するか、日本語に切り替えてください。日本語版は別のセーブデータを使います。",
   "language_switchToJapanese": "日本語版のセーブに切り替える",
   "language_launchFallback": "{language}を利用できないため、今回は原作の日本語で起動します：{reason}",

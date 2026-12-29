@@ -21,6 +21,24 @@ export function managedFileLimit(product: ProductId, path: string) {
 export const isManagedPath = (path: string) => !/^replay\//i.test(path) && !/\.rpyx?$/i.test(path);
 export const isTh10Score = (name: string) => /^scoreth10c?\.dat$/.test(name);
 
+/** Check presence only. The inactive score is never read for a launch. */
+export async function th10LegacyScore(product: 'th10' | 'th10mp', language: string, factory: IDBFactory) {
+  if (language !== 'lang_zh-hans') return null;
+  const {database: name, root} = replayStorageLocation(product, language);
+  const database = await openIdbfsDatabase(factory, name);
+  if (!database) return null;
+  try {
+    return await new Promise<'only' | 'both' | null>((resolve, reject) => {
+      const transaction = database.transaction('FILE_DATA', 'readonly');
+      const store = transaction.objectStore('FILE_DATA');
+      const legacy = store.getKey(root + '/scoreth10c.dat');
+      const active = store.getKey(root + '/' + PRODUCT_GAMES.th10.storage.scoreFile);
+      transaction.oncomplete = () => resolve(legacy.result === undefined ? null : active.result === undefined ? 'only' : 'both');
+      transaction.onabort = () => reject(transaction.error);
+    });
+  } finally {database.close();}
+}
+
 /** Browse committed user files without starting a native instance. */
 export async function readLocalManagedFiles(product:ProductId,language:string,factory:IDBFactory,selection?:LocalFileSelection):Promise<LocalManagedFile[]> {
   const path = typeof selection === 'string' ? selection : undefined;

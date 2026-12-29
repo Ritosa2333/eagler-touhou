@@ -2,7 +2,7 @@ import {inputSuffix} from '../models/game-profile';
 import type {LauncherWindow} from '../../src/launcher/app-types.mts';
 import {COMPETITIONS} from '../../../common/contracts/competition.mjs';
 import {competitionApi} from '../models/competitive-games';
-import {collectLocalSaveFiles, localSaveTargets, readLocalSaveFiles, readLocalManagedFiles} from '../services/local-save-storage';
+import {collectLocalSaveFiles, localSaveTargets, readLocalSaveFiles, readLocalManagedFiles, th10LegacyScore} from '../services/local-save-storage';
 import {accountsEnabled} from '../release-features';
 import type {CloudSaveSync} from '../services/cloud-save-sync';
 import {createRelayEntryRouting} from '../../src/launcher/relay-entry-routing.mts';
@@ -1477,6 +1477,7 @@ export function createBrowserSession({document, window, entryPath, appShellDeplo
         await initialChoice;
         await waiting;
       }
+      let legacyScore: Awaited<ReturnType<typeof th10LegacyScore>> = null;
       const deadline = product === 'th10' ? null : performance.now() + 2000;
       const cloudResult = cloudSyncReady.then(async () => {
         if (cloud.signal.aborted) return;
@@ -1489,6 +1490,7 @@ export function createBrowserSession({document, window, entryPath, appShellDeplo
           cloud.signal.throwIfAborted();
         };
         return cloudSync?.beforeStart(product, cloud.signal, {
+          missingGameScore: legacyScore === 'only',
           beforeDecision: awaitRuntime,
           beforeRestore: awaitRuntime,
         });
@@ -1498,6 +1500,10 @@ export function createBrowserSession({document, window, entryPath, appShellDeplo
         await configuredLaunch(product, {
           skipOptional, signal,
           async beforeStart() {
+            if (product === 'th10') {
+              legacyScore = await waitWithAbort(th10LegacyScore(product, saveLanguage(product), window.indexedDB).catch(() => null), signal);
+              signal.throwIfAborted();
+            }
             ready();
             timeout = setTimeout(offerLocalLaunch, deadline === null ? 2000 : Math.max(0, deadline - performance.now()));
             try {
@@ -1511,6 +1517,7 @@ export function createBrowserSession({document, window, entryPath, appShellDeplo
             }
           },
           onStarted(epoch) {
+            if (legacyScore && !cloudSync?.getSnapshot()?.error) feedback.toast(t('language.legacyScore'), 6500);
             void cloudSyncReady.then(() => {
               const current = owner.getSnapshot();
               if (!disposed && !signal.aborted && current.launched && current.epoch === epoch)
@@ -1755,6 +1762,10 @@ export function createBrowserSession({document, window, entryPath, appShellDeplo
           preparingResources = false;
           if (skipOptional) roomMusicConsentEpoch = roomPreload.epoch;
           await presentPreview(prepared.runtimeSnapshot.epoch!);
+          if (context.product === 'th10mp' && prepared.language === 'lang_zh-hans') {
+            const legacy = await waitWithAbort(th10LegacyScore(context.product, prepared.language, window.indexedDB).catch(() => null), context.signal);
+            if (legacy && context.isCurrent()) feedback.toast(t('language.legacyScore'), 6500);
+          }
           return agreement;
         } finally {operation.finish({hideTransfer: true});}
       });

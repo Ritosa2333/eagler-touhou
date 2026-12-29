@@ -1724,6 +1724,37 @@ async function mountTh10ScoreComparison({label, prior = false, local, cloudBytes
   return {f,session,requests};
 }
 
+test('actual BrowserLauncher: TH10 old c score alone does not block offline local play', async () => {
+  const fixture = th10SaveFixture();
+  fixture.repair();
+  const f = await mountBrowser({initial:'/en.html?game=th10', ...fixture.options}), session = api.getTestSession();
+  await React.act(async () => {await putLocalFiles('/savesth10',{'chs/scoreth10c.dat':[7,8,9]});});
+  await start();
+  await until(() => session.getRuntime().getSnapshot().launched,'local game opens with no account');
+  assert.match(node('#toastText').textContent,/scoreth10c\.dat/);
+  assert.equal(f.outbound.some(m => m.command === 'write' || m.command === 'remove' || m.path === 'scoreth10c.dat'),false);
+  const [legacy] = await api.readLocalManagedFiles('th10','lang_zh-hans',env.window.indexedDB,'scoreth10c.dat');
+  assert.deepEqual([...legacy.bytes],[7,8,9]);
+});
+
+test('actual BrowserLauncher: TH10 old c score alone cannot authorize replacing its previous cloud copy', async () => {
+  const label = 'scoreth10c.dat', local = {[label]:[7,8,9],'th10.cfg':[4]};
+  const {f,session,requests} = await mountTh10ScoreComparison({label,prior:true,local});
+  assert.deepEqual(requests,['v1/me/cloud-saves']);
+  assert.equal(commands().includes('launch'),false);
+  await click('#decisionCancel');
+  await until(() => session.getRuntime().getSnapshot().launched,'continue with local files only');
+  assert.match(node('#toastText').textContent,/scoreth10c\.dat/);
+  assert.equal(f.storage.getItem('eagler-cloud-sync-v1:review:th10'),'1');
+  assert.deepEqual(f.storedFiles.get(label),local[label]);
+  assert.equal(f.outbound.some(m => m.command === 'write' || m.command === 'remove'),false);
+  await React.act(async () => {await putLocalFiles('/savesth10',{'chs/scoreth10.dat':[1]});});
+  await back();
+  await until(() => !playerOpen(),'finish local session');
+  await session.cloudSync.flush();
+  assert.deepEqual(requests,['v1/me/cloud-saves']);
+});
+
 for (const label of ['scoreth10c.dat','scoreth10.dat']) test('actual BrowserLauncher: TH10 restore maps only the selected cloud label ' + label, async () => {
   const local = {'scoreth10.dat':[1,2,3],'scoreth10c.dat':[4,5,6]};
   const {f, session, requests} = await mountTh10ScoreComparison({label,local});
@@ -1818,6 +1849,7 @@ for (const next of ['lang_zh-hans', 'ja']) test('actual BrowserLauncher: TH10 ro
   assert.match(room.getSnapshot().preparation.error, /Japanese/);
   assert.equal(commands().some(cmd => ['configure','prepare-room','launch','write','remove'].includes(cmd)), false);
   assert.equal(f.sockets[0].sent.some(message => message.type === 'set-ready' && message.ready), false);
+  await React.act(async () => {await putLocalFiles('/savesth10-multiplayer',{'chs/scoreth10c.dat':[1,2,3]});});
   if (next === 'lang_zh-hans') fixture.repair();
   else await React.act(async () => {
     const language = node('#mpLanguageSelect');
@@ -1827,6 +1859,7 @@ for (const next of ['lang_zh-hans', 'ja']) test('actual BrowserLauncher: TH10 ro
   await click('#mpRoomResourceRetry');
   await until(() => room.getSnapshot().preparation?.status === 'ready', 'retry prepares the same room', 15_000);
   assert.deepEqual(f.outbound.filter(m => m.command === 'configure').map(m => m.language), [next]);
+  assert.equal(node('#toastText').textContent.includes('scoreth10c.dat'), next === 'lang_zh-hans');
 });
 
 test('actual BrowserLauncher: changing TH10 language discards the old read and exports the score opened by the game', async () => {
