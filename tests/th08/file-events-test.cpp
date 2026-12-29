@@ -1,4 +1,4 @@
-#include "../web/cpp/multiplayer/FileEvents.hpp"
+#include "FileEvents.hpp"
 #include <cassert>
 #include <cstdio>
 using namespace th08;using namespace th08::multiplayer;
@@ -8,7 +8,29 @@ struct Output:FileEventOutput {
         if(reject)return false;paths.emplace_back(path);values.emplace_back(data,data+size);return true;
     }
 };
+static void confirmed_before_simulation(){
+    FileEvents files;
+    Output out;
+    const u8 first[]{3}, overwritten[]{9}, corrected[]{7};
+    files.Reset(40);
+    assert(files.BeginFrame(40)&&files.Write("score.dat",first,1)&&files.EndFrame());
+    assert(files.BeginFrame(41)&&files.Write("score.dat",overwritten,1)&&files.EndFrame());
+
+    // Input confirmation can lead the simulation. Frame 41 must stay reversible.
+    assert(files.CommitThrough(41,FileEvents::Invalid,out)&&out.paths.empty());
+    assert(files.CommitThrough(41,40,out));
+    assert((out.paths==std::vector<std::string>{"score.dat"}));
+    assert((out.values==std::vector<std::vector<u8>>{{3}}));
+    assert(files.NextCommit()==41&&files.Pending("score.dat")->at(0)==9);
+    assert(files.DiscardFrom(41));
+    assert(files.BeginFrame(41)&&files.Write("score.dat",corrected,1)&&files.EndFrame());
+    assert(files.CommitThrough(41,41,out));
+    assert((out.values==std::vector<std::vector<u8>>{{3},{7}}));
+    assert(files.CommittedWrites()==2&&!files.Pending("score.dat"));
+}
+
 int main(){
+    confirmed_before_simulation();
     const u8 old[]{1,2,3},good[]{7,8},bad[]{9};FileEvents e;Output out;
     e.Reset();assert(e.BeginFrame(0)&&e.Write("score.dat",old,3)&&e.EndFrame());
     assert(e.BeginFrame(1)&&e.Write("score.dat",bad,1)&&e.EndFrame());
