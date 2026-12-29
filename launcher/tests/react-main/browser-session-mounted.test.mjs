@@ -5421,6 +5421,15 @@ for (const role of ['choose', 'player', 'spectator']) test(`a redirected room in
   assert.deepEqual(actions, role === 'choose' ? [] : [role === 'player' ? 'take-seat' : 'spectate']);
 });
 
+async function requestRoomTitleSwitch(socket, product) {
+  const before = socket.sent.length;
+  assert.equal(socket.sent.some(message => message.type === 'switch-product'), false);
+  await click(`[data-product-choice="${product}"]`);
+  // Local package checks can report progress during the same click.
+  const commands = socket.sent.slice(before).filter(message => message.type !== 'resource-progress');
+  assert.deepEqual(commands, [{type: 'switch-product', product}]);
+}
+
 for (const localSeat of [0,1]) test(`room title switch reuses the room code and seat identity for P${localSeat+1}`, async () => {
   const host = subsetHost(['th06','th07']); host.shared.netplayRelay = 'wss://relay.invalid/socket';
   const f = await mountBrowser({initial:'/?game=th06mp&mpRoom=1234', host, socketBoundary:true, seedPackages:['th06','th07']});
@@ -5441,8 +5450,7 @@ for (const localSeat of [0,1]) test(`room title switch reuses the room code and 
     await until(()=>!!env.document.querySelector('[data-product-choice="th07mp"]'),'shared game menu option');
     assert.equal(node('[data-product-choice="th06mp"]').getAttribute('aria-checked'),'true');
     assert.ok(node('[data-product-choice="th07mp"] .book-lobby-cover'));
-    await click('[data-product-choice="th07mp"]');
-    assert.deepEqual(socket.sent.at(-1),{type:'switch-product',product:'th07mp'});
+    await requestRoomTitleSwitch(socket, 'th07mp');
   }else assert.equal(env.document.querySelector('#roomProductSelect'),null);
   await React.act(async()=>socket.message({type:'room-product',product:'th07mp',code:'1234',roomInstance:room.roomInstance,spectator:false}));
   await until(()=>f.sockets.length>1,'replacement room socket');
@@ -5470,8 +5478,7 @@ test('room title menu offers published PC-98 multiplayer and sends its switch re
   await React.act(async()=>node('#roomProductSelect').dispatchEvent(new env.window.KeyboardEvent('keydown',{key:'ArrowDown',bubbles:true,cancelable:true})));
   await until(()=>!!env.document.querySelector('[data-product-choice="th03mp"]'),'PC-98 game appears in switch menu');
   assert.equal(node('[data-product-choice="th03mp"]').closest('[data-lobby-category]').dataset.lobbyCategory,'versus');
-  await click('[data-product-choice="th03mp"]');
-  assert.deepEqual(socket.sent.at(-1),{type:'switch-product',product:'th03mp'});
+  await requestRoomTitleSwitch(socket, 'th03mp');
 });
 
 test('actual BrowserLauncher: spectator toolbar exits playback into the existing room', async () => {
