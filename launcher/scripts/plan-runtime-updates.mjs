@@ -245,8 +245,8 @@ for (const [game, product] of Object.entries(nextCatalog.PRODUCT_GAMES)) {
   const contentChanged = paths.some(path => path.startsWith(`launcher/server/${game}-`) ||
     path === `launcher/lib/${game}-content-layout.mjs` ||
     path.startsWith(`launcher/scripts/prepare-${game}-`) && path !== `launcher/scripts/prepare-${game}-runtime.mjs`);
-  const launcherInputChanged = [previous, next].some(entry =>
-    recipeInputs(entry, "launcherInputs").some(name => paths.includes("launcher/" + name)));
+  const workspaceInputChanged = [previous, next].some(entry =>
+    recipeInputs(entry, "workspaceInputs").some(name => paths.includes(name)));
   const nativeTh03Changed = game === "th03" && paths.some(path => th03CorePath(path) ||
     (th03ContractPath(path) && sourcePath(path)));
   const consumedFormats = new Set([...formatInputs(previous), ...formatInputs(next)]);
@@ -256,7 +256,7 @@ for (const [game, product] of Object.entries(nextCatalog.PRODUCT_GAMES)) {
   ].includes(path)));
   const reporterChanged = crashReporterGames.has(game) && paths.includes(crashReporter);
   const netplayRebuild = netplaySharedChanged && !!product.multiplayerRuntime;
-  const nativeInputsChanged = launcherInputChanged || nativeTh03Changed || ownerMoved || gameConfigChanged || contractChanged || buildDefaultsChanged || sharedRebuild || runtimeAssemblyChanged || netplayRebuild;
+  const nativeInputsChanged = workspaceInputChanged || nativeTh03Changed || ownerMoved || gameConfigChanged || contractChanged || buildDefaultsChanged || sharedRebuild || runtimeAssemblyChanged || netplayRebuild;
   const rebuild = ownerChanges.length > 0 || nativeInputsChanged || reporterChanged || game === hostedGame;
   const languageChanged = product.features?.languages === true && languageBuilderChanged;
   // A shared builder update does not introduce an unrelated unpublished title.

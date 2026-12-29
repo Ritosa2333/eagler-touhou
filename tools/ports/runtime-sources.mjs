@@ -1,5 +1,5 @@
 import {readFileSync} from 'node:fs';
-import {resolve} from 'node:path';
+import {posix, resolve} from 'node:path';
 
 export const sourceBuildKinds = Object.freeze(['cmake', 'node', 'managed-import']);
 
@@ -40,10 +40,12 @@ export function runtimeSource(game, variant, entry, repositories) {
   if ((!recipe && entry.builder === 'cmake') || (recipe && !sourceBuildKinds.includes(recipe.kind))) {
     throw new Error(key + ': missing or unknown source build');
   }
-  for (const field of ['commonInputs', 'launcherInputs']) {
+  for (const field of ['commonInputs', 'workspaceInputs']) {
     const paths = recipe?.[field];
     if (paths != null && (!Array.isArray(paths) || paths.some(input =>
-        typeof input !== 'string' || /[\\:\0]/.test(input) || input.split('/').some(part => !part || part === '.' || part === '..')))) {
+        typeof input !== 'string' ||
+        (field === 'workspaceInputs' && !/^(?:launcher\/lib|native\/assets)\/[\w./-]+$/.test(input)) ||
+        /[\\:\0]/.test(input) || input.split('/').some(part => !part || part === '.' || part === '..')))) {
       throw new Error(`${key} invalid sourceBuild ${field}`);
     }
   }
@@ -63,5 +65,9 @@ export function candidateInputs(game, sources) {
     if (!/^ports\/[a-z0-9][a-z0-9_-]*$/i.test(directory)) throw new Error(game + ': invalid candidate source ' + directory);
   }
   const {candidate, emsdk = '6.0.9'} = sources.builds.games[game];
-  return {candidate, emsdk, targets, directories: [...new Set(targets.map(target => target.directory))]};
+  const directories = [...new Set(targets.map(target => target.directory))];
+  const workspaceInputs = [...new Set(targets.flatMap(({recipe}) => recipe?.workspaceInputs ?? []))];
+  // The launcher is present in both the source validation and release checkouts.
+  const extraDirectories = [...new Set(workspaceInputs.filter(path => !path.startsWith('launcher/')).map(posix.dirname))];
+  return {candidate, emsdk, targets, directories, workspaceInputs, extraDirectories};
 }

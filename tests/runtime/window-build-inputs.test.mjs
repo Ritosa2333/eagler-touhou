@@ -3,6 +3,20 @@ import assert from 'node:assert/strict';
 import {execFileSync} from 'node:child_process';
 import {createHash} from 'node:crypto';
 import {readFileSync} from 'node:fs';
+import {relative} from 'node:path';
+import {inspectInputs, root, slash, targets} from '../../tools/ports/inputs.mjs';
+
+test('both th11 link steps declare the touch fonts and notices used for release selection', () => {
+  const builds = targets({game:'th11',variant:'both'});
+  assert.deepEqual(builds.map(build => build.variant), ['normal','multiplayer']);
+  for (const build of builds) {
+    const embedded = inspectInputs(build).inputFiles.map(path => slash(relative(root,path)))
+      .filter(path => path.startsWith('native/assets/')).sort();
+    assert.ok(embedded.some(path => path.endsWith('.ttf')));
+    assert.ok(embedded.some(path => path.endsWith('.txt')));
+    assert.deepEqual([...(build.recipe.workspaceInputs ?? [])].sort(), embedded, build.variant);
+  }
+});
 
 test('game builds track window input with or without the optional room HUD',()=>{
   const cwd=new URL('../../',import.meta.url);

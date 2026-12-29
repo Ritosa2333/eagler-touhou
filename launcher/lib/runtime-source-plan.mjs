@@ -31,7 +31,10 @@ export async function planRuntimeSourceBuild(options = {}, context = {}) {
     throw new Error(`${game}/${variant} requires declared source ${layout.path(owner)}; received ${source}`);
   }
   requireDirectoryInput(source, recipe.kind === "cmake" ? "CMakeLists.txt" : recipe.build[0], `${game}/${variant} source`);
-  for (const input of recipe.launcherInputs ?? []) requireDirectoryInput(layout.path("launcher"), input, "launcher dependency");
+  for (const input of recipe.workspaceInputs ?? []) {
+    if (input.startsWith("launcher/")) requireDirectoryInput(layout.path("launcher"), input.slice("launcher/".length), "launcher dependency");
+    else requireDirectoryInput(layout.root, input, "workspace dependency");
+  }
   const jobs = Number(options.jobs ?? 4);
   if (!Number.isSafeInteger(jobs) || jobs < 1 || jobs > 64) throw new Error("jobs must be an integer from 1 to 64");
   if (recipe.kind === "managed-import") {

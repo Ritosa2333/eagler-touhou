@@ -1,4 +1,4 @@
-import {readRuntimeSources, runtimeSource} from '../ports/runtime-sources.mjs';
+import {candidateInputs, readRuntimeSources} from '../ports/runtime-sources.mjs';
 import {appendFile} from 'node:fs/promises';
 import {execFileSync} from 'node:child_process';
 import {resolve} from 'node:path';
@@ -26,12 +26,10 @@ export function affectedComponents(files, workspace, builds) {
   for (const directory of services) if (files.some(file => file === directory || file.startsWith(directory + '/'))) affected.add(directory);
   // Ordinary and MP fixes require semantic review together, even when the
   // source branches were imported into two directories.
-  for (const [game, entry] of Object.entries(builds.games)) {
-    const targets = Object.keys(entry.variants).map(variant =>
-      runtimeSource(game, variant, entry, workspace.repositories));
-    if (targets.some(({directory, recipe}) => affected.has(directory) ||
-        recipe?.launcherInputs?.some(path => files.includes('launcher/' + path)))) {
-      for (const {directory} of targets) affected.add(directory);
+  for (const game of Object.keys(builds.games)) {
+    const {directories, workspaceInputs} = candidateInputs(game, {layout: workspace, builds});
+    if (directories.some(directory => affected.has(directory)) || workspaceInputs.some(path => files.includes(path))) {
+      for (const directory of directories) affected.add(directory);
     }
   }
   return [...affected].sort();
@@ -48,7 +46,11 @@ if (process.argv[1] && import.meta.url === pathToFileURL(resolve(process.argv[1]
   const affected = affectedComponents(files, workspace, builds);
   const result = JSON.stringify(affected);
   if (process.env.GITHUB_OUTPUT) {
-    const checkout = [...new Set(['tools', 'common', ...affected])].join('\n');
+    const extra = Object.keys(builds.games).flatMap(game => {
+      const {directories, extraDirectories} = candidateInputs(game, {layout: workspace, builds});
+      return directories.some(directory => affected.includes(directory)) ? extraDirectories : [];
+    });
+    const checkout = [...new Set(['tools', 'common', ...affected, ...extra])].join('\n');
     await appendFile(process.env.GITHUB_OUTPUT, `affected=${result}\nfrontend=${frontendAffected(files)}\ncheckout<<EAGLER_SCOPE\n${checkout}\nEAGLER_SCOPE\n`);
   }
   console.log(result);

@@ -33,7 +33,7 @@
       "candidate": "th05",
       "builder": "prebuilt",
       "sourceBuild": {
-        "launcherInputs": ["lib/th05-audio-layout.mjs"],
+        "workspaceInputs": ["launcher/lib/th05-audio-layout.mjs"],
         "kind": "node",
         "build": [
           "scripts/build-eagler.mjs"
@@ -321,7 +321,15 @@
         "build": [
           "portable/build.mjs"
         ],
-        "practiceFlag": "--thprac"
+        "practiceFlag": "--thprac",
+        "workspaceInputs": [
+          "native/assets/fonts/OFL-NotoSansJP.txt",
+          "native/assets/fonts/OFL-NotoSansSC.txt",
+          "native/assets/fonts/touch-jp-600.ttf",
+          "native/assets/fonts/touch-jp-700.ttf",
+          "native/assets/fonts/touch-sc-600.ttf",
+          "native/assets/fonts/touch-sc-700.ttf"
+        ]
       },
       "workspaceRepository": "th11",
       "variants": {
@@ -688,7 +696,7 @@
         }
       },
       "sourceBuild": {
-        "launcherInputs": ["lib/pc98-disk-blocks.mjs"],
+        "workspaceInputs": ["launcher/lib/pc98-disk-blocks.mjs"],
         "kind": "managed-import",
         "build": [
           "scripts/build-eagler.mjs"
@@ -718,7 +726,7 @@
         }
       },
       "sourceBuild": {
-        "launcherInputs": ["lib/th03-brotli.mjs"],
+        "workspaceInputs": ["launcher/lib/th03-brotli.mjs"],
         "kind": "managed-import",
         "build": [
           "scripts/build-eagler.mjs"

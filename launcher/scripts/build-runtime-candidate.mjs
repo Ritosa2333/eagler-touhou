@@ -40,8 +40,8 @@ function candidate(game, registry) {
 if (process.argv.length === 4 && process.argv[2] === '--sources') {
   const games = JSON.parse(process.argv[3]);
   console.log(JSON.stringify(Object.fromEntries(games.map(game => {
-    const {candidate: builder, emsdk, directories} = candidate(game, sources);
-    return [game, {builder, emsdk, normal: directories[0], paths: directories.join('\n')}];
+    const {candidate: builder, emsdk, directories, extraDirectories} = candidate(game, sources);
+    return [game, {builder, emsdk, normal: directories[0], paths: [...directories, ...extraDirectories].join('\n')}];
   }))));
   process.exit(0);
 }

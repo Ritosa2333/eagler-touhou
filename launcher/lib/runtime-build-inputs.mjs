@@ -18,9 +18,8 @@ export function runtimeBuildInputKey(root, game, plan, sdk = process.env.EMSDK_V
   const tools = Object.keys(inputs).map(path => relative(root, resolve(launcher, path)).replaceAll('\\', '/'))
     .filter(path => path !== 'launcher/lib/runtime-build-inputs.mjs');
   if (tools.some(path => path.startsWith('../') || isAbsolute(path))) throw Error('Runtime build tool is outside the checkout');
-  const {directories, emsdk, targets} = candidateInputs(game, readRuntimeSources(root));
-  const launcherInputs = targets.flatMap(({recipe}) => recipe?.launcherInputs ?? []).map(path => 'launcher/' + path);
-  const paths = [...new Set([...directories, ...launcherInputs, 'common', 'tools/build',
+  const {directories, emsdk, workspaceInputs} = candidateInputs(game, readRuntimeSources(root));
+  const paths = [...new Set([...directories, ...workspaceInputs, 'common', 'tools/build',
     'tools/ports/runtime-builds.json', 'tools/ports/workspace.json', 'tools/ports/runtime-sources.mjs',
     ...(game === 'th03' ? ['tools/ports/th03-native-probe'] : []), 'launcher/config', 'launcher/src/contracts',
     'launcher/tsconfig.json', 'launcher/tsconfig.runtime.json', 'launcher/package.json', 'launcher/bun.lock',

@@ -31,6 +31,13 @@ test('launcher-owned disk and layout inputs also schedule the actual game source
     assert.equal(frontendAffected(changes), true);
   }
 });
+test('only the touch assets embedded by th11 select its two build directories', () => {
+  for (const file of ['touch-jp-600.ttf', 'touch-sc-700.ttf', 'OFL-NotoSansJP.txt', 'OFL-NotoSansSC.txt']) {
+    assert.deepEqual(affectedComponents(['native/assets/fonts/' + file], workspace, builds),
+      ['launcher', 'ports/th11', 'ports/th11-mp'], file);
+  }
+  assert.deepEqual(affectedComponents(['native/assets/fonts/touch-jp-400.ttf'], workspace, builds), ['launcher']);
+});
 test('shared common changes schedule every declared Runtime consumer', () => {
   const affected = affectedComponents(['common/include/eagler/netplay/NetplayCore.hpp'], workspace, builds);
   for (const path of Object.values(workspace.repositories).filter(path => path.startsWith('ports/')))
