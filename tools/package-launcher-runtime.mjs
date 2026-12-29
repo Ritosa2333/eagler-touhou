@@ -5,22 +5,20 @@ import {launcherRuntimeInputs} from '../../th128/tools/package-launcher-runtime.
 import {tmpdir} from 'node:os';
 import {join, resolve} from 'node:path';
 import {parseArgs} from 'node:util';
+import {peerSources, peerUnits} from './build-coop-peer.mjs';
 import {packageLauncherMultiplayerRuntime} from './package-managed-runtime.mjs';
 
 process.env.TH128_BROWSER_ONLY = '1';
 if (process.argv.length === 3 && process.argv[2] === '--print-inputs') {
   const owner = resolve(import.meta.dirname, '..');
   const {schema, inputs, translationUnits} = launcherRuntimeInputs(owner);
-  const peer = '../../common/platform/web/netplay/BrowserPeerTransport.cpp';
   const files = execFileSync('git', ['ls-files', '-z', '--', 'native', 'runtime', 'site', 'transport'],
     {cwd: owner, encoding:'utf8'}).split('\0').filter(Boolean);
-  for (const path of [...files, peer, '../../common/platform/web/netplay/BrowserPeerBridge.inc',
-    '../../common/include/eagler/netplay/TransportProfile.hpp', '../../common/include/eagler/netplay/BrowserPeerTransport.hpp',
-    '../../common/include/eagler/netplay/PeerTransport.hpp', ...['build-coop-core','project-coop-core','build-coop-peer','package-launcher-runtime',
+  for (const path of [...files, ...peerSources, ...['build-coop-core','project-coop-core','build-coop-peer','package-launcher-runtime',
       'package-managed-runtime','project-browser-programs','project-coop-audio'].map(tool => 'tools/' + tool + '.mjs')]) {
     inputs[path] = createHash('sha256').update(await readFile(resolve(owner,path))).digest('hex');
   }
-  translationUnits.push(peer, 'transport/peer.cpp');
+  translationUnits.push(...peerUnits);
   console.log(JSON.stringify({schema, inputs, translationUnits,
     compilerFlags:['-std=c++20','-O2','-fno-fast-math','-ffp-contract=off','-sENVIRONMENT=web']}));
   process.exit(0);

@@ -61,7 +61,7 @@ export function createManagedMenuInput(send){
     clearGamepad(){held.clear();blocked.clear();}});
 }
 
-export async function launchManagedRun({room,view,build,signal,openPeer,present,onError,onStatus=()=>{},onReplay=()=>{},canvas,soundResources,audioEventTargets,musicEnabled=false,limitPresentationTo60=true,onLocalResult=()=>{},onNativeResult=()=>{},openPauseArt,openReplaySave,onReplaySaveActive=()=>{},openEnding=openCoopEnding}){
+export async function launchManagedRun({room,view,build,signal,openPeer,createTimeline,present,onError,onStatus=()=>{},onReplay=()=>{},canvas,soundResources,audioEventTargets,musicEnabled=false,limitPresentationTo60=true,onLocalResult=()=>{},onNativeResult=()=>{},openPauseArt,openReplaySave,onReplaySaveActive=()=>{},openEnding=openCoopEnding}){
   const scope=new AbortController(),live=AbortSignal.any([signal,scope.signal]),scenes=new Map();
   let match=null,link=null,viewer=null,playback=null,sounds=null,renderFrame=null,networkTask=null,closed=false,errorAfterClose=false;
   let readyClock=null,shown=false,path=null,resetDraw=false;
@@ -243,7 +243,7 @@ export async function launchManagedRun({room,view,build,signal,openPeer,present,
     }
     function offer(){if(!offered){offered=true;match.announceStart();}}
     const createMatch=room.rules.mode==='same-stage-coop'?createCoopMatch:createPlayerMatch;
-    match=await createMatch({rules:room.rules,localPlayer:room.seat,allowedMask:heldMask,signal:live,
+    match=await createMatch({createTimeline,rules:room.rules,localPlayer:room.seat,allowedMask:heldMask,signal:live,
       onConfirmed(rules,_row,effects){
         if(!sounds)return;
         if(audioEpoch!==rules.epoch){
