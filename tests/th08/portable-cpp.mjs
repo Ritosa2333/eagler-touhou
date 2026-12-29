@@ -2,6 +2,7 @@ import {execFileSync} from 'node:child_process';
 import {createHash} from 'node:crypto';
 import {mkdtempSync, readFileSync, rmSync} from 'node:fs';
 import {tmpdir} from 'node:os';
+import {after} from 'node:test';
 import {join, resolve} from 'node:path';
 
 const root = resolve(import.meta.dirname, '../..');
@@ -10,22 +11,40 @@ export const common = resolve(process.env.EAGLER_COMMON_ROOT ?? join(root, 'comm
 export const sdk = process.env.WASI_SDK_PATH ?? process.env.WASI_SDK_ROOT;
 const suffix = process.platform === 'win32' ? '.exe' : '';
 
+const target = sdk ? ['--target=wasm32-wasip1'] : [];
+const compiler = sdk ? resolve(sdk, 'bin/clang++' + suffix) : process.env.CXX || 'g++';
+
+// SoftFloat is a C translation unit shared by both gameplay modes.
+let build;
+after(() => {
+  if (build) rmSync(build, {recursive: true, force: true});
+});
+function softFloat() {
+  if (build) return join(build, 'softfloat.o');
+  build = mkdtempSync(join(tmpdir(), 'th08-arithmetic-'));
+  const object = join(build, 'softfloat.o');
+  const cc = sdk ? resolve(sdk, 'bin/clang' + suffix) : process.env.CC || 'gcc';
+  execFileSync(cc, [...target, '-std=c11', '-O2', '-DSOFTFLOAT_FAST_INT64', '-DINLINE_LEVEL=5',
+    '-c', join(cpp, 'third_party/softfloat.c'), '-o', object], {cwd: build, windowsHide: true, stdio: 'inherit'});
+  return object;
+}
+
 // The same authored case runs on a local C++17 compiler or the requested WASI SDK.
 // A configured SDK must work. A failed compile or a failed main propagates to Node.
-export async function runCpp(t, name, {sources = [], flags = [], multiplayer = true} = {}) {
+export async function runCpp(t, name, {sources = [], flags = [], multiplayer = true, game = []} = {}) {
   const out = mkdtempSync(join(tmpdir(), 'th08-'));
   t.after(() => rmSync(out, {recursive: true, force: true}));
   const options = {cwd: out, windowsHide: true, stdio: 'inherit'};
-  const compiler = sdk ? resolve(sdk, 'bin/clang++' + suffix) : process.env.CXX || 'g++';
   const program = join(out, name + (sdk ? '.wasm' : suffix));
   execFileSync(compiler, [
-    ...(sdk ? ['--target=wasm32-wasip1'] : []),
+    ...target,
     '-O2', '-std=c++17', '-UNDEBUG', '-fno-exceptions', '-fno-rtti',
     ...(multiplayer ? ['-DTH_ENABLE_MULTIPLAYER_GAMEPLAY=1'] : []),
     '-I' + join(common, 'include'), ...flags,
     '-I' + cpp, '-I' + join(cpp, 'multiplayer'), '-I' + join(cpp, 'game'),
     ...(sdk ? ['-Wl,-z,stack-size=1048576'] : []),
-    ...sources, join(import.meta.dirname, name + '-test.cpp'), '-o', program,
+    ...sources, ...game.map(unit => join(cpp, 'game', unit + '.cpp')),
+    join(import.meta.dirname, name + '-test.cpp'), ...(game.length ? [softFloat()] : []), '-o', program,
   ], options);
   if (!sdk) {
     execFileSync(program, [], options);

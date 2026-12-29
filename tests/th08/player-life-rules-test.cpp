@@ -1,6 +1,6 @@
 #include "PlayerLife.hpp"
 #ifdef TH_ENABLE_MULTIPLAYER_GAMEPLAY
-#include "../web/cpp/multiplayer/CooperativeResources.hpp"
+#include "CooperativeResources.hpp"
 #endif
 #include <cassert>
 #include <cstdio>

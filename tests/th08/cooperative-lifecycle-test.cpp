@@ -1,4 +1,4 @@
-#include "../web/cpp/multiplayer/CooperativeLifecycle.hpp"
+#include "CooperativeLifecycle.hpp"
 #include <cstdio>
 #include <eagler/gameplay/CooperativeRules.hpp>
 using namespace th08::multiplayer;

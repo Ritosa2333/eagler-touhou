@@ -60,13 +60,18 @@ cmake --install $build --prefix $package --component NativeRuntime
 
 直接运行 `portable/build.mjs` 时，`TH08_OUTPUT` 可指定编译输出目录，相对路径从本作 `web/` 解析。未设置时沿用 `TH08_MP_BUILD_ROOT` 或默认目录。
 
-`web/cpp/` 是游戏和 SDL 宿主；`portable/multiplayer/` 是合作玩法和网络接入；`portable/browser/`、`portable/input/`、`portable/sdl/` 提供浏览器端代码。源码检查从 `ports/th08-mp/` 运行：`node portable/check-multiplayer-cooperation.mjs` 和 `node portable/check-high-refresh-contract.mjs`。
+`web/cpp/` 是游戏和 SDL 宿主；`portable/multiplayer/` 是合作玩法和网络接入；`portable/browser/`、`portable/input/`、`portable/sdl/` 提供浏览器端代码。高刷新率检查在 `ports/th08-mp/` 执行 `node portable/check-high-refresh-contract.mjs`。
 
-在主仓库根目录执行 `node tools/ports/required-tests.mjs tests/th08/network-cadence.test.mjs`，检查网络阻塞、纠正续跑、输入缺口调速和断线时的帧号与计数。默认用本机 C++17 编译器（`CXX` 或 `g++`）。设置 `WASI_SDK_PATH` 或 `WASI_SDK_ROOT` 指向 WASI SDK 34 可复验 WebAssembly 版本，测试日志会给出每个程序的 SHA-256。两条路径都在独立临时目录编译，无需游戏素材。
+从主仓库根目录运行 `node tools/ports/required-tests.mjs tests/th08/cooperation.test.mjs`，或替换为下表的其他文件。加 `-t overflow` 可单查道具转交。默认使用本机 C++17 和 C11 编译器（`CXX`、`CC`，默认 `g++`、`gcc`）。将 `WASI_SDK_PATH` 或 `WASI_SDK_ROOT` 指向 WASI SDK 34 可复验 WebAssembly，测试日志给出各程序 SHA-256。编译使用独立临时目录，无需游戏素材。
 
-帧推进、录像版本兼容、跨关输入和 ECL 快照用 `node tools/ports/required-tests.mjs tests/th08/frame-driver.test.mjs`。可将 `TH08_NETPLAY_BASELINE` 指向含旧版 `NetplayRuntime.cpp` 和 `NetplayRuntime.hpp` 的目录，或将 `TH08_CONNECTION_BASELINE` 指向对照版本的 `NetworkConnection.cpp`。前者只替换逐帧追赶场景的运行时，后者只替换跨关输入场景的连接实现。
+| 根目录下的用例 | 核对内容 |
+| --- | --- |
+| `tests/th08/cooperation.test.mjs` | 三席救援、传递道具与音效归属、资源隔离、敌人受伤，以及两种编译模式下的死亡和 Last Spell |
+| `tests/th08/network-cadence.test.mjs` | 网络阻塞、纠正续跑、输入缺口调速、断线时的帧号与计数 |
+| `tests/th08/frame-driver.test.mjs` | 逐帧追赶、录像版本兼容、跨关输入和 ECL 快照 |
+| `tests/th08/rollback.test.mjs` | 声音事件、确认超前时的文件提交与更正、弹幕动画回滚后的完整字节 |
 
-回滚侧的声音事件、文件写入与弹幕快照执行 `node tools/ports/required-tests.mjs tests/th08/rollback.test.mjs`。确认帧超前时只允许写入已经模拟的帧，未提交的同名文件可被纠正。弹幕样本按更新和绘制使用的动画修改数据，再核对回滚后的完整字节。
+逐帧追赶可将 `TH08_NETPLAY_BASELINE` 指向含旧版 `NetplayRuntime.cpp` 和 `NetplayRuntime.hpp` 的目录。跨关输入可将 `TH08_CONNECTION_BASELINE` 指向对照版本的 `NetworkConnection.cpp`。
 
 双人和三人对局按席位消费移动、射击与低速输入，共享菜单和对话沿独立的合并输入推进。`portable/multiplayer/check-admission.py` 在真实原生帧与输入包交接中逐席核对实际消费的按键。
 
