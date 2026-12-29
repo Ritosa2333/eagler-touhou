@@ -78,7 +78,7 @@ void Player::update(const PlayerFrameContext& context,DamageRules& damage){
     prioritized_charge(false);
     if(!frozen&&!frame.scene_state)life.collide(hazards,resource.hit_size,damage,resource);
     shots.target=secondary_target={-999,-999,0};target_priority=0;motion.effect_scale={1,1};motion.flags=control.flags;
-    if(!frozen)combo_system().update_timers(combo_state);hazard_trace.push(i32(motion.player),hazards);hazards.clear();
+    if(!frozen)combo_system().update_timers(combo_state);observe_hazards(i32(motion.player),hazards);hazards.clear();
 }
 void Player::draw(bool fading,i32 scene_state,i32 ending_frames,bool hide_players){
     const auto& geometry=frame.geometry[motion.player];if(fading){shots.draw(geometry,true);return;}

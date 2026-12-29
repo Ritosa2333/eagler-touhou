@@ -64,7 +64,8 @@ for (const port of [...ports].sort()) {
     write(graphics, '#define USE_PIXEL_HEADER 1');
     write(pixel, 'constexpr int format = 1;');
     if (port === 'th09') {
-      write('cpp/game/Replay.cpp', '#if !TH09_REPLAY_DIAGNOSTICS\n#error missing_replay_diagnostics\n#endif');
+      write(fixtures + '/cpp/replay-observers.hpp', 'constexpr int recorded = 17;');
+      write('cpp/game/Replay.cpp', 'static_assert(recorded == 17);');
     }
     write(snapshot, 'constexpr int seed = 17;');
     write('cpp/game/Unused.hpp', '#error unused');
