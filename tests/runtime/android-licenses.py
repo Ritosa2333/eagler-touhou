@@ -149,6 +149,36 @@ class AndroidRuntimeLibraries(unittest.TestCase):
         with patch.object(subprocess, "run", readelf):
             return apk["inspect"](archive, ["x86_64"], ["sample"], "readelf", False)["x86_64"]
 
+    def test_gradle_unstripped_outputs_are_pinned_to_the_configured_abi_directory(self):
+        symbols = {"libsample.so": [], "libSDL3.so": ["SDL_Init"], "libSDL3_image.so": ["IMG_Load_IO"],
+                   "libSDL3_ttf.so": ["FT_Init_FreeType", "TTF_Init", "hb_buffer_create"]}
+        libraries = {name: {"buildId": "abc"} for name in symbols}
+
+        def readelf(command, **kwargs):
+            path = Path(command[-1])
+            output = f"Build ID: {path.read_text()}\nSymbol table '.symtab'\n"
+            output += "".join(f"  9: 0001 100 FUNC GLOBAL DEFAULT 14 {symbol}\n"
+                              for symbol in symbols[path.name])
+            return subprocess.CompletedProcess(command, 0, stdout=output)
+
+        with tempfile.TemporaryDirectory() as root, patch.object(subprocess, "run", readelf):
+            build = Path(root) / "cmake"
+            output = Path(root) / "native build" / "obj" / "x86_64"
+            build.mkdir()
+            output.mkdir(parents=True)
+            (build / "CMakeCache.txt").write_text(
+                f"CMAKE_LIBRARY_OUTPUT_DIRECTORY:UNINITIALIZED={output.as_posix()}\n", encoding="utf-8")
+            for name in libraries:
+                (output / name).write_text("abc")
+            args = (build, libraries, {"libsample.so"}, "readelf")
+            owners = apk["check_linked_symbols"](*args)
+            self.assertEqual(owners["IMG_Load_IO"], ["libSDL3_image.so"])
+            (output / "libsample.so").write_text("def")
+            (build / "game-sample").mkdir()
+            (build / "game-sample/libsample.so").write_text("abc")
+            with self.assertRaisesRegex(ValueError, "differs from the APK"):
+                apk["check_linked_symbols"](*args)
+
     def test_image_is_shared_only_when_used(self):
         self.assertEqual(self.inspect()["symbolOwners"]["IMG_Load_IO"], ["libSDL3_image.so"])
         self.libraries["libother.so"] = ("IMG_Load_IO", ())
