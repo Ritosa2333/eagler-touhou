@@ -32,6 +32,12 @@ node tools/ports/required-tests.mjs tests/practice tests/th128
 
 [根 CI](../../.github/workflows/ci.yml) 通过[同一入口](../../tools/testing/discovery.mjs)递归查找 Node 测试。每个目录都要找到测试文件，每个文件都要有实际通过的用例。共享夹具放在 `fixtures/` 或使用普通模块名。指定必跑场景时，传入一个文件，用 `-t` 选择用例名片段。每个片段都要匹配，命中的用例必须执行。
 
+[源码检查](../../tests/runtime/source-suite.mjs)按输入分开执行。准备好下文的 PC-98 和兽王园程序、[天空璋测试程序](../games/th16.md#本机复验)、Relay 运行依赖和 FFmpeg 后，运行 `node tests/runtime/source-suite.mjs`。它列出源码、原作对照、完整浏览器包三类文件的数量。文件内同时存在固定样本和原盘场景时，分别报告执行与跳过的用例。
+
+设置 `WASI_SDK_ROOT` 后，运行 `node tests/runtime/source-suite.mjs th11 th11-mp th15 th15-mp th17 th17-mp`。每个目标单独编译，输出核心摘要，直接验证地灵殿的模拟帧计数、绀珠传的脚本边界和鬼形兽的动画对象回收。可单独指定其中任一目标。
+
+原作对照从 [Web 测试入口](../../tests/runtime/web-suite.mjs)选模式。以绀珠传多人版为例，先运行 `node tests/runtime/wasi-comparison.mjs th15-mp`，备好目标版本的程序和数据后运行 `node tests/runtime/web-suite.mjs th15-mp cpp`。验完整浏览器包时改用 `sdl`，在末尾追加文件名可指定必跑场景。天空璋使用 `bash tests/th16/run.sh`。
+
 在完整检出中，`node tools/ports/required-tests.mjs tests/th07/core.test.mjs -t cooperative-rules` 从当前源码编译妖妖梦的结界与练习资源扣减场景。需要 Node.js 24、Python 3 和 C++17 编译器。用 `node tools/ports/required-tests.mjs tests/th06/core.test.mjs tests/th07/core.test.mjs tests/runtime/callback/options.test.mjs` 逐项验证两作的协议、三席补发、输入、回滚、回放和网页选项。妖妖梦的 `missile` 用三席各八种动画验证命中和伤害，`texture` 用真实加载器和记录绘制命令的设备验证角色、立绘、本地化图像与文字上传。完整套件使用 C++20，先检出头文件。
 
 ```sh

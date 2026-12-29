@@ -182,7 +182,7 @@ jobs:
     - name: Set up the Web game compilers
       run: |
         sudo apt-get update -qq
-        sudo apt-get install --no-install-recommends -y nasm ninja-build zlib1g-dev
+        sudo apt-get install --no-install-recommends -y ffmpeg nasm ninja-build zlib1g-dev
         rustup target add wasm32-unknown-unknown
         git clone --depth=1 --branch "$GAME_TEST_EMSDK" https://github.com/emscripten-core/emsdk.git "$RUNNER_TEMP/emsdk"
         "$RUNNER_TEMP/emsdk/emsdk" install "$GAME_TEST_EMSDK"
@@ -221,7 +221,14 @@ jobs:
         export TH19_OUTPUT_DIR="$RUNNER_TEMP/th19/multiplayer"
         node ports/th19/scripts/build-runtime.mjs --release --multiplayer
         export TH19_TEST_RUNTIME="$TH19_OUTPUT_DIR"
-        node tools/ports/required-tests.mjs tests tools/testing tools/build/pc98-inputs.test.mjs tools/ports/check.test.mjs
+        cmake -S ports/th16 -B "$RUNNER_TEMP/th16" -G Ninja \
+          -DCMAKE_BUILD_TYPE=Release -DBUILD_TESTING=ON -DEAGLER_BUILD_SDL_HOST=OFF
+        cmake --build "$RUNNER_TEMP/th16" --target th16-harness --parallel 3
+        export TH16_HARNESS="$RUNNER_TEMP/th16/th16-harness"
+        export EAGLER_AUDIO_TEST_OUTPUT="$RUNNER_TEMP/th15-audio"
+        node tests/runtime/source-suite.mjs
+        node tools/ports/required-tests.mjs tools/testing tools/build/pc98-inputs.test.mjs tools/ports/check.test.mjs
+        node tests/runtime/source-suite.mjs th11 th11-mp th15 th15-mp th17 th17-mp
     - run: node tools/ports/check.mjs --shared-workspace
   source-contracts:
     needs: scope
