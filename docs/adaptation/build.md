@@ -177,6 +177,10 @@ TH17 和 TH17-MP 分别构建桌面程序 `th17`、`th17-mp`，使用 SDL3、SDL
 
 ## 逐项检查
 
+用 `node tools/ports/required-tests.mjs tests/runtime/cooperative-rules.test.mjs -t th07` 单独核对结界和练习资源扣减。该入口从当前源码编译场景，需要 Node.js 24、Python 3 和支持 C++17 的编译器。用 `CXX` 指定编译器。
+
+在完整检出中复现[游戏源码检查](../../.github/workflows/ci.yml)时，先安装网页依赖，初始化 th06、th07 的 SDL 子模块，并将 `WASI_SDK_ROOT` 指向 WASI SDK 34.0。运行 `node tools/ports/required-tests.mjs tests tools/testing tools/ports/check.test.mjs`。目录按层级递归发现用例，跳过 `fixtures` 和 `node_modules`。每份测试文件都要有执行成功的用例。按名称指定的场景缺失或跳过时，命令会列出场景并返回失败。
+
 | 编号 | 操作 | 通过时应看到 |
 | --- | --- | --- |
 | <a id="build-01"></a>BUILD-01 · 源码目录与普通版／MP归属 | 运行 `node tools/workspace.mjs list`，选定作品和 `normal`／`multiplayer`。 | 源码目录与构建配方一致；成对目录分别检查。 |
