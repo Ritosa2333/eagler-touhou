@@ -6,7 +6,7 @@
 #include "SessionSetup.hpp"
 #include "NetworkInputGapPacing.hpp"
 
-#include <eagler/netplay/NetplayCore.hpp>
+#include <eagler/netplay/FrameDriver.hpp>
 #include <eagler/netplay/NetplaySession.hpp>
 #include "netplay/NetplayTransportConfig.hpp"
 #ifdef TH10_NATIVE_ROOM
@@ -115,10 +115,10 @@ public:
             : Netplay::RemoteInputResult::InvalidPlayer;
     }
     Netplay::FrameDecision Prepare(std::uint32_t frame) const {
-        return CanStart() ? core_.PrepareFrame(frame) : Netplay::FrameDecision{};
+        return CanStart()&&!retired_&&InitialInputsReady() ? timeline_.Prepare(core_,frame) : Netplay::FrameDecision{};
     }
     bool MarkSimulated(std::uint32_t frame, const Netplay::FrameDecision& decision) {
-        if(!CanStart()||!core_.MarkSimulated(frame,decision))return false;
+        if(!CanStart()||retired_||!InitialInputsReady()||!timeline_.Finish(core_,frame,decision))return false;
         network_gap_pacing_locked_=true;return true;
     }
 
@@ -127,29 +127,22 @@ public:
     void ClearRollbackRequest() { core_.ClearRollbackRequest(); }
     std::uint32_t TakeRollbackDepth() { return core_.TakeRollbackDepth(); }
     std::uint32_t LastSimulatedFrame() const { return core_.LastSimulatedFrame(); }
-    bool RewindSimulationTo(std::uint32_t frame) {
-        return configured_&&core_.RewindSimulationTo(frame);
-    }
-    std::uint32_t NextFrame() const {
-        const auto last=core_.LastSimulatedFrame();
-        return last==Netplay::INVALID_FRAME?0:last+1;
-    }
+    std::uint32_t NextFrame() const { return timeline_.Next(core_); }
     bool HasLocalCapture(std::uint32_t frame) const { return core_.HasLocalCapture(frame); }
-    // Recovery progress is host-owned, outside the rewindable world. Keep
-    // the old exclusive frontier even when the simulation cursor rewinds.
-    bool Correcting() const { return correction_end_!=Netplay::INVALID_FRAME; }
-    std::uint32_t CorrectionEnd() const { return correction_end_; }
-    std::uint32_t PredictionFrontier() const {
-        const auto next=NextFrame();
-        return Correcting()&&correction_end_>next?correction_end_:next;
+    bool Correcting() const { return timeline_.Replaying(); }
+    std::uint32_t CorrectionEnd() const { return timeline_.ReplayEnd(); }
+    std::uint32_t PredictionFrontier() const { return timeline_.LiveFrame(core_); }
+    std::uint32_t ConfirmedFrame() const { return timeline_.Confirmed(core_); }
+    // The checkpoint may precede the mismatching input. Another mismatch
+    // during a yielded correction preserves the original live frontier.
+    bool BeginCorrection(std::uint32_t first) {
+        return CanStart()&&!retired_&&AllowsRollback()&&timeline_.Rewind(core_,first);
     }
-    void BeginCorrection(std::uint32_t end) {
-        if(!Correcting()||end>correction_end_)correction_end_=end;
+    bool EndCorrection(bool lifecycleBoundary=false) {
+        return timeline_.FinishCorrection(core_,lifecycleBoundary);
     }
-    void EndCorrection() { correction_end_=Netplay::INVALID_FRAME; }
     bool CanCapture() const {
-        return CanStart()&&!playback_&&!spectator_&&!retired_&&
-            (!Correcting()||NextFrame()>=correction_end_);
+        return CanStart()&&!ReadOnly()&&!retired_&&!Correcting();
     }
     std::uint32_t MissingRemoteInputs() const {
         const auto through=ConfirmedThroughAllRemotes();
@@ -170,7 +163,7 @@ public:
         return core_.AcknowledgedLocalThroughAllRemotes();
     }
     bool ConfirmedInputs(std::uint32_t frame,std::array<Netplay::FrameInput,Netplay::MAX_PLAYERS>* out)const {
-        return core_.ConfirmedInputs(frame,out);
+        return !Correcting()&&!HasRollbackRequest()&&core_.ConfirmedInputs(frame,out);
     }
     const Netplay::SessionConfig& Config() const { return gate_.Config(); }
     const Netplay::CoreConfig& InputConfiguration() const { return core_.Configuration(); }
@@ -236,7 +229,7 @@ private:
     Netplay::InputGapPacing input_gap_pacing_{};
     NetworkInputGapPacing network_input_gap_tail_{};
     bool network_gap_tail_enabled_=false,network_tail_presentation_enabled_=false,network_gap_pacing_locked_=false;
-    std::uint32_t correction_end_=Netplay::INVALID_FRAME;
+    Netplay::FrameDriver::Timeline timeline_;
     std::uint64_t network_now_=0;
     bool network_enabled_=false;
     bool initial_wait_started_=false;
