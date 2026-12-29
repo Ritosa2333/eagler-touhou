@@ -11,6 +11,13 @@ import {runBrowserReport} from './browser-report.mjs';
 import {runtimeTestTargets,selectRuntimeInputs,runtimeTargetKey,identifyRuntimeInputs} from './runtime-targets.mjs';
 import {PRODUCT_GAMES} from '../../common/contracts/product-catalog.mjs';
 
+export function assertRecoverySource(viewer) {
+  // A spectator can still be playing a long buffer after the source has ended.
+  // Disconnecting now cannot demonstrate receipt of any new live input.
+  assert.ok(!viewer.menu && viewer.playback && !viewer.playback.ended,
+    'The source game ended before the spectator disconnect. Use a shorter --frames interval or a longer match.');
+}
+
 export function assertLateSpectator(current, late) {
   assert.ok(late, 'The game ended before the second spectator joined. Check --frames and retry.');
   if (late.playback && current.playback) assert.equal(late.playback.run, current.playback.run);
@@ -287,6 +294,7 @@ try{
     row.sustained=await progress(viewer,s=>s.playback.position>=start+duration||complete(s),'sustained native playback');});
    if(recover)await step('spectator-connection-recovery',async()=>{
     const before=await inspect(viewer),sourcesBefore=await Promise.all(sources.map(inspect));
+    assertRecoverySource(before);
     const {dropped}=await relayFault('drop-spectator',{spectator:viewer.member.client});
     assert.equal(dropped,true,'terminate the actual receiver socket at the real Relay');
     const after=await progress(viewer,s=>s.receiveEpoch>before.receiveEpoch&&s.playback.received>before.playback.received+120&&s.playback.position>=s.playback.min+120&&!s.playback.seeking,'recovered native playback');
