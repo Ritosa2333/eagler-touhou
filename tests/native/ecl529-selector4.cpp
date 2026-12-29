@@ -1,7 +1,7 @@
 #include "game/StageWorld.hpp"
 #include "game/BulletManager.hpp"
 #include "game/EnemyBulletCallbackRules.hpp"
-#include "../ecl-fixture.hpp"
+#include "../../../../tests/th128/normal/ecl-fixture.hpp"
 
 #include <cmath>
 #include <cstdio>

@@ -1,7 +1,7 @@
 #include "game/EnemyVisuals.hpp"
 #include "animation/AnmScene.hpp"
 #include "engine/Random.hpp"
-#include "../ecl-fixture.hpp"
+#include "../../../../tests/th128/normal/ecl-fixture.hpp"
 #include <fstream>
 #include <iostream>
 #include <iterator>

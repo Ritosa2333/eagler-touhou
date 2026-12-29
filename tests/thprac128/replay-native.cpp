@@ -1,5 +1,5 @@
 #include "../../src/runtime/WorldExports.cpp"
-#include "../ecl-fixture.hpp"
+#include "../../../../tests/th128/normal/ecl-fixture.hpp"
 #include <fstream>
 #include <iostream>
 using namespace ecl_fixture;static unsigned checks=0,starts=0;
