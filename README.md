@@ -27,7 +27,7 @@ TH19 的 C++ / SDL3 / WebAssembly 实现，提供独立浏览器入口与 Eagler
 
 设置 `TH19_EMSDK` 后运行 `npm run build`，再运行 `npm run package:runtime` 与 `npm run package:multiplayer`。`npm test` 检查源码行为；`npm run check` 校验本机游戏资源与运行文件。完整步骤见开发指南。
 
-在仓库根目录复验联机帧主控时，设置 `TH19_EMSDK` 后运行以下命令。普通包和多人包复用同一套游戏核心。多人包另带 `th19-frames.wasm`，房间开始时按清单核验。单独的普通包不带该模块。完整源码的默认 `runtime/` 目录同时提供单人页和多人页。
+在仓库根目录复验联机帧主控时，先按[启动器指南](../../launcher/docs/DEVELOPMENT.md)安装依赖，供站点冻结测试调用。设置 `TH19_EMSDK` 后运行以下命令。普通包和多人包复用同一套游戏核心。多人包另带 `th19-frames.wasm`，房间开始时按清单核验。单独的普通包不带该模块。完整源码的默认 `runtime/` 目录同时提供单人页和多人页。
 
 ```sh
 export TH19_BUILD_DIR="$PWD/artifacts/th19/objects"
