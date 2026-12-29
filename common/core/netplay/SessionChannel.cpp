@@ -445,7 +445,9 @@ bool SessionChannel::Pump(SessionGate &gate, RollbackCore &core, std::uint64_t n
     if (!ObserveClock(nowMs)) return false;
     if (transport_.Failed()) return Fail(Failure::Transport);
     waitingForConfirmedInput_ = false;
-    gate.SetTransportAvailable(!transport_.Disconnected()&&!transport_.Recovering());
+    const bool couldStart = gate.CanStart();
+    const bool recovering = transport_.Recovering();
+    gate.SetTransportAvailable(!transport_.Disconnected() && !recovering);
     if (transport_.Disconnected()) {
         for(auto& watchdog:watchdog_)watchdog.Disarm();
         // Inputs delivered before the channel ended still complete the
@@ -457,7 +459,7 @@ bool SessionChannel::Pump(SessionGate &gate, RollbackCore &core, std::uint64_t n
         return Fail(Failure::InvalidConfiguration);
     if (!Receive(gate, core, nowMs) || !SendRetired(nowMs)) return false;
     if (!active_) return true;
-    if (!transport_.Recovering() && !gate.CanStart() && nowMs - beginTime_ >= policy_.connectTimeoutMs)
+    if (!recovering && !gate.CanStart() && nowMs - beginTime_ >= policy_.connectTimeoutMs)
         return Fail(Failure::HandshakeTimeout);
     if (gate.CanSendReady() && !gate.LocalReady())
     {
@@ -485,7 +487,12 @@ bool SessionChannel::Pump(SessionGate &gate, RollbackCore &core, std::uint64_t n
     for (std::uint8_t peer = 0; peer < session_.playerCount; ++peer)
     {
         if (peer == session_.localPlayer) continue;
-        if (transport_.Recovering() || !expectsInput || !gate.CanStart() || latestCapture_ == INVALID_FRAME)
+        // A route replacement closes the gate temporarily. The caller may
+        // still see the closed gate on our first pump after reconnection.
+        // Continue an existing wait without arming a paused or unstarted game.
+        const bool continueWait = policy_.waitOnConfirmedTimeout && watchdog_[peer].Armed() &&
+                                  (recovering || !couldStart);
+        if (latestCapture_ == INVALID_FRAME || (!continueWait && (!expectsInput || !gate.CanStart())))
             watchdog_[peer].Disarm();
         else if (watchdog_[peer].Observe(core.ConfirmedThrough(peer), nowMs, policy_.confirmedTimeoutMs))
         {

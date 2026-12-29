@@ -22,7 +22,7 @@
 
 **结束。** 暂停、对话、普通切关和重开需要一致的输入。最后一帧确定后，各端独立署名、选槽和保存录像。明确退出本局回到本端联机大厅，恢复房间操作，核对原席与聊天。再次开局分配新的本局身份，旧回调、旧凭证和迟到的结束消息不能操作新局。刷新、明确退房和暂时失联要分别测试。
 
-[确认输入计时器](../../common/include/eagler/netplay/ConfirmedInputWatchdog.hpp)逐席检查，默认 15 秒。恢复连接或无需输入时解除计时。th08、th09、th10 的交互房间使用 [SessionChannelConfig::ForRoom](../../common/core/netplay/SessionChannel.cpp)，超时进入等待，继续重发已采样的输入。所有卡住的席位恢复确认后自动解除等待。其他调用方默认仍收到 `ConfirmedTimeout`。握手失败、协议不匹配和对端主动退局各自处理。
+[确认输入计时器](../../common/include/eagler/netplay/ConfirmedInputWatchdog.hpp)逐席检查，默认 15 秒。th08、th09、th10 的交互房间使用 [SessionChannelConfig::ForRoom](../../common/core/netplay/SessionChannel.cpp)，超时进入等待，继续重发已采样的输入。重建线路时保留已经开始的计时，恢复确认或无需输入时解除等待。其他调用方在重连时暂停计时，超时默认仍收到 `ConfirmedTimeout`。握手失败、协议不匹配和对端主动退局各自处理。
 
 ## 线路与输入
 

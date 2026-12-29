@@ -428,6 +428,46 @@ void room_input_stall_preserves_epoch(){
     }
 }
 
+void room_input_wait_survives_route_recovery(){
+    Mesh mesh(2);
+    const auto policy = SessionChannelConfig::ForRoom(AdonisMode::Rollback);
+    for (auto& p : mesh.peers) {
+        p->channel.Clear();
+        CHECK(p->channel.BeginSession(p->gate.Config(), mesh.now, policy));
+    }
+    mesh.barrier();
+    mesh.drop = [](auto, auto, auto, const auto&) { return true; };
+    for (auto& p : mesh.peers) capture(*p, 0, mesh.now);
+    mesh.pump(true);
+    auto& receiver = *mesh.peers[0];
+    receiver.link.open = false;
+    receiver.link.recovering = true;
+    mesh.pump(true, policy.confirmedTimeoutMs - 1);
+    CHECK(!receiver.gate.CanStart());
+    CHECK(!receiver.channel.WaitingForConfirmedInput());
+    // Some drivers consult the gate before Pump refreshes its availability.
+    mesh.pump(false, 1);
+    CHECK(receiver.channel.WaitingForConfirmedInput());
+    mesh.pump(false, 60'000);
+    receiver.link.open = true;
+    receiver.link.recovering = false;
+    mesh.pump(false);
+    CHECK(receiver.gate.CanStart());
+    CHECK(receiver.channel.WaitingForConfirmedInput());
+    mesh.pump(true);
+    CHECK(receiver.channel.WaitingForConfirmedInput());
+    mesh.drop = {};
+    mesh.pump(true, policy.repairIntervalMs);
+    mesh.pump(true);
+    CHECK(!receiver.channel.WaitingForConfirmedInput());
+    CHECK(receiver.core.ConfirmedThrough(1) == 0 && receiver.captures == 1);
+    // An idle game without a pending input has no reason to show a wait.
+    mesh.pump(false);
+    receiver.link.recovering = true;
+    mesh.pump(false, policy.confirmedTimeoutMs);
+    CHECK(!receiver.channel.WaitingForConfirmedInput());
+}
+
 void timeouts_and_invalid_ack(){
     {
         Mesh mesh(2);mesh.drop=[](std::uint8_t,std::uint8_t,bool,const std::vector<std::uint8_t>&){return true;};auto& p=*mesh.peers[0];
@@ -713,6 +753,7 @@ int main(){
     reliable_repairs_survive_fast_lane_backpressure();
     backpressured_total_outage_still_times_out();
     room_input_stall_preserves_epoch();
+    room_input_wait_survives_route_recovery();
     capture_send_coalesces_without_sequence_holes();
     deferred_send_flushes_without_fresh_capture();
     deferred_send_keeps_old_redundant_coverage();
