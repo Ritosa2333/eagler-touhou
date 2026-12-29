@@ -16,8 +16,14 @@ if (command === 'package' && input && first && !second && !extra.length) {
   prepared = await packageNativeRuntimes(recipe, first);
 } else if (command === 'verify' && input && first && second && !extra.length) {
   prepared = await prepareNativeRuntime(input, {product:first, target:second});
-} else if (['android-th08mp-room','android-th09-room','android-th10mp-room'].includes(command) && input && first && !second && !extra.length) {
-  const product = command === 'android-th09-room' ? 'th09mp' : command.split('-')[1];
+} else if (command?.startsWith('android-') && input && first && !second && !extra.length) {
+  const library = /^android-([a-z0-9]+)-room$/.exec(command)?.[1];
+  const catalog = new URL('../../common/android/assets/android-runtimes.json', import.meta.url);
+  const {runtimes} = JSON.parse(await readFile(catalog, 'utf8'));
+  const runtime = library && Object.hasOwn(runtimes, library) && runtimes[library];
+  if (!['optional', 'required'].includes(runtime?.room))
+    throw new Error('Unknown Android room runtime: ' + command);
+  const product = runtime.game + 'mp';
   const reference = await prepareNativeRuntime(input, {product, target:first});
   prepared = {
     runtimeGeneration:reference.runtimeGeneration,
@@ -26,6 +32,6 @@ if (command === 'package' && input && first && !second && !extra.length) {
       : {buildWords:reference.buildWords}),
   };
 } else {
-  throw new Error('Usage: prepare-native-runtime.mjs package RECIPE.json OUTPUT | verify PACKAGE PRODUCT TARGET | android-th08mp-room PACKAGE TARGET | android-th09-room PACKAGE TARGET | android-th10mp-room PACKAGE TARGET');
+  throw new Error('Usage: prepare-native-runtime.mjs package RECIPE.json OUTPUT | verify PACKAGE PRODUCT TARGET | android-<library>-room PACKAGE TARGET');
 }
 console.log(JSON.stringify(prepared, null, 2));

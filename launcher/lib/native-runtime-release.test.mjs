@@ -1,4 +1,6 @@
 import test from 'node:test';
+import {spawnSync} from 'node:child_process';
+import {fileURLToPath} from 'node:url';
 import assert from 'node:assert/strict';
 import {mkdtemp, mkdir, readFile, rm, writeFile} from 'node:fs/promises';
 import {tmpdir} from 'node:os';
@@ -29,6 +31,43 @@ async function installedFixtures(root, targets = ['windows-x64', 'linux-x64']) {
   }
   return {packages, receipt};
 }
+
+test('Android room commands use the installed library and verify the multiplayer product', async t => {
+  const root = await mkdtemp(join(tmpdir(), 'eagler-android-room-'));
+  t.after(() => rm(root, {recursive:true, force:true}));
+  const catalog = new URL('../../common/android/assets/android-runtimes.json', import.meta.url);
+  const {runtimes} = JSON.parse(await readFile(catalog, 'utf8'));
+  const cli = fileURLToPath(new URL('../scripts/prepare-native-runtime.mjs', import.meta.url));
+  const {packages, receipt} = await installedFixtures(root, ['windows-x64']);
+  const [host] = packages;
+  const run = (id, input) => spawnSync(process.execPath,
+    [cli, 'android-' + id + '-room', input, host.target], {encoding:'utf8'});
+  let previous;
+  for (const [id, runtime] of Object.entries(runtimes)) {
+    if (runtime.room === 'none') continue;
+    const product = runtime.game + 'mp';
+    await receipt(host, product);
+    const [variant] = await packageNativeRuntimes({product, sources:{fixture:{revision:'room'}}, packages},
+      join(root, 'output', id));
+    const child = run(id, variant.root);
+    assert.equal(child.status, 0, child.stderr);
+    const {runtimeGeneration, buildWords} = variant;
+    assert.deepEqual(JSON.parse(child.stdout), product === 'th09mp'
+      ? {runtimeGeneration, build:runtimeGeneration.slice(0, 24)}
+      : {runtimeGeneration, buildWords});
+    if (previous && previous.product !== product) {
+      const swapped = run(id, previous.root);
+      assert.notEqual(swapped.status, 0);
+      assert.match(swapped.stderr, /product or generation mismatch/);
+    }
+    previous = variant;
+  }
+  for (const id of ['th10', 'th09mp', 'th99mp', 'constructor']) {
+    const invalid = run(id, previous.root);
+    assert.notEqual(invalid.status, 0);
+    assert.match(invalid.stderr, /Unknown Android room runtime/);
+  }
+});
 
 test('native release selection and immutable group preparation', async t => {
   const root = await mkdtemp(join(tmpdir(), 'eagler-native-release-'));

@@ -10,7 +10,7 @@ th11、th12 和 th15 按组件导入资源。以 th11 为例，在详情页选�
 
 th12 的作品目标将数据表打包为 `native-th12-tables.bin`，宿主按运行库清单挂载。th12 和 th15 支持 1 倍和 2 倍渲染，默认值取自[产品目录](../contracts/product-catalog.mjs)。两作录像默认按正常速度播放，全速验算传 `--uncapped`。th12 的 `--replay` 只接受存档下 `replay/` 中的文件名。
 
-用 `node launcher/scripts/prepare-native-runtime.mjs android-th08mp-room PACKAGE TARGET` 从兼容包生成房间身份清单。th09 和 th10mp 分别把子命令换成 `android-th09-room` 和 `android-th10mp-room`。Gradle 接收 `-PeaglerTh08mpRoomManifest`、`-PeaglerTh09RoomManifest`、`-PeaglerTh10mpRoomManifest` 和 `-PeaglerAndroidRoomDeps`。共用依赖目录含打过补丁的 `libdatachannel/`，每个 Android ABI 下有 `openssl/` 和 `curl/`。
+用 `node launcher/scripts/prepare-native-runtime.mjs android-<library>-room PACKAGE TARGET` 从兼容包生成房间身份清单。`<library>` 取[运行库清单](assets/android-runtimes.json)中支持房间的库名。共用入口 th09 使用 `android-th09-room`，独立入口 th10mp 使用 `android-th10mp-room`。两种入口都核对多人产品和目标平台。Gradle 接收 `-PeaglerTh09RoomManifest`、`-PeaglerTh10mpRoomManifest` 等对应属性和 `-PeaglerAndroidRoomDeps`。共用依赖目录含打过补丁的 `libdatachannel/`，每个 Android ABI 下有 `openssl/` 和 `curl/`。
 
 Flutter 校验 DATA 和运行包身份，再向 Relay 发送准备。游戏通过共用宿主报告就绪、接手房间连接并转发聊天。Binder 通知正常退出和进程异常退出。th09 和 th10mp 的双原生双人房通过 N4 建立 ENet 连接，直连失败时使用 Swarm UDP。
 
