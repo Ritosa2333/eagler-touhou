@@ -120,9 +120,8 @@ bool rollback_commit(bool reconciled_prefix=false){
     auto measured=rollback_timer(9);
     if((netplay.Correcting()&&!reconciled_prefix)||netplay.RollbackFrame()!=Netplay::INVALID_FRAME)return true;
     if(netplay.Correcting()&&!netplay.InputsReconciledBeforeNext())return rollback_fail("TH11 unconfirmed prefix retirement rejected");
-    const auto confirmed=netplay.Confirmed(),last=netplay.LastFrame();
-    if(confirmed==Netplay::INVALID_FRAME||last==Netplay::INVALID_FRAME)return true;
-    const auto through=std::min(confirmed,last);
+    const auto through=netplay.OutputLimit(reconciled_prefix);
+    if(through==Netplay::INVALID_FRAME)return true;
     // Fresh one-tick checkpoints only. Retire raw records before typed leases,
     // then grant the publication watermark. No output can rewind afterwards.
     rollback_journal.DiscardBefore(through+1);

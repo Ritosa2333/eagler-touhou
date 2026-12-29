@@ -1,6 +1,6 @@
 #pragma once
 #include "SessionSetup.hpp"
-#include <eagler/netplay/NetplayCore.hpp>
+#include <eagler/netplay/JournalTimeline.hpp>
 #include <eagler/netplay/ConfirmedInputClock.hpp>
 #include <eagler/netplay/NetplaySession.hpp>
 #include "netplay/NetplayTransportConfig.hpp"
@@ -84,13 +84,13 @@ public:
     bool AllowsRollback()const{return configured_&&!ReadOnly()&&setup_.mode!=1;}
     Netplay::AdonisMode Mode()const{return Netplay::AdonisMode(setup_.mode);}
     unsigned PredictionLimit()const{return AllowsRollback()?setup_.prediction_limit:0;}
-    bool WorldReady()const{return world_ready_;}
+    bool WorldReady()const{return timeline_.WorldReady();}
     bool SetWorldReady(bool);
-    bool Correcting()const{return correction_end_!=Netplay::INVALID_FRAME;}
-    std::uint32_t CorrectionEnd()const{return correction_end_;}
+    bool Correcting()const{return timeline_.Replaying();}
+    std::uint32_t CorrectionEnd()const{return timeline_.ReplayEnd();}
     std::uint32_t RollbackFrame()const{return core_.RollbackFrame();}
     std::uint32_t LastFrame()const{return core_.LastSimulatedFrame();}
-    std::uint32_t PredictionFrontier()const{return Correcting()&&correction_end_>next_?correction_end_:next_;}
+    std::uint32_t PredictionFrontier()const{return timeline_.LiveFrame(core_);}
     std::uint32_t RemoteInputFrontier()const{const auto f=Confirmed();return f==Netplay::INVALID_FRAME?0:f+1;}
     std::uint32_t MissingRemoteInputs()const{const auto f=PredictionFrontier(),a=RemoteInputFrontier();return f>a?f-a:0;}
     // Call correction methods only after the corresponding title pre-tick
@@ -105,10 +105,14 @@ public:
     // An explicitly sealed, fully actual prefix can retire while the old
     // display frontier is still being reconstructed. This never grants the
     // predicted suffix and does not complete correction or publish a frame.
+    std::uint32_t OutputLimit(bool sealedPrefix)const{
+        using Output=Netplay::JournalTimeline::Output;
+        return timeline_.OutputLimit(core_,sealedPrefix?Output::SealedPrefix:Output::Live);
+    }
     bool CommitReconciledPrefix(std::uint32_t through);
     bool CommittedPrefixInputs(std::uint32_t,std::array<Netplay::FrameInput,3>&)const;
     bool CanReplayConfirmed()const;
-    std::uint32_t CommittedThrough()const{return commit_limit_;}
+    std::uint32_t CommittedThrough()const{return timeline_.CommittedThrough();}
     bool Finish(bool restarting = false, bool local_results = false);
     bool SpectatorResultsReady()const {
         const auto& playback=spectator_stage_playback_;
@@ -129,7 +133,7 @@ public:
     bool ReadOnly()const{return playback_||spectator_;}
     bool NetworkEnabled()const{return network_;}
     bool Retired()const{return retired_;}
-    std::uint32_t NextFrame()const{return StagePlaybackReady()?spectator_stage_playback_.Position():next_;}
+    std::uint32_t NextFrame()const{return StagePlaybackReady()?spectator_stage_playback_.Position():timeline_.Next(core_);}
     std::uint32_t Confirmed()const{return core_.ConfirmedThroughAllRemotes();}
     unsigned Generation()const{return generation_;}
     unsigned Backlog()const{return unsigned(spectator_frames_.size());}
@@ -178,9 +182,10 @@ private:
     std::uint64_t base_session_=0,now_ms_=0,initial_wait_=0,spectator_deadline_=0;
     bool configured_=false,network_=false,playback_=false,spectator_=false,retired_=false;
     bool timing_ready_=false,timing_sent_=false,publish_failed_=false,spectator_publisher_started_=false;
-    bool world_ready_=false,local_results_=false;
+    bool local_results_=false;
     std::uint32_t generation_=0,publish_frame_=0,receive_frame_=0;
-    std::uint32_t next_=0,next_capture_=0,correction_end_=Netplay::INVALID_FRAME,commit_limit_=Netplay::INVALID_FRAME;
+    Netplay::JournalTimeline timeline_;
+    std::uint32_t next_capture_=0;
     double phase_debt_ms_=0;
     double network_interval_scale_=1;
     // Read-only wall-clock accounting, never recorded in Replay or rollback.

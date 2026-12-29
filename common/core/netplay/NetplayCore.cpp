@@ -1,5 +1,5 @@
 #include <eagler/netplay/NetplayCore.hpp>
-#include <eagler/netplay/FrameDriver.hpp>
+#include <eagler/netplay/JournalTimeline.hpp>
 
 #include <algorithm>
 #include <utility>
@@ -896,4 +896,80 @@ bool FrameDriver::Timeline::FinishCorrection(const RollbackCore &core, bool life
     return true;
 }
 
+bool JournalTimeline::Reconciled(const RollbackCore &core) const
+{
+    const auto last = core.LastSimulatedFrame();
+    const auto confirmed = core.ConfirmedThroughAllRemotes();
+    return !core.HasRollbackRequest() &&
+           (last == INVALID_FRAME || (confirmed != INVALID_FRAME && confirmed >= last));
+}
+
+bool JournalTimeline::SetWorldReady(const RollbackCore &core, bool ready)
+{
+    if (Replaying() || core.HasRollbackRequest() ||
+        (ready ? !core.Configuration().allowPrediction : !Reconciled(core)))
+        return false;
+    ready_ = ready;
+    return true;
+}
+
+FrameDecision JournalTimeline::Prepare(const RollbackCore &core, std::uint32_t frame,
+                                       Validator valid) const
+{
+    const auto decision = Timeline::Prepare(core, frame, !ready_);
+    if (decision.canAdvance)
+        for (std::uint8_t seat = 0; seat < core.Configuration().playerCount; ++seat)
+            if (!valid(decision.inputs[seat]))
+                return {};
+    return decision;
+}
+
+bool JournalTimeline::Finish(RollbackCore &core, std::uint32_t frame,
+                             const FrameDecision &decision, Validator valid) const
+{
+    for (std::uint8_t seat = 0; seat < core.Configuration().playerCount; ++seat)
+        if (!valid(decision.inputs[seat]))
+            return false;
+    return Timeline::Finish(core, frame, decision, !ready_);
+}
+
+bool JournalTimeline::Rewind(RollbackCore &core, std::uint32_t first)
+{
+    return ready_ && (committed_ == INVALID_FRAME || first > committed_) &&
+           Timeline::Rewind(core, first, 1);
+}
+
+bool JournalTimeline::FinishCorrection(const RollbackCore &core, bool lifecycleBoundary)
+{
+    return (!lifecycleBoundary || Reconciled(core)) &&
+           Timeline::FinishCorrection(core, lifecycleBoundary);
+}
+
+std::uint32_t JournalTimeline::OutputLimit(const RollbackCore &core, Output output) const
+{
+    if (!Replaying())
+        return Confirmed(core);
+    return output == Output::SealedPrefix && Reconciled(core)
+               ? core.LastSimulatedFrame() : INVALID_FRAME;
+}
+
+bool JournalTimeline::Commit(const RollbackCore &core, std::uint32_t through, Output output)
+{
+    const auto limit = OutputLimit(core, output);
+    if (limit == INVALID_FRAME || through > limit || (Replaying() && through != limit) ||
+        (committed_ != INVALID_FRAME && through < committed_))
+        return false;
+    std::array<FrameInput, MAX_PLAYERS> exact;
+    if (!core.ConfirmedInputs(through, &exact))
+        return false;
+    committed_ = through;
+    return true;
+}
+
+bool JournalTimeline::Read(const RollbackCore &core, std::uint32_t frame,
+                           std::array<FrameInput, MAX_PLAYERS> &out, Output output) const
+{
+    return (!Replaying() || output == Output::SealedPrefix) && !core.HasRollbackRequest() &&
+           committed_ != INVALID_FRAME && frame <= committed_ && core.ConfirmedInputs(frame, &out);
+}
 } // namespace Netplay
