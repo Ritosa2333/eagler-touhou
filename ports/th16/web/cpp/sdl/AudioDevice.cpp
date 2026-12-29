@@ -486,9 +486,9 @@ struct AudioDevice::Impl {
             const bool positioned = std::fseek(file, long(entry.offset), SEEK_SET) == 0;
             const size_t got = positioned ? std::fread(track->samples.data(), sizeof(i16), track->samples.size(), file) : 0;
             std::fclose(file);
-            if (got != track->samples.size()) { why = "audio: cannot read " + entry.name + " from " + path; return nullptr; }
+            if (got != track->samples.size()) { why = "audio: cannot read " + stem_of(entry.name) + " from thbgm.dat"; return nullptr; }
         } else {
-            if (errno != ENOENT) why = "audio: cannot open " + path;
+            if (errno != ENOENT) why = "audio: cannot open thbgm.dat";
             return nullptr;
         }
         pcm_cache[cache_next] = track;
@@ -733,7 +733,7 @@ void AudioDevice::open_stream(const BgmEntry& entry) {
         }
 #if defined(TH16_DEVICE_AUDIO)
         if (!error.empty()) {
-            SDL_LogWarn(SDL_LOG_CATEGORY_AUDIO, "%s. Using %s", error.c_str(), path.c_str());
+            SDL_LogWarn(SDL_LOG_CATEGORY_AUDIO, "%s. Using %s.ogg", error.c_str(), stem_of(entry.name).c_str());
             error.clear();
         }
 #endif

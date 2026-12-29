@@ -154,7 +154,8 @@ static void retryMusic(AudioDevice& device, bool fallback) {
     };
     write(device.thbgm_path, bytes.size() - 4);
     output.open(entry);
-    assert(!device.music_open() && device.error.find(device.thbgm_path) != std::string::npos);
+    assert(!device.music_open() && device.error.find("thbgm.dat") != std::string::npos);
+    assert(device.error.find(directory) == std::string::npos);
     // The fallback decoder detects this in-memory WAV by its header.
     const auto optional = directory + "/probe.ogg";
     write(fallback ? optional : device.thbgm_path, bytes.size());
