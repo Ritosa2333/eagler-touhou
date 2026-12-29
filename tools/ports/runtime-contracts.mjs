@@ -12,6 +12,8 @@ import {RUNTIME_PROTOCOL_COMMANDS, RUNTIME_PROTOCOL_COMMAND_BEHAVIOR, RUNTIME_PR
 const require = createRequire(new URL('../../launcher/package.json', import.meta.url));
 const {parse} = require('acorn');
 
+export const pc98Games = ['th01', 'th02', 'th03', 'th04'];
+
 export function runtimeProtocolFiles(files, common) {
   const shell = files.find(path => basename(path) === 'shell.mjs');
   if (!shell) return files;
@@ -32,7 +34,7 @@ export function runtimeSources(target) {
 
 function runtimeModules({game, variant}) {
   if (game === 'th143') return ['web/shell.mjs', 'web/main.js', 'web/host-motion.mjs'];
-  if (['th01', 'th02', 'th03', 'th04'].includes(game)) return ['web/managed-shell.mjs', 'web/managed-input.mjs'];
+  if (pc98Games.includes(game)) return ['web/managed-shell.mjs', 'web/managed-input.mjs'];
   if (game === 'th05') return ['web/managed.mjs','web/shell.mjs','web/input.mjs'];
   if (game === 'th12') return ['src/managed-shell.mjs', 'src/managed-input.mjs', 'site/game-sdl.mjs'];
   if (game === 'th09') return ['web/sdl-runtime/managed.mjs'];
@@ -78,24 +80,25 @@ export async function checkRuntimeSource({game, variant, product, directory, nat
     ].map(([id, checks]) => result(id, checks, inputs, () => checkTh143Host(directory, id),
       {level: 'module', complete: false}));
   }
-  if (game === 'th02') {
-    const testFile='tests/native-data.test.mjs', dataFile='web/managed-data.mjs';
-    return [result('native-data',['PACKAGE-02'],[dataFile,testFile],()=>{
-      runTests([testFile]);
-    })];
-  }
-  if (['th01','th04'].includes(game)) {
-    const testFile='tests/managed-adapter.test.mjs';
-    return [
-      ['runtime-protocol',['RUNTIME-01','RUNTIME-02','RUNTIME-03'],'pc98 protocol:'],
-      ['touch-sensitivity',['TOUCH-14'],'pc98 touch:'],
-      ['native-gamepad',['INPUT-04'],'pc98 gamepad:'],
-    ].map(([id, checks, pattern]) => result(id, checks, [...files, testFile], () => runTests([testFile], pattern)));
-  }
-  if (game === 'th03') {
-    return [result('native-runtime-tests',['RUNTIME-01','RUNTIME-02','RUNTIME-03'],[...files,'tests/native-lockstep.test.mjs','tests/native-rollback.test.mjs'],()=>{
-      runTests(['tests/native-lockstep.test.mjs', 'tests/native-rollback.test.mjs']);
-    })];
+  if (pc98Games.includes(game)) {
+    const testFile = '../../tests/pc98/managed-adapter.test.mjs';
+    const rows = [
+      ['runtime-protocol', ['RUNTIME-01', 'RUNTIME-02', 'RUNTIME-03'], 'protocol'],
+      ['touch-sensitivity', ['TOUCH-14'], 'touch'],
+      ['native-gamepad', ['INPUT-04'], 'gamepad'],
+    ].map(([id, checks, name]) => result(id, checks, [...files, testFile],
+      () => runTests([testFile], `${game}/${variant} pc98 ${name}:`)));
+    if (game === 'th02') {
+      const dataTest = 'tests/native-data.test.mjs';
+      rows.push(result('native-data', ['PACKAGE-02'], ['web/managed-data.mjs', dataTest],
+        () => runTests([dataTest])));
+    }
+    if (game === 'th03') {
+      const tests = ['tests/native-lockstep.test.mjs', 'tests/native-rollback.test.mjs'];
+      rows.push(result('native-runtime-tests', ['RUNTIME-01', 'RUNTIME-02', 'RUNTIME-03'],
+        [...files, ...tests], () => runTests(tests)));
+    }
+    return rows;
   }
   if (game === 'th05') {
     const testFile='tests/managed-adapter.test.mjs';

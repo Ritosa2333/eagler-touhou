@@ -4,6 +4,8 @@
 
 用 `node tools/ports/required-tests.mjs tests/practice tests/th128` 递归执行指定目录的必跑 Node 用例。可传目录或文件。目录识别 `test-*`、`*-test`、`*.test` 的 `.mjs` 和 `.cjs` 文件，跳过 `fixtures` 和 `node_modules`。每个目录都要有测试文件，每个文件都要有实际通过的用例。单文件可用多个 `-t` 指定必跑名称片段，按含上级名称的完整用例名匹配。指定范围内跳过或待办的用例也会使命令失败。
 
+用 `node tools/ports/required-tests.mjs tests/pc98/managed-adapter.test.mjs` 检查 th01 至 th04 普通版和多人版的启动、输入、存档同步与退出。在命令末尾加 `-t "th03/multiplayer pc98 protocol:"` 可单查梦时空多人版的协议。用例执行各作网页入口和输入模块，原生引擎、浏览器和存储由测试替身提供。th01 与 th04 的帧率检查单独运行 `node --test tests/pc98/presentation.test.mjs`。
+
 th06、th07 的回滚存储基准共用 [同一份负载](../../common/testkit/rollback-journal-benchmark.cpp)。运行 `python tools/ports/benchmark-rollback-journal.py --before-ref <历史版本> --toolchain native`，选择 `wasm` 时通过 `EMSDK` 指定工具链。旧版从 Git 中读取，当前版直接编译共用层源码。两者用相同编译器轮换执行，结果衡量快照存储开销。
 
 普通版与多人版通过[同步基线和历史](../../docs/adaptation/port-sync.md)追踪来源与接收进度。`node tools/ports/sync.mjs status` 查看待同步提交，`log <game>` 阅读处理历史，`merge <game> --from <commit>` 预览 Git 三方合并。

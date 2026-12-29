@@ -1,0 +1,312 @@
+import test from 'node:test';
+import assert from 'node:assert/strict';
+import { existsSync } from 'node:fs';
+import { setImmediate } from 'node:timers/promises';
+import { resolve } from 'node:path';
+import { createRequire } from 'node:module';
+import { runInNewContext } from 'node:vm';
+
+const root = resolve(import.meta.dirname, '../..');
+const { build } = createRequire(new URL('../../launcher/package.json', import.meta.url))('esbuild');
+
+// Keep the authored shell, input adapters and shared keyboard bridge. Substitute
+// the native engine, DOM widgets and storage that expect a built browser runtime.
+const engine = `
+  const boundary = globalThis.boundary;
+  export const managedAPI = boundary.api;
+  export function createNativeSolo({input}) { boundary.input = input; return managedAPI; }
+  export const createNativeRoom = createNativeSolo;
+  export const createNativeRoomPreview = () => boundary.preview;
+`;
+const boundaries = {
+  './app.js': engine,
+  './netplay/app.js': engine,
+  './netplay/room.js': engine,
+  './managed-native-solo.mjs': engine,
+  './managed-native-room.mjs': engine,
+  './managed-solo.mjs': engine,
+  './managed-data.mjs': `
+    export const ManagedContent = {open: async () => ({files: new Set(), install(){}})};
+    export function installManagedWorkers() {}
+  `,
+  './managed-storage.mjs': `
+    export const openUserFiles = async () => globalThis.boundary.store;
+    export const userPath = p => p;
+  `,
+  './managed-preview.mjs': 'export const titlePreview = () => globalThis.boundary.preview;',
+  './pc98-game-fps.mjs': 'export function mountGameFps() { return {update(){}}; }',
+  './bgm-version.js': 'export function setManagedBgmVersion() {}',
+  './managed-room-layout.mjs': 'export function mountManagedRoom() {}',
+  './pc98-managed-spectator.mjs': 'export function createManagedSpectator(){ throw Error("spectator not installed"); }',
+};
+
+async function compileShell(game) {
+  const owner = resolve(root, 'ports', game, 'web');
+  const shell = resolve(owner, 'managed-shell.mjs');
+  const built = await build({
+    entryPoints: [shell], bundle: true, write: false, format: 'esm', platform: 'browser', logLevel: 'silent',
+    plugins: [{
+      name: 'pc98-test-boundaries',
+      setup(ctx) {
+        ctx.onResolve({filter: /^\.\//}, ({path, importer, resolveDir}) => {
+          if (importer === shell && Object.hasOwn(boundaries, path)) return {path, namespace: 'boundary'};
+          if (path === './native/runtime-fonts.mjs') return {path: resolve(root, 'common/browser/runtime-fonts.mjs')};
+          if (path === './story-languages.mjs') return {path: resolve(root, 'common/contracts/th03/story-languages.mjs')};
+          const shared = resolve(root, 'common/browser', path);
+          if (!existsSync(resolve(resolveDir, path)) && existsSync(shared)) return {path: shared};
+        });
+        ctx.onLoad({filter: /./, namespace: 'boundary'}, ({path}) => ({contents: boundaries[path]}));
+      },
+    }],
+  });
+  return built.outputFiles[0].text;
+}
+
+async function fixture(source, game, multiplayer) {
+  const messages = [],
+    calls = [],
+    listeners = new Map(),
+    timers = [];
+  let clock = 0;
+  const boundary = {
+    store: {
+      memory: new Map(),
+      close() {
+        calls.push('close');
+      },
+    },
+    preview: {
+      stop() {
+        calls.push('preview-stop');
+      },
+      async prepare() {
+        calls.push('prepare');
+        return {};
+      },
+    },
+    api: {
+      inputScene: () => 1,
+      async sync() {
+        calls.push('sync');
+      },
+      async start() {
+        calls.push('start');
+      },
+      stop() {
+        calls.push('stop');
+      },
+      async files(message) {
+        calls.push(message.command);
+        return {};
+      },
+      async playback() {
+        throw Error('unsupported playback');
+      },
+      health: () => ({ frames: 12, audio: {} }),
+    },
+  };
+  const parent = {
+    postMessage: (message) => messages.push(message),
+    __eaglerPrepareManagedRuntimeDataV1: async () => ({ buffer: new ArrayBuffer(0) }),
+  };
+  const context = {
+    boundary,
+    parent,
+    URL,
+    Uint8Array,
+    ArrayBuffer,
+    TextEncoder,
+    TextDecoder,
+    console,
+    queueMicrotask,
+    location: {
+      href: `https://test.invalid/${game}?runtimeEpoch=7&runtimeVariant=${multiplayer ? 'multiplayer' : 'normal'}`,
+      origin: 'https://test.invalid',
+    },
+    addEventListener(type, fn) {
+      const rows = listeners.get(type) ?? [];
+      rows.push(fn);
+      listeners.set(type, rows);
+    },
+    setInterval(fn) {
+      timers.push(fn);
+    },
+    performance: { now: () => clock },
+    fetch: async () => ({ text: async () => '' }),
+    DOMParser: class {
+      parseFromString() {
+        return { querySelectorAll: () => [], body: { childNodes: [] } };
+      }
+    },
+    innerWidth: 640,
+    innerHeight: 400,
+    document: {
+      head: { append() {} },
+      body: { replaceChildren() {} },
+      addEventListener() {},
+      querySelector: () => ({ getBoundingClientRect: () => ({ width: 640, height: 400, left: 0, top: 0 }) }),
+      createElement: () => ({}),
+      getElementById: () => ({ remove() {} }),
+    },
+  };
+  context.window = context;
+  await runInNewContext(`(async()=>{${source}\n})()`, context);
+  const flush = setImmediate;
+  function send(command, extra = {}, edge = {}) {
+    const message = {
+      protocol: 'eagler-touhou/1',
+      game,
+      epoch: 7,
+      request: String(messages.length),
+      command,
+      ...extra,
+    };
+    for (const callback of listeners.get('message') ?? [])
+      callback({ source: parent, origin: context.location.origin, data: message, ...edge });
+  }
+  async function rpc(command, extra = {}) {
+    const request = String(messages.length);
+    send(command, extra);
+    await flush();
+    const response = messages.find((message) => message.request === request);
+    assert.ok(response, `No reply to ${command}`);
+    return response;
+  }
+  const configure = (options) => rpc('configure', { music: 'none', language: 'ja', options });
+  const input = () => boundary.input ?? context.__eaglerPC98Input;
+  const submit = (command, extra = {}) =>
+    context.__eaglerDirectInputBridge.submit({
+      protocol: 'eagler-touhou/1',
+      game,
+      epoch: 7,
+      command,
+      ...extra,
+    });
+  return {
+    context,
+    messages,
+    calls,
+    send,
+    rpc,
+    flush,
+    configure,
+    timers,
+    input,
+    submit,
+    advance(value) {
+      clock = value;
+    },
+  };
+}
+
+for (const game of ['th01', 'th02', 'th03', 'th04']) {
+  let compiled;
+  for (const multiplayer of [false, true]) {
+    const variant = multiplayer ? 'multiplayer' : 'normal';
+    const setup = async () => fixture(await (compiled ??= compileShell(game)), game, multiplayer);
+    test(`${game}/${variant} pc98 protocol: authenticates, configures, reports frames and retires input`, async () => {
+      const f = await setup();
+      assert.equal(f.messages.at(-1).event, 'ready');
+      assert.equal(f.messages.at(-1).roomPreview, multiplayer);
+      assert.equal((await f.rpc('launch')).ok, false);
+      const count = f.messages.length;
+      f.send('configure', { epoch: 6 });
+      f.send('configure', { game: 'th99' });
+      f.send('configure', { protocol: 'other' });
+      f.send('configure', {}, { source: {} });
+      f.send('configure', {}, { origin: 'https://other.invalid' });
+      await f.flush();
+      assert.equal(f.messages.length, count);
+      assert.equal((await f.configure({ touchEnabled: true })).ok, true);
+      if (multiplayer) assert.equal((await f.rpc('prepare-room')).ok, true);
+      f.calls.length = 0;
+      assert.equal((await f.rpc('launch', { launchSerial: 42 })).ok, true);
+      assert.ok(f.calls.includes('start'));
+      f.advance(1100);
+      f.timers[0]();
+      assert.equal(f.messages.find((m) => m.event === 'first-frame').launchSerial, 42);
+      assert.ok(f.messages.some((m) => m.event === 'frame-health'));
+      assert.ok(f.messages.every((m) => m.epoch === 7 && m.game === game));
+      assert.equal((await f.rpc('unsupported')).ok, false);
+      assert.match(f.messages.at(-1).error, /运行命令/);
+      assert.equal(f.submit('keyboard-clear'), true);
+      f.calls.length = 0;
+      assert.equal((await f.rpc('network-cancel')).ok, true);
+      assert.equal(f.messages.findLast((m) => m.event === 'exit').status, 'success');
+      assert.deepEqual(f.calls.filter((call) => call === 'sync' || call === 'stop').slice(0, 2), [
+        'sync',
+        'stop',
+      ]);
+      assert.equal(f.submit('keyboard-clear'), false);
+    });
+    test(`${game}/${variant} pc98 touch: validates sensitivity and applies scaled motion`, async () => {
+      const f = await setup();
+      for (const value of [99, 301, NaN, Infinity, '150'])
+        assert.equal((await f.configure({ touchSensitivity: value })).ok, false);
+      // Ten canvas pixels at three sensitivities, as Q4 motion at the engine boundary.
+      for (const [touchSensitivity, expected] of [
+        [100, 160],
+        [150, 240],
+        [300, 480],
+      ]) {
+        const session = await setup();
+        assert.equal(
+          (await session.configure({ touchSensitivity, touchEnabled: true, touchMovementMode: 'touch' })).ok,
+          true,
+        );
+        assert.equal((await session.rpc('launch')).ok, true);
+        const input = session.input();
+        assert.equal(session.submit('direct-touch', { type: 'down', id: 1, x: 0.25, y: 0.25 }), true);
+        assert.equal(
+          session.submit('direct-touch', { type: 'move', id: 1, x: 0.25 + 1 / 64, y: 0.25, epoch: 6 }),
+          false,
+        );
+        assert.equal(
+          session.submit('direct-touch', { type: 'move', id: 1, x: 0.25 + 1 / 64, y: 0.25 }),
+          true,
+        );
+        assert.equal(input.motion().x, expected);
+        assert.equal(input.motion().x, 0);
+        assert.equal(session.submit('touch-cancel'), true);
+        assert.equal(input.motion().active, false);
+      }
+    });
+    test(`${game}/${variant} pc98 gamepad: maps all actions through the authenticated Launcher owner`, async () => {
+      const f = await setup();
+      let actions = 0,
+        seat;
+      const owner = (f.context.__eaglerGamepadMapping = {
+        schema: 'eagler-touhou/gamepad-input/1',
+        protocol: 'eagler-touhou/1',
+        game,
+        epoch: 7,
+        origin: f.context.location.origin,
+        sample(value) {
+          seat = value;
+          return actions;
+        },
+        enabled: () => true,
+        clear() {},
+      });
+      assert.equal((await f.configure({ netplayPlayer: 2 })).ok, true);
+      assert.equal((await f.rpc('launch')).ok, true);
+      const input = f.input();
+      const expected =
+        game === 'th03' ? [512, 16, 32, 128, 1, 2, 4, 8, 256] : [32, 16, 64, 128, 1, 2, 4, 8, 256];
+      for (const [index, mask] of [1, 2, 4, 8, 16, 32, 64, 128, 512].entries()) {
+        actions = mask;
+        assert.equal(input.sample(), expected[index], `semantic action ${mask}`);
+        assert.equal(seat, 2);
+      }
+      actions = 32;
+      owner.epoch = 6;
+      assert.equal(input.sample(), 0);
+      owner.epoch = 7;
+      owner.origin = 'https://other.invalid';
+      assert.equal(input.sample(), 0);
+      owner.origin = f.context.location.origin;
+      await f.rpc('network-cancel');
+      assert.equal(input.sample(), 0);
+    });
+  }
+}
