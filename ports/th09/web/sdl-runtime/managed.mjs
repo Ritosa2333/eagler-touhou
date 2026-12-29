@@ -84,6 +84,11 @@ async function presentRoomTitle(){
  }while(presentations()===before);
  return {presented:true};
 }
+function notifyDeparture(){
+ if(launched&&!roomPreview&&!stopPending&&!retired&&ownsDocument()&&netplay?.active&&
+    !netplay.finished&&!netplay.spectator&&!netplay.disconnected)
+  globalThis.__eaglerPeerTransport?.notifyRunDeparture?.();
+}
 function returnToRoom(saveBeforeReturn=false){
  if(!returningToRoom)returningToRoom=restoreRoomTitle(saveBeforeReturn).finally(()=>{returningToRoom=null;});
  return returningToRoom;
@@ -337,7 +342,12 @@ case 'spectator-room-state':{
 case 'network-open':openNetwork();return {};
 case 'return-room':
  if(runtimeVariant!=='multiplayer'||!core._th09_room_return)throw Error('Room menu return is unavailable');
- return returnToRoom();
+ // A delayed button click from the preceding run must not retire its successor.
+ if((m.leaveRun===true||m.launchSerial!==undefined)&&
+    (!Number.isSafeInteger(m.launchSerial)||m.launchSerial!==launchSerial||!launched))
+  throw new SupersededRuntimeCommand('This match is no longer active');
+ if(m.leaveRun===true)notifyDeparture();
+ return returnToRoom(m.leaveRun===true);
 case 'network-cancel':networkOverlayPending=false;clearKeyboard();neutralTouch();core._th09_loop_pause(+document.hidden);canvas.focus();return {};
 default:throw Error('不支持的操作：'+m.command);}}
 async function dispatchCommand(m,receivedLifetime=receiveLifetime(),waitForInitialized=false){
@@ -378,7 +388,10 @@ const initialized=(async()=>{
   core=await createModule({canvas,resetBrowserKeyboard:()=>keyboard.clear(),printErr:console.error,onNetworkRequest:openNetwork,onNetworkReplayBoundary:replayBoundary,onNetworkMatchDecided:matchDecided,onNetworkResult:()=>netplay?.result(),onNetworkInput:(...args)=>netplay?.input(...args),onNetworkSpectatorBegin:(...args)=>netplay?.beginMatch(...args),onNetworkSpectatorEnd:frame=>netplay?.endMatch(frame),onNetworkSpectatorRound:(frame,round,replayFrame)=>{autoReplay?.roundStart(replayFrame);netplay?.roundStart(frame,round);},onNetworkSpectatorFrame:(...args)=>netplay?.publish(...args),onGameFrame(ok,ms){if(!ok){fatal(Error(err()));return;}roomHud?.frame();netplay?.frame();showRouteSwitch();if(launched&&!first&&!stopPending&&presentations()!==launchPresentations){first=true;emit('first-frame');}const current=core._th09_storage_revision();if(current!==revision){revision=current;void sync().catch(fatal);}const now=performance.now(),frames=status().title[0];if(now-last>=1000){const metrics=core._th09_game_metrics?.(),presents=metrics?core.HEAPU32[(metrics>>>2)+9]:frames;emit('frame-health',{fps:((presents-lastPresents)>>>0)*1000/(now-last),simulationFps:(frames-lastFrames)*1000/(now-last),maxGapMs:ms});lastPresents=presents;emit('audio-health',{backend:'script',robust:core.SDL3?.audioContext?.state==='running'});last=now;lastFrames=frames;}const title=status().title;if(title[7]===0||(netplay?.finished&&title[1]&&title[2]===1)||(netplay?.spectator&&!netplay.timelineExperiment&&title[1]&&(title[2]===14||title[2]===1)))void stop().catch(fatal);}});
  assertLifetime(initializingLifetime,core);
  if(runtimeVariant==='multiplayer'){
-  roomHud=createRoomHudBridge({module:core,versus:true,clearKeys:()=>keyboard.clear(),onReturn:()=>void stop().catch(fatal)});
+  roomHud=createRoomHudBridge({module:core,versus:true,clearKeys:()=>keyboard.clear(),onReturn:()=>{
+   if(!launched||stopPending||retired||!ownsDocument())return;
+   notifyDeparture();void stop().catch(fatal);
+  }});
   window.__eaglerRoomHud=roomHud;
  }
  window.Module=core;window.FS=core.FS;core.SDL3=core.SDL3||{};if(parent!==window&&parent.__touhouAudioContext)core.SDL3.audioContext=parent.__touhouAudioContext;

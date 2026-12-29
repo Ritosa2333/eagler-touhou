@@ -72,7 +72,7 @@ function openRuntime({epoch = 73, variant = 'multiplayer', holdModule = false, h
   const moduleGate = deferred(), dataGate = deferred(), connectGate = deferred(), syncGates = [];
   const frame = {isConnected: true, contentWindow: window, contentDocument: document};
   window.document = document;window.frameElement = frame;document.defaultView = window;
-  let clock = 0, messageSerial = 0, jobSerial = 0, bridge, moduleCallbacks, transport;
+  let clock = 0, messageSerial = 0, jobSerial = 0, bridge, moduleCallbacks, transport, hudReturn;
   let initializedDone = false, initializationError, nextSyncGate = null, initializationObserved = false;
   document.hidden = false;document.hasFocus = () => hasFocus;
   dataGate.started = false;connectGate.started = false;
@@ -184,7 +184,9 @@ function openRuntime({epoch = 73, variant = 'multiplayer', holdModule = false, h
     requestAnimationFrame: callback => schedule(callback, 1000 / 60, 'raf'),
     setTimeout: (callback, delay) => schedule(callback, delay),
     clearTimeout: id => {const index = jobs.findIndex(job => job.id === id);if (index >= 0) jobs.splice(index, 1);},
-    createRoomHudBridge, createBrowserKeyboard, exportReplayName, importReplayName, createAutoReplay, scanCodes: {KeyZ: 44},
+    __eaglerPeerTransport: {notifyRunDeparture: () => note('departure')},
+    createRoomHudBridge(options) {hudReturn = options.onReturn;return createRoomHudBridge(options);},
+    createBrowserKeyboard, exportReplayName, importReplayName, createAutoReplay, scanCodes: {KeyZ: 44},
     createModule: async callbacks => {moduleCallbacks = callbacks;await moduleGate.promise;return core;},
     installStartupBranding: async () => {},
     SharedNetplay: class {
@@ -287,6 +289,7 @@ function openRuntime({epoch = 73, variant = 'multiplayer', holdModule = false, h
       assert.equal(nextSyncGate, null);const gate = deferred();gate.started = false;
       nextSyncGate = gate;syncGates.push(gate);return gate;
     },
+    hudReturn: () => hudReturn(), finish: () => {transport.active = false;transport.finished = true;},
     frameTick, closeCallback: () => transport.callbacks.onClose,
     remoteClose(reason = '') {
       assert.ok(transport);note('transport-onClose', {reason});
@@ -424,6 +427,37 @@ test('remote close and a concurrent return share the pending save and title pres
   assert.equal(runtime.emitted.filter(m => m.event === 'room-menu').length, 1);
   assert.equal(runtime.state().launched, false);
   runtime.noFatal();
+});
+
+test('only the current player can announce a deliberate departure before closing transport', async t => {
+  for (const action of ['button', 'hud', 'spectator', 'result', 'remote', 'passive']) {
+    const runtime = openRuntime();
+    t.after(() => runtime.close());
+    await runtime.ready();
+    const prepared = runtime.send('prepare-room');
+    await runtime.idle({runTasks:true});runtime.ok(prepared);
+    const options = {netplayMode:'lan', netplaySpectator:action === 'spectator'};
+    const configured = runtime.send('configure',{music:'none',options});
+    const launch = runtime.send('launch',{launchSerial:11});
+    await runtime.idle({runTasks:true});runtime.ok(configured);runtime.ok(launch);
+    for (const launchSerial of [undefined,10,'11']) {
+      const stale = runtime.send('return-room',{leaveRun:true,launchSerial});
+      await runtime.idle({runTasks:true});
+      assert.equal(runtime.replies.get(stale)?.ok,false);
+      assert.equal(runtime.state().launched,true);
+    }
+    if (action === 'result') runtime.finish();
+    if (action === 'remote') runtime.remoteClose();
+    else if (action === 'hud') {runtime.hudReturn();runtime.hudReturn();}
+    else {
+      const request = runtime.send('return-room', action === 'passive' ? {} : {launchSerial:11,leaveRun:true});
+      await runtime.idle({runTasks:true});runtime.ok(request);
+    }
+    await runtime.pumpUntil(() => !runtime.state().launched,{runTasks:true});
+    const events = runtime.trace.map(row=>row.kind).filter(op=>['departure','transport-close'].includes(op));
+    assert.deepEqual(events, action==='button'||action==='hud' ? ['departure','transport-close'] : ['transport-close'], action);
+    runtime.noFatal();
+  }
 });
 
 test('normal rejects multiplayer configuration before connecting', async t => {
