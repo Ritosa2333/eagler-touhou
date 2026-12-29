@@ -16,7 +16,7 @@ export function multiplayerSaveKey(game: GameId, variant: string): string | null
   if (variant !== 'multiplayer' || !['th08', 'th09', 'th10'].includes(game)) return null;
   const product = multiplayerProductIdForGame(game);
   if (!product) throw new Error('Missing multiplayer storage identity');
-  return 'eagler:multiplayer-save:' + replayStorageLocation(product).database;
+  return `eagler:multiplayer-save:${replayStorageLocation(product).database}`;
 }
 
 // A frozen tab can miss any localStorage heartbeat and later flush stale
@@ -42,7 +42,7 @@ function claimWriterConnection(factory: IDBFactory, key: string): Promise<IDBDat
       request.onerror = event => {event.preventDefault(); finish(null);};
       request.onblocked = () => finish(null);
       request.onupgradeneeded = () => {
-        if (settled) request.transaction!.abort();
+        if (settled) request.transaction?.abort();
         else upgraded = true;
       };
       request.onsuccess = () => {

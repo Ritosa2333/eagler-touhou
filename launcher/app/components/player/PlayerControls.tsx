@@ -476,7 +476,7 @@ function PlayerUtilities({
             type="button"
             data-fullscreen={fullscreen}
             aria-label={t(fullscreen ? 'player.exitFullscreen' : 'player.enterFullscreen')}
-            title={temporarySave ? fullscreenTitle + ' · ' + temporarySave : fullscreenTitle}
+            title={temporarySave ? `${fullscreenTitle} · ${temporarySave}` : fullscreenTitle}
             aria-description={temporarySave}
             onClick={() => {
               void session.togglePlayerFullscreen();
