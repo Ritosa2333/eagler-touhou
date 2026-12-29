@@ -1,10 +1,12 @@
 // The native and browser sessions use the same T19N input codec and timeline.
 // Each room owns one private instance, independent of game memory and saves.
 import {sha256Hex} from './resource-integrity.mjs';
+import {frameAsset} from './frame-asset.mjs';
 
 export async function loadBattleFrames(frameId,fetchImpl=globalThis.fetch) {
  if(!/^[a-f0-9]{64}$/.test(frameId))throw Error('Missing TH19 frame module identity');
- const response=await fetchImpl(new URL('th19-frames.wasm',import.meta.url));
+ if(!frameAsset)throw Error('TH19 multiplayer is unavailable in this build');
+ const response=await fetchImpl(frameAsset);
  if(!response.ok)throw Error('TH19 frame module unavailable');
  const bytes=await response.arrayBuffer();
  if(await sha256Hex(bytes)!==frameId)throw Error('Wrong TH19 frame module');

@@ -5,8 +5,12 @@ import assert from 'node:assert/strict';
 import {execFileSync} from 'node:child_process';
 import {appendFileSync, cpSync, existsSync, mkdtempSync, readFileSync, rmSync} from 'node:fs';
 import {tmpdir} from 'node:os';
+import {pathToFileURL} from 'node:url';
 import {join, resolve} from 'node:path';
 import {createHash} from 'node:crypto';
+import {writeRuntimeGeneration, verifyRuntimeGenerationDirectory} from '../../launcher/lib/runtime-generations.mjs';
+import {th19Program, th19RoomBuild} from '../../ports/th19/web/sdl-runtime/netplay.mjs';
+import {requireReplayBuild} from '../../ports/th19/web/sdl-runtime/replay-session.mjs';
 import {loadBattleFrames} from '../../ports/th19/web/sdl-runtime/rollback-session.mjs';
 
 const root = resolve(import.meta.dirname, '../..');
@@ -52,6 +56,36 @@ test('normal, multiplayer and standalone TH19 packages keep the matching frame m
       assert.equal(manifest.frameId, paired ? hash(join(objects,frame)) : undefined);
       assert.equal(inventory['th19.wasm'].sha256, hash(join(objects,'th19.wasm')));
       assert.equal(!!inventory['th19-multiplayer.html'], standalone);
+      assert.equal(manifest.product, mp ? 'th19mp' : 'th19');
+      assert.equal(manifest.profile, mp ? 'multiplayer' : 'production');
+      assert.equal(manifest.features.multiplayer, mp);
+      assert.equal(manifest.execution.sha256, inventory['th19.wasm'].sha256);
+      assert.equal(manifest.execution.loaderSha256, inventory['th19.mjs'].sha256);
+      const packaged = await import(pathToFileURL(join(output, 'rollback-session.mjs')));
+      if (!paired) {
+        await assert.rejects(packaged.loadBattleFrames(hash(join(objects, frame)), () => assert.fail('unexpected fetch')),
+          /multiplayer is unavailable/);
+      } else {
+        const module = await packaged.loadBattleFrames(manifest.frameId, url => new Response(readFileSync(url)));
+        assert.ok(module instanceof WebAssembly.Module);
+      }
+      if (!standalone) {
+        const root = mp ? 'runtime/th19/multiplayer/' : 'runtime/th19/';
+        const site = join(out, 'site');
+        const generation = await writeRuntimeGeneration({site, root, source:output, entry:'th19.html',
+          names:Object.keys(inventory), expected:inventory});
+        await verifyRuntimeGenerationDirectory(site, root, generation);
+        if (mp) {
+          checkProgram(manifest, root, generation.generation);
+          const names = Object.keys(inventory).filter(name => name !== frame);
+          await assert.rejects(writeRuntimeGeneration({site, root, source:output, entry:'th19.html', names}),
+            /Runtime dependency is not declared/);
+        }
+      } else {
+        const program = th19Program(manifest, 'http://localhost/th19-multiplayer.html', 'http://localhost/netplay.mjs');
+        assert.equal(th19RoomBuild(program, new URL('ws://localhost/?room=th19mp-0001')), manifest.buildId);
+        assert.throws(() => th19RoomBuild(program, new URL('ws://localhost/?runtimeGeneration=' + manifest.buildId)));
+      }
       if (paired) {
         await assert.rejects(loadBattleFrames(manifest.frameId, async () => new Response(new Uint8Array(32))),
           /Wrong TH19 frame module/);
@@ -79,3 +113,27 @@ test('normal, multiplayer and standalone TH19 packages keep the matching frame m
     assert.ok(!solo.files.includes(frame) && !solo.files.includes('th19-multiplayer.html'));
   } finally { rmSync(out, {recursive:true,force:true}); }
 });
+
+function checkProgram(manifest, root, generation) {
+  const base = 'https://example.invalid/nested/' + root + generation + '/';
+  const entry = base + 'th19.html?managedData=1&runtimeEpoch=11';
+  const source = base + 'netplay.mjs';
+  const program = th19Program(manifest, entry, source);
+  const room = new URL('wss://example.invalid/?room=th19mp-1234&run=1&player=0');
+  assert.notEqual(manifest.buildId, generation);
+  assert.throws(() => th19RoomBuild(program, room));
+  room.searchParams.set('runtimeGeneration', manifest.buildId);
+  assert.throws(() => th19RoomBuild(program, room));
+  room.searchParams.set('runtimeGeneration', generation);
+  assert.equal(th19RoomBuild(program, room), generation);
+  room.searchParams.append('runtimeGeneration', generation);
+  assert.throws(() => th19RoomBuild(program, room));
+  assert.throws(() => th19Program(manifest, entry.replace(generation, manifest.buildId), source));
+  assert.throws(() => th19Program(manifest, entry, 'https://example.invalid/netplay.mjs'));
+  assert.throws(() => th19Program({...manifest, product:'th19'}, entry, source));
+  const accept = (build, kind = 'versus') => requireReplayBuild({build, kind}, program.build, program.buildId);
+  accept(generation);
+  accept(manifest.buildId);
+  assert.throws(() => accept(generation, 'normal'));
+  assert.throws(() => accept('0'.repeat(64)));
+}

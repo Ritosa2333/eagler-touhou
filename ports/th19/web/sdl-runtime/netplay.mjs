@@ -10,6 +10,34 @@ const keyBits={KeyZ:1,Enter:1,NumpadEnter:1,KeyX:2,KeyC:4,ShiftLeft:8,ShiftRight
  ArrowUp:16,ArrowDown:32,ArrowLeft:64,ArrowRight:128,Escape:1024};
 const neutral=()=>({keys:0,direct:0,x:0,y:0});
 
+// Launcher verifies the complete immutable generation before navigating to it.
+// The room pin must agree with both the loaded module and its entry page.
+// Loose, dual-page builds have no generation and retain their manifest build ID.
+export function th19Program(manifest, page = location.href, source = import.meta.url) {
+ const valid = value => typeof value === 'string' && /^[a-f0-9]{64}$/.test(value);
+ if (manifest?.game !== 'th19' || manifest.protocol !== 'eagler-touhou/1' || !valid(manifest.buildId))
+  throw Error('联机版本信息无效');
+ const script = new URL(source), entry = new URL(page);
+ const path = /\/runtime\/th19\/multiplayer\/([^/]+)\//;
+ const generation = script.pathname.match(path)?.[1] ?? null;
+ if (generation || path.test(entry.pathname)) {
+  if (!valid(generation) || script.origin !== entry.origin || !script.pathname.endsWith('/netplay.mjs') ||
+      new URL('th19.html', script).pathname !== entry.pathname ||
+      manifest.product !== 'th19mp' || manifest.variant !== 'multiplayer' ||
+      manifest.profile !== 'multiplayer' || manifest.features?.multiplayer !== true ||
+      !valid(manifest.execution?.sha256) || !valid(manifest.frameId))
+   throw Error('兽王园多人程序与页面版本不一致');
+ }
+ return {build:generation ?? manifest.buildId, generation, buildId:manifest.buildId};
+}
+
+export function th19RoomBuild(program, url) {
+ const pins = url.searchParams.getAll('runtimeGeneration');
+ if (program.generation ? pins.length !== 1 || pins[0] !== program.generation : pins.length !== 0)
+  throw Error('兽王园房间与当前程序版本不一致');
+ return program.build;
+}
+
 export class Netplay {
  constructor(core,{frames,onStatus=()=>{},onClose=()=>{},onResult=()=>{},onBegin=()=>{},onConfirmed=()=>{},onEnd=()=>{},onPlayback=()=>{},onMatch=()=>{}}={}){
   this.frames=frames;this.onMatch=onMatch;this.matchReported=false;this.core=core;this.onStatus=onStatus;this.onClose=onClose;this.onResult=onResult;
@@ -49,8 +77,7 @@ export class Netplay {
    throw Error('兽王园房间难度或输入延迟无效');
   const response=await fetch(new URL('manifest.json',import.meta.url));
   if(!response.ok)throw Error('联机版本信息读取失败');
-  const manifest=await response.json(),build=manifest.buildId;
-  if(manifest.game!=='th19'||manifest.protocol!=='eagler-touhou/1'||!/^[a-f0-9]{64}$/.test(build))throw Error('联机版本信息无效');
+  const build=th19RoomBuild(th19Program(await response.json()),url);
   const mode=Number(options.netplayAdonisMode||0);if(![0,1,2].includes(mode))throw Error('兽王园回滚选项无效');
   this.rollbackEnabled=mode!==1;
   // The shared run serial gives each rematch a fresh, identical seed on both seats.

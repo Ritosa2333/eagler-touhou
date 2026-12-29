@@ -221,10 +221,18 @@ export function describeReplay(bytes) {
   return describeMetadata(decodeTh19Replay(bytes).meta);
 }
 
+// Frozen versus recordings identify the exact published generation. Earlier
+// Web files identify the same local build via the verified manifest instead.
+export function requireReplayBuild(meta, build, buildId = build) {
+  if (meta.build !== buildId && (meta.kind !== "versus" || meta.build !== build))
+    throw Error("录像来自不同游戏构建，请使用录制时的版本");
+}
+
 export function createReplayPlayer({
   getCore,
   restartNormal,
   build,
+  buildId = build,
   onState = () => {},
   onError = () => {},
   onFrame = () => {},
@@ -321,8 +329,7 @@ export function createReplayPlayer({
     async open(nextPath, bytes) {
       const recording = decodeTh19Replay(bytes),
         m = recording.meta;
-      if (m.build !== build)
-        throw Error("录像来自不同游戏构建，请使用录制时的版本");
+      requireReplayBuild(m, build, buildId);
       let next;
       if (m.kind === "versus") {
         const tape = new ConfirmedTimeline(m.config);
