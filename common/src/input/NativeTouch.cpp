@@ -38,6 +38,10 @@ using ContactKey=std::tuple<bool,Uint64,Uint64>;
 struct Pinch {bool active=false;ContactKey a{},b{};float distance=1,scale=1,x=0,y=0;};
 struct State {
     Controls controls;
+    // A display-only frame can drain SDL events before the next game tick.
+    // Publish serials only at Sample so blur can retire unconsumed taps
+    // without rewinding counters already seen by the game.
+    std::uint32_t pendingBomb=0,pendingEscape=0;
     GameControls game;
     std::uint8_t functionKey=0;
     bool functionHeld=false;
@@ -165,6 +169,10 @@ void Geometry(SDL_Window* window){
     state.viewportX=Number(profile.value("viewport",Json::object()),"x",0,-.5f,.5f);Transform();
 }
 void Pulse(int key){state.pulses[key]=SDL_GetTicks()+70;}
+void CancelPulses(){
+    state.pendingBomb=state.pendingEscape=0;
+    state.pulses.fill(0);
+}
 void Activate(Control control){
     if(control==Fire){
         if(state.game.fire==FireMode::Held)state.controls.fire=state.firePressed=true;
@@ -174,8 +182,8 @@ void Activate(Control control){
         }
     }
     if(control==Focus)state.controls.focus=state.focusMode=="toggle-button"?!state.controls.focus:true;
-    if(control==Bomb)++state.controls.bomb;
-    if(control==Escape){if(state.practiceOpen)Pulse(27);else ++state.controls.escape;}
+    if(control==Bomb)++state.pendingBomb;
+    if(control==Escape){if(state.practiceOpen)Pulse(27);else ++state.pendingEscape;}
     if(control==Restart)Pulse('R');
     if(control==Function&&state.functionKey)Pulse(state.functionKey);
     if(control==Tracker)Pulse(9);
@@ -187,7 +195,7 @@ void Activate(Control control){
     if(state.panels.Open()){
         state.uiKeys.fill(false);state.uiPressed.fill(false);
         const auto* keys=SDL_GetKeyboardState(nullptr);for(int i=0;i<SDL_SCANCODE_COUNT;++i)state.suppressedKeys[i]=state.suppressedKeys[i]||keys[i];
-        state.controls.focus=false;state.controls.joystickX=state.controls.joystickY=0;state.pinch={};state.pulses.fill(0);
+        state.controls.focus=false;state.controls.joystickX=state.controls.joystickY=0;state.pinch={};CancelPulses();
         if(state.game.fire==FireMode::Held)state.controls.fire=state.firePressed=false;
         for(auto& entry:state.contacts)
             if(entry.second.control==Count||entry.second.control==Function||(entry.second.control==Fire&&state.game.fire==FireMode::Held))
@@ -471,7 +479,7 @@ bool SetGameState(bool replay,bool practice,bool practiceOpen){
     state.layoutDirty|=changed||state.practice!=practice;
     if(changed){
         if(state.panels.Open()){
-            state.controls.focus=false;state.controls.joystickX=state.controls.joystickY=0;state.pinch={};state.pulses.fill(0);
+            state.controls.focus=false;state.controls.joystickX=state.controls.joystickY=0;state.pinch={};CancelPulses();
         }else Cancel();
     }
     state.gameReplay=replay;state.panels.replay=state.replay;state.practice=practice;state.practiceOpen=practiceOpen;
@@ -564,6 +572,9 @@ bool ProcessEvent(const SDL_Event& event,Pointer pointer){
 bool Configured(){return state.configured;}
 bool Healthy(){return !state.failed;}
 Controls Sample(){
+    state.controls.bomb+=state.pendingBomb;
+    state.controls.escape+=state.pendingEscape;
+    state.pendingBomb=state.pendingEscape=0;
     auto controls=state.controls;
     controls.fire|=state.firePressed;
     state.firePressed=false;
@@ -583,7 +594,7 @@ bool DisplayTimingVisible(){return state.configured&&!state.failed&&state.panels
 void SetDisplayTiming(bool active,bool supported,bool ready,double intervalMs,double peakMs,unsigned longIntervals,const char* profile){
     state.panels.timingAvailable=active;state.displayTiming={supported,ready,intervalMs,peakMs,longIntervals,profile};
 }
-void Cancel(){state.contacts.clear();state.pinch={};state.controls.focus=false;state.controls.joystickX=state.controls.joystickY=0;state.pulses.fill(0);state.uiKeys.fill(false);state.uiPressed.fill(false);state.firePressed=false;if(state.game.fire==FireMode::Held)state.controls.fire=false;state.panels.Cancel();}
+void Cancel(){state.contacts.clear();state.pinch={};state.controls.focus=false;state.controls.joystickX=state.controls.joystickY=0;CancelPulses();state.uiKeys.fill(false);state.uiPressed.fill(false);state.firePressed=false;if(state.game.fire==FireMode::Held)state.controls.fire=false;state.panels.Cancel();}
 void Render(SDL_Window* window){
     if(!state.configured||state.failed||!window||window!=SDL_GL_GetCurrentWindow())return;
     Geometry(window);

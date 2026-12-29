@@ -1,4 +1,5 @@
 #include <eagler/input/NativeTouch.hpp>
+#include "../../th10/native-interruption.hpp"
 #include <GLES3/gl3.h>
 #include <nlohmann/json.hpp>
 #include <cassert>
@@ -48,6 +49,7 @@ static void verify(int width, int height, float focusX) {
     ProcessEvent(blur, nullptr);
     controls = Sample();
     assert(!controls.focus && !controls.fire);
+    verifyInterruptedActions(window);
     SDL_GL_DestroyContext(context);
     SDL_DestroyWindow(window);
 }
@@ -64,6 +66,8 @@ int main() {
         layout["custom"] = true;
         for (const auto* key : {"focus","fire","bomb","joystick","escape","restart","function","thpracTab","thpracMenu"})
             layout["controls"][key] = {{"x", .5}, {"y", .8}};
+        layout["controls"]["bomb"] = {{"x", .3}, {"y", .3}};
+        layout["controls"]["escape"] = {{"x", .7}, {"y", .3}};
         layout["controls"]["focus"] = {{"x", x}, {"y", .5}};
         layout["controls"]["fire"] = {{"x", 1 - x}, {"y", .5}};
     }
