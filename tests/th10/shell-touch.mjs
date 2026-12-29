@@ -317,3 +317,15 @@ test('real shell: pure delay retains fixed/automatic timing and rejects a mixed 
   assert.equal(h.ack(pending).ok,false);assert.match(h.ack(pending).error,/measured timing policy/);
   assert.equal(h.native.configs.length,0);await h.request(direct);assert.equal(count(h,'touch'),0);
 });
+
+for(const multiplayer of [false,true]){
+  test('direct touch cancellation discards the active gesture in '+(multiplayer?'multiplayer':'solo'),async()=>{
+    const h=await harness({multiplayer});
+    await h.start();
+    await h.request(direct);
+    const before=count(h,'cancel');
+    await h.request({...direct,type:'cancel'});
+    assert.equal(count(h,'cancel'),before+1);
+    assert.equal(count(h,'touch'),1,'cancel must not dispatch finger-up');
+  });
+}

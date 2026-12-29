@@ -2,7 +2,7 @@
 
 namespace th09::multiplayer {
 WorldState::WorldState() { enemies.reserve(260);effects.reserve(1400);attacks.reserve(257);good=journal.Reset({1,FirstWriteByteBudget,FirstWriteBlockBudget,true,true}); }
-#if !defined(NDEBUG) && (!defined(TH09_DEVELOPMENT_HARNESS) || TH09_DEVELOPMENT_HARNESS)
+#if !defined(NDEBUG) && (!defined(TH09_DIAGNOSTICS) || TH09_DIAGNOSTICS)
 bool WorldState::JournalRangeDisjoint(const void* data,std::size_t size) const {
     if(!size)return true;const auto address=reinterpret_cast<std::uintptr_t>(data);
     for(std::size_t i=0;i<bulletRangeCount;++i){

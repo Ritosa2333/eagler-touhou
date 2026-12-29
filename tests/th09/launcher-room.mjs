@@ -26,6 +26,8 @@ const {WebSocket} = createRequire(join(root,'services/relay/package.json'))('ws'
 mkdirSync(work);
 const children=[], sockets=[];
 const linux=process.platform==='linux', displays=[];
+const stallGuest=process.argv.includes('--stall-guest');
+if (stallGuest) assert.ok(linux, '--stall-guest requires a Linux guest process');
 function profile(save) {
     return linux ? {HOME:save,XDG_CONFIG_HOME:join(save,'config'),XDG_DATA_HOME:join(save,'data'),
         XDG_CACHE_HOME:join(save,'cache')} : {USERPROFILE:save,APPDATA:save,LOCALAPPDATA:save};
@@ -241,6 +243,30 @@ async function play(base,run) {
         for(const player of clients) await post(player,0x101,90,0xc02c0001);
         await sleep(230);
     }
+    let stall;
+    if (stallGuest && run===1) {
+        const confirmed = () => clients.map(({log}) =>
+            Number([...log.matchAll(/th09 confirmed (\d+) /g)].at(-1)?.[1] ?? 0));
+        await until(()=>confirmed().every(frame=>frame>=240),'entered confirmed gameplay',36000);
+        const before=confirmed();
+        // Suspend only this fixture's guest. Both the room and UDP sockets
+        // remain open beyond the 15-second wait prompt. Always resume the
+        // child, including on a failed host-liveness assertion.
+        const guestProcess=clients[1].process;
+        assert.ok(guestProcess.kill('SIGSTOP'));
+        let frozen;
+        try {
+            await sleep(17000);
+            assert.ok(clients.every(({process})=>process.exitCode===null && process.signalCode===null),
+                'a stalled peer ended the run');
+            frozen=confirmed();
+        } finally {
+            guestProcess.kill('SIGCONT');
+        }
+        const frontier=Math.max(...frozen);
+        await until(()=>confirmed().every(frame=>frame>frontier),'both seats resumed the same match');
+        stall={before,frozen,resumed:confirmed()};
+    }
     const watcher=launch(2,base,initial);
     // A late viewer can emit its first trace at the restart cursor before
     // consuming any input. Wait for a frame beyond that match's beginning.
@@ -303,7 +329,9 @@ async function play(base,run) {
         .map(([frame,host]) => ({frame:Number(frame), host, guest:hashes[1].get(frame)}));
     assert.ok(playerFrameHashes.length, 'No comparable frame samples');
     for (const {frame,host,guest} of playerFrameHashes) assert.equal(host,guest,'Frame '+frame);
-    const report={product,hostLeavesFirst,playerFrameHashes,generation,realNativeProcesses:3,
+    if (stall) assert.ok(playerFrameHashes.some(({frame})=>frame>Math.max(...stall.frozen)),
+        'no matching confirmed state after recovery');
+    const report={product,hostLeavesFirst,stall,playerFrameHashes,generation,realNativeProcesses:3,
         spectator,spectatorFrameCount:watcher.log.match(/th09 spectator frame (\d+)/g)?.at(-1),gameplayReady:true,serial:initial.serial,handoffMs,
         oldSocketClose,seatContinuous:true,handbackMs,guestHandoffMs,guestHandbackMs,
         frontendChatForwarded:true,hudShortcut:firstPhrase,returnedFromMatch:true,normalExitCodes:exits,

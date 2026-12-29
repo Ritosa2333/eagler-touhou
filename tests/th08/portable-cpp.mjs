@@ -34,6 +34,7 @@ function softFloat(sourceRoot) {
 // A configured SDK must work. A failed compile or a failed main propagates to Node.
 export async function runCpp(t, name, {
   sources = [], flags = [], multiplayer = true, game = [], compileOnly = [], sourceRoot = cpp, stdin,
+  fixture = join(import.meta.dirname, name + '-test.cpp'),
 } = {}) {
   const out = mkdtempSync(join(tmpdir(), 'th08-'));
   t.after(() => rmSync(out, {recursive: true, force: true}));
@@ -55,7 +56,7 @@ export async function runCpp(t, name, {
   execFileSync(compiler, [
     ...compileFlags, ...(sdk ? ['-Wl,-z,stack-size=1048576'] : []),
     ...sources, ...game.map(unit => join(sourceRoot, 'game', unit + '.cpp')),
-    join(import.meta.dirname, name + '-test.cpp'), ...(game.length ? [softFloat(sourceRoot)] : []), '-o', program,
+    fixture, ...(game.length ? [softFloat(sourceRoot)] : []), '-o', program,
   ], options);
   if (!sdk) {
     execFileSync(program, [], stdin === undefined ? options : {...options, stdio: [stdin, 'inherit', 'inherit']});

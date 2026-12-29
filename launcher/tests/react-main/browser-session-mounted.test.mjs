@@ -4544,14 +4544,14 @@ test('room settings reload overlay is viewport-scoped and requires an explicit r
 
 test('room start binds the run to its native preload without a second navigation or DATA read', async () => {
   const host = subsetHost(['th06']); host.shared.netplayRelay = 'wss://relay.invalid/socket';
-  const f = await mountBrowser({initial: '/?game=th06mp&mpRoom=1234', host, socketBoundary: true, seedPackages: ['th06']});
+  const f = await mountBrowser({initial: '/en.html?game=th06mp&mpRoom=1234', host, socketBoundary: true, seedPackages: ['th06']});
   const session = api.getTestSession();
   const socket = f.sockets[0], localId = new URL(socket.url).searchParams.get('lobby');
-  const room = {code: '1234', playerCount: 2, difficulty: 1, phase: 'playing', inputDelay: 0, predictionLimit: 8, startSerial: 2,
+  const room = {code: '1234', playerCount: 2, difficulty: 1, phase: 'starting', inputDelay: 0, predictionLimit: 8, startSerial: 2,
     seats: [{clientId: localId, name: 'A', loadout: 0, ready: true}, {clientId: 'peer12345', name: 'B', loadout: 1, ready: true}], spectators: []};
   await React.act(async () => {
     socket.open();
-    socket.message({type:'state',room:{...room,phase:'lobby',seats:room.seats.map(s=>({...s,ready:false}))}});
+    socket.message({type:'state',room:{...room,phase:'lobby',startSerial:1,seats:room.seats.map(s=>({...s,ready:false}))}});
   });
   await until(() => session.room.service.getSnapshot().preparation?.status === 'ready', 'native preload completed before Ready', 15_000);
   const epoch = session.getRuntime().getSnapshot().epoch, navigations = f.navigations.length, reads = f.dataReads.length;
@@ -4577,6 +4577,9 @@ test('room start binds the run to its native preload without a second navigation
   await click('.game-settings-exit');
   await until(() => !session.getRuntime().getSnapshot().launched, 'game settings return the player to the room');
   assert.ok(commands().includes('return-room'));
+  const departure = f.outbound.findLast(message => message.command === 'return-room');
+  assert.equal(departure.leaveRun, true);
+  assert.equal(departure.launchSerial, f.outbound.findLast(message => message.command === 'launch').launchSerial);
   assert.equal(session.room.service.getSnapshot().room?.code, '1234');
   assert.equal(socket.closes.length, 0);
 });

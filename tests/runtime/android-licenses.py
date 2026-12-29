@@ -136,6 +136,42 @@ set_property(TARGET other PROPERTY EAGLER_ANDROID_LICENSES "")
             self.check({"coop": "other"})
 
 
+class AndroidRoomIdentities(unittest.TestCase):
+    def check(self, runtime, policy, packaged=None, configured=None):
+        with tempfile.TemporaryDirectory() as root, ZipFile(io.BytesIO(), "w") as archive:
+            build = Path(root)
+            if packaged is not None:
+                archive.writestr(f"assets/{runtime}-room-runtime.json", packaged)
+            if configured is not None:
+                manifest = build / "room identity.json"
+                manifest.write_text(configured, encoding="utf-8")
+                source = str(manifest) if configured else ""
+                (build / "CMakeCache.txt").write_text(
+                    f"EAGLER_ANDROID_{runtime.upper()}_ROOM_MANIFEST:UNINITIALIZED={source}\n",
+                    encoding="utf-8")
+            return apk["check_room_identity"](archive, runtime, policy, build if configured is not None else None)
+
+    def test_room_generation_is_required_for_multiplayer_only_libraries(self):
+        self.assertFalse(self.check("th09", "optional"))
+        with self.assertRaisesRegex(ValueError, "missing"):
+            self.check("th08mp", "required")
+        for broken in ("{", "{}", "[]", '{"runtimeGeneration":123}', '{"runtimeGeneration":"old"}'):
+            with self.subTest(broken=broken), self.assertRaisesRegex(ValueError, "th09"):
+                self.check("th09", "optional", broken)
+
+    def test_room_identity_must_match_the_manifest_used_to_build_the_library(self):
+        valid = json.dumps({"runtimeGeneration": "a" * 64})
+        stale = json.dumps({"runtimeGeneration": "b" * 64})
+        self.assertFalse(self.check("th09", "optional", None, ""))
+        self.assertTrue(self.check("th09", "optional", valid, valid))
+        with self.assertRaisesRegex(ValueError, "unexpected"):
+            self.check("th09", "optional", valid, "")
+        with self.assertRaisesRegex(ValueError, "missing"):
+            self.check("th09", "optional", None, valid)
+        with self.assertRaisesRegex(ValueError, "differs"):
+            self.check("th10mp", "required", stale, valid)
+
+
 class AndroidRuntimeLibraries(unittest.TestCase):
     def setUp(self):
         self.libraries = {

@@ -1,4 +1,5 @@
 // node tests/th10/native-room.mjs /path/to/installed/bin/th10-mp /path/to/th10.dat
+// NATIVE_ROOM_STALL=1 adds two real process pauses and an Xvfb + xdotool HUD exit.
 import assert from 'node:assert/strict';
 import {readFileSync,statSync} from 'node:fs';
 import {join} from 'node:path';
@@ -12,7 +13,7 @@ function confirmedFrame(line) {
 
 const started = new Map();
 await nativeRoom({
-    game: 'th10', runtime: 'th10mp',
+    game: 'th10', runtime: 'th10mp', inputStall:process.env.NATIVE_ROOM_STALL==='1',
     // SDL offscreen can report a synchronized swap without ever waiting.
     // Use the desktop software pacer so idle callbacks cannot flood the trace.
     gameArgs: ['--limit-presentation-to-60','--no-vsync'],

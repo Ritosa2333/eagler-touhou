@@ -17,7 +17,7 @@ option(TH09_DESKTOP_MOTION_SMOOTHING "Enable experimental native midpoint frames
 file(GLOB TH09_GAME_SOURCES CONFIGURE_DEPENDS web/cpp/game/*.cpp web/cpp/multiplayer/*.cpp)
 add_library(th09_runtime STATIC ${TH09_GAME_SOURCES})
 target_compile_features(th09_runtime PUBLIC cxx_std_17)
-target_compile_definitions(th09_runtime PUBLIC TH_NATIVE_PLATFORM=1 TH_ENABLE_THCRAP=1 TH09_DEVELOPMENT_HARNESS=0)
+target_compile_definitions(th09_runtime PUBLIC TH_NATIVE_PLATFORM=1 TH_ENABLE_THCRAP=1 TH09_DIAGNOSTICS=0)
 if(WIN32)
     target_compile_definitions(th09_runtime PRIVATE NOMINMAX WIN32_LEAN_AND_MEAN)
 endif()

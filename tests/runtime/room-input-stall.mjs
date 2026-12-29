@@ -24,6 +24,32 @@ async function transferHud(frame, client, send, run) {
   }), {url:url.href, ticket:offer.ticket, run});
 }
 
+// Read the composited picture, not the transient WebGL drawing buffer. The
+// top and bottom strips contain independent HUD controls even if the entire
+// game surface goes black.
+async function gamePictures(page, players) {
+  const png = await page.screenshot({encoding:'base64'});
+  return page.evaluate(async ({png, actors}) => {
+    const shot = new Image();
+    shot.src = 'data:image/png;base64,' + png;
+    await shot.decode();
+    const sample = document.createElement('canvas');
+    sample.width = 64;
+    sample.height = 32;
+    const ctx = sample.getContext('2d', {willReadFrequently:true});
+    const scale = shot.width / innerWidth;
+    return actors.map(actor => {
+      const host = document.querySelector('#p' + actor);
+      const box = host.getBoundingClientRect();
+      const game = host.contentDocument.querySelector('canvas').getBoundingClientRect();
+      ctx.drawImage(shot, (box.x + game.x + game.width / 10) * scale,
+        (box.y + game.y + game.height / 4) * scale, game.width * .8 * scale,
+        game.height * .5 * scale, 0, 0, sample.width, sample.height);
+      return ctx.getImageData(0, 0, sample.width, sample.height).data.some((value, i) => i % 4 !== 3 && value > 0);
+    });
+  }, {png, actors:players.map(p => p.actor)});
+}
+
 export async function exerciseRoomStall({page, players, send, run}) {
   const both = (action, argument) => Promise.all(players.map(({frame}) => frame.evaluate(action, argument)));
   await Promise.all(players.map(({frame, client}) => transferHud(frame, client, send, run)));
@@ -46,10 +72,23 @@ export async function exerciseRoomStall({page, players, send, run}) {
       throw Error('A stalled game lost its original room');
     return {frame:window.__eaglerNetplayLanConfirmed, dropped};
   });
+  const assertVisible = async () => {
+    const visible = await gamePictures(page, players);
+    assert.deepEqual(visible, [true, true], 'waiting HUD lost the last game picture');
+  };
   async function stall() {
-    await both(() => { window.stallGate.blocked = true; });
-    await delay(1200);
-    const frozen = await state();
+    // A scene transition can legitimately fade to black. Retry later if
+    // either side entered the stall without a visible game picture.
+    let frozen;
+    for (let attempt = 0; ; ++attempt) {
+      await both(() => { window.stallGate.blocked = true; });
+      await delay(1200);
+      frozen = await state();
+      if ((await gamePictures(page, players)).every(Boolean)) break;
+      assert.ok(attempt < 4, 'could not find a visible scene for the stall');
+      await both(() => { window.stallGate.blocked = false; });
+      await delay(1300);
+    }
     // Cross the 15-second confirmed-input deadline while remaining in play.
     await delay(16000);
     const waiting = await state();
@@ -57,6 +96,7 @@ export async function exerciseRoomStall({page, players, send, run}) {
       assert.ok(Number.isSafeInteger(frame) && frame > 0 && frame === frozen[i].frame, 'confirmed frame changed');
       assert.ok(dropped > frozen[i].dropped, 'no retry observed during the stall');
     });
+    await assertVisible();
     return waiting;
   }
   try {
@@ -73,11 +113,23 @@ export async function exerciseRoomStall({page, players, send, run}) {
       return {x:(rect.left + 454 * rect.width / 640) / innerWidth,
               y:(rect.top + 49 * rect.height / 480) / innerHeight};
     });
-    for (const type of ['down', 'up']) {
-      await page.evaluate(({actor, point, type}) => rpc(actor, 'direct-touch', {...point, type, id:14}),
-        {actor, point, type});
+    const sendTouch = type => page.evaluate(({actor, point, type}) => type === 'touch-cancel'
+      ? rpc(actor, 'touch-cancel')
+      : rpc(actor, 'direct-touch', {...point, type, id:14}), {actor, point, type});
+    for (const cancel of ['touch-cancel', 'cancel']) {
+      await sendTouch('down');
       await delay(200);
+      await sendTouch(cancel);
+      await delay(400);
+      await state();
+      await assertVisible();
+      assert.equal(await page.evaluate(({actor, launchSerial}) => events.some(e =>
+        e.event === 'room-menu' && e.epoch === actor + 1 && e.launchSerial === launchSerial),
+        {actor, launchSerial}), false, cancel + ' must not activate the exit button');
     }
+    await sendTouch('down');
+    await delay(200);
+    await sendTouch('up');
     await page.waitForFunction(({actor, launchSerial}) => events.some(e => e.event === 'room-menu' &&
       e.epoch === actor + 1 && e.launchSerial === launchSerial), {timeout:15000}, {actor, launchSerial});
     assert(await frame.evaluate(() => Module === retainedModule && document === retainedDocument &&

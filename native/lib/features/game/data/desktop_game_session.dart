@@ -79,14 +79,7 @@ class DesktopGameSession {
       if (generation != runtime.generation) {
         fail('generation_mismatch');
       }
-      final profile = File('${entry.parent.path}/native-room.json');
-      if (!await profile.exists()) return (generation: generation, webRtc: null);
-      if (await profile.length() > 1024) fail('invalid_room_profile');
-      final value = jsonDecode(await profile.readAsString());
-      if (value case {'webRtc': final bool enabled}) {
-        return (generation: generation, webRtc: enabled);
-      }
-      fail('invalid_room_profile');
+      return (generation: generation, webRtc: runtime.webRtc);
     } on ProcessException catch (error) {
       fail('start', code: error.errorCode, error: error.message);
     }

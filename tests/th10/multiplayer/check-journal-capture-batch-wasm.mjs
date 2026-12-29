@@ -32,11 +32,11 @@ const buildDir = resolve(out, 'build');
 const loader = resolve(buildDir, 'journal-capture-batch-probe.mjs');
 const wasmPath = loader.replace(/\.mjs$/, '.wasm');
 const common = resolve(root, '../../common');
-const probe = resolve(root, 'tests/rollback-journal-capture-batch-wasm-probe.cpp');
+const probe = resolve(import.meta.dirname, 'rollback-journal-capture-batch-wasm-probe.cpp');
 const journal = resolve(common, 'core/netplay/RollbackJournal.cpp');
 const sourcePaths = [
   fileURLToPath(import.meta.url), probe,
-  resolve(root, 'tests/rollback-journal-capture-batch-test.cpp'),
+  resolve(import.meta.dirname, 'rollback-journal-capture-batch-test.cpp'),
   journal, resolve(common, 'include/eagler/netplay/RollbackJournal.hpp'),
   resolve(common, 'platform/JournalMemory.hpp'), resolve(common, 'platform/web/netplay/JournalCopy.inc'),
 ];

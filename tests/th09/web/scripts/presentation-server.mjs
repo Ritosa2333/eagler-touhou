@@ -12,7 +12,7 @@ const workspace=resolve(root,'..');
 const fixtureWorkspace=process.env.TH09_FIXTURE_ROOT?resolve(process.env.TH09_FIXTURE_ROOT):workspace;
 const fixtureAssets=resolve(process.env.TH09_FIXTURE_ASSETS||resolve(fixtureWorkspace,'web/assets/sdl-native'));
 const fixtureMusic=resolve(process.env.TH09_FIXTURE_MUSIC||resolve(fixtureAssets,'music'));
-export async function presentationServer(port=0,{release=false,artifactDirectory,archiveApi}={}){
+export async function presentationServer(port=0,{release=false,artifactDirectory=process.env.TH09_OUTPUT,archiveApi}={}){
  const replayPath='/api/v1/th09/replays';
  const replayEndpoint=archiveApi ? new URL(replayPath,archiveApi) : null;
  if(replayEndpoint&&(replayEndpoint.protocol!=='http:'||replayEndpoint.hostname!=='127.0.0.1'))

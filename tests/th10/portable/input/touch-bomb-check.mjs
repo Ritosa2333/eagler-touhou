@@ -1,0 +1,15 @@
+import assert from 'node:assert/strict';
+import {spawnSync} from 'node:child_process';
+import {readFileSync,mkdirSync,writeFileSync} from 'node:fs';
+import {resolve} from 'node:path';
+import {WASI} from 'node:wasi';
+import {root, includes} from '../paths.mjs';
+const out=resolve(root,'artifacts/touch-bomb');mkdirSync(out,{recursive:true});
+const bin=process.env.WASI_SDK_BIN??(process.env.WASI_SDK_PATH&&resolve(process.env.WASI_SDK_PATH,'bin'));
+if(!bin)throw Error('Set WASI_SDK_PATH to the installed WASI SDK');
+const compiler=resolve(bin,process.platform==='win32'?'clang++.exe':'clang++');
+const built=spawnSync(compiler,[...includes,'-I'+resolve(root,'portable/input'),'--target=wasm32-wasip1','-O2','-std=c++17','-fno-exceptions','-fno-rtti','-mexec-model=reactor','-Wl,--no-entry','-Wl,--export-memory',resolve(import.meta.dirname,'touch-bomb-check.cpp'),'-o',resolve(out,'verify.wasm')],{encoding:'utf8',windowsHide:true});
+if(built.status||built.error)throw built.error??Error(built.stdout+built.stderr);
+const wasi=new WASI({version:'preview1',args:[],env:{}}),{instance}=await WebAssembly.instantiate(readFileSync(resolve(out,'verify.wasm')),{wasi_snapshot_preview1:wasi.wasiImport});wasi.initialize(instance);
+const failure=instance.exports.verify(),report={passed:failure===0,failure,checks:['touch bomb while immobile','focus preserved','movement suppressed during hit','held movement target survives deathbomb','pulse expiry before respawn','double tap across hit','double tap during deathbomb','no menu/dialogue/replay bomb carryover','movement recovery']};
+writeFileSync(resolve(out,'report.json'),JSON.stringify(report,null,2)+'\n');console.log(JSON.stringify(report));assert.equal(failure,0);

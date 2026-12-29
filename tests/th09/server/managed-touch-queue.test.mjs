@@ -551,6 +551,20 @@ test('real message listener rejects foreign envelopes and invalid Runtime epoch'
     invalidRuntimeEpochIgnored: true, acceptedNativeCalls: 1}, {envelopeGatesPreserved: true});
 });
 
+test('a cancelled contact cannot activate the room exit button', async t => {
+  const runtime = openRuntime();t.after(() => runtime.close());
+  await runtime.launch('touch',{netplayMode:'lan'});
+  const begin = runtime.trace.length;
+  runtime.send('direct-touch',down);
+  runtime.send('direct-touch',{...down,type:'cancel'});
+  runtime.pointer('pointerdown');
+  runtime.pointer('pointercancel');
+  await runtime.idle();
+  const contacts = inputs(runtime,begin).filter(row=>['touch','touch-cancel'].includes(row.op));
+  assert.deepEqual(contacts.map(row=>row.op==='touch'?row.args[0]:row.op),[0,'touch-cancel',0,'touch-cancel']);
+  runtime.noFatal();
+});
+
 test('ready and launched input delivery is characterized while an unrelated resource awaits', async t => {
   const runtime = openRuntime();t.after(() => runtime.close());await runtime.launch();
   const start = runtime.trace.length, blocker = runtime.blockResource();

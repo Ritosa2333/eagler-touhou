@@ -444,7 +444,21 @@ void Renderer::read(u32 id){flush();auto it=surfaces.find(id);if(it==surfaces.en
 }
 void Renderer::release(u32 id){flush();auto d=depths.find(id);if(d!=depths.end()){glDeleteRenderbuffers(1,&d->second.buffer);depths.erase(d);}auto it=surfaces.find(id);if(it==surfaces.end())return;glDeleteTextures(1,&it->second.texture);glDeleteFramebuffers(1,&it->second.framebuffer);surfaces.erase(it);boundTexture=readFramebuffer=drawFramebuffer=~0u;}
 void Renderer::present(u32 id){flush();pending=id;stats.frames++;if(!defer)commit();}
-bool Renderer::commit(){if(!pending)return false;TH09_PERF_SCOPE(commit_cost,GpuCommit);TH09_PERF_SCOPE(blit_cost,GpuBlit);auto s=resolve(owner,pending);auto& g=surface(pending);pending=0;bind_framebuffer(GL_READ_FRAMEBUFFER,g.framebuffer);bind_framebuffer(GL_DRAW_FRAMEBUFFER,0);glDisable(GL_SCISSOR_TEST);
+bool Renderer::commit(){if(!pending)return false;TH09_PERF_SCOPE(commit_cost,GpuCommit);TH09_PERF_SCOPE(blit_cost,GpuBlit);auto s=resolve(owner,pending);auto& g=surface(pending);pending=0;
+#ifdef EAGLER_WEB_ROOM_HUD
+ // While waiting, only the HUD changes. On WebGL a fresh drawing buffer can
+ // discard a repeated blit when no game draw intervenes. Initialize that
+ // buffer before copying the retained game surface, without ticking or
+ // drawing the world a second time.
+ const bool redisplay=readFramebuffer==g.framebuffer && drawFramebuffer==0;
+#endif
+ bind_framebuffer(GL_READ_FRAMEBUFFER,g.framebuffer);bind_framebuffer(GL_DRAW_FRAMEBUFFER,0);glDisable(GL_SCISSOR_TEST);
+#ifdef EAGLER_WEB_ROOM_HUD
+ if(redisplay){
+    const GLfloat black[]={0,0,0,1};
+    glClearBufferfv(GL_COLOR,0,black);
+ }
+#endif
  int gameX=0,gameBottom=0,gameWidth=640,gameTop=480;
 #if defined(EAGLER_WEB_ROOM_HUD) || TH09_NATIVE_ROOM
  int windowHeight=480;

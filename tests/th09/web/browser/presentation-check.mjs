@@ -3,9 +3,9 @@ import {mkdirSync,writeFileSync} from 'node:fs';
 import {fileURLToPath} from 'node:url';
 import {presentationServer} from '../scripts/presentation-server.mjs';
 import {launchBrowser} from '../../../../tools/browser/launch.mjs';
-const output=fileURLToPath(new URL('../../../../ports/th09/web/artifacts/sdl3/browser/',import.meta.url));mkdirSync(output,{recursive:true});
+const output=process.env.TH09_TEST_OUTPUT?process.env.TH09_TEST_OUTPUT+'/':fileURLToPath(new URL('../../../../ports/th09/web/artifacts/sdl3/browser/',import.meta.url));mkdirSync(output,{recursive:true});
 const {server,url}=await presentationServer(),browser=await launchBrowser({args:['--enable-unsafe-swiftshader','--autoplay-policy=no-user-gesture-required']}),page=await browser.newPage({viewport:{width:700,height:600}}),errors=[];
-page.on('pageerror',e=>errors.push(e.stack));page.on('console',e=>{if(e.type()==='error')errors.push(e.text());});
+page.on('pageerror',e=>errors.push(e.stack));page.on('console',e=>{if(e.type()==='error')errors.push(e.location().url+" "+e.text());});
 try{
  await page.goto(url);await page.evaluate(()=>openProbe(0,1,0,1));
  const states=[];for(const [name,frames,keys] of [['entrance',60,0],['dialogue',180,0],['dialogue-skip',40,257],['dialogue-visible',60,0],['skip-finish',300,257],['battle',420,1],['pause',1,8],['pause-open',40,0]]){

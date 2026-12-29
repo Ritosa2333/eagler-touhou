@@ -591,7 +591,11 @@ export function createBrowserSession({document, window, entryPath, appShellDeplo
     const canRetainRoomRuntime = currentRuntime.launched ? currentRuntime.roomReturnSupported : currentRuntime.roomPreview;
     if (!nativeExit && !leaveRoom && !handoff && !currentRuntime.error && canRetainRoomRuntime && !snapshot.replayViewer && currentRoom?.room &&
         (!snapshot.th09NetworkOverlayOpen || owner.getSnapshot().runtimeVariant === 'multiplayer' && owner.getSnapshot().roomReturnSupported)) {
-      try {if (owner.getSnapshot().launched) await owner.returnToRoom();}
+      try {
+        if (currentRuntime.launched) await owner.returnToRoom({
+          leaveRun: currentRoom.seat != null && currentRoom.room.phase !== 'lobby' && !snapshot.th09NetworkOverlayOpen,
+        });
+      }
       catch (error) {reportError(error); return false;}
       await releasePlayerPresentation(true);
       if (snapshot.th09NetworkOverlayOpen) titleNetwork.close(false);

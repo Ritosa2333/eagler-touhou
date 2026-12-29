@@ -172,6 +172,7 @@ void NativeRoomTransport::Impl::finishSwitch(bool commit)
         draining = std::move(roomUdp);
         drainUntil = Clock::now() + std::chrono::seconds(5);
         roomUdp = std::move(candidate);
+        if (waitOnInputLoss) roomUdp->RetainWhileWaiting();
         routes.current = target;
         ++revision;
         routes.result = Routes::Result::Switched;
@@ -241,6 +242,7 @@ void NativeRoomTransport::Impl::receive(const Json &message, const std::atomic_b
     } else if (type == "route" && nativeMode) {
         route = message.value("mode", "") == "native-udp" && ready;
         if (!route) error = message.value("reason", "The room did not select native UDP");
+        else if (waitOnInputLoss && roomUdp) roomUdp->RetainWhileWaiting();
     } else if (type == "peer-disconnected") {
         error = "The remote player disconnected";
         disconnected = true;
@@ -421,6 +423,7 @@ void NativeRoomTransport::Connect(const std::string &signalUrl, std::string tag,
     auto next = Impl::create(playerCount == 2 && !capabilities.singleOrderedChannel, preferTurn, initialRoute,
                              capabilities.manualRouteConfirmation, url);
     next->singleOrderedChannel = capabilities.singleOrderedChannel;
+    next->waitOnInputLoss = capabilities.waitOnInputLoss;
     next->signalUrl = std::move(url);
     next->nativeUdpCapable = nativeUdp;
     next->service = std::move(service);

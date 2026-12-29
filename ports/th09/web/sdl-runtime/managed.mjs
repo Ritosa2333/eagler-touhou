@@ -253,7 +253,13 @@ case 'resources':{
 case 'keyboard':if(acceptsKeyboard())keyboard.event(m,!!m.down,'hosted');return {};
 case 'keyboard-clear':clearKeyboard();return {};
 case 'touch-cancel':if(!ownsDocument()){if(!retired)revokeLifetime(true);}else neutralTouch();return {};
-case 'direct-touch':{if(!acceptsTouch())return {};const b=canvas.getBoundingClientRect();core._th09_touch(({down:0,move:1,up:2,cancel:2})[m.type]??2,Number(m.id)||0,(Number(m.x)*innerWidth-b.left)/b.width,(Number(m.y)*innerHeight-b.top)/b.height);return {};}
+case 'direct-touch':{
+ if(!acceptsTouch())return {};
+ if(m.type==='cancel'){neutralTouch();return {};}
+ const type=['down','move','up'].indexOf(m.type);
+ if(type<0)return {};
+ const b=canvas.getBoundingClientRect();
+ core._th09_touch(type,Number(m.id)||0,(Number(m.x)*innerWidth-b.left)/b.width,(Number(m.y)*innerHeight-b.top)/b.height);return {};}
 case 'touch-controls':{
  const t=m.controls||m,bomb=t.bombSerial>>>0,escape=t.escapeSerial>>>0,changedBomb=bomb!==sourceBomb,changedEscape=escape!==sourceEscape;
  sourceBomb=bomb;sourceEscape=escape;if(!acceptsTouch())return {};
@@ -378,9 +384,9 @@ document.addEventListener('visibilitychange',()=>{if(launched||roomPreview){clea
 window.addEventListener('blur',()=>{clearKeyboard();neutralTouch();});
 // Ordinary Android/iOS Launcher touch uses the parent owner. Retain this
 // document's pointer path for its existing direct-input carrier as well.
-for(const [name,type] of [['pointerdown',0],['pointermove',1],['pointerup',2],['pointercancel',2]])document.body.addEventListener(name,e=>{
+for(const [name,type] of [['pointerdown',0],['pointermove',1],['pointerup',2],['pointercancel',3]])document.body.addEventListener(name,e=>{
  if(e.pointerType==='mouse'||e.target.closest('button,input,dialog')||!acceptsTouch())return;
- e.preventDefault();if(type===0)document.body.setPointerCapture(e.pointerId);const b=canvas.getBoundingClientRect();core._th09_touch(type,e.pointerId,(e.clientX-b.left)/b.width,(e.clientY-b.top)/b.height);
+ e.preventDefault();if(type===3){neutralTouch();return;}if(type===0)document.body.setPointerCapture(e.pointerId);const b=canvas.getBoundingClientRect();core._th09_touch(type,e.pointerId,(e.clientX-b.left)/b.width,(e.clientY-b.top)/b.height);
 });
 canvas.addEventListener('webglcontextlost',e=>{e.preventDefault();clearKeyboard();fatal(Error('图形环境失效，请退出后重新开始。'));});window.addEventListener('pagehide',()=>{revokeLifetime(true);replayPlayer?.close();clearKeyboard();if(launched){netplay?.close();core._th09_loop_pause(1);void save();}});
 const initialized=(async()=>{

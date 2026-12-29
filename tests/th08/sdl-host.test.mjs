@@ -54,6 +54,18 @@ for (const port of ['th08', 'th08-mp']) {
      directTouch(core,canvas,{type:'bogus',id:3,x:0,y:0},{width:800,height:480});
      directTouch(core,canvas,{type:'move',id:3,x:NaN,y:0},{width:800,height:480});assert.equal(calls.length,1);
     });
+    test('a cancelled direct touch never releases a menu action',()=>{
+      const calls=[],core={sdl_touch:(...args)=>calls.push(args),sdl_touch_cancel:()=>calls.push('cancel')};
+      const canvas={getBoundingClientRect:()=>({left:0,top:0,width:640,height:480})};
+      const send=fields=>directTouch(core,canvas,{id:7,x:.5,y:.1,...fields},{width:640,height:480});
+      send({type:'down'});
+      send({type:'cancel'});
+      send({type:'down'});
+      send({action:'cancel'});
+      send({type:'down'});
+      send({type:'up'});
+      assert.deepEqual(calls,[[0,7,.5,.1],'cancel',[0,7,.5,.1],'cancel',[0,7,.5,.1],[2,7,.5,.1]]);
+    });
     test('resource mount restricts game and directory',()=>{
      assert(resourcePath('/bgm-ogg/'+game+'_01.ogg',game));
      assert(resourcePath('/msgothic.ttc',game));

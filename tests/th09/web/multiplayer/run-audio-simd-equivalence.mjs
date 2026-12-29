@@ -53,7 +53,7 @@ assert(fullNames.length&&new Set(fullNames).size===fullNames.length);
 for(const n of fullNames)assert(music.some(m=>m.name===n),'Unknown full-music fixture: '+n);
 const fullMusic=music.filter(m=>fullNames.includes(m.name)), mainMusic=fullMusic[0];
 const flags=['-std=c++17','-O2',emscripten?'-g0':'-g','-ffp-contract=off','-fno-strict-aliasing','-fno-exceptions','-fno-rtti',
-  ...(emscripten?['-DTH_NATIVE_PLATFORM=1','-DTH_ENABLE_THCRAP=1','-DTH09_DEVELOPMENT_HARNESS=0']:[])];
+  ...(emscripten?['-DTH_NATIVE_PLATFORM=1','-DTH_ENABLE_THCRAP=1','-DTH09_DIAGNOSTICS=0']:[])];
 const emscriptenLinkFlags=['--no-entry','-sDEFAULT_TO_CXX=1','-sMODULARIZE=1','-sEXPORT_ES6=1','-sENVIRONMENT=node',
   '-sFILESYSTEM=1','-sALLOW_MEMORY_GROWTH=1','-sSTACK_SIZE=1048576','-sINITIAL_MEMORY=134217728','-sMAXIMUM_MEMORY=1073741824',
   '-sEXPORTED_RUNTIME_METHODS=FS,HEAPU8','-sINVOKE_RUN=0','-sEXIT_RUNTIME=0','-lnodefs.js'];

@@ -23,6 +23,7 @@ for (const port of ['th08', 'th08-mp']) {
   for (const [name, game] of Object.entries(cases)) {
     test(port + ' ' + name, t => runCpp(t, name, {
       sourceRoot: resolve(root, 'web/cpp'),
+      fixture: name === 'truncate' ? resolve(import.meta.dirname, '../runtime/truncate-test.cpp') : undefined,
       sources: name === 'practice-replay-export' && port === 'th08-mp'
         ? [resolve(root, 'web/cpp/multiplayer/PlayerResources.cpp')] : [],
       flags: ['-I' + resolve(root, 'portable'), '-ffp-contract=off', '-fno-strict-aliasing'],

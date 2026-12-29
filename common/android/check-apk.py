@@ -122,6 +122,35 @@ def check_launch_options(archive, catalog, runtimes):
                 raise ValueError(f"{runtime}: stale Flutter {mode} options {actual}, expected {sorted(expected)}")
 
 
+def check_room_identity(archive, runtime, policy, build):
+    """Android uses the manifest to ready a seat before loading the native library."""
+    asset = f"assets/{runtime}-room-runtime.json"
+    configured = None
+    if build and (build / "CMakeCache.txt").is_file():
+        key = f"EAGLER_ANDROID_{runtime.upper()}_ROOM_MANIFEST:"
+        lines = (build / "CMakeCache.txt").read_text(encoding="utf-8").splitlines()
+        configured = next((line.partition("=")[2] for line in lines if line.startswith(key)), "")
+    count = archive.namelist().count(asset)
+    if not count:
+        if policy == "required" or configured:
+            raise ValueError(f"{runtime}: missing room identity")
+        return False
+    if count != 1 or policy == "none" or configured == "":
+        raise ValueError(f"{runtime}: unexpected room identity")
+    raw = archive.read(asset)
+    try:
+        manifest = json.loads(raw.decode("utf-8"))
+    except ValueError as error:
+        raise ValueError(f"{runtime}: invalid room identity") from error
+    generation = manifest.get("runtimeGeneration") if isinstance(manifest, dict) else None
+    if not isinstance(generation, str) or not re.fullmatch("[0-9a-f]{64}", generation):
+        raise ValueError(f"{runtime}: invalid room generation")
+    # CMake uses COPYONLY for this exact input to the native build.
+    if configured and Path(configured).read_bytes() != raw:
+        raise ValueError(f"{runtime}: room identity differs from the native build")
+    return True
+
+
 def check_licenses(archive, build, targets):
     expected = {"-": "shared", **targets}
     sources = {}
@@ -197,10 +226,7 @@ def inspect(path, abis, runtime_names, readelf, require_shared_fonts, build=None
             if installed != set(runtime_names):
                 raise ValueError(f"{abi}: expected {sorted(runtime_names)}, found {sorted(installed)}")
             for runtime in installed:
-                asset = f"assets/{runtime}-room-runtime.json"
-                if catalog[runtime]["room"] == "required" and asset not in archive.namelist():
-                    raise ValueError(f"{abi}: missing required room identity for {runtime}")
-                if asset in archive.namelist():
+                if check_room_identity(archive, runtime, catalog[runtime]["room"], build):
                     needed = libraries[f"lib{runtime}.so"]["needed"]
                     if "libeagler_android_room_host.so" not in needed:
                         raise ValueError(f"{abi}: {runtime} advertises a room without the shared room host")
