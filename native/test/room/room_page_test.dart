@@ -19,6 +19,7 @@ import 'package:touhouonline/l10n/strings.dart';
 import 'package:touhouonline/app/launcher_navigation.dart';
 import 'package:touhouonline/features/library/presentation/game_artwork.dart';
 import 'package:touhouonline/features/lobby/presentation/lobby_directory.dart';
+import 'package:touhouonline/features/lobby/presentation/lobby_state.dart';
 import 'package:touhouonline/features/lobby/domain/lobby_models.dart';
 import 'package:touhouonline/shared/domain/room_common.dart';
 import 'package:touhouonline/features/lobby/presentation/lobby_page.dart';
@@ -202,6 +203,36 @@ class _RoomDirectory extends LobbyDirectory {
   );
 }
 
+class _RecoveryDirectory extends _RoomDirectory {
+  _RecoveryDirectory(super.address);
+
+  final releases = <String?>[];
+  LobbyMembership? membership;
+
+  void publish(String token) {
+    occupied = '4157';
+    membership = (product: 'th06mp', code: '4157', token: token);
+    notifyListeners();
+  }
+
+  @override
+  LobbyViewState get viewState => LobbyLive(
+    LobbyListing(membership: membership, supportsMembershipRelease: true),
+  );
+
+  @override
+  bool get canReleaseMembership => membership != null;
+
+  @override
+  Future<LobbyReleaseResult> releaseMembership() async {
+    releases.add(membership?.token);
+    membership = null;
+    occupied = null;
+    notifyListeners();
+    return LobbyReleaseResult.released;
+  }
+}
+
 Future<void> _until(WidgetTester tester, bool Function() condition) async {
   final end = DateTime.now().add(const Duration(seconds: 6));
   while (!condition()) {
@@ -295,6 +326,59 @@ void main() {
       await loadFonts(Directory(Platform.environment['TOUHOU_CAPTURE_FONTS']!));
     }
   });
+
+  for (final situation in ['same', 'before', 'after', 'removed']) {
+    testWidgets('leaving a disconnected room checks membership ($situation)', (
+      tester,
+    ) async {
+      _viewport(tester, const Size(1440, 734));
+      final server = (await tester.runAsync(
+        () async => _RoomServer(
+          await HttpServer.bind(InternetAddress.loopbackIPv4, 0),
+          fixture,
+        ),
+      ))!;
+      final directory = _RecoveryDirectory(server.address);
+      final strings = lookupLauncherStrings(
+        LauncherLanguage.simplifiedChinese.locale,
+      );
+      final online = _roomAction(strings.roomInviteCopy);
+      try {
+        await HttpOverrides.runWithHttpOverrides(() async {
+          await tester.pumpWidget(
+            launcher.fixture(
+              accountApi: launcher.FixtureAccountApi(),
+              lobbyDirectory: directory,
+              games: [_game],
+            ),
+          );
+          await tester.pumpAndSettle();
+          await tester.runAsync(() async {
+            await _enter(tester, strings);
+            expect(online, findsOneWidget);
+            directory.publish('original');
+            if (situation == 'before') directory.publish('other-session');
+            await server.clients.single.close(
+              situation == 'removed' ? 4010 : 1000,
+            );
+            await _until(tester, () => online.evaluate().isEmpty);
+            if (situation == 'after') directory.publish('other-session');
+            expect(directory.releases, isEmpty);
+            await tester.binding.handlePopRoute();
+            await _until(
+              tester,
+              () => find.byType(RoomPage).evaluate().isEmpty,
+            );
+          });
+          expect(directory.releases, [if (situation == 'same') 'original']);
+          expect(server.requests, hasLength(1));
+        }, _WebSocketOverride());
+      } finally {
+        await tester.pumpWidget(const SizedBox.shrink());
+        await tester.runAsync(server.close);
+      }
+    });
+  }
 
   for (final action in ['reconnecting', 'rejoining']) {
     testWidgets(
