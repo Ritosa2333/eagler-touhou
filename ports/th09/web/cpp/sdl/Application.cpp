@@ -820,8 +820,11 @@ touhou::input::TouchState touch_state(){
     i32 side=network.active?network.side:w.configuration.controllers[0]?1:0;if(w.configuration.controllers[side]){s.context=0;return s;}auto& p=*w.battle->fields[side].player;s.instance=1+side+2*w.configuration.selection.stage+32*w.rules.progress.round;s.ready=(p.control.player_state==0||p.control.player_state==3)&&p.motion.health>0&&!(w.battle->state.flags&0x1800)&&(!(w.battle->fields[side].script.flags&1)||p.motion.character==2);
     s.x=p.motion.position.x;s.y=p.motion.position.y;s.fast=p.resource.movement.normal;s.slow=p.resource.movement.focused;const auto& limit=w.battle->state.limits;s.min_x=limit.origin.x;s.max_x=limit.origin.x+limit.extent.x;s.min_y=limit.origin.y;s.max_y=limit.origin.y+limit.extent.y;return s;
 }
-void clear_inputs(){
-    th09_reset_browser_keyboard();SDL_ResetKeyboard();for(auto& k:keyboard_map)k.hosted=false;
+void reset_input_state(bool focus_loss){
+    th09_reset_browser_keyboard();
+    if(focus_loss)eagler::input::ResetGameKeyboardOnFocusLoss();
+    else eagler::input::ResetGameKeyboard();
+    for(auto& k:keyboard_map)k.hosted=false;
     keyboard_inputs.clear();gestures.reset();
 #ifdef EAGLER_NATIVE_TOUCH
     eagler::touch::Cancel();
@@ -829,6 +832,7 @@ void clear_inputs(){
     if(probe&&probe->session)probe->session->clear_motion();
     std::fill(std::begin(pulse_ticks),std::end(pulse_ticks),0);
 }
+void clear_inputs(){reset_input_state(false);}
 bool local_versus_input_context(){
     if(!probe||network.active)return false;
     const bool local_world=probe->world&&probe->world->rules.mode==GameMode::versus&&!probe->world->configuration.controllers[0]&&!probe->world->configuration.controllers[1];
@@ -857,7 +861,7 @@ void collect_input_events(){
         const bool focused = Th09Overlay::CapturesKeyboard();
         const bool consumed = Th09Overlay::HandleEvent(e);
         if (focused != Th09Overlay::CapturesKeyboard()) {
-            clear_inputs();
+            reset_input_state(e.type == SDL_EVENT_WINDOW_FOCUS_LOST);
         }
         if (consumed) continue;
 #endif
