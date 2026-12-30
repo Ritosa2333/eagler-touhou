@@ -7,6 +7,7 @@
 #include <eagler/input/SdlWindowInput.hpp>
 #include <eagler/input/TouchController.hpp>
 #include <eagler/presentation/FrameDeadline.hpp>
+#include <eagler/presentation/LauncherPresentation.hpp>
 #include <eagler/presentation/SdlAndroidLifecycle.hpp>
 #include <eagler/presentation/SdlFullscreen.hpp>
 #include <stdexcept>
@@ -116,6 +117,8 @@ int run(int argc, char **argv) {
     if (!lifecycle.Start())
         throw std::runtime_error(SDL_GetError());
 #endif
+    eagler::presentation::LauncherPresentation launch;
+    if (!launch.Ok()) return 1;
     for (;;) {
 #ifdef __ANDROID__
         if (!lifecycle.Pump([&](bool paused) {
@@ -154,6 +157,9 @@ int run(int argc, char **argv) {
         unsigned buttons = 0;
         const auto held = input(pad, title, buttons);
         const auto action = title.tick(held, held & ~previous, buttons);
+        // A failed swap throws from tick(). Empty draw lists can still clear the window.
+        if (title.drawCount() > 0) launch.Presented();
+        if (!launch.Ok()) return 1;
         previous = held;
         if (!eagler::touch::Healthy())
             return 1;
