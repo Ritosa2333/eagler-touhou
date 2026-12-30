@@ -117,7 +117,12 @@ int play(w2c_env& h) {
                 if (event.type == SDL_EVENT_KEY_DOWN && !event.key.repeat) fullscreen.Toggle(window);
                 continue;
             }
-            if (touch::ProcessEvent(event, pointer, [game] { w2c_th20_sdl_touch_cancel(game); })) continue;
+            if (touch::ProcessEvent(event, pointer, [game] {
+                // The panel may close before the next tick. Arm the core's
+                // per-pad neutral checks as soon as it takes ownership.
+                w2c_th20_sdl_keys_clear(game);
+                w2c_th20_sdl_touch_cancel(game);
+            })) continue;
             keyboard.Handle(event);
         }
         if (background || unfocused) continue;
