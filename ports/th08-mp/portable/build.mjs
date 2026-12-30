@@ -75,6 +75,8 @@ const commonInclude=resolve(netplayRoot,'include');
 const headers=sdlRuntimeHeaders(commonInclude,[
   wasmExportHeader,compilerHeader,...hudInputs,
   resolve(commonInclude,'eagler/audio/LauncherVolume.hpp'),
+  resolve(commonInclude,'eagler/presentation/FrameCadence.hpp'),
+  resolve(commonInclude,'eagler/presentation/FrameDeadline.hpp'),
   ...headerInputs(imgui,shared,numeric,input,resolve(commonInclude,'eagler/thprac')),
   ...headerInputs(resolve(root,'cpp')).filter(path=>multiplayer||!relative(root,path).replaceAll('\\','/').startsWith('cpp/multiplayer/')),
   ...(multiplayer?headerInputs(commonInclude):[]),
