@@ -6,6 +6,7 @@
 
 #include <SDL3/SDL.h>
 #include <SDL3/SDL_main.h>
+#include <eagler/presentation/LauncherPresentation.hpp>
 #include <eagler/presentation/SdlPresentationPacer.hpp>
 #include <eagler/presentation/SdlLinkedGles.hpp>
 #ifdef __ANDROID__
@@ -27,6 +28,7 @@
 #include <fstream>
 #include <limits>
 #include <memory>
+#include <optional>
 #include <string_view>
 #ifdef TH08_NATIVE_ROOM
 #include "RollbackDriver.hpp"
@@ -152,7 +154,7 @@ void wait_for_presentation(){
     pacer.Wait();
 }
 
-void run_display_loop(){
+void run_display_loop(eagler::presentation::LauncherPresentation* launch=nullptr){
     eagler::presentation::SdlPresentationPacer pacer(SDL_GL_GetCurrentWindow(),options.limit_presentation);
 #ifdef __ANDROID__
     eagler::presentation::AndroidFrameTiming timing;
@@ -165,8 +167,15 @@ void run_display_loop(){
         if(android_lifecycle.IsPaused()){pacer.Reset();SDL_Delay(10);continue;}
 #endif
         pacer.Wait();
+        const auto before=launch?sdl_stats()->presentations:0;
         const bool alive=sdl_desktop_frame();
         if(!graphics_ok()||!alive)break;
+        // A close collected by the input poll can still finish the current draw.
+        if(launch&&!stopping&&sdl_stats()->presentations!=before){
+            launch->Presented();
+            if(!launch->Ok()){exit_code=1;break;}
+            launch=nullptr;
+        }
     }
 }
 
@@ -718,6 +727,13 @@ int main(int argc,char** argv){
 #else
     if(!parse(argc,argv)){usage();return 2;}
 #endif
+    std::optional<eagler::presentation::LauncherPresentation> launch;
+#ifndef TH08_NATIVE_ROOM
+    if(options.replay.empty()){
+        launch.emplace();
+        if(!launch->Ok())return 1;
+    }
+#endif
     if(!initialize_paths()){
         SDL_LogError(SDL_LOG_CATEGORY_APPLICATION,"Cannot create the save directory: %s",SDL_GetError());
         return 1;
@@ -815,7 +831,7 @@ int main(int argc,char** argv){
 #endif
     }else{
         sdl_loop_start();
-        run_display_loop();
+        run_display_loop(launch?&*launch:nullptr);
         result=exit_code;
     }
     const auto* audio=sdl_audio_stats();
