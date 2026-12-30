@@ -39,6 +39,7 @@ const headers=sdlRuntimeHeaders(commonInclude,[
  ...headerInputs(resolve(root,'cpp'),imgui,resolve(workspace,'portable/sdl'),resolve(workspace,'portable/input')),
  ...commonThpracHeaders,
  resolve(commonInclude,'eagler/text/Cp932Table.hpp'),resolve(commonInclude,'eagler/text/RuntimeFontRaster.hpp'),
+ resolve(commonInclude,'eagler/audio/MiniaudioSeek.hpp'),
  resolve(commonInclude,'eagler/audio/MusicFile.hpp'),resolve(commonInclude,'eagler/audio/SdlPlayback.hpp'),
  resolve(commonInclude,'eagler/audio/SdlStreamLock.hpp'),resolve(commonInclude,'eagler/io/SdlReadFile.hpp'),
  resolve(commonInclude,'eagler/presentation/FrameDeadline.hpp'),
