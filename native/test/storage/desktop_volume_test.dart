@@ -30,9 +30,11 @@ class _WindowsPath extends PathProviderWindows {
 
 void main() {
   TestWidgetsFlutterBinding.ensureInitialized();
-  late Game game;
+  late Game game, other;
   setUpAll(() async {
-    game = (await Game.load()).singleWhere((item) => item.id == 'th11');
+    final games = await Game.load();
+    game = games.singleWhere((item) => item.id == 'th11');
+    other = games.singleWhere((item) => item.id == 'th15');
   });
   const baseline = {'bgmVolume': 100, 'sfxVolume': 100};
   const changed = {'bgmVolume': 12, 'sfxVolume': 31};
@@ -81,6 +83,96 @@ void main() {
           await hold.rename(db.path);
         }
       }
+
+      for (final restore in [false, true]) {
+        test('another launcher confirms music, restore=$restore', () async {
+          final first = open();
+          final session = first.volumeSession(
+            game,
+            multiplayer: false,
+            global: true,
+          );
+          expect(await session.prepare({}, null), baseline);
+          // A separate desktop plugin reads and writes the same file.
+          final editor = open();
+          await editor.save(other, 'bgmVolume', 63, multiplayer: true);
+          if (restore) {
+            await editor.save(other, 'bgmVolume', 100, multiplayer: true);
+          }
+          final expected = {...changed, 'bgmVolume': restore ? 100 : 63};
+          expect(await session.finish(changed, session.run), expected);
+          final reopened = await open().load(other, multiplayer: true);
+          expect(reopened.values['bgmVolume'], expected['bgmVolume']);
+          expect(reopened.values['sfxVolume'], changed['sfxVolume']);
+        });
+      }
+
+      test('unrelated saves preserve edits from another launcher', () async {
+        final first = open();
+        final original = storage;
+        final session = first.volumeSession(
+          game,
+          multiplayer: false,
+          global: true,
+        );
+        expect(await session.prepare({}, null), baseline);
+        await open().save(other, 'bgmVolume', 63, multiplayer: true);
+        await original.setInt('position', 42);
+
+        final expected = {...changed, 'bgmVolume': 63};
+        expect(await session.finish(changed, session.run), expected);
+        final reopened = await open().load(game, multiplayer: false);
+        expect(reopened.values['bgmVolume'], 63);
+        expect(reopened.values['sfxVolume'], 31);
+        expect(await storage.getInt('position'), 42);
+      });
+
+      test('a later game in another launcher keeps its receipt', () async {
+        final first = open().volumeSession(
+          game,
+          multiplayer: false,
+          global: true,
+        );
+        expect(await first.prepare({}, null), baseline);
+        final second = open().volumeSession(
+          other,
+          multiplayer: true,
+          global: true,
+        );
+        expect(await second.prepare({}, null), baseline);
+        expect(await first.finish(changed, first.run), baseline);
+        const latest = {'bgmVolume': 59, 'sfxVolume': 11};
+        expect(await second.finish(latest, second.run), latest);
+        final saved = await open().load(game, multiplayer: false);
+        expect(saved.values['bgmVolume'], 59);
+        expect(saved.values['sfxVolume'], 11);
+      });
+
+      test(
+        'another launcher switches away from the active profile and back',
+        () async {
+          final first = open();
+          final session = first.volumeSession(
+            game,
+            multiplayer: false,
+            global: true,
+          );
+          expect(await session.prepare({}, null), baseline);
+          final editor = open();
+          for (final global in [false, true]) {
+            await editor.save(
+              game,
+              GamePreferences.scopeKey,
+              global,
+              multiplayer: false,
+            );
+          }
+          expect(await session.finish(changed, session.run), baseline);
+          final reopened = await open().load(game, multiplayer: false);
+          expect(reopened.values['bgmVolume'], 100);
+          expect(reopened.values['sfxVolume'], 100);
+        },
+      );
 
       for (final global in [true, false]) {
         test(
