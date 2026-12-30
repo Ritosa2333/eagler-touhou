@@ -1229,6 +1229,8 @@ RoomFrame room_frame(){
     state.spectator=room->spectator;
     state.connected=room->transport.IsOpen();
     state.results=room->local_results;
+    state.can_save_replay=!room->playing_replay&&room->replay.frames()>0;
+    state.can_control_spectator=state.spectator&&!state.results&&Netplay::SpectatorStageView::Usable(room->playback);
     state.peer_left=!state.results&&room->transport.PeerDisconnected();
     if(state.results&&th17_phase()==4)state.exiting=true;
     state.stage=unsigned(app->progress.stage);
