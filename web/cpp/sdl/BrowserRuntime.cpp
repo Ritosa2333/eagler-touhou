@@ -400,12 +400,18 @@ struct Key {const char* code;const char* sdl;u32 scan,vk;bool hosted=false;SDL_S
 #include "../../../portable/input/KeyboardMap.inc"
 eagler::thprac::PracticePointer practice_pointers;
 #if TH15_MULTIPLAYER
-struct LiveCadence:PracticeCadence {static constexpr double interval=1./60.;};
+// Room preview runs the title locally. Once the room starts, live play,
+// spectators and replay playback keep their own bounded catch-up budget.
+struct LiveCadence : touhou::sdl::FrameCadence {
+    unsigned advance(double seconds) noexcept {
+        return mp_started ? PracticeCadence::advance(seconds) : FrameCadence::advance(seconds);
+    }
+};
 Netplay::PendingFrameSchedule<LiveCadence> cadence;
 u32 mp_work_ticket=0;bool mp_work_queued=false;unsigned mp_tasks_remaining=0;
 void mp_cancel_work(){++mp_work_ticket;mp_work_queued=false;mp_tasks_remaining=0;}
 #else
-PracticeCadence cadence;
+touhou::sdl::FrameCadence cadence;
 #endif
 touhou::sdl::PresentationCadence presentation;bool limit_presentation_60=false;
 GameInput controls;
