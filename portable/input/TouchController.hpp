@@ -29,6 +29,18 @@ public:
     // Keep a held directional swipe active across rows, but never turn
     // an older contact into a tap on the newly selected item.
     void cancel_menu_tap(){if(menu.active)menu.ignore_tap=true;}
+    // Losing one contact is neither a tap nor a global reset. A cancelled
+    // second menu finger must not turn the surviving swipe into Confirm.
+    void cancel_pointer(int id){
+        if(!fingers.erase(id))return;
+        if(primary==id)clear_motion();
+        if(tap.active&&tap.id==id)tap={};
+        dialogue.erase(id);
+        if(menu.active){
+            if(menu.id==id)menu={};
+            else if(menu.count>1){--menu.count;menu.ignore_tap=true;}
+        }
+    }
     void cancel(){clear_motion();fingers.clear();menu={};dialogue.clear();tap={};tap_armed=false;}
     // Blur releases transient controls. Keep the fire toggle and pulse serials.
     void reset(){cancel();focus=false;stick_x=stick_y=0;confirm_ticks=bomb_ticks=escape_ticks=0;}
@@ -36,8 +48,9 @@ public:
     void controls(bool shoot,bool slow,std::uint32_t bomb,std::uint32_t escape,float x,float y){fire=shoot;focus=slow;stick_x=std::clamp(x/32767.f,-1.f,1.f);stick_y=std::clamp(y/32767.f,-1.f,1.f);if(bomb!=bomb_serial){bomb_ticks=3;bomb_serial=bomb;}if(escape!=escape_serial){escape_ticks=3;escape_serial=escape;}}
     void pointer(int type,int id,float x,float y,std::uint64_t now,const TouchState& s,bool key_slow){
         if(!enabled)return;sync_context(s);const float px=x*640,py=y*480;
-        if(type==0&&fingers.count(id)){fingers.erase(id);if(primary==id)clear_motion();if(menu.id==id)menu={};dialogue.erase(id);}
-        if(type==2){fingers.erase(id);
+        if(type==0)cancel_pointer(id);
+        if(type==2){
+            if(!fingers.erase(id))return;
             if(s.context==2&&dialogue.end(id,px,py,now,s.choice))confirm_ticks=3;else dialogue.erase(id);
             if(menu.active&&(menu.id==id||menu.count>=2)){if(!menu.ignore_tap&&std::abs(menu.last_x-menu.x)<=24&&std::abs(menu.last_y-menu.y)<=24){if(menu.count>=2)escape_ticks=3;else confirm_ticks=3;}menu={};}
             if(tap.active&&tap.id==id){const float dx=px-tap.x,dy=py-tap.y;tap_armed=double_tap&&s.context==1&&now-tap.start<=220&&!tap_moved&&dx*dx+dy*dy<=576;tap_x=px;tap_y=py;tap_time=now;tap={};}
