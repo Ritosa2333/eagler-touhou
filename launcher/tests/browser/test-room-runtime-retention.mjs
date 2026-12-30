@@ -214,9 +214,10 @@ try{
   if(game==='th15'&&!settlement?.returnedToRoom){
     // Disconnect starts an asynchronous save. Hold its IDBFS completion
     // while the launcher also asks the same player to return to the room.
-    await page.evaluate(async()=>{
-      await Promise.all([rpc(0,'sync'),rpc(1,'sync')]);
-      const player=document.querySelector('#p1').contentWindow;
+    await page.evaluate(async writer=>{
+      const saves=await Promise.all([rpc(0,'sync'),rpc(1,'sync')]);
+      if(saves[writer].temporarySave)throw Error('TH15 needs a persistent save for the disconnect race');
+      const player=document.getElementById('p'+writer).contentWindow;
       const peer=player.__eaglerPeerTransport,fs=player.FS;
       const saved=new Promise((resolve,reject)=>{
         const timeout=setTimeout(()=>reject(Error('TH15 did not save after peer departure')),30000);
@@ -231,7 +232,7 @@ try{
           disconnected();
         };
       });
-      await rpc(0,'return-room');
+      await rpc(1-writer,'return-room');
       const release=await saved;
       const delivered=new Promise(resolve=>{
         function receive({data}){
@@ -241,14 +242,14 @@ try{
         }
         player.addEventListener('message',receive);
       });
-      const returning=rpc(1,'return-room');
+      const returning=rpc(writer,'return-room');
       await delivered;
       await new Promise(requestAnimationFrame);
       const premature=player.Module._th15_phase()===0||peer.closed;
       release();
       await returning;
       if(premature)throw Error('TH15 returned before the disconnected player finished saving');
-    });
+    },separateSaves?0:1);
   }else if(!settlement?.returnedToRoom){
     await page.evaluate(async()=>Promise.all([0,1].map(async n=>{await rpc(n,'sync');await rpc(n,'return-room');})));
   }
