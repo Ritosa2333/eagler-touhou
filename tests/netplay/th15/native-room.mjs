@@ -50,7 +50,9 @@ for (const loadouts of [[0,0],[0,1,2]]) await nativeRoom({
         if (row && Number(row[2])!==0xffffffff) return Math.min(Number(row[1]),Number(row[2]));
     },
     // ROOM_RUNTIME_SETTLEMENT=1 exercises both local Game Over menus under Xvfb.
-    settlement:loadouts.length===2 && process.env.ROOM_RUNTIME_SETTLEMENT==='1' ? {
+    settlement:loadouts.length===2 && ['1','pause'].includes(process.env.ROOM_RUNTIME_SETTLEMENT) ? {
+        // The pause case confirms Save Replay and Return to Title during play.
+        pauseExit:process.env.ROOM_RUNTIME_SETTLEMENT==='pause',
         difficulty:1,
         async finish({tap,delay,returned}) {
             // A qualifying score opens the eight-letter name editor before Return.

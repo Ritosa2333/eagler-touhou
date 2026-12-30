@@ -41,7 +41,9 @@ await nativeRoom({
     game:'th17', runtime:'th17mp',
     checkRecordingSlots:true,
     inputStall:process.env.NATIVE_ROOM_STALL==='1', stallRoute:'rtc',
-    settlement:process.env.ROOM_RUNTIME_SETTLEMENT==='1' ? {
+    settlement:['1','pause'].includes(process.env.ROOM_RUNTIME_SETTLEMENT) ? {
+        // The pause case confirms Save Replay and Return to Title during play.
+        pauseExit:process.env.ROOM_RUNTIME_SETTLEMENT==='pause',
         difficulty:3,
         async finish({tap,delay,returned}) {
             for (let n=0; n<12 && !returned(); ++n) {

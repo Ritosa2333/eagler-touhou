@@ -1,6 +1,12 @@
 import assert from 'node:assert/strict';
 import {existsSync,mkdirSync,readdirSync,readFileSync,unlinkSync,writeFileSync} from 'node:fs';
 import {join} from 'node:path';
+import {setTimeout as delay} from 'node:timers/promises';
+
+export function verifyViewerRecordings(save) {
+    const folder=join(save,'replay');
+    if (existsSync(folder)) assert.deepEqual(readdirSync(folder),[],'A spectator wrote a private replay');
+}
 
 // Both seats own independent catalogs. One has room for a single recording,
 // the other cannot save automatically until a player frees a slot.
@@ -28,7 +34,9 @@ export function roomRecordingCheck(save,runtime,seat) {
         for (const [file,bytes] of previous)
             assert.deepEqual(readFileSync(join(folder,file)),bytes,file+' was overwritten');
         if (!expected) return;
-        const bytes = readFileSync(target);
+        checkReplay(readFileSync(target),frames);
+    }
+    function checkReplay(bytes,frames) {
         assert.equal(bytes.toString('ascii',0,8),'EAGLRPY1');
         assert.equal(bytes[20],2);
         assert.equal(bytes[21],seat);
@@ -38,6 +46,30 @@ export function roomRecordingCheck(save,runtime,seat) {
 
     return {
         observe(line) { if (line.includes('01-99')) warned=true; },
+        async leavePause(frames,tap,wait) {
+            // The two seats have different catalogs. Leave the full seat
+            // first, then confirm and replace only the other seat's 01.
+            const hit=async key=>{await tap(key,330);await delay(650);};
+            verify(frames);
+            await hit('z');
+            if (seat===1) {
+                await hit('x');
+            } else {
+                await hit('z');
+                await delay(1800);
+                verify(frames);
+                for (const key of ['Left','Up','z']) await hit(key);
+                const file=name(1).toUpperCase();
+                const changed=await wait(()=>{
+                    const bytes=readFileSync(join(folder,file));
+                    return !bytes.equals(previous.get(file)) && bytes;
+                },'manual recording in the confirmed slot');
+                checkReplay(changed,frames);
+                previous.set(file,changed);
+            }
+            verify(frames);
+            await hit('x');
+        },
         async results(frames,tap,wait) {
             verify(frames);
             if (expected) return;

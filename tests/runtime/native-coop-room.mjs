@@ -8,7 +8,7 @@ import {tmpdir} from 'node:os';
 import {dirname, join, resolve} from 'node:path';
 import {createInterface} from 'node:readline';
 import {setTimeout as delay} from 'node:timers/promises';
-import {roomRecordingCheck} from './native-room-recordings.mjs';
+import {roomRecordingCheck,verifyViewerRecordings} from './native-room-recordings.mjs';
 
 function input(display,...args) {
     return execFileSync('xdotool',args,{env:{...process.env,DISPLAY:display},
@@ -89,6 +89,13 @@ export async function nativeRoom({
     }
     if (settlement) assert.ok(players===2 && !webSeat && !inputStall && !restartProgress,
         'Settlement requires two native players in one uninterrupted run');
+    if (settlement?.pauseExit) {
+        assert.ok(checkRecordingSlots && ['th15','th17'].includes(game));
+        spectatorProgress=line=>{
+            const row=/^TH(?:15|17)_VIEW (.*)$/.exec(line);
+            if (row) return JSON.parse(row[1]).position;
+        };
+    }
     let error, endpoint, serial, web, observedRoute;
     function fail(reason) { error ??= reason; }
     async function wait(read, description, timeout=10000) {
@@ -212,25 +219,48 @@ export async function nativeRoom({
             console.log(game,'resumed run',serial,'frames',...peers.map(p=>p.frame));
         }
     }
+    async function tapKey(peer,key,ms=250) {
+        input(peer.display,'keydown',key);
+        await delay(ms);
+        input(peer.display,'keyup',key);
+    }
+    async function pauseExit() {
+        await wait(()=>peers.every(p=>p.frame>=320),'active combat before shared pause',gameplayTimeout);
+        // Keep each edge shorter than menu auto-repeat (26 ticks at
+        // 60 Hz), with a separate neutral interval for software rendering.
+        const tap=async(seat,key,settle=1100)=>{
+            await tapKey(peers[seat],key,330);
+            await delay(settle);
+        };
+        // TH15 accepts menu edges from either pilot. TH17 follows P1.
+        const driver=game==='th15'?1:0;
+        await tap(0,'Escape',3300);
+        await tap(driver,'Down');
+        await tap(0,'Down');
+        await tap(0,'z',5800);
+        assert.ok(peers.every(p=>!p.done && !p.result),'Exited before the Yes/No decision');
+        await tap(driver,'Up');
+        await tap(driver,'z');
+        await wait(()=>peers.every(p=>p.result>0),'confirmed pause exit',gameplayTimeout);
+    }
     async function finishResults() {
         await wait(()=>peers.every(p=>p.result>0),'both result menus',300000);
         assert.equal(peers[0].result,peers[1].result,'Inconsistent end frames');
         assert.equal(peers[0].resultScore,peers[1].resultScore,'Inconsistent final scores');
         assert.ok(peers.every(p=>p.owner==='game' && !p.done && !p.back));
         console.log(game,'both players reached results at frame',peers[0].result);
-        await delay(2000);
+        await delay(settlement.pauseExit?4000:2000);
         for (const p of [peers[exitSeat],peers[1-exitSeat]]) {
             // A peer disconnect can trigger a delayed handoff. No request
             // to return to the lobby may precede this player's own input.
             if (p.seat!==exitSeat) await delay(2000);
             assert.ok(!p.done && !p.back && p.owner==='game','The other player skipped this result menu');
-            const tap=async(key,ms=250)=>{
-                input(p.display,'keydown',key);
-                await delay(ms);
-                input(p.display,'keyup',key);
-            };
-            await p.recording?.results(p.result,tap,wait);
-            await settlement.finish({seat:p.seat,save:p.save,frames:p.result,tap,delay,returned:()=>p.done});
+            const tap=(key,ms)=>tapKey(p,key,ms);
+            if (settlement.pauseExit) await p.recording.leavePause(p.result,tap,wait);
+            else {
+                await p.recording?.results(p.result,tap,wait);
+                await settlement.finish({seat:p.seat,save:p.save,frames:p.result,tap,delay,returned:()=>p.done});
+            }
             await wait(()=>p.done,'seat '+p.seat+' to leave its own result menus',15000);
             returned(p);
             console.log(game,'seat',p.seat,'returned after local results');
@@ -265,12 +295,15 @@ export async function nativeRoom({
             launch(viewer,start.room,generation,env);
             await handoff([viewer]);
             await wait(()=>viewer.frame>=(webSeat?.spectatorFrames??60),'spectator playback',gameplayTimeout);
-            assert.ok(!viewer.done && viewer.proc.kill('SIGTERM'));
-            await wait(()=>viewer.done,'spectator return',15000);
+            if (settlement?.pauseExit) await pauseExit();
+            else assert.ok(!viewer.done && viewer.proc.kill('SIGTERM'));
+            await wait(()=>viewer.done,'spectator return',settlement?.pauseExit?90000:15000);
             returned(viewer);
+            if (settlement?.pauseExit) verifyViewerRecordings(viewer.save);
         }
         viewer.back.send({type:'leave-spectator'});
         await wait(()=>viewer.back.state?.room.spectators.every(s=>s.clientId!==viewer.client),'spectator left');
+        if (settlement?.pauseExit) return;
         const before=peers.map(p=>p.frame);
         await wait(()=>peers.every((p,i)=>p.frame>before[i]),'continued gameplay after spectator exit',gameplayTimeout);
         console.log(game,watch?'Web spectator playback':'spectator playback',viewer.frame,'returned and left while players continued');

@@ -81,6 +81,11 @@ std::unique_ptr<ApplicationState> app;
 std::string last_error;
 #if TH17_MULTIPLAYER
 using ReplaySelection=eagler::replay::ReplaySelection;
+// "Yes" in the shared save-and-quit dialog enters phase 10. The slot
+// catalog opens only after its delay; cancelling it still leaves the run.
+bool pause_replay_exit(){
+ return app->pause&&app->pause->state.screen==PauseScreen::Pause&&app->pause->state.phase==10;
+}
 void replay_notice(ReplaySelection::Notice notice,int slot){
  using Notice=ReplaySelection::Notice;
  if(notice==Notice::None)return;
@@ -451,15 +456,15 @@ struct RoomRuntime : multiplayer::World {
                                  app->pause->state.screen==PauseScreen::Results);
   // Ranking, name entry and replay slots belong to the local player. Finish
   // the last shared input first, including the remote acknowledgement.
-  if(entered&&(results||app->ending||returned_to_title||app->exiting)&&
+  const bool saving_on_exit=pause_replay_exit();
+  if(entered&&(results||saving_on_exit||app->ending||returned_to_title||app->exiting)&&
      !session.repair_pending()&&session.confirmed_frames()==session.next_frame()){
    terminal=true;
    if(!session.retire(now_ms))return !*session.error()||app->fail(session.error());
    if(app->ending||(app->title&&app->flow.title_return_reason==3))app->completed_recording=true;
-   if(results){
-    app->pause->state.room_results=true;
-    app->progress.ranking_default=0;
-   }
+   if(saving_on_exit)gestures.cancel();
+   if(results||saving_on_exit)app->pause->state.room_results=true;
+   if(results)app->progress.ranking_default=0;
    local_results=true;
    if(!save_replay(-1,nullptr,app->completed_recording))return false;
    publish(true);
@@ -1010,6 +1015,9 @@ EMSCRIPTEN_KEEPALIVE int th17_mp_spectator_result(const unsigned char* bytes,uns
  th17::multiplayer::ReplayArchive replay;
  if(!replay.load(bytes,count)||!replay.current_rules()||replay.setup().room!=room->setup.room||
     replay.setup().gameplay_abi()!=room->setup.gameplay_abi())return 0;
+ // The spectator has played the final shared input. The remaining
+ // dialogs belong to the players and must not create a viewer file.
+ if(pause_replay_exit()){room->local_results=true;app->exiting=true;return 1;}
  room->replay=std::move(replay);room->confirmed_score=room->replay.score();room->local_results=true;
  app->room_replay_save=[](th17::i32 slot,const std::array<char,9>& name,bool completed){
   return room&&room->save_replay(slot,name.data(),completed);
