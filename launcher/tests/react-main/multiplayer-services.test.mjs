@@ -2552,6 +2552,52 @@ for (const stage of ['before', 'redeemed', 'old-closed', 'after']) for (const ac
   });
 }
 
+for (const timing of ['early', 'late', 'late with timeline']) {
+  test(`a TH09 viewer needs admission when the start and spectate request cross (${timing})`, {timeout: 15000}, async () => {
+    await withLocalRelay(async ({fixture, sockets, wait}) => {
+      const product = 'th09mp', code = '9038';
+      const join = async (id, created = false) => {
+        const f = fixture({memberId: () => 'member_' + id});
+        f.identity.retainLobbyClientId(product, id);
+        f.service.enterRoom(product, code, created);
+        await wait(() => f.service.getSnapshot().room?.synced, id + ' joined');
+        return f;
+      };
+      const host = await join('host_9038', true), guest = await join('guest_9038');
+      await guest.service.takeSeat(1);
+      await wait(() => guest.service.getSnapshot().seat === 1, 'guest seated');
+      await host.service.toggleReady();
+      await guest.service.toggleReady();
+      await wait(() => host.service.getSnapshot().canStart, 'players ready');
+      const viewer = await join('viewer_9038'), socket = sockets.at(-1), messages = [];
+      socket.on('message', data => messages.push(JSON.parse(String(data))));
+      const launches = () => viewer.events.filter(([kind]) => kind === 'launch');
+      const request = async () => {
+        await viewer.service.spectate();
+        await wait(() => host.service.getSnapshot().room.spectators.length === 1, 'host sees the viewer');
+      };
+      if (timing === 'early') await request();
+      // The viewer still sees the lobby when the host starts.
+      socket.pause();
+      host.service.start();
+      await wait(() => host.service.getSnapshot().startSerial === 1, 'TH09 started');
+      if (timing !== 'early') await request();
+      socket.resume();
+      const signal = timing === 'early' ? 'start' : timing === 'late' ? 'spectator-waiting' : 'spectator-start';
+      await wait(() => messages.some(m => m.type === signal), signal);
+      await flush();
+      assert.equal(viewer.service.getSnapshot().spectatorRequested, true);
+      assert.equal(messages.find(m => m.type === 'start').room.spectatorCount, timing === 'early' ? 1 : 0);
+      assert.equal(launches().length, timing === 'late' ? 0 : 1);
+      if (timing !== 'late') {
+        const {snapshot, runtimeOptions} = launches()[0][1];
+        assert.equal(snapshot.room.spectators[0]?.clientId, 'viewer_9038');
+        assert.equal(runtimeOptions.netplaySpectator, true);
+      }
+    }, {EAGLER_NETPLAY_TH09_SPECTATOR_TIMELINE: timing === 'late with timeline' ? '1' : '0'});
+  });
+}
+
 test('live relay admission in flight cannot put a departing viewer back into the same TH09 run', {timeout: 15000}, async () => {
   await withLocalRelay(async ({fixture, sockets, wait}) => {
     const product = 'th09mp';
@@ -3775,6 +3821,21 @@ test('rapid loadout changes ignore stale snapshots and cannot ready/start until 
   assert.equal(socket.sent.at(-1).type, 'set-ready');
   assert.equal(socket.sent.at(-1).ready, true);
   f.service.dispose();
+});
+
+test('only legacy rooms can start a viewer without a spectator roster', async () => {
+  for (const roomInstance of [undefined, 'current_room']) {
+    const f = roomFixture();
+    const invite = owner.encodeRoomInvite({g: 'th09mp', r: '1234', a: 'join', s: true});
+    f.service.restoreInvite('https://launcher.invalid/?j=' + invite);
+    const socket = f.sockets[0];
+    socket.open();
+    const room = roomState('host', {roomInstance, spectators: undefined, phase: 'starting', startSerial: 1});
+    socket.message({type: 'start', serial: 1, room});
+    await flush();
+    assert.equal(f.events.some(([kind]) => kind === 'launch'), !roomInstance);
+    f.service.dispose();
+  }
 });
 
 test('TH09 spectator invite joins without seating and waits for authoritative spectator-start', async () => {

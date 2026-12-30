@@ -1008,9 +1008,13 @@ export function createMultiplayerRoom(ports: MultiplayerRoomPorts) {
       } else if (message.type === 'start') {
         const serial = message.serial;
         if (typeof serial !== 'number' || !applySnapshot(message.room, serial)) return;
-        // TH075 starts its confirmed input stream after calibration. Observers
-        // enter when the Relay publishes the stream and explicitly admits them.
-        if (state.seat != null || (state.spectatorRequested && product !== 'th075mp')) {
+        // Start is broadcast to everyone, including viewers whose request is
+        // still in flight. Late viewers wait for spectator-start, as do TH075
+        // observers until the confirmed input stream opens after calibration.
+        const legacyStart = !room?.roomInstance && record(message.room)?.spectators === undefined;
+        const admittedViewer = state.spectatorRequested && product !== 'th075mp' &&
+          (legacyStart || room?.spectators?.some(viewer => viewer.clientId === clientId));
+        if (state.seat != null || admittedViewer) {
           if (room?.restartFrom) queueRestart(serial);
           else void launch(serial);
         }
