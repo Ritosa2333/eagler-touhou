@@ -286,7 +286,11 @@ jobs:
       run: |
         sudo apt-get update
         sudo apt-get install -y --no-install-recommends libgtk-3-dev libx11-dev libxi-dev
-    - run: ../flutter-sdk/bin/flutter test --concurrency=2
+    - name: Generate launcher translations and run the Flutter tests
+      run: |
+        ../flutter-sdk/bin/flutter pub get
+        ../flutter-sdk/bin/flutter gen-l10n
+        ../flutter-sdk/bin/flutter test --no-pub --concurrency=2
       working-directory: native
   source-contracts:
     needs: scope
