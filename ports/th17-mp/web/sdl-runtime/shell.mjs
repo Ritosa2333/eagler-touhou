@@ -138,6 +138,8 @@ async function openRoom(){
  for(let i=0;i<4;i++)words.push(parseInt(build.slice(i*8,i*8+8),16));
  words.push(+(mode===0),+(o.netplayChallengeMode===true)+2*(o.netplayChallengeKeepBullets===true));
  const url=new TextEncoder().encode(relay.href+'\0'),identity=new TextEncoder().encode((spectator?o.netplaySpectatorId:'')+'\0');
+ // The display can be lost while reading the manifest or preparing the room.
+ display.requireCurrent();
  const params=core._malloc(words.length*4),address=core._malloc(url.length),viewer=spectator?core._malloc(identity.length):0;
  try{
   if(!params||!address||spectator&&!viewer)throw Error('TH17 房间内存不足');
@@ -279,7 +281,10 @@ case 'launch':
   const network=options.netplayMode==='lan';
   if(network&&!roomRuntime)throw Error('请使用 TH17 多人运行包');
   if(roomPreview)core._th17_loop_stop();else initializeGame();
-  if(network)await openRoom();else if(!roomRuntime&&options.replayPath)openReplay(options.replayPath);
+  if(network){
+   await openRoom();
+   display.requireCurrent();
+  }else if(!roomRuntime&&options.replayPath)openReplay(options.replayPath);
   launched=true;roomPreview=false;apply();first=false;$('#loading').textContent='';
   if(roomRuntime&&options.replayViewer){display.requireCurrent();first=true;emit('first-frame');}else core._th17_loop_start();
   if(options.netplaySpectator)spectatorPlayback.start();
