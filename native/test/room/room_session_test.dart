@@ -674,7 +674,7 @@ void main() {
               .map(Game.fromJson)
               .where(
                 (game) =>
-                    const ['th05', 'th08', 'th09', 'th10', 'th11', 'th15', 'th17']
+                    const ['th05', 'th08', 'th09', 'th10', 'th11', 'th12', 'th15', 'th17']
                         .contains(game.id),
               );
       final relayGames = [_game, _other, ...published];
@@ -1001,7 +1001,7 @@ void main() {
           }
           await session.leave();
         }
-        for (final id in ['th11', 'th15', 'th17']) {
+        for (final id in ['th11', 'th12', 'th15', 'th17']) {
           final game = relayGames.singleWhere((game) => game.id == id);
           final prepared = (generation: 'ab' * 32, webRtc: true);
           final replacement = (generation: 'cd' * 32, webRtc: true);
@@ -1074,6 +1074,34 @@ void main() {
             }
             expect(verifications, replaced ? 1 : 2);
           }
+          // A verified program can still disappear before its first
+          // gameplay connection. One failure must release both players.
+          peer.gameReturned(1, launchFailed: true);
+          for (final player in [owner, peer]) {
+            await _until(
+              player,
+              () => player.snapshot!.waiting &&
+                  player.snapshot!.seats.every((seat) => seat?.ready == false),
+              '$id 客人启动失败后双方回房重新准备',
+            );
+            expect(player.localSeat, player == owner ? 0 : 1);
+            expect(player.nativeGameStart(prepared.generation), isNull);
+          }
+          await owner.prepareNativeGame(prepared);
+          await peer.prepareNativeGame(prepared);
+          await _until(owner, () => owner.canStart, '$id 原席重新准备');
+          expect(owner.actOnPreparedSeat(), isTrue);
+          for (final player in [owner, peer]) {
+            await _until(
+              player,
+              () => player.nativeGameStart(prepared.generation) != null,
+              '$id 第二局再次核实原程序',
+            );
+            expect(player.snapshot!.serial, 2);
+          }
+          expect(verifications, 3);
+          peer.gameReturned(1, launchFailed: true);
+          expect(peer.nativeGameStart(prepared.generation), isNotNull);
           await peer.leave();
           await owner.leave();
         }

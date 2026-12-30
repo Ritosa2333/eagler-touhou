@@ -234,6 +234,7 @@ extension _RoomMessages on RoomController {
             'th09mp',
             'th10mp',
             'th11mp',
+            'th12mp',
             'th15mp',
             'th17mp',
           }.contains(game.multiplayerProduct)) {

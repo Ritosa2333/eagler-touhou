@@ -209,7 +209,7 @@ void main() {
       return (controller: controller, channel: channel);
     }
 
-    for (final id in ['th11', 'th15', 'th17']) {
+    for (final id in ['th11', 'th12', 'th15', 'th17']) {
       test('$id rechecks the prepared program on every start', () async {
         final products = jsonDecode(
           File('assets/game_catalog.json').readAsStringSync(),
