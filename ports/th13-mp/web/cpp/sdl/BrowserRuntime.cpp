@@ -1964,7 +1964,7 @@ EMSCRIPTEN_KEEPALIVE void th13_touch(unsigned type, int id, float x, float y) {
     if (eagler::overlay::HandleBrowserRoomTouch(type, id, x, y)) return;
 #endif
     using namespace th13::sdl;
-    if (type > 2 || !std::isfinite(x) || !std::isfinite(y)) return;
+    if (type > 3 || !std::isfinite(x) || !std::isfinite(y)) return;
     if (th13::multiplayer::session.Simulating()) {
         const auto frame = th13::multiplayer::session.CaptureFrame();
         th13::multiplayer::session.TraceTiming("touch-device", frame, type, th13::u32(id));

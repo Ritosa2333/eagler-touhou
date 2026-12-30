@@ -22,6 +22,7 @@ class TouchController {
         int id = 0, count = 0;
         float x = 0, y = 0, last_x = 0, last_y = 0;
         std::uint64_t start = 0;
+        bool ignore_tap = false;
     };
     Gesture menu, tap;
     eagler::input::DialogueGesture dialogue;
@@ -32,6 +33,19 @@ class TouchController {
     std::uint64_t tap_time = 0;
     int confirm_ticks = 0, bomb_ticks = 0, escape_ticks = 0;
     std::uint32_t bomb_serial = 0, escape_serial = 0;
+    void cancel_pointer(int id) {
+        if (!fingers.erase(id)) return;
+        if (primary == id) clear_motion();
+        if (tap.active && tap.id == id) tap = {};
+        dialogue.erase(id);
+        if (menu.active && menu.id == id) {
+            menu = {};
+        } else if (menu.active && menu.count > 1) {
+            // Keep the swipe, but never turn an interrupted two-finger action into Confirm.
+            --menu.count;
+            menu.ignore_tap = true;
+        }
+    }
     void sync_context(const TouchState& s) {
         if (context == s.context) return;
         if ((context == 1 || context == 2) && (s.context == 1 || s.context == 2)) {
@@ -94,23 +108,19 @@ public:
         }
     }
     void pointer(int type, int id, float x, float y, std::uint64_t now, const TouchState& s, bool key_slow) {
+        if (type == 3) return cancel_pointer(id);
         if (!enabled) return;
         sync_context(s);
         const float px = x * 640, py = y * 480;
-        if (type == 0 && fingers.count(id)) {
-            fingers.erase(id);
-            if (primary == id) clear_motion();
-            if (menu.id == id) menu = {};
-            dialogue.erase(id);
-        }
+        if (type == 0) cancel_pointer(id);
         if (type == 2) {
-            fingers.erase(id);
+            if (!fingers.erase(id)) return;
             if (s.context == 2 && dialogue.end(id, px, py, now, s.choice))
                 confirm_ticks = 3;
             else
                 dialogue.erase(id);
             if (menu.active && (menu.id == id || menu.count >= 2)) {
-                if (std::abs(menu.last_x - menu.x) <= 24 && std::abs(menu.last_y - menu.y) <= 24) {
+                if (!menu.ignore_tap && std::abs(menu.last_x - menu.x) <= 24 && std::abs(menu.last_y - menu.y) <= 24) {
                     if (menu.count >= 2)
                         escape_ticks = 3;
                     else
