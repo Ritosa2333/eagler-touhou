@@ -1175,7 +1175,7 @@ bool frame(double seconds,bool continuation,FrameTiming* timing){
 
 void attach_room_chat(eagler::netplay::RoomHost& host){
     using namespace sdl;
-    eagler::overlay::AttachNativeRoomChat(host,paths::unifont,eagler::overlay::RoomChatLayout::Cooperative,
+    eagler::overlay::AttachNativeRoomChat(host,paths::asset("unifont.otf"),eagler::overlay::RoomChatLayout::Cooperative,
         network.Spectator()?nullptr:&network.NativeTransport().Routes());
 }
 

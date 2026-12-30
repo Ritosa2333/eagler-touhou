@@ -28,6 +28,10 @@ class KeyValueStore {
   final SharedPreferencesAsync _preferences;
   final _DesktopPreferences? _desktop;
 
+  /// Check for edits made by another desktop launcher before reading records
+  /// that will be merged and written back together.
+  Future<void> refresh() => _desktop?.refresh() ?? Future<void>.value();
+
   Future<String?> getString(String key) =>
       _desktop?.current.getString(key, _options) ?? _preferences.getString(key);
 
@@ -104,7 +108,6 @@ class _DesktopPreferences {
   SharedPreferencesAsyncPlatform current;
   final SharedPreferencesAsyncPlatform Function() _open;
   Future<void>? _writes;
-  bool _refresh = false;
 
   Future<void> _enqueue(Future<void> Function() action) {
     final result = (_writes ?? Future<void>.value()).then((_) => action());
@@ -116,19 +119,22 @@ class _DesktopPreferences {
     return result;
   }
 
+  Future<void> refresh() => _enqueue(_readLatest);
+
+  Future<void> _readLatest() async {
+    // An inaccessible file also looks empty to these plugins. Keep the last
+    // readable cache so a failed verification can still be retried.
+    final latest = _open();
+    if ((await latest.getKeys(_allKeys, _options)).isNotEmpty) {
+      current = latest;
+    }
+  }
+
   Future<void> write(
     Future<void> Function(SharedPreferencesAsyncPlatform) action,
   ) => _enqueue(() async {
-    if (_refresh) {
-      // A write may have succeeded before verification was interrupted.
-      // An inaccessible file also looks empty to these plugins. In that case
-      // keep the last readable cache and try again on the next write.
-      final latest = _open();
-      if ((await latest.getKeys(_allKeys, _options)).isNotEmpty) {
-        current = latest;
-        _refresh = false;
-      }
-    }
+    // Even a write to an unrelated key serializes the entire file.
+    await _readLatest();
     await action(current);
   });
 
@@ -142,13 +148,11 @@ class _DesktopPreferences {
   Future<void> commitString(String key, String value) => _enqueue(() async {
     // Keep the unverified write out of the visible cache. A second
     // SharedPreferencesAsync would still point to the very same plugin.
-    _refresh = true;
     await _open().setString(key, value, _options);
     final verified = _open();
     final saved = await verified.getString(key, _options);
     if (saved != null) {
       current = verified;
-      _refresh = false;
     }
     if (saved != value) {
       throw FileSystemException('Could not verify saved preference', key);

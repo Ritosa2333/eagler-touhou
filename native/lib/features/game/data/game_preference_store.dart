@@ -81,6 +81,9 @@ class GamePreferenceStore {
     Map<String, Object> changes, {
     ({bool global, String? source, String? next})? volume,
   }) async {
+    // The selector, profile version and volume owner can all change in a
+    // second launcher, even when the effective volume returned to its old value.
+    await _storage.refresh();
     final scope = GameSettingScope(_storage, game.id);
     final record = await scope.record();
     var useGlobal = record[GamePreferences.scopeKey] != false;

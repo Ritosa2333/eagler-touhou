@@ -1,4 +1,7 @@
 #pragma once
+#ifndef __EMSCRIPTEN__
+#include <eagler/overlay/RoomFont.hpp>
+#endif
 #include <SDL3/SDL_filesystem.h>
 #include <string>
 #include <string_view>
@@ -21,6 +24,10 @@ inline std::string asset(std::string_view file) {
     return "/" + std::string(file);
 #else
     if (file == "music" && !music.empty()) return music;
+    if (file == "unifont.otf") {
+        static eagler::overlay::RoomFont font;
+        return font.Resolve(unifont, assets + "/unifont.otf");
+    }
     constexpr std::string_view overlay = "thcrap/th17/";
     if (!language.empty() && file.substr(0, overlay.size()) == overlay)
         return language + "/" + std::string(file.substr(overlay.size()));

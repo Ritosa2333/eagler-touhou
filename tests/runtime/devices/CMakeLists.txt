@@ -21,6 +21,16 @@ function(device_check name)
 endfunction()
 
 device_check(launcher-input launcher-input.cpp)
+
+find_package(SDL3_ttf CONFIG QUIET)
+if(TARGET SDL3_ttf::SDL3_ttf)
+    device_check(room-font room-font.cpp)
+    target_include_directories(room-font PRIVATE "${root}")
+    target_link_libraries(room-font PRIVATE SDL3_ttf::SDL3_ttf)
+    target_compile_definitions(room-font PRIVATE ROOM_FONTS="${root}/common/fonts")
+    file(WRITE "${CMAKE_CURRENT_BINARY_DIR}/empty-font.otf" "")
+endif()
+
 # Set TOUHOU_TEST_VOLUME_HOST to this executable when running the Flutter
 # game_volume_session_test.dart suite. The fixture requires its save directory.
 add_executable(launcher-volume ../launcher-volume.cpp)

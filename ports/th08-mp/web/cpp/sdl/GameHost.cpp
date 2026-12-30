@@ -182,7 +182,7 @@ void poll(){if(!runtime)return;
 #endif
 #ifndef __EMSCRIPTEN__
     if(event.type==SDL_EVENT_QUIT||event.type==SDL_EVENT_WINDOW_CLOSE_REQUESTED)desktop::request_stop();
-    if(event.type==SDL_EVENT_WINDOW_FOCUS_LOST)SDL_ResetKeyboard();
+    if(event.type==SDL_EVENT_WINDOW_FOCUS_LOST)eagler::input::ResetGameKeyboard();
 #ifdef TH08_NATIVE_ROOM
     if(event.type==SDL_EVENT_KEY_DOWN&&!event.key.repeat&&runtime->app.session.netplay.Spectator()){
         if(event.key.scancode==SDL_SCANCODE_ESCAPE){desktop::request_room_return();continue;}
@@ -670,7 +670,7 @@ EX("sdl_keys_clear") void sdl_keys_clear(){
 #ifdef EAGLER_NATIVE_TOUCH
     eagler::touch::Cancel();
 #endif
-    th08_reset_browser_keyboard();SDL_ResetKeyboard();for(auto& key:keyboard_map)key.hosted=false;
+    th08_reset_browser_keyboard();eagler::input::ResetGameKeyboard();for(auto& key:keyboard_map)key.hosted=false;
     if(runtime){std::memset(runtime->keyboard_state(),0,256);runtime->app.session.practice.input.reset();}
     cancel_touch();touch.reset();
 }

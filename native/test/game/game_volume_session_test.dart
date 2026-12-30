@@ -57,11 +57,7 @@ void main() {
   GameVolumeSession session({bool global = true}) =>
       preferences.volumeSession(game, multiplayer: false, global: global);
 
-  testWidgets('an open settings page reflects the accepted exit fields', (
-    tester,
-  ) async {
-    final run = session();
-    expect(await run.prepare({}, null), initial);
+  Future<(Finder, Finder)> openVolume(WidgetTester tester) async {
     await tester.pumpWidget(
       launcher.fixture(
         games: [game],
@@ -80,7 +76,72 @@ void main() {
       of: find.byKey(ValueKey(field)),
       matching: find.byType(Slider),
     );
-    final music = slider('bgmVolume'), effects = slider('sfxVolume');
+    return (slider('bgmVolume'), slider('sfxVolume'));
+  }
+
+  for (final receiptFirst in [false, true]) {
+    testWidgets(
+      'canceled drag preserves a global volume receipt (exit first: $receiptFirst)',
+      (tester) async {
+        tester.view.devicePixelRatio = 1;
+        tester.view.physicalSize = const Size(320, 800);
+        addTearDown(tester.view.resetPhysicalSize);
+        addTearDown(tester.view.resetDevicePixelRatio);
+        final run = session();
+        expect(await run.prepare({}, null), initial);
+        final (music, _) = await openVolume(tester);
+        await tester.ensureVisible(music);
+        await tester.pumpAndSettle();
+
+        final drag = await tester.startGesture(tester.getCenter(music));
+        await drag.moveBy(const Offset(-25, 0));
+        await tester.pumpAndSettle();
+        final preview = tester.widget<Slider>(music).value;
+        expect(preview, inExclusiveRange(12, 100));
+        if (receiptFirst) {
+          expect(await run.finish(changed, run.run), changed);
+          await tester.pumpAndSettle();
+          expect(tester.widget<Slider>(music).value, preview);
+        }
+        await drag.cancel();
+        await tester.pumpAndSettle();
+        expect(tester.widget<Slider>(music).value, receiptFirst ? 12 : 100);
+        if (!receiptFirst) {
+          expect(await run.finish(changed, run.run), changed);
+          await tester.pumpAndSettle();
+        }
+        Future<int> sharedMusic() async {
+          final fresh = GamePreferenceStore(KeyValueStore());
+          final values = await fresh.load(other, multiplayer: true);
+          expect(values.values['sfxVolume'], 31);
+          return values.values['bgmVolume'] as int;
+        }
+
+        expect(await sharedMusic(), 12);
+
+        // Non-pointer controls commit without a pointer-up event.
+        tester.semantics.increase(find.semantics.byValue('12%'));
+        await tester.pumpAndSettle();
+        expect(await sharedMusic(), 13);
+        final focus = find.descendant(
+          of: music,
+          matching: find.byType(FocusableActionDetector),
+        );
+        tester.widget<FocusableActionDetector>(focus).focusNode!.requestFocus();
+        await tester.pumpAndSettle();
+        await tester.sendKeyEvent(LogicalKeyboardKey.arrowRight);
+        await tester.pumpAndSettle();
+        expect(await sharedMusic(), 14);
+      },
+    );
+  }
+
+  testWidgets('an open settings page reflects the accepted exit fields', (
+    tester,
+  ) async {
+    final run = session();
+    expect(await run.prepare({}, null), initial);
+    final (music, effects) = await openVolume(tester);
     await tester.ensureVisible(music);
     await tester.pumpAndSettle();
     await tester.tap(music);
