@@ -18,6 +18,7 @@ function(device_check name)
 endfunction()
 
 device_check(launcher-input launcher-input.cpp)
+device_check(window-input window-input.cpp)
 
 find_package(SDL3_ttf CONFIG QUIET)
 if(TARGET SDL3_ttf::SDL3_ttf)

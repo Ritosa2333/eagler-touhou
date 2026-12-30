@@ -63,6 +63,15 @@ inline void ResetGameKeyboard() {
     SDL_ResetKeyboard();
 }
 
+// SDL can deliver a queued focus loss after focus and fresh physical
+// keys have returned. The host still drops its own pending input.
+inline void ResetGameKeyboardOnFocusLoss() {
+#ifndef __EMSCRIPTEN__
+    if (GameWindowHasFocus()) return;
+#endif
+    ResetGameKeyboard();
+}
+
 inline bool IsGameWindowEvent(const SDL_Event& event) {
     const auto id = InputWindowID(event);
     if (!id) return true; // Global lifecycle, controllers and unscoped input.
