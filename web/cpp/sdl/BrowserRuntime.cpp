@@ -45,7 +45,11 @@ EM_JS(void, th15_browser_keyboard_reset, (), { Module.resetBrowserKeyboard?.(); 
 void th15_browser_frame(int,double,unsigned) {}
 bool th15_host_has_focus() { return eagler::input::GameWindowHasFocus(); }
 bool th15_browser_keyboard_owned() { return false; }
-void th15_browser_keyboard_reset(){eagler::input::Keyboard().Clear();eagler::input::ResetGameKeyboard();}
+void th15_browser_keyboard_reset(bool focus_loss){
+ eagler::input::Keyboard().Clear();
+ if(focus_loss)eagler::input::ResetGameKeyboardOnFocusLoss();
+ else eagler::input::ResetGameKeyboard();
+}
 #endif
 namespace th15::sdl {
 namespace {
@@ -91,7 +95,7 @@ void add_controller(SDL_JoystickID id){if(!eagler::input::ClaimGamepad(id)&&!con
 bool android_back=false;
 #endif
 // Stage loads retain physical holds and their edge history.
-void clear_inputs(bool preserve_keyboard=false){
+void clear_inputs(bool preserve_keyboard=false,bool focus_loss=false){
 #ifdef __EMSCRIPTEN__
  battle_taps.Clear();
 #endif
@@ -100,7 +104,12 @@ void clear_inputs(bool preserve_keyboard=false){
 #endif
  practice_pointers.reset();gestures.reset();
  if(!preserve_keyboard){
-  th15_browser_keyboard_reset();ThpracUi::reset_input();
+#ifdef __EMSCRIPTEN__
+  th15_browser_keyboard_reset();
+#else
+  th15_browser_keyboard_reset(focus_loss);
+#endif
+  ThpracUi::reset_input();
   for(auto& key:keyboard_map)key.hosted=false;
   controls={};
  }else ThpracUi::cancel_pointer();
@@ -197,7 +206,7 @@ void poll_events(){
 #ifdef __EMSCRIPTEN__
    lost_focus=eagler::input::HandleBrowserFocusLoss([]{clear_inputs();});
 #else
-   clear_inputs();lost_focus=!th15_host_has_focus();
+   clear_inputs(false,true);lost_focus=!th15_host_has_focus();
 #endif
   }
   else if(event.type==SDL_EVENT_JOYSTICK_ADDED)add_controller(event.jdevice.which);
