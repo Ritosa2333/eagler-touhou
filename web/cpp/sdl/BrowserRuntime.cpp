@@ -659,9 +659,17 @@ bool sample_and_tick(double input_time=-1,bool capture_only=false){
 #ifdef EAGLER_NATIVE_TOUCH
  native_controls();
 #endif
+#if defined(EAGLER_NATIVE_TOUCH) && !defined(__EMSCRIPTEN__)
+ if(eagler::overlay::RoomChatCapturesKeyboard())
+  eagler::input::Keyboard().CaptureTextInput(eagler::input::GameWindowKeyboardState());
+#endif
  SDL_Event event;while(SDL_PollEvent(&event)){
 #ifndef __EMSCRIPTEN__
   if(!eagler::input::IsGameWindowEvent(event))continue;
+#ifdef EAGLER_NATIVE_TOUCH
+  if(event.type==SDL_EVENT_KEY_DOWN&&eagler::overlay::RoomChatCapturesKeyboard())
+   eagler::input::Keyboard().CaptureTextKey(event.key.scancode);
+#endif
 #endif
 #if defined(EAGLER_WEB_ROOM_HUD) || defined(EAGLER_NATIVE_TOUCH)
   if(eagler::overlay::HandleRoomChatEvent(event))continue;
