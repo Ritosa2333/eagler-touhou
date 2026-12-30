@@ -132,8 +132,9 @@ static void verifyPinch(SDL_Window* window) {
     };
     const auto initial = eagler::presentation::SdlGameViewport(window);
     // The custom joystick owns the center. Start both contacts on the playfield.
-    const int first = send(SDL_EVENT_FINGER_DOWN, 1, .45f, .25f);
-    const int second = send(SDL_EVENT_FINGER_DOWN, 2, .65f, .25f);
+    constexpr float playfieldY = .25f;
+    const int first = send(SDL_EVENT_FINGER_DOWN, 1, .45f, playfieldY);
+    const int second = send(SDL_EVENT_FINGER_DOWN, 2, .65f, playfieldY);
     assert(first != second);
     assert(send(SDL_EVENT_FINGER_MOTION, 1, .325f, .375f) == first);
     assert(eagler::presentation::SdlGameViewport(window).width > initial.width);
@@ -144,8 +145,8 @@ static void verifyPinch(SDL_Window* window) {
 
     // SDL finger ids are device-local. A stale cancellation cannot kill
     // another device's active drag or deliver a synthetic up to the game.
-    const int drag = send(SDL_EVENT_FINGER_DOWN, 1, .45f, .5f);
-    const int slow = send(SDL_EVENT_FINGER_DOWN, 2, .65f, .5f);
+    const int drag = send(SDL_EVENT_FINGER_DOWN, 1, .45f, playfieldY);
+    const int slow = send(SDL_EVENT_FINGER_DOWN, 2, .65f, playfieldY);
     SDL_TouchFingerEvent lost{};
     lost.type = SDL_EVENT_FINGER_CANCELED;
     lost.windowID = SDL_GetWindowID(window) + 1;
@@ -155,8 +156,8 @@ static void verifyPinch(SDL_Window* window) {
     lost.windowID = SDL_GetWindowID(window);
     assert(CancelFinger(lost) == slow);
     assert(CancelFinger(lost) == 0);
-    assert(send(SDL_EVENT_FINGER_MOTION, 1, .46f, .5f) == drag);
-    assert(send(SDL_EVENT_FINGER_UP, 1, .46f, .5f) == drag);
+    assert(send(SDL_EVENT_FINGER_MOTION, 1, .46f, playfieldY) == drag);
+    assert(send(SDL_EVENT_FINGER_UP, 1, .46f, playfieldY) == drag);
 }
 
 static void verify(int width, int height, float focusX) {
