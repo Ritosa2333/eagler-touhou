@@ -2034,17 +2034,21 @@ async function withLocalRelay(exercise, env = {}) {
   }
 }
 
-for (const failure of ['one seat', 'both seats']) {
-  test(`a verified room can start again after a launch fails before the gameplay path opens (${failure})`,
+for (const [product, version, failure] of [
+  ['th08mp', hash, 'one seat'],
+  ['th08mp', hash, 'both seats'],
+  ['th09mp', null, 'one seat'],
+]) {
+  test(`a ${version ? 'verified' : 'versionless'} room can start again after a launch fails before the gameplay path opens (${failure})`,
     {timeout: 15000}, async () => {
       await withLocalRelay(async ({fixture, sockets, wait}) => {
-        const product = 'th08mp', launched = [[], []];
+        const launched = [[], []];
         let fail = true;
         async function join(seat) {
           const id = 'launch_failure_' + seat;
           const player = fixture({
             memberId: () => 'member_' + id,
-            prepareResources: async () => ({runtimeGeneration: hash}),
+            prepareResources: async () => version ? {runtimeGeneration: version} : undefined,
             async launch(context) {
               launched[seat].push(context);
               if (fail && (seat === 1 || failure === 'both seats')) throw Error('prepared iframe lost');

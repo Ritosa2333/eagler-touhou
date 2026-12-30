@@ -110,6 +110,9 @@ try {
     for(const player of players)send(player,{type:'run-returned',serial:1});
     await Promise.all(players.map(barrier));assert.equal((await probe(players[0])).phase,'starting','old serial cannot return a new run');
     send(players[0],{type:'run-returned',serial:2});await barrier(players[0]);assert.equal((await probe(players[0])).phase,'starting','previous returned set cannot release the next run');
+    send(players[0],{type:'run-returned',serial:2,launchFailed:true});
+    await barrier(players[0]);
+    assert.equal((await probe(players[0])).phase,'starting','a seat without programCheck still returns independently');
     for(let seat=1;seat<count;seat++)send(players[seat],{type:'run-returned',serial:2});
     await players[0].wait(m=>m.room?.phase==='lobby'&&m.room.startSerial===2);
     console.log(`PASS ${count} players: all-seat logical return, serial/member negative controls, Ready preservation and old transport/history retention`);

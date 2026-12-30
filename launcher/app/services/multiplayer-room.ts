@@ -1505,8 +1505,8 @@ export function createMultiplayerRoom(ports: MultiplayerRoomPorts) {
         return;
       }
       if (send({type: 'set-ready', ready: true, settingsVersion, ...input(),
-          ...(preparedRuntimeGeneration ? {runtimeGeneration: preparedRuntimeGeneration,
-            ...(programCheckSupported ? {programCheck: true} : {})} : {})})) {
+          ...(preparedRuntimeGeneration ? {runtimeGeneration: preparedRuntimeGeneration} : {}),
+          ...(programCheckSupported ? {programCheck: true} : {})})) {
         readyCancelled = false;
         state.ready = true;
         publish();

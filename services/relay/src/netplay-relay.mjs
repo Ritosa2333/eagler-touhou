@@ -2867,8 +2867,8 @@ function handleLobbyConnection(socket, roomId, clientId, memberId, intent, initi
           run.memberIds?.get(clientId) !== memberId || roomDirectory.memberIdFor(roomId, clientId) !== memberId) return;
       run.returnedLobbyClients.add(clientId);
       finishRestartVote(room, run, 'cancelled');
-      // A verified Runtime can still disappear between the start message
-      // and the first gameplay socket. There may be no route timer at all.
+      // Startup can fail before the first gameplay connection, even for
+      // an unversioned room. There may be no route timer at all.
       if (message.launchFailed === true && room.lobby.seats[seat]?.programCheck &&
           room.lobby.phase === 'starting' && !run.route && !run.ended) {
         failRoute(roomId, String(message.serial), run, 'A player could not start the game');
@@ -3208,7 +3208,9 @@ function handleLobbyConnection(socket, roomId, clientId, memberId, intent, initi
         occupant.preferSwarm = swarmAvailable && message.preferSwarm;
       const wasReady = occupant.ready && occupant.readyVersion === room.lobby.settingsVersion;
       occupant.ready = !!message.ready;
-      occupant.programCheck = occupant.ready && !!generation && message.programCheck === true;
+      // This capability also covers a failed launch. checkLobbyProgram
+      // still requires an actual generation before sending verify-program.
+      occupant.programCheck = occupant.ready && message.programCheck === true;
       if (message.ready) occupant.runtimeGeneration = generation;
       occupant.readyVersion = occupant.ready ? room.lobby.settingsVersion : 0;
       broadcastLobby(room);
