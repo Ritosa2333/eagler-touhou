@@ -1588,6 +1588,15 @@ TH09_EXPORT("th09_game_tick") u32 th09_game_tick(u32 render){TH09_PERF_SCOPE(gam
         return ok;}
     sample_keys(keys);u32 ok=1;for(u32 extra=0;extra<3&&ok;++extra){ok=probe->tick_inputs(keys[0],keys[1],keys[2],false);if(!ok||probe->in_title||probe->paused||probe->over||probe->complete||!probe->session->is_replay||probe->session->phase!=SessionPhase::match||probe->session->playback_schedule()!=6)break;}if(ok&&render)probe->draw();return ok;
 }
+static unsigned scheduled_ticks(multiplayer::FrameSchedule& clock,double seconds,bool rollback=false){
+#ifdef __EMSCRIPTEN__
+    // A non-rollback callback can still belong to lockstep, a room or replay.
+    if(!network.active&&!room_preview&&!spectator_mode&&
+       (probe->in_title||!probe->session||!probe->session->is_replay))
+        return clock.advance_ordinary(seconds);
+#endif
+    return clock.advance(seconds,rollback);
+}
 #ifdef __EMSCRIPTEN__
 // Replay GPU commands only; GameWorld::draw is part of the original tick.
 static void present_extrapolated(double time,double begin){
@@ -1596,7 +1605,7 @@ static void present_extrapolated(double time,double begin){
     if(phase<=probe->lastMotionPhase)return;
     const double budget=std::max(1.5,probe->motionCost+1.);
     auto estimate=cadence;
-    if(emscripten_get_now()-begin+budget>=probe->displayPeriod||estimate.advance(budget/1000.))return;
+    if(emscripten_get_now()-begin+budget>=probe->displayPeriod||scheduled_ticks(estimate,budget/1000.))return;
     std::array<Vec2,2> deltas{};
     for(int side=0;side<2;++side)if(probe->motionCapture.ready(side)&&probe->motion_player(side))
         deltas[side]=probe->shipMotion[side].offset(phase,probe->world->battle->state.limits);
@@ -1672,7 +1681,7 @@ static bool run_frame(double time, u32 epoch, bool displayCallback=false){
     // queued until the scheduler can actually apply it to a future tick;
     // consuming it on a retry would silently discard the correction.
     const auto elapsed=active&&!cadence.retry_pending()?rollback.PacedElapsedMs(delta*1000)/1000/rollback.IntervalScale():delta;
-    const auto ticks=cadence.advance(elapsed,active);u32 ok=1;
+    const auto ticks=scheduled_ticks(cadence,elapsed,active);u32 ok=1;
     if(spectator_mode&&ticks){
         // Flatten the old four outer ticks x four inner steps. One shared
         // 6-step/8ms start budget owns this callback; pending inputs remain.

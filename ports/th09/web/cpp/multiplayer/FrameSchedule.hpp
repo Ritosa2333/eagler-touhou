@@ -1,5 +1,8 @@
 #pragma once
 #include "../../../portable/sdl/FrameCadence.hpp"
+#ifdef __EMSCRIPTEN__
+#include <eagler/presentation/FrameDeadline.hpp>
+#endif
 
 namespace th09::multiplayer {
 // Presentation can stop while timers and input delivery continue. This is a
@@ -28,7 +31,19 @@ public:
     }
     void reset(){cadence.reset();retry=false;}
     bool retry_pending()const{return retry;}
+#ifdef __EMSCRIPTEN__
+    unsigned advance_ordinary(double seconds){
+        retry=false;
+        return eagler::presentation::AdvanceOrdinaryFrame(cadence.debt,seconds,
+            eagler::presentation::WebFrameEarlyTolerance(touhou::sdl::FrameCadence::interval));
+    }
+#endif
     unsigned advance(double seconds,bool rollback=false){
+#ifdef __EMSCRIPTEN__
+        // A local title tick may have borrowed up to 2 ms. The batch
+        // scheduler expects nonnegative credit when replay or LAN takes over.
+        cadence.debt=std::max(0.,cadence.debt);
+#endif
         if(!rollback)retry=false;
         return retry?1:cadence.advance(seconds);
     }

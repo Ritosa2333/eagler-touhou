@@ -7,6 +7,7 @@ import { execFileSync } from "node:child_process";
 import { workspacePath } from "../lib/workspace-layout.mjs";
 import {presentationCases as verification} from '../../tests/runtime/presentation-cases.mjs';
 import {checkGameWindow} from '../../tests/runtime/game-window.mjs';
+import {ordinaryClockCase} from '../../tests/th09/web/ordinary-clock.mjs';
 import { runNativeCpp } from "./support/native-cpp.mjs";
 import {runPortTests} from '../../tools/ports/required-tests.mjs';
 import { root, targets as sourceTargets } from "../../tools/ports/inputs.mjs";
@@ -54,12 +55,17 @@ ${exercise}`, {includes: [workspacePath(game, 'web/cpp/game'), workspacePath('la
     }
     if (lane.kind === 'native-clock') {
       const host = await readFile(workspacePath(game, lane.source), 'utf8');
-      assert.match(host, /cadence\.advance\(/, `${game}: browser loop must consume its cadence owner`);
-      assert.match(host, /cadence\.reset\(/, `${game}: lifecycle must retire wall-clock debt`);
       if (game === 'th09') {
+        await runNativeCpp(ordinaryClockCase(host), {
+          includes: [workspacePath(game, 'web/cpp'), workspacePath('launcher', '../common/include')],
+        });
         await runNativeCpp(await readFile(new URL('../../tests/th09/web/multiplayer/frame-schedule.cpp', import.meta.url),'utf8'),
           {includes:[workspacePath('launcher', '../tests/th09/web/multiplayer')]});
-      } else if (game === 'th13') {
+        return;
+      }
+      assert.match(host, /cadence\.advance\(/, `${game}: browser loop must consume its cadence owner`);
+      assert.match(host, /cadence\.reset\(/, `${game}: lifecycle must retire wall-clock debt`);
+      if (game === 'th13') {
         await runNativeCpp(await readFile(new URL('../../tests/th13/ui/frame_rate_meter_test.cpp', import.meta.url), 'utf8'),
           {includes: [workspacePath('launcher', '../tests/th13'), workspacePath('launcher', '../tests/th13/ui'),
             workspacePath(game, 'portable/sdl'), workspacePath('launcher', '../common/include')]});
