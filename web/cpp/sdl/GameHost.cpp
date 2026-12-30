@@ -193,7 +193,7 @@ void poll(){if(!runtime)return;
     if(event.type==SDL_EVENT_QUIT||event.type==SDL_EVENT_WINDOW_CLOSE_REQUESTED)desktop::request_stop();
     if(!eagler::input::Gamepads().Enabled())eagler::input::Gamepads().Handle(event);
     if(event.type==SDL_EVENT_WINDOW_FOCUS_LOST){
-        eagler::input::ResetGameKeyboard();
+        eagler::input::ResetGameKeyboardOnFocusLoss();
         for(auto& key:keyboard_map)key.pressed=false;
     }
 #ifdef TH08_NATIVE_ROOM
