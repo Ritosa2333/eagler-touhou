@@ -38,6 +38,7 @@ public:
     }
     bool InitialInputsReady()const;
     bool CanStart()const;
+    bool WaitingForPeer()const{return channel_.WaitingForConfirmedInput();}
     bool FeedPlayback(std::uint32_t,const Netplay::FrameInput*,unsigned);
     bool FeedSpectator(std::uint32_t);
     Netplay::FrameDecision Prepare(std::uint32_t)const;

@@ -15,6 +15,7 @@
 #include "../game/Manual.hpp"
 #include "../game/ScreenMotionFrame.hpp"
 #include "FrameEffects.hpp"
+namespace th15::multiplayer { class ReplayArchive; }
 namespace th15::sdl {
 struct ApplicationState final:TitleScenePlatform,EndingScenePlatform,StageGameplayServices,SessionGameplayServices,SessionEntryServices,RunConstructionServices,RunCompletionServices,RunStageExitServices,RunPausePlatform,StageDrawServices,AssetSource {
  FrameEffects* frame_effects=nullptr;bool resimulating=false;
@@ -34,6 +35,9 @@ struct ApplicationState final:TitleScenePlatform,EndingScenePlatform,StageGamepl
  PlayerTouch touch;u32 controller_buttons=0;i32 numbered_chapter=0;
 #if TH15_MULTIPLAYER
  MultiplayerOptions mp_options;bool multiplayer=false;
+ void refresh_room_replays();
+ const multiplayer::ReplayArchive* room_recording=nullptr;
+ bool prepare_room_caption(std::array<u8,0xa4>&);
  std::function<bool(i32,const std::array<char,9>&)> multiplayer_replay_save;
 #endif
  PracticeState practice;

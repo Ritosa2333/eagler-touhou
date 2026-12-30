@@ -39,8 +39,16 @@ export function createMultiplayerBridge({core,getOptions,manifest,emit,onError,o
  function detachWake(){if(receiveTransport?.onReceive===receiveHook)receiveTransport.onReceive=previousReceive;receiveTransport=receiveHook=previousReceive=null;}
  const fail=e=>{target.__eaglerNetplayFailed=true;target.__eaglerNetplayError=e?.message||String(e);detachWake();calibration?.stop();core._th15_loop_stop();onError(e);};
  const memory={get buffer(){return core.HEAPU8.buffer;}};
+ function leaveOnDisconnect(){
+  if(core._th15_phase()===0||getOptions().netplaySpectator)return;
+  // NetplayRuntime::Finish retires the confirmed run before each player
+  // finishes their local menu. Configure clears this bit for the next run.
+  const status=core._th15_mp_status()>>>2;
+  if(core.HEAPU32[status+13])return;
+  core._th15_loop_stop();onExit();
+ }
  function startCalibration(){
-  calibration=createAdonisCalibration({core:{memory,multiplayer_calibration_status:()=>core._th15_mp_calibration_status(),multiplayer_network_poll:()=>core._th15_mp_pump()},getApp:()=>active?1:0,getOptions,emit,game:'th15',build:manifest.execution.sha256,onError:fail,pause:()=>{if(core._th15_phase()===0||getOptions().netplaySpectator)return;core._th15_loop_stop();onExit();},target});
+  calibration=createAdonisCalibration({core:{memory,multiplayer_calibration_status:()=>core._th15_mp_calibration_status(),multiplayer_network_poll:()=>core._th15_mp_pump()},getApp:()=>active?1:0,getOptions,emit,game:'th15',build:manifest.execution.sha256,onError:fail,pause:leaveOnDisconnect,target});
   calibration.start();
   if(!getOptions().netplaySpectator&&typeof core._th15_mp_wake==='function'){
    detachWake();receiveTransport=target.__eaglerPeerTransport;
@@ -65,7 +73,12 @@ export function createMultiplayerBridge({core,getOptions,manifest,emit,onError,o
  function save(){if(active&&getOptions().replayViewer!==true&&!getOptions().netplaySpectator&&!core._th15_mp_replay_save())throw Error(error());}
  function close(){detachWake();calibration?.stop();core._th15_mp_close();active=false;target.__eaglerNetplayLanActive=false;}
  function openReplay(path,stage){
-  close();core._th15_loop_stop();if(!core._th15_initialize())throw Error(error());
+  close();core._th15_loop_stop();
+  // SDL disconnects the old node, but queued events can still call into
+  // its released device once the new playback stream exists.
+  const previous=core.SDL3?.audio_playback?.scriptProcessorNode;
+  try{if(!core._th15_initialize())throw Error(error());}
+  finally{if(previous&&previous!==core.SDL3?.audio_playback?.scriptProcessorNode)previous.onaudioprocess=null;}
   if(!bytes(core.FS.readFile('/save/'+path),(p,n)=>bytes(new Uint8Array(new Uint32Array(buildWords).buffer),b=>core._th15_mp_replay_load(p,n,b)))||!core._th15_mp_start()||!core._eagler_replay_select_stage(stage))throw Error(error());
   active=true;target.__eaglerNetplaySpectator=true;
  }
