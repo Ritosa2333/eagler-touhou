@@ -7,6 +7,7 @@
 #include <SDL3/SDL_main.h>
 #include <eagler/input/BrowserGamepad.hpp>
 #include <eagler/input/SdlJoystick.hpp>
+#include <eagler/input/SdlScancode.hpp>
 #include <eagler/presentation/FrameDeadline.hpp>
 #include <eagler/presentation/SdlAndroidLifecycle.hpp>
 #include <eagler/presentation/SdlSwapInterval.hpp>
@@ -317,7 +318,7 @@ int run(const Options& options) {
     if (!benchmark && !eagler::input::Gamepads().Enabled() && SDL_InitSubSystem(SDL_INIT_JOYSTICK))
         joystick.reset(open_joystick());
     for (auto& key : keyboard_map)
-        key.native = SDL_GetScancodeFromName(key.sdl);
+        key.native = eagler::input::SdlScancodeFromName(key.sdl);
     eagler::presentation::FixedFrameDeadline deadline;
     for (u32 ticks = 0; !app.exiting; ++ticks) {
         if (benchmark && ticks == 1000000) return fail("Replay exceeded the frame budget");
