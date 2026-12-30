@@ -9,6 +9,7 @@ import {
   isReplayTargetAvailable,
   isSafeReplayArchivePath,
   isValidReplayName,
+  matchesReplayFormat,
   planReplayArchiveImport,
   ReplayArchiveScanError,
   replayImportAccept,
@@ -21,6 +22,10 @@ test("HSoB uses native DAT paths and preserves occupied Replay slots", () => {
   const native = "Main_replay01.dat";
   const backup = "Package_common_SaveData.dat";
   assert.equal(replayImportAcceptFor("hsob"), ".zip,.dat");
+  const header = new TextEncoder();
+  assert.equal(matchesReplayFormat("hsob", header.encode("REPLAY00000")), true);
+  assert.equal(matchesReplayFormat("hsob", header.encode("REPLAY0000")), false);
+  assert.equal(matchesReplayFormat("hsob", header.encode("BACKUP00000")), false);
   assert.equal(isReplayImportFileName(native, "hsob"), true);
   assert.equal(isReplayImportFileName(backup, "hsob"), false);
   assert.equal(isReplayImportFileName(native, "th06"), false);
@@ -49,7 +54,7 @@ test("TH128 preserves named user Replays independently of numbered slots", () =>
 });
 
 test("replay files", async () => {
-assert.equal(replayImportAccept, ".zip,.rpy,.rpyx,.th01r,.th03r,.th04r,.trpy,.rep");
+assert.deepEqual(replayImportAccept.split(",").sort(), [".rep", ".rpy", ".rpyx", ".th01r", ".th03r", ".th04r", ".trpy", ".zip"]);
 assert.equal(isReplayFilePath("replay/replay000.rep"), true);
 assert.equal(isValidReplayName("th075", "replay000.rep"), true);
 assert.equal(isValidReplayName("th075", "../replay000.rep"), false);

@@ -1,3 +1,4 @@
+import {installUserFiles,userFileInputs} from '../../../common/families/pc98/build-user-files.mjs';
 import {installWebRoom,webRoomInputs} from '../../../common/families/pc98/room/build-web.mjs';
 import {multiplayerProgram} from '../../../common/families/pc98/runtime-program.mjs';
 import {createHash} from 'node:crypto';
@@ -11,7 +12,7 @@ const port=resolve(import.meta.dirname,'..'),repo=resolve(port,'../..');
 const args=Object.fromEntries(process.argv.slice(2).map(arg=>{
   const at=arg.indexOf('=');return [arg.slice(2,at<0?undefined:at),at<0?true:arg.slice(at+1)];
 }));
-const web=['th02.html','managed-shell.mjs','managed-data.mjs','managed-input.mjs','managed-native-solo.mjs',
+const web=['th02.html','managed-shell.mjs','managed-data.mjs','managed-input.mjs','managed-storage.mjs','th02-replay.mjs','managed-native-solo.mjs',
   'managed-native-room.mjs','native-coop-peers.mjs','touch-input.js','hosted-touch.mjs','native-settings.mjs'];
 const shared=['directory-keyboard.mjs','keyboard-input-bridge.mjs','keyboard-owners.mjs','direct-input-bridge.mjs',
   'pc98-game-fps.mjs','pc98-spectator-publisher.mjs','pc98-spectator-channel.mjs','pc98-local-spectator.mjs','pc98-match-index.mjs'];
@@ -23,7 +24,7 @@ const inputs=[[resolve(repo,'common/browser/runtime-fonts.mjs'),'native/runtime-
 if(args['print-inputs'])await printRuntimeInputs({workspace:port,root:port,sources:[],headers:[
   '../../tools/build/pc98-web-cores.mjs','native-solo/bootstrap.ps1',
    '../../common/families/pc98/runtime-execution.mjs','../../common/families/pc98/runtime-program.mjs',
-  ...webRoomInputs,...inputs.map(([source])=>source),...['build-eagler.mjs','native-solo-package.mjs'].map(name=>resolve(port,'scripts',name)),
+  ...userFileInputs,...webRoomInputs,...inputs.map(([source])=>source),...['build-eagler.mjs','native-solo-package.mjs'].map(name=>resolve(port,'scripts',name)),
   ...['full.mjs','audio.mjs','font-cells.mjs','pixel-scale.mjs','clock.mjs'].map(name=>resolve(port,'native-solo/web',name)),resolve(port,'source-import.json'),
   ...nativeNotices.map(name=>resolve(port,'native-solo',name)),
 ],flags:['game=th02','assembly=managed-import','native-core=external-precompiled']});
@@ -40,6 +41,7 @@ try{
   for(const [source,target] of inputs){
     const file=resolve(output,target);await mkdir(dirname(file),{recursive:true});await copyFile(source,file);runtime.push(target);
   }
+  await installUserFiles(output,runtime);
   const native={build,output,port,runtime};
   if(runtimeOutput)await stageNativeSolo(native);
   else await stageNativeSolo({...native,addData(path,bytes){

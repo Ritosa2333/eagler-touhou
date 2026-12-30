@@ -61,6 +61,37 @@ function countingFactory(factory) {
   }}), opened: () => opens};
 }
 
+test('TH02 maps native flat .rep mounts to replay/ without moving scores or mixing modes', async () => {
+  const factory = new IDBFactory();
+  const reader = createReplayStorageReader(() => ({indexedDB: factory, keyRange: IDBKeyRange}));
+  const path = 'replay/match.rep', score = 'soew-native-scores.dat';
+  const modes = [['th02', '', 1], ['th02mp', 'mp', 2]];
+  for (const [, suffix, n] of modes) {
+    await seededDb(factory, '/soew/save' + suffix, [[score, Uint8Array.of(n)], [path, Uint8Array.of(88)]]);
+  }
+  assert.deepEqual(await reader.read('th02'), []);
+  assert.equal((await factory.databases()).length, 2);
+  for (const [, suffix, n] of modes) {
+    await seededDb(factory, '/soew/rep' + suffix, [
+      ['match.rep', signedBytes([n, 255])], [path, Uint8Array.of(99)], [score, Uint8Array.of(0)],
+    ]);
+    await seededDb(factory, '/savesth075' + suffix, [[path, Uint8Array.of(n + 10)]]);
+  }
+  for (const [product, suffix, n] of modes) {
+    for (const selection of [{}, {directory: 'replay'}, {path}]) {
+      const rows = await reader.read(product, selection);
+      assert.deepEqual(rows.map(file => [file.path, ...file.bytes]), [[path, n, 255]]);
+      const [other] = await reader.read('th075' + suffix, selection);
+      assert.deepEqual([...other.bytes], [n + 10]);
+    }
+    await assert.rejects(reader.read(product, {path: 'replay/replay/match.rep'}));
+    await assert.rejects(reader.read(product, {directory: 'replay/..'}));
+    assert.deepEqual(await readLocalManagedFiles(product, 'ja', factory), [{path: score, size: 1}]);
+    const [saved] = await readLocalSaveFiles(product, [score], 'ja', factory);
+    assert.deepEqual([...await fileBytes(saved)], [n]);
+  }
+});
+
 test('missing databases stay absent; old and unknown schemas are rejected', async () => {
   const factory = new IDBFactory();
   assert.deepEqual(await readLocalSaveFiles('th06', ['score.dat'], 'ja', factory), []);

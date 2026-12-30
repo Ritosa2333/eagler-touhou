@@ -296,6 +296,32 @@ export function createFileActions(options: FileActionsOptions) {
       throw error;
     }
   }
+  async function appendReplays(access: RuntimeFileSession, files: ImportEntry[]) {
+    const written: ImportEntry[] = [];
+    try {
+      for (const item of files) {
+        await access.send('write', {path: item.path, bytes: Array.from(item.bytes), ...(item.replayMatch ? {replayMatch: item.replayMatch} : {})});
+        written.push(item);
+      }
+    } catch (error) {
+      if (!written.length || error instanceof RuntimeSessionSupersededError) throw error;
+      // The native parser can reject a later ZIP member. Replay names were
+      // reserved as fresh under this lock. Keep the viewer and any competing
+      // destination intact, including the write that was never acknowledged.
+      const failures: unknown[] = [];
+      for (const item of written.reverse()) {
+        try {
+          if (await matchesWrite(access, item)) await access.send('remove', {path: item.path});
+        } catch (failure) {
+          if (failure instanceof RuntimeSessionSupersededError) throw failure;
+          failures.push(failure);
+        }
+      }
+      if (failures.length) throw new AggregateError([error, ...failures],
+        [message(error), t('replay.deleteFailed', {reason: failures.map(message).join('\n')})].join('\n'), {cause: error});
+      throw error;
+    }
+  }
   // Finish validation before closing a running game. Replay names are
   // allocated later under the exclusive file lock.
   async function readImport(kind: 'save' | 'hint', file: File, product: ProductId, scorePath?: string) {
@@ -381,10 +407,9 @@ export function createFileActions(options: FileActionsOptions) {
       } else throw new Error(t(game === 'hsob' ? 'replay.hsobImport' : 'file.chooseReplay'));
       if (!prepared) validateImport(product, files);
       else if (!source.isCurrent()) throw new RuntimeSessionSupersededError();
-      if (game === 'hsob' && kind === 'replay' && files.some(({bytes}) =>
-        bytes.length <= 10 || new TextDecoder().decode(bytes.subarray(0, 6)) !== 'REPLAY')) throw new Error(t('runtime.invalidFileContent'));
       if (kind === 'replay') {
-        for (const item of files) await access.send('write', {path: item.path, bytes: Array.from(item.bytes), ...(item.replayMatch ? {replayMatch: item.replayMatch} : {})});
+        if (files.some(({bytes}) => !replay.matchesReplayFormat(game, bytes))) throw new Error(t('runtime.invalidFileContent'));
+        await appendReplays(access, files);
       } else {
         access = await replaceManagedFiles(access, product, files, source.isCurrent);
       }

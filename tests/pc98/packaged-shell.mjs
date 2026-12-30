@@ -13,7 +13,7 @@ import {launchBrowser} from '../../tools/browser/launch.mjs';
 const [game, runtime, data] = process.argv.slice(2);
 const titles = {
   th01: {root:'/savesth01', save:'scores.dat', room:'netplay/app.js'},
-  th02: {root:'/soew/save', room:'managed-native-room.mjs'},
+  th02: {root:'/soew/save', save:'soew-settings.json', room:'managed-native-room.mjs'},
   th04: {root:'/savesth04', save:'MIKO.CFG', room:'netplay/room.js'},
 };
 assert(Object.hasOwn(titles, game) && runtime,

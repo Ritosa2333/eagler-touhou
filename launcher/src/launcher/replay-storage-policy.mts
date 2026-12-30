@@ -13,9 +13,14 @@ export function replayFilePolicy(product: ProductId) {
 /** Compatibility with the shipped native IDBFS namespaces, not a new store. */
 export function replayStorageLocation(product: ProductId, language = 'ja') {
   const game = gameIdForProduct(product), mp = isMultiplayerProductId(product);
-  const database = PRODUCT_GAMES[game].storage.saveRoot + (mp ? (['th06', 'th07', 'th08', 'th10'].includes(game) ? '-multiplayer' : 'mp') : '');
-  const root = game === 'th12' ? PRODUCT_GAMES[game].storage.saveRoot : database;
+  const storage = PRODUCT_GAMES[game].storage;
+  const suffix = mp ? (['th06', 'th07', 'th08', 'th10'].includes(game) ? '-multiplayer' : 'mp') : '';
+  const database = storage.saveRoot + suffix;
   const localized = game === 'th10' || game === 'th16' || game === 'th20';
   const directory = language === 'lang_zh-hans' ? '/chs' : '/jp';
-  return {game, database, root: localized ? root + directory : root, ...replayFilePolicy(product)};
+  const root = (game === 'th12' ? storage.saveRoot : database) + (localized ? directory : '');
+  // An independent replay mount stores files at its root. Save readers still use database/root.
+  const mount = 'replayRoot' in storage ? storage.replayRoot + suffix : undefined;
+  return {game, database, root, replayDatabase: mount ?? database, replayRoot: mount ?? root + '/replay',
+    ...replayFilePolicy(product)};
 }

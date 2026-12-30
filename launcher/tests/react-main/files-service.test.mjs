@@ -267,6 +267,109 @@ test('replay import keeps live owner until write and refreshes manager only afte
   assert.deepEqual(f.events.slice(-4), ['retire', 'unlock', 'manager-refresh', 'imported:th06']);
 });
 
+// SoEW native v1, one input frame, including its checksum.
+const soew = Uint8Array.of(
+  83, 79, 69, 87, 82, 80, 76, 89, 1, 0, 0, 0, 210, 4, 0, 0,
+  0, 1, 1, 2, 3, 0, 0, 0, 1, 0, 0, 0, 179, 40, 118, 128, 0, 0, 0, 0,
+);
+// TH075, one round with one input. Its eight-byte player name equals the SoEW signature.
+const iamp = new Uint8Array(91);
+iamp.set(new TextEncoder().encode('SOEWRPLY'));
+iamp.set([1, 25], 8);
+iamp[14] = iamp[74] = 1;
+iamp[78] = 2;
+
+for (const product of ['th02', 'th02mp', 'th075', 'th075mp']) {
+  test(`${product} routes same-name .rep imports before the first write and retries a truncated ZIP`, async () => {
+    const {zipSync} = await import('fflate');
+    const game = product.replace(/mp$/, '');
+    const [own, other] = game === 'th02' ? [soew, iamp] : [iamp, soew];
+    const f = fixture({product});
+    const importReplay = file => f.actions.importFile('replay', file, product);
+    f.stored.set('replay/match.rep', [7]);
+    await assert.rejects(importReplay(new File([other], 'match.rep')), /runtime.invalidFileContent/);
+    const mixed = zipSync({'a.rep': own, 'z.rep': other});
+    await assert.rejects(importReplay(new File([mixed], 'mixed.zip')), /runtime.invalidFileContent/);
+    const archive = zipSync({'replay/folder/match.rep': own, 'bonus.REP': own});
+    await assert.rejects(importReplay(new File([archive.slice(0, -22)], 'backup.zip')));
+    assert.equal(f.events.some(event => event.startsWith('write:')), false);
+    assert.deepEqual(f.completedContexts, []);
+    await Promise.all([
+      importReplay(new File([own], 'match.rep')),
+      importReplay(new File([archive], 'backup.zip')),
+    ]);
+    assert.equal(f.stored.size, 4);
+    assert.deepEqual(f.stored.get('replay/match.rep'), [7]);
+    for (const name of [`${game}_ud0000.rep`, `${game}_ud0001.rep`, 'bonus.rep']) {
+      assert.deepEqual(f.stored.get(`replay/${name}`), [...own]);
+    }
+    assert.equal(f.completedContexts.length, 2);
+    assert.ok(f.events.includes(`lock:${game}:${product.endsWith('mp') ? 'multiplayer' : 'normal'}`));
+  });
+}
+
+test('a later native Replay rejection rolls back the entire fresh prefix before a ZIP retry', async () => {
+  const {zipSync} = await import('fflate');
+  for (const product of ['th02', 'th075mp']) {
+    const data = product === 'th02' ? soew : iamp;
+    const archive = new File([zipSync({'a.rep': data, 'b.rep': data, 'z.rep': data})], 'backup.zip');
+    let reject = true;
+    const f = fixture({product, afterWrite(path, stored) {
+      if (reject && path === 'replay/z.rep') {
+        stored.delete(path);
+        throw new Error('native rejected z.rep');
+      }
+    }});
+    f.managerOpen();
+    f.stored.set('replay/a.rep', [7]);
+    const importZip = () => f.actions.importFile('replay', archive, product);
+    await assert.rejects(importZip(), /native rejected z.rep/);
+    assert.deepEqual([...f.stored], [['replay/a.rep', [7]]]);
+    assert.deepEqual(f.completedContexts, []);
+    assert.ok(!f.events.some(event => /^(retire|restart|manager-refresh)/.test(event)));
+    reject = false;
+    await importZip();
+    assert.equal(f.stored.size, 4);
+    assert.deepEqual(f.stored.get('replay/a.rep'), [7]);
+    assert.equal(f.completedContexts.length, 1);
+  }
+});
+
+test('Replay cleanup leaves changed and unacknowledged destinations alone', async () => {
+  const {zipSync} = await import('fflate');
+  const data = Uint8Array.of(2);
+  const zip = zipSync({'th6_01.rpy': data, 'th6_02.rpy': data, 'th6_03.rpy': data});
+  const f = fixture({afterWrite(path, stored) {
+    if (path === 'replay/th6_03.rpy') {
+      stored.set('replay/th6_02.rpy', [9]);
+      throw new Error('concurrent destination');
+    }
+  }});
+  await assert.rejects(f.actions.importFile('replay', new File([zip], 'backup.zip'), 'th06'), /concurrent destination/);
+  assert.deepEqual([...f.stored], [['replay/th6_02.rpy', [9]], ['replay/th6_03.rpy', [2]]]);
+});
+
+test('Replay cleanup reports failed reads and stops when a newer session owns the files', async () => {
+  const {zipSync} = await import('fflate');
+  const data = Uint8Array.of(2);
+  const zip = zipSync({'th6_01.rpy': data, 'th6_02.rpy': data, 'th6_03.rpy': data});
+  for (const stale of [false, true]) {
+    const f = fixture({
+      afterWrite(path, stored) {
+        if (path === 'replay/th6_03.rpy') {stored.delete(path); throw new Error('bad replay');}
+      },
+      beforeRead(path) {
+        if (path === 'replay/th6_02.rpy') throw stale ? new RuntimeSessionSupersededError() : new Error('read failed');
+      },
+    });
+    await assert.rejects(f.actions.importFile('replay', new File([zip], 'backup.zip'), 'th06'),
+      stale ? RuntimeSessionSupersededError : /bad replay[\s\S]*replay.deleteFailed.*read failed/);
+    assert.equal(f.stored.has('replay/th6_01.rpy'), stale);
+    assert.equal(f.stored.has('replay/th6_02.rpy'), true);
+    assert.deepEqual(f.completedContexts, []);
+  }
+});
+
 test('queued Replay imports retain their own invocation completion context', async () => {
   const f = fixture({capturePresentation: true});
   let release;

@@ -13,7 +13,7 @@ import {isAbortError, linkAbortSignals, waitWithAbort} from '../services/abort-s
 import {DEFAULT_PRODUCT_ID, DEFAULT_MULTIPLAYER_PRODUCT_ID, PRODUCT_IDS, PRODUCT_GAMES, createLocalProductManifest, productEnabledForBuild, productRequiresImport, gameIdForProduct, isMultiplayerProductId, multiplayerConfigForProduct, type ProductId, type GameId} from '../../src/contracts/product-catalog.mts';
 import type {SiteManifest} from '../../src/contracts/site-manifest.mts';
 import {detectUiLocale, isUiLocale, isUiMessageKey, localeHome, saveUiLocalePreference, type UiLocale} from '../../src/launcher/i18n.mts';
-import {replayImportAcceptFor} from '../../src/launcher/replay-files.mts';
+import {replayImportAcceptFor, supportsReplayViewer} from '../../src/launcher/replay-files.mts';
 import {discouragedBrowserId} from '../../src/launcher/browser-support.mts';
 import {createMultiplayerIdentityStore, multiplayerMemberId} from '../../src/launcher/multiplayer-identity.mts';
 import {createMultiplayerRoomSessionStore} from '../../src/launcher/multiplayer-room-session.mts';
@@ -1458,7 +1458,7 @@ export function createBrowserSession({document, window, entryPath, appShellDeplo
   }
   function prepareReplayWorkspace(product: ProductId): Promise<void> {
     if (switchingReplayProduct || !replays?.getSnapshot().open) return Promise.reject(new RuntimeSessionSupersededError());
-    if (product === 'hsob') return Promise.resolve();
+    if (!supportsReplayViewer(product)) return Promise.resolve();
     const owner = requiredRuntime(), state = owner.getSnapshot();
     if (snapshot.replayViewer && state.launched && state.game === gameIdForProduct(product) && state.runtimeVariant === (isMultiplayerProductId(product) ? 'multiplayer' : 'normal')) return Promise.resolve();
     if (replayPreparation) return replayPreparation;

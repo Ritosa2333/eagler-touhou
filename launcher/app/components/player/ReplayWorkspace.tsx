@@ -9,7 +9,7 @@ import {useSurfaceNavigation} from '../../navigation/surface-navigation';
 import {useSurfaceLayerState} from '../../navigation/surface-layer';
 import {groupReplayFolders} from '../../models/replays';
 import {isTh09ReplayDirectory} from '../../../src/launcher/th09-replay-match.mts';
-import {isReplayImportFileName} from '../../../src/launcher/replay-files.mts';
+import {isReplayImportFileName, supportsReplayViewer} from '../../../src/launcher/replay-files.mts';
 import {th09CharacterLoadout} from '../../../src/launcher/th09-room-stats.mjs';
 import {FullscreenIcons} from './utility-icons';
 import {MainSelect} from '../launcher/MainSelect';
@@ -44,7 +44,8 @@ export function ReplayWorkspace({session, products = []}: {session: BrowserSessi
   const files = useSyncExternalStore(model.subscribe, model.getSnapshot, model.getSnapshot);
   const open = navigation.infoDialogOpen('replayDialog') && files.open;
   const game = files.productId ? gameIdForProduct(files.productId) : 'th09', versus = game === 'th09';
-  const fileOnly = game === 'hsob';
+  const hsob = game === 'hsob';
+  const fileOnly = files.productId !== null && !supportsReplayViewer(files.productId);
   const title = PRODUCT_GAMES[game].title;
   const multiplayer = files.productId !== null && isMultiplayerProductId(files.productId);
   const choices = useMemo(() => products.filter(product => isMultiplayerProductId(product) === multiplayer), [products, multiplayer]);
@@ -81,7 +82,7 @@ export function ReplayWorkspace({session, products = []}: {session: BrowserSessi
   }
   const importFile = async (file: File) => {
     setError('');
-    if (!isReplayImportFileName(file.name, files.productId ?? undefined)) throw Error(t(fileOnly ? 'replay.hsobImport' : 'file.chooseReplay'));
+    if (!isReplayImportFileName(file.name, files.productId ?? undefined)) throw Error(t(hsob ? 'replay.hsobImport' : 'file.chooseReplay'));
     await session.importFile('replay', file, files.productId!);
   };
   async function close() {
@@ -163,7 +164,7 @@ export function ReplayWorkspace({session, products = []}: {session: BrowserSessi
         </>}
       </div>
       {fileOnly && error && <p className="replay-workspace-error" role="alert">{errorText(error,t)}</p>}
-      {fileOnly && <footer>{t('replay.hsobPlayback')}</footer>}
+      {hsob && <footer>{t('replay.hsobPlayback')}</footer>}
       <footer>{t('replay.ui.count',{count:files.rows.length})}</footer>
     </aside>}
   </>;

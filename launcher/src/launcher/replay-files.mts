@@ -1,4 +1,4 @@
-import {PRODUCT_GAMES} from "../contracts/product-catalog.mjs";
+import {gameIdForProduct, isMultiplayerProductId, PRODUCT_GAMES, type GameId, type ProductId} from "../contracts/product-catalog.mjs";
 const replayExtensions = new Set(['rpy', 'rpyx', ...Object.values(PRODUCT_GAMES).flatMap(game => 'extensions' in game.replay && !('importOnly' in game && game.importOnly) ? [...game.replay.extensions] : [])]);
 export const replayImportAccept = ['zip', ...replayExtensions].map(extension => '.' + extension).join(',');
 const hsobReplayName = /^Main_replay(\d{2}|ud[0-9a-z]{4})\.dat$/i;
@@ -6,6 +6,21 @@ const hsobReplayPrefix = "Main_replay";
 export function replayImportAcceptFor(product: string): string {return product === 'hsob' ? '.zip,.dat' : replayImportAccept;}
 export function isHsobReplayPath(path: string): boolean {return path.startsWith('replay/') && hsobReplayName.test(path.slice(7));}
 
+export function supportsReplayViewer(product: ProductId): boolean {
+  const {replay} = PRODUCT_GAMES[gameIdForProduct(product)];
+  return !('webViewer' in replay) || replay.webViewer.includes(isMultiplayerProductId(product) ? 'multiplayer' : 'normal');
+}
+
+// Route imports before any ZIP entry is written. Each runtime validates its full native format.
+export function matchesReplayFormat(game: GameId, bytes: Uint8Array): boolean {
+  if (game === "hsob") return bytes.length > 10 && new TextDecoder().decode(bytes.subarray(0, 6)) === "REPLAY";
+  if (game !== "th02" && game !== "th075") return true;
+  const soew = new TextDecoder().decode(bytes.subarray(0, 8)) === "SOEWRPLY";
+  if (game === "th02") return soew && bytes.length >= 36 && bytes[8] >= 1 && bytes[8] <= 5 && bytes[9] === 0;
+  // TH075 stores an eight-byte player name, then month/day in place of SoEW's little-endian version.
+  return !soew || (bytes.length >= 90 && bytes[8] >= 1 && bytes[8] <= 12 &&
+    bytes[9] >= 1 && bytes[9] <= 31 && bytes[14] >= 1 && bytes[14] <= 8);
+}
 
 export interface ReplayMutationQueue {
   run<T>(operation: () => Promise<T>): Promise<T>;
@@ -171,7 +186,7 @@ export function allocateReplayName(
   const product=Object.values(PRODUCT_GAMES).find(game=>game.replay.prefix===prefix);
   const extensions=product && 'extensions' in product.replay ? product.replay.extensions as readonly string[] : ['rpy','rpyx'];
   if(!extensions.includes(extension.slice(1)))return null;
-  const sanitized = sanitizeReplayImportName(sourceName);
+  const sanitized = sanitizeReplayImportName(sourceName).replace(/\.rep$/i, ".rep");
   if (isValidReplayName(prefix, sanitized)) {
     const name = prefix === hsobReplayPrefix
       ? `${prefix}${hsobReplayName.exec(sanitized)![1].toLowerCase()}.dat`
@@ -225,7 +240,8 @@ export function planReplayArchiveImport(
     .sort((a, b) => a.localeCompare(b));
 
   for (const sourcePath of replaySources) {
-    const directory = directoryForSource(sourcePath);
+    // Both .rep runtimes list a flat directory and require the lowercase suffix.
+    const directory = replayExtension(sourcePath) === ".rep" ? "replay" : directoryForSource(sourcePath);
     if (!isReplayFilePath(`${directory}/th9_ud0000.rpy`)) return {ok: false, reason: "unsafe-path"};
     const name = allocateReplayName(prefix, occupied, basename(sourcePath), sharedExtensionSlot, directory);
     if (!name) return { ok: false, reason: "slots-exhausted" };

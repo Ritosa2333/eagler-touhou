@@ -6,7 +6,7 @@ import {mountManagedPractice} from './pc98-practice.mjs';
 import {Fat12} from './solo-fat12.js';
 import {decodeExternalReplay} from './replay/external-codec.js';
 import {downloadReplay} from './replay/download.js';
-import {userPath} from './managed-storage.mjs';
+import {manageFiles,userPath} from './managed-storage.mjs';
 
 const host=document.getElementById('game'),input=globalThis.__eaglerPC98Input;
 const nativeKeys=[['ArrowUp',1,38],['ArrowDown',2,40],['ArrowLeft',4,37],['ArrowRight',8,39],['KeyX',16,88],['KeyZ',32,90],['ShiftLeft',64,16],['Escape',128,27],['Enter',256,13]];
@@ -147,12 +147,10 @@ export const managedAPI={
   practiceState(){return {...managedPractice.state(),loading:attempt?.timings,recordingReady:!!recorder?.state.ready,retry:{state:retrySlot?(retrySlot.ready?'ready':'preparing'):retryBlocked?'unavailable':'idle',last:lastRetry}};},
   finishRecording(){recorder?.finish();},
   saveRecording,
-  async files(message){const store=globalThis.__eaglerPC98Files;if(message.command==='sync'){await syncFiles();return {};}
-    if(message.command==='list'){await syncFiles();return {files:[...store.memory].map(([path,bytes])=>({path,size:bytes.length}))};}
-    const path=userPath(message.path);if(message.command==='read'){await syncFiles();const bytes=store.memory.get(path);if(!bytes)throw Error('文件不存在');return {bytes:Array.from(bytes)};}
-    if(emulator&&!(playback&&path.startsWith('replay/')))throw Error('请退出游戏后管理文件');if(message.command==='remove'){await store.remove(path);return {};}
-    if(message.command==='write'){const bytes=new Uint8Array(message.bytes);if(path.endsWith('.th04r'))await decodeExternalReplay(new Blob([bytes]),'04');await store.write(path,bytes);return {};}
-    throw Error('用户文件操作无效');},
+  async files(message){
+    if(['sync','list','read'].includes(message.command))await syncFiles();
+    return manageFiles(globalThis.__eaglerPC98Files,message,path=>!emulator||(playback&&path.startsWith('replay/')));
+  },
   async playback(message){
     if(message.action==='inspect'||message.action==='open'){
       const path=userPath(message.path),bytes=globalThis.__eaglerPC98Files.memory.get(path);if(!bytes)throw Error('录像不存在');

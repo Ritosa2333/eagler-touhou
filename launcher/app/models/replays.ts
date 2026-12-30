@@ -1,7 +1,7 @@
 import {annotateTh14ReplayBeamRule} from '../../src/launcher/th14-replay-beam-rules.mts';
 import {gameIdForProduct, isMultiplayerProductId, type ProductId} from '../../src/contracts/product-catalog.mts';
 import {createReplayMutationQueue, isReplayFilePath, isReplayTargetAvailable, replayStoragePathKey, allocateReplayName,
-  type ReplayMutationQueue} from '../../src/launcher/replay-files.mts';
+  supportsReplayViewer, type ReplayMutationQueue} from '../../src/launcher/replay-files.mts';
 import {RuntimeSessionSupersededError, type RuntimeService, type RuntimeFileSession} from '../services/runtime';
 import type {RuntimeResponseMessage} from '../../src/contracts/runtime-protocol.mts';
 import type {SettingsDecision} from '../components/settings/types';
@@ -94,7 +94,7 @@ export function createReplayModel(options: ReplayModelOptions) {
     return preparation.promise;
   }
   function preloadViewer(product: ProductId, token: number): void {
-    if (product === 'hsob' || !options.storage || !options.prepareViewer) return;
+    if (!options.storage || !options.prepareViewer || !supportsReplayViewer(product)) return;
     // Listing and downloads stay independent of the eagerly prepared player.
     void prepareViewer(product).then(async () => {
       if (!options.inspect || gameIdForProduct(product) === 'th09') return;
@@ -126,7 +126,7 @@ export function createReplayModel(options: ReplayModelOptions) {
   }
   async function withFiles<T>(product: ProductId, operation: (access: RuntimeFileSession) => Promise<T>, mutation = false): Promise<T> {
     const fileOwner = runtimeOwner ?? retainedOwner;
-    if (options.prepareViewer && !options.storage) await options.prepareViewer(product);
+    if (options.prepareViewer && !options.storage && supportsReplayViewer(product)) await options.prepareViewer(product);
     else await options.prepareFiles(product);
     return runtime.withFileSession(gameIdForProduct(product), async access => {
       if (!runtime.getSnapshot().launched && options.storage && fileOwner?.product === product) fileOwner.epoch = access.epoch;
@@ -175,7 +175,7 @@ export function createReplayModel(options: ReplayModelOptions) {
     const listing = refresh({animateRows: true});
     // Preparation starts independently of the file read. Native descriptions
     // are filled after the new list is published, including after mutations.
-    void (options.prepareViewer && prepareViewer(product).catch(() => {}));
+    if (options.prepareViewer && supportsReplayViewer(product)) void prepareViewer(product).catch(() => {});
     try {await listing;}
     catch (error) {
       if (valid(token, product)) publish({phase: 'error', rows: [], animateRows: false});
@@ -221,7 +221,7 @@ export function createReplayModel(options: ReplayModelOptions) {
   }
   async function inspect(path: string, background = false): Promise<void> {
     const product = snapshot.productId, token = generation, version = readVersion;
-    if (!product || !valid(token, product) || !options.inspect || !snapshot.rows.some(row => row.path === path)) return;
+    if (!product || !valid(token, product) || !supportsReplayViewer(product) || !options.inspect || !snapshot.rows.some(row => row.path === path)) return;
     if (snapshot.descriptions[path]) return;
     if (!background) publish({inspecting: path});
     const key = `${token}:${version}:${path}`;
@@ -238,7 +238,7 @@ export function createReplayModel(options: ReplayModelOptions) {
   }
   async function watch(path: string, stage?: number): Promise<void> {
     const product = snapshot.productId, token = generation;
-    if (watching || !product || !valid(token, product)) return;
+    if (watching || !product || !valid(token, product) || !supportsReplayViewer(product)) return;
     watching = true;
     try {
       if (!options.watch || !isReplayFilePath(path) || gameIdForProduct(product) !== 'th09' && !snapshot.descriptions[path]?.stages.some(item => item.id === stage)) throw new Error(t('replay.unsupported'));

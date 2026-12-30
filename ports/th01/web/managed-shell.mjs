@@ -1,7 +1,7 @@
 import {setManagedBgmVersion} from './bgm-version.js';
 import {ManagedContent,installManagedWorkers} from './managed-data.mjs';
 import {managedInput} from './managed-input.mjs';
-import {openUserFiles,userPath} from './managed-storage.mjs';
+import {openUserFiles,manageFiles} from './managed-storage.mjs';
 import {createDirectInputBridge} from './direct-input-bridge.mjs';
 const protocol='eagler-touhou/1',game='th01';
 const query=new URL(location.href).searchParams,epoch=Number(query.get('runtimeEpoch'));
@@ -24,20 +24,7 @@ function live(message){
   }return true;
 }
 globalThis.__eaglerDirectInputBridge=createDirectInputBridge({protocol,game,epoch,origin:location.origin,ready:()=>ready&&launched,dispatch:live});
-globalThis.__eaglerPC98FileCommands=async message=>{
-  if(message.command==='sync')return {};
-  if(message.command==='list')return {files:[...store.memory].map(([path,bytes])=>({path,size:bytes.byteLength}))};
-  const path=userPath(message.path);
-  if(message.command==='read'){const bytes=store.memory.get(path);if(!bytes)throw Error('文件不存在');return {bytes:Array.from(bytes)};}
-  if(launched)throw Error('请退出游戏后管理文件');
-  if(message.command==='remove'){await store.remove(path);return {};}
-  if(message.command==='write'){
-    if(!Array.isArray(message.bytes)||message.bytes.some(n=>!Number.isInteger(n)||n<0||n>255))throw Error('用户文件字节无效');
-    const bytes=new Uint8Array(message.bytes);
-    if(path.endsWith('.th01r')){throw Error('TH01 命令录像解码尚未接入');}
-    await store.write(path,bytes);return {};
-  }throw Error('用户文件操作无效');
-};
+globalThis.__eaglerPC98FileCommands=message=>manageFiles(store,message,()=>!launched);
 let playerApi,content;
 let queue=Promise.resolve();
 async function command(message){
