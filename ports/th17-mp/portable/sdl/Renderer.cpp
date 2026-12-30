@@ -2,6 +2,7 @@
 #include <eagler/overlay/RoomChat.hpp>
 #endif
 #include "Renderer.hpp"
+#include <eagler/presentation/SdlWindowSwap.hpp>
 #include <eagler/presentation/SdlGameViewport.hpp>
 #ifdef EAGLER_NATIVE_TOUCH
 #include <eagler/input/NativeTouch.hpp>
@@ -651,7 +652,7 @@ bool Renderer::commit(){
  eagler::overlay::DrawRoomHud(window,0,0,width,height);
 #endif
 #endif
- const bool presented=SDL_GL_SwapWindow(window);
+ const bool presented=eagler::presentation::SwapSdlWindow(window);
 #ifdef __ANDROID__
  display_timing.AfterSwap(presented);
 #endif

@@ -1,4 +1,7 @@
 #include "Renderer.hpp"
+#ifndef TH20_NATIVE_HOST
+#include <eagler/presentation/SdlWindowSwap.hpp>
+#endif
 #include "Shaders.hpp"
 #include "ResampleShader.hpp"
 #include <emscripten.h>
@@ -400,10 +403,14 @@ bool Renderer::commit() {
 #ifdef TH20_NATIVE_HOST
     th20_display_target(s.width * s.pixelScale, s.height * s.pixelScale);
     drawState = DrawStateCache{};
+    if (!SDL_GL_SwapWindow(window)) return false;
 #else
     int width=0,height=0;SDL_GetWindowSizeInPixels(window,&width,&height);if(width<=0||height<=0){width=s.width;height=s.height;}glBlitFramebuffer(0,0,s.width*s.pixelScale,s.height*s.pixelScale,0,height,width,0,GL_COLOR_BUFFER_BIT,GL_NEAREST);
+    if (!eagler::presentation::SwapSdlWindow(window)) {
+        failure = SDL_GetError();
+        return false;
+    }
 #endif
-    if (!SDL_GL_SwapWindow(window)) return false;
     ++stats.presentations;
     return true;
 }

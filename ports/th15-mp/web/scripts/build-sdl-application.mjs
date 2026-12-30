@@ -60,6 +60,7 @@ if(thprac||multiplayer)source.push(...['imgui.cpp','imgui_draw.cpp','imgui_table
 const headerFiles=dir=>readdirSync(dir,{withFileTypes:true}).flatMap(e=>e.isDirectory()?headerFiles(resolve(dir,e.name)):/\.(h|hpp|inc)$/.test(e.name)?[resolve(dir,e.name)]:[]);
 const headers=[...headerFiles(resolve(root,'cpp')),...headerInputs(imgui),...headerFiles(resolve(workspace,'portable/sdl')),...headerFiles(resolve(workspace,'portable/input')),...commonThpracHeaders,resolve(commonInclude,'eagler/input/DialogueGesture.hpp'),resolve(commonInclude,'eagler/audio/WebSfx.hpp'),resolve(commonInclude,'eagler/audio/MusicFile.hpp'),resolve(commonInclude,'eagler/audio/SdlStreamLock.hpp'),resolve(commonInclude,'eagler/text/Cp932Table.hpp'),resolve(commonInclude,'eagler/text/RuntimeFontRaster.hpp'),resolve(commonInclude,'eagler/io/SdlReadFile.hpp')].sort();
 if(multiplayer)headers.push(...hud.inputs,...headerFiles(hud.overlay),...headerFiles(resolve(netplayCommon,'include')));
+else headers.push(resolve(commonInclude,'eagler/presentation/SdlWindowSwap.hpp'));
 const seekHeader=resolve(commonInclude,'eagler/audio/MiniaudioSeek.hpp');
 if(!headers.includes(seekHeader))headers.push(seekHeader);
 if(options)options.configure(source,headers);

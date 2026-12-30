@@ -1,4 +1,5 @@
 #include "Renderer.hpp"
+#include <eagler/presentation/SdlWindowSwap.hpp>
 #if !defined(__EMSCRIPTEN__) && defined(TH_NATIVE_PLATFORM)
 #include <eagler/presentation/SdlLinkedGles.hpp>
 #endif
@@ -346,7 +347,7 @@ bool Renderer::commit(){if(!pending)return false;auto s=resolve(owner,pending);a
  // The shared UI uses its own program, vertex array and texture bindings.
  currentProgram=currentLayout=0;boundTexture=readFramebuffer=drawFramebuffer=~0u;
 #endif
- const bool presented=SDL_GL_SwapWindow(window);
+ const bool presented=eagler::presentation::SwapSdlWindow(window);
 #ifdef __ANDROID__
  display_timing.AfterSwap(presented);
 #endif

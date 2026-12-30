@@ -41,6 +41,7 @@ const headers=[...dependencies,...headerFiles(resolve(root,'cpp')),...headerFile
 headers.push(resolve(commonRoot,'include/eagler/io/SdlReadFile.hpp'),resolve(commonRoot,'include/eagler/presentation/SdlGameViewport.hpp'));
 headers.push(resolve(commonRoot,'include/eagler/presentation/FrameDeadline.hpp'));
 headers.push(resolve(commonRoot,'include/eagler/wasm/Export.hpp'));
+headers.push(resolve(commonRoot,'include/eagler/presentation/SdlWindowSwap.hpp'));
 if(browserRuntime){
  const entry=resolve(root,'cpp/sdl/BrowserRuntime.cpp');
  const index=source.indexOf(entry);
