@@ -86,9 +86,16 @@ class _GameSettingsPageState extends State<GameSettingsPage> {
   Future<void> _save(
     GamePreferences settings,
     String name,
-    Object value,
-  ) async {
-    if (!await _controller.save(settings, name, value) && mounted) {
+    Object value, {
+    bool activeSlider = false,
+  }) async {
+    final saved = await _controller.save(
+      settings,
+      name,
+      value,
+      activeSlider: activeSlider,
+    );
+    if (!saved && mounted) {
       ScaffoldMessenger.of(context).showSnackBar(
         SnackBar(content: Text(context.strings.gameSaveSettingsFailed)),
       );
@@ -639,9 +646,8 @@ class _GameSettingsPageState extends State<GameSettingsPage> {
         value:
             preferences.values[name] as int? ??
             widget.launcherPreferences.quickChatVolume,
-        save: _controller.saving
-            ? null
-            : (value) => _save(preferences, name, value),
+        canStart: () => !_controller.saving,
+        save: (value) => _save(preferences, name, value, activeSlider: true),
       );
 
   String _languagePackSize(

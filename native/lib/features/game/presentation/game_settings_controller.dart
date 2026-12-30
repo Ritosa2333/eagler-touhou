@@ -38,7 +38,8 @@ class GameSettingsController extends ChangeNotifier {
 
   late Future<GamePreferences> initial;
   GamePreferences? updated;
-  bool saving = false;
+  int _pendingSaves = 0;
+  bool get saving => _pendingSaves != 0;
   bool _disposed = false;
 
   Future<GamePreferences> load() => store.load(game, multiplayer: multiplayer);
@@ -53,18 +54,24 @@ class GameSettingsController extends ChangeNotifier {
     notify();
   }
 
-  /// Returns false only when the store rejected the write.
-  Future<bool> save(GamePreferences settings, String name, Object value) async {
+  /// A second slider already being dragged can finish while the first saves.
+  /// The store serializes the writes. Keep other controls disabled until both finish.
+  Future<bool> save(
+    GamePreferences settings,
+    String name,
+    Object value, {
+    bool activeSlider = false,
+  }) async {
+    if (saving && !activeSlider) return false;
     final visible = updated ?? settings;
     final current = name == GamePreferences.scopeKey
         ? visible.useGlobalSettings
         : visible.values[name];
-    if (saving ||
-        (current == value &&
-            visible.useGlobalSettings == settings.useGlobalSettings)) {
+    if (current == value &&
+        visible.useGlobalSettings == settings.useGlobalSettings) {
       return true;
     }
-    saving = true;
+    _pendingSaves++;
     notify();
     try {
       final voice = name == 'quickChatVolume' && settings.useGlobalSettings;
@@ -103,10 +110,8 @@ class GameSettingsController extends ChangeNotifier {
     } on Exception {
       return _disposed;
     } finally {
-      if (!_disposed) {
-        saving = false;
-        notify();
-      }
+      _pendingSaves--;
+      notify();
     }
   }
 

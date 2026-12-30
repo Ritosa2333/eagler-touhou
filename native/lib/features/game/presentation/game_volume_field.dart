@@ -8,12 +8,14 @@ class GameVolumeField extends StatefulWidget {
     super.key,
     required this.label,
     required this.value,
+    required this.canStart,
     required this.save,
   });
 
   final String label;
   final int value;
-  final Future<void> Function(int)? save;
+  final bool Function() canStart;
+  final Future<void> Function(int) save;
 
   @override
   State<GameVolumeField> createState() => _GameVolumeFieldState();
@@ -28,7 +30,7 @@ class _GameVolumeFieldState extends State<GameVolumeField> {
   Future<void> _finish(double value) async {
     // Material ends a slider gesture on cancel or when scrolling wins too.
     // Keyboard and accessibility changes have no pointer to release.
-    final save = _startedSave ?? widget.save;
+    final save = _startedSave;
     _startedSave = null;
     if (!_canceled && _pointer == null) {
       await save?.call(value.round());
@@ -39,6 +41,7 @@ class _GameVolumeFieldState extends State<GameVolumeField> {
   @override
   Widget build(BuildContext context) {
     final value = _dragging ?? widget.value;
+    final enabled = _startedSave != null || widget.canStart();
     final slider = Semantics(
       label: widget.label,
       child: Listener(
@@ -62,14 +65,17 @@ class _GameVolumeFieldState extends State<GameVolumeField> {
           divisions: 100,
           semanticFormatterCallback: (value) => '${value.round()}%',
           onChangeStart: (_) {
-            _canceled = false;
+            // A different slider may have finished since the last build.
+            _canceled = !widget.canStart();
             // A receipt may refresh the profile before this gesture ends.
-            _startedSave = widget.save;
+            _startedSave = _canceled ? null : widget.save;
           },
-          onChanged: widget.save == null
-              ? null
-              : (value) => setState(() => _dragging = value.round()),
-          onChangeEnd: widget.save == null ? null : _finish,
+          onChanged: enabled
+              ? (value) {
+                  if (!_canceled) setState(() => _dragging = value.round());
+                }
+              : null,
+          onChangeEnd: enabled ? _finish : null,
         ),
       ),
     );

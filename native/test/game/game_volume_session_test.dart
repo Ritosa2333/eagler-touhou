@@ -21,9 +21,13 @@ import '../app/widget_test.dart' as launcher;
 
 class _Storage extends KeyValueStore {
   bool fail = false;
+  Completer<void>? pending;
 
   @override
   Future<void> setString(String key, String value) async {
+    if (key == 'game-options.v2.global' && pending != null) {
+      await pending!.future;
+    }
     if (fail && key == 'game-options.v2.global') {
       fail = false;
       throw const FileSystemException('volume write rejected');
@@ -210,6 +214,56 @@ void main() {
     await tester.pumpAndSettle();
     expect(tester.widget<Slider>(music).value, 49);
   });
+
+  for (final release in [
+    'same frame',
+    'during save',
+    'cancel',
+    'failed save',
+  ]) {
+    testWidgets('two volume sliders finish independently ($release)', (
+      tester,
+    ) async {
+      final storage = _Storage();
+      preferences = GamePreferenceStore(storage);
+      final (music, effects) = await openVolume(tester);
+      await tester.ensureVisible(effects);
+      await tester.pumpAndSettle();
+      final first = await tester.startGesture(tester.getCenter(music));
+      await first.moveBy(const Offset(-24, 0));
+      final second = await tester.startGesture(tester.getCenter(effects));
+      await second.moveBy(const Offset(28, 0));
+      await tester.pumpAndSettle();
+      final bgm = tester.widget<Slider>(music).value.toInt();
+      final sfx = tester.widget<Slider>(effects).value.toInt();
+      expect(bgm, lessThan(100));
+      expect(sfx, lessThan(100));
+      storage.pending = Completer<void>();
+      storage.fail = release == 'failed save';
+      await second.up();
+      if (release != 'same frame') {
+        await tester.pumpAndSettle();
+        final scope = find.byKey(const ValueKey(GamePreferences.scopeKey));
+        expect(tester.widget<SwitchListTile>(scope).onChanged, isNull);
+      }
+      if (release == 'cancel') {
+        await first.cancel();
+      } else {
+        await first.up();
+      }
+      storage.pending!.complete();
+      await tester.pumpAndSettle();
+      final saved = await preferences.load(game, multiplayer: false);
+      expect(saved.values['bgmVolume'], release == 'cancel' ? 100 : bgm);
+      expect(saved.values['sfxVolume'], release == 'failed save' ? 100 : sfx);
+      expect(tester.widget<Slider>(music).value, saved.values['bgmVolume']);
+      expect(tester.widget<Slider>(effects).value, saved.values['sfxVolume']);
+      expect(
+        find.byType(SnackBar),
+        release == 'failed save' ? findsOneWidget : findsNothing,
+      );
+    });
+  }
 
   testWidgets('an open settings page reflects the accepted exit fields', (
     tester,
