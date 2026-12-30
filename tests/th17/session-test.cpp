@@ -1,9 +1,11 @@
 #include "peer-link.hpp"
 #include "ReplayArchive.hpp"
+#include "ReplayCaption.hpp"
 #include "FrameState.hpp"
 #include "../netplay/th17/TouchPredictionBudget.hpp"
 #include <array>
 #include <cstdlib>
+#include <cstring>
 #include <deque>
 #include <iostream>
 #include <map>
@@ -266,6 +268,29 @@ void incompatible_room(bool challenge_mismatch) {
     require(!p2.pump(2), "room rules or loadout mismatch fails HELLO");
 }
 
+void room_caption_date() {
+    using namespace th17::multiplayer;
+    SessionSetup setup;
+    setup.room=19;
+    setup.build[0]=1;
+    const Netplay::FrameInput inputs[2]{};
+    ReplayArchive original, decoded;
+    const std::uint64_t timestamp=0x100000035ull;
+    std::array<std::uint8_t,0xa0> caption{};
+    caption.fill(0xa5);
+    auto expected=caption;
+    require(original.begin(setup,timestamp),"start a dated room recording");
+    require(!replay_caption_date(nullptr,caption)&&!replay_caption_date(&original,caption)&&caption==expected,
+            "do not invent a date without a recording");
+    std::vector<std::uint8_t> before, after;
+    require(original.append(0,1,inputs)&&original.encode(before,"DATE",20,false)&&decoded.load(before.data(),before.size()),
+            "record and reload a spectator result");
+    std::memcpy(expected.data()+0x10,&timestamp,sizeof timestamp);
+    for(const auto* recording:{&original,&decoded})
+        require(replay_caption_date(recording,caption)&&caption==expected,"show the recorded time and preserve other caption fields");
+    require(original.encode(after,"DATE",20,false)&&before==after,"opening the name editor must not alter the recording");
+}
+
 void challenge_replay_rules() {
     using namespace th17::multiplayer;
     SessionSetup setup;
@@ -402,6 +427,7 @@ int main() {
     confirmed_input_pipeline();
     continuous_touch_pipeline();
     touch_prediction_budget();
+    room_caption_date();
     challenge_replay_rules();
     std::cout << "TH17 session transport, late correction and confirmed output passed\n";
 }

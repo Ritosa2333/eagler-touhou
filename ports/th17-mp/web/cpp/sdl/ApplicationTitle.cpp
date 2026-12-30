@@ -1,4 +1,7 @@
 #include "ApplicationState.hpp"
+#if TH17_MULTIPLAYER
+#include "../multiplayer/ReplayCaption.hpp"
+#endif
 #ifdef EAGLER_NATIVE_TOUCH
 #include <eagler/audio/LauncherVolume.hpp>
 #endif
@@ -105,8 +108,8 @@ bool ApplicationState::prepare_live_replay(bool cleared){
   if(!room_replay_save)return fail("Multiplayer Replay owner is unavailable");
   if(!room_description)room_description=std::make_unique<ReplayRecording>();
   auto& metadata=room_description->description();
-  const i64 now=std::time(nullptr);
-  std::memcpy(metadata.data()+0x10,&now,8);
+  if(!room_recording||!multiplayer::replay_caption_date(room_recording(),metadata))
+   return fail("No confirmed multiplayer recording to describe");
   std::memcpy(metadata.data()+0x88,&progress.character,4);
   std::memcpy(metadata.data()+0x8c,&progress.animal,4);
   std::memcpy(metadata.data()+0x90,&progress.difficulty,4);
