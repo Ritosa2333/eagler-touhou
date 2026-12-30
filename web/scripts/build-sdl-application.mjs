@@ -43,6 +43,7 @@ const headers=sdlRuntimeHeaders(commonInclude,[
  resolve(commonInclude,'eagler/audio/MusicFile.hpp'),resolve(commonInclude,'eagler/audio/SdlPlayback.hpp'),
  resolve(commonInclude,'eagler/audio/SdlStreamLock.hpp'),resolve(commonInclude,'eagler/io/SdlReadFile.hpp'),
  resolve(commonInclude,'eagler/presentation/FrameDeadline.hpp'),
+ resolve(commonInclude,'eagler/presentation/SdlWindowSwap.hpp'),
  resolve(commonInclude,'eagler/presentation/Extrapolation.hpp'),resolve(commonInclude,'eagler/replay/Workspace.hpp'),
  resolve(commonInclude,'eagler/wasm/Export.hpp'),
 ]);

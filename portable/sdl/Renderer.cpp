@@ -1,4 +1,5 @@
 #include "Renderer.hpp"
+#include <eagler/presentation/SdlWindowSwap.hpp>
 #ifdef EAGLER_NATIVE_TOUCH
 #include <eagler/input/NativeTouch.hpp>
 #endif
@@ -393,16 +394,14 @@ bool Renderer::commit(){
  int width=640,height=480;SDL_GetWindowSizeInPixels(window,&width,&height);
  { glBlitFramebuffer(0,0,s.width*s.renderScale,s.height*s.renderScale,0,flip_present_y?0:height,width,flip_present_y?height:0,GL_COLOR_BUFFER_BIT,GL_NEAREST); }
 #endif
- const bool presented=SDL_GL_SwapWindow(window);
+ const bool presented=eagler::presentation::SwapSdlWindow(window);
 #if defined(__ANDROID__) && defined(EAGLER_NATIVE_TOUCH)
  display_timing.AfterSwap(presented);
 #endif
-#ifndef __EMSCRIPTEN__
  if(!presented){
   failure=SDL_GetError();
   return false;
  }
-#endif
  stats.presentations++;return true;
 }
 #if TH_ENABLE_THPRAC
