@@ -2088,7 +2088,7 @@ for (const failure of ['one seat', 'both seats']) {
     });
 }
 
-for (const change of ['retained', 'missing', 'substituted', 'rules']) {
+for (const change of ['retained', 'missing', 'missing after reconnect', 'substituted', 'rules']) {
   test(`an agreed room program is checked by both players before starting (${change})`, {timeout: 15000}, async () => {
     await withLocalRelay(async ({fixture, sockets, wait}) => {
       const product = 'th10mp', next = 'b'.repeat(64);
@@ -2111,7 +2111,7 @@ for (const change of ['retained', 'missing', 'substituted', 'rules']) {
             checks[seat].push(generation);
             if (seat === 1 && generation === hash) {
               await blocked;
-              if (change === 'missing') throw new Error('archived program unavailable');
+              if (change === 'missing' || change === 'missing after reconnect') throw new Error('archived program unavailable');
               if (change === 'substituted') return {runtimeGeneration: next};
             }
             return {runtimeGeneration: generation};
@@ -2128,13 +2128,23 @@ for (const change of ['retained', 'missing', 'substituted', 'rules']) {
       }
       const host = await join(0), guest = await join(1);
       const state = () => host.getSnapshot();
-      async function start() {
+      async function start(reconnect = false) {
         await host.toggleReady();
         await guest.toggleReady();
         await wait(() => state().canStart, 'both players ready');
+        if (reconnect) {
+          sockets[1].terminate();
+          await wait(() => !guest.getSnapshot().connected && state().room.seats[1]?.offline, 'guest offline');
+          guest.reconnect();
+          await wait(() => guest.getSnapshot().connected && state().canStart, 'same ready seat restored');
+          // Relay must have received the restored seat before the host starts.
+          const resumed = sockets.at(-1), pong = once(resumed, 'pong');
+          resumed.ping();
+          await pong;
+        }
         host.start();
       }
-      await start();
+      await start(change === 'missing after reconnect');
       published = next;
       const version = state().room.settingsVersion;
       await wait(() => checks.every(list => list.length) || launched.length, 'preflight');
@@ -2156,7 +2166,7 @@ for (const change of ['retained', 'missing', 'substituted', 'rules']) {
         assert.equal(state().startSerial, 0);
         assert.equal(launched.length, 0);
         assert.equal(state().room.phase, 'lobby');
-        assert.ok(sockets.every(socket => socket.readyState === WebSocket.OPEN));
+        assert.ok([sockets[0], sockets.at(-1)].every(socket => socket.readyState === WebSocket.OPEN));
         await start();
       }
       await wait(() => launched.length === 2, 'exactly one launch per player');

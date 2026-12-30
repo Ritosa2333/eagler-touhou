@@ -2744,23 +2744,27 @@ function handleLobbyConnection(socket, roomId, clientId, memberId, intent, initi
       const currentRun = room.runs.get(String(room.lobby.startSerial));
       if (currentRun && !currentRun.claimedSpectators.has(clientId))
         currentRun.admittedSpectators.delete(clientId);
-      room.lobby.seats[seat] = {
+      // A reconnect repeats take-seat. Keep the program agreement attached to
+      // the ready vote, including a check already started on this connection.
+      const entry = preserveReady ? previousEntry : {
         clientId,
-        name: seatNickname(socket, memberId, message.name),
         loadout: Number(message.loadout),
+        swarmOverride: previousEntry?.swarmOverride,
+        swarmWorker: previousEntry?.swarmWorker,
+        swarmWorkerManual: previousEntry?.swarmWorkerManual,
+        ready: false,
+        runtimeGeneration: previousEntry?.runtimeGeneration,
+        readyVersion: 0,
+        resource: previousEntry?.resource || null,
+      };
+      room.lobby.seats[seat] = Object.assign(entry, {
+        name: seatNickname(socket, memberId, message.name),
         movementMode: message.movementMode,
         touchEnabled: typeof message.touchEnabled === 'boolean' ? message.touchEnabled : undefined,
         mobileDevice: message.mobileDevice === true,
         nativeRuntime: message.nativeRuntime === true,
         preferSwarm: swarmAvailable && message.preferSwarm === true,
-        swarmOverride: previousEntry?.swarmOverride,
-        swarmWorker: previousEntry?.swarmWorker,
-        swarmWorkerManual: previousEntry?.swarmWorkerManual,
-        ready: preserveReady,
-        runtimeGeneration: previousEntry?.runtimeGeneration,
-        readyVersion: preserveReady ? room.lobby.settingsVersion : 0,
-        resource: previousEntry?.resource || null,
-      };
+      });
       broadcastLobby(room);
       if (previousSeat !== seat) sendRoomMessage(room, JSON.stringify({type: 'room-action', action: 'seat'}));
       return;
