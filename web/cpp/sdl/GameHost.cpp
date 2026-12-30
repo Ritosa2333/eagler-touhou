@@ -116,7 +116,10 @@ touhou::input::TouchState touch_state(){touhou::input::TouchState s;if(!session|
 #endif
     s.context=raw[0];s.instance=raw[1];s.ready=raw[2];s.x=values[0];s.y=values[1];s.fast=values[2];s.slow=values[3];s.min_x=-184;s.max_x=184;s.min_y=32;s.max_y=432;return s;}
 World* touch_world(){return session&&session->app?session->app->world:nullptr;}
-void cancel(){if(auto* world=touch_world()){world->motion.touch_cancel(world->state.game.stage);world->motion.target(0,0,0);}gestures.cancel_transient();
+void cancel(bool native=true){if(auto* world=touch_world()){world->motion.touch_cancel(world->state.game.stage);world->motion.target(0,0,0);}gestures.cancel_transient();
+#ifdef EAGLER_NATIVE_TOUCH
+    if(native)eagler::touch::Cancel();
+#endif
 #ifdef TH_ENABLE_THPRAC
     practice_pointers.reset();
     ThpracUi::cancel_pointer();
@@ -124,7 +127,17 @@ void cancel(){if(auto* world=touch_world()){world->motion.touch_cancel(world->st
 }
 void key(InputSnapshot& s,u32 scan,u32 vk){s.scan_keys[scan]=128;s.virtual_keys[vk]=128;if(vk>=160&&vk<=165)s.virtual_keys[16+(vk-160)/2]=128;}
 void sync_touch_context(const touhou::input::TouchState& state){const int previous=gestures.current_context();if(previous!=state.context&&(previous==1||previous==2)&&state.context!=1&&state.context!=2)if(auto* world=touch_world())world->motion.touch_cancel(world->state.game.stage);}
+#ifdef EAGLER_NATIVE_TOUCH
+void sync_native_touch(){
+    if(eagler::touch::SyncControls(gestures)){
+        if(auto* world=touch_world())world->motion.target(0,0,0);
+    }
+}
+#endif
 void touch(int type,int id,float x,float y){
+#ifdef EAGLER_NATIVE_TOUCH
+    sync_native_touch();
+#endif
     bool begin=false;float begin_x=0,begin_y=0;
 #ifdef TH_ENABLE_THPRAC
     using Route=eagler::thprac::PracticePointer::TouchRoute;
@@ -144,13 +157,14 @@ void touch(int type,int id,float x,float y){
 extern "C" {
 EAGLER_WASM_EXPORT("sdl_native_input") void sdl_native_input(Application* app){
     if(!session||session->app!=app)return;
-#ifdef EAGLER_NATIVE_TOUCH
-    if(eagler::touch::Configured()){
-        const auto controls=eagler::touch::Sample();
-        gestures.enabled=controls.enabled;gestures.set_mode(controls.mode);gestures.unlimited=controls.mode==1;
-        gestures.two_finger=controls.twoFinger;gestures.double_tap=controls.doubleTap;gestures.sensitivity=controls.sensitivity;
-        gestures.controls(controls.fire,controls.focus,controls.bomb,controls.escape,controls.joystickX,controls.joystickY);
-    }
+#if defined(EAGLER_NATIVE_TOUCH) && defined(TH_ENABLE_MULTIPLAYER_GAMEPLAY)
+    const auto previous_epoch=session->touch_frontier_epoch;
+#endif
+    const auto state=touch_state();
+#if defined(EAGLER_NATIVE_TOUCH) && defined(TH_ENABLE_MULTIPLAYER_GAMEPLAY)
+    // Retire contacts before polling. A down event in this queue belongs
+    // to the new seat, and a pointer callback may still own a contact.
+    if(previous_epoch!=session->touch_frontier_epoch)eagler::touch::Cancel();
 #endif
     SDL_Event event;while(SDL_PollEvent(&event)){
         if(!eagler::input::IsGameWindowEvent(event))continue;
@@ -167,7 +181,7 @@ EAGLER_WASM_EXPORT("sdl_native_input") void sdl_native_input(Application* app){
         if(eagler::touch::Configured()&&(event.type==SDL_EVENT_FINGER_DOWN||event.type==SDL_EVENT_FINGER_MOTION||event.type==SDL_EVENT_FINGER_UP))continue;
 #endif
 #ifndef __EMSCRIPTEN__
-        desktop::handle_event(event);
+        if(desktop::handle_event(event))continue;
         if(event.type==SDL_EVENT_WINDOW_FOCUS_LOST)eagler::input::ResetGameKeyboardOnFocusLoss();
         eagler::input::Keyboard().Handle(event);
         eagler::input::Gamepads().Handle(event);
@@ -175,7 +189,7 @@ EAGLER_WASM_EXPORT("sdl_native_input") void sdl_native_input(Application* app){
 #ifdef TH_ENABLE_THPRAC
         ThpracUi::process_event(event);
 #endif
-        if(eagler::input::CancelsPointerInput(event)){cancel();continue;}
+        if(eagler::input::CancelsPointerInput(event)){cancel(false);continue;}
         if(event.type==SDL_EVENT_GAMEPAD_ADDED)add_controller(event.gdevice.which);
         if(event.type==SDL_EVENT_GAMEPAD_REMOVED)for(auto*& p:controllers)if(p&&SDL_GetGamepadID(p)==event.gdevice.which){SDL_CloseGamepad(p);p=nullptr;}
         if(event.type==SDL_EVENT_FINGER_DOWN||event.type==SDL_EVENT_FINGER_MOTION||event.type==SDL_EVENT_FINGER_UP)touch(event.type==SDL_EVENT_FINGER_DOWN?0:event.type==SDL_EVENT_FINGER_MOTION?1:2,int(event.tfinger.fingerID),event.tfinger.x,event.tfinger.y);
@@ -201,10 +215,11 @@ EAGLER_WASM_EXPORT("sdl_native_input") void sdl_native_input(Application* app){
         for(const auto& k:keyboard_map)if(mappedKeys[k.vk])key(snapshot,k.scan,k.vk);
     }
 #ifdef EAGLER_NATIVE_TOUCH
-    if(eagler::touch::CapturesInput()){cancel();snapshot={};}
+    if(eagler::touch::CapturesInput()){cancel(false);snapshot={};}
+    sync_native_touch();
     for(const auto& keymap:keyboard_map)if(eagler::touch::KeyDown(keymap.vk))key(snapshot,keymap.scan,keymap.vk);
 #endif
-    const auto state=touch_state();sync_touch_context(state);
+    sync_touch_context(state);
 #ifdef TH_ENABLE_MULTIPLAYER_GAMEPLAY
     const auto& runtime=app->state.netplay_runtime;
     const bool sample_touch=!app->multiplayer_active()||runtime.Playback()||runtime.Spectator()||

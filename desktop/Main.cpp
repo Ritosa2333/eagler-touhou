@@ -6,6 +6,8 @@
 #include <eagler/presentation/SdlPresentationPacer.hpp>
 #ifndef __ANDROID__
 #define SDL_MAIN_HANDLED
+#include <eagler/input/LauncherKeyboard.hpp>
+#include <eagler/presentation/SdlFullscreen.hpp>
 #endif
 #include <SDL3/SDL.h>
 #include <SDL3/SDL_main.h>
@@ -94,6 +96,9 @@ bool pump_android_lifecycle(){
 #endif
 
 bool graphics_ok(){
+#ifdef EAGLER_NATIVE_TOUCH
+    if(!eagler::touch::Healthy())return false;
+#endif
     if(const char* error=sdl_error();*error){
         std::fprintf(stderr,"%s\n",error);
         return false;
@@ -107,8 +112,17 @@ struct Options {
     std::string roomJson;
     u32 stage=0; // Omitted stage selects the first recorded stage.
     bool music=true,chinese=false,uncapped=false,decode_full=false;
-    bool limit=false,no_vsync=false,always_hitbox=false;
+    bool limit=false,no_vsync=false,always_hitbox=false,fullscreen=false;
 } options;
+#ifndef __ANDROID__
+eagler::presentation::SdlFullscreen fullscreen;
+bool toggle_fullscreen(){
+    auto* window=SDL_GL_GetCurrentWindow();
+    fullscreen.Remember(window);
+    return fullscreen.Toggle(window)!=eagler::presentation::SdlFullscreen::Change::Failed &&
+        SDL_SyncWindow(window) && eagler::presentation::ConfigureSwapSynchronization(options.no_vsync);
+}
+#endif
 struct Room {
     std::vector<u32> words;
     std::string relay,viewer;
@@ -195,6 +209,7 @@ bool parse(int argc,char** argv){
         if(key=="--limit-presentation-to-60"){options.limit=true;continue;}
         if(key=="--uncapped"){options.uncapped=true;continue;}
 #ifndef __ANDROID__
+        if(key=="--fullscreen"){options.fullscreen=true;continue;}
         if(key=="--launcher-room"&&options.roomJson.empty()){
             options.roomJson=eagler::netplay::RoomHost::ReadLaunch();
             continue;
@@ -555,12 +570,22 @@ int run_replay(Application* app){
 bool limit_presentation(){
     return options.limit;
 }
-void handle_event(const SDL_Event& event){
+bool handle_event(const SDL_Event& event){
 #ifdef TH10_MP_CHAT_PREVIEW
-    if(chat_preview_event(event))return;
+    if(chat_preview_event(event))return true;
+#endif
+#ifndef __ANDROID__
+    if(event.type==SDL_EVENT_WINDOW_MOVED||event.type==SDL_EVENT_WINDOW_RESIZED)
+        fullscreen.Remember(SDL_GL_GetCurrentWindow());
+    if(eagler::input::Keyboard().FullscreenShortcut(event)){
+        if(event.type==SDL_EVENT_KEY_DOWN&&!event.key.repeat&&!toggle_fullscreen())
+            SDL_LogError(SDL_LOG_CATEGORY_APPLICATION,"Cannot toggle fullscreen: %s",SDL_GetError());
+        return true;
+    }
 #endif
     if(event.type==SDL_EVENT_QUIT||event.type==SDL_EVENT_WINDOW_CLOSE_REQUESTED)closing=true;
     if(event.type==SDL_EVENT_KEY_DOWN&&!event.key.repeat)command=event.key.scancode;
+    return false;
 }
 void frame_finished(int result,double milliseconds){
     const auto& runtime=activeApp->state.netplay_runtime;
@@ -627,6 +652,9 @@ static int app_main(int argc,char** argv){
     try{
         if(help||!parse(argc,argv)){
             std::fputs("th10-mp --content DIR [--save DIR] [--no-music] [--ogg-full] [--frame-times CSV]\n"
+#ifndef __ANDROID__
+                       "        [--fullscreen] [--no-vsync]\n"
+#endif
                        "        [--room JSON | --replay FILE [--stage 1..7] [--uncapped]]\n",help?stdout:stderr);
             return help?0:2;
         }
@@ -662,7 +690,10 @@ static int app_main(int argc,char** argv){
         activeApp=sdl_game_open(0,seed);
         int result=1;
         bool ready=activeApp!=nullptr;
-        if(ready&&options.no_vsync)ready=eagler::presentation::ConfigureSwapSynchronization(true);
+#ifndef __ANDROID__
+        if(ready&&options.fullscreen)ready=toggle_fullscreen();
+#endif
+        if(ready&&!options.fullscreen&&options.no_vsync)ready=eagler::presentation::ConfigureSwapSynchronization(true);
         if(ready)application_touch_display(activeApp,options.always_hitbox?1:0);
         if(ready){
             SDL_SetWindowTitle(SDL_GL_GetCurrentWindow(),"th10-mp | Eagler Touhou");
