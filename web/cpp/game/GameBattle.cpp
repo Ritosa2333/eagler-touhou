@@ -530,18 +530,45 @@ i32 GameBattle::collision(const BulletState& b) {
     return apply_collision(b.flags&0x10?shape.circle(p,b.hitbox.x):shape.rectangle(p,b.hitbox));
 }
 i32 GameBattle::collision(Vec3 p,float angle,float width,float length) {
+    return laser_collision(p,angle,width,length,LaserCollisionMode::Beam);
+}
+bool GameBattle::callback_collision(Vec3 p,float angle,float width,float length) {
+    return laser_collision(p,angle,width,length,LaserCollisionMode::EnemyArc)>=0;
+}
+i32 GameBattle::laser_collision(Vec3 p,float angle,float width,float length,LaserCollisionMode mode) {
+    const auto contact=[&](const PlayerFrame& frame) {
+        const auto half=frame.state.hit_half;
+        return frame.collision().laser({p.x,p.y},{half.x,half.y},angle,width,length,mode);
+    };
 #ifdef TH11_MULTIPLAYER
-    if(mp_enabled){i32 result=0;mp_graze_mask=0;for(unsigned i=0;i<mp_options.seat_count;++i){auto& seat=*pilots[i];if(!seat.alive())continue;const auto half=seat.player->state.hit_half;const auto c=seat.player->collision().laser({p.x,p.y},{half.x,half.y},angle,width,length);if(!mp_hit(i,c))return -2;if(i32(c.kind)==1){LaserWorld::player=seat.player->motion.state.position;result=1;}else if(i32(c.kind)==2){mp_graze_mask|=1u<<i;if(!result)result=2;}}return result;}
+    if(mp_enabled){
+        i32 result=0;
+        mp_graze_mask=0;
+        for(unsigned i=0;i<mp_options.seat_count;++i){
+            auto& seat=*pilots[i];
+            if(!seat.alive())continue;
+            const auto c=contact(*seat.player);
+            if(!mp_hit(i,c))return -2;
+            if(c.kind==CollisionKind::Hit){
+                LaserWorld::player=seat.player->motion.state.position;
+                result=1;
+            }else if(c.kind==CollisionKind::Graze){
+                mp_graze_mask|=1u<<i;
+                if(!result)result=2;
+            }
+        }
+        return result;
+    }
 #endif
-    if(!player)return -2;const auto half=player->state.hit_half;
-    return apply_collision(player->collision().laser({p.x,p.y},{half.x,half.y},angle,width,length));
+    if(!player)return -2;
+    return apply_collision(contact(*player));
 }
 i32 GameBattle::warning_collision(Vec3 p,float angle,float width,float length) {
 #ifdef TH11_MULTIPLAYER
-    if(mp_enabled){for(unsigned i=0;i<mp_options.seat_count;++i){auto& seat=*pilots[i];if(!seat.alive())continue;const auto half=seat.player->state.hit_half;if(i32(seat.player->collision().laser({p.x,p.y},{half.x,half.y},angle,width,length,true).kind)==1)return 1;}return 0;}
+    if(mp_enabled){for(unsigned i=0;i<mp_options.seat_count;++i){auto& seat=*pilots[i];if(!seat.alive())continue;const auto half=seat.player->state.hit_half;if(i32(seat.player->collision().laser({p.x,p.y},{half.x,half.y},angle,width,length,LaserCollisionMode::Warning).kind)==1)return 1;}return 0;}
 #endif
     if(!player)return -2;const auto half=player->state.hit_half;
-    return i32(player->collision().laser({p.x,p.y},{half.x,half.y},angle,width,length,true).kind);
+    return i32(player->collision().laser({p.x,p.y},{half.x,half.y},angle,width,length,LaserCollisionMode::Warning).kind);
 }
 void GameBattle::clear_shot_targets(Enemy* enemy) {
 #ifdef TH11_MULTIPLAYER
