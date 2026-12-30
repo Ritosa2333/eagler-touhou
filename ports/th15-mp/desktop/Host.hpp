@@ -16,6 +16,7 @@ struct RoomFrame {
     bool replay_complete=false,startup_failed=false;
     unsigned score=0,recorded_score=0;
     bool results=false,connected=false,peer_left=false;
+    bool can_save_replay=false,can_control_spectator=false;
 };
 
 bool event(const SDL_Event& event);

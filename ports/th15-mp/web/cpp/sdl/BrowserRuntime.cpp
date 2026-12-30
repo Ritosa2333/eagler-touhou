@@ -1117,7 +1117,9 @@ RoomFrame room_frame(){
         mp_score(),mp_playback?mp_replay.Score():0,mp_local_results,
         mp_started&&network.NativeTransport().IsOpen(),
         // Once the confirmed run is over, each seat owns its result menu.
-        mp_started&&!mp_local_results&&network.NativeTransport().PeerDisconnected()};
+        mp_started&&!mp_local_results&&network.NativeTransport().PeerDisconnected(),
+        mp_recording&&mp_replay.FrameCount()>0,
+        !mp_local_results&&network.StagePlaybackReady()&&Netplay::SpectatorStageView::Usable(view)};
 }
 
 bool needs_service(){

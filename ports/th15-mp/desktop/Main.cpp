@@ -8,6 +8,7 @@
 
 #include <SDL3/SDL.h>
 #include <SDL3/SDL_main.h>
+#include <eagler/input/LauncherKeyboard.hpp>
 #include <eagler/input/LauncherTouch.hpp>
 #include <eagler/presentation/SdlSwapInterval.hpp>
 #ifdef __ANDROID__
@@ -451,11 +452,7 @@ bool event(const SDL_Event& event){
         selected_room=event.drop.data;
         return true;
     }
-    if(event.type!=SDL_EVENT_KEY_DOWN||event.key.repeat)return false;
-    const auto key=event.key.scancode;
-    if(key!=SDL_SCANCODE_F7&&(key<SDL_SCANCODE_F8||key>SDL_SCANCODE_F12))return false;
-    command=key;
-    return true;
+    return eagler::input::Keyboard().RoomShortcut(event,managed,room_frame,command);
 }
 }
 
