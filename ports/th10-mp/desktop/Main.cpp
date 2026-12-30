@@ -15,7 +15,9 @@
 #include "../web/cpp/platform/Application.hpp"
 #include "../web/cpp/sdl/HostPaths.hpp"
 #include <eagler/netplay/RoomHost.hpp>
+#include <eagler/netplay/RoomRestart.hpp>
 #include <eagler/overlay/RoomChat.hpp>
+#include <eagler/overlay/RoomRestartVote.hpp>
 #include <array>
 #include <eagler/overlay/NativeRoomLink.hpp>
 #include <eagler/presentation/SdlSwapInterval.hpp>
@@ -48,8 +50,8 @@ void application_touch_display(Application*,int);
 #ifdef EAGLER_NATIVE_TOUCH
 void set_touch_volume(int music,int effects,bool committed);
 #endif
-#ifdef __ANDROID__
 void sdl_keys_clear();
+#ifdef __ANDROID__
 void sdl_loop_pause(u32);
 #endif
 void sdl_loop_start(Application* app);
@@ -113,10 +115,61 @@ struct Room {
     std::string lobbyClient, handoffTicket;
     std::unique_ptr<Netplay::NativeLobby> lobby;
     std::unique_ptr<eagler::netplay::RoomHost> roomHost;
+    std::unique_ptr<eagler::netplay::RoomRestart> restart;
 
     bool connect(Application* app) const {
         return multiplayer_configure(app,words.data(),u32(words.size()))&&
             (viewer.empty()?multiplayer_connect(app,relay.c_str()):multiplayer_spectator_connect(app,relay.c_str(),viewer.c_str()));
+    }
+
+    bool reusable(const Application& app,const eagler::io::NativeRuntime& installed) const {
+        // This process keeps its initial DATA stream, font tables and loaded
+        // program. Reopening the installation path could select another build.
+        const auto& runtime=app.state.netplay_runtime;
+        const auto& archive=app.files.resources;
+        return app.startup&&!app.error&&!app.stopped&&archive.stream&&archive.entries&&
+            restart->Loaded(installed.runtimeGeneration)&&runtime.Configured()&&!runtime.Retired()&&
+            !runtime.Playback()&&runtime.CanStart()&&runtime.Setup().playerCount==restart->Players();
+    }
+
+    void vote(Application& app,const eagler::io::NativeRuntime& installed) {
+        auto& runtime=app.state.netplay_runtime;
+        auto& intent=app.state.room_restart;
+        auto* lobby=roomHost->OwnsRoom()?roomHost->Connection():nullptr;
+        if(!runtime.Correcting()&&!runtime.HasRollbackRequest()&&intent.Take(runtime.ConfirmedFrame())&&
+           lobby&&restart->CanRequest()&&reusable(app,installed))
+            lobby->Send({{"type","restart-request"},{"serial",restart->Serial()}});
+        const auto& state=restart->Prompt();
+        eagler::overlay::RoomRestartVote prompt{state.id,state.status,state.accepted,
+            restart->Players(),state.deadline,lobby&&state.canVote};
+#ifdef EAGLER_NATIVE_TOUCH
+        prompt.locale=eagler::touch::Locale();
+#endif
+        eagler::overlay::SetRoomRestartVote(std::move(prompt));
+        const auto answer=eagler::overlay::TakeRoomRestartBallot();
+        if(lobby&&answer&&restart->MayVote(answer->id,SDL_GetTicks()))
+            lobby->Send({{"type","restart-vote"},{"serial",restart->Serial()},{"id",answer->id},
+                         {"accept",answer->accept&&reusable(app,installed)}});
+    }
+
+    bool begin_next(Application& app,u32 previous,const eagler::io::NativeRuntime& installed) {
+        if(!reusable(app,installed))return false;
+        const auto key=relay.find("?run=")!=relay.npos?relay.find("?run="):relay.find("&run=");
+        if(key==relay.npos)return false;
+        const auto end=relay.find('&',key+5);
+        if(relay.substr(key+5,end-(key+5))!=std::to_string(previous))return false;
+        const auto next=std::to_string(restart->Serial());
+        relay.replace(key+5,end-(key+5),next);
+        const auto session=eagler::io::RoomSessionIdentity("th10mp:th10mp-"+restart->Code()+":"+next);
+        words[5]=session[0];
+        words[6]=session[1];
+        sdl_loop_stop();
+        if(!sdl_room_return(&app))return false;
+        app.state.room_restart={true};
+        sdl_keys_clear();
+        eagler::overlay::SetRoomRestartVote({});
+        sdl_loop_start(&app);
+        return true;
     }
 };
 struct Sample {
@@ -197,7 +250,9 @@ Json pack_room_setup(const Json& launch, const eagler::io::NativeRuntime& instal
         words.insert(words.end(),installed.build.begin(),installed.build.end());
     }
     if (room.challenge) words.push_back(room.keepBullets?3u:1u);
-    return room.Setup(std::move(words));
+    auto setup=room.Setup(std::move(words));
+    setup["code"]=launch.at("code");
+    return setup;
 }
 
 Json read_room(const eagler::io::NativeRuntime& installed){
@@ -233,6 +288,9 @@ Room load_room(const eagler::io::NativeRuntime& installed){
     if (!options.roomJson.empty()) {
         room.roomHost=std::make_unique<eagler::netplay::RoomHost>(
             "th10mp",room.relay,data.at("lobbyClientId").get<std::string>(),data.at("run").get<u32>());
+        room.restart=std::make_unique<eagler::netplay::RoomRestart>(data.at("code").get<std::string>(),
+            installed.runtimeGeneration,data.at("lobbyClientId").get<std::string>(),data.at("run").get<u32>(),
+            setup.playerCount,setup.localPlayer,!room.viewer.empty());
     }
     if (data.contains("roomHandoffTicket")) {
         room.handoffTicket=data.at("roomHandoffTicket").get<std::string>();
@@ -305,6 +363,7 @@ void spectator_command(Application* app,SDL_Scancode key){
 
 int run_live(Application* app,Room* room,const eagler::io::NativeRuntime& installed){
     bool join=room!=nullptr;
+    app->state.room_restart.managed=room&&room->roomHost;
     if(join&&!sdl_room_preview(app))return 1;
     if(room&&room->roomHost)
         eagler::overlay::AttachNativeRoomChat(*room->roomHost,(options.content/"unifont.otf").u8string(),eagler::overlay::RoomChatLayout::Cooperative);
@@ -317,6 +376,23 @@ int run_live(Application* app,Room* room,const eagler::io::NativeRuntime& instal
         if(!pump_android_lifecycle())return 1;
 #endif
         const auto now=SDL_GetTicksNS();
+        if(room&&room->roomHost){
+            const u32 serial=room->restart->Serial();
+            room->roomHost->Pump(app->state.netplay_runtime.CanStart(),room->restart.get());
+            if(room->restart->Serial()!=serial){
+                if(!room->begin_next(*app,serial,installed)){
+                    room->roomHost->Finish();
+                    return 1;
+                }
+                join=true;
+                finished=false;
+                command=SDL_SCANCODE_UNKNOWN;
+                nextLinkSample=0;
+                linkHistory={};
+                eagler::overlay::ClearRoomPeerLinks();
+            }
+            room->vote(*app,installed);
+        }
         if(room&&room->roomHost&&now>=nextLinkSample){
             const auto& runtime=app->state.netplay_runtime;
             if(runtime.NetworkEnabled()&&!runtime.Spectator()){
@@ -385,6 +461,7 @@ int run_live(Application* app,Room* room,const eagler::io::NativeRuntime& instal
         if(join&&sdl_room_preview_ready(app)){
             if(!room->connect(app)){
                 std::fprintf(stderr,"Cannot connect th10 room: %s\n",multiplayer_error_detail(app));
+                if(room->roomHost)room->roomHost->Finish();
                 return 1;
             }
             join=false;
@@ -398,7 +475,6 @@ int run_live(Application* app,Room* room,const eagler::io::NativeRuntime& instal
                 std::fputs("Room chat connection handoff failed\n",stderr);
             }
         }
-        if(room&&room->roomHost)room->roomHost->Pump(app->state.netplay_runtime.CanStart());
     }
     if(room&&room->roomHost)room->roomHost->Finish();
     if(app->error){

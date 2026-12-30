@@ -137,7 +137,9 @@ RoomHost::RoomHost(std::string product, std::string gameplayUrl, std::string cli
 
 RoomHost::~RoomHost() = default;
 
-void RoomHost::Pump(bool ready) {
+void RoomHost::Pump(bool ready) { Pump(ready,nullptr); }
+
+void RoomHost::Pump(bool ready, RoomRestart* restarts) {
     const auto now = SDL_GetTicks();
     if ((!ready && !announced_) || now < nextPoll_) return;
     nextPoll_ = now + 16;
@@ -180,11 +182,26 @@ void RoomHost::Pump(bool ready) {
         closed = inbox_->closed;
         inbox_->closed = false;
     }
-    for (const auto& frame : frames) {
-        if (frame.value("type","") == std::string_view("room-handoff-result") &&
+    for (auto& frame : frames) {
+        const auto type=frame.value("type",std::string{});
+        // This mark belongs to the game process, never to a server message.
+        frame.erase("nativeRestart");
+        if (type == "room-handoff-result" &&
             frame.value("ok",false) && frame.value("serial",0u)==serial_) {
             ownsRoom_ = frame.value("owner","") == std::string_view("game");
             returned_ = !ownsRoom_;
+        }
+        // The initial state is sent before the handoff acknowledgement.
+        // Learn the current roster now but never advance until we own it.
+        const bool initial=!returned_ && type=="state" && frame.contains("room") &&
+            frame["room"].contains("startSerial") && frame["room"]["startSerial"]==serial_;
+        if (restarts && (ownsRoom_ || initial) && restarts->ForClient(client_) && restarts->Serial()==serial_ &&
+            restarts->ObserveLobby(frame,lobby_->Settings().adoptedInstance,now)) {
+            serial_=restarts->Serial();
+            // A reconnect can recover the same start through a starting state.
+            frame["type"]="start";
+            frame["serial"]=serial_;
+            frame["nativeRestart"]=true;
         }
         activity.Publish(frame);
     }
@@ -192,6 +209,7 @@ void RoomHost::Pump(bool ready) {
     // socket. Only unexpected loss needs a fresh ticket from the launcher.
     if (closed) {
         lobby_.reset();
+        if (restarts) restarts->Disconnect();
         if (ownsRoom_) {
             ownsRoom_ = false;
             activity.Publish({{"type","room-game-disconnected"},{"serial",serial_}});

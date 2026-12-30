@@ -1,6 +1,7 @@
 #pragma once
 #include <nlohmann/json.hpp>
 #include <algorithm>
+#include <cstdint>
 #include <limits>
 #include <string>
 #include <string_view>
@@ -11,12 +12,23 @@ namespace eagler::netplay {
 // For hosts that retain the lobby socket across a unanimous restart. Each
 // update must be a snapshot from the adopted lobby, never a peer packet.
 class RoomRestart {
+public:
+    struct Ballot {
+        std::string id,status;
+        unsigned accepted=0;
+        std::uint64_t deadline=0;
+        bool canVote=false;
+    };
+
+private:
     std::string code_,generation_,client_;
     unsigned serial_,players_,seat_;
     bool spectator_;
     std::vector<std::string> roster_;
     std::string vote_;
     bool countdown_=false;
+    Ballot ballot_;
+    bool available_=false;
 public:
     RoomRestart(std::string code,std::string generation,std::string client,unsigned serial,
                 unsigned players,unsigned seat,bool spectator)
@@ -27,8 +39,55 @@ public:
     unsigned Serial() const { return serial_; }
     const std::string& Vote() const { return vote_; }
     bool Countdown() const { return countdown_; }
+    unsigned Players() const { return players_; }
+    const std::string& Code() const { return code_; }
+    bool Loaded(std::string_view generation) const { return generation==generation_; }
+    const Ballot& Prompt() const { return ballot_; }
+    bool CanRequest() const { return available_ && !spectator_ && !countdown_ && vote_.empty(); }
+    bool MayVote(std::string_view id,std::uint64_t now) const {
+        return available_ && ballot_.canVote && id==vote_ && now<ballot_.deadline;
+    }
+    void Disconnect() {
+        available_=false;
+        ballot_={};
+    }
 
-    bool Observe(const nlohmann::json& snapshot) {
+    // The adopting socket owns the room code. Only a matching instance from
+    // that socket may confirm a vote or replace the serial held by the game.
+    bool ObserveLobby(const nlohmann::json& frame,const std::string& instance,std::uint64_t now) {
+        if (!frame.contains("type") || (frame["type"]!="state" && frame["type"]!="start")) return false;
+        if (!frame.contains("room") || instance.empty()) return false;
+        const auto& room=frame["room"];
+        if (!room.contains("roomInstance") || room["roomInstance"]!=instance ||
+            !room.contains("startSerial") || !room["startSerial"].is_number_unsigned() ||
+            room["startSerial"]<serial_) return false;
+        if (frame["type"]=="start" && (!frame.contains("serial") ||
+                !frame["serial"].is_number_unsigned() || frame["serial"]!=room["startSerial"])) return false;
+        if (room["startSerial"]!=serial_ && (!room.contains("phase") || room["phase"]!="starting")) return false;
+        Disconnect();
+        bool current=false;
+        if (Observe({{"code",code_},{"room",room},{"start",{{"serial",room["startSerial"]}}}},&current)) return true;
+        if (!current || room["phase"]!="running") return false;
+        available_=room.contains("restartAvailable") && room["restartAvailable"]==true;
+        if (!room.contains("restartVote")) return false;
+        const auto& raw=room["restartVote"];
+        if (!raw.contains("id") || !raw["id"].is_string() || raw["id"]=="" ||
+            !raw.contains("status") || !raw["status"].is_string() ||
+            !raw.contains("remainingMs") || !raw["remainingMs"].is_number_unsigned() ||
+            !raw.contains("accepted") || !raw["accepted"].is_array()) return false;
+        unsigned mask=0;
+        for (const auto& index:raw["accepted"]) {
+            if (!index.is_number_unsigned() || index>=players_ || (mask&(1u<<index.get<unsigned>()))) return false;
+            mask|=1u<<index.get<unsigned>();
+        }
+        ballot_={raw["id"].get<std::string>(),raw["status"].get<std::string>(),
+                 static_cast<unsigned>(raw["accepted"].size()),
+                 now+std::min<std::uint64_t>(20'000,raw["remainingMs"].get<std::uint64_t>()),
+                 available_ && !vote_.empty() && !(mask&(1u<<seat_))};
+        return false;
+    }
+
+    bool Observe(const nlohmann::json& snapshot, bool* current=nullptr) {
         if (code_.empty() || generation_.empty() || client_.empty() || !serial_) return false;
         if (!snapshot.is_object() || !snapshot.contains("room") || !snapshot.contains("code") || snapshot.at("code")!=code_) return false;
         const auto& room=snapshot.at("room");
@@ -57,6 +116,7 @@ public:
         } else if (seat_>=players_ || players[seat_]!=client_) return false;
         if (!roster_.empty() && players!=roster_) return false;
         if (room.at("startSerial")==serial_) {
+            if (current) *current=true;
             if (roster_.empty()) roster_=std::move(players);
             vote_.clear();
             countdown_=false;

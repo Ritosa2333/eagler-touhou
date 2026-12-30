@@ -56,11 +56,15 @@
 
 ### 推把投票
 
-`roomDirectory.restartVote` 声明支持投票，运行连接用 `restartVote=1` 加入。`room.restartAvailable` 表示当前席位和连接满足重开条件。
+`roomDirectory.restartVote` 声明支持投票。网页启动器在运行连接上用 `restartVote=1` 启用游戏内提议。`room.restartAvailable` 表示当前席位和连接满足重开条件。
 
 1. 入座玩家可在等待室发 `restart-request`，携带当前 `serial`。对局中也可由本席信令或游戏 WebSocket 发起，服务端从连接识别对局。
 2. 投票开放 20 秒。各席发送 `restart-vote`，携带 `serial`、投票 `id` 和布尔值 `accept`。读取 `room.restartVote` 的 `status`、`accepted` 和 `remainingMs`。
 3. 全票同意后倒计时 3 秒，服务端重新核对成员和连接。拒绝、超时、离开或交回时取消重开。成功则沿用席位和设置，分配新 `serial`，用 `room.restartFrom` 标记上一局。旁观者按新局重新准入。
+
+TH10 原生多人房间从行为协议 3 起，通过游戏已接管的等待室连接发送提议和选票。暂停菜单的重试和 R 只发起投票，发起人也要单独表态。协议 2 收到同一输入会直接重开，两版必须使用不同的原生兼容代际。制作 Android 房间清单时也要选用对应的已验程序。
+
+原生进程沿用已载入的程序和资源。收到同一房间实例、同一代和原班席位的下一局后，游戏用新局号重新接入，启动器只更新房间状态。结束时仍由原进程交还最新一局。`nativeRestart` 是游戏发给本机启动器的标记，Relay 消息里的同名字段会被丢弃。
 
 ## 玩家输入通道
 

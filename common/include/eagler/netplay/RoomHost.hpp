@@ -15,6 +15,7 @@ public:
     RoomHost(std::string product, std::string gameplayUrl, std::string client, unsigned serial);
     ~RoomHost();
     void Pump(bool ready);
+    void Pump(bool ready, RoomRestart* restarts);
     void Finish();
     // Opt in only when the game retains its own lobby between rounds.
     bool AdoptRestart(RoomRestart& sequence);

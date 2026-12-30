@@ -70,6 +70,38 @@ static void check_terminal_stage(){
     assert(restored.PlaybackFrame(1,8)&&restored.Played(1));
     assert(restored.PlaybackFrame(2,8)&&restored.Played(2)&&restored.Complete());
 }
+static void check_rejected_room_retry(){
+    SessionSetup setup;const std::uint32_t words[]{1,2,1,0,4321,0,0,1,1,0,0};
+    assert(DecodeSessionSetup(setup,words,11));
+    th10::ApplicationConfig options{};th10::u16 keys[9]{};options.initialize(keys);
+    ReplayArchive tape;assert(tape.Begin(setup,options));
+    NetplayRuntime runtime,peer;setup.sessionId=83;assert(runtime.Reset(setup,83));
+    auto other=setup;other.localPlayer=0;assert(peer.Reset(other,83));handshake(runtime,peer);
+    // Shared pause, R held with movement, release, menu Retry with Enter+Z,
+    // then resume on a fresh edge. P1 and P2 must remain independent.
+    const unsigned local[]{8,0,0x4010,0x4020,0,0x1041,0x81,0,1,0x4000};
+    const unsigned recorded[]{8,0,0x10,0x20,0,0x40,0x80,0,1,0x4000};
+    for(unsigned frame=0;frame<std::size(local);++frame){
+        assert(runtime.CaptureLocal(frame,FrameInput(local[frame])));
+        assert(runtime.SubmitRemote(0,frame,FrameInput(1))==RemoteInputResult::Accepted);
+        assert(tape.Stamp(frame,1));
+        if(frame==2)tape.ConsumeRoomRestart(frame,1,0x4000);
+        if(frame==5)tape.ConsumeRoomRestart(frame,1,0x1001);
+        if(frame==9){
+            tape.ConsumeRoomRestart(frame,1,0x4000);
+            assert(tape.Stamp(frame,1)); // corrected before commit
+        }
+        assert(runtime.MarkSimulated(frame,runtime.Prepare(frame))&&tape.Commit(runtime));
+    }
+    std::vector<std::uint8_t> bytes;assert(tape.Encode(bytes));ReplayArchive restored;
+    assert(restored.Load(bytes.data(),bytes.size()));
+    for(unsigned frame=0;frame<std::size(recorded);++frame){
+        const auto* row=restored.PlaybackFrame(frame,1);
+        assert(row&&(*row)[0].buttons==1&&(*row)[1].buttons==recorded[frame]);
+        assert(restored.Played(frame));
+    }
+    assert(restored.Complete()&&restored.Generation()==0);
+}
 static void check_seek_after_generation(){
     SessionSetup setup;const std::uint32_t words[]{1,2,1,0,4321,0,0,1,1,0,0};
     assert(DecodeSessionSetup(setup,words,11));
@@ -343,6 +375,7 @@ static void check_measured_policy(){
     }
 }
 int main(){
+    check_rejected_room_retry();
     check_measured_policy();
     SessionSetup setup;const std::uint32_t words[]{1,2,1,4,1234,0,0,1,1,0,0};
     assert(DecodeSessionSetup(setup,words,11));

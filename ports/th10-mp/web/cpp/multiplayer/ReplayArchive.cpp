@@ -247,14 +247,27 @@ bool ReplayArchive::Stamp(u32 frame,u32 stage){
     if(entry.frame!=Netplay::INVALID_FRAME&&entry.frame!=frame&&entry.frame>=next_)return false;
     entry={frame,(generation_<<8)|stage};return true;
 }
+void ReplayArchive::ConsumeRoomRestart(u32 frame,unsigned seat,u16 pressed){
+    auto& entry=stamps_[frame%stamps_.size()];
+    if(Recording()&&frame!=Netplay::INVALID_FRAME&&entry.frame==frame&&seat<entry.consumed.size())
+        entry.consumed[seat]|=pressed&0x5001;
+}
 bool ReplayArchive::Commit(const NetplayRuntime& runtime){
     if(!Recording())return Playing();
     const auto through=runtime.ConfirmedFrame();
     if(through==Netplay::INVALID_FRAME)return true;
     while(next_<=through){
         const auto& entry=stamps_[next_%stamps_.size()];Netplay::InputReplay::Frame inputs;
-        if(entry.frame!=next_||!runtime.ConfirmedInputs(next_,&inputs)||
-           !tape_.Append(base_+next_,entry.label,inputs.data(),runtime.Config().playerCount))return false;
+        if(entry.frame!=next_||!runtime.ConfirmedInputs(next_,&inputs))return false;
+        // A rejected proposal must not turn into an offline Retry. The stamp
+        // is replaced on correction. Only the confirmed edge and its hold
+        // belong to the room, not other seats or simultaneous controls.
+        if(!next_)heldByRoom_={};
+        for(unsigned i=0;i<runtime.Config().playerCount;++i){
+            heldByRoom_[i]=(heldByRoom_[i]|entry.consumed[i])&inputs[i].buttons;
+            inputs[i].buttons&=~heldByRoom_[i];
+        }
+        if(!tape_.Append(base_+next_,entry.label,inputs.data(),runtime.Config().playerCount))return false;
         ++next_;cursor_=base_+next_;
     }
     return true;

@@ -168,8 +168,20 @@ test('declared native gameplay identity survives binary and transport changes on
     assert.equal(item.runtimeGeneration, 'e5e03c8c0ba2d9cc26bb97137c183b568c540f0fde65b03b4f2fee714036d34c');
     assert.deepEqual(item.buildWords, [0xe5e03c8c, 0x0ba2d9cc, 0x26bb9713, 0x7c183b56]);
   }
-  for (const item of both) assert.deepEqual(await prepareNativeRuntime(item.root, item), item);
-  for (const revision of [0, 3, '1', null]) {
+  // A pause-menu retry used to restart the world immediately. It must not
+  // share a room identity with the clients that wait for an agreed new run.
+  await receipt(host, recipe.product, 3);
+  await assert.rejects(packageNativeRuntimes({...recipe, packages}, output), /Mixed native/);
+  await assert.rejects(packageNativeRuntimes({...recipe,
+    compatibility:{kind:'native', root:updated[0].root, target:updated[0].target}}, output), /conflicts/);
+  await receipt(other, recipe.product, 3);
+  const voting = await packageNativeRuntimes({...recipe, packages}, output);
+  for (const item of voting) {
+    assert.equal(item.runtimeGeneration, '17413f4109cf4c6e117715ba3bc61ce2c19ec96e15ac082a33f13931dfc94f61');
+    assert.deepEqual(item.buildWords, [0x17413f41, 0x09cf4c6e, 0x117715ba, 0x3bc61ce2]);
+  }
+  for (const item of [...both, ...updated, ...voting]) assert.deepEqual(await prepareNativeRuntime(item.root, item), item);
+  for (const revision of [0, 4, '1', null]) {
     await receipt(host, recipe.product, revision);
     await assert.rejects(packageNativeRuntimes(recipe, output), /Unknown native/);
   }

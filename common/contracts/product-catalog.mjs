@@ -585,6 +585,7 @@ export const PRODUCT_GAMES = Object.freeze({
             nativeProtocols: Object.freeze({
                 1: "1ea82b979a6f87bbdc46e3ed9b4d8c3e1ecc86c6c46637fbfff2f256c0f2dfc8",
                 2: "e5e03c8c0ba2d9cc26bb97137c183b568c540f0fde65b03b4f2fee714036d34c",
+                3: "17413f4109cf4c6e117715ba3bc61ce2c19ec96e15ac082a33f13931dfc94f61",
             }),
             spectator: true,
             titleRoomEntry: false,

@@ -64,6 +64,7 @@ public:
     bool Load(const u8*,std::size_t);
     void Clear();
     bool Stamp(u32 localFrame,u32 stage);
+    void ConsumeRoomRestart(u32 frame,unsigned seat,u16 pressed);
     bool Commit(const NetplayRuntime&);
     bool NextGeneration(u32 generation);
     bool CaptureCheckpoint(const ReplayCheckpoint&);
@@ -94,7 +95,9 @@ public:
     const Netplay::InputReplayInfo& Info()const{return tape_.Info();}
 
 private:
-    struct StampEntry {u32 frame=Netplay::INVALID_FRAME,label=0;};
+    using RoomButtons=std::array<u16,Netplay::MAX_PLAYERS>;
+    struct StampEntry {u32 frame=Netplay::INVALID_FRAME,label=0;RoomButtons consumed{};};
+    RoomButtons heldByRoom_{};
     Netplay::InputReplay tape_;
     ReplayDescription description_{};
     std::array<StampEntry,Netplay::INPUT_HISTORY_SIZE> stamps_{};

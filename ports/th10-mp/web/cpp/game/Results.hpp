@@ -65,6 +65,7 @@ struct ResultsEnvironment {
     const double *active_time,*total_time;
     const bool* cheat_movement_used;
     bool repeat(u16 bits) const noexcept {return ((*pressed|*repeated)&bits)!=0;}
+    virtual bool managed_restart(u16) { return false; }
     virtual void sound(i32 id)=0;
     virtual void music_command(i32 command,const char* label)=0;
     virtual void result_music()=0;
