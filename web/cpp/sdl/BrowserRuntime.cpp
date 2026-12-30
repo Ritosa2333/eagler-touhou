@@ -1,5 +1,8 @@
 #include <eagler/presentation/Extrapolation.hpp>
 #include <eagler/input/BrowserGamepad.hpp>
+#ifdef __EMSCRIPTEN__
+#include <eagler/input/BrowserKeyTaps.hpp>
+#endif
 #include <eagler/input/LauncherKeyboard.hpp>
 #include <eagler/input/LauncherGamepad.hpp>
 #include <eagler/input/SdlWindowInput.hpp>
@@ -34,7 +37,12 @@ EM_JS(int, th15_host_has_focus, (), {
  try { return parent.document.hasFocus() && !parent.document.hidden ? 1 : 0; }
  catch (_) { return document.hasFocus() && !document.hidden ? 1 : 0; }
 });
-EM_JS(int, th15_browser_keyboard_owned, (), { return typeof Module.resetBrowserKeyboard === "function"; });
+// A new mapping can arrive without a key event. Retire the old holds and
+// taps before reading keyboard_map, even when the game has no practice UI.
+EM_JS(int, th15_browser_keyboard_owned, (), {
+ globalThis.__eaglerKeyboardInputBridge?.active?.();
+ return typeof Module.resetBrowserKeyboard === "function";
+});
 EM_JS(void, th15_browser_keyboard_reset, (), { Module.resetBrowserKeyboard?.(); });
 #else
 void th15_browser_frame(int,double,unsigned) {}
@@ -45,6 +53,9 @@ void th15_browser_keyboard_reset(){eagler::input::Keyboard().Clear();eagler::inp
 namespace th15::sdl {
 namespace {
 std::unique_ptr<ApplicationState> app;
+#ifdef __EMSCRIPTEN__
+eagler::input::BrowserKeyTaps battle_taps;
+#endif
 std::string last_error;
 struct Key {const char* code;const char* sdl;u32 scan,vk;bool hosted=false;SDL_Scancode native=SDL_SCANCODE_UNKNOWN;};
 #include "../../../portable/input/KeyboardMap.inc"
@@ -84,6 +95,9 @@ bool android_back=false;
 #endif
 // Stage loads retain physical holds and their edge history.
 void clear_inputs(bool preserve_keyboard=false){
+#ifdef __EMSCRIPTEN__
+ battle_taps.Clear();
+#endif
 #ifdef EAGLER_NATIVE_TOUCH
  android_back=false;
 #endif
@@ -125,6 +139,18 @@ touhou::input::TouchState touch_state(){
  value.x=motion.position.x;value.y=motion.position.y;value.fast=float(motion.normal_speed)/128;value.slow=float(motion.focus_speed)/128;
  value.min_x=-184;value.max_x=184;value.min_y=32;value.max_y=432;return value;
 }
+#ifdef __EMSCRIPTEN__
+bool battle_keyboard_active(){
+ if(!running||suspended||loading_held||!app||app->pending_load||app->exiting||
+    app->title||app->ending||!app->session||ThpracUi::captures_game_input())return false;
+ // The deathbomb window still accepts input even when movement is disabled.
+ if(app->progress.replay||(app->pause&&app->pause->state.screen!=PauseScreen::Inactive))return false;
+ const auto* driver=app->session->driver();
+ auto* stage=app->scene();
+ return driver&&driver->input_active()&&stage&&!stage->messages.active()&&
+        !(app->progress.scene_flags&(4|0x70|0x4000|0x10000));
+}
+#endif
 u32 sample_controller(u32& buttons){
  buttons=0;if(!controller)return 0;
  for(int i=0;i<std::min(32,SDL_GetNumJoystickButtons(controller));i++)if(SDL_GetJoystickButton(controller,i))buttons|=1u<<i;
@@ -176,6 +202,9 @@ void poll_events(){
  }
 }
 bool sample_and_tick(){
+#ifdef __EMSCRIPTEN__
+ if(!battle_keyboard_active())battle_taps.Clear();
+#endif
  if(!app)return false;
 #ifdef EAGLER_NATIVE_TOUCH
  native_controls();
@@ -195,6 +224,10 @@ bool sample_and_tick(){
  for(u32 i=0;i<256;i++)keys[i]=keys[i]||sample.keys[i];app->touch={sample.motion,sample.x,sample.y};
  ThpracUi::update_input(*app,keys);
  u32 buttons=0;u32 held=keyboard_keys(keys)|(mappedPad<0?sample_controller(buttons):0);
+#ifdef __EMSCRIPTEN__
+ if(battle_keyboard_active()&&!(held&0x100))held|=battle_taps.Pending(emscripten_get_now());
+ battle_taps.Clear();
+#endif
  if(app->practice.enabled){
   // Map unified browser/touch/controller actions into the native keyboard
   // filter before calculating pressed/repeated edges. GUI sees raw inputs.
@@ -235,7 +268,18 @@ EMSCRIPTEN_KEEPALIVE unsigned th15_frame(){using namespace th15::sdl;return app?
 EMSCRIPTEN_KEEPALIVE int th15_save_scores(){using namespace th15::sdl;return !app||app->save_settings();}
 EMSCRIPTEN_KEEPALIVE int th15_save_replay(unsigned slot,const char* name){using namespace th15::sdl;if(!app||!name||std::strlen(name)>8||slot>=99)return 0;std::array<char,9> text{};std::memcpy(text.data(),name,std::strlen(name));return app->prepare_live_replay(false)&&app->save_slot(slot,text);}
 EMSCRIPTEN_KEEPALIVE int th15_validate_file(unsigned kind,const unsigned char* data,unsigned size){if(kind==0){th15::ScoreFile file;return file.open(data,size);}if(kind==1){th15::Replay file;return file.open(data,size);}if(kind==2){th15::GameConfig file;return file.open(data,size);}if(kind==3){th15::CheckpointFile file;return file.open(data,size);}return 0;}
+#ifdef __EMSCRIPTEN__
+EMSCRIPTEN_KEEPALIVE void th15_browser_key(unsigned scan,unsigned down,unsigned synthetic){
+ using namespace th15::sdl;
+ // Only directions, Shift, Z and X can produce a deferred battle action.
+ battle_taps.Set(keyboard_map,scan,down!=0,!synthetic&&battle_keyboard_active(),emscripten_get_now(),th15::keyboard_keys,0xfbu);
+}
+// Keep the two-argument ABI used by standalone pages and existing hosts.
+EMSCRIPTEN_KEEPALIVE void th15_key(unsigned scan,unsigned down){th15_browser_key(scan,down,0);}
+EMSCRIPTEN_KEEPALIVE void th15_clear_key_taps(){th15::sdl::battle_taps.Clear();}
+#else
 EMSCRIPTEN_KEEPALIVE void th15_key(unsigned scan,unsigned down){for(auto& key:th15::sdl::keyboard_map)if(key.scan==scan)key.hosted=down!=0;}
+#endif
 EMSCRIPTEN_KEEPALIVE void th15_keys_clear(){th15::sdl::clear_inputs();}
 EMSCRIPTEN_KEEPALIVE void th15_music_enabled(unsigned enabled){using namespace th15::sdl;music_enabled=enabled!=0;if(app){app->audio_device.music_enabled=music_enabled;app->audio_device.refresh_volume();}}
 #ifdef EAGLER_NATIVE_TOUCH
