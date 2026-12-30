@@ -132,7 +132,11 @@ export function createUserFiles({root, replayRoot = root, saves, replayExtension
   function manageFiles(store, message, canWrite) {
     return fileCommand(store, message, {canWrite, validateReplay, rejectExistingReplay});
   }
-  return {userPath, openUserFiles, manageFiles};
+  function canWriteInViewer(path, options) {
+    return path.startsWith(replayPrefix) && options.replayViewer === true &&
+      !options.netplayMode && !options.netplayUrl && !options.netplaySpectator && !options.multiplayerPreflight;
+  }
+  return {userPath, openUserFiles, manageFiles, canWriteInViewer};
 }
 
 export async function fileCommand(store, message, {canWrite, validateReplay, rejectExistingReplay = false} = {}) {

@@ -2,7 +2,7 @@ import {mountGameFps} from './pc98-game-fps.mjs';
 import {installRuntimeFonts} from './runtime-fonts.mjs';
 import {ManagedContent} from './managed-data.mjs';
 import {managedInput} from './managed-input.mjs';
-import {openUserFiles,manageFiles} from './managed-storage.mjs';
+import {openUserFiles,manageFiles,canWriteInViewer} from './managed-storage.mjs';
 import {createDirectInputBridge} from './direct-input-bridge.mjs';
 import {availableStoryLanguages,storyLanguages} from './story-languages.mjs';
 const protocol='eagler-touhou/1',game='th03';
@@ -41,8 +41,7 @@ function live(message){
   }return true;
 }
 globalThis.__eaglerDirectInputBridge=createDirectInputBridge({protocol,game,epoch,origin:location.origin,ready:()=>ready&&inputActive(),dispatch:live});
-globalThis.__eaglerPC98FileCommands=message=>manageFiles(store,message,path=>
-  !launched||(options.replayViewer===true&&!options.netplayUrl&&!options.netplaySpectator&&!options.multiplayerPreflight&&path.startsWith('replay/')));
+globalThis.__eaglerPC98FileCommands=message=>manageFiles(store,message,path=>!launched||canWriteInViewer(path,options));
 let playerApi,content;
 const installedLanguage=id=>availableStoryLanguages(content.files).some(item=>item.id===id);
 const previewLanguage=()=>installedLanguage(language)?language:'ja';

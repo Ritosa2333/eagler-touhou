@@ -259,7 +259,7 @@ for (const game of ['th01', 'th02', 'th03', 'th04']) {
       const {encodeReplay} = await import('../../ports/th03/web/native-replay.mjs');
       const bytes = [...await encodeReplay([[0,0]], multiplayer, Uint8Array.of(1))];
       const path = 'replay/one.th03r';
-      for (const options of [{}, {netplayUrl:'wss://example.invalid'}, {netplaySpectator:true}, {multiplayerPreflight:true}]) {
+      for (const options of [{}, {replayViewer:'true'}, {netplayMode:'lan'}, {netplayUrl:'wss://example.invalid'}, {netplaySpectator:true}, {multiplayerPreflight:true}]) {
         const f = await setup();
         assert.equal((await f.configure({replayViewer:true, ...options})).ok, true);
         assert.equal((await f.rpc('launch')).ok, true);

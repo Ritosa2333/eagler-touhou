@@ -1,6 +1,6 @@
 import {createUserFiles} from '../../../common/families/pc98/user-files.mjs';
 
-export const {openUserFiles, userPath, manageFiles} = createUserFiles({
+export const {openUserFiles, userPath, manageFiles, canWriteInViewer} = createUserFiles({
   root:'/savesth03', saves:['YUME.NEM','YUME.CFG','PODD.CFG'], replayExtension:'.th03r',
   rejectExistingReplay:true,
   async validateReplay(bytes) {

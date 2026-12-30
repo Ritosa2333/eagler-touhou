@@ -2,7 +2,7 @@ import {setManagedBgmVersion} from './bgm-version.js';
 import {mountGameFps} from './pc98-game-fps.mjs';
 import {ManagedContent,installManagedWorkers} from './managed-data.mjs';
 import {managedInput} from './managed-input.mjs';
-import {openUserFiles,manageFiles} from './managed-storage.mjs';
+import {openUserFiles,manageFiles,canWriteInViewer} from './managed-storage.mjs';
 import {createDirectInputBridge} from './direct-input-bridge.mjs';
 const protocol='eagler-touhou/1',game='th04';
 const query=new URL(location.href).searchParams,epoch=Number(query.get('runtimeEpoch'));
@@ -25,7 +25,7 @@ function live(message){
   }return true;
 }
 globalThis.__eaglerDirectInputBridge=createDirectInputBridge({protocol,game,epoch,origin:location.origin,ready:()=>ready&&launched,dispatch:live});
-globalThis.__eaglerPC98FileCommands=message=>manageFiles(store,message,path=>!launched||(options.replayViewer&&path.startsWith('replay/')));
+globalThis.__eaglerPC98FileCommands=message=>manageFiles(store,message,path=>!launched||canWriteInViewer(path,options));
 let playerApi,content;
 let queue=Promise.resolve();
 async function command(message){

@@ -6,7 +6,7 @@ import {mountManagedPractice} from './pc98-practice.mjs';
 import {Fat12} from './solo-fat12.js';
 import {decodeExternalReplay} from './replay/external-codec.js';
 import {downloadReplay} from './replay/download.js';
-import {manageFiles,userPath} from './managed-storage.mjs';
+import {userPath} from './managed-storage.mjs';
 
 const host=document.getElementById('game'),input=globalThis.__eaglerPC98Input;
 const nativeKeys=[['ArrowUp',1,38],['ArrowDown',2,40],['ArrowLeft',4,37],['ArrowRight',8,39],['KeyX',16,88],['KeyZ',32,90],['ShiftLeft',64,16],['Escape',128,27],['Enter',256,13]];
@@ -149,7 +149,7 @@ export const managedAPI={
   saveRecording,
   async files(message){
     if(['sync','list','read'].includes(message.command))await syncFiles();
-    return manageFiles(globalThis.__eaglerPC98Files,message,path=>!emulator||(playback&&path.startsWith('replay/')));
+    return globalThis.__eaglerPC98FileCommands(message);
   },
   async playback(message){
     if(message.action==='inspect'||message.action==='open'){
