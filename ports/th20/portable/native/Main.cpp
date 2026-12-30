@@ -6,10 +6,12 @@
 #include <eagler/input/LauncherTouch.hpp>
 #include <eagler/input/SdlWindowInput.hpp>
 #include <eagler/presentation/FrameDeadline.hpp>
+#include <eagler/presentation/LauncherPresentation.hpp>
 #include <eagler/presentation/SdlAndroidLifecycle.hpp>
 #include <eagler/presentation/SdlFullscreen.hpp>
 #include <wasm-rt-impl.h>
 #include <atomic>
+#include <optional>
 
 namespace {
 using namespace eagler;
@@ -66,7 +68,8 @@ bool prepare(w2c_env& host, int argc, char** argv) {
     return true;
 }
 
-int play(w2c_env& h) {
+int play(w2c_env& h, presentation::LauncherPresentation& launch) {
+    if (!launch.Ok()) return 1;
     auto* game = &h.game;
     auto* window = h.window;
     presentation::SdlFullscreen fullscreen;
@@ -89,6 +92,7 @@ int play(w2c_env& h) {
     w2c_th20_th20_set_volume(game, music, effects);
     volume = w2c_th20_th20_get_volume(game);
     const bool trace = SDL_GetHintBoolean("EAGLER_TH20_TRACE", false);
+    bool waitingForTitle = true;
     w2c_th20_sdl_loop_start(game);
     while (!h.quitting) {
 #ifdef __ANDROID__
@@ -137,7 +141,13 @@ int play(w2c_env& h) {
         sample(game);
         const auto presented = h.swaps;
         const int result = static_cast<int>(w2c_th20_th20_display_frame(game, SDL_GetTicksNS() / 1000000.));
-        if (h.videoFailed || !touch::Healthy() || result < 0) return 1;
+        // The startup scene swaps its own loading animation. The title page
+        // stays at -1 until the menu controller actually exists.
+        if (waitingForTitle && h.swaps != presented && h.at<int>(w2c_th20_sdl_game_status(game), 10)[3] >= 0) {
+            waitingForTitle = false;
+            launch.Presented();
+        }
+        if (!launch.Ok() || h.videoFailed || !touch::Healthy() || result < 0) return 1;
         if (result) return 0;
         const auto nextVolume = w2c_th20_th20_get_volume(game);
         if (nextVolume != volume) {
@@ -152,7 +162,7 @@ int play(w2c_env& h) {
     return 0;
 }
 
-int run(w2c_env& host) {
+int run(w2c_env& host, std::optional<presentation::LauncherPresentation>& launch) {
     auto* game = &host.game;
     const auto trap = wasm_rt_impl_try();
     if (trap != WASM_RT_TRAP_NONE) {
@@ -175,7 +185,7 @@ int run(w2c_env& host) {
         (host.launch.language.empty() && host.launch.save.ends_with("/chs/"));
     if (!w2c_th20_sdl_game_open(game, chinese, static_cast<u32>(SDL_GetTicksNS())) || !host.window || !host.context)
         return 1;
-    const auto result = play(host);
+    const auto result = play(host, launch.emplace());
 #ifdef __ANDROID__
     // The controller and save manager both commit progress during shutdown.
     presentation::NotifyAndroidGameClosing();
@@ -198,7 +208,9 @@ int main(int argc, char** argv) {
     wasm_rt_init();
     int result = 1;
     try {
-        result = run(host);
+        // Keep the receipt alive across the wasm trap handler in run().
+        std::optional<eagler::presentation::LauncherPresentation> launch;
+        result = run(host, launch);
         if (result) SDL_LogError(SDL_LOG_CATEGORY_APPLICATION, "TH20 stopped: %s", SDL_GetError());
     } catch (const std::exception& error) {
         SDL_LogError(SDL_LOG_CATEGORY_APPLICATION, "TH20 host: %s", error.what());
