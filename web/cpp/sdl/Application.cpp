@@ -945,7 +945,7 @@ void neutralize_live_touch(){
     if(app.session.battle)app.session.battle->player_input.movement.touch_mode=0;
 #endif
 }
-void clear_inputs(){
+void reset_input_state(bool focus_loss){
 #ifdef __ANDROID__
     android_back=false;
 #endif
@@ -957,8 +957,12 @@ void clear_inputs(){
     browser::ThpracUi::cancel_pointer();
     app.session.practice.input.reset();
 #endif
-    th11_reset_browser_keyboard();eagler::input::ResetGameKeyboard();for(auto& k:keyboard_map)k.hosted=false;previous_scans.fill(0);gestures.reset();neutralize_live_touch();
+    th11_reset_browser_keyboard();
+    if(focus_loss)eagler::input::ResetGameKeyboardOnFocusLoss();
+    else eagler::input::ResetGameKeyboard();
+    for(auto& k:keyboard_map)k.hosted=false;previous_scans.fill(0);gestures.reset();neutralize_live_touch();
 }
+void clear_inputs(){reset_input_state(false);}
 void touch_event(int type,int id,float x,float y){
 #ifdef EAGLER_NATIVE_TOUCH
     if(eagler::touch::SyncControls(gestures))neutralize_live_touch();
@@ -1035,7 +1039,7 @@ void poll_input_events(){
 #ifdef __EMSCRIPTEN__
         if(event.type==SDL_EVENT_WINDOW_FOCUS_LOST)eagler::input::HandleBrowserFocusLoss(clear_inputs);
 #else
-        if(event.type==SDL_EVENT_WINDOW_FOCUS_LOST)clear_inputs();
+        if(event.type==SDL_EVENT_WINDOW_FOCUS_LOST)reset_input_state(true);
 #endif
         else if(event.type==SDL_EVENT_JOYSTICK_ADDED)add_controller(event.jdevice.which);
         else if(event.type==SDL_EVENT_JOYSTICK_REMOVED&&controller&&SDL_GetJoystickID(controller)==event.jdevice.which){SDL_CloseJoystick(controller);controller=nullptr;int count=0;auto* ids=SDL_GetJoysticks(&count);for(int i=0;i<count;++i)add_controller(ids[i]);SDL_free(ids);}
