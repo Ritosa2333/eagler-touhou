@@ -89,6 +89,7 @@ export async function nativeRoom({
     }
     if (settlement) assert.ok(players===2 && !webSeat && !inputStall && !restartProgress,
         'Settlement requires two native players in one uninterrupted run');
+    const pauseBeforeViewer=settlement?.pauseExit && settlement.pauseBeforeViewer;
     if (settlement?.pauseExit) {
         assert.ok(checkRecordingSlots && ['th15','th17'].includes(game));
         spectatorProgress=line=>{
@@ -154,7 +155,7 @@ export async function nativeRoom({
         const record=line=>{
             peer.recording?.observe(line);
             peer.frame=frameOf(line,seat)??peer.frame;
-            if (settlement && !spectator) {
+            if (settlement && (!spectator || pauseBeforeViewer)) {
                 const match=/\b(TH\d+)_ROOM_RESULTS (\d+)(?: score=(-?\d+))?$/.exec(line);
                 if (match && match[1]===game.toUpperCase()) {
                     peer.result=Number(match[2]);
@@ -225,7 +226,6 @@ export async function nativeRoom({
         input(peer.display,'keyup',key);
     }
     async function pauseExit() {
-        await wait(()=>peers.every(p=>p.frame>=320),'active combat before shared pause',gameplayTimeout);
         // Keep each edge shorter than menu auto-repeat (26 ticks at
         // 60 Hz), with a separate neutral interval for software rendering.
         const tap=async(seat,key,settle=1100)=>{
@@ -234,7 +234,10 @@ export async function nativeRoom({
         };
         // TH15 accepts menu edges from either pilot. TH17 follows P1.
         const driver=game==='th15'?1:0;
-        await tap(0,'Escape',3300);
+        if (!pauseBeforeViewer) {
+            await wait(()=>peers.every(p=>p.frame>=320),'active combat before shared pause',gameplayTimeout);
+            await tap(0,'Escape',3300);
+        }
         await tap(driver,'Down');
         await tap(0,'Down');
         await tap(0,'z',5800);
@@ -300,6 +303,10 @@ export async function nativeRoom({
             await wait(()=>viewer.done,'spectator return',settlement?.pauseExit?90000:15000);
             returned(viewer);
             if (settlement?.pauseExit) verifyViewerRecordings(viewer.save);
+            if (pauseBeforeViewer) {
+                assert.equal(viewer.result,peers[0].result,'Spectator ended on a different frame');
+                assert.equal(viewer.resultScore,peers[0].resultScore,'Spectator ended with a different score');
+            }
         }
         viewer.back.send({type:'leave-spectator'});
         await wait(()=>viewer.back.state?.room.spectators.every(s=>s.clientId!==viewer.client),'spectator left');
@@ -365,6 +372,10 @@ export async function nativeRoom({
             console.log(game,'verified',stallRoute,'route for run',serial);
             await interrupt(false);
         }
+        if (pauseBeforeViewer) await pauseBeforeViewer({
+            delay, tap:(seat,key,ms)=>tapKey(peers[seat],key,ms),
+            waitForFrame:n=>wait(()=>peers.every(p=>p.frame>=n),'combat frame '+n,gameplayTimeout),
+        });
         if (spectatorProgress) await visit(generation,env);
         if (webSeat?.watch) await visit(generation,env,webSeat.watch);
 
@@ -404,7 +415,7 @@ export async function nativeRoom({
             peers.every(q=>{ const seat=p.back.state.room.seats[q.seat]; return seat?.clientId===q.client && !seat.offline; })),'all original seats');
         for (const p of nativePeers) {
             p.recording?.verify();
-            checkSave?.(p.save);
+            checkSave?.(p.save,p.seat,p.resultScore);
         }
         console.log(game, 'frames', ...peers.map(p=>p.frame), departing+' left first, all games exited normally and returned their seats');
     } finally {
