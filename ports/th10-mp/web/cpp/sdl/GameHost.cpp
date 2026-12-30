@@ -167,7 +167,7 @@ EAGLER_WASM_EXPORT("sdl_native_input") void sdl_native_input(Application* app){
 #endif
 #ifndef __EMSCRIPTEN__
         desktop::handle_event(event);
-        if(event.type==SDL_EVENT_WINDOW_FOCUS_LOST)eagler::input::ResetGameKeyboard();
+        if(event.type==SDL_EVENT_WINDOW_FOCUS_LOST)eagler::input::ResetGameKeyboardOnFocusLoss();
         eagler::input::Keyboard().Handle(event);
         eagler::input::Gamepads().Handle(event);
 #endif
