@@ -4,6 +4,8 @@
 
 namespace soew::portable {
 inline std::filesystem::path content, save, replay;
+void PrepareReplay(const std::filesystem::path& path);
+bool ReplayFailed();
 #ifdef _WIN32
 void* LockReplays(const std::filesystem::path& path);
 void UnlockReplays(void* handle);

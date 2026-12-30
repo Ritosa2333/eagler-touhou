@@ -1,0 +1,7 @@
+include_guard(GLOBAL)
+find_package(ZLIB REQUIRED)
+add_library(eagler_pc98_replay STATIC "${CMAKE_CURRENT_LIST_DIR}/Replay.cpp")
+set_property(TARGET eagler_pc98_replay PROPERTY POSITION_INDEPENDENT_CODE ON)
+target_compile_features(eagler_pc98_replay PUBLIC cxx_std_20)
+target_include_directories(eagler_pc98_replay PUBLIC "${CMAKE_CURRENT_LIST_DIR}" "${CMAKE_CURRENT_LIST_DIR}/../../../include")
+target_link_libraries(eagler_pc98_replay PUBLIC nlohmann_json::nlohmann_json PRIVATE ZLIB::ZLIB)

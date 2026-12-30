@@ -13,8 +13,9 @@ class Room;
 struct Options {
     Room* room=nullptr;
     bool allowRoom=false,launcherRoom=false;
+    bool allowReplay = false;
     std::string roomJson;
-    std::filesystem::path content, archive, save;
+    std::filesystem::path content, archive, save, replay;
     std::string touchConfig, fonts, language = "ja";
     bool fullscreen = false, vsync = true, music = true, alwaysHitbox = false;
 };

@@ -120,8 +120,10 @@ bool ParseOptions(Options& options, int argc, char** argv) {
             if (key == "--content") options.content = Utf8Path(value);
             else if (key == "--archive") options.archive = Utf8Path(value);
             else if (key == "--save") options.save = Utf8Path(value);
+            else if (key == "--replay" && options.allowReplay && options.replay.empty() && *value)
+                options.replay = Utf8Path(value);
 #ifdef __ANDROID__
-            else if (key == "--room-json" && options.allowRoom && options.roomJson.empty()) options.roomJson=value;
+            else if (key == "--room-json" && options.allowRoom && options.roomJson.empty() && *value) options.roomJson=value;
 #endif
             else if (key == "--touch-config") options.touchConfig = value;
             else if (key == "--fonts") options.fonts = value;
@@ -129,16 +131,17 @@ bool ParseOptions(Options& options, int argc, char** argv) {
             else return false;
         }
     }
+    if (!options.replay.empty() && (options.launcherRoom || !options.roomJson.empty())) return false;
     return !options.content.empty() || !options.archive.empty();
 }
 
 void ResolvePaths(Options& options, const char* game) {
-    if (options.save.empty()) {
+    if (options.replay.empty() && options.save.empty()) {
         auto path = Own<SDL_free>(SDL_GetPrefPath("Eagler", game));
         Require(path != nullptr);
         options.save = Utf8Path(path.get());
     }
-    fs::create_directories(options.save);
+    if (options.replay.empty()) fs::create_directories(options.save);
     if (options.fonts.empty()) {
         const auto root = options.content / "fonts";
         if (fs::is_regular_file(root / "codepages.bin")) options.fonts = Utf8(root);

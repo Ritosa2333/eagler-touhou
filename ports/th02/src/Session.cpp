@@ -287,6 +287,10 @@ public:
 
 int Play(pc98::Options options, bool coop) {
     const char* id = coop ? "th02mp" : "th02";
+    if (coop && !options.replay.empty()) throw std::runtime_error("TH02 replays require solo mode");
+    PrepareReplay(options.replay);
+    pc98::Content replayProfile;
+    if (!options.replay.empty()) options.save = replayProfile.Workspace();
     pc98::ResolvePaths(options,id);
     pc98::Content package;
     content = package.Open(options.archive.empty() ? options.content : options.archive, "th02", "native/content/");
@@ -306,6 +310,6 @@ int Play(pc98::Options options, bool coop) {
     Session game(host,coop,options);
     pc98::Run(game,options,{id,double(pc98_refresh_den)/pc98_refresh_num,
                            {SDL_AUDIO_S16,2,48000},640,400,SDL_PIXELFORMAT_XRGB8888});
-    return 0;
+    return !options.replay.empty() && ReplayFailed() ? 1 : 0;
 }
 }
