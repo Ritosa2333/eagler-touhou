@@ -89,12 +89,14 @@ const games=available.filter(id=>!isMultiplayerProductId(id)).map(id=>{
     Number.isInteger(number)?'windows':'spin-off';
   const filePolicy=product=>{
     const policy=replayStorageLocation(product);
+    const mpExtensions=isMultiplayerProductId(product)?game.replay.nativeMultiplayerExtensions:undefined;
     return {namespace:policy.database.slice(1),prefix:policy.prefix,
       sharedExtensionSlot:policy.sharedExtensionSlot,
       slotPrefix:policy.prefix===game.replay.prefix?game.replay.slotPrefix:null,
       slots:game.replay.slots??0,
       filename:game.replay.naming==='filename',
-      extensions:game.replay.extensions??(product==='th12mp'?['rpy']:['rpy','rpyx']),
+      directory:game.replay.nativeDirectory,
+      extensions:mpExtensions??game.replay.extensions??(product==='th12mp'?['rpy']:['rpy','rpyx']),
       legacyPrefix:product==='th15mp'?game.replay.prefix:null};
   };
   const mp=available.find(product=>isMultiplayerProductId(product)&&gameIdForProduct(product)===id);

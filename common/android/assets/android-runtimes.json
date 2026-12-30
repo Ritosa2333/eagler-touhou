@@ -3,27 +3,27 @@
   "runtimes": {
     "th01": {
       "game": "th01", "target": "th01", "room": "none",
-      "launch": { "vsync": true, "desktopTouch": true }
+      "launch": { "vsync": true, "desktopTouch": true, "replayFile": true }
     },
     "th01mp": {
       "game": "th01", "target": "th01-mp", "room": "required", "source": "th01",
-      "launch": { "vsync": true, "desktopTouch": true }
+      "launch": { "vsync": true, "desktopTouch": true, "replay": false }
     },
     "th02": {
       "game": "th02", "target": "th02", "room": "none",
-      "launch": { "hitbox": true, "vsync": true, "desktopTouch": true }
+      "launch": { "hitbox": true, "vsync": true, "desktopTouch": true, "replayFile": true }
     },
     "th02mp": {
       "game": "th02", "target": "th02-mp", "room": "required", "source": "th02",
-      "launch": { "hitbox": true, "vsync": true, "desktopTouch": true }
+      "launch": { "hitbox": true, "vsync": true, "desktopTouch": true, "replay": false }
     },
     "th03": {
       "game": "th03", "target": "th03", "room": "none",
-      "launch": { "hitbox": true, "vsync": true, "desktopTouch": true }
+      "launch": { "hitbox": true, "vsync": true, "desktopTouch": true, "replayFile": true }
     },
     "th03mp": {
       "game": "th03", "target": "th03-mp", "room": "required", "source": "th03",
-      "launch": { "vsync": true, "desktopTouch": true }
+      "launch": { "vsync": true, "desktopTouch": true, "replayFile": true }
     },
     "th04": {
       "game": "th04", "target": "th04", "room": "none",

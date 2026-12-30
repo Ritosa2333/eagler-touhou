@@ -231,6 +231,24 @@ class AndroidRuntimeLibraries(unittest.TestCase):
         with self.assertRaisesRegex(ValueError, "single options"):
             check(False, flags=["stale"])
 
+    def test_replay_support_and_file_selection_match_the_runtime(self):
+        def check(options, **profile):
+            catalog = {"demo": {"game": "demo", "target": "demo", "room": "none", "launch": options}}
+            single = {"target": "demo", "flags": [], **profile}
+            game = {"id": "demo", "settings": {"nativeLaunch": {"single": single}}}
+            with ZipFile(io.BytesIO(), "w") as package:
+                package.writestr("assets/flutter_assets/assets/game_catalog.json", json.dumps([game]))
+                apk["check_launch_options"](package, catalog, ["demo"])
+
+        check({})
+        check({"replay": {"timing": "paced"}})
+        check({"replay": False}, supportsReplay=False)
+        check({"replayFile": True}, flags=["replayFile"])
+        for options, profile in (({"replay": False}, {}), ({"replay": False}, {"supportsReplay": 0}),
+                                 ({}, {"supportsReplay": False}), ({"replayFile": True}, {})):
+            with self.subTest(options=options, profile=profile), self.assertRaisesRegex(ValueError, "stale Flutter"):
+                check(options, **profile)
+
     def test_gradle_unstripped_outputs_are_pinned_to_the_configured_abi_directory(self):
         symbols = {"libsample.so": [], "libSDL3.so": ["SDL_Init"], "libSDL3_image.so": ["IMG_Load_IO"],
                    "libSDL3_ttf.so": ["FT_Init_FreeType", "TTF_Init", "hb_buffer_create"]}

@@ -5,7 +5,10 @@ import 'dart:typed_data';
 import 'package:archive/archive_io.dart';
 import 'package:crypto/crypto.dart';
 
-import 'package:touhouonline/features/th09/data/th09_replay_match.dart' show th09ReplayMetadataLimit;
+import 'package:touhouonline/features/th09/data/th09_replay_match.dart'
+    show th09ReplayMetadataLimit;
+
+part 'soew_replay.dart';
 
 const storedFileLimit = 64 * 1024 * 1024;
 const replayArchiveLimit = 128 * 1024 * 1024;
@@ -86,6 +89,19 @@ class GameFileError implements Exception {
 
   @override
   String toString() => 'GameFileError(${issue.name})';
+}
+
+Future<void> verifyReplayFiles(String game, Map<String, String> files) async {
+  final paths = [
+    for (final entry in files.entries)
+      if (entry.key.toLowerCase().endsWith('.rep')) entry.value,
+  ];
+  if (paths.isEmpty) return;
+  await Isolate.run(() {
+    for (final path in paths) {
+      _checkRep(game, path);
+    }
+  });
 }
 
 Future<Map<String, String>> extractGameZip({

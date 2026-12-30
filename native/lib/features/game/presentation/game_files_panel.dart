@@ -191,18 +191,19 @@ class _GameFilesPanelState extends State<GameFilesPanel> {
           ),
         ],
       ),
-      (
-        GameUserFileKind.replay,
-        strings.gameReplay,
-        [
-          (
-            Icons.download,
-            strings.gameDownload,
-            () => _perform(() => _export(GameUserFileKind.replay)),
-          ),
-          (Icons.folder_open_outlined, strings.gameManage, _manage),
-        ],
-      ),
+      if (widget.workspace.replay.extensions.isNotEmpty)
+        (
+          GameUserFileKind.replay,
+          strings.gameReplay,
+          [
+            (
+              Icons.download,
+              strings.gameDownload,
+              () => _perform(() => _export(GameUserFileKind.replay)),
+            ),
+            (Icons.folder_open_outlined, strings.gameManage, _manage),
+          ],
+        ),
       if (widget.workspace.catalog.hints.isNotEmpty)
         (
           GameUserFileKind.hint,

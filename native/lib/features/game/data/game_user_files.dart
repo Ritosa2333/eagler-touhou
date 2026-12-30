@@ -44,6 +44,7 @@ class GameUserFiles {
     if (catalog == null) return null;
     final replay = multiplayer ? catalog.multiplayer : catalog.normal;
     if (replay == null) return null;
+    final profile = game.settings.runtime(multiplayer, replay: true);
     return GameFileWorkspace._(
       this,
       game.id,
@@ -51,6 +52,9 @@ class GameUserFiles {
       replay,
       language,
       multiplayer,
+      game.id == 'th09' ||
+          replay.extensions.isNotEmpty &&
+              profile?.flags.contains('replayFile') == true,
     );
   }
 
@@ -76,6 +80,7 @@ class GameFileWorkspace {
     this.replay,
     this.language,
     this.multiplayer,
+    this.canPlayReplay,
   );
 
   final GameUserFiles _owner;
@@ -84,6 +89,7 @@ class GameFileWorkspace {
   final ReplayCatalog replay;
   final String language;
   final bool multiplayer;
+  final bool canPlayReplay;
 
   bool get supportsFolders => game == 'th09';
   bool get supportsMatchArchives => game == 'th09' && multiplayer;
@@ -162,6 +168,7 @@ class GameFileWorkspace {
       staging.uri.resolveUri(Uri(pathSegments: [name])),
     );
     await replayFile.writeAsBytes(bytes, flush: true);
+    await verifyReplayFiles(game, {name: replayFile.path});
     return use(replayFile, () => _owner._exporter(name, replayFile));
   });
 
@@ -196,11 +203,14 @@ class GameFileWorkspace {
       final dot = source.name.lastIndexOf('.');
       final ext = dot > 0 ? source.name.substring(dot + 1).toLowerCase() : '';
       if (!extensions(kind).contains(ext)) {
-        {
-          throw const GameFileError(GameFileIssue.wrongGameFormat);
-        }
+        throw const GameFileError(GameFileIssue.wrongGameFormat);
       }
       final archive = ext == 'zip';
+      if (!archive &&
+          kind == GameUserFileKind.replay &&
+          (source.name.contains('/') || !isGameFilePath(source.name))) {
+        throw const GameFileError(GameFileIssue.invalidPath);
+      }
       final sourceFile = File.fromUri(staging.uri.resolve('input'));
       await _copyInput(
         source,
@@ -228,6 +238,7 @@ class GameFileWorkspace {
         files = {source.name: sourceFile.path};
       }
 
+      if (kind == GameUserFileKind.replay) await verifyReplayFiles(game, files);
       final occupied = kind == GameUserFileKind.replay
           ? (await _replays(
               root,
@@ -250,7 +261,7 @@ class GameFileWorkspace {
           GameUserFileKind.hint => catalog.hints.first,
           GameUserFileKind.replay => _allocateReplay(entry.key, occupied),
         };
-        pending[target] = File(entry.value);
+        pending[_localPath(target)] = File(entry.value);
         installed.add(target);
         final metadataPath = matchMetadata
             ? files[th09ReplayMetadataPath(entry.key)]
@@ -261,9 +272,8 @@ class GameFileWorkspace {
             final copy = File.fromUri(
               staging.uri.resolve('match-${installed.length}'),
             );
-            pending[th09ReplayMetadataPath(target)] = await metadata.copy(
-              copy.path,
-            );
+            final sidecar = th09ReplayMetadataPath(target);
+            pending[_localPath(sidecar)] = await metadata.copy(copy.path);
           }
         }
       }
@@ -277,6 +287,20 @@ class GameFileWorkspace {
     }),
   );
 
+  // Manager paths and exported ZIPs use replay/ even if the native title
+  // stores its slots under a different directory.
+  String _localPath(String path) {
+    if (path != 'replay' && !path.startsWith('replay/')) return path;
+    final folder = replay.directory;
+    if (!isGameFilePath(folder) || folder.contains('/')) {
+      throw const GameFileError(GameFileIssue.invalidPath);
+    }
+    return path.replaceFirst('replay', folder);
+  }
+
+  Future<File> _localFile(Directory root, String path) async =>
+      File.fromUri(await _checkedLocation(root, _localPath(path)));
+
   Future<List<ReplayEntry>> replays() =>
       _owner._run(() async => _replays(await directory()));
 
@@ -284,7 +308,8 @@ class GameFileWorkspace {
     Directory root, {
     bool includeMatches = true,
   }) async {
-    final uri = await _checkedLocation(root, 'replay', directory: true);
+    final location = _localPath('replay');
+    final uri = await _checkedLocation(root, location, directory: true);
     final folder = Directory.fromUri(uri);
     if (!await folder.exists()) return [];
     final rows = <ReplayEntry>[];
@@ -322,9 +347,7 @@ class GameFileWorkspace {
 
   Future<File?> _matchSidecar(Directory root, String path) async {
     if (!supportsMatchArchives) return null;
-    final file = File.fromUri(
-      await _checkedLocation(root, th09ReplayMetadataPath(path)),
-    );
+    final file = await _localFile(root, th09ReplayMetadataPath(path));
     return await file.exists() ? file : null;
   }
 
@@ -502,9 +525,7 @@ class GameFileWorkspace {
     final date = DateTime.now().toUtc().toIso8601String().substring(0, 10);
     final entries = <String, String>{};
     for (final entry in rows) {
-      entries[entry.path] = File.fromUri(
-        await _checkedLocation(root, entry.path),
-      ).path;
+      entries[entry.path] = (await _localFile(root, entry.path)).path;
       if (entry.match == null) continue;
       if (await _matchSidecar(root, entry.path) case final sidecar?) {
         entries[th09ReplayMetadataPath(entry.path)] = sidecar.path;
@@ -552,7 +573,7 @@ class GameFileWorkspace {
           staging,
           {},
           replace: true,
-          remove: [path, th09ReplayMetadataPath(path)],
+          remove: [path, th09ReplayMetadataPath(path)].map(_localPath),
         ),
       );
     }
@@ -598,7 +619,7 @@ class GameFileWorkspace {
         throw const GameFileError(GameFileIssue.nameTaken);
       }
     }
-    final file = File.fromUri(await _checkedLocation(root, to));
+    final file = await _localFile(root, to);
     if (await _matchSidecar(root, to) != null) {
       throw const GameFileError(GameFileIssue.nameTaken);
     }
@@ -615,9 +636,9 @@ class GameFileWorkspace {
         await _publish(
           root,
           staging,
-          {to: replayCopy, target: metadataCopy},
+          {_localPath(to): replayCopy, _localPath(target): metadataCopy},
           replace: true,
-          remove: [from, th09ReplayMetadataPath(from)],
+          remove: [from, th09ReplayMetadataPath(from)].map(_localPath),
         );
       });
       return;
@@ -626,12 +647,15 @@ class GameFileWorkspace {
     await source.rename(file.path);
   });
 
-  Future<File> replayFile(String path) =>
-      _owner._run(() => _existingReplay(path));
+  Future<File> replayFile(String path) => _owner._run(() async {
+    final file = await _existingReplay(path);
+    await verifyReplayFiles(game, {path: file.path});
+    return file;
+  });
 
   Future<File> _existingReplay(String path) async {
     _validateReplayPath(path);
-    final file = File.fromUri(await _checkedLocation(await directory(), path));
+    final file = await _localFile(await directory(), path);
     if (!await file.exists()) {
       throw const GameFileError(GameFileIssue.replayMissing);
     }
@@ -704,7 +728,7 @@ class GameFileWorkspace {
             parts[1].length <= 128
         ? 'replay/${parts[1]}'
         : 'replay';
-    final previous = '$folder/$original';
+    final previous = '$folder/${replayImportName(game, original)}';
     if (_validReplayName(original) && occupied.add(_slotKey(previous))) {
       return previous;
     }

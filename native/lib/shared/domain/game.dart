@@ -56,6 +56,7 @@ class ReplayCatalog {
   const ReplayCatalog({
     required this.namespace,
     required this.prefix,
+    this.directory = 'replay',
     this.slotPrefix,
     this.slots = 0,
     this.filename = false,
@@ -67,6 +68,7 @@ class ReplayCatalog {
   factory ReplayCatalog.fromJson(Map<String, dynamic> row) => ReplayCatalog(
     namespace: row['namespace'] as String,
     prefix: row['prefix'] as String,
+    directory: row['directory'] as String? ?? 'replay',
     slotPrefix: row['slotPrefix'] as String?,
     slots: row['slots'] as int,
     filename: row['filename'] as bool,
@@ -77,6 +79,7 @@ class ReplayCatalog {
 
   final String namespace;
   final String prefix;
+  final String directory;
   final String? slotPrefix;
   final int slots;
   final bool filename;
