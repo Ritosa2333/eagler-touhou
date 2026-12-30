@@ -18,7 +18,6 @@ import {createHash} from 'node:crypto';
 import {zipSync, unzipSync, strToU8} from 'fflate';
 import {installMountedDom} from './mounted-dom-environment.mjs';
 import {PRODUCT_GAMES, multiplayerInputTimingPolicy} from '../../../common/contracts/product-catalog.mjs';
-import {replayImportAccept} from '../../src/launcher/replay-files.mts';
 
 const multiplayerGames = Object.keys(PRODUCT_GAMES).filter(game => PRODUCT_GAMES[game].multiplayer);
 const spectatorGames = multiplayerGames.filter(game => PRODUCT_GAMES[game].multiplayer.spectator);
@@ -2453,7 +2452,7 @@ test('actual BrowserLauncher: an export completing after Start cannot download, 
 const storageImportCases = [
   {kind: 'save', game: 'th06', name: 'import.dat', path: 'score.dat', accept: '.dat'},
   {kind: 'hint', game: 'th10', name: 'import.txt', path: 'hint/hint_user.txt', accept: '.txt'},
-  {kind: 'replay', game: 'th06', name: 'th6_01.rpy', path: 'replay/th6_01.rpy', accept: replayImportAccept},
+  {kind: 'replay', game: 'th06', name: 'th6_01.rpy', path: 'replay/th6_01.rpy', accept: '.zip,.rpy,.rpyx'},
 ];
 async function runningStorageImport({kind, game}) {
   const f = await mountBrowser({initial: `/?game=${game}&keep=a%20b&lang=en`, host: installedHost([game], {multiplayer: false}), seedPackages: [game], seedStorage(storage) {

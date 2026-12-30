@@ -279,6 +279,56 @@ iamp.set([1, 25], 8);
 iamp[14] = iamp[74] = 1;
 iamp[78] = 2;
 
+for (const [product, name, first, second] of [
+  ['th01', 'match.th01r', 'th01_ud0000.th01r', 'th01_ud0001.th01r'],
+  ['th03mp', 'match.th03r', 'th03_ud0000.th03r', 'th03_ud0001.th03r'],
+  ['th04', 'match.th04r', 'th04_ud0000.th04r', 'th04_ud0001.th04r'],
+  ['hsob', 'Main_replay01.dat', 'Main_replayud0000.dat', 'Main_replayud0001.dat'],
+  ['thsss', 'thSSS_01.trpy', 'thSSS_ud0000.trpy', 'thSSS_ud0001.trpy'],
+  ['th128', 'th128_01.rpy', 'th128_00.rpy', 'th128_02.rpy'],
+  ['th13mp', 'th13mp_01.rpyx', 'th13mp_ud0000.rpyx', 'th13mp_ud0001.rpyx'],
+  ['th14mp', 'th14mp_01.rpyx', 'th14mp_ud0000.rpyx', 'th14mp_ud0001.rpyx'],
+  ['th16', 'th16_01.rpy', 'th16_ud0000.rpy', 'th16_ud0001.rpy'],
+  ['th19mp', 'th19_01.rpy', 'th19_ud0000.rpy', 'th19_ud0001.rpy'],
+  ['th20', 'th20_01.rpy', 'th20_ud0000.rpy', 'th20_ud0001.rpy'],
+]) {
+  test(`${product} imports folders into its one Replay directory without reusing occupied names`, async () => {
+    const {zipSync} = await import('fflate');
+    const f = fixture({product});
+    const bytes = n => new TextEncoder().encode('REPLAY0000' + n);
+    const archive = zipSync({['replay/A/' + name]: bytes(1), ['replay/B/' + name]: bytes(2)});
+    f.stored.set('replay/' + name, [7]);
+    await f.actions.importFile('replay', new File([archive], 'backup.zip'), product);
+    assert.deepEqual([...f.stored], [
+      ['replay/' + name, [7]], ['replay/' + first, [...bytes(1)]], ['replay/' + second, [...bytes(2)]],
+    ]);
+  });
+}
+
+test('TH05 keeps independent slots in each imported Replay folder', async () => {
+  const {zipSync} = await import('fflate');
+  const f = fixture({product: 'th05'});
+  f.stored.set('replay/A/replay00.rpy', [7]);
+  const archive = zipSync({'replay/A/replay00.rpy': Uint8Array.of(1), 'replay/B/replay00.rpy': Uint8Array.of(2)});
+  await f.actions.importFile('replay', new File([archive], 'backup.zip'), 'th05');
+  assert.deepEqual([...f.stored], [
+    ['replay/A/replay00.rpy', [7]], ['replay/A/replay01.rpy', [1]], ['replay/B/replay00.rpy', [2]],
+  ]);
+});
+
+test('TH05 multiplayer rejects mixed ZIP formats before writing and retries in its own namespace', async () => {
+  const {zipSync} = await import('fflate');
+  const f = fixture({product: 'th05mp'});
+  const send = entries => f.actions.importFile('replay', new File([zipSync(entries)], 'backup.zip'), 'th05mp');
+  const key = 'replay/A/th05mp_01.RPY';
+  const data = Uint8Array.of(1);
+  await assert.rejects(send({[key]: data, 'replay/A/unknown.rpyx': data}), /file.chooseReplay/);
+  assert.equal(f.events.some(event => event.startsWith('write:')), false);
+  await send({[key]: data});
+  await send({[key]: Uint8Array.of(2)});
+  assert.deepEqual([...f.stored], [['replay/A/th05mp_01.rpy', [1]], ['replay/A/th05mp_ud0000.rpy', [2]]]);
+});
+
 for (const product of ['th02', 'th02mp', 'th075', 'th075mp']) {
   test(`${product} routes same-name .rep imports before the first write and retries a truncated ZIP`, async () => {
     const {zipSync} = await import('fflate');
