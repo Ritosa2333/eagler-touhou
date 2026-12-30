@@ -142,6 +142,16 @@ bool Game::boot(){
 void Game::clear_keys(){
     if(menus)menus->clear_keys(previous_ui);if(session)session->previous=previous_ui&0x2ff;
 }
+void Game::set_native_volume(int music,int effects,bool committed){
+    audio.set_volumes(music,effects);
+    if(!committed)return;
+    profile.set_volumes(music,effects);
+    if(menus){
+        menus->settings.bgm_volume=music;
+        menus->settings.se_volume=effects;
+    }
+}
+
 void Game::save_profile(){
     // A replay's cards are not the player's history.
     if(session&&!session->replay)profile.set_spell_history(core_spell_history());
@@ -588,16 +598,6 @@ u32 Game::map_buttons(const PadSample& pad)const{
     for(int i=0;i<5;++i){const i32 b=joy[size_t(i)];if(b>=0&&b<32&&(pad.buttons>>b&1))held|=bits[i];x_bound|=b==5;y_bound|=b==6;}
     if(!x_bound&&(pad.buttons>>5&1))held|=InEnter;if(!y_bound&&(pad.buttons>>6&1))held|=InRetry;
     return held;
-}
-
-void Game::set_native_volume(int music,int effects,bool committed){
-    audio.set_volumes(music,effects);
-    if(!committed)return;
-    profile.set_volumes(music,effects);
-    if(menus){
-        menus->settings.bgm_volume=music;
-        menus->settings.se_volume=effects;
-    }
 }
 
 double Game::logical_interval()const{
