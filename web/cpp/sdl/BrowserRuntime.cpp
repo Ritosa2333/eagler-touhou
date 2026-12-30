@@ -184,10 +184,12 @@ bool mp_write_replay(const u8* bytes,std::size_t size,int slot=-1){
  }
 #if defined(EAGLER_WEB_ROOM_HUD) || defined(EAGLER_NATIVE_TOUCH)
 #if defined(__ANDROID__) && defined(EAGLER_NATIVE_TOUCH)
- eagler::overlay::SetRoomReplaySlotsFull(saved==Recording::Result::Full,paths::asset("unifont.otf"),mp_local_results,eagler::touch::Locale());
+ const int locale=eagler::touch::Locale();
 #else
- eagler::overlay::SetRoomReplaySlotsFull(saved==Recording::Result::Full,paths::asset("unifont.otf"),mp_local_results);
+ constexpr int locale=-1;
 #endif
+ if(saved==Recording::Result::Busy)eagler::overlay::SetRoomReplaySlotsBusy(paths::asset("unifont.otf"),mp_local_results,locale);
+ else eagler::overlay::SetRoomReplaySlotsFull(saved==Recording::Result::Full,paths::asset("unifont.otf"),mp_local_results,locale);
 #endif
  // A full local catalog must not end the match or prevent the peer returning.
  return saved!=Recording::Result::Failed;
