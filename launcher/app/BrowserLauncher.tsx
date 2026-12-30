@@ -251,15 +251,24 @@ function Directory({session, network, active, ...props}: LobbySurfaceProps & {se
   const viewingProduct = productFilters.length ? '' : routeViewingProduct;
   useEffect(() => {
     if (!active) return;
-    let attached = true;
-    queueMicrotask(() => {if (attached) session.directory.resumeView();});
+    let attached = true, resumed = false;
+    queueMicrotask(() => {
+      if (!attached) return;
+      resumed = true;
+      session.directory.resumeView();
+    });
     const pageHide = () => session.directory.pageHide(), pageShow = (event: PageTransitionEvent) => session.directory.pageShow(event.persisted);
     const visible = () => session.directory.visibilityChanged(!document.hidden);
     window.addEventListener('pagehide', pageHide); window.addEventListener('pageshow', pageShow);
     window.addEventListener('online', session.directory.online); window.addEventListener('offline', session.directory.offline); document.addEventListener('visibilitychange', visible);
     const connection = (navigator as Navigator & {connection?: EventTarget}).connection;
     connection?.addEventListener('change', session.directory.networkChanged);
-    return () => {attached = false; session.directory.pageHide(); window.removeEventListener('pagehide', pageHide); window.removeEventListener('pageshow', pageShow);
+    return () => {
+      attached = false;
+      // StrictMode can clean up before resume. Hiding a view that never
+      // started would cancel the pending seat release on return to the lobby.
+      if (resumed) session.directory.pageHide();
+      window.removeEventListener('pagehide', pageHide); window.removeEventListener('pageshow', pageShow);
       window.removeEventListener('online', session.directory.online); window.removeEventListener('offline', session.directory.offline); document.removeEventListener('visibilitychange', visible); connection?.removeEventListener('change', session.directory.networkChanged);};
   }, [session, active]);
   useEffect(() => {session.directory.selectProduct(productFilters.length === 1 ? productFilters[0] : viewingProduct);}, [session, productFilters, viewingProduct]);

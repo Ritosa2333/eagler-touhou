@@ -6309,10 +6309,11 @@ async function joinTh09TitleRoom(f,session,roomDirectory) {
  return {socket,room};
 }
 
-for (const game of ['th08', 'th09', 'th10']) test(game + ' explicit Leave during reconnect releases only the disconnected seat', async () => {
+for (const [game, strictMode = false] of [['th08'], ['th09'], ['th10'], ['th10', true]])
+test(game + ' explicit Leave during reconnect releases only the disconnected seat' + (strictMode ? ' under StrictMode' : ''), async () => {
   const title = game === 'th09', initial = title ? '/ja.html?game=th09' : '/?game=' + game + 'mp&mpRoom=1234';
   const f = title ? (await openTh09TitleNetwork(initial, {directoryTransport: true})).f :
-    await mountBrowser({...mountedRoomFixture(game), initial, socketBoundary: true, directoryTransport: true});
+    await mountBrowser({...mountedRoomFixture(game), initial, strictMode, socketBoundary: true, directoryTransport: true});
   const session = api.getTestSession(), service = session.room.service;
   const mine = {product: game + 'mp', code: '1234', recoveryToken: 'previous-seat'};
   const roomDirectory = {version: 1, recoveryToken: mine.recoveryToken};
