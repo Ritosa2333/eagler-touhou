@@ -42,9 +42,11 @@ bool ReplayArchive::Begin(const SessionSetup& setup,std::uint64_t timestamp){
     config.recordedPlayer=std::uint8_t(setup.local_player);config.description=next.Description("",0,false,false);
     if(!next.replay_.Begin(config))return false;*this=std::move(next);return true;
 }
-bool ReplayArchive::Append(std::uint32_t frame,std::uint32_t stage,const Netplay::FrameInput* input,unsigned count){
+bool ReplayArchive::Append(std::uint32_t frame,std::uint32_t stage,const Netplay::FrameInput* input,unsigned count,std::uint32_t score){
     std::array<MultiplayerInput,3> checked;if(!InputLanes::Decode(input,count,checked)||stage<1||stage>7)return false;
-    return replay_.Append(frame,stage,input,count);
+    if(!replay_.Append(frame,stage,input,count))return false;
+    score_=score;
+    return true;
 }
 bool ReplayArchive::Load(const std::uint8_t* data,std::size_t bytes){
     ReplayArchive next;if(!next.replay_.Decode(data,bytes)||!Metadata(next.replay_.Info(),next.setup_,next.timestamp_,next.score_,next.completed_,next.name_,next.legacy_stage_flow_))return false;

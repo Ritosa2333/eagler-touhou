@@ -74,9 +74,9 @@ void name_caption(){
  const std::array<Netplay::FrameInput,2> inputs{input(0,0),input(0,1)};
  auto verify=[&](bool completed,unsigned expected){
   std::vector<unsigned char> before,after;
-  CHECK(source.Encode(before,"P2",125,completed));
+  CHECK(source.Encode(before,"P2",source.Score(),completed));
   ReplayArchive saved;
-  CHECK(saved.Load(before.data(),before.size())&&saved.Timestamp()==recorded);
+  CHECK(saved.Load(before.data(),before.size())&&saved.Timestamp()==recorded&&saved.Score()==125);
   for(const auto* replay:{&source,&saved}){
    CHECK(room_replay_caption(replay,replay==&source?completed:saved.Completed(),caption));
    std::uint64_t stamp=0;
@@ -86,20 +86,24 @@ void name_caption(){
    CHECK(stamp==saved.Timestamp()&&stage==expected);
    CHECK(caption[10]==blank[10]&&caption[0x94]==blank[0x94]);
   }
-  CHECK(source.Encode(after,"P2",125,completed)&&before==after);
+  CHECK(source.Encode(after,"P2",source.Score(),completed)&&before==after);
  };
  auto config=setup(2,1,0);
  CHECK(source.Begin(config,recorded));
  CHECK(!room_replay_caption(&source,false,caption)&&caption==blank);
- CHECK(source.Append(0,1,inputs.data(),2));verify(false,1);
- CHECK(source.Append(1,2,inputs.data(),2));verify(false,2);
- CHECK(source.Append(2,6,inputs.data(),2));verify(true,8);
+ CHECK(source.Append(0,1,inputs.data(),2,125));verify(false,1);
+ // A later score cannot get ahead of the confirmed recording prefix.
+ CHECK(!source.Append(2,1,inputs.data(),2,129));
+ CHECK(source.FrameCount()==1&&source.Score()==125);verify(false,1);
+ CHECK(source.Append(1,2,inputs.data(),2,125));verify(false,2);
+ CHECK(source.Append(2,6,inputs.data(),2,125));verify(true,8);
  config.difficulty=4;
- CHECK(source.Begin(config,recorded)&&source.Append(0,7,inputs.data(),2));
+ CHECK(source.Begin(config,recorded)&&source.Score()==0);
+ CHECK(source.Append(0,7,inputs.data(),2,125));
  verify(false,7);verify(true,9);
  // Reaching the recorder cap suppresses the clear flag in the saved header.
  for(unsigned frame=1;frame<ReplayArchive::MaxFrames;++frame)
-  CHECK(source.Append(frame,7,inputs.data(),2));
+  CHECK(source.Append(frame,7,inputs.data(),2,125));
  verify(true,7);
 }
 std::vector<unsigned char> run(unsigned count,unsigned delay,bool challenge=false){
@@ -120,13 +124,13 @@ std::vector<unsigned char> run(unsigned count,unsigned delay,bool challenge=fals
   for(unsigned s=0;s<count;++s){
    const auto decision=players[s].Prepare(f);CHECK(decision.canAdvance);CHECK(!decision.predictedMask);
    for(unsigned lane=0;lane<count;++lane)CHECK(decision.inputs[lane]==(f<delay?Netplay::FrameInput{}:input(f-delay,lane)));
-   CHECK(players[s].MarkSimulated(f,decision));CHECK(recordings[s].Append(f,f<90?1:2,decision.inputs.data(),count));
+   CHECK(players[s].MarkSimulated(f,decision));CHECK(recordings[s].Append(f,f<90?1:2,decision.inputs.data(),count,f==179?999999999u:f));
    std::array<Netplay::FrameInput,3> exact;CHECK(players[s].ConfirmedInputs(f,exact));CHECK(exact==decision.inputs);
   }
  }
  std::vector<unsigned char> bytes;
  for(unsigned s=0;s<count;++s){
-  CHECK(players[s].Finish());CHECK(players[s].Retired()&&players[s].Status()[13]==1);CHECK(recordings[s].Encode(bytes,s==2?"P3TEST":"PLAYER",999999999,true));
+  CHECK(players[s].Finish());CHECK(players[s].Retired()&&players[s].Status()[13]==1);CHECK(recordings[s].Encode(bytes,s==2?"P3TEST":"PLAYER",recordings[s].Score(),true));
   ReplayArchive replay;CHECK(replay.Load(bytes.data(),bytes.size()));CHECK(replay.FrameCount()==180);CHECK(replay.Info().config.recordedPlayer==s);
   CHECK(replay.Setup().input_delay==delay);CHECK(replay.Setup().challenge==challenge);CHECK(replay.Score()==999999999);CHECK(replay.Completed());
   CHECK(!replay.LegacyStageFlow()&&replay.CompatibleBuild(replay.Setup().build));
