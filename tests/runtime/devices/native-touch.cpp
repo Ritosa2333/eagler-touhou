@@ -274,10 +274,12 @@ static void joystick(int width, int height, SDL_Rect safe, float left, float top
     glClear(GL_COLOR_BUFFER_BIT);
     Render(window);
     assert(Healthy());
-    auto finger = [&](SDL_EventType type, int id, float x, float y, bool visible = true) {
+    enum class Target { Button, Gesture, Ignored };
+    auto finger = [&](SDL_EventType type, int id, float x, float y, Target target = Target::Button) {
         unsigned char pixel[4]{};
         glReadPixels(int(x), height - 1 - int(y), 1, 1, GL_RGBA, GL_UNSIGNED_BYTE, pixel);
-        assert(glGetError() == GL_NO_ERROR && (pixel[0] || pixel[1] || pixel[2]) == visible);
+        const bool visible = pixel[0] || pixel[1] || pixel[2];
+        assert(glGetError() == GL_NO_ERROR && visible == (target == Target::Button));
         SDL_Event event{};
         event.type = type;
         event.tfinger.windowID = SDL_GetWindowID(window);
@@ -288,7 +290,7 @@ static void joystick(int width, int height, SDL_Rect safe, float left, float top
         static bool forwarded;
         forwarded = false;
         assert(ProcessEvent(event, [](int, int, float, float) { forwarded = true; }));
-        assert(forwarded == !visible);
+        assert(forwarded == (target == Target::Gesture));
         return Sample();
     };
     const auto press = [&](int id, float x, float y) {
@@ -349,10 +351,10 @@ static void joystick(int width, int height, SDL_Rect safe, float left, float top
     assert(!SetGameState(false, false, false, true));
     assert(press(2, 54, pauseTop + 55).escape == menu.escape + 1);
     const auto tap = [&](float x, float y) {
-        const auto c = finger(SDL_EVENT_FINGER_DOWN, 3, x, y, false);
+        const auto c = finger(SDL_EVENT_FINGER_DOWN, 3, x, y, Target::Gesture);
         assert(!c.fire && !c.focus && c.bomb == menu.bomb && !KeyDown('C') && !KeyDown('R'));
         assert(c.joystickX == stick.joystickX);
-        finger(SDL_EVENT_FINGER_UP, 3, x, y, false);
+        finger(SDL_EVENT_FINGER_UP, 3, x, y, Target::Gesture);
     };
     for (const auto [x, y] : {std::pair{32, 30}, {48, 96}, {48, 180}, {136, 164}})
         tap(left + x * scale, top + y * scale);
@@ -360,6 +362,23 @@ static void joystick(int width, int height, SDL_Rect safe, float left, float top
     press(7, safe.x + safe.w - (portrait ? 207 : 39), safe.y + (portrait ? 39 : 195));
     assert(CapturesInput());
     assert(ProcessEvent(escape, nullptr) && !CapturesInput());
+
+    // A finished spectator can navigate local results while the room stays read-only.
+    assert(SetGameState(true, false, false, true));
+    Render(window);
+    const auto viewer = press(1, 150, stickY);
+    assert(viewer.joystickX == stick.joystickX);
+    assert(press(2, 54, pauseTop + 55).escape == viewer.escape + 1);
+    tap(left + 48 * scale, top + 180 * scale);
+
+    // Standalone replay playback must still suppress even a blank-area tap.
+    SetReplayMode(true);
+    assert(SetGameState(true, false, false));
+    glClear(GL_COLOR_BUFFER_BIT);
+    Render(window);
+    assert(!finger(SDL_EVENT_FINGER_DOWN, 4, 150, stickY, Target::Ignored).enabled);
+    finger(SDL_EVENT_FINGER_UP, 4, 150, stickY, Target::Ignored);
+    SetReplayMode(false);
     assert(SetGameState(false, false, false));
     Render(window);
     assert(press(1, 150, stickY).joystickX == stick.joystickX);
