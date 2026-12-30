@@ -1,6 +1,6 @@
 import assert from 'node:assert/strict';
 import {test} from 'node:test';
-import {setImmediate as yieldTurn} from 'node:timers/promises';
+import {setImmediate as yieldTurn,setTimeout as wait} from 'node:timers/promises';
 import {createMultiplayerRules} from '../../../../ports/th128/site/runtime/multiplayer-rules.mjs';
 import {readMultiplayerReplay} from '../../../../ports/th128-mp/runtime/confirmed-history.mjs';
 import {launchManagedRun} from '../../../../ports/th128-mp/runtime/managed-run.mjs';
@@ -37,7 +37,9 @@ for(const natural of [false,true])test(`two managed players keep a ${natural?'co
         if(connected)for(const row of datagrams[seat].splice(0))await receive(row,1-seat);
         return {route:connected?'rtc':'connecting'};
       },close(){closed[seat]++;}};
-    },view:{openWorld(selection){
+    },view:{async openWorld(selection){
+      // The next epoch can finish loading on one seat while the other still pumps the network.
+      if (natural && seat===1 && selection.epoch===2) await wait(25);
       const stub={epoch:selection.epoch,rows:[],restores:[],live:true,tokens:new Set()};worlds[seat].push(stub);
       return {checkpoint(){const token={frame:stub.rows.length};stub.tokens.add(token);return token;},restore(token){
         assert.ok(stub.tokens.has(token));stub.restores.push(token.frame);stub.rows.length=token.frame;
@@ -61,7 +63,14 @@ for(const natural of [false,true])test(`two managed players keep a ${natural?'co
     assert.equal(batch.length,2);for(const draw of batch)draw(elapsed);assertAlive();
   }
   async function until(predicate,label){
-    for(let i=0;i<60;i++){if(predicate())return;await network();}
+    // World preparation and history fingerprints finish outside the simulated timers.
+    const deadline=performance.now()+5000;
+    while(performance.now()<deadline){
+      if(predicate())return;
+      await network();
+      if(predicate())return;
+      await wait(1);
+    }
     assert.fail(label);
   }
   function key(seat,code,down,repeat=false){return controls[seat].key({code,down,repeat});}
