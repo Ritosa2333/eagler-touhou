@@ -163,7 +163,7 @@ void poll_events(){
 #endif
 #ifdef EAGLER_NATIVE_TOUCH
   if(event.type==SDL_EVENT_WINDOW_FOCUS_LOST)eagler::touch::Cancel();
-  if(eagler::touch::ProcessEvent(event,native_pointer))continue;
+  if(eagler::touch::ProcessEvent(event,native_pointer,th15_touch_cancel))continue;
   if(event.type==SDL_EVENT_FINGER_CANCELED||event.type==SDL_EVENT_WINDOW_PIXEL_SIZE_CHANGED){
    eagler::touch::Cancel();clear_inputs(true);continue;
   }
