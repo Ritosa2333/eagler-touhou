@@ -18,6 +18,8 @@ if(renderAtNativeSize!==undefined)assert.equal(renderAtNativeSize,'1','Only scal
 const rendering=renderAtNativeSize&&PRODUCT_GAMES[game]?.renderScales?.includes(1)?{renderScale:1}:{};
 const testStall=process.env.ROOM_RUNTIME_STALL==='1';
 const testSettlement=process.env.ROOM_RUNTIME_SETTLEMENT==='1';
+const pauseExit=process.env.ROOM_RUNTIME_SETTLEMENT==='pause';
+if(pauseExit)assert(['th15','th17'].includes(game),'No shared pause exit exercise for '+game);
 const settlementDrivers={
   th08:()=>import('../../../tests/th08/multiplayer/room-settlement.mjs'),
   th09:()=>import('../../../tests/th09/web/browser/room-settlement.mjs'),
@@ -187,6 +189,12 @@ try{
       await spectatorLink.leaveDuringLiveSeek(page);
     }
     if(game==='th09'&&settlementTest&&attempt===2)settlement=await settlementTest.checkSettlement(page,frames());
+    if(pauseExit&&attempt===2){
+      const {checkPauseExit}=await import('../../../tests/runtime/room-pause-exit.mjs');
+      settlement=await checkPauseExit(page,frames(),game,attempt+1);
+      cycles.push({attempt:attempt+1,sharedExit:true});
+      break;
+    }
     if(game==='th09'&&attempt===1){
       await viewer.evaluate(()=>__th09Runtime.netplay.close('Spectator connection interrupted'));
       await page.waitForFunction(()=>events.some(e=>e.epoch===3&&e.event==='room-menu'&&e.launchSerial===2));
