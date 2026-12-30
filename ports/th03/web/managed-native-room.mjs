@@ -317,7 +317,7 @@ export const managedAPI={
  files:message=>globalThis.__eaglerPC98FileCommands(message),
  async playback(message){if(__eaglerPC98Options().replayViewer){
   if(['pause','play','seek','rate'].includes(message.action)){if(!replayPlayer)throw Error('请先选择录像');return {playback:await replayPlayer.control(message.action,message.value)};}
-  const path=message.path?.replace(/^\/savesth03(?:mp)?\//,'');const bytes=__eaglerPC98Files.memory.get(path);if(!bytes)throw Error('录像文件不存在');const replay=await decodeReplay(bytes);if(replay.mode==='solo')throw Error('录像不属于多人模式');
+  const path=message.path?.replace(/^\/savesth03(?:mp)?\//,'');const bytes=__eaglerPC98Files.memory.get(path);if(!bytes)throw Error('录像文件不存在');const replay=await decodeReplay(bytes,'room');
   if(message.action==='inspect')return {description:{name:path.split('/').pop(),character:-1,difficulty:-1,stages:[{id:0,score:null,frames:replay.rows.length}]}};
   if(message.action!=='open'||message.stage!==undefined&&message.stage!==0)throw Error('录像命令无效');
   replayPlayer?.stop();clearInterval(timer);cancelAnimationFrame(animation);let driver;

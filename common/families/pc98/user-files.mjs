@@ -127,7 +127,7 @@ export function createUserFiles({root, replayRoot = root, saves, replayExtension
       if (populate) await refresh();
     } catch (error) { close(); throw error; }
     return {
-      userPath, memory,
+      userPath, memory, multiplayer,
       refresh: () => enqueue(refresh),
       list: () => enqueue(async () => {
         if (stale) await refresh();
@@ -161,7 +161,7 @@ export function createUserFiles({root, replayRoot = root, saves, replayExtension
     const bytes = new Uint8Array(data);
     if (replayPath(path)) {
       if (!validateReplay) throw Error('未启用录像导入');
-      await validateReplay(bytes, path);
+      await validateReplay(bytes, store.multiplayer);
     }
     await store.write(path, bytes, {exclusive:replayPath(path)});
     return {};

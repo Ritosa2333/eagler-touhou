@@ -78,7 +78,7 @@ export const managedAPI={
  async files(message){if(message.command==='sync'&&!settings.replayViewer)await save();return __eaglerPC98FileCommands(message);},
  async playback(message){if(!settings.replayViewer)throw Error('当前不是录像模式');
   if(['pause','play','seek','rate'].includes(message.action)){if(!replayPlayer)throw Error('请先选择录像');return {playback:await replayPlayer.control(message.action,message.value)};}
-  const path=message.path?.replace(/^\/savesth03(?:mp)?\//,'');const bytes=__eaglerPC98Files.memory.get(path);if(!bytes)throw Error('录像文件不存在');const replay=await decodeReplay(bytes);if(replay.mode!=='solo')throw Error('录像不属于单人模式');
+  const path=message.path?.replace(/^\/savesth03(?:mp)?\//,'');const bytes=__eaglerPC98Files.memory.get(path);if(!bytes)throw Error('录像文件不存在');const replay=await decodeReplay(bytes,'solo');
   if(message.action==='inspect')return {description:{name:path.split('/').pop(),character:-1,difficulty:-1,stages:[{id:0,score:null,frames:replay.rows.length}]}};
   if(message.action!=='open'||message.stage!==undefined&&message.stage!==0)throw Error('录像命令无效');
   replayPlayer?.stop();cancelAnimationFrame(loop);clearInterval(timer);advance=undefined;
