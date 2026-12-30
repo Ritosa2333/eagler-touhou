@@ -287,8 +287,10 @@ bool GameBattle::mp_update_rules(){
             }
         }
     }
-    if(mp_operable_count()==0){if(++mp_wipe_frames>=180){game_over_requested=true;mp_failed=true;}}
-    else mp_wipe_frames=0;
+    if(eagler::cooperative::AdvanceTeamWipe(mp_wipe_frames,mp_operable_count()==0)){
+        game_over_requested=true;
+        mp_failed=true;
+    }
     return true;
 }
 bool GameBattle::mp_hit(unsigned seat,PlayerCollisionResult c){if(!c.trigger_hit)return true;EffectOwner effect(*this,seat);auto& p=*pilots[seat];p.player->spell={spell_flags,spell_elapsed,spell_bonus};if(!p.player->hit())return false;spell_flags=p.player->spell.flags;spell_bonus=p.player->spell.bonus;return true;}

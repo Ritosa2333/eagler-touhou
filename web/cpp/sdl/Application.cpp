@@ -41,6 +41,7 @@
 #include "../game/RuntimeCost.hpp"
 #include <SDL3/SDL.h>
 #ifdef __EMSCRIPTEN__
+#include <eagler/input/BrowserFocus.hpp>
 #include <emscripten.h>
 #include <emscripten/html5.h>
 #else
@@ -50,7 +51,7 @@
 #ifdef __ANDROID__
 #include <eagler/presentation/SdlAndroidLifecycle.hpp>
 #else
-#include <eagler/presentation/SdlFullscreen.hpp>
+#include <eagler/input/FullscreenShortcut.hpp>
 #endif
 #include <eagler/presentation/SdlPresentationPacer.hpp>
 #include <fstream>
@@ -904,11 +905,26 @@ u32 sample_controller(){
     const auto axis=[&](int index){const int value=index<SDL_GetNumJoystickAxes(controller)?SDL_GetJoystickAxis(controller,index):0;return i32(std::floor((value<0?value/32768.:value/32767.)*1000+.5));};
     i32 x=axis(0),y=axis(1);const auto hat=SDL_GetNumJoystickHats(controller)?SDL_GetJoystickHat(controller,0):0;
     if(hat&SDL_HAT_LEFT)x=-1000;if(hat&SDL_HAT_RIGHT)x=1000;if(hat&SDL_HAT_UP)y=-1000;if(hat&SDL_HAT_DOWN)y=1000;
-    return controller_keys(0,buttons.data(),u32(buttons.size()),x,y,app.session.config.bytes.data());
+    const u32 keys=controller_keys(0,buttons.data(),u32(buttons.size()),x,y,app.session.config.bytes.data());
+#ifndef __EMSCRIPTEN__
+    if(!eagler::input::JoystickAllowed(controller,keys||(app.session.title&&app.session.title->controller_buttons))){
+        if(app.session.title)app.session.title->controller_buttons=0;
+        return 0;
+    }
+#endif
+    return keys;
 }
+#ifdef TH11_MULTIPLAYER
+bool local_result_menu(){
+    return app.multiplayer_local_results&&app.session.state.phase==GameSessionPhase::game_over;
+}
+#endif
 touhou::input::TouchState touch_state(){
     touhou::input::TouchState s;auto& session=app.session;
 #ifdef TH11_MULTIPLAYER
+    // Each seat and finished spectator navigates its own menu. The last
+    // network frame may still describe an ending or a read-only viewer.
+    if(local_result_menu())return s;
     if(app.multiplayer_world&&app.multiplayer_touch_valid)return app.multiplayer_touch_frontier;
     if(app.multiplayer_world||app.netplay.ReadOnly()||session.state.phase==GameSessionPhase::game_over)
         return app.multiplayer_touch_state();
@@ -941,7 +957,7 @@ void clear_inputs(){
     browser::ThpracUi::cancel_pointer();
     app.session.practice.input.reset();
 #endif
-    th11_reset_browser_keyboard();SDL_ResetKeyboard();for(auto& k:keyboard_map)k.hosted=false;previous_scans.fill(0);gestures.reset();neutralize_live_touch();
+    th11_reset_browser_keyboard();eagler::input::ResetGameKeyboard();for(auto& k:keyboard_map)k.hosted=false;previous_scans.fill(0);gestures.reset();neutralize_live_touch();
 }
 void touch_event(int type,int id,float x,float y){
 #ifdef EAGLER_NATIVE_TOUCH
@@ -973,7 +989,7 @@ void cancel_touch(){
 }
 void poll_input_events(){
 #ifdef TH11_NATIVE_ROOM
-    if(eagler::touch::SetGameState(app.session.state.replay||app.netplay.ReadOnly(),false,false))cancel_touch();
+    if(eagler::touch::SetGameState(app.session.state.replay||app.netplay.ReadOnly(),false,false,local_result_menu()))cancel_touch();
 #endif
     SDL_Event event;while(SDL_PollEvent(&event)){
 #ifndef __EMSCRIPTEN__
@@ -990,14 +1006,7 @@ void poll_input_events(){
             continue;
         }
 #else
-        if(event.type==SDL_EVENT_WINDOW_MOVED||event.type==SDL_EVENT_WINDOW_RESIZED)
-            fullscreen.Remember(SDL_GL_GetCurrentWindow());
-        if(eagler::input::Keyboard().FullscreenShortcut(event)){
-            if(event.type==SDL_EVENT_KEY_DOWN&&!event.key.repeat&&
-               fullscreen.Toggle(SDL_GL_GetCurrentWindow())==eagler::presentation::SdlFullscreen::Change::Failed)
-                SDL_LogError(SDL_LOG_CATEGORY_APPLICATION,"Cannot toggle fullscreen: %s",SDL_GetError());
-            continue;
-        }
+        if(eagler::input::HandleFullscreenEvent(fullscreen,SDL_GL_GetCurrentWindow(),event))continue;
 #endif
         eagler::input::Keyboard().Handle(event);
         eagler::input::Gamepads().Handle(event);
@@ -1006,7 +1015,7 @@ void poll_input_events(){
 #ifdef __EMSCRIPTEN__
         if(event.type==SDL_EVENT_QUIT){EM_ASM({Module.onTouchExit?.();});continue;}
 #endif
-        if(eagler::touch::ProcessEvent(event,touch_event))continue;
+        if(eagler::touch::ProcessEvent(event,touch_event,cancel_touch))continue;
         if(event.type==SDL_EVENT_WINDOW_PIXEL_SIZE_CHANGED){cancel_touch();continue;}
         if(eagler::touch::Configured()&&(event.type==SDL_EVENT_FINGER_DOWN||event.type==SDL_EVENT_FINGER_MOTION||event.type==SDL_EVENT_FINGER_UP))continue;
 #endif
@@ -1023,7 +1032,11 @@ void poll_input_events(){
         if(event.type==SDL_EVENT_FINGER_DOWN||event.type==SDL_EVENT_FINGER_MOTION||event.type==SDL_EVENT_FINGER_UP)
             touch_event(event.type==SDL_EVENT_FINGER_DOWN?0:event.type==SDL_EVENT_FINGER_MOTION?1:2,
                         int(event.tfinger.fingerID),event.tfinger.x,event.tfinger.y);
+#ifdef __EMSCRIPTEN__
+        if(event.type==SDL_EVENT_WINDOW_FOCUS_LOST)eagler::input::HandleBrowserFocusLoss(clear_inputs);
+#else
         if(event.type==SDL_EVENT_WINDOW_FOCUS_LOST)clear_inputs();
+#endif
         else if(event.type==SDL_EVENT_JOYSTICK_ADDED)add_controller(event.jdevice.which);
         else if(event.type==SDL_EVENT_JOYSTICK_REMOVED&&controller&&SDL_GetJoystickID(controller)==event.jdevice.which){SDL_CloseJoystick(controller);controller=nullptr;int count=0;auto* ids=SDL_GetJoysticks(&count);for(int i=0;i<count;++i)add_controller(ids[i]);SDL_free(ids);}
     }
@@ -1301,6 +1314,9 @@ EMSCRIPTEN_KEEPALIVE int th11_room_preview(){
     using namespace th11::sdl;
     if(!app.initialized||app.netplay.Configured()||app.multiplayer_world)return 0;
     app.multiplayer_local_results=false;
+#if defined(EAGLER_WEB_ROOM_HUD) || defined(TH11_NATIVE_ROOM)
+    eagler::overlay::SetWaitingForPeer(false);
+#endif
     clear_inputs();app.session.suppress_title_demo();app.room_preview=true;return 1;
 #else
     return 0;
@@ -1433,7 +1449,13 @@ static bool display_frame(double time){
         if(suspended){cadence.reset();presentation.reset();presentation_gate.reset();return true;}
         const auto ticks=cadence.advance(delta);bool ok=true;app.graphics.backend.defer=true;
         for(unsigned n=0;n<ticks&&ok;++n)ok=sample_and_tick();
-        app.graphics.backend.commit();app.graphics.backend.defer=false;app.audio.pump();
+        const bool presented=app.graphics.backend.commit();
+        app.graphics.backend.defer=false;app.audio.pump();
+        if(ticks&&ok&&!presented){
+            const auto* error=app.graphics.backend.error();
+            app.error=*error?error:"TH11 room title was not presented";
+            ok=false;
+        }
         if(ticks)th11_browser_frame(ok?1:0,platform_now_ms()-begin,ticks);
         if(!ok)running=false;return running;
     }
@@ -1517,6 +1539,11 @@ static bool display_frame(double time){
             stats=eagler::overlay::MatchStats{app.hud_rollback_depth,app.netplay.PredictionLimit(),
                 app.netplay.Setup().input_delay,{}};
         eagler::overlay::SetRoomMatchStats(stats);
+        const bool waiting=app.netplay.WaitingForPeer();
+        eagler::overlay::SetWaitingForPeer(waiting);
+        // Give the HUD fresh touch and keyboard events over the retained
+        // game surface. A rollback may still be writing intermediate frames.
+        if(waiting&&ok&&!advanced&&!draw&&!app.netplay.Correcting())app.graphics.present();
         app.hud_rollback_depth=0;
 #endif
         {auto measured=app.rollback_timer(11);app.graphics.backend.commit();}app.graphics.backend.defer=false;
@@ -1618,6 +1645,15 @@ using namespace th11::sdl;
 #ifdef __ANDROID__
 eagler::presentation::SdlAndroidLifecycle lifecycle;
 #endif
+// SDLActivity can destroy its surface as soon as the native entry returns.
+// The static application outlives that call, so release its devices here.
+void shutdown_devices(){
+#ifdef TH_ENABLE_THPRAC
+    browser::ThpracUi::shutdown();
+#endif
+    sdl::app.audio.close();
+    sdl::app.graphics.backend.shutdown();
+}
 bool graphics_ok(){
     if(!eagler::touch::Healthy()){app.error="Touch overlay failed";return false;}
     if(const char* error=app.graphics.backend.error();*error){
@@ -1720,7 +1756,11 @@ bool run_live(std::vector<FrameSample>& samples,const Room* launch,eagler::netpl
 #endif
         if(host){
             host->Pump(app.netplay.Transport().IsOpen());
-            if(eagler::overlay::TakeRoomReturnRequest()||app.netplay.Transport().PeerDisconnected())break;
+            // Once the final frame is exact, each seat owns its result menu.
+            // A peer may return to the lobby while this player is still saving.
+            const bool local_results=app.multiplayer_local_results&&app.netplay.Retired();
+            if(eagler::overlay::TakeRoomReturnRequest()||
+               (!local_results&&app.netplay.Transport().PeerDisconnected()))break;
         }
         pacer.Wait();
         poll_input_events();
@@ -1838,6 +1878,7 @@ int run(const Room* launch){
     if(!th11_initialize()){
         eagler::touch::Shutdown();
         std::fprintf(stderr,"%s\n",th11_error());
+        shutdown_devices();
         return 1;
     }
     std::vector<FrameSample> samples;
@@ -1864,7 +1905,7 @@ int run(const Room* launch){
     if(controller){SDL_CloseJoystick(controller);controller=nullptr;}
     eagler::input::CloseGamepads();
     eagler::touch::Shutdown();
-    th11_audio_close();
+    shutdown_devices();
     if(!config.frame_times.empty()){
         if(!config.valid_output())return 1;
         std::ofstream file(config.frame_times);
