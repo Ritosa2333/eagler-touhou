@@ -254,13 +254,11 @@ const $=s=>document.querySelector(s);
 let Module,core,roomHud,app=0,multiplayer=null,runtimeManifest=null,launched=false,first=false,stopping=false,language=query.get('language')==='lang_zh-hans'?'chs':'jp',options={},music=true,musicMode='none';
 let frames=0,lastHealth=0,lastFrame=0,maxGap=0;
 function resetHealth(){lastHealth=lastFrame=frames=maxGap=0;}
-function reportHealth(ms,count){
+function reportHealth(ms,presented){
  if(!launched||!first||document.hidden)return;
  const now=performance.now();
  if(!lastFrame){lastHealth=lastFrame=now;return;}
- frames+=count;
- maxGap=Math.max(maxGap,now-lastFrame);
- lastFrame=now;
+ if(presented){++frames;maxGap=Math.max(maxGap,now-lastFrame);lastFrame=now;}
  if(now-lastHealth<1000)return;
  emit('frame-health',{fps:frames*1000/(now-lastHealth),maxGapMs:maxGap,frameMs:ms});
  const a=u32(core.th11_audio_statistics(),9);
@@ -541,19 +539,20 @@ const initialized=(async()=>{
  Module.FS.mkdirTree(saveRoot+'/replay');Module.FS.symlink(saveRoot,'/save');
  await mountData();
  if(multiplayerRuntime)multiplayer=createMultiplayerRuntime({Module,core,getOptions:()=>options,getLanguage:()=>language,manifest:runtimeManifest,emit,onError:error,onExit:stop,sync,canvas});
- Module.onGameFrame=(ok,ms,count)=>{
+ // Older modules have no fourth argument and can report a lost context as a swap.
+ Module.onGameFrame=(ok,ms,count,presented=ok&&!canvas.getContext('webgl2')?.isContextLost())=>{
   if(roomPreview){
    if(!ok){
     const reason=Error(coreError());
     previewFrame?.reject(reason);previewFrame=null;
     error(reason);return;
    }
-   if(count>0&&previewFrame){previewFrame.resolve({presented:true});previewFrame=null;}
+   if(presented&&previewFrame){previewFrame.resolve({presented:true});previewFrame=null;}
    return;
   }
   if(!ok){if(multiplayerRuntime)multiplayer.fail(Error(coreError()));else error(Error(coreError()));return;}try{roomHud?.frame();multiplayer?.frame();}catch(reason){multiplayer.fail(reason);return;}
-  if(!first&&(!multiplayerRuntime||count>0)){first=true;emit('first-frame');}
-  reportHealth(ms,count);
+  if(!first&&presented){first=true;emit('first-frame');}
+  reportHealth(ms,presented);
   if(!multiplayerRuntime&&core.th11_phase()===4)void stop().catch(error);
  };
  window.__th11Runtime={core,Module,get app(){return launched?1:0;},get multiplayer(){return multiplayer;},get saveRoot(){return saveRoot;},launch,stop,command};

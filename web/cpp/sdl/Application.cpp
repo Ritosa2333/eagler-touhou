@@ -67,7 +67,7 @@
 #ifdef __EMSCRIPTEN__
 EM_JS(int, th11_browser_keyboard, (), { return typeof Module["resetBrowserKeyboard"] === "function"; });
 EM_JS(void, th11_reset_browser_keyboard, (), { Module["resetBrowserKeyboard"]?.(); });
-EM_JS(void, th11_browser_frame, (int ok,double milliseconds,unsigned ticks), { Module["onGameFrame"]?.(ok,milliseconds,ticks); });
+EM_JS(void, th11_browser_frame, (int ok,double milliseconds,unsigned ticks,int presented), { Module["onGameFrame"]?.(ok,milliseconds,ticks,presented); });
 #ifdef TH11_MULTIPLAYER
 EM_JS(void, th11_request_recovery_task, (unsigned epoch), {
  if(typeof MessageChannel!=='function'||document.hidden)return;
@@ -92,7 +92,7 @@ namespace {
 double platform_now_ms(){return double(SDL_GetTicksNS())/1.e6;}
 int th11_browser_keyboard(){return 0;}
 void th11_reset_browser_keyboard(){eagler::input::Keyboard().Clear();}
-void th11_browser_frame(int,double,unsigned){}
+void th11_browser_frame(int,double,unsigned,int){}
 int th11_limit_presentation_to_60(){return th11::desktop::options().limit;}
 }
 #endif
@@ -1434,11 +1434,12 @@ EMSCRIPTEN_KEEPALIVE void th11_mp_continue_recovery(unsigned epoch){
     rollback_cadence.cpu_yield();
     if(!app.netplay.FlushDeferredInputs()){if(app.error.empty())app.error=app.netplay.Error();ok=false;}
     if(!ok||app.netplay.Correcting())app.graphics.backend.cancel_present();
-    {auto timed=app.rollback_timer(11);app.graphics.backend.commit();}
+    bool presented;
+    {auto timed=app.rollback_timer(11);presented=app.graphics.backend.commit();}
     app.graphics.backend.defer=false;app.rollback_callback_ms=-1;
     {auto timed=app.rollback_timer(12);app.audio.pump();}
     if(app.rollback_profile_enabled){app.rollback_profile[2]=platform_now_ms()-begin;app.rollback_profile[15]=advanced;}
-    th11_browser_frame(ok?1:0,platform_now_ms()-begin,advanced);
+    th11_browser_frame(ok?1:0,platform_now_ms()-begin,advanced,presented);
     if(!ok)running=false;
     const bool pending=(app.rollback_cpu_wait&&app.netplay.Correcting())||(!rollback_cadence.retry_pending()&&rollback_cadence.phase()>=th11::multiplayer::FrameSchedule::interval);
     if(running&&recovery_tasks_remaining&&pending)th11_request_recovery_task(epoch);
@@ -1461,7 +1462,7 @@ static bool display_frame(double time){
             app.error=*error?error:"TH11 room title was not presented";
             ok=false;
         }
-        if(ticks)th11_browser_frame(ok?1:0,platform_now_ms()-begin,ticks);
+        if(ticks||presented)th11_browser_frame(ok?1:0,platform_now_ms()-begin,ticks,presented);
         if(!ok)running=false;return running;
     }
 #ifdef __EMSCRIPTEN__
@@ -1480,6 +1481,7 @@ static bool display_frame(double time){
         (rollback_cadence.retry_pending()||rollback_cadence.phase()+std::max(0.,delta)>=th11::multiplayer::FrameSchedule::interval);
     bool ok;{auto measured=app.rollback_timer(13);ok=app.multiplayer_pump(capture_follows);}unsigned advanced=0;
     app.rollback_callback_ms=begin;
+    bool presented=false;
     if(!suspended&&ok){
         app.graphics.backend.defer=true;
         if(app.netplay.AllowsRollback()&&!app.netplay.ReadOnly()){
@@ -1551,7 +1553,7 @@ static bool display_frame(double time){
         if(waiting&&ok&&!advanced&&!draw&&!app.netplay.Correcting())app.graphics.present();
         app.hud_rollback_depth=0;
 #endif
-        {auto measured=app.rollback_timer(11);app.graphics.backend.commit();}app.graphics.backend.defer=false;
+        {auto measured=app.rollback_timer(11);presented=app.graphics.backend.commit();}app.graphics.backend.defer=false;
     }else{cadence.reset();rollback_cadence.reset();exact_cadence.reset();}
     if(!app.netplay.FlushDeferredInputs()){if(app.error.empty())app.error=app.netplay.Error();ok=false;}
     app.rollback_callback_ms=-1;
@@ -1559,7 +1561,7 @@ static bool display_frame(double time){
     // or audio pumping, and never calls a simulation-bearing Draw twice.
     {auto measured=app.rollback_timer(12);app.audio.pump();}
     if(app.rollback_profile_enabled){app.rollback_profile[2]=platform_now_ms()-begin;app.rollback_profile[15]=advanced;}
-    th11_browser_frame(ok?1:0,platform_now_ms()-begin,advanced);
+    th11_browser_frame(ok?1:0,platform_now_ms()-begin,advanced,presented);
 #ifdef __EMSCRIPTEN__
     const bool pending=(app.rollback_cpu_wait&&app.netplay.Correcting())||(!rollback_cadence.retry_pending()&&rollback_cadence.phase()>=th11::multiplayer::FrameSchedule::interval);
     if(recovery_tasks_enabled&&ok&&!suspended&&app.netplay.AllowsRollback()&&!app.netplay.ReadOnly()&&pending)th11_request_recovery_task(loop_epoch);
@@ -1594,9 +1596,9 @@ static bool display_frame(double time){
     for(unsigned n=0;n<ticks&&ok;++n)ok=sample_and_tick();
     // Extra draw-only frames never consume input, RNG, audio or Replay.
     if(ok&&high){++presentation_draws;ok=app.presentation_draw(eagler::presentation::ExtrapolationWeight(cadence.interpolation_alpha()),interpolate,true);}
-    app.graphics.backend.commit();app.graphics.backend.defer=false;
+    const bool presented=app.graphics.backend.commit();app.graphics.backend.defer=false;
     app.audio.pump();
-    if(ticks)th11_browser_frame(ok?1:0,platform_now_ms()-begin,ticks);
+    if(ticks||presented)th11_browser_frame(ok?1:0,platform_now_ms()-begin,ticks,presented);
     if(!ok)running=false;return running;
 #endif
 }
