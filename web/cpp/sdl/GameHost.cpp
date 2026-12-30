@@ -165,7 +165,7 @@ static void pump_native_events(Application* app){
 #endif
 #ifndef __EMSCRIPTEN__
         if(event.type==SDL_EVENT_QUIT||event.type==SDL_EVENT_WINDOW_CLOSE_REQUESTED)desktop::request_stop();
-        if(event.type==SDL_EVENT_WINDOW_FOCUS_LOST)eagler::input::ResetGameKeyboard();
+        if(event.type==SDL_EVENT_WINDOW_FOCUS_LOST)eagler::input::ResetGameKeyboardOnFocusLoss();
 #ifndef __ANDROID__
         if(eagler::input::Keyboard().FullscreenShortcut(event)){
             if(event.type==SDL_EVENT_KEY_DOWN&&!event.key.repeat)toggleFullscreen=!toggleFullscreen;
