@@ -1303,7 +1303,7 @@ bool save_replay(){return th17_mp_replay_save()!=0;}
 
 void attach_room_chat(eagler::netplay::RoomHost& host){
     using namespace sdl;
-    eagler::overlay::AttachNativeRoomChat(host,paths::unifont,eagler::overlay::RoomChatLayout::Cooperative,
+    eagler::overlay::AttachNativeRoomChat(host,paths::asset("unifont.otf"),eagler::overlay::RoomChatLayout::Cooperative,
         room->spectator?nullptr:&room->transport.Routes());
 }
 
