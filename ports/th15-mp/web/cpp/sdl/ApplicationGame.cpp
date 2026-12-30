@@ -2,6 +2,7 @@
 #include "ApplicationState.hpp"
 #if TH15_MULTIPLAYER
 #include <eagler/replay/SdlRecording.hpp>
+#include "RoomReplayCaption.hpp"
 #endif
 #include "../game/PracticeSections.hpp"
 #include <cstdio>
@@ -163,9 +164,15 @@ bool ApplicationState::save_named_replay(i32 slot,const std::array<char,9>& name
 #endif
  return true;
 }
+#if TH15_MULTIPLAYER
+bool ApplicationState::prepare_room_caption(std::array<u8,0xa4>& caption){
+ return (replay_save_available()&&room_replay_caption(room_recording,completed_recording,caption))||
+        fail("No confirmed multiplayer recording to describe");
+}
+#endif
 bool ApplicationState::prepare_replay_save(bool cleared){
 #if TH15_MULTIPLAYER
- if(multiplayer)return true;
+ if(multiplayer)return prepare_room_caption(live_description);
 #endif
  return prepare_live_replay(cleared);}
 // Native PauseMenu entry 3 opens the operation manual (43ed30), not settings.

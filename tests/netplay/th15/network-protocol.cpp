@@ -1,6 +1,7 @@
 #include "NetplayRuntime.hpp"
 #include "InputLanes.hpp"
 #include "ReplayArchive.hpp"
+#include "sdl/RoomReplayCaption.hpp"
 #include <array>
 #include <vector>
 #include <cstdio>
@@ -61,6 +62,45 @@ void legacy_replay_admission(){
   CHECK(!restored.CompatibleBuild(current)&&!restored.CompatibleBuild(config.build));
   replay.Clear();CHECK(!replay.LegacyStageFlow()&&!replay.CompatibleBuild(current));
  }
+}
+void name_caption(){
+ using th15::sdl::room_replay_caption;
+ ReplayArchive source;
+ std::array<std::uint8_t,0xa4> caption{};
+ caption.fill(0xa5);
+ const auto blank=caption;
+ CHECK(!room_replay_caption(nullptr,false,caption));
+ const std::uint64_t recorded=0x100000035ull;
+ const std::array<Netplay::FrameInput,2> inputs{input(0,0),input(0,1)};
+ auto verify=[&](bool completed,unsigned expected){
+  std::vector<unsigned char> before,after;
+  CHECK(source.Encode(before,"P2",125,completed));
+  ReplayArchive saved;
+  CHECK(saved.Load(before.data(),before.size())&&saved.Timestamp()==recorded);
+  for(const auto* replay:{&source,&saved}){
+   CHECK(room_replay_caption(replay,replay==&source?completed:saved.Completed(),caption));
+   std::uint64_t stamp=0;
+   std::uint32_t stage=0;
+   std::memcpy(&stamp,caption.data()+0x0c,sizeof stamp);
+   std::memcpy(&stage,caption.data()+0x98,sizeof stage);
+   CHECK(stamp==saved.Timestamp()&&stage==expected);
+   CHECK(caption[10]==blank[10]&&caption[0x94]==blank[0x94]);
+  }
+  CHECK(source.Encode(after,"P2",125,completed)&&before==after);
+ };
+ auto config=setup(2,1,0);
+ CHECK(source.Begin(config,recorded));
+ CHECK(!room_replay_caption(&source,false,caption)&&caption==blank);
+ CHECK(source.Append(0,1,inputs.data(),2));verify(false,1);
+ CHECK(source.Append(1,2,inputs.data(),2));verify(false,2);
+ CHECK(source.Append(2,6,inputs.data(),2));verify(true,8);
+ config.difficulty=4;
+ CHECK(source.Begin(config,recorded)&&source.Append(0,7,inputs.data(),2));
+ verify(false,7);verify(true,9);
+ // Reaching the recorder cap suppresses the clear flag in the saved header.
+ for(unsigned frame=1;frame<ReplayArchive::MaxFrames;++frame)
+  CHECK(source.Append(frame,7,inputs.data(),2));
+ verify(true,7);
 }
 std::vector<unsigned char> run(unsigned count,unsigned delay,bool challenge=false){
  std::array<NetplayRuntime,3> players;std::array<ReplayArchive,3> recordings;
@@ -182,7 +222,7 @@ void transition_capture_cadence(){
   std::printf("PASS transition %uP mode=%u one-way=%uf: old=%u/180, pipeline=%u/180 confirmed ticks; bounded tail drains\n",count,mode,latency,measured[0],measured[1]);
  }
 }
-int main(int argc,char** argv){rollback_protocol();transition_capture_cadence();
+int main(int argc,char** argv){name_caption();rollback_protocol();transition_capture_cadence();
  legacy_replay_admission();
  for(unsigned count:{2u,3u}){
   std::array<NetplayRuntime,3> players;
