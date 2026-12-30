@@ -22,6 +22,87 @@ extern "C" bool SDLCALL TestGetWindowSafeArea(SDL_Window* window, SDL_Rect* area
     return area->w > 0 || SDL_GetWindowSize(window, &area->w, &area->h);
 }
 
+// The panel owns releases of pre-existing fingers. The game must drop its
+// drag immediately, even if the panel is closed before the next sample.
+static void verifyPanelTouch() {
+    auto* window = SDL_CreateWindow("Panel drag", 960, 540, SDL_WINDOW_OPENGL);
+    assert(window);
+    auto context = SDL_GL_CreateContext(window);
+    assert(context);
+    Render(window);
+    static touhou::input::TouchController gestures;
+    static touhou::input::TouchState stage;
+    stage.context = 1;
+    stage.ready = true;
+    stage.x = 255;
+    stage.y = 240;
+    auto sample = [] {
+        SyncControls(gestures);
+        return gestures.sample(stage, SDL_GetTicks(), false, false);
+    };
+    auto finger = [&](SDL_EventType type, SDL_FingerID id, float x, float y = .6f) {
+        SDL_Event event{};
+        event.type = type;
+        event.tfinger.windowID = SDL_GetWindowID(window);
+        event.tfinger.touchID = 1;
+        event.tfinger.fingerID = id;
+        event.tfinger.x = x;
+        event.tfinger.y = y;
+        assert(ProcessEvent(event, [](int type, int id, float x, float y) {
+            SyncControls(gestures);
+            gestures.pointer(type, id, x, y, SDL_GetTicks(), stage, false);
+        }, [] { gestures.cancel_transient(); }));
+    };
+    auto interrupt = [&](bool sampled) {
+        finger(SDL_EVENT_FINGER_DOWN, 2, .95f, .095f);
+        finger(SDL_EVENT_FINGER_UP, 2, .95f, .095f);
+        assert(CapturesInput());
+        if (sampled) assert(!sample().motion);
+        finger(SDL_EVENT_FINGER_UP, 1, .51f);
+        SDL_Event escape{};
+        escape.key.windowID = SDL_GetWindowID(window);
+        escape.key.scancode = SDL_SCANCODE_ESCAPE;
+        escape.key.key = SDLK_ESCAPE;
+        for (auto type : {SDL_EVENT_KEY_DOWN, SDL_EVENT_KEY_UP}) {
+            escape.type = type;
+            assert(ProcessEvent(escape, nullptr));
+        }
+        assert(!CapturesInput());
+    };
+    for (bool sampled : {false, true}) {
+        assert(!sample().motion);
+        finger(SDL_EVENT_FINGER_DOWN, 1, .45f);
+        finger(SDL_EVENT_FINGER_MOTION, 1, .51f);
+        assert(sample().x > stage.x);
+        interrupt(sampled);
+        assert(!sample().motion);
+        finger(SDL_EVENT_FINGER_DOWN, 3, .45f);
+        finger(SDL_EVENT_FINGER_MOTION, 3, .39f);
+        const auto next = sample();
+        assert(next.motion == 2 && next.x < stage.x && !next.keys[16]);
+        finger(SDL_EVENT_FINGER_UP, 3, .39f);
+    }
+    // A new single tap in the title menu should confirm.
+    stage.context = 0;
+    finger(SDL_EVENT_FINGER_DOWN, 1, .51f);
+    interrupt(true);
+    finger(SDL_EVENT_FINGER_DOWN, 3, .51f);
+    finger(SDL_EVENT_FINGER_UP, 3, .51f);
+    const auto tap = sample();
+    assert(tap.keys[90] && !tap.keys[27]);
+    // A deliberate two-finger gesture must still issue Back.
+    for (int n = 0; n < 3; ++n) sample();
+    finger(SDL_EVENT_FINGER_DOWN, 4, .45f);
+    finger(SDL_EVENT_FINGER_DOWN, 5, .51f);
+    finger(SDL_EVENT_FINGER_UP, 5, .51f);
+    finger(SDL_EVENT_FINGER_UP, 4, .45f);
+    const auto back = sample();
+    assert(back.keys[27] && !back.keys[90]);
+    Shutdown();
+    SDL_GL_DestroyContext(context);
+    SDL_DestroyWindow(window);
+}
+
 static void verifyPinch(SDL_Window* window) {
     // Two devices can report the same finger ID. Project each game point
     // back through the destination used for the next framebuffer blit.
@@ -270,6 +351,10 @@ int main() {
     std::ofstream(path) << panel;
     assert(Configure(path.c_str(), {FireMode::Held}));
     verifyPanelInput();
+    panel["options"] = {{"touchMovementMode", "touch-unlimited"}, {"touchFocusMode", "two-finger"}};
+    std::ofstream(path) << panel;
+    assert(Configure(path.c_str(), {FireMode::Held}));
+    verifyPanelTouch();
     std::ofstream(path) << config;
     assert(Configure(path.c_str(), {FireMode::Held}));
     verify(960, 540, .25f);

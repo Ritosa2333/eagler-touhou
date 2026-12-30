@@ -19,9 +19,6 @@ std::atomic<unsigned> requestedVolume{UINT32_MAX};
 void changeVolume(int music, int effects, bool) {
     requestedVolume.store(unsigned(music) | (unsigned(effects) << 8));
 }
-void pointer(int type, int id, float x, float y) {
-    w2c_th20_sdl_touch(&current->game, type, id, x, y);
-}
 void cancel(w2c_th20* game) {
     touch::Cancel();
     w2c_th20_sdl_keys_clear(game);
@@ -34,6 +31,12 @@ void sample(w2c_th20* game) {
     w2c_th20_sdl_touch_mode(game, c.mode);
     w2c_th20_sdl_touch_gestures(game, c.twoFinger, c.doubleTap);
     w2c_th20_sdl_touch_controls(game, c.fire, c.focus, c.bomb, c.escape, c.joystickX, c.joystickY);
+}
+void pointer(int type, int id, float x, float y) {
+    // The panel can close and a new finger land in one SDL poll.
+    // Re-enable gestures before dispatching that first contact.
+    if (type == 0) sample(&current->game);
+    w2c_th20_sdl_touch(&current->game, type, id, x, y);
 }
 
 bool prepare(w2c_env& host, int argc, char** argv) {
@@ -114,7 +117,7 @@ int play(w2c_env& h) {
                 if (event.type == SDL_EVENT_KEY_DOWN && !event.key.repeat) fullscreen.Toggle(window);
                 continue;
             }
-            if (touch::ProcessEvent(event, pointer)) continue;
+            if (touch::ProcessEvent(event, pointer, [game] { w2c_th20_sdl_touch_cancel(game); })) continue;
             keyboard.Handle(event);
         }
         if (background || unfocused) continue;

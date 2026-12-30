@@ -31,6 +31,16 @@ bool CapturesInput();
 // source keeps its own cursor and acknowledges the opening independently.
 bool PanelOpenedSince(std::uint64_t& cursor);
 bool ProcessEvent(const SDL_Event&, Pointer);
+// A panel takes ownership of outstanding releases. Retire the game's
+// gestures before another event can arrive, even between simulation ticks.
+// Run after dispatch, since a title may also clear the host's contacts.
+template<class CancelTouch>
+bool ProcessEvent(const SDL_Event& event, Pointer pointer, CancelTouch cancelTouch) {
+    const bool captured = CapturesInput();
+    const bool handled = ProcessEvent(event, pointer);
+    if (!captured && CapturesInput()) cancelTouch();
+    return handled;
+}
 Controls Sample();
 // A change of movement mode also invalidates the title's live pointer target.
 template<class Controller> bool SyncControls(Controller& gestures){
