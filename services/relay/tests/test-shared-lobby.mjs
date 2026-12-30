@@ -137,6 +137,29 @@ try {
   const returned = await back;
   assert.equal(returned.product,'th08mp');
   assert.equal(returned.roomInstance, instance);
+
+  // A reconnect can miss both changes of title. Restoring the original
+  // difficulty must not make an old ready click valid again.
+  const hostBack = await connect(port, `room=${room}&lobby=${ordinaryClient}&member=ordinary_member_01&intent=join&roomInstance=${instance}`);
+  for (const difficulty of [2, 1]) {
+    const applied = nextMessage(hostBack.socket, m => m.room?.difficulty === difficulty, 'restore difficulty');
+    hostBack.socket.send(JSON.stringify({type:'settings', playerCount:2, difficulty}));
+    await applied;
+  }
+  const guestBack = await connect(port, `room=${room}&lobby=${oldChannelClient}&member=old_beta_member_01&intent=join&roomInstance=${instance}`);
+  const current = guestBack.initial.room;
+  assert.equal(current.roomInstance, instance);
+  assert.equal(current.seats[1]?.clientId, oldChannelClient);
+  assert.equal(current.difficulty, oldChannelState.room.difficulty);
+  const ready = async settingsVersion => {
+    const reply = nextMessage(guestBack.socket, m => m.type === 'state', 'ready after switching back');
+    guestBack.socket.send(JSON.stringify({type:'set-ready', ready:true, settingsVersion}));
+    return (await reply).room.seats[1].ready;
+  };
+  assert.equal(await ready(oldChannelState.room.settingsVersion), false, 'discard ready from the first title');
+  assert.ok(hostMoved.initial.room.settingsVersion > ordinaryState.room.settingsVersion);
+  assert.ok(hostBack.initial.room.settingsVersion > hostMoved.initial.room.settingsVersion);
+  assert.equal(await ready(current.settingsVersion), true);
   console.log('Relay: shared room codes, host-only title change, preserved seats and old invites PASS');
 } finally {
   for (const socket of sockets) if (socket.readyState < WebSocket.CLOSING) socket.terminate();

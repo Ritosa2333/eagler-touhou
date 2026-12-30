@@ -574,7 +574,9 @@ function newRoom(id, previous) {
       predictionReserve: 2,
       timing: null,
       predictionLimit: multiplayerInputTimingPolicy(multiplayer).predictionLimit,
-      settingsVersion: 1,
+      // A player can reconnect after the host switched away and back.
+      // Ready clicks are scoped to the room, not just the current title.
+      settingsVersion: (previous?.lobby.settingsVersion ?? 0) + 1,
       phase: 'lobby',
       seats: [null, null, null],
       spectators: new Map(),

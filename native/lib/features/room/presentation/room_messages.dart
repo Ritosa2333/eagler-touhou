@@ -174,8 +174,8 @@ extension _RoomMessages on RoomController {
     final previous = snapshot;
     final spectatorNotice =
         raw['type'] == 'spectator-start' || raw['type'] == 'spectator-waiting';
-    // Relay preserves the run serial across a product switch but resets
-    // settingsVersion. Keep the old baseline until the new snapshot passes.
+    // Older relays reset settingsVersion on a product switch. Keep the
+    // previous baseline until the new product has a valid first snapshot.
     final product = game.multiplayerProduct;
     final previousVersion =
         product == _snapshotProduct ? previous?.settingsVersion : null;

@@ -1124,7 +1124,7 @@ void main() {
         await fullRoomGuest.leave();
 
         // As on the web, the host can change titles in the same room.
-        // Relay moves the members and restarts the settings counter.
+        // Players and observers follow the same room in both directions.
         final seatId = timeGuest.snapshot!.seats[1]!.id;
         for (final target in [oldGame, timedGame]) {
           ownerSocket.channel.send({
