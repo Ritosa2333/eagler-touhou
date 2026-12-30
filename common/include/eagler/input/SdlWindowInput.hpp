@@ -39,6 +39,30 @@ inline bool GameWindowCanSampleInput() {
     return !window || SDL_GetKeyboardFocus() == window;
 }
 
+inline bool GameWindowHasFocus() {
+    return SDL_GetKeyboardFocus() && GameWindowCanSampleInput();
+}
+
+// Practice shortcuts and text fields use the physical keys, before remapping.
+inline const bool* GameWindowKeyboardState(int* count = nullptr) {
+#ifndef __EMSCRIPTEN__
+    if (!GameWindowCanSampleInput()) {
+        if (count) *count = 0;
+        return nullptr;
+    }
+#endif
+    return SDL_GetKeyboardState(count);
+}
+
+inline void ResetGameKeyboard() {
+#ifndef __EMSCRIPTEN__
+    // By the time a focus-lost event is dispatched, SDL may already have
+    // processed key presses in the newly focused window.
+    if (SDL_GetKeyboardFocus() && !GameWindowCanSampleInput()) return;
+#endif
+    SDL_ResetKeyboard();
+}
+
 inline bool IsGameWindowEvent(const SDL_Event& event) {
     const auto id = InputWindowID(event);
     if (!id) return true; // Global lifecycle, controllers and unscoped input.

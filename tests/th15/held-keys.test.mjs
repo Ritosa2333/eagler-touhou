@@ -22,6 +22,8 @@ for (const port of ['th15', 'th15-mp']) {
   test(port + ' keeps keyboard holds and edges through pointer resets and loading', async t => {
     const cpp = resolve(import.meta.dirname, '../../ports', port, 'web/cpp');
     const runtime = readFileSync(join(cpp, 'sdl/BrowserRuntime.cpp'), 'utf8');
+    const common = process.env.EAGLER_COMMON_ROOT || resolve(import.meta.dirname, '../../common');
+    const windowInput = readFileSync(resolve(common, 'include/eagler/input/SdlWindowInput.hpp'), 'utf8');
     const out = mkdtempSync(join(tmpdir(), 'th15-input-'));
     t.after(() => rmSync(out, {recursive: true, force: true}));
     const source = join(out, 'input.cpp');
@@ -32,7 +34,13 @@ for (const port of ['th15', 'th15-mp']) {
 th15::GameInput controls;
 bool keys[256]{}, android_back = false, mp_started = false;
 void SDL_ResetKeyboard() { keys['Z'] = false; }
-namespace eagler::input { struct Queue { void Clear() {} }; Queue Keyboard() { return {}; } }
+int focus = 1;
+int SDL_GetKeyboardFocus() { return focus; }
+namespace eagler::input {
+struct Queue { void Clear() {} }; Queue Keyboard() { return {}; }
+bool GameWindowCanSampleInput() { return focus == 1; }
+${definition(windowInput, 'ResetGameKeyboard')}
+}
 namespace eagler::touch { void Cancel() {} }
 namespace ThpracUi { void reset_input() {} void cancel_pointer() {} }
 struct Reset { void reset() {} } gestures, practice_pointers;
@@ -66,6 +74,15 @@ int main() {
   clear_inputs(false);
   tick();
   assert(!controls.held && !controls.pressed);
+
+  // One SDL pump may deliver our focus loss after another window got Z.
+  focus = 2;
+  keys['Z'] = true;
+  clear_inputs(false);
+  assert(keys['Z']);
+  focus = 0;
+  clear_inputs(false);
+  assert(!keys['Z']);
 }
 `);
     await runInputCase(port, source, ['-I' + cpp, '-DEAGLER_NATIVE_TOUCH',

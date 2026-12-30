@@ -38,9 +38,9 @@ EM_JS(int, th15_browser_keyboard_owned, (), { return typeof Module.resetBrowserK
 EM_JS(void, th15_browser_keyboard_reset, (), { Module.resetBrowserKeyboard?.(); });
 #else
 void th15_browser_frame(int,double,unsigned) {}
-bool th15_host_has_focus() { return SDL_GetKeyboardFocus()!=nullptr; }
+bool th15_host_has_focus() { return eagler::input::GameWindowHasFocus(); }
 bool th15_browser_keyboard_owned() { return false; }
-void th15_browser_keyboard_reset(){eagler::input::Keyboard().Clear();SDL_ResetKeyboard();}
+void th15_browser_keyboard_reset(){eagler::input::Keyboard().Clear();eagler::input::ResetGameKeyboard();}
 #endif
 namespace th15::sdl {
 namespace {
@@ -317,10 +317,11 @@ namespace th15::desktop {
 namespace {
 bool interactive_frame() {
     using namespace sdl;
-    const auto* keys=SDL_GetKeyboardState(nullptr);
+    const auto* keys=eagler::input::GameWindowKeyboardState();
     const double period=app->practice.enabled ? app->practice.speed.interval(app->practice.replay,
-        keys[SDL_SCANCODE_LCTRL] || keys[SDL_SCANCODE_RCTRL],
-        keys[SDL_SCANCODE_LSHIFT] || keys[SDL_SCANCODE_RSHIFT],keys[SDL_SCANCODE_SPACE]) : 1./60.;
+        keys && (keys[SDL_SCANCODE_LCTRL] || keys[SDL_SCANCODE_RCTRL]),
+        keys && (keys[SDL_SCANCODE_LSHIFT] || keys[SDL_SCANCODE_RSHIFT]),
+        keys && keys[SDL_SCANCODE_SPACE]) : 1./60.;
     // Normal play stays locked to the existing presentation pacer. Only a
     // custom thprac rate may request multiple game ticks per buffer swap.
     if (period==1./60.) {

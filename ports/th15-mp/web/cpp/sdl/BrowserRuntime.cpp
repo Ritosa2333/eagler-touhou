@@ -57,9 +57,9 @@ EM_JS(int, th15_browser_read_only, (), {return Module.eaglerOptions?.netplaySpec
 #endif
 #else
 void th15_browser_frame(int,double,unsigned) {}
-bool th15_host_has_focus(){return SDL_GetKeyboardFocus()!=nullptr;}
+bool th15_host_has_focus(){return eagler::input::GameWindowHasFocus();}
 bool th15_browser_keyboard_owned(){return false;}
-void th15_browser_keyboard_reset(){eagler::input::Keyboard().Clear();SDL_ResetKeyboard();}
+void th15_browser_keyboard_reset(){eagler::input::Keyboard().Clear();eagler::input::ResetGameKeyboard();}
 bool th15_browser_read_only(){return false;}
 extern "C" int th15_mp_replay_save();
 #endif
