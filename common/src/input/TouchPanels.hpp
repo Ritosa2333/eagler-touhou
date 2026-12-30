@@ -18,6 +18,7 @@ public:
     void ToggleSettings();
     void Close();
     void Cancel();
+    void CancelFinger(int id){if(owner==id)Cancel();}
     void Pointer(int type,int id,float x,float y);
     void FrameInput();
     void Draw(float width,float height);

@@ -33,6 +33,9 @@ bool CapturesInput();
 // A panel may have opened and closed without a game tick. Each input
 // source keeps its own cursor and acknowledges the opening independently.
 bool PanelOpenedSince(std::uint64_t& cursor);
+// For games that support per-finger cancellation. Retire just this SDL
+// contact and return its game pointer id, or zero for controls and stale ids.
+int CancelFinger(const SDL_TouchFingerEvent&);
 bool ProcessEvent(const SDL_Event&, Pointer);
 // A panel takes ownership of outstanding releases. Retire the game's
 // gestures before another event can arrive, even between simulation ticks.

@@ -139,6 +139,22 @@ static void verifyPinch(SDL_Window* window) {
     assert(send(SDL_EVENT_FINGER_UP, 2, .75f, .6f) == second);
     assert(send(SDL_EVENT_FINGER_MOTION, 1, .4f, .42f) == first);
     assert(send(SDL_EVENT_FINGER_UP, 1, .4f, .42f) == first);
+
+    // SDL finger ids are device-local. A stale cancellation cannot kill
+    // another device's active drag or deliver a synthetic up to the game.
+    const int drag = send(SDL_EVENT_FINGER_DOWN, 1, .45f, .5f);
+    const int slow = send(SDL_EVENT_FINGER_DOWN, 2, .65f, .5f);
+    SDL_TouchFingerEvent lost{};
+    lost.type = SDL_EVENT_FINGER_CANCELED;
+    lost.windowID = SDL_GetWindowID(window) + 1;
+    lost.touchID = 2;
+    lost.fingerID = 1;
+    assert(CancelFinger(lost) == 0);
+    lost.windowID = SDL_GetWindowID(window);
+    assert(CancelFinger(lost) == slow);
+    assert(CancelFinger(lost) == 0);
+    assert(send(SDL_EVENT_FINGER_MOTION, 1, .46f, .5f) == drag);
+    assert(send(SDL_EVENT_FINGER_UP, 1, .46f, .5f) == drag);
 }
 
 static void verify(int width, int height, float focusX) {
@@ -172,6 +188,13 @@ static void verify(int width, int height, float focusX) {
     finger(SDL_EVENT_FINGER_DOWN, 2, 1 - focusX);
     auto controls = Sample();
     assert(controls.focus && controls.fire);
+    SDL_TouchFingerEvent lost{};
+    lost.type = SDL_EVENT_FINGER_CANCELED;
+    lost.windowID = SDL_GetWindowID(window);
+    lost.touchID = 1;
+    lost.fingerID = 1;
+    assert(CancelFinger(lost) == 0);
+    assert(!Sample().focus && Sample().fire);
     finger(SDL_EVENT_FINGER_UP, 1, 1 - focusX);
     controls = Sample();
     assert(!controls.focus && controls.fire);

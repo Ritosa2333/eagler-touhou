@@ -267,6 +267,18 @@ void BeginPinch(){
     state.pinch={true,a.first,b.first,std::max(1.f,std::hypot(a.second.x-b.second.x,a.second.y-b.second.y)),state.zoom,
         (x-state.panX-state.viewportX*state.width/state.density)/state.zoom,(y-state.panY)/state.zoom};
 }
+void ReleaseContact(decltype(state.contacts)::iterator found){
+    const auto owner=found->second.control;
+    state.contacts.erase(found);
+    if(owner==Joystick)state.controls.joystickX=state.controls.joystickY=0;
+    if(owner==Focus&&state.focusMode=="hold-button"){
+        state.controls.focus=false;for(const auto& item:state.contacts)state.controls.focus|=item.second.control==Focus;
+    }
+    if(owner==Fire&&state.game.fire==FireMode::Held){
+        state.controls.fire=false;for(const auto& item:state.contacts)state.controls.fire|=item.second.control==Fire;
+    }
+    BeginPinch();
+}
 void ZoomMove(){
     const auto& pinch=state.pinch;if(!pinch.active)return;
     const auto a=state.contacts.find(pinch.a),b=state.contacts.find(pinch.b);if(a==state.contacts.end()||b==state.contacts.end())return;
@@ -564,6 +576,16 @@ bool PanelOpenedSince(std::uint64_t& cursor){
     cursor=panelOpenings;
     return true;
 }
+int CancelFinger(const SDL_TouchFingerEvent& finger){
+    if(!state.configured||finger.touchID==SDL_MOUSE_TOUCHID||
+       (finger.windowID&&state.inputWindow&&finger.windowID!=state.inputWindow))return 0;
+    const auto found=state.contacts.find({false,finger.touchID,finger.fingerID});
+    if(found==state.contacts.end())return 0;
+    const auto contact=found->second;
+    if(contact.control==Panel)state.panels.CancelFinger(contact.id);
+    ReleaseContact(found);
+    return contact.control==Count?contact.id:0;
+}
 bool ProcessEvent(const SDL_Event& event,Pointer pointer){
     if(!state.configured)return false;
     const auto eventWindow=input::InputWindowID(event);
@@ -624,23 +646,14 @@ bool ProcessEvent(const SDL_Event& event,Pointer pointer){
     }
     if(found==state.contacts.end())return !mouse;
     auto& contact=found->second;contact.x=x;contact.y=y;
-    if(contact.control==Joystick){if(type==2)state.controls.joystickX=state.controls.joystickY=0;else Stick(contact);}
+    if(contact.control==Joystick&&type!=2)Stick(contact);
     if(contact.control==Panel&&state.panels.Open())state.panels.Pointer(type,contact.id,x,y);
     if(contact.control==Count&&!state.panels.Open()){
         if(type==1)ZoomMove();
         const auto viewport=presentation::SdlGameViewport(window);
         if(state.controls.enabled&&!state.replay&&pointer)pointer(type,contact.id,viewport.TouchX(nx),viewport.TouchY(ny));
     }
-    if(type==2){
-        const auto owner=contact.control;state.contacts.erase(found);
-        if(owner==Focus&&state.focusMode=="hold-button"){
-            state.controls.focus=false;for(const auto& item:state.contacts)state.controls.focus|=item.second.control==Focus;
-        }
-        if(owner==Fire&&state.game.fire==FireMode::Held){
-            state.controls.fire=false;for(const auto& item:state.contacts)state.controls.fire|=item.second.control==Fire;
-        }
-        BeginPinch();
-    }
+    if(type==2)ReleaseContact(found);
     return true;
 }
 bool Configured(){return state.configured;}
