@@ -167,12 +167,21 @@ void rollback_protocol(){
   CHECK(!runtime.Prepare(13).canAdvance);
   Netplay::FrameInput corrected;CHECK(InputLanes::Capture(0x80,false,0,0,0,corrected));
   for(unsigned seat=1;seat<count;++seat)for(unsigned frame=1;frame<=12;++frame){const auto result=runtime.SubmitRemote(seat,frame,corrected);CHECK(result==Netplay::RemoteInputResult::RollbackRequired||result==Netplay::RemoteInputResult::Accepted);}
-  CHECK(runtime.HasCorrection()&&runtime.CorrectionFrame()==1);CHECK(runtime.Rewind(1));CHECK(!runtime.HasCorrection()&&runtime.NextFrame()==1);
+  CHECK(runtime.HasCorrection()&&runtime.CorrectionFrame()==1);
+  // A save-and-quit vote cannot hand the menu to the local player while
+  // the network still owns an uncorrected or merely predicted frame.
+  CHECK(!runtime.Finish(false,true)&&!runtime.Retired());
+  CHECK(runtime.Rewind(1));CHECK(!runtime.HasCorrection()&&runtime.NextFrame()==1);
   for(unsigned frame=1;frame<=12;++frame){decision=runtime.Prepare(frame);CHECK(decision.canAdvance&&!decision.predictedMask&&decision.inputs[0]==input(frame,0)&&runtime.MarkSimulated(frame,decision));}
   CHECK(runtime.Correcting()&&runtime.CorrectionEnd()==13&&runtime.NextFrame()==13);
+  CHECK(!runtime.Finish(false,true)&&!runtime.Retired());
   CHECK(runtime.NeedsCapture()&&runtime.Capture(13,{}));
   CHECK(!runtime.Prepare(13).canAdvance&&runtime.EndCorrection());
   decision=runtime.Prepare(13);CHECK(decision.canAdvance&&runtime.MarkSimulated(13,decision));CHECK(runtime.NextFrame()==14);
+  CHECK(!runtime.Finish(false,true)&&!runtime.Retired());
+  for(unsigned seat=1;seat<count;++seat)
+   CHECK(runtime.SubmitRemote(seat,13,decision.inputs[seat])==Netplay::RemoteInputResult::PredictionCorrect);
+  CHECK(runtime.Finish(false,true)&&runtime.Retired());
  }
  std::puts("PASS TH15 rollback/hybrid actual correction, 12-frame horizon and fresh advancement");
 }

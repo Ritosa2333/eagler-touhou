@@ -55,10 +55,14 @@ export function roomRecordingCheck(save,runtime,seat) {
             if (seat===1) {
                 await hit('x');
             } else {
-                await hit('z');
+                // On the blank grid this sequence submits a name. The
+                // first pass must only confirm the highlighted slot.
+                const submit=async()=>{for (const key of ['Left','Up','z']) await hit(key);};
+                await delay(1800);
+                await submit();
                 await delay(1800);
                 verify(frames);
-                for (const key of ['Left','Up','z']) await hit(key);
+                await submit();
                 const file=name(1).toUpperCase();
                 const changed=await wait(()=>{
                     const bytes=readFileSync(join(folder,file));
