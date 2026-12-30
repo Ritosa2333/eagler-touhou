@@ -158,7 +158,7 @@ bool sample_and_tick(bool replay_measurement=false){
   eagler::input::Gamepads().Handle(event);
 #endif
 #ifdef EAGLER_NATIVE_TOUCH
-  if(eagler::touch::ProcessEvent(event,native_pointer))continue;
+  if(eagler::touch::ProcessEvent(event,native_pointer,th17_touch_cancel))continue;
   if(event.type==SDL_EVENT_FINGER_CANCELED||event.type==SDL_EVENT_WINDOW_PIXEL_SIZE_CHANGED){
    eagler::touch::Cancel();th17_touch_cancel();continue;
   }
