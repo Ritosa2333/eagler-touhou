@@ -938,6 +938,64 @@ void main() {
     });
   }
 
+  for (final gameFirst in [false, true]) {
+    testWidgets('transfer survives a lost close frame (game first: $gameFirst)', (
+      tester,
+    ) async {
+      final (:controller, :repository) = _make();
+      controller.start();
+      await tester.pump();
+      final channel = repository.channels.single;
+      final room = {
+        ..._room(seats: [_me, 'fixture-peer-id'], phase: 'running'),
+        'startSerial': 5,
+        'roomInstance': instance,
+      };
+      channel.incoming.add({'type': 'state', 'roomHandoff': 1, 'room': room});
+      await tester.pump();
+      final toGame = <dynamic>[];
+      NativeRoomPort.desktopSend = (payload) async {
+        toGame.add(jsonDecode(payload));
+        return true;
+      };
+      addTearDown(() => NativeRoomPort.desktopSend = null);
+      controller.bindNativeGame(5);
+      NativeRoomPort.receiveFrame('{"type":"room-game-ready","serial":5}');
+      final result = {
+        'type': 'room-handoff-result',
+        'owner': 'game',
+        'serial': 5,
+        'ok': true,
+      };
+      if (gameFirst) {
+        NativeRoomPort.receiveFrame(jsonEncode(result));
+        // An old launcher state still in transit cannot replace the game.
+        _state(channel, {...room, 'phase': 'starting'});
+      } else {
+        channel.incoming.add({...result, 'serial': 4});
+        channel.incoming.add({...result, 'owner': 'lobby'});
+        channel.incoming.add({...result, 'ok': false});
+        await tester.pump();
+        expect(channel.isOpen, isTrue);
+        channel.incoming.add(result);
+      }
+      await tester.pump();
+      expect(controller.chat.phrase('wait', 5), isTrue);
+      if (!gameFirst) expect(toGame, isEmpty);
+      unawaited(channel.drop(code: 1006));
+      await tester.pump();
+      await tester.pump(const Duration(seconds: 2));
+      if (!gameFirst) NativeRoomPort.receiveFrame(jsonEncode(result));
+      await tester.pump();
+      expect(repository.channels, hasLength(1));
+      expect(controller.connected, isTrue);
+      expect(controller.snapshot!.phase, 'running');
+      expect(channel.of('quick-chat'), isEmpty);
+      expect(toGame.single['type'], 'quick-chat');
+      controller.unbindNativeGame(5, returned: true);
+    });
+  }
+
   for (final transferred in [false, true]) {
     testWidgets(
       'a missing transfer or failed game still recovers ($transferred)',

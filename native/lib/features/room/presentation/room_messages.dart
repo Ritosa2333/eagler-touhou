@@ -8,6 +8,16 @@ extension _RoomMessages on RoomController {
     switch (raw['type']) {
       case 'verify-program':
         unawaited(_verifyProgram(epoch, raw));
+      case 'room-handoff-result':
+        // Relay also confirms the transfer on the old launcher socket.
+        // Stop sending there even if the close frame is lost. The game
+        // still has to acknowledge before it receives any queued chat.
+        if (_takingGameRoom &&
+            raw['ok'] == true &&
+            raw['owner'] == 'game' &&
+            raw['serial'] == _gameSerial) {
+          unawaited(_retireSocket());
+        }
       case 'room-handoff-ready':
         if (raw['ticket'] case final String ticket
             when _takingGameRoom &&

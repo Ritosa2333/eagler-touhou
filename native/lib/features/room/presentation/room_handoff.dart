@@ -87,7 +87,11 @@ extension _RoomHandoff on RoomController {
         if (_takingGameRoom && frame['serial'] == serial) {
           _clearHandoffRequest();
           _gameOwnsRoom = frame['ok'] == true && frame['owner'] == 'game';
-          if (_gameOwnsRoom) _gameReady = false;
+          if (_gameOwnsRoom) {
+            _gameReady = false;
+            // The game's ACK may beat both messages on the old socket.
+            unawaited(_retireSocket());
+          }
           final pending = _handoffChat;
           _handoffChat = null;
           if (_gameOwnsRoom && pending != null && snapshot?.serial == serial) {
