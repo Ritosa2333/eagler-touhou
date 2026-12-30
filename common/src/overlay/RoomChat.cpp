@@ -58,6 +58,25 @@ constexpr const char* fullSlotMessages[] = {
     "Replay slots 01-99 are full. Auto-save paused.\nFree a slot and retry. Leaving loses this unsaved replay.",
     "リプレイ枠 01-99 が満杯のため自動保存を停止しました。\n空きを作って再保存してください。保存せずに退出すると記録は失われます。"
 };
+enum ReplayAction { ConfirmOverwrite, SlotChanged, SaveFailed };
+struct ReplayText { const char* title; const char* hint; };
+constexpr ReplayText replayTexts[][3] = {
+    {{"要覆盖录像槽 %02d 吗？", "按 Z 或点空白处进入署名    X / Esc 返回选槽"},
+     {"录像槽 %02d 的内容已更改", "请重新选择录像槽。"},
+     {"无法读取或保存录像槽 %02d", "请检查后重试。"}},
+    {{"Overwrite replay slot %02d?", "Z or tap blank space to name it    X/Esc back"},
+     {"Replay slot %02d changed", "Please select a slot again."},
+     {"Cannot read or save replay slot %02d", "Check the file and try again."}},
+    {{"リプレイ枠 %02d を上書きしますか？", "Z または空白のタップで名前入力    X / Esc で戻る"},
+     {"リプレイ枠 %02d の内容が変わりました", "もう一度枠を選んでください。"},
+     {"リプレイ枠 %02d を読み書きできません", "ファイルを確認して再度お試しください。"}}
+};
+struct ReplayNotice {
+    char title[128]{};
+    const char* hint = nullptr;
+    bool temporary = false;
+    std::uint64_t until = 0;
+} replayNotice;
 
 int RoomLocale(int configured) {
     if (configured >= 0 && configured <= 2) return configured;
@@ -249,7 +268,38 @@ void DrawPeerWait() {
     ImGui::PopStyleVar();
 }
 
+void DrawReplayNotice() {
+    int alpha = 255;
+    if (replayNotice.temporary) {
+        const auto now = SDL_GetTicks();
+        if (!replayNotice.until) replayNotice.until = now + 5000;
+        if (now >= replayNotice.until) return;
+        alpha = std::min(255, int(replayNotice.until - now) * 255 / 400);
+    }
+    auto* title = overlay.BoldFont();
+    auto* hint = ImGui::GetFont();
+    if (!title) title = hint;
+    const auto heading = title->CalcTextSizeA(20,FLT_MAX,0,replayNotice.title);
+    const auto controls = hint->CalcTextSizeA(16,FLT_MAX,0,replayNotice.hint);
+    const float width = canvas.max.x - canvas.min.x;
+    const float box = std::max(heading.x,controls.x) + 20;
+    // Leave the corner touch controls visible. The game owns all input,
+    // including the release between choosing a slot and confirming it.
+    const float ratio = std::min(scale,width * .75f / box);
+    const float center = canvas.min.x + width * .5f;
+    const float y = canvas.min.y + (waitingForPeer ? 82 : 21) * scale;
+    auto& layer = *ImGui::GetForegroundDrawList();
+    layer.AddRectFilled({center-box*ratio*.5f,y-4*ratio},
+                        {center+box*ratio*.5f,y+(heading.y+controls.y+7)*ratio},
+                        IM_COL32(18,20,26,alpha*240/255),4*ratio);
+    layer.AddText(title,20*ratio,{center-heading.x*ratio*.5f,y},
+                  IM_COL32(255,226,152,alpha),replayNotice.title);
+    layer.AddText(hint,16*ratio,{center-controls.x*ratio*.5f,y+(heading.y+3)*ratio},
+                  IM_COL32(248,248,252,alpha),replayNotice.hint);
+}
+
 void DrawReplayWarning() {
+    if (replayNotice.hint) return DrawReplayNotice();
     // Initial loading can use up the preview before there is a HUD to draw.
     if (replayPreview && !replayWarningUntil) replayWarningUntil = SDL_GetTicks() + 5000;
     auto* face = ImGui::GetFont();
@@ -319,6 +369,24 @@ void Draw(bool showReplayWarning) {
     }
 }
 
+void ShowReplayNotice(int slot, ReplayAction action, const std::string& fallbackFont, int locale) {
+    replayNotice = {};
+    if (slot < 0 || slot >= 25) return;
+    if (font.empty()) font = fallbackFont;
+    const auto& text = replayTexts[RoomLocale(locale)][action];
+    SDL_snprintf(replayNotice.title,sizeof(replayNotice.title),text.title,slot + 1);
+    replayNotice.hint = text.hint;
+    replayNotice.temporary = action != ConfirmOverwrite;
+}
+
+}
+
+void SetReplayOverwrite(int slot, const std::string& fallbackFont, int locale) {
+    ShowReplayNotice(slot,ConfirmOverwrite,fallbackFont,locale);
+}
+
+void ShowReplaySaveError(int slot, bool changed, const std::string& fallbackFont, int locale) {
+    ShowReplayNotice(slot,changed ? SlotChanged : SaveFailed,fallbackFont,locale);
 }
 
 void AttachRoomChat(RoomChatTransport source, std::string path, RoomChatLayout placement) {
@@ -396,6 +464,7 @@ void DetachRoomChat() {
     matchStats.Update({});
     SetWaitingForPeer(false);
     SetRoomReplaySlotsFull(false);
+    SetReplayOverwrite(-1);
     ClearRoomPeerLinks();
     ready = chatAvailable = expanded = returnRequested = false;
     chat.ResetScroll();
@@ -416,8 +485,9 @@ void DrawRoomHud(SDL_Window* owner, int x, int y, int width, int height, bool sh
     chatAvailable = available;
     // A live match can precede the room handoff. Wait for the font path before
     // binding the window, since a failed atlas is not retried on the same host.
-    const bool warningVisible = showReplayWarning && replayWarning &&
-                                (!replayWarningUntil || SDL_GetTicks() < replayWarningUntil);
+    if (replayNotice.until && SDL_GetTicks() >= replayNotice.until) replayNotice = {};
+    const bool warningVisible = showReplayWarning && (replayNotice.hint ||
+        (replayWarning && (!replayWarningUntil || SDL_GetTicks() < replayWarningUntil)));
     if (font.empty() || (!chatAvailable && !matchStats && !waitingForPeer && !warningVisible)) return;
     // Retry once on each new window or GL context. The room can stay
     // attached across recreation, but its old pointer captures cannot.
@@ -430,6 +500,10 @@ void DrawRoomHud(SDL_Window* owner, int x, int y, int width, int height, bool sh
         glyphs += leaveText;
         for (const auto* message : fullSlotPreview) glyphs += message;
         for (const auto* message : fullSlotMessages) glyphs += message;
+        for (const auto& language : replayTexts) for (const auto& text : language) {
+            glyphs += text.title;
+            glyphs += text.hint;
+        }
         for (const auto& phrase : quickPhrases) glyphs += phrase.text;
         ready = overlay.Open(owner,font,glyphs,true);
     }

@@ -7,6 +7,7 @@
 #include <GLES3/gl3.h>
 #include <GLES2/gl2ext.h>
 #include <imgui.h>
+#include <array>
 #include <iostream>
 #include <utility>
 #include <vector>
@@ -89,6 +90,55 @@ void replayWarnings(const char* font) {
         language("en_US");
     }
     DetachRoomChat();
+    const auto blank=draw();
+    // A player taking over a finished game can reach manual selection
+    // without an earlier auto-save, room chat, or full-slot warning.
+    auto notices=[&](int locale) {
+        SetReplayOverwrite(0,font,locale);
+        const auto question=draw();
+        check(question!=blank && draw(false)==blank && draw()==question,"overwrite prompt under settings");
+        ShowReplaySaveError(0,true,font,locale);
+        const auto changed=draw();
+        ShowReplaySaveError(0,false,font,locale);
+        const auto failed=draw();
+        check(changed!=blank && failed!=blank && changed!=failed && question!=changed && question!=failed,
+              "manual replay notices indistinguishable");
+        SetReplayOverwrite(-1);
+        check(draw()==blank,"error survived cancellation");
+        return std::array{question,changed,failed};
+    };
+    const auto defaults=notices(-1);
+    check(notices(1)==defaults,"manual replay system language");
+    for (const int locale : {0,2}) {
+        const auto configured=notices(locale);
+        for (unsigned i=0;i<defaults.size();++i)
+            check(configured[i]!=defaults[i],"manual replay locale ignored");
+        language(locale==0?"zh_CN":"ja_JP");
+        check(notices(-1)==configured && notices(1)==defaults,"manual replay locale persisted");
+    }
+    SetRoomReplaySlotsFull(true,font,true,1);
+    const auto full=draw();
+    SetReplayOverwrite(0,font,1);
+    check(draw()==defaults[0],"full warning covered overwrite prompt");
+    SetReplayOverwrite(24,font,1);
+    const auto last=draw();
+    check(last!=defaults[0] && last!=full && last!=blank,"manual slot number missing");
+    SetReplayOverwrite(25,font,1);
+    check(draw()==full,"invalid manual slot did not release full warning");
+    ShowReplaySaveError(0,true,font,1);
+    check(draw()==defaults[1],"full warning covered changed slot");
+    SetReplayOverwrite(-1);
+    check(draw()==full,"cancellation lost full warning");
+    SetReplayOverwrite(24,font,1);
+    SetRoomReplaySlotsFull(false);
+    check(draw()==last,"auto-save dismissed a manual confirmation");
+    DetachRoomChat();
+    SetRoomMatchStats(MatchStats{});
+    SetRoomReplaySlotsFull(true,font,true,1);
+    const auto next=draw();
+    SetReplayOverwrite(-1);
+    check(next==draw(),"overwrite prompt survived leaving the room");
+    DetachRoomChat();
     SDL_ResetHint(SDL_HINT_PREFERRED_LOCALES);
 }
 
@@ -131,6 +181,7 @@ void roomRecreation(const char* font) {
         return game;
     };
     check(!key(old,SDL_EVENT_KEY_DOWN,SDL_SCANCODE_F6),"retired route shortcut");
+    SetReplayOverwrite(0);
     check(step(16)==16 && key(old,SDL_EVENT_KEY_DOWN,SDL_SCANCODE_TAB),"open routes");
     check(step(16)==0 && step(16)==0 && selected==-1,"held shot on entry");
     step(0);
@@ -150,6 +201,7 @@ void roomRecreation(const char* font) {
     const auto current=SDL_GetWindowID(window);
     check(!key(old,SDL_EVENT_KEY_DOWN,SDL_SCANCODE_1) && sent==1,"retired chat window");
     check(key(current,SDL_EVENT_KEY_DOWN,SDL_SCANCODE_1) && sent==2,"send after recreation");
+    SetReplayOverwrite(-1);
     connected=false;
     SetRoomMatchStats({});
     SetWaitingForPeer(true);

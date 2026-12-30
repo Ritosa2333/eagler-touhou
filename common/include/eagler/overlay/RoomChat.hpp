@@ -21,6 +21,10 @@ void SetRoomReplaySlotsFull(bool full, const std::string& fallbackFont = {}, boo
 // The Android HUD is linked independently of the game's touch configuration.
 void PreviewFullReplaySlots(const std::string& fallbackFont, int locale);
 void SetRoomReplaySlotsFull(bool full, const std::string& fallbackFont, bool results, int locale);
+// Local, display only. Manual slots are zero based (0..24). Pass -1 to
+// dismiss either notice. Errors replace the question and expire on their own.
+void SetReplayOverwrite(int slot, const std::string& fallbackFont = {}, int locale = -1);
+void ShowReplaySaveError(int slot, bool changed, const std::string& fallbackFont = {}, int locale = -1);
 void SetRoomMatchStats(std::optional<MatchStats> stats);
 void ClearRoomPeerLinks();
 void SetRoomPeerLink(unsigned remoteSeat, PeerHudStatus status, std::optional<unsigned> lossPermille);
