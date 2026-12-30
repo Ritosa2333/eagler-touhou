@@ -53,7 +53,8 @@ extension _RoomMessages on RoomController {
         _nativePairOnly = false;
         _startRequested = false;
         _admitted = true;
-        _wantWatch = _wantWatch || raw['spectator'] == true;
+        // A redirect can still describe the role we just asked to leave.
+        if (!_watchCancelled && raw['spectator'] == true) _wantWatch = true;
         unawaited(_connect());
       case 'chat-status' ||
           'chat-history' ||
@@ -303,7 +304,10 @@ extension _RoomMessages on RoomController {
     _deadline?.cancel();
 
     Future<void>? registration;
-    if (localSeat != null) _watchCancelled = false;
+    if (localSeat != null) {
+      _watchCancelled = false;
+      _wantWatch = false;
+    }
     if (first) {
       if (raw['accountChallenge'] case final String challenge
           when challenge.length <= 128 && identityTicket != null) {

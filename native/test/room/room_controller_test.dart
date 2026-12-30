@@ -1689,6 +1689,73 @@ void main() {
     }
   });
 
+  for (final cancelled in [false, true]) {
+    test('offline title switch honors watch choice (left: $cancelled)', () async {
+      final (:controller, :repository) = _make(
+        request: const RoomRequest(game: _game, code: '4157', watch: true),
+      );
+      final first = await _open(controller, repository);
+      _state(first, {..._room(spectators: [_me]), 'roomInstance': instance});
+      await _settle();
+      if (cancelled) {
+        // The player leaves just before a redirect based on the old roster.
+        controller.stopSpectating();
+        expect(first.of('leave-spectator'), hasLength(1));
+      } else {
+        // Relay has removed this disconnected spectator before switching.
+        await first.drop();
+        controller.reconnect();
+        await _settle();
+      }
+      repository.channels.last.incoming.add({
+        'type': 'room-product',
+        'product': 'th10mp',
+        'code': '4157',
+        'roomInstance': instance,
+        'spectator': cancelled,
+      });
+      await _settle();
+      final moved = repository.channels.last;
+      _state(moved, {..._room(), 'roomInstance': instance});
+      await _settle();
+      expect(moved.of('spectate'), hasLength(cancelled ? 0 : 1));
+      expect(moved.of('take-seat'), isEmpty);
+      if (cancelled) controller.spectate();
+      expect(moved.of('spectate'), hasLength(1));
+    });
+  }
+
+  test('a confirmed seat supersedes an earlier invitation to watch', () async {
+    final (:controller, :repository) = _make(
+      request: const RoomRequest(game: _game, code: '4157', watch: true),
+    );
+    final first = await _open(controller, repository);
+    _state(first, _room(spectators: [_me]));
+    await _settle();
+    await controller.takeSeat(1);
+    expect(first.of('take-seat'), hasLength(1));
+
+    Future<_FakeChannel> resume(Map<String, Object?> room) async {
+      await repository.channels.last.drop();
+      controller.reconnect();
+      await _settle();
+      final channel = repository.channels.last;
+      _state(channel, room);
+      await _settle();
+      return channel;
+    }
+
+    // The seat confirmation arrives as the reconnect snapshot.
+    final retained = await resume(_room(seats: ['fixture-host-id', _me]));
+    expect(controller.localSeat, 1);
+    expect(retained.of('spectate'), isEmpty);
+    // A longer interruption releases the seat without reviving the old invite.
+    final expired = await resume(_room(seats: ['fixture-host-id', null]));
+    expect(controller.localSeat, isNull);
+    expect(expired.of('spectate'), isEmpty);
+    expect(expired.of('take-seat'), isEmpty);
+  });
+
   test('reconnect retries a spectator departure lost before confirmation', () async {
     final (:controller, :repository) = _make();
     final first = await _open(controller, repository);
