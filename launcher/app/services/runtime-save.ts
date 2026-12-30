@@ -1,4 +1,4 @@
-import {claimWriterConnection, saveMigrationStore as migrationStore, saveWriterKey} from '../../../common/browser/save-sync.mjs';
+import {claimWriterConnection, saveMigrationStore as migrationStore, saveWriterKey, watchWriterConnection} from '../../../common/browser/save-sync.mjs';
 import {multiplayerProductIdForGame, type GameId} from '../../src/contracts/product-catalog.mts';
 import {replayStorageLocation} from '../../src/launcher/replay-storage-policy.mts';
 import {acquireSaveLock, type ProductLock} from './save-lock';
@@ -118,8 +118,7 @@ export async function reserveSaveWriter(host: SaveHost, key: string): Promise<Ru
     const migrates = game === 'th08' || game === 'th10';
     const db = await claimWriterConnection(factory, key, migrates);
     if (!db) {fast?.release(); return null;}
-    const controller = new AbortController();
-    db.onclose = () => controller.abort();
+    const controller = watchWriterConnection(db);
     const olderTabs = game ? trackOlderTabs(factory, game) : undefined;
     return {
       nativeLock: !!fast,
@@ -128,9 +127,8 @@ export async function reserveSaveWriter(host: SaveHost, key: string): Promise<Ru
       signal: controller.signal,
       assert: () => !controller.signal.aborted && (!fast || fast.assert()),
       release() {
-        db.close();
-        fast?.release();
         controller.abort();
+        fast?.release();
       },
     };
   } catch {

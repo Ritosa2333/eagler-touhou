@@ -39,6 +39,33 @@ export function saveWriterKey(namespace,multiplayer){
  return (multiplayer?'eagler:multiplayer-save:':'eagler:solo-save:')+namespace;
 }
 
+// When an upgrade is blocked, even an ordinary open from a third tab can
+// queue behind it without receiving any event. A live holder may report
+// contention early. A message can never grant access to a database.
+function contentionChannel(key) {
+  try {return new window.BroadcastChannel(key + ':contention');}
+  catch {return null;}
+}
+
+/** @param {IDBDatabase} db */
+export function watchWriterConnection(db) {
+  const owner = new AbortController();
+  let channel;
+  db.onclose = () => owner.abort();
+  db.onversionchange = () => {
+    if (channel || owner.signal.aborted) return;
+    channel = contentionChannel(db.name);
+    if (channel) channel.onmessage = event => {
+      if (!owner.signal.aborted && event.data === 'query') channel.postMessage('busy');
+    };
+  };
+  owner.signal.addEventListener('abort', () => {
+    channel?.close();
+    db.close();
+  }, {once:true});
+  return owner;
+}
+
 // A frozen tab can miss any localStorage heartbeat and later flush stale
 // files. An open connection excludes version upgrades until its owner leaves.
 // This upgrade is confined to the coordination database, never IDBFS.
@@ -51,16 +78,25 @@ export function saveWriterKey(namespace,multiplayer){
 export function claimWriterConnection(factory, key, trackMigration) {
   return new Promise(resolve => {
     let settled = false;
+    let channel;
     const finish = (db) => {
       if (settled) {db?.close(); return;}
       settled = true;
       clearTimeout(timeout);
+      clearTimeout(probe);
+      channel?.close();
       resolve(db);
     };
     // A cold first open can take seconds even with no other tab. A known
     // conflict still returns onblocked immediately. Bound the whole attempt
     // if a frozen holder never receives versionchange or releases its queue.
     const timeout = setTimeout(() => finish(null), 5000);
+    const probe = setTimeout(() => {
+      channel = contentionChannel(key);
+      if (!channel) return;
+      channel.onmessage = event => {if (event.data === 'busy') finish(null);};
+      channel.postMessage('query');
+    }, 250);
     function open(version) {
       let request;
       try {request = factory.open(key, version);}
@@ -138,10 +174,7 @@ async function legacyWriterSignal(namespace,multiplayer){
  const key=saveWriterKey(namespace,multiplayer);
  const db=await claimWriterConnection(indexedDB,key,false);
  if(!db)throw Error('存档正在使用或无法锁定。请刷新启动页后重试。');
- const owner=new AbortController();
- db.onclose=()=>owner.abort();
- owner.signal.addEventListener('abort',()=>db.close(),{once:true});
- return owner.signal;
+ return watchWriterConnection(db).signal;
 }
 
 // IDBFS names are case-sensitive. Fold only for a game's file policy: a

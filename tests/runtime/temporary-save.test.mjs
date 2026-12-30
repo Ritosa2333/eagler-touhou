@@ -1,7 +1,7 @@
 import assert from 'node:assert/strict';
 import {createRequire} from 'node:module';
 import test from 'node:test';
-import {claimWriterConnection, createSaveMount, loadTemporarySave, roomSaveBackend, soloSaveBackend} from '../../common/browser/save-sync.mjs';
+import {claimWriterConnection, createSaveMount, loadTemporarySave, roomSaveBackend, soloSaveBackend, watchWriterConnection} from '../../common/browser/save-sync.mjs';
 
 const {IDBFactory,forceCloseDatabase} = createRequire(new URL('../../launcher/package.json', import.meta.url))('fake-indexeddb');
 const idbfs = {DB_STORE_NAME:'FILE_DATA'};
@@ -256,6 +256,50 @@ test('a blocked writer returns immediately and a missing callback still times ou
   const frozen = claimWriterConnection({open:()=>({})},key,false);
   t.mock.timers.tick(5000);
   assert.equal(await frozen,null);
+});
+
+test('a third tab behind a blocked upgrade can hear a busy owner but cannot grant itself a write', async t => {
+  t.mock.timers.enable({apis:['setTimeout']});
+  const key = 'eagler:solo-save:/savesth20';
+  const channels = new Set();
+  const before = Object.getOwnPropertyDescriptor(globalThis,'window');
+  t.after(() => {
+    if (before) Object.defineProperty(globalThis,'window',before);
+    else delete globalThis.window;
+  });
+  globalThis.window = {BroadcastChannel:class {
+    constructor(name) {this.name=name;channels.add(this);}
+    postMessage(data) {
+      for (const peer of channels) if (peer !== this && peer.name === this.name) peer.onmessage?.({data});
+    }
+    close() {channels.delete(this);}
+  }};
+  const db = {name:key,close(){}};
+  const writer = watchWriterConnection(db);
+  assert.equal(channels.size,0);
+  db.onversionchange();
+  const request = {transaction:{abort:t.mock.fn()}};
+  const waiting = claimWriterConnection({open:()=>request},key,false);
+  const other = {};
+  const independent = claimWriterConnection({open:()=>other},key+'mp',false);
+  t.mock.timers.tick(500);
+  const state = promise => Promise.race([promise,Promise.resolve('pending')]);
+  assert.equal(await state(waiting),null);
+  assert.equal(await state(independent),'pending');
+  request.onupgradeneeded();
+  assert.equal(request.transaction.abort.mock.callCount(),1);
+  writer.abort();
+  other.onblocked();
+  assert.equal(await independent,null);
+  assert.equal(channels.size,0);
+  const released = {result:{close(){}}};
+  const fresh = claimWriterConnection({open:()=>released},key,false);
+  t.mock.timers.tick(500);
+  assert.equal(await state(fresh),'pending');
+  released.onupgradeneeded();
+  released.onsuccess();
+  assert.equal(await fresh,released.result);
+  assert.equal(channels.size,0);
 });
 
 test('new programs in a legacy tab hold the same coordination database until the tab closes', async t => {
