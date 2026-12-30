@@ -6,12 +6,17 @@ import { StageMusic } from '../../../ports/th128/site/runtime/sound.mjs';
 import { createThprac128Session } from '../../../ports/th128/site/runtime/thprac128.mjs';
 import { bootPlay } from '../../runtime/th128/play.mjs';
 import * as tools from '../../../ports/th128/site/runtime/thprac128-tools.mjs';
-test('normal-speed practice spreads a late display over several callbacks without losing logic ticks', () => {
+test('normal-speed practice uses the ordinary deadline while playback keeps its budget', () => {
   const Clock = tools.Thprac128LogicClock,
     clock = new Clock();
   clock.advance(0, true, 60);
+  const frame = 1000 / 60;
+  assert.deepEqual([100, 100, 100+frame, 100+frame, 200, 201].map(now => clock.advance(now, true, 60).steps),
+    [1, 0, 1, 0, 1, 0]);
+  clock.reset();
+  clock.advance(0, true, 60, {playback: true});
   const stamps = [249, 266, 283, 300, 317, 334];
-  const counts = stamps.map((now) => clock.advance(now, true, 60).steps);
+  const counts = stamps.map((now) => clock.advance(now, true, 60, {playback: true}).steps);
   assert.ok(
     counts.every((count) => count <= 4),
     JSON.stringify(counts),

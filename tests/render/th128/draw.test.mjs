@@ -64,9 +64,10 @@ test('losing focus clears backlog and a long stall explicitly requests pause', (
   assert.equal(clock.advance(2018,true).steps,1);
 });
 
-test('a hit-effect100ms frame spike catches up without dropping game ticks or forcing a pause',()=>{
+test('a 100ms spike leaves one ordinary input opportunity without forcing a pause',()=>{
   const clock=new FrameStepper();clock.advance(0,true);
-  const spike=clock.advance(100,true);assert.equal(spike.stalled,false);assert.equal(spike.steps,4);
-  const catchup=clock.advance(100+1000/60,true);assert.equal(catchup.stalled,false);assert.equal(catchup.steps,3);
+  const spike=clock.advance(100,true);assert.equal(spike.stalled,false);assert.equal(spike.steps,1);
+  assert.equal(clock.advance(100,true).steps,0);
+  assert.equal(clock.advance(100+1000/60,true).steps,1);
   assert.equal(clock.advance(100+2000/60,true).steps,1);
 });

@@ -19,18 +19,22 @@ export function validateThprac128ToolHistory(input={events:[],speed:[]},frames=3
 export class Thprac128LogicClock{
  constructor(fixed=new FrameStepper()){if(!(fixed instanceof FrameStepper))throw new Error('Fixed60 clock required');this.fixed=fixed;this.reset();}
  reset(){this.previous=null;this.virtual=0;this.debt=0;this.fixed.reset();}
- advance(now,active,fps=60){
+ advance(now,active,fps=60,{playback=false}={}){
   if(!Number.isFinite(now)||!Number.isFinite(fps)||fps<1||fps>15360)throw new Error('Invalid practice scheduler clock or rate');
   if(this.previous!==null&&this.fixed.previous!==this.virtual)this.reset();
   if(this.previous===null||!active){this.previous=now;this.debt=0;this.fixed.advance(this.virtual,false);return{steps:0,stalled:false};}
   const elapsed=now-this.previous;this.previous=now;if(elapsed<0||elapsed>250){this.debt=0;this.fixed.advance(this.virtual,false);return{steps:0,stalled:true};}
+  if(fps===60&&!playback){
+   this.debt=0;
+   this.virtual+=elapsed;
+   return this.fixed.advance(this.virtual,true);
+  }
+  // Preserve the playback and explicit practice-rate budgets.
   this.debt+=elapsed*fps/60;let steps=0;
-  // At normal speed use the same callback budget as ordinary play. Keep
-  // undispatched time for subsequent callbacks so a late display loses no ticks.
   const budget=fps===60?4:256;
   while(this.debt>0&&steps<budget){
    const delta=Math.min(this.debt,Math.min(4,budget-steps)*this.fixed.step);
-   this.debt-=delta;this.virtual+=delta;steps+=this.fixed.advance(this.virtual,true).steps;
+   this.debt-=delta;this.virtual+=delta;steps+=this.fixed.advance(this.virtual,true,{catchUp:true}).steps;
   }
   return{steps,stalled:false};
  }

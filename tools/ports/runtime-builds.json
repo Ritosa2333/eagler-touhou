@@ -484,7 +484,8 @@
       "sourceBuild": {
         "kind": "managed-import",
         "build": ["tools/package-launcher-runtime.mjs"],
-        "commonMarker": "contracts/product-catalog.mjs"
+        "commonMarker": "contracts/product-catalog.mjs",
+        "commonInputs": ["browser/ordinary-frame.mjs"]
       },
       "variants": {
         "normal": {"features": {"thcrap": false, "thprac": true}, "cache": {}},

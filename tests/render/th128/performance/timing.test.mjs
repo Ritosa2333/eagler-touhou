@@ -19,7 +19,7 @@ function drive(hz, seconds, world) {
   for (const now of stamps) {
     const { steps, stalled } = clock.advance(now, true);
     assert.equal(stalled, false, 'steady schedule must never stall');
-    assert.ok(steps >= 0 && steps <= 4, 'step count must stay in the bounded range');
+    assert.ok(steps === 0 || steps === 1, 'ordinary play advances at most once per callback');
     perFrame.push(steps);
     for (let i = 0; i < steps; i++) world.rngCalls += 1;
     const phase = renderInterpolationPhase(clock);

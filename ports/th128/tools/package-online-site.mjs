@@ -27,6 +27,7 @@ import { mkdirSync, readFileSync, writeFileSync, existsSync, statSync, readdirSy
 import { dirname, join, posix, resolve, sep } from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { selectRuntimeCore } from '../site/runtime/runtime-core.mjs';
+import { siteSource } from './site-source.mjs';
 
 export const DEPLOYMENT_SCHEMA = 'th128-online-deployment/1';
 export const DEPLOYMENT_FILE = 'deployment.json';
@@ -91,6 +92,7 @@ export const SITE_FILES = Object.freeze([
   'runtime/shared-text.mjs',
   'runtime/sound.mjs',
   'runtime/th128-dat.mjs',
+  'runtime/ordinary-frame.mjs',
   'runtime/timing.mjs',
   'runtime/title-records.mjs',
   'runtime/zip-reader.mjs',
@@ -391,7 +393,7 @@ export function buildOnlineSite({ siteRoot, coreRoot, coreBuild, resourceZip, ou
   // 1. Required site files.
   const payload = new Map();
   for (const relative of SITE_FILES) {
-    const source = resolveInside(site, relative, 'site file');
+    const source = resolveInside(...siteSource(site, relative), 'site file');
     payload.set(relative, readBytes(source, `site file ${relative}`));
   }
   payload.set('licenses/thprac-mit.txt', readBytes(fileURLToPath(new URL('../licenses/THPRAC-MIT.txt', import.meta.url)), 'TH128 thprac license'));

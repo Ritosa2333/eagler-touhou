@@ -36,6 +36,8 @@ test('the new directory carries the current page, the pinned compiled core and n
   const build = JSON.parse(text(out, 'runtime/build.json'));
   assert.equal(build.generation, expectedGeneration ?? JSON.parse(text(coreSite, 'runtime/build.json')).generation);
   assert.deepEqual(read(out, build.entry), read(coreSite, build.entry));
+  assert.deepEqual(read(out, 'runtime/ordinary-frame.mjs'),
+    readFileSync(new URL('../../../common/browser/ordinary-frame.mjs', import.meta.url)));
   assert.deepEqual(read(out, build.entry.replace('core.mjs','core.wasm')), read(coreSite, build.entry.replace('core.mjs','core.wasm')));
   const sources = actual.filter(file => file.endsWith('.mjs') && file !== build.entry);
   for (const file of sources) {

@@ -4,6 +4,7 @@ import {dirname, isAbsolute, join, relative, resolve, sep} from 'node:path';
 import {fileURLToPath, pathToFileURL} from 'node:url';
 import {describeCoreInputs, matchesBuiltCore} from './build-runtime.mjs';
 import {buildPracticeUi, practiceUiInputs} from './build-practice-ui.mjs';
+import {siteSource} from './site-source.mjs';
 
 const root=resolve(dirname(fileURLToPath(import.meta.url)), '..');
 const coreReceipts=new Map([
@@ -41,7 +42,7 @@ const legal=new Map([
 // The standalone site discovers an online resource archive. Launcher obtains
 // game resources through its managed package or local import instead.
 function launcherSource(name) {
- return name === 'runtime/online-resources.mjs' ? 'tools/launcher-local-resources.mjs' : 'site/' + name;
+ return name === 'runtime/online-resources.mjs' ? [root,'tools/launcher-local-resources.mjs'] : siteSource(join(root,'site'),name);
 }
 
 export function launcherRuntimeInputs(owner = root) {
@@ -49,9 +50,10 @@ export function launcherRuntimeInputs(owner = root) {
  const {translationUnits,compilerFlags,sourceFiles}=describeCoreInputs();
  const front=JSON.parse(decoder.decode(read(root,'tools/launcher-runtime-files.json')));
  const paths=['tools/build-runtime.mjs','tools/build-practice-ui.mjs','tools/package-launcher-runtime.mjs','tools/launcher-runtime-files.json',
-   'tools/sound-identity-library.js', ...front.map(launcherSource), ...legal.values()];
+   'tools/sound-identity-library.js','tools/site-source.mjs', ...legal.values()];
  const inputs=Object.fromEntries(Object.entries(sourceFiles).map(([name,digest])=>[pathFor(name),digest]));
  for(const name of paths)inputs[pathFor(name)]=sha(read(root,name));
+ for(const source of front.map(launcherSource))inputs[pathFor(resolve(...source))]=sha(read(...source));
  for(const file of practiceUiInputs())inputs[pathFor(file)]=sha(readFileSync(file));
  return {schema:'eagler-touhou/runtime-inputs/1',translationUnits:translationUnits.map(pathFor),compilerFlags,inputs};
 }
@@ -107,7 +109,7 @@ export async function packageLauncherRuntime({coreSite,out}) {
  for(const name of frontend){
   if(name!=='play.html'&&!/^(?:runtime\/)?[a-z0-9][a-z0-9._-]*\.(?:mjs|css|json)$/.test(name))
    throw new Error(`Not a Runtime source file: ${name}`);
-  let bytes=read(root,launcherSource(name));
+  let bytes=read(...launcherSource(name));
   if(name==='play.html'){
    const html=decoder.decode(bytes);
    if(!html.includes('<head>')||html.includes('eagler-data-provider'))throw new Error('Unexpected TH128 page header');

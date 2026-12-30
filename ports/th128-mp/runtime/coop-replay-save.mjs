@@ -74,7 +74,7 @@ export async function openCoopReplaySave({bytes,gameOver=false,postrun=false,sig
   function frame(now){
     signal.throwIfAborted();
     if(finished)return {phase:5,slot:state.slot,revision,records:[]};
-    const {steps}=clock.advance(now,true);
+    const {steps}=clock.advance(now,true,{catchUp:true});
     if(state.phase===3&&problem&&edges.length){
       const edge=edges.shift();if(edge&(2|256))finished=true;else if(edge===1)save();
     }

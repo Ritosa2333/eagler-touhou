@@ -48,7 +48,7 @@ export function createCoopEndingOwner({native,signal,paint,media=()=>{},onComple
  async function advance(now,visible=true){
   if(closed||signal.aborted||complete||busy)return;
   if(!visible||paused){reset();return;}
-  const {steps}=clock.advance(now,true);if(!steps)return;
+  const {steps}=clock.advance(now,true,{catchUp:true});if(!steps)return;
   busy=(async()=>{
    for(let i=0;i<steps&&!complete;i++){
     signal.throwIfAborted();if(closed)return;

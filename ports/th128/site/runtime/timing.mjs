@@ -1,4 +1,5 @@
 import {takeOwnedDrawValidation} from './world-presentation.mjs';
+import {ordinaryFrame} from './ordinary-frame.mjs';
 
 export class FrameStepper {
   constructor() {
@@ -12,7 +13,7 @@ export class FrameStepper {
     this.accumulator = 0;
   }
 
-  advance(now, active) {
+  advance(now, active, {catchUp = false} = {}) {
     if (!Number.isFinite(now)) throw new Error('Invalid frame timestamp');
     if (this.previous === null || !active) {
       this.previous = now;
@@ -26,6 +27,11 @@ export class FrameStepper {
       return { steps: 0, stalled: true };
     }
     this.accumulator += elapsed;
+    if (!catchUp) {
+      const {steps, remainder} = ordinaryFrame(this.accumulator, this.step);
+      this.accumulator = remainder;
+      return { steps, stalled: false };
+    }
     const steps = Math.min(4,Math.floor((this.accumulator + 0.0000001) / this.step));
     this.accumulator -= steps * this.step;
     return { steps, stalled: false };

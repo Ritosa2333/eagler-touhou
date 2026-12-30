@@ -9,6 +9,7 @@ import {dirname,isAbsolute,join,relative,resolve,sep} from 'node:path';
 import {fileURLToPath} from 'node:url';
 import {parseArgs} from 'node:util';
 import {matchesBuiltCore} from '../../th128/tools/build-runtime.mjs';
+import {siteSource} from '../../th128/tools/site-source.mjs';
 import {canonicalRuntimePayload,validateRuntimeGeneration} from '../../../launcher/src/contracts/runtime-generations.mts';
 
 const repo=resolve(dirname(fileURLToPath(import.meta.url)),'../../..');
@@ -32,7 +33,8 @@ function collect({coreSite,transportSite,coopSite,browser=false,parseModule=crea
     if(!/^(?:ports\/th128-mp\/(?:site|runtime)|ports\/th128\/site(?:\/runtime)?)\/[a-z0-9_.-]+\.mjs$/.test(path))
       throw new Error('Unsupported multiplayer Runtime dependency: '+path);
     if(payload.has(path))return;
-    let bytes=file(repo,path);
+    const base='ports/th128/site/';
+    let bytes=path.startsWith(base) ? file(...siteSource(join(normal,'site'),path.slice(base.length))) : file(repo,path);
     if(path==='ports/th128/site/runtime/sound.mjs')bytes=Buffer.from(projectCoopAudio(bytes.toString('utf8'),parseModule));
     if(browser && path==='ports/th128-mp/runtime/managed-program.mjs')bytes=Buffer.from(projectManagedProgramIndex(bytes.toString('utf8')));
     emit(path,bytes);

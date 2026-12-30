@@ -84,22 +84,39 @@ async function presentationHarness({endWithPostrun=false,handoffAt=0}={}){
  return {calls,state,setHighFramerateMode:page.setHighFramerateMode,
   present:timestamp=>page.frames.shift()(timestamp)};
 }
-test('four catch-up logic ticks export only the final display and keep all four inputs',async()=>{
- const h=await presentationHarness();h.setHighFramerateMode(true);await h.present(0);
+test('a late ordinary frame accepts input once with either presentation setting',async()=>{
+ for(const highRefresh of [false,true]){
+  const h=await presentationHarness();
+  h.setHighFramerateMode(highRefresh);
+  await h.present(0);
+  h.calls.presentations=[];
+  const counts=[];
+  for(const now of [100,100,100+1000/60,100+1000/60,125,100+2000/60]){
+   const before=h.calls.ticks;
+   await h.present(now);
+   counts.push(h.calls.ticks-before);
+  }
+  assert.deepEqual(counts,[1,0,1,0,0,1]);
+  assert.deepEqual(h.calls.inputs,[0,1,2]);
+  assert.deepEqual(h.calls.presentations.map(p=>p.frame),highRefresh?[1,1,2,2,2,3]:[1,2,3]);
+ }
+});
+test('four replay catch-up ticks export only the final display and keep all four inputs',async()=>{
+ const h=await presentationHarness();h.state.replayPlayback={};h.setHighFramerateMode(true);await h.present(0);
  for(const k of ['states','draws'])h.calls[k]=0;h.calls.presentations=[];
  await h.present(1000/15);
  assert.equal(h.calls.ticks,4);assert.deepEqual(h.calls.inputs,[0,1,2,3]);
  assert.deepEqual(h.calls.presentations,[{frame:4,x:8}]);
  assert.equal(h.calls.states,1);assert.equal(h.calls.draws,1);
 });
-test('a native stage handoff stops catch-up before ticking the old stage again',async()=>{
- const h=await presentationHarness({handoffAt:2});await h.present(0);
+test('a native stage handoff stops replay catch-up before ticking the old stage again',async()=>{
+ const h=await presentationHarness({handoffAt:2});h.state.replayPlayback={};await h.present(0);
  await h.present(1000/15);
  assert.deepEqual(h.calls.inputs,[0,1]);
  assert.equal(h.calls.presentations.at(-1).frame,2);
 });
-test('high-refresh interpolation resumes after catch-up without stale frame history',async()=>{
- const h=await presentationHarness();h.setHighFramerateMode(true);await h.present(0);await h.present(1000/15);
+test('high-refresh interpolation resumes after replay catch-up without stale frame history',async()=>{
+ const h=await presentationHarness();h.state.replayPlayback={};h.setHighFramerateMode(true);await h.present(0);await h.present(1000/15);
  await h.present(1000/15+1000/60);await h.present(1000/15+2000/60);await h.present(1000/15+2500/60);
  assert.equal(h.calls.ticks,6);
  const last=h.calls.presentations.at(-1);assert.equal(last.frame,6);assert(Math.abs(last.x-11)<1e-6);

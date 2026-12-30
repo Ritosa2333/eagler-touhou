@@ -41,7 +41,7 @@ export async function openManagedPauseArt({resources,factory,signal}){
     const kind=menu.kind??'pause';
     if(!snapshot||previous.kind!==kind){reset();const serial=++captureSerial;snapshot={serial,backdrop:{epoch:serial,sourceFrame}};}
     if(snapshot.backdrop.sourceFrame!==sourceFrame)throw Error('Confirmed menu frame changed');
-    const {steps}=clock.advance(now,true),helpChanged=!!menu.help!==!!previous?.help||menu.help?.page!==previous?.help?.page;
+    const {steps}=clock.advance(now,true,{catchUp:true}),helpChanged=!!menu.help!==!!previous?.help||menu.help?.page!==previous?.help?.page;
     const rebuild=!previous||Boolean(menu.replaySave)!==Boolean(previous.replaySave)||helpChanged||previous.confirm&&(!menu.confirm||previous.selection!==menu.selection);
     const differentHelp=menu.help&&menu.help.topic!==previous?.help?.topic;
     const selected=rebuild||previous.selection!==menu.selection,confirming=menu.confirm&&(rebuild||!previous.confirm);
@@ -73,7 +73,7 @@ export async function openManagedPauseArt({resources,factory,signal}){
       // The original standalone postrun binds title.anm script 112 for Replay.
       ok(module._th128_bind(24,112,frontRoot));tick(1);
     }
-    const {steps}=clock.advance(now,true);if(steps)tick(steps);
+    const {steps}=clock.advance(now,true,{catchUp:true});if(steps)tick(steps);
     if(steps||!postrunArt.length){const count=module._th128_draw_count();check();
       postrunArt=decodeDrawBuffer(module.HEAPU8.buffer,module._th128_draw_ptr(),count,module._th128_draw_stride());}
     return [...postrunArt,...save.records];
