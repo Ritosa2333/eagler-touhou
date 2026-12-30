@@ -66,7 +66,7 @@ function withFixture(multiplayer, body) {
   put('portable/browser/multiplayer-replay.mjs', '// mp replay\n');
   if (multiplayer) for (const source of roomHudFiles(resolve(root,'third_party/eagler-common')).values())
     put(source, '// hud dependency\n');
-  for (const name of ['runtime-inbox.mjs', 'save-sync.mjs'])
+  for (const name of ['runtime-inbox.mjs', 'save-sync.mjs', 'webgl-presentation.mjs'])
     put('third_party/eagler-common/browser/' + name,
       readFileSync(new URL('../../common/browser/' + name, import.meta.url)));
   put('third_party/eagler-common/browser/adonis-calibration.mjs', '// calibration\n');
@@ -141,7 +141,7 @@ test('closed runtime inventories include the complete MP browser module closure 
     assert.match(shell, new RegExp('"multiplayer":' + multiplayer));
     assert.match(shell,/\.\/direct-input-bridge\.mjs/);
     assert(Object.hasOwn(inventory.files,'direct-input-bridge.mjs'));
-    for (const name of ['runtime-inbox.mjs', 'save-sync.mjs']) {
+    for (const name of ['runtime-inbox.mjs', 'save-sync.mjs', 'webgl-presentation.mjs']) {
       assert.deepEqual(readFileSync(resolve(fixture.plan.out, name)),
         readFileSync(new URL('../../common/browser/' + name, import.meta.url)));
       assert(Object.hasOwn(inventory.files, name));

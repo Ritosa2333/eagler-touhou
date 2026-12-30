@@ -22,6 +22,8 @@ mkdirSync(runtime,{recursive:true});
   for(const name of ['shell.mjs','keyboard.mjs','directory-keyboard.mjs','eagler-host.mjs','managed.css','startup-branding.mjs'])
     copyFileSync(resolve(shell,name),resolve(runtime,name));
   copyFileSync(resolve(root,'portable/browser/motion-replay.mjs'),resolve(runtime,'motion-replay.mjs'));
+  for(const name of ['runtime-inbox.mjs','save-sync.mjs','webgl-presentation.mjs'])
+    copyFileSync(resolve(commonRoot,'browser',name),resolve(runtime,name));
   const bridge=resolve(commonRoot,'browser/direct-input-bridge.mjs');
   if(existsSync(bridge))copyFileSync(bridge,resolve(runtime,'direct-input-bridge.mjs'));
   const html=readFileSync(resolve(shell,'managed.html'),'utf8').replace('<head>','<head><meta name="eagler-data-provider" content="retail-memory">');

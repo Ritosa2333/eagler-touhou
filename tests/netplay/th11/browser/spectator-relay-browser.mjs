@@ -59,6 +59,7 @@ for(const name of ['startup-branding.mjs','managed.css','keyboard.mjs','director
 for(const [source,name] of [
   [resolve(root,'portable/browser/motion-replay.mjs'),'motion-replay.mjs'],
   [resolve(root,'portable/browser/multiplayer-replay.mjs'),'multiplayer-replay.mjs'],
+  ...['runtime-inbox.mjs','save-sync.mjs','webgl-presentation.mjs'].map(name=>[resolve(workspace,'common/browser',name),name]),
   [resolve(workspace,'common/browser/direct-input-bridge.mjs'),'direct-input-bridge.mjs'],
   [resolve(workspace,'common/browser/adonis-calibration.mjs'),'adonis-calibration.mjs'],
   [resolve(buildRoot,'th11-sdl.mjs'),'th11-sdl.mjs'],[resolve(buildRoot,'th11-sdl.wasm'),'th11-sdl.wasm'],

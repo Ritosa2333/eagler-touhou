@@ -28,7 +28,7 @@ async function until(predicate,label){
 
 async function harness({multiplayer=true,holdInitialization=false,holdData=false,epoch=23}={}){
   const acknowledgments=[],notifications=[],calls=[],errors=[];
-  const canvas=events({focus(){},getBoundingClientRect:()=>({left:80,top:0,width:640,height:480})});
+  const canvas=events({getContext:()=>null,focus(){},getBoundingClientRect:()=>({left:80,top:0,width:640,height:480})});
   const nodes={canvas,'#error':{textContent:''},'#loading':{textContent:''}};
   const document=events({hidden:false,hasFocus:()=>false,documentElement:{style:{}},body:events({style:{}}),
     querySelector:selector=>nodes[selector]??null});
@@ -111,7 +111,7 @@ async function harness({multiplayer=true,holdInitialization=false,holdData=false
   const dependency=async name=>{
     if(modules.has(name))return modules.get(name);
     let module;
-    if(['./direct-input-bridge.mjs','./runtime-inbox.mjs','./save-sync.mjs'].includes(name))
+    if(['./direct-input-bridge.mjs','./runtime-inbox.mjs','./save-sync.mjs','./webgl-presentation.mjs'].includes(name))
       module=new SourceTextModule(readFileSync(resolve(commonRoot,'browser', name),'utf8'),{context,identifier:name});
     else if(['./directory-keyboard.mjs','./eagler-host.mjs','./keyboard.mjs'].includes(name))
       module=new SourceTextModule(readFileSync(resolve(runtime,name),'utf8'),{context,identifier:resolve(runtime,name)});
@@ -339,9 +339,10 @@ test('TH11 preview and return acknowledge the title picture separately from the 
   await settle();
   assert.equal(h.ack(preview),undefined);
   h.Module.onGameFrame(true,1,0);
+  h.Module.onGameFrame(true,1,1,0);
   await settle();
   assert.equal(h.ack(preview),undefined);
-  h.Module.onGameFrame(true,1,1);
+  h.Module.onGameFrame(true,1,0,1);
   await until(()=>h.ack(preview),'presented room title');
   assert.equal(h.ack(preview).presented,true);
   const serials=()=>h.notifications.filter(m=>m.event==='first-frame').map(m=>m.launchSerial);

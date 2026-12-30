@@ -23,7 +23,7 @@ if(hash(wasm)!==build.sha256)throw Error('Wasm build identity mismatch');
 for(const {name} of WebAssembly.Module.exports(new WebAssembly.Module(wasm)))
  if(/^(?:application_|th17_probe|audit_|presentation_lab_)/.test(name)||(!roomBenchmark&&/^th17_room_(?:benchmark|fixture)_/.test(name)))throw Error('Diagnostic export in production: '+name);
 const mappingPath='fonts/cp932.bin';
-const browserHelpers=['direct-input-bridge.mjs','local-replay.mjs','local-replay-native.mjs','spectator-playback.mjs','save-sync.mjs'];
+const browserHelpers=['direct-input-bridge.mjs','local-replay.mjs','local-replay-native.mjs','spectator-playback.mjs','save-sync.mjs','webgl-presentation.mjs'];
 const hudFiles=roomHudFiles(resolve(root,'../../common'));
 const names=[...hudFiles.keys(),'th17.html','manifest.json','gpu-timing.mjs','shell.mjs','managed.css','keyboard.mjs','directory-keyboard.mjs','th17.mjs','th17.wasm','resources.json',mappingPath,...browserHelpers];
 const allowed=new Set([...names,'runtime-files.json']);

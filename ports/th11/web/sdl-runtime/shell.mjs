@@ -3,6 +3,7 @@
 // Mirrors th10/th20 shell.mjs and imports the shared eagler-host transport.
 import {installRuntimeInbox,runtimeErrorText} from './runtime-inbox.mjs';
 import {checkedSavePath,createSaveMount} from './save-sync.mjs';
+import {bindWebGLPresentation} from './webgl-presentation.mjs';
 import {installStartupBranding,finishStartupAnimation} from './startup-branding.mjs';
 import createModule from './th11-sdl.mjs';
 import {scanCodes} from './keyboard.mjs';
@@ -232,10 +233,11 @@ const keyboard=createBrowserKeyboard({hostContext:{protocol,game,epoch,origin:lo
 });
 function clearKeyboard(){keyboard.clear();core?.th11_keys_clear();}
 async function resumeForegroundAudio(forcePause=false){
+ if(display.lost)return false;
  if(localReplay.active&&localReplay.audioPaused)return false;
  if(!Module||!core||!launched||document.hidden)return false;
  if(forcePause)core.sdl_loop_pause(1);
- return resumeRuntimeAudio(Module,core,()=>(!localReplay.active||!localReplay.audioPaused)&&!!core&&launched&&!document.hidden);
+ return resumeRuntimeAudio(Module,core,()=>(!localReplay.active||!localReplay.audioPaused)&&!!core&&launched&&!document.hidden&&!display.lost);
 }
 function closeAudio(){
  // The launcher owns the shared context. SDL owns and must disconnect its
@@ -249,7 +251,7 @@ function path(value){
  return checkedSavePath(value,/^\/(?:savesth11\/\/?)?/i,
   /^(?:scoreth11\.dat|th11\.cfg|replay\/(?:[^./\\\x00-\x1f][^/\\\x00-\x1f]{0,127}\/)?th11_(?:\d{2}|ud[a-z0-9]{4})\.rpyx?)$/);
 }
-const localReplay=createNativeLocalReplay({core:()=>core,module:()=>Module,physical:value=>'/savesth11/'+path(value),stopLoop:()=>{clearKeyboard();core.th11_loop_stop();},pauseAudio:paused=>core.sdl_loop_pause(+paused),resumeAudio:()=>resumeForegroundAudio(),onState:playback=>emit('runtime-info',{playback}),onError:error});
+const localReplay=createNativeLocalReplay({core:()=>core,module:()=>Module,physical:value=>'/savesth11/'+path(value),stopLoop:()=>{clearKeyboard();core.th11_loop_stop();},pauseAudio:paused=>core.sdl_loop_pause(+(display.lost||paused)),resumeAudio:()=>resumeForegroundAudio(),onState:playback=>emit('runtime-info',{playback}),onError:error});
 async function launch(){
  if(launched)return;clearKeyboard();
  await installStartupBranding(Module,{game,builtAt:(await(await fetch('./manifest.json')).json()).builtAt});
@@ -296,7 +298,7 @@ window.addEventListener('blur',()=>{clearKeyboard();if(core)cancelTouches();});
 window.addEventListener('eagler-thprac-menu',event=>emit('thprac-menu',{open:!!event.detail?.open}));
 window.addEventListener('pagehide',()=>{clearKeyboard();cancelTouches();if(core&&launched){suspendRuntimeAudio(Module,core);void save().catch(console.error);}});
 window.addEventListener('pageshow',()=>{resetHealth();if(core&&launched&&!document.hidden)void resumeForegroundAudio(true);});
-canvas.addEventListener('webglcontextlost',event=>{event.preventDefault();clearKeyboard();core?.sdl_loop_pause(1);error('图形环境已失效，请退出后重新开始。');});
+const display=bindWebGLPresentation(canvas,'图形环境已失效，请退出后重新开始。',message=>{clearKeyboard();core?.sdl_loop_pause(1);error(message);});
 for(const name of ['pointerdown','keydown'])window.addEventListener(name,()=>{if(Module?.SDL3?.audioContext?.state!=='running')void resumeForegroundAudio(true);},{capture:true});
 for(const name of ['keydown','keyup'])window.addEventListener(name,event=>{
  if(!core||!launched||stopping||document.hidden)return;
@@ -317,8 +319,9 @@ const initialized=(async()=>{
  await storage.mount('/savesth11');
  Module.FS.mkdirTree('/savesth11/replay');Module.FS.symlink('/savesth11','/save');
  await mountData();
- // Older modules have no fourth argument and can report a lost context as a swap.
- Module.onGameFrame=(ok,ms,count,presented=ok&&!canvas.getContext('webgl2')?.isContextLost())=>{
+ Module.onGameFrame=(ok,ms,count,swapped)=>{
+  // In older modules a zero-tick callback can be an idle network poll.
+  const presented=ok&&display.confirmed(swapped??(count>0));
   if(!ok){error(Error(coreError()));return;}
   if(!first&&presented){first=true;emit('first-frame');}
   reportHealth(ms,presented);

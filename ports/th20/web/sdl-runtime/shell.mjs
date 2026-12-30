@@ -2,6 +2,7 @@
 // Game construction, input, timing, rendering, text and sound belong to C++.
 import {installRuntimeInbox,runtimeErrorText} from './runtime-inbox.mjs';
 import {checkedSavePath,createSaveMount} from './save-sync.mjs';
+import {bindWebGLPresentation} from './webgl-presentation.mjs';
 import {createBrowserKeyboard} from './directory-keyboard.mjs';
 import {installStartupBranding} from './startup-branding.mjs';
 import createModule from './th20-sdl.mjs';
@@ -74,9 +75,10 @@ function applyOptions(){applyTouchOptions(core,options);core.sdl_always_hitbox(+
 function status(){return Array.from(new Int32Array(core.memory.buffer,core.sdl_game_status(),10));}
 function save(){if(app)core.application_save(app);return sync(false);}
 async function resumeForegroundAudio(forcePause=false){
+ if(display.lost)return false;
  if(!core||!launched||document.hidden)return false;
  if(forcePause)core.sdl_loop_pause(1);
- return resumeRuntimeAudio(Module,core,()=>!!core&&launched&&!document.hidden);
+ return resumeRuntimeAudio(Module,core,()=>!!core&&launched&&!document.hidden&&!display.lost);
 }
 async function stop(){if(closing)return;closing=true;clearKeyboard();try{core.sdl_loop_stop();await save();core.sdl_game_close();await sync(false);app=0;launched=false;emit('exit',{code:0,status:'success'});}finally{closing=false;}}
 async function launch(){
@@ -114,7 +116,7 @@ document.addEventListener('visibilitychange',()=>{if(!core||!launched)return;cle
 window.addEventListener('blur',()=>{if(core){clearKeyboard();cancelTouches();}});
 window.addEventListener('pagehide',()=>{clearKeyboard();cancelTouches();if(core&&launched){suspendRuntimeAudio(Module,core);void save().catch(console.error);}});
 window.addEventListener('pageshow',()=>{if(core&&launched&&!document.hidden)void resumeForegroundAudio(true);});
-canvas.addEventListener('webglcontextlost',event=>{event.preventDefault();clearKeyboard();core?.sdl_loop_pause(1);error('图形环境已失效，请退出后重新开始。');});
+const display=bindWebGLPresentation(canvas,'图形环境已失效，请退出后重新开始。',message=>{clearKeyboard();core?.sdl_loop_pause(1);error(message);});
 for(const name of ['pointerdown','keydown'])window.addEventListener(name,()=>{if(Module?.SDL3?.audioContext?.state!=='running')void resumeForegroundAudio(true);},{capture:true});
 for(const name of ['keydown','keyup'])window.addEventListener(name,event=>{
  if(!core||!launched||closing||document.hidden)return;
@@ -131,7 +133,7 @@ const initialized=(async()=>{
  for(const lang of ['jp','chs'])Module.FS.mkdirTree('/savesth20/'+lang+'/replay');await mountData();cstring('#screen',core.sdl_canvas);
  Module.runtimePrepare=()=>!document.hidden;
  Module.runtimeFinish=(result,duration)=>{
-  const now=performance.now(),p=u32(core.sdl_stats(),6)[5];if(p!==lastPresented){frames++;if(lastFrame)maxGap=Math.max(maxGap,now-lastFrame);lastFrame=now;lastPresented=p;if(!first){first=true;emit('first-frame');}}
+  const now=performance.now(),p=u32(core.sdl_stats(),6)[5];if(p!==lastPresented&&display.confirmed()){frames++;if(lastFrame)maxGap=Math.max(maxGap,now-lastFrame);lastFrame=now;lastPresented=p;if(!first){first=true;emit('first-frame');}}
   if(result||core.application_error(app)){if(core.application_error(app)){error('Game error '+core.application_error(app));core.sdl_loop_pause(1);}else queueMicrotask(()=>void stop().catch(error));}
   if(now-lastHealth>=1000){emit('frame-health',{fps:frames*1000/(now-lastHealth),maxGapMs:maxGap,frameMs:duration});const a=u32(core.sdl_audio_stats(),12);emit('audio-health',{queuedMs:a[5]*1000/44100,minQueuedMs:a[7]*1000/44100,backend:'script',underruns:0,robust:true});frames=0;maxGap=0;lastHealth=now;}
  };

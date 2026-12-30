@@ -29,7 +29,9 @@ for (const selection of [...ordinary, {game: 'th11', variant: 'multiplayer'}]) {
     const {window, parent, location, ready, send, events} = hostedRuntime(game);
     if (!multiplayer) location.searchParams.delete('runtimeVariant');
     location.searchParams.set('managedData', '1');
-    const canvas = Object.assign(new EventTarget(), {focus() {},
+    let contextLost = false;
+    const context = {isContextLost: () => contextLost};
+    const canvas = Object.assign(new EventTarget(), {focus() {}, getContext: () => context,
       getBoundingClientRect: () => ({left: 0, top: 0, width: 640, height: 480})});
     const document = Object.assign(new EventTarget(), {
       documentElement: {style: {}}, hidden: false, querySelector: () => canvas,
@@ -52,11 +54,14 @@ for (const selection of [...ordinary, {game: 'th11', variant: 'multiplayer'}]) {
     const program = sdlProgramFiles(game);
     t.mock.method(globalThis, 'setInterval', () => {});
     const memory = new WebAssembly.Memory({initial: 1});
+    const stats = new Uint32Array(memory.buffer, 128, 6);
+    const pauses = [];
     const core = {
+      sdl_stats: () => stats.byteOffset, application_error: () => 0, sdl_audio_stats: () => 192,
       memory, allocate: () => 32, graphics_allocate: () => 32, deallocate() {}, graphics_free() {},
       sdl_canvas() {}, sdl_music_enabled() {}, sdl_ogg_decode_mode() {}, sdl_always_hitbox() {},
       sdl_game_open: () => 1, sdl_prepare_loading: () => 1, sdl_draw_loading: () => 1,
-      sdl_prepare_total: () => 0, sdl_game_initialize: () => 1, sdl_loop_pause() {}, sdl_loop_start() {},
+      sdl_prepare_total: () => 0, sdl_game_initialize: () => 1, sdl_loop_pause(value) { pauses.push(value); }, sdl_loop_start() {},
       save() {}, application_save() {}, th11_save_scores: () => 1, th11_music_enabled() {},
       th11_always_hitbox() {}, th11_prepare_loading: () => 1, th11_initialize: () => 1, th11_phase: () => 0,
       th11_loop_start() {}, th11_loop_stop() {}, th11_audio_close() {}, sdl_touch_options() {},
@@ -95,7 +100,7 @@ for (const selection of [...ordinary, {game: 'th11', variant: 'multiplayer'}]) {
     const hooks = registerHooks({resolve(name, context, next) {
       if (context.parentURL === shell) {
         if (stubs.has(name)) return {url: 'data:text/javascript,' + encodeURIComponent(stubs.get(name)) + '#' + game + variant, shortCircuit: true};
-        if (['./runtime-inbox.mjs', './direct-input-bridge.mjs', './save-sync.mjs'].includes(name)) {
+        if (['./runtime-inbox.mjs', './direct-input-bridge.mjs', './save-sync.mjs', './webgl-presentation.mjs'].includes(name)) {
           return {url: new URL('../../common/browser/' + name, import.meta.url).href, shortCircuit: true};
         }
       }
@@ -142,10 +147,32 @@ for (const selection of [...ordinary, {game: 'th11', variant: 'multiplayer'}]) {
       assert.match(retired.error, /superseded/);
     }
     await send('launch', {launchSerial: 19});
-    if (multiplayer) {
-      window.Module.onGameFrame(true, 4, 1);
-      assert.deepEqual(events.filter(m => m.event === 'first-frame').map(m => m.launchSerial), [19]);
-    }
+    if (game === 'th11' || game === 'th20') await t.test('first frame requires a live presentation, including old modules', () => {
+      const firstFrames = () => events.filter(m => m.event === 'first-frame');
+      if (game === 'th11') {
+        window.Module.onGameFrame(true, 4, 2, 0);
+        assert.equal(firstFrames().length, 0, 'two ticks but no swap');
+        contextLost = true;
+        window.Module.onGameFrame(true, 4, 1);
+        assert.equal(firstFrames().length, 0, 'old module reports a lost frame');
+        contextLost = false;
+        window.Module.onGameFrame(true, 4, 0, 1);
+        window.Module.onGameFrame(true, 4, 1);
+      } else {
+        window.Module.runtimeFinish(0, 4);
+        assert.equal(firstFrames().length, 0, 'no new swap');
+        contextLost = true;
+        ++stats[5];
+        window.Module.runtimeFinish(0, 4);
+        assert.equal(firstFrames().length, 0, 'old module increments during loss');
+        contextLost = false;
+        ++stats[5];
+        window.Module.runtimeFinish(0, 4);
+        window.Module.runtimeFinish(0, 4);
+      }
+      assert.equal(firstFrames().length, 1);
+      if (multiplayer) assert.equal(firstFrames()[0].launchSerial, 19);
+    });
     if (game === 'th08' || game === 'th10') checkKeyboardOwnership(globalThis, window, () => actions);
     replies.length = actions.length = 0;
     holdSave = true;
@@ -179,6 +206,24 @@ for (const selection of [...ordinary, {game: 'th11', variant: 'multiplayer'}]) {
       {...identity, request: 'save', ok: false, error: 'Error: save failed', errno: 17},
       ...delayed.map(ok), {...ok('read'), bytes: [1, 7]}];
     assert.deepEqual(replies, expected.map(message => ({message, origin: location.origin})));
+    if (game === 'th11' || game === 'th20') await t.test('foreground resume cannot revive expired graphics resources', async () => {
+      const foreground = async () => {
+        window.dispatchEvent(new Event('pageshow'));
+        document.dispatchEvent(new Event('visibilitychange'));
+        await settle();
+      };
+      pauses.length = 0;
+      await foreground();
+      assert.ok(pauses.includes(0), 'normal foreground resumes');
+      contextLost = true;
+      canvas.dispatchEvent(new Event('webglcontextlost', {cancelable: true}));
+      assert.equal(pauses.at(-1), 1);
+      contextLost = false;
+      canvas.dispatchEvent(new Event('webglcontextrestored'));
+      pauses.length = 0;
+      await foreground();
+      assert.ok(!pauses.includes(0), 'restoring a context does not recreate game resources');
+    });
   });
 }
 

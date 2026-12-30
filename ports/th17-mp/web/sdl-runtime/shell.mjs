@@ -1,5 +1,6 @@
 import {createRoomHudBridge} from './room-hud-bridge.mjs';
 import {checkedSavePath,createSaveMount} from './save-sync.mjs';
+import {bindWebGLPresentation} from './webgl-presentation.mjs';
 import {createBrowserKeyboard} from './directory-keyboard.mjs';
 import {createDirectInputBridge} from './direct-input-bridge.mjs';
 import createModule from './th17.mjs';
@@ -164,7 +165,7 @@ const spectatorPlayback=createSpectatorPlaybackBridge({
 const localReplay=createNativeLocalReplay({
  core:()=>core,module:()=>core,physical:value=>saveRoot+'/'+path(value),
  stopLoop:()=>{clearKeyboard();core._th17_loop_stop();},
- pauseAudio:paused=>core._th17_loop_pause(+paused),
+ pauseAudio:paused=>core._th17_loop_pause(+(display.lost||paused)),
  waitForAudio:false,
  deferPresentation:false,
  async openReplay(value,stage){
@@ -245,9 +246,9 @@ case 'prepare-room':
  if(!roomPreview){
   initializeGame();
   if(!core._th17_room_preview())throw Error(err()||'TH17 房间预览加载失败');
-  roomPreview=true;$('#loading').textContent='';core._th17_loop_start();
+  display.requireCurrent();roomPreview=true;$('#loading').textContent='';core._th17_loop_start();
  }
- return {presented:true};
+ display.requireCurrent();return {presented:true};
 case 'resources':for(const r of m.resources||[])await resource(r);return {};
 case 'thprac-mouse':{
  if(!options.thpracEnabled||!['down','move','up'].includes(m.type)||![m.x,m.y].every(Number.isFinite))return {};
@@ -270,7 +271,7 @@ case 'return-room':
  roomOwned=true;roomHud?.close();spectatorPlayback.stop();clearKeyboard();core._th17_loop_stop();
  if(!core._th17_room_return()||!core._th17_room_preview())throw Error(err()||'房间标题恢复失败');
  globalThis.__eaglerNetplayLanActive=false;
- roomPreview=true;launched=false;first=false;core._th17_loop_start();return {presented:true};
+ display.requireCurrent();roomPreview=true;launched=false;first=false;core._th17_loop_start();return {presented:true};
 case 'launch':
  if(!configured)throw Error('请先配置游戏');
  if(!launched){
@@ -280,7 +281,7 @@ case 'launch':
   if(roomPreview)core._th17_loop_stop();else initializeGame();
   if(network)await openRoom();else if(!roomRuntime&&options.replayPath)openReplay(options.replayPath);
   launched=true;roomPreview=false;apply();first=false;$('#loading').textContent='';
-  if(roomRuntime&&options.replayViewer){first=true;emit('first-frame');}else core._th17_loop_start();
+  if(roomRuntime&&options.replayViewer){display.requireCurrent();first=true;emit('first-frame');}else core._th17_loop_start();
   if(options.netplaySpectator)spectatorPlayback.start();
   emit('runtime-info',{renderer:'SDL3 / WebGL2 / C++ · WEB '+runtimeBuild.version.split('-sdl3-')[0],architecture:protocol,...runtimeBuild});
  }
@@ -312,7 +313,7 @@ window.addEventListener('message',e=>{const m=e.data;if(e.source!==parent||e.ori
  }
  queue=queue.then(async()=>{if(await initialized===false)return;try{const result=await command(m);if(typeof m.request==='string')parent.postMessage({protocol,game,epoch,request:m.request,ok:true,...result},location.origin);}catch(e){if(typeof m.request==='string')parent.postMessage({protocol,game,epoch,request:m.request,ok:false,error:String(e),errno:e?.errno},location.origin);else fatal(e);}}).catch(fatal);});
 window.addEventListener('eagler-thprac-menu',e=>emit('thprac-menu',{open:!!e.detail?.open}));
-document.addEventListener('visibilitychange',()=>{if(launched||roomPreview){clearKeyboard();cancelCanvasPointers();core._th17_loop_pause(+document.hidden);if(document.hidden&&launched)try{void save().catch(fatal);}catch(e){fatal(e);}}});
+document.addEventListener('visibilitychange',()=>{if(launched||roomPreview){clearKeyboard();cancelCanvasPointers();core._th17_loop_pause(+(display.lost||document.hidden));if(document.hidden&&launched)try{void save().catch(fatal);}catch(e){fatal(e);}}});
 window.addEventListener('blur',()=>{clearKeyboard();cancelCanvasPointers();});
 // Keyboard events in the child realm do not bubble to the launcher. SDL's
 // canvas listener alone misses keys when the child BODY owns focus.
@@ -345,7 +346,7 @@ for(const [name,type] of [['pointermove',1],['pointerup',2]])window.addEventList
 for(const event of ['pointercancel','lostpointercapture'])window.addEventListener(event,e=>{
  if(canvasPointers.has(e.pointerId))cancelCanvasPointers();
 }, {capture:true});
-canvas.addEventListener('webglcontextlost',e=>{e.preventDefault();fatal(Error('图形环境失效，请退出后重新开始。'));});
+const display=bindWebGLPresentation(canvas,'图形环境失效，请退出后重新开始。',message=>fatal(Error(message)));
 window.addEventListener('pagehide',()=>{if(launched||roomPreview){core._th17_loop_stop();if(launched)try{void save().catch(fatal);}catch(e){fatal(e);}core._th17_room_close?.();closeAudio();}});
 // A mobile browser may terminate a hidden page before pagehide's IDB callback.
 // Persist during play as well, with writes serialized by the sync chain.
@@ -355,10 +356,11 @@ const initialized=(async()=>{
  core=await createModule({
   canvas,printErr:console.error,
   onGameFrameStart(){gpuMonitor??=gpuTiming(canvas.getContext('webgl2'));gpuMonitor.begin();},
-  onGameFrame(ok,ms,count,presented){
+  onGameFrame(ok,ms,count,swapped){
    gpuMonitor?.end();
    if(!ok){fatal(Error(err()));return;}
    if(!launched)return;
+   const presented=display.confirmed(swapped);
    roomHud?.frame();
    reportRoom();
    const now=performance.now();
