@@ -364,7 +364,7 @@ extension _RoomMessages on RoomController {
         channel?.isOpen != true &&
         value['serial'] == _gameSerial &&
         (value['type'] == 'free-chat' || value['type'] == 'quick-chat')) {
-      if (_handoffChat != null) return false;
+      if (_pendingHandoffChat != null) return false;
       _handoffChat = value;
       return true;
     }

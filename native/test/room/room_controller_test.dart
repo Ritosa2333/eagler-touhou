@@ -6,6 +6,7 @@ import 'package:flutter_test/flutter_test.dart';
 import 'package:touhouonline/core/platform/native_room_port.dart';
 import 'package:touhouonline/features/room/domain/room_models.dart';
 import 'package:touhouonline/features/room/domain/room_repository.dart';
+import 'package:touhouonline/features/room/presentation/room_chat.dart';
 import 'package:touhouonline/features/room/presentation/room_controller.dart';
 import 'package:touhouonline/features/room/presentation/room_state.dart';
 import 'package:touhouonline/shared/domain/game.dart';
@@ -992,6 +993,67 @@ void main() {
       expect(controller.snapshot!.phase, 'running');
       expect(channel.of('quick-chat'), isEmpty);
       expect(toGame.single['type'], 'quick-chat');
+      controller.unbindNativeGame(5, returned: true);
+    });
+  }
+
+  for (final action in ['timely', 'expired', 'retry']) {
+    testWidgets('handoff forwards only pending room text ($action)', (
+      tester,
+    ) async {
+      final (:controller, :repository) = _make();
+      controller.start();
+      await tester.pump();
+      final channel = repository.channels.single;
+      channel.incoming.add({
+        'type': 'state',
+        'roomHandoff': 1,
+        'room': {
+          ..._room(seats: [_me, 'fixture-peer-id'], phase: 'running'),
+          'startSerial': 5,
+        },
+      });
+      channel.incoming.add({
+        'type': 'chat-status',
+        'registered': true,
+        'authorId': 'fixture-author',
+      });
+      final toGame = <dynamic>[];
+      NativeRoomPort.desktopSend = (payload) async {
+        toGame.add(jsonDecode(payload));
+        return true;
+      };
+      addTearDown(() => NativeRoomPort.desktopSend = null);
+      await tester.pump();
+      controller.bindNativeGame(5);
+      NativeRoomPort.receiveFrame('{"type":"room-game-ready","serial":5}');
+      await channel.drop(code: 4008, reason: 'room handed off');
+      expect(controller.chat.sendText('first', 5), isTrue);
+      expect(controller.chat.busy, isTrue);
+      if (action != 'timely') {
+        await tester.pump(const Duration(seconds: 14));
+        expect(controller.chat.busy, isFalse);
+        expect(controller.chat.result, RoomChatResult.timeout);
+        if (action == 'retry') {
+          expect(controller.chat.sendText('second', 5), isTrue);
+        }
+      }
+      NativeRoomPort.receiveFrame(
+        '{"type":"room-handoff-result","owner":"game","serial":5,"ok":true}',
+      );
+      await tester.pump();
+      expect(toGame.map((row) => row['text']), [
+        if (action == 'timely') 'first',
+        if (action == 'retry') 'second',
+      ]);
+      if (action != 'expired') {
+        expect(controller.chat.busy, isTrue);
+        NativeRoomPort.receiveFrame(
+          '{"type":"chat-result","action":"free-chat","ok":true}',
+        );
+        expect(controller.chat.result, isNull);
+      }
+      expect(controller.chat.busy, isFalse);
       controller.unbindNativeGame(5, returned: true);
     });
   }

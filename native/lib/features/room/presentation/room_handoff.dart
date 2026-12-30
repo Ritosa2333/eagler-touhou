@@ -1,6 +1,14 @@
 part of 'room_controller.dart';
 
 extension _RoomHandoff on RoomController {
+  // The text timeout can fire while the game is still taking the room.
+  // A timed-out draft must neither go out later nor block a fresh attempt.
+  Map<String, Object>? get _pendingHandoffChat {
+    final frame = _handoffChat;
+    if (frame?['type'] == 'free-chat' && !chat.busy) return null;
+    return frame;
+  }
+
   void _reportGameReturn() {
     final serial = _returnedSerial;
     final channel = _channel;
@@ -92,7 +100,7 @@ extension _RoomHandoff on RoomController {
             // The game's ACK may beat both messages on the old socket.
             unawaited(_retireSocket());
           }
-          final pending = _handoffChat;
+          final pending = _pendingHandoffChat;
           _handoffChat = null;
           if (_gameOwnsRoom && pending != null && snapshot?.serial == serial) {
             _send(pending);
