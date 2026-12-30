@@ -8,7 +8,7 @@ public:
     static constexpr std::uint32_t DescriptionBytes=132,Magic=0x4d353154u,Version=2;
     static constexpr std::uint32_t MaxFrames=Netplay::InputReplay::MaxFrames;
     bool Begin(const SessionSetup&,std::uint64_t timestamp);
-    bool Append(std::uint32_t frame,std::uint32_t stage,const Netplay::FrameInput*,unsigned);
+    bool Append(std::uint32_t frame,std::uint32_t stage,const Netplay::FrameInput* input,unsigned count,std::uint32_t score);
     bool Load(const std::uint8_t*,std::size_t);
     static bool Validate(const std::uint8_t*,std::size_t);
     bool Encode(std::vector<std::uint8_t>&,const char* name,std::uint32_t score,bool completed,bool cheat=false)const;

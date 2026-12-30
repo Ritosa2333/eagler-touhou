@@ -156,7 +156,7 @@ u32 mp_score(){
 }
 Netplay::CooperativeMenuInput<u32> mp_menu_edges;
 struct MpFrame {
- u32 frame=Netplay::INVALID_FRAME,stage=0;bool valid=false,captured=false,spectator=false;
+ u32 frame=Netplay::INVALID_FRAME,stage=0,score=0;bool valid=false,captured=false,spectator=false;
  AppFrameState state;FrameEffects effects;GameInput menu;
  Netplay::CooperativeMenuInput<u32> menu_edges;
  unsigned stage_before=0,spectator_before=0;
@@ -182,7 +182,7 @@ bool mp_commit_frames(){
   std::array<Netplay::FrameInput,3> actual;if(!network.ConfirmedInputs(mp_commit_frame,actual))break;
   auto& frame=mp_frames[mp_commit_frame%mp_frames.size()];if(!frame.valid||frame.frame!=mp_commit_frame){last_error="TH15 confirmed frame journal expired";return false;}
   if(!frame.effects.commit()){last_error=app->failure;return false;}
-  if(mp_recording&&!mp_replay.Append(frame.frame,frame.stage,actual.data(),network.Setup().player_count)){last_error="MP confirmed recording capacity exhausted";return false;}
+  if(mp_recording&&!mp_replay.Append(frame.frame,frame.stage,actual.data(),network.Setup().player_count,frame.score)){last_error="MP confirmed recording capacity exhausted";return false;}
   if(frame.spectator){frame.publication.inputs=actual;network.RecordSpectatorFrame(std::move(frame.publication));}
   frame.state.discard();frame.captured=frame.valid=false;++mp_commit_frame;
  }
@@ -368,6 +368,9 @@ bool mp_tick(u32 held,bool physical=true,bool forward=true){
    }
    journal.spectator=mp_spectator_stage!=0;
   }
+  // The live battle may already be several steps beyond the last
+  // recorded input. A correction replaces both that input and its score.
+  if(mp_recording)journal.score=mp_score();
   journal.valid=true;
   if(!network.MarkSimulated(frame,decision)){last_error=network.Error();return false;}
   mp_boundary.completed(frame);
@@ -840,7 +843,7 @@ EMSCRIPTEN_KEEPALIVE int th15_mp_start(){using namespace th15::sdl;if(running||!
   if(mp_playback)return true; // Older recordings can contain the entire slot editor.
   if(!mp_recording)return false;
   std::vector<th15::u8> bytes;
-  if(!mp_replay.Encode(bytes,name.data(),mp_score(),app->completed_recording)||
+  if(!mp_replay.Encode(bytes,name.data(),mp_replay.Score(),app->completed_recording)||
      !mp_write_replay(bytes.data(),bytes.size(),slot))return false;
   mp_saved_name=name.data();return true;
  };if(!app->begin_run()){last_error=app->failure;return 0;}mp_started=true;return 1;}
@@ -851,7 +854,7 @@ EMSCRIPTEN_KEEPALIVE int th15_mp_replay_load(const unsigned char* bytes,unsigned
  if(!network.BeginPlayback(parsed.Setup()))return 0;mp_replay=std::move(parsed);mp_playback=true;mp_recording=mp_local_results=false;mp_menu={};last_error.clear();return 1;}
 EMSCRIPTEN_KEEPALIVE int th15_mp_replay_save(){using namespace th15::sdl;if(!mp_recording||!mp_replay.FrameCount())return 1;std::vector<th15::u8> bytes;
  const bool completed=app&&(app->completed_recording||app->ending||app->pending_destination==15);
- if(!mp_replay.Encode(bytes,mp_saved_name.c_str(),mp_score(),completed))return 0;
+ if(!mp_replay.Encode(bytes,mp_saved_name.c_str(),mp_replay.Score(),completed))return 0;
  if(!mp_write_replay(bytes.data(),bytes.size()))return 0;
  if(mp_local_results&&!network.Spectator())network.ShareSpectatorReplay(bytes.data(),bytes.size());
  return 1;}
