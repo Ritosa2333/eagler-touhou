@@ -253,15 +253,33 @@ class NativeGameBridge(
     private fun roomGeneration(game: String?): String? {
         val runtime = runtimeCatalog.find(game, true)?.library() ?: return null
         if (!hasRuntime(runtime)) return null
+        // TH09 embeds a 96-bit build. Other rooms use ReadAndroidRoomRuntime.
+        val hexBuild = runtime == "th09"
         val manifest = try {
-            activity.assets.open("${runtime}-room-runtime.json").bufferedReader().use { JSONObject(it.readText()) }
+            val bytes = activity.assets.open("${runtime}-room-runtime.json").use { it.readBytes() }
+            if (!hexBuild && bytes.size > 4096) return null
+            JSONObject(bytes.toString(Charsets.UTF_8))
         } catch (_: java.io.IOException) {
             return null
         } catch (_: org.json.JSONException) {
             return null
         }
         val generation = manifest.opt("runtimeGeneration") as? String ?: return null
-        return generation.takeIf { Regex("[0-9a-f]{64}").matches(it) }
+        if (!Regex("[0-9a-f]{64}").matches(generation)) return null
+        if (hexBuild) {
+            val build = manifest.opt("build") as? String ?: return null
+            return generation.takeIf { Regex("[0-9a-f]{24}").matches(build) }
+        }
+        val words = manifest.optJSONArray("buildWords") ?: return null
+        if (words.length() != 4) return null
+        for (index in 0 until words.length()) {
+            when (val word = words.opt(index)) {
+                is Int -> if (word < 0) return null
+                is Long -> if (word !in 0L..0xffff_ffffL) return null
+                else -> return null
+            }
+        }
+        return generation
     }
     private fun read(file:File):JSONObject = try {
         AtomicFile(file).openRead().use { JSONObject(String(it.readBytes(),Charsets.UTF_8)) }
