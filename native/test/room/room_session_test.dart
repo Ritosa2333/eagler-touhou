@@ -1067,6 +1067,8 @@ void main() {
             },
           );
           await _until(peer, () => peer.localSeat == 1, '$id 客人入座');
+          await _until(owner, () => owner.snapshot!.seats[1] != null,
+              '$id 房主收到客人入座');
           for (final replaced in [true, false]) {
             if (!replaced) {
               const manual = (rollback: false, frames: 4);
