@@ -7,6 +7,7 @@ import 'package:flutter/services.dart' show PlatformException;
 import 'package:flutter_test/flutter_test.dart';
 import 'package:touhouonline/core/platform/native_room_port.dart';
 import 'package:touhouonline/features/game/data/desktop_game_session.dart';
+import 'package:touhouonline/features/game/domain/game_launch_status.dart';
 import 'package:touhouonline/shared/domain/game.dart';
 
 void main() {
@@ -31,7 +32,7 @@ void main() {
       final generation = 'ab' * 32;
       await _installHost(root, game, generation);
 
-      Future<bool> launch(int run) => session.launch(
+      Future<GameLaunchStatus> launch(int run) => session.launch(
         game: game,
         multiplayer: !solo || run == 2,
         dataPath: 'data',
@@ -62,7 +63,7 @@ void main() {
       });
 
       if (solo) {
-        expect(await launch(1), isTrue);
+        expect(await launch(1), GameLaunchStatus.started);
       } else {
         await expectLater(
           launch(1),
@@ -74,7 +75,7 @@ void main() {
         );
       }
       expect(NativeRoomPort.desktopSend, isNull);
-      expect(await launch(2), isTrue);
+      expect(await launch(2), GameLaunchStatus.started);
       expect(frames, [if (!solo) 1, 2]);
       if (!solo) expect(await stale, isFalse);
       expect(await File.fromUri(saves.uri.resolve('blocked')).exists(), isFalse);

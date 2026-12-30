@@ -9,6 +9,7 @@ import 'package:touhouonline/features/game/data/desktop_game_session.dart';
 import 'package:touhouonline/features/game/data/desktop_runtime.dart';
 import 'package:touhouonline/features/game/data/desktop_volume.dart';
 import 'package:touhouonline/features/game/data/game_preferences.dart';
+import 'package:touhouonline/features/game/domain/game_launch_status.dart';
 import 'package:touhouonline/shared/domain/game.dart';
 
 void main() {
@@ -435,7 +436,7 @@ void main() {
               'room': {'runtimeGeneration': declaration['generation']!},
             },
           ),
-          isFalse,
+          GameLaunchStatus.nativeRuntimeUnavailable,
         );
         expect(await marker.exists(), isFalse);
         expect((await session.roomBuild(title))?.generation, generation);
@@ -548,7 +549,7 @@ void main() {
           locale: 'en',
           roomStart: {},
         ),
-        isFalse,
+        GameLaunchStatus.nativeRuntimeUnavailable,
       );
     },
   );

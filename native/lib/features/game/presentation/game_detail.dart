@@ -13,6 +13,7 @@ import 'package:touhouonline/features/game/domain/game_progress_catalog.dart';
 import 'package:touhouonline/features/game/presentation/game_spell_archive.dart';
 import 'package:touhouonline/features/game/presentation/game_import_dialog.dart';
 import 'package:touhouonline/features/game/presentation/game_launcher.dart';
+import 'package:touhouonline/features/game/presentation/game_play_button.dart';
 
 import 'package:touhouonline/features/game/data/game_resources.dart';
 import 'package:touhouonline/features/library/presentation/favorite_button.dart';
@@ -177,7 +178,8 @@ class GameDetail extends StatefulWidget {
 enum _CloudState { guest, loading, ready, error }
 
 class _GameDetailState extends State<GameDetail> {
-  bool loading = false;
+  Object? _launch;
+  bool _presented = false;
   bool _openingImport = false;
   _CloudState _cloud = _CloudState.guest;
   CloudGameSave? _save;
@@ -272,16 +274,25 @@ class _GameDetailState extends State<GameDetail> {
   }
 
   Future<void> _start() async {
-    if (loading) return;
-    setState(() => loading = true);
+    if (_launch != null) return;
+    final launch = Object();
+    setState(() {
+      _launch = launch;
+      _presented = false;
+    });
     try {
       final result = await widget.launchService.start(
         widget.game,
         multiplayer: widget.multiplayer,
-        isActive: () => mounted,
+        isActive: () => mounted && _launch == launch,
+        onFirstFrame: () {
+          if (mounted && _launch == launch && !_presented) {
+            setState(() => _presented = true);
+          }
+        },
         requestData: () => _import(forLaunch: true),
       );
-      if (!mounted) return;
+      if (!mounted || _launch != launch) return;
       if (result == GameLaunchStatus.nativeRuntimeUnavailable) {
         await showDialog<void>(
           context: context,
@@ -299,9 +310,9 @@ class _GameDetailState extends State<GameDetail> {
         );
       }
     } on Exception {
-      if (mounted) _message(context.strings.startFailed);
+      if (mounted && _launch == launch) _message(context.strings.startFailed);
     } finally {
-      if (mounted) setState(() => loading = false);
+      if (mounted && _launch == launch) setState(() => _launch = null);
     }
   }
 
@@ -476,8 +487,6 @@ class _GameDetailState extends State<GameDetail> {
   }) {
     final compact = MediaQuery.sizeOf(context).width <= launcherCompactWidth;
     final game = widget.game;
-    const playBackground = Color(0xFF95C796);
-    const playForeground = Color(0xFF132C1C);
     return LayoutBuilder(
       builder: (context, constraints) {
         final strings = context.strings;
@@ -549,25 +558,9 @@ class _GameDetailState extends State<GameDetail> {
                 ),
                 label: Text(context.strings.gameFileImport),
               );
-        final play = FilledButton.icon(
-          style: FilledButton.styleFrom(
-            backgroundColor: playBackground,
-            foregroundColor: playForeground,
-            textStyle: LauncherControl.label(context)
-                .copyWith(fontWeight: FontWeight.w700),
-            minimumSize: const Size(48, LauncherControl.height),
-            shape: LauncherControl.shape,
-            iconSize: LauncherControl.iconSize,
-            tapTargetSize: MaterialTapTargetSize.shrinkWrap,
-            padding: const EdgeInsets.symmetric(horizontal: 10),
-          ),
-          onPressed: loading ? null : _start,
-          icon: const Icon(Icons.play_arrow),
-          label: Text(
-            loading ? context.strings.openingGame : context.strings.startGame,
-            maxLines: 1,
-            overflow: TextOverflow.ellipsis,
-          ),
+        final play = GamePlayButton(
+          onPressed: _launch == null ? _start : null,
+          presented: _presented,
         );
         return Row(
           spacing: 8,

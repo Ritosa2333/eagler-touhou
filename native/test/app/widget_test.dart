@@ -110,10 +110,12 @@ class RecordingGameLauncher implements GameLauncher {
   RecordingGameLauncher({
     this.status = GameLaunchStatus.nativeRuntimeUnavailable,
     this.onReplay,
+    this.onStart,
   });
 
   final GameLaunchStatus status;
   final Future<void> Function(String path)? onReplay;
+  final Future<void> Function(VoidCallback? onFirstFrame)? onStart;
   GamePreferences? lastOptions;
   bool? lastMultiplayer;
   Map<String, String>? lastKeyboardAliases;
@@ -136,6 +138,7 @@ class RecordingGameLauncher implements GameLauncher {
     required String? replayPath,
     Map<String, Object>? roomStart,
     GameVolumeSession? volumeSession,
+    VoidCallback? onFirstFrame,
   }) async {
     lastOptions = preferences;
     lastMultiplayer = multiplayer;
@@ -144,6 +147,7 @@ class RecordingGameLauncher implements GameLauncher {
     lastLocalDuel = localDuel;
     lastTouch = touch;
     data = dataPath;
+    if (onStart != null) await onStart!(onFirstFrame);
     if (replayPath != null) await onReplay?.call(replayPath);
     return status;
   }
@@ -316,6 +320,49 @@ void main() {
     SharedPreferencesAsyncPlatform.instance =
         InMemorySharedPreferencesAsync.empty();
   });
+  testWidgets('Only the active first frame changes the busy play button', (
+    tester,
+  ) async {
+    final frames = <VoidCallback>[];
+    final exits = <Completer<void>>[];
+    final launcher = RecordingGameLauncher(
+      status: GameLaunchStatus.started,
+      onStart: (onFirstFrame) {
+        frames.add(onFirstFrame!);
+        final exit = Completer<void>();
+        exits.add(exit);
+        return exit.future;
+      },
+    );
+    final preferences = GamePreferenceStore(KeyValueStore());
+    await tester.runAsync(() => preferences.touch.load(game.id));
+    await tester.pumpWidget(
+      fixture(
+        launcher: launcher,
+        gamePreferences: preferences,
+        initialLocation: '/game/th06',
+      ),
+    );
+    await tester.pumpAndSettle();
+    for (var run = 0; run < 2; run++) {
+      await tester.tap(find.text('开始游戏'));
+      await tester.pumpAndSettle();
+      expect(frames, hasLength(run + 1));
+      if (run != 0) {
+        frames.first();
+        await tester.pump();
+      }
+      expect(find.text('正在打开'), findsOneWidget);
+      frames.last();
+      await tester.pumpAndSettle();
+      final playing = find.widgetWithText(FilledButton, '游戏中');
+      expect(tester.widget<FilledButton>(playing).onPressed, isNull);
+      exits.last.complete();
+      await tester.pumpAndSettle();
+      expect(find.text('开始游戏'), findsOneWidget);
+    }
+  });
+
   testWidgets(
     'Desktop launcher restores sign-in after a failed startup check',
     (tester) async {

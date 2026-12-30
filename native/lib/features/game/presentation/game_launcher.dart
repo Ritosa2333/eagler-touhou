@@ -32,6 +32,7 @@ abstract interface class GameLauncher {
     required String? replayPath,
     Map<String, Object>? roomStart,
     GameVolumeSession? volumeSession,
+    VoidCallback? onFirstFrame,
   });
 }
 
@@ -91,6 +92,7 @@ class GameLaunchService {
     Game game, {
     required bool multiplayer,
     required bool Function() isActive,
+    VoidCallback? onFirstFrame,
     File? replayFile,
     Future<bool> Function()? requestData,
     Map<String, Object>? roomStart,
@@ -141,6 +143,7 @@ class GameLaunchService {
       userDataPath: userData?.path,
       replayPath: replayFile?.path,
       roomStart: roomStart,
+      onFirstFrame: onFirstFrame,
       volumeSession: preferences.volumeSession(
         game,
         multiplayer: multiplayer,
@@ -190,6 +193,7 @@ class NativeGameRuntime implements GameLauncher {
     required String? replayPath,
     Map<String, Object>? roomStart,
     GameVolumeSession? volumeSession,
+    VoidCallback? onFirstFrame,
   }) async {
     if (dataPath == null ||
         userDataPath == null ||
@@ -213,7 +217,7 @@ class NativeGameRuntime implements GameLauncher {
             preferences.values['language'] as String,
           );
     if (_isDesktop) {
-      final started = await (desktop ?? DesktopGameSession()).launch(
+      return (desktop ?? DesktopGameSession()).launch(
         game: game,
         touch: touch,
         resources: nativeResources,
@@ -223,15 +227,13 @@ class NativeGameRuntime implements GameLauncher {
         preferences: preferences.values,
         useGlobalSettings: preferences.useGlobalSettings,
         volumeSession: volumeSession,
+        onFirstFrame: onFirstFrame,
         locale: language,
         replayPath: replayPath,
         roomStart: roomStart,
         dataPath: dataPath,
         userDataPath: userDataPath,
       );
-      return started
-          ? GameLaunchStatus.started
-          : GameLaunchStatus.nativeRuntimeUnavailable;
     }
     if (defaultTargetPlatform != TargetPlatform.android) {
       return GameLaunchStatus.nativeRuntimeUnavailable;

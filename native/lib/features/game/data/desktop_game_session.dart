@@ -2,16 +2,19 @@ import 'dart:async';
 import 'dart:convert';
 import 'dart:io';
 
-import 'package:flutter/foundation.dart' show debugPrint;
+import 'package:flutter/foundation.dart' show VoidCallback, debugPrint;
 import 'package:flutter/services.dart';
 import 'package:touhouonline/core/platform/native_room_port.dart';
+import 'package:touhouonline/features/game/data/desktop_presentation.dart';
 import 'package:touhouonline/features/game/data/desktop_runtime.dart';
 import 'package:touhouonline/features/game/data/desktop_volume.dart';
 import 'package:touhouonline/features/game/data/game_resources.dart';
 import 'package:touhouonline/features/game/data/game_volume_session.dart';
 import 'package:touhouonline/features/game/data/native_input.dart';
 import 'package:touhouonline/features/game/data/touch_preferences.dart';
+import 'package:touhouonline/features/game/domain/game_launch_status.dart';
 import 'package:touhouonline/shared/domain/game.dart';
+import 'package:uuid/uuid.dart';
 
 // Some Windows D3D11 drivers fail during startup with long slash-separated
 // command lines. Keep manifest paths portable and convert only at launch.
@@ -95,7 +98,7 @@ class DesktopGameSession {
     }
   }
 
-  Future<bool> launch({
+  Future<GameLaunchStatus> launch({
     required Game game,
     required bool multiplayer,
     required String dataPath,
@@ -108,6 +111,7 @@ class DesktopGameSession {
     NativeGameResources? resources,
     bool useGlobalSettings = true,
     GameVolumeSession? volumeSession,
+    VoidCallback? onFirstFrame,
     String? replayPath,
     Map<String, Object>? roomStart,
   }) async {
@@ -118,15 +122,15 @@ class DesktopGameSession {
     Directory? touchDirectory;
     try {
       final runtime = await installed(game, multiplayer: multiplayer);
-      if (runtime == null) return false;
+      if (runtime == null) return GameLaunchStatus.nativeRuntimeUnavailable;
       final profile = runtime.profile;
       if (roomStart != null) {
         if (!multiplayer || replayPath != null || runtime.generation == null) {
-          return false;
+          return GameLaunchStatus.nativeRuntimeUnavailable;
         }
         final room = roomStart['room'];
         if (room is! Map || room['runtimeGeneration'] != runtime.generation) {
-          return false;
+          return GameLaunchStatus.nativeRuntimeUnavailable;
         }
       }
       final entry = runtime.entry;
@@ -171,6 +175,12 @@ class DesktopGameSession {
           }),
         );
       }
+      final presentation = !multiplayer && replayPath == null
+          ? DesktopPresentation(
+              volumeSession?.run ?? const Uuid().v4(),
+              onFirstFrame,
+            )
+          : null;
       final process = await Process.start(
         entry.path,
         desktopGameArguments(
@@ -191,6 +201,7 @@ class DesktopGameSession {
         ),
         workingDirectory: _nativePath(saves.path),
         environment: {
+          if (presentation != null) 'EAGLER_PRESENT_RUN': presentation.run,
           'EAGLER_BGM_VOLUME': '${volumes['bgmVolume']}',
           if (volumeSession != null) ...{
             'EAGLER_VOLUME_GLOBAL': useGlobalSettings ? '1' : '0',
@@ -212,7 +223,7 @@ class DesktopGameSession {
           },
         },
       );
-      final code = await _waitForGame(process, launch);
+      final code = await _waitForGame(process, launch, presentation);
       if (volumeSession != null) {
         await recoverVolumes(
           receipt,
@@ -224,7 +235,10 @@ class DesktopGameSession {
       if (code != 0) {
         throw PlatformException(code: 'game_failed', details: code);
       }
-      return true;
+      if (presentation?.cancelled == true) {
+        return GameLaunchStatus.cancelled;
+      }
+      return GameLaunchStatus.started;
     } on ProcessException catch (error) {
       throw PlatformException(
         code: 'game_launch_failed',
@@ -242,28 +256,36 @@ class DesktopGameSession {
     }
   }
 
-  static Future<int> _waitForGame(Process process, String? launch) async {
+  static Future<int> _waitForGame(
+    Process process,
+    String? launch,
+    DesktopPresentation? presentation,
+  ) async {
     void pipeError(Object error) => debugPrint('Game output failed | $error');
     final errors = process.stderr.listen(null, onError: pipeError);
-    final output = launch == null
-        ? process.stdout.listen(null, onError: pipeError)
-        : process.stdout
-              .transform(const Utf8Decoder(allowMalformed: true))
-              .transform(const LineSplitter())
-              .listen((line) {
-                if (line.startsWith(_roomFramePrefix) &&
-                    line.length <= 128 * 1024) {
-                  NativeRoomPort.receiveFrame(
-                    line.substring(_roomFramePrefix.length),
-                  );
-                }
-              }, onError: pipeError);
+    final output =
+        presentation?.observe(process.stdout, pipeError) ??
+        (launch == null
+            ? process.stdout.listen(null, onError: pipeError)
+            : process.stdout
+                  .transform(const Utf8Decoder(allowMalformed: true))
+                  .transform(const LineSplitter())
+                  .listen((line) {
+                    if (line.startsWith(_roomFramePrefix) &&
+                        line.length <= 128 * 1024) {
+                      NativeRoomPort.receiveFrame(
+                        line.substring(_roomFramePrefix.length),
+                      );
+                    }
+                  }, onError: pipeError));
     var exited = false;
     var sending = Future<void>.value();
     try {
       if (launch == null) {
         await process.stdin.close();
-        return await process.exitCode;
+        final code = await process.exitCode;
+        if (code == 0) await presentation?.drain();
+        return code;
       }
       process.stdin.done.ignore();
       process.stdin.writeln(launch);

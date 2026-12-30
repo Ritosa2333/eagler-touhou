@@ -1,7 +1,7 @@
 enum GameLaunchStatus {
   started,
 
-  /// The user backed out before the Android game could report an exit.
+  /// Closed before the first frame, or backed out before Android reported exit.
   cancelled,
   nativeRuntimeUnavailable,
 }
