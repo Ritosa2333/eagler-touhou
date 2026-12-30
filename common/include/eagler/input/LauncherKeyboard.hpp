@@ -23,7 +23,7 @@ class LauncherKeyboard {
     };
     std::array<Binding,SDL_SCANCODE_COUNT> bindings_{};
     std::array<bool,SDL_SCANCODE_COUNT> pressed_{}, sampled_{};
-    std::array<bool,SDL_SCANCODE_COUNT> shortcuts_{};
+    std::array<bool,SDL_SCANCODE_COUNT> shortcuts_{}, textKeys_{};
     int seats_[2]{};
     bool local_ = false;
 #ifdef EAGLER_NATIVE_TOUCH
@@ -75,9 +75,25 @@ public:
         return shortcuts_[key];
     }
 
+    // A text box can take over a key already held, or close in the same
+    // event batch as a new press. Block the physical source before remapping.
+    void CaptureTextInput(const bool* physical) {
+        pressed_.fill(false);
+        if (physical) {
+            for (int i = 1; i < SDL_SCANCODE_COUNT; ++i) textKeys_[i] = physical[i];
+        }
+    }
+
+    void CaptureTextKey(SDL_Scancode key) {
+        if (unsigned(key) >= textKeys_.size()) return;
+        pressed_[key] = false;
+        textKeys_[key] = true;
+    }
+
     void Clear() {
         pressed_.fill(false);
         shortcuts_.fill(false);
+        textKeys_.fill(false);
         seats_[0] = seats_[1] = 0;
     }
 
@@ -86,6 +102,9 @@ public:
             Clear();
         if (event.type != SDL_EVENT_KEY_DOWN || event.key.repeat ||
             unsigned(event.key.scancode) >= pressed_.size()) return;
+        // The text box may have consumed the release. A fresh press after
+        // closing it must also work before the next gameplay sample.
+        textKeys_[event.key.scancode] = false;
 #ifdef EAGLER_NATIVE_TOUCH
         // The panel can consume both down and up before the next sample.
         if (touch::CapturesInput() || !touch::KeyAllowed(event.key.scancode)) return;
@@ -104,7 +123,7 @@ public:
 #endif
         }
         if (physical && GameWindowCanSampleInput()) for (int i = 1; i < SDL_SCANCODE_COUNT; ++i) {
-            if (shortcuts_[i] || (!physical[i] && (preview || !pressed_[i]))) continue;
+            if (shortcuts_[i] || textKeys_[i] || (!physical[i] && (preview || !pressed_[i]))) continue;
 #ifdef EAGLER_NATIVE_TOUCH
             if (!eagler::touch::KeyAllowed(static_cast<SDL_Scancode>(i))) continue;
 #endif

@@ -37,6 +37,42 @@ void keyboard() {
     }
 }
 
+void textInput() {
+    LauncherKeyboard keys("0 1 13 29 0 0"); // J -> Z
+    bool physical[SDL_SCANCODE_COUNT]{};
+    SDL_Event e{};
+    e.type = SDL_EVENT_KEY_DOWN;
+    e.key.scancode = SDL_SCANCODE_X;
+    keys.Handle(e); // Unconsumed tap before the text field took focus.
+    physical[SDL_SCANCODE_J] = true;
+    keys.CaptureTextInput(physical);
+    // Escape can end text input before the next gameplay sample.
+    physical[SDL_SCANCODE_ESCAPE] = true;
+    keys.CaptureTextKey(SDL_SCANCODE_ESCAPE);
+    e.key.scancode = SDL_SCANCODE_J;
+    e.key.repeat = true;
+    keys.Handle(e);
+    for (bool preview : {true, false, false}) {
+        auto state = keys.Sample(physical, preview);
+        assert(!state[SDL_SCANCODE_Z] && !state[SDL_SCANCODE_X] && !state[SDL_SCANCODE_ESCAPE]);
+    }
+
+    // A second physical key with the same action remains independent.
+    physical[SDL_SCANCODE_Z] = true;
+    assert(keys.Sample(physical)[SDL_SCANCODE_Z]);
+    physical[SDL_SCANCODE_Z] = false;
+    assert(!keys.Sample(physical)[SDL_SCANCODE_Z]);
+
+    // A release consumed by chat and a fresh tap may share an event batch.
+    e.key.repeat = false;
+    keys.Handle(e);
+    physical[SDL_SCANCODE_J] = false;
+    assert(!keys.Sample(physical, true)[SDL_SCANCODE_Z]);
+    assert(keys.Sample(physical)[SDL_SCANCODE_Z]);
+    assert(!keys.Sample(physical)[SDL_SCANCODE_Z]);
+    assert(!keys.Sample(physical)[SDL_SCANCODE_ESCAPE]);
+}
+
 void gamepad() {
     assert(SDL_InitSubSystem(SDL_INIT_GAMEPAD));
     SDL_VirtualJoystickDesc desc;
@@ -139,6 +175,7 @@ void fullscreen() {
 
 int main() {
     keyboard();
+    textInput();
     gamepad();
 #ifndef _WIN32
     fullscreen();
