@@ -10,6 +10,7 @@
 #include "../../../portable/input/TouchController.hpp"
 #include <SDL3/SDL.h>
 #ifdef __EMSCRIPTEN__
+#include <eagler/input/BrowserFocus.hpp>
 #include <emscripten.h>
 #include <emscripten/html5.h>
 #else
@@ -24,10 +25,6 @@
 #ifdef __EMSCRIPTEN__
 EM_JS(void, th17_browser_frame, (int ok,double milliseconds,unsigned ticks,int presented), { Module["onGameFrame"]?.(ok,milliseconds,ticks,presented); });
 EM_JS(void, th17_browser_frame_begin, (), { Module["onGameFrameStart"]?.(); });
-EM_JS(int, th17_host_has_focus, (), {
- try { return parent.document.hasFocus() && !parent.document.hidden ? 1 : 0; }
- catch (_) { return document.hasFocus() && !document.hidden ? 1 : 0; }
-});
 EM_JS(int, th17_browser_keyboard_owned, (), { return typeof Module.resetBrowserKeyboard === "function"; });
 EM_JS(void, th17_browser_keyboard_reset, (), { Module.resetBrowserKeyboard?.(); });
 #else
@@ -165,7 +162,13 @@ bool sample_and_tick(bool replay_measurement=false){
   if(event.type==SDL_EVENT_KEY_DOWN&&event.key.key==SDLK_AC_BACK&&!event.key.repeat){android_back=true;continue;}
 #endif
   ThpracUi::process_event(event,float(render_scale));
-  if(event.type==SDL_EVENT_WINDOW_FOCUS_LOST){clear_inputs();lost_focus=!th17_host_has_focus();}
+  if(event.type==SDL_EVENT_WINDOW_FOCUS_LOST){
+#ifdef __EMSCRIPTEN__
+   lost_focus=eagler::input::HandleBrowserFocusLoss([]{clear_inputs();});
+#else
+   clear_inputs();lost_focus=!th17_host_has_focus();
+#endif
+  }
   else if(event.type==SDL_EVENT_JOYSTICK_ADDED)add_controller(event.jdevice.which);
   else if(event.type==SDL_EVENT_JOYSTICK_REMOVED&&controller&&SDL_GetJoystickID(controller)==event.jdevice.which){SDL_CloseJoystick(controller);controller=nullptr;int count=0;auto* ids=SDL_GetJoysticks(&count);for(int i=0;i<count;i++)add_controller(ids[i]);SDL_free(ids);}
  }
