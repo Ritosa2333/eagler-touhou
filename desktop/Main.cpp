@@ -234,12 +234,15 @@ int run(const Options& options){
         host=std::make_unique<eagler::netplay::RoomHost>("th15mp",room.relay,room.client,room.run);
         managed=true;
     }
-    const bool benchmark = !options.replay.empty();
+    const bool playback = !options.replay.empty();
+    // The host can pause or exit before the replay has opened, including
+    // when the file is missing. Keep that whole launch read-only.
+    const auto save_player_files = [playback] { return playback || th15_save_scores(); };
 #ifdef __ANDROID__
     eagler::presentation::SdlAndroidLifecycle lifecycle;
 #endif
     if (!eagler::touch::Initialize<th15_set_native_volume>(options.touch_config.c_str())) return 1;
-    eagler::touch::SetReplayMode(benchmark);
+    eagler::touch::SetReplayMode(playback);
     th15_render_scale(options.scale);
     th15_music_enabled(options.music);
     if (!th15_initialize()) {
@@ -288,7 +291,7 @@ int run(const Options& options){
         if(!lifecycle.Pump([&](bool paused){
             previous=next=next_service=SDL_GetTicksNS();
             th15_loop_pause(paused);
-            if(paused&&!th15_save_scores())ok=false;
+            if(paused&&!save_player_files())ok=false;
         })||!ok){ok=false;break;}
         if(lifecycle.IsPaused()){SDL_Delay(10);continue;}
 #endif
@@ -423,7 +426,7 @@ int run(const Options& options){
         eagler::overlay::DetachRoomChat();
         host.reset();
     }
-    const bool saved=th15_save_scores();
+    const bool saved=save_player_files();
     shutdown();
     SDL_Quit();
     if(!write_frames(options,samples)){
