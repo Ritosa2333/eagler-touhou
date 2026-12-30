@@ -153,7 +153,7 @@ bool AudioDevice::seek_music(double seconds){if(!music_enabled)return true;auto&
  if(!track||!std::isfinite(seconds)||seconds<0||seconds>double(UINT64_MAX)/track->rate){error="Invalid music seek";return false;}
  if(!voice)return true;
  u64 frame=u64(seconds*track->rate);if(frame>=track->frames())frame=track->loop_frame()+(frame-track->loop_frame())%(track->frames()-track->loop_frame());return eagler::audio::SeekVoice(&voice->sound,frame)==MA_SUCCESS;}
-bool AudioDevice::current_music(std::string& wave,double& seconds){auto& a=*impl;const MixerLock lock(a.stream);auto* voice=a.current();const auto* track=a.layout.track(u32(a.track));if(!voice||!track){wave.clear();seconds=0;return true;}ma_uint64 cursor=0;if(ma_sound_get_cursor_in_pcm_frames(&voice->sound,&cursor)!=MA_SUCCESS)return false;wave=track->filename;seconds=double(cursor)/track->rate;return true;}
+bool AudioDevice::current_music(std::string& wave,double& seconds){auto& a=*impl;const MixerLock lock(a.stream);auto* voice=a.current();const auto* track=a.layout.track(u32(a.track));if(!voice||!track){wave.clear();seconds=0;return true;}if(eagler::audio::VoicePosition(&voice->sound,track->rate,seconds)!=MA_SUCCESS)return false;wave=track->filename;return true;}
 void AudioDevice::set_volumes(i32 music,i32 sound){
  const MixerLock lock(impl->stream);
  music_volume=music;

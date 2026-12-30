@@ -408,9 +408,9 @@ struct AudioDevice::Impl {
             const auto guard = impl->lock();
             Stream& s = impl->stream;
             if (!s.attached) return 0.0;
-            ma_uint64 cursor = 0;
-            ma_sound_get_cursor_in_pcm_frames(&s.sound, &cursor);
-            return double(cursor) / double(std::max<u32>(1, s.entry.sample_rate));
+            double seconds = 0;
+            eagler::audio::VoicePosition(&s.sound, s.entry.sample_rate, seconds);
+            return seconds;
         }
         // 0x471c90：Stop → 字节偏移 = int(采样率 × 秒) × 块长 − 块长（≥ 0）→ 重开并从该偏移播放
         void restart_at(double seconds) override {
