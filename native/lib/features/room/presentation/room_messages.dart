@@ -313,25 +313,7 @@ extension _RoomMessages on RoomController {
           when challenge.length <= 128 && identityTicket != null) {
         registration = _registerIdentity(epoch, challenge);
       }
-      if (_seatOnAdmission case final int seat) {
-        _seatOnAdmission = null;
-        if (localSeat == null) takeSeat(seat);
-      } else if (_watchCancelled && watching) {
-        // A disconnect may have interrupted the previous leave command.
-        _send({'type': 'leave-spectator'});
-      } else if (_wantWatch && !watching && localSeat == null) {
-        spectate();
-      } else if (firstAdmission &&
-          _request.autoSeat &&
-          !watching &&
-          localSeat == null) {
-        final empty = updated.seats.indexWhere((seat) => seat == null);
-        if (updated.waiting && empty >= 0) {
-          takeSeat(empty);
-        } else if (game.id != 'th09') {
-          spectate();
-        }
-      }
+      _restoreRole(updated, firstAdmission: firstAdmission);
     } else {
       _wantWatch = watching && !_watchCancelled;
     }

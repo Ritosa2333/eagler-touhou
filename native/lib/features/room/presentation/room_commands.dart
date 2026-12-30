@@ -244,6 +244,19 @@ extension RoomCommands on RoomController {
     }
   }
 
+  void followInvite(RoomRequest request) {
+    if (_closed || _phase is RoomClosed || request.code != code) return;
+    if (!connected) {
+      _nextInvitation = request;
+      _wantWatch = request.watch;
+    }
+    if (!request.watch) return;
+    _seatOnAdmission = null;
+    _cancelSeatRequest();
+    _watchCancelled = false;
+    if (connected) spectate();
+  }
+
   void spectate() {
     if (watching || localSeat != null && snapshot?.waiting != true) return;
     if (_send({'type': 'spectate'})) {

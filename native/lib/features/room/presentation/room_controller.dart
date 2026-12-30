@@ -60,6 +60,7 @@ class RoomController extends ChangeNotifier {
   // A connection attempt is in flight.
   bool _connecting = false;
   bool _wantWatch;
+  RoomRequest? _nextInvitation;
   bool _watchCancelled = false;
   bool _closed = false;
   bool _disposed = false;

@@ -327,6 +327,77 @@ void main() {
     }
   });
 
+  for (final delivery in ['online', 'offline', 'superseded']) {
+    final offline = delivery != 'online';
+    final superseded = delivery == 'superseded';
+    testWidgets('a new watch link follows the same room ($delivery)', (
+      tester,
+    ) async {
+      _viewport(tester, const Size(1440, 734));
+      final server = (await tester.runAsync(
+        () async => _RoomServer(
+          await HttpServer.bind(InternetAddress.loopbackIPv4, 0),
+          fixture,
+        ),
+      ))!;
+      final strings = lookupLauncherStrings(
+        LauncherLanguage.simplifiedChinese.locale,
+      );
+      final online = _roomAction(strings.roomInviteCopy);
+      const join = 'touhouonline://open/?j=$_joinToken';
+      const watch = 'touhouonline://open/?j=$_watchToken';
+      try {
+        await HttpOverrides.runWithHttpOverrides(() async {
+          await tester.pumpWidget(
+            launcher.fixture(
+              initialLocation: join,
+              accountApi: launcher.FixtureAccountApi(),
+              lobbyDirectory: _RoomDirectory(server.address),
+              games: [_game],
+            ),
+          );
+          await tester.runAsync(() async {
+            await _until(tester, () => online.evaluate().isNotEmpty);
+            await tester.pumpAndSettle();
+            final room = find.byType(RoomPage);
+            final original = tester.state(room);
+            expect(tester.widget<RoomPage>(room).request.watch, isFalse);
+            if (offline) {
+              await server.clients.single.close();
+              await _until(tester, () => online.evaluate().isEmpty);
+            }
+            await _deliverLink(tester, watch);
+            await _until(
+              tester,
+              () => tester.widget<RoomPage>(room).request.watch,
+            );
+            expect(tester.state(room), same(original));
+            if (superseded) {
+              await _deliverLink(tester, join);
+              await _until(tester, () => online.evaluate().isNotEmpty);
+              expect(tester.widget<RoomPage>(room).request.watch, isFalse);
+            } else {
+              await _until(
+                tester,
+                () => find.text(strings.roomLeaveSpectator).evaluate().isNotEmpty,
+              );
+              await _deliverLink(tester, watch);
+            }
+            await tester.binding.handlePopRoute();
+            await _until(tester, () => server.leaveReason == 'leave room');
+          });
+          expect(server.requests, hasLength(offline ? 2 : 1));
+          expect(server.commands.map((frame) => frame['type']), [
+            if (!superseded) 'spectate',
+          ]);
+        }, _WebSocketOverride());
+      } finally {
+        await tester.pumpWidget(const SizedBox.shrink());
+        await tester.runAsync(server.close);
+      }
+    });
+  }
+
   for (final situation in ['same', 'before', 'after', 'removed']) {
     testWidgets('leaving a disconnected room checks membership ($situation)', (
       tester,

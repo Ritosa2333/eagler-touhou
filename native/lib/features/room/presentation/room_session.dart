@@ -89,6 +89,7 @@ class RoomSession extends ChangeNotifier {
   Future<void> takeSeat(int index) => controller.takeSeat(index);
   Future<void> refreshMovement() => controller.refreshMovement();
   void standUp() => controller.standUp();
+  void followInvite(RoomRequest request) => controller.followInvite(request);
   void spectate() => controller.spectate();
   void stopSpectating() => controller.stopSpectating();
 

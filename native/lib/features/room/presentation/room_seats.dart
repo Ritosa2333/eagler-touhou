@@ -8,6 +8,31 @@ class _SeatRequest {
 }
 
 extension _RoomSeats on RoomController {
+  // A newly delivered invitation is an explicit choice. A remembered
+  // preference from the previous connection must defer to the live roster.
+  void _restoreRole(RoomSnapshot updated, {required bool firstAdmission}) {
+    final invite = _nextInvitation ?? (firstAdmission ? _request : null);
+    _nextInvitation = null;
+    if (invite?.watch == true) {
+      spectate();
+    } else if (_seatOnAdmission case final int seat) {
+      _seatOnAdmission = null;
+      if (localSeat == null) takeSeat(seat);
+    } else if (_watchCancelled && watching) {
+      // A disconnect may have interrupted the previous leave command.
+      _send({'type': 'leave-spectator'});
+    } else if (_wantWatch && !watching && localSeat == null) {
+      spectate();
+    } else if (invite?.autoSeat == true && !watching && localSeat == null) {
+      final empty = updated.seats.indexWhere((seat) => seat == null);
+      if (updated.waiting && empty >= 0) {
+        takeSeat(empty);
+      } else if (game.id != 'th09') {
+        spectate();
+      }
+    }
+  }
+
   bool _seatAvailable(int index) {
     final state = snapshot;
     return connected &&

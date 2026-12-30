@@ -90,6 +90,17 @@ class _RoomPageState extends State<RoomPage> {
     });
   }
 
+  @override
+  void didUpdateWidget(RoomPage oldWidget) {
+    super.didUpdateWidget(oldWidget);
+    // The router retains this page when only the invitation action changes.
+    if (widget.request.watch != oldWidget.request.watch) {
+      WidgetsBinding.instance.addPostFrameCallback((_) {
+        if (mounted && !_leaving) _session?.followInvite(widget.request);
+      });
+    }
+  }
+
   void _connectRoom() {
     if (!mounted || _leaving) return;
     if (_session != null) {
