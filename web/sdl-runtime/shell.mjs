@@ -2,7 +2,7 @@
 // Game construction, input, timing, rendering, text and sound belong to C++.
 // Mirrors th10/th20 shell.mjs and imports the shared eagler-host transport.
 import {installRuntimeInbox} from './runtime-inbox.mjs';
-import {createSaveMount} from './save-sync.mjs';
+import {checkedSavePath,createSaveMount} from './save-sync.mjs';
 import {installStartupBranding,finishStartupAnimation} from './startup-branding.mjs';
 import createModule from './th11-sdl.mjs';
 import {scanCodes} from './keyboard.mjs';
@@ -247,7 +247,10 @@ function closeAudio(){
  try{core.th11_audio_close();}finally{if(borrowed)s.audioContext=context;}
 }
 async function stop(){if(stopping)return;stopping=true;localReplay.close();try{clearKeyboard();core.th11_loop_stop();await save();closeAudio();launched=false;emit('exit',{code:0,status:'success'});}finally{stopping=false;}}
-function path(value){const name=String(value).replaceAll('\\','/').toLowerCase().replace(/^\/savesth11\//,'').replace(/^\//,'');if(!/^(?:scoreth11\.dat|th11\.cfg|replay\/(?:[^./\\\x00-\x1f][^/\\\x00-\x1f]{0,127}\/)?th11_(?:\d{2}|ud[a-z0-9]{4})\.rpyx?)$/.test(name))throw Error('存档路径无效');return name;}
+function path(value){
+ return checkedSavePath(value,/^\/(?:savesth11\/\/?)?/i,
+  /^(?:scoreth11\.dat|th11\.cfg|replay\/(?:[^./\\\x00-\x1f][^/\\\x00-\x1f]{0,127}\/)?th11_(?:\d{2}|ud[a-z0-9]{4})\.rpyx?)$/);
+}
 const localReplay=createNativeLocalReplay({core:()=>core,module:()=>Module,physical:value=>'/savesth11/'+path(value),stopLoop:()=>{clearKeyboard();core.th11_loop_stop();},pauseAudio:paused=>core.sdl_loop_pause(+paused),resumeAudio:()=>resumeForegroundAudio(),onState:playback=>emit('runtime-info',{playback}),onError:error});
 async function launch(){
  if(launched)return;clearKeyboard();
@@ -278,12 +281,12 @@ async function command(m){
  case 'list':return {files:listLocalReplayFiles(Module.FS,'/savesth11',path)};
  case 'read':return {bytes:Array.from(Module.FS.readFile('/savesth11/'+path(m.path)))};
  case 'write':{
-  if(launched&&!options.replayViewer)throw Error('请先退出游戏');const target=path(m.path),bytes=new Uint8Array(m.bytes||[]);
+  if(launched&&!options.replayViewer)throw Error('请先退出游戏');const relative=path(m.path),target=relative.toLowerCase(),bytes=new Uint8Array(m.bytes||[]);
   if(!bytes.length||bytes.length>64*1024*1024)throw Error('文件大小无效');
   const p=core.malloc(bytes.length);if(!p)throw Error('文件导入内存不足');let valid=false;try{Module.HEAPU8.set(bytes,p);valid=!!core.th11_validate_file(target==='scoreth11.dat'?0:target==='th11.cfg'?2:1,p,bytes.length);}finally{core.free(p);}
   if(!valid)throw Error('文件不是有效的地灵殿存档或录像');
   if(target.startsWith('replay/')&&!validateMotionReplay(bytes))throw Error('录像数据无效');
-  Module.FS.mkdirTree(('/savesth11'+'/'+target).slice(0,('/savesth11'+'/'+target).lastIndexOf('/')));Module.FS.writeFile('/savesth11/'+target,bytes);await sync(false);return {};
+  Module.FS.mkdirTree(('/savesth11'+'/'+relative).slice(0,('/savesth11'+'/'+relative).lastIndexOf('/')));Module.FS.writeFile('/savesth11/'+relative,bytes);await sync(false);return {};
  }
  case 'remove':{if(launched&&!options.replayViewer)throw Error('请先退出游戏');Module.FS.unlink('/savesth11/'+path(m.path));await sync(false);return {};}
  default:throw Error('不支持的操作');}}
