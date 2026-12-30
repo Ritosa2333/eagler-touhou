@@ -747,6 +747,13 @@ export function createBrowserSession({document, window, baseUrl: configuredBaseU
         const current = runtime?.getSnapshot(), room = roomSession?.service.getSnapshot();
         if (room?.room && room.product && current?.roomPreview && !current.launched && current.game === gameIdForProduct(room.product)) {
           void openReplayViewer(room.product).catch(reportError);
+        } else if (current?.game === 'th03' && current.runtimeVariant === 'normal' && current.launched &&
+            current.phase === 'running' && !snapshot.replayViewer && !replays?.getSnapshot().open) {
+          const stillCurrent = captureFilePresentation();
+          void requestRuntimeClose().then(closed => {
+            if (closed && stillCurrent() && settings.getSnapshot()?.context.productId === 'th03')
+              return openReplayViewer('th03');
+          }).catch(reportError);
         }
       }
       if (message.event === 'runtime-info' && message.netplayTiming) {calibration.record(message.netplayTiming, runtime!.getSnapshot().epoch ?? 0); roomSession?.service.acceptMeasuredTiming(message.netplayTiming);}

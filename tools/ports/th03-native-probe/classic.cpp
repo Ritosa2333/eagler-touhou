@@ -139,7 +139,7 @@ unsigned th03_classic_music_volume() { return music_volume; }
 void th03_classic_external_music(int enabled) { music_external = enabled != 0; }
 void th03_classic_story_language(int language) { story_language = language; }
 EMSCRIPTEN_KEEPALIVE void th03_classic_room_preview(int enabled) { th03::eagler_options::room_preview = enabled != 0; }
-int th03_classic_create_mode(bool versus,const th03::GameInit* checkpoint=nullptr) {
+int th03_classic_create_mode(bool versus, const th03::GameInit* checkpoint = nullptr, bool legacy_solo_replay = false) {
 	th03::room_selection::active = false;
 	if(versus) th03::eagler_options::room_preview = false;
 	th03::peer_poses::select(-1);
@@ -181,7 +181,7 @@ int th03_classic_create_mode(bool versus,const th03::GameInit* checkpoint=nullpt
 	const auto new_score_path = score_path.parent_path() / "YUME.NEW.NEM";
 	auto saved_scores = th03::app::load_new_classic_score_store(new_score_path, score_path);
 	if(!saved_scores) return -400 - static_cast<int>(saved_scores.error().code);
-	if(!saved_scores->document.extra_unlocked) {
+	if((versus || legacy_solo_replay) && !saved_scores->document.extra_unlocked) {
 		saved_scores->document.extra_unlocked = true;
 		if(auto committed = th03::app::commit_new_classic_score_store(new_score_path, saved_scores->document); !committed)
 			return -500 - static_cast<int>(committed.error().code);
@@ -225,7 +225,7 @@ int th03_classic_create_mode(bool versus,const th03::GameInit* checkpoint=nullpt
 	if(music_external && !audio->set_user_volumes(0,static_cast<std::uint8_t>(effect_volume))) return -30;
 	return drain() == 0 ? 1 : -30;
 }
-int th03_classic_create() { return th03_classic_create_mode(false); }
+int th03_classic_create(int legacy_solo_replay) { return th03_classic_create_mode(false, nullptr, legacy_solo_replay != 0); }
 int th03_classic_create_versus() { return th03_classic_create_mode(true); }
 EMSCRIPTEN_KEEPALIVE void th03_classic_live_navigation() { th03_live_navigation = true; }
 EMSCRIPTEN_KEEPALIVE void th03_classic_legacy_charge() { legacy_charge = true; }
