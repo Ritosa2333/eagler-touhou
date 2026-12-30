@@ -38,6 +38,17 @@
 
 口径有两处容易混淆。th08 同级更新的注册顺序和 th13、th15、th17 相反，这是一步内部的次序。普通卡顿只推进一次对两边都适用。另一处是主动共用的设置可保留，普通玩法、成绩、录像与房间状态要隔离。
 
+### 接手前查两份在途改动
+
+[查看当前待合分支](https://github.com/Ritosa2333/eagler-touhou/pulls?q=is%3Apr+is%3Aopen+base%3Acodex%2Fnative-multiplatform-20261202)。本次对照 [#391 的 4c24ec52](https://github.com/Ritosa2333/eagler-touhou/pull/391/files) 和 [#411 的 8faf9962](https://github.com/Ritosa2333/eagler-touhou/pull/411/files)，两份改动有 12 个相同路径。它们的起点不同。以下列的是要对接的工作，仍需按接入时的基线核冲突。两份改动均未计入已验。
+
+| 先找谁 | 两边共同改到的路径 | 接回后检查 |
+| --- | --- | --- |
+| 戊、乙 | `common/android/assets/android-runtimes.json`、`native/tools/generate-catalog.mjs`、`launcher/config/reviewed-source-assets.json` | #391 的旧生成器自行组合桌面资料。当前生成器调用 `common/contracts/native-launch.mjs`。保留一个生成来源，复验 I1 和 #411 的录像能力。用最终登记核来源摘要 |
+| 甲、己 | `common/contracts/product-catalog.mjs` 及同名 `.d.mts`、`native/test/room/room_session_test.dart` | 分别验 th12、th15 的联机能力和 PC-98 的录像模式。保留房主看到客人入座后再继续的场景 |
+| 丙、乙 | `native/lib/shared/domain/game.dart`、原生 Android 的 `AndroidRuntimeCatalog.java`、`launcher/messages/` 的 en、ja、zh-CN 三份 JSON | 从实际文件页开录像，从房间进局。核两条入口互斥、目录和文案 |
+| 丁 | `docs/adaptation/port-sync.json` | 分开核 th12 与 th05、th14 的来源。源码能自动合入后，仍要验证普通修复是否到达多人 |
+
 ## 怎样复现
 
 使用包含本页的 #343 快照。重查老结论时可将本目录的样本复制进基线归档路径。完整检出所涉及的源码，在仓库根目录运行。以下为 PowerShell，换组只需换组名。汇总器只读 Markdown，不会替人裁定验收。
@@ -98,7 +109,9 @@ python -B "$a/samples/selection.py" "$b/libth13_runtime.a"
 
 **其他证据。** [源码选择和游戏](https://github.com/Ritosa2333/eagler-touhou/actions/runs/52757668642/job/163290290593)、[原生 UDP](https://github.com/Ritosa2333/eagler-touhou/actions/runs/52757668642/job/163290290652)、[Relay](https://github.com/Ritosa2333/eagler-touhou/actions/runs/52757668642/job/163290290695)、[原生公共模块](https://github.com/Ritosa2333/eagler-touhou/actions/runs/52757668642/job/163290290741)、[Flutter 和 Android 接口](https://github.com/Ritosa2333/eagler-touhou/actions/runs/52757668642/job/163290290721)、[网页](https://github.com/Ritosa2333/eagler-touhou/actions/runs/52757668642/job/163290290817)可以按作业回查。Windows 的 Flutter 测试 825 通过、22 跳过。用受控进程看交接，本地 Relay 看席位，不能代替一场真实联机。
 
-**现有检查的边界。** 选测器 16 项、公共模块 91 项、呈现检查 24 项均通过。G2 的 100 毫秒样本仍查到四处偏差。th13 十一组 CTest 共 226 项，155 通过，71 未通过。其中 18 项进程崩溃，增大栈后仍有崩溃。需带匹配资源复核。Windows 上 thsss 三次创建符号链接被拒，Linux 对应用例通过。不能将这些计数当作独立产品缺陷数。
+**PC-98 成品复查。** 按[游戏检查流程](../../.github/workflows/ci.yml)先将 `PC98_TEST_PROGRAMS` 指向一个空目录，再用 `node tests/pc98/build-programs.mjs` 准备四作程序。th04 还需要 Rust 的 `wasm32-unknown-unknown` 目标和 NASM。只在打包子进程加入相应工具，避免影响 MinGW。在同一环境运行 `node --test tests/pc98/runtime-program.test.mjs`，8 项通过。实测读取磁盘上的入口和 Wasm。四作浏览器外壳均另验。合成数据只能证明装载和存档隔离。
+
+**现有检查的边界。** 补齐程序后，`node --test --test-concurrency=2 "tests/pc98/*.test.mjs" "tests/runtime/*.test.mjs" tests/runtime/th14/frame-scheduler.test.mjs` 运行了 35 份文件，400 项全过，包含上面的 8 项。选测器 16 项、公共模块 91 项、呈现检查 24 项均通过。G2 的 100 毫秒样本仍查到四处偏差。th13 十一组 CTest 共 226 项，155 通过，71 未通过。其中 18 项进程崩溃，增大栈后仍有崩溃。需带匹配资源复核。th128 缺本地资源目录和已发布核心，未签收实包。Windows 上 thsss 三次创建符号链接被拒，Linux 对应用例通过。不能将这些计数当作独立产品缺陷数。
 
 **I19 的网页对照。** 单独复跑首次未通过的五个文件，80 项通过 78 项。余下两条在 `launcher/tests/react-main/frontend-artifact.test.mjs`。测试自建的目录漏了 `ranking-portraits.mjs`。只补它又缺 `contracts/competition.mjs`。改用 `launcher/scripts/list-self-host-bundle-files.mjs` 列出的 850 个文件准备临时目录，两条原断言均通过。戊交付实际清单，丙另做故意缺件的反例。该实验没有改正式测试。
 
@@ -365,16 +378,16 @@ python -B "$a/samples/selection.py" "$b/libth13_runtime.a"
 | th03/multiplayer/Web | 部分 | fd9b36d380 th03mp，源码计划 | 对战输入、独立档位与 Relay 按盘去重 | 实打、观战、恢复、回房再开 |
 | th03/multiplayer/Windows | 部分 | fd9b36d380 ports/th03/CMakeLists.txt:67 | 有多人资料和安装声明，网页外壳和公共信道另验 | 独立和启动器分别启动，实打、观战、恢复、回房再开 |
 | th03/multiplayer/Android | 阻塞 | fd9b36d380 th03mp 查安装清单 | 运行库登记 th03mp，未读真机装载 | 真机核装载、触控、中断与续局和回座 |
-| th04/normal/Web | 部分 | fd9b36d380 th04，源码计划 | CI 跑外壳，未读真实世界步数 | 实玩、缺件、退出重开和读档 |
+| th04/normal/Web | 部分 | fd9b36d380 th04，源码计划 | Chromium 两次重开，存档目录与多人分离。未读真实世界步数 | 实玩、缺件、退出重开和读档 |
 | th04/normal/Windows | 部分 | fd9b36d380 ports/th04/CMakeLists.txt:62 | 代替进程读回挂载与语言，损坏盘可恢复 | 独立和启动器分别启动，实玩、缺件、退出重开和读档 |
 | th04/normal/Android | 阻塞 | fd9b36d380 th04 查安装清单 | 运行库登记 th04，未读真机装载 | 真机核装载、触控、中断与重开 |
-| th04/multiplayer/Web | 部分 | fd9b36d380 th04mp，源码计划 | 四次受控启动读回磁盘挂载，七次缺件均未启动 | 实打、观战、恢复、回房再开 |
+| th04/multiplayer/Web | 部分 | fd9b36d380 th04mp，源码计划 | 四次受控启动读回挂载，七次缺件均未启动。浏览器另验多人独立存档 | 实打、观战、恢复、回房再开 |
 | th04/multiplayer/Windows | 部分 | fd9b36d380 ports/th04/CMakeLists.txt:62 | 代替进程读回挂载与语言，损坏盘可恢复 | 独立和启动器分别启动，实打、观战、恢复、回房再开 |
 | th04/multiplayer/Android | 阻塞 | fd9b36d380 th04mp 查安装清单 | 运行库登记 th04mp，未读真机装载 | 真机核装载、触控、中断与续局和回座 |
 | 07e/th01 | 部分 | fd9b36d380 合作，己组 Session.hpp 的 Timeline | 合作开局和 Relay 确认前缀，网页读档分离 | 观众断开后重放，补线路和角色组合 |
 | 07e/th02 | 部分 | fd9b36d380 合作，己组 Session.hpp 的 Timeline | 触控输入的迟到纠正与 PC-98 回滚桥 | 两侧切后台再恢复，补线路和角色组合 |
 | 07e/th03 | 部分 | fd9b36d380 对战，己组 Session.hpp 的 Timeline | 对战输入、独立档位与 Relay 按盘去重 | 同房两场赛果乱序，补线路和角色组合 |
-| 07e/th04 | 部分 | fd9b36d380 合作，己组 Session.hpp 的 Timeline | 四次受控启动读回磁盘挂载，七次缺件均未启动 | 真实存档后退出再开，补线路和角色组合 |
+| 07e/th04 | 部分 | fd9b36d380 合作，己组 Session.hpp 的 Timeline | 四次受控启动读回挂载，七次缺件均未启动。浏览器另验多人独立存档 | 真实存档后退出再开，补线路和角色组合 |
 | 07e/th05 | 部分 | fd9b36d380 合作，戊组 portable/Netplay.cpp 的 Timeline | 双席和三席迟到与乱序确认输入 | 第三席换线，核末帧，补线路和角色组合 |
 | 07e/th06 | 失败 | fd9b36d380 合作，丁组 Th06LanStageProbe.cpp 的 FrameDriver | 第 15000 毫秒缺确认结束，提前 1 毫秒补入可续 | 断输入后续局，读原席，补线路和角色组合 |
 | 07e/th07 | 失败 | fd9b36d380 合作，丁组 Th07LanStageProbe.cpp 的 FrameDriver | 缺确认满 15 秒结束。对方已有后续确认时与 th06 不同 | 统一等候，核对齐后的回滚，补线路和角色组合 |
