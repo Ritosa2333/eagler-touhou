@@ -29,7 +29,7 @@ for (const selection of [...ordinary, {game: 'th11', variant: 'multiplayer'}]) {
     const {window, parent, location, ready, send, events} = hostedRuntime(game);
     if (!multiplayer) location.searchParams.delete('runtimeVariant');
     location.searchParams.set('managedData', '1');
-    let contextLost = false;
+    let contextLost = false, loseDuringStartup = false, loopStarts = 0;
     const context = {isContextLost: () => contextLost};
     const canvas = Object.assign(new EventTarget(), {focus() {}, getContext: () => context,
       getBoundingClientRect: () => ({left: 0, top: 0, width: 640, height: 480})});
@@ -63,8 +63,8 @@ for (const selection of [...ordinary, {game: 'th11', variant: 'multiplayer'}]) {
       sdl_game_open: () => 1, sdl_prepare_loading: () => 1, sdl_draw_loading: () => 1,
       sdl_prepare_total: () => 0, sdl_game_initialize: () => 1, sdl_loop_pause(value) { pauses.push(value); }, sdl_loop_start() {},
       save() {}, application_save() {}, th11_save_scores: () => 1, th11_music_enabled() {},
-      th11_always_hitbox() {}, th11_prepare_loading: () => 1, th11_initialize: () => 1, th11_phase: () => 0,
-      th11_loop_start() {}, th11_loop_stop() {}, th11_audio_close() {}, sdl_touch_options() {},
+      th11_always_hitbox() {}, th11_prepare_loading: () => 1, th11_initialize() { if (loseDuringStartup) contextLost = true; return 1; }, th11_phase: () => 0,
+      th11_loop_start() { ++loopStarts; }, th11_loop_stop() {}, th11_audio_close() {}, sdl_touch_options() {},
       sdl_key(_, down) { actions.push(down ? 'down' : 'up'); },
       sdl_keys_clear() { actions.push('clear'); },
       sdl_touch() { actions.push('touch'); },
@@ -146,6 +146,14 @@ for (const selection of [...ordinary, {game: 'th11', variant: 'multiplayer'}]) {
       assert.equal(retired.ok, false);
       assert.match(retired.error, /superseded/);
     }
+    if (game === 'th11') await t.test('a lost startup picture cannot start the loop after initialization', async () => {
+      loseDuringStartup = true;
+      const rejected = await send('launch', {launchSerial: 18}, false);
+      assert.match(rejected.error, /图形环境/);
+      assert.equal(loopStarts, 0);
+      assert.ok(!events.some(event => event.event === 'first-frame'));
+      loseDuringStartup = contextLost = false;
+    });
     await send('launch', {launchSerial: 19});
     if (game === 'th11' || game === 'th20') await t.test('first frame requires a live presentation, including old modules', () => {
       const firstFrames = () => events.filter(m => m.event === 'first-frame');

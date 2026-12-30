@@ -390,14 +390,16 @@ function path(value){
 }
 const localReplay=createNativeLocalReplay({core:()=>core,module:()=>Module,physical:value=>saveRoot+'/'+path(value),replayState:()=>{const p=core.eagler_replay_state(),v=Array.from(new Uint32Array(core.memory.buffer,p,5));const u=multiplayerRuntime?new Uint32Array(core.memory.buffer,core.th11_mp_replay_ui_status(),12):null;return {frame:v[0],total:v[1],ended:!!v[2],stage:v[3],startStage:v[4],bootstrapTarget:u?.[4]??0};},stopLoop:()=>{clearKeyboard();core.th11_loop_stop();},pauseAudio:paused=>core.sdl_loop_pause(+(display.lost||paused)),resumeAudio:()=>resumeForegroundAudio(),onState:playback=>emit('runtime-info',{playback}),onError:error});
 async function initializeTitle(receivedTouchLifetime=touchLifetime){
- if(titleInitialized)return;
+ if(titleInitialized)return display.requireCurrent();
  assertTouchLifetime(receivedTouchLifetime);
  clearKeyboard();
  runtimeManifest??=await(await fetch('./manifest.json')).json();assertTouchLifetime(receivedTouchLifetime);
  await installStartupBranding(Module,{game,builtAt:runtimeManifest.builtAt});assertTouchLifetime(receivedTouchLifetime);
  if(!core.th11_prepare_loading())throw Error(coreError());
  const startupImageAt=performance.now();performance.mark('eagler-startup-image');await new Promise(requestAnimationFrame);assertTouchLifetime(receivedTouchLifetime);await new Promise(requestAnimationFrame);assertTouchLifetime(receivedTouchLifetime);
- if(!core.th11_initialize())throw Error(coreError());await finishStartupAnimation(startupImageAt,frames=>core.th11_draw_loading(frames));assertTouchLifetime(receivedTouchLifetime);performance.mark('eagler-startup-menu-ready');
+ display.requireCurrent();
+ if(!core.th11_initialize())throw Error(coreError());await finishStartupAnimation(startupImageAt,frames=>core.th11_draw_loading(frames));assertTouchLifetime(receivedTouchLifetime);
+ display.requireCurrent();performance.mark('eagler-startup-menu-ready');
  if(!multiplayerRuntime&&core.th11_phase()===4&&!core.th11_return_title())throw Error(coreError());
  titleInitialized=true;
 }
@@ -420,6 +422,7 @@ async function launch(receivedTouchLifetime=touchLifetime){
  launched=true;apply();first=false;resetHealth();
  const loading=$('#loading');if(loading)loading.textContent='';
  const mode=multiplayerRuntime?await multiplayer.launch():{runLoop:true};assertTouchLifetime(receivedTouchLifetime);
+ display.requireCurrent();
  if(mode.runLoop)canvas.focus({preventScroll:true});if(!multiplayerRuntime)core.sdl_loop_pause(1);if(!document.hidden)void resumeForegroundAudio();if(mode.runLoop)core.th11_loop_start();
  if(multiplayerRuntime&&!mode.runLoop){await new Promise(requestAnimationFrame);assertTouchLifetime(receivedTouchLifetime);display.requireCurrent();first=true;emit('first-frame');}
  launchSettled=true;
