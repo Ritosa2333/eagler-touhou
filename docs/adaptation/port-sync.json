@@ -4,7 +4,7 @@
     "th05": {
       "normal": "ports/th05",
       "multiplayer": "ports/th05-mp",
-      "base": "5aaadd326c371e0e37b504406ea39e391e89ccde",
+      "base": "fd9b36d380ffc02ed712e103322ffa11d1c48dfb",
       "history": [
         {
           "kind": "manual",
@@ -466,6 +466,77 @@
             "ports/th05-mp/scripts/prepare-web-source.py"
           ],
           "note": "普通版与多人版都由 tools/build/th05-runtime.mjs 使用实际依赖生成程序。多人入口登记三项联机源码、角色素材、观战及合作导出。两侧移除重复转换脚本，沿用同一来源说明和旧记录归档。练习只适用于普通版，多人版保留独立合作和构建指南。"
+        },
+        {
+          "kind": "manual",
+          "base": "5aaadd326c371e0e37b504406ea39e391e89ccde",
+          "source": "fd9b36d380ffc02ed712e103322ffa11d1c48dfb",
+          "targetHead": "552e179aada3647d22828e8a49e684906dc98d0c",
+          "paths": [
+            "ports/th05-mp/Game/Game.h",
+            "ports/th05-mp/Game/HighScoreScreen/HighScoreScreen.h",
+            "ports/th05-mp/Game/MusicRoom/MusicRoom.h",
+            "ports/th05-mp/Game/Original/OriginalFeatures.cpp",
+            "ports/th05-mp/Game/Original/OriginalFeatures.h",
+            "ports/th05-mp/Game/Original/OriginalScenes.cpp",
+            "ports/th05-mp/Game/Original/OriginalScenes.h",
+            "ports/th05-mp/Game/SelectCharaScreen/SelectCharaScreen.h",
+            "ports/th05-mp/Game/SelectReplayScreen/SelectReplayScreen.h",
+            "ports/th05-mp/Game/Stage/Background/Background.h",
+            "ports/th05-mp/Game/Stage/Boss/Boss.h",
+            "ports/th05-mp/Game/Stage/Boss/BossStage4.h",
+            "ports/th05-mp/Game/Stage/Boss/BossStage4Mai.h",
+            "ports/th05-mp/Game/Stage/Boss/BossStage4Yuki.h",
+            "ports/th05-mp/Game/Stage/Boss/BossStage5.h",
+            "ports/th05-mp/Game/Stage/Boss/BossStage6.h",
+            "ports/th05-mp/Game/Stage/Boss/BossStageEx.h",
+            "ports/th05-mp/Game/Stage/Chara/Chara.h",
+            "ports/th05-mp/Game/Stage/CharaBullet/CharaBullet.h",
+            "ports/th05-mp/Game/Stage/Enemy/Enemy.h",
+            "ports/th05-mp/Game/Stage/EnemyBullet/EnemyBullet.h",
+            "ports/th05-mp/Game/Stage/Item/Item.h",
+            "ports/th05-mp/Game/Stage/Laser/Laser.cpp",
+            "ports/th05-mp/Game/Stage/Laser/Laser.h",
+            "ports/th05-mp/Game/Stage/MidBoss/MidBoss.h",
+            "ports/th05-mp/Game/Stage/MidBoss/MidBossStageEx.h",
+            "ports/th05-mp/Game/Stage/SpecialBullet/CurvingBullet.cpp",
+            "ports/th05-mp/Game/Stage/SpecialBullet/CurvingBullet.h",
+            "ports/th05-mp/Game/Stage/SpecialBullet/KnifeBullet.cpp",
+            "ports/th05-mp/Game/Stage/SpecialBullet/KnifeBullet.h",
+            "ports/th05-mp/Game/Stage/SpecialBullet/LargeBullet.cpp",
+            "ports/th05-mp/Game/Stage/SpecialBullet/ShinkiBullet.cpp",
+            "ports/th05-mp/Game/Stage/SpecialBullet/ShinkiBullet.h",
+            "ports/th05-mp/Game/Stage/Stage.cpp",
+            "ports/th05-mp/Game/Stage/Stage.h",
+            "ports/th05-mp/Game/Stage/TextOverlay/TextOverlay.h",
+            "ports/th05-mp/Game/TitleScreen/TitleScreen.h",
+            "ports/th05-mp/README-UPSTREAM.md",
+            "ports/th05-mp/README.md",
+            "ports/th05-mp/docs/DEVELOPMENT.md",
+            "ports/th05-mp/scripts/Test-OriginalFeatures.ps1",
+            "ports/th05-mp/scripts/Test-Practice.ps1",
+            "ports/th05-mp/scripts/Verify-OriginalCombat.py",
+            "ports/th05-mp/scripts/Verify-OriginalDemos.py",
+            "ports/th05-mp/scripts/Verify-OriginalMotion.py",
+            "ports/th05-mp/scripts/Verify-OriginalPatterns.py",
+            "ports/th05-mp/scripts/Verify-OriginalPlayerShots.py",
+            "ports/th05-mp/tests/BrowserNativeTests.cpp",
+            "ports/th05-mp/tests/OriginalFeaturesTests.cpp",
+            "ports/th05-mp/tests/PracticeTests.cpp",
+            "ports/th05-mp/tests/browser.mjs",
+            "ports/th05-mp/tests/launcher.mjs",
+            "ports/th05-mp/tests/managed-adapter.test.mjs",
+            "ports/th05-mp/tests/music-notes.test.mjs",
+            "ports/th05-mp/tests/pc98-combat.mjs",
+            "ports/th05-mp/tests/pc98-motion.mjs",
+            "ports/th05-mp/tests/pc98-patterns.mjs",
+            "ports/th05-mp/tests/pc98-player-shots.mjs",
+            "ports/th05-mp/tests/pen-browser.mjs",
+            "ports/th05-mp/tests/pointer.test.mjs",
+            "ports/th05-mp/tests/presentation.mjs",
+            "ports/th05-mp/tests/sfx.test.mjs"
+          ],
+          "note": "两版的练习、道具与关卡探针已迁到根测试，正式构建保持一致。联机保留按局种子、分席救援与协作子弹逻辑，避免普通版探针清理覆盖同步状态。"
         }
       ],
       "watches": {
@@ -474,7 +545,7 @@
             "ADAPTATION.md",
             "README.md"
           ],
-          "base": "6c0febe350759d74de8161dcebe4fef96be7d37b",
+          "base": "fd9b36d380ffc02ed712e103322ffa11d1c48dfb",
           "history": [
             {
               "kind": "manual",
@@ -486,6 +557,16 @@
                 "ports/th05-mp/README.md"
               ],
               "note": "两侧验收记录分别归档，保留多人版开发入口与原有验证范围。"
+            },
+            {
+              "kind": "manual",
+              "base": "6c0febe350759d74de8161dcebe4fef96be7d37b",
+              "source": "fd9b36d380ffc02ed712e103322ffa11d1c48dfb",
+              "targetHead": "552e179aada3647d22828e8a49e684906dc98d0c",
+              "paths": [
+                "ports/th05-mp/README.md"
+              ],
+              "note": "两版开发说明均归入仓库文档，保留统一帮助与构建入口。"
             }
           ]
         }
@@ -5209,7 +5290,7 @@
     "th14": {
       "normal": "ports/th14",
       "multiplayer": "ports/th14-mp",
-      "base": "a64cbbaa3e0cbd43c4edff19792edb0dcc4c7555",
+      "base": "fd9b36d380ffc02ed712e103322ffa11d1c48dfb",
       "history": [
         {
           "kind": "manual",
@@ -5419,6 +5500,53 @@
             "ports/th14-mp/runtimes/th12/th12_web/cpp/sdl/RuntimePaths.hpp"
           ],
           "note": "普通版 a64cbbaa3 将独立归档、存档、音乐、语言和统一安装字库接入桌面宿主。多人版 ce4462cdd 从普通版 desktop 直接编译 Launch.cpp 并包含 Launch.hpp，两目录的本地化、CP932 读取与路径分流一致。多人版沿用独立房间文件、回放与观战控制，以共享大厅管道校验代际并交接房间。"
+        },
+        {
+          "kind": "manual",
+          "base": "a64cbbaa3e0cbd43c4edff19792edb0dcc4c7555",
+          "source": "fd9b36d380ffc02ed712e103322ffa11d1c48dfb",
+          "targetHead": "552e179aada3647d22828e8a49e684906dc98d0c",
+          "paths": [
+            "ports/th14-mp/CMakeLists.txt",
+            "ports/th14-mp/runtimes/th12/portable/build.mjs",
+            "ports/th14-mp/runtimes/th12/portable/input/touch-bomb-check.cpp",
+            "ports/th14-mp/runtimes/th12/portable/input/touch-bomb-check.mjs",
+            "ports/th14-mp/runtimes/th12/portable/input/verify.cpp",
+            "ports/th14-mp/runtimes/th12/portable/input/verify.mjs",
+            "ports/th14-mp/runtimes/th12/portable/sdl/Fixture.cpp",
+            "ports/th14-mp/runtimes/th12/portable/sdl/GraphicsState.hpp",
+            "ports/th14-mp/runtimes/th12/portable/sdl/LegacyGraphics.hpp",
+            "ports/th14-mp/runtimes/th12/portable/sdl/RenderCommands.hpp",
+            "ports/th14-mp/runtimes/th12/th12_web/cpp/game/AnmRenderer.hpp",
+            "ports/th14-mp/runtimes/th12/th12_web/cpp/game/EnemyEmitterCommands.cpp",
+            "ports/th14-mp/runtimes/th12/th12_web/cpp/game/LaserState.hpp",
+            "ports/th14-mp/runtimes/th12/th12_web/cpp/game/Stage.hpp",
+            "ports/th14-mp/runtimes/th12/th12_web/cpp/game/StageScript.cpp",
+            "ports/th14-mp/runtimes/th12/th12_web/cpp/game/Th14MusicQueue.hpp",
+            "ports/th14-mp/runtimes/th12/th12_web/cpp/sdl/Application.cpp",
+            "ports/th14-mp/runtimes/th12/th12_web/cpp/sdl/AudioDevice.hpp",
+            "ports/th14-mp/runtimes/th12/th12_web/sdl-runtime/shell-harness.mjs",
+            "ports/th14-mp/runtimes/th12/th12_web/tests/cpp/th14-anm-draw-removal-fixture.cpp",
+            "ports/th14-mp/runtimes/th12/th12_web/tests/cpp/th14-anm-spawn-fixture.cpp",
+            "ports/th14-mp/runtimes/th12/th12_web/tests/cpp/th14-anm-vm-oracle.cpp",
+            "ports/th14-mp/runtimes/th12/th12_web/tests/cpp/th14-bootstrap-worker-fixture.cpp",
+            "ports/th14-mp/runtimes/th12/th12_web/tests/cpp/th14-browser-cadence.cpp",
+            "ports/th14-mp/runtimes/th12/th12_web/tests/cpp/th14-bullet-cancel-fixture.cpp",
+            "ports/th14-mp/runtimes/th12/th12_web/tests/cpp/th14-laser-curve-manager-fixture.cpp",
+            "ports/th14-mp/runtimes/th12/th12_web/tests/cpp/th14-laser-infinite-fixture.cpp",
+            "ports/th14-mp/runtimes/th12/th12_web/tests/cpp/th14-texture-display-oracle.cpp",
+            "ports/th14-mp/runtimes/th12/th12_web/tests/cpp/th14-ui-oracle.cpp",
+            "ports/th14-mp/tools/tests/test-th14-frame-scheduler.mjs",
+            "ports/th14-mp/tools/th-anm-handlers.py",
+            "ports/th14-mp/tools/th12-pe.py",
+            "ports/th14-mp/tools/th14-anm-vm-oracle.py",
+            "ports/th14-mp/tools/th14-gles-profile.json",
+            "ports/th14-mp/tools/th14-native-physical-texture-host.py",
+            "ports/th14-mp/tools/th14-player-lifecycle-native.py",
+            "ports/th14-mp/tools/th14-texture-display-oracle.py",
+            "ports/th14-mp/tools/th14-ui-oracle.py"
+          ],
+          "note": "两版使用相同的 AnmRenderer 声明，测试入口与正式构建已分开。联机保留协作透明度、房间快照和启动器分轨音量。"
         }
       ]
     },
