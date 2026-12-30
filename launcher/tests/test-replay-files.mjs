@@ -45,7 +45,7 @@ test("HSoB uses native DAT paths and preserves occupied Replay slots", () => {
 
 test("Replay picker and dropped files use the product catalog", () => {
   for (const [product, suffix] of [
-    ['th01', 'th01r'], ['th02mp', 'rep'], ['th03', 'th03r'], ['th04mp', 'th04r'], ['th075', 'rep'], ['th05', 'rpy'],
+    ['th01', 'th01r'], ['th02mp', 'rep'], ['th03', 'th03r'], ['th04mp', 'th04r'], ['th075', 'rep'], ['th05', 'rpy'], ['th05mp', 'rpy'],
   ]) {
     assert.equal(replayImportAcceptFor(product), '.zip,.' + suffix);
     assert.equal(isReplayImportFileName('match.' + suffix.toUpperCase(), product), true);
@@ -66,6 +66,19 @@ test("a different Replay format cannot exhaust the current game's slots", () => 
   assert.equal(guard.filter({name:'match.REP', originalSize:64}), true);
   assert.deepEqual(planReplayArchiveImport('th02', guard.paths, []), {ok:false, reason:'unsupported-format'});
   assert.deepEqual(planReplayArchiveImport('th6', ['foreign.rep'], []), {ok:false, reason:'unsupported-format'});
+});
+
+test("TH05 multiplayer inherits the RPY format and keeps its own Replay names", () => {
+  const guard = createReplayArchiveExtractionGuard({prefix: 'th05mp', maxFileBytes: 64, maxExpandedBytes: 64});
+  assert.equal(guard.filter({name: 'th05mp_01.rpyx', originalSize: 1024}), false);
+  assert.equal(isReplayImportFileName('th05mp_01.rpyx', 'th05mp'), false);
+  assert.equal(isValidReplayName('th05mp', 'th05mp_01.rpyx'), false);
+  assert.equal(allocateReplayName('th05mp', [], 'th05mp_01.rpyx'), null);
+  assert.equal(allocateReplayName('th05mp', [], 'th05mp_01.RPY'), 'th05mp_01.rpy');
+  assert.equal(allocateReplayName('th05mp', [], 'replay00.rpy'), 'th05mp_ud0000.rpy');
+  assert.equal(allocateReplayName('th05', [], 'replay01.RPY'), 'replay01.rpy');
+  assert.equal(allocateReplayName('th05', [], 'th05mp_ud0000.rpy'), 'replay00.rpy');
+  assert.equal(allocateReplayName('th13mp', [], 'th13mp_01.rpyx'), 'th13mp_01.rpyx');
 });
 
 test("TH128 preserves named user Replays independently of numbered slots", () => {

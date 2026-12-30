@@ -722,7 +722,7 @@ export const PRODUCT_GAMES = Object.freeze({
         musicRuntime: Object.freeze({localOggConfigureMode: "runtime-selection", startupTracks: Object.freeze(["th128_07.ogg", "th128_00.ogg"])}),
         localLanguageOptions: Object.freeze([Object.freeze({id: "lang_zh-hans", title: "简体中文", pack: null})]),
         touchFire: TOGGLE_TOUCH_FIRE, support: Object.freeze({highRefreshRate: true}),
-        replay: Object.freeze({prefix: "th128", slotPrefix: "th128_", slots: 25, extensions: Object.freeze(["rpy"])}),
+        replay: Object.freeze({prefix: "th128", folders: false, slotPrefix: "th128_", slots: 25, extensions: Object.freeze(["rpy"])}),
         features: Object.freeze({thprac: true, languages: false, focusHitbox: false}),
     }),
     th13: Object.freeze({
@@ -774,7 +774,7 @@ export const PRODUCT_GAMES = Object.freeze({
             musicSourceDirectories: Object.freeze({ ogg: "bgm-ogg" }),
             musicMounts: Object.freeze({ ogg: "/assets" }),
         }),
-        replay: Object.freeze({ prefix: "th13" }),
+        replay: Object.freeze({ prefix: "th13", folders: false }),
         multiplayerRuntime: "./runtime/th13/multiplayer/th13.html",
         multiplayer: Object.freeze({
             spectatorStage: Object.freeze({marker: "M", schema: 2, retainRun: true, roots: Object.freeze([1, 7]), useByteBudget: true}),
@@ -822,7 +822,7 @@ export const PRODUCT_GAMES = Object.freeze({
             musicSourceDirectories: Object.freeze({ogg: "music"}),
             musicMounts: Object.freeze({ogg: "/music"}),
         }),
-        replay: Object.freeze({prefix: "th14"}),
+        replay: Object.freeze({prefix: "th14", folders: false}),
         multiplayerRuntime: "./runtime/th14/multiplayer/th14.html",
         multiplayer: Object.freeze({
             spectatorStage: Object.freeze({marker: "E", schema: 3, retainRun: true}),
@@ -969,7 +969,7 @@ export const PRODUCT_GAMES = Object.freeze({
             musicMounts: Object.freeze({ ogg: "/bgm-ogg" }),
             rawDataImport: Object.freeze({ fileNames: Object.freeze(["th16.dat"]) }),
         }),
-        replay: Object.freeze({ prefix: "th16" }),
+        replay: Object.freeze({ prefix: "th16", folders: false }),
         thpracRuntime: Object.freeze({session: "native"}),
         thpracExtraFunctionKeys: Object.freeze(["U"]),
         features: Object.freeze({ thprac: true, languages: true, focusHitbox: false }),
@@ -1021,7 +1021,7 @@ export const PRODUCT_GAMES = Object.freeze({
         touchFire: TOGGLE_TOUCH_FIRE,
         support: Object.freeze({highRefreshRate: false, sourceRepository: "https://github.com/Ritosa2333/eagler-touhou"}),
         package: Object.freeze({dataFileId: "game-data",dataTarget: "/th19.dat",rawDataImport: Object.freeze({fileNames: Object.freeze(["th19.dat"])}),musicSourceDirectories: Object.freeze({ogg: "music"}),musicMounts: Object.freeze({ogg: "/music"})}),
-        replay: Object.freeze({prefix: "th19"}),
+        replay: Object.freeze({prefix: "th19", folders: false}),
         multiplayerRuntime: "./runtime/th19/multiplayer/th19.html",
         multiplayer: Object.freeze({titleKey: "game.title.th19mp",gameplay: "versus",playerCounts: Object.freeze([2]),difficulties: TH19_MULTIPLAYER_DIFFICULTIES,
             loadouts: Object.freeze(TH19_CHARACTERS.map((glyph,character)=>Object.freeze({labelKey:`multiplayer.loadout.th19_${character}`,glyph,character,shot:0}))),
@@ -1070,7 +1070,7 @@ export const PRODUCT_GAMES = Object.freeze({
             musicMounts: Object.freeze({ ogg: "/bgm-ogg" }),
             rawDataImport: Object.freeze({ fileNames: Object.freeze(["th20.dat"]) }),
         }),
-        replay: Object.freeze({ prefix: "th20" }),
+        replay: Object.freeze({ prefix: "th20", folders: false }),
         features: Object.freeze({ thprac: false, languages: true, focusHitbox: false }),
     }),
 });

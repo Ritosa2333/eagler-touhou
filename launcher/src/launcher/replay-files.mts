@@ -10,7 +10,8 @@ function productPrefix(product?: string) {
   return product && isProductId(product) ? PRODUCT_GAMES[gameIdForProduct(product)].replay.prefix : undefined;
 }
 function extensionsFor(prefix: string): readonly string[] {
-  const policy = byPrefix.get(prefix)?.replay;
+  // A multiplayer prefix can own different names while using the game's file formats.
+  const policy = byPrefix.get(productPrefix(prefix) ?? prefix)?.replay;
   return policy && 'extensions' in policy ? policy.extensions : defaultExtensions;
 }
 export function replayImportAcceptFor(product: string): string {
@@ -200,7 +201,7 @@ export function allocateReplayName(
   if (!extension) return null;
   const product = byPrefix.get(prefix);
   if (!extensionsFor(prefix).includes(extension.slice(1))) return null;
-  const sanitized = sanitizeReplayImportName(sourceName).replace(/\.rep$/i, ".rep");
+  const sanitized = sanitizeReplayImportName(sourceName.slice(0, -extension.length)) + extension;
   if (isValidReplayName(prefix, sanitized)) {
     const name = prefix === hsobReplayPrefix
       ? `${prefix}${hsobReplayName.exec(sanitized)![1].toLowerCase()}.dat`
