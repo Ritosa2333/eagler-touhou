@@ -24,6 +24,7 @@
 #include <emscripten/html5.h>
 #else
 #include "Host.hpp"
+#include <eagler/presentation/LauncherPresentation.hpp>
 #include <eagler/presentation/SdlPresentationPacer.hpp>
 #include <eagler/presentation/SdlSwapInterval.hpp>
 #ifdef __ANDROID__
@@ -33,6 +34,7 @@
 #include <eagler/input/FullscreenShortcut.hpp>
 #endif
 #include <fstream>
+#include <optional>
 #define EMSCRIPTEN_KEEPALIVE
 #endif
 #include <eagler/input/LauncherKeyboard.hpp>
@@ -434,7 +436,7 @@ bool running=false,suspended=false;u32 loop_epoch=0;double previous_frame=-1;
 #if !defined(__ANDROID__) && !defined(__SWITCH__)
 eagler::presentation::SdlFullscreen fullscreen;
 #endif
-bool closing=false;
+std::optional<unsigned> presentations_at_close;
 bool window_closed(const SDL_Event& event){return event.type==SDL_EVENT_QUIT||event.type==SDL_EVENT_WINDOW_CLOSE_REQUESTED;}
 #endif
 std::array<u8,256> previous_scans{};
@@ -537,7 +539,11 @@ bool sample_and_tick(){
     SDL_Event event;while(SDL_PollEvent(&event)){
         if(!eagler::input::IsGameWindowEvent(event))continue;
 #ifndef __EMSCRIPTEN__
-        if(window_closed(event)){closing=true;return true;}
+        if(window_closed(event)){
+            // A deferred swap can finish after the close event in this same frame.
+            if(!presentations_at_close)presentations_at_close=app.graphics.backend.stats.presentations;
+            return true;
+        }
 #if !defined(__ANDROID__) && !defined(__SWITCH__)
         if(eagler::input::HandleFullscreenEvent(fullscreen,SDL_GL_GetCurrentWindow(),event))continue;
 #endif
@@ -970,6 +976,7 @@ int run(){
 #endif
     int result=0;
     if(!config.playback()){
+        eagler::presentation::LauncherPresentation launch;
         th11_loop_start();
         auto* const window=SDL_GL_GetCurrentWindow();
         eagler::presentation::SdlPresentationPacer pacer(window,config.limit);
@@ -978,12 +985,11 @@ int run(){
         timing.adaptive=config.adaptive;
         if(config.limit||timing.adaptive)pacer.UseGameTiming(timing);
 #endif
-        while(!closing&&app.session.state.phase!=GameSessionPhase::finished){
+        while(!presentations_at_close&&launch.Ok()&&app.session.state.phase!=GameSessionPhase::finished){
             bool follow_vsync=false;
 #ifdef __ANDROID__
             if(!pump_lifecycle()){result=1;break;}
             if(lifecycle.IsPaused()){pacer.Reset();SDL_Delay(10);continue;}
-            const auto presented=app.graphics.backend.stats.presentations;
 #endif
             pacer.Wait();
             double stamp=double(SDL_GetTicksNS())/1e6;
@@ -991,13 +997,16 @@ int run(){
             follow_vsync=timing.SingleStep();
             if(timing.frame_ms>=0)stamp=timing.frame_ms;
 #endif
+            const auto presented=app.graphics.backend.stats.presentations;
             const bool alive=display_frame(stamp,follow_vsync);
+            if(presentations_at_close.value_or(app.graphics.backend.stats.presentations)!=presented)launch.Presented();
             if(!graphics_ok()||!alive)break;
 #ifdef __ANDROID__
             if(eagler::presentation::SwapPacesFrames(SDL_GL_GetCurrentWindow())&&
                presented==app.graphics.backend.stats.presentations)SDL_DelayNS(100000);
 #endif
         }
+        if(!launch.Ok())result=1;
         if(!app.error.empty()||!app.save_scores()){
             SDL_LogError(SDL_LOG_CATEGORY_APPLICATION,"%s",app.error.c_str());
             result=1;
