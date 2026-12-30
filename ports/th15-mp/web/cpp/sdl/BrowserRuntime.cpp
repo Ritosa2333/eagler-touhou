@@ -44,6 +44,7 @@
 #include <cmath>
 #include <cstdio>
 #include <ctime>
+#include <optional>
 #ifdef __EMSCRIPTEN__
 EM_JS(void, th15_browser_frame, (int ok,double milliseconds,unsigned ticks), { Module["onGameFrame"]?.(ok,milliseconds,ticks); });
 EM_JS(int, th15_host_has_focus, (), {
@@ -130,6 +131,17 @@ ReplaySelection mp_selection;
 void mp_cancel_work();
 multiplayer::NetplayRuntime network;multiplayer::ReplayArchive mp_replay;
 GameInput mp_menu;bool mp_started=false,mp_recording=false,mp_playback=false,mp_local_results=false;
+std::optional<u32> mp_exit_score;
+u32 mp_score(){
+ if(mp_exit_score)return *mp_exit_score;
+ if(!app)return 0;
+ const auto* scene=app->scene();
+ if(!scene)return u32(app->selection_score.score);
+ const auto& battle=scene->battle;
+ const auto seat=network.Setup().local_player;
+ return u32(battle.mp_enabled&&seat<battle.mp_options.seat_count?
+     battle.pilots[seat]->score.score:battle.score.score);
+}
 Netplay::CooperativeMenuInput<u32> mp_menu_edges;
 struct MpFrame {
  u32 frame=Netplay::INVALID_FRAME,stage=0;bool valid=false,captured=false,spectator=false;
@@ -149,6 +161,7 @@ u32 mp_corrections=0,mp_replayed_frames=0,mp_last_depth=0,mp_peak_depth=0;
 double mp_profile_capture_ms=0,mp_profile_restore_ms=0;unsigned mp_profile_captures=0;
 #endif
 void mp_clear_frames(){
+ mp_exit_score.reset();
  mp_selection.Reset();replay_notice(ReplaySelection::Notice::Dismiss,-1);
  mp_cancel_work();extrapolation_clock.reset();reset_presentation_clock();multiplayer::FrameFence::tentative=multiplayer::FrameFence::blocked=false;for(auto& f:mp_frames){f.state.discard();f.effects.clear();f.publication={};f.valid=f.captured=false;f.frame=Netplay::INVALID_FRAME;}mp_commit_frame=0;mp_boundary.clear();}
 bool mp_commit_frames(){
@@ -205,7 +218,12 @@ bool mp_finish_run(){
  if(!network.Finish(restarting,!restarting&&!network.ReadOnly())){
   if(*network.Error()){last_error=network.Error();return false;}return true;
  }
- if(!network.ReadOnly()&&pause_replay_exit())gestures.cancel();
+ if(!network.ReadOnly()&&pause_replay_exit()){
+  // Closing the local slot menu can advance the scene past the last
+  // confirmed input. Every save must describe that same recorded frame.
+  mp_exit_score=mp_score();
+  gestures.cancel();
+ }
  if(!restarting)return network.ReadOnly()||mp_finish_recording();
  if(!th15_mp_replay_save()){last_error="MP retry Replay save failed";return false;}
  const auto seed=(network.Setup().seed+1u)&65535u;
@@ -759,8 +777,8 @@ EMSCRIPTEN_KEEPALIVE int th15_mp_start(){using namespace th15::sdl;if(running||!
   if(slot>=25)return false;
   if(mp_playback)return true; // Older recordings can contain the entire slot editor.
   if(!mp_recording)return false;
-  std::vector<th15::u8> bytes;const auto score=app->scene()?app->scene()->battle.score.score:app->selection_score.score;
-  if(!mp_replay.Encode(bytes,name.data(),th15::u32(score),app->completed_recording)||
+  std::vector<th15::u8> bytes;
+  if(!mp_replay.Encode(bytes,name.data(),mp_score(),app->completed_recording)||
      !mp_write_replay(bytes.data(),bytes.size(),slot))return false;
   mp_saved_name=name.data();return true;
  };if(!app->begin_run()){last_error=app->failure;return 0;}mp_started=true;return 1;}
@@ -769,11 +787,9 @@ EMSCRIPTEN_KEEPALIVE int th15_mp_replay_load(const unsigned char* bytes,unsigned
  const std::array<unsigned,4> current_build{build[0],build[1],build[2],build[3]};
  if(!parsed.CompatibleBuild(current_build)){last_error="TH15 multiplayer Replay requires its recorded Runtime build";return 0;}
  if(!network.BeginPlayback(parsed.Setup()))return 0;mp_replay=std::move(parsed);mp_playback=true;mp_recording=mp_local_results=false;mp_menu={};last_error.clear();return 1;}
-EMSCRIPTEN_KEEPALIVE int th15_mp_replay_save(){using namespace th15::sdl;if(!mp_recording||!mp_replay.FrameCount())return 1;std::vector<th15::u8> bytes;th15::u32 score=0;
- if(app&&app->scene()){const auto& battle=app->scene()->battle;const auto seat=network.Setup().local_player;score=th15::u32(battle.mp_enabled&&seat<battle.mp_options.seat_count?battle.pilots[seat]->score.score:battle.score.score);}
- if(app&&!app->scene())score=th15::u32(app->selection_score.score);
+EMSCRIPTEN_KEEPALIVE int th15_mp_replay_save(){using namespace th15::sdl;if(!mp_recording||!mp_replay.FrameCount())return 1;std::vector<th15::u8> bytes;
  const bool completed=app&&(app->completed_recording||app->ending||app->pending_destination==15);
- if(!mp_replay.Encode(bytes,mp_saved_name.c_str(),score,completed))return 0;
+ if(!mp_replay.Encode(bytes,mp_saved_name.c_str(),mp_score(),completed))return 0;
  if(!mp_write_replay(bytes.data(),bytes.size()))return 0;
  if(mp_local_results&&!network.Spectator())network.ShareSpectatorReplay(bytes.data(),bytes.size());
  return 1;}
@@ -1014,13 +1030,6 @@ RoomFrame room_frame(){
     const bool paused=app->pause&&app->pause->state.screen!=PauseScreen::Inactive;
     const auto& view=network.StagePlayback();
     const auto frame=network.NextFrame();
-    unsigned score=unsigned(app->selection_score.score);
-    if(scene){
-        const auto& battle=scene->battle;
-        const auto seat=network.Setup().local_player;
-        score=unsigned(battle.mp_enabled&&seat<battle.mp_options.seat_count?
-            battle.pilots[seat]->score.score:battle.score.score);
-    }
     const bool active=mp_started&&network.CanStart()&&frame>0&&scene&&!loading&&!paused&&!scene->messages.active()&&
         !(app->progress.scene_flags&0x4000)&&!mp_local_results&&
         !(network.Spectator()&&(view.Paused()||view.Seeking()));
@@ -1029,7 +1038,7 @@ RoomFrame room_frame(){
         bool(app->title)&&!loading&&!mp_started,app->exiting&&(!mp_started||network.Retired()),network.UploadPending(),
         mp_playback&&frame==mp_replay.FrameCount(),mp_started&&!network.ReadOnly()&&
         network.CalibrationStatus()[1]==unsigned(Netplay::AdonisStartup::Stage::Unavailable)+1,
-        score,mp_playback?mp_replay.Score():0,mp_local_results,
+        mp_score(),mp_playback?mp_replay.Score():0,mp_local_results,
         mp_started&&network.NativeTransport().IsOpen(),
         // Once the confirmed run is over, each seat owns its result menu.
         mp_started&&!mp_local_results&&network.NativeTransport().PeerDisconnected()};
