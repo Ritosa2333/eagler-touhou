@@ -9,6 +9,7 @@ bool RoomRuntime::save_replay(i32 slot,const char* name,bool completed){
  Recording files{paths::save("replay"),"th17mp_"};
  const auto saved=slot<0?files.Save(saved_path,slot,bytes.data(),bytes.size()):
                          replay_selection.Save(files,saved_path,slot,bytes.data(),bytes.size());
+ if(slot>=0)gestures.cancel();
  if(slot>=0&&saved!=Recording::Result::Saved){
   replay_notice(saved==Recording::Result::Changed?ReplaySelection::Notice::Changed:ReplaySelection::Notice::Failed,slot);
   return false;
