@@ -531,6 +531,7 @@ const initialized=(async()=>{
  Module=await Promise.race([createModule({canvas,noInitialRun:true,resetBrowserKeyboard:()=>keyboard.clear(),...(audioContext?{SDL3:{audioContext}}:{}),print:console.log,printErr:console.error,
   instantiateWasm(imports,ready){void WebAssembly.instantiateStreaming(fetch('./th11-sdl.wasm'),imports).then(({instance,module})=>{core=instance.exports;ready(instance,module);}).catch(rejectWasm);return {};}}),wasmFailure]);
  window.Module=Module;window.FS=Module.FS;window.core=core;
+ Module.clearsInputOnBlur=true;
  Module.eaglerSetGameVolumes=core.eagler_game_volumes;
  Module.onTouchExit=()=>queueMicrotask(()=>void stop().catch(error));
  roomHud=createRoomHud?.({module:Module,clearKeys:clearKeyboard,onReturn:()=>void stop({leaveRun:true}).catch(error)});
