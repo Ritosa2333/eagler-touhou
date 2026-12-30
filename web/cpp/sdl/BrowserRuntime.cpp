@@ -18,6 +18,7 @@
 #include "ApplicationState.hpp"
 #include <eagler/input/BrowserGamepad.hpp>
 #include <eagler/input/SdlJoystick.hpp>
+#include <eagler/input/SdlScancode.hpp>
 #include <eagler/replay/Workspace.hpp>
 #include <limits>
 #include <locale>
@@ -1011,7 +1012,7 @@ EMSCRIPTEN_KEEPALIVE int th13_initialize() {
         };
 #endif
         for (auto& key : keyboard_map)
-            key.native = SDL_GetScancodeFromName(key.sdl);
+            key.native = eagler::input::SdlScancodeFromName(key.sdl);
         previous_frame = -1;
         reset_cadence();
         return 1;
