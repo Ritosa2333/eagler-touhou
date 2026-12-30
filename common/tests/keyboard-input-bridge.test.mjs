@@ -9,6 +9,38 @@ function fixture(){
 }
 const key=(code,down=true)=>({...identity,command:'keyboard',code,key:code==='KeyZ'?'z':'',keyCode:0,location:0,down});
 
+test('raw native fallback respects editors, composition and modifier shortcuts on keydown',()=>{
+  const events=[],keyboard=createBrowserKeyboard({send:(...args)=>events.push(args)});
+  const send=(code,down,extra={})=>keyboard.rawNative({...key(code,down),...extra},down);
+  for(const blocked of [{altKey:true},{metaKey:true},{isComposing:true},{launcherOwnsFocus:true},
+    {target:{closest:()=>({})}},{target:{isContentEditable:true}}]){
+    assert.equal(send('KeyZ',true,blocked),false);
+    assert.equal(send('KeyZ',true),true);
+    assert.equal(send('KeyZ',false,blocked),true);
+    assert.deepEqual(events.splice(0),[['KeyZ',true,'physical'],['KeyZ',false,'physical']]);
+  }
+  for(const code of ['ArrowLeft','Unidentified']){
+    const direction={key:'ArrowLeft',isComposing:true,keyCode:229};
+    assert.equal(send(code,true,{...direction,target:{closest:()=>({})}}),false);
+    assert.equal(send(code,true,direction),true);
+    assert.equal(send(code,false,direction),true);
+    assert.deepEqual(events.splice(0),[['ArrowLeft',true,'physical'],['ArrowLeft',false,'physical']]);
+  }
+});
+
+test('raw native fallback cannot revive a key rejected by a bound mapper',()=>{
+  const f=fixture(),down=key('KeyZ');
+  f.target.__eaglerKeyboardMapping={schema:'eagler-touhou/keyboard-input/1',...identity,
+    supports:()=>true,map:()=>null,clear:()=>[]};
+  assert.equal(f.keyboard.mapNative(down,true),false);
+  assert.equal(f.keyboard.rawNative(down,true),false);
+  assert.deepEqual(f.events,[]);
+  delete f.target.__eaglerKeyboardMapping;
+  assert.equal(f.keyboard.rawNative(down,true),true);
+  assert.equal(f.keyboard.rawNative(key('KeyZ',false),false),true);
+  assert.deepEqual(f.events,[['KeyZ',true],['KeyZ',false]]);
+});
+
 test('native and forwarded physical keys retain their source through remapping',()=>{
   const target={},events=[];
   const keyboard=createBrowserKeyboard({hostContext:{target,...identity,ready:()=>true},

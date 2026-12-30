@@ -1,5 +1,5 @@
 import {updateKeyboardOwners} from './keyboard-owners.mjs';
-import {createKeyboardInputBridge} from './keyboard-input-bridge.mjs';
+import {acceptsPhysicalKeyDown,createKeyboardInputBridge} from './keyboard-input-bridge.mjs';
 
 // Full browser keyboard boundary; gameplay bindings remain title-owned.
 const names={escape:'Escape',esc:'Escape',backspace:'Backspace',tab:'Tab',enter:'Enter',
@@ -64,6 +64,13 @@ export function createBrowserKeyboard({send,accept=()=>true,onClear=()=>{},hostC
     get generation(){return generation;},
     mapped(){return input?.active()===true;},
     mapNative(event,down){return input?.event(event,down)??false;},
+    // Use after mapNative declines. A bound mapper owns its rejections.
+    // An UP must still retire a key held before focus or modifiers changed.
+    rawNative(event,down){
+      if(keyboard.mapped())return false;
+      if(down&&(event.altKey||event.metaKey||event.target?.isContentEditable||!acceptsPhysicalKeyDown(event)))return false;
+      return keyboard.event(event,down);
+    },
     // A single mapped owner can merge physical keys and virtual controls.
     event(event,down,source='native',inputSource=source==='native'?'physical':'virtual'){
       // A bound Launcher mapper owns both acceptance and rejection. Falling
