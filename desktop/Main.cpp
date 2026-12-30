@@ -1,6 +1,8 @@
 #include <eagler/io/OutputPath.hpp>
+#include <eagler/presentation/LauncherPresentation.hpp>
 #include <eagler/presentation/SdlSwapInterval.hpp>
 #include "Host.hpp"
+#include "../portable/sdl/Renderer.hpp"
 #include "../web/cpp/sdl/RuntimePaths.hpp"
 
 #include <SDL3/SDL.h>
@@ -14,7 +16,6 @@
 #ifdef __ANDROID__
 #include "TouchHost.hpp"
 #include <eagler/presentation/SdlAndroidLifecycle.hpp>
-#include "../portable/sdl/Renderer.hpp"
 #endif
 #endif
 #include <charconv>
@@ -22,12 +23,14 @@
 #include <filesystem>
 #include <fstream>
 #include <memory>
+#include <optional>
 #include <string_view>
 #include <vector>
 
 namespace {
 using namespace th15;
-bool quitting = false, title_requested = false;
+std::optional<unsigned> presentations_at_close;
+bool title_requested = false;
 std::string dropped_replay;
 #ifndef __ANDROID__
 eagler::presentation::SdlFullscreen fullscreen;
@@ -220,7 +223,9 @@ int run(const Options& options) {
     State departing;
     std::vector<Sample> samples;
     if (!options.frame_times.empty()) samples.reserve(120000);
-    while (!quitting) {
+    std::optional<eagler::presentation::LauncherPresentation> launch;
+    if (!benchmark) launch.emplace();
+    while (!presentations_at_close && (!launch || launch->Ok())) {
 #if defined(EAGLER_NATIVE_TOUCH) && defined(__ANDROID__)
         // Stop before opening or stepping a replay, loading a stage or counting a frame.
         if(!lifecycle.Pump([&](bool paused){
@@ -264,7 +269,13 @@ int run(const Options& options) {
         }
         const auto began = SDL_GetTicksNS();
         FrameTiming timing;
+        // Startup advances a separate loading animation before interactive frames.
+        const bool interactive = launch && !before.loading;
+        const auto presented = interactive ? sdl_stats()->presentations : 0;
         ok = frame(benchmark && started, options.frame_times.empty() ? nullptr : &timing);
+        // A deferred swap can finish after the close event in this same frame.
+        if (interactive && presentations_at_close.value_or(sdl_stats()->presentations) != presented)
+            launch->Presented();
         const auto after = state();
         if (started) {
             if (!options.frame_times.empty())
@@ -296,6 +307,7 @@ int run(const Options& options) {
         }
         if (!ok) break;
     }
+    if (launch && !launch->Ok()) ok = false;
 #if defined(EAGLER_NATIVE_TOUCH) && defined(__ANDROID__)
     lifecycle.Stop();
 #endif
@@ -317,7 +329,7 @@ bool event(const SDL_Event& event) {
     if (eagler::input::HandleFullscreenEvent(fullscreen, SDL_GL_GetCurrentWindow(), event)) return true;
 #endif
     if (event.type == SDL_EVENT_WINDOW_CLOSE_REQUESTED || event.type == SDL_EVENT_QUIT) {
-        quitting = true;
+        if (!presentations_at_close) presentations_at_close = sdl_stats()->presentations;
         return true;
     }
     if (event.type == SDL_EVENT_DROP_FILE && event.drop.data) {
