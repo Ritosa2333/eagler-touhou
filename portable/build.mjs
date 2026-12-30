@@ -33,6 +33,7 @@ const source=[...touch.sources,...files('cpp/game'),...files('cpp/sdl'),resolve(
 source.push(...['imgui.cpp','imgui_draw.cpp','imgui_freetype.cpp','imgui_tables.cpp','imgui_widgets.cpp'].map(n=>resolve(imgui,n)));
 const headers=sdlRuntimeHeaders(commonInclude,[...touch.inputs,
   ...headerInputs(resolve(root,'cpp'),imgui,resolve(workspace,'portable/sdl'),resolve(workspace,'portable/input')),
+  resolve(commonInclude,'eagler/presentation/SdlWindowSwap.hpp'),
   resolve(commonInclude,'eagler/presentation/FrameCadence.hpp'),resolve(commonInclude,'eagler/presentation/FrameDeadline.hpp'),
   resolve(commonInclude,'eagler/compiler/Intrinsics.hpp'),resolve(commonInclude,'eagler/io/SdlReadFile.hpp'),
   resolve(commonInclude,'eagler/audio/SdlPlayback.hpp'),resolve(commonInclude,'eagler/presentation/Extrapolation.hpp'),
