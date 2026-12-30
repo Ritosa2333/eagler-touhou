@@ -202,7 +202,7 @@ public:
     bool callback_indicator(i16,bool)override;
     AnmVm* callback_animation(u32& id)override{return enemy_animations.lookup(id);}
     bool callback_damage(Vec3 p,Vec2 size,i32& out)override;
-    bool callback_collision(Vec3 p,float angle,float width,float length)override{return collision(p,angle,width,length)>=0;}
+    bool callback_collision(Vec3,float,float,float) override;
     bool graze(EnemyState&) override;
     bool sound(i32 id,float x) override { return sound(id,x,true); }
     bool add_score(i32 value) override;
@@ -279,6 +279,7 @@ private:
     bool visual(Vec3,i32);
     bool point_reward(Vec3);
     bool communication_reward(i32);
+    i32 laser_collision(Vec3,float,float,float,LaserCollisionMode);
     i32 apply_collision(PlayerCollisionResult);
     bool unavailable(const char* operation) { if(error.empty())error=std::string("unimplemented: ")+operation;last_error=-2;return false; }
 };
