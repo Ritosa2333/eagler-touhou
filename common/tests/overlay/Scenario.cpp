@@ -27,6 +27,13 @@ overlay::ChatHud chat;
 bool combined, expanded, routed;
 overlay::ChatComposer composer;
 ImVec2 sendButton;
+// Default joystick controls in the 960x540 probe window. The comparison
+// build predates the move of Focus and Practice into the right-hand group.
+#ifdef PROBE_BASELINE
+const ImVec2 focusButton{102,268}, practiceButton{903,235};
+#else
+const ImVec2 focusButton{794,270}, practiceButton{846,204};
+#endif
 std::string sent;
 const char* pending;
 int previews, changes, musicLevel, effectsLevel;
@@ -182,8 +189,8 @@ void exerciseSettings(ImGuiContext* previous) {
     touch::SetGameState(false,true,false);
     frame(previous);
     const bool practice=touch::PracticePanelsVisible();
-    finger(SDL_EVENT_FINGER_DOWN,3,903,235);
-    finger(SDL_EVENT_FINGER_UP,3,903,235);
+    finger(SDL_EVENT_FINGER_DOWN,3,practiceButton.x,practiceButton.y);
+    finger(SDL_EVENT_FINGER_UP,3,practiceButton.x,practiceButton.y);
     check(practice!=touch::PracticePanelsVisible(),"practice toggle");
     touch::SetGameState(false,true,true);
     finger(SDL_EVENT_FINGER_DOWN,3,34,34);
@@ -260,9 +267,9 @@ Uint64 controls(ImGuiContext* previous) {
     frame(previous);
     clickChat(previous,sendButton.x+5,sendButton.y+5);
     check(sent=="等一下" && touch::Sample().joystickX>0,"chat during movement");
-    finger(SDL_EVENT_FINGER_DOWN,2,102,268);
+    finger(SDL_EVENT_FINGER_DOWN,2,focusButton.x,focusButton.y);
     check(touch::Sample().focus && touch::Sample().joystickX > 0,"second contact");
-    finger(SDL_EVENT_FINGER_UP,2,102,268);
+    finger(SDL_EVENT_FINGER_UP,2,focusButton.x,focusButton.y);
     check(!touch::Sample().focus && touch::Sample().joystickX > 0,"contact ownership");
     SDL_Event loss{};
     loss.type = SDL_EVENT_WINDOW_FOCUS_LOST;
