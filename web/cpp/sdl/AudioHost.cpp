@@ -39,6 +39,8 @@
 #include <string>
 #include <vector>
 #include <eagler/audio/WebSfx.hpp>
+#include <eagler/audio/DirectSoundGain.hpp>
+#include <eagler/audio/SdlPlayback.hpp>
 namespace web_sfx = eagler::audio::web_sfx;
 #ifdef __EMSCRIPTEN__
 EM_JS(void, th08_midi_event, (int op,const unsigned char* data,unsigned length,unsigned time), {
@@ -69,21 +71,24 @@ struct Audio {
     float music_speed=1.f;std::map<u32,std::unique_ptr<Buffer>> buffers;
     bool initialize(){if(ready)return true;auto config=ma_engine_config_init();config.noDevice=MA_TRUE;config.channels=2;config.sampleRate=44100;config.defaultVolumeSmoothTimeInPCMFrames=0;
         if(ma_engine_init(&config,&engine)!=MA_SUCCESS){error=1;return false;}
-        SDL_AudioSpec spec{SDL_AUDIO_F32,2,44100};
 #ifdef __EMSCRIPTEN__
         // SDL Emscripten doubles this request to a 2048-frame output block.
-        SDL_SetHint(SDL_HINT_AUDIO_DEVICE_SAMPLE_FRAMES,"1024");
-        constexpr SDL_AudioStreamCallback callback=nullptr;
+        stream=eagler::audio::OpenStereoPlayback(44100);
 #else
-        constexpr SDL_AudioStreamCallback callback=request_audio;
+        stream=eagler::audio::OpenStereoPlayback(44100,nullptr,request_audio,this);
 #endif
-        if(SDL_InitSubSystem(SDL_INIT_AUDIO))stream=SDL_OpenAudioDeviceStream(SDL_AUDIO_DEVICE_DEFAULT_PLAYBACK,&spec,callback,this);
-        if(!stream){ma_engine_uninit(&engine);error=2;return false;}
-        ready=true;web_sfx::suspend(paused);
-        if(!paused)SDL_ResumeAudioStreamDevice(stream);
-        return true;}
+        if(stream){
+            ready=true;error=0;
+            if(paused||SDL_ResumeAudioStreamDevice(stream)){
+                web_sfx::suspend(paused);return true;
+            }
+            eagler::audio::ClosePlayback(stream);
+            ready=false;
+        }
+        ma_engine_uninit(&engine);error=2;return false;
+    }
     bool attach(Buffer& b,ma_data_source* source){if(ma_sound_init_from_data_source(&engine,source,MA_SOUND_FLAG_NO_SPATIALIZATION,nullptr,&b.sound)!=MA_SUCCESS)return false;b.sound_ready=true;return true;}
-    void controls(Buffer& b){if(b.music)ma_sound_set_pitch(&b.sound,music_speed);const float gain=std::pow(10.f,float(b.volume)/2000.f),pan=b.pan>=0?1.f-std::pow(10.f,-float(b.pan)/2000.f):std::pow(10.f,float(b.pan)/2000.f)-1.f;
+    void controls(Buffer& b){if(b.music)ma_sound_set_pitch(&b.sound,music_speed);const float gain=eagler::audio::DirectSoundGain(b.volume);const float pan=b.pan>=0?1.f-std::pow(10.f,-float(b.pan)/2000.f):std::pow(10.f,float(b.pan)/2000.f)-1.f;
         web_sfx::volume(&b.sound,gain);web_sfx::pan(&b.sound,pan);ma_sound_set_volume(&b.sound,gain);ma_sound_set_pan_mode(&b.sound,ma_pan_mode_balance);ma_sound_set_pan(&b.sound,pan);}
     static constexpr int chunk=1024;
     static constexpr int frame_bytes=2*sizeof(float);
@@ -234,7 +239,7 @@ void sdl_audio_pump(){
 }
 void sdl_audio_music_speed(float ratio){AudioGraphLock lock;audio.music_speed=std::isfinite(ratio)?std::clamp(ratio,1.f/60.f,100.f):1.f;for(auto& [id,buffer]:audio.buffers)if(buffer->music&&buffer->sound_ready)ma_sound_set_pitch(&buffer->sound,audio.music_speed);}
 void sdl_audio_pause(bool pause){if(audio.paused==pause)return;audio.paused=pause;web_sfx::suspend(pause);if(audio.stream){if(pause)SDL_PauseAudioStreamDevice(audio.stream);else SDL_ResumeAudioStreamDevice(audio.stream);}}
-void sdl_audio_shutdown(){if(audio.stream)SDL_DestroyAudioStream(audio.stream);audio.stream=nullptr;audio.buffers.clear();if(audio.ready)ma_engine_uninit(&audio.engine);audio.ready=false;audio.music_speed=1.f;}
+void sdl_audio_shutdown(){eagler::audio::ClosePlayback(audio.stream);audio.buffers.clear();if(audio.ready)ma_engine_uninit(&audio.engine);audio.ready=false;audio.music_speed=1.f;}
 extern "C" {
 EAGLER_WASM_EXPORT("eagler_replay_audio_pump") void eagler_replay_audio_pump(){sdl_audio_pump();}
 EAGLER_WASM_EXPORT("sdl_music_enabled") void sdl_music_enabled(u32 on){AudioGraphLock lock;audio.music=on!=0;if(!audio.music)if(auto* b=audio.buffers.count(1000)?audio.buffers[1000].get():nullptr){b->requested=false;if(b->sound_ready)ma_sound_stop(&b->sound);}}
