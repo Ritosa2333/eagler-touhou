@@ -2,7 +2,6 @@ import {createUserFiles} from '../../../common/families/pc98/user-files.mjs';
 
 export const {openUserFiles, userPath, manageFiles, canWriteInViewer} = createUserFiles({
   root:'/savesth03', saves:['YUME.NEM','YUME.CFG','PODD.CFG'], replayExtension:'.th03r',
-  rejectExistingReplay:true,
   async validateReplay(bytes) {
     const {decodeReplay} = await import('./native-replay.mjs');
     await decodeReplay(bytes);

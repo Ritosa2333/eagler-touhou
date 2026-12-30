@@ -5,7 +5,7 @@ import test from 'node:test';
 import vm from 'node:vm';
 import {relayGameplayPayload} from '../../services/relay/src/relay-flow-control.mjs';
 import {PRODUCT_GAMES} from '../../common/contracts/product-catalog.mjs';
-import {createUserFiles, fileCommand} from '../../common/families/pc98/user-files.mjs';
+import {createUserFiles} from '../../common/families/pc98/user-files.mjs';
 import {contentPack} from './content-pack.mjs';
 
 const require = createRequire(new URL('../../launcher/package.json', import.meta.url));
@@ -122,11 +122,11 @@ async function idbfs(name, operation) {
 test('PC-98 file commands preserve separate IDBFS mounts and reload existing engine files', async t => {
   globalThis.indexedDB = new IDBFactory();
   t.after(() => {delete globalThis.indexedDB;});
-  const {openUserFiles} = createUserFiles({
+  const {openUserFiles, manageFiles} = createUserFiles({
+    validateReplay(bytes) { if (bytes[0] !== 7) throw Error('invalid replay'); },
     root:'/soew/save', replayRoot:'/soew/rep', saves:['soew-settings.json'], replayExtension:'.rep',
   });
   const record = n => ({mode:33188, timestamp:new Date(), contents:Uint8Array.of(n)});
-  const validateReplay = bytes => { if (bytes[0] !== 7) throw Error('invalid replay'); };
   for (const multiplayer of [false, true]) {
     const root = '/soew/save' + (multiplayer ? 'mp' : '');
     const rep = '/soew/rep' + (multiplayer ? 'mp' : '');
@@ -136,7 +136,7 @@ test('PC-98 file commands preserve separate IDBFS mounts and reload existing eng
     const store = await openUserFiles({multiplayer});
     t.after(() => store.close());
     const memory = store.memory;
-    const command = message => fileCommand(store, message, {validateReplay, rejectExistingReplay:true});
+    const command = message => manageFiles(store, message);
     assert.deepEqual((await command({command:'list'})).files.map(f => f.path).sort(), ['replay/slot-00.rep','soew-settings.json']);
     for (const path of ['replay/slot-00.rep', root + '/replay/slot-00.rep', rep + '/slot-00.rep'])
       assert.deepEqual(await command({command:'read', path}), {bytes:[first]});
@@ -156,6 +156,11 @@ test('PC-98 file commands preserve separate IDBFS mounts and reload existing eng
     assert(!memory.has('replay/slot-01.rep'));
     await command({command:'remove', path});
     assert.deepEqual(await idbfs(rep, files => files.getAllKeys()), [rep + '/slot-00.rep']);
+    await idbfs(rep, files => files.put(record(6), rep + '/new.REP'));
+    await assert.rejects(command({command:'write', path, bytes:[7]}), /已存在/);
+    assert(!memory.has(path));
+    assert((await command({command:'list'})).files.some(file => file.path === path));
+    assert.deepEqual(await command({command:'read', path}), {bytes:[6]});
   }
 });
 
@@ -196,7 +201,7 @@ test('TH03 replay imports reject stale duplicate names and preserve the worker r
   const bytes = Array.from(await encodeReplay([[2,2]], true, Uint8Array.of(2)));
   await assert.rejects(manageFiles(store, {command:'write', path, bytes}), /已存在/);
   assert(!store.memory.has(path));
-  await store.refresh();
+  assert.deepEqual((await manageFiles(store, {command:'list'})).files.map(file => file.path), [path]);
   assert.deepEqual(store.memory.get(path), original);
   await manageFiles(store, {command:'write', path:'replay/new.TH03R', bytes});
   assert.deepEqual(Array.from(store.memory.get('replay/new.TH03R')), bytes);

@@ -64,11 +64,11 @@ function mutate(db, key, bytes, exclusive) {
       else files.put(entry, key);
     }
     tx.oncomplete = resolve;
-    tx.onabort = () => reject(tx.error?.name === 'ConstraintError' ? Error('录像文件已存在') : tx.error ?? Error('用户文件写入中断'));
+    tx.onabort = () => reject(tx.error ?? Error('用户文件写入中断'));
   });
 }
 
-export function createUserFiles({root, replayRoot = root, saves, replayExtension, validateReplay, rejectExistingReplay}) {
+export function createUserFiles({root, replayRoot = root, saves, replayExtension, validateReplay}) {
   const split = root !== replayRoot;
   const roots = [root, root + 'mp'];
   const replayRoots = [replayRoot, replayRoot + 'mp'];
@@ -91,6 +91,7 @@ export function createUserFiles({root, replayRoot = root, saves, replayExtension
     // A refresh reads both mounts. A write to the first one can finish before
     // the second cursor and would be lost from the map when refresh publishes.
     let pending = Promise.resolve();
+    let stale = false;
     function enqueue(operation) {
       const task = pending.then(operation);
       pending = task.catch(() => {});
@@ -103,13 +104,21 @@ export function createUserFiles({root, replayRoot = root, saves, replayExtension
       const results = await Promise.all(loads);
       memory.clear();
       for (const entries of results) for (const [path, bytes] of entries) memory.set(path, bytes);
+      stale = false;
     }
     async function update(name, bytes, exclusive = false) {
       const path = userPath(name);
       const separate = split && replayPath(path);
       const target = separate ? replays : db;
       const key = target.name + '/' + (separate ? path.slice(replayPrefix.length) : path);
-      await mutate(target, key, bytes, exclusive);
+      try { await mutate(target, key, bytes, exclusive); }
+      catch (error) {
+        if (!exclusive || error?.name !== 'ConstraintError') throw error;
+        // Another writer may have taken an unlisted name. The next import
+        // plans its destinations from list, even when the viewer stays open.
+        stale = true;
+        throw Error('录像文件已存在');
+      }
       if (bytes === null) memory.delete(path);
       else memory.set(path, bytes);
     }
@@ -120,6 +129,10 @@ export function createUserFiles({root, replayRoot = root, saves, replayExtension
     return {
       userPath, memory,
       refresh: () => enqueue(refresh),
+      list: () => enqueue(async () => {
+        if (stale) await refresh();
+        return [...memory].map(([path, bytes]) => ({path, size:bytes.byteLength}));
+      }),
       close: () => pending.then(close),
       async write(name, value, {exclusive = false} = {}) {
         const bytes = new Uint8Array(value);
@@ -129,37 +142,33 @@ export function createUserFiles({root, replayRoot = root, saves, replayExtension
       remove: name => enqueue(() => update(name, null)),
     };
   }
-  function manageFiles(store, message, canWrite) {
-    return fileCommand(store, message, {canWrite, validateReplay, rejectExistingReplay});
+  async function manageFiles(store, message, canWrite) {
+    if (message.command === 'sync') return {};
+    if (message.command === 'list') return {files:await store.list()};
+    const path = store.userPath(message.path);
+    if (message.command === 'read') {
+      const bytes = store.memory.get(path);
+      if (!bytes) throw Error('文件不存在');
+      return {bytes:Array.from(bytes)};
+    }
+    if (canWrite && !canWrite(path)) throw Error('请退出游戏后管理文件');
+    if (message.command === 'remove') { await store.remove(path); return {}; }
+    if (message.command !== 'write') throw Error('用户文件操作无效');
+    const data = message.bytes;
+    if (!Array.isArray(data)) throw Error('用户文件字节无效');
+    if (!data.length || data.length > maxBytes) throw Error('用户文件大小无效');
+    for (const byte of data) if (!Number.isInteger(byte) || byte < 0 || byte > 255) throw Error('用户文件字节无效');
+    const bytes = new Uint8Array(data);
+    if (replayPath(path)) {
+      if (!validateReplay) throw Error('未启用录像导入');
+      await validateReplay(bytes, path);
+    }
+    await store.write(path, bytes, {exclusive:replayPath(path)});
+    return {};
   }
   function canWriteInViewer(path, options) {
     return path.startsWith(replayPrefix) && options.replayViewer === true &&
       !options.netplayMode && !options.netplayUrl && !options.netplaySpectator && !options.multiplayerPreflight;
   }
   return {userPath, openUserFiles, manageFiles, canWriteInViewer};
-}
-
-export async function fileCommand(store, message, {canWrite, validateReplay, rejectExistingReplay = false} = {}) {
-  if (message.command === 'sync') return {};
-  if (message.command === 'list') return {files:[...store.memory].map(([path, bytes]) => ({path, size:bytes.byteLength}))};
-  const path = store.userPath(message.path);
-  if (message.command === 'read') {
-    const bytes = store.memory.get(path);
-    if (!bytes) throw Error('文件不存在');
-    return {bytes:Array.from(bytes)};
-  }
-  if (canWrite && !canWrite(path)) throw Error('请退出游戏后管理文件');
-  if (message.command === 'remove') { await store.remove(path); return {}; }
-  if (message.command !== 'write') throw Error('用户文件操作无效');
-  const data = message.bytes;
-  if (!Array.isArray(data)) throw Error('用户文件字节无效');
-  if (!data.length || data.length > maxBytes) throw Error('用户文件大小无效');
-  for (const byte of data) if (!Number.isInteger(byte) || byte < 0 || byte > 255) throw Error('用户文件字节无效');
-  const bytes = new Uint8Array(data);
-  if (replayPath(path)) {
-    if (!validateReplay) throw Error('未启用录像导入');
-    await validateReplay(bytes, path);
-  }
-  await store.write(path, bytes, {exclusive:rejectExistingReplay && replayPath(path)});
-  return {};
 }
