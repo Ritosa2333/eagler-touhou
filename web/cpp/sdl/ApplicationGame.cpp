@@ -1,5 +1,8 @@
 #include "../multiplayer/FrameFence.hpp"
 #include "ApplicationState.hpp"
+#if TH15_MULTIPLAYER
+#include <eagler/replay/SdlRecording.hpp>
+#endif
 #include "../game/PracticeSections.hpp"
 #include <cstdio>
 #include <ctime>
@@ -140,8 +143,26 @@ bool ApplicationState::finish_audio_requests(){return audio_device.finish_music_
 bool ApplicationState::capture_background(StageGameplay&,AnmManager&,u32& handle,bool field){return display->capture(handle,!field)||fail(display->error);}
 bool ApplicationState::preserve_current_music(std::string& wave,double& position){return audio_device.current_music(wave,position)||fail(audio_device.error);}
 bool ApplicationState::start_game_over_music(){return music("th128_08.wav")&&music_command(2);}
-bool ApplicationState::read_replay_slot(i32 slot,std::shared_ptr<Replay>& value){return read_slot(slot,value);}
-bool ApplicationState::save_named_replay(i32 slot,const std::array<char,9>& name){return save_slot(slot,name);}
+bool ApplicationState::read_replay_slot(i32 slot,std::shared_ptr<Replay>& value){
+#if TH15_MULTIPLAYER
+ // The picker requests rows in order on entry. Read the directory just once.
+ if(multiplayer&&pause&&slot==0){
+  eagler::replay::SdlRecording files{paths::save("replay"),"th15mp_"};
+  if(!files.Scan())return fail("Could not list multiplayer replays");
+  auto& rows=pause->visuals.room_files;
+  std::copy_n(files.slots.begin(),rows.size(),rows.begin());
+ }
+#endif
+ return read_slot(slot,value);
+}
+bool ApplicationState::save_named_replay(i32 slot,const std::array<char,9>& name){
+ if(!save_slot(slot,name))return false;
+#if TH15_MULTIPLAYER
+ if(multiplayer&&pause&&slot>=0&&slot<25)
+  pause->visuals.room_files[slot]=eagler::replay::SdlRecording{paths::save("replay"),"th15mp_"}.Name(slot);
+#endif
+ return true;
+}
 bool ApplicationState::prepare_replay_save(bool cleared){
 #if TH15_MULTIPLAYER
  if(multiplayer)return true;
