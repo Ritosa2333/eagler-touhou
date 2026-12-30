@@ -1024,7 +1024,7 @@
   "file_zipUnsafePath": "ZIP contains an invalid path",
   "file_zipDuplicatePath": "ZIP contains duplicate paths",
   "file_chooseSave": "Choose an original .dat save file",
-  "file_chooseReplay": "Choose an .rpy / .rpyx replay or replay ZIP",
+  "file_chooseReplay": "Choose a replay for this game or a ZIP of its replays",
   "file_importNoFiles": "The package contains no importable files",
   "file_importDuplicatePaths": "The package contains duplicate paths",
   "file_importStoredTooLarge": "A file exceeds the 64 MiB storage limit",

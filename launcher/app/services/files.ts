@@ -357,6 +357,9 @@ export function createFileActions(options: FileActionsOptions) {
     if (!file.size) throw new Error(t('file.emptyImport'));
     if (file.size > maxImportBytes) throw new Error(t('file.importTooLarge'));
     const source = captureRead(product);
+    if (kind === 'replay' && !replay.isReplayImportFileName(file.name, product)) {
+      throw new Error(t(game === 'hsob' ? 'replay.hsobImport' : 'file.chooseReplay'));
+    }
     const prepared = kind === 'replay' ? null : await readImport(kind, file, product, scorePath);
     if (prepared) source.assertCurrent();
     // A queued import cannot consume a newer Player's Runtime while retaining an
@@ -378,12 +381,12 @@ export function createFileActions(options: FileActionsOptions) {
       let files: ImportEntry[];
       const lowerName = file.name.toLowerCase();
       if (prepared) files = prepared;
-      else if (kind === 'replay' && !lowerName.endsWith('.zip') && replay.isReplayImportFileName(file.name, product)) {
+      else if (!lowerName.endsWith('.zip')) {
         const existing = listing(await access.send('list', {})).map(item => item.path);
         const name = replay.allocateReplayName(prefix(product), existing, file.name, replayFilePolicy(product).sharedExtensionSlot);
         if (!name) throw new Error(t('file.replaySlotsExhausted'));
         files = [{path: `replay/${name}`, bytes: new Uint8Array(await file.arrayBuffer())}];
-      } else if (kind === 'replay' && lowerName.endsWith('.zip')) {
+      } else {
         const zip = await import('fflate');
         const replayPrefix = prefix(product);
         const guard = replay.createReplayArchiveExtractionGuard({maxFileBytes: game === 'hsob' ? maxHsobFileBytes : maxStoredFileBytes, maxExpandedBytes: maxReplayArchiveExpandedBytes, matchMetadata: product === 'th09mp', prefix: replayPrefix});
@@ -395,7 +398,10 @@ export function createFileActions(options: FileActionsOptions) {
         }
         const existing = listing(await access.send('list', {})).map(item => item.path);
         const plan = replay.planReplayArchiveImport(replayPrefix, guard.paths, existing, replayFilePolicy(product).sharedExtensionSlot, th09ReplayImportDirectory);
-        if (!plan.ok) throw new Error(t(plan.reason === 'unsafe-path' ? 'file.zipUnsafePath' : plan.reason === 'duplicate-path' ? 'file.zipDuplicatePath' : 'file.replaySlotsExhausted'));
+        if (!plan.ok) throw new Error(t({
+          'unsafe-path': 'file.zipUnsafePath', 'duplicate-path': 'file.zipDuplicatePath',
+          'unsupported-format': 'file.chooseReplay', 'slots-exhausted': 'file.replaySlotsExhausted',
+        }[plan.reason]));
         files = plan.entries.map(entry => {
           let replayMatch: Th09ReplayMatch | null = null;
           const metadata = archive[entry.sourcePath.replace(/\.rpyx?$/i, '.json')];
@@ -404,7 +410,7 @@ export function createFileActions(options: FileActionsOptions) {
           }
           return {path: entry.targetPath, bytes: archive[entry.sourcePath], ...(replayMatch ? {replayMatch} : {})};
         });
-      } else throw new Error(t(game === 'hsob' ? 'replay.hsobImport' : 'file.chooseReplay'));
+      }
       if (!prepared) validateImport(product, files);
       else if (!source.isCurrent()) throw new RuntimeSessionSupersededError();
       if (kind === 'replay') {

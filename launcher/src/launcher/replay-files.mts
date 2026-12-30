@@ -1,9 +1,22 @@
-import {gameIdForProduct, isMultiplayerProductId, PRODUCT_GAMES, type GameId, type ProductId} from "../contracts/product-catalog.mjs";
-const replayExtensions = new Set(['rpy', 'rpyx', ...Object.values(PRODUCT_GAMES).flatMap(game => 'extensions' in game.replay && !('importOnly' in game && game.importOnly) ? [...game.replay.extensions] : [])]);
+import {gameIdForProduct, isMultiplayerProductId, isProductId, PRODUCT_GAMES, type GameId, type ProductId} from "../contracts/product-catalog.mjs";
+const games = Object.values(PRODUCT_GAMES);
+const byPrefix = new Map<string, typeof games[number]>(games.map(game => [game.replay.prefix, game]));
+const defaultExtensions = ['rpy', 'rpyx'];
+const replayExtensions = new Set([...defaultExtensions, ...games.flatMap(game => 'extensions' in game.replay && !('importOnly' in game && game.importOnly) ? [...game.replay.extensions] : [])]);
 export const replayImportAccept = ['zip', ...replayExtensions].map(extension => '.' + extension).join(',');
 const hsobReplayName = /^Main_replay(\d{2}|ud[0-9a-z]{4})\.dat$/i;
 const hsobReplayPrefix = "Main_replay";
-export function replayImportAcceptFor(product: string): string {return product === 'hsob' ? '.zip,.dat' : replayImportAccept;}
+function productPrefix(product?: string) {
+  return product && isProductId(product) ? PRODUCT_GAMES[gameIdForProduct(product)].replay.prefix : undefined;
+}
+function extensionsFor(prefix: string): readonly string[] {
+  const policy = byPrefix.get(prefix)?.replay;
+  return policy && 'extensions' in policy ? policy.extensions : defaultExtensions;
+}
+export function replayImportAcceptFor(product: string): string {
+  const prefix = productPrefix(product);
+  return prefix ? ['zip', ...extensionsFor(prefix)].map(extension => '.' + extension).join(',') : replayImportAccept;
+}
 export function isHsobReplayPath(path: string): boolean {return path.startsWith('replay/') && hsobReplayName.test(path.slice(7));}
 
 export function supportsReplayViewer(product: ProductId): boolean {
@@ -68,7 +81,7 @@ export function createReplayArchiveExtractionGuard({
       pathSet.add(lowerPath);
       paths.push(path);
       const metadata = matchMetadata && /\/th9_(?:\d{2}|ud[a-z0-9]{4})\.json$/i.test('/' + path);
-      if (!matchesArchiveReplay(basename(path), prefix) && !metadata) return false;
+      if (!metadata && replayFileKind(basename(path), prefix) !== 'replay') return false;
       const size = Number(info?.originalSize);
       if (!Number.isSafeInteger(size) || size < 0 || size > (metadata ? 16384 : maxFileBytes)) {
         throw new ReplayArchiveScanError("file-too-large");
@@ -100,17 +113,21 @@ export interface ReplayArchiveImportEntry {
 
 export type ReplayArchiveImportPlan =
   | { ok: true; entries: ReplayArchiveImportEntry[] }
-  | { ok: false; reason: "unsafe-path" | "duplicate-path" | "slots-exhausted" };
+  | { ok: false; reason: "unsafe-path" | "duplicate-path" | "slots-exhausted" | "unsupported-format" };
 
 function replayExtension(name: string): string | null {
   if (hsobReplayName.test(name)) return '.dat';
-  const extension = name.slice(name.lastIndexOf('.') + 1).toLowerCase();
+  const dot = name.lastIndexOf('.');
+  if (dot <= 0) return null;
+  const extension = name.slice(dot + 1).toLowerCase();
   return replayExtensions.has(extension) ? '.' + extension : null;
 }
 
-function matchesArchiveReplay(name: string, prefix?: string): boolean {
+function replayFileKind(name: string, prefix?: string) {
+  if (prefix === hsobReplayPrefix) return hsobReplayName.test(name) ? 'replay' : 'other';
   const extension = replayExtension(name);
-  return prefix === hsobReplayPrefix ? hsobReplayName.test(name) : extension !== null && extension !== ".dat";
+  if (!extension || extension === '.dat') return 'other';
+  return prefix && !extensionsFor(prefix).includes(extension.slice(1)) ? 'unsupported' : 'replay';
 }
 
 function basename(path: string): string {
@@ -147,7 +164,7 @@ export function selectReplayExportPaths(paths: Iterable<string>): string[] {
 export function isValidReplayName(prefix: string, name: unknown): name is string {
   if (typeof name !== "string" || !prefix) return false;
   if (prefix === hsobReplayPrefix) return hsobReplayName.test(name);
-  const product=Object.values(PRODUCT_GAMES).find(game=>game.replay.prefix===prefix);
+  const product = byPrefix.get(prefix);
   if (product && 'slotPrefix' in product.replay) {
     if(prefix==='th128'&&/^th128_ud[0-9a-z_-]{4}\.rpy$/i.test(name))return true;
     const slot = new RegExp(`^${escapeRegExp(product.replay.slotPrefix)}([0-9]{2})\\.rpy$`, 'i').exec(name);
@@ -155,12 +172,10 @@ export function isValidReplayName(prefix: string, name: unknown): name is string
   }
   if(product && 'naming' in product.replay && product.replay.naming==='filename') {
     const extension = replayExtension(name);
-    const extensions = 'extensions' in product.replay ? product.replay.extensions as readonly string[] : [];
+    const extensions = extensionsFor(prefix);
     return extension !== null && extensions.includes(extension.slice(1)) && /^[a-zA-Z0-9_(). -]+$/.test(name) && !name.includes('..') && name.length <= 200;
   }
-  const extensions = product && 'extensions' in product.replay
-    ? [...product.replay.extensions]
-    : ['rpy', 'rpyx'];
+  const extensions = extensionsFor(prefix);
   return new RegExp(`^${escapeRegExp(prefix)}_(?:\\d{2}|ud[0-9a-f]{4})\\.(?:${extensions.map(escapeRegExp).join('|')})$`, "i").test(name);
 }
 
@@ -183,9 +198,8 @@ export function allocateReplayName(
 ): string | null {
   const extension = replayExtension(sourceName);
   if (!extension) return null;
-  const product=Object.values(PRODUCT_GAMES).find(game=>game.replay.prefix===prefix);
-  const extensions=product && 'extensions' in product.replay ? product.replay.extensions as readonly string[] : ['rpy','rpyx'];
-  if(!extensions.includes(extension.slice(1)))return null;
+  const product = byPrefix.get(prefix);
+  if (!extensionsFor(prefix).includes(extension.slice(1))) return null;
   const sanitized = sanitizeReplayImportName(sourceName).replace(/\.rep$/i, ".rep");
   if (isValidReplayName(prefix, sanitized)) {
     const name = prefix === hsobReplayPrefix
@@ -213,7 +227,7 @@ export function allocateReplayName(
 }
 
 export function isReplayImportFileName(name: unknown, product?: string): name is string {
-  return typeof name === "string" && (name.toLowerCase().endsWith('.zip') || (product === "hsob" ? hsobReplayName.test(name) : replayExtension(name) !== null && !hsobReplayName.test(name)));
+  return typeof name === "string" && (name.toLowerCase().endsWith('.zip') || replayFileKind(name, productPrefix(product)) === 'replay');
 }
 
 export function planReplayArchiveImport(
@@ -235,9 +249,13 @@ export function planReplayArchiveImport(
 
   const occupied = [...existingPaths].map(String);
   const entries: ReplayArchiveImportEntry[] = [];
-  const replaySources = filePaths
-    .filter(path => matchesArchiveReplay(basename(path), prefix))
-    .sort((a, b) => a.localeCompare(b));
+  const replaySources: string[] = [];
+  for (const path of filePaths) {
+    const kind = replayFileKind(basename(path), prefix);
+    if (kind === 'unsupported') return {ok:false, reason:'unsupported-format'};
+    if (kind === 'replay') replaySources.push(path);
+  }
+  replaySources.sort((a, b) => a.localeCompare(b));
 
   for (const sourcePath of replaySources) {
     // Both .rep runtimes list a flat directory and require the lowercase suffix.

@@ -1024,7 +1024,7 @@
   "file_zipUnsafePath": "ZIP 包含无效路径",
   "file_zipDuplicatePath": "ZIP 包含重复路径",
   "file_chooseSave": "请选择原版 .dat 存档",
-  "file_chooseReplay": "请选择 .rpy / .rpyx 录像或录像 ZIP",
+  "file_chooseReplay": "请选择本作的录像文件或录像 ZIP 压缩包",
   "file_importNoFiles": "文件包中没有可导入的文件",
   "file_importDuplicatePaths": "文件包中存在重复路径",
   "file_importStoredTooLarge": "单个文件超过 64 MiB 限制",

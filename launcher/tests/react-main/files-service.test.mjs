@@ -308,6 +308,19 @@ for (const product of ['th02', 'th02mp', 'th075', 'th075mp']) {
   });
 }
 
+test('a different product file never acquires the Runtime or consumes any Replay slot', async () => {
+  const {zipSync} = await import('fflate');
+  const f = fixture({product:'th02'});
+  const send = (name, bytes) => f.actions.importFile('replay', new File([bytes], name), 'th02');
+  await assert.rejects(send('other.th01r', soew), /file.chooseReplay/);
+  await assert.rejects(send('rep', soew), /file.chooseReplay/);
+  assert.deepEqual(f.events, []);
+  await assert.rejects(send('mixed.zip', zipSync({'match.rep':soew, 'other.th01r':soew})), /file.chooseReplay/);
+  assert.equal(f.stored.size, 0);
+  await send('match.REP', soew);
+  assert.deepEqual([...f.stored], [['replay/match.rep', [...soew]]]);
+});
+
 test('a later native Replay rejection rolls back the entire fresh prefix before a ZIP retry', async () => {
   const {zipSync} = await import('fflate');
   for (const product of ['th02', 'th075mp']) {
