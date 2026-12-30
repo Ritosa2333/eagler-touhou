@@ -227,7 +227,19 @@ case 'direct-touch':{if(m.type==='cancel'){core._th15_touch_cancel();return {};}
 case 'touch-controls':{const t=m.controls||m;core.eaglerControls=t;if(Number.isFinite(t.touchSensitivity)&&t.touchSensitivity>=100&&t.touchSensitivity<=300&&t.touchSensitivity!==options.touchSensitivity){options.touchSensitivity=t.touchSensitivity;apply();}core._th15_touch_controls(+!!options.touchEnabled,+!!t.fireEnabled,+!!t.focusEnabled,t.bombSerial>>>0,t.escapeSerial>>>0);core._th15_touch_stick(Number(t.joystickX)||0,Number(t.joystickY)||0);return {};}
 case 'thprac-mouse':{if(!options.thpracEnabled||!['down','move','up'].includes(m.type)||![m.x,m.y].every(Number.isFinite))return {};const r=canvas.getBoundingClientRect(),scale=Math.min(r.width/640,r.height/480);if(scale>0)core._th15_thprac_mouse(m.type==='down'?1:m.type==='up'?2:0,(m.x-r.left-(r.width-640*scale)/2)/scale,(m.y-r.top-(r.height-480*scale)/2)/scale);return {};}
 case 'playback':if(!launched||options.replayViewer!==true)throw Error('请先打开录像管理器');return localReplay.command(m);
-case 'launch':if(!launched){await installStartupBranding(core,{game,builtAt:(await(await fetch('./manifest.json')).json()).builtAt});let scaleOption=query.get('renderScale');if(!scaleOption)try{scaleOption=new URLSearchParams(parent.location.search).get('renderScale');}catch{}const requested=Number(scaleOption);core._th15_render_scale(renderScale(options,requested));if(!core._th15_prepare_loading())throw Error(err());$('#loading').textContent='';const startupImageAt=performance.now();performance.mark('eagler-startup-image');await new Promise(requestAnimationFrame);await new Promise(requestAnimationFrame);if(!core._th15_initialize())throw Error(err());await finishStartupAnimation(startupImageAt,frames=>core._th15_draw_startup(frames));performance.mark('eagler-startup-menu-ready');launched=true;apply();first=false;$('#loading').textContent='';core._th15_loop_start();emit('runtime-info',{renderer:'SDL3 / WebGL2 / C++',architecture:protocol,...runtimeBuild});}return {};
+case 'launch':if(!launched){
+ await installStartupBranding(core,{game,builtAt:(await(await fetch('./manifest.json')).json()).builtAt});
+ let scaleOption=query.get('renderScale');if(!scaleOption)try{scaleOption=new URLSearchParams(parent.location.search).get('renderScale');}catch{}
+ const requested=Number(scaleOption);core._th15_render_scale(renderScale(options,requested));
+ if(!core._th15_prepare_loading())throw Error(err());$('#loading').textContent='';
+ const startupImageAt=performance.now();performance.mark('eagler-startup-image');await new Promise(requestAnimationFrame);await new Promise(requestAnimationFrame);
+ display.requireCurrent();
+ if(!core._th15_initialize())throw Error(err());
+ await finishStartupAnimation(startupImageAt,frames=>core._th15_draw_startup(frames));
+ display.requireCurrent();performance.mark('eagler-startup-menu-ready');
+ launched=true;apply();first=false;$('#loading').textContent='';core._th15_loop_start();
+ emit('runtime-info',{renderer:'SDL3 / WebGL2 / C++',architecture:protocol,...runtimeBuild});
+}return {};
 case 'sync':await save();return storage.status;
 case 'list':return {files:listLocalReplayFiles(core.FS,'/savesth15',path)};
 case 'read':return {bytes:Array.from(core.FS.readFile('/savesth15/'+path(m.path)))};
