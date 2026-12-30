@@ -948,7 +948,7 @@ void clear_inputs(){
     browser::ThpracUi::cancel_pointer();
     app.session.practice.input.reset();
 #endif
-    th11_reset_browser_keyboard();SDL_ResetKeyboard();for(auto& k:keyboard_map)k.hosted=false;previous_scans.fill(0);gestures.reset();neutralize_live_touch();
+    th11_reset_browser_keyboard();eagler::input::ResetGameKeyboard();for(auto& k:keyboard_map)k.hosted=false;previous_scans.fill(0);gestures.reset();neutralize_live_touch();
 }
 void touch_event(int type,int id,float x,float y){
 #ifdef EAGLER_NATIVE_TOUCH
