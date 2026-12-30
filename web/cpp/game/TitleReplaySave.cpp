@@ -34,7 +34,11 @@ bool TitleReplaySave::update(u32 pressed,u32 repeated){
    else if(grid.selected==88){if(!append(' '))return false;}
    else if(grid.selected==89){if(editor.name_length==0)return true;editor.name[--editor.name_length]=' ';}
    else {
-    if(!check(host.sound(17),"Replay write sound failed"))return false;files[state.menu.selected].reset();if(!check(host.save_slot(state.menu.selected,editor.name),"Completed replay write failed")||!check(host.read_slot(state.menu.selected,files[state.menu.selected]),"Completed replay reload failed"))return false;
+    if(!check(host.sound(17),"Replay write sound failed"))return false;files[state.menu.selected].reset();if(!host.save_slot(state.menu.selected,editor.name)){
+     if(!room_files)return check(false,"Completed replay write failed");
+     state.change_substate(2);return check(host.sound(9),"Replay retry sound failed");
+    }
+    if(!check(host.read_slot(state.menu.selected,files[state.menu.selected]),"Completed replay reload failed"))return false;
     for(u32 n=0;n<9;n++){records.name[n]=editor.name[n];if(!editor.name[n])break;}state.change_substate(2);
    }
    if(!check(host.sound(7),"Replay name confirm sound failed"))return false;
@@ -50,7 +54,9 @@ bool TitleReplaySave::caption(i32 slot,const u8* metadata,bool live,ReplayCalend
 }
 bool TitleReplaySave::draw(HudDrawServices& sink,ReplayCalendarServices& dates,const std::array<u8,0xa0>* live){
  if(!error.empty())return false;HudTextDraw text;auto emit=[&](){return check(sink.hud_text(text),"Replay save text submission failed");};
- if(state.substate==2){text.style.font=0;text.style.shadow=true;for(i32 row=0;row<25;row++){text.position={58,float(80+row*15),0};text.style.color=state.menu.selected==row?0xffffff00:0xff808080;if(files[row]){const auto& bytes=files[row]->decoded();if(bytes.size()<0xa0||!caption(row,bytes.data(),false,dates,text))return check(false,"Replay slot description unavailable");}else {char line[128];std::snprintf(line,sizeof line,"No.%.2d -------- --/--/-- --:-- ------- ------- --- ---%%",row+1);text.text=line;}if(!emit())return false;}return true;}
+ if(state.substate==2){text.style.font=0;text.style.shadow=true;for(i32 row=0;row<25;row++){text.position={58,float(80+row*15),0};text.style.color=state.menu.selected==row?0xffffff00:0xff808080;if(room_files&&!(*room_files)[row].empty()){
+  char line[64];std::snprintf(line,sizeof line,"No.%.2d %s",row+1,(*room_files)[row].c_str());text.text=line;
+ }else if(files[row]){const auto& bytes=files[row]->decoded();if(bytes.size()<0xa0||!caption(row,bytes.data(),false,dates,text))return check(false,"Replay slot description unavailable");}else {char line[128];std::snprintf(line,sizeof line,"No.%.2d -------- --/--/-- --:-- ------- ------- --- ---%%",row+1);text.text=line;}if(!emit())return false;}return true;}
  if(state.substate!=3)return true;if(!live)return check(false,"Live completed replay unavailable");text.position={58,240,0};if(state.age.current<10){const float origin=float(selected*15+80);text.position.y=float(float(float(float(10.f-state.age.fractional)*float(origin-240.f))/10.f)+240.f);}if(!caption(selected,live->data(),true,dates,text)||!emit())return false;
  if(state.age.current>=10){text.position={112,240,0};text.text=name_string(editor.name.data());if(!emit())return false;text.style.color=0xffffff00;text.position.x=float(112+editor.name_length*9-(editor.name_length==8?9:0));text.text="_";if(!emit())return false;
   for(i32 i=0;i<91;i++){text.position={float(212+(i%13)*18),float(360+(i/13)*16),0};text.style.color=editor.names.selected==i?0xffffff00:0xff808080;text.text.assign(1,i<88?alphabet[i]:char(i==88?0x81:i==89?0x7f:0x80));if(!emit())return false;}

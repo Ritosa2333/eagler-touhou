@@ -28,7 +28,8 @@ bool PauseDraw::caption(i32 slot,const u8* metadata,ReplayCalendarServices& date
 }
 bool PauseDraw::slots(HudDrawServices& sink,ReplayCalendarServices& dates){
  for(i32 row=0;row<25;row++){text.position={48,float(64+row*15),0};text.style.color=state.menu.selected==row?0xffffff00:0xff808080;
- if(replays[row]){const auto& bytes=replays[row]->decoded();if(bytes.size()<0xa0||!caption(row,bytes.data(),dates))return check(false,"Pause replay description unavailable");}
+ if(!room_files[row].empty()){char buffer[64];std::snprintf(buffer,sizeof buffer,"No.%.2d %s",row+1,room_files[row].c_str());text.text=buffer;}
+ else if(replays[row]){const auto& bytes=replays[row]->decoded();if(bytes.size()<0xa0||!caption(row,bytes.data(),dates))return check(false,"Pause replay description unavailable");}
  else {char buffer[128];std::snprintf(buffer,sizeof buffer,"No.%.2d -------- --/--/-- ------- -- St-",row+1);text.text=buffer;}
  if(!emit(sink))return false;}text.style.color=0xffffffff;return true;
 }
