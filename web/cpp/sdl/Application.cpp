@@ -1006,7 +1006,7 @@ void poll_input_events(){
 #ifdef __EMSCRIPTEN__
         if(event.type==SDL_EVENT_QUIT){EM_ASM({Module.onTouchExit?.();});continue;}
 #endif
-        if(eagler::touch::ProcessEvent(event,touch_event))continue;
+        if(eagler::touch::ProcessEvent(event,touch_event,cancel_touch))continue;
         if(event.type==SDL_EVENT_WINDOW_PIXEL_SIZE_CHANGED){cancel_touch();continue;}
         if(eagler::touch::Configured()&&(event.type==SDL_EVENT_FINGER_DOWN||event.type==SDL_EVENT_FINGER_MOTION||event.type==SDL_EVENT_FINGER_UP))continue;
 #endif
