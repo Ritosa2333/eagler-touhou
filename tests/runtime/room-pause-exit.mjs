@@ -37,11 +37,17 @@ export async function checkPauseExit(page, frames, game, viewerSerial) {
     } finally { await edge(false); }
     await wait(idle);
   },{actor,code,idle,game});
-  const back = epoch => page.waitForFunction(({epoch,serial}) => {
-    const failure = events.find(e=>e.epoch===epoch && e.event==='error');
-    if(failure)throw Error(JSON.stringify(failure));
-    return events.some(e=>e.epoch===epoch && e.event==='room-menu' && e.launchSerial===serial);
-  },{timeout:90000},{epoch,serial:epoch===3?viewerSerial:1});
+  const back = async epoch => {
+    // An exception inside a later animation-frame poll can leave Puppeteer
+    // waiting until timeout. Return the event and report it in the test.
+    const result = await page.waitForFunction(({epoch,serial}) => events.find(e=>
+      e.epoch===epoch && (e.event==='error' || (e.event==='room-menu' && e.launchSerial===serial))),
+      {timeout:90000},{epoch,serial:epoch===3?viewerSerial:1});
+    try {
+      const event = await result.jsonValue();
+      assert.equal(event.event,'room-menu',JSON.stringify(event));
+    } finally { await result.dispose(); }
+  };
   const recording = async actor => Buffer.from(await frames[actor].evaluate(game => {
     const bytes = FS.readFile('/save/replay/'+game+'mp_01.rpy');
     const ptr = Module._malloc(bytes.length);
