@@ -31,6 +31,16 @@ export function updateKeyboardOwners(owners, event, bit, down) {
   return released.length > 0;
 }
 
+function keyboardEditor(raw) {
+  return !!raw.launcherOwnsFocus||!!raw.target?.closest?.('input,textarea,select,[contenteditable="true"]');
+}
+
+// Hardware direction keys can carry the IME composition flag over the game.
+export function acceptsPhysicalKeyDown(raw,editing=keyboardEditor(raw)) {
+  const code=raw.code&&raw.code!=='Unidentified'?raw.code:raw.key;
+  return !editing&&(!raw.isComposing||/^Arrow(?:Up|Down|Left|Right)$/.test(code));
+}
+
 // The Launcher owns remapping. Runtime adapters synchronously consume the
 // resulting canonical key transitions before their next simulation sample.
 export function createKeyboardInputBridge({target=globalThis,protocol,game,epoch,origin,ready,dispatch,reset,onMappingChange=()=>{},localProfile,profile=()=> 'standard'}) {
@@ -70,11 +80,8 @@ export function createKeyboardInputBridge({target=globalThis,protocol,game,epoch
   function currentProfile(){const next=profile();if(lastProfile!==undefined&&lastProfile!==next){const owner=mapper();if(owner)apply(owner.clear());gamepadMapper()?.clear();}lastProfile=next;return next;}
   function event(raw,down,source='physical') {
     const owner=mapper();if(!owner||!ready())return false;
-    const editing=!!raw.launcherOwnsFocus||!!raw.target?.closest?.('input,textarea,select,[contenteditable="true"]');
-    // Direction keys can carry the IME composition flag with a hardware
-    // keyboard. Keep them usable over the game, while editors own all input.
-    const direction=/^Arrow(?:Up|Down|Left|Right)$/.test(raw.code&&raw.code!=='Unidentified'?raw.code:raw.key);
-    if(source==='physical'&&down&&(editing||(raw.isComposing&&!direction)))return false;
+    const editing=keyboardEditor(raw);
+    if(source==='physical'&&down&&!acceptsPhysicalKeyDown(raw,editing))return false;
     const events=owner.map({code:String(raw.code||''),key:String(raw.key||''),keyCode:Number(raw.keyCode)||0,
       location:Number(raw.location)||0,repeat:!!raw.repeat,altKey:!!raw.altKey,metaKey:!!raw.metaKey,ctrlKey:!!raw.ctrlKey,
       launcherOwnsFocus:editing},!!down,source,currentProfile());
@@ -174,6 +181,13 @@ export function createBrowserKeyboard({send,accept=()=>true,onClear=()=>{},hostC
     get generation(){return generation;},
     mapped(){return input?.active()===true;},
     mapNative(event,down){return input?.event(event,down)??false;},
+    // Use after mapNative declines. A bound mapper owns its rejections.
+    // An UP must still retire a key held before focus or modifiers changed.
+    rawNative(event,down){
+      if(keyboard.mapped())return false;
+      if(down&&(event.altKey||event.metaKey||event.target?.isContentEditable||!acceptsPhysicalKeyDown(event)))return false;
+      return keyboard.event(event,down);
+    },
     // A single mapped owner can merge physical keys and virtual controls.
     event(event,down,source='native',inputSource=source==='native'?'physical':'virtual'){
       // A bound Launcher mapper owns both acceptance and rejection. Falling
