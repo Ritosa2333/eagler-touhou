@@ -54,7 +54,7 @@
 #ifdef __EMSCRIPTEN__
 EM_JS(int, th11_browser_keyboard, (), { return typeof Module["resetBrowserKeyboard"] === "function"; });
 EM_JS(void, th11_reset_browser_keyboard, (), { Module["resetBrowserKeyboard"]?.(); });
-EM_JS(void, th11_browser_frame, (int ok,double milliseconds,unsigned ticks), { Module["onGameFrame"]?.(ok,milliseconds,ticks); });
+EM_JS(void, th11_browser_frame, (int ok,double milliseconds,unsigned ticks,int presented), { Module["onGameFrame"]?.(ok,milliseconds,ticks,presented); });
 EM_JS(int, th11_limit_presentation_to_60, (), { return Module["eaglerOptions"]?.limitPresentationTo60 ? 1 : 0; });
 #else
 static bool th11_browser_keyboard(){return false;}
@@ -734,10 +734,10 @@ static bool display_frame(double time,bool follow_vsync=false){
     for(unsigned n=0;n<ticks&&ok;++n)ok=sample_and_tick();
     // Extra draw-only frames never consume input, RNG, audio or Replay.
     if(ok&&high){++presentation_draws;ok=app.presentation_draw(eagler::presentation::ExtrapolationWeight(cadence.interpolation_alpha()),interpolate,true);}
-    app.graphics.backend.commit();app.graphics.backend.defer=false;
+    [[maybe_unused]] const bool presented=app.graphics.backend.commit();app.graphics.backend.defer=false;
     app.audio.pump();
 #ifdef __EMSCRIPTEN__
-    if(ticks)th11_browser_frame(ok?1:0,emscripten_get_now()-begin,ticks);
+    if(ticks||presented)th11_browser_frame(ok?1:0,emscripten_get_now()-begin,ticks,presented);
 #endif
     if(!ok)running=false;
     return running;
