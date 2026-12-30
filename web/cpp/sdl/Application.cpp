@@ -482,7 +482,7 @@ touhou::input::TouchState touch_state(){
     s.x=p.position.x;s.y=p.position.y;s.fast=float(p.normal_speed)/128;s.slow=float(p.focus_speed)/128;
     s.min_x=-184;s.max_x=184;s.min_y=32;s.max_y=432;return s;
 }
-void clear_inputs(){
+void reset_input_state(bool focus_loss){
 #ifdef EAGLER_NATIVE_TOUCH
     eagler::touch::Cancel();
 #endif
@@ -491,8 +491,12 @@ void clear_inputs(){
     browser::ThpracUi::cancel_pointer();
     app.session.practice.input.reset();
 #endif
-    th11_reset_browser_keyboard();eagler::input::ResetGameKeyboard();for(auto& k:keyboard_map)k.hosted=false;previous_scans.fill(0);gestures.reset();if(app.session.battle)app.session.battle->player_input.movement.touch_mode=0;
+    th11_reset_browser_keyboard();
+    if(focus_loss)eagler::input::ResetGameKeyboardOnFocusLoss();
+    else eagler::input::ResetGameKeyboard();
+    for(auto& k:keyboard_map)k.hosted=false;previous_scans.fill(0);gestures.reset();if(app.session.battle)app.session.battle->player_input.movement.touch_mode=0;
 }
+void clear_inputs(){reset_input_state(false);}
 #ifdef EAGLER_NATIVE_TOUCH
 void sync_touch(){
     if(eagler::touch::SyncControls(gestures)&&app.session.battle)app.session.battle->player_input.movement.touch_mode=0;
@@ -566,10 +570,10 @@ bool sample_and_tick(){
         }
 #ifdef __EMSCRIPTEN__
         if(event.type==SDL_EVENT_WINDOW_FOCUS_LOST)eagler::input::HandleBrowserFocusLoss(clear_inputs);
-        else if(event.type==SDL_EVENT_WILL_ENTER_BACKGROUND)clear_inputs();
 #else
-        if(event.type==SDL_EVENT_WINDOW_FOCUS_LOST||event.type==SDL_EVENT_WILL_ENTER_BACKGROUND)clear_inputs();
+        if(event.type==SDL_EVENT_WINDOW_FOCUS_LOST)reset_input_state(true);
 #endif
+        else if(event.type==SDL_EVENT_WILL_ENTER_BACKGROUND)clear_inputs();
         else if(event.type==SDL_EVENT_JOYSTICK_ADDED)add_controller(event.jdevice.which);
         else if(event.type==SDL_EVENT_JOYSTICK_REMOVED&&controller&&SDL_GetJoystickID(controller)==event.jdevice.which){SDL_CloseJoystick(controller);controller=nullptr;int count=0;auto* ids=SDL_GetJoysticks(&count);for(int i=0;i<count;++i)add_controller(ids[i]);SDL_free(ids);}
     }
