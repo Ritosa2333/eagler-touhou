@@ -54,9 +54,9 @@ constexpr const char* fullSlotPreview[] = {
 };
 std::uint64_t replayWarningUntil = 0;
 constexpr const char* fullSlotMessages[] = {
-    "录像槽 01-99 已满，已暂停自动保存。\n请腾出空位后重试。未保存就退出会丢失本局录像。",
-    "Replay slots 01-99 are full. Auto-save paused.\nFree a slot and retry. Leaving loses this unsaved replay.",
-    "リプレイ枠 01-99 が満杯のため自動保存を停止しました。\n空きを作って再保存してください。保存せずに退出すると記録は失われます。"
+    "录像槽 01-99 已满，已暂停自动保存。\n可手动选槽保存。未保存就退出会丢失本局录像。",
+    "Replay slots 01-99 are full. Auto-save paused.\nPick a slot and save before leaving to keep this replay.",
+    "リプレイ枠 01-99 が満杯のため自動保存を停止しました。\n手動で保存先を選べます。保存せずに退出すると記録は失われます。"
 };
 constexpr const char* busySlotMessages[] = {
     "录像槽被占用，已暂停自动保存。\n请稍后重试或另选槽位。未保存就退出会丢失本局录像。",
