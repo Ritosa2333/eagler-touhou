@@ -46,7 +46,7 @@ struct State {
     // without rewinding counters already seen by the game.
     std::uint32_t pendingBomb=0,pendingEscape=0;
     GameControls game;
-    bool joystickDefaults=false;
+    bool joystickDefaults=false,resultMenu=false;
     std::uint8_t functionKey=0;
     bool functionHeld=false;
     std::string functionLabel;
@@ -202,6 +202,8 @@ void Geometry(SDL_Window* window){
     state.boxes[Tracker].visible&=state.game.tracker&&PracticePanelsEnabled()&&!state.practiceOpen;
     state.boxes[Practice].visible&=state.thprac&&state.practice&&!state.gameReplay&&!state.replay&&!state.practiceOpen;
     for(auto c:{Focus,Fire,Bomb,Joystick,Restart})state.boxes[c].visible&=!state.replay&&!state.practiceOpen;
+    // Leave movement, taps, Escape and the tools available over local results.
+    if(state.resultMenu)for(auto c:{Focus,Fire,Bomb,Restart,Function})state.boxes[c].visible=false;
     state.boxes[Escape].visible&=!state.replay;
     float utilityOffset=0;
     for(auto c:{Rotate,Zoom,Settings}){
@@ -539,14 +541,17 @@ void SetVolumes(int music,int effects,bool notify){
 }
 void SetReplayMode(bool replay){Cancel();state.replay=replay;state.panels.replay=replay;state.layoutDirty=true;}
 bool SetGameState(bool replay,bool practice,bool practiceOpen){
-    const bool changed=state.gameReplay!=replay||state.practiceOpen!=practiceOpen;
+    return SetGameState(replay,practice,practiceOpen,false);
+}
+bool SetGameState(bool replay,bool practice,bool practiceOpen,bool resultMenu){
+    const bool changed=state.gameReplay!=replay||state.practiceOpen!=practiceOpen||state.resultMenu!=resultMenu;
     state.layoutDirty|=changed||state.practice!=practice;
     if(changed){
         if(state.panels.Open()){
             state.controls.focus=false;state.controls.joystickX=state.controls.joystickY=0;state.pinch={};CancelPulses();
         }else Cancel();
     }
-    state.gameReplay=replay;state.panels.replay=state.replay;state.practice=practice;state.practiceOpen=practiceOpen;
+    state.gameReplay=replay;state.panels.replay=state.replay;state.practice=practice;state.practiceOpen=practiceOpen;state.resultMenu=resultMenu;
     return changed;
 }
 void SetCallbacks(void (*preferences)(int,int,bool),void (*preview)(int,int),void (*rotate)()){
@@ -648,6 +653,7 @@ Controls Sample(){
     auto controls=state.controls;
     controls.fire|=state.firePressed;
     state.firePressed=false;
+    if(state.resultMenu)controls.fire=controls.focus=false;
     if(state.replay||CapturesInput()){controls.enabled=false;controls.fire=controls.focus=false;controls.joystickX=controls.joystickY=0;}
     return controls;
 }

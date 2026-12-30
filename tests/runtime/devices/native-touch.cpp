@@ -175,6 +175,19 @@ static void verify(int width, int height, float focusX) {
     finger(SDL_EVENT_FINGER_UP, 1, 1 - focusX);
     controls = Sample();
     assert(!controls.focus && controls.fire);
+    // A local result screen temporarily frees even custom action positions.
+    assert(SetGameState(false, false, false, true));
+    assert(!Sample().fire);
+    glClear(GL_COLOR_BUFFER_BIT);
+    Render(window);
+    assert(!pixel(focusX) && !pixel(1 - focusX));
+    finger(SDL_EVENT_FINGER_DOWN, 3, focusX);
+    assert(!Sample().focus);
+    assert(SetGameState(false, false, false));
+    Render(window);
+    assert(pixel(focusX) && pixel(1 - focusX));
+    finger(SDL_EVENT_FINGER_DOWN, 2, 1 - focusX);
+    assert(Sample().fire);
     SDL_Event blur{};
     blur.type = SDL_EVENT_WINDOW_FOCUS_LOST;
     blur.window.windowID = SDL_GetWindowID(window);
@@ -261,10 +274,10 @@ static void joystick(int width, int height, SDL_Rect safe, float left, float top
     glClear(GL_COLOR_BUFFER_BIT);
     Render(window);
     assert(Healthy());
-    auto finger = [&](SDL_EventType type, int id, float x, float y) {
+    auto finger = [&](SDL_EventType type, int id, float x, float y, bool visible = true) {
         unsigned char pixel[4]{};
         glReadPixels(int(x), height - 1 - int(y), 1, 1, GL_RGBA, GL_UNSIGNED_BYTE, pixel);
-        assert(glGetError() == GL_NO_ERROR && (pixel[0] || pixel[1] || pixel[2]));
+        assert(glGetError() == GL_NO_ERROR && (pixel[0] || pixel[1] || pixel[2]) == visible);
         SDL_Event event{};
         event.type = type;
         event.tfinger.windowID = SDL_GetWindowID(window);
@@ -272,7 +285,10 @@ static void joystick(int width, int height, SDL_Rect safe, float left, float top
         event.tfinger.fingerID = id;
         event.tfinger.x = x / width;
         event.tfinger.y = y / height;
-        assert(ProcessEvent(event, nullptr));
+        static bool forwarded;
+        forwarded = false;
+        assert(ProcessEvent(event, [](int, int, float, float) { forwarded = true; }));
+        assert(forwarded == !visible);
         return Sample();
     };
     const auto press = [&](int id, float x, float y) {
@@ -323,6 +339,35 @@ static void joystick(int width, int height, SDL_Rect safe, float left, float top
     background.type = SDL_EVENT_WILL_ENTER_BACKGROUND;
     ProcessEvent(background, nullptr);
     assert(!Sample().joystickX && !Sample().focus);
+
+    // Freed regions accept menu taps. Direction, Escape and tools remain live.
+    assert(SetGameState(false, false, false, true));
+    glClear(GL_COLOR_BUFFER_BIT);
+    Render(window);
+    const auto menu = press(1, 150, stickY);
+    assert(menu.joystickX == stick.joystickX);
+    assert(!SetGameState(false, false, false, true));
+    assert(press(2, 54, pauseTop + 55).escape == menu.escape + 1);
+    const auto tap = [&](float x, float y) {
+        const auto c = finger(SDL_EVENT_FINGER_DOWN, 3, x, y, false);
+        assert(!c.fire && !c.focus && c.bomb == menu.bomb && !KeyDown('C') && !KeyDown('R'));
+        assert(c.joystickX == stick.joystickX);
+        finger(SDL_EVENT_FINGER_UP, 3, x, y, false);
+    };
+    for (const auto [x, y] : {std::pair{32, 30}, {48, 96}, {48, 180}, {136, 164}})
+        tap(left + x * scale, top + y * scale);
+    tap(beside ? 129 : 51, pauseTop + (beside ? 30 : 108));
+    press(7, safe.x + safe.w - (portrait ? 207 : 39), safe.y + (portrait ? 39 : 195));
+    assert(CapturesInput());
+    assert(ProcessEvent(escape, nullptr) && !CapturesInput());
+    assert(SetGameState(false, false, false));
+    Render(window);
+    assert(press(1, 150, stickY).joystickX == stick.joystickX);
+    assert(action(2, 48, 180).bomb == menu.bomb + 1);
+    assert(action(3, 48, 96).focus);
+    assert(action(4, 32, 30).fire);
+    action(5, 136, 164);
+    assert(KeyDown('C'));
     Shutdown();
     SDL_GL_DestroyContext(context);
     SDL_DestroyWindow(window);
@@ -359,6 +404,12 @@ int main() {
     assert(Configure(path.c_str(), {FireMode::Held}));
     verify(960, 540, .25f);
     verify(540, 960, .75f);
+    Shutdown();
+    // Muting the toggle during results must preserve the saved auto-fire setting.
+    assert(Configure(path.c_str()));
+    assert(Sample().fire);
+    assert(SetGameState(false, false, false, true) && !Sample().fire);
+    assert(SetGameState(false, false, false) && Sample().fire);
     Shutdown();
     for (const auto* name : {"portrait", "landscape"}) config["profiles"][name]["custom"] = false;
     std::ofstream(path) << config;

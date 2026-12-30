@@ -27,6 +27,7 @@ bool GetVolumes(int& music,int& effects);
 void SetVolumes(int music,int effects,bool notify=true);
 void SetReplayMode(bool replay);
 bool SetGameState(bool replayRules, bool practice, bool practiceOpen);
+bool SetGameState(bool replayRules, bool practice, bool practiceOpen, bool resultMenu);
 void SetCallbacks(void (*preferences)(int music,int effects,bool fire),void (*preview)(int music,int effects),void (*rotate)());
 bool CapturesInput();
 // A panel may have opened and closed without a game tick. Each input
