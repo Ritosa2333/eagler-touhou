@@ -1107,7 +1107,9 @@ export function createRuntimeService(options: RuntimeServiceOptions) {
     if (input.configure.options?.multiplayerPreflight && !checkOwner) throw new Error('Multiplayer preflight requires the game-check owner');
     if (frame.isConnected === false) { disposeDetachedFrame(); throw new RuntimeSessionSupersededError(); }
     if (fileOwner && (fileOwner !== fileSession || fileOwner.invalidated || !fileOwner.restarting)) throw new RuntimeSessionSupersededError();
-    if (sessions.current() || closing || (fileClosing && fileOwner !== fileSession) || (fileSession && fileOwner !== fileSession)) throw new Error('Close the current Runtime before preparing another');
+    // A migration reload keeps the writer while the old document retires.
+    // There is no session token during that wait, but preparation still owns it.
+    if (sessions.current() || saveWriter || closing || (fileClosing && fileOwner !== fileSession) || (fileSession && fileOwner !== fileSession)) throw new Error('Close the current Runtime before preparing another');
     if (!isGameId(input.game)) throw new Error('Invalid Runtime game');
     if (input.generation && (!input.generation.id || input.generation.game !== input.game || input.generation.descriptor.game !== input.game)) throw new Error('Invalid Runtime package generation');
     if (!input.generation) {
@@ -1178,13 +1180,16 @@ export function createRuntimeService(options: RuntimeServiceOptions) {
     }
     let token: RuntimeSessionToken | null = null;
     const abort = () => {
-      if (token && sessions.isCurrent(token) && ticket === operation && !launchRequested && !closing) {
+      // The ticket spans both mounts and the blank frame between them.
+      if (token && ticket === operation && !launchRequested && !closing) {
         try {cancel();} catch (error) {warn(error);}
       }
     };
     signal?.addEventListener('abort', abort, {once: true});
     try {
       for (;;) {
+        // A warning or frame retirement callback may cancel a pending retry.
+        assertTicket();
         terminalLossEpoch = null;
         token = sessions.begin({ game: plan.game, runtimeVariant: plan.runtimeVariant,
           generationId: plan.generation?.id ?? null, revision: plan.generation?.descriptor.revision ?? null });

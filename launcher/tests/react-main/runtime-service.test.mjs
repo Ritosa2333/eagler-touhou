@@ -1596,6 +1596,74 @@ for (const game of ['th08','th10']) {
   });
 }
 
+test('runtime: cancelling at the retry warning cannot start a stale session', async () => {
+  const controller = new AbortController();
+  const f = fixture({serviceOptions: {onWarning: () => controller.abort()}});
+  const first = f.service.prepare(managedPlan('th10'),controller.signal).catch(e => e);
+  await flush();
+  f.timers.advance(120_000);
+  await flush();
+  assert.equal(f.service.getSnapshot().phase,'idle');
+  assert.equal((await first).name,'AbortError');
+  await f.prepare(managedPlan('th09'));
+  assert.equal(f.service.getSnapshot().game,'th09');
+});
+
+async function delayedMigrationReload() {
+  const f = migrationPage(), controller = new AbortController();
+  const first = f.service.prepare({...managedPlan('th10'),fileOnly:true},controller.signal).catch(e => e);
+  await vi.waitFor(() => assert.equal(f.navigated().length,1));
+  await f.legacy('th10');
+  await f.markMigrated('th10');
+  f.event('ready');
+  await vi.waitFor(() => assert.equal(f.decisions.length,1));
+  const replace = f.runtime.location.replace;
+  let requested = false;
+  f.runtime.location.replace = url => {
+    if (url === 'about:blank') requested = true;
+    else replace(url);
+  };
+  f.decisions[0].resolve(true);
+  await vi.waitFor(() => assert.equal(requested,true));
+  function commit() {
+    f.runtime.location.replace = replace;
+    replace('about:blank');
+    for (const notify of [...f.loadListeners]) notify();
+  }
+  return {f,controller,first,commit};
+}
+
+test('runtime: a slow migration reload keeps its writer until the same game remounts', async () => {
+  const {f,first,commit} = await delayedMigrationReload();
+  const other = f.service.prepare({...managedPlan('th09'),fileOnly:true}).catch(e => e);
+  commit();
+  await vi.waitFor(() => assert.equal(f.navigated().length,2));
+  f.event('ready');
+  const [original,overlap] = await Promise.all([first,other]);
+  f.service.cancel();
+  const reopened = await owners.reserveSaveWriter(f.host,'eagler:solo-save:/savesth10');
+  reopened?.release();
+  assert.ok(reopened,'closing after the reload stranded the original save writer');
+  assert.equal(original.game,'th10');
+  assert.match(overlap.message,/Close the current Runtime/);
+});
+
+test('runtime: cancelling a slow migration reload lets the next game wait for retirement', async () => {
+  const {f,controller,first,commit} = await delayedMigrationReload();
+  controller.abort();
+  const state = f.service.getSnapshot();
+  const next = f.service.prepare({...managedPlan('th09'),fileOnly:true}).catch(e => e);
+  await flush();
+  const reached = f.codeCalls.length;
+  commit();
+  await vi.waitFor(() => assert.equal(f.navigated().length,2));
+  f.event('ready');
+  assert.equal((await first).name,'AbortError');
+  assert.equal((await next).game,'th09');
+  assert.equal(state.phase,'idle');
+  assert.equal(reached,1,'the old document is still live');
+});
+
 test('runtime: cancelling a late migration check cannot turn a new marker into a silent retry', async () => {
   const f = migrationPage(), plan = managedPlan('th10');
   const pending = f.service.prepare(plan).catch(e => e);
