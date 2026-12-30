@@ -9,14 +9,19 @@ const hsobReplayPrefix = "Main_replay";
 function productPrefix(product?: string) {
   return product && isProductId(product) ? PRODUCT_GAMES[gameIdForProduct(product)].replay.prefix : undefined;
 }
-function extensionsFor(prefix: string): readonly string[] {
+function extensionsFor(prefix: string, product?: string): readonly string[] {
+  if (product && isProductId(product)) {
+    const {replay} = PRODUCT_GAMES[gameIdForProduct(product)];
+    if ('webMultiplayerExtensions' in replay && isMultiplayerProductId(product)) return replay.webMultiplayerExtensions;
+    if ('webExtensions' in replay) return replay.webExtensions;
+  }
   // A multiplayer prefix can own different names while using the game's file formats.
   const policy = byPrefix.get(productPrefix(prefix) ?? prefix)?.replay;
   return policy && 'extensions' in policy ? policy.extensions : defaultExtensions;
 }
 export function replayImportAcceptFor(product: string): string {
   const prefix = productPrefix(product);
-  return prefix ? ['zip', ...extensionsFor(prefix)].map(extension => '.' + extension).join(',') : replayImportAccept;
+  return prefix ? ['zip', ...extensionsFor(prefix, product)].map(extension => '.' + extension).join(',') : replayImportAccept;
 }
 export function isHsobReplayPath(path: string): boolean {return path.startsWith('replay/') && hsobReplayName.test(path.slice(7));}
 
@@ -62,11 +67,13 @@ export function createReplayArchiveExtractionGuard({
   maxExpandedBytes,
   matchMetadata = false,
   prefix,
+  product,
 }: {
   maxFileBytes: number;
   maxExpandedBytes: number;
   matchMetadata?: boolean;
   prefix?: string;
+  product?: ProductId;
 }) {
   const paths: string[] = [];
   const pathSet = new Set<string>();
@@ -82,7 +89,7 @@ export function createReplayArchiveExtractionGuard({
       pathSet.add(lowerPath);
       paths.push(path);
       const metadata = matchMetadata && /\/th9_(?:\d{2}|ud[a-z0-9]{4})\.json$/i.test('/' + path);
-      if (!metadata && replayFileKind(basename(path), prefix) !== 'replay') return false;
+      if (!metadata && replayFileKind(basename(path), prefix, product) !== 'replay') return false;
       const size = Number(info?.originalSize);
       if (!Number.isSafeInteger(size) || size < 0 || size > (metadata ? 16384 : maxFileBytes)) {
         throw new ReplayArchiveScanError("file-too-large");
@@ -124,11 +131,11 @@ function replayExtension(name: string): string | null {
   return replayExtensions.has(extension) ? '.' + extension : null;
 }
 
-function replayFileKind(name: string, prefix?: string) {
+function replayFileKind(name: string, prefix?: string, product?: string) {
   if (prefix === hsobReplayPrefix) return hsobReplayName.test(name) ? 'replay' : 'other';
   const extension = replayExtension(name);
   if (!extension || extension === '.dat') return 'other';
-  return prefix && !extensionsFor(prefix).includes(extension.slice(1)) ? 'unsupported' : 'replay';
+  return prefix && !extensionsFor(prefix, product).includes(extension.slice(1)) ? 'unsupported' : 'replay';
 }
 
 function basename(path: string): string {
@@ -228,7 +235,7 @@ export function allocateReplayName(
 }
 
 export function isReplayImportFileName(name: unknown, product?: string): name is string {
-  return typeof name === "string" && (name.toLowerCase().endsWith('.zip') || replayFileKind(name, productPrefix(product)) === 'replay');
+  return typeof name === "string" && (name.toLowerCase().endsWith('.zip') || replayFileKind(name, productPrefix(product), product) === 'replay');
 }
 
 export function planReplayArchiveImport(
@@ -237,6 +244,7 @@ export function planReplayArchiveImport(
   existingPaths: Iterable<string>,
   sharedExtensionSlot = false,
   directoryForSource: (source: string) => string = () => "replay",
+  product?: ProductId,
 ): ReplayArchiveImportPlan {
   const filePaths = [...archivePaths].map(String).filter(path => !path.endsWith("/"));
   if (filePaths.some(path => !isSafeReplayArchivePath(path))) return { ok: false, reason: "unsafe-path" };
@@ -252,7 +260,7 @@ export function planReplayArchiveImport(
   const entries: ReplayArchiveImportEntry[] = [];
   const replaySources: string[] = [];
   for (const path of filePaths) {
-    const kind = replayFileKind(basename(path), prefix);
+    const kind = replayFileKind(basename(path), prefix, product);
     if (kind === 'unsupported') return {ok:false, reason:'unsupported-format'};
     if (kind === 'replay') replaySources.push(path);
   }

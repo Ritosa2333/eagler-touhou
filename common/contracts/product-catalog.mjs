@@ -460,7 +460,7 @@ export const PRODUCT_GAMES = Object.freeze({
             musicSourceDirectories: Object.freeze({ ogg: "bgm-ogg" }),
             musicMounts: Object.freeze({ ogg: "/bgm-ogg" }),
         }),
-        replay: Object.freeze({ prefix: "th8" }),
+        replay: Object.freeze({ prefix: "th8", webMultiplayerExtensions: Object.freeze(["rpyx"]) }),
         multiplayerRuntime: "./runtime/th08/multiplayer/th08.html",
         multiplayer: Object.freeze({
             spectatorStage: Object.freeze({marker: "8"}),
@@ -636,7 +636,7 @@ export const PRODUCT_GAMES = Object.freeze({
             musicSourceDirectories: Object.freeze({ ogg: "music" }),
             musicMounts: Object.freeze({ ogg: "/music" }),
         }),
-        replay: Object.freeze({ prefix: "th11" }),
+        replay: Object.freeze({ prefix: "th11", webMultiplayerExtensions: Object.freeze(["rpy"]) }),
         multiplayerRuntime: "./runtime/th11/multiplayer/th11.html",
         multiplayer: Object.freeze({
             spectatorStage: Object.freeze({marker: "B"}),
@@ -680,7 +680,7 @@ export const PRODUCT_GAMES = Object.freeze({
         musicRuntime: Object.freeze({localOggConfigureMode: "runtime-selection"}),
         touchFire: TOGGLE_TOUCH_FIRE,
         support: Object.freeze({highRefreshRate: true, sourceRepository: "https://github.com/Tweet-META/th12"}),
-        replay: Object.freeze({prefix: "th12"}),
+        replay: Object.freeze({prefix: "th12", webExtensions: Object.freeze(["rpy"])}),
         multiplayerRuntime: "./runtime/th12/multiplayer/th12.html",
         multiplayer: Object.freeze({
             spectatorStage: Object.freeze({marker: "C"}),
@@ -822,7 +822,7 @@ export const PRODUCT_GAMES = Object.freeze({
             musicSourceDirectories: Object.freeze({ogg: "music"}),
             musicMounts: Object.freeze({ogg: "/music"}),
         }),
-        replay: Object.freeze({prefix: "th14", folders: false}),
+        replay: Object.freeze({prefix: "th14", webMultiplayerExtensions: Object.freeze(["rpyx"]), folders: false}),
         multiplayerRuntime: "./runtime/th14/multiplayer/th14.html",
         multiplayer: Object.freeze({
             spectatorStage: Object.freeze({marker: "E", schema: 3, retainRun: true}),
@@ -969,7 +969,7 @@ export const PRODUCT_GAMES = Object.freeze({
             musicMounts: Object.freeze({ ogg: "/bgm-ogg" }),
             rawDataImport: Object.freeze({ fileNames: Object.freeze(["th16.dat"]) }),
         }),
-        replay: Object.freeze({ prefix: "th16", folders: false }),
+        replay: Object.freeze({ prefix: "th16", webExtensions: Object.freeze(["rpy"]), folders: false }),
         thpracRuntime: Object.freeze({session: "native"}),
         thpracExtraFunctionKeys: Object.freeze(["U"]),
         features: Object.freeze({ thprac: true, languages: true, focusHitbox: false }),
@@ -1021,7 +1021,7 @@ export const PRODUCT_GAMES = Object.freeze({
         touchFire: TOGGLE_TOUCH_FIRE,
         support: Object.freeze({highRefreshRate: false, sourceRepository: "https://github.com/Ritosa2333/eagler-touhou"}),
         package: Object.freeze({dataFileId: "game-data",dataTarget: "/th19.dat",rawDataImport: Object.freeze({fileNames: Object.freeze(["th19.dat"])}),musicSourceDirectories: Object.freeze({ogg: "music"}),musicMounts: Object.freeze({ogg: "/music"})}),
-        replay: Object.freeze({prefix: "th19", folders: false}),
+        replay: Object.freeze({prefix: "th19", webExtensions: Object.freeze(["rpy"]), folders: false}),
         multiplayerRuntime: "./runtime/th19/multiplayer/th19.html",
         multiplayer: Object.freeze({titleKey: "game.title.th19mp",gameplay: "versus",playerCounts: Object.freeze([2]),difficulties: TH19_MULTIPLAYER_DIFFICULTIES,
             loadouts: Object.freeze(TH19_CHARACTERS.map((glyph,character)=>Object.freeze({labelKey:`multiplayer.loadout.th19_${character}`,glyph,character,shot:0}))),
@@ -1070,7 +1070,7 @@ export const PRODUCT_GAMES = Object.freeze({
             musicMounts: Object.freeze({ ogg: "/bgm-ogg" }),
             rawDataImport: Object.freeze({ fileNames: Object.freeze(["th20.dat"]) }),
         }),
-        replay: Object.freeze({ prefix: "th20", folders: false }),
+        replay: Object.freeze({ prefix: "th20", webExtensions: Object.freeze(["rpy"]), folders: false }),
         features: Object.freeze({ thprac: false, languages: true, focusHitbox: false }),
     }),
 });

@@ -81,6 +81,20 @@ test("TH05 multiplayer inherits the RPY format and keeps its own Replay names", 
   assert.equal(allocateReplayName('th13mp', [], 'th13mp_01.rpyx'), 'th13mp_01.rpyx');
 });
 
+test('Web Replay extensions follow the selected runtime even when products share a file prefix', () => {
+  for (const [product, suffix] of [
+    ['th08mp', 'rpyx'], ['th11mp', 'rpy'], ['th12', 'rpy'], ['th12mp', 'rpy'], ['th14mp', 'rpyx'],
+    ['th16', 'rpy'], ['th19', 'rpy'], ['th19mp', 'rpy'], ['th20', 'rpy'],
+  ]) {
+    assert.equal(replayImportAcceptFor(product), '.zip,.' + suffix, product);
+    assert.equal(isReplayImportFileName('a.rpy', product), suffix === 'rpy', product);
+    assert.equal(isReplayImportFileName('a.RPYX', product), suffix === 'rpyx', product);
+  }
+  for (const product of ['th08', 'th10mp', 'th11', 'th14']) {
+    assert.equal(replayImportAcceptFor(product), '.zip,.rpy,.rpyx', product);
+  }
+});
+
 test("TH128 preserves named user Replays independently of numbered slots", () => {
   const prefix = "th128";
   const slots = Array.from({length: 25}, (_, index) => `replay/th128_${String(index).padStart(2, "0")}.rpy`);

@@ -390,7 +390,7 @@ export function createFileActions(options: FileActionsOptions) {
       } else {
         const zip = await import('fflate');
         const {prefix, sharedExtensionSlot, folders} = importPolicy(product);
-        const guard = replay.createReplayArchiveExtractionGuard({maxFileBytes: game === 'hsob' ? maxHsobFileBytes : maxStoredFileBytes, maxExpandedBytes: maxReplayArchiveExpandedBytes, matchMetadata: product === 'th09mp', prefix});
+        const guard = replay.createReplayArchiveExtractionGuard({maxFileBytes: game === 'hsob' ? maxHsobFileBytes : maxStoredFileBytes, maxExpandedBytes: maxReplayArchiveExpandedBytes, matchMetadata: product === 'th09mp', prefix, product});
         let archive: Record<string, Uint8Array>;
         try {archive = zip.unzipSync(new Uint8Array(await file.arrayBuffer()), {filter: guard.filter});}
         catch (error) {
@@ -398,7 +398,7 @@ export function createFileActions(options: FileActionsOptions) {
           throw error;
         }
         const existing = listing(await access.send('list', {})).map(item => item.path);
-        const plan = replay.planReplayArchiveImport(prefix, guard.paths, existing, sharedExtensionSlot, folders ? th09ReplayImportDirectory : undefined);
+        const plan = replay.planReplayArchiveImport(prefix, guard.paths, existing, sharedExtensionSlot, folders ? th09ReplayImportDirectory : undefined, product);
         if (!plan.ok) throw new Error(t({
           'unsafe-path': 'file.zipUnsafePath', 'duplicate-path': 'file.zipDuplicatePath',
           'unsupported-format': 'file.chooseReplay', 'slots-exhausted': 'file.replaySlotsExhausted',
