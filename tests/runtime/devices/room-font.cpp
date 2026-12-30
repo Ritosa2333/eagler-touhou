@@ -1,4 +1,5 @@
 #include "ports/th15-mp/web/cpp/sdl/RuntimePaths.hpp"
+#include "ports/th17-mp/web/cpp/sdl/RuntimePaths.hpp"
 #include <SDL3_ttf/SDL_ttf.h>
 #include <cassert>
 
@@ -28,4 +29,6 @@ static void check(std::string& assets, std::string& unifont, std::string (*asset
 int main() {
     namespace p15 = th15::sdl::paths;
     check(p15::assets, p15::unifont, p15::asset);
+    namespace p17 = th17::sdl::paths;
+    check(p17::assets, p17::unifont, p17::asset);
 }
