@@ -1,6 +1,6 @@
 # 六组怎样把现有作品迁到三端
 
-[各组必读](#各组必读) | [验收与进度](design/acceptance.md) | [目标架构](design/runtime.md) | [目录、命名和测试](design/runtime.md#共享代码归属) | [贡献指南](../CONTRIBUTING.md) | [协作 PR](https://github.com/Ritosa2333/eagler-touhou/pull/343)
+[各组必读](#各组必读) | [验收方法](design/acceptance.md) | [合入 #409 后各组从哪接手](../archive/architecture-20261230/validation.md#六组从哪里接手) | [目标架构](design/runtime.md) | [目录、命名和测试](design/runtime.md#共享代码归属) | [贡献指南](../CONTRIBUTING.md) | [协作 PR](https://github.com/Ritosa2333/eagler-touhou/pull/343)
 
 每组负责一项跨作品的工作，再带一组作品走完迁移。比如 th12 有新的手柄问题，丁用 th12 复现。若另一作也需要同一修复，乙负责在公共输入处改一次，丁接回验证。不要在两个作品目录各修一遍。
 
@@ -34,7 +34,7 @@
 
 每张图下面都有输入、反例、通过条件和交接人。例如 G2 由乙交付，甲用 th10 停 100 毫秒，重复同一时刻，再等一个周期，核三次实际逻辑步数。计数指检查范围，不能用来比工时。每组仍对自己作品在三端的完整交付负责。
 
-从[进度汇报](design/acceptance.md#进度怎么报)取本组清单。也可查[验收范围](design/acceptance.md)、[177 项玩家和开发动作](../archive/architecture-20261230/cases.md)和[本轮验收](../archive/architecture-20261230/README.md#本轮验收)。按交付项、三端位置、联机合验和维护演练分别汇报。已交样本能覆盖本次真实差异的才可沿用。
+从[进度汇报](design/acceptance.md#进度怎么报)取本组清单。也可查[验收范围](design/acceptance.md)、[177 项玩家和开发动作](../archive/architecture-20261230/cases.md)和[合入后的验收](../archive/architecture-20261230/validation.md#还有多少)。按交付项、三端位置、联机合验和维护演练分别汇报。已交样本能覆盖本次真实差异的才可沿用。
 
 ## 每组先做什么，接着交什么
 

@@ -26,20 +26,28 @@ for (const [name, owner] of Object.entries({新增作品:'戊', 增加平台:'�
 const header = '| 键 | 状态 | 版本和输入 | 读到的结果与证据 | 还差什么 |';
 const placeholder = /^(?:[-—…]+|待填|待补|待定|待验|无|暂无|TODO|TBD|N\/A)$/iu;
 const reports = process.argv.slice(2);
-if (reports[0] === '--template') {
-  const owner = reports[1];
-  if (reports.length !== 2 || !groups.includes(owner)) throw new Error('用 --template 指定一组，甲乙丙丁戊己任选其一');
+function handoff(owner) {
   console.log('# ' + owner + '组交接\n');
   console.log(header);
   console.log('| --- | --- | --- | --- | --- |');
   for (const [key, item] of scope) {
-    if (item.owner === owner) console.log('| ' + key + ' | 待验 | 待填 | 待填 | ' + item.next + ' |');
+    if (item.owner !== owner) continue;
+    console.log(item.row ?? ('| ' + key + ' | 待验 | 待填 | 待填 | ' + item.next + ' |'));
   }
+}
+
+if (reports[0] === '--template') {
+  if (reports.length !== 2 || !groups.includes(reports[1])) throw new Error('用 --template 指定一组，甲乙丙丁戊己任选其一');
+  handoff(reports[1]);
+} else if (reports[0] === '--group') {
+  const [, group, ...files] = reports;
+  if (!groups.includes(group) || !files.length) throw new Error('用 --group 指定一组和交接文件');
+  summarize(files, group);
 } else {
   summarize(reports);
 }
 
-function summarize(files) {
+function summarize(files, group) {
   for (const file of files.length ? files : [here('README.md')]) {
     const text = lines(file).map(line => line.trim());
     const start = text.indexOf(header);
@@ -66,6 +74,7 @@ function summarize(files) {
       }
       entry.source = at;
       entry.state = state;
+      entry.row = text[i];
     }
     if (i === start + 2) throw new Error(file + ':' + (i + 1) + ' 交接表为空');
     for (; i < text.length; ++i) {
@@ -76,6 +85,7 @@ function summarize(files) {
     }
   }
 
+  if (group) return handoff(group);
   const all = Array.from(scope.values());
   console.log('| 责任 | 总数 | ' + states.join(' | ') + ' |');
   console.log('| --- | ---: | ---: | ---: | ---: | ---: | ---: |');
