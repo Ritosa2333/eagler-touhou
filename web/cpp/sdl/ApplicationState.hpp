@@ -16,7 +16,7 @@
 #include "../game/RunPause.hpp"
 #include "../game/ScreenFade.hpp"
 #include "../game/FramePerformance.hpp"
-namespace th17::multiplayer {struct StageEntry;}
+namespace th17::multiplayer {struct StageEntry;class ReplayArchive;}
 namespace th17::sdl {
 // Each game scene owns its callback schedule. Title/ending share the global
 // ANM draw schedule; stage gameplay owns the complete battle/compositor schedule.
@@ -73,6 +73,7 @@ struct ApplicationState final:TitleScenePlatform,EndingScenePlatform,StageGamepl
  u32 room_stage_generation=0;
  Rng room_stage_game,room_stage_visual;
  bool room_preview=false;
+ const multiplayer::ReplayArchive* (*room_recording)()=nullptr;
  std::function<bool(i32,const std::array<char,9>&,bool)> room_replay_save;
  std::unique_ptr<ReplayRecording> room_description;
  bool begin_room(u16 seed,i32 difficulty,u32 seats,const std::array<std::array<i32,2>,3>& loadouts,i32 initial_stage,bool challenge,bool keep_bullets_on_miss);
