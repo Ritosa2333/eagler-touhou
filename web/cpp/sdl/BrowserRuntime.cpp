@@ -80,6 +80,11 @@ void reset_presentation_clock();
 eagler::presentation::ExtrapolationClock extrapolation_clock;
 #if TH15_MULTIPLAYER
 using ReplaySelection=eagler::replay::ReplaySelection;
+// "Yes" in the shared save-and-quit dialog enters phase 10. The slot
+// catalog opens only after its delay; cancelling it still leaves the run.
+bool pause_replay_exit(){
+ return app->pause&&app->pause->state.screen==PauseScreen::Pause&&app->pause->state.phase==10;
+}
 void replay_notice(ReplaySelection::Notice notice,int slot){
  using Notice=ReplaySelection::Notice;
  if(notice==Notice::None)return;
@@ -194,10 +199,11 @@ bool mp_finish_recording(){
  last_error="MP final Replay save failed";return false;
 }
 bool mp_finish_run(){
- const bool restarting=!network.ReadOnly()&&(app->pending_destination==10||app->pending_destination==11);
+ const bool restarting=app->exiting&&!network.ReadOnly()&&(app->pending_destination==10||app->pending_destination==11);
  if(!network.Finish(restarting,!restarting&&!network.ReadOnly())){
   if(*network.Error()){last_error=network.Error();return false;}return true;
  }
+ if(!network.ReadOnly()&&pause_replay_exit())gestures.cancel();
  if(!restarting)return network.ReadOnly()||mp_finish_recording();
  if(!th15_mp_replay_save()){last_error="MP retry Replay save failed";return false;}
  const auto seed=(network.Setup().seed+1u)&65535u;
@@ -249,7 +255,7 @@ bool mp_tick(u32 held,bool physical=true,bool forward=true){
   return ok;
  }
  // Retirement can wait for the final confirmed-input fence without an error.
- if(app->exiting)return mp_finish_run();
+ if(app->exiting||(!network.ReadOnly()&&pause_replay_exit()))return mp_finish_run();
  if(!network.CanStart())return true;
  if(forward&&network.NeedsCapture()&&!physical)return true;
  if(physical&&network.NeedsCapture()){Netplay::FrameInput sampled;if(!multiplayer::InputLanes::Capture(held,(held&0x100)!=0,app->touch.mode,app->touch.x,app->touch.y,sampled)||!network.Capture(network.CaptureFrame(),sampled)){last_error=network.Error();return false;}}
@@ -343,7 +349,7 @@ bool mp_tick(u32 held,bool physical=true,bool forward=true){
   if(!network.Finish(false,true)&&*network.Error()){last_error=network.Error();return false;}
   if(!mp_finish_recording())return false;
  }
- if(app->exiting)return mp_finish_run();return true;
+ if(app->exiting||(!network.ReadOnly()&&pause_replay_exit()))return mp_finish_run();return true;
 }
 #endif
 struct Key {const char* code;const char* sdl;u32 scan,vk;bool hosted=false;SDL_Scancode native=SDL_SCANCODE_UNKNOWN;};
@@ -714,6 +720,9 @@ EMSCRIPTEN_KEEPALIVE const char* th15_mp_spectator_state(){return th15::sdl::net
 EMSCRIPTEN_KEEPALIVE int th15_mp_spectator_result(const unsigned char* bytes,unsigned size){
  using namespace th15::sdl;th15::multiplayer::ReplayArchive candidate;
  if(!app||mp_local_results||!candidate.Load(bytes,size)||!candidate.CompatibleBuild(network.Setup().build)||!network.EnterSpectatorResults())return 0;
+ // A spectator has consumed the shared exit, not the players' private
+ // slot dialogs. Do not adopt a writable recording on this path.
+ if(pause_replay_exit()){mp_local_results=true;app->exiting=true;return 1;}
  const bool completed=candidate.Completed();mp_replay=std::move(candidate);mp_recording=mp_local_results=true;mp_playback=false;mp_menu={};mp_replay_path.clear();clear_inputs(false);
  app->mp_options.spectator=false;app->completed_recording=completed;
  if(app->pending_destination==15){app->pending_destination=16;app->pending_load=1;}
@@ -741,8 +750,14 @@ EMSCRIPTEN_KEEPALIVE int th15_mp_start(){using namespace th15::sdl;if(running||!
  app->environment.game_rng={th15::u16(s.seed),0,0};app->visual={th15::u16(s.seed),0,0};
  app->room_recording=&mp_replay;
  app->multiplayer_replay_save=[](th15::i32 slot,const std::array<char,9>& name){
-  // A negative slot is an availability query from the native dialogs.
-  if(slot<0)return mp_recording;if(!mp_recording||slot>=25)return false;std::vector<th15::u8> bytes;const auto score=app->scene()?app->scene()->battle.score.score:app->selection_score.score;
+  // Playback and spectators must navigate the same pause rows as the
+  // players, even if they choose No and the battle then continues.
+  if(slot<0)return mp_recording||(network.ReadOnly()&&!mp_local_results&&app->pause&&
+                                app->pause->state.screen==th15::PauseScreen::Pause);
+  if(slot>=25)return false;
+  if(mp_playback)return true; // Older recordings can contain the entire slot editor.
+  if(!mp_recording)return false;
+  std::vector<th15::u8> bytes;const auto score=app->scene()?app->scene()->battle.score.score:app->selection_score.score;
   if(!mp_replay.Encode(bytes,name.data(),th15::u32(score),app->completed_recording)||
      !mp_write_replay(bytes.data(),bytes.size(),slot))return false;
   mp_saved_name=name.data();return true;
