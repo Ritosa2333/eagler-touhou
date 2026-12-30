@@ -2515,10 +2515,18 @@ function handleLobbyConnection(socket, roomId, clientId, memberId, intent, initi
   const routeProbes = (sameAddress && oldConnection?.routeProbes) || new Map();
   if (sameAddress && oldConnection?.swarmPings) socket.swarmPings = oldConnection.swarmPings;
   socket.routeProbes = routeProbes;
+  // The directory closes while a web player is in the room. Give only
+  // this connection the binding it can still identify after a disconnect.
+  const binding = roomDirectory.memberLocation(memberId);
   sendLobby(socket, {
     type: 'state',
     room: lobbySnapshot(room),
-    roomDirectory: { version: 1, controlModes: true, runtimeVersions: true, programCheck: true, runReturn: true, restartVote: true, globalRoomCodes: !!code },
+    roomDirectory: {
+      version: 1, controlModes: true, runtimeVersions: true, programCheck: true,
+      runReturn: true, restartVote: true, globalRoomCodes: !!code,
+      recoveryToken: binding?.socket === socket && binding.roomId === roomId &&
+        binding.clientId === clientId ? binding.recoveryToken : undefined,
+    },
     roomActions: 1,
     roomHandoff: 1,
     roomNames: !!nicknameService,

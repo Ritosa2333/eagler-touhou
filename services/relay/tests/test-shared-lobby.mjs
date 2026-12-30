@@ -113,6 +113,13 @@ try {
   oldChannel.socket.send(JSON.stringify({type:'set-ready',ready:true}));
   await guestReady;
 
+  const directory = attempt(port, 'directory=1&member=old_beta_member_01');
+  const first = await nextMessage(directory, m => m.type === 'directory', 'guest membership');
+  const original = oldChannel.initial.roomDirectory.recoveryToken;
+  assert.ok(original);
+  assert.equal(first.mine.recoveryToken, original);
+  assert.notEqual(original, ordinary.initial.roomDirectory.recoveryToken);
+  const reserved = nextMessage(directory, m => m.mine?.product === 'th09mp', 'guest reservation after title change');
   const switched = [ordinary,oldChannel].map(({socket}) =>
     nextMessage(socket, message => message.type === 'room-product', 'move room member'));
   ordinary.socket.send(JSON.stringify({type:'switch-product',product:'th09mp'}));
@@ -121,6 +128,7 @@ try {
     assert.equal(message.code,'19283746');
     assert.equal(message.roomInstance, instance);
   }
+  assert.notEqual((await reserved).mine.recoveryToken, original);
   const hostMoved = await connect(port, `room=${otherRoom}&lobby=${ordinaryClient}&member=ordinary_member_01&intent=join&roomInstance=${instance}`);
   const guestMoved = await connect(port, `room=${otherRoom}&lobby=${oldChannelClient}&member=old_beta_member_01&intent=join`);
   assert.deepEqual(guestMoved.initial.room.seats.slice(0,2).map(seat=>[seat.clientId,seat.ready,seat.loadout]),
@@ -160,6 +168,26 @@ try {
   assert.ok(hostMoved.initial.room.settingsVersion > ordinaryState.room.settingsVersion);
   assert.ok(hostBack.initial.room.settingsVersion > hostMoved.initial.room.settingsVersion);
   assert.equal(await ready(current.settingsVersion), true);
+
+  // After switching back, a delayed leave click still carries the previous
+  // binding even though room, product and seat all match.
+  const binding = guestBack.initial.roomDirectory.recoveryToken;
+  assert.ok(binding);
+  assert.notEqual(binding, hostBack.initial.roomDirectory.recoveryToken);
+  assert.notEqual(binding, original);
+  assert.ok(!JSON.stringify(current).includes(binding), 'shared snapshots omit personal membership');
+  const preserved = nextMessage(directory, m => m.mine?.recoveryToken === binding, 'current membership');
+  directory.send(JSON.stringify({type:'release-membership', recoveryToken:original}));
+  await preserved;
+  const offline = nextMessage(hostBack.socket, m => m.room?.seats[1]?.offline, 'seat kept on disconnect');
+  guestBack.socket.terminate();
+  const notice = await offline;
+  assert.equal(notice.room.seats[1].clientId, oldChannelClient);
+  assert.ok(!JSON.stringify(notice).includes(binding), 'room notices omit personal membership');
+  const released = nextMessage(hostBack.socket, m => m.room?.seats[1] === null, 'explicit departure during grace');
+  const clear = nextMessage(directory, m => m.type === 'directory' && m.mine === null, 'membership cleared');
+  directory.send(JSON.stringify({type:'release-membership', recoveryToken:binding}));
+  await Promise.all([released, clear]);
   console.log('Relay: shared room codes, host-only title change, preserved seats and old invites PASS');
 } finally {
   for (const socket of sockets) if (socket.readyState < WebSocket.CLOSING) socket.terminate();

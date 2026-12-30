@@ -20,6 +20,8 @@
 
 准备室页面刷新、关页或进入浏览器的前进后退缓存时，客户端用 `1000 / page hidden` 关闭连接。Relay 清空该席的准备和资源状态，按断线宽限保留原席，默认 12 秒，可通过 `EAGLER_NETPLAY_LOBBY_RECONNECT_GRACE_MS` 调整。恢复页面的大厅连接带 `resetReady=1`，即使新连接先到，也在首份快照前完成重置。保留其他人的准备和原机体选择。玩家必须重新点准备。普通网络重连和游戏接管连接不带此参数。明确退房用 `1000 / leave room`，立即释放席位。
 
+准备室掉线后玩家仍可主动退房。个人首份 `state.roomDirectory.recoveryToken` 与当时目录的 `mine.recoveryToken` 相同。它只发给这条连接，不进入共享的 `room` 快照。换作、重新接入或游戏接管连接时会更新该值。若已确认本人坐席，回大厅时可以比对同一成员、作品、房号和绑定，再通过目录发送 `release-membership` 并带上该 `recoveryToken`。Relay 只释放仍匹配的绑定。旧服务未提供该字段或绑定无法核实时保留断线宽限。刷新、关页和切后台不触发主动释放。
+
 ## 等待室消息
 
 `state.room` 是当前快照。根据 `seats`、`spectators`、`phase` 和 `startSerial` 判断身份与所处阶段。成员状态与房间设置会改变准备资格，不要凭上一次请求成功自行推算。
