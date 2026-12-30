@@ -214,13 +214,18 @@ for(const event of ['resize','scroll','fullscreenchange'])
 new ResizeObserver(invalidateTouchGeometry).observe(canvas);
 for(const event of ['resize','scroll'])
  window.visualViewport?.addEventListener(event,invalidateTouchGeometry,{passive:true});
+function cancelTouch(id){
+ if(id===undefined)cancelCanvasPointers();
+ else if(Number.isInteger(id)&&(id|0)===id)core._th17_touch(3,id,0,0);
+ return true;
+}
 function dispatchInput(m){
  if(!core)return false;
  switch(m.command){
 case 'keyboard':if(typeof m.code!=='string'||typeof m.down!=='boolean')throw Error('键盘参数无效');if(inputActive()&&!roomHud?.ownsKey(m))keyboard.event(m,m.down,'hosted');return true;
 case 'keyboard-clear':clearKeyboard();return true;
-case 'touch-cancel':invalidateTouchGeometry();core._th17_touch_cancel();return true;
-case 'direct-touch':{if(m.type==='cancel'){invalidateTouchGeometry();core._th17_touch_cancel();return true;}if(!['down','move','up'].includes(m.type)||!Number.isSafeInteger(m.id)||!Number.isFinite(m.x)||!Number.isFinite(m.y))throw Error('触点参数无效');if(!inputActive())return true;if(m.type==='down')invalidateTouchGeometry();const b=touchGeometry();if(b.width&&b.height)core._th17_touch(({down:0,move:1,up:2})[m.type],m.id,(m.x*b.viewportWidth-b.left)/b.width,(m.y*b.viewportHeight-b.top)/b.height);return true;}
+case 'touch-cancel':return cancelTouch(m.id);
+case 'direct-touch':{if(m.type==='cancel')return cancelTouch(m.id);if(!['down','move','up'].includes(m.type)||!Number.isInteger(m.id)||(m.id|0)!==m.id||!Number.isFinite(m.x)||!Number.isFinite(m.y))throw Error('触点参数无效');if(!inputActive())return true;if(m.type==='down')invalidateTouchGeometry();const b=touchGeometry();if(b.width&&b.height)core._th17_touch(({down:0,move:1,up:2})[m.type],m.id,(m.x*b.viewportWidth-b.left)/b.width,(m.y*b.viewportHeight-b.top)/b.height);return true;}
 case 'touch-controls':{const t=m.controls||m;core.eaglerControls=t;if(t.touchSensitivity!=null){if(!(Number.isFinite(t.touchSensitivity)&&t.touchSensitivity>=100&&t.touchSensitivity<=300))throw Error('触控灵敏度无效');if(t.touchSensitivity!==options.touchSensitivity){options.touchSensitivity=t.touchSensitivity;apply();}}core._th17_touch_controls(+!!options.touchEnabled,+!!t.fireEnabled,+!!t.focusEnabled,t.bombSerial>>>0,t.escapeSerial>>>0);core._th17_touch_stick(Number(t.joystickX)||0,Number(t.joystickY)||0);return true;}
 default:return false;
  }
@@ -349,7 +354,7 @@ for(const [name,type] of [['pointermove',1],['pointerup',2]])window.addEventList
  if(inputActive()&&options.touchEnabled)sendCanvasTouch(type,e);
 }, {capture:true});
 for(const event of ['pointercancel','lostpointercapture'])window.addEventListener(event,e=>{
- if(canvasPointers.has(e.pointerId))cancelCanvasPointers();
+ if(canvasPointers.delete(e.pointerId))core?._th17_touch(3,e.pointerId,0,0);
 }, {capture:true});
 const display=bindWebGLPresentation(canvas,'图形环境失效，请退出后重新开始。',message=>fatal(Error(message)));
 window.addEventListener('pagehide',()=>{if(launched||roomPreview){core._th17_loop_stop();if(launched)try{void save().catch(fatal);}catch(e){fatal(e);}core._th17_room_close?.();closeAudio();}});
