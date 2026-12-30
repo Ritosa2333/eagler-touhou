@@ -16,6 +16,7 @@
 #include "../../../portable/input/TouchController.hpp"
 #include <SDL3/SDL.h>
 #include <eagler/input/SdlWindowInput.hpp>
+#include <eagler/input/LauncherGamepad.hpp>
 #include <memory>
 #ifdef TH_ENABLE_MULTIPLAYER_GAMEPLAY
 #include <eagler/netplay/FrameBudget.hpp>
@@ -164,6 +165,17 @@ bool interpolation_ready(){
     return read_interpolation_ready();
 #endif
 }
+#ifndef __EMSCRIPTEN__
+void filter_controller(){
+    if(eagler::input::Gamepads().Enabled())return;
+    auto* joystick=SDL_GetGamepadJoystick(gamepad);
+    // Check whether a press is allowed before a neutral sample can rearm
+    // the pad. Even a release can emit one frame of shot-slow after a swap.
+    if(eagler::input::JoystickAllowed(joystick,true))return;
+    if(!runtime->controller_active())eagler::input::JoystickAllowed(joystick,false);
+    runtime->cancel_controller();
+}
+#endif
 void poll(){if(!runtime)return;
 #ifdef EAGLER_NATIVE_TOUCH
     desktop::sync_controls(*runtime,touch,cancel_touch);
@@ -179,6 +191,7 @@ void poll(){if(!runtime)return;
 #endif
 #ifndef __EMSCRIPTEN__
     if(event.type==SDL_EVENT_QUIT||event.type==SDL_EVENT_WINDOW_CLOSE_REQUESTED)desktop::request_stop();
+    if(!eagler::input::Gamepads().Enabled())eagler::input::Gamepads().Handle(event);
     if(event.type==SDL_EVENT_WINDOW_FOCUS_LOST){
         eagler::input::ResetGameKeyboard();
         for(auto& key:keyboard_map)key.pressed=false;
@@ -233,6 +246,9 @@ void poll(){if(!runtime)return;
         const int dx=int(SDL_GetGamepadButton(gamepad,SDL_GAMEPAD_BUTTON_DPAD_RIGHT))-int(SDL_GetGamepadButton(gamepad,SDL_GAMEPAD_BUTTON_DPAD_LEFT));
         const int dy=int(SDL_GetGamepadButton(gamepad,SDL_GAMEPAD_BUTTON_DPAD_DOWN))-int(SDL_GetGamepadButton(gamepad,SDL_GAMEPAD_BUTTON_DPAD_UP));
         if(dx)x=dx*1000;if(dy)y=dy*1000;runtime->controller_state(x,y,buttons,128,true);
+#ifndef __EMSCRIPTEN__
+        filter_controller();
+#endif
     }else runtime->controller_state(0,0,nullptr,0,false);
     const int keyboardDpad=th08_keyboard_gamepad_dpad();
     if(keyboardDpad&1)keys[38]=128;if(keyboardDpad&2)keys[40]=128;if(keyboardDpad&4)keys[37]=128;if(keyboardDpad&8)keys[39]=128;
@@ -655,7 +671,7 @@ EX("sdl_game_close") void sdl_game_close(){sdl_loop_stop();sdl_keys_clear();touc
 #ifdef EAGLER_NATIVE_TOUCH
     eagler::touch::Shutdown();
 #endif
-    ThpracUi::shutdown();runtime.reset();if(gamepad)SDL_CloseGamepad(gamepad);gamepad=nullptr;sdl_audio_shutdown();sdl_fonts_shutdown();sdl_detach();}
+    ThpracUi::shutdown();runtime.reset();eagler::input::CloseGamepads();if(gamepad)SDL_CloseGamepad(gamepad);gamepad=nullptr;sdl_audio_shutdown();sdl_fonts_shutdown();sdl_detach();}
 #ifdef TH_ENABLE_MULTIPLAYER_GAMEPLAY
 EX("multiplayer_replay_reopen") BrowserRuntime* multiplayer_replay_reopen(u32 milliseconds){
     if(!runtime||!runtime->ReplayViewer())return nullptr;

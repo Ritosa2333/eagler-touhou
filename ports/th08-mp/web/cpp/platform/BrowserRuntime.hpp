@@ -157,6 +157,17 @@ public:
         for(u32 i=0;i<32;++i)if(pad.buttons[i]&128)pad.legacy_buttons|=1u<<i;
         InputController::bindings(pad,app.title.context.controller_state);
     }
+#ifndef __EMSCRIPTEN__
+    void cancel_controller(){
+        input.focus_conflict=0;
+        controller_state(0,0,nullptr,0,false);
+    }
+    bool controller_active()const{
+        // Rebinding sees even unassigned buttons. Use the game's axis dead zone
+        // without advancing the live shot-slow timer before input capture.
+        return pad.legacy_buttons||InputController{}.controller(0,pad,app.session.display_config);
+    }
+#endif
     std::vector<u8> read(const char*)override;std::vector<u8> read_prefix(const char*,u32)override;
     bool write(const char*,const u8*,u32)override;std::vector<std::string> user_replays()override;
     void calendar(char[6],char[20])override;u32 milliseconds()override;u64 performance_counter()override;

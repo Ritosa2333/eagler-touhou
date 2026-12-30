@@ -3,21 +3,10 @@ import {tmpdir} from 'node:os';
 import {join, resolve} from 'node:path';
 import test from 'node:test';
 import {runInputCase} from '../input/portable-cpp.mjs';
+import {definition} from './host-input.mjs';
 
 // Keep the actual host cleanup and window ownership check. SDL has already
 // pumped the new window's key by the time the old session is being cleared.
-function definition(source, name) {
-  const start = source.search(new RegExp('void\\s+' + name + '\\s*\\(\\s*\\)\\s*\\{'));
-  if (start >= 0) {
-    let depth = 1;
-    for (let i = source.indexOf('{', start) + 1; i < source.length; ++i) {
-      if (source[i] === '{') ++depth;
-      if (source[i] === '}' && !--depth) return source.slice(start, i + 1);
-    }
-  }
-  throw Error('Missing input function ' + name);
-}
-
 for (const port of ['th08', 'th08-mp']) {
   test(port + ' clears its own keys without releasing a key in another window', async t => {
     const root = resolve(import.meta.dirname, '../..');
