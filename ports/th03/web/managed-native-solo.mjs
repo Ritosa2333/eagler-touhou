@@ -5,7 +5,7 @@ import {packTouch,unpackTouch} from './touch-input.js';
 import {encodeReplay,decodeReplay} from './native-replay.mjs';
 import {createNativeReplayPlayer} from './native-replay-player.mjs';
 import {storyLanguages} from './story-languages.mjs';
-import {nativeSoloClock,TH03_TICK_MS} from './native-frame-clock.mjs';
+import {nativeFrameClock,TH03_TICK_MS} from './native-frame-clock.mjs';
 let engine,audio,loop,timer,frames=0,ticks=0,audioTime=0,stopped=true,settings={},musicMode='ogg',lastPlaying=false,lastSave=0,localFocus=false,recordRows=[],recordFiles={},replaySerial=0,replayPlayer,bgm;
 let advance,frameImage,frameBuffer,framePointer;
 let storyLanguage=1;
@@ -71,7 +71,7 @@ export const managedAPI={
   canvas().addEventListener('contextrestored',restoreSurface);
   if(options.replayViewer){frames=1;return;}
   recordRows=[];replaySerial=0;recordFiles={};for(const name of names){const bytes=__eaglerPC98Files.memory.get(name);if(bytes)recordFiles[name]=Array.from(bytes);}
-  await load();bgm=createNativeMusic({onError:error=>__eaglerPC98Emit({event:'music-error',message:error.message}),source:options.musicSource,muted:music==='none',readTrack:readMusicTrack});engine._th03_classic_external_music(1);engine._th03_classic_story_language(storyLanguage);engine._th03_classic_room_preview(options.roomPreview?1:0);const result=engine._th03_classic_create();if(result!==1)throw Error('原生游戏启动失败：'+result);if(typeof settings.th03ReducedFlash==='boolean')engine._th03_classic_reduced_flash(+settings.th03ReducedFlash);bgm.setMusicVolume(engine._th03_classic_music_volume());applyMusic();canvas().addEventListener('pointerdown',unlock);addEventListener('keydown',unlock);canvas().focus();advance=nativeSoloClock(tick);timer=setInterval(()=>{if(document.hidden)advance?.(performance.now());},TH03_TICK_MS);loop=requestAnimationFrame(draw);
+  await load();bgm=createNativeMusic({onError:error=>__eaglerPC98Emit({event:'music-error',message:error.message}),source:options.musicSource,muted:music==='none',readTrack:readMusicTrack});engine._th03_classic_external_music(1);engine._th03_classic_story_language(storyLanguage);engine._th03_classic_room_preview(options.roomPreview?1:0);const result=engine._th03_classic_create();if(result!==1)throw Error('原生游戏启动失败：'+result);if(typeof settings.th03ReducedFlash==='boolean')engine._th03_classic_reduced_flash(+settings.th03ReducedFlash);bgm.setMusicVolume(engine._th03_classic_music_volume());applyMusic();canvas().addEventListener('pointerdown',unlock);addEventListener('keydown',unlock);canvas().focus();advance=nativeFrameClock(tick);timer=setInterval(()=>{if(document.hidden)advance?.(performance.now());},TH03_TICK_MS);loop=requestAnimationFrame(draw);
  },
  unlock,
   health(){return {frames,gameFrame:replayPlayer?.state().frame??ticks,scene:engine?._th03_classic_scene()??0,reducedFlash:!!((engine?._th03_classic_options()??0)&8),player:engine?{x:engine._th03_classic_point_x(),y:engine._th03_classic_point_y(),focused:localFocus}:null,running:!stopped,audio:{state:audio?.state??'suspended',music:bgm?.track??null,musicPlaying:bgm?.playing??false}};},

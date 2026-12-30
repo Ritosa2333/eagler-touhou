@@ -18,7 +18,7 @@ import {createPc98SpectatorPublisher} from './pc98-spectator-publisher.mjs';
 import {createPc98SpectatorChannel} from './pc98-spectator-channel.mjs';
 import {createLocalSpectator} from './pc98-local-spectator.mjs';
 import {roomDisplayLanguage,storyLanguages} from './story-languages.mjs';
-import {nativeFrameClock,nativePresentationClock,TH03_TICK_MS} from './native-frame-clock.mjs';
+import {nativeRoomFrameClock,nativePresentationClock,TH03_TICK_MS} from './native-frame-clock.mjs';
 
 let roomRules,engine, transport, match, timer, animation, publisher, viewer, reportTimer, replayPlayer, bgm, run, revision=0, frames=0, audio, audioTime=0, stopped=true, localSeat=0, localPoint=false, roomHitboxes=false, lastPlaying=false, menuChoice=0, displayLanguage=storyLanguages[0],musicMode='ogg';
 let spectatorGestures,spectatorPause,spectatorPaint,roomRecorder;
@@ -307,7 +307,7 @@ export const managedAPI={
   document.querySelector('#cover').hidden=true;
   canvas().addEventListener('pointerdown',clickMenu);canvas().addEventListener('pointerdown',unlock);canvas().focus();
   addEventListener('keydown',unlock,{once:true});
-  advance=(rollback?nativePresentationClock:nativeFrameClock)(()=>{if(stopped)return;try{return match.tick();}catch(error){report(error);}});
+  advance=(rollback?nativePresentationClock:nativeRoomFrameClock)(()=>{if(stopped)return;try{return match.tick();}catch(error){report(error);}});
   timer=setInterval(()=>{if(document.hidden)advance?.(performance.now());},TH03_TICK_MS);
   animation=requestAnimationFrame(draw);
  },

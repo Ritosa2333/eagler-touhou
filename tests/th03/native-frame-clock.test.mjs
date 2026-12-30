@@ -1,11 +1,11 @@
 import assert from 'node:assert/strict';
 import test from 'node:test';
-import {nativeSoloClock,nativeFrameClock,nativePresentationClock,TH03_TICK_MS} from '../../ports/th03/web/native-frame-clock.mjs';
+import {nativeFrameClock,nativeRoomFrameClock,nativePresentationClock,TH03_TICK_MS} from '../../ports/th03/web/native-frame-clock.mjs';
 
 test('solo discards missed ticks, even across a hidden timer and a paint at the same time',()=>{
   for(const gap of [100,1000]){
     let steps=0;
-    const advance=nativeSoloClock(()=>steps++,0);
+    const advance=nativeFrameClock(()=>steps++,0);
     const counts=[gap,gap,gap+TH03_TICK_MS].map(now=>{
       const before=steps;
       advance(now);
@@ -23,7 +23,7 @@ test('solo discards missed ticks, even across a hidden timer and a paint at the 
 test('solo preserves its native rate and takes at most one sample per paint',()=>{
   for(const hz of [60,120,144]){
     let steps=0;
-    const paint=nativeSoloClock(()=>steps++,0);
+    const paint=nativeFrameClock(()=>steps++,0);
     for(let frame=1;frame<=hz*60;frame++){
       const before=steps;
       paint(frame*1000/hz);
@@ -36,7 +36,7 @@ test('solo preserves its native rate and takes at most one sample per paint',()=
 test('non-predictive room sampling retains the native tick rate at different display rates',()=>{
   for(const hz of [50,60,120,144]){
     let steps=0;
-    const paint=nativeFrameClock(()=>steps++,0);
+    const paint=nativeRoomFrameClock(()=>steps++,0);
     for(let frame=1;frame<=hz*60;frame++)paint(frame*1000/hz);
     assert.equal(steps,Math.floor(60000/TH03_TICK_MS),`${hz} Hz`);
   }
@@ -44,7 +44,7 @@ test('non-predictive room sampling retains the native tick rate at different dis
 
 test('non-predictive room resume advances at most two ticks and does not repeat in the same paint',()=>{
   let steps=0;
-  const paint=nativeFrameClock(()=>steps++,0);
+  const paint=nativeRoomFrameClock(()=>steps++,0);
   paint(1000);
   paint(1000);
   assert.equal(steps,2);
