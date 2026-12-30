@@ -1,5 +1,5 @@
 import {installStartupBranding,finishStartupAnimation} from './startup-branding.mjs';
-import {createSaveMount} from './save-sync.mjs';
+import {checkedSavePath,createSaveMount} from './save-sync.mjs';
 import createModule from './th15.mjs';
 import {createBrowserKeyboard} from './directory-keyboard.mjs';
 import {scanCodes} from './keyboard.mjs';
@@ -174,7 +174,10 @@ function closeAudio(){
  try{core._th15_audio_close();}finally{if(borrowed)s.audioContext=context;}
 }
 async function stop(){if(stopping)return;stopping=true;localReplay.close();try{core._th15_loop_stop();await save();closeAudio();launched=false;emit('exit',{code:0,status:'success'});}finally{stopping=false;}}
-function path(value){const name=String(value).replaceAll('\\','/').toLowerCase().replace(/^\/savesth15\//,'').replace(/^\//,'');if(!/^(?:scoreth15\.dat|th15\.cfg|replay\/(?:[^./\\\x00-\x1f][^/\\\x00-\x1f]{0,127}\/)?th15_(?:\d{2}|ud[a-z0-9]{4})\.rpyx?|autosave\/save[0-3]_[0-4]\.dat)$/.test(name))throw Error('存档路径无效');return name;}
+function path(value){
+ return checkedSavePath(value,/^\/(?:savesth15\/\/?)?/i,
+  /^(?:scoreth15\.dat|th15\.cfg|replay\/(?:[^./\\\x00-\x1f][^/\\\x00-\x1f]{0,127}\/)?th15_(?:\d{2}|ud[a-z0-9]{4})\.rpyx?|autosave\/save[0-3]_[0-4]\.dat)$/);
+}
 function renderScale(options, requested) {
  if (options.renderScale === 1 || options.renderScale === 2) return options.renderScale;
  if (requested === 1 || requested === 2) return requested;
@@ -222,10 +225,10 @@ case 'sync':await save();return storage.status;
 case 'list':return {files:listLocalReplayFiles(core.FS,'/savesth15',path)};
 case 'read':return {bytes:Array.from(core.FS.readFile('/savesth15/'+path(m.path)))};
 case 'write':{
- if(launched&&!options.replayViewer)throw Error('请先退出游戏');const target=path(m.path),bytes=new Uint8Array(m.bytes||[]);
+ if(launched&&!options.replayViewer)throw Error('请先退出游戏');const relative=path(m.path),target=relative.toLowerCase(),bytes=new Uint8Array(m.bytes||[]);
  if(!bytes.length||bytes.length>(target.startsWith('autosave/')?100*1024*1024+96:64*1024*1024))throw Error('文件大小无效');
  const p=core._malloc(bytes.length);if(!p)throw Error('文件导入内存不足');let valid=false;try{core.HEAPU8.set(bytes,p);valid=!!core._th15_validate_file(target==='scoreth15.dat'?0:target==='th15.cfg'?2:target.startsWith('autosave/')?3:1,p,bytes.length);}finally{core._free(p);}
- if(!valid)throw Error('文件不是有效的绀珠传存档或录像');if(target.startsWith('autosave/')){const parts=/save([0-3])_([0-4])/.exec(target),header=new DataView(bytes.buffer,bytes.byteOffset,bytes.byteLength);if(header.getInt32(16,true)!==Number(parts[1])||header.getInt32(20,true)!==Number(parts[2])||header.getInt32(24,true)<1||header.getInt32(24,true)>7)throw Error('章节存档与角色、难度不一致');}core.FS.mkdirTree(('/savesth15/'+target).slice(0,('/savesth15/'+target).lastIndexOf('/')));core.FS.writeFile('/savesth15/'+target,bytes);await sync();return {};
+ if(!valid)throw Error('文件不是有效的绀珠传存档或录像');if(target.startsWith('autosave/')){const parts=/save([0-3])_([0-4])/.exec(target),header=new DataView(bytes.buffer,bytes.byteOffset,bytes.byteLength);if(header.getInt32(16,true)!==Number(parts[1])||header.getInt32(20,true)!==Number(parts[2])||header.getInt32(24,true)<1||header.getInt32(24,true)>7)throw Error('章节存档与角色、难度不一致');}core.FS.mkdirTree(('/savesth15/'+relative).slice(0,('/savesth15/'+relative).lastIndexOf('/')));core.FS.writeFile('/savesth15/'+relative,bytes);await sync();return {};
 }
 case 'remove':if(launched&&!options.replayViewer)throw Error('请先退出游戏');core.FS.unlink('/savesth15/'+path(m.path));await sync();return {};
 default:throw Error('不支持的操作');}}

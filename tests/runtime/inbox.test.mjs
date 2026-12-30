@@ -24,7 +24,7 @@ for (const selection of [...ordinary, {game: 'th11', variant: 'multiplayer'}]) {
       documentElement: {style: {}}, hidden: false, querySelector: () => canvas,
     });
     window.frameElement = {isConnected: true, contentWindow: window, contentDocument: document};
-    const replies = [], actions = [], modules = [];
+    const replies = [], actions = [], modules = [], removed = [];
     const post = parent.postMessage;
     parent.postMessage = (message, origin) => {
       if ('request' in message) replies.push({message, origin});
@@ -66,7 +66,12 @@ for (const selection of [...ordinary, {game: 'th11', variant: 'multiplayer'}]) {
         mkdirTree() {}, mount() {}, symlink() {}, stat() {}, writeFile() {},
         analyzePath: () => ({exists: true}),
         syncfs(populate, done) { if (populate || !holdSave) done(); else saving.resolve(done); },
-        readFile() { actions.push('read'); return Uint8Array.of(1, 7); },
+        readFile(path) {
+          if (path.includes('/replay/')) return new TextEncoder().encode(path.slice(path.indexOf('/replay/') + 1));
+          actions.push('read');
+          return Uint8Array.of(1, 7);
+        },
+        unlink(path) { removed.push(path); },
       }};
     };
     const shell = new URL('../../' + target.directory + '/web/sdl-runtime/shell.mjs', import.meta.url).href;
@@ -95,6 +100,17 @@ for (const selection of [...ordinary, {game: 'th11', variant: 'multiplayer'}]) {
     await ready;
     assert.deepEqual(modules, [new URL(program.wasm, location).href]);
     await send('configure', {music: 'none', options: {touchEnabled: true}});
+    if (game === 'th11' || game === 'th20') await t.test('read and remove address the exact listed replay', async () => {
+      const path = 'replay/' + (game === 'th11' ? 'Run-A/' : '') + game.toUpperCase() + '_74.RPY';
+      const read = async path => new TextDecoder().decode(Uint8Array.from((await send('read', {path})).bytes));
+      assert.equal(await read(path), path);
+      assert.equal(await read(path.toLowerCase()), path.toLowerCase());
+      await send('remove', {path});
+      assert.equal(removed.length, 1);
+      assert.ok(removed[0].endsWith('/' + path));
+      await send('remove', {path:'replay/../' + game + '_74.rpy'}, false);
+      assert.equal(removed.length, 1);
+    });
     if (multiplayer) {
       const entered = Promise.withResolvers(), release = Promise.withResolvers();
       const fetch = t.mock.method(globalThis, 'fetch', () => {

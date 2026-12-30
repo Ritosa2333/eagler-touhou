@@ -143,6 +143,14 @@ async function legacyWriterSignal(namespace,multiplayer){
  return owner.signal;
 }
 
+// IDBFS names are case-sensitive. Fold only for a game's file policy: a
+// listed name, including its optional replay folder, identifies one file.
+export function checkedSavePath(value,prefix,allowed,message='存档路径无效'){
+ const name=String(value).replaceAll('\\','/').replace(prefix,'');
+ if(!allowed.test(name.toLowerCase()))throw Error(message);
+ return name;
+}
+
 // Keep one storage policy for this document, including background saves
 // and a return to the room preview before another run.
 export function createSaveMount(getModule,{query,game,epoch,host}){

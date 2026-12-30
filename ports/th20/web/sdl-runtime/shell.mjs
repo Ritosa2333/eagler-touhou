@@ -1,7 +1,7 @@
 // Platform shell for the upstream eagler-touhou/1 Launcher contract.
 // Game construction, input, timing, rendering, text and sound belong to C++.
 import {installRuntimeInbox} from './runtime-inbox.mjs';
-import {createSaveMount} from './save-sync.mjs';
+import {checkedSavePath,createSaveMount} from './save-sync.mjs';
 import {createBrowserKeyboard} from './directory-keyboard.mjs';
 import {installStartupBranding} from './startup-branding.mjs';
 import createModule from './th20-sdl.mjs';
@@ -27,11 +27,8 @@ const storage=createSaveMount(()=>Module,{query,game,epoch,host:parent});
 const {sync}=storage;
 function relativeSave(path){
  if(typeof path!=='string'||path.length>200)throw Error('Invalid save path');
- path=path.replaceAll('\\','/').toLowerCase();
- if(path.startsWith('/savesth20/'))path=path.slice('/savesth20/'.length).replace(/^(?:jp|chs)\//,'');
- else path=path.replace(/^\//,'');
- if(!/^(?:scoreth20(?:bak)?\.dat|th20\.cfg|replay\/th20_(?:\d{2}|ud[a-z0-9]{4})\.rpy|snapshot\/th20_\d{3}\.png|log\.txt)$/.test(path))throw Error('Invalid save path: '+path);
- return path;
+ return checkedSavePath(path,/^\/(?:savesth20\/(?:(?:jp|chs)\/)?)?/i,
+  /^(?:scoreth20(?:bak)?\.dat|th20\.cfg|replay\/th20_(?:\d{2}|ud[a-z0-9]{4})\.rpy|snapshot\/th20_\d{3}\.png|log\.txt)$/,'Invalid save path');
 }
 function fileExists(path){return Module.FS.analyzePath(path).exists;}
 async function mountData(){await mountManagedData(Module,{game,parentWindow:parent,query,emit});}
