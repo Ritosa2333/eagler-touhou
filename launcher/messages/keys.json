@@ -10144,6 +10144,14 @@
     "id": "cloudSave_legacyExitContinue",
     "params": []
   },
+  "cloudSave.legacyRoomTitle": {
+    "id": "cloudSave_legacyRoomTitle",
+    "params": []
+  },
+  "cloudSave.legacyRoomBlocked": {
+    "id": "cloudSave_legacyRoomBlocked",
+    "params": []
+  },
   "cloudSave.legacyQuitTitle": {
     "id": "cloudSave_legacyQuitTitle",
     "params": []

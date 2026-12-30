@@ -891,16 +891,17 @@ async function th075RoomPackage(host) {
   return new NativeFile([zipSync(archive, {level: 0})], 'th075.zip');
 }
 
-function mountedRoomFixture(game) {
+function mountedRoomFixture(game, versioned = game === 'th128') {
   const host = game === 'th128' ? th128ImportHost() : developmentAcquisitionHost([game]);
   host.shared.netplayRelay = 'wss://relay.invalid/socket';
   host.shared.testBuild = PRODUCT_GAMES[game].testOnly === true;
   const fixture = {host, seedPackages: [game]};
-  if (game !== 'th128') return fixture;
+  if (!versioned) return fixture;
 
   const programs = new Map();
-  const entry = 'th128.html';
-  const groups = ['runtime/th128/', 'runtime/th128/multiplayer/'].map(root => {
+  const entry = game + '.html';
+  const base = 'runtime/' + game + '/';
+  const groups = (game === 'th09' ? [base] : [base, base + 'multiplayer/']).map(root => {
     const body = strToU8('<!doctype html><title>' + root + '</title>');
     const files = [{path: entry, bytes: body.length, sha256: createHash('sha256').update(body).digest('hex')}];
     const generation = createHash('sha256').update(api.canonicalRuntimePayload(entry, files)).digest('hex');
@@ -908,10 +909,10 @@ function mountedRoomFixture(game) {
     programs.set('/' + api.runtimeGenerationEntry(root, current), body);
     return {root, current, previous: []};
   });
-  const [normal, multiplayer] = groups;
+  const [normal, multiplayer = normal] = groups;
   host.shared.runtimeManifest = api.RUNTIME_MANIFEST_FILE;
-  host.games.th128.runtime = api.runtimeGenerationEntry(normal.root, normal.current);
-  host.games.th128.multiplayerRuntime = api.runtimeGenerationEntry(multiplayer.root, multiplayer.current);
+  host.games[game].runtime = api.runtimeGenerationEntry(normal.root, normal.current);
+  host.games[game].multiplayerRuntime = api.runtimeGenerationEntry(multiplayer.root, multiplayer.current);
   return {...fixture, roomDirectory: {version: 1, runtimeVersions: true}, runtimeGeneration: multiplayer.current.generation,
     fetchBoundary(url) {
       if (url.pathname === '/' + host.shared.runtimeManifest) {
@@ -6147,9 +6148,9 @@ test('ordinary game loading reports success only after its first frame',async()=
  assert.equal(cover.isConnected,false,'the loader leaves when a real frame arrives');
 });
 
-async function openTh09TitleNetwork(initial = '/?game=th09'){
- const host=developmentAcquisitionHost(['th09']);host.shared.netplayRelay='wss://relay.invalid/socket';
- const f=await mountBrowser({initial,host,socketBoundary:true,seedPackages:['th09'],seedStorage(storage){
+async function openTh09TitleNetwork(initial = '/?game=th09',fixture){
+ const host=fixture?.host??developmentAcquisitionHost(['th09']);host.shared.netplayRelay='wss://relay.invalid/socket';
+ const f=await mountBrowser({initial,host,socketBoundary:true,seedPackages:['th09'],fetchBoundary:fixture?.fetchBoundary,seedStorage(storage){
   for(const product of ['th09','th09mp'])storage.values.set(api.gamePreferenceStorageKey(product),JSON.stringify({music:'none'}));
  }});
  const session=api.getTestSession();
@@ -6186,11 +6187,7 @@ test('TH09 title can open another room on the same single-player game after leav
  assert.deepEqual(f.outbound.filter(message=>message.command==='network-cancel').map(message=>message.epoch),[epoch,epoch]);
 });
 
-test('TH09 native title room start keeps its loading cover until the gameplay path is ready',async()=>{
- const {f,session}=await openTh09TitleNetwork();
- const soloKey='eagler-cloud-sync-v1:lock:th09';
- const writer=JSON.parse(f.storage.getItem(soloKey))?.token;
- assert.ok(writer,'the ordinary title owns its save');
+async function joinTh09TitleRoom(f,session,roomDirectory) {
  await React.act(async()=>{
   session.titleNetwork.setCode('1234');session.titleNetwork.join();
  });
@@ -6198,7 +6195,161 @@ test('TH09 native title room start keeps its loading cover until the gameplay pa
  const socket=f.sockets[0],localId=new URL(socket.url).searchParams.get('lobby');
  const room={code:'1234',playerCount:2,difficulty:1,phase:'lobby',inputDelay:0,adonisMode:0,predictionLimit:8,startSerial:0,
   seats:[{clientId:localId,name:'A',loadout:0,ready:false},{clientId:'peer',name:'B',loadout:1,ready:false}],spectators:[]};
- await React.act(async()=>{socket.open();socket.message({type:'state',room});});
+ if(roomDirectory)Object.assign(room,{settingsVersion:1,roomInstance:'title_room'});
+ await React.act(async()=>{socket.open();socket.message({type:'state',roomDirectory,room});});
+ return {socket,room};
+}
+
+test('TH09 title checks an older solo page before room readiness and keeps the title and chat on Stay',async()=>{
+ const {f,session}=await openTh09TitleNetwork('/en.html?game=th09');
+ const title=f.native.document;
+ await React.act(async()=>seedLegacyRuntime('th09',33));
+ const {socket}=await joinTh09TitleRoom(f,session);
+ const prepared=()=>session.room.service.getSnapshot().preparation?.status;
+ const warning=async()=>{
+  await until(()=>node('#decisionDialog').open||prepared()==='ready','title handoff checks for an old solo page');
+  assert.equal(node('#decisionTitle').textContent,api.translate('en','cloudSave.legacyRoomTitle'));
+  assert.equal(node('#decisionConfirm').textContent,api.translate('en','cloudSave.legacyMigrationContinue'));
+  assert.equal(node('#decisionCancel').textContent,api.translate('en','action.stayInGame'));
+ };
+ await warning();
+ await click('#decisionCancel');
+ await until(()=>prepared()==='cancelled','Stay keeps the ordinary title');
+ assert.equal(f.native.document,title);
+ assert.equal(session.getRuntime().getSnapshot().runtimeVariant,'normal');
+ assert.equal(session.getRuntime().getSnapshot().launched,true);
+ await React.act(async()=>checkSoloWriterAvailability('th09',false));
+ assert.equal(socket.sent.some(m=>m.type==='set-ready'&&m.ready),false);
+ await React.act(async()=>socket.message({type:'free-chat',room:'th09mp-1234',serial:0,
+  messageId:51,authorId:'account-2',clientId:'peer',seat:1,name:'B',text:'still here'}));
+ assert.equal(session.room.quickChat.getSnapshot().entries.at(-1)?.messageId,51);
+ assert.ok(node('.mp-room-chat-log').textContent.includes('still here'));
+ await click('#mpRoomResourceRetry');
+ await warning();
+ await click('#decisionConfirm');
+ await until(()=>prepared()==='ready','title can prepare again after closing the old page');
+ await click('#mpReady');
+ await until(()=>socket.sent.some(m=>m.type==='set-ready'&&m.ready),'the same old lease is already confirmed');
+ assert.equal(node('#decisionDialog').open,false);
+ assert.equal(f.native.document,title);
+ await React.act(async()=>checkSoloWriterAvailability('th09',false));
+});
+
+async function readyTh09TitleRoom(){
+ const fixture=mountedRoomFixture('th09',true);
+ const {f,session}=await openTh09TitleNetwork('/en.html?game=th09',fixture);
+ const title=f.native.document;
+ const {socket,room}=await joinTh09TitleRoom(f,session,{...fixture.roomDirectory,programCheck:true,runReturn:true});
+ await until(()=>session.room.service.getSnapshot().preparation?.status==='ready','prepared versioned title room',15_000);
+ await click('#mpReady');
+ await until(()=>socket.sent.some(m=>m.type==='set-ready'&&m.ready&&m.programCheck),'prepared title has an agreement');
+ const runtimeGeneration=fixture.runtimeGeneration;
+ for(const seat of room.seats)Object.assign(seat,{ready:true,runtimeGeneration});
+ await React.act(async()=>socket.message({type:'state',room}));
+ const verify=async id=>{
+  await React.act(async()=>socket.message({type:'verify-program',id,serial:1,runtimeGeneration,
+    roomInstance:room.roomInstance,settingsVersion:room.settingsVersion}));
+  const reply=()=>socket.sent.find(m=>m.type==='program-checked'&&m.id===id);
+  await until(()=>reply()||node('#decisionDialog').open,'the room receives an immediate vote');
+  assert.equal(node('#decisionDialog').open,false);
+  return reply().ok;
+ };
+ return {f,session,title,socket,room,runtimeGeneration,verify};
+}
+
+function checkTitleSaveNotice(){
+ assert.equal(node('#startupError').hidden,false);
+ assert.ok(node('#startupErrorText').textContent.includes(api.translate('en','cloudSave.legacyRoomBlocked')));
+}
+
+test('TH09 title rejects a late old page at the shared program check without waiting for confirmation',async()=>{
+ const {f,title,verify,socket,room}=await readyTh09TitleRoom();
+ assert.equal(await verify('before'),true);
+ await React.act(async()=>seedLegacyRuntime('th09',34));
+ assert.equal(await verify('after'),false);
+ const seats=room.seats.map(seat=>({...seat,ready:false}));
+ await React.act(async()=>{
+  socket.message({type:'state',room:{...room,seats}});
+  socket.message({type:'error',code:'runtime-version',error:'Please ready up again'});
+ });
+ checkTitleSaveNotice();
+ assert.equal(f.native.document,title);
+ await React.act(async()=>checkSoloWriterAvailability('th09',false));
+ await click('#startupErrorClose');
+ const before=socket.sent.length;
+ await click('#mpReady');
+ await until(()=>node('#decisionDialog').open,'the next Ready reviews the newly arrived tab');
+ assert.equal(node('#decisionTitle').textContent,api.translate('en','cloudSave.legacyRoomTitle'));
+ assert.equal(socket.sent.slice(before).some(m=>m.type==='set-ready'&&m.ready),false);
+ await click('#decisionConfirm');
+ await until(()=>socket.sent.slice(before).some(m=>m.type==='set-ready'&&m.ready),'Ready after confirmation');
+});
+
+for(const [kind,roomDirectory] of [
+ ['legacy relay',undefined],
+ ['unversioned program',{version:1,programCheck:true,runReturn:true,runtimeVersions:true}],
+])test('TH09 title blocks a late old page before a direct start with '+kind,async()=>{
+ const {f,session}=await openTh09TitleNetwork('/en.html?game=th09');
+ const title=f.native.document;
+ const {socket,room}=await joinTh09TitleRoom(f,session,roomDirectory);
+ await until(()=>session.room.service.getSnapshot().preparation?.status==='ready','prepared title room');
+ await click('#mpReady');
+ await until(()=>socket.sent.some(m=>m.type==='set-ready'&&m.ready),'the ordinary title is ready');
+ await React.act(async()=>seedLegacyRuntime('th09',36));
+ for(const seat of room.seats)seat.ready=true;
+ const before=f.outbound.length;
+ const starting={...room,phase:roomDirectory?'starting':'running',startSerial:1};
+ await React.act(async()=>socket.message({type:'start',serial:1,room:starting}));
+ await until(()=>session.startupError.getSnapshot().open||node('#decisionDialog').open||f.native.document!==title,
+  'a blocked handoff is visible even without a program check');
+ checkTitleSaveNotice();
+ assert.equal(node('#decisionDialog').open,false);
+ assert.equal(f.outbound.slice(before).some(m=>m.command==='sync'),false);
+ assert.equal(f.native.document,title);
+ assert.equal(session.getRuntime().getSnapshot().launched,true);
+ assert.equal(session.getRuntime().getSnapshot().runtimeVariant,'normal');
+ await until(()=>!session.room.service.getSnapshot().launchBusy,'the failed switch does not block room controls');
+ if(roomDirectory)assert.equal(socket.sent.find(m=>m.type==='run-returned'&&m.serial===1)?.launchFailed,true);
+ await click('#startupErrorClose');
+ await click('#mpLeaveRoom');
+ await until(()=>!session.room.service.getSnapshot().room,'a player can leave an older room still waiting for start');
+ assert.equal(f.native.document,title);
+ assert.equal(session.getRuntime().getSnapshot().launched,true);
+ await React.act(async()=>checkSoloWriterAvailability('th09',false));
+});
+
+test('TH09 title keeps its writer and returns the room if an old page appears during the final sync',async()=>{
+ const {f,session,title,socket,room,runtimeGeneration,verify}=await readyTh09TitleRoom();
+ assert.equal(await verify('before'),true);
+ f.syncMode='hold';
+ const starting={...room,phase:'starting',startSerial:1,runtimeGeneration};
+ await React.act(async()=>socket.message({type:'start',serial:1,room:starting}));
+ await until(()=>node('#decisionDialog').open||f.pendingSync.length,'title handoff starts');
+ if(node('#decisionDialog').open)await click('#decisionConfirm');
+ await until(()=>f.pendingSync.length===1,'waiting on the last title sync');
+ await React.act(async()=>seedLegacyRuntime('th09',35));
+ f.syncMode='auto';
+ await React.act(async()=>f.native.respond(f.pendingSync.shift()));
+ const returned=()=>socket.sent.find(m=>m.type==='run-returned'&&m.serial===1);
+ await until(()=>returned()||node('#decisionDialog').open||f.native.document!==title,'the room gets a failed start');
+ assert.equal(returned()?.launchFailed,true);
+ assert.equal(node('#decisionDialog').open,false);
+ const seats=room.seats.map(seat=>({...seat,ready:false}));
+ await React.act(async()=>socket.message({type:'state',room:{...room,seats,startSerial:1}}));
+ await until(()=>!session.room.service.getSnapshot().launchBusy,'room returned');
+ checkTitleSaveNotice();
+ assert.equal(f.native.document,title);
+ assert.equal(session.getRuntime().getSnapshot().runtimeVariant,'normal');
+ assert.equal(session.getRuntime().getSnapshot().launched,true);
+ await React.act(async()=>checkSoloWriterAvailability('th09',false));
+});
+
+test('TH09 native title room start keeps its loading cover until the gameplay path is ready',async()=>{
+ const {f,session}=await openTh09TitleNetwork();
+ const soloKey='eagler-cloud-sync-v1:lock:th09';
+ const writer=JSON.parse(f.storage.getItem(soloKey))?.token;
+ assert.ok(writer,'the ordinary title owns its save');
+ const {socket,room}=await joinTh09TitleRoom(f,session);
  await until(()=>session.room.service.getSnapshot().preparation?.status==='ready','title room resources ready',15_000);
  room.seats[1].ready=true;
  await React.act(async()=>socket.message({type:'state',room}));

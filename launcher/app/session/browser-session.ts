@@ -832,10 +832,10 @@ export function createBrowserSession({document, window, entryPath, appShellDeplo
           attempt.controller.abort(new RuntimeSessionSupersededError());
         return confirmed;
       },
-      confirmLegacyExit(_game, signal) {
+      confirmLegacyExit(_game, signal, preparingRoom) {
         return decisions.askConfirmation({
-          title: t('cloudSave.legacyExitTitle'), message: t('cloudSave.legacyExitWarning'),
-          confirmText: t('cloudSave.legacyExitContinue'), cancelText: t('action.stayInGame'),
+          title: t(preparingRoom ? 'cloudSave.legacyRoomTitle' : 'cloudSave.legacyExitTitle'), message: t('cloudSave.legacyExitWarning'),
+          confirmText: t(preparingRoom ? 'cloudSave.legacyMigrationContinue' : 'cloudSave.legacyExitContinue'), cancelText: t('action.stayInGame'),
           confirmOnEnter: false,
         }, signal);
       },
@@ -1222,6 +1222,11 @@ export function createBrowserSession({document, window, entryPath, appShellDeplo
   }
   async function launchRoom(context: RoomLaunchContext) {
     const fromTitle = snapshot.th09NetworkOverlayOpen;
+    if (fromTitle && requiredRuntime().getSnapshot().runtimeVariant === 'normal') {
+      // Older rooms may go directly from Ready to Start without a program check.
+      await requiredRuntime().checkTitleSave('verify', context.signal);
+      if (!context.isCurrent()) throw new RuntimeSessionSupersededError();
+    }
     let coldRestart = false;
     if (!fromTitle) {
       await roomPreloadTask;
@@ -1258,7 +1263,8 @@ export function createBrowserSession({document, window, entryPath, appShellDeplo
         // The ordinary TH09 title stays open while browsing rooms. Only a
         // committed transition retires that writer and its cloud journal.
         const title = localPlay;
-        await owner.sync();
+        if (owner.getSnapshot().runtimeVariant === 'normal') await owner.checkTitleSave('handoff', context.signal);
+        else await owner.sync();
         if (!context.isCurrent()) throw new RuntimeSessionSupersededError();
         if (!await owner.close({discardUnsaved:true})) throw new RuntimeSessionSupersededError();
         if (title && localPlay === title) {
@@ -1358,6 +1364,12 @@ export function createBrowserSession({document, window, entryPath, appShellDeplo
     transfer.hide();
     publish({roomLaunchStage: null, touchHelpOpen: false});
   }
+  function showTitleSaveConflict(error: unknown) {
+    if (!(error instanceof RuntimeSaveBusyError) || !titleNetwork.getSnapshot().open) return false;
+    // The relay's subsequent room-wide notice can replace a transient toast.
+    startupError.show(error.message, t('cloudSave.legacyRoomTitle'), true);
+    return true;
+  }
   async function roomOperationFailed(error: unknown, kind: 'launch' | 'check', context: RoomOperationContext) {
     if (error instanceof RuntimeSessionSupersededError || !context.isCurrent()) return;
     const reason = errorText(error), owner = requiredRuntime();
@@ -1374,6 +1386,7 @@ export function createBrowserSession({document, window, entryPath, appShellDeplo
       await finishFailedRoomOperation(); recoverRoomInstallation(context); feedback.status(t('runtime.missingResourcesLauncher')); feedback.toast(reason); return;
     }
     if (snapshot.roomLaunchStage && snapshot.playerOpen) await finishFailedRoomOperation(); else publish({roomLaunchStage: null});
+    if (showTitleSaveConflict(error)) return;
     feedback.status(reason); feedback.playerStatus(reason); feedback.toast(reason);
     const seat = roomSession?.service.getSnapshot().seat;
     startupError.show(error, seat == null ? t('runtime.multiplayerContext', {game: gameIdForProduct(context.product)}) : t('runtime.multiplayerPlayerContext', {game: gameIdForProduct(context.product), player: seat + 1}), true);
@@ -1841,6 +1854,12 @@ export function createBrowserSession({document, window, entryPath, appShellDeplo
             launched ? undefined : 'reload');
           if (launched) {
             await waitWithAbort(prepareRoomResourcePlan(operation.input), context.signal);
+            if (context.isCurrent() && context.product === 'th09mp' && titleNetwork.getSnapshot().open &&
+                owner.getSnapshot().runtimeVariant === 'normal') {
+              const state = roomSession?.service.getSnapshot();
+              const preparing = !context.agreedGeneration && state?.room?.phase === 'lobby' && !state.launchBusy;
+              await owner.checkTitleSave(preparing ? 'prepare' : 'verify', context.signal);
+            }
             return agreement;
           }
           if (owner.getSnapshot().epoch !== null) await owner.close({discardUnsaved: true});
@@ -1874,7 +1893,10 @@ export function createBrowserSession({document, window, entryPath, appShellDeplo
       if (preloaded && runtime?.getSnapshot().epoch === preloaded.epoch && !runtime.getSnapshot().launched && !runtime.getSnapshot().fileOperationBusy)
         runtime.cancel();
     },
-    preparationFailed(error, context) {if (isGameDataAcquisitionFailure(error)) recoverRoomInstallation(context); else feedback.toast(errorText(error), 4000);},
+    preparationFailed(error, context) {
+      if (isGameDataAcquisitionFailure(error)) recoverRoomInstallation(context);
+      else if (!showTitleSaveConflict(error)) feedback.toast(errorText(error), 4000);
+    },
     beginManualImport: recoverRoomInstallation,
     beforePreparationRetry() {const attempt = gameData.getSnapshot().attempt; if (attempt?.manual && attempt.continuation?.kind === 'install-only') gameData.clear();},
     launch: launchRoom, checkGame: checkRoom, beforeRoleChange: prepareRoomRoleChange,

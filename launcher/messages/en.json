@@ -2466,6 +2466,8 @@
   "cloudSave_legacyExitTitle": "Check older tabs before leaving",
   "cloudSave_legacyExitWarning": "An older single-player tab may still be loading this game. If it starts later, it could overwrite your progress with an older save. Close that tab first. You can continue if it’s already closed or only multiplayer tabs are open.",
   "cloudSave_legacyExitContinue": "Old tab closed. Save and exit",
+  "cloudSave_legacyRoomTitle": "Check older tabs before readying up",
+  "cloudSave_legacyRoomBlocked": "Multiplayer did not start. Your single-player title screen is still open and this tab still holds the save. Close any older single-player tabs, then ready up again. If the room is stuck starting, leave and rejoin.",
   "cloudSave_legacyQuitTitle": "Game ended. Check older tabs",
   "cloudSave_legacyQuitWarning": "Your progress was saved. An older single-player tab could overwrite it when it finishes loading this game. Close that tab before returning to the library. You can continue if it’s already closed or only multiplayer tabs are open.",
   "cloudSave_legacyQuitContinue": "Old tab closed. Return to library",

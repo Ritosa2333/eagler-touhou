@@ -259,7 +259,7 @@ export interface RuntimeLocalResourceProgress {
 }
 export interface RuntimeServiceOptions {
   confirmLegacyMigration?(game: GameId, signal: AbortSignal): Promise<boolean>;
-  confirmLegacyExit?(game: GameId, signal: AbortSignal): Promise<boolean>;
+  confirmLegacyExit?(game: GameId, signal: AbortSignal, preparingRoom?: boolean): Promise<boolean>;
   confirmLegacyQuit?(game: GameId, signal: AbortSignal): Promise<boolean>;
   configureDisplay?(runtime: RuntimeWindow, controls: RuntimeLauncherControlContext,
     current: () => boolean): boolean;
@@ -1812,13 +1812,27 @@ export function createRuntimeService(options: RuntimeServiceOptions) {
     try {return await step(closeStep.signal);}
     finally {closeStep = null;}
   }
-  async function saveBeforeExit(token: RuntimeSessionToken, save: () => Promise<boolean>, signal: AbortSignal) {
+  type TitleSaveStep = 'prepare' | 'verify' | 'handoff';
+  async function checkTitleSave(step: TitleSaveStep, signal: AbortSignal) {
+    const token = sessions.current();
+    if (token?.game !== 'th09' || token.runtimeVariant !== 'normal' ||
+        !snapshot.launched || !snapshot.ready || closing || signal.aborted) throw new RuntimeSessionSupersededError();
+    const checked = await saveBeforeExit(token, async () => {
+      if (step === 'handoff') await sync();
+      return !signal.aborted;
+    }, signal, step);
+    if (!checked || signal.aborted || closing || !snapshot.ready || !snapshot.launched) throw new RuntimeSessionSupersededError();
+    assertCurrent(token); assertSoloWriter();
+  }
+  async function saveBeforeExit(token: RuntimeSessionToken, save: () => Promise<boolean>, signal: AbortSignal, title?: TitleSaveStep) {
     const writer = saveWriter, tabs = writer?.olderTabs, game = snapshot.game;
     if (!snapshot.launched || snapshot.fileOnly || !game || !writer || !tabs || !options.confirmLegacyExit)
       return save();
 
     // Older pages can read files first and acquire the product lock only
     // after this page releases it. Keep both locks through consent and sync.
+    // Preparing the room leaves the title open. Only a committed handoff
+    // syncs it, after the player has already reviewed any older tabs.
     let saved = false;
     for (;;) {
       let ids: string[] | null;
@@ -1831,11 +1845,14 @@ export function createRuntimeService(options: RuntimeServiceOptions) {
       if (!sessions.isCurrent(token) || !snapshot.ready) return false;
       if (!writer.assert()) return saved || save();
       if (ids?.length === 0) {
-        if (saved) return true;
+        if (saved || title === 'prepare' || title === 'verify') return true;
       } else {
+        // Never hold the other players at the synchronized start for a dialog.
+        if (title === 'verify' || title === 'handoff')
+          throw new RuntimeSaveBusyError(options.translate('cloudSave.legacyRoomBlocked'));
         const linked = linkAbortSignals(writer.signal, signal);
         try {
-          if (!await options.confirmLegacyExit(game, linked.signal) || !sessions.isCurrent(token) || !snapshot.ready) return false;
+          if (!await options.confirmLegacyExit(game, linked.signal, title === 'prepare') || !sessions.isCurrent(token) || !snapshot.ready) return false;
         } finally {linked.dispose();}
         // An unavailable lease store cannot prevent an explicit save and exit.
         if (!ids) return save();
@@ -2049,7 +2066,7 @@ export function createRuntimeService(options: RuntimeServiceOptions) {
   host.__eaglerUploadTh09ReplayV1 = uploadTh09Replay;
   host.__eaglerCaptureReplayV1=captureReplay;
   host.addEventListener('message', onMessage); frame.addEventListener('load', onLoad);
-  return Object.freeze({ requestReplayUpload, prepare, prepareWithReady, checkPreparedCodeUpdate, prepareRoomPreview, configurePreparedRoom, returnToRoom, launch, checkMultiplayer, sync, close, cancel, dispose, disposeDetachedFrame, withFileSession, send: request, cancelTitleNetwork, postInput, spectatorRoomState, getInputContext, getMidiEventContext, getLauncherControlContext, extendOggResources, openRoomSocket,
+  return Object.freeze({ requestReplayUpload, prepare, prepareWithReady, checkPreparedCodeUpdate, prepareRoomPreview, configurePreparedRoom, returnToRoom, launch, checkMultiplayer, sync, close, cancel, dispose, disposeDetachedFrame, withFileSession, send: request, cancelTitleNetwork, checkTitleSave, postInput, spectatorRoomState, getInputContext, getMidiEventContext, getLauncherControlContext, extendOggResources, openRoomSocket,
     getRoomHud, setAudioLevels: audioMix.set,
     getSnapshot: () => snapshot, getNetworkSnapshot: () => network.snapshot(),
     subscribe: (listener: () => void) => { listeners.add(listener); return () => { listeners.delete(listener); }; },
