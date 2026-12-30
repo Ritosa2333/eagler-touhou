@@ -95,6 +95,60 @@ static void awaitCallback(AudioDevice& device) {
     assert(frames(device) > before);
 }
 
+#if defined(CHECK_TH15) || defined(TH16_HAS_SDL)
+// Both voices have a single marker at frame 512. Interrupt the track halfway
+// through a mixer read-ahead while another voice keeps its own cursor.
+static void checkSeek(AudioDevice& device) {
+    const auto fire = [&] {
+#ifdef CHECK_TH15
+        device.sound_stop(0);
+        device.sound_position(0, 0);
+        device.sound_play(0, 0);
+#else
+        auto& fx = device.sfx_output();
+        fx.stop(0);
+        fx.set_position(0, 0);
+        fx.play(0, 0);
+#endif
+    };
+    const auto seek = [&](unsigned frame) {
+#ifdef CHECK_TH15
+        assert(device.seek_music((frame + .25) / 44100));
+#else
+        th16::BgmEntry entry{"probe.wav", 44, 4096, 0, 4096};
+        device.music_output().seek(entry, frame * 4);
+#endif
+    };
+    float pcm[2 * 1024]{};
+    // Leave the marker pending in a pitch-enabled resampler, then move
+    // to silence. Even the first frame must belong to the new position.
+    seek(0);
+    assert(device.mix(pcm, 513));
+    seek(0);
+    assert(device.mix(pcm, 1) && pcm[0] == 0 && pcm[1] == 0);
+    fire();
+    assert(device.mix(pcm, 32));
+    seek(32);
+    seek(512);
+    assert(device.mix(pcm, 700));
+    auto marker = [&](int frame) {
+        // Pitch-enabled voices have one extra frame of resampler latency.
+        return std::max(pcm[frame * 2], pcm[frame * 2 + 2]) > .01f;
+    };
+    assert(marker(0));   // new track position, no stale frames
+    assert(marker(480)); // effect was already 32 frames in
+#ifdef CHECK_TH15
+    device.stop_music();
+#else
+    device.music_output().stop(true);
+#endif
+    fire();
+    assert(device.mix(pcm, 768) && marker(512));
+    fire();
+    assert(device.mix(pcm, 1024) && marker(512));
+}
+#endif
+
 #if defined(CHECK_TH15)
 static void retryMusic(AudioDevice& device, bool damaged) {
     const auto directory = "th15-missing-" + std::to_string(SDL_GetTicksNS());
@@ -130,7 +184,7 @@ static void retryMusic(AudioDevice& device, bool damaged) {
     device.pause_music(false);
     assert(device.mix(pcm, 64));
     assert(*std::max_element(pcm, pcm + 128) > 0.1f);
-    device.stop_music();
+    checkSeek(device);
 }
 #elif defined(TH16_HAS_SDL)
 static void retryMusic(AudioDevice& device, bool fallback) {
@@ -173,7 +227,7 @@ static void retryMusic(AudioDevice& device, bool fallback) {
     output.resume();
     assert(device.mix(pcm, 64));
     assert(*std::max_element(pcm, pcm + 128) > 0.1f);
-    output.stop(true);
+    checkSeek(device);
 }
 #endif
 
