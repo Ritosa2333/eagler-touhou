@@ -48,6 +48,7 @@ extension _RoomMessages on RoomController {
           return;
         }
         game = next;
+        _recoveryToken = null;
         _gameStart = null;
         _preparedGeneration = null;
         _nativePairOnly = false;
@@ -211,6 +212,14 @@ extension _RoomMessages on RoomController {
     }
     if (raw['type'] == 'state') {
       final capabilities = raw['roomDirectory'];
+      // Only the personal state carries a binding. Ordinary broadcasts must
+      // not erase it, and an older Relay must not inherit a previous one.
+      if (!connected || capabilities != null) {
+        _recoveryToken = switch (capabilities) {
+          {'recoveryToken': final String token} => token,
+          _ => null,
+        };
+      }
       if (capabilities is Map && capabilities['runReturn'] == true) {
         _supportsRunReturn = true;
       }

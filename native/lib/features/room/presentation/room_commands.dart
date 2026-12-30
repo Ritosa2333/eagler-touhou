@@ -1,6 +1,17 @@
 part of 'room_controller.dart';
 
 extension RoomCommands on RoomController {
+  ({RoomRelay relay, String token})? get disconnectedSeat {
+    final token = _recoveryToken;
+    if (connection != RoomConnection.reconnecting ||
+        snapshot?.waiting != true ||
+        localSeat == null ||
+        token == null) {
+      return null;
+    }
+    return (relay: _relay, token: token);
+  }
+
   // A watch connection consumes the spectator stream, not a player link.
   bool get _unsupportedTransport {
     final seats = snapshot?.seats;

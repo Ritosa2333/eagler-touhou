@@ -68,7 +68,6 @@ class RoomPage extends StatefulWidget {
 
 class _RoomPageState extends State<RoomPage> {
   RoomSession? _session;
-  ({int revision, LobbyMembership member})? _confirmedMembership;
   bool _leaving = false;
   bool _launching = false;
   String? _roomGeneration;
@@ -102,11 +101,7 @@ class _RoomPageState extends State<RoomPage> {
   }
 
   void _connectRoom() {
-    if (!mounted || _leaving) return;
-    if (_session != null) {
-      _rememberMembership();
-      return;
-    }
+    if (!mounted || _leaving || _session != null) return;
     final directory = widget.directory;
     final relay = directory.roomRelay;
     if (relay == null ||
@@ -114,6 +109,7 @@ class _RoomPageState extends State<RoomPage> {
         !relay.products.containsKey(widget.request.game.multiplayerProduct)) {
       return;
     }
+    directory.cancelPendingDeparture();
     final account = widget.account;
     final room = RoomSession(
       relay: relay,
@@ -138,9 +134,7 @@ class _RoomPageState extends State<RoomPage> {
         }
       },
     );
-    room
-      ..addListener(_rememberMembership)
-      ..addListener(_onRoomStart);
+    room.addListener(_onRoomStart);
     setState(() => _session = room);
     room.start();
   }
@@ -157,8 +151,7 @@ class _RoomPageState extends State<RoomPage> {
     widget.directory.removeListener(_connectRoom);
     widget.account.removeListener(_accountChanged);
     _session
-      ?..removeListener(_rememberMembership)
-      ..removeListener(_onRoomStart)
+      ?..removeListener(_onRoomStart)
       ..dispose();
     _voice.dispose();
     super.dispose();

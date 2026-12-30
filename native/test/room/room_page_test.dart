@@ -19,8 +19,8 @@ import 'package:touhouonline/l10n/strings.dart';
 import 'package:touhouonline/app/launcher_navigation.dart';
 import 'package:touhouonline/features/library/presentation/game_artwork.dart';
 import 'package:touhouonline/features/lobby/presentation/lobby_directory.dart';
-import 'package:touhouonline/features/lobby/presentation/lobby_state.dart';
 import 'package:touhouonline/features/lobby/domain/lobby_models.dart';
+import 'package:touhouonline/features/lobby/domain/lobby_repository.dart';
 import 'package:touhouonline/shared/domain/room_common.dart';
 import 'package:touhouonline/features/lobby/presentation/lobby_page.dart';
 import 'package:touhouonline/features/room/presentation/room_page.dart';
@@ -203,34 +203,58 @@ class _RoomDirectory extends LobbyDirectory {
   );
 }
 
-class _RecoveryDirectory extends _RoomDirectory {
-  _RecoveryDirectory(super.address);
+class _RecoveryRelay implements LobbyRepository, LobbyChannel {
+  _RecoveryRelay(this.address);
 
-  final releases = <String?>[];
-  LobbyMembership? membership;
-
-  void publish(String token) {
-    occupied = '4157';
-    membership = (product: 'th06mp', code: '4157', token: token);
-    notifyListeners();
-  }
+  final Uri address;
+  final _updates = StreamController<Map<String, dynamic>>();
+  final releases = <String>[];
 
   @override
-  LobbyViewState get viewState => LobbyLive(
-    LobbyListing(membership: membership, supportsMembershipRelease: true),
+  Future<LobbyManifest> readManifest() async => LobbyManifest(
+    gameIds: const {'th06'},
+    relays: [address.toString()],
   );
 
   @override
-  bool get canReleaseMembership => membership != null;
+  Future<String> member() async => 'test-room-member';
 
   @override
-  Future<LobbyReleaseResult> releaseMembership() async {
-    releases.add(membership?.token);
-    membership = null;
-    occupied = null;
-    notifyListeners();
-    return LobbyReleaseResult.released;
+  Future<LobbyChannel> connect(Uri relay, {required String member}) async {
+    publish(null);
+    return this;
   }
+
+  @override
+  Stream<Map<String, dynamic>> get frames => _updates.stream;
+
+  void publish(
+    String? token, {
+    String code = '4157',
+    String product = 'th06mp',
+  }) {
+    _updates.add({
+      'type': 'directory',
+      'version': 1,
+      'rooms': [],
+      'globalRoomCodes': true,
+      'membershipRecovery': true,
+      if (token != null)
+        'mine': {'product': product, 'code': code, 'recoveryToken': token},
+    });
+  }
+
+  @override
+  void requestRefresh(String product) {}
+
+  @override
+  void requestRelease(String recoveryToken) {
+    releases.add(recoveryToken);
+    publish(null);
+  }
+
+  @override
+  Future<void> close() => _updates.close();
 }
 
 Future<void> _until(WidgetTester tester, bool Function() condition) async {
@@ -398,7 +422,20 @@ void main() {
     });
   }
 
-  for (final situation in ['same', 'before', 'after', 'removed']) {
+  for (final situation in [
+    'same',
+    'before',
+    'after',
+    'removed',
+    'late',
+    'after leaving',
+    'transitional binding',
+    'transitional until after leaving',
+    'first binding replaced',
+    'other room',
+    'other title',
+    'legacy',
+  ]) {
     testWidgets('leaving a disconnected room checks membership ($situation)', (
       tester,
     ) async {
@@ -406,10 +443,23 @@ void main() {
       final server = (await tester.runAsync(
         () async => _RoomServer(
           await HttpServer.bind(InternetAddress.loopbackIPv4, 0),
-          fixture,
+          {
+            'state': {
+              ...fixture['state'] as Map<String, dynamic>,
+              'roomDirectory': {
+                'version': 1,
+                if (situation != 'legacy') 'recoveryToken': 'original',
+              },
+            },
+          },
         ),
       ))!;
-      final directory = _RecoveryDirectory(server.address);
+      final relay = _RecoveryRelay(server.address);
+      final directory = LobbyDirectory(
+        [_game],
+        repository: relay,
+        origin: Uri.http('127.0.0.1:${server.address.port}'),
+      );
       final strings = lookupLauncherStrings(
         LauncherLanguage.simplifiedChinese.locale,
       );
@@ -427,21 +477,49 @@ void main() {
           await tester.runAsync(() async {
             await _enter(tester, strings);
             expect(online, findsOneWidget);
-            directory.publish('original');
-            if (situation == 'before') directory.publish('other-session');
+            if (situation != 'late' && situation != 'after leaving') {
+              relay.publish(
+                switch (situation) {
+                  'transitional binding' ||
+                  'transitional until after leaving' => 'temporary',
+                  'first binding replaced' => 'other-session',
+                  _ => 'original',
+                },
+                code: situation == 'other room' ? '9154' : '4157',
+                product: situation == 'other title' ? 'th10mp' : 'th06mp',
+              );
+              await _until(tester, () => directory.canReleaseMembership);
+            }
+            if (situation == 'before') relay.publish('other-session');
+            if (situation == 'transitional binding') relay.publish('original');
             await server.clients.single.close(
               situation == 'removed' ? 4010 : 1000,
             );
             await _until(tester, () => online.evaluate().isEmpty);
-            if (situation == 'after') directory.publish('other-session');
-            expect(directory.releases, isEmpty);
+            if (situation == 'after') relay.publish('other-session');
+            if (situation == 'late') relay.publish('original');
+            await tester.pump();
+            expect(relay.releases, isEmpty);
             await tester.binding.handlePopRoute();
             await _until(
               tester,
               () => find.byType(RoomPage).evaluate().isEmpty,
             );
           });
-          expect(directory.releases, [if (situation == 'same') 'original']);
+          if (situation.endsWith('after leaving')) {
+            relay.publish('original');
+            await tester.pump();
+          }
+          expect(relay.releases, [
+            if (const {
+              'same',
+              'late',
+              'after leaving',
+              'transitional binding',
+              'transitional until after leaving',
+            }.contains(situation))
+              'original',
+          ]);
           expect(server.requests, hasLength(1));
         }, _WebSocketOverride());
       } finally {

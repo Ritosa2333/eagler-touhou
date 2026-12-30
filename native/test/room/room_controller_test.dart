@@ -1626,6 +1626,58 @@ void main() {
     }
   });
 
+  test('a disconnected seat uses only its own admission binding', () async {
+    final (:controller, :repository) = _make();
+    final first = await _open(controller, repository);
+    final room = _room(seats: ['fixture-host-id', _me]);
+    first.incoming.add({
+      'type': 'state',
+      'room': room,
+      'roomDirectory': {'recoveryToken': 'original'},
+    });
+    _state(first, room); // Shared updates have no private fields.
+    await _settle();
+    expect(controller.disconnectedSeat, isNull);
+    await first.drop();
+    expect(controller.disconnectedSeat?.token, 'original');
+
+    controller.reconnect();
+    await _settle();
+    final second = repository.channels.last;
+    _state(second, room); // No token from an older Relay.
+    await _settle();
+    await second.drop();
+    expect(controller.disconnectedSeat, isNull);
+  });
+
+  test('a redirect cannot reuse the previous title binding', () async {
+    final (:controller, :repository) = _make();
+    final first = await _open(controller, repository);
+    final room = _room(seats: ['fixture-host-id', _me]);
+    first.incoming.add({
+      'type': 'state',
+      'room': room,
+      'roomDirectory': {'recoveryToken': 'original'},
+    });
+    first.incoming.add({
+      'type': 'room-product',
+      'product': 'th10mp',
+      'code': '4157',
+    });
+    await _settle();
+    expect(controller.game, _other);
+    expect(controller.disconnectedSeat, isNull);
+    final second = repository.channels.last;
+    second.incoming.add({
+      'type': 'state',
+      'room': room,
+      'roomDirectory': {'recoveryToken': 'fresh-token'},
+    });
+    await _settle();
+    await second.drop();
+    expect(controller.disconnectedSeat?.token, 'fresh-token');
+  });
+
   test('a missed start resumes only a seated player on the matching build', () async {
     final (:controller, :repository) = _make();
     final first = await _open(controller, repository);

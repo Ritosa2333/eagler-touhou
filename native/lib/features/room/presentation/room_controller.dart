@@ -57,6 +57,7 @@ class RoomController extends ChangeNotifier {
   bool _admitted = false;
   String? _roomInstance;
   String? _snapshotProduct;
+  String? _recoveryToken;
   // A connection attempt is in flight.
   bool _connecting = false;
   bool _wantWatch;

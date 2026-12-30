@@ -1,40 +1,16 @@
 part of 'room_page.dart';
 
 extension on _RoomPageState {
-  // Directory updates can precede or follow the room snapshot. Only bind a
-  // membership observed while seated. A replacement in the same room cannot
-  // take over this binding until the room confirms the new seat.
-  void _rememberMembership() {
-    final room = _session;
-    final member = widget.directory.viewState.membership;
-    if (room == null ||
-        !room.connected ||
-        room.localSeat == null ||
-        member == null ||
-        member.token == null ||
-        member.code != room.code ||
-        member.product != room.game.multiplayerProduct ||
-        member == _confirmedMembership?.member ||
-        room.seatRevision == _confirmedMembership?.revision) {
-      return;
-    }
-    _confirmedMembership = (revision: room.seatRevision, member: member);
-  }
-
   void _releaseDisconnectedSeat() {
     final room = _session;
-    final member = _confirmedMembership?.member;
-    final directory = widget.directory;
-    if (room?.connection == RoomConnection.reconnecting &&
-        room?.snapshot?.waiting == true &&
-        room?.localSeat != null &&
-        member != null &&
-        directory.canReleaseMembership &&
-        directory.viewState.membership == member) {
-      // A disconnect already closed the room socket. Send the explicit
-      // departure over the directory without waiting for a new connection.
-      unawaited(directory.releaseMembership());
-    }
+    if (room == null) return;
+    final seat = room.disconnectedSeat;
+    if (seat == null) return;
+    widget.directory.releaseDisconnectedSeat(seat.relay, (
+      product: room.game.multiplayerProduct,
+      code: room.code,
+      token: seat.token,
+    ));
   }
 
   Widget _actions(

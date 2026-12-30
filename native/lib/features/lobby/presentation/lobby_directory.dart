@@ -59,6 +59,11 @@ class LobbyDirectory extends ChangeNotifier {
   Future<LobbyReleaseResult> releaseMembership() =>
       controller.releaseMembership();
 
+  void releaseDisconnectedSeat(RoomRelay relay, LobbyMembership seat) =>
+      controller.releaseDisconnectedSeat(relay, seat);
+
+  void cancelPendingDeparture() => controller.cancelPendingDeparture();
+
   void filterGame(String? gameId) => controller.filterGame(gameId);
 
   void refresh() => controller.refresh();

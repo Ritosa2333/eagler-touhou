@@ -242,6 +242,67 @@ void main() {
   });
 
   group('release membership', () {
+    for (final change in [
+      'another member',
+      'another Relay',
+      'another session',
+      'another room',
+      'unsupported',
+      'reenter',
+      'expired',
+      'offline',
+    ]) {
+      testWidgets('a late directory cannot evict a new seat ($change)', (
+        tester,
+      ) async {
+        final repository = _FakeRepository();
+        final controller = _make(repository)..start();
+        await tester.pump();
+        final channel = repository.channels.single;
+        channel.incoming.add(_directory());
+        await tester.pump();
+        final relay = controller.roomRelay!;
+        controller.releaseDisconnectedSeat(
+          (
+            endpoint: change == 'another Relay'
+                ? Uri.parse('wss://other.example/room')
+                : relay.endpoint,
+            origin: relay.origin,
+            member: change == 'another member'
+                ? 'replacement-member'
+                : relay.member,
+            products: relay.products,
+          ),
+          (product: 'th06mp', code: '4162', token: _token),
+        );
+        switch (change) {
+          case 'another session':
+            channel.incoming.add(_directory(mine: _membership('new-binding')));
+          case 'another room':
+            channel.incoming.add(
+              _directory(mine: {..._membership(_token), 'code': '9012'}),
+            );
+          case 'unsupported':
+            channel.incoming.add(_directory(recovery: false));
+          case 'reenter':
+            controller.cancelPendingDeparture();
+          case 'expired':
+            await tester.pump(const Duration(seconds: 9));
+          case 'offline':
+            unawaited(channel.incoming.close());
+            await tester.pump();
+            await tester.pump(const Duration(seconds: 3));
+        }
+        await tester.pump();
+        final latest = repository.channels.last;
+        latest.incoming.add(_directory(mine: _membership(_token)));
+        await tester.pump();
+        expect(channel.releases, isEmpty);
+        expect(latest.releases, isEmpty);
+        expect(controller.canReleaseMembership, isTrue);
+      });
+    }
+
     test('released when the Relay drops the membership', () async {
       final repository = _FakeRepository();
       final controller = _make(repository);
