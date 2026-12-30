@@ -26,7 +26,11 @@
 #endif
 #ifdef EAGLER_NATIVE_TOUCH
 #include <eagler/input/NativeTouch.hpp>
+#ifdef __ANDROID__
 #include "TouchHost.hpp"
+#else
+#include <eagler/audio/LauncherVolume.hpp>
+#endif
 #endif
 #include <charconv>
 #include <cstdint>
@@ -393,8 +397,13 @@ int main(int argc,char** argv){
     configure_egl();
 #endif
 #ifdef EAGLER_NATIVE_TOUCH
+#ifdef __ANDROID__
     initialize_android_touch(set_touch_volume);
+#endif
     if(!eagler::touch::Configure(options.touch_config.u8string().c_str()))return 2;
+#ifndef __ANDROID__
+    eagler::audio::LauncherVolume::BindTouch<set_touch_volume>();
+#endif
 #endif
 #ifdef __ANDROID__
     playerfront::requested=options.player_front&&options.replay.empty()&&
