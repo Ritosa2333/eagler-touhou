@@ -37,6 +37,80 @@ void keyboard() {
     }
 }
 
+void roomShortcuts() {
+    // All six physical shortcuts map to Z so the test also covers a second
+    // source holding that action while a command is active.
+    LauncherKeyboard keys("0 6 64 29 0 0 65 29 0 0 66 29 0 0 67 29 0 0 68 29 0 0 69 29 0 0");
+    struct Room {
+        bool open, can_save_replay, can_control_spectator;
+        bool exiting = false, uploading = false;
+    };
+    const Room title{}, player{true,true,false}, viewer{true,false,true}, playback{true,false,false};
+    bool physical[SDL_SCANCODE_COUNT]{};
+    struct Case {
+        Room room;
+        bool managed;
+        bool available[6]; // F7 save, F8 picker, F9 leave, F10–12 spectator controls
+    };
+    const Case cases[]{
+        {title, false, {false,true}},
+        {title, true, {}},
+        {player, true, {true,false,true}},
+        {viewer, true, {false,false,true,true,true,true}},
+        {playback, false, {false,false,true}},
+        {{true,true,false,true,false}, true, {}}, // already exiting
+        {{true,true,false,true,true}, true, {true,false,true}}, // uploading
+    };
+    for (const auto& test : cases) {
+        for (int i = 0; i < 6; ++i) {
+            const auto key = SDL_Scancode(SDL_SCANCODE_F7 + i);
+            SDL_Event e{};
+            e.type = SDL_EVENT_KEY_DOWN;
+            e.key.scancode = key;
+            physical[key] = true;
+            auto command = SDL_SCANCODE_UNKNOWN;
+            const bool consumed = test.available[i];
+            auto read = [&]{ return test.room; };
+            assert(keys.RoomShortcut(e, test.managed, read, command) == consumed);
+            if (!consumed) keys.Handle(e);
+            assert(command == (consumed ? key : SDL_SCANCODE_UNKNOWN));
+            assert(keys.Sample(physical, true)[SDL_SCANCODE_Z] == !consumed);
+            command = SDL_SCANCODE_UNKNOWN;
+            e.key.repeat = true;
+            SDL_Event lost{};
+            lost.type = SDL_EVENT_WINDOW_FOCUS_LOST;
+            keys.Handle(lost);
+            // Neither repeat nor release may reconsider command availability.
+            auto changed = []() -> Room { assert(false); return {}; };
+            assert(keys.RoomShortcut(e, !test.managed, changed, command) == consumed);
+            assert(command == SDL_SCANCODE_UNKNOWN);
+            assert(keys.Sample(physical)[SDL_SCANCODE_Z] == !consumed);
+            physical[SDL_SCANCODE_Z] = true;
+            assert(keys.Sample(physical)[SDL_SCANCODE_Z]);
+            physical[SDL_SCANCODE_Z] = false;
+            physical[key] = false;
+            e.type = SDL_EVENT_KEY_UP;
+            assert(keys.RoomShortcut(e, !test.managed, changed, command) == consumed);
+            assert(!keys.Sample(physical)[SDL_SCANCODE_Z]);
+        }
+    }
+
+    // Chat can consume release. A new, short F7 tap in playback still maps
+    // to Z once even with both edges before sampling.
+    SDL_Event e{};
+    e.type = SDL_EVENT_KEY_DOWN;
+    e.key.scancode = SDL_SCANCODE_F7;
+    auto command = SDL_SCANCODE_UNKNOWN;
+    assert(keys.RoomShortcut(e, true, [&]{ return player; }, command));
+    assert(!keys.RoomShortcut(e, true, [&]{ return playback; }, command));
+    keys.Handle(e);
+    e.type = SDL_EVENT_KEY_UP;
+    assert(!keys.RoomShortcut(e, true, [&]{ return playback; }, command));
+    keys.Handle(e);
+    assert(keys.Sample(physical)[SDL_SCANCODE_Z]);
+    assert(!keys.Sample(physical)[SDL_SCANCODE_Z]);
+}
+
 void textInput() {
     LauncherKeyboard keys("0 1 13 29 0 0"); // J -> Z
     bool physical[SDL_SCANCODE_COUNT]{};
@@ -175,6 +249,7 @@ void fullscreen() {
 
 int main() {
     keyboard();
+    roomShortcuts();
     textInput();
     gamepad();
 #ifndef _WIN32

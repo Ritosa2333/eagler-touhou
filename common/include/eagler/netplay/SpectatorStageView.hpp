@@ -56,12 +56,13 @@ public:
         return playback.Control(Action::Seek, frame);
     }
     void Clear() {run_.clear(); report_.clear(); revision_ = 0;}
-private:
+    // Query control availability without creating a report or advancing its revision.
     static bool Usable(const SpectatorStagePlayback& playback) {
         const auto& segments = playback.History().Segments();
         return playback.Ready() && playback.Initialized() && !playback.Failed() && !segments.empty() &&
             playback.Position() >= segments.front().checkpoint.frame;
     }
+private:
     void Number(std::uint32_t value) {report_ += std::to_string(value);}
     void Field(const char* name, std::uint32_t value) {report_ += ",\""; report_ += name; report_ += "\":"; Number(value);}
     void Flag(const char* name, bool value) {report_ += ",\""; report_ += name; report_ += value ? "\":true" : "\":false";}

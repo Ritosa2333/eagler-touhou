@@ -75,6 +75,36 @@ public:
         return shortcuts_[key];
     }
 
+    // Decide ownership at key-down. An inactive command is a gameplay key
+    // even if its command becomes available before the player lets go.
+    template<class ReadRoom>
+    bool RoomShortcut(const SDL_Event& event, bool managed, ReadRoom readRoom, SDL_Scancode& command) {
+        if (event.type != SDL_EVENT_KEY_DOWN && event.type != SDL_EVENT_KEY_UP) return false;
+        const auto key = event.key.scancode;
+        if (key < SDL_SCANCODE_F7 || key > SDL_SCANCODE_F12) return false;
+        if (event.type == SDL_EVENT_KEY_UP) {
+            const bool consumed = shortcuts_[key];
+            shortcuts_[key] = false;
+            return consumed;
+        }
+        if (event.key.repeat) return shortcuts_[key];
+
+        // Chat may have consumed the previous release.
+        shortcuts_[key] = false;
+        const auto room = readRoom();
+        if (room.exiting && !room.uploading) return false;
+        const bool available = room.open
+            ? key == SDL_SCANCODE_F9 ||
+              (key == SDL_SCANCODE_F7 && room.can_save_replay) ||
+              (key >= SDL_SCANCODE_F10 && room.can_control_spectator)
+            : key == SDL_SCANCODE_F8 && !managed;
+        if (!available) return false;
+        pressed_[key] = false;
+        shortcuts_[key] = true;
+        command = key;
+        return true;
+    }
+
     // A text box can take over a key already held, or close in the same
     // event batch as a new press. Block the physical source before remapping.
     void CaptureTextInput(const bool* physical) {
@@ -92,7 +122,9 @@ public:
 
     void Clear() {
         pressed_.fill(false);
-        shortcuts_.fill(false);
+        // A room command may itself change scenes and clear game input
+        // while the physical function key is still held.
+        shortcuts_[SDL_SCANCODE_RETURN] = shortcuts_[SDL_SCANCODE_KP_ENTER] = false;
         textKeys_.fill(false);
         seats_[0] = seats_[1] = 0;
     }
