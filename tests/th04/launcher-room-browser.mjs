@@ -21,6 +21,14 @@ async function open(seat,url){
   await page.evaluateOnNewDocument(()=>{addEventListener('message',e=>{if(e.data?.protocol==='eagler-touhou/1')window.recordRuntimeEvent(e.data);});});
   await navigate(page,url);return page;
 }
+async function installRoomGame(page){
+  const install='.game-install-dialog [data-install-action="download"]:enabled';
+  await page.waitForSelector(install,{visible:true});
+  await page.evaluate(()=>document.querySelector('.game-install-dialog .install-resource-music [aria-checked="true"]')?.click());
+  await page.click(install);
+  await page.waitForSelector('.game-install-dialog',{hidden:true});
+  await wait(()=>page.evaluate(()=>!document.querySelector('#mpRoomResourceCancel:not([hidden])')),'main room install');
+}
 async function wait(check,label,ms=120000){const until=Date.now()+ms;let lastLog=0;while(Date.now()<until){
   for(const page of pages)await page.evaluate(()=>{document.querySelector('#decisionDialog[open] #decisionConfirm')?.click();document.querySelector('#touchHelpClose')?.click();});
   if(await check())return;
@@ -37,16 +45,32 @@ try{
   await host.waitForSelector('#roomDialog[open]');await host.select('#gameSelect','th04mp');await host.click('#submitRoom');
   await host.waitForSelector('#mpRoomCode',{timeout:45000});const code=await host.$eval('#mpRoomCode',e=>e.textContent);
   console.log('Created through main lobby',code);
+  if(round==='check')await installRoomGame(host);
   const joinUrl=base+'?'+new URLSearchParams({game:'th04mp',mpRoom:code,lobbyAction:'join',test:'th04'});
   const guest=pages[1]??await open(1,joinUrl);if(round!=='check')await navigate(guest,joinUrl);
   await guest.waitForSelector('#mpSeatStage',{timeout:45000});
+  if(round==='check')await installRoomGame(guest);
   for(const [seat,page] of pages.entries()){
     const join=await page.$('[data-mp-seat-drop="'+seat+'"] button');
     if(join&&await join.evaluate(e=>!e.closest('[hidden]')&&!e.disabled))await join.click();
   }
   }
   await wait(async()=>{const e=events.flat().filter(e=>e.event==='error');if(e.length)throw Error(JSON.stringify(e));return(await Promise.all(pages.map(page=>page.evaluate(()=>document.querySelector('#mpReady')?.disabled===false)))).every(Boolean);},'main room preparation');
-  assert(await host.$eval('#mpRoomChallengeToggle',e=>!!e.closest('[hidden]')),'unsupported challenge rules must not be offered');
+  const challenge=round==='match-2';
+  await host.click('#roomWorkspaceTab-game');
+  await host.waitForSelector('#mpRoomChallengeToggle:enabled',{visible:true});
+  assert.equal(await host.$eval('#mpRoomChallengeToggle',e=>e.getAttribute('aria-checked')),'false');
+  for(const enabled of round==='check'?[false,true,false]:[challenge]){
+    if(await host.$eval('#mpRoomChallengeToggle',e=>e.getAttribute('aria-checked'))!==String(enabled))
+      await host.click('#mpRoomChallengeToggle');
+    await wait(async()=>(await Promise.all(pages.map(page=>page.$eval('#mpRoomChallengeToggle',
+      (button,value)=>button.getAttribute('aria-checked')===String(value)&&!document.querySelector('#mpReady').disabled,enabled)))).every(Boolean),'shared TH04 challenge setting');
+    for(const field of ['#mpPc98InitialSpares','#mpPc98InitialBombs'])
+      assert.equal(await host.$eval(field,e=>e.disabled),enabled);
+    assert.equal(await host.$('#mpChallengeKeepBullets'),null);
+    console.log('PASS challenge mode in both seats',enabled);
+  }
+  await host.click('#roomWorkspaceTab-chat');
   if(round==='check'){
     await host.click('[data-mp-seat="0"] .mp-seat-edit');await host.waitForSelector('#mpCheckGame',{visible:true});await host.click('#mpCheckGame');
     await wait(async()=>{const failure=events[0].find(e=>e.event==='error');if(failure)throw Error(JSON.stringify(failure));return events[0].some(e=>e.event==='first-frame');},'main room real native preflight');
@@ -57,6 +81,11 @@ try{
   for(const page of pages)await page.click('#mpReady');
   await host.waitForFunction(()=>document.querySelector('#mpStartGame')?.disabled===false,{timeout:30000});
   await host.click('#mpStartGame');
+  await wait(async()=>events.every(list=>list.some(e=>e.command==='launch')),'both game launches');
+  for(const [seat,list] of events.entries()){
+    const config=list.findLast(e=>e.command==='configure'&&e.options?.netplayPlayer===seat);
+    assert.equal(config?.options.netplayChallengeMode,challenge);
+  }
   await wait(async()=>{const e=events.flat().filter(e=>e.event==='error');if(e.length)throw Error(JSON.stringify(e));return events.every(list=>list.some(e=>e.event==='first-frame'));},'main room native launch');
   const frames=pages.map(page=>page.frames().find(f=>/th04.html.*runtimeEpoch=/.test(f.url())));
   for(const frame of frames)assert(await frame.evaluate(()=>!!document.querySelector('canvas')&&!document.querySelector('.masthead,.mode-nav')),'managed room uses the launcher game surface');
@@ -64,6 +93,11 @@ try{
   await wait(async()=>{const states=await Promise.all(frames.map(frame=>frame.evaluate(async()=>{const m=await import('./netplay/room.js');return m.managedAPI.health();})));return states.every(s=>s.confirmed>=120&&s.frames>0);},'main room confirmed gameplay');
   await wait(async()=>(await Promise.all(pages.map(page=>page.evaluate(()=>{const e=document.querySelector('.room-workspace-preparation');return !e||e.hidden})))).every(Boolean),'main room loading cover must close',10000);
   await wait(async()=>(await Promise.all(frames.map(frame=>frame.evaluate(async()=>{const m=await import('./netplay/room.js');const music=m.managedAPI.health().music;if(music?.error)throw Error(music.error);return music?.status?.startsWith('原版 FM：');})))).every(Boolean),'both players hear original music',30000);
+  for(const frame of frames){
+    const counts=await frame.evaluate(async()=>(await import('./netplay/room.js')).managedAPI.health().challenge);
+    if(challenge)assert(counts?.length===pages.length&&counts.every(Number.isInteger));
+    else assert.equal(counts,null);
+  }
   for(const [seat,page] of pages.entries())await page.screenshot({path:resolve(out,'player-'+seat+'.png')});
   for(const frame of frames)assert(await frame.$('#pc98-game-fps'),'game FPS counter appears during multiplayer');
   if(touchTest && round==='match-1'){

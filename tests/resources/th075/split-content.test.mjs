@@ -8,7 +8,7 @@ import {join, basename} from 'node:path';
 import {execFileSync} from 'node:child_process';
 import {fileURLToPath} from 'node:url';
 import {createServer} from 'node:http';
-import {CONTENT_SCHEMA, RESOURCE_SCHEMA, gameplayIdentity, validateResourceIndex, resourceFileName, openContentBundle} from '../../../ports/th075-mp/portable/content-bundle.mjs';
+import {CONTENT_SCHEMA, RESOURCE_SCHEMA, gameplayIdentity, validateResourceIndex, resourceFileName, openContentBundle} from '../../../common/formats/th075-content.mjs';
 import {openSplitContent} from '../../../ports/th075-mp/portable/split-content.mjs';
 
 const hash = bytes => createHash('sha256').update(bytes).digest('hex');

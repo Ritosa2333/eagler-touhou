@@ -1,6 +1,7 @@
 # The title and world own their original state and draw records in th128_runtime.
 # This target owns the process and platform devices only.
 set(EAGLER_COMMON_ROOT "${CMAKE_CURRENT_SOURCE_DIR}/../../common" CACHE PATH "Shared Eagler sources")
+include("${EAGLER_COMMON_ROOT}/cmake/NativeCompiler.cmake")
 include("${EAGLER_COMMON_ROOT}/cmake/NativeGles.cmake")
 include("${EAGLER_COMMON_ROOT}/cmake/NativeJson.cmake")
 include("${EAGLER_COMMON_ROOT}/cmake/NativeOverlay.cmake")
@@ -14,6 +15,7 @@ add_library(th128_sdl STATIC portable/sdl/MainSettings.cpp portable/sdl/StageSes
 target_include_directories(th128_sdl PUBLIC portable/sdl "${EAGLER_COMMON_ROOT}/include")
 target_link_libraries(th128_sdl PUBLIC th128_runtime SDL3::SDL3 PRIVATE nlohmann_json::nlohmann_json)
 set_target_properties(th128_sdl PROPERTIES POSITION_INDEPENDENT_CODE ON)
+eagler_configure_native_compiler(th128_sdl)
 eagler_link_native_gles(th128_sdl TH128_GLES)
 eagler_add_native_overlay(th128_sdl)
 
@@ -31,8 +33,12 @@ else()
     add_executable(th128 portable/sdl/Main.cpp)
 endif()
 target_link_libraries(th128 PRIVATE th128_sdl)
+eagler_configure_native_compiler(th128)
+# The receipt reads the host's declared standard, not the core's transitive features.
+set_property(TARGET th128 th128_sdl PROPERTY CXX_STANDARD 20)
 target_compile_definitions(th128 PRIVATE EAGLER_NATIVE_TOUCH=1)
 if(NOT ANDROID)
+    eagler_configure_native_receipt(th128 th128)
     eagler_install_native_runtime(th128 FONTS)
     install(FILES ${TH128_LICENSES} DESTINATION bin/licenses COMPONENT NativeRuntime)
 endif()

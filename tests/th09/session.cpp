@@ -289,84 +289,91 @@ void input_batch_scopes() {
     }
     std::puts("Input send batch: partial replay and rejected capture flush PASS");
 }
-void network_pacing() {
-    {
-        PacingFixture f;
-        for(unsigned count:{4u,1u,2u,1u}){
-            f.advance(count);f.pump(f.now+16);
-            CHECK(f.left.session.MissingRemoteInputs()==f.left.session.Frame());
-            CHECK(f.left.session.NetworkIntervalScale()==1);
-            CHECK(f.left.session.IntervalScale()==f.left.session.Channel().IntervalScale());
-        }
-        f.capture();CHECK(!f.left.session.Prepare().canAdvance);
-        const auto captures=f.left.session.Captures();
-        for(unsigned i=0;i<8;++i)f.pump(100);
-        CHECK(f.left.session.Captures()==captures);
-        CHECK(f.left.session.Frame()==RollbackSession::History);
-        CHECK(f.left.session.IntervalScale()==1);
-        // Preserve the channel's existing ClockReversed failure contract.
-        f.a.now=f.b.now=99;CHECK(!f.left.session.Pump(99));CHECK(f.left.session.Failed());
-        CHECK(!f.left.session.Ready());
-        CHECK(f.left.session.IntervalScale()==f.left.session.Channel().IntervalScale());
-        f.left.session.Clear();CHECK(f.left.session.IntervalScale()==1);
-        CHECK(f.left.session.Begin(config(0),0));CHECK(f.left.session.IntervalScale()==1);
-    }
-    {
-        // One slow callback can have a complete remote tape waiting in Link.
-        // Pending correction and an unfinished eight-frame replay are CPU
-        // work, not missing network information.
-        PacingFixture f;f.advance(8);f.actual(0,7);f.pump(1000);
-        CHECK(f.left.session.RollbackFrame()==0);
-        CHECK(f.left.session.ConfirmedThrough()==INVALID_FRAME);
-        CHECK(f.left.session.IntervalScale()==f.left.session.Channel().IntervalScale());
-        f.restore();f.pump(1200);CHECK(f.left.session.Frame()==0);
-        CHECK(f.left.session.ConfirmedThrough()==INVALID_FRAME);
-        CHECK(f.left.session.IntervalScale()==f.left.session.Channel().IntervalScale());
-    }
-    {
-        // Removing pre-emptive slowdown must not admit a ninth prediction,
-        // forget an earlier input hole, or resample a held local capture.
-        PacingFixture f;f.advance(8);f.capture();
-        CHECK(!f.left.session.Prepare().canAdvance); // The ninth prediction stays forbidden.
-        f.pump(82);f.actual(1,7);f.pump(98);
-        CHECK(f.left.session.RollbackFrame()==1);
-        CHECK(f.left.session.ConfirmedThrough()==INVALID_FRAME);
-        CHECK(f.left.session.MissingRemoteInputs()==8); // Frame zero is still missing.
-        f.restore();CHECK(f.left.session.Frame()==1);f.pump(114);
-        CHECK(f.left.session.MissingRemoteInputs()==8); // Rewind did not create room.
-        CHECK(f.left.step(0));f.actual(0,0);f.pump(130);
-        CHECK(f.left.session.RollbackFrame()==0);
+void pacing_without_input() {
+    PacingFixture f;
+    for(unsigned count:{4u,1u,2u,1u}){
+        f.advance(count);f.pump(f.now+16);
+        CHECK(f.left.session.MissingRemoteInputs()==f.left.session.Frame());
         CHECK(f.left.session.NetworkIntervalScale()==1);
-        f.restore();CHECK(f.left.session.ConfirmedThrough()==INVALID_FRAME);
-        f.pump(130);f.pump(180);CHECK(f.left.step(0));
-        f.pump(230);CHECK(f.left.step(0));
-        f.pump(280);CHECK(f.left.session.Frame()<8);
-        CHECK(f.left.session.ConfirmedThrough()==INVALID_FRAME);
         CHECK(f.left.session.IntervalScale()==f.left.session.Channel().IntervalScale());
-        while(f.left.session.Frame()<8)CHECK(f.left.step(0));
-        State reference;
-        for(unsigned frame=0;frame<8;++frame){
-            std::array<FrameInput,MAX_PLAYERS> exact{input(0,frame),input(1,frame),{}};
-            reference.step(exact);CHECK(f.left.hashes[frame]==reference.hash);
-            CHECK(f.left.captureCount[frame]==1);
-        }
-        CHECK(f.left.captureCount[8]==1&&!f.left.session.NeedsCapture());
-        const auto next=f.left.session.Prepare();CHECK(next.canAdvance);
-        CHECK(next.inputs[0]==input(0,8));CHECK(f.left.session.InputDelay()==0);
     }
-    {
-        PacingFixture f;f.advance(7);f.pump(50);
-        f.pump(50,false);CHECK(f.left.session.IntervalScale()==f.left.session.Channel().IntervalScale());
-        f.pump(1000,false);f.pump(1000);
-        CHECK(f.left.session.IntervalScale()==f.left.session.Channel().IntervalScale());
-        f.pump(1010);CHECK(f.left.session.IntervalScale()==f.left.session.Channel().IntervalScale());
+    f.capture();CHECK(!f.left.session.Prepare().canAdvance);
+    const auto captures=f.left.session.Captures();
+    for(unsigned i=0;i<8;++i)f.pump(100);
+    CHECK(f.left.session.Captures()==captures);
+    CHECK(f.left.session.Frame()==RollbackSession::History);
+    CHECK(f.left.session.IntervalScale()==1);
+    // Preserve the channel's existing ClockReversed failure contract.
+    f.a.now=f.b.now=99;CHECK(!f.left.session.Pump(99));CHECK(f.left.session.Failed());
+    CHECK(!f.left.session.Ready());
+    CHECK(f.left.session.IntervalScale()==f.left.session.Channel().IntervalScale());
+    f.left.session.Clear();CHECK(f.left.session.IntervalScale()==1);
+    CHECK(f.left.session.Begin(config(0),0));CHECK(f.left.session.IntervalScale()==1);
+}
+void pacing_during_correction() {
+    // One slow callback can have a complete remote tape waiting in Link.
+    // Pending correction and an unfinished eight-frame replay are CPU
+    // work, not missing network information.
+    PacingFixture f;f.advance(8);f.actual(0,7);f.pump(1000);
+    CHECK(f.left.session.RollbackFrame()==0);
+    CHECK(f.left.session.ConfirmedThrough()==INVALID_FRAME);
+    CHECK(f.left.session.IntervalScale()==f.left.session.Channel().IntervalScale());
+    f.restore();f.pump(1200);CHECK(f.left.session.Frame()==0);
+    CHECK(f.left.session.ConfirmedThrough()==INVALID_FRAME);
+    CHECK(f.left.session.IntervalScale()==f.left.session.Channel().IntervalScale());
+}
+void pacing_with_input_hole() {
+    // Removing pre-emptive slowdown must not admit a ninth prediction,
+    // forget an earlier input hole, or resample a held local capture.
+    PacingFixture f;f.advance(8);f.capture();
+    CHECK(!f.left.session.Prepare().canAdvance); // The ninth prediction stays forbidden.
+    f.pump(82);f.actual(1,7);f.pump(98);
+    CHECK(f.left.session.RollbackFrame()==1);
+    CHECK(f.left.session.ConfirmedThrough()==INVALID_FRAME);
+    CHECK(f.left.session.MissingRemoteInputs()==8); // Frame zero is still missing.
+    f.restore();CHECK(f.left.session.Frame()==1);f.pump(114);
+    CHECK(f.left.session.MissingRemoteInputs()==8); // Rewind did not create room.
+    CHECK(f.left.step(0));f.actual(0,0);f.pump(130);
+    CHECK(f.left.session.RollbackFrame()==0);
+    CHECK(f.left.session.NetworkIntervalScale()==1);
+    f.restore();CHECK(f.left.session.ConfirmedThrough()==INVALID_FRAME);
+    f.pump(130);f.pump(180);CHECK(f.left.step(0));
+    f.pump(230);CHECK(f.left.step(0));
+    f.pump(280);CHECK(f.left.session.Frame()<8);
+    CHECK(f.left.session.ConfirmedThrough()==INVALID_FRAME);
+    CHECK(f.left.session.IntervalScale()==f.left.session.Channel().IntervalScale());
+    while(f.left.session.Frame()<8)CHECK(f.left.step(0));
+    State reference;
+    for(unsigned frame=0;frame<8;++frame){
+        std::array<FrameInput,MAX_PLAYERS> exact{input(0,frame),input(1,frame),{}};
+        reference.step(exact);CHECK(f.left.hashes[frame]==reference.hash);
+        CHECK(f.left.captureCount[frame]==1);
     }
+    CHECK(f.left.captureCount[8]==1&&!f.left.session.NeedsCapture());
+    const auto next=f.left.session.Prepare();CHECK(next.canAdvance);
+    CHECK(next.inputs[0]==input(0,8));CHECK(f.left.session.InputDelay()==0);
+}
+void pacing_across_pause() {
+    PacingFixture f;f.advance(7);f.pump(50);
+    f.pump(50,false);CHECK(f.left.session.IntervalScale()==f.left.session.Channel().IntervalScale());
+    f.pump(1000,false);f.pump(1000);
+    CHECK(f.left.session.IntervalScale()==f.left.session.Channel().IntervalScale());
+    f.pump(1010);CHECK(f.left.session.IntervalScale()==f.left.session.Channel().IntervalScale());
+}
+void pacing_in_delay_and_hybrid() {
     for(auto mode:{AdonisMode::Delay,AdonisMode::Hybrid}){
         PacingFixture f(mode);
         if(mode==AdonisMode::Hybrid)f.advance(7);
         else{f.capture();CHECK(!f.left.session.Prepare().canAdvance);}
         f.pump(1000);CHECK(f.left.session.IntervalScale()==f.left.session.Channel().IntervalScale());
     }
+}
+void network_pacing() {
+    pacing_without_input();
+    pacing_during_correction();
+    pacing_with_input_hole();
+    pacing_across_pause();
+    pacing_in_delay_and_hybrid();
     std::puts("No shortage slowdown; hard horizon, input holes, exact replay, capture ownership and clock/mode contracts PASS");
 }
 void after_present_recovery(){

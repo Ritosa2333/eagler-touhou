@@ -4,6 +4,7 @@ import {resolve, relative, sep} from 'node:path';
 import {execFileSync} from 'node:child_process';
 import {createHash} from 'node:crypto';
 import {sourceIdentity as gitSourceIdentity} from '../../launcher/lib/release-manifest.mjs';
+import {nodeHostExecutable} from '../../launcher/lib/node-runtime.mjs';
 
 export const root = resolve(import.meta.dirname, '../..');
 export const {layout, builds} = readRuntimeSources();
@@ -70,7 +71,7 @@ export function inspectInputs(target) {
   }
   const args = [...target.recipe.build];
   if (target.definition.features.thprac === true && target.recipe.practiceFlag) args.push(target.recipe.practiceFlag);
-  const command = [process.execPath, ...args, '--print-inputs'];
+  const command = [nodeHostExecutable(), ...args, '--print-inputs'];
   const source = execFileSync(command[0], command.slice(1), {cwd:owner, encoding:'utf8', windowsHide:true, maxBuffer:8*1024*1024});
   const report = JSON.parse(source);
   if (report.schema !== 'eagler-touhou/runtime-inputs/1') throw new Error('Unexpected runtime input schema');

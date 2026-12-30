@@ -87,7 +87,7 @@ export async function installedBunEnvironmentMatches(project, required, identity
 }
 export async function ensureBunDependencies(project, required) {
   const current = await inputs(project);
-  if (await installedBunEnvironmentMatches(project, required, current.identity)) return;
+  if (await installedBunEnvironmentMatches(project, required, current.identity)) return false;
   const expected = await lockedVersions(project, required, current.lock);
   if (!expected) throw new Error('Required dependencies are missing from bun.lock');
   console.log(`[Build] Refreshing locked Bun dependencies (${required.join(', ')})`);
@@ -113,4 +113,5 @@ export async function ensureBunDependencies(project, required) {
       2,
     ) + '\n',
   );
+  return true;
 }

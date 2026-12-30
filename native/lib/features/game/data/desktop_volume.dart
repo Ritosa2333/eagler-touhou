@@ -19,7 +19,10 @@ Future<Map<String, int>> recoverVolumes(
     }
   }
   final changes = <String, int>{};
-  if (data is Map && data['global'] == (global ? 1 : 0)) {
+  final run = data is Map ? data['volumeRun'] : null;
+  if (data is Map &&
+      (!data.containsKey('volumeRun') || run is String) &&
+      data['global'] == (global ? 1 : 0)) {
     for (final key in ['bgmVolume', 'sfxVolume']) {
       final initial = data[key == 'bgmVolume' ? 'initial' : 'initialSfx'];
       final value = data[key];
@@ -32,7 +35,6 @@ Future<Map<String, int>> recoverVolumes(
       }
     }
   }
-  final run = data is Map ? data['volumeRun'] : null;
   final accepted = await save(changes, run is String ? run : null);
   await receipt.delete();
   return accepted;

@@ -265,6 +265,46 @@ class ProjectionTests(GitFixtureTestCase):
         self.assertTrue(self.reader.ancestor(tip, next_report["results"]["th10"]["head"]))
         self.assertEqual(next_report["results"]["th10mp"]["head"], report["results"]["th10mp"]["head"])
 
+    def test_prejoin_branch_reuses_only_matching_title_specific_projection(self):
+        normal = {**self.base_files, "normal.txt": "normal feature\n"}
+        files = {"ports/th12/" + path: value for path, value in normal.items()}
+        normal_join = self.commit(files, [self.launcher, self.normal],
+            "join normal\n\ngit-subtree-dir: ports/th12\ngit-subtree-split: " + self.normal)
+        files.update({"ports/th12-mp/" + path: value for path, value in normal.items()})
+        staged = self.commit(files, [normal_join], "stage MP")
+        files["ports/th12-mp/mp.txt"] = "multiplayer\n"
+        env = {**os.environ, "GIT_AUTHOR_DATE": "2026-10-24T10:00:00Z", "GIT_COMMITTER_DATE": "2026-10-24T10:00:00Z"}
+        source = self.commit(files, [staged], "change the launcher and both games", env=env)
+        parallel = self.commit({**files, "guide.md": "upstream\n"}, [source], "upstream moves on")
+        other = self.commit(self.base_files, [self.normal], "a different parent")
+        cases = {
+            "title only": (self.normal, source, "ports/th12-mp", env),
+            "different parent": (other, source, "ports/th12-mp", env),
+            "unrelated source": (self.normal, staged, "ports/th12-mp", env),
+            "other directory": (self.normal, source, "ports/th12", env),
+            "different author": (self.normal, source, "ports/th12-mp", {**env, "GIT_AUTHOR_NAME": "Another"}),
+        }
+        for name, (parent, origin, prefix, export_env) in cases.items():
+            with self.subTest(name):
+                fork = self.commit({**normal, "mp.txt": "multiplayer\n"}, [parent],
+                    f"only MP\n\nMonorepo-Source: {origin}\nSource-Prefix: {prefix}", env=export_env)
+                join = self.commit(files, [source, fork],
+                    "join MP\n\ngit-subtree-dir: ports/th12-mp\ngit-subtree-split: " + fork)
+                merged = {**files, "guide.md": "upstream\n",
+                    "docs/migration/import-sources.json": '{"imports":[]}',
+                    "docs/migration/move-sources-20261018.json": '{"sources":[]}',
+                    "tools/ports/workspace.json": '{"repositories":{"th12":"ports/th12","th12mp":"ports/th12-mp"}}'}
+                for game, path, split, anchor in (("th12", "ports/th12", self.normal, normal_join),
+                                                  ("th12mp", "ports/th12-mp", fork, join)):
+                    merged["docs/migration/" + game + "-eagler-20261024.json"] = json.dumps({
+                        "destination": path, "currentMode": "git-subtree", "subtree": {
+                            "upstreamCommit": self.base, "initialSplit": split, "currentSplit": split,
+                            "initialJoin": anchor, "latestJoin": anchor}})
+                head = self.commit(merged, [join, parallel], "merge upstream")
+                projected = module.project(self.reader, head, "th12")["results"]["th12mp"]["head"]
+                self.assertTrue(self.reader.ancestor(fork, projected))
+                self.assertEqual(projected == fork, name == "title only")
+
     def test_new_subtree_fork_retains_source_and_merge_roundtrip(self):
         normal_files = {**self.base_files, "normal.txt": "normal feature\n"}
         mp_files = {**normal_files, "mp.txt": "multiplayer\n"}

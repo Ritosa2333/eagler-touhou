@@ -42,8 +42,11 @@ try {
     return route.fulfill({path:resolve(runtime,path),
       contentType:path.endsWith('.wasm') ? 'application/wasm' : 'text/javascript'});
   });
+  const solo = [[38, 0, 255], [19, 1]], player = [[71, 0, 254], [73, 2]];
   for (const [mode, previous, write] of [
-    ['solo',null,38], ['player',null,71], ['preview',71,11], ['spectator',71,13], ['player',71], ['solo',38],
+    ['solo', [null, null], solo], ['player', [null, null], player],
+    ['preview', player, [[11], [12]]], ['spectator', player, [[13], [14]]],
+    ['player', player], ['solo', solo],
   ]) {
     await page.goto(origin);
     const result = await page.evaluate(async ({mode, write}) => {
@@ -63,9 +66,9 @@ try {
       });
       const fs = fixture.fs;
       const files = ['/soew/save/slot.dat','/soew/rep/tape.rep'];
-      const previous = files.map(file => fs.analyzePath(file).exists ? fs.readFile(file)[0] : null);
+      const previous = files.map(file => fs.analyzePath(file).exists ? [...fs.readFile(file)] : null);
       if (write) {
-        for (const file of files) fs.writeFile(file, Uint8Array.of(write));
+        files.forEach((file, index) => fs.writeFile(file, Uint8Array.from(write[index])));
         await run.sync();
       }
       const redraw = target => {
@@ -78,12 +81,13 @@ try {
       };
       const restored = redraw(canvas), offscreen = redraw(framebuffer);
       run.stop();
-      return {previous, restored, offscreen, stopped:redraw(canvas)};
+      return {previous, restored, offscreen, stopped:redraw(canvas), released:redraw(framebuffer)};
     }, {mode, write});
-    assert.deepEqual(result.previous,[previous,previous],mode + ' storage');
+    assert.deepEqual(result.previous,previous,mode + ' storage');
     assert.deepEqual(result.restored,{pixel:[75,142,93,255],samples:0,steps:0},mode + ' redraw');
     assert.deepEqual(result.offscreen, result.restored, mode + ' framebuffer');
     assert.deepEqual(result.stopped,{pixel:[0,0,0,255],samples:0,steps:0},mode + ' stop');
+    assert.deepEqual(result.released,result.stopped,mode + ' stopped framebuffer');
     console.log(mode, result.previous);
   }
   assert.deepEqual(errors, []);

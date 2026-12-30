@@ -1,9 +1,9 @@
 import {root as gameRoot, testFile, artifact} from '../port.mjs';
-import {compile} from '../compile.mjs';
+import {animationSources, compile} from '../compile.mjs';
 import test from 'node:test';import assert from 'node:assert/strict';import fs from 'node:fs';import path from 'node:path';import{pathToFileURL}from'node:url';
 const root=gameRoot,output=artifact('anm-scene-test-runtime');fs.mkdirSync(output,{recursive:true});
 
-const result=compile([testFile('fixtures/anm-scene.cpp'),'src/game/AnmLogic.cpp','src/game/AnmScene.cpp','-std=c++20','-O2','-o',path.join(output,'core.mjs'),'-sMODULARIZE=1','-sEXPORT_ES6=1','-sENVIRONMENT=node','-sEXPORTED_FUNCTIONS=["_malloc","_free","_load","_load_bank","_reset","_bind","_bind_at","_bind_bank_xyz","_scene_interrupt","_scene_rotate","_primary","_secondary","_snapshot","_scene_remove"]','-sEXPORTED_RUNTIME_METHODS=["HEAPU8"]']);assert.equal(result.status,0,result.stderr||result.stdout);
+const result=compile([testFile('fixtures/anm-scene.cpp'),...animationSources,'-std=c++20','-O2','-o',path.join(output,'core.mjs'),'-sMODULARIZE=1','-sEXPORT_ES6=1','-sENVIRONMENT=node','-sEXPORTED_FUNCTIONS=["_malloc","_free","_load","_load_bank","_reset","_bind","_bind_at","_bind_bank_xyz","_scene_interrupt","_scene_rotate","_primary","_secondary","_snapshot","_scene_remove"]','-sEXPORTED_RUNTIME_METHODS=["HEAPU8"]']);assert.equal(result.status,0,result.stderr||result.stdout);
 const create=(await import(pathToFileURL(path.join(output,'core.mjs')).href)).default;
 function instruction(op,formats='',values=[],time=0,mask=0){const b=Buffer.alloc(8+values.length*4);b.writeUInt16LE(op&65535);b.writeUInt16LE(b.length,2);b.writeInt16LE(time,4);b.writeUInt16LE(mask,6);values.forEach((v,i)=>formats[i]==='f'?b.writeFloatLE(v,8+i*4):b.writeInt32LE(v,8+i*4));return b;}
 function bank(scripts){const h=Buffer.alloc(64+scripts.length*8);h.writeUInt32LE(7);h.writeUInt16LE(scripts.length,6);let offset=h.length;scripts.forEach((s,i)=>{h.writeInt32LE(i,64+i*8);h.writeUInt32LE(offset,68+i*8);offset+=s.length;});return Buffer.concat([h,...scripts]);}

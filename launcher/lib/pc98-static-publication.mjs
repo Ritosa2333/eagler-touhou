@@ -2,7 +2,7 @@ import {createHash} from 'node:crypto';
 import {cp, mkdir, readFile, writeFile} from 'node:fs/promises';
 import {resolve} from 'node:path';
 import {gunzipSync} from 'node:zlib';
-import {restoreDiskBlocks} from './pc98-disk-blocks.mjs';
+import {pc98DiskPaths, restoreDiskBlocks} from './pc98-disk-blocks.mjs';
 import {availableStoryLanguages} from './contracts/th03-story-languages.mjs';
 
 const hash = bytes => createHash('sha256').update(bytes).digest('hex');
@@ -33,14 +33,10 @@ export function th03StoryLanguageOptions(bytes, {localPreview = false} = {}) {
   }
   return availableStoryLanguages(paths).map(({id, title}) => ({id, title, pack:null}));
 }
-const diskNames = Object.freeze({
-  th03: ['disks/3-cn.hdi.gz', 'disks/3-jp.hdi.gz'],
-  th04: ['th04-coop-jp.hdi.gz', 'th04-coop.hdi.gz', 'th04-solo-jp.hdi.gz', 'th04-solo.hdi.gz'],
-});
 
 // Build Package components only from a verified, matching DATA generation.
 export async function publishPC98Blocks({game, source, data, staging, descriptorFile, packageFiles, components}) {
-  const expected = diskNames[game];
+  const expected = pc98DiskPaths[game];
   if (!expected) return false;
   let manifest;
   try { manifest = JSON.parse(await readFile(resolve(source, 'disks.json'), 'utf8')); }

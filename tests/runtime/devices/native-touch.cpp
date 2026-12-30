@@ -1,6 +1,7 @@
 #include <eagler/input/NativeTouch.hpp>
 #include <eagler/presentation/SdlGameViewport.hpp>
 #include "../../th10/native-interruption.hpp"
+#include "../../../ports/th08/desktop/Host.hpp"
 #include "../../../common/src/input/TouchLayer.hpp"
 #include <imgui.h>
 #include <imgui_freetype.h>
@@ -130,8 +131,9 @@ static void verifyPinch(SDL_Window* window) {
         return contact;
     };
     const auto initial = eagler::presentation::SdlGameViewport(window);
-    const int first = send(SDL_EVENT_FINGER_DOWN, 1, .45f, .5f);
-    const int second = send(SDL_EVENT_FINGER_DOWN, 2, .65f, .5f);
+    // The custom joystick owns the center. Start both contacts on the playfield.
+    const int first = send(SDL_EVENT_FINGER_DOWN, 1, .45f, .25f);
+    const int second = send(SDL_EVENT_FINGER_DOWN, 2, .65f, .25f);
     assert(first != second);
     assert(send(SDL_EVENT_FINGER_MOTION, 1, .325f, .375f) == first);
     assert(eagler::presentation::SdlGameViewport(window).width > initial.width);
@@ -158,7 +160,7 @@ static void verifyPinch(SDL_Window* window) {
 }
 
 static void verify(int width, int height, float focusX) {
-    auto* window = SDL_CreateWindow("Touch surface", width, height, SDL_WINDOW_OPENGL);
+    auto* window = SDL_CreateWindow("Touch surface", width, height, SDL_WINDOW_OPENGL | SDL_WINDOW_HIDDEN);
     assert(window);
     auto context = SDL_GL_CreateContext(window);
     assert(context);
@@ -219,6 +221,26 @@ static void verify(int width, int height, float focusX) {
     assert(!controls.focus && !controls.fire);
     verifyInterruptedActions(window);
 
+    // TH08 shares this controller with TH10. Pass the actual SDL sample
+    // through the TH08 host so a second axis conversion cannot saturate it.
+    struct Practice { bool replay=false, enabled=false, menu=false; };
+    struct Session { Practice practice; };
+    struct App { Session session; };
+    struct Runtime { App app; } runtime;
+    touhou::input::TouchController stick;
+    auto sync = [&] { th08::desktop::sync_controls(runtime, stick, [] {}); };
+    sync();
+    assert(stick.mode == 3);
+    finger(SDL_EVENT_FINGER_DOWN, 4, .5f + 33.f / width);
+    sync();
+    assert(stick.stick_x > .46f && stick.stick_x < .54f && stick.stick_y == 0);
+    finger(SDL_EVENT_FINGER_MOTION, 4, .5f, .5f - 33.f / height);
+    sync();
+    assert(stick.stick_y < -.46f && stick.stick_y > -.54f && stick.stick_x == 0);
+    finger(SDL_EVENT_FINGER_UP, 4, .5f);
+    sync();
+    assert(stick.stick_x == 0 && stick.stick_y == 0);
+
     // A system bar can change the safe area without resizing the window.
     // Explicit placements remain relative to that area in both orientations.
     const bool portrait = height > width;
@@ -238,7 +260,7 @@ static void verify(int width, int height, float focusX) {
 
 static void defaults(int width, int height, SDL_Rect safe, float left, float top, float scale) {
     insetsArea = safe;
-    auto* window = SDL_CreateWindow("Touch controls", width, height, SDL_WINDOW_OPENGL);
+    auto* window = SDL_CreateWindow("Touch controls", width, height, SDL_WINDOW_OPENGL | SDL_WINDOW_HIDDEN);
     assert(window);
     auto context = SDL_GL_CreateContext(window);
     assert(context);
@@ -416,6 +438,7 @@ static void joystick(int width, int height, SDL_Rect safe, float left, float top
 }
 
 int main() {
+    SDL_SetHint(SDL_HINT_OPENGL_ES_DRIVER, "1");
     assert(SDL_Init(SDL_INIT_VIDEO));
     SDL_GL_SetAttribute(SDL_GL_CONTEXT_PROFILE_MASK, SDL_GL_CONTEXT_PROFILE_ES);
     SDL_GL_SetAttribute(SDL_GL_CONTEXT_MAJOR_VERSION, 3);
@@ -431,7 +454,9 @@ int main() {
         layout["controls"]["escape"] = {{"x", .7}, {"y", .3}};
         layout["controls"]["focus"] = {{"x", x}, {"y", .5}};
         layout["controls"]["fire"] = {{"x", 1 - x}, {"y", .5}};
+        layout["controls"]["joystick"] = {{"x", .5}, {"y", .5}};
     }
+    config["options"]["touchMovementMode"] = "joystick-free";
     const auto path = "native-touch-" + std::to_string(SDL_GetTicksNS()) + ".json";
     auto panel = config;
     panel["magnifierEnabled"] = false;
@@ -453,6 +478,7 @@ int main() {
     assert(SetGameState(false, false, false, true) && !Sample().fire);
     assert(SetGameState(false, false, false) && Sample().fire);
     Shutdown();
+    config["options"].erase("touchMovementMode");
     for (const auto* name : {"portrait", "landscape"}) config["profiles"][name]["custom"] = false;
     std::ofstream(path) << config;
     const auto layout = [&](int w, int h, SDL_Rect safe, float x, float y, float scale) {

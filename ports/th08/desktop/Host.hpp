@@ -17,12 +17,8 @@ template<class Runtime,class Controller>
 void sync_controls(Runtime& runtime,Controller& touch,void (*cancel_touch)()){
     const auto& practice=runtime.app.session.practice;
     if(eagler::touch::SetGameState(practice.replay,practice.enabled,practice.menu))cancel_touch();
-    const auto controls=eagler::touch::Sample();
-    if(touch.set_mode(controls.mode))cancel_touch();
-    touch.enabled=controls.enabled;touch.unlimited=controls.mode==1;
-    touch.two_finger=controls.twoFinger;touch.double_tap=controls.doubleTap;touch.sensitivity=controls.sensitivity;
-    touch.controls(controls.fire,controls.focus,controls.bomb,controls.escape,
-        controls.joystickX*32767.f,controls.joystickY*32767.f);
+    if(!eagler::touch::Configured()){touch.enabled=false;return;}
+    if(eagler::touch::SyncControls(touch))cancel_touch();
 }
 
 template<class Runtime>

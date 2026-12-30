@@ -1,4 +1,4 @@
-import {runtimeSource} from '../../tools/ports/runtime-sources.mjs';
+import {runtimeSource, isRuntimeSourcePath as sourcePath} from '../../tools/ports/runtime-sources.mjs';
 import { execFileSync } from "node:child_process";
 import { readFileSync } from "node:fs";
 import { isDeepStrictEqual } from "node:util";
@@ -7,18 +7,51 @@ const [base, head, siteManifestFile, releaseManifestFile, requestedImportGame, h
 if (![4, 6, 7, 8].includes(process.argv.length) || ![base, head].every(value => /^[a-f0-9]{40}$/.test(value ?? ""))) {
   throw new Error("Usage: node launcher/scripts/plan-runtime-updates.mjs BASE_COMMIT CANDIDATE_COMMIT [DEPLOYED_SITE_MANIFEST RELEASE_MANIFEST [IMPORT_ONLY_GAME [HOSTED_GAME]]]");
 }
-const git = (...args) => execFileSync("git", args, { encoding: "utf8", cwd: new URL("../../", import.meta.url), maxBuffer: 32 * 1024 * 1024 });
-git("merge-base", "--is-ancestor", base, head);
-const paths = git("diff", "--name-only", "--no-renames", "-z", base, head).split("\0").filter(Boolean);
-function sourcesAt(revision) {
-  const current = git("ls-tree", "--name-only", revision, "tools/ports/runtime-builds.json").trim();
-  const dir = current ? "tools/ports" : "launcher/config";
-  const read = name => JSON.parse(git("show", `${revision}:${dir}/${name}.json`));
-  return {builds: read("runtime-builds"), workspace: read("workspace").repositories};
+const runGit = (args, options) => execFileSync('git', args, {
+  cwd: new URL('../../', import.meta.url), windowsHide: true, maxBuffer: 32 * 1024 * 1024, ...options,
+});
+const git = (...args) => runGit(args, {encoding: 'utf8'});
+git('merge-base', '--is-ancestor', base, head);
+const paths = git('diff', '--name-only', '--no-renames', '-z', base, head).split('\0').filter(Boolean);
+
+// Read both sides in one Git process. The source registry moved from
+// launcher/config to tools/ports, so a release may span both layouts.
+function declarations() {
+  const config = ['runtime-builds.json', 'workspace.json'];
+  const files = ['common/contracts/product-catalog.mjs',
+    ...['tools/ports', 'launcher/config'].flatMap(dir => config.map(name => dir + '/' + name))];
+  const names = [...new Set([base, head])].flatMap(revision => files.map(file => revision + ':' + file));
+  const bytes = runGit(['cat-file', '--batch'], {input: names.join('\n') + '\n'});
+  const blobs = new Map();
+  let offset = 0;
+  for (const name of names) {
+    const end = bytes.indexOf(10, offset);
+    if (end < 0) throw Error('Incomplete Git response for ' + name);
+    const line = bytes.toString('utf8', offset, end);
+    offset = end + 1;
+    if (line === name + ' missing') continue;
+    const match = /^[0-9a-f]+ blob (\d+)$/.exec(line);
+    if (!match) throw Error('Expected a declaration file: ' + name);
+    const stop = offset + Number(match[1]);
+    if (bytes[stop] !== 10) throw Error('Truncated Git blob: ' + name);
+    blobs.set(name, bytes.subarray(offset, stop));
+    offset = stop + 1;
+  }
+  return blobs;
 }
-const catalog = revision => import(`data:text/javascript;base64,${Buffer.from(
-  git("show", `${revision}:common/contracts/product-catalog.mjs`),
-).toString("base64")}`);
+const blobs = declarations();
+function read(revision, path) {
+  const file = revision + ':' + path;
+  if (!blobs.has(file)) throw Error('Missing release input: ' + file);
+  return blobs.get(file);
+}
+function sourcesAt(revision) {
+  const dir = blobs.has(revision + ':tools/ports/runtime-builds.json') ? 'tools/ports/' : 'launcher/config/';
+  return {builds: JSON.parse(read(revision, dir + 'runtime-builds.json')),
+    workspace: JSON.parse(read(revision, dir + 'workspace.json')).repositories};
+}
+const catalog = revision => import('data:text/javascript;base64,' +
+  read(revision, 'common/contracts/product-catalog.mjs').toString('base64'));
 
 const [previousCatalog, nextCatalog] = await Promise.all([catalog(base), catalog(head)]);
 const {builds: previousConfig, workspace: previousWorkspace} = sourcesAt(base);
@@ -29,8 +62,6 @@ const catalogPaths = new Set([
 ]);
 const crashReporter = "common/browser/runtime-crash-reporter.js";
 const crashReporterGames = new Set(["th075", "th12", "th14", "th15"]);
-const sourcePath = path => !/(^|\/)(?:docs|tests)(\/|$)|\.(?:md|rst)$/i.test(path) &&
-  !/\/audit\/source-contracts\/[^/]+-test\.cjs$/.test(path);
 const th03CorePath = path => /^tools\/ports\/th03-native-probe\/(?:build-visual\.ps1|(?:classic|visual)\.cpp|apply[-_][^/]+\.py|[^/]+\.(?:hpp|inc))$/.test(path);
 const th03ContractPath = path => path.startsWith("common/contracts/th03/");
 const buildDrivers = new Set([
@@ -98,8 +129,9 @@ while (pending.length) {
 const contractChanged = previousCatalog.HOST_PROTOCOL !== nextCatalog.HOST_PROTOCOL ||
   !isDeepStrictEqual(previousCatalog.PRODUCT_FEATURE_POLICY, nextCatalog.PRODUCT_FEATURE_POLICY);
 const buildDefaultsChanged = !isDeepStrictEqual(previousConfig.defaults, nextConfig.defaults);
-const formatInputs = entry => Object.values(entry?.variants ?? {}).flatMap(variant =>
-  ({...entry.sourceBuild, ...variant.sourceBuild}).commonInputs ?? []).map(path => `common/${path}`);
+const recipeInputs = (entry, key) => Object.values(entry?.variants ?? {}).flatMap(variant =>
+  ({...entry.sourceBuild, ...variant.sourceBuild})[key] ?? []);
+const formatInputs = entry => recipeInputs(entry, "commonInputs").map(path => `common/${path}`);
 const declaredFormats = new Set([...Object.values(previousConfig.games), ...Object.values(nextConfig.games)].flatMap(formatInputs));
 for (const path of shared.filter(path => path.startsWith("common/formats/"))) {
   if (!declaredFormats.has(path)) throw new Error(`Shared format must declare its Runtime consumers: ${path}`);
@@ -113,9 +145,8 @@ const languageBuilderChanged = paths.some(path => (
 ));
 // Assembly and validation tools reuse the published immutable resources.
 // Resource declarations and title-specific preparers require new resources.
-const contentPackagingChanged = paths.some(path => [
-  "launcher/lib/content-definition.mjs",
-].includes(path));
+const contentPackagingChanged = paths.some(path => path === "launcher/lib/content-definition.mjs" ||
+  /^launcher\/lib\/[a-z0-9-]+-layout\.mjs$/.test(path));
 const publishedGames = siteManifestFile ? JSON.parse(readFileSync(siteManifestFile, "utf8")).games : {};
 const unpublishedImports = siteManifestFile && Object.entries(nextCatalog.PRODUCT_GAMES).some(([game, product]) =>
   !publishedGames[game] && product.importOnly && product.testOnly);
@@ -214,8 +245,10 @@ for (const [game, product] of Object.entries(nextCatalog.PRODUCT_GAMES)) {
   const contentChanged = paths.some(path => path.startsWith(`launcher/server/${game}-`) ||
     path === `launcher/lib/${game}-content-layout.mjs` ||
     path.startsWith(`launcher/scripts/prepare-${game}-`) && path !== `launcher/scripts/prepare-${game}-runtime.mjs`);
+  const workspaceInputChanged = [previous, next].some(entry =>
+    recipeInputs(entry, "workspaceInputs").some(name => paths.includes(name)));
   const nativeTh03Changed = game === "th03" && paths.some(path => th03CorePath(path) ||
-    (th03ContractPath(path) && sourcePath(path)) || path === "launcher/lib/th03-brotli.mjs");
+    (th03ContractPath(path) && sourcePath(path)));
   const consumedFormats = new Set([...formatInputs(previous), ...formatInputs(next)]);
   const sharedRebuild = owners.length > 0 && shared.some(path => (path.startsWith("common/formats/") ? consumedFormats.has(path) :
     !sharedSource(path) || [...(consumers.get(path) ?? [])].some(file => owners.some(owner => file.startsWith(`${owner.path}/`)))) && (!importGame || ![
@@ -223,7 +256,7 @@ for (const [game, product] of Object.entries(nextCatalog.PRODUCT_GAMES)) {
   ].includes(path)));
   const reporterChanged = crashReporterGames.has(game) && paths.includes(crashReporter);
   const netplayRebuild = netplaySharedChanged && !!product.multiplayerRuntime;
-  const nativeInputsChanged = nativeTh03Changed || ownerMoved || gameConfigChanged || contractChanged || buildDefaultsChanged || sharedRebuild || runtimeAssemblyChanged || netplayRebuild;
+  const nativeInputsChanged = workspaceInputChanged || nativeTh03Changed || ownerMoved || gameConfigChanged || contractChanged || buildDefaultsChanged || sharedRebuild || runtimeAssemblyChanged || netplayRebuild;
   const rebuild = ownerChanges.length > 0 || nativeInputsChanged || reporterChanged || game === hostedGame;
   const languageChanged = product.features?.languages === true && languageBuilderChanged;
   // A shared builder update does not introduce an unrelated unpublished title.

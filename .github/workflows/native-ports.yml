@@ -21,11 +21,21 @@ on:
       - 'common/transport/**'
       - 'common/third_party/sdl3/**'
       - 'common/tests/**'
+      - 'common/third_party/imgui/**'
+      - 'common/fonts/**'
+      - 'common/tools/generate-native-quick-chat.mjs'
+      - 'native/assets/touch_layout_catalog.json'
+      - 'native/assets/fonts/**'
+      - 'tests/runtime/devices/**'
+      - 'tests/runtime/launcher-volume.cpp'
+      - 'tests/runtime/native-solo-install.mjs'
       - 'common/third_party/libdatachannel/**'
       - 'launcher/lib/native-runtime-release.mjs'
+      - 'launcher/lib/th13-content-layout.mjs'
       - 'launcher/lib/release-manifest.mjs'
       - 'launcher/lib/file-identity.mjs'
       - 'tools/ports/check-native-entry.mjs'
+      - 'tools/ports/workspace.json'
       - 'ports/th08/**'
       - 'ports/th08-mp/**'
       - 'ports/th09/**'
@@ -148,6 +158,67 @@ jobs:
             -R '^eagler-common\.native-stage-transport$'
           ctest --test-dir "$RUNNER_TEMP/room-tests" --no-tests=error --output-on-failure \
             -R '^eagler-common\.native-stage-transport\.tls$'
+
+  sdl-interaction:
+    runs-on: ubuntu-latest
+    container: debian:trixie
+    timeout-minutes: 15
+    steps:
+      - name: Install SDL and the Mesa software renderer
+        run: |
+          apt-get update
+          apt-get install -y --no-install-recommends git ca-certificates cmake ninja-build g++ \
+            libsdl3-dev libgles-dev libegl1 libegl-mesa0 libgl1-mesa-dri libfreetype-dev nlohmann-json3-dev
+      - uses: actions/checkout@v7
+        with:
+          sparse-checkout: |
+            common
+            native/assets/fonts
+            tests/runtime/devices
+            tests/th10
+            ports/th08/desktop
+            ports/th08/portable/input
+            ports/th08/portable/numeric
+            ports/th08/portable/sdl
+            ports/th08/web/cpp
+            ports/th08-mp/portable/input
+            ports/th08-mp/portable/numeric
+            ports/th08-mp/portable/sdl
+            ports/th08-mp/web/cpp
+            ports/th10/portable/input
+            ports/th11/portable/sdl
+            ports/th11/web/cpp
+            ports/th11-mp/portable/sdl
+            ports/th11-mp/web/cpp
+            ports/th15/portable/sdl
+            ports/th15/web/cpp
+            ports/th15-mp/portable/sdl
+            ports/th15-mp/web/cpp
+            ports/th16/portable/sdl
+            ports/th16/web/cpp
+            ports/th17/portable/sdl
+            ports/th17/web/cpp
+            ports/th17-mp/portable/sdl
+            ports/th17-mp/web/cpp
+      - uses: actions/setup-node@v7
+        with:
+          node-version: '24.13.0'
+          package-manager-cache: false
+      - name: Exercise room menus, touch, controllers and audio
+        env:
+          SDL_VIDEO_DRIVER: offscreen
+          SDL_AUDIO_DRIVER: dummy
+          EGL_PLATFORM: surfaceless
+          LIBGL_ALWAYS_SOFTWARE: '1'
+          LP_NUM_THREADS: '2'
+        run: |
+          cmake -S common/tests/overlay -B "$RUNNER_TEMP/overlay" -G Ninja -DCMAKE_BUILD_TYPE=Release
+          cmake --build "$RUNNER_TEMP/overlay" --parallel 2
+          ctest --test-dir "$RUNNER_TEMP/overlay" --output-on-failure --no-tests=error
+          cmake -S tests/runtime/devices -B "$RUNNER_TEMP/devices" -G Ninja -DCMAKE_BUILD_TYPE=Release -DCHECK_TOUCH_DISPLAY=ON
+          cmake --build "$RUNNER_TEMP/devices" --parallel 2
+          ctest --test-dir "$RUNNER_TEMP/devices" --output-on-failure --no-tests=error
+
   linux:
     needs: selection
     if: needs.selection.outputs.linux != '[]'
@@ -180,12 +251,7 @@ jobs:
             launcher/lib
             tests/runtime
             tools/ports
-            ports/th08/desktop
-            ports/th12/portable/prepared
-            ports/th19
-            ports/th13/desktop
-            ports/th13/web/sdl-runtime
-            ports/th13-mp/web/sdl-runtime
+            tools/testing
             ports/${{ matrix.port }}
       - &game-tests
         name: Check out test inputs for the selected games
@@ -193,19 +259,27 @@ jobs:
         env:
           PORTS: ${{ matrix.ports || matrix.port }}
         run: |
-          # The checkout action's temporary Git config ends with its step.
-          if [ "$RUNNER_OS" = Linux ]; then
-            git config --global --add safe.directory "$GITHUB_WORKSPACE"
-          fi
           games=${PORTS//-mp/}
-          git ls-tree -rd --name-only HEAD tests |
+          git -c safe.directory="$GITHUB_WORKSPACE" ls-tree -rd --name-only HEAD tests |
             grep -E "^tests/([^/]+/)?(${games// /|})$" |
-            git sparse-checkout add --stdin
+            git -c safe.directory="$GITHUB_WORKSPACE" sparse-checkout add --stdin
       - uses: actions/setup-node@v7
-        if: endsWith(matrix.port, '-mp') || matrix.port == 'th09' || matrix.port == 'th13'
         with:
           node-version: '24.13.0'
           package-manager-cache: false
+      - name: Include the native host's shared sources
+        if: endsWith(matrix.port, '-mp')
+        env:
+          PORT: ${{ matrix.port }}
+        run: |
+          node <<'NODE'
+          const {nativeInputs} = require('./tools/ports/workspace.json');
+          const paths = nativeInputs['ports/' + process.env.PORT];
+          // The runner owns this checkout. Git runs as the container user.
+          if (paths?.length) require('node:child_process').execFileSync('git', [
+            '-c', 'safe.directory=' + process.cwd(), 'sparse-checkout', 'add', '--', ...paths,
+          ], {stdio: 'inherit'});
+          NODE
       - uses: actions/checkout@v7
         if: endsWith(matrix.port, '-mp') || matrix.port == 'th09'
         with:
@@ -259,6 +333,7 @@ jobs:
           esac
           case "$PORT" in
             th08*) set -- "-DCMAKE_PREFIX_PATH=$RUNNER_TEMP/rtmidi-sdk" "$@" ;;
+            *) set -- -DBUILD_TESTING=ON "$@" ;;
           esac
           build="../../artifacts/native/$PORT/${{ matrix.preset }}"
           if [ "${{ matrix.plain }}" = true ]; then
@@ -287,6 +362,13 @@ jobs:
               ${{ matrix.emulator }} "$RUNNER_TEMP/native-install/$PORT/bin/$PORT" --help
               ;;
           esac
+
+      - name: Check standalone package and retry from the installed manifest
+        if: ${{ !endsWith(matrix.port, '-mp') && matrix.port != 'th09' }}
+        run: |
+          node tests/runtime/native-solo-install.mjs '${{ matrix.port }}' \
+            "$RUNNER_TEMP/native-install/${{ matrix.port }}" \
+            "artifacts/native/${{ matrix.port }}/${{ matrix.preset }}/install_manifest_NativeRuntime.txt"
 
       - name: Check prepared native entry and file binding
         if: endsWith(matrix.port, '-mp')

@@ -4,6 +4,8 @@
 #ifdef _WIN32
 #include <optional>
 #include <windows.h>
+#else
+#include <cstring>
 #endif
 
 namespace eagler::presentation {
@@ -67,7 +69,25 @@ public:
         return Change::Entered;
 #else
         const bool fullscreen = IsFullscreen(window);
+        if (!fullscreen) {
+            fixedWindow_ = 0;
+            const auto* driver = SDL_GetCurrentVideoDriver();
+            if (driver && std::strcmp(driver, "x11") == 0 &&
+                !(SDL_GetWindowFlags(window) & SDL_WINDOW_RESIZABLE) &&
+                SDL_GetWindowSize(window, &width_, &height_))
+                fixedWindow_ = SDL_GetWindowID(window);
+        }
         if (!SDL_SetWindowFullscreen(window, !fullscreen)) return Change::Failed;
+        // Some X11 window managers leave fixed-size hints at the monitor
+        // dimensions after clearing fullscreen. Reassert the old client size.
+        if (fullscreen && fixedWindow_ && fixedWindow_ == SDL_GetWindowID(window)) {
+            fixedWindow_ = 0;
+            if (SDL_GetWindowFlags(window) & SDL_WINDOW_RESIZABLE) return Change::Restored;
+            int width, height;
+            if (!SDL_SyncWindow(window) || !SDL_GetWindowSize(window, &width, &height)) return Change::Failed;
+            if ((width != width_ || height != height_) && !SDL_SetWindowSize(window, width_, height_))
+                return Change::Failed;
+        }
         return fullscreen ? Change::Restored : Change::Entered;
 #endif
     }
@@ -113,6 +133,9 @@ private:
         phase_ = Phase::Windowed;
         return Change::Restored;
     }
+#else
+    SDL_WindowID fixedWindow_ = 0;
+    int width_ = 0, height_ = 0;
 #endif
 };
 

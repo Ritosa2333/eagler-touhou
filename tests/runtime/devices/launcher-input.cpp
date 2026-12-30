@@ -45,6 +45,13 @@ void keyboard() {
         e.key.mod = SDL_KMOD_LALT;
         physical[code] = true;
         assert(keys.FullscreenShortcut(e));
+        SDL_Event release{};
+        release.type = SDL_EVENT_KEY_UP;
+        release.key.scancode = SDL_SCANCODE_RALT;
+        assert(!keys.FullscreenShortcut(release));
+        release.key.scancode = SDL_SCANCODE_LALT;
+        assert(keys.FullscreenShortcut(release));
+        assert(!keys.FullscreenShortcut(release));
         e.key.mod = SDL_KMOD_NONE;
         e.key.repeat = true;
         assert(keys.FullscreenShortcut(e));
@@ -62,6 +69,13 @@ void keyboard() {
         e.type = SDL_EVENT_WINDOW_FOCUS_LOST;
         keys.Handle(e);
         assert(!keys.Sample(physical)[target]);
+        e.type = SDL_EVENT_KEY_DOWN;
+        e.key.mod = SDL_KMOD_RALT;
+        assert(keys.FullscreenShortcut(e));
+        release.key.scancode = SDL_SCANCODE_RALT;
+        e.type = SDL_EVENT_WILL_ENTER_BACKGROUND;
+        keys.Handle(e);
+        assert(!keys.FullscreenShortcut(release));
     }
 }
 

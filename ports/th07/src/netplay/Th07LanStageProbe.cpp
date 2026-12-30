@@ -2,14 +2,14 @@
 
 #include <eagler/netplay/DirectTouchEquivalence.hpp>
 #include <eagler/netplay/RollbackReplayBudget.hpp>
-#include <eagler/netplay/InputRepairBudget.hpp>
+#include <eagler/netplay/ScheduledInputSender.hpp>
 #include <eagler/netplay/SnapshotPolicy.hpp>
 #include <eagler/audio/ReplayMusicScope.hpp>
 #include <eagler/netplay/FrameDriver.hpp>
 #include <eagler/netplay/NetplayInput.hpp>
 #include <eagler/netplay/NetplayProtocol.hpp>
 #include <eagler/netplay/NetplaySession.hpp>
-#include <eagler/netplay/InputRepairBudget.hpp>
+#include <eagler/netplay/ScheduledInputSender.hpp>
 #include <eagler/netplay/ConfirmedInputWatchdog.hpp>
 #include <eagler/netplay/FrameAdvantageWindow.hpp>
 #include <eagler/netplay/FramePacingPolicy.hpp>
@@ -107,9 +107,7 @@ std::uint8_t g_LocalPlayer = 0;
 std::uint8_t g_PlayerCount = 2;
 std::uint32_t g_SimFrame = 0;
 std::uint32_t g_DriverTicks = 0;
-std::uint32_t g_Sequence = 1;
-std::uint32_t g_LastReceivedSequence = 0;
-std::uint32_t g_SentPackets = 0;
+ScheduledInputSender g_InputSender;
 std::uint32_t g_ReceivedPackets = 0;
 std::uint32_t g_SessionPacketsSent = 0;
 std::uint32_t g_SessionPacketsReceived = 0;
@@ -160,7 +158,6 @@ std::array<std::uint32_t, 7> g_TouchEquivalentRejectReasons{};
 std::uint32_t g_LastTouchEquivalentSimFrame = INVALID_FRAME;
 std::uint32_t g_LocalCaptures = 0;
 bool g_ReliableInputRepair = false;
-std::array<InputRepairBudget, MAX_PLAYERS> g_InputRepairBudgets{};
 double g_CapturedTouchX = 0.0;
 double g_CapturedTouchY = 0.0;
 std::uint32_t g_InputCaptureFrame = 0;
@@ -320,16 +317,8 @@ void RetireGameplaySession()
 {
     if(g_Initialized&&g_SimFrame&&!g_SpectatorMode&&g_Supervisor.curState!=SUPERVISOR_STATE_RESTART_FROM_BEGINNING&&g_Supervisor.curState!=SUPERVISOR_STATE_RESTART_STAGE)
         {ReplayManager::ShareSpectatorReplay();g_SpectatorRunRetired=true;}
-    if(!g_SpectatorMode&&g_Initialized&&g_SimFrame&&ProductionLanMode()&&g_ProductionTransportStarted){
-        for(std::uint8_t peer=0;peer<g_PlayerCount;++peer)if(peer!=g_LocalPlayer){
-            auto packet=g_Core.BuildInputPacket(peer,g_SimFrame-1,g_Sequence++,g_LastReceivedSequence);
-            packet.senderFrame=g_SimFrame;std::vector<std::uint8_t> wire;
-            if(EncodeInputPacket(packet,&wire)){
-                g_StageTransport.SendTo(peer,wire.data(),wire.size());
-                g_StageTransport.SendRepairTo(peer,wire.data(),wire.size());
-            }
-        }
-    }
+    if (!g_SpectatorMode && g_Initialized && g_SimFrame && ProductionLanMode() && g_ProductionTransportStarted)
+        g_InputSender.SendFinal(g_Core, g_StageTransport, g_SimFrame);
     if (!g_SpectatorMode && g_LocalPlayer == 0 && g_SpectatorPublisherReady &&
         g_ProductionTransportStarted && g_StageTransport.IsOpen())
     {
@@ -367,12 +356,10 @@ void RetireGameplaySession()
     g_ReconcileShouldYield = false;
     g_SimFrame = 0;
     g_DriverTicks = 0;
-    g_Sequence = 1;
-    g_LastReceivedSequence = 0;
+    g_InputSender.ResetSession();
     g_LastHelloSendTick = 0;
     g_LastReadySendTick = 0;
     g_ReliableInputRepair = false;
-    g_InputRepairBudgets = {};
     ++g_SessionGeneration;
 #ifdef __EMSCRIPTEN__
     if (ProductionLanMode())
@@ -439,11 +426,6 @@ bool TransportSend(const std::uint8_t *data, std::size_t size, bool control = fa
     return control ? g_StageTransport.SendControl(data, size)
                    : g_StageTransport.Send(data, size);
 #endif
-}
-
-bool TransportSendTo(std::uint8_t peer, const std::uint8_t *data, std::size_t size)
-{
-    return ProductionLanMode() && g_StageTransport.SendTo(peer, data, size);
 }
 
 bool TransportPoll(std::vector<std::uint8_t> *packet)
@@ -747,14 +729,6 @@ void PublishPeerDiagnostics(std::uint8_t predictedMask)
 #endif
 }
 
-std::uint8_t FirstRemotePlayer()
-{
-    for (std::uint8_t player = 0; player < g_PlayerCount; ++player)
-        if (player != g_LocalPlayer)
-            return player;
-    return 0xff;
-}
-
 std::uint8_t ReadPlayerCount()
 {
 #ifdef __EMSCRIPTEN__
@@ -1053,7 +1027,7 @@ void Fail(const char *reason)
 #endif
     std::printf(
         "netplay lan stage: FAIL player=%u reason=%s sim=%u sent=%u recv=%u rollback=%u resim=%u predicted=%u confirmed=%u buffered=%llu error=%s\n",
-        static_cast<unsigned>(g_LocalPlayer), reason, g_SimFrame, g_SentPackets,
+        static_cast<unsigned>(g_LocalPlayer), reason, g_SimFrame, g_InputSender.PacketsSent(),
         g_ReceivedPackets, g_RollbackCount, g_ResimulatedFrames, g_PredictedFrames,
         static_cast<unsigned>(g_Core.ConfirmedThroughAllRemotes()),
         static_cast<unsigned long long>(TransportBufferedAmount()),
@@ -1066,7 +1040,7 @@ bool Initialize()
     g_PlayerCount = ReadPlayerCount();
     g_SpectatorMode = SpectatorModeRequested();
     g_LocalPlayer = g_SpectatorMode ? 0 : ReadPlayer();
-    g_InputRepairBudgets = {};
+    g_InputSender.ResetRepairs();
     g_ReliableInputRepair = false;
 #ifdef __EMSCRIPTEN__
     g_ReliableInputRepair = !g_SpectatorMode &&
@@ -1139,7 +1113,7 @@ bool Initialize()
     g_CanonicalCostNs = 0;
     g_SnapshotTicks = g_ConfirmedOnlyTicks = 0;
     g_LocalCaptures = 0;
-    g_InputRepairBudgets = {};
+    g_InputSender.ResetRepairs();
     g_ReliableInputRepair = false;
 #ifdef __EMSCRIPTEN__
     g_ReliableInputRepair = EM_ASM_INT({ return Module.eaglerOptions?.netplayReliableInputRepair ? 1 : 0; }) != 0;
@@ -1480,7 +1454,7 @@ bool DrainPackets()
         if (packet.senderPlayer == g_LocalPlayer)
             return false;
         RecordTimeSyncSample(packet);
-        g_LastReceivedSequence = std::max(g_LastReceivedSequence, packet.sequence);
+        g_InputSender.ObserveSequence(packet.sequence);
         if (g_TouchEquivalentAbsorb)
         {
             for (std::uint8_t i = 0; i < packet.inputCount; ++i)
@@ -1720,52 +1694,11 @@ bool SendLocalSample(std::uint32_t captureFrame, const FrameInput &input)
 
 bool SendScheduledLocalFrame(std::uint32_t frame)
 {
-    // Rebuild only the redundant wire packet. The logical FrameInput was
-    // captured and stored exactly once by SendLocalFrame, so a startup/stall
-    // retry never samples keyboard, controller or touch displacement again.
     if (ProductionLanMode())
-    {
-        for (std::uint8_t peer = 0; peer < g_PlayerCount; ++peer)
-        {
-            if (peer == g_LocalPlayer)
-                continue;
-            InputPacket packet = g_Core.BuildInputPacket(
-                peer, frame, g_Sequence++, g_LastReceivedSequence);
-            packet.senderFrame = g_SimFrame;
-            if (g_LastRemoteSenderFrame[peer] != INVALID_FRAME)
-            {
-                packet.frameAdvantage = static_cast<std::int16_t>(
-                    FramePacingPolicy::SignedFrameDelta(
-                        g_SimFrame, g_LastRemoteSenderFrame[peer]));
-            }
-            std::vector<std::uint8_t> wire;
-            if (!EncodeInputPacket(packet, &wire) ||
-                !TransportSendTo(peer, wire.data(), wire.size()))
-                return false;
-            if (g_ReliableInputRepair && g_InputRepairBudgets[peer].ShouldRepair(
-                    packet.firstInputFrame, packet.inputCount != 0, SDL_GetTicks()))
-                (void)g_StageTransport.SendRepairTo(peer, wire.data(), wire.size());
-            ++g_SentPackets;
-        }
-        return true;
-    }
-
-    const std::uint8_t peer = FirstRemotePlayer();
-    InputPacket packet = g_Core.BuildInputPacket(
-        peer, frame, g_Sequence++, g_LastReceivedSequence);
-    packet.senderFrame = g_SimFrame;
-    if (g_PlayerCount > 2)
-    {
-        // The minimal LAN relay broadcasts one wire packet to every other
-        // peer. ACK state is peer-specific, so a 3P broadcast deliberately
-        // carries no ACK and keeps the normal 32-frame redundant input tail.
-        packet.ackFrame = INVALID_FRAME;
-    }
-    std::vector<std::uint8_t> wire;
-    if (!EncodeInputPacket(packet, &wire) || !TransportSend(wire.data(), wire.size()))
-        return false;
-    ++g_SentPackets;
-    return true;
+        return g_InputSender.Send(g_Core, g_StageTransport, frame, g_SimFrame, g_LastRemoteSenderFrame,
+                                  g_ReliableInputRepair ? SDL_GetTicks : nullptr);
+    return g_InputSender.Broadcast(g_Core, frame, g_SimFrame,
+        [](const std::uint8_t *data, std::size_t size) { return TransportSend(data, size); });
 }
 
 int SimulateFrame(std::uint32_t frame, const FrameDecision &decision, bool resimulation)

@@ -99,6 +99,7 @@
   <Target Name="CopyBrowserHostFiles" AfterTargets="Publish" DependsOnTargets="StageGameContent">
     <ItemGroup>
       <_HostFile Include="$(MSBuildProjectDirectory)\wwwroot\**\*" />
+      <_HostFile Remove="$(MSBuildProjectDirectory)\wwwroot\assets\**\*" Condition="'$(StageGameAssets)' != 'true'" />
     </ItemGroup>
     <Copy SourceFiles="@(_HostFile)" DestinationFiles="@(_HostFile->'$(PublishDir)%(RecursiveDir)%(Filename)%(Extension)')" SkipUnchangedFiles="true" />
   </Target>

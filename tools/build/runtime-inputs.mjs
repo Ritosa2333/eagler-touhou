@@ -16,21 +16,26 @@ export function sdlRuntimeHeaders(commonInclude, files) {
     ...headerInputs(resolve(commonInclude, 'eagler/input')),
     resolve(commonInclude, '../browser/browser-gamepad-input.hpp'),
     resolve(commonInclude, 'eagler/audio/DirectSoundGain.hpp'),
+    resolve(commonInclude, 'eagler/audio/SdlPlayback.hpp'),
     resolve(commonInclude, 'eagler/audio/WebSfx.hpp'),
   ])].sort();
 }
 
 // Private platform headers live outside the public include tree. Follow their
 // quoted fragments per translation unit so a bridge edit only rebuilds its owner.
-export function embeddedInputs(sources, root, read = readFileSync) {
+export function embeddedInputs(sources, root, read = readFileSync, commonInclude) {
   const bySource = new Map(), files = new Set();
   for (const source of sources) {
     const unit = resolve(root, source), dependencies = new Set();
     function visit(file) {
       const text = readFileSync(file, 'utf8');
-      for (const [, name] of text.matchAll(/^\s*#\s*include\s+"([\w./-]+)"/gm)) {
-        if (!name.endsWith('.inc') && !/^(?:\.\.\/)+platform\/.*\.hpp$/.test(name)) continue;
-        const path = resolve(dirname(file), name);
+      for (const [, quote, name] of text.matchAll(/^\s*#\s*include\s+(["<])([\w./-]+)[">]/gm)) {
+        const shared = commonInclude && name.startsWith('eagler/') && !name.includes('..');
+        const fragment = name.endsWith('.inc') || /^(?:\.\.\/)+platform\/.*\.hpp$/.test(name);
+        // Shared include trees can pull in other modules and private browser headers.
+        const fromShared = commonInclude && file.startsWith(resolve(commonInclude, '..') + sep);
+        if (!shared && !(quote === '"' && (fragment || fromShared && name.endsWith('.hpp')))) continue;
+        const path = resolve(shared ? commonInclude : dirname(file), name);
         if (dependencies.has(path) || !existsSync(path)) continue;
         dependencies.add(path);
         files.add(path);

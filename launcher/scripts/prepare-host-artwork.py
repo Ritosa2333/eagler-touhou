@@ -570,7 +570,10 @@ def prepare_host_artwork(
                     _validate_artwork("favicon.ico", raw)
                     source = "override-derived"
                 else:
-                    raw = (Path(__file__).resolve().parent.parent / "public/assets/brand/portrait.png").read_bytes()
+                    project = Path(__file__).resolve().parent.parent
+                    # A distributed host already has the frontend's public assets at its root.
+                    assets = project / "public" if (project / "public").is_dir() else project
+                    raw = (assets / "assets/brand/portrait.png").read_bytes()
                     _validate_artwork("portrait.png", raw)
                     source = "site-brand-derived"
                 data, dimensions = _encode_site_icon(raw, name)

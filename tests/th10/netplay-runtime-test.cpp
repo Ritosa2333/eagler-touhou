@@ -288,10 +288,7 @@ static void nested_correction(unsigned seats){
     }
 }
 
-int main() {
-    nested_correction(2);nested_correction(3);
-    test_network_gap_tail_startup_lock();
-    test_network_gap_tail_preserved_frontier();
+static void test_session_modes() {
     for(unsigned mode:{1u,2u}){
         const std::uint32_t words[]{4,2,0,1,1234,77,0,0,0,0,1,1,0,0,mode,1,2,1,2,3,4};
         SessionSetup setup;assert(DecodeSessionSetup(setup,words,21));setup.input_delay=1;setup.measured_prediction=mode==2?2:0;
@@ -307,6 +304,9 @@ int main() {
         auto changed=peer;changed.build[0]^=1;NetplayRuntime mismatch;assert(mismatch.Reset(changed,77));
         assert(a.ApplySession(mismatch.Hello())==Netplay::SessionPacketResult::ContractMismatch);
     }
+}
+
+static void test_prediction_and_delay() {
     SessionSetup setup{};
     setup.playerCount = 2;
     setup.localPlayer = 0;
@@ -394,5 +394,13 @@ int main() {
     mismatched.localPlayer=1;mismatched.input_delay=3;
     NetplayRuntime mismatchPeer;assert(mismatchPeer.Reset(mismatched,sessionId+2));
     assert(mismatchHost.ApplySession(mismatchPeer.Hello())==Netplay::SessionPacketResult::ContractMismatch);
+}
+
+int main() {
+    nested_correction(2);nested_correction(3);
+    test_network_gap_tail_startup_lock();
+    test_network_gap_tail_preserved_frontier();
+    test_session_modes();
+    test_prediction_and_delay();
     return 0;
 }

@@ -1,6 +1,9 @@
 #include "Engine.hpp"
 #include "Mailbox.hpp"
 #include <protocol.h>
+#ifdef __ANDROID__
+#include <SDL_main.h>
+#endif
 #include <mem.h>
 #include <algorithm>
 #include <array>
@@ -45,6 +48,10 @@ struct Runner {
         previous=keys;
     }
     void Run() {
+#ifdef __ANDROID__
+        // SDLActivity starts the SDL3 host. The embedded SDL2 has its own entry state.
+        SDL_SetMainReady();
+#endif
         int status=-1;
         try { status=server_run(); }
         catch (...) { std::fprintf(stderr,"TH04 emulator stopped unexpectedly\n"); }
@@ -74,8 +81,9 @@ void th04_wait(unsigned ms,bool required) {
     runner.now=wake;
 }
 
-void th04_engine_start(unsigned players) {
-    runner.mailbox.Select(players);
+void th04_engine_start(unsigned players) { th04_engine_start_challenge(players,nullptr); }
+void th04_engine_start_challenge(unsigned players,const Th04Challenge* challenge) {
+    runner.mailbox.Select(players,challenge);
     runner.worker=std::thread([]{runner.Run();});
 }
 int th04_engine_step(unsigned keys,unsigned second,unsigned third,Th04Frame* frame) {
@@ -83,8 +91,8 @@ int th04_engine_step(unsigned keys,unsigned second,unsigned third,Th04Frame* fra
     const auto ready=[]{return runner.done || runner.waiting;};
     runner.changed.wait(lock,ready);
     if (!runner.done) {
+        if (!runner.mailbox.Write(MemBase && MEM_TotalPages()>=160?MemBase:nullptr,keys,second,third)) return -1;
         runner.keys=keys;
-        runner.mailbox.Write(MemBase,second,third);
         runner.audio.clear();
         runner.deadline=++runner.number*tick;
         runner.waiting=false;

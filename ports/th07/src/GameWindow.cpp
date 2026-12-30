@@ -37,16 +37,6 @@
 #endif
 
 #if !defined(__EMSCRIPTEN__)
-static f64 GetNativePresentationHz()
-{
-    SDL_DisplayID display = SDL_GetDisplayForWindow(g_GameWindow.window);
-    const SDL_DisplayMode *mode = display ? SDL_GetCurrentDisplayMode(display) : nullptr;
-    f64 hz = mode ? (f64)mode->refresh_rate : 0.0;
-    if (hz < 30.0 || hz > 1000.0)
-        hz = 60.0;
-    return hz;
-}
-
 struct NativePerfTelemetryState
 {
     bool initialized;
@@ -81,7 +71,7 @@ static void ReportNativePerfTelemetry(u64 nowNs)
         perf.callbacks, perf.updates, perf.draws,
         (double)perf.calcNs / 1000000.0, (double)perf.drawNs / 1000000.0,
         (double)perf.maxDrawNs / 1000000.0, g_Supervisor.vsyncDisabled,
-        (double)GetNativePresentationHz(),
+        eagler::presentation::DisplayRefreshHz(g_GameWindow.window),
         (unsigned long long)glPerf.drawCalls, (unsigned long long)glPerf.drawVertices,
         (unsigned long long)glPerf.bufferSubDataCalls,
         (unsigned long long)glPerf.bufferSubDataBytes,
@@ -265,11 +255,13 @@ RenderResult GameWindow::Render()
     const bool preserveReplayCadence = g_GameManager.replay != 0 || spectatorViewing;
     // Presentation frequency never multiplies ordinary gameplay updates.
     // Practice and developer fast-forward explicitly request a different rate.
-    bool accelerated = targetDt < 1.0 / 60.0;
+    bool accelerated = targetDt < baseTargetDt;
 #ifdef TH_DEV_TOOLS
     if (g_DevSpeedMultiplier > 1.0f)
+    {
         accelerated = true;
         this->accumulator += elapsed * (g_DevSpeedMultiplier - 1.0f);
+    }
 #endif
 
     i32 chainRes = CHAIN_CALLBACK_RESULT_CONTINUE;
@@ -281,7 +273,7 @@ RenderResult GameWindow::Render()
     const u64 netplayDriverStartNs = netplayPerf ? SDL_GetTicksNS() : 0;
 #endif
 #ifndef __EMSCRIPTEN__
-    u64 timeToRender = SDL_GetTicksNS();
+    const u64 renderStartNs = SDL_GetTicksNS();
 #endif
 
     const auto runSimulationTick = [&]() -> i32
@@ -416,30 +408,24 @@ RenderResult GameWindow::Render()
     if (Netplay::Th07LanStageProbe::ReconciliationInProgress())
         return RENDER_RESULT_KEEP_RUNNING;
 #endif
-
 #endif
 
-    // A limited host draws only fresh ticks. Keep native room menus alive
-    // while a remote input is pending, and yield instead of busy-waiting.
-    if (limitPresentationTo60 && !updated)
+    // Draw capped frames only after a tick. A stalled native room still
+    // presents its waiting UI when it attempts a network tick.
+    if (limitPresentationTo60 && !updated
+#if defined(EAGLER_CALLBACK_HOST) && defined(TH_ENABLE_NETPLAY)
+        && lastSimulationTickAdvanced
+#endif
+    )
     {
-#ifdef __EMSCRIPTEN__
+#ifndef __EMSCRIPTEN__
+        eagler::presentation::WaitForDisplayRefresh(window, renderStartNs);
+#endif
         return RENDER_RESULT_KEEP_RUNNING;
-#else
-        if (lastSimulationTickAdvanced)
-        {
-            SDL_Delay(1);
-            return RENDER_RESULT_KEEP_RUNNING;
-        }
-#endif
     }
 
-    g_RenderAlpha = eagler::presentation::ExtrapolationWeight(this->accumulator / targetDt);
-    // No interpolation is needed when each picture represents a game tick.
-    if (limitPresentationTo60)
-    {
-        g_RenderAlpha = 1.0f;
-    }
+    g_RenderAlpha = limitPresentationTo60
+        ? 1.0f : eagler::presentation::ExtrapolationWeight(this->accumulator / targetDt);
     if (g_GameManager.isInPauseMenu || g_GameManager.isInRetryMenu)
     {
         g_RenderAlpha = 1.0f;
@@ -568,19 +554,7 @@ RenderResult GameWindow::Render()
     }
 
 #ifndef __EMSCRIPTEN__
-    timeToRender = SDL_GetTicksNS() - timeToRender;
-    // Keep the original 60 Hz simulation, but pace presentation to the actual
-    // display refresh rate. SDL_GL_GetSwapInterval(1) is only a request: some
-    // GLES translation layers report it as enabled while returning from swap
-    // hundreds of times per second. If swap already consumed the display-frame
-    // budget, this adds no delay; otherwise it prevents runaway duplicate draws
-    // while preserving high-refresh interpolation/presentation.
-    const f64 presentationHz = GetNativePresentationHz();
-    const u64 presentationFrameNs = (u64)(1000000000.0 / presentationHz);
-    if (timeToRender < presentationFrameNs)
-    {
-        SDL_DelayPrecise(presentationFrameNs - timeToRender);
-    }
+    eagler::presentation::WaitForDisplayRefresh(window, renderStartNs);
 #else
     // SDL's browser callback already runs from requestAnimationFrame. Return
     // immediately so network/input/audio tasks can run; the imported desktop

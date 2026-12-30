@@ -1,3 +1,4 @@
 * text=auto
+/native-solo/patches/*.patch text eol=lf whitespace=-blank-at-eol,-space-before-tab
 # Preserve deployed Runtime bytes, including manifest-covered line endings.
 /web/** -text whitespace=trailing-space,space-before-tab,cr-at-eol

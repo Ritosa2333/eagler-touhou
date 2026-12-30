@@ -228,7 +228,7 @@ u32 ReplayManager::OnUpdateDemoHighPrio(ReplayManager *arg)
     ReplayExtension::SetPlaybackFrame(std::min(g_GameManager.currentStage - 1, 6), arg->frameId);
     ApplyReplayExtensionFrame();
 #ifdef TH_ENABLE_MULTIPLAYER_GAMEPLAY
-    std::array<Netplay::FrameInput, TH07_MULTI_MAX_PLAYERS> multiplayerInputs{};
+    std::array<eagler::input::FrameInput, TH07_MULTI_MAX_PLAYERS> multiplayerInputs{};
     if (ReplayExtension::GetMultiplayerPlaybackFrame(
             std::min(g_GameManager.currentStage - 1, 6), arg->frameId,
             multiplayerInputs.data(), multiplayerInputs.size()))

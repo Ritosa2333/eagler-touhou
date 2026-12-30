@@ -7,7 +7,73 @@ class _SeatRequest {
   int seat;
 }
 
-extension _RoomSeats on RoomController {
+extension RoomSeats on RoomController {
+  RoomParticipant? participant(String client) {
+    final state = snapshot;
+    if (state == null) return null;
+    for (final entry in [...state.seats, ...state.spectators]) {
+      if (entry?.id == client) return entry;
+    }
+    return null;
+  }
+
+  int get loadout => _pendingLoadout ?? _preferredLoadout ?? 0;
+  bool get loadoutPending => _pendingLoadout != null;
+  bool get showLoadout =>
+      snapshot?.waiting == true &&
+      !watching &&
+      !_wantWatch &&
+      game.multiplayerRules?.loadoutFields.isNotEmpty == true;
+
+  bool get canChangeLoadout =>
+      showLoadout &&
+      connected &&
+      !_startRequested &&
+      _gameSerial == null &&
+      _requestedSeats.isEmpty &&
+      !loadoutPending;
+
+  bool setLoadout(int index) {
+    if (!canChangeLoadout ||
+        index == loadout ||
+        !game.multiplayerRules!.acceptsLoadout(index)) {
+      return false;
+    }
+    if (localSeat == null) {
+      _preferredLoadout = index;
+    } else {
+      if (!_send({'type': 'set-loadout', 'loadout': index})) return false;
+      _pendingLoadout = index;
+      // Cancel local readiness checks even before the new roster arrives.
+      _seatRevision++;
+      _programCheckId = null;
+      _preparedGeneration = null;
+    }
+    _roomChanged();
+    return true;
+  }
+
+  Future<void> _restoreLoadout(int epoch) async {
+    if (!_current(epoch)) return;
+    _pendingLoadout = null;
+    final read = readLoadout;
+    final rules = game.multiplayerRules;
+    if (_preferredLoadout != null ||
+        read == null ||
+        rules == null ||
+        rules.loadoutFields.isEmpty) {
+      return;
+    }
+    try {
+      final saved = await read(game);
+      if (_current(epoch) && saved != null && rules.acceptsLoadout(saved)) {
+        _preferredLoadout = saved;
+      }
+    } on Exception {
+      // An unavailable local preference must not block admission.
+    }
+  }
+
   // A newly delivered invitation is an explicit choice. A remembered
   // preference from the previous connection must defer to the live roster.
   void _restoreRole(RoomSnapshot updated, {required bool firstAdmission}) {
@@ -105,7 +171,7 @@ extension _RoomSeats on RoomController {
         'type': 'take-seat',
         'nativeRuntime': true,
         'seat': seat,
-        'loadout': 0,
+        'loadout': loadout,
         'movementMode': input.movementMode,
         'touchEnabled': input.touchEnabled,
       });
@@ -142,6 +208,16 @@ extension _RoomSeats on RoomController {
     required bool changedRole,
     required bool changedRun,
   }) {
+    final seat = localSeat;
+    final confirmed = seat == null ? null : snapshot!.seats[seat]?.loadout;
+    if (changedRole || changedRun || confirmed == _pendingLoadout) {
+      _pendingLoadout = null;
+    }
+    if (!loadoutPending &&
+        confirmed != null &&
+        game.multiplayerRules?.acceptsLoadout(confirmed) == true) {
+      _preferredLoadout = confirmed;
+    }
     final pendingSeat = _pendingSeat?.seat;
     // A Relay acknowledgement for the previous destination may arrive while
     // the next click is checking input. Preserve that click only. A ready

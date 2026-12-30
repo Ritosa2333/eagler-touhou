@@ -48,11 +48,17 @@
     "thsss": "ports/thsss",
     "th143": "ports/th143"
   },
+  "nativeInputs": {
+    "ports/th08-mp": ["ports/th08/desktop"],
+    "ports/th12-mp": ["ports/th12/portable/prepared"],
+    "ports/th13-mp": ["ports/th13/desktop", "ports/th13/web/sdl-runtime"],
+    "ports/th14-mp": ["ports/th14/desktop"],
+    "ports/th19-mp": ["ports/th19"]
+  },
   "localPortOrigins": {
     "th19mp": "188327a0a199981cf63756ca6e327b4a74e666c4"
   },
   "checkoutDependencies": {
-    "th19mp": ["th19"],
     "th075mp": ["th075"],
     "th08mp": ["th08"],
     "th09": ["th09Evidence"],

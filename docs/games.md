@@ -167,6 +167,8 @@ EAGLER_TH17_BUILD="$EAGLER_RUNTIME_OUTPUT" node tests/th17/web/multiplayer/room-
 
 ## th19
 
+[网页运行时](../ports/th19/)用同一目录构建普通版和双人对战。[原生双人入口](../ports/th19-mp/)复用普通版的 [SDL 宿主](../ports/th19/portable/sdl/Runtime.cmake)。运行 `node tools/workspace.mjs select th19 --variant=multiplayer` 可同时检出两处源码。
+
 兽王园普通版与双人对战共用[程序源码](../ports/th19/scripts/build-runtime.mjs)和 [1.10c 数据](../ports/th19/game-resources.json)，分开打包、分开存档。两种模式共用本作按键方案。X 蓄力，松开释放，C 使用 Bomb。房主改规则后双方要重新准备，两人的初始生命数必须一致。
 
 网页与原生多人版录制的 `.rpy` 为 `eagler-touhou/th19-replay/2`，由网页播放。这是[扩展输入录像](../ports/th19/web/sdl-runtime/th19-recording.mjs)，不能据此认定原版可读。录像和旁观只接收已确认输入。双方要报告同一完赛帧和胜方，才更新比分。排查时先确认[对局是否真正进入战斗](../ports/th19/web/sdl-runtime/replay-session.mjs)，只完成选角和倒计时就退出不会保存录像。[原版格式核对](../archive/th19-gameplay-20261105/story-rank-and-replay-audit.md)
@@ -209,6 +211,6 @@ node tests/th20/native-archive.mjs "$INSTALL/bin/th20" "$DATA"
 
 东方夏夜祭从 `vendor/THSSS-src` 和[生效的补丁](../ports/thsss/patches/series)生成逻辑源码。改动临时生成的 `THSSS/` 后，记得用 [PrepareGameSources](../ports/thsss/tools/PrepareGameSources/) 的 `refresh-patches` 更新补丁。原移植的[中文说明](https://github.com/Ritosa2333/eagler-touhou/blob/25341aa6d8862736b70a4a50e9b06ea09e33b597/ports/thsss/README-UPSTREAM.md)与[英文版](https://github.com/Ritosa2333/eagler-touhou/blob/25341aa6d8862736b70a4a50e9b06ea09e33b597/ports/thsss/README.en.md)记录了项目来源和替代的图形接口。
 
-本作使用 .NET 10 SDK 与 `wasm-tools`。准备好原作 `Assets/` 后在 `ports/thsss` 执行 `npm ci` 和 `node scripts/build-eagler.mjs`。单独构建程序可设置 `EAGLER_THSSS_SKIP_ASSETS=1`，启动器用 `EAGLER_THSSS_CONTENT_DIR` 指向含 `thsss.dat` 和 `BGM/` 的目录。[本地链接脚本](../ports/thsss/scripts/link-runtime.mjs)会替换同名封面。传入外部目录时还会删除原 `build-eagler` 并改建链接，先保留需要的文件。
+本作使用 .NET 10 SDK 与 `wasm-tools`。准备好原作 `Assets/` 后在 `ports/thsss` 执行 `npm ci` 和 `node scripts/build-eagler.mjs`。单独构建程序可设置 `EAGLER_THSSS_SKIP_ASSETS=1`，启动器用 `EAGLER_THSSS_CONTENT_DIR` 指向含 `thsss.dat` 和 `BGM/` 的目录。[本地链接脚本](../ports/thsss/scripts/link-runtime.mjs)先核对清单、文件摘要和封面，再一起切换网页包和两处封面链接。目标位置已有普通目录或自定义封面时，请先将它移到保留位置。切回本地构建时，选择独立输出目录或先解除 `build-eagler` 链接。
 
 [文件接口](../ports/thsss/THSSS.Browser/wwwroot/host/storage/files.mjs)对外列出 `replay/`，在 IndexedDB 的 `thsss-saves` 中使用 `Replay/`。触控录像用 `.trpy`，键盘录像用 `.rpy`。回放练习时以录像内 `TouchDelta` 后的 `Prac=` 字段为准。排查漂移时可对照[逐帧采集记录](../archive/ports/thsss/replay-verify-windows.md)和 [x87 的舍入差异](../archive/ports/thsss/x87-native-math.md)。

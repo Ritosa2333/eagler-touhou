@@ -1,5 +1,26 @@
 import test from 'node:test';import assert from 'node:assert/strict';
 import {core,oracle,memory,report} from './helpers.mjs';
+test('TH11 frame windows count simulated ticks once across redraws and pauses', async () => {
+  const game = await core(), counter = game.frame_stats_create();
+  function sample(seconds, active, ticks) {
+    game.frame_stats_sample(counter, seconds, active, ticks);
+    const values = game.frame_stats_values(counter);
+    const [,actual, nominal, pending, fast, fps, slowdown] = new Float64Array(game.memory.buffer, values, 7);
+    return {actual, nominal, pending, fast, fps, slowdown};
+  }
+  try {
+    // Eight draws per batch of three updates. Only the updates count.
+    for (let i = 0; i < 160; i++) sample(i / 160, true, i % 8 ? 0 : 3);
+    assert.deepEqual(sample(1, true, 0), {actual:60, nominal:60, pending:0, fast:0, fps:60, slowdown:0});
+    // A paused window leaves the run totals intact. The boundary batch belongs to the next window.
+    assert.deepEqual(sample(2, false, 3), {actual:60, nominal:60, pending:3, fast:0, fps:0, slowdown:0});
+    for (let i = 1; i <= 9; i++) sample(2 + i / 10, true, 3);
+    assert.deepEqual(sample(3, true, 0), {actual:90, nominal:120, pending:0, fast:0, fps:30, slowdown:25});
+  } finally {
+    game.frame_stats_delete(counter);
+  }
+});
+
 test('TH11 frame windows and FPS display requests match original callbacks',async()=>{
  const c=await core(),m=await oracle(),counter=c.frame_stats_create(),label=c.allocate(16),native=m.allocate(0x8c),game=m.allocate(0x80),clock=m.allocate(8),supervisor=m.allocate(0x184c0);
  m.view(native,0x8c).fill(0);m.view(game,0x80).fill(0);m.u32(0x4a8d80,native);m.u32(0x4a8e88,game);m.u32(0x4a8d58,supervisor);

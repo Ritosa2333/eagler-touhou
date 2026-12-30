@@ -444,15 +444,11 @@ struct Application:StageResourceEffects
         return room&&room->started&&room->setup.prediction&&!room->spectator&&!room->playback&&!room->finished;
     }
     bool confirm_room(u64 now){
-        Netplay::InputReplay::Frame keys;
-        while(room->inputs.ConfirmedInputs(room->confirmed,&keys)){
-            const auto number=room->confirmed;
-            auto& output=room->state_at(number);
-            if(output.number!=number||!room->record(number,keys,output)){
+        while(room->has_confirmed_frame()){
+            auto& output=room->state_at(room->confirmed);
+            if(!room->record_confirmed()){
                 error="TH14 confirmed input output missing";return false;
             }
-            room->confirmed_status[(number+1)%room->confirmed_status.size()]=output.status;
-            ++room->confirmed;
             if(session.battle){
                 // Do not send sounds from a speculative input twice.
                 session.battle->events.swap(output.events);
@@ -478,17 +474,11 @@ struct Application:StageResourceEffects
     enum class RoomTick { Advanced, Waiting, Failed };
     RoomTick simulate_room(u64 now,bool final_draw){
         auto& r=*room;
-        const auto number=r.frame;
-        const auto decision=r.inputs.PrepareFrame(number);
-        const auto frontier=r.inputs.ConfirmedThroughAllRemotes();
-        const bool speculative=frontier==Netplay::INVALID_FRAME||number>frontier;
+        const auto number=r.position();
+        bool speculative;
+        const auto decision=r.prepare(session.can_predict_room(),speculative);
+        if(!decision.canAdvance)return RoomTick::Waiting;
         const auto input=RoomTh14::to_input(decision.inputs);
-        if(!decision.canAdvance||(!number&&(frontier==Netplay::INVALID_FRAME||frontier<r.setup.delay))||
-           (speculative&&(r.blocked==number||!r.started||!session.can_predict_room())))return RoomTick::Waiting;
-        if(speculative&&std::any_of(input.room_menu_buttons.begin(),input.room_menu_buttons.end(),[](u32 buttons){return buttons&256;})){
-            r.blocked=number;
-            return RoomTick::Waiting;
-        }
         if(!r.started&&!boot_room())return RoomTick::Failed;
         if(!speculative&&!advance_room_stage(number))return RoomTick::Failed;
         auto& output=r.state_at(number);
@@ -589,9 +579,7 @@ struct Application:StageResourceEffects
             output.events.swap(session.battle->events);
             output.text.swap(session.battle->dialogue_text_requests);
         }
-        if(!r.inputs.MarkSimulated(number,decision)){error="TH14 cannot mark room frame simulated";return RoomTick::Failed;}
-        ++r.frame;
-        if(number<r.replay_until)++r.resimulated;
+        if(!r.complete(number,decision)){error="TH14 cannot mark room frame simulated";return RoomTick::Failed;}
         if(!final_draw&&session.state.phase!=GameSessionPhase::paused&&session.animations.deferred_captures.first_file_index()<0){
             if(!draw_room_logical())return RoomTick::Failed;
             room_draw_pending=false;
@@ -632,10 +620,11 @@ struct Application:StageResourceEffects
         if(room->playback){
             if(!room->started&&!boot_room())return false;
             if(!room->paused&&!room->finished){
-                if(const auto* keys=room->replay.FrameAt(room->frame)){
-                    if(!advance_room_stage(room->frame)||!step_room(*keys,room->frame++))return false;
+                if(const auto* keys=room->replay.FrameAt(room->playback_frame)){
+                    if(!advance_room_stage(room->playback_frame)||!step_room(*keys,room->playback_frame))return false;
+                    ++room->playback_frame;
                 }
-                room->finished=room->frame>=room->replay.Info().frameCount;
+                room->finished=room->playback_frame>=room->replay.Info().frameCount;
             }
             return render_room();
         }
@@ -645,7 +634,7 @@ struct Application:StageResourceEffects
             local.x=x;local.y=y;local.unlimited=touch==2;local.touchUsed=true;
         }
         auto& r=*room;
-        const bool exact=r.blocked==r.frame||!session.can_predict_room();
+        const bool exact=r.blocked==r.position()||!session.can_predict_room();
         const unsigned lead=r.setup.prediction?(exact?Netplay::ConfirmedInputClock::MaxLead:2u):0;
         if(!r.poll(now)||!r.capture(now_us,lead,local)){
             error=r.channel.ErrorText();
@@ -679,45 +668,23 @@ struct Application:StageResourceEffects
             return audio_events()&&text_events()&&render_room();
         }
         if(r.inputs.HasRollbackRequest()){
-            const auto first=r.inputs.RollbackFrame();
-            auto& saved=r.state_at(first);
-            if(first<r.confirmed||saved.number!=first||!r.inputs.RewindSimulationTo(first)){
-                error="TH14 rollback checkpoint expired";return false;
-            }
-            if(session.battle&&(session.battle->bullets.active_count||session.battle->lasers.active_count))++r.combat_corrections;
-            r.replay_until=std::max(r.replay_until,r.frame);
+            const bool combat=session.battle&&(session.battle->bullets.active_count||session.battle->lasers.active_count);
+            if(!r.restore()){error="TH14 rollback checkpoint expired";return false;}
+            if(combat)++r.combat_corrections;
 #ifdef EAGLER_WEB_ROOM_HUD
-            hud_rollback_depth=std::max(hud_rollback_depth,r.replay_until-first);
+            hud_rollback_depth=std::max(hud_rollback_depth,r.live_frame()-r.position());
 #endif
-            // Hot slots are already complete in the target image. For an
-            // idle slot reused only later, the first write's image is its
-            // target payload. Avoid copying the same active slots once per
-            // resimulated frame on dense patterns.
-            BulletManager::RoomSlots::Restored bullet_restored;
-            ItemManager::RoomSlots::Restored item_restored;
-            for(u32 n=first;n<r.frame;++n){
-                const auto& frame=r.state_at(n);
-                frame.bullets.restore_first(bullet_restored);
-                frame.items.restore_first(item_restored);
-            }
-            saved.image.restore();
-            for(auto& abandoned:r.history)if(abandoned.number!=Netplay::INVALID_FRAME&&abandoned.number>=first){
-                if(&abandoned==&saved)abandoned.clear_output();
-                else r.recycle_checkpoint(abandoned);
-            }
-            r.restored_checkpoint=first;
-            r.frame=first;r.blocked=Netplay::INVALID_FRAME;++r.corrections;
             renderer.invalidate();
         }
         if(!confirm_room(now)||r.finished)return error.empty();
-        if(r.frame<r.replay_until){
+        if(r.timeline.Replaying()){
             const double begin=host_now_ms(),minimum_slice=begin+6;
             // Like TH17, leave time for the fresh tick and presentation.
             // Use spare time on light frames without giving dense repairs an
             // unbounded loop or making late browser callbacks stop advancing.
             const double refresh_deadline=room_refresh_begin+16.667-3;
             unsigned ticks=0;
-            for(;r.frame<r.replay_until&&ticks<r.setup.prediction;++ticks){
+            for(;r.timeline.Replaying()&&ticks<r.setup.prediction;++ticks){
                 const double start=host_now_ms();
                 if(ticks&&!(ticks<4&&start<minimum_slice)&&start+room_repair_cost>=refresh_deadline)break;
                 const auto result=simulate_room(now,false);
@@ -728,8 +695,7 @@ struct Application:StageResourceEffects
                 room_repair_cost=room_repair_cost*.875+std::clamp(host_now_ms()-start,.05,30.)*.125;
                 if(r.finished)return true;
             }
-            if(r.frame<r.replay_until)return render_room();
-            r.replay_until=0;
+            if(r.timeline.Replaying())return render_room();
         }
         const bool can_skip=room_can_batch()&&coalesce_browser_draw&&session.animations.deferred_captures.first_file_index()<0;
         const auto result=simulate_room(now,!can_skip);
@@ -3129,13 +3095,13 @@ EMSCRIPTEN_KEEPALIVE int th14_room_open(const unsigned* w,unsigned n,const char*
 }
 EMSCRIPTEN_KEEPALIVE unsigned th14_room_frame(){
     const auto& room=th11::sdl::app.room;
-    return room?(room->spectator?room->viewer.Position():room->frame):0;
+    return room?room->live_frame():0;
 }
 EMSCRIPTEN_KEEPALIVE const unsigned* th14_room_rollback(){
     static std::array<th11::u32,6> value;
     const auto& room=th11::sdl::app.room;
     if(!room)return nullptr;
-    value={room->frame,room->confirmed,room->corrections,room->resimulated,
+    value={room->live_frame(),room->confirmed,room->corrections,room->resimulated,
         room->combat_corrections,room->setup.prediction};return value.data();
 }
 EMSCRIPTEN_KEEPALIVE unsigned th14_checkpoint_bytes(){
@@ -3201,7 +3167,7 @@ EMSCRIPTEN_KEEPALIVE const unsigned* th14_room_live_status(){
     auto& app=th11::sdl::app;
     if(!app.room)return nullptr;
     const auto& room=*app.room;
-    value=th11::th14_room_status(app.session,room.spectator?room.viewer.Position():room.frame);
+    value=th11::th14_room_status(app.session,room.position());
     return value.data();
 }
 EMSCRIPTEN_KEEPALIVE int th14_room_finished(){
@@ -3495,7 +3461,7 @@ RoomFrame room_status(){
         !battle->transitioning&&!battle->dialogue_waiting()&&!battle->completion.state.ending_active&&
         !(room.spectator&&(room.viewer.Paused()||room.viewer.Seeking()));
     return {th14_room_frame(),room.confirmed,room.corrections,room.resimulated,session.state.stage,
-        true,active,room.spectator,th14_room_finished()!=0,room.transport.HasPendingSpectatorReplay()};
+        true,active,room.spectator,th14_room_finished()!=0,room.transport.HasPendingSpectatorReplay(),room.transport.IsOpen()};
 }
 bool save_room(){
     auto& app=sdl::app;

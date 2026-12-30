@@ -25,6 +25,14 @@
       "game": "th03", "target": "th03-mp", "room": "required", "source": "th03",
       "launch": { "vsync": true, "desktopTouch": true }
     },
+    "th04": {
+      "game": "th04", "target": "th04", "room": "none",
+      "launch": { "vsync": true, "pc98Disks": true, "replay": false }
+    },
+    "th04mp": {
+      "game": "th04", "target": "th04-mp", "room": "required", "source": "th04",
+      "launch": { "vsync": true, "pc98Disks": true, "replay": false }
+    },
     "th06": {
       "game": "th06", "target": "th06", "room": "none", "image": true,
       "launch": { "hitbox": true, "limit60": true, "vsync": true, "desktopTouch": true, "resourceComponents": true }
@@ -56,7 +64,7 @@
     },
     "th10": {
       "game": "th10", "target": "th10", "room": "none", "touchSession": "shared",
-      "launch": { "practice": true, "hitbox": true, "adaptivePacing": true, "limit60": true, "vsync": true, "pixelPerfect": true, "inputLatency": true, "oggFull": true,
+      "launch": { "practice": true, "hitbox": true, "adaptivePacing": true, "limit60": true, "vsync": true, "pixelPerfect": true, "inputLatency": true, "oggFull": true, "desktopTouch": true,
         "replay": { "firstStage": 1, "lastStage": 7, "timing": "uncapped" } }
     },
     "th10mp": {

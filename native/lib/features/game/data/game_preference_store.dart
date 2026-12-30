@@ -39,6 +39,13 @@ class GamePreferenceStore {
     return result;
   }
 
+  Future<int?> roomLoadout(Game game) =>
+      _run(() => _storage.getInt('room.${game.multiplayerProduct}.loadout'));
+
+  Future<void> saveRoomLoadout(Game game, int index) => _run(
+    () => _storage.setInt('room.${game.multiplayerProduct}.loadout', index),
+  );
+
   Future<GamePreferences> load(Game game, {required bool multiplayer}) =>
       _run(() => _update(game, multiplayer, const {}));
 
@@ -164,7 +171,8 @@ class GamePreferenceStore {
         volume.global == useGlobal &&
         (pending.isEmpty
             ? volume.source == null && volume.next != null
-            : pending['run'] == volume.source &&
+            : volume.source != null &&
+                  pending['run'] == volume.source &&
                   pending['title'] == game.id &&
                   pending['multiplayer'] == multiplayer &&
                   pending['profile'] == profile);

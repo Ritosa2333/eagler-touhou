@@ -34,7 +34,8 @@ export async function verifyRuntimeProgram(root, game, variant, files) {
   if (manifest.game !== game || manifest.protocol !== HOST_PROTOCOL) throw Error(context + 'Wrong runtime manifest');
   // Older shared TH09 packages predate the loader attestation. Once declared,
   // both digests must match, even if the directory inventory was rebuilt.
-  if ((!shared || Object.hasOwn(manifest, 'execution')) &&
+  const legacyShared = shared && !Object.hasOwn(manifest, 'execution');
+  if (!legacyShared &&
       (files[wasm].sha256 !== manifest.execution?.sha256 || files[loader].sha256 !== manifest.execution?.loaderSha256)) {
     throw Error(context + 'Wrong runtime manifest or executable identity');
   }
@@ -58,16 +59,33 @@ export async function verifyRuntimeProgram(root, game, variant, files) {
       throw Error(context + 'Multiplayer build identity does not match its execution');
     }
   }
-  // TH09 lets the Emscripten loader resolve the Wasm. The other SDL shells
-  // fetch it themselves and hand its bytes to the imported factory.
+  // TH075 and TH09 resolve the Wasm beside the Emscripten loader.
+  // TH08 and TH10 fetch it in the shell and pass its bytes to the factory.
   const references = runtimeScriptReferences(shell.toString('utf8'));
-  const loadsWasm = shared
-    ? runtimeScriptReferences(glue.toString('utf8')).some(ref => ref.kind === 'URL' && [wasm, './' + wasm].includes(ref.specifier))
-    : references.some(ref => ref.kind === 'fetch' && ref.specifier === './' + wasm);
-  if (!references.some(ref => ref.kind === 'ImportDeclaration' && ref.specifier === './' + loader) || !loadsWasm) {
+  const isWasm = ref => /\.wasm(?:[?#]|$)/.test(ref.specifier);
+  const fetched = references.filter(ref => ref.kind === 'fetch' && isWasm(ref));
+  const wasmBindings = new Set();
+  const urls = runtimeScriptReferences(glue.toString('utf8'), {wasmBindings})
+    .filter(ref => ref.kind === 'URL' && isWasm(ref));
+  const linked = shared || game === 'th075'
+    ? !fetched.length && urls.length === 1 && [wasm, './' + wasm].includes(urls[0].specifier)
+    : fetched.length === 1 && fetched[0].specifier === './' + wasm;
+  if (!references.some(ref => ref.kind === 'ImportDeclaration' && ref.specifier === './' + loader) ||
+      !linked) {
     throw Error(context + 'Runtime shell does not reference the selected program');
   }
-  inspectSdlRuntime(binary, game, shared ? 'shared' : multiplayer ? 'multiplayer' : 'sdl3', manifest.features);
+  const profile = shared ? 'shared' : multiplayer ? 'multiplayer' : 'sdl3';
+  const program = inspectSdlRuntime(binary, game, profile, manifest.features);
+  if (!legacyShared) {
+    // The shell may supply the bytes itself. The loader still binds the game,
+    // practice and room entry points, independently of both file digests.
+    const api = name => /^(?:th075|th09|sdl|graphics|application|practice|multiplayer|eagler_room_hud)_/.test(name);
+    const expected = WebAssembly.Module.exports(program.wasm)
+      .filter(item => item.kind === 'function' && api(item.name)).map(item => item.name);
+    if (!isDeepStrictEqual(new Set(expected), new Set([...wasmBindings].filter(api)))) {
+      throw Error(context + 'Runtime loader bindings do not match the executable');
+    }
+  }
 }
 
 export const LEGACY_RUNTIME_RELEASE_SCHEMA = "eagler-touhou/runtime-release/1";

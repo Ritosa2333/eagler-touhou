@@ -428,13 +428,13 @@ target_link_libraries(${TH_EXEC_NAME} PRIVATE
 if(ANDROID)
     target_link_libraries(${TH_EXEC_NAME} PRIVATE GLESv3)
 elseif(WIN32 AND NOT EMSCRIPTEN)
-    set(TH_MESA_ROOT "${CMAKE_SOURCE_DIR}/../dependencies")
-    target_include_directories(${TH_EXEC_NAME} PRIVATE "${TH_MESA_ROOT}/mesa-devel/include")
-    target_link_libraries(${TH_EXEC_NAME} PRIVATE
-        "${TH_MESA_ROOT}/mesa-devel/lib/x64/libEGL.dll.a"
-        "${TH_MESA_ROOT}/mesa-devel/lib/x64/libGLESv2.dll.a"
-        winmm
-    )
+    include("${EAGLER_COMMON_ROOT}/cmake/NativeGles.cmake")
+    if(MINGW)
+        list(APPEND CMAKE_PREFIX_PATH "${CMAKE_SOURCE_DIR}/../dependencies/mesa-devel")
+    endif()
+    eagler_link_native_gles(${TH_EXEC_NAME} TH07_GLES)
+    target_compile_definitions(${TH_EXEC_NAME} PRIVATE WIN32_LEAN_AND_MEAN NOMINMAX GL_GLEXT_PROTOTYPES=1)
+    target_link_libraries(${TH_EXEC_NAME} PRIVATE winmm)
 elseif(NOT EMSCRIPTEN AND NOT APPLE)
     target_link_libraries(${TH_EXEC_NAME} PRIVATE OpenGL::GLES3)
 endif()

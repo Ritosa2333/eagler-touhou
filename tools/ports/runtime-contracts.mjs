@@ -16,10 +16,9 @@ export const th05ManagedAdapter = 'tests/runtime/th05/managed-adapter.test.mjs';
 export const th128TouchTests = ['tests/input/th128/upstream-touch.test.mjs', 'tests/input/th128/full-touch-page.test.mjs'];
 export const pc98Games = ['th01', 'th02', 'th03', 'th04'];
 
-// Only declared, locally built Launcher shells participate. The sibling
-// THSSS host has its own entry point outside this workspace contract.
+// targets() includes locally buildable shells, including source-backed prebuilt releases.
 export function protocolOwners(env = process.env) {
-  const sources = targets({variant: env.EAGLER_PORT_CHECK_VARIANT}).filter(({game}) => game !== 'thsss');
+  const sources = targets({variant: env.EAGLER_PORT_CHECK_VARIANT});
   const games = selectedPortGames([...new Set(sources.map(({game}) => game))], env, 'runtime protocol');
   // PC-98 executes mode-specific launch sequences even in a shared directory.
   const selected = sources.filter(({game}) => games.includes(game));
@@ -117,7 +116,7 @@ async function runtimeChecks({game, variant, product, directory, nativeFiles, ro
       rows.push(result('native-data', ['web/managed-data.mjs', dataTest],
         () => runTests([dataTest])));
     }
-    if (game === 'th03') {
+    if (game === 'th03' && variant === 'multiplayer') {
       const tests = ['tests/netplay/th03/native-lockstep.test.mjs', 'tests/netplay/th03/native-rollback.test.mjs'];
       rows.push(result('native-runtime-tests', [...files, ...tests], () => runTests(tests)));
     }

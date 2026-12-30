@@ -20,6 +20,7 @@ test('TH06 pause buttons use the existing three-language labels and stable IDs',
     assert.match(labels,new RegExp(`\\{"[^"\\x00-\\x7f][^"]*", "${name}", "[^"\\x00-\\x7f][^"]*"\\}`));
   }
   assert.ok(source.includes('std::string(visible) + "###" + label'));
+  assert.ok(source.includes('ImGui::Button(localized.c_str(), size)'));
   const resume=source.slice(source.indexOf('GuiPauseButton("Resume",'), source.indexOf('GuiPauseButton("Exit",'));
   assert.match(resume,/if \(g_ImGuiPauseFocusPending\)\s*\{\s*ImGui::SetItemDefaultFocus\(\);\s*g_ImGuiPauseFocusPending = false;/);
 });

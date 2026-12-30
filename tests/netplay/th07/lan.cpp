@@ -818,7 +818,7 @@ int FinishRun()
         std::printf(
             "netplay lan stage: PASS player=%u players=%u frames=%u sent=%u recv=%u session=%u/%u rollback=%u resim=%u maxRollback=%u predicted=%u confirmed=%u maxSnapshot=%llu buffered=%llu peak=%u/%u/%u/%u pause=%d/%d restart=%u stageMax=%u\n",
             static_cast<unsigned>(g_LocalPlayer), static_cast<unsigned>(g_PlayerCount),
-            g_TestFrames, g_SentPackets,
+            g_TestFrames, g_InputSender.PacketsSent(),
             g_ReceivedPackets, g_SessionPacketsSent, g_SessionPacketsReceived,
             g_RollbackCount, g_ResimulatedFrames, g_MaxRollbackSpan, g_PredictedFrames,
             static_cast<unsigned>(g_Core.ConfirmedThroughAllRemotes()),

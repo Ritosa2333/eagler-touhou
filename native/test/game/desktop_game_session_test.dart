@@ -89,6 +89,8 @@ void main() {
       '{"global":1,"initial":70,"bgmVolume":50}',
       '{"global":1,"initial":75,"bgmVolume":101}',
       '{"global":1,"initial":75,"bgmVolume":75}',
+      '{"global":1,"initial":75,"bgmVolume":50,"volumeRun":null}',
+      '{"global":1,"initial":75,"bgmVolume":50,"volumeRun":12}',
       '{"global":1',
     ]) {
       await file.writeAsString(invalid);
@@ -157,7 +159,7 @@ void main() {
   });
 
   test('Desktop touch follows the device default until explicitly set', () {
-    for (final id in ['th08', 'th11', 'th12', 'th15']) {
+    for (final id in ['th08', 'th10', 'th11', 'th12', 'th15']) {
       final title = game(id);
       expect(title.settings.runtime(false)!.flags, contains('desktopTouch'));
       for (final detected in [true, false]) {
@@ -175,27 +177,29 @@ void main() {
   });
 
   test('Desktop touch uses the packaged runtime capability', () {
-    expect(
-      game('th10').settings.runtime(true)!.flags,
-      contains('desktopTouch'),
-    );
-    expect(
-      arguments('th10', multiplayer: true),
-      isNot(contains('--touch-config')),
-    );
-    final args = arguments(
-      'th10',
-      multiplayer: true,
-      touchConfig: '临时/布局.json',
-    );
-    expect(
-      args,
-      containsAllInOrder([
-        '--touch-config',
-        '临时${Platform.pathSeparator}布局.json',
-        '--launcher-room',
-      ]),
-    );
+    for (final mp in [false, true]) {
+      expect(
+        game('th10').settings.runtime(mp)!.flags,
+        contains('desktopTouch'),
+      );
+      expect(
+        arguments('th10', multiplayer: mp),
+        isNot(contains('--touch-config')),
+      );
+      final args = arguments(
+        'th10',
+        multiplayer: mp,
+        touchConfig: '临时/布局.json',
+      );
+      expect(
+        args,
+        containsAllInOrder([
+          '--touch-config',
+          '临时${Platform.pathSeparator}布局.json',
+          if (mp) '--launcher-room',
+        ]),
+      );
+    }
   });
 
   test('Music choices resolve to the supported launch flags', () {

@@ -1,5 +1,5 @@
 import {entry, testFile, artifact} from '../port.mjs';
-import {compile} from '../compile.mjs';
+import {animationSources, compile} from '../compile.mjs';
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import fs from 'node:fs';
@@ -10,7 +10,7 @@ const directory=artifact('ufo-effects-tests');fs.mkdirSync(directory,{recursive:
 const output=path.join(directory,'core.mjs');
 const names=['load','begin','defeat_begin','tick','rng_seed','rng_calls','count','effect_values','effect_words','draw','mesh_count','mesh_primitive','mesh_bank','mesh_priority','malloc','free'];
 const build=compile([testFile('fixtures/ufo-effects.cpp'),'src/game/UfoEffects.cpp',
-  'src/game/AnmLogic.cpp','src/game/AnmScene.cpp','-std=c++20','-O2','-o',output,
+  ...animationSources,'-std=c++20','-O2','-o',output,
   '-sMODULARIZE=1','-sEXPORT_ES6=1','-sENVIRONMENT=node',
   '-sEXPORTED_FUNCTIONS='+JSON.stringify(names.map(n=>'_'+n)),
   '-sEXPORTED_RUNTIME_METHODS='+JSON.stringify(['HEAPU8','HEAPU32','HEAPF32'])]);

@@ -1,6 +1,7 @@
 // Isolated submission timing with a sentinel context and GL window recreation.
 #include "Scenario.hpp"
 #ifndef PROBE_BASELINE
+#include <eagler/input/LauncherKeyboard.hpp>
 #include <eagler/overlay/RoomChat.hpp>
 #include <eagler/overlay/RoomRestartVote.hpp>
 #include <eagler/overlay/RoomChatTransport.hpp>
@@ -315,7 +316,7 @@ void roomRecreation(const char* font) {
     bool connected=true;
     std::int64_t selected=-1;
     AttachRoomChat({
-        [&](RoomChatView& view) { view.round=17; return connected; },
+        [&](RoomChatView& view) { view.round=17; view.canSendFreeChat=true; return connected; },
         [&](unsigned round, RoomChatAction action, std::string_view text) {
             check(round==17 && action==RoomChatAction::Quick && !text.empty(),"quick message");
             ++sent;
@@ -356,10 +357,64 @@ void roomRecreation(const char* font) {
     check(selected==20 && !RoomMenuOpen(),"confirm route");
     check(step(16)==0 && step(0)==0 && step(16)==16,"release after confirmation");
     step(0);
+    // The room sees raw events before the desktop handles fullscreen.
+    for (auto enter : {SDL_SCANCODE_RETURN,SDL_SCANCODE_KP_ENTER}) {
+        SDL_Event chord{};
+        chord.key.windowID=old;
+        chord.key.scancode=enter;
+        chord.key.mod=SDL_KMOD_LALT;
+        for (auto type : {SDL_EVENT_KEY_DOWN,SDL_EVENT_KEY_UP}) {
+            chord.type=type;
+            check(!HandleRoomChatEvent(chord) && eagler::input::Keyboard().FullscreenShortcut(chord),
+                  "fullscreen shortcut did not reach the desktop");
+        }
+        check(key(old,SDL_EVENT_KEY_UP,SDL_SCANCODE_LALT) && !RoomMenuOpen(),"fullscreen opened chat");
+    }
     check(key(old,SDL_EVENT_KEY_UP,SDL_SCANCODE_LALT),"expand chat");
     step(0);
     step(0);
     check(step(32)==0 && !RoomMenuOpen() && step(32)==0 && step(0)==0,"cancel leaked");
+
+    // Give the actual room composer focus without consuming a gameplay tick.
+    check(key(old,SDL_EVENT_KEY_UP,SDL_SCANCODE_LALT),"open chat for text");
+    step(0);
+    step(0);
+    for (auto type : {SDL_EVENT_MOUSE_BUTTON_DOWN,SDL_EVENT_MOUSE_BUTTON_UP}) {
+        SDL_Event click{};
+        click.type=type;
+        click.button.windowID=old;
+        click.button.button=SDL_BUTTON_LEFT;
+        click.button.x=665;
+        click.button.y=457;
+        check(HandleRoomChatEvent(click),"chat text hit");
+        DrawRoomHud(window,160,30,640,480);
+    }
+    check(RoomChatCapturesKeyboard(),"room text focus");
+    for (auto code : {SDL_SCANCODE_1,SDL_SCANCODE_TAB,SDL_SCANCODE_LALT,SDL_SCANCODE_RALT}) {
+        check(key(old,SDL_EVENT_KEY_DOWN,code) && key(old,SDL_EVENT_KEY_UP,code),"route text key");
+        DrawRoomHud(window,160,30,640,480);
+        check(!sent && RoomMenuOpen() && RoomChatCapturesKeyboard(),"shortcut during text input");
+    }
+    check(step(8)==0,"game input during text entry");
+    SDL_Event loss{};
+    loss.type=SDL_EVENT_WINDOW_FOCUS_LOST;
+    loss.window.windowID=old;
+    HandleRoomChatEvent(loss);
+    check(!RoomMenuOpen() && !RoomChatCapturesKeyboard(),"release room text on focus loss");
+    check(step(8)==0 && step(0)==0 && step(8)==8 && step(0)==0,"release after editing");
+
+    // Room chat can disconnect while the game keeps receiving peer inputs.
+    // The last menu direction must be released even without a chat overlay.
+    check(key(old,SDL_EVENT_KEY_UP,SDL_SCANCODE_LALT),"open before room disconnect");
+    check(step(0)==0 && step(2)==0 && RoomMenuOpen(),"hold chat direction");
+    connected=false;
+    DrawRoomHud(window,160,30,640,480);
+    check(!RoomMenuOpen(),"room disconnect closes chat");
+    check(step(2|8)==8 && step(2)==0,"held chat direction leaked on disconnect");
+    check(step(0)==0 && step(2)==2,"release during room disconnect");
+    connected=true;
+    check(step(2)==2 && step(0)==0,"restored chat blocked gameplay");
+
     check(key(old,SDL_EVENT_KEY_UP,SDL_SCANCODE_LALT),"reopen chat");
     check(key(old,SDL_EVENT_KEY_DOWN,SDL_SCANCODE_1) && sent==1,"send before recreation");
     destroyWindow();
@@ -375,6 +430,9 @@ void roomRecreation(const char* font) {
     step(16);
     step(16);
     check(!TakeRoomReturnRequest(),"held confirm left the game");
+    check(!key(current,SDL_EVENT_KEY_UP,SDL_SCANCODE_LALT) &&
+        !key(current,SDL_EVENT_KEY_DOWN,SDL_SCANCODE_TAB) &&
+        !RoomMenuOpen(),"offline wait reopened chat");
     auto touch=[&](SDL_EventType type) {
         SDL_Event event{};
         event.type=type;

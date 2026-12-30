@@ -33,6 +33,9 @@ if(WIN32)
             th04_replace("${file}" "${header}" "${lowercase}")
         endforeach()
     endforeach()
+    # Match dos_mscdex.cpp. js-dos omits the physical Windows CD drivers,
+    # but GCC can devirtualize InitNewMedia to the missing IOCTL backend.
+    th04_replace("${dbroot}/dos/cdrom.h" "#if defined (WIN32)" "#if defined(WIN32) && !defined(JSDOS)")
     # The PC-98 installation has neither a host microphone nor a physical
     # ISA OPL board. Use DOSBox-X's existing disabled paths for these.
     th04_replace("${hardware}/sblaster.cpp" "#if defined(_MSC_VER) || defined(__MINGW64__)" "#if 0 // no host microphone")

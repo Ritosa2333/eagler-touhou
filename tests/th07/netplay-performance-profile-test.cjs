@@ -1,3 +1,4 @@
+const test = require('node:test');
 const assert = require('node:assert/strict');
 const {readFileSync} = require('node:fs');
 const {resolve} = require('node:path');
@@ -69,7 +70,6 @@ async function main() {
     assert.equal(manual.netplayTestDenseBullets, 960);
     assert.equal(manual.netplayTouchDeltaPredictionFrames, 3);
   }
-  console.log('PASS th07 configure and launch | production defaults, spectators and isolated test workloads');
 }
 
-main().catch(error => { console.error(error); process.exitCode = 1; });
+test('TH07 launch applies production, spectator and workload profiles', main);

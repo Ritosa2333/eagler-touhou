@@ -40,12 +40,63 @@ bool RoomTh14::poll(u64 now){
 }
 bool RoomTh14::capture(u64 now_us,unsigned lead,const Netplay::FrameInput& local){
     if(!gate.CanStart()||finished)return true;
-    const auto head=std::max(frame,replay_until);
+    const auto head=timeline.LiveFrame(inputs);
     if(captured>=head&&(captured==head||captured-head<lead)&&capture_clock.CanCapture(captured,head,lead!=0,now_us)){
         if(!inputs.ScheduleLocalInput(captured,local)||!channel.LocalCaptured(inputs,captured,now_us/1000))return false;
         capture_clock.Captured(now_us,lead?3:1);
         ++captured;
     }
+    return true;
+}
+Netplay::FrameDecision RoomTh14::prepare(bool predictable,bool& speculative){
+    const auto number=timeline.Next(inputs);
+    const auto frontier=inputs.ConfirmedThroughAllRemotes();
+    speculative=frontier==Netplay::INVALID_FRAME||number>frontier;
+    // Neutral delay slots are not the first physical sample from every seat.
+    if(!number&&(frontier==Netplay::INVALID_FRAME||frontier<setup.delay))return {};
+    const auto decision=timeline.Prepare(inputs,number,!started||blocked==number||!predictable);
+    if(decision.canAdvance&&speculative){
+        for(u32 seat=0;seat<setup.seats;++seat)if(decision.inputs[seat].buttons&256){
+            blocked=number;
+            return {};
+        }
+    }
+    return decision;
+}
+bool RoomTh14::complete(u32 number,const Netplay::FrameDecision& decision){
+    if(!timeline.Finish(inputs,number,decision))return false;
+    if(timeline.Replaying()){
+        ++resimulated;
+        const bool terminal=state_at(number).terminal;
+        if((terminal||timeline.Next(inputs)==timeline.LiveFrame(inputs))&&
+           !timeline.FinishCorrection(inputs,terminal))return false;
+    }
+    return true;
+}
+bool RoomTh14::restore(){
+    const auto first=inputs.RollbackFrame();
+    const auto next=timeline.Next(inputs);
+    if(first<confirmed||first>=next)return false;
+    auto& saved=state_at(first);
+    if(saved.number!=first||!saved.image.ready())return false;
+    // Each idle slot needs its first write's original payload. Hot slots
+    // are already complete in the target image.
+    BulletManager::RoomSlots::Restored bullet_restored;
+    ItemManager::RoomSlots::Restored item_restored;
+    for(u32 n=first;n<next;++n){
+        const auto& frame=state_at(n);
+        frame.bullets.restore_first(bullet_restored);
+        frame.items.restore_first(item_restored);
+    }
+    saved.image.restore();
+    if(!timeline.Rewind(inputs,first,1))return false;
+    for(auto& abandoned:history)if(abandoned.number!=Netplay::INVALID_FRAME&&abandoned.number>=first){
+        if(&abandoned==&saved)abandoned.clear_output();
+        else recycle_checkpoint(abandoned);
+    }
+    restored_checkpoint=first;
+    blocked=Netplay::INVALID_FRAME;
+    ++corrections;
     return true;
 }
 std::array<u32,8> th14_room_status(const GameSession& session,u32 next){
@@ -102,7 +153,11 @@ std::array<u32,8> th14_room_status(const GameSession& session,u32 next){
     out[3]=pilots;out[4]=world;out[5]=b->bullets.active_count;out[6]=b->lasers.active_count;
     out[7]=b->enemies.count;return out;
 }
-bool RoomTh14::record(u32 number,const Netplay::InputReplay::Frame& keys,const Frame& output){
+bool RoomTh14::record_confirmed(){
+    const auto number=confirmed;
+    const auto& output=state_at(number);
+    Netplay::InputReplay::Frame keys;
+    if(output.number!=number||!inputs.ConfirmedInputs(number,&keys))return false;
     // Keep the network timeline and the menu inputs that caused each restart.
     // Replay chapters must have unique labels, even across repeated stages.
     const auto& info=replay.Info();
@@ -114,6 +169,8 @@ bool RoomTh14::record(u32 number,const Netplay::InputReplay::Frame& keys,const F
         if(!output.stage_initializer.empty()||output.boss_slots)
             spectator_marks.push_back({number,recorded_stage,output.boss_slots,output.stage_initializer});
     }
+    confirmed_status[(number+1)%confirmed_status.size()]=output.status;
+    ++confirmed;
     publish_confirmed();
     return true;
 }

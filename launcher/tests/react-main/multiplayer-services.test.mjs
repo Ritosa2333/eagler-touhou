@@ -2132,6 +2132,13 @@ test('room snapshots do not start a lobby, an already running round or an unadmi
   f.service.dispose();
 });
 
+// A seat change invalidates Ready. Each socket receives the new roster independently.
+function bothSeated(host, guest) {
+  const a = host.getSnapshot(), b = guest.getSnapshot();
+  return a.seat === 0 && b.seat === 1 && a.room?.seats[1] && b.room?.seats[0] &&
+    a.room.roomInstance === b.room.roomInstance && a.room.settingsVersion === b.room.settingsVersion;
+}
+
 async function withLocalRelay(exercise, env = {}) {
   const cwd = resolve(project, '../services/relay');
   const entry = 'src/netplay-relay.mjs';
@@ -2224,6 +2231,7 @@ for (const [product, version, failure] of [
           return player.service;
         }
         const players = [await join(0), await join(1)];
+        await wait(() => bothSeated(...players), 'both players seated');
         const host = () => players[0].getSnapshot();
         const instance = host().room.roomInstance;
         async function start() {
@@ -2292,6 +2300,7 @@ for (const change of ['retained', 'missing', 'missing after reconnect', 'substit
         return service;
       }
       const host = await join(0), guest = await join(1);
+      await wait(() => bothSeated(host, guest), 'both players seated');
       const state = () => host.getSnapshot();
       async function start(reconnect = false) {
         await host.toggleReady();
@@ -2658,7 +2667,7 @@ for (const stage of ['before', 'redeemed', 'old-closed', 'after']) for (const ac
       };
       const host = await join('host_9046', true), guest = await join('guest_9046');
       await guest.service.takeSeat(1);
-      await wait(() => guest.service.getSnapshot().seat === 1, 'guest seated');
+      await wait(() => bothSeated(host.service, guest.service), 'both players seated');
       await host.service.toggleReady();
       await guest.service.toggleReady();
       await wait(() => host.service.getSnapshot().canStart, 'players ready');
@@ -2730,7 +2739,7 @@ for (const timing of ['early', 'late', 'late with timeline']) {
       };
       const host = await join('host_9038', true), guest = await join('guest_9038');
       await guest.service.takeSeat(1);
-      await wait(() => guest.service.getSnapshot().seat === 1, 'guest seated');
+      await wait(() => bothSeated(host.service, guest.service), 'both players seated');
       await host.service.toggleReady();
       await guest.service.toggleReady();
       await wait(() => host.service.getSnapshot().canStart, 'players ready');
@@ -2778,7 +2787,7 @@ test('live relay admission in flight cannot put a departing viewer back into the
     };
     const host = await join('host_9035', true), guest = await join('guest_9035');
     await guest.service.takeSeat(1);
-    await wait(() => guest.service.getSnapshot().seat === 1, 'guest seated');
+    await wait(() => bothSeated(host.service, guest.service), 'both players seated');
     await host.service.toggleReady();
     await guest.service.toggleReady();
     await wait(() => host.service.getSnapshot().canStart, 'players ready');
@@ -4566,6 +4575,7 @@ test('Web replay receipts stay with their Relay duel when room, run and start ar
           if (seat) await player.takeSeat(seat);
           await wait(() => player.getSnapshot().seat === seat && player.getSnapshot().preparation?.status === 'ready', 'seat ready');
         }
+        await wait(() => bothSeated(...players), 'both players seated');
         for (const player of players) await player.toggleReady();
         await wait(() => players[0].getSnapshot().canStart, 'both ready');
         players[0].start();
@@ -4689,7 +4699,7 @@ test('TH19 live relay settles matching reports from both Web seats, including a 
     const host = await join('host_1935', true), guest = await join('guest_1935', false);
     const players = [host, guest];
     await guest.service.takeSeat(1);
-    await wait(() => guest.service.getSnapshot().seat === 1, 'guest seated');
+    await wait(() => bothSeated(host.service, guest.service), 'both players seated');
     for (const player of players) await player.service.toggleReady();
     await wait(() => host.service.getSnapshot().canStart, 'both players ready');
     host.service.start();

@@ -32,6 +32,18 @@ test('Web builds and native checkouts together cover every registered game direc
     assert(selectedPaths(game, variant).includes(directory), game + '/' + variant);
 });
 
+test('native hosts use their declared checkout without pulling MP into a solo build', () => {
+  const {runtimes} = JSON.parse(readFileSync(resolve(root, 'common/android/assets/android-runtimes.json')));
+  for (const [product, {game, target, source}] of Object.entries(runtimes)) {
+    const directory = 'ports/' + (source ?? target);
+    const variant = product === game ? 'normal' : 'multiplayer';
+    assert.ok(selectedPaths(game, variant).includes(directory), product + ' needs ' + directory);
+    if (variant === 'multiplayer' && !source) {
+      assert.ok(!selectedPaths(game, 'normal').includes(directory), game + ' selected ' + directory);
+    }
+  }
+});
+
 for (const [game, product] of Object.entries(PRODUCT_GAMES)) {
   const entry = builds.games[game];
   if (!enabled(game)) continue;

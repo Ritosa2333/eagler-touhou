@@ -1,4 +1,4 @@
-import {candidateInputs, readRuntimeSources} from '../../tools/ports/runtime-sources.mjs';
+import {candidateInputs, isRuntimeSourcePath, readRuntimeSources} from '../../tools/ports/runtime-sources.mjs';
 import {execFileSync} from 'node:child_process';
 import {createHash} from 'node:crypto';
 import {existsSync, readFileSync} from 'node:fs';
@@ -18,17 +18,25 @@ export function runtimeBuildInputKey(root, game, plan, sdk = process.env.EMSDK_V
   const tools = Object.keys(inputs).map(path => relative(root, resolve(launcher, path)).replaceAll('\\', '/'))
     .filter(path => path !== 'launcher/lib/runtime-build-inputs.mjs');
   if (tools.some(path => path.startsWith('../') || isAbsolute(path))) throw Error('Runtime build tool is outside the checkout');
-  const {directories, emsdk} = candidateInputs(game, readRuntimeSources(root));
-  const paths = [...new Set([...directories, 'common',
-    'tools/build', 'tools/browser', 'tools/testing', 'tools/ports', 'launcher/config', 'launcher/src',
+  const {directories, emsdk, workspaceInputs} = candidateInputs(game, readRuntimeSources(root));
+  const paths = [...new Set([...directories, ...workspaceInputs, 'common', 'tools/build',
+    'tools/ports/runtime-builds.json', 'tools/ports/workspace.json', 'tools/ports/runtime-sources.mjs',
+    ...(game === 'th03' ? ['tools/ports/th03-native-probe'] : []), 'launcher/config', 'launcher/src/contracts',
     'launcher/tsconfig.json', 'launcher/tsconfig.runtime.json', 'launcher/package.json', 'launcher/bun.lock',
     'launcher/.bun-version', '.gitmodules', '.gitattributes', ...tools])].sort();
-  const git = args => execFileSync('git', args, {cwd: root, encoding: 'utf8', stdio: ['ignore', 'pipe', 'pipe']}).trim();
-  if (plan.head !== git(['rev-parse', 'HEAD'])) throw Error('Runtime cache plan does not match the source revision');
-  if (git(['status', '--porcelain', '--', ...paths])) throw Error('Runtime cache requires clean source inputs');
-  const identity = {schema: 2, game, base: plan.baseReleaseId, recipe: plan.updates.find(update => update.game === game)?.recipe ?? null,
-    node: process.version, sdk: sdk ?? emsdk, sources: git(['ls-tree', '-z', 'HEAD', '--', ...paths])};
-  return 'launcher-runtime-v2-' + game + '-' + createHash('sha256').update(JSON.stringify(identity)).digest('hex');
+  const git = args => execFileSync('git', args, {cwd: root, encoding: 'utf8', stdio: ['ignore', 'pipe', 'pipe'],
+    maxBuffer: 64 * 1024 * 1024});
+  if (plan.head !== git(['rev-parse', 'HEAD']).trim()) throw Error('Runtime cache plan does not match the source revision');
+  // A directory tree ID rolls up docs and tests too. Use the same predicate
+  // on individual Git objects and on both sides of a working tree rename.
+  const changes = git(['status', '--porcelain=v1', '-z', '--no-renames', '--untracked-files=all', '--', ...paths]);
+  const dirty = changes.split('\0').find(row => row && isRuntimeSourcePath(row.slice(3)));
+  if (dirty) throw Error('Runtime cache requires clean source inputs: ' + dirty.slice(3));
+  const sources = git(['ls-tree', '-rz', plan.head, '--', ...paths]).split('\0')
+    .filter(row => row && isRuntimeSourcePath(row.slice(row.indexOf('\t') + 1)));
+  const identity = {schema: 3, game, base: plan.baseReleaseId, recipe: plan.updates.find(update => update.game === game)?.recipe ?? null,
+    node: process.version, sdk: sdk ?? emsdk, sources};
+  return 'launcher-runtime-v3-' + game + '-' + createHash('sha256').update(JSON.stringify(identity)).digest('hex');
 }
 
 export function runtimeBuildJobs(environment = process.env, cpus = availableParallelism(), memory = process.platform === 'linux'

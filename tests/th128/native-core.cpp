@@ -1,5 +1,8 @@
 #include "../gameplay/th128/ecl-fixture.hpp"
+#include "game/BulletCollisionRules.hpp"
+#include "game/PlayerShotTickRules.hpp"
 
+#include <bit>
 #include <iostream>
 #include <string_view>
 
@@ -17,8 +20,36 @@ int th128_coop_tick(unsigned, unsigned, unsigned, unsigned, unsigned);
 #endif
 }
 
+static void checkGeometry() {
+    using namespace th128::bullet::collision;
+    using ecl_fixture::require;
+    // The stored distance loses the tiny Y term. The hit threshold keeps
+    // 2^-32 at 4096^2 but rounds it to even at 65536^2.
+    require(circleGeometry({4096.f, 0x1p-20f}, 0x1p-16f, {}, 4096.f) == Geometry::PotentialHit,
+            "lost the bullet radius before comparing the stored distance");
+    require(circleGeometry({65536.f, 0x1p-20f}, 0x1p-16f, {}, 65536.f) == Geometry::PotentialGraze,
+            "hit at an exactly equal extended threshold");
+    const auto tiny = circleDecision({0x1p-74f, 0x1p-75f}, 0, {}, {});
+    require(tiny && std::bit_cast<std::uint32_t>(tiny->distanceSquared) == 2,
+            "subnormal squared distance did not round to even");
+
+    // The first corner is (32, -2^-17). Translation cancels the leading
+    // term after rotation, exposing the low part of the subtraction.
+    th128::playershot::ShotRotatedAnimationInput shot{};
+    shot.animation.noParentAndZeroOffsetsConfirmed = true;
+    shot.animation.flags = 1u << 24;
+    shot.animation.spriteSize = {64, 1};
+    shot.animation.scale = {-1, 0x1p-16f};
+    shot.animation.position.x = -32;
+    shot.rotationBasisConfirmed = true;
+    shot.cosineSine = {1, 0x1p-32f};
+    const auto bounds = th128::playershot::rotatedShotAnimationBounds(shot);
+    require(bounds && bounds->corners[0][0] == 0x1p-49f, "lost the rotated corner before translation");
+}
+
 int main() try {
     using namespace ecl_fixture;
+    checkGeometry();
     // A looping ECL program exercises the linked StageWorld without a DATA install.
     constexpr std::string_view name = "st_a1_1.ecl";
     const auto script = loopingProgram();

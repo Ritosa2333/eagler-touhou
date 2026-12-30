@@ -6,7 +6,10 @@ import {createHash} from 'node:crypto';
 const {encodeReplay,ReplayRecorder,encodeReplayName,defaultReplayConfig,defaultReplaySpellTimes,encryptReplayBytes,compressReplayLiterals} = await loadGame('src/replay-recorder.mjs');
 const {parseReplay,decryptBytes,inflateReplay,replayInputEnded} = await loadGame('src/replay.mjs');
 
+const {DEFAULT_SETTINGS} = await loadGame('src/game-profile.mjs');
+const {decodeNativeConfig,encodeNativeConfig} = await loadGame('src/native-profile.mjs');
 const native=JSON.parse(fs.readFileSync(new URL('../fixtures/replay-export-native.json',import.meta.url)));
+const capturedConfig=Uint8Array.from(Buffer.from(native.defaultConfigHex,'hex'));
 const sha=bytes=>createHash('sha256').update(bytes).digest('hex');
 const ended={held:0xffff,pressed:0xffff,released:0xffff};
 const initial={score:1234567,power:143,pointValue:12345000,lives:6,lifeFragments:4,bombs:2,bombFragments:2,ufoColors:[1,2,0],rank:42,x:768,y:49920,nativeGlobals:[314,3,1,9876]};
@@ -19,7 +22,7 @@ test('fresh exports pass actual43c350 signature/version/decrypt/inflate/stage re
   assert.equal(native.wholeGameOracle,false);assert.equal(native.originalFilesModified,false);
   assert.equal(native.cryptoSamples.length,32);
   for(const sample of native.samples){
-    const before=structuredClone(sample.options),file=encodeReplay(sample.options),view=new DataView(file.buffer);
+    const before=structuredClone(sample.options),file=encodeReplay({...sample.options,configBytes:capturedConfig}),view=new DataView(file.buffer);
     assert.deepEqual(sample.options,before,'encoder preserves caller stage records');
     assert.equal(file.length,sample.fileSize,sample.name);assert.equal(sha(file),sample.fileSha256,sample.name);
     assert.equal(Buffer.from(file.subarray(0,36)).toString('hex'),sample.fileHeaderHex);
@@ -75,8 +78,10 @@ test('literal compression includes legal MSB-first bytes and a zero dictionary t
   }
 });
 
-test('default config and spell marker words agree with actual423250/43b080',()=>{
-  assert.equal(Buffer.from(defaultReplayConfig()).toString('hex'),native.defaultConfigHex);
+test('replay defaults use the profile controls and preserve the native spell markers',()=>{
+  const captured=decodeNativeConfig(capturedConfig);
+  assert.deepEqual(encodeNativeConfig(captured.settings),capturedConfig);
+  assert.deepEqual(defaultReplayConfig(),encodeNativeConfig(DEFAULT_SETTINGS,captured));
   assert.deepEqual(defaultReplaySpellTimes(),native.defaultSpellTimes);
   const fullscreen=defaultReplaySpellTimes(true);assert.deepEqual(fullscreen.slice(0,20),native.defaultSpellTimes.slice(0,20));assert.equal(fullscreen[20],1);
   const config=defaultReplayConfig();config[0]=0;assert.equal(defaultReplayConfig()[0],1,'fresh mutable defaults');

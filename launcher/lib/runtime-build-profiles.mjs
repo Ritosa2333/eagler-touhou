@@ -38,10 +38,6 @@ function validateSourceBuild(value, label, partial = false) {
     throw new Error(`${label} invalid sourceBuild command`);
   }
   if (["node", "managed-import"].includes(value.kind) && !value.build) throw new Error(`${label} missing sourceBuild command`);
-  if (value.commonInputs != null && (!Array.isArray(value.commonInputs) || value.commonInputs.some(input =>
-      typeof input !== "string" || /[\\:\0]/.test(input) || input.split("/").some(part => !part || part === "." || part === "..")))) {
-    throw new Error(`${label} invalid sourceBuild commonInputs`);
-  }
   for (const key of ["commonMarker", "netplayCommonDirectory"]) {
     if (value[key] != null && (typeof value[key] !== "string" || /[\\:\0]/.test(value[key]) ||
         value[key].split("/").some(part => !part || part === "." || part === ".."))) {

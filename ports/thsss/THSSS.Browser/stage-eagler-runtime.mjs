@@ -6,23 +6,22 @@
 //   npm install
 //   npm run stage:eagler
 
+import {installRuntime} from '../../../tools/build/install-runtime.mjs';
 import * as esbuild from "esbuild";
 import { createHash } from "node:crypto";
-import { copyFileSync, existsSync, lstatSync, symlinkSync } from "node:fs";
+import { existsSync, lstatSync, symlinkSync } from "node:fs";
 import { mkdtemp, mkdir, readFile, rm, writeFile } from "node:fs/promises";
 import { tmpdir } from "node:os";
 import { dirname, resolve } from "node:path";
 import { fileURLToPath } from "node:url";
+import { cardName, checkOutput, runtimePaths, verifyRuntime } from "../scripts/runtime-directory.mjs";
 
 const browser = dirname(fileURLToPath(import.meta.url));
 const repo = resolve(browser, "..");
-const publish = resolve(process.env.THSSS_PUBLISH_DIR || resolve(browser, "bin/Release/net10.0/browser-wasm/publish"));
+const {publish, output} = runtimePaths();
 const wwwroot = resolve(browser, "wwwroot");
-const output = resolve(process.env.EAGLER_RUNTIME_OUTPUT || resolve(repo, "build-eagler"));
 // Pre-converted Launcher card (README/card-artwork.png → README/thsss-card.webp).
 const cardArtwork = resolve(repo, "README", "thsss-card.webp");
-const cardName = "thsss-card.webp";
-
 const allowed = name =>
   name === "thsss.html" || name === "manifest.json" ||
   /^[a-z0-9._-]+\.mjs$/i.test(name) ||
@@ -33,12 +32,12 @@ const allowed = name =>
 
 const sha256 = bytes => createHash("sha256").update(bytes).digest("hex");
 
+const payload = new Map();
 const files = {};
-async function put(name, bytes) {
+function put(name, bytes) {
   if (!allowed(name)) throw new Error(`staged name is not a directory runtime file: ${name}`);
   if (Object.hasOwn(files, name)) throw new Error(`duplicate staged file: ${name}`);
-  await mkdir(dirname(resolve(output, name)), { recursive: true });
-  await writeFile(resolve(output, name), bytes);
+  payload.set(name, bytes);
   files[name] = { bytes: bytes.length, sha256: sha256(bytes) };
 }
 
@@ -80,14 +79,11 @@ function bundleSources(moduleJs) {
 }
 
 const sources = {};
-await rm(output, { recursive: true, force: true });
-await mkdir(output, { recursive: true });
-
 const wasm = await readFile(resolve(publish, "THSSS.Browser.wasm"));
 if (wasm.length < 4 || wasm[0] !== 0 || wasm[1] !== 0x61 || wasm[2] !== 0x73 || wasm[3] !== 0x6d) {
   throw new Error("published THSSS.Browser.wasm is not a wasm module");
 }
-await put("THSSS.Browser.wasm", wasm);
+put("THSSS.Browser.wasm", wasm);
 
 const moduleJs = stripMap(await text(resolve(publish, "THSSS.Browser.js")));
 if (!moduleJs.includes("export default createThsssModule")) {
@@ -163,16 +159,16 @@ try {
   if (!shell.includes("__eaglerPrepareManagedRuntimeDataV1")) throw new Error("bundled shell lost the managed data bridge");
   if (!shell.includes("ShiftKey")) throw new Error("bundled shell lost the keyboard owner");
   if (!shell.includes("Replay is not ready")) throw new Error("bundled shell lost the replay workspace");
-  await put("shell.mjs", Buffer.from(shell, "utf8"));
+  put("shell.mjs", Buffer.from(shell, "utf8"));
 } finally {
   await rm(temp, { recursive: true, force: true });
 }
 
 for (const name of ["thsss.html", "manifest.json", "directory-keyboard.mjs"]) {
-  await put(name, Buffer.from(await text(resolve(wwwroot, name)), "utf8"));
+  put(name, Buffer.from(await text(resolve(wwwroot, name)), "utf8"));
 }
 
-const manifest = JSON.parse(await text(resolve(output, "manifest.json")));
+const manifest = JSON.parse(payload.get("manifest.json").toString("utf8"));
 if (manifest.game !== "thsss" || manifest.protocol !== "eagler-touhou/1" || manifest.entry !== "thsss.html") {
   throw new Error("wwwroot/manifest.json is not the thsss directory manifest");
 }
@@ -181,11 +177,11 @@ for (const feature of ["languages", "focusHitbox"]) {
   if (manifest.features?.[feature] !== false) throw new Error(`manifest.features.${feature} must be false`);
 }
 
-const html = await text(resolve(output, "thsss.html"));
+const html = payload.get("thsss.html").toString("utf8");
 if (!html.includes('src="./shell.mjs"')) throw new Error("thsss.html must load the bundled shell");
 
 const ordered = Object.fromEntries(Object.keys(files).sort().map(name => [name, files[name]]));
-await writeFile(resolve(output, "runtime-files.json"), JSON.stringify({
+payload.set("runtime-files.json", JSON.stringify({
   schema: "eagler-touhou/runtime-directory/1",
   files: ordered,
 }, null, 2) + "\n");
@@ -196,36 +192,43 @@ for (const name of Object.keys(ordered)) {
   counts[kind] = (counts[kind] || 0) + 1;
 }
 
-// Standalone thsss.html fetches assets/thsss.dat beside the runtime. Keep that
-// path available for local opens without putting game data into runtime-files.
+// Staging for publication must never pick up a developer's local data.
 const assetRoot = resolve(wwwroot, "assets");
-const stagedAssets = resolve(output, "assets");
-if (existsSync(resolve(assetRoot, "thsss.dat"))) {
-  await mkdir(stagedAssets, { recursive: true });
-  for (const name of ["thsss.dat", "BGM"]) {
-    const target = resolve(assetRoot, name);
-    const link = resolve(stagedAssets, name);
-    if (!existsSync(target)) continue;
-    if (existsSync(link) || lstatSync(link, { throwIfNoEntry: false })?.isSymbolicLink()) {
-      await rm(link, { recursive: true, force: true });
+const local = process.env.EAGLER_THSSS_SKIP_ASSETS !== "1" && existsSync(assetRoot);
+const cover = await readFile(cardArtwork);
+if (!cover.length) throw Error("Empty launcher cover: " + cardArtwork);
+const entries = [{
+  path: output,
+  async prepare(next) {
+    await mkdir(next);
+    for (const [name, bytes] of payload) {
+      await mkdir(dirname(resolve(next, name)), {recursive: true});
+      await writeFile(resolve(next, name), bytes);
     }
-    symlinkSync(target, link, existsSync(target) && lstatSync(target).isDirectory() ? "dir" : "file");
+    await mkdir(resolve(next, "artwork"));
+    await writeFile(resolve(next, "artwork", cardName), cover);
+    if (local && existsSync(resolve(assetRoot, "thsss.dat"))) {
+      await mkdir(resolve(next, "assets"));
+      for (const name of ["thsss.dat", "BGM"]) {
+        const source = resolve(assetRoot, name);
+        if (existsSync(source)) symlinkSync(source, resolve(next, "assets", name), name === "BGM" ? "junction" : "file");
+      }
+    }
+    verifyRuntime(next);
+    checkOutput(output);
+  },
+}];
+
+// A local content marker may already be a customized cover or a developer link.
+if (local) {
+  const artwork = resolve(assetRoot, "artwork");
+  const marker = resolve(artwork, cardName);
+  const stat = path => lstatSync(path, {throwIfNoEntry: false});
+  if (!stat(marker) && !stat(assetRoot).isSymbolicLink() && !stat(artwork)?.isSymbolicLink()) {
+    entries.push({path: marker, prepare: next => writeFile(next, cover)});
   }
 }
-
-// Host Launcher card: copy the checked-in WebP into the staged artwork tree and
-// into the local assets tree used as EAGLER_THSSS_CONTENT_DIR / content markers.
-if (!existsSync(cardArtwork)) {
-  throw new Error(`missing pre-converted card artwork: ${cardArtwork}`);
-}
-const stagedArtworkDir = resolve(output, "artwork");
-await mkdir(stagedArtworkDir, { recursive: true });
-copyFileSync(cardArtwork, resolve(stagedArtworkDir, cardName));
-if (existsSync(assetRoot)) {
-  const assetArtworkDir = resolve(assetRoot, "artwork");
-  await mkdir(assetArtworkDir, { recursive: true });
-  copyFileSync(cardArtwork, resolve(assetArtworkDir, cardName));
-}
+await installRuntime(entries);
 
 console.log(`staged ${Object.keys(ordered).length} files in ${output}`);
 console.log(counts);

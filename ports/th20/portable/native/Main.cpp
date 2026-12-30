@@ -9,9 +9,9 @@
 #include <eagler/presentation/LauncherPresentation.hpp>
 #include <eagler/presentation/SdlAndroidLifecycle.hpp>
 #include <eagler/presentation/SdlFullscreen.hpp>
-#include <wasm-rt-impl.h>
 #include <atomic>
-#include <optional>
+
+extern "C" int th20_run_guarded(w2c_env* host, int (*run)(w2c_env*));
 
 namespace {
 using namespace eagler;
@@ -162,13 +162,9 @@ int play(w2c_env& h, presentation::LauncherPresentation& launch) {
     return 0;
 }
 
-int run(w2c_env& host, std::optional<presentation::LauncherPresentation>& launch) {
+int run(w2c_env* environment) {
+    auto& host = *environment;
     auto* game = &host.game;
-    const auto trap = wasm_rt_impl_try();
-    if (trap != WASM_RT_TRAP_NONE) {
-        SDL_LogError(SDL_LOG_CATEGORY_APPLICATION, "TH20 core: %s", wasm_rt_strerror(wasm_rt_trap_t(trap)));
-        return 1;
-    }
     wasm2c_th20_instantiate(game, &host, &host.wasi);
     w2c_th20_0x5Finitialize(game);
     host.error = host.allocate(w2c_env::errorSize);
@@ -185,7 +181,7 @@ int run(w2c_env& host, std::optional<presentation::LauncherPresentation>& launch
         (host.launch.language.empty() && host.launch.save.ends_with("/chs/"));
     if (!w2c_th20_sdl_game_open(game, chinese, static_cast<u32>(SDL_GetTicksNS())) || !host.window || !host.context)
         return 1;
-    const auto result = play(host, launch.emplace());
+    const auto result = play(host, host.presentation.emplace());
 #ifdef __ANDROID__
     // The controller and save manager both commit progress during shutdown.
     presentation::NotifyAndroidGameClosing();
@@ -208,9 +204,7 @@ int main(int argc, char** argv) {
     wasm_rt_init();
     int result = 1;
     try {
-        // Keep the receipt alive across the wasm trap handler in run().
-        std::optional<eagler::presentation::LauncherPresentation> launch;
-        result = run(host, launch);
+        result = th20_run_guarded(&host, run);
         if (result) SDL_LogError(SDL_LOG_CATEGORY_APPLICATION, "TH20 stopped: %s",
                                  host.swapError.empty() ? SDL_GetError() : host.swapError.c_str());
     } catch (const std::exception& error) {

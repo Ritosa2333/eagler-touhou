@@ -35,6 +35,15 @@ test('a request only selects registered cases in its layer and milestone', () =>
   assert.throws(() => selectCases('native', {through: 'M7', cases: ['m7.rtc_two_three_clients']}));
 });
 
+test('movement fixtures are limited to scenarios independent of actual shots and animations', () => {
+  const entries = selectCases('native', {through: 'M4', scope: 'cumulative'});
+  const supportsMovement = id => entries.find(entry => entry.id === id).movementOnly;
+  for (const id of [pickup, 'm3.pickup_rollback', 'm3.trance_effects', 'm4.gauge_once_thresholds'])
+    assert.equal(supportsMovement(id), true, id);
+  for (const id of ['m3.resource_all_types_caps', 'm3.graze_owner_generation', 'm4.team_trance_shooting_four_roles'])
+    assert.equal(supportsMovement(id), false, id);
+});
+
 test('the native process must execute each requested block once with its own assertions', () => {
   const requested = ['shared_pickup_once', 'personal_power_routing'];
   const first = '# registered: shared_pickup_once\nok 1 - shared_pickup_once\n# assertions: 1\n';

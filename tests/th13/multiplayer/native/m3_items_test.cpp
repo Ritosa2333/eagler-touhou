@@ -5,7 +5,6 @@
 #include "multiplayer/WorldState.hpp"
 #include "game/AnmManager.hpp"
 #include "game/GameHud.hpp"
-#include "eagler/gameplay/CooperativeRules.hpp"
 #include <algorithm>
 #include <cmath>
 #include <cstdlib>
@@ -51,7 +50,7 @@ public:
             out = stage;
             return true;
         }
-        return name.size() > 4 && name.compare(name.size() - 4, 4, ".sht") == 0 && th13test::read_asset(name, out);
+        return th13test::read_movement_shot(name, out);
     }
     bool animation(u32, const std::string& name) override {
         if (animations) animations->push_back(name);

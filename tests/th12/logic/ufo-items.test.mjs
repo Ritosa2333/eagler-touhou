@@ -10,7 +10,7 @@ let createHarness,nativeLifecycle;
 before(async()=>{
   const out=artifact('ufo-harness.mjs');
 const names=['reset','spawn','set_player','item_tick','ufo_tick','token','absorb','fixture_ufo','finish','fixture_item','fixture_state','fixture_ufo_age','fixture_fragments','death_drops','collect_aggregate','item','state','nth_id','ufo_tick_dialogue','apply_enemy_death','removed','direct_reset','enemy_alive','death_requested','effects','reward_frames','fixture_inventory','hud_rotation','hud_event_count','hud_event','visual_event_count','visual_event','clear_events','item_event_count','item_event_kind','fixture_private','animation_count','animation_visit'];
-  const result=compile([testFile('native/ufo_harness.cpp'),'src/game/Items.cpp','src/game/Ufo.cpp','-std=c++20','-O2','-o',out,'-sMODULARIZE=1','-sEXPORT_ES6=1','-sENVIRONMENT=node','-sEXPORTED_FUNCTIONS='+JSON.stringify(names.map(n=>'_'+n)),'-sEXPORTED_RUNTIME_METHODS='+JSON.stringify(['HEAPF32'])]);
+  const result=compile([testFile('native/ufo_harness.cpp'),'src/game/Items.cpp','src/game/Practice.cpp','src/game/Ufo.cpp','-std=c++20','-O2','-o',out,'-sMODULARIZE=1','-sEXPORT_ES6=1','-sENVIRONMENT=node','-sEXPORTED_FUNCTIONS='+JSON.stringify(names.map(n=>'_'+n)),'-sEXPORTED_RUNTIME_METHODS='+JSON.stringify(['HEAPF32'])]);
   assert.equal(result.status,0,result.stdout+result.stderr);createHarness=(await import(pathToFileURL(out))).default;
   nativeLifecycle=JSON.parse(await readFile(testFile('fixtures/ufo-lifecycle-native.json'),'utf8'));
   assert.equal(nativeLifecycle.originalExeSha256,'99907258b44ea25be41fb4e607cbe7f64b79021148d9fb95a9a7ebf979095417');

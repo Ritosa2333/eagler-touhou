@@ -30,6 +30,11 @@ inline void CheckPlayerInputs(void (*checkEdges)() = nullptr)
     assert(Netplay::Input::PlayerTouchBomb(1));
     assert(!Netplay::Input::ReplayDirectTouch(2, &x, &y, &unlimited));
 
+    inputs[0].buttons = 0x40;
+    Netplay::Input::SetPlayerInputOverrides(inputs, 1);
+    assert(g_LastFrameGameInputs[0] == 0x10 && g_LastFrameGameInputs[1] == 0x20);
+    assert(g_CurFrameGameInputs[0] == 0x40 && g_CurFrameGameInputs[1] == 0);
+    assert(!Netplay::Input::ReplayDirectTouch(1, &x, &y, &unlimited));
     Netplay::Input::ClearPlayerButtonOverrides();
     assert(!Netplay::Input::PlayerButtonOverridesActive());
     assert(!Netplay::Input::ReplayDirectTouch(1, &x, &y, &unlimited));

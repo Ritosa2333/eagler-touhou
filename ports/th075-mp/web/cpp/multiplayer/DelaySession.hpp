@@ -1,5 +1,6 @@
 #pragma once
 #include <eagler/netplay/AdonisStartup.hpp>
+#include <eagler/netplay/FrameDriver.hpp>
 #include <eagler/netplay/SessionChannel.hpp>
 #include <algorithm>
 #include <deque>
@@ -12,11 +13,12 @@ class DelaySession final:private Netplay::PeerTransport {
     Netplay::PeerTransport& wire;
     Netplay::SessionConfig config{};
     Netplay::RollbackCore core;
+    Netplay::FrameDriver::Timeline timeline;
     Netplay::SessionGate gate;
     Netplay::SessionChannel channel{*this};
     Netplay::AdonisStartup startup;
     std::deque<std::vector<std::uint8_t>> pending;
-    std::uint32_t frame=0,nextCapture=0;
+    std::uint32_t nextCapture=0;
     std::uint32_t battleLoadFrame=Netplay::INVALID_FRAME,remoteBattleLoadFrame=Netplay::INVALID_FRAME;
     std::uint64_t battleLoadStarted=0;
     bool battleLoaded=false,battleLoadSent=false;
@@ -140,7 +142,7 @@ public:
     }
     bool LoadingBattle()const{return battleLoadFrame!=Netplay::INVALID_FRAME;}
     void BeginBattleLoad(std::uint64_t nowUs){
-        battleLoadFrame=frame;battleLoadStarted=nowUs;battleLoaded=battleLoadSent=false;
+        battleLoadFrame=Frame();battleLoadStarted=nowUs;battleLoaded=battleLoadSent=false;
     }
     void BattleLoaded(){battleLoaded=true;}
     bool ReleaseBattleLoad(){
@@ -148,20 +150,24 @@ public:
         battleLoadFrame=Netplay::INVALID_FRAME;return true;
     }
     bool Ready()const{return configured&&gate.CanStart()&&error.empty()&&!wire.Disconnected();}
-    bool NeedsCapture(unsigned lead=0)const{return Ready()&&std::uint64_t(nextCapture)<=std::uint64_t(frame)+lead;}
+    bool NeedsCapture(unsigned lead=0)const{return Ready()&&std::uint64_t(nextCapture)<=std::uint64_t(LiveFrame())+lead;}
     bool Capture(std::uint16_t bits,std::uint64_t nowUs,unsigned lead=0){
         if(!NeedsCapture(lead)||!Valid(Netplay::FrameInput(bits)))return fail("Repeated/invalid TH075 capture");
         if(!core.ScheduleLocalInput(nextCapture,bits)||!channel.LocalCaptured(core,nextCapture,nowUs/1000))
             return fail("TH075 input capture failed");
         ++nextCapture;return true;
     }
-    Netplay::FrameDecision Prepare()const{return Ready()?core.PrepareFrame(frame):Netplay::FrameDecision{};}
-    bool Complete(const Netplay::FrameDecision& decision){
-        if(!decision.canAdvance||(mode==1&&decision.predictedMask)||!core.MarkSimulated(frame,decision))
-            return fail("TH075 attempted an unconfirmed frame");
-        ++frame;return true;
+    Netplay::FrameDecision Prepare()const{
+        return Ready()?timeline.Prepare(core,Frame(),mode==1):Netplay::FrameDecision{};
     }
-    bool Verify(std::uint32_t digest){return VerifyAt(frame,digest);}
+    bool Complete(const Netplay::FrameDecision& decision){
+        if(!timeline.Finish(core,Frame(),decision,mode==1))
+            return fail("TH075 input decision changed before simulation completed");
+        if(Replaying()&&Frame()==LiveFrame()&&!timeline.FinishCorrection(core))
+            return fail("TH075 rollback did not reconcile");
+        return true;
+    }
+    bool Verify(std::uint32_t digest){return VerifyAt(Frame(),digest);}
     bool VerifyAt(std::uint32_t frame,std::uint32_t digest){
         if(frame%60)return true;auto& h=hashes[(frame/60)%hashes.size()];
         if(h.frame!=frame){h={};h.frame=frame;}h.local=digest;h.haveLocal=true;
@@ -174,15 +180,26 @@ public:
     bool Rollback()const{return mode==0;}
     bool HasRollbackRequest()const{return core.HasRollbackRequest();}
     std::uint32_t RollbackFrame()const{return core.RollbackFrame();}
-    bool Rewind(std::uint32_t first){if(!core.RewindSimulationTo(first))return fail("TH075 rollback history expired");frame=first;return true;}
+    bool Rewind(std::uint32_t first){
+        return timeline.Rewind(core,first,1)||fail("TH075 rollback history expired");
+    }
+    // Saving on exit invalidates the speculative suffix even if there is
+    // no mismatch. A confirmed frame must never be dropped with it.
+    bool DiscardForExit(std::uint32_t first){
+        const auto through=Confirmed();
+        if(first!=(through==Netplay::INVALID_FRAME?0:through+1))return false;
+        return timeline.Rewind(core,first,1,first)&&timeline.FinishCorrection(core,true);
+    }
     bool ConfirmedInputs(std::uint32_t f,std::array<Netplay::FrameInput,Netplay::MAX_PLAYERS>* out)const{return core.ConfirmedInputs(f,out);}
     bool InputConfirmed(std::uint32_t f)const{const auto frontier=core.ConfirmedThroughAllRemotes();return frontier!=Netplay::INVALID_FRAME&&frontier>=f;}
     unsigned Mode()const{return mode;}
     unsigned PredictionLimit()const{return predictionLimit;}
-    bool CanFinish()const{return frame&&channel.CanRetire(core,frame-1);}
-    bool FlushFinish(std::uint64_t nowUs){return frame&&channel.FlushRetirementFence(core,frame-1,nowUs/1000);}
-    std::uint32_t Frame()const{return frame;}
-    std::uint32_t Confirmed()const{return core.ConfirmedThroughAllRemotes();}
+    bool CanFinish()const{return !Replaying()&&Frame()&&channel.CanRetire(core,Frame()-1);}
+    bool FlushFinish(std::uint64_t nowUs){return !Replaying()&&Frame()&&channel.FlushRetirementFence(core,Frame()-1,nowUs/1000);}
+    std::uint32_t Frame()const{return timeline.Next(core);}
+    std::uint32_t LiveFrame()const{return timeline.LiveFrame(core);}
+    bool Replaying()const{return timeline.Replaying();}
+    std::uint32_t Confirmed()const{return timeline.ConfirmedPrefix(core);}
     unsigned Delay()const{return startup.Selected().delay;}
     const Netplay::AdonisStartup& Startup()const{return startup;}
     const Netplay::SessionConfig& Config()const{return config;}

@@ -264,6 +264,8 @@ public final class GameActivity extends SDLActivity {
             ArrayList<String> args = new ArrayList<>();
             Collections.addAll(args, "--content", launch.getString("content"),
                 "--archive", launch.getString("dataPath"));
+            if (capabilities.optBoolean("pc98Disks"))
+                Collections.addAll(args, "--language", "lang_zh-hans".equals(preferences.optString("language")) ? "zh-CN" : "ja");
             String saves = launch.getString("userDataPath");
             if (launch.optBoolean("languageScoped")) {
                 // The executable appends this folder itself. Keep the full

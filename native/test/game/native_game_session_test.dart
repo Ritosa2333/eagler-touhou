@@ -1,4 +1,5 @@
 import 'dart:async';
+import 'dart:io';
 
 import 'package:flutter/foundation.dart';
 import 'package:flutter/services.dart';
@@ -6,6 +7,8 @@ import 'package:flutter_test/flutter_test.dart';
 import 'package:shared_preferences_platform_interface/in_memory_shared_preferences_async.dart';
 import 'package:shared_preferences_platform_interface/shared_preferences_async_platform_interface.dart';
 import 'package:touhouonline/core/storage/key_value_store.dart';
+import 'package:touhouonline/features/game/data/desktop_game_session.dart';
+import 'package:touhouonline/features/game/data/desktop_runtime.dart';
 import 'package:touhouonline/features/game/data/game_preferences.dart';
 import 'package:touhouonline/features/game/data/native_game_session.dart';
 import 'package:touhouonline/features/game/presentation/game_launcher.dart';
@@ -27,6 +30,207 @@ void main() {
     touch = await TouchPreferenceStore(KeyValueStore()).load('th10');
   });
   tearDown(() => messenger.setMockMethodCallHandler(channel, null));
+
+  group('Native launch profiles', () {
+    Game title({bool disks = false}) => Game(
+      id: 'desktop',
+      number: '01',
+      title: 'desktop',
+      subtitle: '',
+      category: BookCategory.windows,
+      nameOrder: 0,
+      multiplayer: true,
+      settings: GameSettingsCatalog.fromJson({
+        'highRefresh': false,
+        'features': [],
+        (disks ? 'nativeLaunch' : 'desktopLaunch'): {
+          'single': {
+            'product': 'desktop',
+            'target': 'solo',
+            'flags': ['vsync', if (disks) 'pc98Disks'],
+            'supportsReplay': false,
+          },
+          'multiplayer': {
+            'product': 'desktopmp',
+            'target': 'room',
+            'flags': ['desktopTouch', if (disks) 'pc98Disks'],
+          },
+        },
+        'languages': [
+          if (disks) ...[
+            {'id': 'ja', 'title': '日本語', 'bytes': 0},
+            {'id': 'lang_zh-hans', 'title': '简体中文', 'bytes': 0},
+          ],
+        ],
+        'renderScales': [],
+        'music': ['none'],
+      }),
+    );
+
+    Future<GameLaunchStatus> start(
+      NativeGameRuntime runtime,
+      Game game, {
+      String? replay,
+    }) async => runtime.launch(
+      game,
+      multiplayer: false,
+      preferences: GamePreferences.resolve(game, multiplayer: false),
+      keyboardAliases: const {},
+      gamepadMappings: await GamepadPreferenceStore(KeyValueStore())
+          .load(game.id),
+      localDuel: null,
+      touch: touch,
+      dataPath: 'archive',
+      userDataPath: runtime.desktop?.root.path ?? 'saves',
+      replayPath: replay,
+    );
+
+    tearDown(() => debugDefaultTargetPlatformOverride = null);
+
+    test('desktop entries never request an Android activity', () async {
+      debugDefaultTargetPlatformOverride = TargetPlatform.android;
+      messenger.setMockMethodCallHandler(channel, (call) async {
+        fail('Unexpected Android request ${call.method}');
+      });
+      const runtime = NativeGameRuntime();
+      final game = title();
+      expect(game.settings.nativeLaunch, isEmpty);
+      expect(game.settings.languages, isEmpty);
+      expect(await runtime.roomBuild(game), isNull);
+      expect(
+        await start(runtime, game),
+        GameLaunchStatus.nativeRuntimeUnavailable,
+      );
+    });
+
+    test(
+      'Android receives the selected disk set and the game language',
+      () async {
+        debugDefaultTargetPlatformOverride = TargetPlatform.android;
+        final game = title(disks: true);
+        final root = await Directory.systemTemp.createTemp('disk-session-');
+        addTearDown(() => root.delete(recursive: true));
+        final archive = File.fromUri(root.uri.resolve('game.data'));
+        final set = 'a' * 64;
+        final disks = Directory.fromUri(
+          root.uri.resolve('resources/$set/pc98'),
+        );
+        await disks.create(recursive: true);
+        await File.fromUri(root.uri.resolve('resources.json'))
+            .writeAsString('{"pc98":"$set/pc98"}');
+        final launches = <Map>[];
+        messenger.setMockMethodCallHandler(channel, (call) async {
+          if (call.method != 'launch') return null;
+          launches.add(call.arguments as Map);
+          return {'started': true};
+        });
+        final pads = await GamepadPreferenceStore(KeyValueStore())
+            .load(game.id);
+        for (final room in [false, true]) {
+          for (final language in ['ja', 'lang_zh-hans']) {
+            final result =
+                await NativeGameRuntime(
+                  locale: () => language == 'ja' ? 'zh-CN' : 'ja',
+                ).launch(
+                  game,
+                  multiplayer: room,
+                  preferences: GamePreferences.resolve(
+                    game,
+                    multiplayer: room,
+                    stored: {'language': language},
+                  ),
+                  keyboardAliases: const {},
+                  gamepadMappings: pads,
+                  localDuel: null,
+                  touch: touch,
+                  dataPath: archive.path,
+                  userDataPath: root.path,
+                  replayPath: null,
+                  roomStart: room ? {'spectator': true} : null,
+                );
+            expect(result, GameLaunchStatus.started);
+            final args = launches.last;
+            expect(args['dataPath'], archive.path);
+            expect(args['contentPath'], disks.path);
+            expect(args['preferences']['language'], language);
+            expect(args['roomStart'], room ? {'spectator': true} : null);
+            expect(args['languagePath'], isNull);
+          }
+        }
+      },
+    );
+
+    test('both disk modes follow game language independently of UI locale', () {
+      debugDefaultTargetPlatformOverride = TargetPlatform.linux;
+      final game = title(disks: true);
+      for (final room in [false, true]) {
+        for (final language in ['ja', 'lang_zh-hans']) {
+          final options = GamePreferences.resolve(
+            game,
+            multiplayer: room,
+            stored: {'language': language},
+          );
+          final args = desktopGameArguments(
+            game.settings.runtime(room)!,
+            options.values,
+            locale: language == 'ja' ? 'zh-CN' : 'ja',
+            archive: 'game.data',
+            save: 'save',
+            content: 'disks',
+            replay: null,
+            room: room,
+          );
+          expect(args, contains('--language'));
+          expect(
+            args[args.indexOf('--language') + 1],
+            language == 'ja' ? 'ja' : 'zh-CN',
+          );
+          expect(args, isNot(contains('--save-language')));
+        }
+      }
+    });
+
+    test(
+      'a solo installation cannot serve a room or unsupported replay',
+      () async {
+        debugDefaultTargetPlatformOverride = Platform.isWindows
+            ? TargetPlatform.windows
+            : TargetPlatform.linux;
+        final root = await Directory.systemTemp.createTemp('desktop-profile-');
+        addTearDown(() => root.delete(recursive: true));
+        final runtime = NativeGameRuntime(
+          desktop: DesktopGameSession(root: root),
+        );
+        final extension = Platform.isWindows ? '.exe' : '';
+        final game = title();
+        final solo = game.settings.runtime(false)!;
+        final mp = game.settings.runtime(true)!;
+        expect(solo.flags, {'vsync'});
+        expect(mp.flags, {'desktopTouch'});
+        final entry = File(
+          '${root.path}/native-runtime/desktop/bin/solo$extension',
+        );
+        await entry.create(recursive: true);
+        await entry.writeAsString('standalone');
+        final installed = await DesktopRuntime.installed(
+          root,
+          game,
+          multiplayer: false,
+        );
+        expect(installed?.entry.uri, entry.uri);
+        expect(
+          await DesktopRuntime.installed(root, game, multiplayer: true),
+          isNull,
+        );
+        expect(
+          await start(runtime, game, replay: 'saved.rpy'),
+          GameLaunchStatus.nativeRuntimeUnavailable,
+        );
+      },
+      skip: !Platform.isWindows && !Platform.isLinux,
+    );
+  });
+
   Future<GameLaunchStatus> launch({
     String game = 'th10',
     int music = 100,

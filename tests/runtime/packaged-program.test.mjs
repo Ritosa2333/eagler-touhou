@@ -28,7 +28,9 @@ for (const game of ['th08', 'th10']) {
       }
     }
   });
+}
 
+for (const game of ['th075', 'th08', 'th10']) {
   test(game + ' rejects a swapped program even after both inventories are regenerated', async t => {
     const dir = mkdtempSync(resolve(tmpdir(), 'runtime-program-'));
     t.after(() => rmSync(dir, {recursive: true, force: true}));
@@ -83,7 +85,10 @@ for (const game of ['th08', 'th10']) {
     t.after(() => rmSync(seed, {recursive: true, force: true}));
     const entry = (await writeSyntheticRuntimeRelease(seed, {requiredGames: [game]})).games[game];
     for (const [variant, source] of [['normal', entry.runtime], ['multiplayer', entry.multiplayerRuntime]]) {
-      const directory = resolve(seed, source.root);
+      // Each direction needs the other mode's original loader even after
+      // exercising the older -sdl file names.
+      const directory = resolve(seed, variant);
+      cpSync(resolve(seed, source.root), directory, {recursive: true});
       const files = {...source.files};
       const names = () => runtimeFileNames(game, files, variant);
       const verify = () => verifyRuntimeProgram(directory, game, variant, files);
@@ -113,9 +118,30 @@ for (const game of ['th08', 'th10']) {
       writeFileSync(resolve(directory, loader), 'previous loader');
       await assert.rejects(verify, /executable identity/);
       writeFileSync(resolve(directory, loader), original);
+      const other = variant === 'normal' ? entry.multiplayerRuntime : entry.runtime;
+      write(loader, readFileSync(resolve(seed, other.root, loader)));
+      manifest.execution.loaderSha256 = files[loader].sha256;
+      write('manifest.json', JSON.stringify(manifest));
+      await assert.rejects(verify, /loader bindings/);
+      write(loader, original);
+      write('manifest.json', metadata);
       // A valid sibling binary may be present for another adapter. The shell
       // still has to run the program attested by this manifest.
       write('adapter.wasm', wasmFixture(programFunctions(game, 'normal')));
+      if (game === 'th075') {
+        write('shell.mjs', shell.replace(loader, 'adapter.mjs') + '\n// import "./' + loader + '"');
+        await assert.rejects(verify, /shell.*program/);
+        write('shell.mjs', shell + '\nfetch("./adapter.wasm");');
+        await assert.rejects(verify, /shell.*program/);
+        write('shell.mjs', shell);
+        write(loader, original.toString().replace(module, 'adapter.wasm') + '\n// new URL("' + module + '",import.meta.url)');
+        manifest.execution.loaderSha256 = files[loader].sha256;
+        write('manifest.json', JSON.stringify(manifest));
+        await assert.rejects(verify, /shell.*program/);
+        write(loader, original);
+        write('manifest.json', metadata);
+        continue;
+      }
       write('shell.mjs', shell.replace(module, 'adapter.wasm') + '\n// fetch("./' + module + '")');
       await assert.rejects(verify, /shell.*program/);
       write('shell.mjs', shell);
@@ -175,13 +201,18 @@ test('th09 validates its shared game, room functions and 96-bit handshake before
   };
   const loader = readFileSync(resolve(source, 'th09.mjs'));
   const legacy = readFileSync(resolve(source, 'manifest.json'));
+  const manifest = JSON.parse(legacy);
   const execution = {sha256: files['th09.wasm'].sha256, loaderSha256: files['th09.mjs'].sha256};
-  const attest = value => replace('manifest.json', Buffer.from(JSON.stringify({...JSON.parse(legacy), execution: value})));
+  const attest = value => replace('manifest.json', Buffer.from(JSON.stringify({...manifest, execution: value})));
   attest(execution);
   await verifyRuntimeProgram(source, 'th09', 'normal', files);
   // A different loader can have exactly the same size and Wasm URL.
-  replace('th09.mjs', Buffer.from(loader.toString().replace('load()', 'boot()')));
+  replace('th09.mjs', Buffer.from(loader.toString().replace('function load(', 'function boot(')));
   await reject(/executable identity/);
+  replace('th09.mjs', Buffer.from(loader.toString()
+    .replace('wasmExports["th09_peer_connect"]', 'wasmExports["th09_peer_state"]')));
+  attest({...execution, loaderSha256: files['th09.mjs'].sha256});
+  await reject(/loader bindings/);
   replace('th09.mjs', loader);
   attest({...execution, sha256: '0'.repeat(64)});
   await reject(/executable identity/);
@@ -192,6 +223,11 @@ test('th09 validates its shared game, room functions and 96-bit handshake before
   replace('th09.mjs', Buffer.from(loader.toString().replace('th09.wasm', 'other.wasm')));
   await reject(/shell.*program/);
   replace('th09.mjs', loader);
+  replace('manifest.json', Buffer.from(JSON.stringify({
+    ...manifest, features: {...manifest.features, thprac: true},
+  })));
+  await reject(/THPrac/);
+  replace('manifest.json', legacy);
   version('0'.repeat(24));
   await reject(/build does not match/);
   const required = WebAssembly.Module.exports(new WebAssembly.Module(readFileSync(resolve(source, 'th09.wasm'))))
@@ -201,6 +237,7 @@ test('th09 validates its shared game, room functions and 96-bit handshake before
     [required.filter(name => name !== 'th09_peer_connect'), /Missing game function th09_peer_connect/],
     [[...required, 'th09_probe_setup'], /diagnostic export/],
     [[...required, 'th09_title_open'], /diagnostic export/],
+    [[...required, 'practice_enable'], /THPrac/],
   ]) {
     replace('th09.wasm', wasmFixture(functions));
     version(files['th09.wasm'].sha256.slice(0, 24));

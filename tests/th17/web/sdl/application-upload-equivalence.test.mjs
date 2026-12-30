@@ -10,9 +10,12 @@ test('Staged vertex uploads preserve replay pixels, state and ordered transparen
  const skip=Number(process.env.TH17_PIXEL_SKIP||0),count=Number(process.env.TH17_PIXEL_FRAMES||1800),interval=Number(process.env.TH17_PIXEL_INTERVAL||120),label=process.env.TH17_PIXEL_LABEL||'upload-equivalence';
  assert.ok(Number.isSafeInteger(count)&&count>0&&Number.isSafeInteger(interval)&&interval>0,'Expected positive frame count and sample interval');
  assert.ok(Number.isSafeInteger(skip)&&skip>=0,'Expected a non-negative frame offset');
- const server=await applicationServer(),browser=await launchBrowser(),out=resolve(root,'artifacts/performance',label);await mkdir(out,{recursive:true});
+ const out=resolve(root,'artifacts/performance',label);await mkdir(out,{recursive:true});
  const bytes=await readFile(resolve(replayRoot,'Th17_ud0134.rpy')),results=[],wasmSha256=sha(await readFile(applicationWasm));
+ const server=await applicationServer();
+ let browser;
  try{
+  browser=await launchBrowser();
   const page=await applicationPage(browser,server,2);
   for(const stage of (process.env.TH17_PIXEL_STAGES||'1,2,3,4,5,6,7').split(',').map(Number)){
    const variants=[];
@@ -42,5 +45,5 @@ test('Staged vertex uploads preserve replay pixels, state and ordered transparen
    results.push({stage,skip,frames:count,checks:variants[0].length,variants});console.log(`stage ${stage}: state and pixels match`);await writeFile(resolve(out,'results.json'),JSON.stringify(results));
   }
   report(skip?'sdl-upload-cancellation-window':'sdl-upload-equivalence',{passed:true,wasmSha256,results,scope:'Same binary, immediate versus staged uploads; physical 1280x960 pixels and replay state. Actual measured stages, skip, frame count and sample interval are recorded per result; Extra uses protected scripted input.'});
- }finally{await browser.close();await server.close();}
+ }finally{await browser?.close();await server.close();}
 });

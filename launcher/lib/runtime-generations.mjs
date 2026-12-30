@@ -25,11 +25,17 @@ async function ordinaryFile(path) {
   return readFile(path);
 }
 
-export function runtimeScriptReferences(source) {
+export function runtimeScriptReferences(source, {wasmBindings} = {}) {
   const references = [];
   const ast = parse(source, { ecmaVersion: "latest", sourceType: "module", allowHashBang: true });
   function visit(node) {
     if (!node || typeof node !== "object") return;
+    if (wasmBindings && node.type === 'AssignmentExpression' && node.operator === '=' &&
+        node.left.object?.name === 'Module' && node.right.object?.name === 'wasmExports') {
+      const property = member => member.computed ? member.property.value : member.property.name;
+      const name = property(node.right);
+      if (typeof name === 'string' && property(node.left) === '_' + name) wasmBindings.add(name);
+    }
     if (["ImportDeclaration", "ExportAllDeclaration", "ExportNamedDeclaration"].includes(node.type) && node.source) {
       references.push({specifier: node.source.value, kind: node.type, required: true});
     } else if (node.type === "ImportExpression" && node.source?.type === "Literal") {

@@ -56,8 +56,8 @@ ${exercise}`, {includes: [workspacePath(game, 'web/cpp/game'), workspacePath('la
         await runNativeCpp(ordinaryClockCase(host), {
           includes: [workspacePath(game, 'web/cpp'), workspacePath('launcher', '../common/include')],
         });
-        await runNativeCpp(await readFile(new URL('../../tests/th09/web/multiplayer/frame-schedule.cpp', import.meta.url),'utf8'),
-          {includes:[workspacePath('launcher', '../tests/th09/web/multiplayer')]});
+        const directory = workspacePath('launcher', '../tests/th09/web/multiplayer');
+        await runNativeCpp(await readFile(directory + '/frame-schedule.cpp', 'utf8'), {includes: [directory]});
         return;
       }
       assert.match(host, /cadence\.advance\(/, `${game}: browser loop must consume its cadence owner`);

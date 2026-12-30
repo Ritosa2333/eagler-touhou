@@ -42,7 +42,8 @@ export function selectedPaths(game, variant = 'normal') {
     if (!Object.hasOwn(workspace.repositories, name)) throw new Error(`未登记的源码目录：${name}`);
     return workspace.repositories[name];
   });
-  return checkoutRoots([...paths, 'tests', ...directories]);
+  const nativeInputs = directories.flatMap(directory => workspace.nativeInputs[directory] ?? []);
+  return checkoutRoots([...paths, 'tests', ...directories, ...nativeInputs]);
 }
 
 function runGit(args, options = {}) {

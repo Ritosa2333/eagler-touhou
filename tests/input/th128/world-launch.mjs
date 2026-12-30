@@ -37,6 +37,7 @@ export async function launchWorld({
   assets = {},
   supportedBulletTypes = [],
   onBulletProfile,
+  beforeLaunch,
 } = {}) {
   const calls = [],
     freed = [],
@@ -233,6 +234,7 @@ export async function launchWorld({
       },
     },
   });
+  beforeLaunch?.({module, selection, state});
   const launchAction = state.action + 1;
   const finished = checkWorld(true, true, shots, selection).then(() => {
     if (

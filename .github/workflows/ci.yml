@@ -14,7 +14,8 @@ jobs:
     needs: scope
     name: Source history
     runs-on: ubuntu-latest
-    timeout-minutes: 20
+    # A new join can require walking both parents across the full import history.
+    timeout-minutes: 60
     steps:
     - uses: actions/checkout@v7
       with:
@@ -22,6 +23,7 @@ jobs:
     - uses: actions/setup-python@v7
       with:
         python-version: '3.13'
+    - run: python3 -B -m unittest discover -s tools/ports -p 'test_*history.py'
     - run: python3 tools/ports/check-history.py --base "$EAGLER_CI_BASE" --changed-subtrees --jobs 4
       env:
         EAGLER_CI_BASE: ${{ needs.scope.outputs.history }}
@@ -196,6 +198,11 @@ jobs:
     needs: scope
     if: contains(fromJSON(needs.scope.outputs.required), 'game-tests')
     runs-on: ubuntu-latest
+    env:
+      EAGLER_CI_GAMES: ${{ github.ref == 'refs/heads/codex/native-multiplatform-20261202' && needs.scope.outputs.games || '' }}
+      GAME_TEST_EMSDK: '6.0.9'
+      WASI_ARCHIVE: wasi-sdk-34.0-x86_64-linux.tar.gz
+      WASI_SHA256: b761e3a0721dbae9c09a0059e5fdb2bf917d1b4a8a7b430fb3b5aafb0984b2c4
     steps:
     - uses: actions/checkout@v7
       with:
@@ -209,14 +216,75 @@ jobs:
         bun-version-file: launcher/.bun-version
     - run: bun run install:locked
       working-directory: launcher
-    - run: python3 -m pip install PyYAML==6.0.3 unicorn==2.1.4
-    - run: git submodule update --init --depth=1 -- ':(glob)ports/*/vendored/SDL'
+    - run: python3 -m pip install PyYAML==6.0.3 unicorn==2.1.4 -r launcher/tests/requirements-browser.txt
     - run: node --test tools/ports/check.test.mjs tools/ci/game-checks.test.mjs
-    - run: node tools/ci/game-checks.mjs
+    - run: npm ci --prefix services/relay --ignore-scripts --omit=dev
+    - run: >-
+        git submodule update --init --depth=1 -- ':(glob)ports/*/vendored/SDL'
+        ports/th07/vendored/SDL_image ports/th07/vendored/SDL_ttf
+    - name: Set up the Web game compilers
+      run: |
+        sudo apt-get update -qq
+        sudo apt-get install --no-install-recommends -y ffmpeg nasm ninja-build zlib1g-dev
+        rustup target add wasm32-unknown-unknown
+        git clone --depth=1 --branch "$GAME_TEST_EMSDK" https://github.com/emscripten-core/emsdk.git "$RUNNER_TEMP/emsdk"
+        "$RUNNER_TEMP/emsdk/emsdk" install "$GAME_TEST_EMSDK"
+        "$RUNNER_TEMP/emsdk/emsdk" activate "$GAME_TEST_EMSDK"
+    - uses: actions/cache@v4
+      with:
+        path: ${{ runner.temp }}/${{ env.WASI_ARCHIVE }}
+        key: wasi-sdk-${{ env.WASI_SHA256 }}
+    - name: Build and exercise the selected runtimes and source tests
       env:
         EAGLER_CI_BASE: ${{ needs.scope.outputs.mode != 'full' && needs.scope.outputs.history || '' }}
         EAGLER_PACKAGED_SAVE: ${{ contains(fromJSON(needs.scope.outputs.required), 'web-runtime') }}
-        EAGLER_CI_GAMES: ${{ github.ref == 'refs/heads/codex/native-multiplatform-20261202' && needs.scope.outputs.games || '' }}
+      run: |
+        selected() { [[ -z "$EAGLER_CI_GAMES" ]] || jq -e --arg game "$1" 'index($game) != null' <<< "$EAGLER_CI_GAMES" >/dev/null; }
+        archive="$RUNNER_TEMP/$WASI_ARCHIVE"
+        if [ ! -f "$archive" ]; then
+          curl --fail --location --retry 3 --silent --show-error \
+            "https://github.com/WebAssembly/wasi-sdk/releases/download/wasi-sdk-34/$WASI_ARCHIVE" -o "$archive"
+        fi
+        echo "$WASI_SHA256  $archive" | sha256sum --check
+        tar -xzf "$archive" -C "$RUNNER_TEMP"
+        export WASI_SDK_ROOT="$RUNNER_TEMP/${WASI_ARCHIVE%.tar.gz}"
+        export EMSDK="$RUNNER_TEMP/emsdk"
+        export EAGLER_WASI_CXX="$WASI_SDK_ROOT/bin/clang++"
+        export TH01_WASM_CXX="$EAGLER_WASI_CXX"
+        if selected th01 || selected th02 || selected th03 || selected th04 || selected th05; then
+          export PC98_TEST_PROGRAMS="$RUNNER_TEMP/pc98"
+          node tests/pc98/build-programs.mjs
+          export TH01_TEST_RUNTIME="$PC98_TEST_PROGRAMS/th01/build-eagler"
+          export TH03_TEST_CLASSIC="$PC98_TEST_PROGRAMS/th03/native-core/classic.js"
+          node tools/ports/required-tests.mjs tests/th03/native-controls.mjs -t 'production Wasm'
+          export CHROMIUM_PATH="$(command -v google-chrome)"
+          for game in th01 th02 th04; do
+            node tests/pc98/packaged-shell.mjs "$game" "$PC98_TEST_PROGRAMS/$game/build-eagler"
+          done
+          node tests/runtime/th02/native-browser.mjs "$PC98_TEST_PROGRAMS/th02/build-eagler"
+          th03="$PC98_TEST_PROGRAMS/th03"
+          node launcher/scripts/package-runtime-release.mjs --games=th03 \
+            --th03-build="$th03/build-eagler" --th03-multiplayer-build="$th03/build-eagler" --output="$th03/release"
+          node tests/th03/packaged-browser.mjs "$th03/release" "$th03/content/th03.data"
+        fi
+        if selected th19; then
+          export TH19_BUILD_DIR="$RUNNER_TEMP/th19/objects"
+          export TH19_OUTPUT_DIR="$RUNNER_TEMP/th19/multiplayer"
+          node ports/th19/scripts/build-runtime.mjs --release --multiplayer
+          export TH19_TEST_RUNTIME="$TH19_OUTPUT_DIR"
+        fi
+        if selected th16; then
+          cmake -S ports/th16 -B "$RUNNER_TEMP/th16" -G Ninja \
+            -DCMAKE_BUILD_TYPE=Release -DBUILD_TESTING=ON -DEAGLER_BUILD_SDL_HOST=OFF
+          cmake --build "$RUNNER_TEMP/th16" --target th16-harness --parallel 3
+          export TH16_HARNESS="$RUNNER_TEMP/th16/th16-harness"
+        fi
+        export EAGLER_AUDIO_TEST_OUTPUT="$RUNNER_TEMP/th15-audio"
+        if selected th128; then
+          TH128_EMXX="$EMSDK/upstream/emscripten/em++" node ports/th128/tools/build-practice-ui.mjs
+        fi
+        node tools/ci/game-checks.mjs
+        node tools/ports/required-tests.mjs tools/testing tools/build/pc98-inputs.test.mjs
   web-runtime:
     name: th09 packaged save isolation
     needs: scope
@@ -349,7 +417,7 @@ jobs:
     name: Checks
     if: always()
     needs: [scope, source-history, source-publication, source-contracts, frontend, game-tests,
-      common_ci_native, relay, telemetry, turn, resource-router, native, platform, web-runtime]
+      common_ci_native, relay, telemetry, turn, resource-router, native-udp, native, platform, web-runtime]
     runs-on: ubuntu-latest
     steps:
     - uses: actions/checkout@v7
@@ -362,6 +430,43 @@ jobs:
       env:
         RESULTS: ${{ toJSON(needs) }}
       run: node tools/ci/check-results.mjs
+  native-udp:
+    name: Native UDP room
+    needs: scope
+    if: contains(fromJSON(needs.scope.outputs.required), 'native-udp')
+    runs-on: ubuntu-latest
+    container: debian:trixie
+    steps:
+    - run: |
+        apt-get update
+        apt-get install -y --no-install-recommends git ca-certificates cmake ninja-build g++ libssl-dev libcurl4-openssl-dev nlohmann-json3-dev
+    - uses: actions/checkout@v7
+      with:
+        sparse-checkout: |
+          common
+          services/relay
+    - uses: actions/checkout@v7
+      with:
+        repository: paullouisageneau/libdatachannel
+        ref: bdc5ff28e9d3b863144c94a677ecf5bf043aaf15
+        submodules: true
+        path: libdatachannel
+    - uses: actions/setup-node@v7
+      with:
+        node-version: 24
+        package-manager-cache: false
+    - run: npm ci --prefix services/relay --ignore-scripts --omit=dev
+    - name: Check native peers against the local Relay without WebRTC
+      run: |
+        build="$RUNNER_TEMP/udp-room"
+        cmake -S common -B "$build" -G Ninja -DCMAKE_BUILD_TYPE=Release \
+          -DEAGLER_COMMON_BUILD_TESTS=ON -DEAGLER_COMMON_NATIVE_ROOM=ON -DEAGLER_COMMON_NATIVE_WEBRTC=OFF \
+          -DEAGLER_COMMON_ROOM_SDK_SOURCE="$GITHUB_WORKSPACE/libdatachannel"
+        cmake --build "$build" --parallel 2 --target eagler_common_udp_room \
+          eagler_common_native_udp_test eagler_common_native_room_handoff_test eagler_common_native_room_lifecycle_test
+        for test in native-udp native-room-handoff native-room-lifecycle; do
+          ctest --test-dir "$build" --no-tests=error --output-on-failure -R "^eagler-common[.]$test$"
+        done
   relay:
     name: services/relay
     needs:

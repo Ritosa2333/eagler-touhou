@@ -277,6 +277,7 @@ function createNativeEndpoint(frame) {
     if (message.command === 'configure' && message.options?.netplayMode === 'lan' && owner.holdRoomConfigure) {owner.pendingRoomConfigure = message; return;}
     if (message.command === 'list' && owner.holdImportedList && owner.storedFiles.size) {owner.pendingList.push(message); return;}
     if (message.command === 'write' && owner.writeMode !== 'fail') owner.storedFiles.set(message.path, [...message.bytes]);
+    if (message.command === 'remove') owner.storedFiles.delete(message.path);
     const response = message.command === 'configure' && owner.failConfigure ? {ok: false, error: 'Synthetic native configure failure'}
       : message.command === 'sync' && owner.syncMode === 'fail' ? {ok: false, error: 'Synthetic native sync failure'}
       : message.command === 'write' && owner.writeMode === 'fail' ? {ok: false, error: 'Synthetic native write failure'}
@@ -987,6 +988,9 @@ test('TH128 uses the shared install sheet for local and published DATA', async (
   await until(() => env.document.querySelector('.game-install-dialog input[type=file]'), 'shared file picker');
   const dataStatus = () => env.document.querySelector('.install-resource-required li .install-resource-status')?.textContent;
   await until(() => dataStatus() === api.translate('en','installResources.importOnly'), 'mismatched package requires local files');
+  // Ready is published before the current metadata refresh has settled.
+  await React.act(async () => {await session.metadata.initialize();});
+  assert.equal(session.metadata.getSnapshot().releaseCatalog.games.th128.revision, revision);
   revision = host.games.th128.package.revision;
   await React.act(async () => {await session.metadata.initialize();});
   await until(() => dataStatus() === api.translate('en','installResources.downloadable'), 'matching package can download');
@@ -2496,7 +2500,7 @@ for (const entry of storageImportCases) {
       assert.deepEqual(lifecycle, ['list', 'write', 'native-retired']);
       assert.equal(env.document.querySelector('.replay-file-browser'), null, 'a settings import does not open the Replay workspace');
     } else {
-      assert.deepEqual(lifecycle, ['sync', 'native-retired', 'native-navigation', 'write', 'native-retired', 'native-navigation', 'read', 'native-retired']);
+      assert.deepEqual(lifecycle, ['sync', 'native-retired', 'native-navigation', 'list', 'write', 'native-retired', 'native-navigation', 'read', 'native-retired']);
       assert.equal(f.native.location.href, 'about:blank');
       assert.equal(env.document.querySelector('.replay-file-browser'), null);
     }
@@ -2523,11 +2527,31 @@ for (const entry of storageImportCases) {
     f.corruptRead = true; await openStoragePicker(entry); await chooseStorageFile(entry);
     await until(() => node('#status').textContent === 'Error: The saved file could not be read back intact from browser storage', 'exact readback failure');
     assert.equal(playerOpen(), true); assert.equal(node('#player').classList.contains('open'), true);
-    assert.deepEqual(f.storedFiles.get(entry.path), [3, 7, 9]);
-    assert.equal(f.navigations.length - before, 4, 'running retirement and verification reopen happened, without final success retirement');
+    assert.equal(f.storedFiles.has(entry.path), false, 'remove the unverified new file');
+    assert.equal(f.navigations.length - before, 6, 'reopen to verify the write and the rollback, retaining the final owner');
     assert.equal(f.native.location.href === 'about:blank', false);
   });
 }
+test('actual BrowserLauncher: running save import restores the previous file after a failed commit and retries', async () => {
+  const entry = storageImportCases[0], f = await runningStorageImport(entry);
+  f.storedFiles.set(entry.path, [0, 255, 4]);
+  f.writeMode = 'hold';
+  await openStoragePicker(entry); await chooseStorageFile(entry);
+  await until(() => f.pendingWrite.length === 1, 'score replacement pending');
+  const write = f.pendingWrite.shift();
+  await React.act(async () => {
+    f.writeMode = 'auto';
+    f.storedFiles.set(write.path, [...write.bytes]);
+    f.native.respond(write, {ok: false, error: 'Quota exceeded after replacement'});
+  });
+  await until(() => node('#status').textContent.includes('Quota exceeded after replacement'), 'failed commit reported');
+  assert.equal(playerOpen(), true);
+  assert.deepEqual(f.storedFiles.get(entry.path), [0, 255, 4]);
+  await openStoragePicker(entry); await chooseStorageFile(entry);
+  await until(() => !playerOpen(), 'retry completes the verified file transaction');
+  assert.deepEqual(f.storedFiles.get(entry.path), [3, 7, 9]);
+});
+
 for (const outcome of ['launch', 'failure', 'fullscreen']) test(`actual BrowserLauncher: Replay import keeps its running owner until completion, then permits Start (${outcome})`, async () => {
   const entry=storageImportCases[2],f=await runningStorageImport(entry),frame=node('#gameFrame');
   f.writeMode='hold';await openStoragePicker(entry);await chooseStorageFile(entry);
@@ -2577,6 +2601,10 @@ for (const {launchedGame, phase} of [{launchedGame: 'th06', phase: 'running'}, {
     assert.equal(session.getRuntime().getSnapshot().epoch, null); assert.equal(commands().includes('write'), false);
     if (phase === 'loading') f.autoReady = false;
     await start({install:false}); await until(() => session.getRuntime().getSnapshot().phase === phase, 'newer accepted Start acquires its Runtime while old file preparation is outside native ownership');
+    if (phase === 'loading') {
+      // A loading epoch can be visible before the frame starts navigation.
+      await until(() => f.native.envelope?.epoch === session.getRuntime().getSnapshot().epoch, 'the held document starts navigation');
+    }
     const running = session.getRuntime().getSnapshot(), beforeRelease = [...f.order], previous = currentUrl(), transfer = session.transfer.getSnapshot();
     assert.equal(running.launched, phase === 'running'); assert.equal(playerOpen(), true);
     f.autoReady = true; // Only subsequent navigations auto-ready; the held document still waits.
@@ -3184,6 +3212,32 @@ test('mobile book opens full-page progress and settings with file management and
   assert.equal(node('#decisionTitle').textContent, label('touch.disabledInputTitle'));
   assert.equal(commands().includes('launch'), false);
 });
+
+for (const action of ['import', 'delete']) {
+  test(`actual BrowserLauncher: file manager releases the temporary writer after verified ${action}`, async () => {
+    const game = 'th06', path = 'th06.cfg';
+    const f = await mountBrowser({initial:'/?game=th06&lang=en', host:installedHost([game]), seedPackages:[game]});
+    const session = api.getTestSession();
+    if (action === 'delete') {
+      f.storedFiles.set(path, [1]);
+      await React.act(() => putLocalFiles('/savesth06', {[path]:[1]}));
+    }
+    await click('#gamePackageImport');
+    await click('.local-resource-manager .settings-navigation-row:last-child');
+    const trigger = action === 'delete' ? '.local-file-list button:last-child' : '.local-resource-manager footer button';
+    await until(() => env.document.querySelector(trigger)?.disabled === false, 'file actions ready');
+    await click(trigger);
+    await click('#localFileChangeConfirm');
+    if (action === 'import') await chooseStorageFile({name:path});
+    await until(() => commands().includes(action === 'import' ? 'write' : 'remove') &&
+      !env.document.querySelector('.local-resource-manager [role="status"]'), 'file verification finished');
+    assert.equal(env.document.querySelector('.local-resource-manager [role="alert"]')?.textContent, undefined);
+    assert.deepEqual(f.storedFiles.get(path), action === 'import' ? [3,7,9] : undefined);
+    assert.equal(session.getRuntime().getSnapshot().epoch, null);
+    assert.equal(f.native.location.href, 'about:blank');
+    assert.equal(playerOpen(), false);
+  });
+}
 
 test('resource management Back unwinds subpages and confirmations before closing its parent', async () => {
   const f=await mountBrowser({initial:'/?game=th07',host:subsetHost(['th07'])});
@@ -4745,6 +4799,9 @@ for (const locale of ['en', 'zh-CN']) for (const code of [4004, 4007, 4008, 4009
     const {f, session, socket} = await actualTerminalRoom({fromDirectory, locale});
     const expected = pinnedTerminalClose({code, fromDirectory: true, locale}), feedback = captureTerminalFeedback(session);
     const writesBefore = f.sessionStorage.writes.length, removesBefore = f.sessionStorage.removals.length;
+    if (code === 4007) await React.act(async () => {
+      socket.message({type: 'error', code: 'room-unavailable', error: '房间已关闭，请返回大厅刷新。'});
+    });
     await React.act(async () => {socket.close(code);});
     await until(() => session.room.service.getSnapshot().room === null && currentUrl().startsWith('/lobby.html'), 'terminal departure returns to its fixed lobby parent');
     await tick(); feedback.unsubscribe();

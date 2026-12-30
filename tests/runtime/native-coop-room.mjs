@@ -63,7 +63,7 @@ function clickWaitingExit(display,pid,verifyPress) {
 // Uses a private relay, separate save folders and the installed game's real
 // room generation. Each title supplies only its progress signal.
 export async function nativeRoom({
-    game, runtime, progress, setup=()=>({}), loadouts=[0,0], checkSave, checkRecordingSlots=false,
+    game, runtime, progress, setup=()=>({}), loadouts=[0,0], checkSave, challengeMode, checkRecordingSlots=false,
     spectatorProgress, gameArgs=['--limit-presentation-to-60'], gameplayTimeout=30000, exitSeat=1, restartProgress, webSeat, inputStall=false, stallRoute='native-udp', settlement,
 }) {
     assert.equal(process.platform,'linux');
@@ -119,6 +119,7 @@ export async function nativeRoom({
     }
     function connect(peer,intent,ticket) {
         const query = new URLSearchParams({room,intent,lobby:peer.client,member:peer.member,players});
+        if (challengeMode && intent==='create') query.set('challengeMode','1');
         if (settlement && intent==='create') query.set('difficulty',String(settlement.difficulty));
         const socket = new WebSocket(endpoint+'/?'+query);
         sockets.add(socket);
@@ -135,6 +136,7 @@ export async function nativeRoom({
     }
     function launch(peer,initial,generation,env) {
         const {client,seat,member,spectator=false} = peer;
+        if (challengeMode!==undefined) assert.equal(initial.challengeMode,challengeMode,'Challenge mode for '+client);
         const role = spectator ? {spectator:client} : {player:seat};
         const frameOf = spectator ? spectatorProgress : progress;
         const query = new URLSearchParams({room,member,...role,run:serial,players,runtimeGeneration:generation});
@@ -179,8 +181,11 @@ export async function nativeRoom({
             }
             const row = JSON.parse(line.slice('EAGLER_ROOM '.length));
             if (restartProgress && row.room?.startSerial===serial) peer.vote=row.room.restartVote;
-            if (restartProgress && row.type==='start' && row.room?.restartFrom===serial && row.serial===serial+1)
+            if (restartProgress && row.type==='start' && row.room?.restartFrom===serial && row.serial===serial+1) {
+                if (challengeMode!==undefined && row.room.challengeMode!==challengeMode)
+                    fail(Error('Restart changed challenge mode'));
                 peer.nextRun=row.serial;
+            }
             if (row.serial!==serial) return;
             if (row.type==='room-game-ready') peer.lobby.send({type:'prepare-room-handoff',owner:'game',serial});
             if (row.type==='room-handoff-result' && row.ok) peer.owner=row.owner;
@@ -188,7 +193,7 @@ export async function nativeRoom({
         });
         peer.send({code:'8034',run:serial,seat,client,gameplay,signal:spectator?gameplay:gameplay+'&signal=1',spectator,
             room:{runtimeGeneration:generation,difficulty:initial.difficulty,adonisMode:initial.adonisMode,
-                chapterThreshold:initial.chapterThreshold,
+                chapterThreshold:initial.chapterThreshold,challengeMode:initial.challengeMode,
                 seats:initial.seats.slice(0,players).map(s=>({loadout:s.loadout}))}});
     }
     // Stop one established peer without closing its sockets. A second

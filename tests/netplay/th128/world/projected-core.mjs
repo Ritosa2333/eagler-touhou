@@ -9,7 +9,7 @@ export const native = resolve(import.meta.dirname, '../../../../ports/th128-mp/n
 
 export function projectedCore(t) {
   t.after(isolateGitFixture());
-  const {stage} = projectCoopCore(describeCoreInputs(), tmpdir());
+  const {stage, patchedUnits} = projectCoopCore(describeCoreInputs(), tmpdir());
   t.after(() => rmSync(stage, {recursive: true, force: true}));
-  return {cwd: stage, includes: ['src', native]};
+  return {cwd: stage, patchedUnits, includes: ['src', native]};
 }

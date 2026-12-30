@@ -14,6 +14,7 @@
 | [th12-subtree-20261024.md](th12-subtree-20261024.md) | th12 子树继承与独立导出 |
 | [th143.md](th143.md) | TH143 单机移植、共享启动器与开发交付来源 |
 | [th19-eagler-20261104.json](th19-eagler-20261104.json) | TH19 本地源码来源、普通版与双人对战接入 |
+| [th19mp-eagler-20261229.json](th19mp-eagler-20261229.json) | TH19 原生双人适配从仓内首笔提交导出，沿用普通版 SDL 宿主 |
 | [th17-eagler-20261030.json](th17-eagler-20261030.json) | TH17 开发交付选择性迁移与逐文件来源 |
 | [thsss-eagler-20261122.json](thsss-eagler-20261122.json) | thsss 导入身份与子树基点 |
 | [thsss-subtree-20261122.md](thsss-subtree-20261122.md) | thsss 子树继承与独立导出 |

@@ -161,6 +161,89 @@ void _state(_FakeChannel channel, Map<String, Object?> room) =>
 void main() {
   TestWidgetsFlutterBinding.ensureInitialized();
 
+  test(
+    'room fields preserve flat indices across game-specific choices',
+    () async {
+      final games = await Game.load();
+      MultiplayerRules rules(String id) =>
+          games.singleWhere((game) => game.id == id).multiplayerRules!;
+      final support = rules('th11').loadoutChoices(4, 'en').toList();
+      expect(support.first.labels.keys, [1, 4]);
+      expect(support.last.title, 'Support');
+      expect(support.last.labels.keys, [3, 4, 5]);
+      final spirits = rules('th17').loadoutChoices(5, 'ja').toList();
+      expect(spirits.first.labels.keys, [2, 5, 8]);
+      expect(spirits.last.labels.keys, [3, 4, 5]);
+      expect(rules('th05').loadoutChoices(0, 'zh-CN').single.labels.keys, [
+        0,
+        1,
+        2,
+        3,
+      ]);
+      expect(rules('th09').loadoutFields, isEmpty);
+      expect(rules('th075').loadoutFields, isEmpty);
+    },
+  );
+
+  test('only an acknowledged local loadout can become ready', () async {
+    final game = (await Game.load()).singleWhere((game) => game.id == 'th06');
+    final input = Completer<RoomInput?>();
+    final (:controller, :repository) = _make(
+      request: RoomRequest(game: game, code: '4157'),
+      readInput: (_, {required restrictMovement}) => input.future,
+    );
+    final channel = await _open(controller, repository);
+    final build = (generation: 'a' * 64, webRtc: true);
+    Map<String, Object?> roster(int index, {bool ready = false}) => {
+      ..._room(),
+      'seats': [
+        {..._participant(_me), 'loadout': index, 'ready': ready},
+        {..._participant('peer'), 'ready': true},
+      ],
+    };
+    _state(channel, roster(1));
+    await _settle();
+    expect(controller.setLoadout(-1), isFalse);
+    expect(controller.setLoadout(4), isFalse);
+    expect(controller.setLoadout(1), isFalse);
+    final preparing = controller.prepareNativeGame(build);
+    expect(controller.setLoadout(3), isTrue);
+    expect(controller.setLoadout(2), isFalse);
+    input.complete((movementMode: 'joystick', touchEnabled: false));
+    await preparing;
+    _state(channel, roster(1, ready: true));
+    await _settle();
+    expect(controller.loadout, 3);
+    expect(controller.canStart, isFalse);
+    await controller.prepareNativeGame(build);
+    expect(channel.of('set-ready'), isEmpty);
+    expect(channel.of('start'), isEmpty);
+    expect(channel.of('set-loadout').single, {
+      'type': 'set-loadout',
+      'loadout': 3,
+    });
+    _state(channel, roster(3));
+    await _settle();
+    expect(controller.loadoutPending, isFalse);
+    expect(controller.setLoadout(2), isTrue);
+    channel.incoming.add({'type': 'error', 'error': 'invalid loadout'});
+    await _settle();
+    expect(controller.loadout, 3);
+    expect(controller.canChangeLoadout, isTrue);
+    _state(channel, _room(spectators: [_me]));
+    await _settle();
+    expect(controller.setLoadout(1), isFalse);
+    _state(channel, {
+      ...roster(3),
+      'phase': 'starting',
+      'startSerial': 1,
+      'runtimeGeneration': build.generation,
+    });
+    await _settle();
+    expect(controller.setLoadout(0), isFalse);
+    expect(channel.of('set-loadout'), hasLength(2));
+  });
+
   group('program verification before starting', () {
     const instance = '25cc41c9-00be-4ff8-adab-873f65451499';
     final generation = 'a' * 64;
@@ -1776,6 +1859,134 @@ void main() {
     await taking;
     expect(channel.of('take-seat').single['seat'], 1);
   });
+
+  for (final (number, settings) in const [
+    ('01', {'ballCount': 9}),
+    ('02', {
+      'disableCheatMovement': true,
+      'disableFocus': true,
+      'rapidFire': false,
+      'initialSpares': 0,
+      'initialBombs': 1,
+      'challengeMode': true,
+      'challengeKeepBullets': true,
+    }),
+    ('03', {'disableFocus': false, 'showHitboxes': true}),
+    ('04', {'initialSpares': 5, 'initialBombs': 0, 'challengeMode': true}),
+    ('05', {'initialSpares': 1, 'initialBombs': 3}),
+  ]) {
+    test('TH$number keeps its room rules for players and spectators', () async {
+      final measured = number == '05';
+      final game = Game(
+        id: 'th$number',
+        number: number,
+        title: 'TH$number',
+        subtitle: '',
+        category: BookCategory.pc98,
+        nameOrder: 0,
+        multiplayer: true,
+        multiplayerRules: MultiplayerRules(
+          product: 'th${number}mp',
+          playerCounts: const [2],
+          difficulties: const ['Easy', 'Normal'],
+          challengeMode: settings.containsKey('challengeMode'),
+          timing: (
+            rollback: number != '01',
+            measuredStartup: measured,
+            runtimeTiming: !measured,
+            manualDelayLimit: measured ? 9 : 8,
+          ),
+        ),
+      );
+      final (:controller, :repository) = _make(
+        request: RoomRequest(game: game, code: '4157'),
+      );
+      var channel = await _open(controller, repository);
+      final generation = 'af' * 32;
+      final timing = {
+        'adonisMode': 1,
+        'inputDelay': measured ? 3 : 0,
+      };
+      const defaults = {'inputDelayAuto': false, 'predictionReserve': 1};
+      _state(channel, {
+        ..._room(),
+        ...settings,
+        ...timing,
+        ...defaults,
+        'seats': [
+          for (final id in [_me, 'fixture-peer-id'])
+            {..._participant(id), 'ready': true},
+        ],
+      });
+      await _settle();
+      await controller.prepareNativeGame((generation: generation, webRtc: true));
+      expect(channel.of('start').single, {
+        'type': 'start',
+        ...timing,
+        if (measured) ...defaults,
+      });
+
+      Future<Map> start(
+        int serial,
+        Map<String, Object?> rules, {
+        bool watch = false,
+      }) async {
+        channel.incoming.add({
+          'type': watch ? 'spectator-start' : 'start',
+          'serial': serial,
+          'room': {
+            ..._room(
+              seats: [watch ? 'fixture-host-id' : _me, 'fixture-peer-id'],
+              spectators: [if (watch) _me],
+              phase: watch ? 'running' : 'starting',
+            ),
+            'startSerial': serial,
+            'runtimeGeneration': generation,
+            ...rules,
+            if (watch) 'spectatorTimeline': true,
+          },
+        });
+        await _settle();
+        final launch = controller.nativeGameStart(generation)!;
+        expect(launch['spectator'], watch);
+        final room = launch['room'] as Map;
+        for (final entry in rules.entries) {
+          if (entry.value == null) {
+            expect(room, isNot(contains(entry.key)));
+          } else {
+            expect(room, containsPair(entry.key, entry.value));
+          }
+        }
+        expect(room['spectatorTimeline'], watch ? true : isNull);
+        return room;
+      }
+
+      await start(1, settings);
+      await start(2, {
+        ...settings,
+        if (number == '02') 'rapidFire': true,
+      }, watch: true);
+      if (number != '02') return;
+      await start(3, {
+        'rapidFire': null,
+        'disableCheatMovement': false,
+        'initialBombs': 0,
+        'initialSpares': null,
+      });
+      _state(channel, {..._room(), 'startSerial': 3});
+      channel.incoming.add({
+        'type': 'room-product',
+        'product': 'th10mp',
+        'code': '4157',
+      });
+      await _settle();
+      expect(controller.nativeGameStart(generation), isNull);
+      channel = repository.channels.last;
+      final switched = await start(4, {'disableCheatMovement': true});
+      expect(switched, isNot(contains('initialBombs')));
+      expect(switched, isNot(contains('rapidFire')));
+    });
+  }
 
   test('a native launch keeps the chapter rule but uses the latest spectator count', () async {
     final (:controller, :repository) = _make();

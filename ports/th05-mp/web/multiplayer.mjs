@@ -130,6 +130,7 @@ export function createMultiplayer(options,{module,sample,saveReplay,emit=()=>{},
   endTask=(async()=>{try{await transport.finish();close();emit('netplay-ended');}catch(error){fatal(error);throw error;}})();endTask.catch(()=>{});return endTask;
  }
 
+ function recovering(){return module._th05_net_stat(5)<frame;}
  function close(){
   if(closed)return;record(r=>r.stop());closed=true;clearTimer(deadline);clearTimer(proposalTimer);clearTimer(probeTimer);transport.close();
   if(!module.eaglerAborted)module._th05_net_close();globalThis.__eaglerNetplayLanActive=false;for(const row of rows)row.clear();
@@ -151,8 +152,12 @@ export function createMultiplayer(options,{module,sample,saveReplay,emit=()=>{},
    }
    const advanced=module._th05_net_advance();if(advanced<0)throw Error('TH05 rollback simulation failed');
    const confirmed=module._th05_net_confirmed();
-   record(r=>r.flush(confirmed));
-   publisher?.flush(confirmed);
+   // Both consumers also read the current stage checkpoint. A replay
+   // slice may change it before the corrected world reaches the live frame.
+   if(advanced||!recovering()){
+    record(r=>r.flush(confirmed));
+    publisher?.flush(confirmed);
+   }
    globalThis.__eaglerNetplayConfirmed=globalThis.__eaglerNetplayLanConfirmed=confirmed;
    globalThis.__eaglerNetplayRollback=globalThis.__eaglerNetplayLanRollback=module._th05_net_stat(0);
    globalThis.__eaglerNetplayResimulated=globalThis.__eaglerNetplayLanResimulated=module._th05_net_stat(1);
@@ -179,6 +184,6 @@ export function createMultiplayer(options,{module,sample,saveReplay,emit=()=>{},
     closed=true;globalThis.__eaglerNetplayLanActive=false;
    }
   },
-  end,close,get frame(){return frame;},get delay(){return delay;},get confirmed(){return module._th05_net_confirmed();},get revision(){return module._th05_net_stat(8);},get recovering(){return module._th05_net_stat(5)<frame;},get active(){return started&&!closed&&!ending;},
+  end,close,get frame(){return frame;},get delay(){return delay;},get confirmed(){return module._th05_net_confirmed();},get revision(){return module._th05_net_stat(8);},get recovering(){return recovering();},get active(){return started&&!closed&&!ending;},
  };
 }

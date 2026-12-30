@@ -2,7 +2,9 @@
 
 struct SDL_Rect { int x, y, w, h; };
 struct SDL_DisplayMode { int w, h; };
+using SDL_WindowID = unsigned;
 struct SDL_Window {
+    SDL_WindowID id = 1;
     SDL_Rect outer{-656, -519, 656, 519};
     int w = 640, h = 480;
     unsigned flags = 0, style = 0;
@@ -11,6 +13,15 @@ struct SDL_Window {
 };
 
 constexpr auto SDL_WINDOW_FULLSCREEN = 1;
+constexpr auto SDL_WINDOW_RESIZABLE = 2;
+const char* driver = "x11";
+const char* SDL_GetCurrentVideoDriver() { return driver; }
+SDL_WindowID SDL_GetWindowID(SDL_Window* window) { return window->id; }
+bool SDL_GetWindowSize(SDL_Window* window, int* w, int* h) {
+    *w = window->w;
+    *h = window->h;
+    return true;
+}
 constexpr auto SDL_PROP_WINDOW_WIN32_HWND_POINTER = "hwnd";
 SDL_DisplayMode desktop{2560, 1440};
 SDL_Rect monitor{-2560, -1600, 2560, 1600};
@@ -46,6 +57,7 @@ bool SDL_SyncWindow(SDL_Window* window) {
 unsigned SDL_GetWindowFlags(SDL_Window* window) { return window->flags; }
 bool SDL_SetWindowFullscreen(SDL_Window* window, bool enabled) {
     if (window->rejectMode) return false;
-    window->flags = enabled ? SDL_WINDOW_FULLSCREEN : 0;
+    if (enabled) window->flags |= SDL_WINDOW_FULLSCREEN;
+    else window->flags &= ~SDL_WINDOW_FULLSCREEN;
     return true;
 }

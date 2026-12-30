@@ -98,6 +98,11 @@ class GameLaunchService {
     Map<String, Object>? roomStart,
     Future<TouchOptions?> Function(TouchOptions)? prepareTouch,
   }) async {
+    final runner = runtime;
+    if (runner is NativeGameRuntime &&
+        !runner._canLaunch(game, multiplayer, replayFile != null)) {
+      return isActive() ? GameLaunchStatus.nativeRuntimeUnavailable : null;
+    }
     final options = await preferences.load(game, multiplayer: multiplayer);
     final workspace = files.workspace(
       game,
@@ -172,12 +177,19 @@ class NativeGameRuntime implements GameLauncher {
     if (_isDesktop) {
       return (desktop ?? DesktopGameSession()).roomBuild(game);
     }
-    if (defaultTargetPlatform != TargetPlatform.android) {
+    if (defaultTargetPlatform != TargetPlatform.android ||
+        game.settings.runtime(true) == null) {
       return null;
     }
     final generation = await NativeGameSession().roomGeneration(game.id);
     return generation == null ? null : (generation: generation, webRtc: null);
   }
+
+  // A verified desktop receipt can supply an ordinary entry without a
+  // launcher profile. File playback still needs an enabled replay profile.
+  bool _canLaunch(Game game, bool multiplayer, bool replay) =>
+      _isDesktop && !replay ||
+      game.settings.runtime(multiplayer, replay: replay) != null;
 
   @override
   Future<GameLaunchStatus> launch(
@@ -195,7 +207,8 @@ class NativeGameRuntime implements GameLauncher {
     GameVolumeSession? volumeSession,
     VoidCallback? onFirstFrame,
   }) async {
-    if (dataPath == null ||
+    if (!_canLaunch(game, multiplayer, replayPath != null) ||
+        dataPath == null ||
         userDataPath == null ||
         (roomStart != null && (!multiplayer || replayPath != null)) ||
         (multiplayer && roomStart == null && replayPath == null)) {
@@ -205,17 +218,16 @@ class NativeGameRuntime implements GameLauncher {
         locale?.call() ?? PlatformDispatcher.instance.locale.toLanguageTag();
     final keyboard = nativeKeyboardBindings(keyboardAliases, localDuel);
     final pads = nativeGamepadBindings(gamepadMappings, localDuel);
+    final flags = game.settings.runtime(multiplayer)?.flags;
+    final disks = flags?.contains('pc98Disks') == true;
     final nativeResources =
-        game.settings
-                .runtime(multiplayer)
-                ?.flags
-                .contains('resourceComponents') !=
-            true
-        ? null
-        : await GameResources.nativeMounts(
+        disks || flags?.contains('resourceComponents') == true
+        ? await GameResources.nativeMounts(
             File(dataPath),
             preferences.values['language'] as String,
-          );
+            disks: disks,
+          )
+        : null;
     if (_isDesktop) {
       return (desktop ?? DesktopGameSession()).launch(
         game: game,
@@ -249,6 +261,7 @@ class NativeGameRuntime implements GameLauncher {
       languageScoped: game.files?.languageScoped == true,
       replayPath: replayPath,
       roomStart: roomStart,
+      contentPath: nativeResources?.content,
       musicPath: nativeResources?.music,
       languagePath: nativeResources?.language,
       preferences: preferences.values,

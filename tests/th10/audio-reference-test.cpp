@@ -153,8 +153,21 @@ void exercise(Audio& owner,Wave& wave,std::ostream* trace){
     if(owns_device)resources.release(device);
 }
 void exercise_empty_device(Audio& owner){
+#ifdef TH_ENABLE_MULTIPLAYER_GAMEPLAY
+    sdl_audio_replay_seek_output(1);
+#endif
     void* device=nullptr;assert(owner.devices.create_device(&device)==0&&device);
-    const auto before=stats()[4];sdl_audio_pause(0);SDL_Delay(100);sdl_audio_pause(1);
+    assert(stats()[0]&&stats()[8]==0);
+    const auto before=stats()[4];
+#ifdef TH_ENABLE_MULTIPLAYER_GAMEPLAY
+    assert(stats()[9]);
+    sdl_audio_pause(1);sdl_audio_replay_seek_output(0);
+    SDL_Delay(80);assert(stats()[9]&&stats()[4]==before);
+#endif
+    sdl_audio_pause(0);
+    const auto deadline=SDL_GetTicks()+2000;
+    while(stats()[4]==before&&SDL_GetTicks()<deadline)SDL_Delay(5);
+    sdl_audio_pause(1);
     assert(stats()[4]>before&&stats()[8]==0);
     std::printf("empty_device_frames=%u errors=0\n",stats()[4]-before);
     std::vector<float> silence(4096,1.f);assert(sdl_audio_render(silence.data(),2048)==2048);
@@ -253,12 +266,17 @@ void exercise_device(Audio& owner,Wave& wave){
 }
 int main(int argc,char** argv){
     arithmetic_mode(Precision::Single,Rounding::NearestEven);
-    assert(SDL_SetHint(SDL_HINT_AUDIO_DRIVER,"dummy"));auto wave=load(argc>1?argv[1]:nullptr);
+    auto wave=load(argc>1?argv[1]:nullptr);
     std::ofstream trace;if(argc>2){trace.open(argv[2],std::ios::binary);assert(trace);trace<<"phase,step,frames,status,play,write,event,refill,pcm_hash\n";}
     {
         Files io;browser::FileSystem files(io);
         if(argc>3){assert(files.attach_archive(argv[3]));assert(address(files.resources.entries)%alignof(ArchiveEntry)==0);if(sizeof(void*)>4)assert(address(files.resources.entries)>UINT32_MAX);}
         Audio* audio=audio_create(&files);assert(audio);
+        assert(SDL_SetHintWithPriority(SDL_HINT_AUDIO_DRIVER,"missing-test-driver",SDL_HINT_OVERRIDE));
+        void* failedDevice=nullptr;
+        assert(audio->devices.create_device(&failedDevice)<0&&!failedDevice);
+        assert(!stats()[0]&&stats()[8]&&!SDL_WasInit(SDL_INIT_AUDIO));
+        assert(SDL_SetHintWithPriority(SDL_HINT_AUDIO_DRIVER,"dummy",SDL_HINT_OVERRIDE));
         exercise_empty_device(*audio);
         if(argc>3)assert(audio->initialize(0)==0);
         exercise(*audio,wave,trace?&trace:nullptr);exercise_device(*audio,wave);
@@ -269,8 +287,15 @@ int main(int argc,char** argv){
         assert(stats()[1]==0&&stats()[2]==0&&stats()[8]==0);
     }
     sdl_audio_shutdown();
+    assert(!SDL_WasInit(SDL_INIT_AUDIO));
+    // A second audio owner must survive both shutdown and repeated cleanup.
+    assert(SDL_InitSubSystem(SDL_INIT_AUDIO));
     {Files io;browser::FileSystem files(io);Audio* audio=audio_create(&files);assert(audio);exercise_empty_device(*audio);
         exercise_device(*audio,wave);audio_destroy(audio);assert(stats()[1]==0&&stats()[2]==0&&stats()[8]==0);}
-    sdl_audio_shutdown();SDL_Quit();if(trace){trace.close();assert(trace);}
+    sdl_audio_shutdown();sdl_audio_shutdown();
+    assert(SDL_WasInit(SDL_INIT_AUDIO));
+    SDL_QuitSubSystem(SDL_INIT_AUDIO);
+    assert(!SDL_WasInit(SDL_INIT_AUDIO));
+    SDL_Quit();if(trace){trace.close();assert(trace);}
     std::printf("pointer_width=%u input_bytes=%u source_and_stream=passed objects=0 events=0 errors=0\n",unsigned(sizeof(void*)),unsigned(wave.bytes.size()));
 }

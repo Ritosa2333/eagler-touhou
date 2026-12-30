@@ -7,6 +7,10 @@ import {isSourceDependency, parseMakeDependencies, sourceDependencyTool} from '.
 import {sourceObjectPath} from './source-object.mjs';
 
 const digest = bytes => createHash('sha256').update(bytes).digest('hex');
+export const objectCompilerInputs = Object.freeze([
+  import.meta.filename, sourceDependencyTool,
+  resolve(import.meta.dirname, 'source-object.mjs'), resolve(import.meta.dirname, 'compiler-arguments.mjs'),
+]);
 
 export function createObjectCompiler({
   workspace, cwd, command, env = process.env, objects, headers, sources,
@@ -22,8 +26,7 @@ export function createObjectCompiler({
   const hashes = new Map();
   const pending = new Map();
   const absolute = file => resolve(cwd, file);
-  const tools = new Set([...inputs.map(absolute), import.meta.filename, sourceDependencyTool,
-    resolve(import.meta.dirname, 'source-object.mjs'), resolve(import.meta.dirname, 'compiler-arguments.mjs')]);
+  const tools = new Set([...inputs.map(absolute), ...objectCompilerInputs]);
   const used = new Set(tools);
   function observed(file) {
     if (!hashes.has(file)) hashes.set(file, digest(readFileSync(file)));

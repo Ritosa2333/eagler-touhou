@@ -39,6 +39,7 @@ test('the shared FAQ entry hydrates the progress query with local anchors and re
   assert.ok(article.querySelector('a[href^="https://github.com/Ritosa2333/eagler-touhou/blob/main/archive/"]'));
   assert.ok(article.querySelector('a[href^="#section-"]'));
   for(const link of article.querySelectorAll('a[href^="#"]')) assert.ok(article.querySelector(link.hash));
+  for(const image of article.querySelectorAll('img')) assert.match(image.getAttribute('src'),/^https:\/\//);
   for(const link of article.querySelectorAll('a:not([href^="#"])')) assert.match(link.getAttribute('href'),/^https?:\/\//);
 });
 

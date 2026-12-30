@@ -22,6 +22,23 @@ function(eagler_link_native_gles target prefix)
             HINTS "${${prefix}_ROOT}/lib/${architecture}" "${${prefix}_ROOT}/lib"
             NO_DEFAULT_PATH REQUIRED)
     endif()
+    if(WIN32)
+        # Older ANGLE headers gate the core GLES entry points on this switch.
+        target_compile_definitions(${target} PRIVATE GL_GLEXT_PROTOTYPES=1)
+    endif()
+    if(WIN32 OR CMAKE_VERSION VERSION_LESS 3.27)
+        # FindOpenGL defaults to desktop GL on Windows. Before CMake 3.27
+        # it has no GLES3 component on any host.
+        eagler_native_architecture(architecture)
+        find_path(${prefix}_INCLUDE GLES3/gl3.h REQUIRED)
+        find_library(${prefix}_LIBRARY NAMES GLESv3 GLESv2 libGLESv2
+            PATH_SUFFIXES "${architecture}" REQUIRED)
+        if(CMAKE_VERSION VERSION_LESS 3.27)
+            target_include_directories(${target} PRIVATE "${${prefix}_INCLUDE}")
+            target_link_libraries(${target} PRIVATE "${${prefix}_LIBRARY}")
+            return()
+        endif()
+    endif()
     if(${prefix}_INCLUDE)
         set(OPENGL_GLES3_INCLUDE_DIR "${${prefix}_INCLUDE}")
     endif()

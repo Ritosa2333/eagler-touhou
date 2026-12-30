@@ -2,7 +2,7 @@
 
 第一次阅读请从[文档首页](README.md)开始。
 
-本表按用途列出 716 份文档，包括许可和历史记录。运行 `npm run docs:index` 更新。
+本表按用途列出 746 份文档，包括许可和历史记录。运行 `npm run docs:index` 更新。
 
 | 类别 | 路径 | 标题 |
 | --- | --- | --- |
@@ -313,7 +313,7 @@
 </details>
 
 <details>
-<summary>历史记录（443）</summary>
+<summary>历史记录（473）</summary>
 
 | 类别 | 路径 | 标题 |
 | --- | --- | --- |
@@ -354,6 +354,36 @@
 | 历史记录 | [archive/native-remote-review-20261213/README.md](../archive/native-remote-review-20261213/README.md) | 原生分支 237 文件复核与 Windows 启动验收 |
 | 历史记录 | [archive/native-ui-20261128/README.md](../archive/native-ui-20261128/README.md) | 原生启动器的历史界面对照 |
 | 历史记录 | [archive/netplay-seats-20261202/README.md](../archive/netplay-seats-20261202/README.md) | 1P、2P 与跨网建连 ｜ 2026-12-02 |
+| 历史记录 | [archive/port-reports-20261229/README.md](../archive/port-reports-20261229/README.md) | 作品构建与运行原始记录 |
+| 历史记录 | [archive/port-reports-20261229/th03.md](../archive/port-reports-20261229/th03.md) | th03 的构建与运行记录 |
+| 历史记录 | [archive/port-reports-20261229/th05-mp.md](../archive/port-reports-20261229/th05-mp.md) | th05-mp 的构建与运行记录 |
+| 历史记录 | [archive/port-reports-20261229/th05.md](../archive/port-reports-20261229/th05.md) | th05 的构建与运行记录 |
+| 历史记录 | [archive/port-reports-20261229/th06.md](../archive/port-reports-20261229/th06.md) | th06 的构建与运行记录 |
+| 历史记录 | [archive/port-reports-20261229/th07.md](../archive/port-reports-20261229/th07.md) | th07 的构建与运行记录 |
+| 历史记录 | [archive/port-reports-20261229/th075-mp.md](../archive/port-reports-20261229/th075-mp.md) | th075-mp 的构建与运行记录 |
+| 历史记录 | [archive/port-reports-20261229/th075.md](../archive/port-reports-20261229/th075.md) | th075 的构建与运行记录 |
+| 历史记录 | [archive/port-reports-20261229/th08-mp.md](../archive/port-reports-20261229/th08-mp.md) | th08-mp 的构建与运行记录 |
+| 历史记录 | [archive/port-reports-20261229/th08.md](../archive/port-reports-20261229/th08.md) | th08 的构建与运行记录 |
+| 历史记录 | [archive/port-reports-20261229/th09.md](../archive/port-reports-20261229/th09.md) | th09 的构建与运行记录 |
+| 历史记录 | [archive/port-reports-20261229/th10-mp.md](../archive/port-reports-20261229/th10-mp.md) | th10-mp 的构建与运行记录 |
+| 历史记录 | [archive/port-reports-20261229/th10.md](../archive/port-reports-20261229/th10.md) | th10 的构建与运行记录 |
+| 历史记录 | [archive/port-reports-20261229/th11-mp.md](../archive/port-reports-20261229/th11-mp.md) | th11-mp 的构建与运行记录 |
+| 历史记录 | [archive/port-reports-20261229/th11.md](../archive/port-reports-20261229/th11.md) | th11 的构建与运行记录 |
+| 历史记录 | [archive/port-reports-20261229/th12-mp.md](../archive/port-reports-20261229/th12-mp.md) | th12-mp 的构建与运行记录 |
+| 历史记录 | [archive/port-reports-20261229/th12.md](../archive/port-reports-20261229/th12.md) | th12 的构建与运行记录 |
+| 历史记录 | [archive/port-reports-20261229/th128-mp.md](../archive/port-reports-20261229/th128-mp.md) | th128-mp 的构建与运行记录 |
+| 历史记录 | [archive/port-reports-20261229/th128.md](../archive/port-reports-20261229/th128.md) | th128 的构建与运行记录 |
+| 历史记录 | [archive/port-reports-20261229/th13-mp.md](../archive/port-reports-20261229/th13-mp.md) | th13-mp 的构建与运行记录 |
+| 历史记录 | [archive/port-reports-20261229/th13.md](../archive/port-reports-20261229/th13.md) | th13 的构建与运行记录 |
+| 历史记录 | [archive/port-reports-20261229/th143.md](../archive/port-reports-20261229/th143.md) | th143 的构建与运行记录 |
+| 历史记录 | [archive/port-reports-20261229/th15-mp.md](../archive/port-reports-20261229/th15-mp.md) | th15-mp 的构建与运行记录 |
+| 历史记录 | [archive/port-reports-20261229/th15.md](../archive/port-reports-20261229/th15.md) | th15 的构建与运行记录 |
+| 历史记录 | [archive/port-reports-20261229/th16.md](../archive/port-reports-20261229/th16.md) | th16 的构建与运行记录 |
+| 历史记录 | [archive/port-reports-20261229/th17-mp.md](../archive/port-reports-20261229/th17-mp.md) | th17-mp 的构建与运行记录 |
+| 历史记录 | [archive/port-reports-20261229/th17.md](../archive/port-reports-20261229/th17.md) | th17 的构建与运行记录 |
+| 历史记录 | [archive/port-reports-20261229/th19.md](../archive/port-reports-20261229/th19.md) | th19 的构建与运行记录 |
+| 历史记录 | [archive/port-reports-20261229/th20.md](../archive/port-reports-20261229/th20.md) | th20 的构建与运行记录 |
+| 历史记录 | [archive/port-reports-20261229/thsss.md](../archive/port-reports-20261229/thsss.md) | thsss 的构建与运行记录 |
 | 历史记录 | [archive/ports/th02/PC98-FIDELITY.md](../archive/ports/th02/PC98-FIDELITY.md) | TH02 原作还原清单 |
 | 历史记录 | [archive/ports/th05/README-UPSTREAM.md](../archive/ports/th05/README-UPSTREAM.md) | 这是被vibe coding魔改的uth05win |
 | 历史记录 | [archive/ports/th12/README.md](../archive/ports/th12/README.md) | th12 ｜ 还原与验证记录 |

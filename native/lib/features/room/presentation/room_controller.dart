@@ -28,6 +28,7 @@ class RoomController extends ChangeNotifier {
     required this.repository,
     this.identityTicket,
     this.readRoomBuild,
+    this.readLoadout,
     this.onPhrase,
     this.onMovementRestricted,
     required this.readInput,
@@ -44,6 +45,7 @@ class RoomController extends ChangeNotifier {
   final void Function(String)? onPhrase;
   final VoidCallback? onMovementRestricted;
   final RoomInputLoader readInput;
+  final Future<int?> Function(Game)? readLoadout;
   final Future<NativeRoomBuild?> Function(Game)? readRoomBuild;
   final String _clientId;
   final _visitedProducts = <String>{};
@@ -71,6 +73,7 @@ class RoomController extends ChangeNotifier {
   _SeatRequest? _pendingSeat;
   final _requestedSeats = <int, int>{};
   int _seatRevision = 0;
+  int? _preferredLoadout, _pendingLoadout;
   int? _unrestrictedSeatAttempt;
   int _movementRevision = 0;
   Map<String, dynamic>? _gameStart;
@@ -199,15 +202,6 @@ class RoomController extends ChangeNotifier {
     }
   }
 
-  RoomParticipant? participant(String client) {
-    final state = snapshot;
-    if (state == null) return null;
-    for (final entry in [...state.seats, ...state.spectators]) {
-      if (entry?.id == client) return entry;
-    }
-    return null;
-  }
-
   Uri _address() {
     final options = !_admitted ? _request.create : null;
     final query = {..._relay.endpoint.queryParameters}
@@ -259,6 +253,7 @@ class RoomController extends ChangeNotifier {
     _connecting = true;
     _deadline?.cancel();
     await _retireSocket();
+    await _restoreLoadout(epoch);
     if (!_current(epoch)) return;
     chat.connectionLost();
     final last = _phase.snapshot;

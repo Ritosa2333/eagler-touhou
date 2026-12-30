@@ -1,5 +1,5 @@
 import {branchBase} from './integration-base.mjs';
-import {readRuntimeSources, sourceOwners} from '../ports/runtime-sources.mjs';
+import {candidateInputs, readRuntimeSources, sourceOwners} from '../ports/runtime-sources.mjs';
 import {appendFile} from 'node:fs/promises';
 import {execFileSync} from 'node:child_process';
 import {resolve} from 'node:path';
@@ -15,6 +15,15 @@ export function frontendAffected(files) {
 }
 
 const rules = /^(?:\.github\/workflows\/|tools\/(?:ci\/|workspace\.mjs$)|launcher\/config\/|\.gitmodules$|package\.json$)/;
+
+// Both change detection and the test runner accept tests/<game>/ and
+// tests/<feature>/<game>/. Unowned fixtures apply to all games.
+export function testOwners(path, games) {
+  const [, scope, child] = path.split('/');
+  if (scope === 'pc98') return Object.keys(games).filter(id => /^th0[1-5]$/.test(id));
+  const game = Object.hasOwn(games, scope) ? scope : child;
+  return Object.hasOwn(games, game) ? [game] : null;
+}
 
 export function planChecks(files, workspace, builds) {
   const repositories = workspace.repositories;
@@ -33,22 +42,22 @@ export function planChecks(files, workspace, builds) {
   if (matches(/^docs\/dev\/relay-deploy\.md$/)) affected.add(repositories.relay);
 
   const games = new Set();
-  // common/tools/web-touch.mjs embeds these assets in both th11 Web products.
-  if (matches(/^native\/assets\/fonts\//)) games.add('th11');
   let shared = common || matches(/^tools\/(?:ports|build|testing)\//);
   for (const path of files ?? []) {
-    if (path.startsWith('tests/pc98/')) {
-      for (const id of Object.keys(builds.games)) if (/^th0[1-5]$/.test(id)) games.add(id);
-      continue;
+    if (path.startsWith('tests/')) {
+      const owners = testOwners(path, builds.games);
+      if (owners) for (const id of owners) games.add(id);
+      else shared = true;
+    } else if (path.startsWith('ports/')) {
+      const game = path.split('/')[1].replace(/-mp$/, '');
+      if (Object.hasOwn(builds.games, game)) games.add(game);
+      else shared = true;
     }
-    if (!/^(?:tests|ports)\//.test(path)) continue;
-    const [root, scope, child] = path.split('/');
-    const game = root === 'ports' ? scope.replace(/-mp$/, '') :
-      Object.hasOwn(builds.games, scope) ? scope : child;
-    if (Object.hasOwn(builds.games, game)) games.add(game);
-    else shared = true; // Shared fixtures and unfamiliar layouts cannot safely narrow the set.
   }
-  if (shared) for (const game of Object.keys(builds.games)) games.add(game);
+  for (const game of Object.keys(builds.games)) {
+    if (shared || candidateInputs(game, {layout: workspace, builds}).workspaceInputs.some(path => files.includes(path)))
+      games.add(game);
+  }
   for (const game of games) {
     for (const variant of Object.keys(builds.games[game].variants)) {
       for (const owner of sourceOwners(game, variant, {builds, layout: workspace})) affected.add(repositories[owner]);
@@ -70,9 +79,10 @@ export function requiredJobs({affected, frontend, platform, games}, integration)
   if (affected.includes('common')) required.push('common_ci_native');
   if (integration ? games.length : affected.length > 1) required.push('source-contracts');
   if (integration && platform) required.push('platform');
-  if (integration && games.includes('th09')) required.push('web-runtime');
+  if (!integration || games.includes('th09')) required.push('web-runtime');
   if (integration && (platform || games.length)) required.push('native');
   for (const path of affected) if (path.startsWith('services/')) required.push(path.slice(9));
+  if (affected.includes('services/relay') || affected.includes('common')) required.push('native-udp');
   return required;
 }
 
@@ -98,7 +108,8 @@ if (process.argv[1] && import.meta.url === pathToFileURL(resolve(process.argv[1]
     if (!Object.values(layout.repositories).includes('ports/' + path)) throw new Error('Unregistered port: ' + path);
   }
   if (process.env.GITHUB_OUTPUT) {
-    const checkout = [...new Set(['tools', 'common', ...affected])].join('\n');
+    const extra = games.flatMap(game => candidateInputs(game, {layout, builds}).extraDirectories);
+    const checkout = [...new Set(['tools', 'common', ...affected, ...extra])].join('\n');
     const lines = Object.entries(outputs).map(([key, value]) => key + '=' +
       (typeof value === 'string' ? value : JSON.stringify(value)));
     await appendFile(process.env.GITHUB_OUTPUT, lines.join('\n') + '\ncheckout<<EAGLER_SCOPE\n' + checkout + '\nEAGLER_SCOPE\n');

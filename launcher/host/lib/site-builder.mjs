@@ -1,7 +1,7 @@
 import {assertReactFrontendEnvironment} from '../../compat/frontend-environment.mjs';
 import {reactAppShellMatchesSite} from '../../lib/react-app-shell-deployment.mjs';
 import { existsSync } from "node:fs";
-import { cp, mkdir, readFile, readdir, rename, rm, stat, writeFile } from "node:fs/promises";
+import { cp, mkdir, readFile, readdir, rm, stat, writeFile } from "node:fs/promises";
 import { tmpdir } from "node:os";
 import { isAbsolute, relative, resolve, sep } from "node:path";
 import { createHash, randomUUID } from "node:crypto";
@@ -18,6 +18,7 @@ import { normalizeProductSelection } from "../../lib/product-selection.mjs";
 import { workspacePath } from "../../lib/workspace-layout.mjs";
 import { ensurePythonEnvironment } from "./python-environment.mjs";
 import { ensureThtk } from "./thtk.mjs";
+import { publishImportPackages } from "./import-packages.mjs";
 import { run } from "./process.mjs";
 
 const DEFAULT_LANGUAGES = Object.freeze(["ja", "lang_zh-hans", "lang_en"]);
@@ -157,7 +158,7 @@ export async function reusableHostedBase(projectRoot, layout, { siteUrl } = {}) 
       return false;
     }
   }
-  for (const root of [layout.runtimeRelease, layout.shared, resolve(projectRoot, '../common/fonts'), ...Object.values(layout.games)]) {
+  for (const root of [layout.runtimeRelease, layout.shared, resolve(projectRoot, '../common/fonts'), ...layout.packageGames.map(game => layout.games[game])]) {
     if (await treeHasFileNewerThan(root, generatedAt)) return false;
   }
   if (existsSync(layout.config) && (await stat(layout.config)).mtimeMs > generatedAt) return false;
@@ -214,7 +215,7 @@ async function prepareFeatureConfig(projectRoot, layout, resourceMode, languageS
 
 async function prepareLanguages(projectRoot, layout, python, thtk, font) {
   const languageRoot = resolve(layout.root, ".cache", "generated", "language-packs");
-  const games = Object.keys(layout.games).filter(game => PRODUCT_GAMES[game].features.languages);
+  const games = layout.packageGames.filter(game => PRODUCT_GAMES[game].features.languages);
   const requestedLanguages = game => PRODUCT_CONTENT[game].hostPreparation?.languagePack?.languages ?? DEFAULT_LANGUAGES.slice(1);
   let task = 0;
   const total = games.reduce((count, game) => count + requestedLanguages(game).length, 0);
@@ -287,7 +288,7 @@ async function prepareArtwork(projectRoot, layout, python, thtk, preparedContent
     script(projectRoot, "scripts/prepare-host-artwork.py"),
     `--output=${output}`,
     `--games=${selected.join(",")}`,
-    ...selected.map(game => `--game-dir=${game}=${layout.games[game]}`),
+    ...layout.packageGames.map(game => `--game-dir=${game}=${layout.games[game]}`),
   ];
   if (thtk?.thdat) args.push(`--thdat=${thtk.thdat}`);
   if (thtk?.thanm) args.push(`--thanm=${thtk.thanm}`);
@@ -304,7 +305,7 @@ async function prepareArtwork(projectRoot, layout, python, thtk, preparedContent
 
 async function prepareDeclaredContent(projectRoot, layout, python, thtk) {
   const prepared = {};
-  for (const game of Object.keys(layout.games)) {
+  for (const game of layout.packageGames) {
     const declaration = PRODUCT_CONTENT[game].hostPreparation?.preparedContent;
     if (!declaration) continue;
     const output = resolve(layout.root, ".cache", "generated", game);
@@ -334,7 +335,7 @@ async function prepareDeclaredContent(projectRoot, layout, python, thtk) {
 
 async function prepareDeclaredDataAssets(projectRoot, layout, python, fonts, preparedContent) {
   const prepared = {};
-  for (const game of Object.keys(layout.games)) {
+  for (const game of layout.packageGames) {
     const declaration = PRODUCT_CONTENT[game].hostPreparation?.dataAssets;
     if (!declaration) continue;
     if (declaration.kind === "original-file") {
@@ -379,7 +380,7 @@ async function prepareDeclaredDataAssets(projectRoot, layout, python, fonts, pre
 
 async function prepareOgg(projectRoot, layout, python, preparedContent) {
   const roots = {};
-  for (const game of Object.keys(layout.games)) {
+  for (const game of layout.packageGames) {
     const preparation = PRODUCT_CONTENT[game].hostPreparation?.ogg;
     if (preparation?.kind === "prepared-content") {
       if (!preparedContent[game]) throw new Error(`${game}: prepared OGG content is unavailable`);
@@ -436,12 +437,12 @@ export async function buildHostedSite({ projectRoot, hostRoot, music = "midi,ogg
       `--games=${selected.join(",")}`,
       "--profile=web-validation-self-host",
       `--runtime-release=${layout.runtimeRelease}`,
-      ...selected.map(game => `--${game}-assets=${layout.games[game]}`),
+      ...layout.packageGames.map(game => `--${game}-assets=${layout.games[game]}`),
       ...Object.entries(dataAssets).map(([game, path]) => `--${game}-data-assets=${path}`),
       ...Object.entries(languages.directories).map(([game, path]) => `--${game}-language-packs=${path}`),
     ];
     if (ogg) {
-      for (const game of selected) args.push(`--${game}-ogg=${ogg[game]}`);
+      for (const game of layout.packageGames) args.push(`--${game}-ogg=${ogg[game]}`);
     }
     await run(process.execPath, args, { cwd: projectRoot });
     console.log("[Build 6/6] Verifying generated site");
@@ -471,22 +472,8 @@ export async function buildImportArtifacts({
   }
   const selected = Object.keys(layout.games);
   await assembleImportSite({ projectRoot, layout, frontend, testBuild, games: selected });
-  const packageTemporaryRoot = resolve(layout.dist, ".tmp");
-  const packageStaging = resolve(packageTemporaryRoot, `import.staging-${randomUUID()}`);
-  try {
-    console.log("[Import] Building game-content packages");
-    await mkdir(packageStaging, { recursive: true });
-    for (const game of selected) {
-      const archive = resolve(packageStaging, `${game}.zip`);
-      await run(process.execPath, [script(projectRoot, "scripts/package-offline-game.mjs"), layout.site, game, archive], { cwd: projectRoot });
-      await run(process.execPath, [script(projectRoot, "scripts/verify-offline-game-package.mjs"), archive, game], { cwd: projectRoot });
-    }
-    await rm(layout.importPackages, { recursive: true, force: true });
-    await mkdir(resolve(layout.importPackages, ".."), { recursive: true });
-    await rename(packageStaging, layout.importPackages);
-  } finally {
-    await rm(packageStaging, { recursive: true, force: true });
-  }
+  console.log("[Import] Building game-content packages");
+  await publishImportPackages(projectRoot, layout);
   return Object.freeze({ layout });
 }
 

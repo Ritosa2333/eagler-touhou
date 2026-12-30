@@ -8,7 +8,6 @@ import {tmpdir} from 'node:os';
 import {join} from 'node:path';
 import {TH13_DATA_SCHEMA, TH13_DATA_MAGIC, th13MusicRanges} from '../../../launcher/lib/th13-content-layout.mjs';
 import {runtimeAssets, audioAssets} from '../../../ports/th13/web/sdl-runtime/runtime-assets.mjs';
-import {multiplayerSetupWords} from '../../../ports/th13-mp/web/sdl-runtime/multiplayer.mjs';
 
 const [executable, product, ...emulator] = process.argv.slice(2);
 const [command, ...prefix] = [...emulator, executable];
@@ -91,6 +90,7 @@ try {
 }
 
 if (product === 'th13-mp') {
+  const {multiplayerSetupWords} = await import('../../../ports/th13-mp/web/sdl-runtime/multiplayer.mjs');
   const client = 'local-test-seat';
   const build = [0xfedcba98, 0x12345678, 0, 7];
   for (const count of [2, 3]) for (const mode of [0, 1, 2]) for (const spectator of [false, true]) {

@@ -5,10 +5,11 @@
 #include "Controller.hpp"
 #include "GameManager.hpp"
 #include "Gui.hpp"
-#include "ReplayExtension.hpp"
+#include "../runtime/callback/replay-fixture.hpp"
 #include "ReplayManager.hpp"
+#include "Player.hpp"
+#include "multiplayer/GameplaySession.hpp"
 #include "Rng.hpp"
-#include "Touch.hpp"
 #include "pbg4/Lzss.hpp"
 #ifdef TH_ENABLE_NETPLAY
 #include <eagler/netplay/NetplayInput.hpp>
@@ -22,58 +23,20 @@
 #include <fstream>
 #include <vector>
 
-GameManager::GameManager() {}
 AsciiManager::AsciiManager() {}
 PauseMenu::PauseMenu() {}
 RetryMenu::RetryMenu() {}
-ZunResult Supervisor::CheckIntegrity(const char *, i32, i32) { return ZUN_SUCCESS; }
-GameManager g_GameManager{};
-Supervisor g_Supervisor{};
 AsciiManager g_AsciiManager{};
 Gui g_Gui{};
-Rng g_Rng{};
-u16 g_CurFrameRawInput = 0, g_LastFrameRawInput = 0;
-u16 g_IsEighthFrameOfHeldInput = 0, g_NumOfFramesInputsWereHeld = 0;
 #ifdef TH_ENABLE_MULTIPLAYER_GAMEPLAY
-u16 g_CurFrameGameInputs[TH07_MULTI_MAX_PLAYERS]{};
-u16 g_LastFrameGameInputs[TH07_MULTI_MAX_PLAYERS]{};
 namespace MultiplayerGameplay
 {
 bool IsMultiplayer() { return false; }
 u8 GetPlayerCount() { return 3; }
 }
-#else
-u16 g_CurFrameGameInput = 0, g_LastFrameGameInput = 0;
 #endif
 
 void AsciiManager::AddString(ZunVec3 *, const char *) {}
-namespace Touch
-{
-bool WasUsedThisRun() { return false; }
-bool UsedTouchToBomb() { return false; }
-bool UsedCheatMovementThisRun() { return false; }
-void SetReplayUsageState(bool, bool, bool) {}
-void BeginReplayTouchFrame() {}
-void ApplyReplayTouchEvent(i32, f32, f32, u32, u32, u32) {}
-i32 GetReplayTouchPoints(ReplayTouchPoint *, i32) { return 0; }
-}
-namespace ReplayExtension
-{
-static bool multiplayer = false;
-static std::array<eagler::input::FrameInput, 3> players{};
-void CaptureTouchState(bool, bool, bool) {}
-void RecordFrame(i32, i32) {}
-void RecordMultiplayerFrame(i32, i32, const eagler::input::FrameInput *, std::size_t) {}
-void SetPlaybackFrame(i32, i32) {}
-bool GetPlaybackTouchState(bool *, bool *, bool *) { return false; }
-const TouchEvent *GetPlaybackTouchEvents(std::size_t *count) { *count = 0; return nullptr; }
-bool GetMultiplayerPlaybackFrame(i32, i32, eagler::input::FrameInput *out, std::size_t count)
-{
-    if (!multiplayer) return false;
-    std::copy_n(players.begin(), std::min(count, players.size()), out);
-    return true;
-}
-}
 
 static void Reset(GameConfiguration &cfg)
 {
@@ -154,11 +117,12 @@ static void CheckRecordedInput()
     }
 }
 
-static std::vector<u8> ReplayBytes(int declaredExtra = 0, int compressedExtra = 0)
+static std::vector<u8> ReplayBytes(int declaredExtra = 0, int compressedExtra = 0, ReplayData data = {})
 {
     const size_t inputOffset = sizeof(ReplayHeader) + sizeof(ReplayData);
     const size_t fpsOffset = inputOffset + offsetof(StageReplayData, replayInputs) + 2 * sizeof(ReplayDataInput);
     std::vector<u8> plain(fpsOffset + 2 - sizeof(ReplayHeader));
+    std::memcpy(plain.data(), &data, sizeof(data));
     plain[plain.size() - 2] = plain.back() = 60;
     i32 compressedSize = 0;
     u8 *compressed = Lzss::Compress(plain.data(), plain.size(), &compressedSize);
@@ -200,6 +164,31 @@ static void CheckValidation()
     assert(Validate(ReplayBytes(1)) == nullptr);
     assert(Validate(ReplayBytes(-1)) == nullptr);
     assert(Validate(ReplayBytes(0, 1)) == nullptr);
+
+    char versions[] = "0100a 4321 5678\n0100b 1234 6789\n";
+    g_Supervisor.version = versions;
+    g_Supervisor.versionTableSize = sizeof(versions) - 1;
+    ReplayData metadata{};
+    std::memcpy(metadata.replayStr, "0100", 4);
+    metadata.versionChar2 = 'b';
+    metadata.exeSize = 1234;
+    metadata.exeChecksum = 6789;
+    valid = Validate(ReplayBytes(0, 0, metadata));
+    assert(valid);
+    ReplayManager::FreeReplay(valid);
+    for (auto field : {&ReplayData::exeSize, &ReplayData::exeChecksum})
+    {
+        auto other = metadata;
+        ++(other.*field);
+        assert(!Validate(ReplayBytes(0, 0, other)));
+    }
+    metadata.versionChar2 = 'c';
+    assert(!Validate(ReplayBytes(0, 0, metadata)));
+    metadata.versionChar2 = 'b';
+    metadata.cfg.slowMode = 1;
+    assert(!Validate(ReplayBytes(0, 0, metadata)));
+    g_Supervisor.version = nullptr;
+    g_Supervisor.versionTableSize = 0;
 }
 
 #ifdef TH_ENABLE_MULTIPLAYER_GAMEPLAY
@@ -226,8 +215,92 @@ static void CheckMultiplayerInput()
 }
 #endif
 
+static int borders;
+#ifdef TH_ENABLE_MULTIPLAYER_GAMEPLAY
+Player g_Players[TH07_MULTI_MAX_PLAYERS]{};
+#else
+Player g_Player{};
+#endif
+void Player::ActivateBorder() { ++borders; }
+
+#ifdef TH_ENABLE_MULTIPLAYER_GAMEPLAY
+static u8 replayCharacter, replayShot;
+void MultiplayerGameplay::ResetToSinglePlayer(u8 character, u8 shot)
+{
+    replayCharacter = character;
+    replayShot = shot;
+}
+bool ReplayExtension::MultiplayerPlaybackActive() { return multiplayer; }
+i32 GetActivePlayerCount() { return 1; }
+#endif
+
+static void CheckStageRestore()
+{
+    g_GameManager.isInPauseMenu = 1;
+    for (int i = 0; i < 3; ++i) GameManager::OnDraw(&g_GameManager);
+    assert(g_GameManager.isInPauseMenu == 1);
+    g_GameManager.isInPauseMenu = 0;
+    static ZunGlobals globals{};
+    static GameConfiguration config{};
+    static StageReplayData previous{}, stage{}, end{};
+    Reset(config);
+    g_GameManager.globals = &globals;
+    globals.cherryStart = 1100;
+    g_GameManager.currentStage = STAGE2;
+    ReplayFile file{};
+    file.data.shotType = 5;
+    file.data.difficulty = 2;
+    file.data.cfg.bombCount = 4;
+    file.data.cfg.slowMode = 0;
+    previous.score = 8123;
+    file.stageReplayData[0] = &previous;
+    file.stageEndData[1] = &end;
+    stage.stageRngSeed = 1501;
+    stage.rank = 7;
+    stage.livesRemaining = 3;
+    stage.bombsRemaining = 2;
+    stage.currentPower = 86;
+    stage.cherry = 12345;
+    stage.cherryMax = 20000;
+    stage.grazeInTotal = 987;
+    stage.pointItemsCollectedForExtend = 125;
+    stage.spellCardsCaptured = 3;
+    stage.nextNeededPointItemsForExtend = 400;
+    ReplayManager playback{};
+    playback.data = &file;
+    assert(ReplayManager::AddedCallbackDemo(&playback) == ZUN_ERROR);
+    file.stageReplayData[1] = &stage;
+    for (int cherry : {49999, 50000, 50081})
+    {
+        stage.cherryPlus = cherry;
+        borders = 0;
+        config.bombCount = 0;
+        config.slowMode = 1;
+        globals.livesRemaining = globals.currentPower = 0;
+        g_Rng.SetSeed(43);
+        playback.frameId = 123;
+        assert(ReplayManager::AddedCallbackDemo(&playback) == ZUN_SUCCESS);
+        assert(playback.frameId == 0 && playback.replayInputs == stage.replayInputs);
+        assert(playback.stageReplayData == &end && playback.fpsCursor == reinterpret_cast<u8 *>(&end.score));
+        assert(g_GameManager.character == 2 && g_GameManager.shotType == 1 && g_GameManager.difficulty == 2);
+#ifdef TH_ENABLE_MULTIPLAYER_GAMEPLAY
+        assert(replayCharacter == 2 && replayShot == 1);
+#endif
+        assert(g_Rng.seed == 1501 && g_GameManager.rank.rank == 7);
+        assert(globals.livesRemaining == 3 && globals.bombsRemaining == 2 && globals.currentPower == 86);
+        assert(config.bombCount == 4 && config.slowMode == 0);
+        assert(globals.grazeInTotal == 987 && globals.pointItemsCollectedForExtend == 125);
+        assert(globals.spellCardsCaptured == 3 && globals.nextNeededPointItemsForExtend == 400);
+        assert(globals.score == 8123 && globals.guiScore == 8123);
+        assert(g_GameManager.cherry == 13445 && g_GameManager.cherryMax == 21100);
+        assert(g_GameManager.cherryPlus == 1100 + std::min(cherry, 50000));
+        assert(borders == (cherry >= 50000));
+    }
+}
+
 int main(int argc, char **argv)
 {
+    CheckStageRestore();
     CheckRecordedInput();
     CheckValidation();
     for (int i = 1; i < argc; ++i)

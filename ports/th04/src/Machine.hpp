@@ -27,7 +27,7 @@ class Machine {
     static constexpr auto stop_=th04_engine_stop;
 #endif
 public:
-    explicit Machine(unsigned players) {
+    explicit Machine(unsigned players,const Th04Challenge* challenge=nullptr) {
 #ifdef TH04_ENGINE_LIBRARY
 #ifdef __ANDROID__
         library_.reset(SDL_LoadObject(TH04_ENGINE_LIBRARY));
@@ -41,7 +41,14 @@ public:
         step_=Resolve<decltype(step_)>("th04_engine_step");
         stop_=Resolve<decltype(stop_)>("th04_engine_stop");
 #endif
-        start_(players);
+        if (challenge) {
+#ifdef TH04_ENGINE_LIBRARY
+            const auto launch=Resolve<decltype(&th04_engine_start_challenge)>("th04_engine_start_challenge");
+#else
+            const auto launch=th04_engine_start_challenge;
+#endif
+            launch(players,challenge);
+        } else start_(players);
     }
     Machine(const Machine&)=delete;
     Machine& operator=(const Machine&)=delete;

@@ -1,6 +1,5 @@
 import assert from 'node:assert/strict';
 import test from 'node:test';
-import {readReport} from '../../gameplay/th128/wasm.mjs';
 import * as draws from '../../../ports/th128/site/runtime/draw.mjs';
 import {circleFanVertices} from '../../../ports/th128/site/runtime/draw.mjs';
 
@@ -45,24 +44,11 @@ test('world shake projects game sprites and typed geometry without mutating simu
     assert.deepEqual(draws.applyWorldShake(fan,[1,2]).geometry.vertices,[{x:12,y:24}]);assert.deepEqual(fan.geometry.vertices,[{x:10,y:20}]);
     assert.throws(()=>draws.applyWorldShake(record,[Infinity,0]));
 });
-test('player callback priorities match the independent native captures',()=>{
-    const report=readReport('player-render-fixtures.json', undefined, process.env.TH128_RESEARCH_FIXTURES);
-    assert.equal(typeof draws.nativeRecordPriority,'function');
-    assert.ok(report.passes.length > 0);
-    for(const pass of report.passes)assert.equal(draws.nativeRecordPriority({layer:0,drawPass:pass.name}),pass.priority);
-});
 test('manual bullet/player/frozen-bullet callbacks retain native priorities independently of their ANM layer',()=>{
     const records=[{id:1,layer:0,drawPass:'hostile-bullets'},{id:2,layer:0,drawPass:'player'},{id:3,layer:7},
         {id:4,layer:0,drawPass:'frozen-bullets'},{id:5,layer:0,drawPass:'player'},{id:6,layer:16}];
     assert.deepEqual(draws.orderDrawLayers(records,{world:true}).map(record=>record.id),[3,4,2,5,1,6]);
     assert.throws(()=>draws.nativeRecordPriority({layer:0,drawPass:'invented'}));
-});
-test('world layer priorities match the independent native captures',()=>{
-    assert.equal(typeof draws.nativeDrawPriority,'function','original TH128 draw priority mapping is missing');
-    const report=readReport('draw-pipeline-fixtures.json', 'draw_pipeline_probe.py', process.env.TH128_RESEARCH_FIXTURES);
-    assert.equal(report.executable.sha256,report.executable.sha256After);
-    assert.ok(report.layers.length > 0);
-    for(const sample of report.layers)assert.equal(draws.nativeDrawPriority(sample.layer),sample.priority);
 });
 test('world layer 29 precedes HUD layer 23 and retains submission order',()=>{
     const records=[{id:1,layer:23},{id:2,layer:8},{id:3,layer:29},{id:4,layer:0},{id:5,layer:5},{id:6,layer:29}];

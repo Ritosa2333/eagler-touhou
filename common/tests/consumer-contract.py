@@ -64,7 +64,7 @@ def check_consumer(name: str, source_var: str, magic: str, transport_tag: str) -
     title = "Th06" if name.startswith("th06") else "Th07"
     driver = read(root / "src/netplay" / f"{title}LanStageProbe.cpp")
     for header in (
-        "InputRepairBudget",
+        "ScheduledInputSender",
         "ConfirmedInputWatchdog",
         "FrameAdvantageWindow",
         "FramePacingPolicy",
@@ -93,6 +93,7 @@ def check_consumer(name: str, source_var: str, magic: str, transport_tag: str) -
         "src/netplay/FrameBudget.hpp",
         "src/netplay/FramePacingPolicy.hpp",
         "src/netplay/InputRepairBudget.hpp",
+        "src/netplay/ScheduledInputSender.hpp",
         "src/netplay/NetplayCore.hpp",
         "src/netplay/NetplayCore.cpp",
         "src/netplay/NetplayInput.hpp",
@@ -119,24 +120,7 @@ def check_consumer(name: str, source_var: str, magic: str, transport_tag: str) -
             f"{name}: CMake still references retired common authority: {relative}",
         )
 
-    retired_headers = (
-        "BrowserPeerTransport",
-        "ConfirmedInputWatchdog",
-        "DirectTouchEquivalence",
-        "FrameAdvantageWindow",
-        "FrameBudget",
-        "FramePacingPolicy",
-        "InputRepairBudget",
-        "NetplayCore",
-        "NetplayInput",
-        "NetplayProtocol",
-        "NetplaySession",
-        "PartitionedPoolJournal",
-        "RollbackJournal",
-        "SnapshotPolicy",
-        "SparsePoolCapture",
-        "WebSocketTransport",
-    )
+    retired_headers = tuple(Path(path).stem for path in retired_paths if path.endswith(".hpp"))
     for tree in (root / "src", TESTS / name, *TESTS.glob(f"*/{name}"), TESTS / "runtime/callback"):
         for path in tree.rglob("*"):
             require(
@@ -173,6 +157,7 @@ def main() -> None:
         "include/eagler/netplay/FrameBudget.hpp",
         "include/eagler/netplay/FramePacingPolicy.hpp",
         "include/eagler/netplay/InputRepairBudget.hpp",
+        "include/eagler/netplay/ScheduledInputSender.hpp",
         "include/eagler/netplay/NetplayInput.hpp",
         "core/netplay/NetplayInput.cpp",
         "testkit/rtc-input-impairment.cjs",

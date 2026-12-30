@@ -1,8 +1,15 @@
 import {copyFile,mkdir,readFile,writeFile} from 'node:fs/promises';
+import {nativeLaunchProfiles} from '../../common/contracts/native-launch.mjs';
+import {pc98DiskPaths} from '../../launcher/lib/pc98-disk-blocks.mjs';
 import {PRODUCT_GAMES,PRODUCT_IDS,gameIdForProduct,isMultiplayerProductId,multiplayerInputTimingPolicy,productEnabledForBuild} from '../../common/contracts/product-catalog.mjs';
 import {bookGameShortTitle} from '../../launcher/app/components/launcher/products.ts';
 import {createKeyboardPreferences} from '../../launcher/src/launcher/keyboard-preferences.mts';
 import {defaultGamepadProfile} from '../../launcher/src/launcher/gamepad-mapping.mts';
+import {roomLoadoutFieldConfig} from '../../launcher/app/models/room-loadout-fields.ts';
+import messageKeys from '../../launcher/messages/keys.json' with {type:'json'};
+import zh from '../../launcher/messages/zh-CN.json' with {type:'json'};
+import en from '../../launcher/messages/en.json' with {type:'json'};
+import ja from '../../launcher/messages/ja.json' with {type:'json'};
 import {localKeyboardPreset} from '../../launcher/src/launcher/th09-local-input.mts';
 import {touchLayoutControlMeta,touchLayoutScaleMin,touchLayoutScaleMax} from '../../launcher/src/launcher/touch-layout-model.mts';
 import {replayStorageLocation} from '../../launcher/src/launcher/replay-storage-policy.mts';
@@ -11,36 +18,44 @@ const [source] = process.argv.slice(2);
 if (!source) throw new Error('Usage: bun native/tools/generate-catalog.mjs <site-manifest.json> | --refresh-launch');
 const directory=new URL('../assets/',import.meta.url);
 const gameCatalog=new URL('game_catalog.json',directory);
-const androidCatalog=new URL('../../common/android/assets/android-runtimes.json',import.meta.url);
-const runtimes=Object.values(JSON.parse(await readFile(androidCatalog,'utf8')).runtimes);
 
-function launchProfiles(id) {
-  const result={};
-  for (const runtime of runtimes.filter(item=>item.game===id)) {
-    const {target,room,launch}=runtime;
-    const profile={
-      product:room==='none'?id:id+'mp',
-      target,
-      flags:Object.keys(launch).filter(key=>launch[key]===true),
-      ...(launch.replay && {replayTiming:launch.replay.timing}),
+// Reuse the room's field order, localized labels and flat Relay indices.
+function roomLoadouts(id) {
+  const config=PRODUCT_GAMES[id].multiplayer;
+  if (!config || config.inGameSelection || config.inGameCharacterSelection || config.loadouts.length<2) return;
+  const {loadouts,loadoutFields}=roomLoadoutFieldConfig(id,config);
+  const fields=loadoutFields??[{
+    labelKey:loadouts.every(row=>row.character===loadouts[0].character)?'multiplayer.shotType':'multiplayer.character',
+  }];
+  const localized=render=>Object.fromEntries(Object.entries({'zh-CN':zh,en,ja}).map(([locale,messages])=>[
+    locale,render(key=>{
+      const entry=messageKeys[key], value=messages[entry?.id];
+      if (!entry || entry.params.length || typeof value!=='string') throw new Error('Missing literal '+locale+'/'+key);
+      return value;
+    }),
+  ]));
+  return fields.map((field,i)=>{
+    const options=loadouts.map((row,index)=>row.selection?.[i]??{value:index,labelKey:row.labelKey});
+    return {
+      title:localized(t=>t(field.labelKey)),
+      values:options.map(option=>option.value),
+      labels:localized(t=>options.map(({value,labelKey})=>
+        (field.lettered?'['+String.fromCharCode(65+value)+'] ':'')+t(labelKey))),
     };
-    if (!['required','optional','none'].includes(room)) throw new Error('Unknown room policy for '+id);
-    for (const mode of ['single','multiplayer']) {
-      if (room===(mode==='single'?'required':'none')) continue;
-      if (result[mode]) throw new Error('Conflicting native launch profiles for '+id+' '+mode);
-      result[mode]=profile;
-    }
-  }
-  return result;
+  });
 }
+
 // A host update must leave the selected release, DATA identities, covers and
 // player-facing product availability unchanged.
 if (source==='--refresh-launch') {
   const catalog=JSON.parse(await readFile(gameCatalog,'utf8'));
-  for (const {id,settings} of catalog) {
-    const profiles=launchProfiles(id);
-    if (Object.keys(profiles).length) settings.nativeLaunch=profiles;
-    else delete settings.nativeLaunch;
+  for (const {id,multiplayer,settings,multiplayerRules} of catalog) {
+    if (multiplayerRules) multiplayerRules.loadoutFields=roomLoadouts(id);
+    const profiles=nativeLaunchProfiles(id,multiplayer);
+    for (const key of ['nativeLaunch','desktopLaunch']) {
+      if (profiles[key]) settings[key]=profiles[key];
+      else delete settings[key];
+    }
   }
   await writeFile(gameCatalog,JSON.stringify(catalog,null,2)+'\n');
   process.exit(0);
@@ -57,7 +72,6 @@ const games=available.filter(id=>!isMultiplayerProductId(id)).map(id=>{
   const published=manifest.games[id];
   const languages=(published.languageOptions??[]).map(({id,title,pack})=>({id,title,bytes:pack?.bytes??0}));
   const features=Object.keys(game.features).filter(feature=>published.features?.[feature]??game.features[feature]);
-  const nativeLaunch=launchProfiles(id);
   const music=[];
   const {path,bytes,sha256}=game.package.nativeArchive??published.gameData;
   const data={name:path.split('/').at(-1),bytes,sha256};
@@ -84,6 +98,19 @@ const games=available.filter(id=>!isMultiplayerProductId(id)).map(id=>{
       legacyPrefix:product==='th15mp'?game.replay.prefix:null};
   };
   const mp=available.find(product=>isMultiplayerProductId(product)&&gameIdForProduct(product)===id);
+  const profiles=nativeLaunchProfiles(id,!!mp);
+  if (profiles.nativeLaunch?.single?.flags.includes('pc98Disks')) {
+    // Show the playable file in the import dialog. The stripped DATA only
+    // exists inside a package with the matching disk manifest.
+    const split=published.gameData.pc98;
+    const disks=pc98DiskPaths[id];
+    if (!disks?.length) throw new Error('Missing disk declaration for '+id);
+    data.pc98={disks,...(split && {base:{...data},manifestSha256:split.manifestSha256})};
+    if (split) {
+      data.bytes=split.archive.bytes;
+      data.sha256=split.archive.sha256;
+    }
+  }
   const {rollback, measuredStartup, manualDelayLimit}=multiplayerInputTimingPolicy(game.multiplayer);
   const timing=game.multiplayer?.inputTiming
     ? {rollback, measuredStartup, runtimeTiming:game.multiplayer.inputTiming.runtimeTiming===true, manualDelayLimit}
@@ -96,11 +123,13 @@ const games=available.filter(id=>!isMultiplayerProductId(id)).map(id=>{
     ...(mp && { multiplayerRules: { product:mp, playerCounts:game.multiplayer.playerCounts,
       difficulties:game.multiplayer.difficulties, selectInGame:game.multiplayer.inGameSelection===true,
       challengeMode:game.multiplayer.gameplay==='cooperative'&&game.multiplayer.challengeMode!==false,
-      ...(timing && {timing}) } }),
+      ...(timing && {timing}), loadoutFields:roomLoadouts(id) } }),
     data,
     ...(game.package.maxImportBytes && {packageMaxBytes:game.package.maxImportBytes}),
     files,settings:{highRefresh:game.support.highRefreshRate===true,features,
-      ...(Object.keys(nativeLaunch).length && {nativeLaunch}),languages,
+      ...profiles,languages:data.pc98?[
+        {id:'ja',title:'日本語',bytes:0}, {id:'lang_zh-hans',title:'简体中文',bytes:0},
+      ]:languages,
       renderScales:game.renderScales??[],music:[...music,'none']}};
 });
 const nameOrder=new Map([...games].sort((a,b)=>a.title.localeCompare(b.title,'zh-CN')).map((game,index)=>[game.id,index]));

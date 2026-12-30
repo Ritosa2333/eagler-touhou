@@ -40,8 +40,8 @@ function candidate(game, registry) {
 if (process.argv.length === 4 && process.argv[2] === '--sources') {
   const games = JSON.parse(process.argv[3]);
   console.log(JSON.stringify(Object.fromEntries(games.map(game => {
-    const {candidate: builder, emsdk, directories} = candidate(game, sources);
-    return [game, {builder, emsdk, normal: directories[0], paths: directories.join('\n')}];
+    const {candidate: builder, emsdk, directories, extraDirectories} = candidate(game, sources);
+    return [game, {builder, emsdk, normal: directories[0], paths: [...directories, ...extraDirectories].join('\n')}];
   }))));
   process.exit(0);
 }
@@ -186,14 +186,8 @@ if (recipe === 'crash-reporter') {
 
 async function th02() {
   const port = source('normal', '');
-  const native = resolve(output, 'native-core'), upstream = resolve(output, 'th98port');
-  const nativeSource = resolve(port, 'native-solo');
-  run('pwsh', ['-NoProfile', '-File', resolve(nativeSource, 'bootstrap.ps1'), '-Destination', upstream]);
-  const emscripten = resolve(sdk, 'upstream/emscripten');
-  run(resolve(emscripten, 'emcmake'), ['cmake', '-S', nativeSource, '-B', native, '-G', 'Ninja',
-    '-DCMAKE_BUILD_TYPE=Release', '-DTH98PORT_DIR=' + upstream],
-    {PATH: emscripten + ':' + process.env.PATH});
-  run('cmake', ['--build', native, '--target', 'soew-full', '--parallel', String(jobs)]);
+  const {buildSoewCore} = await import('../../tools/build/pc98-web-cores.mjs');
+  const native = buildSoewCore({port, output, sdk, jobs, run});
   run(node, [resolve(port, 'scripts/build-eagler.mjs'), '--native-build=' + native, '--runtime-output=' + builds.normal]);
   await cp(builds.normal, builds.multiplayer, {recursive: true});
 }
@@ -226,25 +220,14 @@ async function pc98() {
       return bytes;
     }});
   if (game === 'th03') {
-    const native = resolve(output, 'native-core'), ui = resolve(output, 'native-ui');
+    const ui = resolve(output, 'native-ui');
     const nativeContent = resolve(output, 'native-content'), uiSource = resolve(assets, 'native-th03/PODDUI');
     await cp(uiSource, ui, {recursive:true});
     await cp(resolve(assets, 'native-th03'), nativeContent, {recursive:true, filter: path => !path.startsWith(uiSource)});
-    const upstream = resolve(output, 'th98port');
-    const revision = '0139181441e9eb895a311da66aa08463ba98ac54';
-    if (!existsSync(resolve(upstream, '.git'))) {
-      run('git', ['init', upstream]);
-      run('git', ['-C', upstream, 'remote', 'add', 'origin', 'https://github.com/christianazinn/th98port.git']);
-      run('git', ['-C', upstream, 'fetch', '--depth=1', 'origin', revision]);
-      run('git', ['-C', upstream, 'checkout', '--detach', revision]);
-    }
-    const executable = name => execFileSync(process.platform === 'win32' ? 'where.exe' : 'which', [name],
-      {encoding: 'utf8'}).trim().split(/\r?\n/)[0];
     const {findChromiumExecutable} = await import('../lib/chromium-executable.mjs');
-    run(process.platform === 'win32' ? 'pwsh.exe' : 'pwsh', ['-NoProfile', '-File',
-      resolve(root, 'tools/ports/th03-native-probe/build-visual.ps1'), '-Source', upstream, '-Emsdk', sdk,
-      '-Cmake', executable('cmake'), '-Ninja', executable('ninja'), '-Build', native,
-      '-Content', nativeContent, '-Ui', ui, '-Chrome', await findChromiumExecutable(), '-Jobs', String(jobs)]);
+    const {buildClassicCore} = await import('../../tools/build/pc98-web-cores.mjs');
+    const native = buildClassicCore({root, output, sdk, jobs, run,
+      visual: {content: nativeContent, ui, chrome: await findChromiumExecutable()}});
     run(node, [resolve(port, 'scripts/build-eagler.mjs'), '--native-build=' + native,
       '--native-content=' + nativeContent, '--native-ui=' + ui, '--output-root=' + output]);
     await cp(resolve(output, 'build-eagler'), builds.normal, {recursive: true});
@@ -314,8 +297,17 @@ async function th14() {
   }
 }
 
+function installPortDependencies() {
+  const args = ['ci', '--ignore-scripts', '--prefix', source('normal', '')];
+  // The Windows Node installer supplies npm.cmd and the CLI next to node.exe.
+  // Keep paths as separate arguments, including checkouts with spaces.
+  const cli = resolve(dirname(node), 'node_modules/npm/bin/npm-cli.js');
+  if (process.platform === 'win32' && existsSync(cli)) run(node, [cli, ...args]);
+  else run('npm', args);
+}
+
 function thsss() {
-  run('npm', ['ci', '--ignore-scripts', '--prefix', source('normal', '')]);
+  installPortDependencies();
   const publish = resolve(output, 'dotnet-publish');
   run(node, [source('normal', 'scripts/build-eagler.mjs')],
     {THSSS_PUBLISH_DIR: publish, EAGLER_RUNTIME_OUTPUT: builds.normal, EAGLER_THSSS_SKIP_ASSETS: '1'});
@@ -323,7 +315,7 @@ function thsss() {
 
 async function th143() {
   if (!existsSync(source('normal', 'node_modules/@wasm-audio-decoders/ogg-vorbis/package.json'))) {
-    run('npm', ['ci', '--ignore-scripts', '--prefix', source('normal', '')]);
+    installPortDependencies();
   }
   run(node, [launcher('build-runtime'), '--game=' + game, '--variant=normal', '--emsdk=' + sdk, '--jobs=' + jobs]);
   await cp(source('normal', 'web'), builds.normal, {recursive: true, filter: path => !path.endsWith('.d.mts')});
@@ -339,8 +331,10 @@ function th19() {
 
 async function portable() {
   for (const variant of variants) {
+    const objects = resolve(output, variant + '-objects');
     const environment = {
-      [`TH${game.slice(2)}_OUTPUT`]: resolve(output, variant + '-objects'),
+      [`TH${game.slice(2)}_OUTPUT`]: objects,
+      EAGLER_RUNTIME_BUILD_DIR: objects,
       EAGLER_RUNTIME_OUTPUT: builds[variant],
     };
     run(node, [launcher('build-runtime'), '--game=' + game, '--variant=' + variant, '--emsdk=' + sdk,

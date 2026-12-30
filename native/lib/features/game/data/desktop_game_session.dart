@@ -124,6 +124,7 @@ class DesktopGameSession {
       final runtime = await installed(game, multiplayer: multiplayer);
       if (runtime == null) return GameLaunchStatus.nativeRuntimeUnavailable;
       final profile = runtime.profile;
+      if (replayPath != null && !profile.supportsReplay) return false;
       if (roomStart != null) {
         if (!multiplayer || replayPath != null || runtime.generation == null) {
           return GameLaunchStatus.nativeRuntimeUnavailable;
@@ -190,7 +191,7 @@ class DesktopGameSession {
           archive: dataPath,
           save: saves.path,
           languageScoped: game.files?.languageScoped == true,
-          content: entry.parent.path,
+          content: resources?.content ?? entry.parent.path,
           replay: replayPath,
           musicDirectory: resources?.music,
           languagePack: resources?.language == null
@@ -357,6 +358,10 @@ List<String> desktopGameArguments(
     if (language != null) ...['--save-language', language],
     '--content',
     _nativePath(content),
+    if (has('pc98Disks')) ...[
+      '--language',
+      settings['language'] == 'lang_zh-hans' ? 'zh-CN' : 'ja',
+    ],
     if (languagePack != null) ...['--language-pack', _nativePath(languagePack)],
     if (musicDirectory != null && settings['music'] != 'none') ...[
       '--music-dir',

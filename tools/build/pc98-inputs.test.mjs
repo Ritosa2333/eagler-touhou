@@ -19,14 +19,18 @@ for(const game of ['th01','th02','th03','th04','th05'])test(`${game} source insp
   for(const name of ['web/managed-shell.mjs','web/managed-input.mjs','scripts/build-eagler.mjs','source-import.json'])
     assert.ok(report.inputFiles.includes(resolve(owner,name)),`source identity covers ${name}`);
   assert.ok(report.inputFiles.includes(resolve(root,'common/browser/directory-keyboard.mjs')));
+  assert.equal(report.inputFiles.includes(resolve(root,'tools/build/pc98-web-cores.mjs')),
+    game==='th02'||game==='th03');
   if (game==='th02') {
+    assert.ok(report.inputFiles.includes(resolve(owner,'native-solo/bootstrap.ps1')));
     assert.ok(report.compilerFlags.includes('native-core=external-precompiled'));
     assert.ok(report.inputFiles.includes(resolve(root,'common/families/pc98/rollback-core.wasm')));
     return;
   }
   if (game==='th03') {
-    assert.deepEqual(report.translationUnits,['classic','visual'].map(name=>
-      `../../tools/ports/th03-native-probe/${name}.cpp`));
+    assert.deepEqual(report.translationUnits,['../../tools/ports/th03-native-probe/visual.cpp','src/Classic.cpp']);
+    for (const name of ['src/Controls.hpp','src/Classic.hpp','../../tools/ports/th03-native-probe/build-visual.ps1'])
+      assert.ok(report.inputFiles.includes(resolve(owner,name)),name);
     assert.ok(report.compilerFlags.includes('native-core=external-precompiled'));
     return;
   }

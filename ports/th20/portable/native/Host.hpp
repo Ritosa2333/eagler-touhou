@@ -3,12 +3,14 @@
 #include "core.h"
 #include <SDL3/SDL.h>
 #include <eagler/io/SdlCallbackLaunch.hpp>
+#include <eagler/presentation/LauncherPresentation.hpp>
 #include <algorithm>
 #include <array>
 #include <cstring>
 #include <deque>
 #include <map>
 #include <memory>
+#include <optional>
 #include <stdexcept>
 #include <string>
 #include <vector>
@@ -23,6 +25,8 @@ struct w2c_env {
     w2c_th20 game{};
     w2c_wasi__snapshot__preview1 wasi{this};
     eagler::io::SdlCallbackLaunch launch;
+    // The receipt must outlive a trap in the wasm callback.
+    std::optional<eagler::presentation::LauncherPresentation> presentation;
     SDL_Window* window = nullptr;
     SDL_GLContext context = nullptr;
     SDL_AudioStream* audio = nullptr;

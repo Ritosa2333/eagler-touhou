@@ -808,5 +808,20 @@
   "sourceManifest": {
     "path": "archive/th19-development-20261104/FILE-SHA256.json",
     "sha256": "a9fe1335e8a668cd40a8dd0ec809da33b4dfa431eddc1033202d6282156089e9"
+  },
+  "currentMode": "git-subtree",
+  "commit": "2f6ce16f7a1da8423200c0baa31ec195b787a1b3",
+  "gitHistoryOrigin": {
+    "kind": "monorepo-directory-projection",
+    "deliveryImport": "03175f64eb56a617ae5c933756eeaf7b4af5412f",
+    "sourceRegistration": "docs/migration/th19-eagler-20261104.json",
+    "projectionCommits": 38
+  },
+  "subtree": {
+    "upstreamCommit": "2f6ce16f7a1da8423200c0baa31ec195b787a1b3",
+    "initialJoin": "cd1068855416aae8e520bdaba0a7e994a9a4d88e",
+    "initialSplit": "ce402d98db780d6291648bcb53f6696acea6fafd",
+    "latestJoin": "cd1068855416aae8e520bdaba0a7e994a9a4d88e",
+    "currentSplit": "ce402d98db780d6291648bcb53f6696acea6fafd"
   }
 }

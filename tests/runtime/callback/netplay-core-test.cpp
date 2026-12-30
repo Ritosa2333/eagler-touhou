@@ -36,7 +36,7 @@ static void TestProtocolRoundTrip()
 
     std::vector<std::uint8_t> wire;
     assert(EncodeInputPacket(packet, &wire));
-    assert(wire.size() >= 4 && wire[0] == 'E' && wire[1] == '0' + GameId && wire[2] == 'N' && wire[3] == 'P');
+    assert(wire.size() > 4 && wire[0] == 'E' && wire[1] == '0' + GameId && wire[2] == 'N' && wire[3] == 'P');
     InputPacket decoded;
     assert(DecodeInputPacket(wire.data(), wire.size(), &decoded));
     assert(decoded.sessionId == packet.sessionId);
@@ -46,6 +46,10 @@ static void TestProtocolRoundTrip()
     assert(decoded.senderFrame == 14 && decoded.frameAdvantage == -3);
     assert(decoded.inputCount == 4 && decoded.inputs[3] == 4);
     assert(decoded.inputs[1] == packet.inputs[1]);
+    const auto magic = wire[1];
+    wire[1] = magic == '6' ? '7' : '6';
+    assert(!DecodeInputPacket(wire.data(), wire.size(), &decoded));
+    wire[1] = magic;
     wire[4]++;
     assert(!DecodeInputPacket(wire.data(), wire.size(), &decoded));
 

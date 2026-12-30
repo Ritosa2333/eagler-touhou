@@ -1,10 +1,30 @@
+#include <cassert>
+
+#ifndef TEST_WEB
+void checkRefreshBudget() {
+    using namespace eagler::presentation;
+    for (float rate : {0.f, 29.f, 1001.f, std::numeric_limits<float>::quiet_NaN()}) {
+        screen.refresh_rate = rate;
+        assert(DisplayRefreshHz(g_GameWindow.window) == 60.);
+    }
+    screen.refresh_rate = 120;
+    now = frequency;
+    delay = 0;
+    WaitForDisplayRefresh(g_GameWindow.window, SDL_GetTicksNS() - 2'000'000);
+    assert(delay == 6'333'333);
+    delay = 0;
+    WaitForDisplayRefresh(g_GameWindow.window, SDL_GetTicksNS() - 10'000'000);
+    assert(delay == 0);
+}
+#endif
+
 void sample(unsigned hz, bool limit, bool replay, unsigned gap) {
     screen.refresh_rate = hz;
     g_GameWindow = {};
     g_WebStartupPhase = 0;
     g_LastPerfCounter = 0;
     g_GameManager.replay = g_GameManager.isInReplay = replay;
-    locked = limit;
+    eagler::io::callbackLaunch.limit60 = limit;
     now = 1;
     g_GameWindow.Render();
     count = {};
@@ -22,15 +42,43 @@ void sample(unsigned hz, bool limit, bool replay, unsigned gap) {
     std::printf("%u %u %u %u %u %u %u %u\n", count.steps, count.swaps, count.draws, maxTicks, stallTicks, count.interpolated, count.audio, paced);
 }
 
+#ifdef TH_ENABLE_NETPLAY
+void sampleRoom(bool spectator) {
+    screen.refresh_rate = 120;
+    g_GameWindow = {};
+    count = {};
+    g_LastPerfCounter = 0;
+    eagler::io::callbackLaunch.limit60 = true;
+    Netplay::Room::attempts = 0;
+    Netplay::Room::spectator = spectator;
+    Netplay::Room::stalled = !spectator;
+    now = 1;
+    const auto advance = [](u64 elapsed) {
+        now += elapsed;
+        delay = 0;
+        if (g_GameWindow.Render() != RENDER_RESULT_KEEP_RUNNING || !delay || count.interpolated) std::exit(1);
+        std::printf("%u %u %u\n", Netplay::Room::attempts, count.steps, count.swaps);
+    };
+    advance(0);
+    advance(spectator ? frequency / 10 : frequency / 60);
+    Netplay::Room::stalled = false;
+    advance(frequency / 120);
+}
+#endif
+
 void runCases();
 
 int main() {
+#ifndef TEST_WEB
+    checkRefreshBudget();
+#endif
+    ConfigurePresentationSwap();
 #ifdef EAGLER_CALLBACK_HOST
     eagler::io::callbackLaunch.noVsync = true;
     ConfigurePresentationSwap();
     eagler::io::callbackLaunch.noVsync = false;
-#endif
     ConfigurePresentationSwap();
+#endif
     for (int value : intervals) std::printf("%d ", value);
     std::puts("");
 #ifdef TEST_WEB

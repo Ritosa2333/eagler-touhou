@@ -115,6 +115,7 @@ class _RoomPageState extends State<RoomPage> {
       relay: relay,
       request: widget.request,
       readInput: _readRoomInput,
+      readLoadout: widget.launcher.preferences.roomLoadout,
       readRoomBuild: widget.launcher.roomBuild,
       onMovementRestricted: () => unawaited(_correctRoomMovement()),
       onPhrase: (phrase) {
@@ -164,21 +165,6 @@ class _RoomPageState extends State<RoomPage> {
     _releaseDisconnectedSeat();
     await _session?.leave();
     if (mounted) closeLauncherPage(context, '/lobby');
-  }
-
-  Future<void> _copyCode() async {
-    await Clipboard.setData(ClipboardData(text: widget.request.code));
-    if (mounted) _notice(context.strings.roomCodeCopied);
-  }
-
-  Future<void> _copyInvite(RoomSession session) async {
-    final language = bundledLanguage(Localizations.localeOf(context));
-    final address = RoomRequest(
-      game: session.game,
-      code: session.code,
-    ).inviteLink(widget.directory.origin, language);
-    await Clipboard.setData(ClipboardData(text: address.toString()));
-    if (mounted) _notice(context.strings.roomInviteCopied);
   }
 
   void _notice(String message) =>
@@ -766,6 +752,7 @@ class _RoomPageState extends State<RoomPage> {
             ),
           ),
         ),
+        if (room.showLoadout) _loadoutControls(context, room),
         _spectators(context, room, snapshot, ratings, panelFill),
       ],
     );
@@ -1076,6 +1063,22 @@ class _RoomPageState extends State<RoomPage> {
                 label,
                 style: text.titleSmall,
                 maxLines: 1,
+                overflow: TextOverflow.ellipsis,
+              ),
+            if (room.game.multiplayerRules case final rules?
+                when rules.acceptsLoadout(participant.loadout))
+              Text(
+                rules.loadoutFields
+                    .map(
+                      (field) =>
+                          field.labels[bundledLanguage(
+                            Localizations.localeOf(context),
+                          )]![participant.loadout],
+                    )
+                    .join(' · '),
+                style: text.bodySmall?.copyWith(color: muted),
+                textAlign: TextAlign.center,
+                maxLines: 2,
                 overflow: TextOverflow.ellipsis,
               ),
             if (ratings != null && participant.account != null)

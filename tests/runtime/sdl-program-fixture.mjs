@@ -1,6 +1,10 @@
 export const roomHud = ['eagler_room_hud_open', 'eagler_room_hud_name', 'eagler_room_hud_peer'];
 
 export function programFunctions(game, variant) {
+  if (game === 'th075') {
+    return ['th075_initialize', 'th075_key', 'th075_tick', 'th075_keys_clear',
+      ...(variant === 'multiplayer' ? ['th075_mp_begin', 'th075_mp_poll', 'th075_mp_end', ...roomHud] : [])];
+  }
   return [
     ...(game === 'th08' ? ['sdl_game_initialize'] : ['graphics_allocate', 'application_original_options']),
     ...(variant === 'multiplayer' ? [...roomHud, 'multiplayer_connect', 'sdl_files_variant'] : []),

@@ -25,13 +25,13 @@ test('Bun first installation, warm reuse and input/install drift use a verified 
     const manifest = JSON.stringify({name: 'bun-environment-fixture', private: true, dependencies: {fixture: 'file:vendor/fixture'}});
     await writeFile(resolve(project, 'package.json'), manifest);
     execFileSync(resolveBunExecutable(), ['install', '--lockfile-only', '--ignore-scripts'], {cwd: project, windowsHide: true, stdio: 'pipe'});
-    await ensureBunDependencies(project, ['fixture']);
+    assert.equal(await ensureBunDependencies(project, ['fixture']), true);
     const lock = await readFile(resolve(project, 'bun.lock'));
     const identity = createHash('sha256').update(lock).digest('hex');
     assert.equal(await installedBunEnvironmentMatches(project, ['fixture'], identity), true);
     const receiptPath = resolve(project, 'node_modules/.eagler-host-lock.json');
     const first = await stat(receiptPath);
-    await ensureBunDependencies(project, ['fixture']);
+    assert.equal(await ensureBunDependencies(project, ['fixture']), false);
     assert.equal((await stat(receiptPath)).mtimeMs, first.mtimeMs, 'warm environment is reused');
     await assert.rejects(readFile(resolve(project, 'node_modules/fixture/executed')), /ENOENT/);
     await writeFile(resolve(project, 'package.json'), manifest + '\n');

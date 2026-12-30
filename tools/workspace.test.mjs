@@ -78,3 +78,38 @@ test('TH128 multiplayer packages the normal Runtime without adding MP to a norma
   assert.deepEqual(portPaths(selectedPaths('th128', 'normal')), ['ports/th128']);
   assert.deepEqual(new Set(portPaths(selectedPaths('th128', 'multiplayer'))), new Set(['ports/th128', 'ports/th128-mp']));
 });
+
+test('native hosts include shared preparation and reference inputs in multiplayer checkouts', () => {
+  for (const [game, inputs] of Object.entries({
+    th08: ['desktop/Main.cpp'],
+    th12: ['portable/prepared/Host.cmake', 'portable/prepared/Content.cpp'],
+    th13: ['desktop/PreparedContent.cmake', 'web/sdl-runtime/runtime-assets.mjs'],
+    th14: ['desktop/Launch.cpp', 'desktop/Launch.hpp'],
+  })) {
+    assert.ok(!selectedPaths(game, 'normal').includes('ports/' + game + '-mp'));
+    for (const variant of ['multiplayer', 'both']) {
+      const paths = selectedPaths(game, variant);
+      for (const input of inputs) {
+        const file = 'ports/' + game + '/' + input;
+        assert.ok(covers(paths, file), file);
+        assert.ok(existsSync(resolve(import.meta.dirname, '..', file)), file);
+      }
+    }
+  }
+});
+
+test('TH14 native tests need one runtime tree and the shared desktop entry', () => {
+  for (const variant of ['normal', 'multiplayer']) {
+    const paths = selectedPaths('th14', variant);
+    assert.deepEqual(portPaths(paths), [variant === 'normal' ? 'ports/th14' : 'ports/th14-mp']);
+    const other = variant === 'normal' ? 'th14-mp' : 'th14';
+    assert.ok(!paths.some(path => path.startsWith('ports/' + other + '/runtimes')));
+    const fixtures = ['th14/native.cmake', 'runtime/th14/desktop-launch-test.cpp',
+      'gameplay/th14/script-reference-test.cpp', 'audio/th14/music-prepare-test.cpp'];
+    if (variant === 'multiplayer') fixtures.push('netplay/th14/launcher-room-test.cpp', 'netplay/th14/room-frames.cpp');
+    for (const file of fixtures) {
+      assert.ok(covers(paths, 'tests/' + file), file);
+      assert.ok(existsSync(resolve(import.meta.dirname, '../tests', file)), file);
+    }
+  }
+});

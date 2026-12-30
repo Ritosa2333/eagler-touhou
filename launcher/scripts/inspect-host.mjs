@@ -1,5 +1,5 @@
 #!/usr/bin/env node
-import { existsSync } from "node:fs";
+import { existsSync, statSync } from "node:fs";
 import { spawnSync } from "node:child_process";
 import { join, resolve } from "node:path";
 import { fileURLToPath } from "node:url";
@@ -101,10 +101,25 @@ function inspectBuildEnvironment() {
 }
 
 const buildEnvironment = inspectBuildEnvironment();
+function checkOutputs(layout) {
+  const siteReady = directory => ["deployment.json", "release-manifest.json", "checksums.txt"]
+    .every(file => existsSync(join(directory, file)));
+  const site = siteReady(layout.site);
+  if (!postImport) return { site, ready: site };
+  const importSite = siteReady(layout.importSite);
+  const packages = Object.fromEntries(layout.packageGames.map(game => {
+    const zip = statSync(join(layout.importPackages, `${game}.zip`), { throwIfNoEntry: false });
+    return [game, !!zip?.isFile() && zip.size > 0];
+  }));
+  return { site, importSite, packages, ready: site && importSite && Object.values(packages).every(Boolean) };
+}
+
 try {
   const result = await inspectHostWorkspace(root, { music: args.music || "midi,ogg", games: args.games });
+  const outputs = postBuild || postImport ? checkOutputs(result) : undefined;
+  if (outputs && !outputs.ready) process.exitCode = 1;
   if (args.json === "1" || args.json === "true") {
-    console.log(JSON.stringify({ ...result, buildEnvironment }));
+    console.log(JSON.stringify({ ...result, buildEnvironment, outputs }));
   } else {
     const relayConfigured = !!result.hostConfig.netplay.relay;
     const externalConfigured = !!result.hostConfig.externalImportSource.url;
@@ -122,25 +137,13 @@ try {
     console.log(`  ${"TURN relay".padEnd(24)}SERVER-MANAGED / NOT VERIFIED`);
     console.log("\nExternal content");
     console.log(`  ${"External import source".padEnd(24)}${doctorValue(externalConfigured ? "CONFIGURED" : "NOT CONFIGURED")}`);
-    let generatedOutputReady = true;
-    if (postBuild || postImport) {
-      const siteReady = existsSync(join(result.site, "deployment.json")) &&
-        existsSync(join(result.site, "release-manifest.json")) &&
-        existsSync(join(result.site, "checksums.txt"));
-      generatedOutputReady = siteReady;
+    const generatedOutputReady = outputs?.ready ?? true;
+    if (outputs) {
       console.log("\nGenerated output");
-      console.log(`  ${"Static site".padEnd(24)}${doctorValue(siteReady ? "READY" : "MISSING")}`);
+      console.log(`  ${"Static site".padEnd(24)}${doctorValue(outputs.site ? "READY" : "MISSING")}`);
       if (postImport) {
-        const importSiteReady = existsSync(join(result.importSite, "deployment.json")) &&
-          existsSync(join(result.importSite, "release-manifest.json")) &&
-          existsSync(join(result.importSite, "checksums.txt"));
-        const packageStates = Object.fromEntries(Object.keys(result.games).map(game => [
-          game,
-          existsSync(join(result.importPackages, `${game}.zip`)),
-        ]));
-        generatedOutputReady = generatedOutputReady && importSiteReady && Object.values(packageStates).every(Boolean);
-        console.log(`  ${"Import site".padEnd(24)}${doctorValue(importSiteReady ? "READY" : "MISSING")}`);
-        for (const [game, ready] of Object.entries(packageStates)) {
+        console.log(`  ${"Import site".padEnd(24)}${doctorValue(outputs.importSite ? "READY" : "MISSING")}`);
+        for (const [game, ready] of Object.entries(outputs.packages)) {
           console.log(`  ${`${game.toUpperCase()} Import ZIP`.padEnd(24)}${doctorValue(ready ? "READY" : "MISSING")}`);
         }
       }

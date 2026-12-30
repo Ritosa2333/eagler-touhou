@@ -52,10 +52,10 @@ function reference({rules, localSeat}) {
   };
 }
 
-export function createTimeline(options) {
+export function createTimeline(options, module = peer) {
   const model = reference(options);
-  if (!peer) return model;
-  const actual = createFrameTimeline(peer, options);
+  if (!module) return model;
+  const actual = createFrameTimeline(module, options);
   return Object.fromEntries(Object.keys(model).map(name => [name, (...args) => {
     const result = actual[name](...args);
     assert.deepEqual(result, model[name](...args), 'TH128 ' + name + '(' + args + ')');

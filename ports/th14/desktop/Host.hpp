@@ -1,14 +1,11 @@
 #pragma once
 
+#include "Launch.hpp"
+
 #include <cstdint>
 #include <string>
 
 namespace th11::desktop {
-struct Paths {
-    std::string assets, saves, font;
-};
-inline Paths paths;
-
 struct ReplayFrame {
     unsigned stage = 0, cursor = 0, consumed = 0, expected = 0;
     std::uint64_t score = 0;

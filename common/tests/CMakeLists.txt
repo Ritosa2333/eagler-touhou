@@ -230,6 +230,20 @@ add_executable(eagler_common_rollback_journal_test
 target_link_libraries(eagler_common_rollback_journal_test PRIVATE eagler::rollback)
 add_test(NAME eagler-common.rollback-journal COMMAND eagler_common_rollback_journal_test)
 
+add_executable(eagler_common_journal_coalesced_restore_test journal-coalesced-restore-test.cpp)
+target_link_libraries(eagler_common_journal_coalesced_restore_test PRIVATE eagler::rollback)
+add_test(NAME eagler-common.journal-coalesced-restore COMMAND eagler_common_journal_coalesced_restore_test)
+
+add_executable(eagler_common_copy_backend_test netplay-copy-backend-test.cpp)
+target_link_libraries(eagler_common_copy_backend_test PRIVATE eagler::rollback)
+add_test(NAME eagler-common.copy-backend COMMAND eagler_common_copy_backend_test)
+
+add_executable(eagler_common_confirmed_prefix_test netplay-confirmed-prefix-test.cpp)
+target_include_directories(eagler_common_confirmed_prefix_test PRIVATE
+    "${CMAKE_CURRENT_SOURCE_DIR}/fixtures/include")
+target_link_libraries(eagler_common_confirmed_prefix_test PRIVATE eagler::netplay_base)
+add_test(NAME eagler-common.confirmed-prefix COMMAND eagler_common_confirmed_prefix_test)
+
 add_executable(eagler_common_snapshot_policy_test
     snapshot-policy-test.cpp
 )
@@ -414,11 +428,18 @@ if(EAGLER_COMMON_TEST_GAME STREQUAL "all")
 endif()
 
 find_program(EAGLER_COMMON_NODE_EXECUTABLE NAMES node node.exe)
-# This real-peer fixture also needs a local Relay installation and Playwright.
+# Real peers need a local Relay installation. Only browser seats need Playwright.
 # Keep the SDK-only suite runnable in a standalone common/ checkout.
-if(EAGLER_COMMON_NODE_EXECUTABLE AND EAGLER_COMMON_NATIVE_ROOM AND TARGET eagler::native_webrtc)
+if(EAGLER_COMMON_NODE_EXECUTABLE AND EAGLER_COMMON_NATIVE_ROOM)
     add_executable(eagler_common_native_room_echo EXCLUDE_FROM_ALL native-room-echo.cpp)
     target_link_libraries(eagler_common_native_room_echo PRIVATE eagler::native_peer_transport)
+    add_custom_target(eagler_common_udp_room
+        COMMAND "${EAGLER_COMMON_NODE_EXECUTABLE}" "${CMAKE_CURRENT_SOURCE_DIR}/rtc-room-browser.mjs"
+            "$<TARGET_FILE:eagler_common_native_room_echo>" --udp-only
+        DEPENDS eagler_common_native_room_echo
+        VERBATIM)
+endif()
+if(TARGET eagler_common_native_room_echo AND TARGET eagler::native_webrtc)
     add_custom_target(eagler_common_rtc_room_browser
         COMMAND "${EAGLER_COMMON_NODE_EXECUTABLE}" "${CMAKE_CURRENT_SOURCE_DIR}/rtc-room-browser.mjs"
             "$<TARGET_FILE:eagler_common_native_room_echo>"

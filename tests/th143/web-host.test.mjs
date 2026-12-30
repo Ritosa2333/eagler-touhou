@@ -1,10 +1,11 @@
 import assert from 'node:assert/strict';
 import {execFileSync} from 'node:child_process';
 import {resolve} from 'node:path';
+import {nodeHostExecutable} from '../../launcher/lib/node-runtime.mjs';
 
 export function checkTh143Host(directory, check) {
   const owner = resolve(import.meta.dirname, '../..', directory);
-  const ran = execFileSync(process.execPath, [import.meta.filename, owner, check], {
+  const ran = execFileSync(nodeHostExecutable(), [import.meta.filename, owner, check], {
     encoding: 'utf8', windowsHide: true, stdio: 'pipe', timeout: 15000,
   });
   assert.equal(ran, check);

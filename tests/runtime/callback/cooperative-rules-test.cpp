@@ -69,15 +69,16 @@ void Stage::SmoothBlendColor(ZunColor) {}
 void BulletManager::RemoveAllBullets(i32) { ++bulletClears; }
 Effect *EffectManager::SpawnEffect(i32, ZunVec3 *, i32, u32, u8) { return nullptr; }
 static bool dialogue;
-static int awards, borderEffects;
+static int awards, borderEffects, starts;
+static Effect pool[3];
 Effect *EffectManager::SpawnSpecialEffect(i32, ZunVec3 *, i32, i32, u32, u8) {
-    static Effect pool[3];
     assert(borderEffects < 3);
+    pool[borderEffects].inUseFlag = 1;
     return &pool[borderEffects++];
 }
 i32 Gui::HasCurrentMsgIdx() { return dialogue; }
-void Gui::ShowStatusPopup(i32, i32 type) { awards += type == 4; }
-void ReplayManager::RecordEventFlags(u16) {}
+void Gui::ShowStatusPopup(i32, i32 type) { awards += type == 4; starts += type == 2; }
+void configureStocks(bool lives, bool bombs, bool power, bool mapLastLife);
 void SoundPlayer::PlaySoundByIdx(i32, u32) {}
 ZunResult AnmManager::SetActiveSprite(AnmVm *, i32) { return ZUN_SUCCESS; }
 void AnmManager::SetAndExecuteScript(AnmVm *, AnmRawInstr *) {}
@@ -484,11 +485,15 @@ void checkBomb(World &world) {
 
 #ifndef TEST_TH06
 void checkDialogueBorder(World &world) {
+    ReplayManager replay{};
+    g_ReplayManager = &replay;
     for (int count : {2, 3}) {
         const auto reset = [&] {
             world.reset(count);
             dialogue = false;
-            borderEffects = awards = 0;
+            borderEffects = awards = starts = 0;
+            replay.replayEventFlags = 0;
+            for (int &growth : g_cherryMaxBreakGrowth) growth = 0;
             globals.score = globals.cherryStart = 0;
             g_GameManager.cherry = 100000;
             g_GameManager.cherryMax = 200000;
@@ -505,40 +510,124 @@ void checkDialogueBorder(World &world) {
             retryPending();
             BreakSharedBorderNaturally();
             for (int i = 0; i < count; ++i) assert(g_Players[i].hasBorder == BORDER_READY);
-            assert(!awards && !borderEffects && !globals.score);
+            assert(!awards && !borderEffects && !globals.score && !replay.replayEventFlags);
         }
         dialogue = false;
         retryPending();
         assert(IsSharedBorderActive() && borderEffects == count);
+        assert(starts == count && replay.replayEventFlags == 8);
         dialogue = true;
         BreakSharedBorderNaturally();
         const auto score = globals.score;
-        assert(awards == 1 && score > 0);
+        assert(awards == 1 && score == 110000);
+        assert(g_GameManager.cherryMax == 210000 && g_GameManager.cherryPlus == 0);
         for (int frame = 0; frame < 600; ++frame) {
             retryPending();
             BreakSharedBorderNaturally();
             assert(awards == 1 && globals.score == score);
         }
-        for (int i = 0; i < count; ++i) assert(g_Players[i].hasBorder == BORDER_NONE);
+        for (int i = 0; i < count; ++i) {
+            const auto &player = g_Players[i];
+            assert(player.hasBorder == BORDER_NONE && player.playerState == PLAYER_STATE_INVULNERABLE);
+            assert(player.borderInvulnerabilityTime == 40 && !player.borderEffect);
+            assert(!pool[i].inUseFlag && g_cherryMaxBreakGrowth[i] == (i == 0 ? 10000 : 0));
+        }
 
-        reset();
-        auto &last = g_Players[count - 1];
-        last.bombInfo.isInUse = true;
-        ActivateSharedBorder();
-        assert(last.hasBorder == BORDER_READY);
-        dialogue = true;
-        BreakSharedBorderNaturally();
-        assert(awards == 1 && last.hasBorder == BORDER_NONE && last.playerState == PLAYER_STATE_ALIVE);
-        dialogue = false;
-        last.bombInfo.isInUse = false;
-        retryPending();
-        assert(!IsSharedBorderActive());
+        // A pending bomber can precede or follow the active seat in this traversal.
+        for (int i = 0; i < count; ++i) {
+            reset();
+            auto &waiting = g_Players[i];
+            waiting.bombInfo.isInUse = true;
+            ActivateSharedBorder();
+            assert(waiting.hasBorder == BORDER_READY);
+            dialogue = true;
+            BreakSharedBorderNaturally();
+            assert(awards == 1 && waiting.hasBorder == BORDER_NONE && waiting.playerState == PLAYER_STATE_ALIVE);
+            assert(!waiting.borderInvulnerabilityTime);
+            dialogue = false;
+            waiting.bombInfo.isInUse = false;
+            retryPending();
+            assert(!IsSharedBorderActive());
+        }
 
         reset();
         g_Players[0].hasBorder = BORDER_READY;
         g_Players[0].BreakBorderNaturally();
         assert(!awards && !globals.score);
+        auto &last = g_Players[count - 1];
+        last.playerState = spirit;
+        ActivateSharedBorder();
+        assert(last.hasBorder == BORDER_NONE && borderEffects == count - 1);
     }
+    g_ReplayManager = nullptr;
+}
+
+void checkPracticeStocks(World &world) {
+    ReplayManager replay{};
+    g_ReplayManager = &replay;
+    const auto reset = [&] {
+        world.reset(1);
+        globals = {};
+        dialogue = false;
+        replay.replayEventFlags = 0;
+        g_GameManager.isInRetryMenu = 0;
+        g_Gui.powerDisplayUpdateFrames = 0;
+    };
+    for (bool enabled : {false, true}) for (bool playback : {false, true}) {
+        const bool protect = enabled && !playback;
+        for (int stock : {0, 1, 3}) {
+            reset();
+            configureStocks(false, enabled, false, false);
+            g_GameManager.replay = playback;
+            globals.bombsRemaining = stock;
+            g_CurFrameGameInputs[0] = TH_BUTTON_BOMB;
+            g_Player.respawnTimer = 1;
+            g_Player.bombInfo.bombCalc = [](Player *) {};
+            g_Player.UpdateBorderAndBombState();
+            assert(globals.bombsRemaining == (stock && !protect ? stock - 1 : stock));
+            assert(globals.bombsUsed == (stock > 0));
+            assert(g_Player.bombInfo.isInUse == (stock > 0));
+            assert(replay.replayEventFlags == (stock > 0 ? 1u : 0u));
+        }
+        for (bool mapLastLife : {false, true}) for (int stock : {0, 1, 3}) {
+            reset();
+            g_GameManager.replay = playback;
+            configureStocks(enabled, false, false, mapLastLife);
+            globals.livesRemaining = stock;
+            g_Player.playerState = PLAYER_STATE_DEAD;
+            g_Player.respawnTimer = 0;
+            g_Player.invulnerabilityTimer = 30;
+            const bool respawn = stock > 0 || protect;
+            const int result = g_Player.UpdateDeath();
+            assert(result == int(respawn));
+            assert(g_GameManager.isInRetryMenu == !respawn);
+            const bool spent = stock > 0 && (!protect || mapLastLife);
+            assert(globals.livesRemaining == stock - int(spent));
+            assert(globals.bombsRemaining == (respawn ? shooter.initialBombs : 0));
+        }
+        for (int stock : {0, 1}) for (int value : {0, 15, 16, 17, 128}) {
+            reset();
+            g_GameManager.replay = playback;
+            configureStocks(false, false, enabled, false);
+            globals.livesRemaining = stock;
+            globals.currentPower = value;
+            g_Player.playerState = PLAYER_STATE_DEAD;
+            g_Player.respawnTimer = 1;
+            g_Player.UpdateDeath();
+            assert(globals.currentPower == (protect ? value : stock ? std::max(0, value - 16) : 0));
+            assert(items() == (stock ? 6 : 5));
+            // SpawnItem converts both sizes to Cherry when F4 keeps Power at MAX.
+            const bool cherry = stock && protect && value == 128;
+            assert(items(ITEM_CHERRY) == (cherry ? 6 : 0));
+            assert(items(ITEM_POWER_BIG) == (stock && !cherry ? 1 : 0));
+            assert(items(ITEM_POWER_SMALL) == (stock && !cherry ? 5 : 0));
+            assert(items(ITEM_FULL_POWER) == (stock ? 0 : 5));
+            assert(replay.replayEventFlags == 4 && g_Gui.powerDisplayUpdateFrames == 2);
+        }
+    }
+    configureStocks(false, false, false, false);
+    g_ReplayManager = nullptr;
+    g_GameManager.replay = false;
 }
 
 void checkBorderAndResources(World &world) {
@@ -590,6 +679,7 @@ int main() {
 #ifndef TEST_TH06
     checkDialogueBorder(world);
     checkBorderAndResources(world);
+    checkPracticeStocks(world);
 #endif
     std::puts("Cooperative player updates, item collection, rollback, respawn and Bomb protection: PASS");
 }

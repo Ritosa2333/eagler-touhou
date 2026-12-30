@@ -7,11 +7,10 @@ import {createMatchInput} from '../../ports/th03/web/native-match-input.mjs';
 
 const modulePath = process.env.TH03_TEST_CLASSIC;
 const packagePath = process.env.TH03_TEST_DATA;
-const create = modulePath && (await import(pathToFileURL(resolve(modulePath)))).default;
 
-test('production Wasm and the standalone page agree on both lanes, selection, menus and charge', {
-  skip: !modulePath && 'Set TH03_TEST_CLASSIC to classic.js',
-}, async () => {
+test('production Wasm and the standalone page agree on both lanes, selection, menus and charge', async () => {
+  assert.ok(modulePath, 'Set TH03_TEST_CLASSIC to classic.js');
+  const {default: create} = await import(pathToFileURL(resolve(modulePath)));
   const game = await create();
   assert.equal(typeof game._th03_classic_prepare_pair, 'function');
   let scene = 9;
@@ -43,9 +42,8 @@ test('production Wasm and the standalone page agree on both lanes, selection, me
   }
 });
 
-test('a real battle restores controller state and native simulation before re-sampling', {
-  skip: !(modulePath && packagePath) && 'Set TH03_TEST_CLASSIC and TH03_TEST_DATA',
-}, async () => {
+test('a real battle restores controller state and native simulation before re-sampling', async () => {
+  assert.ok(modulePath && packagePath, 'Set TH03_TEST_CLASSIC and TH03_TEST_DATA');
   const {launchBrowser} = await import('../../tools/browser/launch.mjs');
   const browser = await launchBrowser();
   try {

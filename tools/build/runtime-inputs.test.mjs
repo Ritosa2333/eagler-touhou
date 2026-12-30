@@ -20,6 +20,19 @@ test('the journal cache follows its private Web implementation independently of 
   assert.equal(changed.key(peer),regular.key(peer));
 });
 
+test('a shared protocol change only affects its actual include chain', () => {
+  const root = resolve(import.meta.dirname, '../../common');
+  const protocol = 'core/netplay/NetplayCore.cpp';
+  const journal = 'core/netplay/RollbackJournal.cpp';
+  const header = resolve(root, 'include/eagler/input/FrameInput.hpp');
+  const inputs = read => embeddedInputs([protocol, journal], root, read, resolve(root, 'include'));
+  const original = inputs(readFileSync);
+  const changed = inputs(path => path === header ? 'changed' : readFileSync(path));
+  assert.ok(original.files.includes(header));
+  assert.notEqual(original.key(protocol), changed.key(protocol));
+  assert.equal(original.key(journal), changed.key(journal));
+});
+
 test('large input inventories finish writing to a pipe before the builder exits',()=>{
   const helper=new URL('./runtime-inputs.mjs',import.meta.url).href;
   const flags=Array.from({length:20000},(_,n)=>'-DPIPE_INVENTORY_'+n+'='+('x'.repeat(64)));

@@ -223,7 +223,7 @@ def project(git, head, game, write_refs=False, track_normal=False):
         if subtree_source:
             for row in git.run("log", "--format=%H %T", initial["head"]).splitlines():
                 commit, tree = row.split()
-                source_snapshots.setdefault(tree, commit)
+                source_snapshots.setdefault(tree, []).append(commit)
         trees = {}
         created = []
         namespace = set()
@@ -265,7 +265,7 @@ def project(git, head, game, write_refs=False, track_normal=False):
                     # A side branch can fork before the join and reach main
                     # independently. Anchor exact snapshots to the exported
                     # source history so the side branch retains its ancestry.
-                    mapping[identity] = source_snapshots.get(subtree)
+                    mapping[identity] = source_snapshots.get(subtree, [None])[0]
                     if mapping[identity] is None:
                         namespace.discard(identity)
                     continue
@@ -298,8 +298,19 @@ def project(git, head, game, write_refs=False, track_normal=False):
                     continue
             if not projected_parents:
                 raise RuntimeError("Unanchored directory history: " + identity + " " + prefix)
-            body = projection_message(message) + b"\n\nMonorepo-Source: " + identity.encode("ascii")
-            body += b"\nSource-Prefix: " + prefix.encode("utf-8") + b"\n"
+            provenance = b"\n\nMonorepo-Source: " + identity.encode("ascii")
+            provenance += b"\nSource-Prefix: " + prefix.encode("utf-8") + b"\n"
+            # A parallel branch can revisit an already exported change before
+            # the join. Its title may have been narrowed to the exported game.
+            # Require the exact tree, ordered parents, authorship and source.
+            for candidate in source_snapshots.get(subtree, ()):
+                _, candidate_header, candidate_body = git.commit(candidate)
+                if candidate_header == header and candidate_body == projection_message(candidate_body) + provenance:
+                    mapping[identity] = candidate
+                    break
+            if identity in mapping:
+                continue
+            body = projection_message(message) + provenance
             projected = git.run("hash-object", "-t", "commit", "-w", "--stdin", data=b"\n".join(header) + b"\n\n" + body)
             mapping[identity] = projected
             trees[projected] = subtree

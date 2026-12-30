@@ -345,10 +345,7 @@ for (const game of ['th16', 'th17']) test(`${game} native score records are read
   assert.throws(() => parseWindowsClearRecords(game, windowsScoreFile(game, {badChecksum: true})));
 });
 
-test('thsss settings, file manager and replay list share one read-only save database', async () => {
-  const factory = new IDBFactory();
-  assert.deepEqual(await readLocalManagedFiles('thsss', 'ja', factory), []);
-  assert.deepEqual(await factory.databases(), []);
+async function seedThsss(factory, write) {
   const database = await new Promise((resolve, reject) => {
     const request = factory.open('thsss-saves', 1);
     request.onupgradeneeded = () => request.result.createObjectStore('files');
@@ -357,16 +354,42 @@ test('thsss settings, file manager and replay list share one read-only save data
   });
   await new Promise((resolve, reject) => {
     const tx = database.transaction('files', 'readwrite'), store = tx.objectStore('files');
+    write(store);
+    tx.oncomplete = resolve;
+    tx.onabort = () => reject(tx.error);
+  });
+  database.close();
+}
+
+test('thsss upload limits count only the selected files and include the last byte', async () => {
+  const factory = new IDBFactory();
+  const size = 4 * 1024 * 1024;
+  const content = btoa('a'.repeat(size));
+  await seedThsss(factory, store => {
+    store.put(content, 'Score.dat');
+    store.put(content, 'Setting.INI');
+    store.put(btoa('x'), 'Log.txt');
+  });
+  const read = names => readLocalSaveFiles('thsss', names, 'ja', factory);
+  const names = ['Score.dat', 'Setting.INI'];
+  assert.deepEqual((await read(names)).map(file => file.size), [size, size]);
+  await assert.rejects(read([...names, 'Log.txt']), /upload limit/);
+  await seedThsss(factory, store => store.put(btoa('a'.repeat(size + 1)), 'Score.dat'));
+  await assert.rejects(read(['Score.dat']), /upload limit/);
+});
+
+test('thsss settings, file manager and replay list share one read-only save database', async () => {
+  const factory = new IDBFactory();
+  assert.deepEqual(await readLocalManagedFiles('thsss', 'ja', factory), []);
+  assert.deepEqual(await factory.databases(), []);
+  await seedThsss(factory, store => {
     store.put(btoa('S\0ÿ'), 'Score.dat');
     store.put(btoa('volume=2'), 'Setting.INI');
     store.put(btoa('log'), 'Log.txt');
     store.put(btoa('rpy'), 'Replay/thSSS_01.rpy');
     store.put('invalid', 'Other.dat');
     store.put('invalid', ['Score.dat']);
-    tx.oncomplete = resolve;
-    tx.onabort = () => reject(tx.error);
   });
-  database.close();
   assert.deepEqual(await readLocalManagedFiles('thsss', 'ja', factory), [
     {path:'Log.txt', size:3}, {path:'Score.dat', size:3}, {path:'Setting.INI', size:8},
   ]);

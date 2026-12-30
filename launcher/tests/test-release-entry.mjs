@@ -8,17 +8,6 @@ import { FORMAL_RELEASE_GAMES, formalReleaseSourceOwners, normalizeFormalRelease
 import { FORMAL_PACKAGE_GAMES } from "../lib/product-selection.mjs";
 
 test("release entry", async () => {
-// L3/module + entry safety. Preconditions: temporary local paths only.
-// Mutation: invoke the release owner with invalid input and an existing
-// destination. Proves formal-release planning and output ownership. It does
-// NOT build a host, validate Runtime semantics, or publish anything.
-
-
-
-
-
-
-
 const workspace = resolve("workspace-fixture");
 const inputDirectory = resolve("release-input-fixture");
 const normalizationOptions = { inputDirectory, workspace, windir: resolve("windows-fixture") };
@@ -40,10 +29,10 @@ assert.deepEqual(plan.games, FORMAL_RELEASE_GAMES);
 assert.equal(plan.prepare.Profile, "web-release-hosted");
 assert.deepEqual(plan.prepare.Games, FORMAL_RELEASE_GAMES);
 assert.equal(plan.prepare.RuntimeRelease, resolve(inputDirectory, "runtime-release"));
-assert.equal(FORMAL_RELEASE_GAMES.length, 21);
-assert.equal(FORMAL_PACKAGE_GAMES.length, 20);
-assert.ok(FORMAL_RELEASE_GAMES.includes("hsob"));
-assert.equal(plan.prepare.GameDirectories.hsob, undefined);
+assert.deepEqual(FORMAL_RELEASE_GAMES.filter(game => !FORMAL_PACKAGE_GAMES.includes(game)),
+  ["hsob", "th128", "th143"]);
+for (const game of ["th06", "th075", "thsss", "th16"]) assert.ok(FORMAL_PACKAGE_GAMES.includes(game));
+assert.deepEqual(Object.keys(plan.prepare.GameDirectories), FORMAL_PACKAGE_GAMES);
 for (const game of FORMAL_PACKAGE_GAMES) {
   assert.equal(plan.prepare.GameDirectories[game], resolve(inputDirectory, "original", game));
 }

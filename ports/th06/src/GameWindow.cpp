@@ -43,18 +43,6 @@ f32 g_RenderAlpha = 1.0f;
 bool g_SuppressAnmAdvance = false;
 bool g_PresentationVsyncEnabled = false;
 
-#ifndef __EMSCRIPTEN__
-static f64 GetNativePresentationHz()
-{
-    SDL_DisplayID display = SDL_GetDisplayForWindow(g_GameWindow.window);
-    const SDL_DisplayMode *mode = display ? SDL_GetCurrentDisplayMode(display) : nullptr;
-    f64 hz = mode ? (f64)mode->refresh_rate : 0.0;
-    if (hz < 30.0 || hz > 1000.0)
-        hz = 60.0;
-    return hz;
-}
-#endif
-
 #ifdef TH_DEV_TOOLS
 f32 g_DevSpeedMultiplier = 1.0f;
 #endif
@@ -189,7 +177,7 @@ RenderResult GameWindow::Render()
 
     // Presentation frequency never multiplies ordinary gameplay updates.
     // Practice and developer fast-forward explicitly request a different rate.
-    bool accelerated = targetDt < 1.0 / 60.0;
+    bool accelerated = targetDt < baseTargetDt;
 #ifdef TH_DEV_TOOLS
     // Developer fast-forward: run extra 60 Hz simulation passes proportional
     // to the real elapsed time, like the original's frame-count manipulation,
@@ -326,28 +314,22 @@ RenderResult GameWindow::Render()
         return RENDER_RESULT_KEEP_RUNNING;
     }
 
-    // A limited host draws only fresh ticks. Keep native room menus alive
-    // while a remote input is pending, and yield instead of busy-waiting.
-    if (limitPresentationTo60 && !updated)
-    {
-#ifdef __EMSCRIPTEN__
-        return RENDER_RESULT_KEEP_RUNNING;
-#else
-        if (lastSimulationTickAdvanced)
-        {
-            SDL_Delay(1);
-            return RENDER_RESULT_KEEP_RUNNING;
-        }
+    // Draw capped frames only after a tick. A stalled native room still
+    // presents its waiting UI when it attempts a network tick.
+    if (limitPresentationTo60 && !updated
+#if defined(EAGLER_CALLBACK_HOST) && defined(TH_ENABLE_NETPLAY)
+        && lastSimulationTickAdvanced
 #endif
+    )
+    {
+#ifndef __EMSCRIPTEN__
+        eagler::presentation::WaitForDisplayRefresh(window, renderStartNs);
+#endif
+        return RENDER_RESULT_KEEP_RUNNING;
     }
 
-    g_RenderAlpha = eagler::presentation::ExtrapolationWeight(this->accumulator / targetDt);
-    if (targetDt != baseTargetDt) g_RenderAlpha = 1.0f;
-    // No interpolation is needed when each picture represents a game tick.
-    if (limitPresentationTo60)
-    {
-        g_RenderAlpha = 1.0f;
-    }
+    g_RenderAlpha = limitPresentationTo60 || targetDt != baseTargetDt
+        ? 1.0f : eagler::presentation::ExtrapolationWeight(this->accumulator / targetDt);
     if (g_GameManager.isInGameMenu || g_GameManager.isInRetryMenu)
     {
         g_RenderAlpha = 1.0f;
@@ -464,13 +446,7 @@ RenderResult GameWindow::Render()
 #endif
 
 #ifndef __EMSCRIPTEN__
-    const f64 presentationHz = GetNativePresentationHz();
-    const u64 presentationFrameNs = (u64)(1000000000.0 / presentationHz);
-    const u64 elapsedNs = SDL_GetTicksNS() - renderStartNs;
-    if (elapsedNs < presentationFrameNs)
-    {
-        SDL_DelayPrecise(presentationFrameNs - elapsedNs);
-    }
+    eagler::presentation::WaitForDisplayRefresh(window, renderStartNs);
 #endif
 
     return RENDER_RESULT_KEEP_RUNNING;

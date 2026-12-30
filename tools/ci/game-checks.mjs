@@ -1,33 +1,25 @@
 import {execFileSync} from 'node:child_process';
-import {appendFileSync, readdirSync} from 'node:fs';
+import {appendFileSync} from 'node:fs';
 import {readRuntimeSources} from '../ports/runtime-sources.mjs';
 import {workspaceRuns} from '../ports/shared-checks.mjs';
+import {testOwners} from './affected-components.mjs';
+import {discoverNodeTests} from '../testing/discovery.mjs';
+import {comparisonPorts, runSourceTests, sourcePlan, sourceRuns} from '../../tests/runtime/source-suite.mjs';
 
-const deep = {
-  th02: ['tests/audio/th02/native-audio.test.mjs', 'tests/input/th02/hosted-touch.test.mjs',
-    'tests/netplay/th02/native-coop-peers.test.mjs', 'tests/resources/th02/native-data.test.mjs'],
-  th05: ['tests/runtime/th05/managed-adapter.test.mjs'],
-  th09: ['tests/th09/server', 'tests/th09/web/server/retail-font-inputs.test.mjs'],
-  th10: ['tests/th10/replay-verifier/golden.test.mjs', 'tests/th10/replay-verifier/playback-validation.test.mjs'],
-  th14: ['tests/runtime/th14/frame-scheduler.test.mjs'],
-  th19: ['tests/th19/source'],
-  th128: ['tests/netplay/th128', 'tests/practice/th128'],
-};
-
-export function selectedTests(games) {
-  const known = Object.keys(readRuntimeSources().builds.games);
-  if (!games.length || games.some(id => !known.includes(id))) throw new Error('Invalid game scope');
-  const suites = readdirSync('tests', {withFileTypes: true})
-    .filter(entry => entry.isDirectory() && (!known.includes(entry.name) || games.includes(entry.name)))
-    .flatMap(({name}) => readdirSync('tests/' + name).filter(file => file.endsWith('.test.mjs'))
-      .map(file => 'tests/' + name + '/' + file));
-  return {suites, required: games.flatMap(id => deep[id] ?? [])};
+export async function selectedTests(games) {
+  const known = readRuntimeSources().builds.games;
+  if (!Array.isArray(games) || !games.length || games.some(id => !Object.hasOwn(known, id)))
+    throw new Error('Invalid game scope');
+  const files = (await discoverNodeTests('tests')).filter(file => {
+    const owners = testOwners('tests/' + file, known);
+    return !owners || owners.some(id => games.includes(id));
+  });
+  return sourcePlan(files);
 }
 
-export function unlistedTests(files, {suites, required}, additional = []) {
-  const listed = new Set([...suites, ...additional]);
-  return files.filter(path => path.startsWith('tests/') && path.endsWith('.test.mjs') &&
-    !listed.has(path) && !required.some(input => path === input || path.startsWith(input + '/')));
+export function unlistedTests(files, {source, original}, additional = []) {
+  const listed = new Set([...sourceRuns(source, original).flatMap(run => run.files), ...additional]);
+  return files.filter(path => path.startsWith('tests/') && path.endsWith('.test.mjs') && !listed.has(path));
 }
 
 function reportCoverage(selection, shared) {
@@ -49,13 +41,14 @@ function reportCoverage(selection, shared) {
 if (import.meta.main) {
   const games = process.env.EAGLER_CI_GAMES ? JSON.parse(process.env.EAGLER_CI_GAMES) :
     Object.keys(readRuntimeSources().builds.games);
-  const {suites, required} = selectedTests(games);
+  const selection = await selectedTests(games);
   const shared = workspaceRuns().filter(row => row.targets.some(target => games.includes(target.game)));
-  reportCoverage({suites, required}, shared);
+  reportCoverage(selection, shared);
   const run = (args, env = process.env) => execFileSync(process.execPath, args, {stdio: 'inherit', env});
-  if (!suites.length) throw new Error('No game suites');
-  run(['--test', '--test-concurrency=2', ...suites]);
-  if (required.length) run(['tools/ports/required-tests.mjs', ...required]);
+  if (!selection.source.length) throw new Error('No game suites');
+  runSourceTests(selection);
+  const ports = comparisonPorts(games);
+  if (ports.length) run(['tests/runtime/source-suite.mjs', ...ports]);
   // Prebuilt-only titles and some PC-98 targets have no source gate.
   const selected = [...new Set(shared.flatMap(row => row.targets.map(target => target.game)))];
   if (selected.length) run(['tools/ports/check.mjs', '--shared-workspace'],

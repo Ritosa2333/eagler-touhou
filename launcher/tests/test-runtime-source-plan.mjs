@@ -84,6 +84,8 @@ test('candidate recipe inventory runs before installing compiler dependencies', 
     assert.equal(inputs.th14.paths, 'ports/th14\nports/th14-mp');
     assert.equal(inputs.th128.emsdk, '4.0.22');
     assert.equal(inputs.th10.emsdk, '6.0.9');
+    assert.equal(inputs.th11.paths, 'ports/th11\nports/th11-mp\nnative/assets/fonts');
+    assert.equal(inputs.th05.paths, 'ports/th05\nports/th05-mp');
     assert.equal(inputs.th128.paths, 'ports/th128\nports/th128-mp');
     const workspace = resolve(root, 'tools/ports/workspace.json');
     const layout = JSON.parse(await readFile(workspace,'utf8'));
@@ -113,12 +115,24 @@ test('Runtime cache reuses frontend-only changes and invalidates native inputs a
   try {
     git('init','-q');
     await put('tools/ports/workspace.json',JSON.stringify({repositories:{main:'ports/alternate'}}));
-    await put('tools/ports/runtime-builds.json',JSON.stringify({games:{th06:{workspaceRepository:'main',variants:{normal:{}}}}}));
+    await put('tools/ports/runtime-builds.json',JSON.stringify({games:{th06:{workspaceRepository:'main',
+      sourceBuild:{kind:'node',build:['build.mjs'],workspaceInputs:['launcher/lib/program-input.mjs','native/assets/fonts/touch.ttf']},variants:{normal:{}}}}}));
+    await put('launcher/lib/program-input.mjs','export const identity = 1;');
+    await put('native/assets/fonts/touch.ttf','embedded');
     await put('ports/alternate/game.cpp','native');await put('common/shared.hpp','shared');
     await put('launcher/scripts/build-runtime-candidate.mjs', 'import "../lib/compiler.mjs";');
     await put('launcher/lib/compiler.mjs', 'export const compiler = 1;');commit();
     const original=runtimeBuildInputKey(root,'th06',plan());
-    await put('launcher/app/components/Card.tsx','frontend');commit();
+    for (const file of ['launcher/app/components/Card.tsx','docs/TOUHOU_PROGRESS.md','launcher/app/routes/help.tsx',
+      'launcher/src/launcher/keyboard-mapping.mts','launcher/app/i18n/zh.json','ports/alternate/docs/guide.txt',
+      'ports/alternate/scripts/build.test.mjs','ports/alternate/tests/fixture.cpp','ports/alternate/README.md',
+      'ports/alternate/scripts/run-core-tests.sh','ports/alternate/audit/source-contracts/input-test.py',
+      'ports/alternate/audit/source-contracts/window-mode-contract.mjs','ports/alternate/audit/source-contracts/inventory.json',
+      'common/tests/resource-gate.mjs','tools/build/compiler.test.mjs','tools/ports/sync.mjs']) {
+      await put(file, 'frontend or diagnostics');
+    }
+    assert.equal(runtimeBuildInputKey(root,'th06',plan()),original,'local notes and tests are not build inputs');
+    commit();
     assert.equal(runtimeBuildInputKey(root,'th06',plan()),original);
     for (const path of ['launcher/scripts/plan-runtime-updates.mjs', 'launcher/lib/publication.mjs',
       '.github/workflows/launcher-deploy.yml', 'tools/ci/publication-test.py', 'ports/th03/game.cpp', 'ports/th06/game.cpp']) {
@@ -128,11 +142,34 @@ test('Runtime cache reuses frontend-only changes and invalidates native inputs a
     await put('launcher/lib/compiler.mjs', 'export const compiler = 2;');commit();
     const compiler = runtimeBuildInputKey(root,'th06',plan());assert.notEqual(compiler,original);
     assert.notEqual(runtimeBuildInputKey(root,'th06',plan(),'different-sdk'),compiler);
+    await put('ports/alternate/scripts/generate-purple-thprac.mjs', '// emits a game header');
+    assert.throws(()=>runtimeBuildInputKey(root,'th06',plan()),/clean source/);
+    commit();
+    const generator = runtimeBuildInputKey(root,'th06',plan());assert.notEqual(generator,compiler);
     await put('ports/alternate/game.cpp','native changed');
     assert.throws(()=>runtimeBuildInputKey(root,'th06',plan()),/clean source/);
-    commit();const native=runtimeBuildInputKey(root,'th06',plan());assert.notEqual(native,original);
+    commit();const native=runtimeBuildInputKey(root,'th06',plan());assert.notEqual(native,generator);
     await put('common/shared.hpp','shared changed');commit();assert.notEqual(runtimeBuildInputKey(root,'th06',plan()),native);
+    const shared = runtimeBuildInputKey(root, 'th06', plan());
+    await put('launcher/lib/program-input.mjs', 'export const identity = 2;');
+    assert.throws(()=>runtimeBuildInputKey(root,'th06',plan()),/clean source/);
+    commit();
+    const program = runtimeBuildInputKey(root,'th06',plan());
+    assert.notEqual(program,shared);
+    await put('native/assets/fonts/unused.ttf','not embedded');commit();
+    assert.equal(runtimeBuildInputKey(root,'th06',plan()),program);
+    await put('native/assets/fonts/touch.ttf','updated');
+    assert.throws(()=>runtimeBuildInputKey(root,'th06',plan()),/clean source/);
+    commit();
+    assert.notEqual(runtimeBuildInputKey(root,'th06',plan()),program);
     assert.notEqual(runtimeBuildInputKey(root,'th06',{...plan(),baseReleaseId:'sha256-'+'b'.repeat(64)}),runtimeBuildInputKey(root,'th06',plan()));
+    for (const input of ['../ports/th03/header.h', 'C:/outside.cpp', '/tmp/file', 'ports/th03/header.h',
+      'launcher/lib//input', 'launcher/lib/../input', 'launcher/lib/first\nother', 'native/assets/**',
+      'native/assets/./file', 'native/assets/fonts\\input', 42]) {
+      await put('tools/ports/runtime-builds.json',JSON.stringify({games:{th06:{workspaceRepository:'main',
+        sourceBuild:{kind:'node',build:['build.mjs'],workspaceInputs:[input]},variants:{normal:{}}}}}));
+      assert.throws(()=>runtimeBuildInputKey(root, 'th06', plan()), /invalid sourceBuild workspaceInputs/);
+    }
   } finally {await rm(root,{recursive:true,force:true});}
 });
 
@@ -158,7 +195,8 @@ test("release planning separates publication changes from game compilation", asy
   try {
     git("init", "-q");
     await put("launcher/config/runtime-builds.json", JSON.stringify({defaults: {}, games: {
-      th08: {workspaceRepository: "port", sourceBuild: {kind: 'node', build: ['portable/build.mjs'], commonInputs: ['formats/fixture.mjs']}, variants: {normal: {}}},
+      th08: {workspaceRepository: "port", sourceBuild: {kind: 'node', build: ['portable/build.mjs'],
+        commonInputs: ['formats/fixture.mjs'], workspaceInputs: ['launcher/lib/disk-layout.mjs', 'native/assets/fonts/touch.ttf']}, variants: {normal: {}}},
       th03: {workspaceRepository:"classic",variants:{normal:{},multiplayer:{sameSourceAs:"normal"}}},
       th10: {workspaceRepository: "alignment", variants: {normal: {}}},
     }}));
@@ -180,6 +218,8 @@ test("release planning separates publication changes from game compilation", asy
     await put("common/include/shared-a.hpp", '#include "shared-b.hpp"');
     await put("common/include/shared-b.hpp", '// shared before');
     await put("common/formats/fixture.mjs", "// codec before");
+    await put("launcher/lib/disk-layout.mjs", "// disk input before");
+    await put("native/assets/fonts/touch.ttf", "font before");
     await mkdir(resolve(root, "tools/ports"), {recursive: true});
     await copyFile(new URL('../../tools/ports/runtime-sources.mjs', import.meta.url), resolve(root, 'tools/ports/runtime-sources.mjs'));
     await mkdir(resolve(root, "launcher/scripts"), {recursive: true});
@@ -201,6 +241,24 @@ test("release planning separates publication changes from game compilation", asy
       encoding: "utf8", env: process.env, stdio: ['ignore', 'pipe', 'pipe'],
     }));
     assert.deepEqual(plan(publication).updates, []);
+    await put('ports/th08/web/program.test.mjs', '// gameplay check');
+    await put('ports/th08/scripts/link-runtime.mjs', '// link local development output');
+    await put('ports/th08/scripts/run-core-tests.sh', '# run core tests');
+    await put('ports/th08/audit/source-contracts/frame-test.py', '# source check');
+    await put('ports/th08/audit/source-contracts/input.mjs', '// source check');
+    await put('ports/th08/audit/source-contracts/inventory.json', '{}');
+    await put('ports/th08/docs/credits.txt', 'attribution');
+    assert.deepEqual(plan(commit()).updates, [], 'tests, local links and documentation never replace an installed game');
+    await put('launcher/lib/disk-layout.mjs', '// disk input after');
+    assert.deepEqual(plan(commit()).updates.map(({game,rebuild,resources}) => [game,rebuild,resources]),
+      [['th08',true,false]], 'consume launcher-owned program inputs only in their declared game');
+    await put('launcher/lib/disk-layout.mjs', '// disk input before');
+    await put('native/assets/fonts/unused.ttf', 'device only');
+    assert.deepEqual(plan(commit()).updates, []);
+    await put('native/assets/fonts/touch.ttf', 'font after');
+    assert.deepEqual(plan(commit()).updates.map(({game,rebuild,resources}) => [game,rebuild,resources]),
+      [['th08',true,false]], 'an embedded font rebuilds its consumer without republishing original files');
+    await put('native/assets/fonts/touch.ttf', 'font before');
     const sourceModule = 'tools/ports/runtime-sources.mjs';
     const original = await readFile(resolve(root, sourceModule), 'utf8');
     await put(sourceModule, original + '\nexport const toolchainRevision = 2;\n');
@@ -343,6 +401,13 @@ try {
       }
       await put(resolve(source, recipe.kind === "cmake" ? "CMakeLists.txt" : recipe.build[0]));
       for(const input of recipe.commonInputs??[])await put(resolve(layout.path("common"),input));
+      for (const input of recipe.workspaceInputs ?? []) {
+        const launcher = input.startsWith('launcher/');
+        const marker = launcher ? resolve(web, input.slice('launcher/'.length)) : resolve(root, input);
+        await rm(marker, {force: true});
+        await assert.rejects(() => planRuntimeSourceBuild({game, variant, emsdk: sdk}, context), launcher ? /launcher dependency/ : /workspace dependency/);
+        await put(marker);
+      }
       if(recipe.commonMarker)await put(resolve(layout.path("common"),recipe.commonMarker));
       const before = await readdir(source);
       const plan = await planRuntimeSourceBuild({ game, variant, emsdk: sdk }, context);

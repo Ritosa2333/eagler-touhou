@@ -50,6 +50,7 @@ extension _RoomMessages on RoomController {
         _previousBinding = localSeat == null ? null : _currentBinding;
         _currentBinding = null;
         game = next;
+        _preferredLoadout = null;
         _gameStart = null;
         _preparedGeneration = null;
         _nativePairOnly = false;
@@ -70,6 +71,7 @@ extension _RoomMessages on RoomController {
           _movementRefused(raw['seat']);
           return;
         }
+        _pendingLoadout = null;
         final message = cleanLabel(raw['error'], 120);
         _phase = _phase.withNotice(
           RoomProblem.rejected,

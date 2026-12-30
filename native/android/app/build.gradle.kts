@@ -88,6 +88,7 @@ android {
             // Keep local source paths opt-in and use the CMake names.
             val localInputs = listOf(
                 "TH98PORT_DIR", "FETCHCONTENT_SOURCE_DIR_ZLIB", "TH03_SOURCE",
+                "TH04_EMULATORS_SOURCE", "TH04_DOSBOX_X_SOURCE",
                 "WABT_ROOT", "SIMDE_INCLUDE_DIR", "TH20_EMCC", "TH20_EMXX",
             )
             for (name in localInputs) {

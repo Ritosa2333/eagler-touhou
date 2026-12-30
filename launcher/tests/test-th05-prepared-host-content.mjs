@@ -3,6 +3,7 @@ import assert from 'node:assert/strict';
 import {mkdir, mkdtemp, readFile, rm, writeFile} from 'node:fs/promises';
 import {tmpdir} from 'node:os';
 import {dirname, resolve} from 'node:path';
+import {hostWorkspacePaths} from '../lib/host-workspace.mjs';
 import {PRODUCT_CONTENT} from '../lib/content-definition.mjs';
 
 const mocks = vi.hoisted(() => ({
@@ -19,14 +20,6 @@ vi.mock('../lib/host-workspace.mjs', async importOriginal => ({
 vi.mock('../host/lib/python-environment.mjs', () => ({ensurePythonEnvironment: mocks.ensurePythonEnvironment}));
 vi.mock('../host/lib/thtk.mjs', () => ({ensureThtk: mocks.ensureThtk}));
 vi.mock('../host/lib/process.mjs', () => ({run: mocks.run}));
-// TH20 has an unrelated pre-existing languages=true/no-Host-preparer mismatch.
-// Isolate the TH05 Host branch while leaving its catalog and completeness checks real.
-vi.mock('../lib/contracts/product-catalog.mjs', async importOriginal => {
-  const actual = await importOriginal();
-  return {...actual, PRODUCT_GAMES: Object.freeze({...actual.PRODUCT_GAMES,
-    th20: Object.freeze({...actual.PRODUCT_GAMES.th20,
-      features: Object.freeze({...actual.PRODUCT_GAMES.th20.features, languages: false})})})};
-});
 vi.mock('../lib/react-frontend-artifact.mjs', () => ({
   reactFrontendArtifactDirectory: () => '/fixture/react-client',
   readReactFrontendArtifact: mocks.readReactFrontendArtifact,
@@ -53,19 +46,17 @@ async function fixture({completeTh05}) {
   await mkdir(hostRoot, {recursive: true});
   await writeFile(font, 'fixture font');
   const layout = {
-    root: hostRoot,
-    games: Object.fromEntries(Object.keys(PRODUCT_CONTENT).map(game => [game, resolve(hostRoot, 'games', game)])),
+    ...hostWorkspacePaths(hostRoot, ['th05']),
     music: ['midi', 'ogg'],
     bundledFonts: {unicode: font, japanese: font},
   };
 
-  for (const [game, content] of Object.entries(PRODUCT_CONTENT)) {
-    const prepared = content.hostPreparation?.preparedContent;
-    if (!prepared || game === 'th05' && !completeTh05) continue;
+  if (completeTh05) {
+    const prepared = PRODUCT_CONTENT.th05.hostPreparation.preparedContent;
     for (const marker of prepared.markerFiles) {
-      const path = resolve(layout.games[game], prepared.directory, marker);
+      const path = resolve(layout.games.th05, prepared.directory, marker);
       await mkdir(dirname(path), {recursive: true});
-      await writeFile(path, `${game}:${marker}`);
+      await writeFile(path, `th05:${marker}`);
     }
   }
 
@@ -88,14 +79,14 @@ async function fixture({completeTh05}) {
 
 test('Host requires the complete TH05 prepared content when its producer is unavailable', async () => {
   const {hostRoot} = await fixture({completeTh05: false});
-  await assert.rejects(buildHostedSite({projectRoot, hostRoot}), /provide complete prepared content at .*assets-eagler \(DATA, music and artwork\)/);
+  await assert.rejects(buildHostedSite({projectRoot, hostRoot, games: ['th05']}), /provide complete prepared content at .*assets-eagler \(DATA, music and artwork\)/);
   assert.equal(mocks.run.mock.calls.some(([, args]) => args.some(value => String(value).includes('prepare-th05-content.mjs'))), false,
     'Host must fail clearly instead of invoking an undeclared raw-content producer');
 });
 
 test('Host accepts and stages the full TH05 DATA, soundtrack, and artwork markers', async () => {
   const {layout, hostRoot} = await fixture({completeTh05: true});
-  await assert.rejects(buildHostedSite({projectRoot, hostRoot}), /stop after prepared-content stage/);
+  await assert.rejects(buildHostedSite({projectRoot, hostRoot, games: ['th05']}), /stop after prepared-content stage/);
   const supplied = PRODUCT_CONTENT.th05.hostPreparation.preparedContent;
   const staged = resolve(layout.root, '.cache', 'generated', 'th05');
   for (const marker of supplied.markerFiles) {

@@ -62,16 +62,26 @@ public:
 
     // Desktop ports opt in before forwarding events to the game. A held
     // physical Enter must stay out of remapping even if Alt is released first.
+    // Room chat uses Alt release, so keep each half until its own key-up.
     bool FullscreenShortcut(const SDL_Event& event) {
         if (event.type != SDL_EVENT_KEY_DOWN && event.type != SDL_EVENT_KEY_UP) return false;
         const auto key = event.key.scancode;
-        if (key != SDL_SCANCODE_RETURN && key != SDL_SCANCODE_KP_ENTER) return false;
+        const bool alt = key == SDL_SCANCODE_LALT || key == SDL_SCANCODE_RALT;
+        if (!alt && key != SDL_SCANCODE_RETURN && key != SDL_SCANCODE_KP_ENTER) return false;
         if (event.type == SDL_EVENT_KEY_UP) {
             const bool consumed = shortcuts_[key];
             shortcuts_[key] = false;
             return consumed;
         }
-        if (!event.key.repeat && (event.key.mod & SDL_KMOD_ALT) != 0) shortcuts_[key] = true;
+        if (alt) {
+            if (!event.key.repeat) shortcuts_[key] = false;
+            return false;
+        }
+        if (!event.key.repeat && (event.key.mod & SDL_KMOD_ALT) != 0) {
+            shortcuts_[key] = true;
+            if (event.key.mod & SDL_KMOD_LALT) shortcuts_[SDL_SCANCODE_LALT] = true;
+            if (event.key.mod & SDL_KMOD_RALT) shortcuts_[SDL_SCANCODE_RALT] = true;
+        }
         return shortcuts_[key];
     }
 
@@ -125,6 +135,7 @@ public:
         // A room command may itself change scenes and clear game input
         // while the physical function key is still held.
         shortcuts_[SDL_SCANCODE_RETURN] = shortcuts_[SDL_SCANCODE_KP_ENTER] = false;
+        shortcuts_[SDL_SCANCODE_LALT] = shortcuts_[SDL_SCANCODE_RALT] = false;
         textKeys_.fill(false);
         seats_[0] = seats_[1] = 0;
     }

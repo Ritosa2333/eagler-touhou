@@ -86,6 +86,13 @@ Uint8List _pack(
   for (final entry in files.entries) 'thcrap/$game/${entry.key}': entry.value,
 });
 
+Map<String, Object> _file(String source, String target, List<int> bytes) => {
+  'source': source,
+  'target': target,
+  'bytes': bytes.length,
+  'sha256': _hash(bytes),
+};
+
 Uint8List _release({
   String game = 'th11',
   String track = '/music/th11_00.ogg',
@@ -94,12 +101,6 @@ Uint8List _release({
   bool missing = false,
 }) {
   final zh = _language('lang_zh-hans');
-  Map<String, Object> file(String source, String target, List<int> bytes) => {
-    'source': source,
-    'target': target,
-    'bytes': bytes.length,
-    'sha256': _hash(bytes),
-  };
   return _zip({
     'package.json': utf8.encode(
       jsonEncode({
@@ -111,16 +112,16 @@ Uint8List _release({
           'dataFile': 'data',
         },
         'files': {
-          'data': file('data.dat', '/$game.dat', _data),
-          'track': file('track.ogg', track, badMusicHash ? [0, 0, 0] : _music),
+          'data': _file('data.dat', '/$game.dat', _data),
+          'track': _file('track.ogg', track, badMusicHash ? [0, 0, 0] : _music),
           if (collision)
-            'copy': file(
+            'copy': _file(
               'copy.ogg',
               track.replaceFirst('th20', 'TH20'),
               _music,
             ),
           if (game == 'th11')
-            'zh': file('zh.zip', '/__eagler/language/lang_zh-hans.zip', zh),
+            'zh': _file('zh.zip', '/__eagler/language/lang_zh-hans.zip', zh),
         },
         'components': {
           'ogg': {
@@ -160,6 +161,120 @@ void main() {
     addTearDown(() => root.delete(recursive: true));
     resources = GameResources(appDirectory: () async => root);
   });
+
+  test(
+    'PC-98 packages restore shared blocks and repair a damaged install',
+    () async {
+      final hash = _hash(_data);
+      final packed = gzip.encode(_data);
+      final block = 'disk-blocks/$hash.gz';
+      final image = [..._data, ..._data];
+      const names = ['solo.hdi.gz', 'room.hdi.gz'];
+      final index = utf8.encode(
+        jsonEncode({
+          'schema': 'eagler-touhou/pc98-disks/2',
+          'game': 'th04',
+          'files': [
+            for (final path in names)
+              {
+                'path': path,
+                'blocks': [hash, hash],
+                'imageBytes': image.length,
+                'imageSha256': _hash(image),
+              },
+          ],
+          'blocks': {
+            hash: {
+              'file': block,
+              'bytes': _data.length,
+              'sha256': hash,
+              'packedBytes': packed.length,
+              'packedSha256': _hash(packed),
+            },
+          },
+        }),
+      );
+      final game = Game(
+        id: 'th04',
+        number: '04',
+        title: 'th04',
+        subtitle: '',
+        category: BookCategory.pc98,
+        nameOrder: 0,
+        multiplayer: true,
+        data: (name: 'th04.data', bytes: _data.length, sha256: hash),
+        pc98: (disks: names, base: null, manifestSha256: _hash(index)),
+      );
+      Future<File> install({bool bad = false, bool missing = false}) {
+        final zip = _zip({
+          'package.json': utf8.encode(
+            jsonEncode({
+              'schema': 'eagler-touhou/package/1',
+              'game': game.id,
+              'runtimeRequirement': {
+                'protocol': 'eagler-touhou/1',
+                'target': game.id,
+                'dataFile': 'data',
+              },
+              'files': {
+                'data': _file('data', '/th04.data', _data),
+                'pc98-disk-manifest': _file('index', '/pc98/disks.json', index),
+                'pc98-block:$hash': _file('block', '/pc98/$block', packed),
+              },
+              'components': {
+                'pc98-manifest': {
+                  'type': 'pc98-disk',
+                  'files': ['pc98-disk-manifest'],
+                },
+                for (final name in names.take(missing ? 1 : 2))
+                  'pc98-disk:$name': {
+                    'type': 'pc98-disk',
+                    'files': ['pc98-block:$hash'],
+                  },
+              },
+            }),
+          ),
+          'data': _data,
+          'index': index,
+          'block': bad ? packed.reversed.toList() : packed,
+        });
+        return resources.importData(
+          game,
+          _input('test.zip', zip),
+          progress: (_) {},
+        );
+      }
+
+      final invalid = throwsA(isA<GameDataImportException>());
+      await expectLater(
+        resources.importData(
+          game,
+          _input('th04.data', _data),
+          progress: (_) {},
+        ),
+        invalid,
+      );
+      await expectLater(install(missing: true), invalid);
+      expect(await resources.installedGame(game), isNull);
+      final data = await install();
+      final mount = await GameResources.nativeMounts(data, 'ja', disks: true);
+      final dir = mount.content!;
+      for (final name in names) {
+        expect(gzip.decode(await File('$dir/$name').readAsBytes()), image);
+      }
+      await expectLater(install(bad: true), invalid);
+      expect((await resources.installedGame(game))!.path, data.path);
+      await File('$dir/${names.last}').writeAsBytes([0]);
+      expect(await resources.installedGame(game), isNull);
+      await install();
+      expect((await resources.installedGame(game))!.path, data.path);
+      await File.fromUri(data.parent.uri.resolve('resources.json'))
+          .writeAsString('{');
+      expect(await resources.installedGame(game), isNull);
+      await install();
+      expect((await resources.installedGame(game))!.path, data.path);
+    },
+  );
 
   test(
     'TH12 imports either verified archive and shares optional components',
@@ -603,6 +718,7 @@ void main() {
         throwsA(isA<GameDataImportException>()),
       );
       expect(await GameResources.nativeMounts(file, 'lang_en'), (
+        content: null,
         music: null,
         language: null,
       ));

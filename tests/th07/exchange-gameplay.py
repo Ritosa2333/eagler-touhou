@@ -39,7 +39,7 @@ def stage(destination, candidate):
     port = destination / 'ports/th07'
     port.mkdir(parents=True)
     shutil.copyfile(PORT / 'CMakeLists.txt', port / 'CMakeLists.txt')
-    for name in ('src', 'portable', 'resources', 'vendored/SDL/include'):
+    for name in ('src', 'portable', 'resources'):
         shutil.copytree(PORT / name, port / name)
     for name, data in candidate.items():
         (port / 'src' / name).write_bytes(data)
@@ -53,7 +53,12 @@ def stage(destination, candidate):
         (destination / file).parent.mkdir(parents=True, exist_ok=True)
         shutil.copyfile(ROOT / file, destination / file)
     (destination / 'common').symlink_to(ROOT / 'common', target_is_directory=True)
-    subprocess.run([sys.executable, destination / 'tests/runtime/callback/run-core.py', 'th07'],
+    for library in ('SDL', 'SDL_image', 'SDL_ttf'):
+        include = Path('vendored') / library / 'include'
+        if (PORT / include).is_dir():
+            (port / include).parent.mkdir(parents=True)
+            (port / include).symlink_to(PORT / include, target_is_directory=True)
+    subprocess.run([sys.executable, '-B', destination / 'tests/runtime/callback/run-core.py', 'th07'],
                    cwd=port, check=True)
     print('Staged port for the same native host and room tests', port)
 

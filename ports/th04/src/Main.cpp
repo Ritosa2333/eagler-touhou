@@ -3,6 +3,7 @@
 #include "Host.hpp"
 #ifdef EAGLER_PC98_ROOM
 #include "Room.hpp"
+#include "ChallengeLayout.hpp"
 #endif
 #include <SDL3/SDL_main.h>
 #include <algorithm>
@@ -69,7 +70,7 @@ class Player final : public pc98::Game
     void Start() {
         const bool japanese=options_.language=="ja" || options_.language=="jp";
         disk_=std::make_unique<th04::Disk>(options_.archive,options_.content,options_.save,japanese,cooperative,setup_);
-        machine_=std::make_unique<th04::Machine>(cooperative?setup_.players:1);
+        machine_=std::make_unique<th04::Machine>(cooperative?setup_.players:1,setup_.challenge);
     }
     bool Tick(unsigned first,unsigned second,unsigned third) {
         const int result=machine_->Advance(first,second,third,frame_);
@@ -85,7 +86,7 @@ public:
 #ifdef EAGLER_PC98_ROOM
         if (options.room) {
             const auto& rules=options.room->Rules();
-            setup_={rules.players,rules.difficulty,rules.spares,rules.bombs,rules.loadouts};
+            setup_={rules.players,rules.difficulty,rules.spares,rules.bombs,rules.loadouts,rules.challenge?&th04::challenge:nullptr};
         }
 #endif
         Start();

@@ -15,6 +15,14 @@ const identity = bytes => ({
   sha256: createHash("sha256").update(bytes).digest("hex"),
 });
 
+function sdlLoader(functions, wasm) {
+  const bind = fn => `Module["_${fn}"]=wasmExports["${fn}"];`;
+  return Buffer.from(`export default function load(Module, wasmExports) {
+  ${functions.map(bind).join('\n  ')}
+  ${wasm ? `return new URL("${wasm}",import.meta.url);` : ''}
+}`);
+}
+
 function preloadFixture(game) {
   const files = [[`/${game}-fixture.dat`, 0, 4]];
   const layout = `sha256-${createHash("sha256").update(JSON.stringify(files)).digest("hex")}`;
@@ -95,19 +103,22 @@ addEventListener('message',event=>{switch(event.data.command){case 'resources': 
         payloads['shell.mjs'] = Buffer.from(`${directoryProtocolFixture(game)}
 import createModule from "./th09.mjs";
 createModule();`);
-        payloads['th09.mjs'] = Buffer.from('export default function load() { return new URL("th09.wasm", import.meta.url); }');
-        payloads['th09.wasm'] = wasmFixture(['th09_game_open', 'th09_peer_url_buffer', 'th09_peer_connect',
-          'th09_peer_state', 'th09_network_room_begin']);
+        const functions = ['th09_game_open', 'th09_peer_url_buffer', 'th09_peer_connect',
+          'th09_peer_state', 'th09_network_room_begin'];
+        payloads['th09.mjs'] = sdlLoader(functions, 'th09.wasm');
+        payloads['th09.wasm'] = wasmFixture(functions);
         payloads['version.json'] = Buffer.from(JSON.stringify({game, build: identity(payloads['th09.wasm']).sha256.slice(0, 24)}));
         payloads['manifest.json'] = Buffer.from(JSON.stringify({game, protocol: 'eagler-touhou/1', features: entry.features}));
       }
-      if (game === 'th08' || game === 'th10') {
+      if (['th075', 'th08', 'th10'].includes(game)) {
         const {wasm: name, loader} = sdlProgramFiles(game);
-        payloads['shell.mjs'] = Buffer.from(`${directoryProtocolFixture(game)}
+        const embedded = game === 'th075';
+        payloads['shell.mjs'] = Buffer.from(`${payloads['shell.mjs']}
 import createModule from "./${loader}";
-createModule(fetch("./${name}"));`);
-        payloads[loader] = Buffer.from(`export default function load() {} // ${variant}`);
-        payloads[name] = wasmFixture(programFunctions(game, variant));
+createModule(${embedded ? '' : `fetch("./${name}")`});`);
+        const functions = programFunctions(game, variant);
+        payloads[loader] = sdlLoader(functions, embedded ? name : undefined);
+        payloads[name] = wasmFixture(functions);
         const multiplayer = variant === 'multiplayer';
         payloads['manifest.json'] = Buffer.from(JSON.stringify({
           game, protocol: 'eagler-touhou/1', profile: multiplayer ? variant : 'production',

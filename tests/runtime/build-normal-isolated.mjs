@@ -1,5 +1,5 @@
 // Build the ordinary games with only the headers and sources available to them.
-// Use CMAKE_PREFIX_PATH for an isolated SDL3, SDL3_ttf and SDL3_image install.
+// Use CMAKE_PREFIX_PATH for an isolated SDL3, SDL3_ttf and SDL3_image and GLES SDKs.
 import {execFileSync} from 'node:child_process';
 import {cpSync, mkdtempSync, rmSync} from 'node:fs';
 import {tmpdir} from 'node:os';
@@ -19,7 +19,7 @@ for (const game of games) {
   try {
     const port = join(work, 'ports', game);
     for (const name of ['src', 'resources', 'CMakeLists.txt']) copy(join(root, 'ports', game, name), join(port, name));
-    for (const name of ['include', 'fonts', 'third_party/stb_vorbis']) copy(join(root, 'common', name), join(work, 'common', name));
+    for (const name of ['include', 'fonts', 'third_party/stb_vorbis', 'cmake/NativeGles.cmake', 'cmake/NativeCompiler.cmake']) copy(join(root, 'common', name), join(work, 'common', name));
     const build = join(work, 'build');
     execFileSync('cmake', ['-S', port, '-B', build, '-DTH_EXTERNAL_ASSETS=ON', '-DTH_ENABLE_NETPLAY=OFF',
       '-DTH_ENABLE_MULTIPLAYER_GAMEPLAY=OFF', '-DCMAKE_BUILD_TYPE=Release'], {stdio: 'inherit'});

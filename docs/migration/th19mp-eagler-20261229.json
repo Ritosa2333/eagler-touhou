@@ -1,0 +1,21 @@
+{
+  "schema": "eagler-touhou/source-fork/1",
+  "game": "th19mp",
+  "sourceKind": "monorepo-native-adapter",
+  "destination": "ports/th19-mp",
+  "commit": "fce3b21ef45655798b459f17631e1712c0085267",
+  "currentMode": "git-subtree",
+  "derivedFrom": {
+    "directory": "ports/th19",
+    "registration": "docs/migration/th19-eagler-20261104.json",
+    "sharedRuntime": "ports/th19/portable/sdl/Runtime.cmake",
+    "adapterCommit": "188327a0a199981cf63756ca6e327b4a74e666c4"
+  },
+  "subtree": {
+    "upstreamCommit": "fce3b21ef45655798b459f17631e1712c0085267",
+    "initialJoin": "f44c932eeed07434d5c1de1d1488c46e4636f5cb",
+    "initialSplit": "0cae288ef0a41ea7e162c4cb61842255eaa8d8c8",
+    "latestJoin": "f44c932eeed07434d5c1de1d1488c46e4636f5cb",
+    "currentSplit": "0cae288ef0a41ea7e162c4cb61842255eaa8d8c8"
+  }
+}

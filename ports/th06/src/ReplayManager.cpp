@@ -362,7 +362,7 @@ ChainCallbackResult ReplayManager::OnUpdateDemoHighPrio(ReplayManager *mgr)
     ReplayExtension::SetPlaybackFrame(g_GameManager.currentStage - 1, mgr->frameId);
     ApplyReplayExtensionFrame();
 #ifdef TH_ENABLE_MULTIPLAYER_GAMEPLAY
-    std::array<Netplay::FrameInput, TH06_MULTI_MAX_PLAYERS> multiplayerInputs{};
+    std::array<eagler::input::FrameInput, TH06_MULTI_MAX_PLAYERS> multiplayerInputs{};
     if (ReplayExtension::GetMultiplayerPlaybackFrame(
             g_GameManager.currentStage - 1, mgr->frameId,
             multiplayerInputs.data(), multiplayerInputs.size()))

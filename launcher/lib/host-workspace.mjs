@@ -1,11 +1,10 @@
 import { existsSync } from "node:fs";
 import { stat } from "node:fs/promises";
 import { resolve } from "node:path";
-import { DEFAULT_BUILD_GAMES, normalizeProductSelection } from "./product-selection.mjs";
+import { DEFAULT_BUILD_GAMES, FORMAL_PACKAGE_GAMES, normalizeProductSelection } from "./product-selection.mjs";
 import { PRODUCT_CONTENT } from "./content-definition.mjs";
 import { TH13_PREPARED_CONTENT_MARKERS } from "./th13-content-layout.mjs";
 import { hostConfigWarnings, readHostConfig } from "./host-config.mjs";
-import { verifyRuntimeRelease } from "./runtime-release.mjs";
 
 export const HOST_WORKSPACE_SCHEMA = "eagler-touhou/host-workspace/1";
 export const HOST_WORKSPACE_GAMES = DEFAULT_BUILD_GAMES;
@@ -56,6 +55,7 @@ async function preparedAlternativeReady(gameRoot, alternative, additionalMarkers
 
 export function hostWorkspacePaths(root, games) {
   const hostRoot = resolve(root);
+  const selected = normalizeProductSelection(games);
   const gamesRoot = resolve(hostRoot, "games");
   const distRoot = resolve(hostRoot, "dist");
   return Object.freeze({
@@ -68,7 +68,8 @@ export function hostWorkspacePaths(root, games) {
     importSite: resolve(distRoot, "import-site"),
     importPackages: resolve(distRoot, "import"),
     shared: resolve(hostRoot, "shared"),
-    games: Object.freeze(Object.fromEntries(normalizeProductSelection(games).map(game => [game, resolve(gamesRoot, game)]))),
+    games: Object.freeze(Object.fromEntries(selected.map(game => [game, resolve(gamesRoot, game)]))),
+    packageGames: Object.freeze(selected.filter(game => FORMAL_PACKAGE_GAMES.includes(game))),
   });
 }
 
@@ -78,12 +79,14 @@ export async function inspectHostWorkspace(root, { music = ["midi", "ogg"], game
   const modes = normalizeMusic(music);
   const hostConfig = await readHostConfig(layout.config);
   await requireDirectory(layout.runtimeRelease, "Runtime Release directory");
+  // The doctor can diagnose a fresh operator directory before parser dependencies are installed.
+  const { verifyRuntimeRelease } = await import("./runtime-release.mjs");
   const runtimeRelease = await verifyRuntimeRelease(layout.runtimeRelease, { requiredGames: games === undefined ? undefined : selected });
-  for (const game of selected) {
+  for (const game of layout.packageGames) {
     await requireDirectory(layout.games[game], `${game.toUpperCase()} game directory`);
   }
 
-  for (const game of selected) {
+  for (const game of layout.packageGames) {
     const declaration = PRODUCT_CONTENT[game]?.original;
     if (!declaration) throw new Error(`${game}: original-content input declaration is missing`);
     for (const name of declaration.files || []) {

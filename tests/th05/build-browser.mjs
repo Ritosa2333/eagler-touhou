@@ -1,14 +1,12 @@
 import {resolve} from 'node:path';
-import {pathToFileURL} from 'node:url';
+import {buildTh05Runtime} from '../../tools/build/th05-runtime.mjs';
 import {targets,root} from '../../tools/ports/inputs.mjs';
 
 const variant=process.argv.find(value=>value.startsWith('--variant='))?.slice(10)??'normal';
 if(!['normal','multiplayer'].includes(variant))throw Error('Choose one th05 variant');
 const [{directory}]=targets({game:'th05',variant});
 process.env.TH05_OUTPUT??='artifacts/test-runtime';
-const {compile,link,flags,out,emcc}=await import(pathToFileURL(resolve(root,directory,'scripts/build-eagler.mjs')));
-const objects=await compile();
-const probe=resolve(out,'objects/BrowserNativeTests.o');
+const {multiplayer} = variant === 'multiplayer' ? await import('../../ports/th05-mp/scripts/build-eagler.mjs') : {};
 const defines=[],options=[];
 if(variant==='multiplayer'){
  defines.push('-DTH05_MULTIPLAYER=1');
@@ -29,5 +27,9 @@ if(variant==='multiplayer'){
   options.push('-Wl,--wrap='+symbol);
  }
 }
-await emcc([...flags,...defines,'-fno-access-control','-c',resolve(import.meta.dirname,'BrowserNativeTests.cpp'),'-o',probe]);
-await link([...objects,probe,...options],true);
+await buildTh05Runtime(resolve(root,directory), multiplayer, {
+  source:resolve(import.meta.dirname,'BrowserNativeTests.cpp'),
+  inputs:[import.meta.filename],
+  flags:[...defines,'-fno-access-control'],
+  linkFlags:options,
+});

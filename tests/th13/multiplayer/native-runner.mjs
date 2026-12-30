@@ -45,6 +45,7 @@ export function executeNative({cases, build, report, sourceDigest, through, run}
         return {id: entry.id, passed: false, assertions: 0, evidence: missing};
       }
     }
+    const movementOnly = entry.movementOnly && !existsSync(assets);
     const cwd = join(run, entry.id);
     mkdirSync(cwd);
     const binary = join(build, entry.binary + (process.platform === 'win32' ? '.exe' : ''));
@@ -52,7 +53,7 @@ export function executeNative({cases, build, report, sourceDigest, through, run}
     const result = spawnSync(binary, [], {
       windowsHide: true, cwd, timeout, encoding: 'utf8', maxBuffer: 16 * 1024 * 1024,
       env: {...process.env, TH13_CASE_FILTER: entry.tests.join(','), TH13_NATIVE_RUN_DIR: cwd,
-        TH13_NATIVE_REPO_ROOT: outer, TH13_NATIVE_ASSET_ROOT: assets, TH13_NATIVE_FONT: font,
+        TH13_NATIVE_REPO_ROOT: outer, TH13_NATIVE_ASSET_ROOT: movementOnly ? '' : assets, TH13_NATIVE_FONT: font,
         TH13_NATIVE_REPLAY: openingReplay},
     });
     if (result.error) throw result.error;
@@ -63,6 +64,7 @@ export function executeNative({cases, build, report, sourceDigest, through, run}
     console.error(entry.id, passed ? 'PASS' : 'FAIL', totalAssertions, passed ? '' : cwd);
     const evidence = [binary, 'exit=' + result.status, 'elapsed_ms=' + (Date.now() - start),
       ...blocks.map(b => (b.failed ? 'not ok ' : 'ok ') + b.name + ' ' + b.assertions)];
+    if (movementOnly) evidence.push('movement-fixture');
     if (!passed) evidence.push(cwd, result.stderr.slice(-400));
     return {id: entry.id, passed, assertions: totalAssertions, evidence};
   });

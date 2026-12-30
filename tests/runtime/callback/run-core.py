@@ -26,10 +26,11 @@ def cases(game):
     result = {
         "bullet-live-prev": [tests / "bullet-live-prev-test.cpp"],
         "live-bullet-snapshot": [tests / "live-bullet-snapshot-test.cpp"],
-        "coalesced-restore": [HERE / "journal-coalesced-restore-test.cpp", JOURNAL],
-        "copy-backends": [HERE / "netplay-copy-backend-test.cpp", JOURNAL],
-        "sparse-pool": [HERE / "netplay-sparse-pool-test.cpp", JOURNAL],
-        "confirmed-prefix": [HERE / "netplay-confirmed-prefix-test.cpp", *CORE, JOURNAL],
+        "coalesced-restore": [shared / "journal-coalesced-restore-test.cpp", JOURNAL],
+        "copy-backends": [shared / "netplay-copy-backend-test.cpp", JOURNAL],
+        "sparse-pool": [shared / "sparse-pool-test.cpp", JOURNAL],
+        "confirmed-prefix": [shared / "netplay-confirmed-prefix-test.cpp", *CORE, JOURNAL],
+        "netplay-delivery": [HERE / "netplay-delivery-test.cpp", *CORE],
         "netplay-core": [HERE / "netplay-core-test.cpp", *CORE, NET / "NetplaySession.cpp"],
         "rollback-journal": [shared / "rollback-journal-test.cpp", JOURNAL],
         "snapshot-policy": [shared / "snapshot-policy-test.cpp", JOURNAL],
@@ -55,7 +56,7 @@ def native_cases(game):
     tests = ROOT / "tests" / game
     # LTO discards the unused device and rendering entry points. Replay tests
     # still compile the game's real Replay owner in both gameplay modes.
-    replay = ["-flto", tests / "replay-input-test.cpp", "src/ReplayManager.cpp"]
+    replay = ["-flto", tests / "replay-input-test.cpp", "src/ReplayManager.cpp", "src/Rng.cpp"]
     effects = "src/netplay/NetplaySideEffects.cpp"
     if game == "th06":
         replay.extend(["src/Gui.cpp", "src/ZunTimer.cpp", "src/Chain.cpp",
@@ -66,8 +67,18 @@ def native_cases(game):
             "multiplayer-resources": [*MULTIPLAYER, tests / "multiplayer-resources-test.cpp", "src/MultiplayerResources.cpp"],
         }
     else:
-        replay.append("src/pbg4/Lzss.cpp")
-        local = {"lzss": [tests / "lzss-test.cpp", "src/pbg4/Lzss.cpp"]}
+        replay.extend(["-Ivendored/SDL_image/include", "src/pbg4/Lzss.cpp", "src/GameManager.cpp",
+                       "src/Supervisor.cpp", "src/Chain.cpp"])
+        local = {
+            "lzss": [tests / "lzss-test.cpp", "src/pbg4/Lzss.cpp"],
+            "missile": [*MULTIPLAYER, "-flto", tests / "missile-test.cpp", "src/Player.cpp", "src/Rng.cpp"],
+            "texture": [*MULTIPLAYER, "-flto", "-Ivendored/SDL_image/include", "-Ivendored/SDL_ttf/include",
+                        tests / "texture-test.cpp", "src/AnmManager.cpp", "src/AnmVm.cpp",
+                        "src/TextHelper.cpp", "src/Localization.cpp"],
+        }
+    replay_mp = [*MULTIPLAYER, *replay, effects, INPUT]
+    if game == "th07":
+        replay_mp.append("src/MultiplayerResources.cpp")
     practice = ROOT / "tests/practice"
     portable = ["-Iportable/include", "-Iportable/generated"]
     if game == "th06":
@@ -85,14 +96,19 @@ def native_cases(game):
         "cooperative-rules": [
             "-flto", "-DTH_ENABLE_MULTIPLAYER_GAMEPLAY", HERE / "cooperative-rules-test.cpp",
             "src/ItemManager.cpp", "src/MultiplayerResources.cpp", "src/GameManager.cpp",
-            "src/Chain.cpp", "src/Rng.cpp", "src/ReplayExtension.cpp", "src/PracticeRuntimeStub.cpp",
+            "src/Chain.cpp", "src/Rng.cpp", "src/ReplayExtension.cpp",
             "src/multiplayer/GameplaySession.cpp", JOURNAL, INPUT,
-            *(["-DTEST_TH06", "src/ZunTimer.cpp"] if game == "th06" else []),
+            *(["-DTEST_TH06", "src/ZunTimer.cpp", "src/PracticeRuntimeStub.cpp"] if game == "th06" else [
+                "-I", COMMON / "third_party/imgui", "-Ivendored/SDL_image/include",
+                tests / "practice-stocks.cpp", "src/ReplayManager.cpp",
+            ]),
         ],
         "eagx-round-trip": ["-flto", ROOT / "tests/replay/eagx-round-trip.cpp",
                             ROOT / "tests/replay/eagx-stdio.cpp", *(["-DTEST_TH06"] if game == "th06" else [])],
         "replay-ordinary": replay,
-        "replay-multiplayer": [*MULTIPLAYER, *replay, effects, INPUT],
+        "replay-local": ["-DTH_ENABLE_MULTIPLAYER_GAMEPLAY", *replay,
+                         *(["src/MultiplayerResources.cpp"] if game == "th07" else [])],
+        "replay-multiplayer": replay_mp,
         "replay-compatibility": [*MULTIPLAYER, "-flto", HERE / "replay-compatibility-test.cpp", "src/ReplayExtension.cpp"],
         "netplay-input": [*MULTIPLAYER, tests / "netplay-input-test.cpp", INPUT],
         "netplay-side-effects": [tests / "netplay-side-effects-test.cpp", effects],

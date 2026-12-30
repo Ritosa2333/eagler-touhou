@@ -21,6 +21,16 @@ test('an ordinary fix schedules its independently maintained MP source', () => {
   assert(affected.includes(mp));
   assert(!affected.includes(workspace.repositories.th20));
 });
+test('launcher-owned disk and layout inputs also schedule the actual game sources', () => {
+  for (const [file, owners] of [
+    ['pc98-disk-blocks', ['th04']], ['th03-brotli', ['th03']], ['th05-audio-layout', ['th05', 'th05mp']],
+  ]) {
+    const changes = ['launcher/lib/' + file + '.mjs'];
+    assert.deepEqual(affectedComponents(changes, workspace, builds),
+      ['launcher', ...owners.map(key => workspace.repositories[key])].sort());
+    assert.equal(frontendAffected(changes), true);
+  }
+});
 test('game tests select their source owners across both modes and test layouts', () => {
   for (const [file, ...owners] of [
     ['tests/netplay/th02/native-coop-peers.test.mjs', 'ports/th02'],
@@ -93,13 +103,17 @@ test('native launcher work selects platform tests even without a Web change', ()
 });
 
 test('the two th11 Web builds embed touch fonts from the native launcher', () => {
-  for (const file of ['native/assets/fonts/OFL-NotoSansJP.txt', 'native/assets/fonts/touch-sc-700.ttf']) {
-    const plan = planChecks([file], workspace, builds);
+  for (const file of ['touch-jp-600.ttf', 'touch-jp-700.ttf', 'touch-sc-600.ttf', 'touch-sc-700.ttf',
+    'OFL-NotoSansJP.txt', 'OFL-NotoSansSC.txt']) {
+    const plan = planChecks(['native/assets/fonts/' + file], workspace, builds);
     assert(plan.platform);
     assert.deepEqual(plan.games, ['th11']);
     assert.deepEqual(plan.affected, ['launcher', 'ports/th11', 'ports/th11-mp']);
     assert(requiredJobs(plan, true).includes('source-contracts'));
   }
+  const other = planChecks(['native/assets/fonts/touch-jp-400.ttf'], workspace, builds);
+  assert(other.platform);
+  assert.deepEqual(other.games, []);
 });
 
 test('PC-98 fixtures, packaged save isolation, and guides reach their actual jobs', () => {
@@ -115,4 +129,13 @@ test('source configuration changes reach frontend and game checks', () => {
     assert.equal(frontendAffected([input]), true, input);
     assert.deepEqual(affectedComponents([input], workspace, builds), affectedComponents(null, workspace, builds), input);
   }
+});
+
+test('room transport and packaged save isolation reach required checks', () => {
+  const required = (file, integration = true) => requiredJobs(planChecks([file], workspace, builds), integration);
+  assert(required('services/relay/src/server.mjs').includes('native-udp'));
+  assert(required('common/netplay/Room.cpp').includes('native-udp'));
+  assert(!required('tests/th12/inputs.mjs').includes('native-udp'));
+  assert(!required('ports/th12/CMakeLists.txt').includes('web-runtime'));
+  assert(required('ports/th12/CMakeLists.txt', false).includes('web-runtime'));
 });
