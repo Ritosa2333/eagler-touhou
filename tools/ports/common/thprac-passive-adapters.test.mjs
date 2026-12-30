@@ -32,7 +32,8 @@ bool passive_pointer(float x,float y){return !popup&&x>=400&&y>=200;}
 void mouse(int t,float x,float y){ui.push_back({t,0,x,y});}
 void cancel_pointer(){ui.push_back({3,0,0,0});}
 }
-namespace browser{namespace ThpracUi=::${name}::ThpracUi;}namespace th15::sdl{}
+namespace browser{namespace ThpracUi=::${name}::ThpracUi;}namespace th15::sdl{} namespace th17::sdl{}
+std::optional<int> imgui_touch;
 ${body}
 void send(unsigned t,int id,float x,float y){${entry}(t,id,x,y);}
 void reset(){practice_pointers.reset();game.clear();ui.clear();popup=false;}
@@ -45,7 +46,7 @@ void check(){
  reset();popup=true;send(0,1,.8f,.6f);send(1,1,.9f,.8f);send(2,1,.9f,.8f);assert(game.empty()&&ui.size()==3);
  reset();send(0,1,.8f,.6f);send(0,2,.2f,.8f);send(1,2,.8f,.6f);send(2,1,.8f,.6f);send(2,2,.85f,.65f);assert(game.size()==3&&game[0].id==2&&game[2].id==2&&ui.size()==2);
  reset();send(0,1,.8f,.6f);send(0,1,.2f,.8f);send(1,1,.8f,.6f);assert(game.size()==2&&ui.empty());
-${entry==='th15_touch'?`
+${entry.endsWith('_touch')?`
  // Cancelling a pending tracker tap must leave the other finger's tap intact.
  reset();send(0,7,.8f,.6f);send(0,9,.8f,.6f);send(3,7,0,0);
  assert(game.size()==1&&game[0].type==3&&game[0].id==7&&ui.empty());
@@ -62,13 +63,13 @@ ${entry==='th15_touch'?`
 test('all normal and multiplayer SDL adapters restore passive tracker drags',{timeout:120000},t=>{
  const out=mkdtempSync(resolve(tmpdir(),'thprac-passive-'));
  t.after(()=>rmSync(out,{recursive:true,force:true}));
- let source='#include <eagler/thprac/PracticePointer.hpp>\n#include <vector>\n#include <cmath>\n#include <cassert>\n#include <cstdio>\n#define TH_ENABLE_THPRAC 1\n#define EMSCRIPTEN_KEEPALIVE\n';const names=[];
- for(const game of ['th08','th08-mp','th10','th10-mp','th11','th11-mp','th15','th15-mp']){
-  const type=game.slice(0,4),file=type==='th11'?'Application.cpp':type==='th15'?'BrowserRuntime.cpp':'GameHost.cpp';
+ let source='#include <eagler/thprac/PracticePointer.hpp>\n#include <vector>\n#include <optional>\n#include <cmath>\n#include <cassert>\n#include <cstdio>\n#define TH_ENABLE_THPRAC 1\n#define EMSCRIPTEN_KEEPALIVE\n';const names=[];
+ for(const game of ['th08','th08-mp','th10','th10-mp','th11','th11-mp','th15','th15-mp','th17','th17-mp']){
+  const type=game.slice(0,4),file=type==='th11'?'Application.cpp':(type==='th15'||type==='th17')?'BrowserRuntime.cpp':'GameHost.cpp';
   const text=readFileSync(resolve(repo,'ports',game,'web/cpp/sdl',file),'utf8');
-  const startText=type==='th08'?'void pointer(int type':type==='th10'?'void touch(int type':type==='th11'?'void touch_event(':'EMSCRIPTEN_KEEPALIVE void th15_touch(unsigned type';
+  const startText=type==='th08'?'void pointer(int type':type==='th10'?'void touch(int type':type==='th11'?'void touch_event(':'EMSCRIPTEN_KEEPALIVE void '+type+'_touch(unsigned type';
   const a=text.indexOf(startText);assert.ok(a>=0,game);const open=text.indexOf('{',a);let level=1,b=open+1;while(level&&b<text.length){if(text[b]==='{')level++;else if(text[b]==='}')level--;b++;}assert.equal(level,0,game);
-  const name='route_'+game.replace('-','_');names.push(name);source+=fixture(name,text.slice(a,b),type==='th08'?'pointer':type==='th10'?'touch':type==='th11'?'touch_event':'th15_touch');
+  const name='route_'+game.replace('-','_');names.push(name);source+=fixture(name,text.slice(a,b),type==='th08'?'pointer':type==='th10'?'touch':type==='th11'?'touch_event':type+'_touch');
  }
  source+='int main(){'+names.map(n=>n+'::check();').join('')+'}\n';
  writeFileSync(resolve(out,'adapters.cpp'),source);writeFileSync(resolve(out,'CMakeLists.txt'),`cmake_minimum_required(VERSION 3.20)\nproject(passive_adapters LANGUAGES CXX)\nadd_executable(adapters adapters.cpp)\ntarget_compile_features(adapters PRIVATE cxx_std_17)\nset_target_properties(adapters PROPERTIES RUNTIME_OUTPUT_DIRECTORY_RELEASE "\${CMAKE_BINARY_DIR}")\ntarget_include_directories(adapters PRIVATE "${resolve(repo,'common/include').replaceAll('\\','/')}")\nif(MSVC)\ntarget_compile_options(adapters PRIVATE /UNDEBUG)\nelse()\ntarget_compile_options(adapters PRIVATE -UNDEBUG)\nendif()\n`);

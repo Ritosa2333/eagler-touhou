@@ -121,6 +121,39 @@ TEST(touch_cancel_and_reset_have_distinct_control_semantics) {
     CHECK(!after_reset.keys[40]);
 }
 
+TEST(touch_cancelled_contact_preserves_drag_without_arming_a_double_tap) {
+    TouchController t;
+    t.two_finger = t.double_tap = true;
+    const auto s = play_state();
+    drag(t, s);
+    t.pointer(0, 2, .8f, .5f, 11, s, false);
+    CHECK(t.sample(s, 12, false, false).keys[16]);
+    t.pointer(3, 2, 0, 0, 13, s, false);
+    t.pointer(2, 2, .8f, .5f, 14, s, false);
+    t.pointer(1, 1, .65f, .6f, 15, s, false);
+    auto moved = t.sample(s, 16, false, false);
+    CHECK(!moved.keys[16]);
+    CHECK(moved.motion && moved.x > 90);
+    t.pointer(0, 2, .8f, .5f, 17, s, false);
+    CHECK(!t.sample(s, 18, false, false).keys[88]);
+    t.pointer(2, 2, .8f, .5f, 19, s, false);
+    t.pointer(0, 3, .8f, .5f, 20, s, false);
+    t.pointer(3, 1, 0, 0, 21, s, false);
+    auto bomb = t.sample(s, 22, false, false);
+    CHECK(!bomb.motion && bomb.keys[88]);
+}
+
+TEST(touch_interrupted_menu_action_does_not_confirm_or_escape) {
+    TouchController t;
+    TouchState menu;
+    t.pointer(0, 1, .5f, .5f, 1, menu, false);
+    t.pointer(0, 2, .5f, .5f, 2, menu, false);
+    t.pointer(3, 2, 0, 0, 3, menu, false);
+    t.pointer(2, 1, .5f, .5f, 4, menu, false);
+    const auto out = t.sample(menu, 5, false, false);
+    CHECK(!out.keys[90] && !out.keys[27]);
+}
+
 TEST(touch_unlimited_reports_unlimited_motion) {
     TouchController touch;
     touch.unlimited = true;

@@ -863,6 +863,7 @@ export declare const PRODUCT_GAMES: Readonly<{
         musicRuntime: Readonly<{
             localOggConfigureMode: "runtime-selection";
         }>;
+        touchCancelById: true;
         touchFire: Readonly<{
             readonly mode: "toggle";
             readonly labelKey: "touch.tapToggle";
@@ -978,6 +979,7 @@ export declare const PRODUCT_GAMES: Readonly<{
         musicRuntime: Readonly<{
             localOggConfigureMode: "runtime-selection";
         }>;
+        touchCancelById: true;
         touchFire: Readonly<{
             readonly mode: "toggle";
             readonly labelKey: "touch.tapToggle";
@@ -1071,6 +1073,7 @@ export declare const PRODUCT_GAMES: Readonly<{
         musicRuntime: Readonly<{
             localOggConfigureMode: "runtime-selection";
         }>;
+        touchCancelById: true;
         touchFire: Readonly<{
             mode: "toggle";
             labelKey: "touch.tapToggle";

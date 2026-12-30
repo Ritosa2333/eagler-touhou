@@ -743,6 +743,7 @@ export const PRODUCT_GAMES = Object.freeze({
         runtime: "./runtime/th13/th13.html",
         musicCapabilities: Object.freeze({ midi: false }),
         musicRuntime: Object.freeze({ localOggConfigureMode: "runtime-selection", requiresCompleteOgg: true }),
+        touchCancelById: true,
         touchFire: TOGGLE_TOUCH_FIRE,
         support: Object.freeze({
             highRefreshRate: false,
@@ -876,6 +877,7 @@ export const PRODUCT_GAMES = Object.freeze({
         runtime: "./runtime/th15/th15.html",
         musicCapabilities: Object.freeze({ midi: false }),
         musicRuntime: Object.freeze({ localOggConfigureMode: "runtime-selection" }),
+        touchCancelById: true,
         touchFire: TOGGLE_TOUCH_FIRE,
         thpracExtraFunctionKeys: Object.freeze(["U"]),
         support: Object.freeze({ highRefreshRate: true,
@@ -982,6 +984,7 @@ export const PRODUCT_GAMES = Object.freeze({
         runtime: "./runtime/th17/th17.html",
         musicCapabilities: Object.freeze({midi: false}),
         musicRuntime: Object.freeze({localOggConfigureMode: "runtime-selection"}),
+        touchCancelById: true,
         touchFire: TOGGLE_TOUCH_FIRE,
         support: Object.freeze({highRefreshRate: false, sourceRepository: "https://github.com/Goan114/eagler-touhou"}),
         runtimeFileLayout: "directory", requiredShared: Object.freeze(["/msgothic.ttc", "/unifont.otf"]),

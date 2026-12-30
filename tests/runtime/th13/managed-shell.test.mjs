@@ -69,6 +69,11 @@ for (const {variant, entry} of variants) {
     await send('direct-touch', down);
     assert.deepEqual(calls, [['_th13_touch', 0, 7, .5, .5]]);
     calls.length = 0;
+    await send('touch-cancel', {id: -1000001});
+    await send('direct-touch', {type: 'cancel', id: 7});
+    assert.deepEqual(calls, [['_th13_touch', 3, -1000001, 0, 0], ['_th13_touch', 3, 7, 0, 0]]);
+    calls.length = 0;
+    await send('touch-cancel', {id: 2 ** 32 + 7});
     await send('direct-touch', {...down, x: NaN});
     document.hidden = true;
     await send('direct-touch', down);
@@ -88,12 +93,21 @@ for (const {variant, entry} of variants) {
   check('managed pointer cancellation releases only the cancelled finger', async t => {
     const {calls, canvas, practice} = await start(t, {touchEnabled: true});
     calls.length = 0;
-    const cancel = pointerId => canvas.dispatchEvent(Object.assign(new Event('pointercancel'), {
+    const pointer = (type, pointerId) => canvas.dispatchEvent(Object.assign(new Event(type), {
       pointerType: 'touch', pointerId, clientX: 420, clientY: 280,
     }));
-    cancel(22);
-    if (variant === 'normal') { practice.open = true; cancel(23); }
-    assert.deepEqual(calls, [['_th13_touch', 2, 22, .5, .5]]);
+    pointer('pointerdown', 21);
+    pointer('pointerdown', 22);
+    pointer('pointercancel', 22);
+    pointer('lostpointercapture', 22);
+    pointer('pointerup', 22);
+    pointer('pointermove', 21);
+    pointer('lostpointercapture', 21);
+    if (variant === 'normal') { practice.open = true; pointer('pointerdown', 23); pointer('pointercancel', 23); }
+    assert.deepEqual(calls, [
+      ['_th13_touch', 0, 21, .5, .5], ['_th13_touch', 0, 22, .5, .5], ['_th13_touch', 3, 22, 0, 0],
+      ['_th13_touch', 1, 21, .5, .5], ['_th13_touch', 3, 21, 0, 0],
+    ]);
   });
 
   check('managed frame callback reports the actual SDL audio queue', async t => {

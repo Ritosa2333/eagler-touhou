@@ -143,8 +143,10 @@ test('TH02 cancelled contacts do not complete a menu tap', () => {
   ios.iosEvent('directSurface', 'touchcancel', [contact]);
   assert.deepEqual(ios.sent.map(x => x.type ?? x.command), ['down', 'touch-cancel']);
 });
-test.each(['pointercancel', 'lostpointercapture', 'touchcancel'])('TH15 %s retires just the matching finger', reason => {
-  const ios = reason === 'touchcancel', f = fixture({game: 'th15', ios});
+const contactGames = ['th13', 'th15', 'th17'];
+const cancellations = ['pointercancel', 'lostpointercapture', 'touchcancel'];
+test.each(contactGames.flatMap(game => cancellations.map(reason => [game, reason])))('%s %s retires just the matching finger', (game, reason) => {
+  const ios = reason === 'touchcancel', f = fixture({game, ios});
   const send = (type, id) => {
     if (ios) f.iosEvent('directSurface', type, [{identifier: id, clientX: 210, clientY: 320}]);
     else f.pointer('directSurface', type, {pointerId: id});
@@ -159,8 +161,8 @@ test.each(['pointercancel', 'lostpointercapture', 'touchcancel'])('TH15 %s retir
     ['move', -1000000], ['down', -1000002], ['up', -1000002], ['up', -1000000],
   ]);
 });
-test('TH15 resize retires the whole old gesture before the next frame-relative press', () => {
-  const f = fixture({game: 'th15'});
+test.each(contactGames)('%s resize retires the whole old gesture before the next frame-relative press', game => {
+  const f = fixture({game});
   f.pointer('directSurface', 'pointerdown');
   env.window.dispatchEvent(new env.window.Event('resize')); // unchanged frame
   f.pointer('directSurface', 'pointermove');
@@ -173,7 +175,7 @@ test('TH15 resize retires the whole old gesture before the next frame-relative p
   ]);
   assert.equal(f.sent.at(-1).x, 1 / 3);
   f.pointer('directSurface', 'pointerup');
-  // A released first tap is still armed in older TH15 packages.
+  // A released first tap is still armed in older packages.
   f.elements.frame.getBoundingClientRect = () => ({left: 10, top: 20, width: 400, height: 600});
   env.window.dispatchEvent(new env.window.Event('resize'));
   assert.equal(f.sent.at(-1).command, 'touch-cancel');

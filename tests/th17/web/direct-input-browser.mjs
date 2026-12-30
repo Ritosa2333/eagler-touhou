@@ -22,9 +22,10 @@ export async function checkDirectInput(frame,epoch=7){
    bridge.submit({...message,type:'up'});
    const burstReads=reads;
    bridge.submit({protocol:message.protocol,game:message.game,epoch,command:'touch-controls',bombSerial:42});
-   bridge.submit({...message,command:'touch-cancel'});
+   const cancel={protocol:message.protocol,game:message.game,epoch,command:'touch-cancel'};
+   bridge.submit(cancel);
    // Native canvas delivery shares geometry with the hosted carrier.
-   const pointer=type=>new PointerEvent(type,{pointerId:92,pointerType:'touch',clientX:261,clientY:213,bubbles:true,cancelable:true});
+   const pointer=(type,pointerId=92)=>new PointerEvent(type,{pointerId,pointerType:'touch',clientX:261,clientY:213,bubbles:true,cancelable:true});
    canvas.dispatchEvent(pointer('pointerdown'));
    window.dispatchEvent(pointer('pointermove'));
    window.dispatchEvent(pointer('pointerup'));
@@ -35,8 +36,22 @@ export async function checkDirectInput(frame,epoch=7){
    await new Promise(done=>requestAnimationFrame(()=>requestAnimationFrame(done)));
    const acrossFrames=reads;
    bridge.submit({...message,type:'move'});
-   return {schema:bridge.schema,rejected,calls,controls,burstReads,nativeReads,
-    finalReads,acrossFrameReads:reads-acrossFrames,frameAdvanced,first:[(.5*innerWidth-11)/500,(.5*innerHeight-13)/400]};
+   const acrossFrameReads=reads-acrossFrames,offset=calls.length;
+   // Invalid IDs must not truncate to another active finger or reset the gesture.
+   for(const id of [null,1.5,2**32+92])bridge.submit({...cancel,id});
+   bridge.submit({...cancel,id:-1000001});
+   bridge.submit({...message,type:'cancel'});
+   canvas.dispatchEvent(pointer('pointerdown'));
+   canvas.dispatchEvent(pointer('pointerdown',93));
+   window.dispatchEvent(pointer('pointercancel',93));
+   window.dispatchEvent(pointer('lostpointercapture',93));
+   window.dispatchEvent(pointer('pointerup',93));
+   window.dispatchEvent(pointer('pointermove'));
+   window.dispatchEvent(pointer('lostpointercapture'));
+   window.dispatchEvent(pointer('pointerup'));
+   const interrupted=calls.splice(offset);
+   return {schema:bridge.schema,rejected,calls,interrupted,controls,burstReads,nativeReads,
+    finalReads,acrossFrameReads,frameAdvanced,first:[(.5*innerWidth-11)/500,(.5*innerHeight-13)/400]};
   }finally{
    Module._th17_touch=original.touch;Module._th17_touch_cancel=original.cancel;
    Module._th17_touch_controls=original.controls;Module._th17_touch_stick=original.stick;
@@ -55,6 +70,9 @@ export async function checkDirectInput(frame,epoch=7){
  assert.deepEqual(result.calls[121],[2,91,...result.first]);
  assert.deepEqual(result.calls[122],['cancel']);
  assert.deepEqual(result.calls.slice(123,126),[[0,92,.5,.5],[1,92,.5,.5],[2,92,.5,.5]]);
+ assert.deepEqual(result.interrupted,[
+  [3,-1000001,0,0],[3,91,0,0],[0,92,.5,.5],[0,93,.5,.5],[3,93,0,0],[1,92,.5,.5],[3,92,0,0],
+ ],'cancellation consumes one contact without releasing the other or synthesizing a tap');
  assert.equal(result.controls.length,1);
  assert.equal(result.controls[0][3],42,'Bomb serial crosses the carrier once');
 }
