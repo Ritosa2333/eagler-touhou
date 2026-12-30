@@ -66,6 +66,7 @@ extern "C" int th15_mp_replay_save();
 #endif
 namespace th15::sdl {
 namespace {
+touhou::input::TouchController gestures;
 std::unique_ptr<ApplicationState> app;
 std::string last_error;
 double host_now_ms(){
@@ -107,9 +108,16 @@ void filter_replay_input(ReplaySelection& selection,GameInput& input){
   editing=state.phase==12;visible=state.age.current>=10;
   if(editing||(state.phase==11&&state.age.current>=10))slot=state.menu.cursor;
  }
- const auto notice=selection.Filter(slot,editing,input,[]{
+ bool captured=false;
+#if defined(EAGLER_WEB_ROOM_HUD) || defined(EAGLER_NATIVE_TOUCH)
+ captured=eagler::overlay::RoomChatCapturesKeyboard();
+#endif
+#ifdef EAGLER_NATIVE_TOUCH
+ captured|=eagler::touch::CapturesInput();
+#endif
+ const auto notice=selection.FilterWithTouch(slot,editing,input,[]{
   return eagler::replay::SdlRecording{paths::save("replay"),"th15mp_"};
- },visible);
+ },visible,gestures,captured);
  if(notice==ReplaySelection::Notice::Prompt||notice==ReplaySelection::Notice::Changed)app->refresh_room_replays();
  replay_notice(notice,slot);
 }
@@ -164,6 +172,7 @@ bool mp_write_replay(const u8* bytes,std::size_t size,int slot=-1){
  Recording files{paths::save("replay"),"th15mp_"};
  const auto saved=slot<0?files.Save(mp_replay_path,slot,bytes,size):
                          mp_selection.Save(files,mp_replay_path,slot,bytes,size);
+ if(slot>=0)gestures.cancel();
  if(slot>=0&&saved!=Recording::Result::Saved){
   replay_notice(saved==Recording::Result::Changed?ReplaySelection::Notice::Changed:ReplaySelection::Notice::Failed,slot);
   return false;
@@ -339,7 +348,6 @@ bool mp_tick(u32 held,bool physical=true,bool forward=true){
 #endif
 struct Key {const char* code;const char* sdl;u32 scan,vk;bool hosted=false;SDL_Scancode native=SDL_SCANCODE_UNKNOWN;};
 #include "../../../portable/input/KeyboardMap.inc"
-touhou::input::TouchController gestures;
 eagler::thprac::PracticePointer practice_pointers;
 #if TH15_MULTIPLAYER
 struct LiveCadence:PracticeCadence {static constexpr double interval=1./60.;};
