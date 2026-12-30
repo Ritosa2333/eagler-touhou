@@ -19,6 +19,7 @@
 #define MINIAUDIO_IMPLEMENTATION
 #include "../../../portable/sdl/third_party/miniaudio.h"
 #include "AudioDevice.hpp"
+#include <eagler/audio/MiniaudioSeek.hpp>
 #include <eagler/audio/SdlPlayback.hpp>
 #include <cmath>
 #ifdef __EMSCRIPTEN__
@@ -78,7 +79,7 @@ struct AudioDevice::Impl final:MusicCommandOutput {
  bool prepare_music(i32,const std::string& wave)override{return owner.prepare_music(wave);}
  bool cached_music(i32 slot)override{return slot>=0&&slot<i32(commands.prepared.size())&&owner.music_file(commands.prepared[slot]);}
  void stop_music_stream(bool)override{owner.stop_music();}
- void rewind_music_stream()override{const MixerLock lock(stream);if(auto* v=current())ma_sound_seek_to_pcm_frame(&v->sound,0);}
+ void rewind_music_stream()override{const MixerLock lock(stream);if(auto* v=current())eagler::audio::SeekVoice(&v->sound,0);}
  bool load_music(const std::string&,i32 index)override{selected_track=index;auto* t=layout.track(u32(index));return t&&owner.prepare_music(t->filename);}
  void select_music(i32 index)override{selected_track=index;}
  i32 fill_music(bool,bool)override{return selected_track>=0&&u32(selected_track)<music_cache.size()&&music_cache[selected_track]?0:-1;}
@@ -133,13 +134,13 @@ bool AudioDevice::prepare_music(const std::string& value){
 bool AudioDevice::music_file(const std::string& value){if(!prepare_music(value))return false;return music(impl->layout.original_index(wave_name(value)));}
 bool AudioDevice::music(i32 index){
  if(!music_enabled){stop_music();return true;}
- auto& a=*impl;if(!a.ready)return false;if(index<0){stop_music();return true;}const auto* track=a.layout.track(u32(index));if(!track){error="Music index outside TH17 table";return false;}if(!prepare_music(track->filename))return false;const MixerLock lock(a.stream);stop_music();a.track=a.selected_track=index;auto* voice=a.current();if(!voice)return true;ma_sound_seek_to_pcm_frame(&voice->sound,0);refresh_volume();ma_sound_start(&voice->sound);return true;
+ auto& a=*impl;if(!a.ready)return false;if(index<0){stop_music();return true;}const auto* track=a.layout.track(u32(index));if(!track){error="Music index outside TH17 table";return false;}if(!prepare_music(track->filename))return false;const MixerLock lock(a.stream);stop_music();a.track=a.selected_track=index;auto* voice=a.current();if(!voice)return true;eagler::audio::SeekVoice(&voice->sound,0);refresh_volume();ma_sound_start(&voice->sound);return true;
 }
-void AudioDevice::stop_music(){auto& a=*impl;const MixerLock lock(a.stream);if(auto* voice=a.current()){ma_sound_stop(&voice->sound);ma_sound_seek_to_pcm_frame(&voice->sound,0);}a.track=-1;a.fade=a.fade_total=0;a.music_paused=false;}
+void AudioDevice::stop_music(){auto& a=*impl;const MixerLock lock(a.stream);if(auto* voice=a.current()){ma_sound_stop(&voice->sound);eagler::audio::SeekVoice(&voice->sound,0);}a.track=-1;a.fade=a.fade_total=0;a.music_paused=false;}
 void AudioDevice::fade_music(i32 frames){auto& a=*impl;const MixerLock lock(a.stream);a.fade=a.fade_total=std::max(0,frames);if(!frames)if(auto* voice=a.current())ma_sound_stop(&voice->sound);}
 void AudioDevice::pause_music(bool value){auto& a=*impl;const MixerLock lock(a.stream);auto* voice=a.current();if(!voice||a.music_paused==value)return;a.music_paused=value;if(value)ma_sound_stop(&voice->sound);else ma_sound_start(&voice->sound);}
-bool AudioDevice::seek_music(double seconds){if(!music_enabled)return true;auto& a=*impl;const MixerLock lock(a.stream);auto* voice=a.current();const auto* track=a.layout.track(u32(a.track));if(!track||!std::isfinite(seconds)||seconds<0||seconds>double(UINT64_MAX)/track->rate){error="Invalid music seek";return false;}if(!voice)return true;u64 frame=u64(seconds*track->rate);if(frame>=track->frames())frame=track->loop_frame()+(frame-track->loop_frame())%(track->frames()-track->loop_frame());return ma_sound_seek_to_pcm_frame(&voice->sound,frame)==MA_SUCCESS;}
-bool AudioDevice::current_music(std::string& wave,double& seconds){auto& a=*impl;const MixerLock lock(a.stream);auto* voice=a.current();const auto* track=a.layout.track(u32(a.track));if(!voice||!track){wave.clear();seconds=0;return true;}ma_uint64 cursor=0;if(ma_sound_get_cursor_in_pcm_frames(&voice->sound,&cursor)!=MA_SUCCESS)return false;wave=track->filename;seconds=double(cursor)/track->rate;return true;}
+bool AudioDevice::seek_music(double seconds){if(!music_enabled)return true;auto& a=*impl;const MixerLock lock(a.stream);auto* voice=a.current();const auto* track=a.layout.track(u32(a.track));if(!track||!std::isfinite(seconds)||seconds<0||seconds>double(UINT64_MAX)/track->rate){error="Invalid music seek";return false;}if(!voice)return true;u64 frame=u64(seconds*track->rate);if(frame>=track->frames())frame=track->loop_frame()+(frame-track->loop_frame())%(track->frames()-track->loop_frame());return eagler::audio::SeekVoice(&voice->sound,frame)==MA_SUCCESS;}
+bool AudioDevice::current_music(std::string& wave,double& seconds){auto& a=*impl;const MixerLock lock(a.stream);auto* voice=a.current();const auto* track=a.layout.track(u32(a.track));if(!voice||!track){wave.clear();seconds=0;return true;}if(eagler::audio::VoicePosition(&voice->sound,track->rate,seconds)!=MA_SUCCESS)return false;wave=track->filename;return true;}
 void AudioDevice::refresh_volume(){auto& a=*impl;const MixerLock lock(a.stream);if(auto* voice=a.current()){const i32 base=a.fade_total?i32(i64(a.fade)*5000/a.fade_total)-5000:0;ma_sound_set_volume(&voice->sound,music_enabled?amplitude(adjusted_music_volume(base,music_volume)):0.f);}}
 bool AudioDevice::queue_music(i32 code,i32 value,const std::string& text){if(!impl->commands.enqueue(code,value,text)){error=impl->commands.error;return false;}return true;}
 bool AudioDevice::queue_music_track(i32 slot,const std::string& stem){if(!impl->commands.preload_track(slot,stem)){error=impl->commands.error;return false;}return true;}
@@ -160,7 +161,7 @@ void AudioDevice::suspend(bool value){auto& a=*impl;{const MixerLock lock(a.stre
 bool AudioDevice::sound_available(u32 id)const{return id<impl->sounds.size()&&impl->sounds[id]!=nullptr;}
 bool AudioDevice::sound_playing(u32 id){const MixerLock lock(impl->stream);auto* voice=impl->voice(id);return voice&&(web_sfx::contains(&voice->sound)?web_sfx::playing(&voice->sound):ma_sound_is_playing(&voice->sound));}
 void AudioDevice::sound_stop(u32 id){const MixerLock lock(impl->stream);if(auto* voice=impl->voice(id)){web_sfx::stop(&voice->sound);ma_sound_stop(&voice->sound);}}
-void AudioDevice::sound_position(u32 id,u32 frame){const MixerLock lock(impl->stream);if(auto* voice=impl->voice(id)){web_sfx::seek(&voice->sound,frame,44100);ma_sound_seek_to_pcm_frame(&voice->sound,frame);}}
+void AudioDevice::sound_position(u32 id,u32 frame){const MixerLock lock(impl->stream);if(auto* voice=impl->voice(id)){web_sfx::seek(&voice->sound,frame,44100);eagler::audio::SeekVoice(&voice->sound,frame);}}
 void AudioDevice::sound_pan(u32 id,i32 value){const MixerLock lock(impl->stream);if(auto* voice=impl->voice(id)){const float pan=pan_balance(value);web_sfx::pan(&voice->sound,pan);ma_sound_set_pan_mode(&voice->sound,ma_pan_mode_balance);ma_sound_set_pan(&voice->sound,pan);}}
 void AudioDevice::sound_volume(u32 id,i32 value){const MixerLock lock(impl->stream);if(auto* voice=impl->voice(id)){web_sfx::volume(&voice->sound,amplitude(value));ma_sound_set_volume(&voice->sound,amplitude(value));}}
 void AudioDevice::sound_play(u32 id,u32 flags){const MixerLock lock(impl->stream);if(auto* voice=impl->voice(id)){ma_sound_set_looping(&voice->sound,(flags&1)?MA_TRUE:MA_FALSE);if(!web_sfx::play(&voice->sound,flags&1))ma_sound_start(&voice->sound);}}
