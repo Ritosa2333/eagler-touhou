@@ -14,6 +14,7 @@ import java.util.concurrent.TimeUnit;
 import java.util.concurrent.atomic.AtomicBoolean;
 import android.os.Bundle;
 import android.os.Process;
+import android.os.ResultReceiver;
 import android.os.Build;
 import android.view.Display;
 import android.view.Surface;
@@ -32,6 +33,23 @@ public final class GameActivity extends SDLActivity {
     private String volumeRun;
     private JSONObject launch;
     private AndroidRuntimeCatalog.Runtime runtime;
+    private String presentationRun;
+    private ResultReceiver firstFrame;
+    private boolean opened, presented;
+
+    // Called on the SDL thread. Only a runtime speaking this protocol opens
+    // the receipt. An older library still completes by exit code alone.
+    @Keep public boolean launcherPresentationV1(String run, boolean first) {
+        if (!run.equals(presentationRun) || firstFrame == null || exitReported.get()) return false;
+        if (!first) {
+            opened = true;
+        } else if (opened && !presented) {
+            presented = true;
+            firstFrame.send(RESULT_OK, null);
+        }
+        return opened;
+    }
+
     private GameProcessMonitor.Child processMonitor;
     @Keep public byte[] takeRoomFrame() {
         final String frame = processMonitor == null ? null : processMonitor.takeRoomFrame();
@@ -102,6 +120,10 @@ public final class GameActivity extends SDLActivity {
             runtime = new AndroidRuntimeCatalog(getAssets()).forLaunch(launch);
             if (runtime == null || !runtime.library().equals(launch.getString("runtime")))
                 throw new IllegalArgumentException("Unsupported game runtime");
+            if (!launch.isNull("presentationRun")) {
+                presentationRun = launch.getString("presentationRun");
+                firstFrame = getIntent().getParcelableExtra("firstFrame");
+            }
             if (!launch.isNull("uiState")) {
                 preferenceFile = new File(launch.getString("uiState"));
                 volumeRun = launch.getJSONObject("touch").optString("volumeRun", null);
@@ -220,6 +242,8 @@ public final class GameActivity extends SDLActivity {
                 android.system.Os.setenv("SSL_CERT_FILE", launch.getString("caBundle"), true);
             }
             JSONObject capabilities = runtime.launch();
+            if (presentationRun != null)
+                android.system.Os.setenv("EAGLER_PRESENT_RUN", presentationRun, true);
             android.system.Os.setenv("EAGLER_KEYBOARD", launch.optString("keyboard", ""), true);
             org.json.JSONArray pads = launch.optJSONArray("gamepads");
             if (pads != null && pads.length() == 2) {
@@ -320,7 +344,11 @@ public final class GameActivity extends SDLActivity {
         try { if(!preferenceWriter.awaitTermination(2,TimeUnit.SECONDS))android.util.Log.e("NativeGame","Preference writer did not finish"); }
         catch (InterruptedException error) { Thread.currentThread().interrupt(); }
         if (processMonitor != null) processMonitor.finished(code);
-        setResult(RESULT_OK, new Intent().putExtra("exitCode", code).putExtra("gamePid", Process.myPid()));
+        Intent result = new Intent().putExtra("exitCode", code).putExtra("gamePid", Process.myPid());
+        // The Activity result may overtake a final Binder notification.
+        if (presentationRun != null) result.putExtra("presentationRun", presentationRun);
+        if (opened) result.putExtra("presented", presented);
+        setResult(RESULT_OK, result);
     }
 
     @Override protected void onDestroy() {

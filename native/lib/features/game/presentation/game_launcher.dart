@@ -243,6 +243,7 @@ class NativeGameRuntime implements GameLauncher {
       multiplayer: multiplayer,
       useGlobalSettings: preferences.useGlobalSettings,
       volumeSession: volumeSession,
+      onFirstFrame: onFirstFrame,
       dataPath: dataPath,
       userDataPath: userDataPath,
       languageScoped: game.files?.languageScoped == true,

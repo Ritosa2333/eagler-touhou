@@ -45,6 +45,7 @@ void main() {
     touch: touch,
     locale: 'zh-CN',
     density: 3,
+    onFirstFrame: () => fail('no swap was reported'),
     volumeSession: save == null
         ? null
         : GameVolumeSession((changes, _, _) async {
@@ -141,40 +142,160 @@ void main() {
     }
   });
 
-  test('Multiplayer replay selects its runtime without a live room', () async {
-    const file = 'replay/confirmed.rpy';
-    final modes = <bool>[];
-    messenger.setMockMethodCallHandler(channel, (call) async {
-      if (call.method != 'launch') return null;
-      final args = call.arguments as Map;
-      expect(args['languageScoped'], isTrue);
-      expect(args['userDataPath'], 'saves/chs');
-      expect(args['replayPath'], file);
-      expect(args.containsKey('roomStart'), isFalse);
-      modes.add(args['multiplayer'] as bool);
-      return {'started': true};
-    });
+  Future<void> firstFrame(String run) async {
+    await messenger.handlePlatformMessage(
+      channel.name,
+      channel.codec.encodeMethodCall(MethodCall('firstFrame', run)),
+      null,
+    );
+  }
+
+  test('only this launch can signal a first frame before or at exit', () async {
     debugDefaultTargetPlatformOverride = TargetPlatform.android;
     addTearDown(() => debugDefaultTargetPlatformOverride = null);
     final game = (await Game.load()).singleWhere((e) => e.id == 'th10');
     final pads = await GamepadPreferenceStore(KeyValueStore()).load(game.id);
-    for (final mp in [false, true]) {
+    String? previous;
+    for (final live in [false, true]) {
+      var frames = 0;
+      messenger.setMockMethodCallHandler(channel, (call) async {
+        if (call.method != 'launch') return null;
+        final run = (call.arguments as Map)['presentationRun'] as String;
+        expect(run, isNot(previous));
+        await firstFrame(previous ?? 'another-run');
+        expect(frames, 0);
+        if (live) {
+          await firstFrame(run);
+          await firstFrame(run);
+          expect(frames, 1);
+        }
+        previous = run;
+        return {'started': true, 'presentationRun': run, 'presented': true};
+      });
       final status = await const NativeGameRuntime().launch(
         game,
-        multiplayer: mp,
-        preferences: GamePreferences.resolve(game, multiplayer: mp),
+        multiplayer: false,
+        preferences: GamePreferences.resolve(game, multiplayer: false),
         keyboardAliases: const {},
         gamepadMappings: pads,
         localDuel: null,
         touch: touch,
         dataPath: 'th10.data',
         userDataPath: 'saves/chs',
-        replayPath: file,
+        replayPath: null,
+        onFirstFrame: () => frames++,
       );
       expect(status, GameLaunchStatus.started);
+      await firstFrame(previous!);
+      expect(frames, 1);
     }
-    expect(modes, [false, true]);
   });
+
+  test(
+    'closing before presentation keeps committed settings and cancels',
+    () async {
+      final saved = <int>[];
+      messenger.setMockMethodCallHandler(channel, (call) async {
+        if (call.method != 'launch') return null;
+        final args = call.arguments as Map;
+        final run = (args['touch'] as Map)['volumeRun'] as String;
+        expect(args['presentationRun'], run);
+        return {
+          'started': true,
+          'presentationRun': run,
+          'presented': false,
+          'volumeRun': run,
+          'bgmVolume': 21,
+        };
+      });
+      expect(
+        await launch(
+          save: (values) async => saved.add(values['bgmVolume'] as int),
+        ),
+        GameLaunchStatus.cancelled,
+      );
+      expect(saved, [21]);
+    },
+  );
+
+  test(
+    'old libraries use exit status and failed launches stay failures',
+    () async {
+      for (final failed in [false, true]) {
+        messenger.setMockMethodCallHandler(channel, (call) async {
+          if (call.method != 'launch') return null;
+          final run = (call.arguments as Map)['presentationRun'] as String;
+          if (failed) {
+            throw PlatformException(
+              code: 'game_failed',
+              details: {'presentationRun': run, 'presented': false},
+            );
+          }
+          return {'started': true};
+        });
+        if (failed) {
+          await expectLater(
+            launch(),
+            throwsA(
+              isA<PlatformException>().having(
+                (e) => e.code,
+                'code',
+                'game_failed',
+              ),
+            ),
+          );
+        } else {
+          expect(await launch(), GameLaunchStatus.started);
+        }
+      }
+    },
+  );
+
+  test(
+    'replay and room launches do not require a presentation receipt',
+    () async {
+      const file = 'replay/confirmed.rpy';
+      final modes = <(bool, String?, bool)>[];
+      messenger.setMockMethodCallHandler(channel, (call) async {
+        if (call.method != 'launch') return null;
+        final args = call.arguments as Map;
+        expect(args['languageScoped'], isTrue);
+        expect(args['userDataPath'], 'saves/chs');
+        expect(args.containsKey('presentationRun'), isFalse);
+        modes.add((
+          args['multiplayer'] as bool,
+          args['replayPath'] as String?,
+          args.containsKey('roomStart'),
+        ));
+        return {'started': true};
+      });
+      debugDefaultTargetPlatformOverride = TargetPlatform.android;
+      addTearDown(() => debugDefaultTargetPlatformOverride = null);
+      final game = (await Game.load()).singleWhere((e) => e.id == 'th10');
+      final pads = await GamepadPreferenceStore(KeyValueStore()).load(game.id);
+      for (final (mp, room) in [(false, false), (true, false), (true, true)]) {
+        final status = await const NativeGameRuntime().launch(
+          game,
+          multiplayer: mp,
+          preferences: GamePreferences.resolve(game, multiplayer: mp),
+          keyboardAliases: const {},
+          gamepadMappings: pads,
+          localDuel: null,
+          touch: touch,
+          dataPath: 'th10.data',
+          userDataPath: 'saves/chs',
+          replayPath: room ? null : file,
+          roomStart: room ? const {'room': 'local'} : null,
+        );
+        expect(status, GameLaunchStatus.started);
+      }
+      expect(modes, [
+        (false, file, false),
+        (true, file, false),
+        (true, null, true),
+      ]);
+    },
+  );
 
   test(
     'crash recovery only applies to the original settings profile',

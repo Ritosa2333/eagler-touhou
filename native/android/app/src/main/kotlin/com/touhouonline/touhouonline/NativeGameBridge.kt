@@ -4,9 +4,11 @@ import android.app.Activity
 import android.app.ActivityManager
 import android.content.ActivityNotFoundException
 import android.content.Intent
+import android.os.Bundle
 import android.os.Handler
 import android.os.Looper
 import android.os.Process
+import android.os.ResultReceiver
 import android.os.SystemClock
 import android.provider.Settings
 import android.system.ErrnoException
@@ -29,13 +31,15 @@ import javax.net.ssl.X509TrustManager
 class NativeGameBridge(
     private val activity: Activity,
     private val roomFrame: (String) -> Unit,
+    private val firstFrame: (String) -> Unit,
 ) {
     private val runtimeCatalog by lazy { AndroidRuntimeCatalog(activity.assets) }
     private val handler = Handler(Looper.getMainLooper())
     private var stateFile: File? = null
     private var pending: MethodChannel.Result? = null
     private var gameProcessMonitor: GameProcessMonitor? = null
-    private var activeGameRequest: Int? = null
+    private data class GameRequest(val code: Int, val presentationRun: String?)
+    private var activeGameRequest: GameRequest? = null
     @Volatile private var disposed = false
 
     fun sendRoomFrame(frame: String): Boolean = gameProcessMonitor?.sendRoomFrame(frame) == true
@@ -165,7 +169,16 @@ class NativeGameBridge(
                         val intent = Intent(activity, GameActivity::class.java).putExtra("launch", launch.toString())
                         val request = nextGameRequest
                         nextGameRequest = if (request == GAME_REQUESTS.last) GAME_REQUESTS.first else request + 1
-                        activeGameRequest = request
+                        val instance = GameRequest(request, launch.opt("presentationRun") as? String)
+                        activeGameRequest = instance
+                        instance.presentationRun?.let { run ->
+                            intent.putExtra("firstFrame", object : ResultReceiver(handler) {
+                                override fun onReceiveResult(resultCode: Int, resultData: Bundle?) {
+                                    if (resultCode == Activity.RESULT_OK && !disposed &&
+                                        activeGameRequest === instance && pending === result) firstFrame(run)
+                                }
+                            })
+                        }
                         if (launch.optJSONObject("roomStart") != null) {
                             gameProcessMonitor = GameProcessMonitor(roomFrame) { status, data ->
                                 onActivityResult(request, status, data)
@@ -181,7 +194,12 @@ class NativeGameBridge(
 
     fun onActivityResult(request: Int, result: Int, data: Intent?): Boolean {
         if (request !in GAME_REQUESTS) return false
-        if (request != activeGameRequest) return true
+        val session = activeGameRequest ?: return true
+        if (request != session.code) return true
+        // Android request codes wrap. A receipt from a retired launch cannot
+        // complete a different launch even when their request codes match.
+        val run = data?.getStringExtra("presentationRun")
+        if (run != null && run != session.presentationRun) return true
         val receiver = pending ?: return true
         // Binder death and Activity completion can both report the same exit.
         activeGameRequest = null
@@ -208,6 +226,10 @@ class NativeGameBridge(
             io.execute {
                 val ui = stateFile?.let { read(it) } ?: JSONObject()
                 val snapshot = mutableMapOf<String,Any>("started" to (result == Activity.RESULT_OK && code == 0))
+                if (run != null && data.hasExtra("presented")) {
+                    snapshot["presentationRun"] = run
+                    snapshot["presented"] = data.getBooleanExtra("presented", false)
+                }
                 for(key in listOf("bgmVolume","sfxVolume")){val value=ui.optInt(key,-1);if(value in 0..100)snapshot[key]=value}
                 (ui.opt("fireEnabled") as? Boolean)?.let {snapshot["fireEnabled"]=it}
                 (ui.opt("volumeRun") as? String)?.let {snapshot["volumeRun"]=it}

@@ -1,4 +1,5 @@
 import 'package:flutter/services.dart';
+import 'package:uuid/uuid.dart';
 
 import 'package:touhouonline/features/game/data/game_volume_session.dart';
 import 'package:touhouonline/features/game/data/native_input.dart';
@@ -41,6 +42,7 @@ class NativeGameSession {
     required double density,
     Map<String, Object>? roomStart,
     GameVolumeSession? volumeSession,
+    VoidCallback? onFirstFrame,
   }) async {
     // Recovery and acknowledgement are part of the same launch. The Android
     // bridge guards individual calls, but another caller can enter between them.
@@ -83,10 +85,30 @@ class NativeGameSession {
       final accepted = await volumeSession?.prepare(restored, previous);
       effectivePreferences.addAll(accepted ?? restored);
       await _complete(game, previous);
+      final presentationRun =
+          !multiplayer && roomStart == null && replayPath == null
+          ? volumeSession?.run ?? const Uuid().v4()
+          : null;
+      var presented = false;
+      void firstFrame(Object? run) {
+        if (presentationRun == null || run != presentationRun || presented) {
+          return;
+        }
+        presented = true;
+        onFirstFrame?.call();
+      }
+
       Map<String, Object?>? result;
       PlatformException? failure;
       try {
+        if (presentationRun != null) {
+          _channel.setMethodCallHandler((call) async {
+            if (call.method != 'firstFrame') throw MissingPluginException();
+            firstFrame(call.arguments);
+          });
+        }
         result = await _channel.invokeMapMethod<String, Object?>('launch', {
+          'presentationRun': ?presentationRun,
           ...launch,
           'preferences': effectivePreferences,
           'keyboard': keyboard,
@@ -107,7 +129,18 @@ class NativeGameSession {
         failure = error;
         final details = error.details;
         if (details is Map) result = Map<String, Object?>.from(details);
+      } finally {
+        if (presentationRun != null) _channel.setMethodCallHandler(null);
       }
+      // Activity completion can arrive before the live notification.
+      // Old native libraries omit the receipt and retain their exit semantics.
+      final receipt =
+          presentationRun != null &&
+              result != null &&
+              result['presentationRun'] == presentationRun
+          ? result['presented']
+          : null;
+      if (receipt == true) firstFrame(presentationRun);
       final owner = result?['volumeRun'] as String?;
       if (failure == null && result?['cancelled'] == true) {
         // A cancellation has no final preferences. Discard this launch's
@@ -132,6 +165,7 @@ class NativeGameSession {
         await _complete(game, owner);
       }
       if (failure != null) throw failure;
+      if (receipt == false && !presented) return GameLaunchStatus.cancelled;
       return result?['started'] == true
           ? GameLaunchStatus.started
           : GameLaunchStatus.nativeRuntimeUnavailable;
