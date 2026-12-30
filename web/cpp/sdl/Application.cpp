@@ -542,7 +542,7 @@ bool sample_and_tick(){
         if(event.type==SDL_EVENT_QUIT){app.session.state.phase=GameSessionPhase::finished;return true;}
 #endif
 #ifdef EAGLER_NATIVE_TOUCH
-        if(eagler::touch::ProcessEvent(event,touch_event))continue;
+        if(eagler::touch::ProcessEvent(event,touch_event,cancel_touch))continue;
         if(event.type==SDL_EVENT_FINGER_CANCELED||event.type==SDL_EVENT_WINDOW_PIXEL_SIZE_CHANGED){
             eagler::touch::Cancel();cancel_touch();continue;
         }
