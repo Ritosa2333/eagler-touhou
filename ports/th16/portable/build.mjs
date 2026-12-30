@@ -61,6 +61,7 @@ const allHeaders = [
   ...headerInputs(resolve(root, 'cpp'), resolve(workspace, 'portable/sdl'), resolve(workspace, 'portable/input'),
     ...(thprac ? [imgui, resolve(sharedRoot, 'include/eagler/thprac')] : [])),
   resolve(sharedRoot, 'include/eagler/audio/WebSfx.hpp'),  // 共享网页音效输出（AudioDevice.cpp）
+  resolve(sharedRoot, 'include/eagler/audio/MiniaudioSeek.hpp'),
   resolve(sharedRoot, 'include/eagler/audio/MusicFile.hpp'),
   resolve(sharedRoot, 'include/eagler/audio/SdlStreamLock.hpp'),
   resolve(sharedRoot, 'include/eagler/input/BrowserGamepad.hpp'),

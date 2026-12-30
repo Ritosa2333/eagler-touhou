@@ -31,6 +31,7 @@
 #include "../game/FilePath.hpp"
 #include <cerrno>
 #include "AudioDevice.hpp"
+#include <eagler/audio/MiniaudioSeek.hpp>
 #include <eagler/audio/MusicFile.hpp>
 #if TH_ENABLE_THPRAC
 #include "BgmPitch.hpp"
@@ -321,7 +322,7 @@ struct AudioDevice::Impl {
             const auto guard = impl->lock();
             if (Voice* v = impl->voice(voice)) {
                 web_sfx::seek(&v->sound, byte / 4, kMixRate);
-                ma_sound_seek_to_pcm_frame(&v->sound, byte / 4);
+                eagler::audio::SeekVoice(&v->sound, byte / 4);
             }
         }
         void set_pan(i32 voice, i32 pan) override {
@@ -357,7 +358,7 @@ struct AudioDevice::Impl {
             Stream& s = impl->stream;
             if (s.attached) {
                 ma_sound_stop(&s.sound);
-                ma_sound_seek_to_pcm_frame(&s.sound, 0);
+                eagler::audio::SeekVoice(&s.sound, 0);
             }
             if (close_file) s.close();
         }
@@ -366,7 +367,7 @@ struct AudioDevice::Impl {
         void seek(const BgmEntry&, u32 offset) override {
             const auto guard = impl->lock();
             Stream& s = impl->stream;
-            if (s.attached) ma_sound_seek_to_pcm_frame(&s.sound, offset / std::max<u32>(1, s.entry.block_align));
+            if (s.attached) eagler::audio::SeekVoice(&s.sound, offset / std::max<u32>(1, s.entry.block_align));
         }
         void play(bool looped, u32 offset) override {
             const auto guard = impl->lock();
@@ -374,7 +375,7 @@ struct AudioDevice::Impl {
             if (!s.attached) return;
             s.looped = looped;
             ma_sound_set_looping(&s.sound, looped ? MA_TRUE : MA_FALSE);
-            ma_sound_seek_to_pcm_frame(&s.sound, offset / std::max<u32>(1, s.entry.block_align));
+            eagler::audio::SeekVoice(&s.sound, offset / std::max<u32>(1, s.entry.block_align));
         }
         void start() override {
             const auto guard = impl->lock();
@@ -421,7 +422,7 @@ struct AudioDevice::Impl {
             if (frame < 0) frame = 0;
             ma_sound_stop(&s.sound);
             ma_sound_set_looping(&s.sound, s.looped ? MA_TRUE : MA_FALSE);
-            ma_sound_seek_to_pcm_frame(&s.sound, ma_uint64(frame));
+            eagler::audio::SeekVoice(&s.sound, ma_uint64(frame));
             ma_sound_start(&s.sound);
             (void)block;
         }
@@ -806,7 +807,7 @@ void AudioDevice::set_music_tuning(float speed, float pitch) {
     s.attached = false;
     if (!attach_music_stream()) return;
     ma_sound_set_looping(&s.sound, s.looped ? MA_TRUE : MA_FALSE);
-    ma_sound_seek_to_pcm_frame(&s.sound, position);
+    eagler::audio::SeekVoice(&s.sound, position);
     apply_music_volume(a.music_base);
     if (playing) ma_sound_start(&s.sound);
 }
