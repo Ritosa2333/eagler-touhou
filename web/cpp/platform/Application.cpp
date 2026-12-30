@@ -13,6 +13,9 @@
 #ifdef TH_ENABLE_MULTIPLAYER_GAMEPLAY
 #include "../multiplayer/RecoveryBudget.hpp"
 #include <eagler/netplay/FrameBudget.hpp>
+#ifdef TH10_NATIVE_ROOM
+#include <eagler/overlay/RoomChat.hpp>
+#endif
 #include "../multiplayer/LiveMotionObservation.hpp"
 #include "../multiplayer/CallbackWorkTiming.hpp"
 #include "../multiplayer/SpectatorStageState.hpp"
@@ -289,7 +292,14 @@ i32 Application::multiplayer_update(){
     const auto capture_local=[&](u32 frame){
         if(runtime.HasLocalCapture(frame))return true;
         Netplay::FrameInput local{};
-        const auto buttons=static_cast<u16>(InputDevices{input}.sample());
+        auto buttons=static_cast<u16>(InputDevices{input}.sample());
+#ifdef TH10_NATIVE_ROOM
+        if(state.room_restart.managed){
+            const bool menu=eagler::overlay::RoomMenuOpen();
+            buttons=eagler::overlay::FilterRoomMenuInput(buttons,{0x10,0x20,0x40,0x80,0x1001,0xa});
+            if(menu||eagler::overlay::RoomMenuOpen())state.multiplayer_local_analog={};
+        }
+#endif
         if(world->local_player>=world->player_count||!world->pilots[world->local_player].player||
            !multiplayer::InputLanes::BuildLocalFrame(state.multiplayer_local_analog,buttons,local)){
             multiplayer_fail("Capture local controls");return false;
@@ -318,6 +328,9 @@ i32 Application::multiplayer_update(){
             }
             if(!rollback->RestoreTo(rollbackFrame,&replayFrom)){multiplayer_fail("Restore checkpoint");return -1;}
             if(!runtime.BeginCorrection(replayFrom)){multiplayer_fail("Rewind input history");return -1;}
+#ifdef TH10_NATIVE_ROOM
+            state.room_restart.Rewind(replayFrom);
+#endif
             if(!world->audio_events.DiscardFrom(replayFrom)){multiplayer_fail("Rewind audio history");return -1;}
             multiplayer_corrected_presentation_pending=false;
             ++multiplayer_rollbacks;

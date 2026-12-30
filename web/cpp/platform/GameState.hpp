@@ -9,6 +9,9 @@
 #ifdef TH_ENABLE_MULTIPLAYER_GAMEPLAY
 #include "../multiplayer/SessionSetup.hpp"
 #include "../multiplayer/InputLanes.hpp"
+#ifdef TH10_NATIVE_ROOM
+#include "../multiplayer/RoomRestartInput.hpp"
+#endif
 #include "../multiplayer/NetplayRuntime.hpp"
 #include "../multiplayer/ReplayArchive.hpp"
 #endif
@@ -20,6 +23,9 @@ struct GameState {
     multiplayer::NetplayRuntime netplay_runtime{};
     multiplayer::ReplayArchive multiplayer_replay{};
     multiplayer::InputLanes::State input_lanes{};
+#ifdef TH10_NATIVE_ROOM
+    multiplayer::RoomRestartInput room_restart;
+#endif
     multiplayer::InputLanes::LocalAnalogSample multiplayer_local_analog{};
     bool multiplayer_cheat_movement_used=false;
     multiplayer::TeamEconomy team_economy{};

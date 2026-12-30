@@ -21,6 +21,19 @@ struct ResultsServices final:ResultsEnvironment {
 #endif
     }
     void bind_session(){auto* p=w.actors.session;controller_update=p?&p->update_entry:nullptr;controller_elapsed=p?&p->elapsed:nullptr;controller_flags=p?&p->session_flags:nullptr;replay_mode=p?&p->replay_mode:nullptr;}
+#ifdef TH10_NATIVE_ROOM
+    bool managed_restart(u16 mask) override {
+        auto& intent=w.state.room_restart;
+        const auto& runtime=w.state.netplay_runtime;
+        if(!intent.managed || runtime.Playback())return false;
+        const auto frame=w.engine.netplay_frame;
+        const auto& lanes=w.state.input_lanes;
+        if(!runtime.Spectator())intent.Record(frame,lanes,runtime.Setup().localPlayer,mask);
+        for(unsigned i=0;i<runtime.Setup().playerCount;++i)
+            w.state.multiplayer_replay.ConsumeRoomRestart(frame,i,lanes.seats[i].raw_pressed&mask);
+        return true;
+    }
+#endif
     void sound(i32 id) override{w.sound(id);}
     void music_command(i32 command,const char* label) override{
 #ifdef TH_ENABLE_THPRAC

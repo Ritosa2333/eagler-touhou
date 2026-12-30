@@ -7,12 +7,14 @@ void Results::update_pause(ResultsEnvironment& env){
     switch(state){
     case 1:
         if(elapsed.current>=10){state=2;menu.item_count=*env.replay_mode?2:3;menu.wrap=1;menu.select(0);env.interrupt(menu_animation,static_cast<u16>(menu.selected+7));}return;
-    case 2:
+    case 2:{
         menu.reserved=menu.selected;if(env.repeat(0x10))menu.move(-1);if(env.repeat(0x20))menu.move(1);
         if(menu.reserved!=menu.selected){env.interrupt(menu_animation,static_cast<u16>(menu.selected+7));env.sound(12);}
-        if((*env.pressed&0x1001)&&(menu.selected!=2||!Netplay::RequestRoomRestart())){env.sound(10);switch(menu.selected){case 0:env.interrupt(background_animation,1);env.interrupt(menu_animation,1);env.interrupt(auxiliary_animation,1);state=3;break;case 1:env.interrupt(env.child(menu_animation,116),6);state=*env.replay_mode?3:4;break;case 2:env.interrupt(env.child(menu_animation,117),6);state=4;break;}reset_timer(env.rate);}
-        if((*env.pressed&0x4000)&&!Netplay::RequestRoomRestart()){env.sound(10);env.interrupt(env.child(menu_animation,117),6);state=3;reset_timer(env.rate);menu.select(2);env.interrupt(background_animation,1);}
-        if(*env.pressed&0x200){env.sound(10);env.interrupt(env.child(menu_animation,116),6);state=3;reset_timer(env.rate);menu.select(1);}break;
+        const auto retry=u16(*env.pressed&(menu.selected==2?0x5001:0x4000));
+        const bool managed=retry&&env.managed_restart(retry);
+        if((*env.pressed&0x1001)&&(menu.selected!=2||(!managed&&!Netplay::RequestRoomRestart()))){env.sound(10);switch(menu.selected){case 0:env.interrupt(background_animation,1);env.interrupt(menu_animation,1);env.interrupt(auxiliary_animation,1);state=3;break;case 1:env.interrupt(env.child(menu_animation,116),6);state=*env.replay_mode?3:4;break;case 2:env.interrupt(env.child(menu_animation,117),6);state=4;break;}reset_timer(env.rate);}
+        if((*env.pressed&0x4000)&&!managed&&!Netplay::RequestRoomRestart()){env.sound(10);env.interrupt(env.child(menu_animation,117),6);state=3;reset_timer(env.rate);menu.select(2);env.interrupt(background_animation,1);}
+        if(*env.pressed&0x200){env.sound(10);env.interrupt(env.child(menu_animation,116),6);state=3;reset_timer(env.rate);menu.select(1);}break;}
     case 3:
         if(elapsed.current>=12){state=0;switch(menu.selected){case 0:resume(env);break;case 1:env.interrupt(background_animation,1);env.interrupt(menu_animation,1);env.select_screen(4);break;case 2:env.interrupt(menu_animation,1);*env.pending_screen=10;break;}}return;
     case 4:
