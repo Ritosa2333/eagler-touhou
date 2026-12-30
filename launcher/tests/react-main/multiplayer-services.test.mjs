@@ -637,6 +637,96 @@ test('th02 synchronizes the six-frame room cap and starts in the selected mode',
     }
   }
 });
+test('a disconnected Leave needs the same membership in the first directory response', async () => {
+  const mine = {product: 'th09mp', code: '1234', recoveryToken: 'seat-at-drop'};
+  const frame = directoryState({membershipRecovery: true, mine});
+  const cases = {
+    same: frame,
+    replacement: {...frame, mine: {...mine, recoveryToken: 'same-room-new-seat'}},
+    product: {...frame, mine: {...mine, product: 'th10mp'}},
+    room: {...frame, mine: {...mine, code: '4321'}},
+    gone: {...frame, mine: null},
+    unsupported: {...frame, membershipRecovery: false},
+    invalid: {...frame, rooms: null},
+    identity: frame,
+    client: frame,
+    hidden: frame,
+    expired: frame,
+    interrupted: frame,
+  };
+  for (const title of [false, true]) for (const [name, first] of Object.entries(cases)) {
+    let memberId = 'member123456';
+    const {service, identity, sockets, clock} = directory({memberId: () => memberId});
+    const seat = {...mine, clientId: identity.lobbyClientId(mine.product), memberId, relayUrl: 'wss://relay.invalid/socket'};
+    service.releaseDisconnectedSeat(seat, title ? 'title' : 'lobby');
+    if (!title) {
+      assert.equal(sockets.length, 0, 'the lobby reuses the regular directory request');
+      await service.initialize();
+    }
+    const [socket] = sockets;
+    socket.open();
+    if (name === 'identity') memberId = 'other123456';
+    if (name === 'client') identity.retainLobbyClientId(mine.product, 'other123456');
+    if (name === 'hidden') service.pageHide();
+    if (name === 'expired') clock.tick(8100);
+    if (name === 'interrupted') socket.close(1006);
+    socket.message(first);
+    socket.message(frame);
+    socket.message({...frame, mine: null});
+    if (name === 'interrupted' && !title) {
+      clock.tick(5000);
+      assert.equal(sockets.length, 2);
+      sockets[1].open();
+      sockets[1].message(frame);
+    }
+    assert.deepEqual(sockets.flatMap(s => s.sent).filter(m => m.type === 'release-membership'),
+      name === 'same' ? [{type: 'release-membership', recoveryToken: mine.recoveryToken}] : [], name);
+    if (title) {
+      assert.equal(socket.readyState, 3, name);
+      clock.tick(30000);
+      assert.equal(sockets.length, 1);
+      assert.equal(service.getSnapshot().initialized, false);
+      assert.equal(service.getSnapshot().mine, null);
+    }
+    service.dispose();
+  }
+});
+
+test('only an acknowledged waiting seat can request release after a drop', () => {
+  for (const scenario of ['waiting', 'no instance', 'old relay', 'gone', 'offline', 'running', 'pagehide', 'replaced', 'new room', 'rejoin']) {
+    const {service, identity, sockets, session, clock} = roomFixture();
+    const product = 'th08mp', recoveryToken = 'private-admission';
+    service.enterRoom(product, '1234', true);
+    const [socket] = sockets, id = identity.lobbyClientId(product);
+    const room = roomState(id, scenario === 'no instance' ? {} : {roomInstance: 'current_room', settingsVersion: 1});
+    const roomDirectory = {version: 1, ...(scenario !== 'old relay' && {recoveryToken})};
+    socket.open();
+    socket.message({type: 'state', room, roomDirectory});
+    if (scenario === 'running') socket.message({type: 'state', room: {...room, startSerial: 1, phase: 'running'}});
+    if (scenario === 'gone') socket.message({type: 'state', room: {...room, seats: [null, null]}});
+    if (scenario === 'offline') socket.message({type: 'state', room: {...room, seats: [{...room.seats[0], offline: true}, null]}});
+    assert.equal(JSON.stringify(service.getSnapshot()).includes(recoveryToken), false);
+    assert.equal([...session.values.values()].some(s => s.includes(recoveryToken)), false);
+    const requests = [], request = seat => requests.push(seat.recoveryToken);
+    service.onDisconnectedLeave(request);
+    assert.deepEqual(requests, [], 'live sockets already have normal Leave');
+    socket.close(scenario === 'replaced' ? 4008 : 1006);
+    if (scenario === 'pagehide') service.pageHide();
+    if (scenario === 'new room') service.enterRoom(product, '4321', true);
+    if (scenario === 'rejoin') {
+      clock.tick(700);
+      sockets[1].open();
+      sockets[1].message({type: 'state', room, roomDirectory: {version: 1, recoveryToken: 'rejoined'}});
+      socket.message({type: 'state', room, roomDirectory});
+      sockets[1].close(1006);
+    }
+    service.onDisconnectedLeave(request);
+    service.onDisconnectedLeave(request);
+    assert.deepEqual(requests, scenario === 'waiting' ? [recoveryToken] : scenario === 'rejoin' ? ['rejoined'] : [], scenario);
+    service.dispose();
+  }
+});
+
 async function joinedRoom(extra = {}) {
   const fixture = roomFixture(extra);
   fixture.service.enterRoom('th06mp', '1234', true);

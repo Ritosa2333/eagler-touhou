@@ -475,6 +475,7 @@ export function createBrowserSession({document, window, entryPath, appShellDeplo
     selectedProduct: new URL(window.location.href).searchParams.has('games') ? undefined : new URL(window.location.href).searchParams.get('game') ?? undefined,
     onSelectedProductNormalized: product => requiredNavigation().selectLobbyProduct(product),
   });
+  window.addEventListener('pagehide', directory.cancelDisconnectedLeave);
   const networkDiagnostics = createNetworkDiagnosticsModel({ translate: stringTranslate,
     createRelaySocket: url => relayRouting.createSocket(url),
     getRelayUrl: () => {
@@ -656,9 +657,15 @@ export function createBrowserSession({document, window, entryPath, appShellDeplo
     // viewer owns a Runtime that should be closed when its root manager exits.
     return !snapshot.replayViewer || requestRuntimeClose();
   }
-  function leaveRoom(): Promise<void> {
+  // Only the Leave button can authorize a second way to release a dropped
+  // connection. Router transitions and Runtime teardown keep their own rules.
+  function leaveRoom(explicit = false): Promise<void> {
     if (roomLeaveTask) return roomLeaveTask;
-    if (titleNetwork.getSnapshot().open) {titleNetwork.leave(); return Promise.resolve();}
+    if (titleNetwork.getSnapshot().open) {
+      if (explicit) roomSession?.service.onDisconnectedLeave(seat => directory.releaseDisconnectedSeat(seat, 'title'));
+      titleNetwork.leave();
+      return Promise.resolve();
+    }
     const room = roomSession!.service.getSnapshot();
     if (!room.room) return Promise.resolve();
     roomLeaveTask = Promise.resolve().then(async () => {
@@ -667,7 +674,9 @@ export function createBrowserSession({document, window, entryPath, appShellDeplo
       await navigation?.closeRoomFullscreen?.();
       if (disposed || roomSession!.service.getSnapshot().epoch !== room.epoch) return;
       if (!await requestRuntimeClose({leaveRoom:true})) return;
-      if (roomSession!.service.getSnapshot().epoch === room.epoch) roomSession!.service.leave();
+      if (roomSession!.service.getSnapshot().epoch !== room.epoch) return;
+      if (explicit) roomSession!.service.onDisconnectedLeave(directory.releaseDisconnectedSeat);
+      roomSession!.service.leave();
     }).catch(reportError).finally(() => {
       roomLeaveTask = null;
       appShell?.notifyActivityChanged();
@@ -1932,6 +1941,7 @@ export function createBrowserSession({document, window, entryPath, appShellDeplo
   let spectatorEntry = '';
   const unsubscribeRoom = room.service.subscribe(() => {
     const current = room.service.getSnapshot();
+    if (current.room) directory.cancelDisconnectedLeave();
     if (roomSettingsBaseline && (!current.room || current.epoch !== roomSettingsBaseline.epoch)) {
       roomSettingsBaseline = null;
       publish({roomReloadPending: false});
@@ -2122,7 +2132,7 @@ export function createBrowserSession({document, window, entryPath, appShellDeplo
       room.service.resumeAfterSettingsReload(true);
     },
     requestRoomLeave: () => {void leaveRoom();},
-    leaveRoom,
+    leaveRoom: () => leaveRoom(true),
     async copyRoomCode(code: string) {feedback.toast(await ports.copyText(code) ? t('status.roomCodeCopied') : t('status.roomCode', {code}));},
     bindNavigation(value: BrowserNavigationPorts) {
       if(singleLaunch && !snapshot.playerOpen && (value.productId !== singleLaunch.product || !value.hasSelection || value.context === 'lobby'))
@@ -2204,6 +2214,7 @@ export function createBrowserSession({document, window, entryPath, appShellDeplo
     setLocale(locale: UiLocale) {saveUiLocalePreference(document, storage, new URL(baseUrl), locale); requiredNavigation().setLocaleAddress(locale); if (!runtime?.getSnapshot().launched) settings.restoreLocalePreferences(settingsContext(settings.getSnapshot()!.context.productId, locale)); publish({locale}); feedback.refreshLocale(); externalMidi.refreshLocale(t); document.documentElement.lang = locale; document.documentElement.dataset.uiLocale = locale; window.dispatchEvent(new CustomEvent('eagler-ui-locale-change', {detail: {locale}})); appShellOwner.refreshLocale(); gameplayNetwork?.refresh(); const canonical = document.querySelector<HTMLLinkElement>('link[rel=canonical]'); if (canonical) canonical.href = new URL(localeHome(locale), canonical.href).href;},
     reportError,
     async dispose() {
+      window.removeEventListener('pagehide', directory.cancelDisconnectedLeave);
       playbackWakeLock.dispose();
       singleLaunch?.controller.abort(new RuntimeSessionSupersededError());
       unsubscribeInstallTransfer(); downloads.dispose();

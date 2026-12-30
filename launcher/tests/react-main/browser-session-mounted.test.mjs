@@ -6150,7 +6150,7 @@ test('ordinary game loading reports success only after its first frame',async()=
 
 async function openTh09TitleNetwork(initial = '/?game=th09',fixture){
  const host=fixture?.host??developmentAcquisitionHost(['th09']);host.shared.netplayRelay='wss://relay.invalid/socket';
- const f=await mountBrowser({initial,host,socketBoundary:true,seedPackages:['th09'],fetchBoundary:fixture?.fetchBoundary,seedStorage(storage){
+ const f=await mountBrowser({initial,host,socketBoundary:true,directoryTransport:fixture?.directoryTransport,seedPackages:['th09'],fetchBoundary:fixture?.fetchBoundary,seedStorage(storage){
   for(const product of ['th09','th09mp'])storage.values.set(api.gamePreferenceStorageKey(product),JSON.stringify({music:'none'}));
  }});
  const session=api.getTestSession();
@@ -6199,6 +6199,77 @@ async function joinTh09TitleRoom(f,session,roomDirectory) {
  await React.act(async()=>{socket.open();socket.message({type:'state',roomDirectory,room});});
  return {socket,room};
 }
+
+for (const game of ['th08', 'th09', 'th10']) test(game + ' explicit Leave during reconnect releases only the disconnected seat', async () => {
+  const title = game === 'th09', initial = title ? '/ja.html?game=th09' : '/?game=' + game + 'mp&mpRoom=1234';
+  const f = title ? (await openTh09TitleNetwork(initial, {directoryTransport: true})).f :
+    await mountBrowser({...mountedRoomFixture(game), initial, socketBoundary: true, directoryTransport: true});
+  const session = api.getTestSession(), service = session.room.service;
+  const mine = {product: game + 'mp', code: '1234', recoveryToken: 'previous-seat'};
+  const roomDirectory = {version: 1, recoveryToken: mine.recoveryToken};
+  const writer = () => JSON.parse(f.storage.getItem('eagler-cloud-sync-v1:lock:th09'))?.token;
+  const before = writer(), epoch = session.getRuntime()?.getSnapshot().epoch;
+  if (title) await joinTh09TitleRoom(f, session, roomDirectory);
+  else {
+    await until(() => f.sockets.length === 1, 'direct room connection');
+    const socket = f.sockets[0], clientId = new URL(socket.url).searchParams.get('lobby');
+    const room = {code: mine.code, roomInstance: 'current_room', settingsVersion: 1, startSerial: 0,
+      playerCount: 2, difficulty: 1, phase: 'lobby', seats: [{clientId, loadout: 0, name: 'A'}, null], spectators: []};
+    await React.act(async () => {
+      socket.open();
+      socket.message({type: 'state', roomDirectory, room: {...room, seats: [null, null]}});
+      socket.message({type: 'state', room});
+    });
+  }
+  await until(() => service.getSnapshot().preparation?.status === 'ready', 'waiting room prepared', 15_000);
+  assert.equal(service.getSnapshot().seat, 0);
+  assert.equal(JSON.stringify(service.getSnapshot()).includes(mine.recoveryToken), false);
+  await React.act(async () => f.sockets[0].close(1006));
+  assert.equal(service.getSnapshot().room.connection, 'reconnecting');
+  await click('#mpLeaveRoom');
+  await until(() => !service.getSnapshot().room, 'leave completed');
+  if (title) {
+    assert.equal(currentUrl(), initial);
+    assert.equal(session.getRuntime().getSnapshot().epoch, epoch);
+    assert.ok(before);
+    assert.equal(writer(), before);
+    assert.equal(session.directory.getSnapshot().initialized, false);
+  } else await until(() => currentUrl().startsWith('/lobby.html') && f.sockets.length === 2, 'back to the directory');
+  assert.equal(f.sockets.length, 2);
+  const directorySocket = f.sockets[1];
+  assert.equal(new URL(directorySocket.url).searchParams.get('directory'), '1');
+  const frame = {type: 'directory', version: 1, rooms: [], membershipRecovery: true, mine};
+  await React.act(async () => {
+    directorySocket.open();
+    directorySocket.message(frame);
+    directorySocket.message(frame);
+    directorySocket.message({...frame, mine: null});
+  });
+  assert.deepEqual(directorySocket.sent.filter(message => message.type === 'release-membership'),
+    [{type: 'release-membership', recoveryToken: mine.recoveryToken}]);
+  assert.equal(directorySocket.readyState, title ? 3 : 1);
+  assert.equal(session.directory.getSnapshot().mine, null);
+  assert.equal(session.directory.getSnapshot().recovering, null);
+  assert.equal(f.sockets.length, 2);
+});
+
+test('TH09 another title room cancels an unanswered Leave even when the old directory replies late', async () => {
+  const {f, session} = await openTh09TitleNetwork('/ja.html?game=th09', {directoryTransport: true});
+  const mine = {product: 'th09mp', code: '1234', recoveryToken: 'old-seat'};
+  const {socket} = await joinTh09TitleRoom(f, session, {version: 1, recoveryToken: mine.recoveryToken});
+  await React.act(async () => socket.close(1006));
+  await click('#mpLeaveRoom');
+  const query = f.sockets[1];
+  assert.equal(new URL(query.url).searchParams.get('directory'), '1');
+  await React.act(async () => {query.open(); f.native.emit('network-request');});
+  await click('#th09NetworkCreate');
+  await until(() => f.sockets.length === 3, 'new title room opened');
+  assert.equal(query.readyState, 3);
+  await React.act(async () => query.message({type: 'directory', version: 1, rooms: [], membershipRecovery: true, mine}));
+  assert.deepEqual(query.sent, []);
+  assert.equal(f.sockets[2].readyState, 0);
+  assert.equal(session.getPlayerMode(), 'singleplayer');
+});
 
 test('TH09 title checks old pages when creating a room before the first relay snapshot',async()=>{
  const {f,session}=await openTh09TitleNetwork('/en.html?game=th09');

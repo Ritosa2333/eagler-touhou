@@ -65,6 +65,12 @@ export interface DirectoryMembership {
   code: string;
   recoveryToken: string;
 }
+/** An in-memory binding for one admission, never saved in room or navigation state. */
+export interface DisconnectedSeat extends DirectoryMembership {
+  memberId: string;
+  clientId: string;
+  relayUrl: string;
+}
 export interface DirectoryForm {
   roomName?: string;
   mode: DirectoryFormMode;
@@ -133,6 +139,32 @@ const record = (value: unknown): Record<string, unknown> | null =>
   value && typeof value === 'object' && !Array.isArray(value)
     ? (value as Record<string, unknown>)
     : null;
+function readDirectory(data: unknown) {
+  let message: Record<string, unknown> | null;
+  try {
+    message = record(JSON.parse(String(data)));
+  } catch {
+    return null;
+  }
+  if (message?.type !== 'directory' || message.version !== 1 || !Array.isArray(message.rooms)) return null;
+  const active = record(message.mine);
+  const mine: DirectoryMembership | null =
+    active &&
+    typeof active.product === 'string' &&
+    isMultiplayerProductId(active.product) &&
+    typeof active.code === 'string' &&
+    /^\d{4,8}$/.test(active.code)
+      ? {
+          product: active.product,
+          code: active.code,
+          recoveryToken: typeof active.recoveryToken === 'string' ? active.recoveryToken : '',
+        }
+      : null;
+  return {message, rooms: message.rooms, mine};
+}
+function sendRelease(socket: DirectorySocket, recoveryToken: string) {
+  socket.send(JSON.stringify({type: 'release-membership', recoveryToken}));
+}
 const bounded = (value: unknown, max: number) =>
   Math.max(0, Math.min(max, Math.trunc(Number(value) || 0)));
 export function directoryRoomState(room: DirectoryRoom): 'recruiting' | 'full' | 'playing' {
@@ -160,6 +192,7 @@ export function createLobbyDirectory(options: LobbyDirectoryOptions) {
     directoryReplyTimer: Timer = null,
     recoveryTimer: Timer = null;
   let socket: DirectorySocket | null = null;
+  let pendingLeave: {seat: DisconnectedSeat; title: boolean; source?: DirectorySocket; deadline: Timer} | null = null;
   let relay = '',
     requestedProduct = '',
     loadedProduct: string | null = null;
@@ -233,6 +266,7 @@ export function createLobbyDirectory(options: LobbyDirectoryOptions) {
     if (timer !== null) cancel(timer);
   }
   function disconnect() {
+    if (pendingLeave?.source) cancelDisconnectedLeave();
     clear(reconnectTimer);
     clear(handshakeTimer);
     clear(listTimer);
@@ -366,6 +400,51 @@ export function createLobbyDirectory(options: LobbyDirectoryOptions) {
       ...(typeof row.createdAt === 'number' && Number.isSafeInteger(row.createdAt) && row.createdAt > 0 ? {createdAt: row.createdAt} : {}),
     });
   }
+  function cancelDisconnectedLeave() {
+    const request = pendingLeave;
+    if (!request) return;
+    pendingLeave = null;
+    clear(request.deadline);
+    if (request.title && request.source && request.source.readyState < 2)
+      request.source.close(1000, 'leave directory');
+  }
+  function checkDisconnectedLeave(source: DirectorySocket, memberId: string, reply: ReturnType<typeof readDirectory>) {
+    const request = pendingLeave;
+    if (request?.source !== source) return;
+    const {seat, title} = request, mine = reply?.mine;
+    // Only the first response on the original attempt can authorize release.
+    // Re-entry (even at the same address) rotates the membership token.
+    try {
+      if (source.readyState !== 1 || reply?.message.membershipRecovery !== true ||
+          seat.memberId !== memberId || options.memberId() !== memberId ||
+          options.identity.lobbyClientId(seat.product) !== seat.clientId ||
+          mine?.product !== seat.product || mine.code !== seat.code || mine.recoveryToken !== seat.recoveryToken)
+        return;
+      if (title) sendRelease(source, seat.recoveryToken);
+      else if (socket === source && snapshot.mine === mine) releaseMembership();
+    } finally {
+      if (request === pendingLeave) cancelDisconnectedLeave();
+    }
+  }
+  function releaseDisconnectedSeat(seat: DisconnectedSeat, destination: 'lobby' | 'title' = 'lobby') {
+    cancelDisconnectedLeave();
+    if (disposed || !seat.recoveryToken || options.memberId() !== seat.memberId) return;
+    const title = destination === 'title';
+    pendingLeave = {seat, title, deadline: later(cancelDisconnectedLeave, 8000)};
+    // Ordinary Leave already returns to the directory. The TH09 title keeps
+    // its solo game open, so use one query without starting directory retries.
+    if (!title) return;
+    try {
+      const query = options.createSocket(buildMultiplayerDirectoryRelayUrl(seat.relayUrl, seat.memberId));
+      pendingLeave.source = query;
+      const stop = () => {if (pendingLeave?.source === query) cancelDisconnectedLeave();};
+      query.addEventListener('message', event => checkDisconnectedLeave(query, seat.memberId, readDirectory(event.data)));
+      query.addEventListener('close', stop);
+      query.addEventListener('error', stop);
+    } catch {
+      cancelDisconnectedLeave();
+    }
+  }
   function connect() {
     disconnect();
     if (!relay || disposed || snapshot.leaving) return;
@@ -373,10 +452,13 @@ export function createLobbyDirectory(options: LobbyDirectoryOptions) {
     requestedProduct = '';
     localFiltering = options.clientSideFiltering === true;
     publish({ connection: 'loading', roomCounts: new Map() });
-    let next: DirectorySocket;
+    let next: DirectorySocket, memberId: string;
     try {
-      next = options.createSocket(buildMultiplayerDirectoryRelayUrl(relay, options.memberId()));
+      memberId = options.memberId();
+      next = options.createSocket(buildMultiplayerDirectoryRelayUrl(relay, memberId));
+      if (pendingLeave) pendingLeave.source = next;
     } catch {
+      cancelDisconnectedLeave();
       publish({connection: 'offline', connectionDetail: relayFailureDetail(options.translate)});
       scheduleReconnect();
       return;
@@ -391,14 +473,12 @@ export function createLobbyDirectory(options: LobbyDirectoryOptions) {
     }, 20000);
     next.addEventListener('message', (event) => {
       if (disposed || socket !== next) return;
-      let message: Record<string, unknown> | null;
-      try {
-        message = record(JSON.parse(String(event.data)));
-      } catch {
+      const reply = readDirectory(event.data);
+      if (!reply) {
+        checkDisconnectedLeave(next, memberId, null);
         return;
       }
-      if (message?.type !== 'directory' || message.version !== 1 || !Array.isArray(message.rooms))
-        return;
+      const {message, mine} = reply;
       const first = !received;
       received = true;
       retryCount = 0;
@@ -406,19 +486,6 @@ export function createLobbyDirectory(options: LobbyDirectoryOptions) {
       handshakeTimer = null;
       clear(directoryReplyTimer);
       directoryReplyTimer = null;
-      const active = record(message.mine);
-      const mine: DirectoryMembership | null =
-        active &&
-        typeof active.product === 'string' &&
-        isMultiplayerProductId(active.product) &&
-        typeof active.code === 'string' &&
-        /^\d{4,8}$/.test(active.code)
-          ? {
-              product: active.product,
-              code: active.code,
-              recoveryToken: typeof active.recoveryToken === 'string' ? active.recoveryToken : '',
-            }
-          : null;
       let recovering = snapshot.recovering,
         noticeText = snapshot.notice;
       if (recovering && mine?.recoveryToken !== recovering.recoveryToken) {
@@ -428,7 +495,7 @@ export function createLobbyDirectory(options: LobbyDirectoryOptions) {
         recovering = null;
         noticeText = options.translate(mine ? 'lobby.releaseChanged' : 'lobby.released');
       }
-      const page = message.rooms.slice(0, 200);
+      const page = reply.rooms.slice(0, 200);
       const candidates = page
         .map(parseRoom)
         .filter((room): room is DirectoryRoom => room !== null);
@@ -466,10 +533,12 @@ export function createLobbyDirectory(options: LobbyDirectoryOptions) {
         total,
         connection: 'live',
       });
+      checkDisconnectedLeave(next, memberId, reply);
       if ((first || switchToServerFiltering) && requestedFilter()) refresh();
     });
     next.addEventListener('close', (event) => {
       if (disposed || socket !== next) return;
+      if (pendingLeave?.source === next) cancelDisconnectedLeave();
       socket = null;
       const hadRecovery = snapshot.recovering !== null;
       clear(recoveryTimer);
@@ -790,9 +859,7 @@ export function createLobbyDirectory(options: LobbyDirectoryOptions) {
       return;
     const recovering = { ...snapshot.mine };
     publish({ recovering });
-    socket.send(
-      JSON.stringify({ type: 'release-membership', recoveryToken: recovering.recoveryToken }),
-    );
+    sendRelease(socket, recovering.recoveryToken);
     recoveryTimer = later(() => {
       recoveryTimer = null;
       publish({ recovering: null });
@@ -807,6 +874,7 @@ export function createLobbyDirectory(options: LobbyDirectoryOptions) {
     } else retry();
   }
   function pageHide() {
+    cancelDisconnectedLeave();
     publish({ leaving: true });
     clear(filterTimer);
     filterTimer = null;
@@ -860,6 +928,8 @@ export function createLobbyDirectory(options: LobbyDirectoryOptions) {
     formDidClose,
     joinRoom,
     releaseMembership,
+    releaseDisconnectedSeat,
+    cancelDisconnectedLeave,
     refreshRooms,
     retry,
     resumeView,
