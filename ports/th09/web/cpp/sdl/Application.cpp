@@ -15,6 +15,7 @@
 #ifndef __EMSCRIPTEN__
 #include "../../../desktop/Host.hpp"
 #include <eagler/audio/LauncherVolume.hpp>
+#include <eagler/presentation/LauncherPresentation.hpp>
 #include <eagler/presentation/SdlSwapInterval.hpp>
 #endif
 #ifdef __ANDROID__
@@ -1973,6 +1974,11 @@ static void present_motion_midpoint(){
 }
 
 int run_desktop(bool no_vsync, const std::optional<std::string>& launcher) {
+    std::optional<eagler::presentation::LauncherPresentation> presentation;
+    if (!launcher || launcher->empty()) {
+        presentation.emplace();
+        if (!presentation->Ok()) return 1;
+    }
     SDL_SetHint(SDL_HINT_VIDEO_FORCE_EGL, "1");
 #if TH09_NATIVE_OVERLAY
     SDL_SetHint(SDL_HINT_IME_IMPLEMENTED_UI, "composition");
@@ -2397,13 +2403,23 @@ int run_desktop(bool no_vsync, const std::optional<std::string>& launcher) {
         if (running) {
 #if TH09_NATIVE_ROOM
             const bool was_network = network.active;
-            const auto presentations = probe->graphics.backend.stats.presentations;
 #endif
+            // The loading animation has its own swap before the interactive loop.
+            const auto presentations = probe->graphics.backend.stats.presentations;
             const bool frameOk = run_frame(now_ms(), epoch);
             if(frameOk&&probe->motionPending)present_motion_midpoint();
             if(const char* error=probe->graphics.backend.error();*error){
                 probe->error=error;
                 break;
+            }
+            if (presentation && frameOk && !desktop_quit_requested &&
+                probe->graphics.backend.stats.presentations != presentations) {
+                presentation->Presented();
+                if (!presentation->Ok()) {
+                    probe->error = "Unable to notify launcher of first frame";
+                    break;
+                }
+                presentation.reset();
             }
             if (!frameOk) {
                 const char* message = th09_error();
