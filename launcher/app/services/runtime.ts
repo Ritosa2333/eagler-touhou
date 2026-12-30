@@ -208,6 +208,8 @@ export interface RuntimeSnapshot {
   readonly roomReturnSupported?: boolean;
   readonly roomPreview?: boolean;
   readonly firstFrame: boolean;
+  /** The runtime can service a room launch before the player owns its controls. */
+  readonly roomInputPending?: boolean;
   readonly th128RoomPath?: RuntimeEventPayloads['first-frame']['th128RoomPath'];
   /** Main's nonfatal diagnostic watchdog is separate from caller-requested waits. */
   readonly firstFrameTimedOut: boolean;
@@ -529,7 +531,7 @@ export function createRuntimeService(options: RuntimeServiceOptions) {
     }
     return { target, targetOrigin: origin, protocol: HOST_PROTOCOL,
       game: snapshot.game ?? '', epoch: sessions.current()?.id ?? 0,
-      launched: snapshot.launched || (snapshot.roomPreview === true && snapshot.phase === 'prepared' && !launchRequested && preparedPlan?.configure.options?.netplayMode !== 'lan'),
+      launched: (snapshot.launched && !snapshot.roomInputPending) || (snapshot.roomPreview === true && snapshot.phase === 'prepared' && !launchRequested && preparedPlan?.configure.options?.netplayMode !== 'lan'),
       ready: snapshot.ready, spectator: snapshot.spectator && snapshot.runtimeInfo.spectatorMenu !== true };
   }
   function getLauncherControlContext(): RuntimeLauncherControlContext | null {
@@ -776,7 +778,8 @@ export function createRuntimeService(options: RuntimeServiceOptions) {
     }
     if (message.event === 'thprac-session') return;
     if (message.event === 'room-menu' && (!launchRequested || !snapshot.roomReturnSupported || message.launchSerial !== roomLaunchSerial)) return;
-    if (message.event === 'first-frame' && snapshot.roomReturnSupported && message.launchSerial !== roomLaunchSerial) return;
+    if (message.event === 'first-frame' && (!launchRequested || snapshot.firstFrame ||
+        snapshot.roomReturnSupported && message.launchSerial !== roomLaunchSerial)) return;
     const eventContext = Object.freeze({epoch: token.id, fileOnly: snapshot.fileOnly});
     if (message.event === 'ready' && !snapshot.ready) {
       let runtime: RuntimeWindow;
@@ -801,11 +804,10 @@ export function createRuntimeService(options: RuntimeServiceOptions) {
       const legacySaveRisk = token.runtimeVariant === 'multiplayer' && !!saveWriter && !saveWriter.nativeLock && !snapshot.fileOnly && !guardedSaves.has(token);
       update({ ready: true, legacySaveRisk, roomPreviewSupported: message.roomPreview === true,
         roomReturnSupported: message.roomReturn === true }); settle('ready');
-    } else if (message.event === 'first-frame' && launchRequested &&
-        (!snapshot.roomReturnSupported || message.launchSerial === roomLaunchSerial)) {
+    } else if (message.event === 'first-frame') {
       const preview = th128PreviewPrograms.has(token);
       const path = message.th128RoomPath;
-      if (preview && (snapshot.firstFrame || !roomReturnContext || !snapshot.roomReturnSupported ||
+      if (preview && (!roomReturnContext || !snapshot.roomReturnSupported ||
           (roomReturnContext.spectator ? path !== 'spectator-relay' : path !== 'rtc' && path !== 'relay'))) return;
       clearFirstFrameWatchdog();
       update({ firstFrame: true, firstFrameTimedOut: false, ...(preview ? {th128RoomPath: path} : {}) }); settle('first-frame');
@@ -1512,17 +1514,20 @@ export function createRuntimeService(options: RuntimeServiceOptions) {
       () => {if (roomReturnPending === pending) roomReturnPending = null;});
     return promise;
   }
+  function cancelFirstFrameWait(token: RuntimeSessionToken) {
+    for (const waiter of [...waiters]) if (waiter.kind === 'first-frame' && waiter.token.id === token.id) {
+      waiters.delete(waiter); timers.clearTimeout(waiter.timer); waiter.reject(new RuntimeSessionSupersededError());
+    }
+  }
   async function restoreRoomMenu(token: RuntimeSessionToken): Promise<void> {
     assertCurrent(token);
     const plan = preparedPlan;
     if (plan?.runtimeVariant !== 'multiplayer') throw new RuntimeSessionSupersededError();
     clearFirstFrameWatchdog(); launchRequested = false;
-    for (const waiter of [...waiters]) if (waiter.kind === 'first-frame' && waiter.token.id === token.id) {
-      waiters.delete(waiter);timers.clearTimeout(waiter.timer);waiter.reject(new RuntimeSessionSupersededError());
-    }
+    cancelFirstFrameWait(token);
     const configure = roomMenuConfigure ?? {...plan.configure, options: Object.fromEntries(
       Object.entries(plan.configure.options ?? {}).filter(([name]) => !name.startsWith('netplay') && name !== 'multiplayerPreflight'))};
-    update({phase:'configuring',launched:false,nativeTouch:false,spectator:false,roomPreview:true,firstFrame:false,th128RoomPath:undefined});
+    update({phase:'configuring',launched:false,nativeTouch:false,spectator:false,roomPreview:true,roomInputPending:false,firstFrame:false,th128RoomPath:undefined});
     try {
       await send('configure', {music: configure.music, language: configure.language, options: configure.options,
         resources: [], runtimeResources: [], sharedResources: []}, options.timeouts?.configure ?? 120_000);
@@ -1566,7 +1571,10 @@ export function createRuntimeService(options: RuntimeServiceOptions) {
     if (response.presented !== true) throw new Error('Native room menu did not present');
     await completeRoomReturn(token);
   }
-  async function launch({awaitFirstFrame = false}: {awaitFirstFrame?: boolean} = {}): Promise<RuntimeSnapshot> {
+  async function launch({awaitFirstFrame = false, waitForRoomPath}: {
+    awaitFirstFrame?: boolean;
+    waitForRoomPath?(current: () => boolean): Promise<void>;
+  } = {}): Promise<RuntimeSnapshot> {
     if (frame.isConnected === false) { disposeDetachedFrame(); throw new RuntimeSessionSupersededError(); }
     const token = sessions.current();
     const plan = preparedPlan;
@@ -1595,9 +1603,9 @@ export function createRuntimeService(options: RuntimeServiceOptions) {
     if (nativeTouch && display.Module) display.Module.onTouchPanel = open => {
       if (current()) update({touchPanelOpen: open});
     };
-    update({ phase: 'launching', nativeTouch: !!nativeTouch, touchPanelOpen: false });
+    update({ phase: 'launching', nativeTouch: !!nativeTouch, touchPanelOpen: false, roomInputPending: !!waitForRoomPath });
     const resourceWait=isTh075Resources(plan.generation)?600_000:undefined;
-    const presented = awaitFirstFrame && !waitingForReplay ? waitFor('first-frame', token, options.timeouts?.firstFrame ?? resourceWait ?? (directory || networked ? 122_000 : 14_000)) : null;
+    const presented = (awaitFirstFrame || waitForRoomPath) && !waitingForReplay ? waitFor('first-frame', token, options.timeouts?.firstFrame ?? resourceWait ?? (directory || networked ? 122_000 : 14_000)) : null;
     if (presented) void presented.catch(() => {});
     // Main app.mts4241–4289: networked launch has no local watchdog; ordinary
     // launch does not require a first-frame event to acknowledge running.
@@ -1619,7 +1627,21 @@ export function createRuntimeService(options: RuntimeServiceOptions) {
           updateNotices.add(ready.url);options.onUpdateReady?.(plan.game, token.id);
         }).catch(() => {});
       }
-      if (presented) {await presented; assertCurrent(token);}
+      if (presented && waitForRoomPath) {
+        // Poll the path as soon as the launch is acknowledged. A failed
+        // connection must be reported even if the game never presents.
+        let checking = true;
+        try {
+          await Promise.all([presented, waitForRoomPath(() => checking && current() && snapshot.launched)]);
+        } finally {
+          checking = false;
+          if (current()) cancelFirstFrameWait(token);
+        }
+        assertCurrent(token);
+        if (!current() || !snapshot.launched || !snapshot.firstFrame) throw new RuntimeSessionSupersededError();
+        if (snapshot.error) throw new Error(snapshot.error);
+        update({roomInputPending: false});
+      } else if (presented) {await presented; assertCurrent(token);}
       return snapshot;
     } catch (error) {
       assertCurrent(token);
@@ -2012,7 +2034,8 @@ export function createRuntimeService(options: RuntimeServiceOptions) {
   }
   function spectatorRoomState(runId: number, waiting: boolean): boolean {
     const context = getInputContext();
-    if (!context.ready || !context.launched || !context.spectator || context.game !== 'th09') return false;
+    // The spectator room protocol must continue while player controls are gated.
+    if (!context.ready || !snapshot.launched || !context.spectator || context.game !== 'th09') return false;
     return deliverRuntimeInput(context, {protocol: HOST_PROTOCOL, game: context.game,
       epoch: context.epoch, command: 'spectator-room-state', runId, waiting});
   }

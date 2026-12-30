@@ -251,6 +251,62 @@ test('a mismatched room selector result never loads the wrong program', async ()
   assert.equal(f.dataReads.length, 0);
 });
 
+test('a reused room engine ignores both receipts from a cancelled launch and only hands over once', async () => {
+  const f = fixture(), plan = managedPlan();
+  plan.runtimeVariant = 'multiplayer';
+  await f.prepare(plan, {roomReturn: true});
+  const epoch = f.service.getSnapshot().epoch;
+  const begin = async () => {
+    const prepare = f.service.configurePreparedRoom(epoch, {netplayMode: 'lan', netplayUrl: 'wss://relay.invalid/', netplayPlayer: 0});
+    await flush(); f.ack('configure'); await prepare;
+    let check, accept;
+    const launch = f.service.launch({waitForRoomPath: current => {
+      check = current;
+      return new Promise(resolve => {accept = resolve;});
+    }});
+    await flush(); const {launchSerial} = f.ack('launch'); await flush();
+    assert.ok(check());
+    assert.equal(f.service.getSnapshot().launched, true);
+    assert.equal(f.service.getInputContext().launched, false);
+    return {launch, launchSerial, check, accept};
+  };
+  const old = await begin();
+  const cancelled = assert.rejects(old.launch, /SUPERSEDED/);
+  f.event('room-menu', {launchSerial: old.launchSerial});
+  await cancelled;
+  assert.equal(old.check(), false);
+  await flush(); f.ack('configure'); await flush();
+  const current = await begin();
+  old.accept();
+  f.event('first-frame', {launchSerial: old.launchSerial});
+  await flush();
+  assert.equal(f.service.getSnapshot().firstFrame, false);
+  assert.equal(f.service.getInputContext().launched, false);
+  f.event('first-frame', {launchSerial: current.launchSerial});
+  await flush();
+  assert.equal(f.service.getInputContext().launched, false);
+  current.accept(); await current.launch;
+  assert.equal(f.service.getInputContext().launched, true);
+  assert.equal(current.check(), false);
+  const events = f.eventContexts.length;
+  f.event('first-frame', {launchSerial: current.launchSerial});
+  assert.equal(f.eventContexts.length, events, 'a duplicate frame cannot overwrite newer status');
+});
+
+test('a failed room path retires its frame timer and keeps controls closed even after late presentation', async () => {
+  const f = fixture(), plan = managedPlan('th10', {netplayMode: 'lan', netplayUrl: 'wss://relay.invalid/'});
+  plan.runtimeVariant = 'multiplayer';
+  await f.prepare(plan, {roomReturn: true});
+  const launch = f.service.launch({waitForRoomPath: async () => {throw new Error('lost path');}});
+  const failed = assert.rejects(launch, /lost path/);
+  const {launchSerial} = f.ack('launch');
+  await failed;
+  assert.equal([...f.timers.pending.values()].some(timer => timer.ms === 122000), false);
+  f.event('first-frame', {launchSerial});
+  assert.equal(f.service.getInputContext().launched, false);
+  assert.equal(f.service.postInput('touch-controls', {fire: true}), false);
+});
+
 test('native menu return cancels an unfinished first-frame wait without retiring the loaded engine',async()=>{
   const f=fixture(),plan=managedPlan('th11',{netplayMode:'lan',netplaySpectator:true,netplayPlayer:1,netplayUrl:'wss://relay.invalid/',alwaysHitbox:true});plan.runtimeVariant='multiplayer';await f.prepare(plan,{roomReturn:true});
   const document=f.runtime.document,epoch=f.service.getSnapshot().epoch;
@@ -594,7 +650,10 @@ test('runtime: spectator room retirement is epoch-bound and never sent to a play
   for(const spectator of [false,true]){
     const f=fixture();await f.prepare(managedPlan('th09',{netplayMode:'lan',netplaySpectator:spectator}));
     assert.equal(f.service.spectatorRoomState(1,true),false,'prepared is not launched');
-    const launch=f.service.launch();f.ack('launch');await launch;
+    const launch=f.service.launch({waitForRoomPath:async()=>{}});f.ack('launch');await flush();
+    assert.equal(f.service.spectatorRoomState(1,true),spectator,'room state can precede the first frame');
+    assert.equal(f.service.postInput('keyboard',{down:true,code:'KeyZ'}),false);
+    f.event('first-frame');await launch;
     const before=f.outbound.length;
     assert.equal(f.service.spectatorRoomState(1,true),spectator);
     assert.equal(f.outbound.length,before+Number(spectator));

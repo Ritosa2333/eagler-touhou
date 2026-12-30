@@ -247,7 +247,7 @@ export function bindPlayerInput({
   const nativeTouch = () => runtime.getSnapshot().nativeTouch === true;
   const profile = () => session.touchLayout.getSnapshot().saved?.profiles[orientation()] ?? null;
   const refocus = () => {
-    if (document.activeElement !== frame) frame.focus({ preventScroll: true });
+    if (!runtime.getSnapshot().roomInputPending && document.activeElement !== frame) frame.focus({ preventScroll: true });
   };
   const toggle = legacyTouch ? element('gameZoomToggle') : null;
   const safe = legacyTouch ? element('touchLayoutSafeZone') : null;
@@ -403,11 +403,11 @@ export function bindPlayerInput({
       currentNative = next;
       if (next && !nativeTouch()) zoom?.bindInputWindow(next.target as Window);
     }
-    if (snapshot.phase === 'launching' && snapshot.epoch !== requestedEpoch) {
+    if (snapshot.phase === 'launching' && !snapshot.roomInputPending && snapshot.epoch !== requestedEpoch) {
       requestedEpoch = snapshot.epoch;
       keyboard.startFocusRelay();
     }
-    if (snapshot.launched && snapshot.epoch !== startedEpoch) {
+    if (snapshot.launched && !snapshot.roomInputPending && snapshot.epoch !== startedEpoch) {
       startedEpoch = snapshot.epoch;
       if (session.getActiveSettings()?.gameId === 'th03') touch?.resetTh03Fire();
       zoom?.applyTransform(1, 0, 0);
@@ -415,13 +415,13 @@ export function bindPlayerInput({
       keyboard.startFocusRelay();
       fullscreen();
     }
-    if (!snapshot.launched) startedEpoch = null;
+    if (!snapshot.launched || snapshot.roomInputPending) startedEpoch = null;
     if (!snapshot.ready) requestedEpoch = null;
     zoom?.refreshUi();
   }
   const unsubscribe = runtime.subscribe(sync),
     unsubscribeEvents = touch && runtime.subscribeEvents((message) => {
-      if (message.event === 'first-frame' && runtime.getSnapshot().launched) touch?.syncControls();
+      if (message.event === 'first-frame' && runtime.getSnapshot().launched && !runtime.getSnapshot().roomInputPending) touch?.syncControls();
     });
   const unsubscribeLayout = safe && session.touchLayout.subscribe(applyLayout);
   if (safe) window.addEventListener('room-touch-surface-change', applyLayout);

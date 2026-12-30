@@ -77,7 +77,8 @@ export function createPlayerKeyboard(options: PlayerKeyboardOptions) {
       context.connected &&
       (context.localSeat != null || context.localSpectator === true) &&
       options.playerOpen() &&
-      options.runtime.getInputContext().launched
+      // Chat is available during the room handshake, before gameplay input.
+      (options.runtime.getSnapshot().launched || options.runtime.getInputContext().launched)
     );
   }
   function focusGame() {

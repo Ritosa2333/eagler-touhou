@@ -232,6 +232,26 @@ test('chat shortcut: solo, room, disconnected and inactive states do not toggle'
   f.key('keydown',alt);f.key('keyup',{...alt,altKey:false});assert.equal(chat.calls.open,0,'closed player');
 });
 
+test('room launch keeps chat available without forwarding a held game key into the new run', () => {
+  const chat = chatFixture(), f = fixture({chat});
+  f.input.launched = false;
+  f.snapshot.roomInputPending = true;
+  f.notify();
+  const alt = {code:'AltLeft',key:'Alt',keyCode:18,location:1,altKey:true};
+  f.key('keydown',alt);
+  f.key('keyup',{...alt,altKey:false});
+  assert.equal(chat.calls.open,1);
+  chat.model.dismiss();
+  f.key('keydown');
+  f.input.launched = true;
+  f.snapshot.roomInputPending = false;
+  f.notify();
+  f.key('keydown',{repeat:true}); f.key('keyup');
+  assert.equal(keyboard(f).some(message => message.payload.down),false);
+  f.key('keydown'); f.key('keyup');
+  assert.equal(keyboard(f).filter(message => message.payload.down).length,1);
+});
+
 test('chat shortcut: spectator uses shortcut-only binding and emits no game keyboard input', () => {
   const chat=chatFixture({context:{localSeat:null,localSpectator:true}}),f=fixture({chat,shortcutsOnly:true,mappingBridge:true});
   f.input.spectator=true;

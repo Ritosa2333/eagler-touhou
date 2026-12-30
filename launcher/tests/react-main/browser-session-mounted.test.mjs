@@ -6541,6 +6541,16 @@ test('TH09 title keeps its writer and returns the room if an old page appears du
  await React.act(async()=>checkSoloWriterAvailability('th09',false));
 });
 
+async function checkRoomKeyboard(f, allowed) {
+  const before = f.outbound.length;
+  await React.act(async () => {
+    for (const type of ['keydown', 'keyup'])
+      env.window.dispatchEvent(new env.window.KeyboardEvent(type, {code: 'KeyZ', key: 'z', keyCode: 90, bubbles: true, cancelable: true}));
+  });
+  const input = f.outbound.slice(before).filter(message => message.command === 'keyboard');
+  assert.deepEqual(input.map(message => [message.code, message.down]), allowed ? [['KeyZ', true], ['KeyZ', false]] : []);
+}
+
 test('TH09 native title room start keeps its loading cover until the gameplay path is ready',async()=>{
  const {f,session}=await openTh09TitleNetwork();
  const soloKey='eagler-cloud-sync-v1:lock:th09';
@@ -6574,11 +6584,14 @@ test('TH09 native title room start keeps its loading cover until the gameplay pa
  await React.act(async()=>f.native.emit('first-frame'));
  await until(()=>session.getSnapshot().roomLaunchStage==='path','first frame still waits for gameplay transport');
  assert.equal(cover.isConnected,true);
+ assert.notEqual(node('#playerStatus').textContent,api.translate(session.getSnapshot().locale,'runtime.readyStatus'));
+ await checkRoomKeyboard(f,false);
  f.native.Module={eaglerOptions:{netplayMode:'lan'}};
  f.native.__eaglerNetplayTransport='relay';
  f.native[api.multiplayerConfigForProduct('th09mp').peerTransportGlobal]={peers:new Map(),relay:{readyState:1}};
  await until(()=>session.getSnapshot().roomLaunchStage===null,'transport ready uncovers the game');
  assert.equal(cover.isConnected,false);
+ await checkRoomKeyboard(f,true);
 });
 
 test('Ready waits for a missing installation and loads the replacement DATA before confirming', async () => {
@@ -6714,7 +6727,7 @@ for(const game of spectatorGames)for(const action of ['leave spectator','take se
  assert.equal(session.getRuntime().getSnapshot().epoch,epoch);assert.equal(f.native.document,nativeDocument);assert.equal(f.navigations.length,navigations);assert.equal(f.dataReads.length,reads);
 });
 
-for(const failure of ['first frame','gameplay path'])test(`actual BrowserLauncher: room ${failure} failure preserves the acknowledged native game`,async()=>{
+for(const failure of ['first frame','gameplay path','early gameplay path','native error during path'])test(`actual BrowserLauncher: room ${failure} failure preserves the acknowledged native game`,async()=>{
  const timers=capturePreparationTimers();
  try{
   const host=developmentAcquisitionHost(['th09']);host.shared.netplayRelay='wss://relay.invalid/socket';
@@ -6732,8 +6745,25 @@ for(const failure of ['first frame','gameplay path'])test(`actual BrowserLaunche
   await until(()=>session.getRuntime().getSnapshot().launched,'native acknowledged launch');
   assert.equal(f.fullscreen,node('#player'),'room Start already entered browser fullscreen before the failed wait');
   if(failure==='first frame')await React.act(async()=>timers.fire(timers.live(122_000)[0]));
-  else await React.act(async()=>{f.native.Module={eaglerOptions:{netplayMode:'lan'}};f.native.__eaglerPeerTransport={peers:new Map()};f.native.__eaglerNetplayFailed=true;f.native.__eaglerNetplayError='fixture gameplay path failed';f.native.emit('first-frame');});
+  else if(failure==='native error during path')await React.act(async()=>{
+   f.native.emit('first-frame');
+   f.native.emit('error',{error:'fixture renderer stopped'});
+  });
+  else await React.act(async()=>{
+   f.native.Module={eaglerOptions:{netplayMode:'lan'}};
+   f.native.__eaglerPeerTransport={peers:new Map()};
+   f.native.__eaglerNetplayFailed=true;
+   f.native.__eaglerNetplayError='fixture gameplay path failed';
+   if(failure==='gameplay path')f.native.emit('first-frame');
+  });
   await until(()=>session.startupError.getSnapshot().open,'room reports the failed wait');
+  const reason=node('#playerStatus').textContent;
+  if(failure==='native error during path')assert.equal(reason,'fixture renderer stopped');
+  if(failure==='early gameplay path')assert.equal(reason,'fixture gameplay path failed');
+  await React.act(async()=>f.native.emit('first-frame'));
+  assert.equal(node('#playerStatus').textContent,reason,'a late receipt cannot overwrite a failed launch');
+  assert.equal(session.getRuntime().getInputContext().launched,false);
+  await checkRoomKeyboard(f,false);
   assert.equal(session.getRuntime().getSnapshot().launched,true);assert.equal(session.getRuntime().getSnapshot().epoch,epoch);
   assert.equal(node('#gameFrame'),frame);assert.equal(f.navigations.length,navigations);assert.equal(f.dataReads.length,reads);
   assert.equal(f.fullscreen,null);assert.equal(node('#player').classList.contains('room-workspace'),true);
@@ -6760,7 +6790,9 @@ test(`actual BrowserLauncher: ${game} ${recovery ? recovery + ' reconnecting ' :
  await until(()=>node('#decisionDialog').open||session.getRuntime().getSnapshot().launched,'room launch music choice');
  if(node('#decisionDialog').open)await click('#decisionConfirm');
  await until(()=>session.getRuntime().getSnapshot().launched,'room player launched',15_000);
+ const firstLaunch = f.native.launchSerial;
  const {peer, firstFrame} = connectRoomRuntime(f.native, game, fixture, 'player');
+ if (game==='th08' && !recovery) await checkRoomKeyboard(f,false);
  if (firstFrame.th128RoomPath) {
   await React.act(async()=>f.native.emit('first-frame',{th128RoomPath:'spectator-relay'}));
   assert.equal(session.getRuntime().getSnapshot().firstFrame,false,'a spectator receipt cannot admit a player');
@@ -6768,6 +6800,7 @@ test(`actual BrowserLauncher: ${game} ${recovery ? recovery + ' reconnecting ' :
  await React.act(async () => f.native.emit('first-frame', firstFrame));
  await until(()=>session.getSnapshot().roomLaunchStage===null,'gameplay path settled');
  assert.equal(session.getSnapshot().roomPlayerExpanded,true,'Start already expands the game for player input');
+ if (game==='th08' && !recovery) await checkRoomKeyboard(f,true);
  if (recovery) {
   peer.isRecovering = () => true;
   await until(() => session.getGameplayNetwork().getSnapshot().connection?.reconnecting, 'peer is reconnecting');
@@ -6825,6 +6858,11 @@ test(`actual BrowserLauncher: ${game} ${recovery ? recovery + ' reconnecting ' :
   'Ready can be submitted through the actual room control',15_000);
  await React.act(async()=>socket.message({type:'start',serial:3,room:{...room,startSerial:3}}));
  await until(()=>f.outbound.filter(m=>m.command==='launch').length===2,'next Start reuses the retained engine',15_000);
+ if (game==='th08' && !recovery) {
+  await React.act(async()=>f.native.emit('first-frame',{launchSerial:firstLaunch}));
+  assert.equal(session.getRuntime().getSnapshot().firstFrame,false);
+  await checkRoomKeyboard(f,false);
+ }
  if (replayLocale) {
   const starts = f.outbound.filter(m => m.command === 'configure' && m.options.netplayMode === 'lan');
   assert.deepEqual(starts.map(m => [m.options.roomReplayLocale, m.language]), [['en', 'ja'], ['zh-CN', 'ja']],

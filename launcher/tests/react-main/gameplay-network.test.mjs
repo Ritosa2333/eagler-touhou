@@ -12,7 +12,7 @@ function fixture(){
  const context={product:'th10mp',runtimeVariant:'multiplayer',spectator:false,replayViewer:false,roomCode:'ABCD',player:0,playerCount:2,inputDelay:2,adonisMode:2,adonisSupported:true};
  const runtime={getSnapshot:()=>state,getMidiEventContext:()=>({epoch:state.epoch,document:doc,target}),subscribe(fn){updates.add(fn);return()=>updates.delete(fn);}};
  const model=createGameplayNetwork({runtime,context:()=>context,english:()=>true,translate:(key,p)=>`${key}:${JSON.stringify(p??{})}`,now:()=>time,timers:{setTimeout(fn,ms){const id=++serial;timeouts.set(id,{fn,ms});return id;},clearTimeout(id){timeouts.delete(id);},setInterval(fn,ms){const id=++serial;intervals.set(id,{fn,ms});return id;},clearInterval(id){intervals.delete(id);}}});
- return{model,state,target,context,transport,peer,timeouts,intervals,advance(ms){time+=ms;},poll(){for(const[id,{fn}]of[...timeouts]){timeouts.delete(id);fn();}},replace(){doc={};for(const fn of updates)fn();}};
+ return{model,state,target,context,transport,peer,timeouts,intervals,notify(){for(const fn of updates)fn();},advance(ms){time+=ms;},poll(){for(const[id,{fn}]of[...timeouts]){timeouts.delete(id);fn();}},replace(){doc={};for(const fn of updates)fn();}};
 }
 function rtcStats({rttSeconds=.077,localType='host',remoteType='srflx',candidates=true}={}){
  const pairId=`pair-${localType}-${remoteType}`,pair={type:'candidate-pair',id:pairId,localCandidateId:'local',remoteCandidateId:'remote'};
@@ -77,6 +77,56 @@ for (const game of ['th14','th075']) test(`${game} exposes spectator frames duri
  assert.equal(done,true);f.model.dispose();
 });
 test('ordinary runtime module does not expose MP diagnostics even selected MP metadata exists',()=>{const f=fixture();f.target.Module.eaglerOptions.netplayMode='';f.model.refresh();assert.equal(f.model.readNativeSnapshot(),null);assert.deepEqual(f.model.getSnapshot().diagnostics,{});assert.equal(f.model.getSnapshot().playerStatusVisible,false);f.model.dispose();});
+test('a room checks for early failures but rechecks the route and starts its timeout at the first frame', async () => {
+  const f = fixture();
+  f.state.roomInputPending = true;
+  f.peer.inputOpen = f.peer.controlOpen = true;
+  const waiting = f.model.waitForGameplayPath({isCurrent: () => true});
+  f.advance(121000);
+  f.poll();
+  assert.equal(f.timeouts.size, 1, 'a route opening before presentation does not finish the wait');
+  f.peer.inputOpen = false;
+  f.state.firstFrame = true;
+  f.poll();
+  f.advance(119999);
+  f.poll();
+  assert.equal(f.timeouts.size, 1, 'a lost route must reopen, with its own timeout');
+  f.peer.inputOpen = true;
+  f.poll();
+  await waiting;
+  assert.equal(f.timeouts.size, 0);
+
+  f.state.firstFrame = false;
+  const failed = f.model.waitForGameplayPath({isCurrent: () => true});
+  f.transport.failed = true;
+  f.transport.error = 'channel failed before first frame';
+  f.poll();
+  await assert.rejects(failed, /channel failed before first frame/);
+  assert.equal(f.timeouts.size, 0);
+  f.model.dispose();
+});
+
+test('a presented room hands off an open route immediately and preserves native failure while connecting', async () => {
+  const f = fixture();
+  f.state.roomInputPending = true;
+  f.peer.inputOpen = f.peer.controlOpen = true;
+  let frames = 0;
+  const waiting = f.model.waitForGameplayPath({isCurrent: () => true, onFirstFrame() {frames++;}});
+  assert.equal(frames, 0);
+  f.state.firstFrame = true;
+  f.notify();
+  assert.equal(f.timeouts.size, 0);
+  await waiting;
+  assert.equal(frames, 1);
+  f.peer.inputOpen = false;
+  const failed = f.model.waitForGameplayPath({isCurrent: () => true});
+  f.state.error = 'native renderer failed';
+  f.notify();
+  await assert.rejects(failed, /native renderer failed/);
+  assert.equal(f.timeouts.size, 0);
+  f.model.dispose();
+});
+
 test('failed path rejects original failure, timeout is120s and room/document replacement cancels',async()=>{
  const a=fixture();a.transport.failed=true;a.transport.error='channel failed';await assert.rejects(a.model.waitForGameplayPath({isCurrent:()=>true}),/channel failed/);a.model.dispose();
  const b=fixture();const timeout=b.model.waitForGameplayPath({isCurrent:()=>true});b.advance(120000);b.poll();await assert.rejects(timeout,/gameplayPathTimeout/);b.model.dispose();

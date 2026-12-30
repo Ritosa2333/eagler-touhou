@@ -904,7 +904,9 @@ export function createBrowserSession({document, window, entryPath, appShellDeplo
         const parent = element.parentNode, next = element.nextSibling;
         if (element.isConnected && parent) {element.remove(); parent.insertBefore(element, next);}
       },
-      onEvent: (message, context) => {const ownsPresentation = !context.fileOnly || fileRuntimePresentation?.() !== false; if (ownsPresentation) transfer.runtimeEvent(message); if (ownsPresentation && message.event === 'ready') {nativeFailure=null;gameData.finish();}
+      onEvent: (message, context) => {const ownsPresentation = (!context.fileOnly || fileRuntimePresentation?.() !== false) &&
+        !(message.event === 'first-frame' && runtime?.getSnapshot().roomInputPending);
+      if (ownsPresentation) transfer.runtimeEvent(message); if (ownsPresentation && message.event === 'ready') {nativeFailure=null;gameData.finish();}
       if (ownsPresentation && message.event === 'first-frame' && runtime?.getSnapshot().firstFrame) {reportGameLoaded(); transfer.launchAcknowledged();}
       if (message.event === 'network-request') titleNetwork.open();
       if (message.event === 'runtime-info' && message.netplayTiming) {calibration.record(message.netplayTiming, runtime!.getSnapshot().epoch ?? 0); roomSession?.service.acceptMeasuredTiming(message.netplayTiming);}
@@ -1159,7 +1161,7 @@ export function createBrowserSession({document, window, entryPath, appShellDeplo
       },
       finish({hideTransfer = false}: {hideTransfer?: boolean} = {}) {linked.dispose(); if (launchAbort === controller) {if (hideTransfer) transfer.hide(); launchAbort = null; updateAbort = null; optionalAbort = null; updating = false; downloadingMusic = false; downloadingPackage = false; downloadingLanguage = false; transfer.setCancellation(null); publish({});}}};
   }
-  async function configuredLaunch(product: ProductId, intent: {skipOptional?: boolean; multiplayer?: MultiplayerPreparation; replayPath?: string; replayWorkspace?: boolean; signal?: AbortSignal; awaitFirstFrame?: boolean; throwErrors?: boolean; beforeStart?():Promise<'continue'|'reload'|'cancel'>; onStarted?(epoch: number): void} = {}) {
+  async function configuredLaunch(product: ProductId, intent: {skipOptional?: boolean; multiplayer?: MultiplayerPreparation; replayPath?: string; replayWorkspace?: boolean; signal?: AbortSignal; awaitFirstFrame?: boolean; waitForRoomPath?(current: () => boolean): Promise<void>; throwErrors?: boolean; beforeStart?():Promise<'continue'|'reload'|'cancel'>; onStarted?(epoch: number): void} = {}) {
     const operation = preparationIntent(product, intent.multiplayer, intent.signal, intent.replayPath), {owner, clickSettings, controller} = operation;
     if (intent.skipOptional) operation.skipOptionalDownloads();
     try {
@@ -1208,13 +1210,18 @@ export function createBrowserSession({document, window, entryPath, appShellDeplo
         temporarySolo = {product};
       }
       activeSettings = {...clickSettings, music: prepared.music, language: prepared.language};
-      // Main publishes readiness and starts optional background work on ACK,
-      // before the distinct first-frame wait used by room launch covers.
+      // Background work can start on ACK. Room controls and the success
+      // announcement also require the current frame and a working path.
       let acknowledged = false;
       const onAcknowledged = () => {
         const current = owner.getSnapshot();
         if (acknowledged || disposed || controller.signal.aborted || current.epoch === null || current.epoch !== prepared.runtimeSnapshot.epoch || !current.launched) return;
-        acknowledged = true; if (current.firstFrame) {transfer.launchAcknowledged(); reportGameLoaded();} frame?.focus({preventScroll: true}); transfer.setCancellation(null);
+        acknowledged = true;
+        if (!current.roomInputPending) {
+          if (current.firstFrame) {transfer.launchAcknowledged(); reportGameLoaded();}
+          frame?.focus({preventScroll: true});
+        }
+        transfer.setCancellation(null);
         if (current.temporarySave && temporarySolo?.product === product) {
           feedback.toast(t('room.temporarySave'), 6500);
           temporarySolo.notice = feedback.getSnapshot().toastRevision;
@@ -1223,7 +1230,7 @@ export function createBrowserSession({document, window, entryPath, appShellDeplo
         void prepared.startBackground().catch(error => {if (!disposed && owner.getSnapshot().epoch === current.epoch) reportError(error);});
       };
       const unsubscribe = owner.subscribe(onAcknowledged);
-      try {await owner.launch({awaitFirstFrame: intent.awaitFirstFrame}); onAcknowledged();} finally {unsubscribe();}
+      try {await owner.launch({awaitFirstFrame: intent.awaitFirstFrame, waitForRoomPath: intent.waitForRoomPath}); onAcknowledged();} finally {unsubscribe();}
     } catch (error) {
       if (error instanceof RuntimeSessionSupersededError || controller.signal.reason instanceof RuntimeSessionSupersededError || intent.signal?.aborted) return;
       const attempt = singleLaunch;
@@ -1314,6 +1321,15 @@ export function createBrowserSession({document, window, entryPath, appShellDeplo
     requiredNavigation().closeRoomPanel(); requiredNavigation().closeRoomSettings();
     await showRoomPlayer(context, !context.restarting && !context.snapshot.spectatorRequested, !context.restarting && context.snapshot.seat != null);
     const owner = requiredRuntime(), preloaded = roomPreload;
+    const waitForRoomPath = async (ownsLaunch: () => boolean) => {
+      const isCurrent = () => context.isCurrent() && ownsLaunch();
+      await gameplayNetwork!.waitForGameplayPath({isCurrent, onFirstFrame() {
+        publish({roomLaunchStage: 'path'});
+        feedback.playerStatus(t('multiplayer.connection'));
+      }});
+      if (!isCurrent()) throw new RuntimeSessionSupersededError();
+    };
+    feedback.playerStatus(t('player.loading'));
     const current = owner.getSnapshot();
     if (current.phase === 'prepared' && current.epoch !== null &&
         (current.roomPreview && current.game === gameIdForProduct(context.product) && current.runtimeVariant === 'multiplayer' ||
@@ -1330,20 +1346,16 @@ export function createBrowserSession({document, window, entryPath, appShellDeplo
       // The launcher language can also change while the title stays mounted.
       await owner.configurePreparedRoom(current.epoch, {...roomOptions, ...roomReplayOptions(context.product, snapshot.locale)});
       if (!context.isCurrent()) throw new RuntimeSessionSupersededError();
-      await owner.launch({awaitFirstFrame: true});
+      await owner.launch({waitForRoomPath});
       if (preloaded?.epoch === current.epoch) void preloaded.prepared.startBackground().catch(reportError);
-      // The prepared plan and permanent iframe remain the room's title owner.
-      transfer.launchAcknowledged(); feedback.playerStatus(t('runtime.ready')); frame?.focus({preventScroll: true});
     } else if (fromTitle || coldRestart) await configuredLaunch(context.product, {
       signal: context.signal, multiplayer: {kind: 'room', options: context.runtimeOptions, agreedGeneration: context.agreedGeneration},
-      awaitFirstFrame: true, throwErrors: true,
+      waitForRoomPath, throwErrors: true,
     });
     else throw new Error(t('room.resourcesUnavailable'));
     if (!context.isCurrent()) throw new RuntimeSessionSupersededError();
-    publish({roomLaunchStage: 'path'});
-    await gameplayNetwork!.waitForGameplayPath({isCurrent: context.isCurrent});
-    if (!context.isCurrent()) return;
     publish({roomLaunchStage: null});
+    transfer.launchAcknowledged(); reportGameLoaded(); frame?.focus({preventScroll: true});
     if (multiplayerConfigForProduct(context.product)?.gameOwnsRoomSocket) {
       const state = owner.getSnapshot(), service = roomSession?.service;
       if (service && state.epoch !== null) {

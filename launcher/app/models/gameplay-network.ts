@@ -36,7 +36,7 @@ export function createGameplayNetwork(options: GameplayNetworkOptions) {
   let qualityTransport: RuntimePeerTransport | null = null, qualitySerial = 0, sampling = false;
   const quality = {peers: new Map<number, RuntimePeerQuality>(), confirmed: null as number | null, confirmedAt: null as number | null};
   let snapshot: Readonly<GameplayNetworkSnapshot> = Object.freeze({connection: null, returnToRoom: false, calibrationEligible: false, playerStatusVisible: false, playerStatus: [], diagnostics: {}});
-  const waits = new Set<{timer: number | null; reject(error: Error): void}>();
+  const waits = new Set<{timer: number | null; reject(error: Error): void; onRuntime(): void}>();
   function resetQuality(transport: RuntimePeerTransport | null = null) {
     qualitySerial++; qualityTransport = transport; sampling = false;
     quality.peers.clear(); quality.confirmed = quality.confirmedAt = null;
@@ -144,15 +144,33 @@ export function createGameplayNetwork(options: GameplayNetworkOptions) {
     } catch { /* Closing a runtime can invalidate its stats report. */ }
     finally {if (id === qualitySerial) sampling = false;}
   }
-  function waitForGameplayPath(context: {isCurrent(): boolean}, timeoutMs = 120_000): Promise<void> {
-    const token = runtime.getMidiEventContext(), deadline = now() + timeoutMs;
+  function waitForGameplayPath(context: {isCurrent(): boolean; onFirstFrame?(): void}, timeoutMs = 120_000): Promise<void> {
+    const token = runtime.getMidiEventContext();
+    let deadline: number | null = null;
     return new Promise((resolve, reject) => {
-      const wait = {timer: null as number | null, reject}; waits.add(wait);
+      const wait = {timer: null as number | null, reject, onRuntime() {
+        // When the path was ready first, hand off on presentation without
+        // another 250 ms delay. Keep polling transports without runtime events.
+        const current = runtime.getSnapshot();
+        if (!current.launched || current.error || (current.firstFrame && deadline === null)) {
+          if (wait.timer !== null) timers.clearTimeout(wait.timer);
+          poll();
+        }
+      }};
+      waits.add(wait);
       const finish = (error?: Error) => {if (wait.timer !== null) timers.clearTimeout(wait.timer); waits.delete(wait); if (error) reject(error); else resolve();};
       const poll = () => {
         if (disposed || !context.isCurrent() || !runtime.getSnapshot().launched || !token || runtime.getSnapshot().epoch !== token.epoch || runtime.getMidiEventContext()?.document !== token.document) {finish(new RuntimeSessionSupersededError()); return;}
-        if (now() >= deadline) {finish(new Error(options.translate('room.gameplayPathTimeout'))); return;}
         const current = runtime.getSnapshot(), state = options.context();
+        // A path seen before the first frame can close again. Re-read it
+        // after presentation and give it its full, separate timeout.
+        const awaitingFrame = current.roomInputPending && !current.firstFrame;
+        if (current.roomInputPending && current.error) {finish(new Error(current.error)); return;}
+        if (!awaitingFrame && deadline === null) {
+          deadline = now() + timeoutMs;
+          context.onFirstFrame?.();
+        }
+        if (deadline !== null && now() >= deadline) {finish(new Error(options.translate('room.gameplayPathTimeout'))); return;}
         if (current.game === 'th128' && current.runtimeVariant === 'multiplayer' && state.product === 'th128mp') {
           // The managed owner has no legacy Module/peer globals. Only its
           // authenticated and serial-checked, native first-frame receipt can
@@ -176,12 +194,15 @@ export function createGameplayNetwork(options: GameplayNetworkOptions) {
             return (current.game === 'th14' || current.game === 'th075') &&
               current.firstFrame && playback.position > 0;
           })();
-        if (restoreReady && net?.peerState && describeNetplayConnection({spectator: net.spectator, failed: net.failed, nativeFailed: net.nativeFailed, error: net.error, transport: net.transport, path: net.path, peerState: net.peerState, playerCount: state.playerCount, localPlayer: state.player, webSocketOpenState: 1}).hidden) {finish(); return;}
+        if (!awaitingFrame && restoreReady && net?.peerState && describeNetplayConnection({spectator: net.spectator, failed: net.failed, nativeFailed: net.nativeFailed, error: net.error, transport: net.transport, path: net.path, peerState: net.peerState, playerCount: state.playerCount, localPlayer: state.player, webSocketOpenState: 1}).hidden) {finish(); return;}
         wait.timer = timers.setTimeout(poll, 250);
       }; poll();
     });
   }
-  const unsubscribe = runtime.subscribe(refresh);
+  const unsubscribe = runtime.subscribe(() => {
+    refresh();
+    for (const wait of waits) wait.onRuntime();
+  });
   const displayTimer = timers.setInterval(() => {if (runtime.getSnapshot().launched) refresh();}, 250);
   const qualityTimer = timers.setInterval(() => {void sampleQuality();}, 1000);
   refresh();
