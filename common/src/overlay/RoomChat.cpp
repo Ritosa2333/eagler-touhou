@@ -82,7 +82,8 @@ int RoomLocale(int configured) {
     if (configured >= 0 && configured <= 2) return configured;
 #ifdef __EMSCRIPTEN__
     const int locale = EM_ASM_INT({
-        const language = String(Module["eaglerOptions"]?.thpracLocale || "");
+        const options = Module["eaglerOptions"];
+        const language = String(options?.roomReplayLocale || options?.thpracLocale || "");
         return language.startsWith("ja") ? 2 : language.startsWith("en") ? 1 :
                language.startsWith("zh") || language === "chs" ? 0 : -1;
     });

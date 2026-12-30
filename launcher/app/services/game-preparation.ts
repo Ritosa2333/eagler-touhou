@@ -204,6 +204,7 @@ export function gameRuntimeOptions(input: GamePreparationInput, language: string
       ...(multiplayer?.kind === 'replay' ? {replayViewer: true} : {}),
       ...(multiplayer?.kind === 'preflight' && 'multiplayer' in product && 'preflightWithoutRoom' in product.multiplayer ? {multiplayerPreflight: true} : {}),
       ...(multiplayer?.kind === 'room' ? multiplayer.options : {})} : {}),
+    ...(isMultiplayer && (game === 'th15' || game === 'th17') ? {roomReplayLocale: settings.context.uiLocale} : {}),
     ...(input.replayWorkspace ? {replayViewer: true, touchEnabled: false, ...(game === 'th09' ? {thpracEnabled: false} : {})} : {}),
     ...(input.replayPath !== undefined ? {replayPath: input.replayPath} : {}),
     ...(input.debugHarness ? {debugHarness: input.debugHarness} : {})};

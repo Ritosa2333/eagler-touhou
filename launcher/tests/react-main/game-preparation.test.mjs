@@ -75,6 +75,27 @@ test('TH03 sends the launcher language for local multiplayer pause labels, separ
   assert.equal(api.gameRuntimeOptions({productId:'th03',settings:solo},'ja','none',null).th03PauseLocale,undefined);
 });
 
+test('TH15 and TH17 multiplayer replay notices follow the launcher independently of the game', () => {
+  for (const productId of ['th15mp', 'th17mp']) {
+    const {snapshot} = settingsFixture({productId});
+    for (const uiLocale of ['zh-CN', 'en', 'ja']) {
+      const settings = {...snapshot, context: {...snapshot.context, uiLocale}};
+      const language = uiLocale === 'ja' ? 'lang_zh-hans' : 'ja';
+      for (const multiplayer of [{kind: 'room-preload'}, {kind: 'room', options: {}}, {kind: 'replay'}]) {
+        const options = api.gameRuntimeOptions({productId, settings, multiplayer}, language, 'none', null);
+        assert.equal(options.roomReplayLocale, uiLocale);
+        assert.equal(options.thpracLocale, undefined);
+      }
+    }
+  }
+  for (const productId of ['th15', 'th17', 'th11mp']) {
+    const {snapshot: settings} = settingsFixture({productId});
+    const multiplayer = productId.endsWith('mp') ? {kind: 'room-preload'} : undefined;
+    const options = api.gameRuntimeOptions({productId, settings, multiplayer}, 'ja', 'none', null);
+    assert.equal(Object.hasOwn(options, 'roomReplayLocale'), false);
+  }
+});
+
 test('TH05 uses one runtime for vanilla/thprac and carries the album and language selection', () => {
   const state=settingsFixture({productId:'th05'}), model=state.model;
   model.setMusic('ogg-akyu');

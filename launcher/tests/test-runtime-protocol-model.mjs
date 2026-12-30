@@ -57,6 +57,7 @@ for (const required of [
   `${required}: all-game wire obligation must be required`);
 assert.equal(RUNTIME_CONFIGURE_OPTION_BEHAVIOR.focusHitboxEnabled.requirement, "optional");
 assert.equal(RUNTIME_CONFIGURE_OPTION_BEHAVIOR.multiplayerLocalPlayerVisibility.requirement, "profile-required");
+assert.equal(RUNTIME_CONFIGURE_OPTION_BEHAVIOR.roomReplayLocale.requirement, "optional");
 assert.equal(RUNTIME_CONFIGURE_OPTION_BEHAVIOR.netplayUrl.requirement, "profile-required");
 assert.equal(RUNTIME_CONFIGURE_OPTION_BEHAVIOR.debugHarness.requirement, "diagnostic");
 assert.ok(RUNTIME_PROTOCOL_COMMANDS.includes("configure"));
