@@ -121,6 +121,17 @@ bool interpolation_ready(){
     const auto& g=runtime->app.game;
     return g.menus.context.supervisor_state==2&&!g.control.state.load_state&&(g.globals.game_flags&0x60)!=0x20;
 }
+#ifndef __EMSCRIPTEN__
+void filter_controller(){
+    if(eagler::input::Gamepads().Enabled())return;
+    auto* joystick=SDL_GetGamepadJoystick(gamepad);
+    // Check whether a press is allowed before a neutral sample can rearm
+    // the pad. Even a release can emit one frame of shot-slow after a swap.
+    if(eagler::input::JoystickAllowed(joystick,true))return;
+    if(!runtime->controller_active())eagler::input::JoystickAllowed(joystick,false);
+    runtime->cancel_controller();
+}
+#endif
 void poll(){if(!runtime)return;
 #ifdef EAGLER_NATIVE_TOUCH
     sync_native_touch();
@@ -160,6 +171,9 @@ void poll(){if(!runtime)return;
         const int dx=int(SDL_GetGamepadButton(gamepad,SDL_GAMEPAD_BUTTON_DPAD_RIGHT))-int(SDL_GetGamepadButton(gamepad,SDL_GAMEPAD_BUTTON_DPAD_LEFT));
         const int dy=int(SDL_GetGamepadButton(gamepad,SDL_GAMEPAD_BUTTON_DPAD_DOWN))-int(SDL_GetGamepadButton(gamepad,SDL_GAMEPAD_BUTTON_DPAD_UP));
         if(dx)x=dx*1000;if(dy)y=dy*1000;runtime->controller_state(x,y,buttons,128,true);
+#ifndef __EMSCRIPTEN__
+        filter_controller();
+#endif
     }else runtime->controller_state(0,0,nullptr,0,false);
     const int keyboardDpad=th08_keyboard_gamepad_dpad();
     if(keyboardDpad&1)keys[38]=128;if(keyboardDpad&2)keys[40]=128;if(keyboardDpad&4)keys[37]=128;if(keyboardDpad&8)keys[39]=128;
