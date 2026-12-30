@@ -17,10 +17,12 @@ bool RoomRuntime::save_replay(i32 slot,const char* name,bool completed){
  if(saved==Recording::Result::Failed)return app->fail("TH17 multiplayer Replay could not be saved");
 #if defined(EAGLER_WEB_ROOM_HUD) || defined(EAGLER_NATIVE_TOUCH)
 #if defined(__ANDROID__) && defined(EAGLER_NATIVE_TOUCH)
- eagler::overlay::SetRoomReplaySlotsFull(saved==Recording::Result::Full,paths::asset("unifont.otf"),local_results,eagler::touch::Locale());
+ const int locale=eagler::touch::Locale();
 #else
- eagler::overlay::SetRoomReplaySlotsFull(saved==Recording::Result::Full,paths::asset("unifont.otf"),local_results);
+ constexpr int locale=-1;
 #endif
+ if(saved==Recording::Result::Busy)eagler::overlay::SetRoomReplaySlotsBusy(paths::asset("unifont.otf"),local_results,locale);
+ else eagler::overlay::SetRoomReplaySlotsFull(saved==Recording::Result::Full,paths::asset("unifont.otf"),local_results,locale);
 #endif
  if(name&&saved==Recording::Result::Saved)saved_name=name;
  // The other seats can still receive the recording when local slots are full.
