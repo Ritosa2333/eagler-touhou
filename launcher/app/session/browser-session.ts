@@ -56,7 +56,7 @@ import {createRoomPreparation} from '../services/room-preparation';
 import {createRoomSession, type RoomSession} from './room-session';
 import type {RoomLaunchContext, RoomOperationContext, RoomPreparationProgress} from '../services/multiplayer-room';
 import {isGameDataAcquisitionFailure} from '../services/game-data-acquisition';
-import {coordinatesLocalSave, RuntimeSaveBusyError} from '../services/runtime-save';
+import {allowsTemporarySolo, coordinatesLocalSave, RuntimeSaveBusyError} from '../services/runtime-save';
 import {acquireProductSaveLock, type ProductLock} from '../services/save-lock';
 import {createRuntimeService, RuntimeSessionSupersededError, RuntimeWaitTimeoutError, type RuntimeService, type RuntimeSnapshot} from '../services/runtime';
 import {configureGameDisplay} from '../services/player-input';
@@ -197,10 +197,20 @@ export function createBrowserSession({document, window, entryPath, appShellDeplo
   let launchAbort: AbortController | null = null, launchPending: Promise<void> | null = null;
   let singleLaunch: {readonly product: ProductId; controller: AbortController} | null = null;
   let localPlay: {product: ProductId; lease: ProductLock} | null = null;
+  // Keep a copy read-only across game-version reloads, even if the original
+  // writer closes in between. Only a new Start may acquire ownership.
+  let temporarySolo: {product: ProductId; notice?: number} | null = null;
   function releaseLocalPlay() {
     const current = localPlay;
     localPlay = null;
+    if (temporarySolo?.notice === feedback.getSnapshot().toastRevision) feedback.dismiss();
+    temporarySolo = null;
     current?.lease.release();
+  }
+  function finishLocalPlay(handoff = false) {
+    const temporary = temporarySolo !== null;
+    releaseLocalPlay();
+    if (!temporary) cloudSync?.finished(handoff);
   }
   let updateAbort: AbortController | null = null, optionalAbort: AbortController | null = null, updating = false, downloadingMusic = false, downloadingPackage = false, downloadingLanguage = false;
   let fileDownload: {controller: AbortController; ownsPresentation(): boolean} | null = null;
@@ -528,6 +538,8 @@ export function createBrowserSession({document, window, entryPath, appShellDeplo
     if (replayPreparation && replays?.getSnapshot().productId === product) await replayPreparation.catch(() => {});
     assertCurrent();
     const owner = requiredRuntime(), before = owner.getSnapshot();
+    if (before.temporarySave && before.launched && options.retireRunning)
+      throw new RuntimeSaveBusyError(t('room.saveInUse'));
     if (before.ready && before.game === game && before.runtimeVariant === variant && !(options.retireRunning && before.launched)) return;
     if (before.epoch !== null && !await owner.close({decide: closeDecision})) throw new RuntimeSessionSupersededError();
     assertCurrent();
@@ -640,8 +652,7 @@ export function createBrowserSession({document, window, entryPath, appShellDeplo
     gameData.clear(); if (!roomTransition && !keepReplayWorkspace && titleNetwork.getSnapshot().open) roomSession?.service.resetRoomWithoutNavigation(); titleNetwork.close(false); transfer.hide(); startupError.close(); midi?.reset(); activeSettings = null; selectedReplayPath = undefined;
     if (replayReturnProduct && settings.getSnapshot()?.context.productId !== replayReturnProduct) settings.hydrate(settingsContext(replayReturnProduct, snapshot.locale));
     publish({playerOpen: false, touchHelpOpen: false, startupError: null, roomLaunchStage: null, replayViewer: false, spectatorViewer: false});
-    releaseLocalPlay();
-    cloudSync?.finished(handoff);
+    finishLocalPlay(handoff);
     if (replayReturnProduct) replayRoomEpoch = null;
     const returnedRoom = roomSession?.service.getSnapshot();
     if (!keepReplayWorkspace && !leaveRoom && returnedRoom?.room && returnedRoom.room.phase === 'lobby')
@@ -830,6 +841,7 @@ export function createBrowserSession({document, window, entryPath, appShellDeplo
     let nativeFailure: {epoch:number; reason:string}|null=null;
     unbindPixelPerfectDisplay = bindPixelPerfectDisplay(element, () => activeSettings?.options.pixelPerfectEnabled === true);
     runtime = createRuntimeService({frame: element, hostWindow: window, baseUrl, translate: t, network, worker: appShellDeployment ? appShell!.activeWorker() : undefined, onLocalResourceProgress: transfer.localProgress, onWarning: reportError,
+      temporarySolo: game => temporarySolo?.product === game,
       async confirmLegacyMigration(game, signal) {
         const attempt = singleLaunch;
         const confirmed = await decisions.askConfirmation({
@@ -1598,16 +1610,25 @@ export function createBrowserSession({document, window, entryPath, appShellDeplo
           const lease = await acquireProductSaveLock(product, window.navigator.locks, storage ?? undefined)
             .catch(() => undefined);
           if (signal.aborted || disposed) {lease?.release(); return;}
-          if (lease === null) {
+          if (lease === null && !allowsTemporarySolo(game)) {
             await decideStart('tab-unavailable', signal);
             controller.abort(new RuntimeSessionSupersededError());
             return;
           }
+          if (lease === null) temporarySolo = {product};
           if (lease) localPlay = {product, lease};
         }
         await configuredLaunch(product, {
           skipOptional, signal,
           async beforeStart() {
+            if (owner.getSnapshot().temporarySave) {
+              // The product may be free even though an existing document
+              // owns IDBFS. A copy has no cloud review, restore or journal.
+              releaseLocalPlay();
+              temporarySolo = {product};
+              localChoice.abort();
+              return 'continue';
+            }
             if (product === 'th10') {
               legacyScore = await waitWithAbort(th10LegacyScore(product, saveLanguage(product), window.indexedDB).catch(() => null), signal);
               signal.throwIfAborted();
@@ -1625,6 +1646,11 @@ export function createBrowserSession({document, window, entryPath, appShellDeplo
             }
           },
           onStarted(epoch) {
+            if (temporarySolo?.product === product) {
+              feedback.toast(t('room.temporarySave'), 6500);
+              temporarySolo.notice = feedback.getSnapshot().toastRevision;
+              return;
+            }
             if (legacyScore && !cloudSync?.getSnapshot()?.error) feedback.toast(t('language.legacyScore'), 6500);
             void cloudSyncReady.then(() => {
               const current = owner.getSnapshot();
@@ -1651,8 +1677,7 @@ export function createBrowserSession({document, window, entryPath, appShellDeplo
         singleLaunch = null;
         launchPending = null;
         if (!runtime?.getSnapshot().launched) {
-          releaseLocalPlay();
-          cloudSync?.finished();
+          finishLocalPlay();
         }
         gameUpdates?.flush();
       }
@@ -2008,7 +2033,7 @@ export function createBrowserSession({document, window, entryPath, appShellDeplo
       decideStart,
       playerLock: product => localPlay?.product === product ? localPlay.lease : null,
       async closeForHandoff(product) {
-        if (localPlay?.product === product) return false;
+        if (localPlay?.product === product || temporarySolo?.product === product) return false;
         const current = runtime?.getSnapshot();
         if (!current?.launched || snapshot.replayViewer || current.game !== gameIdForProduct(product) ||
             current.runtimeVariant !== 'normal') return false;

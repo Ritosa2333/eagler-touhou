@@ -1989,6 +1989,82 @@ for (const [game, cloud, legacy = false] of [
   await until(() => !playerOpen() && !held.size, 'save and exit release the writer');
 });
 
+for (const [game, accounts, occupied] of [
+  ['th11', false, 'local'], ['th15', true, 'product'], ['th17', true, 'local'], ['th20', false, 'product'],
+]) test(`actual BrowserLauncher: ${game} temporary solo copy skips cloud and keeps its warning until exit`, async t => {
+  const product = 'eagler-cloud-sync-v1:product:' + game, local = 'eagler:solo-save:/saves' + game;
+  const first = occupied === 'product' ? product : local, held = new Set([first]);
+  const navigator = env.window.navigator, previous = Object.getOwnPropertyDescriptor(navigator, 'locks');
+  Object.defineProperty(navigator, 'locks', {configurable:true, value:{async request(name, options, run) {
+    if (typeof options === 'function') return options({name});
+    if (name !== local && name !== product) return run({name});
+    assert.deepEqual(options, {mode:'exclusive', ifAvailable:true});
+    if (held.has(name)) return run(null);
+    held.add(name);
+    try {return await run({name});} finally {held.delete(name);}
+  }}});
+  t.onTestFinished(() => {
+    if (previous) Object.defineProperty(navigator, 'locks', previous);
+    else delete navigator.locks;
+  });
+  const cloud = accounts ? enableCloudSessions() : null;
+  let oldProgram = game === 'th11';
+  const f = await mountBrowser({...mountedRoomFixture(game), initial:'/en.html?game=' + game, autoReady:false,
+    fetchBoundary(url) {
+      if (url.pathname.endsWith('/shell.mjs')) return new Response(oldProgram ? '// old program' : 'export const temporarySaveVersion=1;\n');
+    },
+    seedStorage(storage) {
+      storage.values.set(api.gamePreferenceStorageKey(game), JSON.stringify({music:'none', options:{touchEnabled:false, thpracEnabled:false}}));
+    }});
+  const session = api.getTestSession(), runtime = session.getRuntime();
+  assert.equal(Boolean(session.cloudSync), accounts);
+  const requests = cloud?.requests.slice();
+  if (oldProgram) {
+    await start();
+    await until(() => node('#decisionDialog').open, 'old program cannot safely load a copy');
+    assert.equal(node('#decisionTitle').textContent, 'Another tab is still open');
+    assert.equal(f.navigations.some(url => url !== 'about:blank'), false);
+    await click('#decisionConfirm');
+    await until(() => !playerOpen() && !node('#launch').disabled, 'return to start');
+    oldProgram = false;
+  }
+  await start();
+  await until(() => f.native?.envelope, 'temporary document');
+  assert.equal(new URL(f.native.location.href).searchParams.get('temporarySave'), '1');
+  await React.act(async () => f.native.emit('ready', {temporarySave:true, temporarySaveVersion:1}));
+  await until(() => runtime.getSnapshot().launched, 'temporary solo launch');
+  await React.act(async () => f.native.emit('first-frame'));
+  assert.equal(session.getSnapshot().roomSaveNotice, undefined);
+  assert.equal(node('#fullscreenToggle .temporary-save-badge').textContent, api.translate('en', 'room.temporarySaveBadge'));
+  assert.equal(node('#fullscreenToggle').getAttribute('aria-description'), api.translate('en', 'room.temporarySave'));
+  assert.ok(node('#toast').textContent.includes(api.translate('en', 'room.temporarySave')));
+  assert.deepEqual(held, new Set([first]), 'copy releases any transient product reservation');
+  await React.act(async () => {
+    for (const [kind, name] of [['replay',game + '_01.rpy'], ['save','score' + game + '.dat']]) {
+      const file = new NativeFile([new Uint8Array([1])], name);
+      await assert.rejects(session.importFile(kind, file, game), error => error.message === api.translate('en', 'room.saveInUse'));
+    }
+  });
+  assert.equal(runtime.getSnapshot().launched, true);
+  assert.equal(commands().some(command => command === 'write' || command === 'remove'), false);
+  await back();
+  await until(() => !playerOpen(), 'temporary player closes normally');
+  assert.equal(node('#toast').classList.contains('show'), false, 'do not label the next run as temporary');
+  assert.deepEqual(held, new Set([first]));
+  assert.deepEqual(cloud?.requests, requests, 'no account writes or restores during a temporary game');
+  held.delete(first);
+  const previousEpoch = f.native.envelope.epoch;
+  await start();
+  await until(() => f.native?.envelope?.epoch !== previousEpoch, 'new start after first writer exits');
+  assert.equal(new URL(f.native.location.href).searchParams.has('temporarySave'), false);
+  assert.deepEqual(held, new Set([local, product]));
+  await React.act(async () => f.native.emit('ready'));
+  await until(() => runtime.getSnapshot().launched, 'new writable solo launch');
+  assert.equal(env.document.querySelector('.temporary-save-badge'), null);
+  await back();
+  await until(() => !playerOpen() && held.size === 0, 'ordinary exit releases both locks');
+});
+
 function th10SaveFixture(product = 'th10') {
   const host = developmentAcquisitionHost(['th10']);
   if (product === 'th10mp') host.shared.netplayRelay = 'wss://relay.invalid/socket';
@@ -2167,12 +2243,12 @@ for (const choice of ['retry', 'japanese', 'cancel', 'skip']) test('actual Brows
   } finally {globalThis.FormData = env.window.FormData;}
 });
 
-for (const [description, notice, selector, badge] of [
-  ['temporary multiplayer saves', 'temporarySave', '.room-temporary-save', '.temporary-save-badge'],
-  ['legacy multiplayer save warnings', 'legacySaveRisk', '.room-legacy-save-risk', '.legacy-save-risk-badge'],
-]) test(`actual BrowserLauncher: ${description} stay visible without blocking room or gameplay controls`, async t => {
+for (const [game, description, notice, selector, badge] of [
+  ...['th10','th11','th15','th17'].map(game => [game, 'temporary multiplayer saves', 'temporarySave', '.room-temporary-save', '.temporary-save-badge']),
+  ['th10', 'legacy multiplayer save warnings', 'legacySaveRisk', '.room-legacy-save-risk', '.legacy-save-risk-badge'],
+]) test(`actual BrowserLauncher: ${game} ${description} stay visible without blocking room or gameplay controls`, async t => {
   const temporary = notice === 'temporarySave';
-  const game = 'th10', product = 'th10mp', storageLock = 'eagler:multiplayer-save:/savesth10-multiplayer';
+  const product = game + 'mp', storageLock = 'eagler:multiplayer-save:/saves' + (game === 'th10' ? 'th10-multiplayer' : product);
   const navigator = env.window.navigator, previous = Object.getOwnPropertyDescriptor(navigator, 'locks');
   let busy = true, denied = 0, checked = 0;
   t.onTestFinished(() => {
@@ -2190,7 +2266,7 @@ for (const [description, notice, selector, badge] of [
     },
   } : undefined});
   const f = await mountBrowser({
-    ...mountedRoomFixture(game), initial: '/en.html?game=th10mp&mpRoom=1234', socketBoundary: true, autoReady: false,
+    ...mountedRoomFixture(game), initial: '/en.html?game=' + product + '&mpRoom=1234', socketBoundary: true, autoReady: false,
     fetchBoundary(url) {
       if (url.pathname.endsWith('/shell.mjs')) {
         checked++;
@@ -2205,7 +2281,7 @@ for (const [description, notice, selector, badge] of [
   const id = new URL(socket.url).searchParams.get('lobby');
   const room = {code: '1234', playerCount: 2, difficulty: 1, phase: 'lobby', startSerial: 0,
     seats: [{clientId: id, name: 'A', loadout: 0, ready: false}, {clientId: 'peer12345', name: 'B', loadout: 1, ready: false}],
-    spectators: [], inputDelay: 0, predictionLimit: 8};
+    spectators: [], inputDelay: 0, predictionLimit: game === 'th10' ? 8 : 12};
   await React.act(async () => {socket.open(); socket.message({type: 'state', room});});
   await until(() => f.native?.envelope, 'room preview started', 15000);
   assert.equal(denied, temporary ? 1 : 0);

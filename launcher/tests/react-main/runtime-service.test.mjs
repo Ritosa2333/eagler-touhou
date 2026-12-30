@@ -944,9 +944,9 @@ function roomWriterFixture() {
     held.add(key);
     try {return await run({name: key});} finally {held.delete(key);}
   }};
-  function page(source = 'export const temporarySaveVersion=1;') {
+  function page(source = 'export const temporarySaveVersion=1;', dependencies = {}) {
     const programs = [];
-    const f = fixture({serviceOptions: {async fetchImpl(url) {
+    const f = fixture({...dependencies, serviceOptions: {async fetchImpl(url) {
       programs.push(new URL(url));
       return new Response(source);
     }}});
@@ -988,7 +988,10 @@ for (const [plan, mount] of [[managedPlan('th10'), soloSaveBackend], [mpPlan('th
   });
 }
 
-for (const [game, database] of [['th08','/savesth08-multiplayer'], ['th09','/savesth09mp'], ['th10','/savesth10-multiplayer']]) {
+for (const [game, database] of [
+  ['th08','/savesth08-multiplayer'], ['th09','/savesth09mp'], ['th10','/savesth10-multiplayer'],
+  ['th11','/savesth11mp'], ['th15','/savesth15mp'], ['th17','/savesth17mp'],
+]) {
   test('runtime: ' + game + ' holds one persistent writer across room preparation and release', async () => {
     const {page, held, requests} = roomWriterFixture(), a = page(), b = page();
     const plan = mpPlan(game);
@@ -997,6 +1000,8 @@ for (const [game, database] of [['th08','/savesth08-multiplayer'], ['th09','/sav
     assert.deepEqual([...held], ['eagler:multiplayer-save:' + database]);
     assert.equal(a.programs.length, 0);
     assert.equal(new URL(a.runtime.location.href).searchParams.has('temporarySave'), false);
+    assert.deepEqual(new URL(a.runtime.location.href).searchParams.getAll('saveOwner'),
+      ['th11','th15','th17'].includes(game) ? ['1'] : []);
     const spectator = structuredClone(plan);
     spectator.configure.language = 'lang_zh-hans';
     spectator.configure.options.netplaySpectator = true;
@@ -1005,11 +1010,16 @@ for (const [game, database] of [['th08','/savesth08-multiplayer'], ['th09','/sav
     assert.equal(b.service.getSnapshot().legacySaveRisk, false);
     assert.equal(b.programs[0].href, new URL('shell.mjs', b.runtime.location.href).href);
     assert.equal(new URL(b.runtime.location.href).searchParams.get('temporarySave'), '1');
+    assert.equal(new URL(b.runtime.location.href).searchParams.has('saveOwner'), false);
     assert.equal(requests.length, 2);
+    assert.equal(b.host.__eaglerRoomSaveSignalV1(game, b.service.getSnapshot().epoch, 'reconcile'), null);
+    const signal = a.host.__eaglerRoomSaveSignalV1(game, a.service.getSnapshot().epoch, 'reconcile');
+    assert.equal(signal.aborted, false);
     await assert.rejects(b.service.withFileSession(game, () => assert.fail('No temporary import')), /room.saveInUse/);
     await assert.rejects(b.service.send('remove', {path:'replay/sample.rpy'}), /room.saveInUse/);
     a.service.cancel();
     await flush();
+    assert.equal(signal.aborted, true);
     assert.equal(held.size, 0);
     assert.equal(b.service.getSnapshot().temporarySave, true);
     b.service.cancel();
@@ -1019,7 +1029,54 @@ for (const [game, database] of [['th08','/savesth08-multiplayer'], ['th09','/sav
     await flush();
     assert.equal(held.size, 0);
   });
+
+  test('runtime: ' + game + ' blocks a busy old room shell or file manager before navigation', async () => {
+    const {page, requests} = roomWriterFixture(), a = page(), b = page('// old shell');
+    await a.prepare(mpPlan(game));
+    assert.deepEqual(requests, ['eagler:multiplayer-save:' + database]);
+    for (const fileOnly of [false,true]) {
+      await assert.rejects(b.service.prepare({...mpPlan(game),fileOnly}), /room.saveInUse/);
+      assert.deepEqual(b.navigations, []);
+      assert.equal(b.service.getSnapshot().temporarySave, false);
+    }
+    assert.equal(b.programs.length, 1);
+    assert.equal(requests.length, 3);
+    await b.prepare(managedPlan(game));
+    assert.equal(b.service.getSnapshot().temporarySave, false);
+    assert.equal(requests.length, 4);
+    assert.equal(requests.at(-1), 'eagler:solo-save:/saves' + game);
+  });
 }
+
+test('runtime: saveOwner identifies only the current writer, including file-only mounts', async () => {
+  const {page} = roomWriterFixture();
+  for (const game of ['th06','th08','th09','th10','th11','th15','th17','th20']) {
+    for (const plan of game === 'th20' ? [managedPlan(game)] : [managedPlan(game), mpPlan(game)]) {
+      const marked = ['th11','th15','th17','th20'].includes(game);
+      const stale = {async prepareCode() {
+        return {url: baseUrl + 'entry.html?saveOwner=0&saveOwner=1&temporarySave=1', generation: 'code-r1'};
+      }};
+      const a = page(undefined, marked ? stale : {});
+      const prepared = a.service.prepare({...plan, fileOnly:true});
+      await flush();
+      const query = new URL(a.runtime.location.href).searchParams;
+      a.event('ready');
+      await prepared;
+      assert.deepEqual(query.getAll('saveOwner'), marked ? ['1'] : []);
+      assert.equal(query.has('temporarySave'), false);
+      if (marked) {
+        const b = page(undefined, stale);
+        await b.prepare(plan, temporarySave);
+        const copy = new URL(b.runtime.location.href).searchParams;
+        assert.equal(copy.has('saveOwner'), false);
+        assert.deepEqual(copy.getAll('temporarySave'), ['1']);
+        b.service.cancel();
+      }
+      a.service.cancel();
+      await flush();
+    }
+  }
+});
 
 test('runtime: an unguarded writer without Web Locks stays writable and warns only for its own room', async () => {
   const {page} = roomWriterFixture(), a = page(), b = page(), factory = new IDBFactory();
@@ -1088,21 +1145,6 @@ test('runtime: an in-flight guard protects only the matching writer without Web 
     previous = epoch;
     a.service.cancel(); await flush();
   }
-});
-
-test('runtime: never mount an old writable shell or file manager on a busy database', async () => {
-  const {page, requests} = roomWriterFixture(), a = page(), b = page('// old shell');
-  await a.prepare(mpPlan());
-  for (const fileOnly of [false,true]) {
-    await assert.rejects(b.service.prepare({...mpPlan(),fileOnly}), /room.saveInUse/);
-    assert.deepEqual(b.navigations, []);
-    assert.equal(b.service.getSnapshot().temporarySave, false);
-  }
-  assert.equal(b.programs.length, 1);
-  assert.equal(requests.length, 3);
-  await b.prepare(managedPlan('th10'));
-  assert.equal(requests.length, 4);
-  assert.equal(requests.at(-1), 'eagler:solo-save:/savesth10');
 });
 
 test('runtime: temporary room startup requires an explicit memory-only acknowledgement', async () => {
@@ -1362,6 +1404,39 @@ for (const game of ['th08','th09','th10']) {
     assert.equal(held.size, 0);
     await pages[1].prepare(managedPlan(game));
     assert.equal(pages[1].service.getSnapshot().temporarySave, false);
+  });
+}
+
+for (const game of ['th11','th15','th17','th20']) {
+  test('runtime: ' + game + ' gives a second solo tab a memory-only copy until it closes', async () => {
+    const {page, held} = roomWriterFixture(), a = page(), b = page(), old = page('export const temporarySaveVersion=0;');
+    await a.prepare(managedPlan(game));
+    assert.deepEqual([...held], ['eagler:solo-save:/saves' + game]);
+    assert.deepEqual(new URL(a.runtime.location.href).searchParams.getAll('saveOwner'), ['1']);
+    const plan = managedPlan(game);
+    plan.configure.language = 'lang_zh-hans';
+    await assert.rejects(old.service.prepare(plan), /cloudSave.sameBrowserActive/);
+    await assert.rejects(b.service.prepare({...plan, fileOnly:true}), /cloudSave.sameBrowserActive/);
+    assert.deepEqual(old.navigations, []);
+    assert.deepEqual(b.navigations, []);
+    assert.equal(old.programs.length, 1);
+    assert.equal(b.programs.length, 0);
+    await b.prepare(plan, temporarySave);
+    assert.equal(new URL(b.runtime.location.href).searchParams.get('temporarySave'), '1');
+    assert.equal(new URL(b.runtime.location.href).searchParams.has('saveOwner'), false);
+    assert.equal(b.service.getSnapshot().temporarySave, true);
+    assert.equal(b.host.__eaglerSoloSaveSignalV1(game, b.service.getSnapshot().epoch), null);
+    await assert.rejects(b.service.withFileSession(game, () => assert.fail('No temporary import')), /room.saveInUse/);
+    for (const command of ['write','remove'])
+      await assert.rejects(b.service.send(command, {path:'score' + game + '.dat'}), /room.saveInUse/);
+    a.service.cancel();
+    await flush();
+    assert.equal(held.size, 0);
+    assert.equal(b.service.getSnapshot().temporarySave, true);
+    b.service.cancel();
+    await b.prepare(plan);
+    assert.equal(b.service.getSnapshot().temporarySave, false);
+    assert.deepEqual([...held], ['eagler:solo-save:/saves' + game]);
   });
 }
 

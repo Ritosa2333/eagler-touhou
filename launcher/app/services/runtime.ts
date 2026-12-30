@@ -5,7 +5,7 @@ import {isCompetition} from '../../../common/contracts/competition.mjs';
 // behavioral authority; first-frame and localized fallback policy are restored
 // below. No candidate UI, core replacement or test oracle is imported.
 import type {Translate} from '../i18n';
-import {runtimeLeaseId, runtimeSaveKey, reserveSaveWriter, RuntimeSaveBusyError, supportsTemporarySave, type FirstSaveMigration, type RuntimeSaveWriter, type SaveHost} from './runtime-save';
+import {allowsTemporarySolo, runtimeLeaseId, runtimeSaveKey, reserveSaveWriter, RuntimeSaveBusyError, supportsTemporarySave, type FirstSaveMigration, type RuntimeSaveWriter, type SaveHost} from './runtime-save';
 import {linkAbortSignals, waitWithAbort} from './abort-signals';
 import {directPreloadRuntimeUrl} from './direct-preload-runtime';
 import {liveRuntimeEntryAuthorized, requireTh128MultiplayerPreview, requireTh128PreviewRoomGeneration} from './runtime-entry-authority';
@@ -277,6 +277,8 @@ export interface RuntimeServiceOptions {
    * Callback metadata only; never appended to a Runtime protocol message. */
   onEvent?: (message: RuntimeEventMessage, context: Readonly<{epoch: number; fileOnly: boolean}>) => void;
   onNetworkChange?: (snapshot: NetworkActivitySnapshot) => void;
+  /** Another tab holds the product lock, or this play session started as a copy. */
+  temporarySolo?(game: GameId): boolean;
   /** Optional document-wide tracker; supplying it avoids a second fetch owner. */
   network?: ReturnType<typeof createNetworkActivityTracker>;
   onLocalResourceProgress?: (progress: RuntimeLocalResourceProgress) => void;
@@ -1148,7 +1150,10 @@ export function createRuntimeService(options: RuntimeServiceOptions) {
     let oggIds = localOggIds(plan);
     const excluded: string[] = [];
     const saveKey = host.navigator ? runtimeSaveKey(plan.game, plan.runtimeVariant) : null;
-    let temporarySave: boolean | undefined;
+    const explicitOwner = allowsTemporarySolo(plan.game);
+    const soloCopy = plan.runtimeVariant === 'normal' && explicitOwner;
+    const busyMessage = plan.runtimeVariant === 'normal' ? 'cloudSave.sameBrowserActive' : 'room.saveInUse';
+    let temporarySave = soloCopy && options.temporarySolo?.(plan.game) ? true : undefined;
     let migration: FirstSaveMigration | null = null;
     async function migrationQuery<T>(task: Promise<T>) {
       try {return await saveQuery(task, signal, 'cloudSave.migrationCheckTimeout');}
@@ -1255,8 +1260,8 @@ export function createRuntimeService(options: RuntimeServiceOptions) {
               catch (error) { writer?.release(); throw error; }
               // A single-player shell can migrate and flush saves before ready.
               // Never navigate a second writable document, even without accounts.
-              if (!writer && plan.runtimeVariant === 'normal')
-                throw new RuntimeSaveBusyError(options.translate('cloudSave.sameBrowserActive'));
+              if (!writer && plan.runtimeVariant === 'normal' && !soloCopy)
+                throw new RuntimeSaveBusyError(options.translate(busyMessage));
               saveWriter = writer;
               temporarySave = !writer;
               writer?.signal.addEventListener('abort', () => {
@@ -1285,11 +1290,18 @@ export function createRuntimeService(options: RuntimeServiceOptions) {
             }
             checkingSave = false;
             url.searchParams.delete('temporarySave');
+            // Older launchers expose the same signal callbacks but never
+            // reserve these games. Tell the shell when it must require a
+            // live grant from this exact parent and document.
+            if (explicitOwner) {
+              if (saveWriter) url.searchParams.set('saveOwner', '1');
+              else url.searchParams.delete('saveOwner');
+            }
             if (temporarySave) {
               const supported = !plan.fileOnly && await supportsTemporarySave(url,
                 (input, init) => network.fetch(input, init, packageNetworkMetadata(plan.game, input, baseUrl, options.translate)), signal);
               assertOperation(); assertCurrent(token);
-              if (!supported) throw new RuntimeSaveBusyError(options.translate('room.saveInUse'));
+              if (!supported) throw new RuntimeSaveBusyError(options.translate(busyMessage));
               url.searchParams.set('temporarySave', '1');
             }
           }
