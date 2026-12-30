@@ -196,8 +196,12 @@ void poll_events(){
 #endif
 #ifdef EAGLER_NATIVE_TOUCH
   if(event.type==SDL_EVENT_WINDOW_FOCUS_LOST)eagler::touch::Cancel();
+  if(event.type==SDL_EVENT_FINGER_CANCELED){
+   if(const int id=eagler::touch::CancelFinger(event.tfinger))th15_touch(3,id,0,0);
+   continue;
+  }
   if(eagler::touch::ProcessEvent(event,native_pointer,th15_touch_cancel))continue;
-  if(event.type==SDL_EVENT_FINGER_CANCELED||event.type==SDL_EVENT_WINDOW_PIXEL_SIZE_CHANGED){
+  if(event.type==SDL_EVENT_WINDOW_PIXEL_SIZE_CHANGED){
    eagler::touch::Cancel();clear_inputs(true);continue;
   }
   if(event.type==SDL_EVENT_KEY_DOWN&&event.key.key==SDLK_AC_BACK&&!event.key.repeat){android_back=true;continue;}
@@ -348,7 +352,12 @@ EMSCRIPTEN_KEEPALIVE void th15_loop_start(){
  #endif
 }
 EMSCRIPTEN_KEEPALIVE void th15_touch(unsigned type,int id,float x,float y){
- using namespace th15::sdl;if(type>2||!std::isfinite(x)||!std::isfinite(y))return;
+ using namespace th15::sdl;
+ if(type==3){
+  if(practice_pointers.route(1,id,false))ThpracUi::cancel_pointer();
+  practice_pointers.cancel(id);gestures.cancel_pointer(id);return;
+ }
+ if(type>2||!std::isfinite(x)||!std::isfinite(y))return;
  const float px=x*640,py=y*480;using Route=eagler::thprac::PracticePointer::TouchRoute;
  if(type==0&&practice_pointers.route(1,id,false))ThpracUi::cancel_pointer();
  const auto decision=practice_pointers.route_touch(type,id,type==0&&ThpracUi::captures_pointer(px,py),type==0&&ThpracUi::passive_pointer(px,py),px,py);
