@@ -24,3 +24,12 @@ export function assertSaveMount(event, temporary) {
       'Expected a persistent save');
   }
 }
+
+// Shared-page fixtures number epochs from one. Frames can finish in any order.
+export async function assertRoomSaveMounts(page, count, {roomReturn = false} = {}) {
+  const mounts = await page.evaluate(() => window.events.filter(e => e.event === 'ready'));
+  for (let seat = 0; seat < count; seat++) {
+    const event = mounts.find(e => e.epoch === seat + 1 && (!roomReturn || e.roomReturn));
+    assertSaveMount(event, seat > 0);
+  }
+}
