@@ -64,7 +64,7 @@ Object.assign(globalThis, {
     }
   },
   AudioContext: class {
-    state = 'running'; currentTime = 0; destination = {}; resume() {}
+    state = 'running'; currentTime = 0; destination = {}; resume() {} suspend() {}
     createGain = node; createChannelMerger = node;
     decodeAudioData() {decoderEntered(); return new Promise(() => {});}
     createBuffer(numberOfChannels) {return {numberOfChannels, copyToChannel() {}};}
@@ -134,5 +134,5 @@ function queueSound() {
   pending = 1;
 }
 
-export {identity, location, messages, accepted, send, command, launch, transfer, tick, touch,
+export {identity, location, messages, accepted, send, command, launch, transfer, tick, touch, runtime, canvas,
   stageUI, screen, held, moves, starts, decoding, queueSound, pending};

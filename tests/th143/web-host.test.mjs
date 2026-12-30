@@ -11,6 +11,55 @@ export function checkTh143Host(directory, check) {
 }
 
 const checks = {
+  async 'ordinary-clock'({command, tick, canvas, runtime}) {
+    let count = 0;
+    runtime._boot_step = () => ++count;
+    await command('configure', {music: 'none', options: {limitPresentationTo60: false}});
+    await command('launch');
+    function wake(now) {
+      const before = count;
+      tick(now);
+      return count - before;
+    }
+    const frame = 1000 / 60;
+    assert.equal(wake(0), 0);
+    assert.deepEqual([100, 100, 100 + frame, 100 + frame, 125, 100 + 2 * frame].map(wake), [1, 0, 1, 0, 0, 1]);
+    assert.equal(canvas.draws, 7);
+    document.hidden = true;
+    document.dispatchEvent(new Event('visibilitychange'));
+    document.hidden = false;
+    document.dispatchEvent(new Event('visibilitychange'));
+    assert.deepEqual([3100, 3100 + frame].map(wake), [0, 1]);
+  },
+
+  async 'recording-clock'({command, tick, canvas, runtime}) {
+    let count = 0;
+    runtime._boot_step = () => ++count;
+    runtime._stage_replay_mode = () => 1; // Recording live input still uses the ordinary clock.
+    await command('configure', {music: 'none', options: {limitPresentationTo60: true}});
+    await command('launch');
+    tick(1000);
+    tick(1100);
+    tick(1100);
+    assert.equal(count, 1);
+    assert.equal(canvas.draws, 1);
+    runtime._stage_replay_mode = () => 2;
+    await command('keyboard', {code: 'ControlLeft', down: true});
+    tick(1100 + 1000 / 60);
+    assert.equal(count, 9, 'explicit replay fast-forward still advances eight complete steps');
+    assert.equal(canvas.draws, 2);
+
+    // A camera request must be drawn before the rest of that fast-forward batch.
+    const camera = runtime.HEAP32.subarray(-5);
+    runtime._stage_camera_state = () => camera.byteOffset;
+    runtime._boot_step = () => { if (++count === 12) camera[4]++; };
+    tick(1100 + 2000 / 60);
+    assert.equal(count, 12);
+    assert.equal(canvas.draws, 3);
+    tick(1100 + 2000 / 60);
+    assert.equal(count, 17);
+  },
+
   async 'runtime-protocol'({identity, messages, send, command, accepted, transfer, touch, screen, tick}) {
     const {RUNTIME_PROTOCOL_COMMANDS, RUNTIME_PROTOCOL_EVENTS} = await import('../../launcher/lib/contracts/runtime-protocol.mjs');
     const invalid = {request: 'ignored', command: 'configure', music: 'none'};

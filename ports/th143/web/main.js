@@ -13,6 +13,7 @@ import {ProgressStore} from './progress-store.mjs';
 import {ScoreStore} from './score-store.mjs';
 import {decodeReplay} from './replay-codec.mjs';
 import {ReplayTiming,replaySpeed} from './replay-timing.mjs?v=20261207tracking41';
+import {ordinaryFrame} from './shared/ordinary-frame.mjs';
 import {MenuDirectionRepeat} from './menu-input.mjs?v=20261207tracking41';
 import {createStageBackground} from './stage-background.js?v=20261207tracking41';
 import createBoot from './runtime.mjs?v=20261207tracking41';
@@ -25,7 +26,7 @@ let hostOptions={},hostEmit=()=>{},hostFirstFrame=false,hostLaunched=false,viewe
 const textures=new Map(),loading=new Map(),loadedBanks=new Map();
 let recordStorage;try{recordStorage=localStorage;}catch{const memory=new Map();recordStorage={getItem:key=>memory.get(key)??null,setItem:(key,value)=>memory.set(key,value)};}
 let scoreStore,records,progress,replacingSave=false,saveReady=false,scoreBusy=false;
-let runtime=null,practice=null,menus=null,pending=0,running=false,accumulator=0,last=0,loaded=0,total=0,lastMessageAt=0,lastRequest=0,held=0,gamepadHeld=0,touchHeld=0,stageLoading=false,loadedScene='',stageBackground=null;
+let runtime=null,practice=null,menus=null,pending=0,running=false,accumulator=0,last=null,loaded=0,total=0,lastMessageAt=0,lastRequest=0,held=0,gamepadHeld=0,touchHeld=0,stageLoading=false,loadedScene='',stageBackground=null;
 let replayReady=false,replaySaveSerial=0,replaySaving=false;
   const previews=new ScenePreviewStore(files,resources);let previewRequest='',previewGeneration=0,previewSerial=0,previewCaptureSerial=0,previewRunSerial=0;
 function updateScenePreviewCapture(){const p=runtime._stage_preview_state()/4,run=runtime.HEAP32[p+4],capture=runtime.HEAP32[p+3];if(run!==previewRunSerial){previewRunSerial=run;renderer.resetScenePreview();}if(capture===previewCaptureSerial)return false;previewCaptureSerial=capture;renderer.requestScenePreview();return true;}
@@ -102,7 +103,7 @@ function afterStep(){if(runtime._stage_replay_mode()===1&&runtime._stage_host_ap
 let drawCalls=0,diagnosticAt=0,frameTimes=[],renderTimes=[],lastRender=0;
 function saveRecord(){if(runtime&&!replacingSave)records.save(runtime);}
 addEventListener('pagehide',()=>{if(runtime&&!replacingSave&&records&&progress){const now=performance.now();records.save(runtime,now,true);progress.save(runtime,now,true);}});
-document.addEventListener('visibilitychange',()=>{if(document.hidden){heldKeys.clear();held=gamepadHeld=touchHeld=pending=0;pointerInputs.length=0;menuInput.reset();}last=0;accumulator=0;replayTiming.suspend(performance.now());});
+document.addEventListener('visibilitychange',()=>{if(document.hidden){heldKeys.clear();held=gamepadHeld=touchHeld=pending=0;pointerInputs.length=0;menuInput.reset();}last=null;accumulator=0;replayTiming.suspend(performance.now());});
 function updateReplayFiles(){}
 async function openReplays(){await replays.open();replays.publish(runtime);replayReady=true;runtime._boot_replay_ready(1);}
 function replaySaveState(){const p=runtime._boot_replay_save_state()/4;return Array.from(runtime.HEAP32.subarray(p,p+5));}
@@ -129,12 +130,26 @@ function draw(){
  canvas.dataset.screen=String(s[0]);canvas.dataset.selected=String(s[2]);canvas.dataset.frame=String(s[3]);canvas.dataset.itemMode=String(s[12]);canvas.dataset.fps=String(replayTiming.fps);
 }
 function frame(now){
- if(!running)return;if(!last)last=now;accumulator=Math.min(accumulator+now-last,100);last=now;pollGamepad();
+ if(!running)return;
+ accumulator+=Math.max(0,now-(last??now));last=now;pollGamepad();
  runtime._boot_progress_clock(now/1000,!document.hidden&&!stageLoading&&readState()[0]===11&&readStageUI()[0]===0?1:0);runtime._stage_replay_clock(Date.now()/1000);runtime._stage_replay_fps(replayTiming.fps);
  const photoBefore=captureSerial();let first=true,steps=0;const speed=()=>practice?practice.rate(runtime._stage_replay_mode(),readState()[0],readStageUI()[0],held|gamepadHeld|touchHeld,stageLoading):replaySpeed(runtime._stage_replay_mode(),readState()[0],readStageUI()[0],held|gamepadHeld|touchHeld,stageLoading);
- while(steps<48){const tickTime=1000/60/speed();if(accumulator+1e-7<tickTime)break;const liveHeld=stageLoading?0:held|gamepadHeld|touchHeld|touchPulseHeld,pressed=stageLoading?0:first&&pending?pending:(pointerInputs.shift()||0);beforeStep();runtime._stage_input(liveHeld);runtime._boot_step(menuInput.step(liveHeld,pressed));afterStep();touchPulseHeld=0;const previewCapture=updateScenePreviewCapture();consumeSoundEvents();if(first)pending=0;first=false;++steps;accumulator=Math.max(0,accumulator-tickTime);
+ while(steps<48){
+  const rate=speed(),tickTime=1000/60/rate;
+  const ordinary=rate===1&&runtime._stage_replay_mode()!==2;
+  if(ordinary){
+   const due=ordinaryFrame(accumulator,tickTime);
+   accumulator=due.remainder;
+   if(!first||!due.steps)break;
+  }else{
+   // Playback and explicit practice rates keep their bounded step budget.
+   accumulator=Math.min(accumulator,100);
+   if(accumulator+1e-7<tickTime)break;
+   accumulator=Math.max(0,accumulator-tickTime);
+  }
+  const liveHeld=stageLoading?0:held|gamepadHeld|touchHeld|touchPulseHeld,pressed=stageLoading?0:first&&pending?pending:(pointerInputs.shift()||0);beforeStep();runtime._stage_input(liveHeld);runtime._boot_step(menuInput.step(liveHeld,pressed));afterStep();touchPulseHeld=0;const previewCapture=updateScenePreviewCapture();consumeSoundEvents();if(first)pending=0;first=false;++steps;
   // Draw a requested native capture on its exact tick before advancing again.
-  if(captureSerial()!==photoBefore||previewCapture)break;
+  if(ordinary||captureSerial()!==photoBefore||previewCapture)break;
  }
  canvas.dataset.replaySpeed=String(speed());
  if(runtime._stage_replay_mode()===1)replayTiming.observeFrame(runtime._stage_replay_frame());saveReplay();
@@ -179,7 +194,7 @@ async function boot(dataUrl){
  const metadata=await resources.open(dataUrl);menus=metadata;audio.music=menus.music;canvas.dataset.archive='th143.dat';canvas.dataset.archiveEntries=String(metadata.entries);for(const d of metadata.declarations)runtime._boot_declaration(d.day,d.width,d.lineCount);
  total=bankList.filter(b=>b.slot<7||b.slot===17||b.slot===18||b.slot===19||b.slot===29).length;loaded=0;
  for(const bank of bankList.filter(b=>b.slot===0||b.slot===3))await loadBank(bank);
- runtime._boot_start();runtime._stage_host_options?.(hostOptions.alwaysHitbox?1:0);if(files.rows.has("th143.cfg")){const cfg=JSON.parse(new TextDecoder().decode(files.read("th143.cfg")));runtime._boot_host_config?.(cfg.music??100,cfg.effects??80);}running=true;last=0;requestAnimationFrame(frame);
+ runtime._boot_start();runtime._stage_host_options?.(hostOptions.alwaysHitbox?1:0);if(files.rows.has("th143.cfg")){const cfg=JSON.parse(new TextDecoder().decode(files.read("th143.cfg")));runtime._boot_host_config?.(cfg.music??100,cfg.effects??80);}running=true;last=null;requestAnimationFrame(frame);
  for(const bank of bankList.filter(b=>(b.slot<7||b.slot===17||b.slot===18||b.slot===19||b.slot===29)&&b.slot!==0&&b.slot!==3))await loadBank(bank);
  await Promise.all([70001,70002,70003,70004,70005,84990,...[...resources.descriptors.keys()].filter(k=>k>=73000&&k<74000),...Array.from({length:20},(_,i)=>93000+i),...Array.from({length:70},(_,i)=>94000+i),...menus.music.flatMap(t=>[t.titleKey,t.lockedKey]),...menus.music[0].commentKeys].map(ensureTexture));
  const waves=await resources.request('sounds');soundEffects=new OriginalSoundEffects(audio.prepare(),new Map(waves));canvas.dataset.soundFiles=String(waves.length);
