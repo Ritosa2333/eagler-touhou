@@ -9,6 +9,7 @@ import puppeteer from 'puppeteer-core';
 import {findChromiumExecutable} from '../../lib/chromium-executable.mjs';
 import {legacySlots} from '../../../common/contracts/legacy-preload-slots.mjs';
 import {PRODUCT_GAMES,multiplayerInputTimingPolicy} from '../../../common/contracts/product-catalog.mjs';
+import {assertRoomSaveMounts,supportsTemporarySave} from '../../../tests/runtime/room-save-fixture.mjs';
 const game=process.env.ROOM_RUNTIME_GAME;
 // Three simultaneous instances can exceed the capacity of software rendering.
 // Keep the title's default unless the caller explicitly requests native size.
@@ -36,6 +37,9 @@ if(testStall)assert(waitOnInputLoss,'No stall exercise for '+game);
 const timing=multiplayerInputTimingPolicy(PRODUCT_GAMES[game].multiplayer);
 for(const key of ['ROOM_RUNTIME_ROOT','ROOM_RUNTIME_DATA','EAGLER_SHARED_GOTHIC','EAGLER_SHARED_UNIFONT'])assert(process.env[key],key+' is required');
 const runtime=resolve(process.env.ROOM_RUNTIME_ROOT),out=resolve('.cache/native-room-retention',game);
+// All three iframes share one profile. The test host must request a
+// memory-only copy for each additional document using this save mount.
+const separateSaves=['th11','th15','th17'].includes(game)&&await supportsTemporarySave(runtime);
 await mkdir(out,{recursive:true});
 const data=await readFile(process.env.ROOM_RUNTIME_DATA),fonts=new Map([
   ['/msgothic.ttc',await readFile(process.env.EAGLER_SHARED_GOTHIC)],['/unifont.otf',await readFile(process.env.EAGLER_SHARED_UNIFONT)]]);
@@ -59,7 +63,7 @@ async function wait(check,label,timeout=90000){const until=Date.now()+timeout;wh
 const html=`<!doctype html><meta charset="utf-8"><style>body{margin:0;background:#111;display:flex}iframe{width:640px;height:480px;border:0}</style><script>
 window.events=[];window.__eaglerPrepareManagedRuntimeDataV1=async()=>{const buffer=await(await fetch('/data')).arrayBuffer();return{buffer,bytes:buffer.byteLength};};
 addEventListener('message',e=>{if(e.data?.protocol==='eagler-touhou/1')events.push(e.data)});
-window.addRuntime=n=>{const f=document.createElement('iframe');f.id='p'+n;f.src='/runtime/${game}.html?hosted=1&managedData=1&runtimeVariant=multiplayer&runtimeEpoch='+(n+1);document.body.append(f);};
+window.addRuntime=n=>{const f=document.createElement('iframe');f.id='p'+n;f.src='/runtime/${game}.html?hosted=1&managedData=1&runtimeVariant=multiplayer&runtimeEpoch='+(n+1)+(n&&${separateSaves}?'&temporarySave=1':'');document.body.append(f);};
 window.rpc=(n,command,fields={})=>new Promise((ok,no)=>{const f=document.querySelector('#p'+n),request=crypto.randomUUID(),timer=setTimeout(()=>{removeEventListener('message',recv);no(Error(command+' timeout'));},90000);function recv(e){if(e.source===f.contentWindow&&e.data?.event==='exit'){clearTimeout(timer);removeEventListener('message',recv);no(Error('Native exit: '+e.data.status));return;}if(e.source===f.contentWindow&&e.data?.request===request){clearTimeout(timer);removeEventListener('message',recv);e.data.ok?ok(e.data):no(Error(e.data.error));}}addEventListener('message',recv);f.contentWindow.postMessage({protocol:'eagler-touhou/1',game:'${game}',epoch:n+1,request,command,...fields},location.origin);});</script>`;
 const server=createServer(async(req,res)=>{try{
   const path=new URL(req.url,'http://localhost').pathname;
@@ -109,6 +113,7 @@ try{
   await page.setViewport({width:1920,height:540});await page.goto('http://127.0.0.1:'+server.address().port);
   await page.evaluate(()=>{for(let n=0;n<3;n++)addRuntime(n);});
   await page.waitForFunction(()=>events.filter(e=>e.event==='ready'&&e.roomReturn).length===3,{timeout:120000});
+  if(separateSaves)await assertRoomSaveMounts(page,3,{roomReturn:true});
   if(resources.length)await page.evaluate(async resources=>{
     for(let n=0;n<3;n++)await rpc(n,'resources',{resources});
   },resources);
