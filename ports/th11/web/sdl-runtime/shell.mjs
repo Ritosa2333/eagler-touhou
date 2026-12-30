@@ -313,6 +313,7 @@ const initialized=(async()=>{
  Module=await createModule({canvas,noInitialRun:true,resetBrowserKeyboard:()=>keyboard.clear(),...(audioContext?{SDL3:{audioContext}}:{}),print:console.log,printErr:console.error,
   instantiateWasm(imports,ready){return WebAssembly.instantiateStreaming(fetch('./th11-sdl.wasm'),imports).then(({instance,module})=>{core=instance.exports;ready(instance,module);return core;});}});
  window.Module=Module;window.FS=Module.FS;window.core=core;
+ Module.clearsInputOnBlur=true;
  Module.eaglerSetGameVolumes=core.eagler_game_volumes;
  observeMusicWrites(Module,core,game);
  await storage.mount('/savesth11');

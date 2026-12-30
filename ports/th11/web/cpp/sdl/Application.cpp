@@ -19,6 +19,7 @@
 #include "../game/AnmRenderer.hpp"
 #include <SDL3/SDL.h>
 #ifdef __EMSCRIPTEN__
+#include <eagler/input/BrowserFocus.hpp>
 #include <emscripten.h>
 #include <emscripten/html5.h>
 #else
@@ -563,7 +564,12 @@ bool sample_and_tick(){
                 touch_event(event.type==SDL_EVENT_FINGER_DOWN?0:event.type==SDL_EVENT_FINGER_MOTION?1:2,
                             int(event.tfinger.fingerID),event.tfinger.x,event.tfinger.y);
         }
+#ifdef __EMSCRIPTEN__
+        if(event.type==SDL_EVENT_WINDOW_FOCUS_LOST)eagler::input::HandleBrowserFocusLoss(clear_inputs);
+        else if(event.type==SDL_EVENT_WILL_ENTER_BACKGROUND)clear_inputs();
+#else
         if(event.type==SDL_EVENT_WINDOW_FOCUS_LOST||event.type==SDL_EVENT_WILL_ENTER_BACKGROUND)clear_inputs();
+#endif
         else if(event.type==SDL_EVENT_JOYSTICK_ADDED)add_controller(event.jdevice.which);
         else if(event.type==SDL_EVENT_JOYSTICK_REMOVED&&controller&&SDL_GetJoystickID(controller)==event.jdevice.which){SDL_CloseJoystick(controller);controller=nullptr;int count=0;auto* ids=SDL_GetJoysticks(&count);for(int i=0;i<count;++i)add_controller(ids[i]);SDL_free(ids);}
     }
