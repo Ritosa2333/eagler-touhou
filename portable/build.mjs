@@ -101,6 +101,7 @@ const headerFiles = dir => readdirSync(dir, {withFileTypes: true}).flatMap(entry
 const headers = [...hudInputs,...sharedHeaders,...headerFiles(resolve(root, 'cpp')),...headerFiles(imgui), ...headerFiles(resolve(workspace, 'portable/sdl')),
   ...headerFiles(resolve(workspace, 'portable/input')),...headerFiles(resolve(netplayRoot,'include/eagler/thprac')), resolve(netplayRoot, 'include/eagler/input/DialogueGesture.hpp'),
   ...(multiplayer ? headerFiles(resolve(netplayRoot, 'include')) : [resolve(netplayRoot,'include/eagler/text/RuntimeFontRaster.hpp')])].sort();
+if(!multiplayer)headers.push(resolve(netplayRoot,'include/eagler/presentation/SdlWindowSwap.hpp'));
 await printRuntimeInputs({workspace,root,sources:source,headers,flags});
 if (printPlan) {
   console.log(JSON.stringify({game: 'th11', profile, variant, outputDirectory: out,
