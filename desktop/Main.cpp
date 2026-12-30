@@ -57,6 +57,7 @@ void sdl_loop_stop();
 int sdl_loop_tick(Application* app,double seconds,u32 milliseconds);
 bool sdl_desktop_frame();
 const char* sdl_error();
+const char* sdl_audio_open_error();
 u32 sdl_room_preview(Application* app);
 u32 sdl_room_preview_ready(Application* app);
 u32 sdl_room_return(Application* app);
@@ -401,7 +402,8 @@ int run_live(Application* app,Room* room,const eagler::io::NativeRuntime& instal
     }
     if(room&&room->roomHost)room->roomHost->Finish();
     if(app->error){
-        std::fprintf(stderr,"th10 runtime error %d: %s\n",app->error,multiplayer_error_detail(app));
+        const char* audio=sdl_audio_open_error();
+        std::fprintf(stderr,"th10 runtime error %d: %s\n",app->error,*audio?audio:multiplayer_error_detail(app));
         return 1;
     }
     return exitCode;
@@ -424,7 +426,10 @@ int run_replay(Application* app){
             return 1;
         }
         startup.Wait();
-        if(closing||sdl_loop_tick(app,1./60.,17)||!graphics_ok())return 1;
+        if(closing||sdl_loop_tick(app,1./60.,17)||!graphics_ok()){
+            if(const char* error=sdl_audio_open_error();*error)std::fprintf(stderr,"%s\n",error);
+            return 1;
+        }
     }
     const auto path=std::string("/")+replayName;
     if(!eagler_replay_open(path.c_str(),options.stage)){
