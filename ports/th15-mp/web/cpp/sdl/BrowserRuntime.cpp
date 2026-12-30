@@ -735,6 +735,9 @@ EMSCRIPTEN_KEEPALIVE int th15_room_return(){
  eagler::overlay::SetRoomReplaySlotsFull(false);
 #endif
  app->multiplayer=false;app->exiting=false;app->pending_destination=-1;
+ // A paused or seeking viewer may return without another playback tick.
+ // The room title and the next player share this mixer.
+ app->audio_device.spectator_silent(false);
  clear_inputs();if(!app->begin_title(1))return 0;room_preview=true;return 1;
 #else
  return 0;
