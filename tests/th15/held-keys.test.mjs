@@ -1,4 +1,4 @@
-import {mkdtempSync, readFileSync, rmSync, writeFileSync} from 'node:fs';
+import {mkdirSync, mkdtempSync, readFileSync, rmSync, writeFileSync} from 'node:fs';
 import {tmpdir} from 'node:os';
 import {join, resolve} from 'node:path';
 import test from 'node:test';
@@ -107,6 +107,82 @@ int main() {
 }
 `);
     await runInputCase(port, source, ['-I' + cpp]);
+  });
+
+  test(port + ' preserves fresh input when SDL reports a blur after refocus', async t => {
+    const cpp = resolve(import.meta.dirname, '../../ports', port, 'web/cpp');
+    const runtime = readFileSync(join(cpp, 'sdl/BrowserRuntime.cpp'), 'utf8');
+    const out = mkdtempSync(join(tmpdir(), 'th15-focus-'));
+    t.after(() => rmSync(out, {recursive: true, force: true}));
+    // Only the DOM reads and the SDL event source are simulated. Exercise the
+    // actual focus handler and gameplay adapter on both the host and WASI.
+    mkdirSync(join(out, 'emscripten'));
+    writeFileSync(join(out, 'emscripten/emscripten.h'), `
+bool focused, managed;
+int query;
+#define EM_ASM_INT(...) (::query++ == 0 ? ::focused : ::managed)
+`);
+    const source = join(out, 'focus.cpp');
+    writeFileSync(source, `
+#include "game/GameInput.cpp"
+#include "game/GameKeyboard.cpp"
+#include <eagler/input/BrowserKeyTaps.hpp>
+#include <cassert>
+#define __EMSCRIPTEN__ 1
+#include <eagler/input/BrowserFocus.hpp>
+namespace th15::sdl {
+struct Key { const char *code, *sdl; u32 scan, vk; bool hosted; };
+#include "KeyboardMap.inc"
+eagler::input::BrowserKeyTaps battle_taps;
+bool lost_focus, queued;
+bool battle_keyboard_active() { return true; }
+double emscripten_get_now() { return 100; }
+void clear_inputs() {
+  for (auto& key : keyboard_map) key.hosted = false;
+  battle_taps.Clear();
+}
+enum { SDL_EVENT_WINDOW_FOCUS_LOST, SDL_EVENT_JOYSTICK_ADDED, SDL_EVENT_JOYSTICK_REMOVED };
+struct SDL_Event { int type; struct { int which; } jdevice; };
+bool SDL_PollEvent(SDL_Event* event) {
+  if (!queued) return false;
+  queued = false;
+  event->type = SDL_EVENT_WINDOW_FOCUS_LOST;
+  return true;
+}
+int render_scale = 1;
+void* controller;
+void add_controller(int) {}
+int SDL_GetJoystickID(void*) { return 0; }
+void SDL_CloseJoystick(void*) {}
+int* SDL_GetJoysticks(int*) { return nullptr; }
+void SDL_free(int*) {}
+namespace ThpracUi { void process_event(const SDL_Event&, float) {} }
+${definition(runtime, 'poll_events')}
+}
+${definition(runtime, 'th15_browser_key')}
+int main() {
+  using namespace th15::sdl;
+  for (int mode = 0; mode < 4; ++mode) {
+    clear_inputs();
+    focused = (mode & 1) != 0;
+    managed = (mode & 2) != 0;
+    auto tap = [](int code) { th15_browser_key(code, 1, 0); th15_browser_key(code, 0, 0); };
+    tap(44);  // Z before blur
+    queued = true;
+    if (managed) clear_inputs();  // synchronous window.blur
+    tap(45);  // new X and a held Right before SDL dispatch
+    th15_browser_key(205, 1, 0);
+    query = 0;
+    poll_events();
+    assert(!queued && lost_focus == !focused);
+    bool keys[256]{};
+    for (auto& k : keyboard_map) if (k.hosted && k.vk < 256) keys[k.vk] = true;
+    const auto held = th15::keyboard_keys(keys) | battle_taps.Pending(130);
+    assert(held == (managed && focused ? 0x82u : 0u));
+  }
+}
+`);
+    await runInputCase(port, source, ['-I' + cpp, '-I' + out]);
   });
 
   test(port + ' keeps keyboard holds and edges through pointer resets and loading', async t => {
