@@ -2,7 +2,7 @@
 // Game construction, input, timing, rendering, text and sound belong to C++.
 // Mirrors th10/th20 shell.mjs and imports the shared eagler-host transport.
 import {installRuntimeInbox} from './runtime-inbox.mjs';
-import {createSaveMount} from './save-sync.mjs';
+import {checkedSavePath,createSaveMount} from './save-sync.mjs';
 import {installStartupBranding,finishStartupAnimation} from './startup-branding.mjs';
 import createModule from './th11-sdl.mjs';
 import {scanCodes} from './keyboard.mjs';
@@ -383,7 +383,11 @@ async function stop({returnToMenu=false,leaveRun=false}={}){
   return;
  }
  roomHud?.close();localReplay.close();spectatorPlayback.stop();invalidateTouches();stopping=true;try{clearKeyboard();core.th11_loop_stop();await save();multiplayer?.stop();closeAudio();launched=false;emit('exit',{code:0,status:'success',...(multiplayerRuntime&&returnToMenu?{returnToMenu:true}:{})});}finally{stopping=false;}}
-function path(value){const name=String(value).replaceAll('\\','/').toLowerCase().replace(multiplayerRuntime?/^\/savesth11(?:mp)?\//:/^\/savesth11\//,'').replace(/^\//,'');const valid=multiplayerRuntime?/^replay\/(?:[^./\\\x00-\x1f][^/\\\x00-\x1f]{0,127}\/)?th11_(?:\d{2}|ud[a-z0-9]{4})\.rpy$/:/^(?:scoreth11\.dat|th11\.cfg|replay\/(?:[^./\\\x00-\x1f][^/\\\x00-\x1f]{0,127}\/)?th11_(?:\d{2}|ud[a-z0-9]{4})\.rpyx?)$/;if(!valid.test(name))throw Error('存档路径无效');return name;}
+function path(value){
+ const prefix=multiplayerRuntime?/^\/(?:savesth11(?:mp)?\/\/?)?/i:/^\/(?:savesth11\/\/?)?/i;
+ const valid=multiplayerRuntime?/^replay\/(?:[^./\\\x00-\x1f][^/\\\x00-\x1f]{0,127}\/)?th11_(?:\d{2}|ud[a-z0-9]{4})\.rpy$/:/^(?:scoreth11\.dat|th11\.cfg|replay\/(?:[^./\\\x00-\x1f][^/\\\x00-\x1f]{0,127}\/)?th11_(?:\d{2}|ud[a-z0-9]{4})\.rpyx?)$/;
+ return checkedSavePath(value,prefix,valid);
+}
 const localReplay=createNativeLocalReplay({core:()=>core,module:()=>Module,physical:value=>saveRoot+'/'+path(value),replayState:()=>{const p=core.eagler_replay_state(),v=Array.from(new Uint32Array(core.memory.buffer,p,5));const u=multiplayerRuntime?new Uint32Array(core.memory.buffer,core.th11_mp_replay_ui_status(),12):null;return {frame:v[0],total:v[1],ended:!!v[2],stage:v[3],startStage:v[4],bootstrapTarget:u?.[4]??0};},stopLoop:()=>{clearKeyboard();core.th11_loop_stop();},pauseAudio:paused=>core.sdl_loop_pause(+paused),resumeAudio:()=>resumeForegroundAudio(),onState:playback=>emit('runtime-info',{playback}),onError:error});
 async function initializeTitle(receivedTouchLifetime=touchLifetime){
  if(titleInitialized)return;
@@ -474,13 +478,13 @@ async function command(m,receivedTouchLifetime=touchLifetime){
  case 'list':return {files:listLocalReplayFiles(Module.FS,saveRoot,path)};
  case 'read':return {bytes:Array.from(Module.FS.readFile(saveRoot+'/'+path(m.path)))};
  case 'write':{
-  if(launched&&!options.replayViewer)throw Error('请先退出游戏');if(multiplayerRuntime&&(!Array.isArray(m.bytes)||m.bytes.some(value=>!Number.isInteger(value)||value<0||value>255)))throw Error('录像数据无效');const target=path(m.path),bytes=new Uint8Array(m.bytes||[]);
+  if(launched&&!options.replayViewer)throw Error('请先退出游戏');if(multiplayerRuntime&&(!Array.isArray(m.bytes)||m.bytes.some(value=>!Number.isInteger(value)||value<0||value>255)))throw Error('录像数据无效');const relative=path(m.path),target=relative.toLowerCase(),bytes=new Uint8Array(m.bytes||[]);
   if(!bytes.length||bytes.length>64*1024*1024)throw Error('文件大小无效');
   if(multiplayerRuntime)multiplayer.inspect(bytes);
   else{const p=core.malloc(bytes.length);if(!p)throw Error('文件导入内存不足');let valid=false;try{Module.HEAPU8.set(bytes,p);valid=!!core.th11_validate_file(target==='scoreth11.dat'?0:target==='th11.cfg'?2:1,p,bytes.length);}finally{core.free(p);}if(!valid)throw Error('文件不是有效的地灵殿存档或录像');if(target.startsWith('replay/')&&!validateMotionReplay(bytes))throw Error('录像数据无效');}
-  Module.FS.mkdirTree((saveRoot+'/'+target).slice(0,(saveRoot+'/'+target).lastIndexOf('/')));
-  if(multiplayerRuntime){const file=saveRoot+'/'+target,temporary=file+'.pending';try{Module.FS.writeFile(temporary,bytes);Module.FS.rename(temporary,file);}catch(error){try{Module.FS.unlink(temporary);}catch{}throw error;}}
-  else Module.FS.writeFile(saveRoot+'/'+target,bytes);await sync(false);return {};
+  Module.FS.mkdirTree((saveRoot+'/'+relative).slice(0,(saveRoot+'/'+relative).lastIndexOf('/')));
+  if(multiplayerRuntime){const file=saveRoot+'/'+relative,temporary=file+'.pending';try{Module.FS.writeFile(temporary,bytes);Module.FS.rename(temporary,file);}catch(error){try{Module.FS.unlink(temporary);}catch{}throw error;}}
+  else Module.FS.writeFile(saveRoot+'/'+relative,bytes);await sync(false);return {};
  }
  case 'remove':{if(launched&&!options.replayViewer)throw Error('请先退出游戏');Module.FS.unlink(saveRoot+'/'+path(m.path));await sync(false);return {};}
  default:throw Error('不支持的操作');}}
