@@ -258,8 +258,7 @@ export function planReplayArchiveImport(
   replaySources.sort((a, b) => a.localeCompare(b));
 
   for (const sourcePath of replaySources) {
-    // Both .rep runtimes list a flat directory and require the lowercase suffix.
-    const directory = replayExtension(sourcePath) === ".rep" ? "replay" : directoryForSource(sourcePath);
+    const directory = directoryForSource(sourcePath);
     if (!isReplayFilePath(`${directory}/th9_ud0000.rpy`)) return {ok: false, reason: "unsafe-path"};
     const name = allocateReplayName(prefix, occupied, basename(sourcePath), sharedExtensionSlot, directory);
     if (!name) return { ok: false, reason: "slots-exhausted" };

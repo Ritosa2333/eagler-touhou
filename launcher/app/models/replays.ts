@@ -348,7 +348,8 @@ export function createReplayModel(options: ReplayModelOptions) {
     if (!product || !valid(token, product)) return false;
     let mutationStarted = false;
     try {
-      if (!isTh09ReplayDirectory(directory) || !isReplayFilePath(path)) throw new Error(t('replay.folderInvalid'));
+      const {prefix, sharedExtensionSlot, folders} = replayFilePolicy(product);
+      if (!folders || !isTh09ReplayDirectory(directory) || !isReplayFilePath(path)) throw new Error(t('replay.folderInvalid'));
       if (path.slice(0, path.lastIndexOf('/')).toLowerCase() === directory.toLowerCase()) return true;
       await mutations.run(async () => {
         if (disposed) throw new Error(t('replay.operationCancelled'));
@@ -356,7 +357,6 @@ export function createReplayModel(options: ReplayModelOptions) {
           await access.sync();
           const files = responseFiles(await access.send('list', {}), product), source = files.find(file => file.path === path);
           if (!source) throw new Error(t('runtime.invalidFileEntry'));
-          const {prefix, sharedExtensionSlot} = replayFilePolicy(product);
           const name = allocateReplayName(prefix, files.map(file => file.path), source.name, sharedExtensionSlot, directory);
           if (!name) throw new Error(t('file.replaySlotsExhausted'));
           const target = `${directory}/${name}`, content = responseBytes(await access.send('read', {path}));

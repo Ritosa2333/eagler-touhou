@@ -279,6 +279,37 @@ iamp.set([1, 25], 8);
 iamp[14] = iamp[74] = 1;
 iamp[78] = 2;
 
+for (const [product, name, first, second] of [
+  ['th01', 'match.th01r', 'th01_ud0000.th01r', 'th01_ud0001.th01r'],
+  ['th03mp', 'match.th03r', 'th03_ud0000.th03r', 'th03_ud0001.th03r'],
+  ['th04', 'match.th04r', 'th04_ud0000.th04r', 'th04_ud0001.th04r'],
+  ['hsob', 'Main_replay01.dat', 'Main_replayud0000.dat', 'Main_replayud0001.dat'],
+  ['thsss', 'thSSS_01.trpy', 'thSSS_ud0000.trpy', 'thSSS_ud0001.trpy'],
+]) {
+  test(`${product} imports folders into its one Replay directory without reusing occupied names`, async () => {
+    const {zipSync} = await import('fflate');
+    const f = fixture({product});
+    const bytes = n => new TextEncoder().encode('REPLAY0000' + n);
+    const archive = zipSync({['replay/A/' + name]: bytes(1), ['replay/B/' + name]: bytes(2)});
+    f.stored.set('replay/' + name, [7]);
+    await f.actions.importFile('replay', new File([archive], 'backup.zip'), product);
+    assert.deepEqual([...f.stored], [
+      ['replay/' + name, [7]], ['replay/' + first, [...bytes(1)]], ['replay/' + second, [...bytes(2)]],
+    ]);
+  });
+}
+
+test('TH05 keeps independent slots in each imported Replay folder', async () => {
+  const {zipSync} = await import('fflate');
+  const f = fixture({product: 'th05'});
+  f.stored.set('replay/A/replay00.rpy', [7]);
+  const archive = zipSync({'replay/A/replay00.rpy': Uint8Array.of(1), 'replay/B/replay00.rpy': Uint8Array.of(2)});
+  await f.actions.importFile('replay', new File([archive], 'backup.zip'), 'th05');
+  assert.deepEqual([...f.stored], [
+    ['replay/A/replay00.rpy', [7]], ['replay/A/replay01.rpy', [1]], ['replay/B/replay00.rpy', [2]],
+  ]);
+});
+
 for (const product of ['th02', 'th02mp', 'th075', 'th075mp']) {
   test(`${product} routes same-name .rep imports before the first write and retries a truncated ZIP`, async () => {
     const {zipSync} = await import('fflate');

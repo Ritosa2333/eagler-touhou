@@ -281,6 +281,9 @@ for (const [product, filename, playable] of [
       watch: async () => calls.push('watch')});
     await f.model.open(product);
     await tick();
+    assert.equal(await f.model.move(path, 'replay/backup'), false);
+    assert.equal(f.events.includes('lock'), false);
+    assert.match(f.toasts.at(-1), /replay.folderInvalid/);
     await f.model.inspect(path);
     await f.model.watch(path, 1);
     await f.model.download(path);

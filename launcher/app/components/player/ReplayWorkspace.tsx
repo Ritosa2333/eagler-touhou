@@ -9,6 +9,7 @@ import {useSurfaceNavigation} from '../../navigation/surface-navigation';
 import {useSurfaceLayerState} from '../../navigation/surface-layer';
 import {groupReplayFolders} from '../../models/replays';
 import {isTh09ReplayDirectory} from '../../../src/launcher/th09-replay-match.mts';
+import {replayFilePolicy} from '../../../src/launcher/replay-storage-policy.mts';
 import {isReplayImportFileName, supportsReplayViewer} from '../../../src/launcher/replay-files.mts';
 import {th09CharacterLoadout} from '../../../src/launcher/th09-room-stats.mjs';
 import {FullscreenIcons} from './utility-icons';
@@ -46,6 +47,7 @@ export function ReplayWorkspace({session, products = []}: {session: BrowserSessi
   const game = files.productId ? gameIdForProduct(files.productId) : 'th09', versus = game === 'th09';
   const hsob = game === 'hsob';
   const fileOnly = files.productId !== null && !supportsReplayViewer(files.productId);
+  const canMove = files.productId !== null && replayFilePolicy(files.productId).folders;
   const title = PRODUCT_GAMES[game].title;
   const multiplayer = files.productId !== null && isMultiplayerProductId(files.productId);
   const choices = useMemo(() => products.filter(product => isMultiplayerProductId(product) === multiplayer), [products, multiplayer]);
@@ -145,10 +147,8 @@ export function ReplayWorkspace({session, products = []}: {session: BrowserSessi
             actions={[
               {label: t('replay.ui.download'), run: () => {void model.download(row.path);}},
               ...(files.productId === 'th14' ? [{label: t('replay.th14BeamCopy'), run: () => {setBusy(true); void model.downloadBeamCompatibilityCopy(row.path).finally(() => setBusy(false));}}] : []),
-              ...(!fileOnly ? [
-                {label: t('replay.ui.move'), run: () => {setMoving(row.path); setDestination('replay'); setNewFolder('');}},
-                {label: t('replay.ui.rename'), run: () => {void model.rename(row.path);}},
-              ] : []),
+              ...(canMove ? [{label: t('replay.ui.move'), run: () => {setMoving(row.path); setDestination('replay'); setNewFolder('');}}] : []),
+              ...(!fileOnly ? [{label: t('replay.ui.rename'), run: () => {void model.rename(row.path);}}] : []),
               {label: t('replay.ui.delete'), destructive: true, run: () => {void model.remove(row.path);}},
             ]}>
             {!versus && expanded === row.path && <section className="replay-stage-list" aria-label={t('replay.ui.details',{name:row.name})}>
