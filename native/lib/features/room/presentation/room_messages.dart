@@ -47,8 +47,9 @@ extension _RoomMessages on RoomController {
           );
           return;
         }
+        _previousBinding = localSeat == null ? null : _currentBinding;
+        _currentBinding = null;
         game = next;
-        _recoveryToken = null;
         _gameStart = null;
         _preparedGeneration = null;
         _nativePairOnly = false;
@@ -215,8 +216,10 @@ extension _RoomMessages on RoomController {
       // Only the personal state carries a binding. Ordinary broadcasts must
       // not erase it, and an older Relay must not inherit a previous one.
       if (!connected || capabilities != null) {
-        _recoveryToken = switch (capabilities) {
-          {'recoveryToken': final String token} => token,
+        if (_snapshotProduct == product) _previousBinding = null;
+        _currentBinding = switch (capabilities) {
+          {'recoveryToken': final String token} =>
+            (product: product, code: code, token: token),
           _ => null,
         };
       }

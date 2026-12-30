@@ -2,15 +2,13 @@ part of 'room_page.dart';
 
 extension on _RoomPageState {
   void _releaseDisconnectedSeat() {
-    final room = _session;
-    if (room == null) return;
-    final seat = room.disconnectedSeat;
+    final seat = _session?.disconnectedSeat;
     if (seat == null) return;
-    widget.directory.releaseDisconnectedSeat(seat.relay, (
-      product: room.game.multiplayerProduct,
-      code: room.code,
-      token: seat.token,
-    ));
+    widget.directory.releaseDisconnectedSeat(
+      seat.relay,
+      seat.current,
+      previous: seat.previous,
+    );
   }
 
   Widget _actions(

@@ -52,7 +52,7 @@ class LobbyController extends ChangeNotifier {
   LobbyMembership? _releasingMembership;
   Completer<LobbyReleaseResult>? _releaseReply;
   Timer? _releaseDeadline;
-  ({LobbyMembership seat, Timer deadline})? _pendingDeparture;
+  _PendingDeparture? _pendingDeparture;
 
   late final availableGameIds = ValueNotifier<Set<String>>(
     Set.unmodifiable(_catalog.values.map((game) => game.id)),

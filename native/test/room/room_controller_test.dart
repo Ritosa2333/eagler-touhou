@@ -1639,7 +1639,8 @@ void main() {
     await _settle();
     expect(controller.disconnectedSeat, isNull);
     await first.drop();
-    expect(controller.disconnectedSeat?.token, 'original');
+    expect(controller.disconnectedSeat?.current.token, 'original');
+    expect(controller.disconnectedSeat?.previous, isNull);
 
     controller.reconnect();
     await _settle();
@@ -1675,7 +1676,29 @@ void main() {
     });
     await _settle();
     await second.drop();
-    expect(controller.disconnectedSeat?.token, 'fresh-token');
+    expect(controller.disconnectedSeat?.current, (
+      product: 'th10mp',
+      code: '4157',
+      token: 'fresh-token',
+    ));
+    expect(controller.disconnectedSeat?.previous, (
+      product: 'th06mp',
+      code: '4157',
+      token: 'original',
+    ));
+
+    controller.reconnect();
+    await _settle();
+    final third = repository.channels.last;
+    third.incoming.add({
+      'type': 'state',
+      'room': room,
+      'roomDirectory': {'recoveryToken': 'replacement'},
+    });
+    await _settle();
+    await third.drop();
+    expect(controller.disconnectedSeat?.current.token, 'replacement');
+    expect(controller.disconnectedSeat?.previous, isNull);
   });
 
   test('a missed start resumes only a seated player on the matching build', () async {

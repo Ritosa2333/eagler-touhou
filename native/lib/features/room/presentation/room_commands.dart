@@ -1,15 +1,22 @@
 part of 'room_controller.dart';
 
+typedef RoomSeatBinding = ({String product, String code, String token});
+typedef DisconnectedSeat = ({
+  RoomRelay relay,
+  RoomSeatBinding current,
+  RoomSeatBinding? previous,
+});
+
 extension RoomCommands on RoomController {
-  ({RoomRelay relay, String token})? get disconnectedSeat {
-    final token = _recoveryToken;
+  DisconnectedSeat? get disconnectedSeat {
+    final current = _currentBinding;
     if (connection != RoomConnection.reconnecting ||
         snapshot?.waiting != true ||
         localSeat == null ||
-        token == null) {
+        current == null) {
       return null;
     }
-    return (relay: _relay, token: token);
+    return (relay: _relay, current: current, previous: _previousBinding);
   }
 
   // A watch connection consumes the spectator stream, not a player link.

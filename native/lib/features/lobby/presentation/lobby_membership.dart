@@ -1,9 +1,25 @@
 part of 'lobby_controller.dart';
 
+typedef _PendingDeparture = ({
+  LobbyMembership seat,
+  LobbyMembership? previous,
+  Timer deadline,
+});
+
+bool _sameRoom(LobbyMembership? listed, LobbyMembership seat) =>
+    listed != null &&
+    listed.token != null &&
+    listed.product == seat.product &&
+    listed.code == seat.code;
+
 extension LobbyMembershipRecovery on LobbyController {
   /// Room and directory messages use separate sockets. The first directory
   /// binding can arrive after the player has already left the room page.
-  void releaseDisconnectedSeat(RoomRelay relay, LobbyMembership seat) {
+  void releaseDisconnectedSeat(
+    RoomRelay relay,
+    LobbyMembership seat, {
+    LobbyMembership? previous,
+  }) {
     cancelPendingDeparture();
     final current = roomRelay;
     final token = seat.token;
@@ -21,16 +37,21 @@ extension LobbyMembershipRecovery on LobbyController {
       unawaited(releaseMembership());
       return;
     }
-    // A title switch publishes a temporary binding before readmission.
-    // Only the next snapshot on this connection can confirm the new one.
-    if (listed != null &&
-        (listed.code != seat.code ||
-            listed.product != seat.product ||
-            listed.token == null)) {
+    // The previous personal binding is evidence of a title switch only.
+    // Never send it in a release request.
+    if (previous != null &&
+        (previous.code != seat.code ||
+            previous.product == seat.product ||
+            previous.token == token ||
+            !memberIdFormat.hasMatch(previous.token ?? ''))) {
+      previous = null;
+    }
+    if (listed != null && listed != previous && !_sameRoom(listed, seat)) {
       return;
     }
     _pendingDeparture = (
       seat: seat,
+      previous: previous,
       deadline: Timer(LobbyController._releaseLimit, cancelPendingDeparture),
     );
   }
@@ -72,10 +93,17 @@ extension LobbyMembershipRecovery on LobbyController {
     }
     final pending = _pendingDeparture;
     if (pending != null) {
-      cancelPendingDeparture();
       if (membership == pending.seat && canReleaseMembership) {
         unawaited(releaseMembership());
+      } else if (!canReleaseMembership ||
+          pending.previous == null ||
+          (membership != pending.previous &&
+              !_sameRoom(membership, pending.seat))) {
+        cancelPendingDeparture();
       }
+      // During a confirmed switch, directory publications can still carry
+      // the exact old binding or a reservation for the new title. Neither
+      // can release a seat or extend the original deadline.
     }
     return previous != (membership, supported);
   }
