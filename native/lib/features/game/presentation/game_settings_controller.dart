@@ -15,6 +15,7 @@ class GameSettingsController extends ChangeNotifier {
     required this.multiplayer,
     required GamePreferenceStore store,
     this.room,
+    this.readVoice,
     this.saveVoice,
   }) : _store = store {
     store.volumeReceipts.addListener(reload);
@@ -34,6 +35,7 @@ class GameSettingsController extends ChangeNotifier {
   }
 
   RoomSession? room;
+  final Future<void> Function()? readVoice;
   final Future<void> Function(int)? saveVoice;
 
   late Future<GamePreferences> initial;
@@ -42,7 +44,11 @@ class GameSettingsController extends ChangeNotifier {
   bool get saving => _pendingSaves != 0;
   bool _disposed = false;
 
-  Future<GamePreferences> load() => store.load(game, multiplayer: multiplayer);
+  Future<GamePreferences> load() async {
+    final settings = await store.load(game, multiplayer: multiplayer);
+    if (settings.useGlobalSettings) await readVoice?.call();
+    return settings;
+  }
 
   void reload() {
     // Keep the last save visible while the page reads back its own profile.
@@ -84,6 +90,9 @@ class GameSettingsController extends ChangeNotifier {
               multiplayer: multiplayer,
               expectedGlobal: settings.useGlobalSettings,
             );
+      if (next.useGlobalSettings && !settings.useGlobalSettings) {
+        await readVoice?.call();
+      }
       if (name != GamePreferences.scopeKey &&
           next.useGlobalSettings != settings.useGlobalSettings) {
         if (!_disposed) updated = next;

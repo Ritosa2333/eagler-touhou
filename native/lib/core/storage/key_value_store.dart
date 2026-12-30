@@ -41,7 +41,13 @@ class KeyValueStore {
 
   /// Use for records whose successful save authorizes deleting a receipt.
   Future<void> commitString(String key, String value) =>
-      _desktop?.commitString(key, value) ?? setString(key, value);
+      _desktop?.commit(
+        key,
+        value,
+        (p) => p.setString(key, value, _options),
+        (p) => p.getString(key, _options),
+      ) ??
+      setString(key, value);
 
   Future<List<String>?> getStringList(String key) =>
       _desktop?.current.getStringList(key, _options) ??
@@ -64,6 +70,16 @@ class KeyValueStore {
   Future<void> setInt(String key, int value) =>
       _desktop?.write((p) => p.setInt(key, value, _options)) ??
       _preferences.setInt(key, value);
+
+  /// Confirm the desktop write before replacing a displayed preference.
+  Future<void> commitInt(String key, int value) =>
+      _desktop?.commit(
+        key,
+        value,
+        (p) => p.setInt(key, value, _options),
+        (p) => p.getInt(key, _options),
+      ) ??
+      setInt(key, value);
 
   Future<double?> getDouble(String key) =>
       _desktop?.current.getDouble(key, _options) ?? _preferences.getDouble(key);
@@ -145,12 +161,17 @@ class _DesktopPreferences {
     ),
   );
 
-  Future<void> commitString(String key, String value) => _enqueue(() async {
+  Future<void> commit<T extends Object>(
+    String key,
+    T value,
+    Future<void> Function(SharedPreferencesAsyncPlatform) write,
+    Future<T?> Function(SharedPreferencesAsyncPlatform) read,
+  ) => _enqueue(() async {
     // Keep the unverified write out of the visible cache. A second
     // SharedPreferencesAsync would still point to the very same plugin.
-    await _open().setString(key, value, _options);
+    await write(_open());
     final verified = _open();
-    final saved = await verified.getString(key, _options);
+    final saved = await read(verified);
     if (saved != null) {
       current = verified;
     }

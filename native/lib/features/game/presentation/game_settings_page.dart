@@ -55,7 +55,8 @@ class _GameSettingsPageState extends State<GameSettingsPage> {
     multiplayer: widget.multiplayer,
     store: widget.store,
     room: widget.room,
-    saveVoice: (value) => widget.launcherPreferences.setQuickChatVolume(value),
+    readVoice: widget.launcherPreferences.readQuickChatVolume,
+    saveVoice: widget.launcherPreferences.setQuickChatVolume,
   )..addListener(_changed);
 
   void _changed() {

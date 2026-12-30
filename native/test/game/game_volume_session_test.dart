@@ -10,6 +10,7 @@ import 'package:flutter_test/flutter_test.dart';
 import 'package:shared_preferences_platform_interface/in_memory_shared_preferences_async.dart';
 import 'package:shared_preferences_platform_interface/shared_preferences_async_platform_interface.dart';
 import 'package:touhouonline/core/storage/key_value_store.dart';
+import 'package:touhouonline/features/appearance/presentation/launcher_preferences.dart';
 import 'package:touhouonline/features/game/data/desktop_game_session.dart';
 import 'package:touhouonline/features/game/data/game_preferences.dart';
 import 'package:touhouonline/features/game/data/game_resources.dart';
@@ -264,6 +265,27 @@ void main() {
       );
     });
   }
+
+  testWidgets('switching back to shared voice shows the latest confirmation', (
+    tester,
+  ) async {
+    await openVolume(tester);
+    final voice = find.descendant(
+      of: find.byKey(const ValueKey('quickChatVolume')),
+      matching: find.byType(Slider),
+    );
+    final editor = LauncherPreferences(KeyValueStore(), ThemeMode.dark, true);
+    await editor.setQuickChatVolume(27);
+    final scope = find.byKey(const ValueKey(GamePreferences.scopeKey));
+    for (final global in [false, true]) {
+      await tester.ensureVisible(scope);
+      await tester.pumpAndSettle();
+      await tester.tap(scope);
+      await tester.pumpAndSettle();
+      expect(tester.widget<SwitchListTile>(scope).value, global);
+      expect(tester.widget<Slider>(voice).value, 27);
+    }
+  });
 
   testWidgets('an open settings page reflects the accepted exit fields', (
     tester,

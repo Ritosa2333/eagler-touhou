@@ -83,10 +83,21 @@ class LauncherPreferences extends ChangeNotifier {
     await _storage.setBool('launcher.less-motion', value);
   }
 
+  /// The game profile read has already refreshed the shared desktop store.
+  Future<void> readQuickChatVolume() async {
+    final saved = await _storage.getInt(quickChatVolumeKey);
+    if (saved != null) _showQuickChatVolume(saved.clamp(0, 100));
+  }
+
   Future<void> setQuickChatVolume(int value) async {
     value = value.clamp(0, 100);
+    // A different launcher may have changed the value since this page opened.
+    await _storage.commitInt(quickChatVolumeKey, value);
+    _showQuickChatVolume(value);
+  }
+
+  void _showQuickChatVolume(int value) {
     if (value == _quickChatVolume) return;
-    await _storage.setInt(quickChatVolumeKey, value);
     _quickChatVolume = value;
     notifyListeners();
   }

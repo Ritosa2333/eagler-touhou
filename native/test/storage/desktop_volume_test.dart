@@ -3,6 +3,7 @@ import 'dart:convert';
 import 'dart:io';
 
 import 'package:flutter_test/flutter_test.dart';
+import 'package:material_ui/material_ui.dart' show ThemeMode;
 import 'package:path_provider_linux/path_provider_linux.dart';
 import 'package:path_provider_windows/path_provider_windows.dart';
 import 'package:shared_preferences/shared_preferences.dart';
@@ -10,6 +11,8 @@ import 'package:shared_preferences_linux/shared_preferences_linux.dart';
 import 'package:shared_preferences_platform_interface/shared_preferences_async_platform_interface.dart';
 import 'package:shared_preferences_windows/shared_preferences_windows.dart';
 import 'package:touhouonline/core/storage/key_value_store.dart';
+import 'package:touhouonline/features/appearance/presentation/launcher_preferences.dart';
+import 'package:touhouonline/shared/domain/room_common.dart';
 import 'package:touhouonline/features/game/data/desktop_volume.dart';
 import 'package:touhouonline/features/game/data/game_preferences.dart';
 import 'package:touhouonline/shared/domain/game.dart';
@@ -83,6 +86,46 @@ void main() {
           await hold.rename(db.path);
         }
       }
+
+      test(
+        'failed shared voice save keeps the confirmed value for retry',
+        () async {
+          open();
+          final launcher = LauncherPreferences(storage, ThemeMode.dark, true);
+          await launcher.setQuickChatVolume(63);
+          await blocked(() async {
+            await expectLater(
+              launcher.setQuickChatVolume(35),
+              throwsA(isA<FileSystemException>()),
+            );
+            expect(launcher.quickChatVolume, 63);
+          });
+          await launcher.setQuickChatVolume(35);
+          expect(launcher.quickChatVolume, 35);
+          expect(
+            await plugin(path)
+                .getInt(quickChatVolumeKey, const SharedPreferencesOptions()),
+            35,
+          );
+        },
+      );
+
+      test(
+        'confirming the displayed voice replaces an external edit',
+        () async {
+          open();
+          final launcher = LauncherPreferences(storage, ThemeMode.dark, true);
+          open();
+          final editor = LauncherPreferences(storage, ThemeMode.dark, true);
+          await editor.setQuickChatVolume(27);
+          await launcher.setQuickChatVolume(100);
+          expect(
+            await plugin(path)
+                .getInt(quickChatVolumeKey, const SharedPreferencesOptions()),
+            100,
+          );
+        },
+      );
 
       for (final restore in [false, true]) {
         test('another launcher confirms music, restore=$restore', () async {
