@@ -490,7 +490,7 @@ void clear_inputs(){
     browser::ThpracUi::cancel_pointer();
     app.session.practice.input.reset();
 #endif
-    th11_reset_browser_keyboard();SDL_ResetKeyboard();for(auto& k:keyboard_map)k.hosted=false;previous_scans.fill(0);gestures.reset();if(app.session.battle)app.session.battle->player_input.movement.touch_mode=0;
+    th11_reset_browser_keyboard();eagler::input::ResetGameKeyboard();for(auto& k:keyboard_map)k.hosted=false;previous_scans.fill(0);gestures.reset();if(app.session.battle)app.session.battle->player_input.movement.touch_mode=0;
 }
 #ifdef EAGLER_NATIVE_TOUCH
 void sync_touch(){
