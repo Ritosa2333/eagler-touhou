@@ -1142,6 +1142,13 @@ EMSCRIPTEN_KEEPALIVE void th17_loop_start(){
 #ifdef __EMSCRIPTEN__
  emscripten_request_animation_frame_loop([](double time,void* epoch)->EM_BOOL{
   if(!running||uintptr_t(epoch)!=loop_epoch)return EM_FALSE;
+  // The spectator archive can complete between animation frames. Notify
+  // the shell even when no tick is due. An exited app rejects another step.
+  if(app->exiting){
+   running=false;
+   th17_browser_frame(app->failure.empty()?1:0,0,0,0,0);
+   return EM_FALSE;
+  }
   if(!run_paced_frame(time)||app->exiting)running=false;
   return running?EM_TRUE:EM_FALSE;
  },reinterpret_cast<void*>(uintptr_t(++loop_epoch)));
