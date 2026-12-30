@@ -171,7 +171,7 @@ export function main(args = process.argv.slice(2), cwd = root) {
       const paths = progress.paths?.map(path => `${pair.normal}/${path}`) ?? [pair.normal];
       const from = commit(cwd, option('--from') ?? 'HEAD');
       ancestor(cwd, progress.base, from);
-      console.log(text(cwd, ['diff', progress.base, from, '--', ...paths]));
+      git(cwd, ['--no-pager', 'diff', progress.base, from, '--', ...paths], {stdio: ['ignore', 'inherit', 'inherit']});
       continue;
     }
     if (!['merge', 'record'].includes(command) || !game) throw Error('命令：init/watch/status/diff/log/merge/record <game>');
