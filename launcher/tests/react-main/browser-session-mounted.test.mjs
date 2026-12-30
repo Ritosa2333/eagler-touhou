@@ -3522,6 +3522,31 @@ test('th09 profile replay sidebar loads sets on demand and switches within the s
   } finally {api.setReplayAccountRequest(undefined);}
 });
 
+test('th03 solo Replay waits for a successful save and opens the shared viewer once', async () => {
+  const f = await mountBrowser({initial:'/?game=th03&lang=en', host:subsetHost(['th03']), seedPackages:['th03']});
+  await start();
+  const session = api.getTestSession(), request = () => f.native.emit('runtime-info', {replayWorkspaceRequested:true});
+  await until(() => session.getRuntime().getSnapshot().phase === 'running', 'solo running');
+  f.syncMode = 'fail';
+  await React.act(async () => {request();});
+  await until(() => node('#decisionDialog').open, 'failed sync offers Stay');
+  await click('#decisionCancel');
+  assert.equal(session.getReplays().getSnapshot().open, false);
+  f.syncMode = 'hold';
+  await React.act(async () => {request(); request();});
+  await until(() => f.pendingSync.length === 1, 'one pending save');
+  assert.equal(session.getReplays().getSnapshot().open, false);
+  f.syncMode = 'auto';
+  await React.act(async () => f.native.respond(f.pendingSync.shift()));
+  await until(() => f.native.options?.replayViewer && session.getRuntime().getSnapshot().launched &&
+    env.document.querySelector('.replay-file-browser'), 'solo viewer launched');
+  assert.equal(session.getReplays().getSnapshot().productId, 'th03');
+  await React.act(async () => {request();});
+  assert.equal(commands().filter(command => command === 'launch').length, 2);
+  await click('.replay-workspace-header .replay-back');
+  await until(() => !playerOpen() && !session.getReplays().getSnapshot().open, 'Replay closes to game settings');
+});
+
 test('TH03 Replay shows a readable auto-save title and seeks directly to a marked round', async () => {
   const opener = React.createElement('button', {id:'testReplayOpen', onClick:() => {
     const session = api.getTestSession();

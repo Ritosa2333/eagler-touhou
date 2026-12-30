@@ -221,11 +221,30 @@ try{
    assert.equal(always.p.focused,false);assert.notDeepEqual(always.pixels,hidden,'always point overrides focus switch');console.log('PASS native focus point switches and marker');
   }
   if(replayQa){
-   await frame.evaluate(()=>{const input=__eaglerPC98Input;let n=0;input.sample=()=>{n++;return n>300&&n%100<8?512:0;};});
-   let recordedReady=false;for(let n=0;n<24;n++){await new Promise(r=>setTimeout(r,5000));const probe=await frame.evaluate(async()=>({state:(await import('./managed-native-solo.mjs')).managedAPI.health(),files:[...__eaglerPC98Files.memory.keys()]}));if(n%3===0)console.log('solo replay progress',probe);if(probe.files.some(k=>k.endsWith('.th03r'))){recordedReady=true;break;}}assert(recordedReady,'solo replay recorded');
-   const recorded=await frame.evaluate(async()=>{const path=[...__eaglerPC98Files.memory.keys()].find(k=>k.endsWith('.th03r')),data=await(await import('./native-replay.mjs')).decodeReplay(__eaglerPC98Files.memory.get(path));return {path,mode:data.mode,frames:data.rows.length,native:data.native.length,unlockFile:data.files['YUME.NEW.NEM']?.length};});
-   assert.equal(recorded.mode,'solo');assert(recorded.frames>1000&&recorded.native>0);assert.equal(recorded.unlockFile,7812,'solo replay captures the actual persisted full-unlock state');
-   await frame.evaluate(async path=>{const api=(await import('./managed-native-solo.mjs')).managedAPI;api.stop();const options={...__eaglerPC98Options(),replayViewer:true};await api.start({options,music:'none'});await api.playback({action:'open',path,stage:0});await api.playback({action:'rate',value:8});},recorded.path);
+   await frame.evaluate(async()=>{
+    const {managedAPI:api}=await import('./managed-native-solo.mjs');
+    const store=__eaglerPC98Files,write=store.write.bind(store);
+    store.write=async(path,bytes)=>{
+     if(path.endsWith('.th03r')){
+      const persisted=()=>store.memory.has(path);
+      window.__th03ReplayFlush=Promise.all([api.files({command:'sync'}).then(persisted),api.stop().then(persisted)]);
+      await new Promise(resolve=>setTimeout(resolve,100));
+     }
+     await write(path,bytes);
+    };
+    let n=0;__eaglerPC98Input.sample=()=>{n++;return n>300&&n%100<8?512:0;};
+   });
+   let recordedReady=false;for(let n=0;n<96;n++){await new Promise(r=>setTimeout(r,5000));const probe=await frame.evaluate(async()=>({state:(await import('./managed-native-solo.mjs')).managedAPI.health(),files:[...__eaglerPC98Files.memory.keys()]}));if(n%3===0)console.log('solo replay progress',probe);if(probe.files.some(k=>k.endsWith('.th03r'))){recordedReady=true;break;}}assert(recordedReady,'solo replay recorded');
+   assert.deepEqual(await frame.evaluate(()=>window.__th03ReplayFlush),[true,true],'sync and stop wait for the replay write');
+   const recorded=await frame.evaluate(async()=>{
+    const store=await(await import('./managed-storage.mjs')).openUserFiles();
+    store.close();
+    const path=[...store.memory.keys()].find(k=>k.endsWith('.th03r')),data=await(await import('./native-replay.mjs')).decodeReplay(store.memory.get(path));
+    return {path,mode:data.mode,frames:data.rows.length,native:data.native.length,scoreBytes:data.files['YUME.NEW.NEM']?.length,scoreFlags:data.files['YUME.NEW.NEM']?.[31]};
+   });
+   assert.equal(recorded.mode,'solo');assert(recorded.frames>1000&&recorded.native>0);assert.equal(recorded.scoreBytes,7812,'solo replay captures the initial native score');
+   assert.equal(recorded.scoreFlags&1,0,'a fresh solo replay starts with the seven-character roster');
+   await frame.evaluate(async path=>{const api=(await import('./managed-native-solo.mjs')).managedAPI;const options={...__eaglerPC98Options(),replayViewer:true};await api.start({options,music:'none'});await api.playback({action:'open',path,stage:0});await api.playback({action:'rate',value:8});},recorded.path);
    await frame.waitForFunction(async()=>(await import('./managed-native-solo.mjs')).managedAPI.health().gameFrame>300,{timeout:30000});
    await frame.evaluate(async()=>{const api=(await import('./managed-native-solo.mjs')).managedAPI;await api.playback({action:'pause'});await api.playback({action:'seek',value:10});});
    await frame.waitForFunction(async()=>(await import('./managed-native-solo.mjs')).managedAPI.health().gameFrame===10,{timeout:30000});
@@ -233,7 +252,7 @@ try{
   }
   await frame.evaluate(async()=>{await(await import('./managed-native-solo.mjs')).managedAPI.stop();});
   const savedFiles=await frame.evaluate(()=>[...__eaglerPC98Files.memory.keys()]);
-  assert(savedFiles.includes('YUME.NEW.NEM'),'stopping the game waits for the native unlock score to reach IndexedDB');
+  assert(savedFiles.includes('YUME.NEW.NEM'),'stopping the game waits for the native score to reach IndexedDB');
   console.log('PASS native game exit waits for save persistence');
 }catch(error){await page.screenshot({path:resolve(out,'failure.png')});console.error(await page.evaluate(()=>document.body.innerText.slice(-3500)));throw error;}
 finally{await writeFile(resolve(out,'result.json'),JSON.stringify({errors,events},null,2));await browser.close();}
