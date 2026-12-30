@@ -257,7 +257,9 @@ for (const game of ['th01', 'th02', 'th03', 'th04']) {
     });
     if (game === 'th03') test(`${game}/${variant} only the replay viewer may import during playback`, async () => {
       const {encodeReplay} = await import('../../ports/th03/web/native-replay.mjs');
-      const bytes = [...await encodeReplay([[0,0]], multiplayer, Uint8Array.of(1))];
+      const room = [...await encodeReplay([[0,0]], false, Uint8Array.of(1))];
+      const solo = [...await encodeReplay([[0,0,0,0,0]], false, Uint8Array.of(1), {mode:'solo', files:{}})];
+      const [bytes, wrongMode] = multiplayer ? [room, solo] : [solo, room];
       const path = 'replay/one.th03r';
       for (const options of [{}, {replayViewer:'true'}, {netplayMode:'lan'}, {netplayUrl:'wss://example.invalid'}, {netplaySpectator:true}, {multiplayerPreflight:true}]) {
         const f = await setup();
@@ -265,6 +267,10 @@ for (const game of ['th01', 'th02', 'th03', 'th04']) {
         assert.equal((await f.rpc('launch')).ok, true);
         assert.equal((await f.rpc('write', {path:save, bytes})).ok, false);
         const viewer = !Object.keys(options).length;
+        if (viewer) {
+          assert.equal((await f.rpc('write', {path, bytes:wrongMode})).ok, false);
+          assert.equal((await f.rpc('list')).files.some(file => file.path === path), false);
+        }
         assert.equal((await f.rpc('write', {path, bytes})).ok, viewer);
         assert.equal((await f.rpc('remove', {path})).ok, viewer);
       }
