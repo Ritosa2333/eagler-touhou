@@ -85,9 +85,10 @@ u32 w2c_env_SDL_GetKeyboardState(w2c_env* h, u32 count) {
     return h->keyboard;
 }
 u32 w2c_env_SDL_GetScancodeFromName(w2c_env* h, u32 name) { return SDL_GetScancodeFromName(h->text(name)); }
-void w2c_env_SDL_ResetKeyboard(w2c_env*) {
+void w2c_env_SDL_ResetKeyboard(w2c_env* h) {
     eagler::input::Keyboard().Clear();
-    eagler::input::ResetGameKeyboard();
+    if (h->clearingForFocusLoss) eagler::input::ResetGameKeyboardOnFocusLoss();
+    else eagler::input::ResetGameKeyboard();
 }
 u32 w2c_env_th20_launcher_gamepad(w2c_env*) {
     return eagler::touch::CapturesInput() ? 0 : eagler::input::GameplayPad(-1);

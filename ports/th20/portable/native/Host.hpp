@@ -38,6 +38,7 @@ struct w2c_env {
     u32 keyboard = 0, error = 0;
     static constexpr u32 errorSize = 1024;
     bool videoFailed = false, quitting = false;
+    bool clearingForFocusLoss = false;
     unsigned swaps = 0;
 
     template<class T = u8>

@@ -19,10 +19,14 @@ std::atomic<unsigned> requestedVolume{UINT32_MAX};
 void changeVolume(int music, int effects, bool) {
     requestedVolume.store(unsigned(music) | (unsigned(effects) << 8));
 }
-void cancel(w2c_th20* game) {
+void cancel(w2c_env& host, bool focusLoss = false) {
     touch::Cancel();
-    w2c_th20_sdl_keys_clear(game);
-    w2c_th20_sdl_touch_cancel(game);
+    // The core synchronously calls back into SDL_ResetKeyboard. Keep the
+    // reason local to this call so explicit and panel resets still work.
+    host.clearingForFocusLoss = focusLoss;
+    w2c_th20_sdl_keys_clear(&host.game);
+    host.clearingForFocusLoss = false;
+    w2c_th20_sdl_touch_cancel(&host.game);
 }
 void sample(w2c_th20* game) {
     if (!touch::Configured()) return;
@@ -69,8 +73,8 @@ int play(w2c_env& h) {
     fullscreen.Remember(window);
     presentation::FixedFrameDeadline clock;
     bool background = false, unfocused = false;
-    const auto pause = [&] {
-        if (background || unfocused) cancel(game);
+    const auto pause = [&](bool focusLoss = false) {
+        if (background || unfocused) cancel(h, focusLoss && !background);
         w2c_th20_sdl_loop_pause(game, background || unfocused);
         if (background) w2c_th20_application_save(game, 1);
         clock = {};
@@ -99,9 +103,8 @@ int play(w2c_env& h) {
             if (event.type == SDL_EVENT_RENDER_DEVICE_RESET) return 1;
             if (event.type == SDL_EVENT_WINDOW_FOCUS_LOST || event.type == SDL_EVENT_WINDOW_FOCUS_GAINED) {
                 unfocused = event.type == SDL_EVENT_WINDOW_FOCUS_LOST;
-                pause();
-            }
-            if (input::CancelsPointerInput(event)) cancel(game);
+                pause(unfocused);
+            } else if (input::CancelsPointerInput(event)) cancel(h);
             else if (event.type == SDL_EVENT_WINDOW_PIXEL_SIZE_CHANGED) {
                 // The overlay drops contacts when its pixel geometry changes.
                 // Retire the same drag in the game without releasing keys.
