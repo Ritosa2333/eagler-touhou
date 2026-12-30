@@ -1,5 +1,6 @@
 import {installStartupBranding,finishStartupAnimation} from './startup-branding.mjs';
 import {checkedSavePath,createSaveMount} from './save-sync.mjs';
+import {bindWebGLPresentation} from './webgl-presentation.mjs';
 import createModule from './th15.mjs';
 import {createBrowserKeyboard} from './directory-keyboard.mjs';
 import {scanCodes} from './keyboard.mjs';
@@ -210,7 +211,7 @@ async function installRuntimePack(pack){
  // Runtime-owned locale marker comes from the validated manifest, not text guessing.
  const localePath='/thcrap/th15/runtime-language.txt';core.FS.writeFile(localePath,pack.language);runtimePackFiles.push(localePath);
 }
-const localReplay=createNativeLocalReplay({core:()=>core,module:()=>core,physical:value=>'/savesth15/'+path(value),stopLoop:()=>{clearKeyboard();core._th15_loop_stop();},pauseAudio:paused=>core._th15_loop_pause(+paused),onState:playback=>emit('runtime-info',{playback}),onError:fatal});
+const localReplay=createNativeLocalReplay({core:()=>core,module:()=>core,physical:value=>'/savesth15/'+path(value),stopLoop:()=>{clearKeyboard();core._th15_loop_stop();},pauseAudio:paused=>core._th15_loop_pause(+(display.lost||paused)),onState:playback=>emit('runtime-info',{playback}),onError:fatal});
 async function command(m){
  storage.checkCommand(m.command);
  switch(m.command){
@@ -239,7 +240,7 @@ case 'write':{
 case 'remove':if(launched&&!options.replayViewer)throw Error('请先退出游戏');core.FS.unlink('/savesth15/'+path(m.path));await sync();return {};
 default:throw Error('不支持的操作');}}
 window.addEventListener('message',e=>{const m=e.data;if(e.source!==parent||e.origin!==location.origin||m?.protocol!==protocol||m.game!==game||!validEpoch||m.epoch!==epoch||typeof m.command!=='string')return;queue=queue.then(async()=>{if(await initialized===false)return;try{const result=await command(m);if(typeof m.request==='string')parent.postMessage({protocol,game,epoch,request:m.request,ok:true,...result},location.origin);}catch(e){if(typeof m.request==='string')parent.postMessage({protocol,game,epoch,request:m.request,ok:false,error:String(e),errno:e?.errno},location.origin);else fatal(e);}}).catch(fatal);});
-document.addEventListener('visibilitychange',()=>{if(launched){clearKeyboard();core._th15_touch_cancel();core._th15_loop_pause(+(document.hidden||(localReplay.active&&localReplay.audioPaused)));if(document.hidden)try{void save().catch(fatal);}catch(e){fatal(e);}}});
+document.addEventListener('visibilitychange',()=>{if(launched){clearKeyboard();core._th15_touch_cancel();core._th15_loop_pause(+(display.lost||document.hidden||(localReplay.active&&localReplay.audioPaused)));if(document.hidden)try{void save().catch(fatal);}catch(e){fatal(e);}}});
 window.addEventListener('blur',()=>{clearKeyboard();core?._th15_touch_cancel();});
 window.addEventListener('eagler-thprac-menu',e=>emit('thprac-menu',{open:!!e.detail?.open}));
 // Keyboard events in the child realm do not bubble to the launcher. SDL's
@@ -258,7 +259,7 @@ for(const [name,type] of [['pointerdown',0],['pointermove',1],['pointerup',2],['
  if(type===3){core._th15_touch(3,e.pointerId,0,0);return;}
  e.preventDefault();if(type===0)document.body.setPointerCapture(e.pointerId);const b=canvas.getBoundingClientRect();if(b.width&&b.height)core._th15_touch(type,e.pointerId,(e.clientX-b.left)/b.width,(e.clientY-b.top)/b.height);
 });
-canvas.addEventListener('webglcontextlost',e=>{e.preventDefault();fatal(Error('图形环境失效，请退出后重新开始。'));});
+const display=bindWebGLPresentation(canvas,'图形环境失效，请退出后重新开始。',message=>fatal(Error(message)));
 window.addEventListener('pagehide',()=>{clearKeyboard();core?._th15_touch_cancel();if(launched){core._th15_loop_stop();try{void save().catch(fatal);}catch(e){fatal(e);}closeAudio();}});
 // A mobile browser may terminate a hidden page before pagehide's IDB callback.
 // Persist during play as well, with writes serialized by the sync chain.
@@ -266,9 +267,9 @@ setInterval(()=>{if(launched&&!document.hidden)try{void save().catch(fatal);}cat
 const initialized=(async()=>{
  let last=performance.now(),ticks=0,presents=0,maxFrameMs=0;
  core=await createModule({canvas,printErr:console.error,
-  // Older modules have no fourth argument and can report a lost context as a swap.
-  onGameFrame(ok,ms,count,presented=ok&&!canvas.getContext('webgl2')?.isContextLost()){
+  onGameFrame(ok,ms,count,swapped){
    if(!ok){fatal(Error(err()));return;}
+   const presented=display.confirmed(swapped);
    ticks+=count;if(presented)++presents;maxFrameMs=Math.max(maxFrameMs,ms);
    if(!first&&presented){first=true;last=performance.now();ticks=0;presents=0;maxFrameMs=0;emit('first-frame');}
    const now=performance.now();if(now-last>=1000){const p=core._th15_audio_statistics();if(p){const a=Array.from(core.HEAPU32.subarray(p>>>2,(p>>>2)+11));emit('audio-health',{ready:!!a[0],callbacks:a[1],renderedFrames:a[2],errorCode:a[3],queuedFrames:a[4],queuedMs:a[4]*1000/44100,backend:'SDL3',track:a[5],cursor:a[9],musicEnabled:music});}emit('frame-health',{fps:presents*1000/(now-last),simulationFps:ticks*1000/(now-last),maxGapMs:maxFrameMs});last=now;ticks=0;presents=0;maxFrameMs=0;}if(core._th15_phase()===4)void stop().catch(fatal);}});

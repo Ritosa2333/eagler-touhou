@@ -19,7 +19,7 @@ if(hash(wasm)!==build.sha256)throw Error('Wasm build identity mismatch');
 for(const {name} of WebAssembly.Module.exports(new WebAssembly.Module(wasm)))
  if(/^(?:application_|th15_probe|sdl_test_|sdl_gpu_flags|sdl_capture_copies|th15_lab_|audit_|presentation_lab_)/.test(name))throw Error('Diagnostic export in production: '+name);
 const fontNames = ['cp932.bin'];
-const names=['th15.html','manifest.json','startup-branding.mjs','shell.mjs','save-sync.mjs','managed.css','keyboard.mjs','directory-keyboard.mjs','th15.mjs','th15.wasm','resources.json',...fontNames.map(n=>'fonts/'+n)];
+const names=['th15.html','manifest.json','startup-branding.mjs','shell.mjs','save-sync.mjs','webgl-presentation.mjs','managed.css','keyboard.mjs','directory-keyboard.mjs','th15.mjs','th15.wasm','resources.json',...fontNames.map(n=>'fonts/'+n)];
 const allowed=new Set([...names,'runtime-files.json']);
 function walk(dir){return existsSync(dir)?readdirSync(dir,{withFileTypes:true}).flatMap(e=>e.isDirectory()?walk(resolve(dir,e.name)):[resolve(dir,e.name)]):[];}
 for(const file of walk(out))if(!allowed.has(relative(out,file).replaceAll('\\','/')))throw Error('Unexpected Runtime file: '+file);
@@ -31,7 +31,7 @@ const marker="/*TH15_BUILD_INFO*/{version:'development-incomplete',completeGame:
 const shell=readFileSync(resolve(shellRoot,'shell.mjs'),'utf8');
 if(!shell.includes(marker))throw Error('Missing build-info marker');
 put('shell.mjs',shell.replace(marker,JSON.stringify({version,completeGame:true})));
-put('save-sync.mjs',readFileSync(resolve(process.env.EAGLER_COMMON_ROOT||resolve(root,'../../common'),'browser/save-sync.mjs')));
+for(const name of ['save-sync.mjs','webgl-presentation.mjs'])put(name,readFileSync(resolve(process.env.EAGLER_COMMON_ROOT||resolve(root,'../../common'),'browser',name)));
 for(const name of ['startup-branding.mjs','managed.css','keyboard.mjs','directory-keyboard.mjs'])put(name,readFileSync(resolve(shellRoot,name)));
 const loader=readFileSync(resolve(buildRoot,'th15.mjs'));
 put('th15.mjs',loader);put('th15.wasm',wasm);
