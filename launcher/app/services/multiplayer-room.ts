@@ -28,7 +28,7 @@ import {
   normalizePreferredLoadout,
   type MultiplayerPreferenceStore,
 } from '../../src/launcher/multiplayer-preferences.mts';
-import {validRoomInstance, type MultiplayerRoomSessionStore} from '../../src/launcher/multiplayer-room-session.mts';
+import {validRoomInstance, type MultiplayerRoomSessionSnapshot, type MultiplayerRoomSessionStore} from '../../src/launcher/multiplayer-room-session.mts';
 import {normalizeRoomName} from '../../../common/contracts/room-name.mjs';
 import {
   buildMultiplayerLobbyRelayUrl,
@@ -229,6 +229,8 @@ export function createMultiplayerRoom(ports: MultiplayerRoomPorts) {
   let leftSpectator = false;
   let resourceRetrySpectatorSerial = 0;
   let appliedStartSerial = 0;
+  let unloadedStart: MultiplayerRoomSessionSnapshot['unloadedStart'];
+  let interruptedStart: {clientId: string; serial: number; seat: number; roomInstance: string} | undefined;
   let reportedFinal: {serial: number; start: number} | null = null;
   const announcedReplays = new Set<string>();
   let duelId: string | undefined;
@@ -347,6 +349,7 @@ export function createMultiplayerRoom(ports: MultiplayerRoomPorts) {
   function persist() {
     if (!product || !room) return;
     ports.sessions.save(product, {
+      unloadedStart,
       ...(initialRoomName ? {initialRoomName} : {}),
       room: {
         code: room.code,
@@ -606,6 +609,18 @@ export function createMultiplayerRoom(ports: MultiplayerRoomPorts) {
       Math.min(5000, 650 * 2 ** Math.min(attempt, 3)) +
         Math.floor((ports.random?.() ?? Math.random()) * 250),
     );
+  }
+  function returnInterruptedStart() {
+    // The first validated roster consumes the record, including when a run has
+    // already advanced. A normal reconnect or copied tab has no unload record.
+    const previous = interruptedStart;
+    interruptedStart = undefined;
+    if (!previous || !runReturnSupported || !programCheckSupported || room?.phase !== 'starting' ||
+        room.roomInstance !== previous.roomInstance || state.startSerial !== previous.serial ||
+        state.seat !== previous.seat || clientId !== previous.clientId || room.seats?.[state.seat]?.clientId !== clientId ||
+        membership?.clientId !== clientId || membership.memberId !== ports.memberId()) return;
+    appliedStartSerial = previous.serial;
+    send({type: 'run-returned', serial: previous.serial, launchFailed: true});
   }
   function applySnapshot(value: unknown, start?: number, onState?: (roster: NormalizedMultiplayerLobbySnapshot) => void): boolean {
     const config = policy(), source = record(value);
@@ -982,6 +997,7 @@ export function createMultiplayerRoom(ports: MultiplayerRoomPorts) {
           if (awaitingRoom) resumeRole(roster);
         })) return;
         intent = 'join';
+        returnInterruptedStart();
         ports.routes.settleInvite();
         const probe = record(message.roomProbe);
         if (probe)
@@ -1153,6 +1169,7 @@ export function createMultiplayerRoom(ports: MultiplayerRoomPorts) {
     retryAfterResult = null;
     restartVoteSupported = false;
     appliedStartSerial = 0;
+    unloadedStart = interruptedStart = undefined;
     reportedFinal = null;
     announcedReplays.clear();
     duelId = undefined;
@@ -1236,6 +1253,8 @@ export function createMultiplayerRoom(ports: MultiplayerRoomPorts) {
     state.seat = spectatorEntry ? null : (saved?.seat ?? (created ? 0 : null));
     state.ready = false;
     resetReadyOnAdmission = saved?.seat != null && !spectatorEntry;
+    if (saved?.unloadedStart && saved.room.roomInstance && saved.seat != null && !spectatorEntry)
+      interruptedStart = {...saved.unloadedStart, seat: saved.seat, roomInstance: saved.room.roomInstance};
     state.spectatorRequested = spectatorEntry || !!saved?.spectatorRequested;
     state.roomSettingsOpen = !!saved?.roomSettingsOpen;
     state.timingChoice = 'auto';
@@ -2308,12 +2327,17 @@ export function createMultiplayerRoom(ports: MultiplayerRoomPorts) {
       state.roomSettingsOpen = open;
       publish();
     },
-    pageHide() {
+    pageHide(persisted = true) {
+      if (!persisted && room?.phase === 'starting' && room.roomInstance && state.connected && state.seat != null &&
+          state.startSerial > 0 && state.startSerial === appliedStartSerial && membership?.clientId === clientId &&
+          room.seats?.[state.seat]?.clientId === clientId)
+        unloadedStart = {clientId, serial: state.startSerial};
       ports.network.suspend?.();
       disconnect('page hidden');
       publish();
     },
     pageShow(persisted: boolean) {
+      unloadedStart = undefined;
       if (persisted) {
         reconnect();
         publish();

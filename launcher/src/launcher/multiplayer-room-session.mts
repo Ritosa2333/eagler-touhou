@@ -1,5 +1,6 @@
 import {multiplayerConfigForProduct} from '../contracts/product-catalog.mjs';
 import {validInitialStock} from '../contracts/initial-stock.mjs';
+import {validMultiplayerClientId} from './multiplayer-identity.mjs';
 import {normalizeRoomName} from './room-name.mjs';
 import {validTh19VersusRules} from './th19-versus-rules.mjs';
 import {validTh15ChapterThreshold} from "./th15-chapter-reward.mjs";
@@ -16,6 +17,8 @@ export const validRoomInstance = (value: unknown): value is string =>
   typeof value === 'string' && /^[a-zA-Z0-9_-]{1,64}$/.test(value);
 
 export interface MultiplayerRoomSessionSnapshot {
+  /** Only written by the departing document when a start was still pending. */
+  unloadedStart?: {clientId: string; serial: number};
   initialRoomName?: string;
   room: {
     visibility?: "public" | "private";
@@ -78,6 +81,7 @@ export function createMultiplayerRoomSessionStore({
       storage?.setItem(multiplayerRoomSessionStorageKey(product), JSON.stringify({
         product,
         initialRoomName: snapshot.initialRoomName,
+        unloadedStart: snapshot.unloadedStart,
         room: {
           code: snapshot.room.code,
           roomInstance: snapshot.room.roomInstance,
@@ -134,9 +138,14 @@ export function createMultiplayerRoomSessionStore({
       ? savedSeat
       : null;
     const initialRoomName = normalizeRoomName(saved.initialRoomName);
+    const start = record(saved.unloadedStart);
+    const unloadedStart = seat != null && room.roomInstance && start && validMultiplayerClientId(start.clientId) &&
+      typeof start.serial === "number" && Number.isSafeInteger(start.serial) && start.serial > 0
+      ? {clientId: start.clientId, serial: start.serial} : undefined;
     return {
       product,
       ...(initialRoomName ? {initialRoomName} : {}),
+      ...(unloadedStart ? {unloadedStart} : {}),
       room: {
         code: roomCode,
         ...(room.roomInstance ? {roomInstance: room.roomInstance} : {}),

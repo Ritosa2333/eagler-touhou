@@ -2011,6 +2011,77 @@ test('room serial/reconnect/terminal handling distinguishes observed rounds from
   service.dispose();
 });
 
+for (const scenario of ['initial', 'restart', 'active', 'copied', 'cached', 'new run', 'new seat', 'new identity', 'legacy'])
+  test('TH11 a document unloaded during startup must re-ready only its own pending run (' + scenario + ')', async () => {
+    const product = 'th11mp', serial = scenario === 'initial' ? 1 : 2;
+    const prepareResources = async () => ({runtimeGeneration: hash});
+    const previous = roomFixture({prepareResources}), local = previous.identity.lobbyClientId(product);
+    const room = roomState(local, {phase: 'starting', startSerial: serial, roomInstance: 'pending-run', predictionLimit: 12, runtimeGeneration: hash,
+      seats: [local, 'second-seat'].map(clientId => ({clientId, name: 'test', ready: true, loadout: 0, runtimeGeneration: hash})),
+      ...(serial === 2 ? {restartFrom: 1} : {})});
+    const directory = {version: 1, runtimeVersions: true, runReturn: true, programCheck: true, recoveryToken: 'local-only'};
+    function admit(socket, snapshot, capabilities = directory) {
+      socket.open();
+      socket.message({type: 'state', room: snapshot, roomDirectory: capabilities});
+    }
+    previous.service.enterRoom(product, '1234', true);
+    admit(previous.sockets[0], room);
+    await flush();
+    const saved = () => previous.sessions.load({product, roomCode: '1234', playerCounts: [2], difficulties: [0, 1]});
+    assert.equal(saved().unloadedStart, undefined);
+    if (scenario !== 'copied') previous.service.pageHide(scenario === 'cached');
+    assert.deepEqual(saved().unloadedStart,
+      ['cached', 'copied'].includes(scenario) ? undefined : {clientId: local, serial});
+    assert.equal([...previous.session.values.values()].some(value => value.includes(directory.recoveryToken)), false);
+    const fresh = roomFixture({prepareResources, sessions: previous.sessions, identity: previous.identity});
+    try {
+      if (scenario === 'new identity') fresh.identity.retainLobbyClientId(product, 'replacement11');
+      const url = 'https://launcher.invalid/?j=' + owner.encodeRoomInvite({g: product, r: '1234', f: true});
+      assert.equal(fresh.service.restoreInvite(url), true);
+      assert.equal(saved().unloadedStart, undefined);
+      const snapshot = {...room};
+      if (scenario === 'active') snapshot.phase = 'running';
+      if (scenario === 'new run') Object.assign(snapshot, {startSerial: 3, restartFrom: 2});
+      if (scenario === 'new seat') snapshot.seats = [...room.seats].reverse();
+      if (scenario === 'new identity') snapshot.seats = [{...room.seats[0], clientId: 'replacement11'}, room.seats[1]];
+      let socket = fresh.sockets[0];
+      admit(socket, snapshot, scenario === 'legacy' ? {runtimeVersions: true} : directory);
+      await flush();
+      const returned = () => fresh.sockets.flatMap(s => s.sent).filter(message => message.type === 'run-returned');
+      const launches = () => fresh.events.filter(([kind]) => kind === 'launch');
+      if (scenario !== 'initial' && scenario !== 'restart') {
+        assert.deepEqual(returned(), []);
+        if (scenario === 'active') assert.deepEqual(launches(), []);
+        return;
+      }
+      assert.deepEqual(returned(), [{type: 'run-returned', serial, launchFailed: true}]);
+      assert.deepEqual(launches(), []);
+      socket.message({type: 'state', room});
+      socket.message({type: 'start', serial, room});
+      await flush();
+      socket.close(1006);
+      fresh.clock.tick(650);
+      socket = fresh.sockets[1];
+      admit(socket, room);
+      await flush();
+      assert.equal(returned().length, 1);
+      assert.deepEqual(launches(), []);
+      socket.message({type: 'state', room: {...room, phase: 'lobby', restartFrom: undefined,
+        seats: room.seats.map(seat => ({...seat, ready: false}))}});
+      await flush();
+      assert.equal(fresh.service.getSnapshot().ready, false);
+      assert.equal(fresh.service.getSnapshot().seat, 0);
+      const next = {...room, startSerial: serial + 1, restartFrom: undefined};
+      socket.message({type: 'start', serial: serial + 1, room: next});
+      await flush();
+      assert.equal(launches().length, 1);
+      assert.equal(launches()[0][1].snapshot.startSerial, serial + 1);
+    } finally {
+      fresh.service.dispose();
+      previous.service.dispose();
+    }
+  });
+
 test('a reconnect snapshot recovers a missed player start exactly once', async () => {
   const f = await joinedRoom(),
     id = f.identity.lobbyClientId('th06mp');

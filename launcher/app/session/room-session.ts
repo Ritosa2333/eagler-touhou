@@ -193,7 +193,7 @@ export function createRoomSession(options: RoomSessionOptions) {
     window.addEventListener(roomProfileChangeKey, refreshRoomProfile);
     window.addEventListener('storage', profileStorageChanged);
   }
-  const pageHide = () => service.pageHide(),
+  const pageHide = (event: PageTransitionEvent) => service.pageHide(event.persisted),
     pageShow = (event: PageTransitionEvent) => service.pageShow(event.persisted);
   const visible = () => {
     if (document.visibilityState === 'visible') service.reconnect();
