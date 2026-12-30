@@ -205,7 +205,9 @@ int SDL_GetKeyboardFocus() { return focus; }
 namespace eagler::input {
 struct Queue { void Clear() {} }; Queue Keyboard() { return {}; }
 bool GameWindowCanSampleInput() { return focus == 1; }
+bool GameWindowHasFocus() { return SDL_GetKeyboardFocus() && GameWindowCanSampleInput(); }
 ${definition(windowInput, 'ResetGameKeyboard')}
+${definition(windowInput, 'ResetGameKeyboardOnFocusLoss')}
 }
 namespace eagler::touch { void Cancel() {} }
 namespace ThpracUi { void reset_input() {} void cancel_pointer() {} }
@@ -249,6 +251,22 @@ int main() {
   focus = 0;
   clear_inputs(false);
   assert(!keys['Z']);
+#if TH15_MULTIPLAYER
+  // SDL has already delivered a new hold to this same window. The old
+  // focus loss must clear the local edge history, not the physical key.
+  focus = 1;
+  keys['Z'] = true;
+  tick();
+  assert(controls.held);
+  clear_inputs(false, true);
+  assert(!controls.held && keys['Z']);
+  tick();
+  tick();
+  assert(controls.held == 1 && !controls.pressed);
+  focus = 0;
+  clear_inputs(false, true);
+  assert(!keys['Z']);
+#endif
 }
 `);
     await runInputCase(port, source, ['-I' + cpp, '-DEAGLER_NATIVE_TOUCH',
