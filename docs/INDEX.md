@@ -2,7 +2,7 @@
 
 第一次阅读请从[文档首页](README.md)开始。
 
-本表按用途列出 746 份文档，包括许可和历史记录。运行 `npm run docs:index` 更新。
+本表按用途列出 747 份文档，包括许可和历史记录。运行 `npm run docs:index` 更新。
 
 | 类别 | 路径 | 标题 |
 | --- | --- | --- |
@@ -313,7 +313,7 @@
 </details>
 
 <details>
-<summary>历史记录（473）</summary>
+<summary>历史记录（474）</summary>
 
 | 类别 | 路径 | 标题 |
 | --- | --- | --- |
@@ -336,6 +336,7 @@
 | 历史记录 | [archive/android-unsynchronized-20261208/windows-latency.md](../archive/android-unsynchronized-20261208/windows-latency.md) | Windows 低延迟口径与参考 |
 | 历史记录 | [archive/architecture-20261230/README.md](../archive/architecture-20261230/README.md) | 三端架构复核 ｜ 2026-12-30 |
 | 历史记录 | [archive/architecture-20261230/cases.md](../archive/architecture-20261230/cases.md) | 按玩家和开发者的动作查验收样本 |
+| 历史记录 | [archive/architecture-20261230/validation.md](../archive/architecture-20261230/validation.md) | 合入 #409 后的六组验收 ｜ 2026-12-30 |
 | 历史记录 | [archive/common-native-20261212/README.md](../archive/common-native-20261212/README.md) | 共用层验证记录（2026-12-12） |
 | 历史记录 | [archive/desktop-20261018/desktop-20261018.md](../archive/desktop-20261018/desktop-20261018.md) | 桌面逐作运行记录 |
 | 历史记录 | [archive/download-policy-20261201/README.md](../archive/download-policy-20261201/README.md) | 下载提示与入口策略校验 |
