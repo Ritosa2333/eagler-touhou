@@ -19,6 +19,7 @@
 #include "../game/AnmRenderer.hpp"
 #include <SDL3/SDL.h>
 #ifdef __EMSCRIPTEN__
+#include <eagler/input/BrowserFocus.hpp>
 #include <emscripten.h>
 #include <emscripten/html5.h>
 #else
@@ -28,6 +29,8 @@
 #ifdef __ANDROID__
 #include <eagler/presentation/SdlAndroidLifecycle.hpp>
 #include "TouchHost.hpp"
+#elif !defined(__SWITCH__)
+#include <eagler/input/FullscreenShortcut.hpp>
 #endif
 #include <fstream>
 #define EMSCRIPTEN_KEEPALIVE
@@ -428,6 +431,9 @@ touhou::sdl::PresentationGate presentation_gate;
 unsigned presentation_draws=0;
 bool running=false,suspended=false;u32 loop_epoch=0;double previous_frame=-1;
 #ifndef __EMSCRIPTEN__
+#if !defined(__ANDROID__) && !defined(__SWITCH__)
+eagler::presentation::SdlFullscreen fullscreen;
+#endif
 bool closing=false;
 bool window_closed(const SDL_Event& event){return event.type==SDL_EVENT_QUIT||event.type==SDL_EVENT_WINDOW_CLOSE_REQUESTED;}
 #endif
@@ -457,7 +463,14 @@ u32 sample_controller(){
     const auto axis=[&](int index){const int value=index<SDL_GetNumJoystickAxes(controller)?SDL_GetJoystickAxis(controller,index):0;return i32(std::floor((value<0?value/32768.:value/32767.)*1000+.5));};
     i32 x=axis(0),y=axis(1);const auto hat=SDL_GetNumJoystickHats(controller)?SDL_GetJoystickHat(controller,0):0;
     if(hat&SDL_HAT_LEFT)x=-1000;if(hat&SDL_HAT_RIGHT)x=1000;if(hat&SDL_HAT_UP)y=-1000;if(hat&SDL_HAT_DOWN)y=1000;
-    return controller_keys(0,buttons.data(),u32(buttons.size()),x,y,app.session.config.bytes.data());
+    const u32 keys=controller_keys(0,buttons.data(),u32(buttons.size()),x,y,app.session.config.bytes.data());
+#ifndef __EMSCRIPTEN__
+    if(!eagler::input::JoystickAllowed(controller,keys||(app.session.title&&app.session.title->controller_buttons))){
+        if(app.session.title)app.session.title->controller_buttons=0;
+        return 0;
+    }
+#endif
+    return keys;
 }
 touhou::input::TouchState touch_state(){
     touhou::input::TouchState s;auto& session=app.session;
@@ -478,7 +491,7 @@ void clear_inputs(){
     browser::ThpracUi::cancel_pointer();
     app.session.practice.input.reset();
 #endif
-    th11_reset_browser_keyboard();SDL_ResetKeyboard();for(auto& k:keyboard_map)k.hosted=false;previous_scans.fill(0);gestures.reset();if(app.session.battle)app.session.battle->player_input.movement.touch_mode=0;
+    th11_reset_browser_keyboard();eagler::input::ResetGameKeyboard();for(auto& k:keyboard_map)k.hosted=false;previous_scans.fill(0);gestures.reset();if(app.session.battle)app.session.battle->player_input.movement.touch_mode=0;
 }
 #ifdef EAGLER_NATIVE_TOUCH
 void sync_touch(){
@@ -521,13 +534,16 @@ bool sample_and_tick(){
         if(!eagler::input::IsGameWindowEvent(event))continue;
 #ifndef __EMSCRIPTEN__
         if(window_closed(event)){closing=true;return true;}
+#if !defined(__ANDROID__) && !defined(__SWITCH__)
+        if(eagler::input::HandleFullscreenEvent(fullscreen,SDL_GL_GetCurrentWindow(),event))continue;
+#endif
         eagler::input::Keyboard().Handle(event);
         eagler::input::Gamepads().Handle(event);
 #elif defined(EAGLER_NATIVE_TOUCH)
         if(event.type==SDL_EVENT_QUIT){app.session.state.phase=GameSessionPhase::finished;return true;}
 #endif
 #ifdef EAGLER_NATIVE_TOUCH
-        if(eagler::touch::ProcessEvent(event,touch_event))continue;
+        if(eagler::touch::ProcessEvent(event,touch_event,cancel_touch))continue;
         if(event.type==SDL_EVENT_FINGER_CANCELED||event.type==SDL_EVENT_WINDOW_PIXEL_SIZE_CHANGED){
             eagler::touch::Cancel();cancel_touch();continue;
         }
@@ -548,7 +564,12 @@ bool sample_and_tick(){
                 touch_event(event.type==SDL_EVENT_FINGER_DOWN?0:event.type==SDL_EVENT_FINGER_MOTION?1:2,
                             int(event.tfinger.fingerID),event.tfinger.x,event.tfinger.y);
         }
+#ifdef __EMSCRIPTEN__
+        if(event.type==SDL_EVENT_WINDOW_FOCUS_LOST)eagler::input::HandleBrowserFocusLoss(clear_inputs);
+        else if(event.type==SDL_EVENT_WILL_ENTER_BACKGROUND)clear_inputs();
+#else
         if(event.type==SDL_EVENT_WINDOW_FOCUS_LOST||event.type==SDL_EVENT_WILL_ENTER_BACKGROUND)clear_inputs();
+#endif
         else if(event.type==SDL_EVENT_JOYSTICK_ADDED)add_controller(event.jdevice.which);
         else if(event.type==SDL_EVENT_JOYSTICK_REMOVED&&controller&&SDL_GetJoystickID(controller)==event.jdevice.which){SDL_CloseJoystick(controller);controller=nullptr;int count=0;auto* ids=SDL_GetJoysticks(&count);for(int i=0;i<count;++i)add_controller(ids[i]);SDL_free(ids);}
     }
@@ -795,6 +816,15 @@ bool pump_lifecycle(){
     });
 }
 #endif
+// SDLActivity can destroy its surface as soon as the native entry returns.
+// The static application outlives that call, so release its devices here.
+void shutdown_devices(){
+#ifdef TH_ENABLE_THPRAC
+    browser::ThpracUi::shutdown();
+#endif
+    sdl::app.audio.close();
+    sdl::app.graphics.backend.shutdown();
+}
 bool graphics_ok(){
 #ifdef EAGLER_NATIVE_TOUCH
     if(!eagler::touch::Healthy()){sdl::app.error="Touch overlay failed";return false;}
@@ -859,6 +889,9 @@ int run_replay(){
         while(SDL_PollEvent(&event)){
             if(!eagler::input::IsGameWindowEvent(event))continue;
             if(window_closed(event))return 1;
+#if !defined(__ANDROID__) && !defined(__SWITCH__)
+            if(eagler::input::HandleFullscreenEvent(fullscreen,SDL_GL_GetCurrentWindow(),event))continue;
+#endif
 #ifdef EAGLER_NATIVE_TOUCH
             eagler::touch::ProcessEvent(event,nullptr);
 #endif
@@ -921,8 +954,12 @@ int run(){
         eagler::touch::Shutdown();
 #endif
         SDL_LogError(SDL_LOG_CATEGORY_APPLICATION,"%s",app.error.c_str());
+        shutdown_devices();
         return 1;
     }
+#if !defined(__ANDROID__) && !defined(__SWITCH__)
+    fullscreen.Remember(SDL_GL_GetCurrentWindow());
+#endif
     th11_always_hitbox(config.always_hitbox);
 #ifdef __ANDROID__
     app.graphics.backend.display_timing.SetEnabled(!config.logic_only&&(!config.playback()||config.pace_replay),config.limit);
@@ -969,12 +1006,9 @@ int run(){
 #ifdef EAGLER_NATIVE_TOUCH
     eagler::touch::Shutdown();
 #endif
-#ifdef TH_ENABLE_THPRAC
-    browser::ThpracUi::shutdown();
-#endif
     if(controller){SDL_CloseJoystick(controller);controller=nullptr;}
     eagler::input::CloseGamepads();
-    app.audio.close();
+    shutdown_devices();
     return result;
 }
 }
