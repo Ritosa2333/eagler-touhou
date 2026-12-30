@@ -59,7 +59,8 @@ constexpr const char* fullSlotMessages[] = {
     "リプレイ枠 01-99 が満杯のため自動保存を停止しました。\n空きを作って再保存してください。保存せずに退出すると記録は失われます。"
 };
 
-int RoomLocale() {
+int RoomLocale(int configured) {
+    if (configured >= 0 && configured <= 2) return configured;
 #ifdef __EMSCRIPTEN__
     const int locale = EM_ASM_INT({
         const language = String(Module["eaglerOptions"]?.thpracLocale || "");
@@ -249,6 +250,8 @@ void DrawPeerWait() {
 }
 
 void DrawReplayWarning() {
+    // Initial loading can use up the preview before there is a HUD to draw.
+    if (replayPreview && !replayWarningUntil) replayWarningUntil = SDL_GetTicks() + 5000;
     auto* face = ImGui::GetFont();
     const float size = replayPreview ? 14 : 16;
     const auto extent = face->CalcTextSizeA(size,FLT_MAX,0,replayWarning);
@@ -263,7 +266,7 @@ void DrawReplayWarning() {
     layer.AddText(face,size*ratio,{x,y},IM_COL32(255,226,152,255),replayWarning);
 }
 
-void Draw() {
+void Draw(bool showReplayWarning) {
     for (auto& peer : peers) if (peer) peer->hit = {};
     if (auto stats = matchStats.Take()) {
         auto& draw = *ImGui::GetBackgroundDrawList();
@@ -291,7 +294,7 @@ void Draw() {
         draw.PopClipRect();
     }
     if (waitingForPeer) DrawPeerWait();
-    if (replayWarning && (!replayWarningUntil || SDL_GetTicks() < replayWarningUntil)) DrawReplayWarning();
+    if (showReplayWarning) DrawReplayWarning();
     if (!chatAvailable) return;
     if (selecting) {
         const auto& peer = peers[*selecting];
@@ -326,19 +329,27 @@ void AttachRoomChat(RoomChatTransport source, std::string path, RoomChatLayout p
 }
 
 void PreviewFullReplaySlots(const std::string& fallbackFont) {
+    PreviewFullReplaySlots(fallbackFont, -1);
+}
+
+void PreviewFullReplaySlots(const std::string& fallbackFont, int locale) {
     // A quick exit can close the window immediately after its first save.
     if (font.empty()) font = fallbackFont;
     replayPreview = true;
-    replayWarning = fullSlotPreview[RoomLocale()];
-    replayWarningUntil = SDL_GetTicks() + 5000;
+    replayWarning = fullSlotPreview[RoomLocale(locale)];
+    replayWarningUntil = 0;
 }
 
 void SetRoomReplaySlotsFull(bool full, const std::string& fallbackFont, bool results) {
+    SetRoomReplaySlotsFull(full, fallbackFont, results, -1);
+}
+
+void SetRoomReplaySlotsFull(bool full, const std::string& fallbackFont, bool results, int locale) {
     if (!full) {
         replayWarning = nullptr;
     } else if (replayPreview || !replayWarning) {
         if (font.empty()) font = fallbackFont;
-        replayWarning = fullSlotMessages[RoomLocale()];
+        replayWarning = fullSlotMessages[RoomLocale(locale)];
         SDL_LogWarn(SDL_LOG_CATEGORY_APPLICATION,"%s",replayWarning);
         // Keep the playfield clear after the initial notice. Show it again
         // throughout local results, until a save succeeds or the player leaves.
@@ -391,6 +402,10 @@ void DetachRoomChat() {
 }
 
 void DrawRoomHud(SDL_Window* owner, int x, int y, int width, int height) {
+    DrawRoomHud(owner,x,y,width,height,true);
+}
+
+void DrawRoomHud(SDL_Window* owner, int x, int y, int width, int height, bool showReplayWarning) {
     const bool available = transport.poll && transport.poll(view);
     if (chatAvailable && !available) {
         selecting.reset();
@@ -401,7 +416,9 @@ void DrawRoomHud(SDL_Window* owner, int x, int y, int width, int height) {
     chatAvailable = available;
     // A live match can precede the room handoff. Wait for the font path before
     // binding the window, since a failed atlas is not retried on the same host.
-    if (font.empty() || (!chatAvailable && !matchStats && !waitingForPeer && !replayWarning)) return;
+    const bool warningVisible = showReplayWarning && replayWarning &&
+                                (!replayWarningUntil || SDL_GetTicks() < replayWarningUntil);
+    if (font.empty() || (!chatAvailable && !matchStats && !waitingForPeer && !warningVisible)) return;
     // Retry once on each new window or GL context. The room can stay
     // attached across recreation, but its old pointer captures cannot.
     if (host.Window() != owner || !host.Current()) {
@@ -423,7 +440,8 @@ void DrawRoomHud(SDL_Window* owner, int x, int y, int width, int height) {
     const float sx = float(logicalW)/pixelW, sy = float(logicalH)/pixelH;
     canvas = {{x*sx,y*sy},{(x+width)*sx,(y+height)*sy}};
     scale = std::clamp(std::min(width*sx/640,height*sy/480),.65f,2.f);
-    overlay.Draw(Draw,PrepareNavigation);
+    if (warningVisible) overlay.Draw([] { Draw(true); },PrepareNavigation);
+    else overlay.Draw([] { Draw(false); },PrepareNavigation);
 }
 
 bool RoomMenuOpen() {

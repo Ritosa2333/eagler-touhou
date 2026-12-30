@@ -880,7 +880,11 @@ int open_room(const unsigned* words,unsigned count,const char* url,const char* s
  room=std::move(candidate);
 #if defined(EAGLER_WEB_ROOM_HUD) || defined(EAGLER_NATIVE_TOUCH)
  if(!room->spectator&&eagler::replay::SdlRecording{paths::save("replay"),"th17mp_"}.Full())
+#if defined(__ANDROID__) && defined(EAGLER_NATIVE_TOUCH)
+  eagler::overlay::PreviewFullReplaySlots(paths::asset("unifont.otf"),eagler::touch::Locale());
+#else
   eagler::overlay::PreviewFullReplaySlots(paths::asset("unifont.otf"));
+#endif
 #endif
  app->frames=0;
  app->room_preview=false;app->title->state.room_preview=false;

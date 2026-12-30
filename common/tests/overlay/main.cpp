@@ -8,6 +8,8 @@
 #include <GLES2/gl2ext.h>
 #include <imgui.h>
 #include <iostream>
+#include <utility>
+#include <vector>
 
 using namespace overlay_probe;
 using Json = nlohmann::json;
@@ -42,6 +44,52 @@ void matchSamples() {
     stats.Update(MatchStats{3,8,1,{}});
     stats.Update({});
     check(!stats.Take(),"end of match");
+}
+
+// Like Android's shared HUD, this probe does not link a touch profile into RoomChat.cpp.
+void replayWarnings(const char* font) {
+    using namespace eagler::overlay;
+    auto draw=[](bool show=true) {
+        glViewport(0,0,960,540);
+        glClearColor(0,0,0,1);
+        glClear(GL_COLOR_BUFFER_BIT);
+        if (show) DrawRoomHud(window,160,30,640,480);
+        else DrawRoomHud(window,160,30,640,480,false);
+        std::vector<unsigned char> pixels(640*64*4);
+        glReadPixels(160,540-30-64,640,64,GL_RGBA,GL_UNSIGNED_BYTE,pixels.data());
+        return pixels;
+    };
+    auto capture=[&](int locale) {
+        if (locale<0) PreviewFullReplaySlots(font);
+        else PreviewFullReplaySlots(font,locale);
+        const auto preview=draw();
+        SetRoomMatchStats(MatchStats{});
+        if (locale<0) SetRoomReplaySlotsFull(true,font,true);
+        else SetRoomReplaySlotsFull(true,font,true,locale);
+        const auto result=draw();
+        const auto settings=draw(false);
+        check(result!=settings && draw()==result,"replay notice did not yield to settings");
+        SetRoomReplaySlotsFull(false);
+        check(preview!=result && settings==draw(),"replay notices did not clear after saving");
+        SetRoomMatchStats({});
+        check(settings!=draw(),"settings hid the entire room HUD");
+        return std::make_pair(preview,result);
+    };
+    auto language=[](const char* name) {
+        check(SDL_SetHintWithPriority(SDL_HINT_PREFERRED_LOCALES,name,SDL_HINT_OVERRIDE),"system locale");
+    };
+    language("en_US");
+    const auto english=capture(-1);
+    for (const auto locale : {0,2}) {
+        const auto configured=capture(locale);
+        check(english.first!=configured.first && english.second!=configured.second,"ignored replay locale");
+        check(capture(-1)==english,"replay locale persisted");
+        language(locale==0?"zh_CN":"ja_JP");
+        check(capture(-1)==configured && capture(1)==english,"wrong replay language");
+        language("en_US");
+    }
+    DetachRoomChat();
+    SDL_ResetHint(SDL_HINT_PREFERRED_LOCALES);
 }
 
 void roomRecreation(const char* font) {
@@ -220,6 +268,7 @@ int main(int argc, char** argv) try {
 #ifndef PROBE_BASELINE
     matchSamples();
     roomRecreation(argv[3]);
+    replayWarnings(argv[3]);
     result["chatRecreated"]=true;
 #endif
     check(ImGui::GetCurrentContext()==previous,"sentinel lost");

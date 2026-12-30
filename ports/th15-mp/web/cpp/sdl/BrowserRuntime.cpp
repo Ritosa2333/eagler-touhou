@@ -125,7 +125,11 @@ bool mp_write_replay(const u8* bytes,std::size_t size,int slot=-1){
  using Recording=eagler::replay::SdlRecording;
  const auto saved=Recording{paths::save("replay"),"th15mp_"}.Save(mp_replay_path,slot,bytes,size);
 #if defined(EAGLER_WEB_ROOM_HUD) || defined(EAGLER_NATIVE_TOUCH)
+#if defined(__ANDROID__) && defined(EAGLER_NATIVE_TOUCH)
+ eagler::overlay::SetRoomReplaySlotsFull(saved==Recording::Result::Full,paths::asset("unifont.otf"),mp_local_results,eagler::touch::Locale());
+#else
  eagler::overlay::SetRoomReplaySlotsFull(saved==Recording::Result::Full,paths::asset("unifont.otf"),mp_local_results);
+#endif
 #endif
  // A full local catalog must not end the match or prevent the peer returning.
  return saved!=Recording::Result::Failed;
@@ -663,7 +667,11 @@ EMSCRIPTEN_KEEPALIVE int th15_mp_start(){using namespace th15::sdl;if(running||!
  app->mp_options.spectator=network.Spectator();mp_clear_frames();mp_menu_edges={};
 #if defined(EAGLER_WEB_ROOM_HUD) || defined(EAGLER_NATIVE_TOUCH)
  if(!network.ReadOnly()&&eagler::replay::SdlRecording{paths::save("replay"),"th15mp_"}.Full())
+#if defined(__ANDROID__) && defined(EAGLER_NATIVE_TOUCH)
+  eagler::overlay::PreviewFullReplaySlots(paths::asset("unifont.otf"),eagler::touch::Locale());
+#else
   eagler::overlay::PreviewFullReplaySlots(paths::asset("unifont.otf"));
+#endif
 #endif
  mp_stage=s.initial_stage();mp_spectator_stage=0;mp_spectator_error.clear();mp_saved_name="PLAYER";app->progress={};app->progress.character=s.selections[0];app->progress.difficulty=s.difficulty;app->selected_stage=s.initial_stage();app->selection_player={};app->selection_player.mode_flags=0;
  // The title may have animated for different durations on each client. Neither
