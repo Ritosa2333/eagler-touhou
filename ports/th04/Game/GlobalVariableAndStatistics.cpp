@@ -189,6 +189,7 @@ void CGlobalVariableAndStatistics::LoadConfig()
 		fseek(room,111,SEEK_SET); // TH4OPT1, after speed and audio.
 		readDisplay(room,local,unused);
 		fclose(room);
+		m_options.language=local.language;
 		m_options.playerPoint=local.playerPoint;
 		m_options.smoothMotion=local.smoothMotion;
 		m_options.reduceFlashes=local.reduceFlashes;

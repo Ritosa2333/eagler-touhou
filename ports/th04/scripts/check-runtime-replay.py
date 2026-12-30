@@ -1,4 +1,5 @@
 """Run after build-eagler.mjs with Chrome and Playwright."""
+import json
 from functools import partial
 from contextlib import ExitStack
 from http.server import SimpleHTTPRequestHandler, ThreadingHTTPServer
@@ -56,6 +57,38 @@ with ThreadingHTTPServer(('127.0.0.1',0),partial(Site,directory=root)) as server
         page.wait_for_function('window.ready')
         page.evaluate("rpc('configure',{options:{}})")
         return page
+    # Enter the room from a saved solo game, without a Launcher locale override.
+    story=json.loads((root/'portable/StoryText.json').read_text(encoding='utf8'))
+    first_box=story['D00-0'][1].splitlines()
+    page=launch()
+    page.evaluate("""async()=>{
+        await rpc('configure',{language:'lang_zh-hans',options:{}});
+        await rpc('launch');
+        await rpc('sync');
+    }""")
+    for replay in (False,True):
+        page.goto(url+'&runtimeVariant=multiplayer')
+        page.wait_for_function('window.ready')
+        page.evaluate("""async ([replayViewer,expected])=>{
+            const options={netplayPlayer:2,replayViewer};
+            await rpc('configure',{language:'ja',options});
+            await rpc('prepare-room');
+            const {start,roomTick,sampleInput}=await import('./managed-room.mjs');
+            const {managedInput}=await import('./managed-input.mjs');
+            const input=managedInput({game:'th04',epoch:1,active:()=>true,options:()=>options,scene:()=>1});
+            window.__eaglerGamepadMapping={...__eaglerGamepadInputBridge,enabled:()=>true,clear(){},
+                sample:slot=>slot===0?1|128|256:0};
+            expect(sampleInput(input)===(32|8|512),'P3 local pad: fire, right and skip');
+            start(m,[3,1,5,2,0,17904,0,2,1],2);
+            const dialog=()=>m._th04_local_state(0,13);
+            for(let i=0;i<9300&&!dialog();i++)roomTick(m,[0,0,0],false);
+            expect(dialog(),'missing first dialogue');
+            const lines=[],raster=m.eaglerFontCells.raster;
+            m.eaglerFontCells.raster=(pixels,text,...args)=>{lines.push(text);return raster(pixels,text,...args)};
+            for(let i=0;i<275;i++)roomTick(m,[0,0,0],i===274);
+            expect(expected.every(line=>lines.includes(line)),'wrong room dialogue: '+JSON.stringify(lines));
+        }""",[replay,first_box])
+    page.close()
     page=launch()
     data=page.evaluate("""async()=>{
         await rpc('launch');

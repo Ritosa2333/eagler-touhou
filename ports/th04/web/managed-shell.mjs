@@ -84,8 +84,6 @@ async function mount(){
     m=await factory({canvas,eaglerAudio:sound,eaglerError:console.error});
     if(mp&&!options.replayViewer){
         m.FS.mkdirTree('/savesth04/replay');
-        const display=await roomDisplayConfig(m);
-        if(display)m.FS.writeFile('/tmp/th04-display.cfg',display);
         store=null;
     }else{
         store=createStore(m,mp?2:1,decode);
@@ -95,6 +93,10 @@ async function mount(){
 async function prepare(){
     await mount();
     if(m.eaglerFontCells)return;
+    if(mp){
+        const display=await roomDisplayConfig(m);
+        if(display)m.FS.writeFile('/tmp/th04-display.cfg',display);
+    }
     m.eaglerFontCells=await fontCells(fonts);
     installAssets(m,assets,mp ? undefined : SAVE_ROOT);
     if(language && language!=='ja')m.ccall('th05_language_configure',null,['string','string'],[language,language]);

@@ -1,7 +1,7 @@
 import {createBrowserKeyboard} from './directory-keyboard.mjs';
 import {createHostedTouch} from './hosted-touch.mjs';
 const buttons={ArrowUp:1,ArrowDown:2,ArrowLeft:4,ArrowRight:8,KeyX:16,KeyZ:32,ShiftLeft:64,ShiftRight:64,Escape:128,Enter:256};
-const padBits=[[1,32],[2,16],[4,64],[8,128],[16,1],[32,2],[64,4],[128,8],[512,256]];
+const padBits=[[1,32],[2,16],[4,64],[8,128],[16,1],[32,2],[64,4],[128,8],[256,512],[512,256]];
 export function managedInput({game,epoch,active,options,onKey,allowNativeKey,scene,panelPointer}){
   let rawKey,keyPulse=0;
   const held=new Set();
@@ -42,7 +42,8 @@ export function managedInput({game,epoch,active,options,onKey,allowNativeKey,sce
         bits|=keyPulse;keyPulse=0;
         for(const code of held)bits|=buttons[code]??0;
       }
-      const pad=globalThis.__eaglerGamepadInputBridge?.sample(options().netplayPlayer??0);
+      // Each peer owns one local controller, regardless of its room seat.
+      const pad=globalThis.__eaglerGamepadInputBridge?.sample(0);
       if(pad>=0)for(const [mask,out] of padBits)if(pad&mask)bits|=out;
       return bits;
     },
