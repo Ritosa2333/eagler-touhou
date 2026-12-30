@@ -23,7 +23,11 @@ bool PauseMenu::restrict_multiplayer_result(){
  if(auto* root=animations.registry.find(state.menu_animation))for(i32 script:{121,130,138,124,133,125,134,140,142,145})if(auto* vm=animations.registry.find_child_script(*root,script,0)){auto handle=animations.registry.handle(*vm);if(!check(animations.retire(handle),"Multiplayer end choice retirement failed"))return false;}
  return true;
 }
-bool PauseMenu::write_replay(i32 slot,const std::array<char,9>& name){return slot>=0&&slot<25&&check(host.save_named_replay(slot,name),"Pause named replay save failed")&&check(host.read_replay_slot(slot,replays[slot]),"Saved replay catalog refresh failed");}
+bool PauseMenu::write_replay(i32 slot,const std::array<char,9>& name){
+ if(slot<0||slot>=25)return false;
+ if(!host.save_named_replay(slot,name))return state.multiplayer?false:check(false,"Pause named replay save failed");
+ return check(host.read_replay_slot(slot,replays[slot]),"Saved replay catalog refresh failed");
+}
 bool PauseMenu::prepare_results_menu(){
  state.select_phase(6);auto& menu=state.menu;menu.count=5;menu.wrapping=true;i32 script,selected=0;
  script=(state.flags&4)?154:(player.mode_flags&0x300)?156:153;

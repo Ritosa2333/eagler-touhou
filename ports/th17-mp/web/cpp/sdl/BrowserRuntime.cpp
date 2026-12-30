@@ -30,7 +30,7 @@
 #include "../multiplayer/Session.hpp"
 #include "../multiplayer/FrameImage.hpp"
 #include "../multiplayer/ReplayArchive.hpp"
-#include <eagler/replay/SdlRecording.hpp>
+#include <eagler/replay/ReplaySelection.hpp>
 #include "../multiplayer/StageEntry.hpp"
 #include "../multiplayer/netplay/NetplayTransportConfig.hpp"
 #ifdef __EMSCRIPTEN__
@@ -79,6 +79,41 @@ double runtime_milliseconds(){
 std::unique_ptr<ApplicationState> app;
 std::string last_error;
 #if TH17_MULTIPLAYER
+using ReplaySelection=eagler::replay::ReplaySelection;
+void replay_notice(ReplaySelection::Notice notice,int slot){
+ using Notice=ReplaySelection::Notice;
+ if(notice==Notice::None)return;
+#if defined(EAGLER_WEB_ROOM_HUD) || defined(EAGLER_NATIVE_TOUCH)
+ if(notice==Notice::Dismiss){eagler::overlay::SetReplayOverwrite(-1);return;}
+#if defined(__ANDROID__) && defined(EAGLER_NATIVE_TOUCH)
+ const auto locale=eagler::touch::Locale();
+#else
+ constexpr int locale=-1;
+#endif
+ const auto font=paths::asset("unifont.otf");
+ if(notice==Notice::Prompt)eagler::overlay::SetReplayOverwrite(slot,font,locale);
+ else eagler::overlay::ShowReplaySaveError(slot,notice==Notice::Changed,font,locale);
+#endif
+}
+// Both local menus keep their original row while the prompt has the input.
+void filter_replay_input(ReplaySelection& selection,GameInput& input){
+ int slot=-1;
+ bool editing=false,visible=true;
+ if(app->title&&app->title->state.screen==TitleScreen::RankingName){
+  const auto& state=app->title->state;
+  editing=state.substate==3;visible=state.age.current>=10;
+  if(editing||state.substate==2)slot=state.menu.selected;
+ }else if(app->pause&&app->pause->state.screen!=PauseScreen::Inactive){
+  const auto& state=app->pause->state;
+  editing=state.phase==12;visible=state.age.current>=10;
+  if(editing||(state.phase==11&&state.age.current>=10))slot=state.menu.selected;
+ }
+ const auto notice=selection.Filter(slot,editing,input,[]{
+  return eagler::replay::SdlRecording{paths::save("replay"),"th17mp_"};
+ },visible);
+ if(notice==ReplaySelection::Notice::Prompt||notice==ReplaySelection::Notice::Changed)app->refresh_room_replays();
+ replay_notice(notice,slot);
+}
 enum RoomPhase { Input, Capture, Restore, Confirm, Canvas, Pcm, ImageRelease, RoomPhaseCount };
 std::array<u32,RoomPhaseCount> room_phase_us{};
 struct RoomPhaseTimer {
@@ -111,6 +146,7 @@ struct RoomRuntime : multiplayer::World {
 #endif
  multiplayer::Session session{transport};
  multiplayer::SessionSetup setup;
+ ReplaySelection replay_selection;
  multiplayer::ReplayArchive replay;
  Netplay::SpectatorStagePublisher publisher;
  Netplay::SpectatorStagePlayback playback{Netplay::SpectatorStagePlayback::RestoreMode::Run};
@@ -120,7 +156,8 @@ struct RoomRuntime : multiplayer::World {
  u32 playback_frame=0,bootstrap_target=0,start_stage=1,entry_stage=0,confirmed_score=0;
  u32 published_through=0,current_stage=0;
  u64 spectator_deadline=0;
- std::string saved_path,saved_name="PLAYER";
+ eagler::replay::SdlRecording::Target saved_path;
+ std::string saved_name="PLAYER";
  bool save_replay(i32 slot=-1,const char* name=nullptr,bool completed=false);
  bool publish(bool finish=false);
  bool receive_spectator();
@@ -691,7 +728,11 @@ bool sample_and_tick(double input_time=-1,bool capture_only=false){
 #endif
  controls.update(held);app->controller_buttons=buttons;
  const bool focus=lost_focus;lost_focus=false;
- const bool ok=app->step(controls.held,controls.pressed,controls.repeated,measured_fps,focus);
+ auto input=controls;
+#if TH17_MULTIPLAYER
+ if(room&&room->local_results)filter_replay_input(room->replay_selection,input);
+#endif
+ const bool ok=app->step(input.held,input.pressed,input.repeated,measured_fps,focus);
  const double now=double(SDL_GetTicksNS())/1e9;if(!window_start)window_start=now;
  if(ok){window_ticks++;const double duration=now-window_start;if(duration>=1){measured_fps=float(window_ticks/duration);window_ticks=0;window_start=now;}}
  return ok;
@@ -925,6 +966,7 @@ EMSCRIPTEN_KEEPALIVE int th17_room_return(){
  if(running||!app)return 0;
  app->failure.clear();
 #if defined(EAGLER_WEB_ROOM_HUD) || defined(EAGLER_NATIVE_TOUCH)
+ eagler::overlay::SetReplayOverwrite(-1);
  eagler::overlay::SetRoomReplaySlotsFull(false);
 #endif
  room.reset();app->room_replay_save={};app->room_seats=0;app->room_challenge=false;app->room_keep_bullets_on_miss=false;app->room_partners={};
@@ -969,7 +1011,11 @@ EMSCRIPTEN_KEEPALIVE int th17_mp_spectator_result(const unsigned char* bytes,uns
  app->progress.ranking_default=0;
  return 1;
 }
-EMSCRIPTEN_KEEPALIVE void th17_room_close(){th17::sdl::room.reset();}
+EMSCRIPTEN_KEEPALIVE void th17_room_close(){
+ using namespace th17::sdl;
+ replay_notice(ReplaySelection::Notice::Dismiss,-1);
+ room.reset();
+}
 EMSCRIPTEN_KEEPALIVE const unsigned* th17_room_status(){
  using namespace th17::sdl;
  static RoomRuntime::Status value{};
@@ -1048,7 +1094,12 @@ EMSCRIPTEN_KEEPALIVE unsigned th17_phase(){
 }
 EMSCRIPTEN_KEEPALIVE unsigned th17_frame(){using namespace th17::sdl;return app?app->frames:0;}
 EMSCRIPTEN_KEEPALIVE int th17_save_scores(){using namespace th17::sdl;return !app||app->save_settings();}
-EMSCRIPTEN_KEEPALIVE int th17_save_replay(unsigned slot,const char* name){using namespace th17::sdl;if(!app||!name||std::strlen(name)>8||slot>=25)return 0;std::array<char,9> text{};std::memcpy(text.data(),name,std::strlen(name));return app->prepare_live_replay(false)&&app->save_slot(slot,text);}
+EMSCRIPTEN_KEEPALIVE int th17_save_replay(unsigned slot,const char* name){using namespace th17::sdl;
+#if TH17_MULTIPLAYER
+ // Room slot writes are only issued by the local name editor.
+ if(app&&app->room_seats)return 0;
+#endif
+ if(!app||!name||std::strlen(name)>8||slot>=25)return 0;std::array<char,9> text{};std::memcpy(text.data(),name,std::strlen(name));return app->prepare_live_replay(false)&&app->save_slot(slot,text);}
 EMSCRIPTEN_KEEPALIVE int th17_validate_file(unsigned kind,const unsigned char* data,unsigned size){if(kind==0){th17::ScoreFile file;return file.open(data,size);}if(kind==1){th17::Replay file;return file.open(data,size);}if(kind==2){th17::GameConfig file;return file.open(data,size);}return 0;}
 EMSCRIPTEN_KEEPALIVE void th17_key(unsigned scan,unsigned down){for(auto& key:th17::sdl::keyboard_map)if(key.scan==scan)key.hosted=down!=0;}
 EMSCRIPTEN_KEEPALIVE void th17_keys_clear(){th17::sdl::clear_inputs();}
@@ -1235,7 +1286,7 @@ bool leave_room(){
 void shutdown(){
     using namespace sdl;
     th17_loop_stop();
-    room.reset();
+    th17_room_close();
     eagler::input::CloseGamepads();
 #ifdef EAGLER_NATIVE_TOUCH
     eagler::touch::Shutdown();

@@ -14,7 +14,7 @@
 #include "AppFrameState.hpp"
 #include "../multiplayer/InputLanes.hpp"
 #include "../multiplayer/ReplayArchive.hpp"
-#include <eagler/replay/SdlRecording.hpp>
+#include <eagler/replay/ReplaySelection.hpp>
 #include "../multiplayer/SpectatorReplayStart.hpp"
 #include <eagler/netplay/CooperativeMenuInput.hpp>
 #include <eagler/netplay/PendingFrameSchedule.hpp>
@@ -78,6 +78,42 @@ double host_now_ms(){
 void reset_presentation_clock();
 eagler::presentation::ExtrapolationClock extrapolation_clock;
 #if TH15_MULTIPLAYER
+using ReplaySelection=eagler::replay::ReplaySelection;
+void replay_notice(ReplaySelection::Notice notice,int slot){
+ using Notice=ReplaySelection::Notice;
+ if(notice==Notice::None)return;
+#if defined(EAGLER_WEB_ROOM_HUD) || defined(EAGLER_NATIVE_TOUCH)
+ if(notice==Notice::Dismiss){eagler::overlay::SetReplayOverwrite(-1);return;}
+#if defined(__ANDROID__) && defined(EAGLER_NATIVE_TOUCH)
+ const auto locale=eagler::touch::Locale();
+#else
+ constexpr int locale=-1;
+#endif
+ const auto font=paths::asset("unifont.otf");
+ if(notice==Notice::Prompt)eagler::overlay::SetReplayOverwrite(slot,font,locale);
+ else eagler::overlay::ShowReplaySaveError(slot,notice==Notice::Changed,font,locale);
+#endif
+}
+// Both local menus keep their original row while the prompt has the input.
+void filter_replay_input(ReplaySelection& selection,GameInput& input){
+ int slot=-1;
+ bool editing=false,visible=true;
+ if(app->title&&app->title->state.screen==TitleScreen::ReplaySave){
+  const auto& state=app->title->state;
+  editing=state.substate==3;visible=state.age.current>=10;
+  if(editing||state.substate==2)slot=state.menu.cursor;
+ }else if(app->pause&&app->pause->state.screen!=PauseScreen::Inactive){
+  const auto& state=app->pause->state;
+  editing=state.phase==12;visible=state.age.current>=10;
+  if(editing||(state.phase==11&&state.age.current>=10))slot=state.menu.cursor;
+ }
+ const auto notice=selection.Filter(slot,editing,input,[]{
+  return eagler::replay::SdlRecording{paths::save("replay"),"th15mp_"};
+ },visible);
+ if(notice==ReplaySelection::Notice::Prompt||notice==ReplaySelection::Notice::Changed)app->refresh_room_replays();
+ replay_notice(notice,slot);
+}
+ReplaySelection mp_selection;
 void mp_cancel_work();
 multiplayer::NetplayRuntime network;multiplayer::ReplayArchive mp_replay;
 GameInput mp_menu;bool mp_started=false,mp_recording=false,mp_playback=false,mp_local_results=false;
@@ -99,7 +135,9 @@ u32 mp_corrections=0,mp_replayed_frames=0,mp_last_depth=0,mp_peak_depth=0;
 #if TH15_PROFILE_TIMINGS
 double mp_profile_capture_ms=0,mp_profile_restore_ms=0;unsigned mp_profile_captures=0;
 #endif
-void mp_clear_frames(){mp_cancel_work();extrapolation_clock.reset();reset_presentation_clock();multiplayer::FrameFence::tentative=multiplayer::FrameFence::blocked=false;for(auto& f:mp_frames){f.state.discard();f.effects.clear();f.publication={};f.valid=f.captured=false;f.frame=Netplay::INVALID_FRAME;}mp_commit_frame=0;mp_boundary.clear();}
+void mp_clear_frames(){
+ mp_selection.Reset();replay_notice(ReplaySelection::Notice::Dismiss,-1);
+ mp_cancel_work();extrapolation_clock.reset();reset_presentation_clock();multiplayer::FrameFence::tentative=multiplayer::FrameFence::blocked=false;for(auto& f:mp_frames){f.state.discard();f.effects.clear();f.publication={};f.valid=f.captured=false;f.frame=Netplay::INVALID_FRAME;}mp_commit_frame=0;mp_boundary.clear();}
 bool mp_commit_frames(){
  const auto through=network.OutputLimit();
  while(through!=Netplay::INVALID_FRAME&&mp_commit_frame<=through){
@@ -118,12 +156,18 @@ void mp_update_menu(const std::array<MultiplayerInput,3>& lanes){
  const auto shared=mp_menu_edges.Update(buttons,network.Setup().player_count);
  mp_menu.update(shared.held);mp_menu.pressed|=shared.pressed;mp_menu.repeated|=shared.pressed;
 }
-std::string mp_replay_path;std::string mp_saved_name="PLAYER";unsigned mp_stage=1;
+eagler::replay::SdlRecording::Target mp_replay_path;std::string mp_saved_name="PLAYER";unsigned mp_stage=1;
 unsigned mp_spectator_stage=0;std::string mp_spectator_error;
 void clear_inputs(bool preserve_keyboard);
 bool mp_write_replay(const u8* bytes,std::size_t size,int slot=-1){
  using Recording=eagler::replay::SdlRecording;
- const auto saved=Recording{paths::save("replay"),"th15mp_"}.Save(mp_replay_path,slot,bytes,size);
+ Recording files{paths::save("replay"),"th15mp_"};
+ const auto saved=slot<0?files.Save(mp_replay_path,slot,bytes,size):
+                         mp_selection.Save(files,mp_replay_path,slot,bytes,size);
+ if(slot>=0&&saved!=Recording::Result::Saved){
+  replay_notice(saved==Recording::Result::Changed?ReplaySelection::Notice::Changed:ReplaySelection::Notice::Failed,slot);
+  return false;
+ }
 #if defined(EAGLER_WEB_ROOM_HUD) || defined(EAGLER_NATIVE_TOUCH)
 #if defined(__ANDROID__) && defined(EAGLER_NATIVE_TOUCH)
  eagler::overlay::SetRoomReplaySlotsFull(saved==Recording::Result::Full,paths::asset("unifont.otf"),mp_local_results,eagler::touch::Locale());
@@ -175,7 +219,9 @@ bool mp_tick(u32 held,bool physical=true,bool forward=true){
   if(app->exiting||!physical)return true;mp_menu.update(held);
   // The ending now belongs to this browser; fast-forward can differ per player.
   if(app->ending)app->ending->script.run.first_seen_flags=0;
-  if(!app->step(mp_menu.held,mp_menu.pressed,mp_menu.repeated,60,false)){last_error=app->failure;return false;}return true;
+  auto input=mp_menu;
+  filter_replay_input(mp_selection,input);
+  if(!app->step(input.held,input.pressed,input.repeated,60,false)){last_error=app->failure;return false;}return true;
  }
  if(!network.Pump(true)){last_error=network.Error();return false;}
  if(network.StagePlaybackReady()){
@@ -762,7 +808,12 @@ EMSCRIPTEN_KEEPALIVE unsigned th15_phase(){using namespace th15::sdl;
  return !app?4:app->exiting?4:app->title?0:app->ending?3:app->pause&&app->pause->state.screen!=th15::PauseScreen::Inactive?2:1;}
 EMSCRIPTEN_KEEPALIVE unsigned th15_frame(){using namespace th15::sdl;return app?app->frames:0;}
 EMSCRIPTEN_KEEPALIVE int th15_save_scores(){using namespace th15::sdl;return !app||app->save_settings();}
-EMSCRIPTEN_KEEPALIVE int th15_save_replay(unsigned slot,const char* name){using namespace th15::sdl;if(!app||!name||std::strlen(name)>8||slot>=99)return 0;std::array<char,9> text{};std::memcpy(text.data(),name,std::strlen(name));return app->prepare_live_replay(false)&&app->save_slot(slot,text);}
+EMSCRIPTEN_KEEPALIVE int th15_save_replay(unsigned slot,const char* name){using namespace th15::sdl;
+#if TH15_MULTIPLAYER
+ // Room slot writes are only issued by the local name editor.
+ if(app&&app->multiplayer)return 0;
+#endif
+ if(!app||!name||std::strlen(name)>8||slot>=99)return 0;std::array<char,9> text{};std::memcpy(text.data(),name,std::strlen(name));return app->prepare_live_replay(false)&&app->save_slot(slot,text);}
 EMSCRIPTEN_KEEPALIVE int th15_validate_file(unsigned kind,const unsigned char* data,unsigned size){if(kind==0){th15::ScoreFile file;return file.open(data,size);}if(kind==1){th15::Replay file;return file.open(data,size);}if(kind==2){th15::GameConfig file;return file.open(data,size);}if(kind==3){th15::CheckpointFile file;return file.open(data,size);}return 0;}
 EMSCRIPTEN_KEEPALIVE void th15_key(unsigned scan,unsigned down){for(auto& key:th15::sdl::keyboard_map)if(key.scan==scan)key.hosted=down!=0;}
 EMSCRIPTEN_KEEPALIVE void th15_keys_clear(){th15::sdl::clear_inputs();}

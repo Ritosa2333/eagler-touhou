@@ -29,6 +29,13 @@ struct SdlRecording {
         std::string key, file, contents;
     };
 
+    class Target {
+        friend struct SdlRecording;
+        Selection last;
+    public:
+        void clear() { last = {}; }
+    };
+
     bool Scan() {
         slots = {};
         return SDL_EnumerateDirectory(directory.c_str(), [](void* data, const char*, const char* name) {
@@ -80,27 +87,30 @@ struct SdlRecording {
         return status;
     }
 
-    Result Save(std::string& selected, int slot, const void* bytes, std::size_t length, Selection& selection) {
+    Result Save(Target& selected, int slot, const void* bytes, std::size_t length, Selection& selection) {
         const auto approved = std::exchange(selection, Selection{});
         if (!approved.approved || approved.slot != slot || !bytes || !length ||
             approved.key != directory + "/" + Name(slot)) return Result::Failed;
-        const auto path = approved.file.empty() ? approved.key : directory + "/" + approved.file;
-        return Write(selected,path,false,bytes,length,&approved);
+        return Write(selected,approved,bytes,length);
     }
 
-    // A selected path belongs to this run. Later syncs update the same file.
-    // Only an explicit selection in the name editor may replace another run.
-    Result Save(std::string& selected, int slot, const void* bytes, std::size_t length) {
-        if (slot < -1 || slot >= 25 || !bytes || !length) return Result::Failed;
-        if (slot >= 0 || !selected.empty()) {
-            const auto path = slot >= 0 ? directory + "/" + Name(slot) : selected;
-            return Write(selected,path,false,bytes,length);
+    // A later automatic flush may only replace our own last snapshot.
+    // If another program reused that slot, look for a new empty slot.
+    Result Save(Target& selected, int slot, const void* bytes, std::size_t length) {
+        if (slot != -1 || !bytes || !length) return Result::Failed;
+        if (selected.last.slot >= 0) {
+            const auto result = Write(selected,selected.last,bytes,length);
+            if (result != Result::Changed) return result;
+            selected.clear();
         }
         if (!Scan()) return Result::Failed;
         for (int index = 0; index < int(slots.size()); ++index) {
             if (!slots[index].empty()) continue;
-            const auto result = Write(selected,directory + "/" + Name(index),true,bytes,length);
-            if (result != Result::Full) return result;
+            Selection empty;
+            empty.slot = index;
+            empty.key = directory + "/" + Name(index);
+            const auto result = Write(selected,empty,bytes,length);
+            if (result != Result::Changed) return result;
         }
         return Result::Full;
     }
@@ -129,36 +139,32 @@ private:
         return contents == expected.contents ? Choice::Occupied : Choice::Changed;
     }
 
-    Result Write(std::string& selected, const std::string& path, bool fresh,
-                 const void* bytes, std::size_t length, const Selection* selection = nullptr) {
+    Result Write(Target& selected, const Selection& expected, const void* bytes, std::size_t length) {
+        if (length > Netplay::InputReplay::MaxBytes ||
+            expected.key != directory + "/" + Name(expected.slot)) return Result::Failed;
+        const auto name = expected.file.empty() ? Name(expected.slot) : expected.file;
+        const auto path = directory + "/" + name;
         // Reserve this slot while writing. Another instance may have started
         // or finished its own recording since the directory was enumerated.
         const auto temp = path + ".tmp";
         auto* file = SDL_IOFromFile(temp.c_str(),"wbx");
-        if (!file) return fresh && (SDL_GetPathInfo(temp.c_str(),nullptr) ||
-            SDL_GetPathInfo(path.c_str(),nullptr)) ? Result::Full : Result::Failed;
-        if (fresh && SDL_GetPathInfo(path.c_str(),nullptr)) {
-            const bool closed = SDL_CloseIO(file);
-            return SDL_RemovePath(temp.c_str()) && closed ? Result::Full : Result::Failed;
-        }
+        if (!file) return expected.file.empty() && (SDL_GetPathInfo(temp.c_str(),nullptr) ||
+            SDL_GetPathInfo(path.c_str(),nullptr)) ? Result::Changed : Result::Failed;
         // A short write can also surface at close. Publish only after both
         // have succeeded, leaving the last complete snapshot intact.
         const bool written = SDL_WriteIO(file,bytes,length) == length;
         const bool closed = SDL_CloseIO(file);
         // Keep the reservation during this last comparison and the rename.
-        // Never publish changed bytes under another choice from the menu.
-        if (written && closed && selection) {
-            const auto status = Check(*selection);
-            if (status == Choice::Changed || status == Choice::Failed) {
-                if (!SDL_RemovePath(temp.c_str())) return Result::Failed;
-                return status == Choice::Changed ? Result::Changed : Result::Failed;
-            }
+        const auto status = written && closed ? Check(expected) : Choice::Failed;
+        if (status == Choice::Changed || status == Choice::Failed ||
+            !SDL_RenamePath(temp.c_str(),path.c_str())) {
+            if (!SDL_RemovePath(temp.c_str())) return Result::Failed;
+            return status == Choice::Changed ? Result::Changed : Result::Failed;
         }
-        if (!written || !closed || !SDL_RenamePath(temp.c_str(),path.c_str())) {
-            SDL_RemovePath(temp.c_str());
-            return Result::Failed;
-        }
-        selected = path;
+        selected.last.slot = expected.slot;
+        selected.last.key = expected.key;
+        selected.last.file = name;
+        selected.last.contents.assign(static_cast<const char*>(bytes),length);
         return Result::Saved;
     }
 };

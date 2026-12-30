@@ -73,6 +73,7 @@ struct ApplicationState final:TitleScenePlatform,EndingScenePlatform,StageGamepl
  u32 room_stage_generation=0;
  Rng room_stage_game,room_stage_visual;
  bool room_preview=false;
+ void refresh_room_replays();
  const multiplayer::ReplayArchive* (*room_recording)()=nullptr;
  std::function<bool(i32,const std::array<char,9>&,bool)> room_replay_save;
  std::unique_ptr<ReplayRecording> room_description;

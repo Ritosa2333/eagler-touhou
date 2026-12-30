@@ -25,6 +25,11 @@ if(TARGET SDL3::SDL3 AND NOT EMSCRIPTEN)
     target_link_libraries(eagler_common_sdl_recording_test PRIVATE eagler::netplay_headers SDL3::SDL3)
     add_test(NAME eagler-common.sdl-recording COMMAND eagler_common_sdl_recording_test)
 
+    add_executable(eagler_common_replay_selection_test replay-selection-test.cpp)
+    target_compile_features(eagler_common_replay_selection_test PRIVATE cxx_std_17)
+    target_link_libraries(eagler_common_replay_selection_test PRIVATE eagler::netplay_headers SDL3::SDL3)
+    add_test(NAME eagler-common.replay-selection COMMAND eagler_common_replay_selection_test)
+
     add_executable(eagler_common_launcher_keyboard_test launcher-keyboard-test.cpp)
     target_compile_features(eagler_common_launcher_keyboard_test PRIVATE cxx_std_17)
     target_include_directories(eagler_common_launcher_keyboard_test PRIVATE ../include)

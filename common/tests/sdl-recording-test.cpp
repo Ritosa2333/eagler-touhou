@@ -28,7 +28,7 @@ void check(const fs::path& root) {
     const auto utf8 = root.u8string();
     Recording files{{utf8.begin(), utf8.end()}, "game_"};
     Recording::Selection current;
-    std::string saved;
+    Recording::Target saved;
     const auto publish = [&](int slot) {
         return files.Save(saved, slot, "new", 3, current);
     };
@@ -41,7 +41,8 @@ void check(const fs::path& root) {
     put(upper, "old");
     assert(files.Begin(1, current) == Choice::Occupied);
     assert(publish(1) == Result::Failed);
-    assert(saved.empty() && readFile(upper) == "old");
+    assert(files.Save(saved, 1, "new", 3) == Result::Failed);
+    assert(readFile(upper) == "old");
     assert(files.Begin(1, current) == Choice::Occupied);
     assert(files.Confirm(current) == Choice::Occupied);
     assert(publish(1) == Result::Saved);
@@ -102,11 +103,29 @@ void check(const fs::path& root) {
         if (i != 0 && i != 1 && i != 3 && i != 24) put(root / files.Name(i), "prior");
     assert(files.Full());
     assert(files.Save(saved, -1, "auto", 4) == Result::Full);
-    assert(saved.empty() && readFile(first) == "late");
+    assert(readFile(first) == "late");
     assert(fs::remove(root / "game_74.rpy"));
     assert(files.Save(saved, -1, "auto", 4) == Result::Saved);
     assert(files.Save(saved, -1, "next", 4) == Result::Saved);
     assert(readFile(root / "game_74.rpy") == "next");
+    put(root / "game_74.rpy", "peer");
+    assert(files.Save(saved, -1, "exit", 4) == Result::Full);
+    assert(readFile(root / "game_74.rpy") == "peer");
+    assert(fs::remove(root / "game_76.rpy"));
+    assert(files.Save(saved, -1, "exit", 4) == Result::Saved);
+    assert(readFile(root / "game_76.rpy") == "exit");
+    assert(readFile(root / "game_74.rpy") == "peer");
+
+    // Refusing the manual replacement must survive the automatic exit sync.
+    assert(files.Begin(24, current) == Choice::Occupied);
+    assert(files.Confirm(current) == Choice::Occupied);
+    assert(publish(24) == Result::Saved);
+    assert(files.Begin(24, current) == Choice::Occupied);
+    assert(files.Confirm(current) == Choice::Occupied);
+    put(root / "game_25.rpy", "alt");
+    assert(publish(24) == Result::Changed);
+    assert(files.Save(saved, -1, "exit", 4) == Result::Full);
+    assert(readFile(root / "game_25.rpy") == "alt");
 }
 }
 
