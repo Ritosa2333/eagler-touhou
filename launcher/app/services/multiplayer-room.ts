@@ -1159,6 +1159,9 @@ export function createMultiplayerRoom(ports: MultiplayerRoomPorts) {
     const config = multiplayerConfigForProduct(restoredProduct)!;
     const following = redirectProduct === restoredProduct && room?.code === code;
     const redirectedInstance = following ? room?.roomInstance : undefined;
+    // Relay drops disconnected observers. Resume their last role against the
+    // new roster, unless the invitation still carries an explicit choice.
+    const reconnectingViewer = following && !invite.a && !invite.s && state.spectatorRequested;
     const saved = following || invite.a === 'join' ? null : ports.sessions.load({
       product: restoredProduct,
       roomCode: code,
@@ -1172,7 +1175,7 @@ export function createMultiplayerRoom(ports: MultiplayerRoomPorts) {
     // visibility and settings, even when the last change missed local storage.
     intent = invite.a ?? 'join';
     state.fromDirectory = invite.f === true;
-    const spectatorEntry = invite.s === true;
+    const spectatorEntry = invite.s === true || reconnectingViewer;
     autoSeat = state.fromDirectory && invite.a === 'join' && !spectatorEntry;
     const created = state.fromDirectory && invite.a === 'create';
     initialRoomName = created ? saved?.initialRoomName : undefined;
@@ -1216,7 +1219,7 @@ export function createMultiplayerRoom(ports: MultiplayerRoomPorts) {
     state.rollbackEnabled = multiplayerInputTimingPolicy(config).rollback && config.inputTiming?.rollbackDefault !== false;
     ports.routes.restore({ product: restoredProduct, code, fromDirectory: state.fromDirectory });
     publish();
-    connect();
+    connect(reconnectingViewer);
     void prepareResources();
     return true;
   }

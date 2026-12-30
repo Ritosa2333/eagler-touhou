@@ -2611,6 +2611,92 @@ test('live relay admission in flight cannot put a departing viewer back into the
   }, {EAGLER_NETPLAY_TH09_SPECTATOR_TIMELINE: '1'});
 });
 
+for (const action of ['watching', 'stopped watching', 'took a seat']) {
+  test(`a TH08 viewer reconnects after the host switches to TH10 (${action})`, {timeout: 15000}, async () => {
+    await withLocalRelay(async ({fixture, sockets, wait}) => {
+      const product = 'th08mp', code = '8037', id = 'viewer_8037';
+      const host = fixture(), viewer = fixture({memberId: () => 'member_8037'});
+      const room = () => host.service.getSnapshot().room;
+      const state = () => viewer.service.getSnapshot();
+      const watching = () => room().spectators.some(s => s.clientId === id);
+      // Once the invite has settled, only the new route carries the spectator intent.
+      for (const f of [host, viewer]) f.ports.routes.switchProduct = input => {
+        const invite = {g: input.product, r: input.code, f: input.fromDirectory};
+        if (input.spectator) Object.assign(invite, {a: 'join', s: true});
+        f.service.restoreInvite('https://launcher.invalid/?j=' + owner.encodeRoomInvite(invite));
+      };
+      viewer.identity.retainLobbyClientId(product, id);
+      host.service.enterRoom(product, code, true);
+      await wait(() => room()?.seats?.[0], 'host seated');
+      const instance = room().roomInstance;
+      viewer.service.enterRoom(product, code, false);
+      await wait(() => state().room?.synced, 'viewer joined');
+      await viewer.service.spectate();
+      await wait(() => watching() && state().room.spectators.length, 'watching TH08');
+      if (action === 'stopped watching') {
+        await viewer.service.leaveSpectator();
+        await wait(() => !watching(), 'voluntary departure');
+      } else if (action === 'took a seat') {
+        sockets[1].pause();
+        await viewer.service.takeSeat(1);
+        await wait(() => room().seats[1]?.clientId === id, 'seat claimed before disconnect');
+        assert.equal(state().spectatorRequested, true, 'seat reply still in transit');
+      }
+      sockets[1].terminate();
+      sockets[1].resume();
+      await wait(() => !state().connected && !watching(), 'viewer disconnected');
+      host.service.switchProduct('th10mp');
+      await wait(() => host.service.getSnapshot().product === 'th10mp' && room()?.seats?.[0], 'TH10 host');
+      viewer.service.reconnect();
+      await wait(() => state().product === 'th10mp' && state().room?.synced, 'follow same room to TH10');
+      // Wait for any role change to reach Relay before checking both rosters.
+      const resumed = sockets.at(-1), pong = once(resumed, 'pong');
+      resumed.ping();
+      await pong;
+      host.service.setRoomSettings({visibility: 'private'});
+      await wait(() => state().room.visibility === 'private', 'updated TH10 roster');
+      assert.equal(state().room.roomInstance, instance);
+      assert.equal(watching(), action === 'watching');
+      assert.equal(state().spectatorRequested, action === 'watching');
+      assert.equal(state().seat, action === 'took a seat' ? 1 : null);
+      assert.equal(room().seats[1]?.clientId, action === 'took a seat' ? id : undefined);
+    });
+  });
+}
+
+test('a fresh TH08 spectator invite can replace a former seat in the redirected TH10 room', {timeout: 15000}, async () => {
+  await withLocalRelay(async ({fixture, sockets, wait}) => {
+    const host = fixture(), guest = fixture({memberId: () => 'member_8039'});
+    const room = () => host.service.getSnapshot().room;
+    host.service.enterRoom('th10mp', '8039', true);
+    await wait(() => room()?.seats?.[0], 'host seated');
+    for (const game of ['th08mp', 'th10mp']) guest.identity.retainLobbyClientId(game, 'viewer_8039');
+    guest.service.enterRoom('th10mp', '8039', false);
+    await wait(() => guest.service.getSnapshot().room?.synced, 'guest joined');
+    await guest.service.takeSeat(1);
+    await wait(() => guest.service.getSnapshot().seat === 1, 'guest seated');
+    guest.service.dispose();
+    await wait(() => room().seats[1]?.offline, 'seat held during page change');
+
+    const viewer = fixture({identity: guest.identity, memberId: guest.ports.memberId});
+    const invite = g => 'https://launcher.invalid/?j=' + owner.encodeRoomInvite({g, r: '8039', f: true, a: 'join', s: true});
+    // The old invitation has not settled yet, so the route retains its spectator flag.
+    viewer.ports.routes.switchProduct = ({product}) => viewer.service.restoreInvite(invite(product));
+    viewer.service.restoreInvite(invite('th08mp'));
+    const state = () => viewer.service.getSnapshot();
+    await wait(() => state().product === 'th10mp' && state().room?.synced, 'invite followed');
+    const socket = sockets.at(-1), pong = once(socket, 'pong');
+    socket.ping();
+    await pong;
+    host.service.setRoomSettings({visibility: 'private'});
+    await wait(() => state().room.visibility === 'private', 'updated TH10 roster');
+    assert.equal(state().spectatorRequested, true);
+    assert.equal(state().seat, null);
+    assert.equal(room().seats[1], null);
+    assert.equal(room().spectators[0]?.clientId, 'viewer_8039');
+  });
+});
+
 for (const destination of ['th08mp', 'th10mp']) test('a saved participant cannot take a seat in a replacement room (' + destination + ')', {timeout: 15000}, async () => {
   await withLocalRelay(async ({fixture, sockets, wait}) => {
     const product = 'th08mp', code = '8036';
