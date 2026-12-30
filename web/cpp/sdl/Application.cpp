@@ -413,9 +413,10 @@ bool ApplicationState::initialize(bool device) {
         auto& callback = animation_updates[index];
         callback.owner = this;
         callback.enabled = true;
-        callback.run = index == 0
-            ? [](void* p) -> i32 { return static_cast<ApplicationState*>(p)->animations.update(true) ? 1 : 5; }
-        : [](void* p) -> i32 { return static_cast<ApplicationState*>(p)->animations.update(false) ? 1 : 5; };
+        if (index == 0)
+            callback.run = [](void* p) -> i32 { return static_cast<ApplicationState*>(p)->animations.update(true) ? 1 : 5; };
+        else
+            callback.run = [](void* p) -> i32 { return static_cast<ApplicationState*>(p)->animations.update(false) ? 1 : 5; };
         if (scheduler.add(callback, FramePass::Update, index == 0 ? 9 : 34) < 0)
             return fail("Application animation callback registration failed");
     }

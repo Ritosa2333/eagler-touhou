@@ -9,6 +9,7 @@
 #include <eagler/input/SdlJoystick.hpp>
 #include <eagler/input/SdlScancode.hpp>
 #include <eagler/presentation/FrameDeadline.hpp>
+#include <eagler/presentation/LauncherPresentation.hpp>
 #include <eagler/presentation/SdlAndroidLifecycle.hpp>
 #include <eagler/presentation/SdlSwapInterval.hpp>
 
@@ -19,6 +20,7 @@
 #include <iostream>
 #include <memory>
 #include <mutex>
+#include <optional>
 #include <string_view>
 
 namespace {
@@ -278,7 +280,20 @@ int run(const Options& options) {
     const bool benchmark = !options.replay.empty();
     Controls controls(app);
     if (!controls.start(options.touch_config, benchmark)) return fail("Cannot initialize TH13 input");
-    if (!app.initialize(true)) return fail(app.failure);
+    std::optional<eagler::presentation::LauncherPresentation> launch;
+    if (!benchmark && !launch.emplace().Ok()) return 1;
+    // initialize() can already swap the loading artwork. A zero-size window
+    // defers that first successful swap until a later step.
+    const auto observe = [&] {
+        if (!launch || !app.graphics.backend.stats.presentations) return true;
+        launch->Presented();
+        if (!launch->Ok()) return false;
+        launch.reset();
+        return true;
+    };
+    const bool initialized = app.initialize(true);
+    if (!observe()) return 1;
+    if (!initialized) return fail(app.failure);
     controls.bind(app, options.hitbox, !options.no_music);
     auto* window = SDL_GL_GetCurrentWindow();
     if ((options.no_vsync || options.uncapped) && eagler::presentation::SwapPacesFrames(window) &&
@@ -352,7 +367,7 @@ int run(const Options& options) {
         SDL_Event event;
         while (SDL_PollEvent(&event)) {
             if (controls.handle(event, Controls::pointer)) continue;
-            if (event.type == SDL_EVENT_QUIT) {
+            if (event.type == SDL_EVENT_QUIT || event.type == SDL_EVENT_WINDOW_CLOSE_REQUESTED) {
                 if (benchmark) return fail("Replay interrupted");
                 app.quit();
             } else if (event.type == SDL_EVENT_WINDOW_FOCUS_LOST) {
@@ -388,7 +403,9 @@ int run(const Options& options) {
         const u32 cursor = app.replay_consumed;
         const bool battle = benchmark && app.run && !app.loading_waiting() && !app.stage_transition_active &&
                             !(app.pause && app.pause->active()) && !app.run->dialog_active();
-        if (!app.step(controls.input, 60, lost_focus)) {
+        const bool updated = app.step(controls.input, 60, lost_focus);
+        if (!observe()) return 1;
+        if (!updated) {
             if (app.exiting && !benchmark) break;
             return fail(app.failure.empty() ? "Game update failed" : app.failure);
         }
