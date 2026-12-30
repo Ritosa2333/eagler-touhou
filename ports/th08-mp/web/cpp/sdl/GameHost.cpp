@@ -15,6 +15,7 @@
 #include "ThpracUi.hpp"
 #include "../../../portable/input/TouchController.hpp"
 #include <SDL3/SDL.h>
+#include <eagler/input/SdlWindowInput.hpp>
 #include <memory>
 #ifdef TH_ENABLE_MULTIPLAYER_GAMEPLAY
 #include <eagler/netplay/FrameBudget.hpp>
@@ -179,7 +180,7 @@ void poll(){if(!runtime)return;
 #ifndef __EMSCRIPTEN__
     if(event.type==SDL_EVENT_QUIT||event.type==SDL_EVENT_WINDOW_CLOSE_REQUESTED)desktop::request_stop();
     if(event.type==SDL_EVENT_WINDOW_FOCUS_LOST){
-        SDL_ResetKeyboard();
+        eagler::input::ResetGameKeyboard();
         for(auto& key:keyboard_map)key.pressed=false;
     }
 #ifdef TH08_NATIVE_ROOM
@@ -212,7 +213,7 @@ void poll(){if(!runtime)return;
     if(event.type==SDL_EVENT_GAMEPAD_REMOVED&&gamepad&&SDL_GetGamepadID(gamepad)==event.gdevice.which){SDL_CloseGamepad(gamepad);gamepad=nullptr;}
     }
     auto* keys=runtime->keyboard_state();std::memset(keys,0,256);
-    const bool* physical=th08_browser_keyboard()?nullptr:SDL_GetKeyboardState(nullptr);
+    const bool* physical=th08_browser_keyboard()?nullptr:eagler::input::GameWindowKeyboardState();
     for(auto& key:keyboard_map){
         bool down=key.hosted||(physical&&key.native!=SDL_SCANCODE_UNKNOWN&&physical[key.native]);
 #ifndef __EMSCRIPTEN__
@@ -669,7 +670,7 @@ EX("multiplayer_replay_reopen") BrowserRuntime* multiplayer_replay_reopen(u32 mi
 }
 #endif
 EX("sdl_key") void sdl_key(const char* code,u32 down){for(auto& key:keyboard_map)if(!std::strcmp(key.code,code)){key.hosted=down!=0;break;}}
-EX("sdl_keys_clear") void sdl_keys_clear(){th08_reset_browser_keyboard();SDL_ResetKeyboard();for(auto& key:keyboard_map)key.hosted=false;if(runtime){std::memset(runtime->keyboard_state(),0,256);runtime->app.session.practice.input.reset();}cancel_touch();touch.reset();}
+EX("sdl_keys_clear") void sdl_keys_clear(){th08_reset_browser_keyboard();eagler::input::ResetGameKeyboard();for(auto& key:keyboard_map)key.hosted=false;if(runtime){std::memset(runtime->keyboard_state(),0,256);runtime->app.session.practice.input.reset();}cancel_touch();touch.reset();}
 EX("sdl_touch") void sdl_touch(u32 type,i32 id,float x,float y){
 #ifdef EAGLER_WEB_ROOM_HUD
     if(eagler::overlay::HandleBrowserRoomTouch(type,id,x,y))return;
