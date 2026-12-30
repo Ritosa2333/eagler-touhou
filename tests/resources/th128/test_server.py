@@ -11,6 +11,15 @@ from serve import PROJECT, parse_range, resolve_request
 
 
 class ServerTests(unittest.TestCase):
+    def test_clock_comes_from_the_selected_site(self):
+        request = '/runtime/ordinary-frame.mjs'
+        self.assertEqual(resolve_request(request, PROJECT / 'site', PROJECT / 'local'),
+                         PROJECT.parents[1] / 'common/browser/ordinary-frame.mjs')
+        with tempfile.TemporaryDirectory() as temporary:
+            root = Path(temporary).resolve()
+            self.assertEqual(resolve_request(request, root / 'site', root / 'local'),
+                             root / 'site/runtime/ordinary-frame.mjs')
+
     def test_only_the_selected_prepared_bullet_profile_is_public(self):
         with tempfile.TemporaryDirectory() as temporary:
             root = Path(temporary).resolve()
