@@ -7,9 +7,15 @@
 #include <imgui_internal.h>
 #ifndef __EMSCRIPTEN__
 #include <eagler/input/LauncherKeyboard.hpp>
+#ifdef EAGLER_NATIVE_TOUCH
+#include <eagler/input/NativeTouch.hpp>
+#endif
+#else
+#include <emscripten.h>
 #endif
 #include <algorithm>
 #include <array>
+#include <cfloat>
 #include <optional>
 #include <utility>
 
@@ -41,6 +47,35 @@ bool ready = false, chatAvailable = false, expanded = false, returnRequested = f
 std::optional<unsigned> selecting;
 HudRect routeMenu{}, leaveButton{};
 bool waitingForPeer = false;
+const char* replayWarning = nullptr;
+bool replayPreview = false;
+constexpr const char* fullSlotPreview[] = {
+    "录像槽 01-99 已满", "Replay slots 01-99 full", "リプレイ枠 01-99 が満杯"
+};
+std::uint64_t replayWarningUntil = 0;
+constexpr const char* fullSlotMessages[] = {
+    "录像槽 01-99 已满，已暂停自动保存。\n请腾出空位后重试。未保存就退出会丢失本局录像。",
+    "Replay slots 01-99 are full. Auto-save paused.\nFree a slot and retry. Leaving loses this unsaved replay.",
+    "リプレイ枠 01-99 が満杯のため自動保存を停止しました。\n空きを作って再保存してください。保存せずに退出すると記録は失われます。"
+};
+
+int RoomLocale() {
+#ifdef __EMSCRIPTEN__
+    const int locale = EM_ASM_INT({
+        const language = String(Module["eaglerOptions"]?.thpracLocale || "");
+        return language.startsWith("ja") ? 2 : language.startsWith("en") ? 1 :
+               language.startsWith("zh") || language === "chs" ? 0 : -1;
+    });
+    if (locale >= 0) return locale;
+#elif defined(EAGLER_NATIVE_TOUCH)
+    if (const int locale = touch::Locale(); locale >= 0) return locale;
+#endif
+    auto** locales = SDL_GetPreferredLocales(nullptr);
+    const std::string_view language = locales && *locales ? (*locales)->language : "";
+    const int result = language == "zh" ? 0 : language == "ja" ? 2 : 1;
+    SDL_free(locales);
+    return result;
+}
 constexpr char waitText[] = "等待其他玩家输入，恢复后自动继续";
 constexpr char leaveText[] = "退出本局";
 constexpr unsigned pageSize = 6;
@@ -213,6 +248,21 @@ void DrawPeerWait() {
     ImGui::PopStyleVar();
 }
 
+void DrawReplayWarning() {
+    auto* face = ImGui::GetFont();
+    const float size = replayPreview ? 14 : 16;
+    const auto extent = face->CalcTextSizeA(size,FLT_MAX,0,replayWarning);
+    const float width = canvas.max.x - canvas.min.x;
+    const float ratio = std::min(scale,width / (extent.x + 16));
+    const float x = replayPreview ? canvas.max.x - (extent.x + 8) * ratio :
+                                    canvas.min.x + (width - extent.x * ratio) * .5f;
+    const float y = canvas.min.y + (replayPreview ? 3 : waitingForPeer ? 82 : 21) * scale;
+    auto& layer = *ImGui::GetForegroundDrawList();
+    layer.AddRectFilled({x-6*ratio,y-3*ratio},{x+(extent.x+6)*ratio,y+(extent.y+3)*ratio},
+                        IM_COL32(18,20,26,235),4*ratio);
+    layer.AddText(face,size*ratio,{x,y},IM_COL32(255,226,152,255),replayWarning);
+}
+
 void Draw() {
     for (auto& peer : peers) if (peer) peer->hit = {};
     if (auto stats = matchStats.Take()) {
@@ -241,6 +291,7 @@ void Draw() {
         draw.PopClipRect();
     }
     if (waitingForPeer) DrawPeerWait();
+    if (replayWarning && (!replayWarningUntil || SDL_GetTicks() < replayWarningUntil)) DrawReplayWarning();
     if (!chatAvailable) return;
     if (selecting) {
         const auto& peer = peers[*selecting];
@@ -272,6 +323,29 @@ void AttachRoomChat(RoomChatTransport source, std::string path, RoomChatLayout p
     transport = std::move(source);
     font = std::move(path);
     layout = placement;
+}
+
+void PreviewFullReplaySlots(const std::string& fallbackFont) {
+    // A quick exit can close the window immediately after its first save.
+    if (font.empty()) font = fallbackFont;
+    replayPreview = true;
+    replayWarning = fullSlotPreview[RoomLocale()];
+    replayWarningUntil = SDL_GetTicks() + 5000;
+}
+
+void SetRoomReplaySlotsFull(bool full, const std::string& fallbackFont, bool results) {
+    if (!full) {
+        replayWarning = nullptr;
+    } else if (replayPreview || !replayWarning) {
+        if (font.empty()) font = fallbackFont;
+        replayWarning = fullSlotMessages[RoomLocale()];
+        SDL_LogWarn(SDL_LOG_CATEGORY_APPLICATION,"%s",replayWarning);
+        // Keep the playfield clear after the initial notice. Show it again
+        // throughout local results, until a save succeeds or the player leaves.
+        replayWarningUntil = SDL_GetTicks() + 6000;
+    }
+    replayPreview = false;
+    if (results) replayWarningUntil = 0;
 }
 
 void SetWaitingForPeer(bool waiting) {
@@ -310,6 +384,7 @@ void DetachRoomChat() {
     view = {};
     matchStats.Update({});
     SetWaitingForPeer(false);
+    SetRoomReplaySlotsFull(false);
     ClearRoomPeerLinks();
     ready = chatAvailable = expanded = returnRequested = false;
     chat.ResetScroll();
@@ -326,7 +401,7 @@ void DrawRoomHud(SDL_Window* owner, int x, int y, int width, int height) {
     chatAvailable = available;
     // A live match can precede the room handoff. Wait for the font path before
     // binding the window, since a failed atlas is not retried on the same host.
-    if (font.empty() || (!chatAvailable && !matchStats && !waitingForPeer)) return;
+    if (font.empty() || (!chatAvailable && !matchStats && !waitingForPeer && !replayWarning)) return;
     // Retry once on each new window or GL context. The room can stay
     // attached across recreation, but its old pointer captures cannot.
     if (host.Window() != owner || !host.Current()) {
@@ -336,6 +411,8 @@ void DrawRoomHud(SDL_Window* owner, int x, int y, int width, int height) {
         std::string glyphs = "观战回房输入消息发送常用全部登录后可自由发言选择线路直连抖动丢包切换失败继续使用系统当前已至请稍后再试…→";
         glyphs += waitText;
         glyphs += leaveText;
+        for (const auto* message : fullSlotPreview) glyphs += message;
+        for (const auto* message : fullSlotMessages) glyphs += message;
         for (const auto& phrase : quickPhrases) glyphs += phrase.text;
         ready = overlay.Open(owner,font,glyphs,true);
     }

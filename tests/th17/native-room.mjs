@@ -4,7 +4,7 @@
 // The RTC stall check uses Xvfb, xdotool and ImageMagick import.
 import assert from 'node:assert/strict';
 import {execFileSync,spawnSync} from 'node:child_process';
-import {mkdtempSync,readFileSync,readdirSync,rmSync} from 'node:fs';
+import {mkdtempSync,rmSync} from 'node:fs';
 import {tmpdir} from 'node:os';
 import {join,resolve} from 'node:path';
 import {nativeRoom} from '../runtime/native-coop-room.mjs';
@@ -39,16 +39,11 @@ try {
 
 await nativeRoom({
     game:'th17', runtime:'th17mp',
+    checkRecordingSlots:true,
     inputStall:process.env.NATIVE_ROOM_STALL==='1', stallRoute:'rtc',
     settlement:process.env.ROOM_RUNTIME_SETTLEMENT==='1' ? {
         difficulty:3,
-        async finish({seat,save,frames,tap,delay,returned}) {
-            const directory = join(save,'replay');
-            const replays = readdirSync(directory).filter(file=>/^th17mp_\d\d\.rpy$/.test(file))
-                .map(file=>readFileSync(join(directory,file)));
-            assert.ok(replays.some(data=>data.toString('ascii',0,8)==='EAGLRPY1' &&
-                data[20]===2 && data[21]===seat && data.readUInt32LE(32)===frames),
-                'Expected a complete replay for this seat');
+        async finish({tap,delay,returned}) {
             for (let n=0; n<12 && !returned(); ++n) {
                 await tap('z');
                 await delay(350);

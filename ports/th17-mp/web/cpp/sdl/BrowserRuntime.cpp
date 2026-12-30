@@ -30,6 +30,7 @@
 #include "../multiplayer/Session.hpp"
 #include "../multiplayer/FrameImage.hpp"
 #include "../multiplayer/ReplayArchive.hpp"
+#include <eagler/replay/SdlRecording.hpp>
 #include "../multiplayer/StageEntry.hpp"
 #include "../multiplayer/netplay/NetplayTransportConfig.hpp"
 #ifdef __EMSCRIPTEN__
@@ -877,6 +878,10 @@ int open_room(const unsigned* words,unsigned count,const char* url,const char* s
   candidate->transport.BeginSpectatorSession(setup.room,setup.seed);
  }
  room=std::move(candidate);
+#if defined(EAGLER_WEB_ROOM_HUD) || defined(EAGLER_NATIVE_TOUCH)
+ if(!room->spectator&&eagler::replay::SdlRecording{paths::save("replay"),"th17mp_"}.Full())
+  eagler::overlay::PreviewFullReplaySlots(paths::asset("unifont.otf"));
+#endif
  app->frames=0;
  app->room_preview=false;app->title->state.room_preview=false;
  app->room_replay_save=[](th17::i32 slot,const std::array<char,9>& name,bool completed){
@@ -910,6 +915,9 @@ EMSCRIPTEN_KEEPALIVE int th17_room_return(){
  using namespace th17::sdl;
  if(running||!app)return 0;
  app->failure.clear();
+#if defined(EAGLER_WEB_ROOM_HUD) || defined(EAGLER_NATIVE_TOUCH)
+ eagler::overlay::SetRoomReplaySlotsFull(false);
+#endif
  room.reset();app->room_replay_save={};app->room_seats=0;app->room_challenge=false;app->room_keep_bullets_on_miss=false;app->room_partners={};
  app->flow.pending=th17::AppScene::Title;
  if(!app->release_ending()||!app->release_game()||!app->release_title())return 0;

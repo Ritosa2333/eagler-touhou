@@ -8,6 +8,7 @@ import {tmpdir} from 'node:os';
 import {dirname, join, resolve} from 'node:path';
 import {createInterface} from 'node:readline';
 import {setTimeout as delay} from 'node:timers/promises';
+import {roomRecordingCheck} from './native-room-recordings.mjs';
 
 function input(display,...args) {
     return execFileSync('xdotool',args,{env:{...process.env,DISPLAY:display},
@@ -62,7 +63,7 @@ function clickWaitingExit(display,pid,verifyPress) {
 // Uses a private relay, separate save folders and the installed game's real
 // room generation. Each title supplies only its progress signal.
 export async function nativeRoom({
-    game, runtime, progress, setup=()=>({}), loadouts=[0,0], checkSave,
+    game, runtime, progress, setup=()=>({}), loadouts=[0,0], checkSave, checkRecordingSlots=false,
     spectatorProgress, gameArgs=['--limit-presentation-to-60'], gameplayTimeout=30000, exitSeat=1, restartProgress, webSeat, inputStall=false, stallRoute='native-udp', settlement,
 }) {
     assert.equal(process.platform,'linux');
@@ -132,6 +133,7 @@ export async function nativeRoom({
         const gameplay = endpoint+'/?'+query;
         const save = peer.save = join(work,spectator?'spectator':'seat-'+seat);
         mkdirSync(save);
+        if (checkRecordingSlots && !spectator) peer.recording = roomRecordingCheck(save,runtime,seat);
         const {args=[], env: extra={}}=setup(save,seat,spectator);
         if (peer.display)
             env={...env,SDL_VIDEODRIVER:'x11',DISPLAY:peer.display};
@@ -143,6 +145,7 @@ export async function nativeRoom({
             peer.done=true;
         });
         const record=line=>{
+            peer.recording?.observe(line);
             peer.frame=frameOf(line,seat)??peer.frame;
             if (settlement && !spectator) {
                 const match=/\b(TH\d+)_ROOM_RESULTS (\d+)(?: score=(-?\d+))?$/.exec(line);
@@ -226,6 +229,7 @@ export async function nativeRoom({
                 await delay(ms);
                 input(p.display,'keyup',key);
             };
+            await p.recording?.results(p.result,tap,wait);
             await settlement.finish({seat:p.seat,save:p.save,frames:p.result,tap,delay,returned:()=>p.done});
             await wait(()=>p.done,'seat '+p.seat+' to leave its own result menus',15000);
             returned(p);
@@ -365,7 +369,10 @@ export async function nativeRoom({
         }
         await wait(()=>peers.every(p=>p.back.state.room.phase==='lobby' &&
             peers.every(q=>{ const seat=p.back.state.room.seats[q.seat]; return seat?.clientId===q.client && !seat.offline; })),'all original seats');
-        for (const p of nativePeers) checkSave?.(p.save);
+        for (const p of nativePeers) {
+            p.recording?.verify();
+            checkSave?.(p.save);
+        }
         console.log(game, 'frames', ...peers.map(p=>p.frame), departing+' left first, all games exited normally and returned their seats');
     } finally {
         await web?.close();

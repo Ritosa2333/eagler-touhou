@@ -15,6 +15,9 @@ void AttachNativeRoomChat(netplay::RoomHost& host, std::string font, RoomChatLay
                           Netplay::NativeRoomTransport* routes = nullptr);
 // Updated from the active player session, independent of lobby availability.
 void SetWaitingForPeer(bool waiting);
+// A local recording warning is independent of chat and is never broadcast.
+void PreviewFullReplaySlots(const std::string& fallbackFont);
+void SetRoomReplaySlotsFull(bool full, const std::string& fallbackFont = {}, bool results = false);
 void SetRoomMatchStats(std::optional<MatchStats> stats);
 void ClearRoomPeerLinks();
 void SetRoomPeerLink(unsigned remoteSeat, PeerHudStatus status, std::optional<unsigned> lossPermille);

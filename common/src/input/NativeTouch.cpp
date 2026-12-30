@@ -639,6 +639,7 @@ bool ProcessEvent(const SDL_Event& event,Pointer pointer){
     return true;
 }
 bool Configured(){return state.configured;}
+int Locale(){return state.configured?state.locale:-1;}
 bool Healthy(){return !state.failed;}
 Controls Sample(){
     state.controls.bomb+=state.pendingBomb;

@@ -20,6 +20,8 @@ struct Controls {
 };
 bool Configure(const char* path, GameControls game = {});
 bool Configured();
+// Launcher language for local notices, or -1 when no touch profile is loaded.
+int Locale();
 bool Healthy();
 bool GetVolumes(int& music,int& effects);
 void SetVolumes(int music,int effects,bool notify=true);

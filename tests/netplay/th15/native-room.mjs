@@ -1,7 +1,7 @@
 // node tests/netplay/th15/native-room.mjs /path/to/installed/bin/th15-mp /path/to/th15.dat
 import assert from 'node:assert/strict';
 import {execFileSync,spawnSync} from 'node:child_process';
-import {mkdtempSync,readFileSync,rmSync,statSync} from 'node:fs';
+import {mkdtempSync,rmSync,statSync} from 'node:fs';
 import {tmpdir} from 'node:os';
 import {join,resolve} from 'node:path';
 import {nativeRoom} from '../../runtime/native-coop-room.mjs';
@@ -42,6 +42,7 @@ for (const loadouts of [[0,0],[0,1,2]]) await nativeRoom({
     game:'th15', runtime:'th15mp', loadouts,
     // NATIVE_ROOM_STALL=1 adds waiting, recovery and an explicit exit to the two-seat run.
     // The RTC stall check uses Xvfb, xdotool and ImageMagick import.
+    checkRecordingSlots:loadouts.length===2,
     inputStall:loadouts.length===2 && process.env.NATIVE_ROOM_STALL==='1', stallRoute:'rtc',
     setup:save=>({args:['--render-scale','1','--frame-times',join(save,'gameplay.csv')]}),
     progress(line) {
@@ -51,12 +52,7 @@ for (const loadouts of [[0,0],[0,1,2]]) await nativeRoom({
     // ROOM_RUNTIME_SETTLEMENT=1 exercises both local Game Over menus under Xvfb.
     settlement:loadouts.length===2 && process.env.ROOM_RUNTIME_SETTLEMENT==='1' ? {
         difficulty:1,
-        async finish({seat,save,frames,tap,delay,returned}) {
-            const replay = readFileSync(join(save,'replay','th15mp_01.rpy'));
-            assert.equal(replay.toString('ascii',0,8),'EAGLRPY1');
-            assert.equal(replay[20],2);
-            assert.equal(replay[21],seat);
-            assert.equal(replay.readUInt32LE(32),frames);
+        async finish({tap,delay,returned}) {
             // A qualifying score opens the eight-letter name editor before Return.
             for (let n=0; n<12 && !returned(); ++n) {
                 await tap('z');
@@ -65,6 +61,6 @@ for (const loadouts of [[0,0],[0,1,2]]) await nativeRoom({
         },
     } : undefined,
     checkSave(save) {
-        assert.ok(statSync(join(save,'replay','th15mp_01.rpy')).size>0);
+        if (loadouts.length===3) assert.ok(statSync(join(save,'replay','th15mp_01.rpy')).size>0);
     },
 });

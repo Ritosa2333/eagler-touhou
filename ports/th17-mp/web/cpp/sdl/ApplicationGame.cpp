@@ -1,4 +1,7 @@
 #include "ApplicationState.hpp"
+#if TH17_MULTIPLAYER
+#include <eagler/replay/SdlRecording.hpp>
+#endif
 namespace th17::sdl {
 bool ApplicationState::audio(i32 id,float pan,PlayerShots::SoundAction action,bool queued){
 #if TH17_MULTIPLAYER
@@ -61,8 +64,26 @@ bool ApplicationState::finish_audio_requests(){return flush_audio();}
 bool ApplicationState::capture_background(StageGameplay&,AnmManager&,u32& handle,bool field){return display&&display->capture(handle,!field)||fail(display?display->error:"Capture requested without a game display");}
 bool ApplicationState::preserve_current_music(std::string& name,double& position){return audio_device.current_music(name,position)||fail(audio_device.error);}
 bool ApplicationState::start_game_over_music(){return music("th128_08.wav")&&music_command(2);}
-bool ApplicationState::read_replay_slot(i32 slot,std::shared_ptr<Replay>& value){return read_slot(slot,value);}
-bool ApplicationState::save_named_replay(i32 slot,const std::array<char,9>& name){return save_slot(slot,name);}
+bool ApplicationState::read_replay_slot(i32 slot,std::shared_ptr<Replay>& value){
+#if TH17_MULTIPLAYER
+ // The picker requests rows in order on entry. Read the directory just once.
+ if(room_seats&&pause&&slot==0){
+  eagler::replay::SdlRecording files{paths::save("replay"),"th17mp_"};
+  if(!files.Scan())return fail("Could not list multiplayer replays");
+  auto& rows=pause->visuals.room_files;
+  std::copy_n(files.slots.begin(),rows.size(),rows.begin());
+ }
+#endif
+ return read_slot(slot,value);
+}
+bool ApplicationState::save_named_replay(i32 slot,const std::array<char,9>& name){
+ if(!save_slot(slot,name))return false;
+#if TH17_MULTIPLAYER
+ if(room_seats&&pause&&slot>=0&&slot<25)
+  pause->visuals.room_files[slot]=eagler::replay::SdlRecording{paths::save("replay"),"th17mp_"}.Name(slot);
+#endif
+ return true;
+}
 bool ApplicationState::prepare_replay_save(bool cleared){return prepare_live_replay(cleared);}
 bool ApplicationState::open_options(float offset){
  close_options();if(!scene())return fail("Pause manual requires a run");pause_manual=std::make_unique<Manual>(animations,*this,19);pause_manual->offset_x=offset;manual_callback.owner=this;manual_callback.enabled=true;manual_callback.run=[](void* p)->i32{auto& app=*static_cast<ApplicationState*>(p);if(!app.pause_manual||app.pause_manual->update(app.manual_pressed,app.manual_repeated,app.progress.rate))return 1;app.fail(app.pause_manual->error);return 5;};return scene()->frame_scheduler().add(manual_callback,FramePass::Update,11)>=0||fail("Pause manual callback registration failed");

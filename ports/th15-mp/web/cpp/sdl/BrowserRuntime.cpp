@@ -14,6 +14,7 @@
 #include "AppFrameState.hpp"
 #include "../multiplayer/InputLanes.hpp"
 #include "../multiplayer/ReplayArchive.hpp"
+#include <eagler/replay/SdlRecording.hpp>
 #include "../multiplayer/SpectatorReplayStart.hpp"
 #include <eagler/netplay/CooperativeMenuInput.hpp>
 #include <eagler/netplay/PendingFrameSchedule.hpp>
@@ -120,18 +121,14 @@ void mp_update_menu(const std::array<MultiplayerInput,3>& lanes){
 std::string mp_replay_path;std::string mp_saved_name="PLAYER";unsigned mp_stage=1;
 unsigned mp_spectator_stage=0;std::string mp_spectator_error;
 void clear_inputs(bool preserve_keyboard);
-bool mp_write_replay(const u8* bytes,std::size_t size){
- if(mp_replay_path.empty()){
-  for(unsigned slot=1;slot<=99;++slot){
-   char filename[64];std::snprintf(filename,sizeof filename,"replay/th15mp_%02u.rpy",slot);
-   const auto path=paths::save(filename);
-   if(!SDL_GetPathInfo(path.c_str(),nullptr)){mp_replay_path=path;break;}
-  }
-  if(mp_replay_path.empty())mp_replay_path=paths::save("replay/th15mp_01.rpy");
- }
- auto* file=SDL_IOFromFile(mp_replay_path.c_str(),"wb");if(!file)return false;
- const bool written=SDL_WriteIO(file,bytes,size)==size;
- return SDL_CloseIO(file)&&written;
+bool mp_write_replay(const u8* bytes,std::size_t size,int slot=-1){
+ using Recording=eagler::replay::SdlRecording;
+ const auto saved=Recording{paths::save("replay"),"th15mp_"}.Save(mp_replay_path,slot,bytes,size);
+#if defined(EAGLER_WEB_ROOM_HUD) || defined(EAGLER_NATIVE_TOUCH)
+ eagler::overlay::SetRoomReplaySlotsFull(saved==Recording::Result::Full,paths::asset("unifont.otf"),mp_local_results);
+#endif
+ // A full local catalog must not end the match or prevent the peer returning.
+ return saved!=Recording::Result::Failed;
 }
 bool mp_finish_recording(){
  if(mp_local_results)return true;
@@ -664,6 +661,10 @@ EMSCRIPTEN_KEEPALIVE int th15_mp_start(){using namespace th15::sdl;if(running||!
  app->mp_options.keep_bullets_on_miss=s.keep_bullets_on_miss;
  app->mp_options.replay_legacy_stage_flow=network.Playback()&&mp_replay.LegacyStageFlow();
  app->mp_options.spectator=network.Spectator();mp_clear_frames();mp_menu_edges={};
+#if defined(EAGLER_WEB_ROOM_HUD) || defined(EAGLER_NATIVE_TOUCH)
+ if(!network.ReadOnly()&&eagler::replay::SdlRecording{paths::save("replay"),"th15mp_"}.Full())
+  eagler::overlay::PreviewFullReplaySlots(paths::asset("unifont.otf"));
+#endif
  mp_stage=s.initial_stage();mp_spectator_stage=0;mp_spectator_error.clear();mp_saved_name="PLAYER";app->progress={};app->progress.character=s.selections[0];app->progress.difficulty=s.difficulty;app->selected_stage=s.initial_stage();app->selection_player={};app->selection_player.mode_flags=0;
  // The title may have animated for different durations on each client. Neither
  // its RNG consumption nor its presentation clock may enter the match.
@@ -672,8 +673,9 @@ EMSCRIPTEN_KEEPALIVE int th15_mp_start(){using namespace th15::sdl;if(running||!
  app->multiplayer_replay_save=[](th15::i32 slot,const std::array<char,9>& name){
   // A negative slot is an availability query from the native dialogs.
   if(slot<0)return mp_recording;if(!mp_recording||slot>=25)return false;std::vector<th15::u8> bytes;const auto score=app->scene()?app->scene()->battle.score.score:app->selection_score.score;
-  if(!mp_replay.Encode(bytes,name.data(),th15::u32(score),app->completed_recording))return false;char name_path[64];std::snprintf(name_path,sizeof name_path,"replay/th15mp_%02d.rpy",slot+1);const auto path=paths::save(name_path);
-  auto* file=SDL_IOFromFile(path.c_str(),"wb");if(!file)return false;const bool written=SDL_WriteIO(file,bytes.data(),bytes.size())==bytes.size();const bool closed=SDL_CloseIO(file);if(written&&closed){mp_replay_path=path;mp_saved_name=name.data();}return written&&closed;
+  if(!mp_replay.Encode(bytes,name.data(),th15::u32(score),app->completed_recording)||
+     !mp_write_replay(bytes.data(),bytes.size(),slot))return false;
+  mp_saved_name=name.data();return true;
  };if(!app->begin_run()){last_error=app->failure;return 0;}mp_started=true;return 1;}
 EMSCRIPTEN_KEEPALIVE int th15_mp_replay_validate(const unsigned char* bytes,unsigned size){return th15::multiplayer::ReplayArchive::Validate(bytes,size);}
 EMSCRIPTEN_KEEPALIVE int th15_mp_replay_load(const unsigned char* bytes,unsigned size,const unsigned* build){using namespace th15::sdl;th15::multiplayer::ReplayArchive parsed;if(running||!app||!build||!parsed.Load(bytes,size))return 0;
@@ -729,6 +731,9 @@ EMSCRIPTEN_KEEPALIVE int th15_room_return(){
 #if TH15_MULTIPLAYER
  using namespace th15::sdl;if(running||!app||!app->initialized)return 0;
  live_fps_text.reset();mp_clear_frames();network.Clear();mp_started=mp_recording=mp_playback=mp_local_results=false;mp_menu={};
+#if defined(EAGLER_WEB_ROOM_HUD) || defined(EAGLER_NATIVE_TOUCH)
+ eagler::overlay::SetRoomReplaySlotsFull(false);
+#endif
  app->multiplayer=false;app->exiting=false;app->pending_destination=-1;
  clear_inputs();if(!app->begin_title(1))return 0;room_preview=true;return 1;
 #else
