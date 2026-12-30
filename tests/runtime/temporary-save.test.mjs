@@ -1,7 +1,7 @@
 import assert from 'node:assert/strict';
 import {createRequire} from 'node:module';
 import test from 'node:test';
-import {createSaveMount, loadTemporarySave, roomSaveBackend, soloSaveBackend} from '../../common/browser/save-sync.mjs';
+import {claimWriterConnection, createSaveMount, loadTemporarySave, roomSaveBackend, soloSaveBackend} from '../../common/browser/save-sync.mjs';
 
 const {IDBFactory,forceCloseDatabase} = createRequire(new URL('../../launcher/package.json', import.meta.url))('fake-indexeddb');
 const idbfs = {DB_STORE_NAME:'FILE_DATA'};
@@ -228,6 +228,34 @@ test('a marked owner cannot fall back to an independent writer when its host dis
       }
     }
   }
+});
+
+test('a two-second first database callback still lets an uncontended tab keep its save', async t => {
+  t.mock.timers.enable({apis:['setTimeout']});
+  const requests = [];
+  const pending = claimWriterConnection({open(name,version) {
+    const request = {version,result:{version:version ?? 1,close(){}}};
+    requests.push(request);
+    return request;
+  }},'eagler:solo-save:/savesth20',false);
+  t.mock.timers.tick(2000);
+  requests[0].onsuccess();
+  assert.equal(requests[1]?.version,2);
+  requests[1].onupgradeneeded();
+  requests[1].onsuccess();
+  assert.equal(await pending,requests[1].result);
+});
+
+test('a blocked writer returns immediately and a missing callback still times out', async t => {
+  t.mock.timers.enable({apis:['setTimeout']});
+  const key = 'eagler:multiplayer-save:/savesth15mp';
+  const request = {};
+  const blocked = claimWriterConnection({open:()=>request},key,false);
+  request.onblocked();
+  assert.equal(await blocked,null);
+  const frozen = claimWriterConnection({open:()=>({})},key,false);
+  t.mock.timers.tick(5000);
+  assert.equal(await frozen,null);
 });
 
 test('new programs in a legacy tab hold the same coordination database until the tab closes', async t => {

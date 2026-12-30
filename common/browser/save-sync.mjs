@@ -57,9 +57,10 @@ export function claimWriterConnection(factory, key, trackMigration) {
       clearTimeout(timeout);
       resolve(db);
     };
-    // A frozen holder may not even receive versionchange. Bound both the
-    // initial probe and any upgrade queued behind a previous contender.
-    const timeout = setTimeout(() => finish(null), 1500);
+    // A cold first open can take seconds even with no other tab. A known
+    // conflict still returns onblocked immediately. Bound the whole attempt
+    // if a frozen holder never receives versionchange or releases its queue.
+    const timeout = setTimeout(() => finish(null), 5000);
     function open(version) {
       let request;
       try {request = factory.open(key, version);}
