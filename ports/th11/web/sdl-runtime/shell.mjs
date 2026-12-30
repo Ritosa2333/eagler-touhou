@@ -2,6 +2,7 @@
 // Game construction, input, timing, rendering, text and sound belong to C++.
 // Mirrors th10/th20 shell.mjs and imports the shared eagler-host transport.
 import {installRuntimeInbox} from './runtime-inbox.mjs';
+import {createSaveMount} from './save-sync.mjs';
 import {installStartupBranding,finishStartupAnimation} from './startup-branding.mjs';
 import createModule from './th11-sdl.mjs';
 import {scanCodes} from './keyboard.mjs';
@@ -163,7 +164,7 @@ const epoch=Number(query.get('runtimeEpoch'));
 const emit=(event,fields={})=>parent.postMessage({protocol,game,epoch,event,...fields},location.origin);
 const $=s=>document.querySelector(s);
 let Module,core,app=0,launched=false,first=false,stopping=false,language=query.get('language')==='lang_zh-hans'?'chs':'jp',options={},music=true,musicMode='none';
-let frames=0,lastHealth=0,lastFrame=0,maxGap=0,storageSync=Promise.resolve();
+let frames=0,lastHealth=0,lastFrame=0,maxGap=0;
 function resetHealth(){lastHealth=lastFrame=frames=maxGap=0;}
 function reportHealth(ms,count){
  if(!launched||!first||document.hidden)return;
@@ -182,7 +183,9 @@ const acceptsTouch=()=>launched&&options.touchEnabled&&!document.hidden&&!stoppi
 const cancelTouches=bindOutsideTouches(document,canvas,()=>core,acceptsTouch);
 const error=reason=>{const message=reason?.stack||String(reason);const node=$('#error');if(node)node.textContent=message;emit('error',{message,error:message});console.error(reason);};
 const u32=(ptr,count)=>new Int32Array(Module.HEAPU8.buffer,ptr,count);
-const sync=(populate=false)=>{const current=storageSync.then(()=>new Promise((r,j)=>Module.FS.syncfs(populate,e=>e?j(e):r())));storageSync=current.catch(()=>{});return current;};
+export const temporarySaveVersion=1;
+const storage=createSaveMount(()=>Module,{query,game,epoch,host:parent});
+const {sync}=storage;
 const coreError=()=>{const p=core.th11_error(),end=Module.HEAPU8.indexOf(0,p);return new TextDecoder().decode(Module.HEAPU8.subarray(p,end<0?p+256:end));};
 const save=()=>{if(launched&&!core.th11_save_scores())throw Error(coreError());return sync(false);};
 async function installResources(resources=[]){return installHostResources(Module,resources,{game,emit});}
@@ -258,7 +261,9 @@ async function launch(){
  canvas.focus({preventScroll:true});core.sdl_loop_pause(1);if(!document.hidden)void resumeForegroundAudio();core.th11_loop_start();
  emit('runtime-info',{renderer:'SDL3 / WebGL2 / C++',architecture:protocol,version:runtimeBuild.version});
 }
-async function command(m){switch(m.command){
+async function command(m){
+ storage.checkCommand(m.command);
+ switch(m.command){
  case 'configure':if(launched)throw Error('不能配置正在运行的游戏');language=m.language==='lang_zh-hans'?'chs':'jp';options=normalizeOptions(m.options);music=m.music!=='none';musicMode=m.music;await installResources(m.sharedResources);await installResources(m.runtimeResources);await installResources(m.resources);if(m.runtimePack)await installRuntimePack(m.runtimePack);apply();return {};
  case 'resources':await installResources(m.resources);return {};
  case 'keyboard':if(launched&&!document.hidden&&!stopping)keyboard.event(m,!!m.down,'hosted');return {};
@@ -269,7 +274,7 @@ async function command(m){switch(m.command){
  case 'touch-controls':if(acceptsTouch())touchControls(core,options,m,Module);return {};
  case 'playback':if(!launched||options.replayViewer!==true)throw Error('请先打开录像管理器');return localReplay.command(m);
  case 'launch':await launch();return {};
- case 'sync':await save();return {};
+ case 'sync':await save();return storage.status;
  case 'list':return {files:listLocalReplayFiles(Module.FS,'/savesth11',path)};
  case 'read':return {bytes:Array.from(Module.FS.readFile('/savesth11/'+path(m.path)))};
  case 'write':{
@@ -307,7 +312,7 @@ const initialized=(async()=>{
  window.Module=Module;window.FS=Module.FS;window.core=core;
  Module.eaglerSetGameVolumes=core.eagler_game_volumes;
  observeMusicWrites(Module,core,game);
- Module.FS.mkdirTree('/savesth11');Module.FS.mount(Module.IDBFS,{},'/savesth11');await sync(true);
+ await storage.mount('/savesth11');
  Module.FS.mkdirTree('/savesth11/replay');Module.FS.symlink('/savesth11','/save');
  await mountData();
  Module.onGameFrame=(ok,ms,count)=>{
@@ -316,8 +321,8 @@ const initialized=(async()=>{
   reportHealth(ms,count);
   if(core.th11_phase()===4)void stop().catch(error);
  };
- emit('ready');
-})().catch(e=>{if(isSupersededRuntimeError(e)){console.debug('Runtime navigation superseded');return false;}error(e);throw e;});
+ emit('ready',storage.status);
+})().catch(e=>{if(isSupersededRuntimeError(e)){console.debug('Runtime navigation superseded');return false;}error(e);if(storage.temporary)return false;throw e;});
 async function mountData(){
  // eagler-touhou managed package: the retail archive arrives through the parent
  // (written to /th11.dat, which the C++ archive layer opens) and the baked font

@@ -1,4 +1,5 @@
 import {installStartupBranding,finishStartupAnimation} from './startup-branding.mjs';
+import {createSaveMount} from './save-sync.mjs';
 import createModule from './th15.mjs';
 import {createBrowserKeyboard} from './directory-keyboard.mjs';
 import {scanCodes} from './keyboard.mjs';
@@ -155,13 +156,15 @@ const runtimeBuild=/*TH15_BUILD_INFO*/{version:'development-incomplete',complete
 const game='th15',protocol='eagler-touhou/1',query=new URLSearchParams(location.search),canvas=document.querySelector('canvas'),$=s=>document.querySelector(s);
 const epoch=Number(query.get('runtimeEpoch'));
 const validEpoch=Number.isSafeInteger(epoch)&&epoch>0;
-let core,launched=false,first=false,stopping=false,options={},music=true,chain=Promise.resolve(),queue=Promise.resolve();
+let core,launched=false,first=false,stopping=false,options={},music=true,queue=Promise.resolve();
 const emit=(event,fields={})=>parent.postMessage({protocol,game,epoch,event,...fields},location.origin);
 const keyboard=createBrowserKeyboard({hostContext:{protocol,game,epoch,origin:location.origin,ready:()=>launched&&!document.hidden&&!options.netplaySpectator&&!stopping,reset:clearKeyboard,},accept:code=>!!scanCodes[code],send:(code,down)=>core?._th15_key(scanCodes[code],+down)});
 function clearKeyboard(){keyboard.clear();core?._th15_keys_clear();}
 const err=()=>{const p=core._th15_error(),end=core.HEAPU8.indexOf(0,p);return new TextDecoder().decode(core.HEAPU8.subarray(p,end<0?p+256:end));};
 const fatal=e=>{const message=e?.message||String(e);$('#error').textContent=message;core?._th15_loop_pause(1);emit('error',{error:message});};
-const sync=(populate=false)=>{const current=chain.then(()=>new Promise((r,j)=>core.FS.syncfs(populate,e=>e?j(e):r())));chain=current.catch(()=>{});return current;};
+export const temporarySaveVersion=1;
+const storage=createSaveMount(()=>core,{query,game,epoch,host:parent});
+const {sync}=storage;
 const save=()=>{if(launched&&!core._th15_save_scores())throw Error(err());return sync();};
 function closeAudio(){
  // The launcher owns the shared context. SDL owns and must disconnect its
@@ -202,7 +205,9 @@ async function installRuntimePack(pack){
  const localePath='/thcrap/th15/runtime-language.txt';core.FS.writeFile(localePath,pack.language);runtimePackFiles.push(localePath);
 }
 const localReplay=createNativeLocalReplay({core:()=>core,module:()=>core,physical:value=>'/savesth15/'+path(value),stopLoop:()=>{clearKeyboard();core._th15_loop_stop();},pauseAudio:paused=>core._th15_loop_pause(+paused),onState:playback=>emit('runtime-info',{playback}),onError:fatal});
-async function command(m){switch(m.command){
+async function command(m){
+ storage.checkCommand(m.command);
+ switch(m.command){
 case 'configure':if(launched)throw Error('不能配置正在运行的游戏');if(!['ogg','none'].includes(m.music))throw Error('不支持的音乐模式');options=m.options||{};music=m.music==='ogg';for(const r of [...(m.sharedResources||[]),...(m.runtimeResources||[]),...(m.resources||[])])await resource(r);if(m.runtimePack)await installRuntimePack(m.runtimePack);apply();return {};
 case 'resources':for(const r of m.resources||[])await resource(r);return {};
 case 'keyboard':if(launched&&!document.hidden&&!stopping)keyboard.event(m,!!m.down,'hosted');return {};
@@ -213,7 +218,7 @@ case 'touch-controls':{const t=m.controls||m;core.eaglerControls=t;if(Number.isF
 case 'thprac-mouse':{if(!options.thpracEnabled||!['down','move','up'].includes(m.type)||![m.x,m.y].every(Number.isFinite))return {};const r=canvas.getBoundingClientRect(),scale=Math.min(r.width/640,r.height/480);if(scale>0)core._th15_thprac_mouse(m.type==='down'?1:m.type==='up'?2:0,(m.x-r.left-(r.width-640*scale)/2)/scale,(m.y-r.top-(r.height-480*scale)/2)/scale);return {};}
 case 'playback':if(!launched||options.replayViewer!==true)throw Error('请先打开录像管理器');return localReplay.command(m);
 case 'launch':if(!launched){await installStartupBranding(core,{game,builtAt:(await(await fetch('./manifest.json')).json()).builtAt});let scaleOption=query.get('renderScale');if(!scaleOption)try{scaleOption=new URLSearchParams(parent.location.search).get('renderScale');}catch{}const requested=Number(scaleOption);core._th15_render_scale(renderScale(options,requested));if(!core._th15_prepare_loading())throw Error(err());$('#loading').textContent='';const startupImageAt=performance.now();performance.mark('eagler-startup-image');await new Promise(requestAnimationFrame);await new Promise(requestAnimationFrame);if(!core._th15_initialize())throw Error(err());await finishStartupAnimation(startupImageAt,frames=>core._th15_draw_startup(frames));performance.mark('eagler-startup-menu-ready');launched=true;apply();first=false;$('#loading').textContent='';core._th15_loop_start();emit('runtime-info',{renderer:'SDL3 / WebGL2 / C++',architecture:protocol,...runtimeBuild});}return {};
-case 'sync':await save();return {};
+case 'sync':await save();return storage.status;
 case 'list':return {files:listLocalReplayFiles(core.FS,'/savesth15',path)};
 case 'read':return {bytes:Array.from(core.FS.readFile('/savesth15/'+path(m.path)))};
 case 'write':{
@@ -245,7 +250,8 @@ const initialized=(async()=>{
  core=await createModule({canvas,printErr:console.error,onGameFrame(ok,ms,count){if(!ok){fatal(Error(err()));return;}ticks+=count;presents++;maxFrameMs=Math.max(maxFrameMs,ms);if(!first){first=true;last=performance.now();ticks=0;presents=0;maxFrameMs=0;emit('first-frame');}const now=performance.now();if(now-last>=1000){const p=core._th15_audio_statistics();if(p){const a=Array.from(core.HEAPU32.subarray(p>>>2,(p>>>2)+11));emit('audio-health',{ready:!!a[0],callbacks:a[1],renderedFrames:a[2],errorCode:a[3],queuedFrames:a[4],queuedMs:a[4]*1000/44100,backend:'SDL3',track:a[5],cursor:a[9],musicEnabled:music});}emit('frame-health',{fps:presents*1000/(now-last),simulationFps:ticks*1000/(now-last),maxGapMs:maxFrameMs});last=now;ticks=0;presents=0;maxFrameMs=0;}if(core._th15_phase()===4)void stop().catch(fatal);}});
  core.SDL3=core.SDL3||{};if(parent!==window&&parent.__touhouAudioContext)core.SDL3.audioContext=parent.__touhouAudioContext;
  window.Module=core;window.FS=core.FS;core.resetBrowserKeyboard=()=>keyboard.clear();
- core.FS.mkdirTree('/savesth15');core.FS.mount(core.IDBFS,{},'/savesth15');await sync(true);core.FS.mkdirTree('/savesth15/replay');core.FS.mkdirTree('/savesth15/autosave');core.FS.symlink('/savesth15','/save');
+ await storage.mount('/savesth15');
+ core.FS.mkdirTree('/savesth15/replay');core.FS.mkdirTree('/savesth15/autosave');core.FS.symlink('/savesth15','/save');
  if(!validEpoch||query.get('managedData')!=='1'||parent===window||typeof parent.__eaglerPrepareManagedRuntimeDataV1!=='function')throw Error('请从 eagler-touhou 启动此运行时');
  const {buffer}=await parent.__eaglerPrepareManagedRuntimeDataV1({game,generation:query.get('gameGeneration'),epoch});
  if(buffer.byteLength<16||buffer.byteLength>128*1024*1024)throw Error('游戏资源大小错误');
@@ -253,5 +259,5 @@ const initialized=(async()=>{
  const response=await fetch('./resources.json');if(!response.ok)throw Error('资源清单加载失败');const manifest=await response.json();
  if(manifest.schema!=='eagler-sdl-resources/1'||manifest.game!==game||!Array.isArray(manifest.resources)||manifest.resources.length!==1||manifest.resources[0]?.path!=='/fonts/cp932.bin')throw Error('资源清单无效');
  for(const r of manifest.resources)await resource(r);
- emit('ready');
-})().catch(e=>{if(e?.name==='AbortError'&&e?.message==='EAGLER_RUNTIME_SESSION_SUPERSEDED')return false;fatal(e);throw e;});
+ emit('ready',storage.status);
+})().catch(e=>{if(e?.name==='AbortError'&&e?.message==='EAGLER_RUNTIME_SESSION_SUPERSEDED')return false;fatal(e);if(storage.temporary)return false;throw e;});

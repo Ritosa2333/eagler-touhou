@@ -15,6 +15,12 @@ export function hostedRuntime(game) {
       replies.get(message.request)?.(message);
     },
   };
+  if (['th11','th15','th17','th20'].includes(game)) {
+    location.searchParams.set('saveOwner','1');
+    const owner = new AbortController();
+    parent.__eaglerSoloSaveSignalV1 = parent.__eaglerRoomSaveSignalV1 =
+      (id, session) => id === game && session === epoch ? owner.signal : null;
+  }
   async function send(command, fields = {}, expected = true) {
     const request = String(replies.size);
     const reply = Promise.withResolvers();

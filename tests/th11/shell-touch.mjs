@@ -33,10 +33,12 @@ async function harness({multiplayer=true,holdInitialization=false,holdData=false
   const document=events({hidden:false,hasFocus:()=>false,documentElement:{style:{}},body:events({style:{}}),
     querySelector:selector=>nodes[selector]??null});
   const location=new URL('http://localhost/runtime/th11/multiplayer/th11.html?runtimeEpoch='+epoch+'&managedData=1&gameGeneration=g1');
+  location.searchParams.set('saveOwner','1');
   const window=events({}),frame={isConnected:true,contentDocument:document,contentWindow:window};
   window.frameElement=frame;window.document=document;
   const initialization=gate(),data=gate();if(!holdInitialization)initialization.release();if(!holdData)data.release();
-  const parent={location,postMessage(message,origin){
+  const saveSignal=()=>new AbortController().signal;
+  const parent={location,__eaglerRoomSaveSignalV1:saveSignal,__eaglerSoloSaveSignalV1:saveSignal,postMessage(message,origin){
     assert.equal(origin,location.origin);const copy=JSON.parse(JSON.stringify(message));
     if(typeof copy.request==='string'){
       assert(!acknowledgments.some(old=>old.request===copy.request),'Duplicate command ACK');
@@ -109,7 +111,7 @@ async function harness({multiplayer=true,holdInitialization=false,holdData=false
   const dependency=async name=>{
     if(modules.has(name))return modules.get(name);
     let module;
-    if(name==='./direct-input-bridge.mjs'||name==='./runtime-inbox.mjs')
+    if(['./direct-input-bridge.mjs','./runtime-inbox.mjs','./save-sync.mjs'].includes(name))
       module=new SourceTextModule(readFileSync(resolve(commonRoot,'browser', name),'utf8'),{context,identifier:name});
     else if(['./directory-keyboard.mjs','./eagler-host.mjs','./keyboard.mjs'].includes(name))
       module=new SourceTextModule(readFileSync(resolve(runtime,name),'utf8'),{context,identifier:resolve(runtime,name)});

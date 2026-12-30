@@ -62,7 +62,7 @@ for (const selection of [...ordinary, {game: 'th11', variant: 'multiplayer'}]) {
     let holdSave = false;
     globalThis.makeModule = async options => {
       await options.instantiateWasm({}, () => {});
-      return {SDL3: {}, HEAPU8: new Uint8Array(memory.buffer), FS: {
+      return {SDL3: {}, IDBFS: {}, HEAPU8: new Uint8Array(memory.buffer), FS: {
         mkdirTree() {}, mount() {}, symlink() {}, stat() {}, writeFile() {},
         analyzePath: () => ({exists: true}),
         syncfs(populate, done) { if (populate || !holdSave) done(); else saving.resolve(done); },

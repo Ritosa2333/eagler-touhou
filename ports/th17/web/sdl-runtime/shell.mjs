@@ -1,4 +1,5 @@
 import {createBrowserKeyboard} from './directory-keyboard.mjs';
+import {createSaveMount} from './save-sync.mjs';
 import {createDirectInputBridge} from './direct-input-bridge.mjs';
 import createModule from './th17.mjs';
 import {scanCodes} from './keyboard.mjs';
@@ -11,14 +12,16 @@ const epoch=Number(query.get('runtimeEpoch')),validEpoch=Number.isSafeInteger(ep
 let configured=false;
 let roomRuntime=false;
 let roomPreview=false,roomOwned=false,runtimeLanguage='ja',saveRoot='/savesth17',launchSerial=0;
-let core,gpuMonitor,launched=false,first=false,stopping=false,options={},music=true,chain=Promise.resolve(),queue=Promise.resolve();
+let core,gpuMonitor,launched=false,first=false,stopping=false,options={},music=true,queue=Promise.resolve();
 const emit=(event,fields={})=>parent.postMessage({protocol,game,epoch,event,...((event==='first-frame'||event==='room-menu')?{launchSerial}:{}),...fields},location.origin);
 const inputActive=()=>(launched||roomPreview&&options.netplayMode!=='lan')&&!document.hidden&&!stopping;
 const keyboard=createBrowserKeyboard({hostContext:{protocol,game,epoch,origin:location.origin,ready:inputActive,reset:clearKeyboard},accept:code=>!!scanCodes[code],send:(code,down)=>core?._th17_key(scanCodes[code],+down)});
 function clearKeyboard(){invalidateTouchGeometry();keyboard.clear();core?._th17_keys_clear();}
 const err=()=>{const p=core._th17_error(),end=core.HEAPU8.indexOf(0,p);return new TextDecoder().decode(core.HEAPU8.subarray(p,end<0?p+256:end));};
 const fatal=e=>{const message=e?.message||String(e);$('#error').textContent=message;core?._th17_loop_pause(1);emit('error',{error:message});};
-const sync=(populate=false)=>{const current=chain.then(()=>new Promise((r,j)=>core.FS.syncfs(populate,e=>e?j(e):r())));chain=current.catch(()=>{});return current;};
+export const temporarySaveVersion=1;
+const storage=createSaveMount(()=>core,{query,game,epoch,host:parent});
+const {sync}=storage;
 const save=()=>{if(roomRuntime&&launched&&!options.replayViewer&&!options.netplaySpectator&&!core._th17_mp_replay_save())throw Error(err());if(launched&&!core._th17_save_scores())throw Error(err());return sync();};
 function closeAudio(){
  // The launcher owns the shared context. SDL owns and must disconnect its
@@ -207,6 +210,7 @@ default:return false;
 if(validEpoch)Object.defineProperty(window,'__eaglerDirectInputBridge',{configurable:true,
  value:createDirectInputBridge({protocol,game,epoch,origin:location.origin,ready:()=>!!core,dispatch:dispatchInput})});
 async function command(m){
+ storage.checkCommand(m.command);
  if(dispatchInput(m))return {};
  switch(m.command){
 case 'configure':{
@@ -260,7 +264,7 @@ case 'launch':
   emit('runtime-info',{renderer:'SDL3 / WebGL2 / C++ · WEB '+runtimeBuild.version.split('-sdl3-')[0],architecture:protocol,...runtimeBuild});
  }
  return {};
-case 'sync':await save();return {};
+case 'sync':await save();return storage.status;
 case 'list':return {files:listLocalReplayFiles(core.FS,saveRoot,path)};
 case 'read':return {bytes:Array.from(core.FS.readFile(saveRoot+'/'+path(m.path)))};
 case 'write':{
@@ -354,7 +358,7 @@ const initialized=(async()=>{
  window.Module=core;window.FS=core.FS;core.resetBrowserKeyboard=()=>keyboard.clear();
  roomRuntime=typeof core._th17_room_open==='function';
  saveRoot=roomRuntime?'/savesth17mp':'/savesth17';
- core.FS.mkdirTree(saveRoot);core.FS.mount(core.IDBFS,{},saveRoot);await sync(true);
+ await storage.mount(saveRoot,roomRuntime);
  core.FS.mkdirTree(saveRoot+'/replay');core.FS.symlink(saveRoot,'/save');
  if(!validEpoch||query.get('managedData')!=='1'||parent===window||typeof parent.__eaglerPrepareManagedRuntimeDataV1!=='function')throw Error('请从 eagler-touhou 启动此运行时');
  const {buffer}=await parent.__eaglerPrepareManagedRuntimeDataV1({game,generation:query.get('gameGeneration'),epoch});
@@ -363,5 +367,5 @@ const initialized=(async()=>{
  const response=await fetch('./resources.json');if(!response.ok)throw Error('资源清单加载失败');const manifest=await response.json();
  if(manifest.schema!=='eagler-sdl-resources/1'||manifest.game!==game||!Array.isArray(manifest.resources)||manifest.resources.length!==fontNames.length||new Set(manifest.resources.map(r=>r.path)).size!==fontNames.length||manifest.resources.some(r=>!fontNames.some(n=>r.path==='/fonts/'+n)))throw Error('资源清单无效');
  for(const r of manifest.resources)await resource(r);
- emit('ready',{saveRoot,roomPreview:roomRuntime,roomReturn:roomRuntime});
-})().catch(e=>{if(e?.name==='AbortError'&&e?.message==='EAGLER_RUNTIME_SESSION_SUPERSEDED')return false;fatal(e);throw e;});
+ emit('ready',{saveRoot,roomPreview:roomRuntime,roomReturn:roomRuntime,...storage.status});
+})().catch(e=>{if(e?.name==='AbortError'&&e?.message==='EAGLER_RUNTIME_SESSION_SUPERSEDED')return false;fatal(e);if(storage.temporary)return false;throw e;});

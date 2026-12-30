@@ -1,6 +1,7 @@
 // Platform shell for the upstream eagler-touhou/1 Launcher contract.
 // Game construction, input, timing, rendering, text and sound belong to C++.
 import {installRuntimeInbox} from './runtime-inbox.mjs';
+import {createSaveMount} from './save-sync.mjs';
 import {createBrowserKeyboard} from './directory-keyboard.mjs';
 import {installStartupBranding} from './startup-branding.mjs';
 import createModule from './th20-sdl.mjs';
@@ -21,8 +22,9 @@ const error=reason=>{const message=reason?.stack||String(reason);document.queryS
 const u32=(ptr,count)=>new Uint32Array(core.memory.buffer,ptr,count);
 const cstring=(text,fn)=>{const bytes=new TextEncoder().encode(text+'\0'),p=core.graphics_allocate(bytes.length);try{new Uint8Array(core.memory.buffer,p,bytes.length).set(bytes);return fn(p);}finally{core.graphics_free(p);}};
 const root=()=>'/savesth20/'+language;
-let storageSync=Promise.resolve();
-const sync=populate=>{const current=storageSync.then(()=>new Promise((resolve,reject)=>Module.FS.syncfs(populate,e=>e?reject(e):resolve())));storageSync=current.catch(()=>{});return current;};
+export const temporarySaveVersion=1;
+const storage=createSaveMount(()=>Module,{query,game,epoch,host:parent});
+const {sync}=storage;
 function relativeSave(path){
  if(typeof path!=='string'||path.length>200)throw Error('Invalid save path');
  path=path.replaceAll('\\','/').toLowerCase();
@@ -90,6 +92,7 @@ async function launch(){
  emit('runtime-info',{renderer:'SDL3 / WebGL2 / C++',architecture:'eagler-touhou/1',version:'1.0.0-sdl3'});
 }
 async function command(message){
+ storage.checkCommand(message.command);
  switch(message.command){
  case 'configure':if(launched)throw Error('Cannot configure a running game');language=message.language==='lang_zh-hans'?'chs':'jp';options=normalizeOptions(message.options);if(!['ogg','none'].includes(message.music))throw Error('Invalid music mode');Module.touhouMusicMode=message.music;Module.eaglerOptions=options;music=message.music!=='none';await installResources(message.sharedResources);await installResources(message.runtimeResources);await installResources(message.resources);if(message.runtimePack)await installRuntimePack(message.runtimePack);applyOptions();return {};
  case 'resources':await installResources(message.resources);return {};
@@ -99,7 +102,7 @@ async function command(message){
  case 'direct-touch':directTouch(core,canvas,message,{width:innerWidth,height:innerHeight});return {};
  case 'touch-controls':touchControls(core,options,message);return {};
  case 'launch':await launch();return {};
- case 'sync':await save();return {};
+ case 'sync':await save();return storage.status;
  case 'list':{const files=[];for(const dir of ['', '/replay'])for(const name of Module.FS.readdir(root()+dir)){const path=(dir+'/'+name).replace(/^\//,'');try{relativeSave(path);}catch{continue;}const full=root()+'/'+path,s=Module.FS.stat(full);if(Module.FS.isFile(s.mode)){const bytes=Module.FS.readFile(full);files.push({path,size:s.size});}}return {files};}
  case 'read':{const path=relativeSave(message.path);return {bytes:Array.from(Module.FS.readFile(root()+'/'+path))};}
  case 'write':{if(!Array.isArray(message.bytes)||message.bytes.length>16*1024*1024||message.bytes.some(b=>!Number.isInteger(b)||b<0||b>255))throw Error('Invalid save bytes');const bytes=new Uint8Array(message.bytes);Module.FS.mkdirTree(root()+'/replay');Module.FS.writeFile(root()+'/'+relativeSave(message.path),bytes);await sync(false);return {};}
@@ -126,7 +129,8 @@ const initialized=(async()=>{
  Module=await createModule({canvas,noInitialRun:true,resetBrowserKeyboard:()=>keyboard.clear(),...(audioContext?{SDL3:{audioContext}}:{}),print:console.log,printErr:console.error,
   instantiateWasm(imports,ready){return WebAssembly.instantiateStreaming(fetch('./th20-sdl.wasm'),imports).then(({instance,module})=>{core=instance.exports;ready(instance,module);return core;});}
  });
- window.Module=Module;window.FS=Module.FS;observeMusicWrites(Module,core,game);Module.FS.mkdirTree('/savesth20');Module.FS.mount(Module.IDBFS,{},'/savesth20');await sync(true);
+ window.Module=Module;window.FS=Module.FS;observeMusicWrites(Module,core,game);
+ await storage.mount('/savesth20');
  for(const lang of ['jp','chs'])Module.FS.mkdirTree('/savesth20/'+lang+'/replay');await mountData();cstring('#screen',core.sdl_canvas);
  Module.runtimePrepare=()=>!document.hidden;
  Module.runtimeFinish=(result,duration)=>{
@@ -137,5 +141,5 @@ const initialized=(async()=>{
  Module.runtimeFileChanged=()=>{if(saveTimer!==null)return;saveTimer=setTimeout(()=>{saveTimer=null;enqueue(()=>sync(false));},0);};
  Module.runtimeStopped=()=>{};Module.callMain=launch;
  window.__th20Runtime={core,Module,get app(){return app;},status,launch,stop,command};
- emit('ready');
-})().catch(e=>{if(isSupersededRuntimeError(e)){console.debug('Runtime navigation superseded');return false;}error(e);throw e;});
+ emit('ready',storage.status);
+})().catch(e=>{if(isSupersededRuntimeError(e)){console.debug('Runtime navigation superseded');return false;}error(e);if(storage.temporary)return false;throw e;});
