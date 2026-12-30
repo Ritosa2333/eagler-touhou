@@ -142,11 +142,13 @@ class _DropStart extends SocketRoomRepository {
 // Keep sending over the real connection while only this player's delivery
 // is delayed. The host can then confirm each move separately.
 class _DelayedReplies extends SocketRoomRepository {
+  late RoomChannel channel;
   Future<void>? gate;
 
   @override
   Future<RoomChannel> connect(Uri address, {required String origin}) async {
     final live = await super.connect(address, origin: origin);
+    channel = live;
     return _FilteredChannel(live, live.frames.asyncMap((frame) async {
       if (gate case final wait?) await wait;
       return frame;
@@ -1076,6 +1078,7 @@ void main() {
           await owner.leave();
         }
         final timedGame = relayGames.singleWhere((game) => game.id == 'th08');
+        final ownerSocket = _DelayedReplies();
         final timeOwner = connect(
           RoomRequest(
             game: timedGame,
@@ -1088,6 +1091,7 @@ void main() {
               unrated: false,
             ),
           ),
+          repository: ownerSocket,
         );
         await _until(timeOwner, () => timeOwner.ownsRoom, 'th08 房主入座');
         final oldGame = relayGames.singleWhere((game) => game.id == 'th10');
@@ -1118,6 +1122,27 @@ void main() {
         await _until(fullRoomGuest, () => fullRoomGuest.watching, '满房邀请转旁观');
         expect(fullRoomGuest.localSeat, isNull);
         await fullRoomGuest.leave();
+
+        // As on the web, the host can change titles in the same room.
+        // Relay moves the members and restarts the settings counter.
+        final seatId = timeGuest.snapshot!.seats[1]!.id;
+        for (final target in [oldGame, timedGame]) {
+          ownerSocket.channel.send({
+            'type': 'switch-product',
+            'product': target.multiplayerProduct,
+          });
+          for (final member in [timeOwner, timeGuest, timeViewer]) {
+            await _until(
+              member,
+              () => member.game.id == target.id && member.connected,
+              '原房转入 ${target.id}',
+            );
+            expect(member.snapshot!.seats[1]?.id, seatId);
+          }
+          expect(timeOwner.ownsRoom, isTrue);
+          expect(timeGuest.localSeat, 1);
+          expect(timeViewer.watching, isTrue);
+        }
         await timeViewer.leave();
         await _until(timeGuest, () => timeGuest.connected, 'th08 客户端加入');
         expect(timeGuest.snapshot!.timing, (rollback: true, frames: null));

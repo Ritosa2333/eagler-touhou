@@ -39,6 +39,7 @@ extension _RoomMessages on RoomController {
         }
         game = next;
         _gameStart = null;
+        _preparedGeneration = null;
         _nativePairOnly = false;
         _startRequested = false;
         _admitted = true;
@@ -173,11 +174,14 @@ extension _RoomMessages on RoomController {
     final previous = snapshot;
     final spectatorNotice =
         raw['type'] == 'spectator-start' || raw['type'] == 'spectator-waiting';
-    // Relay keeps the last serial in the lobby and increments it at start.
-    // Neither socket can reopen a finished run or rewind a newer roster.
+    // Relay preserves the run serial across a product switch but resets
+    // settingsVersion. Keep the old baseline until the new snapshot passes.
+    final product = game.multiplayerProduct;
+    final previousVersion =
+        product == _snapshotProduct ? previous?.settingsVersion : null;
     if (previous != null &&
         (updated.serial < previous.serial ||
-            (updated.settingsVersion ?? 0) < (previous.settingsVersion ?? 0) ||
+            (updated.settingsVersion ?? 0) < (previousVersion ?? 0) ||
             updated.serial == previous.serial &&
                 previous.waiting &&
                 !updated.waiting)) {
@@ -261,6 +265,7 @@ extension _RoomMessages on RoomController {
         watchReady = spectatorStart;
       }
     }
+    _snapshotProduct = product;
     _phase = RoomLive(
       snapshot: updated,
       role: nextRole,

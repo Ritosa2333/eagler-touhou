@@ -511,6 +511,64 @@ void main() {
   );
 
   const instance = 'a8f32c37-93fe-4a1f-87a8-66197e8912db';
+  test('only a product redirect can reset the settings counter', () async {
+    final (:controller, :repository) = _make();
+    final original = await _open(controller, repository);
+    var channel = original;
+    Map<String, Object?> lobby(int version, {int serial = 5}) => {
+      ..._room(seats: ['fixture-host-id', _me]),
+      'roomInstance': instance,
+      'startSerial': serial,
+      'settingsVersion': version,
+    };
+
+    _state(channel, lobby(4));
+    await _settle();
+    for (final product in ['th10mp', 'th06mp']) {
+      channel.incoming.add({
+        'type': 'room-product',
+        'product': product,
+        'code': '4157',
+        'roomInstance': instance,
+      });
+      await _settle();
+      channel = repository.channels.last;
+      // The old socket cannot supply this product's first snapshot.
+      _state(original, lobby(12));
+      _state(channel, lobby(1, serial: 4));
+      await _settle();
+      expect(controller.connected, isFalse);
+      expect(controller.snapshot!.settingsVersion, 4);
+      if (product == 'th10mp') {
+        // A retry before admission must still allow the new baseline.
+        await channel.drop();
+        controller.reconnect();
+        await _settle();
+        channel = repository.channels.last;
+      }
+      _state(channel, lobby(1));
+      await _settle();
+      expect(controller.connected, isTrue);
+      expect(controller.snapshot!.settingsVersion, 1);
+      expect(controller.localSeat, 1);
+
+      _state(channel, lobby(4));
+      _state(channel, lobby(1));
+      await _settle();
+      expect(controller.snapshot!.settingsVersion, 4);
+      await channel.drop();
+      controller.reconnect();
+      await _settle();
+      channel = repository.channels.last;
+      _state(channel, lobby(1));
+      await _settle();
+      expect(controller.connected, isFalse);
+      _state(channel, lobby(4));
+      await _settle();
+      expect(controller.connected, isTrue);
+    }
+  });
+
   test('a redirected invitation keeps the room instance through launch and handback', () async {
     final (:controller, :repository) = _make();
     final first = await _open(controller, repository);

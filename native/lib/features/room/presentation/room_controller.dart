@@ -56,6 +56,7 @@ class RoomController extends ChangeNotifier {
   // room-product redirect arrived); creation options are only sent before.
   bool _admitted = false;
   String? _roomInstance;
+  String? _snapshotProduct;
   // A connection attempt is in flight.
   bool _connecting = false;
   bool _wantWatch;
