@@ -30,15 +30,17 @@ struct DisplayCadence {
         ++frame;
         return true;
     }
-    // The browser's repaint clock does not run at the PC-98 refresh rate.
-    // Carry its fractional phase and allow up to three retraces per repaint.
-    unsigned consume_browser(std::uint64_t now_us){
+    // Retire every elapsed slot but offer ordinary play just one retrace.
+    // Keep the PC-98 phase for interpolation and the next deadline. Explicit
+    // replay and scaled practice retain their bounded catch-up.
+    unsigned consume_browser(std::uint64_t now_us,bool allow_catch_up=false){
         if(now_us<deadline())return 0;
         const auto due=(now_us-origin_us)*rate/period_numerator()+1;
         const auto elapsed=due-frame;
-        late_us=elapsed>3?(elapsed-3)*period_numerator()/rate:0;
+        const auto count=std::min<std::uint64_t>(elapsed,allow_catch_up?3:1);
+        late_us=(elapsed-count)*period_numerator()/rate;
         frame=due;
-        return static_cast<unsigned>(std::min<std::uint64_t>(elapsed,3));
+        return static_cast<unsigned>(count);
     }
     unsigned browser_subframe(std::uint64_t now_us,unsigned scale)const{
         const auto period=period_numerator();

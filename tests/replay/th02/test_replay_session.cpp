@@ -1020,20 +1020,35 @@ void original_gameplay_lock(){
     check(!cadence.consume(stall)&&cadence.deadline()==stall+17'724);
     check(cadence.consume(stall+17'724)&&full.advance(1)==1);
 
-    // Touch traffic can leave only one browser repaint for two PC-98 retraces.
-    // Normal and deliberate slow motion both keep their elapsed-time rate.
+    // Ordinary Web play retires missed slots even at 30 Hz. The old bounded
+    // catch-up advanced up to three steps on one repaint after a stall.
+    cadence.reset(start);full={};
+    auto ordinary=[&](std::uint64_t now){return full.advance(1,1,1,cadence.consume_browser(now));};
+    const auto resume=start+100'000;
+    const auto period=(cadence.period_numerator()+cadence.rate-1)/cadence.rate;
+    check(ordinary(start)==1);
+    check(ordinary(resume)==1&&cadence.late_us>0);
+    check(ordinary(resume)==0&&ordinary(resume+period)==1);
+    check(ordinary(resume+period)==0);
+    cadence.reset(start);full={};
+    for(unsigned paint=0;paint<=60;++paint){
+        const auto now=start+paint*1'000'000ull/30;
+        check(ordinary(now)==1&&ordinary(now)==0);
+    }
+
+    // Explicit replay and scaled practice still accept bounded catch-up.
     cadence.reset(start);full={};half={};full_ticks=half_ticks=0;
     for(unsigned paint=0;paint<=60;++paint){
         const auto now=start+paint*1'000'000ull/30;
-        const auto count=cadence.consume_browser(now);
-        check(count>=1&&count<=2&&!cadence.consume_browser(now));
+        const auto count=cadence.consume_browser(now,true);
+        check(count>=1&&count<=2&&!cadence.consume_browser(now,true));
         full_ticks+=full.advance(1,1,1,count);
         half_ticks+=half.advance(2,1,1,count);
     }
     check(full_ticks==113&&half_ticks==56);
     const auto browser_stall=cadence.deadline()+150'000;
-    check(cadence.consume_browser(browser_stall)==3&&cadence.late_us>0);
-    check(!cadence.consume_browser(browser_stall)&&cadence.deadline()>browser_stall);
+    check(cadence.consume_browser(browser_stall,true)==3&&cadence.late_us>0);
+    check(!cadence.consume_browser(browser_stall,true)&&cadence.deadline()>browser_stall);
 
     // 56.423 Hz remains the game clock, even when the next repaint has no
     // tick due. A scrolling background still moves on every refresh.

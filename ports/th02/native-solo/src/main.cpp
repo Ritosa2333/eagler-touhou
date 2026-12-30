@@ -3858,7 +3858,19 @@ struct HostDisplay {
     }
     bool present_if_due(HWND hwnd,App &app,std::uint64_t now){
 #if defined(__EMSCRIPTEN__) || defined(SOEW_SDL_HOST)
-        app.display_retraces=cadence.consume_browser(now);
+        const auto &speed=app.practice_tools.options;
+        const bool scaled=app.stage_scene&&!app.local_coop&&speed.rate_num()!=speed.rate_den();
+        const bool catch_up=app.replay_playback||scaled;
+        app.display_retraces=cadence.consume_browser(now,catch_up);
+#ifdef SOEW_SDL_HOST
+        // pc98::Run already granted this update. Keep the display phase for
+        // interpolation, but do not gate a second time or charge its jitter.
+        if(!catch_up){
+            app.display_retraces=1;
+            const auto due=last_frame_us+cadence.period_numerator()/cadence.rate;
+            cadence.late_us=last_frame_us&&now>due?now-due:0;
+        }
+#endif
         app.retrace_fraction=cadence.browser_subframe(now,soew::scroll_subpixels);
 #else
         if(!cadence.consume(now))return false;
