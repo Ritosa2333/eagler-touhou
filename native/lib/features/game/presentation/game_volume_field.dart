@@ -23,12 +23,15 @@ class _GameVolumeFieldState extends State<GameVolumeField> {
   int? _dragging;
   int? _pointer;
   bool _canceled = false;
+  Future<void> Function(int)? _startedSave;
 
   Future<void> _finish(double value) async {
     // Material ends a slider gesture on cancel or when scrolling wins too.
     // Keyboard and accessibility changes have no pointer to release.
+    final save = _startedSave ?? widget.save;
+    _startedSave = null;
     if (!_canceled && _pointer == null) {
-      await widget.save?.call(value.round());
+      await save?.call(value.round());
     }
     if (mounted) setState(() => _dragging = null);
   }
@@ -50,6 +53,7 @@ class _GameVolumeFieldState extends State<GameVolumeField> {
           if (_pointer != event.pointer) return;
           _pointer = null;
           _canceled = true;
+          _startedSave = null;
           setState(() => _dragging = null);
         },
         child: Slider(
@@ -57,7 +61,11 @@ class _GameVolumeFieldState extends State<GameVolumeField> {
           max: 100,
           divisions: 100,
           semanticFormatterCallback: (value) => '${value.round()}%',
-          onChangeStart: (_) => _canceled = false,
+          onChangeStart: (_) {
+            _canceled = false;
+            // A receipt may refresh the profile before this gesture ends.
+            _startedSave = widget.save;
+          },
           onChanged: widget.save == null
               ? null
               : (value) => setState(() => _dragging = value.round()),

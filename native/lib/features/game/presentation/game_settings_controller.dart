@@ -55,25 +55,39 @@ class GameSettingsController extends ChangeNotifier {
 
   /// Returns false only when the store rejected the write.
   Future<bool> save(GamePreferences settings, String name, Object value) async {
+    final visible = updated ?? settings;
     final current = name == GamePreferences.scopeKey
-        ? settings.useGlobalSettings
-        : settings.values[name];
-    if (saving || current == value) return true;
+        ? visible.useGlobalSettings
+        : visible.values[name];
+    if (saving ||
+        (current == value &&
+            visible.useGlobalSettings == settings.useGlobalSettings)) {
+      return true;
+    }
     saving = true;
     notify();
     try {
-      if (name == 'quickChatVolume' && settings.useGlobalSettings) {
+      final voice = name == 'quickChatVolume' && settings.useGlobalSettings;
+      final next = voice
+          ? await load()
+          : await store.save(
+              game,
+              name,
+              value,
+              multiplayer: multiplayer,
+              expectedGlobal: settings.useGlobalSettings,
+            );
+      if (name != GamePreferences.scopeKey &&
+          next.useGlobalSettings != settings.useGlobalSettings) {
+        if (!_disposed) updated = next;
+        return _disposed;
+      }
+      if (voice) {
         final save = saveVoice;
         if (save == null) return false;
         await save(value as int);
         return true;
       }
-      final next = await store.save(
-        game,
-        name,
-        value,
-        multiplayer: multiplayer,
-      );
       if (name == 'music' && value != 'midi') {
         unawaited(store.midi.setEnabled(false));
       }

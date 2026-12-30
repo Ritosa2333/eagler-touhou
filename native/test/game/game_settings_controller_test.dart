@@ -23,13 +23,20 @@ class _Store extends GamePreferenceStore {
     String name,
     Object value, {
     required bool multiplayer,
+    bool? expectedGlobal,
   }) {
     if (failNextSave) {
       failNextSave = false;
       throw Exception('storage unavailable');
     }
     saved.add(name);
-    return super.save(game, name, value, multiplayer: multiplayer);
+    return super.save(
+      game,
+      name,
+      value,
+      multiplayer: multiplayer,
+      expectedGlobal: expectedGlobal,
+    );
   }
 }
 
@@ -636,6 +643,59 @@ void main() {
       expect(flags.last, isFalse);
     },
   );
+
+  test(
+    'a rejected shared edit exposes the private settings for retry',
+    () async {
+      final shown = await controller.initial;
+      final name = GameToggle.pixelPerfectEnabled.name;
+      await store.save(
+        game,
+        GamePreferences.scopeKey,
+        false,
+        multiplayer: false,
+      );
+      await store.save(game, 'sfxVolume', 43, multiplayer: false);
+      expect(await controller.save(shown, name, true), isFalse);
+      final latest = controller.updated!;
+      expect(latest.useGlobalSettings, isFalse);
+      expect(latest.values['sfxVolume'], 43);
+      expect(latest.values[name], isFalse);
+      expect(await controller.save(latest, name, true), isTrue);
+      final saved = await store.load(game, multiplayer: false);
+      expect(saved.values[name], isTrue);
+      expect(saved.values['sfxVolume'], 43);
+    },
+  );
+
+  test('a stale global voice control cannot change launcher volume', () async {
+    int? voice;
+    final controller = GameSettingsController(
+      game: game,
+      multiplayer: false,
+      store: store,
+      saveVoice: (value) async => voice = value,
+    );
+    addTearDown(controller.dispose);
+    final shown = await controller.initial;
+    await store.save(game, GamePreferences.scopeKey, false, multiplayer: false);
+    expect(await controller.save(shown, 'quickChatVolume', 38), isFalse);
+    expect(voice, isNull);
+    expect(controller.updated!.useGlobalSettings, isFalse);
+    expect(
+      await controller.save(
+        controller.updated!,
+        GamePreferences.scopeKey,
+        true,
+      ),
+      isTrue,
+    );
+    expect(
+      await controller.save(controller.updated!, 'quickChatVolume', 38),
+      isTrue,
+    );
+    expect(voice, 38);
+  });
 
   test('saving an unchanged value does nothing', () async {
     final settings = await controller.initial;

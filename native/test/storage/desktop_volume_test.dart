@@ -107,6 +107,34 @@ void main() {
         });
       }
 
+      test(
+        'external volumes notify once even when no receipt fields apply',
+        () async {
+          final first = open();
+          var notifications = 0;
+          first.volumeReceipts.addListener(() => notifications++);
+          final session = first.volumeSession(
+            game,
+            multiplayer: false,
+            global: true,
+          );
+          expect(await session.prepare({}, null), baseline);
+          final editor = open();
+          await editor.save(other, 'bgmVolume', 49, multiplayer: true);
+          await editor.save(other, 'sfxVolume', 27, multiplayer: true);
+          await first.load(game, multiplayer: false);
+          expect(notifications, 0);
+          expect(await session.finish(changed, session.run), {
+            'bgmVolume': 49,
+            'sfxVolume': 27,
+          });
+          expect(notifications, 1);
+          await session.finish({}, session.run);
+          await first.load(game, multiplayer: false);
+          expect(notifications, 1);
+        },
+      );
+
       test('unrelated saves preserve edits from another launcher', () async {
         final first = open();
         final original = storage;

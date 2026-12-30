@@ -42,36 +42,50 @@ class GamePreferenceStore {
   Future<GamePreferences> load(Game game, {required bool multiplayer}) =>
       _run(() => _update(game, multiplayer, const {}));
 
+  /// An editor may still display a profile that another launcher deselected.
+  /// Return the actual profile without applying that edit if its scope changed.
   Future<GamePreferences> save(
     Game game,
     String name,
     Object value, {
     required bool multiplayer,
-  }) => _run(() => _update(game, multiplayer, {name: value}));
+    bool? expectedGlobal,
+  }) => _run(
+    () => _update(game, multiplayer, {
+      name: value,
+    }, expectedGlobal: expectedGlobal),
+  );
 
   GameVolumeSession volumeSession(
     Game game, {
     required bool multiplayer,
     required bool global,
-  }) => GameVolumeSession(
-    (changes, source, next) => _run(() async {
-      final saved = await _update(
-        game,
-        multiplayer,
-        changes,
-        volume: (global: global, source: source, next: next),
-      );
-      return {
-        for (final key in GamePreferences.volumes)
-          key: saved.values[key] as int,
-      };
-    }),
-  );
+  }) {
+    GamePreferences? observed;
+    return GameVolumeSession(
+      (changes, source, next) => _run(() async {
+        final saved = await _update(
+          game,
+          multiplayer,
+          changes,
+          volume: (global: global, source: source, next: next),
+          previous: observed,
+        );
+        observed = saved;
+        return {
+          for (final key in GamePreferences.volumes)
+            key: saved.values[key] as int,
+        };
+      }),
+    );
+  }
 
   Future<GamePreferences> _update(
     Game game,
     bool multiplayer,
     Map<String, Object> changes, {
+    bool? expectedGlobal,
+    GamePreferences? previous,
     ({bool global, String? source, String? next})? volume,
   }) async {
     // The selector, profile version and volume owner can all change in a
@@ -80,8 +94,9 @@ class GamePreferenceStore {
     final scope = GameSettingScope(_storage, game.id);
     final record = await scope.record();
     var useGlobal = record[GamePreferences.scopeKey] != false;
+    final switched = expectedGlobal != null && expectedGlobal != useGlobal;
     final requested = changes[GamePreferences.scopeKey];
-    if (requested is bool && requested != useGlobal) {
+    if (!switched && requested is bool && requested != useGlobal) {
       await scope.select(record, requested);
       useGlobal = requested;
     }
@@ -123,6 +138,22 @@ class GamePreferenceStore {
       },
     );
     final current = resolve();
+    if (switched) return current;
+
+    // Another launcher may have confirmed both fields, leaving this receipt
+    // nothing to write. Compare with this session, not the latest disk read.
+    GamePreferences finish(GamePreferences result, {bool applied = false}) {
+      if (volume == null) return result;
+      final changed =
+          previous != null &&
+          (previous.useGlobalSettings != result.useGlobalSettings ||
+              GamePreferences.volumes.any(
+                (key) => previous.values[key] != result.values[key],
+              ));
+      if (applied || changed) _volumeRevision.value++;
+      return result;
+    }
+
     final pending = GameSettingScope.fields(
       shared[GameSettingScope.volumeOwner],
     );
@@ -137,7 +168,7 @@ class GamePreferenceStore {
                   pending['title'] == game.id &&
                   pending['multiplayer'] == multiplayer &&
                   pending['profile'] == profile);
-    if (volume != null && volume.global != useGlobal) return current;
+    if (volume != null && volume.global != useGlobal) return finish(current);
     final keys = changes.keys.where((key) {
       if (!current.values.containsKey(key)) return false;
       if (volume == null) return true;
@@ -152,7 +183,7 @@ class GamePreferenceStore {
     }).toList();
     final begin = volume?.next;
     // A valid exit consumes its owner, including an exit with no changes.
-    if (keys.isEmpty && begin == null && !owns) return current;
+    if (keys.isEmpty && begin == null && !owns) return finish(current);
     final next = GamePreferences.resolve(
       game,
       multiplayer: multiplayer,
@@ -206,7 +237,6 @@ class GamePreferenceStore {
         );
       }
     }
-    if (volume != null && keys.isNotEmpty) _volumeRevision.value++;
-    return resolve();
+    return finish(resolve(), applied: keys.isNotEmpty);
   }
 }

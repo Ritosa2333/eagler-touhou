@@ -134,6 +134,83 @@ void main() {
     );
   }
 
+  for (final receiptFirst in [false, true]) {
+    testWidgets(
+      'a private drag cannot write a newly shared profile (exit first: $receiptFirst)',
+      (tester) async {
+        await preferences.save(
+          game,
+          GamePreferences.scopeKey,
+          false,
+          multiplayer: false,
+        );
+        await preferences.save(game, 'bgmVolume', 62, multiplayer: false);
+        final run = session(global: false);
+        await run.prepare({}, null);
+        final (music, _) = await openVolume(tester);
+        await tester.ensureVisible(music);
+        await tester.pumpAndSettle();
+        final drag = await tester.startGesture(tester.getCenter(music));
+        await drag.moveBy(const Offset(-22, 0));
+        await tester.pumpAndSettle();
+        final editor = GamePreferenceStore(KeyValueStore());
+        await editor.save(
+          game,
+          GamePreferences.scopeKey,
+          true,
+          multiplayer: false,
+        );
+        await editor.save(other, 'bgmVolume', 49, multiplayer: true);
+        final preview = tester.widget<Slider>(music).value;
+        if (receiptFirst) {
+          await run.finish(changed, run.run);
+          await tester.pumpAndSettle();
+          expect(tester.widget<Slider>(music).value, preview);
+        }
+        await drag.up();
+        await tester.pumpAndSettle();
+        final shared = await editor.load(other, multiplayer: true);
+        expect(shared.values['bgmVolume'], 49);
+        expect(tester.widget<Slider>(music).value, 49);
+        expect(find.byType(SnackBar), findsOneWidget);
+        final local = await editor.save(
+          game,
+          GamePreferences.scopeKey,
+          false,
+          multiplayer: false,
+        );
+        expect(local.values['bgmVolume'], 62);
+      },
+    );
+  }
+
+  testWidgets('external confirmations refresh idle fields during a drag', (
+    tester,
+  ) async {
+    final run = session();
+    expect(await run.prepare({}, null), initial);
+    final (music, effects) = await openVolume(tester);
+    await tester.ensureVisible(music);
+    await tester.pumpAndSettle();
+    final drag = await tester.startGesture(tester.getCenter(music));
+    await drag.moveBy(const Offset(-22, 0));
+    await tester.pumpAndSettle();
+    final preview = tester.widget<Slider>(music).value;
+    final editor = GamePreferenceStore(KeyValueStore());
+    await editor.save(other, 'bgmVolume', 49, multiplayer: true);
+    await editor.save(other, 'sfxVolume', 27, multiplayer: true);
+    expect(await run.finish(changed, run.run), {
+      'bgmVolume': 49,
+      'sfxVolume': 27,
+    });
+    await tester.pumpAndSettle();
+    expect(tester.widget<Slider>(music).value, preview);
+    expect(tester.widget<Slider>(effects).value, 27);
+    await drag.cancel();
+    await tester.pumpAndSettle();
+    expect(tester.widget<Slider>(music).value, 49);
+  });
+
   testWidgets('an open settings page reflects the accepted exit fields', (
     tester,
   ) async {
