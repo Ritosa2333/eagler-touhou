@@ -7,7 +7,9 @@ import {authoredSourcesPlugin} from './authored-sources.mjs';
 import {test, beforeAll as before, afterAll as after, vi} from 'vitest';
 import assert from 'node:assert/strict';
 import {createHash} from 'node:crypto';
-import {mkdir, mkdtemp, rm} from 'node:fs/promises';
+import {mkdir, mkdtemp, rm, writeFile} from 'node:fs/promises';
+import {execFileSync} from 'node:child_process';
+import {resolveBunExecutable} from '../../host/lib/bun-environment.mjs';
 import {resolve} from 'node:path';
 import {fileURLToPath, pathToFileURL} from 'node:url';
 import {build} from 'esbuild';
@@ -325,6 +327,23 @@ test('published experimental games and multiplayer runtimes require the visibili
     assert.deepEqual([...visible].sort(), [...regular, ...(testBuild ? products : [])].sort());
     service.dispose();
   }
+});
+
+test('local manifest types retain the selected game and its room capabilities', async () => {
+  const source = resolve(work, 'local-catalog.mts');
+  await writeFile(source, `
+    import {createLocalProductManifest, PRODUCT_GAMES} from '../../src/contracts/product-catalog.mts';
+    const games = createLocalProductManifest().games;
+    const catalog: typeof PRODUCT_GAMES = games;
+    const number: '17' = games.th17.number;
+    const room: typeof PRODUCT_GAMES.th17.multiplayerRuntime = games.th17.multiplayerRuntime;
+    const wait: true = games.th11.multiplayer.waitOnInputLoss;
+    // @ts-expect-error TH20 has no multiplayer entry.
+    games.th20.multiplayerRuntime;
+  `);
+  execFileSync(resolveBunExecutable(), ['--bun', 'run', 'tsc', '--noEmit', '--strict', '--skipLibCheck',
+    '--allowImportingTsExtensions', '--module', 'nodenext', '--target', 'es2022', source],
+  {cwd: project, stdio: 'inherit'});
 });
 
 test('an invalid site manifest leaves the local catalog available for browsing', async () => {
