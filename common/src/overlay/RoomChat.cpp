@@ -6,6 +6,7 @@
 #include <SDL3/SDL.h>
 #include <imgui_internal.h>
 #ifndef __EMSCRIPTEN__
+#include "RoomRestartPanel.hpp"
 #include <eagler/input/LauncherKeyboard.hpp>
 #ifdef EAGLER_NATIVE_TOUCH
 #include <eagler/input/NativeTouch.hpp>
@@ -38,6 +39,10 @@ std::optional<std::pair<SDL_TouchID, SDL_FingerID>> finger;
 std::optional<SDL_MouseID> mouse;
 std::string font;
 ChatComposer composer;
+#ifndef __EMSCRIPTEN__
+detail::RoomRestartPanel restart;
+std::uint16_t voteHeld = 0;
+#endif
 HudRect canvas;
 ChatHudHitboxes hits;
 RoomChatLayout layout{};
@@ -219,6 +224,9 @@ bool HitsChat(float x, float y) {
 }
 
 void CancelInput() {
+#ifndef __EMSCRIPTEN__
+    restart.CancelInput();
+#endif
     nav.held = nav.pressed = 0;
     finger.reset();
     mouse.reset();
@@ -350,6 +358,9 @@ void Draw(bool showReplayWarning) {
         draw.PopClipRect();
     }
     if (waitingForPeer) DrawPeerWait();
+#ifndef __EMSCRIPTEN__
+    restart.Draw(canvas,scale,overlay.BoldFont(),waitingForPeer,expanded || selecting);
+#endif
     if (showReplayWarning) DrawReplayWarning();
     if (!chatAvailable) return;
     if (selecting) {
@@ -386,6 +397,16 @@ void ShowReplayNotice(int slot, ReplayAction action, const std::string& fallback
 }
 
 }
+
+#ifndef __EMSCRIPTEN__
+void SetRoomRestartVote(RoomRestartVote vote) {
+    restart.Set(std::move(vote),RoomLocale);
+}
+
+std::optional<RoomRestartBallot> TakeRoomRestartBallot() {
+    return restart.Take();
+}
+#endif
 
 void SetReplayOverwrite(int slot, const std::string& fallbackFont, int locale) {
     ShowReplayNotice(slot,ConfirmOverwrite,fallbackFont,locale);
@@ -465,6 +486,10 @@ void ClearRoomPeerLinks() {
 }
 
 void DetachRoomChat() {
+#ifndef __EMSCRIPTEN__
+    restart = {};
+    voteHeld = 0;
+#endif
     nav = {};
     transport = {};
     font.clear();
@@ -502,7 +527,11 @@ void DrawRoomHud(SDL_Window* owner, int x, int y, int width, int height, bool sh
     if (replayNotice.until && SDL_GetTicks() >= replayNotice.until) replayNotice = {};
     const bool warningVisible = showReplayWarning && (replayNotice.hint ||
         (replayWarning && (!replayWarningUntil || SDL_GetTicks() < replayWarningUntil)));
-    if (font.empty() || (!chatAvailable && !matchStats && !waitingForPeer && !warningVisible)) return;
+    bool visible = chatAvailable || matchStats || waitingForPeer || warningVisible;
+#ifndef __EMSCRIPTEN__
+    visible |= restart.Visible();
+#endif
+    if (font.empty() || !visible) return;
     // Retry once on each new window or GL context. The room can stay
     // attached across recreation, but its old pointer captures cannot.
     if (host.Window() != owner || !host.Current()) {
@@ -512,6 +541,9 @@ void DrawRoomHud(SDL_Window* owner, int x, int y, int width, int height, bool sh
         std::string glyphs = "观战回房输入消息发送常用全部登录后可自由发言选择线路直连抖动丢包切换失败继续使用系统当前已至请稍后再试…→";
         glyphs += waitText;
         glyphs += leaveText;
+#ifndef __EMSCRIPTEN__
+        detail::RoomRestartPanel::AppendGlyphs(glyphs);
+#endif
         for (const auto* message : fullSlotPreview) glyphs += message;
         for (const auto* message : fullSlotMessages) glyphs += message;
         for (const auto* message : busySlotMessages) glyphs += message;
@@ -534,10 +566,29 @@ void DrawRoomHud(SDL_Window* owner, int x, int y, int width, int height, bool sh
 }
 
 bool RoomMenuOpen() {
+#ifndef __EMSCRIPTEN__
+    if (restart.WantsInput()) return true;
+#endif
     return ready && chatAvailable && (expanded || selecting);
 }
 
 std::uint16_t FilterRoomMenuInput(std::uint16_t held, RoomMenuBindings bindings) {
+#ifndef __EMSCRIPTEN__
+    if (restart.WantsInput() && !expanded && !selecting) {
+        // The HUD can arrive before chat or the first rendered frame. Own
+        // local input immediately, but require a visible, released button.
+        nav.keys = bindings;
+        const auto previous = std::exchange(nav.previous,held);
+        nav.held = nav.pressed = 0;
+        nav.active = false;
+        voteHeld = held;
+        restart.Navigate(held,held & ~previous,bindings);
+        return 0;
+    }
+    // A held choice must not become a shot, a chat action or a menu cancel.
+    voteHeld &= held;
+    held &= ~voteHeld;
+#endif
     if (!ready || !chatAvailable) return held;
     nav.keys = bindings;
     const auto previous = std::exchange(nav.previous,held);
@@ -567,8 +618,18 @@ std::uint16_t FilterRoomMenuInput(std::uint16_t held, RoomMenuBindings bindings)
 
 bool HandleRoomChatEvent(const SDL_Event& event) {
     auto* window = host.Window();
-    if (!ready || !window || (!chatAvailable && !waitingForPeer && !finger && !mouse)) return false;
+    if (!ready || !window) return false;
     const auto id = SDL_GetWindowID(window);
+    bool active = chatAvailable || waitingForPeer || finger || mouse;
+#ifndef __EMSCRIPTEN__
+    if ((event.type == SDL_EVENT_WINDOW_FOCUS_GAINED && event.window.windowID == id) ||
+        event.type == SDL_EVENT_DID_ENTER_FOREGROUND) restart.Focus(true);
+    if ((event.type == SDL_EVENT_WINDOW_FOCUS_LOST && event.window.windowID == id) ||
+        event.type == SDL_EVENT_WILL_ENTER_BACKGROUND) restart.Focus(false);
+    active |= restart.Visible();
+    if (expanded || selecting) restart.Disarm();
+#endif
+    if (!active) return false;
     if ((event.type == SDL_EVENT_WINDOW_FOCUS_LOST && event.window.windowID == id) ||
         event.type == SDL_EVENT_WILL_ENTER_BACKGROUND) {
         selecting.reset();
@@ -645,6 +706,14 @@ bool HandleRoomChatEvent(const SDL_Event& event) {
         const float x = event.tfinger.x * width, y = event.tfinger.y * height;
         const auto contact = std::pair{event.tfinger.touchID,event.tfinger.fingerID};
         if (event.type == SDL_EVENT_FINGER_DOWN && !finger && !mouse && (OpenRouteAt(x,y) || HitsChat(x,y))) finger = contact;
+#ifndef __EMSCRIPTEN__
+        if (event.type == SDL_EVENT_FINGER_DOWN && !finger && !mouse && restart.BeginPointer(x,y)) finger = contact;
+        const bool up = event.type == SDL_EVENT_FINGER_UP || event.type == SDL_EVENT_FINGER_CANCELED;
+        if (finger == contact && restart.UpdatePointer(x,y,up,event.type == SDL_EVENT_FINGER_CANCELED)) {
+            if (up) finger.reset();
+            return true;
+        }
+#endif
         if (finger != contact) return false;
         SDL_Event pointer{};
         if (event.type == SDL_EVENT_FINGER_MOTION) {
@@ -667,6 +736,9 @@ bool HandleRoomChatEvent(const SDL_Event& event) {
         const auto& move = event.motion;
         if (finger || move.windowID != id || move.which == SDL_TOUCH_MOUSEID ||
             (mouse && mouse != move.which)) return false;
+#ifndef __EMSCRIPTEN__
+        if (mouse && restart.UpdatePointer(move.x,move.y,false)) return true;
+#endif
         overlay.HandleEvent(event);
         return mouse.has_value() || HitsChat(move.x,move.y);
     }
@@ -676,6 +748,14 @@ bool HandleRoomChatEvent(const SDL_Event& event) {
             return false;
         if (mouse && mouse != button.which) return false;
         if (event.type == SDL_EVENT_MOUSE_BUTTON_DOWN && !mouse && (OpenRouteAt(button.x,button.y) || HitsChat(button.x,button.y))) mouse = button.which;
+#ifndef __EMSCRIPTEN__
+        if (event.type == SDL_EVENT_MOUSE_BUTTON_DOWN && !mouse && restart.BeginPointer(button.x,button.y)) mouse = button.which;
+        const bool up = event.type == SDL_EVENT_MOUSE_BUTTON_UP;
+        if (mouse && restart.UpdatePointer(button.x,button.y,up)) {
+            if (up) mouse.reset();
+            return true;
+        }
+#endif
         const bool owned = mouse.has_value();
         if (event.type == SDL_EVENT_MOUSE_BUTTON_UP) mouse.reset();
         overlay.HandleEvent(event);

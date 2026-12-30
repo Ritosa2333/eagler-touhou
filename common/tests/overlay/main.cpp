@@ -2,6 +2,7 @@
 #include "Scenario.hpp"
 #ifndef PROBE_BASELINE
 #include <eagler/overlay/RoomChat.hpp>
+#include <eagler/overlay/RoomRestartVote.hpp>
 #include <eagler/overlay/RoomChatTransport.hpp>
 #endif
 #include <GLES3/gl3.h>
@@ -147,6 +148,166 @@ void replayWarnings(const char* font) {
     DetachRoomChat();
     SDL_ResetHint(SDL_HINT_PREFERRED_LOCALES);
 }
+
+void restartVote(const char* font) {
+    using namespace eagler::overlay;
+    bool connected=false;
+    AttachRoomChat({[&](RoomChatView& view) {view.round=7;return connected;},{}},
+        font,RoomChatLayout::Cooperative);
+    const auto id=SDL_GetWindowID(window);
+    constexpr RoomMenuBindings keys{0x10,0x20,0x40,0x80,0x1001,0xa};
+    auto step=[&](std::uint16_t held) {return FilterRoomMenuInput(held,keys);};
+    auto draw=[] {
+        glViewport(0,0,960,540);
+        glClearColor(0,0,0,1);
+        glClear(GL_COLOR_BUFFER_BIT);
+        DrawRoomHud(window,160,30,640,480);
+    };
+    auto pixels=[&] {
+        draw();
+        std::vector<unsigned char> area(336*110*4);
+        glReadPixels(312,540-30-132,336,110,GL_RGBA,GL_UNSIGNED_BYTE,area.data());
+        return area;
+    };
+    auto start=[](const char* key,bool canVote=true,int locale=1) {
+        SetRoomRestartVote({key,"voting",0,2,SDL_GetTicks()+20000,canVote,locale});
+    };
+    auto event=[&](SDL_EventType type) {
+        SDL_Event e{};
+        e.type=type;
+        e.window.windowID=id;
+        return HandleRoomChatEvent(e);
+    };
+    auto alt=[&] {
+        SDL_Event e{};
+        e.type=SDL_EVENT_KEY_UP;
+        e.key.windowID=id;
+        e.key.scancode=SDL_SCANCODE_LALT;
+        check(HandleRoomChatEvent(e),"vote blocked chat");
+    };
+    auto touch=[&](SDL_EventType type, float x, float y=130) {
+        SDL_Event e{};
+        e.type=type;
+        e.tfinger.windowID=id;
+        e.tfinger.touchID=2;
+        e.tfinger.fingerID=5;
+        e.tfinger.x=x/960;
+        e.tfinger.y=y/540;
+        return HandleRoomChatEvent(e);
+    };
+    auto submitted=[](const char* name,bool accept) {
+        auto result=TakeRoomRestartBallot();
+        check(result && result->id==name && result->accept==accept &&
+              !TakeRoomRestartBallot(),"missing or repeated restart choice");
+    };
+    // No chat/peer sample, and a vote arrives during a held game action.
+    check(step(1)==1,"vote capture before request");
+    start("first");
+    check(step(1)==0 && !TakeRoomRestartBallot(),"input leaked before first draw");
+    draw();
+    check(RoomMenuOpen() && step(1)==0 && !TakeRoomRestartBallot(),"held restart auto-accepted");
+    step(0);
+    check(step(1)==0,"mapped confirm leaked");
+    submitted("first",true);
+    start("first");
+    check(!RoomMenuOpen() && step(1)==0 && step(0)==0 && step(1)==1 &&
+          !TakeRoomRestartBallot(),"same vote rearmed or leaked held game input");
+    start("second");
+    draw();
+    check(step(1)==0 && !TakeRoomRestartBallot(),"held confirm crossed vote id");
+    step(0);
+    check(!step(keys.right) && !step(0) && !step(0x1000),"direction leaked");
+    submitted("second",false);
+    start("third");
+    draw();
+    step(0);
+    check(!step(0x8),"mapped cancel leaked");
+    submitted("third",false);
+    start("focus");
+    draw();
+    step(0);
+    event(SDL_EVENT_WINDOW_FOCUS_LOST);
+    step(0);
+    check(!step(1) && !TakeRoomRestartBallot(),"unfocused vote");
+    event(SDL_EVENT_WINDOW_FOCUS_GAINED);
+    draw();
+    check(!step(1) && !TakeRoomRestartBallot(),"held vote after refocus");
+    step(0);
+    check(!step(3) && !TakeRoomRestartBallot(),"conflicting vote inputs");
+    step(0);
+    check(touch(SDL_EVENT_FINGER_DOWN,400) && touch(SDL_EVENT_FINGER_CANCELED,400) &&
+          !TakeRoomRestartBallot(),"cancelled finger submitted");
+    check(touch(SDL_EVENT_FINGER_DOWN,400) && touch(SDL_EVENT_FINGER_UP,560) &&
+          !TakeRoomRestartBallot(),"sliding across choices voted");
+    check(touch(SDL_EVENT_FINGER_DOWN,400),"capture vote finger");
+    start("next");
+    draw();
+    check(touch(SDL_EVENT_FINGER_UP,400) && !TakeRoomRestartBallot(),"old touch changed vote");
+    check(touch(SDL_EVENT_FINGER_DOWN,560) && touch(SDL_EVENT_FINGER_UP,560),"touch decline");
+    submitted("next",false);
+    start("observer",false);
+    draw();
+    step(0);
+    check(!RoomMenuOpen() && step(1)==1 && !touch(SDL_EVENT_FINGER_DOWN,400) &&
+          !TakeRoomRestartBallot(),"observer can vote or loses controls");
+    connected=true;
+    start("chat");
+    draw();
+    step(0);
+    check(touch(SDL_EVENT_FINGER_DOWN,400),"vote before chat");
+    alt();
+    touch(SDL_EVENT_FINGER_UP,400);
+    check(!TakeRoomRestartBallot(),"chat inherited a pending vote");
+    draw();
+    step(1);
+    alt();
+    draw();
+    check(!step(1) && !TakeRoomRestartBallot(),"held chat input voted");
+    step(0);
+    SetWaitingForPeer(true);
+    draw();
+    check(touch(SDL_EVENT_FINGER_DOWN,614,79),"wait exit hidden by vote");
+    draw();
+    check(touch(SDL_EVENT_FINGER_UP,614,79),"wait exit release");
+    draw();
+    check(TakeRoomReturnRequest() && !TakeRoomRestartBallot(),"vote stole wait exit");
+    SetWaitingForPeer(false);
+    connected=false;
+    start("ui");
+    draw();
+    const auto english=pixels();
+    start("ui",true,0);
+    const auto chinese=pixels();
+    start("ui",true,2);
+    const auto japanese=pixels();
+    check(chinese!=english && japanese!=english && chinese!=japanese,"vote locale");
+    check(touch(SDL_EVENT_FINGER_DOWN,400) && touch(SDL_EVENT_FINGER_UP,400),"touch accept");
+    submitted("ui",true);
+    auto status=[&](const char* state) {
+        SetRoomRestartVote({"ui",state,2,2,SDL_GetTicks()+3000,false});
+        check(!RoomMenuOpen() && !TakeRoomRestartBallot(),"status captured a vote");
+        return pixels();
+    };
+    const auto countdown=status("countdown"), rejected=status("rejected"),
+               expired=status("expired"), cancelled=status("cancelled");
+    SetRoomRestartVote({});
+    const auto blank=pixels();
+    check(countdown!=blank && rejected!=blank && expired!=blank && cancelled!=blank &&
+          rejected!=expired && rejected!=cancelled && cancelled!=expired &&
+          countdown!=rejected && countdown!=expired && countdown!=cancelled,"restart outcome missing");
+    start("late");
+    draw();
+    step(0);
+    SetRoomRestartVote({"late","voting",0,2,SDL_GetTicks(),true});
+    check(!RoomMenuOpen() && !touch(SDL_EVENT_FINGER_DOWN,400) && !TakeRoomRestartBallot(),"late vote");
+    start("cleanup");
+    draw();
+    step(0);
+    step(1);
+    DetachRoomChat();
+    check(!RoomMenuOpen() && !TakeRoomRestartBallot() && step(1)==1,"ballot survived detach");
+}
+
 
 void roomRecreation(const char* font) {
     using namespace eagler::overlay;
@@ -327,6 +488,7 @@ int main(int argc, char** argv) try {
     matchSamples();
     roomRecreation(argv[3]);
     replayWarnings(argv[3]);
+    restartVote(argv[3]);
     result["chatRecreated"]=true;
 #endif
     check(ImGui::GetCurrentContext()==previous,"sentinel lost");
