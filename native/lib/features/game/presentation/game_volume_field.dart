@@ -1,3 +1,4 @@
+import 'package:flutter/gestures.dart';
 import 'package:material_ui/material_ui.dart';
 
 const gameSettingsFieldPadding = EdgeInsetsDirectional.fromSTEB(48, 0, 16, 0);
@@ -20,26 +21,48 @@ class GameVolumeField extends StatefulWidget {
 
 class _GameVolumeFieldState extends State<GameVolumeField> {
   int? _dragging;
+  int? _pointer;
+  bool _canceled = false;
+
+  Future<void> _finish(double value) async {
+    // Material ends a slider gesture on cancel or when scrolling wins too.
+    // Keyboard and accessibility changes have no pointer to release.
+    if (!_canceled && _pointer == null) {
+      await widget.save?.call(value.round());
+    }
+    if (mounted) setState(() => _dragging = null);
+  }
 
   @override
   Widget build(BuildContext context) {
     final value = _dragging ?? widget.value;
     final slider = Semantics(
       label: widget.label,
-      child: Slider(
-        value: value.toDouble(),
-        max: 100,
-        divisions: 100,
-        semanticFormatterCallback: (value) => '${value.round()}%',
-        onChanged: widget.save == null
-            ? null
-            : (value) => setState(() => _dragging = value.round()),
-        onChangeEnd: widget.save == null
-            ? null
-            : (value) async {
-                await widget.save?.call(value.round());
-                if (mounted) setState(() => _dragging = null);
-              },
+      child: Listener(
+        onPointerDown: (event) {
+          if (_pointer != null || event.buttons != kPrimaryButton) return;
+          _pointer = event.pointer;
+        },
+        onPointerUp: (event) {
+          if (_pointer == event.pointer) _pointer = null;
+        },
+        onPointerCancel: (event) {
+          if (_pointer != event.pointer) return;
+          _pointer = null;
+          _canceled = true;
+          setState(() => _dragging = null);
+        },
+        child: Slider(
+          value: value.toDouble(),
+          max: 100,
+          divisions: 100,
+          semanticFormatterCallback: (value) => '${value.round()}%',
+          onChangeStart: (_) => _canceled = false,
+          onChanged: widget.save == null
+              ? null
+              : (value) => setState(() => _dragging = value.round()),
+          onChangeEnd: widget.save == null ? null : _finish,
+        ),
       ),
     );
     final amountStyle = DefaultTextStyle.of(context).style
