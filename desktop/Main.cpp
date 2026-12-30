@@ -49,6 +49,7 @@ void sdl_game_close();
 void sdl_loop_start(Application*);
 bool sdl_desktop_frame();
 const char* sdl_error();
+const char* sdl_audio_open_error();
 int sdl_loop_tick(Application*,double,u32);
 void sdl_music_enabled(u32);
 void sdl_ogg_decode_mode(u32);
@@ -512,6 +513,8 @@ int main(int argc,char** argv){
         }
         if(!write_frame_times(times))exit_code=1;
     }
+    if(const char* error=sdl_audio_open_error();exit_code&&*error)
+        SDL_LogError(SDL_LOG_CATEGORY_APPLICATION,"%s",error);
     sdl_game_close();
 #ifdef __ANDROID__
     android_lifecycle.Stop();
