@@ -386,6 +386,7 @@ export declare const PRODUCT_GAMES: Readonly<{
         }>;
         replay: Readonly<{
             prefix: "th8";
+            webMultiplayerExtensions: readonly ["rpyx"];
         }>;
         multiplayerRuntime: "./runtime/th08/multiplayer/th08.html";
         multiplayer: Readonly<{
@@ -700,6 +701,7 @@ export declare const PRODUCT_GAMES: Readonly<{
         }>;
         replay: Readonly<{
             prefix: "th11";
+            webMultiplayerExtensions: readonly ["rpy"];
         }>;
         multiplayerRuntime: "./runtime/th11/multiplayer/th11.html";
         multiplayer: Readonly<{
@@ -801,6 +803,7 @@ export declare const PRODUCT_GAMES: Readonly<{
         }>;
         replay: Readonly<{
             prefix: "th12";
+            webExtensions: readonly ["rpy"];
         }>;
         multiplayerRuntime: "./runtime/th12/multiplayer/th12.html";
         multiplayer: Readonly<{
@@ -934,7 +937,7 @@ export declare const PRODUCT_GAMES: Readonly<{
         support: Readonly<{highRefreshRate: false; sourceRepository: string}>;
         package: Readonly<{dataFileId:"game-data";dataTarget:"/th14.dat";rawDataImport:Readonly<{fileNames:readonly string[]}>;
             musicSourceDirectories:Readonly<{ogg:"music"}>;musicMounts:Readonly<{ogg:"/music"}>}>;
-        replay: Readonly<{prefix: "th14"; folders: false}>;
+        replay: Readonly<{prefix: "th14"; webMultiplayerExtensions: readonly ["rpyx"]; folders: false}>;
         multiplayerRuntime: "./runtime/th14/multiplayer/th14.html";
         multiplayer: Readonly<{titleKey:"game.title.th14mp";gameplay:"cooperative";challengeKeepBullets:true;
             playerCounts:readonly [2,3];difficulties:readonly ["Easy","Normal","Hard","Lunatic","Extra"];
@@ -1051,7 +1054,7 @@ export declare const PRODUCT_GAMES: Readonly<{
         touchFire:Readonly<{mode:"toggle";labelKey:"touch.tapToggle"}>;
         support:Readonly<{highRefreshRate:false;sourceRepository:string;adaptationNotice:"early-test"}>;
         package:Readonly<{dataFileId:"game-data";dataTarget:"/th16.dat";musicSourceDirectories:Readonly<{ogg:"bgm-ogg"}>;musicMounts:Readonly<{ogg:"/bgm-ogg"}>;rawDataImport:Readonly<{fileNames:readonly string[]}>}>;
-        replay:Readonly<{prefix:"th16"; folders: false}>;
+        replay:Readonly<{prefix:"th16"; webExtensions: readonly ["rpy"]; folders: false}>;
         features:Readonly<{thprac:false;languages:false;focusHitbox:false}>;
     }>;
     th17: Readonly<{
@@ -1122,7 +1125,7 @@ export declare const PRODUCT_GAMES: Readonly<{
         touchFire:Readonly<{mode:"toggle";labelKey:"touch.tapToggle"}>;
         support:Readonly<{highRefreshRate:false;sourceRepository:string}>;
         package:Readonly<{dataFileId:"game-data";dataTarget:"/th19.dat";rawDataImport:Readonly<{fileNames:readonly string[]}>;musicSourceDirectories:Readonly<{ogg:"music"}>;musicMounts:Readonly<{ogg:"/music"}>}>;
-        replay:Readonly<{prefix:"th19"; folders: false}>;multiplayerRuntime:"./runtime/th19/multiplayer/th19.html";
+        replay:Readonly<{prefix:"th19"; webExtensions: readonly ["rpy"]; folders: false}>;multiplayerRuntime:"./runtime/th19/multiplayer/th19.html";
         multiplayer:Readonly<MultiplayerProductConfig>;
         features:Readonly<{thprac:false;languages:false;focusHitbox:false}>;
     }>;
@@ -1175,6 +1178,7 @@ export declare const PRODUCT_GAMES: Readonly<{
         }>;
         replay: Readonly<{
             prefix: "th20";
+            webExtensions: readonly ["rpy"];
             folders: false;
         }>;
         features: Readonly<{

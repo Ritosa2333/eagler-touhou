@@ -329,6 +329,25 @@ test('TH05 multiplayer rejects mixed ZIP formats before writing and retries in i
   assert.deepEqual([...f.stored], [['replay/A/th05mp_01.rpy', [1]], ['replay/A/th05mp_ud0000.rpy', [2]]]);
 });
 
+for (const [product, name, foreign] of [
+  ['th08mp', 'th8_01.rpyx', 'th8_02.rpy'], ['th11mp', 'th11_01.rpy', 'th11_02.rpyx'],
+  ['th12mp', 'th12_mp_01.rpy', 'th12_mp_02.rpyx'], ['th14mp', 'th14mp_01.rpyx', 'th14mp_02.rpy'],
+  ['th16', 'th16_01.rpy', 'th16_02.rpyx'], ['th19mp', 'th19_01.rpy', 'th19_02.rpyx'],
+  ['th20', 'th20_01.rpy', 'th20_02.rpyx'],
+]) {
+  test(`${product} checks single and archived files against the same Web formats`, async () => {
+    const {zipSync} = await import('fflate');
+    const f = fixture({product});
+    const data = Uint8Array.of(5);
+    const send = (file, bytes) => f.actions.importFile('replay', new File([bytes], file), product);
+    await assert.rejects(send(foreign, data), /file.chooseReplay/);
+    await assert.rejects(send('mixed.zip', zipSync({[name]: data, [foreign]: data})), /file.chooseReplay/);
+    assert.equal(f.events.some(event => event.startsWith('write:')), false);
+    await send('backup.zip', zipSync({[name]: data}));
+    assert.deepEqual([...f.stored], [['replay/' + name, [5]]]);
+  });
+}
+
 for (const product of ['th02', 'th02mp', 'th075', 'th075mp']) {
   test(`${product} routes same-name .rep imports before the first write and retries a truncated ZIP`, async () => {
     const {zipSync} = await import('fflate');
