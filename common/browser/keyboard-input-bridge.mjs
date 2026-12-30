@@ -27,10 +27,11 @@ export function createKeyboardInputBridge({target=globalThis,protocol,game,epoch
     }
     return next;
   }
-  function apply(events) {
+  // Clearing a mapper or retiring a profile generates synthetic releases.
+  function apply(events,source='reset') {
     if(!Array.isArray(events)||events.some(e=>!e||typeof e.code!=='string'||!e.code||typeof e.down!=='boolean'||typeof e.key!=='string'||!Number.isInteger(e.keyCode)||!Number.isInteger(e.location)))
       throw Error('Invalid canonical keyboard transitions');
-    for(const event of events){if(event.down)held.add(event.code);else held.delete(event.code);dispatch(event,event.down);}
+    for(const event of events){if(event.down)held.add(event.code);else held.delete(event.code);dispatch(event,event.down,source);}
   }
   let lastProfile;
   function currentProfile(){const next=profile();if(lastProfile!==undefined&&lastProfile!==next){const owner=mapper();if(owner)apply(owner.clear());gamepadMapper()?.clear();}lastProfile=next;return next;}
@@ -45,7 +46,7 @@ export function createKeyboardInputBridge({target=globalThis,protocol,game,epoch
       location:Number(raw.location)||0,repeat:!!raw.repeat,altKey:!!raw.altKey,metaKey:!!raw.metaKey,ctrlKey:!!raw.ctrlKey,
       launcherOwnsFocus:editing},!!down,source,currentProfile());
     if(events===null)return false;
-    apply(events);return true;
+    apply(events,source==='physical'?'physical':'virtual');return true;
   }
   const bridge=Object.freeze({schema,protocol,game,epoch,origin,event,
     profile:currentProfile,
