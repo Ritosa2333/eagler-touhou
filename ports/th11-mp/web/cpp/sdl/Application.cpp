@@ -913,9 +913,17 @@ u32 sample_controller(){
 #endif
     return keys;
 }
+#ifdef TH11_MULTIPLAYER
+bool local_result_menu(){
+    return app.multiplayer_local_results&&app.session.state.phase==GameSessionPhase::game_over;
+}
+#endif
 touhou::input::TouchState touch_state(){
     touhou::input::TouchState s;auto& session=app.session;
 #ifdef TH11_MULTIPLAYER
+    // Each seat and finished spectator navigates its own menu. The last
+    // network frame may still describe an ending or a read-only viewer.
+    if(local_result_menu())return s;
     if(app.multiplayer_world&&app.multiplayer_touch_valid)return app.multiplayer_touch_frontier;
     if(app.multiplayer_world||app.netplay.ReadOnly()||session.state.phase==GameSessionPhase::game_over)
         return app.multiplayer_touch_state();
@@ -980,7 +988,7 @@ void cancel_touch(){
 }
 void poll_input_events(){
 #ifdef TH11_NATIVE_ROOM
-    if(eagler::touch::SetGameState(app.session.state.replay||app.netplay.ReadOnly(),false,false))cancel_touch();
+    if(eagler::touch::SetGameState(app.session.state.replay||app.netplay.ReadOnly(),false,false,local_result_menu()))cancel_touch();
 #endif
     SDL_Event event;while(SDL_PollEvent(&event)){
 #ifndef __EMSCRIPTEN__
