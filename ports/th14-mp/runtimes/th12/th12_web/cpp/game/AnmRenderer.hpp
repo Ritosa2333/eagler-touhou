@@ -46,7 +46,7 @@ private:
     std::vector<AnmVertex> vertices;
     u32 texture_handle=~0u,blend_mode=~0u,filter=~0u;
     const AnmSprite* uv_sprite=nullptr;Matrix4 cached_uv{};
-    void material(const AnmVm& vm);
+    void material(const AnmVm& vm,bool faded_circle=false);
     int submit_quad(AnmVm& vm,Vec3 (&positions)[4],bool pixel,const u32* colors=nullptr);
     float fog_amount(Vec3 position,Vec3 origin)const noexcept;
     u32 fog_color(u32 color,float amount,bool fade_alpha)const noexcept;

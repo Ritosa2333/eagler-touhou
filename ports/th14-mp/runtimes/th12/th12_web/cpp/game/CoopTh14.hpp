@@ -5,6 +5,10 @@
 #include <algorithm>
 
 namespace th11 {
+constexpr u16 th14_coop_player_tag=20,th14_coop_effect_tag=32;
+constexpr bool th14_is_coop_effect(u16 tag,u32 seats=3)noexcept{
+    return tag>=th14_coop_effect_tag&&tag<th14_coop_effect_tag+seats;
+}
 struct Th14CoopLoadout { u8 character=0, subtype=0; };
 struct Th14CoopInput { u32 held=0; int touch_mode=0; float touch_x=0, touch_y=0; };
 struct Th14CoopFrame { std::array<Th14CoopInput,3> seats{}; };

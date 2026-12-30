@@ -1,4 +1,5 @@
 #include "AnmManager.hpp"
+#include "CoopTh14.hpp"
 #include <cstdlib>
 namespace th11 {
 namespace {
@@ -141,7 +142,7 @@ std::string AnmManager::last_error_text()const{
     return text;
 }
 AnmVm* AnmManager::spawn_effect(AnmVm& source,i32 script){return source.resource?create(*source.resource,script,source.file_index,0):nullptr;}
-AnmVm* AnmManager::create(AnmResource& file,i32 script,u16 file_id,u32 layer,bool overlay,bool prepend,const Vec3* initial_position,const AnmVm* detached_source,AnmVm* attached_parent,bool th14_playfield_layer,const float* initial_rotation,u32 th16_initial_flags2){
+AnmVm* AnmManager::create(AnmResource& file,i32 script,u16 file_id,u32 layer,bool overlay,bool prepend,const Vec3* initial_position,const AnmVm* detached_source,AnmVm* attached_parent,bool th14_playfield_layer,const float* initial_rotation,u32 th16_initial_flags2,u16 coop_draw_tag){
 #if defined(TH14_NATIVE_CRITICAL_SECTIONS)
     th14_critical_sections::AnmGuard guard(th14_critical_sections::anm);
 #endif
@@ -200,7 +201,10 @@ AnmVm* AnmManager::create(AnmResource& file,i32 script,u16 file_id,u32 layer,boo
         // Native creation helpers establish the origin before the first ANM
         // update; that update may explicitly override it.
         if(th14_playfield_layer)vm->flags2=(vm->flags2&~0x40000u)|0x20000;
+        // Death script 27 spawns detached effects on its first tick, before create returns.
+        vm->reserved_3a0=coop_draw_tag;
         if(const auto* source=attached_parent?attached_parent:detached_source){
+            if(th14_is_coop_effect(source->reserved_3a0))vm->reserved_3a0=source->reserved_3a0;
             vm->flags2=(vm->flags2&~0x1000000u)|(source->flags2&0x1000000u);
             // 47ef18 binds the parent before the child's first script update.
             vm->parent=attached_parent;
