@@ -6,6 +6,8 @@
     padding-block: max(16px, env(safe-area-inset-top)) max(16px, env(safe-area-inset-bottom));
     background:radial-gradient(ellipse at 50% 44%,var(--kit-card),var(--kit-background) 72%);
   }
+  /* Native canvas and letterbox gestures do not pass through the launcher's input bridge. */
+  .player-loading-cover[data-block-game-pointers] {pointer-events:auto;touch-action:none;}
   .loading-activity {
     display: grid;
     justify-items: center;

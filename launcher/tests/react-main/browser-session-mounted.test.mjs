@@ -6249,6 +6249,7 @@ test('ordinary game loading reports success only after its first frame',async()=
  assert.equal(session.getRuntime().getSnapshot().firstFrame,false);
  assert.notEqual(node('#playerStatus').textContent,ready);
  const cover = node('#player .player-loading-cover');
+ assert.equal(cover.hasAttribute('data-block-game-pointers'),false);
  assert.ok(cover.querySelector('[data-loading-scene]'));
  assert.ok([...cover.querySelectorAll('.loading-scene-portrait')].some(image=>image.getAttribute('src')));
  assert.ok(cover.querySelector('.loading-activity-tip span')?.textContent);
@@ -6581,9 +6582,13 @@ test('TH09 native title room start keeps its loading cover until the gameplay pa
  const cover=node('#player .player-loading-cover');
  assert.equal(cover.querySelector('.loading-activity').dataset.loadingContext,'multiplayer');
  assert.ok(cover.querySelector('[data-loading-scene]'));
+ assert.equal(cover.dataset.blockGamePointers,'true','a tap cannot reach the native game during room startup');
+ f.native.__eaglerRoomHud={active:true};
  await React.act(async()=>f.native.emit('first-frame'));
  await until(()=>session.getSnapshot().roomLaunchStage==='path','first frame still waits for gameplay transport');
  assert.equal(cover.isConnected,true);
+ assert.equal(cover.dataset.blockGamePointers,'true');
+ assert.equal(session.room.quickChat.getSnapshot().context.runtimeHud,false,'chat remains visible above the loading cover');
  assert.notEqual(node('#playerStatus').textContent,api.translate(session.getSnapshot().locale,'runtime.readyStatus'));
  await checkRoomKeyboard(f,false);
  f.native.Module={eaglerOptions:{netplayMode:'lan'}};
@@ -6591,6 +6596,7 @@ test('TH09 native title room start keeps its loading cover until the gameplay pa
  f.native[api.multiplayerConfigForProduct('th09mp').peerTransportGlobal]={peers:new Map(),relay:{readyState:1}};
  await until(()=>session.getSnapshot().roomLaunchStage===null,'transport ready uncovers the game');
  assert.equal(cover.isConnected,false);
+ assert.equal(session.room.quickChat.getSnapshot().context.runtimeHud,true);
  await checkRoomKeyboard(f,true);
 });
 

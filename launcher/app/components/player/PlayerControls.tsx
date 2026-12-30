@@ -220,6 +220,7 @@ export function PlayerControls({
         {network?.playerStatusVisible && !runtimeHud && <NetplayPlayerStatus visible={network?.playerStatusVisible === true} rows={network?.playerStatus ?? []} />}
       </PlayerInformationColumn>
       {needsLoadingCover && <LoadingCover assetUrl={path => new URL(path, session.baseUrl).href}
+        blockGamePointers={!!state.roomLaunchStage && !spectating && !room.spectatorRequested}
         status={t(loadingStatus)} context={settings?.multiplayer || state.roomLaunchStage ? 'multiplayer' : 'solo'}/>}
       {inRoom ? <FullscreenTransient>{transferPanel}</FullscreenTransient>
         : transferHost ? createPortal(transferPanel, transferHost) : transferPanel}

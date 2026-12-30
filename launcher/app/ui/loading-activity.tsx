@@ -84,8 +84,10 @@ interface LoadingActivityProps {
   wordmarkOnly?: boolean;
 }
 
-export function LoadingCover(props: LoadingActivityProps) {
-  return <div className="player-loading-cover" role="status"><LoadingActivity {...props}/></div>;
+export function LoadingCover({blockGamePointers, ...props}: LoadingActivityProps & {blockGamePointers?: boolean}) {
+  return <div className="player-loading-cover" role="status" data-block-game-pointers={blockGamePointers || undefined}>
+    <LoadingActivity {...props}/>
+  </div>;
 }
 
 export function LoadingActivity({assetUrl, status, context, compact = false, statusId, scene, wordmarkOnly = false}: LoadingActivityProps) {

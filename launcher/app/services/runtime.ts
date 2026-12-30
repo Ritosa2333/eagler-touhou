@@ -541,7 +541,8 @@ export function createRuntimeService(options: RuntimeServiceOptions) {
   }
   function getRoomHud() {
     const token = sessions.current();
-    if (!token || !snapshot.ready || !snapshot.launched || !snapshot.firstFrame || snapshot.spectator) return null;
+    // Keep launcher chat usable while the room cover hides the native HUD.
+    if (!token || !snapshot.ready || !snapshot.launched || snapshot.roomInputPending || !snapshot.firstFrame || snapshot.spectator) return null;
     try {return runtimeIdentity(token).runtime.__eaglerRoomHud ?? null;} catch {return null;}
   }
   function getMidiEventContext(): RuntimeMidiEventContext | null {
