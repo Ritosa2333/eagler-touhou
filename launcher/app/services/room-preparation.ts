@@ -75,6 +75,7 @@ export function createRoomPreparation(options: RoomPreparationOptions) {
       if (!context.isCurrent()) return;
       const reinstalled = !installedGamePlayable(installed.generation, acquisition.getMetadata().siteManifest);
       if (reinstalled) {
+        if (context.checkingRestart) throw new Error(t('room.resourcesUnavailable'));
         report({status: 'preparing', stage, percent: null, error: '', title: t('room.preparingResources')}, 'reload');
         await options.requestInstallation(context, report);
         if (!context.isCurrent()) return;
@@ -83,7 +84,7 @@ export function createRoomPreparation(options: RoomPreparationOptions) {
       }
       if (!context.isCurrent()) return;
       // Publication is a hint read; canonical committed generation stays authority.
-      void acquisition.refreshInstalled(game).catch(() => {});
+      if (!context.checkingRestart) void acquisition.refreshInstalled(game).catch(() => {});
       stage = 'runtime';
       report({status: 'preparing', stage, percent: null, error: '', title: t('room.preparingRuntime')});
       if (!context.isCurrent()) return;

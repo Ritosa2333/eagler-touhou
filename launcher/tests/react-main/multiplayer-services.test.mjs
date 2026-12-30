@@ -3328,6 +3328,83 @@ test('a different program revokes room readiness before confirming the new progr
   }
 });
 
+test('a restart vote cannot install missing DATA over an active game', async () => {
+  const f = preparationFixture({installed: false});
+  await assert.rejects(f.service.prepare({...f.context, agreedGeneration: hash, checkingRestart: true}, f.report),
+    {message: 'room.resourcesUnavailable'});
+  assert.deepEqual(f.events.map(([kind]) => kind), ['read']);
+});
+
+const invalidatedRestartChecks = ['new vote', 'ended vote', 'new run', 'new document', 'new owner', 'changed member',
+  'new generation', 'new seat', 'returned', 'left'];
+for (const outcome of ['warm', 'wrong document', 'retained', 'missing', 'substituted', 'decline', ...invalidatedRestartChecks])
+  test(`TH10 restart vote checks the agreed program before consenting (${outcome})`, async () => {
+    const warm = outcome === 'warm' || outcome === 'wrong document';
+    const next = 'b'.repeat(64), calls = [];
+    const document = {epoch: 3, game: 'th10', runtimeVariant: 'multiplayer', launched: true,
+      roomReturnSupported: warm, codeGeneration: outcome === 'wrong document' ? next : hash};
+    let runtime = {getSnapshot: () => document}, member = 'member123456';
+    const {promise, resolve} = Promise.withResolvers();
+    const {service, sockets, identity, events} = roomFixture({
+      memberId: () => member,
+      runtime: () => runtime,
+      canReuseRuntime: () => warm,
+      isLaunched: () => document.launched,
+      async prepareResources(context) {
+        if (!context.checkingRestart) return {runtimeGeneration: hash};
+        calls.push(context);
+        await promise;
+        if (outcome === 'missing') throw new Error('no longer available');
+        return {runtimeGeneration: outcome === 'substituted' ? next : hash};
+      },
+    });
+    try {
+      service.enterRoom('th10mp', '1234', true);
+      const socket = sockets[0], clientId = identity.lobbyClientId('th10mp');
+      const id = 'b5fb122b-6d20-4e6f-a43a-62d381ee52b5';
+      const vote = {id, status: 'voting', accepted: [], remainingMs: 20000};
+      const room = roomState(clientId, {phase: 'running', startSerial: 1, runtimeGeneration: hash,
+        restartAvailable: true, restartVote: vote});
+      const receive = patch => socket.message({type: 'state', roomDirectory: {runtimeVersions: true, restartVote: true},
+        room: {...room, ...patch}});
+      const votes = () => socket.sent.filter(m => m.type === 'restart-vote');
+      socket.open();
+      receive({});
+      await flush();
+      const initial = service.getSnapshot().preparation;
+      service.requestRestart(true, 1, id);
+      if (!warm) {
+        service.requestRestart(true, 1, id);
+        assert.deepEqual(votes(), []);
+        assert.equal(calls.length, 1);
+        assert.equal(calls[0].agreedGeneration, hash);
+        if (outcome === 'new vote') receive({restartVote: {...vote, id: '02c84dfc-0deb-4a62-a100-3fa49931eb00'}});
+        if (outcome === 'ended vote') receive({restartVote: {...vote, status: 'expired'}});
+        if (outcome === 'new owner') runtime = {...runtime};
+        if (outcome === 'changed member') member = 'other123456';
+        if (outcome === 'new generation') receive({runtimeGeneration: next});
+        if (outcome === 'new seat') receive({seats: [{...room.seats[0], clientId: 'other12345'}, room.seats[0]]});
+        if (outcome === 'returned') document.launched = false;
+        if (outcome === 'new run') receive({startSerial: 2, restartVote: null});
+        if (outcome === 'new document') document.epoch++;
+        if (outcome === 'decline') service.requestRestart(false, 1, id);
+        if (outcome === 'left') service.leave();
+      } else assert.equal(calls.length, 0);
+      resolve();
+      await flush();
+      if (invalidatedRestartChecks.includes(outcome)) {
+        assert.equal(calls[0].isCurrent(), false);
+        assert.deepEqual(votes(), []);
+        return;
+      }
+      const accept = outcome === 'warm' || outcome === 'retained';
+      assert.deepEqual(votes(), [{type: 'restart-vote', serial: 1, id, accept}]);
+      assert.equal(service.getSnapshot().room.phase, 'running');
+      assert.deepEqual(service.getSnapshot().preparation, initial);
+      assert.equal(events.some(([event]) => event === 'notify'), !accept && outcome !== 'decline');
+    } finally { resolve(); service.dispose(); }
+  });
+
 test('an agreed room still requires an online check for its exact program', async () => {
   const fixture = preparationFixture({});
   const prepared = await fixture.service.prepare({...fixture.context, agreedGeneration: hash}, fixture.report);

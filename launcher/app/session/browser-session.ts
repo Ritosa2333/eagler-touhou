@@ -1855,6 +1855,7 @@ export function createBrowserSession({document, window, entryPath, appShellDeplo
     settings: () => ({touchEnabled: settings.getSnapshot()?.options.touchEnabled === true, touchMovementMode: settings.getSnapshot()?.options.touchMovementMode ?? DEFAULT_GAME_OPTIONS.touchMovementMode, ...(settings.getSnapshot()?.context.productId === 'th09mp' ? {replayAutoSave: settings.getSnapshot()?.replayAutoSave} : {}), mobileDevice: mobile, iceServers: [{urls: ['stun:stun.cloudflare.com:3478']}]}),
     setMovementMode: mode => settings.setOption('touchMovementMode', mode), decisions, translate: t, notify: feedback.toast,
     prepareResources(context, report) {
+      if (context.checkingRestart) return roomPreparation.prepare(context, report).then(result => result?.agreement);
       cloudSync?.prepareLocalLaunch();
       const task = roomPreloadTask.catch(() => {}).then(async () => {
         async function presentPreview(epoch: number) {

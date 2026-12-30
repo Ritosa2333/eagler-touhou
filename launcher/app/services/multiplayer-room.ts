@@ -11,6 +11,7 @@ import {
   defaultTh15ChapterThreshold,
 } from "../../src/launcher/th15-chapter-reward.mts";
 import {
+  gameIdForProduct,
   isMultiplayerProductId,
   multiplayerConfigForProduct,
   multiplayerInputTimingPolicy,
@@ -110,6 +111,8 @@ type RoomNameStatus = 'reviewing' | 'saved' | 'approved' | 'rejected' | 'invalid
 export interface RoomOperationContext {
   /** Only a confirmed run can select a previously published program. */
   agreedGeneration?: string;
+  /** Recheck only. The current run must stay playable if consent fails. */
+  checkingRestart?: boolean;
   product: MultiplayerProductId;
   roomCode: string;
   epoch: number;
@@ -1800,6 +1803,47 @@ export function createMultiplayerRoom(ports: MultiplayerRoomPorts) {
     queuedLaunch = null;
     if (next?.current()) void launch(next.start, next.restarting);
   }
+  async function confirmRestart(id: string, serial: number, seat: number) {
+    const answer = (accept: boolean) => send({type: 'restart-vote', serial, id, accept});
+    const generation = room?.runtimeGeneration;
+    if (!generation && !preparedRuntimeGeneration) return answer(true);
+    const runtime = ports.runtime?.(), loaded = runtime?.getSnapshot();
+    if (!generation || generation !== preparedRuntimeGeneration || !product || !loaded?.launched ||
+        loaded.epoch == null || loaded.game !== gameIdForProduct(product) || loaded.runtimeVariant !== 'multiplayer' ||
+        loaded.codeGeneration !== generation || loaded.spectator) {
+      if (answer(false)) ports.notify(ports.translate('multiplayer.runtimeVersionMismatch'));
+      return;
+    }
+    // A retained game can run its loaded program even if the site no longer
+    // offers it. Older programs need to prove they can reload it before voting.
+    if (loaded.roomReturnSupported) return answer(ports.canReuseRuntime?.() !== false);
+    const connection = socket, instance = room?.roomInstance, member = ports.memberId(), runtimeEpoch = loaded.epoch;
+    const current = () => {
+      const active = runtime?.getSnapshot(), vote = room?.restartVote;
+      return socket === connection && state.connected && room?.synced === true && room.roomInstance === instance &&
+        state.seat === seat && ports.memberId() === member && room.seats?.[seat]?.clientId === clientId &&
+        activeRun() === serial && room.restartAvailable === true && vote?.id === id &&
+        vote.status === 'voting' && !vote.accepted.includes(seat) && (room.restartVoteDeadline ?? 0) > Date.now() &&
+        room.runtimeGeneration === generation && preparedRuntimeGeneration === generation &&
+        ports.runtime?.() === runtime && active?.epoch === runtimeEpoch && active.launched && !active.spectator &&
+        active.codeGeneration === generation;
+    };
+    if (!current() || programCheck?.id === id && programCheck.current()) return;
+    cancelProgramCheck();
+    const controller = new AbortController();
+    programCheck = {id, controller, current};
+    const owned = {...context(controller.signal, current), agreedGeneration: generation, checkingRestart: true};
+    try {
+      const verified = await ports.prepareResources(owned, () => {});
+      if (!owned.isCurrent()) return;
+      if (verified?.runtimeGeneration === generation) answer(true);
+      else if (answer(false)) ports.notify(ports.translate('multiplayer.runtimeVersionMismatch'));
+    } catch {
+      if (owned.isCurrent() && answer(false)) ports.notify(ports.translate('multiplayer.runtimeCheckFailed'));
+    } finally {
+      if (programCheck?.controller === controller) programCheck = null;
+    }
+  }
   function requestRestart(accept?: boolean, runtimeSerial = state.startSerial, voteId?: string) {
     if (policy()?.gameplay !== 'cooperative' || !room?.restartAvailable || !state.connected || state.seat == null ||
         state.spectatorRequested || state.launchBusy || !ports.isLaunched() || runtimeSerial !== state.startSerial) return;
@@ -1808,8 +1852,13 @@ export function createMultiplayerRoom(ports: MultiplayerRoomPorts) {
       if (vote?.status === 'voting' || vote?.status === 'countdown') return;
       if (vote && retryAfterResult?.id === vote.id && retryAfterResult.socket === socket) return;
       if (send({type: 'restart-request', serial}) && vote) retryAfterResult = {id: vote.id, serial, seat: state.seat, socket};
-    } else if (typeof accept === 'boolean' && vote?.status === 'voting' && (voteId === undefined || voteId === vote.id) && !vote.accepted.includes(state.seat))
-      send({type: 'restart-vote', serial, id: vote.id, accept});
+    } else if (typeof accept === 'boolean' && vote?.status === 'voting' && (voteId === undefined || voteId === vote.id) && !vote.accepted.includes(state.seat)) {
+      if (accept) void confirmRestart(vote.id, serial, state.seat);
+      else {
+        if (programCheck?.id === vote.id) cancelProgramCheck();
+        send({type: 'restart-vote', serial, id: vote.id, accept});
+      }
+    }
   }
   async function launch(startSerial?: number, restarting = false) {
     if (!room || !product || roleChange ||
