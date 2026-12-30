@@ -483,7 +483,9 @@ u32 sample_controller(u32& buttons){
 }
 #ifdef EAGLER_NATIVE_TOUCH
 void native_controls(){
+#ifndef __ANDROID__
  if(eagler::touch::SetGameState(app->progress.replay||network.ReadOnly(),false,false))th15_touch_cancel();
+#endif
  if(eagler::touch::SyncControls(gestures)&&!mp_started&&app->scene())app->scene()->battle.player->motion.touch={};
 }
 void native_pointer(int type,int id,float x,float y){
@@ -492,6 +494,11 @@ void native_pointer(int type,int id,float x,float y){
 }
 #endif
 void poll_events(){
+#if defined(__ANDROID__) && defined(EAGLER_NATIVE_TOUCH)
+ // Keep battle controls hidden through the exit fade. Endings still use fast-forward.
+ const bool results=mp_local_results&&!app->ending;
+ if(eagler::touch::SetGameState(app->progress.replay||network.ReadOnly(),false,false,results))th15_touch_cancel();
+#endif
  SDL_Event event;while(SDL_PollEvent(&event)){
 #ifndef __EMSCRIPTEN__
   if(!eagler::input::IsGameWindowEvent(event))continue;

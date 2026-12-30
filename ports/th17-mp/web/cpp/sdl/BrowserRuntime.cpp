@@ -562,7 +562,13 @@ void add_controller(SDL_JoystickID id){if(!eagler::input::ClaimGamepad(id)&&!con
 #ifdef EAGLER_NATIVE_TOUCH
 bool android_back=false;
 void native_controls(){
+#ifdef __ANDROID__
+ // Keep battle controls hidden through the exit fade. Endings still use fast-forward.
+ const bool results=room&&room->local_results&&!app->ending;
+ if(eagler::touch::SetGameState(app->progress.practice_record,false,false,results))th17_touch_cancel();
+#else
  if(eagler::touch::SetGameState(app->progress.practice_record,false,false))th17_touch_cancel();
+#endif
  if(eagler::touch::SyncControls(gestures)&&!room&&app->scene())app->scene()->battle.player->motion.touch={};
 }
 void native_pointer(int type,int id,float x,float y){
