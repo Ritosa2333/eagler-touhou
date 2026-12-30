@@ -1,4 +1,5 @@
 import {createBrowserKeyboard} from './directory-keyboard.mjs';
+import {checkedSavePath,createSaveMount} from './save-sync.mjs';
 import {createDirectInputBridge} from './direct-input-bridge.mjs';
 import createModule from './th17.mjs';
 import {scanCodes} from './keyboard.mjs';
@@ -11,14 +12,16 @@ const epoch=Number(query.get('runtimeEpoch')),validEpoch=Number.isSafeInteger(ep
 let configured=false;
 let roomRuntime=false;
 let roomPreview=false,roomOwned=false,runtimeLanguage='ja',saveRoot='/savesth17',launchSerial=0;
-let core,gpuMonitor,launched=false,first=false,stopping=false,options={},music=true,chain=Promise.resolve(),queue=Promise.resolve();
+let core,gpuMonitor,launched=false,first=false,stopping=false,options={},music=true,queue=Promise.resolve();
 const emit=(event,fields={})=>parent.postMessage({protocol,game,epoch,event,...((event==='first-frame'||event==='room-menu')?{launchSerial}:{}),...fields},location.origin);
 const inputActive=()=>(launched||roomPreview&&options.netplayMode!=='lan')&&!document.hidden&&!stopping;
 const keyboard=createBrowserKeyboard({hostContext:{protocol,game,epoch,origin:location.origin,ready:inputActive,reset:clearKeyboard},accept:code=>!!scanCodes[code],send:(code,down)=>core?._th17_key(scanCodes[code],+down)});
 function clearKeyboard(){invalidateTouchGeometry();keyboard.clear();core?._th17_keys_clear();}
 const err=()=>{const p=core._th17_error(),end=core.HEAPU8.indexOf(0,p);return new TextDecoder().decode(core.HEAPU8.subarray(p,end<0?p+256:end));};
 const fatal=e=>{const message=e?.message||String(e);$('#error').textContent=message;core?._th17_loop_pause(1);emit('error',{error:message});};
-const sync=(populate=false)=>{const current=chain.then(()=>new Promise((r,j)=>core.FS.syncfs(populate,e=>e?j(e):r())));chain=current.catch(()=>{});return current;};
+export const temporarySaveVersion=1;
+const storage=createSaveMount(()=>core,{query,game,epoch,host:parent});
+const {sync}=storage;
 const save=()=>{if(roomRuntime&&launched&&!options.replayViewer&&!options.netplaySpectator&&!core._th17_mp_replay_save())throw Error(err());if(launched&&!core._th17_save_scores())throw Error(err());return sync();};
 function closeAudio(){
  // The launcher owns the shared context. SDL owns and must disconnect its
@@ -38,9 +41,9 @@ async function stop(){
  }finally{stopping=false;}
 }
 function path(value){
- const name=String(value).replaceAll('\\','/').toLowerCase().replace(/^\/savesth17(?:mp)?\//,'').replace(/^\//,'');
- if(!/^(?:scoreth17\.dat|th17\.cfg|replay\/(?:[^./\\\x00-\x1f][^/\\\x00-\x1f]{0,127}\/)?th17(?:mp)?_(?:\d{2}|ud[a-z0-9]{4})\.rpyx?)$/.test(name))throw Error('存档路径无效');
- if(roomRuntime&&name.startsWith('replay/')&&!/^replay\/(?:[^/]+\/)?th17mp_/.test(name))throw Error('请导入鬼形兽多人录像');
+ const name=checkedSavePath(value,/^\/(?:savesth17(?:mp)?\/\/?)?/i,
+  /^(?:scoreth17\.dat|th17\.cfg|replay\/(?:[^./\\\x00-\x1f][^/\\\x00-\x1f]{0,127}\/)?th17(?:mp)?_(?:\d{2}|ud[a-z0-9]{4})\.rpyx?)$/);
+ if(roomRuntime&&/^replay\//i.test(name)&&!/^replay\/(?:[^/]+\/)?th17mp_/i.test(name))throw Error('请导入鬼形兽多人录像');
  return name;
 }
 function apply(){core.eaglerOptions=options;core._th17_always_hitbox(+(options.alwaysHitbox===true));core._th17_touch_options(+!!options.touchEnabled,Math.max(0,['touch','touch-unlimited','joystick','joystick-free'].indexOf(options.touchMovementMode)),Math.max(100,Math.min(300,Number(options.touchSensitivity)||100))/100,+(options.touchFocusMode==='two-finger'),+!!options.doubleTapBombEnabled);core._th17_music_enabled(+music);}
@@ -90,7 +93,7 @@ function mountLanguagePack(pack,language){
  core.FS.writeFile(runtimeLocalePath,language);
  runtimePackFiles.push(runtimeLocalePath);
 }
-function openReplay(value){const name=path(value).replace(/^replay\//,'');if(!/\.rpyx?$/.test(name))throw Error('录像路径无效');const bytes=new TextEncoder().encode(name+String.fromCharCode(0)),ptr=core._malloc(bytes.length);if(!ptr)throw Error('录像内存不足');try{core.HEAPU8.set(bytes,ptr);if(!core._th17_open_replay(ptr,0))throw Error('录像启动失败');}finally{core._free(ptr);}}
+function openReplay(value){const name=path(value).replace(/^replay\//i,'');if(!/\.rpyx?$/i.test(name))throw Error('录像路径无效');const bytes=new TextEncoder().encode(name+String.fromCharCode(0)),ptr=core._malloc(bytes.length);if(!ptr)throw Error('录像内存不足');try{core.HEAPU8.set(bytes,ptr);if(!core._th17_open_replay(ptr,0))throw Error('录像启动失败');}finally{core._free(ptr);}}
 function initializeGame(){
  let scaleOption=query.get('renderScale');
  if(!scaleOption)try{scaleOption=new URLSearchParams(parent.location.search).get('renderScale');}catch{}
@@ -207,6 +210,7 @@ default:return false;
 if(validEpoch)Object.defineProperty(window,'__eaglerDirectInputBridge',{configurable:true,
  value:createDirectInputBridge({protocol,game,epoch,origin:location.origin,ready:()=>!!core,dispatch:dispatchInput})});
 async function command(m){
+ storage.checkCommand(m.command);
  if(dispatchInput(m))return {};
  switch(m.command){
 case 'configure':{
@@ -260,16 +264,16 @@ case 'launch':
   emit('runtime-info',{renderer:'SDL3 / WebGL2 / C++ · WEB '+runtimeBuild.version.split('-sdl3-')[0],architecture:protocol,...runtimeBuild});
  }
  return {};
-case 'sync':await save();return {};
+case 'sync':await save();return storage.status;
 case 'list':return {files:listLocalReplayFiles(core.FS,saveRoot,path)};
 case 'read':return {bytes:Array.from(core.FS.readFile(saveRoot+'/'+path(m.path)))};
 case 'write':{
- if(launched&&!options.replayViewer)throw Error('请先退出游戏');const target=path(m.path),bytes=new Uint8Array(m.bytes||[]);
+ if(launched&&!options.replayViewer)throw Error('请先退出游戏');const relative=path(m.path),target=relative.toLowerCase(),bytes=new Uint8Array(m.bytes||[]);
  if(!bytes.length||bytes.length>64*1024*1024)throw Error('文件大小无效');
  const p=core._malloc(bytes.length);if(!p)throw Error('文件导入内存不足');let valid=false;
  try{core.HEAPU8.set(bytes,p);valid=roomRuntime&&target.startsWith('replay/')?!!core._th17_mp_replay_validate(p,bytes.length):!!core._th17_validate_file(target==='scoreth17.dat'?0:target==='th17.cfg'?2:1,p,bytes.length);}finally{core._free(p);}
  if(!valid)throw Error('文件不是有效的鬼形兽存档或录像');
- const file=saveRoot+'/'+target;core.FS.mkdirTree(file.slice(0,file.lastIndexOf('/')));
+ const file=saveRoot+'/'+relative;core.FS.mkdirTree(file.slice(0,file.lastIndexOf('/')));
  core.FS.writeFile(file,bytes);await sync();return {};
 }
 case 'remove':if(launched&&!options.replayViewer)throw Error('请先退出游戏');core.FS.unlink(saveRoot+'/'+path(m.path));await sync();return {};
@@ -352,9 +356,10 @@ const initialized=(async()=>{
  });
  core.SDL3=core.SDL3||{};if(parent!==window&&parent.__touhouAudioContext)core.SDL3.audioContext=parent.__touhouAudioContext;
  window.Module=core;window.FS=core.FS;core.resetBrowserKeyboard=()=>keyboard.clear();
+ core.clearsInputOnBlur=true;
  roomRuntime=typeof core._th17_room_open==='function';
  saveRoot=roomRuntime?'/savesth17mp':'/savesth17';
- core.FS.mkdirTree(saveRoot);core.FS.mount(core.IDBFS,{},saveRoot);await sync(true);
+ await storage.mount(saveRoot,roomRuntime);
  core.FS.mkdirTree(saveRoot+'/replay');core.FS.symlink(saveRoot,'/save');
  if(!validEpoch||query.get('managedData')!=='1'||parent===window||typeof parent.__eaglerPrepareManagedRuntimeDataV1!=='function')throw Error('请从 eagler-touhou 启动此运行时');
  const {buffer}=await parent.__eaglerPrepareManagedRuntimeDataV1({game,generation:query.get('gameGeneration'),epoch});
@@ -363,5 +368,5 @@ const initialized=(async()=>{
  const response=await fetch('./resources.json');if(!response.ok)throw Error('资源清单加载失败');const manifest=await response.json();
  if(manifest.schema!=='eagler-sdl-resources/1'||manifest.game!==game||!Array.isArray(manifest.resources)||manifest.resources.length!==fontNames.length||new Set(manifest.resources.map(r=>r.path)).size!==fontNames.length||manifest.resources.some(r=>!fontNames.some(n=>r.path==='/fonts/'+n)))throw Error('资源清单无效');
  for(const r of manifest.resources)await resource(r);
- emit('ready',{saveRoot,roomPreview:roomRuntime,roomReturn:roomRuntime});
-})().catch(e=>{if(e?.name==='AbortError'&&e?.message==='EAGLER_RUNTIME_SESSION_SUPERSEDED')return false;fatal(e);throw e;});
+ emit('ready',{saveRoot,roomPreview:roomRuntime,roomReturn:roomRuntime,...storage.status});
+})().catch(e=>{if(e?.name==='AbortError'&&e?.message==='EAGLER_RUNTIME_SESSION_SUPERSEDED')return false;fatal(e);if(storage.temporary)return false;throw e;});
