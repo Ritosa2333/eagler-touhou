@@ -13,6 +13,8 @@ target_link_libraries(th03-content PRIVATE eagler_pc98_sdl)
 add_test(NAME th03-content COMMAND th03-content "${CMAKE_CURRENT_BINARY_DIR}/isolated-content")
 if(NOT CMAKE_CROSSCOMPILING)
     find_program(EAGLER_NODE_EXECUTABLE NAMES node node.exe REQUIRED)
+    add_test(NAME pc98-launcher-presentation COMMAND "${EAGLER_NODE_EXECUTABLE}"
+        "${CMAKE_CURRENT_LIST_DIR}/../../pc98/launcher-presentation.mjs" "$<TARGET_FILE:th03-sdl-host>")
     add_executable(th03-replay-check "${CMAKE_CURRENT_LIST_DIR}/recording.cpp")
     target_link_libraries(th03-replay-check PRIVATE th03_recording eagler_pc98_replay)
     if(TH03_MULTIPLAYER)

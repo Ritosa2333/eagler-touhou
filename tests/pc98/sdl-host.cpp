@@ -1,7 +1,9 @@
 #include "Host.hpp"
 #include <SDL3/SDL.h>
 #include <array>
+#include <cstdio>
 #include <stdexcept>
+#include <string_view>
 
 namespace pc98 = eagler::pc98;
 namespace {
@@ -35,6 +37,7 @@ struct DisplayTest : pc98::Game {
             current = true;
         }
         if (++draws == 1) {
+            std::puts("drawing");
             SDL_Event event{};
             for (bool down : {true, false}) {
                 event.type = down ? SDL_EVENT_KEY_DOWN : SDL_EVENT_KEY_UP;
@@ -50,15 +53,25 @@ struct DisplayTest : pc98::Game {
 };
 }
 
-int main() {
+int main(int argc, char** argv) {
     if (!SDL_Init(SDL_INIT_VIDEO | SDL_INIT_AUDIO)) return 1;
     int result = 0;
     try {
         DisplayTest game;
         pc98::Options options;
         options.vsync = false;
+        const std::string_view mode = argc > 1 ? argv[1] : "";
+        if (mode == "replay") options.replay = "sample";
+        if (mode == "cancel") {
+            SDL_Event event{};
+            event.type = SDL_EVENT_QUIT;
+            Check(SDL_PushEvent(&event), "Cannot request an early close");
+        }
         pc98::Run(game, options, {"PC-98", .001, {SDL_AUDIO_S32, 2, 48000}, 2, 2});
-        Check(game.ticks == 3 && game.draws >= 3, "Wrong live or restored frame count");
+        if (mode == "cancel")
+            Check(game.ticks == 0 && game.draws == 0, "Presented after closing");
+        else
+            Check(game.ticks == 3 && game.draws >= 3, "Wrong live or restored frame count");
     } catch (const std::exception& error) {
         SDL_Log("%s", error.what());
         result = 1;

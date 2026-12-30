@@ -2,6 +2,7 @@
 #include "Host.hpp"
 #include <eagler/input/SdlWindowInput.hpp>
 #include <eagler/presentation/FrameDeadline.hpp>
+#include <eagler/presentation/LauncherPresentation.hpp>
 #include <eagler/presentation/SdlFrameClock.hpp>
 #include <eagler/presentation/SdlGameViewport.hpp>
 #ifdef EAGLER_NATIVE_TOUCH
@@ -11,6 +12,7 @@
 
 #include <algorithm>
 #include <memory>
+#include <optional>
 #include <stdexcept>
 #include <string_view>
 
@@ -150,6 +152,11 @@ void ResolvePaths(Options& options, const char* game) {
 }
 
 void Run(Game& game, const Options& options, Display display) {
+    std::optional<LauncherPresentation> launch;
+    if (!options.room && options.replay.empty()) {
+        launch.emplace();
+        if (!launch->Ok()) throw std::runtime_error("Cannot open launcher presentation");
+    }
     SDL_WindowFlags flags = SDL_WINDOW_HIGH_PIXEL_DENSITY | SDL_WINDOW_RESIZABLE;
 #ifdef __ANDROID__
     flags |= SDL_WINDOW_FULLSCREEN | SDL_WINDOW_OPENGL;
@@ -212,6 +219,10 @@ void Run(Game& game, const Options& options, Display display) {
         if (!eagler::touch::Healthy()) throw std::runtime_error("Touch overlay failed");
 #endif
         Require(SDL_RenderPresent(renderer.get()));
+        if (!published && launch) {
+            launch->Presented();
+            if (!launch->Ok()) throw std::runtime_error("Cannot report the first frame");
+        }
     };
 
     for (;;) {
