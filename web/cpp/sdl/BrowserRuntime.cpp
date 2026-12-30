@@ -31,7 +31,7 @@ EM_JS(int, th17_host_has_focus, (), {
 EM_JS(int, th17_browser_keyboard_owned, (), { return typeof Module.resetBrowserKeyboard === "function"; });
 EM_JS(void, th17_browser_keyboard_reset, (), { Module.resetBrowserKeyboard?.(); });
 #else
-static bool th17_host_has_focus(){return SDL_GetKeyboardFocus()!=nullptr;}
+static bool th17_host_has_focus(){return eagler::input::GameWindowHasFocus();}
 static bool th17_browser_keyboard_owned(){return false;}
 static void th17_browser_keyboard_reset(){}
 #endif
@@ -89,7 +89,7 @@ void clear_inputs(){
  android_back=false;
  eagler::touch::Cancel();
 #endif
- th17_browser_keyboard_reset();for(auto& key:keyboard_map)key.hosted=false;SDL_ResetKeyboard();gestures.reset();practice_pointers.reset();imgui_touch.reset();ThpracUi::reset_input();practice_fast=practice_slow=practice_debug=false;controls={};if(app){app->keyboard_state={};app->touch={};if(app->scene())app->scene()->battle.player->motion.touch={};}
+ th17_browser_keyboard_reset();for(auto& key:keyboard_map)key.hosted=false;eagler::input::ResetGameKeyboard();gestures.reset();practice_pointers.reset();imgui_touch.reset();ThpracUi::reset_input();practice_fast=practice_slow=practice_debug=false;controls={};if(app){app->keyboard_state={};app->touch={};if(app->scene())app->scene()->battle.player->motion.touch={};}
 }
 bool queue_replay(std::shared_ptr<Replay> replay,int stage){
  if(stage==0){
