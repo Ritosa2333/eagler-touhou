@@ -95,12 +95,12 @@ static void awaitCallback(AudioDevice& device) {
     assert(frames(device) > before);
 }
 
-#if defined(CHECK_TH15) || defined(TH16_HAS_SDL)
+#if defined(CHECK_TH15) || defined(CHECK_TH17) || defined(TH16_HAS_SDL)
 // Both voices have a single marker at frame 512. Interrupt the track halfway
 // through a mixer read-ahead while another voice keeps its own cursor.
 static void checkSeek(AudioDevice& device) {
     const auto fire = [&] {
-#ifdef CHECK_TH15
+#if defined(CHECK_TH15) || defined(CHECK_TH17)
         device.sound_stop(0);
         device.sound_position(0, 0);
         device.sound_play(0, 0);
@@ -112,14 +112,41 @@ static void checkSeek(AudioDevice& device) {
 #endif
     };
     const auto seek = [&](unsigned frame) {
-#ifdef CHECK_TH15
+#if defined(CHECK_TH15) || defined(CHECK_TH17)
         assert(device.seek_music((frame + .25) / 44100));
 #else
         th16::BgmEntry entry{"probe.wav", 44, 4096, 0, 4096};
         device.music_output().seek(entry, frame * 4);
 #endif
     };
+    const auto position = [&] {
+#ifdef TH16_HAS_SDL
+        return device.music_output().position_seconds();
+#else
+        std::string wave;
+        double seconds = 0;
+        assert(device.current_music(wave, seconds) && wave == "probe.wav");
+        return seconds;
+#endif
+    };
     float pcm[2 * 1024]{};
+    // A saved position follows the mix, not the next 512-frame decoder read.
+    seek(0);
+    assert(device.mix(pcm, 100));
+    const double saved = position();
+    assert(unsigned(saved * 44100) == 100);
+    seek(1021);
+    assert(unsigned(position() * 44100) == 1021);
+    assert(device.mix(pcm, 18));
+    assert(unsigned(position() * 44100) == 15); // loop plus truncating seconds conversion
+#ifdef TH16_HAS_SDL
+    device.music_output().restart_at(saved); // TH16 deliberately rewinds one frame
+#else
+    assert(device.seek_music(saved));
+#endif
+    assert(device.mix(pcm, 416));
+    assert(std::max(pcm[412 * 2], pcm[413 * 2]) > .01f);
+
     // Leave the marker pending in a pitch-enabled resampler, then move
     // to silence. Even the first frame must belong to the new position.
     seek(0);
@@ -137,7 +164,7 @@ static void checkSeek(AudioDevice& device) {
     };
     assert(marker(0));   // new track position, no stale frames
     assert(marker(480)); // effect was already 32 frames in
-#ifdef CHECK_TH15
+#if defined(CHECK_TH15) || defined(CHECK_TH17)
     device.stop_music();
 #else
     device.music_output().stop(true);
@@ -149,9 +176,9 @@ static void checkSeek(AudioDevice& device) {
 }
 #endif
 
-#if defined(CHECK_TH15)
+#if defined(CHECK_TH15) || defined(CHECK_TH17)
 static void retryMusic(AudioDevice& device, bool damaged) {
-    const auto directory = "th15-missing-" + std::to_string(SDL_GetTicksNS());
+    const auto directory = "missing-track-" + std::to_string(SDL_GetTicksNS());
     assert(std::filesystem::create_directory(directory));
     device.music_directory = directory;
     const auto select = [&] {
@@ -159,7 +186,10 @@ static void retryMusic(AudioDevice& device, bool damaged) {
     };
     assert(select() && device.error.empty());
     float pcm[128]{};
-    assert(device.seek_music(512.25 / 44100) && device.mix(pcm, 64));
+#if defined(CHECK_TH15)
+    assert(device.seek_music(512.25 / 44100));
+#endif
+    assert(device.mix(pcm, 64));
     for (float value : pcm) assert(value == 0);
 
     // Native decoding sniffs the bytes. Deliver our one-marker WAV through
@@ -251,7 +281,7 @@ int main() {
             SDL_Delay(75);
             assert(frames(device) == paused);
             float pcm[128]{};
-#if defined(CHECK_TH15) || defined(TH16_HAS_SDL)
+#if defined(CHECK_TH15) || defined(CHECK_TH17) || defined(TH16_HAS_SDL)
             retryMusic(device, run != 0);
 #endif
 #if defined(TH11_MULTIPLAYER) || defined(TH15_MULTIPLAYER)
