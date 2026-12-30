@@ -2908,6 +2908,30 @@
               "note": "两版的说明和构建验法归仓库文档。"
             }
           ]
+        },
+        "laser-collision": {
+          "paths": [
+            "web/cpp/game/PlayerCollision.hpp",
+            "web/cpp/game/PlayerCollision.cpp",
+            "web/cpp/game/GameBattle.hpp",
+            "web/cpp/game/GameBattle.cpp"
+          ],
+          "base": "1de73baf79f74d5a5ad29934f2ba89e73a31f5f3",
+          "history": [
+            {
+              "kind": "manual",
+              "base": "c7c927348e55830092c6031240ee706cb6050d2f",
+              "source": "1de73baf79f74d5a5ad29934f2ba89e73a31f5f3",
+              "targetHead": "e9977f862d477a029ed356bcd361c40bffb61cb8",
+              "paths": [
+                "ports/th11-mp/web/cpp/game/GameBattle.cpp",
+                "ports/th11-mp/web/cpp/game/GameBattle.hpp",
+                "ports/th11-mp/web/cpp/game/PlayerCollision.cpp",
+                "ports/th11-mp/web/cpp/game/PlayerCollision.hpp"
+              ],
+              "note": "接回 1828c3789 的弧形碰撞与预警枚举，逐席传入中心弧段，直线仍从原点发射。保留 MP 的目标选择、分席攻击、受击和擦弹归属。普通与双席在 −4 和 9 换位，两版的直线、弧线及预警行为一致。"
+            }
+          ]
         }
       }
     },
