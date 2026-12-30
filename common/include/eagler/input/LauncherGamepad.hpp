@@ -2,6 +2,7 @@
 
 #include <SDL3/SDL.h>
 #ifndef __EMSCRIPTEN__
+#include <eagler/input/SdlWindowInput.hpp>
 #include <algorithm>
 #include <array>
 #include <cstdlib>
@@ -58,7 +59,7 @@ class LauncherGamepads {
             if (touch::PanelOpenedSince(lastPanel)) blocked = true;
             allowed = allowed && !touch::CapturesInput();
 #endif
-            if (!allowed) blocked = true;
+            if (!allowed || !GameWindowCanSampleInput()) blocked = true;
             else if (!active) blocked = false;
             return !blocked;
         }

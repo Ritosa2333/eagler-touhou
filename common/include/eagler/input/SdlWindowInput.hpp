@@ -31,6 +31,14 @@ inline bool CancelsPointerInput(const SDL_Event& event) {
            event.type == SDL_EVENT_WILL_ENTER_BACKGROUND;
 }
 
+// SDL keyboard and gamepad state is process-wide. Filtering events alone
+// cannot prevent another window's held controls from reaching this game.
+inline bool GameWindowCanSampleInput() {
+    if (!SDL_WasInit(SDL_INIT_VIDEO)) return true;
+    const auto* window = SDL_GL_GetCurrentWindow();
+    return !window || SDL_GetKeyboardFocus() == window;
+}
+
 inline bool IsGameWindowEvent(const SDL_Event& event) {
     const auto id = InputWindowID(event);
     if (!id) return true; // Global lifecycle, controllers and unscoped input.

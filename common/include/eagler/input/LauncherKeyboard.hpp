@@ -2,6 +2,7 @@
 
 #include <SDL3/SDL.h>
 #ifndef __EMSCRIPTEN__
+#include <eagler/input/SdlWindowInput.hpp>
 #include <array>
 #include <cstdlib>
 #include <sstream>
@@ -102,7 +103,7 @@ public:
             if (touch::PanelOpenedSince(lastPanel_)) pressed_.fill(false);
 #endif
         }
-        if (physical) for (int i = 1; i < SDL_SCANCODE_COUNT; ++i) {
+        if (physical && GameWindowCanSampleInput()) for (int i = 1; i < SDL_SCANCODE_COUNT; ++i) {
             if (shortcuts_[i] || (!physical[i] && (preview || !pressed_[i]))) continue;
 #ifdef EAGLER_NATIVE_TOUCH
             if (!eagler::touch::KeyAllowed(static_cast<SDL_Scancode>(i))) continue;

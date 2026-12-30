@@ -104,6 +104,32 @@ inline void verifyPanelInput() {
     assert(!key(SDL_SCANCODE_J, false));
     assert(keyboard.Sample(physical)[SDL_SCANCODE_Z]);
     assert(!keyboard.Sample(physical)[SDL_SCANCODE_Z]);
+
+    // The background game still sees the foreground window's physical
+    // keyboard and joystick state even if it discards that window's events.
+    auto* inactive = SDL_CreateWindow("Inactive game", 320, 240, SDL_WINDOW_OPENGL | SDL_WINDOW_HIDDEN);
+    assert(inactive);
+    auto inactiveContext = SDL_GL_CreateContext(inactive);
+    assert(inactiveContext && SDL_GL_GetCurrentWindow() == inactive && SDL_GetKeyboardFocus() != inactive);
+    physical[SDL_SCANCODE_J] = true;
+    assert(!keyboard.Sample(physical, true)[SDL_SCANCODE_Z]);
+    assert(!keyboard.Sample(physical)[SDL_SCANCODE_Z]);
+    input::LauncherGamepads direct(nullptr, nullptr);
+    button(false);
+    assert(sample() == 0);
+    assert(!direct.AcceptJoystick(pad, false, true));
+    button(true);
+    assert(sample() == 0 && !direct.AcceptJoystick(pad, true, true));
+    assert(SDL_GL_MakeCurrent(window, context));
+    assert(SDL_GL_DestroyContext(inactiveContext));
+    SDL_DestroyWindow(inactive);
+    physical[SDL_SCANCODE_J] = false;
+    assert(!keyboard.Sample(physical)[SDL_SCANCODE_Z]);
+    assert(sample() == 0 && !direct.AcceptJoystick(pad, true, true));
+    button(false);
+    assert(sample() == 0 && direct.AcceptJoystick(pad, false, true));
+    button(true);
+    assert(sample() == 1 && direct.AcceptJoystick(pad, true, true));
     pads.Close();
     assert(SDL_DetachVirtualJoystick(pad));
     SDL_QuitSubSystem(SDL_INIT_GAMEPAD);
