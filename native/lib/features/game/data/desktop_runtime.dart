@@ -73,13 +73,21 @@ class DesktopRuntime {
     final profile = game.settings.runtime(multiplayer);
     final single = game.settings.runtime(false);
     final room = game.settings.runtime(true);
-    // A shared executable (TH09) needs an explicit declaration for both modes.
+    // A single-player catalog omits the room profile even when the two
+    // modes share an executable. Require its receipt and the ordinary target.
+    final soloShared =
+        !game.multiplayer &&
+        room == null &&
+        single?.target == game.id &&
+        single?.product == game.multiplayerProduct;
     final shared =
         single != null &&
         single.product == game.multiplayerProduct &&
         single.product == room?.product &&
         single.target == room?.target;
-    final product = multiplayer || shared ? game.multiplayerProduct : game.id;
+    final product = multiplayer || shared || soloShared
+        ? game.multiplayerProduct
+        : game.id;
     if (profile != null && profile.product != product) return null;
     final folder = root.uri.resolve('native-runtime/$product/');
     final suffix = Platform.isWindows ? '.exe' : '';
@@ -180,7 +188,7 @@ class DesktopRuntime {
         // A partially installed release still needs its runtime manifest.
         return null;
       }
-      if (profile == null && digest == null) return null;
+      if ((profile == null || soloShared) && digest == null) return null;
       if (digest != null && !await verifyFileDigest(entry.path, digest)) {
         return null;
       }
