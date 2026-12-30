@@ -386,6 +386,7 @@ const initialized=(async()=>{
  roomHud=createRoomHudBridge({module:core,clearKeys:clearKeyboard,onReturn:()=>void stop(true).catch(fatal)});
  window.__eaglerRoomHud=roomHud;
  window.Module=core;window.FS=core.FS;core.resetBrowserKeyboard=()=>keyboard.clear();
+ core.clearsInputOnBlur=true;
  roomRuntime=typeof core._th17_room_open==='function';
  saveRoot=roomRuntime?'/savesth17mp':'/savesth17';
  await storage.mount(saveRoot,roomRuntime);
