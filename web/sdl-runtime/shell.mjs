@@ -342,9 +342,10 @@ async function initializeTitle(){
  if(!core._th15_prepare_loading())throw Error(err());$('#loading').textContent='';
  const startupImageAt=performance.now();performance.mark('eagler-startup-image');
  await new Promise(requestAnimationFrame);await new Promise(requestAnimationFrame);
+ display.requireCurrent();
  if(!core._th15_initialize())throw Error(err());
  await finishStartupAnimation(startupImageAt,frames=>core._th15_draw_startup(frames));
- performance.mark('eagler-startup-menu-ready');
+ display.requireCurrent();performance.mark('eagler-startup-menu-ready');
 }
 async function command(m){
  storage.checkCommand(m.command);
@@ -367,7 +368,17 @@ case 'thprac-mouse':{if(!options.thpracEnabled||!['down','move','up'].includes(m
 case 'spectator-playback':return spectatorPlayback.command(m);
 case 'return-room':return returnRoom(false,m.leaveRun===true,m.launchSerial);
 case 'playback':if(!launched||options.replayViewer!==true)throw Error('请先打开录像管理器');return localReplay.command(m);
-case 'launch':if(!launched){launchSerial=Number(m.launchSerial)||0;if(roomPreview)core._th15_loop_stop();else await initializeTitle();launched=true;roomPreview=false;apply();first=false;$('#loading').textContent='';if(!runtimeBuild.multiplayer||await multiplayerBridge.launch())core._th15_loop_start();if(runtimeBuild.multiplayer&&options.replayViewer){display.requireCurrent();first=true;emit('first-frame');}if(options.netplaySpectator)spectatorPlayback.start();emit('runtime-info',{renderer:'SDL3 / WebGL2 / C++',architecture:protocol,...runtimeBuild});}return {};
+case 'launch':if(!launched){
+ launchSerial=Number(m.launchSerial)||0;
+ if(roomPreview){display.requireCurrent();core._th15_loop_stop();}else await initializeTitle();
+ launched=true;roomPreview=false;apply();first=false;$('#loading').textContent='';
+ const runLoop=!runtimeBuild.multiplayer||await multiplayerBridge.launch();
+ display.requireCurrent();
+ if(runLoop)core._th15_loop_start();
+ if(runtimeBuild.multiplayer&&options.replayViewer){first=true;emit('first-frame');}
+ if(options.netplaySpectator)spectatorPlayback.start();
+ emit('runtime-info',{renderer:'SDL3 / WebGL2 / C++',architecture:protocol,...runtimeBuild});
+}return {};
 case 'sync':await save();return storage.status;
 case 'list':return {files:listLocalReplayFiles(core.FS,saveRoot,path)};
 case 'read':return {bytes:Array.from(core.FS.readFile(saveRoot+'/'+path(m.path)))};
