@@ -161,13 +161,14 @@ export function postDirectTouch(
   });
 }
 
-export function postTouchCancel(context: TouchRuntimeContext): boolean {
+export function postTouchCancel(context: TouchRuntimeContext, id?: number): boolean {
   if (!context.launched || !context.ready || !context.target) return false;
   return deliverRuntimeInput(context, {
     protocol: context.protocol,
     game: context.game,
     epoch: context.epoch,
     command: "touch-cancel",
+    ...(id === undefined ? {} : {id}),
   });
 }
 

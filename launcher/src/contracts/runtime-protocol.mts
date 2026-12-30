@@ -354,7 +354,8 @@ export interface RuntimeCommandPayloads {
     joystickY: number;
     touchSensitivity: number;
   };
-  "touch-cancel": Record<string, never>;
+  /** Omit id to retire every contact. Legacy runtimes always cancel all. */
+  "touch-cancel": { id?: number };
   "direct-touch": { type: "down" | "move" | "up"; id: number; x: number; y: number };
   launch: {launchSerial?: number};
   "prepare-room": Record<string, never>;

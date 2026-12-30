@@ -65,9 +65,10 @@ export function bindPlayerDirectTouch({surface, frame, ios, zoom, context, allow
     const p = Number.isFinite(event.clientX) ? point(event, zoom.isActive()) : null;
     if (p) Object.assign(contact, p); points.delete(event.pointerId);
     if (zoom.isActive()) zoom.endPointer(event);
-    if (event.type !== 'pointerup' && (runtime.game === 'hsob' || runtime.game === 'th02' || runtime.game === 'th14' || runtime.game === 'th16')) postTouchCancel(runtime);
+    if (event.type !== 'pointerup' && runtime.game === 'th15') postTouchCancel(runtime, contact.id);
+    else if (event.type !== 'pointerup' && (runtime.game === 'hsob' || runtime.game === 'th02' || runtime.game === 'th14' || runtime.game === 'th16')) postTouchCancel(runtime);
     else postDirectTouch(runtime, 'up', contact);
-    if (!points.size) invalidate();
+    if (!points.size && runtime.game !== 'th15') invalidate();
   }
   onPointer('pointerup', release); onPointer('pointercancel', release); onPointer('lostpointercapture', release);
   on('touchstart', event => {
@@ -107,16 +108,30 @@ export function bindPlayerDirectTouch({surface, frame, ios, zoom, context, allow
       const contact = points.get(touch.identifier); if (!contact) continue;
       const p = point(touch, zoom.isActive()); if (p) Object.assign(contact, p);
       points.delete(touch.identifier); if (zoom.isActive()) zoom.endPointer(zoomInput(touch));
-      if (!cancelled) postDirectTouch(runtime, 'up', contact);
+      if (event.type === 'touchcancel' && runtime.game === 'th15') postTouchCancel(runtime, contact.id);
+      else if (!cancelled) postDirectTouch(runtime, 'up', contact);
     }
     if (cancelled) postTouchCancel(runtime);
-    if (!points.size) invalidate();
+    if (!points.size && runtime.game !== 'th15') invalidate();
   };
   on('touchend', releaseIos, {passive: false}); on('touchcancel', releaseIos, {passive: false});
   function cancel(notify = true) {
+    invalidate();
     if (!points.size) return;
-    points.clear(); invalidate(); zoom.cancelGesture();
+    points.clear(); zoom.cancelGesture();
     if (notify) postTouchCancel(context());
   }
-  return {cancel, invalidate, hasPointers: () => points.size > 0, dispose() {cancel(); for (const off of cleanup) off();}};
+  function viewportChanged() {
+    // A held point belongs to the old frame. Reprojecting it onto the new
+    // canvas turns a single-pixel move into a jump across the playfield.
+    const runtime = context();
+    if (!rect || runtime.game !== 'th15') return invalidate();
+    const next = frame.getBoundingClientRect();
+    if (next.width === rect.width && next.height === rect.height &&
+        next.left === rect.left && next.top === rect.top) return;
+    // Even after release, old runtimes can still be waiting for a second tap.
+    cancel(false);
+    postTouchCancel(runtime);
+  }
+  return {cancel, viewportChanged, hasPointers: () => points.size > 0, dispose() {cancel(); for (const off of cleanup) off();}};
 }

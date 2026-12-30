@@ -295,8 +295,8 @@ export function createPlayerTouch(options: PlayerTouchOptions) {
   const visibility = () => {if (doc.visibilityState === 'hidden') cancelPointers();};
   const blur = () => {queueMicrotask(() => {if (!disposed && !doc.hasFocus()) cancelPointers();});};
   doc.addEventListener('visibilitychange', visibility); win.addEventListener('blur', blur);
-  win.addEventListener('resize', direct.invalidate, {passive: true}); win.visualViewport?.addEventListener('resize', direct.invalidate, {passive: true});
-  doc.addEventListener('fullscreenchange', direct.invalidate); doc.addEventListener('webkitfullscreenchange', direct.invalidate);
+  win.addEventListener('resize', direct.viewportChanged, {passive: true}); win.visualViewport?.addEventListener('resize', direct.viewportChanged, {passive: true});
+  doc.addEventListener('fullscreenchange', direct.viewportChanged); doc.addEventListener('webkitfullscreenchange', direct.viewportChanged);
   const unsubscribe = runtime.subscribe(sync); sync();
   return {
     subscribe(listener: () => void) {listeners.add(listener); return () => {listeners.delete(listener);};}, getSnapshot: () => snapshot,
@@ -307,8 +307,8 @@ export function createPlayerTouch(options: PlayerTouchOptions) {
       if (disposed) return; reset(); disposed = true; unsubscribe(); unbindNative?.();
       direct.dispose(); joystick.dispose(); for (const off of cleanup) off(); listeners.clear();
       doc.removeEventListener('visibilitychange', visibility); win.removeEventListener('blur', blur);
-      win.removeEventListener('resize', direct.invalidate); win.visualViewport?.removeEventListener('resize', direct.invalidate);
-      doc.removeEventListener('fullscreenchange', direct.invalidate); doc.removeEventListener('webkitfullscreenchange', direct.invalidate);
+      win.removeEventListener('resize', direct.viewportChanged); win.visualViewport?.removeEventListener('resize', direct.viewportChanged);
+      doc.removeEventListener('fullscreenchange', direct.viewportChanged); doc.removeEventListener('webkitfullscreenchange', direct.viewportChanged);
     },
   };
 }

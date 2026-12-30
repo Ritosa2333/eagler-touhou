@@ -143,6 +143,42 @@ test('TH02 cancelled contacts do not complete a menu tap', () => {
   ios.iosEvent('directSurface', 'touchcancel', [contact]);
   assert.deepEqual(ios.sent.map(x => x.type ?? x.command), ['down', 'touch-cancel']);
 });
+test.each(['pointercancel', 'lostpointercapture', 'touchcancel'])('TH15 %s retires just the matching finger', reason => {
+  const ios = reason === 'touchcancel', f = fixture({game: 'th15', ios});
+  const send = (type, id) => {
+    if (ios) f.iosEvent('directSurface', type, [{identifier: id, clientX: 210, clientY: 320}]);
+    else f.pointer('directSurface', type, {pointerId: id});
+  };
+  const down = ios ? 'touchstart' : 'pointerdown', up = ios ? 'touchend' : 'pointerup';
+  send(down, 1); send(down, 2);
+  send(reason, 3); send(reason, 2); send(up, 2);
+  send(ios ? 'touchmove' : 'pointermove', 1);
+  send(down, 2); send(up, 2); send(up, 1);
+  assert.deepEqual(f.sent.map(m => [m.type ?? m.command, m.id]), [
+    ['down', -1000000], ['down', -1000001], ['touch-cancel', -1000001],
+    ['move', -1000000], ['down', -1000002], ['up', -1000002], ['up', -1000000],
+  ]);
+});
+test('TH15 resize retires the whole old gesture before the next frame-relative press', () => {
+  const f = fixture({game: 'th15'});
+  f.pointer('directSurface', 'pointerdown');
+  env.window.dispatchEvent(new env.window.Event('resize')); // unchanged frame
+  f.pointer('directSurface', 'pointermove');
+  f.elements.frame.getBoundingClientRect = () => ({left: 10, top: 20, width: 600, height: 400});
+  env.window.dispatchEvent(new env.window.Event('resize'));
+  f.pointer('directSurface', 'pointermove'); f.pointer('directSurface', 'pointerup');
+  f.pointer('directSurface', 'pointerdown');
+  assert.deepEqual(f.sent.map(m => [m.type ?? m.command, m.id]), [
+    ['down', -1000000], ['move', -1000000], ['touch-cancel', undefined], ['down', -1000001],
+  ]);
+  assert.equal(f.sent.at(-1).x, 1 / 3);
+  f.pointer('directSurface', 'pointerup');
+  // A released first tap is still armed in older TH15 packages.
+  f.elements.frame.getBoundingClientRect = () => ({left: 10, top: 20, width: 400, height: 600});
+  env.window.dispatchEvent(new env.window.Event('resize'));
+  assert.equal(f.sent.at(-1).command, 'touch-cancel');
+  assert.equal('id' in f.sent.at(-1), false);
+});
 test.each(['pointercancel', 'lostpointercapture', 'touchcancel'])('TH20 %s cancels only an owned gesture and permits the next tap', reason => {
   const ios = reason === 'touchcancel', f = fixture({game: 'th20', ios});
   const send = (type, id) => {

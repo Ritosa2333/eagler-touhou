@@ -97,7 +97,11 @@ assert.deepEqual(sent.pop().message, {
 
 assert.equal(postTouchCancel({ ...ready, ready: false }), false);
 assert.equal(postTouchCancel(ready), true);
-assert.equal(sent.pop().message.command, "touch-cancel");
+const allContacts = sent.pop().message;
+assert.equal(allContacts.command, "touch-cancel");
+assert.equal('id' in allContacts, false);
+assert.equal(postTouchCancel(ready, -1000001), true);
+assert.deepEqual(sent.pop().message, {...allContacts, id: -1000001});
 
 assert.equal(postThpracMouse({ ...ready, target: null }, "down", 10, 20), false);
 assert.equal(postThpracMouse({ ...ready, epoch: 0 }, "down", 10, 20), false);
