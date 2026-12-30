@@ -4,6 +4,7 @@
 
 当前架构、开发指南和适配状态见[项目文档](../docs/README.md)。归档规则见[贡献指南](../CONTRIBUTING.md)。
 
+- [三端架构复核、验收证据与待验范围](architecture-20261230/README.md) | 2026-12-30
 - [th08 回滚实验记录](th08-mp-rollback-20261012/docs/multiplayer/rollback-journal-evidence.json)与[未采用的补丁](th08-mp-rollback-20261012/docs/multiplayer/rollback-journal-rejected-replay-retention.patch) | 2026-10-12
 - [th09 联机回滚、输入与节拍实验 | 2026-10-18 归档](th09-multiplayer-20261018/README.md)
 - [th15 网页更新记录 | 2026-10-05](th15-web-20261005/CHANGELOG.txt)

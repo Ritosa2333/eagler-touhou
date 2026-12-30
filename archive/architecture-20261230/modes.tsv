@@ -1,0 +1,43 @@
+组	作品	模式	类型	Web 配方	Windows 安装	Android 声明	宿主	输入	呈现	音频	Web 停顿与同刻再调	推进归属	缺确认路径	观战	Web 专项导出检查	桌面参数来源	计入 409 后的登记数
+己	th01	normal	solo	tools/ports/runtime-builds.json:609	ports/th01/CMakeLists.txt:49	common/android/assets/android-runtimes.json:4	原生系列循环	部分共用	部分共用	系列开流	5 + 0	—	—	—	缺	Android 清单	3
+己	th01	multiplayer	cooperative	tools/ports/runtime-builds.json:609	ports/th01/CMakeLists.txt:49	common/android/assets/android-runtimes.json:8	原生系列循环	部分共用	部分共用	系列开流	—	原生系列循环	可报失败	原生系列	缺	Android 清单	3
+己	th02	normal	solo	tools/ports/runtime-builds.json:638	ports/th02/CMakeLists.txt:47	common/android/assets/android-runtimes.json:12	原生系列循环	部分共用	部分共用	系列开流	3 + 0	—	—	—	缺	Android 清单	3
+己	th02	multiplayer	cooperative	tools/ports/runtime-builds.json:638	ports/th02/CMakeLists.txt:47	common/android/assets/android-runtimes.json:16	原生系列循环	部分共用	部分共用	系列开流	—	原生系列循环	可报失败	原生系列	缺	Android 清单	3
+己	th03	normal	solo	tools/ports/runtime-builds.json:697	ports/th03/CMakeLists.txt:69	common/android/assets/android-runtimes.json:20	原生系列循环	部分共用	部分共用	系列开流	2 + 0	—	—	—	缺	Android 清单	3
+己	th03	multiplayer	versus	tools/ports/runtime-builds.json:697	ports/th03/CMakeLists.txt:69	common/android/assets/android-runtimes.json:24	原生系列循环	部分共用	部分共用	系列开流	—	原生系列循环	可报失败	原生系列	缺	Android 清单	3
+己	th04	normal	solo	tools/ports/runtime-builds.json:668	ports/th04/CMakeLists.txt:55	缺	原生系列循环	部分共用	部分共用	系列开流	待测	—	—	—	缺	缺	3
+己	th04	multiplayer	cooperative	tools/ports/runtime-builds.json:668	ports/th04/CMakeLists.txt:55	缺	原生系列循环	部分共用	部分共用	系列开流	—	原生系列循环	可报失败	原生系列	缺	缺	3
+戊	th05	normal	solo	tools/ports/runtime-builds.json:32	缺	缺	未核到	部分共用	未核到	未核到	3 + 0	—	—	—	缺	缺	1
+戊	th05	multiplayer	cooperative	tools/ports/runtime-builds.json:32	缺	缺	未核到	部分共用	未核到	未核到	—	作品安排	待核	作品另接	缺	缺	1
+丁	th06	normal	solo	tools/ports/runtime-builds.json:67	ports/th06/CMakeLists.txt:180	common/android/assets/android-runtimes.json:28	共用部分设备	部分共用	部分共用	未核到	1 + 0	—	—	—	缺	Android 清单	3
+丁	th06	multiplayer	cooperative	tools/ports/runtime-builds.json:67	ports/th06/CMakeLists.txt:180	common/android/assets/android-runtimes.json:32	共用部分设备	部分共用	部分共用	未核到	—	通用驱动	可报失败	通用发布与播放	缺	Android 清单	3
+丁	th07	normal	solo	tools/ports/runtime-builds.json:121	ports/th07/CMakeLists.txt:155	common/android/assets/android-runtimes.json:36	共用部分设备	部分共用	部分共用	未核到	1 + 0	—	—	—	缺	Android 清单	3
+丁	th07	multiplayer	cooperative	tools/ports/runtime-builds.json:121	ports/th07/CMakeLists.txt:155	common/android/assets/android-runtimes.json:40	共用部分设备	部分共用	部分共用	未核到	—	通用驱动	可报失败	通用发布与播放	缺	Android 清单	3
+戊	th075	normal	solo	tools/ports/runtime-builds.json:240	缺	缺	未核到	部分共用	未核到	未核到	4 + 2	—	—	—	缺	缺	1
+戊	th075	multiplayer	versus	tools/ports/runtime-builds.json:240	缺	缺	未核到	部分共用	未核到	未核到	—	作品安排	可报失败	通用发布与播放	缺	缺	1
+甲	th08	normal	solo	tools/ports/runtime-builds.json:279	ports/th08/CMakeLists.txt:98	common/android/assets/android-runtimes.json:44	共用部分设备	部分共用	部分共用	#409 新增	1 + 0	—	—	—	有	Android 清单	3
+甲	th08	multiplayer	cooperative	tools/ports/runtime-builds.json:279	ports/th08-mp/CMakeLists.txt:99	common/android/assets/android-runtimes.json:49	共用部分设备	部分共用	部分共用	#409 新增	—	作品安排	等待	通用发布与播放	有	Android 清单	3
+甲	th09	normal	solo	tools/ports/runtime-builds.json:210	ports/th09/CMakeLists.txt:142	common/android/assets/android-runtimes.json:53	共用部分设备	部分共用	部分共用	未核到	4 + 2	—	—	—	有	Android 清单	3
+甲	th09	multiplayer	versus	tools/ports/runtime-builds.json:210	ports/th09/CMakeLists.txt:142	common/android/assets/android-runtimes.json:53	共用部分设备	部分共用	部分共用	未核到	—	作品安排	等待	作品另接	有	Android 清单	3
+甲	th10	normal	solo	tools/ports/runtime-builds.json:175	ports/th10/CMakeLists.txt:75	common/android/assets/android-runtimes.json:57	共用部分设备	部分共用	部分共用	#409 新增	1 + 0	—	—	—	有	Android 清单	3
+甲	th10	multiplayer	cooperative	tools/ports/runtime-builds.json:175	ports/th10-mp/CMakeLists.txt:117	common/android/assets/android-runtimes.json:62	共用部分设备	部分共用	部分共用	#409 新增	—	作品安排	等待	通用发布与播放	有	Android 清单	3
+乙	th11	normal	solo	tools/ports/runtime-builds.json:315	ports/th11/CMakeLists.txt:81	common/android/assets/android-runtimes.json:66	共用部分设备	部分共用	部分共用	公共开流	1 + 0	—	—	—	缺	Android 清单	3
+乙	th11	multiplayer	cooperative	tools/ports/runtime-builds.json:315	ports/th11-mp/CMakeLists.txt:75	common/android/assets/android-runtimes.json:71	共用部分设备	部分共用	部分共用	公共开流	—	作品安排	等待	通用发布与播放	缺	Android 清单	3
+丁	th12	normal	solo	tools/ports/runtime-builds.json:438	ports/th12/CMakeLists.txt:64	common/android/assets/android-runtimes.json:75	共用部分设备	部分共用	部分共用	未核到	1 + 0	—	—	—	缺	Android 清单	3
+丁	th12	multiplayer	cooperative	tools/ports/runtime-builds.json:438	ports/th12-mp/CMakeLists.txt:88	common/android/assets/android-runtimes.json:81	共用部分设备	部分共用	部分共用	未核到	—	作品安排	可报失败	通用发布与播放	缺	Android 清单	3
+丙	th128	normal	solo	tools/ports/runtime-builds.json:479	ports/th128/portable/sdl/Host.cmake:36	缺	共用部分设备	部分共用	部分共用	未核到	4 + 2	—	—	—	缺	缺	2
+丙	th128	multiplayer	cooperative	tools/ports/runtime-builds.json:479	缺	缺	未核到	未核到	未核到	未核到	—	作品安排	待核	作品另接	缺	缺	1
+丙	th13	normal	solo	tools/ports/runtime-builds.json:494	ports/th13/CMakeLists.txt:51	common/android/assets/android-runtimes.json:85	共用部分设备	部分共用	部分共用	未核到	1 + 0	—	—	—	缺	Android 清单	3
+丙	th13	multiplayer	cooperative	tools/ports/runtime-builds.json:494	ports/th13-mp/CMakeLists.txt:69	common/android/assets/android-runtimes.json:90	共用部分设备	部分共用	部分共用	未核到	—	作品安排	可报失败	通用发布与播放	缺	Android 清单	3
+戊	th14	normal	solo	tools/ports/runtime-builds.json:355	ports/th14/CMakeLists.txt:42	缺	共用部分设备	部分共用	未核到	未核到	2 + 0	—	—	—	缺	缺	2
+戊	th14	multiplayer	cooperative	tools/ports/runtime-builds.json:355	ports/th14-mp/CMakeLists.txt:59	缺	共用部分设备	部分共用	未核到	未核到	—	作品安排	可报失败	通用发布与播放	缺	缺	2
+丁	th143	normal	solo	tools/ports/runtime-builds.json:746	ports/th143/CMakeLists.txt:38	common/android/assets/android-runtimes.json:94	共用部分设备	部分共用	未核到	公共开流	6 + 0	—	—	—	缺	Android 清单	3
+乙	th15	normal	solo	tools/ports/runtime-builds.json:377	ports/th15/CMakeLists.txt:62	common/android/assets/android-runtimes.json:98	共用部分设备	部分共用	部分共用	公共开流	1 + 0	—	—	—	缺	Android 清单	3
+乙	th15	multiplayer	cooperative	tools/ports/runtime-builds.json:377	ports/th15-mp/CMakeLists.txt:77	common/android/assets/android-runtimes.json:103	共用部分设备	部分共用	部分共用	公共开流	—	作品安排	等待	通用发布与播放	缺	Android 清单	3
+丙	th16	normal	solo	tools/ports/runtime-builds.json:11	ports/th16/CMakeLists.txt:63	common/android/assets/android-runtimes.json:107	共用部分设备	部分共用	部分共用	公共开流	1 + 0	—	—	—	缺	Android 清单	3
+乙	th17	normal	solo	tools/ports/runtime-builds.json:535	ports/th17/CMakeLists.txt:49	common/android/assets/android-runtimes.json:112	共用部分设备	部分共用	部分共用	公共开流	1 + 0	—	—	—	缺	Android 清单	3
+乙	th17	multiplayer	cooperative	tools/ports/runtime-builds.json:535	ports/th17-mp/CMakeLists.txt:75	common/android/assets/android-runtimes.json:117	共用部分设备	部分共用	部分共用	公共开流	—	作品安排	等待	通用发布与播放	缺	Android 清单	3
+丙	th19	normal	solo	tools/ports/runtime-builds.json:574	ports/th19/CMakeLists.txt:17	common/android/assets/android-runtimes.json:121	共用部分设备	部分共用	部分共用	未核到	1 + 0	—	—	—	缺	Android 清单	3
+丙	th19	multiplayer	versus	tools/ports/runtime-builds.json:574	ports/th19-mp/CMakeLists.txt:26	common/android/assets/android-runtimes.json:125	共用部分设备	部分共用	部分共用	未核到	—	作品安排	待核	作品另接	缺	Android 清单	3
+乙	th20	normal	solo	tools/ports/runtime-builds.json:417	ports/th20/CMakeLists.txt:40	common/android/assets/android-runtimes.json:129	共用部分设备	部分共用	部分共用	公共开流	1 + 0	—	—	—	缺	Android 清单	3
+戊	thsss	normal	solo	tools/ports/runtime-builds.json:726	缺	缺	未核到	未核到	未核到	未核到	3 + 0	—	—	—	缺	缺	1

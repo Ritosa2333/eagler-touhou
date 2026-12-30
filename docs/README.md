@@ -14,6 +14,8 @@
 
 | 我想知道 | 从哪里读起 |
 | --- | --- |
+| 参加 #343 要先读哪些图，怎样验收和汇报 | [六组必读](migration.md#各组必读)和[验收方法](design/acceptance.md) |
+| 怎样从一张图追到调用关系、研究和反例 | [宿主](design/atlas-host.md)、[作品](design/atlas-game.md)、[联机](design/atlas-session.md)、[发行](design/atlas-release.md)和[复核记录](../archive/architecture-20261230/README.md) |
 | 普通卡顿、快进、回滚为什么走不同的步数 | [一局游戏怎样运行](design/runtime.md) |
 | 大厅断开后还能不能打，什么结果能提交 | [联机的一局怎样运行](design/netplay.md) |
 | 新增一作、增加平台和替换核心各要做什么 | [把一作交付给玩家](design/delivery.md) |
