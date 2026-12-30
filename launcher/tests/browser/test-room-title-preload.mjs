@@ -9,8 +9,10 @@ import {spawn} from 'node:child_process';
 import {createHash} from 'node:crypto';
 import puppeteer from 'puppeteer-core';
 import {findChromiumExecutable} from '../../lib/chromium-executable.mjs';
+import {assertRoomSaveMounts,supportsTemporarySave} from '../../../tests/runtime/room-save-fixture.mjs';
 const game=process.argv[2];assert(['th06','th07','th08','th11','th09','th075'].includes(game));
 const mode=Number(process.argv[3]||0),runtime=resolve(process.env.ROOM_PREVIEW_RUNTIME),data=await readFile(process.env.ROOM_PREVIEW_DATA);
+const temporaryGuest=game==='th11'&&await supportsTemporarySave(runtime);
 const mixedRelay=process.env.ROOM_PREVIEW_MIXED_RELAY==='1';
 if(process.env.ROOM_PREVIEW_OPTIONS==='1')assert(['th09','th075'].includes(game),'Options-to-match regression selects th09 or th075');
 const files = new Set(await readdir(runtime));
@@ -23,7 +25,7 @@ const fonts=new Map(await Promise.all([['/msgothic.ttc',process.env.EAGLER_SHARE
 const html=`<!doctype html><style>iframe{width:640px;height:480px}</style><script>
 window.events=[];window.ready=new Set();window.__eaglerPrepareManagedRuntimeDataV1=async()=>{const buffer=await(await fetch('/data')).arrayBuffer();return {buffer,bytes:buffer.byteLength};};
 addEventListener('message',e=>{if(e.data?.protocol==='eagler-touhou/1'){events.push(e.data);if(e.data.event==='ready')ready.add(e.data.epoch);}});
-window.addRuntime=s=>{const f=document.createElement('iframe');f.id='p'+s;f.src='/runtime/${game}.html?hosted=1&runtimeVariant=multiplayer&managedData=1&runtimeEpoch='+(s+1);document.body.append(f);};
+window.addRuntime=s=>{const f=document.createElement('iframe');f.id='p'+s;f.src='/runtime/${game}.html?hosted=1&runtimeVariant=multiplayer&managedData=1&runtimeEpoch='+(s+1)+(s&&${temporaryGuest}?'&temporarySave=1':'');document.body.append(f);};
 window.rpc=(s,command,fields={})=>new Promise((ok,no)=>{const f=document.querySelector('#p'+s),request=crypto.randomUUID(),timer=setTimeout(()=>no(Error(command+' timeout')),90000);function receive(e){if(e.source===f.contentWindow&&e.data?.request===request){clearTimeout(timer);removeEventListener('message',receive);e.data.ok?ok(e.data):no(Error(e.data.error));}}addEventListener('message',receive);f.contentWindow.postMessage({protocol:'eagler-touhou/1',game:'${game}',epoch:s+1,request,command,...fields},location.origin);});</script>`;
 const server=createServer(async(req,res)=>{try{const p=new URL(req.url,'http://localhost').pathname;if(p==='/'){res.setHeader('Content-Type','text/html');res.end(html);return;}if(p==='/data'){res.end(data);return;}if(fonts.has(p)){res.end(fonts.get(p));return;}assert(p.startsWith('/runtime/')&&!p.includes('..'));const file=resolve(runtime,p.slice(9));res.setHeader('Content-Type',({'.js':'application/javascript','.mjs':'application/javascript','.wasm':'application/wasm','.html':'text/html','.css':'text/css','.json':'application/json'})[extname(file)]||'application/octet-stream');res.end(await readFile(file));}catch(e){res.writeHead(404).end(String(e));}});
 await new Promise(r=>server.listen(0,'127.0.0.1',r));
@@ -41,6 +43,7 @@ try{
  page.on('requestfailed',r=>console.log('FAILED',r.url(),r.failure()));
  await page.setViewport({width:1320,height:600});await page.goto('http://127.0.0.1:'+server.address().port);await page.evaluate(()=>{addRuntime(0);addRuntime(1);});
  try{await page.waitForFunction(()=>ready.size===2,{timeout:90000});}catch(e){console.log('BOOT',await Promise.all(page.frames().map(f=>f.evaluate(()=>({url:location.href,text:document.body?.innerText})))));throw e;}
+ if(temporaryGuest)await assertRoomSaveMounts(page,2);
  console.log('READY');
  // Match Launcher room-preload: no room-start contract and no preflight role.
  await page.evaluate(async game=>{for(let s=0;s<2;s++){await rpc(s,'configure',{music:'none',resources:[],runtimeResources:[],sharedResources:game==='th075'?[]:[{path:'/msgothic.ttc',url:'/msgothic.ttc'},{path:'/unifont.otf',url:'/unifont.otf'}],options:{thpracEnabled:false,renderScale:1}});await rpc(s,'prepare-room');if(s===0)await new Promise(r=>setTimeout(r,4000));}},game);
