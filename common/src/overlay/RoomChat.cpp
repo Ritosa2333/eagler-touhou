@@ -58,6 +58,11 @@ constexpr const char* fullSlotMessages[] = {
     "Replay slots 01-99 are full. Auto-save paused.\nFree a slot and retry. Leaving loses this unsaved replay.",
     "リプレイ枠 01-99 が満杯のため自動保存を停止しました。\n空きを作って再保存してください。保存せずに退出すると記録は失われます。"
 };
+constexpr const char* busySlotMessages[] = {
+    "录像槽被占用，已暂停自动保存。\n请稍后重试或另选槽位。未保存就退出会丢失本局录像。",
+    "Replay slot busy. Auto-save paused.\nRetry later or pick another slot before leaving.",
+    "リプレイ枠が使用中のため自動保存を停止しました。\n退出前に再試行するか、別の枠を選んでください。"
+};
 enum ReplayAction { ConfirmOverwrite, SlotChanged, SaveFailed };
 struct ReplayText { const char* title; const char* hint; };
 constexpr ReplayText replayTexts[][3] = {
@@ -413,12 +418,12 @@ void SetRoomReplaySlotsFull(bool full, const std::string& fallbackFont, bool res
     SetRoomReplaySlotsFull(full, fallbackFont, results, -1);
 }
 
-void SetRoomReplaySlotsFull(bool full, const std::string& fallbackFont, bool results, int locale) {
-    if (!full) {
+static void SetReplayWarning(const char* message, const std::string& fallbackFont, bool results) {
+    if (!message) {
         replayWarning = nullptr;
-    } else if (replayPreview || !replayWarning) {
+    } else if (replayWarning != message) {
         if (font.empty()) font = fallbackFont;
-        replayWarning = fullSlotMessages[RoomLocale(locale)];
+        replayWarning = message;
         SDL_LogWarn(SDL_LOG_CATEGORY_APPLICATION,"%s",replayWarning);
         // Keep the playfield clear after the initial notice. Show it again
         // throughout local results, until a save succeeds or the player leaves.
@@ -426,6 +431,14 @@ void SetRoomReplaySlotsFull(bool full, const std::string& fallbackFont, bool res
     }
     replayPreview = false;
     if (results) replayWarningUntil = 0;
+}
+
+void SetRoomReplaySlotsFull(bool full, const std::string& fallbackFont, bool results, int locale) {
+    SetReplayWarning(full ? fullSlotMessages[RoomLocale(locale)] : nullptr, fallbackFont, results);
+}
+
+void SetRoomReplaySlotsBusy(const std::string& fallbackFont, bool results, int locale) {
+    SetReplayWarning(busySlotMessages[RoomLocale(locale)], fallbackFont, results);
 }
 
 void SetWaitingForPeer(bool waiting) {
@@ -501,6 +514,7 @@ void DrawRoomHud(SDL_Window* owner, int x, int y, int width, int height, bool sh
         glyphs += leaveText;
         for (const auto* message : fullSlotPreview) glyphs += message;
         for (const auto* message : fullSlotMessages) glyphs += message;
+        for (const auto* message : busySlotMessages) glyphs += message;
         for (const auto& language : replayTexts) for (const auto& text : language) {
             glyphs += text.title;
             glyphs += text.hint;

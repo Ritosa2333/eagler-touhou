@@ -70,11 +70,17 @@ void replayWarnings(const char* font) {
         const auto result=draw();
         const auto settings=draw(false);
         check(result!=settings && draw()==result,"replay notice did not yield to settings");
+        SetRoomReplaySlotsBusy(font,true,locale);
+        const auto busy=draw();
+        check(busy!=result && busy!=settings && draw(false)==settings && draw()==busy,"reserved replay slot reported as full or hidden");
+        SetRoomReplaySlotsFull(true,font,true,locale);
+        check(draw()==result,"stale reservation warning after catalog filled");
+        SetRoomReplaySlotsBusy(font,true,locale);
         SetRoomReplaySlotsFull(false);
         check(preview!=result && settings==draw(),"replay notices did not clear after saving");
         SetRoomMatchStats({});
         check(settings!=draw(),"settings hid the entire room HUD");
-        return std::make_pair(preview,result);
+        return std::array{preview,result,busy};
     };
     auto language=[](const char* name) {
         check(SDL_SetHintWithPriority(SDL_HINT_PREFERRED_LOCALES,name,SDL_HINT_OVERRIDE),"system locale");
@@ -83,7 +89,7 @@ void replayWarnings(const char* font) {
     const auto english=capture(-1);
     for (const auto locale : {0,2}) {
         const auto configured=capture(locale);
-        check(english.first!=configured.first && english.second!=configured.second,"ignored replay locale");
+        for (unsigned i=0;i<english.size();++i) check(english[i]!=configured[i],"ignored replay locale");
         check(capture(-1)==english,"replay locale persisted");
         language(locale==0?"zh_CN":"ja_JP");
         check(capture(-1)==configured && capture(1)==english,"wrong replay language");

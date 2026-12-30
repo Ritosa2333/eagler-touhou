@@ -92,7 +92,7 @@ void check(const fs::path& root) {
     put(root / "game_01.rpy.tmp", "peer");
     assert(files.Begin(0, current) == Choice::Occupied);
     assert(files.Confirm(current) == Choice::Occupied);
-    assert(publish(0) == Result::Failed);
+    assert(publish(0) == Result::Busy);
     assert(readFile(first) == "late" && readFile(root / "game_01.rpy.tmp") == "peer");
     assert(fs::create_directory(root / "game_04.rpy"));
     assert(files.Begin(3, current) == Choice::Failed);
@@ -126,6 +126,33 @@ void check(const fs::path& root) {
     assert(publish(24) == Result::Changed);
     assert(files.Save(saved, -1, "exit", 4) == Result::Full);
     assert(readFile(root / "game_25.rpy") == "alt");
+
+    // A writer can reserve the last free slot before publishing it.
+    // Releasing the reservation should be sufficient for the next flush.
+    const auto last = root / "game_99.rpy";
+    const auto reservation = root / "game_99.rpy.tmp";
+    assert(fs::remove(last));
+    put(reservation, "pending");
+    assert(!files.Full());
+    assert(files.Save(saved, -1, "auto", 4) == Result::Busy);
+    assert(!fs::exists(last) && readFile(reservation) == "pending");
+    assert(fs::remove(reservation));
+    assert(files.Save(saved, -1, "auto", 4) == Result::Saved);
+    assert(readFile(last) == "auto");
+    put(reservation, "other");
+    assert(files.Save(saved, -1, "next", 4) == Result::Busy);
+    assert(readFile(last) == "auto" && readFile(reservation) == "other");
+    assert(fs::remove(reservation));
+    assert(files.Save(saved, -1, "next", 4) == Result::Saved);
+    assert(readFile(last) == "next");
+
+    // Do not block an unrelated available slot.
+    saved.clear();
+    assert(fs::remove(first));
+    assert(fs::remove(last));
+    assert(files.Save(saved, -1, "more", 4) == Result::Saved);
+    assert(!fs::exists(first) && readFile(root / "game_01.rpy.tmp") == "peer");
+    assert(readFile(upper) == "new" && readFile(last) == "more");
 }
 }
 

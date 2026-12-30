@@ -17,7 +17,7 @@ namespace eagler::replay {
 struct SdlRecording {
     std::string directory, prefix;
     std::array<std::string,99> slots{};
-    enum class Result { Saved, Full, Failed, Changed };
+    enum class Result { Saved, Full, Failed, Changed, Busy };
     enum class Choice { Empty, Occupied, Changed, Failed };
 
     // One local name editor, one observed file. An empty selection also
@@ -104,15 +104,19 @@ struct SdlRecording {
             selected.clear();
         }
         if (!Scan()) return Result::Failed;
+        auto unavailable = Result::Full;
         for (int index = 0; index < int(slots.size()); ++index) {
             if (!slots[index].empty()) continue;
             Selection empty;
             empty.slot = index;
             empty.key = directory + "/" + Name(index);
             const auto result = Write(selected,empty,bytes,length);
-            if (result != Result::Changed) return result;
+            // A reservation is not a published replay. Try the rest of the
+            // catalog before asking the player to retry, and never clear it.
+            if (result == Result::Busy) unavailable = Result::Busy;
+            else if (result != Result::Changed) return result;
         }
-        return Result::Full;
+        return unavailable;
     }
 
 private:
@@ -148,8 +152,11 @@ private:
         // or finished its own recording since the directory was enumerated.
         const auto temp = path + ".tmp";
         auto* file = SDL_IOFromFile(temp.c_str(),"wbx");
-        if (!file) return expected.file.empty() && (SDL_GetPathInfo(temp.c_str(),nullptr) ||
-            SDL_GetPathInfo(path.c_str(),nullptr)) ? Result::Changed : Result::Failed;
+        if (!file) {
+            if (SDL_GetPathInfo(temp.c_str(),nullptr)) return Result::Busy;
+            if (expected.file.empty() && SDL_GetPathInfo(path.c_str(),nullptr)) return Result::Changed;
+            return Result::Failed;
+        }
         // A short write can also surface at close. Publish only after both
         // have succeeded, leaving the last complete snapshot intact.
         const bool written = SDL_WriteIO(file,bytes,length) == length;
