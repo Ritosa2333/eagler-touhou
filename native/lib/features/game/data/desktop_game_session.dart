@@ -54,18 +54,28 @@ class DesktopGameSession {
     try {
       final process = await Process.start(entry.path, ['--room-generation']);
       const decoder = Utf8Decoder(allowMalformed: true);
-      final output = process.stdout.transform(decoder).join();
-      final errors = process.stderr.transform(decoder).join();
+      final output = StringBuffer();
+      final errors = StringBuffer();
+      final stdout = process.stdout.transform(decoder).listen(output.write);
+      final stderr = process.stderr.transform(decoder).listen(errors.write);
       unawaited(process.stdin.close());
-      final code = await process.exitCode.timeout(
-        const Duration(seconds: 5),
-        onTimeout: () {
-          process.kill();
-          fail('timeout');
-        },
-      );
-      final generation = (await output).trim();
-      final error = (await errors).trim();
+      // The probe can exit before a helper closes its inherited handles.
+      // Its result is final only after both pipes have reached EOF.
+      try {
+        await Future.wait<void>([
+          process.exitCode,
+          stdout.asFuture<void>(),
+          stderr.asFuture<void>(),
+        ]).timeout(const Duration(seconds: 5));
+      } on TimeoutException {
+        process.kill();
+        fail('timeout');
+      } finally {
+        await Future.wait([stdout.cancel(), stderr.cancel()]);
+      }
+      final code = await process.exitCode;
+      final generation = output.toString().trim();
+      final error = errors.toString().trim();
       if (code != 0) {
         fail(
           code == 1 && error.isNotEmpty ? 'verification' : 'runtime_exit',

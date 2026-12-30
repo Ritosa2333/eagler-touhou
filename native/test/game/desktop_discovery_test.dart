@@ -4,6 +4,7 @@ import 'dart:io';
 
 import 'package:crypto/crypto.dart';
 import 'package:flutter/foundation.dart';
+import 'package:flutter/services.dart' show PlatformException;
 import 'package:flutter_test/flutter_test.dart';
 import 'package:shared_preferences_platform_interface/in_memory_shared_preferences_async.dart';
 import 'package:shared_preferences_platform_interface/shared_preferences_async_platform_interface.dart';
@@ -75,6 +76,7 @@ void main() {
     String product,
     String executable, {
     bool room = false,
+    bool holdOutput = false,
   }) async {
     final folder = Directory('${root.path}/native-runtime/$product');
     final path = 'bin/$executable${Platform.isWindows ? '.exe' : ''}';
@@ -82,7 +84,8 @@ void main() {
     await entry.create(recursive: true);
     await entry.writeAsString(
       "#!/bin/sh\necho '$product' >> '${marker.path}'\n"
-      'if [ "\$1" = "--room-generation" ]; then echo $generation; fi\n',
+      'if [ "\$1" = "--room-generation" ]; then echo $generation; fi\n'
+      '${holdOutput ? 'sleep 7 &' : ''}\n',
     );
     if (!Platform.isWindows) {
       expect((await Process.run('chmod', ['+x', entry.path])).exitCode, 0);
@@ -181,6 +184,27 @@ void main() {
       await wrong.writeAsString(jsonEncode(declaration));
       expect((await service.roomBuild(game))?.generation, generation);
       expect(await marker.readAsLines(), ['th11mp']);
+    },
+    skip: !Platform.isLinux,
+  );
+
+  test(
+    'room discovery times out when a helper inherits the output pipes',
+    () async {
+      final game = title();
+      await import(game);
+      await install('th11mp', 'th11-mp', room: true, holdOutput: true);
+      await expectLater(
+        service.roomBuild(game),
+        throwsA(
+          isA<PlatformException>()
+              .having((error) => error.code, 'code', 'room_generation_failed')
+              .having((error) => error.details['reason'], 'reason', 'timeout'),
+        ),
+      );
+      await install('th11mp', 'th11-mp', room: true);
+      expect((await service.roomBuild(game))?.generation, generation);
+      expect(await marker.readAsLines(), ['th11mp', 'th11mp']);
     },
     skip: !Platform.isLinux,
   );
