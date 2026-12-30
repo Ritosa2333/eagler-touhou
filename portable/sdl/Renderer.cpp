@@ -634,7 +634,11 @@ bool Renderer::commit(){
  display_timing.BeforeSwap(window);
 #endif
  eagler::touch::Render(window);
+#ifdef __ANDROID__
+ eagler::overlay::DrawRoomHud(window,viewport.x,viewport.y,viewport.width,viewport.height,!eagler::touch::CapturesInput());
+#else
  eagler::overlay::DrawRoomHud(window,viewport.x,viewport.y,viewport.width,viewport.height);
+#endif
  drawState=DrawStateCache{};
  currentProgram=currentLayout=0;
  boundTexture=boundArrayBuffer=readFramebuffer=drawFramebuffer=~0u;
