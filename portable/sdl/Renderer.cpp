@@ -1,4 +1,5 @@
 #include "Renderer.hpp"
+#include <eagler/presentation/SdlWindowSwap.hpp>
 #include <eagler/presentation/SdlGameViewport.hpp>
 #ifdef EAGLER_NATIVE_TOUCH
 #include <eagler/input/NativeTouch.hpp>
@@ -633,7 +634,7 @@ bool Renderer::commit(){
  glBlitFramebuffer(0,0,source.width*source.renderScale,source.height*source.renderScale,
                    0,height,width,0,GL_COLOR_BUFFER_BIT,GL_NEAREST);
 #endif
- const bool presented=SDL_GL_SwapWindow(window);
+ const bool presented=eagler::presentation::SwapSdlWindow(window);
 #ifdef __ANDROID__
  display_timing.AfterSwap(presented);
 #endif
