@@ -3,6 +3,7 @@
 // Mirrors th10/th20 shell.mjs and imports the shared eagler-host transport.
 import {installRuntimeInbox,runtimeErrorText} from './runtime-inbox.mjs';
 import {checkedSavePath,createSaveMount} from './save-sync.mjs';
+import {bindWebGLPresentation} from './webgl-presentation.mjs';
 import {installStartupBranding,finishStartupAnimation} from './startup-branding.mjs';
 import createModule from './th11-sdl.mjs';
 import {scanCodes} from './keyboard.mjs';
@@ -355,10 +356,11 @@ const keyboard=createBrowserKeyboard({hostContext:{protocol,game,epoch,origin:lo
 });
 function clearKeyboard(){keyboard.clear();core?.th11_keys_clear();}
 async function resumeForegroundAudio(forcePause=false){
+ if(display.lost)return false;
  if(localReplay.active&&localReplay.audioPaused)return false;
  if(!Module||!core||!launched||document.hidden)return false;
  if(forcePause&&!multiplayerRuntime)core.sdl_loop_pause(1);
- const resumed=await resumeRuntimeAudio(Module,core,()=>(!localReplay.active||!localReplay.audioPaused)&&!!core&&launched&&!document.hidden);multiplayer?.afterAudioResume();return resumed;
+ const resumed=await resumeRuntimeAudio(Module,core,()=>(!localReplay.active||!localReplay.audioPaused)&&!!core&&launched&&!document.hidden&&!display.lost);multiplayer?.afterAudioResume();return resumed;
 }
 function closeAudio(){
  // The launcher owns the shared context. SDL owns and must disconnect its
@@ -386,7 +388,7 @@ function path(value){
  const valid=multiplayerRuntime?/^replay\/(?:[^./\\\x00-\x1f][^/\\\x00-\x1f]{0,127}\/)?th11_(?:\d{2}|ud[a-z0-9]{4})\.rpy$/:/^(?:scoreth11\.dat|th11\.cfg|replay\/(?:[^./\\\x00-\x1f][^/\\\x00-\x1f]{0,127}\/)?th11_(?:\d{2}|ud[a-z0-9]{4})\.rpyx?)$/;
  return checkedSavePath(value,prefix,valid);
 }
-const localReplay=createNativeLocalReplay({core:()=>core,module:()=>Module,physical:value=>saveRoot+'/'+path(value),replayState:()=>{const p=core.eagler_replay_state(),v=Array.from(new Uint32Array(core.memory.buffer,p,5));const u=multiplayerRuntime?new Uint32Array(core.memory.buffer,core.th11_mp_replay_ui_status(),12):null;return {frame:v[0],total:v[1],ended:!!v[2],stage:v[3],startStage:v[4],bootstrapTarget:u?.[4]??0};},stopLoop:()=>{clearKeyboard();core.th11_loop_stop();},pauseAudio:paused=>core.sdl_loop_pause(+paused),resumeAudio:()=>resumeForegroundAudio(),onState:playback=>emit('runtime-info',{playback}),onError:error});
+const localReplay=createNativeLocalReplay({core:()=>core,module:()=>Module,physical:value=>saveRoot+'/'+path(value),replayState:()=>{const p=core.eagler_replay_state(),v=Array.from(new Uint32Array(core.memory.buffer,p,5));const u=multiplayerRuntime?new Uint32Array(core.memory.buffer,core.th11_mp_replay_ui_status(),12):null;return {frame:v[0],total:v[1],ended:!!v[2],stage:v[3],startStage:v[4],bootstrapTarget:u?.[4]??0};},stopLoop:()=>{clearKeyboard();core.th11_loop_stop();},pauseAudio:paused=>core.sdl_loop_pause(+(display.lost||paused)),resumeAudio:()=>resumeForegroundAudio(),onState:playback=>emit('runtime-info',{playback}),onError:error});
 async function initializeTitle(receivedTouchLifetime=touchLifetime){
  if(titleInitialized)return;
  assertTouchLifetime(receivedTouchLifetime);
@@ -419,7 +421,7 @@ async function launch(receivedTouchLifetime=touchLifetime){
  const loading=$('#loading');if(loading)loading.textContent='';
  const mode=multiplayerRuntime?await multiplayer.launch():{runLoop:true};assertTouchLifetime(receivedTouchLifetime);
  if(mode.runLoop)canvas.focus({preventScroll:true});if(!multiplayerRuntime)core.sdl_loop_pause(1);if(!document.hidden)void resumeForegroundAudio();if(mode.runLoop)core.th11_loop_start();
- if(multiplayerRuntime&&!mode.runLoop){await new Promise(requestAnimationFrame);assertTouchLifetime(receivedTouchLifetime);first=true;emit('first-frame');}
+ if(multiplayerRuntime&&!mode.runLoop){await new Promise(requestAnimationFrame);assertTouchLifetime(receivedTouchLifetime);display.requireCurrent();first=true;emit('first-frame');}
  launchSettled=true;
  if(options.netplaySpectator)spectatorPlayback.start();
  emit('runtime-info',{renderer:'SDL3 / WebGL2 / C++',architecture:protocol,version:runtimeBuild.version});
@@ -452,7 +454,7 @@ async function command(m,receivedTouchLifetime=touchLifetime){
  case 'playback':if(!launched||options.replayViewer!==true)throw Error('请先打开录像管理器');return localReplay.command(m);
  case 'prepare-room':roomOwned=true;
   if(!multiplayerRuntime||launched)throw Error('Invalid room preview owner');
-  if(roomPreview){assertTouchLifetime(receivedTouchLifetime);return previewFrame?.presented??{presented:true};}
+  if(roomPreview){assertTouchLifetime(receivedTouchLifetime);display.requireCurrent();return previewFrame?.presented??{presented:true};}
   await initializeTitle(receivedTouchLifetime);
   if(!core.th11_room_preview())throw Error(coreError()||'Room preview rejected');
   $('#loading').textContent='';return presentRoomTitle();
@@ -462,7 +464,7 @@ async function command(m,receivedTouchLifetime=touchLifetime){
      m.launchSerial!==launchSerial||touchRetired||!ownsTouchDocument()))
    throw Error('Expired TH11 room launch');
   roomOwned=true;
-  if(roomPreview){assertTouchLifetime(receivedTouchLifetime);return previewFrame?.presented??{presented:true};}
+  if(roomPreview){assertTouchLifetime(receivedTouchLifetime);display.requireCurrent();return previewFrame?.presented??{presented:true};}
   if(m.leaveRun===true&&options.netplayMode==='lan'&&!options.netplaySpectator&&!options.replayViewer)
    globalThis.__eaglerPeerTransport?.notifyRunDeparture?.();
   roomHud?.close();spectatorPlayback.stop();clearKeyboard();core.th11_loop_stop();multiplayer.stop();
@@ -509,7 +511,7 @@ window.addEventListener('pageshow',event=>{resetHealth();
  if(event.persisted)touchPageSuspended=false;
  if(!touchPageSuspended&&core&&launched&&!document.hidden)void resumeForegroundAudio(true);
 });
-canvas.addEventListener('webglcontextlost',event=>{event.preventDefault();clearKeyboard();core?.sdl_loop_pause(1);error('图形环境已失效，请退出后重新开始。');});
+const display=bindWebGLPresentation(canvas,'图形环境已失效，请退出后重新开始。',message=>{clearKeyboard();core?.sdl_loop_pause(1);error(message);});
 for(const name of ['pointerdown','keydown'])window.addEventListener(name,()=>{if(Module?.SDL3?.audioContext?.state!=='running')void resumeForegroundAudio(true);},{capture:true});
 for(const name of ['keydown','keyup'])window.addEventListener(name,event=>{
  if(!core||!runtimeInputActive()||roomHud?.ownsKey(event))return;
@@ -539,8 +541,9 @@ const initialized=(async()=>{
  Module.FS.mkdirTree(saveRoot+'/replay');Module.FS.symlink(saveRoot,'/save');
  await mountData();
  if(multiplayerRuntime)multiplayer=createMultiplayerRuntime({Module,core,getOptions:()=>options,getLanguage:()=>language,manifest:runtimeManifest,emit,onError:error,onExit:stop,sync,canvas});
- // Older modules have no fourth argument and can report a lost context as a swap.
- Module.onGameFrame=(ok,ms,count,presented=ok&&!canvas.getContext('webgl2')?.isContextLost())=>{
+ Module.onGameFrame=(ok,ms,count,swapped)=>{
+  // In older modules a zero-tick callback can be an idle network poll.
+  const presented=ok&&display.confirmed(swapped??(count>0));
   if(roomPreview){
    if(!ok){
     const reason=Error(coreError());
