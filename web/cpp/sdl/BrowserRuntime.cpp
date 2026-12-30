@@ -1,5 +1,9 @@
 #include <eagler/presentation/Extrapolation.hpp>
 #include <eagler/input/BrowserGamepad.hpp>
+#ifdef __EMSCRIPTEN__
+#include <eagler/input/BrowserKeyTaps.hpp>
+#include <eagler/input/BrowserFocus.hpp>
+#endif
 #include <eagler/input/LauncherKeyboard.hpp>
 #include <eagler/input/LauncherGamepad.hpp>
 #include <eagler/input/SdlWindowInput.hpp>
@@ -30,27 +34,31 @@
 #include <ctime>
 #ifdef __EMSCRIPTEN__
 EM_JS(void, th15_browser_frame, (int ok,double milliseconds,unsigned ticks), { Module["onGameFrame"]?.(ok,milliseconds,ticks); });
-EM_JS(int, th15_host_has_focus, (), {
- try { return parent.document.hasFocus() && !parent.document.hidden ? 1 : 0; }
- catch (_) { return document.hasFocus() && !document.hidden ? 1 : 0; }
+// A new mapping can arrive without a key event. Retire the old holds and
+// taps before reading keyboard_map, even when the game has no practice UI.
+EM_JS(int, th15_browser_keyboard_owned, (), {
+ globalThis.__eaglerKeyboardInputBridge?.active?.();
+ return typeof Module.resetBrowserKeyboard === "function";
 });
-EM_JS(int, th15_browser_keyboard_owned, (), { return typeof Module.resetBrowserKeyboard === "function"; });
 EM_JS(void, th15_browser_keyboard_reset, (), { Module.resetBrowserKeyboard?.(); });
 #else
 void th15_browser_frame(int,double,unsigned) {}
-bool th15_host_has_focus() { return SDL_GetKeyboardFocus()!=nullptr; }
+bool th15_host_has_focus() { return eagler::input::GameWindowHasFocus(); }
 bool th15_browser_keyboard_owned() { return false; }
-void th15_browser_keyboard_reset(){eagler::input::Keyboard().Clear();}
+void th15_browser_keyboard_reset(){eagler::input::Keyboard().Clear();eagler::input::ResetGameKeyboard();}
 #endif
 namespace th15::sdl {
 namespace {
 std::unique_ptr<ApplicationState> app;
+#ifdef __EMSCRIPTEN__
+eagler::input::BrowserKeyTaps battle_taps;
+#endif
 std::string last_error;
 struct Key {const char* code;const char* sdl;u32 scan,vk;bool hosted=false;SDL_Scancode native=SDL_SCANCODE_UNKNOWN;};
 #include "../../../portable/input/KeyboardMap.inc"
 touhou::input::TouchController gestures;
 eagler::thprac::PracticePointer practice_pointers;
-PracticeCadence cadence;
+touhou::sdl::FrameCadence cadence;
 touhou::sdl::PresentationCadence presentation;bool limit_presentation_60=false;
 GameInput controls;
 SDL_Joystick* controller=nullptr;
@@ -84,6 +92,9 @@ bool android_back=false;
 #endif
 // Stage loads retain physical holds and their edge history.
 void clear_inputs(bool preserve_keyboard=false){
+#ifdef __EMSCRIPTEN__
+ battle_taps.Clear();
+#endif
 #ifdef EAGLER_NATIVE_TOUCH
  android_back=false;
 #endif
@@ -95,8 +106,8 @@ void clear_inputs(bool preserve_keyboard=false){
  }else ThpracUi::cancel_pointer();
 #ifdef __EMSCRIPTEN__
  EM_ASM({if(Module.eaglerControls)Module.eaglerControls.thpracKeyboardBits=0;});
-#endif
  SDL_ResetKeyboard();
+#endif
  if(app){
   if(!preserve_keyboard)app->practice.input.reset();
   app->keyboard_state={};app->touch={};
@@ -125,6 +136,18 @@ touhou::input::TouchState touch_state(){
  value.x=motion.position.x;value.y=motion.position.y;value.fast=float(motion.normal_speed)/128;value.slow=float(motion.focus_speed)/128;
  value.min_x=-184;value.max_x=184;value.min_y=32;value.max_y=432;return value;
 }
+#ifdef __EMSCRIPTEN__
+bool battle_keyboard_active(){
+ if(!running||suspended||loading_held||!app||app->pending_load||app->exiting||
+    app->title||app->ending||!app->session||ThpracUi::captures_game_input())return false;
+ // The deathbomb window still accepts input even when movement is disabled.
+ if(app->progress.replay||(app->pause&&app->pause->state.screen!=PauseScreen::Inactive))return false;
+ const auto* driver=app->session->driver();
+ auto* stage=app->scene();
+ return driver&&driver->input_active()&&stage&&!stage->messages.active()&&
+        !(app->progress.scene_flags&(4|0x70|0x4000|0x10000));
+}
+#endif
 u32 sample_controller(u32& buttons){
  buttons=0;if(!controller)return 0;
  for(int i=0;i<std::min(32,SDL_GetNumJoystickButtons(controller));i++)if(SDL_GetJoystickButton(controller,i))buttons|=1u<<i;
@@ -132,7 +155,11 @@ u32 sample_controller(u32& buttons){
  const float x=SDL_GetNumJoystickAxes(controller)>0?float(SDL_GetJoystickAxis(controller,0))/32768:0,y=SDL_GetNumJoystickAxes(controller)>1?float(SDL_GetJoystickAxis(controller,1))/32768:0;
  if(x<-.5f)keys|=0x40;if(x>.5f)keys|=0x80;if(y<-.5f)keys|=0x10;if(y>.5f)keys|=0x20;
  const auto hat=SDL_GetNumJoystickHats(controller)>0?SDL_GetJoystickHat(controller,0):0;
- if(hat&SDL_HAT_UP)keys|=0x10;if(hat&SDL_HAT_DOWN)keys|=0x20;if(hat&SDL_HAT_LEFT)keys|=0x40;if(hat&SDL_HAT_RIGHT)keys|=0x80;return keys;
+ if(hat&SDL_HAT_UP)keys|=0x10;if(hat&SDL_HAT_DOWN)keys|=0x20;if(hat&SDL_HAT_LEFT)keys|=0x40;if(hat&SDL_HAT_RIGHT)keys|=0x80;
+#ifndef __EMSCRIPTEN__
+ if(!eagler::input::JoystickAllowed(controller,keys||buttons)){buttons=0;return 0;}
+#endif
+ return keys;
 }
 #ifdef EAGLER_NATIVE_TOUCH
 void native_controls(){
@@ -159,19 +186,28 @@ void poll_events(){
 #endif
 #ifdef EAGLER_NATIVE_TOUCH
   if(event.type==SDL_EVENT_WINDOW_FOCUS_LOST)eagler::touch::Cancel();
-  if(eagler::touch::ProcessEvent(event,native_pointer))continue;
+  if(eagler::touch::ProcessEvent(event,native_pointer,th15_touch_cancel))continue;
   if(event.type==SDL_EVENT_FINGER_CANCELED||event.type==SDL_EVENT_WINDOW_PIXEL_SIZE_CHANGED){
    eagler::touch::Cancel();clear_inputs(true);continue;
   }
   if(event.type==SDL_EVENT_KEY_DOWN&&event.key.key==SDLK_AC_BACK&&!event.key.repeat){android_back=true;continue;}
 #endif
   ThpracUi::process_event(event,float(render_scale));
-  if(event.type==SDL_EVENT_WINDOW_FOCUS_LOST){clear_inputs();lost_focus=!th15_host_has_focus();}
+  if(event.type==SDL_EVENT_WINDOW_FOCUS_LOST){
+#ifdef __EMSCRIPTEN__
+   lost_focus=eagler::input::HandleBrowserFocusLoss([]{clear_inputs();});
+#else
+   clear_inputs();lost_focus=!th15_host_has_focus();
+#endif
+  }
   else if(event.type==SDL_EVENT_JOYSTICK_ADDED)add_controller(event.jdevice.which);
   else if(event.type==SDL_EVENT_JOYSTICK_REMOVED&&controller&&SDL_GetJoystickID(controller)==event.jdevice.which){SDL_CloseJoystick(controller);controller=nullptr;int count=0;auto* ids=SDL_GetJoysticks(&count);for(int i=0;i<count;i++)add_controller(ids[i]);SDL_free(ids);}
  }
 }
 bool sample_and_tick(){
+#ifdef __EMSCRIPTEN__
+ if(!battle_keyboard_active())battle_taps.Clear();
+#endif
  if(!app)return false;
 #ifdef EAGLER_NATIVE_TOUCH
  native_controls();
@@ -191,6 +227,10 @@ bool sample_and_tick(){
  for(u32 i=0;i<256;i++)keys[i]=keys[i]||sample.keys[i];app->touch={sample.motion,sample.x,sample.y};
  ThpracUi::update_input(*app,keys);
  u32 buttons=0;u32 held=keyboard_keys(keys)|(mappedPad<0?sample_controller(buttons):0);
+#ifdef __EMSCRIPTEN__
+ if(battle_keyboard_active()&&!(held&0x100))held|=battle_taps.Pending(emscripten_get_now());
+ battle_taps.Clear();
+#endif
  if(app->practice.enabled){
   // Map unified browser/touch/controller actions into the native keyboard
   // filter before calculating pressed/repeated edges. GUI sees raw inputs.
@@ -231,7 +271,18 @@ EMSCRIPTEN_KEEPALIVE unsigned th15_frame(){using namespace th15::sdl;return app?
 EMSCRIPTEN_KEEPALIVE int th15_save_scores(){using namespace th15::sdl;return !app||app->save_settings();}
 EMSCRIPTEN_KEEPALIVE int th15_save_replay(unsigned slot,const char* name){using namespace th15::sdl;if(!app||!name||std::strlen(name)>8||slot>=99)return 0;std::array<char,9> text{};std::memcpy(text.data(),name,std::strlen(name));return app->prepare_live_replay(false)&&app->save_slot(slot,text);}
 EMSCRIPTEN_KEEPALIVE int th15_validate_file(unsigned kind,const unsigned char* data,unsigned size){if(kind==0){th15::ScoreFile file;return file.open(data,size);}if(kind==1){th15::Replay file;return file.open(data,size);}if(kind==2){th15::GameConfig file;return file.open(data,size);}if(kind==3){th15::CheckpointFile file;return file.open(data,size);}return 0;}
+#ifdef __EMSCRIPTEN__
+EMSCRIPTEN_KEEPALIVE void th15_browser_key(unsigned scan,unsigned down,unsigned synthetic){
+ using namespace th15::sdl;
+ // Only directions, Shift, Z and X can produce a deferred battle action.
+ battle_taps.Set(keyboard_map,scan,down!=0,!synthetic&&battle_keyboard_active(),emscripten_get_now(),th15::keyboard_keys,0xfbu);
+}
+// Keep the two-argument ABI used by standalone pages and existing hosts.
+EMSCRIPTEN_KEEPALIVE void th15_key(unsigned scan,unsigned down){th15_browser_key(scan,down,0);}
+EMSCRIPTEN_KEEPALIVE void th15_clear_key_taps(){th15::sdl::battle_taps.Clear();}
+#else
 EMSCRIPTEN_KEEPALIVE void th15_key(unsigned scan,unsigned down){for(auto& key:th15::sdl::keyboard_map)if(key.scan==scan)key.hosted=down!=0;}
+#endif
 EMSCRIPTEN_KEEPALIVE void th15_keys_clear(){th15::sdl::clear_inputs();}
 EMSCRIPTEN_KEEPALIVE void th15_music_enabled(unsigned enabled){using namespace th15::sdl;music_enabled=enabled!=0;if(app){app->audio_device.music_enabled=music_enabled;app->audio_device.refresh_volume();}}
 #ifdef EAGLER_NATIVE_TOUCH
@@ -276,11 +327,10 @@ EMSCRIPTEN_KEEPALIVE void th15_loop_start(){
   const auto ticks=cadence.advance(delta);bool ok=true;app->graphics.backend.defer=true;
   unsigned completed=0;
   for(unsigned i=0;i<ticks&&ok;i++){ok=sample_and_tick();++completed;if(app->exiting||app->pending_load)break;
-   // Keep every executed update/draw, but do not turn one expensive tick into
-   // four consecutive full renders. Retain the short debt for the next RAF.
+   // Only a custom practice speed can have more work after this tick.
    if(i+1<ticks&&emscripten_get_now()-begin>=1000./60.){cadence.debt=std::min(.1,cadence.debt+(ticks-i-1)*cadence.period);break;}
   }
-  if(ok&&presentation.high_refresh&&!limit_presentation_60&&interpolate&&!app->pending_load&&!app->exiting){const bool frozen=app->pause&&app->pause->state.screen!=th15::PauseScreen::Inactive;const float alpha=eagler::presentation::ExtrapolationWeight(cadence.debt/cadence.period);if(app->graphics.presentation.present(app->graphics.backend,alpha,frozen))ThpracUi::render(*app);}
+  if(ok&&presentation.high_refresh&&!limit_presentation_60&&interpolate&&!app->pending_load&&!app->exiting){const bool frozen=app->pause&&app->pause->state.screen!=th15::PauseScreen::Inactive;const float alpha=eagler::presentation::ExtrapolationWeight(cadence.interpolation_alpha());if(app->graphics.presentation.present(app->graphics.backend,alpha,frozen))ThpracUi::render(*app);}
   const bool presented=app->graphics.backend.commit();app->graphics.backend.defer=false;app->audio_device.pump();
   count_presentation(ok&&presented,time);
   if(completed||presented)th15_browser_frame(ok?1:0,emscripten_get_now()-begin,completed);if(!ok)running=false;return running?EM_TRUE:EM_FALSE;
@@ -314,10 +364,11 @@ namespace th15::desktop {
 namespace {
 bool interactive_frame() {
     using namespace sdl;
-    const auto* keys=SDL_GetKeyboardState(nullptr);
+    const auto* keys=eagler::input::GameWindowKeyboardState();
     const double period=app->practice.enabled ? app->practice.speed.interval(app->practice.replay,
-        keys[SDL_SCANCODE_LCTRL] || keys[SDL_SCANCODE_RCTRL],
-        keys[SDL_SCANCODE_LSHIFT] || keys[SDL_SCANCODE_RSHIFT],keys[SDL_SCANCODE_SPACE]) : 1./60.;
+        keys && (keys[SDL_SCANCODE_LCTRL] || keys[SDL_SCANCODE_RCTRL]),
+        keys && (keys[SDL_SCANCODE_LSHIFT] || keys[SDL_SCANCODE_RSHIFT]),
+        keys && keys[SDL_SCANCODE_SPACE]) : 1./60.;
     // Normal play stays locked to the existing presentation pacer. Only a
     // custom thprac rate may request multiple game ticks per buffer swap.
     if (period==1./60.) {
