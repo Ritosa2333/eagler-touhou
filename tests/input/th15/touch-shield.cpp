@@ -34,5 +34,44 @@ int main(){
  held.controls(true,false,4,7,0,0);
  const auto resumed=held.sample(live,2,false,false);
  if(resumed.keys[88]||resumed.keys[27])return 21;
+ // The movement finger stays down through death and respawn. Cancelling
+ // the slow finger neither releases movement nor primes a double tap.
+ TouchController drag;drag.two_finger=drag.double_tap=true;
+ drag.pointer(0,1,.25f,.5f,0,live,false);
+ drag.pointer(0,2,.75f,.5f,10,live,false);
+ if(!drag.sample(live,11,false,false).keys[16])return 22;
+ drag.pointer(1,1,.375f,.5f,20,hit,false);
+ TouchState reborn=live;reborn.x=64;
+ drag.sample(reborn,30,false,false);
+ drag.cancel_pointer(2);
+ drag.pointer(2,2,.75f,.5f,32,reborn,false);
+ drag.pointer(1,1,.4375f,.5f,40,reborn,false);
+ const auto continued=drag.sample(reborn,41,false,false);
+ if(!continued.motion||continued.x!=104||continued.keys[16]||continued.keys[88])return 23;
+ drag.pointer(0,2,.75f,.5f,50,reborn,false);
+ if(drag.sample(reborn,51,false,false).keys[88])return 24;
+ // A real tap followed by another down still bombs, even when the
+ // primary is cancelled just before the game samples that edge.
+ drag.pointer(2,2,.75f,.5f,60,reborn,false);
+ drag.pointer(0,3,.75f,.5f,70,reborn,false);
+ drag.cancel_pointer(1);
+ const auto bomb=drag.sample(reborn,71,false,false);
+ if(bomb.motion||!bomb.keys[88])return 25;
+
+ TouchController menu;TouchState title;
+ menu.pointer(0,1,.5f,.5f,0,title,false);
+ menu.pointer(0,2,.6f,.5f,10,title,false);
+ menu.cancel_pointer(2);
+ menu.pointer(2,1,.5f,.5f,20,title,false);
+ const auto cancelled=menu.sample(title,21,false,false);
+ if(cancelled.keys[90]||cancelled.keys[27])return 26;
+ menu.pointer(0,1,.5f,.5f,30,title,false);
+ menu.pointer(2,1,.5f,.5f,40,title,false);
+ menu.cancel_pointer(2);
+ if(!menu.sample(title,41,false,false).keys[90])return 27;
+ talk.reset();talk.pointer(0,1,.5f,.5f,0,dialog,false);
+ talk.cancel_pointer(1);
+ talk.pointer(2,1,.5f,.5f,30,dialog,false);
+ if(talk.sample(dialog,31,false,false).keys[90])return 28;
  return 0;
 }
