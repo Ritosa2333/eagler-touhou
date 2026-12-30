@@ -763,7 +763,7 @@
     "th08": {
       "normal": "ports/th08",
       "multiplayer": "ports/th08-mp",
-      "base": "ea4bd5984f3352dad767dc2351aad94dc83d9311",
+      "base": "caa6c3ad4e01da50e4de3cff718e275969cd8a71",
       "history": [
         {
           "kind": "manual",
@@ -1065,6 +1065,191 @@
           "normalHistory": "e6436a4bdd40bf0dbb337d575fa8e57804eeb451",
           "multiplayerHistory": "ef4692d38009716a3661c214dfac6176eb339c16",
           "note": "两版复用原生计时器，多人宿主沿原有步进测量阶段耗时。回放状态、正常节拍与两种模式的观战及退出通过，Web 运行产物字节相同。"
+        },
+        {
+          "kind": "manual",
+          "base": "ea4bd5984f3352dad767dc2351aad94dc83d9311",
+          "source": "caa6c3ad4e01da50e4de3cff718e275969cd8a71",
+          "targetHead": "9ce720c2e9b6463a1c2ccb363fb580242e278d2b",
+          "paths": [
+            "ports/th08-mp/ADAPTATION.md",
+            "ports/th08-mp/CMakeLists.txt",
+            "ports/th08-mp/README.md",
+            "ports/th08-mp/desktop/Host.hpp",
+            "ports/th08-mp/desktop/Main.cpp",
+            "ports/th08-mp/docs/DEVELOPMENT.md",
+            "ports/th08-mp/portable/archive-stream-check.cpp",
+            "ports/th08-mp/portable/audit-th08-purple-rsqrt.py",
+            "ports/th08-mp/portable/build.mjs",
+            "ports/th08-mp/portable/check-archive-stream.mjs",
+            "ports/th08-mp/portable/check-capture-driver.mjs",
+            "ports/th08-mp/portable/check-capture-scenes.mjs",
+            "ports/th08-mp/portable/check-eagler-touch.mjs",
+            "ports/th08-mp/portable/check-ending-controls.mjs",
+            "ports/th08-mp/portable/check-frame-cadence.cpp",
+            "ports/th08-mp/portable/check-frame-cadence.mjs",
+            "ports/th08-mp/portable/check-gles-interface.mjs",
+            "ports/th08-mp/portable/check-gles-package-update.mjs",
+            "ports/th08-mp/portable/check-gles-streaming.mjs",
+            "ports/th08-mp/portable/check-high-refresh-contract.mjs",
+            "ports/th08-mp/portable/check-keyboard-browser.mjs",
+            "ports/th08-mp/portable/check-launcher-cache-switch.mjs",
+            "ports/th08-mp/portable/check-low-cadence.mjs",
+            "ports/th08-mp/portable/check-numeric.mjs",
+            "ports/th08-mp/portable/check-ogg-decoder.cpp",
+            "ports/th08-mp/portable/check-ogg-decoder.mjs",
+            "ports/th08-mp/portable/check-package-update.mjs",
+            "ports/th08-mp/portable/check-preload-ownership.mjs",
+            "ports/th08-mp/portable/check-presentation-purity.mjs",
+            "ports/th08-mp/portable/check-public-launcher.mjs",
+            "ports/th08-mp/portable/check-six-optimizations.mjs",
+            "ports/th08-mp/portable/check-subpixel-browser.mjs",
+            "ports/th08-mp/portable/check-subpixel.mjs",
+            "ports/th08-mp/portable/check-th08-deathbomb.mjs",
+            "ports/th08-mp/portable/check-th08-ogg-update.mjs",
+            "ports/th08-mp/portable/check-th08-practice.mjs",
+            "ports/th08-mp/portable/check-th08-purple-ecl.cpp",
+            "ports/th08-mp/portable/check-th08-purple-graphics.cpp",
+            "ports/th08-mp/portable/check-th08-purple-history.cpp",
+            "ports/th08-mp/portable/check-th08-purple-hitbox.cpp",
+            "ports/th08-mp/portable/check-th08-purple-input.cpp",
+            "ports/th08-mp/portable/check-th08-purple-menu.cpp",
+            "ports/th08-mp/portable/check-th08-purple-menu.mjs",
+            "ports/th08-mp/portable/check-th08-purple-rsqrt.cpp",
+            "ports/th08-mp/portable/check-th08-purple-score.cpp",
+            "ports/th08-mp/portable/check-th08-purple-speed.cpp",
+            "ports/th08-mp/portable/check-th08-purple.mjs",
+            "ports/th08-mp/portable/check-th08-replay-export.cpp",
+            "ports/th08-mp/portable/check-th08-replay-pause.mjs",
+            "ports/th08-mp/portable/check-th08-thprac.cpp",
+            "ports/th08-mp/portable/check-th08-visual-update.mjs",
+            "ports/th08-mp/portable/check-th10-music-continuity.mjs",
+            "ports/th08-mp/portable/check-transition-preload.mjs",
+            "ports/th08-mp/portable/eagler-ogg-check.cpp",
+            "ports/th08-mp/portable/eagler-ogg-check.mjs",
+            "ports/th08-mp/portable/eagler-touch-check.cpp",
+            "ports/th08-mp/portable/ending-controls-check.cpp",
+            "ports/th08-mp/portable/input/touch-bomb-check.cpp",
+            "ports/th08-mp/portable/input/touch-bomb-check.mjs",
+            "ports/th08-mp/portable/numeric/truncate-check.cpp",
+            "ports/th08-mp/portable/numeric/verify.cpp",
+            "ports/th08-mp/portable/numeric/verify.mjs",
+            "ports/th08-mp/portable/package-eagler.mjs",
+            "ports/th08-mp/portable/preload-ownership.cpp",
+            "ports/th08-mp/portable/presentation-lab/adapter.mjs",
+            "ports/th08-mp/portable/presentation-lab/analyzer.mjs",
+            "ports/th08-mp/portable/presentation-lab/app.mjs",
+            "ports/th08-mp/portable/presentation-lab/check-release-boundary.mjs",
+            "ports/th08-mp/portable/presentation-lab/compare-campaign.py",
+            "ports/th08-mp/portable/presentation-lab/controller.mjs",
+            "ports/th08-mp/portable/presentation-lab/dump-anm-script.py",
+            "ports/th08-mp/portable/presentation-lab/fullscreen.css",
+            "ports/th08-mp/portable/presentation-lab/index.html",
+            "ports/th08-mp/portable/presentation-lab/native-abi.mjs",
+            "ports/th08-mp/portable/presentation-lab/owners.mjs",
+            "ports/th08-mp/portable/presentation-lab/prepare-campaign.py",
+            "ports/th08-mp/portable/presentation-lab/prepare.py",
+            "ports/th08-mp/portable/presentation-lab/run-campaign.py",
+            "ports/th08-mp/portable/presentation-lab/serve.mjs",
+            "ports/th08-mp/portable/presentation-lab/snapshot-runtime.mjs",
+            "ports/th08-mp/portable/presentation-lab/start-lab.ps1",
+            "ports/th08-mp/portable/presentation-lab/style.css",
+            "ports/th08-mp/portable/presentation-lab/summarize-campaign.py",
+            "ports/th08-mp/portable/presentation-lab/test-analyzer.mjs",
+            "ports/th08-mp/portable/presentation-lab/test-visual.cpp",
+            "ports/th08-mp/portable/presentation-lab/test-visual.mjs",
+            "ports/th08-mp/portable/presentation-lab/timing.mjs",
+            "ports/th08-mp/portable/presentation-lab/verify-browser.py",
+            "ports/th08-mp/portable/presentation-lab/verify-noninterference.py",
+            "ports/th08-mp/portable/presentation-lab/verify-replays.py",
+            "ports/th08-mp/portable/render-equivalence.mjs",
+            "ports/th08-mp/portable/sdl/FrameCadence.hpp",
+            "ports/th08-mp/portable/sdl/Renderer.cpp",
+            "ports/th08-mp/portable/stage-purple-validation.mjs",
+            "ports/th08-mp/portable/subpixel-check.cpp",
+            "ports/th08-mp/portable/test-eagler-host.mjs",
+            "ports/th08-mp/portable/test-outside-touch.mjs",
+            "ports/th08-mp/portable/th08-architecture-check.mjs",
+            "ports/th08-mp/portable/th08-architecture-launcher.mjs",
+            "ports/th08-mp/portable/th08-architecture-replay.mjs",
+            "ports/th08-mp/portable/th08-architecture-touch-storage.mjs",
+            "ports/th08-mp/portable/th08-probe-page.mjs",
+            "ports/th08-mp/portable/th08-stage-visual-probe.mjs",
+            "ports/th08-mp/portable/th10-architecture-behavior.mjs",
+            "ports/th08-mp/portable/th10-architecture-check.mjs",
+            "ports/th08-mp/portable/th10-architecture-live.mjs",
+            "ports/th08-mp/portable/th10-architecture-storage.mjs",
+            "ports/th08-mp/portable/th10-architecture-touch.mjs",
+            "ports/th08-mp/tools/replay-verifier/capture-current-demos.py",
+            "ports/th08-mp/tools/replay-verifier/capture-current-replay.py",
+            "ports/th08-mp/tools/replay-verifier/capture-original-replay.mjs",
+            "ports/th08-mp/tools/replay-verifier/compare-replay-captures.mjs",
+            "ports/th08-mp/tools/replay-verifier/corpus.json",
+            "ports/th08-mp/tools/replay-verifier/fetch-fixtures.mjs",
+            "ports/th08-mp/tools/replay-verifier/golden.mjs",
+            "ports/th08-mp/tools/replay-verifier/golden.test.mjs",
+            "ports/th08-mp/tools/replay-verifier/golden/demo0.rows.jsonl.gz",
+            "ports/th08-mp/tools/replay-verifier/golden/demo1.rows.jsonl.gz",
+            "ports/th08-mp/tools/replay-verifier/golden/demo2.rows.jsonl.gz",
+            "ports/th08-mp/tools/replay-verifier/golden/demo3.rows.jsonl.gz",
+            "ports/th08-mp/tools/replay-verifier/golden/extra.rows.jsonl.gz",
+            "ports/th08-mp/tools/replay-verifier/golden/lunatic.rows.jsonl.gz",
+            "ports/th08-mp/tools/replay-verifier/golden/manifest.json",
+            "ports/th08-mp/tools/replay-verifier/legacy-oracle-adapter.mjs",
+            "ports/th08-mp/tools/replay-verifier/legacy-oracle-adapter.test.mjs",
+            "ports/th08-mp/tools/replay-verifier/run-current-candidate-gate.mjs",
+            "ports/th08-mp/tools/replay-verifier/run-daily-gate.mjs",
+            "ports/th08-mp/tools/replay-verifier/run-legacy-oracle-gate.mjs",
+            "ports/th08-mp/tools/replay-verifier/verify-golden.mjs",
+            "ports/th08-mp/web/cpp/game/AnmRenderer.cpp",
+            "ports/th08-mp/web/cpp/game/AsciiManager.cpp",
+            "ports/th08-mp/web/cpp/game/AsciiManager.hpp",
+            "ports/th08-mp/web/cpp/game/BackgroundObjects.cpp",
+            "ports/th08-mp/web/cpp/game/BackgroundScript.cpp",
+            "ports/th08-mp/web/cpp/game/BackgroundScript.hpp",
+            "ports/th08-mp/web/cpp/game/BulletDrawing.cpp",
+            "ports/th08-mp/web/cpp/game/EffectGeometry.cpp",
+            "ports/th08-mp/web/cpp/game/EffectSystem.cpp",
+            "ports/th08-mp/web/cpp/game/EffectSystem.hpp",
+            "ports/th08-mp/web/cpp/game/EnemyDrawing.cpp",
+            "ports/th08-mp/web/cpp/game/EnemyDrawing.hpp",
+            "ports/th08-mp/web/cpp/game/EnemySystem.hpp",
+            "ports/th08-mp/web/cpp/game/GameApplication.cpp",
+            "ports/th08-mp/web/cpp/game/GameplayScene.cpp",
+            "ports/th08-mp/web/cpp/game/GuiController.cpp",
+            "ports/th08-mp/web/cpp/game/GuiView.cpp",
+            "ports/th08-mp/web/cpp/game/ItemPool.cpp",
+            "ports/th08-mp/web/cpp/game/Localization.cpp",
+            "ports/th08-mp/web/cpp/game/PlayerBombPatterns.cpp",
+            "ports/th08-mp/web/cpp/game/PlayerBombPatterns.hpp",
+            "ports/th08-mp/web/cpp/game/PlayerBombReimu.cpp",
+            "ports/th08-mp/web/cpp/game/PlayerBombSakuya.cpp",
+            "ports/th08-mp/web/cpp/game/PlayerBombYuyuko.cpp",
+            "ports/th08-mp/web/cpp/game/PlayerMotion.cpp",
+            "ports/th08-mp/web/cpp/game/PlayerShotDraw.cpp",
+            "ports/th08-mp/web/cpp/game/PlayerSimulation.cpp",
+            "ports/th08-mp/web/cpp/game/PlayerSimulation.hpp",
+            "ports/th08-mp/web/cpp/game/PracticeCadence.hpp",
+            "ports/th08-mp/web/cpp/game/PracticeConfig.hpp",
+            "ports/th08-mp/web/cpp/game/Presentation.hpp",
+            "ports/th08-mp/web/cpp/game/PresentationAudit.cpp",
+            "ports/th08-mp/web/cpp/game/PresentationAudit.hpp",
+            "ports/th08-mp/web/cpp/game/PresentationVisual.hpp",
+            "ports/th08-mp/web/cpp/game/SpellBackground.cpp",
+            "ports/th08-mp/web/cpp/game/SpellDrawing.cpp",
+            "ports/th08-mp/web/cpp/game/TitleView.cpp",
+            "ports/th08-mp/web/cpp/game/UiMenus.cpp",
+            "ports/th08-mp/web/cpp/platform/BrowserRuntime.cpp",
+            "ports/th08-mp/web/cpp/platform/BrowserRuntime.hpp",
+            "ports/th08-mp/web/cpp/sdl/AudioHost.cpp",
+            "ports/th08-mp/web/cpp/sdl/FontHost.cpp",
+            "ports/th08-mp/web/cpp/sdl/GameHost.cpp",
+            "ports/th08-mp/web/sdl-runtime/directory-keyboard.mjs",
+            "ports/th08-mp/web/sdl-runtime/eagler-host.mjs",
+            "ports/th08-mp/web/sdl-runtime/shell.mjs",
+            "ports/th08-mp/web/sdl-runtime/startup-branding.mjs"
+          ],
+          "note": "两版用共享 60 Hz 截止时间处理浏览器取整，构建同时跟踪两个时钟头。渲染探针与操作用例归根目录，保留按席位绘制、房间存档、联机追帧和观战路径。"
         }
       ],
       "origin": {
@@ -1081,7 +1266,7 @@
             "README.md",
             "docs/DEVELOPMENT.md"
           ],
-          "base": "6c0febe350759d74de8161dcebe4fef96be7d37b",
+          "base": "caa6c3ad4e01da50e4de3cff718e275969cd8a71",
           "history": [
             {
               "kind": "manual",
@@ -1094,6 +1279,17 @@
                 "ports/th08-mp/docs/DEVELOPMENT.md"
               ],
               "note": "两侧验收记录分别归档，保留多人版开发入口与原有验证范围。"
+            },
+            {
+              "kind": "manual",
+              "base": "6c0febe350759d74de8161dcebe4fef96be7d37b",
+              "source": "caa6c3ad4e01da50e4de3cff718e275969cd8a71",
+              "targetHead": "9ce720c2e9b6463a1c2ccb363fb580242e278d2b",
+              "paths": [
+                "ports/th08-mp/README.md",
+                "ports/th08-mp/docs/DEVELOPMENT.md"
+              ],
+              "note": "适配说明、开发指南和测试入口统一由仓库维护。"
             }
           ]
         },
@@ -1119,7 +1315,7 @@
             "web/cpp/platform/BrowserRuntime.cpp",
             "web/cpp/platform/BrowserRuntime.hpp"
           ],
-          "base": "73ad97d1f19828e1d91492bf359ae383de1a01d5",
+          "base": "caa6c3ad4e01da50e4de3cff718e275969cd8a71",
           "history": [
             {
               "kind": "manual",
@@ -1131,6 +1327,16 @@
                 "ports/th08-mp/web/cpp/platform/BrowserRuntime.hpp"
               ],
               "note": "多人版接入普通版的 LauncherVolume，首次载入启动值，菜单确认回写两路音量，触控预览沿用临时配置。回滚的音频事件和观战静音继续交由多人版处理。"
+            },
+            {
+              "kind": "manual",
+              "base": "73ad97d1f19828e1d91492bf359ae383de1a01d5",
+              "source": "caa6c3ad4e01da50e4de3cff718e275969cd8a71",
+              "targetHead": "9ce720c2e9b6463a1c2ccb363fb580242e278d2b",
+              "paths": [
+                "ports/th08-mp/web/cpp/platform/BrowserRuntime.hpp"
+              ],
+              "note": "两版均按启动器音量设置输出，手柄重连按当前设备和窗口重新校准。"
             }
           ]
         },
@@ -1138,7 +1344,7 @@
           "paths": [
             "web/cpp/sdl/GameHost.cpp"
           ],
-          "base": "aac50f1cd746fbdf4cd3aaa3b61cd8b8859e976f",
+          "base": "caa6c3ad4e01da50e4de3cff718e275969cd8a71",
           "history": [
             {
               "kind": "manual",
@@ -1158,6 +1364,16 @@
                 "ports/th08-mp/web/cpp/sdl/GameHost.cpp"
               ],
               "note": "两版从共享桌面入口按原始量程取样，清键时释放触点。多人版保留聊天室、观战、回放和回滚输入边界。"
+            },
+            {
+              "kind": "manual",
+              "base": "aac50f1cd746fbdf4cd3aaa3b61cd8b8859e976f",
+              "source": "caa6c3ad4e01da50e4de3cff718e275969cd8a71",
+              "targetHead": "9ce720c2e9b6463a1c2ccb363fb580242e278d2b",
+              "paths": [
+                "ports/th08-mp/web/cpp/sdl/GameHost.cpp"
+              ],
+              "note": "保留两版已有的扫描码映射、回焦保键、手柄回中和设置面板切换，MP 额外按席位收取输入。"
             }
           ]
         },
@@ -1166,7 +1382,7 @@
             "CMakeLists.txt",
             "desktop/Main.cpp"
           ],
-          "base": "367769c9830dfe98ed2a10c442cc93beec11a1f8",
+          "base": "caa6c3ad4e01da50e4de3cff718e275969cd8a71",
           "history": [
             {
               "kind": "manual",
@@ -1178,6 +1394,16 @@
                 "ports/th08-mp/desktop/Main.cpp"
               ],
               "note": "接入上游 d229fd952 和 69e879b3d。多人版使用 th08mp 的身份回执，直接编译普通版 desktop/Main.cpp，通过 --frame-times 核对参战、观战、结算和回座进度。客席保留启动器改键测试。"
+            },
+            {
+              "kind": "manual",
+              "base": "367769c9830dfe98ed2a10c442cc93beec11a1f8",
+              "source": "caa6c3ad4e01da50e4de3cff718e275969cd8a71",
+              "targetHead": "9ce720c2e9b6463a1c2ccb363fb580242e278d2b",
+              "paths": [
+                "ports/th08-mp/desktop/Main.cpp"
+              ],
+              "note": "多人目标直接编译普通版 desktop/Main.cpp。加载画面沿用公共窗口，游玩回执按本地单人主循环的成功呈现发出。"
             }
           ]
         }
@@ -1186,7 +1412,7 @@
     "th10": {
       "normal": "ports/th10",
       "multiplayer": "ports/th10-mp",
-      "base": "47f76681ff4e5bcb61a02b35056d82a00755b380",
+      "base": "fd9b36d380ffc02ed712e103322ffa11d1c48dfb",
       "history": [
         {
           "kind": "manual",
@@ -1564,6 +1790,153 @@
           "note": "普通版与多人版采用相同的原生数值辅助函数链接方式，Web 分支沿用已有定义。",
           "normalHistory": "38b961d32092cd24493bdb8dcae8ea1a2ef92486",
           "multiplayerHistory": "0e8180f2524139f94b1240c2e2d595b4bc3c2b82"
+        },
+        {
+          "kind": "manual",
+          "base": "47f76681ff4e5bcb61a02b35056d82a00755b380",
+          "source": "fd9b36d380ffc02ed712e103322ffa11d1c48dfb",
+          "targetHead": "9ce720c2e9b6463a1c2ccb363fb580242e278d2b",
+          "paths": [
+            "ports/th10-mp/ADAPTATION.md",
+            "ports/th10-mp/CMakeLists.txt",
+            "ports/th10-mp/README.md",
+            "ports/th10-mp/desktop/Host.hpp",
+            "ports/th10-mp/desktop/Main.cpp",
+            "ports/th10-mp/docs/DEVELOPMENT.md",
+            "ports/th10-mp/portable/archive-stream-check.cpp",
+            "ports/th10-mp/portable/build.mjs",
+            "ports/th10-mp/portable/check-archive-stream.mjs",
+            "ports/th10-mp/portable/check-capture-driver.mjs",
+            "ports/th10-mp/portable/check-capture-scenes.mjs",
+            "ports/th10-mp/portable/check-eagler-touch.mjs",
+            "ports/th10-mp/portable/check-ending-controls.mjs",
+            "ports/th10-mp/portable/check-frame-cadence.cpp",
+            "ports/th10-mp/portable/check-frame-cadence.mjs",
+            "ports/th10-mp/portable/check-gles-interface.mjs",
+            "ports/th10-mp/portable/check-gles-package-update.mjs",
+            "ports/th10-mp/portable/check-gles-streaming.mjs",
+            "ports/th10-mp/portable/check-high-refresh-contract.mjs",
+            "ports/th10-mp/portable/check-launcher-cache-switch.mjs",
+            "ports/th10-mp/portable/check-low-cadence.mjs",
+            "ports/th10-mp/portable/check-menu-input.mjs",
+            "ports/th10-mp/portable/check-numeric.mjs",
+            "ports/th10-mp/portable/check-outside-touch-browser.mjs",
+            "ports/th10-mp/portable/check-package-update.mjs",
+            "ports/th10-mp/portable/check-preload-ownership.mjs",
+            "ports/th10-mp/portable/check-presentation-input.mjs",
+            "ports/th10-mp/portable/check-presentation-purity.mjs",
+            "ports/th10-mp/portable/check-public-launcher.mjs",
+            "ports/th10-mp/portable/check-purple-browser.mjs",
+            "ports/th10-mp/portable/check-purple-matrix.mjs",
+            "ports/th10-mp/portable/check-six-optimizations.mjs",
+            "ports/th10-mp/portable/check-subpixel-browser.mjs",
+            "ports/th10-mp/portable/check-subpixel.mjs",
+            "ports/th10-mp/portable/check-th10-music-continuity.mjs",
+            "ports/th10-mp/portable/check-th10-practice.mjs",
+            "ports/th10-mp/portable/check-th10-purple.mjs",
+            "ports/th10-mp/portable/check-th10-thprac.cpp",
+            "ports/th10-mp/portable/check-thcrap-font.mjs",
+            "ports/th10-mp/portable/check-thcrap-layout.mjs",
+            "ports/th10-mp/portable/check-transition-preload.mjs",
+            "ports/th10-mp/portable/common-root.mjs",
+            "ports/th10-mp/portable/eagler-ogg-check.cpp",
+            "ports/th10-mp/portable/eagler-ogg-check.mjs",
+            "ports/th10-mp/portable/eagler-touch-check.cpp",
+            "ports/th10-mp/portable/ending-controls-check.cpp",
+            "ports/th10-mp/portable/input/touch-bomb-check.cpp",
+            "ports/th10-mp/portable/input/touch-bomb-check.mjs",
+            "ports/th10-mp/portable/make-dependencies.mjs",
+            "ports/th10-mp/portable/numeric/truncate-check.cpp",
+            "ports/th10-mp/portable/numeric/verify.cpp",
+            "ports/th10-mp/portable/numeric/verify.mjs",
+            "ports/th10-mp/portable/package-eagler.mjs",
+            "ports/th10-mp/portable/preload-ownership.cpp",
+            "ports/th10-mp/portable/presentation-lab/adapter.mjs",
+            "ports/th10-mp/portable/presentation-lab/browser-config.mjs",
+            "ports/th10-mp/portable/presentation-lab/controller.mjs",
+            "ports/th10-mp/portable/presentation-lab/lab.config.mjs",
+            "ports/th10-mp/portable/presentation-lab/native-abi.mjs",
+            "ports/th10-mp/portable/presentation-lab/owners.mjs",
+            "ports/th10-mp/portable/presentation-lab/serve.mjs",
+            "ports/th10-mp/portable/presentation-lab/start-lab.ps1",
+            "ports/th10-mp/portable/render-equivalence.mjs",
+            "ports/th10-mp/portable/sdl/FrameCadence.hpp",
+            "ports/th10-mp/portable/sdl/PlayerFront.cpp",
+            "ports/th10-mp/portable/sdl/PlayerFront.hpp",
+            "ports/th10-mp/portable/sdl/Renderer.cpp",
+            "ports/th10-mp/portable/sdl/Renderer.hpp",
+            "ports/th10-mp/portable/subpixel-check.cpp",
+            "ports/th10-mp/portable/test-eagler-host.mjs",
+            "ports/th10-mp/portable/test-outside-touch.mjs",
+            "ports/th10-mp/portable/th08-architecture-check.mjs",
+            "ports/th10-mp/portable/th08-architecture-launcher.mjs",
+            "ports/th10-mp/portable/th08-architecture-replay.mjs",
+            "ports/th10-mp/portable/th08-architecture-touch-storage.mjs",
+            "ports/th10-mp/portable/th08-probe-page.mjs",
+            "ports/th10-mp/portable/th10-architecture-behavior.mjs",
+            "ports/th10-mp/portable/th10-architecture-check.mjs",
+            "ports/th10-mp/portable/th10-architecture-live.mjs",
+            "ports/th10-mp/portable/th10-architecture-storage.mjs",
+            "ports/th10-mp/portable/th10-architecture-touch.mjs",
+            "ports/th10-mp/portable/thcrap-font-check.cpp",
+            "ports/th10-mp/portable/thcrap-layout-check.cpp",
+            "ports/th10-mp/tests/ScriptReferences.cmake",
+            "ports/th10-mp/tests/animation-reference-test.cpp",
+            "ports/th10-mp/tests/audio-reference-test.cpp",
+            "ports/th10-mp/tests/localization-host-test.cpp",
+            "ports/th10-mp/tests/make-dependencies.test.mjs",
+            "ports/th10-mp/tests/menu-input-test.cpp",
+            "ports/th10-mp/tests/menu-reference-test.cpp",
+            "ports/th10-mp/tests/presentation-input-test.cpp",
+            "ports/th10-mp/tests/runtime-reference-test.cpp",
+            "ports/th10-mp/tests/script-reference-test.cpp",
+            "ports/th10-mp/tests/stage-reference-test.cpp",
+            "ports/th10-mp/tools/replay-verifier/adapter.mjs",
+            "ports/th10-mp/tools/replay-verifier/capture-current-demos.py",
+            "ports/th10-mp/tools/replay-verifier/capture-current-replay.py",
+            "ports/th10-mp/tools/replay-verifier/capture-original-demos.mjs",
+            "ports/th10-mp/tools/replay-verifier/compare-replay-captures.mjs",
+            "ports/th10-mp/tools/replay-verifier/corpus.json",
+            "ports/th10-mp/tools/replay-verifier/fetch-fixtures.mjs",
+            "ports/th10-mp/tools/replay-verifier/golden.mjs",
+            "ports/th10-mp/tools/replay-verifier/golden.test.mjs",
+            "ports/th10-mp/tools/replay-verifier/golden/demos.json.gz",
+            "ports/th10-mp/tools/replay-verifier/golden/extra.rows.jsonl.gz",
+            "ports/th10-mp/tools/replay-verifier/golden/lunatic.rows.jsonl.gz",
+            "ports/th10-mp/tools/replay-verifier/golden/manifest.json",
+            "ports/th10-mp/tools/replay-verifier/play-original-replay.mjs",
+            "ports/th10-mp/tools/replay-verifier/playback-validation.mjs",
+            "ports/th10-mp/tools/replay-verifier/playback-validation.test.mjs",
+            "ports/th10-mp/tools/replay-verifier/run-daily-gate.mjs",
+            "ports/th10-mp/tools/replay-verifier/run-demo-gate.mjs",
+            "ports/th10-mp/tools/replay-verifier/verify-golden.mjs",
+            "ports/th10-mp/web/cpp/game/AnmMesh.cpp",
+            "ports/th10-mp/web/cpp/game/AnmProjection.cpp",
+            "ports/th10-mp/web/cpp/game/AnmRenderer.cpp",
+            "ports/th10-mp/web/cpp/game/Arithmetic.cpp",
+            "ports/th10-mp/web/cpp/game/PracticeCadence.hpp",
+            "ports/th10-mp/web/cpp/game/PracticeConfig.hpp",
+            "ports/th10-mp/web/cpp/game/PresentationAudit.cpp",
+            "ports/th10-mp/web/cpp/game/PresentationAudit.hpp",
+            "ports/th10-mp/web/cpp/platform/AnimationEngine.cpp",
+            "ports/th10-mp/web/cpp/platform/Application.cpp",
+            "ports/th10-mp/web/cpp/platform/ApplicationFrames.cpp",
+            "ports/th10-mp/web/cpp/platform/Startup.cpp",
+            "ports/th10-mp/web/cpp/platform/Title.cpp",
+            "ports/th10-mp/web/cpp/platform/World.hpp",
+            "ports/th10-mp/web/cpp/platform/WorldBullets.cpp",
+            "ports/th10-mp/web/cpp/platform/WorldLasers.cpp",
+            "ports/th10-mp/web/cpp/platform/WorldPlayer.cpp",
+            "ports/th10-mp/web/cpp/sdl/ApplicationHost.cpp",
+            "ports/th10-mp/web/cpp/sdl/AudioHost.cpp",
+            "ports/th10-mp/web/cpp/sdl/GameHost.cpp",
+            "ports/th10-mp/web/cpp/sdl/ThpracUi.cpp",
+            "ports/th10-mp/web/sdl-runtime/directory-keyboard.mjs",
+            "ports/th10-mp/web/sdl-runtime/eagler-host.mjs",
+            "ports/th10-mp/web/sdl-runtime/shell.mjs",
+            "ports/th10-mp/web/sdl-runtime/startup-branding.mjs"
+          ],
+          "note": "本地画面使用同一 60 Hz 截止时间。多人对战继续由 NetworkFrameSchedule 安排同步和重试。单一自机的 Android 前缓冲依赖普通版触控目标，MP 以各席已确认状态绘制并保留观战。两版共用根目录用例。"
         }
       ],
       "origin": {
@@ -1582,7 +1955,7 @@
             "portable/check-th10-practice.mjs",
             "portable/check-th10-thprac.cpp"
           ],
-          "base": "d69656c0f3dadf4d1932c645bcaf98c2db6e6500",
+          "base": "fd9b36d380ffc02ed712e103322ffa11d1c48dfb",
           "history": [
             {
               "kind": "manual",
@@ -1606,6 +1979,20 @@
               "normalHistory": "d71bd3fac1f652ecd763ee5c5720dbe3a0662245",
               "multiplayerHistory": "680850bc56daf6f5b8c2eefaa3ce8b065e21da06",
               "note": "完整合入普通版目录历史并验证，保留 MP 状态所有者。"
+            },
+            {
+              "kind": "manual",
+              "base": "d69656c0f3dadf4d1932c645bcaf98c2db6e6500",
+              "source": "fd9b36d380ffc02ed712e103322ffa11d1c48dfb",
+              "targetHead": "9ce720c2e9b6463a1c2ccb363fb580242e278d2b",
+              "paths": [
+                "ports/th10-mp/portable/check-th10-practice.mjs",
+                "ports/th10-mp/portable/check-th10-thprac.cpp",
+                "ports/th10-mp/web/cpp/game/PracticeConfig.cpp",
+                "ports/th10-mp/web/cpp/game/PracticeConfig.hpp",
+                "ports/th10-mp/web/cpp/sdl/ThpracUi.cpp"
+              ],
+              "note": "保留普通练习配置和低速录像推进，MP 的局内菜单按房间规则执行。检查样例由 tests/th10 维护。"
             }
           ]
         },
@@ -1614,8 +2001,20 @@
             "web/cpp/sdl/GameHost.cpp",
             "web/cpp/sdl/ThpracUi.hpp"
           ],
-          "base": "d69656c0f3dadf4d1932c645bcaf98c2db6e6500",
-          "history": []
+          "base": "fd9b36d380ffc02ed712e103322ffa11d1c48dfb",
+          "history": [
+            {
+              "kind": "manual",
+              "base": "d69656c0f3dadf4d1932c645bcaf98c2db6e6500",
+              "source": "fd9b36d380ffc02ed712e103322ffa11d1c48dfb",
+              "targetHead": "9ce720c2e9b6463a1c2ccb363fb580242e278d2b",
+              "paths": [
+                "ports/th10-mp/web/cpp/sdl/GameHost.cpp",
+                "ports/th10-mp/web/cpp/sdl/ThpracUi.hpp"
+              ],
+              "note": "两版共用键盘扫描码、失焦清理、手柄回中和触控输入。练习面板在普通模式消费被动触控。"
+            }
+          ]
         },
         "developer-guides": {
           "paths": [
@@ -1623,7 +2022,7 @@
             "README.md",
             "docs/DEVELOPMENT.md"
           ],
-          "base": "6c0febe350759d74de8161dcebe4fef96be7d37b",
+          "base": "fd9b36d380ffc02ed712e103322ffa11d1c48dfb",
           "history": [
             {
               "kind": "manual",
@@ -1636,6 +2035,17 @@
                 "ports/th10-mp/docs/DEVELOPMENT.md"
               ],
               "note": "两侧验收记录分别归档，保留多人版开发入口与原有验证范围。"
+            },
+            {
+              "kind": "manual",
+              "base": "6c0febe350759d74de8161dcebe4fef96be7d37b",
+              "source": "fd9b36d380ffc02ed712e103322ffa11d1c48dfb",
+              "targetHead": "9ce720c2e9b6463a1c2ccb363fb580242e278d2b",
+              "paths": [
+                "ports/th10-mp/README.md",
+                "ports/th10-mp/docs/DEVELOPMENT.md"
+              ],
+              "note": "两版使用仓库级开发指南和测试入口。"
             }
           ]
         },
@@ -1643,7 +2053,7 @@
           "paths": [
             "web/cpp/sdl/AudioHost.cpp"
           ],
-          "base": "42545dd007c5e71e0cad43bfa5fa7f336680c7ac",
+          "base": "fd9b36d380ffc02ed712e103322ffa11d1c48dfb",
           "history": [
             {
               "kind": "manual",
@@ -1654,6 +2064,16 @@
                 "ports/th10-mp/web/cpp/sdl/AudioHost.cpp"
               ],
               "note": "接收 SDL 设备开关、首次启动失败清理与重试，保留多人版调用方暂停和录像定位的独立状态。设备打开时继承两者，结束定位后按调用方状态恢复。"
+            },
+            {
+              "kind": "manual",
+              "base": "42545dd007c5e71e0cad43bfa5fa7f336680c7ac",
+              "source": "fd9b36d380ffc02ed712e103322ffa11d1c48dfb",
+              "targetHead": "9ce720c2e9b6463a1c2ccb363fb580242e278d2b",
+              "paths": [
+                "ports/th10-mp/web/cpp/sdl/AudioHost.cpp"
+              ],
+              "note": "两版均在打开设备及绑定回调时保存首个 SDL 错误，设备重开后清除。"
             }
           ]
         },
@@ -1663,7 +2083,7 @@
             "desktop/Host.hpp",
             "web/cpp/sdl/GameHost.cpp"
           ],
-          "base": "c1f95167e0c4ffe08d2158529b524b8dad92786d",
+          "base": "fd9b36d380ffc02ed712e103322ffa11d1c48dfb",
           "history": [
             {
               "kind": "manual",
@@ -1687,6 +2107,17 @@
                 "ports/th10-mp/web/cpp/sdl/GameHost.cpp"
               ],
               "note": "桌面触控与全屏共用事件泵。多人版保留原有窗口切换和房间聊天优先级，触控取样在事件处理后执行，布局由桌面共享入口传入。"
+            },
+            {
+              "kind": "manual",
+              "base": "c1f95167e0c4ffe08d2158529b524b8dad92786d",
+              "source": "fd9b36d380ffc02ed712e103322ffa11d1c48dfb",
+              "targetHead": "9ce720c2e9b6463a1c2ccb363fb580242e278d2b",
+              "paths": [
+                "ports/th10-mp/desktop/Main.cpp",
+                "ports/th10-mp/web/cpp/sdl/GameHost.cpp"
+              ],
+              "note": "保留两版共用的 SDL 全屏切换和窗口同步。MP 通过房间交接报告状态，普通版首帧通知由本地启动器接收。"
             }
           ]
         },
@@ -1697,7 +2128,7 @@
             "portable/sdl/Renderer.cpp",
             "web/cpp/sdl/GameHost.cpp"
           ],
-          "base": "367769c9830dfe98ed2a10c442cc93beec11a1f8",
+          "base": "fd9b36d380ffc02ed712e103322ffa11d1c48dfb",
           "history": [
             {
               "kind": "manual",
@@ -1721,6 +2152,17 @@
                 "ports/th10-mp/CMakeLists.txt"
               ],
               "note": "接入上游 23e0f7f8a 的普通版安装回执。多人版已有 eagler_configure_native_identity，内部调用同一回执函数并保留 th10mp 与房间协议 2。两版的产品标识分别验证，混用安装包会被拒绝。"
+            },
+            {
+              "kind": "manual",
+              "base": "367769c9830dfe98ed2a10c442cc93beec11a1f8",
+              "source": "fd9b36d380ffc02ed712e103322ffa11d1c48dfb",
+              "targetHead": "9ce720c2e9b6463a1c2ccb363fb580242e278d2b",
+              "paths": [
+                "ports/th10-mp/desktop/Main.cpp",
+                "ports/th10-mp/web/cpp/sdl/GameHost.cpp"
+              ],
+              "note": "两版沿用启动器触控配置和原生设备回中。单自机 Android 前缓冲留在普通版，联机按席位和同步帧绘制。"
             }
           ]
         }
