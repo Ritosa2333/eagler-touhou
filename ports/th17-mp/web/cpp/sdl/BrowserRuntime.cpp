@@ -585,7 +585,7 @@ void native_pointer(int type,int id,float x,float y){
  th17_touch(unsigned(type),id,x,y);
 }
 #endif
-void clear_inputs(){
+void clear_inputs(bool focus_loss=false){
 #ifndef __EMSCRIPTEN__
  eagler::input::Keyboard().Clear();
 #endif
@@ -593,7 +593,10 @@ void clear_inputs(){
  android_back=false;
  eagler::touch::Cancel();
 #endif
- th17_browser_keyboard_reset();for(auto& key:keyboard_map)key.hosted=false;eagler::input::ResetGameKeyboard();gestures.reset();practice_pointers.reset();imgui_touch.reset();ThpracUi::reset_input();practice_fast=practice_slow=practice_debug=false;controls={};if(app){app->keyboard_state={};app->touch={};if(!room&&app->scene())app->scene()->battle.player->motion.touch={};}
+ th17_browser_keyboard_reset();for(auto& key:keyboard_map)key.hosted=false;
+ if(focus_loss)eagler::input::ResetGameKeyboardOnFocusLoss();
+ else eagler::input::ResetGameKeyboard();
+ gestures.reset();practice_pointers.reset();imgui_touch.reset();ThpracUi::reset_input();practice_fast=practice_slow=practice_debug=false;controls={};if(app){app->keyboard_state={};app->touch={};if(!room&&app->scene())app->scene()->battle.player->motion.touch={};}
 }
 bool queue_replay(std::shared_ptr<Replay> replay,int stage){
  if(stage==0){
@@ -691,7 +694,7 @@ bool sample_and_tick(double input_time=-1,bool capture_only=false){
 #ifdef __EMSCRIPTEN__
    lost_focus=eagler::input::HandleBrowserFocusLoss([]{clear_inputs();});
 #else
-   clear_inputs();lost_focus=!th17_host_has_focus();
+   clear_inputs(true);lost_focus=!th17_host_has_focus();
 #endif
   }
   else if(event.type==SDL_EVENT_JOYSTICK_ADDED)add_controller(event.jdevice.which);
