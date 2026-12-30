@@ -512,6 +512,207 @@ void main() {
   );
 
   const instance = 'a8f32c37-93fe-4a1f-87a8-66197e8912db';
+  group('TH10 native restart', () {
+    final version = 'a' * 64;
+    Map<String, Object?> run(int serial, {bool watch = false}) => {
+      ..._room(
+        seats: [watch ? 'fixture-host-id' : _me, 'fixture-peer-id'],
+        spectators: [if (watch) _me],
+        phase: 'starting',
+      ),
+      'roomInstance': instance,
+      'startSerial': serial,
+      'settingsVersion': 4,
+      'runtimeGeneration': version,
+      if (serial > 5) 'restartFrom': serial - 1,
+    };
+
+    void host(Map<String, Object?> frame) =>
+        NativeRoomPort.receiveFrame(jsonEncode(frame));
+    Map<String, Object?> adopted(int serial, {bool watch = false}) => {
+      'type': 'start',
+      'serial': serial,
+      'room': run(serial, watch: watch),
+      'nativeRestart': true,
+    };
+
+    Future<({RoomController controller, _FakeRepository repository})> launch({
+      bool watch = false,
+    }) async {
+      final session = _make(
+        request: RoomRequest(game: _other, code: '4157', watch: watch),
+        readRoomBuild: (_) async => null,
+      );
+      final controller = session.controller;
+      final channel = await _open(controller, session.repository);
+      final room = {...run(5, watch: watch), 'phase': 'running'};
+      channel.incoming.add({
+        'type': 'state',
+        'roomHandoff': 1,
+        'roomDirectory': {'runReturn': true, 'programCheck': true},
+        'room': room,
+      });
+      channel.incoming.add({
+        'type': watch ? 'spectator-start' : 'start',
+        'serial': 5,
+        'room': room,
+      });
+      await _settle();
+      expect(controller.nativeGameStart(version)?['run'], 5);
+      controller.bindNativeGame(5);
+      host({'type': 'room-game-ready', 'serial': 5});
+      expect(channel.of('prepare-room-handoff'), hasLength(1));
+      host(adopted(6));
+      expect(controller.snapshot?.serial, 5, reason: 'no handoff ACK yet');
+      host({
+        'type': 'room-handoff-result',
+        'owner': 'game',
+        'serial': 5,
+        'ok': true,
+      });
+      await _settle();
+      return session;
+    }
+
+    test('only the retained game can adopt a matching next run', () async {
+      final (:controller, :repository) = await launch();
+      host({...adopted(6), 'nativeRestart': false});
+      host({...adopted(6), 'serial': 7});
+      host(adopted(7));
+      for (final change in [
+        {'roomInstance': 'another-instance'},
+        {'startSerial': 7},
+        {'restartFrom': 3},
+        {'settingsVersion': 5},
+        {'runtimeGeneration': 'b' * 64},
+        {'phase': 'lobby'},
+        {
+          'seats': [_participant(_me), _participant('another-client')],
+        },
+        {
+          'seats': [_participant('fixture-peer-id'), _participant(_me)],
+        },
+        {
+          'seats': [_participant(_me), null],
+        },
+      ]) {
+        host({
+          ...adopted(6),
+          'room': {...run(6), ...change},
+        });
+        expect(controller.snapshot?.serial, 5, reason: '$change');
+        expect(controller.connected, isTrue);
+      }
+      host(adopted(6));
+      expect(controller.snapshot?.serial, 6);
+      expect(controller.localSeat, 0);
+      expect(controller.nativeGameStart(version), isNull);
+      host({'type': 'room-game-disconnected', 'serial': 5});
+      host({
+        'type': 'state',
+        'room': {...run(5), 'phase': 'lobby'},
+      });
+      host({
+        'type': 'state',
+        'room': {...run(6), 'phase': 'running'},
+      });
+      host(adopted(6));
+      expect(controller.snapshot?.phase, 'running');
+      expect(repository.channels, hasLength(1));
+      host(adopted(7));
+      expect(controller.snapshot?.serial, 7);
+      controller.unbindNativeGame(6, returned: true);
+      expect(controller.connected, isTrue, reason: 'not the process binding');
+      host({
+        'type': 'room-handoff-ready',
+        'owner': 'lobby',
+        'serial': 7,
+        'ticket': 'b' * 43,
+      });
+      await _settle();
+      expect(repository.channels, hasLength(2));
+      final lobby = repository.channels.last;
+      _state(lobby, {...run(7), 'phase': 'running'});
+      lobby.incoming.add({
+        'type': 'room-handoff-result',
+        'owner': 'lobby',
+        'ok': true,
+        'serial': 7,
+      });
+      await _settle();
+      controller.unbindNativeGame(5, returned: true);
+      await _settle();
+      expect(lobby.of('run-returned').single['serial'], 7);
+      expect(controller.nativeGameStart(version), isNull);
+    });
+
+    test('late chat cannot cross a restart into the new round', () async {
+      final (:controller, :repository) = await launch();
+      final sent = <dynamic>[];
+      NativeRoomPort.desktopSend = (payload) async {
+        sent.add(jsonDecode(payload));
+        return true;
+      };
+      addTearDown(() => NativeRoomPort.desktopSend = null);
+      host(adopted(6));
+      host(adopted(7));
+      expect(controller.chat.phrase('wait', 6), isFalse);
+      expect(controller.chat.phrase('wait', 7), isTrue);
+      await _settle();
+      expect(sent.single, {
+        'type': 'quick-chat',
+        'phrase': 'wait',
+        'serial': 7,
+      });
+      expect(repository.channels, hasLength(1));
+      controller.unbindNativeGame(5, returned: true);
+    });
+
+    for (final supported in [true, false]) {
+      test(
+        'startup failure returns the new run once, programCheck $supported',
+        () async {
+          final (:controller, :repository) = await launch();
+          host(adopted(6));
+          controller.unbindNativeGame(5, returned: false, launchFailed: true);
+          controller.reconnect();
+          await _settle();
+          final lobby = repository.channels.last;
+          lobby.incoming.add({
+            'type': 'state',
+            'roomDirectory': {'runReturn': true, 'programCheck': supported},
+            'room': run(6),
+          });
+          _state(lobby, run(6));
+          await _settle();
+          expect(lobby.of('run-returned').single, {
+            'type': 'run-returned',
+            'serial': 6,
+            if (supported) 'launchFailed': true,
+          });
+        },
+      );
+    }
+
+    test('a spectator remains an observer and never reports a seat', () async {
+      final (:controller, :repository) = await launch(watch: true);
+      host(adopted(6));
+      expect(controller.snapshot?.serial, 5);
+      host(adopted(6, watch: true));
+      expect(controller.snapshot?.serial, 6);
+      expect(controller.localSeat, isNull);
+      expect(controller.watching, isTrue);
+      expect(controller.nativeGameStart(version), isNull);
+      controller.unbindNativeGame(5, returned: true);
+      controller.reconnect();
+      await _settle();
+      final lobby = repository.channels.last;
+      _state(lobby, run(6, watch: true));
+      await _settle();
+      expect(lobby.of('run-returned'), isEmpty);
+    });
+  });
+
   test('only a product redirect can reset the settings counter', () async {
     final (:controller, :repository) = _make();
     final original = await _open(controller, repository);

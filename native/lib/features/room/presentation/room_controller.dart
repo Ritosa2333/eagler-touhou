@@ -87,7 +87,7 @@ class RoomController extends ChangeNotifier {
   final _gamePort = NativeRoomPort();
   int? _gameSerial;
   bool _supportsHandoff = false;
-  int? _gameSeat;
+  ({int serial, int? seat, String? generation})? _gameBinding;
   bool _gameReady = false;
   bool _takingGameRoom = false;
   bool _gameOwnsRoom = false;
@@ -174,24 +174,22 @@ class RoomController extends ChangeNotifier {
     reconnect();
   }
 
-  void bindNativeGame(int serial) {
-    _gameSerial = serial;
-    _gameSeat = localSeat;
-    _gamePort.observe(_receiveGameFrame);
-  }
+  void bindNativeGame(int serial) => _bindGame(serial);
 
   void unbindNativeGame(
     int serial, {
     required bool returned,
     bool launchFailed = false,
   }) {
-    if (_gameSerial != serial) return;
-    final failedHere = launchFailed && localSeat == _gameSeat;
+    final binding = _gameBinding;
+    final active = _gameSerial;
+    if (binding == null || binding.serial != serial || active == null) return;
+    final failedHere = launchFailed && localSeat == binding.seat;
     _endGameHandoff();
     final refresh = _identityRefreshPending;
     _identityRefreshPending = false;
     if (returned || failedHere) {
-      gameReturned(serial, launchFailed: failedHere);
+      gameReturned(active, launchFailed: failedHere);
     }
     if (!_closed && _channel == null && connected) {
       // The ordinary reconnect already requests a fresh identity.
@@ -382,7 +380,7 @@ class RoomController extends ChangeNotifier {
     ++_epoch;
     _deadline?.cancel();
     _retry?.cancel();
-    if (_gameSerial case final int serial) {
+    if (_gameBinding?.serial case final int serial) {
       unbindNativeGame(serial, returned: false);
     }
     await _retireSocket(leave: true);

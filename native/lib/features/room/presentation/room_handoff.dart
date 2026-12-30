@@ -35,9 +35,27 @@ extension _RoomHandoff on RoomController {
     _handoffRetryDelay = null;
   }
 
+  // An in-place restart changes the Relay run, not the launcher invocation
+  // whose completion owns this process. Keep its verified generation too.
+  void _bindGame(int serial) {
+    final start = _gameStart;
+    _gameBinding = (
+      serial: serial,
+      seat: localSeat,
+      generation: switch (start) {
+        {'startSerial': final int run, 'runtimeGeneration': final String id}
+            when run == serial =>
+          id,
+        _ => null,
+      },
+    );
+    _gameSerial = serial;
+    _gamePort.observe(_receiveGameFrame);
+  }
+
   void _endGameHandoff() {
     _gameSerial = null;
-    _gameSeat = null;
+    _gameBinding = null;
     _gameReady = false;
     _clearHandoffRequest();
     _gameOwnsRoom = false;
@@ -53,7 +71,7 @@ extension _RoomHandoff on RoomController {
         !_supportsHandoff ||
         snapshot?.serial != serial ||
         snapshot?.waiting != false ||
-        localSeat != _gameSeat ||
+        localSeat != _gameBinding?.seat ||
         (localSeat == null && !watching) ||
         _channel?.isOpen != true ||
         _handoffRetryDelay != null ||
@@ -75,10 +93,59 @@ extension _RoomHandoff on RoomController {
     }
   }
 
+  void _adoptRestart(Map<String, dynamic> frame, int serial) {
+    final binding = _gameBinding;
+    final previous = snapshot;
+    final room = frame['room'];
+    if (!_gameOwnsRoom ||
+        !connected ||
+        binding == null ||
+        binding.generation == null ||
+        previous == null ||
+        previous.waiting ||
+        previous.serial != serial ||
+        frame['serial'] is! int ||
+        frame['serial'] != serial + 1 ||
+        room is! Map<String, dynamic> ||
+        _roomInstance == null ||
+        room['roomInstance'] != _roomInstance ||
+        room['runtimeGeneration'] != binding.generation ||
+        room['restartFrom'] is! int ||
+        room['restartFrom'] != serial) {
+      return;
+    }
+    final next = RoomSnapshot.parse(room, game);
+    if (next == null ||
+        next.phase != 'starting' ||
+        next.serial != serial + 1 ||
+        next.settingsVersion != previous.settingsVersion ||
+        next.seats.length != previous.seats.length ||
+        localSeat != binding.seat) {
+      return;
+    }
+    for (var i = 0; i < next.seats.length; i++) {
+      final id = next.seats[i]?.id;
+      if (id == null || id != previous.seats[i]?.id) return;
+    }
+    if (binding.seat == null &&
+        (!watching ||
+            _watchCancelled ||
+            RoomRole.of(next, _clientId) is! RoomSpectating)) {
+      return;
+    }
+
+    // The game already took this start. Publish only the new room state,
+    // so exiting the process cannot schedule another launch of the same run.
+    _gameSerial = next.serial;
+    _receiveSnapshot(_epoch, {'type': 'state', 'room': room});
+  }
+
   void _receiveGameFrame(Map<String, dynamic> frame) {
     final serial = _gameSerial;
     if (_closed || _phase is RoomClosed || serial == null) return;
     switch (frame['type']) {
+      case 'start' when frame['nativeRestart'] == true:
+        _adoptRestart(frame, serial);
       case 'room-game-ready':
         if (frame['serial'] == serial && !_gameOwnsRoom) {
           _gameReady = true;

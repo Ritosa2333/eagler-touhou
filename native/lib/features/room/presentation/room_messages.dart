@@ -366,6 +366,9 @@ extension _RoomMessages on RoomController {
 
   bool _send(Map<String, Object> value) {
     if (_gameOwnsRoom && _gameSerial != null) {
+      if (value['serial'] case final int run when run != _gameSerial) {
+        return false;
+      }
       unawaited(_gamePort.send(value));
       return true;
     }
