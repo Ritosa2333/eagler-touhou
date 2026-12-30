@@ -6200,6 +6200,22 @@ async function joinTh09TitleRoom(f,session,roomDirectory) {
  return {socket,room};
 }
 
+test('TH09 title checks old pages when creating a room before the first relay snapshot',async()=>{
+ const {f,session}=await openTh09TitleNetwork('/en.html?game=th09');
+ const title=f.native.document;
+ await React.act(async()=>seedLegacyRuntime('th09',37));
+ await click('#th09NetworkCreate');
+ const prepared=()=>session.room.service.getSnapshot().preparation?.status;
+ await until(()=>node('#decisionDialog').open||session.startupError.getSnapshot().open||prepared()==='ready',
+  'the room owner can check old pages before connecting');
+ assert.equal(session.startupError.getSnapshot().open,false,'a newly created room is still preparing');
+ assert.equal(node('#decisionTitle').textContent,api.translate('en','cloudSave.legacyRoomTitle'));
+ await click('#decisionCancel');
+ await until(()=>prepared()==='cancelled','the host can stay on the ordinary title');
+ assert.equal(f.native.document,title);
+ await React.act(async()=>checkSoloWriterAvailability('th09',false));
+});
+
 test('TH09 title checks an older solo page before room readiness and keeps the title and chat on Stay',async()=>{
  const {f,session}=await openTh09TitleNetwork('/en.html?game=th09');
  const title=f.native.document;

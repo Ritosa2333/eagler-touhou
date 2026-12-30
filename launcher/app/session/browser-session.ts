@@ -1857,7 +1857,9 @@ export function createBrowserSession({document, window, entryPath, appShellDeplo
             if (context.isCurrent() && context.product === 'th09mp' && titleNetwork.getSnapshot().open &&
                 owner.getSnapshot().runtimeVariant === 'normal') {
               const state = roomSession?.service.getSnapshot();
-              const preparing = !context.agreedGeneration && state?.room?.phase === 'lobby' && !state.launchBusy;
+              // The host can start preparing before the relay's first roster.
+              const creating = state?.room?.created && state.room.phase === undefined;
+              const preparing = !context.agreedGeneration && !state?.launchBusy && (creating || state?.room?.phase === 'lobby');
               await owner.checkTitleSave(preparing ? 'prepare' : 'verify', context.signal);
             }
             return agreement;
