@@ -9,7 +9,11 @@ bool PauseMenu::freeze(bool paused){return check(animations.pause(state.menu_ani
 bool PauseMenu::disable(i32 entry){return check(state.menu.disable(entry),"Pause disabled selection failed");}
 bool PauseMenu::navigate(u32 pressed,u32 repeated,i32 label,bool visual){auto& menu=state.menu;menu.reserved=menu.selected;if((pressed|repeated)&0x10)menu.step(-1);if((pressed|repeated)&0x20)menu.step(1);return menu.reserved==menu.selected||((!visual||interrupt(state.menu_animation,i32(i16(menu.selected))+label))&&sound(10));}
 bool PauseMenu::replay_slots(){for(i32 slot=0;slot<25;slot++)if(!check(host.read_replay_slot(slot,replays[slot]),"Pause replay catalog failed"))return false;return true;}
-bool PauseMenu::write_replay(i32 slot,const std::array<char,9>& name){return slot>=0&&slot<25&&check(host.save_named_replay(slot,name),"Pause named replay save failed")&&check(host.read_replay_slot(slot,replays[slot]),"Saved replay catalog refresh failed");}
+bool PauseMenu::write_replay(i32 slot,const std::array<char,9>& name){
+ if(slot<0||slot>=25)return false;
+ if(!host.save_named_replay(slot,name))return state.room_results?false:check(false,"Pause named replay save failed");
+ return check(host.read_replay_slot(slot,replays[slot]),"Saved replay catalog refresh failed");
+}
 bool PauseMenu::restrict_room_results(){
  // Closing the slot picker restores the cursor but clears its disabled entries.
  if(!state.room_results)return true;

@@ -98,7 +98,11 @@ bool ApplicationState::request_page(i32 page){char name[32];std::snprintf(name,s
 bool ApplicationState::upload_page(i32){auto* bank=animations.resource(19);return bank&&graphics.upload_png(graphics.texture(*bank,1),pending_png.data(),pending_png.size())||fail(graphics.error);}
 bool ApplicationState::read_slot(i32 slot,std::shared_ptr<Replay>& value){
 #if TH17_MULTIPLAYER
- if(room_seats){value.reset();return true;}
+ if(room_seats){
+  // Both pickers load the rows in order on entry.
+  if(slot==0)refresh_room_replays();
+  value.reset();return true;
+ }
 #endif
  return files.replay_slot(slot,value)||fail(files.error);
 }
@@ -126,7 +130,11 @@ bool ApplicationState::prepare_live_replay(bool cleared){
 }
 bool ApplicationState::save_slot(i32 slot,const std::array<char,9>& name){
 #if TH17_MULTIPLAYER
- if(room_seats)return room_replay_save&&room_replay_save(slot,name,completed_recording);
+ if(room_seats){
+  const bool saved=room_replay_save&&room_replay_save(slot,name,completed_recording);
+  refresh_room_replays();
+  return saved;
+ }
 #endif
  if(!recording)return fail("Replay save has no recording");
  ReplayCalendar date;if(!calendar(i64(std::time(nullptr)),date))return false;

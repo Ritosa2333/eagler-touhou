@@ -6,7 +6,13 @@ bool RoomRuntime::save_replay(i32 slot,const char* name,bool completed){
  std::vector<u8> bytes;
  if(!replay.encode(bytes,name?name:saved_name.c_str(),confirmed_score,completed))return app->fail("TH17 multiplayer Replay encoding failed");
  using Recording=eagler::replay::SdlRecording;
- const auto saved=Recording{paths::save("replay"),"th17mp_"}.Save(saved_path,slot,bytes.data(),bytes.size());
+ Recording files{paths::save("replay"),"th17mp_"};
+ const auto saved=slot<0?files.Save(saved_path,slot,bytes.data(),bytes.size()):
+                         replay_selection.Save(files,saved_path,slot,bytes.data(),bytes.size());
+ if(slot>=0&&saved!=Recording::Result::Saved){
+  replay_notice(saved==Recording::Result::Changed?ReplaySelection::Notice::Changed:ReplaySelection::Notice::Failed,slot);
+  return false;
+ }
  if(saved==Recording::Result::Failed)return app->fail("TH17 multiplayer Replay could not be saved");
 #if defined(EAGLER_WEB_ROOM_HUD) || defined(EAGLER_NATIVE_TOUCH)
 #if defined(__ANDROID__) && defined(EAGLER_NATIVE_TOUCH)
