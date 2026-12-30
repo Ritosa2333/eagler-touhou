@@ -1,3 +1,4 @@
+import 'dart:async';
 import 'dart:convert';
 import 'dart:io';
 
@@ -11,6 +12,7 @@ import 'package:touhouonline/features/appearance/presentation/launcher_preferenc
 import 'package:touhouonline/shared/domain/game.dart';
 import 'package:touhouonline/features/game/data/game_preferences.dart';
 import 'package:touhouonline/features/game/data/game_resources.dart';
+import 'package:touhouonline/features/game/presentation/game_launcher.dart';
 import 'package:touhouonline/features/game/presentation/game_settings_page.dart';
 import 'package:touhouonline/features/game/data/game_user_files.dart';
 import 'package:touhouonline/l10n/strings.dart';
@@ -51,6 +53,22 @@ const _game = Game(
 );
 
 class _WebSocketOverride extends HttpOverrides {}
+
+class _RoomData extends GameResources {
+  @override
+  Future<File> installedGame(Game game) async => File('tools/room-fixture.json');
+}
+
+class _SlowRoomBuild extends NativeGameRuntime {
+  final firstRead = Completer<NativeRoomBuild>();
+  var reads = 0;
+
+  @override
+  Future<NativeRoomBuild> roomBuild(Game game) async {
+    if (++reads == 1) return firstRead.future;
+    return (generation: 'b' * 64, webRtc: true);
+  }
+}
 
 class _RoomServer {
   _RoomServer(this.server, this.fixture, {this.placeSeat = true}) {
@@ -277,6 +295,89 @@ void main() {
       await loadFonts(Directory(Platform.environment['TOUHOU_CAPTURE_FONTS']!));
     }
   });
+
+  for (final action in ['reconnecting', 'rejoining']) {
+    testWidgets(
+      'a slow build check cannot ready the same seat after $action',
+      (tester) async {
+        _viewport(tester, const Size(1440, 734));
+        final game = games.singleWhere((game) => game.id == 'th10');
+        final runtime = _SlowRoomBuild();
+        final server = (await tester.runAsync(
+          () async => _RoomServer(
+            await HttpServer.bind(InternetAddress.loopbackIPv4, 0),
+            fixture,
+          ),
+        ))!;
+        final strings = lookupLauncherStrings(
+          LauncherLanguage.simplifiedChinese.locale,
+        );
+        final start = find.widgetWithText(FilledButton, strings.startGame);
+        try {
+          await HttpOverrides.runWithHttpOverrides(() async {
+            await tester.pumpWidget(
+              launcher.fixture(
+                launcher: runtime,
+                gameResources: _RoomData(),
+                accountApi: launcher.FixtureAccountApi(),
+                lobbyDirectory: _RoomDirectory(server.address, game),
+                games: [game],
+              ),
+            );
+            await tester.pumpAndSettle();
+            await tester.runAsync(() async {
+              await _enter(tester, strings);
+              await tester.tap(start);
+              await _until(tester, () => runtime.reads == 1);
+              if (action == 'reconnecting') {
+                await server.clients.single.close();
+                await _until(
+                  tester,
+                  () => server.requests.length == 2 &&
+                      _roomAction(strings.roomInviteCopy).evaluate().isNotEmpty,
+                );
+              } else {
+                await _tap(
+                  tester,
+                  find.widgetWithText(TextButton, strings.roomWatch),
+                );
+                final takeSeat = find.text(strings.roomTakeHostSeat);
+                await _until(tester, () => takeSeat.evaluate().isNotEmpty);
+                await _tap(tester, takeSeat);
+              }
+              await _until(tester, () => start.evaluate().isNotEmpty);
+              expect(tester.widget<FilledButton>(start).onPressed, isNull);
+              runtime.firstRead.complete((generation: 'a' * 64, webRtc: true));
+              await _until(
+                tester,
+                () => tester.widget<FilledButton>(start).onPressed != null,
+              );
+              await tester.tap(start);
+              await _until(
+                tester,
+                () => server.commands.any(
+                  (command) => command['runtimeGeneration'] == 'b' * 64,
+                ),
+              );
+              await tester.binding.handlePopRoute();
+              await _until(tester, () => server.leaveReason == 'leave room');
+            });
+            expect(
+              server.commands.map((command) => command['type']),
+              [
+                if (action == 'rejoining') ...['spectate', 'take-seat'],
+                'resource-progress',
+                'set-ready',
+              ],
+            );
+          }, _WebSocketOverride());
+        } finally {
+          await tester.pumpWidget(const SizedBox.shrink());
+          await tester.runAsync(server.close);
+        }
+      },
+    );
+  }
 
   testWidgets(
     'open room settings follow a title switch during volume recovery',

@@ -125,6 +125,8 @@ class RoomController extends ChangeNotifier {
     _ => null,
   };
 
+  // Reconnecting or returning to the same seat starts a new readiness decision.
+  int get seatRevision => _seatRevision;
   bool get watching => role is RoomSpectating;
 
   bool get ownsRoom => connected && localSeat == 0;

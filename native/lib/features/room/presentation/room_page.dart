@@ -309,6 +309,7 @@ class _RoomPageState extends State<RoomPage> {
     setState(() => _launching = true);
     final game = session.game;
     final seat = session.localSeat;
+    final seatRevision = session.seatRevision;
     final snapshot = session.snapshot;
     String? preparedMovement;
     int? run;
@@ -320,6 +321,7 @@ class _RoomPageState extends State<RoomPage> {
         if (!mounted ||
             !_stillInRoom(game) ||
             session.localSeat != seat ||
+            snapshot?.waiting == true && session.seatRevision != seatRevision ||
             session.snapshot?.serial != snapshot?.serial ||
             session.snapshot?.settingsVersion != snapshot?.settingsVersion ||
             session.snapshot?.waiting != snapshot?.waiting) {

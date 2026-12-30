@@ -51,6 +51,7 @@ class RoomSession extends ChangeNotifier {
   String get code => controller.code;
   bool get connected => controller.connected;
   int? get localSeat => controller.localSeat;
+  int get seatRevision => controller.seatRevision;
   bool get watching => controller.watching;
   bool get ownsRoom => controller.ownsRoom;
   bool get restrictsMovement => controller.restrictsMovement;
