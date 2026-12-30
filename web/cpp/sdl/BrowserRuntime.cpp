@@ -442,7 +442,7 @@ EMSCRIPTEN_KEEPALIVE void th13_touch_controls(unsigned enabled, unsigned fire, u
 
 EMSCRIPTEN_KEEPALIVE void th13_touch(unsigned type, int id, float x, float y) {
     using namespace th13::sdl;
-    if (type > 2 || !std::isfinite(x) || !std::isfinite(y)) return;
+    if (type > 3 || !std::isfinite(x) || !std::isfinite(y)) return;
     gestures.pointer(int(type), id, x, y, SDL_GetTicks(), touch_state(), (controls.held & 8) != 0);
 }
 

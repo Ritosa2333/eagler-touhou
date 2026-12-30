@@ -18,6 +18,17 @@ const invalidateCanvasBox = () => { canvasBox = null; };
 addEventListener('resize', invalidateCanvasBox);
 visualViewport?.addEventListener?.('resize', invalidateCanvasBox);
 const canvasRect = () => canvasBox ??= canvas.getBoundingClientRect();
+const canvasPointers = new Set();
+const validTouchId = id => Number.isInteger(id) && (id | 0) === id;
+function cancelTouch(id) {
+  if (id === undefined) {
+    canvasPointers.clear();
+    core?._th13_touch_cancel();
+  } else if (validTouchId(id)) {
+    canvasPointers.delete(id);
+    core?._th13_touch(3, id, 0, 0);
+  }
+}
 installContextAttributes(canvas);
 const keyboard = createBrowserKeyboard({
   hostContext: {
@@ -202,7 +213,7 @@ function practiceKey(event, down) {
   const dialog = document.getElementById('th13-practice');
   if (down && !event.repeat && dialog && !dialog.open) {
     clearKeyboard();
-    core._th13_touch_cancel();
+    cancelTouch();
     core._th13_loop_pause(1);
     document.documentElement.dataset.browserPracticeOpen = 'true';
     dialog.showModal();
@@ -382,12 +393,12 @@ async function command(m) {
       clearKeyboard();
       return {};
     case 'touch-cancel':
-      core._th13_touch_cancel();
+      cancelTouch(m.id);
       return {};
     case 'direct-touch': {
-      if (m.type === 'cancel') { core._th13_touch_cancel(); return {}; }
+      if (m.type === 'cancel') { cancelTouch(m.id); return {}; }
       if (!launched || document.hidden || stopping || !options.touchEnabled || document.getElementById('th13-practice')?.open ||
-          !['down', 'move', 'up'].includes(m.type) || ![m.x, m.y, m.id].every(Number.isFinite)) return {};
+          !['down', 'move', 'up'].includes(m.type) || !validTouchId(m.id) || ![m.x, m.y].every(Number.isFinite)) return {};
       const b = canvas.getBoundingClientRect();
       if (b.width && b.height) core._th13_touch(({down: 0, move: 1, up: 2})[m.type], m.id,
         (m.x * innerWidth - b.left) / b.width, (m.y * innerHeight - b.top) / b.height);
@@ -520,20 +531,26 @@ window.addEventListener('message', e => {
 document.addEventListener('visibilitychange', () => {
   if (launched) {
     clearKeyboard();
-    core?._th13_touch_cancel();
+    cancelTouch();
     core?._th13_loop_pause(+(document.hidden || !!document.getElementById('th13-practice')?.open));
   }
 });
 window.addEventListener('blur', () => {
   clearKeyboard();
-  core?._th13_touch_cancel();
+  cancelTouch();
 });
 
-for (const [event, type] of [['pointerdown', 0], ['pointermove', 1], ['pointerup', 2], ['pointercancel', 2]]) {
+for (const [event, type] of [['pointerdown', 0], ['pointermove', 1], ['pointerup', 2],
+                            ['pointercancel', 3], ['lostpointercapture', 3]]) {
   canvas.addEventListener(event, e => {
+    if (type !== 0 && !canvasPointers.has(e.pointerId)) return;
+    if (type === 3) return cancelTouch(e.pointerId);
     if (!launched || !options.touchEnabled || document.getElementById('th13-practice')?.open || e.pointerType === 'mouse') return;
     e.preventDefault();
-    if (type === 0) canvas.setPointerCapture(e.pointerId);
+    if (type === 0) {
+      canvasPointers.add(e.pointerId);
+      try { canvas.setPointerCapture(e.pointerId); } catch (error) { if (error.name !== 'NotFoundError') throw error; }
+    } else if (type === 2) canvasPointers.delete(e.pointerId);
     const b = canvas.getBoundingClientRect();
     if (b.width && b.height) core._th13_touch(type, e.pointerId,
       (e.clientX - b.left) / b.width, (e.clientY - b.top) / b.height);
