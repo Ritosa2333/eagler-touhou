@@ -697,8 +697,8 @@ constexpr SDL_TouchID browserForwardedTouch = static_cast<SDL_TouchID>(-3);
 
 bool HandleBrowserRoomTouch(unsigned type, int id, float x, float y) {
     auto* window = host.Window();
-    if (!ready || !window || (!chatAvailable && !waitingForPeer && !finger) || type > 2) return false;
-    constexpr SDL_EventType events[]{SDL_EVENT_FINGER_DOWN,SDL_EVENT_FINGER_MOTION,SDL_EVENT_FINGER_UP};
+    if (!ready || !window || (!chatAvailable && !waitingForPeer && !finger) || type > 3) return false;
+    constexpr SDL_EventType events[]{SDL_EVENT_FINGER_DOWN,SDL_EVENT_FINGER_MOTION,SDL_EVENT_FINGER_UP,SDL_EVENT_FINGER_CANCELED};
     SDL_Event event{};
     event.tfinger.type = events[type];
     event.tfinger.windowID = SDL_GetWindowID(window);
