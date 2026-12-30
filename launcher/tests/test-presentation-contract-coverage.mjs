@@ -27,10 +27,7 @@ for (const game of selectedPortGames(Object.keys(verification), process.env, 'pr
     const target = normalTargets.find(target => target.game === game);
     assert.ok(target, game + ': missing normal source');
     if (lane.kind === 'replay-timing') {
-      const host = await readFile(workspacePath(game, lane.source), 'utf8');
-      assert.match(host, /1000\s*\/\s*60\s*\/\s*speed\(\)/);
-      assert.match(host, /replayTiming\.suspend\(/);
-      assert.match(host, /if\(!first\)replayTiming\.present\(/);
+      runPortTests(target, lane.tests, 'ordinary-clock', 'recording-clock', 'recording-presentation');
       const {ReplayTiming, replaySpeed} = await import('../../ports/th143/web/replay-timing.mjs');
       const timing = new ReplayTiming();
       for (let frame = 0; frame < 60; frame++) timing.present(frame * 1000 / 60, true);

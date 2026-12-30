@@ -60,6 +60,35 @@ const checks = {
     assert.equal(count, 17);
   },
 
+  async 'recording-presentation'({command, tick, runtime}) {
+    const fps = [];
+    runtime._stage_replay_mode = () => 1;
+    runtime._stage_replay_fps = value => fps.push(value);
+    await command('configure', {music: 'none', options: {limitPresentationTo60: false}});
+    await command('launch');
+    tick(0);
+    // Repainting at the same time cannot count as another recorded frame.
+    for (let i = 0; i <= 25; ++i) {
+      tick(20 + i * 40);
+      tick(20 + i * 40);
+    }
+    assert.equal(fps.at(-1), 25);
+
+    // Rebase the measurement window on resume, excluding the time hidden.
+    Object.defineProperty(performance, 'now', {value: () => 10000, configurable: true});
+    try {
+      document.hidden = true;
+      document.dispatchEvent(new Event('visibilitychange'));
+      document.hidden = false;
+      document.dispatchEvent(new Event('visibilitychange'));
+    } finally {
+      delete performance.now;
+    }
+    for (let i = 0; i <= 20; ++i) tick(10000 + i * 50);
+    tick(11000);
+    assert.equal(fps.at(-1), 19, 'the first callback primes the clock and the last closes the interval');
+  },
+
   async 'runtime-protocol'({identity, messages, send, command, accepted, transfer, touch, screen, tick}) {
     const {RUNTIME_PROTOCOL_COMMANDS, RUNTIME_PROTOCOL_EVENTS} = await import('../../launcher/lib/contracts/runtime-protocol.mjs');
     const invalid = {request: 'ignored', command: 'configure', music: 'none'};
