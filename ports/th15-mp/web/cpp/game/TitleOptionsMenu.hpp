@@ -9,6 +9,7 @@ struct TitleOptionsServices {
 };
 class TitleOptionsMenu {
  TitleState& state;TitleAudioSettings& settings;AnmManager& animations;TitleAnimations visuals;TitleOptionsServices& services;
+ i32 displayed_music=-1,displayed_sound=-1;
  AnmVm* child(i32);bool check(bool);bool paint();bool refresh();bool visibility(i32,bool);bool sprite(i32,i32);bool sound(i32);
 public:
  std::string error;
