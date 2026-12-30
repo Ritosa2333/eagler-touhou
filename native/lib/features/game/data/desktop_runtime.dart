@@ -24,6 +24,20 @@ class DesktopRuntime {
   final String? generation;
   final bool? webRtc;
 
+  bool canLaunch(
+    Map<String, Object>? roomStart,
+    String? replayPath, {
+    required bool multiplayer,
+  }) {
+    if (roomStart == null) return replayPath == null || profile.supportsReplay;
+    final room = roomStart['room'];
+    return multiplayer &&
+        replayPath == null &&
+        generation != null &&
+        room is Map &&
+        room['runtimeGeneration'] == generation;
+  }
+
   static bool _generation(Object? value) =>
       value is String && RegExp(r'^[0-9a-f]{64}$').hasMatch(value);
 

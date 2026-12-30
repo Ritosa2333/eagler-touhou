@@ -122,18 +122,11 @@ class DesktopGameSession {
     Directory? touchDirectory;
     try {
       final runtime = await installed(game, multiplayer: multiplayer);
-      if (runtime == null) return GameLaunchStatus.nativeRuntimeUnavailable;
-      final profile = runtime.profile;
-      if (replayPath != null && !profile.supportsReplay) return false;
-      if (roomStart != null) {
-        if (!multiplayer || replayPath != null || runtime.generation == null) {
-          return GameLaunchStatus.nativeRuntimeUnavailable;
-        }
-        final room = roomStart['room'];
-        if (room is! Map || room['runtimeGeneration'] != runtime.generation) {
-          return GameLaunchStatus.nativeRuntimeUnavailable;
-        }
+      if (runtime == null ||
+          !runtime.canLaunch(roomStart, replayPath, multiplayer: multiplayer)) {
+        return GameLaunchStatus.nativeRuntimeUnavailable;
       }
+      final profile = runtime.profile;
       final entry = runtime.entry;
       final launch = roomStart == null ? null : jsonEncode(roomStart);
       if (launch != null && utf8.encode(launch).length > 32 * 1024) {
