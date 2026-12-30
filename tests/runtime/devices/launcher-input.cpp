@@ -1,9 +1,37 @@
 #include <eagler/input/LauncherGamepad.hpp>
 #include <eagler/input/LauncherKeyboard.hpp>
 #include <eagler/input/FullscreenShortcut.hpp>
+#include <eagler/input/SdlScancode.hpp>
 #include <cassert>
 
 using namespace eagler::input;
+
+void keypad() {
+    for (int i = 0; i < 10; ++i) {
+        char code[] = "Numpad0", name[] = "Keypad 0";
+        code[6] = name[7] = static_cast<char>('0' + i);
+        const auto expected = SDL_GetScancodeFromName(name);
+        assert(expected != SDL_SCANCODE_UNKNOWN && SdlScancodeFromName(code) == expected);
+    }
+    assert(SdlScancodeFromName("NumpadEnter") == SDL_SCANCODE_KP_ENTER);
+    assert(SdlScancodeFromName("NumpadAdd") == SDL_SCANCODE_KP_PLUS);
+    assert(SdlScancodeFromName("NumpadSubtract") == SDL_SCANCODE_KP_MINUS);
+    assert(SdlScancodeFromName("NumpadMultiply") == SDL_SCANCODE_KP_MULTIPLY);
+    assert(SdlScancodeFromName("NumpadDivide") == SDL_SCANCODE_KP_DIVIDE);
+    assert(SdlScancodeFromName("NumpadDecimal") == SDL_SCANCODE_KP_PERIOD);
+    assert(SdlScancodeFromName("Return") == SDL_SCANCODE_RETURN);
+    assert(SdlScancodeFromName("7") == SDL_SCANCODE_7);
+
+    bool physical[SDL_SCANCODE_COUNT]{};
+    physical[SDL_SCANCODE_KP_7] = true;
+    LauncherKeyboard defaults(nullptr);
+    assert(defaults.Sample(physical)[SdlScancodeFromName("Numpad7")]);
+    // An explicit binding for keypad 7 must replace its native diagonal.
+    LauncherKeyboard mapped("0 1 95 82 0 0");
+    const auto* sample = mapped.Sample(physical);
+    assert(sample[SDL_SCANCODE_UP] && !sample[SdlScancodeFromName("Numpad7")]);
+    assert(!mapped.Sample(nullptr)[SDL_SCANCODE_UP]);
+}
 
 void keyboard() {
     // Return -> Z, keypad Enter -> X. Shortcuts are captured before mapping.
@@ -248,6 +276,7 @@ void fullscreen() {
 #endif
 
 int main() {
+    keypad();
     keyboard();
     roomShortcuts();
     textInput();

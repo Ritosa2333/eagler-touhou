@@ -5,6 +5,7 @@
 #include <eagler/input/LauncherGamepad.hpp>
 #include <eagler/input/LauncherKeyboard.hpp>
 #include <eagler/input/SdlWindowInput.hpp>
+#include <eagler/input/SdlScancode.hpp>
 #include "ApplicationState.hpp"
 #include "ThpracUi.hpp"
 #include <eagler/thprac/PracticePointer.hpp>
@@ -975,7 +976,7 @@ EMSCRIPTEN_KEEPALIVE int th17_initialize(){using namespace th17::sdl;if(running)
  // A spectator can receive the final archive after the room opened.
  app->room_recording=[]()->const th17::multiplayer::ReplayArchive*{return room?&room->replay:nullptr;};
 #endif
- app->graphics.render_scale=render_scale;app->audio_device.music_enabled=music_enabled;if(!app->initialize(true)||!ThpracUi::initialize(*app)){last_error=app->failure;app.reset();return 0;}reset_presentation_clock();for(auto& key:keyboard_map)key.native=SDL_GetScancodeFromName(key.sdl);initialize_controller();window_start=0;window_ticks=0;measured_fps=60;return 1;}
+ app->graphics.render_scale=render_scale;app->audio_device.music_enabled=music_enabled;if(!app->initialize(true)||!ThpracUi::initialize(*app)){last_error=app->failure;app.reset();return 0;}reset_presentation_clock();for(auto& key:keyboard_map)key.native=eagler::input::SdlScancodeFromName(key.sdl);initialize_controller();window_start=0;window_ticks=0;measured_fps=60;return 1;}
 #if TH17_MULTIPLAYER
 EMSCRIPTEN_KEEPALIVE int th17_room_preview(){
  using namespace th17::sdl;

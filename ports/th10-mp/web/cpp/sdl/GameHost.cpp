@@ -11,6 +11,7 @@
 #endif
 #include <eagler/input/LauncherKeyboard.hpp>
 #include <eagler/input/SdlWindowInput.hpp>
+#include <eagler/input/SdlScancode.hpp>
 #include <eagler/input/LauncherGamepad.hpp>
 #ifdef EAGLER_NATIVE_TOUCH
 #include <eagler/input/NativeTouch.hpp>
@@ -282,7 +283,7 @@ EXPORT("sdl_room_preview_ready") u32 sdl_room_preview_ready(Application* app){
 EXPORT("sdl_game_open") Application* sdl_game_open(u32 chinese,u32 seed){
     sdl_keys_clear();
     gestures.begin_session();
-    for(auto& k:keyboard_map)k.native=SDL_GetScancodeFromName(k.sdl);
+    for(auto& k:keyboard_map)k.native=eagler::input::SdlScancodeFromName(k.sdl);
     close_controllers();SDL_InitSubSystem(SDL_INIT_GAMEPAD);int controller_count=0;auto* ids=SDL_GetGamepads(&controller_count);for(int i=0;i<controller_count;i++)add_controller(ids[i]);SDL_free(ids);
     session=std::make_unique<Session>();auto& s=*session;sdl_files_root(chinese||th10_save_language_chinese());u32 rng[]{seed,0};std::memcpy(&s.random,rng,8);std::memcpy(&s.visual,rng,8);
     s.files=files_create();if(!s.files||!files_attach(s.files,chinese?"th10c.dat":"th10.dat"))return nullptr;

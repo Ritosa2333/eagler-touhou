@@ -1,6 +1,7 @@
 #include "Host.hpp"
 #include <eagler/input/LauncherGamepad.hpp>
 #include <eagler/input/LauncherKeyboard.hpp>
+#include <eagler/input/SdlScancode.hpp>
 #include <eagler/input/NativeTouch.hpp>
 #include <eagler/presentation/SdlGameViewport.hpp>
 #include <eagler/presentation/SdlSwapInterval.hpp>
@@ -84,7 +85,7 @@ u32 w2c_env_SDL_GetKeyboardState(w2c_env* h, u32 count) {
     else std::fill_n(out, SDL_SCANCODE_COUNT, 0);
     return h->keyboard;
 }
-u32 w2c_env_SDL_GetScancodeFromName(w2c_env* h, u32 name) { return SDL_GetScancodeFromName(h->text(name)); }
+u32 w2c_env_SDL_GetScancodeFromName(w2c_env* h, u32 name) { return eagler::input::SdlScancodeFromName(h->text(name)); }
 void w2c_env_SDL_ResetKeyboard(w2c_env* h) {
     eagler::input::Keyboard().Clear();
     if (h->clearingForFocusLoss) eagler::input::ResetGameKeyboardOnFocusLoss();

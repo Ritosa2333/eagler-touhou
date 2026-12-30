@@ -47,6 +47,7 @@
 #include "../../../portable/input/TouchController.hpp"
 #include <eagler/input/LauncherKeyboard.hpp>
 #include <eagler/input/SdlWindowInput.hpp>
+#include <eagler/input/SdlScancode.hpp>
 #include <eagler/input/LauncherGamepad.hpp>
 #ifdef EAGLER_NATIVE_TOUCH
 #include <eagler/input/NativeTouch.hpp>
@@ -986,24 +987,8 @@ TH09_EXPORT("th09_rollback_recovery_info") const u32* th09_rollback_recovery_inf
 }
 TH09_EXPORT("th09_game_open") u32 th09_game_open(u32 seed){
     TH09_PERF_SCOPE(open_cost,GameOpen);
-    network.end();spectator_mode=false;spectator_frames.clear();spectator_next=spectator_simulated=0;clear_inputs();close_controllers();SDL_InitSubSystem(SDL_INIT_GAMEPAD);i32 count=0;auto* ids=SDL_GetGamepads(&count);for(i32 n=0;n<count;++n)add_controller(ids[n]);SDL_free(ids);for(auto& k:keyboard_map) {
-#ifndef __EMSCRIPTEN__
-        // The shared map uses DOM names for the keypad. SDL calls it "Keypad".
-        std::string name = k.sdl;
-        if (name.compare(0, 6, "Numpad") == 0) {
-            name.erase(0, 6);
-            if (name == "Multiply") name = "*";
-            else if (name == "Subtract") name = "-";
-            else if (name == "Add") name = "+";
-            else if (name == "Decimal") name = ".";
-            else if (name == "Divide") name = "/";
-            name.insert(0, "Keypad ");
-        }
-        k.native = SDL_GetScancodeFromName(name.c_str());
-#else
-        k.native = SDL_GetScancodeFromName(k.sdl);
-#endif
-    }
+    network.end();spectator_mode=false;spectator_frames.clear();spectator_next=spectator_simulated=0;clear_inputs();close_controllers();SDL_InitSubSystem(SDL_INIT_GAMEPAD);i32 count=0;auto* ids=SDL_GetGamepads(&count);for(i32 n=0;n<count;++n)add_controller(ids[n]);SDL_free(ids);
+    for(auto& k:keyboard_map)k.native=eagler::input::SdlScancodeFromName(k.sdl);
     if(!probe||!probe->platform_prepared||probe->in_title)probe=std::make_unique<Application>();if(!probe->open_title()){failure=probe->error;return 0;}probe->state.random={u16(seed),0,0};return 1;
 }
 TH09_EXPORT("th09_room_preview") u32 th09_room_preview(u32 on){
