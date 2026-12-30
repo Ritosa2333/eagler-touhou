@@ -1,6 +1,6 @@
 // Platform shell for the upstream eagler-touhou/1 Launcher contract.
 // Game construction, input, timing, rendering, text and sound belong to C++.
-import {installRuntimeInbox} from './runtime-inbox.mjs';
+import {installRuntimeInbox,runtimeErrorText} from './runtime-inbox.mjs';
 import {createSaveSync,soloSaveBackend} from './save-sync.mjs';
 import {createBrowserKeyboard} from './directory-keyboard.mjs';
 import createModule from './th08.mjs';
@@ -169,7 +169,7 @@ const keyboard=createBrowserKeyboard({hostContext:{protocol,game,epoch,origin:lo
 function clearKeyboard(){keyboard.clear();core?.sdl_keys_clear();}
 let frames=0,lastHealth=0,lastFrame=0,maxGap=0,lastPresented=0,saveTimer=null;
 const cancelTouches=bindOutsideTouches(document,canvas,()=>core,()=>launched&&options.touchEnabled);
-const error=reason=>{const message=reason?.stack||String(reason);document.querySelector('#error').textContent=message;emit('error',{message,error:message});console.error(reason);};
+const error=reason=>{const message=runtimeErrorText(reason);document.querySelector('#error').textContent=message;emit('error',{message,error:message});console.error(reason);};
 const u32=(ptr,count)=>new Uint32Array(core.memory.buffer,ptr,count);
 const cstring=(text,fn)=>{const bytes=new TextEncoder().encode(text+'\0'),p=core.allocate(bytes.length);try{new Uint8Array(core.memory.buffer,p,bytes.length).set(bytes);return fn(p);}finally{core.deallocate(p);}};
 const root=()=>'/savesth08';

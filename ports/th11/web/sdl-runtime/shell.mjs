@@ -1,7 +1,7 @@
 // Platform shell for the upstream eagler-touhou/1 Launcher contract.
 // Game construction, input, timing, rendering, text and sound belong to C++.
 // Mirrors th10/th20 shell.mjs and imports the shared eagler-host transport.
-import {installRuntimeInbox} from './runtime-inbox.mjs';
+import {installRuntimeInbox,runtimeErrorText} from './runtime-inbox.mjs';
 import {checkedSavePath,createSaveMount} from './save-sync.mjs';
 import {installStartupBranding,finishStartupAnimation} from './startup-branding.mjs';
 import createModule from './th11-sdl.mjs';
@@ -181,7 +181,7 @@ function reportHealth(ms,count){
 }
 const acceptsTouch=()=>launched&&options.touchEnabled&&!document.hidden&&!stopping&&!core?.eagler_touch_configured?.();
 const cancelTouches=bindOutsideTouches(document,canvas,()=>core,acceptsTouch);
-const error=reason=>{const message=reason?.stack||String(reason);const node=$('#error');if(node)node.textContent=message;emit('error',{message,error:message});console.error(reason);};
+const error=reason=>{const message=runtimeErrorText(reason);const node=$('#error');if(node)node.textContent=message;emit('error',{message,error:message});console.error(reason);};
 const u32=(ptr,count)=>new Int32Array(Module.HEAPU8.buffer,ptr,count);
 export const temporarySaveVersion=1;
 const storage=createSaveMount(()=>Module,{query,game,epoch,host:parent});

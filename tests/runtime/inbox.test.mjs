@@ -8,6 +8,17 @@ import {sdlProgramFiles} from '../../common/contracts/product-catalog.mjs';
 import {targets} from '../../tools/ports/inputs.mjs';
 import {checkKeyboardOwnership} from './live-input.mjs';
 import {hostedRuntime} from './hosted-runtime.mjs';
+import {runtimeErrorText} from '../../common/browser/runtime-inbox.mjs';
+
+test('errors keep the player message even when the stack only contains frames', () => {
+  const message = '存档正在使用或无法锁定。请刷新启动页后重试。';
+  const frames = 'mount@https://test.invalid/shell.mjs:1:9';
+  assert.equal(runtimeErrorText({message, stack:frames}), message + '\n' + frames);
+  const trace = 'Error: ' + message + '\n' + frames;
+  assert.equal(runtimeErrorText({message, stack:trace}), trace);
+  assert.equal(runtimeErrorText({message}), message);
+  assert.equal(runtimeErrorText(message), message);
+});
 
 const ordinary = ['th08', 'th10', 'th11', 'th16', 'th20'].map(game => ({game, variant: 'normal'}));
 for (const selection of [...ordinary, {game: 'th11', variant: 'multiplayer'}]) {
