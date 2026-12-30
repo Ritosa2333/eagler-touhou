@@ -677,17 +677,20 @@ export function createBrowserSession({document, window, entryPath, appShellDeplo
       titleNetwork.leave();
       return Promise.resolve();
     }
-    const room = roomSession!.service.getSnapshot();
+    const service = roomSession?.service;
+    if (!service) return Promise.resolve();
+    const room = service.getSnapshot();
     if (!room.room) return Promise.resolve();
+    const current = () => roomSession?.service === service && service.getSnapshot().epoch === room.epoch;
     roomLeaveTask = Promise.resolve().then(async () => {
       launchAbort?.abort(new RuntimeSessionSupersededError());
       await exitRoomPlayerFullscreen();
       await navigation?.closeRoomFullscreen?.();
-      if (disposed || roomSession!.service.getSnapshot().epoch !== room.epoch) return;
+      if (disposed || !current()) return;
       if (!await requestRuntimeClose({leaveRoom:true})) return;
-      if (roomSession!.service.getSnapshot().epoch !== room.epoch) return;
-      if (explicit) roomSession!.service.onDisconnectedLeave(directory.releaseDisconnectedSeat);
-      roomSession!.service.leave();
+      if (!current()) return;
+      if (explicit) service.onDisconnectedLeave(directory.releaseDisconnectedSeat);
+      service.leave();
     }).catch(reportError).finally(() => {
       roomLeaveTask = null;
       appShell?.notifyActivityChanged();
