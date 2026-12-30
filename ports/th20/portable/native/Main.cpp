@@ -147,7 +147,7 @@ int play(w2c_env& h, presentation::LauncherPresentation& launch) {
             waitingForTitle = false;
             launch.Presented();
         }
-        if (!launch.Ok() || h.videoFailed || !touch::Healthy() || result < 0) return 1;
+        if (!launch.Ok() || !h.swapError.empty() || !touch::Healthy() || result < 0) return 1;
         if (result) return 0;
         const auto nextVolume = w2c_th20_th20_get_volume(game);
         if (nextVolume != volume) {
@@ -211,7 +211,8 @@ int main(int argc, char** argv) {
         // Keep the receipt alive across the wasm trap handler in run().
         std::optional<eagler::presentation::LauncherPresentation> launch;
         result = run(host, launch);
-        if (result) SDL_LogError(SDL_LOG_CATEGORY_APPLICATION, "TH20 stopped: %s", SDL_GetError());
+        if (result) SDL_LogError(SDL_LOG_CATEGORY_APPLICATION, "TH20 stopped: %s",
+                                 host.swapError.empty() ? SDL_GetError() : host.swapError.c_str());
     } catch (const std::exception& error) {
         SDL_LogError(SDL_LOG_CATEGORY_APPLICATION, "TH20 host: %s", error.what());
     }

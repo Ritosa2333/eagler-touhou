@@ -37,7 +37,8 @@ struct w2c_env {
     std::vector<std::string> directory;
     u32 keyboard = 0, error = 0;
     static constexpr u32 errorSize = 1024;
-    bool videoFailed = false, quitting = false;
+    std::string swapError;
+    bool quitting = false;
     bool clearingForFocusLoss = false;
     unsigned swaps = 0;
 

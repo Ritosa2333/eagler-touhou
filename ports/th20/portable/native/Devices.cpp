@@ -59,7 +59,11 @@ u32 w2c_env_SDL_GL_SwapWindow(w2c_env* h, u32 window) {
     if (!window || !h->window || !h->context) return 0;
     eagler::touch::Render(h->window);
     if (!SDL_GL_SwapWindow(h->window)) {
-        h->videoFailed = true;
+        // Saving and closing the core can clear SDL's thread-local error.
+        if (h->swapError.empty()) {
+            const char* reason = SDL_GetError();
+            h->swapError = *reason ? reason : "SDL_GL_SwapWindow failed";
+        }
         return false;
     }
     ++h->swaps;
