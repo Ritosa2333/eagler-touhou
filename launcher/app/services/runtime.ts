@@ -452,6 +452,7 @@ export function createRuntimeService(options: RuntimeServiceOptions) {
   }
   let resourceLease: {id: string; timer: Timer} | null = null;
   let saveWriter: RuntimeSaveWriter | null = null;
+  let saveMount: {signal: AbortSignal; discard(): void} | null = null;
   const guardedSaves = new WeakSet<RuntimeSessionToken>();
   let retiringWriter: ReturnType<typeof observeBlankFrame> | null = null;
   // An IndexedDB request queued behind a frozen page may never get even a
@@ -468,24 +469,35 @@ export function createRuntimeService(options: RuntimeServiceOptions) {
     if (snapshot.runtimeVariant === 'normal' && saveWriter && !saveWriter.assert())
       throw new RuntimeSaveBusyError(options.translate('cloudSave.sameBrowserActive'));
   }
+  // A program retry or migration reload keeps the tab's lock, but the
+  // discarded document may still be scanning IDBFS for a pending flush.
+  function mountSignal(writer: RuntimeSaveWriter) {
+    if (!saveMount) {
+      const lifetime = new AbortController();
+      const {signal} = linkAbortSignals(writer.signal, lifetime.signal);
+      saveMount = {signal, discard: () => lifetime.abort()};
+    }
+    return saveMount.signal;
+  }
   function soloSaveSignal(game: string, epoch: number) {
     const token = sessions.current();
     if (!token || token.game !== game || token.id !== epoch || token.runtimeVariant !== 'normal' ||
         !saveWriter?.assert()) return null;
-    return saveWriter.signal;
+    return mountSignal(saveWriter);
   }
   function roomSaveSignal(game: string, epoch: number, guard?: 'reconcile') {
     const token = sessions.current();
     if (!token || token.game !== game || token.id !== epoch || token.runtimeVariant !== 'multiplayer' ||
         !saveWriter?.assert()) return null;
     if (guard === 'reconcile') guardedSaves.add(token);
-    return saveWriter.signal;
+    return mountSignal(saveWriter);
   }
   function retireSaveWriter() {
     closeStep?.abort();
     if (frame.isConnected === false) retiringWriter?.finish();
     const writer = saveWriter;
     if (!writer) return;
+    saveMount = null; // The final pagehide may still save until writer.release().
     saveWriter = null;
     // Navigation is only a request. The document may still flush IDBFS in
     // pagehide, even if close times out or its successor gets cancelled.
@@ -1144,6 +1156,8 @@ export function createRuntimeService(options: RuntimeServiceOptions) {
       replaceFrameLocation('about:blank', owner);
       audioMix.retire();
       finishProgramTransfers(owner.id); sessions.clear(); generations.clear(); releaseLease(); rejectPending(reason);
+      saveMount?.discard();
+      saveMount = null;
       runtimeDocument = null;
     }
     async function checkMigration(owner: RuntimeSessionToken) {

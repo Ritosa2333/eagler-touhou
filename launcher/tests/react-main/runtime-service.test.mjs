@@ -6,6 +6,7 @@ import {authoredSourcesPlugin} from './authored-sources.mjs';
 import {test, vi, beforeAll as before, afterAll as after, afterEach} from 'vitest';
 import assert from 'node:assert/strict';
 import {IDBFactory, forceCloseDatabase} from 'fake-indexeddb';
+import {roomSaveBackend, soloSaveBackend} from '../../../common/browser/save-sync.mjs';
 import {retainPackageGeneration} from '../../package/package-store.mjs';
 import {mkdir, mkdtemp, rm} from 'node:fs/promises';
 import {resolve} from 'node:path';
@@ -956,6 +957,37 @@ function roomWriterFixture() {
 }
 const mpPlan = (game = 'th10') => ({...managedPlan(game), runtimeVariant:'multiplayer'});
 
+for (const [plan, mount] of [[managedPlan('th10'), soloSaveBackend], [mpPlan('th08'), roomSaveBackend]]) {
+  test('runtime: a stalled ' + plan.runtimeVariant + ' save cannot flush across a program retry', async () => {
+    const {page, held, requests} = roomWriterFixture(), f = page();
+    const preparing = f.service.prepare(plan);
+    await flush();
+    let scan, score = 1;
+    const backend = {
+      getLocalSet(files, done) {done(null, files);},
+      getRemoteSet(files, done) {scan = () => done(null, score);},
+      reconcile(files, remote, done) {score = files; done(null);},
+    };
+    const attach = () => mount(backend, f.host, plan.game, f.service.getSnapshot().epoch);
+    const stalled = new Promise(resolve => attach().syncfs(1, false, resolve));
+    const finishOldScan = scan;
+    f.timers.advance(120_000);
+    await flush();
+    assert.equal(f.codeCalls.length, 2);
+    assert.equal(requests.length, 1, 'the tab keeps its writer across the retry');
+    assert.equal(held.size, 1);
+    const current = attach();
+    f.event('ready'); await flush(); f.ack('configure'); await preparing;
+    const saved = new Promise(resolve => current.syncfs(2, false, resolve));
+    scan();
+    assert.equal(await saved, null);
+    assert.equal(score, 2);
+    finishOldScan();
+    assert.equal(score, 2, 'a retired mount overwrote the new document');
+    assert.equal((await stalled).name, 'AbortError');
+  });
+}
+
 for (const [game, database] of [['th08','/savesth08-multiplayer'], ['th09','/savesth09mp'], ['th10','/savesth10-multiplayer']]) {
   test('runtime: ' + game + ' holds one persistent writer across room preparation and release', async () => {
     const {page, held, requests} = roomWriterFixture(), a = page(), b = page();
@@ -1115,17 +1147,20 @@ test('runtime: cancelling a second room while a previous document retires never 
 test('runtime: late blank commit releases the room writer after a close timeout and allows retry', async () => {
   const {page, held} = roomWriterFixture(), a = page();
   await a.prepare(mpPlan());
+  const mounted = a.host.__eaglerRoomSaveSignalV1('th10', a.service.getSnapshot().epoch, 'reconcile');
   const replace = a.runtime.location.replace;
   a.runtime.location.replace = url => assert.equal(url, 'about:blank');
   const rejected = assert.rejects(a.service.close({discardUnsaved:true}), /retirement did not complete/);
   a.timers.advance(120_000);
   await rejected;
   assert.equal(held.size, 1);
+  assert.equal(mounted.aborted, false, 'the final pagehide may still flush');
   a.runtime.location.replace = replace;
   replace('about:blank');
   for (const notify of [...a.loadListeners]) notify();
   await flush();
   assert.equal(held.size, 0);
+  assert.equal(mounted.aborted, true);
   assert.equal(a.loadListeners.size, 1);
   await a.prepare(mpPlan());
   assert.equal(a.service.getSnapshot().temporarySave, false);
@@ -1537,6 +1572,8 @@ for (const game of ['th08','th10']) {
     const pending = f.service.prepare(plan);
     await vi.waitFor(() => assert.equal(f.navigated().length,1));
     const first = f.service.getSnapshot().epoch;
+    const oldWriter = f.host.__eaglerSoloSaveSignalV1(game,first);
+    assert.equal(oldWriter.aborted,false);
     await f.legacy(game);
     await f.markMigrated(game);
     f.event('ready');
@@ -1552,6 +1589,8 @@ for (const game of ['th08','th10']) {
     await waitForConfiguration(f);
     f.ack('configure'); await pending;
     assert.deepEqual(f.retirements,['about:blank'],'Back must not be able to resurrect the first mount');
+    assert.equal(oldWriter.aborted,true);
+    assert.equal(f.host.__eaglerSoloSaveSignalV1(game,f.service.getSnapshot().epoch).aborted,false);
     assert.equal(f.decisions.length,1);
     assert.equal(f.service.getSnapshot().phase,'prepared');
   });
