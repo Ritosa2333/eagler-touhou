@@ -403,6 +403,7 @@ const initialized=(async()=>{
  roomHud=createRoomHud?.({module:core,clearKeys:clearKeyboard,onReturn:()=>void stop(true).catch(fatal)});
  if(roomHud)window.__eaglerRoomHud=roomHud;
  window.Module=core;window.FS=core.FS;globalThis.__eaglerCrashReporterV1?.bindCore(core,{build:runtimeBuild,context:()=>({options})});core.resetBrowserKeyboard=()=>keyboard.clear();
+ core.clearsInputOnBlur=true;
  await storage.mount(saveRoot,runtimeBuild.multiplayer);
  core.FS.mkdirTree(saveRoot+'/replay');core.FS.mkdirTree(saveRoot+'/autosave');core.FS.symlink(saveRoot,'/save');
  if(!validEpoch||query.get('managedData')!=='1'||parent===window||typeof parent.__eaglerPrepareManagedRuntimeDataV1!=='function')throw Error('请从 eagler-touhou 启动此运行时');
