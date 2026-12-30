@@ -257,7 +257,9 @@ async function launch(){
  await installStartupBranding(Module,{game,builtAt:(await(await fetch('./manifest.json')).json()).builtAt});
  if(!core.th11_prepare_loading())throw Error(coreError());
  const startupImageAt=performance.now();performance.mark('eagler-startup-image');await new Promise(requestAnimationFrame);await new Promise(requestAnimationFrame);
- if(!core.th11_initialize())throw Error(coreError());await finishStartupAnimation(startupImageAt,frames=>core.th11_draw_loading(frames));performance.mark('eagler-startup-menu-ready');
+ display.requireCurrent();
+ if(!core.th11_initialize())throw Error(coreError());await finishStartupAnimation(startupImageAt,frames=>core.th11_draw_loading(frames));
+ display.requireCurrent();performance.mark('eagler-startup-menu-ready');
  if(core.th11_phase()===4&&!core.th11_return_title())throw Error(coreError());
  launched=true;apply();first=false;resetHealth();
  const loading=$('#loading');if(loading)loading.textContent='';
