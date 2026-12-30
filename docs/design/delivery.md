@@ -95,7 +95,7 @@ node launcher/scripts/prepare-native-runtime.mjs verify PACKAGES/GENERATION/wind
 
 [运行库目录](../../common/android/assets/android-runtimes.json)决定 APK 中可以选择哪些目标。[Gradle](../../native/android/app/build.gradle.kts) 用 `eaglerAndroidPorts` 选择本次打入的库。需要房间身份的目标还要提供对应清单和联网依赖。检查 APK 中真实的 ABI、库和资源，并从 Flutter 详情页进入游戏。th10 单人和多人用不同的库，可以共用同一份 DATA。
 
-桌面与 Android 分别验收。现有[启动资料生成器](../../native/tools/generate-catalog.mjs)也读取 Android 登记。若桌面程序已安装却找不到入口，先查生成的启动资料是否缺项。桌面独有产品也应能启动，不能靠虚报 Android 支持修复。
+桌面和 Android 按[原生启动契约](../../common/contracts/native-launch.mjs)分别生成启动资料。[目录生成命令](../dev/native.md#什么时候重新生成目录)按已选作品刷新桌面目标，按已登记库刷新 Android 参数。单独准备桌面时，可在没有 Android 清单和网页采集物的目录复验普通版与多人版。安装凭据还需逐一核对产品、目标和入口文件。
 
 ## 验证与交付
 
