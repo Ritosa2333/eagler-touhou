@@ -8470,6 +8470,12 @@
           ]
         }
       }
+    },
+    "th19": {
+      "normal": "ports/th19",
+      "multiplayer": "ports/th19-mp",
+      "base": "188327a0a199981cf63756ca6e327b4a74e666c4",
+      "history": []
     }
   }
 }
