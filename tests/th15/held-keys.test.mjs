@@ -251,7 +251,6 @@ int main() {
   focus = 0;
   clear_inputs(false);
   assert(!keys['Z']);
-#if TH15_MULTIPLAYER
   // SDL has already delivered a new hold to this same window. The old
   // focus loss must clear the local edge history, not the physical key.
   focus = 1;
@@ -266,7 +265,6 @@ int main() {
   focus = 0;
   clear_inputs(false, true);
   assert(!keys['Z']);
-#endif
 }
 `);
     await runInputCase(port, source, ['-I' + cpp, '-DEAGLER_NATIVE_TOUCH',
