@@ -84,6 +84,8 @@ class ServerTests(unittest.TestCase):
                              local / 'generations' / generation / 'zh/native-ending-resources.json')
             self.assertEqual(resolve_request(prefix + 'native-ending-glyphs/e00-line000.a4r4g4b4', site, local),
                              local / 'generations' / generation / 'zh/native-ending-glyphs/e00-line000.a4r4g4b4')
+            for font in ('msgothic.ttc', 'unifont.otf'):
+                self.assertEqual(resolve_request('/shared/' + font, site, local), local / 'shared' / font)
             for suffix in ('native-ending-glyphs/e06-line000.a4r4g4b4',
                            'native-ending-glyphs/e00-line000.exe',
                            'native-ending-glyphs/../score.dat', 'arbitrary.json'):
