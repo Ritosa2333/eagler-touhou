@@ -58,6 +58,14 @@ void gamepad() {
         assert(!direct.AcceptJoystick(id, true, true));
         assert(direct.AcceptJoystick(id, false, true));
         assert(direct.AcceptJoystick(id, true, true));
+        // TH10 samples both native slots every frame. Reading a second pad
+        // must not make an already armed first pad look newly connected.
+        auto other = SDL_AttachVirtualJoystick(&desc);
+        assert(other && !direct.AcceptJoystick(other, true, true, 1));
+        assert(direct.AcceptJoystick(other, false, true, 1));
+        assert(direct.AcceptJoystick(id, true, true));
+        assert(direct.AcceptJoystick(other, true, true, 1));
+        assert(!direct.AcceptJoystick(other, false, true, 2));
         auto sample = [&](bool held) {
             assert(SDL_SetJoystickVirtualButton(device, SDL_GAMEPAD_BUTTON_SOUTH, held));
             assert(SDL_SetJoystickVirtualAxis(device, SDL_GAMEPAD_AXIS_LEFTX, held ? -20000 : 0));
@@ -70,11 +78,17 @@ void gamepad() {
         event.type = SDL_EVENT_WINDOW_FOCUS_LOST;
         pads.Handle(event);
         direct.Handle(event);
+        assert(!direct.AcceptJoystick(other, true, true, 1));
+        assert(direct.AcceptJoystick(other, false, true, 1));
         assert(!direct.AcceptJoystick(id, true, true)); // regained focus between samples
         assert(!direct.AcceptJoystick(id, false, false));
         assert(!direct.AcceptJoystick(id, true, true));
         assert(direct.AcceptJoystick(id, false, true));
         assert(direct.AcceptJoystick(id, true, true));
+        direct.Close();
+        assert(!direct.AcceptJoystick(id, true, true));
+        assert(!direct.AcceptJoystick(other, true, true, 1));
+        assert(SDL_DetachVirtualJoystick(other));
         assert(sample(true) == 0);
         assert(sample(false) == 0 && sample(true) == 18);
         SDL_CloseJoystick(device);

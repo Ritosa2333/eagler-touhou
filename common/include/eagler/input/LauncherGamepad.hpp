@@ -49,6 +49,7 @@ class LauncherGamepads {
         std::vector<Control> controls;
         std::vector<SDL_JoystickID> matches;
         SDL_Gamepad* device = nullptr;
+        SDL_JoystickID joystick = 0;
         bool blocked = true;
 #ifdef EAGLER_NATIVE_TOUCH
         std::uint64_t lastPanel = 0;
@@ -103,14 +104,13 @@ class LauncherGamepads {
                 device = nullptr;
                 blocked = true;
             }
-            if (!id) matches.clear();
+            if (!id) { matches.clear(); joystick = 0; }
             else std::replace(matches.begin(),matches.end(),id,SDL_JoystickID{});
         }
     };
 
     std::array<Seat,2> seats_{};
     bool enabled_;
-    SDL_JoystickID joystick_ = 0;
 
 public:
     LauncherGamepads(const char* first, const char* second)
@@ -133,7 +133,6 @@ public:
     }
 
     void Close() {
-        joystick_ = 0;
         for (auto& seat : seats_) seat.Remove(0);
     }
 
@@ -146,13 +145,13 @@ public:
             for (auto& seat : seats_) seat.Remove(event.gdevice.which);
     }
 
-    // A title using its own joystick bindings owns the first seat instead
-    // of the launcher. Keep its dead zones and require the same neutral sample.
-    bool AcceptJoystick(SDL_JoystickID id, bool active, bool allowed) {
-        if (enabled_ || !id) return false;
-        auto& seat = seats_[0];
-        if (joystick_ != id) {
-            joystick_ = id;
+    // Titles with their own bindings supply the active state after applying
+    // their dead zones. Each slot must return to neutral independently.
+    bool AcceptJoystick(SDL_JoystickID id, bool active, bool allowed, unsigned index = 0) {
+        if (enabled_ || !id || index >= seats_.size()) return false;
+        auto& seat = seats_[index];
+        if (seat.joystick != id) {
+            seat.joystick = id;
             seat.blocked = true;
         }
         return seat.Accept(active, allowed);
@@ -178,8 +177,8 @@ inline LauncherGamepads& Gamepads() {
     return pads;
 }
 
-inline bool JoystickAllowed(SDL_Joystick* device, bool active) {
-    return Gamepads().AcceptJoystick(SDL_GetJoystickID(device),active,SDL_GetKeyboardFocus() != nullptr);
+inline bool JoystickAllowed(SDL_Joystick* device, bool active, unsigned index = 0) {
+    return Gamepads().AcceptJoystick(SDL_GetJoystickID(device),active,SDL_GetKeyboardFocus() != nullptr,index);
 }
 #endif
 
