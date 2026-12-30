@@ -6526,7 +6526,7 @@
             "CMakeLists.txt",
             "CMakePresets.json"
           ],
-          "base": "e22c6c84fc6cb31af3d2d4bf60783ec31355d636",
+          "base": "205d69b08f706771ae027dda6b9800ffaae95914",
           "history": [
             {
               "kind": "manual",
@@ -8343,7 +8343,7 @@
             "web/cpp/sdl/TrophyNotice.cpp",
             "web/scripts/build-sdl-application.mjs"
           ],
-          "base": "f636d347e58e97c1621638629fc4ad3bcfe16554",
+          "base": "4cf1f1dd81aa802ccc16fbf059d491cb815bb03c",
           "history": [
             {
               "kind": "manual",
