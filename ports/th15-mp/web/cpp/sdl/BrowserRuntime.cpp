@@ -51,7 +51,7 @@
 #include <ctime>
 #include <optional>
 #ifdef __EMSCRIPTEN__
-EM_JS(void, th15_browser_frame, (int ok,double milliseconds,unsigned ticks), { Module["onGameFrame"]?.(ok,milliseconds,ticks); });
+EM_JS(void, th15_browser_frame, (int ok,double milliseconds,unsigned ticks,int presented), { Module["onGameFrame"]?.(ok,milliseconds,ticks,presented); });
 // A new mapping can arrive without a key event. Retire the old holds and
 // taps before reading keyboard_map, even when the game has no practice UI.
 EM_JS(int, th15_browser_keyboard_owned, (), {
@@ -64,7 +64,7 @@ extern "C" int th15_mp_replay_save();
 EM_JS(int, th15_browser_read_only, (), {return Module.eaglerOptions?.netplaySpectator === true || Module.eaglerOptions?.replayViewer === true ? 1 : 0;});
 #endif
 #else
-void th15_browser_frame(int,double,unsigned) {}
+void th15_browser_frame(int,double,unsigned,int) {}
 bool th15_host_has_focus(){return eagler::input::GameWindowHasFocus();}
 bool th15_browser_keyboard_owned(){return false;}
 void th15_browser_keyboard_reset(bool focus_loss){
@@ -719,7 +719,7 @@ void commit_browser_frame(double begin,double time,unsigned completed,bool ok,bo
 #endif
  const bool presented=app->graphics.backend.commit();app->graphics.backend.defer=false;app->audio_device.pump();
  visible_fps.sample(time,loop_epoch,app->frames,float(std::clamp(cadence.debt/cadence.period,0.,1.)),ok&&presented,interpolate);presentation_fps=visible_fps.value();
- if(completed||presented||app->exiting||!ok)th15_browser_frame(ok?1:0,emscripten_get_now()-begin,completed);
+ if(completed||presented||app->exiting||!ok)th15_browser_frame(ok?1:0,emscripten_get_now()-begin,completed,presented);
  if(!ok)running=false;
 }
 #endif
@@ -793,7 +793,7 @@ EMSCRIPTEN_KEEPALIVE int th15_mp_pump(){using namespace th15::sdl;return network
 EMSCRIPTEN_KEEPALIVE void th15_mp_wake(){
  using namespace th15::sdl;if(!running||!app||!mp_live())return;
  const double begin=emscripten_get_now();
- if(!network.Pump(app->scene()!=nullptr)){last_error=network.Error();running=false;th15_browser_frame(0,emscripten_get_now()-begin,0);return;}
+ if(!network.Pump(app->scene()!=nullptr)){last_error=network.Error();running=false;th15_browser_frame(0,emscripten_get_now()-begin,0,0);return;}
  mp_queue_work(true);
 }
 #endif
@@ -978,7 +978,7 @@ EMSCRIPTEN_KEEPALIVE void th15_loop_start(){
  // The shared shell already rendered its two-second startup animation while
  // initialization ran. Do not add another native loading hold after it.
  if(app->loading_frames>=120){app->loading_startup=false;app->loading_debt=0;}
- if(!ThpracUi::initialize(*app)){app->fail("THPrac shared font unavailable: /unifont.otf");th15_browser_frame(0,0,0);return;}app->graphics.release_startup_branding();running=true;suspended=false;loading_held=loading_preserve_keyboard=false;previous_frame=-1;cadence.reset();presentation.reset();if(app)app->graphics.presentation.reset();extrapolation_clock.reset();clear_inputs();window_start=0;window_ticks=0;reset_presentation_clock();app->audio_device.suspend(false);
+ if(!ThpracUi::initialize(*app)){app->fail("THPrac shared font unavailable: /unifont.otf");th15_browser_frame(0,0,0,0);return;}app->graphics.release_startup_branding();running=true;suspended=false;loading_held=loading_preserve_keyboard=false;previous_frame=-1;cadence.reset();presentation.reset();if(app)app->graphics.presentation.reset();extrapolation_clock.reset();clear_inputs();window_start=0;window_ticks=0;reset_presentation_clock();app->audio_device.suspend(false);
 #ifdef __EMSCRIPTEN__
  emscripten_request_animation_frame_loop([](double time,void* epoch)->EM_BOOL{
   if(!running||uintptr_t(epoch)!=loop_epoch)return EM_FALSE;const double begin=emscripten_get_now(),delta=previous_frame<0?0:(time-previous_frame)/1000.;previous_frame=time;
@@ -989,7 +989,7 @@ EMSCRIPTEN_KEEPALIVE void th15_loop_start(){
  ){cadence.reset();presentation.reset();app->graphics.presentation.reset();return EM_TRUE;}
 #if TH15_MULTIPLAYER
   mp_tasks_remaining=3;
-  if(mp_started&&!network.Pump(app->scene()!=nullptr)){last_error=network.Error();running=false;th15_browser_frame(0,emscripten_get_now()-begin,0);return EM_FALSE;}
+  if(mp_started&&!network.Pump(app->scene()!=nullptr)){last_error=network.Error();running=false;th15_browser_frame(0,emscripten_get_now()-begin,0,0);return EM_FALSE;}
 #endif
   // Startup retains native 180 loading frames; subsequent loads wait for
   // resource completion. Neither path accumulates gameplay simulation debt.
@@ -999,7 +999,7 @@ EMSCRIPTEN_KEEPALIVE void th15_loop_start(){
     mp_cancel_work();
 #endif
    }loading_held=true;cadence.reset();presentation.reset();app->graphics.presentation.reset();extrapolation_clock.reset();
-   if(!(app->loading_startup?app->advance_loading(delta):app->complete_loading())){running=false;th15_browser_frame(0,emscripten_get_now()-begin,0);return EM_FALSE;}
+   if(!(app->loading_startup?app->advance_loading(delta):app->complete_loading())){running=false;th15_browser_frame(0,emscripten_get_now()-begin,0,0);return EM_FALSE;}
    app->audio_device.pump();return EM_TRUE;
   }
   if(loading_held){loading_held=false;clear_inputs(loading_preserve_keyboard);loading_preserve_keyboard=false;cadence.reset();window_start=0;window_ticks=0;measured_fps=60;reset_presentation_clock();return EM_TRUE;}

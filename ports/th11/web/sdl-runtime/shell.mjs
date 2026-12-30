@@ -166,13 +166,11 @@ const $=s=>document.querySelector(s);
 let Module,core,app=0,launched=false,first=false,stopping=false,language=query.get('language')==='lang_zh-hans'?'chs':'jp',options={},music=true,musicMode='none';
 let frames=0,lastHealth=0,lastFrame=0,maxGap=0;
 function resetHealth(){lastHealth=lastFrame=frames=maxGap=0;}
-function reportHealth(ms,count){
+function reportHealth(ms,presented){
  if(!launched||!first||document.hidden)return;
  const now=performance.now();
  if(!lastFrame){lastHealth=lastFrame=now;return;}
- frames+=count;
- maxGap=Math.max(maxGap,now-lastFrame);
- lastFrame=now;
+ if(presented){++frames;maxGap=Math.max(maxGap,now-lastFrame);lastFrame=now;}
  if(now-lastHealth<1000)return;
  emit('frame-health',{fps:frames*1000/(now-lastHealth),maxGapMs:maxGap,frameMs:ms});
  const a=u32(core.th11_audio_statistics(),9);
@@ -319,10 +317,11 @@ const initialized=(async()=>{
  await storage.mount('/savesth11');
  Module.FS.mkdirTree('/savesth11/replay');Module.FS.symlink('/savesth11','/save');
  await mountData();
- Module.onGameFrame=(ok,ms,count)=>{
+ // Older modules have no fourth argument and can report a lost context as a swap.
+ Module.onGameFrame=(ok,ms,count,presented=ok&&!canvas.getContext('webgl2')?.isContextLost())=>{
   if(!ok){error(Error(coreError()));return;}
-  if(!first){first=true;emit('first-frame');}
-  reportHealth(ms,count);
+  if(!first&&presented){first=true;emit('first-frame');}
+  reportHealth(ms,presented);
   if(core.th11_phase()===4)void stop().catch(error);
  };
  emit('ready',storage.status);
