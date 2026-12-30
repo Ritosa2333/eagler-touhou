@@ -13,7 +13,10 @@ struct Event{int type,id;float x,y;};std::vector<Event> game,ui;
 bool popup=false;
 struct State{int context=1;};State touch_state(){return {};}
 void sync_touch_context(State){} unsigned SDL_GetTicks(){return 100;}
-struct Sink{void pointer(int t,int id,float x,float y,unsigned,State,bool){game.push_back({t,id,x,y});}} gestures;${entry==='pointer'?'Sink touch;':''}
+struct Sink{
+ void pointer(int t,int id,float x,float y,unsigned,State,bool){game.push_back({t,id,x,y});}
+ void cancel_pointer(int id){game.push_back({3,id,0,0});}
+} gestures;${entry==='pointer'?'Sink touch;':''}
 struct Practice{bool enabled=false,flip_screen_y=false;};
 struct App{Practice practice;};App app_value;App* app=&app_value;
 struct Motion{void touch_event(int,int,int,float,float){}};
@@ -26,7 +29,8 @@ eagler::thprac::PracticePointer practice_pointers;
 namespace ThpracUi{
 bool captures_pointer(float x,float y){return popup||(x<200&&y<100)||(x>=400&&y>=200);}
 bool passive_pointer(float x,float y){return !popup&&x>=400&&y>=200;}
-void mouse(int t,float x,float y){ui.push_back({t,0,x,y});}void cancel_pointer(){}
+void mouse(int t,float x,float y){ui.push_back({t,0,x,y});}
+void cancel_pointer(){ui.push_back({3,0,0,0});}
 }
 namespace browser{namespace ThpracUi=::${name}::ThpracUi;}namespace th15::sdl{}
 ${body}
@@ -41,6 +45,16 @@ void check(){
  reset();popup=true;send(0,1,.8f,.6f);send(1,1,.9f,.8f);send(2,1,.9f,.8f);assert(game.empty()&&ui.size()==3);
  reset();send(0,1,.8f,.6f);send(0,2,.2f,.8f);send(1,2,.8f,.6f);send(2,1,.8f,.6f);send(2,2,.85f,.65f);assert(game.size()==3&&game[0].id==2&&game[2].id==2&&ui.size()==2);
  reset();send(0,1,.8f,.6f);send(0,1,.2f,.8f);send(1,1,.8f,.6f);assert(game.size()==2&&ui.empty());
+${entry==='th15_touch'?`
+ // Cancelling a pending tracker tap must leave the other finger's tap intact.
+ reset();send(0,7,.8f,.6f);send(0,9,.8f,.6f);send(3,7,0,0);
+ assert(game.size()==1&&game[0].type==3&&game[0].id==7&&ui.empty());
+ assert(!practice_pointers.cancel(7));
+ send(2,9,.8f,.6f);assert(game.size()==1&&ui.size()==2&&ui[0].type==1&&ui[1].type==2);
+ // An interactive widget gets cancellation, never a click on release.
+ reset();send(0,7,.05f,.05f);send(3,7,0,0);
+ assert(ui.size()==2&&ui[0].type==1&&ui[1].type==3&&!practice_pointers.cancel(7));
+`:''}
  std::puts("PASS ${name}: passive drag/tap, original down, crossing, widgets, popup, second finger, replacement down");
 }
 }
