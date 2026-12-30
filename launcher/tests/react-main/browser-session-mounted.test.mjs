@@ -6743,8 +6743,10 @@ for(const failure of ['first frame','gameplay path'])test(`actual BrowserLaunche
 for (const [game, recovery] of [...multiplayerGames.map(game => [game]), ['th08', 'embedded'], ['th08', 'fullscreen']])
 test(`actual BrowserLauncher: ${game} ${recovery ? recovery + ' reconnecting ' : ''}Return to room restores its native menu and reuses the engine for the next start`,async()=>{
  const product=game+'mp',fixture=mountedRoomFixture(game);
+ const replayLocale = game === 'th15' || game === 'th17';
  const f=await mountSyncedRoom({initial:`/?game=${product}&mpRoom=1234`,...fixture,seedStorage(storage){
   storage.values.set(api.gamePreferenceStorageKey(product),JSON.stringify({music:'none',options:{touchEnabled:true,thpracEnabled:false}}));
+  if (replayLocale) storage.values.set(api.languagePreferenceStorageKey(game), 'ja');
  }});
  const session=api.getTestSession();await until(()=>session.room.service.getSnapshot().preparation?.status==='ready','native room title prepared',15_000);
  const socket=f.sockets[0],localId=new URL(socket.url).searchParams.get('lobby');
@@ -6752,6 +6754,7 @@ test(`actual BrowserLauncher: ${game} ${recovery ? recovery + ' reconnecting ' :
  const room={runtimeGeneration:fixture.runtimeGeneration,code:'1234',playerCount:2,difficulty:1,phase:'running',inputDelay:0,adonisMode:timing.rollback?0:1,inputDelayAuto:false,predictionLimit:timing.predictionLimit,startSerial:2,
   seats:[{clientId:localId,name:'A',loadout:0,ready:true},{clientId:'peer',name:'B',loadout:1,ready:true}],spectators:[]};
  const frame=node('#gameFrame'),epoch=session.getRuntime().getSnapshot().epoch,reads=f.dataReads.length,navigations=f.navigations.length;
+ if (replayLocale) await React.act(async () => session.setLocale('en'));
  await React.act(async()=>{socket.message({type:'start',serial:2,room});});
  await until(()=>node('#decisionDialog').open||session.getRuntime().getSnapshot().launched,'room launch music choice');
  if(node('#decisionDialog').open)await click('#decisionConfirm');
@@ -6814,12 +6817,18 @@ test(`actual BrowserLauncher: ${game} ${recovery ? recovery + ' reconnecting ' :
  if (peer) peer.disconnected=false;
  await React.act(async()=>socket.message({type:'state',room:{...room,phase:'lobby',seats:room.seats.map(seat=>({...seat,ready:false}))}}));
  await until(()=>!node('#mpReady').disabled,'Relay lobby acknowledgement restores room actions');
+ if (replayLocale) await React.act(async () => session.setLocale('zh-CN'));
  const beforeReady=socket.sent.length;
  await click('#mpReady');
  await until(()=>socket.sent.slice(beforeReady).some(message=>message.type==='set-ready'&&message.ready===true),
   'Ready can be submitted through the actual room control',15_000);
  await React.act(async()=>socket.message({type:'start',serial:3,room:{...room,startSerial:3}}));
  await until(()=>f.outbound.filter(m=>m.command==='launch').length===2,'next Start reuses the retained engine',15_000);
+ if (replayLocale) {
+  const starts = f.outbound.filter(m => m.command === 'configure' && m.options.netplayMode === 'lan');
+  assert.deepEqual(starts.map(m => [m.options.roomReplayLocale, m.language]), [['en', 'ja'], ['zh-CN', 'ja']],
+   'each start uses the current launcher locale for replay messages without changing the game language');
+ }
  assert.equal(f.outbound.filter(m=>m.command==='return-room').length,1,'new Start consumes the retained native title without a second return');
  assert.equal(session.getRuntime().getSnapshot().epoch,epoch);assert.equal(node('#gameFrame'),frame);
  assert.equal(f.navigations.length,navigations);assert.equal(f.dataReads.length,reads);

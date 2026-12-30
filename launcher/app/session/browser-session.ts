@@ -48,7 +48,8 @@ import {createReplayModel, type ReplayModel} from '../models/replays';
 import {relocateReplayPlayback} from '../services/replay-relocation';
 import {createMetadataService, installedGamePlayable, requiresLocalGameData} from '../services/metadata';
 import {createPackageAcquisition, type PreparationProgress} from '../services/package-acquisition';
-import {prepareFilePlan, prepareGame, prepareGameCheck, prepareRoomResourcePlan, requiresSaveLanguagePack, SaveLanguagePackError, type MultiplayerPreparation, type GamePreparationInput, type PreparedGame} from '../services/game-preparation';
+import {prepareFilePlan, prepareGame, prepareGameCheck, prepareRoomResourcePlan, requiresSaveLanguagePack, roomReplayOptions,
+  SaveLanguagePackError, type MultiplayerPreparation, type GamePreparationInput, type PreparedGame} from '../services/game-preparation';
 import {musicModeLabel} from '../services/game-resources';
 import {resolveMusicAvailability} from '../../src/launcher/music-availability.mts';
 import {createPreparationNetwork, packageNetworkMetadata} from '../services/preparation-network';
@@ -1326,7 +1327,8 @@ export function createBrowserSession({document, window, entryPath, appShellDeplo
       const roomOptions = gameIdForProduct(context.product) === 'th128' && latestSettings?.context.productId === context.product
         ? {...context.runtimeOptions, limitPresentationTo60: latestSettings.options.frameLimit60Enabled}
         : context.runtimeOptions;
-      await owner.configurePreparedRoom(current.epoch, roomOptions);
+      // The launcher language can also change while the title stays mounted.
+      await owner.configurePreparedRoom(current.epoch, {...roomOptions, ...roomReplayOptions(context.product, snapshot.locale)});
       if (!context.isCurrent()) throw new RuntimeSessionSupersededError();
       await owner.launch({awaitFirstFrame: true});
       if (preloaded?.epoch === current.epoch) void preloaded.prepared.startBackground().catch(reportError);

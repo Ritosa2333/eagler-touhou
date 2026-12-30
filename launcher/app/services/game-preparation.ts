@@ -174,6 +174,10 @@ function effectiveMusic(input: GamePreparationInput, generation: InstalledPackag
     installed: generation ? {revision: generation.descriptor.revision, oggFileIds: runtimeOggFileIds(generation.descriptor, input.productId), files: generation.files} : null,
     requested: settings.musicPreference, explicit: settings.musicPreferenceExplicit});
 }
+export function roomReplayOptions(productId: ProductId, locale: string): Pick<RuntimeConfigureOptions, 'roomReplayLocale'> {
+  return productId === 'th15mp' || productId === 'th17mp' ? {roomReplayLocale: locale} : {};
+}
+
 /** Original app 4163–4198. Room timing is supplied by the validated room owner,
  * never recomputed, filled with guesses, or inferred from a Replay. */
 export function gameRuntimeOptions(input: GamePreparationInput, language: string, music: MusicMode, host: SiteManifest | null): RuntimeConfigureOptions {
@@ -204,7 +208,7 @@ export function gameRuntimeOptions(input: GamePreparationInput, language: string
       ...(multiplayer?.kind === 'replay' ? {replayViewer: true} : {}),
       ...(multiplayer?.kind === 'preflight' && 'multiplayer' in product && 'preflightWithoutRoom' in product.multiplayer ? {multiplayerPreflight: true} : {}),
       ...(multiplayer?.kind === 'room' ? multiplayer.options : {})} : {}),
-    ...(isMultiplayer && (game === 'th15' || game === 'th17') ? {roomReplayLocale: settings.context.uiLocale} : {}),
+    ...roomReplayOptions(input.productId, settings.context.uiLocale),
     ...(input.replayWorkspace ? {replayViewer: true, touchEnabled: false, ...(game === 'th09' ? {thpracEnabled: false} : {})} : {}),
     ...(input.replayPath !== undefined ? {replayPath: input.replayPath} : {}),
     ...(input.debugHarness ? {debugHarness: input.debugHarness} : {})};
