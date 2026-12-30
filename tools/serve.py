@@ -52,9 +52,12 @@ def resolve_request(request, site, local):
     if runtime_resource:
         candidate = (local / match[1] / 'raw' / runtime_resource[1]).resolve()
         return candidate if candidate.is_relative_to(local) else None
+    # Recorded ending manifests still refer to per-line textures. Rendered
+    # endings instead request the shared fonts handled above.
     allowed = suffix in ('manifest.json', 'native-ending-resources.json') or bool(re.fullmatch(
         r'(?:textures/[A-Za-z0-9_-]+\.png|animations/[A-Za-z0-9_-]+\.json|'
-        r'ecl/[A-Za-z0-9_-]+\.(?:json|txt)|(?:sounds|music)/[A-Za-z0-9_-]+\.wav)', suffix))
+        r'ecl/[A-Za-z0-9_-]+\.(?:json|txt)|(?:sounds|music)/[A-Za-z0-9_-]+\.wav|'
+        r'native-ending-glyphs/e0[0-5]-line[0-9]{3}\.a4r4g4b4)', suffix))
     if not allowed:
         return None
     candidate = (local / match[1] / suffix).resolve()
