@@ -1196,6 +1196,13 @@ export function createBrowserSession({document, window, entryPath, appShellDeplo
         if(decision==='reload'||owner.getSnapshot().epoch!==prepared.runtimeSnapshot.epoch)
           prepared=await prepareGame(input);
       }
+      // An update or restore can reopen the document after the original
+      // writer has exited. A file view or older page may now own IDBFS.
+      if (prepared.runtimeSnapshot.temporarySave && prepared.runtimeSnapshot.runtimeVariant === 'normal' &&
+          !intent.replayWorkspace && !snapshot.replayViewer && temporarySolo?.product !== product) {
+        finishLocalPlay(true);
+        temporarySolo = {product};
+      }
       activeSettings = {...clickSettings, music: prepared.music, language: prepared.language};
       // Main publishes readiness and starts optional background work on ACK,
       // before the distinct first-frame wait used by room launch covers.
@@ -1204,6 +1211,10 @@ export function createBrowserSession({document, window, entryPath, appShellDeplo
         const current = owner.getSnapshot();
         if (acknowledged || disposed || controller.signal.aborted || current.epoch === null || current.epoch !== prepared.runtimeSnapshot.epoch || !current.launched) return;
         acknowledged = true; if (current.firstFrame) {transfer.launchAcknowledged(); reportGameLoaded();} frame?.focus({preventScroll: true}); transfer.setCancellation(null);
+        if (current.temporarySave && temporarySolo?.product === product) {
+          feedback.toast(t('room.temporarySave'), 6500);
+          temporarySolo.notice = feedback.getSnapshot().toastRevision;
+        }
         intent.onStarted?.(current.epoch);
         void prepared.startBackground().catch(error => {if (!disposed && owner.getSnapshot().epoch === current.epoch) reportError(error);});
       };
@@ -1646,11 +1657,7 @@ export function createBrowserSession({document, window, entryPath, appShellDeplo
             }
           },
           onStarted(epoch) {
-            if (temporarySolo?.product === product) {
-              feedback.toast(t('room.temporarySave'), 6500);
-              temporarySolo.notice = feedback.getSnapshot().toastRevision;
-              return;
-            }
+            if (temporarySolo?.product === product) return;
             if (legacyScore && !cloudSync?.getSnapshot()?.error) feedback.toast(t('language.legacyScore'), 6500);
             void cloudSyncReady.then(() => {
               const current = owner.getSnapshot();

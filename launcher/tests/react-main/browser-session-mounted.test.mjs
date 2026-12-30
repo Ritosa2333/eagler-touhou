@@ -1991,9 +1991,12 @@ for (const [game, cloud, legacy = false] of [
 
 for (const [game, accounts, occupied] of [
   ['th11', false, 'local'], ['th15', true, 'product'], ['th17', true, 'local'], ['th20', false, 'product'],
-]) test(`actual BrowserLauncher: ${game} temporary solo copy skips cloud and keeps its warning until exit`, async t => {
+  ['th15', true, 'restart'],
+]) test(`actual BrowserLauncher: ${game} temporary solo copy (${occupied}) skips cloud and keeps its warning until exit`, async t => {
   const product = 'eagler-cloud-sync-v1:product:' + game, local = 'eagler:solo-save:/saves' + game;
-  const first = occupied === 'product' ? product : local, held = new Set([first]);
+  const update = occupied === 'restart' ? Promise.withResolvers() : null;
+  const first = occupied === 'product' ? product : local, held = new Set(update ? [] : [first]);
+  let claimOnRelease = false;
   const navigator = env.window.navigator, previous = Object.getOwnPropertyDescriptor(navigator, 'locks');
   Object.defineProperty(navigator, 'locks', {configurable:true, value:{async request(name, options, run) {
     if (typeof options === 'function') return options({name});
@@ -2001,7 +2004,10 @@ for (const [game, accounts, occupied] of [
     assert.deepEqual(options, {mode:'exclusive', ifAvailable:true});
     if (held.has(name)) return run(null);
     held.add(name);
-    try {return await run({name});} finally {held.delete(name);}
+    try {return await run({name});} finally {
+      // Another tab opens local files between the old and new game documents.
+      if (!claimOnRelease || name !== local) held.delete(name);
+    }
   }}});
   t.onTestFinished(() => {
     if (previous) Object.defineProperty(navigator, 'locks', previous);
@@ -2009,8 +2015,16 @@ for (const [game, accounts, occupied] of [
   });
   const cloud = accounts ? enableCloudSessions() : null;
   let oldProgram = game === 'th11';
-  const f = await mountBrowser({...mountedRoomFixture(game), initial:'/en.html?game=' + game, autoReady:false,
+  const fixture = mountedRoomFixture(game);
+  if (update) {
+    fixture.host.profile = 'web-validation-test';
+    delete fixture.host.games[game].gameData.source;
+  }
+  const f = await mountBrowser({...fixture, initial:'/en.html?game=' + game, autoReady:false,
     fetchBoundary(url) {
+      if (update && url.pathname.endsWith('/release-catalog.json')) return Response.json({
+        schema:'eagler-touhou/release-catalog/1', games:{[game]:{revision:'published-next', descriptor:game + '.package.json'}}});
+      if (update && url.pathname.endsWith('/' + game + '.package.json')) return update.promise;
       if (url.pathname.endsWith('/shell.mjs')) return new Response(oldProgram ? '// old program' : 'export const temporarySaveVersion=1;\n');
     },
     seedStorage(storage) {
@@ -2018,7 +2032,7 @@ for (const [game, accounts, occupied] of [
     }});
   const session = api.getTestSession(), runtime = session.getRuntime();
   assert.equal(Boolean(session.cloudSync), accounts);
-  const requests = cloud?.requests.slice();
+  let requests = cloud?.requests.slice();
   if (oldProgram) {
     await start();
     await until(() => node('#decisionDialog').open, 'old program cannot safely load a copy');
@@ -2029,7 +2043,26 @@ for (const [game, accounts, occupied] of [
     oldProgram = false;
   }
   await start();
-  await until(() => f.native?.envelope, 'temporary document');
+  await until(() => f.native?.envelope, 'first document');
+  if (update) {
+    const epoch = f.native.envelope.epoch;
+    assert.equal(new URL(f.native.location.href).searchParams.get('saveOwner'), '1');
+    await React.act(async () => f.native.emit('ready'));
+    await until(() => runtime.getSnapshot().launched, 'original writable launch');
+    await React.act(async () => f.native.emit('first-frame'));
+    assert.deepEqual(held, new Set([local, product]));
+    await React.act(async () => {
+      const installed = await api.readCurrentPackageGeneration(game);
+      update.resolve(Response.json({...installed.generation.descriptor, revision:'published-next'}));
+    });
+    await until(() => node('#decisionDialog').open, 'update ready');
+    assert.equal(node('#decisionConfirm').textContent, 'Restart now');
+    requests = cloud.requests.slice();
+    claimOnRelease = true;
+    await click('#decisionConfirm');
+    await until(() => f.native?.envelope?.epoch !== epoch, 'updated document');
+    claimOnRelease = false;
+  }
   assert.equal(new URL(f.native.location.href).searchParams.get('temporarySave'), '1');
   await React.act(async () => f.native.emit('ready', {temporarySave:true, temporarySaveVersion:1}));
   await until(() => runtime.getSnapshot().launched, 'temporary solo launch');
