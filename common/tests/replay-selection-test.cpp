@@ -13,6 +13,11 @@ using Notice = Selection::Notice;
 using Result = Recording::Result;
 
 struct Input { std::uint32_t held, pressed, repeated; };
+struct Gestures {
+    int cancelled = 0, ignoredTaps = 0;
+    void cancel() { ++cancelled; }
+    void cancel_menu_tap() { ++ignoredTaps; }
+};
 
 void check(const fs::path& directory) {
     const auto utf8 = directory.u8string();
@@ -61,6 +66,20 @@ void check(const fs::path& directory) {
     Input moving{0x81,1,0x80};
     assert(selection.Filter(0,true,moving,catalog) == Notice::None && !moving.pressed && moving.repeated == 0x80);
     assert(press(0,0x81,Notice::None,true) == 0x80);
+    Gestures gestures;
+    auto frame = [&](std::uint32_t key, bool captured) {
+        Input input{key,key,0};
+        assert(selection.FilterWithTouch(0,true,input,catalog,true,gestures,captured) == Notice::None);
+        return input.pressed;
+    };
+    assert(!frame(0,true) && gestures.cancelled == 1);
+    assert(!frame(1,false)); // the gamepad remained held through chat
+    assert(!frame(0,false));
+    assert(frame(0x80,false) == 0x80 && gestures.ignoredTaps == 2);
+    Input repeated{0x20,0,0x20};
+    assert(selection.FilterWithTouch(0,true,repeated,catalog,true,gestures,false) == Notice::None);
+    assert(gestures.ignoredTaps == 3 && repeated.repeated == 0x20);
+    assert(frame(1,false) == 1);
     assert(press(0,3,Notice::None,true) == 2);
     assert(press(0,0x80100,Notice::None,true) == 0x100);
     std::ofstream(first) << "mid";

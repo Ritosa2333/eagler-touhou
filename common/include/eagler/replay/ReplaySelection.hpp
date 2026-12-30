@@ -7,10 +7,30 @@ namespace eagler::replay {
 // Only used by local result menus. The original name editor still owns the
 // final write. It receives one confirm edge after the slot has been checked.
 class ReplaySelection {
+    static constexpr std::uint32_t confirm = 0x80001, cancel = 0x102, directions = 0xf0;
 public:
     enum class Notice { None, Prompt, Dismiss, Changed, Failed };
 
     void Reset() { *this = {}; }
+
+    // Overlay ownership can hide a physically held button. Ignore the
+    // resulting false release, then wait for neutral after the handoff.
+    template<class Input, class Catalog, class Gestures>
+    Notice FilterWithTouch(int slot, bool editing, Input& input, Catalog catalog,
+                           bool editorVisible, Gestures& gestures, bool captured) {
+        if (slot >= 0 && captured) {
+            release_ = true;
+            gestures.cancel();
+            input.held = input.pressed = input.repeated = 0;
+            return Notice::None;
+        }
+        if (slot >= 0 && ((editing && !editorVisible) || (input.pressed & (confirm | cancel))
+                         || ((input.pressed | input.repeated) & directions)))
+            gestures.cancel_menu_tap();
+        const auto notice = Filter(slot,editing,input,catalog,editorVisible);
+        if (notice != Notice::None) gestures.cancel();
+        return notice;
+    }
 
     // Pass a copy of the menu input. Keep the physical edge detector intact
     // so a held key or touch cannot also confirm, type or submit a name.
@@ -22,7 +42,6 @@ public:
             if (hide) input.held = input.pressed = input.repeated = 0;
             return hide ? Notice::Dismiss : Notice::None;
         }
-        constexpr std::uint32_t confirm = 0x80001, cancel = 0x102;
         const auto accept = input.pressed & confirm;
         const bool reject = (input.pressed & cancel) != 0;
         const auto consume = [&] { input.held = input.pressed = input.repeated = 0; };
@@ -39,7 +58,7 @@ public:
             // Never submit a name before the grid is visible, or while a
             // direction is moving the cursor onto the final character.
             if (!editorVisible) consume();
-            else if (reject || ((input.pressed | input.repeated) & 0xf0)) input.pressed &= ~confirm;
+            else if (reject || ((input.pressed | input.repeated) & directions)) input.pressed &= ~confirm;
             return Notice::None;
         }
         if (reject) {

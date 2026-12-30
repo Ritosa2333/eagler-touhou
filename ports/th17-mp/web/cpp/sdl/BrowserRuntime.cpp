@@ -76,6 +76,7 @@ double runtime_milliseconds(){
  return double(SDL_GetTicksNS())/1e6;
 #endif
 }
+touhou::input::TouchController gestures;
 std::unique_ptr<ApplicationState> app;
 std::string last_error;
 #if TH17_MULTIPLAYER
@@ -108,9 +109,16 @@ void filter_replay_input(ReplaySelection& selection,GameInput& input){
   editing=state.phase==12;visible=state.age.current>=10;
   if(editing||(state.phase==11&&state.age.current>=10))slot=state.menu.selected;
  }
- const auto notice=selection.Filter(slot,editing,input,[]{
+ bool captured=false;
+#if defined(EAGLER_WEB_ROOM_HUD) || defined(EAGLER_NATIVE_TOUCH)
+ captured=eagler::overlay::RoomChatCapturesKeyboard();
+#endif
+#ifdef EAGLER_NATIVE_TOUCH
+ captured|=eagler::touch::CapturesInput();
+#endif
+ const auto notice=selection.FilterWithTouch(slot,editing,input,[]{
   return eagler::replay::SdlRecording{paths::save("replay"),"th17mp_"};
- },visible);
+ },visible,gestures,captured);
  if(notice==ReplaySelection::Notice::Prompt||notice==ReplaySelection::Notice::Changed)app->refresh_room_replays();
  replay_notice(notice,slot);
 }
@@ -537,7 +545,6 @@ RoomRuntime::Status RoomRuntime::status(u32 number)const{
 #endif
 struct Key {const char* code;const char* sdl;u32 scan,vk;bool hosted=false;SDL_Scancode native=SDL_SCANCODE_UNKNOWN;};
 #include "../../../portable/input/KeyboardMap.inc"
-touhou::input::TouchController gestures;
 eagler::thprac::PracticePointer practice_pointers;
 std::optional<int> imgui_touch;
 bool practice_fast=false,practice_slow=false,practice_debug=false;
