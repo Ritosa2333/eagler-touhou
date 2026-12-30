@@ -72,7 +72,7 @@ function showOriginalLoading({module,renderer,document,window,signal,onPresent},
   function present(timestamp){
     if(closed)return;
     try{
-      const active=!document.hidden,{steps}=clock.advance(timestamp,active);
+      const active=!document.hidden,{steps}=clock.advance(timestamp,active,{catchUp:true});
       if(active){
         for(let n=0;n<steps;n++){scene.step();frames++;}
         if(steps){

@@ -57,6 +57,7 @@
   "runtime/thprac128-replay.mjs",
   "runtime/thprac128-tools.mjs",
   "runtime/thprac128.mjs",
+  "runtime/ordinary-frame.mjs",
   "runtime/timing.mjs",
   "runtime/title-records.mjs",
   "runtime/touch-floating-window.mjs",

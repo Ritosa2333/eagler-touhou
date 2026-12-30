@@ -5194,7 +5194,11 @@ async function present(timestamp){
       // Practice rates are scoped to the playable World. The original ending
       // runs its own 60 Hz media and durable-receipt sequence.
       const practiceWorld=!!state.stageSelection?.thprac&&!!state.thpracTools&&state.worldMode&&!state.endingHost&&!state.endingLoading&&!state.normalPostrun;
-      const timing=practiceWorld?thpracLogicClock.advance(timestamp,active,practiceLogicRate()):clock.advance(timestamp,active);presentationSteps=timing.steps;
+      const playback=!!state.replayPlayback;
+      const timing=practiceWorld
+        ?thpracLogicClock.advance(timestamp,active,practiceLogicRate(),{playback})
+        :clock.advance(timestamp,active,{catchUp:playback||!!state.endingHost||!!state.normalPostrun});
+      presentationSteps=timing.steps;
       highFramerateCatchup=timing.steps>1;
       if(highFramerateCatchup)resetHighFrameratePresentation();
       // The title may await assets or saves across animation frames. Its clock
