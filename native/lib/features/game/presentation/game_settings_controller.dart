@@ -13,16 +13,26 @@ class GameSettingsController extends ChangeNotifier {
   GameSettingsController({
     required this.game,
     required this.multiplayer,
-    required this.store,
+    required GamePreferenceStore store,
     this.room,
     this.saveVoice,
-  }) {
+  }) : _store = store {
+    store.volumeReceipts.addListener(reload);
     initial = load();
   }
 
   Game game;
   bool multiplayer;
-  GamePreferenceStore store;
+  GamePreferenceStore _store;
+  GamePreferenceStore get store => _store;
+  set store(GamePreferenceStore next) {
+    if (identical(next, _store)) return;
+    _store.volumeReceipts.removeListener(reload);
+    _store = next;
+    _store.volumeReceipts.addListener(reload);
+    reload();
+  }
+
   RoomSession? room;
   final Future<void> Function(int)? saveVoice;
 
@@ -34,7 +44,12 @@ class GameSettingsController extends ChangeNotifier {
   Future<GamePreferences> load() => store.load(game, multiplayer: multiplayer);
 
   void reload() {
-    initial = load();
+    // Keep the last save visible while the page reads back its own profile.
+    final source = store;
+    initial = load().then((latest) {
+      if (!_disposed && identical(store, source)) updated = latest;
+      return latest;
+    });
     notify();
   }
 
@@ -87,6 +102,7 @@ class GameSettingsController extends ChangeNotifier {
 
   @override
   void dispose() {
+    _store.volumeReceipts.removeListener(reload);
     _disposed = true;
     super.dispose();
   }

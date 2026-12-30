@@ -51,7 +51,8 @@ bool ReplayArchive::load(const std::uint8_t* data,std::size_t size){
        !reader.Done())return false;
     next.setup_.keep_bullets_on_miss=format==keep_bullets_version;
     if(!next.setup_.valid()||info.config.gameId!=17||
-       (info.config.gameplayAbi!=next.setup_.gameplay_abi()&&info.config.gameplayAbi!=next.setup_.replay_abi(2))||
+       (info.config.gameplayAbi!=next.setup_.gameplay_abi()&&
+        info.config.gameplayAbi!=next.setup_.replay_abi(3)&&info.config.gameplayAbi!=next.setup_.replay_abi(2))||
        info.config.playerCount!=next.setup_.seats||info.config.recordedPlayer!=next.setup_.local||
        !info.chapterCount)return false;
     for(unsigned n=0;n<info.chapterCount;++n)

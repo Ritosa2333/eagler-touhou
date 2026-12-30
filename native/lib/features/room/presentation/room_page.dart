@@ -89,6 +89,17 @@ class _RoomPageState extends State<RoomPage> {
     });
   }
 
+  @override
+  void didUpdateWidget(RoomPage oldWidget) {
+    super.didUpdateWidget(oldWidget);
+    // The router retains this page when only the invitation action changes.
+    if (widget.request.watch != oldWidget.request.watch) {
+      WidgetsBinding.instance.addPostFrameCallback((_) {
+        if (mounted && !_leaving) _session?.followInvite(widget.request);
+      });
+    }
+  }
+
   void _connectRoom() {
     if (!mounted || _leaving || _session != null) return;
     final directory = widget.directory;
@@ -98,6 +109,7 @@ class _RoomPageState extends State<RoomPage> {
         !relay.products.containsKey(widget.request.game.multiplayerProduct)) {
       return;
     }
+    directory.cancelPendingDeparture();
     final account = widget.account;
     final room = RoomSession(
       relay: relay,
@@ -150,23 +162,9 @@ class _RoomPageState extends State<RoomPage> {
     if (_leaving) return;
     setState(() => _leaving = true);
     _voice.dispose();
+    _releaseDisconnectedSeat();
     await _session?.leave();
     if (mounted) closeLauncherPage(context, '/lobby');
-  }
-
-  Future<void> _copyCode() async {
-    await Clipboard.setData(ClipboardData(text: widget.request.code));
-    if (mounted) _notice(context.strings.roomCodeCopied);
-  }
-
-  Future<void> _copyInvite(RoomSession session) async {
-    final language = bundledLanguage(Localizations.localeOf(context));
-    final address = RoomRequest(
-      game: session.game,
-      code: session.code,
-    ).inviteLink(widget.directory.origin, language);
-    await Clipboard.setData(ClipboardData(text: address.toString()));
-    if (mounted) _notice(context.strings.roomInviteCopied);
   }
 
   void _notice(String message) =>
@@ -310,17 +308,19 @@ class _RoomPageState extends State<RoomPage> {
     setState(() => _launching = true);
     final game = session.game;
     final seat = session.localSeat;
+    final seatRevision = session.seatRevision;
     final snapshot = session.snapshot;
     String? preparedMovement;
     int? run;
     var returned = false;
     try {
       Map<String, Object>? roomStart;
-      if (game.settings.runtime(true) != null) {
+      if (game.multiplayer) {
         final build = await widget.launcher.roomBuild(game);
         if (!mounted ||
             !_stillInRoom(game) ||
             session.localSeat != seat ||
+            snapshot?.waiting == true && session.seatRevision != seatRevision ||
             session.snapshot?.serial != snapshot?.serial ||
             session.snapshot?.settingsVersion != snapshot?.settingsVersion ||
             session.snapshot?.waiting != snapshot?.waiting) {
@@ -416,15 +416,20 @@ class _RoomPageState extends State<RoomPage> {
     context: context,
     animationStyle: LauncherControl.overlayMotion(context),
     builder: (dialog) {
-      final settings = GameSettingsPage(
-        game: room.game,
-        multiplayer: true,
-        store: widget.launcher.preferences,
-        files: widget.launcher.files,
-        launchService: widget.launcher,
-        launcherPreferences: widget.preferences,
-        room: room,
-        onBack: () => Navigator.of(dialog).pop(),
+      // The host can change the room's game while this dialog stays open.
+      final settings = ListenableBuilder(
+        listenable: room,
+        builder: (_, _) => GameSettingsPage(
+          key: ValueKey(room.game.id),
+          game: room.game,
+          multiplayer: true,
+          store: widget.launcher.preferences,
+          files: widget.launcher.files,
+          launchService: widget.launcher,
+          launcherPreferences: widget.preferences,
+          room: room,
+          onBack: () => Navigator.of(dialog).pop(),
+        ),
       );
       return MediaQuery.sizeOf(dialog).width <= launcherCompactWidth
           ? Dialog.fullscreen(child: settings)

@@ -6,6 +6,7 @@ import {authoredSourcesPlugin} from './authored-sources.mjs';
 import {test, vi, beforeAll as before, afterAll as after, afterEach} from 'vitest';
 import assert from 'node:assert/strict';
 import {IDBFactory, forceCloseDatabase} from 'fake-indexeddb';
+import {roomSaveBackend, soloSaveBackend} from '../../../common/browser/save-sync.mjs';
 import {retainPackageGeneration} from '../../package/package-store.mjs';
 import {mkdir, mkdtemp, rm} from 'node:fs/promises';
 import {resolve} from 'node:path';
@@ -534,6 +535,8 @@ test('runtime: Player retirement waits for the blank child document to commit be
   const starting = f.service.launch(); f.ack('launch'); await starting;
   const originalReplace = f.runtime.location.replace;
   const oldDocument = f.runtime.document;
+  f.runtime.Module = {SDL3: {audio_playback: {silenceTimer: 17}}};
+  f.runtime.clearInterval = vi.fn();
   Object.assign(oldDocument, {URL: f.runtime.location.href, readyState: 'complete'});
   f.runtime.location.replace = url => {
     originalReplace(url);
@@ -543,9 +546,11 @@ test('runtime: Player retirement waits for the blank child document to commit be
   const closing = f.service.close({beforeReset: async () => {}}).then(result => {closed = true; return result;});
   await flush(); f.ack('sync'); await flush();
   assert.equal(f.runtime.location.href, 'about:blank'); assert.equal(closed, false, 'requested navigation still exposes the previous game document');
+  const stopped = [...f.runtime.clearInterval.mock.calls];
   f.runtime.document = {URL: 'about:blank', readyState: 'complete'};
   for (const listener of [...f.loadListeners]) listener({type: 'load'});
   assert.equal(await closing, true);
+  assert.deepEqual(stopped, [[17]], 'the retiring document cannot retry audio before pagehide');
 });
 
 test('runtime: optional first-frame wait remains pending after ACK; 14-second failure keeps acknowledged runtime alive', async () => {
@@ -939,9 +944,9 @@ function roomWriterFixture() {
     held.add(key);
     try {return await run({name: key});} finally {held.delete(key);}
   }};
-  function page(source = 'export const temporarySaveVersion=1;') {
+  function page(source = 'export const temporarySaveVersion=1;', dependencies = {}) {
     const programs = [];
-    const f = fixture({serviceOptions: {async fetchImpl(url) {
+    const f = fixture({...dependencies, serviceOptions: {async fetchImpl(url) {
       programs.push(new URL(url));
       return new Response(source);
     }}});
@@ -952,7 +957,41 @@ function roomWriterFixture() {
 }
 const mpPlan = (game = 'th10') => ({...managedPlan(game), runtimeVariant:'multiplayer'});
 
-for (const [game, database] of [['th08','/savesth08-multiplayer'], ['th09','/savesth09mp'], ['th10','/savesth10-multiplayer']]) {
+for (const [plan, mount] of [[managedPlan('th10'), soloSaveBackend], [mpPlan('th08'), roomSaveBackend]]) {
+  test('runtime: a stalled ' + plan.runtimeVariant + ' save cannot flush across a program retry', async () => {
+    const {page, held, requests} = roomWriterFixture(), f = page();
+    const preparing = f.service.prepare(plan);
+    await flush();
+    let scan, score = 1;
+    const backend = {
+      getLocalSet(files, done) {done(null, files);},
+      getRemoteSet(files, done) {scan = () => done(null, score);},
+      reconcile(files, remote, done) {score = files; done(null);},
+    };
+    const attach = () => mount(backend, f.host, plan.game, f.service.getSnapshot().epoch);
+    const stalled = new Promise(resolve => attach().syncfs(1, false, resolve));
+    const finishOldScan = scan;
+    f.timers.advance(120_000);
+    await flush();
+    assert.equal(f.codeCalls.length, 2);
+    assert.equal(requests.length, 1, 'the tab keeps its writer across the retry');
+    assert.equal(held.size, 1);
+    const current = attach();
+    f.event('ready'); await flush(); f.ack('configure'); await preparing;
+    const saved = new Promise(resolve => current.syncfs(2, false, resolve));
+    scan();
+    assert.equal(await saved, null);
+    assert.equal(score, 2);
+    finishOldScan();
+    assert.equal(score, 2, 'a retired mount overwrote the new document');
+    assert.equal((await stalled).name, 'AbortError');
+  });
+}
+
+for (const [game, database] of [
+  ['th08','/savesth08-multiplayer'], ['th09','/savesth09mp'], ['th10','/savesth10-multiplayer'],
+  ['th11','/savesth11mp'], ['th15','/savesth15mp'], ['th17','/savesth17mp'],
+]) {
   test('runtime: ' + game + ' holds one persistent writer across room preparation and release', async () => {
     const {page, held, requests} = roomWriterFixture(), a = page(), b = page();
     const plan = mpPlan(game);
@@ -961,6 +1000,8 @@ for (const [game, database] of [['th08','/savesth08-multiplayer'], ['th09','/sav
     assert.deepEqual([...held], ['eagler:multiplayer-save:' + database]);
     assert.equal(a.programs.length, 0);
     assert.equal(new URL(a.runtime.location.href).searchParams.has('temporarySave'), false);
+    assert.deepEqual(new URL(a.runtime.location.href).searchParams.getAll('saveOwner'),
+      ['th11','th15','th17'].includes(game) ? ['1'] : []);
     const spectator = structuredClone(plan);
     spectator.configure.language = 'lang_zh-hans';
     spectator.configure.options.netplaySpectator = true;
@@ -969,11 +1010,16 @@ for (const [game, database] of [['th08','/savesth08-multiplayer'], ['th09','/sav
     assert.equal(b.service.getSnapshot().legacySaveRisk, false);
     assert.equal(b.programs[0].href, new URL('shell.mjs', b.runtime.location.href).href);
     assert.equal(new URL(b.runtime.location.href).searchParams.get('temporarySave'), '1');
+    assert.equal(new URL(b.runtime.location.href).searchParams.has('saveOwner'), false);
     assert.equal(requests.length, 2);
+    assert.equal(b.host.__eaglerRoomSaveSignalV1(game, b.service.getSnapshot().epoch, 'reconcile'), null);
+    const signal = a.host.__eaglerRoomSaveSignalV1(game, a.service.getSnapshot().epoch, 'reconcile');
+    assert.equal(signal.aborted, false);
     await assert.rejects(b.service.withFileSession(game, () => assert.fail('No temporary import')), /room.saveInUse/);
     await assert.rejects(b.service.send('remove', {path:'replay/sample.rpy'}), /room.saveInUse/);
     a.service.cancel();
     await flush();
+    assert.equal(signal.aborted, true);
     assert.equal(held.size, 0);
     assert.equal(b.service.getSnapshot().temporarySave, true);
     b.service.cancel();
@@ -983,7 +1029,54 @@ for (const [game, database] of [['th08','/savesth08-multiplayer'], ['th09','/sav
     await flush();
     assert.equal(held.size, 0);
   });
+
+  test('runtime: ' + game + ' blocks a busy old room shell or file manager before navigation', async () => {
+    const {page, requests} = roomWriterFixture(), a = page(), b = page('// old shell');
+    await a.prepare(mpPlan(game));
+    assert.deepEqual(requests, ['eagler:multiplayer-save:' + database]);
+    for (const fileOnly of [false,true]) {
+      await assert.rejects(b.service.prepare({...mpPlan(game),fileOnly}), /room.saveInUse/);
+      assert.deepEqual(b.navigations, []);
+      assert.equal(b.service.getSnapshot().temporarySave, false);
+    }
+    assert.equal(b.programs.length, 1);
+    assert.equal(requests.length, 3);
+    await b.prepare(managedPlan(game));
+    assert.equal(b.service.getSnapshot().temporarySave, false);
+    assert.equal(requests.length, 4);
+    assert.equal(requests.at(-1), 'eagler:solo-save:/saves' + game);
+  });
 }
+
+test('runtime: saveOwner identifies only the current writer, including file-only mounts', async () => {
+  const {page} = roomWriterFixture();
+  for (const game of ['th06','th08','th09','th10','th11','th15','th17','th20']) {
+    for (const plan of game === 'th20' ? [managedPlan(game)] : [managedPlan(game), mpPlan(game)]) {
+      const marked = ['th11','th15','th17','th20'].includes(game);
+      const stale = {async prepareCode() {
+        return {url: baseUrl + 'entry.html?saveOwner=0&saveOwner=1&temporarySave=1', generation: 'code-r1'};
+      }};
+      const a = page(undefined, marked ? stale : {});
+      const prepared = a.service.prepare({...plan, fileOnly:true});
+      await flush();
+      const query = new URL(a.runtime.location.href).searchParams;
+      a.event('ready');
+      await prepared;
+      assert.deepEqual(query.getAll('saveOwner'), marked ? ['1'] : []);
+      assert.equal(query.has('temporarySave'), false);
+      if (marked) {
+        const b = page(undefined, stale);
+        await b.prepare(plan, temporarySave);
+        const copy = new URL(b.runtime.location.href).searchParams;
+        assert.equal(copy.has('saveOwner'), false);
+        assert.deepEqual(copy.getAll('temporarySave'), ['1']);
+        b.service.cancel();
+      }
+      a.service.cancel();
+      await flush();
+    }
+  }
+});
 
 test('runtime: an unguarded writer without Web Locks stays writable and warns only for its own room', async () => {
   const {page} = roomWriterFixture(), a = page(), b = page(), factory = new IDBFactory();
@@ -1054,21 +1147,6 @@ test('runtime: an in-flight guard protects only the matching writer without Web 
   }
 });
 
-test('runtime: never mount an old writable shell or file manager on a busy database', async () => {
-  const {page, requests} = roomWriterFixture(), a = page(), b = page('// old shell');
-  await a.prepare(mpPlan());
-  for (const fileOnly of [false,true]) {
-    await assert.rejects(b.service.prepare({...mpPlan(),fileOnly}), /room.saveInUse/);
-    assert.deepEqual(b.navigations, []);
-    assert.equal(b.service.getSnapshot().temporarySave, false);
-  }
-  assert.equal(b.programs.length, 1);
-  assert.equal(requests.length, 3);
-  await b.prepare(managedPlan('th10'));
-  assert.equal(requests.length, 4);
-  assert.equal(requests.at(-1), 'eagler:solo-save:/savesth10');
-});
-
 test('runtime: temporary room startup requires an explicit memory-only acknowledgement', async () => {
   const {page} = roomWriterFixture(), owner = page(), other = page();
   await owner.prepare(mpPlan());
@@ -1111,17 +1189,20 @@ test('runtime: cancelling a second room while a previous document retires never 
 test('runtime: late blank commit releases the room writer after a close timeout and allows retry', async () => {
   const {page, held} = roomWriterFixture(), a = page();
   await a.prepare(mpPlan());
+  const mounted = a.host.__eaglerRoomSaveSignalV1('th10', a.service.getSnapshot().epoch, 'reconcile');
   const replace = a.runtime.location.replace;
   a.runtime.location.replace = url => assert.equal(url, 'about:blank');
   const rejected = assert.rejects(a.service.close({discardUnsaved:true}), /retirement did not complete/);
   a.timers.advance(120_000);
   await rejected;
   assert.equal(held.size, 1);
+  assert.equal(mounted.aborted, false, 'the final pagehide may still flush');
   a.runtime.location.replace = replace;
   replace('about:blank');
   for (const notify of [...a.loadListeners]) notify();
   await flush();
   assert.equal(held.size, 0);
+  assert.equal(mounted.aborted, true);
   assert.equal(a.loadListeners.size, 1);
   await a.prepare(mpPlan());
   assert.equal(a.service.getSnapshot().temporarySave, false);
@@ -1147,13 +1228,17 @@ test('runtime: a blocked room navigation keeps its writer until a successful clo
   const {page, held} = roomWriterFixture(), a = page(), b = page();
   await a.prepare(mpPlan());
   const replace = a.runtime.location.replace;
+  a.runtime.Module = {SDL3: {audio_playback: {silenceTimer: 23}}};
+  a.runtime.clearInterval = vi.fn();
   a.runtime.location.replace = () => { throw new Error('blocked'); };
   assert.equal(await a.service.close({discardUnsaved:true}), false);
   assert.equal(held.size, 1);
   await b.prepare(mpPlan(), temporarySave);
   assert.equal(b.service.getSnapshot().temporarySave, true);
+  assert.equal(a.runtime.clearInterval.mock.calls.length, 0, 'blocked navigation keeps audio live');
   a.runtime.location.replace = replace;
   assert.equal(await a.service.close({discardUnsaved:true}), true);
+  assert.equal(a.runtime.clearInterval.mock.calls.length, 0, 'a committed replacement already owns its timers');
   await flush();
   assert.equal(held.size, 0);
 });
@@ -1319,6 +1404,39 @@ for (const game of ['th08','th09','th10']) {
     assert.equal(held.size, 0);
     await pages[1].prepare(managedPlan(game));
     assert.equal(pages[1].service.getSnapshot().temporarySave, false);
+  });
+}
+
+for (const game of ['th11','th15','th17','th20']) {
+  test('runtime: ' + game + ' gives a second solo tab a memory-only copy until it closes', async () => {
+    const {page, held} = roomWriterFixture(), a = page(), b = page(), old = page('export const temporarySaveVersion=0;');
+    await a.prepare(managedPlan(game));
+    assert.deepEqual([...held], ['eagler:solo-save:/saves' + game]);
+    assert.deepEqual(new URL(a.runtime.location.href).searchParams.getAll('saveOwner'), ['1']);
+    const plan = managedPlan(game);
+    plan.configure.language = 'lang_zh-hans';
+    await assert.rejects(old.service.prepare(plan), /cloudSave.sameBrowserActive/);
+    await assert.rejects(b.service.prepare({...plan, fileOnly:true}), /cloudSave.sameBrowserActive/);
+    assert.deepEqual(old.navigations, []);
+    assert.deepEqual(b.navigations, []);
+    assert.equal(old.programs.length, 1);
+    assert.equal(b.programs.length, 0);
+    await b.prepare(plan, temporarySave);
+    assert.equal(new URL(b.runtime.location.href).searchParams.get('temporarySave'), '1');
+    assert.equal(new URL(b.runtime.location.href).searchParams.has('saveOwner'), false);
+    assert.equal(b.service.getSnapshot().temporarySave, true);
+    assert.equal(b.host.__eaglerSoloSaveSignalV1(game, b.service.getSnapshot().epoch), null);
+    await assert.rejects(b.service.withFileSession(game, () => assert.fail('No temporary import')), /room.saveInUse/);
+    for (const command of ['write','remove'])
+      await assert.rejects(b.service.send(command, {path:'score' + game + '.dat'}), /room.saveInUse/);
+    a.service.cancel();
+    await flush();
+    assert.equal(held.size, 0);
+    assert.equal(b.service.getSnapshot().temporarySave, true);
+    b.service.cancel();
+    await b.prepare(plan);
+    assert.equal(b.service.getSnapshot().temporarySave, false);
+    assert.deepEqual([...held], ['eagler:solo-save:/saves' + game]);
   });
 }
 
@@ -1529,6 +1647,8 @@ for (const game of ['th08','th10']) {
     const pending = f.service.prepare(plan);
     await vi.waitFor(() => assert.equal(f.navigated().length,1));
     const first = f.service.getSnapshot().epoch;
+    const oldWriter = f.host.__eaglerSoloSaveSignalV1(game,first);
+    assert.equal(oldWriter.aborted,false);
     await f.legacy(game);
     await f.markMigrated(game);
     f.event('ready');
@@ -1544,10 +1664,80 @@ for (const game of ['th08','th10']) {
     await waitForConfiguration(f);
     f.ack('configure'); await pending;
     assert.deepEqual(f.retirements,['about:blank'],'Back must not be able to resurrect the first mount');
+    assert.equal(oldWriter.aborted,true);
+    assert.equal(f.host.__eaglerSoloSaveSignalV1(game,f.service.getSnapshot().epoch).aborted,false);
     assert.equal(f.decisions.length,1);
     assert.equal(f.service.getSnapshot().phase,'prepared');
   });
 }
+
+test('runtime: cancelling at the retry warning cannot start a stale session', async () => {
+  const controller = new AbortController();
+  const f = fixture({serviceOptions: {onWarning: () => controller.abort()}});
+  const first = f.service.prepare(managedPlan('th10'),controller.signal).catch(e => e);
+  await flush();
+  f.timers.advance(120_000);
+  await flush();
+  assert.equal(f.service.getSnapshot().phase,'idle');
+  assert.equal((await first).name,'AbortError');
+  await f.prepare(managedPlan('th09'));
+  assert.equal(f.service.getSnapshot().game,'th09');
+});
+
+async function delayedMigrationReload() {
+  const f = migrationPage(), controller = new AbortController();
+  const first = f.service.prepare({...managedPlan('th10'),fileOnly:true},controller.signal).catch(e => e);
+  await vi.waitFor(() => assert.equal(f.navigated().length,1));
+  await f.legacy('th10');
+  await f.markMigrated('th10');
+  f.event('ready');
+  await vi.waitFor(() => assert.equal(f.decisions.length,1));
+  const replace = f.runtime.location.replace;
+  let requested = false;
+  f.runtime.location.replace = url => {
+    if (url === 'about:blank') requested = true;
+    else replace(url);
+  };
+  f.decisions[0].resolve(true);
+  await vi.waitFor(() => assert.equal(requested,true));
+  function commit() {
+    f.runtime.location.replace = replace;
+    replace('about:blank');
+    for (const notify of [...f.loadListeners]) notify();
+  }
+  return {f,controller,first,commit};
+}
+
+test('runtime: a slow migration reload keeps its writer until the same game remounts', async () => {
+  const {f,first,commit} = await delayedMigrationReload();
+  const other = f.service.prepare({...managedPlan('th09'),fileOnly:true}).catch(e => e);
+  commit();
+  await vi.waitFor(() => assert.equal(f.navigated().length,2));
+  f.event('ready');
+  const [original,overlap] = await Promise.all([first,other]);
+  f.service.cancel();
+  const reopened = await owners.reserveSaveWriter(f.host,'eagler:solo-save:/savesth10');
+  reopened?.release();
+  assert.ok(reopened,'closing after the reload stranded the original save writer');
+  assert.equal(original.game,'th10');
+  assert.match(overlap.message,/Close the current Runtime/);
+});
+
+test('runtime: cancelling a slow migration reload lets the next game wait for retirement', async () => {
+  const {f,controller,first,commit} = await delayedMigrationReload();
+  controller.abort();
+  const state = f.service.getSnapshot();
+  const next = f.service.prepare({...managedPlan('th09'),fileOnly:true}).catch(e => e);
+  await flush();
+  const reached = f.codeCalls.length;
+  commit();
+  await vi.waitFor(() => assert.equal(f.navigated().length,2));
+  f.event('ready');
+  assert.equal((await first).name,'AbortError');
+  assert.equal((await next).game,'th09');
+  assert.equal(state.phase,'idle');
+  assert.equal(reached,1,'the old document is still live');
+});
 
 test('runtime: cancelling a late migration check cannot turn a new marker into a silent retry', async () => {
   const f = migrationPage(), plan = managedPlan('th10');

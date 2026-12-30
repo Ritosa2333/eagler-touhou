@@ -343,6 +343,10 @@ const shared = {
   roomChallenge: 'room_challengeMode',
   roomDisableFocus: 'room_th02DisableFocus',
   roomDefaultRules: 'directory_regularRules',
+  roomStartupRoute: 'room_startupRoutes',
+  // Override the short web label to distinguish this selector from automatic input delay.
+  roomRouteAuto: 'room_startupAuto',
+  roomRouteDirect: 'room_direct',
   roomPinnedSettings: 'multiplayer_gameSettings',
   roomCodeCopy: 'multiplayer_copyRoomCode',
   roomCodeCopied: 'status_roomCodeCopied',
@@ -1148,6 +1152,7 @@ const overrides = {
     lobbyOfflineHint: '请刷新重试。',
     retryLobby: '重试连接',
     announcementMore: '展开',
+    roomRouteAuto: '线路自动',
     roomPinnedSettings: '房间设置',
     roomPrivate: '私人',
     roomPrivateOption: '私人房间',
@@ -1199,8 +1204,12 @@ const overrides = {
     newEmailCodeRequired: '请先向新邮箱获取验证码',
     emailChanged: '邮箱已更换',
   },
-  en: {searchGamesShort: 'Search', cloudAccountSave: 'In the cloud'},
-  ja: {cloudAccountSave: 'クラウドのセーブ'},
+  en: {
+    searchGamesShort: 'Search',
+    cloudAccountSave: 'In the cloud',
+    roomRouteAuto: 'Auto route',
+  },
+  ja: {cloudAccountSave: 'クラウドのセーブ', roomRouteAuto: '経路自動'},
 };
 const nativeMetadata = {
   "@profileJoined": {

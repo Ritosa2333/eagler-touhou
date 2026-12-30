@@ -7,7 +7,52 @@ class _SeatRequest {
   int seat;
 }
 
-extension _RoomSeats on RoomController {
+extension RoomSeats on RoomController {
+  RoomParticipant? participant(String client) {
+    final state = snapshot;
+    if (state == null) return null;
+    for (final entry in [...state.seats, ...state.spectators]) {
+      if (entry?.id == client) return entry;
+    }
+    return null;
+  }
+
+  int get loadout => _pendingLoadout ?? _preferredLoadout ?? 0;
+  bool get loadoutPending => _pendingLoadout != null;
+  bool get showLoadout =>
+      snapshot?.waiting == true &&
+      !watching &&
+      !_wantWatch &&
+      game.multiplayerRules?.loadoutFields.isNotEmpty == true;
+
+  bool get canChangeLoadout =>
+      showLoadout &&
+      connected &&
+      !_startRequested &&
+      _gameSerial == null &&
+      _requestedSeats.isEmpty &&
+      !loadoutPending;
+
+  bool setLoadout(int index) {
+    if (!canChangeLoadout ||
+        index == loadout ||
+        !game.multiplayerRules!.acceptsLoadout(index)) {
+      return false;
+    }
+    if (localSeat == null) {
+      _preferredLoadout = index;
+    } else {
+      if (!_send({'type': 'set-loadout', 'loadout': index})) return false;
+      _pendingLoadout = index;
+      // Cancel local readiness checks even before the new roster arrives.
+      _seatRevision++;
+      _programCheckId = null;
+      _preparedGeneration = null;
+    }
+    _roomChanged();
+    return true;
+  }
+
   Future<void> _restoreLoadout(int epoch) async {
     if (!_current(epoch)) return;
     _pendingLoadout = null;
@@ -26,6 +71,31 @@ extension _RoomSeats on RoomController {
       }
     } on Exception {
       // An unavailable local preference must not block admission.
+    }
+  }
+
+  // A newly delivered invitation is an explicit choice. A remembered
+  // preference from the previous connection must defer to the live roster.
+  void _restoreRole(RoomSnapshot updated, {required bool firstAdmission}) {
+    final invite = _nextInvitation ?? (firstAdmission ? _request : null);
+    _nextInvitation = null;
+    if (invite?.watch == true) {
+      spectate();
+    } else if (_seatOnAdmission case final int seat) {
+      _seatOnAdmission = null;
+      if (localSeat == null) takeSeat(seat);
+    } else if (_watchCancelled && watching) {
+      // A disconnect may have interrupted the previous leave command.
+      _send({'type': 'leave-spectator'});
+    } else if (_wantWatch && !watching && localSeat == null) {
+      spectate();
+    } else if (invite?.autoSeat == true && !watching && localSeat == null) {
+      final empty = updated.seats.indexWhere((seat) => seat == null);
+      if (updated.waiting && empty >= 0) {
+        takeSeat(empty);
+      } else if (game.id != 'th09') {
+        spectate();
+      }
     }
   }
 

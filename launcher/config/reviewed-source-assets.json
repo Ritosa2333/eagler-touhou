@@ -4,13 +4,13 @@
     {
       "path": "common/android/assets/android-runtimes.json",
       "hashMode": "lf-text",
-      "sha256": "5baf2240872dbb005e3c6299e42a95c29550bb9cd65cd139ea793db5a0619737",
-      "classification": "android-runtime-catalog",
+      "sha256": "fc46e880c769b2550b5473d15a2de8f167afa456f3ded9c55ded474481606a16",
+      "classification": "native-runtime-catalog",
       "evidence": [
         {
-          "path": "native/android/app/src/main/java/com/touhouonline/touhouonline/AndroidRuntimeCatalog.java",
+          "path": "common/android/CMakeLists.txt",
           "hashMode": "lf-text",
-          "sha256": "42f8d76b9566df259ba24caeccc5859f89c1dae18a337d22b872fd250cdf2db1"
+          "sha256": "8c5b0438b4e09d220c2d2d07a515a2fbbcd17d6daee5013f291393fa5b81af6e"
         }
       ]
     },

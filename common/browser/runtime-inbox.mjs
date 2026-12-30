@@ -1,3 +1,12 @@
+// Firefox and WebKit can return just the frames in Error.stack. Preserve
+// the explanation sent to the player as well as the diagnostic trace.
+export function runtimeErrorText(reason) {
+  const message = String(reason?.message || reason);
+  const stack = reason?.stack;
+  if (typeof stack !== 'string' || !stack) return message;
+  return stack.includes(message) ? stack : message + '\n' + stack;
+}
+
 // Live input stays synchronous. Queue background saves with the file and lifecycle commands.
 export function installRuntimeInbox(target, host, {
   protocol, game, epoch, origin, initialized, command, error, immediateTouch = false, capture,

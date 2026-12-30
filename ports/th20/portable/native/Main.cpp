@@ -20,9 +20,6 @@ std::atomic<unsigned> requestedVolume{UINT32_MAX};
 void changeVolume(int music, int effects, bool) {
     requestedVolume.store(unsigned(music) | (unsigned(effects) << 8));
 }
-void pointer(int type, int id, float x, float y) {
-    w2c_th20_sdl_touch(&current->game, type, id, x, y);
-}
 void cancel(w2c_th20* game) {
     touch::Cancel();
     w2c_th20_sdl_keys_clear(game);
@@ -36,6 +33,12 @@ void sample(w2c_th20* game) {
     w2c_th20_sdl_touch_gestures(game, c.twoFinger, c.doubleTap);
     w2c_th20_sdl_touch_controls(game, c.fire, c.focus, c.bomb, c.escape, c.joystickX, c.joystickY);
 }
+void pointer(int type, int id, float x, float y) {
+    // The panel can close and a new finger land in one SDL poll.
+    // Re-enable gestures before dispatching that first contact.
+    if (type == 0) sample(&current->game);
+    w2c_th20_sdl_touch(&current->game, type, id, x, y);
+}
 
 bool prepare(w2c_env& host, int argc, char** argv) {
     auto& launch = host.launch;
@@ -48,8 +51,9 @@ bool prepare(w2c_env& host, int argc, char** argv) {
         std::unique_ptr<char, decltype(&SDL_free)> save(SDL_GetPrefPath("eagler-touhou", "th20"), SDL_free);
         if (!save) return false;
         launch.save = save.get();
-    } else if (!launch.Parse(argc, argv) || launch.generation || launch.launcherRoom || launch.roomJson) {
-        return SDL_SetError("TH20 expects --archive FILE --content DIR --save DIR");
+    } else if (!launch.Parse(argc, argv, io::SdlCallbackLaunch::SaveScope::Language) ||
+               launch.generation || launch.launcherRoom || launch.roomJson) {
+        return SDL_SetError("TH20 expects --archive FILE --content DIR --save DIR [--save-language jp|chs]");
     }
     SDL_PathInfo info{};
     if (!SDL_GetPathInfo(launch.archive.c_str(), &info) || info.type != SDL_PATHTYPE_FILE ||
@@ -99,6 +103,12 @@ int play(w2c_env& h) {
                 pause();
             }
             if (input::CancelsPointerInput(event)) cancel(game);
+            else if (event.type == SDL_EVENT_WINDOW_PIXEL_SIZE_CHANGED) {
+                // The overlay drops contacts when its pixel geometry changes.
+                // Retire the same drag in the game without releasing keys.
+                touch::Cancel();
+                w2c_th20_sdl_touch_cancel(game);
+            }
             input::Gamepads().Handle(event);
             if ((event.type == SDL_EVENT_GAMEPAD_ADDED || event.type == SDL_EVENT_GAMEPAD_REMOVED) &&
                 !input::Gamepads().Enabled()) h.padEvents.push_back(event.gdevice);
@@ -108,7 +118,12 @@ int play(w2c_env& h) {
                 if (event.type == SDL_EVENT_KEY_DOWN && !event.key.repeat) fullscreen.Toggle(window);
                 continue;
             }
-            if (touch::ProcessEvent(event, pointer)) continue;
+            if (touch::ProcessEvent(event, pointer, [game] {
+                // The panel may close before the next tick. Arm the core's
+                // per-pad neutral checks as soon as it takes ownership.
+                w2c_th20_sdl_keys_clear(game);
+                w2c_th20_sdl_touch_cancel(game);
+            })) continue;
             keyboard.Handle(event);
         }
         if (background || unfocused) continue;
@@ -155,6 +170,10 @@ int run(w2c_env* environment) {
     if (!w2c_th20_sdl_game_open(game, chinese, static_cast<u32>(SDL_GetTicksNS())) || !host.window || !host.context)
         return 1;
     const auto result = play(host);
+#ifdef __ANDROID__
+    // The controller and save manager both commit progress during shutdown.
+    presentation::NotifyAndroidGameClosing();
+#endif
     w2c_th20_sdl_loop_stop(game);
     w2c_th20_application_save(game, 1);
     w2c_th20_sdl_game_close(game);

@@ -108,6 +108,8 @@ export interface RuntimeConfigureOptions {
   focusHitboxEnabled?: boolean;
   faithBarEnabled?: boolean;
   replayViewer?: boolean;
+  /** Local room replay notices use the launcher language, independent of game resources. */
+  roomReplayLocale?: string;
   /** Direct selection from the TH09 file manager, including archive folders. */
   replayPath?: string;
   multiplayerPreflight?: boolean;
@@ -179,6 +181,7 @@ export const RUNTIME_CONFIGURE_OPTION_BEHAVIOR = Object.freeze({
   faithBarEnabled: Object.freeze({ requirement: "optional", capability: "faith-bar", when: "product declares display.faithBar" }),
   replayPath: Object.freeze({ requirement: "required", capability: "replay-file-management", when: "selected-file Replay playback" }),
   replayViewer: Object.freeze({ requirement: "profile-required", capability: "multiplayer", when: "multiplayer Replay viewer is launched" }),
+  roomReplayLocale: Object.freeze({ requirement: "optional", capability: "multiplayer", when: "TH15 and TH17 local room replay notices" }),
   multiplayerPreflight: Object.freeze({ requirement: "profile-required", capability: "multiplayer", when: "multiplayer room checks its Runtime before joining gameplay" }),
   thpracLocale: Object.freeze({ requirement: "profile-required", capability: "thprac", when: "thprac" }),
   oggDecodeMode: Object.freeze({ requirement: "required", capability: "normal-music-ogg" }),

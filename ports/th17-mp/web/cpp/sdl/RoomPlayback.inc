@@ -3,28 +3,29 @@ bool RoomRuntime::save_replay(i32 slot,const char* name,bool completed){
  if(playing_replay||!replay.frames())return true;
  if(name&&std::strlen(name)>8)return false;
  if(slot>=25||slot< -1)return false;
- if(name)saved_name=name;
- std::string path=saved_path;
- if(slot>=0){
-  char filename[64];std::snprintf(filename,sizeof filename,"replay/th17mp_%02d.rpy",slot+1);
-  path=paths::save(filename);
- }else if(path.empty()){
-  for(unsigned n=1;n<=99;++n){
-   char filename[64];std::snprintf(filename,sizeof filename,"replay/th17mp_%02u.rpy",n);
-   const auto candidate=paths::save(filename);
-   if(!SDL_GetPathInfo(candidate.c_str(),nullptr)){path=candidate;break;}
-  }
-  if(path.empty())path=paths::save("replay/th17mp_01.rpy");
- }
  std::vector<u8> bytes;
- if(!replay.encode(bytes,saved_name.c_str(),confirmed_score,completed))return app->fail("TH17 multiplayer Replay encoding failed");
- const auto temporary=path+".tmp";
- auto* file=SDL_IOFromFile(temporary.c_str(),"wb");
- if(!file)return app->fail("TH17 multiplayer Replay file could not be opened");
- const bool written=SDL_WriteIO(file,bytes.data(),bytes.size())==bytes.size();
- const bool closed=SDL_CloseIO(file);
- if(!written||!closed||!SDL_RenamePath(temporary.c_str(),path.c_str()))return app->fail("TH17 multiplayer Replay could not be saved");
- saved_path=path;
+ if(!replay.encode(bytes,name?name:saved_name.c_str(),confirmed_score,completed))return app->fail("TH17 multiplayer Replay encoding failed");
+ using Recording=eagler::replay::SdlRecording;
+ Recording files{paths::save("replay"),"th17mp_"};
+ const auto saved=slot<0?files.Save(saved_path,slot,bytes.data(),bytes.size()):
+                         replay_selection.Save(files,saved_path,slot,bytes.data(),bytes.size());
+ if(slot>=0)gestures.cancel();
+ if(slot>=0&&saved!=Recording::Result::Saved){
+  replay_notice(saved==Recording::Result::Changed?ReplaySelection::Notice::Changed:ReplaySelection::Notice::Failed,slot);
+  return false;
+ }
+ if(saved==Recording::Result::Failed)return app->fail("TH17 multiplayer Replay could not be saved");
+#if defined(EAGLER_WEB_ROOM_HUD) || defined(EAGLER_NATIVE_TOUCH)
+#if defined(__ANDROID__) && defined(EAGLER_NATIVE_TOUCH)
+ const int locale=eagler::touch::Locale();
+#else
+ constexpr int locale=-1;
+#endif
+ if(saved==Recording::Result::Busy)eagler::overlay::SetRoomReplaySlotsBusy(paths::asset("unifont.otf"),local_results,locale);
+ else eagler::overlay::SetRoomReplaySlotsFull(saved==Recording::Result::Full,paths::asset("unifont.otf"),local_results,locale);
+#endif
+ if(name&&saved==Recording::Result::Saved)saved_name=name;
+ // The other seats can still receive the recording when local slots are full.
  if(local_results&&!spectator&&!setup.local){
 #ifdef __EMSCRIPTEN__
   Netplay::BrowserPeerTransport::ShareSpectatorReplay(bytes.data(),bytes.size(),true);

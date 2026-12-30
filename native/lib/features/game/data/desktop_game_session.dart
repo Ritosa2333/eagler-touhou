@@ -26,11 +26,11 @@ class DesktopGameSession {
   static bool _running = false;
   static const _roomFramePrefix = 'EAGLER_ROOM ';
 
+  Future<DesktopRuntime?> installed(Game game, {required bool multiplayer}) =>
+      DesktopRuntime.installed(root, game, multiplayer: multiplayer);
+
   Future<NativeRoomBuild?> roomBuild(Game game) async {
-    final runtime = await DesktopRuntime.installed(
-      root,
-      game.settings.runtime(true),
-    );
+    final runtime = await installed(game, multiplayer: true);
     if (runtime == null || runtime.generation == null) {
       debugPrint(
         'Room generation unavailable for ${game.id} | missing or invalid runtime',
@@ -54,18 +54,28 @@ class DesktopGameSession {
     try {
       final process = await Process.start(entry.path, ['--room-generation']);
       const decoder = Utf8Decoder(allowMalformed: true);
-      final output = process.stdout.transform(decoder).join();
-      final errors = process.stderr.transform(decoder).join();
+      final output = StringBuffer();
+      final errors = StringBuffer();
+      final stdout = process.stdout.transform(decoder).listen(output.write);
+      final stderr = process.stderr.transform(decoder).listen(errors.write);
       unawaited(process.stdin.close());
-      final code = await process.exitCode.timeout(
-        const Duration(seconds: 5),
-        onTimeout: () {
-          process.kill();
-          fail('timeout');
-        },
-      );
-      final generation = (await output).trim();
-      final error = (await errors).trim();
+      // The probe can exit before a helper closes its inherited handles.
+      // Its result is final only after both pipes have reached EOF.
+      try {
+        await Future.wait<void>([
+          process.exitCode,
+          stdout.asFuture<void>(),
+          stderr.asFuture<void>(),
+        ]).timeout(const Duration(seconds: 5));
+      } on TimeoutException {
+        process.kill();
+        fail('timeout');
+      } finally {
+        await Future.wait([stdout.cancel(), stderr.cancel()]);
+      }
+      final code = await process.exitCode;
+      final generation = output.toString().trim();
+      final error = errors.toString().trim();
       if (code != 0) {
         fail(
           code == 1 && error.isNotEmpty ? 'verification' : 'runtime_exit',
@@ -107,13 +117,10 @@ class DesktopGameSession {
     _running = true;
     Directory? touchDirectory;
     try {
-      final profile = game.settings.runtime(
-        multiplayer,
-        replay: replayPath != null,
-      );
-      if (profile == null) return false;
-      final runtime = await DesktopRuntime.installed(root, profile);
+      final runtime = await installed(game, multiplayer: multiplayer);
       if (runtime == null) return false;
+      final profile = runtime.profile;
+      if (replayPath != null && !profile.supportsReplay) return false;
       if (roomStart != null) {
         if (!multiplayer || replayPath != null || runtime.generation == null) {
           return false;

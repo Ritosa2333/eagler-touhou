@@ -8,13 +8,16 @@ import {tmpdir} from 'node:os';
 import {dirname, join, resolve} from 'node:path';
 import {createInterface} from 'node:readline';
 import {setTimeout as delay} from 'node:timers/promises';
+import {roomRecordingCheck,verifyViewerRecordings} from './native-room-recordings.mjs';
 
 function input(display,...args) {
     return execFileSync('xdotool',args,{env:{...process.env,DISPLAY:display},
         timeout:3000,encoding:'utf8'}).trim();
 }
 
-function clickWaitingExit(display,pid) {
+// Explicit RTC stalls also need ImageMagick's "import" in PATH. A failed
+// transport replacement can otherwise look like a successful button press.
+function clickWaitingExit(display,pid,verifyPress) {
     const mouse=(...args)=>input(display,...args);
     const id=mouse('search','--onlyvisible','--pid',String(pid));
     assert.match(id,/^\d+$/);
@@ -23,15 +26,45 @@ function clickWaitingExit(display,pid) {
     // The shared HUD places the button center at (454,49) on a 640x480 canvas.
     const scale=Math.min(width/640,height/480);
     const x=Math.round((width-640*scale)/2+454*scale), y=Math.round((height-480*scale)/2+49*scale);
-    mouse('windowfocus',id,'mousemove','--window',id,String(x),String(y),'sleep','0.2',
-        'mousedown','1','sleep','0.2','mouseup','1');
+    mouse('windowfocus',id,'mousemove','--window',id,String(x),String(y),'sleep','0.2');
+    if (!verifyPress) return mouse('mousedown','1','sleep','0.2','mouseup','1');
+    const picture=()=>{
+        const image=execFileSync('import',['-silent','-window',id,'-depth','8','rgb:-'],
+            {env:{...process.env,DISPLAY:display},timeout:5000,maxBuffer:width*height*3+4096});
+        assert.equal(image.length,width*height*3,'Expected one RGB image of the game window');
+        return image;
+    };
+    const before=picture();
+    mouse('sleep','0.3');
+    const hover=picture();
+    mouse('mousedown','1','sleep','0.3');
+    try {
+        const down=picture();
+        // Measure just inside the button, with an equally sized control area
+        // on the static part of the same banner to reject scene transitions.
+        const dx=Math.round(36*scale), dy=Math.round(13*scale);
+        const changed=(center,other)=>{
+            let pixels=0;
+            for(let row=y-dy; row<y+dy; ++row) for(let col=center-dx; col<center+dx; ++col) {
+                const i=3*(row*width+col);
+                if (Math.abs(hover[i]-other[i])>8 || Math.abs(hover[i+1]-other[i+1])>8 ||
+                    Math.abs(hover[i+2]-other[i+2])>8) ++pixels;
+            }
+            return pixels/(4*dx*dy);
+        };
+        const idle=changed(x,before), button=changed(x,down), banner=changed(x-3*dx,down);
+        console.log('Waiting HUD changed pixels', {idle,button,banner});
+        assert.ok(idle<0.1 && button>0.5 && banner<0.1,'Expected a visible local HUD press before release');
+    } finally {
+        mouse('mouseup','1');
+    }
 }
 
 // Uses a private relay, separate save folders and the installed game's real
 // room generation. Each title supplies only its progress signal.
 export async function nativeRoom({
-    game, runtime, progress, setup=()=>({}), loadouts=[0,0], checkSave, challengeMode,
-    spectatorProgress, gameArgs=['--limit-presentation-to-60'], gameplayTimeout=30000, exitSeat=1, restartProgress, webSeat, inputStall=false, settlement,
+    game, runtime, progress, setup=()=>({}), loadouts=[0,0], checkSave, challengeMode, checkRecordingSlots=false,
+    spectatorProgress, gameArgs=['--limit-presentation-to-60'], gameplayTimeout=30000, exitSeat=1, restartProgress, webSeat, inputStall=false, stallRoute='native-udp', settlement,
 }) {
     assert.equal(process.platform,'linux');
     assert.equal(process.argv.length,4,'Expected installed '+game+' executable and '+game+'.dat');
@@ -43,7 +76,10 @@ export async function nativeRoom({
     const players = loadouts.length;
     assert.ok(players===2 || players===3);
     assert.ok(Number.isInteger(exitSeat) && exitSeat>=0 && exitSeat<players, 'Invalid departing seat');
-    if (inputStall) assert.ok(players===2 && !webSeat,'Expected two native players');
+    if (inputStall) {
+        assert.ok(players===2 && !webSeat,'Expected two native players');
+        assert.ok(['native-udp','rtc'].includes(stallRoute),'Expected a native room transport');
+    }
     const work = mkdtempSync(join(tmpdir(),game+'-room-'));
     const peers = loadouts.map((loadout,seat)=>({loadout,seat,client:'fixture-player-'+seat,member:'fixture-member-'+seat,frame:0}));
     const nativePeers=peers.filter(p=>p.seat!==webSeat?.seat);
@@ -53,7 +89,15 @@ export async function nativeRoom({
     }
     if (settlement) assert.ok(players===2 && !webSeat && !inputStall && !restartProgress,
         'Settlement requires two native players in one uninterrupted run');
-    let error, endpoint, serial, web, udpRun;
+    const pauseBeforeViewer=settlement?.pauseExit && settlement.pauseBeforeViewer;
+    if (settlement?.pauseExit) {
+        assert.ok(checkRecordingSlots && ['th15','th17'].includes(game));
+        spectatorProgress=line=>{
+            const row=/^TH(?:15|17)_VIEW (.*)$/.exec(line);
+            if (row) return JSON.parse(row[1]).position;
+        };
+    }
+    let error, endpoint, serial, web, observedRoute;
     function fail(reason) { error ??= reason; }
     async function wait(read, description, timeout=10000) {
         const end = Date.now()+timeout;
@@ -99,6 +143,7 @@ export async function nativeRoom({
         const gameplay = endpoint+'/?'+query;
         const save = peer.save = join(work,spectator?'spectator':'seat-'+seat);
         mkdirSync(save);
+        if (checkRecordingSlots && !spectator) peer.recording = roomRecordingCheck(save,runtime,seat);
         const {args=[], env: extra={}}=setup(save,seat,spectator);
         if (peer.display)
             env={...env,SDL_VIDEODRIVER:'x11',DISPLAY:peer.display};
@@ -110,10 +155,14 @@ export async function nativeRoom({
             peer.done=true;
         });
         const record=line=>{
+            peer.recording?.observe(line);
             peer.frame=frameOf(line,seat)??peer.frame;
-            if (settlement && !spectator) {
-                const match=/\b(TH\d+)_ROOM_RESULTS (\d+)$/.exec(line);
-                if (match && match[1]===game.toUpperCase()) peer.result=Number(match[2]);
+            if (settlement && (!spectator || pauseBeforeViewer)) {
+                const match=/\b(TH\d+)_ROOM_RESULTS (\d+)(?: score=(-?\d+))?$/.exec(line);
+                if (match && match[1]===game.toUpperCase()) {
+                    peer.result=Number(match[2]);
+                    peer.resultScore=match[3];
+                }
             }
         };
         createInterface({input:proc.stderr}).on('line',line=>{
@@ -147,7 +196,7 @@ export async function nativeRoom({
                 chapterThreshold:initial.chapterThreshold,challengeMode:initial.challengeMode,
                 seats:initial.seats.slice(0,players).map(s=>({loadout:s.loadout}))}});
     }
-    // Stop one established UDP peer without closing its sockets. A second
+    // Stop one established peer without closing its sockets. A second
     // interruption must still allow the active player to leave via the HUD.
     async function interrupt(leave) {
         const paused=peers[1-exitSeat], active=peers[exitSeat];
@@ -156,12 +205,14 @@ export async function nativeRoom({
         try {
             await delay(2000); // let queued inputs and progress reports drain
             frames=peers.map(p=>p.frame);
-            await delay(15500);
+            // On RTC, leave only after the initial replacement attempt can
+            // time out. The room must remain open for the user's decision.
+            await delay(leave && stallRoute==='rtc' ? 21500 : 15500);
             assert.ok(peers.every(p=>!p.done && p.owner==='game'),'A stalled game returned to the lobby');
             assert.deepEqual(peers.map(p=>p.frame),frames,'Gameplay advanced without peer input');
             console.log(game,'waiting for input, frames',...frames);
             if (leave) {
-                clickWaitingExit(active.display,active.proc.pid);
+                clickWaitingExit(active.display,active.proc.pid,stallRoute==='rtc');
                 await wait(()=>active.done,'HUD exit while the other game is stopped');
                 returned(active);
                 console.log(game,'left via waiting HUD before peer resumed');
@@ -174,20 +225,50 @@ export async function nativeRoom({
             console.log(game,'resumed run',serial,'frames',...peers.map(p=>p.frame));
         }
     }
+    async function tapKey(peer,key,ms=250) {
+        input(peer.display,'keydown',key);
+        await delay(ms);
+        input(peer.display,'keyup',key);
+    }
+    async function pauseExit() {
+        // Keep each edge shorter than menu auto-repeat (26 ticks at
+        // 60 Hz), with a separate neutral interval for software rendering.
+        const tap=async(seat,key,settle=1100)=>{
+            await tapKey(peers[seat],key,330);
+            await delay(settle);
+        };
+        // TH15 accepts menu edges from either pilot. TH17 follows P1.
+        const driver=game==='th15'?1:0;
+        if (!pauseBeforeViewer) {
+            await wait(()=>peers.every(p=>p.frame>=320),'active combat before shared pause',gameplayTimeout);
+            await tap(0,'Escape',3300);
+        }
+        await tap(driver,'Down');
+        await tap(0,'Down');
+        await tap(0,'z',5800);
+        assert.ok(peers.every(p=>!p.done && !p.result),'Exited before the Yes/No decision');
+        await tap(driver,'Up');
+        await tap(driver,'z');
+        await wait(()=>peers.every(p=>p.result>0),'confirmed pause exit',gameplayTimeout);
+    }
     async function finishResults() {
         await wait(()=>peers.every(p=>p.result>0),'both result menus',300000);
         assert.equal(peers[0].result,peers[1].result,'Inconsistent end frames');
-        assert.ok(peers.every(p=>p.owner==='game' && !p.done));
+        assert.equal(peers[0].resultScore,peers[1].resultScore,'Inconsistent final scores');
+        assert.ok(peers.every(p=>p.owner==='game' && !p.done && !p.back));
         console.log(game,'both players reached results at frame',peers[0].result);
-        await delay(2000);
+        await delay(settlement.pauseExit?4000:2000);
         for (const p of [peers[exitSeat],peers[1-exitSeat]]) {
-            assert.ok(!p.done && p.owner==='game','The other player skipped this result menu');
-            const tap=async(key,ms=250)=>{
-                input(p.display,'keydown',key);
-                await delay(ms);
-                input(p.display,'keyup',key);
-            };
-            await settlement.finish({seat:p.seat,save:p.save,tap,delay,returned:()=>p.done});
+            // A peer disconnect can trigger a delayed handoff. No request
+            // to return to the lobby may precede this player's own input.
+            if (p.seat!==exitSeat) await delay(2000);
+            assert.ok(!p.done && !p.back && p.owner==='game','The other player skipped this result menu');
+            const tap=(key,ms)=>tapKey(p,key,ms);
+            if (settlement.pauseExit) await p.recording.leavePause(p.result,tap,wait);
+            else {
+                await p.recording?.results(p.result,tap,wait);
+                await settlement.finish({seat:p.seat,save:p.save,frames:p.result,tap,delay,returned:()=>p.done});
+            }
             await wait(()=>p.done,'seat '+p.seat+' to leave its own result menus',15000);
             returned(p);
             console.log(game,'seat',p.seat,'returned after local results');
@@ -222,12 +303,19 @@ export async function nativeRoom({
             launch(viewer,start.room,generation,env);
             await handoff([viewer]);
             await wait(()=>viewer.frame>=(webSeat?.spectatorFrames??60),'spectator playback',gameplayTimeout);
-            assert.ok(!viewer.done && viewer.proc.kill('SIGTERM'));
-            await wait(()=>viewer.done,'spectator return',15000);
+            if (settlement?.pauseExit) await pauseExit();
+            else assert.ok(!viewer.done && viewer.proc.kill('SIGTERM'));
+            await wait(()=>viewer.done,'spectator return',settlement?.pauseExit?90000:15000);
             returned(viewer);
+            if (settlement?.pauseExit) verifyViewerRecordings(viewer.save);
+            if (pauseBeforeViewer) {
+                assert.equal(viewer.result,peers[0].result,'Spectator ended on a different frame');
+                assert.equal(viewer.resultScore,peers[0].resultScore,'Spectator ended with a different score');
+            }
         }
         viewer.back.send({type:'leave-spectator'});
         await wait(()=>viewer.back.state?.room.spectators.every(s=>s.clientId!==viewer.client),'spectator left');
+        if (settlement?.pauseExit) return;
         const before=peers.map(p=>p.frame);
         await wait(()=>peers.every((p,i)=>p.frame>before[i]),'continued gameplay after spectator exit',gameplayTimeout);
         console.log(game,watch?'Web spectator playback':'spectator playback',viewer.frame,'returned and left while players continued');
@@ -257,7 +345,9 @@ export async function nativeRoom({
             EAGLER_NETPLAY_STUN_URLS:'',EAGLER_NETPLAY_TURN_URLS:'',EAGLER_NETPLAY_SWARM_CONTROL_URL:'ws://127.0.0.1:1/'});
         relay.stderr.pipe(process.stderr,{end:false});
         createInterface({input:relay.stdout}).on('line',line=>{
-            if (inputStall && line.startsWith('ROUTE room='+room+' run='+serial+' mode=native-udp')) udpRun=serial;
+            const prefix='ROUTE room='+room+' run='+serial+' mode=';
+            if (inputStall && line.startsWith(prefix))
+                observedRoute={serial,mode:line.slice(prefix.length).split(' ',1)[0]};
             endpoint ??= /listening (ws:\/\/127\.0\.0\.1:\d+)/.exec(line)?.[1];
         });
         await wait(()=>endpoint,'local relay');
@@ -283,9 +373,14 @@ export async function nativeRoom({
         await handoff(nativePeers);
         await wait(()=>peers.every(p=>p.frame>=(webSeat?.minimumFrames??120)),'active gameplay',gameplayTimeout);
         if (inputStall) {
-            assert.equal(udpRun,serial,'Expected a native UDP route for the current run');
+            assert.deepEqual(observedRoute,{serial,mode:stallRoute},'Unexpected current room transport');
+            console.log(game,'verified',stallRoute,'route for run',serial);
             await interrupt(false);
         }
+        if (pauseBeforeViewer) await pauseBeforeViewer({
+            delay, tap:(seat,key,ms)=>tapKey(peers[seat],key,ms),
+            waitForFrame:n=>wait(()=>peers.every(p=>p.frame>=n),'combat frame '+n,gameplayTimeout),
+        });
         if (spectatorProgress) await visit(generation,env);
         if (webSeat?.watch) await visit(generation,env,webSeat.watch);
 
@@ -323,7 +418,10 @@ export async function nativeRoom({
         }
         await wait(()=>peers.every(p=>p.back.state.room.phase==='lobby' &&
             peers.every(q=>{ const seat=p.back.state.room.seats[q.seat]; return seat?.clientId===q.client && !seat.offline; })),'all original seats');
-        for (const p of nativePeers) checkSave?.(p.save);
+        for (const p of nativePeers) {
+            p.recording?.verify();
+            checkSave?.(p.save,p.seat,p.resultScore);
+        }
         console.log(game, 'frames', ...peers.map(p=>p.frame), departing+' left first, all games exited normally and returned their seats');
     } finally {
         await web?.close();

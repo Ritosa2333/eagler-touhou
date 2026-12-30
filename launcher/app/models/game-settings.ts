@@ -179,7 +179,7 @@ export function createGameSettingsModel({storage, onChange}: {
       persistSharedTouchPreferences(storage, nextTouch, key);
     }
     persistStoredGamePreferences({storage, preferenceId: useGlobalSettings ? globalProfile : gameId,
-      preferences: state, language: state.language, edited});
+      renderScaleGame: useGlobalSettings ? gameId : undefined, preferences: state, language: state.language, edited});
   }
   function read(context: SettingsContext, reason: SettingsChange['reason']) {
     const gameId = gameIdForProduct(context.productId), multiplayer = isMultiplayerProductId(context.productId);
@@ -192,7 +192,8 @@ export function createGameSettingsModel({storage, onChange}: {
     const disclosure = disclosures[disclosureKey] ?? {touch: context.mobile, files: true, display: true, audio: false, advanced: false};
     disclosures[disclosureKey] = disclosure;
     const normalized = loadStoredGamePreferences({storage, preferenceId: storageId,
-      context: {uiLocale: context.uiLocale, touchEnabledByDefault: context.mobile, thpracAvailable: productFeatureAvailable(gameId, 'thprac', context.hostFeatures),
+      context: {renderScaleGame: useGlobalSettings ? gameId : undefined,
+        uiLocale: context.uiLocale, touchEnabledByDefault: context.mobile, thpracAvailable: productFeatureAvailable(gameId, 'thprac', context.hostFeatures),
         webAudioAvailable: context.musicAvailability.audio,
         ...(gameId === 'th128' ? {defaultTouchMovementMode: 'touch'} : gameId === 'th01' ? {defaultTouchMovementMode: 'joystick'} : {}),
         externalMidiAvailable: PRODUCT_GAMES[gameId].musicCapabilities.midi && context.webMidiAvailable}});

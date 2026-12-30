@@ -88,6 +88,7 @@ bool Renderer::initialize([[maybe_unused]] bool unsynchronized){
  vertexQuadValid=false;
 #endif
  if(!SDL_Init(SDL_INIT_VIDEO|SDL_INIT_EVENTS)){failure=SDL_GetError();return false;}
+ ownsSdl=true;
  SDL_GL_SetAttribute(SDL_GL_CONTEXT_PROFILE_MASK,SDL_GL_CONTEXT_PROFILE_ES);SDL_GL_SetAttribute(SDL_GL_CONTEXT_MAJOR_VERSION,3);SDL_GL_SetAttribute(SDL_GL_CONTEXT_MINOR_VERSION,0);
  SDL_GL_SetAttribute(SDL_GL_ALPHA_SIZE,0);SDL_GL_SetAttribute(SDL_GL_DEPTH_SIZE,0);SDL_GL_SetAttribute(SDL_GL_STENCIL_SIZE,0);SDL_GL_SetAttribute(SDL_GL_DOUBLEBUFFER,1);
  window=SDL_CreateWindow("Touhou 11",640,480,eagler::presentation::SdlGameWindowFlags);if(!window){failure=SDL_GetError();return false;}
@@ -117,7 +118,29 @@ bool Renderer::initialize([[maybe_unused]] bool unsynchronized){
  glGenVertexArrays(1,&resampleVao);glGenTextures(1,&weightTexture);
  warming=false;set_current(this);return true;
 }
-Renderer::~Renderer(){discard();for(auto& [id,g]:surfaces){glDeleteTextures(1,&g.texture);glDeleteFramebuffers(1,&g.framebuffer);}for(auto& [id,d]:depths)glDeleteRenderbuffers(1,&d.buffer);for(auto& [k,p]:programs)glDeleteProgram(p.id);glDeleteProgram(resampleProgram);glDeleteVertexArrays(1,&resampleVao);glDeleteTextures(1,&weightTexture);glDeleteProgram(generic.id);for(auto& entry:layouts)glDeleteVertexArrays(1,&entry.second);for(auto& entry:residentLayouts)glDeleteVertexArrays(1,&entry.second);glDeleteBuffers(1,&residentQuadVbo);glDeleteShader(vertex);glDeleteBuffers(1,&vertices.id);glDeleteBuffers(1,&indices.id);glDeleteBuffers(1,&instances.id);glDeleteProgram(imguiProgram);glDeleteVertexArrays(1,&imguiVao);glDeleteBuffers(1,&imguiVbo);glDeleteBuffers(1,&imguiEbo);glDeleteTextures(1,&imguiFontTexture);if(context)SDL_GL_DestroyContext(context);if(window)SDL_DestroyWindow(window);if(active==this)active=nullptr;SDL_Quit();}
+Renderer::~Renderer(){shutdown();}
+void Renderer::shutdown(){
+ if(!ownsSdl)return;
+ ownsSdl=false;
+ discard();
+ if(context&&SDL_GL_GetCurrentContext()==context){
+    for(auto& [id,g]:surfaces){glDeleteTextures(1,&g.texture);glDeleteFramebuffers(1,&g.framebuffer);}
+    for(auto& [id,d]:depths)glDeleteRenderbuffers(1,&d.buffer);
+    for(auto& [k,p]:programs)glDeleteProgram(p.id);
+    glDeleteProgram(resampleProgram);glDeleteVertexArrays(1,&resampleVao);glDeleteTextures(1,&weightTexture);
+    glDeleteProgram(generic.id);
+    for(auto& entry:layouts)glDeleteVertexArrays(1,&entry.second);
+    for(auto& entry:residentLayouts)glDeleteVertexArrays(1,&entry.second);
+    glDeleteBuffers(1,&residentQuadVbo);
+    glDeleteShader(vertex);glDeleteBuffers(1,&vertices.id);glDeleteBuffers(1,&indices.id);glDeleteBuffers(1,&instances.id);
+    glDeleteProgram(imguiProgram);glDeleteVertexArrays(1,&imguiVao);
+    glDeleteBuffers(1,&imguiVbo);glDeleteBuffers(1,&imguiEbo);glDeleteTextures(1,&imguiFontTexture);
+ }
+ if(context){SDL_GL_DestroyContext(context);context=nullptr;}
+ if(window){SDL_DestroyWindow(window);window=nullptr;}
+ if(active==this)active=nullptr;
+ SDL_Quit();
+}
 void Renderer::bind_texture(GLuint id){if(boundTexture!=id){glBindTexture(GL_TEXTURE_2D,id);boundTexture=id;++stats.textureBinds;}}
 void Renderer::bind_framebuffer(GLenum target,GLuint id){
  const bool read=target!=GL_DRAW_FRAMEBUFFER,draw=target!=GL_READ_FRAMEBUFFER;
@@ -417,7 +440,28 @@ glEnableVertexAttribArray(0);glVertexAttribPointer(0,transformed?4:3,GL_FLOAT,fa
  else if(index){u32 b=upload(indices,GL_ELEMENT_ARRAY_BUFFER,index,n*(indexFormat==IndexType::UInt16?2:4),65536);glDrawElements(mode,n,indexFormat==IndexType::UInt16?GL_UNSIGNED_SHORT:GL_UNSIGNED_INT,reinterpret_cast<void*>(b));}
  else glDrawArrays(mode,first,n);g.rendered=true;
 }
-void Renderer::clear(u32 flags,u32 c,float depth,u32 stencil,const i32* rects,u32 count){flush();const auto& v=state.viewport;i32 box[]{i32(v.x),i32(v.y),i32(v.x+v.width),i32(v.y+v.height)};if(!rects){rects=box;count=1;}if(deferredRaster&&queue_raster_clear(flags,c,depth,stencil,rects,count))return;auto& g=target(state.target,state.depth);glEnable(GL_SCISSOR_TEST);glColorMask(true,true,true,true);glDepthMask(true);drawState.pipeline.colorMask=15;drawState.pipeline.depthWrite=true;auto rgba=color(c);glClearColor(rgba[0],rgba[1],rgba[2],rgba[3]);glClearDepthf(depth);glClearStencil(stencil);glStencilMask(255);GLbitfield bits=(flags&1?GL_COLOR_BUFFER_BIT:0)|(flags&2?GL_DEPTH_BUFFER_BIT:0)|(flags&4?GL_STENCIL_BUFFER_BIT:0);for(u32 i=0;i<count;i++){const i32* p=rects+i*4;glScissor(p[0],p[1],p[2]-p[0],p[3]-p[1]);glClear(bits);}glDisable(GL_SCISSOR_TEST);g.rendered=true;}
+void Renderer::clear(u32 flags,u32 c,float depth,u32 stencil,const i32* rects,u32 count){
+ flush();
+ const auto& v=state.viewport;
+ i32 box[]{i32(v.x),i32(v.y),i32(v.x+v.width),i32(v.y+v.height)};
+ if(!rects){rects=box;count=1;}
+#ifdef __EMSCRIPTEN__
+ // Match finish_batch(). Native draws execute immediately, so deferring
+ // only the clear would erase those draws at the next raster fence.
+ if(deferredRaster&&queue_raster_clear(flags,c,depth,stencil,rects,count))return;
+#endif
+ auto& g=target(state.target,state.depth);
+ glEnable(GL_SCISSOR_TEST);glColorMask(true,true,true,true);glDepthMask(true);
+ drawState.pipeline.colorMask=15;drawState.pipeline.depthWrite=true;
+ auto rgba=color(c);
+ glClearColor(rgba[0],rgba[1],rgba[2],rgba[3]);glClearDepthf(depth);glClearStencil(stencil);glStencilMask(255);
+ GLbitfield bits=(flags&1?GL_COLOR_BUFFER_BIT:0)|(flags&2?GL_DEPTH_BUFFER_BIT:0)|(flags&4?GL_STENCIL_BUFFER_BIT:0);
+ for(u32 i=0;i<count;i++){
+  const i32* p=rects+i*4;
+  glScissor(p[0],p[1],p[2]-p[0],p[3]-p[1]);glClear(bits);
+ }
+ glDisable(GL_SCISSOR_TEST);g.rendered=true;
+}
 void Renderer::copy(u32 src,const i32* rect,u32 dst,const i32* point){flush_raster();flush();auto& a=surface(src);auto& b=surface(dst);bind_framebuffer(GL_READ_FRAMEBUFFER,a.framebuffer);bind_framebuffer(GL_DRAW_FRAMEBUFFER,b.framebuffer);glDisable(GL_SCISSOR_TEST);glBlitFramebuffer(rect[0],rect[1],rect[2],rect[3],point[0],point[1],point[0]+rect[2]-rect[0],point[1]+rect[3]-rect[1],GL_COLOR_BUFFER_BIT,GL_NEAREST);b.rendered=true;b.version=resolve(owner,dst).version+1;}
 bool Renderer::resample(u32 src,const i32* from,u32 dst,const i32* to,const float* weights,u32 width,u32 height){
  flush_raster();

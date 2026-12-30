@@ -8,6 +8,16 @@ extension _RoomMessages on RoomController {
     switch (raw['type']) {
       case 'verify-program':
         unawaited(_verifyProgram(epoch, raw));
+      case 'room-handoff-result':
+        // Relay also confirms the transfer on the old launcher socket.
+        // Stop sending there even if the close frame is lost. The game
+        // still has to acknowledge before it receives any queued chat.
+        if (_takingGameRoom &&
+            raw['ok'] == true &&
+            raw['owner'] == 'game' &&
+            raw['serial'] == _gameSerial) {
+          unawaited(_retireSocket());
+        }
       case 'room-handoff-ready':
         if (raw['ticket'] case final String ticket
             when _takingGameRoom &&
@@ -37,13 +47,17 @@ extension _RoomMessages on RoomController {
           );
           return;
         }
+        _previousBinding = localSeat == null ? null : _currentBinding;
+        _currentBinding = null;
         game = next;
         _preferredLoadout = null;
         _gameStart = null;
+        _preparedGeneration = null;
         _nativePairOnly = false;
         _startRequested = false;
         _admitted = true;
-        _wantWatch = _wantWatch || raw['spectator'] == true;
+        // A redirect can still describe the role we just asked to leave.
+        if (!_watchCancelled && raw['spectator'] == true) _wantWatch = true;
         unawaited(_connect());
       case 'chat-status' ||
           'chat-history' ||
@@ -175,11 +189,14 @@ extension _RoomMessages on RoomController {
     final previous = snapshot;
     final spectatorNotice =
         raw['type'] == 'spectator-start' || raw['type'] == 'spectator-waiting';
-    // Relay keeps the last serial in the lobby and increments it at start.
-    // Neither socket can reopen a finished run or rewind a newer roster.
+    // Older relays reset settingsVersion on a product switch. Keep the
+    // previous baseline until the new product has a valid first snapshot.
+    final product = game.multiplayerProduct;
+    final previousVersion =
+        product == _snapshotProduct ? previous?.settingsVersion : null;
     if (previous != null &&
         (updated.serial < previous.serial ||
-            (updated.settingsVersion ?? 0) < (previous.settingsVersion ?? 0) ||
+            (updated.settingsVersion ?? 0) < (previousVersion ?? 0) ||
             updated.serial == previous.serial &&
                 previous.waiting &&
                 !updated.waiting)) {
@@ -198,6 +215,16 @@ extension _RoomMessages on RoomController {
     }
     if (raw['type'] == 'state') {
       final capabilities = raw['roomDirectory'];
+      // Only the personal state carries a binding. Ordinary broadcasts must
+      // not erase it, and an older Relay must not inherit a previous one.
+      if (!connected || capabilities != null) {
+        if (_snapshotProduct == product) _previousBinding = null;
+        _currentBinding = switch (capabilities) {
+          {'recoveryToken': final String token} =>
+            (product: product, code: code, token: token),
+          _ => null,
+        };
+      }
       if (capabilities is Map && capabilities['runReturn'] == true) {
         _supportsRunReturn = true;
       }
@@ -208,6 +235,9 @@ extension _RoomMessages on RoomController {
             'th08mp',
             'th09mp',
             'th10mp',
+            'th11mp',
+            'th15mp',
+            'th17mp',
           }.contains(game.multiplayerProduct)) {
         _supportsProgramCheck = true;
       }
@@ -260,6 +290,7 @@ extension _RoomMessages on RoomController {
         watchReady = spectatorStart;
       }
     }
+    _snapshotProduct = product;
     _phase = RoomLive(
       snapshot: updated,
       role: nextRole,
@@ -287,31 +318,16 @@ extension _RoomMessages on RoomController {
     _deadline?.cancel();
 
     Future<void>? registration;
-    if (localSeat != null) _watchCancelled = false;
+    if (localSeat != null) {
+      _watchCancelled = false;
+      _wantWatch = false;
+    }
     if (first) {
       if (raw['accountChallenge'] case final String challenge
           when challenge.length <= 128 && identityTicket != null) {
         registration = _registerIdentity(epoch, challenge);
       }
-      if (_seatOnAdmission case final int seat) {
-        _seatOnAdmission = null;
-        if (localSeat == null) takeSeat(seat);
-      } else if (_watchCancelled && watching) {
-        // A disconnect may have interrupted the previous leave command.
-        _send({'type': 'leave-spectator'});
-      } else if (_wantWatch && !watching && localSeat == null) {
-        spectate();
-      } else if (firstAdmission &&
-          _request.autoSeat &&
-          !watching &&
-          localSeat == null) {
-        final empty = updated.seats.indexWhere((seat) => seat == null);
-        if (updated.waiting && empty >= 0) {
-          takeSeat(empty);
-        } else if (game.id != 'th09') {
-          spectate();
-        }
-      }
+      _restoreRole(updated, firstAdmission: firstAdmission);
     } else {
       _wantWatch = watching && !_watchCancelled;
     }
@@ -362,7 +378,7 @@ extension _RoomMessages on RoomController {
         channel?.isOpen != true &&
         value['serial'] == _gameSerial &&
         (value['type'] == 'free-chat' || value['type'] == 'quick-chat')) {
-      if (_handoffChat != null) return false;
+      if (_pendingHandoffChat != null) return false;
       _handoffChat = value;
       return true;
     }

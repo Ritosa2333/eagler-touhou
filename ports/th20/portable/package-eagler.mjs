@@ -26,7 +26,7 @@ const fontNames=game==='th20'?[]:game==='th08'?['msgothic.ttc','blend.bin','cp93
 if(fontNames.length&&!fonts)throw Error('Set EAGLER_FONT_ROOT to the private SDL-native font resource directory');
 const thprac=build.features?.thprac===true;
 const runtimeNames=['startup-branding.mjs','shell.mjs','directory-keyboard.mjs','eagler-host.mjs',...(thprac?['practice.mjs','practice-config.mjs','practice-sections.mjs']:[])];
-const names=[entry,'manifest.json',...runtimeNames,'runtime-inbox.mjs','motion-replay.mjs',game+'-sdl.mjs',game+'-sdl.wasm','resources.json',...fontNames.map(n=>'fonts/'+n)];
+const names=[entry,'manifest.json',...runtimeNames,'runtime-inbox.mjs','save-sync.mjs','motion-replay.mjs',game+'-sdl.mjs',game+'-sdl.wasm','resources.json',...fontNames.map(n=>'fonts/'+n)];
 const allowed=new Set([...names,'runtime-files.json']);
 function walk(dir){return existsSync(dir)?readdirSync(dir,{withFileTypes:true}).flatMap(e=>e.isDirectory()?walk(resolve(dir,e.name)):[resolve(dir,e.name)]):[];}
 if(game!=='th08')for(const name of ['fonts/msgothic.ttc','fonts/simhei.ttf'])rmSync(resolve(out,name),{force:true});
@@ -38,6 +38,7 @@ const html=readFileSync(resolve(shellRoot,game+'.html'),'utf8').replace('<head>'
 write(entry,html);
 for(const name of runtimeNames)copy(resolve(shellRoot,name),name);
 copy(resolve(process.env.EAGLER_COMMON_ROOT??resolve(root,'../../common'),'browser/runtime-inbox.mjs'),'runtime-inbox.mjs');
+copy(resolve(process.env.EAGLER_COMMON_ROOT??resolve(root,'../../common'),'browser/save-sync.mjs'),'save-sync.mjs');
 copy(resolve(root,'portable/browser/motion-replay.mjs'),'motion-replay.mjs');
 for(const ext of ['mjs','wasm']){
  const bytes=readFileSync(resolve(buildRoot,game+'-sdl.'+ext));

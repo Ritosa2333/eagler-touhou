@@ -39,6 +39,12 @@ static void interpolation_activation() {
 
 int main() {
     checkFrameCadence();
+#ifdef HAS_PRACTICE_PERIOD
+    FrameCadence practice;
+    practice.period = FrameCadence::interval / 2;
+    assert(practice.advance(.1) == 12);
+    assert(practice.advance(0) == 0);
+#endif
 #ifdef HAS_PRESENTATION_GATE
     interpolation_activation();
 #endif

@@ -249,8 +249,9 @@ jobs:
           sparse-checkout: |
             common
             launcher/lib
-            tools/ports
             tests/runtime
+            tools/ports
+            tools/testing
             ports/${{ matrix.port }}
       - &game-tests
         name: Check out test inputs for the selected games
@@ -289,8 +290,8 @@ jobs:
       - name: Apply the native room transport patches
         if: endsWith(matrix.port, '-mp') || matrix.port == 'th09'
         run: |
-          git -C libdatachannel apply "$GITHUB_WORKSPACE/common/third_party/libdatachannel/libdatachannel.patch"
-          git -C libdatachannel/deps/libjuice apply "$GITHUB_WORKSPACE/common/third_party/libdatachannel/libjuice.patch"
+          git -c safe.directory="$GITHUB_WORKSPACE/libdatachannel" -C libdatachannel apply "$GITHUB_WORKSPACE/common/third_party/libdatachannel/libdatachannel.patch"
+          git -c safe.directory="$GITHUB_WORKSPACE/libdatachannel/deps/libjuice" -C libdatachannel/deps/libjuice apply "$GITHUB_WORKSPACE/common/third_party/libdatachannel/libjuice.patch"
       - uses: actions/checkout@v7
         if: startsWith(matrix.port, 'th08')
         with:
@@ -420,6 +421,11 @@ jobs:
           test "$(uname -m)" = '${{ matrix.machine }}'
           apt-get update
           apt-get install -y --no-install-recommends git ca-certificates cmake ninja-build g++
+      - uses: actions/setup-node@v7
+        if: contains(matrix.ports, 'th09')
+        with:
+          node-version: 24
+          package-manager-cache: false
       - uses: actions/checkout@v7
         with:
           sparse-checkout: |

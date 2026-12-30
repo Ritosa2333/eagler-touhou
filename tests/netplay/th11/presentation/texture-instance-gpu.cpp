@@ -2,7 +2,9 @@
 // separately with the pinned reference Renderer and the candidate Renderer.
 #include "Renderer.hpp"
 #include "RasterLiveness.hpp"
+#ifdef __EMSCRIPTEN__
 #include <emscripten.h>
+#endif
 #include <array>
 #include <cstdio>
 #include <cstring>
@@ -328,6 +330,7 @@ bool run(u32 id){
     return true;
 }
 }
+#ifdef __EMSCRIPTEN__
 extern "C" {
 EMSCRIPTEN_KEEPALIVE int ti_initialize(){return initialize();}
 EMSCRIPTEN_KEEPALIVE void ti_queue_mode(u32 enabled){queueMode=enabled!=0;}
@@ -342,3 +345,44 @@ EMSCRIPTEN_KEEPALIVE const u32* ti_metadata(){return metadata.data();}
 EMSCRIPTEN_KEEPALIVE const char* ti_error(){return failure.c_str();}
 EMSCRIPTEN_KEEPALIVE void ti_shutdown(){renderer.reset();images.clear();}
 }
+#else
+// A native rollback player requests both options. Compare the same GPU's
+// readback with the immediate path used by a spectator or fixed-delay room.
+int main(){
+    if(!initialize()){
+        std::fprintf(stderr,"Renderer initialization failed: %s\n",failure.c_str());
+        return 1;
+    }
+    for(u32 id=0;id<std::size(names);++id){
+        queueMode=rasterMode=false;
+        if(!run(id)){
+            std::fprintf(stderr,"%s immediate: %s\n",names[id],failure.c_str());
+            return 1;
+        }
+        const auto expected=result;
+        queueMode=rasterMode=true;
+        if(!run(id)||expected!=result){
+            std::fprintf(stderr,"%s rollback: %s\n",names[id],failure.empty()?"pixel mismatch":failure.c_str());
+            return 1;
+        }
+        std::printf("%s: %zu bytes match\n",names[id],result.size());
+    }
+    // Native main returns before the static application is destroyed.
+    renderer->shutdown();
+    if(current()||SDL_GL_GetCurrentContext()||SDL_GL_GetCurrentWindow()||SDL_WasInit(0)){
+        std::fputs("Renderer left SDL devices active at shutdown\n",stderr);
+        return 1;
+    }
+    // Neither repeated shutdown nor the destructor owns a new SDL session.
+    if(!SDL_Init(SDL_INIT_EVENTS)){
+        std::fprintf(stderr,"SDL restart failed: %s\n",SDL_GetError());
+        return 1;
+    }
+    renderer->shutdown();
+    renderer.reset();
+    const bool active=SDL_WasInit(SDL_INIT_EVENTS)!=0;
+    SDL_Quit();
+    if(!active)std::fputs("Renderer stopped a later SDL session\n",stderr);
+    return active?0:1;
+}
+#endif

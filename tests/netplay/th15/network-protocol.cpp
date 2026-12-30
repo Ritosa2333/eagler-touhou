@@ -1,6 +1,7 @@
 #include "NetplayRuntime.hpp"
 #include "InputLanes.hpp"
 #include "ReplayArchive.hpp"
+#include "sdl/RoomReplayCaption.hpp"
 #include <array>
 #include <vector>
 #include <cstdio>
@@ -33,10 +34,15 @@ void checksum(std::vector<unsigned char>& bytes){
 void legacy_replay_admission(){
  const std::array<unsigned,4> baseline{0x69cf52f0,0x644bdac4,0x784d5168,0xcab6de55};
  const auto current=setup(2,0,0).build;
- for(unsigned count:{2u,3u})for(unsigned delay:{0u,2u,9u})for(bool known:{true,false})for(unsigned rules:{20u,24u}){
+ for(unsigned count:{2u,3u})for(unsigned delay:{0u,2u,9u})for(bool known:{true,false})for(unsigned rules:{20u,24u,25u}){
   auto config=setup(count,count-1,delay);config.build=baseline;if(!known)config.build[3]^=1;
   Netplay::InputReplay old;Netplay::InputReplayConfig metadata;
   metadata.gameId=15;metadata.gameplayAbi=ReplayGameplayAbi(config,rules);
+  NetplayRuntime local,peer;CHECK(local.Reset(config));
+  auto remote=config;remote.local_player=0;CHECK(peer.Reset(remote));
+  auto hello=peer.Hello();hello.gameplayAbi=metadata.gameplayAbi;
+  CHECK(local.ApplySession(hello)==Netplay::SessionPacketResult::ContractMismatch);
+  CHECK(!local.CanStart());
   metadata.playerCount=count;metadata.recordedPlayer=config.local_player;
   metadata.description.resize(ReplayArchive::DescriptionBytes);
   const auto put=[&](unsigned at,unsigned value){for(unsigned i=0;i<4;++i)metadata.description[at+i]=static_cast<unsigned char>(value>>(i*8));};
@@ -46,7 +52,7 @@ void legacy_replay_admission(){
   for(unsigned frame=0;frame<180;++frame){std::array<Netplay::FrameInput,3> inputs;for(unsigned seat=0;seat<count;++seat)inputs[seat]=input(frame,seat);CHECK(old.Append(frame,frame<90?1:2,inputs.data(),count));}
   std::vector<unsigned char> bytes;CHECK(old.Encode(&bytes));ReplayArchive replay;
   CHECK(replay.Load(bytes.data(),bytes.size()));CHECK(replay.LegacyStageFlow()==(rules==20));
-  // The admitted stage-flow build predates the present life transfer rule.
+  // The admitted builds predate the current team wipe rule.
   CHECK(!replay.CompatibleBuild(current));CHECK(!replay.CompatibleBuild({}));
   CHECK(!replay.CompatibleBuild(config.build));
   CHECK(replay.Info().chapterCount==2&&replay.FrameCount()==180);
@@ -56,6 +62,45 @@ void legacy_replay_admission(){
   CHECK(!restored.CompatibleBuild(current)&&!restored.CompatibleBuild(config.build));
   replay.Clear();CHECK(!replay.LegacyStageFlow()&&!replay.CompatibleBuild(current));
  }
+}
+void name_caption(){
+ using th15::sdl::room_replay_caption;
+ ReplayArchive source;
+ std::array<std::uint8_t,0xa4> caption{};
+ caption.fill(0xa5);
+ const auto blank=caption;
+ CHECK(!room_replay_caption(nullptr,false,caption));
+ const std::uint64_t recorded=0x100000035ull;
+ const std::array<Netplay::FrameInput,2> inputs{input(0,0),input(0,1)};
+ auto verify=[&](bool completed,unsigned expected){
+  std::vector<unsigned char> before,after;
+  CHECK(source.Encode(before,"P2",125,completed));
+  ReplayArchive saved;
+  CHECK(saved.Load(before.data(),before.size())&&saved.Timestamp()==recorded);
+  for(const auto* replay:{&source,&saved}){
+   CHECK(room_replay_caption(replay,replay==&source?completed:saved.Completed(),caption));
+   std::uint64_t stamp=0;
+   std::uint32_t stage=0;
+   std::memcpy(&stamp,caption.data()+0x0c,sizeof stamp);
+   std::memcpy(&stage,caption.data()+0x98,sizeof stage);
+   CHECK(stamp==saved.Timestamp()&&stage==expected);
+   CHECK(caption[10]==blank[10]&&caption[0x94]==blank[0x94]);
+  }
+  CHECK(source.Encode(after,"P2",125,completed)&&before==after);
+ };
+ auto config=setup(2,1,0);
+ CHECK(source.Begin(config,recorded));
+ CHECK(!room_replay_caption(&source,false,caption)&&caption==blank);
+ CHECK(source.Append(0,1,inputs.data(),2));verify(false,1);
+ CHECK(source.Append(1,2,inputs.data(),2));verify(false,2);
+ CHECK(source.Append(2,6,inputs.data(),2));verify(true,8);
+ config.difficulty=4;
+ CHECK(source.Begin(config,recorded)&&source.Append(0,7,inputs.data(),2));
+ verify(false,7);verify(true,9);
+ // Reaching the recorder cap suppresses the clear flag in the saved header.
+ for(unsigned frame=1;frame<ReplayArchive::MaxFrames;++frame)
+  CHECK(source.Append(frame,7,inputs.data(),2));
+ verify(true,7);
 }
 std::vector<unsigned char> run(unsigned count,unsigned delay,bool challenge=false){
  std::array<NetplayRuntime,3> players;std::array<ReplayArchive,3> recordings;
@@ -81,7 +126,7 @@ std::vector<unsigned char> run(unsigned count,unsigned delay,bool challenge=fals
  }
  std::vector<unsigned char> bytes;
  for(unsigned s=0;s<count;++s){
-  CHECK(players[s].Finish());CHECK(players[s].Retired());CHECK(recordings[s].Encode(bytes,s==2?"P3TEST":"PLAYER",999999999,true));
+  CHECK(players[s].Finish());CHECK(players[s].Retired()&&players[s].Status()[13]==1);CHECK(recordings[s].Encode(bytes,s==2?"P3TEST":"PLAYER",999999999,true));
   ReplayArchive replay;CHECK(replay.Load(bytes.data(),bytes.size()));CHECK(replay.FrameCount()==180);CHECK(replay.Info().config.recordedPlayer==s);
   CHECK(replay.Setup().input_delay==delay);CHECK(replay.Setup().challenge==challenge);CHECK(replay.Score()==999999999);CHECK(replay.Completed());
   CHECK(!replay.LegacyStageFlow()&&replay.CompatibleBuild(replay.Setup().build));
@@ -90,7 +135,7 @@ std::vector<unsigned char> run(unsigned count,unsigned delay,bool challenge=fals
   for(unsigned f=0;f<180;++f){CHECK(viewer.FeedPlayback(f,replay.FrameAt(f)->data(),count));const auto d=viewer.Prepare(f);CHECK(d.canAdvance&&!d.predictedMask);
    CHECK(d.inputs==*recordings[s].FrameAt(f));CHECK(viewer.MarkSimulated(f,d));}
   CHECK(viewer.Finish());CHECK(!viewer.BeginNextRun(418));
-  CHECK(players[s].BeginNextRun(418));CHECK(players[s].Generation()==1);CHECK(players[s].NextFrame()==0);CHECK(!players[s].CanStart());
+  CHECK(players[s].BeginNextRun(418));CHECK(!players[s].Retired()&&players[s].Status()[13]==0);CHECK(players[s].Generation()==1);CHECK(players[s].NextFrame()==0);CHECK(!players[s].CanStart());
   auto corrupt=bytes;corrupt.back()^=1;CHECK(!ReplayArchive::Validate(corrupt.data(),corrupt.size()));
   for(unsigned old=1;old<SessionSetup::GameplayVersion;++old){corrupt=bytes;corrupt[Netplay::InputReplay::HeaderBytes+8]=old;checksum(corrupt);CHECK(!ReplayArchive::Validate(corrupt.data(),corrupt.size()));} // previous economies
   corrupt=bytes;corrupt[12]=10;checksum(corrupt);CHECK(!ReplayArchive::Validate(corrupt.data(),corrupt.size()));
@@ -122,12 +167,21 @@ void rollback_protocol(){
   CHECK(!runtime.Prepare(13).canAdvance);
   Netplay::FrameInput corrected;CHECK(InputLanes::Capture(0x80,false,0,0,0,corrected));
   for(unsigned seat=1;seat<count;++seat)for(unsigned frame=1;frame<=12;++frame){const auto result=runtime.SubmitRemote(seat,frame,corrected);CHECK(result==Netplay::RemoteInputResult::RollbackRequired||result==Netplay::RemoteInputResult::Accepted);}
-  CHECK(runtime.HasCorrection()&&runtime.CorrectionFrame()==1);CHECK(runtime.Rewind(1));CHECK(!runtime.HasCorrection()&&runtime.NextFrame()==1);
+  CHECK(runtime.HasCorrection()&&runtime.CorrectionFrame()==1);
+  // A save-and-quit vote cannot hand the menu to the local player while
+  // the network still owns an uncorrected or merely predicted frame.
+  CHECK(!runtime.Finish(false,true)&&!runtime.Retired());
+  CHECK(runtime.Rewind(1));CHECK(!runtime.HasCorrection()&&runtime.NextFrame()==1);
   for(unsigned frame=1;frame<=12;++frame){decision=runtime.Prepare(frame);CHECK(decision.canAdvance&&!decision.predictedMask&&decision.inputs[0]==input(frame,0)&&runtime.MarkSimulated(frame,decision));}
   CHECK(runtime.Correcting()&&runtime.CorrectionEnd()==13&&runtime.NextFrame()==13);
+  CHECK(!runtime.Finish(false,true)&&!runtime.Retired());
   CHECK(runtime.NeedsCapture()&&runtime.Capture(13,{}));
   CHECK(!runtime.Prepare(13).canAdvance&&runtime.EndCorrection());
   decision=runtime.Prepare(13);CHECK(decision.canAdvance&&runtime.MarkSimulated(13,decision));CHECK(runtime.NextFrame()==14);
+  CHECK(!runtime.Finish(false,true)&&!runtime.Retired());
+  for(unsigned seat=1;seat<count;++seat)
+   CHECK(runtime.SubmitRemote(seat,13,decision.inputs[seat])==Netplay::RemoteInputResult::PredictionCorrect);
+  CHECK(runtime.Finish(false,true)&&runtime.Retired());
  }
  std::puts("PASS TH15 rollback/hybrid actual correction, 12-frame horizon and fresh advancement");
 }
@@ -177,7 +231,7 @@ void transition_capture_cadence(){
   std::printf("PASS transition %uP mode=%u one-way=%uf: old=%u/180, pipeline=%u/180 confirmed ticks; bounded tail drains\n",count,mode,latency,measured[0],measured[1]);
  }
 }
-int main(int argc,char** argv){rollback_protocol();transition_capture_cadence();
+int main(int argc,char** argv){name_caption();rollback_protocol();transition_capture_cadence();
  legacy_replay_admission();
  for(unsigned count:{2u,3u}){
   std::array<NetplayRuntime,3> players;

@@ -33,10 +33,12 @@ async function harness({multiplayer=true,holdInitialization=false,holdData=false
   const document=events({hidden:false,hasFocus:()=>false,documentElement:{style:{}},body:events({style:{}}),
     querySelector:selector=>nodes[selector]??null});
   const location=new URL('http://localhost/runtime/th11/multiplayer/th11.html?runtimeEpoch='+epoch+'&managedData=1&gameGeneration=g1');
+  location.searchParams.set('saveOwner','1');
   const window=events({}),frame={isConnected:true,contentDocument:document,contentWindow:window};
   window.frameElement=frame;window.document=document;
   const initialization=gate(),data=gate();if(!holdInitialization)initialization.release();if(!holdData)data.release();
-  const parent={location,postMessage(message,origin){
+  const saveSignal=()=>new AbortController().signal;
+  const parent={location,__eaglerRoomSaveSignalV1:saveSignal,__eaglerSoloSaveSignalV1:saveSignal,postMessage(message,origin){
     assert.equal(origin,location.origin);const copy=JSON.parse(JSON.stringify(message));
     if(typeof copy.request==='string'){
       assert(!acknowledgments.some(old=>old.request===copy.request),'Duplicate command ACK');
@@ -62,7 +64,7 @@ async function harness({multiplayer=true,holdInitialization=false,holdData=false
     th11_key:(...args)=>calls.push(['key',...args]),th11_keys_clear:cancel,
     th11_initialize(){++native.initializations;cancel();return 1;},
     th11_prepare_loading:()=>1,th11_draw_loading:()=>1,th11_always_hitbox(){},th11_music_enabled(){},
-    th11_phase:()=>0,th11_return_title:()=>1,th11_error:()=>0,th11_save_scores:()=>1,
+    th11_phase:()=>0,th11_room_preview:()=>1,th11_return_title:()=>1,th11_error:()=>0,th11_save_scores:()=>1,
     th11_loop_start(){++native.starts;calls.push(['start']);},th11_loop_stop:()=>calls.push(['stop']),
     sdl_loop_pause:value=>calls.push(['pause',value]),th11_audio_close:()=>calls.push(['audio-close'])
   };
@@ -109,7 +111,7 @@ async function harness({multiplayer=true,holdInitialization=false,holdData=false
   const dependency=async name=>{
     if(modules.has(name))return modules.get(name);
     let module;
-    if(name==='./direct-input-bridge.mjs'||name==='./runtime-inbox.mjs')
+    if(['./direct-input-bridge.mjs','./runtime-inbox.mjs','./save-sync.mjs'].includes(name))
       module=new SourceTextModule(readFileSync(resolve(commonRoot,'browser', name),'utf8'),{context,identifier:name});
     else if(['./directory-keyboard.mjs','./eagler-host.mjs','./keyboard.mjs'].includes(name))
       module=new SourceTextModule(readFileSync(resolve(runtime,name),'utf8'),{context,identifier:resolve(runtime,name)});
@@ -307,3 +309,87 @@ test('real shell: letterbox and managed pointer owners share cancellation eligib
   pointer('pointermove',90);assert.equal(count(h,'touch'),2);
   pointer('pointerdown',60);assert.equal(count(h,'touch'),3);
 });
+
+test('a stale room departure cannot stop the next game in the retained document',async()=>{
+  const h=await harness();
+  await h.ready();
+  await h.request({command:'configure',music:'none',options:{netplayMode:'lan'}});
+  await h.request({command:'launch',launchSerial:2});
+  await h.request({command:'launch',launchSerial:1});
+  const stale=h.send({command:'return-room',leaveRun:true,launchSerial:1});
+  await until(()=>h.ack(stale),'stale departure rejection');
+  assert.equal(h.ack(stale).ok,false);
+  assert.equal(h.window.__th11Runtime.app,1);
+  assert.equal(count(h,'stop'),0);
+  assert.equal(h.native.starts,1);
+  const returning=h.request({command:'return-room',leaveRun:true,launchSerial:2});
+  await until(()=>h.native.starts===2,'title loop restart');
+  h.Module.onGameFrame(true,1,1);
+  const valid=await returning;
+  assert.equal(valid.presented,true);
+  assert.equal(h.window.__th11Runtime.app,0);
+});
+
+test('TH11 preview and return acknowledge the title picture separately from the run',async()=>{
+  const h=await harness();
+  await h.ready();
+  await h.request({command:'configure',music:'none',options:{}});
+  const preview=h.send({command:'prepare-room'});
+  await until(()=>h.native.starts===1,'room title loop');
+  await settle();
+  assert.equal(h.ack(preview),undefined);
+  h.Module.onGameFrame(true,1,0);
+  await settle();
+  assert.equal(h.ack(preview),undefined);
+  h.Module.onGameFrame(true,1,1);
+  await until(()=>h.ack(preview),'presented room title');
+  assert.equal(h.ack(preview).presented,true);
+  const serials=()=>h.notifications.filter(m=>m.event==='first-frame').map(m=>m.launchSerial);
+  assert.deepEqual(serials(),[]);
+  await h.request({command:'configure',music:'none',options:{netplayMode:'lan'}});
+  await h.request({command:'launch',launchSerial:5});
+  h.Module.onGameFrame(true,1,1);
+  assert.deepEqual(serials(),[5]);
+  const returning=h.send({command:'return-room'});
+  await until(()=>h.native.starts===3,'room return loop');
+  await settle();
+  assert.equal(h.ack(returning),undefined);
+  h.Module.onGameFrame(true,1,1);
+  await until(()=>h.ack(returning),'presented return title');
+  assert.equal(h.ack(returning).presented,true);
+  assert.deepEqual(serials(),[5]);
+});
+
+test('a failed TH11 title presentation rejects the preview instead of announcing a game',async()=>{
+  const h=await harness();
+  await h.ready();
+  const preview=h.send({command:'prepare-room'});
+  await until(()=>h.native.starts===1,'title before failed swap');
+  h.Module.onGameFrame(false,1,1);
+  await until(()=>h.ack(preview),'preview failure');
+  assert.equal(h.ack(preview).ok,false);
+  assert.equal(h.notifications.some(m=>m.event==='first-frame'),false);
+  for (const command of ['prepare-room','return-room']) {
+    const retry=h.send({command});
+    await until(()=>h.ack(retry),'retired preview');
+    assert.equal(h.ack(retry).ok,false);
+  }
+});
+
+for (const port of ['th11','th11-mp']) {
+  test(port+' cancels a forwarded touch without releasing a button',async()=>{
+    const {directTouch}=await import('../../ports/'+port+'/web/sdl-runtime/eagler-host.mjs');
+    const calls=[];
+    const core={sdl_touch:(type,id)=>calls.push([type,id]),sdl_touch_cancel:()=>calls.push(['cancel'])};
+    const viewport={width:640,height:480};
+    const canvas={getBoundingClientRect:()=>({...viewport,left:0,top:0})};
+    const send=action=>directTouch(core,canvas,{id:14,x:454/640,y:49/480,...action},viewport);
+    send({type:'down'});
+    send({type:'cancel'});
+    send({type:'down'});
+    send({action:'cancel'});
+    send({type:'down'});
+    send({type:'up'});
+    assert.deepEqual(calls,[[0,14],['cancel'],[0,14],['cancel'],[0,14],[2,14]]);
+  });
+}

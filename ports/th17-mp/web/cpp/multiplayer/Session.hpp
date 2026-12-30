@@ -20,7 +20,7 @@ struct SessionSetup {
     bool challenge = false, keep_bullets_on_miss = false;
 
     bool valid() const;
-    static constexpr std::uint32_t GameplayVersion = 3;
+    static constexpr std::uint32_t GameplayVersion = 4;
     std::uint32_t gameplay_abi() const;
     std::uint32_t replay_abi(std::uint32_t version) const;
 };
@@ -63,6 +63,7 @@ public:
     std::uint32_t prediction_head() const;
     bool forward_deferred() const { return forward_deferred_; }
     bool has_confirmed_forward_input() const;
+    bool waiting_for_peer() const { return channel_.WaitingForConfirmedInput(); }
     bool touch_wait_pending() const { return touch_wait_frame_ == next_frame(); }
     std::uint32_t confirmed_frames() const { return next_commit_; }
     std::uint32_t corrections() const { return corrections_; }

@@ -1,4 +1,14 @@
+import 'dart:io';
+
+import 'package:flutter/foundation.dart' show visibleForTesting;
 import 'package:shared_preferences/shared_preferences.dart';
+import 'package:shared_preferences_linux/shared_preferences_linux.dart';
+import 'package:shared_preferences_platform_interface/shared_preferences_async_platform_interface.dart';
+import 'package:shared_preferences_platform_interface/types.dart';
+import 'package:shared_preferences_windows/shared_preferences_windows.dart';
+
+const _options = SharedPreferencesOptions();
+const _allKeys = GetPreferencesParameters(filter: PreferencesFilters());
 
 /// Launcher-wide key-value persistence.
 ///
@@ -7,40 +17,141 @@ import 'package:shared_preferences/shared_preferences.dart';
 /// feature that owns the setting.
 class KeyValueStore {
   KeyValueStore([SharedPreferencesAsync? preferences])
-    : _preferences = preferences ?? SharedPreferencesAsync();
+    : _preferences = preferences ?? SharedPreferencesAsync(),
+      _desktop = preferences == null ? _DesktopPreferences.shared() : null;
+
+  @visibleForTesting
+  KeyValueStore.withReadback(SharedPreferencesAsyncPlatform Function() open)
+    : _preferences = SharedPreferencesAsync(),
+      _desktop = _DesktopPreferences.shared(open);
 
   final SharedPreferencesAsync _preferences;
+  final _DesktopPreferences? _desktop;
 
-  Future<String?> getString(String key) => _preferences.getString(key);
+  Future<String?> getString(String key) =>
+      _desktop?.current.getString(key, _options) ?? _preferences.getString(key);
 
   Future<void> setString(String key, String value) =>
+      _desktop?.write((p) => p.setString(key, value, _options)) ??
       _preferences.setString(key, value);
 
+  /// Use for records whose successful save authorizes deleting a receipt.
+  Future<void> commitString(String key, String value) =>
+      _desktop?.commitString(key, value) ?? setString(key, value);
+
   Future<List<String>?> getStringList(String key) =>
+      _desktop?.current.getStringList(key, _options) ??
       _preferences.getStringList(key);
 
   Future<void> setStringList(String key, List<String> value) =>
+      _desktop?.write((p) => p.setStringList(key, value, _options)) ??
       _preferences.setStringList(key, value);
 
-  Future<bool?> getBool(String key) => _preferences.getBool(key);
+  Future<bool?> getBool(String key) =>
+      _desktop?.current.getBool(key, _options) ?? _preferences.getBool(key);
 
   Future<void> setBool(String key, bool value) =>
+      _desktop?.write((p) => p.setBool(key, value, _options)) ??
       _preferences.setBool(key, value);
 
-  Future<int?> getInt(String key) => _preferences.getInt(key);
+  Future<int?> getInt(String key) =>
+      _desktop?.current.getInt(key, _options) ?? _preferences.getInt(key);
 
-  Future<void> setInt(String key, int value) => _preferences.setInt(key, value);
+  Future<void> setInt(String key, int value) =>
+      _desktop?.write((p) => p.setInt(key, value, _options)) ??
+      _preferences.setInt(key, value);
 
-  Future<double?> getDouble(String key) => _preferences.getDouble(key);
+  Future<double?> getDouble(String key) =>
+      _desktop?.current.getDouble(key, _options) ?? _preferences.getDouble(key);
 
   Future<void> setDouble(String key, double value) =>
+      _desktop?.write((p) => p.setDouble(key, value, _options)) ??
       _preferences.setDouble(key, value);
 
-  Future<bool> containsKey(String key) => _preferences.containsKey(key);
+  Future<bool> containsKey(String key) async => _desktop == null
+      ? _preferences.containsKey(key)
+      : (await getKeys()).contains(key);
 
-  Future<Set<String>> getKeys() => _preferences.getKeys();
+  Future<Set<String>> getKeys() =>
+      _desktop?.current.getKeys(_allKeys, _options) ?? _preferences.getKeys();
 
-  Future<void> remove(String key) => _preferences.remove(key);
+  Future<void> remove(String key) =>
+      _desktop?.clear({key}) ?? _preferences.remove(key);
 
-  Future<void> clear() => _preferences.clear();
+  Future<void> clear() => _desktop?.clear(null) ?? _preferences.clear();
+}
+
+/// Linux and Windows serialize the entire preferences file, cache its contents
+/// and can report success even after an I/O error. Share the active cache and
+/// write queue across all stores using the same registered backend.
+class _DesktopPreferences {
+  _DesktopPreferences(this.current, this._open);
+  static final _stores = Expando<_DesktopPreferences>();
+
+  static _DesktopPreferences? shared([
+    SharedPreferencesAsyncPlatform Function()? open,
+  ]) {
+    final platform = SharedPreferencesAsyncPlatform.instance;
+    open ??= switch (platform) {
+      SharedPreferencesAsyncLinux() => SharedPreferencesAsyncLinux.new,
+      SharedPreferencesAsyncWindows() => SharedPreferencesAsyncWindows.new,
+      _ => null,
+    };
+    if (platform == null || open == null) return null;
+    return _stores[platform] ??= _DesktopPreferences(platform, open);
+  }
+
+  SharedPreferencesAsyncPlatform current;
+  final SharedPreferencesAsyncPlatform Function() _open;
+  Future<void>? _writes;
+  bool _refresh = false;
+
+  Future<void> _enqueue(Future<void> Function() action) {
+    final result = (_writes ?? Future<void>.value()).then((_) => action());
+    final tail = result.then<void>((_) {}, onError: (Object _) {});
+    _writes = tail;
+    tail.then((_) {
+      if (identical(_writes, tail)) _writes = null;
+    });
+    return result;
+  }
+
+  Future<void> write(
+    Future<void> Function(SharedPreferencesAsyncPlatform) action,
+  ) => _enqueue(() async {
+    if (_refresh) {
+      // A write may have succeeded before verification was interrupted.
+      // An inaccessible file also looks empty to these plugins. In that case
+      // keep the last readable cache and try again on the next write.
+      final latest = _open();
+      if ((await latest.getKeys(_allKeys, _options)).isNotEmpty) {
+        current = latest;
+        _refresh = false;
+      }
+    }
+    await action(current);
+  });
+
+  Future<void> clear(Set<String>? keys) => write(
+    (p) => p.clear(
+      ClearPreferencesParameters(filter: PreferencesFilters(allowList: keys)),
+      _options,
+    ),
+  );
+
+  Future<void> commitString(String key, String value) => _enqueue(() async {
+    // Keep the unverified write out of the visible cache. A second
+    // SharedPreferencesAsync would still point to the very same plugin.
+    _refresh = true;
+    await _open().setString(key, value, _options);
+    final verified = _open();
+    final saved = await verified.getString(key, _options);
+    if (saved != null) {
+      current = verified;
+      _refresh = false;
+    }
+    if (saved != value) {
+      throw FileSystemException('Could not verify saved preference', key);
+    }
+  });
 }

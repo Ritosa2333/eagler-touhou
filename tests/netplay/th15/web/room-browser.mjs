@@ -5,8 +5,10 @@ import {readFile,writeFile,mkdir} from 'node:fs/promises';
 import {spawn} from 'node:child_process';
 import {resolve,extname} from 'node:path';
 import {launchRoomBrowser} from './browser.mjs';
+import {assertRoomSaveMounts,supportsTemporarySave} from '../../../runtime/room-save-fixture.mjs';
 import {createHash} from 'node:crypto';
 import {root, launcher, runtime, buildRoot} from './paths.mjs';
+const temporaryGuests=await supportsTemporarySave(runtime);
 const ending=process.argv.includes('--ending');
 const fixture=resolve(buildRoot,'ending-lifecycle');
 const relayEntry=resolve(process.env.EAGLER_RELAY_ROOT||resolve(root,'../../services/relay'),'src/netplay-relay.mjs');
@@ -38,7 +40,7 @@ const relayPort=await new Promise((yes,no)=>{const timer=setTimeout(()=>no(Error
 const html=`<!doctype html><meta charset="utf-8"><style>body{margin:0;background:#111}iframe{width:640px;height:480px;border:0}</style><script>
 window.events=[];window.ready=new Set();window.__eaglerPrepareManagedRuntimeDataV1=async()=>({buffer:await(await fetch('/data')).arrayBuffer()});
 window.addEventListener('message',e=>{if(e.data?.protocol==='eagler-touhou/1'){events.push(e.data);if(e.data.event==='ready')ready.add(e.data.epoch);}});
-window.addRuntime=seat=>{const f=document.createElement('iframe');f.id='p'+seat;f.src='/runtime/th15.html?managedData=1&hosted=1&runtimeEpoch='+(seat+1);document.body.append(f);};
+window.addRuntime=seat=>{const f=document.createElement('iframe');f.id='p'+seat;f.src='/runtime/th15.html?managedData=1&hosted=1&runtimeEpoch='+(seat+1)+(seat&&${temporaryGuests}?'&temporarySave=1':'');document.body.append(f);};
 window.rpc=(seat,command,fields={})=>new Promise((yes,no)=>{const f=document.querySelector('#p'+seat),request=crypto.randomUUID();const timer=setTimeout(()=>{removeEventListener('message',listen);no(Error('RPC '+command+' timeout'));},60000);function listen(e){if(e.source===f.contentWindow&&e.data?.request===request){clearTimeout(timer);removeEventListener('message',listen);e.data.ok?yes(e.data):no(Error(e.data.error));}}addEventListener('message',listen);f.contentWindow.postMessage({protocol:'eagler-touhou/1',game:'th15',epoch:seat+1,request,command,...fields},location.origin);});
 window.launchRuntime=async seat=>{const o=await(await fetch('/options')).json();await rpc(seat,'configure',{music:'none',sharedResources:[{path:'/msgothic.ttc',url:'/shared/msgothic.ttc'},{path:'/unifont.otf',url:'/shared/unifont.otf'}],options:o[seat]});await rpc(seat,'launch');};
 </script>`;
@@ -84,6 +86,7 @@ try{
   await new Promise(r=>setTimeout(r,1500));assert.equal((await status(frame(0)))[3],0,'Frame zero advanced without the other players');
   for(let seat=1;seat<count;++seat){await page.evaluate(s=>addRuntime(s),seat);await page.waitForFunction(s=>ready.has(s+1),{timeout:60000},seat);await page.evaluate(s=>launchRuntime(s),seat);}
   if(watcher){await page.evaluate(s=>addRuntime(s),count);await page.waitForFunction(s=>ready.has(s+1),{timeout:60000},count);await page.evaluate(s=>launchRuntime(s),count);}
+  if(temporaryGuests)await assertRoomSaveMounts(page,count+Number(watcher));
   console.log('Waiting for '+count+' player calibration and frames');
   const observe=setInterval(async()=>{try{console.log(JSON.stringify(await Promise.all(Array.from({length:count},(_,s)=>frame(s).evaluate(()=>{const c=Module._th15_mp_calibration_status()>>>2,p=Module._th15_mp_status()>>>2,t=globalThis.__eaglerPeerTransport;return {status:Array.from(Module.HEAPU32.subarray(p,p+24)),calibration:Array.from(Module.HEAPU32.subarray(c,c+32)),phase:Module._th15_phase(),frames:Module._th15_frame(),route:t?.route,queued:t? t.received.length-t.receivedHead:0,error:document.querySelector('#error').textContent};})))));}catch{}},10000);
   try{await frame(0).waitForFunction(()=>globalThis.__eaglerNetplayLanFrame>=180||document.querySelector('#error').textContent,{timeout:60000});}finally{clearInterval(observe);}
@@ -136,6 +139,7 @@ try{
   options=[{replayViewer:true,thpracEnabled:false,renderScale:1}];
   const replayContext=await browser.createBrowserContext(),replayPage=await replayContext.newPage();
   await replayPage.goto(base);await replayPage.evaluate(()=>addRuntime(0));await replayPage.waitForFunction(()=>ready.has(1),{timeout:60000});
+  if(temporaryGuests)await assertRoomSaveMounts(replayPage,1);
   await replayPage.evaluate(bytes=>rpc(0,'write',{path:'replay/th15mp_01.rpy',bytes}),replay);
   await replayPage.evaluate(()=>launchRuntime(0));const viewer=replayPage.frames().find(f=>f.url().includes('runtimeEpoch=1'));
 

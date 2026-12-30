@@ -1,14 +1,33 @@
 @layer foundation {
 /* Leave the first utility slots to the in-canvas settings and zoom controls. */
-#player[data-native-touch] .touch-utility-row{margin-top:var(--touch-corner-step)}
+#player[data-native-touch] .touch-utility-row{
+  margin-top:var(--touch-corner-step);bottom:max(12px,env(safe-area-inset-bottom));
+  gap:clamp(2px,calc(10% - 8px),8px);
+}
 #player[data-native-touch] .touch-utility-row[data-zoom]{margin-top:calc(2 * var(--touch-corner-step))}
+#player[data-native-touch] .touch-utility-row>button{flex-shrink:1;min-width:0;min-height:0}
+#player[data-native-touch] .touch-utility-row :is(.fullscreen-enter-icon,.fullscreen-exit-icon,svg){
+  width:min(24px,100%);height:min(24px,100%);
+}
 @media(orientation:portrait){
-  #player[data-native-touch] .touch-utility-row{margin-top:0;margin-right:var(--touch-corner-step)}
+  #player[data-native-touch] .touch-utility-row{
+    margin-top:0;bottom:auto;left:calc(var(--touch-corner-left) + var(--touch-corner-step));
+    margin-right:var(--touch-corner-step);
+  }
   #player[data-native-touch] .touch-utility-row[data-zoom]{margin-top:0;margin-right:calc(2 * var(--touch-corner-step))}
+}
+/* A narrow portrait row cannot fit Escape, two in-game controls and three
+ * browser buttons together. Use the next row, clear of the left corner. */
+@media(orientation:portrait) and (max-width:255px){
+  #player[data-native-touch] .touch-utility-row,
+  #player[data-native-touch] .touch-utility-row[data-zoom]{
+    margin-right:0;top:calc(var(--touch-corner-top) + var(--touch-corner-step));
+  }
 }
 /* Default touch corner slots. The room action owns row two when present.
  * The editor's saved coordinates still own the movable ESC and R controls. */
-#player.touch-enabled {
+#player.touch-enabled,
+#player[data-native-touch] {
   --touch-corner-top: max(12px,env(safe-area-inset-top));
   --touch-corner-left: max(12px,env(safe-area-inset-left));
   --touch-corner-size: 44px;
@@ -25,5 +44,42 @@
 }
 #player.touch-enabled:not(.room-workspace,.touch-layout-custom):has(>[data-touch-corner-action])>#touchRestart {
   top:var(--touch-corner-top);left:calc(var(--touch-corner-left) + var(--touch-corner-step));
+}
+/* Keep the editor's collision rectangle and every preview icon on screen.
+ * The 1px border is part of the 4px inset around the 44px controls. */
+#player .touch-layout-reserved-zone {
+  max-width:calc(100% - max(8px,env(safe-area-inset-left)) - max(8px,env(safe-area-inset-right)));
+  max-height:calc(100% - max(8px,env(safe-area-inset-top)) - max(8px,env(safe-area-inset-bottom)));
+  padding:3px;
+}
+#player .reserved-tool,
+#player.touch-joystick-enabled:not(.touch-layout-custom) .touch-utility-row>button {
+  flex-shrink:1;min-width:0;min-height:0;
+}
+/* The magnifier can add a fifth tool. Keep the strip one button deep
+ * and let the visible buttons share the remaining space on its long axis. */
+#player .touch-layout-reserved-zone,
+#player.touch-joystick-enabled:not(.touch-layout-custom) .touch-utility-row {
+  gap:clamp(2px,calc(10% - 12px),8px);
+}
+@media(orientation:landscape){
+  #player.touch-joystick-enabled:not(.touch-layout-custom) .touch-utility-row {
+    bottom:max(12px,env(safe-area-inset-bottom));
+  }
+}
+@media(orientation:portrait){
+  #player.touch-joystick-enabled:not(.touch-layout-custom) .touch-utility-row {
+    left:max(12px,env(safe-area-inset-left));
+  }
+  #player .reserved-tool,
+  #player.touch-joystick-enabled:not(.touch-layout-custom) .game-zoom-toggle strong {
+    font-size:min(12px,5vw);text-wrap:balance;
+  }
+}
+/* fitJoystickDefaults places ESC below the toolbar on narrower screens. */
+@media(orientation:portrait) and (min-width:280px){
+  #player.touch-joystick-enabled:not(.touch-layout-custom) .touch-utility-row {
+    left:calc(var(--touch-corner-left) + var(--touch-corner-step));
+  }
 }
 }

@@ -8,7 +8,7 @@ import { once } from 'node:events';
 import { createServer } from 'node:http';
 import { WebSocket } from 'ws';
 import { runInNewContext } from 'node:vm';
-import { mkdir, mkdtemp, rm } from 'node:fs/promises';
+import { access, mkdir, mkdtemp, rm } from 'node:fs/promises';
 import { resolve } from 'node:path';
 import { fileURLToPath, pathToFileURL } from 'node:url';
 import { build } from 'esbuild';
@@ -637,6 +637,96 @@ test('th02 synchronizes the six-frame room cap and starts in the selected mode',
     }
   }
 });
+test('a disconnected Leave needs the same membership in the first directory response', async () => {
+  const mine = {product: 'th09mp', code: '1234', recoveryToken: 'seat-at-drop'};
+  const frame = directoryState({membershipRecovery: true, mine});
+  const cases = {
+    same: frame,
+    replacement: {...frame, mine: {...mine, recoveryToken: 'same-room-new-seat'}},
+    product: {...frame, mine: {...mine, product: 'th10mp'}},
+    room: {...frame, mine: {...mine, code: '4321'}},
+    gone: {...frame, mine: null},
+    unsupported: {...frame, membershipRecovery: false},
+    invalid: {...frame, rooms: null},
+    identity: frame,
+    client: frame,
+    hidden: frame,
+    expired: frame,
+    interrupted: frame,
+  };
+  for (const title of [false, true]) for (const [name, first] of Object.entries(cases)) {
+    let memberId = 'member123456';
+    const {service, identity, sockets, clock} = directory({memberId: () => memberId});
+    const seat = {...mine, clientId: identity.lobbyClientId(mine.product), memberId, relayUrl: 'wss://relay.invalid/socket'};
+    service.releaseDisconnectedSeat(seat, title ? 'title' : 'lobby');
+    if (!title) {
+      assert.equal(sockets.length, 0, 'the lobby reuses the regular directory request');
+      await service.initialize();
+    }
+    const [socket] = sockets;
+    socket.open();
+    if (name === 'identity') memberId = 'other123456';
+    if (name === 'client') identity.retainLobbyClientId(mine.product, 'other123456');
+    if (name === 'hidden') service.pageHide();
+    if (name === 'expired') clock.tick(8100);
+    if (name === 'interrupted') socket.close(1006);
+    socket.message(first);
+    socket.message(frame);
+    socket.message({...frame, mine: null});
+    if (name === 'interrupted' && !title) {
+      clock.tick(5000);
+      assert.equal(sockets.length, 2);
+      sockets[1].open();
+      sockets[1].message(frame);
+    }
+    assert.deepEqual(sockets.flatMap(s => s.sent).filter(m => m.type === 'release-membership'),
+      name === 'same' ? [{type: 'release-membership', recoveryToken: mine.recoveryToken}] : [], name);
+    if (title) {
+      assert.equal(socket.readyState, 3, name);
+      clock.tick(30000);
+      assert.equal(sockets.length, 1);
+      assert.equal(service.getSnapshot().initialized, false);
+      assert.equal(service.getSnapshot().mine, null);
+    }
+    service.dispose();
+  }
+});
+
+test('only an acknowledged waiting seat can request release after a drop', () => {
+  for (const scenario of ['waiting', 'no instance', 'old relay', 'gone', 'offline', 'running', 'pagehide', 'replaced', 'new room', 'rejoin']) {
+    const {service, identity, sockets, session, clock} = roomFixture();
+    const product = 'th08mp', recoveryToken = 'private-admission';
+    service.enterRoom(product, '1234', true);
+    const [socket] = sockets, id = identity.lobbyClientId(product);
+    const room = roomState(id, scenario === 'no instance' ? {} : {roomInstance: 'current_room', settingsVersion: 1});
+    const roomDirectory = {version: 1, ...(scenario !== 'old relay' && {recoveryToken})};
+    socket.open();
+    socket.message({type: 'state', room, roomDirectory});
+    if (scenario === 'running') socket.message({type: 'state', room: {...room, startSerial: 1, phase: 'running'}});
+    if (scenario === 'gone') socket.message({type: 'state', room: {...room, seats: [null, null]}});
+    if (scenario === 'offline') socket.message({type: 'state', room: {...room, seats: [{...room.seats[0], offline: true}, null]}});
+    assert.equal(JSON.stringify(service.getSnapshot()).includes(recoveryToken), false);
+    assert.equal([...session.values.values()].some(s => s.includes(recoveryToken)), false);
+    const requests = [], request = seat => requests.push(seat.recoveryToken);
+    service.onDisconnectedLeave(request);
+    assert.deepEqual(requests, [], 'live sockets already have normal Leave');
+    socket.close(scenario === 'replaced' ? 4008 : 1006);
+    if (scenario === 'pagehide') service.pageHide();
+    if (scenario === 'new room') service.enterRoom(product, '4321', true);
+    if (scenario === 'rejoin') {
+      clock.tick(700);
+      sockets[1].open();
+      sockets[1].message({type: 'state', room, roomDirectory: {version: 1, recoveryToken: 'rejoined'}});
+      socket.message({type: 'state', room, roomDirectory});
+      sockets[1].close(1006);
+    }
+    service.onDisconnectedLeave(request);
+    service.onDisconnectedLeave(request);
+    assert.deepEqual(requests, scenario === 'waiting' ? [recoveryToken] : scenario === 'rejoin' ? ['rejoined'] : [], scenario);
+    service.dispose();
+  }
+});
+
 async function joinedRoom(extra = {}) {
   const fixture = roomFixture(extra);
   fixture.service.enterRoom('th06mp', '1234', true);
@@ -1971,9 +2061,19 @@ test('room snapshots do not start a lobby, an already running round or an unadmi
   f.service.dispose();
 });
 
+// A seat change invalidates Ready. Each socket receives the new roster independently.
+function bothSeated(host, guest) {
+  const a = host.getSnapshot(), b = guest.getSnapshot();
+  return a.seat === 0 && b.seat === 1 && a.room?.seats[1] && b.room?.seats[0] &&
+    a.room.roomInstance === b.room.roomInstance && a.room.settingsVersion === b.room.settingsVersion;
+}
+
 async function withLocalRelay(exercise, env = {}) {
-  const relay = spawn(process.execPath, ['src/netplay-relay.mjs'], {
-    cwd: resolve(project, '../services/relay'),
+  const cwd = resolve(project, '../services/relay');
+  const entry = 'src/netplay-relay.mjs';
+  await access(resolve(cwd, entry));
+  const relay = spawn(process.execPath, [entry], {
+    cwd,
     windowsHide: true,
     stdio: ['ignore', 'pipe', 'pipe'],
     env: {
@@ -1984,12 +2084,14 @@ async function withLocalRelay(exercise, env = {}) {
       EAGLER_NETPLAY_STUN_URLS: '',
     },
   });
+  await once(relay, 'spawn');
   let log = '';
   const sockets = [], fixtures = [];
   const wait = async (predicate, label) => {
     const deadline = Date.now() + 5000;
     while (Date.now() < deadline) {
       if (predicate()) return;
+      if (relay.exitCode !== null || relay.signalCode !== null) throw Error(label + ': Relay stopped. ' + log);
       await new Promise((resolve) => setTimeout(resolve, 20));
     }
     throw Error(label + ': ' + log);
@@ -2021,22 +2123,29 @@ async function withLocalRelay(exercise, env = {}) {
   } finally {
     for (const f of fixtures) f.service.dispose();
     for (const socket of sockets) socket.terminate();
-    relay.kill();
-    if (relay.exitCode === null) await new Promise((resolve) => relay.once('exit', resolve));
+    if (relay.exitCode === null && relay.signalCode === null) {
+      const exit = once(relay, 'exit');
+      relay.kill();
+      await exit;
+    }
   }
 }
 
-for (const failure of ['one seat', 'both seats']) {
-  test(`a verified room can start again after a launch fails before the gameplay path opens (${failure})`,
+for (const [product, version, failure] of [
+  ['th08mp', hash, 'one seat'],
+  ['th08mp', hash, 'both seats'],
+  ['th09mp', null, 'one seat'],
+]) {
+  test(`a ${version ? 'verified' : 'versionless'} room can start again after a launch fails before the gameplay path opens (${failure})`,
     {timeout: 15000}, async () => {
       await withLocalRelay(async ({fixture, sockets, wait}) => {
-        const product = 'th08mp', launched = [[], []];
+        const launched = [[], []];
         let fail = true;
         async function join(seat) {
           const id = 'launch_failure_' + seat;
           const player = fixture({
             memberId: () => 'member_' + id,
-            prepareResources: async () => ({runtimeGeneration: hash}),
+            prepareResources: async () => version ? {runtimeGeneration: version} : undefined,
             async launch(context) {
               launched[seat].push(context);
               if (fail && (seat === 1 || failure === 'both seats')) throw Error('prepared iframe lost');
@@ -2051,6 +2160,7 @@ for (const failure of ['one seat', 'both seats']) {
           return player.service;
         }
         const players = [await join(0), await join(1)];
+        await wait(() => bothSeated(...players), 'both players seated');
         const host = () => players[0].getSnapshot();
         const instance = host().room.roomInstance;
         async function start() {
@@ -2080,7 +2190,7 @@ for (const failure of ['one seat', 'both seats']) {
     });
 }
 
-for (const change of ['retained', 'missing', 'substituted', 'rules']) {
+for (const change of ['retained', 'missing', 'missing after reconnect', 'substituted', 'rules']) {
   test(`an agreed room program is checked by both players before starting (${change})`, {timeout: 15000}, async () => {
     await withLocalRelay(async ({fixture, sockets, wait}) => {
       const product = 'th10mp', next = 'b'.repeat(64);
@@ -2103,7 +2213,7 @@ for (const change of ['retained', 'missing', 'substituted', 'rules']) {
             checks[seat].push(generation);
             if (seat === 1 && generation === hash) {
               await blocked;
-              if (change === 'missing') throw new Error('archived program unavailable');
+              if (change === 'missing' || change === 'missing after reconnect') throw new Error('archived program unavailable');
               if (change === 'substituted') return {runtimeGeneration: next};
             }
             return {runtimeGeneration: generation};
@@ -2119,14 +2229,25 @@ for (const change of ['retained', 'missing', 'substituted', 'rules']) {
         return service;
       }
       const host = await join(0), guest = await join(1);
+      await wait(() => bothSeated(host, guest), 'both players seated');
       const state = () => host.getSnapshot();
-      async function start() {
+      async function start(reconnect = false) {
         await host.toggleReady();
         await guest.toggleReady();
         await wait(() => state().canStart, 'both players ready');
+        if (reconnect) {
+          sockets[1].terminate();
+          await wait(() => !guest.getSnapshot().connected && state().room.seats[1]?.offline, 'guest offline');
+          guest.reconnect();
+          await wait(() => guest.getSnapshot().connected && state().canStart, 'same ready seat restored');
+          // Relay must have received the restored seat before the host starts.
+          const resumed = sockets.at(-1), pong = once(resumed, 'pong');
+          resumed.ping();
+          await pong;
+        }
         host.start();
       }
-      await start();
+      await start(change === 'missing after reconnect');
       published = next;
       const version = state().room.settingsVersion;
       await wait(() => checks.every(list => list.length) || launched.length, 'preflight');
@@ -2148,7 +2269,7 @@ for (const change of ['retained', 'missing', 'substituted', 'rules']) {
         assert.equal(state().startSerial, 0);
         assert.equal(launched.length, 0);
         assert.equal(state().room.phase, 'lobby');
-        assert.ok(sockets.every(socket => socket.readyState === WebSocket.OPEN));
+        assert.ok([sockets[0], sockets.at(-1)].every(socket => socket.readyState === WebSocket.OPEN));
         await start();
       }
       await wait(() => launched.length === 2, 'exactly one launch per player');
@@ -2475,7 +2596,7 @@ for (const stage of ['before', 'redeemed', 'old-closed', 'after']) for (const ac
       };
       const host = await join('host_9046', true), guest = await join('guest_9046');
       await guest.service.takeSeat(1);
-      await wait(() => guest.service.getSnapshot().seat === 1, 'guest seated');
+      await wait(() => bothSeated(host.service, guest.service), 'both players seated');
       await host.service.toggleReady();
       await guest.service.toggleReady();
       await wait(() => host.service.getSnapshot().canStart, 'players ready');
@@ -2534,6 +2655,52 @@ for (const stage of ['before', 'redeemed', 'old-closed', 'after']) for (const ac
   });
 }
 
+for (const timing of ['early', 'late', 'late with timeline']) {
+  test(`a TH09 viewer needs admission when the start and spectate request cross (${timing})`, {timeout: 15000}, async () => {
+    await withLocalRelay(async ({fixture, sockets, wait}) => {
+      const product = 'th09mp', code = '9038';
+      const join = async (id, created = false) => {
+        const f = fixture({memberId: () => 'member_' + id});
+        f.identity.retainLobbyClientId(product, id);
+        f.service.enterRoom(product, code, created);
+        await wait(() => f.service.getSnapshot().room?.synced, id + ' joined');
+        return f;
+      };
+      const host = await join('host_9038', true), guest = await join('guest_9038');
+      await guest.service.takeSeat(1);
+      await wait(() => bothSeated(host.service, guest.service), 'both players seated');
+      await host.service.toggleReady();
+      await guest.service.toggleReady();
+      await wait(() => host.service.getSnapshot().canStart, 'players ready');
+      const viewer = await join('viewer_9038'), socket = sockets.at(-1), messages = [];
+      socket.on('message', data => messages.push(JSON.parse(String(data))));
+      const launches = () => viewer.events.filter(([kind]) => kind === 'launch');
+      const request = async () => {
+        await viewer.service.spectate();
+        await wait(() => host.service.getSnapshot().room.spectators.length === 1, 'host sees the viewer');
+      };
+      if (timing === 'early') await request();
+      // The viewer still sees the lobby when the host starts.
+      socket.pause();
+      host.service.start();
+      await wait(() => host.service.getSnapshot().startSerial === 1, 'TH09 started');
+      if (timing !== 'early') await request();
+      socket.resume();
+      const signal = timing === 'early' ? 'start' : timing === 'late' ? 'spectator-waiting' : 'spectator-start';
+      await wait(() => messages.some(m => m.type === signal), signal);
+      await flush();
+      assert.equal(viewer.service.getSnapshot().spectatorRequested, true);
+      assert.equal(messages.find(m => m.type === 'start').room.spectatorCount, timing === 'early' ? 1 : 0);
+      assert.equal(launches().length, timing === 'late' ? 0 : 1);
+      if (timing !== 'late') {
+        const {snapshot, runtimeOptions} = launches()[0][1];
+        assert.equal(snapshot.room.spectators[0]?.clientId, 'viewer_9038');
+        assert.equal(runtimeOptions.netplaySpectator, true);
+      }
+    }, {EAGLER_NETPLAY_TH09_SPECTATOR_TIMELINE: timing === 'late with timeline' ? '1' : '0'});
+  });
+}
+
 test('live relay admission in flight cannot put a departing viewer back into the same TH09 run', {timeout: 15000}, async () => {
   await withLocalRelay(async ({fixture, sockets, wait}) => {
     const product = 'th09mp';
@@ -2549,7 +2716,7 @@ test('live relay admission in flight cannot put a departing viewer back into the
     };
     const host = await join('host_9035', true), guest = await join('guest_9035');
     await guest.service.takeSeat(1);
-    await wait(() => guest.service.getSnapshot().seat === 1, 'guest seated');
+    await wait(() => bothSeated(host.service, guest.service), 'both players seated');
     await host.service.toggleReady();
     await guest.service.toggleReady();
     await wait(() => host.service.getSnapshot().canStart, 'players ready');
@@ -2591,6 +2758,92 @@ test('live relay admission in flight cannot put a departing viewer back into the
     await wait(() => host.service.getSnapshot().room.seats[1]?.clientId === 'viewer_9035', 'viewer seated');
     assert.equal(host.service.getSnapshot().room.spectators.length, 0);
   }, {EAGLER_NETPLAY_TH09_SPECTATOR_TIMELINE: '1'});
+});
+
+for (const action of ['watching', 'stopped watching', 'took a seat']) {
+  test(`a TH08 viewer reconnects after the host switches to TH10 (${action})`, {timeout: 15000}, async () => {
+    await withLocalRelay(async ({fixture, sockets, wait}) => {
+      const product = 'th08mp', code = '8037', id = 'viewer_8037';
+      const host = fixture(), viewer = fixture({memberId: () => 'member_8037'});
+      const room = () => host.service.getSnapshot().room;
+      const state = () => viewer.service.getSnapshot();
+      const watching = () => room().spectators.some(s => s.clientId === id);
+      // Once the invite has settled, only the new route carries the spectator intent.
+      for (const f of [host, viewer]) f.ports.routes.switchProduct = input => {
+        const invite = {g: input.product, r: input.code, f: input.fromDirectory};
+        if (input.spectator) Object.assign(invite, {a: 'join', s: true});
+        f.service.restoreInvite('https://launcher.invalid/?j=' + owner.encodeRoomInvite(invite));
+      };
+      viewer.identity.retainLobbyClientId(product, id);
+      host.service.enterRoom(product, code, true);
+      await wait(() => room()?.seats?.[0], 'host seated');
+      const instance = room().roomInstance;
+      viewer.service.enterRoom(product, code, false);
+      await wait(() => state().room?.synced, 'viewer joined');
+      await viewer.service.spectate();
+      await wait(() => watching() && state().room.spectators.length, 'watching TH08');
+      if (action === 'stopped watching') {
+        await viewer.service.leaveSpectator();
+        await wait(() => !watching(), 'voluntary departure');
+      } else if (action === 'took a seat') {
+        sockets[1].pause();
+        await viewer.service.takeSeat(1);
+        await wait(() => room().seats[1]?.clientId === id, 'seat claimed before disconnect');
+        assert.equal(state().spectatorRequested, true, 'seat reply still in transit');
+      }
+      sockets[1].terminate();
+      sockets[1].resume();
+      await wait(() => !state().connected && !watching(), 'viewer disconnected');
+      host.service.switchProduct('th10mp');
+      await wait(() => host.service.getSnapshot().product === 'th10mp' && room()?.seats?.[0], 'TH10 host');
+      viewer.service.reconnect();
+      await wait(() => state().product === 'th10mp' && state().room?.synced, 'follow same room to TH10');
+      // Wait for any role change to reach Relay before checking both rosters.
+      const resumed = sockets.at(-1), pong = once(resumed, 'pong');
+      resumed.ping();
+      await pong;
+      host.service.setRoomSettings({visibility: 'private'});
+      await wait(() => state().room.visibility === 'private', 'updated TH10 roster');
+      assert.equal(state().room.roomInstance, instance);
+      assert.equal(watching(), action === 'watching');
+      assert.equal(state().spectatorRequested, action === 'watching');
+      assert.equal(state().seat, action === 'took a seat' ? 1 : null);
+      assert.equal(room().seats[1]?.clientId, action === 'took a seat' ? id : undefined);
+    });
+  });
+}
+
+test('a fresh TH08 spectator invite can replace a former seat in the redirected TH10 room', {timeout: 15000}, async () => {
+  await withLocalRelay(async ({fixture, sockets, wait}) => {
+    const host = fixture(), guest = fixture({memberId: () => 'member_8039'});
+    const room = () => host.service.getSnapshot().room;
+    host.service.enterRoom('th10mp', '8039', true);
+    await wait(() => room()?.seats?.[0], 'host seated');
+    for (const game of ['th08mp', 'th10mp']) guest.identity.retainLobbyClientId(game, 'viewer_8039');
+    guest.service.enterRoom('th10mp', '8039', false);
+    await wait(() => guest.service.getSnapshot().room?.synced, 'guest joined');
+    await guest.service.takeSeat(1);
+    await wait(() => guest.service.getSnapshot().seat === 1, 'guest seated');
+    guest.service.dispose();
+    await wait(() => room().seats[1]?.offline, 'seat held during page change');
+
+    const viewer = fixture({identity: guest.identity, memberId: guest.ports.memberId});
+    const invite = g => 'https://launcher.invalid/?j=' + owner.encodeRoomInvite({g, r: '8039', f: true, a: 'join', s: true});
+    // The old invitation has not settled yet, so the route retains its spectator flag.
+    viewer.ports.routes.switchProduct = ({product}) => viewer.service.restoreInvite(invite(product));
+    viewer.service.restoreInvite(invite('th08mp'));
+    const state = () => viewer.service.getSnapshot();
+    await wait(() => state().product === 'th10mp' && state().room?.synced, 'invite followed');
+    const socket = sockets.at(-1), pong = once(socket, 'pong');
+    socket.ping();
+    await pong;
+    host.service.setRoomSettings({visibility: 'private'});
+    await wait(() => state().room.visibility === 'private', 'updated TH10 roster');
+    assert.equal(state().spectatorRequested, true);
+    assert.equal(state().seat, null);
+    assert.equal(room().seats[1], null);
+    assert.equal(room().spectators[0]?.clientId, 'viewer_8039');
+  });
 });
 
 for (const destination of ['th08mp', 'th10mp']) test('a saved participant cannot take a seat in a replacement room (' + destination + ')', {timeout: 15000}, async () => {
@@ -3673,6 +3926,21 @@ test('rapid loadout changes ignore stale snapshots and cannot ready/start until 
   f.service.dispose();
 });
 
+test('only legacy rooms can start a viewer without a spectator roster', async () => {
+  for (const roomInstance of [undefined, 'current_room']) {
+    const f = roomFixture();
+    const invite = owner.encodeRoomInvite({g: 'th09mp', r: '1234', a: 'join', s: true});
+    f.service.restoreInvite('https://launcher.invalid/?j=' + invite);
+    const socket = f.sockets[0];
+    socket.open();
+    const room = roomState('host', {roomInstance, spectators: undefined, phase: 'starting', startSerial: 1});
+    socket.message({type: 'start', serial: 1, room});
+    await flush();
+    assert.equal(f.events.some(([kind]) => kind === 'launch'), !roomInstance);
+    f.service.dispose();
+  }
+});
+
 test('TH09 spectator invite joins without seating and waits for authoritative spectator-start', async () => {
   const f = roomFixture();
   const invite = owner.encodeRoomInvite({ g: 'th09mp', r: '1234', f: true, a: 'join', s: true });
@@ -4159,6 +4427,7 @@ test('Web replay receipts stay with their Relay duel when room, run and start ar
           if (seat) await player.takeSeat(seat);
           await wait(() => player.getSnapshot().seat === seat && player.getSnapshot().preparation?.status === 'ready', 'seat ready');
         }
+        await wait(() => bothSeated(...players), 'both players seated');
         for (const player of players) await player.toggleReady();
         await wait(() => players[0].getSnapshot().canStart, 'both ready');
         players[0].start();
@@ -4195,6 +4464,12 @@ test('Web replay receipts stay with their Relay duel when room, run and start ar
           assert.notEqual(room.competitionDuelId, previous.room.competitionDuelId);
           assert.notEqual(scope, previous.scope);
           capture(99, previous.scope);
+          // Old games echo only the public session. It is now ambiguous.
+          capture(98);
+        } else {
+          // The first room is the only known owner of this session.
+          capture(id);
+          capture(97, scope);
         }
         capture(id, scope);
         capture(id, scope);
@@ -4276,7 +4551,7 @@ test('TH19 live relay settles matching reports from both Web seats, including a 
     const host = await join('host_1935', true), guest = await join('guest_1935', false);
     const players = [host, guest];
     await guest.service.takeSeat(1);
-    await wait(() => guest.service.getSnapshot().seat === 1, 'guest seated');
+    await wait(() => bothSeated(host.service, guest.service), 'both players seated');
     for (const player of players) await player.service.toggleReady();
     await wait(() => host.service.getSnapshot().canStart, 'both players ready');
     host.service.start();

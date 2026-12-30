@@ -15,11 +15,25 @@ void AttachNativeRoomChat(netplay::RoomHost& host, std::string font, RoomChatLay
                           Netplay::NativeRoomTransport* routes = nullptr);
 // Updated from the active player session, independent of lobby availability.
 void SetWaitingForPeer(bool waiting);
+// A local recording warning is independent of chat and is never broadcast.
+void PreviewFullReplaySlots(const std::string& fallbackFont);
+void SetRoomReplaySlotsFull(bool full, const std::string& fallbackFont = {}, bool results = false);
+// The Android HUD is linked independently of the game's touch configuration.
+void PreviewFullReplaySlots(const std::string& fallbackFont, int locale);
+void SetRoomReplaySlotsFull(bool full, const std::string& fallbackFont, bool results, int locale);
+// A temporary reservation does not mean there are 99 recordings to delete.
+void SetRoomReplaySlotsBusy(const std::string& fallbackFont, bool results, int locale = -1);
+// Local, display only. Manual slots are zero based (0..24). Pass -1 to
+// dismiss either notice. Errors replace the question and expire on their own.
+void SetReplayOverwrite(int slot, const std::string& fallbackFont = {}, int locale = -1);
+void ShowReplaySaveError(int slot, bool changed, const std::string& fallbackFont = {}, int locale = -1);
 void SetRoomMatchStats(std::optional<MatchStats> stats);
 void ClearRoomPeerLinks();
 void SetRoomPeerLink(unsigned remoteSeat, PeerHudStatus status, std::optional<unsigned> lossPermille);
 void DetachRoomChat();
 void DrawRoomHud(SDL_Window* window, int x, int y, int width, int height);
+// Touch settings can cover the warning. Continue drawing the rest of the HUD.
+void DrawRoomHud(SDL_Window* window, int x, int y, int width, int height, bool showReplayWarning);
 bool HandleRoomChatEvent(const SDL_Event& event);
 #ifdef EAGLER_WEB_ROOM_HUD
 bool RoomChatExpanded();

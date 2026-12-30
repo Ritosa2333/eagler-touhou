@@ -1,6 +1,6 @@
 # 六组怎样把现有作品迁到三端
 
-[目标架构](design/runtime.md) | [目录、命名和测试](design/runtime.md#共享代码归属) | [贡献指南](../CONTRIBUTING.md) | [协作 PR](https://github.com/Ritosa2333/eagler-touhou/pull/343)
+[各组必读](#各组必读) | [验收与进度](design/acceptance.md) | [目标架构](design/runtime.md) | [目录、命名和测试](design/runtime.md#共享代码归属) | [贡献指南](../CONTRIBUTING.md) | [协作 PR](https://github.com/Ritosa2333/eagler-touhou/pull/343)
 
 每组负责一项跨作品的工作，再带一组作品走完迁移。比如 th12 有新的手柄问题，丁用 th12 复现。若另一作也需要同一修复，乙负责在公共输入处改一次，丁接回验证。不要在两个作品目录各修一遍。
 
@@ -19,9 +19,26 @@
 
 每作交 Web、Windows、Android。th143、th16、th20、thsss 在本轮只交普通，其余各交普通和多人。共 23 作、42 个模式、126 项。以[构建配方](../tools/ports/runtime-builds.json)的 `normal` 和 `multiplayer` 对账。开发、外接、仅导入、历史和 Linux 入口另查实际影响，不借机扩大对外发行。hsob 的导入和文件管理继续验证。
 
+## 各组必读
+
+先读[运行边界](design/runtime.md)和[联机规则](design/netplay.md)。所有组看 [A 宿主怎样调用游戏](design/atlas-host.md#a-宿主怎样调用游戏)、[O 迁移顺序与撤旧](design/atlas-release.md#o-迁移顺序与撤旧)、[T 从正式入口验游戏](design/atlas-game.md#t-从正式入口验游戏)。A 认清谁调用谁，O 判断何时可撤旧，T 判断检查是否验到了实际行为。再读本组要交付的图。接到别组的改动时，对照复验列找出交给自己的那一行。
+
+| 组 | 还要读完哪些图 | 另在哪些图接收结果 | 交付项 | 复验项 |
+| --- | --- | --- | ---: | ---: |
+| 甲 | [F](design/atlas-host.md#f-启动失败与恢复)、[H](design/atlas-session.md#h-确认与外部效果)、[I](design/atlas-release.md#i-安装与分端发行)、[N](design/atlas-release.md#n-局中换版)、[P](design/atlas-session.md#p-失联退局与回座)、[Q](design/atlas-session.md#q-换线与传输) | [C](design/atlas-game.md#c-换关和重开)、[D](design/atlas-game.md#d-谁能改状态)、[E](design/atlas-game.md#e-录像同槽换片)、[G](design/atlas-host.md#g-普通时钟和游戏步)、[J](design/atlas-host.md#j-输入触控与焦点)、[L](design/atlas-host.md#l-发声与设备供数)、[M](design/atlas-host.md#m-设置生效与保存)、[U](design/atlas-release.md#u-改动影响与验包) | 24 | 31 |
+| 乙 | [F](design/atlas-host.md#f-启动失败与恢复)、[G](design/atlas-host.md#g-普通时钟和游戏步)、[I](design/atlas-release.md#i-安装与分端发行)、[J](design/atlas-host.md#j-输入触控与焦点)、[K](design/atlas-host.md#k-步内绘制与呈现)、[L](design/atlas-host.md#l-发声与设备供数)、[M](design/atlas-host.md#m-设置生效与保存) | [B](design/atlas-game.md#b-单人独立交付)、[H](design/atlas-session.md#h-确认与外部效果)、[N](design/atlas-release.md#n-局中换版)、[P](design/atlas-session.md#p-失联退局与回座)、[S](design/atlas-session.md#s-两次纠正如何交叠)、[U](design/atlas-release.md#u-改动影响与验包) | 27 | 19 |
+| 丙 | [C](design/atlas-game.md#c-换关和重开)、[D](design/atlas-game.md#d-谁能改状态)、[E](design/atlas-game.md#e-录像同槽换片)、[G](design/atlas-host.md#g-普通时钟和游戏步)、[H](design/atlas-session.md#h-确认与外部效果)、[I](design/atlas-release.md#i-安装与分端发行)、[J](design/atlas-host.md#j-输入触控与焦点)、[K](design/atlas-host.md#k-步内绘制与呈现) | [B](design/atlas-game.md#b-单人独立交付)、[F](design/atlas-host.md#f-启动失败与恢复)、[L](design/atlas-host.md#l-发声与设备供数)、[M](design/atlas-host.md#m-设置生效与保存)、[P](design/atlas-session.md#p-失联退局与回座)、[S](design/atlas-session.md#s-两次纠正如何交叠) | 30 | 19 |
+| 丁 | [B](design/atlas-game.md#b-单人独立交付)、[Q](design/atlas-session.md#q-换线与传输)、[R](design/atlas-game.md#r-换核心与道具归属)、[U](design/atlas-release.md#u-改动影响与验包) | [C](design/atlas-game.md#c-换关和重开)、[D](design/atlas-game.md#d-谁能改状态)、[E](design/atlas-game.md#e-录像同槽换片)、[F](design/atlas-host.md#f-启动失败与恢复)、[H](design/atlas-session.md#h-确认与外部效果)、[I](design/atlas-release.md#i-安装与分端发行)、[K](design/atlas-host.md#k-步内绘制与呈现)、[M](design/atlas-host.md#m-设置生效与保存)、[P](design/atlas-session.md#p-失联退局与回座)、[S](design/atlas-session.md#s-两次纠正如何交叠) | 21 | 23 |
+| 戊 | [B](design/atlas-game.md#b-单人独立交付)、[I](design/atlas-release.md#i-安装与分端发行)、[N](design/atlas-release.md#n-局中换版)、[U](design/atlas-release.md#u-改动影响与验包) | [Q](design/atlas-session.md#q-换线与传输) | 11 | 10 |
+| 己 | [G](design/atlas-host.md#g-普通时钟和游戏步)、[H](design/atlas-session.md#h-确认与外部效果)、[L](design/atlas-host.md#l-发声与设备供数)、[P](design/atlas-session.md#p-失联退局与回座)、[Q](design/atlas-session.md#q-换线与传输)、[R](design/atlas-game.md#r-换核心与道具归属)、[S](design/atlas-session.md#s-两次纠正如何交叠) | [B](design/atlas-game.md#b-单人独立交付)、[C](design/atlas-game.md#c-换关和重开)、[D](design/atlas-game.md#d-谁能改状态)、[E](design/atlas-game.md#e-录像同槽换片)、[J](design/atlas-host.md#j-输入触控与焦点)、[K](design/atlas-host.md#k-步内绘制与呈现)、[N](design/atlas-release.md#n-局中换版) | 21 | 32 |
+
+每张图下面都有输入、反例、通过条件和交接人。例如 G2 由乙交付，甲用 th10 停 100 毫秒，重复同一时刻，再等一个周期，核三次实际逻辑步数。计数指检查范围，不能用来比工时。每组仍对自己作品在三端的完整交付负责。
+
+从[进度汇报](design/acceptance.md#进度怎么报)取本组清单。也可查[验收范围](design/acceptance.md)、[177 项玩家和开发动作](../archive/architecture-20261230/cases.md)和[本轮验收](../archive/architecture-20261230/README.md#本轮验收)。按交付项、三端位置、联机合验和维护演练分别汇报。已交样本能覆盖本次真实差异的才可沿用。
+
 ## 每组先做什么，接着交什么
 
-先读[运行边界](design/runtime.md)和[联机规则](design/netplay.md)。玩家帮助随版本发布。旧测试、帮助里的操作和现有代码可能描述不同版本，不能凭哪份好找就决定下一作的规则。
+玩家帮助随版本发布。旧测试、帮助里的操作和现有代码可能描述不同版本，不能凭哪份好找就决定下一作的规则。
 
 先查下面的场景在当前分支已经做到哪一步。已交付的接着验证，缺口才需要实施。每笔交一项可以独立复现、验证和撤回的结果，接收方用同一输入核对最终效果。
 
@@ -90,8 +107,6 @@
 
 ## 交回和完成
 
-每笔交基线、提交、使用者、改前和改后结果、刻意破坏的反例、未验范围与退路。公共接口只在一处接回，其他组交调用增量。需要改变玩法、交互或越界修改时按 [Agent 协作](../AGENTS.md) 提出，继续做独立部分。任何一组换人都交最后的提交、未推差异、下一步命令和缺口。
+按[复验与汇报方法](design/acceptance.md#怎么交给下一组)交基线、提交、使用者、改前改后结果、反例、未验范围与退路。公共接口只在一处接回，其他组交调用增量。需要改变玩法、交互或越界修改时按 [Agent 协作](../AGENTS.md) 提出，继续做独立部分。任何一组换人都交最后的提交、未推差异、下一步命令和缺口。
 
-逐端核实际程序与资源、第一帧、一次游玩、退出再进、升级失败后旧版可用。Web 另验离线和旧局换版。Windows 验独立及启动器。Android 用安装包和真机。多人再验对端、迟到观战、断线、结算和重开。缺设备或真实素材就保留未验。
-
-最后由戊演示加一作只接独有部分，乙演示为可移植核心加端不改玩法，丁演示替换 th07 核心沿用通信、触控、设置和测试，己演示公共规则及其判据各改一处、所有消费者生效且撤回有效。丙复核文件和外部效果，甲核全表。
+逐端按[成品验收](design/acceptance.md#一格怎么验)交付。多人补[联机故障和组合](design/acceptance.md#联机有哪些反例)。最后做[四项维护演练](design/acceptance.md#四项维护演练)。丙复核文件和外部效果，甲核全表。

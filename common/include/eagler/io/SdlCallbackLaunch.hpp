@@ -21,7 +21,12 @@ struct SdlCallbackLaunch {
         return {text.begin(), text.end()};
     }
 
-    bool Parse(int argc, char** argv) {
+    // A language-scoped launcher passes the parent in --save. Without
+    // --save-language the caller has already selected the final directory.
+    enum class SaveScope { Direct, Language };
+
+    bool Parse(int argc, char** argv, SaveScope scope = SaveScope::Direct) {
+        std::string_view saveLanguage;
         for (int i = 1; i < argc; ++i) {
             const std::string_view key(argv[i]);
             if (key == "--no-music") noMusic = true;
@@ -30,7 +35,11 @@ struct SdlCallbackLaunch {
             else if (key == "--limit-presentation-to-60") limit60 = true;
             else if (key == "--launcher-room") launcherRoom = true;
             else if (key == "--room-generation") generation = true;
-            else if (key == "--room-json") {
+            else if (scope == SaveScope::Language && key == "--save-language") {
+                if (++i == argc || !saveLanguage.empty()) return false;
+                saveLanguage = argv[i];
+                if (saveLanguage != "jp" && saveLanguage != "chs") return false;
+            } else if (key == "--room-json") {
                 if (++i == argc || roomJson || !*argv[i]) return false;
                 roomJson = argv[i];
             } else {
@@ -52,8 +61,9 @@ struct SdlCallbackLaunch {
             }
         }
         if (generation) return argc == 2;
-        return !archive.empty() && !save.empty() && !content.empty() &&
-            !(launcherRoom && roomJson) && presentation::SelectLinkedGlesDriver();
+        if (archive.empty() || save.empty() || content.empty() || (launcherRoom && roomJson)) return false;
+        if (!saveLanguage.empty()) save.append(saveLanguage).push_back('/');
+        return presentation::SelectLinkedGlesDriver();
     }
 
     std::string Resource(std::string_view name) const {

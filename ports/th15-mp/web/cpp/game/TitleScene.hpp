@@ -24,6 +24,7 @@ struct TitleScenePlatform:TitleFramePlatform,TitleResumeServices,TitleOptionsSer
 class TitleScene final:private TitleFrameServices {
 public:
  TitleState state;ReplayCatalog catalog;ReplayRecording* live=nullptr;i32 saved_replay_selection=0;std::string error;
+ std::array<std::string,25>& room_replay_files(){return replay_save.room_files.emplace();}
 private:
  SessionState& progress;PlayerLifeSession& player;RecordStore& records;AnmManager& animations;TitleScenePlatform& host;FrameScheduler& scheduler;TitleSceneResources resources;TitleFrameInput input;u32 gamepad_buttons=0;i32 numbered_chapter=0;
  std::unique_ptr<Manual> manual;std::unique_ptr<TitleManualMenu> manual_menu;FrameCallback manual_callback;

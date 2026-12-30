@@ -8,6 +8,8 @@ import 'package:touhouonline/features/lobby/domain/lobby_models.dart';
 import 'package:touhouonline/features/lobby/domain/lobby_repository.dart';
 import 'package:touhouonline/features/lobby/presentation/lobby_state.dart';
 
+part 'lobby_membership.dart';
+
 /// Owns the directory lifecycle: manifest, Relay failover, refresh pacing,
 /// product filtering and membership release. Sockets stay behind
 /// [LobbyRepository].
@@ -26,6 +28,7 @@ class LobbyController extends ChangeNotifier {
   final Map<String, Game> _catalog;
   String? _member;
   static const _readLimit = Duration(seconds: 12);
+  static const _releaseLimit = Duration(seconds: 8);
   // The Relay accepts one directory refresh per 150 ms on a socket.
   static const _refreshDelay = Duration(milliseconds: 180);
   static const _pageLimit = 200;
@@ -49,6 +52,7 @@ class LobbyController extends ChangeNotifier {
   LobbyMembership? _releasingMembership;
   Completer<LobbyReleaseResult>? _releaseReply;
   Timer? _releaseDeadline;
+  _PendingDeparture? _pendingDeparture;
 
   late final availableGameIds = ValueNotifier<Set<String>>(
     Set.unmodifiable(_catalog.values.map((game) => game.id)),
@@ -101,6 +105,7 @@ class LobbyController extends ChangeNotifier {
   }
 
   Future<LobbyReleaseResult> releaseMembership() async {
+    cancelPendingDeparture();
     final channel = _channel;
     final membership = _listing.membership;
     if (!canReleaseMembership || channel == null || membership == null) {
@@ -108,7 +113,7 @@ class LobbyController extends ChangeNotifier {
     }
     final reply = _releaseReply = Completer<LobbyReleaseResult>();
     _releasingMembership = membership;
-    _releaseDeadline = Timer(const Duration(seconds: 8), () {
+    _releaseDeadline = Timer(_releaseLimit, () {
       _finishRelease(LobbyReleaseResult.unconfirmed);
       notifyListeners();
     });
@@ -128,39 +133,6 @@ class LobbyController extends ChangeNotifier {
     final reply = _releaseReply;
     _releaseReply = null;
     reply?.complete(result);
-  }
-
-  bool _receiveMembership(Map<String, dynamic> directory) {
-    final previous = (_listing.membership, _listing.supportsMembershipRelease);
-    final active = directory['mine'];
-    final membership = switch (active) {
-      {'product': final String product, 'code': final String code}
-          when multiplayerProductFormat.hasMatch(product) &&
-              validRoomCode(code) =>
-        (
-          product: product,
-          code: code,
-          token: switch (active['recoveryToken']) {
-            final String token when memberIdFormat.hasMatch(token) => token,
-            _ => null,
-          },
-        ),
-      _ => null,
-    };
-    final supported = directory['membershipRecovery'] == true;
-    _listing = _listing.copyWith(
-      membership: () => membership,
-      supportsMembershipRelease: supported,
-    );
-    final requested = _releasingMembership;
-    if (requested != null && membership != requested) {
-      _finishRelease(
-        membership == null
-            ? LobbyReleaseResult.released
-            : LobbyReleaseResult.changed,
-      );
-    }
-    return previous != (membership, supported);
   }
 
   String get _requestedProduct => _allGamesCapped
@@ -382,6 +354,7 @@ class LobbyController extends ChangeNotifier {
   }
 
   void _disconnect() {
+    cancelPendingDeparture();
     _deadline?.cancel();
     _retry?.cancel();
     _finishRelease(LobbyReleaseResult.unconfirmed);

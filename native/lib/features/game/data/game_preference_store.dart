@@ -19,6 +19,11 @@ class GamePreferenceStore {
   final bool touchByDefault;
   Future<void>? _tail;
 
+  // Settings can stay open while a game exits or the next launch recovers a
+  // receipt. Let each page read its own profile after the write succeeds.
+  final _volumeRevision = ValueNotifier(0);
+  Listenable get volumeReceipts => _volumeRevision;
+
   // Both modes may update one record. Serialize the read/modify/write, including
   // late receipts from a game that was already running when the user edited it.
   Future<T> _run<T>(Future<T> Function() action) {
@@ -200,9 +205,13 @@ class GamePreferenceStore {
       }
       if (volume != null ||
           keys.any((key) => !GameSettingScope.deviceKeys.contains(key))) {
-        await _storage.setString(GameSettingScope.global, jsonEncode(shared));
+        await _storage.commitString(
+          GameSettingScope.global,
+          jsonEncode(shared),
+        );
       }
     }
+    if (volume != null && keys.isNotEmpty) _volumeRevision.value++;
     return resolve();
   }
 }

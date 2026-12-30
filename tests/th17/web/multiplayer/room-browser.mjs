@@ -4,6 +4,7 @@ import {createServer} from 'node:http';
 import {readFile,mkdir,writeFile} from 'node:fs/promises';
 import {resolve,dirname,extname,sep} from 'node:path';
 import {launchBrowser} from '../../../../tools/browser/launch.mjs';
+import {assertSaveMount,supportsTemporarySave} from '../../../runtime/room-save-fixture.mjs';
 import {checkDirectInput} from '../direct-input-browser.mjs';
 
 const repo=resolve(import.meta.dirname,'../../../..');
@@ -41,6 +42,7 @@ const verifyGhost=process.argv.includes('--ghost-revive');
 const challenge=process.argv.includes('--challenge');
 const spectatorState=words=>challenge?[...words.slice(0,39),...words.slice(51)]:words;
 const independent=process.argv.includes('--independent-pages');
+const temporaryGuests=await supportsTemporarySave(runtime);
 const cpuProfile=process.argv.includes('--cpu-profile');
 const traceGaps=process.argv.includes('--trace-gaps');
 const tracePhases=process.argv.includes('--trace-phases');
@@ -177,7 +179,7 @@ const lobby=(socket,message,match)=>new Promise((resolveLobby,reject)=>{
 const html=`<!doctype html><style>body{display:flex;margin:0}iframe{width:640px;height:480px;border:0}</style><script>
 window.events=[];window.ready=new Set();window.__eaglerPrepareManagedRuntimeDataV1=async()=>({buffer:await(await fetch('/game.dat')).arrayBuffer()});
 addEventListener('message',e=>{if(e.origin!==location.origin||e.data?.protocol!=='eagler-touhou/1')return;events.push(e.data);if(e.data.event==='ready')ready.add(e.data.epoch);});
-window.addRuntime=seat=>{const frame=document.createElement('iframe');frame.id='p'+seat;frame.src='/runtime/th17.html?hosted=1&managedData=1&runtimeEpoch='+(seat+1);document.body.append(frame);};
+window.addRuntime=(seat,temporary)=>{const frame=document.createElement('iframe');frame.id='p'+seat;frame.src='/runtime/th17.html?hosted=1&managedData=1&runtimeEpoch='+(seat+1)+(temporary?'&temporarySave=1':'');document.body.append(frame);};
 window.rpc=(seat,command,fields={})=>new Promise((resolve,reject)=>{
  const frame=document.getElementById('p'+seat),request=crypto.randomUUID(),timer=setTimeout(()=>{removeEventListener('message',receive);reject(Error(command+' timeout'));},30000);
  function receive(e){if(e.source===frame.contentWindow&&e.data?.request===request){clearTimeout(timer);removeEventListener('message',receive);e.data.ok?resolve(e.data):reject(Error(e.data.error));}}
@@ -197,6 +199,11 @@ window.startRuntime=async seat=>{
  await rpc(seat,'launch');
 };
 </script>`;
+async function openRuntime(page,seat,temporary=false){
+ await page.evaluate(({seat,temporary})=>addRuntime(seat,temporary),{seat,temporary});
+ await page.waitForFunction(epoch=>ready.has(epoch),seat+1,{timeout:45000});
+ if(temporaryGuests)assertSaveMount(await page.evaluate(epoch=>events.find(e=>e.event==='ready'&&e.epoch===epoch),seat+1),temporary);
+}
 const server=createServer(async(req,res)=>{
  try{
   const path=new URL(req.url,'http://localhost').pathname;
@@ -322,8 +329,7 @@ try{
    }
    await Promise.all(pages.map(current=>current.goto('http://127.0.0.1:'+server.address().port)));
    for(let seat=0;seat<seats;seat++){
-    await pageFor(seat).evaluate(seat=>addRuntime(seat),seat);
-    await pageFor(seat).waitForFunction(epoch=>ready.has(epoch),seat+1,{timeout:45000});
+    await openRuntime(pageFor(seat),seat,temporaryGuests&&!independent&&seat>0);
    }
    if(fixtureStage||liveExtra||fixtureCancelFrame||predictTouch||budgetTouch)for(const frame of pages.flatMap(current=>current.frames().filter(frame=>frame.url().includes('/runtime/'))))
     await frame.evaluate(({stage,liveExtra,cancelFrame,cancelEnd,cancelMinimum,predictTouch,budgetTouch,touchWindow})=>{
@@ -709,8 +715,7 @@ try{
     const view=await context.newPage();
     view.on('pageerror',error=>errors.push(error.message));
     await view.goto('http://127.0.0.1:'+server.address().port);
-    await view.evaluate(seat=>addRuntime(seat),seat);
-    await view.waitForFunction(epoch=>ready.has(epoch),seat+1,{timeout:45000});
+    await openRuntime(view,seat);
     const frame=view.frames().at(-1);
     await view.evaluate(seat=>startRuntime(seat),seat);
     if(challenge)assert.equal(await frame.evaluate(seat=>Module._th17_room_fixture_ghost(seat),seats-1),1);
@@ -1102,14 +1107,20 @@ try{
    else await page.screenshot({path:resolve(out,seats+'p.png')});
    console.log(seats+' players, '+agreed.length+' matching confirmed frames, '+diagnostics.map(item=>item.corrections).join('/')+' corrections');
    if(verifyReplay){
-    const replay=await frames[0].evaluate(()=>{
-     if(!Module._th17_mp_replay_save())throw Error('Native Replay save failed');
+    // Sync already saves the native replay and waits for its persistent write.
+    if(temporaryGuests)await page.evaluate(()=>rpc(0,'sync'));
+    const replay=await frames[0].evaluate(synced=>{
+     if(!synced&&!Module._th17_mp_replay_save())throw Error('Native Replay save failed');
      return Array.from(FS.readFile('/savesth17mp/replay/th17mp_01.rpy'));
-    });
+    },temporaryGuests);
     await Promise.all(frames.map(frame=>frame.evaluate(()=>Module._th17_loop_stop())));
-    await page.evaluate(seats=>addRuntime(seats),seats);
-    await page.waitForFunction(epoch=>ready.has(epoch),seats+1,{timeout:45000});
+    // Importing the replay requires a writer. Release the finished game first.
+    if(temporaryGuests)await page.evaluate(()=>document.querySelectorAll('iframe').forEach(frame=>frame.remove()));
+    await openRuntime(page,seats);
     const viewer=page.frames().at(-1),path='replay/th17mp_98.rpy';
+    if(temporaryGuests)assert.deepEqual(await viewer.evaluate(()=>
+     FS.readdir('/savesth17mp/replay').filter(name=>/\.rpyx?$/i.test(name))),
+     ['th17mp_01.rpy'],'the new writer must see exactly one recording before import');
     await page.evaluate(async({seat,path,bytes})=>{
      await rpc(seat,'configure',{music:'none',language:'ja',options:{replayViewer:true,renderScale:1},
       sharedResources:['/msgothic.ttc','/unifont.otf'].map(path=>({path,url:path}))});

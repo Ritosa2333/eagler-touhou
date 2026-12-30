@@ -4,7 +4,7 @@ import {
   touchLayoutControlNames,
   type TouchLayoutProfile,
 } from '../../src/launcher/touch-layout-model.mts';
-import { effectiveControlScale, effectivePlacement } from '../components/settings/touch-layout-geometry';
+import { effectiveControlScale, effectivePlacement, fitJoystickDefaults } from '../components/settings/touch-layout-geometry';
 import { createPlayerTouch } from './player-touch';
 import { createPlayerKeyboard } from './player-keyboard';
 import { createPlayerGamepad } from './player-gamepad';
@@ -189,6 +189,7 @@ export function applySavedPlayerTouchLayout(
     for (const { node } of controls)
       for (const property of ['--touch-layout-x', '--touch-layout-y', '--touch-layout-scale', 'z-index'])
         node.style.removeProperty(property);
+    fitJoystickDefaults(player, safe.getBoundingClientRect());
     return;
   }
   const hostRect = player.getBoundingClientRect(),

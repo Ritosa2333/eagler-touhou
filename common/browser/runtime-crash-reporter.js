@@ -121,13 +121,16 @@
     if (encoder.encode(data).length > limit) throw new Error('反馈附件超过 256 KiB，请下载完整报告后联系维护者。');
     return data;
   }
+  const displayedReports = new WeakMap();
   function hostUI(target) {
     if (target.__eaglerCrashReportHostV1) return target.__eaglerCrashReportHostV1;
     // Standalone games already own their native error surface.
     return {show(value) {
       const element = document.querySelector('#error,#notice');
       if (element) {
-        element.textContent = value.errors.map(e => e.error.stack || e.error.message).join('\n\n');
+        const text = value.errors.map(e => e.error.stack || e.error.message).join('\n\n');
+        displayedReports.set(element, text);
+        element.textContent = text;
         element.hidden = false;
       }
     }};
@@ -230,7 +233,16 @@
   if (onDemand) return;
   function observe() {
     for(const element of document.querySelectorAll('#error,#notice')) {
-      const check=()=>{const message=element.textContent.trim();if(message&&!element.hasAttribute('data-crash-reported')&&(element.id==='error'||/^运行中断[：:]/.test(message)))fatal(new Error(message),{source:'native-fatal'});};
+      const check=()=>{
+        // A script failure can render here even before DOMContentLoaded.
+        // Ignore our own output without silencing later native errors.
+        const text = element.textContent;
+        if (text === displayedReports.get(element)) return;
+        displayedReports.delete(element);
+        const message = text.trim();
+        if (message && !element.hasAttribute('data-crash-reported') && (element.id === 'error' || /^运行中断[：:]/.test(message)))
+          fatal(new Error(message), {source:'native-fatal'});
+      };
       new MutationObserver(check).observe(element,{childList:true,subtree:true,characterData:true});check();
     }
     document.querySelector('canvas')?.addEventListener('webglcontextlost',()=>fatal(new Error('WebGL 图形上下文丢失'),{source:'webgl-context-lost'}));

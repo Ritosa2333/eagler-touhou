@@ -422,7 +422,8 @@ function PlayerUtilities({
   const spectating = session.getPlayerMode() === 'spectator';
   const inRoom = navigation.roomCode !== null;
   const fullscreen = session.isPlayerFullscreen();
-  const saveNotice = inRoom ? state.roomSaveNotice : undefined;
+  const saveNotice = inRoom ? state.roomSaveNotice
+    : !state.replayViewer && state.runtime?.runtimeVariant === 'normal' && state.runtime.temporarySave ? 'temporarySave' : undefined;
   const saveMessage = saveNotice && t(`room.${saveNotice}`);
   const fullscreenTitle = t(fullscreen ? 'player.exitFullscreenTitle' : 'player.enterFullscreenTitle');
   const multiplayer = multiplayerConfigForProduct(settings.context.productId);

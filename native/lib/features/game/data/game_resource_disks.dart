@@ -1,4 +1,4 @@
-part of 'game_resource_zip.dart';
+part of 'game_resources.dart';
 
 // Offline packages contain the common DATA and one set of content-addressed
 // blocks. The host reads a gzip image from --content for each mode/language.
@@ -123,4 +123,61 @@ Future<void> _extractDisks(
   }
   await temporary.delete();
   await File('$staging/pc98/checksums.json').writeAsString(jsonEncode(checks));
+}
+
+// Older catalogs describe either a complete DATA or just the shared files.
+// Inspect the already verified DATA index before accepting a bare import.
+Future<bool> _embeddedDisks(File data, Game game) async {
+  final input = await data.open();
+  try {
+    final header = await input.read(12);
+    if (header.length != 12 ||
+        ascii.decode(header.sublist(0, 8)) != 'EPC98PK1') {
+      return false;
+    }
+    final size = ByteData.sublistView(header).getUint32(8, Endian.little);
+    if (size < 2 || size > 4 * 1024 * 1024) return false;
+    final index = jsonDecode(utf8.decode(await input.read(size)));
+    if (index is! Map ||
+        index['game'] != game.id ||
+        index['schema'] != 'eagler-touhou/pc98-content/1' ||
+        index['files'] is! List) {
+      return false;
+    }
+    final paths = {
+      for (final file in index['files'] as List)
+        if (file is Map) file['path'],
+    };
+    return game.pc98!.disks.every(
+      (name) => paths.contains(name) || paths.contains('disks/$name'),
+    );
+  } on FormatException {
+    return false;
+  } finally {
+    await input.close();
+  }
+}
+
+Future<bool> _installedDisks(String? path, List<String> disks) async {
+  if (path == null) return false;
+  final directory = Directory(path);
+  try {
+    final checks = jsonDecode(
+      await File.fromUri(directory.uri.resolve('checksums.json'))
+          .readAsString(),
+    );
+    if (checks is! Map) return false;
+    for (final name in disks) {
+      final file = File.fromUri(directory.uri.resolve(name));
+      if ((await sha256.bind(file.openRead()).first).toString() !=
+          checks[name]) {
+        return false;
+      }
+    }
+    return true;
+  } on FileSystemException {
+    return false;
+  } on FormatException {
+    return false;
+  }
 }

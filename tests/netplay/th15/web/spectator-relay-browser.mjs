@@ -10,10 +10,12 @@ import {createHash} from 'node:crypto';
 import {repo, runtime, buildRoot} from './paths.mjs';
 const relayRoot=resolve(process.env.TH15_RELAY_ROOT||resolve(repo,'services/relay/src'));
 const fixtures=process.argv.includes('--fixtures');
+const returnAudioOnly=process.argv.includes('--return-audio-only');
 const lifecycleOnly=process.argv.includes('--lifecycle-only')||process.env.TH15_TEST_LIFECYCLE_ONLY==='1';
 const uninterruptedFrames=Number(process.env.TH15_TEST_UNINTERRUPTED_FRAMES||0);
 const uninterruptedOnly=process.argv.includes('--uninterrupted-only');
 assert.ok(Number.isInteger(uninterruptedFrames)&&uninterruptedFrames>=0);
+if(returnAudioOnly&&(fixtures||lifecycleOnly||uninterruptedOnly))throw Error('Return audio requires the production two-player scenario');
 if(lifecycleOnly&&uninterruptedOnly)throw Error('Choose one focused spectator scenario');
 if(uninterruptedFrames||uninterruptedOnly)assert.ok(fixtures&&uninterruptedFrames>0,'long-run comparison requires --fixtures and a positive TH15_TEST_UNINTERRUPTED_FRAMES');
 // Chapter bonus tally counters are presentation. Retain the stage-clear gate.
@@ -40,7 +42,7 @@ if(fixtures){
 const buildIdentity={productionWasm:productionBuild.sha256,productionLoader:productionLoaderSha,
  productionManifestWasm:productionManifest.execution.sha256,productionManifestLoader:productionManifest.execution.loaderSha256,
  fixtureWasm:fixtureBuild?.sha256??null,fixtureProductionWasm:fixtureBuild?.productionWasm??null};
-const out=resolve(probes,process.env.TH15_TEST_EVIDENCE_NAME||(fixtures?'relay-fixture':'relay-production'));await mkdir(out,{recursive:true});let passReport=null;
+const out=resolve(probes,process.env.TH15_TEST_EVIDENCE_NAME||(returnAudioOnly?'relay-return-audio':fixtures?'relay-fixture':'relay-production'));await mkdir(out,{recursive:true});let passReport=null;
 const archive=await readFile(process.env.TH15_TEST_ARCHIVE);let options=[],relayLog='',browser;
 assert.ok(process.env.TH15_TEST_SHARED_FONTS,'Set TH15_TEST_SHARED_FONTS');
 const sharedFonts=resolve(process.env.TH15_TEST_SHARED_FONTS);
@@ -53,7 +55,7 @@ window.events=[];window.ready=new Set();window.__eaglerPrepareManagedRuntimeData
 addEventListener('message',e=>{if(e.data?.protocol==='eagler-touhou/1'){events.push(e.data);if(e.data.event==='ready')ready.add(e.data.epoch);}});
 window.runtimeEpochs={};window.addRuntime=(seat,epoch=seat+1)=>{const f=document.createElement('iframe');f.id='p'+seat;runtimeEpochs[seat]=epoch;f.src='/runtime/th15.html?managedData=1&hosted=1&runtimeEpoch='+epoch;document.body.append(f);};
 window.rpc=(seat,command,fields={})=>new Promise((yes,no)=>{const f=document.querySelector('#p'+seat),request=crypto.randomUUID();const timer=setTimeout(()=>{removeEventListener('message',listen);no(Error('RPC '+command+' timeout'));},60000);function listen(e){if(e.source===f.contentWindow&&e.data?.request===request){clearTimeout(timer);removeEventListener('message',listen);e.data.ok?yes(e.data):no(Error(e.data.error));}}addEventListener('message',listen);f.contentWindow.postMessage({protocol:'eagler-touhou/1',game:'th15',epoch:runtimeEpochs[seat]??seat+1,request,command,...fields},location.origin);});
-window.launchRuntime=async seat=>{const o=await(await fetch('/options')).json();await rpc(seat,'configure',{music:'none',options:o[seat],sharedResources:['msgothic.ttc','unifont.otf'].map(name=>({path:'/'+name,url:'/shared/'+name}))});await rpc(seat,'launch');};
+window.launchRuntime=async (seat,launchSerial=1)=>{const o=await(await fetch('/options')).json();await rpc(seat,'configure',{music:'none',options:o[seat],sharedResources:['msgothic.ttc','unifont.otf'].map(name=>({path:'/'+name,url:'/shared/'+name}))});await rpc(seat,'launch',{launchSerial});};
 </script>`;
 const httpFailures=[];
 const server=createServer(async(req,res)=>{let path='/';try{path=new URL(req.url,'http://localhost').pathname;
@@ -75,7 +77,7 @@ async function send(r,message,predicate){const at=r.messages.length;r.ws.send(JS
 try{
  const rendererArgs=process.env.TH15_TEST_SOFTWARE_RENDERER==='1'?['--use-angle=swiftshader','--enable-unsafe-swiftshader']:['--enable-gpu','--use-gl=angle','--use-angle=d3d11'];
  browser=await launchRoomBrowser({args:['--autoplay-policy=no-user-gesture-required',...rendererArgs,'--disable-background-timer-throttling','--disable-renderer-backgrounding']});
- for(const count of (process.env.TH15_TEST_PLAYER_COUNTS||'2,3').split(',').map(Number)){
+ for(const count of returnAudioOnly?[2]:(process.env.TH15_TEST_PLAYER_COUNTS||'2,3').split(',').map(Number)){
   assert.ok(count===2||count===3);
   const room='th15mp-'+(7400+count),members=[],lobbies=[];
   for(let seat=0;seat<count;seat++){
@@ -139,6 +141,56 @@ try{
   let playbackControlCount=0,controlsAtSourceTransition=null;
   const control=async(action,target,activeFrame=frame(count))=>{playbackControlCount++;const state=await read(activeFrame);return pages.get(count).evaluate(({count,state,action,target})=>rpc(count,'spectator-playback',{run:state.run,action,...(target===undefined?{}:{frame:target})}),{count,state,action,target});};
   assert.ok(initialViewerState&&!initialViewerState.paused&&!initialViewerState.seeking,'late viewer must start in playable history state');
+  if(returnAudioOnly){
+   // Returning while paused skips the next spectator tick. Reuse that
+   // document at P1 and the previous P2 as a control with the same mixer.
+   await control('pause');
+   await wait(async()=>{const s=await read(viewer);return s.paused&&!s.seeking;},'pause before returning');
+   const pausedAt=(await read(viewer)).position;
+   await new Promise(r=>setTimeout(r,350));
+   assert.equal((await read(viewer)).position,pausedAt);
+   const nextRoom='th15mp-7412',participants=[count,1],next=[];
+   for(const i of participants)await frame(i).evaluate(()=>{window.previousModule=Module;});
+   await Promise.all([0,1,count].map(i=>pages.get(i).evaluate(i=>rpc(i,'return-room',{leaveRun:true,launchSerial:1}),i)));
+   for(const [seat,index] of participants.entries()){
+    const client='return_player_'+seat,member='return_member_'+seat;
+    const lobby=await open(new URLSearchParams({room:nextRoom,lobby:client,member,intent:seat?'join':'create',players:'2',difficulty:'1'}));
+    await send(lobby,{type:'take-seat',seat,loadout:seat},m=>m.room?.seats?.[seat]?.clientId===client);
+    next.push({lobby,member});
+    await frame(index).evaluate(()=>{
+     // Music is disabled. Count real Web Audio starts, not the game's
+     // requested volume or a context which can be running but silent.
+     const pool=Module.eaglerSfxOutput,play=pool.start;
+     window.effectStarts=0;
+     pool.start=function(voice){const result=play.call(this,voice);if(voice.node)++window.effectStarts;return result;};
+    });
+   }
+   for(const [seat,{lobby}] of next.entries())await send(lobby,{type:'set-ready',ready:true},m=>m.room?.seats?.[seat]?.ready);
+   await wait(()=>latest(next[0].lobby).seats.slice(0,2).every(s=>s?.ready),'ready after spectator return');
+   const run=await send(next[0].lobby,{type:'start',adonisMode:1,inputDelay:2,inputDelayAuto:false,predictionReserve:2},m=>m.type==='start');
+   for(const [seat,index] of participants.entries()){
+    const url=new URL(options[seat].netplayUrl);
+    url.search=new URLSearchParams({room:nextRoom,run:String(run.serial),member:next[seat].member});
+    options[index]={...options[seat],netplayUrl:url.href,netplaySpectatorCount:0};
+   }
+   await Promise.all(participants.map(i=>pages.get(i).evaluate(i=>launchRuntime(i,2),i)));
+   const returnAudio=await Promise.all(participants.map(async i=>{
+    const player=frame(i);
+    await player.waitForFunction(()=>Module.HEAPU32[(Module._th15_mp_status()>>>2)+3]>=500,{timeout:70000});
+    return player.evaluate(()=>({sameRuntime:window.previousModule===Module,frame:Module.HEAPU32[(Module._th15_mp_status()>>>2)+3],effects:window.effectStarts,
+     context:Module.eaglerSfxOutput.context.state,error:document.querySelector('#error').textContent}));
+   }));
+   console.log('TH15 player audio after paused viewer return',JSON.stringify(returnAudio));
+   for(const [seat,output] of returnAudio.entries()){
+    assert.equal(output.error,'');assert.ok(output.sameRuntime);assert.equal(output.context,'running');
+    assert.ok(output.effects>1,'P'+(seat+1)+' missing effects after spectator return');
+   }
+   assert.deepEqual(errors,[]);
+   const row={count,pausedAt,returnAudio,endpoints};
+   reports.push(row);console.log(JSON.stringify(row));
+   await closeContexts();
+   continue;
+  }
   await new Promise(r=>setTimeout(r,350));const entryProgress=await read(viewer);
   assert.equal(entryProgress.paused,false,'late viewer history playback remains unpaused');assert.equal(entryProgress.seeking,false,'late viewer history playback is not seeking');
   assert.ok(entryProgress.received>initialViewerState.received,'late viewer keeps receiving confirmed history');

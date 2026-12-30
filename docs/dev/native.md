@@ -31,8 +31,8 @@ flutter run -d windows
 
 先分清作品可见、模式可用、程序已安装、资源匹配这几个条件。
 
-1. [目录生成器](../../native/tools/generate-catalog.mjs)读取产品目录和站点发布清单。当前还从 Android 登记生成桌面与手机共用的启动资料。缺少对应资料时，[桌面入口](../../native/lib/features/game/data/desktop_runtime.dart)会直接报告不可用，即使已经安装程序。诊断时同时查 `assets/game_catalog.json` 和实际安装内容。
-2. 桌面按启动资料从启动器旁的 `native-runtime/<产品>/bin/` 选择入口。核对系统架构、程序大小与哈希、构建收据或发布清单。Android 核对所装包内的运行库与模式。
+1. [目录生成器](../../native/tools/generate-catalog.mjs)按产品目录和站点发布清单选择作品与模式。共用的启动参数来自 Android 登记。检查 `assets/game_catalog.json` 中的作品、模式与可选能力。
+2. [桌面入口](../../native/lib/features/game/data/desktop_runtime.dart)在启动器旁的 `native-runtime/<产品>/bin/` 查找程序。没有共用启动参数时，需有 `native-build.json` 或 `native-runtime.json`，核对产品、架构、入口、大小和摘要后才按基础参数启动。缺少多人包时不会改开普通版。TH09 的两个模式明确共用一个程序。Android 另查所装包内的运行库与模式。
 3. 在详情导入资源。[资源存储](../../native/lib/features/game/data/game_resources.dart)与[压缩包读取](../../native/lib/features/game/data/game_resource_zip.dart)负责选择文件和验证内容。核对当前作品允许的文件名、字节数和 SHA-256。用户存档与录像走[独立目录](../../native/lib/features/game/data/game_user_files.dart)。
 4. 联机还要核对房间版本和传输能力。`bin/native-room.json` 的 `webRtc: false` 限制玩家加入双席原生 UDP 对局。旁观走独立流。旧包缺声明时由宿主协商。检查[准备和开局处理](../../native/lib/features/room/presentation/room_commands.dart)，不要用 DLL 名推断能力。
 

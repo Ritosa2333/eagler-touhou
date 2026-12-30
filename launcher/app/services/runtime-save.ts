@@ -1,3 +1,4 @@
+import {claimWriterConnection, saveMigrationStore as migrationStore, saveWriterKey, watchWriterConnection} from '../../../common/browser/save-sync.mjs';
 import {multiplayerProductIdForGame, type GameId} from '../../src/contracts/product-catalog.mts';
 import {replayStorageLocation} from '../../src/launcher/replay-storage-policy.mts';
 import {acquireSaveLock, type ProductLock} from './save-lock';
@@ -20,11 +21,15 @@ type OlderTabs = {
   confirm(ids: readonly string[]): void;
 };
 export type FirstSaveMigration = OlderTabs & {finish(): Promise<void>};
-const soloGames = ['th08','th09','th10'] as const;
-const migrationStore = 'migration';
+const temporarySoloGames = ['th11','th15','th17','th20'] as const;
+const soloGames = ['th08','th09','th10', ...temporarySoloGames] as const;
 
 export function coordinatesLocalSave(game: GameId): boolean {
   return soloGames.some(id => id === game);
+}
+
+export function allowsTemporarySolo(game: GameId): boolean {
+  return temporarySoloGames.some(id => id === game);
 }
 
 // Old launchers retain the package before opening a document, but may only
@@ -90,54 +95,11 @@ async function firstSaveMigration(factory: IDBFactory, db: IDBDatabase, game: Ga
 // this tab. Language folders in one database must share a single writer.
 export function runtimeSaveKey(game: GameId, variant: string): string | null {
   if (!coordinatesLocalSave(game)) return null;
-  if (variant === 'normal') return `eagler:solo-save:${replayStorageLocation(game).database}`;
-  if (variant !== 'multiplayer') return null;
+  if (variant === 'normal') return saveWriterKey(replayStorageLocation(game).database, false);
+  if (variant !== 'multiplayer' || game === 'th20') return null;
   const product = multiplayerProductIdForGame(game);
   if (!product) throw new Error('Missing multiplayer storage identity');
-  return `eagler:multiplayer-save:${replayStorageLocation(product).database}`;
-}
-
-// A frozen tab can miss any localStorage heartbeat and later flush stale
-// files. An open connection excludes version upgrades until its owner leaves.
-// This upgrade is confined to the coordination database, never IDBFS.
-function claimWriterConnection(factory: IDBFactory, key: string, trackMigration: boolean): Promise<IDBDatabase | null> {
-  return new Promise(resolve => {
-    let settled = false;
-    const finish = (db: IDBDatabase | null) => {
-      if (settled) {db?.close(); return;}
-      settled = true;
-      clearTimeout(timeout);
-      resolve(db);
-    };
-    // A frozen holder may not even receive versionchange. Bound both the
-    // initial probe and any upgrade queued behind a previous contender.
-    const timeout = setTimeout(() => finish(null), 1500);
-    function open(version?: number) {
-      let request: IDBOpenDBRequest;
-      try {request = factory.open(key, version);}
-      catch {finish(null); return;}
-      let upgraded = false;
-      request.onerror = event => {event.preventDefault(); finish(null);};
-      request.onblocked = () => finish(null);
-      request.onupgradeneeded = () => {
-        if (settled) {request.transaction?.abort(); return;}
-        if (trackMigration && !request.result.objectStoreNames.contains(migrationStore))
-          request.result.createObjectStore(migrationStore);
-        upgraded = true;
-      };
-      request.onsuccess = () => {
-        const db = request.result;
-        if (upgraded) {finish(db); return;}
-        db.close();
-        if (settled) return;
-        // An existing database needs one upgrade. A peer that got the same
-        // version first is the only writer, even if our open also succeeded.
-        if (version === undefined) open(db.version + 1);
-        else finish(null);
-      };
-    }
-    open();
-  });
+  return saveWriterKey(replayStorageLocation(product).database, true);
 }
 
 export async function reserveSaveWriter(host: SaveHost, key: string): Promise<RuntimeSaveWriter | null> {
@@ -156,8 +118,7 @@ export async function reserveSaveWriter(host: SaveHost, key: string): Promise<Ru
     const migrates = game === 'th08' || game === 'th10';
     const db = await claimWriterConnection(factory, key, migrates);
     if (!db) {fast?.release(); return null;}
-    const controller = new AbortController();
-    db.onclose = () => controller.abort();
+    const controller = watchWriterConnection(db);
     const olderTabs = game ? trackOlderTabs(factory, game) : undefined;
     return {
       nativeLock: !!fast,
@@ -166,9 +127,8 @@ export async function reserveSaveWriter(host: SaveHost, key: string): Promise<Ru
       signal: controller.signal,
       assert: () => !controller.signal.aborted && (!fast || fast.assert()),
       release() {
-        db.close();
-        fast?.release();
         controller.abort();
+        fast?.release();
       },
     };
   } catch {

@@ -53,6 +53,8 @@ class RoomSession extends ChangeNotifier {
   String get code => controller.code;
   bool get connected => controller.connected;
   int? get localSeat => controller.localSeat;
+  int get seatRevision => controller.seatRevision;
+  DisconnectedSeat? get disconnectedSeat => controller.disconnectedSeat;
   bool get watching => controller.watching;
   bool get ownsRoom => controller.ownsRoom;
   bool get restrictsMovement => controller.restrictsMovement;
@@ -95,6 +97,7 @@ class RoomSession extends ChangeNotifier {
   Future<void> takeSeat(int index) => controller.takeSeat(index);
   Future<void> refreshMovement() => controller.refreshMovement();
   void standUp() => controller.standUp();
+  void followInvite(RoomRequest request) => controller.followInvite(request);
   void spectate() => controller.spectate();
   void stopSpectating() => controller.stopSpectating();
 

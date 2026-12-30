@@ -78,6 +78,19 @@ inline unsigned DueFrameSlots(double debt, double interval, double earlyToleranc
     return static_cast<unsigned>(std::clamp(slots, 0.0, static_cast<double>(limit)));
 }
 
+// Ordinary play offers one update per display callback. Expire missed
+// deadlines together and carry only the fractional phase into the next one.
+// A slightly early callback borrows time, so a repeated timestamp stays idle.
+inline unsigned AdvanceOrdinaryFrame(double& debt, double elapsed, double earlyTolerance) noexcept
+{
+    constexpr double interval = 1. / 60.;
+    debt += std::max(0., elapsed);
+    const auto due = DueFrameSlots(debt, interval, earlyTolerance);
+    if (!due) return 0;
+    debt = std::max(-earlyTolerance, debt - due * interval);
+    return 1;
+}
+
 // Short gaps can cross several deadlines. Keep at most two intervals for
 // later callbacks, each of which still draws at most one tick. Longer stalls
 // expire the old deadlines so regaining focus does not leave a catch-up burst.

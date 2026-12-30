@@ -335,9 +335,7 @@ bool GameBattle::pilot_game_over(u32 seat){
     }
     for(auto& damage:dead.damage.sources)damage.flags=0;
     if(!dead.visuals.focus_begin(false,1)||!dead.visuals.barrier_remove())return fail(animations.error);
-    for(u32 index=0;index<pilot_count();++index)
-        if(index!=seat&&pilot_active(index))return true;
-    return check(presentation.game_over(),"Game-over scene unavailable");
+    return true;
 }
 bool GameBattle::pilot_active(u32 seat) const noexcept{return seat?!partners[seat-1]->retired:!primary_retired;}
 bool GameBattle::update_ghost(u32 seat){
@@ -485,6 +483,7 @@ void GameBattle::protect_teammates(u32 caster,i32 frames) noexcept{
     }
 }
 bool GameBattle::reset_players(){
+    wipe_frames=0;
     transfers={};
     for(u32 seat=0;seat<pilot_count();++seat){
         if(seat)partners[seat-1]->input={};
@@ -654,6 +653,13 @@ i32 GameBattle::update_player(){
         if(partner.session.roaring_countdown.current!=timer&&items->roaring.state.countdown.current==timer)
             items->roaring.state.countdown=partner.session.roaring_countdown;
     }
+    if(partner_count&&world_running&&!(input.game_flags&0x10)){
+        // A pilot is still in the death animation until pilot_game_over retires it.
+        bool all_ghost=primary_retired;
+        for(u32 seat=1;seat<pilot_count();++seat)all_ghost&=pilot_ghost(seat);
+        if(eagler::cooperative::AdvanceTeamWipe(wipe_frames,all_ghost)&&
+           !check(presentation.game_over(),"Game-over scene unavailable"))return 5;
+    }
     items->before_player();
     return refresh_world()?1:5;
 }
@@ -710,7 +716,7 @@ i32 GameBattle::update_spirits(){
 i32 GameBattle::update_hud(){if(hud){hud->current_seconds=enemy_world.boss_seconds;hud->game_flags=input.game_flags;hud->dialogue=dialogue_present();if(!hud->update(input.rate)){fail(hud->error);return 5;}}return error.empty()?1:5;}
 #if TH17_MULTIPLAYER
 void GameBattle::save_rollback(multiplayer::FrameImage& image){
-    image.save(primary_retired,ghosts,transfers,spell_context,hud_context,input,world_running,session,spell,score,
+    image.save(primary_retired,wipe_frames,ghosts,transfers,spell_context,hud_context,input,world_running,session,spell,score,
         effects.handles,effects.cursor,effects.error,grid_viewport,graze_total,graze_chapter,error);
     image.restore_with([this]{dialogue.reset();targets.clear();services->projectiles.finish_contacts();return true;});
     struct PilotProjectiles {

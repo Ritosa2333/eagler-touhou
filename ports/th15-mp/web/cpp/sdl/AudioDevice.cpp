@@ -112,7 +112,12 @@ bool AudioDevice::initialize(AssetSource& resources,bool device){
 bool AudioDevice::prepare_music(const std::string& value){
  // No-music launches intentionally install no OGG files; SFX remain independent.
  if(!music_enabled)return true;
- auto& a=*impl;if(!a.ready){error="Audio device not initialized";return false;}const i32 index=a.layout.original_index(wave_name(value));if(a.music_cache[index])return true;const auto& track=*a.layout.track(index);auto next=std::make_unique<Impl::Voice>();std::string filename=track.filename;filename.resize(filename.size()-4);const auto path=music_directory+"/"+filename+".ogg";auto config=ma_decoder_config_init(ma_format_f32,track.channels,track.rate);
+ auto& a=*impl;if(!a.ready){error="Audio device not initialized";return false;}const i32 index=a.layout.original_index(wave_name(value));
+ auto& cached=a.music_cache[index];
+ // A silent slot keeps the command timing while a file is missing. Only
+ // attached voices can satisfy another selection without checking the file.
+ if(cached&&cached->attached)return true;
+ const auto& track=*a.layout.track(index);auto next=std::make_unique<Impl::Voice>();std::string filename=track.filename;filename.resize(filename.size()-4);const auto path=music_directory+"/"+filename+".ogg";auto config=ma_decoder_config_init(ma_format_f32,track.channels,track.rate);
 #ifdef __EMSCRIPTEN__
  if(eagler::audio::music_file_missing(path.c_str())){error.clear();return true;}
  const auto decoded=ma_decoder_init_file(path.c_str(),&config,&next->decoder);
@@ -120,16 +125,15 @@ bool AudioDevice::prepare_music(const std::string& value){
  size_t bytes=0;next->ogg.reset(SDL_LoadFile(path.c_str(),&bytes));
  if(!next->ogg&&eagler::audio::music_file_missing(path.c_str())){
   error.clear();
-  // An optional OGG can be absent. Keep the original command timing and
-  // cache a silent slot for this launch, leaving other tracks and SFX alone.
+  if(cached)return true;
   SDL_Log("Music track unavailable: %s",path.c_str());
   const MixerLock lock(a.stream);
-  a.music_cache[index]=std::move(next);
+  cached=std::move(next);
   return true;
  }
  const auto decoded=next->ogg?ma_decoder_init_memory(next->ogg.get(),bytes,&config,&next->decoder):MA_DOES_NOT_EXIST;
 #endif
- if(decoded!=MA_SUCCESS){error="Unable to decode "+path;return false;}next->decoded=true;ma_uint64 length=0;if(ma_decoder_get_length_in_pcm_frames(&next->decoder,&length)!=MA_SUCCESS||length!=track.frames()){error="Music PCM frame count differs from original: "+path;return false;}ma_data_source_set_loop_point_in_pcm_frames(&next->decoder,track.loop_frame(),track.frames());const MixerLock lock(a.stream);if(!a.attach(*next)){error="Unable to attach music voice";return false;}ma_sound_set_looping(&next->sound,MA_TRUE);a.music_cache[index]=std::move(next);return true;
+ if(decoded!=MA_SUCCESS){error="Unable to decode "+path;return false;}next->decoded=true;ma_uint64 length=0;if(ma_decoder_get_length_in_pcm_frames(&next->decoder,&length)!=MA_SUCCESS||length!=track.frames()){error="Music PCM frame count differs from original: "+path;return false;}ma_data_source_set_loop_point_in_pcm_frames(&next->decoder,track.loop_frame(),track.frames());const MixerLock lock(a.stream);if(!a.attach(*next)){error="Unable to attach music voice";return false;}ma_sound_set_looping(&next->sound,MA_TRUE);cached=std::move(next);return true;
 }
 bool AudioDevice::music_file(const std::string& value,bool initial){if(!prepare_music(value))return false;return music(impl->layout.original_index(wave_name(value)),initial);}
 bool AudioDevice::music(i32 index,bool initial){

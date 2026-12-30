@@ -50,7 +50,7 @@ import { resolveRoomInvite, normalizeRoomCode } from '../../src/launcher/route-s
 import type { MultiplayerRoomState } from '../../src/launcher/app-types.mts';
 import type { UiMessageKey, UiMessageParams } from '../../src/launcher/i18n.mts';
 import type { DecisionStore } from '../models/decisions';
-import type { DirectorySocket } from './lobby-directory';
+import type { DirectorySocket, DisconnectedSeat } from './lobby-directory';
 import { errorText } from './error-text';
 import {isAbortError} from './abort-signals';
 import type {RoomActionSound} from './room-action-audio';
@@ -211,6 +211,7 @@ export function createMultiplayerRoom(ports: MultiplayerRoomPorts) {
   let socket: RoomSocket | null = null,
     socketRoom = '',
     clientId = '';
+  let membership: DisconnectedSeat | null = null;
   let registeredName = false;
   let reconnectTimer: ReturnType<typeof setTimeout> | null = null,
     reconnectAttempt = 0;
@@ -557,6 +558,7 @@ export function createMultiplayerRoom(ports: MultiplayerRoomPorts) {
     return taskOwner.task;
   }
   function disconnect(reason: 'leave room' | 'page hidden') {
+    membership = null;
     cancelProgramCheck();
     resetReadyIntent();
     state.ready = false;
@@ -729,16 +731,20 @@ export function createMultiplayerRoom(ports: MultiplayerRoomPorts) {
   function connect(reconnecting = false) {
     if (!room || !product || !productAuthorized(product) || stopped || disposed) return;
     const ownedRoom = room,
+      ownedProduct = product,
       ownedEpoch = epoch;
     clientId = ports.identity.lobbyClientId(product);
     let relay: ReturnType<typeof buildMultiplayerLobbyRelayUrl>;
+    let memberId: string, relayUrl: string;
     try {
-      relay = buildMultiplayerLobbyRelayUrl(ports.relayUrl(product), {
+      memberId = ports.memberId();
+      relayUrl = ports.relayUrl(product);
+      relay = buildMultiplayerLobbyRelayUrl(relayUrl, {
         product,
         roomCode: room.code,
         roomInstance: room.roomInstance,
         clientId,
-        memberId: ports.memberId(),
+        memberId,
         intent,
         resetReady: resetReadyOnAdmission,
         visibility: room.visibility,
@@ -798,6 +804,7 @@ export function createMultiplayerRoom(ports: MultiplayerRoomPorts) {
     next.addEventListener('open', () => {
       if (socket !== next || !current(ownedEpoch)) return;
       state.connectionDetail = undefined;
+      membership = null;
       ownedRoom.synced = false;
       ownedRoom.connection = 'syncing';
       if (!awaitingRoom) resumeRole();
@@ -952,14 +959,23 @@ export function createMultiplayerRoom(ports: MultiplayerRoomPorts) {
           }
           if (message.listenTogether === 2) state.listenTogetherSupported = true;
           if (message.roomActions === 1) state.roomActionsSupported = true;
-          if (record(message.roomDirectory)?.version === 1) state.directorySupported = true;
-          if (record(message.roomDirectory)?.globalRoomCodes === true) state.globalRoomCodes = true;
-          if (record(message.roomDirectory)?.controlModes === true)
+          const directory = record(message.roomDirectory);
+          if (directory?.version === 1) state.directorySupported = true;
+          // Only the private admission message has a binding. Later shared
+          // snapshots may confirm our seat without repeating this field.
+          if (message.roomDirectory !== undefined) {
+            const recoveryToken = directory?.version === 1 && directory.recoveryToken;
+            membership = ownedRoom.roomInstance && typeof recoveryToken === 'string' && recoveryToken
+              ? {product: ownedProduct, code: ownedRoom.code, clientId, memberId, recoveryToken, relayUrl}
+              : null;
+          }
+          if (directory?.globalRoomCodes === true) state.globalRoomCodes = true;
+          if (directory?.controlModes === true)
             state.controlModesSupported = true;
-          if (record(message.roomDirectory)?.runtimeVersions === true) runtimeVersionsSupported = true;
-          if (record(message.roomDirectory)?.programCheck === true) programCheckSupported = true;
-          if (record(message.roomDirectory)?.runReturn === true) runReturnSupported = true;
-          if (record(message.roomDirectory)?.restartVote === true) restartVoteSupported = true;
+          if (directory?.runtimeVersions === true) runtimeVersionsSupported = true;
+          if (directory?.programCheck === true) programCheckSupported = true;
+          if (directory?.runReturn === true) runReturnSupported = true;
+          if (directory?.restartVote === true) restartVoteSupported = true;
           if (awaitingRoom) resumeRole(roster);
         })) return;
         intent = 'join';
@@ -1008,9 +1024,13 @@ export function createMultiplayerRoom(ports: MultiplayerRoomPorts) {
       } else if (message.type === 'start') {
         const serial = message.serial;
         if (typeof serial !== 'number' || !applySnapshot(message.room, serial)) return;
-        // TH075 starts its confirmed input stream after calibration. Observers
-        // enter when the Relay publishes the stream and explicitly admits them.
-        if (state.seat != null || (state.spectatorRequested && product !== 'th075mp')) {
+        // Start is broadcast to everyone, including viewers whose request is
+        // still in flight. Late viewers wait for spectator-start, as do TH075
+        // observers until the confirmed input stream opens after calibration.
+        const legacyStart = !room?.roomInstance && record(message.room)?.spectators === undefined;
+        const admittedViewer = state.spectatorRequested && product !== 'th075mp' &&
+          (legacyStart || room?.spectators?.some(viewer => viewer.clientId === clientId));
+        if (state.seat != null || admittedViewer) {
           if (room?.restartFrom) queueRestart(serial);
           else void launch(serial);
         }
@@ -1159,6 +1179,9 @@ export function createMultiplayerRoom(ports: MultiplayerRoomPorts) {
     const config = multiplayerConfigForProduct(restoredProduct)!;
     const following = redirectProduct === restoredProduct && room?.code === code;
     const redirectedInstance = following ? room?.roomInstance : undefined;
+    // Relay drops disconnected observers. Resume their last role against the
+    // new roster, unless the invitation still carries an explicit choice.
+    const reconnectingViewer = following && !invite.a && !invite.s && state.spectatorRequested;
     const saved = following || invite.a === 'join' ? null : ports.sessions.load({
       product: restoredProduct,
       roomCode: code,
@@ -1172,7 +1195,7 @@ export function createMultiplayerRoom(ports: MultiplayerRoomPorts) {
     // visibility and settings, even when the last change missed local storage.
     intent = invite.a ?? 'join';
     state.fromDirectory = invite.f === true;
-    const spectatorEntry = invite.s === true;
+    const spectatorEntry = invite.s === true || reconnectingViewer;
     autoSeat = state.fromDirectory && invite.a === 'join' && !spectatorEntry;
     const created = state.fromDirectory && invite.a === 'create';
     initialRoomName = created ? saved?.initialRoomName : undefined;
@@ -1216,7 +1239,7 @@ export function createMultiplayerRoom(ports: MultiplayerRoomPorts) {
     state.rollbackEnabled = multiplayerInputTimingPolicy(config).rollback && config.inputTiming?.rollbackDefault !== false;
     ports.routes.restore({ product: restoredProduct, code, fromDirectory: state.fromDirectory });
     publish();
-    connect();
+    connect(reconnectingViewer);
     void prepareResources();
     return true;
   }
@@ -1248,6 +1271,17 @@ export function createMultiplayerRoom(ports: MultiplayerRoomPorts) {
     publish();
     connect();
     void prepareResources();
+  }
+  function onDisconnectedLeave(release: (seat: DisconnectedSeat) => void) {
+    const seat = state.seat == null ? null : room?.seats?.[state.seat];
+    if (!membership || stopped || disposed || state.connected || !room?.synced ||
+        room.connection !== 'reconnecting' || room.phase !== 'lobby' ||
+        seat?.clientId !== membership.clientId || seat.offline ||
+        membership.product !== product || membership.code !== room.code || membership.clientId !== clientId ||
+        membership.memberId !== ports.memberId()) return;
+    const binding = membership;
+    membership = null;
+    release(binding);
   }
   function leave(message?: string, removed = false) {
     if (!room || !product) return;
@@ -1498,8 +1532,8 @@ export function createMultiplayerRoom(ports: MultiplayerRoomPorts) {
         return;
       }
       if (send({type: 'set-ready', ready: true, settingsVersion, ...input(),
-          ...(preparedRuntimeGeneration ? {runtimeGeneration: preparedRuntimeGeneration,
-            ...(programCheckSupported ? {programCheck: true} : {})} : {})})) {
+          ...(preparedRuntimeGeneration ? {runtimeGeneration: preparedRuntimeGeneration} : {}),
+          ...(programCheckSupported ? {programCheck: true} : {})})) {
         readyCancelled = false;
         state.ready = true;
         publish();
@@ -2104,6 +2138,7 @@ export function createMultiplayerRoom(ports: MultiplayerRoomPorts) {
     getSnapshot: () => snapshot,
     restoreInvite,
     enterRoom,
+    onDisconnectedLeave,
     leave,
     connect,
     reconnect,

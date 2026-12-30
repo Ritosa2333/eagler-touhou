@@ -10,6 +10,14 @@
 namespace eagler::presentation {
 namespace android_surface {
 
+// A loading step may pump SDL before the outer lifecycle handler runs.
+// Leave failure events in the queue for the handler to process.
+inline bool CanSubmitAndroidFrame(bool hasContext)
+{
+    return hasContext && !SDL_HasEvent(SDL_EVENT_RENDER_DEVICE_RESET) &&
+           !SDL_HasEvent(SDL_EVENT_RENDER_DEVICE_LOST);
+}
+
 inline bool IsAndroidSurfaceLoss(std::string_view error)
 {
     return error.find("eglSwapBuffers failed") != std::string_view::npos &&
@@ -65,8 +73,7 @@ inline bool RecoverAndroidSurface()
         SDL_PumpEvents();
         SDL_RemoveEventWatch(AndroidSurfaceTransition::Watch, &transition);
         if (transition.Recovered() && SDL_GL_GetCurrentWindow() == window &&
-            SDL_GL_GetCurrentContext() == context && !SDL_HasEvent(SDL_EVENT_RENDER_DEVICE_RESET) &&
-            !SDL_HasEvent(SDL_EVENT_RENDER_DEVICE_LOST)) {
+            CanSubmitAndroidFrame(SDL_GL_GetCurrentContext() == context)) {
             SDL_ClearError();
             return true;
         }

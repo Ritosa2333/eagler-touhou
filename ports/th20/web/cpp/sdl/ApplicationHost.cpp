@@ -86,14 +86,19 @@ EM_BOOL frame(double timestamp, void* epoch) try {
     audio_remainder -= milliseconds;
     th20::web::audio::advance(milliseconds);
     int result = 0;
-    sdl_native_input();
 #ifdef TH20_NATIVE_HOST
     // SDL already waited for this deadline. Jitter on a second clock must
     // not cause the same input sample to miss a simulation step.
-    result = game_tick();
+    constexpr bool tick = true;
 #else
-    if (cadence.advance(delta) != 0) result = game_tick();
+    const bool tick = cadence.advance(delta) != 0;
 #endif
+    if (tick) {
+        // Sampling consumes touch and replay pause pulses, even if no game
+        // update follows. Keep them pending across display-only callbacks.
+        sdl_native_input();
+        result = game_tick();
+    }
     th20::web::audio::pump();
 #ifdef TH20_NATIVE_HOST
     frame_result = result;

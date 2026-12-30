@@ -8,7 +8,10 @@
 #include <GLES3/gl3.h>
 #include <GLES2/gl2ext.h>
 #include <imgui.h>
+#include <array>
 #include <iostream>
+#include <utility>
+#include <vector>
 
 using namespace overlay_probe;
 using Json = nlohmann::json;
@@ -43,6 +46,107 @@ void matchSamples() {
     stats.Update(MatchStats{3,8,1,{}});
     stats.Update({});
     check(!stats.Take(),"end of match");
+}
+
+// Like Android's shared HUD, this probe does not link a touch profile into RoomChat.cpp.
+void replayWarnings(const char* font) {
+    using namespace eagler::overlay;
+    auto draw=[](bool show=true) {
+        glViewport(0,0,960,540);
+        glClearColor(0,0,0,1);
+        glClear(GL_COLOR_BUFFER_BIT);
+        if (show) DrawRoomHud(window,160,30,640,480);
+        else DrawRoomHud(window,160,30,640,480,false);
+        std::vector<unsigned char> pixels(640*64*4);
+        glReadPixels(160,540-30-64,640,64,GL_RGBA,GL_UNSIGNED_BYTE,pixels.data());
+        return pixels;
+    };
+    auto capture=[&](int locale) {
+        if (locale<0) PreviewFullReplaySlots(font);
+        else PreviewFullReplaySlots(font,locale);
+        const auto preview=draw();
+        SetRoomMatchStats(MatchStats{});
+        if (locale<0) SetRoomReplaySlotsFull(true,font,true);
+        else SetRoomReplaySlotsFull(true,font,true,locale);
+        const auto result=draw();
+        const auto settings=draw(false);
+        check(result!=settings && draw()==result,"replay notice did not yield to settings");
+        SetRoomReplaySlotsBusy(font,true,locale);
+        const auto busy=draw();
+        check(busy!=result && busy!=settings && draw(false)==settings && draw()==busy,"reserved replay slot reported as full or hidden");
+        SetRoomReplaySlotsFull(true,font,true,locale);
+        check(draw()==result,"stale reservation warning after catalog filled");
+        SetRoomReplaySlotsBusy(font,true,locale);
+        SetRoomReplaySlotsFull(false);
+        check(preview!=result && settings==draw(),"replay notices did not clear after saving");
+        SetRoomMatchStats({});
+        check(settings!=draw(),"settings hid the entire room HUD");
+        return std::array{preview,result,busy};
+    };
+    auto language=[](const char* name) {
+        check(SDL_SetHintWithPriority(SDL_HINT_PREFERRED_LOCALES,name,SDL_HINT_OVERRIDE),"system locale");
+    };
+    language("en_US");
+    const auto english=capture(-1);
+    for (const auto locale : {0,2}) {
+        const auto configured=capture(locale);
+        for (unsigned i=0;i<english.size();++i) check(english[i]!=configured[i],"ignored replay locale");
+        check(capture(-1)==english,"replay locale persisted");
+        language(locale==0?"zh_CN":"ja_JP");
+        check(capture(-1)==configured && capture(1)==english,"wrong replay language");
+        language("en_US");
+    }
+    DetachRoomChat();
+    const auto blank=draw();
+    // A player taking over a finished game can reach manual selection
+    // without an earlier auto-save, room chat, or full-slot warning.
+    auto notices=[&](int locale) {
+        SetReplayOverwrite(0,font,locale);
+        const auto question=draw();
+        check(question!=blank && draw(false)==blank && draw()==question,"overwrite prompt under settings");
+        ShowReplaySaveError(0,true,font,locale);
+        const auto changed=draw();
+        ShowReplaySaveError(0,false,font,locale);
+        const auto failed=draw();
+        check(changed!=blank && failed!=blank && changed!=failed && question!=changed && question!=failed,
+              "manual replay notices indistinguishable");
+        SetReplayOverwrite(-1);
+        check(draw()==blank,"error survived cancellation");
+        return std::array{question,changed,failed};
+    };
+    const auto defaults=notices(-1);
+    check(notices(1)==defaults,"manual replay system language");
+    for (const int locale : {0,2}) {
+        const auto configured=notices(locale);
+        for (unsigned i=0;i<defaults.size();++i)
+            check(configured[i]!=defaults[i],"manual replay locale ignored");
+        language(locale==0?"zh_CN":"ja_JP");
+        check(notices(-1)==configured && notices(1)==defaults,"manual replay locale persisted");
+    }
+    SetRoomReplaySlotsFull(true,font,true,1);
+    const auto full=draw();
+    SetReplayOverwrite(0,font,1);
+    check(draw()==defaults[0],"full warning covered overwrite prompt");
+    SetReplayOverwrite(24,font,1);
+    const auto last=draw();
+    check(last!=defaults[0] && last!=full && last!=blank,"manual slot number missing");
+    SetReplayOverwrite(25,font,1);
+    check(draw()==full,"invalid manual slot did not release full warning");
+    ShowReplaySaveError(0,true,font,1);
+    check(draw()==defaults[1],"full warning covered changed slot");
+    SetReplayOverwrite(-1);
+    check(draw()==full,"cancellation lost full warning");
+    SetReplayOverwrite(24,font,1);
+    SetRoomReplaySlotsFull(false);
+    check(draw()==last,"auto-save dismissed a manual confirmation");
+    DetachRoomChat();
+    SetRoomMatchStats(MatchStats{});
+    SetRoomReplaySlotsFull(true,font,true,1);
+    const auto next=draw();
+    SetReplayOverwrite(-1);
+    check(next==draw(),"overwrite prompt survived leaving the room");
+    DetachRoomChat();
+    SDL_ResetHint(SDL_HINT_PREFERRED_LOCALES);
 }
 
 void roomRecreation(const char* font) {
@@ -84,6 +188,7 @@ void roomRecreation(const char* font) {
         return game;
     };
     check(!key(old,SDL_EVENT_KEY_DOWN,SDL_SCANCODE_F6),"retired route shortcut");
+    SetReplayOverwrite(0);
     check(step(16)==16 && key(old,SDL_EVENT_KEY_DOWN,SDL_SCANCODE_TAB),"open routes");
     check(step(16)==0 && step(16)==0 && selected==-1,"held shot on entry");
     step(0);
@@ -157,6 +262,7 @@ void roomRecreation(const char* font) {
     const auto current=SDL_GetWindowID(window);
     check(!key(old,SDL_EVENT_KEY_DOWN,SDL_SCANCODE_1) && sent==1,"retired chat window");
     check(key(current,SDL_EVENT_KEY_DOWN,SDL_SCANCODE_1) && sent==2,"send after recreation");
+    SetReplayOverwrite(-1);
     connected=false;
     SetRoomMatchStats({});
     SetWaitingForPeer(true);
@@ -278,6 +384,7 @@ int main(int argc, char** argv) try {
 #ifndef PROBE_BASELINE
     matchSamples();
     roomRecreation(argv[3]);
+    replayWarnings(argv[3]);
     result["chatRecreated"]=true;
 #endif
     check(ImGui::GetCurrentContext()==previous,"sentinel lost");

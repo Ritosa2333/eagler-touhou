@@ -62,6 +62,9 @@ try {
   const viewer = connect({lobby:'runtime_viewer_123', member:'viewer_member_123'});
   await viewer.wait(m=>m.type==='state');
   await send(viewer,{type:'spectate'},m=>m.room?.spectators?.length);
+  // A repeated seat claim must preserve the ready vote and its program check.
+  const repeated = await send(host,{type:'take-seat',seat:0,loadout:0},m=>m.room?.seats[0]?.ready);
+  assert.equal(repeated.room.settingsVersion,first.room.settingsVersion);
   const firstCheck = await send(host,{type:'start'},m=>m.type==='verify-program');
   assert.equal(firstCheck.runtimeGeneration,A);
   assert.equal(firstCheck.serial,1);
@@ -80,6 +83,8 @@ try {
   assert.equal(next.serial,firstCheck.serial);
   await guest.wait(m=>m.type==='verify-program' && m.id===next.id);
   assert.ok(!viewer.messages.some(m=>m.type==='verify-program'));
+  // A claim arriving mid-check must preserve the in-flight request as well.
+  host.socket.send(JSON.stringify({type:'take-seat',seat:0,loadout:0}));
   host.socket.send(JSON.stringify({type:'start'}));
   host.socket.send(JSON.stringify(confirm(next.id)));
   host.socket.send(JSON.stringify(confirm(next.id)));

@@ -5,7 +5,7 @@ import {isCompetition} from '../../../common/contracts/competition.mjs';
 // behavioral authority; first-frame and localized fallback policy are restored
 // below. No candidate UI, core replacement or test oracle is imported.
 import type {Translate} from '../i18n';
-import {runtimeLeaseId, runtimeSaveKey, reserveSaveWriter, RuntimeSaveBusyError, supportsTemporarySave, type FirstSaveMigration, type RuntimeSaveWriter, type SaveHost} from './runtime-save';
+import {allowsTemporarySolo, runtimeLeaseId, runtimeSaveKey, reserveSaveWriter, RuntimeSaveBusyError, supportsTemporarySave, type FirstSaveMigration, type RuntimeSaveWriter, type SaveHost} from './runtime-save';
 import {linkAbortSignals, waitWithAbort} from './abort-signals';
 import {directPreloadRuntimeUrl} from './direct-preload-runtime';
 import {liveRuntimeEntryAuthorized, requireTh128MultiplayerPreview, requireTh128PreviewRoomGeneration} from './runtime-entry-authority';
@@ -259,7 +259,7 @@ export interface RuntimeLocalResourceProgress {
 }
 export interface RuntimeServiceOptions {
   confirmLegacyMigration?(game: GameId, signal: AbortSignal): Promise<boolean>;
-  confirmLegacyExit?(game: GameId, signal: AbortSignal): Promise<boolean>;
+  confirmLegacyExit?(game: GameId, signal: AbortSignal, preparingRoom?: boolean): Promise<boolean>;
   confirmLegacyQuit?(game: GameId, signal: AbortSignal): Promise<boolean>;
   configureDisplay?(runtime: RuntimeWindow, controls: RuntimeLauncherControlContext,
     current: () => boolean): boolean;
@@ -277,6 +277,8 @@ export interface RuntimeServiceOptions {
    * Callback metadata only; never appended to a Runtime protocol message. */
   onEvent?: (message: RuntimeEventMessage, context: Readonly<{epoch: number; fileOnly: boolean}>) => void;
   onNetworkChange?: (snapshot: NetworkActivitySnapshot) => void;
+  /** Another tab holds the product lock, or this play session started as a copy. */
+  temporarySolo?(game: GameId): boolean;
   /** Optional document-wide tracker; supplying it avoids a second fetch owner. */
   network?: ReturnType<typeof createNetworkActivityTracker>;
   onLocalResourceProgress?: (progress: RuntimeLocalResourceProgress) => void;
@@ -380,7 +382,7 @@ export function createRuntimeService(options: RuntimeServiceOptions) {
     if (current) network.update(id, {phase: progress.phase, loaded: progress.loaded, total: progress.total});
   }
   const sessions = createRuntimeSessionOwner();
-  const audioMix = createRuntimeAudioMix();
+  const audioMix = createRuntimeAudioMix(options.onWarning);
   const generations = createManagedRuntimeGenerationLease();
   const listeners = new Set<() => void>();
   const eventListeners = new Set<(message: RuntimeEventMessage) => void>();
@@ -454,6 +456,7 @@ export function createRuntimeService(options: RuntimeServiceOptions) {
   }
   let resourceLease: {id: string; timer: Timer} | null = null;
   let saveWriter: RuntimeSaveWriter | null = null;
+  let saveMount: {signal: AbortSignal; discard(): void} | null = null;
   const guardedSaves = new WeakSet<RuntimeSessionToken>();
   let retiringWriter: ReturnType<typeof observeBlankFrame> | null = null;
   // An IndexedDB request queued behind a frozen page may never get even a
@@ -470,24 +473,35 @@ export function createRuntimeService(options: RuntimeServiceOptions) {
     if (snapshot.runtimeVariant === 'normal' && saveWriter && !saveWriter.assert())
       throw new RuntimeSaveBusyError(options.translate('cloudSave.sameBrowserActive'));
   }
+  // A program retry or migration reload keeps the tab's lock, but the
+  // discarded document may still be scanning IDBFS for a pending flush.
+  function mountSignal(writer: RuntimeSaveWriter) {
+    if (!saveMount) {
+      const lifetime = new AbortController();
+      const {signal} = linkAbortSignals(writer.signal, lifetime.signal);
+      saveMount = {signal, discard: () => lifetime.abort()};
+    }
+    return saveMount.signal;
+  }
   function soloSaveSignal(game: string, epoch: number) {
     const token = sessions.current();
     if (!token || token.game !== game || token.id !== epoch || token.runtimeVariant !== 'normal' ||
         !saveWriter?.assert()) return null;
-    return saveWriter.signal;
+    return mountSignal(saveWriter);
   }
   function roomSaveSignal(game: string, epoch: number, guard?: 'reconcile') {
     const token = sessions.current();
     if (!token || token.game !== game || token.id !== epoch || token.runtimeVariant !== 'multiplayer' ||
         !saveWriter?.assert()) return null;
     if (guard === 'reconcile') guardedSaves.add(token);
-    return saveWriter.signal;
+    return mountSignal(saveWriter);
   }
   function retireSaveWriter() {
     closeStep?.abort();
     if (frame.isConnected === false) retiringWriter?.finish();
     const writer = saveWriter;
     if (!writer) return;
+    saveMount = null; // The final pagehide may still save until writer.release().
     saveWriter = null;
     // Navigation is only a request. The document may still flush IDBFS in
     // pagehide, even if close times out or its successor gets cancelled.
@@ -583,7 +597,7 @@ export function createRuntimeService(options: RuntimeServiceOptions) {
     operation++;
     finishProgramTransfers(); sessions.clear(); generations.clear(); releaseLease();
     rejectPending(new RuntimeSessionSupersededError());
-    audioMix.detach();
+    audioMix.retire();
     runtimeDocument = null; preparedPlan = null; roomMenuConfigure = null; roomReturnPending = roomExitPending = null; roomReturnContext = null; roomLaunchSerial = 0; launchRequested = false;codeUpdate = null;
     if (!hasTerminalSaveLoss) preflightEpoch = null;
     if (!hasTerminalSaveLoss) terminalLossEpoch = null;
@@ -1097,7 +1111,9 @@ export function createRuntimeService(options: RuntimeServiceOptions) {
     if (input.configure.options?.multiplayerPreflight && !checkOwner) throw new Error('Multiplayer preflight requires the game-check owner');
     if (frame.isConnected === false) { disposeDetachedFrame(); throw new RuntimeSessionSupersededError(); }
     if (fileOwner && (fileOwner !== fileSession || fileOwner.invalidated || !fileOwner.restarting)) throw new RuntimeSessionSupersededError();
-    if (sessions.current() || closing || (fileClosing && fileOwner !== fileSession) || (fileSession && fileOwner !== fileSession)) throw new Error('Close the current Runtime before preparing another');
+    // A migration reload keeps the writer while the old document retires.
+    // There is no session token during that wait, but preparation still owns it.
+    if (sessions.current() || saveWriter || closing || (fileClosing && fileOwner !== fileSession) || (fileSession && fileOwner !== fileSession)) throw new Error('Close the current Runtime before preparing another');
     if (!isGameId(input.game)) throw new Error('Invalid Runtime game');
     if (input.generation && (!input.generation.id || input.generation.game !== input.game || input.generation.descriptor.game !== input.game)) throw new Error('Invalid Runtime package generation');
     if (!input.generation) {
@@ -1136,7 +1152,10 @@ export function createRuntimeService(options: RuntimeServiceOptions) {
     let oggIds = localOggIds(plan);
     const excluded: string[] = [];
     const saveKey = host.navigator ? runtimeSaveKey(plan.game, plan.runtimeVariant) : null;
-    let temporarySave: boolean | undefined;
+    const explicitOwner = allowsTemporarySolo(plan.game);
+    const soloCopy = plan.runtimeVariant === 'normal' && explicitOwner;
+    const busyMessage = plan.runtimeVariant === 'normal' ? 'cloudSave.sameBrowserActive' : 'room.saveInUse';
+    let temporarySave = soloCopy && options.temporarySolo?.(plan.game) ? true : undefined;
     let migration: FirstSaveMigration | null = null;
     async function migrationQuery<T>(task: Promise<T>) {
       try {return await saveQuery(task, signal, 'cloudSave.migrationCheckTimeout');}
@@ -1144,7 +1163,10 @@ export function createRuntimeService(options: RuntimeServiceOptions) {
     }
     function discardDocument(owner: RuntimeSessionToken, reason: unknown) {
       replaceFrameLocation('about:blank', owner);
+      audioMix.retire();
       finishProgramTransfers(owner.id); sessions.clear(); generations.clear(); releaseLease(); rejectPending(reason);
+      saveMount?.discard();
+      saveMount = null;
       runtimeDocument = null;
     }
     async function checkMigration(owner: RuntimeSessionToken) {
@@ -1165,13 +1187,16 @@ export function createRuntimeService(options: RuntimeServiceOptions) {
     }
     let token: RuntimeSessionToken | null = null;
     const abort = () => {
-      if (token && sessions.isCurrent(token) && ticket === operation && !launchRequested && !closing) {
+      // The ticket spans both mounts and the blank frame between them.
+      if (token && ticket === operation && !launchRequested && !closing) {
         try {cancel();} catch (error) {warn(error);}
       }
     };
     signal?.addEventListener('abort', abort, {once: true});
     try {
       for (;;) {
+        // A warning or frame retirement callback may cancel a pending retry.
+        assertTicket();
         terminalLossEpoch = null;
         token = sessions.begin({ game: plan.game, runtimeVariant: plan.runtimeVariant,
           generationId: plan.generation?.id ?? null, revision: plan.generation?.descriptor.revision ?? null });
@@ -1237,8 +1262,8 @@ export function createRuntimeService(options: RuntimeServiceOptions) {
               catch (error) { writer?.release(); throw error; }
               // A single-player shell can migrate and flush saves before ready.
               // Never navigate a second writable document, even without accounts.
-              if (!writer && plan.runtimeVariant === 'normal')
-                throw new RuntimeSaveBusyError(options.translate('cloudSave.sameBrowserActive'));
+              if (!writer && plan.runtimeVariant === 'normal' && !soloCopy)
+                throw new RuntimeSaveBusyError(options.translate(busyMessage));
               saveWriter = writer;
               temporarySave = !writer;
               writer?.signal.addEventListener('abort', () => {
@@ -1267,11 +1292,18 @@ export function createRuntimeService(options: RuntimeServiceOptions) {
             }
             checkingSave = false;
             url.searchParams.delete('temporarySave');
+            // Older launchers expose the same signal callbacks but never
+            // reserve these games. Tell the shell when it must require a
+            // live grant from this exact parent and document.
+            if (explicitOwner) {
+              if (saveWriter) url.searchParams.set('saveOwner', '1');
+              else url.searchParams.delete('saveOwner');
+            }
             if (temporarySave) {
               const supported = !plan.fileOnly && await supportsTemporarySave(url,
                 (input, init) => network.fetch(input, init, packageNetworkMetadata(plan.game, input, baseUrl, options.translate)), signal);
               assertOperation(); assertCurrent(token);
-              if (!supported) throw new RuntimeSaveBusyError(options.translate('room.saveInUse'));
+              if (!supported) throw new RuntimeSaveBusyError(options.translate(busyMessage));
               url.searchParams.set('temporarySave', '1');
             }
           }
@@ -1795,13 +1827,27 @@ export function createRuntimeService(options: RuntimeServiceOptions) {
     try {return await step(closeStep.signal);}
     finally {closeStep = null;}
   }
-  async function saveBeforeExit(token: RuntimeSessionToken, save: () => Promise<boolean>, signal: AbortSignal) {
+  type TitleSaveStep = 'prepare' | 'verify' | 'handoff';
+  async function checkTitleSave(step: TitleSaveStep, signal: AbortSignal) {
+    const token = sessions.current();
+    if (token?.game !== 'th09' || token.runtimeVariant !== 'normal' ||
+        !snapshot.launched || !snapshot.ready || closing || signal.aborted) throw new RuntimeSessionSupersededError();
+    const checked = await saveBeforeExit(token, async () => {
+      if (step === 'handoff') await sync();
+      return !signal.aborted;
+    }, signal, step);
+    if (!checked || signal.aborted || closing || !snapshot.ready || !snapshot.launched) throw new RuntimeSessionSupersededError();
+    assertCurrent(token); assertSoloWriter();
+  }
+  async function saveBeforeExit(token: RuntimeSessionToken, save: () => Promise<boolean>, signal: AbortSignal, title?: TitleSaveStep) {
     const writer = saveWriter, tabs = writer?.olderTabs, game = snapshot.game;
     if (!snapshot.launched || snapshot.fileOnly || !game || !writer || !tabs || !options.confirmLegacyExit)
       return save();
 
     // Older pages can read files first and acquire the product lock only
     // after this page releases it. Keep both locks through consent and sync.
+    // Preparing the room leaves the title open. Only a committed handoff
+    // syncs it, after the player has already reviewed any older tabs.
     let saved = false;
     for (;;) {
       let ids: string[] | null;
@@ -1814,11 +1860,14 @@ export function createRuntimeService(options: RuntimeServiceOptions) {
       if (!sessions.isCurrent(token) || !snapshot.ready) return false;
       if (!writer.assert()) return saved || save();
       if (ids?.length === 0) {
-        if (saved) return true;
+        if (saved || title === 'prepare' || title === 'verify') return true;
       } else {
+        // Never hold the other players at the synchronized start for a dialog.
+        if (title === 'verify' || title === 'handoff')
+          throw new RuntimeSaveBusyError(options.translate('cloudSave.legacyRoomBlocked'));
         const linked = linkAbortSignals(writer.signal, signal);
         try {
-          if (!await options.confirmLegacyExit(game, linked.signal) || !sessions.isCurrent(token) || !snapshot.ready) return false;
+          if (!await options.confirmLegacyExit(game, linked.signal, title === 'prepare') || !sessions.isCurrent(token) || !snapshot.ready) return false;
         } finally {linked.dispose();}
         // An unavailable lease store cannot prevent an explicit save and exit.
         if (!ids) return save();
@@ -2032,7 +2081,7 @@ export function createRuntimeService(options: RuntimeServiceOptions) {
   host.__eaglerUploadTh09ReplayV1 = uploadTh09Replay;
   host.__eaglerCaptureReplayV1=captureReplay;
   host.addEventListener('message', onMessage); frame.addEventListener('load', onLoad);
-  return Object.freeze({ requestReplayUpload, prepare, prepareWithReady, checkPreparedCodeUpdate, prepareRoomPreview, configurePreparedRoom, returnToRoom, launch, checkMultiplayer, sync, close, cancel, dispose, disposeDetachedFrame, withFileSession, send: request, cancelTitleNetwork, postInput, spectatorRoomState, getInputContext, getMidiEventContext, getLauncherControlContext, extendOggResources, openRoomSocket,
+  return Object.freeze({ requestReplayUpload, prepare, prepareWithReady, checkPreparedCodeUpdate, prepareRoomPreview, configurePreparedRoom, returnToRoom, launch, checkMultiplayer, sync, close, cancel, dispose, disposeDetachedFrame, withFileSession, send: request, cancelTitleNetwork, checkTitleSave, postInput, spectatorRoomState, getInputContext, getMidiEventContext, getLauncherControlContext, extendOggResources, openRoomSocket,
     getRoomHud, setAudioLevels: audioMix.set,
     getSnapshot: () => snapshot, getNetworkSnapshot: () => network.snapshot(),
     subscribe: (listener: () => void) => { listeners.add(listener); return () => { listeners.delete(listener); }; },

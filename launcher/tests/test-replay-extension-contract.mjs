@@ -17,6 +17,7 @@ test.each(selectedDirectories('preload-replay-storage'))('$game replay extension
   const extension = read('ReplayExtension.cpp');
   const replay = read('ReplayManager.cpp');
   const player = read('Player.cpp');
+  const gameWindow = read('GameWindow.cpp');
   const practice = read('PracticeRuntime.cpp');
   const touch = read('Touch.cpp');
   const menu = read('MainMenu.cpp');
@@ -93,6 +94,13 @@ test.each(selectedDirectories('preload-replay-storage'))('$game replay extension
       touch.includes("ConsumeReplayPlayerDelta") || touch.includes("g_ReplayAccumD")) {
     throw new Error(`${game}: final ReplayX must not retain raw-event movement reconstruction state`);
   }
+
+  requireText(gameWindow, "preserveReplayCadence", `${game} replay playback has an explicit original-style cadence mode`);
+  const ordinary = gameWindow.split('if (!accelerated)')[1]?.split(/\}\s*else\s*\{/)[0] ?? '';
+  requireText(ordinary, 'SingleFrameRemainingTime(', `${game} ordinary playback consumes one due frame`);
+  requireText(ordinary, 'limitPresentationTo60 && !preserveReplayCadence', `${game} replay keeps its own timing`);
+  if (ordinary.match(/runSimulationTick\(\)/g)?.length !== 1 || /\b(?:while|for)\s*\(/.test(ordinary))
+    throw new Error(`${game}: ordinary replay must not run catch-up ticks`);
 
   if (practice.includes("ReplayUnsafeAssistUsedThisRun") || result.includes("ReplayUnsafeAssistUsedThisRun") ||
       practice.includes("ResetReplayDeterminismUsage")) {

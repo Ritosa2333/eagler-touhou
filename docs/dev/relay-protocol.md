@@ -20,11 +20,13 @@
 
 准备室页面刷新、关页或进入浏览器的前进后退缓存时，客户端用 `1000 / page hidden` 关闭连接。Relay 清空该席的准备和资源状态，按断线宽限保留原席，默认 12 秒，可通过 `EAGLER_NETPLAY_LOBBY_RECONNECT_GRACE_MS` 调整。恢复页面的大厅连接带 `resetReady=1`，即使新连接先到，也在首份快照前完成重置。保留其他人的准备和原机体选择。玩家必须重新点准备。普通网络重连和游戏接管连接不带此参数。明确退房用 `1000 / leave room`，立即释放席位。
 
+准备室掉线后玩家仍可主动退房。个人首份 `state.roomDirectory.recoveryToken` 与当时目录的 `mine.recoveryToken` 相同。它只发给这条连接，不进入共享的 `room` 快照。换作、重新接入或游戏接管连接时会更新该值。若已确认本人坐席，回大厅时可以比对同一成员、作品、房号和绑定，再通过目录发送 `release-membership` 并带上该 `recoveryToken`。Relay 只释放仍匹配的绑定。旧服务未提供该字段或绑定无法核实时保留断线宽限。刷新、关页和切后台不触发主动释放。
+
 ## 等待室消息
 
 `state.room` 是当前快照。根据 `seats`、`spectators`、`phase` 和 `startSerial` 判断身份与所处阶段。成员状态与房间设置会改变准备资格，不要凭上一次请求成功自行推算。
 
-玩家点准备时记下 `state.room.settingsVersion`。确认资源或输入设置期间，若版本已变，取消这次准备。准备消息在路上时若版本已变，Relay 只回当前快照，不把旧点击记到新规则上。难度等玩法设置改回原值也要重新点准备。只改公开或私密不增加版本，保留准备。旧客户端可省略版本，Relay 无法替它判断点击时看到的设置。
+玩家点准备时记下 `state.room.settingsVersion`。确认资源或输入设置期间，若版本已变，取消这次准备。准备消息在路上时若版本已变，Relay 只回当前快照，不把旧点击记到新规则上。房主换作时沿用原房的版本计数并加一。切回原作或把难度改回原值都要重新点准备。只改公开或私密不增加版本，保留准备。旧客户端可省略版本，Relay 无法替它判断点击时看到的设置。
 
 | 操作 | 字段和结果 |
 | --- | --- |
@@ -44,7 +46,9 @@
 
 ### 开局前核实程序
 
-`state.roomDirectory.programCheck` 为真时，支持复核的席位在 `set-ready` 中同时发送 `programCheck: true` 和 `runtimeGeneration`。P1 点开始后，服务端给这些玩家发 `verify-program`，包含本次请求的 `id`、`roomInstance`、`settingsVersion`、预定的下一局 `serial` 和已确认的 `runtimeGeneration`。玩家回复 `program-checked`，带回 `id` 和布尔值 `ok`。一席只能回答一次。旁观者无需确认。未声明此能力的旧客户端仍走原来的版本校验。
+`state.roomDirectory.programCheck` 为真时，支持复核的席位在 `set-ready` 中发送 `programCheck: true`。有程序版本的房间还要发送 `runtimeGeneration`。P1 点开始后，服务端给这些玩家发 `verify-program`，包含本次请求的 `id`、`roomInstance`、`settingsVersion`、预定的下一局 `serial` 和已确认的 `runtimeGeneration`。玩家回复 `program-checked`，带回 `id` 和布尔值 `ok`。一席只能回答一次。旁观者无需确认。未声明此能力的旧客户端仍走原来的版本校验。
+
+双方均未提供版本时，服务端跳过 `verify-program`。网页仍声明复核能力，以便在启动失败时请求全房重新准备，例如 th09 从单人标题切入多人局时发现另一个网页可能还在写档。已有一席声明版本后，其他人仍须提供一致的版本才能准备。
 
 - 网页按在线清单核对当前或仍保留的那一代。已确认 A 后发布 B，只要 A 仍可核实，本局就用 A。单机的默认版本不随之回退。原生端从启动器复查本机运行包。
 - 核实期间保留原房和席位。全部通过才分配局次并发出 `start`。一方失败或 60 秒内未收齐确认，双方留在准备室，重新点击准备。改动玩法、取消准备、换席或断开会取消当前请求。晚到的回复不能启动下一局。

@@ -358,6 +358,11 @@ void Renderer::present(u32 id){flush();pending=id;stats.frames++;if(!defer)commi
 bool Renderer::commit(){
  if(!pending)return false;
  auto s=resolve(owner,pending);auto& g=surface(pending);pending=0;
+#ifdef EAGLER_WEB_ROOM_HUD
+ // A network wait may draw only the HUD. Initialize the discarded WebGL
+ // drawing buffer before copying the same game surface again.
+ const bool redisplay=readFramebuffer==g.framebuffer&&drawFramebuffer==0;
+#endif
  bind_framebuffer(GL_READ_FRAMEBUFFER,g.framebuffer);bind_framebuffer(GL_DRAW_FRAMEBUFFER,0);glDisable(GL_SCISSOR_TEST);
 #ifndef __EMSCRIPTEN__
   const auto viewport=eagler::presentation::SdlGameViewport(window);
@@ -374,13 +379,23 @@ bool Renderer::commit(){
   display_timing.BeforeSwap(window);
 #endif
   eagler::touch::Render(window);
+#ifdef __ANDROID__
+  eagler::overlay::DrawRoomHud(window,viewport.x,viewport.y,viewport.width,viewport.height,!eagler::touch::CapturesInput());
+#else
   eagler::overlay::DrawRoomHud(window,viewport.x,viewport.y,viewport.width,viewport.height);
+#endif
   drawState=DrawStateCache{};
   currentProgram=currentLayout=0;
   boundTexture=readFramebuffer=drawFramebuffer=~0u;
 #endif
 #else
  int width=640,height=480;SDL_GetWindowSizeInPixels(window,&width,&height);
+#ifdef EAGLER_WEB_ROOM_HUD
+ if(redisplay){
+  const GLfloat black[]{0,0,0,1};
+  glClearBufferfv(GL_COLOR,0,black);
+ }
+#endif
  { glBlitFramebuffer(0,0,s.width*s.renderScale,s.height*s.renderScale,0,flip_present_y?0:height,width,flip_present_y?height:0,GL_COLOR_BUFFER_BIT,GL_NEAREST); }
 #ifdef EAGLER_WEB_ROOM_HUD
  eagler::overlay::DrawRoomHud(window,0,0,width,height);

@@ -3,6 +3,7 @@
 
 #include <SDL3/SDL.h>
 #ifdef __ANDROID__
+#include <eagler/presentation/SdlAndroidLifecycle.hpp>
 #include <jni.h>
 #else
 #ifdef _WIN32
@@ -214,10 +215,21 @@ bool RoomHost::AdoptRestart(RoomRestart& sequence) {
 
 void RoomHost::Finish() {
     if (!lobby_ || !ownsRoom_) return;
+#ifdef __ANDROID__
+    // The launcher must reclaim the room before we close its current socket.
+    // Allow the same six seconds as the launcher's handoff in the other direction.
+    presentation::NotifyAndroidGameClosing();
+    constexpr auto timeoutMs = 6000;
+#else
+    constexpr auto timeoutMs = 1500;
+#endif
     lobby_->PrepareRoomHandoff(Netplay::NativeLobby::RoomOwner::Lobby,serial_);
-    const auto deadline = SDL_GetTicks() + 1500;
+    const auto deadline = SDL_GetTicks() + timeoutMs;
     while (!returned_ && SDL_GetTicks() < deadline) {
         Pump(true);
+#ifdef __ANDROID__
+        if (!ownsRoom_) break;
+#endif
         SDL_Delay(10);
     }
 }

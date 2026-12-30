@@ -158,6 +158,39 @@ int main()
         assert(ticks == 600);
     }
 
+    using eagler::presentation::AdvanceOrdinaryFrame;
+    for (double early : {0., tolerance, period / 2}) {
+        for (double elapsed : {.055, .1, 2.}) {
+            double phase = 0.;
+            assert(AdvanceOrdinaryFrame(phase, elapsed, early) == 1);
+            assert(AdvanceOrdinaryFrame(phase, 0., early) == 0);
+            assert(AdvanceOrdinaryFrame(phase, period, early) == 1);
+        }
+    }
+    // Rounded timestamps can fall on either side of a deadline. Retain
+    // their signed remainder without turning a late callback into two ticks.
+    for (unsigned hz : {60u, 120u, 144u}) {
+        for (double quantum : {.0001, .001}) {
+            double phase = 0., last = 0.;
+            unsigned ticks = 0;
+            for (unsigned i = 1; i <= hz * 60; ++i) {
+                const auto now = std::round(i / (hz * quantum)) * quantum;
+                const auto due = AdvanceOrdinaryFrame(phase, now - last, tolerance);
+                assert(due <= 1);
+                ticks += due;
+                assert(ticks * period <= now + tolerance + 1e-9);
+                assert(AdvanceOrdinaryFrame(phase, 0., tolerance) == 0);
+                last = now;
+            }
+            assert(ticks == 3600);
+        }
+    }
+    double borrowed = 0.;
+    assert(AdvanceOrdinaryFrame(borrowed, period - tolerance, tolerance) == 1);
+    assert(std::abs(borrowed + tolerance) < 1e-9);
+    assert(AdvanceOrdinaryFrame(borrowed, period - tolerance, tolerance) == 0);
+    assert(AdvanceOrdinaryFrame(borrowed, tolerance, tolerance) == 1);
+
     assert(DueFrameSlots(-tolerance, period, tolerance) == 0);
     assert(DueFrameSlots(0.12, period, tolerance, 4) == 4);
     assert(DueFrameSlots(0.12, period, tolerance) > 4);

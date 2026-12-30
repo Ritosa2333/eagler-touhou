@@ -33,7 +33,8 @@ struct Presentation final : BattleWorldServices {
     bool audio(i32, float, PlayerShots::SoundAction, bool) override { return true; }
     bool life_hud(i32, i32) override { return true; }
     bool bomb_hud(i32, i32) override { return true; }
-    bool game_over() override { return false; }
+    unsigned game_overs = 0;
+    bool game_over() override { ++game_overs; return true; }
     bool notice(i32) override { return true; }
     bool popup(const Vec3&, i32, u32) override { return true; }
     bool trophy(i32) override { return true; }
@@ -119,4 +120,46 @@ int main(int argc, char** argv) {
     }, [&] {
         if (!frame.restore()) throw std::runtime_error("TH17 could not restore the fourth press");
     });
+
+    fixture.reset();
+    for (unsigned seat = 0; seat < 3; ++seat) fixture.place(seat, -1, 0, seat != 0);
+    auto& battle = *fixture.world->battle;
+    auto& pilot = battle.pilot(0);
+    pilot.life.state = 2;
+    pilot.life.age.set(30);
+    fixture.step(0);
+    if (!fixture.ghost(0)) throw std::runtime_error("The last pilot did not become a ghost");
+    for (int n = 1; n < 179; ++n) fixture.step(0);
+    auto& output = fixture.world->output;
+    if (output.game_overs) throw std::runtime_error("Game Over before the rescue window ended");
+    multiplayer::FrameImage rescue;
+    battle.save_rollback(rescue);
+    fixture.place(2, 0, 0, false);
+    fixture.step(0);
+    if (output.game_overs) throw std::runtime_error("A rescued team reached Game Over");
+    fixture.place(2, -1, 0, true);
+    fixture.step(0);
+    if (output.game_overs) throw std::runtime_error("Revival did not reset the team wipe countdown");
+    if (!rescue.restore()) throw std::runtime_error("Could not restore the team wipe countdown");
+    fixture.step(0);
+    if (output.game_overs != 1) throw std::runtime_error("Game Over missing on frame 180");
+    fixture.step(0);
+    if (output.game_overs != 1) throw std::runtime_error("Game Over repeated on frame 181");
+
+    // Challenge misses keep the pilot in the game even at zero stock.
+    for (bool keep_bullets : {false, true}) {
+        fixture.reset();
+        auto& team = *fixture.world->battle;
+        for (unsigned seat = 0; seat < 3; ++seat) {
+            fixture.place(seat, 0, 0, false);
+            auto& member = team.pilot(seat);
+            member.session.enable_challenge(keep_bullets);
+            if (!member.life.commit_death()) throw std::runtime_error(member.life.error);
+        }
+        for (unsigned n = 0; n < 220; ++n) fixture.step(0);
+        if (fixture.world->output.game_overs) throw std::runtime_error("Challenge misses ended the run");
+        for (unsigned seat = 0; seat < 3; ++seat)
+            if (fixture.ghost(seat) || fixture.lives(seat) != 0)
+                throw std::runtime_error("Challenge miss retired a pilot");
+    }
 }

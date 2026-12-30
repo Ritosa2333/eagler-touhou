@@ -1,7 +1,9 @@
 // node tests/th11/native-room.mjs /path/to/installed/bin/th11-mp /path/to/th11.dat
+// ROOM_RUNTIME_SETTLEMENT=1 uses Xvfb and xdotool. NATIVE_ROOM_STALL=1
+// also needs ImageMagick import to check the pressed RTC waiting button.
 import assert from 'node:assert/strict';
 import {execFileSync,spawnSync} from 'node:child_process';
-import {mkdtempSync,rmSync} from 'node:fs';
+import {mkdtempSync,readdirSync,readFileSync,rmSync} from 'node:fs';
 import {tmpdir} from 'node:os';
 import {dirname,join,resolve} from 'node:path';
 import {nativeRoom} from '../runtime/native-coop-room.mjs';
@@ -37,6 +39,25 @@ try {
 
 await nativeRoom({
     game:'th11', runtime:'th11mp',
+    inputStall:process.env.NATIVE_ROOM_STALL==='1', stallRoute:'rtc',
+    settlement:process.env.ROOM_RUNTIME_SETTLEMENT==='1' ? {
+        difficulty:3,
+        async finish({seat,save,frames,tap,delay,returned}) {
+            const directory = join(save,'replay');
+            const files = readdirSync(directory).filter(name=>/^th11_\d{2}\.rpy$/.test(name));
+            assert.equal(files.length,1,'Expected one automatic replay');
+            const replay = readFileSync(join(directory,files[0]));
+            assert.equal(replay.toString('ascii',0,8),'EAGLRPY1');
+            assert.equal(replay[20],2);
+            assert.equal(replay[21],seat);
+            assert.equal(replay.readUInt32LE(32),frames);
+            // Allow eight characters and OK if the name entry screen opens.
+            for (let n=0; n<12 && !returned(); ++n) {
+                await tap('z');
+                await delay(350);
+            }
+        },
+    } : undefined,
     setup:save=>({args:['--frame-times',join(save,'gameplay.csv')]}),
     progress(line) {
         const match = /^TH11_ROOM_FRAME (\d+) (\d+)$/.exec(line);

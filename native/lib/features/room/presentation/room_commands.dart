@@ -1,6 +1,24 @@
 part of 'room_controller.dart';
 
+typedef RoomSeatBinding = ({String product, String code, String token});
+typedef DisconnectedSeat = ({
+  RoomRelay relay,
+  RoomSeatBinding current,
+  RoomSeatBinding? previous,
+});
+
 extension RoomCommands on RoomController {
+  DisconnectedSeat? get disconnectedSeat {
+    final current = _currentBinding;
+    if (connection != RoomConnection.reconnecting ||
+        snapshot?.waiting != true ||
+        localSeat == null ||
+        current == null) {
+      return null;
+    }
+    return (relay: _relay, current: current, previous: _previousBinding);
+  }
+
   // A watch connection consumes the spectator stream, not a player link.
   bool get _unsupportedTransport {
     final seats = snapshot?.seats;
@@ -58,42 +76,6 @@ extension RoomCommands on RoomController {
     if (canChooseStartupRoute && snapshot!.startupRoutes.contains(route)) {
       _send({'type': 'startup-route', 'route': route});
     }
-  }
-
-  int get loadout => _pendingLoadout ?? _preferredLoadout ?? 0;
-  bool get loadoutPending => _pendingLoadout != null;
-  bool get showLoadout =>
-      snapshot?.waiting == true &&
-      !watching &&
-      !_wantWatch &&
-      game.multiplayerRules?.loadoutFields.isNotEmpty == true;
-
-  bool get canChangeLoadout =>
-      showLoadout &&
-      connected &&
-      !_startRequested &&
-      _gameSerial == null &&
-      _requestedSeats.isEmpty &&
-      !loadoutPending;
-
-  bool setLoadout(int index) {
-    if (!canChangeLoadout ||
-        index == loadout ||
-        !game.multiplayerRules!.acceptsLoadout(index)) {
-      return false;
-    }
-    if (localSeat == null) {
-      _preferredLoadout = index;
-    } else {
-      if (!_send({'type': 'set-loadout', 'loadout': index})) return false;
-      _pendingLoadout = index;
-      // Cancel local readiness checks even before the new roster arrives.
-      _seatRevision++;
-      _programCheckId = null;
-      _preparedGeneration = null;
-    }
-    _roomChanged();
-    return true;
   }
 
   bool get canStart =>
@@ -290,6 +272,19 @@ extension RoomCommands on RoomController {
     if (snapshot?.waiting == true && localSeat != null) {
       if (_send({'type': 'stand-up'})) _cancelSeatRequest();
     }
+  }
+
+  void followInvite(RoomRequest request) {
+    if (_closed || _phase is RoomClosed || request.code != code) return;
+    if (!connected) {
+      _nextInvitation = request;
+      _wantWatch = request.watch;
+    }
+    if (!request.watch) return;
+    _seatOnAdmission = null;
+    _cancelSeatRequest();
+    _watchCancelled = false;
+    if (connected) spectate();
   }
 
   void spectate() {

@@ -58,9 +58,12 @@ class RoomController extends ChangeNotifier {
   // room-product redirect arrived); creation options are only sent before.
   bool _admitted = false;
   String? _roomInstance;
-  // A connection attempt is in flight.
+  String? _snapshotProduct;
+  RoomSeatBinding? _currentBinding;
+  RoomSeatBinding? _previousBinding;
   bool _connecting = false;
   bool _wantWatch;
+  RoomRequest? _nextInvitation;
   bool _watchCancelled = false;
   bool _closed = false;
   bool _disposed = false;
@@ -93,7 +96,7 @@ class RoomController extends ChangeNotifier {
   bool _gameOwnsRoom = false;
   bool _identityRefreshPending = false;
   Map<String, Object>? _handoffChat;
-  Timer? _handoffDeadline;
+  Timer? _handoffRetryDelay;
 
   late final chat = RoomChat(
     (message) => (localSeat != null || watching) && _send(message),
@@ -127,6 +130,8 @@ class RoomController extends ChangeNotifier {
     _ => null,
   };
 
+  // Reconnecting or returning to the same seat starts a new readiness decision.
+  int get seatRevision => _seatRevision;
   bool get watching => role is RoomSpectating;
 
   bool get ownsRoom => connected && localSeat == 0;
@@ -197,15 +202,6 @@ class RoomController extends ChangeNotifier {
     } else if (refresh) {
       refreshIdentity();
     }
-  }
-
-  RoomParticipant? participant(String client) {
-    final state = snapshot;
-    if (state == null) return null;
-    for (final entry in [...state.seats, ...state.spectators]) {
-      if (entry?.id == client) return entry;
-    }
-    return null;
   }
 
   Uri _address() {
@@ -300,12 +296,12 @@ class RoomController extends ChangeNotifier {
     }
   }
 
-  // Each handback installs a new lobby socket. Its next transfer closes
-  // exactly like the initial socket, possibly before the game forwards its ACK.
   void _socketEnded(int epoch, RoomChannel channel) {
     if (!_current(epoch) || _channel != channel) return;
     if (channel.closeCode == 4008 && channel.closeReason == 'room handed off') {
       _channel = null;
+      // Relay has transferred this socket. Rejoining before the native ACK
+      // would evict a game still catching up on the spectator stream.
       if (!_takingGameRoom && !_gameOwnsRoom) {
         _interrupted(epoch, RoomProblem.disconnected);
       }
@@ -331,8 +327,7 @@ class RoomController extends ChangeNotifier {
 
   void _interrupted(int epoch, RoomProblem problem, {RoomProblem? terminal}) {
     if (!_current(epoch)) return;
-    _handoffDeadline?.cancel();
-    _takingGameRoom = false;
+    _clearHandoffRequest();
     _handoffChat = null;
     ++_epoch;
     _connecting = false;

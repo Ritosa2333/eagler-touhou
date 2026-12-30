@@ -28,11 +28,11 @@ before(async () => {
 });
 after(async () => {if (work) await rm(work, {recursive: true, force: true});});
 
-function fixture(productId = 'th06') {
+function fixture(productId = 'th06', storage = null) {
   const changes = [], context = {productId, uiLocale: 'en', mobile: false,
     webMidiAvailable: true, languages: [{id: 'ja', pack: null}, {id: 'lang_en', pack: null}],
     musicAvailability: {audio: true, midiAvailable: true, importServer: false, remoteOggAdvertised: true}};
-  const model = api.createGameSettingsModel({storage: null, onChange: change => changes.push(change)});
+  const model = api.createGameSettingsModel({storage, onChange: change => changes.push(change)});
   model.hydrate(context);
   return {model, context, changes, reset: () => api.settingsChangeResetsRuntime(changes.at(-1))};
 }
@@ -429,6 +429,55 @@ test('TH128 defaults to touch on mobile and respects a saved off switch', () => 
   const reopened = api.createGameSettingsModel({storage});
   reopened.hydrate(mobile);
   assert.equal(reopened.getSnapshot().options.touchEnabled, false);
+});
+
+function storedSettings(initial = []) {
+  const values = new Map(initial);
+  const storage = {getItem: key => values.get(key) ?? null, setItem: (key, value) => values.set(key, value)};
+  return product => fixture(product, storage).model;
+}
+
+test('render scale belongs to the title even when two games edit the global profile', () => {
+  const open = storedSettings();
+  const read = product => open(product).getSnapshot().options.renderScale;
+  const th17 = open('th17mp'), th15 = open('th15');
+  const before = th17.getSnapshot();
+  th17.setOption('renderScale', 1);
+  assert.equal(read('th17'), 1);
+  assert.equal(read('th15mp'), null);
+  th15.setOption('renderScale', 2);
+  assert.equal(read('th15mp'), 2);
+  assert.equal(read('th17mp'), 1);
+  assert.equal(read('th12'), null);
+  th17.restoreRoomSettings(before);
+  assert.equal(read('th17'), null);
+  assert.equal(read('th15'), 2);
+});
+
+test('render scale keeps old choices and snapshots the selected title when switching profiles', () => {
+  const open = storedSettings([
+    ['eagler-touhou-game-options-v1-global', JSON.stringify({options: {renderScale: 1, bgmVolume: 37}})],
+    ['eagler-touhou-game-options-v1-th12', JSON.stringify({options: {renderScale: 2}})],
+  ]);
+  const read = product => open(product).getSnapshot().options.renderScale;
+  assert.equal(read('th17mp'), 1);
+  open('th17mp').setOption('renderScale', 2);
+  assert.equal(read('th15'), 1);
+  assert.equal(read('th12'), 2);
+  assert.equal(open('th12').getSnapshot().useGlobalSettings, false);
+  const th17 = open('th17');
+  assert.equal(th17.setUseGlobalSettings(false), true);
+  assert.equal(read('th17mp'), 2);
+  assert.equal(th17.getSnapshot().options.bgmVolume, 37);
+  th17.setOption('renderScale', 1);
+  assert.equal(th17.setUseGlobalSettings(true), true);
+  assert.equal(read('th17'), 2);
+  th17.setOption('renderScale', null);
+  assert.equal(read('th17mp'), null);
+  assert.equal(th17.setUseGlobalSettings(false), true);
+  assert.equal(read('th17'), 1);
+  assert.equal(read('th15mp'), 1);
+  assert.equal(read('th12'), 2);
 });
 
 test('a title can return to global defaults and recover its private controls on reopening', () => {

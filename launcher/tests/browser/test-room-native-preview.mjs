@@ -5,11 +5,13 @@ import {resolve,extname} from 'node:path';
 import {spawn} from 'node:child_process';
 import puppeteer from 'puppeteer-core';
 import {findChromiumExecutable} from '../../lib/chromium-executable.mjs';
+import {assertRoomSaveMounts,supportsTemporarySave} from '../../../tests/runtime/room-save-fixture.mjs';
 // Run from launcher/. Inputs are legally supplied local fixtures, never tracked
 // assets. Production and private diagnostic WASM runs are separate evidence.
 for(const key of ['TH15_PREVIEW_RUNTIME','TH15_TEST_ARCHIVE','EAGLER_SHARED_GOTHIC','EAGLER_SHARED_UNIFONT'])if(!process.env[key])throw Error('Set '+key);
 const inspectRng=process.env.TH15_PREVIEW_CHECK_RNG==='1';
 const runtime=resolve(process.env.TH15_PREVIEW_RUNTIME),out=resolve('.cache/native-room-preview-proof'+(inspectRng?'-rng':''));await mkdir(out,{recursive:true});
+const temporaryGuest=await supportsTemporarySave(runtime);
 const archive=await readFile(process.env.TH15_TEST_ARCHIVE);
 const sharedFonts=new Map([['/msgothic.ttc',await readFile(process.env.EAGLER_SHARED_GOTHIC)],['/unifont.otf',await readFile(process.env.EAGLER_SHARED_UNIFONT)]]);
 let browser,relayLog='';const sockets=[];
@@ -19,7 +21,7 @@ const wait=async(check,label,ms=30000)=>{const end=Date.now()+ms;while(Date.now(
 const html=`<!doctype html><meta charset="utf-8"><style>body{margin:0;background:#111;color:#eee}iframe{width:640px;height:480px;border:0}</style><script>
 window.events=[];window.ready=new Set();window.__eaglerPrepareManagedRuntimeDataV1=async()=>({buffer:await(await fetch('/data')).arrayBuffer()});
 addEventListener('message',e=>{if(e.data?.protocol==='eagler-touhou/1'){events.push(e.data);if(e.data.event==='ready')ready.add(e.data.epoch);}});
-window.addRuntime=s=>{const f=document.createElement('iframe');f.id='p'+s;f.src='/runtime/th15.html?managedData=1&runtimeEpoch='+(s+1);document.body.append(f);};
+window.addRuntime=s=>{const f=document.createElement('iframe');f.id='p'+s;f.src='/runtime/th15.html?managedData=1&runtimeEpoch='+(s+1)+(s&&${temporaryGuest}?'&temporarySave=1':'');document.body.append(f);};
 window.rpc=(s,command,fields={})=>new Promise((ok,no)=>{const f=document.querySelector('#p'+s),request=crypto.randomUUID(),timer=setTimeout(()=>no(Error(command+' timeout')),90000);function recv(e){if(e.source===f.contentWindow&&e.data?.request===request){clearTimeout(timer);removeEventListener('message',recv);e.data.ok?ok(e.data):no(Error(e.data.error));}}addEventListener('message',recv);f.contentWindow.postMessage({protocol:'eagler-touhou/1',game:'th15',epoch:s+1,request,command,...fields},location.origin);});</script>`;
 const server=createServer(async(req,res)=>{try{const p=new URL(req.url,'http://localhost').pathname;if(p==='/'){res.setHeader('Content-Type','text/html');res.end(html);return;}if(p==='/data'){res.end(archive);return;}if(sharedFonts.has(p)){res.end(sharedFonts.get(p));return;}if(!p.startsWith('/runtime/')||p.includes('..')){res.writeHead(404).end();return;}const file=resolve(runtime,p.slice(9));if(!file.startsWith(runtime+'\\')&&!file.startsWith(runtime+'/'))throw Error('path');res.setHeader('Content-Type',({'.mjs':'application/javascript','.wasm':'application/wasm','.html':'text/html','.css':'text/css','.json':'application/json'})[extname(file)]||'application/octet-stream');res.end(await readFile(file));}catch(e){res.writeHead(404).end(String(e));}});
 await new Promise(r=>server.listen(0,'127.0.0.1',r));
@@ -31,6 +33,7 @@ try{
  browser=await puppeteer.launch({executablePath:await findChromiumExecutable(),headless:true,args:['--enable-unsafe-swiftshader','--autoplay-policy=no-user-gesture-required','--disable-background-timer-throttling','--disable-renderer-backgrounding']});
  const page=await browser.newPage(),errors=[],requests=[];page.on('pageerror',e=>errors.push(e.message));page.on('request',r=>requests.push(r.url()));await page.setViewport({width:1280,height:480});await page.goto('http://127.0.0.1:'+server.address().port);
  await page.evaluate(()=>{addRuntime(0);addRuntime(1);});await page.waitForFunction(()=>ready.size===2,{timeout:90000});
+ if(temporaryGuest)await assertRoomSaveMounts(page,2);
  await page.evaluate(async()=>{for(let s=0;s<2;s++){await rpc(s,'configure',{music:'none',sharedResources:[{path:'/msgothic.ttc',url:'/msgothic.ttc'},{path:'/unifont.otf',url:'/unifont.otf'}],options:{thpracEnabled:false,renderScale:1}});await rpc(s,'prepare-room');if(s===0)await new Promise(r=>setTimeout(r,5000));}});
  const frames=()=>page.frames().filter(f=>f.url().includes('runtimeEpoch='));
  const states=()=>Promise.all(frames().map(f=>f.evaluate(()=>({phase:Module._th15_phase(),frame:Module._th15_frame(),instance:!!Module._th15_room_preview}))));

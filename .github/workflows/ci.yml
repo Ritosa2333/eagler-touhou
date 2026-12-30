@@ -82,6 +82,8 @@ jobs:
       with:
         bun-version-file: launcher/.bun-version
     - run: bun run install:locked
+    - run: npm ci --omit=dev --ignore-scripts
+      working-directory: services/relay
     - run: node --test lib/native-runtime-release.test.mjs
     - uses: actions/setup-python@v7
       with:
@@ -340,7 +342,23 @@ jobs:
         ref: ${{ steps.sdk.outputs.revision }}
         path: flutter-sdk
         persist-credentials: false
-    - run: ../flutter-sdk/bin/flutter test --concurrency=2
+    - name: Restore the stable release tag of the pinned SDK
+      working-directory: flutter-sdk
+      run: |
+        # The SDK derives its version from Git. A shallow SHA alone reports 0.0.0.
+        tag=$(git ls-remote --tags origin | awk -v head="$(git rev-parse HEAD)" '$1==head && $2 ~ /^refs\/tags\/[0-9]+\.[0-9]+\.[0-9]+$/ {print $2}')
+        test -n "$tag"
+        git fetch --depth=1 origin "$tag:$tag"
+        test "$(git rev-parse "$tag^{commit}")" = "$(git rev-parse HEAD)"
+    - name: Install the Linux keyboard plugin headers
+      run: |
+        sudo apt-get update
+        sudo apt-get install -y --no-install-recommends libgtk-3-dev libx11-dev libxi-dev
+    - name: Generate launcher translations and run the Flutter tests
+      run: |
+        ../flutter-sdk/bin/flutter pub get
+        ../flutter-sdk/bin/flutter gen-l10n
+        ../flutter-sdk/bin/flutter test --no-pub --concurrency=2
       working-directory: native
   source-contracts:
     needs: scope
@@ -354,6 +372,14 @@ jobs:
           ports/th05
           ports/th05-mp
           ports/th06
+          ports/th08
+          ports/th09
+          ports/th10
+          ports/th10-mp
+          ports/th11
+          native/assets/fonts
+          tests/th09/web
+          tests/runtime
     - uses: actions/setup-node@v7
       with:
         node-version: 24

@@ -13,12 +13,14 @@ export function transportHeader(id, game) {
     for (const flag of [mode.nativeUdp, mode.manualRouteConfirmation, mode.waitOnInputLoss]) {
         if (flag !== undefined && typeof flag !== 'boolean') throw new Error('Invalid transport flag for ' + id);
     }
+    const nativeTag = mode.nativeTag === id ? 'Tag' : JSON.stringify(native);
     const manual = mode.manualRouteConfirmation === true;
     let capabilities = `{${mode.nativeUdp === true}, ${manual}}`;
     if (mode.waitOnInputLoss) {
+        if (manual && !mode.nativeUdp) throw new Error('Manual route confirmation requires native UDP for ' + id);
         capabilities = mode.nativeUdp
             ? `RoomCapabilities::InteractiveUdp(${manual})`
-            : `RoomCapabilities::InteractiveRtc(${manual ? 'true' : ''})`;
+            : 'RoomCapabilities::InteractiveRtc()';
     }
     return `#pragma once
 
@@ -26,7 +28,7 @@ export function transportHeader(id, game) {
 
 namespace Netplay::TransportConfig {
 inline constexpr char Tag[] = "${id}";
-inline constexpr TransportProfile Profile{Tag, "${native}", "${prefix}",
+inline constexpr TransportProfile Profile{Tag, ${nativeTag}, "${prefix}",
     ${capabilities}};
 }
 `;

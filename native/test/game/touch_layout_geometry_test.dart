@@ -71,6 +71,72 @@ void main() {
     }
   });
 
+  test('joystick defaults separate both thumbs, practice and tools', () async {
+    final touch = await store.load('th11');
+    for (final (area, safe, bombCenter) in [
+      (
+        const Size(360, 640),
+        const Rect.fromLTWH(8, 24, 344, 568),
+        const Offset(226, 538),
+      ),
+      (
+        const Size(640, 360),
+        const Rect.fromLTWH(8, 24, 584, 328),
+        const Offset(414, 264),
+      ),
+      (
+        const Size(640, 270),
+        const Rect.fromLTWH(8, 24, 624, 198),
+        Offset(574 - 120 * 186 / 228, 30 + 180 * 186 / 228),
+      ),
+      (
+        const Size(320, 640),
+        const Rect.fromLTWH(8, 8, 304, 624),
+        const Offset(186, 576),
+      ),
+      (
+        const Size(180, 640),
+        const Rect.fromLTWH(8, 24, 164, 568),
+        Offset(14 + 48 * 152 / 168, 578 - (112 + 48) * 152 / 168),
+      ),
+    ]) {
+      final orientation = area.height > area.width
+          ? Orientation.portrait
+          : Orientation.landscape;
+      final template = touch.templates[orientation]!;
+      final profile = responsiveTouchDefaults(
+        template,
+        area,
+        safe,
+        joystick: true,
+      );
+      final boxes = <Rect>[
+        touchUtilityBounds(area, safe, magnifier: true, showSettings: true),
+      ];
+      for (final control in [
+        TouchControl.escape,
+        TouchControl.restart,
+        TouchControl.joystick,
+        TouchControl.fire,
+        TouchControl.focus,
+        TouchControl.bomb,
+        TouchControl.function,
+        TouchControl.thpracMenu,
+      ]) {
+        final box = touchControlRect(control, area, safe, template, profile);
+        expect(
+          safe.contains(box.topLeft) && safe.contains(box.bottomRight),
+          isTrue,
+        );
+        expect(boxes.any(box.overlaps), isFalse, reason: '$area $control $box');
+        if (control == TouchControl.bomb) {
+          expect((box.center - bombCenter).distance, lessThan(.001));
+        }
+        boxes.add(box);
+      }
+    }
+  });
+
   test('saved edge and default positions remain explicit', () async {
     final touch = await store.load('th10');
     final template = touch.templates[Orientation.portrait]!;

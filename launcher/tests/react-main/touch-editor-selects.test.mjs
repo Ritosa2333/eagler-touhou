@@ -24,6 +24,7 @@ before(async () => {
     export {MainSelect,closeMainSelectMenus} from './app/components/launcher/MainSelect.tsx';
     export {Select,SelectTrigger,SelectValue,SelectContent,SelectItem,closeSelectMenus} from './app/ui/select.tsx';
     export {TouchLayoutEditor} from './app/components/settings/TouchLayoutEditor.tsx';
+    export {fitJoystickDefaults} from './app/components/settings/touch-layout-geometry.ts';
     export {createGameSettingsModel} from './app/models/game-settings.ts';
     export {createTouchLayoutModel} from './app/models/touch-layout.ts';
     export {touchLayoutControlNames, touchLayoutControlMeta, normalizeTouchLayoutPriorityOrder} from './src/launcher/touch-layout-model.mts';
@@ -95,7 +96,7 @@ test('Main select reopens the same menu in the current fullscreen host', async (
   assert.equal(env.document.querySelectorAll('.ui-select-content').length, 1);
 });
 
-async function editor({storage = null} = {}) {
+async function editor({storage = null, measureDefaults} = {}) {
   const player = env.document.createElement('section'); player.id = 'player'; player.innerHTML = '<div id="gameViewport"></div>'; env.document.body.append(player);
   const settings = api.createGameSettingsModel({storage: null});
   settings.hydrate({productId: 'th06', uiLocale: 'en', mobile: false, webMidiAvailable: false, languages: [{id: 'ja'}], musicAvailability: {audio: true, midiAvailable: true, importServer: false, remoteOggAdvertised: false}});
@@ -104,12 +105,65 @@ async function editor({storage = null} = {}) {
   const controls = Object.fromEntries(api.touchLayoutControlNames.map((name, index) => [name, {x: .15 + index % 5 * .12, y: .25 + Math.floor(index / 5) * .3, scale: name === 'bomb' ? 1.5 : 1, priority: api.touchLayoutControlMeta[name].priority}]));
   await mount(el(api.TouchLayoutEditor, {playerElement: player, model, settings, actions: {feedback: (...args) => feedback.push(args), reportError: error => errors.push(error), async confirm() {return false;}}, native: {
     async enterFullscreen() {fullscreen = player; return true;}, async exitFullscreen() {fullscreen = null;}, canSwitchOrientation: () => false,
-    measureDefaults: () => ({controls: api.normalizeTouchLayoutPriorityOrder(structuredClone(controls)), viewport: {x: 0}}),
+    measureDefaults: () => {
+      const draft = structuredClone(controls);
+      measureDefaults?.(player, draft);
+      return {controls: api.normalizeTouchLayoutPriorityOrder(draft), viewport: {x: 0}};
+    },
   }, onCloseIntent() {throw new Error('Unexpected close');}}));
   for (let i = 0; i < 20 && !model.getSnapshot().isEditing; i++) await React.act(async () => {await new Promise(resolve => setTimeout(resolve, 10));});
   assert.equal(model.getSnapshot().isEditing, true); assert.deepEqual(errors, []);
   return {player, model, settings, errors};
 }
+test('switching to joystick refreshes only unedited or reset defaults', async () => {
+  const f = await editor({measureDefaults(player, controls) {
+    if (player.classList.contains('touch-joystick-enabled')) controls.bomb.x = .8;
+  }});
+  const bomb = () => f.model.getSnapshot().draft.profiles[f.model.getSnapshot().orientation].controls.bomb.x;
+  const movement = mode => React.act(async () => f.settings.setOption('touchMovementMode', mode));
+  const initial = bomb();
+  await movement('joystick');
+  assert.equal(bomb(), .8);
+  assert.equal(f.model.getSnapshot().dirty, false);
+  await React.act(async () => f.model.updateControl('bomb', {x: .33}));
+  await movement('touch');
+  assert.equal(bomb(), .33);
+  await React.act(async () => {f.model.save();});
+  await movement('joystick-free');
+  assert.equal(bomb(), .33);
+  await React.act(async () => f.model.resetOrientation());
+  await movement('touch');
+  assert.equal(bomb(), initial);
+  await movement('joystick');
+  assert.equal(bomb(), .8);
+  assert.equal(f.model.getSnapshot().dirty, true);
+});
+
+test('default action group clears both the stick and the utility strip', () => {
+  const host = env.document.createElement('section');
+  host.classList.add('touch-joystick-enabled');
+  host.innerHTML = '<nav id="touchHud"></nav><div id="touchJoystick"></div>';
+  host.querySelector('#touchHud').getBoundingClientRect = () => ({left: 0, top: 0});
+  Object.defineProperty(host.querySelector('#touchJoystick'), 'offsetWidth', {value: 112});
+  for (const [width, height, right, bottom, x, y] of [
+    [360, 640, 352, 592, 178, 358], [640, 360, 592, 352, 366, 84],
+    [640, 270, 632, 222, 574 - 168 * 186 / 228, 30],
+  ]) {
+    host.getBoundingClientRect = () => ({width, height, left: 0, top: 0});
+    api.fitJoystickDefaults(host, {left: 8, top: 24, right, bottom, width: right - 8, height: bottom - 24});
+    assert.ok(Math.abs(parseFloat(host.style.getPropertyValue('--touch-action-x')) - x) < .001);
+    assert.ok(Math.abs(parseFloat(host.style.getPropertyValue('--touch-action-y')) - y) < .001);
+  }
+  host.appendChild(env.document.createElement('div')).classList.add('native-practice-touch-keys');
+  api.fitJoystickDefaults(host, {left: 8, top: 24, right: 632, bottom: 222, width: 624, height: 198});
+  assert.equal(host.style.getPropertyValue('--touch-practice-y'), host.style.getPropertyValue('--touch-action-y'));
+  assert.equal(host.style.getPropertyValue('--touch-restart-x'), '66px');
+  assert.equal(host.style.getPropertyValue('--touch-restart-y'), '30px');
+  host.getBoundingClientRect = () => ({width: 180, height: 640, left: 0, top: 0});
+  api.fitJoystickDefaults(host, {left: 8, top: 24, right: 172, bottom: 592, width: 164, height: 568});
+  assert.equal(host.style.getPropertyValue('--touch-pause-y'), '82px');
+  assert.equal(host.style.getPropertyValue('--touch-restart-y'), '134px');
+});
 async function openMovementMenu() {await click(n('#touchMovementMode').closest('.mizuki-select').querySelector('.mizuki-select-trigger')); return n('.ui-select-content');}
 
 test('Touch select trigger toggles its popup closed on a second activation', async () => {

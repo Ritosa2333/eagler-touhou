@@ -28,7 +28,12 @@ bool PauseNameEditor::update(u32 pressed,u32 repeated){
  if(grid.selected==88)return append(' ');
  if(grid.selected==89)return !erase()||sound(9);
  if(replay){
-  state.flags=(state.flags&~2u)|1;if(!sound(17)||!check(host.write_replay(state.menu.selected,state.name),"Named replay write failed"))return false;
+  state.flags=(state.flags&~2u)|1;if(!sound(17))return false;
+  if(!host.write_replay(state.menu.selected,state.name)){
+   if(!state.room_results)return check(false,"Named replay write failed");
+   // A changed destination returns to the same row without adopting the name.
+   state.select_phase(11);return sound(9);
+  }
   state.select_phase(11);for(u32 n=0;n<9;n++){records.name[n]=state.name[n];if(!state.name[n])break;}return sound(7);
  }
  if(!sound(7)||!check(records.score_name(progress.character*3+progress.animal,progress.difficulty,state.menu.selected,state.name),"Registered score name failed"))return false;

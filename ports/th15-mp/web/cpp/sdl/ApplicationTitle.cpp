@@ -74,15 +74,30 @@ bool ApplicationState::request_page(i32 page){pending_page=page;return true;}
 bool ApplicationState::upload_page(i32){auto* bank=animations.resource(19);return bank&&graphics.upload_png(graphics.texture(*bank,1),pending_png.data(),pending_png.size())||fail(graphics.error);}
 bool ApplicationState::read_slot(i32 slot,std::shared_ptr<Replay>& value){
 #if TH15_MULTIPLAYER
- if(multiplayer){value.reset();return true;}
+ if(multiplayer){
+  // Both pickers load the rows in order on entry.
+  if(slot==0)refresh_room_replays();
+  value.reset();return true;
+ }
 #endif
 return files.replay_slot(slot,value)||fail(files.error);}
 bool ApplicationState::prepare_live_replay(bool cleared){
+#if TH15_MULTIPLAYER
+ if(multiplayer&&title){
+  if(!replay||!replay->live())return fail("No live recording to save");
+  title->live=replay->live();
+  return prepare_room_caption(title->live->description());
+ }
+#endif
  if(!replay||!replay->live())return fail("No live recording to save");if(!completed_recording){replay->live()->finish(i64(std::time(nullptr)),progress.stage,cleared);completed_recording=true;}live_description=replay->live()->description();if(title)title->live=replay->live();return true;
 }
 bool ApplicationState::save_slot(i32 slot,const std::array<char,9>& name){
 #if TH15_MULTIPLAYER
- if(multiplayer)return multiplayer_replay_save&&multiplayer_replay_save(slot,name);
+ if(multiplayer){
+  const bool saved=multiplayer_replay_save&&multiplayer_replay_save(slot,name);
+  refresh_room_replays();
+  return saved;
+ }
 #endif
 
  if(practice.active&&replay&&replay->live()&&!replay->live()->set_practice(practice.run))return fail("Practice replay parameters unavailable");

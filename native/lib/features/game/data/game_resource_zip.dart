@@ -1,16 +1,4 @@
-import 'dart:convert';
-import 'dart:io';
-import 'dart:typed_data';
-
-import 'package:archive/archive_io.dart';
-import 'package:crypto/crypto.dart';
-
-import 'package:touhouonline/features/game/data/game_file_archive.dart'
-    show isGameFilePath;
-import 'package:touhouonline/features/game/data/game_language_pack.dart';
-import 'package:touhouonline/shared/domain/game.dart';
-
-part 'game_resource_disks.dart';
+part of 'game_resources.dart';
 
 enum DataImportError { filename, size, checksum, archive, wrongGame }
 
@@ -23,15 +11,15 @@ const _invalidArchive = GameDataImportException(DataImportError.archive);
 const _checksum = GameDataImportException(DataImportError.checksum);
 const _languageSchema = 'eagler-touhou/thcrap-static-pack/1';
 final _sha256Pattern = RegExp(r'^[a-f0-9]{64}$');
-final _musicTarget = RegExp(r'^/music/([a-zA-Z0-9_-]+\.ogg)$');
+final _musicFile = RegExp(r'^[a-zA-Z0-9_-]+\.ogg$');
 final _languageId = RegExp(r'^lang_[a-z0-9-]+$');
 
-typedef ImportedGameResources = ({
+typedef _ImportedGameResources = ({
   GameData? data,
   Map<String, String> components,
 });
 
-Future<ImportedGameResources> extractGameResources(
+Future<_ImportedGameResources> _extractGameResources(
   String source,
   String target,
   String staging,
@@ -164,16 +152,19 @@ Future<Map<String, String>> _extractComponents(
       throw _invalidArchive;
     }
     final names = <String>{};
+    // TH20 packages declare /bgm-ogg. Both native hosts take a flat directory.
+    final mount = game.id == 'th20' ? '/bgm-ogg/' : '/music/';
     for (final id in music['files'] as List) {
       final file = descriptors[id];
       final path = file is Map ? file['target'] : null;
-      final match = path is String ? _musicTarget.firstMatch(path) : null;
-      if (file is! Map ||
-          match == null ||
-          !names.add(path.toString().toLowerCase())) {
+      if (file is! Map || path is! String || !path.startsWith(mount)) {
         throw _invalidArchive;
       }
-      await _extractDeclared(zip, file, '$staging/music/${match[1]}', budget);
+      final name = path.substring(mount.length);
+      if (!_musicFile.hasMatch(name) || !names.add(name.toLowerCase())) {
+        throw _invalidArchive;
+      }
+      await _extractDeclared(zip, file, '$staging/music/$name', budget);
     }
     if (names.isNotEmpty) installed['music'] = 'music';
   }

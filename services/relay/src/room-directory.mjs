@@ -400,7 +400,11 @@ export function createRoomDirectory({
   function moveMembers(from, to, clientIds) {
     for (const clientId of clientIds) {
       const entry = clients.get(clientId);
-      if (entry?.roomId === from) entry.roomId = to;
+      if (entry?.roomId !== from) continue;
+      entry.roomId = to;
+      // A delayed leave from the old title must not release the reserved
+      // seat before its new connection arrives, even on a round trip.
+      entry.recoveryToken = randomUUID();
     }
     changed();
   }

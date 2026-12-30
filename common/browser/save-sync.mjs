@@ -32,14 +32,110 @@ export function createSaveSync(getModule){
  };
 }
 
+export const saveMigrationStore='migration';
+
+/** @param {string} namespace @param {boolean} multiplayer */
+export function saveWriterKey(namespace,multiplayer){
+ return (multiplayer?'eagler:multiplayer-save:':'eagler:solo-save:')+namespace;
+}
+
+// When an upgrade is blocked, even an ordinary open from a third tab can
+// queue behind it without receiving any event. A live holder may report
+// contention early. A message can never grant access to a database.
+function contentionChannel(key) {
+  try {return new window.BroadcastChannel(key + ':contention');}
+  catch {return null;}
+}
+
+/** @param {IDBDatabase} db */
+export function watchWriterConnection(db) {
+  const owner = new AbortController();
+  let channel;
+  db.onclose = () => owner.abort();
+  db.onversionchange = () => {
+    if (channel || owner.signal.aborted) return;
+    channel = contentionChannel(db.name);
+    if (channel) channel.onmessage = event => {
+      if (!owner.signal.aborted && event.data === 'query') channel.postMessage('busy');
+    };
+  };
+  owner.signal.addEventListener('abort', () => {
+    channel?.close();
+    db.close();
+  }, {once:true});
+  return owner;
+}
+
+// A frozen tab can miss any localStorage heartbeat and later flush stale
+// files. An open connection excludes version upgrades until its owner leaves.
+// This upgrade is confined to the coordination database, never IDBFS.
+/**
+ * @param {IDBFactory} factory
+ * @param {string} key
+ * @param {boolean} trackMigration
+ * @returns {Promise<IDBDatabase | null>}
+ */
+export function claimWriterConnection(factory, key, trackMigration) {
+  return new Promise(resolve => {
+    let settled = false;
+    let channel;
+    const finish = (db) => {
+      if (settled) {db?.close(); return;}
+      settled = true;
+      clearTimeout(timeout);
+      clearTimeout(probe);
+      channel?.close();
+      resolve(db);
+    };
+    // A cold first open can take seconds even with no other tab. A known
+    // conflict still returns onblocked immediately. Bound the whole attempt
+    // if a frozen holder never receives versionchange or releases its queue.
+    const timeout = setTimeout(() => finish(null), 5000);
+    const probe = setTimeout(() => {
+      channel = contentionChannel(key);
+      if (!channel) return;
+      channel.onmessage = event => {if (event.data === 'busy') finish(null);};
+      channel.postMessage('query');
+    }, 250);
+    function open(version) {
+      let request;
+      try {request = factory.open(key, version);}
+      catch {finish(null); return;}
+      let upgraded = false;
+      request.onerror = event => {event.preventDefault(); finish(null);};
+      request.onblocked = () => finish(null);
+      request.onupgradeneeded = () => {
+        if (settled) {request.transaction?.abort(); return;}
+        if (trackMigration && !request.result.objectStoreNames.contains(saveMigrationStore))
+          request.result.createObjectStore(saveMigrationStore);
+        upgraded = true;
+      };
+      request.onsuccess = () => {
+        const db = request.result;
+        if (upgraded) {finish(db); return;}
+        db.close();
+        if (settled) return;
+        // An existing database needs one upgrade. A peer that got the same
+        // version first is the only writer, even if our open also succeeded.
+        if (version === undefined) open(db.version + 1);
+        else finish(null);
+      };
+    }
+    open();
+  });
+}
+
 // The browser may forcibly close a coordination database (for example when
 // clearing site data). Bind the mount once: a stale document must never borrow
 // a later game's permission, even during pagehide or a direct FS.syncfs call.
-export function roomSaveBackend(idbfs,host,game,epoch){
- if(typeof host.__eaglerRoomSaveSignalV1!=='function')return idbfs;
+function roomWriterSignal(host,game,epoch){
  // A legacy caller checked only when starting a sync. Let the parent
  // distinguish that case before the player enters a room.
- return guardedBackend(idbfs,host.__eaglerRoomSaveSignalV1(game,epoch,'reconcile'));
+ return host.__eaglerRoomSaveSignalV1?.(game,epoch,'reconcile');
+}
+export function roomSaveBackend(idbfs,host,game,epoch){
+ if(typeof host.__eaglerRoomSaveSignalV1!=='function')return idbfs;
+ return guardedBackend(idbfs,roomWriterSignal(host,game,epoch));
 }
 
 // Older launchers expose a room-only callback even for a solo document.
@@ -70,11 +166,66 @@ function guardedBackend(idbfs,signal){
  });
 }
 
-// A second room must never have an IDBFS mount. Even a later FS.syncfs()
+// Launchers that only coordinated TH08–10 also exposed both callbacks,
+// returning null for every other game. Let this document own the same
+// coordination connection, never an unguarded mount. The iframe's own
+// factory ties the lifetime to this document, even if its parent stays open.
+async function legacyWriterSignal(namespace,multiplayer){
+ const key=saveWriterKey(namespace,multiplayer);
+ const db=await claimWriterConnection(indexedDB,key,false);
+ if(!db)throw Error('存档正在使用或无法锁定。请刷新启动页后重试。');
+ return watchWriterConnection(db).signal;
+}
+
+// IDBFS names are case-sensitive. Fold only for a game's file policy: a
+// listed name, including its optional replay folder, identifies one file.
+export function checkedSavePath(value,prefix,allowed,message='存档路径无效'){
+ const name=String(value).replaceAll('\\','/').replace(prefix,'');
+ if(!allowed.test(name.toLowerCase()))throw Error(message);
+ return name;
+}
+
+// Keep one storage policy for this document, including background saves
+// and a return to the room preview before another run.
+export function createSaveMount(getModule,{query,game,epoch,host}){
+ const temporary=query.has('temporarySave');
+ const managed=query.has('saveOwner');
+ const sync=temporary?async()=>{}:createSaveSync(getModule);
+ return {
+  temporary,sync,
+  status:temporary?{temporarySave:true,temporarySaveVersion:1}:{},
+  checkCommand(command){
+   if(temporary&&(command==='write'||command==='remove'))
+    throw Error('临时存档不能导入或删除文件。请在主页面管理存档。');
+  },
+  async mount(namespace,multiplayer=false){
+   if(temporary&&(managed||query.getAll('temporarySave').length!==1||query.get('temporarySave')!=='1'))
+    throw Error('无效的临时存档参数。');
+   if(managed&&(query.getAll('saveOwner').length!==1||query.get('saveOwner')!=='1'))
+    throw Error('无效的存档参数。');
+   const {FS,IDBFS}=getModule();
+   FS.mkdirTree(namespace);
+   if(temporary){
+    await loadTemporarySave({filesystem:FS,idbfs:IDBFS,namespace,indexedDB,multiplayer});
+    return;
+   }
+   let signal=multiplayer?roomWriterSignal(host,game,epoch):host.__eaglerSoloSaveSignalV1?.(game,epoch);
+   // A managed document may never replace a lost grant, including during
+   // a delayed mount after a newer runtime took over the iframe.
+   if(!managed&&!signal)signal=await legacyWriterSignal(namespace,multiplayer);
+   FS.mount(guardedBackend(IDBFS,signal),{},namespace);
+   await sync(true);
+  },
+ };
+}
+
+// A temporary document must never have an IDBFS mount. Even a later FS.syncfs()
 // from another subsystem would reconcile its old snapshot over the owner.
-export async function loadTemporarySave({filesystem,idbfs,namespace,indexedDB,include=()=>true}){
- if(!['/savesth08-multiplayer','/savesth09mp','/savesth10-multiplayer'].includes(namespace))
-  throw Error('Invalid multiplayer save namespace');
+export async function loadTemporarySave({filesystem,idbfs,namespace,indexedDB,multiplayer=true,include=()=>true}){
+ const allowed=multiplayer
+  ? ['/savesth08-multiplayer','/savesth09mp','/savesth10-multiplayer','/savesth11mp','/savesth15mp','/savesth17mp']
+  : ['/savesth11','/savesth15','/savesth17','/savesth20'];
+ if(!allowed.includes(namespace))throw Error('Invalid temporary save namespace');
  let db;
  try{
   db=await new Promise((resolve,reject)=>{

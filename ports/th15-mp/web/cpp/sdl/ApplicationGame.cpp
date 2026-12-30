@@ -1,5 +1,9 @@
 #include "../multiplayer/FrameFence.hpp"
 #include "ApplicationState.hpp"
+#if TH15_MULTIPLAYER
+#include <eagler/replay/SdlRecording.hpp>
+#include "RoomReplayCaption.hpp"
+#endif
 #include "../game/PracticeSections.hpp"
 #include <cstdio>
 #include <ctime>
@@ -140,11 +144,32 @@ bool ApplicationState::finish_audio_requests(){return audio_device.finish_music_
 bool ApplicationState::capture_background(StageGameplay&,AnmManager&,u32& handle,bool field){return display->capture(handle,!field)||fail(display->error);}
 bool ApplicationState::preserve_current_music(std::string& wave,double& position){return audio_device.current_music(wave,position)||fail(audio_device.error);}
 bool ApplicationState::start_game_over_music(){return music("th128_08.wav")&&music_command(2);}
-bool ApplicationState::read_replay_slot(i32 slot,std::shared_ptr<Replay>& value){return read_slot(slot,value);}
-bool ApplicationState::save_named_replay(i32 slot,const std::array<char,9>& name){return save_slot(slot,name);}
+#if TH15_MULTIPLAYER
+void ApplicationState::refresh_room_replays(){
+ eagler::replay::SdlRecording files{paths::save("replay"),"th15mp_"};
+ // A list failure must not turn into permission to replace a file. The
+ // selected row is independently verified again at each user action.
+ files.Scan();
+ if(pause)std::copy_n(files.slots.begin(),25,pause->visuals.room_files.begin());
+ if(title&&title->state.screen==TitleScreen::ReplaySave)
+  std::copy_n(files.slots.begin(),25,title->room_replay_files().begin());
+}
+#endif
+bool ApplicationState::read_replay_slot(i32 slot,std::shared_ptr<Replay>& value){
+ return read_slot(slot,value);
+}
+bool ApplicationState::save_named_replay(i32 slot,const std::array<char,9>& name){
+ return save_slot(slot,name);
+}
+#if TH15_MULTIPLAYER
+bool ApplicationState::prepare_room_caption(std::array<u8,0xa4>& caption){
+ return (replay_save_available()&&room_replay_caption(room_recording,completed_recording,caption))||
+        fail("No confirmed multiplayer recording to describe");
+}
+#endif
 bool ApplicationState::prepare_replay_save(bool cleared){
 #if TH15_MULTIPLAYER
- if(multiplayer)return true;
+ if(multiplayer)return prepare_room_caption(live_description);
 #endif
  return prepare_live_replay(cleared);}
 // Native PauseMenu entry 3 opens the operation manual (43ed30), not settings.

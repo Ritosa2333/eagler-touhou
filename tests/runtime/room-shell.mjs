@@ -44,7 +44,7 @@ const core = {
 WebAssembly.instantiateStreaming = async () => ({instance: {exports: core}});
 globalThis.testModule = async options => {
   await options.instantiateWasm({}, () => {});
-  return {FS: {
+  return {IDBFS: {}, FS: {
     mkdirTree() {}, mount(_, __, path) { mounts.push(path); },
     syncfs(_, done) { done(); }, analyzePath: () => ({exists: false}),
   }};

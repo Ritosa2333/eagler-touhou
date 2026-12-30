@@ -88,6 +88,7 @@ struct Host {
     u32 pumps=0,empty_checks=0,mixed_frames=0,min_queued=~0u,error=0;
     float rms=0;bool primed=false;
 #ifndef __EMSCRIPTEN__
+    std::string open_error;
     static void SDLCALL fill(void* userdata,SDL_AudioStream* stream,int additional,int){
         auto& h=*static_cast<Host*>(userdata);if(!h.ready||h.paused||h.error)return;
         int remaining=additional/8+(additional%8!=0);
@@ -108,11 +109,17 @@ struct Host {
         // short gain ramp to the game's own fades.
         cfg.defaultVolumeSmoothTimeInPCMFrames=0;
         if(ma_engine_init(&cfg,&engine)!=MA_SUCCESS){error=1;return false;}
-#ifdef __EMSCRIPTEN__
-        // SDL Emscripten doubles this request to a 2048-frame output block.
+        // SDL Emscripten doubles the requested 1024 frames to a 2048-frame output block.
         stream=eagler::audio::OpenStereoPlayback(44100);
-#else
-        stream=eagler::audio::OpenStereoPlayback(44100,"1024",fill,this);
+#ifndef __EMSCRIPTEN__
+        if(!stream||!SDL_SetAudioStreamGetCallback(stream,fill,this)){
+            // The loader reports failure on a later tick, after SDL cleanup.
+            if(open_error.empty()){
+                open_error=stream?"Cannot install audio callback: ":"Cannot open audio device: ";
+                open_error+=SDL_GetError();
+            }
+            eagler::audio::ClosePlayback(stream);
+        }else open_error.clear();
 #endif
         if(stream){
             ready=true;error=0;
@@ -139,6 +146,7 @@ struct Host {
 #ifndef __EMSCRIPTEN__
         // Join the device callback before releasing any mixer-owned object.
         eagler::audio::ClosePlayback(stream);
+        open_error.clear();
 #endif
         objects.clear();events.clear();
 #ifdef __EMSCRIPTEN__
@@ -278,6 +286,9 @@ struct Host {
 }host;
 }
 extern "C" {
+#ifndef __EMSCRIPTEN__
+const char* sdl_audio_open_error(){return host.open_error.c_str();}
+#endif
 u32 audio_host_create(){if(!host.initialize())return 0;
 #ifndef __EMSCRIPTEN__
     eagler::audio::SdlStreamLock lock(host.stream);

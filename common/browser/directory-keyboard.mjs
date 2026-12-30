@@ -1,5 +1,5 @@
 import {updateKeyboardOwners} from './keyboard-owners.mjs';
-import {createKeyboardInputBridge} from './keyboard-input-bridge.mjs';
+import {acceptsPhysicalKeyDown,createKeyboardInputBridge} from './keyboard-input-bridge.mjs';
 
 // Full browser keyboard boundary; gameplay bindings remain title-owned.
 const names={escape:'Escape',esc:'Escape',backspace:'Backspace',tab:'Tab',enter:'Enter',
@@ -48,13 +48,15 @@ export function runtimeKeyboardCode(event){
   return value;
 }
 
+// send(code, down, source) reports the transition that changed the merged
+// state. Its source is 'physical', 'virtual' or 'reset' for a forced release.
 export function createBrowserKeyboard({send,accept=()=>true,onClear=()=>{},hostContext}){
   const sources=new Map(),published=new Set();
   let generation=0;
-  function publish(){
+  function publish(inputSource='reset'){
     const next=new Set([...sources.values()].flatMap(owners=>[...owners.values()].map(owner=>owner.output)));
-    for(const code of published)if(!next.has(code))send(code,false);
-    for(const code of next)if(!published.has(code))send(code,true);
+    for(const code of published)if(!next.has(code))send(code,false,inputSource);
+    for(const code of next)if(!published.has(code))send(code,true,inputSource);
     published.clear();for(const code of next)published.add(code);
   }
   let input;
@@ -62,11 +64,22 @@ export function createBrowserKeyboard({send,accept=()=>true,onClear=()=>{},hostC
     get generation(){return generation;},
     mapped(){return input?.active()===true;},
     mapNative(event,down){return input?.event(event,down)??false;},
-    event(event,down,source='native'){
+    // Use after mapNative declines. A bound mapper owns its rejections.
+    // An UP must still retire a key held before focus or modifiers changed.
+    rawNative(event,down){
+      if(keyboard.mapped())return false;
+      if(down&&(event.altKey||event.metaKey||event.target?.isContentEditable||!acceptsPhysicalKeyDown(event)))return false;
+      return keyboard.event(event,down);
+    },
+    // A single mapped owner can merge physical keys and virtual controls.
+    event(event,down,source='native',inputSource=source==='native'?'physical':'virtual'){
       // A bound Launcher mapper owns both acceptance and rejection. Falling
       // through after a rejected DOWN installs a second, raw owner whose UP
       // will instead be consumed by the mapper and never release that key.
-      if(source==='hosted'&&input?.active())return input.event(event,down,event.inputSource==='physical'?'physical':'virtual');
+      if(source==='hosted'){
+        inputSource=event.inputSource==='physical'?'physical':'virtual';
+        if(input?.active())return input.event(event,down,inputSource);
+      }
       const code=runtimeKeyboardCode(event);if(!code||!accept(code))return false;
       let owners=sources.get(source);if(!owners){owners=new Map();sources.set(source,owners);}
       // Match releases using the actual event evidence, never the synthesized
@@ -77,7 +90,7 @@ export function createBrowserKeyboard({send,accept=()=>true,onClear=()=>{},hostC
       const family=Object.hasOwn(aliases,code)?aliases[code]:code;
       if(!updateKeyboardOwners(owners,evidence,family,!!down))return false;
       for(const owner of owners.values())if(!owner.output)owner.output=code;
-      publish();return true;
+      publish(inputSource);return true;
     },
     clear(){
       input?.clear();
@@ -86,6 +99,6 @@ export function createBrowserKeyboard({send,accept=()=>true,onClear=()=>{},hostC
   };
   if(hostContext)input=createKeyboardInputBridge({...hostContext,
     onMappingChange(){++generation;sources.clear();publish();onClear();},
-    dispatch:(event,down)=>keyboard.event(event,down,'mapped'),reset:()=>hostContext.reset?hostContext.reset():keyboard.clear()});
+    dispatch:(event,down,inputSource)=>keyboard.event(event,down,'mapped',inputSource),reset:()=>hostContext.reset?hostContext.reset():keyboard.clear()});
   return keyboard;
 }

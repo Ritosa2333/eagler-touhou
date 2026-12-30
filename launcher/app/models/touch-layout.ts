@@ -69,9 +69,9 @@ export function createTouchLayoutModel({storage}: {storage: TouchLayoutStorage |
     draft ??= emptyTouchLayout();
     const profile = draft.profiles[orientation];
     const previousDefaults = automaticDefaults.get(orientation);
-    if (!profile || (!saved?.profiles[orientation] && previousDefaults && JSON.stringify(profile) === JSON.stringify(previousDefaults))) {
-      // Untouched defaults follow authored responsive geometry. Resizing must
-      // not turn them into a fixed layout captured at the previous resolution.
+    if (!profile || (previousDefaults && JSON.stringify(profile) === JSON.stringify(previousDefaults))) {
+      // Until saved or edited, a fresh or reset preview follows both
+      // screen geometry and movement-mode changes.
       draft.profiles[orientation] = cloneTouchLayoutProfile(defaults);
       automaticDefaults.set(orientation, cloneTouchLayoutProfile(defaults));
       return;

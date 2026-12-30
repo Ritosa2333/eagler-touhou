@@ -574,7 +574,9 @@ function newRoom(id, previous) {
       predictionReserve: 2,
       timing: null,
       predictionLimit: multiplayerInputTimingPolicy(multiplayer).predictionLimit,
-      settingsVersion: 1,
+      // A player can reconnect after the host switched away and back.
+      // Ready clicks are scoped to the room, not just the current title.
+      settingsVersion: (previous?.lobby.settingsVersion ?? 0) + 1,
       phase: 'lobby',
       seats: [null, null, null],
       spectators: new Map(),
@@ -2518,10 +2520,18 @@ function handleLobbyConnection(socket, roomId, clientId, memberId, intent, initi
   const routeProbes = (sameAddress && oldConnection?.routeProbes) || new Map();
   if (sameAddress && oldConnection?.swarmPings) socket.swarmPings = oldConnection.swarmPings;
   socket.routeProbes = routeProbes;
+  // The directory closes while a web player is in the room. Give only
+  // this connection the binding it can still identify after a disconnect.
+  const binding = roomDirectory.memberLocation(memberId);
   sendLobby(socket, {
     type: 'state',
     room: lobbySnapshot(room),
-    roomDirectory: { version: 1, controlModes: true, runtimeVersions: true, programCheck: true, runReturn: true, restartVote: true, globalRoomCodes: !!code },
+    roomDirectory: {
+      version: 1, controlModes: true, runtimeVersions: true, programCheck: true,
+      runReturn: true, restartVote: true, globalRoomCodes: !!code,
+      recoveryToken: binding?.socket === socket && binding.roomId === roomId &&
+        binding.clientId === clientId ? binding.recoveryToken : undefined,
+    },
     roomActions: 1,
     roomHandoff: 1,
     roomNames: !!nicknameService,
@@ -2747,23 +2757,27 @@ function handleLobbyConnection(socket, roomId, clientId, memberId, intent, initi
       const currentRun = room.runs.get(String(room.lobby.startSerial));
       if (currentRun && !currentRun.claimedSpectators.has(clientId))
         currentRun.admittedSpectators.delete(clientId);
-      room.lobby.seats[seat] = {
+      // A reconnect repeats take-seat. Keep the program agreement attached to
+      // the ready vote, including a check already started on this connection.
+      const entry = preserveReady ? previousEntry : {
         clientId,
-        name: seatNickname(socket, memberId, message.name),
         loadout: Number(message.loadout),
+        swarmOverride: previousEntry?.swarmOverride,
+        swarmWorker: previousEntry?.swarmWorker,
+        swarmWorkerManual: previousEntry?.swarmWorkerManual,
+        ready: false,
+        runtimeGeneration: previousEntry?.runtimeGeneration,
+        readyVersion: 0,
+        resource: previousEntry?.resource || null,
+      };
+      room.lobby.seats[seat] = Object.assign(entry, {
+        name: seatNickname(socket, memberId, message.name),
         movementMode: message.movementMode,
         touchEnabled: typeof message.touchEnabled === 'boolean' ? message.touchEnabled : undefined,
         mobileDevice: message.mobileDevice === true,
         nativeRuntime: message.nativeRuntime === true,
         preferSwarm: swarmAvailable && message.preferSwarm === true,
-        swarmOverride: previousEntry?.swarmOverride,
-        swarmWorker: previousEntry?.swarmWorker,
-        swarmWorkerManual: previousEntry?.swarmWorkerManual,
-        ready: preserveReady,
-        runtimeGeneration: previousEntry?.runtimeGeneration,
-        readyVersion: preserveReady ? room.lobby.settingsVersion : 0,
-        resource: previousEntry?.resource || null,
-      };
+      });
       broadcastLobby(room);
       if (previousSeat !== seat) sendRoomMessage(room, JSON.stringify({type: 'room-action', action: 'seat'}));
       return;
@@ -2866,8 +2880,8 @@ function handleLobbyConnection(socket, roomId, clientId, memberId, intent, initi
           run.memberIds?.get(clientId) !== memberId || roomDirectory.memberIdFor(roomId, clientId) !== memberId) return;
       run.returnedLobbyClients.add(clientId);
       finishRestartVote(room, run, 'cancelled');
-      // A verified Runtime can still disappear between the start message
-      // and the first gameplay socket. There may be no route timer at all.
+      // Startup can fail before the first gameplay connection, even for
+      // an unversioned room. There may be no route timer at all.
       if (message.launchFailed === true && room.lobby.seats[seat]?.programCheck &&
           room.lobby.phase === 'starting' && !run.route && !run.ended) {
         failRoute(roomId, String(message.serial), run, 'A player could not start the game');
@@ -3207,7 +3221,9 @@ function handleLobbyConnection(socket, roomId, clientId, memberId, intent, initi
         occupant.preferSwarm = swarmAvailable && message.preferSwarm;
       const wasReady = occupant.ready && occupant.readyVersion === room.lobby.settingsVersion;
       occupant.ready = !!message.ready;
-      occupant.programCheck = occupant.ready && !!generation && message.programCheck === true;
+      // This capability also covers a failed launch. checkLobbyProgram
+      // still requires an actual generation before sending verify-program.
+      occupant.programCheck = occupant.ready && message.programCheck === true;
       if (message.ready) occupant.runtimeGeneration = generation;
       occupant.readyVersion = occupant.ready ? room.lobby.settingsVersion : 0;
       broadcastLobby(room);

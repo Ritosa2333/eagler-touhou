@@ -4,8 +4,10 @@ import {readFile,writeFile,mkdir} from 'node:fs/promises';
 import {spawn} from 'node:child_process';
 import {resolve,extname,sep} from 'node:path';
 import {launchRoomBrowser} from './browser.mjs';
+import {assertRoomSaveMounts,supportsTemporarySave} from '../../../runtime/room-save-fixture.mjs';
 import {createHash} from 'node:crypto';
 import {root, repo, runtime, ordinaryRuntime, launcher} from './paths.mjs';
+const temporaryGuests=await supportsTemporarySave(runtime);
 const argument=(name,fallback)=>process.argv.find(v=>v.startsWith('--'+name+'='))?.slice(name.length+3)??fallback;
 const build=resolve(argument('build',resolve(root,'web/artifacts/rollback-performance')));
 const singleBuild=resolve(argument('single-build',resolve(repo,'ports/th15/web/artifacts/input-latency')));
@@ -25,7 +27,7 @@ const report={label,samples,archive:sha(archive),driver:sha(await readFile(impor
 const html=`<!doctype html><style>body{margin:0;display:flex}iframe{width:640px;height:480px;flex-shrink:0;border:0}</style><script>
 window.events=[];window.ready=new Set();window.__eaglerPrepareManagedRuntimeDataV1=async()=>({buffer:await(await fetch('/data')).arrayBuffer()});
 addEventListener('message',e=>{if(e.data?.protocol==='eagler-touhou/1'){events.push(e.data);if(e.data.event==='ready')ready.add(e.data.epoch);}});
-window.mount=(seat,single=false)=>{const f=document.createElement('iframe');f.id='p'+seat;f.src=(single?'/single/':'/runtime/')+'th15.html?managedData=1&hosted=1&runtimeEpoch='+(seat+1);document.body.append(f);};
+window.mount=(seat,single=false)=>{const f=document.createElement('iframe');f.id='p'+seat;f.src=(single?'/single/':'/runtime/')+'th15.html?managedData=1&hosted=1&runtimeEpoch='+(seat+1)+(!single&&seat&&${temporaryGuests}?'&temporarySave=1':'');document.body.append(f);};
 window.rpc=(seat,command,fields={})=>new Promise((yes,no)=>{const request=crypto.randomUUID(),f=document.querySelector('#p'+seat);const timer=setTimeout(()=>{removeEventListener('message',receive);no(Error(command+' timed out'));},60000);function receive(e){if(e.source!==f.contentWindow||e.data?.request!==request)return;clearTimeout(timer);removeEventListener('message',receive);e.data.ok?yes(e.data):no(Error(e.data.error));}addEventListener('message',receive);f.contentWindow.postMessage({protocol:'eagler-touhou/1',game:'th15',epoch:seat+1,request,command,...fields},location.origin);});
 </script>`;
 const server=createServer(async(req,res)=>{try{
@@ -213,6 +215,7 @@ try{
     await launch(live.page,seat,{netplayMode:'lan',netplayUrl:'ws://127.0.0.1:'+relayPort+'/?'+new URLSearchParams({room,run:String(start.serial),member:members[seat]}),netplayPlayer:seat,netplayPlayerCount:count,netplayDifficulty:1,netplaySeed:417,netplayLoadouts:Array.from({length:count},(_,character)=>({character,shot:0})),netplayInputDelay:0,netplayInputDelayAuto:false,netplayAdonisMode:0,netplayPredictionLimit:12,netplayPredictionReserve:2,thpracEnabled:false,renderScale:seat?1:2});
     await live.frame(seat).evaluate(()=>Module._th15_probe_protection(100000));
    }
+   if(temporaryGuests)await assertRoomSaveMounts(live.page,count);
    await live.frame(0).waitForFunction(()=>globalThis.__eaglerNetplayLanFrame>=240||document.querySelector('#error').textContent,{timeout:60000});
    if(count===2)await measure(live.page,live.frame(0),'2p-quiet');
    for(let seat=1;seat<count;seat++)await live.frame(seat).evaluate(()=>{globalThis.remoteLeft=false;globalThis.remoteTimer=setInterval(()=>{remoteLeft=!remoteLeft;Module._th15_key(203,+remoteLeft);Module._th15_key(205,+!remoteLeft);},170);});

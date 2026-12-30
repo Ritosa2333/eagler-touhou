@@ -44,7 +44,9 @@ public:
         const auto hwnd = Handle(window);
         if (!hwnd) return Change::Failed;
         if (phase_ != Phase::Windowed) return Restore(window, hwnd);
-        if (!saved_) Remember(window);
+        // Move and resize events can lag the shortcut. Remember keeps the
+        // last valid placement if the driver has already hidden the caption.
+        Remember(window);
         if (!saved_) return Change::Failed;
 
         const auto display = SDL_GetDisplayForWindow(window);

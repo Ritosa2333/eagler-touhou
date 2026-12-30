@@ -1,4 +1,5 @@
 #include "sdl/FrameCadence.hpp"
+#include <eagler/thprac/PracticeSpeed.hpp>
 #include <cassert>
 #include <cmath>
 #include <initializer_list>
@@ -72,6 +73,38 @@ int main() {
     clock.reset();
     assert(clock.advance(.01) == 0);
     assert(clock.advance(-1) == 0);
+
+    // The room schedules pending steps separately. Only the ordinary host
+    // expires all of the missed opportunities in one callback.
+    FrameCadence host{interval / 2};
+#ifdef TH17_MULTIPLAYER
+    assert(host.advance(.1, interval) == 4);
+    assert(host.advance(0, interval) == 2);
+#else
+    // The replay slider permits 1 to 60 Hz. Slow speeds need more than
+    // the ordinary 100 ms accumulation cap to reach their first tick.
+    eagler::thprac::PracticeSpeed speed;
+    for (int hz = 1; hz <= 60; ++hz) {
+        speed.fps_replay_slow = hz;
+        const auto period = speed.interval(true, false, true, false);
+        host.reset();
+        unsigned updates = 0;
+        for (unsigned i = 0; i < 600; ++i) updates += host.advance(interval, period);
+        assert(updates == 10u * hz);
+    }
+    host.reset();
+    assert(host.advance(.1, 1.) == 0);
+    host.reset();
+    for (unsigned i = 1; i <= 10; ++i) assert(host.advance(.1, 1.) == (i == 10));
+    host.reset();
+    speed.fps_replay_fast = 300;
+    assert(host.advance(interval, speed.interval(true, true, false, false)) == 4);
+    for (double gap : {.055, .1, 2.}) {
+        host.reset();
+        assert(host.advance(gap, interval) == 1);
+        assert(host.advance(0, interval) == 0);
+    }
+#endif
 
     // Practice speed can request two updates per display interval.
     clock.reset();

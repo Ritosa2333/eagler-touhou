@@ -1,3 +1,4 @@
+import 'dart:async';
 import 'dart:convert';
 import 'dart:io';
 
@@ -11,6 +12,7 @@ import 'package:touhouonline/features/appearance/presentation/launcher_preferenc
 import 'package:touhouonline/shared/domain/game.dart';
 import 'package:touhouonline/features/game/data/game_preferences.dart';
 import 'package:touhouonline/features/game/data/game_resources.dart';
+import 'package:touhouonline/features/game/presentation/game_launcher.dart';
 import 'package:touhouonline/features/game/presentation/game_settings_page.dart';
 import 'package:touhouonline/features/game/data/game_user_files.dart';
 import 'package:touhouonline/l10n/strings.dart';
@@ -18,6 +20,7 @@ import 'package:touhouonline/app/launcher_navigation.dart';
 import 'package:touhouonline/features/library/presentation/game_artwork.dart';
 import 'package:touhouonline/features/lobby/presentation/lobby_directory.dart';
 import 'package:touhouonline/features/lobby/domain/lobby_models.dart';
+import 'package:touhouonline/features/lobby/domain/lobby_repository.dart';
 import 'package:touhouonline/shared/domain/room_common.dart';
 import 'package:touhouonline/features/lobby/presentation/lobby_page.dart';
 import 'package:touhouonline/features/room/presentation/room_page.dart';
@@ -52,6 +55,22 @@ const _game = Game(
 );
 
 class _WebSocketOverride extends HttpOverrides {}
+
+class _RoomData extends GameResources {
+  @override
+  Future<File> installedGame(Game game) async => File('tools/room-fixture.json');
+}
+
+class _SlowRoomBuild extends NativeGameRuntime {
+  final firstRead = Completer<NativeRoomBuild>();
+  var reads = 0;
+
+  @override
+  Future<NativeRoomBuild> roomBuild(Game game) async {
+    if (++reads == 1) return firstRead.future;
+    return (generation: 'b' * 64, webRtc: true);
+  }
+}
 
 class _RoomServer {
   _RoomServer(this.server, this.fixture, {this.placeSeat = true}) {
@@ -164,10 +183,12 @@ class _RoomServer {
 }
 
 class _RoomDirectory extends LobbyDirectory {
-  _RoomDirectory(this.address, [this.game = _game]) : super([game]);
+  _RoomDirectory(Uri address, [Game game = _game])
+    : this.withGames(address, [game]);
+  _RoomDirectory.withGames(this.address, this.games) : super(games);
 
   final Uri address;
-  final Game game;
+  final List<Game> games;
   String? occupied;
   @override
   String? get occupiedRoomCode => occupied;
@@ -182,8 +203,62 @@ class _RoomDirectory extends LobbyDirectory {
     endpoint: address,
     origin: Uri.http('127.0.0.1:${address.port}'),
     member: 'test-room-member',
-    products: {game.multiplayerProduct: game},
+    products: {for (final game in games) game.multiplayerProduct: game},
   );
+}
+
+class _RecoveryRelay implements LobbyRepository, LobbyChannel {
+  _RecoveryRelay(this.address);
+
+  final Uri address;
+  final _updates = StreamController<Map<String, dynamic>>();
+  final releases = <String>[];
+
+  @override
+  Future<LobbyManifest> readManifest() async => LobbyManifest(
+    gameIds: const {'th06'},
+    relays: [address.toString()],
+  );
+
+  @override
+  Future<String> member() async => 'test-room-member';
+
+  @override
+  Future<LobbyChannel> connect(Uri relay, {required String member}) async {
+    publish(null);
+    return this;
+  }
+
+  @override
+  Stream<Map<String, dynamic>> get frames => _updates.stream;
+
+  void publish(
+    String? token, {
+    String code = '4157',
+    String product = 'th06mp',
+  }) {
+    _updates.add({
+      'type': 'directory',
+      'version': 1,
+      'rooms': [],
+      'globalRoomCodes': true,
+      'membershipRecovery': true,
+      if (token != null)
+        'mine': {'product': product, 'code': code, 'recoveryToken': token},
+    });
+  }
+
+  @override
+  void requestRefresh(String product) {}
+
+  @override
+  void requestRelease(String recoveryToken) {
+    releases.add(recoveryToken);
+    publish(null);
+  }
+
+  @override
+  Future<void> close() => _updates.close();
 }
 
 Future<void> _until(WidgetTester tester, bool Function() condition) async {
@@ -265,8 +340,9 @@ void main() {
   final policyOutput = Platform.environment['TOUHOU_ROOM_POLICY_CAPTURE'];
   late final Map<String, dynamic> fixture;
   late final Game th05, th06;
+  late final List<Game> games;
   setUpAll(() async {
-    final games = await Game.load();
+    games = await Game.load();
     th05 = games.singleWhere((game) => game.id == 'th05');
     th06 = games.singleWhere((game) => game.id == 'th06');
     fixture = jsonDecode(
@@ -279,6 +355,376 @@ void main() {
       await loadFonts(Directory(Platform.environment['TOUHOU_CAPTURE_FONTS']!));
     }
   });
+
+  for (final delivery in ['online', 'offline', 'superseded']) {
+    final offline = delivery != 'online';
+    final superseded = delivery == 'superseded';
+    testWidgets('a new watch link follows the same room ($delivery)', (
+      tester,
+    ) async {
+      _viewport(tester, const Size(1440, 734));
+      final server = (await tester.runAsync(
+        () async => _RoomServer(
+          await HttpServer.bind(InternetAddress.loopbackIPv4, 0),
+          fixture,
+        ),
+      ))!;
+      final strings = lookupLauncherStrings(
+        LauncherLanguage.simplifiedChinese.locale,
+      );
+      final online = _roomAction(strings.roomInviteCopy);
+      const join = 'touhouonline://open/?j=$_joinToken';
+      const watch = 'touhouonline://open/?j=$_watchToken';
+      try {
+        await HttpOverrides.runWithHttpOverrides(() async {
+          await tester.pumpWidget(
+            launcher.fixture(
+              initialLocation: join,
+              accountApi: launcher.FixtureAccountApi(),
+              lobbyDirectory: _RoomDirectory(server.address),
+              games: [_game],
+            ),
+          );
+          await tester.runAsync(() async {
+            await _until(tester, () => online.evaluate().isNotEmpty);
+            await tester.pumpAndSettle();
+            final room = find.byType(RoomPage);
+            final original = tester.state(room);
+            expect(tester.widget<RoomPage>(room).request.watch, isFalse);
+            if (offline) {
+              await server.clients.single.close();
+              await _until(tester, () => online.evaluate().isEmpty);
+            }
+            await _deliverLink(tester, watch);
+            await _until(
+              tester,
+              () => tester.widget<RoomPage>(room).request.watch,
+            );
+            expect(tester.state(room), same(original));
+            if (superseded) {
+              await _deliverLink(tester, join);
+              await _until(tester, () => online.evaluate().isNotEmpty);
+              expect(tester.widget<RoomPage>(room).request.watch, isFalse);
+            } else {
+              await _until(
+                tester,
+                () => find.text(strings.roomLeaveSpectator).evaluate().isNotEmpty,
+              );
+              await _deliverLink(tester, watch);
+            }
+            await tester.binding.handlePopRoute();
+            await _until(tester, () => server.leaveReason == 'leave room');
+          });
+          expect(server.requests, hasLength(offline ? 2 : 1));
+          expect(server.commands.map((frame) => frame['type']), [
+            if (!superseded) 'spectate',
+          ]);
+        }, _WebSocketOverride());
+      } finally {
+        await tester.pumpWidget(const SizedBox.shrink());
+        await tester.runAsync(server.close);
+      }
+    });
+  }
+
+  for (final situation in [
+    'same',
+    'before',
+    'after',
+    'removed',
+    'late',
+    'after leaving',
+    'transitional binding',
+    'transitional until after leaving',
+    'first binding replaced',
+    'other room',
+    'other title',
+    'legacy',
+  ]) {
+    testWidgets('leaving a disconnected room checks membership ($situation)', (
+      tester,
+    ) async {
+      _viewport(tester, const Size(1440, 734));
+      final server = (await tester.runAsync(
+        () async => _RoomServer(
+          await HttpServer.bind(InternetAddress.loopbackIPv4, 0),
+          {
+            'state': {
+              ...fixture['state'] as Map<String, dynamic>,
+              'roomDirectory': {
+                'version': 1,
+                if (situation != 'legacy') 'recoveryToken': 'original',
+              },
+            },
+          },
+        ),
+      ))!;
+      final relay = _RecoveryRelay(server.address);
+      final directory = LobbyDirectory(
+        [_game],
+        repository: relay,
+        origin: Uri.http('127.0.0.1:${server.address.port}'),
+      );
+      final strings = lookupLauncherStrings(
+        LauncherLanguage.simplifiedChinese.locale,
+      );
+      final online = _roomAction(strings.roomInviteCopy);
+      try {
+        await HttpOverrides.runWithHttpOverrides(() async {
+          await tester.pumpWidget(
+            launcher.fixture(
+              accountApi: launcher.FixtureAccountApi(),
+              lobbyDirectory: directory,
+              games: [_game],
+            ),
+          );
+          await tester.pumpAndSettle();
+          await tester.runAsync(() async {
+            await _enter(tester, strings);
+            expect(online, findsOneWidget);
+            if (situation != 'late' && situation != 'after leaving') {
+              relay.publish(
+                switch (situation) {
+                  'transitional binding' ||
+                  'transitional until after leaving' => 'temporary',
+                  'first binding replaced' => 'other-session',
+                  _ => 'original',
+                },
+                code: situation == 'other room' ? '9154' : '4157',
+                product: situation == 'other title' ? 'th10mp' : 'th06mp',
+              );
+              await _until(tester, () => directory.canReleaseMembership);
+            }
+            if (situation == 'before') relay.publish('other-session');
+            if (situation == 'transitional binding') relay.publish('original');
+            await server.clients.single.close(
+              situation == 'removed' ? 4010 : 1000,
+            );
+            await _until(tester, () => online.evaluate().isEmpty);
+            if (situation == 'after') relay.publish('other-session');
+            if (situation == 'late') relay.publish('original');
+            await tester.pump();
+            expect(relay.releases, isEmpty);
+            await tester.binding.handlePopRoute();
+            await _until(
+              tester,
+              () => find.byType(RoomPage).evaluate().isEmpty,
+            );
+          });
+          if (situation.endsWith('after leaving')) {
+            relay.publish('original');
+            await tester.pump();
+          }
+          expect(relay.releases, [
+            if (const {
+              'same',
+              'late',
+              'after leaving',
+              'transitional binding',
+              'transitional until after leaving',
+            }.contains(situation))
+              'original',
+          ]);
+          expect(server.requests, hasLength(1));
+        }, _WebSocketOverride());
+      } finally {
+        await tester.pumpWidget(const SizedBox.shrink());
+        await tester.runAsync(server.close);
+      }
+    });
+  }
+
+  for (final action in ['reconnecting', 'rejoining']) {
+    testWidgets(
+      'a slow build check cannot ready the same seat after $action',
+      (tester) async {
+        _viewport(tester, const Size(1440, 734));
+        final game = games.singleWhere((game) => game.id == 'th10');
+        final runtime = _SlowRoomBuild();
+        final server = (await tester.runAsync(
+          () async => _RoomServer(
+            await HttpServer.bind(InternetAddress.loopbackIPv4, 0),
+            fixture,
+          ),
+        ))!;
+        final strings = lookupLauncherStrings(
+          LauncherLanguage.simplifiedChinese.locale,
+        );
+        final start = find.widgetWithText(FilledButton, strings.startGame);
+        try {
+          await HttpOverrides.runWithHttpOverrides(() async {
+            await tester.pumpWidget(
+              launcher.fixture(
+                launcher: runtime,
+                gameResources: _RoomData(),
+                accountApi: launcher.FixtureAccountApi(),
+                lobbyDirectory: _RoomDirectory(server.address, game),
+                games: [game],
+              ),
+            );
+            await tester.pumpAndSettle();
+            await tester.runAsync(() async {
+              await _enter(tester, strings);
+              await tester.tap(start);
+              await _until(tester, () => runtime.reads == 1);
+              if (action == 'reconnecting') {
+                await server.clients.single.close();
+                await _until(
+                  tester,
+                  () => server.requests.length == 2 &&
+                      _roomAction(strings.roomInviteCopy).evaluate().isNotEmpty,
+                );
+              } else {
+                await _tap(
+                  tester,
+                  find.widgetWithText(TextButton, strings.roomWatch),
+                );
+                final takeSeat = find.text(strings.roomTakeHostSeat);
+                await _until(tester, () => takeSeat.evaluate().isNotEmpty);
+                await _tap(tester, takeSeat);
+              }
+              await _until(tester, () => start.evaluate().isNotEmpty);
+              expect(tester.widget<FilledButton>(start).onPressed, isNull);
+              runtime.firstRead.complete((generation: 'a' * 64, webRtc: true));
+              await _until(
+                tester,
+                () => tester.widget<FilledButton>(start).onPressed != null,
+              );
+              await tester.tap(start);
+              await _until(
+                tester,
+                () => server.commands.any(
+                  (command) => command['runtimeGeneration'] == 'b' * 64,
+                ),
+              );
+              await tester.binding.handlePopRoute();
+              await _until(tester, () => server.leaveReason == 'leave room');
+            });
+            expect(
+              server.commands.map((command) => command['type']),
+              [
+                if (action == 'rejoining') ...['spectate', 'take-seat'],
+                'resource-progress',
+                'set-ready',
+              ],
+            );
+          }, _WebSocketOverride());
+        } finally {
+          await tester.pumpWidget(const SizedBox.shrink());
+          await tester.runAsync(server.close);
+        }
+      },
+    );
+  }
+
+  testWidgets(
+    'open room settings follow a title switch during volume recovery',
+    (tester) async {
+      _viewport(tester, const Size(1440, 734));
+      final first = games.singleWhere((game) => game.id == 'th06');
+      final next = games.singleWhere((game) => game.id == 'th07');
+      final store = GamePreferenceStore(KeyValueStore());
+      for (final game in [first, next]) {
+        await store.save(
+          game,
+          GamePreferences.scopeKey,
+          false,
+          multiplayer: true,
+        );
+      }
+      await store.save(next, 'bgmVolume', 72, multiplayer: true);
+      final run = store.volumeSession(first, multiplayer: true, global: false);
+      await run.prepare({}, null);
+      final frames = jsonDecode(jsonEncode(fixture)) as Map<String, dynamic>;
+      frames['state']['room']['roomInstance'] = 'same-room';
+      final server = (await tester.runAsync(
+        () async => _RoomServer(
+          await HttpServer.bind(InternetAddress.loopbackIPv4, 0),
+          frames,
+        ),
+      ))!;
+      final strings = lookupLauncherStrings(
+        LauncherLanguage.simplifiedChinese.locale,
+      );
+      final trigger = _roomAction(strings.gameSettings);
+      final page = find.byType(GameSettingsPage);
+      GameSettingsPage current() => tester.widget<GameSettingsPage>(page);
+      final music = find.descendant(
+        of: find.byKey(const ValueKey('bgmVolume')),
+        matching: find.byType(Slider),
+      );
+      Future<double> volume() async {
+        if (music.evaluate().isEmpty) {
+          await _tap(tester, find.byKey(const PageStorageKey('volume')));
+        }
+        await tester.ensureVisible(music);
+        await tester.pumpAndSettle();
+        return tester.widget<Slider>(music).value;
+      }
+
+      try {
+        await HttpOverrides.runWithHttpOverrides(() async {
+          await tester.pumpWidget(
+            launcher.fixture(
+              games: [first, next],
+              gamePreferences: store,
+              accountApi: launcher.FixtureAccountApi(),
+              lobbyDirectory: _RoomDirectory.withGames(server.address, [
+                first,
+                next,
+              ]),
+            ),
+          );
+          await tester.pumpAndSettle();
+          await tester.runAsync(() => _enter(tester, strings));
+          await _tap(tester, trigger);
+          expect(current().game.id, first.id);
+          expect(await volume(), 100);
+          await _tap(tester, music);
+          expect(await volume(), 50);
+          await tester.runAsync(() async {
+            server.clients.single.add(
+              jsonEncode({
+                'type': 'room-product',
+                'product': next.multiplayerProduct,
+                'code': '4157',
+                'roomInstance': 'same-room',
+              }),
+            );
+            await _until(
+              tester,
+              () => server.requests.length == 2 && current().room!.connected,
+            );
+          });
+          await tester.pumpAndSettle();
+          final beforeResize = current().game.id;
+          expect(server.requests.last['room'], 'th07mp-4157');
+          tester.view.physicalSize = const Size(1260, 734);
+          await tester.pumpAndSettle();
+          final afterResize = current().game.id;
+          final shown = await volume();
+          final accepted = await run.finish({
+            'bgmVolume': 12,
+            'sfxVolume': 31,
+          }, run.run);
+          await tester.pumpAndSettle();
+          expect(accepted, {'bgmVolume': 50, 'sfxVolume': 31});
+          expect(
+            [beforeResize, afterResize, shown, await volume()],
+            [next.id, next.id, 72, 72],
+          );
+          await _tap(tester, find.byType(BackButton));
+          await tester.runAsync(() async {
+            await tester.binding.handlePopRoute();
+            await _until(tester, () => server.leaveReason == 'leave room');
+          });
+        }, _WebSocketOverride());
+      } finally {
+        await tester.pumpWidget(const SizedBox.shrink());
+        await tester.runAsync(server.close);
+      }
+    },
+  );
 
   for (final (device, size, language, suffix) in [
     ('desktop', const Size(1440, 734), LauncherLanguage.simplifiedChinese, ''),

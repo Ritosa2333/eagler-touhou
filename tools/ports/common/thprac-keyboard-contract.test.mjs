@@ -21,6 +21,8 @@ test('TH06 pause buttons use the existing three-language labels and stable IDs',
   }
   assert.ok(source.includes('std::string(visible) + "###" + label'));
   assert.ok(source.includes('ImGui::Button(localized.c_str(), size)'));
+  const resume=source.slice(source.indexOf('GuiPauseButton("Resume",'), source.indexOf('GuiPauseButton("Exit",'));
+  assert.match(resume,/if \(g_ImGuiPauseFocusPending\)\s*\{\s*ImGui::SetItemDefaultFocus\(\);\s*g_ImGuiPauseFocusPending = false;/);
 });
 test('older TH08 and TH10 multiplayer shells also bind the canonical native and hosted keyboard paths',()=>{
   for(const title of ['th08','th10-mp']){

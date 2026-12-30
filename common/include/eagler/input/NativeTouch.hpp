@@ -20,14 +20,30 @@ struct Controls {
 };
 bool Configure(const char* path, GameControls game = {});
 bool Configured();
+// Launcher language for local notices, or -1 when no touch profile is loaded.
+int Locale();
 bool Healthy();
 bool GetVolumes(int& music,int& effects);
 void SetVolumes(int music,int effects,bool notify=true);
 void SetReplayMode(bool replay);
 bool SetGameState(bool replayRules, bool practice, bool practiceOpen);
+bool SetGameState(bool replayRules, bool practice, bool practiceOpen, bool resultMenu);
 void SetCallbacks(void (*preferences)(int music,int effects,bool fire),void (*preview)(int music,int effects),void (*rotate)());
 bool CapturesInput();
+// A panel may have opened and closed without a game tick. Each input
+// source keeps its own cursor and acknowledges the opening independently.
+bool PanelOpenedSince(std::uint64_t& cursor);
 bool ProcessEvent(const SDL_Event&, Pointer);
+// A panel takes ownership of outstanding releases. Retire the game's
+// gestures before another event can arrive, even between simulation ticks.
+// Run after dispatch, since a title may also clear the host's contacts.
+template<class CancelTouch>
+bool ProcessEvent(const SDL_Event& event, Pointer pointer, CancelTouch cancelTouch) {
+    const bool captured = CapturesInput();
+    const bool handled = ProcessEvent(event, pointer);
+    if (!captured && CapturesInput()) cancelTouch();
+    return handled;
+}
 Controls Sample();
 // A change of movement mode also invalidates the title's live pointer target.
 template<class Controller> bool SyncControls(Controller& gestures){

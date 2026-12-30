@@ -23,7 +23,13 @@ void ghost_rules(RetailAssets& files){
   b.pilots[1]->player->motion.position={140,100,0};require(dead.game_over(),b.error);
   dead.player->motion.position={0,400,0};dead.player->motion.position_fixed={0,51200};
   if(kind==0){MovingLaserRequest r;r.position={0,380,0};r.initial_length=r.maximum_length=80;r.width=16;require(b.laser_scene->create_moving(r)>0,b.laser_scene->error);}
-  if(kind==1){StationaryLaserRequest r;r.position={0,380,0};r.initial_length=r.maximum_length=80;r.width=16;r.active=1000;auto id=b.laser_scene->create_stationary(r);require(id>0,b.laser_scene->error);auto* m=b.laser_scene->stationary_motion(id);m->state=2;m->width=16;}
+  if(kind==1){
+   StationaryLaserRequest r;r.id=1234;r.position={0,380,0};r.initial_length=r.maximum_length=80;r.width=16;r.active=1000;
+   require(b.laser_scene->create_stationary(r)>0,b.laser_scene->error);
+   // The creation token is a generation. Motion lookup uses the script ID.
+   auto* m=b.laser_scene->stationary_motion(r.id);
+   require(m,"Stationary laser missing from the ghost fixture");m->state=2;m->width=16;
+  }
   if(kind==2){CurveLaserRequest r;r.position={0,380,0};r.angle=0;r.width=16;r.speed=2;r.count=32;require(b.laser_scene->create_curved(r)>0,b.laser_scene->error);}
   for(unsigned n=0;n<12;++n)require(b.laser_scene->update(1,0),b.laser_scene->error);
   require(b.score.graze_total==0&&b.score.point_value==1000000,"Ghost grazed a moving, stationary or curved laser");
@@ -32,7 +38,9 @@ void ghost_rules(RetailAssets& files){
  }
  for(unsigned local:{0u,2u}){
   World w(files,3,local,{0,1,3});auto& b=*w.battle;auto& ghost=*b.pilots[local];
-  ghost.session.extra_lives=0;ghost.player->life.state=4;ghost.player->life.age.set(8);require(ghost.tick(),b.error);
+  ghost.session.extra_lives=0;ghost.player->life.state=4;ghost.player->life.age.set(15);
+  require(ghost.tick()&&!ghost.ghost&&ghost.session.extra_lives==0,"Final miss bypassed the last deathbomb frame");
+  require(ghost.tick(),b.error);
   require(ghost.session.extra_lives==-1&&!ghost.ghost,"Ghost bypassed the original death animation");
   for(unsigned n=0;n<31&&!ghost.ghost;++n)require(ghost.tick(),b.error);
   require(ghost.ghost&&ghost.player->motion.option_count==0&&!ghost.player->visuals.focus_handle&&!ghost.player->visuals.barrier_handle,"Final death did not clear active player effects");
@@ -62,11 +70,16 @@ void ghost_stage_rules(RetailAssets& files){
   auto& old=*retained.battle->pilots[seat];
   require(old.game_over(),retained.battle->error);
   for(unsigned n=0;n<331;++n)require(old.tick(),retained.battle->error);
+  for(unsigned s=0;s<count;++s)if(s!=seat)require(retained.battle->pilots[s]->game_over(),retained.battle->error);
+  for(unsigned n=0;n<179;++n)retained.step({});
+  require(retained.battle->mp_team_wipe==179&&!retained.output.game_overs,"stage fixture did not reach the final grace step");
   StageAssets left(files,retained.animations,&retained.assets),right(files,fresh.animations,&fresh.assets);
   require(left.load(2,0),left.error);require(right.load(2,0),right.error);
   retained.progress.stage=fresh.progress.stage=2;
   require(retained.battle->replace_stage(left.scripts,left.enemy_banks,left.spell_resources(0)),retained.battle->error);
   require(fresh.battle->replace_stage(right.scripts,right.enemy_banks,right.spell_resources(0)),fresh.battle->error);
+  require(!retained.battle->mp_team_wipe,"stage revival carried a pending team wipe");
+  for(unsigned s=0;s<count;++s)require(!retained.battle->pilots[s]->ghost,"stage failed to revive a ghost");
   auto& twin=*fresh.battle->pilots[seat];
   for(auto* pilot:{&old,&twin}){
    pilot->player->motion.position={0,400,0};pilot->player->motion.position_fixed={0,51200};

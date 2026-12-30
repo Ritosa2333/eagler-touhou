@@ -10,6 +10,7 @@
 #include "../../../portable/input/TouchController.hpp"
 #include <SDL3/SDL.h>
 #ifdef __EMSCRIPTEN__
+#include <eagler/input/BrowserFocus.hpp>
 #include <emscripten.h>
 #include <emscripten/html5.h>
 #else
@@ -24,14 +25,10 @@
 #ifdef __EMSCRIPTEN__
 EM_JS(void, th17_browser_frame, (int ok,double milliseconds,unsigned ticks,int presented), { Module["onGameFrame"]?.(ok,milliseconds,ticks,presented); });
 EM_JS(void, th17_browser_frame_begin, (), { Module["onGameFrameStart"]?.(); });
-EM_JS(int, th17_host_has_focus, (), {
- try { return parent.document.hasFocus() && !parent.document.hidden ? 1 : 0; }
- catch (_) { return document.hasFocus() && !document.hidden ? 1 : 0; }
-});
 EM_JS(int, th17_browser_keyboard_owned, (), { return typeof Module.resetBrowserKeyboard === "function"; });
 EM_JS(void, th17_browser_keyboard_reset, (), { Module.resetBrowserKeyboard?.(); });
 #else
-static bool th17_host_has_focus(){return SDL_GetKeyboardFocus()!=nullptr;}
+static bool th17_host_has_focus(){return eagler::input::GameWindowHasFocus();}
 static bool th17_browser_keyboard_owned(){return false;}
 static void th17_browser_keyboard_reset(){}
 #endif
@@ -89,7 +86,7 @@ void clear_inputs(){
  android_back=false;
  eagler::touch::Cancel();
 #endif
- th17_browser_keyboard_reset();for(auto& key:keyboard_map)key.hosted=false;SDL_ResetKeyboard();gestures.reset();practice_pointers.reset();imgui_touch.reset();ThpracUi::reset_input();practice_fast=practice_slow=practice_debug=false;controls={};if(app){app->keyboard_state={};app->touch={};if(app->scene())app->scene()->battle.player->motion.touch={};}
+ th17_browser_keyboard_reset();for(auto& key:keyboard_map)key.hosted=false;eagler::input::ResetGameKeyboard();gestures.reset();practice_pointers.reset();imgui_touch.reset();ThpracUi::reset_input();practice_fast=practice_slow=practice_debug=false;controls={};if(app){app->keyboard_state={};app->touch={};if(app->scene())app->scene()->battle.player->motion.touch={};}
 }
 bool queue_replay(std::shared_ptr<Replay> replay,int stage){
  if(stage==0){
@@ -140,7 +137,11 @@ u32 sample_controller(u32& buttons){
  const float x=SDL_GetNumJoystickAxes(controller)>0?float(SDL_GetJoystickAxis(controller,0))/32768:0,y=SDL_GetNumJoystickAxes(controller)>1?float(SDL_GetJoystickAxis(controller,1))/32768:0;
  if(x<-.5f)keys|=0x40;if(x>.5f)keys|=0x80;if(y<-.5f)keys|=0x10;if(y>.5f)keys|=0x20;
  const auto hat=SDL_GetNumJoystickHats(controller)>0?SDL_GetJoystickHat(controller,0):0;
- if(hat&SDL_HAT_UP)keys|=0x10;if(hat&SDL_HAT_DOWN)keys|=0x20;if(hat&SDL_HAT_LEFT)keys|=0x40;if(hat&SDL_HAT_RIGHT)keys|=0x80;return keys;
+ if(hat&SDL_HAT_UP)keys|=0x10;if(hat&SDL_HAT_DOWN)keys|=0x20;if(hat&SDL_HAT_LEFT)keys|=0x40;if(hat&SDL_HAT_RIGHT)keys|=0x80;
+#ifndef __EMSCRIPTEN__
+ if(!eagler::input::JoystickAllowed(controller,keys||buttons)){buttons=0;return 0;}
+#endif
+ return keys;
 }
 bool sample_and_tick(bool replay_measurement=false){
  if(!app)return false;
@@ -154,14 +155,20 @@ bool sample_and_tick(bool replay_measurement=false){
   eagler::input::Gamepads().Handle(event);
 #endif
 #ifdef EAGLER_NATIVE_TOUCH
-  if(eagler::touch::ProcessEvent(event,native_pointer))continue;
+  if(eagler::touch::ProcessEvent(event,native_pointer,th17_touch_cancel))continue;
   if(event.type==SDL_EVENT_FINGER_CANCELED||event.type==SDL_EVENT_WINDOW_PIXEL_SIZE_CHANGED){
    eagler::touch::Cancel();th17_touch_cancel();continue;
   }
   if(event.type==SDL_EVENT_KEY_DOWN&&event.key.key==SDLK_AC_BACK&&!event.key.repeat){android_back=true;continue;}
 #endif
   ThpracUi::process_event(event,float(render_scale));
-  if(event.type==SDL_EVENT_WINDOW_FOCUS_LOST){clear_inputs();lost_focus=!th17_host_has_focus();}
+  if(event.type==SDL_EVENT_WINDOW_FOCUS_LOST){
+#ifdef __EMSCRIPTEN__
+   lost_focus=eagler::input::HandleBrowserFocusLoss([]{clear_inputs();});
+#else
+   clear_inputs();lost_focus=!th17_host_has_focus();
+#endif
+  }
   else if(event.type==SDL_EVENT_JOYSTICK_ADDED)add_controller(event.jdevice.which);
   else if(event.type==SDL_EVENT_JOYSTICK_REMOVED&&controller&&SDL_GetJoystickID(controller)==event.jdevice.which){SDL_CloseJoystick(controller);controller=nullptr;int count=0;auto* ids=SDL_GetJoysticks(&count);for(int i=0;i<count;i++)add_controller(ids[i]);SDL_free(ids);}
  }

@@ -42,13 +42,21 @@ int main(int argc,char** argv){
   for(unsigned n=0;n<90;++n)tick(true);
   require(donor.session.extra_lives==1,"Held Shift charged a second life");
   for(u32 flags:{0x10u,4u,0x4000u,0x10000u}){
-   BattleFrame frame;frame.game_flags=flags;
+   // The bound session supplies the scene flags on every world refresh.
+   w.progress.scene_flags=flags;
    for(unsigned press=0;press<5;++press){
-    b.mp_input({});require(b.step(frame),b.error);
-    b.mp_input(input);require(b.step(frame),b.error);
+    tick(false);tick(true);
+    require(b.enemy_world.scene_flags==flags&&!donor.life_hold,"Inactive update counted a life transfer tap");
    }
    require(donor.session.extra_lives==1,"Paused/inactive frame permitted life transfer");
   }
+  // The same sequence must charge exactly one life when gameplay resumes.
+  w.progress.scene_flags=0;
+  for(unsigned press=1;press<=5;++press){
+   tick(false);tick(true);
+   require(donor.session.extra_lives==(press==5?0:1),"Resumed life transfer did not require five new presses");
+  }
+  require(target.session.extra_lives==1,"Resumed life transfer did not credit the recipient");
  }
  World w(files,3,0,{0,1,3});auto& b=*w.battle;RecordStore records;
  for(auto& character:records.characters)for(auto& mode:character.modes)for(auto& difficulty:mode.scores)for(auto& row:difficulty)row.score=1000000;

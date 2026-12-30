@@ -212,11 +212,16 @@ void main() {
         );
         await entry.create(recursive: true);
         await entry.writeAsString('standalone');
-        expect(
-          (await DesktopRuntime.installed(root, solo))?.entry.uri,
-          entry.uri,
+        final installed = await DesktopRuntime.installed(
+          root,
+          game,
+          multiplayer: false,
         );
-        expect(await DesktopRuntime.installed(root, mp), isNull);
+        expect(installed?.entry.uri, entry.uri);
+        expect(
+          await DesktopRuntime.installed(root, game, multiplayer: true),
+          isNull,
+        );
         expect(
           await start(runtime, game, replay: 'saved.rpy'),
           GameLaunchStatus.nativeRuntimeUnavailable,

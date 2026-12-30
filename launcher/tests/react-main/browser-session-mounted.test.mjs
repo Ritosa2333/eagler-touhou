@@ -70,6 +70,7 @@ before(async () => {
     export {getSettingsRenderCount} from 'captured-settings-render';
     export {getAcquisitionOptions} from 'captured-acquisition';
     export {setPackageReadGate} from 'gated-package-read';
+    export {setPackageReadGate as setMetadataReadGate} from 'gated-metadata-read';
     export {setCloudSavesEnabled} from 'cloud-sync-release-features';
     export {setAccountSessionResult, setAccountRequest, setBookStatisticsEnabled} from 'captured-account-client';
     export {accountSession as testAccountSession} from './app/services/account-session.ts';
@@ -97,7 +98,7 @@ before(async () => {
     plugins: [{name: 'native-acquisition-scheduling', setup(ctx) {
       // Test-only references and a storage-read scheduling edge. Both wrappers
       // delegate to the authored owners; no preparation/queue policy is replaced.
-      ctx.onResolve({filter: /^(captured-browser-session|gated-package-read|captured-acquisition|captured-account-client|cloud-sync-release-features|book-statistics-release-features)$/}, args => ({path: args.path, namespace: 'session-edge'}));
+      ctx.onResolve({filter: /^(captured-browser-session|gated-package-read|gated-metadata-read|captured-acquisition|captured-account-client|cloud-sync-release-features|book-statistics-release-features)$/}, args => ({path: args.path, namespace: 'session-edge'}));
       ctx.onResolve({filter: /release-features$/}, args => {
         const importer = args.importer.replaceAll('\\', '/');
         const path = importer.endsWith('/app/session/browser-session.ts') ? 'cloud-sync-release-features'
@@ -107,6 +108,7 @@ before(async () => {
       ctx.onResolve({filter: /account-client$/}, args => /\/(account-session\.ts|cloud-save-sync\.ts|cloud-saves\.ts|browser-session\.ts|CompetitionReplayArchive\.tsx|DuelReplayGroup\.tsx)$/.test(args.importer.replaceAll('\\', '/')) ? {path:'captured-account-client',namespace:'session-edge'} : undefined);
       ctx.onResolve({filter: /session\/browser-session$/}, args => args.importer.replaceAll('\\', '/').endsWith('/app/BrowserLauncher.tsx') ? {path: 'captured-browser-session', namespace: 'session-edge'} : undefined);
       ctx.onResolve({filter: /package-store\.mjs$/}, args => args.importer.replaceAll('\\', '/').endsWith('/app/services/package-acquisition.ts') ? {path: 'gated-package-read', namespace: 'session-edge'} : undefined);
+      ctx.onResolve({filter: /package-store\.mjs$/}, args => /\/app\/services\/(metadata|local-package-maintenance)\.ts$/.test(args.importer.replaceAll('\\', '/')) ? {path: 'gated-metadata-read', namespace: 'session-edge'} : undefined);
       ctx.onResolve({filter: /services\/app-shell$/}, args => args.importer.endsWith('browser-session.ts') ? {path:'captured-site-reload', namespace:'session-edge'} : undefined);
       ctx.onResolve({filter: /services\/package-acquisition$/}, args => args.importer.replaceAll('\\', '/').endsWith('/app/session/browser-session.ts') ? {path:'captured-acquisition', namespace:'session-edge'} : undefined);
       ctx.onLoad({filter: /.*/, namespace: 'session-edge'}, args => ({loader: 'ts', resolveDir: project, contents: args.path === 'captured-browser-session' ? `
@@ -150,7 +152,7 @@ before(async () => {
           export {packageObjectMatches, reuseVerifiedPackageObjects, garbageCollectPackageStore} from './package/package-store.mjs';
         let gate; export function setPackageReadGate(value) {gate = value;}
         export function readCurrentPackageGeneration(...args) {
-          const wait = gate?.(args[0]);
+          const wait = gate?.(args[0], args[1]?.gameVersion);
           return wait ? Promise.resolve(wait).then(() => readCurrent(...args)) : readCurrent(...args);
         }
       `}));
@@ -171,6 +173,7 @@ before(async () => {
 });
 afterEach(async () => {
   api?.setPackageReadGate(null);
+  api?.setMetadataReadGate(null);
   api?.setCloudSavesEnabled(false);
   api?.setBookStatisticsEnabled(false);
   api?.setAccountRequest(undefined);
@@ -889,16 +892,17 @@ async function th075RoomPackage(host) {
   return new NativeFile([zipSync(archive, {level: 0})], 'th075.zip');
 }
 
-function mountedRoomFixture(game) {
+function mountedRoomFixture(game, versioned = game === 'th128') {
   const host = game === 'th128' ? th128ImportHost() : developmentAcquisitionHost([game]);
   host.shared.netplayRelay = 'wss://relay.invalid/socket';
   host.shared.testBuild = PRODUCT_GAMES[game].testOnly === true;
   const fixture = {host, seedPackages: [game]};
-  if (game !== 'th128') return fixture;
+  if (!versioned) return fixture;
 
   const programs = new Map();
-  const entry = 'th128.html';
-  const groups = ['runtime/th128/', 'runtime/th128/multiplayer/'].map(root => {
+  const entry = game + '.html';
+  const base = 'runtime/' + game + '/';
+  const groups = (game === 'th09' ? [base] : [base, base + 'multiplayer/']).map(root => {
     const body = strToU8('<!doctype html><title>' + root + '</title>');
     const files = [{path: entry, bytes: body.length, sha256: createHash('sha256').update(body).digest('hex')}];
     const generation = createHash('sha256').update(api.canonicalRuntimePayload(entry, files)).digest('hex');
@@ -906,10 +910,10 @@ function mountedRoomFixture(game) {
     programs.set('/' + api.runtimeGenerationEntry(root, current), body);
     return {root, current, previous: []};
   });
-  const [normal, multiplayer] = groups;
+  const [normal, multiplayer = normal] = groups;
   host.shared.runtimeManifest = api.RUNTIME_MANIFEST_FILE;
-  host.games.th128.runtime = api.runtimeGenerationEntry(normal.root, normal.current);
-  host.games.th128.multiplayerRuntime = api.runtimeGenerationEntry(multiplayer.root, multiplayer.current);
+  host.games[game].runtime = api.runtimeGenerationEntry(normal.root, normal.current);
+  host.games[game].multiplayerRuntime = api.runtimeGenerationEntry(multiplayer.root, multiplayer.current);
   return {...fixture, roomDirectory: {version: 1, runtimeVersions: true}, runtimeGeneration: multiplayer.current.generation,
     fetchBoundary(url) {
       if (url.pathname === '/' + host.shared.runtimeManifest) {
@@ -1989,6 +1993,115 @@ for (const [game, cloud, legacy = false] of [
   await until(() => !playerOpen() && !held.size, 'save and exit release the writer');
 });
 
+for (const [game, accounts, occupied] of [
+  ['th11', false, 'local'], ['th15', true, 'product'], ['th17', true, 'local'], ['th20', false, 'product'],
+  ['th15', true, 'restart'],
+]) test(`actual BrowserLauncher: ${game} temporary solo copy (${occupied}) skips cloud and keeps its warning until exit`, async t => {
+  const product = 'eagler-cloud-sync-v1:product:' + game, local = 'eagler:solo-save:/saves' + game;
+  const update = occupied === 'restart' ? Promise.withResolvers() : null;
+  const first = occupied === 'product' ? product : local, held = new Set(update ? [] : [first]);
+  let claimOnRelease = false;
+  const navigator = env.window.navigator, previous = Object.getOwnPropertyDescriptor(navigator, 'locks');
+  Object.defineProperty(navigator, 'locks', {configurable:true, value:{async request(name, options, run) {
+    if (typeof options === 'function') return options({name});
+    if (name !== local && name !== product) return run({name});
+    assert.deepEqual(options, {mode:'exclusive', ifAvailable:true});
+    if (held.has(name)) return run(null);
+    held.add(name);
+    try {return await run({name});} finally {
+      // Another tab opens local files between the old and new game documents.
+      if (!claimOnRelease || name !== local) held.delete(name);
+    }
+  }}});
+  t.onTestFinished(() => {
+    if (previous) Object.defineProperty(navigator, 'locks', previous);
+    else delete navigator.locks;
+  });
+  const cloud = accounts ? enableCloudSessions() : null;
+  let oldProgram = game === 'th11';
+  const fixture = mountedRoomFixture(game);
+  if (update) {
+    fixture.host.profile = 'web-validation-test';
+    delete fixture.host.games[game].gameData.source;
+  }
+  const f = await mountBrowser({...fixture, initial:'/en.html?game=' + game, autoReady:false,
+    fetchBoundary(url) {
+      if (update && url.pathname.endsWith('/release-catalog.json')) return Response.json({
+        schema:'eagler-touhou/release-catalog/1', games:{[game]:{revision:'published-next', descriptor:game + '.package.json'}}});
+      if (update && url.pathname.endsWith('/' + game + '.package.json')) return update.promise;
+      if (url.pathname.endsWith('/shell.mjs')) return new Response(oldProgram ? '// old program' : 'export const temporarySaveVersion=1;\n');
+    },
+    seedStorage(storage) {
+      storage.values.set(api.gamePreferenceStorageKey(game), JSON.stringify({music:'none', options:{touchEnabled:false, thpracEnabled:false}}));
+    }});
+  const session = api.getTestSession(), runtime = session.getRuntime();
+  assert.equal(Boolean(session.cloudSync), accounts);
+  let requests = cloud?.requests.slice();
+  if (oldProgram) {
+    await start();
+    await until(() => node('#decisionDialog').open, 'old program cannot safely load a copy');
+    assert.equal(node('#decisionTitle').textContent, 'Another tab is still open');
+    assert.equal(f.navigations.some(url => url !== 'about:blank'), false);
+    await click('#decisionConfirm');
+    await until(() => !playerOpen() && !node('#launch').disabled, 'return to start');
+    oldProgram = false;
+  }
+  await start();
+  await until(() => f.native?.envelope, 'first document');
+  if (update) {
+    const epoch = f.native.envelope.epoch;
+    assert.equal(new URL(f.native.location.href).searchParams.get('saveOwner'), '1');
+    await React.act(async () => f.native.emit('ready'));
+    await until(() => runtime.getSnapshot().launched, 'original writable launch');
+    await React.act(async () => f.native.emit('first-frame'));
+    assert.deepEqual(held, new Set([local, product]));
+    await React.act(async () => {
+      const installed = await api.readCurrentPackageGeneration(game);
+      update.resolve(Response.json({...installed.generation.descriptor, revision:'published-next'}));
+    });
+    await until(() => node('#decisionDialog').open, 'update ready');
+    assert.equal(node('#decisionConfirm').textContent, 'Restart now');
+    requests = cloud.requests.slice();
+    claimOnRelease = true;
+    await click('#decisionConfirm');
+    await until(() => f.native?.envelope?.epoch !== epoch, 'updated document');
+    claimOnRelease = false;
+  }
+  assert.equal(new URL(f.native.location.href).searchParams.get('temporarySave'), '1');
+  await React.act(async () => f.native.emit('ready', {temporarySave:true, temporarySaveVersion:1}));
+  await until(() => runtime.getSnapshot().launched, 'temporary solo launch');
+  await React.act(async () => f.native.emit('first-frame'));
+  assert.equal(session.getSnapshot().roomSaveNotice, undefined);
+  assert.equal(node('#fullscreenToggle .temporary-save-badge').textContent, api.translate('en', 'room.temporarySaveBadge'));
+  assert.equal(node('#fullscreenToggle').getAttribute('aria-description'), api.translate('en', 'room.temporarySave'));
+  assert.ok(node('#toast').textContent.includes(api.translate('en', 'room.temporarySave')));
+  assert.deepEqual(held, new Set([first]), 'copy releases any transient product reservation');
+  await React.act(async () => {
+    for (const [kind, name] of [['replay',game + '_01.rpy'], ['save','score' + game + '.dat']]) {
+      const file = new NativeFile([new Uint8Array([1])], name);
+      await assert.rejects(session.importFile(kind, file, game), error => error.message === api.translate('en', 'room.saveInUse'));
+    }
+  });
+  assert.equal(runtime.getSnapshot().launched, true);
+  assert.equal(commands().some(command => command === 'write' || command === 'remove'), false);
+  await back();
+  await until(() => !playerOpen(), 'temporary player closes normally');
+  assert.equal(node('#toast').classList.contains('show'), false, 'do not label the next run as temporary');
+  assert.deepEqual(held, new Set([first]));
+  assert.deepEqual(cloud?.requests, requests, 'no account writes or restores during a temporary game');
+  held.delete(first);
+  const previousEpoch = f.native.envelope.epoch;
+  await start();
+  await until(() => f.native?.envelope?.epoch !== previousEpoch, 'new start after first writer exits');
+  assert.equal(new URL(f.native.location.href).searchParams.has('temporarySave'), false);
+  assert.deepEqual(held, new Set([local, product]));
+  await React.act(async () => f.native.emit('ready'));
+  await until(() => runtime.getSnapshot().launched, 'new writable solo launch');
+  assert.equal(env.document.querySelector('.temporary-save-badge'), null);
+  await back();
+  await until(() => !playerOpen() && held.size === 0, 'ordinary exit releases both locks');
+});
+
 function th10SaveFixture(product = 'th10') {
   const host = developmentAcquisitionHost(['th10']);
   if (product === 'th10mp') host.shared.netplayRelay = 'wss://relay.invalid/socket';
@@ -2167,12 +2280,12 @@ for (const choice of ['retry', 'japanese', 'cancel', 'skip']) test('actual Brows
   } finally {globalThis.FormData = env.window.FormData;}
 });
 
-for (const [description, notice, selector, badge] of [
-  ['temporary multiplayer saves', 'temporarySave', '.room-temporary-save', '.temporary-save-badge'],
-  ['legacy multiplayer save warnings', 'legacySaveRisk', '.room-legacy-save-risk', '.legacy-save-risk-badge'],
-]) test(`actual BrowserLauncher: ${description} stay visible without blocking room or gameplay controls`, async t => {
+for (const [game, description, notice, selector, badge] of [
+  ...['th10','th11','th15','th17'].map(game => [game, 'temporary multiplayer saves', 'temporarySave', '.room-temporary-save', '.temporary-save-badge']),
+  ['th10', 'legacy multiplayer save warnings', 'legacySaveRisk', '.room-legacy-save-risk', '.legacy-save-risk-badge'],
+]) test(`actual BrowserLauncher: ${game} ${description} stay visible without blocking room or gameplay controls`, async t => {
   const temporary = notice === 'temporarySave';
-  const game = 'th10', product = 'th10mp', storageLock = 'eagler:multiplayer-save:/savesth10-multiplayer';
+  const product = game + 'mp', storageLock = 'eagler:multiplayer-save:/saves' + (game === 'th10' ? 'th10-multiplayer' : product);
   const navigator = env.window.navigator, previous = Object.getOwnPropertyDescriptor(navigator, 'locks');
   let busy = true, denied = 0, checked = 0;
   t.onTestFinished(() => {
@@ -2190,7 +2303,7 @@ for (const [description, notice, selector, badge] of [
     },
   } : undefined});
   const f = await mountBrowser({
-    ...mountedRoomFixture(game), initial: '/en.html?game=th10mp&mpRoom=1234', socketBoundary: true, autoReady: false,
+    ...mountedRoomFixture(game), initial: '/en.html?game=' + product + '&mpRoom=1234', socketBoundary: true, autoReady: false,
     fetchBoundary(url) {
       if (url.pathname.endsWith('/shell.mjs')) {
         checked++;
@@ -2205,7 +2318,7 @@ for (const [description, notice, selector, badge] of [
   const id = new URL(socket.url).searchParams.get('lobby');
   const room = {code: '1234', playerCount: 2, difficulty: 1, phase: 'lobby', startSerial: 0,
     seats: [{clientId: id, name: 'A', loadout: 0, ready: false}, {clientId: 'peer12345', name: 'B', loadout: 1, ready: false}],
-    spectators: [], inputDelay: 0, predictionLimit: 8};
+    spectators: [], inputDelay: 0, predictionLimit: game === 'th10' ? 8 : 12};
   await React.act(async () => {socket.open(); socket.message({type: 'state', room});});
   await until(() => f.native?.envelope, 'room preview started', 15000);
   assert.equal(denied, temporary ? 1 : 0);
@@ -4175,6 +4288,20 @@ for(const outcome of ['retry','retry after required data','skip optional','cance
       await until(()=>!!env.document.querySelector('[data-install-action="download"]:not([disabled])'),'retry opens the installer');
       await click('[data-install-action="download"]');
       await until(()=>attempts.length===2,'retry owns a fresh download');
+      // The first transfer has a length, but a later file may not.
+      const partial = attempts[1].run;
+      await React.act(async () => {
+        const task = {id:'room-data',kind:'data',phase:'receiving',title:'Game data',label:'test.data',
+          loaded:524288,total:1048576,startedAt:0,updatedAt:1000};
+        partial.onTotals({completed:0,total:2,completedBytes:0,totalBytes:null});
+        partial.onNetwork({active:[task],count:1,loaded:task.loaded,total:task.total});
+      });
+      await until(() => !node('#transfer').hidden && node('#transferAmount').textContent.includes('0.5 MiB'),
+        'room retry shows the bytes received');
+      assert.equal(node('#transfer .transfer-bar').getAttribute('aria-valuenow'), null);
+      assert.equal(node('#transferAmount').textContent, '0.5 MiB');
+      assert.equal(node('#transferEta').textContent, '');
+      assert.equal(session.room.service.getSnapshot().preparation.percent, null);
       await React.act(async()=>{attempts[1].resolve();});
     }
     await until(()=>session.room.service.getSnapshot().preparation?.status==='ready','successful retry prepares the same room');
@@ -4375,6 +4502,96 @@ test('actual BrowserLauncher: direct timeout refreshes dismissed recovery reason
     assert.match(api.getTestSession().gameData.getSnapshot().reason, /^游戏运行组件加载已超时。/);
     assert.equal(session.startupError.getSnapshot().open, true);
   } finally {timers.restore();}
+});
+
+for (const result of ['installed', 'empty', 'failed', 'changed selection', 'superseded', 'beauty', 'repeated activation']) test(`actual BrowserLauncher: first local package check is independent of other games (${result})`, async () => {
+  const beauty = result === 'beauty', installed = beauty || result === 'installed';
+  const selectedVersion = beauty ? 'beauty' : 'original', jobs = new Set();
+  let releaseSelected, releaseOther, reads = 0, unsubscribe;
+  const selected = new Promise(resolve => {releaseSelected = resolve;});
+  const other = new Promise(resolve => {releaseOther = resolve;});
+  api.setMetadataReadGate((game, version) => {
+    // Deferred maintenance can publish a second installed hint independently.
+    if (version === undefined && game === 'th06') return selected;
+    if (version === 'original' && (game === 'th07' || beauty && game === 'th06')) return other;
+    if (game === 'th06' && version === selectedVersion) {
+      reads++;
+      return selected.then(() => {if (result === 'failed') throw Error('Package store unavailable');});
+    }
+  });
+  try {
+    const f = await mountBrowser({initial:'/en.html?game=th06', host:installedHost(['th06', 'th07']),
+      strictMode: result === 'repeated activation',
+      seedPackages: installed ? [importPackageFile('th06', selectedVersion)] : [],
+      seedStorage(storage) {if (beauty) storage.setItem('touhou.th06.gameVersion', 'beauty');}});
+    const session = api.getTestSession(), metadata = () => session.metadata.getSnapshot();
+    assert.equal(session.settings.getSnapshot().gameVersion, selectedVersion);
+    unsubscribe = session.subscribe(() => {
+      const job = session.getSnapshot().installationJob;
+      if (job) jobs.add(job);
+    });
+    assert.equal(metadata().phase, 'ready');
+    assert.equal(metadata().installedChecked.has('th06'), false);
+    assert.equal(metadata().installed.has('th06'), false);
+    const initialReads = reads;
+    if (result === 'repeated activation') {
+      const activate = () => React.act(async () => {
+        const button = node('#launch');
+        button.focus(); button.click(); button.click();
+        // Synthetic DOM needs the default button activation for each key.
+        for (const key of ['Enter', ' ']) {
+          const send = type => button.dispatchEvent(new env.window.KeyboardEvent(type, {key, bubbles:true, cancelable:true}));
+          const down = send('keydown');
+          if (down && key === 'Enter') button.click();
+          if (send('keyup') && down && key === ' ') button.click();
+        }
+      });
+      await activate(); await activate();
+    } else await click('#launch');
+    assert.ok(!env.document.querySelector('.game-install-dialog'), 'remote metadata alone cannot confirm a missing package');
+    assert.equal(node('#launch').disabled, true);
+    assert.equal(reads, initialReads + 1, 'only one targeted check per activation');
+    const pendingReads = reads;
+    await React.act(async () => {session.setLocale('zh-CN');});
+    assert.equal(node('#launchText').textContent, api.translate('zh-CN', 'downloadTasks.acquire'));
+    assert.equal(reads, pendingReads, 'rerendering must not restart the pending check');
+    if (result === 'superseded') {
+      await React.act(async () => {await session.metadata.initialize();});
+      await React.act(async () => {releaseSelected();});
+      await until(() => !node('#launch').disabled, 'a newer metadata scan leaves the action retryable');
+      assert.ok(!env.document.querySelector('.game-install-dialog'));
+      await click('#launch');
+    }
+    if (result === 'changed selection') {
+      await React.act(async () => {await f.router.navigate('/?game=th07');});
+      await until(() => session.settings.getSnapshot().gameId === 'th07', 'another game is selected');
+      await React.act(async () => {releaseSelected();});
+      await until(() => metadata().installedChecked.has('th06'), 'the old check completed');
+      assert.ok(!env.document.querySelector('.game-install-dialog'));
+      assert.equal(node('#launch').disabled, false);
+      return;
+    }
+    await React.act(async () => {releaseSelected();});
+    await until(() => !node('#launch').disabled, 'only the selected package check gates the first action');
+    assert.equal(metadata().installedChecked.has('th07'), false);
+    assert.equal(node('#launchText').textContent, api.translate('zh-CN', installed ? 'action.start' : 'downloadTasks.acquire'));
+    assert.equal(playerOpen(), false);
+    assert.equal(node('#decisionDialog').open, false);
+    if (installed) {
+      assert.equal(jobs.size, 0, 'no transient install even before the optional beauty hint');
+      assert.equal(metadata().installed.get('th06').descriptor.gameVersion, selectedVersion);
+      assert.ok(!env.document.querySelector('.game-install-dialog'));
+      if (beauty) {
+        await React.act(async () => {session.settings.setGameVersion('original');});
+        assert.equal(session.settings.getSnapshot().gameVersion, 'original');
+        assert.equal(metadata().installed.get('th06').descriptor.gameVersion, 'beauty', 'the original read is still pending');
+        assert.equal(node('#launchText').textContent, api.translate('zh-CN', 'downloadTasks.acquire'), 'the visual pack cannot stand in for the original');
+      }
+    } else {
+      await until(() => !!env.document.querySelector('.game-install-dialog'), 'installation stays available after an empty or failed read');
+      assert.equal(jobs.size, 1, 'only one installation request');
+    }
+  } finally {unsubscribe?.(); await React.act(async () => {releaseSelected(); releaseOther();});}
 });
 
 for (const scenario of ['managed timeout', 'native error', 'native timeout prose', 'closed timeout']) test(`actual BrowserLauncher: ${scenario} cannot unlock unrelated direct import recovery`, async () => {
@@ -5478,6 +5695,15 @@ for (const role of ['choose', 'player', 'spectator']) test(`a redirected room in
   assert.deepEqual(actions, role === 'choose' ? [] : [role === 'player' ? 'take-seat' : 'spectate']);
 });
 
+async function requestRoomTitleSwitch(socket, product) {
+  const before = socket.sent.length;
+  assert.equal(socket.sent.some(message => message.type === 'switch-product'), false);
+  await click(`[data-product-choice="${product}"]`);
+  // Local package checks can report progress during the same click.
+  const commands = socket.sent.slice(before).filter(message => message.type !== 'resource-progress');
+  assert.deepEqual(commands, [{type: 'switch-product', product}]);
+}
+
 for (const localSeat of [0,1]) test(`room title switch reuses the room code and seat identity for P${localSeat+1}`, async () => {
   const host = subsetHost(['th06','th07']); host.shared.netplayRelay = 'wss://relay.invalid/socket';
   const f = await mountBrowser({initial:'/?game=th06mp&mpRoom=1234', host, socketBoundary:true, seedPackages:['th06','th07']});
@@ -5498,8 +5724,7 @@ for (const localSeat of [0,1]) test(`room title switch reuses the room code and 
     await until(()=>!!env.document.querySelector('[data-product-choice="th07mp"]'),'shared game menu option');
     assert.equal(node('[data-product-choice="th06mp"]').getAttribute('aria-checked'),'true');
     assert.ok(node('[data-product-choice="th07mp"] .book-lobby-cover'));
-    await click('[data-product-choice="th07mp"]');
-    assert.deepEqual(socket.sent.at(-1),{type:'switch-product',product:'th07mp'});
+    await requestRoomTitleSwitch(socket, 'th07mp');
   }else assert.equal(env.document.querySelector('#roomProductSelect'),null);
   await React.act(async()=>socket.message({type:'room-product',product:'th07mp',code:'1234',roomInstance:room.roomInstance,spectator:false}));
   await until(()=>f.sockets.length>1,'replacement room socket');
@@ -5527,8 +5752,7 @@ test('room title menu offers published PC-98 multiplayer and sends its switch re
   await React.act(async()=>node('#roomProductSelect').dispatchEvent(new env.window.KeyboardEvent('keydown',{key:'ArrowDown',bubbles:true,cancelable:true})));
   await until(()=>!!env.document.querySelector('[data-product-choice="th03mp"]'),'PC-98 game appears in switch menu');
   assert.equal(node('[data-product-choice="th03mp"]').closest('[data-lobby-category]').dataset.lobbyCategory,'versus');
-  await click('[data-product-choice="th03mp"]');
-  assert.deepEqual(socket.sent.at(-1),{type:'switch-product',product:'th03mp'});
+  await requestRoomTitleSwitch(socket, 'th03mp');
 });
 
 test('actual BrowserLauncher: spectator toolbar exits playback into the existing room', async () => {
@@ -6090,9 +6314,9 @@ test('ordinary game loading reports success only after its first frame',async()=
  assert.equal(cover.isConnected,false,'the loader leaves when a real frame arrives');
 });
 
-async function openTh09TitleNetwork(initial = '/?game=th09'){
- const host=developmentAcquisitionHost(['th09']);host.shared.netplayRelay='wss://relay.invalid/socket';
- const f=await mountBrowser({initial,host,socketBoundary:true,seedPackages:['th09'],seedStorage(storage){
+async function openTh09TitleNetwork(initial = '/?game=th09',fixture){
+ const host=fixture?.host??developmentAcquisitionHost(['th09']);host.shared.netplayRelay='wss://relay.invalid/socket';
+ const f=await mountBrowser({initial,host,socketBoundary:true,directoryTransport:fixture?.directoryTransport,seedPackages:['th09'],fetchBoundary:fixture?.fetchBoundary,seedStorage(storage){
   for(const product of ['th09','th09mp'])storage.values.set(api.gamePreferenceStorageKey(product),JSON.stringify({music:'none'}));
  }});
  const session=api.getTestSession();
@@ -6129,11 +6353,7 @@ test('TH09 title can open another room on the same single-player game after leav
  assert.deepEqual(f.outbound.filter(message=>message.command==='network-cancel').map(message=>message.epoch),[epoch,epoch]);
 });
 
-test('TH09 native title room start keeps its loading cover until the gameplay path is ready',async()=>{
- const {f,session}=await openTh09TitleNetwork();
- const soloKey='eagler-cloud-sync-v1:lock:th09';
- const writer=JSON.parse(f.storage.getItem(soloKey))?.token;
- assert.ok(writer,'the ordinary title owns its save');
+async function joinTh09TitleRoom(f,session,roomDirectory) {
  await React.act(async()=>{
   session.titleNetwork.setCode('1234');session.titleNetwork.join();
  });
@@ -6141,7 +6361,249 @@ test('TH09 native title room start keeps its loading cover until the gameplay pa
  const socket=f.sockets[0],localId=new URL(socket.url).searchParams.get('lobby');
  const room={code:'1234',playerCount:2,difficulty:1,phase:'lobby',inputDelay:0,adonisMode:0,predictionLimit:8,startSerial:0,
   seats:[{clientId:localId,name:'A',loadout:0,ready:false},{clientId:'peer',name:'B',loadout:1,ready:false}],spectators:[]};
- await React.act(async()=>{socket.open();socket.message({type:'state',room});});
+ if(roomDirectory)Object.assign(room,{settingsVersion:1,roomInstance:'title_room'});
+ await React.act(async()=>{socket.open();socket.message({type:'state',roomDirectory,room});});
+ return {socket,room};
+}
+
+for (const [game, strictMode = false] of [['th08'], ['th09'], ['th10'], ['th10', true]])
+test(game + ' explicit Leave during reconnect releases only the disconnected seat' + (strictMode ? ' under StrictMode' : ''), async () => {
+  const title = game === 'th09', initial = title ? '/ja.html?game=th09' : '/?game=' + game + 'mp&mpRoom=1234';
+  const f = title ? (await openTh09TitleNetwork(initial, {directoryTransport: true})).f :
+    await mountBrowser({...mountedRoomFixture(game), initial, strictMode, socketBoundary: true, directoryTransport: true});
+  const session = api.getTestSession(), service = session.room.service;
+  const mine = {product: game + 'mp', code: '1234', recoveryToken: 'previous-seat'};
+  const roomDirectory = {version: 1, recoveryToken: mine.recoveryToken};
+  const writer = () => JSON.parse(f.storage.getItem('eagler-cloud-sync-v1:lock:th09'))?.token;
+  const before = writer(), epoch = session.getRuntime()?.getSnapshot().epoch;
+  if (title) await joinTh09TitleRoom(f, session, roomDirectory);
+  else {
+    await until(() => f.sockets.length === 1, 'direct room connection');
+    const socket = f.sockets[0], clientId = new URL(socket.url).searchParams.get('lobby');
+    const room = {code: mine.code, roomInstance: 'current_room', settingsVersion: 1, startSerial: 0,
+      playerCount: 2, difficulty: 1, phase: 'lobby', seats: [{clientId, loadout: 0, name: 'A'}, null], spectators: []};
+    await React.act(async () => {
+      socket.open();
+      socket.message({type: 'state', roomDirectory, room: {...room, seats: [null, null]}});
+      socket.message({type: 'state', room});
+    });
+  }
+  await until(() => service.getSnapshot().preparation?.status === 'ready', 'waiting room prepared', 15_000);
+  assert.equal(service.getSnapshot().seat, 0);
+  assert.equal(JSON.stringify(service.getSnapshot()).includes(mine.recoveryToken), false);
+  await React.act(async () => f.sockets[0].close(1006));
+  assert.equal(service.getSnapshot().room.connection, 'reconnecting');
+  await click('#mpLeaveRoom');
+  await until(() => !service.getSnapshot().room, 'leave completed');
+  if (title) {
+    assert.equal(currentUrl(), initial);
+    assert.equal(session.getRuntime().getSnapshot().epoch, epoch);
+    assert.ok(before);
+    assert.equal(writer(), before);
+    assert.equal(session.directory.getSnapshot().initialized, false);
+  } else await until(() => currentUrl().startsWith('/lobby.html') && f.sockets.length === 2, 'back to the directory');
+  assert.equal(f.sockets.length, 2);
+  const directorySocket = f.sockets[1];
+  assert.equal(new URL(directorySocket.url).searchParams.get('directory'), '1');
+  const frame = {type: 'directory', version: 1, rooms: [], membershipRecovery: true, mine};
+  await React.act(async () => {
+    directorySocket.open();
+    directorySocket.message(frame);
+    directorySocket.message(frame);
+    directorySocket.message({...frame, mine: null});
+  });
+  assert.deepEqual(directorySocket.sent.filter(message => message.type === 'release-membership'),
+    [{type: 'release-membership', recoveryToken: mine.recoveryToken}]);
+  assert.equal(directorySocket.readyState, title ? 3 : 1);
+  assert.equal(session.directory.getSnapshot().mine, null);
+  assert.equal(session.directory.getSnapshot().recovering, null);
+  assert.equal(f.sockets.length, 2);
+});
+
+test('TH09 another title room cancels an unanswered Leave even when the old directory replies late', async () => {
+  const {f, session} = await openTh09TitleNetwork('/ja.html?game=th09', {directoryTransport: true});
+  const mine = {product: 'th09mp', code: '1234', recoveryToken: 'old-seat'};
+  const {socket} = await joinTh09TitleRoom(f, session, {version: 1, recoveryToken: mine.recoveryToken});
+  await React.act(async () => socket.close(1006));
+  await click('#mpLeaveRoom');
+  const query = f.sockets[1];
+  assert.equal(new URL(query.url).searchParams.get('directory'), '1');
+  await React.act(async () => {query.open(); f.native.emit('network-request');});
+  await click('#th09NetworkCreate');
+  await until(() => f.sockets.length === 3, 'new title room opened');
+  assert.equal(query.readyState, 3);
+  await React.act(async () => query.message({type: 'directory', version: 1, rooms: [], membershipRecovery: true, mine}));
+  assert.deepEqual(query.sent, []);
+  assert.equal(f.sockets[2].readyState, 0);
+  assert.equal(session.getPlayerMode(), 'singleplayer');
+});
+
+test('TH09 title checks old pages when creating a room before the first relay snapshot',async()=>{
+ const {f,session}=await openTh09TitleNetwork('/en.html?game=th09');
+ const title=f.native.document;
+ await React.act(async()=>seedLegacyRuntime('th09',37));
+ await click('#th09NetworkCreate');
+ const prepared=()=>session.room.service.getSnapshot().preparation?.status;
+ await until(()=>node('#decisionDialog').open||session.startupError.getSnapshot().open||prepared()==='ready',
+  'the room owner can check old pages before connecting');
+ assert.equal(session.startupError.getSnapshot().open,false,'a newly created room is still preparing');
+ assert.equal(node('#decisionTitle').textContent,api.translate('en','cloudSave.legacyRoomTitle'));
+ await click('#decisionCancel');
+ await until(()=>prepared()==='cancelled','the host can stay on the ordinary title');
+ assert.equal(f.native.document,title);
+ await React.act(async()=>checkSoloWriterAvailability('th09',false));
+});
+
+test('TH09 title checks an older solo page before room readiness and keeps the title and chat on Stay',async()=>{
+ const {f,session}=await openTh09TitleNetwork('/en.html?game=th09');
+ const title=f.native.document;
+ await React.act(async()=>seedLegacyRuntime('th09',33));
+ const {socket}=await joinTh09TitleRoom(f,session);
+ const prepared=()=>session.room.service.getSnapshot().preparation?.status;
+ const warning=async()=>{
+  await until(()=>node('#decisionDialog').open||prepared()==='ready','title handoff checks for an old solo page');
+  assert.equal(node('#decisionTitle').textContent,api.translate('en','cloudSave.legacyRoomTitle'));
+  assert.equal(node('#decisionConfirm').textContent,api.translate('en','cloudSave.legacyMigrationContinue'));
+  assert.equal(node('#decisionCancel').textContent,api.translate('en','action.stayInGame'));
+ };
+ await warning();
+ await click('#decisionCancel');
+ await until(()=>prepared()==='cancelled','Stay keeps the ordinary title');
+ assert.equal(f.native.document,title);
+ assert.equal(session.getRuntime().getSnapshot().runtimeVariant,'normal');
+ assert.equal(session.getRuntime().getSnapshot().launched,true);
+ await React.act(async()=>checkSoloWriterAvailability('th09',false));
+ assert.equal(socket.sent.some(m=>m.type==='set-ready'&&m.ready),false);
+ await React.act(async()=>socket.message({type:'free-chat',room:'th09mp-1234',serial:0,
+  messageId:51,authorId:'account-2',clientId:'peer',seat:1,name:'B',text:'still here'}));
+ assert.equal(session.room.quickChat.getSnapshot().entries.at(-1)?.messageId,51);
+ assert.ok(node('.mp-room-chat-log').textContent.includes('still here'));
+ await click('#mpRoomResourceRetry');
+ await warning();
+ await click('#decisionConfirm');
+ await until(()=>prepared()==='ready','title can prepare again after closing the old page');
+ await click('#mpReady');
+ await until(()=>socket.sent.some(m=>m.type==='set-ready'&&m.ready),'the same old lease is already confirmed');
+ assert.equal(node('#decisionDialog').open,false);
+ assert.equal(f.native.document,title);
+ await React.act(async()=>checkSoloWriterAvailability('th09',false));
+});
+
+async function readyTh09TitleRoom(){
+ const fixture=mountedRoomFixture('th09',true);
+ const {f,session}=await openTh09TitleNetwork('/en.html?game=th09',fixture);
+ const title=f.native.document;
+ const {socket,room}=await joinTh09TitleRoom(f,session,{...fixture.roomDirectory,programCheck:true,runReturn:true});
+ await until(()=>session.room.service.getSnapshot().preparation?.status==='ready','prepared versioned title room',15_000);
+ await click('#mpReady');
+ await until(()=>socket.sent.some(m=>m.type==='set-ready'&&m.ready&&m.programCheck),'prepared title has an agreement');
+ const runtimeGeneration=fixture.runtimeGeneration;
+ for(const seat of room.seats)Object.assign(seat,{ready:true,runtimeGeneration});
+ await React.act(async()=>socket.message({type:'state',room}));
+ const verify=async id=>{
+  await React.act(async()=>socket.message({type:'verify-program',id,serial:1,runtimeGeneration,
+    roomInstance:room.roomInstance,settingsVersion:room.settingsVersion}));
+  const reply=()=>socket.sent.find(m=>m.type==='program-checked'&&m.id===id);
+  await until(()=>reply()||node('#decisionDialog').open,'the room receives an immediate vote');
+  assert.equal(node('#decisionDialog').open,false);
+  return reply().ok;
+ };
+ return {f,session,title,socket,room,runtimeGeneration,verify};
+}
+
+function checkTitleSaveNotice(){
+ assert.equal(node('#startupError').hidden,false);
+ assert.ok(node('#startupErrorText').textContent.includes(api.translate('en','cloudSave.legacyRoomBlocked')));
+}
+
+test('TH09 title rejects a late old page at the shared program check without waiting for confirmation',async()=>{
+ const {f,title,verify,socket,room}=await readyTh09TitleRoom();
+ assert.equal(await verify('before'),true);
+ await React.act(async()=>seedLegacyRuntime('th09',34));
+ assert.equal(await verify('after'),false);
+ const seats=room.seats.map(seat=>({...seat,ready:false}));
+ await React.act(async()=>{
+  socket.message({type:'state',room:{...room,seats}});
+  socket.message({type:'error',code:'runtime-version',error:'Please ready up again'});
+ });
+ checkTitleSaveNotice();
+ assert.equal(f.native.document,title);
+ await React.act(async()=>checkSoloWriterAvailability('th09',false));
+ await click('#startupErrorClose');
+ const before=socket.sent.length;
+ await click('#mpReady');
+ await until(()=>node('#decisionDialog').open,'the next Ready reviews the newly arrived tab');
+ assert.equal(node('#decisionTitle').textContent,api.translate('en','cloudSave.legacyRoomTitle'));
+ assert.equal(socket.sent.slice(before).some(m=>m.type==='set-ready'&&m.ready),false);
+ await click('#decisionConfirm');
+ await until(()=>socket.sent.slice(before).some(m=>m.type==='set-ready'&&m.ready),'Ready after confirmation');
+});
+
+for(const [kind,roomDirectory] of [
+ ['legacy relay',undefined],
+ ['unversioned program',{version:1,programCheck:true,runReturn:true,runtimeVersions:true}],
+])test('TH09 title blocks a late old page before a direct start with '+kind,async()=>{
+ const {f,session}=await openTh09TitleNetwork('/en.html?game=th09');
+ const title=f.native.document;
+ const {socket,room}=await joinTh09TitleRoom(f,session,roomDirectory);
+ await until(()=>session.room.service.getSnapshot().preparation?.status==='ready','prepared title room');
+ await click('#mpReady');
+ await until(()=>socket.sent.some(m=>m.type==='set-ready'&&m.ready),'the ordinary title is ready');
+ await React.act(async()=>seedLegacyRuntime('th09',36));
+ for(const seat of room.seats)seat.ready=true;
+ const before=f.outbound.length;
+ const starting={...room,phase:roomDirectory?'starting':'running',startSerial:1};
+ await React.act(async()=>socket.message({type:'start',serial:1,room:starting}));
+ await until(()=>session.startupError.getSnapshot().open||node('#decisionDialog').open||f.native.document!==title,
+  'a blocked handoff is visible even without a program check');
+ checkTitleSaveNotice();
+ assert.equal(node('#decisionDialog').open,false);
+ assert.equal(f.outbound.slice(before).some(m=>m.command==='sync'),false);
+ assert.equal(f.native.document,title);
+ assert.equal(session.getRuntime().getSnapshot().launched,true);
+ assert.equal(session.getRuntime().getSnapshot().runtimeVariant,'normal');
+ await until(()=>!session.room.service.getSnapshot().launchBusy,'the failed switch does not block room controls');
+ if(roomDirectory)assert.equal(socket.sent.find(m=>m.type==='run-returned'&&m.serial===1)?.launchFailed,true);
+ await click('#startupErrorClose');
+ await click('#mpLeaveRoom');
+ await until(()=>!session.room.service.getSnapshot().room,'a player can leave an older room still waiting for start');
+ assert.equal(f.native.document,title);
+ assert.equal(session.getRuntime().getSnapshot().launched,true);
+ await React.act(async()=>checkSoloWriterAvailability('th09',false));
+});
+
+test('TH09 title keeps its writer and returns the room if an old page appears during the final sync',async()=>{
+ const {f,session,title,socket,room,runtimeGeneration,verify}=await readyTh09TitleRoom();
+ assert.equal(await verify('before'),true);
+ f.syncMode='hold';
+ const starting={...room,phase:'starting',startSerial:1,runtimeGeneration};
+ await React.act(async()=>socket.message({type:'start',serial:1,room:starting}));
+ await until(()=>node('#decisionDialog').open||f.pendingSync.length,'title handoff starts');
+ if(node('#decisionDialog').open)await click('#decisionConfirm');
+ await until(()=>f.pendingSync.length===1,'waiting on the last title sync');
+ await React.act(async()=>seedLegacyRuntime('th09',35));
+ f.syncMode='auto';
+ await React.act(async()=>f.native.respond(f.pendingSync.shift()));
+ const returned=()=>socket.sent.find(m=>m.type==='run-returned'&&m.serial===1);
+ await until(()=>returned()||node('#decisionDialog').open||f.native.document!==title,'the room gets a failed start');
+ assert.equal(returned()?.launchFailed,true);
+ assert.equal(node('#decisionDialog').open,false);
+ const seats=room.seats.map(seat=>({...seat,ready:false}));
+ await React.act(async()=>socket.message({type:'state',room:{...room,seats,startSerial:1}}));
+ await until(()=>!session.room.service.getSnapshot().launchBusy,'room returned');
+ checkTitleSaveNotice();
+ assert.equal(f.native.document,title);
+ assert.equal(session.getRuntime().getSnapshot().runtimeVariant,'normal');
+ assert.equal(session.getRuntime().getSnapshot().launched,true);
+ await React.act(async()=>checkSoloWriterAvailability('th09',false));
+});
+
+test('TH09 native title room start keeps its loading cover until the gameplay path is ready',async()=>{
+ const {f,session}=await openTh09TitleNetwork();
+ const soloKey='eagler-cloud-sync-v1:lock:th09';
+ const writer=JSON.parse(f.storage.getItem(soloKey))?.token;
+ assert.ok(writer,'the ordinary title owns its save');
+ const {socket,room}=await joinTh09TitleRoom(f,session);
  await until(()=>session.room.service.getSnapshot().preparation?.status==='ready','title room resources ready',15_000);
  room.seats[1].ready=true;
  await React.act(async()=>socket.message({type:'state',room}));
@@ -6339,8 +6801,10 @@ for(const failure of ['first frame','gameplay path'])test(`actual BrowserLaunche
 for (const [game, recovery] of [...multiplayerGames.map(game => [game]), ['th08', 'embedded'], ['th08', 'fullscreen']])
 test(`actual BrowserLauncher: ${game} ${recovery ? recovery + ' reconnecting ' : ''}Return to room restores its native menu and reuses the engine for the next start`,async()=>{
  const product=game+'mp',fixture=mountedRoomFixture(game);
+ const replayLocale = game === 'th15' || game === 'th17';
  const f=await mountSyncedRoom({initial:`/?game=${product}&mpRoom=1234`,...fixture,seedStorage(storage){
   storage.values.set(api.gamePreferenceStorageKey(product),JSON.stringify({music:'none',options:{touchEnabled:true,thpracEnabled:false}}));
+  if (replayLocale) storage.values.set(api.languagePreferenceStorageKey(game), 'ja');
  }});
  const session=api.getTestSession();await until(()=>session.room.service.getSnapshot().preparation?.status==='ready','native room title prepared',15_000);
  const socket=f.sockets[0],localId=new URL(socket.url).searchParams.get('lobby');
@@ -6348,6 +6812,7 @@ test(`actual BrowserLauncher: ${game} ${recovery ? recovery + ' reconnecting ' :
  const room={runtimeGeneration:fixture.runtimeGeneration,code:'1234',playerCount:2,difficulty:1,phase:'running',inputDelay:0,adonisMode:timing.rollback?0:1,inputDelayAuto:false,predictionLimit:timing.predictionLimit,startSerial:2,
   seats:[{clientId:localId,name:'A',loadout:0,ready:true},{clientId:'peer',name:'B',loadout:1,ready:true}],spectators:[]};
  const frame=node('#gameFrame'),epoch=session.getRuntime().getSnapshot().epoch,reads=f.dataReads.length,navigations=f.navigations.length;
+ if (replayLocale) await React.act(async () => session.setLocale('en'));
  await React.act(async()=>{socket.message({type:'start',serial:2,room});});
  await until(()=>node('#decisionDialog').open||session.getRuntime().getSnapshot().launched,'room launch music choice');
  if(node('#decisionDialog').open)await click('#decisionConfirm');
@@ -6410,12 +6875,18 @@ test(`actual BrowserLauncher: ${game} ${recovery ? recovery + ' reconnecting ' :
  if (peer) peer.disconnected=false;
  await React.act(async()=>socket.message({type:'state',room:{...room,phase:'lobby',seats:room.seats.map(seat=>({...seat,ready:false}))}}));
  await until(()=>!node('#mpReady').disabled,'Relay lobby acknowledgement restores room actions');
+ if (replayLocale) await React.act(async () => session.setLocale('zh-CN'));
  const beforeReady=socket.sent.length;
  await click('#mpReady');
  await until(()=>socket.sent.slice(beforeReady).some(message=>message.type==='set-ready'&&message.ready===true),
   'Ready can be submitted through the actual room control',15_000);
  await React.act(async()=>socket.message({type:'start',serial:3,room:{...room,startSerial:3}}));
  await until(()=>f.outbound.filter(m=>m.command==='launch').length===2,'next Start reuses the retained engine',15_000);
+ if (replayLocale) {
+  const starts = f.outbound.filter(m => m.command === 'configure' && m.options.netplayMode === 'lan');
+  assert.deepEqual(starts.map(m => [m.options.roomReplayLocale, m.language]), [['en', 'ja'], ['zh-CN', 'ja']],
+   'each start uses the current launcher locale for replay messages without changing the game language');
+ }
  assert.equal(f.outbound.filter(m=>m.command==='return-room').length,1,'new Start consumes the retained native title without a second return');
  assert.equal(session.getRuntime().getSnapshot().epoch,epoch);assert.equal(node('#gameFrame'),frame);
  assert.equal(f.navigations.length,navigations);assert.equal(f.dataReads.length,reads);

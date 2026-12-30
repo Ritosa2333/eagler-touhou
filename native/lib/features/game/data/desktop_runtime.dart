@@ -11,7 +11,14 @@ import 'package:touhouonline/shared/domain/game.dart';
 /// the remaining files and the compatibility declaration. Local installs may
 /// carry just a CMake receipt, or neither document for older solo programs.
 class DesktopRuntime {
-  const DesktopRuntime._(this.entry, this.generation, this.webRtc);
+  const DesktopRuntime._(
+    this.entry,
+    this.generation,
+    this.webRtc,
+    this.profile,
+  );
+
+  final NativeLaunchProfile profile;
 
   final File entry;
   final String? generation;
@@ -45,11 +52,28 @@ class DesktopRuntime {
 
   static Future<DesktopRuntime?> installed(
     Directory root,
-    NativeLaunchProfile? profile,
-  ) async {
-    if (profile == null) return null;
-    final folder = root.uri.resolve('native-runtime/${profile.product}/');
-    final path = 'bin/${profile.target}${Platform.isWindows ? '.exe' : ''}';
+    Game game, {
+    required bool multiplayer,
+  }) async {
+    if (multiplayer && !game.multiplayer) return null;
+    final profile = game.settings.runtime(multiplayer);
+    final single = game.settings.runtime(false);
+    final room = game.settings.runtime(true);
+    // A shared executable (TH09) needs an explicit declaration for both modes.
+    final shared =
+        single != null &&
+        single.product == game.multiplayerProduct &&
+        single.product == room?.product &&
+        single.target == room?.target;
+    final product = multiplayer || shared ? game.multiplayerProduct : game.id;
+    if (profile != null && profile.product != product) return null;
+    final folder = root.uri.resolve('native-runtime/$product/');
+    final suffix = Platform.isWindows ? '.exe' : '';
+    // Without launch metadata only a verified desktop receipt can select an
+    // executable. Do not probe arbitrary files or borrow flags from another mode.
+    final expected =
+        profile?.target ?? (multiplayer ? '${game.id}-mp' : game.id);
+    final path = 'bin/$expected$suffix';
     final entry = File.fromUri(folder.resolve(path));
     final build = File.fromUri(folder.resolve('native-build.json'));
     final runtime = File.fromUri(folder.resolve('native-runtime.json'));
@@ -67,7 +91,7 @@ class DesktopRuntime {
         final receipt = jsonDecode(await build.readAsString());
         if (receipt is! Map ||
             receipt['schema'] != 'eagler-touhou/native-build/1' ||
-            receipt['product'] != profile.product ||
+            receipt['product'] != product ||
             receipt['target'] != target ||
             receipt['entry'] != path ||
             receipt['bytes'] != bytes ||
@@ -83,7 +107,7 @@ class DesktopRuntime {
         final declaration = jsonDecode(await runtime.readAsString());
         if (declaration is! Map ||
             declaration['schema'] != 'eagler-touhou/native-runtime/1' ||
-            declaration['product'] != profile.product ||
+            declaration['product'] != product ||
             !_generation(declaration['generation'])) {
           return null;
         }
@@ -142,10 +166,21 @@ class DesktopRuntime {
         // A partially installed release still needs its runtime manifest.
         return null;
       }
+      if (profile == null && digest == null) return null;
       if (digest != null && !await verifyFileDigest(entry.path, digest)) {
         return null;
       }
-      return DesktopRuntime._(entry, generation, webRtc);
+      return DesktopRuntime._(
+        entry,
+        generation,
+        webRtc,
+        profile ??
+            NativeLaunchProfile(
+              product: product,
+              target: expected,
+              flags: const {},
+            ),
+      );
     } on FormatException {
       return null;
     } on FileSystemException {

@@ -5,6 +5,9 @@
 
 #include <SDL3/SDL.h>
 #include <SDL3/SDL_main.h>
+#ifndef __ANDROID__
+#include <eagler/input/FullscreenShortcut.hpp>
+#endif
 #ifdef EAGLER_NATIVE_TOUCH
 #include <eagler/input/NativeTouch.hpp>
 #include <eagler/audio/LauncherVolume.hpp>
@@ -26,6 +29,9 @@ namespace {
 using namespace th15;
 bool quitting = false, title_requested = false;
 std::string dropped_replay;
+#ifndef __ANDROID__
+eagler::presentation::SdlFullscreen fullscreen;
+#endif
 
 struct Options {
     std::string replay, frame_times;
@@ -194,7 +200,10 @@ int run(const Options& options) {
         return 1;
     }
 #ifndef __ANDROID__
-    if (auto* window = SDL_GL_GetCurrentWindow()) SDL_SetWindowTitle(window, "th15 | Drop replay | F9 Title");
+    if (auto* window = SDL_GL_GetCurrentWindow()) {
+        fullscreen.Remember(window);
+        SDL_SetWindowTitle(window, "th15 | Drop replay | F9 Title");
+    }
 #endif
     const auto start = SDL_GetTicksNS();
     constexpr std::uint64_t interval = 1000000000 / 60;
@@ -304,6 +313,9 @@ int run(const Options& options) {
 
 namespace th15::desktop {
 bool event(const SDL_Event& event) {
+#ifndef __ANDROID__
+    if (eagler::input::HandleFullscreenEvent(fullscreen, SDL_GL_GetCurrentWindow(), event)) return true;
+#endif
     if (event.type == SDL_EVENT_WINDOW_CLOSE_REQUESTED || event.type == SDL_EVENT_QUIT) {
         quitting = true;
         return true;

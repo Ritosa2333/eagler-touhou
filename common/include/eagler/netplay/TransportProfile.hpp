@@ -11,16 +11,16 @@ struct RoomCapabilities {
     // The running room offers local wait/exit controls for input outages.
     bool waitOnInputLoss = false;
 
-    static constexpr RoomCapabilities InteractiveRtc(bool manualConfirmation = false) {
+    static constexpr RoomCapabilities InteractiveRtc() {
         RoomCapabilities room;
-        room.manualRouteConfirmation = manualConfirmation;
         room.waitOnInputLoss = true;
         return room;
     }
 
     static constexpr RoomCapabilities InteractiveUdp(bool manualConfirmation) {
-        auto room = InteractiveRtc(manualConfirmation);
+        auto room = InteractiveRtc();
         room.nativeUdp = true;
+        room.manualRouteConfirmation = manualConfirmation;
         return room;
     }
 };

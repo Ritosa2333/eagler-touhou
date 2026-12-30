@@ -62,7 +62,7 @@ test('native imports follow declared retail names and separate archive identitie
     const aliases = (policy.rawDataImport?.fileNames ?? []).filter(
       name => name.toLowerCase() !== data.name.toLowerCase());
     const {aliases: imported = [], prepared, ...identity} = data;
-    assert.deepEqual(prepared, policy.nativePreparedArchive, id + ' prepared data');
+    assert.deepEqual(prepared, policy.nativePreparedArchive, id + ' prepared archive');
     assert.deepEqual(imported, aliases, id);
     const archive = policy.nativeArchive;
     if (!archive) continue;

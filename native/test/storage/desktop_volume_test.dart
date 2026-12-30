@@ -1,0 +1,275 @@
+import 'dart:async';
+import 'dart:convert';
+import 'dart:io';
+
+import 'package:flutter_test/flutter_test.dart';
+import 'package:path_provider_linux/path_provider_linux.dart';
+import 'package:path_provider_windows/path_provider_windows.dart';
+import 'package:shared_preferences/shared_preferences.dart';
+import 'package:shared_preferences_linux/shared_preferences_linux.dart';
+import 'package:shared_preferences_platform_interface/shared_preferences_async_platform_interface.dart';
+import 'package:shared_preferences_windows/shared_preferences_windows.dart';
+import 'package:touhouonline/core/storage/key_value_store.dart';
+import 'package:touhouonline/features/game/data/desktop_volume.dart';
+import 'package:touhouonline/features/game/data/game_preferences.dart';
+import 'package:touhouonline/shared/domain/game.dart';
+
+class _LinuxPath extends PathProviderLinux {
+  _LinuxPath(this.root);
+  final Future<String> Function() root;
+  @override
+  Future<String> getApplicationSupportPath() => root();
+}
+
+class _WindowsPath extends PathProviderWindows {
+  _WindowsPath(this.root);
+  final Future<String> Function() root;
+  @override
+  Future<String> getApplicationSupportPath() => root();
+}
+
+void main() {
+  TestWidgetsFlutterBinding.ensureInitialized();
+  late Game game;
+  setUpAll(() async {
+    game = (await Game.load()).singleWhere((item) => item.id == 'th11');
+  });
+  const baseline = {'bgmVolume': 100, 'sfxVolume': 100};
+  const changed = {'bgmVolume': 12, 'sfxVolume': 31};
+  for (final platform in ['linux', 'windows']) {
+    group(platform, () {
+      late Directory root;
+      late File db;
+      late KeyValueStore storage;
+      late Future<String> Function() readDirectory;
+
+      SharedPreferencesAsyncPlatform plugin(Future<String> Function() path) =>
+          platform == 'linux'
+          ? (SharedPreferencesAsyncLinux()..pathProvider = _LinuxPath(path))
+          : (SharedPreferencesAsyncWindows()
+              ..pathProvider = _WindowsPath(path));
+
+      Future<String> path() async => root.path;
+      Future<String?> onDisk(String key) =>
+          plugin(path).getString(key, const SharedPreferencesOptions());
+
+      GamePreferenceStore open() {
+        SharedPreferencesAsyncPlatform.instance = plugin(path);
+        storage = KeyValueStore.withReadback(() => plugin(readDirectory));
+        return GamePreferenceStore(storage);
+      }
+
+      setUp(() async {
+        final previous = SharedPreferencesAsyncPlatform.instance;
+        root = await Directory.systemTemp.createTemp('volume-disk-');
+        addTearDown(() async {
+          SharedPreferencesAsyncPlatform.instance = previous;
+          await root.delete(recursive: true);
+        });
+        db = File('${root.path}/shared_preferences.json');
+        readDirectory = path;
+      });
+
+      // Deny file creation even under accounts that can write read-only files.
+      Future<void> blocked(Future<void> Function() action) async {
+        final hold = await db.rename('${db.path}.previous');
+        final block = await Directory(db.path).create();
+        try {
+          await action();
+        } finally {
+          await block.delete();
+          await hold.rename(db.path);
+        }
+      }
+
+      for (final global in [true, false]) {
+        test(
+          'global=$global retries an unacknowledged receipt after disk failure',
+          () async {
+            final store = open();
+            if (!global) {
+              await store.save(
+                game,
+                GamePreferences.scopeKey,
+                false,
+                multiplayer: false,
+              );
+            }
+            final run = store.volumeSession(
+              game,
+              multiplayer: false,
+              global: global,
+            );
+            expect(await run.prepare({}, null), baseline);
+            final receipt = File('${root.path}/.eagler-volume.json');
+            await receipt.writeAsString(
+              jsonEncode({
+                'initial': 100,
+                'initialSfx': 100,
+                'global': global ? 1 : 0,
+                'volumeRun': run.run,
+                ...changed,
+              }),
+            );
+            Future<Map<String, int>> finish() =>
+                recoverVolumes(receipt, baseline, global, run.finish);
+            final key = 'game-options.v2.${global ? 'global' : game.id}';
+            final previous = await onDisk(key);
+            expect(previous, contains(run.run));
+            await blocked(() async {
+              await expectLater(
+                store.save(game, 'bgmVolume', 49, multiplayer: true),
+                throwsA(isA<FileSystemException>()),
+              );
+              expect(await storage.getString(key), previous);
+              await expectLater(finish(), throwsA(isA<FileSystemException>()));
+            });
+            expect(await receipt.exists(), isTrue);
+            expect(await storage.getString(key), previous);
+            expect(await onDisk(key), previous);
+            readDirectory = () async {
+              if (await onDisk(key) == previous) return root.path;
+              throw const FileSystemException('read denied');
+            };
+            await expectLater(finish(), throwsA(isA<FileSystemException>()));
+            expect(await receipt.exists(), isTrue);
+            expect(await storage.getString(key), previous);
+            expect(await onDisk(key), isNot(previous));
+            readDirectory = path;
+            expect(await finish(), changed);
+            expect(await receipt.exists(), isFalse);
+            final reopened = await open().load(game, multiplayer: false);
+            expect(reopened.values['bgmVolume'], 12);
+            expect(reopened.values['sfxVolume'], 31);
+          },
+        );
+      }
+
+      test(
+        'unrelated writes preserve a save after its readback fails',
+        () async {
+          open();
+          final observer = KeyValueStore();
+          await observer.setStringList('names', ['player']);
+          await storage.setBool('enabled', true);
+          await storage.setDouble('scale', 1.25);
+          await storage.commitString('volume', 'previous');
+          readDirectory = () async {
+            if (await onDisk('volume') == 'previous') return root.path;
+            throw const FileSystemException('read denied');
+          };
+          await expectLater(
+            storage.commitString('volume', 'first'),
+            throwsA(isA<FileSystemException>()),
+          );
+          expect(await observer.getString('volume'), 'previous');
+          expect(await onDisk('volume'), 'first');
+          readDirectory = path;
+          await observer.setInt('position', 42);
+          expect(await storage.getString('volume'), 'first');
+          expect(await onDisk('volume'), 'first');
+          expect(await observer.getStringList('names'), ['player']);
+          expect(await observer.getBool('enabled'), isTrue);
+          expect(await observer.getDouble('scale'), 1.25);
+          expect(await storage.getInt('position'), 42);
+          await storage.remove('position');
+          expect(await observer.containsKey('position'), isFalse);
+          expect(await observer.containsKey('volume'), isTrue);
+          await observer.clear();
+          expect(await storage.getKeys(), isEmpty);
+          expect(await onDisk('volume'), isNull);
+        },
+      );
+
+      test(
+        'a second failed write cannot displace confirmed settings',
+        () async {
+          open();
+          final observer = KeyValueStore();
+          await observer.setString('language', 'ja');
+          await storage.commitString('volume', 'previous');
+          await blocked(() async {
+            await expectLater(
+              storage.commitString('volume', 'first'),
+              throwsA(isA<FileSystemException>()),
+            );
+            await observer.setInt('position', 42);
+          });
+          expect(await storage.getString('volume'), 'previous');
+          await observer.setInt('position', 43);
+          expect(await onDisk('volume'), 'previous');
+          expect(await onDisk('language'), 'ja');
+          expect(await storage.getInt('position'), 43);
+        },
+      );
+
+      test('failed verification cannot undo a newer cache entry', () async {
+        open();
+        await storage.commitString('volume', 'previous');
+        final reading = Completer<void>();
+        final release = Completer<void>();
+        readDirectory = () async {
+          if (await onDisk('volume') != 'first') return root.path;
+          reading.complete();
+          await release.future;
+          return root.path;
+        };
+        final failed = expectLater(
+          storage.commitString('volume', 'first'),
+          throwsA(isA<FileSystemException>()),
+        );
+        await reading.future;
+        final other = plugin(path);
+        const options = SharedPreferencesOptions();
+        await other.setString('volume', 'newer', options);
+        await other.setString('another', 'changed', options);
+        release.complete();
+        await failed;
+        expect(await storage.getString('volume'), 'newer');
+        expect(await onDisk('volume'), 'newer');
+        expect(await onDisk('another'), 'changed');
+      });
+
+      test(
+        'checks identical values and keeps later writes to both keys',
+        () async {
+          open();
+          await storage.commitString('volume', 'previous');
+          await blocked(
+            () => expectLater(
+              storage.commitString('volume', 'previous'),
+              throwsA(isA<FileSystemException>()),
+            ),
+          );
+          final reading = Completer<void>();
+          final release = Completer<void>();
+          readDirectory = () async {
+            if (await onDisk('volume') != 'first') return root.path;
+            reading.complete();
+            await release.future;
+            throw const FileSystemException('read denied');
+          };
+          final failed = expectLater(
+            storage.commitString('volume', 'first'),
+            throwsA(isA<FileSystemException>()),
+          );
+          await reading.future;
+          final observer = KeyValueStore();
+          expect(await observer.getString('volume'), 'previous');
+          final next = observer.commitString('volume', 'second');
+          final sibling = storage.setString('another', 'kept');
+          readDirectory = path;
+          release.complete();
+          await failed;
+          await next;
+          await sibling;
+          expect(await observer.getString('volume'), 'second');
+          expect(await KeyValueStore().getString('volume'), 'second');
+          expect(await storage.getString('volume'), 'second');
+          expect(await onDisk('volume'), 'second');
+          expect(await onDisk('another'), 'kept');
+        },
+      );
+    });
+  }
+}

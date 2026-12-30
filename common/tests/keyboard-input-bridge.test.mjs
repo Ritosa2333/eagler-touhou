@@ -9,6 +9,83 @@ function fixture(){
 }
 const key=(code,down=true)=>({...identity,command:'keyboard',code,key:code==='KeyZ'?'z':'',keyCode:0,location:0,down});
 
+test('raw native fallback respects editors, composition and modifier shortcuts on keydown',()=>{
+  const events=[],keyboard=createBrowserKeyboard({send:(...args)=>events.push(args)});
+  const send=(code,down,extra={})=>keyboard.rawNative({...key(code,down),...extra},down);
+  for(const blocked of [{altKey:true},{metaKey:true},{isComposing:true},{launcherOwnsFocus:true},
+    {target:{closest:()=>({})}},{target:{isContentEditable:true}}]){
+    assert.equal(send('KeyZ',true,blocked),false);
+    assert.equal(send('KeyZ',true),true);
+    assert.equal(send('KeyZ',false,blocked),true);
+    assert.deepEqual(events.splice(0),[['KeyZ',true,'physical'],['KeyZ',false,'physical']]);
+  }
+  for(const code of ['ArrowLeft','Unidentified']){
+    const direction={key:'ArrowLeft',isComposing:true,keyCode:229};
+    assert.equal(send(code,true,{...direction,target:{closest:()=>({})}}),false);
+    assert.equal(send(code,true,direction),true);
+    assert.equal(send(code,false,direction),true);
+    assert.deepEqual(events.splice(0),[['ArrowLeft',true,'physical'],['ArrowLeft',false,'physical']]);
+  }
+});
+
+test('raw native fallback cannot revive a key rejected by a bound mapper',()=>{
+  const f=fixture(),down=key('KeyZ');
+  f.target.__eaglerKeyboardMapping={schema:'eagler-touhou/keyboard-input/1',...identity,
+    supports:()=>true,map:()=>null,clear:()=>[]};
+  assert.equal(f.keyboard.mapNative(down,true),false);
+  assert.equal(f.keyboard.rawNative(down,true),false);
+  assert.deepEqual(f.events,[]);
+  delete f.target.__eaglerKeyboardMapping;
+  assert.equal(f.keyboard.rawNative(down,true),true);
+  assert.equal(f.keyboard.rawNative(key('KeyZ',false),false),true);
+  assert.deepEqual(f.events,[['KeyZ',true],['KeyZ',false]]);
+});
+
+test('native and forwarded physical keys retain their source through remapping',()=>{
+  const target={},events=[];
+  const keyboard=createBrowserKeyboard({hostContext:{target,...identity,ready:()=>true},
+    send:(...args)=>events.push(args)});
+  const tap=(send,source)=>{
+    for(const down of [true,false])assert.equal(send(down),true);
+    assert.deepEqual(events.splice(0),[['KeyZ',true,source],['KeyZ',false,source]]);
+  };
+  tap(down=>keyboard.event(key('KeyZ',down),down),'physical');
+  tap(down=>keyboard.event(key('KeyZ',down),down,'touch-pause'),'virtual');
+  tap(down=>keyboard.event(key('KeyZ',down),down,'hosted'),'virtual');
+  tap(down=>keyboard.event({...key('KeyZ',down),inputSource:'physical'},down,'hosted'),'physical');
+  target.__eaglerKeyboardMapping={schema:'eagler-touhou/keyboard-input/1',...identity,supports:()=>true,
+    map:(_,down)=>[key('KeyZ',down)],clear:()=>[]};
+  tap(down=>keyboard.mapNative(key('KeyK',down),down),'physical');
+  tap(down=>keyboard.event({...key('KeyK',down),inputSource:'physical'},down,'hosted'),'physical');
+  tap(down=>keyboard.event(key('KeyZ',down),down,'hosted'),'virtual');
+  const bridge=target.__eaglerKeyboardInputBridge;
+  tap(down=>bridge.submit({...key('KeyK',down),inputSource:'physical'}),'physical');
+  tap(down=>bridge.submit(key('KeyZ',down)),'virtual');
+});
+
+test('clearing a key or replacing its mapper marks synthetic releases as resets',()=>{
+  const target={},events=[],clears=[];
+  const keyboard=createBrowserKeyboard({hostContext:{target,...identity,ready:()=>true},
+    send:(...args)=>events.push(args),onClear:(...args)=>clears.push(args)});
+  const checkReset=()=>assert.deepEqual(events.splice(0),[['KeyZ',true,'physical'],['KeyZ',false,'reset']]);
+  keyboard.event(key('KeyZ'),true);
+  keyboard.clear();
+  checkReset();
+  keyboard.clear();
+  assert.deepEqual(clears,[[],[]]);
+  assert.deepEqual(events,[]);
+  const mapper={schema:'eagler-touhou/keyboard-input/1',...identity,supports:()=>true,
+    map:(_,down)=>[key('KeyZ',down)],clear:()=>[key('KeyZ',false)]};
+  target.__eaglerKeyboardMapping=mapper;
+  keyboard.mapNative(key('KeyK'),true);
+  target.__eaglerKeyboardInputBridge.submit({...identity,command:'keyboard-clear'});
+  checkReset();
+  keyboard.mapNative(key('KeyK'),true);
+  target.__eaglerKeyboardMapping={...mapper};
+  keyboard.mapNative(key('KeyK',false),false);
+  checkReset();
+});
+
 test('numeric and editing SDL queries follow the canonical key lifetime',()=>{
   for(const [code,scan] of [['Digit0',39],['Digit7',36],['Numpad0',98],['Numpad9',97],
     ['Minus',45],['Period',55],['NumpadSubtract',86],['NumpadDecimal',99],['Delete',76],['End',77]]){

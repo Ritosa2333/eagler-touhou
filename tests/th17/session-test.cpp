@@ -1,9 +1,11 @@
 #include "peer-link.hpp"
 #include "ReplayArchive.hpp"
+#include "ReplayCaption.hpp"
 #include "FrameState.hpp"
 #include "../netplay/th17/TouchPredictionBudget.hpp"
 #include <array>
 #include <cstdlib>
+#include <cstring>
 #include <deque>
 #include <iostream>
 #include <map>
@@ -157,6 +159,11 @@ void scenario(unsigned seats, bool rollback) {
         capture(0, 0x80);
         require(sessions[0].tick(worlds[0]) == waiting, "lifecycle boundary waits for exact input");
     }
+    now += Netplay::ConfirmedInputWatchdog::DefaultTimeoutMs;
+    require(sessions[0].pump(now), "the room must survive a confirmed-input timeout");
+    require(sessions[0].waiting_for_peer(), "stalled input offers a return to the room");
+    require(sessions[0].confirmed_frames() == 1 && worlds[0].bombs_committed == 0,
+            "the stalled room cannot publish an unconfirmed bomb");
     links[1].mute_input = false;
     pump(8);
     for (unsigned seat = 0; seat < seats; ++seat) {
@@ -169,12 +176,15 @@ void scenario(unsigned seats, bool rollback) {
                 "confirmed bomb published exactly once");
         require(worlds[seat].frames_committed == 2, "confirmed output is contiguous");
     }
+    require(sessions[0].waiting_for_peer() == (seats == 3),
+            "the third seat must also advance before the wait ends");
     require(worlds[0].restores == unsigned(rollback), "late mismatch triggers one restore");
 
     for (unsigned seat = rollback ? 1 : 0; seat < seats; ++seat)
         capture(seat, seat == 0 ? 0x80 : 0);
     pump(3);
     for (unsigned seat = 0; seat < seats; ++seat) {
+        require(!sessions[seat].waiting_for_peer(), "all seats resumed, dismiss the waiting HUD");
         require(sessions[seat].tick(worlds[seat]) == advanced, "confirmed lifecycle frame");
         require(worlds[seat].state.position[0] == 1, "captured input survives correction");
         require(worlds[seat].state.updates == 3, "scheduler replays the same logical updates");
@@ -258,6 +268,29 @@ void incompatible_room(bool challenge_mismatch) {
     require(!p2.pump(2), "room rules or loadout mismatch fails HELLO");
 }
 
+void room_caption_date() {
+    using namespace th17::multiplayer;
+    SessionSetup setup;
+    setup.room=19;
+    setup.build[0]=1;
+    const Netplay::FrameInput inputs[2]{};
+    ReplayArchive original, decoded;
+    const std::uint64_t timestamp=0x100000035ull;
+    std::array<std::uint8_t,0xa0> caption{};
+    caption.fill(0xa5);
+    auto expected=caption;
+    require(original.begin(setup,timestamp),"start a dated room recording");
+    require(!replay_caption_date(nullptr,caption)&&!replay_caption_date(&original,caption)&&caption==expected,
+            "do not invent a date without a recording");
+    std::vector<std::uint8_t> before, after;
+    require(original.append(0,1,inputs)&&original.encode(before,"DATE",20,false)&&decoded.load(before.data(),before.size()),
+            "record and reload a spectator result");
+    std::memcpy(expected.data()+0x10,&timestamp,sizeof timestamp);
+    for(const auto* recording:{&original,&decoded})
+        require(replay_caption_date(recording,caption)&&caption==expected,"show the recorded time and preserve other caption fields");
+    require(original.encode(after,"DATE",20,false)&&before==after,"opening the name editor must not alter the recording");
+}
+
 void challenge_replay_rules() {
     using namespace th17::multiplayer;
     SessionSetup setup;
@@ -274,13 +307,15 @@ void challenge_replay_rules() {
         require(decoded.load(replay.data(),replay.size()),"load replay with challenge rules");
         require(decoded.current_rules(),"recorded with the current gameplay rules");
         auto metadata=decoded.info().config;
-        metadata.gameplayAbi=setup.replay_abi(2);
-        Netplay::InputReplay earlier;
-        require(earlier.Begin(metadata)&&earlier.Append(0,1,inputs,2)&&earlier.Encode(&replay),
-                "write a recording with the earlier gameplay ABI");
-        ReplayArchive old;
-        require(old.load(replay.data(),replay.size())&&old.name()=="MISS"&&!old.current_rules(),
-                "pre-transfer replay metadata stays readable without enabling playback");
+        for(unsigned version : {2u,3u}){
+            metadata.gameplayAbi=setup.replay_abi(version);
+            Netplay::InputReplay earlier;
+            require(earlier.Begin(metadata)&&earlier.Append(0,1,inputs,2)&&earlier.Encode(&replay),
+                    "write a recording with an earlier gameplay ABI");
+            ReplayArchive old;
+            require(old.load(replay.data(),replay.size())&&old.name()=="MISS"&&!old.current_rules(),
+                    "old replay metadata stays readable without enabling incompatible playback");
+        }
         require(decoded.setup().challenge==setup.challenge&&decoded.setup().keep_bullets_on_miss==setup.keep_bullets_on_miss,"replay restores both challenge rules");
         require(decoded.setup().gameplay_abi()!=previous_abi,"bullet rule distinguishes room compatibility");
         previous_abi=decoded.setup().gameplay_abi();
@@ -392,6 +427,7 @@ int main() {
     confirmed_input_pipeline();
     continuous_touch_pipeline();
     touch_prediction_budget();
+    room_caption_date();
     challenge_replay_rules();
     std::cout << "TH17 session transport, late correction and confirmed output passed\n";
 }

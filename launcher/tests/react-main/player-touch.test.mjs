@@ -21,7 +21,7 @@ before(async () => {
 });
 afterEach(() => {for (const f of active) f.touch.dispose(); active = []; env.document.body.replaceChildren(); assert.deepEqual(env.errors, []);});
 after(async () => {env?.close(); if (work) await rm(work, {recursive: true, force: true});});
-function fixture({game = 'th06', ios = false, movement = 'touch', focus = 'hold-button', spectator = false, fireState} = {}) {
+function fixture({game = 'th06', ios = false, movement = 'touch', focus = 'hold-button', spectator = false, fireState, zoomPort} = {}) {
   const elements = Object.fromEntries(['frame', 'directSurface', 'fire', 'focus', 'functionKey', 'escape', 'bomb', 'restart', 'joystick', 'joystickKnob', 'thpracBackspace'].map(name => [name, env.document.createElement('div')]));
   const u = env.document.createElement('button'); u.dataset.thpracKey = 'U'; elements.thpracKeys = [u];
   for (const element of [...Object.values(elements).filter(x => !Array.isArray(x)), u]) env.document.body.append(element);
@@ -37,7 +37,7 @@ function fixture({game = 'th06', ios = false, movement = 'touch', focus = 'hold-
   const touch = createPlayerTouch({runtime: {getInputContext: () => context, getSnapshot: () => context,
     getMidiEventContext: () => native, subscribe(fn) {listeners.add(fn); return () => listeners.delete(fn);}},
     getSettings: () => settings, fireState, editing: () => editing, playerOpen: () => true, iosWebKitTouch: ios,
-    refocus() {refocused++;}, elements, zoom: {isActive: () => zoomActive, beginPointer(e) {zoomCalls.push(['down', e.pointerId]);}, movePointer(e) {zoomCalls.push(['move', e.pointerId]);}, endPointer(e) {zoomCalls.push(['up', e.pointerId]);}},
+    refocus() {refocused++;}, elements, zoom: zoomPort ?? {isActive: () => zoomActive, beginPointer(e) {zoomCalls.push(['down', e.pointerId]);}, movePointer(e) {zoomCalls.push(['move', e.pointerId]);}, endPointer(e) {zoomCalls.push(['up', e.pointerId]);}, cancelGesture() {}},
     document: env.document, window: env.window});
   const f = {touch, elements, sent, settings, native, zoomCalls, measures: () => measures, refocused: () => refocused,
     edit(value) {editing = value; touch.sync();}, zoom(value) {zoomActive = value;},
@@ -143,6 +143,28 @@ test('TH02 cancelled contacts do not complete a menu tap', () => {
   ios.iosEvent('directSurface', 'touchcancel', [contact]);
   assert.deepEqual(ios.sent.map(x => x.type ?? x.command), ['down', 'touch-cancel']);
 });
+test.each(['pointercancel', 'lostpointercapture', 'touchcancel'])('TH20 %s cancels only an owned gesture and permits the next tap', reason => {
+  const ios = reason === 'touchcancel', f = fixture({game: 'th20', ios});
+  const send = (type, id) => {
+    if (ios) f.iosEvent('directSurface', type, [{identifier: id, clientX: 210, clientY: 320}]);
+    else f.pointer('directSurface', type, {pointerId: id});
+  };
+  const down = ios ? 'touchstart' : 'pointerdown', up = ios ? 'touchend' : 'pointerup';
+  f.zoom(true);
+  send(down, 1);
+  send(reason, 90); // Unrelated controls cannot cancel a movement contact.
+  send(down, 2);
+  send(reason, 2);
+  send(up, 2);
+  send(up, 1);
+  send(down, 2);
+  send(up, 2);
+  assert.deepEqual(f.zoomCalls, [['down', 1], ['down', 2], ['up', 1], ['up', 2], ['down', 2], ['up', 2]]);
+  assert.deepEqual(f.sent.map(x => [x.type ?? x.command, x.id]), [
+    ['down', -1000000], ['down', -1000001], ['touch-cancel', undefined],
+    ['down', -1000002], ['up', -1000002],
+  ]);
+});
 test.each(['pen', 'mouse'])('drawing tablet %s pointer moves through the direct stream', pointerType => {
   const f = fixture(); f.pointer('directSurface', 'pointerdown', {pointerType}); f.pointer('directSurface', 'pointermove', {pointerType, clientX: 300}); f.pointer('directSurface', 'pointerup', {pointerType});
   assert.deepEqual(f.sent.filter(x=>x.command==='direct-touch').map(x=>x.type), ['down','move','up']);
@@ -154,15 +176,96 @@ test('iOS owns native touch sequence and HUD does not refocus an active movement
   f.iosEvent('directSurface', 'touchend', [contact]); f.pointer('bomb', 'pointerdown'); assert.equal(f.refocused(), 1);
   assert.deepEqual(f.sent.filter(x => x.command === 'direct-touch').map(x => x.type), ['down', 'up']);
 });
+test('iOS compatibility pointer IDs cannot move or release a different native touch', () => {
+  const f = fixture({ios: true});
+  const a = {identifier: 1, clientX: 110, clientY: 320};
+  const b = {identifier: 2, clientX: 310, clientY: 320};
+  f.iosEvent('directSurface', 'touchstart', [a, b]);
+  const [first, second] = f.sent;
+  // The PointerEvent for a can have the same numeric ID as Touch b.
+  for (const type of ['pointermove', 'pointerup', 'pointercancel', 'lostpointercapture']) {
+    f.pointer('directSurface', type, {pointerId: 2, clientX: 145});
+  }
+  f.iosEvent('directSurface', 'touchmove', [{...a, clientX: 145}]);
+  f.iosEvent('directSurface', 'touchend', [a, b]);
+  assert.deepEqual(f.sent.map(m => [m.type, m.id]), [
+    ['down', first.id], ['down', second.id], ['move', first.id], ['up', first.id], ['up', second.id],
+  ]);
+});
 test('zoom path remeasures moving frame and uses same direct stream', () => {
   const f = fixture(); f.zoom(true); f.pointer('directSurface', 'pointerdown'); f.pointer('directSurface', 'pointermove'); f.pointer('directSurface', 'pointerup');
   assert.equal(f.measures(), 3); assert.deepEqual(f.zoomCalls, [['down', 1], ['move', 1], ['up', 1]]);
+});
+test.each([false, true])('direct moves use the final zoom geometry of the event (iOS %s)', ios => {
+  let left = 0;
+  const f = fixture({ios, zoomPort: {
+    isActive: () => true, beginPointer() {}, endPointer() {}, cancelGesture() {},
+    movePointer() {left -= 50;},
+  }});
+  f.elements.frame.getBoundingClientRect = () => ({left, top: 0, width: 400, height: 600});
+  const points = [{identifier: 1, clientX: 100, clientY: 100}, {identifier: 2, clientX: 200, clientY: 200}];
+  if (ios) {
+    f.iosEvent('directSurface', 'touchstart', points);
+    f.iosEvent('directSurface', 'touchmove', points);
+  } else {
+    for (const p of points) f.pointer('directSurface', 'pointerdown', {...p, pointerId: p.identifier});
+    f.pointer('directSurface', 'pointermove', points[0]);
+  }
+  const moves = f.sent.filter(m => m.type === 'move');
+  assert.deepEqual(moves.map(m => left + m.x * 400), ios ? [100, 200] : [100]);
+});
+test('cancelling direct touch retires the pinch before the next fingers arrive', () => {
+  const active = new Set();
+  const f = fixture({zoomPort: {
+    isActive: () => true, beginPointer(e) {active.add(e.pointerId);}, movePointer() {},
+    endPointer(e) {active.delete(e.pointerId);}, cancelGesture() {active.clear();},
+  }});
+  const down = pointerId => f.pointer('directSurface', 'pointerdown', {pointerId});
+  down(1); down(2);
+  assert.deepEqual([...active], [1, 2]);
+  f.touch.cancelPointers();
+  assert.equal(active.size, 0);
+  down(3); down(4);
+  assert.deepEqual([...active], [3, 4]);
 });
 test('TH09 held fire never also enables automatic pulse stream and releases on lost capture', () => {
   const f = fixture({game: 'th09'}); f.pointer('fire', 'pointerdown'); f.touch.syncControls(); f.pointer('fire', 'lostpointercapture');
   assert.deepEqual(f.sent.filter(x => x.command === 'keyboard').map(x => [x.code, x.down]), [['KeyZ', true], ['KeyZ', false]]);
   assert.equal(f.sent.find(x => x.command === 'touch-controls').fireEnabled, false);
 });
+for (const ios of [false, true]) {
+  const path = ios ? 'iOS touch' : 'pointer';
+  for (const button of ['focus', 'fire']) {
+    test(`${path} ${button} follows the last held contact and ignores stale releases`, () => {
+      const f = fixture({game: 'th09', ios});
+      const contact = (id, down) => ios
+        ? f.iosEvent(button, down ? 'touchstart' : 'touchend', [{identifier: id}])
+        : f.pointer(button, down ? 'pointerdown' : 'pointerup', {pointerId: id});
+      const held = () => button === 'fire' ? f.touch.getSnapshot().heldFire : f.touch.getSnapshot().focusEnabled;
+      contact(1, true); contact(2, true);
+      assert.equal(held(), true);
+      contact(1, false);
+      assert.equal(held(), true);
+      f.touch.cancelPointers();
+      assert.equal(held(), false);
+      contact(3, true); contact(2, false);
+      assert.equal(held(), true);
+      contact(3, false);
+      assert.equal(held(), false);
+      if (button === 'fire') {
+        assert.deepEqual(f.sent.filter(m => m.command === 'keyboard').map(m => m.down), [true, false, true, false]);
+      }
+    });
+  }
+  test(`${path} cancelling gameplay ownership releases held fire without a subsequent up`, () => {
+    const f = fixture({game: 'th09', ios});
+    if (ios) f.iosEvent('fire', 'touchstart', [{identifier: 8}]);
+    else f.pointer('fire', 'pointerdown', {pointerId: 8});
+    f.touch.cancelPointers();
+    assert.equal(f.touch.getSnapshot().heldFire, false);
+    assert.deepEqual(f.sent.filter(m => m.command === 'keyboard').map(m => m.down), [true, false]);
+  });
+}
 test('single mobile practice entry changes native panel visibility without a Backspace pulse', () => {
   const f = fixture({game: 'th11'});
   f.pointer('thpracBackspace', 'pointerdown');
@@ -240,6 +343,20 @@ test('joystick sends changed axes immediately and releases without a queued fram
   await wait(25);
   assert.equal(f.sent.at(-1).joystickX, 0); assert.equal(f.sent.at(-1).joystickY, 0);
   assert.equal(f.elements.joystickKnob.style.transform, 'translate(-50%,-50%)');
+});
+test('a scaled joystick draws the knob under the pointer without changing its axes', () => {
+  for (const scale of [.75, 1, 1.5]) {
+    const f = fixture({movement: 'joystick-free'});
+    const {joystick, joystickKnob} = f.elements;
+    Object.defineProperties(joystick, {offsetWidth: {value: 100}, offsetHeight: {value: 100}});
+    joystick.getBoundingClientRect = () => ({left: 10, top: 40, width: 100 * scale, height: 100 * scale});
+    f.pointer('joystick', 'pointerdown', {clientX: 10 + 75 * scale, clientY: 40 + 50 * scale});
+    assert.equal(f.sent.at(-1).joystickX, 22441);
+    assert.equal(f.sent.at(-1).joystickY, 0);
+    assert.equal(joystickKnob.style.transform, 'translate(calc(-50% + 25px),calc(-50% + 0px))');
+    f.pointer('joystick', 'pointercancel');
+    assert.equal(f.sent.at(-1).joystickX, 0);
+  }
 });
 test('fighter stick releases outside the joystick when pointer capture fails', async () => {
   const f = fixture({game: 'th075', movement: 'joystick'});

@@ -1,6 +1,15 @@
 #pragma once
 
 namespace eagler::cooperative {
+// Advance once per simulated step. The counter belongs in the title's
+// rollback state, so replaying a step also reproduces its terminal edge.
+constexpr unsigned TeamWipeFrames = 180;
+constexpr bool AdvanceTeamWipe(unsigned& frames, bool allGhost) noexcept {
+    if (!allGhost) { frames = 0; return false; }
+    if (frames >= TeamWipeFrames) return false;
+    return ++frames == TeamWipeFrames;
+}
+
 constexpr unsigned TransferTaps = 5;
 constexpr unsigned TransferTapWindow = 24;
 // One byte holds both the tap count and the remaining logical-frame window.

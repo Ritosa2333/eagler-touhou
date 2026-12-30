@@ -60,6 +60,15 @@ class GameLaunchService {
     return runner.roomBuild(game);
   }
 
+  Future<bool> _canImport(Game game, bool multiplayer) async {
+    final runner = runtime;
+    if (runner is! NativeGameRuntime || !runner._isDesktop) {
+      return game.settings.runtime(multiplayer) != null;
+    }
+    final session = runner.desktop ?? DesktopGameSession();
+    return await session.installed(game, multiplayer: multiplayer) != null;
+  }
+
   Future<T> withArchivedReplay<T>(
     Game game,
     String name,
@@ -87,9 +96,9 @@ class GameLaunchService {
     Map<String, Object>? roomStart,
     Future<TouchOptions?> Function(TouchOptions)? prepareTouch,
   }) async {
-    if (runtime is NativeGameRuntime &&
-        game.settings.runtime(multiplayer, replay: replayFile != null) ==
-            null) {
+    final runner = runtime;
+    if (runner is NativeGameRuntime &&
+        !runner._canLaunch(game, multiplayer, replayFile != null)) {
       return isActive() ? GameLaunchStatus.nativeRuntimeUnavailable : null;
     }
     final options = await preferences.load(game, multiplayer: multiplayer);
@@ -103,9 +112,9 @@ class GameLaunchService {
     if (!isActive()) return null;
     if (data == null &&
         game.data != null &&
-        game.settings.runtime(multiplayer) != null &&
-        requestData != null) {
-      if (!await requestData() || !isActive()) return null;
+        requestData != null &&
+        await _canImport(game, multiplayer)) {
+      if (!isActive() || !await requestData() || !isActive()) return null;
       data = await resources.installedGame(game);
       if (data == null || !isActive()) return null;
     }
@@ -162,16 +171,22 @@ class NativeGameRuntime implements GameLauncher {
       (defaultTargetPlatform == TargetPlatform.linux && Platform.isLinux);
 
   Future<NativeRoomBuild?> roomBuild(Game game) async {
-    if (game.settings.runtime(true) == null) return null;
     if (_isDesktop) {
       return (desktop ?? DesktopGameSession()).roomBuild(game);
     }
-    if (defaultTargetPlatform != TargetPlatform.android) {
+    if (defaultTargetPlatform != TargetPlatform.android ||
+        game.settings.runtime(true) == null) {
       return null;
     }
     final generation = await NativeGameSession().roomGeneration(game.id);
     return generation == null ? null : (generation: generation, webRtc: null);
   }
+
+  // A verified desktop receipt can supply an ordinary entry without a
+  // launcher profile. File playback still needs an enabled replay profile.
+  bool _canLaunch(Game game, bool multiplayer, bool replay) =>
+      _isDesktop && !replay ||
+      game.settings.runtime(multiplayer, replay: replay) != null;
 
   @override
   Future<GameLaunchStatus> launch(
@@ -188,11 +203,7 @@ class NativeGameRuntime implements GameLauncher {
     Map<String, Object>? roomStart,
     GameVolumeSession? volumeSession,
   }) async {
-    final profile = game.settings.runtime(
-      multiplayer,
-      replay: replayPath != null,
-    );
-    if (profile == null ||
+    if (!_canLaunch(game, multiplayer, replayPath != null) ||
         dataPath == null ||
         userDataPath == null ||
         (roomStart != null && (!multiplayer || replayPath != null)) ||
@@ -203,13 +214,14 @@ class NativeGameRuntime implements GameLauncher {
         locale?.call() ?? PlatformDispatcher.instance.locale.toLanguageTag();
     final keyboard = nativeKeyboardBindings(keyboardAliases, localDuel);
     final pads = nativeGamepadBindings(gamepadMappings, localDuel);
+    final flags = game.settings.runtime(multiplayer)?.flags;
+    final disks = flags?.contains('pc98Disks') == true;
     final nativeResources =
-        profile.flags.contains('resourceComponents') ||
-            profile.flags.contains('pc98Disks')
+        disks || flags?.contains('resourceComponents') == true
         ? await GameResources.nativeMounts(
             File(dataPath),
             preferences.values['language'] as String,
-            disks: profile.flags.contains('pc98Disks'),
+            disks: disks,
           )
         : null;
     if (_isDesktop) {

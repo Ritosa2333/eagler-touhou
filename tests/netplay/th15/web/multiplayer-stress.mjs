@@ -5,8 +5,10 @@ import {readFile,writeFile,mkdir} from 'node:fs/promises';
 import {spawn} from 'node:child_process';
 import {resolve,extname,sep} from 'node:path';
 import {launchRoomBrowser} from './browser.mjs';
+import {assertRoomSaveMounts,supportsTemporarySave} from '../../../runtime/room-save-fixture.mjs';
 import {repo, runtime} from './paths.mjs';
 import {createHash} from 'node:crypto';
+const temporaryGuests=await supportsTemporarySave(runtime);
 const out=resolve(process.argv.find(v=>v.startsWith('--output='))?.slice(9)||resolve(repo,'artifacts/th15-multiplayer-stress'));
 await mkdir(out,{recursive:true});
 assert.ok(process.env.TH15_TEST_ARCHIVE,'Set TH15_TEST_ARCHIVE to legally supplied retail DATA');
@@ -30,7 +32,7 @@ function send(ws,message,predicate=()=>true){return new Promise((yes,no)=>{const
 const html=`<!doctype html><style>body{margin:0;background:#111}iframe{width:640px;height:480px;border:0}</style><script>
 window.events=[];window.ready=new Set();window.__eaglerPrepareManagedRuntimeDataV1=async()=>({buffer:await(await fetch('/data')).arrayBuffer()});
 addEventListener('message',e=>{if(e.data?.protocol==='eagler-touhou/1'){events.push(e.data);if(e.data.event==='ready')ready.add(e.data.epoch);}});
-window.addRuntime=s=>{const f=document.createElement('iframe');f.id='p'+s;f.src='/runtime/th15.html?hosted=1&managedData=1&runtimeEpoch='+(s+1);document.body.append(f);};
+window.addRuntime=s=>{const f=document.createElement('iframe');f.id='p'+s;f.src='/runtime/th15.html?hosted=1&managedData=1&runtimeEpoch='+(s+1)+(s&&${temporaryGuests}?'&temporarySave=1':'');document.body.append(f);};
 window.rpc=(s,command,fields={})=>new Promise((yes,no)=>{const f=document.querySelector('#p'+s),request=crypto.randomUUID(),timer=setTimeout(()=>{removeEventListener('message',receive);no(Error(command+' timeout'));},90000);function receive(e){if(e.source===f.contentWindow&&e.data?.request===request){clearTimeout(timer);removeEventListener('message',receive);e.data.ok?yes(e.data):no(Error(e.data.error));}}addEventListener('message',receive);f.contentWindow.postMessage({protocol:'eagler-touhou/1',game:'th15',epoch:s+1,command,request,...fields},location.origin);});
 window.launchRuntime=async s=>{const o=await(await fetch('/options')).json();await rpc(s,'configure',{music:'none',sharedResources:[{path:'/msgothic.ttc',url:'/shared/msgothic.ttc'},{path:'/unifont.otf',url:'/shared/unifont.otf'}],options:o[s]});await rpc(s,'launch');};
 </script>`;
@@ -55,6 +57,7 @@ try{
    const start=await send(members[0],{type:'start',adonisMode:c.mode,inputDelay:c.mode===1?2:0,inputDelayAuto:false,predictionReserve:2},m=>m.type==='start');
    options=Array.from({length:c.players},(_,s)=>({netplayMode:'lan',netplayUrl:'ws://127.0.0.1:'+port+'/?'+new URLSearchParams({room,run:String(start.serial),member:room+'-private-'+s}),netplayPlayer:s,netplayPlayerCount:c.players,netplayDifficulty:c.difficulty,netplaySeed:1234,netplayLoadouts:Array.from({length:c.players},(_,i)=>({character:i===2?3:i,shot:0})),netplayInputDelay:c.mode===1?2:0,netplayInputDelayAuto:false,netplayAdonisMode:c.mode,netplayPredictionLimit:c.mode===1?0:12,netplayPredictionReserve:2,netplayChallengeMode:false,thpracEnabled:false,renderScale:1}));
    await page.goto(base);for(let s=0;s<c.players;++s){await page.evaluate(s=>addRuntime(s),s);await page.waitForFunction(s=>ready.has(s+1),{timeout:60000},s);await page.evaluate(s=>launchRuntime(s),s);}
+   if(temporaryGuests)await assertRoomSaveMounts(page,c.players);
    const frames=()=>Array.from({length:c.players},(_,s)=>page.frames().find(f=>f.url().includes('runtimeEpoch='+(s+1))));
    const states=()=>Promise.all(frames().map(f=>f.evaluate(()=>{const p=Module._th15_mp_status()>>>2;return Array.from(Module.HEAPU32.subarray(p,p+24));})));
    await wait(async()=>{assert.deepEqual(errors,[]);const s=await states();assert.ok(s.every(v=>!v[23]),'Native error during warmup');return s.every(v=>v[3]>=180);},'warmup');

@@ -141,6 +141,8 @@ node tests/th143/web-preview.mjs ports/th143/web
 
 ## th15
 
+网页普通版和多人版在战斗中会保留实体键盘的方向、射击、低速和 Bomb 短按，改键后按对应动作判断。如果从按下到松开都没有采到这个键，松开后 150 毫秒内的下一次本地输入采样会[补一次](../tests/th15/held-keys.test.mjs)。已采到的长按不会多出一帧。等队友时照常计时，过期、失焦、切换菜单或更换映射后清除。触屏和手柄沿用各自的采样方式。
+
 绀珠传多人版要对齐章节和关卡两种起点。房间的章节奖残门槛随[开局参数](../ports/th15-mp/web/sdl-runtime/multiplayer.mjs)传入。跨关后各席的幽灵使用独立随机流。追查旁观分歧时，从同一关头分别重放连续输入和中途加入后的输入，比较角色、子弹、激光及道具归属。[关头对照](../tests/netplay/th15/web/spectator-relay-browser.mjs) | [回滚与输入时序实测](../archive/th15-input-latency-20261105/README.md)
 
 排查移动端章节结束时的残影，运行 `node tests/th15/web/sdl/build.mjs application --thprac` 构建普通版。将 `TH15_CAPTURE_INPUT` 指向含 `games/th15/th15.dat` 和 `shared/` 字体的导入目录，`TH15_CAPTURE_FONTS` 指向含 `cp932.bin` 的目录。运行 [`node tests/render/th15/mobile-gpu/serve.mjs`](../tests/render/th15/mobile-gpu/serve.mjs)，打开本机 8165 端口，在第三面或第六面标记首次残影，导出该帧的 GPU 计数与构建信息。

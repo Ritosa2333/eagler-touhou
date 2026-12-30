@@ -31,13 +31,6 @@ test('launcher-owned disk and layout inputs also schedule the actual game source
     assert.equal(frontendAffected(changes), true);
   }
 });
-test('only the touch assets embedded by th11 select its two build directories', () => {
-  for (const file of ['touch-jp-600.ttf', 'touch-sc-700.ttf', 'OFL-NotoSansJP.txt', 'OFL-NotoSansSC.txt']) {
-    assert.deepEqual(affectedComponents(['native/assets/fonts/' + file], workspace, builds),
-      ['launcher', 'ports/th11', 'ports/th11-mp'], file);
-  }
-  assert.deepEqual(affectedComponents(['native/assets/fonts/touch-jp-400.ttf'], workspace, builds), ['launcher']);
-});
 test('game tests select their source owners across both modes and test layouts', () => {
   for (const [file, ...owners] of [
     ['tests/netplay/th02/native-coop-peers.test.mjs', 'ports/th02'],
@@ -84,9 +77,9 @@ test('only shipped guides select their consumers', () => {
 
 test('frontend builds follow the assets and modules imported by the launcher', () => {
   for (const path of ['docs/TOUHOU_PROGRESS.md', 'native/assets/touch_layout_catalog.json',
-    'tests/runtime/sdl-program-fixture.mjs',
     'ports/th128/site/runtime/native-score-file.mjs', 'ports/th143/web/score-codec.mjs',
-    'common/formats/th09-replay.mjs']) {
+    'services/relay/src/netplay-relay.mjs', 'services/relay/package-lock.json',
+    'tests/runtime/sdl-program-fixture.mjs', 'common/formats/th09-replay.mjs']) {
     assert.equal(frontendAffected([path]), true, path);
   }
   assert.equal(frontendAffected(['ports/th09/desktop/Main.cpp', 'ports/th09/web/sdl-runtime/managed.mjs', 'docs/README.md']), false);
@@ -107,6 +100,20 @@ test('native launcher work selects platform tests even without a Web change', ()
   assert(!plan.frontend);
   assert.deepEqual(plan.games, []);
   assert(planChecks(['native/assets/touch_layout_catalog.json'], workspace, builds).frontend);
+});
+
+test('the two th11 Web builds embed touch fonts from the native launcher', () => {
+  for (const file of ['touch-jp-600.ttf', 'touch-jp-700.ttf', 'touch-sc-600.ttf', 'touch-sc-700.ttf',
+    'OFL-NotoSansJP.txt', 'OFL-NotoSansSC.txt']) {
+    const plan = planChecks(['native/assets/fonts/' + file], workspace, builds);
+    assert(plan.platform);
+    assert.deepEqual(plan.games, ['th11']);
+    assert.deepEqual(plan.affected, ['launcher', 'ports/th11', 'ports/th11-mp']);
+    assert(requiredJobs(plan, true).includes('source-contracts'));
+  }
+  const other = planChecks(['native/assets/fonts/touch-jp-400.ttf'], workspace, builds);
+  assert(other.platform);
+  assert.deepEqual(other.games, []);
 });
 
 test('PC-98 fixtures, packaged save isolation, and guides reach their actual jobs', () => {

@@ -42,7 +42,9 @@ public final class GameActivity extends SDLActivity {
     }
     static final int USER_CANCELLED = RESULT_FIRST_USER;
     private final AtomicBoolean exitReported = new AtomicBoolean();
+    private static final int COMMAND_GAME_CLOSING = COMMAND_USER + 1;
     private boolean exitRequested;
+    private boolean gameClosing;
     private String inputLatency;
     private boolean playerFrontBuffer;
     private RefreshRateCompatibility refreshCompatibility;
@@ -166,7 +168,25 @@ public final class GameActivity extends SDLActivity {
         // SDL main can flush the save and set the actual exit code.
         exitRequested = true;
         SDLActivity.nativeSendQuit();
-        getWindow().getDecorView().postDelayed(this::finishUserCancellation, 5000);
+        getWindow().getDecorView().postDelayed(this::checkExitDeadline, 5000);
+    }
+
+    @Override protected boolean onUnhandledMessage(int command, Object param) {
+        if (command != COMMAND_GAME_CLOSING) return super.onUnhandledMessage(command, param);
+        // SDL dispatches this message on the same UI thread as the deadline.
+        if (!isFinishing() && !isDestroyed()) gameClosing = true;
+        return true;
+    }
+
+    private void checkExitDeadline() {
+        if (isFinishing() || isDestroyed() || exitReported.get()) return;
+        // Only a game that has left its play loop can request one bounded
+        // extension to finish writing saves. A stalled launch still gets 5 s.
+        if (gameClosing) {
+            getWindow().getDecorView().postDelayed(this::finishUserCancellation, 10000);
+        } else {
+            finishUserCancellation();
+        }
     }
 
     // A slow startup may not pump SDL_QUIT before the Back deadline.

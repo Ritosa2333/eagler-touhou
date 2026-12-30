@@ -7,7 +7,7 @@ function fixture(game='th15',multiplayer=true) {
   const listeners=new Map(),shown=[],timers=[],requests=[];
   const url=new URL(`https://test.example/runtime/${game}/${multiplayer?'multiplayer/':''}${'a'.repeat(64)}/${game}.html?room=private`);
   const world={console:{warn(){},error(){}},location:url,navigator:{userAgent:'test-browser',language:'zh-CN',languages:['zh-CN'],onLine:true},
-    document:{currentScript:{src:new URL('runtime-crash-reporter.js',url).href},readyState:'loading',addEventListener(){},visibilityState:'visible'},
+    document:{currentScript:{src:new URL('runtime-crash-reporter.js',url).href},readyState:'loading',addEventListener:(type,callback)=>listeners.set(type,callback),visibilityState:'visible'},
     performance:{memory:{usedJSHeapSize:100,totalJSHeapSize:200,jsHeapSizeLimit:1000}},
     innerWidth:400,innerHeight:800,devicePixelRatio:2,URL,URLSearchParams,TextDecoder,Uint8Array,Uint32Array,Int32Array,Float32Array,ArrayBuffer,Error,
     fetch:async url=>{requests.push(url.pathname);return {ok:false};},setInterval:f=>timers.push(f),
@@ -20,6 +20,49 @@ function fixture(game='th15',multiplayer=true) {
     vm.runInContext('addEventFixture(window)',Object.assign(context,{addEventFixture:source=>
       listeners.get('message')({origin:url.origin,source,data})}))};
 }
+test('standalone error displays settle after each report and still show later native errors',()=>{
+  for (const id of ['error','notice']) for (const early of [true,false]) {
+    const {world,api,listeners}=fixture();
+    delete world.__eaglerCrashReportHostV1;
+    let text='', check, queued=false;
+    const element={
+      id,hidden:true,hasAttribute:()=>false,
+      get textContent(){return text;},
+      set textContent(value){text=value;if(check)queued=true;},
+    };
+    world.document.querySelector=selector=>selector==='#error,#notice'?element:null;
+    world.document.querySelectorAll=()=>[element];
+    world.MutationObserver=class {
+      constructor(callback){this.callback=callback;}
+      observe(target){assert.equal(target,element);check=this.callback;}
+    };
+    const flush=()=>{
+      // Bound delivery so a self-triggering observer fails instead of hanging the suite.
+      for(let turn=0;queued&&turn<4;turn++){queued=false;check();}
+      assert.equal(queued,false,'the reporter must not report its own output');
+    };
+    const ready=()=>listeners.get('DOMContentLoaded')();
+    if(!early)ready();
+    listeners.get('error')({target:{tagName:'SCRIPT',src:'https://test.example/shell.mjs'}});
+    if(early)ready();
+    flush();
+    assert.equal(element.hidden,false);
+    assert.match(text,/shell\.mjs/);
+    assert.equal(api.report().errors.length,1);
+    if(id==='notice'){
+      element.textContent='Loading';
+      flush();
+      assert.equal(api.report().errors.length,1);
+    }
+    element.textContent=id==='error'?'second failure':'运行中断：second failure';
+    flush();
+    assert.equal(api.report().errors.length,2);
+    assert.equal(api.report().errors[1].source,'native-fatal');
+    assert.match(text,/shell\.mjs/);
+    assert.match(text,/second failure/);
+  }
+});
+
 test('abort preserves stderr, state, memory and stacks without calling crashed WASM',()=>{
   const {world,api,shown}=fixture();let calls=0;
   const core={HEAPU8:new Uint8Array(4096),_th15_frame:()=>{++calls;return 88124;},_th15_phase:()=>1};

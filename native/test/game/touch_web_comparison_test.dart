@@ -190,6 +190,9 @@ void main() {
       );
       expect(stick.width, size.width <= 760 ? 112 : 128);
       expect(stick.left, size.width <= 760 ? 14 : 18);
+      final bombButton = find.byKey(const ValueKey('touch-preview-bomb'));
+      // Even a saved copy of the old defaults is a player's layout.
+      expect(tester.getRect(bombButton), bomb);
       tester
           .state<ScrollableState>(
             find
@@ -205,6 +208,24 @@ void main() {
       if (output != null) {
         await save(tester, boundary, Directory(output), '$name-joystick');
       }
+      await tap(
+        find.widgetWithText(OutlinedButton, strings.touchEditorRestore),
+      );
+      await tap(find.widgetWithText(FilledButton, strings.touchEditorRestore));
+      final resetBomb = tester.getRect(bombButton);
+      expect(resetBomb.left, greaterThan(stick.right));
+      if (output != null) {
+        await save(tester, boundary, Directory(output), '$name-joystick-reset');
+      }
+      await tap(find.widgetWithText(FilledButton, strings.touchEditorSave));
+      final restored = await prefs.touch.load(id);
+      final direction = size.width > size.height
+          ? Orientation.landscape
+          : Orientation.portrait;
+      expect(
+        restored.layouts[direction]!.controls[TouchControl.bomb]!.position.dx,
+        greaterThan(.5),
+      );
       await tap(find.widgetWithText(OutlinedButton, strings.touchEditorExit));
       expect(find.byType(TouchLayoutEditor), findsNothing);
       expect(tester.takeException(), isNull);

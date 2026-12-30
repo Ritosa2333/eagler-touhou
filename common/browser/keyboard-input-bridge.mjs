@@ -1,3 +1,13 @@
+function keyboardEditor(raw) {
+  return !!raw.launcherOwnsFocus||!!raw.target?.closest?.('input,textarea,select,[contenteditable="true"]');
+}
+
+// Hardware direction keys can carry the IME composition flag over the game.
+export function acceptsPhysicalKeyDown(raw,editing=keyboardEditor(raw)) {
+  const code=raw.code&&raw.code!=='Unidentified'?raw.code:raw.key;
+  return !editing&&(!raw.isComposing||/^Arrow(?:Up|Down|Left|Right)$/.test(code));
+}
+
 // The Launcher owns remapping. Runtime adapters synchronously consume the
 // resulting canonical key transitions before their next simulation sample.
 export function createKeyboardInputBridge({target=globalThis,protocol,game,epoch,origin,ready,dispatch,reset,onMappingChange=()=>{},localProfile,profile=()=> 'standard'}) {
@@ -27,25 +37,23 @@ export function createKeyboardInputBridge({target=globalThis,protocol,game,epoch
     }
     return next;
   }
-  function apply(events) {
+  // Clearing a mapper or retiring a profile generates synthetic releases.
+  function apply(events,source='reset') {
     if(!Array.isArray(events)||events.some(e=>!e||typeof e.code!=='string'||!e.code||typeof e.down!=='boolean'||typeof e.key!=='string'||!Number.isInteger(e.keyCode)||!Number.isInteger(e.location)))
       throw Error('Invalid canonical keyboard transitions');
-    for(const event of events){if(event.down)held.add(event.code);else held.delete(event.code);dispatch(event,event.down);}
+    for(const event of events){if(event.down)held.add(event.code);else held.delete(event.code);dispatch(event,event.down,source);}
   }
   let lastProfile;
   function currentProfile(){const next=profile();if(lastProfile!==undefined&&lastProfile!==next){const owner=mapper();if(owner)apply(owner.clear());gamepadMapper()?.clear();}lastProfile=next;return next;}
   function event(raw,down,source='physical') {
     const owner=mapper();if(!owner||!ready())return false;
-    const editing=!!raw.launcherOwnsFocus||!!raw.target?.closest?.('input,textarea,select,[contenteditable="true"]');
-    // Direction keys can carry the IME composition flag with a hardware
-    // keyboard. Keep them usable over the game, while editors own all input.
-    const direction=/^Arrow(?:Up|Down|Left|Right)$/.test(raw.code&&raw.code!=='Unidentified'?raw.code:raw.key);
-    if(source==='physical'&&down&&(editing||(raw.isComposing&&!direction)))return false;
+    const editing=keyboardEditor(raw);
+    if(source==='physical'&&down&&!acceptsPhysicalKeyDown(raw,editing))return false;
     const events=owner.map({code:String(raw.code||''),key:String(raw.key||''),keyCode:Number(raw.keyCode)||0,
       location:Number(raw.location)||0,repeat:!!raw.repeat,altKey:!!raw.altKey,metaKey:!!raw.metaKey,ctrlKey:!!raw.ctrlKey,
       launcherOwnsFocus:editing},!!down,source,currentProfile());
     if(events===null)return false;
-    apply(events);return true;
+    apply(events,source==='physical'?'physical':'virtual');return true;
   }
   const bridge=Object.freeze({schema,protocol,game,epoch,origin,event,
     profile:currentProfile,

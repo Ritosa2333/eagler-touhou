@@ -30,7 +30,8 @@ test('transport profiles follow the multiplayer consumer even when its output di
     syncTransportProfiles(targets, {root});
     check();
     const generated = readFileSync(file, 'utf8');
-    assert.match(generated, /Profile\{Tag, "th10", "th10",\s*RoomCapabilities::InteractiveUdp\(false\)/);
+    assert.match(generated, /Tag\[\] = "th10"/);
+    assert.match(generated, /Profile\{Tag, Tag, "th10",\s*RoomCapabilities::InteractiveUdp\(false\)/);
     utimesSync(file, 1000, 1000);
     const modified = statSync(file).mtimeMs;
     syncTransportProfiles(targets, {root});
@@ -42,24 +43,33 @@ test('transport profiles follow the multiplayer consumer even when its output di
     assert.equal(readFileSync(file, 'utf8'), generated);
 });
 
-test('TH08 keeps interactive WebRTC without advertising native UDP', t => {
-    const {root, put} = fixture(t);
-    const targets = [{game: 'th08', directory: 'ports/coop', variant: 'multiplayer'}];
-    put('ports/coop/NetworkConnection.hpp', '#include "netplay/NetplayTransportConfig.hpp"\n');
-    syncTransportProfiles(targets, {root});
-    assert.match(readFileSync(resolve(root, 'ports/coop/netplay/NetplayTransportConfig.hpp'), 'utf8'),
-        /Profile\{Tag, "th08", "th8",\s*RoomCapabilities::InteractiveRtc\(\)/);
-});
-
 test('a shared source directory keeps its multiplayer profile whichever mode is listed first', t => {
     const {root, put} = fixture(t);
     const targets = ['normal', 'multiplayer'].map(variant => ({game: 'th09', directory: 'ports/shared', variant}));
     put('ports/shared/transport/peer.cpp', '#include "include/netplay/NetplayTransportConfig.hpp"\n');
     syncTransportProfiles(targets, {root});
     syncTransportProfiles(targets.reverse(), {root, check: true});
-    assert.match(readFileSync(resolve(root, 'ports/shared/transport/include/netplay/NetplayTransportConfig.hpp'), 'utf8'),
-        /Profile\{Tag, "th09", "th9",\s*RoomCapabilities::InteractiveUdp\(true\)/);
+    const generated = readFileSync(resolve(root, 'ports/shared/transport/include/netplay/NetplayTransportConfig.hpp'), 'utf8');
+    assert.match(generated, /Tag\[\] = "th09"/);
+    assert.match(generated, /Profile\{Tag, "th09", "th9",\s*RoomCapabilities::InteractiveUdp\(true\)/);
 });
+
+for (const [game, nativeTag, replayPrefix] of [
+    ['th08', 'th08', 'th8'],
+    ['th11', 'th11', 'th11'],
+    ['th15', 'th15mp', 'th15mp'],
+    ['th17', 'th17mp', 'th17mp'],
+]) {
+    test(game + ' keeps its RTC wait and exit controls after regeneration', t => {
+        const {root, put} = fixture(t);
+        const targets = [{game, directory: 'ports/rtc', variant: 'multiplayer'}];
+        put('ports/rtc/peer.cpp', '#include "NetplayTransportConfig.hpp"\n');
+        syncTransportProfiles(targets, {root});
+        const generated = readFileSync(resolve(root, 'ports/rtc/NetplayTransportConfig.hpp'), 'utf8');
+        const profile = 'Profile{Tag, "' + nativeTag + '", "' + replayPrefix + '", RoomCapabilities::InteractiveRtc()';
+        assert.ok(generated.replace(/\s+/g, ' ').includes(profile), generated);
+    });
+}
 
 test('script transports and test-only includes need no profile, retired headers are reported and preserved', t => {
     const {root, put} = fixture(t);

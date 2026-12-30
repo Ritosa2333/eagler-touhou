@@ -66,8 +66,9 @@ function withFixture(multiplayer, body) {
   put('portable/browser/multiplayer-replay.mjs', '// mp replay\n');
   if (multiplayer) for (const source of roomHudFiles(resolve(root,'third_party/eagler-common')).values())
     put(source, '// hud dependency\n');
-  put('third_party/eagler-common/browser/runtime-inbox.mjs',
-    readFileSync(new URL('../../common/browser/runtime-inbox.mjs', import.meta.url)));
+  for (const name of ['runtime-inbox.mjs', 'save-sync.mjs'])
+    put('third_party/eagler-common/browser/' + name,
+      readFileSync(new URL('../../common/browser/' + name, import.meta.url)));
   put('third_party/eagler-common/browser/adonis-calibration.mjs', '// calibration\n');
   put('third_party/eagler-common/browser/direct-input-bridge.mjs','// input bridge\n');
   for (const name of ['cp932.bin'])
@@ -140,9 +141,11 @@ test('closed runtime inventories include the complete MP browser module closure 
     assert.match(shell, new RegExp('"multiplayer":' + multiplayer));
     assert.match(shell,/\.\/direct-input-bridge\.mjs/);
     assert(Object.hasOwn(inventory.files,'direct-input-bridge.mjs'));
-    assert.deepEqual(readFileSync(resolve(fixture.plan.out, 'runtime-inbox.mjs')),
-      readFileSync(new URL('../../common/browser/runtime-inbox.mjs', import.meta.url)));
-    assert(Object.hasOwn(inventory.files, 'runtime-inbox.mjs'));
+    for (const name of ['runtime-inbox.mjs', 'save-sync.mjs']) {
+      assert.deepEqual(readFileSync(resolve(fixture.plan.out, name)),
+        readFileSync(new URL('../../common/browser/' + name, import.meta.url)));
+      assert(Object.hasOwn(inventory.files, name));
+    }
     for (const name of ['multiplayer.mjs', 'multiplayer.css', 'multiplayer-replay.mjs', 'adonis-calibration.mjs', ...roomHudFiles(fixture.root).keys()]) {
       assert.equal(Object.hasOwn(inventory.files, name), multiplayer);
       assert.equal(existsSync(resolve(fixture.plan.out, name)), multiplayer);

@@ -33,6 +33,31 @@ extension on _RoomPageState {
     );
   }
 
+  Future<void> _copyCode() async {
+    await Clipboard.setData(ClipboardData(text: widget.request.code));
+    if (mounted) _notice(context.strings.roomCodeCopied);
+  }
+
+  Future<void> _copyInvite(RoomSession session) async {
+    final language = bundledLanguage(Localizations.localeOf(context));
+    final address = RoomRequest(
+      game: session.game,
+      code: session.code,
+    ).inviteLink(widget.directory.origin, language);
+    await Clipboard.setData(ClipboardData(text: address.toString()));
+    if (mounted) _notice(context.strings.roomInviteCopied);
+  }
+
+  void _releaseDisconnectedSeat() {
+    final seat = _session?.disconnectedSeat;
+    if (seat == null) return;
+    widget.directory.releaseDisconnectedSeat(
+      seat.relay,
+      seat.current,
+      previous: seat.previous,
+    );
+  }
+
   Widget _actions(
     BuildContext context,
     RoomSession room,

@@ -93,44 +93,55 @@ Map<String, Object> _file(String source, String target, List<int> bytes) => {
   'sha256': _hash(bytes),
 };
 
-Uint8List _release({bool badMusicHash = false}) {
+Uint8List _release({
+  String game = 'th11',
+  String track = '/music/th11_00.ogg',
+  bool badMusicHash = false,
+  bool collision = false,
+  bool missing = false,
+}) {
   final zh = _language('lang_zh-hans');
   return _zip({
     'package.json': utf8.encode(
       jsonEncode({
         'schema': 'eagler-touhou/package/1',
-        'game': 'th11',
+        'game': game,
         'runtimeRequirement': {
           'protocol': 'eagler-touhou/1',
-          'target': 'th11',
+          'target': game,
           'dataFile': 'data',
         },
         'files': {
-          'data': _file('data.dat', '/th11.dat', _data),
-          'track': _file(
-            'track.ogg',
-            '/music/th11_00.ogg',
-            badMusicHash ? [0, 0, 0] : _music,
-          ),
-          'zh': _file('zh.zip', '/__eagler/language/lang_zh-hans.zip', zh),
+          'data': _file('data.dat', '/$game.dat', _data),
+          'track': _file('track.ogg', track, badMusicHash ? [0, 0, 0] : _music),
+          if (collision)
+            'copy': _file(
+              'copy.ogg',
+              track.replaceFirst('th20', 'TH20'),
+              _music,
+            ),
+          if (game == 'th11')
+            'zh': _file('zh.zip', '/__eagler/language/lang_zh-hans.zip', zh),
         },
         'components': {
           'ogg': {
             'type': 'ogg',
-            'files': ['track'],
+            'files': ['track', if (collision) 'copy'],
           },
-          'language': {
-            'type': 'language',
-            'entries': [
-              {'id': 'lang_zh-hans', 'file': 'zh'},
-            ],
-          },
+          if (game == 'th11')
+            'language': {
+              'type': 'language',
+              'entries': [
+                {'id': 'lang_zh-hans', 'file': 'zh'},
+              ],
+            },
         },
       }),
     ),
     'data.dat': _data,
-    'track.ogg': _music,
-    'zh.zip': zh,
+    if (!missing) 'track.ogg': _music,
+    if (collision) 'copy.ogg': _music,
+    if (game == 'th11') 'zh.zip': zh,
   });
 }
 
@@ -556,6 +567,102 @@ void main() {
       expect(await GameResources.nativeMounts(file, 'lang_en'), en);
     });
   }
+
+  test(
+    'TH20 imports its OGG mount and rejects invalid replacement tracks',
+    () async {
+      final game = _catalogGame('th20');
+      const track = '/bgm-ogg/th20_01.ogg';
+      Future<File> add(Uint8List zip) =>
+          resources.importData(game, _input('th20.zip', zip), progress: (_) {});
+
+      final release = _release(game: game.id, track: track);
+      final data = await add(release);
+      final mounts = await GameResources.nativeMounts(data, 'ja');
+      final music = File('${mounts.music}/th20_01.ogg');
+      expect(await music.readAsBytes(), _music);
+      for (final invalid in [
+        _release(game: game.id, track: '/bgm-ogg/../th20_01.ogg'),
+        _release(game: game.id, track: '/music/th20_01.ogg'),
+        _release(game: game.id, track: track, missing: true),
+        _release(game: game.id, track: track, collision: true),
+        _release(game: game.id, track: track, badMusicHash: true),
+      ]) {
+        await expectLater(
+          add(invalid),
+          throwsA(isA<GameDataImportException>()),
+        );
+        expect(await GameResources.nativeMounts(data, 'ja'), mounts);
+        expect(await music.readAsBytes(), _music);
+        expect(await data.readAsBytes(), _data);
+      }
+      await expectLater(
+        import('th11.zip', _release(track: '/bgm-ogg/th11_00.ogg')),
+        throwsA(isA<GameDataImportException>()),
+      );
+      expect((await add(release)).path, data.path);
+    },
+  );
+
+  test('a failed component commit does not expose new DATA', () async {
+    final file = await import('th11.dat', _data);
+    await file.delete();
+    final blocked = Directory.fromUri(
+      file.parent.uri.resolve('resources.json'),
+    );
+    await blocked.create();
+    final release = _release();
+    await expectLater(
+      import('release.zip', release),
+      throwsA(isA<FileSystemException>()),
+    );
+    expect(await resources.installedGame(_game), isNull);
+    await blocked.delete();
+    expect((await import('release.zip', release)).path, file.path);
+    final mounts = await GameResources.nativeMounts(file, 'lang_zh-hans');
+    expect(await File('${mounts.music}/th11_00.ogg').readAsBytes(), _music);
+  });
+
+  test(
+    'failure to publish DATA restores the previous component index',
+    () async {
+      final release = _release();
+      final file = await import('release.zip', release);
+      await import('zh.zip', _language('lang_zh-hans'));
+      final index = File.fromUri(file.parent.uri.resolve('resources.json'));
+      final previous = await index.readAsBytes();
+      final mounts = await GameResources.nativeMounts(file, 'lang_zh-hans');
+      await file.delete();
+      final blocked = await Directory(file.path).create();
+      await expectLater(
+        import('release.zip', release),
+        throwsA(isA<FileSystemException>()),
+      );
+      expect(await index.readAsBytes(), previous);
+      expect(await GameResources.nativeMounts(file, 'lang_zh-hans'), mounts);
+      await blocked.delete();
+      final restored = await import('release.zip', release);
+      expect(await restored.readAsBytes(), _data);
+    },
+  );
+
+  test(
+    'retry repairs a damaged resource generation without losing other mounts',
+    () async {
+      final release = _release();
+      final file = await import('release.zip', release);
+      await import('en.zip', _language('lang_en'));
+      final previous = await GameResources.nativeMounts(file, 'lang_en');
+      await File('${previous.music}/th11_00.ogg').writeAsBytes([5, 6, 8]);
+      await import('release.zip', release);
+      final mounts = await GameResources.nativeMounts(file, 'lang_en');
+      expect(await File('${mounts.music}/th11_00.ogg').readAsBytes(), _music);
+      expect(mounts.language, previous.language);
+      expect(await file.readAsBytes(), _data);
+      await import('release.zip', release);
+      expect(await GameResources.nativeMounts(file, 'lang_en'), mounts);
+    },
+  );
 
   test(
     'release and standalone imports keep independent native mounts',

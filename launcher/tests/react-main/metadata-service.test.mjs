@@ -7,7 +7,9 @@ import {authoredSourcesPlugin} from './authored-sources.mjs';
 import {test, beforeAll as before, afterAll as after, vi} from 'vitest';
 import assert from 'node:assert/strict';
 import {createHash} from 'node:crypto';
-import {mkdir, mkdtemp, rm} from 'node:fs/promises';
+import {mkdir, mkdtemp, rm, writeFile} from 'node:fs/promises';
+import {execFileSync} from 'node:child_process';
+import {resolveBunExecutable} from '../../host/lib/bun-environment.mjs';
 import {resolve} from 'node:path';
 import {fileURLToPath, pathToFileURL} from 'node:url';
 import {build} from 'esbuild';
@@ -56,15 +58,19 @@ function readonlyIdb() {
   const owner = {mode: 'auto', generation: null, requests: [], closed: 0, transactions: [],
     open() {
       if (owner.mode === 'error') throw new Error('Synthetic IDB read failure');
-      const request = {}, generation = owner.generation;
+      const request = {}, {generation, beauty} = owner;
       const db = {close() {owner.closed++;}, transaction(stores, mode) {
         assert.equal(mode, 'readonly'); owner.transactions.push({stores, mode});
         const transaction = {objectStore(name) {return {get(key) {
           const query = {};
-          const value = name === 'installations'
-            ? generation?.game === key ? {currentGeneration: generation.id} : null
-            : Array.isArray(key) && key[0] === generation?.game && key[1] === generation?.id ? generation : null;
-          queueMicrotask(() => {query.onsuccess?.({target: {result: value}}); queueMicrotask(() => transaction.oncomplete?.());});
+          const visual = Array.isArray(key) && (key[1] === 'beauty' || key[1] === beauty?.id);
+          const installed = visual ? beauty : generation;
+          const game = Array.isArray(key) ? key[0] : key;
+          const value = installed?.game !== game ? null : name === 'installations'
+            ? {currentGeneration: installed.id} : key[1] === installed.id ? installed : null;
+          const respond = () => queueMicrotask(() => {query.onsuccess?.({target: {result: value}}); queueMicrotask(() => transaction.oncomplete?.());});
+          if (name === 'installations' && key === owner.hold) {owner.hold = null; owner.release = respond;}
+          else respond();
           return query;
         }};}};
         return transaction;
@@ -77,9 +83,9 @@ function readonlyIdb() {
   };
   return owner;
 }
-function generation(revision = 'installed-r1') {
-  return {id: `gen-${revision}`, game: 'th06', descriptor: {schema: 'eagler-touhou/package/1', game: 'th06', revision,
-    runtimeRequirement: {protocol: 'eagler-touhou/1', target: 'th06', dataFile: 'data'}, base: {files: ['data']},
+function generation(revision = 'installed-r1', game = 'th06') {
+  return {id: `gen-${revision}`, game, descriptor: {schema: 'eagler-touhou/package/1', game, revision,
+    runtimeRequirement: {protocol: 'eagler-touhou/1', target: game, dataFile: 'data'}, base: {files: ['data']},
     components: {ogg: {type: 'ogg', files: ['ogg-1']}, language: {type: 'language', entries: [{id: 'lang_zh-hant', file: 'lang-zh'}]}},
     files: {data: {source: 'game.data', target: '/game.data', revision: 'data-r1'},
       'ogg-1': {source: 'one.ogg', target: '/bgm/one.ogg', revision: 'ogg-r1', bytes: 1},
@@ -174,6 +180,77 @@ test('metadata: slow local hints do not block remote ready; readonly results hyd
   assert.ok(idb.transactions.every(transaction => transaction.mode === 'readonly')); service.dispose();
 });
 
+test('metadata: initial empty hints publish together and repeated initialization still reads both versions', async () => {
+  const idb = readonlyIdb(), service = fixture(network(), {indexedDBFactory: idb});
+  const events = [];
+  service.subscribe(() => events.push(service.getSnapshot()));
+  await service.initialize(); await flush(); await flush();
+  const games = service.getSnapshot().installedChecked.size;
+  assert.ok(games > 1);
+  assert.equal(idb.transactions.length, games * 2);
+  const first = events.length;
+  events.length = 0;
+  await service.initialize(); await flush(); await flush();
+  assert.equal(idb.transactions.length, games * 4);
+  assert.deepEqual(events.map(value => value.phase), ['loading', 'ready']);
+  assert.equal(first, 3, 'loading, ready and one batch of empty hints');
+  events.length = 0;
+  await service.refreshInstalled('th06');
+  assert.equal(events.length, 1, 'an explicit refresh still notifies even if empty');
+  await service.refreshInstalled();
+  assert.equal(events.length, games + 1);
+  service.dispose();
+});
+
+test('metadata: held empty hints cannot delay installation changes or overwrite a newer explicit read', async () => {
+  const idb = readonlyIdb(), service = fixture(network(), {indexedDBFactory: idb});
+  idb.generation = generation('old');
+  await service.refreshInstalled('th06');
+  idb.generation = generation('also-installed', 'th09');
+  idb.beauty = generation('visual');
+  idb.beauty.descriptor.gameVersion = 'beauty';
+  idb.hold = 'th07';
+  await service.initialize(); await flush(); await flush();
+  assert.equal(service.getSnapshot().phase, 'ready');
+  assert.equal(service.getSnapshot().installed.has('th06'), false);
+  assert.equal(service.getSnapshot().beautyInstalled.has('th06'), true);
+  assert.equal(service.getSnapshot().installed.get('th09')?.id, 'gen-also-installed');
+  idb.generation = generation('new', 'th08');
+  await service.refreshInstalled('th08');
+  assert.equal(service.getSnapshot().installed.get('th08')?.id, 'gen-new');
+  idb.release(); await flush(); await flush();
+  assert.equal(service.getSnapshot().installed.get('th08')?.id, 'gen-new');
+  assert.ok(service.getSnapshot().installedChecked.has('th07'));
+  idb.beauty = null;
+  await service.initialize(); await flush(); await flush();
+  assert.equal(service.getSnapshot().beautyInstalled.has('th06'), false);
+  service.dispose();
+});
+
+test('metadata: delayed empty hints respect version changes, newer requests and disposal', async () => {
+  const idb = readonlyIdb();
+  let selected = 'original';
+  const service = fixture(network(), {indexedDBFactory: idb, getGameVersion: id => id === 'th06' ? selected : 'original'});
+  idb.hold = 'th07';
+  await service.initialize(); await flush();
+  const finishScan = idb.release;
+  selected = 'beauty';
+  idb.hold = 'th08';
+  const newer = service.refreshInstalled('th08'); await flush();
+  finishScan(); await flush(); await flush();
+  const checked = service.getSnapshot().installedChecked;
+  assert.ok(checked.has('th07'));
+  assert.equal(checked.has('th06'), false, 'the selected version changed');
+  assert.equal(checked.has('th08'), false, 'a newer read is still pending');
+  idb.release(); await newer;
+  assert.ok(service.getSnapshot().installedChecked.has('th08'));
+  idb.hold = 'th07';
+  await service.initialize(); await flush();
+  const before = service.getSnapshot();
+  service.dispose(); idb.release(); await flush(); await flush();
+  assert.equal(service.getSnapshot(), before);
+});
+
 test('metadata: failed hint refresh preserves prior value; successful empty read removes it', async () => {
   const idb = readonlyIdb(); idb.generation = generation(); const service = fixture(network(), {indexedDBFactory: idb});
   await service.refreshInstalled('th06'); const prior = service.getSnapshot().installed.get('th06'); assert.ok(prior);
@@ -250,6 +327,23 @@ test('published experimental games and multiplayer runtimes require the visibili
     assert.deepEqual([...visible].sort(), [...regular, ...(testBuild ? products : [])].sort());
     service.dispose();
   }
+});
+
+test('local manifest types retain the selected game and its room capabilities', async () => {
+  const source = resolve(work, 'local-catalog.mts');
+  await writeFile(source, `
+    import {createLocalProductManifest, PRODUCT_GAMES} from '../../src/contracts/product-catalog.mts';
+    const games = createLocalProductManifest().games;
+    const catalog: typeof PRODUCT_GAMES = games;
+    const number: '17' = games.th17.number;
+    const room: typeof PRODUCT_GAMES.th17.multiplayerRuntime = games.th17.multiplayerRuntime;
+    const wait: true = games.th11.multiplayer.waitOnInputLoss;
+    // @ts-expect-error TH20 has no multiplayer entry.
+    games.th20.multiplayerRuntime;
+  `);
+  execFileSync(resolveBunExecutable(), ['--bun', 'run', 'tsc', '--noEmit', '--strict', '--skipLibCheck',
+    '--allowImportingTsExtensions', '--module', 'nodenext', '--target', 'es2022', source],
+  {cwd: project, stdio: 'inherit'});
 });
 
 test('an invalid site manifest leaves the local catalog available for browsing', async () => {

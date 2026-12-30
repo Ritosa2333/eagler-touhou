@@ -33,6 +33,7 @@ void th15_render_scale(unsigned scale);
 void th15_music_enabled(unsigned enabled);
 void th15_set_native_volume(int music,int effects,bool committed);
 void th15_touch(unsigned type,int id,float x,float y);
+void th15_touch_cancel();
 const char* eagler_replay_inspect(const unsigned char* bytes, unsigned size);
 int eagler_replay_open(const char* path, unsigned stage);
 }

@@ -31,6 +31,7 @@
 namespace web_sfx = eagler::audio::web_sfx;
 #include <eagler/audio/SdlPlayback.hpp>
 #include <algorithm>
+#include <array>
 #include <cmath>
 #include <cstdio>
 #include <cstring>
@@ -112,8 +113,10 @@ std::uint32_t position_of(SoundBuffer& b) {
         return std::uint32_t(web_sfx::cursor(&b) * block_align(b) % b.length);
     }
     if (b.voice_ready) {
+        auto* sound = static_cast<ma_sound*>(b.voice);
+        if (!b.loop && ma_sound_at_end(sound)) { b.playing = false; return b.cursor = 0; }
         ma_uint64 frame = 0;
-        ma_sound_get_cursor_in_pcm_frames(static_cast<ma_sound*>(b.voice), &frame);
+        ma_sound_get_cursor_in_pcm_frames(sound, &frame);
         return std::uint32_t(frame * block_align(b) % b.length);
     }
     const auto pos = b.cursor + std::uint32_t((host.clock_ms - b.started_ms) * b.frequency / 1000) * block_align(b);
@@ -132,7 +135,9 @@ SoundBuffer::~SoundBuffer() {
 }
 
 HRESULT SoundBuffer::GetStatus(DWORD* out) {
-    if (web_sfx::contains(this)) position_of(*this);
+    // Pause uses this bit to decide which effects to restart. A one-shot
+    // can end in either the browser voice or the software mixer.
+    position_of(*this);
     if (out) *out = playing ? (DSBSTATUS_PLAYING | (loop ? DSBSTATUS_LOOPING : 0u)) : 0u;
     return S_OK;
 }
@@ -448,6 +453,7 @@ struct MusicFile {
     ma_decoder decoder{};
     std::vector<std::uint8_t> full_pcm;
     bool valid = false, full_ready = false, waiting = false;
+    std::array<bool, music_track_count> reported{};
     ~MusicFile() { music_streams.erase(std::remove(music_streams.begin(), music_streams.end(), this), music_streams.end()); reset(); }
     void reset() {
         if (valid) ma_decoder_uninit(&decoder);
@@ -488,7 +494,21 @@ struct MusicFile {
         ma_decoder_uninit(&decoder); valid = false; SDL_CloseIO(source); source = nullptr;
         full_ready = true; waiting = false; return true;
     }
-    void resource_changed() { if (waiting) { const auto n = track; reset(); track = n; } }
+    void report_decode_failure(int index) {
+        // One bad track can be read on every ring refill. Report only the
+        // catalog name, once per stream until new resources arrive.
+        if (reported[index]) return;
+        reported[index] = true;
+        const auto message = std::string("TH20: unable to decode ") + music_entries[index].file;
+        std::fprintf(stderr, "%s\n", message.c_str());
+        SDL_SetError("%s", message.c_str());
+    }
+    void resource_changed() {
+        // A short track can still own a decoder bound to the old file.
+        // Keep the virtual cursor and reopen on the next read.
+        if (waiting || (valid && reported[track])) reset();
+        reported.fill(false);
+    }
 };
 Sint64 musicSize(void*) { return Sint64(music_size); }
 Sint64 musicSeek(void* user, Sint64 off, SDL_IOWhence origin) {
@@ -520,20 +540,29 @@ std::size_t musicRead(void* user, void* out, std::size_t size, SDL_IOStatus* sta
             // A managed OGG may arrive after the Runtime starts. Do not turn a
             // missing optional component into an IO error; the resource-change
             // export invalidates this pending selection for retry.
+            if (!f.waiting) f.report_decode_failure(n);
             const auto count = std::min<std::uint64_t>(size - done, t.length - (f.cursor - t.offset));
             std::memset(dest + done, 0, count); done += count; f.cursor += count; continue;
         }
         const auto local = f.cursor - t.offset, frame = local / 4;
         const std::size_t count = std::size_t(std::min<std::uint64_t>(size - done, t.length - local)), leading = local % 4;
         if (f.full_ready) { std::memcpy(dest + done, f.full_pcm.data() + local, count); f.cursor += count; done += count; continue; }
-        if (frame != f.decoder_frame && ma_decoder_seek_to_pcm_frame(&f.decoder, frame) != MA_SUCCESS) { *status = SDL_IO_STATUS_ERROR; break; }
+        if (frame != f.decoder_frame && ma_decoder_seek_to_pcm_frame(&f.decoder, frame) != MA_SUCCESS) {
+            f.report_decode_failure(n);
+            *status = SDL_IO_STATUS_ERROR;
+            break;
+        }
         ma_uint64 actual = 0; const auto frames = (count + leading + 3) / 4;
         std::vector<std::uint8_t> scratch; void* target = dest + done;
         if (leading || count % 4) { scratch.resize(frames * 4); target = scratch.data(); }
         const auto result = ma_decoder_read_pcm_frames(&f.decoder, target, frames, &actual);
         f.decoder_frame = frame + actual;
         const auto bytes = std::min<std::uint64_t>(count, actual * 4 > leading ? actual * 4 - leading : 0);
-        if ((result != MA_SUCCESS && result != MA_AT_END) || !bytes) { *status = SDL_IO_STATUS_ERROR; break; }
+        if ((result != MA_SUCCESS && result != MA_AT_END) || !bytes) {
+            f.report_decode_failure(n);
+            *status = SDL_IO_STATUS_ERROR;
+            break;
+        }
         if (!scratch.empty()) std::memcpy(dest + done, scratch.data() + leading, bytes);
         f.cursor += bytes; done += bytes;
     }

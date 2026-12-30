@@ -13,6 +13,7 @@
 #include "../../../portable/input/TouchController.hpp"
 #include <SDL3/SDL.h>
 #ifdef __EMSCRIPTEN__
+#include <eagler/input/BrowserFocus.hpp>
 #include <emscripten.h>
 #include <emscripten/html5.h>
 #else
@@ -30,6 +31,7 @@
 #include "../multiplayer/Session.hpp"
 #include "../multiplayer/FrameImage.hpp"
 #include "../multiplayer/ReplayArchive.hpp"
+#include <eagler/replay/ReplaySelection.hpp>
 #include "../multiplayer/StageEntry.hpp"
 #include "../multiplayer/netplay/NetplayTransportConfig.hpp"
 #ifdef __EMSCRIPTEN__
@@ -45,17 +47,13 @@
 #ifdef __EMSCRIPTEN__
 EM_JS(void, th17_browser_frame, (int ok,double milliseconds,unsigned ticks,int presented,double submitted), { Module["onGameFrame"]?.(ok,milliseconds,ticks,presented,submitted); });
 EM_JS(void, th17_browser_frame_begin, (), { Module["onGameFrameStart"]?.(); });
-EM_JS(int, th17_host_has_focus, (), {
- try { return parent.document.hasFocus() && !parent.document.hidden ? 1 : 0; }
- catch (_) { return document.hasFocus() && !document.hidden ? 1 : 0; }
-});
 EM_JS(int, th17_browser_keyboard_owned, (), { return typeof Module.resetBrowserKeyboard === "function"; });
 EM_JS(void, th17_browser_keyboard_reset, (), { Module.resetBrowserKeyboard?.(); });
 #if TH17_ROOM_BENCHMARK
 namespace th17 {extern u32 room_benchmark_route_defeats;}
 #endif
 #else
-static bool th17_host_has_focus(){return SDL_GetKeyboardFocus()!=nullptr;}
+static bool th17_host_has_focus(){return eagler::input::GameWindowHasFocus();}
 static bool th17_browser_keyboard_owned(){return false;}
 static void th17_browser_keyboard_reset(){}
 #endif
@@ -75,9 +73,57 @@ double runtime_milliseconds(){
  return double(SDL_GetTicksNS())/1e6;
 #endif
 }
+touhou::input::TouchController gestures;
 std::unique_ptr<ApplicationState> app;
 std::string last_error;
 #if TH17_MULTIPLAYER
+using ReplaySelection=eagler::replay::ReplaySelection;
+// "Yes" in the shared save-and-quit dialog enters phase 10. The slot
+// catalog opens only after its delay; cancelling it still leaves the run.
+bool pause_replay_exit(){
+ return app->pause&&app->pause->state.screen==PauseScreen::Pause&&app->pause->state.phase==10;
+}
+void replay_notice(ReplaySelection::Notice notice,int slot){
+ using Notice=ReplaySelection::Notice;
+ if(notice==Notice::None)return;
+#if defined(EAGLER_WEB_ROOM_HUD) || defined(EAGLER_NATIVE_TOUCH)
+ if(notice==Notice::Dismiss){eagler::overlay::SetReplayOverwrite(-1);return;}
+#if defined(__ANDROID__) && defined(EAGLER_NATIVE_TOUCH)
+ const auto locale=eagler::touch::Locale();
+#else
+ constexpr int locale=-1;
+#endif
+ const auto font=paths::asset("unifont.otf");
+ if(notice==Notice::Prompt)eagler::overlay::SetReplayOverwrite(slot,font,locale);
+ else eagler::overlay::ShowReplaySaveError(slot,notice==Notice::Changed,font,locale);
+#endif
+}
+// Both local menus keep their original row while the prompt has the input.
+void filter_replay_input(ReplaySelection& selection,GameInput& input){
+ int slot=-1;
+ bool editing=false,visible=true;
+ if(app->title&&app->title->state.screen==TitleScreen::RankingName){
+  const auto& state=app->title->state;
+  editing=state.substate==3;visible=state.age.current>=10;
+  if(editing||state.substate==2)slot=state.menu.selected;
+ }else if(app->pause&&app->pause->state.screen!=PauseScreen::Inactive){
+  const auto& state=app->pause->state;
+  editing=state.phase==12;visible=state.age.current>=10;
+  if(editing||(state.phase==11&&state.age.current>=10))slot=state.menu.selected;
+ }
+ bool captured=false;
+#if defined(EAGLER_WEB_ROOM_HUD) || defined(EAGLER_NATIVE_TOUCH)
+ captured=eagler::overlay::RoomChatCapturesKeyboard();
+#endif
+#ifdef EAGLER_NATIVE_TOUCH
+ captured|=eagler::touch::CapturesInput();
+#endif
+ const auto notice=selection.FilterWithTouch(slot,editing,input,[]{
+  return eagler::replay::SdlRecording{paths::save("replay"),"th17mp_"};
+ },visible,gestures,captured);
+ if(notice==ReplaySelection::Notice::Prompt||notice==ReplaySelection::Notice::Changed)app->refresh_room_replays();
+ replay_notice(notice,slot);
+}
 enum RoomPhase { Input, Capture, Restore, Confirm, Canvas, Pcm, ImageRelease, RoomPhaseCount };
 std::array<u32,RoomPhaseCount> room_phase_us{};
 struct RoomPhaseTimer {
@@ -110,6 +156,7 @@ struct RoomRuntime : multiplayer::World {
 #endif
  multiplayer::Session session{transport};
  multiplayer::SessionSetup setup;
+ ReplaySelection replay_selection;
  multiplayer::ReplayArchive replay;
  Netplay::SpectatorStagePublisher publisher;
  Netplay::SpectatorStagePlayback playback{Netplay::SpectatorStagePlayback::RestoreMode::Run};
@@ -119,7 +166,8 @@ struct RoomRuntime : multiplayer::World {
  u32 playback_frame=0,bootstrap_target=0,start_stage=1,entry_stage=0,confirmed_score=0;
  u32 published_through=0,current_stage=0;
  u64 spectator_deadline=0;
- std::string saved_path,saved_name="PLAYER";
+ eagler::replay::SdlRecording::Target saved_path;
+ std::string saved_name="PLAYER";
  bool save_replay(i32 slot=-1,const char* name=nullptr,bool completed=false);
  bool publish(bool finish=false);
  bool receive_spectator();
@@ -374,7 +422,7 @@ struct RoomRuntime : multiplayer::World {
   // transport so callback jitter does not change packet and retry timings.
   session.capture_phase(entered&&!can_predict(),std::uint64_t((input_time>=0?input_time:now)*1000),app->touch.mode==2);
   replay_deadline=now+8;
-  if(spectator)return receive_spectator();
+  if(spectator)return local_results||receive_spectator();
   if(playing_replay)return true;
   if(local_results){session.pump(now_ms);publish(true);return true;}
   return session.pump(now_ms,capture_follows&&!terminal)||app->fail(session.error());
@@ -401,10 +449,19 @@ struct RoomRuntime : multiplayer::World {
   }
   // The opening loader keeps the outgoing title alive until it constructs Stage 1.
   const bool returned_to_title=app->title&&app->loading_destination==AppScene::Uninitialized;
-  if(entered&&(returned_to_title||app->exiting)&&session.confirmed_frames()==session.next_frame()){
+  const bool results=app->pause&&(app->pause->state.screen==PauseScreen::GameOver||
+                                 app->pause->state.screen==PauseScreen::Results);
+  // Ranking, name entry and replay slots belong to the local player. Finish
+  // the last shared input first, including the remote acknowledgement.
+  const bool saving_on_exit=pause_replay_exit();
+  if(entered&&(results||saving_on_exit||app->ending||returned_to_title||app->exiting)&&
+     !session.repair_pending()&&session.confirmed_frames()==session.next_frame()){
    terminal=true;
    if(!session.retire(now_ms))return !*session.error()||app->fail(session.error());
-   if(app->title&&app->flow.title_return_reason==3)app->completed_recording=true;
+   if(app->ending||(app->title&&app->flow.title_return_reason==3))app->completed_recording=true;
+   if(saving_on_exit)gestures.cancel();
+   if(results||saving_on_exit)app->pause->state.room_results=true;
+   if(results)app->progress.ranking_default=0;
    local_results=true;
    if(!save_replay(-1,nullptr,app->completed_recording))return false;
    publish(true);
@@ -490,7 +547,6 @@ RoomRuntime::Status RoomRuntime::status(u32 number)const{
 #endif
 struct Key {const char* code;const char* sdl;u32 scan,vk;bool hosted=false;SDL_Scancode native=SDL_SCANCODE_UNKNOWN;};
 #include "../../../portable/input/KeyboardMap.inc"
-touhou::input::TouchController gestures;
 eagler::thprac::PracticePointer practice_pointers;
 std::optional<int> imgui_touch;
 bool practice_fast=false,practice_slow=false,practice_debug=false;
@@ -515,7 +571,13 @@ void add_controller(SDL_JoystickID id){if(!eagler::input::ClaimGamepad(id)&&!con
 #ifdef EAGLER_NATIVE_TOUCH
 bool android_back=false;
 void native_controls(){
+#ifdef __ANDROID__
+ // Keep battle controls hidden through the exit fade. Endings still use fast-forward.
+ const bool results=room&&room->local_results&&!app->ending;
+ if(eagler::touch::SetGameState(app->progress.practice_record,false,false,results))th17_touch_cancel();
+#else
  if(eagler::touch::SetGameState(app->progress.practice_record,false,false))th17_touch_cancel();
+#endif
  if(eagler::touch::SyncControls(gestures)&&!room&&app->scene())app->scene()->battle.player->motion.touch={};
 }
 void native_pointer(int type,int id,float x,float y){
@@ -531,7 +593,7 @@ void clear_inputs(){
  android_back=false;
  eagler::touch::Cancel();
 #endif
- th17_browser_keyboard_reset();for(auto& key:keyboard_map)key.hosted=false;SDL_ResetKeyboard();gestures.reset();practice_pointers.reset();imgui_touch.reset();ThpracUi::reset_input();practice_fast=practice_slow=practice_debug=false;controls={};if(app){app->keyboard_state={};app->touch={};if(!room&&app->scene())app->scene()->battle.player->motion.touch={};}
+ th17_browser_keyboard_reset();for(auto& key:keyboard_map)key.hosted=false;eagler::input::ResetGameKeyboard();gestures.reset();practice_pointers.reset();imgui_touch.reset();ThpracUi::reset_input();practice_fast=practice_slow=practice_debug=false;controls={};if(app){app->keyboard_state={};app->touch={};if(!room&&app->scene())app->scene()->battle.player->motion.touch={};}
 }
 bool queue_replay(std::shared_ptr<Replay> replay,int stage){
  if(stage==0){
@@ -586,7 +648,11 @@ u32 sample_controller(u32& buttons){
  const float x=SDL_GetNumJoystickAxes(controller)>0?float(SDL_GetJoystickAxis(controller,0))/32768:0,y=SDL_GetNumJoystickAxes(controller)>1?float(SDL_GetJoystickAxis(controller,1))/32768:0;
  if(x<-.5f)keys|=0x40;if(x>.5f)keys|=0x80;if(y<-.5f)keys|=0x10;if(y>.5f)keys|=0x20;
  const auto hat=SDL_GetNumJoystickHats(controller)>0?SDL_GetJoystickHat(controller,0):0;
- if(hat&SDL_HAT_UP)keys|=0x10;if(hat&SDL_HAT_DOWN)keys|=0x20;if(hat&SDL_HAT_LEFT)keys|=0x40;if(hat&SDL_HAT_RIGHT)keys|=0x80;return keys;
+ if(hat&SDL_HAT_UP)keys|=0x10;if(hat&SDL_HAT_DOWN)keys|=0x20;if(hat&SDL_HAT_LEFT)keys|=0x40;if(hat&SDL_HAT_RIGHT)keys|=0x80;
+#ifndef __EMSCRIPTEN__
+ if(!eagler::input::JoystickAllowed(controller,keys||buttons)){buttons=0;return 0;}
+#endif
+ return keys;
 }
 bool sample_and_tick(double input_time=-1,bool capture_only=false){
  if(!app)return false;
@@ -606,14 +672,20 @@ bool sample_and_tick(double input_time=-1,bool capture_only=false){
   eagler::input::Gamepads().Handle(event);
 #endif
 #ifdef EAGLER_NATIVE_TOUCH
-  if(eagler::touch::ProcessEvent(event,native_pointer))continue;
+  if(eagler::touch::ProcessEvent(event,native_pointer,th17_touch_cancel))continue;
   if(event.type==SDL_EVENT_FINGER_CANCELED||event.type==SDL_EVENT_WINDOW_PIXEL_SIZE_CHANGED){
    eagler::touch::Cancel();th17_touch_cancel();continue;
   }
   if(event.type==SDL_EVENT_KEY_DOWN&&event.key.key==SDLK_AC_BACK&&!event.key.repeat){android_back=true;continue;}
 #endif
   ThpracUi::process_event(event,float(render_scale));
-  if(event.type==SDL_EVENT_WINDOW_FOCUS_LOST){clear_inputs();lost_focus=!th17_host_has_focus();}
+  if(event.type==SDL_EVENT_WINDOW_FOCUS_LOST){
+#ifdef __EMSCRIPTEN__
+   lost_focus=eagler::input::HandleBrowserFocusLoss([]{clear_inputs();});
+#else
+   clear_inputs();lost_focus=!th17_host_has_focus();
+#endif
+  }
   else if(event.type==SDL_EVENT_JOYSTICK_ADDED)add_controller(event.jdevice.which);
   else if(event.type==SDL_EVENT_JOYSTICK_REMOVED&&controller&&SDL_GetJoystickID(controller)==event.jdevice.which){SDL_CloseJoystick(controller);controller=nullptr;int count=0;auto* ids=SDL_GetJoysticks(&count);for(int i=0;i<count;i++)add_controller(ids[i]);SDL_free(ids);}
  }
@@ -677,7 +749,11 @@ bool sample_and_tick(double input_time=-1,bool capture_only=false){
 #endif
  controls.update(held);app->controller_buttons=buttons;
  const bool focus=lost_focus;lost_focus=false;
- const bool ok=app->step(controls.held,controls.pressed,controls.repeated,measured_fps,focus);
+ auto input=controls;
+#if TH17_MULTIPLAYER
+ if(room&&room->local_results)filter_replay_input(room->replay_selection,input);
+#endif
+ const bool ok=app->step(input.held,input.pressed,input.repeated,measured_fps,focus);
  const double now=double(SDL_GetTicksNS())/1e9;if(!window_start)window_start=now;
  if(ok){window_ticks++;const double duration=now-window_start;if(duration>=1){measured_fps=float(window_ticks/duration);window_ticks=0;window_start=now;}}
  return ok;
@@ -788,6 +864,11 @@ bool run_paced_frame(double time,FrameWork* metrics=nullptr){
    if(room&&room->entered&&!room->spectator&&!room->playing_replay&&!room->local_results&&app->scene())
     stats=eagler::overlay::MatchStats{room->hud_rollback_depth,room->setup.rollback?multiplayer::Session::rollback_frames:0u,room->setup.delay,{}};
    eagler::overlay::SetRoomMatchStats(stats);
+   const bool waiting=room&&!room->local_results&&room->session.waiting_for_peer();
+   eagler::overlay::SetWaitingForPeer(waiting);
+   // The HUD is composited on swap. Reuse the last game surface while
+   // simulation is blocked, without running another update or draw pass.
+   if(waiting&&!app->graphics.backend.presentation_pending())app->graphics.present();
    if(room)room->hud_rollback_depth=0;
 #endif
    presented=app->graphics.backend.commit();
@@ -859,6 +940,14 @@ int open_room(const unsigned* words,unsigned count,const char* url,const char* s
   candidate->transport.BeginSpectatorSession(setup.room,setup.seed);
  }
  room=std::move(candidate);
+#if defined(EAGLER_WEB_ROOM_HUD) || defined(EAGLER_NATIVE_TOUCH)
+ if(!room->spectator&&eagler::replay::SdlRecording{paths::save("replay"),"th17mp_"}.Full())
+#if defined(__ANDROID__) && defined(EAGLER_NATIVE_TOUCH)
+  eagler::overlay::PreviewFullReplaySlots(paths::asset("unifont.otf"),eagler::touch::Locale());
+#else
+  eagler::overlay::PreviewFullReplaySlots(paths::asset("unifont.otf"));
+#endif
+#endif
  app->frames=0;
  app->room_preview=false;app->title->state.room_preview=false;
  app->room_replay_save=[](th17::i32 slot,const std::array<char,9>& name,bool completed){
@@ -870,7 +959,12 @@ int open_room(const unsigned* words,unsigned count,const char* url,const char* s
 }
 }
 extern "C" {
-EMSCRIPTEN_KEEPALIVE int th17_initialize(){using namespace th17::sdl;if(running)return 1;clear_inputs();if(controller){SDL_CloseJoystick(controller);controller=nullptr;}ThpracUi::shutdown();app.reset();app=std::make_unique<ApplicationState>();app->graphics.render_scale=render_scale;app->audio_device.music_enabled=music_enabled;if(!app->initialize(true)||!ThpracUi::initialize(*app)){last_error=app->failure;app.reset();return 0;}reset_presentation_clock();for(auto& key:keyboard_map)key.native=SDL_GetScancodeFromName(key.sdl);initialize_controller();window_start=0;window_ticks=0;measured_fps=60;return 1;}
+EMSCRIPTEN_KEEPALIVE int th17_initialize(){using namespace th17::sdl;if(running)return 1;clear_inputs();if(controller){SDL_CloseJoystick(controller);controller=nullptr;}ThpracUi::shutdown();app.reset();app=std::make_unique<ApplicationState>();
+#if TH17_MULTIPLAYER
+ // A spectator can receive the final archive after the room opened.
+ app->room_recording=[]()->const th17::multiplayer::ReplayArchive*{return room?&room->replay:nullptr;};
+#endif
+ app->graphics.render_scale=render_scale;app->audio_device.music_enabled=music_enabled;if(!app->initialize(true)||!ThpracUi::initialize(*app)){last_error=app->failure;app.reset();return 0;}reset_presentation_clock();for(auto& key:keyboard_map)key.native=SDL_GetScancodeFromName(key.sdl);initialize_controller();window_start=0;window_ticks=0;measured_fps=60;return 1;}
 #if TH17_MULTIPLAYER
 EMSCRIPTEN_KEEPALIVE int th17_room_preview(){
  using namespace th17::sdl;
@@ -892,6 +986,10 @@ EMSCRIPTEN_KEEPALIVE int th17_room_return(){
  using namespace th17::sdl;
  if(running||!app)return 0;
  app->failure.clear();
+#if defined(EAGLER_WEB_ROOM_HUD) || defined(EAGLER_NATIVE_TOUCH)
+ eagler::overlay::SetReplayOverwrite(-1);
+ eagler::overlay::SetRoomReplaySlotsFull(false);
+#endif
  room.reset();app->room_replay_save={};app->room_seats=0;app->room_challenge=false;app->room_keep_bullets_on_miss=false;app->room_partners={};
  app->flow.pending=th17::AppScene::Title;
  if(!app->release_ending()||!app->release_game()||!app->release_title())return 0;
@@ -920,6 +1018,9 @@ EMSCRIPTEN_KEEPALIVE int th17_mp_spectator_result(const unsigned char* bytes,uns
  th17::multiplayer::ReplayArchive replay;
  if(!replay.load(bytes,count)||!replay.current_rules()||replay.setup().room!=room->setup.room||
     replay.setup().gameplay_abi()!=room->setup.gameplay_abi())return 0;
+ // The spectator has played the final shared input. The remaining
+ // dialogs belong to the players and must not create a viewer file.
+ if(pause_replay_exit()){room->local_results=true;app->exiting=true;return 1;}
  room->replay=std::move(replay);room->confirmed_score=room->replay.score();room->local_results=true;
  app->room_replay_save=[](th17::i32 slot,const std::array<char,9>& name,bool completed){
   return room&&room->save_replay(slot,name.data(),completed);
@@ -927,9 +1028,18 @@ EMSCRIPTEN_KEEPALIVE int th17_mp_spectator_result(const unsigned char* bytes,uns
  app->completed_recording=room->replay.completed();
  if(!app->prepare_live_replay(app->completed_recording))return 0;
  // The final recorded frame can already have released the stage and its pause menu.
- return !app->scene()||app->finish_practice();
+ if(!app->scene())return 1;
+ if(!app->pause||app->pause->state.screen==th17::PauseScreen::Inactive)
+  if(!app->finish_practice())return 0;
+ app->pause->state.room_results=true;
+ app->progress.ranking_default=0;
+ return 1;
 }
-EMSCRIPTEN_KEEPALIVE void th17_room_close(){th17::sdl::room.reset();}
+EMSCRIPTEN_KEEPALIVE void th17_room_close(){
+ using namespace th17::sdl;
+ replay_notice(ReplaySelection::Notice::Dismiss,-1);
+ room.reset();
+}
 EMSCRIPTEN_KEEPALIVE const unsigned* th17_room_status(){
  using namespace th17::sdl;
  static RoomRuntime::Status value{};
@@ -1008,7 +1118,12 @@ EMSCRIPTEN_KEEPALIVE unsigned th17_phase(){
 }
 EMSCRIPTEN_KEEPALIVE unsigned th17_frame(){using namespace th17::sdl;return app?app->frames:0;}
 EMSCRIPTEN_KEEPALIVE int th17_save_scores(){using namespace th17::sdl;return !app||app->save_settings();}
-EMSCRIPTEN_KEEPALIVE int th17_save_replay(unsigned slot,const char* name){using namespace th17::sdl;if(!app||!name||std::strlen(name)>8||slot>=25)return 0;std::array<char,9> text{};std::memcpy(text.data(),name,std::strlen(name));return app->prepare_live_replay(false)&&app->save_slot(slot,text);}
+EMSCRIPTEN_KEEPALIVE int th17_save_replay(unsigned slot,const char* name){using namespace th17::sdl;
+#if TH17_MULTIPLAYER
+ // Room slot writes are only issued by the local name editor.
+ if(app&&app->room_seats)return 0;
+#endif
+ if(!app||!name||std::strlen(name)>8||slot>=25)return 0;std::array<char,9> text{};std::memcpy(text.data(),name,std::strlen(name));return app->prepare_live_replay(false)&&app->save_slot(slot,text);}
 EMSCRIPTEN_KEEPALIVE int th17_validate_file(unsigned kind,const unsigned char* data,unsigned size){if(kind==0){th17::ScoreFile file;return file.open(data,size);}if(kind==1){th17::Replay file;return file.open(data,size);}if(kind==2){th17::GameConfig file;return file.open(data,size);}return 0;}
 EMSCRIPTEN_KEEPALIVE void th17_key(unsigned scan,unsigned down){for(auto& key:th17::sdl::keyboard_map)if(key.scan==scan)key.hosted=down!=0;}
 EMSCRIPTEN_KEEPALIVE void th17_keys_clear(){th17::sdl::clear_inputs();}
@@ -1030,6 +1145,13 @@ EMSCRIPTEN_KEEPALIVE void th17_loop_start(){
 #ifdef __EMSCRIPTEN__
  emscripten_request_animation_frame_loop([](double time,void* epoch)->EM_BOOL{
   if(!running||uintptr_t(epoch)!=loop_epoch)return EM_FALSE;
+  // The spectator archive can complete between animation frames. Notify
+  // the shell even when no tick is due. An exited app rejects another step.
+  if(app->exiting){
+   running=false;
+   th17_browser_frame(app->failure.empty()?1:0,0,0,0,0);
+   return EM_FALSE;
+  }
   if(!run_paced_frame(time)||app->exiting)running=false;
   return running?EM_TRUE:EM_FALSE;
  },reinterpret_cast<void*>(uintptr_t(++loop_epoch)));
@@ -1095,7 +1217,9 @@ RoomFrame room_frame(){
     state.open=true;
     state.spectator=room->spectator;
     state.connected=room->transport.IsOpen();
-    state.peer_left=room->transport.PeerDisconnected();
+    state.results=room->local_results;
+    state.peer_left=!state.results&&room->transport.PeerDisconnected();
+    if(state.results&&th17_phase()==4)state.exiting=true;
     state.stage=unsigned(app->progress.stage);
     state.frame=room->spectator?room->playback.Position():
         room->playing_replay?room->playback_frame:room->session.next_frame();
@@ -1193,7 +1317,7 @@ bool leave_room(){
 void shutdown(){
     using namespace sdl;
     th17_loop_stop();
-    room.reset();
+    th17_room_close();
     eagler::input::CloseGamepads();
 #ifdef EAGLER_NATIVE_TOUCH
     eagler::touch::Shutdown();
