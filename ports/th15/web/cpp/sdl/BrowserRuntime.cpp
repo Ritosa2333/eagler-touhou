@@ -2,6 +2,7 @@
 #include <eagler/input/BrowserGamepad.hpp>
 #ifdef __EMSCRIPTEN__
 #include <eagler/input/BrowserKeyTaps.hpp>
+#include <eagler/input/BrowserFocus.hpp>
 #endif
 #include <eagler/input/LauncherKeyboard.hpp>
 #include <eagler/input/LauncherGamepad.hpp>
@@ -33,10 +34,6 @@
 #include <ctime>
 #ifdef __EMSCRIPTEN__
 EM_JS(void, th15_browser_frame, (int ok,double milliseconds,unsigned ticks), { Module["onGameFrame"]?.(ok,milliseconds,ticks); });
-EM_JS(int, th15_host_has_focus, (), {
- try { return parent.document.hasFocus() && !parent.document.hidden ? 1 : 0; }
- catch (_) { return document.hasFocus() && !document.hidden ? 1 : 0; }
-});
 // A new mapping can arrive without a key event. Retire the old holds and
 // taps before reading keyboard_map, even when the game has no practice UI.
 EM_JS(int, th15_browser_keyboard_owned, (), {
@@ -196,7 +193,13 @@ void poll_events(){
   if(event.type==SDL_EVENT_KEY_DOWN&&event.key.key==SDLK_AC_BACK&&!event.key.repeat){android_back=true;continue;}
 #endif
   ThpracUi::process_event(event,float(render_scale));
-  if(event.type==SDL_EVENT_WINDOW_FOCUS_LOST){clear_inputs();lost_focus=!th15_host_has_focus();}
+  if(event.type==SDL_EVENT_WINDOW_FOCUS_LOST){
+#ifdef __EMSCRIPTEN__
+   lost_focus=eagler::input::HandleBrowserFocusLoss([]{clear_inputs();});
+#else
+   clear_inputs();lost_focus=!th15_host_has_focus();
+#endif
+  }
   else if(event.type==SDL_EVENT_JOYSTICK_ADDED)add_controller(event.jdevice.which);
   else if(event.type==SDL_EVENT_JOYSTICK_REMOVED&&controller&&SDL_GetJoystickID(controller)==event.jdevice.which){SDL_CloseJoystick(controller);controller=nullptr;int count=0;auto* ids=SDL_GetJoysticks(&count);for(int i=0;i<count;i++)add_controller(ids[i]);SDL_free(ids);}
  }
