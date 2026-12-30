@@ -49,26 +49,32 @@ int main(){
     AnmResource resource{};AnmSprite sprite{};sprite.width=64;sprite.height=480;
     float rate=1;
 
-    // 1) An ordinary animated sprite must still interpolate. Two endpoints are
-    // published, then the draw at alpha=.5 must land halfway between them.
-    {
+    // 1) An ordinary sprite uses its own motion sample. A short step
+    // interpolates through the midpoint. A jump snaps to its new position.
+    const auto check_sprite=[&](float from,float to,float alpha,float expected_top){
         AnmVm vm{};vm.id=77;vm.flags=3;
         vm.resource=&resource;vm.sprite=&sprite;
         vm.sprite_size={16,16};vm.scale={1,1};
         vm.uv[0]={0,0};vm.uv[1]={1,0};vm.uv[2]={0,1};vm.uv[3]={1,1};
         vm.color=0xffffffffu;vm.secondary_color=0xffffffffu;
         vm.timer.rate=&rate;
+        vm.position.y=from;
         presentation::reset();presentation::begin_tick();presentation::capture(vm);
-        vm.position.y=100.f;                       // moves 0 -> 100 this tick
-        high_refresh::begin(.5f,true,true);
+        vm.position.y=to;
+        high_refresh::begin(alpha,true,true);
         g.ys.clear();renderer.draw(vm);renderer.flush();
         high_refresh::end();presentation::reset();
-        assert(!g.ys.empty());
-        // Centre-anchored 16px quad drawn from the halfway position 50.
+        assert(!g.ys.empty()&&vm.position.y==to);
         const float top=g.ys.front();
-        std::printf("ordinary sprite alpha=.5 top=%.2f (expected 42.0)\n",double(top));
-        assert(std::fabs(top-42.f)<=.51f);
-    }
+        std::printf("ordinary sprite %.0f -> %.0f alpha=%.1f top=%.2f (expected %.1f)\n",
+            from,to,alpha,top,expected_top);
+        assert(std::fabs(top-expected_top)<=.51f);
+    };
+    // Centre-anchored 16 px quad. The continuous pair has midpoint 50.
+    check_sprite(30,70,.5f,42);
+    check_sprite(30,70,1.5f,82);
+    check_sprite(0,100,.5f,92);
+    check_sprite(0,100,1.5f,92);
 
     // 2) The HUD panel must be identical at every weight.
     {

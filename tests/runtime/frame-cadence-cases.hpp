@@ -8,6 +8,19 @@
 using namespace touhou::sdl;
 
 static void ordinary_clock() {
+#ifdef __EMSCRIPTEN__
+    // Quantized RAF timestamps must not drop a tick or grant a second one.
+    for (double units : {1000., 10000.}) {
+        FrameCadence clock;
+        double previous = 0.;
+        for (unsigned i = 1; i <= 600; ++i) {
+            const double now = std::round(i * units / 60.) / units;
+            assert(clock.advance(now - previous) == 1);
+            assert(clock.advance(0.) == 0);
+            previous = now;
+        }
+    }
+#endif
     for (unsigned hz : {15u, 20u, 30u, 60u, 90u, 120u, 144u, 165u, 240u}) {
         FrameCadence clock;
         unsigned ticks = 0;

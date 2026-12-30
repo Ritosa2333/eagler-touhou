@@ -1,5 +1,6 @@
 #include "AnmPresentation.hpp"
 #include "../../../ports/th11-mp/web/cpp/multiplayer/PresentationSchedule.hpp"
+#include <eagler/presentation/Extrapolation.hpp>
 #include <cassert>
 #include <cstdio>
 int main(){
@@ -38,6 +39,15 @@ int main(){
     assert(!clock.observe(0,true,1,0,1,1,0));
     assert(clock.observe(1./120,true,1,0,1,2,0));assert(clock.alpha()==0);
     assert(clock.observe(1./120,true,1,0,1,2,0));assert(clock.alpha()==.5f);
+    // The 120 Hz callback predicts half a tick. A jumping actor snaps while
+    // a menu sprite with the same id and a different clock keeps moving.
+    presentation::begin_tick();presentation::capture(vm);presentation::capture(menu);
+    vm.position.x+=96;menu.position.x+=16;
+    high_refresh::begin(eagler::presentation::ExtrapolationWeight(clock.alpha()),true,true);
+    output=vm;assert(presentation::present(output,vm)&&output.position.x==116);
+    output=menu;assert(presentation::present(output,menu)&&output.position.x==144);
+    assert(vm.position.x==116&&menu.position.x==136);
+    high_refresh::end();presentation::reset();
     // Missing inputs hold at the endpoint. Retained network phase may stay 0.
     for(unsigned n=0;n<100;++n)assert(clock.observe(1./120,true,1,0,1,2,0));
     assert(clock.alpha()==1);

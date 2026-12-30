@@ -41,6 +41,35 @@ int main(){
     }
     assert(ticks==120&&presented==60); // accelerated logic obeys the display limit
 #ifdef TH12_MULTIPLAYER
+#ifdef __EMSCRIPTEN__
+    // Browser timestamps can be quantized to milliseconds or tenths of a
+    // millisecond. Room preparation and exact play both use the ordinary gate.
+    for(double units:{1000.,10000.}){
+      c.reset();c.advance(0);c.present(0,true);
+      for(unsigned i=1;i<=600;++i){
+        const double now=std::round(i*units/60.)/units;
+        assert(c.present(now,true));
+        assert(c.advance(now)==1);
+        assert(!c.present(now,true));
+        assert(c.advance(now)==0);
+      }
+      // A rollback player samples only on presented callbacks. Preserve
+      // peer pacing even when the callbacks straddle a frame deadline.
+      for(unsigned hz:{60u,120u,144u,240u}){
+        c.reset();c.advance(0);c.present(0,true);
+        credited=0;ticks=presented=0;
+        for(unsigned i=1;i<=hz*60;++i){
+          const double now=std::round(i*units/hz)/units;
+          if(!c.present(now,true))continue;
+          ++presented;
+          ticks+=c.advance(now,FrameClock::interval,pace,true);
+        }
+        assert(presented==3600);
+        assert(std::abs(credited-60.)<.001);
+        assert(ticks>=3527&&ticks<=3529);
+      }
+    }
+#endif
     c.reset();c.advance(0);
     for(unsigned i=1;i<=120;++i){
       const auto now=i/60.+(i%2?-.0004:0.);
