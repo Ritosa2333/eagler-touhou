@@ -33,6 +33,8 @@ export function planChecks(files, workspace, builds) {
   if (matches(/^docs\/dev\/relay-deploy\.md$/)) affected.add(repositories.relay);
 
   const games = new Set();
+  // common/tools/web-touch.mjs embeds these assets in both th11 Web products.
+  if (matches(/^native\/assets\/fonts\//)) games.add('th11');
   let shared = common || matches(/^tools\/(?:ports|build|testing)\//);
   for (const path of files ?? []) {
     if (path.startsWith('tests/pc98/')) {

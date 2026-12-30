@@ -92,6 +92,16 @@ test('native launcher work selects platform tests even without a Web change', ()
   assert(planChecks(['native/assets/touch_layout_catalog.json'], workspace, builds).frontend);
 });
 
+test('the two th11 Web builds embed touch fonts from the native launcher', () => {
+  for (const file of ['native/assets/fonts/OFL-NotoSansJP.txt', 'native/assets/fonts/touch-sc-700.ttf']) {
+    const plan = planChecks([file], workspace, builds);
+    assert(plan.platform);
+    assert.deepEqual(plan.games, ['th11']);
+    assert.deepEqual(plan.affected, ['launcher', 'ports/th11', 'ports/th11-mp']);
+    assert(requiredJobs(plan, true).includes('source-contracts'));
+  }
+});
+
 test('PC-98 fixtures, packaged save isolation, and guides reach their actual jobs', () => {
   const plan = file => planChecks([file], workspace, builds);
   assert.deepEqual(plan('tests/pc98/packaged-shell.mjs').games, ['th01', 'th02', 'th03', 'th04', 'th05']);
