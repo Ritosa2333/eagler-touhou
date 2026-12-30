@@ -678,6 +678,7 @@ EMSCRIPTEN_KEEPALIVE int th15_mp_start(){using namespace th15::sdl;if(running||!
  // its RNG consumption nor its presentation clock may enter the match.
  app->frames=0;app->selection_score={};app->title_demo_idle=app->title_demo_index=0;
  app->environment.game_rng={th15::u16(s.seed),0,0};app->visual={th15::u16(s.seed),0,0};
+ app->room_recording=&mp_replay;
  app->multiplayer_replay_save=[](th15::i32 slot,const std::array<char,9>& name){
   // A negative slot is an availability query from the native dialogs.
   if(slot<0)return mp_recording;if(!mp_recording||slot>=25)return false;std::vector<th15::u8> bytes;const auto score=app->scene()?app->scene()->battle.score.score:app->selection_score.score;

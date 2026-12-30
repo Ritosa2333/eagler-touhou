@@ -78,6 +78,13 @@ bool ApplicationState::read_slot(i32 slot,std::shared_ptr<Replay>& value){
 #endif
 return files.replay_slot(slot,value)||fail(files.error);}
 bool ApplicationState::prepare_live_replay(bool cleared){
+#if TH15_MULTIPLAYER
+ if(multiplayer&&title){
+  if(!replay||!replay->live())return fail("No live recording to save");
+  title->live=replay->live();
+  return prepare_room_caption(title->live->description());
+ }
+#endif
  if(!replay||!replay->live())return fail("No live recording to save");if(!completed_recording){replay->live()->finish(i64(std::time(nullptr)),progress.stage,cleared);completed_recording=true;}live_description=replay->live()->description();if(title)title->live=replay->live();return true;
 }
 bool ApplicationState::save_slot(i32 slot,const std::array<char,9>& name){
