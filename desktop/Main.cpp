@@ -13,8 +13,8 @@
 #include <SDL3/SDL_main.h>
 #include <eagler/presentation/SdlPresentationPacer.hpp>
 #include <eagler/presentation/SdlSwapInterval.hpp>
-#ifndef __ANDROID__
 #include <eagler/presentation/LauncherPresentation.hpp>
+#ifndef __ANDROID__
 #include <eagler/presentation/SdlFullscreen.hpp>
 #include <eagler/input/LauncherKeyboard.hpp>
 #endif
@@ -453,9 +453,7 @@ int main(int argc,char** argv){
 #endif
     if(!options.replay.empty())exit_code=run_replay(*app);
     else{
-#ifndef __ANDROID__
         eagler::presentation::LauncherPresentation launch;
-#endif
         sdl_loop_start(app);
         eagler::presentation::SdlPresentationPacer pacer(SDL_GL_GetCurrentWindow(),options.limit);
 #ifdef __ANDROID__
@@ -468,7 +466,7 @@ int main(int argc,char** argv){
         std::vector<FrameSample> times;
         if(!options.frame_times.empty())times.reserve(160000);
         Uint64 previous=0;
-        while(!stopping){
+        while(!stopping&&launch.Ok()){
 #ifdef __ANDROID__
             if(!pump_android_lifecycle()){exit_code=1;break;}
             if(android_lifecycle.IsPaused()){pacer.Reset();SDL_Delay(10);continue;}
@@ -489,9 +487,7 @@ int main(int argc,char** argv){
                                                 was_playing&&active_gameplay(*app)&&stage==app->state.game.stage);
 #endif
             const bool presented=sdl_stats()->presentations!=presented_before;
-#ifndef __ANDROID__
             if(presented)launch.Presented();
-#endif
             if(recording&&(presented||!alive||stopping)){
                 const auto work=SDL_GetTicksNS()-before;
                 bool active=was_playing&&active_gameplay(*app)&&stage==app->state.game.stage;
@@ -509,7 +505,7 @@ int main(int argc,char** argv){
                 SDL_DelayNS(100000);
 #endif
         }
-        if(!write_frame_times(times))exit_code=1;
+        if(!launch.Ok()||!write_frame_times(times))exit_code=1;
     }
     if(const char* error=sdl_audio_open_error();exit_code&&*error)
         SDL_LogError(SDL_LOG_CATEGORY_APPLICATION,"%s",error);
