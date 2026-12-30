@@ -1,14 +1,15 @@
 #include <eagler/io/OutputPath.hpp>
 #include "Host.hpp"
+#include "../portable/sdl/Renderer.hpp"
 #include "../web/cpp/sdl/RuntimePaths.hpp"
 
 #include <SDL3/SDL.h>
 #include <SDL3/SDL_main.h>
 #include <eagler/input/LauncherTouch.hpp>
+#include <eagler/presentation/LauncherPresentation.hpp>
 #include <eagler/presentation/SdlSwapInterval.hpp>
 #ifdef __ANDROID__
 #include <eagler/presentation/SdlAndroidLifecycle.hpp>
-#include "../portable/sdl/Renderer.hpp"
 #else
 #include <eagler/input/FullscreenShortcut.hpp>
 #endif
@@ -16,12 +17,14 @@
 #include <cstdio>
 #include <filesystem>
 #include <fstream>
+#include <optional>
 #include <string_view>
 #include <vector>
 
 namespace {
 using namespace th17;
-bool quitting = false, title_requested = false;
+std::optional<unsigned> presentations_at_close;
+bool title_requested = false;
 std::string dropped_replay;
 #ifndef __ANDROID__
 eagler::presentation::SdlFullscreen fullscreen;
@@ -162,7 +165,9 @@ int run(const Options& options) {
     State departing;
     std::vector<Sample> samples;
     if (!options.frame_times.empty()) samples.reserve(120000);
-    while (!quitting) {
+    std::optional<eagler::presentation::LauncherPresentation> launch;
+    if (!benchmark) launch.emplace();
+    while (!presentations_at_close && (!launch || launch->Ok())) {
 #ifdef __ANDROID__
         if (!lifecycle.Pump([&](bool paused) {
             pacer.Reset();
@@ -203,7 +208,11 @@ int run(const Options& options) {
         }
         const auto began = SDL_GetTicksNS();
         FrameTiming timing;
+        const auto presented = launch ? sdl_stats()->presentations : 0;
         ok = frame(benchmark, options.frame_times.empty() ? nullptr : &timing);
+        // A deferred swap can finish after the close event in this same frame.
+        if (launch && presentations_at_close.value_or(sdl_stats()->presentations) != presented)
+            launch->Presented();
         const auto after = state();
         if (started) {
             if (!options.frame_times.empty())
@@ -235,6 +244,7 @@ int run(const Options& options) {
         }
         if (!ok) break;
     }
+    if (launch && !launch->Ok()) ok = false;
 #ifdef __ANDROID__
     lifecycle.Stop();
     touhou::sdl::current()->display_timing.SetEnabled(false);
@@ -257,7 +267,7 @@ bool event(const SDL_Event& event) {
     if (eagler::input::HandleFullscreenEvent(fullscreen, SDL_GL_GetCurrentWindow(), event)) return true;
 #endif
     if (event.type == SDL_EVENT_WINDOW_CLOSE_REQUESTED || event.type == SDL_EVENT_QUIT) {
-        quitting = true;
+        if (!presentations_at_close) presentations_at_close = sdl_stats()->presentations;
         return true;
     }
     if (event.type == SDL_EVENT_DROP_FILE && event.drop.data) {
