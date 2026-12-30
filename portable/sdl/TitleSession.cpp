@@ -9,6 +9,7 @@
 #include <eagler/input/LauncherTouch.hpp>
 #include <eagler/presentation/SdlSwapInterval.hpp>
 #include <eagler/presentation/SdlGameViewport.hpp>
+#include <eagler/presentation/SdlLinkedGles.hpp>
 #include <nlohmann/json.hpp>
 #include <algorithm>
 #include <filesystem>
@@ -53,6 +54,10 @@ struct Display {
     SDL_Window *window = nullptr;
     SDL_GLContext context = nullptr;
     void open(bool noVsync) {
+#ifdef _WIN32
+        if (!eagler::presentation::SelectLinkedGlesDriver())
+            throw std::runtime_error(SDL_GetError());
+#endif
         if (!SDL_Init(SDL_INIT_VIDEO | SDL_INIT_EVENTS))
             throw std::runtime_error(SDL_GetError());
         SDL_GL_SetAttribute(SDL_GL_CONTEXT_PROFILE_MASK, SDL_GL_CONTEXT_PROFILE_ES);
