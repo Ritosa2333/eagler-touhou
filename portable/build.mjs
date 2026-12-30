@@ -49,6 +49,8 @@ function observed(path){const bytes=readFileSync(path),digest=createHash('sha256
 const headers=sdlRuntimeHeaders(commonInclude,[
   wasmExportHeader,compilerHeader,...commonThpracHeaders,...(diagnostic?.inputs ?? []),
   resolve(commonInclude,'eagler/audio/LauncherVolume.hpp'),
+  resolve(commonInclude,'eagler/presentation/FrameCadence.hpp'),
+  resolve(commonInclude,'eagler/presentation/FrameDeadline.hpp'),
   ...headerInputs(imgui,shared,numeric,input,resolve(root,'cpp')),
 ]);
 const hash=createHash('sha256');for(const path of headers)hash.update(path).update(observed(path));
