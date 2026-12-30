@@ -100,8 +100,11 @@ const headerFiles = dir => readdirSync(dir, {withFileTypes: true}).flatMap(entry
     /\.(h|hpp|inc|inl)$/.test(entry.name) ? [resolve(dir, entry.name)] : []);
 const headers = [...hudInputs,...sharedHeaders,...headerFiles(resolve(root, 'cpp')),...headerFiles(imgui), ...headerFiles(resolve(workspace, 'portable/sdl')),
   ...headerFiles(resolve(workspace, 'portable/input')),...headerFiles(resolve(netplayRoot,'include/eagler/thprac')), resolve(netplayRoot, 'include/eagler/input/DialogueGesture.hpp'),
-  ...(multiplayer ? headerFiles(resolve(netplayRoot, 'include')) : [resolve(netplayRoot,'include/eagler/text/RuntimeFontRaster.hpp')])].sort();
-if(!multiplayer)headers.push(resolve(netplayRoot,'include/eagler/presentation/SdlWindowSwap.hpp'));
+  ...(multiplayer ? headerFiles(resolve(netplayRoot, 'include')) : [
+    resolve(netplayRoot,'include/eagler/text/RuntimeFontRaster.hpp'),
+    resolve(netplayRoot,'include/eagler/presentation/SdlWindowSwap.hpp'),
+    resolve(netplayRoot,'include/eagler/presentation/FrameCadence.hpp'),
+    resolve(netplayRoot,'include/eagler/presentation/FrameDeadline.hpp')])].sort();
 await printRuntimeInputs({workspace,root,sources:source,headers,flags});
 if (printPlan) {
   console.log(JSON.stringify({game: 'th11', profile, variant, outputDirectory: out,
@@ -210,7 +213,7 @@ const report = {
   runtimeSourceFiles,
   ...(multiplayer ? {commonRevision: observedCommonRevision, commonCommit: COMMON_COMMIT, commonSourcePath: COMMON_SOURCE_PATH,
     netplay: {prediction: true, rollback: true, predictionLimit: 12, measuredStartup: true}} : {}),
-  architecture: {loop: multiplayer ? 'cpp-fixed-60hz-bounded-rollback' : 'cpp-fixed-60hz-bounded-catchup',
+  architecture: {loop: multiplayer ? 'cpp-fixed-60hz-bounded-rollback' : 'cpp-original-cadence-skip-expired-single-tick',
     audio: 'cpp-miniaudio-vorbis-sdl3-stream', renderer: 'cpp-gles-semantic-batched',
     graphicsInterface: 'semantic-state-texture-matrix', vertexUpload: 'web-bufferData-direct-game-batches-cached-vao',
     files: 'sdl-io-idbfs', fonts: 'cpp-shared-gothic-on-demand-argb4444', input: 'cpp-sdl', launcher: 'eagler-touhou/1'},
