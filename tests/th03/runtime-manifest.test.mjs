@@ -5,7 +5,7 @@ import {mkdir,mkdtemp,readFile,rm,writeFile} from 'node:fs/promises';
 import {tmpdir} from 'node:os';
 import {join} from 'node:path';
 import {test} from 'node:test';
-import {fileURLToPath} from 'node:url';
+import {fileURLToPath,pathToFileURL} from 'node:url';
 import {promisify} from 'node:util';
 import {writeRuntimeGeneration} from '../../launcher/lib/runtime-generations.mjs';
 import {runtimeFileNames} from '../../launcher/lib/runtime-release.mjs';
@@ -51,12 +51,14 @@ test('TH03 Runtime rebundles all executable dependencies without changing instal
   await assert.rejects(readFile(join(build,'old-runtime.mjs')),{code:'ENOENT'});
   const {inputs}=JSON.parse((await run('--print-inputs')).stdout);
   const names=updated.files.map(({path})=>path);
-  for(const name of ['native-match-input.mjs','native-charge-sample.mjs','native-frame-clock.mjs','native-room-start.mjs','native-confirmed-audio.mjs',
+  for(const name of ['native-match-input.mjs','native-charge-sample.mjs','native-frame-clock.mjs','ordinary-frame.mjs','native-room-start.mjs','native-confirmed-audio.mjs',
    'story-languages.mjs','bgm/akyu/manifest.json','pc98-local-spectator.mjs']){
    assert(names.includes(name),name);
    assert(Object.keys(inputs).some(path=>path.endsWith('/'+name)),name);
   }
   assert(names.includes('pc98-rollback-client.mjs')&&names.includes('rollback-core.wasm'));
+  assert(inputs['../../common/browser/ordinary-frame.mjs']);
+  await import(pathToFileURL(join(build,'managed-native-solo.mjs')));
   assert(inputs['../../common/families/pc98/rollback-client.mjs']);
   assert(inputs['../../common/families/pc98/rollback-core.wasm']);
   assert(inputs['../../tools/ports/th03-native-probe/apply_native_options.py']);

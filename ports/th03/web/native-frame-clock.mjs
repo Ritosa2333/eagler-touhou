@@ -1,4 +1,18 @@
+import {ordinaryFrame} from './ordinary-frame.mjs';
+
 export const TH03_TICK_MS=1000*9328/526315;
+
+// The background timer and the next paint share the same elapsed time.
+export function nativeSoloClock(tick,started=performance.now()){
+  let last=started,remainder=0;
+  return now=>{
+    if(now<=last)return;
+    const due=ordinaryFrame(remainder+(now-last),TH03_TICK_MS);
+    last=now;
+    remainder=due.remainder;
+    if(due.steps)tick();
+  };
+}
 
 // Run the native tick just before painting, so a gamepad sample or key press
 // need not cross a separate timer-to-animation-frame boundary.

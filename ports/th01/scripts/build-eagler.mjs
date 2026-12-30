@@ -23,6 +23,7 @@ if (!originalDisc) for (const name of [OPENING_ASSET,MISS_ASSET]) {
 }
 async function readInput(name){
   if(originalAssets.has(name))return originalAssets.get(name);
+  if(name==='ordinary-frame.mjs')return readFile(resolve(repo,'common/browser',name));
   if(name==='game.wasm'){
     return await readFile(resolve(web,name));
   }

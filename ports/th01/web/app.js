@@ -4,6 +4,7 @@ import {onBgmVersion} from './bgm-version.js';
 import {populateStages,stageLabel,stageSelection,applyStage} from './stage-select.js';
 import {musicRoomTracks} from './music-room.js';
 import {loadOpening,Opening} from './opening.js';
+import {ordinaryFrame} from './ordinary-frame.mjs';
 import {PC98_FRAME,FADE_LEVELS,fadeStep,fadePixels} from './pc98-palette.mjs';
 import {TITLE_WINDOW_TICKS,drawTitleWindow,loadMiss,gameOverPose,drawGameOver} from './scene-transition.js';
 import {createRecorder} from './replay/recorder.js';
@@ -24,10 +25,10 @@ function setupSummary(){
   $('setupSummary').textContent=`${solo?1:$('players').value} 人 · ${$('orbs').value} 玉 · ${$('difficulty').selectedOptions[0].textContent} · ${$('compensation').checked?'多玉生命补偿开启':'生命补偿关闭'}。${stageLabel($('startStage').value)}。${stageSelection($('startStage').value).practice?'选关练习，直接入场；成绩不保存到正式排行榜。':solo?'先进入标题菜单，再选择 START。':'直接进入第一关过场。'}`;
 }
 setupSummary();
-const tick=440/24830*1000;
+const tick=PC98_FRAME;
 const keys=[['ArrowLeft','ArrowRight','KeyZ','KeyX','KeyC'],['KeyA','KeyD','KeyJ','KeyK','KeyL'],['KeyF','KeyH','KeyT','KeyY','KeyU']];
 const held=new Set(),pressed=new Set(),touchOwners=new Map();
-let core,paused=false,last=0,accumulator=0,steps=0,logicMs=0,drawMs=0,draws=0,statsAt=performance.now(),lastDraw=-Infinity,needsDraw=true;
+let core,paused=false,last,accumulator=0,steps=0,logicMs=0,drawMs=0,draws=0,statsAt=performance.now(),lastDraw=-Infinity,needsDraw=true;
 let opening,openingShown=false,menuDelay=0,pauseRelease=0,pauseNextMenu=0;
 let scene,missArt,missLoading;
 let musicContext,musicBuffer,musicSource,musicGain,musicEnabled=false,musicWanted=true,musicRequest,musicLoop;
@@ -233,7 +234,7 @@ function reset(draw=true){
   if(!core)return;
   scene=null;
   menuDelay=pauseRelease=pauseNextMenu=0;
-  release();accumulator=0;last=0;
+  release();accumulator=0;last=undefined;
   core.th_init(players(),Number($('orbs').value),0x12345678,$('compensation').checked?1:0);
   core.th_set_difficulty(Number($('difficulty').value));
   restoreFormalScores();
@@ -305,17 +306,20 @@ function present(){
 }
 function loop(now){
   if(configuring){last=now;accumulator=0;requestAnimationFrame(loop);return;}
-  if(!last)last=now;
-  const elapsed=Math.min(250,now-last);last=now;
-  if(!paused&&!scene&&!document.hidden)accumulator+=elapsed;
-  let budget=8;
-  while(accumulator>=tick&&budget-->0&&!paused&&!scene){
-    const priorPhase=core.th_get(0,0),input=buttons(),start=performance.now();
-    core.th_step(...input);horizontalTouch.consume();pressed.clear();logicMs+=performance.now()-start;
-    playEffects();
-    accumulator-=tick;++steps;
-    if(solo&&priorPhase!==3&&core.th_get(0,0)===3){
-      beginScene('miss',context.getImageData(0,0,640,400),core.th_get(30,0));
+  last??=now;
+  const elapsed=Math.max(0,now-last);last=Math.max(last,now);
+  const active=!paused&&!scene&&!document.hidden;
+  if(solo){
+    if(active){
+      const due=ordinaryFrame(accumulator+elapsed,tick);
+      accumulator=due.remainder;
+      if(due.steps)stepGame();
+    }
+  }else{
+    if(active)accumulator+=Math.min(250,elapsed);
+    let budget=8;
+    while(accumulator>=tick&&budget-->0&&!paused&&!scene){
+      stepGame();accumulator-=tick;
     }
   }
   if(needsDraw&&now-lastDraw>=1000/60-.5){present();lastDraw=now;}
@@ -329,6 +333,15 @@ function loop(now){
     updatePhase();steps=logicMs=drawMs=draws=0;statsAt=now;
   }
   requestAnimationFrame(loop);
+}
+function stepGame(){
+  const priorPhase=core.th_get(0,0),input=buttons(),start=performance.now();
+  core.th_step(...input);horizontalTouch.consume();pressed.clear();logicMs+=performance.now()-start;
+  playEffects();
+  ++steps;
+  if(solo&&priorPhase!==3&&core.th_get(0,0)===3){
+    beginScene('miss',context.getImageData(0,0,640,400),core.th_get(30,0));
+  }
 }
 async function startMusic(){
   if(!musicWanted)return;
