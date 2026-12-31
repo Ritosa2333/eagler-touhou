@@ -12,7 +12,6 @@ const excluded = new Set([
   'gameLib/PMDPlayer/PMDPlayer.cpp', 'gameLib/SE/SoundEffect.cpp', 'gameLib/Graphic/PC98Font.cpp',
   'gameLib/CommonFunction/CommonFunctionSystem.cpp',
 ]);
-const browser = ['directory-keyboard.mjs', 'keyboard-owners.mjs', 'keyboard-input-bridge.mjs', 'direct-input-bridge.mjs'];
 const functions = [
   'malloc', 'free', 'th05_pointer', 'th05_pointer_cancel', 'th05_mobile_state', 'th05_tick', 'th05_display_fps',
   'th05_graphics_stat', 'th05_initialize', 'th05_present', 'th05_replay_save', 'th05_replay_validate', 'th05_viewer',
@@ -32,6 +31,7 @@ export async function buildTh05Runtime(root, multiplayer, probe) {
   const commonRoot = resolve(process.env.EAGLER_COMMON_ROOT ?? local('../../common'));
   const common = path => resolve(commonRoot, path);
   const out = local(process.env.TH05_OUTPUT ?? 'artifacts/runtime');
+  const browser = ['directory-keyboard.mjs', 'keyboard-owners.mjs', 'keyboard-input-bridge.mjs', 'direct-input-bridge.mjs', ...(multiplayer ? [] : ['ordinary-frame.mjs'])];
   const web = local('web');
   const host = walk(web);
   const sources = ['Game', 'gameLib', 'portable'].flatMap(dir => walk(local(dir)))

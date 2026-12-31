@@ -36,3 +36,13 @@ test('extra display callbacks leave both the deadline and the game rate intact',
     }
   }
 });
+
+test('borrowing for a slightly early callback does not shorten the following period', () => {
+  const interval = 1000 / 56;
+  const early = ordinaryFrame(interval - 1, interval, 1);
+  assert.deepEqual(early, {steps: 1, remainder: -1});
+  const idle = ordinaryFrame(early.remainder + interval - 1, interval, 1);
+  assert.equal(idle.steps, 0);
+  assert.equal(ordinaryFrame(idle.remainder + 1, interval, 1).steps, 1);
+  assert.equal(ordinaryFrame(interval - 1, interval).steps, 0);
+});
