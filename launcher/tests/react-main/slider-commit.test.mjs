@@ -1,4 +1,4 @@
-/** Real Radix event handling under a synthetic DOM; no pixel or Runtime claim. */
+/** Base UI event handling under a synthetic DOM; no pixel or Runtime claim. */
 import {test, beforeAll as before, afterAll as after, afterEach} from 'vitest';
 import assert from 'node:assert/strict';
 import {mkdtemp, rm} from 'node:fs/promises';
@@ -44,16 +44,16 @@ afterEach(async () => {if (root) await act(() => root.unmount()); root = null; a
 after(async () => {env.close(); await rm(work, {recursive: true, force: true});});
 const n = selector => {const node = env.document.querySelector(selector); assert.ok(node, selector); return node;};
 async function mount(component, props) {const host = env.document.createElement('div');env.document.body.append(host);root = createRoot(host);await act(() => root.render(React.createElement(component, props)));}
-const pointer = (type, x) => act(() => n('.ui-kit-slider-track').dispatchEvent(new env.window.PointerEvent(type, {bubbles: true, cancelable: true, pointerId: 7, pointerType: 'touch', button: 0, clientX: x, clientY: 10})));
-const key = value => act(() => n('[role="slider"]').dispatchEvent(new env.window.KeyboardEvent('keydown', {key: value, bubbles: true, cancelable: true})));
+const pointer = (type, x) => act(() => n('.ui-kit-slider-track').dispatchEvent(new env.window.PointerEvent(type, {bubbles: true, cancelable: true, pointerId: 7, pointerType: 'touch', button: 0, buttons: type === 'pointerup' || type === 'pointercancel' ? 0 : 1, clientX: x, clientY: 10})));
+const key = value => act(() => n('input[type="range"]').dispatchEvent(new env.window.KeyboardEvent('keydown', {key: value, bubbles: true, cancelable: true})));
 
 test('drag previews until release, cancellation restores saved value and the next drag can commit', async () => {
   const commits = []; let cancellations = 0;
   await mount(api.Fixture, {commit: value => commits.push(value), cancel: () => cancellations++});
   await pointer('pointerdown', 320); await pointer('pointermove', 960);
-  assert.equal(n('[role="slider"]').getAttribute('aria-valuenow'), '75'); assert.deepEqual(commits, []);
+  assert.equal(n('input[type="range"]').getAttribute('aria-valuenow'), '75'); assert.deepEqual(commits, []);
   await pointer('pointercancel', 960); await pointer('pointerup', 960);
-  assert.equal(cancellations, 1); assert.equal(n('[role="slider"]').getAttribute('aria-valuenow'), '50'); assert.deepEqual(commits, []);
+  assert.equal(cancellations, 1); assert.equal(n('input[type="range"]').getAttribute('aria-valuenow'), '50'); assert.deepEqual(commits, []);
   await pointer('pointerdown', 320); await pointer('pointerup', 320); assert.deepEqual(commits, [25]);
 });
 test('keyboard changes commit within bounds, while a disabled slider cannot change', async () => {
@@ -67,9 +67,9 @@ test('keyboard changes commit within bounds, while a disabled slider cannot chan
 test('Replay does not seek while dragging or after cancellation and commits release once', async () => {
   const seeks = [];
   await mount(api.ReplaySeekBar, {frame: 600, total: 18000, disabled: false, onSeek: value => seeks.push(value)});
-  await pointer('pointerdown', 640); assert.deepEqual(seeks, []); assert.equal(n('[role="slider"]').getAttribute('aria-valuetext'), '2:30');
+  await pointer('pointerdown', 640); assert.deepEqual(seeks, []); assert.equal(n('input[type="range"]').getAttribute('aria-valuetext'), '2:30');
   await pointer('pointercancel', 640); await pointer('pointerup', 640); assert.deepEqual(seeks, []);
-  assert.equal(n('[role="slider"]').getAttribute('aria-valuetext'), '0:10');
+  assert.equal(n('input[type="range"]').getAttribute('aria-valuetext'), '0:10');
   await pointer('pointerdown', 960); await pointer('pointerup', 960); assert.deepEqual(seeks, [13500]);
 });
 
@@ -78,7 +78,7 @@ test('shared Replay transport submits absolute frames, full speed and runtime ac
   let fullscreen = 0;
   const props = {playback: {path:'replay/th10_01.rpy', frame:1800, total:7200, startFrame:1200, paused:true, seeking:false, target:null, rate:1, ended:false}, onControl:(...args) => actions.push(args), onToggleFullscreen:() => fullscreen++};
   await mount(api.ReplayTransport, props);
-  assert.equal(n('[role="slider"]').getAttribute('aria-valuetext'), '0:10');
+  assert.equal(n('input[type="range"]').getAttribute('aria-valuetext'), '0:10');
   await act(() => n('.replay-toggle').click());
   await act(() => n('.replay-restart').click());
   await key('End');
@@ -106,21 +106,21 @@ test('Replay End then restart follows the runtime frame, with no stale keyboard 
   const actions=[];
   await mount(api.ReplayRestartFixture,{control:(...args)=>actions.push(args)});
   await key('End');
-  assert.equal(n('[role="slider"]').getAttribute('aria-valuenow'),'18000');
+  assert.equal(n('input[type="range"]').getAttribute('aria-valuenow'),'18000');
   await act(()=>n('.replay-restart').click());
-  assert.equal(n('[role="slider"]').getAttribute('aria-valuenow'),'0');
-  assert.equal(n('[role="slider"]').getAttribute('aria-valuetext'),'0:00');
+  assert.equal(n('input[type="range"]').getAttribute('aria-valuenow'),'0');
+  assert.equal(n('input[type="range"]').getAttribute('aria-valuetext'),'0:00');
   await key('ArrowRight');
-  assert.equal(n('[role="slider"]').getAttribute('aria-valuenow'),'1');
-  await pointer('pointerdown',640);assert.equal(n('[role="slider"]').getAttribute('aria-valuenow'),'9000');
+  assert.equal(n('input[type="range"]').getAttribute('aria-valuenow'),'1');
+  await pointer('pointerdown',640);assert.equal(n('input[type="range"]').getAttribute('aria-valuenow'),'9000');
   assert.deepEqual(actions,[['seek',18000],['seek',0],['seek',1]]);
   await pointer('pointercancel',640);await pointer('pointerup',640);
-  assert.equal(n('[role="slider"]').getAttribute('aria-valuenow'),'1');
+  assert.equal(n('input[type="range"]').getAttribute('aria-valuenow'),'1');
   await pointer('pointerdown',960);await pointer('pointerup',960);
-  assert.equal(n('[role="slider"]').getAttribute('aria-valuenow'),'13500');
+  assert.equal(n('input[type="range"]').getAttribute('aria-valuenow'),'13500');
   assert.deepEqual(actions,[['seek',18000],['seek',0],['seek',1],['seek',13500]]);
   await act(()=>n('.replay-restart').click());
-  assert.equal(n('[role="slider"]').getAttribute('aria-valuenow'),'0');
+  assert.equal(n('input[type="range"]').getAttribute('aria-valuenow'),'0');
 });
 
 test('dragging back to the original Replay frame releases preview without seeking', async () => {
@@ -129,5 +129,5 @@ test('dragging back to the original Replay frame releases preview without seekin
   await pointer('pointerdown',640);await pointer('pointermove',1280*600/18000);await pointer('pointerup',1280*600/18000);
   assert.deepEqual(seeks,[]);
   await act(()=>root.render(React.createElement(api.ReplaySeekBar,{...props,frame:1200})));
-  assert.equal(n('[role="slider"]').getAttribute('aria-valuenow'),'1200');
+  assert.equal(n('input[type="range"]').getAttribute('aria-valuenow'),'1200');
 });

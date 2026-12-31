@@ -57,7 +57,7 @@ try {
     for (const product of ['th11mp', 'th08mp', 'th10mp', 'th17mp']) {
       await click('#createButton:not([disabled])');
       await click('#gameSelect-trigger');
-      await click('[data-product-choice="' + product + '"]');
+      await click('.book-product-menu [data-book-rail-product="' + product + '"]');
       await click('#submitRoom:not([disabled])');
       // Room creation starts resource preparation. On a room-only host, close
       // the import prompt after that attempt so it doesn't cover the test.

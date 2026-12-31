@@ -1,8 +1,8 @@
 @layer components {
   html[data-ui-home] body:not(.mp-room-active) {
     --ui-font: var(--kit-font);
-    background: var(--kit-background);
-    color: var(--kit-foreground);
+    background: var(--book-bg);
+    color: var(--book-ink);
   }
   html[data-ui-home] body:not(.mp-room-active)::before,
   html[data-ui-home] body:not(.mp-room-active)::after {
@@ -36,917 +36,384 @@
     box-sizing: border-box;
     margin: 0 auto;
     font: 400 14px / 1.5 var(--kit-font);
-    color: var(--kit-foreground);
-  }
-  .book-sidebar {
-    --book-rail-action-size: 32px;
-    --book-sidebar-inline-inset: 16px;
-    --book-sidebar-bottom-inset: 12px;
-    position: sticky;
-    top: var(--site-header-height, 44px);
-    align-self: start;
-    min-width: 0;
-    display: flex;
-    flex-direction: column;
-    block-size: var(--launcher-content-height, calc(100dvh - var(--site-header-height, 44px)));
-    padding: 18px var(--book-sidebar-inline-inset) var(--book-sidebar-bottom-inset);
-    border-inline-end: 1px solid var(--kit-border);
-    background: var(--book-category-surface);
-  }
-  .book-search-slot {
-    margin-bottom: 12px;
-    flex-shrink: 0;
-  }
-  :is(.book-search,.book-compact-search) input::-webkit-search-cancel-button {
-    display: none;
-  }
-  .book-search-slot,
-  .book-sidebar nav {
-    scrollbar-width: thin;
-    scrollbar-gutter: stable;
-  }
-  .book-search-slot {
-    overflow: hidden;
-  }
-  .book-sidebar nav {
-    display: grid;
-    align-content: start;
-    gap: 4px;
-    min-block-size: 0;
-    overflow-y: auto;
-    overscroll-behavior-y: contain;
-  }
-  .book-sidebar-footer {
-    flex: none;
-    margin-block-start: auto;
-    margin-block-end: calc(-1 * var(--book-sidebar-bottom-inset));
-    margin-inline: calc(-1 * var(--book-sidebar-inline-inset));
-    border-block-start: 1px solid var(--kit-control-border);
-    background: color-mix(in srgb, var(--kit-background) var(--custom-category-opacity, 100%), transparent);
-  }
-  .book-category-row small {
-    justify-self: end;
-    text-align: right;
-    font: 500 11px / 1.2 var(--kit-font);
-    color: var(--kit-muted-foreground);
-    font-variant-numeric: tabular-nums;
-  }
-  .book-category {
-    overflow: clip;
-    border-radius: 6px;
-  }
-  .book-category-row {
-    position: relative;
-    display: grid;
-    grid-template-columns: minmax(0, 1fr) var(--book-rail-action-size);
-    border-radius: 6px;
-    overflow: clip;
-  }
-  .book-category[data-selected="true"] > .book-category-row {
-    background: var(--kit-secondary);
-  }
-  .book-category-fold {
-    --ui-disclosure-duration: 240ms;
-    --ui-disclosure-easing: cubic-bezier(0.22, 0.7, 0.2, 1);
-    --ui-disclosure-overflow: hidden;
-  }
-  .book-category-games {
-    display: grid;
-    gap: 1px;
-    margin: 3px 0 6px 18px;
-    padding: 0;
-    list-style: none;
-  }
-  .book-category-games > li {
-    position: relative;
-    min-width: 0;
-  }
-  .book-category-game-cover {
-    display: grid;
-    place-items: center;
-    width: 32px;
-    height: 32px;
-    overflow: hidden;
-    border-radius: 4px;
-    background: var(--kit-muted);
-  }
-  .book-category-game-cover img {
-    width: 100%;
-    height: 100%;
-    object-fit: cover;
-  }
-  .book-category-game-cover svg {
-    width: 13px;
-    height: 13px;
-  }
-  .book-category-game-identity {
-    display: grid;
-    gap: 1px;
-    min-width: 0;
-    line-height: 1.25;
-  }
-  .book-category-game-name {
-    display: flex;
-    align-items: baseline;
-    gap: 6px;
-    min-width: 0;
-  }
-  .book-category-games > li:has(> .book-favorite) .book-category-game-name {
-    padding-inline-end: 22px;
-  }
-  .book-category-game-title {
-    font-weight: 550;
-    color: var(--kit-foreground);
-  }
-  .book-category-game-subtitle {
-    font-size: 11px;
-  }
-  :is(.book-category-game-title, .book-category-game-subtitle) {
-    overflow: hidden;
-    text-overflow: ellipsis;
-    white-space: nowrap;
-  }
-  @media (pointer: coarse) and (min-width: 781px) {
-    .book-sidebar {
-      --book-rail-action-size: 44px;
-      --book-rail-game-height: 44px;
-    }
+    color: var(--book-ink);
   }
   .book-content {
     min-width: 0;
+    padding-inline: var(--book-content-inset);
+    padding-bottom: 46px;
     container-type: inline-size;
-    padding: 13px clamp(20px, 3.9vw, 56px) 0;
   }
-  .book-content[data-work-detail] {
-    padding: 0;
-    overflow-x: clip;
+  .book-content[data-work-detail] {position: relative; padding: 0; overflow: clip}
+  .book-content[data-work-detail] > .book-content-main {
+    position: absolute;
+    inset: 0;
+    padding-inline: var(--book-content-inset);
   }
-  .book-recent {
-    margin: 0 0 38px;
+  /* The fade releases its styles before React hides the shelf. */
+  .book-content-main[data-covered] {
+    opacity: 0;
+    pointer-events: none;
+    translate: 0 var(--shelf-offset, 0px);
   }
-  .book-recent-games {
-    display: flex;
-    gap: 8px;
-    overflow-x: auto;
-    padding: 0 0 4px;
-    scrollbar-width: thin;
-  }
-  .book-recent-games article {
-    flex: 0 0 230px;
-  }
-  .book-recent-link {
-    display: flex;
-    align-items: center;
-    gap: 10px;
-    min-width: 0;
-    min-height: 68px;
-    padding: 6px;
-    box-sizing: border-box;
-    border: 1px solid transparent;
-    border-radius: 8px;
-    background: var(--book-card-surface);
-    color: var(--kit-foreground);
-    text-decoration: none;
-    transition:
-      background-color 320ms ease,
-      border-color 320ms ease;
-  }
-  .book-recent-link:is(:hover, :focus-visible) {
-    border-color: var(--kit-border);
-  }
-  .book-recent-link:focus-visible {
-    outline: 2px solid var(--kit-ring);
-    outline-offset: -2px;
-  }
-  .book-recent-link .book-art {
-    flex: none;
-    width: 56px;
-    height: 56px;
-    aspect-ratio: 1;
-    border-radius: 5px;
-  }
-  .book-recent-link .book-identity {
-    padding: 0;
-    gap: 3px;
-    min-width: 0;
-    flex: 1;
-  }
-  .book-recent-link .book-identity strong {
-    font-size: 12px;
-  }
-  .book-recent-link .book-art > :is(img, .book-cover-fallback) {
-    transition:
-      transform var(--ui-micro-duration) var(--ui-micro-easing),
-      filter 300ms ease;
-  }
-  @media (max-width: 780px) {
-    .book-recent-link:focus-visible .book-art > :is(img, .book-cover-fallback) {
-      transform: scale(var(--ui-micro-zoom));
-    }
-  }
-  @media (max-width: 780px) and (hover: hover) and (pointer: fine) {
-    .book-recent-link:hover .book-art > :is(img, .book-cover-fallback) {
-      transform: scale(var(--ui-micro-zoom));
-    }
-  }
-  .book-view-header {
-    display: flex;
-    align-items: center;
-    justify-content: space-between;
-    flex-wrap: wrap;
-    gap: 8px 16px;
-    margin-bottom: 12px;
-  }
-  .book-tools { margin-inline-start: auto; }
-  .book-current {
-    display: flex;
-    align-items: baseline;
-    gap: 10px;
-    flex: none;
-  }
-  .book-section-heading {
-    margin: 0;
-    font: 650 20px / 1.3 var(--kit-font);
-    letter-spacing: -0.025em;
-  }
-  .book-recent > .book-section-heading {
-    margin-block-end: 14px;
-  }
-  .book-current > span {
-    color: var(--kit-muted-foreground);
-    font-size: 12px;
-    white-space: nowrap;
-  }
-  .book-compact-categories {
-    display: none;
-  }
+  .book-content-main[data-covered] [aria-current="page"] .book-art {visibility: hidden}
+  .book-view-header,
+  .book-current,
   .book-view-switch {
     display: flex;
     align-items: center;
-    gap: 3px;
-    flex: none;
-    padding: 3px;
+    gap: 15px;
   }
-  .book-view-switch .ui-kit-choice {
-    flex: 1;
+  .book-view-header {min-height: 114px; flex-wrap: wrap}
+  .book-current {min-width: 0}
+  .book-section-heading {
+    min-width: 0;
+    margin: 0;
+    color: var(--book-title);
+    font: 400 clamp(33px, 2.7vw, 42px)/1.17 var(--book-display);
+    font-synthesis: none;
+    letter-spacing: .047em;
   }
-  .book-sort {
-    --toolbar-control-width: 176px;
-    min-inline-size: 0;
+  .book-current > span {
+    color: var(--book-muted);
+    font: 430 13px/1.35 var(--kit-font);
+    white-space: nowrap;
+    translate: 0 3px;
   }
+
   .book-grid {
-    --book-grid-column-gap: 16px;
     display: grid;
+    grid-template-columns: repeat(5, minmax(0, 1fr));
     align-content: start;
+    gap: 31px 24px;
     overflow-anchor: none;
-    grid-template-columns: repeat(4, minmax(0, 1fr));
-    gap: 20px var(--book-grid-column-gap);
   }
   .book-card {
-    --book-card-radius: 9px;
     position: relative;
     min-width: 0;
-    overflow: hidden;
-    border: 1px solid var(--kit-border);
-    border-radius: var(--book-card-radius);
-    background: var(--book-card-surface);
-    transition:
-      transform var(--ui-micro-duration) var(--ui-micro-easing),
-      box-shadow var(--ui-micro-duration) var(--ui-micro-easing);
+    container: book-card / inline-size;
+    scroll-margin-block: calc(var(--site-header-height) + 12px) 24px;
   }
-  @media (pointer: coarse) {
-    :is(.book-game-link, .book-recent-link) {
-      -webkit-tap-highlight-color: transparent;
-    }
-  }
-  .book-game-link {
-    display: flex;
-    flex-direction: column;
-    height: 100%;
-    color: var(--kit-foreground);
+  .book-game-link,
+  .book-recent-link {
+    display: block;
+    color: var(--book-ink);
     text-decoration: none;
+    -webkit-tap-highlight-color: transparent;
+  }
+  :is(.book-game-link, .book-recent-link):focus-visible {
+    outline: 2px solid var(--book-active);
+    outline-offset: 4px;
   }
   .book-art {
     position: relative;
     display: block;
     aspect-ratio: 1;
-    overflow: hidden;
-    background: var(--kit-muted);
-    container: book-cover / inline-size;
-  }
-  .book-art img {
-    position: relative;
-    display: block;
-    width: 100%;
-    height: 100%;
-    object-fit: cover;
-  }
-  .book-identity {
-    display: flex;
-    min-width: 0;
-    flex-direction: column;
-    gap: 5px;
-    padding: 12px;
-  }
-  .book-identity .book-title-line {
-    display: flex;
-    align-items: center;
-    gap: 6px;
-    min-width: 0;
-    overflow: visible;
-    white-space: normal;
-  }
-  .book-title-line > strong {
-    min-width: 0;
-    flex: 0 1 auto;
-  }
-  .book-identity strong {
-    overflow: hidden;
-    color: var(--kit-foreground);
-    font: 600 14px / 1.4 var(--kit-font);
-    white-space: nowrap;
-    text-overflow: ellipsis;
-  }
-  .book-identity > span {
-    overflow: hidden;
-    color: var(--kit-muted-foreground);
-    font: 400 11px / 1.45 var(--kit-font);
-    white-space: nowrap;
-    text-overflow: ellipsis;
-  }
-  .book-view-covers .book-card .book-identity {
-    overflow: hidden;
+    container: book-art / inline-size;
   }
   .book-cover-fallback {
     display: flex;
     box-sizing: border-box;
+    flex-direction: column;
     align-items: center;
     justify-content: center;
-    flex-direction: column;
     gap: 6px;
-    width: 100%;
+    padding: 10%;
     height: 100%;
-    padding: 16px;
-    color: var(--kit-muted-foreground);
-    font-size: 13px;
+    background: var(--book-rail);
+    color: var(--book-muted);
+    font: 400 clamp(12px, 11cqw, 24px)/1.3 var(--book-latin);
     text-align: center;
   }
   .book-cover-fallback strong {
-    font-size: 13px;
-    font-weight: 500;
+    color: var(--book-ink);
+    font: 600 clamp(11px, 10cqw, 24px)/1.35 var(--book-serif);
   }
-  @container book-cover (max-width: 80px) {
-    .book-cover-fallback {
-      padding: 4px;
-      gap: 0;
-      font-size: 11px;
-    }
-    .book-cover-fallback strong {
-      display: none;
-    }
+  .book-identity {
+    display: block;
+    min-width: 0;
   }
-  .book-card > .book-favorite.ui-kit-button {
-    position: absolute;
-    top: 3px;
-    right: 3px;
-    isolation: isolate;
+  .book-view-covers .book-card .book-identity {
+    margin: 10px 2px 0;
+    padding-block-start: 3px;
+    box-sizing: border-box;
+    min-height: 32px;
   }
-  .book-card > .book-favorite::before {
-    content: "";
-    position: absolute;
-    inset: 5px;
-    z-index: -1;
-    border: 1px solid color-mix(in srgb, var(--kit-border) 65%, transparent);
-    border-radius: 50%;
-    background: var(--kit-card);
+  .book-title-line {
+    display: flex;
+    align-items: baseline;
+    gap: 8px;
+    white-space: nowrap;
   }
-  .book-card > .book-favorite.ui-kit-button:hover::before {
-    background: var(--kit-accent);
+  .book-title-line > strong {
+    overflow: hidden;
+    text-overflow: ellipsis;
+    font: 650 17px/1.4 var(--book-serif);
+    letter-spacing: .03em;
   }
-  .book-favorite[aria-pressed="true"] svg {
-    fill: currentColor;
+  .book-title-line .book-work-number {
+    position: relative;
+    top: 1px;
+    font: 400 16px/1 var(--book-latin);
+    font-synthesis: none;
+    letter-spacing: 0;
+    color: var(--book-muted);
   }
+  .book-card[data-highlighted] :is(.book-title-line, .book-work-number) {
+    color: var(--book-active);
+  }
+  @container book-card (max-width: 195px) {
+    .book-title-line > strong {font-size: 15px}
+  }
+  @container book-card (max-width: 168px) {
+    .book-title-line {gap: 5px}
+  }
+
+  .book-view-list .book-grid {
+    grid-template-columns: repeat(auto-fill, minmax(min(100%, 280px), 1fr));
+    align-items: start;
+    gap: 20px clamp(16px, 2cqi, 32px);
+  }
+  .book-list-column {min-width: 0}
+  .book-list-column:only-child {
+    grid-column: 1 / -1;
+    column-width: 280px;
+    column-gap: inherit;
+  }
+  .book-list-column:only-child h3 {column-span: all}
+  .book-list-column .book-card {break-inside: avoid}
+  .book-list-column h3 {
+    display: flex;
+    align-items: center;
+    gap: 11px;
+    margin: 0 0 9px;
+    padding-inline-start: 9px;
+    color: var(--book-ink);
+    font: 600 16px/1.5 var(--book-serif);
+    letter-spacing: .04em;
+  }
+  .book-list-column h3 svg {width: 16px; height: 16px}
+  @container (576px <= width < 875px) {
+    .book-view-list .book-grid:has(.book-list-column:first-child:nth-last-child(3)) {grid-template-rows: auto 1fr}
+    .book-list-column:first-child:nth-last-child(3) {grid-row: span 2}
+  }
+  .book-view-list .book-rail-game {align-items: center; text-decoration: none}
+  .book-grid[data-empty] {display: block}
   .book-empty {
+    position: sticky;
+    top: calc(var(--site-header-height) + 12px);
     display: flex;
     flex-direction: column;
     align-items: center;
     justify-content: center;
     gap: 14px;
     min-height: 240px;
-    border: 1px dashed var(--kit-border);
-    border-radius: 8px;
-    background: var(--kit-muted);
-    color: var(--kit-muted-foreground);
+    color: var(--book-muted);
   }
-  .book-grid[data-empty="true"] {
-    display: block;
+  .book-empty h3 {margin: 0; color: var(--book-ink); font: 550 17px/1.5 var(--book-serif)}
+
+  .book-recent {padding-block-start: 24px}
+  .book-recent-games {
+    position: relative;
+    display: flex;
+    padding-block: 15px;
+    gap: 22px;
+    overflow-x: auto;
+    scrollbar-width: thin;
   }
-  .book-grid > .book-empty {
-    position: sticky;
-    top: calc(var(--site-header-height, 44px) + 12px);
+  .book-recent-games article {flex: none}
+  .book-recent-link {display: flex; align-items: center; gap: 14px}
+  .book-recent-link:focus-visible {color: var(--book-active)}
+  .book-recent-link .book-art {
+    width: 72px;
+    box-shadow: -1px 2px 4px #170d182c, 1px 5px 10px -4px #24131e46;
   }
-  .book-empty > svg {
-    width: 24px;
-    height: 24px;
+  .book-recent-link .book-art img {display: block; width: 100%; height: 100%; object-fit: cover}
+  .book-recent-link .book-title-line > strong {font-size: 15px}
+
+  @media (max-width: 1480px) {
+    .book-grid {column-gap: 20px}
+    .book-view-header {min-height: 96px}
   }
-  .book-empty h3 {
-    margin: 0;
-    color: var(--kit-foreground);
-    font: 500 14px / 1.5 var(--kit-font);
+  @media (max-width: 1270px) {
+    .book-grid {grid-template-columns: repeat(4, minmax(0, 1fr))}
   }
-  .book-view-list .book-grid {
-    grid-template-columns: repeat(2, minmax(0, 1fr));
-    gap: 0 20px;
+  @media (max-width: 1220px) and (min-width: 781px), (max-width: 370px) {
+    .book-current > span {display: none}
   }
-  .book-view-list .book-card {
-    --book-card-radius: 8px;
-    display: grid;
-    grid-template-columns: minmax(0, 1fr) 44px;
-    align-items: center;
-    overflow: visible;
-    border: 0;
-    border-bottom: 1px solid var(--kit-border);
-    box-shadow: none;
-  }
-  .book-view-list .book-card:hover {
-    background: var(--kit-muted);
-  }
-  .book-view-list .book-game-link {
-    display: grid;
-    grid-template-columns: 56px minmax(0, 1fr);
-    align-items: center;
-    gap: 12px;
-    min-height: 89px;
-    padding: 12px 10px;
-  }
-  .book-view-list .book-game-link .book-art {
-    width: 56px;
-    height: 56px;
-    border-radius: 5px;
-    aspect-ratio: 1;
-  }
-  .book-view-list .book-game-link .book-identity {
-    gap: 3px;
-    padding: 0;
-  }
-  .book-view-list .book-game-link .book-identity strong {
-    font-size: 13px;
-  }
-  .book-view-list .book-favorite.ui-kit-button {
-    position: static;
-  }
-  .book-view-list .book-favorite::before {
-    display: none;
-  }
-  @container (max-width: 720px) {
-    .book-grid {
-      grid-template-columns: repeat(3, minmax(0, 1fr));
-    }
-  }
-  @container (max-width: 560px) {
-    .book-grid {
-      --book-grid-column-gap: 12px;
-      grid-template-columns: repeat(2, minmax(0, 1fr));
-      row-gap: 16px;
-    }
-    .book-view-list .book-grid {
-      grid-template-columns: minmax(0, 1fr);
-    }
-  }
-  @media (width > 780px) {
-    .book-view-covers .book-grid {
-      --cover-max-columns: 5;
-      --cover-capped-track: calc((100% - (var(--cover-max-columns) - 1) * var(--book-grid-column-gap)) / var(--cover-max-columns));
-      grid-template-columns: repeat(auto-fill, minmax(clamp(154px, var(--cover-capped-track), 100%), 1fr));
-    }
+  @media (max-width: 1060px) {
+    .book-grid {grid-template-columns: repeat(3, minmax(0, 1fr))}
   }
   @media (max-width: 780px) {
-    html[data-ui-home] .book-library {
-      display: block;
-      padding: 16px 16px 0;
-    }
-    .book-content {
-      padding: 0;
-    }
-    .book-sidebar {
-      display: none;
-    }
-    .book-recent {
-      margin-bottom: 22px;
-    }
-    .book-recent > .book-section-heading {
-      margin-block-end: 16px;
-    }
+    html[data-ui-home] .book-library {display: block}
+    .book-content {padding-block: 0}
+    .book-view-header {gap: 10px; min-height: 75px}
+    .book-section-heading {font-size: clamp(24px, 6.6vw, 32px)}
+    .book-current {gap: 10px; flex: 1}
+    .book-current > span {font-size: 12px; translate: 0 2px}
+    .book-recent {padding-block-start: 22px; margin-bottom: 5px}
     .book-recent-games {
-      display: grid;
-      grid-auto-flow: column;
-      grid-auto-columns: calc((100% - 36px) / 4);
-      gap: 12px;
+      margin: 1px -10px -14px;
+      padding: 14px 12px;
       scrollbar-width: none;
+      gap: 0;
     }
     .book-recent-games article {
-      min-width: 0;
+      flex: 0 0 22.8%;
+      max-width: 144px;
+      transform: rotate(-3deg) translateY(-1px);
     }
-    .book-recent-link {
-      position: relative;
-      width: 100%;
-      aspect-ratio: 1;
-      min-height: 0;
-      padding: 0;
-      border: 0;
-      border-radius: 6px;
-      overflow: hidden;
-    }
-    .book-recent-link .book-art {
-      width: 100%;
-      height: 100%;
-      border-radius: 6px;
-    }
-    .book-recent-link .book-identity {
-      position: absolute;
-      width: 1px;
-      height: 1px;
-      padding: 0;
-      overflow: hidden;
-      clip-path: inset(50%);
-      white-space: nowrap;
-    }
-    .book-section-heading {
-      font-size: 17px;
-    }
-    .book-view-header {
-      align-items: start;
-      flex-direction: column;
-      gap: 8px;
-      margin-bottom: 8px;
-    }
-    .book-view-header > .book-tools {
-      width: 100%;
-    }
-    .book-current > span {
-      position: absolute;
-      width: 1px;
-      height: 1px;
-      overflow: hidden;
-      clip-path: inset(50%);
-    }
-    .book-view-header .book-sort {
-      flex: 1;
-    }
-    .book-compact-categories {
-      display: block;
-      width: 100%;
-      min-width: 0;
-    }
-    .book-compact-categories .book-categories {
-      display: flex;
-      gap: 4px;
-      overflow-x: auto;
-      overscroll-behavior-x: contain;
-      scrollbar-width: none;
-    }
-    .book-view-covers .book-grid {
-      --book-grid-column-gap: 10px;
-      row-gap: 16px;
-    }
-    .book-view-covers .book-card {
-      --book-card-radius: 6px;
-      border: 0;
-    }
-    .book-view-covers .book-card .book-art {
-      border-radius: var(--book-card-radius);
-    }
-    .book-view-covers .book-card .book-identity {
-      min-height: 44px;
-      justify-content: center;
-      padding-block: 4px;
-      padding-inline: 10px 44px;
-    }
-    .book-view-covers .book-card .book-title-line {
-      align-items: baseline;
-      gap: 4px;
-    }
-    .book-view-covers .book-card .book-identity strong {
-      font-size: 15px;
-      font-weight: 500;
-    }
-    .book-view-covers .book-card .book-work-number {
-      font-size: 11px;
-    }
-    .book-view-covers .book-card .book-identity > span:not(.book-title-line) {
-      display: none;
-    }
+    .book-recent-games article:nth-child(even) {transform: rotate(3deg) translateY(1px)}
+    .book-recent-games article + article {margin-inline-start: -3.5%}
+    .book-recent-games article:has(:focus-visible) {z-index: 1}
+    .book-recent-link .book-art {width: 100%}
+    .book-recent-link .book-identity {display: none}
+    .book-grid {gap: 19px 4.8vw}
+    .book-card {scroll-margin-block-end: calc(87px + var(--launcher-bottom-padding))}
+    .book-view-covers .book-card .book-identity {margin: 10px 0 0; padding-block: 0; min-height: 24px}
+    .book-title-line {gap: 6px}
+    .book-view-covers .book-card .book-title-line strong {font-size: clamp(14px, 4vw, 17px)}
   }
+  @media (max-width: 630px) {
+    .book-grid {grid-template-columns: repeat(2, minmax(0, 1fr))}
+  }
+}
+
+/* Override the utility layer only for the library's button and menu geometry. */
+.book-sidebar-footer {
+  position: absolute;
+  right: 19px;
+  bottom: 12px;
 }
 .book-sidebar-footer-link.ui-kit-button {
-  width: 100%;
-  min-height: 50px;
-  gap: 10px;
-  padding-inline: var(--book-sidebar-inline-inset);
-  border: 0;
-  border-radius: 0;
-  color: var(--kit-foreground);
-  font: 400 14px / 1.25 var(--kit-font);
+  position: relative;
+  width: 44px;
+  height: 44px;
+  padding: 0;
+  border-radius: 50%;
+  background: var(--book-popover);
+  color: var(--book-soft);
+  box-shadow: 0 2px 7px #190d091a, inset 0 0 0 2px var(--book-popover), inset 0 0 0 3px var(--book-rule);
 }
-.book-sidebar-footer-link.ui-kit-button > span {
-  color: var(--kit-muted-foreground);
+.book-sidebar-footer-link.ui-kit-button:hover {color: var(--book-active)}
+.book-sidebar-footer-link.ui-kit-button svg {width: 22px; height: 22px; stroke-width: 1.7}
+.book-sidebar-footer-link:has(.book-sidebar-footer-progress) > svg {display: none}
+@media (max-width: 780px) {
+  .book-sidebar-footer-link.ui-kit-button {
+    position: fixed;
+    z-index: var(--ui-layer-floating);
+    left: max(var(--ui-safe-left), clamp(6px, 18vw - 52px, 20px));
+    bottom: calc(23px + var(--ui-safe-bottom));
+  }
+  body:is(.player-active, .mp-room-active, .library-tools-open) > .book-sidebar-footer-link {display: none}
 }
 .book-sidebar-footer-progress {
-  flex: none;
-  margin-inline-start: auto;
-  font-size: 12px;
+  display: inline-flex;
+  font: 600 12px/1 var(--kit-font);
   font-variant-numeric: tabular-nums;
+  color: var(--book-active);
 }
-.book-sidebar-footer-link.ui-kit-button > svg {
-  width: 26px;
-  height: 26px;
-  padding: 4px;
-  box-sizing: border-box;
-  border-radius: 5px;
-  background: var(--kit-secondary);
-}
-.book-sidebar-footer-link.ui-kit-button:focus-visible {
-  outline: 2px solid var(--kit-ring);
-  outline-offset: -2px;
-  box-shadow: none;
-}
-.book-category-games .book-rail-game {
-  display: grid;
-  grid-template-columns: 32px minmax(0, 1fr);
-  align-items: center;
-  gap: 8px;
-  width: 100%;
-  height: auto;
-  min-block-size: var(--book-rail-game-height, 42px);
-  padding: 4px 6px;
-  border: 0;
-  border-radius: 6px;
-  color: var(--kit-muted-foreground);
-  font-size: 12px;
-  font-weight: 400;
-  text-align: start;
-  text-decoration: none;
-  transition:
-    background-color var(--ui-feedback-duration) var(--ui-feedback-easing),
-    color var(--ui-feedback-duration) var(--ui-feedback-easing);
-}
-.book-category-games .book-rail-game:is(:hover, :focus-visible, [aria-current="page"], [aria-pressed="true"]) {
-  background: var(--kit-accent);
-  color: var(--kit-foreground);
-}
-.book-category-games .book-rail-game:focus-visible {
-  box-shadow: none;
-  outline: 2px solid var(--kit-ring);
-  outline-offset: -2px;
-}
-.book-category-games .book-favorite.ui-kit-button {
-  position: absolute;
-  inset-block-start: 0;
-  inset-inline-end: 0;
-  width: 24px;
-  height: 22px;
-  min-height: 0;
-  padding: 0;
-  color: var(--kit-muted-foreground);
-}
-.book-category-games .book-favorite svg {
-  width: 14px;
-  height: 14px;
-}
-.book-category-disclosure svg {
-  transition: rotate var(--ui-surface-duration) var(--ui-surface-easing);
-}
-.book-category-disclosure svg[data-expanded="true"] {
-  rotate: 90deg;
-}
-@media (max-width: 780px) {
-  .book-compact-categories .book-categories > div {
-    flex: none;
-  }
-  .book-compact-categories .book-category {
-    background-color: var(--book-category-surface);
-  }
-  .book-compact-categories .book-category-choice {
-    width: auto;
-    min-height: 44px;
-    grid-template-columns: 16px max-content auto;
-    padding-inline: 9px;
-    gap: 0;
-    white-space: nowrap;
-  }
-  .book-compact-categories .book-category-choice > span {
-    margin-inline-start: 6px;
-  }
-  .book-compact-categories .book-category-count {
-    max-inline-size: 4ch;
-    opacity: 1;
-    overflow: hidden;
-    transition:
-      max-inline-size var(--ui-surface-duration) var(--ui-surface-easing),
-      opacity var(--ui-surface-duration) var(--ui-surface-easing);
-  }
-  .book-compact-categories .book-category-count > span {
-    display: block;
-    padding-inline-start: 6px;
-  }
-  .book-compact-categories .book-category-count[aria-hidden="true"] {
-    max-inline-size: 0;
-    opacity: 0;
-  }
-  .book-view-covers .book-card .book-favorite {
-    inset: auto 0 0 auto;
-    width: 44px;
-    height: 44px;
-    color: var(--kit-muted-foreground);
-  }
-  .book-view-covers .book-card .book-favorite:before {
-    content: none;
-  }
-}
-@media (prefers-reduced-motion: reduce) {
-  .book-recent-link,
-  .book-recent-link :is(.book-art, .book-identity),
-  .book-recent-link .book-art > :is(img, .book-cover-fallback) {
-    transition: none;
-    translate: none !important;
-    transform: none !important;
-  }
-}
-.less-motion .book-recent-link,
-.less-motion .book-recent-link :is(.book-art, .book-identity),
-.less-motion .book-recent-link .book-art > :is(img, .book-cover-fallback) {
-  transition: none;
-  translate: none !important;
-  transform: none !important;
-}
-.book-favorite.ui-kit-button:is(:hover, [aria-pressed="true"]) {
-  background: transparent;
-  border-color: transparent;
-}
-.book-favorite.ui-kit-button[aria-pressed="true"] {
-  color: var(--kit-warning);
-}
-.book-view-switch .ui-kit-choice[data-state="on"] {
-  background: var(--kit-accent);
-  box-shadow: none;
-}
-.book-category-row {
-  transition: background-color var(--ui-surface-duration) var(--ui-surface-easing);
-}
-.book-category-row[data-single-action]:hover,
-.book-category-row:not([data-single-action]) > :is(.book-category-choice, .book-category-disclosure):not(:disabled):hover {
-  background-color: color-mix(in srgb, var(--kit-foreground) 8%, transparent);
-}
-.book-category-row > :is(.book-category-choice, .book-category-disclosure) {
-  border: 0;
-  border-radius: 0;
-  background: transparent;
-  box-shadow: none;
-}
-.book-category-row > .book-category-choice {
-  display: grid;
-  grid-template-columns: 16px minmax(0, 1fr) auto;
-  justify-items: start;
-  gap: 8px;
-  width: 100%;
-  min-height: 38px;
-  padding-inline: 10px 5px;
-  font-size: 13px;
-  text-align: start;
-}
-.book-category-row[data-single-action] > .book-category-choice {
-  grid-column: 1 / -1;
-  padding-inline-end: calc(var(--book-rail-action-size) + 5px);
-}
-.book-category-row[data-single-action] > .book-category-disclosure {
-  position: absolute;
-  inset-block: 0;
-  inset-inline-end: 0;
-  pointer-events: none;
-}
-.book-category-row > .book-category-disclosure {
-  display: grid;
-  place-items: center;
-  width: var(--book-rail-action-size);
-  height: 100%;
-  padding: 0;
-  color: var(--kit-muted-foreground);
-}
-.book-category-row > button.book-category-disclosure {
-  position: relative;
-}
-.book-category-row > button.book-category-disclosure::before {
+.book-sidebar-footer-progress[data-percent]::before {
   content: '';
   position: absolute;
-  inset-block: 8px;
-  inset-inline-start: 0;
-  border-inline-start: 1px solid var(--kit-control-border);
+  inset: 0;
+  border-radius: 50%;
+  background: conic-gradient(currentColor var(--download-progress), transparent 0);
+  mask: radial-gradient(closest-side, transparent calc(100% - 3px), black calc(100% - 2px));
 }
-.book-category-row > button.book-category-disclosure:focus-visible {
-  outline: 2px solid var(--kit-ring);
-  outline-offset: -2px;
+
+.book-tools.ui-toolbar {margin-inline-start: auto; gap: 19px; --toolbar-height: 40px}
+.book-tools .book-view-switch {gap: inherit}
+.book-view-switch .ui-kit-choice,
+.book-tools.ui-toolbar > button {
+  padding: 0;
+  border: 0;
+  border-radius: 0;
+  color: var(--book-soft);
+  background: transparent;
+  box-shadow: none;
+  min-height: var(--toolbar-height);
+  font: 550 14px/1.35 var(--book-serif);
 }
-.book-category-row > .book-category-disclosure svg {
-  width: 16px;
-  height: 16px;
+.book-view-switch .ui-kit-choice svg {width: 17px; height: 17px; stroke-width: 1.7}
+.book-view-switch .ui-kit-choice[aria-pressed="true"] {font-weight: 650; color: var(--book-active)}
+.book-tools.ui-toolbar > button:is(:hover, [aria-expanded="true"]):not(:disabled),
+.book-view-switch .ui-kit-choice:hover {
+  color: var(--book-active);
+  background: transparent;
 }
-.book-category-row > .book-category-choice > span {
-  overflow: hidden;
-  text-overflow: ellipsis;
-  white-space: nowrap;
+.book-view-switch .ui-kit-choice:focus-visible {outline: 2px solid var(--kit-ring); outline-offset: 2px}
+.book-tools.ui-toolbar > .book-sort {
+  position: relative;
+  color: var(--book-ink);
+  padding-inline-start: 23px;
+  gap: 18px;
 }
-.book-category-row > .book-category-choice:focus-visible {
-  outline: none;
+.book-tools .book-sort::before {
+  content: "";
+  position: absolute;
+  left: 0;
+  height: 19px;
+  border-left: 1px solid var(--book-rule);
 }
-.book-category-row[data-single-action]:has(> .book-category-choice:focus-visible),
-.book-category-row:not([data-single-action]) > .book-category-choice:focus-visible {
-  outline: 1px solid var(--kit-ring);
-  outline-offset: -1px;
+.book-tools.ui-toolbar > .book-sort svg {width: 15px; height: 15px}
+.book-categories.ui-menu,
+.book-sort-menu.ui-kit-select-content {
+  background: var(--book-popover);
+  color: var(--book-ink);
+  border: 0;
+  border-radius: 12px;
+  padding: 10px;
+  box-shadow: 0 8px 28px #20131226;
 }
-@media (min-width: 781px) {
-  :is(.book-recent-link, .book-category-games .book-rail-game)
-    > :is(.book-art, .book-identity, .book-category-game-cover, .book-category-game-identity) {
-    transition: translate var(--ui-micro-duration) var(--ui-micro-easing);
-  }
-  :is(.book-recent-link, .book-category-games .book-rail-game):focus-visible
-    > :is(.book-art, .book-identity, .book-category-game-cover, .book-category-game-identity) {
-    translate: var(--ui-micro-nudge) 0;
-  }
+.book-categories .book-menu-heading {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  padding-inline-start: 9px;
+  color: var(--book-title);
+  font: 400 20px/1.2 var(--book-display);
 }
-@media (min-width: 781px) and (hover: hover) and (pointer: fine) {
-  :is(.book-recent-link:hover, .book-category-games li:hover > .book-rail-game)
-    > :is(.book-art, .book-identity, .book-category-game-cover, .book-category-game-identity) {
-    translate: var(--ui-micro-nudge) 0;
-  }
-  .book-category-games li:hover > .book-rail-game {
-    background: var(--kit-accent);
-    color: var(--kit-foreground);
-  }
+.book-menu-heading button {width: 44px; height: 44px; padding: 0; display: grid; place-items: center; border: 0; background: none; cursor: pointer}
+.book-menu-heading svg {width: 16px; height: 16px; color: var(--book-soft)}
+.book-sort-menu .ui-select-item {font-family: var(--book-serif)}
+.book-categories.ui-menu {width: min(250px, calc(100vw - 24px)); max-height: var(--available-height, 75dvh); overflow-y: auto}
+.book-sort-menu .ui-select-item[aria-selected="true"] {color: var(--book-active)}
+
+.book-work-actions.ui-menu {min-width: 160px; padding: 6px; border: 0; background: var(--book-popover)}
+.book-work-actions .ui-menu-item {gap: 10px; color: var(--book-ink); font: 550 14px/1.5 var(--book-serif)}
+.book-work-actions .ui-menu-item[data-highlighted] {color: var(--book-active); background: var(--book-wash)}
+@media (max-width: 1220px) {
+  .book-tools.ui-toolbar > .book-sort {padding-inline-start: 16px; gap: 10px}
 }
-@media (prefers-reduced-motion: reduce) {
-  .book-category-row,
-  .book-category-games .book-rail-game {
-    transition: none;
-  }
-  :is(.book-recent-link, .book-category-games .book-rail-game)
-    > :is(.book-art, .book-identity, .book-category-game-cover, .book-category-game-identity) {
-    transition: none;
-    translate: none !important;
-  }
+@media (max-width: 1060px) {
+  .book-tools.ui-toolbar {gap: 10px}
+  .book-tools.ui-toolbar > .book-sort {padding-inline-start: 12px; gap: 6px; font-size: 13px}
 }
-.less-motion :is(.book-category-row, .book-category-games .book-rail-game) {
-  transition: none;
-}
-.less-motion
-  :is(.book-recent-link, .book-category-games .book-rail-game)
-  > :is(.book-art, .book-identity, .book-category-game-cover, .book-category-game-identity) {
-  transition: none;
-  translate: none !important;
-}
-@media (prefers-reduced-motion: reduce) {
-  .book-category-disclosure svg {
-    transition: none;
-  }
-}
-.less-motion .book-category-disclosure svg {
-  transition: none;
-}
-@media (hover: hover) and (pointer: fine) {
-  .book-card:hover {
-    z-index: 1;
-    transform: translateY(calc(-1 * var(--ui-micro-nudge)));
-    box-shadow: 0 8px 22px #00000024;
-  }
-}
-.book-card:has(.book-game-link:focus-visible) {
-  z-index: 1;
-  box-shadow: 0 8px 22px #00000024;
+@media (max-width: 780px), (pointer: coarse) {
+  .book-tools.ui-toolbar {--toolbar-height: 44px}
 }
 @media (max-width: 780px) {
-  .book-view-covers .book-card:is(:hover, :has(.book-game-link:focus-visible)) {
-    transform: none;
-    box-shadow: none;
+  .book-tools.ui-toolbar {gap: 0; margin-inline-end: -10px}
+  .book-tools.ui-toolbar > :is(.book-sort, .book-flip-view) {
+    width: 44px;
+    padding: 0;
+    justify-content: center;
+    color: var(--book-soft);
   }
-  .book-view-covers .book-game-link:focus-visible .book-art {
-    outline: 2px solid var(--kit-ring);
-    outline-offset: -2px;
+  .book-tools .book-sort::before, .book-tools .book-sort svg:last-child {display: none}
+  .book-tools.ui-toolbar > :is(.book-sort, .book-flip-view) svg {width: 19px; height: 19px}
+  .book-category-menu.ui-kit-button {
+    max-width: 100%;
+    height: auto;
+    background: transparent;
+    padding: 0;
+    color: inherit;
+    font: inherit;
+    letter-spacing: inherit;
+    gap: 6px;
+    white-space: normal;
+    text-align: start;
   }
-}
-@media (prefers-reduced-motion: reduce) {
-  .book-compact-categories .book-category-count {
-    transition: none;
-  }
-}
-.less-motion .book-compact-categories .book-category-count {
-  transition: none;
-}
-@media (prefers-reduced-motion: reduce) {
-  .book-card {
-    transition: none !important;
-    transform: none !important;
-  }
-}
-.less-motion .book-card {
-  transition: none !important;
-  transform: none !important;
+  .book-category-menu.ui-kit-button svg {width: 17px; height: 17px; color: var(--book-soft)}
 }

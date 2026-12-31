@@ -126,9 +126,6 @@ function ProfileBody({remote,owner,panel,viewer,viewerLoading,readLocalSaves,clo
     load();window.addEventListener('cloud-save-change',load);
     return()=>{current?.abort();window.removeEventListener('cloud-save-change',load);};
   },[remote.username,showSaveStatistics,owner]);
-  const country = remote.regionCode === 'TW' || remote.countryCode === 'TW' ? 'CN' : remote.countryCode;
-  const countryName = country && /^[A-Z]{2}$/.test(country)
-    ? new Intl.DisplayNames('en', {type:'region'}).of(country) : undefined;
   const visitor = !owner;
   const characterPreview = import.meta.env?.DEV && remote.characterRatingPreview === true;
   const profileHref = location.pathname + location.search;
@@ -147,15 +144,18 @@ function ProfileBody({remote,owner,panel,viewer,viewerLoading,readLocalSaves,clo
     panel={panel} readLocalSaves={readLocalSaves} cloudSync={cloudSync}
     onSave={(next,visibility) => {if (remote.reviewPending === undefined) setLegacySaved({source:remote,profile:next,display:visibility});}}/></Suspense>;
   const actionButtons = owner ? <>
-    <Button variant="outline" size="sm" asChild>
-      <AppLink href={profileHref + '#game-settings'} rememberEntry><CloudCheck aria-hidden="true"/>{t('cloudSave.title')}</AppLink>
+    <Button variant="outline" size="sm"
+      render={<AppLink href={profileHref + '#game-settings'} rememberEntry/>}>
+      <CloudCheck aria-hidden="true"/>{t('cloudSave.title')}
     </Button>
-    <BookButton variant="action" size="sm" asChild>
-      <AppLink href={profileHref + '#edit'} rememberEntry><Pencil aria-hidden="true"/>{t('profile.edit')}</AppLink>
+    <BookButton variant="action" size="sm"
+      render={<AppLink href={profileHref + '#edit'} rememberEntry/>}>
+      <Pencil aria-hidden="true"/>{t('profile.edit')}
     </BookButton>
   </> : !characterPreview && !viewerLoading ? <>
-    {viewer && <Button variant="outline" size="sm" asChild>
-      <AppLink href={messagesHref + '&' + new URLSearchParams({to: remote.username})} rememberEntry><MessageCircle aria-hidden="true"/>{t('messages.contact')}</AppLink>
+    {viewer && <Button variant="outline" size="sm"
+      render={<AppLink href={messagesHref + '&' + new URLSearchParams({to: remote.username})} rememberEntry/>}>
+      <MessageCircle aria-hidden="true"/>{t('messages.contact')}
     </Button>}
     <SocialFollowControl username={remote.username}/>
   </> : null;
@@ -166,18 +166,15 @@ function ProfileBody({remote,owner,panel,viewer,viewerLoading,readLocalSaves,clo
       <div className="profile-identity">
         {visitor ? <UiButton variant="unstyled" type="button" className="profile-avatar" disabled>
           <AccountAvatar src={local ? profile.avatar : remote.media?.avatar || profile.avatar} alt={t('profile.avatar.alt')}/>
-        </UiButton> : <UiButton variant="unstyled" asChild className="profile-avatar">
-          <AppLink href={profileHref + '#edit'} rememberEntry aria-label={t('profile.avatar.change')}>
-            <AccountAvatar src={local ? profile.avatar : remote.media?.avatar || profile.avatar} alt={t('profile.avatar.alt')}/>
-          </AppLink>
+        </UiButton> : <UiButton variant="unstyled" className="profile-avatar"
+          render={<AppLink href={profileHref + '#edit'} rememberEntry aria-label={t('profile.avatar.change')}/>}>
+          <AccountAvatar src={local ? profile.avatar : remote.media?.avatar || profile.avatar} alt={t('profile.avatar.alt')}/>
         </UiButton>}
         <div className="profile-name">
           <h1 id="profile-name" tabIndex={-1}><OverflowText>{profile.name || t('profile.name.missing')}</OverflowText></h1>
           <div className="profile-name-meta">
             <span className="profile-username">@{remote.username}</span>
-            {country && countryName && <span className="profile-country" lang="en">
-              <CountryFlag code={country}/>{countryName}
-            </span>}
+            <CountryFlag player={remote} withName className="profile-country"/>
           </div>
         </div>
         <div className="profile-actions">

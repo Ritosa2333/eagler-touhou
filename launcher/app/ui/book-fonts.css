@@ -1,0 +1,28 @@
+@font-face {
+  font-family: 'Book Display';
+  src: url('./book-fonts/display.woff2') format('woff2');
+  font-weight: 400;
+  font-display: swap;
+}
+
+@font-face {
+  font-family: 'Book Serif';
+  src: url('./book-fonts/serif.woff2') format('woff2');
+  font-weight: 200 900;
+  font-display: swap;
+}
+
+@font-face {
+  font-family: 'Book Latin';
+  src: url('./book-fonts/latin.woff2') format('woff2');
+  font-style: italic;
+  font-weight: 400;
+  font-display: swap;
+}
+
+:root {
+  --book-nickname: "Songti SC",STSong,SimSun,"Noto Serif CJK SC","Noto Serif SC","Yu Mincho","Hiragino Mincho ProN",serif;
+  --book-serif: 'Book Serif', 'Noto Serif SC', 'Songti SC', SimSun, 'Yu Mincho', serif;
+  --book-display: 'Book Display', var(--book-serif);
+  --book-latin: 'Book Latin', Georgia, var(--book-serif);
+}

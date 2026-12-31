@@ -145,7 +145,7 @@ test('field labels activate the linked switch and describe it while hidden/disab
   assert.equal(button.getAttribute('aria-describedby'), 'thirdHint'); assert.equal(button.title, 'Capability reason');
   await act(()=>row.querySelector('label').click()); assert.deepEqual(changes, [true]);
   await update({disabled: true, checked: true, hidden: true}); assert.equal(n('#thirdSwitch'), button); assert.equal(row.hidden, true);
-  assert.equal(button.getAttribute('aria-checked'), 'true'); assert.ok(button.classList.contains('ui-switch')); assert.equal(button.dataset.state,'checked'); await act(()=>button.click()); assert.deepEqual(changes, [true]);
+  assert.equal(button.getAttribute('aria-checked'), 'true'); assert.ok(button.classList.contains('ui-switch')); assert.ok(button.hasAttribute('data-checked')); await act(()=>button.click()); assert.deepEqual(changes, [true]);
   await render(React.createElement(owners.OptionRow, {className: 'item', label: 'Plain', control: React.createElement('button', {type: 'button'}, 'Control')}));
   assert.equal(env.document.querySelector('[data-slot="field-description"]'), null); assert.equal(n('[data-slot="field-label"]').textContent, 'Plain');
 });

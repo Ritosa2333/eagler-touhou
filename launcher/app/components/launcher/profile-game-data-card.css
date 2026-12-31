@@ -1,17 +1,19 @@
 @layer components {
   .profile-game-data-card {background:var(--book-reading-surface);border-radius:10px;padding:clamp(8px,1.5vw,16px)}
   .profile-game-data-heading {display:flex;flex-wrap:wrap;align-items:center;justify-content:space-between;gap:8px;margin-bottom:14px}
-  .profile-game-data-heading > h2 {margin:0;font-size:16px;font-weight:500}
-  .profile-game-data-switch {display:inline-flex;flex-wrap:wrap;max-inline-size:100%;gap:3px;padding:3px;border:1px solid var(--kit-border);border-radius:8px;background:var(--kit-card)}
-  .profile-game-data-switch .ui-kit-choice {gap:7px;min-height:31px;padding:3px 9px;font-size:13px;font-weight:450;white-space:nowrap}
-  .profile-game-data-switch .ui-kit-choice svg,.profile-game-data-switch img {width:18px;height:18px}
+  .profile-game-data-heading > h2 {margin:0;font:400 24px/1.3 var(--book-display);color:var(--book-title)}
+  .profile-game-data-switch {display:inline-flex;flex-wrap:wrap;max-inline-size:100%;gap:3px}
   .profile-game-data-switch img {display:block;object-fit:cover;border-radius:4px}
-  .profile-game-data-body > .profile-loading-panel {margin:0;background:transparent}
+  .profile-game-data-body > .profile-loading-panel {margin:0;border:0;background:transparent}
 }
-.profile-game-data-switch [data-state="on"] {
-  background:color-mix(in srgb,var(--kit-brand) 16%,var(--kit-card));
-  color:var(--kit-brand);
-}
+.profile-game-data-switch .ui-kit-choice {gap:7px;min-height:36px;padding:4px 10px;font:600 14px/1.4 var(--book-serif);white-space:nowrap}
+.profile-game-data-switch :is(svg,img) {width:20px;height:20px}
+.profile-game-data-switch [data-pressed] {background:var(--book-wash);color:var(--book-active)}
 @media (max-width:780px) {
+  .profile-game-data-heading > h2 {font-size:20px}
+  .profile-game-data-switch {gap:2px}
+  .profile-game-data-switch .ui-kit-choice {width:44px;height:44px;padding:0}
+  .profile-game-data-switch :is(svg,img) {width:26px;height:26px}
+  .profile-game-data-switch .ui-kit-choice > span {display:none}
   .profile-game-data-card[data-game-data-view="th09"]:has([data-character-page]) > header {display:none}
 }

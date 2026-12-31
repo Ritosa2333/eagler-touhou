@@ -178,7 +178,7 @@ test('real settings, Player and main-only dialog controls escape lobby focus and
 
 });
 
-test('Radix portal hosts follow native top layers and fullscreen ownership', async () => {
+test('Base UI portal hosts follow native top layers and fullscreen ownership', async () => {
   await mount({lessMotion: true});
   const select = n('#settingsSelect');
   assert.equal(api.uiPortalHost(select), n('#lobbyOptionsDialog'));

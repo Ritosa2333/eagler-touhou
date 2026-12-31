@@ -29,7 +29,7 @@ function applyTheme(value: 'light' | 'dark', animate: boolean) {
     pendingTheme = undefined;
   };
   const reduced = window.matchMedia?.('(prefers-reduced-motion: reduce)').matches || document.body.classList.contains('less-motion');
-  if (!animate || reduced || typeof document.startViewTransition !== 'function') {
+  if (!animate || document.hidden || reduced || typeof document.startViewTransition !== 'function') {
     root.classList.remove('ui-theme-changing');
     commit();
     return;
@@ -37,20 +37,20 @@ function applyTheme(value: 'light' | 'dark', animate: boolean) {
   root.classList.add('ui-theme-changing');
   themeTransitionTimer = window.setTimeout(() => {
     if (serial !== themeChangeSerial) return;
+    if (document.hidden) {commit(); root.classList.remove('ui-theme-changing'); return;}
     let transition: ViewTransition;
     try {transition = document.startViewTransition(commit);}
     catch {commit(); root.classList.remove('ui-theme-changing'); return;}
     themeTransition = transition;
+    // Switching tabs or choosing another theme can skip the animation after capture starts.
+    void transition.ready.catch(() => {});
     void transition.finished.finally(() => {
       if (serial === themeChangeSerial) {root.classList.remove('ui-theme-changing'); themeTransition = undefined;}
     }).catch(() => {});
   }, 180);
 }
 
-export function BookThemeToggle({interactive = true, row = false, tooltip = false, rowLabel, inlineChoices = false, surfaces, textLabel}: {
-  interactive?: boolean; row?: boolean; tooltip?: boolean; rowLabel?: string; inlineChoices?: boolean; surfaces?: readonly BackgroundSurface[]; textLabel?: string;
-}) {
-  const {locale, t} = useLocale();
+export function useBookTheme() {
   const [dark, setDark] = useState(true);
   const [open, setOpen] = useSurfaceLayerState<boolean>('background-settings', false);
   const trigger = useRef<HTMLButtonElement>(null);
@@ -64,7 +64,6 @@ export function BookThemeToggle({interactive = true, row = false, tooltip = fals
     refresh(); window.addEventListener('storage', refresh); window.addEventListener(BOOK_PREFERENCES_EVENT, refresh);
     return () => {window.removeEventListener('storage', refresh); window.removeEventListener(BOOK_PREFERENCES_EVENT, refresh);};
   }, []);
-  const label = rowLabel ?? (inlineChoices ? t('nav.themeBackground') : locale === 'zh-CN' ? '主题设置' : locale === 'ja' ? 'テーマ設定' : 'Theme settings');
   const changeTheme = (value: 'light' | 'dark') => {
     if ((value === 'dark') === dark) return;
     setDark(value === 'dark');
@@ -72,13 +71,23 @@ export function BookThemeToggle({interactive = true, row = false, tooltip = fals
     writeBookPreference('theme', value);
     if (trigger.current) impressTheme(trigger.current);
   };
+  return {open, setOpen, trigger, dark, ready, changeTheme};
+}
+
+export function BookThemeToggle({interactive = true, row = false, tooltip = false, rowLabel, inlineChoices = false, surfaces}: {
+  interactive?: boolean; row?: boolean; tooltip?: boolean; rowLabel?: string; inlineChoices?: boolean; surfaces?: readonly BackgroundSurface[];
+}) {
+  const {locale, t} = useLocale();
+  const {open, setOpen, trigger, dark, ready, changeTheme} = useBookTheme();
+  const label = rowLabel ?? (inlineChoices ? t('nav.themeBackground') : locale === 'zh-CN' ? '主题设置' : locale === 'ja' ? 'テーマ設定' : 'Theme settings');
   const icon = <NavigationIcon name={dark ? 'moon' : 'sun'}/>;
-  const button = <UiButton ref={trigger} type="button" variant="ghost" size={row ? "row" : textLabel ? "sm" : "icon"} className={row ? "settings-navigation-row masthead-overview-theme" : `masthead-action book-theme-toggle${textLabel ? " masthead-text-action" : " [&_svg]:size-5"}`} disabled={!interactive || !ready}
-    aria-label={label} aria-haspopup="dialog" onClick={() => setOpen(true)} title={tooltip || textLabel ? undefined : label}>
-    {row ? <SettingsRowContent icon={inlineChoices ? undefined : icon}>{label}</SettingsRowContent> : textLabel ? <span className="masthead-action-label">{textLabel}</span> : icon}
+  const button = <UiButton ref={trigger} type="button" variant="ghost" size={row ? "row" : "icon"}
+    className={row ? "settings-navigation-row" : "masthead-action book-theme-toggle [&_svg]:size-5"} disabled={!interactive || !ready}
+    aria-label={label} aria-haspopup="dialog" onClick={() => setOpen(true)} title={tooltip ? undefined : label}>
+    {row ? <SettingsRowContent icon={inlineChoices ? undefined : icon}>{label}</SettingsRowContent> : icon}
   </UiButton>;
   return <>{inlineChoices && <BaseThemeChoices dark={dark} onThemeChange={changeTheme}/>}
     {tooltip ? <MastheadTooltip label={label}>{button}</MastheadTooltip> : button}
-    <BackgroundSettings open={open} onOpenChange={setOpen} dark={dark} onThemeChange={changeTheme} surfaces={surfaces} showBase={!inlineChoices}/>
+    <BackgroundSettings originRef={trigger} open={open} onOpenChange={setOpen} dark={dark} onThemeChange={changeTheme} surfaces={surfaces} showBase={!inlineChoices}/>
   </>;
 }

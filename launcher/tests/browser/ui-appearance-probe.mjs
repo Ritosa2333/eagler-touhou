@@ -11,7 +11,11 @@ export function inspectUiAppearance() {
   const luminance = value => rgb(value).map(n=>n/255).map(n=>n<=.04045?n/12.92:((n+.055)/1.055)**2.4).reduce((sum,n,i)=>sum+n*[.2126,.7152,.0722][i],0);
   const surfaceColor = element => {
     const surfaces=[];
-    for(let parent=element;parent;parent=parent.parentElement)surfaces.push(style(parent).backgroundColor);
+    for(let parent=element;parent;parent=parent.parentElement){
+      // The library header paints its image and solid fallback on a separate layer.
+      if(parent.matches('.book-view-header'))surfaces.push(getComputedStyle(parent,'::before').backgroundColor);
+      surfaces.push(style(parent).backgroundColor);
+    }
     let result=light?[255,255,255]:[23,23,23];
     for(const color of surfaces.reverse()){
       const numbers=(color.match(/[\d.]+/g)||[]).map(Number),alpha=color==='transparent'?0:numbers[3]??1;
@@ -40,10 +44,11 @@ export function inspectUiAppearance() {
   }
   const category = document.querySelector('.book-sidebar nav button');
   if (category && visible(category) && innerWidth > 1050 && style(category).display !== 'grid') errors.push('category-layout');
-  for(const selected of document.querySelectorAll('.book-sidebar button:is([aria-pressed="true"],[aria-checked="true"]),.book-view-switch button:is([aria-pressed="true"],[aria-checked="true"])')){
-    if(visible(selected) && ['transparent','rgba(0, 0, 0, 0)'].includes(style(selected).backgroundColor))errors.push('selected-state-missing');
+  for(const selected of document.querySelectorAll(':is([data-book-category],[data-book-view]):is([aria-pressed="true"],[aria-checked="true"])')){
+    const surface=selected.closest('.book-category-row')??selected;
+    if(visible(selected) && ['transparent','rgba(0, 0, 0, 0)'].includes(style(surface).backgroundColor))errors.push('selected-state-missing');
   }
-  for(const tab of document.querySelectorAll('[role="tab"][data-state="active"]')){
+  for(const tab of document.querySelectorAll('[role="tab"][aria-selected="true"]')){
     if(!visible(tab))continue;
     const other=[...tab.closest('[role="tablist"]').querySelectorAll('[role="tab"]')].find(node=>node!==tab&&visible(node));
     if(other&&['backgroundColor','color','borderBottomColor','boxShadow','fontWeight'].every(property=>style(tab)[property]===style(other)[property]))errors.push('tab-selected-state-missing');
@@ -75,7 +80,7 @@ export function inspectUiAppearance() {
     '.input-binding-table th','.input-axis-threshold>span','.replay-file-summary>span','.replay-current p',
     '.mp-room-setting-title','.lobby-field>span','#mpRoomTitle','.mp-panel-head h3','.room-settings-group h3',
     '.room-setting-description','.mp-network-metric strong','.mp-network-result span','.mp-network-result output',
-    '.mp-network-group h3','.game-data-import-window p','.game-data-link-row','.apple-refresh-faq-item p',
+    '.mp-network-group h3','.game-install-dialog p','.install-resource-name strong','.install-resource-status','.apple-refresh-faq-item p',
     '.donation-scan-hint','.transfer-line span','.transfer-meta span','.startup-error-detail',
     '.guide-info-lead','.guide-info-note','.orientation-steps','.guide-key-row','.room-seat-status','.room-seat-network-label','.room-seat-network-value',
     '.spectator-duration-slot','.spectator-playback-meta','.spectator-round-mark',
@@ -85,10 +90,10 @@ export function inspectUiAppearance() {
   }));
   metrics.fieldMinimumContrast=fieldRatios.length?Math.min(...fieldRatios.map(item=>item.ratio)):null;
   for(const item of fieldRatios)if(item.ratio<4.5)errors.push('field-text-contrast:'+item.name);
-  for(const check of document.querySelectorAll('.ui-checkbox[data-state="checked"]')){
+  for(const check of document.querySelectorAll('.ui-checkbox[data-checked]')){
     if(visible(check)&&contrast(style(check).color,style(check).backgroundColor)<3)errors.push('checkbox-mark-contrast');
   }
-  for(const menu of document.querySelectorAll('.ui-menu,.ui-select-content')){
+  for(const menu of document.querySelectorAll(':is(.ui-menu,.ui-select-content,[data-slot="dropdown-menu-content"])[data-open]')){
     if(!visible(menu))continue;
     const box=menu.getBoundingClientRect();
     if(box.top<-.5||box.bottom>innerHeight+.5||box.left<-.5||box.right>innerWidth+.5)errors.push('menu-outside-viewport');

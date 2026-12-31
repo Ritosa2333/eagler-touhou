@@ -152,55 +152,40 @@ def check_populated_directory(page, base, cases):
             assert 0 <= header['gap'] <= 40, (width, height, header)
             if width <= 780:
                 assert header['width'] == 0 and header['height'] == 0, header
+            assert page.locator('.lobby-library').count() == 0
+            assert page.locator('.directory-bookmark-handle').is_visible() == (width <= 780)
+            assert page.locator('.lobby-game-sidebar').is_visible() == (width > 780)
+            if width <= 780:
+                page.locator('.lobby-extras-toggle').click()
+                page.locator('#lobbyNetworkCheck').wait_for()
+                page.locator('#refreshRooms').wait_for()
             layout = page.evaluate("""() => {
-                const box=node=>{const r=node.getBoundingClientRect();return {top:r.top,bottom:r.bottom,height:r.height,left:r.left,right:r.right};};
-                const library=document.querySelector('.lobby-library');
-                return {library:{width:library.clientWidth,scroll:library.scrollWidth},
-                  business:[...document.querySelectorAll('#createButton,#watchReplayButton,#codeButton')].map(box),
-                  games:box(library),
-                  countInside:!!document.querySelector('.lobby-list-surface #roomCount'),
-                  count:box(document.querySelector('#roomCount')),panel:box(document.querySelector('.lobby-list-surface')),
-                  refreshBorder:getComputedStyle(document.querySelector('#refreshRooms')).borderTopStyle};
+                const box = selector => document.querySelector(selector).getBoundingClientRect();
+                const tools = box('.lobby-room-tools'), rooms = box('.lobby-list-surface');
+                return {left:tools.left - rooms.left, right:tools.right - rooms.right,
+                    gap:rooms.top - tools.bottom, extras:tools.top - box('.lobby-support-links').bottom};
             }""")
-            assert layout['library']['scroll'] <= layout['library']['width'] + 1, layout
-            assert layout['countInside'], layout
-            assert abs(layout['count']['bottom'] - layout['panel']['bottom']) <= 2, layout
-            assert layout['refreshBorder'] == 'solid', layout
-            if width <= 844:
-                assert max(box['top'] for box in layout['business']) - min(box['top'] for box in layout['business']) < 1, layout
-                assert max(box['height'] for box in layout['business']) - min(box['height'] for box in layout['business']) < 1, layout
-            assert abs(layout['games']['left'] - layout['panel']['left']) < 1, layout
-            assert layout['games']['bottom'] <= layout['panel']['top'], layout
+            assert abs(layout['left']) < 1 and abs(layout['right']) < 1, layout
+            assert layout['gap'] >= 0 and layout['extras'] >= 0, layout
             cases.append({"viewport": [width, height], "theme": theme, "rows": rows})
             page.screenshot(path=str(OUTPUT / f"directory-{width}x{height}-{theme}.png"), full_page=True)
     page.set_viewport_size({"width": 390, "height": 844})
     page.goto(base + '/lobby.html')
-    th06_filter = page.locator('[data-lobby-toggle="th06mp"]')
-    th06_filter.click()
-    page.wait_for_function("document.querySelector('[data-lobby-toggle=\"th06mp\"]')?.getAttribute('aria-checked') === 'true'")
-    th09_filter = page.locator('[data-lobby-toggle="th09mp"]')
-    th09_filter.click()
-    page.wait_for_function("document.querySelector('[data-lobby-toggle=\"th09mp\"]')?.getAttribute('aria-checked') === 'true'")
-    page.wait_for_function("document.querySelectorAll('.lobby-room-row').length===2")
-    page.locator('.book-lobby-picker-trigger').click()
-    popup = page.get_by_role('menu', name='联机作品')
-    row_heights = popup.locator('.book-lobby-menu-row').evaluate_all('(nodes)=>nodes.map(node=>node.getBoundingClientRect().height)')
-    assert max(row_heights) - min(row_heights) < 1, row_heights
-    rail_order = page.locator('#lobbyGameRail [data-lobby-icon]').evaluate_all('(nodes)=>nodes.map(node=>node.dataset.lobbyIcon)')
-    menu_order = popup.locator('[data-lobby-product]').evaluate_all('(nodes)=>nodes.map(node=>node.dataset.lobbyProduct)')
-    assert rail_order == menu_order, (rail_order, menu_order)
-    popup.get_by_role('menuitemcheckbox', name='筛选 東方風神録', exact=True).click()
-    assert popup.is_visible(), 'Multiple selection must not close the work list'
-    page.wait_for_function("document.querySelectorAll('.lobby-room-row').length===3")
-    assert page.locator('[data-lobby-toggle][aria-checked="true"]').count() == 3
-    assert popup.locator('.book-lobby-menu-check[aria-checked="true"]').count() == 3
-    anchor, panel = page.locator('.book-lobby-picker-trigger').bounding_box(), popup.bounding_box()
-    assert panel['y'] >= anchor['y'] + anchor['height'] - 1
-    assert panel['x'] >= 0 and panel['x'] + panel['width'] <= 390
-    popup.press('Escape')
-    page.locator('#lobbyGameRail .book-lobby-all').click()
+    handle = page.locator('.directory-bookmark-handle')
+    popup = page.locator('.directory-bookmarks')
+    for work in ['th06mp', 'th09mp']:
+        handle.click()
+        popup.locator('[data-book-rail-product="' + work + '"]').click()
+        popup.wait_for(state='hidden')
+        page.wait_for_function("document.querySelectorAll('.lobby-room-row').length===1")
+        page.locator('.directory-block[data-work="' + work + '"]').wait_for()
+    handle.click()
+    popup.locator('[data-book-category="all"]').click()
+    popup.wait_for(state='hidden')
     page.wait_for_function("document.querySelectorAll('.lobby-room-row').length===5")
-    page.locator('[data-lobby-icon="th07mp"]').click()
+    page.locator('.book-room-filter-trigger').click()
+    page.locator('[data-room-facet="difficulty"][data-room-value="Easy"]').click()
+    page.keyboard.press('Escape')
     page.locator('#emptyState').wait_for()
     empty = page.evaluate("""() => {
         const rect=node=>{const r=node.getBoundingClientRect();return {top:r.top,bottom:r.bottom};};
@@ -217,10 +202,10 @@ def check_populated_directory(page, base, cases):
     dialog = page.locator('#roomDialog[open]')
     game_picker = dialog.locator('#gameSelect-trigger')
     game_picker.press('Enter')
-    product_menu = dialog.get_by_role('menu', name='作品')
-    choice = product_menu.locator('[data-product-choice="th09mp"]')
-    assert choice.locator('.book-lobby-cover').is_visible()
-    assert choice.locator('.book-lobby-subtitle').is_visible()
+    product_menu = dialog.locator('.book-product-menu')
+    choice = product_menu.locator('[data-book-rail-product="th09mp"]')
+    assert choice.locator('.book-rail-thumb img').is_visible()
+    assert choice.locator('.book-category-game-subtitle').is_visible()
     product_menu.press('Escape')
     product_menu.wait_for(state='hidden')
     assert dialog.is_visible()

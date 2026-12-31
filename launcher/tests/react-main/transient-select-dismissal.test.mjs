@@ -47,7 +47,13 @@ async function mount() {
   await act(() => render());
   fixture = {context,feedback,error}; return fixture;
 }
-async function openMenu() {await act(() => n('.mizuki-select-trigger').click()); const menu = n('.ui-select-content'); assert.equal(!menu.isConnected, false); return menu;}
+async function openMenu() {
+  await act(() => n('.mizuki-select-trigger').click());
+  return n('.ui-select-content[data-open]');
+}
+function menuIsOpen(menu) {
+  return menu.isConnected && menu.hasAttribute('data-open') && !menu.closest('[hidden],[inert]');
+}
 
 test('Default toast timers retain the native browser receiver through replacement and dismissal', () => {
   const originalSet = globalThis.setTimeout, originalClear = globalThis.clearTimeout;
@@ -64,10 +70,10 @@ test('Default toast timers retain the native browser receiver through replacemen
 
 test('Toast show and replacement dismiss the menu; status updates and dismissal do not', async () => {
   const f = await mount(); let menu = await openMenu();
-  await act(() => f.feedback.toast('First toast')); assert.equal(!menu.isConnected, true);
-  menu = await openMenu(); await act(() => f.feedback.toast('Second toast')); assert.equal(!menu.isConnected, true);
-  menu = await openMenu(); await act(() => {f.feedback.status('Status only'); f.feedback.playerStatus('Runtime status');}); assert.equal(!menu.isConnected, false);
-  await act(() => f.feedback.dismiss()); assert.equal(!menu.isConnected, false);
+  await act(() => f.feedback.toast('First toast')); assert.equal(menuIsOpen(menu), false);
+  menu = await openMenu(); await act(() => f.feedback.toast('Second toast')); assert.equal(menuIsOpen(menu), false);
+  menu = await openMenu(); await act(() => {f.feedback.status('Status only'); f.feedback.playerStatus('Runtime status');}); assert.equal(menuIsOpen(menu), true);
+  await act(() => f.feedback.dismiss()); assert.equal(menuIsOpen(menu), true);
 });
 
 test('Toast exit and quick replacement share one animation owner and clean up on unmount', async () => {
@@ -101,9 +107,9 @@ test('Toast exit and quick replacement share one animation owner and clean up on
 
 test('Startup error show/replacement dismiss menus; close and suppressed post-launch errors do not', async () => {
   const f = await mount(); let menu = await openMenu();
-  await act(() => f.error.show(new Error('First error'))); assert.equal(!menu.isConnected, true);
-  menu = await openMenu(); await act(() => f.error.show(new Error('Replacement error'))); assert.equal(!menu.isConnected, true);
-  menu = await openMenu(); await act(() => f.error.close()); assert.equal(!menu.isConnected, false);
-  f.context.launched = true; await act(() => f.error.show(new Error('Suppressed error'))); assert.equal(!menu.isConnected, false);
-  await act(() => f.error.show(new Error('Allowed late error'), 'Runtime', true)); assert.equal(!menu.isConnected, true);
+  await act(() => f.error.show(new Error('First error'))); assert.equal(menuIsOpen(menu), false);
+  menu = await openMenu(); await act(() => f.error.show(new Error('Replacement error'))); assert.equal(menuIsOpen(menu), false);
+  menu = await openMenu(); await act(() => f.error.close()); assert.equal(menuIsOpen(menu), true);
+  f.context.launched = true; await act(() => f.error.show(new Error('Suppressed error'))); assert.equal(menuIsOpen(menu), true);
+  await act(() => f.error.show(new Error('Allowed late error'), 'Runtime', true)); assert.equal(menuIsOpen(menu), false);
 });

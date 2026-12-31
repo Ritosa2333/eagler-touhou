@@ -10,7 +10,6 @@ export type MainSelectProps = SelectHTMLAttributes<HTMLSelectElement> & {
   renderPicker?(change: (value: string) => void, ref: Ref<HTMLButtonElement>): ReactNode;
 };
 const Prefix = createContext<ReactNode>(null);
-const emptyValue = '__eagler_empty_selection__';
 
 export function MainSelectPrefix({ children, prefix }: { children: ReactNode; prefix: ReactNode }) {
   return <Prefix.Provider value={prefix}>{children}</Prefix.Provider>;
@@ -46,7 +45,7 @@ export const MainSelect = forwardRef<HTMLSelectElement, MainSelectProps>(functio
   const change = (next: string) => {
     const select = native.current;
     if (!select) return;
-    select.value = next === emptyValue ? '' : next;
+    select.value = next;
     setValue(select.value);
     select.dispatchEvent(new Event('change', { bubbles: true }));
   };
@@ -67,7 +66,8 @@ export const MainSelect = forwardRef<HTMLSelectElement, MainSelectProps>(functio
         {props.children}
       </select>
       {renderPicker ? renderPicker(change, trigger) : <Select
-        value={value || emptyValue}
+        value={value}
+        items={options}
         onValueChange={change}
         open={open}
         onOpenChange={setOpen}
@@ -93,11 +93,11 @@ export const MainSelect = forwardRef<HTMLSelectElement, MainSelectProps>(functio
         >
           {options.map((option) => (
             <SelectItem
-              key={option.value || emptyValue}
-              value={option.value || emptyValue}
+              key={option.value}
+              value={option.value}
               disabled={option.disabled}
               data-value={option.value}
-              textValue={option.label}
+              label={option.label}
             >
               {renderOption ? renderOption(option) : option.label}
             </SelectItem>

@@ -1226,18 +1226,8 @@
       "stage"
     ]
   },
-  "spectator.bossNode": {
-    "id": "spectator_bossNode",
-    "params": [
-      "stage"
-    ]
-  },
   "spectator.stageNodeUnknown": {
     "id": "spectator_stageNodeUnknown",
-    "params": []
-  },
-  "spectator.bossNodeUnknown": {
-    "id": "spectator_bossNodeUnknown",
     "params": []
   },
   "spectator.paused": {
@@ -1896,6 +1886,7 @@
     "id": "lobby_back",
     "params": []
   },
+  "lobby.createTitle": {"id": "lobby_createTitle", "params": []},
   "lobby.create": {
     "id": "lobby_create",
     "params": []
@@ -6319,6 +6310,14 @@
     "id": "nav_help",
     "params": []
   },
+  "nav.feedbackDescription": {
+    "id": "nav_feedbackDescription",
+    "params": []
+  },
+  "nav.faqDescription": {
+    "id": "nav_faqDescription",
+    "params": []
+  },
   "nav.feedback": {
     "id": "nav_feedback",
     "params": []
@@ -8028,6 +8027,7 @@
       "title"
     ]
   },
+  "library.unfavorite": {"id": "library_unfavorite", "params": ["title"]},
   "library.emptyFavorites": {
     "id": "library_emptyFavorites",
     "params": []
@@ -9328,10 +9328,6 @@
     "id": "directory_gameFilter",
     "params": []
   },
-  "directory.games": {
-    "id": "directory_games",
-    "params": []
-  },
   "directory.multiSelect": {
     "id": "directory_multiSelect",
     "params": []
@@ -9356,20 +9352,8 @@
     "id": "directory_allGameHint",
     "params": []
   },
-  "directory.filterGame": {
-    "id": "directory_filterGame",
-    "params": [
-      "game"
-    ]
-  },
   "directory.viewGame": {
     "id": "directory_viewGame",
-    "params": [
-      "game"
-    ]
-  },
-  "directory.favoriteGame": {
-    "id": "directory_favoriteGame",
     "params": [
       "game"
     ]
@@ -11937,5 +11921,38 @@
   "multiplayer.character.th03_5": {"id": "multiplayer_character_th03_5", "params": []},
   "multiplayer.character.th03_6": {"id": "multiplayer_character_th03_6", "params": []},
   "multiplayer.character.th03_7": {"id": "multiplayer_character_th03_7", "params": []},
-  "multiplayer.character.th03_8": {"id": "multiplayer_character_th03_8", "params": []}
+  "multiplayer.character.th03_8": {"id": "multiplayer_character_th03_8", "params": []},
+  "announcements.empty": {"id": "announcements_empty", "params": []},
+  "directory.bookmarks": {"id": "directory_bookmarks", "params": []},
+  "directory.byCode": {"id": "directory_byCode", "params": []},
+  "directory.code": {"id": "directory_code", "params": []},
+  "directory.grouped": {"id": "directory_grouped", "params": []},
+  "directory.mine": {"id": "directory_mine", "params": []},
+  "directory.mixed": {"id": "directory_mixed", "params": []},
+  "directory.paused": {"id": "directory_paused", "params": []},
+  "directory.quickJoin": {"id": "directory_quickJoin", "params": []},
+  "directory.quickSpectate": {"id": "directory_quickSpectate", "params": []},
+  "directory.reset": {"id": "directory_reset", "params": []},
+  "directory.search": {"id": "directory_search", "params": []},
+  "directory.selectedGames": {"id": "directory_selectedGames", "params": ["count"]},
+  "directory.showRooms": {"id": "directory_showRooms", "params": ["count"]},
+  "directory.standardDuel": {"id": "directory_standardDuel", "params": []},
+  "directory.vacantSeat": {"id": "directory_vacantSeat", "params": []},
+  "game.advanced": {"id": "game_advanced", "params": []},
+  "game.files": {"id": "game_files", "params": []},
+  "game.overview": {"id": "game_overview", "params": []},
+  "game.touch": {"id": "game_touch", "params": []},
+  "game.pictureAndSound": {"id": "game_pictureAndSound", "params": []},
+  "game.progress": {"id": "game_progress", "params": []},
+  "library.case.angle": {"id": "library_case_angle", "params": []},
+  "library.case.close": {"id": "library_case_close", "params": []},
+  "library.case.cover": {"id": "library_case_cover", "params": []},
+  "library.case.hint": {"id": "library_case_hint", "params": []},
+  "library.case.inside": {"id": "library_case_inside", "params": []},
+  "library.case.open": {"id": "library_case_open", "params": []},
+  "library.flatCovers": {"id": "library_flatCovers", "params": []},
+  "lobby.joinableRoomCount": {"id": "lobby_joinableRoomCount", "params": ["count", "joinable"]},
+  "nav.announcements": {"id": "nav_announcements", "params": []},
+  "nav.appearance": {"id": "nav_appearance", "params": []},
+  "nav.messages": {"id": "nav_messages", "params": []}
 }

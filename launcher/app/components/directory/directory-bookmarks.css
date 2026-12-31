@@ -1,0 +1,66 @@
+@layer components {
+  .directory-bookmark-handle {
+    position: fixed;
+    right: 0;
+    top: 50%;
+    z-index: 3;
+    transform: translateY(-50%);
+    width: 26px;
+    height: 54px;
+    -webkit-tap-highlight-color: transparent;
+  }
+  .directory-bookmark-handle span {
+    display: grid;
+    position: absolute;
+    inset: 7px 0 7px auto;
+    width: 14px;
+    border-radius: 5px 0 0 5px;
+    background: color-mix(in srgb, var(--book-active) 18%, var(--book-paper));
+    color: var(--book-active);
+    place-items: center;
+  }
+  .directory-bookmark-handle span::before {
+    content: '';
+    width: 8px;
+    height: 18px;
+    background: radial-gradient(circle,currentColor 1.25px,transparent 1.6px) center/100% 6px repeat-y;
+  }
+  .directory-bookmark-handle:is(:active, :hover, [aria-expanded=true]) span {
+    background: var(--book-press);
+    color: var(--book-on-press);
+  }
+  .ui-kit-dialog.directory-bookmarks {
+    --ui-window-placement: translateY(-50%);
+    left: auto;
+    right: 19px;
+    width: min(384px, calc(100vw - 28px));
+    padding: 0;
+    border: none;
+    border-radius: 12px;
+    overflow: hidden;
+    background: var(--book-popover);
+    color: var(--book-ink);
+  }
+  .directory-bookmark-strip {
+    position: relative;
+    padding: 10px 13px 12px;
+    max-height: calc(100dvh - 72px - var(--ui-safe-bottom, 0px));
+    overflow-y: auto;
+    overscroll-behavior: contain;
+    scrollbar-width: thin;
+    scrollbar-color: var(--book-rule) transparent;
+    scroll-padding-block: 10px;
+    overflow-anchor: none;
+  }
+  .directory-bookmark-strip::before, .directory-bookmark-strip::after {content: ''; display: block}
+  .directory-bookmark-strip::before {height: var(--space-before, 0px)}
+  .directory-bookmark-strip::after {height: var(--space-after, 0px)}
+  @media (max-width: 365px) {
+    .directory-bookmark-strip {padding-inline: 8px 10px}
+  }
+  @media (max-height: 540px) {
+    .directory-bookmark-strip {max-height: calc(100dvh - 32px - var(--ui-safe-bottom, 0px))}
+  }
+}
+
+.ui-kit-dialog.directory-bookmarks {transform-origin: calc(100% + 12px) center}

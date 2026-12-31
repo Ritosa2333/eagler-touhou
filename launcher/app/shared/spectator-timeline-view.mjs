@@ -3,7 +3,7 @@
  * The view owns presentation and browser interaction only. A title adapter owns
  * its native playback state, history, labels, and action mapping.
  * @typedef {'pause'|'play'|'seek'|'live'} SpectatorTimelineAction
- * @typedef {'match'|'round'|'stage'|'boss'} SpectatorTimelineMarkKind
+ * @typedef {'match'|'round'|'stage'} SpectatorTimelineMarkKind
  * @typedef {{id:string|number,frame:number,kind:SpectatorTimelineMarkKind,label?:string,active?:boolean,disabled?:boolean,current?:boolean}} SpectatorTimelineMark
  * @typedef {{key:string,min:number,position:number,edge:number,received:number,target?:number,paused:boolean,seeking:boolean,following:boolean,ended:boolean,marks:readonly SpectatorTimelineMark[],timeOrigin?:number,tickMs?:number,statusText?:string,lagText?:string,durationText?:string,summaryText?:string,liveDisabled?:boolean}} SpectatorTimelineModel
  * @typedef {{controls?:string,summary?:string,expand?:string,collapse?:string,progress?:string,nodes?:string,pause?:string,play?:string,live?:string,error?:string}} SpectatorTimelineLabels
@@ -36,18 +36,23 @@ const STYLE_TEXT = `
 .spectator-timeline .spectator-playback-meta{flex:1;min-width:0;display:grid;gap:1px;font-size:12px;color:var(--kit-muted-foreground,#a1a1aa)}
 .spectator-timeline .spectator-status-slot{overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
 .spectator-timeline .spectator-actions{display:flex;align-items:center;gap:16px;flex:none}
-.spectator-timeline .spectator-timeline-times{display:flex;justify-content:space-between;font-size:11px;font-variant-numeric:tabular-nums;color:var(--kit-muted-foreground,#a1a1aa);margin:0 2px 6px}
-.spectator-timeline .spectator-mark-track{position:relative;height:46px;margin:6px 14px 0}
+.spectator-timeline .spectator-timeline-times{display:flex;justify-content:space-between;font-size:11px;font-variant-numeric:tabular-nums;color:var(--kit-muted-foreground,#a1a1aa);margin:0 2px 3px}
+.spectator-timeline .spectator-mark-track{position:relative;height:38px;margin:0 7px}
 .spectator-timeline .spectator-round-mark{position:absolute;bottom:0;transform:translateX(-50%);min-height:28px;min-width:28px;padding:0 4px;background:transparent;border:0;border-radius:0;font:11px/1.2 var(--kit-font,system-ui);color:var(--kit-muted-foreground,#a1a1aa)}
 .spectator-timeline .spectator-round-mark:after{content:'';position:absolute;bottom:-6px;left:50%;height:7px;border-left:1px solid currentColor;pointer-events:none}
 .spectator-timeline .spectator-round-mark[data-next=true],.spectator-timeline .spectator-round-mark[data-current=true]{color:var(--kit-primary,#fafafa)}
 .spectator-timeline .spectator-round-mark[data-kind=match]{bottom:10px;font-size:12px;font-weight:600;color:var(--kit-primary,#fafafa)}
 .spectator-timeline .spectator-round-mark[data-kind=match]:after{height:17px;bottom:-16px;border-left-width:2px}
+.spectator-timeline .spectator-mark-track:has([data-node-kind=stage]){height:28px}
+.spectator-timeline .spectator-round-mark[data-node-kind=stage]{bottom:0}
+.spectator-timeline .spectator-round-mark[data-node-kind=stage]:after{height:8px;bottom:-8px}
+.spectator-timeline .spectator-round-mark[data-node-kind=stage][data-align=left]:after{left:0}
+.spectator-timeline .spectator-round-mark[data-node-kind=stage][data-align=right]:after{left:auto;right:0}
 .spectator-timeline .spectator-round-mark[data-kind=round]{font-size:10px;color:var(--kit-muted-foreground,#a1a1aa)}
 .spectator-timeline .spectator-round-mark[data-kind=round]:after{border-left-style:dashed}
 .spectator-timeline .spectator-round-mark[data-align=left]{transform:none}
 .spectator-timeline .spectator-round-mark[data-align=right]{transform:translateX(-100%)}
-.spectator-timeline input{appearance:none;display:block;width:100%;height:24px;padding:0;margin:2px 0 6px;border:0;background:transparent;cursor:pointer;letter-spacing:normal}
+.spectator-timeline input{appearance:none;display:block;width:100%;height:24px;padding:0;margin:0;border:0;background:transparent;cursor:pointer;letter-spacing:normal}
 .spectator-timeline input::-webkit-slider-runnable-track{height:6px;border:1px solid var(--kit-border,#3f3f46);border-radius:5px;background:linear-gradient(to right,transparent var(--played),var(--kit-primary,#fafafa) var(--played))}
 .spectator-timeline input::-moz-range-track{height:6px;border:1px solid var(--kit-border,#3f3f46);border-radius:5px;background:linear-gradient(to right,transparent var(--played),var(--kit-primary,#fafafa) var(--played))}
 .spectator-timeline input::-webkit-slider-thumb{appearance:none;width:14px;height:14px;border-radius:50%;background:var(--kit-primary,#fafafa);margin-top:-5px;border:0}
@@ -72,6 +77,7 @@ html[data-book-theme=light] .spectator-timeline .spectator-control-icon{filter:b
  .spectator-timeline .spectator-actions button,.spectator-timeline .spectator-toggle{min-height:44px}
  .spectator-timeline .spectator-detail-bar{flex-wrap:wrap}
  .spectator-timeline .spectator-actions{margin-left:auto}
+ .spectator-timeline .spectator-actions button{padding-inline:4px}
  .spectator-timeline .spectator-round-mark{font-size:11px}
  .spectator-timeline .spectator-score-slot{gap:6px}
  .spectator-timeline .spectator-score-player{font-size:14px;flex:0 1 auto}
@@ -256,7 +262,7 @@ export function createSpectatorTimelineView(options = {}) {
     const next = visible.find(mark => mark.frame > displayModel.position && mark.frame <= bounds.edge);
     const nearbyIds = new Set();
     const previousByStyle = new Map();
-    const markerStyleKind = value => value === 'stage' ? 'match' : value === 'boss' ? 'round' : value;
+    const markerStyleKind = value => value === 'stage' ? 'match' : value;
     const pixelsPerFrame = bounds.max > bounds.min ? (marks.clientWidth || 300) / (bounds.max - bounds.min) : 0;
     for (const mark of visible) {
       const markId = String(mark.id);
@@ -284,7 +290,7 @@ export function createSpectatorTimelineView(options = {}) {
         });
         markElements.set(markId, button); marks.append(button);
       }
-      const styleKind = mark.kind === 'stage' ? 'match' : mark.kind === 'boss' ? 'round' : mark.kind;
+      const styleKind = markerStyleKind(mark.kind);
       const frame = Math.max(bounds.min, Math.min(bounds.max, mark.frame));
       const fraction = bounds.max > bounds.min ? 100 * (frame - bounds.min) / (bounds.max - bounds.min) : 0;
       const isNext = mark.id === next?.id;

@@ -3,8 +3,8 @@
   .chat-sending i {width:5px;height:5px;border-radius:50%;background:currentColor;animation:chat-sending-bounce 1s ease-in-out infinite}
   .chat-sending i:nth-child(2) {animation-delay:120ms}
   .chat-sending i:nth-child(3) {animation-delay:240ms}
-  .chat-send-notice {margin:0 0 4px;color:var(--kit-destructive, #d44);font-size:12px}
-  .chat-send-failed {color:var(--kit-destructive, #d44);font-size:.85em}
+  .chat-send-notice {margin:0 0 4px;color:var(--kit-destructive);font-size:12px}
+  .chat-send-failed {color:var(--kit-destructive);font-size:.85em}
   @keyframes chat-sending-bounce {0%,60%,100% {transform:translateY(0);opacity:.45} 30% {transform:translateY(-4px);opacity:1}}
   @media (prefers-reduced-motion:reduce) {.chat-sending i {animation:none}}
   .less-motion .chat-sending i {animation:none}
@@ -41,6 +41,10 @@
   .chat-sender strong {overflow:hidden;text-overflow:ellipsis;white-space:nowrap;color:inherit}
   .chat-role {flex:none;font-size:10px;line-height:1.3;padding:1px 4px;border-radius:4px;background:var(--kit-muted);color:var(--kit-muted-foreground)}
   .chat-body {display:block;white-space:pre-wrap;overflow-wrap:anywhere}
+  .room-workspace-chat .chat-avatar {font:650 15px/1 var(--book-serif);color:var(--book-active);background:var(--book-wash)}
+  .room-workspace-chat .chat-sender {font:600 14px/1.4 var(--book-serif);color:var(--book-ink)}
+  .room-workspace-chat .chat-role {font:500 11px/1.3 Georgia,var(--book-serif);color:var(--book-soft);background:var(--book-bar)}
+  .room-workspace-chat .chat-body {margin-top:2px}
   .chat-rating-line {display:block}
   .room-chat-entry[data-speaker="rating"] .room-chat-message a {color:inherit;text-decoration:underline;text-underline-offset:2px}
   .chat-rating-line [data-rating-delta="gain"] {color:var(--kit-destructive)}
@@ -161,12 +165,32 @@
 /* Reserve the height of five standard two-line avatar/name/message entries. */
 .mp-quick-chat .mp-quick-chat-log {line-height:1.5;max-height:min(calc(7.5em + 120px),calc(100dvh - var(--mp-chat-lift,10px) - 70px))}
 
-.quick-picker-menu {max-height:min(520px, var(--radix-dropdown-menu-content-available-height));overflow-y:auto;overscroll-behavior:contain}
+.quick-picker-menu {max-height:min(520px, var(--available-height));overflow-y:auto;overscroll-behavior:contain}
 .quick-picker-toolbar,.quick-picker-pages {display:flex;align-items:center;gap:4px}
 .quick-picker-toolbar {padding:4px;position:sticky;top:0;z-index:1;background:var(--kit-popover)}
+@media (max-width:780px), (pointer:coarse) {
+  .quick-picker-menu .quick-picker-toolbar {padding:6px}
+}
 .quick-picker-settings,.quick-picker-pages {margin-inline-start:auto}
 .quick-picker-pages {justify-content:center;font-size:12px;color:var(--kit-muted-foreground)}
-.quick-picker-menu kbd {margin-inline-end:8px;color:var(--kit-muted-foreground);font:inherit}
+.quick-picker-menu kbd {min-width:1em;margin-inline-end:8px;color:var(--book-active);font:600 14px/1.3 Georgia,serif}
+@layer utilities {
+  .room-workspace-chat .room-chat-controls {align-items:flex-end}
+  .room-workspace-chat .ui-kit-input-group {height:36px;gap:4px;padding-inline:10px 2px;background:var(--book-bar)}
+  .room-workspace-chat .ui-kit-input {height:34px;min-height:0}
+  .room-workspace-chat .room-chat-controls > button {height:36px;min-height:0}
+  .room-workspace-chat .room-chat-controls > [data-size=icon] {width:36px}
+  .room-workspace-chat .room-chat-controls button:is([data-popup-open], [type=submit]:enabled) {color:var(--book-active)}
+  .quick-picker-menu .quick-picker-toolbar button {height:32px;min-height:0;font:600 14px/1.4 var(--book-serif)}
+  .quick-picker-menu .quick-picker-toolbar [aria-pressed] {padding-inline:10px}
+  .quick-picker-menu .quick-picker-toolbar [aria-pressed=true] {background:var(--book-wash);color:var(--book-active)}
+  @media (max-width:780px), (pointer:coarse) {
+    :is(.quick-picker-menu .quick-picker-toolbar,.room-workspace-chat .room-chat-controls) button {position:relative}
+    :is(.quick-picker-menu .quick-picker-toolbar,.room-workspace-chat .room-chat-controls) button::after {
+      content:'';position:absolute;inset:50% auto auto 50%;transform:translate(-50%,-50%);width:max(100%,44px);height:44px
+    }
+  }
+}
 .quick-picker-game {min-height:0;display:flex;flex-direction:column;gap:4px;overflow:hidden}
 .quick-picker-game .quick-picker-toolbar {padding:0}
 
@@ -181,4 +205,3 @@
 .mp-quick-chat .quick-picker-pages {margin-inline-start:auto}
 .mp-quick-chat .quick-picker-pages + .room-chat-mute-trigger {margin-inline-start:0}
 .mp-quick-chat .room-chat-controls:empty {display:none}
-.quick-picker-menu {overscroll-behavior:contain}

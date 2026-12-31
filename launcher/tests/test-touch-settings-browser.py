@@ -194,9 +194,9 @@ def main() -> int:
 
         def select_movement(value: str) -> None:
             click_real_pointer("#touchMovementMode-trigger")
-            option = f".ui-select-content [role=option][data-value='{value}']"
+            option = f".ui-select-content[data-open] [role=option][data-value='{value}']"
             page.wait_for_selector(option)
-            assert page.locator(".ui-select-content").evaluate(
+            assert page.locator("[data-slot=select-positioner][data-open]").evaluate(
                 "el => Number(getComputedStyle(el).zIndex) > Number(getComputedStyle(document.querySelector('#player')).zIndex)"
             )
             click_real_pointer(option)

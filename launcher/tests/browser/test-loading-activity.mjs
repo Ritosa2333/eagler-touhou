@@ -193,7 +193,7 @@ try {
   const nextScene = '[data-preview-step="next"]';
   const previousScene = '[data-preview-step="previous"]';
   const waitForPickerClose = () => page.waitForFunction(() => (
-    !document.querySelector('[role=listbox]') && getComputedStyle(document.body).pointerEvents !== 'none'
+    !document.querySelector('[data-slot=select-positioner]:not([hidden]) [role=listbox]') && getComputedStyle(document.body).pointerEvents !== 'none'
   ));
   await page.waitForSelector(sceneArtwork('shrine'));
   const snapshotScene = id => page.$eval(sceneArtwork(id), node => {
@@ -236,7 +236,7 @@ try {
     sunflowers:[['yuuka','face-F016.svg']],
   };
   await page.click(picker);
-  await page.waitForSelector('[role=listbox]');
+  await page.waitForSelector('[role=listbox]', {visible:true});
   assert.deepEqual(await page.$$eval('[data-preview-scene]', options => options.map(option => option.dataset.previewScene)), [...Object.keys(casting),'random']);
   await page.keyboard.press('Escape');
   await waitForPickerClose();
@@ -402,7 +402,7 @@ try {
   }
   await waitForFaces();
   await page.click(picker);
-  await page.waitForSelector('[role=listbox]');
+  await page.waitForSelector('[role=listbox]', {visible:true});
   await page.keyboard.press('Home');
   await page.waitForFunction(() => document.activeElement?.getAttribute('data-preview-scene') === 'shrine');
   await page.keyboard.press('Enter');

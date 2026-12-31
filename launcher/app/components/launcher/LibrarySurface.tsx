@@ -1,18 +1,11 @@
 import type {ReactNode} from 'react';
-import type {LibraryCardsProps} from './LibraryCards';
-import {BookLibrary} from './BookLibrary';
+import {BookLibrary, type BookLibraryProps} from './BookLibrary';
 import {useLocale} from '../../i18n';
 
-export interface LibrarySurfaceProps extends Omit<LibraryCardsProps, 'variant' | 'lobbyLink' | 'inert'> {
+export interface LibrarySurfaceProps extends BookLibraryProps {
   masthead: ReactNode;
-  homeHref: string;
   active?: boolean;
   optionsOpen: boolean;
-  compact?: boolean;
-  mobileSearchTarget?: HTMLElement | null;
-  installProgress?: ReactNode;
-  detail?: ReactNode;
-  onBrowse?: () => void;
   roomOpen?: boolean;
   roomDrawer?: ReactNode;
   children?: ReactNode;

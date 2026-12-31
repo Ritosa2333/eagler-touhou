@@ -28,7 +28,7 @@ export function LocalInputSettings({model,gamepad,active}:{model:LocalInput;game
     document.addEventListener('keydown',capture,true);return()=>document.removeEventListener('keydown',capture,true);
   },[active,learning,model,seat,result]);
   const bindings=Object.fromEntries(Object.entries(p.bindings).map(([a,keys])=>[a,keys.map(keyboardCodeName)])) as Record<InputAction,string[]>;
-  return <Tabs value={String(seat)} onValueChange={value=>setSeat(Number(value))} asChild><div className="local-input input-config">
+  return <Tabs value={String(seat)} onValueChange={value=>setSeat(Number(value))} className="local-input input-config">
     <label className="input-gamepad-enable"><Check checked={state.enabled} onCheckedChange={e=>model.setEnabled(e)}/>{t('input.text.enable_local_two_player_controls')}</label>
     <p className="input-config-hint">{t('input.text.only_for_local_versus_overrides_both_players_in_game_device_setti')}</p>
     <TabsList className="input-device-tabs input-local-players" aria-label={t('input.text.local_player')}>{[0,1].map(n=><TabsTrigger value={String(n)} key={n}>{t('input.player',{number:n+1})}</TabsTrigger>)}</TabsList>
@@ -47,5 +47,5 @@ export function LocalInputSettings({model,gamepad,active}:{model:LocalInput;game
     </>}
     <p className="input-config-hint" role="status">{feedback&&t(feedback.key,feedback.params)}</p>
     </TabsContent>
-  </div></Tabs>;
+  </Tabs>;
 }

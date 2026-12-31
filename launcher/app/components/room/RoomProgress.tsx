@@ -21,8 +21,8 @@ export function ResourceTracks({progress, transfer, identifiers = false}: {progr
     return <div key={stage} className="mp-resource-row" data-resource-stage={stage}>
       <span>{label}</span><Progress className="mp-room-resource-track" value={indeterminate ? null : value ?? 0}
         id={identifiers ? stage === 'package' ? 'mpRoomResourceTrack' : 'mpRoomLoadingTrack' : undefined} aria-label={label}>
-        <ProgressIndicator asChild><span id={identifiers ? stage === 'package' ? 'mpRoomResourceFill' : 'mpRoomLoadingFill' : undefined}
-          style={indeterminate ? undefined : {width: native?.barWidth ?? ((value ?? 0) + '%')}}/></ProgressIndicator>
+        <ProgressIndicator render={<span/>} id={identifiers ? stage === 'package' ? 'mpRoomResourceFill' : 'mpRoomLoadingFill' : undefined}
+          style={indeterminate ? undefined : {width: native?.barWidth ?? ((value ?? 0) + '%')}}/>
       </Progress>
       <span className="mp-resource-percent">{indeterminate ? '—' : `${Math.round(value ?? 0)}%`}</span>
     </div>;

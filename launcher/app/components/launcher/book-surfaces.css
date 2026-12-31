@@ -1,5 +1,16 @@
 @layer foundation {
-:root {--book-rail-width:clamp(248px,24vw,296px)}
+:root {
+  --book-rail-width:clamp(264px,22.2vw,346px);
+  --book-content-inset:50px 52px;
+}
+@media(max-width:1480px){:root {--book-content-inset:32px}}
+@media(max-width:780px){
+  :root {
+    --book-content-start:max(5vw,env(safe-area-inset-left));
+    --book-content-end:max(5vw,env(safe-area-inset-right));
+    --book-content-inset:var(--book-content-start) var(--book-content-end);
+  }
+}
 /* Page surfaces and typography; shared colors and controls live in the UI system. */
 body:not(.mp-room-active):has(.book-masthead) {
   min-block-size:100dvh;

@@ -1,46 +1,90 @@
-import {useRef, type ComponentPropsWithoutRef} from 'react';
-import {Slider as Primitive} from 'radix-ui';
-import {cn} from './utils';
+import { useRef } from 'react';
+import { Slider as Primitive } from '@base-ui/react/slider';
+import { cn } from './utils';
 
-type SliderProps = Omit<ComponentPropsWithoutRef<typeof Primitive.Root>, 'value' | 'defaultValue' | 'onValueChange' | 'onValueCommit'> & {
+type SliderProps = Omit<
+  Primitive.Root.Props<number>,
+  'className' | 'value' | 'defaultValue' | 'onValueChange' | 'onValueCommitted'
+> & {
+  className?: string;
   value: number;
+  inverted?: boolean;
   onValueChange(value: number): void;
   onValueCommit?(value: number): void;
   onValueCancel?(): void;
   'aria-label': string;
-  'aria-valuetext'?: string;
 };
-/** Preview, release and cancellation stay distinct for settings and playback. */
-export function Slider({value, onValueChange, onValueCommit, onValueCancel, className, 'aria-label': label, 'aria-valuetext': valueText, ...props}: SliderProps) {
-  const interaction = useRef<{cancelled: boolean; start?: number; changed?: number; committed?: number}>({cancelled: false});
-  const change = (next: number) => {
-    if (interaction.current.cancelled || interaction.current.committed === next) return;
-    interaction.current.changed = next;
-    onValueChange(next);
-  };
-  const commit = (next: number) => {
-    if (interaction.current.cancelled) return;
-    // Radix may commit a keyboard update before notifying its value change.
-    // Consumers always receive preview -> commit, once for each adjustment.
-    if (interaction.current.changed !== next) change(next);
-    interaction.current.committed = next;
-    onValueCommit?.(next);
-  };
-  return <Primitive.Root {...props} data-slot="slider" className={cn('ui-kit-slider', className)} value={[value]}
-    onValueChange={([next]) => change(next)} onValueCommit={([next]) => commit(next)}
-    onPointerDownCapture={event => {interaction.current = {cancelled: false, start:value};props.onPointerDownCapture?.(event);}}
-    onPointerUp={event => {
-      props.onPointerUp?.(event);
-      // Returning to the starting value produces no Radix commit. Release any
-      // temporary preview instead of letting it hide later controlled updates.
-      const current = interaction.current;
-      if (!current.cancelled && current.changed !== undefined && current.changed === current.start) {
-        current.cancelled = true; onValueCancel?.();
-      }
-    }}
-    onKeyDownCapture={event => {interaction.current = {cancelled: false};props.onKeyDownCapture?.(event);}}
-    onPointerCancelCapture={event => {interaction.current.cancelled = true;onValueCancel?.();props.onPointerCancelCapture?.(event);}}>
-    <Primitive.Track className="ui-kit-slider-track"><Primitive.Range className="ui-kit-slider-range"/></Primitive.Track>
-    <Primitive.Thumb className="ui-kit-slider-thumb" aria-label={label} aria-valuetext={valueText} aria-describedby={props['aria-describedby']}/>
-  </Primitive.Root>;
+
+/** Preview while dragging, release on cancel, and commit each keyboard adjustment immediately. */
+export function Slider({
+  value,
+  min = 0,
+  max = 100,
+  step = 1,
+  inverted,
+  onValueChange,
+  onValueCommit,
+  onValueCancel,
+  className,
+  'aria-label': label,
+  'aria-valuetext': valueText,
+  'aria-describedby': description,
+  ...props
+}: SliderProps) {
+  const start = useRef(value);
+  // Mobile chat measures scroll from the top. Base UI vertical sliders start at the bottom.
+  const convert = (next: number) => (inverted ? max + min - next : next);
+  return (
+    <Primitive.Root
+      {...props}
+      data-slot="slider"
+      className={cn('ui-kit-slider', className)}
+      min={min}
+      max={max}
+      step={step}
+      largeStep={step * 10}
+      value={convert(value)}
+      onPointerDownCapture={(event) => {
+        start.current = value;
+        props.onPointerDownCapture?.(event);
+      }}
+      onValueChange={(next, details) => {
+        if (props.disabled) return details.cancel();
+        onValueChange(convert(next));
+      }}
+      onValueCommitted={(next, { event, reason }) => {
+        const result = convert(next);
+        if (
+          event.type === 'pointercancel' ||
+          event.type === 'touchcancel' ||
+          ((reason === 'drag' || reason === 'track-press') && result === start.current)
+        ) {
+          onValueCancel?.();
+        } else {
+          onValueCommit?.(result);
+        }
+      }}
+    >
+      <Primitive.Control data-slot="slider-control" className="ui-kit-slider-control">
+        <Primitive.Track data-slot="slider-track" className="ui-kit-slider-track">
+          <Primitive.Indicator data-slot="slider-range" className="ui-kit-slider-range" />
+        </Primitive.Track>
+        <Primitive.Thumb
+          data-slot="slider-thumb"
+          className="ui-kit-slider-thumb"
+          aria-label={label}
+          aria-valuetext={valueText ?? (inverted ? String(value) : undefined)}
+          aria-describedby={description}
+          onKeyDown={(event) => {
+            if (!inverted || props.disabled || (event.key !== 'Home' && event.key !== 'End')) return;
+            event.preventDefault();
+            const target = event.key === 'Home' ? min : max;
+            if (target === value) return;
+            onValueChange(target);
+            onValueCommit?.(target);
+          }}
+        />
+      </Primitive.Control>
+    </Primitive.Root>
+  );
 }

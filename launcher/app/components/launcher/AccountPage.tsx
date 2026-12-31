@@ -7,6 +7,7 @@ import {FieldHelp} from '../../ui/field-help';
 import {AccountFormLoading, AccountPageFrame} from './AccountPageLoading';
 import {BookButton} from './BookButton';
 import {useEffect, useLayoutEffect, useRef, useState, type FormEvent} from 'react';
+import {AccountLoginForm} from './AccountLoginForm';
 import {PasswordField} from './PasswordField';
 import {PasswordResetForm} from './PasswordResetForm';
 import {useHref, useLocation, useNavigate, useSearchParams} from 'react-router';
@@ -63,7 +64,7 @@ function AccountForm() {
     (entryInput.current?.disabled ? codeInput.current : entryInput.current)?.focus({preventScroll: true});
   }, [activeMode]);
   const [username, setUsername] = useState(''), [email, setEmail] = useState('');
-  const [identity, setIdentity] = useState(''), [loginPassword, setLoginPassword] = useState(''), [registrationPassword, setRegistrationPassword] = useState(''), [confirmation, setConfirmation] = useState('');
+  const [registrationPassword, setRegistrationPassword] = useState(''), [confirmation, setConfirmation] = useState('');
   const [nickname, setNickname] = useState(''), [busy, setBusy] = useState(false), [apiError, setApiError] = useState<UiMessageKey | null>(null);
   const [challenge, setChallenge] = useState<RegistrationChallenge | null>(null);
   const [termsAccepted, setTermsAccepted] = useState(false);
@@ -78,15 +79,15 @@ function AccountForm() {
     const timer = window.setTimeout(() => setRemaining(value => Math.max(0, value - 1)), 1000);
     return () => window.clearTimeout(timer);
   }, [remaining]);
-  // biome-ignore lint/correctness/useExhaustiveDependencies: Switching modes clears login credentials while a sent registration draft stays bound to its challenge.
+  // biome-ignore lint/correctness/useExhaustiveDependencies: A sent registration draft stays bound to its challenge across modes.
   useEffect(() => {
-    setApiError(null); setLoginPassword(''); setMessage(null); setError(null);
+    setApiError(null); setMessage(null); setError(null);
     if (!registrationLocked) {
       setChallenge(null); setRemaining(0); setRegistrationPassword(''); setConfirmation(''); setCode(''); setRegistrationExpired(false); setTermsAccepted(false);
     }
   }, [registering, resetting]);
   useEffect(() => {if (error) messageRef.current?.focus();}, [error]);
-  const errorMessage = (cause: unknown, operation: 'start' | 'resend' | 'verify' | 'login'): UiMessageKey => {
+  const errorMessage = (cause: unknown, operation: 'start' | 'resend' | 'verify'): UiMessageKey => {
     const inputError = mailCaptchaError(cause) ?? accountInputError(cause);
     if (inputError) return inputError;
     const code = cause instanceof AccountRequestError ? cause.code : '';
@@ -96,7 +97,6 @@ function AccountForm() {
     if (code === 'REVIEW_UNAVAILABLE') return 'chat.reviewUnavailable';
     if (status === 409) return 'account.emailInUse';
     if (status === 410) return 'account.codeExpired';
-    if (operation === 'login' && status === 401) return 'account.credentialsInvalid';
     if (status === 400 && operation === 'verify') return 'account.codeInvalid';
     if (['USER_ALREADY_EXISTS_USE_ANOTHER_EMAIL', 'USER_ALREADY_EXISTS'].includes(code)) return 'account.emailInUse';
     if (['INVALID_EMAIL_OR_PASSWORD', 'INVALID_USERNAME_OR_PASSWORD'].includes(code)) return 'account.credentialsInvalid';
@@ -145,76 +145,77 @@ function AccountForm() {
   };
   const submit = async (event: FormEvent<HTMLFormElement>) => {
     event.preventDefault();
-    if (busy || (registering && !termsAccepted)) return;
-    if (registering && !registrationLocked) {await sendCode(); return;}
+    if (busy || !termsAccepted) return;
+    if (!registrationLocked) {await sendCode(); return;}
     setError(null); setMessage(null); setApiError(null);
-    if (registering && (!challenge || registrationExpired || code.length !== 6)) {setError('account.codeRequired'); return;}
+    if (!challenge || registrationExpired || code.length !== 6) {setError('account.codeRequired'); return;}
     setBusy(true);
     try {
-      if (registering && challenge) await accountRequest('account/register/verify', {
+      await accountRequest('account/register/verify', {
         challengeId: challenge.challengeId, email: email.trim(), otp: code, password: registrationPassword,
       });
-      else if (identity.includes('@')) await accountRequest('auth/sign-in/email', {email: identity.trim(), password: loginPassword});
-      else await accountRequest('auth/sign-in/username', {username: identity.trim(), password: loginPassword});
       notifyAccountChange();
       window.location.replace(loginDestination());
     } catch (cause) {
       const expired = cause instanceof AccountRequestError && cause.status === 410;
-      setRegistrationExpired(registering && expired);
-      if (registering && cause instanceof AccountRequestError && cause.code === 'CONTENT_REJECTED') {
+      setRegistrationExpired(expired);
+      if (cause instanceof AccountRequestError && cause.code === 'CONTENT_REJECTED') {
         setChallenge(null); setRemaining(0); setCode('');
       }
-      setApiError(expired ? null : errorMessage(cause, registering ? 'verify' : 'login'));
+      setApiError(expired ? null : errorMessage(cause, 'verify'));
     }
     finally {setBusy(false);}
   };
   const [privacyBefore, privacyAfter] = t('account.registrationPrivacy', {policy: '{policy}'}).split('{policy}');
+  if (resetting) return <div className="account-content"><PasswordResetForm emailInputRef={entryInput} onBack={keyboard => changeMode('login', keyboard)}/></div>;
+  if (!registering) return <div className="account-content">
+    <div className="account-mode-content">
+      <header><h1 id="account-title">{t('account.login')}</h1></header>
+      <AccountLoginForm inputRef={entryInput} onModeChange={changeMode} onSuccess={() => window.location.replace(loginDestination())}/>
+    </div>
+  </div>;
   return <><div className="account-content">
-        {resetting ? <PasswordResetForm emailInputRef={entryInput} onBack={keyboard => changeMode('login', keyboard)}/> :
         <div key={activeMode} className="account-mode-content">
-        <header><h1 id="account-title">{registering ? t('account.registerTitle') : t('account.login')}</h1></header>
+        <header><h1 id="account-title">{t('account.registerTitle')}</h1></header>
         <form method="post" onSubmit={submit} aria-busy={busy}>
-          {registering ? <>
-            <div className="grid min-w-0 gap-2">
-              <div className="flex items-center gap-1">
-                <label htmlFor="account-username">{t('account.username')}</label>
-                <FieldHelp id="account-username-help" label={t('account.username')}>{t('account.usernameHelp')}</FieldHelp>
-              </div>
-              <Input id="account-username" aria-describedby="account-username-help" ref={entryInput} className="max-[959px]:text-base" name="username" autoComplete="username" minLength={3} maxLength={12} pattern="[A-Za-z0-9_.]{3,12}" required disabled={busy || registrationLocked} value={username} onChange={event => setUsername(event.target.value)}/>
+          <div className="grid min-w-0 gap-2">
+            <div className="flex items-center gap-1">
+              <label htmlFor="account-username">{t('account.username')}</label>
+              <FieldHelp id="account-username-help" label={t('account.username')}>{t('account.usernameHelp')}</FieldHelp>
             </div>
-            <div className="grid min-w-0 gap-2">
-              <div className="flex items-center gap-1">
-                <label htmlFor="account-nickname">{t('account.nickname')}</label>
-                <FieldHelp id="account-nickname-help" label={t('account.nickname')}>{t('account.nicknameHelp')}</FieldHelp>
-              </div>
-              <Input id="account-nickname" aria-describedby="account-nickname-help" className="max-[959px]:text-base" name="nickname" required maxLength={24} disabled={busy || registrationLocked} value={nickname} onChange={event => setNickname([...event.target.value].slice(0,12).join(''))}/>
+            <Input id="account-username" aria-describedby="account-username-help" ref={entryInput} className="max-[959px]:text-base" name="username" autoComplete="username" minLength={3} maxLength={12} pattern="[A-Za-z0-9_.]{3,12}" required disabled={busy || registrationLocked} value={username} onChange={event => setUsername(event.target.value)}/>
+          </div>
+          <div className="grid min-w-0 gap-2">
+            <div className="flex items-center gap-1">
+              <label htmlFor="account-nickname">{t('account.nickname')}</label>
+              <FieldHelp id="account-nickname-help" label={t('account.nickname')}>{t('account.nicknameHelp')}</FieldHelp>
             </div>
-            <label>{t('account.email')}<Input className="max-[959px]:text-base" name="email" type="email" autoComplete="email" required disabled={busy || registrationLocked} value={email} onChange={event => setEmail(event.target.value)} placeholder="name@example.com"/></label>
-          </> : <label>{t('account.identity')}<Input ref={entryInput} className="max-[959px]:text-base" name="identity" autoComplete="username" required value={identity} onChange={event => setIdentity(event.target.value)}/></label>}
+            <Input id="account-nickname" aria-describedby="account-nickname-help" className="max-[959px]:text-base" name="nickname" required maxLength={24} disabled={busy || registrationLocked} value={nickname} onChange={event => setNickname([...event.target.value].slice(0,12).join(''))}/>
+          </div>
+          <label>{t('account.email')}<Input className="max-[959px]:text-base" name="email" type="email" autoComplete="email" required disabled={busy || registrationLocked} value={email} onChange={event => setEmail(event.target.value)} placeholder="name@example.com"/></label>
           <div className="account-password-field">
             <label htmlFor="account-password">{t('account.password')}</label>
-            <PasswordField id="account-password" name="password" autoComplete={registering ? 'new-password' : 'current-password'} minLength={registering ? 8 : undefined} maxLength={128} required disabled={busy || (registering && registrationLocked)} value={registering ? registrationPassword : loginPassword} onChange={event => registering ? setRegistrationPassword(event.target.value) : setLoginPassword(event.target.value)} placeholder={registering ? t('account.newPasswordPlaceholder') : undefined}/>
-            {!registering && <Button variant="link" size="sm" className="account-forgot account-text-action px-0 text-muted-foreground hover:no-underline" disabled={busy} onClick={event => changeMode('reset', event.detail === 0)}>{t('account.forgotPassword')}</Button>}
+            <PasswordField id="account-password" name="password" autoComplete="new-password" minLength={8} maxLength={128} required disabled={busy || registrationLocked} value={registrationPassword} onChange={event => setRegistrationPassword(event.target.value)} placeholder={t('account.newPasswordPlaceholder')}/>
           </div>
-          {registering && <label htmlFor="account-password-confirmation">{t('account.confirmPassword')}<PasswordField id="account-password-confirmation" name="confirmation" autoComplete="new-password" maxLength={128} required disabled={busy || registrationLocked} value={confirmation} onChange={event => setConfirmation(event.target.value)} aria-invalid={confirmation.length > 0 && registrationPassword !== confirmation ? true : undefined}/>{confirmation.length > 0 && registrationPassword !== confirmation && <small className="account-field-error">{t('account.passwordMismatch')}</small>}</label>}
-          {registering && registrationLocked && <div className="account-code-field">
+          <label htmlFor="account-password-confirmation">{t('account.confirmPassword')}<PasswordField id="account-password-confirmation" name="confirmation" autoComplete="new-password" maxLength={128} required disabled={busy || registrationLocked} value={confirmation} onChange={event => setConfirmation(event.target.value)} aria-invalid={confirmation.length > 0 && registrationPassword !== confirmation ? true : undefined}/>{confirmation.length > 0 && registrationPassword !== confirmation && <small className="account-field-error">{t('account.passwordMismatch')}</small>}</label>
+          {registrationLocked && <div className="account-code-field">
             <label htmlFor="account-registration-code">{t('account.emailCode')}</label>
             <div className="account-code"><Input id="account-registration-code" ref={codeInput} className="max-[959px]:text-base" name="code" autoComplete="one-time-code" inputMode="numeric" pattern="[0-9]{6}" maxLength={6} required disabled={busy || registrationExpired} value={code} onChange={event => setCode(event.target.value.replace(/\D/g, ''))} placeholder={t('account.codePlaceholder')}/><BookButton variant="action" type="button" disabled={busy || registrationExpired || remaining > 0 || !termsAccepted} onClick={sendCode}>{remaining ? `${remaining}s` : t('account.resendCode')}</BookButton></div>
           </div>}
           {apiError && <FormCallout type="error" role="alert">{t(apiError)}</FormCallout>}
           {error && <FormCallout type="error" role="alert" ref={messageRef} tabIndex={-1}>{t(error)}</FormCallout>}
-          {registering && registrationExpired && <><FormCallout type="warning" role="status">{t('account.codeExpired')}</FormCallout><BookButton variant="action" type="button" className="account-edit-details" disabled={busy} onClick={() => {setChallenge(null); setRegistrationExpired(false); setRemaining(0); setCode(''); setApiError(null); setMessage(null);}}>{t('account.editDetails')}</BookButton></>}
+          {registrationExpired && <><FormCallout type="warning" role="status">{t('account.codeExpired')}</FormCallout><BookButton variant="action" type="button" className="account-edit-details" disabled={busy} onClick={() => {setChallenge(null); setRegistrationExpired(false); setRemaining(0); setCode(''); setApiError(null); setMessage(null);}}>{t('account.editDetails')}</BookButton></>}
           {message && <FormCallout type="success" role="status">{t(message)}</FormCallout>}
-          {registering && <RegistrationTerms accepted={termsAccepted} disabled={busy} onChange={setTermsAccepted}/>}
-          <BookButton variant="primary" type="submit" className="account-submit" disabled={busy || (registering && (registrationExpired || !termsAccepted))}>{t(registering ? registrationLocked ? 'account.register' : 'account.requestCode' : 'account.login')}</BookButton>
+          <RegistrationTerms accepted={termsAccepted} disabled={busy} onChange={setTermsAccepted}/>
+          <BookButton variant="primary" type="submit" className="account-submit" disabled={busy || registrationExpired || !termsAccepted}>{t(registrationLocked ? 'account.register' : 'account.requestCode')}</BookButton>
         </form>
         <div className="account-form-actions">
-          <Button variant="link" className="account-switch account-text-action px-0 text-muted-foreground hover:no-underline" disabled={busy} onClick={event => changeMode(registering ? 'login' : 'register', event.detail === 0)}>{t(registering ? 'account.backToLogin' : 'account.registerTitle')}</Button>
+          <Button variant="link" className="account-switch account-text-action px-0 text-muted-foreground hover:no-underline" disabled={busy} onClick={event => changeMode('login', event.detail === 0)}>{t('account.backToLogin')}</Button>
         </div>
-        </div>}
+        </div>
   </div>
-  {registering && <p className="account-privacy">
+  <p className="account-privacy">
     {privacyBefore}<a href={withUiLanguage(privacyHref, locale)} target="_blank" rel="noopener noreferrer">{t('document.privacy')}</a>{privacyAfter}
-  </p>}
+  </p>
   </>;
 }

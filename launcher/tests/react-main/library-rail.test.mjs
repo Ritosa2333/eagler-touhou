@@ -8,6 +8,7 @@ import {execFileSync} from 'node:child_process';
 import {resolve} from 'node:path';
 import {fileURLToPath, pathToFileURL} from 'node:url';
 import {build} from 'esbuild';
+import {authoredSourcesPlugin} from './authored-sources.mjs';
 import {installMountedDom} from './mounted-dom-environment.mjs';
 const project = fileURLToPath(new URL('../../', import.meta.url));
 let api, React, createRoot, work;
@@ -23,7 +24,7 @@ before(async () => {
     export {LibraryCards} from './app/components/launcher/LibraryCards.tsx';
     export {LocaleProvider} from './app/i18n.tsx';
     export {createLibraryProducts} from './app/components/launcher/products.ts';
-  `}, outfile: output, bundle: true, platform: 'node', format: 'esm', jsx: 'automatic', packages: 'external', logLevel: 'silent', plugins: [{
+  `}, outfile: output, bundle: true, platform: 'node', format: 'esm', jsx: 'automatic', packages: 'external', logLevel: 'silent', plugins: [authoredSourcesPlugin(project), {
     name: 'pinned-library', setup(ctx) {
       ctx.onResolve({filter: /^pinned-library$/}, () => ({path: 'original', namespace: 'pinned'}));
       ctx.onLoad({filter: /.*/, namespace: 'pinned'}, () => ({loader: 'ts', contents: pinned}));

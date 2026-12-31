@@ -18,11 +18,11 @@ try {
   await page.waitForFunction(()=>!document.documentElement.hasAttribute('data-lobby-boot'));
   await page.evaluate(()=>{
    const rect=node=>{if(!node)return null;const r=node.getBoundingClientRect();return {x:r.x,y:r.y,w:r.width,h:r.height};};
-   window.__optionsGeometry=[];window.__beforeOptions={library:rect(document.querySelector('.lobby-library')),scroll:[scrollX,scrollY],top:visualViewport.offsetTop,left:visualViewport.offsetLeft};
+   window.__optionsGeometry=[];window.__beforeOptions={toolbar:rect(document.querySelector('.lobby-toolbar')),scroll:[scrollX,scrollY],top:visualViewport.offsetTop,left:visualViewport.offsetLeft};
    const end=performance.now()+1000;
    const sample=()=>{
     const panel=document.querySelector('.tools'),actions=document.getElementById('mpReplayViewer')?.closest('.launch-actions');
-    if(document.getElementById('lobbyOptionsDialog')?.open&&panel&&actions){const p=rect(panel),a=rect(actions),scale=new DOMMatrixReadOnly(getComputedStyle(panel).transform).d||1;window.__optionsGeometry.push({top:visualViewport.offsetTop,left:visualViewport.offsetLeft,scroll:[scrollX,scrollY],library:rect(document.querySelector('.lobby-library')),panelHeight:panel.offsetHeight,actionsY:(a.y-p.y)/scale});}
+    if(document.getElementById('lobbyOptionsDialog')?.open&&panel&&actions){const p=rect(panel),a=rect(actions),scale=new DOMMatrixReadOnly(getComputedStyle(panel).transform).d||1;window.__optionsGeometry.push({top:visualViewport.offsetTop,left:visualViewport.offsetLeft,scroll:[scrollX,scrollY],toolbar:rect(document.querySelector('.lobby-toolbar')),panelHeight:panel.offsetHeight,actionsY:(a.y-p.y)/scale});}
     if(performance.now()<end)requestAnimationFrame(sample);
    };sample();
   });
@@ -33,7 +33,7 @@ try {
   await new Promise(resolve=>setTimeout(resolve,1100));
   const trace=await page.evaluate(()=>({before:window.__beforeOptions,frames:window.__optionsGeometry}));
   assert.ok(trace.frames.length>5,'Entrance must have observable native frames');
-  for(const frame of trace.frames){assert.ok(Math.abs(frame.top-trace.before.top)<.5,'Opening must not pan the visual viewport vertically');assert.ok(Math.abs(frame.left-trace.before.left)<.5,'Opening must not pan the visual viewport horizontally');assert.deepEqual(frame.scroll,trace.before.scroll);for(const key of ['x','y','w','h'])assert.ok(Math.abs(frame.library[key]-trace.before.library[key])<.5,'Background library geometry changed');}
+  for(const frame of trace.frames){assert.ok(Math.abs(frame.top-trace.before.top)<.5,'Opening must not pan the visual viewport vertically');assert.ok(Math.abs(frame.left-trace.before.left)<.5,'Opening must not pan the visual viewport horizontally');assert.deepEqual(frame.scroll,trace.before.scroll);for(const key of ['x','y','w','h'])assert.ok(Math.abs(frame.toolbar[key]-trace.before.toolbar[key])<.5,'Background toolbar geometry changed');}
   const positions=trace.frames.map(frame=>frame.actionsY),heights=trace.frames.map(frame=>frame.panelHeight);
   assert.ok(Math.max(...positions)-Math.min(...positions)<.5,'Controls must stay fixed inside the moving panel');
   assert.ok(Math.max(...heights)-Math.min(...heights)<.5,'Entrance must not resize the panel');

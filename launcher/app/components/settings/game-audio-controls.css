@@ -1,7 +1,7 @@
 .game-settings-popover.ui-menu {
-  width: min(16rem, var(--radix-popover-content-available-width, calc(100vw - 24px)));
+  width: min(16rem, var(--available-width, calc(100vw - 24px)));
   min-width: 0;
-  max-height: var(--radix-popover-content-available-height, 80dvh);
+  max-height: var(--available-height, 80dvh);
   overflow-y: auto;
   padding: 6px 12px;
 }
@@ -9,6 +9,11 @@
 .game-settings-popover > .ui-field {
   gap: 12px;
   padding-block: 0;
+}
+
+.game-audio-control {
+  width: min(10rem, 58%);
+  gap: 18px;
 }
 
 .game-settings-popover .game-audio-control {

@@ -65,6 +65,28 @@ test('document layout runs the brand initializer after rendered marks and before
   assert.ok(children>=0&&initializer>children&&clientScripts>initializer);
 });
 
+test('account avatars keep the same default across site faces and recover after a failed upload URL', async () => {
+  const {AccountAvatar} = await import('../../app/components/launcher/AccountAvatar.tsx');
+  const {default: defaultAvatar} = await import('../../app/assets/default-avatar.png?url');
+  const host = env.document.createElement('div');
+  env.document.body.append(host);
+  root = createRoot(host);
+  const render = async (src) => React.act(async () => root.render(React.createElement(AccountAvatar, {src})));
+  const source = () => host.querySelector('img').getAttribute('src');
+  for (const face of ['face-F02B', 'face-F055']) {
+    env.window.sessionStorage.setItem(SITE_BRAND_SESSION_KEY, face);
+    await render();
+    assert.equal(source(), defaultAvatar);
+  }
+  await render('/uploaded.png');
+  await React.act(async () => host.querySelector('img[src="/uploaded.png"]').dispatchEvent(new env.window.Event('load')));
+  assert.equal(source(), '/uploaded.png');
+  assert.equal(host.querySelectorAll('img').length, 1);
+  await render('/missing.png');
+  await React.act(async () => host.querySelector('img[src="/missing.png"]').dispatchEvent(new env.window.Event('error')));
+  assert.equal(source(), defaultAvatar);
+});
+
 test('multiple React brand instances share the session face without inserting scripts',async()=>{
   env.window.sessionStorage.setItem(SITE_BRAND_SESSION_KEY,'face-F055');
   const host=env.document.createElement('div');env.document.body.append(host);root=createRoot(host);

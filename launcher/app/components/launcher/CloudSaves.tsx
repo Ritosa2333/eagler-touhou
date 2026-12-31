@@ -292,14 +292,12 @@ export function CloudSaves({readLocalSaves, sync}: {readLocalSaves?: LocalSaveRe
         </li>;
       })}</ul>}
       {!!other.length && <div className="cloud-save-add">
-        <Select value="" onValueChange={id => {selectedFromMenu.current = true; select(id);}} disabled={busy}>
+        <Select value={null} onValueChange={id => {selectedFromMenu.current = true; select(id);}} disabled={busy}>
           <SelectTrigger aria-label={t('cloudSave.addSave')}><SelectValue placeholder={t('cloudSave.addSave')}/></SelectTrigger>
-          <SelectContent onCloseAutoFocus={event => {
-            if (!selectedFromMenu.current) return;
+          <SelectContent finalFocus={() => {
+            if (!selectedFromMenu.current) return true;
             selectedFromMenu.current = false;
-            if (!activeRow.current) return;
-            event.preventDefault();
-            activeRow.current.focus();
+            return activeRow.current ?? true;
           }}>{other.map(({item}) => <SelectItem key={item.id} value={item.id}>{PRODUCT_GAMES[item.game].title}</SelectItem>)}</SelectContent>
         </Select>
       </div>}

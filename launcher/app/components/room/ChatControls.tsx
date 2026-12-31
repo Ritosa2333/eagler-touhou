@@ -135,15 +135,15 @@ function RoomQuickPicker({model, enabled, openOnClick, compact, locale}: {
   const switchView = (next: typeof view) => {setView(next);};
   return <ActionMenu label={t('room.quickChat')} openOnClick={openOnClick} open={open} onOpenChange={setOpen} side="top" align="start" minimumWidth={260}
     className="room-action-menu room-quick-chat-picker quick-picker-menu"
-    trigger={<Button variant={compact ? 'outline' : 'secondary'} size={compact ? 'default' : 'lg'}
-      className={compact ? undefined : 'room-quick-chat-trigger h-12 w-full justify-between gap-3 data-[state=open]:bg-accent'}
+    trigger={<Button variant={compact ? 'outline' : 'secondary'} size={compact ? 'icon' : 'default'}
+      className={compact ? undefined : 'room-quick-chat-trigger justify-between gap-3 data-popup-open:bg-accent'}
       title={t('room.quickChat')} aria-label={t('room.quickChat')} aria-keyshortcuts="Alt" disabled={!enabled}>
       {compact ? <Zap aria-hidden="true"/> : <>{t('room.quickChat')}<ChevronUp className="room-quick-chat-chevron" aria-hidden="true"/></>}
     </Button>}>
     <div className="quick-picker-toolbar">
       {(view === 'slots' || view === 'choose') ? <Button type="button" size="icon-sm" variant="ghost" aria-label={copy.back} title={copy.back} onClick={() => switchView(view === 'choose' ? 'slots' : 'favorites')}><ArrowLeft/></Button> : <>
-        <Button type="button" size="sm" variant={view === 'favorites' ? 'secondary' : 'ghost'} onClick={() => switchView('favorites')}>{copy.favorites}</Button>
-        <Button type="button" size="sm" variant={view === 'all' ? 'secondary' : 'ghost'} onClick={() => switchView('all')}>{copy.all}</Button>
+        <Button type="button" size="sm" variant="ghost" aria-pressed={view === 'favorites'} onClick={() => switchView('favorites')}>{copy.favorites}</Button>
+        <Button type="button" size="sm" variant="ghost" aria-pressed={view === 'all'} onClick={() => switchView('all')}>{copy.all}</Button>
         <Button type="button" size="icon-sm" variant="ghost" className="quick-picker-settings" aria-label={copy.settings} title={copy.settings} onClick={() => switchView('slots')}><Settings/></Button>
       </>}
       {(view === 'slots' || view === 'choose') && <span>{view === 'choose' ? `${copy.settings} · ${slot + 1}` : copy.settings}</span>}
@@ -152,9 +152,9 @@ function RoomQuickPicker({model, enabled, openOnClick, compact, locale}: {
       const phrase = quickChatPhrase(id);
       if (!phrase) return null;
       // biome-ignore lint/suspicious/noArrayIndexKey: favorites may repeat and slots have fixed positions.
-      return <ActionMenuItem key={`${id}-${index}`} data-phrase={id} onSelect={event => {
-        if (view === 'slots') {event.preventDefault(); setSlot(index); switchView('choose');}
-        else if (view === 'choose') {event.preventDefault(); model.setSlot(slot, id); switchView('slots');}
+      return <ActionMenuItem key={`${id}-${index}`} data-phrase={id} closeOnClick={view === 'favorites' || view === 'all'} onClick={() => {
+        if (view === 'slots') {setSlot(index); switchView('choose');}
+        else if (view === 'choose') {model.setSlot(slot, id); switchView('slots');}
       }} onAction={view === 'favorites' || view === 'all' ? () => {model.sendPhrase(id); switchView('favorites');} : undefined}>
         {(view === 'favorites' || view === 'slots') && <kbd>{index + 1}</kbd>}{text(phrase)}
       </ActionMenuItem>;
@@ -237,9 +237,8 @@ export function ChatMessageText({ entry, label }: {entry: QuickChatEntry; label:
 
 export function ChatAvatar({entry}: {entry:QuickChatEntry}) {
   if (entry.rating && !entry.rating.authorProfile) return null;
-  const initial = Array.from(entry.name.trim())[0] || '?';
   const profile = entry.rating ? {username: entry.rating.author, avatar: entry.rating.authorProfile?.avatar} : entry.profile ?? undefined;
-  return <ParticipantAvatar className="chat-avatar" name={entry.name} profile={profile}>{initial}</ParticipantAvatar>;
+  return <ParticipantAvatar className="chat-avatar" name={entry.name} profile={profile}/>;
 }
 
 function localClientId(context: QuickChatContext | null) {
@@ -260,7 +259,7 @@ const ChatMuteMenu = memo(function ChatMuteMenu({ model, compact, openOnClick }:
     context = state.context,
     self = localClientId(context),
     members = new Map<string, string>();
-  const showFreeChat = accountsEnabled || state.registered;
+  const freeChatOverlay = compact && (accountsEnabled || state.registered);
   context?.seats.forEach((seat, index) => {
     if (seat && seat.clientId !== self) members.set(seat.clientId, `P${index + 1} ${seat.name}`);
   });
@@ -280,8 +279,8 @@ const ChatMuteMenu = memo(function ChatMuteMenu({ model, compact, openOnClick }:
       trigger={
         <Button
           variant="outline"
-          size={showFreeChat ? 'default' : compact ? 'icon-sm' : 'icon'}
-          className={showFreeChat ? 'room-chat-mute-trigger px-3' : compact ? 'room-chat-mute-trigger' : 'room-chat-mute-trigger size-12'}
+          size={freeChatOverlay ? 'default' : compact ? 'icon-sm' : 'icon'}
+          className={freeChatOverlay ? 'room-chat-mute-trigger px-3' : 'room-chat-mute-trigger'}
           aria-label={t('chat.mute')}
           title={t('chat.mute')}
           disabled={!members.size}
@@ -295,7 +294,6 @@ const ChatMuteMenu = memo(function ChatMuteMenu({ model, compact, openOnClick }:
           key={clientId}
           checked={state.muted.includes(clientId)}
           onCheckedChange={() => model.toggleMember(clientId)}
-          onSelect={(event) => event.preventDefault()}
         >
           {label}
         </ActionMenuCheckboxItem>

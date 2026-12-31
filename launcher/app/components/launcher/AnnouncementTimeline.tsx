@@ -93,8 +93,8 @@ export function AnnouncementTimeline({recent = false, published = noPublished, a
   }, [published]);
   return <ol className="announcement-timeline" data-density={recent ? 'recent' : 'full'}>
     {entries.map(entry => <li key={entry.id} className="announcement-entry">
-      {entry.authorUsername ? <PublicAccountAvatar username={entry.authorUsername} assetUrl={assetUrl} loading="lazy" fallback={siteAvatar(assetUrl)}/> :
-        <AccountAvatar src={entry.authorImage ?? undefined} assetUrl={assetUrl} loading="lazy" fallback={siteAvatar(assetUrl)}/>}
+      {entry.authorUsername ? <PublicAccountAvatar username={entry.authorUsername} loading="lazy" fallback={siteAvatar(assetUrl)}/> :
+        <AccountAvatar src={entry.authorImage ?? undefined} loading="lazy" fallback={siteAvatar(assetUrl)}/>}
       <article>
         <RelativeTime published={entry.published}/>
         <AnnouncementCopy body={entry.body} lines={recent ? 6 : 10}/>

@@ -418,9 +418,9 @@ function MappingExample() {
 function WindowExample({ notice = false }: { notice?: boolean }) {
   return (
     <Dialog>
-      <DialogTrigger asChild>
+      <DialogTrigger render={
         <Button variant="outline">{notice ? '打开提醒样例' : '打开输入窗口样例'}</Button>
-      </DialogTrigger>
+      }/>
       <DialogContent className="catalog-example-dialog">
         <DialogTitle>{notice ? '首次使用须知' : '输入设置'}</DialogTitle>
         <DialogDescription>{notice ? '说明正文在窗口内滚动。' : '嵌套菜单与按键表共用窗口。'}</DialogDescription>

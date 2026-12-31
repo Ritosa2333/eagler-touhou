@@ -60,7 +60,7 @@ try {
     await page.waitForSelector('#mastheadMenuToggle[aria-haspopup="dialog"]:not([disabled])', {visible:true});
     await tap('#mastheadMenuToggle');
     await page.waitForFunction(() => {
-      const panel = document.querySelector('#mastheadMenuPanel[data-state="open"]');
+      const panel = document.querySelector('#mastheadMenuPanel[data-open]');
       const transform = panel && getComputedStyle(panel).transform;
       return transform && (transform === 'none' || Math.abs(new DOMMatrixReadOnly(transform).m41) < .5);
     });

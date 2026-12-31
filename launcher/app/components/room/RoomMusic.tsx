@@ -101,15 +101,11 @@ export function RoomMusicInvite({ model, panelOpen }: { model: RoomMusic; panelO
       <DialogContent
         portalAnchor={anchor}
         showClose={false}
-        onOpenAutoFocus={event => {
-          event.preventDefault();
+        initialFocus={() => {
           focusReturn.current = document.activeElement instanceof HTMLElement ? document.activeElement : null;
-          cancel.current?.focus({ preventScroll: true });
+          return cancel.current;
         }}
-        onCloseAutoFocus={event => {
-          event.preventDefault();
-          focusReturn.current?.focus({ preventScroll: true });
-        }}
+        finalFocus={focusReturn}
       >
         <DialogTitle>{t('music.offer')}</DialogTitle>
         <DialogDescription className="break-words">{track || t('music.invitePrompt')}</DialogDescription>
@@ -261,11 +257,11 @@ export function RoomMusicStrip({
           </Button>
         )}
         <Popover>
-          <PopoverTrigger asChild>
+          <PopoverTrigger render={
             <Button variant="quiet" size="icon-sm" aria-label={t('music.options')} title={t('music.options')}>
               <MoreHorizontal aria-hidden="true" />
             </Button>
-          </PopoverTrigger>
+          }/>
           <PopoverContent className="room-music-volume-popup ui-dropdown-motion" align="end">
             <div className="room-music-volume-control">
               <div className="room-music-volume-label">
@@ -284,12 +280,12 @@ export function RoomMusicStrip({
             </div>
             {syncState === 'shared' && (
               <div className="room-music-leave-row">
-                <PopoverClose asChild>
+                <PopoverClose render={
                   <Button variant="quiet" size="sm" onClick={model.leave}>
                     <LogOut size={16} aria-hidden="true" />
                     {t('music.leave')}
                   </Button>
-                </PopoverClose>
+                }/>
               </div>
             )}
           </PopoverContent>

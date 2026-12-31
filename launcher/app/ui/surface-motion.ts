@@ -1,5 +1,17 @@
 import {animate} from 'motion/mini';
 
+export function setDialogOrigin(node: HTMLElement, trigger: Element | null) {
+  const box = trigger?.getBoundingClientRect();
+  if (!box?.width || !box.height) {
+    node.style.removeProperty('--ui-window-origin');
+    return;
+  }
+  const x = box.left + box.width / 2, y = box.top + box.height / 2;
+  node.style.setProperty('--ui-window-origin',
+    `calc(var(--ui-window-pivot, 50%) + ${x}px - var(--ui-window-origin-x, 50vw)) ` +
+    `calc(var(--ui-window-pivot, 50%) + ${y}px - var(--ui-window-origin-y, 50dvh))`);
+}
+
 export type SurfacePhase = 'enter' | 'exit';
 export type SurfaceKind = 'panel' | 'sheet' | 'dialog' | 'menu' | 'backdrop' | 'content' | 'toast' | 'inline';
 export interface SurfaceAnimation {

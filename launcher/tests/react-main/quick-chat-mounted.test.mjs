@@ -213,9 +213,22 @@ function fixture() {
     model,
   };
 }
+async function pressMenuButton(target) {
+  await React.act(async () => {
+    const options = {pointerType: 'mouse', button: 0, bubbles: true, cancelable: true};
+    target.dispatchEvent(new env.window.PointerEvent('pointerdown', options));
+    target.dispatchEvent(new env.window.MouseEvent('mousedown', options));
+    target.focus();
+    target.dispatchEvent(new env.window.PointerEvent('pointerup', options));
+    target.dispatchEvent(new env.window.MouseEvent('mouseup', options));
+    target.click();
+    await new Promise(resolve => env.window.requestAnimationFrame(resolve));
+  });
+}
+
 async function chooseRoomPhrase(calls) {
   await act(() => query('.room-quick-chat-picker [data-phrase="1"]').click());
-  // Radix restores focus in the next task before running a queued menu action.
+  // A queued menu action runs after focus returns to the trigger.
   await React.act(async () => {
     await vi.waitFor(() => assert.equal(calls.at(-1)?.[0], 'send'), {timeout: 1000, interval: 1});
   });
@@ -243,8 +256,12 @@ test('chat uses and updates the matching participant profile avatar', async () =
   try {await mount(model,{room:true});} finally {owner=original;}
   await act(()=>model.receive(message()));
   const current=context();
-  current.seats[1].profile={username:'marisa',avatar:'1234567890abcdef'};
+  current.seats[1].profile={username:'marisa'};
   await act(()=>model.update(current));
+  assert.ok(query('#mpRoomChat a.chat-avatar img.account-avatar-default'));
+  const uploaded=context();
+  uploaded.seats[1].profile={username:'marisa',avatar:'1234567890abcdef'};
+  await act(()=>model.update(uploaded));
   assert.match(query('#mpRoomChat .chat-avatar img').getAttribute('src'), /\/api\/v1\/profiles\/marisa\/avatar\/1234567890abcdef$/);
   const changed=context(); changed.seats[1].profile={username:'marisa',avatar:'abcdef1234567890'};
   await act(()=>model.update(changed));
@@ -311,7 +328,8 @@ test('the profile card reuses the visible lobby thumbnail while the latest image
     const newer = context();
     newer.seats[1].profile = {username:'marisa'};
     await act(()=>model.update(newer));
-    assert.equal(trigger.querySelector('img'),null);
+    assert.equal(trigger.querySelector('.participant-avatar-image'), null);
+    assert.ok(trigger.querySelector('img.account-avatar-default'));
     assert.equal(storage.getItem(key),null);
   } finally {
     owner=original;
@@ -428,14 +446,14 @@ test('guest room UI keeps quick chat and shared history; registered chat can sen
     messageId,authorId,clientId,seat,spectator:seat===-1,name,text});
   await act(()=>model.receive(free(30,'account-2','b',1,'Marisa','Hello room')));
   assert.equal(query('#mpRoomChat .room-chat-message').textContent,'MarisaP2Hello room');
-  assert.equal(query('#mpRoomChat .chat-avatar').textContent,'M');
+  assert.equal(query('#mpRoomChat .chat-avatar').textContent,'');
+  assert.ok(query('#mpRoomChat .chat-avatar .book-navigation-icon'));
   assert.equal(query('.mp-quick-chat-log .room-chat-message').textContent,'MarisaP2Hello room',
     'the gameplay and room views render the same model entry');
   assert.equal(calls.filter(([kind])=>kind==='voice').length,0,'free chat never plays quick-chat voice');
 
   const muteTrigger=query('#mpRoomChat .room-chat-mute-trigger');
-  const mutePointer=new env.window.PointerEvent('pointerdown',{button:0,bubbles:true,cancelable:true});
-  await act(()=>muteTrigger.dispatchEvent(mutePointer));
+  await pressMenuButton(muteTrigger);
   await React.act(async()=>vi.waitFor(()=>assert.ok(env.document.querySelector('[role="menuitemcheckbox"]')),{timeout:1000,interval:1}));
   const memberOption=[...env.document.querySelectorAll('[role="menuitemcheckbox"]')].find(item=>item.textContent.includes('P2'));
   assert.ok(memberOption);
@@ -474,7 +492,7 @@ test('guest room UI keeps quick chat and shared history; registered chat can sen
   assert.ok(ownRow);assert.equal(ownRow.querySelector('button[aria-label="Message actions"]'),null,'own messages cannot be muted or reported');
   assert.equal(actions[0].getAttribute('data-variant'),'ghost');
   assert.ok(actions[0].classList.contains('text-inherit'));
-  await act(()=>actions[0].dispatchEvent(new env.window.PointerEvent('pointerdown',{button:0,bubbles:true,cancelable:true})));
+  await pressMenuButton(actions[0]);
   await React.act(async()=>vi.waitFor(()=>assert.ok(env.document.querySelector('[role="menuitem"]')),{timeout:1000,interval:1}));
   const reportMenu=query('[role="menu"]');
   assert.ok(reportMenu.classList.contains('room-chat-message-menu'));
@@ -521,7 +539,7 @@ test('guest gameplay chat opens numbered quick phrases and keeps the shared mute
   const sentBeforeMute=calls.filter(([kind])=>kind==='send');
   await act(()=>quickTrigger.click());
   const muteTrigger=query('.mp-quick-chat .room-chat-mute-trigger');
-  await act(()=>muteTrigger.dispatchEvent(new env.window.PointerEvent('pointerdown',{button:0,bubbles:true,cancelable:true})));
+  await pressMenuButton(muteTrigger);
   const mutedMember=query('[role="menuitemcheckbox"]');
   assert.match(mutedMember.textContent,/P2/);
   assert.equal(mutedMember.getAttribute('aria-checked'),'false');
@@ -1052,7 +1070,7 @@ test('actual RoomSession routes valid socket chat into React and UI sends throug
     await act(()=>socket.message({type:'chat-history',throughId:52,entries:[free(51,'account-2','remote123456',1,'B','duplicate'),free(52,'account-2','remote123456',1,'B','history')]}));
     assert.deepEqual(session.quickChat.getSnapshot().entries.filter(entry=>entry.messageId).map(entry=>entry.messageId),[51,52]);
     const reportButton=query('#mpRoomChat .room-chat-entry button[aria-label="Message actions"]');
-    await act(()=>reportButton.dispatchEvent(new env.window.PointerEvent('pointerdown',{button:0,bubbles:true,cancelable:true})));
+    await pressMenuButton(reportButton);
     await React.act(async()=>vi.waitFor(()=>assert.ok(env.document.querySelector('[role="menuitem"]')),{timeout:1000,interval:1}));
     const reportItem=[...env.document.querySelectorAll('[role="menuitem"]')].find(item=>item.textContent.includes('Report'));
     assert.ok(reportItem);

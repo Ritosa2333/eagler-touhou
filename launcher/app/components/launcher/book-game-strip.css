@@ -1,5 +1,5 @@
 @layer components {
-  .book-lobby-icon-strip, .book-game-strip {
+  .book-game-strip {
     display: flex;
     align-items: center;
     gap: 4px;
@@ -9,4 +9,30 @@
     overscroll-behavior-x: contain;
     scrollbar-width: none;
   }
+}
+
+.lobby-game-sidebar nav {position:relative;user-select:none}
+.lobby-game-sidebar nav img {pointer-events:none}
+.lobby-game-sidebar .lobby-selection-box {
+  position:absolute;
+  z-index:3;
+  pointer-events:none;
+  border:1px solid var(--book-active);
+  background:var(--book-wash);
+}
+.lobby-game-sidebar li[data-in-selection] .book-rail-game {
+  background:var(--book-wash);
+  box-shadow:inset 3px 0 var(--book-active);
+}
+
+.ui-menu.book-product-menu {
+  width: min(384px, var(--available-width, calc(100vw - 24px)));
+  min-width: 0;
+  max-height: min(560px, var(--available-height, 75dvh));
+  overflow: auto;
+  padding: 8px 12px;
+  overscroll-behavior: contain;
+  background: var(--book-popover);
+  color: var(--book-ink);
+  border: 0;
 }

@@ -225,7 +225,7 @@ function ProfileSettings({initialProfile,initialDisplay,review,onSave,username}:
       <div className="profile-settings-editor">
         <div className="settings-artwork">
           <PlayerProfileCard username={username} name={profile.name || t('profile.name.missing')}
-            avatar={profile.avatar} cover={profile.cover} showRating={visible.versus}/>
+            avatar={profile.avatar} cover={profile.cover} showRating={visible.versus} showTotal={visible.records}/>
           <FieldGroup>
             <Field orientation="horizontal" className="settings-artwork-upload"><FieldLabel htmlFor="settings-avatar">{t('profile.avatar')}</FieldLabel><FieldContent>
               <div className="settings-media-actions">
@@ -395,7 +395,7 @@ function CloseAccount({username}: {username: string}) {
   return <section className="settings-section"><Dialog open={open} onOpenChange={next=>{
     if (!busy) {setPassword('');setError(undefined);setOpen(next);}
   }}>
-    <DialogTrigger asChild><Button variant="destructive">{t('account.closeAccount')}</Button></DialogTrigger>
+    <DialogTrigger render={<Button variant="destructive">{t('account.closeAccount')}</Button>}/>
     <DialogContent>
       <DialogTitle>{t('account.closeAccount')}</DialogTitle>
       <DialogDescription>{t('account.closeConsequences')}</DialogDescription>

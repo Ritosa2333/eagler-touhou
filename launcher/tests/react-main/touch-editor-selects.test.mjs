@@ -39,6 +39,11 @@ afterEach(async () => {
 });
 after(async () => {env?.close(); if (work) await rm(work, {recursive: true, force: true});});
 const el = (...args) => React.createElement(...args);
+const openPopup = '.ui-select-content[data-open]';
+function assertDismissed(menu) {
+  assert.ok(!menu.isConnected || menu.closest('[hidden],[inert]'), 'a closed list cannot receive interaction');
+  assert.equal(env.document.querySelectorAll(openPopup).length, 0);
+}
 function n(selector) {const node = env.document.querySelector(selector); assert.ok(node, selector); return node;}
 async function mount(children) {
   const container = env.document.createElement('div'); env.document.body.append(container); root = createRoot(container);
@@ -50,7 +55,10 @@ async function touchTap(target, pointerId) {await React.act(async () => {
   const pointer = {bubbles: true, cancelable: true, pointerId, pointerType: 'touch', button: 0, clientX: bounds.left + bounds.width / 2, clientY: bounds.top + bounds.height / 2};
   target.dispatchEvent(new env.window.PointerEvent('pointerdown', pointer));
   target.dispatchEvent(new env.window.PointerEvent('pointerup', pointer));
-  target.dispatchEvent(new env.window.MouseEvent('click', {bubbles: true, cancelable: true}));
+  // A browser dispatches compatibility mouse events for a tap. Base UI opens
+  // on mousedown and waits for the focus change before positioning the list.
+  for (const type of ['mousedown', 'mouseup', 'click']) target.dispatchEvent(new env.window.MouseEvent(type, {...pointer, detail: 1}));
+  await new Promise(resolve => env.window.requestAnimationFrame(resolve));
 });}
 async function touchRetargetedTap(downTarget, clickTarget, pointerId) {
   const bounds = clickTarget.getBoundingClientRect();
@@ -59,11 +67,14 @@ async function touchRetargetedTap(downTarget, clickTarget, pointerId) {
   await React.act(async () => {downTarget.dispatchEvent(new env.window.Event('touchstart', {bubbles: true, cancelable: true}));});
   await React.act(async () => {downTarget.dispatchEvent(new env.window.PointerEvent('pointerup', pointer));});
   await React.act(async () => {downTarget.dispatchEvent(new env.window.Event('touchend', {bubbles: true, cancelable: true}));});
-  await React.act(async () => {clickTarget.dispatchEvent(new env.window.MouseEvent('click', {bubbles: true, cancelable: true, detail: 1}));});
+  await React.act(async () => {
+    for (const type of ['mousedown', 'mouseup', 'click']) clickTarget.dispatchEvent(new env.window.MouseEvent(type, {...pointer, detail: 1}));
+    await new Promise(resolve => env.window.requestAnimationFrame(resolve));
+  });
 }
 function select() {return el(api.MainSelect, {id: 'hostSelect', className: 'option-select', defaultValue: 'a'}, el('option', {value: 'a'}, 'A'), el('option', {value: 'b'}, 'B'));}
 function uiKitSelect() {
-  return el(api.Select, {defaultValue: 'number'},
+  return el(api.Select, {defaultValue: 'number', items: {number: 'By number', name: 'By name'}},
     el(api.SelectTrigger, {id: 'sort-trigger', 'aria-label': 'Sort'}, el(api.SelectValue)),
     el(api.SelectContent, null,
       el(api.SelectItem, {value: 'number'}, 'By number'),
@@ -77,22 +88,22 @@ for (const target of ['windowed', 'player', 'webkit-player', 'root', 'foreign', 
   if (target === 'root') fullscreen = env.document.documentElement;
   if (target === 'foreign') {fullscreen = env.document.createElement('section'); env.document.body.append(fullscreen);}
   await click('.mizuki-select-trigger');
-  const menu = n('.ui-select-content');
-  assert.equal(menu.closest('[data-radix-popper-content-wrapper]').parentElement.id, target === 'dialog' ? 'nativeDialog' : 'player');
+  const menu = n(openPopup);
+  assert.equal(menu.closest('[data-slot="select-portal"]').parentElement.id, target === 'dialog' ? 'nativeDialog' : 'player');
   await click(menu.querySelector('[data-value="b"]'));
-  assert.equal(n('#hostSelect').value, 'b'); assert.equal(!menu.isConnected, true);
+  assert.equal(n('#hostSelect').value, 'b'); assertDismissed(menu);
   assert.equal(env.document.activeElement.classList.contains('mizuki-select-trigger'), true);
 });
 
 test('Main select reopens the same menu in the current fullscreen host', async () => {
   await mount(el('section', {id: 'player'}, select()));
   const viewport=env.document.createElement('div');viewport.id='gameViewport';n('#player').append(viewport);
-  await click('.mizuki-select-trigger'); const menu = n('.ui-select-content'); assert.equal(menu.closest('[data-radix-popper-content-wrapper]').parentElement.id,'player');
+  await click('.mizuki-select-trigger'); const menu = n(openPopup); assert.equal(menu.closest('[data-slot="select-portal"]').parentElement.id,'player');
   await React.act(async()=>api.closeMainSelectMenus()); fullscreen = viewport;
-  await click('.mizuki-select-trigger'); const reopened = n('.ui-select-content'); assert.equal(reopened.closest('[data-radix-popper-content-wrapper]').parentElement.id,'gameViewport');
+  await click('.mizuki-select-trigger'); const reopened = n(openPopup); assert.equal(reopened.closest('[data-slot="select-portal"]').parentElement.id,'gameViewport');
   await React.act(async()=>api.closeMainSelectMenus()); fullscreen = null;
-  await click('.mizuki-select-trigger'); const again = n('.ui-select-content'); assert.equal(again.closest('[data-radix-popper-content-wrapper]').parentElement.id,'player');
-  assert.equal(env.document.querySelectorAll('.ui-select-content').length, 1);
+  await click('.mizuki-select-trigger'); const again = n(openPopup); assert.equal(again.closest('[data-slot="select-portal"]').parentElement.id,'player');
+  assert.equal(env.document.querySelectorAll(openPopup).length, 1);
 });
 
 async function editor({storage = null} = {}) {
@@ -110,15 +121,15 @@ async function editor({storage = null} = {}) {
   assert.equal(model.getSnapshot().isEditing, true); assert.deepEqual(errors, []);
   return {player, model, settings, errors};
 }
-async function openMovementMenu() {await click(n('#touchMovementMode').closest('.mizuki-select').querySelector('.mizuki-select-trigger')); return n('.ui-select-content');}
+async function openMovementMenu() {await click(n('#touchMovementMode').closest('.mizuki-select').querySelector('.mizuki-select-trigger')); return n(openPopup);}
 
 test('Touch select trigger toggles its popup closed on a second activation', async () => {
   const f = await editor(), trigger = n('#touchMovementMode-trigger');
   await click(trigger);
-  assert.equal(n('.ui-select-content').isConnected, true);
+  assert.equal(n(openPopup).isConnected, true);
   assert.equal(trigger.getAttribute('aria-expanded'), 'true');
   await click(trigger);
-  assert.equal(env.document.querySelector('.ui-select-content'), null);
+  assert.equal(env.document.querySelector(openPopup), null);
   assert.equal(trigger.getAttribute('aria-expanded'), 'false');
   assert.deepEqual(f.errors, []);
 });
@@ -126,10 +137,10 @@ test('Touch select trigger toggles its popup closed on a second activation', asy
 test('Touch taps close the currently open selector without reopening it', async () => {
   const f = await editor(), trigger = n('#touchMovementMode-trigger');
   await touchTap(trigger, 41);
-  assert.equal(n('.ui-select-content').isConnected, true);
+  assert.equal(n(openPopup).isConnected, true);
   assert.equal(trigger.getAttribute('aria-expanded'), 'true');
   await touchTap(trigger, 42);
-  assert.equal(env.document.querySelector('.ui-select-content'), null);
+  assert.equal(env.document.querySelector(openPopup), null);
   assert.equal(trigger.getAttribute('aria-expanded'), 'false');
   assert.equal(env.document.activeElement, trigger);
   let outsideClicks = 0;
@@ -137,7 +148,7 @@ test('Touch taps close the currently open selector without reopening it', async 
   await click(outside); assert.equal(outsideClicks, 1, 'consuming the compatibility click must not swallow another control');
   const nextTrigger = n('#touchFocusMode-trigger'); await touchTap(nextTrigger, 53);
   assert.equal(nextTrigger.getAttribute('aria-expanded'), 'true', 'the next selector has its own activation sequence');
-  assert.equal(env.document.querySelectorAll('.ui-select-content').length, 1);
+  assert.equal(env.document.querySelectorAll(openPopup).length, 1);
   assert.deepEqual(f.errors, []);
 });
 
@@ -145,9 +156,9 @@ test('A touch compatibility click cannot reopen a selector dismissed by the earl
   const f = await editor(), trigger = n('#touchMovementMode-trigger');
   await touchTap(trigger, 51);
   assert.equal(trigger.getAttribute('aria-expanded'), 'true');
-  assert.equal(n('.ui-select-content').isConnected, true);
+  assert.equal(n(openPopup).isConnected, true);
   await touchRetargetedTap(env.document.body, trigger, 52);
-  assert.equal(env.document.querySelector('.ui-select-content'), null);
+  assert.equal(env.document.querySelector(openPopup), null);
   assert.equal(trigger.getAttribute('aria-expanded'), 'false');
   assert.equal(env.document.activeElement, trigger);
   assert.deepEqual(f.errors, []);
@@ -159,10 +170,10 @@ test('UI-kit select uses the same touch toggle, focus return, and popup styling 
   assert.equal(trigger.classList.contains('ui-select-trigger'), true);
   assert.equal(trigger.classList.contains('ui-kit-select-trigger'), true);
   await touchTap(trigger, 61);
-  assert.equal(n('.ui-select-content').classList.contains('ui-kit-select-content'), true);
+  assert.equal(n(openPopup).classList.contains('ui-kit-select-content'), true);
   assert.equal(trigger.getAttribute('aria-expanded'), 'true');
   await touchTap(trigger, 62);
-  assert.equal(env.document.querySelector('.ui-select-content'), null);
+  assert.equal(env.document.querySelector(openPopup), null);
   assert.equal(trigger.getAttribute('aria-expanded'), 'false');
   assert.equal(env.document.activeElement, trigger);
 });
@@ -172,7 +183,7 @@ test('UI-kit select consumes only the retargeted touch click and leaves other co
   const trigger = n('#sort-trigger');
   await touchTap(trigger, 71);
   await touchRetargetedTap(env.document.body, trigger, 72);
-  assert.equal(env.document.querySelector('.ui-select-content'), null);
+  assert.equal(env.document.querySelector(openPopup), null);
   assert.equal(env.document.activeElement, trigger);
   let outsideClicks = 0;
   const outside = env.document.createElement('button');
@@ -198,18 +209,18 @@ test('UI-kit and native form selects share one open popup and keyboard selection
   await mount(el('div', null, uiKitSelect(), select()));
   n('#sort-trigger').getBoundingClientRect = () => new env.window.DOMRect(100, 50, 150, 44);
   await click('#sort-trigger');
-  assert.equal(env.document.querySelectorAll('.ui-select-content').length, 1);
+  assert.equal(env.document.querySelectorAll(openPopup).length, 1);
   await click('.mizuki-select-trigger');
-  assert.equal(env.document.querySelectorAll('.ui-select-content').length, 1, 'opening a second adapter closes the first popup');
+  assert.equal(env.document.querySelectorAll(openPopup).length, 1, 'opening a second adapter closes the first popup');
   await React.act(async () => n('#hostSelect-trigger').dispatchEvent(new env.window.KeyboardEvent('keydown', {key: 'Escape', bubbles: true, cancelable: true})));
-  assert.equal(env.document.querySelector('.ui-select-content'), null);
+  assert.equal(env.document.querySelector(openPopup), null);
   await React.act(async () => n('#sort-trigger').dispatchEvent(new env.window.KeyboardEvent('keydown', {key: 'ArrowDown', bubbles: true, cancelable: true})));
-  assert.ok(n('.ui-select-content'));
+  assert.ok(n(openPopup));
   const nameOption = [...env.document.querySelectorAll('[role="option"]')].find((option) => option.textContent.includes('By name'));
   assert.ok(nameOption);
   nameOption.getBoundingClientRect = () => new env.window.DOMRect(300, 120, 120, 40);
   await touchTap(nameOption, 81);
-  assert.equal(env.document.querySelector('.ui-select-content'), null);
+  assert.equal(env.document.querySelector(openPopup), null);
   assert.match(n('#sort-trigger').textContent, /By name/);
 });
 
@@ -233,7 +244,7 @@ test('Changing touch opacity does not clear the editor layout or reset its opaci
 
 test('Keyboard-style workbench collapse closes the real fullscreen menu and expansion does not resurrect it', async () => {
   const f = await editor(), menu = await openMovementMenu();
-  assert.equal(menu.closest('[data-radix-popper-content-wrapper]').parentElement, f.player); assert.equal(!menu.isConnected, false);
+  assert.equal(menu.closest('[data-slot="select-portal"]').parentElement, f.player); assert.equal(!menu.isConnected, false);
   assert.equal(menu.getAttribute('data-ui-surface'), 'application');
   await pointer('pointerdown', menu, 81, 120);
   assert.equal(n('#touchSensitivityPreview').classList.contains('active'), false, 'application portal input is not treated as canvas preview');
@@ -241,11 +252,11 @@ test('Keyboard-style workbench collapse closes the real fullscreen menu and expa
   // HTMLElement.click emits no pointerdown: the workbench itself must dismiss
   // the detached menu, rather than relying on the document pointer listener.
   await click('#touchLayoutCollapse');
-  assert.equal(n('#touchWorkbenchBody').hidden, true); assert.equal(!menu.isConnected, true);
+  assert.equal(n('#touchWorkbenchBody').hidden, true); assertDismissed(menu);
   assert.equal(n('#touchMovementMode').closest('.mizuki-select').querySelector('.mizuki-select-trigger').getAttribute('aria-expanded'), 'false');
-  await click('#touchLayoutCollapse'); assert.equal(n('#touchWorkbenchBody').hidden, false); assert.equal(!menu.isConnected, true);
+  await click('#touchLayoutCollapse'); assert.equal(n('#touchWorkbenchBody').hidden, false); assertDismissed(menu);
   const reopened = await openMovementMenu();
-  assert.equal(reopened.isConnected, true); assert.equal(env.document.querySelectorAll('.ui-select-content').length, 1); assert.deepEqual(f.errors, []);
+  assert.equal(reopened.isConnected, true); assert.equal(env.document.querySelectorAll(openPopup).length, 1); assert.deepEqual(f.errors, []);
 });
 
 test('Game-marked surface remains an active touch-layout preview target', async () => {
@@ -264,7 +275,7 @@ test('Restoring the workbench after viewport adjustment closes its detached sele
   // A retained/programmatically reopened menu must follow main's explicit
   // syncTouchLayoutWorkbench close when viewport editing finishes.
   const menu = await openMovementMenu(); assert.equal(!menu.isConnected, false);
-  await click('#touchViewportDone'); assert.equal(n('#touchLayoutEditor').hidden, false); assert.equal(!menu.isConnected, true);
+  await click('#touchViewportDone'); assert.equal(n('#touchLayoutEditor').hidden, false); assertDismissed(menu);
   assert.deepEqual(f.errors, []);
 });
 

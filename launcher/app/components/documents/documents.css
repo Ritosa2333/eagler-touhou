@@ -1,6 +1,6 @@
 @import "tailwindcss/utilities.css" layer(utilities) source(none);
 @import "@fumadocs/base-ui/css/generated/spacious.css";
-@import "@fumadocs/base-ui/css/neutral.css";
+@import "@fumadocs/base-ui/css/lib/default-colors.css";
 @import "@fumadocs/base-ui/css/preset.css";
 @reference "../../ui/tailwind.css";
 
@@ -8,13 +8,13 @@
 
 /* Fumadocs expects Tailwind's reset. Limit its base rules to the docs shell. */
 @layer base {
-  :where(.documentation-shell *) {
+  :where(.documentation-shell *, .documentation-toc-content, .documentation-toc-content *) {
     box-sizing: border-box;
     margin: 0;
     padding: 0;
     border: 0 solid var(--color-fd-border);
   }
-  :where(.documentation-shell a) {
+  :where(.documentation-shell a, .documentation-toc-content a) {
     color: inherit;
     text-decoration: inherit;
   }
@@ -41,22 +41,195 @@
   }
 }
 
-.documentation-shell {
-  --fd-banner-height: var(--site-header-height, 44px);
+/* The narrow desktop TOC opens in a portal outside the document shell. */
+.documentation-shell,
+.documentation-toc-content {
+  --color-fd-background: var(--book-paper);
+  --color-fd-foreground: var(--book-ink);
+  --color-fd-muted: var(--kit-muted);
+  --color-fd-muted-foreground: var(--book-muted);
+  --color-fd-card: var(--book-rail);
+  --color-fd-card-foreground: var(--book-ink);
+  --color-fd-popover: var(--book-popover);
+  --color-fd-popover-foreground: var(--book-ink);
+  --color-fd-border: var(--book-rule);
+  --color-fd-primary: var(--book-accent);
+  --color-fd-primary-foreground: var(--book-on-accent);
+  --color-fd-secondary: var(--kit-secondary);
+  --color-fd-secondary-foreground: var(--book-ink);
+  --color-fd-accent: var(--book-accent-soft);
+  --color-fd-accent-foreground: var(--book-active);
+  --color-fd-ring: var(--kit-ring);
+  --color-fd-info: var(--book-accent);
+  --color-fd-warning: var(--kit-warning);
   font: 400 16px / 1.5 var(--kit-font);
   color: var(--color-fd-foreground);
 }
 
+.documentation-shell {
+  --fd-banner-height: var(--site-header-height, 59px);
+  --documentation-heading-offset: 16px;
+}
+
 .documentation-shell #fd-spacious-layout {
-  --fd-header-height: 40px;
+  --fd-header-height: 44px;
+}
+
+@media (width >= 768px) {
+  .documentation-shell #fd-spacious-layout {
+    --fd-sidebar-width: var(--book-rail-width);
+  }
+
+  .documentation-shell #fd-spacious-layout:has(#nd-sidebar[data-collapsed="true"]) {
+    --fd-sidebar-col: 0px;
+  }
+}
+
+.documentation-shell #nd-page-panel {
+  margin: 0;
+  border: 0;
+  border-radius: 0;
+  box-shadow: none;
+}
+
+.documentation-shell #nd-page-panel > header {
+  position: static;
+  flex: none;
+  background: var(--book-paper);
+}
+
+.documentation-shell #nd-page-panel > header:not(:has(button)) {
+  display: none;
+}
+
+.documentation-shell #nd-page-panel > div {
+  padding-block-start: 0;
+}
+
+.documentation-toc-content {
+  border: 0;
+  box-shadow: var(--book-shadow);
+}
+
+.documentation-toc-trigger:focus-visible,
+.documentation-toc-content a:focus-visible {
+  outline: 2px solid var(--kit-ring);
+  outline-offset: -2px;
+}
+
+.documentation-shell :is(#nd-sidebar, #nd-sidebar-mobile, #nd-subnav) {
+  font: 550 15px / 1.4 var(--book-serif);
+}
+
+.documentation-shell #nd-sidebar > div > div:first-child > a,
+.documentation-shell #nd-subnav > a {
+  color: var(--book-title);
+  font: 400 20px / 1.3 var(--book-display);
 }
 
 .documentation-shell #nd-sidebar [role="presentation"]:has(> [data-id$="-viewport"]) {
   margin-block-start: 0;
 }
 
+.documentation-shell #nd-page h1 {
+  color: var(--book-title);
+  font: 400 clamp(28px, 2.3vw, 34px) / 1.4 var(--book-display);
+}
+
 .documentation-shell [data-help-page] {
-  --documentation-heading-offset: calc(var(--fd-header-height) + 12px);
+  color: var(--book-ink);
+  overflow-wrap: anywhere;
+}
+
+.documentation-shell [data-help-page] :is(h2, h3, h4, h5, h6),
+.documentation-shell #nd-toc h3 {
+  color: var(--book-title);
+  font-family: var(--book-serif);
+  font-weight: 650;
+}
+
+.documentation-shell #nd-toc h3 {
+  font-size: 16px;
+}
+
+.documentation-shell [data-help-page] a[href] {
+  color: var(--book-active);
+  text-underline-offset: .2em;
+  text-decoration-thickness: 1px;
+}
+
+.documentation-shell [data-help-page] a[href]:hover {
+  text-decoration-thickness: 2px;
+}
+
+.documentation-shell [data-help-page] :is(h2, h3)[id] {
+  margin-block: 1.5em .75em;
+}
+
+.documentation-shell [data-help-page] > :first-child,
+.documentation-shell .first-use-notice-item:first-child h2:first-child,
+.documentation-shell [data-help-page] > p:first-child > img:first-child {
+  margin-block-start: 0;
+}
+
+.documentation-shell [data-help-page] table {
+  background: transparent;
+  border: 0;
+}
+
+.documentation-shell .documentation-table-scroll table {
+  margin-block: 0;
+}
+
+.documentation-shell .documentation-table-scroll table:has(img) {
+  overflow-wrap: normal;
+}
+
+.documentation-shell .documentation-table-scroll tr:has(img) td:nth-child(2) {
+  min-width: 10em;
+}
+
+.documentation-shell .documentation-table-scroll img {
+  margin: auto;
+}
+
+.documentation-shell .documentation-table-scroll td:first-child img {
+  width: 40px;
+  max-width: none;
+}
+
+.documentation-shell [data-help-page] :is(th, td) {
+  border-width: 0 0 1px;
+}
+
+.documentation-shell [data-help-page] thead {
+  background: var(--book-rail);
+}
+
+.documentation-shell [data-help-page] [role="note"],
+.documentation-shell [data-card],
+.documentation-shell #nd-page > nav a {
+  border: 0;
+  border-radius: var(--kit-radius);
+}
+
+.documentation-shell [data-card] {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+}
+
+.documentation-shell [data-card] > .not-prose {
+  margin: 0;
+  padding: 0;
+  border: 0;
+  box-shadow: none;
+  background: transparent;
+  color: inherit;
+}
+
+.documentation-shell #nd-page > nav a:not(:hover) {
+  background: var(--book-rail);
 }
 
 .documentation-shell [data-help-page] :is(h2, h3, h4, h5, h6)[id] {
@@ -112,6 +285,13 @@
   font-size: .65em;
 }
 
+@container (width >= 42rem) {
+  .documentation-shell #nd-page-panel > header:not(:has(> button)),
+  .documentation-shell #nd-page-panel > header .documentation-toc-trigger {
+    display: none;
+  }
+}
+
 /* Keep an inline TOC while the article still has room beside a compact rail. */
 @container (42rem <= width < 64rem) {
   .documentation-shell #nd-toc {
@@ -121,19 +301,64 @@
     visibility: visible;
     opacity: 1;
   }
-
-  .documentation-shell #nd-page-panel > header .documentation-toc-trigger {
-    display: none;
-  }
 }
 
 @media (max-width: 780px) {
   .documentation-shell {
-    --fd-banner-height: var(--site-header-height, 105px);
+    --fd-banner-height: var(--site-header-height, calc(56px + var(--ui-safe-top)));
   }
 }
 
 @media (width < 768px) {
+  /* Put the page outline and the section drawer in one sticky row. */
+  .documentation-shell #fd-spacious-layout {
+    --fd-toc-popover-height: 0px;
+    --documentation-heading-offset: calc(var(--fd-docs-row-3) + 16px);
+    container-type: inline-size;
+  }
+
+  .documentation-shell #nd-subnav:has(+ div .documentation-toc-trigger) {
+    grid-column: 3;
+    padding-inline-start: 0;
+  }
+
+  .documentation-shell #nd-subnav + div {
+    grid-area: header;
+    top: var(--fd-banner-height);
+    min-width: 0;
+  }
+
+  .documentation-shell #nd-subnav + div > .absolute {
+    display: none;
+  }
+
+  .documentation-shell #nd-page-panel {
+    grid-column: 2 / -1;
+  }
+
+  .documentation-shell #nd-subnav > a {
+    font: 600 15px / 1.4 var(--book-serif);
+  }
+
+  .documentation-shell .documentation-toc-trigger,
+  .documentation-shell #nd-subnav > a,
+  .documentation-shell :is(#nd-subnav, #nd-sidebar-mobile) button,
+  .documentation-shell #nd-sidebar-mobile a {
+    min-height: 44px;
+    min-width: 44px;
+  }
+
+  .documentation-shell .documentation-toc-content {
+    position: absolute;
+    top: 100%;
+    width: 100cqi;
+    background: var(--book-rail);
+  }
+
+  .documentation-shell .documentation-toc-content a {
+    padding-block: 12px;
+  }
+
   .documentation-shell .documentation-mechanisms li > span {
     display: block;
     margin-inline-start: 0;
@@ -154,14 +379,6 @@
   .documentation-guide-picker button {
     min-width: 44px;
     min-height: 44px;
-  }
-
-  .documentation-shell #fd-spacious-layout {
-    --fd-header-height: 44px;
-  }
-
-  .documentation-shell [data-help-page] {
-    --documentation-heading-offset: calc(var(--fd-docs-row-3) + 12px);
   }
 }
 

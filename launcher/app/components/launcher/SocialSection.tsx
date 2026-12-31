@@ -18,7 +18,7 @@ import {Input} from '../../ui/input';
 import {IdentityMetadata} from './AccountIdentity';
 
 type SocialUser = SearchPlayer;
-type SocialSnapshot = {visible: boolean; following: boolean | null; friends: SocialUser[]; followers: SocialUser[]; followingUsers: SocialUser[]; followerCount?: number; followingCount?: number; friendCount?: number};
+type SocialSnapshot = {list?: SocialTab; visible: boolean; following: boolean | null; friends: SocialUser[]; followers: SocialUser[]; followingUsers: SocialUser[]; followerCount?: number; followingCount?: number; friendCount?: number};
 type LoadState = {loading: boolean; data?: SocialSnapshot; error?: string};
 
 function socialListHref(profileHref: string, tab: SocialTab) {
@@ -30,9 +30,10 @@ function socialListHref(profileHref: string, tab: SocialTab) {
 function parseUser(value: unknown): SocialUser | null {
   if (!value || typeof value !== 'object') return null;
   const item = value as Record<string, unknown>;
-  const country = item.regionCode || item.countryCode;
-  return typeof item.username === 'string' && typeof item.nickname === 'string'
-    ? {username: item.username, nickname: item.nickname, country: typeof country === 'string' ? country : undefined} : null;
+  if (typeof item.username !== 'string' || typeof item.nickname !== 'string') return null;
+  return {username: item.username, nickname: item.nickname,
+    regionCode: typeof item.regionCode === 'string' ? item.regionCode : undefined,
+    countryCode: typeof item.countryCode === 'string' ? item.countryCode : undefined};
 }
 
 async function readSocial(username: string, signal: AbortSignal, includeLists: boolean, list: SocialTab | undefined, anonymous: boolean): Promise<SocialSnapshot> {
@@ -40,7 +41,7 @@ async function readSocial(username: string, signal: AbortSignal, includeLists: b
   const value = await accountRequest('v1/profiles/' + encodeURIComponent(username) + '/social', undefined, {signal, query, anonymous}) as Record<string, unknown> | null;
   if (!value || typeof value.visible !== 'boolean' || !(value.following === null || typeof value.following === 'boolean') ||
       !Array.isArray(value.friends) || !Array.isArray(value.followingUsers)) throw new Error('Invalid social response');
-  return {visible: value.visible, following: value.following,
+  return {list, visible: value.visible, following: value.following,
     followerCount: typeof value.followerCount === 'number' ? value.followerCount : undefined,
     followingCount: typeof value.followingCount === 'number' ? value.followingCount : undefined,
     friendCount: typeof value.friendCount === 'number' ? value.friendCount : includeLists ? value.friends.length : undefined,
@@ -103,7 +104,7 @@ export function SocialSection({username, tab}: {username: string; tab: SocialTab
   const location = useLocation();
   const [state] = useSocial(username);
   const rows = state.data?.[tab === 'following' ? 'followingUsers' : tab] ?? [];
-  const ready = !state.loading && !state.error && state.data;
+  const ready = !state.loading && !state.error && state.data?.list === tab && state.data;
   return <section className="profile-panel profile-social-page" aria-busy={state.loading}>
     <AppLink className="profile-social-back" href={location.pathname + socialSearch(location.search)} replace returnToEntry>
       <ArrowLeft aria-hidden="true" />{t('action.back')}
@@ -136,7 +137,10 @@ function SocialUserRow({user, search, searchResult}: {user: SocialUser; search: 
   </AppLink>;
   return <div className="profile-social-user">
     {avatar}<div><AppLink href={href} rememberEntry><strong>{user.nickname}</strong></AppLink>
-      <IdentityMetadata username={user.username} country={user.country || profile?.regionCode || profile?.countryCode}/>
+      <IdentityMetadata username={user.username} player={{
+        regionCode: user.regionCode || profile?.regionCode,
+        countryCode: user.countryCode || profile?.countryCode,
+      }}/>
     </div>
   </div>;
 }
@@ -152,10 +156,10 @@ function PlayerSearch() {
       {replace: true, state: location.state, preventScrollReset: true});
   }
   return <Dialog open={term !== null} onOpenChange={open => show(open ? '' : null)}>
-    <DialogTrigger asChild><BookButton variant="action" size="sm" className="profile-player-search-trigger" type="button"
+    <DialogTrigger render={<BookButton variant="action" size="sm" className="profile-player-search-trigger" type="button"
       aria-label={t('profile.playerSearch.title')}>
       <Search aria-hidden="true"/><span>{t('profile.playerSearch.title')}</span>
-    </BookButton></DialogTrigger>
+    </BookButton>}/>
     <DialogContent className="profile-player-search" aria-describedby={undefined}>
       <DialogTitle>{t('profile.playerSearch.title')}</DialogTitle>
       {term !== null && <PlayerSearchForm term={term} search={location.search} onSearch={show}/>}
@@ -255,9 +259,9 @@ export function GameFriends({username, game}: {username: string; game: GameId}) 
     {!pending && (current?.players.length ? <ul className="game-detail-friends-list">{current.players.map(player => <li key={player.username}>
       <AppLink className="game-detail-friends-link" href={withUiLanguage('/u/' + encodeURIComponent(player.username), locale)} rememberEntry>{player.nickname}</AppLink>
     </li>)}</ul> : <p>{t(state.error || current?.failed ? 'profile.social.loadFailed' : 'game.friendsNoVisible')}</p>)}
-    <BookButton variant="quiet" size="sm" asChild><AppLink className="game-detail-friends-link" href={href} rememberEntry>
+    <BookButton variant="quiet" size="sm" render={<AppLink className="game-detail-friends-link" href={href} rememberEntry/>}>
       <UsersRound aria-hidden="true"/>{t('game.viewFriends')}
-    </AppLink></BookButton>
+    </BookButton>
   </aside>;
 }
 
@@ -268,8 +272,9 @@ export function SocialFollowControl({username}: {username: string}) {
   const [error, setError] = useState('');
   const following = state.data?.following;
   if (state.loading && !state.data) return null;
-  if (following === null) return <BookButton variant="action" size="sm" asChild>
-    <AppLink href={withUiLanguage('/login.html?next=' + encodeURIComponent('/u/' + username), locale)} rememberEntry>{t('profile.followSignIn')}</AppLink>
+  if (following === null) return <BookButton variant="action" size="sm"
+    render={<AppLink href={withUiLanguage('/login.html?next=' + encodeURIComponent('/u/' + username), locale)} rememberEntry/>}>
+    {t('profile.followSignIn')}
   </BookButton>;
   async function toggle() {
     if (pending || following === undefined) return;

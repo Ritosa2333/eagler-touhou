@@ -2,13 +2,15 @@ import assert from 'node:assert/strict';
 import {createHash} from 'node:crypto';
 import {createServer} from 'node:http';
 import puppeteer from 'puppeteer-core';
-import {HOST_PROTOCOL} from '../../../common/contracts/product-catalog.mjs';
+import {HOST_PROTOCOL, PRODUCT_GAMES} from '../../../common/contracts/product-catalog.mjs';
 import {findChromiumExecutable} from '../../lib/chromium-executable.mjs';
 
 const origin = new URL(process.argv[2] || 'http://127.0.0.1:5185/');
-const trigger = '.game-install-shortcut';
+const trigger = '.book-sidebar-footer-link';
 const installPage = '.game-install-page';
 const catalog = {schema: 'eagler-touhou/release-catalog/1', games: {}};
+const host = {schema: 'eagler-touhou/site-manifest/1', protocol: HOST_PROTOCOL, profile: 'web-validation-test',
+  shared: {resourceMode:'hosted',vanillaFont:'msgothic.ttc',unicodeFont:'unifont.otf'}, games: {}};
 const fixtures = new Map(), streams = new Map();
 for (const game of ['th06', 'th07', 'th08']) {
   const path = `__queue_test/${game}.package.json`;
@@ -16,15 +18,22 @@ for (const game of ['th06', 'th07', 'th08']) {
     const source = `${game}-${id}.data`, bytes = Buffer.alloc((id === 'extra' ? 600 : 400)*1024, Number(game.slice(2)) + index);
     const sha256 = createHash('sha256').update(bytes).digest('hex');
     streams.set('/__queue_test/'+source, {game, id, bytes});
-    return [id, {source, target: '/'+source, revision: 'queue-test', bytes: bytes.length, sha256}];
+    const target = id === 'data' ? PRODUCT_GAMES[game].package.dataTarget : '/'+source;
+    return [id, {source, target, revision: 'queue-test', bytes: bytes.length, sha256}];
   }));
   const descriptor = {schema: 'eagler-touhou/package/1', game, revision: 'queue-test',
     runtimeRequirement: {protocol: HOST_PROTOCOL, target: game, dataFile: 'data', dataLayout: `sha256-${files.data.sha256}`},
     files, base: {files: Object.keys(files)}, components: {}};
   catalog.games[game] = {descriptor: path, revision: descriptor.revision};
+  host.games[game] = {runtime:`runtime/${game}/${game}.html`, music:{midi:{files:[]}}, languages:[],
+    languageOptions:[{id:'ja',title:'日本語',pack:null}], gameData:{path:files.data.target.slice(1),
+      bytes:files.data.bytes,sha256:files.data.sha256,version:`sha256-${files.data.sha256}`,layout:descriptor.runtimeRequirement.dataLayout}};
   fixtures.set('/'+path, {contentType: 'application/json', body: JSON.stringify(descriptor)});
 }
 fixtures.set('/release-catalog.json', {contentType: 'application/json', body: JSON.stringify(catalog)});
+fixtures.set('/site-manifest.json', {contentType: 'application/json', body: JSON.stringify(host)});
+fixtures.set('/msgothic.ttc', {contentType:'font/collection', body:Buffer.from('ttcf')});
+fixtures.set('/unifont.otf', {contentType:'font/otf', body:Buffer.from('OTTO')});
 
 const browser = await puppeteer.launch({headless: true, executablePath: await findChromiumExecutable()});
 const streamServer = createServer();
@@ -53,6 +62,7 @@ try {
     try {
       const page = await context.newPage();
       page.setDefaultTimeout(15000);
+      page.setDefaultNavigationTimeout(60000);
       page.on('pageerror', error => errors.push(error.message));
       await page.setViewport({width, height: 820, isMobile: width === 320, hasTouch: width === 320});
       await page.evaluateOnNewDocument(() => localStorage.setItem('eagler-touhou-first-use-notice-seen-v1', '1'));
@@ -67,7 +77,7 @@ try {
       });
       const waitText = (text, disabled) => page.waitForFunction((text, disabled) => {
         const action = document.querySelector('#launch');
-        return action?.textContent.trim() === text && action.disabled === disabled && action.getBoundingClientRect().width > 0;
+        return action?.querySelector('#launchText')?.textContent.trim() === text && action.disabled === disabled && action.getBoundingClientRect().width > 0;
       }, {}, text, disabled);
       const launchWidth = async () => page.$eval('#launch', async action => {
         await document.fonts.ready;
@@ -77,28 +87,33 @@ try {
         assert.equal(await launchWidth(), expected, `${width}px/${lang}: primary width stays fixed when ${state}`);
       };
       const clickGame = game => page.locator(`[data-book-sidebar-product="${game}"]`).click();
-      const noShortcut = () => page.waitForSelector(trigger, {hidden: true});
+      const install = async () => {
+        await page.locator('#launch').click();
+        await page.locator('.game-install-dialog [data-install-action=download]:not(:disabled)').click();
+      };
+      const noProgress = () => page.waitForSelector('.book-sidebar-footer-progress', {hidden: true});
       const startedFile = async file => {
         const deadline = Date.now() + 10000;
         while (!started.includes(file) && Date.now() < deadline) await new Promise(resolve => setTimeout(resolve, 25));
         assert.ok(started.includes(file), `fixture request for ${file}`);
       };
       await page.goto(new URL(`?game=th06&lang=${lang}`, origin).href, {waitUntil: 'domcontentloaded'});
+      await page.waitForSelector('#launch:not(:disabled)', {visible:true, timeout:60000});
       await waitText(labels.install, false);
       const th06Width = await launchWidth();
-      await noShortcut();
-      await page.locator('#launch').click();
+      await noProgress();
+      await install();
       await waitText(labels.active, true);
       await sameWidth(th06Width, 'acquiring');
-      await page.waitForSelector(trigger, {visible: true});
+      await page.waitForSelector('.book-sidebar-footer-progress', {visible: true});
       assert.equal(await page.$(installPage), null, 'adding a task stays on its game detail');
       await startedFile('th06-data');
-      await page.waitForSelector('#launch [data-state="indeterminate"]');
+      await page.waitForSelector('#launch [data-indeterminate]');
       await page.locator(trigger).click();
       await page.waitForSelector(`${installPage} [data-download-active="th06"] [role="progressbar"]`, {visible:true});
       await page.waitForSelector(`${installPage} [data-loading-context="install"][data-compact] [data-loading-scene]`, {visible:true});
       assert.match(new URL(page.url()).search,/section=installs/);
-      await noShortcut();
+      await noProgress();
       firstChunk.resolve();
       await page.waitForSelector(`${installPage} [aria-valuenow="30"]`);
       await page.waitForSelector('[data-install-speed]');
@@ -107,6 +122,8 @@ try {
       await waitText(`${labels.active} 30%`, true);
       await sameWidth(th06Width, 'transferring');
       await page.waitForSelector('#launch [aria-valuenow="30"]');
+      await page.waitForSelector('.book-sidebar-footer-progress[data-percent="30"]', {visible:true});
+      assert.equal(await page.$eval('#transfer', node => node.hidden), true);
       await page.emulateMediaFeatures([{name:'prefers-reduced-motion', value:'reduce'}]);
       assert.equal(await page.$eval('#launch .ui-progress-indicator', node => getComputedStyle(node).transitionProperty), 'none');
       await page.emulateMediaFeatures([{name:'prefers-reduced-motion', value:'no-preference'}]);
@@ -116,12 +133,12 @@ try {
         await clickGame('th07');
         await waitText(labels.install, false);
         th07Width = await launchWidth();
-        await page.locator('#launch').click();
+        await install();
         await waitText(labels.queued, true);
         await sameWidth(th07Width, 'queued');
         await clickGame('th08');
         await waitText(labels.install, false);
-        await page.locator('#launch').click();
+        await install();
         await waitText(labels.queued, true);
         assert.deepEqual(started, ['th06-data']);
       }
@@ -129,9 +146,9 @@ try {
         const button = node.getBoundingClientRect();
         const nav = document.querySelector('.launcher-bottom-navigation')?.getBoundingClientRect();
         return button.right <= innerWidth && button.bottom <= innerHeight &&
-          (!nav?.height || button.bottom <= nav.top) &&
+          (!nav?.height || button.right < nav.left) &&
           node.contains(document.elementFromPoint(button.x + button.width / 2, button.y + button.height / 2));
-      }), true, 'the floating button is reachable, including over a mobile game sheet');
+      }), true, 'the download link is reachable in the sidebar and on mobile details');
       await page.locator(trigger).click();
       await page.waitForSelector(`${installPage} [data-download-active="th06"] [aria-valuenow="30"]`, {visible:true});
       assert.equal(await page.$eval(installPage, node => node.scrollWidth <= node.clientWidth && node.getBoundingClientRect().right <= innerWidth), true);
@@ -147,7 +164,7 @@ try {
         assert.deepEqual(started, ['th06-data','th06-extra','th07-data']);
         gates.get('th07-data').resolve();
         await page.waitForSelector('.game-install-empty');
-        await noShortcut();
+        await noProgress();
         await page.locator(`${installPage} .launcher-back`).click();
         await waitText(labels.install, false);
         await clickGame('th07');
@@ -155,25 +172,27 @@ try {
         await sameWidth(th07Width, 'installed');
         assert.equal(await page.$eval('#player', node => node.getAttribute('aria-hidden')), 'true', 'installing does not launch a game');
         await page.reload({waitUntil: 'domcontentloaded'});
+        await page.waitForSelector('#launch:not(:disabled)', {visible:true, timeout:60000});
         await waitText(labels.start, false);
-        await noShortcut();
+        await noProgress();
       } else {
         await page.locator('[data-download-active="th06"] button').click();
         await page.waitForSelector('.game-install-empty');
         await page.locator(`${installPage} .launcher-back`).click();
-        await noShortcut();
+        await noProgress();
         await waitText(labels.install, false);
         await sameWidth(th06Width, 'cancelled');
-        await page.locator('#launch').click();
+        await install();
         await waitText(`${labels.active} 30%`, true);
         gates.get('th06-data').resolve();
         gates.get('th06-extra').resolve();
-        await noShortcut();
+        await noProgress();
         await waitText(labels.start, false);
         await sameWidth(th06Width, 'installed');
       }
       await page.goto(new URL(`?section=installs&lang=${lang}`, origin).href, {waitUntil:'domcontentloaded'});
-      await page.waitForSelector('.game-install-empty', {visible:true});
+      await page.waitForSelector('.game-install-empty', {visible:true, timeout:60000});
+      await page.waitForSelector('#eaglerPreload', {hidden:true});
       await page.locator(`${installPage} .launcher-back`).click();
       await page.waitForSelector(installPage, {hidden:true});
       assert.deepEqual(errors, []);

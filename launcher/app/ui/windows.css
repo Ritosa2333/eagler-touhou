@@ -643,54 +643,6 @@
   .lobby-dialog .lobby-submit {
     width: 100%;
   }
-  #roomDialog {
-    width: min(420px, calc(100vw - 32px));
-    padding: 0;
-  }
-  #roomDialog[data-mode="join"] {
-    width: min(340px, calc(100vw - 32px));
-  }
-  #roomForm {
-    display: grid;
-    gap: 16px;
-    padding: 16px 20px 20px;
-  }
-  #roomForm .lobby-dialog-head {
-    margin: 0;
-    padding: 0;
-    border: 0;
-  }
-  #roomForm .lobby-close {
-    flex: none;
-    width: 44px;
-    height: 44px;
-  }
-  #roomForm .lobby-field {
-    min-width: 0;
-    margin: 0;
-    gap: 6px;
-  }
-  #roomForm .lobby-form-pair {
-    grid-template-columns: repeat(2, minmax(0, 1fr));
-    align-items: end;
-    gap: 12px;
-  }
-  #roomForm .lobby-form-pair:has(> :last-child[hidden]) {
-    grid-template-columns: minmax(0, 1fr);
-  }
-  #roomForm :is(.lobby-form-pair, .lobby-field, .lobby-form-error)[hidden] {
-    display: none;
-  }
-  #roomForm .lobby-form-error {
-    margin: 0;
-  }
-  #roomForm #roomCodeInput {
-    height: 54px;
-    font-size: 22px;
-    font-variant-numeric: tabular-nums;
-    letter-spacing: .16em;
-    text-align: center;
-  }
   :is(
       .profile-detail-fields,
       .profile-security-section,
@@ -755,7 +707,7 @@
     color: var(--kit-foreground);
     font-size: 13px;
   }
-  .player-profile .profile-display-options label:has([data-state="checked"]) {
+  .player-profile .profile-display-options label:has([data-checked]) {
     background: var(--kit-card);
   }
   @media (max-width: 780px), (pointer: coarse) {

@@ -5,6 +5,9 @@
     ".react-router/types/**/*"
   ],
   "compilerOptions": {
+    "paths": {
+      "@/*": ["./app/*"]
+    },
     "lib": [
       "DOM",
       "DOM.Iterable",

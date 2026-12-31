@@ -109,9 +109,9 @@ function MatrixCell({difficulty, records, active, onSelect, showUnread}: {
   const cell = <Button variant="ghost" className="clear-mark clear-mark-button"
     data-status={status} aria-label={detailLabel} aria-pressed={active} title={detailLabel} onClick={onSelect}>{icon}</Button>;
   return <td data-difficulty={difficulty}>{bestScore === undefined ? cell : <Popover>
-    <PopoverTrigger asChild>{cell}</PopoverTrigger>
+    <PopoverTrigger render={cell}/>
     <PopoverContent className="clear-score-popup ui-hint-motion" aria-label={t('game.bestScore')}
-      onOpenAutoFocus={event => event.preventDefault()}>{t('game.bestScore')}<strong>{bestScore}</strong></PopoverContent>
+      initialFocus={false}>{t('game.bestScore')}<strong>{bestScore}</strong></PopoverContent>
   </Popover>}</td>;
 }
 

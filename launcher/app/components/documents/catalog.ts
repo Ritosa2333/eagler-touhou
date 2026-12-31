@@ -17,5 +17,8 @@ export function helpDocumentAtPath(pathname:string) {
   if (multiplayerGuideTopic(pathname)) return helpDocuments[2];
   return helpDocuments.find(document=>pathname.replace(/\/$/,'').endsWith('/'+document.path));
 }
+export function isProgressPage(pathname: string, search: string) {
+  return helpDocumentAtPath(pathname)?.id === 'faq' && new URLSearchParams(search).get('view') === 'progress';
+}
 export const isTh09RatingPage=(pathname:string)=>pathname.replace(/\/$/,'').endsWith(TH09_RATINGS_DOCUMENT.path);
 export const isStandalonePage=(pathname:string)=>isTh09RatingPage(pathname)||!!helpDocumentAtPath(pathname);

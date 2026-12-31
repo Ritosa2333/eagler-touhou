@@ -2,21 +2,24 @@ import {BookButton} from '../launcher/BookButton';
 import {Activity} from 'lucide-react';
 import {Button} from '../../ui/button';
 import {useEffect, useLayoutEffect, useMemo, useRef, useState, useSyncExternalStore} from 'react';
-import {BOOK_PREFERENCES_EVENT, readBookPreference, stringArray} from '../launcher/book-preferences';
+import {writeBookPreference} from '../launcher/book-preferences';
+import {orderedDirectoryGames, useDirectoryFavorites} from '../launcher/BookDirectoryGames';
+import {createLibraryProducts, groupMultiplayerWorks} from '../launcher/products';
 import {useListLayoutMotion} from '../../ui/use-list-layout-motion';
 import {useLocale} from '../../i18n';
 import {microLayoutTiming} from '../../ui/micro-motion';
 import {LobbySurface, type LobbySurfaceProps} from '../launcher/LobbySurface';
-import {DirectoryRoomRows} from './DirectoryRoomRows';
+import {DirectoryRoomBlocks, type DirectoryView} from './DirectoryRoomBlocks';
+import {directoryRoomKey as roomKey} from './directory-room-rules';
+import {DirectoryBookmarks} from './DirectoryBookmarks';
 import {LobbyRoomTools} from './LobbyRoomTools';
-import {defaultDirectoryRoomFilters, filterDirectoryRooms, hasDirectoryRoomFilters, orderCompetitiveOpenRooms} from './directory-room-filter';
+import {defaultDirectoryRoomFilters, directoryRoomCounts, filterDirectoryRooms, hasDirectoryRoomFilters, orderCompetitiveOpenRooms, searchDirectoryRooms} from './directory-room-filter';
 import {DirectoryRoomFilters} from './DirectoryRoomFilters';
 import {ratedGames,ratingGameForProduct} from '../../models/competitive-games';
 import {useRatingsByGame} from '../../services/ratings';
 import type {DirectoryFormMode, DirectoryRoom, LobbyDirectoryService} from '../../services/lobby-directory';
 
-type Derived = 'roomFilters' | 'selectedProduct' | 'connectionWarning' | 'membership' | 'notice' | 'roomTools' | 'roomList' | 'roomListRef' | 'beforeGameChange' | 'hasRooms' | 'loading' | 'emptyState' | 'roomCount' | 'roomCounts' | 'roomUsersArtwork';
-const roomKey = (room: DirectoryRoom) => `${room.product}-${room.code}`;
+type Derived = 'roomView' | 'roomSearch' | 'bookmarks' | 'roomFilters' | 'selectedProduct' | 'connectionWarning' | 'membership' | 'notice' | 'roomTools' | 'roomList' | 'roomListRef' | 'beforeGameChange' | 'hasRooms' | 'loading' | 'emptyState' | 'roomCount' | 'roomCounts';
 const roomMotionRetention = microLayoutTiming.duration + 40;
 export interface LobbyDirectoryViewProps extends Omit<LobbySurfaceProps, Derived> {
   service: LobbyDirectoryService;
@@ -49,28 +52,40 @@ export function LobbyDirectoryView({service, assetUrl, onOpenForm, onReplay, ini
     }, roomMotionRetention);
     arrivalTimers.current.add(timer);
   }, [liveRoomKeys, snapshot.connection, snapshot.loading]);
-  const [favorites, setFavorites] = useState<string[]>([]);
-  const roomMotion = useListLayoutMotion<HTMLUListElement>(':scope > .lobby-room-row',
-    JSON.stringify([[...favorites].sort(), roomFilter, surface.productFilters, surface.viewingProduct]));
+  const favorites = useDirectoryFavorites();
+  const [view, setView] = useState<DirectoryView>('mixed');
+  const [bookmark, setBookmark] = useState<string | null>(null);
+  const [query, setQuery] = useState('');
+  const [localFilters, setLocalFilters] = useState<string[]>();
+  const {loading, selectedProduct, rooms, visibleRooms: serverVisibleRooms} = snapshot;
+  const productFilters = surface.productFilters ?? localFilters;
+  const viewingProduct = surface.viewingProduct ?? (productFilters === undefined ? selectedProduct : '');
+  const selected = productFilters?.length ? productFilters : viewingProduct ? [viewingProduct] : [];
+  const roomMotion = useListLayoutMotion<HTMLUListElement>('.lobby-room-row',
+    JSON.stringify([[...favorites].sort(), roomFilter, selected, view, query]));
   function changeRoomFilter(next: typeof roomFilter) {
     roomMotion.capture(true);
     setRoomFilter(next);
   }
-  useEffect(() => {
-    const refresh = () => setFavorites(readBookPreference('multiplayer-favorites', [], stringArray));
-    refresh(); window.addEventListener(BOOK_PREFERENCES_EVENT, refresh); window.addEventListener('storage', refresh);
-    return () => {window.removeEventListener(BOOK_PREFERENCES_EVENT, refresh); window.removeEventListener('storage', refresh);};
-  }, []);
-  // Keep matching last-known rows while refreshing; the loading layer does not move them.
-  const {loading, selectedProduct, rooms, visibleRooms: serverVisibleRooms} = snapshot;
-  const {productFilters, viewingProduct} = surface;
+  function changeProducts(ids: string[]) {
+    if (surface.onProductFiltersChange) surface.onProductFiltersChange(ids);
+    else {
+      setLocalFilters(ids);
+      surface.onSelect(ids.length === 1 ? ids[0] : '');
+    }
+  }
+  const products = surface.products.length ? surface.products
+    : createLibraryProducts(snapshot.products, assetUrl, id => `?game=${id}`);
+  const ordered = groupMultiplayerWorks(orderedDirectoryGames(products, favorites)).flatMap(group => group.products);
+  const roomCounts = useMemo(() => directoryRoomCounts(snapshot), [snapshot]);
+  const searched = useMemo(() => searchDirectoryRooms(rooms, query, t), [rooms, query, t]);
+  // During refresh keep last-known rows in place, subject to the current selections.
   const filteredRooms = useMemo(() => {
-    const visible = loading
-      ? rooms.filter(room => !selectedProduct || room.product === selectedProduct)
-      : productFilters !== undefined ? rooms : serverVisibleRooms;
-    return productFilters?.length ? visible.filter(room => productFilters.includes(room.product))
-      : viewingProduct ? visible.filter(room => room.product === viewingProduct) : visible;
-  }, [loading, selectedProduct, rooms, serverVisibleRooms, productFilters, viewingProduct]);
+    if (productFilters?.length) return searched.filter(room => productFilters.includes(room.product));
+    if (viewingProduct) return searched.filter(room => room.product === viewingProduct);
+    if (loading || productFilters !== undefined) return searched;
+    return searchDirectoryRooms(serverVisibleRooms, query, t);
+  }, [loading, searched, serverVisibleRooms, productFilters, viewingProduct, query, t]);
   const filtered = useMemo(() => filterDirectoryRooms(filteredRooms, roomFilter).sort((a, b) =>
     Number(favorites.includes(b.product)) - Number(favorites.includes(a.product))), [filteredRooms, roomFilter, favorites]);
   const rosters=Object.fromEntries(ratedGames.map(game=>[game,filtered.filter(room=>ratingGameForProduct(room.product)===game).flatMap(room=>room.seats.map(seat=>seat?.profile?.username))]));
@@ -78,34 +93,47 @@ export function LobbyDirectoryView({service, assetUrl, onOpenForm, onReplay, ini
   const ratingsByGame=useRatingsByGame(activeGames,surface.interactive!==false,rosters);
   const sortedRooms=useMemo(()=>orderCompetitiveOpenRooms(filtered,ratingsByGame),[filtered,ratingsByGame]);
   const state = {...snapshot, loading: loading && !snapshot.connectionInterrupted, visibleRooms: sortedRooms};
-  const previousVisible = useRef<readonly DirectoryRoom[]>([]);
+  // Keep closing rooms in their original slots until the fade finishes. A room
+  // hidden by a filter is still live, so it leaves the layout immediately.
+  const [retained, setRetained] = useState<readonly DirectoryRoom[]>([]);
   const exitTimers = useRef(new Map<string, number>());
-  const [exiting, setExiting] = useState<readonly DirectoryRoom[]>([]);
+  const exitingKeys = new Set<string>();
+  const visibleRooms = sortedRooms.slice();
+  if (snapshot.connection === 'live' && !loading) {
+    retained.forEach((room, index) => {
+      const id = roomKey(room);
+      if (liveRoomKeys.has(id)) return;
+      exitingKeys.add(id);
+      visibleRooms.splice(index, 0, room);
+    });
+  }
   useEffect(() => () => {exitTimers.current.forEach(timer => {window.clearTimeout(timer);}); exitTimers.current.clear();}, []);
   useLayoutEffect(() => {
     if (snapshot.connection !== 'live' || loading) return;
-    const removed = previousVisible.current.filter(room => !liveRoomKeys.has(roomKey(room)));
-    previousVisible.current = sortedRooms;
-    const returned = new Set<string>();
-    if (liveRoomKeys.size) {
-      for (const [id, timer] of exitTimers.current) if (liveRoomKeys.has(id)) {
-        window.clearTimeout(timer); exitTimers.current.delete(id); returned.add(id);
-      }
+    if (visibleRooms.length !== retained.length || visibleRooms.some((room, i) => room !== retained[i])) {
+      setRetained(visibleRooms);
     }
-    if (removed.length || returned.size) {
-      const newlyRemoved = removed.filter(room => !exitTimers.current.has(roomKey(room)));
-      setExiting(current => [...current.filter(room => !liveRoomKeys.has(roomKey(room))), ...newlyRemoved]);
-      for (const room of newlyRemoved) {
-        const id = roomKey(room);
-        exitTimers.current.set(id, window.setTimeout(() => {
-          exitTimers.current.delete(id); setExiting(current => current.filter(item => roomKey(item) !== id));
-        }, roomMotionRetention));
-      }
+    for (const [id, timer] of exitTimers.current) {
+      if (exitingKeys.has(id)) continue;
+      window.clearTimeout(timer);
+      exitTimers.current.delete(id);
     }
-  }, [liveRoomKeys, snapshot.connection, loading, sortedRooms]);
-  const exitingKeys = useMemo(() => new Set(exiting.map(roomKey)), [exiting]);
-  const rows = {...state, visibleRooms: exiting.length
-    ? [...sortedRooms, ...exiting.filter(room => !liveRoomKeys.has(roomKey(room)))] : sortedRooms};
+    for (const id of exitingKeys) {
+      if (exitTimers.current.has(id)) continue;
+      exitTimers.current.set(id, window.setTimeout(() => {
+        exitTimers.current.delete(id);
+        setRetained(current => current.filter(room => roomKey(room) !== id));
+      }, roomMotionRetention));
+    }
+  }, [snapshot.connection, loading, visibleRooms, retained, exitingKeys]);
+  // A product selection narrows the room list, not the other choices in the picker.
+  const bookmarkProducts = useMemo(() => {
+    const candidates = view === 'grouped' ? sortedRooms
+      : filterDirectoryRooms(snapshot.bookmarkRooms === rooms ? searched
+        : searchDirectoryRooms(snapshot.bookmarkRooms, query, t), roomFilter);
+    return new Set<string>(candidates.map(room => room.product));
+  }, [view, sortedRooms, snapshot.bookmarkRooms, rooms, searched, query, t, roomFilter]);
+  const rows = {...state, visibleRooms};
   const disabled = state.connection !== 'live' || !!state.mine || state.leaving || !state.products.length;
   const warning = <aside className="lobby-warning lobby-connection-warning" id="connectionWarning" role="alert" hidden={!state.connectionInterrupted}>
     <div><svg className="lobby-connection-icon" viewBox="0 0 24 24" aria-hidden="true"><path d="M10.3 4.7 2.8 18a2 2 0 0 0 1.7 3h15a2 2 0 0 0 1.7-3L13.7 4.7a2 2 0 0 0-3.4 0Z"/><path d="M12 9v4m0 4h.01"/></svg><strong id="connectionWarningTitle">{t(state.connection === 'unsupported' ? 'lobby.unsupported' : state.rooms.length ? 'lobby.disconnected' : 'lobby.offline')}</strong><p id="connectionWarningHint">{t(state.connection === 'unsupported' ? 'lobby.unsupportedHint' : state.connection === 'missing' ? 'lobby.noService' : 'lobby.refreshHint')}{state.connectionDetail && ` | ${state.connectionDetail}`}</p></div>
@@ -117,17 +145,44 @@ export function LobbyDirectoryView({service, assetUrl, onOpenForm, onReplay, ini
   </aside>;
   const membership = <aside className="lobby-membership" id="membership" hidden={!state.mine}><strong id="membershipTitle">{state.mine ? t('lobby.mine', {code: state.mine.code}) : ''}</strong><p id="membershipHint">{t(state.supportsRecovery ? 'lobby.mineHint' : 'lobby.releaseUnsupported')}</p><BookButton variant="action" className="lobby-button" id="releaseMembership" type="button" hidden={!state.mine || !state.supportsRecovery} disabled={!!state.recovering || state.connection !== 'live' || state.leaving || !state.mine?.recoveryToken} onClick={service.releaseMembership}>{t(state.recovering ? 'lobby.releasing' : 'lobby.release')}</BookButton></aside>;
   const roomTools = <LobbyRoomTools disabled={disabled} loading={state.loading} onCreate={() => onOpenForm('create')} onJoin={() => onOpenForm('join')} onRefresh={service.refreshRooms} onReplay={onReplay}/>;
-  const roomFilters=<DirectoryRoomFilters rooms={filteredRooms} value={roomFilter} onChange={changeRoomFilter}/>;
-  const filtering = hasDirectoryRoomFilters(roomFilter) || !!surface.productFilters?.length || !!surface.viewingProduct;
-  const empty = state.loading || state.visibleRooms.length || state.connectionInterrupted ? null : {
-    title: state.connection === 'live' && filtering ? (t('directory.noMatches')) : t(state.connection === 'live' ? 'lobby.empty' : state.connection === 'loading' ? 'lobby.connecting' : state.connection === 'unsupported' ? 'lobby.unsupported' : 'lobby.offline'),
-    hint: state.connection === 'live' && filtering ? (t('directory.filterHint')) : t(state.connection === 'live' ? 'lobby.emptyHint' : state.connection === 'loading' ? 'lobby.loadingHint' : state.connection === 'unsupported' ? 'lobby.unsupportedHint' : state.connection === 'missing' ? 'lobby.noService' : 'lobby.offlineHint'),
-    action: state.connection === 'loading' || (state.connection === 'live' && !!state.mine) ? undefined : {label: state.connection === 'live' && filtering ? (t('directory.clearFilters')) : t(state.connection === 'live' ? 'lobby.create' : 'lobby.retry'), onClick: () => {if (state.connection !== 'live') service.retry(); else if (filtering) {changeRoomFilter(defaultDirectoryRoomFilters); if (surface.onProductFiltersChange) surface.onProductFiltersChange([]); else surface.onSelect('');} else onOpenForm('create');}},
-  };
-  return <LobbySurface {...surface} assetUrl={assetUrl} selectedProduct={surface.viewingProduct || state.selectedProduct} connectionWarning={warning} membership={membership} notice={state.notice} roomTools={roomTools} roomFilters={roomFilters}
-    beforeGameChange={reason => roomMotion.capture(reason === 'filter')} roomListRef={roomMotion.ref}
-    roomList={<DirectoryRoomRows snapshot={rows} service={service} ratingsByGame={ratingsByGame} initialRows={initialRows} arrivals={arrivals} exiting={exitingKeys}/>}
-    hasRooms={!!rows.visibleRooms.length} loading={state.loading} emptyState={rows.visibleRooms.length ? null : empty} roomCount={state.loading && !state.visibleRooms.length ? '' : t('lobby.roomCount', {count: state.visibleRooms.length})}
-    viewingProduct={surface.viewingProduct} roomCounts={state.connection === 'live' ? state.roomCounts : undefined}
-    roomUsersArtwork={assetUrl('assets/room-users.svg')}/>;
+  const roomFilters = <DirectoryRoomFilters rooms={filteredRooms} value={roomFilter} onChange={changeRoomFilter}
+    count={state.visibleRooms.length} view={view} onViewChange={next => {roomMotion.capture(true); setView(next);}}/>;
+  const filtering = hasDirectoryRoomFilters(roomFilter) || !!productFilters?.length || !!surface.viewingProduct || !!query.trim();
+  function reset() {
+    changeRoomFilter(defaultDirectoryRoomFilters);
+    setQuery('');
+    if (selected.length) changeProducts([]);
+  }
+  function emptyState() {
+    if (state.loading || state.visibleRooms.length || state.connectionInterrupted) return null;
+    if (state.connection === 'live') {
+      if (!filtering) return {title: t('lobby.empty')};
+      return {
+        title: t('directory.noMatches'),
+        hint: t('directory.filterHint'),
+        action: {label: t('directory.clearFilters'), onClick: reset},
+      };
+    }
+    if (state.connection === 'loading') return {title: t('lobby.connecting'), hint: t('lobby.loadingHint')};
+    const unsupported = state.connection === 'unsupported';
+    return {
+      title: t(unsupported ? 'lobby.unsupported' : 'lobby.offline'),
+      hint: t(unsupported ? 'lobby.unsupportedHint' : state.connection === 'missing' ? 'lobby.noService' : 'lobby.offlineHint'),
+      action: {label: t('lobby.retry'), onClick: () => service.retry()},
+    };
+  }
+  return <LobbySurface {...surface} products={products} assetUrl={assetUrl} selectedProduct={viewingProduct}
+    connectionWarning={warning} membership={membership} notice={state.notice} roomTools={roomTools} roomFilters={roomFilters}
+    roomSearch={{query, onChange: next => {roomMotion.capture(true); setQuery(next);}}} roomView={view}
+    beforeGameChange={reason => {if (reason === 'favorite') roomMotion.capture();}}
+    productFilters={productFilters} viewingProduct={viewingProduct} onProductFiltersChange={changeProducts}
+    favoriteProducts={favorites} onFavoriteProductsChange={next => writeBookPreference('multiplayer-favorites', next)}
+    roomListRef={roomMotion.ref} roomCounts={roomCounts}
+    bookmarks={<DirectoryBookmarks products={ordered.filter(product => bookmarkProducts.has(product.id))}
+      view={view} selected={selected} onFilter={changeProducts}
+      counts={roomCounts} listRef={roomMotion.ref} active={bookmark} onChange={setBookmark}/>}
+    roomList={<DirectoryRoomBlocks products={ordered} view={view} selection={selected.join(',')} counts={roomCounts} onBrowse={setBookmark}
+      snapshot={rows} service={service} ratingsByGame={ratingsByGame} initialRows={initialRows} arrivals={arrivals} exiting={exitingKeys}/>}
+    hasRooms={!!rows.visibleRooms.length} loading={state.loading} emptyState={emptyState()}
+    roomCount={state.loading && !state.visibleRooms.length ? '' : t('lobby.roomCount', {count: state.visibleRooms.length})}/>;
 }

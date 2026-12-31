@@ -608,7 +608,7 @@ try {
   assert.equal(compactHeader.loginIconLarger, true, 'the guest icon is slightly larger and shares the drawer icon stroke weight');
   assert.equal(compactHeader.loginTargetSize, true, 'narrow account icon keeps a 44px target');
   await page.click('#mastheadMenuToggle');
-  await page.waitForSelector('#mastheadMenuPanel[role="dialog"][data-state="open"]');
+  await page.waitForSelector('#mastheadMenuPanel[role="dialog"][data-open]');
   await page.waitForFunction(() => Math.abs(document.querySelector('#mastheadMenuPanel').getBoundingClientRect().right - innerWidth) < 0.5);
   const theme = await page.$eval('html', node => node.dataset.bookTheme);
   await page.click('.masthead-overview-theme');

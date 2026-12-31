@@ -15,16 +15,25 @@ try {
   await page.evaluateOnNewDocument(() => localStorage.setItem('eagler-touhou-first-use-notice-seen-v1', '1'));
   const menuEntry = '#mastheadMenuPanel a[href*="section=installs"]';
   const railEntry = '.book-sidebar-footer a[href*="section=installs"]';
-  const railProgress = `${railEntry} .book-sidebar-footer-progress`;
+  const entry = '.book-sidebar-footer-link';
+  const railProgress = `${entry} .book-sidebar-footer-progress`;
   const menuToggle = '#mastheadMenuToggle:not(:disabled)';
   const openDownloads = async width => {
     if (width === 390) {
       assert.equal(await page.$(railEntry), null, 'phones have no desktop sidebar entry');
       await page.locator(menuToggle).click();
-      await page.locator(menuEntry).click();
-    } else {
-      await page.locator(railEntry).click();
+      await page.waitForSelector('#mastheadMenuPanel', {visible:true});
+      assert.equal(await page.$(menuEntry), null, 'the drawer has no second download link');
+      await page.keyboard.press('Escape');
+      await page.waitForSelector('#mastheadMenuPanel', {hidden:true});
+      assert.equal(await page.$eval(entry, link => {
+        const button = link.getBoundingClientRect();
+        const nav = document.querySelector('.launcher-bottom-navigation').getBoundingClientRect();
+        return button.left >= 0 && button.right < nav.left && button.top >= nav.top && button.bottom <= nav.bottom &&
+          button.width === 44 && button.height === 44 && link.contains(document.elementFromPoint(button.x+22, button.y+22));
+      }), true, 'the idle phone entry fits beside the bottom navigation');
     }
+    await page.locator(entry).click();
     await page.waitForSelector('.game-install-page .beauty-packs', {visible:true});
     await page.waitForSelector('#mastheadMenuPanel', {hidden:true});
   };
@@ -39,16 +48,17 @@ try {
         const sidebar = link.closest('.book-sidebar');
         const list = sidebar.querySelector('nav');
         const rail = sidebar.getBoundingClientRect();
-        const footer = link.parentElement.getBoundingClientRect();
         const before = link.getBoundingClientRect();
         list.scrollTop = list.scrollHeight;
         const after = link.getBoundingClientRect();
         const icon = link.querySelector('svg').getBoundingClientRect();
-        return list.scrollTop > 0 && before.top === after.top && footer.bottom === rail.bottom &&
-          footer.left === rail.left && Math.abs(footer.right - rail.right) <= 1 &&
-          list.getBoundingClientRect().bottom <= footer.top && after.height >= 50 && icon.width === 26 &&
-          getComputedStyle(link).fontSize === '14px';
-      }), true, 'the downloads band fills only the bottom of the sidebar and stays put when categories scroll');
+        return list.scrollTop > 0 && before.top === after.top && before.left === after.left &&
+          after.bottom <= rail.bottom && after.right <= rail.right && after.left >= rail.left &&
+          rail.bottom - after.bottom <= 16 && rail.right - after.right <= 24 &&
+          list.getBoundingClientRect().bottom <= after.top && after.height >= 44 &&
+          after.height === after.width && getComputedStyle(link).borderRadius === '50%' &&
+          icon.width === 22 && icon.height === 22 && !!link.title && link.textContent.includes(link.title);
+      }), true, 'the round download link stays below the scrollable categories at the bottom right of the sidebar');
       await page.locator(menuToggle).click();
       await page.waitForSelector('#mastheadMenuPanel', {visible:true});
       assert.equal(await page.$(menuEntry), null, 'the library desktop menu does not duplicate the sidebar link');
@@ -56,7 +66,7 @@ try {
       await page.waitForSelector('#mastheadMenuPanel', {hidden:true});
     }
     await openDownloads(width);
-    assert.equal(await page.$('.game-install-shortcut'), null, 'the floating shortcut stays hidden while idle');
+    await page.waitForSelector(entry, {hidden:true});
     assert.ok(await page.$eval('.game-install-empty', node => node.offsetHeight < 60), 'idle install status occupies one row');
     await page.locator('.game-install-page .launcher-back').click();
     await page.waitForSelector('.game-install-page', {hidden:true});
@@ -73,7 +83,7 @@ try {
   const idleSize = await size();
   await page.locator('#launch').click();
   await page.waitForFunction(() => {
-    const progress = document.querySelector('#launch .launch-action-progress[data-state="indeterminate"]');
+    const progress = document.querySelector('#launch .launch-action-progress[data-indeterminate]');
     const fill = progress?.firstElementChild;
     return fill && getComputedStyle(fill).animationName === 'ui-progress-sweep' &&
       getComputedStyle(fill).backgroundImage.startsWith('linear-gradient');
@@ -95,24 +105,18 @@ try {
       Math.abs(box.height - track.height) < 1 && box.width > 0 && box.width < track.width &&
       getComputedStyle(fill).backgroundColor !== getComputedStyle(progress).backgroundColor;
   });
-  const orb = await page.$eval('.game-install-orb', node => {
-    const image = node.querySelector('img');
-    const box = node.getBoundingClientRect();
-    const copy = node.querySelector('.game-install-shortcut-copy');
-    return {round: getComputedStyle(node).borderRadius, square: box.width === box.height,
-      filter: getComputedStyle(image).filter, clip: getComputedStyle(node.querySelector('.game-install-orb-downloaded')).clipPath, source: image.getAttribute('src'),
-      lines: copy.children[1].getBoundingClientRect().top > copy.children[0].getBoundingClientRect().bottom};
-  });
-  assert.equal(orb.round, '50%');
-  assert.equal(orb.square, true);
-  assert.equal(orb.lines, true, 'progress and speed occupy separate lines');
-  assert.match(orb.filter, /brightness\(.+blur\(/);
-  assert.match(orb.clip, /inset\(/);
-  assert.ok(orb.source, 'the active game supplies the circular cover');
+  assert.equal(await page.$$eval(entry, links => links.filter(link => link.offsetWidth).length), 1);
+  assert.equal(await page.$('.game-install-orb'), null);
+  assert.equal(await page.$eval('#transfer', node => node.hidden), true, 'solo installs leave the network panel hidden');
+  assert.equal(await page.$eval(railProgress, node => {
+    const ring = getComputedStyle(node, '::before');
+    return ring.backgroundImage.startsWith('conic-gradient') && ring.borderRadius === '50%' &&
+      getComputedStyle(node).getPropertyValue('--download-progress').trim() === node.textContent;
+  }), true, 'the small ring fills to the displayed percentage');
   await page.emulateMediaFeatures([{name:'prefers-reduced-motion', value:'reduce'}]);
-  assert.equal(await page.$eval('.game-install-orb', node => getComputedStyle(node).animationName), 'none');
+  assert.equal(await page.$eval(railProgress, node => getComputedStyle(node, '::before').animationName), 'none');
   await page.emulateMediaFeatures([{name:'prefers-reduced-motion', value:'no-preference'}]);
-  await page.locator('.game-install-shortcut').click();
+  await page.locator(entry).click();
   await page.waitForFunction(() => document.querySelector('[data-install-speed]')?.textContent === '5 MiB/s');
   await page.waitForSelector('[data-install-eta]');
   await page.waitForSelector('.game-install-empty', {timeout:30000});

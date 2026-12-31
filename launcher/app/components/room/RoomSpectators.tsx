@@ -1,6 +1,5 @@
 import {Button as UiButton} from '../../ui/controls';
 import {OverflowText} from '../../ui/overflow-text';
-import { multiplayerDisplayInitial } from '../../../src/launcher/multiplayer-identity.mts';
 import type { RoomOwnerSnapshot, MultiplayerRoomService } from '../../services/multiplayer-room';
 import { useLocale } from '../../i18n';
 import { roomPresentation } from './presentation';
@@ -42,9 +41,7 @@ export function RoomSpectators({
                 key={entry.clientId}
                 title={title}
               >
-                <ParticipantAvatar className="mp-spectator-avatar" profile={entry.profile} name={title}>
-                  {multiplayerDisplayInitial(entry.name, '?')}
-                </ParticipantAvatar>
+                <ParticipantAvatar className="mp-spectator-avatar" profile={entry.profile} name={title}/>
                 <div className="mp-spectator-copy">
                   <strong><OverflowText>{title}</OverflowText></strong>
                   <small>

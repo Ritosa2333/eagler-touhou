@@ -1,7 +1,7 @@
-.game-install-dialog{width:min(540px,calc(100vw - 32px));padding:20px;font-size:14px}
-.game-install-dialog>h2{font-size:21px}
-.game-install-dialog:has(>.ui-kit-dialog-heading)>.ui-kit-dialog-close{top:16px}
-.game-install-dialog>p{margin-top:14px}
+.game-install-dialog{width:min(540px,calc(100vw - 32px));border:0;padding:20px;font-size:14px}
+.game-install-dialog>h2{font:400 21px/1.4 var(--book-display)}
+.game-install-dialog > .ui-auto-height{overflow-clip-margin:4px}
+.install-content>p{margin-top:14px}
 .install-import-progress{display:grid;gap:6px;margin-top:12px}
 .install-import-progress>div{display:flex;align-items:center;justify-content:space-between;gap:12px}
 .game-install-dialog section{margin-top:16px}
@@ -31,9 +31,9 @@
 .install-resource-list li[data-converting='true']{color:var(--kit-foreground)}
 .install-resource-music p{display:flex;align-items:flex-start;gap:8px;flex-basis:100%;margin:0 0 0 38px;color:var(--kit-destructive);font-size:12px;line-height:1.6}
 .install-resource-music p svg{flex:none;width:16px;height:16px;margin-top:3px}
-.game-install-dialog>footer{display:flex;align-items:center;justify-content:flex-end;gap:12px;margin-top:16px}
+.install-content>footer{display:flex;align-items:center;justify-content:flex-end;gap:12px;margin-top:16px}
 .install-import-hint{display:flex;align-items:center;gap:7px;min-width:0;margin:0;color:var(--kit-muted-foreground);font-size:12px;line-height:1.6}
 .install-import-hint svg{flex:none}
 .install-resource-actions{display:flex;flex:none;flex-wrap:wrap;justify-content:flex-end;max-width:100%;gap:12px}
-.game-install-dialog>footer svg{width:16px;height:16px}
+.install-content>footer svg{width:16px;height:16px}
 @media(max-width:480px){.game-install-dialog{padding:20px}.install-resource-status{max-width:112px;font-size:11px;line-height:1.5}.install-resource-icon{width:20px;height:20px}.install-resource-music p{margin-left:30px}.game-install-dialog footer{flex-wrap:wrap;gap:10px}.install-import-hint{flex-basis:100%}.install-resource-actions{gap:8px}.install-resource-actions>button{padding-inline:10px}}

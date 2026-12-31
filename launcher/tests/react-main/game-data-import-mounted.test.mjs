@@ -15,7 +15,7 @@ beforeAll(async()=>{
  const outfile=resolve(work,'view.mjs');
  await build({absWorkingDir:project,stdin:{resolveDir:project,loader:'ts',contents:`
  export {GameInstallDialog} from './app/components/launcher/GameInstallDialog.tsx';
- export {GameInstallShortcut,GameInstallPage} from './app/components/launcher/GameInstallProgress.tsx';
+ export {GameInstallSidebarProgress,GameInstallPage} from './app/components/launcher/GameInstallProgress.tsx';
  export {createGameDownloads} from './app/models/game-downloads.ts';
  export {LocaleProvider} from './app/i18n.tsx';`},outfile,bundle:true,platform:'node',format:'esm',packages:'external',jsx:'automatic',logLevel:'silent',plugins:[authoredSourcesPlugin(project)]});
  api=await import(pathToFileURL(outfile).href);
@@ -55,21 +55,17 @@ test('shared installer owns multi-selection and retries an encrypted selection w
  assert.equal(calls.length,2);assert.deepEqual(calls[1][2],files);assert.equal(calls[1][4],'secret');
 });
 
-for(const target of ['shortcut','page'])test(`download failure offers import through the shared installer (${target})`,async()=>{
+test('download failure is marked on the library link and offers import through the shared installer',async()=>{
  const requested=[],job={game:'th07',version:'original'};
  downloads=api.createGameDownloads({download:async()=>{throw Error('msgothic.ttc: HTTP 503');},onFailure(){}});
  const props={downloads,assetUrl:path=>path,onImport:request=>requested.push(request)};
- await mount(target==='shortcut'?el(api.GameInstallShortcut,props):el(api.GameInstallPage,props,'附加内容'));
+ await mount(el(React.Fragment,null,el(api.GameInstallSidebarProgress,{downloads}),el(api.GameInstallPage,props,'附加内容')));
  await act(()=>downloads.enqueue(job));
  assert.equal(downloads.getSnapshot().failed.length,1);
- if(target==='shortcut'){
-  assert.match(node('.game-install-slow').textContent,/下载异常.*导入/);
-  await act(()=>node('.game-install-slow button').click());
- }else{
-  const buttons=[...node('[data-download-failed=th07]').querySelectorAll('button')];
-  assert.deepEqual(buttons.map(button=>button.textContent),['重试','导入']);
-  assert.match(node('[data-download-failed=th07] p').textContent,/HTTP 503/);
-  await act(()=>buttons[1].click());
- }
+ assert.match(node('.book-sidebar-footer-progress').textContent,/安装失败/);
+ const buttons=[...node('[data-download-failed=th07]').querySelectorAll('button')];
+ assert.deepEqual(buttons.map(button=>button.textContent),['重试','导入']);
+ assert.match(node('[data-download-failed=th07] p').textContent,/HTTP 503/);
+ await act(()=>buttons[1].click());
  assert.equal(requested.length,1);assert.equal(requested[0].game,job.game);assert.equal(requested[0].version,job.version);
 });

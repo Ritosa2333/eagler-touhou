@@ -1,15 +1,25 @@
-import {forwardRef, type ComponentPropsWithoutRef} from 'react';
-import {Slot} from 'radix-ui';
-import {cva, type VariantProps} from 'class-variance-authority';
-import {cn} from './utils';
+import { forwardRef } from 'react';
+import { useRender } from '@base-ui/react/use-render';
+import { cva, type VariantProps } from 'class-variance-authority';
+import { cn } from './utils';
 
 const badgeVariants = cva('ui-badge', {
-  variants: {variant: {secondary: 'ui-badge-secondary', outline: 'ui-badge-outline', destructive: 'ui-badge-destructive'}},
-  defaultVariants: {variant: 'secondary'},
+  variants: {
+    variant: { secondary: 'ui-badge-secondary', outline: 'ui-badge-outline', destructive: 'ui-badge-destructive' },
+  },
+  defaultVariants: { variant: 'secondary' },
 });
-type BadgeProps = ComponentPropsWithoutRef<'span'> & VariantProps<typeof badgeVariants> & {asChild?: boolean};
+type BadgeProps = useRender.ComponentProps<'span'> & VariantProps<typeof badgeVariants>;
 
-export const Badge = forwardRef<HTMLSpanElement, BadgeProps>(function Badge({className, variant = 'secondary', asChild, ...props}, ref) {
-  const Element = asChild ? Slot.Root : 'span';
-  return <Element {...props} ref={ref} data-slot="badge" data-variant={variant} className={cn(badgeVariants({variant}), className)}/>;
+export const Badge = forwardRef<HTMLSpanElement, BadgeProps>(function Badge(
+  { className, variant = 'secondary', render, ...props },
+  ref,
+) {
+  return useRender({
+    defaultTagName: 'span',
+    render,
+    ref,
+    state: { slot: 'badge', variant },
+    props: { ...props, className: cn(badgeVariants({ variant }), className) },
+  });
 });

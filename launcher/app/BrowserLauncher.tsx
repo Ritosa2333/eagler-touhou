@@ -1,6 +1,6 @@
 import {LaunchActions} from './components/launcher/LaunchActions';
 import {UI_LOCALES, UI_LOCALE_LABELS, isUiLocale, localeHome, withUiLanguage} from '../src/launcher/i18n.mts';
-import {lazy, Suspense, useEffect, useLayoutEffect, useMemo, useRef, useState, useSyncExternalStore} from 'react';
+import {lazy, startTransition, Suspense, useEffect, useLayoutEffect, useMemo, useOptimistic, useRef, useState, useSyncExternalStore} from 'react';
 import {createPortal} from 'react-dom';
 import {useLocation} from 'react-router';
 import {gameIdForProduct, isMultiplayerProductId, PRODUCT_IDS, type ProductId} from '../src/contracts/product-catalog.mts';
@@ -25,9 +25,8 @@ import {NetworkDiagnosticsDialog, type NetworkDiagnosticsHandle} from './compone
 import {DirectoryRoomDialog} from './components/directory/DirectoryRoomDialog';
 import {FirstUseNotice, DonationDialog, AppleRefreshDialog,
   type FirstUseNoticeHandle} from './components/notices';
-import {CommunityDialog} from './components/notices/CommunityDialog';
 import {LoadingActivity, LoadingCover} from './ui/loading-activity';
-import {GameInstallPage, GameInstallShortcut, GameInstallSidebarProgress} from './components/launcher/GameInstallProgress';
+import {GameInstallPage, GameInstallSidebarProgress} from './components/launcher/GameInstallProgress';
 import {RequestedGameInstallDialog} from './components/launcher/GameInstallDialog';
 import {LocalResourceManager} from './components/launcher/LocalResourceManager';
 import {BeautyPackManager} from './components/launcher/BeautyPackManager';
@@ -41,6 +40,8 @@ import {useSurfaceNavigation} from './navigation/surface-navigation';
 import {isLauncherHomePath, launcherBaseUrl, routerDestination} from './navigation/addresses';
 import {useLocale} from './i18n';
 import {gameDownloadProgress} from './models/game-downloads';
+import {isSlowDownload} from './models/transfer';
+import {Button} from './ui/button';
 import {recordBookLaunch} from './components/launcher/book-preferences';
 import {testFeaturesEnabled, reloadTestFeatures} from '../src/launcher/test-features.mts';
 import type {LobbySurfaceProps} from './components/launcher/LobbySurface';
@@ -98,7 +99,10 @@ function BrowserWorkspace({session}: {session: BrowserSession}) {
     assetUrl, id => `?game=${id}`), [assetUrl]);
   const masthead = <Header session={session} firstUse={firstUse} donationAvailable={donationAvailable}
     librarySearchRef={setLibrarySearchTarget}/>;
+  const quickStart = useRef<ProductId | null>(null);
   const host: LauncherHost = {
+    onQuickStart: id => { quickStart.current = id; },
+    optionsFiles: <SessionFiles session={session}/>,
     desktopLibraryDetails: true,
     librarySearchTarget,
     installsPage: <GameInstallPage downloads={session.downloads} assetUrl={assetUrl} onImport={session.requestInstallation}>
@@ -126,7 +130,7 @@ function BrowserWorkspace({session}: {session: BrowserSession}) {
     roomGameplayKeyboard: state.roomGameplayKeyboard,
     roomPlayerExpanded: state.roomPlayerExpanded,
     runtimeOpen: state.playerOpen, runtimeLaunched: state.runtimeLaunched, titleOverlayOpen: state.th09NetworkOverlayOpen, runtimeFrame: session.attachFrame, requestRuntimeClose: session.requestRuntimeClose, requestReplayClose: session.requestReplayManagerClose, requestRoomLeave: session.requestRoomLeave, requestRoomFullscreenExit: session.exitRoomPlayerFullscreen,
-    optionsActions: <SessionLaunchActions session={session}/>, multiplayerControls: <RoomSettingsControls session={session}/>, multiplayerDiagnostics: <InlineMultiplayerDiagnostics session={session}/>, multiplayerOnline: <LegacyMultiplayerOnline session={session}/>,
+    optionsActions: <SessionLaunchActions session={session} quickStart={quickStart}/>, multiplayerControls: <RoomSettingsControls session={session}/>, multiplayerDiagnostics: <InlineMultiplayerDiagnostics session={session}/>, multiplayerOnline: <LegacyMultiplayerOnline session={session}/>,
     roomSurface: <RoomComposition session={session} settingsClosing={settingsClosing} workspaceVisible={roomWorkspace}/>,
     roomDrawer: <RoomDrawer session={session} onClosingChange={setSettingsClosing}/>,
     runtimeControls: <><PlayerControls session={session} replayWorkspace={replayWorkspace} roomWorkspace={roomWorkspace}/>{replayModel && <ReplayWorkspaceHost session={session} products={metadataProducts}/>}<MultiplayerQuickChat model={session.room.quickChat} iconUrl={assetUrl('assets/player-chat.svg')} decisions={session.decisions}/></>,
@@ -224,7 +228,6 @@ function Header({session, firstUse, donationAvailable, librarySearchRef}: {
     menuOpen={menuOpen} onMenuOpenChange={setMenuOpen} lessMotion={prefs.lessMotion} onToggleMotion={session.preferences.toggleMotion}
     diagnosticsEnabled={diagnosticsEnabled} onToggleDiagnostics={() => diagnostics?.toggle()}
     donationAvailable={donationAvailable} onDonation={() => navigation.openInfoDialog('donationDialog')} onFirstUse={() => {void firstUse.current?.showManual();}}
-    onCommunity={() => navigation.openInfoDialog('communityDialog')}
     languageControl={<LanguageControl session={session} id="uiLanguageSelect"/>}/>;
 }
 function LanguageControl({session, id}: {session: BrowserSession; id?: string}) {
@@ -263,6 +266,9 @@ function Directory({session, network, active, ...props}: LobbySurfaceProps & {se
       .filter(id => isMultiplayerProductId(id) && (!directory.initialized || directory.products.includes(id)));
   }, [location.search, directory.initialized, directory.products]);
   const viewingProduct = productFilters.length ? '' : routeViewingProduct;
+  // Reflect a picker choice in the same paint as its dismissal. The route still
+  // owns the settled selection, including Back and cancelled navigations.
+  const [selection, showSelection] = useOptimistic({productFilters, viewingProduct});
   useEffect(() => {
     if (!active) return;
     let attached = true;
@@ -278,14 +284,17 @@ function Directory({session, network, active, ...props}: LobbySurfaceProps & {se
   }, [session, active]);
   useEffect(() => {session.directory.selectProduct(productFilters.length === 1 ? productFilters[0] : viewingProduct);}, [session, productFilters, viewingProduct]);
   return <LobbyDirectoryView {...props} interactive={active} initialRows={document.documentElement.hasAttribute('data-lobby-boot')} service={session.directory} products={products}
-    viewingProduct={viewingProduct} onSelect={id => {
+    viewingProduct={selection.viewingProduct} onSelect={id => {
       const next = new URL(window.location.href); next.searchParams.delete('games');
       next.searchParams.delete('game'); if (id) next.searchParams.set('game', id);
       navigation.navigateAddress(routerDestination(next.href, session.baseUrl));
-    }} productFilters={productFilters} onProductFiltersChange={ids => {
+    }} productFilters={selection.productFilters} onProductFiltersChange={ids => {
       const next = new URL(window.location.href); next.searchParams.delete('game'); next.searchParams.delete('games');
       if (ids.length) next.searchParams.set('games', ids.join(','));
-      navigation.navigateAddress(routerDestination(next.href, session.baseUrl));
+      startTransition(() => {
+        showSelection({productFilters: ids, viewingProduct: ''});
+        navigation.navigateAddress(routerDestination(next.href, session.baseUrl));
+      });
     }}
     assetUrl={path => new URL(path, session.baseUrl).href}
     onNetwork={() => {navigation.openInfoDialog('lobbyNetworkDialog'); void network.current?.run();}}
@@ -306,7 +315,14 @@ function SessionBeautyPacks({session, products}: {session: BrowserSession; produ
     }}/>;
 }
 
-function SessionLaunchActions({session}: {session: BrowserSession}) {
+function SessionFiles({session}: {session: BrowserSession}) {
+  const settings = useSyncExternalStore(session.settings.subscribe, session.settings.getSnapshot, session.settings.getSnapshot);
+  return settings && !settings.multiplayer
+    ? <LocalResourceManager key={settings.gameId} session={session} job={{game: settings.gameId, version: settings.gameVersion}}/>
+    : null;
+}
+
+function SessionLaunchActions({session, quickStart}: {session: BrowserSession; quickStart: {current: ProductId | null}}) {
   const navigation = useSurfaceNavigation(), {t} = useLocale();
   const [launching,setLaunching]=useState(false);
   const settings = useSyncExternalStore(session.settings.subscribe, session.settings.getSnapshot, session.settings.getSnapshot);
@@ -314,12 +330,23 @@ function SessionLaunchActions({session}: {session: BrowserSession}) {
   const preview = session.installPreview;
   const job = settings && {game: settings.gameId, version: settings.gameVersion};
   const task = useStoreSelector(session.downloads, value => {
-    if (value.active && value.active.game === job?.game) return {state: 'active' as const, percent: gameDownloadProgress(value).percent, simulated: false};
+    if (value.active && value.active.game === job?.game) {
+      const {percent, speed} = gameDownloadProgress(value);
+      return {state: 'active' as const, percent, simulated: false,
+        canSkip: value.active.version === job.version && value.requiredReady && isSlowDownload(speed)};
+    }
     return {state: value.pending.some(item => item.game === job?.game) ? 'queued' as const : null, percent: null,
       simulated: !!(job && preview?.installed(job))};
   }, shallowEqual);
   const checking = useStoreSelector(session, value => value.soloResourceCheck === settings?.gameId);
-  if (!job || settings.multiplayer || navigation.context === 'lobby') return null;
+  const product = navigation.productId;
+  useEffect(() => {
+    if (!quickStart.current || quickStart.current !== product || settings?.context.productId !== product) return;
+    quickStart.current = null;
+    if (canStart && !disabled) start();
+  });
+  const canStart = job && !settings.multiplayer && navigation.context === 'library';
+  if (!canStart) return null;
   const installed = metadata.installed.get(settings.gameId);
   const ready = preview ? task.simulated : settings.gameVersion === 'beauty' ? metadata.beautyInstalled.has(settings.gameId)
     : (!!installed && descriptorGameVersion(installed.descriptor) === 'original' && installedGamePlayable(installed, metadata.siteManifest)) || hasBundledGameData(metadata, settings.gameId);
@@ -329,22 +356,31 @@ function SessionLaunchActions({session}: {session: BrowserSession}) {
   };
   const taskState=!preview&&ready?null:task.state;
   const label = labels[taskState ?? (ready ? 'start' : 'install')];
-  return <LaunchActions primaryStateLabels={[...Object.values(labels), `${labels.active} 100%`]}
+  const disabled = preview ? ready || !!task.state : launching || (metadata.phase !== 'ready' && !ready) || !ready && !!task.state;
+  const start = (skipOptional = false) => {
+    if (preview) return session.downloads.enqueue(job);
+    if (!ready && !skipOptional) return session.requestInstallation(job);
+    if (!product) return;
+    setLaunching(true);
+    const launch = async () => {
+      await session.downloads.releaseForLaunch(job.game, job.version);
+      await session.metadata.refreshInstalled(job.game);
+      if (session.settings.getSnapshot()?.context.productId === product) await session.launch(product, skipOptional);
+    };
+    void launch().catch(session.reportError).finally(() => setLaunching(false));
+  };
+  return <><LaunchActions primaryStateLabels={[...Object.values(labels), `${labels.active} 100%`]}
     loading={(checking||launching) && <LoadingActivity assetUrl={path => new URL(path, session.baseUrl).href}
       status={t('player.loading')} context="solo" wordmarkOnly/>} primary={{id: 'launch', textId: 'launchText',
     label: !taskState||task.percent === null ? label : `${label} ${task.percent}%`,
     icon: taskState === 'queued' ? 'clock' : !ready || taskState ? 'download' : undefined,
     activity: taskState ? {state: taskState, value: task.percent} : undefined,
-    disabled: preview ? ready || !!task.state : launching || (metadata.phase !== 'ready' && !ready) || !ready && !!task.state,
-    onClick: () => {
-      if (preview) session.downloads.enqueue(job);
-      else if (ready) {
-        const product=navigation.productId;
-        if(product){setLaunching(true);void(async()=>{await session.downloads.releaseForLaunch(job.game,job.version);await session.metadata.refreshInstalled(job.game);await session.launch(product);})().catch(session.reportError).finally(()=>setLaunching(false));}
-      } else session.requestInstallation(job);
-    }}}
+    disabled, onClick: () => start()}}
     secondary={preview && ready ? {id: 'installPreviewAgain', label: t('downloadTasks.previewAgain'), icon: 'repeat', onClick: () => session.downloads.enqueue(job)}
-      : {id: 'gamePackageImport', label: t('localResources.entry'), onClick: () => navigation.openInfoDialog('gameDataImportDialog')}}/>;
+      : undefined}/>
+    {task.canSkip && product === job.game && <Button variant="link" className="h-auto whitespace-normal p-0 text-sm" id="skipOptionalDownload"
+      disabled={launching} onClick={() => start(true)}>{t('transfer.skipSlowDownload')}</Button>}
+  </>;
 }
 function SessionOverlays({session, firstUse, assetUrl, onDonationUnavailable, network, onNetworkRunning}: {
   session: BrowserSession; firstUse: React.RefObject<FirstUseNoticeHandle | null>;
@@ -384,18 +420,14 @@ function SessionOverlays({session, firstUse, assetUrl, onDonationUnavailable, ne
   useEffect(() => {void session.restoreRoomFromUrl(new URL(location.pathname+location.search+location.hash,session.baseUrl).href).catch(session.reportError);}, [session, location.pathname, location.search, location.hash]);
   useLayoutEffect(() => session.settleRoomReturnPresentation(navigation.surface, navigation.productId), [session, navigation.surface, navigation.productId]);
   useLayoutEffect(() => {if (navigation.directoryFormMode) session.directory.restoreFormMode(navigation.directoryFormMode);}, [session, navigation.directoryFormMode]);
-  return <><input id="fileInput" type="file" hidden/>{!playerOpen && <GameInstallShortcut downloads={session.downloads} assetUrl={assetUrl} onImport={job => session.requestInstallation(job)}/>}<FullscreenTransient><ServerStatusNote session={session}/><Feedback model={session.feedback}/><StartupError model={session.startupError}/>
+  return <><input id="fileInput" type="file" hidden/><FullscreenTransient><ServerStatusNote session={session}/><Feedback model={session.feedback}/><StartupError model={session.startupError}/>
     </FullscreenTransient>
-    {navigation.infoDialogOpen('gameDataImportDialog') && session.settings.getSnapshot() && <LocalResourceManager session={session}
-      job={{game:session.settings.getSnapshot()!.gameId,version:session.settings.getSnapshot()!.gameVersion}}
-      onClose={()=>navigation.closeInfoDialog('gameDataImportDialog')}/>}
     {navigation.context === 'lobby' && <NetworkDiagnosticsDialog model={session.networkDiagnostics} ref={network} open={navigation.infoDialogOpen('lobbyNetworkDialog')} onCloseRequest={() => navigation.closeInfoDialog('lobbyNetworkDialog')}
       getRelayUrl={() => {const relay = session.directory.getSnapshot().siteManifest?.shared.netplayRelay; return relay ? buildMultiplayerDiagnosticRelayUrl(relay) : '';}} onRunningChange={onNetworkRunning}/>}
     {navigation.context === 'lobby' && <DirectoryRoomDialog service={session.directory} assetUrl={assetUrl} open={navigation.directoryFormMode !== null} onCloseRequest={navigation.closeDirectoryForm}
       completionContext={{locationKey: location.key, parentKey: navigation.directoryFormParentKey, href: location.pathname + location.search + location.hash}}/>}
     <FirstUseNotice ref={firstUse} open={navigation.infoDialogOpen('firstUseNoticeDialog')} onCloseRequest={() => navigation.closeInfoDialog('firstUseNoticeDialog')} onOpenRequest={() => navigation.openInfoDialog('firstUseNoticeDialog')} storage={session.storage} contentUrl={assetUrl('content/FIRST_USE_NOTICE.html')} edgeGestures={libraryDocument}/>
     <DonationDialog open={navigation.infoDialogOpen('donationDialog')} onCloseRequest={() => navigation.closeInfoDialog('donationDialog')} closeDurationMs={navigation.context === 'lobby' ? 0 : 220} assetUrl={assetUrl} onArtworkUnavailable={onDonationUnavailable}/>
-    <CommunityDialog open={navigation.infoDialogOpen('communityDialog')} onCloseRequest={() => navigation.closeInfoDialog('communityDialog')}/>
     <AppleRefreshDialog open={navigation.infoDialogOpen('appleRefreshDialog')} onCloseRequest={() => navigation.closeInfoDialog('appleRefreshDialog')}/>
     {installationJob && <RequestedGameInstallDialog key={`${installationJob.game}:${installationJob.version}`} session={session} job={installationJob}/>}
 

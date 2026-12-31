@@ -40,6 +40,7 @@ before(async () => {
     'ports/th128/site',
     'ports/th143/web',
     'docs/TOUHOU_PROGRESS.md',
+    'docs/touhou-progress.svg',
     'common/formats',
   ]) {
     const target = resolve(work, path);
@@ -94,9 +95,15 @@ test('actual builds preserve composed individual transforms in shared and route 
     const contains = (selector, translate, transform) => rules.some(rule => rule.selector.includes(selector)
       && rule.declarations.get('translate') === translate
       && rule.declarations.get('transform') === transform);
-    assert.ok(contains('.book-lobby-checksvg', '-2px -6px', 'scale(.7)'), `${name}: lobby check keeps its optical offset and scale`);
     assert.ok(contains('.ui-button:active', 'none', 'none'), `${name}: shared button active state keeps both transform properties`);
-    assert.ok(contains('.less-motion.book-recent-link', 'none', 'none'), `${name}: reduced-motion rule keeps both transform properties`);
+    assert.ok(contains('.loading-scene-stinger-face', '-50% -50%', 'translatey(var(--stinger-offscreen))'),
+      `${name}: route styles preserve both centering and animated displacement`);
+    assert.ok(rules.some(({selector, declarations}) => selector.includes('.less-motion')
+      && selector.includes('.loading-scene-stinger-face') && declarations.get('animation') === 'none'),
+      `${name}: reduced motion disables the loading animation`);
+    const pulls = rules.filter(({declarations}) => declarations.get('translate')?.includes('var(--cover-pull'));
+    assert.ok(pulls.length && pulls.every(({selector}) => selector.includes(':not(.less-motion)')),
+      `${name}: cover motion only applies when motion is enabled`);
   }
 });
 test('default actual build publishes an enabled same-origin offline worker', async () => {

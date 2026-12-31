@@ -283,11 +283,11 @@ function DuelHistory({game,username, groups, watchMatchReplay}: {game:RatedGame;
                 avatar={item.opponent.avatar ? `/api/v1/profiles/${encodeURIComponent(item.opponent.username)}/avatar/${item.opponent.avatar}` : undefined}>
                 <button type="button" className="player-card-avatar-button" aria-label={item.opponent.displayName}><AccountAvatar src={item.opponent.avatar
                   ? `/api/v1/profiles/${encodeURIComponent(item.opponent.username)}/avatar/${item.opponent.avatar}`
-                  : undefined} loading="lazy" fallback={<UserRound aria-hidden="true"/>}/></button>
+                  : undefined} loading="lazy"/></button>
               </PlayerAvatarCard>
               <AppLink className="profile-th09-opponent-name" href={'/u/' + encodeURIComponent(item.opponent.username)+'?game='+game} rememberEntry>
                 <span>{item.opponent.displayName}</span>
-                <IdentityMetadata username={item.opponent.username} country={item.opponent.countryCode}/>
+                <IdentityMetadata username={item.opponent.username} player={item.opponent}/>
               </AppLink>
             </span> : <span className="profile-th09-opponent">
               <span className="account-avatar profile-th09-guest-avatar" aria-hidden="true"><UserRound /></span>

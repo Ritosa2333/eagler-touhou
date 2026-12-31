@@ -1,5 +1,6 @@
 import assert from 'node:assert/strict';
 import puppeteer from 'puppeteer-core';
+import {createLobbyDirectoryFixture} from '../fixtures/lobby-directory.mjs';
 import {findChromiumExecutable} from '../../lib/chromium-executable.mjs';
 
 const origin = process.env.LAUNCHER_URL || 'http://127.0.0.1:8131/';
@@ -9,6 +10,7 @@ try {
   const errors = [];
   page.on('pageerror', error => errors.push(error.message));
   const fixtures = {
+    '/site-manifest.json': createLobbyDirectoryFixture().manifest,
     '/api/ready': {ready:true},
     '/api/auth/get-session': {user:{username:'reimu', name:'Reimu'}},
     '/api/v1/profiles/reimu': {username:'reimu', nickname:'Reimu', joinedAt:'2025-01-01T00:00:00Z', details:null},
@@ -26,16 +28,20 @@ try {
   await page.evaluate(() => document.querySelector('#siteNotice:not([hidden]) #siteNoticeClose')?.click());
   assert.equal(await page.$('.site-footer'), null, 'the library has no site footer');
   assert.equal(await page.$('.library-announcements-trigger'), null, 'the retired announcement button cannot reappear');
-  await page.waitForSelector('.masthead-inbox-action .lucide-megaphone', {visible:true});
-  assert.equal(await page.$$eval('.masthead-inbox-action .lucide-megaphone', nodes => nodes.length), 1);
+  await page.locator('.masthead-account-entry').click();
+  const announcements = '.masthead-inbox-action[data-section="announcements"]';
+  await page.waitForSelector(announcements, {visible:true});
+  assert.equal(await page.$$eval(announcements, nodes => nodes.length), 1);
+  await page.keyboard.press('Escape');
+  await page.waitForSelector('.account-menu-panel', {hidden:true});
   await page.evaluate(() => {
     window.routeSnapshots = 0;
     window.routeFades = [];
     const animate = Element.prototype.animate;
     Element.prototype.animate = function (frames, timing) {
       const animation = animate.call(this, frames, timing);
-      const opacity = animation.effect.getKeyframes().map(frame => frame.opacity);
-      if (opacity.join(',') === '0.28,1') {
+      if (this.matches('.launcher-page-surface, .book-content, .lobby-rooms-column, .profile-wrap') &&
+          animation.effect.getKeyframes().some(frame => frame.opacity !== undefined)) {
         const page = this.closest('.launcher-page-surface')?.dataset.page;
         window.routeFades.push({page, finished:animation.finished.catch(() => {})});
       }
@@ -52,23 +58,11 @@ try {
     await Promise.all(window.routeFades.map(({finished}) => finished));
   });
   async function openProfile() {
-    const compact = page.viewport().width <= 780;
-    if (compact && !await page.$('.launcher-page-surface[data-page="library"]')) {
-      await page.click('.launcher-bottom-navigation a:first-child');
-      await page.waitForSelector('.launcher-page-surface[data-page="library"]');
-      await settlePage();
-    }
-    const trigger = compact ? '#mastheadMenuToggle' : '.masthead-account-entry';
-    await page.waitForSelector(trigger, {visible:true});
-    await page.click(trigger);
-    const profile = compact ? '#mastheadMenuPanel .launcher-account-link' : '.account-menu-panel a[href*="/u/"]';
-    const link = await page.waitForSelector(profile, {visible:true});
-    await page.waitForFunction(node => {
-      const {x,y,width,height} = node.getBoundingClientRect();
-      return node.contains(document.elementFromPoint(x+width/2,y+height/2));
-    }, {}, link);
+    await page.locator('.masthead-account-entry').click();
+    const profile = '.account-menu-panel a[href*="/u/"]';
+    await page.waitForSelector(profile, {visible: true});
     const before = await page.evaluate(() => window.routeFades.length);
-    await link.click();
+    await page.locator(profile).click();
     return before;
   }
   async function navigate(destination) {
@@ -100,24 +94,17 @@ try {
     if (destination === 'profile') await page.waitForSelector('.profile-wrap');
     if (destination === 'lobby') {
       if (compact) {
-        await page.waitForSelector('.lobby-library .book-lobby-picker-trigger', {visible:true});
-        await page.waitForSelector('#lobbyGameRail', {visible:true});
-        assert.equal(await page.$eval('.book-directory', lobby => {
-          const bounds = selector => lobby.querySelector(selector).getBoundingClientRect();
-          const links = bounds('.lobby-support-links'), bar = bounds('.book-lobby-games'), tools = bounds('.lobby-room-tools');
-          const list = bounds('.book-lobby-picker-trigger'), all = bounds('.book-lobby-all');
-          return links.bottom <= bar.top && bar.bottom <= tools.top &&
-            list.width === list.height && all.width === all.height && list.width === all.width && list.top === all.top;
-        }), true, 'mobile lobby links precede the game bar and its two controls share square bounds');
+        if (await page.$('.lobby-extras-toggle[aria-expanded="false"]')) await page.locator('.lobby-extras-toggle').click();
+        await page.waitForSelector('.lobby-support-links', {visible:true});
+        assert.equal(await page.$('.lobby-library'), null);
+        assert.ok(await page.$eval('.lobby-support-links', links =>
+          links.getBoundingClientRect().bottom <= document.querySelector('.lobby-room-tools').getBoundingClientRect().top));
       } else {
-        await page.waitForSelector('.lobby-library .book-lobby-picker-trigger', {hidden:true});
+        await page.waitForSelector('.directory-bookmark-handle', {hidden:true});
         const sample = await page.waitForSelector('.lobby-game-sidebar [data-lobby-rail-product]', {visible:true});
         assert.equal(await sample.evaluate(row => {
-          const box = selector => row.querySelector(selector).getBoundingClientRect();
-          const game = box('.book-rail-game'), check = box('.book-lobby-sidebar-check'), favorite = box('.book-favorite');
-          return check.left === game.left - 3 && check.top === game.top - 1 && check.width === 20 && check.height === 20 &&
-            favorite.right === game.right && favorite.top === game.top;
-        }), true, 'the multiplayer rail uses the main layout with check and favorite in opposite top corners');
+          return row.querySelectorAll('button').length === 1 && !!row.querySelector('.book-rail-game');
+        }), true, 'the multiplayer rail shows one action per game');
       }
     }
     const geometry = await page.evaluate(() => {
@@ -138,20 +125,13 @@ try {
     const category = all.querySelector('.book-category-row');
     const choice = category.querySelector('.book-category-choice');
     const row = rail.querySelector(':is([data-book-sidebar-product="th07"],[data-lobby-rail-product="th07mp"] .book-rail-game)');
-    const favorite = row.parentElement.querySelector('.book-favorite');
-    const title = row.querySelector('.book-category-game-title');
     const box = element => element.getBoundingClientRect();
     choice.focus({preventScroll:true});
     return {
-      width:box(rail).width, searchWidth:box(rail.querySelector('input')).width,
+      width:box(rail).width, searchWidth:box(rail.querySelector('.book-search')).width,
       categoryWidth:box(category).width, actionWidth:[...category.querySelectorAll('button')].reduce((width,button) => width + box(button).width,0),
-      countRight:box(category.querySelector('.book-category-count')).right,
+      countInset:box(rail).right - box(category.querySelector('.book-category-count')).right,
       rowHeight:box(row).height, layout:getComputedStyle(row).display,
-      favorite: favorite && {
-        size:[box(favorite).width, box(favorite).height],
-        aligned:box(favorite).top === box(row).top && box(favorite).right === box(row).right,
-        clearsTitle:box(title).right <= box(favorite).left,
-      },
     };
   });
   for (const width of [1440, 1024, 390]) {
@@ -163,10 +143,8 @@ try {
       const library = await sidebarGeometry();
       await navigate('lobby');
       const lobby = await sidebarGeometry();
-      for (const key of ['width','searchWidth','categoryWidth','actionWidth','countRight','rowHeight','layout'])
+      for (const key of ['width','searchWidth','categoryWidth','actionWidth','countInset','rowHeight','layout'])
         assert.equal(lobby[key],library[key],`desktop rails share ${key}`);
-      assert.equal(library.favorite, null, 'single-player rail rows have no favorite');
-      assert.deepEqual(lobby.favorite, {size:[24,22], aligned:true, clearsTitle:true}, 'lobby rail favorites keep their size and placement');
       assert.equal(library.actionWidth,library.categoryWidth,'the category controls fill the row');
       await navigate('library');
     }
@@ -174,8 +152,8 @@ try {
     for (const value of bounds) {
       const routeBaseline = firstByRoute.get(value.route);
       if (!routeBaseline) firstByRoute.set(value.route,value);
-      if (width <= 780 && value.route !== 'library') {
-        assert.deepEqual(value.header,[0,0],`mobile ${value.route} exposes the masthead`);
+      if (width <= 780 && value.route === 'profile') {
+        assert.deepEqual(value.header,[0,0],`mobile profile uses its own header`);
         continue;
       }
       assert.deepEqual(value.header,value.body,`masthead does not cover the body content width at ${width}px`);
@@ -195,47 +173,58 @@ try {
       window.initialBottomNavigation = document.querySelector(selector);
       window.initialBottomBounds = window.initialBottomNavigation.getBoundingClientRect().toJSON();
     }, bottom);
-    for (const [index, route] of [[3,'home'], [2,'lobby'], [1,'library'], [2,'lobby'], [3,'home'], [1,'library']]) {
+    assert.equal(await page.$$eval(bottom + ' a', items => items.length), 2);
+    for (const [index, route] of [[2,'lobby'], [1,'library'], [2,'lobby'], [1,'library']]) {
+      await page.evaluate(() => {
+        window.fixedShift = 0;
+        const sample = () => {
+          const {x, y} = window.initialBottomNavigation.getBoundingClientRect();
+          const initial = window.initialBottomBounds;
+          const handle = document.querySelector('.directory-bookmark-handle')?.getBoundingClientRect();
+          window.fixedShift = Math.max(window.fixedShift, Math.abs(x - initial.x), Math.abs(y - initial.y),
+            handle?.height ? Math.abs(handle.y + handle.height / 2 - innerHeight / 2) : 0);
+          window.fixedFrame = requestAnimationFrame(sample);
+        };
+        sample();
+      });
       await page.click(`${bottom} a:nth-child(${index})`);
       await page.waitForSelector(`.launcher-page-surface[data-page="${route}"]`);
+      await settlePage();
       const state = await page.evaluate(selector => {
+        cancelAnimationFrame(window.fixedFrame);
         const node = document.querySelector(selector);
         return {
+          maxShift: window.fixedShift,
           sameNode: node === window.initialBottomNavigation,
           bounds: node.getBoundingClientRect().toJSON(),
           expected: window.initialBottomBounds,
           visible: getComputedStyle(node).visibility === 'visible',
           mastheadHeight: document.querySelector('.book-masthead').getBoundingClientRect().height,
-          pageTop: document.querySelector('.launcher-page-surface').getBoundingClientRect().top,
         };
       }, bottom);
+      assert.ok(state.maxShift <= 0.5, `${route} fixed controls moved ${state.maxShift}px during entrance`);
       assert.equal(state.sameNode, true, `${route} remounted the bottom navigation`);
       assert.equal(state.visible, true, `${route} hid the bottom navigation`);
       assert.deepEqual(state.bounds, state.expected, `${route} shifted the bottom navigation`);
-      if (route === 'library') {
-        assert.equal(state.mastheadHeight,56);
-        await page.waitForSelector('.book-masthead .book-compact-search input', {visible:true});
-      } else {
-        assert.equal(state.mastheadHeight,0,`${route} shows a mobile masthead`);
-        assert.equal(state.pageTop,0,`${route} leaves room for a hidden masthead`);
-      }
+      assert.equal(state.mastheadHeight,56);
+      await page.waitForSelector('.masthead-search-toggle', {visible:true});
       if (route !== 'lobby') await page.waitForFunction(() => document.querySelectorAll('#main').length === 1);
     }
     await page.evaluate(() => window.scrollTo({top:180,behavior:'instant'}));
     await page.waitForFunction(() => window.scrollY >= 140);
-    assert.equal(await page.$eval('.book-masthead', element => element.getBoundingClientRect().bottom <= 1), true,
-      `the mobile library masthead scrolls out of view at ${width}px`);
+    assert.equal(await page.$eval('.book-masthead', element => element.getBoundingClientRect().top === 0), true,
+      `the mobile library masthead remains visible at ${width}px`);
     assert.deepEqual(await page.$eval(bottom, element => element.getBoundingClientRect().toJSON()),
       await page.evaluate(() => window.initialBottomBounds), 'scrolling does not move the bottom navigation');
     await page.evaluate(() => window.scrollTo({top:0,behavior:'instant'}));
-    console.log(`PASS ${width}px: library, lobby and home share fixed bottom navigation`);
+    console.log(`PASS ${width}px: library and lobby share fixed bottom navigation`);
   }
   async function switchPrimaryPages() {
     return page.evaluate(async () => {
       const surface = document.querySelector('.launcher-page-surface');
       const tabs = document.querySelectorAll('.launcher-bottom-navigation a');
       const before = window.routeSnapshots, fadeCount = window.routeFades.length;
-      for (const [tab, destination] of [[1,'lobby'], [2,'home'], [0,'library']]) {
+      for (const [tab, destination] of [[1,'lobby'], [0,'library'], [1,'lobby'], [0,'library']]) {
         const entered = new Promise(resolve => {
           const observer = new MutationObserver(() => {
             if (surface.dataset.page !== destination) return;
@@ -258,8 +247,8 @@ try {
       };
     });
   }
-  assert.deepEqual(await switchPrimaryPages(),{snapshots:0,pages:['lobby','home','library'],remaining:0,opacity:'1'},
-    'each fast tab switch cleans up the previous transition');
+  assert.deepEqual(await switchPrimaryPages(),{snapshots:0,pages:['lobby','library','lobby','library'],remaining:0,opacity:'1'},
+    'each primary switch reveals its destination once and clears interrupted effects');
   await page.emulateMediaFeatures([{name:'prefers-reduced-motion',value:'reduce'}]);
   assert.deepEqual(await switchPrimaryPages(),{snapshots:0,pages:[],remaining:0,opacity:'1'},
     'fast tab switches respect reduced motion');
@@ -274,14 +263,15 @@ try {
   await settlePage();
   assert.equal(await page.evaluate(() => window.routeFades.length), reducedProfileBefore);
   await page.emulateMediaFeatures([{name:'prefers-reduced-motion',value:'no-preference'}]);
-  await page.click('.masthead-inbox-action[data-inbox-section="announcements"]');
-  await page.click('.masthead-inbox-panel a[href*="section=announcements"]');
+  await page.locator('.masthead-account-entry').click();
+  await page.locator(announcements).click();
+  await page.locator('.masthead-inbox-all').click();
   await page.waitForSelector('.launcher-page-surface[data-page="announcements"]');
   await settlePage();
   assert.equal(await page.evaluate(() => window.routeFades.at(-1).page), 'announcements');
   const messageBefore = await page.evaluate(() => window.routeFades.length);
   await page.evaluate(() => document.body.classList.add('less-motion'));
-  await page.click('.message-center-navigation a[href*="section=messages"]');
+  await page.click('.message-center nav a[href*="section=messages"]');
   await page.waitForSelector('.launcher-page-surface[data-page="messages"]');
   await settlePage();
   assert.equal(await page.evaluate(() => window.routeFades.length), messageBefore);

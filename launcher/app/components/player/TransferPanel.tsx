@@ -45,7 +45,7 @@ export function TransferPanel({ model, onSkipInstall, onCancelInstall, preparing
         className="transfer"
         id="transfer"
         aria-live="polite"
-        hidden={state.hidden}
+        hidden={state.hidden || state.installationOwned && !inRoom}
         data-room={inRoom || undefined}
         data-network-owned={state.networkOwned ? '1' : '0'}
         data-network-active={state.networkActive ? '1' : undefined}
@@ -78,9 +78,7 @@ export function TransferPanel({ model, onSkipInstall, onCancelInstall, preparing
           aria-label={state.title}
           value={state.indeterminate ? null : Number.parseFloat(state.barWidth) || 0}
         >
-          <ProgressIndicator asChild>
-            <i id="transferBar" style={state.indeterminate ? undefined : { width: state.barWidth }} />
-          </ProgressIndicator>
+          <ProgressIndicator render={<i />} id="transferBar" style={state.indeterminate ? undefined : { width: state.barWidth }} />
         </Progress>
         <div className="transfer-meta">
           <span id="transferSpeed">{state.speedText}</span>

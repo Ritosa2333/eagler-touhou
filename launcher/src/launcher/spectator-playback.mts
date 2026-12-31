@@ -1,6 +1,6 @@
 export interface SpectatorNode {
   id: number;
-  kind: 'stage' | 'boss' | 'match' | 'round';
+  kind: 'stage' | 'match' | 'round';
   frame: number;
   stage: number;
   bossSlots: number;
@@ -54,8 +54,10 @@ export function parseSpectatorPlayback(value: unknown): Readonly<SpectatorPlayba
         // biome-ignore lint/suspicious/noControlCharactersInRegex: Protocol node labels explicitly reject C0 and DEL controls.
         raw.label !== undefined && (typeof raw.label !== 'string' || !raw.label.length || raw.label.length > 48 || /[\x00-\x1f\x7f]/.test(raw.label))) return null;
     ids.add(raw.id); lastFrame = raw.frame;
+    // Validate legacy Boss markers with the stream, but keep only playable sections in the timeline.
+    if (raw.kind === 'boss') continue;
     nodes.push(Object.freeze({id: raw.id, kind: raw.kind, frame: raw.frame, stage: raw.stage, bossSlots: raw.bossSlots,
-      ...(raw.label === undefined ? {} : {label: raw.label})}) as SpectatorNode);
+      ...(raw.label === undefined ? {} : {label: raw.label})}));
   }
   return Object.freeze({version: 1, run: state.run, revision: state.revision, min: state.min,
     ...(state.tickMs === undefined ? {} : {tickMs: state.tickMs}),

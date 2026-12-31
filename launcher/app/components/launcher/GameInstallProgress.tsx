@@ -1,4 +1,4 @@
-import {Download, X} from 'lucide-react';
+import {CircleAlert, Clock3, Download, X} from 'lucide-react';
 import {useMemo, useSyncExternalStore, type ReactNode, type CSSProperties} from 'react';
 import {PRODUCT_GAMES, type GameId} from '../../../src/contracts/product-catalog.mts';
 import {localeHome} from '../../../src/launcher/i18n.mts';
@@ -6,14 +6,12 @@ import {useLocale} from '../../i18n';
 import {gameDownloadProgress, type GameDownload, type GameDownloads} from '../../models/game-downloads';
 import {errorText} from '../../services/error-text';
 import {isSlowDownload, transferClock} from '../../models/transfer';
-import {shallowEqual, useStoreSelector} from '../../shared/react-store';
+import {useStoreSelector} from '../../shared/react-store';
 import {Button} from '../../ui/button';
 import {LoadingActivity} from '../../ui/loading-activity';
 import {Progress} from '../../ui/progress';
-import {AppLink} from './AppLink';
 import {bookGameArtwork} from './book-artwork';
 import {LauncherBack} from './LauncherBack';
-import {launcherSectionHref, useLauncherSection} from './launcher-sections';
 import './game-install-progress.css';
 
 type InstallProps = {downloads: GameDownloads; assetUrl(path: string): string};
@@ -25,50 +23,18 @@ function formatBytes(bytes: number, numbers: Intl.NumberFormat) {
   return `${amount} ${mib ? 'MiB' : 'KiB'}`;
 }
 
-const shortcutState = (value: ReturnType<GameDownloads['getSnapshot']>) => ({
-  active: value.active, failure: value.failed.at(-1), pending: value.pending, ...gameDownloadProgress(value),
-});
-
-const activeInstallPercent = (value: ReturnType<GameDownloads['getSnapshot']>) =>
-  value.active ? gameDownloadProgress(value).percent : null;
-
 export function GameInstallSidebarProgress({downloads}: Pick<InstallProps, 'downloads'>) {
-  const percent = useStoreSelector(downloads, activeInstallPercent);
-  return percent === null ? null : <span className="book-sidebar-footer-progress">{percent}%</span>;
-}
-
-export function GameInstallShortcut({downloads, assetUrl, onImport}: InstallProps & ImportAction) {
-  const section = useLauncherSection(), {locale, t} = useLocale();
-  const {active, failure, pending, percent, speed} = useStoreSelector(downloads, shortcutState, shallowEqual);
-  const numbers = useMemo(() => new Intl.NumberFormat(locale, {maximumFractionDigits: 1}), [locale]);
-  const job = active ?? failure;
-  if (!job || section === 'installs') return null;
-  const progress = !active ? t('downloadTasks.failed') : percent === null ? t('transfer.preparingShort') : `${percent}%`;
-  const rate = !active ? t('downloadTasks.title') : speed === null ? '—' : `${formatBytes(speed, numbers)}/s`;
-  const slow = active && isSlowDownload(speed);
-  const importJob = slow ? active : !active ? failure : null;
-  return <div className="game-install-dock">
-    {importJob && <p className="game-install-slow" role="status">{t('downloadTasks.slow')}{' '}
-      <Button variant="link" className="inline h-auto p-0 align-baseline text-[13px] font-normal leading-[inherit] underline underline-offset-[3px]" onClick={() => onImport(importJob)}>{t('downloadTasks.importGame')}</Button>
-    </p>}
-    <Button asChild className="game-install-shortcut h-auto rounded-full bg-transparent p-0 text-foreground hover:bg-transparent" variant="ghost" size="lg">
-    <AppLink href={launcherSectionHref(assetUrl(localeHome(locale)), 'installs')} rememberEntry
-      title={t('downloadTasks.title')} aria-label={`${PRODUCT_GAMES[job.game].title} | ${progress} | ${rate}`}>
-      <span className="game-install-orb-stack" aria-hidden="true">
-        {pending.map(({game}, index) => <img key={game} className="game-install-queued-orb"
-          style={{'--queue-index': Math.min(index + 1, 2)} as CSSProperties} src={bookGameArtwork(game)} alt=""/>)}
-        <span className="game-install-orb" key={job.game} style={{'--download-progress': (percent ?? 0) / 100} as CSSProperties}>
-          <img className="game-install-orb-remaining" src={bookGameArtwork(job.game)} alt=""/>
-          <img className="game-install-orb-downloaded" src={bookGameArtwork(job.game)} alt=""/>
-          <span className="game-install-shortcut-copy">
-            <strong>{progress}</strong><span data-install-speed>{rate}</span>
-          </span>
-        </span>
-        {pending.length > 0 && <span className="game-install-count">+{pending.length}</span>}
-      </span>
-    </AppLink>
-  </Button>
-  </div>;
+  const {t} = useLocale();
+  const status = useStoreSelector(downloads, value => value.active
+    ? gameDownloadProgress(value).percent ?? 'preparing'
+    : value.failed.length ? 'failed' : null);
+  if (status === null) return null;
+  if (typeof status === 'number') return <span className="book-sidebar-footer-progress" data-percent={status}
+    style={{'--download-progress': `${status}%`} as CSSProperties}>{status}%</span>;
+  return <span className="book-sidebar-footer-progress">
+    {status === 'failed' ? <CircleAlert aria-hidden="true"/> : <Clock3 aria-hidden="true"/>}
+    <span className="visually-hidden">{t(status === 'failed' ? 'downloadTasks.failed' : 'transfer.preparingShort')}</span>
+  </span>;
 }
 
 function CancelInstall({downloads, game}: {downloads: GameDownloads; game: GameId}) {
@@ -86,12 +52,12 @@ const statusKeys = {
   saving: 'downloadTasks.saving',
 } as const;
 
-function ActiveInstall({downloads, assetUrl, gameId, progress}: InstallProps & {
-  gameId: GameId; progress: ReturnType<typeof gameDownloadProgress>;
+function ActiveInstall({downloads, assetUrl, job, progress, onImport}: InstallProps & ImportAction & {
+  job: GameDownload; progress: ReturnType<typeof gameDownloadProgress>;
 }) {
   const {locale, t} = useLocale();
   const numbers = useMemo(() => new Intl.NumberFormat(locale, {maximumFractionDigits: 1}), [locale]);
-  const game = PRODUCT_GAMES[gameId];
+  const gameId = job.game, game = PRODUCT_GAMES[gameId];
   const showScene = progress.percent === null && (progress.phase === 'preparing' || progress.phase === 'waiting');
   const status = t(statusKeys[progress.phase]);
   return <section className="game-install-active" data-download-active={gameId} aria-labelledby="game-install-active-title">
@@ -114,6 +80,10 @@ function ActiveInstall({downloads, assetUrl, gameId, progress}: InstallProps & {
         {progress.speed !== null && <span data-install-speed>{formatBytes(progress.speed, numbers)}/s</span>}
         {progress.eta !== null && <span data-install-eta>{t('downloadTasks.eta', {time: transferClock(progress.eta)})}</span>}
       </div>}
+      {isSlowDownload(progress.speed) && <p className="game-install-slow" role="status">
+        {t('downloadTasks.slow')}{' '}
+        <Button variant="link" className="h-auto p-0 align-baseline text-[13px] underline" data-install-trigger="" onClick={() => onImport(job)}>{t('downloadTasks.importGame')}</Button>
+      </p>}
     </div>
     {showScene && <div className="game-install-wait">
       <LoadingActivity assetUrl={assetUrl} context="install" compact status={status}/>
@@ -128,7 +98,7 @@ function InstallTasks({downloads, assetUrl, onImport}: InstallProps & ImportActi
   return <section className="game-install-tasks" aria-labelledby="game-install-tasks-heading">
     <h2 id="game-install-tasks-heading">{t('downloadTasks.title')}</h2>
     {active && <ActiveInstall key={active.game} downloads={downloads} assetUrl={assetUrl}
-      gameId={active.game} progress={gameDownloadProgress(snapshot)}/>}
+      job={active} onImport={onImport} progress={gameDownloadProgress(snapshot)}/>}
     {pending.length > 0 && <section className="game-install-group" aria-labelledby="game-install-queued-heading">
       <h3 id="game-install-queued-heading">{t('downloadTasks.queued')}</h3>
       <ol className="game-install-list">
@@ -149,7 +119,7 @@ function InstallTasks({downloads, assetUrl, onImport}: InstallProps & ImportActi
             <p>{errorText(job.error, t) || t('downloadTasks.failed')}</p></div>
           <div className="game-install-failure-actions">
             <Button variant="outline" size="sm" onClick={() => downloads.retry(job.game)}>{t('action.retry')}</Button>
-            <Button variant="outline" size="sm" onClick={() => onImport(job)}>{t('action.import')}</Button>
+            <Button variant="outline" size="sm" data-install-trigger="" onClick={() => onImport(job)}>{t('action.import')}</Button>
           </div>
         </li>)}
       </ul>

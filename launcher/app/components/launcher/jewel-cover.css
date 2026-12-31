@@ -1,0 +1,172 @@
+@layer components {
+  .jewel-cover,
+  .jewel-detail {
+    position: relative;
+    isolation: isolate;
+    display: block;
+    width: 100%;
+    aspect-ratio: 1;
+  }
+  .jewel-detail { touch-action: pan-y pinch-zoom; }
+  .jewel-stage button {
+    appearance: none;
+    padding: 0;
+    background: none;
+    border: none;
+    cursor: zoom-in;
+    touch-action: pan-y pinch-zoom;
+  }
+  .jewel-stage button:focus-visible {
+    outline: 2px solid var(--kit-ring);
+    outline-offset: 4px;
+  }
+  .jewel-cover > img,
+  .jewel-cover > canvas,
+  .jewel-shadow {
+    position: absolute;
+    inset: 0;
+    width: 100%;
+    height: 100%;
+    display: block;
+    pointer-events: none;
+  }
+  .jewel-cover > img { object-fit: cover; }
+  .jewel-cover[data-flat] { pointer-events: none; }
+  @media (prefers-reduced-motion: no-preference) {
+    body:not(.less-motion) .jewel-cover[data-flat] {
+      transition: translate 380ms cubic-bezier(.2,1.36,.36,1);
+    }
+    body:not(.less-motion) :is(.book-art,.jewel-detail):hover > .jewel-cover[data-flat] {
+      translate: var(--cover-pull, none);
+      transition: translate 150ms cubic-bezier(.22,.66,.28,1);
+    }
+  }
+  /* Reserve the same rim as the closed lid while the first 3D frame is pending. */
+  .jewel-cover:has(> canvas) > img {
+    box-sizing: border-box;
+    padding: 2%;
+    background:
+      linear-gradient(#494648 0 0) center / 97% 97% no-repeat,
+      linear-gradient(115deg, #e4e1da, #b6b4b1 40%, #efeeeb 72%, #adaba9);
+    filter: contrast(.94) saturate(.94) blur(.4px);
+    box-shadow: inset 0 0 0 1px #39363940, inset 0 0 3px #fff;
+  }
+  .jewel-cover > canvas { inset: -8%; width: 116%; height: 116%; opacity: 0; }
+  .jewel-cover[data-rendered] > canvas { opacity: 1; }
+  .jewel-cover[data-rendered] > img { visibility: hidden; }
+  @media (prefers-reduced-motion: no-preference) {
+    body:not(.less-motion) .book-art .jewel-cover[data-rendered] > canvas { transition: opacity 110ms ease-out; }
+    body:not(.less-motion) .book-art .jewel-cover[data-rendered] > img { transition: visibility 0s 110ms; }
+  }
+  .jewel-shadow {
+    border-radius: 2px;
+    box-shadow: 0 1px 2px #180e1930,0 3px 4px -1px #21101a30,1px 7px 12px -4px #28121d2b,2px 13px 22px -10px #301a221f;
+  }
+  .jewel-detail .jewel-shadow {
+    box-shadow: 0 2px 4px #1f0c1f26,0 6px 12px -4px #200e1b33,2px 20px 32px -15px #32132447,3px 40px 55px -32px #401b2338;
+  }
+  html[data-book-theme='dark'] .jewel-detail .jewel-shadow {
+    box-shadow: 0 2px 5px #08070b80,1px 12px 20px -7px #07040890,3px 35px 45px -20px #0c060b94;
+  }
+  .ui-kit-dialog.jewel-viewer {
+    display: grid;
+    grid-template: auto minmax(0,1fr) auto / minmax(0,1fr);
+    width: 100%;
+    max-width: none;
+    height: 100dvh;
+    max-height: none;
+    padding: var(--ui-safe-top) max(5vw,var(--ui-safe-right)) var(--ui-safe-bottom) max(5vw,var(--ui-safe-left));
+    overflow: hidden;
+    border: 0;
+    border-radius: 0;
+    background: var(--book-paper,var(--book-bg));
+    color: var(--book-ink);
+    box-shadow: none;
+  }
+  .jewel-heading,.jewel-actions {
+    display: flex;
+    align-items: center;
+    gap: 14px;
+    height: clamp(56px,13dvh,120px);
+  }
+  .jewel-heading {
+    justify-content: space-between;
+    border-bottom: 1px solid var(--book-rule);
+  }
+  .jewel-heading h2 {
+    margin: 0;
+    overflow: hidden;
+    font: 400 clamp(21px,2.7vw,41px)/1.25 var(--book-display);
+    text-overflow: ellipsis;
+    white-space: nowrap;
+  }
+  .jewel-heading span {
+    margin-right: 16px;
+    color: var(--book-accent);
+    font: 400 clamp(21px,2vw,29px)/1 var(--book-latin);
+  }
+  .jewel-actions {
+    justify-content: center;
+    color: var(--book-soft);
+    font-size: 14px;
+    border-top: 1px solid var(--book-rule);
+  }
+  .jewel-actions > span { margin-right: auto; }
+  .jewel-actions .ui-kit-slider { flex: none; width: clamp(95px,20vw,285px); }
+  .jewel-actions output {
+    min-width: 44px;
+    text-align: right;
+    font: 19px Georgia,serif;
+    font-variant-numeric: tabular-nums;
+  }
+  .jewel-stage {
+    position: relative;
+    display: grid;
+    place-items: center;
+    min-height: 0;
+    container-type: size;
+  }
+  .jewel-stage > canvas {
+    position: absolute;
+    width: min(100cqw,1210px);
+    height: min(100cqh,675px);
+    pointer-events: none;
+  }
+  .jewel-stage .jewel-outside { position: absolute; inset: 0; cursor: zoom-out; }
+  .jewel-stage .jewel-touch {
+    position: relative;
+    width: min(100cqw,160cqh,1120px);
+    height: min(82cqw,90cqh,565px);
+    cursor: pointer;
+  }
+  .jewel-waiting { position: absolute; width: min(78.5cqw,86.5cqh,565px); }
+  .jewel-stage .jewel-sheets {
+    display: grid;
+    place-items: center;
+    width: 100%;
+    height: 100%;
+    cursor: pointer;
+  }
+  .jewel-sheets img {
+    width: min(92cqw,90cqh,760px);
+    aspect-ratio: 1;
+    box-shadow: 0 8px 32px #1f112733;
+  }
+  .jewel-sheets span { display: flex; gap: 3cqw; align-items: center; }
+  .jewel-sheets canvas { width: min(45cqw,90cqh,540px); aspect-ratio: 1; box-shadow: 0 3px 15px #180a2228; }
+  .jewel-sheets canvas:last-child { border-radius: 50%; mask: radial-gradient(circle closest-side,transparent 12%,black 12.6%); }
+  @container (max-aspect-ratio: 4/5) {
+    .jewel-sheets span { flex-direction: column; gap: 3cqh; }
+    .jewel-sheets canvas { width: min(90cqw,45cqh,540px); }
+  }
+  @media (max-width: 830px) {
+    .jewel-actions > span { display: none; }
+  }
+  @media (max-width: 540px) {
+    .ui-kit-dialog.jewel-viewer { padding-inline: 3vw; }
+    .jewel-heading span { display: none; }
+    .jewel-heading,.jewel-actions { gap: 8px; }
+    .jewel-heading button,.jewel-actions button { min-height: 44px; padding-inline: 10px; }
+    .jewel-actions .ui-kit-slider { flex: 1; }
+  }
+}

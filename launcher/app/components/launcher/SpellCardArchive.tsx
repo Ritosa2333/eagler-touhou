@@ -1,5 +1,5 @@
 import {useId, useMemo, useState, type CSSProperties} from 'react';
-import {Tooltip} from 'radix-ui';
+import {Tooltip} from '@base-ui/react/tooltip';
 import {useLocale} from '../../i18n';
 import {useCompactNavigation} from '../../navigation/navigation-motion';
 import {Popover, PopoverContent, PopoverTrigger} from '../../ui/popover';
@@ -44,15 +44,17 @@ function SpellTile({spell, compact}: {spell: Spell; compact: boolean}) {
     <strong>{captureFraction(spell)}</strong>
   </>;
   if (compact) return <Popover>
-    <PopoverTrigger asChild>{trigger}</PopoverTrigger>
+    <PopoverTrigger render={trigger}/>
     <PopoverContent className="spell-tooltip ui-hint-motion" aria-label={description}
-      onOpenAutoFocus={event => event.preventDefault()} {...paint}>{details}</PopoverContent>
+      initialFocus={false} {...paint}>{details}</PopoverContent>
   </Popover>;
   return <Tooltip.Root>
-    <Tooltip.Trigger asChild>{trigger}</Tooltip.Trigger>
-    <Tooltip.Portal><Tooltip.Content className="spell-tooltip ui-hint-motion" sideOffset={6} collisionPadding={12} {...paint}>
-      {details}
-    </Tooltip.Content></Tooltip.Portal>
+    <Tooltip.Trigger render={trigger}/>
+    <Tooltip.Portal>
+      <Tooltip.Positioner className="ui-positioner" sideOffset={6} collisionPadding={12}>
+        <Tooltip.Popup className="spell-tooltip ui-hint-motion" {...paint}>{details}</Tooltip.Popup>
+      </Tooltip.Positioner>
+    </Tooltip.Portal>
   </Tooltip.Root>;
 }
 
@@ -90,7 +92,7 @@ export function SpellCardArchive({game, cards, archive, selection, label}: {
       }}><ChoiceItem value="map">{t('game.spellMap')}</ChoiceItem><ChoiceItem value="list">{t('game.spellList')}</ChoiceItem></ChoiceGroup>}
     </header>
     {!loaded ? <p>{t('game.noSpellStats')}</p> : view === 'map' ?
-      <Tooltip.Provider delayDuration={170}>
+      <Tooltip.Provider delay={170}>
         <div ref={archiveMotion} className="spell-map-scroll">
           <table className="spell-map">
             <thead><tr><th>{t('game.spellStageColumn')}</th><th lang="en">Midboss</th><th lang="en">Boss</th><th>{t('game.spellCaptured')}</th></tr></thead>

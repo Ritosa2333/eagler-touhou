@@ -16,6 +16,7 @@ import '../../app/components/room/room-presentation.css';
 import '../../app/ui/system.css';
 import '../../app/ui/scrollbars.css';
 import '../../app/ui/tailwind.css';
+import '../../app/components/launcher/book-library.css';
 
 // Actual directory owner, room rows and form. Only the manifest and transport
 // are in memory; no relay request, membership or game launch can occur.
@@ -30,7 +31,7 @@ function createFixture(){
     memberId:()=> 'visual-member',identity:{lobbyClientId:()=> 'visual-client'},sessions:{save(){},clear(){}},
     sessionStorage:{getItem:()=>null,removeItem(){}},translate:(key,params)=>translate('zh-CN',key,params),
     launcherUrl:()=>new URL('/',location.href).href,navigateToRoom(){},randomWord:()=>23});
-  const receive=()=>socket?.receive({type:'directory',version:1,product:service.getSnapshot().selectedProduct,rooms:empty?[]:rooms,total:empty?0:total});
+  const receive=()=>socket?.receive({type:'directory',version:1,globalRoomCodes:true,roomNames:true,product:service.getSnapshot().selectedProduct,rooms:empty?[]:rooms,total:empty?0:total});
   return {service,async start(){await service.initialize();receive();},select(id){service.selectProduct(id);receive();},
     toggleEmpty(){empty=!empty;receive();},dispose(){service.dispose();}};
 }
@@ -42,7 +43,7 @@ function Scenario(){
   useEffect(()=>{document.body.classList.add('lobby-page','less-motion');void model.start();return()=>{model.dispose();document.body.classList.remove('lobby-page');};},[model]);
   useEffect(()=>{document.documentElement.dataset.bookTheme=theme;document.documentElement.className=theme;},[theme]);
   return <LocaleProvider locale="zh-CN"><MemoryRouter><header className="book-masthead" hidden aria-hidden="true"/>
-    <LobbyDirectoryView service={model.service} assetUrl={assetUrl} masthead={null} products={products} interactive
+    <LobbyDirectoryView service={model.service} assetUrl={assetUrl} masthead={null} rankingsHref="/ratings.html" products={products} interactive
       onSelect={model.select} onActivate={model.select} onNetwork={null}
       onOpenForm={mode=>{if(model.service.prepareForm(mode))setFormOpen(true);}}/>
     <DirectoryRoomDialog service={model.service} assetUrl={assetUrl} open={formOpen} onCloseRequest={()=>setFormOpen(false)}/>

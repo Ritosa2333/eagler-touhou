@@ -1,5 +1,10 @@
 import {BookButton} from './BookButton';
-import type {ComponentProps, ReactNode, Ref} from 'react';
+import {useLayoutEffect, useRef, useState, type ComponentProps, type ReactNode, type Ref} from 'react';
+import {createPortal} from 'react-dom';
+import {Activity, ChevronDown, Trophy} from 'lucide-react';
+import {LibrarySearch} from './LibrarySearch';
+import type {DirectoryView} from '../directory/DirectoryRoomBlocks';
+import type {RoomCounts} from '../directory/directory-room-filter';
 import { useLocale } from '../../i18n';
 import type { LibraryCardsProps } from './LibraryCards';
 import {BookDirectoryGames} from './BookDirectoryGames';
@@ -29,12 +34,17 @@ export interface LobbySurfaceProps extends Omit<
   loading: boolean;
   emptyState: {
     title: string;
-    hint: string;
+    hint?: string;
     action?: { label: string; onClick: () => void };
   } | null;
   roomCount: string;
-  roomCounts?: ReadonlyMap<string, number>;
-  roomUsersArtwork: string;
+  roomCounts?: RoomCounts;
+  roomView?: DirectoryView;
+  roomSearch?: Pick<ComponentProps<typeof LibrarySearch>, 'query' | 'onChange'>;
+  mobileSearchTarget?: HTMLElement | null;
+  bookmarks?: ReactNode;
+  favoriteProducts?: readonly string[];
+  onFavoriteProductsChange?(products: string[]): void;
   children?: ReactNode;
   productFilters?: readonly string[];
   viewingProduct?: string;
@@ -50,6 +60,10 @@ export function LobbySurface({
   membership,
   notice,
   roomTools,
+  roomView,
+  roomSearch,
+  mobileSearchTarget,
+  bookmarks,
   roomFilters,
   roomList,
   roomListRef,
@@ -57,7 +71,6 @@ export function LobbySurface({
   loading,
   emptyState,
   roomCount,
-  roomUsersArtwork,
   assetUrl = path => path,
   children,
   ...rail
@@ -65,23 +78,28 @@ export function LobbySurface({
   const {t, locale} = useLocale();
   const compact = useCompactNavigation();
   const showLoading = loading && !hasRooms && rail.interactive !== false;
+  const [expanded, setExpanded] = useState(false);
+  const toolbar = useRef<HTMLDivElement>(null);
+  useLayoutEffect(() => {
+    const bar = toolbar.current;
+    if (!bar || !window.ResizeObserver) return;
+    const observer = new ResizeObserver(() => {
+      bar.parentElement?.style.setProperty('--lobby-toolbar-height', bar.offsetHeight + 'px');
+    });
+    observer.observe(bar);
+    return () => observer.disconnect();
+  }, []);
+  const search = roomSearch && {...roomSearch, label:t('directory.search'), controls:'roomList', shortcut:true};
+  const mobileSearch = compact && search && <LibrarySearch {...search} interactive={rail.interactive}/>;
   const supportLinks = <nav className="lobby-support-links" aria-label={t('lobby.title')}>
-    <BookButton variant="quiet" size="sm"
-      className={`lobby-support-link h-9 px-0 max-[780px]:h-11${networkRunning ? ' running' : ''}`}
-      id="lobbyNetworkCheck"
-      aria-disabled={networkRunning ? 'true' : undefined}
-      type="button"
-      disabled={!onNetwork}
-      onClick={onNetwork ?? undefined}
-    >
-      <span>{t('networkCheck.action')}</span>
-      <span aria-hidden="true">›</span>
+    <BookButton variant="unstyled" className={`lobby-support-link${networkRunning ? ' running' : ''}`}
+      id="lobbyNetworkCheck" aria-disabled={networkRunning ? 'true' : undefined} title={t('networkCheck.action')}
+      disabled={!onNetwork} onClick={onNetwork ?? undefined}>
+      <Activity aria-hidden="true"/><span>{t('networkCheck.action')}</span>
     </BookButton>
-    {accountsEnabled && <BookButton variant="quiet" size="sm" asChild
-      className="lobby-support-link h-9 px-0 max-[780px]:h-11">
-      <a href={withUiLanguage(rankingsHref, locale)}>
-        <span>{t('th09.ratingBoard')}</span><span aria-hidden="true">›</span>
-      </a>
+    {accountsEnabled && <BookButton variant="unstyled" className="lobby-support-link" title={t('th09.ratingBoard')}
+      render={<a href={withUiLanguage(rankingsHref, locale)}/>}>
+      <Trophy aria-hidden="true"/><span>{t('th09.ratingBoard')}</span>
     </BookButton>}
   </nav>;
   return (
@@ -89,26 +107,32 @@ export function LobbySurface({
       <main className="lobby-main book-directory" inert={rail.interactive === false}>
         {masthead}
         <div className="lobby-directory-body">
-        <BookDirectoryGames {...rail} renderContent={gameBar => <div className="lobby-rooms-column">
-        <h1 className="visually-hidden">{t('lobby.title')}</h1>
-        {compact && <header className="lobby-intro">{supportLinks}</header>}
-        <p className="lobby-notice" id="notice" role="status" hidden={!notice}>
-          {notice}
-        </p>
-        {membership}
-        {gameBar}
-        <header className="lobby-room-tools">
-          {roomFilters}
-          {!compact && supportLinks}
-          <div className="lobby-actions">{roomTools}</div>
-        </header>
+        {!compact && <BookDirectoryGames {...rail} search={search}/>}
+        <div className="lobby-rooms-column">
+        <div className="lobby-toolbar" ref={toolbar}>
+          <header className="lobby-intro" data-expanded={expanded}>
+            <h1>{t('lobby.title')}</h1>
+            <BookButton className="lobby-extras-toggle" variant="unstyled" aria-label={t('nav.more')}
+              aria-expanded={expanded} onClick={() => setExpanded(!expanded)}><ChevronDown aria-hidden="true"/></BookButton>
+            <span className="lobby-title-count" id="roomCount" aria-live="polite" hidden={!hasRooms}>{roomCount}</span>
+            {mobileSearchTarget ? createPortal(mobileSearch, mobileSearchTarget) : mobileSearch}
+            {supportLinks}
+            <div className="lobby-actions">{roomTools}</div>
+          </header>
+          <p className="lobby-notice" id="notice" role="status" hidden={!notice}>{notice}</p>
+          {membership}
+          <div className="lobby-room-tools">
+            {roomFilters}
+          </div>
+        </div>
+        {bookmarks}
         <section
           className="lobby-list-surface"
           aria-label={t('lobby.rooms')}
           data-has-rooms={hasRooms}
         >
           {connectionWarning}
-          <ul ref={roomListRef} className="lobby-room-list" id="roomList" aria-busy={loading} hidden={!hasRooms}>
+          <ul ref={roomListRef} className="lobby-room-list" data-view={roomView} id="roomList" aria-busy={loading} hidden={!hasRooms}>
             {roomList}
           </ul>
           <div className={showLoading ? 'lobby-empty' : 'visually-hidden'} id="listLoading" role="status" hidden={!loading}>
@@ -116,9 +140,8 @@ export function LobbySurface({
           </div>
           {emptyState && (
             <div className="lobby-empty" id="emptyState">
-              <img src={roomUsersArtwork} alt="" width="36" height="36" />
               <h2 id="emptyTitle">{emptyState.title}</h2>
-              <p id="emptyHint">{emptyState.hint}</p>
+              {emptyState.hint && <p id="emptyHint">{emptyState.hint}</p>}
               {emptyState.action && (
                 <BookButton variant="action"
                   className="lobby-button"
@@ -131,9 +154,8 @@ export function LobbySurface({
               )}
             </div>
           )}
-          <p className="lobby-directory-count" id="roomCount" aria-live="polite" hidden={!hasRooms}>{roomCount}</p>
         </section>
-        </div>}/>
+        </div>
         </div>
       </main>
       {children}

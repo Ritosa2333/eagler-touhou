@@ -1,10 +1,13 @@
 import {ratedGames,type CompetitiveGame} from '../../models/competitive-games';
 import type {GameRatings} from '../../services/ratings';
-import {directoryRoomCanEnter, directoryRoomSpectatorEntry, directoryRoomState, type DirectoryRoom} from '../../services/lobby-directory';
+import {directoryRoomCanEnter, directoryRoomSpectatorEntry, directoryRoomState, type DirectoryRoom, type DirectorySnapshot} from '../../services/lobby-directory';
 import type {Rating} from '../../services/ratings';
-import {PRODUCT_IDS, gameIdForProduct, isMultiplayerProductId, multiplayerConfigForProduct} from '../../../src/contracts/product-catalog.mts';
+import {PRODUCT_GAMES, PRODUCT_IDS, gameIdForProduct, isMultiplayerProductId, multiplayerConfigForProduct} from '../../../src/contracts/product-catalog.mts';
 import {bookGameKind} from '../launcher/products';
+import type {Translate} from '../../i18n';
+import {directoryRoomDifficulty, roomHeading} from './directory-room-rules';
 
+export {directoryRoomDifficulty};
 export const directoryRoomStatuses = ['open', 'waiting', 'spectate'] as const;
 export const directoryRoomModes = ['pve', 'pvp'] as const;
 export const directoryRoomCapacities = [2, 3] as const satisfies readonly DirectoryRoom['capacity'][];
@@ -18,10 +21,6 @@ export const defaultDirectoryRoomFilters: DirectoryRoomFiltersValue = {status:[]
 export const directoryRoomDifficulties = [...new Set(PRODUCT_IDS.filter(isMultiplayerProductId).flatMap(product =>
   multiplayerConfigForProduct(product)?.difficulties ?? []))];
 
-export function directoryRoomDifficulty(room: DirectoryRoom) {
-  const policy = multiplayerConfigForProduct(room.product);
-  return policy?.inGameSelection && room.product !== 'th03mp' ? '' : policy?.difficulties[room.difficulty] ?? '';
-}
 
 export function hasDirectoryRoomFilters({status, mode, difficulty, capacity}: DirectoryRoomFiltersValue) {
   return !!(status.length || mode.length || difficulty.length || capacity.length);
@@ -39,9 +38,38 @@ export function filterDirectoryRooms(rooms: readonly DirectoryRoom[], {status, m
     (!status.length || status.some(item => matchesStatus(room, item))));
 }
 
-function matchesStatus(room: DirectoryRoom, status: typeof directoryRoomStatuses[number]) {
+export function matchesStatus(room: DirectoryRoom, status: typeof directoryRoomStatuses[number]) {
   return status === 'open' ? directoryRoomState(room) === 'recruiting' && directoryRoomCanEnter(room)
     : status === 'waiting' ? room.phase === 'lobby' : directoryRoomSpectatorEntry(room);
+}
+
+export type RoomCounts = ReadonlyMap<string, {roomCount: number; joinableCount?: number}>;
+
+export function directoryRoomCounts({connection, roomCounts, rooms}: DirectorySnapshot): RoomCounts {
+  const counts = new Map<string, {roomCount: number; joinableCount?: number}>();
+  if (connection !== 'live') return counts;
+  const loaded = new Map<string, number>();
+  for (const [product, roomCount] of roomCounts) counts.set(product, {roomCount, joinableCount: 0});
+  for (const room of rooms) {
+    loaded.set(room.product, (loaded.get(room.product) ?? 0) + 1);
+    const count = counts.get(room.product);
+    if (count && matchesStatus(room, 'open')) count.joinableCount = (count.joinableCount ?? 0) + 1;
+  }
+  // A single-game response can retain other games' totals without their rows.
+  for (const [id, count] of counts) if ((loaded.get(id) ?? 0) !== count.roomCount) delete count.joinableCount;
+  return counts;
+}
+
+export function searchDirectoryRooms(rooms: readonly DirectoryRoom[], query: string, t: Translate) {
+  const term = query.trim().replace(/^#/, '').toLocaleLowerCase();
+  if (!term) return rooms;
+  return rooms.filter(room => {
+    const game = PRODUCT_GAMES[gameIdForProduct(room.product)];
+    const {title, difficulty, rules} = roomHeading(room, t);
+    return [room.code, room.product, 'th' + game.number, game.title, game.subtitle, title, difficulty,
+      ...rules, ...room.seats.map(seat => seat?.name || seat?.initial)]
+      .some(text => text?.toLocaleLowerCase().includes(term));
+  });
 }
 
 const facetCounts = () => ({total: 0, options: new Map<string | number, number>()});

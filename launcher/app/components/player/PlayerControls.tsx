@@ -71,13 +71,8 @@ export function PlayerControls({
     () => session.downloads.getSnapshot().requiredReady ? session.downloads.getSnapshot().active : null, () => null);
   const inRoom = navigation.roomCode !== null;
   const installingForRoom = inRoom && selected?.multiplayer && selected.gameId === activeInstall?.game && selected.gameVersion === activeInstall?.version;
-  const skipInstall = installJob && !state.playerOpen && selected?.gameVersion === installJob.version &&
-    (installingForRoom || selected?.context.productId === installJob.game && navigation.productId === installJob.game) ? async () => {
-      if (installingForRoom) return session.skipRoomInstallation(installJob);
-      await session.downloads.releaseForLaunch(installJob.game, installJob.version);
-      if (session.settings.getSnapshot()?.context.productId === installJob.game) await session.launch(installJob.game, true);
-    } : undefined;
-  const transferPanel = <TransferPanel model={session.transfer} onSkipInstall={skipInstall && (() => skipInstall().catch(session.reportError))}
+  const transferPanel = <TransferPanel model={session.transfer}
+    onSkipInstall={installingForRoom && installJob && !state.playerOpen ? () => session.skipRoomInstallation(installJob).catch(session.reportError) : undefined}
     onCancelInstall={installingForRoom && activeInstall ? () => session.downloads.cancelJob(activeInstall) : undefined}
     preparingRoom={!!installingForRoom} inRoom={inRoom}/>;
   const settings = session.getActiveSettings() ?? selected,

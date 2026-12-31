@@ -4,7 +4,7 @@
 .difficulty-texture{position:relative;width:100px;height:20px;overflow:hidden;flex:none}
 .difficulty-texture>img{position:absolute;left:-320px;width:640px;height:640px;max-width:none;pointer-events:none}
 .difficulty-accessible-name{position:absolute;width:1px;height:1px;overflow:hidden;clip-path:inset(50%)}
-.room-challenge-on{font-size:.75em;font-weight:600;color:#efbf78;white-space:nowrap}
+.room-challenge-on{font-size:.75em;font-weight:600;color:var(--kit-warning);white-space:nowrap}
 #mpRoomView .mp-room-difficulty{display:inline-flex;align-items:center;flex-wrap:wrap;gap:12px;font-size:inherit;font-weight:700}
 #mpRoomView .mp-room-head{flex-wrap:wrap}
 #mpRoomView .mp-session-dock{grid-template-columns:minmax(0,1fr);gap:24px;width:100%;max-width:1120px;box-sizing:border-box;align-self:center}
@@ -34,7 +34,7 @@
 #mpRoomView .mp-resource-percent{text-align:right;font-variant-numeric:tabular-nums}
 #mpRoomView .mp-resource-row .mp-room-resource-track{grid-column:auto;margin:0;height:5px;min-width:0}
 #mpRoomView .mp-resource-row .mp-room-resource-track>span{display:block;height:100%;border-radius:inherit;background:var(--room-accent)}
-#mpRoomView .mp-resource-row[data-resource-stage=package] .mp-room-resource-track>span,#mpRoomView #mpRoomResourceProgress[data-status=ready] .mp-room-resource-track>span{background:#b4dba6!important}
+#mpRoomView .mp-resource-row[data-resource-stage=package] .mp-room-resource-track>span,#mpRoomView #mpRoomResourceProgress[data-status=ready] .mp-room-resource-track>span{background:var(--kit-success)!important}
 @media(max-width:1100px){
  #mpRoomView .mp-session-dock{grid-template-columns:minmax(0,1fr);gap:24px}
  #mpRoomView .mp-dock-players{grid-column:1/-1}

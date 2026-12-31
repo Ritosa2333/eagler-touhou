@@ -165,7 +165,7 @@ async function click(selector) {await React.act(async () => {node(selector).clic
 // Main lobby retains the embedded options document while its native carrier
 // closes; only an open carrier makes those controls a visible options surface.
 function visibleOptions() {
-  // Radix may restore an absent aria-hidden attribute. It is visible too.
+  // A restored panel may omit aria-hidden.
   const panel = env.document.querySelector('.tools[data-state="open"]:not([inert])');
   const carrier = panel?.closest('dialog.lobby-options-host');
   return !!panel && (!carrier || carrier.open);
@@ -356,7 +356,7 @@ test('synthetic mounted lobby: another room product opens settings without repla
   await mountEntry([entry], {roomOptionsProduct: 'th07mp'});
   await click('#fixtureRoomSettings'); await until(() => hasOptions('th07mp'), 'real shared settings use the room product');
   assert.equal(url(), entry, 'settings product is independent of directory filter');
-    assert.equal(node('[data-lobby-icon][aria-pressed="true"]').dataset.lobbyIcon, 'th06mp', 'directory rail retains its viewed game');
+    assert.equal(node('.lobby-game-sidebar [data-book-rail-product][aria-pressed="true"]').dataset.bookRailProduct, 'th06mp', 'directory rail retains its viewed game');
   await openEditor(); await click('#touchLayoutExit'); await until(() => !hasEditor(), 'room-origin editor closes');
   await traverse(1); await until(() => hasOptions('th07mp') && !hasEditor(), 'retired Forward retains room product options');
   assert.equal(url(), entry, 'retired marker cleanup preserves raw query encoding');
@@ -458,13 +458,13 @@ test('synthetic mounted StrictMode: touch movement applies without warnings acro
     const trigger = wrapper.querySelector('.mizuki-select-trigger'), before = select.value;
     const next = ['touch', 'joystick-free', 'touch-unlimited'][cycle];
     await React.act(async () => {trigger.click();});
-    const menu = node('.ui-select-content');
+    const menu = node('.ui-select-content[data-open]');
     await React.act(async () => {menu.querySelector(`[data-value="${next}"]`).click();}); await tick();
     assert.equal(node('#decisionDialog').open, false);
     assert.notEqual(select.value, before); assert.equal(select.value, next);
     assert.equal(mounted.host.settings.getSnapshot().options.touchMovementMode, next);
     assert.equal(JSON.parse(mounted.storage.getItem('eagler-touhou-touch-options-v1')).touchMovementMode, next);
-    assert.equal(env.document.querySelectorAll('.ui-select-content').length, 0);
+    assert.equal(env.document.querySelectorAll('.ui-select-content[data-open]').length, 0);
     assert.equal(mounted.host.touchLayout.getSnapshot().dirty, false, `Movement setting preserves layout geometry in cycle ${cycle}`);
     await click('#touchLayoutExit'); await until(() => !hasEditor() && hasOptions('th06'), 'StrictMode editor Exit retains parent');
     assert.equal(env.document.querySelector('#touchMovementMode'), null);
@@ -491,7 +491,7 @@ for (const context of ['library', 'lobby']) test(`synthetic mounted reload: old 
   assert.ok(!hasEditor()); assert.deepEqual(mounted.nativeCalls, []);
   if (context === 'lobby') {
     assert.ok(hasParent('lobby')); assert.equal(mounted.router.state.location.state.launcherSurfaceEntry, undefined);
-    assert.equal(node('[data-lobby-icon][aria-pressed="true"]').dataset.lobbyIcon, product);
+    assert.equal(node('.lobby-game-sidebar [data-book-rail-product][aria-pressed="true"]').dataset.bookRailProduct, product);
   } else assert.ok(hasOptions(product));
 });
 

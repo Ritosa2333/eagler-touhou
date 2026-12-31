@@ -1,0 +1,9 @@
+.ui-auto-height {
+  overflow:clip;
+  transition:height var(--ui-surface-duration) var(--ui-surface-easing);
+}
+.ui-auto-height > div {display:flow-root}
+.less-motion .ui-auto-height {transition:none}
+@media (prefers-reduced-motion:reduce) {
+  .ui-auto-height {transition:none}
+}

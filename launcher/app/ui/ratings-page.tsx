@@ -4,6 +4,7 @@ import { ArrowDown, ArrowDownUp, ArrowLeft, ArrowUp, ChevronDown, ListOrdered, L
 import { useContext, Fragment, type ReactNode, useEffect, useRef, useState, useSyncExternalStore } from 'react';
 import {Link, useSearchParams} from 'react-router';
 import { z } from 'zod';
+import { NavigationIcon } from '../components/launcher/NavigationIcon';
 import { AccountAvatar } from '../components/launcher/AccountAvatar';
 import { PlayerAvatarCard } from '../components/launcher/PlayerProfileCard';
 import { BookThemeToggle } from '../components/launcher/BookThemeToggle';
@@ -316,13 +317,13 @@ function RatingBoard({onGameChange,rows, updatedAt, defaultMinimum, character, o
         </Button>
       </InputGroup>
       <Popover>
-        <PopoverTrigger asChild>
+        <PopoverTrigger render={
           <Button className="rating-filter-trigger" variant="outline" size="sm" data-filtered={filtered || undefined}
             aria-label={filtered ? t('th09.boardFilterOn') : t('th09.boardFilter')}>
             <SlidersHorizontal aria-hidden="true" />{t('th09.boardFilter')}
           </Button>
-        </PopoverTrigger>
-        <PopoverContent className="rating-controls" align="end" aria-label={t('th09.boardFilter')}>
+        }/>
+        <PopoverContent className="rating-controls ui-dropdown-motion" align="end" aria-label={t('th09.boardFilter')}>
           <Field>
             <FieldLabel htmlFor="rating-minimum">{t('th09.boardMinimum')}</FieldLabel>
             <Input id="rating-minimum" type="number" min={1} step={1} value={minimum ?? defaultMinimum}
@@ -358,7 +359,7 @@ function RatingBoard({onGameChange,rows, updatedAt, defaultMinimum, character, o
           </Button>}
         </th>)}<th className="rating-mobile-cell" scope="col">
           <ActionMenu label={t('th09.boardSort')} trigger={<Button variant="ghost" size="icon" aria-label={t('th09.boardSort')}><ArrowDownUp aria-hidden="true" /></Button>}>
-            {columns.filter(item => item.sortable !== false).map(item => <ActionMenuItem key={item.key} onSelect={() => sortBy(item)}>
+            {columns.filter(item => item.sortable !== false).map(item => <ActionMenuItem key={item.key} onClick={() => sortBy(item)}>
               {item.key === 'position' ? t('th09.rank') : columnTitle(item)}{sortDirection(item)}
             </ActionMenuItem>)}
           </ActionMenu>
@@ -443,7 +444,7 @@ function MostPlayedCharacters({row, compact = false}: {row: Entry; compact?: boo
 function PlayerIdentity({row}: {row: Entry}) {
   const profile = row.profile;
   const {locale} = useLocale(),game=useContext(CompetitionContext);
-  if (!profile) return <span className="rating-player"><AccountAvatar />{row.player}</span>;
+  if (!profile) return <span className="rating-player"><span className="account-avatar"><NavigationIcon name="profile"/></span>{row.player}</span>;
   const query = new URLSearchParams({lang: locale,game});
   if (row.characterScore) query.set('character', String(row.characterScore.character));
   return <span className="rating-player">

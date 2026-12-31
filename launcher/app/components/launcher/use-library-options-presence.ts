@@ -112,9 +112,9 @@ export function useLibraryOptionsPresence({
   const page = fullPage && !presence.product?.multiplayer;
   const noMotion = lessMotion || switchingPresentation;
   useSurfaceMotion(panel, phase, {
-    kind: page ? 'inline' : compact ? 'panel' : 'dialog',
-    direction: page ? 'forward' : undefined,
-    reduced: noMotion,
+    // Full-page game details animate the cover and text in their own positions.
+    kind: compact ? 'panel' : 'dialog',
+    reduced: noMotion || page,
     onComplete() {
       if (!presence.closing) return;
       pendingFocus.current = closingCard.current;

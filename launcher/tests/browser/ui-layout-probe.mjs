@@ -1,7 +1,7 @@
 /** Read-only geometry used by browser regression checks and frame sampling. */
 export function readUiLayout(source=window) {
   const {document,innerWidth,innerHeight,scrollX,scrollY}=source;
-  const selectors=['.book-masthead','.book-library','#bookGameGrid','.book-card','.book-sort','.tools.is-open','.tools.is-open .options-scroll','.tools.is-open .tools-head','.input-settings-dialog','.input-settings-body>header','.input-context-toolbar','.input-settings-body>.input-device-tabs','.profile-wrap','#mpRoomView','#player.replay-workspace'];
+  const selectors=['.book-masthead','.book-library','#bookGameGrid','.book-card','.book-sort','.book-game-detail','.game-settings-page:not([hidden])','.tools.is-open','.tools.is-open .options-scroll:not([hidden])','.tools.is-open .tools-head','.input-settings-dialog','.input-settings-body>header','.input-context-toolbar','.input-settings-body>.input-device-tabs','.profile-wrap','#mpRoomView','#player.replay-workspace'];
   return {
     viewport:{width:innerWidth,height:innerHeight,contentWidth:document.documentElement.getBoundingClientRect().width},
     pageScroll:{x:scrollX,y:scrollY},
@@ -177,7 +177,8 @@ export function inspectInputAlignment(source=window) {
     if(visible(element))compare('field right edge',rect(element).right,right);
   }
   for(const row of dialog.querySelectorAll('.input-layout-toolbar,.input-save-layout')){
-    const controls=[...row.querySelectorAll('.ui-select-trigger,.input-config-button,input')].filter(visible);
+    // Base UI's clipped form input mirrors the select trigger and has no visual alignment.
+    const controls=[...row.querySelectorAll('.ui-select-trigger,.input-config-button,input:not([aria-hidden="true"])')].filter(visible);
     for(const control of controls){compare('control center',center(control),center(controls[0]));compare('control height',rect(control).height,rect(controls[0]).height);}
   }
   for(const table of dialog.querySelectorAll('.input-binding-table')){
@@ -214,6 +215,12 @@ export function inspectMastheadLayers(source=window) {
   const r=header.getBoundingClientRect();
   const x=Math.min(r.right-2,r.left+80),y=Math.max(r.top,0)+Math.min(8,r.height/2);
   const stack=document.elementsFromPoint(x,y);
+  // Touch editing takes over the whole viewport, including the masthead.
+  const editor=document.querySelector('body.player-active #player.open.touch-layout-edit');
+  if(editor){
+    const playerIndex=stack.findIndex(e=>editor.contains(e));
+    return {errors:playerIndex===0?[]:['touch-editor-behind-page'],playerIndex,scrollY,point:{x,y}};
+  }
   const headerIndex=stack.findIndex(e=>header.contains(e));
   const pageIndex=stack.findIndex(e=>surface.contains(e)&&!e.closest('.tools,.library-backdrop'));
   const errors=[];
@@ -224,12 +231,12 @@ export function inspectMastheadLayers(source=window) {
 /** Pointer hit tests omit a modal while Select disables its pointer events. */
 export function inspectPopupLayers(source=window) {
   const {document}=source,errors=[];let checks=0;
-  for(const popup of document.querySelectorAll('.ui-select-content,.ui-kit-select-content,.ui-menu')){
+  for(const popup of document.querySelectorAll(':is(.ui-select-content,.ui-kit-select-content,.ui-menu,[data-slot="dropdown-menu-content"])[data-open]')){
     if(!popup.getBoundingClientRect().height)continue;
-    const wrapper=popup.closest('[data-radix-popper-content-wrapper]')??popup;
-    const scope=wrapper.parentElement;
+    const wrapper=popup.closest('.ui-positioner,[data-slot="select-positioner"]')??popup;
+    const scope=wrapper.closest('[data-base-ui-portal]')?.parentElement ?? wrapper.parentElement;
     if(!scope)continue;
-    for(const dialog of scope.querySelectorAll(':scope>.ui-kit-dialog')){
+    for(const dialog of scope.querySelectorAll(':scope > [data-base-ui-portal] > .ui-kit-dialog[data-open]')){
       if(!dialog.getBoundingClientRect().height)continue;
       checks++;
       const popupLevel=+source.getComputedStyle(wrapper).zIndex,dialogLevel=+source.getComputedStyle(dialog).zIndex;

@@ -1,0 +1,92 @@
+@layer components {
+  .book-room-filter-popup > header {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    height: 52px;
+    flex: none;
+  }
+  .book-room-filter-popup h2 {margin: 0; font: 400 20px var(--book-display); color: var(--book-title); outline: none}
+  .directory-facets {
+    overflow-y: auto;
+    overscroll-behavior: contain;
+    scrollbar-width: thin;
+    min-height: 0;
+    margin-inline: -4px;
+    padding-inline: 4px;
+  }
+  .book-room-filter-groups {display: grid; grid-template-columns: 1.08fr 1fr .82fr; gap: 14px 24px}
+  .book-room-filter-facet {padding: 0; margin: 0; border: 0; min-width: 0}
+  .directory-facet-difficulty {grid-area: 1 / 2 / 3 / 3}
+  .directory-facet-mode {grid-area: 2 / 1 / 3 / 2}
+  .directory-facet-capacity {grid-area: 1 / 3 / 3 / 4}
+  .book-room-filter-facet legend {padding: 0 5px 4px; font: 650 14px/1.4 var(--book-serif); color: var(--book-soft)}
+  .book-room-filter-option {
+    display: flex;
+    align-items: center;
+    border: none;
+    padding: 0 5px;
+    gap: 8px;
+    width: 100%;
+    min-height: 35px;
+    background: transparent;
+    color: inherit;
+    border-radius: 4px;
+    cursor: pointer;
+    text-align: start;
+    font: 400 14px/1.35 var(--book-serif);
+    overflow-wrap: anywhere;
+  }
+  .book-room-filter-box {
+    display: grid;
+    place-items: center;
+    flex: none;
+    width: 15px;
+    height: 15px;
+    border-radius: 4px;
+    box-shadow: 0 0 0 1px var(--kit-control-border) inset;
+  }
+  .book-room-filter-box svg {width: 14px; height: 14px; stroke-width: 2.7}
+  .book-room-filter-count {margin-left: auto; color: var(--book-soft); font: 400 13px Georgia,serif; font-variant-numeric: tabular-nums}
+  .book-room-filter-option[data-checked] {font-weight: 700; color: var(--book-accent)}
+  .book-room-filter-option[data-checked] .book-room-filter-box {background: var(--book-press); color: var(--book-on-press); box-shadow: none}
+  .book-room-filter-option:hover {background: var(--book-wash)}
+  @media (max-width: 780px) {
+    .book-room-filter-option {min-height: 36px}
+  }
+  @media (max-width: 510px) {
+    .book-room-filter-groups {grid-template-columns: repeat(2,minmax(0,1fr)); gap: 13px 20px}
+    .directory-facet-capacity {grid-area: 3 / 1 / 4 / -1; display: flex; gap: 8px}
+    .directory-facet-capacity .book-room-filter-option {flex: 1; min-width: 0; gap: 5px}
+    .book-room-filter-option {padding-inline: 3px}
+  }
+  @media (max-width: 365px) {
+    .book-room-filter-option {font-size: 13px; min-height: 36px}
+    .book-room-filter-groups {column-gap: 10px}
+    .directory-facet-capacity .book-room-filter-count {font-size: 11px}
+  }
+}
+.ui-menu.book-room-filter-popup {
+  display: flex;
+  flex-direction: column;
+  width: min(554px, calc(100vw - 24px));
+  max-height: min(var(--available-height), calc(100dvh - 24px));
+  padding: 0 22px 19px;
+  overflow: hidden;
+  background: var(--book-popover);
+  color: var(--book-ink);
+  border-radius: 12px;
+  border: none;
+  font: 400 15px/1.4 var(--book-serif);
+}
+.book-room-filter-popup > header button {color: var(--book-active); font: 500 15px var(--book-serif)}
+.book-room-filter-popup .directory-results {align-self: end; flex: none; margin-top: 16px; min-width: 128px; height: 38px; font-size: 14px}
+@media (max-width: 780px) {
+  .ui-menu.book-room-filter-popup {
+    width: calc(100vw - 16px);
+    max-width: none;
+    padding-block: 0 16px;
+    padding-inline: calc(var(--book-content-start) - 8px) calc(var(--book-content-end) - 8px);
+  }
+  .book-room-filter-popup .directory-results {height: 34px; min-width: 0; padding: 0 12px; font-size: 14px}
+}

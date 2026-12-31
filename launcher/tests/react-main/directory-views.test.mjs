@@ -169,7 +169,7 @@ function expectedDialog(f, locale) {
   n('#capacitySelect', doc).replaceChildren(...policy.playerCounts.map(count => option(count, t(locale, 'lobby.playersCount', {count}))));
   const rank = n('#difficultySelect', doc); rank.className = 'difficulty-label'; rank.dataset.difficulty = (policy.difficulties[form.difficulty] || '').toLowerCase();
   rank.replaceChildren(...policy.difficulties.map((name, index) => {const node = option(index, name); node.className = 'difficulty-label'; node.dataset.difficulty = name.toLowerCase(); return node;}));
-  n('#dialogTitle', doc).textContent = t(locale, create ? 'lobby.create' : 'lobby.byCode');
+  n('#dialogTitle', doc).textContent = t(locale, create ? 'lobby.createTitle' : 'lobby.byCode');
   n('#roomDialog', doc).dataset.mode = form.mode;
   n('#closeDialog', doc).setAttribute('aria-label', t(locale, 'lobby.cancel'));
   n('#closeDialog', doc).replaceChildren();
@@ -183,6 +183,10 @@ function expectedDialog(f, locale) {
     const field = n('#'+id, doc).closest('label');
     const group = doc.createElement('div'), heading = doc.createElement('div'), label = doc.createElement('label');
     group.className = field.className;
+    if (id === 'gameSelect' && !create) {
+      group.hidden = true;
+      n('#gameSelect', doc).required = false;
+    }
     heading.className = 'flex items-center gap-1';
     label.htmlFor = id+'-trigger';
     label.textContent = field.firstElementChild.textContent;
@@ -202,7 +206,9 @@ for (const locale of ['zh-CN', 'en']) test(`Original cooperative list shows room
   assert.equal(n('.lobby-difficulty').textContent,'Normal');
   assert.equal(n('.lobby-room-rules').textContent,t(locale,'room.challengeMode'));
   assert.equal(n('.lobby-seat-name').textContent,'Alice');
-  assert.ok(n('.lobby-room-title h2').textContent.length>0);
+  assert.equal(n('.lobby-seat').textContent,'');
+  assert.equal(all('.lobby-seat .book-navigation-icon').length,1);
+  assert.ok(n('.lobby-room-title h3').textContent.includes('#1234'));
   assert.equal(all('.lobby-seat').length,snapshot.visibleRooms[0].capacity);
   assert.equal(n('.lobby-party').getAttribute('aria-label'),t(locale,'lobby.count',{players:snapshot.visibleRooms[0].players,capacity:snapshot.visibleRooms[0].capacity}));
   assert.equal(env.document.querySelector('.lobby-player-count'),null);
@@ -279,7 +285,8 @@ for (const product of spectatorProducts) test(`Full waiting room enters the spec
   const entry = '.lobby-join';
   assert.equal(n(entry).disabled,false);
 
-  if(product!=='th09mp')assert.equal(n('.lobby-join').textContent,t('en','multiplayer.joinSpectator'));
+  assert.equal(n('.lobby-join').textContent,t('en','multiplayer.spectate'));
+  assert.ok(n('.lobby-join').getAttribute('aria-label').startsWith(t('en','multiplayer.joinSpectator')));
   await click(entry);assert.equal(f.navigations.length,1);
   const invite=owners.decodeRoomInvite(new URL(f.navigations[0].url).searchParams.get('j'));
   assert.equal(invite.g,product);assert.equal(invite.s,true);assert.equal(invite.a,'join');
@@ -297,13 +304,13 @@ test('Running cooperative room admits an observer even when its engine must wait
   }
 });
 
-test('versus rooms show elapsed waiting time and become long-wait at fifteen minutes', async () => {
-  const f=await fixture({selectedProduct:'th09mp',host:{games:['th09']}}).live([room({product:'th09mp',capacity:2,seats:[{initial:'A',online:true},null],createdAt:Date.now()-14*60_000})]);
+for (const product of ['th06mp','th09mp']) test(`${product} shows elapsed waiting time and becomes long-wait at fifteen minutes`, async () => {
+  const f=await fixture({selectedProduct:product,host:{games:[product.slice(0,-2)]}}).live([room({product,capacity:2,seats:[{initial:'A',online:true},null],createdAt:Date.now()-14*60_000})]);
   assert.ok(f.service.getSnapshot().visibleRooms[0].createdAt);
   const m=await mount(owners.DirectoryRoomRows,{snapshot:f.service.getSnapshot(),service:f.service});
   assert.match(n('.lobby-room-duration').textContent,/Waiting 14:/);
   assert.equal(n('.lobby-room-state').textContent,t('en','lobby.recruiting'));
-  await f.receive([room({product:'th09mp',capacity:2,seats:[{initial:'A',online:true},null],createdAt:Date.now()-15*60_000})]);
+  await f.receive([room({product,capacity:2,seats:[{initial:'A',online:true},null],createdAt:Date.now()-15*60_000})]);
   await m.update({snapshot:f.service.getSnapshot()});
   assert.equal(n('.lobby-room-state').textContent,t('en','lobby.longWait'));
   assert.ok(n('.lobby-room-row').hasAttribute('data-long-wait'));
@@ -324,7 +331,7 @@ for (const locale of ['zh-CN', 'en']) test(`Lobby real loading/live/empty/list c
   await f.live(); assert.equal(n('#roomList').getAttribute('aria-busy'), 'false'); assert.equal(n('#listLoading').hidden, true);
   assert.equal(env.document.querySelector('#listLoading .loading-activity'), null);
   assert.equal(n('#refreshRooms').getAttribute('aria-busy'), 'false');
-  assert.equal(n('#emptyTitle').textContent, t(locale, 'lobby.empty')); assert.equal(n('#emptyHint').textContent, t(locale, 'lobby.emptyHint'));
+  assert.equal(n('#emptyTitle').textContent, t(locale, 'lobby.empty')); assert.equal(n('#emptyState').textContent.trim(), t(locale, 'lobby.empty'));
   assert.equal(n('#roomList').hidden,true,'An empty list cannot consume the empty-state layout space');
   assert.equal(n('#roomCount').textContent, t(locale, 'lobby.roomCount', {count: 0}));
   assert.equal(n('#roomCount').hidden, true, 'An empty directory needs no zero-room footer');
@@ -334,16 +341,20 @@ for (const locale of ['zh-CN', 'en']) test(`Lobby real loading/live/empty/list c
   assert.equal(n('.lobby-support-links #lobbyNetworkCheck').textContent.replace('›', '').trim(), t(locale, 'networkCheck.action'));
   assert.equal(env.document.querySelector('.lobby-support-links a[href*="ratings.html"]'), null);
   assert.equal(env.document.querySelector('.book-room-view-toggle'),null);
-  await click('#emptyAction'); await click('#createButton'); await click('#codeButton'); assert.deepEqual(opens, ['create', 'create', 'join']);
+  assert.equal(env.document.querySelector('#emptyAction'), null);
+  await click('#createButton'); await click('#codeButton'); assert.deepEqual(opens, ['create', 'join']);
   assert.equal(n('#refreshRooms').getAttribute('aria-label'), t(locale, 'lobby.refresh'));
   await f.receive([room()], {total: 45}); assert.equal(env.document.querySelector('#listHead'),null); assert.equal(env.document.querySelector('#emptyState'), null);
   assert.equal(n('#roomList').hidden,false,'Live rows use the scrolling list again');
   assert.equal(env.document.querySelector('#connectionNote'),null,'A truncated response adds no description or layout element');
   assert.equal(n('#roomCount').getAttribute('aria-live'), 'polite'); assert.equal(n('#roomCount').textContent, t(locale, 'lobby.roomCount', {count: 1}));
   assert.equal(n('#roomCount').hidden, false);
+  const seatNames = () => [...env.document.querySelectorAll('.lobby-seat-name')].map(node => node.textContent);
+  const beforeRefresh = seatNames();
   await click('#refreshRooms'); assert.equal(n('#roomList').getAttribute('aria-busy'), 'true'); assert.equal(env.document.querySelector('#listHead'),null);
+  assert.deepEqual(seatNames(), beforeRefresh, 'A refresh keeps the same labels at occupied and vacant seats');
   assert.equal(n('#refreshRooms').dataset.loading, 'true');
-  assert.equal(n('#roomCount').hidden, false, 'Refreshing existing rows preserves the footer geometry');
+  assert.equal(n('#roomCount').hidden, false, 'Refreshing existing rows preserves the header count');
   assert.equal(n('#roomCount').textContent, t(locale, 'lobby.roomCount', {count: 1}));
   assert.equal(n('.lobby-join').disabled,true,'Stale room data cannot be joined during refresh');
   const beforeRefreshJoin=f.navigations.length;await click('.lobby-join');assert.equal(f.navigations.length,beforeRefreshJoin);
@@ -390,6 +401,37 @@ for (const [kind, title, hint] of [['offline', 'lobby.offline', 'lobby.refreshHi
     if (kind === 'unsupported') assert.equal(f.sockets.length, before + 1);
   });
 }
+test('Lobby opens ungrouped and separates player entry from spectator and locked rooms', async () => {
+  const locked = room({code:'1111', joinable:false});
+  const available = room({code:'2222'});
+  const playing = room({code:'3333', phase:'playing'});
+  const full = room({code:'4444', players:3, seats:[...room().seats.slice(0,2), {initial:'B', online:true}]});
+  const f = await fixture().live([locked, available, playing, full]);
+  await mountLobby(f);
+  const order = () => [...n('#roomList').children].map(block =>
+    block.querySelector(':scope > hr') ? '|' : n('.lobby-room-code', block).textContent);
+  assert.equal(n('#roomList').dataset.view, 'mixed');
+  assert.deepEqual(order(), ['#2222', '|', '#1111', '#3333', '#4444']);
+  const original = n('[data-key="th06mp-4444"]');
+  const reopened = room({code:'4444'});
+  await f.receive([locked, available, playing, reopened]);
+  assert.deepEqual(order(), ['#2222', '#4444', '|', '#1111', '#3333']);
+  assert.equal(n('[data-key="th06mp-4444"]'), original);
+  await click('button[data-status="open"]');
+  assert.deepEqual(order(), ['#2222', '#4444']);
+  await click('button[data-status="spectate"]');
+  assert.deepEqual(order(), ['#3333']);
+  await click('button[data-status="all"]');
+  await click('button[data-view="grouped"]');
+  assert.equal(n('#roomList').dataset.view, 'grouped');
+  assert.equal(all('#roomList > .directory-block').length, 1);
+  assert.equal(all('#roomList > li > hr').length, 0);
+  await click('button[data-view="mixed"]');
+  assert.deepEqual(order(), ['#2222', '#4444', '|', '#1111', '#3333']);
+  await f.receive([locked, {...available, joinable:false}, playing, full]);
+  assert.deepEqual(order(), ['#1111', '#2222', '#3333', '#4444']);
+});
+
 test('favorite multiplayer rooms sort first, update immediately and retain order within each group', async () => {
   const rooms = [room({code:'1111'}), room({product:'th07mp',code:'2222'}), room({code:'3333'}), room({product:'th07mp',code:'4444'})];
   const f = await fixture({selectedProduct:''}).live(rooms);
@@ -469,30 +511,32 @@ test('Lobby defaults to live ratings and shows no-rating games without a win-rat
     return new Response(JSON.stringify(responses[path]), {headers:{'Content-Type':'application/json'}});
   };
   try {
-    const f = await fixture({selectedProduct:'th09mp'}).live(['rated','unrated'].map((username,index) => room({
+    const f = await fixture({selectedProduct:'th09mp'}).live(['rated','unrated','private'].map((username,index) => room({
       product:'th09mp',code:String(4201+index),capacity:2,players:1,
-      seats:[{initial:'R',online:true,profile:{username,th09:{games:26,wins:13}}},null],
+      seats:[{initial:'R',online:true,profile:username==='private'?{username}:{username,th09:{games:26,wins:13}}},null],
     })));
     const props = {service:f.service,assetUrl,masthead:null,products:[],onSelect:()=>{},onActivate:()=>{},
       rankingsHref:'/review/ratings.html',onNetwork:null,onOpenForm:()=>{}};
     const m = await mount(ownersAccounts.LobbyDirectoryView,props,{locale:'zh-CN',localeOwner:ownersAccounts,router:true});
     await React.act(async () => {await new Promise(resolve=>setTimeout(resolve,0));});
     assert.deepEqual(requests.filter(path=>path.startsWith('/api/v1/th09/ratings')),
-      ['/api/v1/th09/ratings?cards=rated%2Cunrated']);
+      ['/api/v1/th09/ratings?cards=private%2Crated%2Cunrated']);
     const rankings = n('.lobby-support-links a[href*="ratings.html"]');
     assert.equal(rankings.getAttribute('href'), '/review/ratings.html?lang=zh-CN');
-    assert.equal(rankings.firstElementChild.textContent, '排行榜');
+    assert.equal(n('span',rankings).textContent, '排行榜');
     assert.equal(env.document.querySelector('.lobby-support-links .lobby-survey-link'), null);
-    assert.deepEqual(all('.book-room-duel-summary[data-side="0"]').map(node=>node.textContent),['1438 (局数 26)','— (局数 26)']);
+    assert.equal(n('[data-key="th09mp-4203"]').querySelector('.book-room-duel-summary'),null);
+    assert.deepEqual(all('.book-room-duel-summary[data-side="0"]').map(node=>node.textContent),['1438 26 局','— 26 局']);
     assert.equal(env.document.querySelector('.lobby-room-list .player-profile-card-scores'),null);
-    await click('.lobby-seat[data-registered]');
+    await click('.lobby-public-player[data-registered] .lobby-seat');
     assert.equal(n('.player-profile-card-total strong').textContent,'1,438');
     assert.deepEqual(all('.player-profile-card-characters strong').map(node=>node.textContent),['1,410','1,380','1,290']);
-    await click('.lobby-seat[data-registered]');
-    await click('.lobby-room-row:nth-child(2) .lobby-seat[data-registered]');
+    await click('.lobby-public-player[data-registered] .lobby-seat');
+    await click('[data-key="th09mp-4202"] .lobby-public-player[data-registered] .lobby-seat-name');
     await React.act(async () => vi.waitFor(() => assert.equal(n('.player-profile-card-name h3').textContent,'Unrated')));
     assert.equal(env.document.querySelector('.player-profile-card-scores'),null);
     assert.ok(requests.every(path=>!path.endsWith('/th09-duels')));
+    assert.equal(f.navigations.length, 0, 'opening player profiles never joins a room');
     await m.unmount();
     requests.length = 0;
     await mount(ownersAccounts.LobbyDirectoryView,{...props,interactive:false},{localeOwner:ownersAccounts});
@@ -548,7 +592,7 @@ test('Lobby membership token/offline/leaving gates are service-driven and the re
   await React.act(async () => f.service.pageHide()); assert.equal(n('#releaseMembership').disabled, true); assert.equal(n('#createButton').disabled, true);
 });
 
-for (const locale of ['zh-CN', 'en']) for (const mode of ['create', 'join']) test(`Dialog exact original DOM, labels, native selects, focus: ${locale}/${mode}`, async () => {
+for (const locale of ['zh-CN', 'en']) for (const mode of ['create', 'join']) test(`Room dialog fields, labels, native selects and focus: ${locale}/${mode}`, async () => {
   const f = await fixture({locale}).live(); await mountDialog(f, mode, {}, {locale});
   const dialog = n('#roomDialog').cloneNode(true);
   assert.ok(n('#closeDialog svg[aria-hidden="true"]', dialog));
@@ -559,11 +603,14 @@ for (const locale of ['zh-CN', 'en']) for (const mode of ['create', 'join']) tes
   assert.equal(n('#roomDialog').open, true); assert.equal(n('#roomDialog').getAttribute('aria-labelledby'), 'dialogTitle');
   assert.deepEqual(all('#roomDialog select.custom-select-native').map(s => s.id), ['gameSelect', 'capacitySelect', 'difficultySelect', 'visibilitySelect', 'cheatSelect']);
   assert.equal(all('#roomDialog [role="combobox"]').length, mode === 'create' ? 4 : 5);
-  if (mode === 'create') assert.equal(n('#gameSelect-trigger').getAttribute('aria-haspopup'), 'menu');
+  if (mode === 'create') assert.equal(n('#gameSelect-trigger').getAttribute('aria-haspopup'), 'dialog');
   for (const select of all('#roomDialog select.custom-select-native')) assert.equal(select.nextElementSibling.getAttribute('aria-label'), select.getAttribute('aria-label'));
   assert.equal(n('#gameSelect').value, 'th06mp'); assert.equal(n('#capacitySelect').value, '2'); assert.equal(n('#difficultySelect').value, '1');
   assert.equal(n('#roomCodeInput').required, mode === 'join'); if (mode === 'join') assert.equal(env.document.activeElement, n('#roomCodeInput'));
-  assert.equal(all('#roomDialog input, #roomDialog select.custom-select-native').length, 6, 'No extra room-policy fields');
+  // Each Base UI combobox also exposes an unnamed input for browser autofill.
+  const fields = all('#roomDialog input, #roomDialog select.custom-select-native')
+    .filter(field => !field.matches('.ui-select input[aria-hidden="true"]:not([name])'));
+  assert.equal(fields.length, 6, 'No extra room-policy fields');
 });
 test('Dialog retains code/visibility/cheat fields while each open/game change resets capacity and difficulty', async () => {
   const f = await fixture().live(); const {m} = await mountDialog(f);
@@ -674,16 +721,17 @@ test('Actual navigation owner Back closes form once without entering a room; For
   await React.act(async () => h.router.navigate(1)); assert.equal(n('#roomDialog').open, true); assert.equal(n('#roomCodeInput').value, '6789');
   await h.back(); assert.equal(f.closeCalls, 2); assert.equal(f.navigations.length, 0);
 });
-for (const locale of ['zh-CN','en']) for (const product of ['th06mp','th09mp']) test(`Room cards show recruiting/full before start and time only during play: ${locale} ${product}`, async()=>{
+for (const locale of ['zh-CN','en']) for (const product of ['th06mp','th09mp']) test(`Room cards describe availability to screen readers and time only during play: ${locale} ${product}`, async()=>{
   const f=await fixture({locale,selectedProduct:product}).live();
   const m=await mount(owners.DirectoryRoomRows,{snapshot:f.service.getSnapshot(),service:f.service},{locale});
   const seats=[{initial:'A',online:true,ready:false},null];
-  for(const [phase,players,key] of [['lobby',1,'lobby.recruiting'],['lobby',2,'lobby.roomFull'],['playing',2,null],['lobby',1,'lobby.recruiting']]){
+  for(const [phase,players] of [['lobby',1],['lobby',2],['playing',2],['lobby',1]]){
     await f.receive([room({product,capacity:2,players,phase,startedAt:Date.now()-65000,seats:players===1?seats:[seats[0],{initial:'B',online:true,ready:false}]})]);
     await m.update({snapshot:f.service.getSnapshot()});
 
       const state=phase==='playing'?'playing':players===2?'full':'recruiting';
       assert.equal(n('.lobby-room-state').textContent,t(locale,'lobby.'+state));
+      assert.ok(n('.lobby-join').getAttribute('aria-describedby').split(' ').includes(n('.lobby-room-facts').id));
       assert.equal(!!env.document.querySelector('.room-elapsed'),phase==='playing');
       if(phase==='playing') assert.match(n('.room-elapsed').textContent,/1:0\d/);
       assert.equal(env.document.querySelector('.th09-room-duration'),null);
@@ -821,8 +869,7 @@ test('Lobby game filters, room cards and create picker reuse the single-player c
   await mountLobby(f, {products: libraryProducts(products)});
   const sources = (product, index) => [
     `[data-lobby-rail-product="${product}"] .book-category-game-cover img`,
-    `[data-lobby-icon="${product}"] .book-lobby-cover img`,
-    `[data-key="${product}-${1200 + index}"] .lobby-cover img`,
+    `.directory-block[data-work="${product}"]:has([data-key="${product}-${1200 + index}"]) .directory-work-heading .book-category-game-cover img`,
   ];
   for (const [index, product] of products.entries()) {
     for (const selector of sources(product, index)) {
@@ -832,7 +879,7 @@ test('Lobby game filters, room cards and create picker reuse the single-player c
   await mountDialog(f);
   await click('#gameSelect-trigger');
   for (const [index, product] of products.entries()) {
-    const pickerCover = n(`[data-product-choice="${product}"] .book-lobby-cover img`);
+    const pickerCover = n(`.book-product-menu [data-book-rail-product="${product}"] .book-rail-thumb img`);
     assert.ok(pickerCover.getAttribute('src') === singlePlayerCovers.get(games[index]), `${product} picker uses the single-player cover`);
   }
 });
@@ -876,7 +923,15 @@ test('Sidebar room counts show the public directory independently of the active 
   assert.deepEqual(counts(), [2, 1, 0]);
   const {title} = count('th06mp');
   assert.equal(title, t('en', 'lobby.roomCount', {count:2}));
-  assert.equal(count('th06mp').closest('button').getAttribute('aria-description'), title);
+  assert.equal(count('th06mp').closest('button').getAttribute('aria-description'), t('en','lobby.joinableRoomCount',{count:2,joinable:1}));
+  assert.deepEqual(products.map(({id}) => Number(n(`[data-lobby-rail-product="${id}"] .book-rail-joinable-count`).textContent)), [1,1,0]);
+  assert.deepEqual(all('.directory-work-heading .book-rail-ratio').map(node => node.textContent), ['1/2','1/1','1/2']);
+  await click('button[data-view="grouped"]');
+  assert.deepEqual(all('.directory-work-heading .book-rail-ratio').map(node => node.textContent), ['1/2','1/1']);
+  await click('.directory-quick-status button[data-status="open"]');
+  assert.equal(n('#roomCount').textContent,t('en','lobby.roomCount',{count:2}));
+  assert.deepEqual(all('.directory-work-heading .book-rail-ratio').map(node => node.textContent), ['1/2','1/1']);
+  await click('.directory-quick-status button[data-status="all"]');
   await m.update({productFilters: ['th06mp', 'th08mp']});
   assert.deepEqual(all('#roomList .lobby-room-row').map(row => row.dataset.key).sort(), ['th06mp-1234', 'th06mp-1235']);
   await click('.book-room-filter-trigger');
@@ -910,6 +965,7 @@ test('Truncated all-game response falls back to server filtering and restores th
   await React.act(async () => filterTimer.fn());
   assert.deepEqual(f.socket.sent.at(-1), {type: 'refresh', product: 'th07mp'});
   await f.receive([room({product: 'th07mp', code: '5678'})], {product: 'th07mp', total: 1});
+  assert.deepEqual(f.service.getSnapshot().bookmarkRooms.map(item=>item.code).sort(), ['4321','5678']);
   assert.deepEqual([...f.service.getSnapshot().roomCounts], [['th06mp', 1], ['th07mp', 1]]);
   assert.deepEqual(f.service.getSnapshot().visibleRooms.map(item => `${item.product}-${item.code}`), ['th07mp-5678']);
   assert.deepEqual(all('#roomList .lobby-room-row:not(.lobby-room-exiting)').map(row => row.dataset.key), ['th07mp-5678']);
@@ -957,7 +1013,7 @@ for (const product of ['th06mp','th09mp']) test(`Approved P1/P2 names are public
 test('Legacy duel names use the machine label, then initial, and describe empty seats',async()=>{
   const f=await fixture({selectedProduct:'th09mp'}).live([room({product:'th09mp',capacity:2,seats:[{initial:'花',machineSign:'',online:true},null]})]);
   const m=await mount(owners.DirectoryRoomRows,{snapshot:f.service.getSnapshot(),service:f.service});
-  assert.deepEqual(all('.lobby-seat-name').map(node=>node.textContent),['花',t('en','th09.waitingPlayer')]);
+  assert.deepEqual(all('.lobby-seat-name').map(node=>node.textContent),['花',t('en','lobby.join')]);
   await f.receive([room({product:'th09mp',capacity:2,seats:[{initial:'花',machineSign:'Reimu',online:true},null]})]);
   await m.update({snapshot:f.service.getSnapshot()});
   assert.equal(n('.lobby-seat-name').textContent,'Reimu');
@@ -989,7 +1045,7 @@ test('TH03 lobby updates the same duel row from VS to live scores and retains sp
   assert.equal(n('[data-key="th03mp-4321"]'),row);
   assert.equal(n('.book-room-score-value',row).textContent,'1 : 2');
   assert.equal(row.querySelector('.book-room-duel-summary'),null);
-  assert.equal(n('.lobby-join',row).textContent,t('en','multiplayer.joinSpectator'));
+  assert.equal(n('.lobby-join',row).textContent,t('en','multiplayer.spectate'));
   await click('[data-key="th03mp-4321"] .lobby-join');
   assert.equal(owners.decodeRoomInvite(new URL(f.navigations[0].url).searchParams.get('j')).s,true);
 });
@@ -997,14 +1053,14 @@ test('TH03 lobby updates the same duel row from VS to live scores and retains sp
 test('Flower View keeps Japanese identity, score, shared facts and one contextual entry', async () => {
   const f = await fixture({selectedProduct:'th09mp',locale:'zh-CN'}).live([room({product:'th09mp',capacity:2,phase:'playing',startedAt:Date.now()-65000,players:2,joinable:false,seats:[{initial:'A',online:true,stats:{wins:3,losses:2,minutes:7}},{initial:'B',online:true,stats:{wins:5,losses:1,minutes:8}}]})]);
   const m=await mount(owners.DirectoryRoomRows,{snapshot:f.service.getSnapshot(),service:f.service},{locale:'zh-CN'});
-  assert.equal(n('.lobby-room-title h2').textContent,'東方花映塚');
+  assert.equal(n('.lobby-join').getAttribute('aria-label'),t('zh-CN','multiplayer.joinSpectator')+' 東方花映塚 #1234');
   assert.equal(env.document.querySelector('.lobby-room-subtitle'),null);
   assert.equal(n('.book-room-score-value').textContent,'3 : 5');
   assert.equal(n('.book-room-score').getAttribute('aria-label'),`${t('zh-CN','th09.score')} 3 : 5`);
   assert.equal(n('.room-elapsed').textContent,t('zh-CN','room.elapsedTime',{time:'1:05'}));
   assert.equal(env.document.querySelector('.lobby-difficulty'),null);
   assert.equal(all('.lobby-room-row button').length,1);
-  assert.equal(n('.lobby-join').textContent,t('zh-CN','multiplayer.joinSpectator'));
+  assert.equal(n('.lobby-join').textContent,t('zh-CN','multiplayer.spectate'));
   await click('.lobby-join');
   assert.equal(owners.decodeRoomInvite(new URL(f.navigations[0].url).searchParams.get('j')).s,true);
   await m.unmount();
@@ -1034,11 +1090,11 @@ test('TH02 rooms mark disabled rapid fire as a special rule',async()=>{
 });
 
 
-test('Directory gameplay flags use their own column and regular rooms name their rules', async () => {
+test('Directory gameplay flags stay with the room heading and regular rooms name their rules', async () => {
   const f=await fixture({locale:'zh-CN'}).live([room({disableCheatMovement:true,challengeMode:true})]);
   const {m}=await mountLobby(f,{}, {locale:'zh-CN'});
-  assert.equal(n('.lobby-room-rules').parentElement,n('.lobby-room-row'));
-  assert.equal(n('.lobby-room-meta').nextElementSibling,n('.lobby-room-facts'));
+  assert.equal(n('.lobby-room-rules').parentElement,n('.lobby-room-title h3'));
+  assert.equal(n('.lobby-party').nextElementSibling,n('.lobby-room-facts'));
   assert.equal(n('.lobby-difficulty').dataset.difficulty,'normal');
   assert.ok(n('.lobby-room-rules').textContent.includes(t('zh-CN','lobby.noCheat')));
   assert.ok(n('.lobby-room-rules').textContent.includes(t('zh-CN','room.challengeMode')));
@@ -1052,16 +1108,17 @@ test('room names replace the regular label and keep special gameplay rules visib
     room({code:'4321',challengeMode:true,roomName:'避弹练习'}),
   ]);
   await mountLobby(f,{}, {locale:'zh-CN'});
-  const standard = n('[data-key="th06mp-1234"] .lobby-room-rules');
-  assert.equal(standard.querySelector('.lobby-room-rules-standard'),null);
-  assert.equal(standard.textContent,'初见练习');
-  assert.equal(n('[data-key="th06mp-1234"] h2 .lobby-room-name[data-placement="heading"]').textContent,'初见练习');
-  const custom = n('[data-key="th06mp-4321"] .lobby-room-rules');
+  const standard = n('[data-key="th06mp-1234"] h3');
+  assert.equal(standard.querySelector('.lobby-room-rules'),null);
+  assert.equal(n('.lobby-room-name', standard).textContent,'初见练习');
+  assert.deepEqual([...standard.children].map(e => e.textContent), ['Normal', '初见练习', '#1234']);
+  const custom = n('[data-key="th06mp-4321"] h3');
   assert.match(custom.textContent,/挑战/);
   assert.equal(n('.lobby-room-name',custom).textContent,'避弹练习');
+  assert.deepEqual([...custom.children].slice(0, 3).map(e => e.textContent), ['Normal', '避弹练习', '#4321']);
   await f.receive([room({roomName:'字'.repeat(11)})]);
   assert.equal(n('[data-key="th06mp-1234"] .lobby-room-rules').textContent,'常规');
-  assert.equal(env.document.querySelector('[data-key="th06mp-1234"] h2 .lobby-room-name'),null);
+  assert.equal(env.document.querySelector('[data-key="th06mp-1234"] h3 .lobby-room-name'),null);
 });
 
 
@@ -1104,7 +1161,7 @@ test('the room capacity facet offers two and three seats regardless of occupancy
   assert.deepEqual(counts(), ['2', '1', '1']);
   assert.deepEqual(visible(), ['th06mp-2222']);
   await click(option(2));
-  assert.deepEqual(visible(), ['th06mp-1111', 'th06mp-2222']);
+  assert.deepEqual(visible(), ['th06mp-2222', 'th06mp-1111'], 'Open three-seat room precedes the full two-seat room');
   await click(option(3));
   assert.deepEqual(visible(), ['th06mp-1111']);
 });
@@ -1119,9 +1176,10 @@ test('room filters combine checked options per facet and update with the live di
   const filter = async (id, facet) => {
     const trigger = '.book-room-filter-trigger';
     if (n(trigger).getAttribute('aria-expanded') === 'false') await click(trigger);
-    assert.equal(n(option(id, facet)).getAttribute('role'), 'menuitemcheckbox');
+    assert.equal(n('.book-room-filter-popup').getAttribute('role'), 'dialog');
+    assert.equal(n(option(id, facet)).getAttribute('role'), 'checkbox');
     await click(option(id, facet));
-    assert.equal(n(trigger).getAttribute('aria-expanded'),'true','The menu stays open for more selections');
+    assert.equal(n(trigger).getAttribute('aria-expanded'),'true','The dialog stays open for more selections');
     await React.act(async()=>new Promise(resolve=>env.window.requestAnimationFrame(()=>env.window.requestAnimationFrame(resolve))));
   };
   assert.equal(keys().length, 4);

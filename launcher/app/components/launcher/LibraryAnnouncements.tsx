@@ -60,7 +60,7 @@ export function LibraryAnnouncements({
   return (
     <Dialog onOpenChange={onOpenChange}>
       <MastheadTooltip label={triggerLabel}>
-        <DialogTrigger asChild>
+        <DialogTrigger render={
           <Button
             variant="ghost"
             size="icon"
@@ -76,7 +76,7 @@ export function LibraryAnnouncements({
             </svg>
             {unread && <span className="library-announcements-unread" aria-hidden="true" />}
           </Button>
-        </DialogTrigger>
+        }/>
       </MastheadTooltip>
       <DialogContent className="library-announcements-dialog" closeLabel={t('notice.close')} aria-describedby={undefined}>
         <DialogTitle>{label}</DialogTitle>

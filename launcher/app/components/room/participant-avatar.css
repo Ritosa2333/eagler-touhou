@@ -4,6 +4,10 @@
   text-decoration: none;
 }
 
+.participant-avatar .account-avatar {
+  --account-avatar-size: 100%;
+}
+
 .participant-avatar-image {
   position: absolute;
   inset: 0;

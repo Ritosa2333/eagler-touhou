@@ -142,7 +142,7 @@ function FeedbackThread({postId, replyId, listHref}: {postId: string; replyId?: 
   const dates = new Intl.DateTimeFormat(locale, {dateStyle: 'medium', timeStyle: 'short'});
   return <div className="private-conversation feedback-thread">
     <header className="private-message-controls">
-      <Button variant="ghost" size="icon" asChild><AppLink href={listHref} state={state} replace aria-label={t('action.back')}><ArrowLeft aria-hidden="true"/></AppLink></Button>
+      <Button variant="ghost" size="icon" render={<AppLink href={listHref} state={state} replace aria-label={t('action.back')}/>}><ArrowLeft aria-hidden="true"/></Button>
       <h2>{first?.post.title ?? t('feedback.replies')}</h2>
       <Button variant="ghost" size="icon" onClick={refresh} aria-label={t('messages.refresh')}><RefreshCw aria-hidden="true"/></Button>
     </header>

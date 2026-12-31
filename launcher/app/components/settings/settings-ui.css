@@ -328,7 +328,7 @@
     flex-direction: column;
     flex: 1 1 auto;
     min-height: 0;
-    gap: 10px;
+    gap: 4px;
     margin: 0;
     padding: 0;
     overflow: visible;
@@ -343,9 +343,8 @@
     gap: 6px;
     min-width: 0;
     margin: 0;
-    padding: 10px 0;
+    padding: 6px 0;
     border: 0;
-    border-bottom: 1px solid var(--kit-border);
     background: transparent;
     color: var(--kit-foreground);
     font: 500 13px / 1.5 var(--kit-font);
@@ -379,7 +378,7 @@
     width: 100%;
     padding: 3px;
     gap: 2px;
-    border: 1px solid var(--kit-border);
+    border: 0;
     border-radius: 6px;
     background: var(--kit-muted);
   }
@@ -436,7 +435,6 @@
     gap: 8px;
     min-height: 48px;
     padding: 1px 6px 1px 12px;
-    border-bottom: 1px solid var(--kit-border);
     background: var(--kit-card);
     border-radius: 10px 10px 0 0;
     color: var(--kit-foreground);
@@ -492,9 +490,7 @@
     font: 400 11px / 1.5 var(--kit-font);
   }
   #touchLayoutEditor .touch-workbench-divider {
-    margin: 12px 0 0;
-    border: 0;
-    border-top: 1px solid var(--kit-border);
+    display: none;
   }
   #touchLayoutEditor .touch-layout-editor-actions {
     display: flex;
@@ -509,7 +505,6 @@
     flex: none;
     gap: 6px;
     padding: 8px 12px;
-    border-top: 1px solid var(--kit-border);
     background: var(--kit-card);
     border-radius: 0 0 10px 10px;
   }
@@ -535,7 +530,6 @@
       --input-dialog-limit: min(720px, calc(100dvh - 32px));
       --input-gutter: 16px;
       --input-label-width: 60px;
-      --input-control-height: 44px;
       width: calc(100vw - 24px);
     }
     .input-settings-dialog .input-dialog-scroll {
@@ -546,8 +540,8 @@
       column-gap: 8px;
     }
     .touch-settings-fields .touch-sensitivity-presets button {
-      height: 44px;
-      min-height: 44px;
+      height: 36px;
+      min-height: 36px;
     }
   }
 }

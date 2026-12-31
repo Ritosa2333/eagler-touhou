@@ -56,7 +56,7 @@ test('network ownership, indeterminate progress and iOS debug text reflect the a
   await React.act(async () => f.model.runtimeTransfer({phase: 'requesting'}));
   const progress=element('transferBar').parentElement;
   assert.equal(progress.getAttribute('role'),'progressbar');
-  assert.equal(progress.dataset.state,'indeterminate');
+  assert.ok(progress.hasAttribute('data-indeterminate'));
   assert.equal(progress.hasAttribute('aria-valuenow'),false,'an unknown total must not announce a made-up percentage');
   const task = {id: 'one', url: '/fixture', title: 'source title', label: 'source label', kind: 'metadata', phase: 'requesting', loaded: 0, total: 0, startedAt: 0, updatedAt: 0};
   await React.act(async () => {f.model.networkSnapshot({active: [task], count: 1, loaded: 0, total: 0}); f.frame();});

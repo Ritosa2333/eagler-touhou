@@ -100,7 +100,7 @@
   }
   .profile-settings-editor {
     display: grid;
-    grid-template-columns: minmax(200px, .85fr) minmax(0, 1.4fr);
+    grid-template-columns: var(--player-card-width) minmax(0, 1fr);
     gap: 28px;
     align-items: start;
     padding-top: 20px;
@@ -224,7 +224,7 @@
     }
     .settings-artwork {
       display: grid;
-      grid-template-columns: minmax(0, 1fr) minmax(0, 1fr);
+      grid-template-columns: var(--player-card-width) minmax(0, 1fr);
       align-items: start;
       gap: 12px 18px;
     }

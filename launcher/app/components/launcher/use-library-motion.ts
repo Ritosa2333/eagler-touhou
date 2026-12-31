@@ -25,7 +25,7 @@ export function useLibraryMotion(grid: RefObject<HTMLDivElement | null>) {
       change();
       return;
     }
-    const cards = Array.from(element.querySelectorAll<HTMLElement>(':scope > .book-card'));
+    const cards = Array.from(element.querySelectorAll<HTMLElement>('.book-card'));
     const positions = new Map(cards.map(card => [card.dataset.bookCard!, card.getBoundingClientRect()]));
     const rows = reorder ? element.closest('.book-library')?.querySelectorAll<HTMLElement>(
       '.book-category-fold[data-open="true"] .book-category-games > li',
@@ -59,7 +59,7 @@ export function useLibraryMotion(grid: RefObject<HTMLDivElement | null>) {
         animate(element, [{opacity: .82}, {opacity: 1}]);
         return;
       }
-      const nextCards = Array.from(element.querySelectorAll<HTMLElement>(':scope > .book-card'));
+      const nextCards = Array.from(element.querySelectorAll<HTMLElement>('.book-card'));
       for (const card of nextCards) {
         const before = positions.get(card.dataset.bookCard!);
         if (!before) {animate(card, microArrivalFrames); continue;}

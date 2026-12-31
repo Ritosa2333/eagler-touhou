@@ -1,4 +1,4 @@
-/** Mounted Radix behavior. Pixel layout and real device input are checked separately. */
+/** Mounted Base UI behavior. Pixel layout and real device input are checked separately. */
 import {test, beforeAll as before, afterAll as after, afterEach} from 'vitest';
 import assert from 'node:assert/strict';
 import {mkdtemp, readFile, rm} from 'node:fs/promises';
@@ -47,20 +47,20 @@ test('shared progress exposes labelled zero, fractional, completed and indetermi
   const progress=node('[role="progressbar"]');
   assert.equal(progress.getAttribute('aria-label'),'Resource download');
   assert.equal(progress.hasAttribute('aria-valuenow'),false);
-  assert.equal(progress.dataset.state,'indeterminate');
-  for(const [value,max,expected,state] of [[0,129,0,'loading'],[64.5,129,64.5,'loading'],[200,129,129,'complete']]) {
+  assert.ok(progress.hasAttribute('data-indeterminate'));
+  for(const [value,max,expected,state] of [[0,129,0,'progressing'],[64.5,129,64.5,'progressing'],[200,129,129,'complete']]) {
     await act(()=>root.render(React.createElement(api.Progress,{'aria-label':'Resource download',value,max})));
     assert.equal(node('[role="progressbar"]'),progress);
     assert.equal(progress.getAttribute('aria-valuemin'),'0');
     assert.equal(progress.getAttribute('aria-valuemax'),String(max));
     assert.equal(progress.getAttribute('aria-valuenow'),String(expected));
-    assert.equal(progress.dataset.state,state);
+    assert.ok(progress.hasAttribute('data-' + state));
     if(value===64.5) assert.equal(progress.getAttribute('aria-valuetext'),'50%');
   }
   await act(()=>root.render(React.createElement(api.Progress,{'aria-label':'Resource download',value:Infinity,max:0})));
   assert.equal(progress.getAttribute('aria-valuemax'),'100');
   assert.equal(progress.hasAttribute('aria-valuenow'),false);
-  assert.equal(progress.dataset.state,'indeterminate');
+  assert.ok(progress.hasAttribute('data-indeterminate'));
 });
 
 test('shared text controls preserve labels, refs, native form validation and submitted values', async () => {
@@ -121,18 +121,18 @@ before(async () => {
     export {createGamepadMappingModel} from './src/launcher/gamepad-mapping.mts';
     export function MenuFixture({select}) {
       return <div data-ui-surface="game"><ActionMenu label="File actions" trigger={<Button>Manage replay</Button>}>
-        <ActionMenuItem onSelect={()=>select('download')}>Download</ActionMenuItem>
-        <ActionMenuItem disabled onSelect={()=>select('blocked')}>Unavailable</ActionMenuItem>
-        <ActionMenuItem destructive onSelect={()=>select('delete')}>Delete</ActionMenuItem>
+        <ActionMenuItem onClick={()=>select('download')}>Download</ActionMenuItem>
+        <ActionMenuItem disabled onClick={()=>select('blocked')}>Unavailable</ActionMenuItem>
+        <ActionMenuItem destructive onClick={()=>select('delete')}>Delete</ActionMenuItem>
       </ActionMenu></div>;
     }
     export function InputFixture() {
       const [keyboard]=useState(()=>createKeyboardPreferences(null));
-      return <LocaleProvider locale="en"><InputSettings keyboard={keyboard}/></LocaleProvider>;
+      return <LocaleProvider locale="en"><InputSettings keyboard={keyboard} defaultOpen/></LocaleProvider>;
     }
     export function InputDevicesFixture({game='th09'}){
       const [models]=useState(()=>{const storage={getItem:()=>null,setItem(){}};return{keyboard:createKeyboardPreferences(storage),gamepad:gamepadModel({storage,getGamepads:()=>[],scope:game==='th075'?game:undefined}),localInput:createLocalInput(storage,game)};});
-      return <LocaleProvider locale="en"><InputSettings {...models} th075={game==='th075'}/></LocaleProvider>;
+      return <LocaleProvider locale="en"><InputSettings {...models} th075={game==='th075'} defaultOpen/></LocaleProvider>;
     }
     export function DecisionFixture() {
       const [open,setOpen]=useState(false);
@@ -198,6 +198,11 @@ test('file menus share keyboard navigation, disabled gates, Escape and focus ret
   const trigger = node('button'); await act(() => trigger.focus()); await key(trigger, 'ArrowDown');
   const menu = node('[role="menu"]'); assert.equal(menu.dataset.uiSurface, 'game');
   assert.equal(env.document.activeElement.textContent, 'Download');
+  await key(env.document.activeElement, 'ArrowDown');
+  assert.equal(env.document.activeElement.textContent, 'Unavailable');
+  assert.equal(env.document.activeElement.getAttribute('aria-disabled'), 'true');
+  await key(env.document.activeElement, 'Enter');
+  assert.deepEqual(calls, []);
   await key(env.document.activeElement, 'ArrowDown'); assert.equal(env.document.activeElement.textContent, 'Delete');
   await key(env.document.activeElement, 'Enter'); assert.deepEqual(calls, ['delete']);
   assert.equal(env.document.querySelector('[role="menu"]'), null); assert.equal(env.document.activeElement, trigger);
@@ -270,7 +275,11 @@ test('switching device and local control context reveals the new panel from its 
   await mount(api.InputDevicesFixture);await act(()=>node('.input-settings-entry').click());
   const scroll=node('.input-dialog-scroll');scroll.scrollTop=240;
   const tab=[...env.document.querySelectorAll('.input-device-tabs [role=tab]')].find(e=>e.textContent==='Gamepad');
-  await key(tab,'Enter');assert.equal(tab.getAttribute('aria-selected'),'true');assert.equal(scroll.scrollTop,0);
+  const first=node('.input-device-tabs [aria-selected=true]');
+  await act(()=>first.focus());
+  await key(first,'ArrowRight');assert.equal(tab.getAttribute('aria-selected'),'true');assert.equal(scroll.scrollTop,0);
+  assert.equal(tab.getAttribute('aria-controls'),node('.input-device-panel').id);
+  assert.equal(node('.input-device-panel').getAttribute('aria-labelledby'),tab.id);
   scroll.scrollTop=180;await act(()=>node('.input-context-toolbar .ui-select-trigger').click());
   const local=[...env.document.querySelectorAll('[role=option]')].find(e=>e.textContent==='Local two-player');
   await act(()=>local.click());assert.equal(scroll.scrollTop,0);
@@ -287,6 +296,7 @@ test('th075 local controls edit each fighter separately and reject occupied keys
   assert.match(projectile().textContent,/Projectile/);
   assert.equal(projectile().querySelector('kbd').textContent,'C');
   const tabs=env.document.querySelectorAll('.input-local-players [role=tab]');
+  await act(() => tabs[1].focus());
   await key(tabs[1],'Enter');
   assert.equal(projectile().querySelector('kbd').textContent,'L');
   const bind=projectile().querySelector('button');
@@ -295,6 +305,7 @@ test('th075 local controls edit each fighter separately and reject occupied keys
   assert.match(node('.local-input [role=status]').textContent,/C/);
   await key(bind,'p','KeyP');
   assert.equal(projectile().querySelector('kbd').textContent,'P');
+  await act(() => tabs[0].focus());
   await key(tabs[0],'Enter');
   assert.equal(projectile().querySelector('kbd').textContent,'C');
 });
@@ -305,9 +316,9 @@ test('gamepad threshold uses percent input and persists the device fraction with
   const model = api.createGamepadMappingModel({storage,getGamepads:()=>[pad]}); model.refresh();
   const device = model.getSnapshot().devices[0].key; model.select(0,device);
   await mount(api.GamepadFixture, {model});
-  await key(node('[role="slider"]'), 'End'); assert.equal(model.getSnapshot().profiles[device].threshold,.9);
-  await key(node('[role="slider"]'), 'Home'); assert.equal(model.getSnapshot().profiles[device].threshold,.1);
-  await key(node('[role="slider"]'), 'ArrowRight'); assert.equal(model.getSnapshot().profiles[device].threshold,.11);
+  await key(node('input[type="range"]'), 'End'); assert.equal(model.getSnapshot().profiles[device].threshold,.9);
+  await key(node('input[type="range"]'), 'Home'); assert.equal(model.getSnapshot().profiles[device].threshold,.1);
+  await key(node('input[type="range"]'), 'ArrowRight'); assert.equal(model.getSnapshot().profiles[device].threshold,.11);
   const restored = api.createGamepadMappingModel({storage,getGamepads:()=>[pad]}); restored.refresh();
   assert.equal(restored.getSnapshot().profiles[device].threshold,.11);
 });

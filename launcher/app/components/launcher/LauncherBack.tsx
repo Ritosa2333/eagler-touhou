@@ -6,7 +6,8 @@ import {AppLink} from './AppLink';
 
 export function LauncherBack({className = '', ...link}: Pick<ComponentProps<typeof AppLink>, 'href' | 'replace' | 'returnToEntry' | 'onClick' | 'preventScrollReset'> & {className?: string}) {
   const {t} = useLocale();
-  return <Button variant="ghost" size="icon" asChild className={`launcher-back ${className}`}>
-    <AppLink {...link} aria-label={t('action.back')}><ArrowLeft aria-hidden="true"/></AppLink>
+  return <Button variant="ghost" size="icon" className={`launcher-back ${className}`}
+    render={<AppLink {...link} aria-label={t('action.back')}/>}>
+    <ArrowLeft aria-hidden="true"/>
   </Button>;
 }

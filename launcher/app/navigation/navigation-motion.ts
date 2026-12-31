@@ -42,6 +42,7 @@ export function usePageEntrance<T extends HTMLElement = HTMLDivElement>(page: st
     const start = () => {
       const content = contentSelector ? container.querySelector<HTMLElement>(contentSelector) : container;
       if (!content) return false;
+      // Translating the room column would re-anchor its fixed directory handle.
       entrance = animateUiFrames(content, {opacity: [pageEntranceOpacity, '1']}, {reduced}, pageEntranceTiming);
       return true;
     };

@@ -2,7 +2,7 @@ import {useLayoutEffect, useState} from 'react';
 
 const sides = ['top', 'right', 'bottom', 'left'] as const;
 const base = {top: 12, right: 12, bottom: 12, left: 12};
-/** Radix collision boundaries include display cutouts and the system gesture area. */
+/** Popup collision boundaries include display cutouts and the system gesture area. */
 export function usePopupPadding(open: boolean) {
   const [padding, setPadding] = useState(base);
   useLayoutEffect(() => {

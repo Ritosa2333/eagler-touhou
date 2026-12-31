@@ -61,7 +61,7 @@ export function MessageCenter({section, homeHref, assetUrl}: {
             <Mail aria-hidden="true"/>
             <p role="status">{t(!accountsEnabled ? 'messages.unavailable' : state.status === 'error'
               ? 'messages.loadFailed' : state.status === 'loading' ? 'messages.loading' : 'messages.signIn')}</p>
-            {accountsEnabled && state.status === 'guest' && <Button asChild><AppLink href={loginHref} rememberEntry>{t('account.login')}</AppLink></Button>}
+            {accountsEnabled && state.status === 'guest' && <Button render={<AppLink href={loginHref} rememberEntry/>}>{t('account.login')}</Button>}
             {accountsEnabled && state.status === 'error' && <Button variant="outline" onClick={retry}>{t('messages.refresh')}</Button>}
           </div>}
     </section>
