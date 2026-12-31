@@ -158,15 +158,15 @@ function waitingRoom(t) {
   const hud = createRoomHudBridge({module,clearKeys(){state.cleared++;},onReturn(){state.returned++;}});
   t.after(()=>{hud.close();globalThis.WebSocket=original;delete globalThis.document;});
   const room = {roomInstance:'original',startSerial:7,phase:'running',seats:['a','b','c'].map(clientId=>({clientId}))};
-  function enter(snapshot=room, supported=true) {
+  function enter(snapshot=room, supported=true, url='ws://localhost/?room=ROOM&lobby=b&member=B') {
     const serial = snapshot.startSerial;
-    const socket = hud.openRoomSocket('ws://localhost/?room=ROOM&lobby=b&member=B',serial);
+    const socket = hud.openRoomSocket(url,serial);
     socket.receive({type:'state',room:snapshot,roomDirectory:{runAbandon:supported}});
     socket.receive({type:'room-handoff-result',ok:true,owner:'game',serial});
     return socket;
   }
   function request(value=2) {state.requested=value;hud.frame();}
-  return {state,hud,room,enter,request,tick:()=>t.mock.timers.tick(1000)};
+  return {state,hud,room,module,enter,request,tick:()=>t.mock.timers.tick(1000)};
 }
 
 test('the wait confirmation keeps battle keys out without chat, including during a lobby outage',t=>{
@@ -302,4 +302,72 @@ test('confirmation while offline waits for a verified handoff and retries a thro
   await Promise.resolve();
   assert.equal(state.returned,1);
   assert.equal(state.failed,0);
+});
+
+function playingRoom(t) {
+  const waiting=waitingRoom(t);
+  const url='ws://localhost/?room=ROOM&lobby=b&member=B&roomInstance=original';
+  const gameplay='ws://localhost/?room=ROOM&roomInstance=original&run=7&member=B&player=1';
+  const failures=[];
+  const transport=globalThis.__eaglerPeerTransport={
+    route:'rtc',localPlayer:1,playerCount:3,signal:null,
+    fail(message,notify){failures.push([message,notify]);this.disconnected=true;},
+  };
+  t.after(()=>{delete globalThis.__eaglerPeerTransport;});
+  const options=waiting.module.eaglerOptions={netplayMode:'lan',netplayPlayer:1,netplayUrl:gameplay};
+  return {...waiting,transport,options,url,gameplay,failures};
+}
+
+test('the room can end an offline peer connection on behalf of seat zero, without echoing',t=>{
+  const {state,room,enter,url,failures}=playingRoom(t);
+  const socket=enter(room,true,url);
+  const announce=abandonedBy=>socket.receive({type:'state',room:{...room,abandonedBy}});
+  for(const value of [undefined,null,'','0',' ',true,-1,1,1.5,3]) announce(value);
+  assert.deepEqual(failures,[]);
+  announce(0);
+  announce(0);
+  assert.deepEqual(failures,[['RTC peer P1 disconnected',false]]);
+  assert.deepEqual(socket.sent,[]);
+  assert.equal(state.returned,0);
+});
+
+test('the original room decision survives a handoff, but does not end another game or viewer',t=>{
+  const {room,hud,enter,options,url,gameplay,transport,failures}=playingRoom(t);
+  const ended={...room,abandonedBy:2};
+  for(const [name,value] of [['room','other'],['roomInstance','other'],['roomInstance',''],['member','A'],['member',''],
+      ['run','8'],['player','0'],['spectator','b']]){
+    const other=new URL(gameplay);
+    other.searchParams.set(name,value);
+    options.netplayUrl=other.href;
+    enter(ended,true,url);
+  }
+  options.netplayUrl=gameplay;
+  for(const flag of ['netplaySpectator','replayViewer']){
+    options[flag]=true;
+    enter(ended,true,url);
+    options[flag]=false;
+  }
+  enter(ended,false,url);
+  enter({...ended,phase:'lobby'},true,url);
+  enter({...ended,seats:[room.seats[0],room.seats[1],{clientId:' '}]},true,url);
+  enter({...ended,seats:[room.seats[0],room.seats[1],room.seats[1]]},true,url);
+  enter(ended,true,url.replace('member=B','member='));
+  enter(ended,true,url.replace('roomInstance=original','roomInstance='));
+  enter({...ended,startSerial:8},true,url);
+  enter({...ended,roomInstance:'other'},true,url);
+  for(const flag of ['closed','relayReleased','failed']){
+    transport[flag]=true;
+    enter(ended,true,url);
+    transport[flag]=false;
+  }
+  const old=enter(room,true,url);
+  const current=enter(room,true,url);
+  old.receive({type:'state',room:ended});
+  globalThis.__eaglerPeerTransport={...transport};
+  current.receive({type:'state',room:ended});
+  assert.deepEqual(failures,[]);
+  globalThis.__eaglerPeerTransport=transport;
+  hud.close();
+  enter(ended,true,url);
+  assert.deepEqual(failures,[['RTC peer P3 disconnected',false]]);
 });

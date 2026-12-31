@@ -123,7 +123,7 @@ export function createRoomHudBridge({module, versus = false, onReturn, clearKeys
   function attach(url, serial) {
     if (!attachment && module.FS.analyzePath('/unifont.otf').exists) {
       module._eagler_room_hud_open(Number(versus));
-      attachment = {url, serial};
+      attachment = {url, serial, transport:globalThis.__eaglerPeerTransport, netplayUrl:module.eaglerOptions?.netplayUrl};
     }
     return attachment;
   }
@@ -204,6 +204,29 @@ export function createRoomHudBridge({module, versus = false, onReturn, clearKeys
       return {room, serial, seats, localClientId, localSeat, spectators:state.spectators,
         visible:true, connected:true, runtimeHud:true, language:document.documentElement.lang};
     }
+    // Signaling can be offline while the game still owns the room. A decision
+    // by another seat ends the original RTC run just like peer-disconnected.
+    // The requesting seat still needs its own matching receipt.
+    function applyTeamExit() {
+      const {seat,roomInstance,transport,netplayUrl} = attachment, other = state.abandonedBy;
+      if (!supported || !attachment.running || !Number.isSafeInteger(serial) || serial < 1 ||
+          !Number.isInteger(other) || other < 0 || other === seat) return;
+      const peerId = state.seats[other]?.clientId;
+      if (typeof peerId !== 'string' || !peerId.trim() || peerId === localClientId ||
+          !transport || transport !== globalThis.__eaglerPeerTransport || transport.route !== 'rtc' ||
+          transport.localPlayer !== seat || other >= transport.playerCount || typeof transport.fail !== 'function' ||
+          transport.closed || transport.disconnected || transport.failed || transport.relayReleased) return;
+      const options = module.eaglerOptions, member = params.get('member');
+      if (options?.netplayMode !== 'lan' || options.netplaySpectator || options.replayViewer ||
+          options.netplayPlayer !== seat || netplayUrl !== options.netplayUrl || !localClientId?.trim() ||
+          !member?.trim() || !room?.trim() || !params.get('roomInstance')?.trim() ||
+          params.get('roomInstance') !== roomInstance) return;
+      let game;
+      try { game = new URL(netplayUrl).searchParams; } catch { return; }
+      if (game.get('room') !== room || game.get('roomInstance') !== roomInstance || game.get('member') !== member ||
+          game.get('run') !== String(serial) || game.get('player') !== String(seat) || game.has('spectator')) return;
+      transport.fail(`RTC peer P${other + 1} disconnected`,false);
+    }
     function receive(event) {
       let row;
       try {row = JSON.parse(event.data);} catch {return;}
@@ -215,6 +238,7 @@ export function createRoomHudBridge({module, versus = false, onReturn, clearKeys
           if (!next) return close();
           attachment.running = state.phase === 'running';
           attachment.supported = supported;
+          applyTeamExit();
           chat.update(next);
         }
       } else if (row?.type === 'room-handoff-result' && row.ok) {
@@ -239,6 +263,7 @@ export function createRoomHudBridge({module, versus = false, onReturn, clearKeys
         active = true;
         chat.subscribe(publish);
         chat.update(initial);
+        applyTeamExit();
       } else if (active && abandonment && row?.type === 'run-abandon-result') {
         if (row.ok !== true || row.id !== abandonment.id || row.serial !== serial ||
             row.roomInstance !== attachment.roomInstance || !Number.isInteger(row.seat) || !state.seats[row.seat] ||
