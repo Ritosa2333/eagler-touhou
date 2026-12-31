@@ -5,6 +5,7 @@
 #include <eagler/wasm/Export.hpp>
 #include <eagler/presentation/Extrapolation.hpp>
 #include "../platform/Application.hpp"
+#include "../platform/FrameTiming.hpp"
 #include <SDL3/SDL.h>
 #ifdef __EMSCRIPTEN__
 #include <emscripten.h>
@@ -62,7 +63,8 @@ unsigned loop_epoch=0;bool running=false,suspended=false,presentation_primed=fal
 bool interpolation_ready(){if(!application||application->stopped||!application->initialized||application->world&&application->world->loading)return false;const th10::i32 screen=application->value.screen;return screen==1||screen==4||screen==7||screen==14;}
 bool frame(double timestamp,void* epoch){
     if(!running||uintptr_t(epoch)!=loop_epoch)return false;
-    const double now=timestamp/1000.,delta=last<0?0:std::max(0.,now-last);last=now;callback_begin=host_clock_ms();
+    const double delta=th10::browser::frame_elapsed(timestamp,last);
+    callback_begin=host_clock_ms();
     // Browser responsibilities end at resource readiness and input snapshots.
     // The C++ ApplicationLoop owns deadlines, logic, draw and the original
     // 60Hz cadence, independent of display callback frequency.
