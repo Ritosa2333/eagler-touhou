@@ -6863,6 +6863,12 @@ test(`actual BrowserLauncher: ${game} ${recovery ? recovery + ' reconnecting ' :
  await React.act(async () => f.native.emit('first-frame', firstFrame));
  await until(()=>session.getSnapshot().roomLaunchStage===null,'gameplay path settled');
  assert.equal(session.getSnapshot().roomPlayerExpanded,true,'Start already expands the game for player input');
+ const reports = () => socket.sent.filter(message => message.type === 'competition-match').map(message => [message.serial, message.winner]);
+ const th09Match = {start: 0, frames: 120, winner: 0};
+ if (game === 'th09') {
+  await React.act(async () => f.native.emit('runtime-info', {launchSerial: firstLaunch, th09Match}));
+  assert.deepEqual(reports(), [[2, 0]]);
+ }
  if (game==='th08' && !recovery) await checkRoomKeyboard(f,true);
  if (recovery) {
   peer.isRecovering = () => true;
@@ -6921,10 +6927,10 @@ test(`actual BrowserLauncher: ${game} ${recovery ? recovery + ' reconnecting ' :
   'Ready can be submitted through the actual room control',15_000);
  await React.act(async()=>socket.message({type:'start',serial:3,room:{...room,startSerial:3}}));
  await until(()=>f.outbound.filter(m=>m.command==='launch').length===2,'next Start reuses the retained engine',15_000);
- if (game==='th08' && !recovery) {
+ if (['th08', 'th09', 'th10'].includes(game) && !recovery) {
   await React.act(async()=>f.native.emit('first-frame',{launchSerial:firstLaunch}));
   assert.equal(session.getRuntime().getSnapshot().firstFrame,false);
-  await checkRoomKeyboard(f,false);
+  if (game === 'th08') await checkRoomKeyboard(f,false);
  }
  if (replayLocale) {
   const starts = f.outbound.filter(m => m.command === 'configure' && m.options.netplayMode === 'lan');
@@ -6936,6 +6942,17 @@ test(`actual BrowserLauncher: ${game} ${recovery ? recovery + ' reconnecting ' :
  assert.equal(f.navigations.length,navigations);assert.equal(f.dataReads.length,reads);
  await React.act(async () => f.native.emit('first-frame', firstFrame.th128RoomPath ? {th128RoomPath: 'rtc'} : firstFrame));
  await until(()=>session.getSnapshot().roomLaunchStage===null,'second run presented');
+ if (game === 'th09') {
+  await React.act(async () => f.native.emit('runtime-info', {launchSerial: firstLaunch, th09Match}));
+  assert.deepEqual(reports(), [[2, 0]], 'the previous match cannot score in the next run');
+  await React.act(async () => f.native.emit('runtime-info', {launchSerial: f.native.launchSerial, th09Match: {...th09Match, winner: 1}}));
+  assert.deepEqual(reports(), [[2, 0], [3, 1]]);
+ }
+ if (game === 'th09' || game === 'th10') {
+  await React.act(async () => f.native.emit('exit', {launchSerial: firstLaunch, status: 'success'}));
+  assert.equal(session.getRuntime().getSnapshot().launched, true, 'a late exit cannot close a new run in the same document');
+  assert.equal(session.getRuntime().getSnapshot().epoch, epoch);
+ }
 });
 
 for(const saveFailure of [false,true])test(`actual BrowserLauncher: failed room engine saves before replacement${saveFailure?' and Stay preserves the writer':''}`,async()=>{

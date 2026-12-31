@@ -315,9 +315,10 @@ case 'launch':{
  }
  await new Promise(resolve=>setTimeout(resolve,Math.max(0,2000-(performance.now()-startupImageAt))));assertLifetime(receivedLifetime,owner);
  performance.mark('eagler-startup-menu-ready');launched=true;apply();first=false;launchPresentations=presentations();
+ const matchSerial=launchSerial;
  netplay=options.netplayMode==='lan'?new SharedNetplay(core,{
   onStatus:t=>emit('notice',{message:t}),onTiming:timing=>emit('runtime-info',{netplayTiming:timing}),
-  onMatch:th09Match=>emit('runtime-info',{th09Match}),
+  onMatch:th09Match=>emit('runtime-info',{th09Match,...(matchSerial?{launchSerial:matchSerial}:{})}),
   onClose:reason=>{if(receivedLifetime!==lifetime||owner!==core||retired||roomPreview)return;revokeLifetime();if(reason)emit('notice',{message:reason});queueMicrotask(()=>void stop().catch(fatal));},
   onResult:()=>emit('notice',{message:'对局结束，可在游戏内保存 Replay'})}):null;
  $('#loading').textContent='';core._th09_loop_start();if(netplay){core._th09_loop_pause(1);await netplay.connect(options);}
@@ -441,6 +442,9 @@ const initialized=(async()=>{
  const buffer=(await parent.__eaglerPrepareManagedRuntimeDataV1({game,generation:query.get('gameGeneration'),epoch})).buffer;assertLifetime(initializingLifetime,core);
  if(Object.prototype.toString.call(buffer)!=='[object ArrayBuffer]'||buffer.byteLength<1000000)throw Error('花映塚资源无效');core.FS.writeFile('/th09.dat',new Uint8Array(buffer));
  core.FS.mkdirTree('/fonts');for(const name of ['cp932.bin','blend.bin']){const response=await fetch('./fonts/'+name);assertLifetime(initializingLifetime,core);if(!response.ok)throw Error('字体表缺失：'+name);const bytes=new Uint8Array(await response.arrayBuffer());assertLifetime(initializingLifetime,core);core.FS.writeFile('/fonts/'+name,bytes);}
- assertLifetime(initializingLifetime,core);initializedReady=true;emit('ready',{...saveStatus,roomPreview:runtimeVariant==='multiplayer',roomReturn:runtimeVariant==='multiplayer'&&typeof core._th09_room_return==='function'});if(query.get('standalone')==='1')await command({command:'launch'});
+ assertLifetime(initializingLifetime,core);initializedReady=true;
+ const roomReturn=runtimeVariant==='multiplayer'&&typeof core._th09_room_return==='function';
+ emit('ready',{...saveStatus,roomPreview:runtimeVariant==='multiplayer',roomReturn,matchLaunchSerial:roomReturn});
+ if(query.get('standalone')==='1')await command({command:'launch'});
 })().catch(e=>{if(!(e instanceof SupersededRuntimeCommand))fatal(e);throw e;});
 void initialized.catch(()=>{});

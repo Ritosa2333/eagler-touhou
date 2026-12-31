@@ -1,4 +1,5 @@
 import {inputSuffix} from '../models/game-profile';
+import {runtimeMatch} from '../../src/contracts/runtime-protocol.mts';
 import type {LauncherWindow} from '../../src/launcher/app-types.mts';
 import {COMPETITIONS} from '../../../common/contracts/competition.mjs';
 import {competitionApi} from '../models/competitive-games';
@@ -921,8 +922,8 @@ export function createBrowserSession({document, window, entryPath, appShellDeplo
         const url = runtime?.getLauncherControlContext()?.options?.netplayUrl;
         if (url) roomSession?.service.requestRestart(undefined, Number(new URL(url, baseUrl).searchParams.get('run')));
       }
-      if (message.event === 'runtime-info' && (message.match || message.th09Match || message.th03Match || message.th075Match))
-        roomSession?.service.acceptMatch(message.match || message.th09Match || message.th03Match || message.th075Match);
+      const match = message.event === 'runtime-info' && runtimeMatch(message);
+      if (match) roomSession?.service.acceptMatch(match);
       if (message.event === 'notice' && typeof message.message === 'string' && message.message) feedback.toast(message.message);
       if (message.event === 'room-menu' && !returningForRestart && runtime?.getSnapshot().roomPreview && !runtime.getSnapshot().launched) {
         void restoreRuntimeRoom(true, context.epoch);

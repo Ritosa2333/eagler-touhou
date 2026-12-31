@@ -24,7 +24,7 @@ import type {SiteManifest} from '../../src/contracts/site-manifest.mts';
 import { HOST_PROTOCOL, PRODUCT_GAMES, isGameId, type GameId } from '../../src/contracts/product-catalog.mts';
 import {
   RUNTIME_EPOCH_QUERY_PARAMETER, RUNTIME_PROTOCOL_COMMAND_BEHAVIOR,
-  parseRuntimeInboundMessage, isRuntimeResponseMessage,
+  parseRuntimeInboundMessage, isRuntimeResponseMessage, runtimeMatch,
   type RuntimeCommandPayloads, type RuntimeProtocolCommand, type RuntimeResponseMessage,
   type RuntimeEventMessage, type RuntimeEventPayloads, type RuntimeConfigureOptions,
 } from '../../src/contracts/runtime-protocol.mts';
@@ -206,6 +206,7 @@ export interface RuntimeSnapshot {
   readonly launched: boolean;
   readonly roomPreviewSupported?: boolean;
   readonly roomReturnSupported?: boolean;
+  readonly matchLaunchSerial?: boolean;
   readonly roomPreview?: boolean;
   readonly firstFrame: boolean;
   /** The runtime can service a room launch before the player owns its controls. */
@@ -780,7 +781,13 @@ export function createRuntimeService(options: RuntimeServiceOptions) {
       return;
     }
     if (message.event === 'thprac-session') return;
-    if (message.event === 'room-menu' && (!launchRequested || !snapshot.roomReturnSupported || message.launchSerial !== roomLaunchSerial)) return;
+    // A retained document can play several runs. Untagged exits retire the
+    // document itself, while older games may report a match without a serial.
+    if (message.event === 'runtime-info' && runtimeMatch(message) &&
+        (!launchRequested || snapshot.matchLaunchSerial && message.launchSerial === undefined)) return;
+    if ((message.event === 'room-menu' ||
+        (message.event === 'runtime-info' || message.event === 'exit') && message.launchSerial !== undefined) &&
+        (!launchRequested || !snapshot.roomReturnSupported || message.launchSerial !== roomLaunchSerial)) return;
     if (message.event === 'first-frame' && (!launchRequested || snapshot.firstFrame ||
         snapshot.roomReturnSupported && message.launchSerial !== roomLaunchSerial)) return;
     const eventContext = Object.freeze({epoch: token.id, fileOnly: snapshot.fileOnly});
@@ -806,7 +813,7 @@ export function createRuntimeService(options: RuntimeServiceOptions) {
       // scan. Keep the first writer usable and warn before play in that case.
       const legacySaveRisk = token.runtimeVariant === 'multiplayer' && !!saveWriter && !saveWriter.nativeLock && !snapshot.fileOnly && !guardedSaves.has(token);
       update({ ready: true, legacySaveRisk, roomPreviewSupported: message.roomPreview === true,
-        roomReturnSupported: message.roomReturn === true }); settle('ready');
+        roomReturnSupported: message.roomReturn === true, matchLaunchSerial: message.matchLaunchSerial === true }); settle('ready');
     } else if (message.event === 'first-frame') {
       const preview = th128PreviewPrograms.has(token);
       const path = message.th128RoomPath;

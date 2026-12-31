@@ -381,13 +381,15 @@ export interface RuntimeCommandPayloads {
  * Runtime should prefer an existing event over inventing another event name.
  */
 export interface RuntimeEventPayloads {
-  ready: { saveRoot?: string; roomPreview?: boolean; roomReturn?: boolean; temporarySave?: boolean; temporarySaveVersion?: number };
+  ready: { saveRoot?: string; roomPreview?: boolean; roomReturn?: boolean; matchLaunchSerial?: boolean; temporarySave?: boolean; temporarySaveVersion?: number };
   transfer: { mode?: string; loaded?: number; total?: number; failed?: number; path?: string; [key: string]: unknown };
   "first-frame": {launchSerial?: number; th128RoomPath?: 'rtc' | 'relay' | 'spectator-relay'};
   "room-menu": {launchSerial?: number};
-  "runtime-info": { renderer?: string; architecture?: string; version?: string; [key: string]: unknown };
+  /** With ready.matchLaunchSerial, each match report echoes its originating launch. */
+  "runtime-info": { launchSerial?: number; renderer?: string; architecture?: string; version?: string; [key: string]: unknown };
   "frame-health": { fps?: number; maxGapMs?: number; frameMs?: number; p95Ms?: number; [key: string]: unknown };
-  exit: { code?: number; status?: string; [key: string]: unknown };
+  /** An untagged exit retires the document. A tagged exit belongs to one launch. */
+  exit: { launchSerial?: number; code?: number; status?: string; [key: string]: unknown };
   error: { message?: unknown; error?: unknown; [key: string]: unknown };
   "audio-health": { queuedMs?: number; minQueuedMs?: number; outputLatencyMs?: number; backend?: string; underruns?: number; robust?: boolean; [key: string]: unknown };
   "midi-fallback": Record<string, unknown>;
@@ -428,6 +430,10 @@ export type RuntimeEventMessage<E extends RuntimeProtocolEvent = RuntimeProtocol
   E extends RuntimeProtocolEvent
     ? RuntimeProtocolEnvelope & { event: E } & RuntimeEventPayloads[E]
     : never;
+
+export function runtimeMatch(message: RuntimeEventMessage<"runtime-info">): unknown {
+  return message.match || message.th09Match || message.th03Match || message.th075Match;
+}
 
 export type RuntimeLegacyEventMessage =
   RuntimeProtocolEnvelope & { event: RuntimeLegacyProtocolEvent } & Record<string, unknown>;

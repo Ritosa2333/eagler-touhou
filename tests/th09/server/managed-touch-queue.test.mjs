@@ -308,7 +308,7 @@ function openRuntime({epoch = 73, variant = 'multiplayer', holdModule = false, h
       nextSyncGate = gate;syncGates.push(gate);return gate;
     },
     hudReturn: () => hudReturn(), finish: () => {transport.active = false;transport.finished = true;},
-    frameTick, closeCallback: () => transport.callbacks.onClose,
+    frameTick, closeCallback: () => transport.callbacks.onClose, matchCallback: () => transport.callbacks.onMatch,
     remoteClose(reason = '') {
       assert.ok(transport);note('transport-onClose', {reason});
       transport.active = false;transport.disconnected = true;transport.callbacks.onClose(reason);
@@ -405,7 +405,8 @@ test('preview, launch and returning to the menu require distinct presentations',
   assert.deepEqual(frames(), []);
   runtime.frameTick(true);runtime.frameTick(true);
   assert.deepEqual(frames(), [10]);
-  const oldClose = runtime.closeCallback();
+  assert.equal(runtime.emitted.find(m => m.event === 'ready').matchLaunchSerial, true);
+  const oldClose = runtime.closeCallback(), oldMatch = runtime.matchCallback();
   const returned = runtime.send('return-room');
   await waitLoop(3);
   runtime.frameTick(false);
@@ -416,6 +417,9 @@ test('preview, launch and returning to the menu require distinct presentations',
   assert.equal(runtime.replies.get(returned).presented, true);
   assert.deepEqual(frames(), [10]);
   await launch(11);
+  oldMatch({start: 0, frames: 120, winner: 0});
+  runtime.matchCallback()({start: 0, frames: 120, winner: 1});
+  assert.deepEqual(runtime.emitted.filter(m => m.th09Match).map(m => [m.launchSerial, m.th09Match.winner]), [[10, 0], [11, 1]]);
   oldClose('old peer left');
   await runtime.checkpoint();
   runtime.frameTick(true);
