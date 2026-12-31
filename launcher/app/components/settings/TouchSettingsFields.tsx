@@ -5,6 +5,7 @@ import {FieldHelp} from '../../ui/field-help';
 import {ChoiceGroup,ChoiceItem} from '../../ui/choice-group';
 import {Slider} from '../../ui/slider';
 import {PRODUCT_GAMES} from '../../../src/contracts/product-catalog.mts';
+import {nativePracticeKeyGames} from '../../../src/launcher/touch-function-key.mts';
 import {useRef, useState, useSyncExternalStore} from 'react';
 import {isTouchFocusMode, isTouchMovementMode, touchMovementUsesJoystick} from '../../../src/launcher/game-preferences.mts';
 import type {GameSettingsModel} from '../../models/game-settings';
@@ -44,7 +45,7 @@ export function TouchSettingsFields({model, actions, onAdjustViewport, onResetVi
     <div className="touch-layout-setting-row"><label htmlFor="touchMovementMode">{t('touch.movement')}</label><MainSelect className="option-select" id="touchMovementMode" value={options.touchMovementMode} aria-label={t('touch.movement')} onChange={event => setMovement(event.target.value)}>
       <option value="touch" hidden={nativeActions}>{t('touch.movement.touch')}</option>
       <option value="touch-unlimited" hidden={nativeActions}>{t('touch.movement.unlimited')}</option>
-      <option value="joystick">{t('multiplayer.control.normal')}</option>
+      <option value="joystick">{t(state.gameId === 'th075' ? 'touch.movement.directionPad' : 'multiplayer.control.normal')}</option>
       <option value="joystick-free">{t('touch.movement.joystickFree')}</option>
     </MainSelect></div>
     <div className="touch-layout-setting-row" hidden={nativeActions || state.gameId === 'th01'}><label htmlFor="touchFocusMode">{t('touch.focusMethod')}</label><MainSelect className="option-select" id="touchFocusMode" value={options.touchFocusMode} aria-label={t('touch.focusMethod')} onChange={event => {if (isTouchFocusMode(event.target.value)) model.setOption('touchFocusMode', event.target.value);}}>
@@ -67,7 +68,8 @@ export function TouchSettingsFields({model, actions, onAdjustViewport, onResetVi
     </div>
     {!nativeActions && rowSwitch('doubleTapBombToggle', 'doubleTapBombEnabled', t('touch.doubleTapBomb'), t('touch.doubleTapBombHint'))}
     {rowSwitch('restartButtonToggle', 'restartButtonEnabled', 'R', t('touch.restartHint'))}
-    {state.gameId !== 'th02' && rowSwitch('thpracTouchControlsToggle', 'thpracTouchControlsEnabled', t('touch.thpracButtons'), t('touch.thpracButtonsHint'))}
+    {!nativePracticeKeyGames.has(state.gameId) && !state.context?.practiceKeyboardOnly &&
+      rowSwitch('thpracTouchControlsToggle', 'thpracTouchControlsEnabled', t('touch.thpracButtons'), t('touch.thpracButtonsHint'))}
     <div className="touch-layout-setting-row touch-layout-viewport-row">
       <div className="option-label-with-help"><span>{t('touch.viewportPosition')}</span><FieldHelp id="touchViewportHint" label={t('touch.viewportPosition')} option>{t('touch.viewportHint')}</FieldHelp></div>
       <div className="touch-layout-viewport-actions"><UiButton variant="outline" id="touchViewportAdjust" type="button" onClick={onAdjustViewport} aria-describedby="touchViewportHint">{t('touch.adjustViewport')}</UiButton><UiButton variant="outline" id="touchViewportReset" type="button" onClick={onResetViewport}>{t('action.reset')}</UiButton></div>

@@ -43,12 +43,12 @@ for (const preview of [false, true]) {
     try {
       const mount = resolve(root, 'nested');
       const guidePages = REACT_DOCUMENTS.filter(document => document.path.startsWith('/docs/multiplayer'));
-      const documents = [...flatFiles, ...(preview ? ['ui-review.html'] : []), 'uptime', 'u/account-profile-template', ...guidePages.map(page => page.path.slice(1))];
+      const documents = [...flatFiles, ...(preview ? ['ui-review.html'] : []), 'u/account-profile-template', ...guidePages.map(page => page.path.slice(1))];
       for (const path of documents) await prerender(mount, path);
       await writeFile(resolve(root, 'index.html'), 'unchanged fallback');
       await finalizeOriginalEntrypoints(root, '/nested/', preview);
       for (const file of flatFiles) assert.equal(await readFile(resolve(root, file), 'utf8'), html + file);
-      assert.equal(await readFile(resolve(root, 'uptime/index.html'), 'utf8'), html + 'uptime');
+      await assert.rejects(stat(resolve(root, 'uptime/index.html')), {code: 'ENOENT'});
       assert.equal(await readFile(resolve(root, 'profile-entry.html'), 'utf8'), html + 'u/account-profile-template');
       for (const page of guidePages) assert.equal(await readFile(resolve(root, page.file), 'utf8'), html + page.path.slice(1));
       assert.equal(await readFile(resolve(root, 'index.html'), 'utf8'), 'unchanged fallback');

@@ -5,7 +5,7 @@ import {createServer} from 'node:http';
 import {test} from 'node:test';
 import {fileURLToPath} from 'node:url';
 import {normalizeRoomName} from '../../../common/contracts/room-name.mjs';
-import {createRoomNameReviewer} from '../src/room-name-review.mjs';
+import {createRoomNameReviewer} from '../../../common/server/nicknames/room-name-review.mjs';
 
 test('room name length is ten visible characters and review has its own policy', async () => {
   const ten = '弹'.repeat(10);

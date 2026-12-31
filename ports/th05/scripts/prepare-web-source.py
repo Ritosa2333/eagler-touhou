@@ -30,7 +30,8 @@ def stage(root, out):
             return m[1]+name.encode()+m[3]
         data=re.sub(rb'(^\s*#\s*include\s*")([^"\r\n]+)(")',include,data,flags=re.M)
         data=tokens.sub(convert,data)
-        target=out/rel;target.parent.mkdir(parents=True,exist_ok=True);target.write_bytes(data)
+        target=out/rel;target.parent.mkdir(parents=True,exist_ok=True)
+        if not target.exists() or target.read_bytes()!=data:target.write_bytes(data)
     print('Staged',len(files),'source files')
 if __name__=='__main__':
     parser=argparse.ArgumentParser();parser.add_argument('--out',type=Path,required=True);args=parser.parse_args()

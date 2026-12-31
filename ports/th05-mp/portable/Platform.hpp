@@ -75,6 +75,7 @@ template<size_t N> void strcat_s(char (&out)[N],const char* value){strncat(out,v
 int GetPrivateProfileIntA(const char*,const char*,int,const char*);
 BOOL WritePrivateProfileStringA(const char*,const char*,const char*,const char*);
 namespace th5w { class C2DImage; namespace web {
+void ClearTouchMotion();
 void TouchMotion(float& x,float& y,float speed);
 void SetKey(int key,bool down); void ClearKeys(); void SampleKeys(BYTE* scans); void SampleUIKeys();
 bool ReplayViewer();

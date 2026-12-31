@@ -14,6 +14,7 @@ from playwright.sync_api import sync_playwright
 
 ROOT = Path(__file__).resolve().parents[1]
 HOST_ROOT, RELAY_SCRIPT = require_host_relay()
+RESULT_SCREEN_STATE_WRITING_HIGHSCORE_NAME = 9
 
 
 def free_port() -> int:
@@ -59,6 +60,8 @@ def runtime_snapshot(page, target_frame: int = 300):
           const key = String(target);
           return {
             launched: !!globalThis.__th06SmokeLaunched,
+            roomReturns: globalThis.__th06RoomReturns || [],
+            roomPreview: !!runtime?.Module?.eaglerRoomPreview && !!runtime.Module._eagler_room_preview_ready(),
             hostFailure: String(globalThis.__th06SmokeFailure || ''),
             active: !!runtime?.__eaglerNetplayLanActive,
             frame: Number(runtime?.__eaglerNetplayLanFrame || 0),
@@ -255,6 +258,7 @@ def run_smoke(
     transient_disconnect_cycle: bool = False,
     quit_cycle: bool = False,
     ending_cycle: bool = False,
+    return_from_result: bool = False,
     replay_playback_cycle: bool = False,
     replay_playback_target: int = 300,
     cpu_throttle_rate: int = 1,
@@ -273,12 +277,13 @@ def run_smoke(
     relay_port = free_port()
     while relay_port == http_port:
         relay_port = free_port()
-    room = f"th06-smoke-{player_count}p-{'relay' if force_relay else 'rtc'}-{int(time.time() * 1000)}"
+    room = f"th06mp-smoke-{player_count}p-{'relay' if force_relay else 'rtc'}-{int(time.time() * 1000)}"
     env = os.environ.copy()
     for key in list(env):
         if key.startswith("EAGLER_NETPLAY_") or key.startswith("TH07_"):
             env.pop(key)
     env.update({
+        "EAGLER_NETPLAY_GAMEPLAY_RELAY_FALLBACK": "1" if force_relay else "0",
         "EAGLER_NETPLAY_RELAY_HOST": "127.0.0.1",
         "EAGLER_NETPLAY_RELAY_PORT": str(relay_port),
         "EAGLER_NETPLAY_RTC_TIMEOUT_MS": "4500",
@@ -370,7 +375,7 @@ def run_smoke(
                 host_url = (
                     f"http://127.0.0.1:{http_port}/tests/netplay-browser-host.html"
                     f"?player={index}&players={player_count}&relay={relay_url}"
-                    f"&frames={target_frame}"
+                    f"&relayFallback={int(force_relay)}&frames={target_frame}"
                     f"&input={input_mode}"
                     f"&scripted={'1' if scripted_input else '0'}"
                     f"&stress={'1' if scripted_stress_input else '0'}"
@@ -451,9 +456,24 @@ def run_smoke(
                     perf_start_frames = [value["frame"] for value in snapshots]
                     for page in pages:
                         page.evaluate("globalThis.__th06SmokeRafGaps = []")
+                if return_from_result and ending_cycle and all(
+                    value["resultEntered"] and value["resultState"] == RESULT_SCREEN_STATE_WRITING_HIGHSCORE_NAME
+                    for value in snapshots
+                ):
+                    for page in pages:
+                        page.evaluate("() => __th06SmokeSend('return-room')")
+                        title = runtime_snapshot(page)
+                        if not title["roomPreview"] or not title["resultCompleted"] or title["resultState"] != -1:
+                            raise RuntimeError(f"Room title still owns the previous result: {title}")
+                    for page in pages:
+                        page.evaluate("() => __th06SmokeSend('launch', {launchSerial: 52})")
+                    ending_cycle = False
+                    continue
                 if ending_cycle:
                     now = time.time()
                     for index, (page, value) in enumerate(zip(pages, snapshots)):
+                        if value["roomReturns"] and (not value["resultCompleted"] or replay_playback_cycle):
+                            raise RuntimeError(f"Unexpected return during Ending, Result or Replay: {value}")
                         if value["endingEntered"] and not value["endingCompleted"]:
                             if now - ending_last_pulse[index] >= 0.15:
                                 pulse_runtime_key(page, "z", "KeyZ")
@@ -485,7 +505,7 @@ def run_smoke(
                                 pulse_runtime_key(page, "z", "KeyZ")
                                 replay_menu_last_pulse[index] = time.time()
                             continue
-                        if not value["resultEntered"] or value["replaySaved"]:
+                        if return_from_result or not value["resultEntered"] or value["replaySaved"]:
                             continue
                         state = value["resultState"]
                         if state != result_last_state[index]:
@@ -495,7 +515,7 @@ def run_smoke(
                             if state != 13:
                                 replay_name_pulses[index] = 0
                         elapsed = now - result_state_since[index]
-                        if state == 9 and elapsed >= 0.75 and result_last_pulse[index] == 0.0:
+                        if state == RESULT_SCREEN_STATE_WRITING_HIGHSCORE_NAME and elapsed >= 0.75 and result_last_pulse[index] == 0.0:
                             # High-score keyboard -> real Stats screen.
                             pulse_runtime_key(page, "Escape", "Escape")
                             result_last_pulse[index] = time.time()
@@ -658,6 +678,7 @@ def run_smoke(
                     active_seen[index] and value["generation"] >= 1 and not value["active"] and
                     value["endingEntered"] and value["endingCompleted"] and
                     value["resultEntered"] and value["resultCompleted"] and
+                    (replay_playback_cycle or value["roomReturns"] == [51] and value["roomPreview"]) and
                     value["replaySaved"] and
                     (
                         not replay_playback_cycle or
@@ -701,6 +722,11 @@ def run_smoke(
                 raise RuntimeError(f"page failure: {failures}")
             if any(value["hostFailure"] or value["failed"] for value in snapshots):
                 raise RuntimeError(f"runtime failure: {snapshots}")
+            if return_from_result and any(
+                not value["active"] or value["resultState"] != -1 or value["roomReturns"]
+                for value in snapshots
+            ):
+                raise RuntimeError(f"Result survived the next room launch: {snapshots}")
             if report_backlog:
                 print(
                     "TH06 browser netplay backlog: "
@@ -750,6 +776,7 @@ def run_smoke(
                     active_seen[index] and value["generation"] >= 1 and not value["active"] and
                     value["endingEntered"] and value["endingCompleted"] and
                     value["resultEntered"] and value["resultCompleted"] and
+                    (replay_playback_cycle or value["roomReturns"] == [51] and value["roomPreview"]) and
                     value["replaySaved"] and value["replaySavedPath"].endswith(".rpyx") and
                     value["replaySavedStoragePath"].startswith("/savesth06-multiplayer/replay/") and
                     value["replaySavedStoragePath"].endswith(".rpyx")
@@ -1790,6 +1817,8 @@ if __name__ == "__main__":
             scripted_stress_input=True,
             quit_cycle=True,
         )
+    elif mode == "resultreturn2":
+        run_smoke(2, True, ending_cycle=True, return_from_result=True)
     elif mode == "ending2":
         run_smoke(
             2,
@@ -1850,4 +1879,4 @@ if __name__ == "__main__":
             shared_font=False,
         )
     else:
-        raise SystemExit("usage: netplay-browser-smoke.py [relay2|rtc2|repair2|rtcmove2|rtctouch2|routeskew2|relay3|contribution3|rtc3|routeskew3|rollback2|singlemove2|singletouch2|scripted2|stress2|elimination2|elimination3|coop2|pause2|pause3|restart2|restart3|loss2|loss3|frame0drop2|frame0drop3|predlimit2|predlimit3|backlog2|backlog3|loadout2|retry2|retry3|recovery2|recovery3|transient2|transient3|quit2|quit3|ending2|ending3|replay2|replay3|replayrollback2]")
+        raise SystemExit("usage: netplay-browser-smoke.py [relay2|rtc2|repair2|rtcmove2|rtctouch2|routeskew2|relay3|contribution3|rtc3|routeskew3|rollback2|singlemove2|singletouch2|scripted2|stress2|elimination2|elimination3|coop2|pause2|pause3|restart2|restart3|loss2|loss3|frame0drop2|frame0drop3|predlimit2|predlimit3|backlog2|backlog3|loadout2|retry2|retry3|recovery2|recovery3|transient2|transient3|quit2|quit3|ending2|ending3|resultreturn2|replay2|replay3|replayrollback2]")

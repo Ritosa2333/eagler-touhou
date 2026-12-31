@@ -48,7 +48,26 @@ int Guard(const std::function<void()>& operation){try{operation();return 1;}catc
 }
 extern "C" {
 EMSCRIPTEN_KEEPALIVE int th05_initialize(){if(game)return 0;failed=false;return Guard([]{game=std::make_unique<th5w::CGame>();game->Run();if(!game->m_pCurScheme)throw std::runtime_error("TH05 initialization failed");});}
-EMSCRIPTEN_KEEPALIVE int th05_tick(int render){if(!game||failed||!game->m_pCurScheme)return 0;return Guard([render]{using namespace th5w;if(render){web::graphics::BeginFrame();practice::BeginFrame();}original::BeginTimingFrame();lastStep=practice::AdvancedOpen()?0:game->m_pCurScheme->Step();if(render){game->m_pCurScheme->Draw();practice::DrawStatus();practice::EndFrame();++renderVersion;}original::RenderTiming(false);++ticks;++logicVersion;
+EMSCRIPTEN_KEEPALIVE int th05_motion(double fraction,int redraw){
+ const int phase=int(std::clamp(fraction,0.,1.)*256+.5);
+ if(!th5w::web::graphics::MotionPhase(phase,redraw!=0))return 0;
+ ++renderVersion;
+ return 1;
+}
+EMSCRIPTEN_KEEPALIVE int th05_tick(int render){
+ if(!game||failed||!game->m_pCurScheme)return 0;
+ return Guard([render]{
+ using namespace th5w;
+ // Rollback and spectator checkpoints must not depend on one peer's clock.
+ const bool measure=coop::Run().count==1 && !game->m_globalVar.m_bReplayMode && !original::DemoActive();
+ const double start=measure?emscripten_get_now():0;
+ if(render){web::graphics::BeginFrame();practice::BeginFrame();}
+ original::BeginTimingFrame();
+ lastStep=practice::AdvancedOpen()?0:game->m_pCurScheme->Step();
+ web::ClearTouchMotion();
+ if(render){game->m_pCurScheme->Draw();practice::DrawStatus();practice::EndFrame();++renderVersion;}
+ original::RenderTiming(measure && emscripten_get_now()-start>=original::FrameDelay()*1000./56.423);
+ ++ticks;++logicVersion;
  if(lastStep&&coop::Run().count>1&&game->m_curSchemeID==4){
   auto& run=coop::Run();auto& g=CGame::GVar();static_cast<CStage*>(game->m_pCurScheme)->PersistCoop();
   if((lastStep==STAGE_END_CLEAR&&g.m_playStage<5)||lastStep==STAGE_END_RESTART){
@@ -104,6 +123,7 @@ extern "C" {
 EMSCRIPTEN_KEEPALIVE int th05_coop_start_stock(int count,int local,int difficulty,int seed,int c0,int c1,int c2,int challenge,int localVisibility,int spares,int bombs){
  if(!game||count<2||count>3||local<0||local>=count||difficulty<0||difficulty>4||c0<0||c0>3||c1<0||c1>3||c2<0||c2>3||spares<0||spares>5||bombs<0||bombs>3)return 0;
  return Guard([=]{using namespace th5w;
+  web::graphics::BeginMotion(false);
   delete game->m_pCurScheme;game->m_pCurScheme=nullptr;original::StopDemo();coop::Reset();auto& run=coop::Run();
   run.count=count;run.challenge=challenge!=0;run.localVisibility=localVisibility!=0;run.local=local;run.difficulty=difficulty;run.seed=seed;run.characters[0]=c0;run.characters[1]=c1;run.characters[2]=c2;
   run.initialSpares=spares;run.initialBombs=bombs;
@@ -124,7 +144,21 @@ EMSCRIPTEN_KEEPALIVE int th05_coop_finished(){return th5w::coop::Run().finished;
 EMSCRIPTEN_KEEPALIVE int th05_sample_buttons(){return game?th5w::PhysicalKeys():0;}
 }
 
-extern "C" EMSCRIPTEN_KEEPALIVE int th05_coop_draw(){if(!game||!game->m_pCurScheme)return 0;return Guard([]{th5w::web::graphics::BeginFrame();th5w::practice::BeginFrame();game->m_pCurScheme->Draw();th5w::practice::EndFrame();if(coopDrawTick!=logicVersion){++renderVersion;coopDrawTick=logicVersion;}});}
+extern "C" EMSCRIPTEN_KEEPALIVE int th05_coop_draw(){
+ if(!game||!game->m_pCurScheme)return 0;
+ return Guard([]{
+  using namespace th5w;
+  auto* stage=game->m_curSchemeID==4?static_cast<CStage*>(game->m_pCurScheme):nullptr;
+  web::graphics::BeginFrame();
+  practice::BeginFrame();
+  web::graphics::BeginMotion(stage && stage->MotionAllowed() && CGame::GVar().m_smoothMotion &&
+                             logicVersion!=coopDrawTick);
+  game->m_pCurScheme->Draw();
+  practice::EndFrame();
+  web::graphics::EndMotion();
+  if(coopDrawTick!=logicVersion){++renderVersion;coopDrawTick=logicVersion;}
+ });
+}
 
 extern "C" EMSCRIPTEN_KEEPALIVE unsigned int th05_coop_checksum(){if(!game||game->m_curSchemeID!=4||th5w::coop::Run().count<2)return 0;return static_cast<th5w::CStage*>(game->m_pCurScheme)->CoopChecksum();}
 

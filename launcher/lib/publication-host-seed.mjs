@@ -1,5 +1,18 @@
 import { PRODUCT_CONTENT } from "./content-definition.mjs";
 import { HOST_PROTOCOL, PRODUCT_GAMES } from "./contracts/product-catalog.mjs";
+import { isLegacyTh13Publication } from "./contracts/site-manifest.mjs";
+
+export function publishedTh13Languages(host, inventory) {
+  const game = host.games.th13;
+  if (!isLegacyTh13Publication(host) || game.languages?.length ||
+      game.languageOptions?.length !== 1 || game.languageOptions[0].id !== "ja") return [];
+  const sha256 = "e6517b4255949f4115da2bb92bd620f785a63d6cd9e1e0e85714c422f2b7919b";
+  const url = `games/th13/language/lang_zh-hans-${sha256.slice(0, 16)}.zip`;
+  const entry = inventory?.["/" + url];
+  if (entry?.sha256 !== sha256 || entry.bytes !== 9013003) return [];
+  return [{id: "lang_zh-hans", title: "中文（简体）",
+    pack: {url, bytes: entry.bytes, sha256, files: 109, runtimeVersion: "independent"}}];
+}
 
 // The original external th16 package was published with Japanese only.
 // Never replace a later package or widen a self-host's language selection.
@@ -26,26 +39,19 @@ export function publishedTh16Languages(host, baseReleaseId) {
   }));
 }
 
-export function addPublishedTh128Languages(host) {
+export function addPublishedTh128Languages(host, packs = host.games.th128?.th128LanguagePacks) {
   const game = host.games.th128;
   if (!game || host.shared.resourceMode !== "external") {
     throw new Error("TH12.8 published languages require a TH12.8 entry on an External site");
   }
+  if (!packs?.normal?.ja) throw new Error("TH12.8 published languages require a configured Japanese base pack");
   return {
     ...host,
     games: {
       ...host.games,
       th128: {
         ...game,
-        th128LanguagePacks: {
-          ...game.th128LanguagePacks,
-          normal: {
-            ja: "games/th128/languages/268a47f24c1c151c/language.package.json",
-            ...game.th128LanguagePacks?.normal,
-            "lang_zh-hans": "games/th128/languages/90fbb4cc9708c0e3/language.package.json",
-            lang_en: "games/th128/languages/f568ab43cdf3dee3/language.package.json",
-          },
-        },
+        th128LanguagePacks: packs,
       },
     },
   };

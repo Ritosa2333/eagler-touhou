@@ -1,4 +1,5 @@
 import {coopFingerprint,TH128_COOP_FRAME_LIMIT as MAX_FRAMES} from './coop-rules.mjs';
+import {packInput,frameInput,motionOf} from './coop-input.mjs';
 const LOOKAHEAD=60,OLD_WINDOW=60;
 const bounded=(n,a,b)=>Number.isSafeInteger(n)&&n>=a&&n<=b;
 const supported=n=>bounded(n,0,0xffff)&&!(n&~763);
@@ -21,13 +22,16 @@ export async function createCoopLockstep({rules,localSeat,engine,send,onConfirme
  }
  function receive(msg,sender){guard();if(!bounded(sender,0,n-1)||sender===localSeat||msg?.schema!==wire.schema||msg.key!==key||msg.epoch!==epoch||msg.seat!==sender)throw Error('Wrong co-op identity or sender seat');
   if(msg.kind==='ready'){readySeats.add(sender);return;}
-  if(msg.kind!=='input'||!readySeats.has(sender)||!bounded(msg.frame,Math.max(delay,committed-OLD_WINDOW),Math.min(MAX_FRAMES-1,next+LOOKAHEAD+delay))||!supported(msg.keys))throw Error('Unexpected co-op input');put(msg.frame,sender,msg.keys);
+  if(msg.kind!=='input'||!readySeats.has(sender)||!bounded(msg.frame,Math.max(delay,committed-OLD_WINDOW),Math.min(MAX_FRAMES-1,next+LOOKAHEAD+delay))||!supported(msg.keys))throw Error('Unexpected co-op input');
+  put(msg.frame,sender,packInput(msg.keys,msg.motion));
  }
- function sample(keys){guard();if(!supported(keys))throw Error('Invalid sampled co-op keys');if(readySeats.size!==n)return false;
+ function sample(value){guard();const keys=typeof value==='number'?value:value?.held,packed=packInput(keys,value?.motion);
+  if(readySeats.size!==n)return false;
   const f=next+delay;if(f>=MAX_FRAMES)return false;if(received.get(f)?.[localSeat]!=null)return false;
-  const packet={...wire,kind:'input',frame:f,keys};put(f,localSeat,keys);try{send(packet);}catch(e){poison=true;throw e;}return true;
+  const packet={...wire,kind:'input',frame:f,keys,...(packed!==keys?{motion:motionOf(packed)}:{})};
+  put(f,localSeat,packed);try{send(packet);}catch(e){poison=true;throw e;}return true;
  }
- function row(frame,keys,prev){return Object.freeze({frame,inputs:Object.freeze(keys.map((held,player)=>Object.freeze({player,held,pressed:held&~prev[player],released:prev[player]&~held,predicted:false})))});}
+ function row(frame,keys,prev){return Object.freeze({frame,inputs:Object.freeze(keys.map((value,player)=>frameInput(value,prev[player],player)))});}
  function simulate(f,prev,speculative){const keys=controls(f,prev),r=row(f,keys,prev),token=speculative?engine.checkpoint():null;
   let effects;try{effects=engine.step(r);}catch(e){if(token!==null)engine.release(token);throw e;}pending.set(f,{keys,r,token,effects});return keys;
  }

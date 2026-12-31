@@ -1,5 +1,5 @@
 import {competitionForProduct,normalizeMatch} from '../../../common/contracts/competition.mjs';
-import {PC98_INITIAL_STOCK,isPc98StockProduct,validPc98InitialSpares,validPc98InitialBombs} from '../../src/launcher/pc98-initial-stock.mts';
+import {PC98_INITIAL_STOCK,defaultPc98Bombs,pc98BombsForDifficulty,isPc98StockProduct,validPc98InitialSpares,validPc98InitialBombs} from '../../src/launcher/pc98-initial-stock.mts';
 import {validTh128FreezeMotivationMultiplier} from '../../src/launcher/th128-freeze-motivation.mts';
 import {relayFailureDetail} from './network-failure';
 import {AccountRequestError, accountRequest} from './account-client';
@@ -221,8 +221,12 @@ export function createMultiplayerRoom(ports: MultiplayerRoomPorts) {
   function spectatorFollowsRestart() {
     return launchedSpectatorSerial > 0 && room?.restartFrom === launchedSpectatorSerial;
   }
+  function canStartSpectator() {
+    return !ports.isLaunched() ||
+      (ports.canReuseRuntime?.() === true && ports.runtime?.()?.getSnapshot().runtimeVariant === 'normal');
+  }
   function retrySpectatorAdmission() {
-    if (spectatorRetryTimer !== null || ports.isLaunched() && !spectatorFollowsRestart()) return;
+    if (spectatorRetryTimer !== null || !canStartSpectator() && !spectatorFollowsRestart()) return;
     const ownedEpoch = epoch;
     spectatorRetryTimer = later(() => {
       spectatorRetryTimer = null;
@@ -486,6 +490,13 @@ export function createMultiplayerRoom(ports: MultiplayerRoomPorts) {
         Math.floor((ports.random?.() ?? Math.random()) * 250),
     );
   }
+  function roomStock(difficulty: number, stock?: Pick<MultiplayerRoomState,'initialSpares'|'initialBombs'>) {
+    if (!product || (product !== 'th05mp' && !isPc98StockProduct(product))) return {};
+    return {
+      initialSpares: stock?.initialSpares ?? (product === 'th05mp' ? TH05_INITIAL_STOCK : PC98_INITIAL_STOCK).spares,
+      initialBombs: stock?.initialBombs ?? (product === 'th05mp' ? TH05_INITIAL_STOCK.bombs : defaultPc98Bombs(product,difficulty)),
+    };
+  }
   function sendSettings() {
     if (!room || state.seat !== 0) return;
     send({
@@ -493,7 +504,7 @@ export function createMultiplayerRoom(ports: MultiplayerRoomPorts) {
       playerCount: room.playerCount,
       difficulty: room.difficulty,
       ...(product==='th19mp'?{th19Rules:[...(room.th19Rules??TH19_VERSUS_RULES)]}:{}),
-        ...((product==='th05mp'||isPc98StockProduct(product))?{initialSpares:room.initialSpares??(isPc98StockProduct(product)?PC98_INITIAL_STOCK:TH05_INITIAL_STOCK).spares,initialBombs:room.initialBombs??(isPc98StockProduct(product)?PC98_INITIAL_STOCK:TH05_INITIAL_STOCK).bombs}:{}),
+      ...roomStock(room.difficulty,room),
       visibility: room.visibility || 'public',
       disableCheatMovement: !!room.disableCheatMovement,
       ...(product === 'th09mp' ? {disableLocalChargePriority:!!room.disableLocalChargePriority, reworkPoFV:room.reworkPoFV === true} : {}),
@@ -540,7 +551,7 @@ export function createMultiplayerRoom(ports: MultiplayerRoomPorts) {
       ...(product==='th128mp'?{randomCirnoPalette:normalized.randomCirnoPalette,freezeMotivationMultiplier:normalized.freezeMotivationMultiplier}:{}),
       challengeKeepBullets: normalized.challengeKeepBullets,
       ...(product==='th19mp'?{th19Rules:[...(normalized.th19Rules??TH19_VERSUS_RULES)]}:{}),
-      ...((product==='th05mp'||isPc98StockProduct(product))?{initialSpares:normalized.initialSpares??(isPc98StockProduct(product)?PC98_INITIAL_STOCK:TH05_INITIAL_STOCK).spares,initialBombs:normalized.initialBombs??(isPc98StockProduct(product)?PC98_INITIAL_STOCK:TH05_INITIAL_STOCK).bombs}:{}),
+      ...roomStock(normalized.difficulty,normalized),
       ...(product === 'th09mp' ? {disableLocalChargePriority:normalized.disableLocalChargePriority ?? true, reworkPoFV:normalized.reworkPoFV === true} : {}),
       ...(product === 'th03mp' ? {disableFocus:normalized.disableFocus !== false,showHitboxes:normalized.showHitboxes===true} : product === 'th02mp' ? {disableFocus:normalized.disableFocus === true,rapidFire:normalized.rapidFire !== false} : {}),
       ...(product === 'th01mp' ? {ballCount:normalized.ballCount ?? 2} : {}),
@@ -741,7 +752,7 @@ export function createMultiplayerRoom(ports: MultiplayerRoomPorts) {
           if(receipt)send({type:'competition-replay-saved',game:message.game,receipt});
         }).catch(()=>{});return;
       }
-      if (['quick-chat','free-chat','chat-history','chat-retract','chat-status','chat-result','th09-rating','competition-rating'].includes(String(message.type))) {
+      if (['quick-chat','free-chat','chat-history','competition-history','chat-retract','chat-status','chat-result','th09-rating','competition-rating'].includes(String(message.type))) {
         ports.quickChat?.receive(message);
         if ((message.type === 'th09-rating'||message.type==='competition-rating') && typeof window !== 'undefined') {
           const game=ratingGameForProduct(product);if(game)window.dispatchEvent(new Event(ratingSettled(game)));
@@ -831,7 +842,7 @@ export function createMultiplayerRoom(ports: MultiplayerRoomPorts) {
         state.startSerial = Math.max(state.startSerial, Number(message.serial) || 0);
         publish();
         if (state.spectatorRequested && room?.restartFrom) queueRestart(state.startSerial);
-        else if (state.spectatorRequested && !ports.isLaunched()) void launch();
+        else if (state.spectatorRequested && canStartSpectator()) void launch();
       } else if (message.type === 'spectator-waiting') {
         applySnapshot(message.room);
         if (room?.spectatorTimeline && state.spectatorRequested) retrySpectatorAdmission();
@@ -972,6 +983,9 @@ export function createMultiplayerRoom(ports: MultiplayerRoomPorts) {
     const created = state.fromDirectory && intent === 'create';
     initialRoomName = created ? saved?.initialRoomName : undefined;
     const requestedCount = invite.p;
+    const difficulty = saved?.room.difficulty ?? (created
+      ? Math.max(0, Math.min(config.difficulties.length - 1, Math.trunc(invite.d ?? (product === 'th03mp' ? 3 : 0))))
+      : product === 'th03mp' ? 3 : Math.min(1, config.difficulties.length - 1));
     room = {
       code,
       playerCount:
@@ -979,11 +993,7 @@ export function createMultiplayerRoom(ports: MultiplayerRoomPorts) {
         (created && config.playerCounts.includes(requestedCount as 2 | 3)
           ? (requestedCount as 2 | 3)
           : config.playerCounts[0]),
-      difficulty:
-        saved?.room.difficulty ??
-        (created
-          ? Math.max(0, Math.min(config.difficulties.length - 1, Math.trunc(invite.d ?? (product === 'th03mp' ? 3 : 0))))
-          : product === 'th03mp' ? 3 : Math.min(1, config.difficulties.length - 1)),
+      difficulty,
       created: created || !!saved?.room.created,
       visibility: saved?.room.visibility ?? (invite.v === 'private' ? 'private' : 'public'),
       disableCheatMovement: saved?.room.disableCheatMovement ?? invite.c === true,
@@ -993,7 +1003,7 @@ export function createMultiplayerRoom(ports: MultiplayerRoomPorts) {
       ...(product === 'th01mp' ? {ballCount:saved?.room.ballCount ?? 2} : {}),
       chapterThreshold: saved?.room.chapterThreshold,
       ...(product==='th19mp'?{th19Rules:[...(saved?.room.th19Rules??TH19_VERSUS_RULES)]}:{}),
-      ...((product==='th05mp'||isPc98StockProduct(product))?{initialSpares:saved?.room.initialSpares??(isPc98StockProduct(product)?PC98_INITIAL_STOCK:TH05_INITIAL_STOCK).spares,initialBombs:saved?.room.initialBombs??(isPc98StockProduct(product)?PC98_INITIAL_STOCK:TH05_INITIAL_STOCK).bombs}:{}),
+      ...roomStock(difficulty,saved?.room),
       challengeMode: saved?.room.challengeMode ?? false,
       challengeKeepBullets: saved?.room.challengeKeepBullets,
       prankMode: false,
@@ -1304,14 +1314,21 @@ export function createMultiplayerRoom(ports: MultiplayerRoomPorts) {
       room.playerCount = playerCount;
       if (state.seat != null && state.seat >= playerCount) state.seat = null;
     }
-    if (patch.difficulty !== undefined) room.difficulty = difficulty;
+    if (patch.difficulty !== undefined) {
+      if (product && isPc98StockProduct(product))
+        room.initialBombs = patch.initialBombs ?? pc98BombsForDifficulty(product,difficulty,room);
+      room.difficulty = difficulty;
+    }
     send({
       type: 'settings',
       playerCount,
       difficulty,
       ...(chapterThreshold !== undefined ? { chapterThreshold } : {}),
       ...(product==='th19mp'?{th19Rules:[...(patch.th19Rules??room.th19Rules??TH19_VERSUS_RULES)]}:{}),
-      ...((product==='th05mp'||isPc98StockProduct(product))?{initialSpares:patch.initialSpares??room.initialSpares??(isPc98StockProduct(product)?PC98_INITIAL_STOCK:TH05_INITIAL_STOCK).spares,initialBombs:patch.initialBombs??room.initialBombs??(isPc98StockProduct(product)?PC98_INITIAL_STOCK:TH05_INITIAL_STOCK).bombs}:{}),
+      ...roomStock(difficulty,{
+        initialSpares:patch.initialSpares??room.initialSpares,
+        initialBombs:patch.initialBombs??room.initialBombs,
+      }),
       visibility: patch.visibility ?? room.visibility ?? 'public',
       disableCheatMovement: patch.disableCheatMovement ?? !!room.disableCheatMovement,
       ...(patch.unrated !== undefined ? {unrated: patch.unrated} : {}),
@@ -1457,7 +1474,7 @@ export function createMultiplayerRoom(ports: MultiplayerRoomPorts) {
         seed: Number.parseInt(room.code, 10) & 0xffff,
         difficulty: Math.max(0, Math.min(config.difficulties.length - 1, room.difficulty)),
         ...(product==='th19mp'?{th19Rules:[...(room.th19Rules??TH19_VERSUS_RULES)]}:{}),
-        ...((product==='th05mp'||isPc98StockProduct(product))?{initialSpares:room.initialSpares??(isPc98StockProduct(product)?PC98_INITIAL_STOCK:TH05_INITIAL_STOCK).spares,initialBombs:room.initialBombs??(isPc98StockProduct(product)?PC98_INITIAL_STOCK:TH05_INITIAL_STOCK).bombs}:{}),
+        ...roomStock(room.difficulty,room),
         ...(config.inputTiming ? { inputDelay: Number(room.inputDelay) || 0, adonisMode: Number(room.adonisMode) || 0 } : {}),
         ...(config.inputTiming?.measuredStartup
           ? {
@@ -1477,7 +1494,7 @@ export function createMultiplayerRoom(ports: MultiplayerRoomPorts) {
         spectatorCount: Math.max(0, Number(room.spectatorCount) || 0),
         spectatorTimeline: room.spectatorTimeline === true,
         ...(product === 'th03mp' ? {disableFocus:room.disableFocus!==false,showHitboxes:room.showHitboxes===true} : product === 'th02mp' ? {disableFocus:room.disableFocus===true,rapidFire:room.rapidFire !== false} : {}),
-        ...(product === 'th02mp' && room.disableCheatMovement ? {disableCheatMovement:true} : {}),
+        ...(isPc98StockProduct(product) && room.disableCheatMovement ? {disableCheatMovement:true} : {}),
         ...(product === 'th01mp' ? {ballCount:room.ballCount ?? 2} : {}),
         ...(product === 'th09mp' ? {
           disableLocalChargePriority:room.disableLocalChargePriority !== false,
@@ -1661,7 +1678,7 @@ export function createMultiplayerRoom(ports: MultiplayerRoomPorts) {
     void prepareResources().then(() => {
       if (!owned.isCurrent() || !spectatorSerial || resourceRetrySpectatorSerial !== spectatorSerial ||
           state.startSerial !== spectatorSerial || !state.spectatorRequested || state.seat != null ||
-          room?.phase === 'lobby' || state.preparation?.status !== 'ready' || state.launchBusy || ports.isLaunched()) return;
+          room?.phase === 'lobby' || state.preparation?.status !== 'ready' || state.launchBusy || !canStartSpectator()) return;
       resourceRetrySpectatorSerial = 0;
       void launch();
     });
@@ -1822,7 +1839,7 @@ export function createMultiplayerRoom(ports: MultiplayerRoomPorts) {
       !state.spectatorRequested ||
       !state.connected ||
       room.phase === 'lobby' ||
-      ports.isLaunched() && !spectatorFollowsRestart() ||
+      !canStartSpectator() && !spectatorFollowsRestart() ||
       state.launchBusy ||
       state.startSerial <= launchedSpectatorSerial ||
       state.startSerial <= spectatorResumeSerial

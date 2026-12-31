@@ -36,6 +36,7 @@
 #include <vector>
 
 #if defined(__EMSCRIPTEN__) || defined(TH16_HAS_SDL)
+#include <eagler/audio/SdlPlaybackQueue.hpp>
 #include <SDL3/SDL.h>
 #define TH16_AUDIO_SDL 1
 #endif
@@ -323,7 +324,6 @@ struct AudioDevice::Impl {
     bool engine_ready = false;
     bool ready = false;
     bool suspended = false;
-    bool refill = true;
     bool music_on = true;
     float music_speed = 1.f, music_pitch = 1.f;
     i32 music_base = 0;          // 最近一次 0x4711f0 的 base（关/开音乐时按它重算增益）
@@ -336,14 +336,14 @@ struct AudioDevice::Impl {
     SfxOutput sfx;
     StreamOutput music;
 #ifdef TH16_AUDIO_SDL
-    SDL_AudioStream* sdl_stream = nullptr;
+    eagler::audio::SdlPlaybackQueue playback;
 #endif
 
     ~Impl() {
         stream.close();
         for (auto& v : voices) v.reset();
 #ifdef TH16_AUDIO_SDL
-        if (sdl_stream != nullptr) SDL_DestroyAudioStream(sdl_stream);
+        playback.close();
 #endif
         if (engine_ready) ma_engine_uninit(&engine);
     }
@@ -383,11 +383,9 @@ bool AudioDevice::initialize(Archive& archive, bool device) {
     a.engine_ready = true;
 
 #ifdef TH16_AUDIO_SDL
-    if (device) {
-        SDL_SetHint(SDL_HINT_AUDIO_DEVICE_SAMPLE_FRAMES, "1024");
-        const SDL_AudioSpec spec{SDL_AUDIO_F32, int(kMixChannels), int(kMixRate)};
-        if (SDL_InitSubSystem(SDL_INIT_AUDIO)) a.sdl_stream = SDL_OpenAudioDeviceStream(SDL_AUDIO_DEVICE_DEFAULT_PLAYBACK, &spec, nullptr, nullptr);
-        if (a.sdl_stream == nullptr) { error = std::string("audio: ") + SDL_GetError(); return false; }
+    if (device && !a.playback.open(kMixRate)) {
+        error = std::string("audio: ") + SDL_GetError();
+        return false;
     }
 #else
     (void)device;
@@ -430,7 +428,7 @@ bool AudioDevice::initialize(Archive& archive, bool device) {
         a.voices[size_t(v)] = std::move(voice);
     }
 #ifdef TH16_AUDIO_SDL
-    if (a.sdl_stream != nullptr) SDL_ResumeAudioStreamDevice(a.sdl_stream);
+    a.playback.set_paused(false);
 #endif
     a.ready = true;
     error.clear();
@@ -564,9 +562,10 @@ bool AudioDevice::music_enabled() const { return impl->music_on; }
 
 u32 AudioDevice::queued_frames() const {
 #ifdef TH16_AUDIO_SDL
-    if (impl->sdl_stream != nullptr) return u32(std::max(0, SDL_GetAudioStreamQueued(impl->sdl_stream)) / i32(sizeof(float) * kMixChannels));
-#endif
+    return impl->playback.queued_frames();
+#else
     return 0;
+#endif
 }
 
 u32 AudioDevice::take_min_queued_frames() {
@@ -579,7 +578,7 @@ std::string AudioDevice::status() const {
     const Impl& a = *impl;
     i32 queued = -1;
 #ifdef TH16_AUDIO_SDL
-    if (a.sdl_stream != nullptr) queued = std::max(0, SDL_GetAudioStreamQueued(a.sdl_stream)) / i32(sizeof(float) * kMixChannels);
+    if (a.playback.is_open()) queued = a.playback.queued_frames();
 #endif
     char line[256];
     std::snprintf(line, sizeof(line), "ready=%d stream=%d queued=%d mixed=%llu mix_fail=%u music=%d/%d/%llu cur=%s q=%zu err=%s",
@@ -603,22 +602,9 @@ bool AudioDevice::mix(float* stereo, u32 frames) {
 void AudioDevice::pump() {
 #ifdef TH16_AUDIO_SDL
     Impl& a = *impl;
-    if (!a.ready || a.sdl_stream == nullptr || a.suspended) return;
-    // 队列保持在 2048..3072 帧之间（约 46..70 ms），每帧最多补三块
-    constexpr i32 kLow = 2048, kHigh = 3072, kChunk = 1024;
-    i32 queued = std::max(0, SDL_GetAudioStreamQueued(a.sdl_stream)) / i32(sizeof(float) * kMixChannels);
-    a.min_queued = std::min(a.min_queued, u32(queued));
-    if (!a.refill && queued < kLow) a.refill = true;
-    if (!a.refill) return;
-    if (queued >= kHigh) { a.refill = false; return; }
-    float pcm[kChunk * kMixChannels];
-    for (int n = 0; n < 3 && queued < kHigh; ++n) {
-        const i32 frames = std::min(kChunk, kHigh - queued);
-        if (!mix(pcm, u32(frames))) return;
-        if (!SDL_PutAudioStreamData(a.sdl_stream, pcm, int(frames * sizeof(float) * kMixChannels))) return;
-        queued += frames;
-    }
-    if (queued >= kHigh) a.refill = false;
+    if (!a.ready || !a.playback.is_open() || a.suspended) return;
+    const auto result = a.playback.pump([this](float* pcm, int frames) { return mix(pcm, u32(frames)); });
+    a.min_queued = std::min(a.min_queued, u32(result.queued_before));
 #endif
 }
 
@@ -628,10 +614,7 @@ void AudioDevice::suspend(bool value) {
     a.suspended = value;
     web_sfx::suspend(value);
 #ifdef TH16_AUDIO_SDL
-    if (a.sdl_stream != nullptr) {
-        if (value) SDL_PauseAudioStreamDevice(a.sdl_stream);
-        else SDL_ResumeAudioStreamDevice(a.sdl_stream);
-    }
+    a.playback.set_paused(value);
 #endif
 }
 

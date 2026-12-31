@@ -2,6 +2,7 @@ import type {SiteManifestShared} from '../contracts/site-manifest.mts';
 
 export type RelayAttempt = {host: string; reason: 'timeout' | 'connection'};
 export interface RelayEntrySocket {
+  readonly managesConnectTimeout?: true;
   readonly failedAttempts?: readonly RelayAttempt[];
   readonly readyState: number;
   send(data: string): void;
@@ -38,6 +39,9 @@ export function createRelayEntryRouting(options: {
     const candidate = selected.get(primary);
     const preferred = candidate && bases.includes(candidate) ? candidate : primary;
     const candidates = [...new Set([preferred, ...bases])];
+    // Keep the same total budget when the previously working fallback goes first.
+    const quickMs = 2000, fullMs = 8000;
+    const deadline = performance.now() + quickMs * (candidates.length - 1) + fullMs;
     const output = new EventTarget();
     const failedAttempts: RelayAttempt[] = [];
     let socket: WebSocket | null = null, state = 0, attempt = 0;
@@ -69,7 +73,9 @@ export function createRelayEntryRouting(options: {
       };
       try {next = options.createSocket(url.href); socket = next;}
       catch {failed(); return;}
-      timer = setTimeout(() => failed('timeout'), options.connectTimeoutMs ?? 2000);
+      const allowSlowUpgrade = attempt === candidates.length || (base === preferred && preferred !== primary);
+      const timeout = options.connectTimeoutMs ?? Math.min(allowSlowUpgrade ? fullMs : quickMs, deadline - performance.now());
+      timer = setTimeout(() => failed('timeout'), timeout);
       next.addEventListener('open', () => {
         if (generation !== id || state !== 0) return;
         clear(); state = 1; failedAttempts.length = 0; selected.set(primary, base);
@@ -90,6 +96,7 @@ export function createRelayEntryRouting(options: {
       });
     }
     const routed = Object.assign(output, {
+      managesConnectTimeout: true as const,
       get failedAttempts() {return failedAttempts;},
       send(data: string) {
         if (state !== 1 || !socket) throw new DOMException('Relay is not open', 'InvalidStateError');

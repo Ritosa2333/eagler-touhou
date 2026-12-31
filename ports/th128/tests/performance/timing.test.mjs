@@ -79,6 +79,19 @@ test('DISPLAY-08 the 60 Hz limiter changes presentation only, not logic', () => 
   assert.ok(presented >= 597 && presented <= 603, 'limiting to the logic rate presents once per logic step');
 });
 
+test('live play preserves an isolated hitch, but replay never synthesizes ticks across discontinuities', () => {
+  const clock=new FrameStepper();
+  clock.advance(0,true,true);
+  const steps=[249,266,283,300,317,334].map(now=>clock.advance(now,true,true).steps);
+  assert.equal(steps.reduce((a,b)=>a+b,0),20);
+  assert.equal(clock.advance(700,true,true).steps,0);
+  assert.equal(clock.advance(1100,true,false).steps,0);
+  assert.equal(clock.advance(1500,true,false).steps,0);
+  assert.equal(clock.advance(1900,true,true).steps,0);
+  clock.reset();
+  assert.equal(clock.advance(2400,true,true).steps,0);
+  assert.equal(clock.advance(2700,true,true).steps,0);
+});
 test('stall and pause boundaries keep the accumulator in range', () => {
   const clock = new FrameStepper();
   assert.deepEqual(clock.advance(T0, true), { steps: 0, stalled: false });

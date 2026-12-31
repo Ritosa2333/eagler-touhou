@@ -33,7 +33,7 @@ public:
 	void Draw(float drawX,float drawY,float fadeInScale=1.0,float drawScale=1.0,bool bUseAlpha=true,
 			  bool coordIsUpperLeft=true, bool bDepthTest=false,float drawDepth=0.0);
 	void DrawColorScaled(float drawX,float drawY,float colorScaleR,float colorScaleG,
-						 float colorScaleB,bool coordIsUpperLeft=true);
+						 float colorScaleB,bool coordIsUpperLeft=true,float opacity=1.0f);
 	void DrawWhiteMask(float drawX,float drawY,bool coordIsUpperLeft=true);
 
 protected:

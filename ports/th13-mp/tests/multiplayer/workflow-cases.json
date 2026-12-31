@@ -365,7 +365,9 @@
         "tests/multiplayer/native/m3_items_test.cpp"
       ],
       "tests": [
-        "shared_pickup_once"
+        "shared_pickup_once",
+        "personal_power_routing",
+        "spirit_tracks_second_seat_through_trance_exit"
       ]
     },
     {

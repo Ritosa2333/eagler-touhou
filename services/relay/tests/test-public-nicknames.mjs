@@ -3,11 +3,11 @@ import assert from 'node:assert/strict';
 import {mkdtempSync, rmSync} from 'node:fs';
 import {tmpdir} from 'node:os';
 import {join, resolve, sep} from 'node:path';
-import {createPublicNicknames} from '../src/public-nicknames.mjs';
-import {createCompletionReviewer, createDeepSeekNicknameReviewer} from '../src/nickname-review.mjs';
+import {createPublicNicknames} from '../../../common/server/nicknames/public-nicknames.mjs';
+import {createCompletionReviewer, createDeepSeekNicknameReviewer} from '../../../common/server/nicknames/nickname-review.mjs';
 import {DatabaseSync} from 'node:sqlite';
-import {PUBLIC_NICKNAME_POLICY} from '../src/nickname-policy.mjs';
-import {createNicknameRequestGuard, nicknameAddressScope} from '../src/nickname-request-guard.mjs';
+import {PUBLIC_NICKNAME_POLICY} from '../../../common/server/nicknames/nickname-policy.mjs';
+import {createNicknameRequestGuard, nicknameAddressScope} from '../../../common/server/nicknames/nickname-request-guard.mjs';
 
 const DAY=86400000, id=n=>'anonymous_member_'+n, ip=n=>'203.0.113.'+n;
 test('durable queue acknowledges immediately, survives restart and retries outages without spending user attempts',async()=>{

@@ -176,6 +176,7 @@ public:
 protected:
 	bool m_bLogo;
 	int m_logoFrame;
+	void FinishLogo();
 	int StepLogo();
 	void DrawLogo();
 
@@ -254,6 +255,7 @@ public:
 
 public:
 	practice::PhaseTimeout GetPhaseTimeout() const;
+ practice::PhaseTimeout PhaseTiming() const;
  void DrawPracticeInfo();
  int LockTimerFrames() const {return m_lockTimer;}
  void RequestFastRetry();
@@ -263,6 +265,7 @@ public:
  CChara* BrowserPlayer() const {return m_pChara;}
  bool BrowserMenu() const {return m_bPaused||m_bContinueScr;}
  bool BrowserDialogue() const;
+ bool MotionAllowed() const;
 protected:
 	void DownloadVarFromGlobal();
 	void UploadVarToGlobal();

@@ -18,12 +18,12 @@ bool GameBattle::setup_coop(const std::array<Th14CoopLoadout,3>& loadouts,u32 se
     coop_seats=seats;coop_viewer=viewer;coop_challenge=challenge;coop_observer=observer;
     coop_keep_bullets_on_miss=keep_bullets_on_miss;
     if(!hud.layout_coop(seats,challenge))return unavailable("TH14 multiplayer HUD setup");
-    player->shots.coop_draw_file=20;
-    player->motion.th14_coop_draw_tag=20;
+    player->shots.coop_draw_file=th14_coop_player_tag;
+    player->motion.th14_coop_draw_tag=th14_coop_player_tag;
     // The local seat already has options when cooperative setup takes over.
     for(const auto& option:player->motion.options)
         for(const auto id:{option.animation,option.auxiliary})
-            if(auto* vm=animations.find(id))vm->reserved_3a0=20;
+            if(auto* vm=animations.find(id))vm->reserved_3a0=th14_coop_player_tag;
     if(challenge){economy.lives=0;economy.life_fragments=0;economy.th14_bomb_fragments=0;}
     economy.th14_initial_bombs=challenge?0:std::max(0,economy.th14_bombs-1);
     economy.th14_bombs=economy.th14_initial_bombs;
@@ -41,8 +41,8 @@ bool GameBattle::setup_coop(const std::array<Th14CoopLoadout,3>& loadouts,u32 se
         stock.power=std::clamp(economy.power,0,stock.max_power);
         mate->player=std::make_unique<PlayerFrame>(mate->shot,mate->animation,resources.core.bullet,animations,stock,*this,9,6);
         auto& p=*mate->player;
-        p.shots.coop_draw_file=u16(20+seat);
-        p.motion.th14_coop_draw_tag=u8(20+seat);
+        p.shots.coop_draw_file=u16(th14_coop_player_tag+seat);
+        p.motion.th14_coop_draw_tag=u8(th14_coop_player_tag+seat);
         p.input=player_input;p.input.movement.character=character;p.input.movement.subtype=subtype;
         mate->bomb=std::make_unique<BombController>(animations,mate->animation,p,*this,9,&resources.core.text);
         mate->bomb->selection=character*2+subtype;
@@ -374,9 +374,8 @@ bool GameBattle::draw_coop_players(AnmRenderer& renderer){
     return true;
 }
 bool GameBattle::player_effect(Vec3 p,i32 script){
-    auto* vm=animations.create(resources.core.effect,script,8,u32(-1),false,false,&p);
-    if(vm&&coop_seats>1&&(script==27||script==28))vm->reserved_3a0=coop_miss_draw_tag+coop_actor;
-    return vm!=nullptr;
+    const u16 tag=coop_seats>1&&(script==27||script==28)?u16(th14_coop_effect_tag+coop_actor):0;
+    return animations.create(resources.core.effect,script,8,u32(-1),false,false,&p,nullptr,nullptr,false,nullptr,0,tag)!=nullptr;
 }
 u8 GameBattle::coop_sprite_opacity(const void* context,const AnmVm& vm){
     const auto& battle=*static_cast<const GameBattle*>(context);
@@ -394,10 +393,13 @@ u8 GameBattle::coop_sprite_opacity(const void* context,const AnmVm& vm){
     };
     // The tags are set on the ANM roots, including effects retiring after Shift release.
     const auto tag=root->reserved_3a0;
-    if(tag>=coop_miss_draw_tag&&tag<coop_miss_draw_tag+battle.coop_seats)
-        return tag-coop_miss_draw_tag==battle.coop_viewer?255:64;
+    if(th14_is_coop_effect(tag,battle.coop_seats)){
+        if(tag==th14_coop_effect_tag+battle.coop_viewer)return 255;
+        // Several full-field circles overlap during a miss or shield break.
+        return vm.drawing_mode()==16?16:64;
+    }
     if(tag>=24&&tag<24+battle.coop_seats)return tag==24+battle.coop_viewer?255:0;
-    if(tag>=20&&tag<20+battle.coop_seats)return opacity(tag-20);
+    if(tag>=th14_coop_player_tag&&tag<th14_coop_player_tag+battle.coop_seats)return opacity(tag-th14_coop_player_tag);
     for(u32 seat=0;seat<battle.coop_seats;++seat)
         if(root==&battle.pilot(seat).motion.body)return opacity(seat);
     return 255;

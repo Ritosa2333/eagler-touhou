@@ -26,7 +26,7 @@ std::optional<HitFeedbackPlan> planHitFeedback(const HitFeedbackInput& input,
             if(input.enemyFlags&0x81000000u){
                 if(!input.phaseFlags)return std::nullopt;
                 const bool active=(*input.phaseFlags&1u)!=0;
-                if(!(active&&(*input.phaseFlags&0x10u))&&input.lifeWord500c<(active?200:900))identifier=36;
+                if(!(active&&(*input.phaseFlags&0x10u))&&input.phaseRemaining<(active?200:900))identifier=36;
             }
         }
         next.sound=identifier;return next;
@@ -35,7 +35,7 @@ std::optional<HitFeedbackPlan> planHitFeedback(const HitFeedbackInput& input,
     if(input.enemyFlags&0x81000000u){
         if(!input.phaseFlags)return std::nullopt;
         const bool active=(*input.phaseFlags&1u)!=0;
-        if(!(active&&(*input.phaseFlags&0x10u))&&input.lifeWord500c<(active?100:500)){
+        if(!(active&&(*input.phaseFlags&0x10u))&&input.phaseRemaining<(active?100:500)){
             next.primaryFlags=(next.primaryFlags&~0x20000u)|0x10000u;next.primaryColor=0xff0000ffu;
         }
     }

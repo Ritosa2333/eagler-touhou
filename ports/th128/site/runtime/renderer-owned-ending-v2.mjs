@@ -612,7 +612,15 @@ export class WebGlRenderer {
           [graphics.FRAGMENT_SHADER,`#version 300 es
           precision highp float;uniform sampler2D image;uniform vec3 fogColor;
           in vec2 coordinate;in vec4 color;in float fog;out vec4 fragment;
-          void main(){fragment=texture(image,coordinate)*color;if(fragment.a<1.0/255.0)discard;fragment.rgb=mix(fragment.rgb,fogColor,clamp(fog,0.0,1.0));}`]]){
+          void main(){
+            vec2 offset=vec2(1.0)-mod(gl_FragCoord.xy,2.0);
+            // Recover screen-linear UV/w and 1/w before moving to the logical pixel center.
+            vec3 value=vec3(coordinate,1.0)*gl_FragCoord.w;
+            vec3 center=value+dFdx(value)*offset.x+dFdy(value)*offset.y;
+            fragment=texture(image,center.xy/center.z)*color;
+            if(fragment.a<1.0/255.0)discard;
+            fragment.rgb=mix(fragment.rgb,fogColor,clamp(fog,0.0,1.0));
+          }`]]){
           const shader=graphics.createShader(kind);shaders.push(shader);graphics.shaderSource(shader,source);graphics.compileShader(shader);
           if(!graphics.getShaderParameter(shader,graphics.COMPILE_STATUS))throw new Error(graphics.getShaderInfoLog(shader));
           graphics.attachShader(program,shader);
@@ -655,7 +663,9 @@ export class WebGlRenderer {
     }
     if(needed)graphics.bufferData(graphics.ARRAY_BUFFER,this.stageVertices.subarray(0,needed),graphics.STREAM_DRAW);
     for(const group of groups){
-      this.material(group.blend);graphics.depthMask(group.blend===0);
+      this.material(group.blend);
+      // Multiply layers such as terrain shading occlude later light beams.
+      graphics.depthMask(group.blend===0||group.blend===2);
       graphics.uniform3fv(this.stageFog,group.fog);
       graphics.bindTexture(graphics.TEXTURE_2D,group.texture.texture);
       graphics.drawArrays(graphics.TRIANGLES,group.start,group.count);
@@ -1108,10 +1118,17 @@ export class WebGlRenderer {
         &&record.u===0&&record.v===0&&record.uvScaleX===1&&record.uvScaleY===1&&!texture.dynamic
         &&Math.abs(Math.abs(record.u1-record.u0)*texture.width-record.width)<1e-5
         &&Math.abs(Math.abs(record.v1-record.v0)*texture.height-record.height)<1e-5;
-      const point = Boolean(record.flags2 & 4)||unitHudTexels;
       const staticAtlas=!geometry&&((record.bank===5&&record.entry===0&&record.sprite>=0&&record.sprite<=56)||(record.bank===11&&record.entry===0))
         &&record.u===0&&record.v===0&&record.uvScaleX===1&&record.uvScaleY===1;
-      const spriteClamp=staticAtlas
+      // A native menu glyph mapped one-to-one at integer coordinates already
+      // samples within its atlas cell. Different cells can share one draw call.
+      const nativeMenuGlyph=nativeMenu&&staticAtlas&&record.bank===11&&record.mode===1
+        &&record.anchorX===1&&record.anchorY===1&&record.rotation===0&&record.sx===1&&record.sy===1
+        &&Number.isInteger(record.x)&&Number.isInteger(record.y)
+        &&Number.isInteger(record.u0*texture.width)&&Number.isInteger(record.v0*texture.height)
+        &&(record.u1-record.u0)*texture.width===record.width&&(record.v1-record.v0)*texture.height===record.height;
+      const point = Boolean(record.flags2 & 4)||unitHudTexels||nativeMenuGlyph;
+      const spriteClamp=staticAtlas&&!nativeMenuGlyph
         ?[Math.min(record.u0,record.u1)+.5/texture.width,Math.min(record.v0,record.v1)+.5/texture.height,Math.max(record.u0,record.u1)-.5/texture.width,Math.max(record.v0,record.v1)-.5/texture.height]
         :unboundedSpriteClamp;
       const verticalClamp=texture.balloon&&record.script>=138&&record.script<=155

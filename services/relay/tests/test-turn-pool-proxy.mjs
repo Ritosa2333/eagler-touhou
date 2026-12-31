@@ -9,7 +9,7 @@ import {test} from 'node:test';
 import {WebSocket, WebSocketServer} from 'ws';
 import {startProxy} from '../deploy/turn-pool-proxy.mjs';
 
-test('TURN pool augments ordinary WebRTC and leaves Swarm ICE policy intact', async () => {
+test('proxy ignores stale local pools and preserves overseas and Swarm ICE policy', async () => {
   const directory = await mkdtemp(join(tmpdir(), 'eagler-relay-pool-'));
   const poolFile = join(directory, 'pool.json');
   const swarm = {urls:['turn:swarm.test:3478'], username:'swarm', credential:'fixture'};
@@ -78,27 +78,19 @@ test('TURN pool augments ordinary WebRTC and leaves Swarm ICE policy intact', as
     assert.deepEqual(await ice('swarm-standby'), [swarm]);
     assert.deepEqual(await ice('direct-standby'), [stun]);
     assert.deepEqual(await ice('direct-primary'), [stun]);
-    assert.deepEqual(urls(await ice('first-party')), [...stun.urls,...ordinary.urls,backup]);
+    assert.deepEqual(urls(await ice('first-party')), [...stun.urls,...ordinary.urls]);
     assert.equal(brokerCalls,0);
-    assert.deepEqual(urls(await ice('turn-standby')), [...cloudflare.urls,...ordinary.urls,backup]);
+    assert.deepEqual(urls(await ice('turn-standby')), [...cloudflare.urls,...ordinary.urls]);
     const recovery = await peers('recovery');
     assert.deepEqual(recovery.iceServers, [stun,swarm]);
-    assert.deepEqual(urls(recovery.fallbackIceServers), [...cloudflare.urls,...stun.urls,...ordinary.urls,backup]);
+    assert.deepEqual(urls(recovery.fallbackIceServers), [...cloudflare.urls,...stun.urls,...ordinary.urls]);
     assert.deepEqual(urls(await ice('ordinary')),
-      [...cloudflare.urls,...stun.urls,...ordinary.urls,backup]);
+      [...cloudflare.urls,...stun.urls,...ordinary.urls]);
     assert.equal(brokerCalls,3);
 
-    await writeFile(poolFile, JSON.stringify({urls:[backup], sharedSecret:'fixture'}));
-    assert.deepEqual(urls(await ice('ordinary', '1')),
-      [...stun.urls,...ordinary.urls,backup]);
+    assert.deepEqual(await ice('ordinary', '1'), [stun,ordinary]);
     assert.deepEqual((await peers('lobby', '1')).roomProbe.iceServers,[stun,ordinary]);
     assert.equal(brokerCalls,3);
-
-    await rm(poolFile);
-    assert.deepEqual(await ice('ordinary'), [cloudflare,stun,ordinary]);
-    await writeFile(poolFile, '{');
-    assert.deepEqual(await ice('ordinary'), [cloudflare,stun,ordinary]);
-    assert.equal(brokerCalls,5);
   } finally {
     await Promise.all([proxy,upstream,broker].map(server => new Promise(resolve => server.close(resolve))));
     await rm(directory,{recursive:true,force:true});

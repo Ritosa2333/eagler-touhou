@@ -33,7 +33,7 @@
 
 typedef unsigned int uint32_t;
 typedef unsigned char uint8_t;
-#ifndef __EMSCRIPTEN__
+#if !defined(__EMSCRIPTEN__) && !defined(TH05_PORTABLE)
 typedef int int_least16_t;
 #endif
 

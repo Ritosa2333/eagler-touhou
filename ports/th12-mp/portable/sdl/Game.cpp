@@ -102,6 +102,7 @@ bool Game::boot(){
 }
 // Upstream clearKeys: no input carries over a scene change as a new press.
 void Game::clear_keys(){
+    pending_bomb=0;
     if(menus)menus->clear_keys(previous_ui);if(session)session->previous=previous_ui&0x2ff;
 }
 void Game::save_profile(){

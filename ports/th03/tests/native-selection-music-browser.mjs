@@ -43,13 +43,15 @@ try {
    const errors=[],music=createNativeMusic({source,readTrack:id=>engine.FS.readFile('/content/YUME1.DAT/'+id.toUpperCase()+'.M'),onError:e=>errors.push(e.message)});
    music.unlock(context);engine._th03_classic_external_music(1);
    if(engine._th03_classic_create_versus()!==1)throw Error('native versus create failed');
+   const score=engine.FS.readFile('/user/YUME.NEW.NEM');
+   const unlocked=score.length===7812&&String.fromCharCode(...score.slice(0,8))==='T3NEM001'&&(score[31]&1)===1;
    const before=Array.from(engine.HEAPU8.slice(engine._th03_classic_audio_commands(),engine._th03_classic_audio_commands()+engine._th03_classic_audio_command_count()*4));
    bootToSelection(engine,music);
    const until=performance.now()+10000;while(!music.playing&&performance.now()<until&&!errors.length)await new Promise(r=>setTimeout(r,50));
-   result.push({source,before,scene:engine._th03_classic_scene(),track:music.track,playing:music.playing,errors});
+   result.push({source,before,scene:engine._th03_classic_scene(),track:music.track,playing:music.playing,errors,unlocked});
    music.stop();engine._th03_classic_destroy();
   }
   await context.close();return result;
  });
- for(const item of results){assert.equal(item.scene,3);assert.equal(item.track,'select');assert.equal(item.playing,true,JSON.stringify(item));assert.deepEqual(item.errors,[]);assert(item.before.length>0);console.log('PASS native selection music',item.source,item.before);}
+ for(const item of results){assert(item.unlocked,'web all-unlock is stored in the native score file');assert.equal(item.scene,3);assert.equal(item.track,'select');assert.equal(item.playing,true,JSON.stringify(item));assert.deepEqual(item.errors,[]);assert(item.before.length>0);console.log('PASS native selection music',item.source,item.before);}
 }finally{await browser.close();await new Promise(resolve=>server.close(resolve));}

@@ -11,7 +11,7 @@ async function checkCommunityDialog(page, title, labels) {
   await page.waitForSelector('#mastheadMenuPanel', {hidden:true});
   assert.equal(await page.$eval('#communityTitle', heading => heading.textContent),title);
   assert.deepEqual(await page.$$eval(communityDialog + ' a', links => links.map(link => [link.textContent, link.href, link.target])), [
-    ['Discord', 'https://discord.gg/HwVz9ZTSF', '_blank'],
+    ['Discord', 'https://discord.gg/D9HnWx4t86', '_blank'],
     [labels[0], 'https://qm.qq.com/q/XFO8KoiegU', '_blank'],
     [labels[1], 'https://qm.qq.com/q/eeUrxIltug', '_blank'],
   ]);
@@ -56,8 +56,9 @@ try {
     const url = new URL(item.href);
     return url.origin === location.origin ? url.pathname : url.href;
   }));
-  const helpItems = ['https://feedback.touhouonline.com/','firstUseNoticeOpen','/faq.html','/docs/multiplayer'];
-  assert.deepEqual((await readHelpItems(masthead)).slice(0,4),helpItems);
+  const desktopHelp = await readHelpItems(masthead);
+  assert.match(desktopHelp[0], /^https:\/\/feedback\.[a-z0-9.-]+\/$/);
+  assert.deepEqual(desktopHelp.slice(1,4), ['firstUseNoticeOpen','/faq.html','/docs/multiplayer']);
   await masthead.keyboard.press('Escape');
   await masthead.waitForFunction(() => document.activeElement.id === 'mastheadHelpToggle');
   await masthead.click('#mastheadMenuToggle[aria-label="その他"]');
@@ -88,7 +89,7 @@ try {
     }), 'Help keeps a 44px touch target without overlapping search');
     await page.tap('#mastheadHelpToggle');
     await page.waitForSelector(helpPanel,{visible:true});
-    assert.deepEqual((await readHelpItems(page)).slice(0,4),helpItems);
+    assert.deepEqual((await readHelpItems(page)).slice(0,4),desktopHelp.slice(0,4));
     assert.ok(await page.$eval(helpPanel, menu => {
       const {left,right} = menu.getBoundingClientRect();
       return left >= 0 && right <= innerWidth;

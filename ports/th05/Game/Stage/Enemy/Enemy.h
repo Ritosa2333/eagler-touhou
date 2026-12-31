@@ -27,7 +27,7 @@ typedef struct strENEMY{
 	float deltaAngle;
 	unsigned char nImage;
 	unsigned char imgChangeInterval;
-	//unsigned char idx30;
+	unsigned char animationCel;
 	unsigned char canLeave;			//bit 0 for horizontal leave, bit 4 for vertical leave
 	unsigned char dropItemType;
 	bool hitThisFrame;
@@ -78,10 +78,11 @@ protected:
 		pEnemy->lastY=pEnemy->curY;
 		pEnemy->curX+=pEnemy->velX;
 		pEnemy->curY+=pEnemy->velY;
-		if ((pEnemy->canLeave&1)&&(pEnemy->curX<-256.0f||pEnemy->curX>=400.0f*16.0f))
+		if (((pEnemy->canLeave&1)&&(pEnemy->curX<-256.0f||pEnemy->curX>=400.0f*16.0f)) ||
+			((pEnemy->canLeave&0x10)&&(pEnemy->curY<-256.0f||pEnemy->curY>=384.0f*16.0f))) {
+			original::EnemyGone(false);
 			return true;
-		if ((pEnemy->canLeave&0x10)&&(pEnemy->curY<-256.0f||pEnemy->curY>=384.0f*16.0f))
-			return true;
+		}
 		return false;
 	}
 

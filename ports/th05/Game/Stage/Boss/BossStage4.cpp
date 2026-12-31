@@ -52,7 +52,7 @@ int CBossStage4::GetDmgAndTestCrash2(float dmgAreaHalfWidth,float dmgAreaHalfHei
 	if (dmg!=0)
 		m_pStage->m_bPlaySound[soundIdx]=true;
 
-	if (m_pStage->m_pChara->TestCrash(m_curX,m_curY,16.0f*16.0f,16.0f*16.0f))
+	if (m_pStage->m_pChara->TestCrash(m_curX,m_curY,16.0f*16.0f,16.0f*16.0f,this))
 		m_pStage->m_pChara->m_bMiss=true;
 
 	return dmg;
@@ -170,13 +170,14 @@ void CBossStage4::DeathSequenceVerStage4()
 	}
 	if (m_curPhase==0xfe)
 	{
-		if (m_curPhaseFrame%16==0)
+		const bool native=original::SequenceEnabled();
+		if (native) original::BossSlowdown();
+		const int interval=native?8:16;
+		if (m_curPhaseFrame%interval==0)
 		{
-			if (m_whichDie==0)
-				m_curImage++;
-			else
-				m_2curImage++;
-			if (m_curPhaseFrame>=128)
+			int& image=m_whichDie==0?m_curImage:m_2curImage;
+			++image;
+			if (m_curPhaseFrame>=8*interval)
 			{
 				m_curPhase++;
 				m_curPhaseFrame=0;
@@ -195,7 +196,7 @@ void CBossStage4::DeathSequenceVerStage4()
 			int idx=pPackFile->GetChildFileIndex(tx2File);
 			unsigned char *pContent=pPackFile->GetChildFileContentPointer(idx);
 			int offset=*(unsigned short *)(pContent+CGame::GVar().m_playChara*2);
-			m_pStage->m_pDialogue->SetDialogueScript(pContent+offset);
+			m_pStage->m_pDialogue->SetDialogueScript(pContent,offset,tx2File[4]-'0');
 			m_pStage->m_pDialogue->Run();
 			return;
 		}
@@ -369,7 +370,7 @@ int CBossStage4::MaiShootType1()
 	{
 		float color[]={m_pStage->m_pStageRes->m_palette[8*3]/255.0f,m_pStage->m_pStageRes->m_palette[8*3+1]/255.0f,
 					   m_pStage->m_pStageRes->m_palette[8*3+2]/255.0f};
-		float angle=m_pStage->m_pChara->AngleToChara(m_curX,m_curY);
+		float angle=m_pStage->m_pChara->AngleToChara(m_curX,m_curY,original::ContactEnabled());
 		m_pStage->m_pLaser->AddLaserFixed(0,m_curX,m_curY,color,8,angle);
 	}
 	if (m_curPhaseFrame==80)
@@ -378,14 +379,14 @@ int CBossStage4::MaiShootType1()
 		// MAIN.EXE sub_1A775: every 4 frames inside [80,144), every 8 frames outside.
 		if (!((m_curPhaseFrame<80||m_curPhaseFrame>=144)&&m_curPhaseFrame%8!=0))
 		{
-			int deltaAngle=(int)(m_pStage->m_pLaser->LaserAngle(0)-m_pStage->m_pChara->AngleToChara(m_curX,m_curY));
+			int deltaAngle=(int)(m_pStage->m_pLaser->LaserAngle(0)-m_pStage->m_pChara->AngleToChara(m_curX,m_curY,original::ContactEnabled()));
 			while(deltaAngle<0)
 				deltaAngle+=256;
 			while(deltaAngle>=256)
 				deltaAngle-=256;
 			if (deltaAngle!=0)
 			{
-				if (deltaAngle>=128)
+				if (deltaAngle>128 || (deltaAngle==128&&!original::TargetingEnabled()))
 					m_pStage->m_pLaser->LaserAngle(0)+=1;
 				else
 					m_pStage->m_pLaser->LaserAngle(0)-=1;
@@ -832,7 +833,7 @@ void CBossStage4::Step()
 	m_pStage->m_bHomingEnemyExist=true;
 	m_pStage->m_homingEnemyX=m_curX;
 	m_pStage->m_homingEnemyY=m_curY;
-	if (m_2curY>m_curY)
+	if (m_2curY>m_curY || (m_2curY==m_curY&&original::TargetingEnabled()))
 	{
 		m_pStage->m_homingEnemyX=m_2curX;
 		m_pStage->m_homingEnemyY=m_2curY;
@@ -871,18 +872,19 @@ void CBossStage4::DrawBossImage(int imgIdx,float x,float y,bool bHit)
 
 void CBossStage4::DrawBoss()
 {
-	if (m_curPhase==0xfe)
+    const auto second=web::graphics::Track(&m_2curX,m_2curX,m_2curY);
+    if (m_curPhase==0xfe)
 	{
 		if (m_whichDie==0)
 		{
 			C2DImage *pImg=m_pStage->m_pStageRes->m_patternArray.GetImagePtr(m_curImage);
 			m_pStage->m_pStageRes->DrawStageObjectImage(pImg,m_curX,m_curY);
-			DrawBossImage(m_2curImage+16,m_2curX,m_2curY,m_b2HitThisFrame);
+			{ web::graphics::Motion partner(second); DrawBossImage(m_2curImage+16,m_2curX,m_2curY,m_b2HitThisFrame); }
 		}
 		else
 		{
 			C2DImage *pImg=m_pStage->m_pStageRes->m_patternArray.GetImagePtr(m_2curImage);
-			m_pStage->m_pStageRes->DrawStageObjectImage(pImg,m_2curX,m_2curY);
+			{ web::graphics::Motion partner(second); m_pStage->m_pStageRes->DrawStageObjectImage(pImg,m_2curX,m_2curY); }
 			DrawBossImage(m_curImage,m_curX,m_curY,m_bHitThisFrame);
 		}
 	}
@@ -891,7 +893,7 @@ void CBossStage4::DrawBoss()
 		if(m_curPhase<=0xfd||m_whichDie==1)
 			DrawBossImage(m_curImage,m_curX,m_curY,m_bHitThisFrame);
 		if(m_curPhase<=0xfd||m_whichDie==0)
-			DrawBossImage(m_2curImage+16,m_2curX,m_2curY,m_b2HitThisFrame);
+			{ web::graphics::Motion partner(second); DrawBossImage(m_2curImage+16,m_2curX,m_2curY,m_b2HitThisFrame); }
 	}
 }
 

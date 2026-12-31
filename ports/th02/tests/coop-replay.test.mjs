@@ -1,7 +1,7 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import {decodeReplay,encodeReplay,tickMs} from '../web/coop-replay.mjs';
-import {packTouch} from '../web/touch-input.js';
+import {packTouch} from '../../../common/browser/pc98-native/touch-input.js';
 
 function header(players=2,stage=0){
     return {game:'02',players,version:3,spectatorInputOnly:true,tickMs,

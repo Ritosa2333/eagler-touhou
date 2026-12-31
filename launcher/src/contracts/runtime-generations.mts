@@ -85,6 +85,13 @@ export function runtimeGenerationBase(root: string, generation: string): string 
 export function runtimeGenerationEntry(root: string, generation: RuntimeGeneration): string {
   return runtimeGenerationBase(root, generation.generation) + generation.entry;
 }
+// Migrated TH03 DATA no longer supplies FONT.ROM. Both entry points need
+// the generation that ships its own font and encoding map.
+export function supportsRuntimeData(root: string, descriptor?: RuntimeGeneration): boolean {
+  if (root !== 'runtime/th03/' && root !== 'runtime/th03/multiplayer/') return true;
+  return !!descriptor && descriptor.files.some(file => file.path === 'fonts/cp932.bin') &&
+    descriptor.files.some(file => file.path === 'fonts/game.otf');
+}
 export function parseRuntimeGenerationPath(path: string): { root: string; generation: string; file: string } | null {
   if (!isRuntimePath(path) || !path.startsWith("runtime/")) return null;
   const parts = path.split("/");

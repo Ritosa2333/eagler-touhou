@@ -63,6 +63,7 @@ const allHeaders = [
     ...(thprac ? [imgui, resolve(sharedRoot, 'include/eagler/thprac')] : [])),
   resolve(sharedRoot, 'include/eagler/audio/WebSfx.hpp'),  // 共享网页音效输出（AudioDevice.cpp）
   resolve(sharedRoot, 'include/eagler/audio/MusicFile.hpp'),
+  resolve(sharedRoot, 'include/eagler/audio/SdlPlaybackQueue.hpp'),
   resolve(sharedRoot, 'include/eagler/input/BrowserGamepad.hpp'),
   resolve(sharedRoot, 'browser/browser-gamepad-input.hpp'),
 ];

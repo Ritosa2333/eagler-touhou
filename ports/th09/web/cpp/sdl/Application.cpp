@@ -1151,7 +1151,7 @@ TH09_EXPORT("th09_spectator_restart") u32 th09_spectator_restart(u32 frame,u32 s
 }
 TH09_EXPORT("th09_spectator_playback_info") const u32* th09_spectator_playback_info(){
     static u32 data[11];data[0]=1;data[1]=spectator_simulated;data[2]=spectator_next;
-    data[3]=spectator_playback.Limit(spectator_next);data[4]=spectator_playback.target;
+    data[3]=std::max(spectator_simulated,spectator_playback.Limit(spectator_next));data[4]=spectator_playback.target;
     data[5]=spectator_playback.paused;data[6]=spectator_playback.seeking;
     data[7]=spectator_playback.following;data[8]=spectator_playback.roundStart;data[9]=spectator_playback.round;
     data[10]=spectator_playback.ended;return data;

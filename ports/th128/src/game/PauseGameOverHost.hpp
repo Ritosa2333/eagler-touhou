@@ -16,6 +16,7 @@ namespace th128::pause {
 enum class Kind {Pause,GameOver,Replay,ReplayFinished};
 enum class Action {None,Resume,Continue,Title,ReplaySave,Manual,Restart};
 struct Input {std::uint32_t held=0,pressed=0;};
+inline constexpr std::uint32_t RestartKeyBit=0x200000u;
 struct Resources {int score=0,motivation=0,motivationFlag=0,perfect=0,continues=0;};
 inline Resources continueResources(Resources value){
     if(value.score<0||value.score>999999999||value.perfect<0||value.perfect>30000||value.continues<0||value.continues>9)
@@ -212,16 +213,19 @@ public:
                     const bool accepted=state_.confirmSelection==0;sound(accepted?7:9);leaveConfirm(accepted);
                 }
             }else{
-                if(navigation&0x10u)select(-1);
-                else if(navigation&0x20u)select(1);
-                if((input.pressed&0x102u)&&state_.kind!=Kind::GameOver&&state_.kind!=Kind::ReplayFinished){sound(7);beginClose(Action::Resume);}
-                else if(input.pressed&0x80201u){
-                    if(state_.disabled[std::size_t(state_.selection)])sound(9);
-                    else{
-                        sound(7);const auto action=selectedAction();
-                        if(action==Action::Manual)beginHelp();
-                        else if(action==Action::Resume||action==Action::Continue||state_.kind==Kind::GameOver)beginClose(action);
-                        else beginConfirm();
+                if(input.pressed&RestartKeyBit){sound(7);beginClose(Action::Restart);}
+                else{
+                    if(navigation&0x10u)select(-1);
+                    else if(navigation&0x20u)select(1);
+                    if((input.pressed&0x102u)&&state_.kind!=Kind::GameOver&&state_.kind!=Kind::ReplayFinished){sound(7);beginClose(Action::Resume);}
+                    else if(input.pressed&0x80201u){
+                        if(state_.disabled[std::size_t(state_.selection)])sound(9);
+                        else{
+                            sound(7);const auto action=selectedAction();
+                            if(action==Action::Manual)beginHelp();
+                            else if(action==Action::Resume||action==Action::Continue||state_.kind==Kind::GameOver)beginClose(action);
+                            else beginConfirm();
+                        }
                     }
                 }
             }

@@ -15,6 +15,37 @@ import {usesOnDemandOgg} from '../app/services/game-music-selection';
 import {putPackageResourceObjects,readPackageObject,putPackageObject,garbageCollectPackageStore,retainPackageGeneration,releasePackageGeneration,readCurrentPackageGeneration} from '../package/package-store.mjs';
 import { generationKey, openPackageStore, putPackageObjects, readPackageObjects } from "../package/package-store.mjs";
 
+test('DATA-bundled TH03 languages install without a separate archive', async () => {
+  const ids=['lang_en','lang_zh-hans','lang_zh-hant'];
+  const siteManifest={profile:'web-development',shared:{resourceMode:'hosted'},games:{th03:{
+    gameData:{source:'/th03.data'},music:{},languages:[],languageOptions:ids.map(id=>({id,pack:null})),
+  }}};
+  const descriptor={schema:'eagler-touhou/package/1',game:'th03',revision:'bundled',
+    runtimeRequirement:{protocol:'eagler-touhou/1',target:'th03',dataFile:'game-data'},
+    files:{'game-data':{source:'th03.data',target:'/th03.data',revision:'bundled',bytes:1}},
+    base:{files:['game-data']},components:{}};
+  const generation={descriptor,files:{'game-data':{objectId:'data'}}};
+  let installed=null;
+  const installation=createGameInstallation({baseUrl:'https://assets.invalid/',translate:key=>key,acquisition:{
+    readCurrent:async()=>({generation:installed}),
+    getMetadata:()=>({siteManifest}),
+    getPublication:async()=>({catalog:null}),
+    getOriginalMusicTask:()=>undefined,
+    acquire:async()=>({kind:'managed',generation:installed=generation}),
+    refreshInstalled:async()=>{},
+  }});
+  const before=await installation.plan('th03','original');
+  assert.deepEqual(before.languages.map(({ready,downloadable,removable})=>[ready,downloadable,removable]),
+    ids.map(()=>[false,true,false]));
+  const run={signal:new AbortController().signal,onTotals(){}};
+  const noArchive=async()=>assert.fail('the selected language is already in DATA');
+  await installation.download({game:'th03',version:'original',languages:ids},run,noArchive);
+  const after=await installation.plan('th03','original');
+  assert(after.languages.every(({ready})=>ready));
+  await assert.rejects(installation.download({game:'th03',version:'original',languages:['lang_ru']},run,noArchive),
+    /installResources.languageMissing/);
+});
+
 test("package store contract", async () => {
 assert.throws(() => generationKey("th99", "generation-1"), /game id/,
   "Package Store must share Product Catalog game identity");

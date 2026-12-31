@@ -36,8 +36,48 @@ int main(int argc,char** argv) {
         for(unsigned tick=0;tick<5&&damagedPhase.entities()[1].life!=500;++tick)require(damagedPhase.tick(),damagedPhase.error());
         require(!damagedPhase.faulted()&&deaths==0,"real post-damage phase switches before ordinary death bookkeeping");
         const auto child=damagedPhase.entities()[1];
+        require(child.originalIdentifier==1&&child.deathSound==4,
+            "odd original enemy identity selects death cue 4");
         require(child.life==500&&child.phases[0].threshold==-1&&child.lifeWords[2]==500,
             "damage phase continuation executes the new ECL synchronously before the ordinary life-copy tail");
+        require(child.phaseRemaining==500&&child.phaseThreshold==0,
+            "post-damage phase query refreshes the gauge and hit feedback after an immediate ECL transition");
+    }
+    {
+        th128::StageWorld hitFeedback;
+        auto spawn=stringWords("target");spawn.insert(spawn.end(),{floatBits(0),floatBits(100),10000,0,0});
+        auto phase=std::vector<std::uint32_t>{0,9000,100};
+        const auto next=stringWords("next");phase.insert(phase.end(),next.begin(),next.end());
+        const auto data=program({{"main",join({instruction(257,spawn,0,0,255,6),instruction(0,{},100)})},
+            {"target",join({instruction(412,{0}),instruction(411,{10000}),instruction(414,phase,0,0,255,4),instruction(0,{},100)})},
+            {"next",join({instruction(1)})}});
+        std::string reason;
+        std::vector<std::pair<int,int>> sounds;
+        require(hitFeedback.load("boss-hit.ecl",data.data(),data.size(),reason)&&hitFeedback.start("boss-hit.ecl",1,0),reason);
+        require(hitFeedback.setPhaseSpellContext({0,0,0,0},reason),reason);
+        require(hitFeedback.setEnemyDamageHost([](const th128::EnemySnapshot&,th128::enemy::Bounds,std::string&)
+            ->std::optional<th128::EnemyDamageSample>{
+                th128::EnemyDamageSample sample;
+                sample.query.continuation=th128::shotenemy::QueryContinuation::Complete;
+                sample.query.completedDamage=100;
+                sample.playerState=1;
+                sample.spellModeFlags=0;
+                return sample;
+            },reason),reason);
+        require(hitFeedback.setEnemyHitFeedbackHost([&](const th128::EnemySnapshot& enemy,const th128::enemy::HitFeedbackInput& input,std::string&){
+            auto actual=input;
+            actual.primaryPresent=!enemy.root;
+            const auto plan=th128::enemy::planHitFeedback(actual,0,0);
+            if(plan&&plan->sound)sounds.emplace_back(enemy.phaseRemaining,*plan->sound);
+            return plan;
+        },reason),reason);
+        require(hitFeedback.setEclSoundSink([](int,float,std::string&){return true;},reason),reason);
+        require(hitFeedback.enableLocalEnemyPasses(reason),reason);
+        for(int frame=0;frame<8;++frame)require(hitFeedback.tick(),hitFeedback.error());
+        std::string observed;
+        for(const auto& [remaining,sound]:sounds)observed+=" "+std::to_string(remaining)+":"+std::to_string(sound);
+        require(sounds==std::vector<std::pair<int,int>>{{1000,35},{600,36}},
+            "boss hit feedback switches below 900 phase HP even when total boss HP is high, observed:"+observed);
     }
     {
         th128::StageWorld completed;

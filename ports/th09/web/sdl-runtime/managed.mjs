@@ -97,7 +97,12 @@ const keyboard=createBrowserKeyboard({hostContext:{protocol,game,epoch,origin:lo
 function clearKeyboard(){keyboard.clear();core?._th09_keys_clear();}
 function acceptsKeyboard(){return (launched||roomPreview&&options.netplayMode!=='lan')&&!stopping&&!stopPending&&!retired&&!document.hidden&&!networkOverlayPending&&!options.netplaySpectator&&!netplay?.spectator&&!options.replayViewer;}
 const fatal=e=>{revokeLifetime(true);const message=e?.message||String(e);$('#error').textContent=message;clearKeyboard();core?._th09_loop_pause(1);emit('error',{error:message});};
-const sync=(populate=false)=>{const current=chain.then(()=>new Promise((r,j)=>core.FS.syncfs(populate,e=>e?j(e):r())));chain=current.catch(()=>{});return current;};
+const sync=(populate=false)=>{
+ const pendingRevision=revision;
+ const current=chain.then(()=>new Promise((r,j)=>core.FS.syncfs(populate,e=>e?j(e):r())));
+ chain=current.then(()=>pendingRevision,()=>undefined);
+ return current;
+};
 function path(value){
  let name=String(value).replace(new RegExp('^'+saveRoot+'/'),'').replace(/^\//,'');
  const parts=name.split('/');parts[parts.length-1]=parts[parts.length-1].toLowerCase();name=parts.join('/');
@@ -153,7 +158,14 @@ async function installRuntimePack(pack){
   core.FS.writeFile(file.path,file.bytes,{canOwn:true});runtimePackFiles.push(file.path);
  }
 }
-async function save(){if(launched&&!netplay?.spectator&&!core._th09_save_snapshot())throw Error('保存失败');await sync();}
+async function save(){
+ if(netplay?.spectator){
+  const persistedRevision=await chain;
+  revision=core._th09_storage_revision();
+  if(revision===persistedRevision)return;
+ }else if(launched&&!core._th09_save_snapshot())throw Error('保存失败');
+ await sync();
+}
 async function stop(){if(stopping)return;if(roomOwned&&!options.replayViewer){stopping=true;try{await save();await command({command:'return-room'});emit('room-menu');}finally{stopping=false;}return;}revokeLifetime();stopping=true;clearKeyboard();try{networkOverlayPending=false;replayPlayer?.close();replayPlayer=null;core._th09_loop_stop();await netplay?.finishSpectatorOutput();netplay?.close();await save();core._th09_game_close();launched=false;delete window.__th09Runtime;if(!retired)stopPending=false;emit('exit',{code:0,status:'success'});}finally{stopping=false;}}
 function openNetwork(){if(!launched||options.netplayMode==='lan'||!status().title[1]||networkOverlayPending)return;networkOverlayPending=true;neutralTouch();core._th09_loop_pause(1);emit('network-request');}
 let titleInitialized=false,roomPreview=false,roomPeerWarmed=false;

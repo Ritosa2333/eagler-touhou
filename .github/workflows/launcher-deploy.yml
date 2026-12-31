@@ -42,7 +42,7 @@ permissions:
   actions: read
 
 env:
-  LAUNCHER_PRODUCTION_ORIGIN: ${{ vars.LAUNCHER_PRODUCTION_ORIGIN }}
+  TEST_ORIGIN_SHA256: "97f705edd177010fac1ee1605f4d208e9da69200b61005b3455db1b7af084997"
   LAUNCHER_GAME_RESOURCE_ORIGIN: ${{ vars.LAUNCHER_GAME_RESOURCE_ORIGIN }}
 
 jobs:
@@ -86,10 +86,11 @@ jobs:
             exit 1
           fi
           printf 'revision=%s\nci_run=%s\n' "$revision" "$CI_RUN" >> "$GITHUB_OUTPUT"
-      - name: Skip an already verified revision
+      - name: Read the validated production snapshot and skip an already verified revision
         id: current
-        if: steps.source.outputs.revision != '' && inputs.import_game == '' && inputs.hosted_game == '' && (inputs.benchmark == '' || inputs.benchmark == 'none')
+        if: steps.source.outputs.revision != ''
         env:
+          SKIP_VERIFIED: ${{ inputs.import_game == '' && inputs.hosted_game == '' && (inputs.benchmark == '' || inputs.benchmark == 'none') }}
           REVISION: ${{ steps.source.outputs.revision }}
           DEPLOY_HOST: ${{ secrets.LAUNCHER_DEPLOY_HOST }}
           DEPLOY_KEY: ${{ secrets.LAUNCHER_DEPLOY_KEY }}
@@ -98,19 +99,25 @@ jobs:
           TEST_ORIGIN: ${{ vars.LAUNCHER_TEST_ORIGIN }}
         run: |
           umask 077
-          [[ "$TEST_ORIGIN" == https://test.touhouonline.com && -n "$TEST_DEPLOY_HOST" && "$DEPLOY_HOST" == "$TEST_DEPLOY_HOST" ]]
+          [[ "$(printf '%s' "$TEST_ORIGIN" | sha256sum | cut -d' ' -f1)" == "$TEST_ORIGIN_SHA256" && -n "$TEST_DEPLOY_HOST" && "$DEPLOY_HOST" == "$TEST_DEPLOY_HOST" ]]
           key="$RUNNER_TEMP/launcher-status-key"
           known="$RUNNER_TEMP/launcher-status-hosts"
           trap 'rm -f "$key" "$known"' EXIT
           printf '%s\n' "$DEPLOY_KEY" > "$key"
           printf '%s\n' "$DEPLOY_KNOWN_HOSTS" > "$known"
-          if status=$(ssh -T -i "$key" -o IdentitiesOnly=yes -o BatchMode=yes -o ConnectTimeout=10 \
-            -o StrictHostKeyChecking=yes -o UserKnownHostsFile="$known" "root@$DEPLOY_HOST" candidate); then
-            if jq -e --arg revision "$REVISION" '.revision == $revision and .mode == "combined-stage" and
-              (.releaseId | test("^sha256-[a-f0-9]{64}$")) and .productionBase == .production.releaseId' <<< "$status" >/dev/null; then
-              echo 'unchanged=true' >> "$GITHUB_OUTPUT"
-              printf 'Already verified on the normal test site. No build or publication required.\n' >> "$GITHUB_STEP_SUMMARY"
-            fi
+          snapshot="$RUNNER_TEMP/launcher-snapshot.json"
+          ssh -CT -i "$key" -o IdentitiesOnly=yes -o BatchMode=yes -o ConnectTimeout=10 -o ConnectionAttempts=3 \
+            -o ServerAliveInterval=10 -o ServerAliveCountMax=3 -o StrictHostKeyChecking=yes \
+            -o UserKnownHostsFile="$known" "root@$DEPLOY_HOST" candidate > "$snapshot"
+          jq -e '.production | (.revision | test("^[a-f0-9]{40}$")) and (.releaseId | test("^sha256-[a-f0-9]{64}$")) and
+            (.games | type == "object") and (.files | type == "array" and length > 0)' "$snapshot" >/dev/null || {
+            echo '::error::Missing production snapshot. Install the current ops Launcher receiver before planning.'
+            exit 1
+          }
+          if [[ $SKIP_VERIFIED == true ]] && jq -e --arg revision "$REVISION" '.revision == $revision and .mode == "combined-stage" and
+            (.releaseId | test("^sha256-[a-f0-9]{64}$")) and .productionBase == .production.releaseId' "$snapshot" >/dev/null; then
+            echo 'unchanged=true' >> "$GITHUB_OUTPUT"
+            printf 'Already verified on the normal test site. No build or publication required.\n' >> "$GITHUB_STEP_SUMMARY"
           fi
       - uses: actions/checkout@v4
         if: steps.source.outputs.revision != '' && steps.current.outputs.unchanged != 'true'
@@ -119,6 +126,7 @@ jobs:
           sparse-checkout: |
             launcher
             common/contracts
+            tools/build
           fetch-depth: 0
           persist-credentials: false
       - uses: actions/setup-node@v4
@@ -139,20 +147,15 @@ jobs:
           BENCHMARK_GAME: ${{ inputs.benchmark_game || 'th09' }}
         run: |
           set -o pipefail
-          : "${LAUNCHER_PRODUCTION_ORIGIN:?Configure the production Launcher origin}"
-          base=$(curl -fsS --proto '=https' --compressed --retry 2 --connect-timeout 10 --max-time 45 \
-            "${LAUNCHER_PRODUCTION_ORIGIN%/}/release-manifest.json")
-          revision=$(jq -er '(.sources.launcher // .sources["eagler-touhou"]).revision' <<< "$base")
-          release=$(jq -er '.releaseId' <<< "$base")
-          [[ $release =~ ^sha256-[a-f0-9]{64}$ ]]
+          snapshot="$RUNNER_TEMP/launcher-snapshot.json"
+          revision=$(jq -er '.production.revision' "$snapshot")
+          release=$(jq -er '.production.releaseId' "$snapshot")
           if [[ $revision == "$REVISION" && $BENCHMARK == none ]]; then
             echo 'The validated source is already in production.'
             exit 0
           fi
-          site="$RUNNER_TEMP/production-site-manifest.json"
-          curl -fsS --proto '=https' --compressed --retry 2 --max-time 45 \
-            "${LAUNCHER_PRODUCTION_ORIGIN%/}/site-manifest.json" -o "$site"
-          printf '%s' "$base" > "$RUNNER_TEMP/base-release.json"
+          base="$RUNNER_TEMP/base-release.json"
+          jq -ce '.production' "$snapshot" > "$base"
           selection=()
           if [[ -n "$IMPORT_GAME$HOSTED_GAME$REVIEWED_COMMIT$REVIEWED_BASE" ]]; then
             [[ "$GITHUB_EVENT_NAME" == workflow_dispatch && "${IMPORT_GAME:-$HOSTED_GAME}" =~ ^[a-z0-9]+$ ]]
@@ -161,7 +164,7 @@ jobs:
             selection+=("$IMPORT_GAME")
             if [[ -n "$HOSTED_GAME" ]]; then selection+=("$HOSTED_GAME"); fi
           fi
-          node launcher/scripts/plan-runtime-updates.mjs "$revision" "$REVISION" "$site" "$RUNNER_TEMP/base-release.json" "${selection[@]}" |
+          node launcher/scripts/plan-runtime-updates.mjs "$revision" "$REVISION" "$base" "$base" "${selection[@]}" |
             jq --arg release "$release" '. + {baseReleaseId:$release}' > "$RUNNER_TEMP/release-plan.json"
           games=$(jq -c '[.updates[] | select(.rebuild) | .game]' "$RUNNER_TEMP/release-plan.json")
           jq -r '.deferredUpdates[]? | "::warning::\(.game): \(.reason). This game is outside the deployed site scope."' "$RUNNER_TEMP/release-plan.json"
@@ -188,9 +191,9 @@ jobs:
           echo 'needed=true' >> "$GITHUB_OUTPUT"
           printf 'games=%s\n' "$games" >> "$GITHUB_OUTPUT"
           printf 'base_release=%s\n' "$release" >> "$GITHUB_OUTPUT"
-          if ! jq -e --arg hosted "$HOSTED_GAME" '.removedGames == [] and all(.updates[]; .rebuild and
+          if ! jq -e --arg hosted "$HOSTED_GAME" --slurpfile originals launcher/config/original-resource-migrations.json '.removedGames == [] and all(.updates[]; .rebuild and
             (((.newGame == false) or (.managedImport == true and .testOnly == true and .resources == false)) and
-            ((.resources == false) or (.game == "th02") or (.game == "th075") or (.game == "th06") or (.game == "th07")) or
+            ((.resources == false) or (.game == "th075") or (.game as $id | $originals[0] | has($id))) or
             (.game == $hosted and .newGame == true and .testOnly == true and .managedImport == false and .resources == true)))' \
             "$RUNNER_TEMP/release-plan.json" >/dev/null; then
             echo '::error::The release changes game resources, available titles, or Runtime assembly. Prepare and verify the candidate through the maintenance release procedure.'
@@ -220,7 +223,6 @@ jobs:
       VITE_ACCOUNTS_ENABLED: 'true'
       REVISION: ${{ needs.plan.outputs.revision }}
       VITE_FEEDBACK_INBOX_ENABLED: ${{ vars.FEEDBACK_INBOX_ENABLED }}
-      VITE_ACCOUNT_EDGE_ORIGIN: ${{ vars.LAUNCHER_ACCOUNT_EDGE_ORIGIN }}
       VITE_ACCOUNT_DIRECT_ORIGIN: ${{ vars.LAUNCHER_ACCOUNT_DIRECT_ORIGIN }}
     steps:
       - uses: actions/checkout@v4
@@ -231,7 +233,8 @@ jobs:
             common
             docs
             tools
-            ports/th09/web/sdl-runtime
+            ports/th12/scripts
+            ports/th12/src
             ports/th128/site
             ports/th143/web
           persist-credentials: false
@@ -244,7 +247,6 @@ jobs:
       - name: Build and pack the frontend once
         working-directory: launcher
         run: |
-          : "${VITE_ACCOUNT_EDGE_ORIGIN:?Configure the public account edge origin}"
           : "${VITE_ACCOUNT_DIRECT_ORIGIN:?Configure the public account direct origin}"
           export EAGLER_REACT_BUILD_DIRECTORY="$RUNNER_TEMP/launcher-frontend"
           bun run install:locked
@@ -347,12 +349,7 @@ jobs:
           if [[ $GAME == thsss ]]; then
             exit 0
           fi
-          if [[ $GAME == th04 ]]; then
-            rustup target add wasm32-unknown-unknown
-            sudo apt-get update -qq
-            sudo apt-get install -y nasm
-          fi
-          if [[ $GAME =~ ^th0[14]$ ]]; then
+          if [[ $GAME == th01 ]]; then
             exit 0
           fi
           if jq -e --arg game "$GAME" 'any(.updates[]; .game == $game and .recipe != null)' "$plan" >/dev/null; then
@@ -384,6 +381,8 @@ jobs:
         if: steps.runtime-cache.outputs.cache-hit != 'true'
         env:
           GAME: ${{ matrix.game }}
+          LAUNCHER_PRODUCTION_ORIGIN: ${{ vars.LAUNCHER_PRODUCTION_ORIGIN }}
+          LAUNCHER_GAME_RESOURCE_ORIGIN: ${{ matrix.game == 'th03' && vars.LAUNCHER_TH03_RESOURCE_ORIGIN || vars.LAUNCHER_GAME_RESOURCE_ORIGIN }}
           PRODUCTION_BASE_RELEASE_ID: ${{ needs.plan.outputs.base_release }}
         run: |
           output="$RUNNER_TEMP/game"
@@ -529,7 +528,7 @@ jobs:
         run: |
           set -o pipefail
           umask 077
-          [[ "$TEST_ORIGIN" == https://test.touhouonline.com ]] || {
+          [[ "$(printf '%s' "$TEST_ORIGIN" | sha256sum | cut -d' ' -f1)" == "$TEST_ORIGIN_SHA256" ]] || {
             echo '::error::Automatic deployment is limited to the normal test site.'
             exit 1
           }
@@ -625,7 +624,7 @@ jobs:
             printf '| Plan | Frontend | Runtime | Candidate | Test | Production |\n'
             printf '| --- | --- | --- | --- | --- | --- |\n'
             printf '| %s | %s | %s | %s | %s | %s |\n\n' "$PLAN" "$FRONTEND" "$RUNTIME" "$CANDIDATE" "$TEST" "Manual only"
-            if [[ -n $TEST_RELEASE ]]; then printf 'Verified test release `%s`.\n\nProduction requires **Publish Launcher production** in the private api repository with this release ID.\n\n' "$TEST_RELEASE"; fi
+            if [[ -n $TEST_RELEASE ]]; then printf 'Verified test release `%s`.\n\nProduction requires **Publish Launcher production** in the private TouhouOnline/ops repository. Enter the test release ID, preview the checks, then select **promote** to publish.\n\n' "$TEST_RELEASE"; fi
             printf '[Release and recovery procedures](%s/%s/blob/main/launcher/docs/RELEASE.md#launcher-和-runtime-自动发布)\n' \
               "$GITHUB_SERVER_URL" "$GITHUB_REPOSITORY"
           } >> "$GITHUB_STEP_SUMMARY"

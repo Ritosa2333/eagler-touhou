@@ -1,4 +1,5 @@
 #include "PresentationFrame.hpp"
+#include "PresentationQuad.hpp"
 #include "PresentationUv.hpp"
 #include "PresentationCamera.hpp"
 #include <algorithm>
@@ -6,6 +7,7 @@
 #include <cstring>
 namespace th15::sdl {
 namespace {
+constexpr u32 orb_rotation=128;
 bool same(Vec3 a,Vec3 b){return a.x==b.x&&a.y==b.y&&a.z==b.z;}
 bool same(Vec2 a,Vec2 b){return a.x==b.x&&a.y==b.y;}
 float mix(float a,float b,float alpha){return a+(b-a)*alpha;}
@@ -36,6 +38,8 @@ void PresentationFrame::range(const AnmVm& vm,u32 first,u32 count,u32 instance){
  if(curves.uv_x.duration>0||curves.uv_y.duration>0||!same(v.uv_velocity,{}))s.fields|=32;
  if(vm.source_script<0&&!s.fields)return;
  if(curves.uv_scale.duration>0)s.fields|=64;
+ if(count==6&&v.draw_mode()==1&&v.angular_velocity.z!=0&&vm.creation_parent&&vm.sprite&&vm.sprite_resource&&
+    vm.sprite_resource->textures[vm.sprite->texture].name=="player/pl00/pl00b.png")s.fields|=orb_rotation;
  s.position={vm.variables.position.x+v.translation.x+v.child_anchor.x,vm.variables.position.y+v.translation.y+v.child_anchor.y,vm.variables.position.z+v.translation.z+v.child_anchor.z};s.rotation=vm.variables.rotation;s.scale={v.scale.x*v.secondary_scale.x,v.scale.y*v.secondary_scale.y};s.size=v.sprite_size;
  pending.push_back(s);
 }
@@ -69,8 +73,12 @@ bool PresentationFrame::present(touhou::sdl::Renderer& renderer,float alpha,bool
    const u32 mode=s.flags>>25&31;const bool geometry=((fields&7)||(c.camera&&c.state.layout.screen&&(mode==4||mode==6)))&&s.scale.x*before.scale.x>=0&&s.scale.y*before.scale.y>=0&&((fields&1)||same(s.position,before.position))&&((fields&2)||same(s.rotation,before.rotation))&&((fields&4)||same(s.scale,before.scale));
    if(!copied){scratch=c.bytes;data=scratch.data();copied=true;}
    if((s.first+s.count)*c.stride>scratch.size()||(before.first+before.count)*old.stride>old.bytes.size())continue;
+   const bool rotated=geometry&&(s.fields&before.fields&orb_rotation)&&
+    present_rotating_quad(old.bytes.data()+before.first*c.stride,scratch.data()+s.first*c.stride,
+                          c.stride,before.offset,s.offset,s.rotation.z-before.rotation.z,weight);
    for(u32 i=0;i<s.count;i++){u8* out=scratch.data()+(s.first+i)*c.stride;const u8* in=old.bytes.data()+(before.first+i)*old.stride;
-    if(geometry)for(u32 j=0;j<3;j++){float a,b;std::memcpy(&a,in+j*4,4);std::memcpy(&b,out+j*4,4);const float previousOffset=j==0?before.offset.x:j==1?before.offset.y:0,currentOffset=j==0?s.offset.x:j==1?s.offset.y:0;b=mix(a-previousOffset,b-currentOffset,weight)+currentOffset;std::memcpy(out+j*4,&b,4);if(!i&&!j&&std::get<0>(s.key)==observed)last_x=b;}
+    if(geometry)for(u32 j=rotated?2:0;j<3;j++){float a,b;std::memcpy(&a,in+j*4,4);std::memcpy(&b,out+j*4,4);const float previousOffset=j==0?before.offset.x:j==1?before.offset.y:0,currentOffset=j==0?s.offset.x:j==1?s.offset.y:0;b=mix(a-previousOffset,b-currentOffset,weight)+currentOffset;std::memcpy(out+j*4,&b,4);}
+    if(!i&&std::get<0>(s.key)==observed)std::memcpy(&last_x,out,4);
     if(c.state.layout.diffuse!=VertexAttributes::absent){const u32 at=c.state.layout.diffuse;u32 a,b;std::memcpy(&a,in+at,4);std::memcpy(&b,out+at,4);b=color(a,b,weight,((fields&8)?7:0)|((fields&16)?8:0));std::memcpy(out+at,&b,4);}
     if((fields&96)&&s.sprite==before.sprite&&c.state.layout.uv!=VertexAttributes::absent)for(u32 j=0;j<2;j++){const u32 at=c.state.layout.uv+j*4;float a,b;std::memcpy(&a,in+at,4);std::memcpy(&b,out+at,4);const auto address=j?c.state.pipeline.addressV:c.state.pipeline.addressU;const auto previousAddress=j?old.state.pipeline.addressV:old.state.pipeline.addressU;if(address==previousAddress)b=presentation_uv(a,b,weight,address,fields&32);std::memcpy(out+at,&b,4);}
    }

@@ -4,6 +4,27 @@ import {mountLauncherSession} from '../../site/runtime/launcher-session.mjs';
 import {mountWebInput} from '../../site/runtime/web-input.mjs';
 import {environment} from '../web-input/surface.mjs';
 import {fakeWindow,envelope,flush} from './environment.mjs';
+
+test('same-origin input delivers a mapped physical key and clears it on blur',async()=>{
+ const env=fakeWindow({referrer:'https://game.example/launcher'}),calls=[];
+ let holding=false;
+ const session=mountLauncherSession({window:env.win,hooks:{configure(){},launch(){},keyboard:value=>calls.push(value),exit(){}}});
+ const send=(...args)=>env.send(envelope(...args),{origin:env.win.location.origin});
+ const context={protocol:'eagler-touhou/1',game:'th128',epoch:41,origin:env.win.location.origin,target:env.win,launched:true,spectator:false};
+ const bridge=env.win.__eaglerKeyboardInputBridge;
+ const transition=down=>({code:'ArrowLeft',key:'ArrowLeft',keyCode:37,location:0,down});
+ env.win.__eaglerKeyboardMapping={...context,schema:bridge.schema,supports:()=>true,
+  clear(){if(!holding)return [];holding=false;return [transition(false)];},
+  map(event,down){if(event.code!=='KeyA')return null;holding=down;return [transition(down)];}};
+ session.markReady();send('configure','cfg',{music:'none'});await flush();send('launch','run');await flush();
+ try{
+  assert.equal(bridge.submit(envelope('keyboard',null,{code:'KeyA',down:true,inputSource:'physical',key:'a',keyCode:65})),true);
+  assert.deepEqual(calls.map(({code,down})=>[code,down]),[['ArrowLeft',true]]);
+  env.win.dispatchEvent({type:'blur'});
+  assert.deepEqual(calls.slice(1).map(({code,down})=>[code,down]),[['ArrowLeft',false]]);
+ }finally{await session.dispose();}
+ assert.equal(env.win.__eaglerKeyboardInputBridge,undefined);
+});
 test('a parent keyboard lease clears without releasing a physical game key',async()=>{
  const env=environment(),bridge=fakeWindow(),held=new Set(),owner=Symbol('launcher');let input;
  env.window.addEventListener('keydown',event=>{if(input.acceptKeyDown(event))held.add(event.code);});

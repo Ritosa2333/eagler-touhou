@@ -15,7 +15,7 @@ const server=createServer(async(req,res)=>{
 const add=IDBObjectStore.prototype.add;
 let rejectNext=true;
 IDBObjectStore.prototype.add=function(...args){if(rejectNext){rejectNext=false;throw Error('injected replay write failure');}return add.apply(this,args);};`);
-  }else if(modules.has(name))res.end(await readFile(new URL(name,web)));
+  }else if(modules.has(name))res.end(await readFile(new URL(name==='native-replay.mjs'?'../../../common/formats/th03-replay.mjs':name,web)));
   else res.writeHead(404).end();
 });
 await new Promise(resolve=>server.listen(0,'127.0.0.1',resolve));
@@ -34,16 +34,18 @@ try{
     const native=new Uint8Array([255,23,42,99]);
     const engine={HEAPU8:native,_th03_classic_replay_size:()=>2,_th03_classic_replay_data:()=>1};
     const wait=async predicate=>{const end=performance.now()+10000;while(!predicate()){if(performance.now()>end)throw Error(JSON.stringify({errors,files:[...store.memory.keys()]}));await new Promise(r=>setTimeout(r,10));}};
-    for(let i=0;i<125;i++)recorder.append([i,1]);
+    const append=(target,inputs,charge)=>target.append({inputs,charge,native:null,round:0});
+    recorder.begin();
+    for(let i=0;i<125;i++)append(recorder,[i,1]);
     const charge=[[0,0,-1,0],[2,0,-1,4]];
-    recorder.append([2**44,9],charge);recorder.save(engine);
+    append(recorder,[2**44,9],charge);recorder.save(engine);
     native[1]=55;
-    recorder.append([42,10]);recorder.save(engine);recorder.stop();
+    recorder.begin();append(recorder,[42,10]);recorder.save(engine);recorder.stop();
     await wait(()=>store.memory.size===2);
     const faulty=createRoomRecorder({...settings,createWorker:()=>new Worker('/fault-worker.mjs',{type:'module'})});
-    faulty.append([1,2]);faulty.save(engine);
+    faulty.begin();append(faulty,[1,2]);faulty.save(engine);
     await wait(()=>errors.length===1);
-    faulty.append([3,4]);faulty.save(engine);faulty.stop();
+    faulty.begin();append(faulty,[3,4]);append(faulty,[4,5]);faulty.save(engine);faulty.stop();
     await wait(()=>store.memory.size===3);
     const reopened=await openUserFiles({multiplayer:true}),single=await openUserFiles();
     const files=[];
@@ -56,9 +58,9 @@ try{
     return {errors,singleFiles,files:files.sort((a,b)=>a.frames-b.frames)};
   });
   assert.deepEqual(actual,{errors:['injected replay write failure'],singleFiles:0,files:[
-    {frames:2,first:[1,2],last:[3,4],native:[55,42],focus:false,difficulty:2,seed:123},
-    {frames:126,first:[0,1],last:[2**44,9,[0,0,-1,0],[2,0,-1,4]],native:[23,42],focus:false,difficulty:2,seed:123},
-    {frames:127,first:[0,1],last:[42,10],native:[55,42],focus:false,difficulty:2,seed:123},
+    {frames:1,first:[[42,10],null,null,null,null,0],last:[[42,10],null,null,null,null,0],native:[55,42],focus:false,difficulty:2,seed:123},
+    {frames:2,first:[[3,4],null,null,null,null,0],last:[[4,5],null,null,null,null,0],native:[55,42],focus:false,difficulty:2,seed:123},
+    {frames:126,first:[[0,1],null,null,null,null,0],last:[[2**44,9],null,null,[[0,0,-1,0],[2,0,-1,4]],null,0],native:[23,42],focus:false,difficulty:2,seed:123},
   ]});
-  console.log('TH03 worker archives consecutive confirmed prefixes, survives write failure and preserves legacy replay decoding');
+  console.log('TH03 worker archives separate matches and recovers from an IndexedDB write failure');
 }finally{await browser?.close();await new Promise(resolve=>server.close(resolve));}

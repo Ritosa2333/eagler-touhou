@@ -1,9 +1,12 @@
+import {useAccountAssetUrl} from '../../services/account-route';
 import {useRef, useState, type ComponentProps, type ReactNode} from 'react';
 import {usePublicProfile} from '../../services/public-profile';
 import {SiteBrand} from './SiteBrand';
 
 const rootAssetUrl = (path: string) => '/' + path;
-export function AccountAvatar({src,alt='',assetUrl=rootAssetUrl,loading,fallback}:{src?:string;alt?:string;assetUrl?:(path:string)=>string;loading?:'lazy'|'eager';fallback?:ReactNode}) {
+export function AccountAvatar({src:source,alt='',assetUrl=rootAssetUrl,loading,fallback}:{src?:string;alt?:string;assetUrl?:(path:string)=>string;loading?:'lazy'|'eager';fallback?:ReactNode}) {
+  const accountAssetUrl = useAccountAssetUrl();
+  const src = source && accountAssetUrl(source);
   const [failed,setFailed] = useState<string>();
   const [loaded,setLoaded] = useState<string>();
   return <span className="account-avatar">{(!src || src === failed || src !== loaded) && (fallback ?? <SiteBrand assetUrl={assetUrl}/>)}

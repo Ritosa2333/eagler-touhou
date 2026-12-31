@@ -23,7 +23,9 @@ afterEach(() => {for (const f of active) f.touch.dispose(); active = []; env.doc
 after(async () => {env?.close(); if (work) await rm(work, {recursive: true, force: true});});
 function fixture({game = 'th06', ios = false, movement = 'touch', focus = 'hold-button', spectator = false, fireState} = {}) {
   const elements = Object.fromEntries(['frame', 'directSurface', 'fire', 'focus', 'functionKey', 'escape', 'bomb', 'restart', 'joystick', 'joystickKnob', 'thpracBackspace'].map(name => [name, env.document.createElement('div')]));
-  const u = env.document.createElement('button'); u.dataset.thpracKey = 'U'; elements.thpracKeys = [u];
+  const u = env.document.createElement('button'); u.dataset.thpracKey = 'U';
+  const f12 = env.document.createElement('button'); f12.dataset.thpracKey = 'F12';
+  elements.thpracKeys = [u, f12];
   for (const element of [...Object.values(elements).filter(x => !Array.isArray(x)), u]) env.document.body.append(element);
   let measures = 0, editing = false, refocused = 0, zoomActive = false;
   elements.frame.getBoundingClientRect = () => {measures++; return {left: 10, top: 20, width: 400, height: 600};};
@@ -48,6 +50,23 @@ function fixture({game = 'th06', ios = false, movement = 'touch', focus = 'hold-
   }; active.push(f); return f;
 }
 const wait = ms => new Promise(resolve => setTimeout(resolve, ms));
+test('TH04 sends native practice keys only in solo touch mode', async () => {
+  const f = fixture({game: 'th04'});
+  const press = () => {
+    f.pointer('thpracBackspace', 'pointerdown');
+    f.elements.thpracKeys[1].click();
+  };
+  const keys = () => f.sent.filter(m => m.command === 'keyboard').map(m => [m.code, m.down]);
+  f.settings.options.thpracTouchControlsEnabled = false;
+  press();
+  await wait(110);
+  assert.deepEqual(keys(), [['Backspace', true], ['F12', true], ['Backspace', false], ['F12', false]]);
+  f.sent.length = 0;
+  f.settings.multiplayer = true;
+  f.settings.options.thpracTouchControlsEnabled = true;
+  press();
+  assert.deepEqual(keys(), []);
+});
 test('TH128 Z owns charge while author auto-fire remains on', async () => {
   const f=fixture({game:'th128'}), keys=()=>f.sent.filter(message=>message.command==='keyboard').map(message=>[message.code,message.down]);
   f.touch.syncControls(); assert.equal(f.sent.at(-1).fireEnabled,true);
@@ -165,8 +184,9 @@ test('TH09 held fire never also enables automatic pulse stream and releases on l
   assert.deepEqual(f.sent.filter(x => x.command === 'keyboard').map(x => [x.code, x.down]), [['KeyZ', true], ['KeyZ', false]]);
   assert.equal(f.sent.find(x => x.command === 'touch-controls').fireEnabled, false);
 });
-test('single mobile practice entry changes native panel visibility without a Backspace pulse', () => {
-  const f = fixture({game: 'th11'});
+for (const game of ['th11', 'th13']) test(`${game} mobile practice switches panels without a keyboard pulse`, () => {
+  const f = fixture({game});
+  f.settings.options.thpracEnabled = true;
   f.pointer('thpracBackspace', 'pointerdown');
   assert.equal(f.touch.getSnapshot().thpracMenuOpen, true);
   assert.equal(f.sent.at(-1).command, 'touch-controls');
@@ -174,8 +194,15 @@ test('single mobile practice entry changes native panel visibility without a Bac
   assert.equal(f.sent.at(-1).thpracMobilePanelsVisible, true);
   f.click('thpracBackspace', 1);
   assert.equal(f.touch.getSnapshot().thpracMenuOpen, true);
-  f.native.target.dispatchEvent(new env.window.CustomEvent('eagler-thprac-menu', {detail: {open: false}}));
-  assert.equal(f.touch.getSnapshot().thpracMenuOpen, true);
+  if (game === 'th11') {
+    f.native.target.dispatchEvent(new env.window.CustomEvent('eagler-thprac-menu', {detail: {open: false}}));
+    assert.equal(f.touch.getSnapshot().thpracMenuOpen, true);
+  } else {
+    f.native.target.dispatchEvent(new env.window.CustomEvent('eagler-thprac-menu', {detail: {open: false, mobile: false}}));
+    assert.equal(f.sent.at(-1).thpracMobilePanelsVisible, false);
+    f.pointer('thpracBackspace', 'pointerdown');
+    assert.equal(f.sent.at(-1).thpracMobilePanelsVisible, true);
+  }
   f.edit(true); f.touch.syncControls();
   assert.equal(f.sent.at(-1).thpracMobilePanelsVisible, false);
   f.edit(false); f.click('thpracBackspace');
@@ -251,6 +278,50 @@ test('fighter stick releases outside the joystick when pointer capture fails', a
   assert.equal(f.sent.at(-1).joystickX, 32767);
   f.edit(true);
   assert.equal(f.sent.at(-1).joystickX, 0);
+});
+
+test('th075 direction pad slides through eight marked sectors and clears on release or cancellation', async () => {
+  const f = fixture({game: 'th075', movement: 'joystick'});
+  const sectors = Array.from({length: 8}, (_, direction) => {
+    const sector = env.document.createElement('span');
+    sector.setAttribute('data-joystick-direction', String(direction)); f.elements.joystick.append(sector); return sector;
+  });
+  const expected = [[32767,0],[23170,23170],[0,32767],[-23170,23170],[-32767,0],[-23170,-23170],[0,-32767],[23170,-23170]];
+  const active = () => sectors.flatMap((sector, i) => sector.classList.contains('is-active') ? [i] : []);
+  f.pointer('joystick', 'pointerdown', {clientX: 59, clientY: 50});
+  await wait(25); assert.deepEqual([f.sent.at(-1).joystickX, f.sent.at(-1).joystickY, active()], [0, 0, []]);
+  for (const [degrees, sector] of [[22, 0], [23, 1]]) {
+    const angle = degrees * Math.PI / 180;
+    f.pointer('joystick', 'pointermove', {clientX: 50 + 20 * Math.cos(angle), clientY: 50 + 20 * Math.sin(angle)});
+    await wait(25); assert.deepEqual(active(), [sector]);
+  }
+  for (let i = 0; i < 8; i++) {
+    const angle = i * Math.PI / 4;
+    f.pointer('joystick', 'pointermove', {clientX: 50 + 30 * Math.cos(angle), clientY: 50 + 30 * Math.sin(angle)});
+    await wait(25);
+    assert.deepEqual([f.sent.at(-1).joystickX, f.sent.at(-1).joystickY], expected[i]);
+    assert.deepEqual(active(), [i]);
+  }
+  f.pointer('joystick', 'pointerup');
+  assert.deepEqual([f.sent.at(-1).joystickX, f.sent.at(-1).joystickY, active()], [0, 0, []]);
+  f.pointer('joystick', 'pointerdown', {clientX: 80, clientY: 50});
+  f.pointer('joystick', 'pointercancel'); await wait(25);
+  assert.deepEqual([f.sent.at(-1).joystickX, f.sent.at(-1).joystickY, active()], [0, 0, []]);
+  f.pointer('joystick', 'pointerdown', {clientX: 80, clientY: 50});
+  env.window.dispatchEvent(new env.window.Event('blur')); await wait(25);
+  assert.deepEqual([f.sent.at(-1).joystickX, f.sent.at(-1).joystickY, active()], [0, 0, []]);
+});
+
+test('free th075 and ordinary joysticks preserve smooth analog movement', async () => {
+  for (const [game, movement] of [['th075', 'joystick-free'], ['th06', 'joystick']]) {
+    const f = fixture({game, movement});
+    f.pointer('joystick', 'pointerdown', {clientX: 67, clientY: 56}); await wait(25);
+    const {joystickX: x, joystickY: y} = f.sent.at(-1);
+    assert.ok(x > 0 && x < 32767 && y > 0 && y < x, `${game} ${movement}: ${x}, ${y}`);
+    assert.notEqual(x, y);
+    f.pointer('joystick', 'pointerup');
+    assert.deepEqual([f.sent.at(-1).joystickX, f.sent.at(-1).joystickY], [0, 0]);
+  }
 });
 test('TH15 U pulse keeps original key identity and stale epoch timer cannot release into replacement', async () => {
   const f = fixture({game: 'th15'}); f.touch.pulseThprac('U'); f.epoch(2); await wait(80);
@@ -340,4 +411,19 @@ test('TH14 interrupted drag retires without a final confirmation release',()=>{
  const f=fixture({game:'th14'});f.pointer('directSurface','pointerdown');f.pointer('directSurface','pointermove',{clientX:250});f.pointer('directSurface','pointercancel');
  const messages=keepTh14CancelCase('drag-cancel',f);
  assert.deepEqual(messages.map(m=>[m.command,m.type]),[['direct-touch','down'],['direct-touch','move'],['touch-cancel',undefined]]);
+});
+
+for (const ios of [false, true]) test('TH128 cancels interrupted touch without confirming the game menu: ' + (ios ? 'iOS' : 'Pointer Events'), () => {
+  const f = fixture({game: 'th128', ios});
+  if (ios) {
+    const point = {identifier: 7, clientX: 210, clientY: 320};
+    f.iosEvent('directSurface', 'touchstart', [point]);
+    f.iosEvent('directSurface', 'touchcancel', [point]);
+  } else {
+    f.pointer('directSurface', 'pointerdown');
+    f.pointer('directSurface', 'pointercancel');
+  }
+  assert.deepEqual(f.sent.map(message => [message.command, message.type]), [
+    ['direct-touch', 'down'], ['touch-cancel', undefined],
+  ]);
 });

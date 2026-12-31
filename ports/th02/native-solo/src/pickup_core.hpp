@@ -1,4 +1,5 @@
 #pragma once
+#include "contract/controls.hpp"
 #include "pointnum_core.hpp"
 #include "enemy_math.hpp"
 #include <array>
@@ -16,7 +17,8 @@ struct PickupCore {
     std::vector<unsigned> sounds;
     std::uint64_t collected=0;
     constexpr static std::array<unsigned,43> bonuses={1,1,2,3,4,5,6,7,8,9,10,20,30,40,50,60,70,80,90,100,150,200,250,300,350,400,450,500,550,600,650,700,750,800,850,900,950,1000,1050,1100,1200,1250,1280};
-    constexpr static std::array<unsigned,21> levels={0,1,2,2,3,3,4,4,5,5,6,6,6,7,7,7,8,8,8,8,9};
+
+    inline static constexpr auto &levels=power_levels;
     unsigned level()const{if(power>80)throw std::runtime_error("Invalid original power");return levels.at(power>>2);}
     void begin_frame(){frame_score=0;}
     void collect(unsigned type,int left,int top,unsigned &lives,unsigned &bombs,PointnumCore &numbers){

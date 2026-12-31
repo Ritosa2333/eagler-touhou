@@ -14,7 +14,7 @@ import {
   replayImportAccept,
   replayImportAcceptFor,
   selectReplayExportPaths,
-} from "../.cache/build/browser/assets/launcher/replay-files.mjs";
+} from "../src/launcher/replay-files.mts";
 
 test("HSoB uses native DAT paths and preserves occupied Replay slots", () => {
   const prefix = "Main_replay";
@@ -48,8 +48,18 @@ test("TH128 preserves named user Replays independently of numbered slots", () =>
   assert.equal(allocateReplayName(prefix, slots, "renamed.rpy"), "th128_ud0000.rpy");
 });
 
+test("th02 restores native REP names on a case-sensitive filesystem", () => {
+  assert.equal(isValidReplayName("th02", "slot-00.rep"), true);
+  assert.equal(isValidReplayName("th02", "th02mp_01.rpy"), false);
+  assert.equal(allocateReplayName("th02", [], "SLOT-00.REP"), "slot-00.rep");
+  assert.equal(allocateReplayName("th02", [], "MyRun.REP"), "MyRun.rep");
+  assert.deepEqual(planReplayArchiveImport("th02", ["SLOT-03.REP"], []), {
+    ok: true, entries: [{sourcePath: "SLOT-03.REP", targetPath: "replay/slot-03.rep", kind: "replay"}],
+  });
+});
+
 test("replay files", async () => {
-assert.equal(replayImportAccept, ".zip,.rpy,.rpyx,.th01r,.th03r,.th04r,.trpy,.rep");
+assert.equal(replayImportAccept, ".zip,.rpy,.rpyx,.th01r,.rep,.th03r,.trpy");
 assert.equal(isReplayFilePath("replay/replay000.rep"), true);
 assert.equal(isValidReplayName("th075", "replay000.rep"), true);
 assert.equal(isValidReplayName("th075", "../replay000.rep"), false);
@@ -57,11 +67,18 @@ assert.equal(allocateReplayName("th075", [], "recorded match.rep"), "recorded_ma
 assert.equal(allocateReplayName("th075", ["replay/replay000.rep"], "replay000.rep"), "th075_ud0000.rep");
 assert.equal(allocateReplayName("th6", [], "replay000.rep"), null);
 assert.equal(allocateReplayName("th075", [], "th6_01.rpy"), null);
+assert.equal(allocateReplayName('th128mp', [], 'recorded-match.th128mp'), 'recorded-match.th128mp');
+assert.equal(allocateReplayName('th128mp', ['replay/recorded-match.th128mp'], 'recorded-match.th128mp'), 'th128mp_ud0000.th128mp');
+assert.equal(allocateReplayName('th128mp', [], 'th128_ud014c.rpy'), null);
+assert.deepEqual(planReplayArchiveImport('th128mp', ['recorded-match.th128mp', 'th128_ud014c.rpy'], []).entries.map(row => row.targetPath), ['replay/recorded-match.th128mp']);
 assert.equal(isReplayFilePath("replay/th6_01.rpy"), true);
 assert.equal(isReplayFilePath("replay/th7_ud00af.rpyx"), true);
 assert.equal(isReplayFilePath("replay/th6_01.rpy.thprac.json"), false);
 assert.equal(isReplayFilePath("other/th6_01.rpy"), false);
 
+assert.equal(isValidReplayName("th04", "replay00.rpy"), true);
+assert.equal(isValidReplayName("th04", "replay99.rpy"), true);
+assert.equal(isValidReplayName("th04", "th04mp_ud0000.rpy"), false);
 assert.equal(isValidReplayName("th05", "replay00.rpy"), true);
 assert.equal(isValidReplayName("th05", "REPLAY99.RPY"), true);
 assert.equal(isValidReplayName("th05", "replay100.rpy"), false);
@@ -123,6 +140,8 @@ for (const safe of ["replay/th6_01.rpy", "nested/th6_01.rpy", "notes.txt"]) {
 for (const unsafe of ["", "/absolute.rpy", "../escape.rpy", "a/../b.rpy", "a\\b.rpy", "a//b.rpy"]) {
   assert.equal(isSafeReplayArchivePath(unsafe), false, unsafe);
 }
+assert.equal(isSafeReplayArchivePath("Easy runs/replay10.rpy"), true);
+assert.equal(isSafeReplayArchivePath("replay/\u0001bad.rpy"), false);
 
 assert.equal(isValidReplayName("th6", "th6_01.rpy"), true);
 assert.equal(isValidReplayName("th6", "TH6_ud00AF.RPYX"), true);

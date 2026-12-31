@@ -8,7 +8,7 @@ import { useEffect, useSyncExternalStore, type ReactNode } from 'react';
 import { PRODUCT_GAMES, productFeatureAvailable } from '../../../src/contracts/product-catalog.mts';
 import { isMusicMode } from '../../../src/launcher/game-preferences.mts';
 import { resolveMusicAvailability } from '../../../src/launcher/music-availability.mts';
-import type { GameSettingsModel, SettingsDisclosureState } from '../../models/game-settings';
+import { practiceHelp, type GameSettingsModel, type SettingsDisclosureState } from '../../models/game-settings';
 import { useLocale } from '../../i18n';
 import { OptionsGroup, OptionsGroupHeading } from './OptionsGroup';
 import { InputSettings } from './InputSettings';
@@ -81,6 +81,7 @@ export function SettingsBody({
         | 'thpracEnabled'
         | 'multiplayerLocalPlayerVisibility'
         | 'th075NativeResolution'
+        | 'th075RecoveryMarkers'
         | 'pixelPerfectEnabled',
     ) =>
     () =>
@@ -305,6 +306,23 @@ export function SettingsBody({
             }
           />
         )}
+        {context.productId === 'th075mp' && (
+          <OptionRow
+            className={item('option-frame-limit')}
+            label={t('settings.th075RecoveryMarkers')}
+            hint={t('settings.th075RecoveryMarkersHint')}
+            hintId={id('recoveryMarkersHint')}
+            control={
+              <OptionSwitch
+                id={id('recoveryMarkersToggle')}
+                describedBy={id('recoveryMarkersHint')}
+                label={t('settings.th075RecoveryMarkers')}
+                checked={options.th075RecoveryMarkers}
+                onChange={switchOption('th075RecoveryMarkers')}
+              />
+            }
+          />
+        )}
         <div id={id('languageOption')} hidden={!multiplayer && context.languages.length <= 1}>
           <SettingsSelect
             id={id('languageSelect')}
@@ -395,9 +413,10 @@ export function SettingsBody({
             defaultOpen={gamePage}
           keyboard={state.gameId === 'th075' ? actions.th075Keyboard : state.gameId === 'th19' ? actions.th19Keyboard : actions.keyboard}
           gamepad={state.gameId === 'th075' ? actions.th075Gamepad : state.gameId === 'th19' ? actions.th19Gamepad : actions.gamepad}
+          th03={state.gameId === 'th03'}
           th19={state.gameId === 'th19'}
           th075={state.gameId === 'th075'}
-          th09Local={state.gameId === 'th09' && !multiplayer ? actions.th09Local : undefined}
+          localInput={multiplayer ? undefined : actions.localInputs?.[state.gameId]}
         />
       )}
       {gamePage && touch}
@@ -474,7 +493,7 @@ export function SettingsBody({
           id={id('thpracOption')}
           hidden={!productFeatureAvailable(state.gameId, 'thprac', context.hostFeatures)}
           label={'thprac'}
-          hint={t(multiplayer ? 'settings.thpracMultiplayerDisabled' : 'settings.thpracHint')}
+          hint={t(practiceHelp(state) ?? 'settings.thpracHint')}
           control={
             <OptionSwitch
               id={id('thpracToggle')}

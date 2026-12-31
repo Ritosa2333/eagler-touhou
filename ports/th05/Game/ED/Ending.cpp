@@ -1,3 +1,4 @@
+#include "../../portable/GameText.hpp"
 #include ".\ending.h"
 #include "../../gameLib/PMDPlayer/PMDPlayer.h"
 #include "../Game.h"
@@ -53,6 +54,8 @@ void CEnding::Initialize(int edType)
 	m_ctrImgTotalFade=4;
 
 	edType=edType*10+CGame::GVar().m_playChara;
+    m_endingId=edType;
+    m_page=m_lastPage=-1;
 	char edFileName[20];
 	sprintf(edFileName,"_ED%02d.TXT",edType);
 	Cth5DatFile *pPackFile=CGame::s_pCurGame->FindResource(edFileName);
@@ -336,6 +339,8 @@ int CEnding::Step()
 		}
 		else
 		{
+			m_lastPage=m_page;
+            ++m_page;
 			m_lastText=m_curText;
 			m_lastTextColorIdx=m_curTextColorIdx;
 			m_curTextColorIdx=15;
@@ -412,6 +417,15 @@ void CEnding::DrawText(vector<unsigned char> &text,unsigned char colorIdx, int s
 	float c[]={m_palette[colorIdx*3]/255.0f,m_palette[colorIdx*3+1]/255.0f,m_palette[colorIdx*3+2]/255.0f};
 	int x=80;
 	int y=320+40;
+    if(!locale::Japanese() && !text.empty()){
+        int page=&text==&m_curText?m_page:m_lastPage;
+        char key[32];
+        sprintf(key,"E%02d-%d",m_endingId,page);
+        if(const auto* line=locale::Line(key)){
+            locale::Print(line,x,y,c[0],c[1],c[2],0,scale/100.f);
+            return;
+        }
+    }
 	for (int i=0;i<(int)text.size();)
 	{
 		if (text[i]=='\\'&&text[i+1]=='n')

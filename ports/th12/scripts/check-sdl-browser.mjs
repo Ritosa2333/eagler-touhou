@@ -79,6 +79,23 @@ try{
    const {profile}=await cdp.send('Profiler.stop');await writeFile(resolve(out,'cpu-profile.json'),JSON.stringify(profile));await writeFile(resolve(out,'frame-samples.json'),JSON.stringify(samples));await writeFile(resolve(out,'gl-calls.json'),JSON.stringify(await frame.evaluate(()=>glCalls)));
  }
 
+ await frame.locator('#screen').focus();
+ await page.keyboard.down('KeyZ');await page.keyboard.down('ShiftLeft');
+ await frame.waitForFunction(()=>{
+   const {core}=__th12Runtime,h=new Float32Array(core.HEAPU8.buffer,core._th12_hud(),core._th12_hud_size());
+   return h[0]>=180&&h[10]>0&&!h[38]&&__th12Runtime.state().ready;
+ });
+ const bombs=await frame.evaluate(()=>{
+   const {core}=__th12Runtime,h=new Float32Array(core.HEAPU8.buffer,core._th12_hud(),core._th12_hud_size());
+   for(const type of ['keydown','keyup'])dispatchEvent(new KeyboardEvent(type,{code:'KeyX',key:'X',shiftKey:true}));
+   return h[6];
+ });
+ await frame.waitForFunction(before=>{
+   const {core}=__th12Runtime,h=new Float32Array(core.HEAPU8.buffer,core._th12_hud(),core._th12_hud_size());
+   return h[6]===before-1&&h[16]>0;
+ },bombs,{timeout:3000});
+ await page.keyboard.up('ShiftLeft');await page.keyboard.up('KeyZ');
+ console.log('KEYBOARD_BOMB_TAP_PASS');
  // Exercise the public touch protocol inside a portrait iframe with letterboxing.
  await page.locator('#p0').evaluate(f=>{f.style.width='400px';f.style.height='800px';});
  await page.waitForTimeout(200);await wait(s=>s.ready);

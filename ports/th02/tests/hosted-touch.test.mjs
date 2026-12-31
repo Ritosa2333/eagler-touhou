@@ -1,7 +1,7 @@
 import assert from 'node:assert/strict';
 import {test} from 'node:test';
-import {createHostedTouch} from '../web/hosted-touch.mjs';
-import {packTouch,unpackTouch} from '../web/touch-input.js';
+import {createHostedTouch} from '../../../common/browser/pc98-native/hosted-touch.mjs';
+import {packTouch,unpackTouch} from '../../../common/browser/pc98-native/touch-input.js';
 
 function harness(mode='touch'){
   let scene=0,now=0;

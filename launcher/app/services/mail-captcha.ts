@@ -95,7 +95,7 @@ export async function openMailCaptcha(origin: string, signal?: AbortSignal): Pro
           try {
             const response = await fetch(url, {
               method: 'POST', headers: {'Content-Type': 'application/json'}, body: JSON.stringify(data),
-              signal: request.signal,
+              signal: request.signal, redirect: 'error',
             });
             if (!response.ok) throw new Error('Captcha request failed');
             return await response.json();

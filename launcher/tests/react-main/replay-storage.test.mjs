@@ -7,6 +7,8 @@ import {build} from 'esbuild';
 import {IDBFactory,IDBKeyRange} from 'fake-indexeddb';
 import {openStore as openTh12Store} from '../../../ports/th12/src/storage.mjs';
 import {openStore as openTh12MultiplayerStore} from '../../../ports/th12-mp/src/storage.mjs';
+import {OwnedReplayStore} from '../../../ports/th128/site/runtime/sound.mjs';
+import {replayFile} from '../../../ports/th128/tests/launcher-session/replay-idb.mjs';
 const root=fileURLToPath(new URL('../../',import.meta.url));let work,createReplayStorageReader;
 before(async()=>{await mkdir(resolve(root,'.cache'),{recursive:true});work=await mkdtemp(resolve(root,'.cache/replay-storage-'));const out=resolve(work,'reader.mjs');await build({entryPoints:[resolve(root,'app/services/replay-storage.ts')],outfile:out,bundle:true,platform:'node',format:'esm',logLevel:'silent'});({createReplayStorageReader}=await import(pathToFileURL(out).href));});
 after(async()=>{if(work)await rm(work,{recursive:true,force:true});});
@@ -38,6 +40,20 @@ function motionReplay(version){
   if(version===2){view.setUint32(80,31,true);view.setFloat32(84,12.5,true);view.setFloat32(88,-6.25,true);}
   return extendedReplay('THMOTION',version,payload);
 }
+test('th02 lists and downloads native REP files directly from the separate replay mount',async()=>{
+  const factory=new IDBFactory(),reader=createReplayStorageReader(()=>({indexedDB:factory,keyRange:IDBKeyRange}));
+  const bytes=Uint8Array.of(83,79,69,87,82,80,76,89,0,128,255);
+  await seed(factory,'/soew/rep',[
+    ['slot-00.rep',signedBytes(bytes)],['old.rep',bytes],['backup/slot-01.rep',bytes],
+    ['slot-00.slowdown',bytes],['th02mp_00.rpy',bytes],
+  ]);
+  await seed(factory,'/soew/save',[['replay/slot-00.rep',Uint8Array.of(1)]]);
+  const paths=['replay/old.rep','replay/slot-00.rep'];
+  assert.deepEqual((await reader.list('th02')).map(row=>row.path),paths);
+  assert.deepEqual((await reader.read('th02',{directory:'replay'})).map(row=>row.path),paths);
+  for(const path of paths)assert.deepEqual((await reader.read('th02',{path}))[0].bytes,bytes);
+  assert.deepEqual(await reader.read('th02mp'),[]);
+});
 test('th02 multiplayer reads its own replay slots and folders separately from solo',async()=>{
   const factory=new IDBFactory(),reader=createReplayStorageReader(()=>({indexedDB:factory,keyRange:IDBKeyRange}));
   await seed(factory,'/soew/savemp',[
@@ -151,4 +167,21 @@ test('thsss lists keyboard and touch replays from its save database',async()=>{
   const one=await read.read('thsss',{path:'replay/thSSS_01.rpy'});
   assert.equal(one.length,1);assert.deepEqual([...one[0].bytes],[...Buffer.from('rpy')]);
   assert.equal((await read.read('thsss',{path:'replay/thSSS_ud0001.rpy'})).length,0);
+});
+
+test('TH128 lists existing numbered and imported replays with the shared read-only browser',async()=>{
+  const factory=new IDBFactory(),read=createReplayStorageReader(()=>({indexedDB:factory,keyRange:IDBKeyRange}));
+  assert.deepEqual(await read.read('th128'),[]);
+  assert.deepEqual(await factory.databases(),[]);
+  const store=new OwnedReplayStore(factory),bytes=replayFile();
+  try {
+    await store.importAtSlot(1,bytes);
+    await store.importUserReplay('th128_udtest.rpy',bytes);
+  } finally {store.close();}
+  const paths=['replay/th128_01.rpy','replay/th128_udtest.rpy'];
+  assert.deepEqual((await read.read('th128')).map(row=>row.path),paths);
+  const rows=await read.read('th128',{path:paths[1]});
+  assert.equal(rows.length,1);
+  assert.deepEqual(rows[0].bytes,bytes);
+  assert.deepEqual(await read.read('th128mp'),[]);
 });

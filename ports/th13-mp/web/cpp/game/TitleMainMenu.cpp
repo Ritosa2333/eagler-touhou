@@ -175,7 +175,7 @@ bool TitleMainMenu::update(u32 pressed, u32 repeated) {
                 !interrupt(resources.main_root, 7 + i32(i16(state.menu.cursor)), false) || !show_menu())
                 return false;
         }
-        if (pressed & 0x102) {
+        if ((pressed & 0x102) && !state.room_preview) {
             if (state.menu.cursor == kTitleMainEntries - 1) {
                 if (!sound(9)) return false;
                 state.change_substate(4);
@@ -187,7 +187,7 @@ bool TitleMainMenu::update(u32 pressed, u32 repeated) {
                 !interrupt(resources.main_root, i32(i16(state.menu.cursor)) + 7, false) || !show_menu())
                 return false;
         }
-        if (pressed & 0x80001) {
+        if ((pressed & 0x80001) && (!state.room_preview || state.menu.cursor == i32(TitleMainEntry::Option))) {
             const i32 selected = state.menu.cursor;
             if (selected < 0 || selected >= kTitleMainEntries) break;
             if (!interrupt(resources.main_root, 6, false)) return false;

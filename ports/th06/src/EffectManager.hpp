@@ -7,6 +7,8 @@
 #include "ZunResult.hpp"
 #include "inttypes.hpp"
 
+struct Player;
+
 enum ParticleEffects
 {
     PARTICLE_EFFECT_UNK_0,
@@ -53,7 +55,7 @@ struct EffectManager
 
     static ChainCallbackResult OnDraw(EffectManager *mgr);
     void Reset();
-    Effect *SpawnParticles(i32 effectIdx, const ZunVec3 *pos, i32 count, ZunColor color, u8 missOwner = 0);
+    Effect *SpawnParticles(i32 effectIdx, const ZunVec3 *pos, i32 count, ZunColor color, const Player *owner = nullptr);
 };
 
 extern EffectManager g_EffectManager;

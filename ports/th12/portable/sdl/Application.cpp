@@ -244,7 +244,15 @@ void th12_host_mp_finish(int save){if(active)active->game->multiplayer_finish(sa
 void th12_host_mp_room(){if(active)active->game->multiplayer_room();}
 void th12_host_mp_sound(int id,int pan,int stop){if(active)active->game->multiplayer_sound(id,pan,stop!=0);}
 #endif
-void th12_host_key(int key,int down){if(!active)return;const u32 bit=input_bit(key);if(down)active->virtual_held|=bit;else active->virtual_held&=~bit;active->game->practice_key(key,down!=0);}
+void th12_host_key(int key,int down){
+    if(!active)return;
+    const u32 bit=input_bit(key);
+    if(down){
+        if(bit==InBomb&&!(active->virtual_held&bit))active->game->press_bomb();
+        active->virtual_held|=bit;
+    }else active->virtual_held&=~bit;
+    active->game->practice_key(key,down!=0);
+}
 void th12_host_controls(unsigned held,int mode,int x,int y){if(!active)return;active->controls=held&0x2803ff;active->motion=mode>=0&&mode<=4?mode:0;active->x=x;active->y=y;}
 void th12_host_pressed(unsigned pressed){if(active)active->pulses|=pressed&0x2803ff;}
 int th12_host_pointer(int type,int id,float x,float y,int desktop){return active&&active->game?active->game->practice_pointer(type,id,x,y,desktop!=0):0;}

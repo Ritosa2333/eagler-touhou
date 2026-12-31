@@ -43,8 +43,17 @@ export class InputTransport {
       this.open();
     });
     channel.onmessage=event=>this.guard(()=>this.receive(event.data,fast));
-    channel.onerror=event=>this.fail(event.error||Error('Input transport lane failed'));
-    channel.onclose=()=>this.close();
+    channel.onclose=channel.onerror=event=>{
+      if(fast&&this.readyState==='open'&&this.control.readyState==='open'){
+        // The reliable lane already understands input bundles. Repair any
+        // in-flight gap there and keep the same input and control sequences.
+        channel.onmessage=channel.onerror=channel.onclose=null;
+        this.fast=null;
+        channel.close();
+        if(this.pending.size||this.ackDirty)this.guard(()=>this.transmit(true));
+      }else if(event?.error)this.fail(event.error);
+      else this.close();
+    };
     if(channel.readyState==='open')channel.onopen();
   }
   guard(fn){if(this.readyState==='closed')return;try{fn();}catch(error){this.fail(error);}}
@@ -69,7 +78,7 @@ export class InputTransport {
         [id,barrier,message.frame,message.mask]:[id,barrier,text];
       const entry={id,row,size};
       this.pending.set(entry.id,entry);this.pendingBytes+=size;
-      this.transmit(false,entry.id);
+      this.transmit(false);
     }else if(message.type==='check'){
       // A checkpoint compares state; it never changes the input timeline.
       this.control.send(JSON.stringify({wire:WIRE,kind:'check',data:text}));
@@ -85,7 +94,7 @@ export class InputTransport {
     for(const id of this.received)if(id<=ack+32)sack|=1<<(id-ack-1);
     return sack?{ack,sack:sack>>>0}:{ack};
   }
-  packet(limit,preferred){
+  packet(limit,history){
     const entries=[],packet={wire:WIRE,kind:'inputs',...this.acknowledgement(),entries};
     const add=entry=>{
       entries.push(entry.row);
@@ -95,27 +104,27 @@ export class InputTransport {
     // ACKs take a full RTT. Keep a small, redundant fast packet instead of
     // sending the whole in-flight history on every tick. The oldest pending
     // row still gets a repair slot; the reliable lane can send the full backlog.
-    const fast=limit===PACKET_BYTES,first=preferred?(fast?preferred-FAST_RECENT+1:preferred):0;
-    if(preferred)for(let id=preferred;id>=first;--id){
+    const fast=limit===PACKET_BYTES,first=this.sentInput-FAST_RECENT+1;
+    if(fast)for(let id=this.sentInput;id>=first;--id){
       const entry=this.pending.get(id);
       if(entry&&!add(entry))break;
     }
     for(const entry of this.pending.values()){
-      if(fast&&entries.length===FAST_HISTORY)break;
-      if(preferred&&entry.id>=first&&entry.id<=preferred)continue;
+      if(fast&&entries.length===history)break;
+      if(fast&&entry.id>=first)continue;
       if(!add(entry))break;
     }
     return packet;
   }
-  transmit(reliable,preferred){
-    const lane=reliable?this.control:this.fast;
+  transmit(reliable,history=FAST_HISTORY){
+    const lane=reliable||!this.fast?this.control:this.fast;
     if(lane?.readyState!=='open'||lane.bufferedAmount>(reliable?32768:65536))return false;
-    const packet=this.packet(reliable?REPAIR_BYTES:PACKET_BYTES,preferred);
+    const packet=this.packet(reliable?REPAIR_BYTES:PACKET_BYTES,history);
     // Oversized input is retained and delivered on the reliable repair lane.
     if(this.pending.size&&!packet.entries.length&&!this.ackDirty)return false;
     lane.send(JSON.stringify(packet));
     if(reliable){this.stats.reliableRepairs++;this.lastRepair=this.now();}
-    else{this.stats.fastSent++;this.nextRetry=this.now()+RETRY_MS;}
+    else{if(this.fast)this.stats.fastSent++;this.nextRetry=this.now()+RETRY_MS;}
     for(const [id]of packet.entries){const pending=this.pending.get(id);if(pending.sends)this.stats.retransmitted++;pending.sends=(pending.sends||0)+1;}
     this.ackDirty=false;
     return true;
@@ -123,7 +132,9 @@ export class InputTransport {
   pump(){
     if(this.readyState!=='open')return;
     const now=this.now();
-    if((this.pending.size||this.ackDirty)&&now>=this.nextRetry)this.transmit(false);
+    // At the prediction limit no new frame will carry the tail. Include it
+    // on a retry without displacing the oldest four unacknowledged rows.
+    if((this.pending.size||this.ackDirty)&&now>=this.nextRetry)this.transmit(false,FAST_HISTORY+FAST_RECENT);
     if(this.pending.size&&now-this.lastProgress>=REPAIR_MS&&now-this.lastRepair>=REPAIR_MS)this.transmit(true);
     if(this.ackRepair&&now-this.lastAckRepair>=REPAIR_MS&&this.control?.readyState==='open'&&this.control.bufferedAmount<=32768){
       this.control.send(JSON.stringify({wire:WIRE,kind:'inputs',...this.acknowledgement(),entries:[]}));

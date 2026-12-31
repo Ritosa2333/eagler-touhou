@@ -14,7 +14,7 @@ const work = await mkdtemp(join(tmpdir(), 'resource-download-browser-'));
 const payload = Buffer.from(Array.from({length: 2 * 1024 * 1024}, (_, i) => i % 251));
 const sha = bytes => createHash('sha256').update(bytes).digest('hex');
 const servers = [], origins = [], requests = [], modes = ['fast', 'fast', 'fast'], reports = [];
-let browser;
+let browser, primaryCount;
 try {
   const file = join(work, 'download.mjs');
   await build({entryPoints: [new URL('../../src/launcher/resource-download.mts', import.meta.url).pathname.replace(/^\/([A-Za-z]:)/, '$1')],
@@ -33,7 +33,7 @@ try {
           const bytes = Number(path.searchParams.get('bytes')) || payload.length;
           response.setHeader('Content-Type', 'application/json');
           response.end(JSON.stringify({schema: 'eagler-touhou/resource-routes/1', path: path.pathname,
-            bytes, sha256: sha(payload.subarray(0, bytes)), sources: origins.slice(1).map(origin => origin + path.pathname + path.search)}));
+            bytes, sha256: sha(payload.subarray(0, bytes)), primaryCount, sources: origins.slice(1).map(origin => origin + path.pathname + path.search)}));
           return;
         }
         response.setHeader('Content-Type', 'text/html');
@@ -48,11 +48,18 @@ try {
       let tick;
       response.on('close', () => {clearInterval(tick); record.cancelled = !response.writableFinished;});
       if (mode === 'headers') return;
+      if (mode === 'missing') {response.writeHead(404); response.end(); return;}
+      if (mode === 'no-cors') response.removeHeader('Access-Control-Allow-Origin');
       const ignored = mode === 'ignore-range', start = ignored ? 0 : from, end = ignored ? bytes - 1 : to;
       response.writeHead(range && !ignored ? 206 : 200, {'Content-Type': 'application/octet-stream',
         'Content-Length': end - start + 1, 'Accept-Ranges': 'bytes',
         ...(range && !ignored ? {'Content-Range': 'bytes ' + start + '-' + end + '/' + bytes} : {})});
       const send = chunk => {record.sent += chunk.length; response.write(chunk);};
+      if (mode === 'late-body' || mode === 'no-body') {
+        response.flushHeaders();
+        if (mode === 'late-body') tick = setTimeout(() => {send(payload.subarray(start, end + 1)); response.end();}, 620);
+        return;
+      }
       if (mode === 'stall') {send(payload.subarray(start, Math.min(start + 8192, end + 1))); return;}
       if (mode === 'slow' || mode === 'slower') {
         let offset = start;
@@ -108,6 +115,20 @@ try {
   assert.ok(result.firstByteMs < 1800, 'a formerly healthy node does not hold up first bytes until its idle deadline');
   reports.push({case: 'known-node-now-unresponsive', ...result});
 
+  primaryCount = 1;
+  const nodesFor = name => requests.filter(r => r.case === name).map(r => r.node);
+  for (const [name, mode, expected] of [
+    ['healthy-cold', 'fast', [0]], ['healthy-warm', 'late-body', [0]],
+    ['missing-file', 'missing', [0, 1]], ['next-file', 'fast', [0]],
+    ['no-first-byte', 'no-body', [0, 1, 1]], ['cors-blocked', 'no-cors', [0, 1]],
+    ['cooldown', 'fast', [1]],
+  ]) {
+    modes.splice(0, 3, mode, 'fast', 'fast');
+    result = await download('tiered', name);
+    assert.deepEqual(nodesFor(name), expected, name);
+    reports.push({case: name, ...result});
+  }
+
   for (const mode of ['stall', 'ignore-range', 'slow']) {
     modes.splice(0, 3, 'fast', 'headers', 'headers');
     await download(mode, mode + '-warm', {bytes: 128 * 1024});
@@ -135,7 +156,11 @@ try {
   modes.splice(0, 3, 'headers', 'headers', 'headers');
   result = await download('cancel', 'cancel', {cancelAfter: 100});
   assert.equal(result.error, 'AbortError'); assert.ok(result.ms < 1000);
-  await new Promise(resolve => setTimeout(resolve, 50));
+  const deadline = Date.now() + 2000;
+  while (requests.some(r => r.case === 'cancel' && !r.cancelled) && Date.now() < deadline) {
+    await new Promise(resolve => setTimeout(resolve, 25));
+  }
+  assert.deepEqual(nodesFor('cancel'), [0]);
   assert.ok(requests.filter(r => r.case === 'cancel').every(r => r.cancelled));
   reports.push({case: 'user-cancel', ...result});
   console.log(JSON.stringify({reports, requests}, null, 2));

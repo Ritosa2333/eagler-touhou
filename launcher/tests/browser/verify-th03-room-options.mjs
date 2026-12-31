@@ -74,7 +74,9 @@ export async function verifyTh03RoomOptionsAtStart(frames,expected){
   smooth:!!(th03RoomOptionsEngine._th03_classic_options()&4),
   rules:(await import('./managed-native-room.mjs')).managedAPI.health().roomRules,
  }))));
- assert.deepEqual(actual.map(row=>row.flags),expected,'the real match reads each player’s saved waiting-room options');
+ // Match launch can choose a different language without changing saved display options.
+ assert.deepEqual(actual.map(row=>row.flags&~0x04),expected.map(flags=>flags&~0x04),
+  'the real match reads each player’s saved waiting-room options');
  assert.deepEqual(actual.map(row=>row.smooth),[false,true]);
  assert(actual.every(row=>row.rules.difficulty===3&&row.rules.seed===1234),'the room owns gameplay rules');
  console.log('TH03_ROOM_OPTIONS',JSON.stringify(actual));

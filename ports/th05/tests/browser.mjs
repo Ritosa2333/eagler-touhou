@@ -21,10 +21,67 @@ const browser=await launchBrowser();const logs=[],report={};
 try{
  report.runtime=JSON.parse(await readFile(resolve(runtime,'build.json'),'utf8'));report.runtime={wasmSha256:report.runtime.sha256,builtAt:report.runtime.builtAt,diagnostic:report.runtime.diagnostic};
  const page=await browser.newPage({viewport:{width:660,height:500}});page.on('pageerror',e=>logs.push('pageerror: '+e.message));page.on('console',e=>{if(e.type()==='error')logs.push(e.text());});
+ const sharedResources=process.argv[2]==='--music-room'
+  ? ['/msgothic.ttc','/unifont.otf'].map(path=>({path,url:path}))
+  : [{path:'/data/gothic.ttf',url:'/font.ttf'}];
  async function launch(enabled,locale='ja-JP',language='ja',audioMode='none',source='original',viewer=false){await page.goto('http://127.0.0.1:'+server.address().port);await page.waitForFunction(()=>events.some(e=>e.event==='ready'),null,{timeout:30000});
-  const config=await page.evaluate(async({enabled,locale,language,audioMode,source,viewer})=>{const pack=language==='lang_zh-hans'?await (await fetch('/language.json')).json():null;if(pack)for(const file of pack.files)file.bytes=new Uint8Array(file.bytes);return command('configure',{music:audioMode==='none'?'none':'ogg',language,...(pack?{runtimePack:pack}:{}),sharedResources:[{path:'/data/gothic.ttf',url:'/font.ttf'}],options:{replayViewer:viewer,musicSource:source,oggDecodeMode:audioMode==='full'?'full':'stream',thpracEnabled:enabled,thpracLocale:locale,alwaysHitbox:true,touchEnabled:true,touchSensitivity:150,touchMovementMode:'touch-unlimited'}});},{enabled,locale,language,audioMode,source,viewer});assert.equal(config.ok,true,JSON.stringify(config));
+  const config=await page.evaluate(async({enabled,locale,language,audioMode,source,viewer,sharedResources})=>{const pack=language==='lang_zh-hans'?await (await fetch('/language.json')).json():null;if(pack)for(const file of pack.files)file.bytes=new Uint8Array(file.bytes);return command('configure',{music:audioMode==='none'?'none':'ogg',language,...(pack?{runtimePack:pack}:{}),sharedResources,options:{replayViewer:viewer,musicSource:source,oggDecodeMode:audioMode==='full'?'full':'stream',thpracEnabled:enabled,thpracLocale:locale,alwaysHitbox:true,touchEnabled:true,touchSensitivity:150,touchMovementMode:'touch-unlimited'}});},{enabled,locale,language,audioMode,source,viewer,sharedResources});assert.equal(config.ok,true,JSON.stringify(config));
   const result=await page.evaluate(()=>command('launch'));assert.equal(result.ok,true,JSON.stringify(result));await page.waitForFunction(()=>events.some(e=>e.event==='first-frame'),null,{timeout:15000});return page.frames().find(f=>f.url().includes('/runtime/'));}
- if(process.argv[2]==='--pc98-patterns'){
+ if(process.argv[2]==='--music-room'){
+  for(const {url} of sharedResources){
+   await page.route('**'+url,route=>route.fulfill({path:resolve(root,'../../common/fonts'+url)}));
+  }
+  for(const language of ['zh-CN','zh-TW','ja-JP','en-US']){
+   const frame=await launch(false,language,language);
+   const room=await frame.evaluate(english=>{
+    const m=Module,step=n=>{for(let i=0;i<n;i++)m._th05_step();};
+    const press=key=>{m._th05_key(key,1);step(2);m._th05_key(key,0);step(1);};
+    for(let i=0;i<220&&m._th05_scene()===1;i++)step(1);
+    step(250);
+    for(let i=0;i<4;i++)press(40);
+    press(90);step(90);
+    if(m._th05_scene()!==8)throw Error('Music Room did not open');
+    const gl=m.canvas.getContext('webgl')||m.canvas.getContext('webgl2');
+    const pixels=new Uint8Array(640*400*4);
+    const capture=()=>{
+     m._th05_present();
+     gl.readPixels(0,0,640,400,gl.RGBA,gl.UNSIGNED_BYTE,pixels);
+    };
+    const ink=(left,right,top)=>{
+     const columns=[];
+     for(let x=left;x<right;x++)for(let y=top;y<top+16;y++){
+      const i=((399-y)*640+x)*4;
+      if(pixels[i+1]>=180&&pixels[i+2]===255){columns.push(x);break;}
+     }
+     return columns;
+    };
+    const center=y=>{
+     const title=ink(60,300,y);
+     return (title[0]+title.at(-1)+1)/2;
+    };
+    const end=english?568:608;
+    capture();
+    const first={
+     dreamExpressCenter:center(112),
+     judasKissCenter:center(256),
+     edition:ink(english?204:252,english?228:284,32).length>8,
+     closingMarks:[end-16,end-8].every(x=>ink(x,x+8,32).length>=3),
+     commentRows:Array.from({length:9},(_,i)=>180+i*16).filter(y=>ink(320,624,y).length>40)
+    };
+    for(let i=0;i<3;i++)press(40);
+    press(90);step(16);capture();
+    return {...first,fourthHeading:ink(360,624,32)[0]};
+   },language==='en-US');
+   console.log('Music Room',language,room);
+   assert.ok(Math.abs(room.dreamExpressCenter-184)<=2,'Dream Express must be centered on the original character grid');
+   if(language==='ja-JP'){
+    assert.ok(Math.abs(room.judasKissCenter-176)<=2,'The Japanese list uses the original title offsets');
+    assert.ok(Math.abs(room.fourthHeading-424)<=2,'The playing title uses the original Japanese spacing');
+   }
+   assert.ok(room.edition&&room.closingMarks,'Both title panels must display their full headings');
+   assert.deepEqual(room.commentRows,language.startsWith('zh')?[212,228,244]:[212,228,244,260]);
+  }
+ }else if(process.argv[2]==='--pc98-patterns'){
   assert.ok(process.argv[3],'Pass the directory from Verify-OriginalPatterns.py');
   const {comparePatterns}=await import('./pc98-patterns.mjs');
   await comparePatterns(await launch(false),resolve(process.argv[3]),{requireGeometry:process.argv.includes("--require-geometry"),requireAppearance:process.argv.includes("--require-appearance"),hpSweep:process.argv.includes("--hp-sweep")});
@@ -64,8 +121,38 @@ try{
  await press(90);await frame.evaluate(()=>{for(let i=0;i<90;i++)Module._th05_step();});await press(90);await frame.evaluate(()=>{for(let i=0;i<110;i++)Module._th05_step();});
  report.gameplay=await frame.evaluate(()=>({scene:Module._th05_scene(),x:Module._th05_player_x(),y:Module._th05_player_y(),ticks:Module._th05_ticks()}));assert.equal(report.gameplay.scene,4,JSON.stringify(report.gameplay));
  await frame.evaluate(()=>{for(let i=0;i<500&&Module._th05_replay_frame()<30;i++)Module._th05_step();});
+ // Additional presentations must change the scrolling field, not the HUD or simulation.
+ report.motion=await frame.evaluate(()=>{
+  const m=Module,gl=m.canvas.getContext('webgl')||m.canvas.getContext('webgl2');
+  const state=()=>[m._th05_ticks(),m._th05_replay_frame(),m._th05_player_x(),m._th05_player_y()];
+  const pixels=()=>{
+   m._th05_present();
+   const data=new Uint8Array(640*400*4);
+   gl.readPixels(0,0,640,400,gl.RGBA,gl.UNSIGNED_BYTE,data);
+   return new Uint32Array(data.buffer);
+  };
+  m._th05_step();
+  m._th05_motion(0,0);
+  m._th05_step();
+  const before=state(),a=pixels(),redraw=m._th05_motion(.5,1),b=pixels();
+  let field=0,hud=0;
+  for(let i=0;i<a.length;i++)if(a[i]!==b[i]){
+   const x=i%640,y=Math.floor(i/640);
+   if(x>=32&&x<416&&y>=16&&y<384)field++;
+   else hud++;
+  }
+  const duplicate=m._th05_motion(.5,1);
+  m._th05_motion(1,1);
+  return {before,after:state(),redraw,duplicate,field,hud};
+ });
+ assert.deepEqual(report.motion.before,report.motion.after);
+ assert.equal(report.motion.redraw,1);
+ assert.equal(report.motion.duplicate,0);
+ assert.ok(report.motion.field>0);
+ assert.equal(report.motion.hud,0);
  const inputScene=()=>frame.evaluate(()=>Module._th05_input_scene());
  await press(27);await advance(20);assert.equal(await inputScene(),0);
+ assert.equal(await frame.evaluate(()=>Module._th05_motion(1,1)),0,'Pause discards the last moving frame');
  assert.equal(await frame.evaluate(()=>Module._th05_pointer(1,99,215,235,1)),0,'Vanilla pause must not capture touches with ImGui');
  await press(90);assert.equal(await inputScene(),4,'Confirm resumes from the original pause menu');
  await press(27);assert.equal(await inputScene(),0);
@@ -144,6 +231,8 @@ try{
  }
  const invalid=await page.evaluate(()=>command('read',{path:'../score.dat'}));assert.equal(invalid.ok,false);
  if(process.env.TH05_BROWSER_TESTS==='1'){
+  // The combat matrix exercises practice-only options, including fast retry.
+  frame=await launch(true);
   report.nativeStageCases=await frame.evaluate(()=>{
    const onError=Module.eaglerError;
    let failure;

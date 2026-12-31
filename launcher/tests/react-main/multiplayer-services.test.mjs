@@ -525,6 +525,35 @@ function roomState(clientId, overrides = {}) {
     ...overrides,
   };
 }
+test('TH02 Extra starts with one Bomb and follows difficulty until the host changes stock',async()=>{
+  const f=roomFixture();
+  try{
+    const invite=owner.encodeRoomInvite({g:'th02mp',r:'1234',f:true,a:'create',d:4});
+    f.service.restoreInvite('https://launcher.invalid/?j='+invite,'th02mp');
+    await flush();
+    const socket=f.sockets[0],id=f.identity.lobbyClientId('th02mp');
+    socket.open();
+    const bombs=()=>socket.sent.findLast(m=>m.type==='settings').initialBombs;
+    assert.equal(bombs(),1);
+    const sync=(difficulty,initialBombs)=>socket.message({type:'state',room:roomState(id,{difficulty,initialBombs,initialSpares:2,predictionLimit:6})});
+    sync(4,1);
+    f.service.setRoomSettings({difficulty:1});
+    assert.equal(bombs(),2);
+    sync(1,2);
+    f.service.setRoomSettings({difficulty:4});
+    assert.equal(bombs(),1);
+    sync(4,1);
+    f.service.setRoomSettings({initialBombs:2});
+    assert.equal(bombs(),2);
+    sync(4,2);
+    f.service.setRoomSettings({rapidFire:false});
+    assert.equal(bombs(),2);
+    sync(4,0);
+    f.service.setRoomSettings({difficulty:1});
+    assert.equal(bombs(),0);
+  }finally{f.service.dispose();}
+});
+
 test('th02 synchronizes the six-frame room cap and starts in the selected mode', async () => {
   for (const mode of [0, 1]) {
     const f = roomFixture();
@@ -2023,7 +2052,7 @@ test('TH09 spectator invite joins without seating and waits for authoritative sp
 for(const product of spectatorProducts)
 test(`${product} resumes an admitted spectator launch after explicit resource recovery`,async()=>{
  let installed=false;
- const f=roomFixture({testBuild:()=>true,th128LocalRoomAvailable:()=>true,prepareResources:async()=>{if(!installed)throw Error('DATA missing');}});
+ const f=roomFixture({testBuild:()=>true,th128LocalRoomAvailable:()=>product==='th128mp',prepareResources:async()=>{if(!installed)throw Error('DATA missing');}});
  f.service.enterRoom(product,'1234',false);await flush();const socket=f.sockets[0];socket.open();
  const timing=multiplayerInputTimingPolicy(multiplayerConfigForProduct(product));
  const room=roomState('host',{phase:'running',spectatorTimeline:true,startSerial:4,
@@ -2199,7 +2228,7 @@ test('TH09 directory admits full and starting rooms before spectator history is 
 });
 
 for(const product of spectatorProducts.filter(product=>!multiplayerConfigForProduct(product).inGameSelection))test(`Directory observer intent never auto-reserves a player seat: ${product}`,async()=>{
-  const f=roomFixture({testBuild:()=>true,th128LocalRoomAvailable:()=>true});
+  const f=roomFixture({testBuild:()=>true,th128LocalRoomAvailable:()=>product==='th128mp'});
   assert.equal(f.service.restoreInvite('https://launcher.invalid/?j='+owner.encodeRoomInvite({g:product,r:'1234',f:true,a:'join',s:true}),product),true);
   await flush();const socket=f.sockets.at(-1);socket.open();
   socket.message({type:'state',room:roomState('other_host',{seats:[{clientId:'other_host',name:'A',loadout:0,ready:true},{clientId:'other_guest',name:'B',loadout:1,ready:true}]})});

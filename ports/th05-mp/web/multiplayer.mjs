@@ -40,7 +40,7 @@ export function createMultiplayer(options,{module,sample,saveReplay,emit=()=>{},
   if(!recorder)return;
   try{action(recorder);}catch(error){recorder=null;emit('runtime-info',{replaySaveError:error.message});}
  }
- let transport,started=false,closed=false,ending=false,frame=0,delay=0,lastProgress=now(),lastWarning=0,proposalTimer,deadline,probeTimer,resolveStart,rejectStart,endTask,nextCheck=120;
+ let transport,started=false,closed=false,ending=false,frame=0,capture=0,delay=0,lastProgress=now(),lastWarning=0,proposalTimer,deadline,probeTimer,resolveStart,rejectStart,endTask,nextCheck=120;
  const startTask=new Promise((resolve,reject)=>{resolveStart=resolve;rejectStart=reject;});
  // A rejection can precede the caller awaiting start (e.g. early transport
  // failure); retain it without generating an unhandled rejection.
@@ -111,14 +111,20 @@ export function createMultiplayer(options,{module,sample,saveReplay,emit=()=>{},
    }
    case 'check':{
     if(!integer(message.frame,Math.max(0,frame-480),frame+32)||message.frame%120||!integer(message.hash,0,0xffffffff))throw Error('Invalid TH05 state check');
-    const record=checks.get(message.frame)??new Map();record.set(peer.id,message.hash);checks.set(message.frame,record);checkState(record);break;
+    checkState(message.frame,peer.id,message.hash);break;
    }
    case 'end':void end();break;
    default:throw Error('Unknown TH05 peer message');
   }
  }
- function checkState(record){
-  if(record.has(local)&&[...record.values()].some(hash=>hash!==record.get(local)))throw Error('TH05 multiplayer state diverged');
+ function checkState(at,seat,hash){
+  const record=checks.get(at)??new Map();record.set(seat,hash);checks.set(at,record);
+  // Require adjacent confirmed mismatches against the same peer, in either arrival order.
+  for(const id of peers.keys()){
+   const differs=row=>row?.has(local)&&row.has(id)&&row.get(local)!==row.get(id);
+   if(differs(record)&&(differs(checks.get(at-120))||differs(checks.get(at+120))))
+    throw Error('TH05 multiplayer state diverged: P'+(id+1)+' at frame '+at);
+  }
  }
  function probe(serial=0){
   if(started||closed)return;
@@ -144,8 +150,9 @@ export function createMultiplayer(options,{module,sample,saveReplay,emit=()=>{},
   start(){deadline=setTimer(()=>fatal(Error('TH05 multiplayer start timed out')),45000);transport.connect();return startTask;},
   advance(){
    if(!started||closed||ending)return false;
-   const future=frame+delay;
-   if(!rows[local].has(future)){
+   if(module._th05_net_can_capture(capture)){
+    const future=capture+delay;
+    ++capture;
     const raw=sample(),input=[raw[0]&65535,...raw.slice(1,3).map(v=>Math.round(Math.max(-8192,Math.min(8192,v))*256)/256),integer(raw[3],0,3)?raw[3]:0];
     rows[local].set(future,input);if(!module._th05_net_input(local,future,...input))throw Error('TH05 local capture rejected');broadcast({type:'input',frame:future,input});
    }
@@ -157,7 +164,7 @@ export function createMultiplayer(options,{module,sample,saveReplay,emit=()=>{},
    globalThis.__eaglerNetplayRollback=globalThis.__eaglerNetplayLanRollback=module._th05_net_stat(0);
    globalThis.__eaglerNetplayResimulated=globalThis.__eaglerNetplayLanResimulated=module._th05_net_stat(1);
    while(confirmed>=nextCheck-1&&frame+Number(!!advanced)>=nextCheck){
-    const hash=module._th05_net_hash(nextCheck)>>>0,record=checks.get(nextCheck)??new Map();record.set(local,hash);checks.set(nextCheck,record);checkState(record);broadcast({type:'check',frame:nextCheck,hash});nextCheck+=120;
+    const hash=module._th05_net_hash(nextCheck)>>>0;checkState(nextCheck,local,hash);broadcast({type:'check',frame:nextCheck,hash});nextCheck+=120;
    }
    for(const old of checks.keys())if(old<frame-480)checks.delete(old);
    // The frontier advances one frame at a time. Retire its single expired row

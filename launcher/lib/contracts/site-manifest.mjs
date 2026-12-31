@@ -5,5 +5,6 @@ export const {
   SITE_MANIFEST_FILE,
   SITE_MANIFEST_SCHEMA,
   TH128_MULTIPLAYER_PREVIEW_PROFILE,
+  isLegacyTh13Publication,
   validateSiteManifest,
 } = contract;

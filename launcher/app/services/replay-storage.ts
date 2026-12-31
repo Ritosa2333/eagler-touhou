@@ -4,11 +4,15 @@ import {isReplayFilePath} from '../../src/launcher/replay-files.mts';
 import {isTh09ReplayDirectory, parseTh09ReplayMatch, type Th09ReplayMatch} from '../../src/launcher/th09-replay-match.mts';
 import {motionReplayName} from '../../src/launcher/replay-motion.mts';
 import {replayStorageLocation} from '../../src/launcher/replay-storage-policy.mts';
-import {exportReplayName as th09ReplayName} from '../../../ports/th09/web/sdl-runtime/motion-replay.mjs';
+import {exportReplayName as th09ReplayName} from '../../../common/formats/th09-motion-replay.mjs';
 
-export interface StoredReplay {path: string; size: number; bytes: Uint8Array; modifiedAt?: number; replayMatch?: Th09ReplayMatch}
+export interface StoredReplayRow {path: string; size: number; modifiedAt?: number; replayMatch?: Th09ReplayMatch}
+export interface StoredReplay extends StoredReplayRow {bytes: Uint8Array}
 export interface ReplayStorageSelection {path?: string; directory?: string; language?: string}
-export interface ReplayStorageReader {read(product: ProductId, selection?: ReplayStorageSelection): Promise<StoredReplay[]>}
+export interface ReplayStorageReader {
+  read(product: ProductId, selection?: ReplayStorageSelection): Promise<StoredReplay[]>;
+  list?(product: ProductId, selection?: ReplayStorageSelection): Promise<StoredReplayRow[]>;
+}
 function decodeBase64(value: string): Uint8Array {
   const binary = atob(value);
   const out = new Uint8Array(binary.length);
@@ -69,16 +73,28 @@ async function readThsssSaves(indexedDB: IDBFactory, validPath: (path: string) =
 /** Compatibility reader for Emscripten IDBFS v21. Runtime remains the sole writer.
  * A missing database is never created; an unknown schema fails without fallback. */
 export function createReplayStorageReader(environment: () => {indexedDB: IDBFactory; keyRange: typeof IDBKeyRange}): ReplayStorageReader {
-  return {async read(product, selection = {}) {
-    const {game, database: databaseName, root, validName, sharedExtensionSlot} = replayStorageLocation(product, selection.language);
+  async function read(product: ProductId, selection: ReplayStorageSelection = {}): Promise<StoredReplay[]> {
+    const {game, database: databaseName, root, replayMount, flatReplayDirectory, validName, sharedExtensionSlot} = replayStorageLocation(product, selection.language);
     const extendedReplayName = game === 'th09' ? th09ReplayName : motionReplayName;
-    const validPath = (path: string) => isReplayFilePath(path) && validName(path.slice(path.lastIndexOf('/') + 1));
+    const validPath = (path: string) => isReplayFilePath(path) && (!flatReplayDirectory || path.lastIndexOf('/') === 'replay'.length) && validName(path.slice(path.lastIndexOf('/') + 1));
     if (selection.path && !validPath(selection.path)) throw new Error('录像路径无效');
     if (selection.directory && !isTh09ReplayDirectory(selection.directory)) throw new Error('录像文件夹无效');
     const {indexedDB, keyRange} = environment();
     if (!indexedDB || !keyRange) throw new Error('浏览器无法读取本地录像存储');
+    if (product === 'th128') {
+      if (selection.directory && selection.directory !== 'replay') return [];
+      const {readOwnedReplayFiles} = await import('../../../ports/th128/site/runtime/replay-file-bridge.mjs');
+      return readOwnedReplayFiles(indexedDB, selection.path);
+    }
+    if (product === 'th128mp') {
+      if (selection.directory && selection.directory !== 'replay') return [];
+      const {readCoopReplayFiles} = await import('../../../ports/th128/site/runtime/coop-replay-shelf.mjs');
+      return readCoopReplayFiles(indexedDB, selection.path);
+    }
     if (game === 'thsss') return readThsssSaves(indexedDB, validPath, selection);
-    const database = await openIdbfsDatabase(indexedDB, databaseName);
+    const replayRoot = replayMount ?? root + '/replay';
+    const physicalPath = (path: string) => replayRoot + path.slice('replay'.length);
+    const database = await openIdbfsDatabase(indexedDB, replayMount ?? databaseName);
     if (!database) return [];
     try {
       return await new Promise<StoredReplay[]>((resolve, reject) => {
@@ -86,11 +102,12 @@ export function createReplayStorageReader(environment: () => {indexedDB: IDBFact
         const records = new Map<string, IdBfsEntry>();
         // Limit downloads to their file/folder. List contents stay local to this
         // transaction and are released after the model extracts row metadata.
-        const prefix = root + '/' + (selection.directory ?? 'replay') + '/';
+        const prefix = physicalPath(selection.directory ?? 'replay') + '/';
         const request = selection.path ? null : store.openCursor(keyRange.bound(prefix, prefix.slice(0, -1) + '0', false, true));
         if (selection.path) {
-          const physical = root + '/' + (sharedExtensionSlot ? selection.path.replace(/\.rpyx$/i, '.rpy') : selection.path);
-          for (const path of new Set([physical, root + '/' + selection.path, physical.replace(/\.rpyx?$/i, '.json')])) {
+          const requested = physicalPath(selection.path);
+          const physical = sharedExtensionSlot ? requested.replace(/\.rpyx$/i, '.rpy') : requested;
+          for (const path of new Set([physical, requested, physical.replace(/\.rpyx?$/i, '.json')])) {
             const get = store.get(path); get.onsuccess = () => {if (get.result) records.set(path, get.result);};
           }
         } else if (request) request.onsuccess = () => {const cursor = request.result; if (cursor) {if (typeof cursor.key === 'string') records.set(cursor.key, cursor.value); cursor.continue();}};
@@ -99,8 +116,8 @@ export function createReplayStorageReader(environment: () => {indexedDB: IDBFact
           try {
             const files: StoredReplay[] = [];
             for (const [storedPath, entry] of records) {
-              const relative = storedPath.slice(root.length + 1);
-              if (!storedPath.startsWith(root + '/replay/') || !validPath(relative) || (entry.mode & 0xf000) !== 0x8000) continue;
+              const relative = 'replay' + storedPath.slice(replayRoot.length);
+              if (!storedPath.startsWith(replayRoot + '/') || !validPath(relative) || (entry.mode & 0xf000) !== 0x8000) continue;
               const bytes = idbfsBytes(entry.contents);
               if (!bytes || bytes.length > 64 * 1024 * 1024) throw new Error('本地录像内容无效');
               const path = product === 'th10mp' && relative.endsWith('.rpy') ? relative + 'x' : sharedExtensionSlot ? extendedReplayName(relative, bytes, Number(game.slice(2))) : relative;
@@ -116,5 +133,12 @@ export function createReplayStorageReader(environment: () => {indexedDB: IDBFact
         };
       });
     } finally {database.close();}
+  }
+  return {read, async list(product, selection = {}) {
+    if (product === 'th128mp') {
+      const {listCoopReplayFiles} = await import('../../../ports/th128/site/runtime/coop-replay-shelf.mjs');
+      return listCoopReplayFiles(environment().indexedDB);
+    }
+    return (await read(product, selection)).map(({bytes: _bytes, ...row}) => row);
   }};
 }

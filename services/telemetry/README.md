@@ -1,6 +1,6 @@
 # 服务状态与联机遥测
 
-服务按配置探测主站、下载、联机和 TURN，提供 `/uptime/` 使用的历史与当前状态。联机线路样本和聚合 JSON 继续由同一服务接收，作品身份通过 [`common/contracts/`](../../common/contracts/README.md) 校验。
+服务按配置探测主站、下载、联机和 TURN，提供历史与当前状态。联机线路样本和聚合 JSON 继续由同一服务接收，作品身份通过 [`common/contracts/`](../../common/contracts/README.md) 校验。
 
 ## 运行
 
@@ -20,9 +20,7 @@ npm start
 | `EAGLER_NETPLAY_TELEMETRY_STATE` | 空 | 仓库与网站目录之外的持久化 JSON 文件路径 |
 | `EAGLER_NETPLAY_STATUS_CONFIG` | 空 | 探测目标与下载组显示配置的 JSON 文件 |
 
-状态页面随 Launcher 发布到 `/uptime/`，反向代理将 `/uptime/summary` 和 `/netplay-stats/` 转发到本服务，关闭这些接口的访问日志。旧页面地址重定向到 `/uptime/`；`/netplay-stats/summary` 与 `/netplay-stats/sample` 保持原接口。代理示例见 [`nginx.conf`](../../launcher/examples/deployment/nginx.conf)。
-
-Cloudflare Worker 使用独立的 Relay 域名读取状态时，该域名也须提供 `/uptime/summary`。从国内直连和海外出口分别请求三个时间范围，核对 JSON 的 `range` 与请求一致。
+[服务状态](https://status.touhouonline.com/) 独立部署。联机样本、聚合统计与历史查询继续使用原有接口。反向代理示例见 [nginx.conf](../../launcher/examples/deployment/nginx.conf)。
 
 ## 探测配置
 

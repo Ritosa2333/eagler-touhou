@@ -27,6 +27,21 @@ async function mount(initial={}, locale='zh-CN') {
   return {get closes(){return closes;}, async update(next){props={...props,...next};await act(render);}};
 }
 const click = selector => act(() => n(selector).click());
+for (const locale of ['zh-CN','en','ja']) test(`${locale}: th13 help names the shared practice controls`, async () => {
+  const help = await mount({practiceHelp:'help.th13Thprac'}, locale);
+  await click('#help-thprac .options-group-head');
+  const content = () => n('#help-thprac .game-help-section').textContent;
+  assert.match(content(), /P.*Game Start/);
+  assert.doesNotMatch(content(), /Backspace|F12/);
+  await help.update({touchEnabled:true});
+  assert.match(content(), /P.*Game Start/);
+  assert.ok(content().includes(api.translate(locale,'touch.thpracButtons')));
+  assert.ok(content().includes(api.translate(locale,'touch.cheatsAndSettings')));
+  assert.ok(content().includes(api.translate(locale,'settings.touchLayout')));
+  await help.update({practiceHelp:'help.th13ThpracKeyboard'});
+  assert.match(content(), /P.*Game Start/);
+  assert.ok(!content().includes(api.translate(locale,'touch.cheatsAndSettings')));
+});
 for(const locale of ['zh-CN','en','ja']) test(`${locale}: shared modal and disclosure expose translated keyboard and practice instructions`,async()=>{
   const f=await mount({},locale), history=env.window.history.length;
   assert.equal(n('#touchHelp').localName,'dialog');assert.equal(n('#touchHelp').open,true);

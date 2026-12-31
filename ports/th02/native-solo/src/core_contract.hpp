@@ -1,4 +1,5 @@
 #pragma once
+#include "contract/controls.hpp"
 #include <array>
 #include <cstdint>
 #include <optional>
@@ -30,9 +31,6 @@ struct RandomRing {
         return static_cast<std::uint16_t>(bytes[i]|(std::uint16_t(high)<<8));
     }
 };
-// Source input masks: th02/hardware/input.hpp. These are NOT frontend Menu bits.
-enum Input : std::uint16_t {Up=1,Down=2,Left=4,Right=8,Shot=16,Bomb=32,Cancel=64,OK=128,Q=256,
-                            Focus=0x0400,UpLeft=0x1000,UpRight=0x2000,DownLeft=0x4000,DownRight=0x8000};
 // Focus is a native extension in a previously unused replay input bit.
 inline constexpr std::uint16_t native_input_mask=Up|Down|Left|Right|Shot|Bomb|Cancel|OK|Q|Focus|UpLeft|UpRight|DownLeft|DownRight;
 struct Keys {

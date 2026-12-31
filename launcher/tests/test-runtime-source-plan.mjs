@@ -66,6 +66,7 @@ test('candidate recipe inventory runs before installing compiler dependencies', 
   const root = await mkdtemp(resolve(tmpdir(), 'eagler-recipe-inventory-'));
   const script = resolve(root, 'launcher/scripts/build-runtime-candidate.mjs');
   try {
+    // The release planner checks out launcher and contracts without game sources.
     for (const path of ['launcher/scripts', 'launcher/lib', 'common/contracts']) await mkdir(resolve(root,path), {recursive:true});
     for (const path of ['launcher/scripts/build-runtime-candidate.mjs', 'launcher/lib/pc98-candidate-inputs.mjs', 'common/contracts/product-catalog.mjs'])
       await copyFile(new URL('../../'+path,import.meta.url),resolve(root,path));
@@ -87,13 +88,26 @@ test('Runtime cache reuses frontend-only changes and invalidates native inputs a
     await put('launcher/scripts/build-runtime-candidate.mjs', 'import "../lib/compiler.mjs";');
     await put('launcher/lib/compiler.mjs', 'export const compiler = 1;');commit();
     const original=runtimeBuildInputKey(root,'th06',plan());
+    assert.match(original, /^launcher-runtime-v2-th06-[a-f0-9]{64}$/, 'release receiver envelope');
+    const probe = 'tools/ports/th03-native-probe/visual.cpp';
+    const pc98=runtimeBuildInputKey(root,'th03',plan());
+    await put(probe,'changed');commit();
+    assert.notEqual(runtimeBuildInputKey(root,'th03',plan()),pc98);
+    assert.equal(runtimeBuildInputKey(root,'th06',plan()),original);
     await put('launcher/app/components/Card.tsx','frontend');commit();
     assert.equal(runtimeBuildInputKey(root,'th06',plan()),original);
     for (const path of ['launcher/scripts/plan-runtime-updates.mjs', 'launcher/lib/publication.mjs',
-      '.github/workflows/launcher-deploy.yml', 'tools/ci/publication-test.py', 'ports/th03/game.cpp']) {
+      '.github/workflows/launcher-deploy.yml', 'tools/ci/publication-test.py', 'ports/th03/game.cpp',
+      'common/tests/fixtures/include/netplay/NetplayProtocolConfig.hpp', 'common/tests/consumer-contract.py',
+      'common/pc98/rollback-client.test.mjs', 'common/pc98/test-practice-result.py', 'tools/build/compiler-arguments.test.mjs', 'tools/testing/cli-options.mjs',
+      'ports/th06/tests/only.cpp', 'ports/th06/docs/usage.txt', 'common/README.md']) {
       await put(path, 'publication or another title');commit();
       assert.equal(runtimeBuildInputKey(root,'th06',plan()),original, path);
     }
+    await put('common/tests/untracked.py','local check');
+    assert.equal(runtimeBuildInputKey(root,'th06',plan()),original);
+    await put('common/tests/consumer-contract.py','local check');
+    assert.equal(runtimeBuildInputKey(root,'th06',plan()),original);
     await put('launcher/lib/compiler.mjs', 'export const compiler = 2;');commit();
     const compiler = runtimeBuildInputKey(root,'th06',plan());assert.notEqual(compiler,original);
     assert.notEqual(runtimeBuildInputKey(root,'th06',plan(),'different-sdk'),compiler);
@@ -132,6 +146,7 @@ test("release planning separates publication changes from game compilation", asy
     }}));
     await put("launcher/config/workspace.json", JSON.stringify({repositories: {port: "ports/th08", alignment: "ports/th10", classic:"ports/th03"}}));
     const product = {features: {languages: false}, runtime: './runtime/th08/th08.html',
+      replay: {extensions: ['rpy']},
       multiplayerRuntime: './runtime/th08/multiplayer/th08.html',
       multiplayer: {inputTiming: {rollbackLimit: 0, rollbackDefault: false}},
       musicRuntime: {localOggConfigureMode: 'runtime-selection', requiresCompleteOgg: true},
@@ -151,6 +166,8 @@ test("release planning separates publication changes from game compilation", asy
     await mkdir(resolve(root, "launcher/scripts"), {recursive: true});
     const script = resolve(root, "launcher/scripts/plan-runtime-updates.mjs");
     await copyFile(new URL("../scripts/plan-runtime-updates.mjs", import.meta.url), script);
+    await mkdir(resolve(root, 'tools/build'), {recursive:true});
+    await copyFile(new URL('../../tools/build/runtime-inputs.mjs', import.meta.url), resolve(root,'tools/build/runtime-inputs.mjs'));
     await copyFile(new URL('../scripts/import-release-content.mjs', import.meta.url), resolve(root,'launcher/scripts/import-release-content.mjs'));
     const base = commit();
     await put("launcher/lib/runtime-generations.mjs", "// publication after");
@@ -166,6 +183,9 @@ test("release planning separates publication changes from game compilation", asy
       encoding: "utf8", env: process.env, stdio: ['ignore', 'pipe', 'pipe'],
     }));
     assert.deepEqual(plan(publication).updates, []);
+    await put('common/tests/consumer-contract.py', '# no release');
+    await put('ports/th08/input.test.mjs', '// no release');
+    assert.deepEqual(plan(commit()).updates, [], 'tests do not create a release');
     await put("common/browser/unreferenced.mjs", '// unused helper');
     assert.deepEqual(plan(commit()).updates, [], 'unconsumed shared helpers do not rebuild games');
     await put("common/include/shared-b.hpp", '// shared after');
@@ -196,6 +216,21 @@ test("release planning separates publication changes from game compilation", asy
     product.multiplayer.inputTiming = {rollbackLimit: 6, sendPredictionLimit: 6, rollbackDefault: true};
     await putProduct();
     assert.deepEqual(plan(commit()).updates, [], 'enabling rollback reuses the installed game files');
+    product.practiceUI = 'browser';
+    product.practiceTouchHelp = 'help.practice';
+    product.replay.inspectOnDemand = true;
+    await putProduct();
+    assert.deepEqual(plan(commit()).updates, [], 'practice UI and lazy replay inspection reuse installed files');
+    product.replay = {prefix:'th08', extensions:['rep'], naming:'filename', mount:'/replay'};
+    await putProduct();
+    await put('ports/th08/replay.mjs', '// export player replays');
+    assert.deepEqual(plan(commit()).updates.map(({game, rebuild, resources}) => ({game, rebuild, resources})),
+      [{game:'th08', rebuild:true, resources:false}], 'changing replay export rebuilds the program without migrating DATA');
+    git('rm', 'ports/th08/replay.mjs');
+    product.support = {portCredit: {project: 'th98port', url: 'https://example.org/', notice: 'Credit'},
+      sourceRepository: 'https://example.org/source', credit: 'Author', adaptationNotice: 'Port'};
+    await putProduct();
+    assert.deepEqual(plan(commit()).updates, [], 'game detail credits do not migrate installed files');
     product.package.musicMounts.ogg = '/bgm';
     await putProduct();
     assert.deepEqual(plan(commit()).updates.map(({game, rebuild, resources}) => ({game, rebuild, resources})),

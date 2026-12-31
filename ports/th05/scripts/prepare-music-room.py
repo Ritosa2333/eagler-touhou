@@ -4,8 +4,8 @@ Reads the HDI/FAT filesystem without modifying it. Assets are not source files.
 from pathlib import Path
 import argparse,struct,hashlib,json
 p=argparse.ArgumentParser();p.add_argument('--source',type=Path,required=True);p.add_argument('--game',type=Path,required=True);a=p.parse_args()
-hdi=a.source/'thow_cn.hdi';font=a.source/'f-c1.bmp'
-if not hdi.is_file() or not font.is_file():raise SystemExit('Expected thow_cn.hdi and f-c1.bmp in --source')
+hdi=a.source/'thow_cn.hdi'
+if not hdi.is_file():raise SystemExit('Expected thow_cn.hdi in --source')
 b=hdi.read_bytes();base=None
 for at in range(4096,len(b)-512,512):
  size=struct.unpack_from('<H',b,at+11)[0]
@@ -33,7 +33,6 @@ def find(directory,name):
  raise ValueError('Missing '+name)
 folder=find(b[root:root+nr*32],'KAIKI');entry=find(chain(struct.unpack_from('<H',folder,26)[0]),'MUSIC.DAT');music=chain(struct.unpack_from('<H',entry,26)[0])[:struct.unpack_from('<I',entry,28)[0]]
 a.game.mkdir(parents=True,exist_ok=True)
-for name,payload in [('music.dat',music),('music-font.bmp',font.read_bytes())]:
- target=a.game/name
- if target.exists() and target.read_bytes()!=payload:raise SystemExit('Existing different resource, preserve or rename it first: '+str(target))
- target.write_bytes(payload);print(json.dumps({'file':str(target),'bytes':len(payload),'sha256':hashlib.sha256(payload).hexdigest()}))
+target=a.game/'music.dat'
+if target.exists() and target.read_bytes()!=music:raise SystemExit('Existing different resource, preserve or rename it first: '+str(target))
+target.write_bytes(music);print(json.dumps({'file':str(target),'bytes':len(music),'sha256':hashlib.sha256(music).hexdigest()}))

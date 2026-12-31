@@ -2,6 +2,14 @@ import assert from 'node:assert/strict';
 import test from 'node:test';
 import {makeCoopRules, coopWire, coopFingerprint, checkCoopAgreement} from '../runtime/coop-rules.mjs';
 import {createConfirmedHistory,historyRules,readMultiplayerReplay} from '../runtime/confirmed-history.mjs';
+test('match, history and lockstep share one digest per immutable rules object',async t=>{
+ const digest=t.mock.method(crypto.subtle,'digest');
+ const r=makeCoopRules(start);
+ const [key,log,second]=await Promise.all([coopFingerprint(r),createConfirmedHistory({rules:r,allowedMask:763}),coopFingerprint(r)]);
+ assert.equal(key,second);assert.equal(key,log.header.fingerprint);assert.equal(digest.mock.callCount(),1);
+ assert.notEqual(await coopFingerprint(makeCoopRules({...start,epoch:2})),key);
+ assert.equal(digest.mock.callCount(),2);
+});
 const start={schema:'th128-coop/1',mode:'same-stage-coop',matchId:'th128mp-4812-1',epoch:1,players:2,difficulty:1,route:'A',challengeMode:false,seed:4812,inputDelay:0,rollbackWindow:2,coreSHA256:'b'.repeat(64),resourceSHA256:'d'.repeat(64)};
 test('all main difficulties and Extra have a real native entry, with both seat counts and independent challenge switch',async()=>{
   const fingerprints=new Set();

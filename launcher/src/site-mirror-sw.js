@@ -51,6 +51,7 @@ function createSiteMirrorRouting({ scopeUrl, loadConfig, timeoutMs = 2500, retry
           redirect: base === scopeUrl.href ? "follow" : "error"}));
         status = response.status;
         if (response.status === 401 || response.status === 403) {
+          if (discovery) return new Response(null, {status});
           throw Object.assign(new Error(`Site access denied: HTTP ${response.status}`), {siteAccessDenied: true});
         }
         if (!response.ok) throw new Error(`Site mirror HTTP ${response.status}: ${target}`);
@@ -74,7 +75,7 @@ function createSiteMirrorRouting({ scopeUrl, loadConfig, timeoutMs = 2500, retry
         console.warn('[EAGLER|入口回退]', {node:target.origin, path:original.pathname,
           status, reason:error?.name || 'Error'});
         if (error?.siteAccessDenied) throw error;
-        failedUntil.set(base, Date.now() + retryAfterMs);
+        if (!discovery || status !== 404) failedUntil.set(base, Date.now() + retryAfterMs);
         failure = error;
       } finally { clearTimeout(timer); }
     }

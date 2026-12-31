@@ -11,7 +11,7 @@ export function runtimeOptions(value={},multiplayer=false){
  for(const key of bools)if(value[key]!==undefined&&typeof value[key]!=='boolean')throw Error('Invalid '+key);
  if(value.touchSensitivity!==undefined&&(!Number.isFinite(value.touchSensitivity)||value.touchSensitivity<100||value.touchSensitivity>300))throw Error('Invalid touch sensitivity');
  for(const [key,choices] of [['touchMovementMode',['touch','touch-unlimited','joystick','joystick-free']],['touchFocusMode',['two-finger','hold-button','toggle-button']],['oggDecodeMode',['stream','full']],['musicSource',['original','akyu']],['thpracLocale',['ja-JP','en-US','zh-CN']]])if(value[key]!==undefined&&!choices.includes(value[key]))throw Error('Invalid '+key);
- if(value.replayPath!==undefined&&!userPath(value.replayPath).endsWith('.rpy'))throw Error('Invalid Replay path');
+ if(value.replayPath!==undefined&&!/\.rpy$/i.test(userPath(value.replayPath)))throw Error('Invalid Replay path');
  if(value.multiplayerLocalPlayerVisibility!==undefined&&typeof value.multiplayerLocalPlayerVisibility!=='boolean')throw Error('Invalid TH05 player visibility');
  if(value.th05MultiplayerDisplay!==undefined)displayOptions(value.th05MultiplayerDisplay);
  if(value.netplayMode!==undefined){if(!multiplayer)throw Error('TH05 multiplayer requires its own runtime');multiplayerOptions(value);}

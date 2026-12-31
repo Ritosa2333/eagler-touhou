@@ -1,23 +1,52 @@
 import {createBrowserKeyboard} from './directory-keyboard.mjs';
-const buttons = {ArrowUp:1,ArrowDown:2,ArrowLeft:4,ArrowRight:8,KeyX:16,KeyZ:512,ShiftLeft:32,ShiftRight:32,Space:64,Escape:128,Enter:256};
+import {createRoomDirections} from './native-versus-input.mjs';
+const buttons = {ArrowUp:1,ArrowDown:2,ArrowLeft:4,ArrowRight:8,KeyX:16,KeyZ:512,ShiftLeft:32,ShiftRight:32,Space:64,KeyC:64,Escape:128,Enter:256,NumpadEnter:256};
 export function managedInput({game, epoch, active, options}) {
   const held = new Set(), secondary = new Set(), localKeys = new Set(); let touch = {}, pulse = 0, menuPulse = 0, menuUntil = 0, keyPulse = 0, bomb = 0, escape = 0, point = null, motion = {x:0,y:0,active:false};
   const local2={KeyW:1,KeyS:2,KeyA:4,KeyD:8,KeyL:16,KeyK:32,ControlLeft:64,ControlRight:64,KeyJ:512};
+  const directions = createRoomDirections();
+  let battle = false, pad = -1, padBomb = false;
+  function joystick() {
+    return (touch.joystickX < 0 ? 4 : touch.joystickX > 0 ? 8 : 0) |
+      (touch.joystickY < 0 ? 1 : touch.joystickY > 0 ? 2 : 0);
+  }
+  function trackDirections() {
+    if (!battle) return;
+    let bits = (pad < 0 ? 0 : (pad >> 4) & 15) | (options().touchEnabled ? joystick() : 0);
+    for (const code of held) bits |= buttons[code] ?? 0;
+    directions.change(bits & 15);
+  }
+  function pollPad() {
+    const previous = pad;
+    pad = globalThis.__eaglerGamepadInputBridge?.sample(0) ?? -1;
+    // A complete press can fit between two accepted frames during rollback.
+    if (battle && pad >= 0 && (pad & 2) && (previous < 0 || !(previous & 2))) padBomb = true;
+    trackDirections();
+  }
   let notificationPending=false;
   function changed(){if(notificationPending)return;notificationPending=true;queueMicrotask(()=>{notificationPending=false;input.onChange?.();});}
-  const keyboard = createBrowserKeyboard({send:(code, down) => {if(down){held.add(code);keyPulse|=buttons[code]??0;}else held.delete(code);changed();},
+  const keyboard = createBrowserKeyboard({send:(code, down) => {if(down){held.add(code);keyPulse|=buttons[code]??0;}else held.delete(code);trackDirections();changed();},
     hostContext:{target:globalThis,protocol:'eagler-touhou/1',game,epoch,origin:location.origin,ready:active}});
   const input = {
+    roomBattle(enabled) {
+      if (battle !== enabled) {
+        battle = enabled;
+        padBomb = false;
+        directions.clear();
+        keyPulse &= ~15;
+      }
+      if (battle) pollPad();
+    },
     key(message) { if(message.down)localKeys.add(message.code);else localKeys.delete(message.code);keyboard.event(message, message.down, 'hosted');changed(); },
-    clear() { secondary.clear(); localKeys.clear();keyboard.clear(); touch = {}; pulse = keyPulse = menuPulse = menuUntil = 0; point = null; motion = {x:0,y:0,active:false}; changed(); },
-    clearKeyboard() { localKeys.clear(); keyboard.clear(); held.clear(); keyPulse = 0; changed(); },
-    cancelTouch() { secondary.clear(); touch = {}; pulse = menuPulse = menuUntil = 0; point = null; motion = {x:0,y:0,active:false}; changed(); },
+    clear() { padBomb = false; secondary.clear(); localKeys.clear();keyboard.clear(); directions.clear(); touch = {}; pulse = keyPulse = menuPulse = menuUntil = 0; point = null; motion = {x:0,y:0,active:false}; changed(); },
+    clearKeyboard() { padBomb = false; localKeys.clear(); keyboard.clear(); held.clear(); directions.clear(); keyPulse = 0; changed(); },
+    cancelTouch() { directions.clear(); secondary.clear(); touch = {}; pulse = menuPulse = menuUntil = 0; point = null; motion = {x:0,y:0,active:false}; changed(); },
     localSecond() {let bits=0;for(const code of localKeys)bits|=local2[code]??0;return bits;},
     touch(message) {
       if (typeof message.fireEnabled !== 'boolean' || typeof message.focusEnabled !== 'boolean' || !['bombSerial','escapeSerial'].every(k => Number.isSafeInteger(message[k]) && message[k] >= 0) || !['joystickX','joystickY'].every(k => Number.isFinite(message[k]) && Math.abs(message[k]) <= 32767)) throw Error('触控输入无效');
       if (options().touchEnabled === true && message.bombSerial !== bomb) pulse |= 16;
       if (options().touchEnabled === true && message.escapeSerial !== escape) pulse |= 128;
-      bomb = message.bombSerial; escape = message.escapeSerial; touch = message; changed();
+      bomb = message.bombSerial; escape = message.escapeSerial; touch = message; trackDirections(); changed();
     },
     pointer(message) {
       if (!['down','move','up'].includes(message.type) || !Number.isSafeInteger(message.id) || !Number.isFinite(message.x) || !Number.isFinite(message.y)) throw Error('触控坐标无效');
@@ -45,11 +74,13 @@ export function managedInput({game, epoch, active, options}) {
       for (const code of held) bits |= buttons[code] ?? 0;
       if (touchActive && play && touch.fireEnabled) bits |= 512;
       if (touchActive && (touch.focusEnabled || play && options().touchFocusMode === 'two-finger' && secondary.size)) bits |= 64;
-      if (touchActive && touch.joystickX < 0) bits |= 4; if (touchActive && touch.joystickX > 0) bits |= 8;
-      if (touchActive && touch.joystickY < 0) bits |= 1; if (touchActive && touch.joystickY > 0) bits |= 2;
-      const pad = globalThis.__eaglerGamepadInputBridge?.sample(options().netplayPlayer ?? 0);
-      if (pad >= 0) for (const [mask, out] of [[1,512],[2,16],[4,32],[8,128],[16,1],[32,2],[64,4],[128,8],[512,256]]) if (pad & mask) bits |= out;
-      return bits;
+      if (touchActive) bits |= joystick();
+      // The Launcher binds one local device. The room seat only routes its input to the peer.
+      if (!battle) pollPad();
+      if (padBomb && play) bits |= 16;
+      padBomb = false;
+      if (pad >= 0) for (const [mask, out] of [[1,512],[2,16],[4,32],[8,128],[16,1],[32,2],[64,4],[128,8],[512,256],[1024,64]]) if (pad & mask) bits |= out;
+      return battle && play ? (bits & ~15) | directions.sample() : bits;
     },
     motion() { if(options().touchEnabled !== true){point=null;secondary.clear();motion={x:0,y:0,active:false};return {...motion};} const x=Math.max(-8192,Math.min(8191,Math.trunc(motion.x))),y=Math.max(-8192,Math.min(8191,Math.trunc(motion.y)));const value = {...motion,x,y,unlimited:options().touchMovementMode === 'touch-unlimited'}; motion.x -= x; motion.y -= y; motion.begin = false; return value; },
     discardMotion() { motion = {x:0,y:0,active:!!point,begin:!!point}; },

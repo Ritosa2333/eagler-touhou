@@ -1,3 +1,4 @@
+import {managedMeshFiles} from '../../../common/browser/pack-managed-mesh.mjs';
 // Exercises the native frame bridge through the actual Eagler relay, using
 // the shared transport on both routes, independently of the Launcher UI.
 import assert from 'node:assert/strict';
@@ -47,8 +48,9 @@ function lobby(seat){
 }
 
 const served=new Map([
-    ['/peer.mjs',resolve(root,'ports/th02/web/native-coop-peers.mjs')],
-    ['/touch-input.js',resolve(root,'ports/th02/web/touch-input.js')],
+    ...managedMeshFiles.map(name=>['/'+name,resolve(root,'common/browser',name)]),
+    ['/peer.mjs',resolve(root,'common/browser/pc98-native/native-coop-peers.mjs')],
+    ['/touch-input.js',resolve(root,'common/browser/pc98-native/touch-input.js')],
     ['/full.mjs',resolve(root,'ports/th02/native-solo/web/full.mjs')],
     ['/managed-transport.mjs',resolve(root,'common/browser/managed-transport.mjs')],
     ['/input-transport.mjs',resolve(root,'common/browser/input-transport.mjs')],

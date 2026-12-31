@@ -1,3 +1,4 @@
+#include "../../portable/GameText.hpp"
 #include "OriginalScenes.h"
 #include "OriginalText.h"
 #include "../Game.h"
@@ -26,12 +27,11 @@ void Stipple(const unsigned short* mask,int x,int y){
  glPolygonStipple(pixels);glEnable(GL_POLYGON_STIPPLE);
 }
 }
-COriginalEnd::COriginalEnd(Mode mode):m_mode(mode),m_stats(original::Stats()),m_verdict(original::Evaluate(m_stats)),m_background(NULL),m_font(0),m_age(0),m_measure(0),m_phase(0),m_phaseAge(0),m_card(0),m_cardAge(0),m_cardOut(-1),m_auxAge(0),m_auxOut(-1),m_fadeOut(0),m_scroll(0),m_scrollDirection(0),m_cameraAge(0),m_rainAge(0),m_particleIndex(0),m_rainIndex(0),m_windowX(320),m_windowY(200),m_windowW(384),m_windowH(320),m_cameraX(0),m_cameraY(0),m_decay(0),m_orbRadius(0),m_cameraSway(false),m_released(false),m_ready(false),m_lastKey(0),m_seed(0),m_castScreen(0),m_castLine(0),m_castTarget(2),m_castAnim(0),m_castState(0),m_testMeasure(-1){memset(m_palette,0,48);}
-COriginalEnd::~COriginalEnd(){if(m_background)m_background->Destroy();if(m_font)glDeleteTextures(1,&m_font);for(auto& entry:m_chineseText)entry.second->Destroy();}
+COriginalEnd::COriginalEnd(Mode mode):m_mode(mode),m_stats(original::Stats()),m_verdict(original::Evaluate(m_stats)),m_background(NULL),m_age(0),m_measure(0),m_phase(0),m_phaseAge(0),m_card(0),m_cardAge(0),m_cardOut(-1),m_auxAge(0),m_auxOut(-1),m_fadeOut(0),m_scroll(0),m_scrollDirection(0),m_cameraAge(0),m_rainAge(0),m_particleIndex(0),m_rainIndex(0),m_windowX(320),m_windowY(200),m_windowW(384),m_windowH(320),m_cameraX(0),m_cameraY(0),m_decay(0),m_orbRadius(0),m_cameraSway(false),m_released(false),m_ready(false),m_lastKey(0),m_seed(0),m_castScreen(0),m_castLine(0),m_castTarget(2),m_castAnim(0),m_castState(0),m_testMeasure(-1){memset(m_palette,0,48);}
+COriginalEnd::~COriginalEnd(){if(m_background)m_background->Destroy();for(auto& entry:m_chineseText)entry.second->Destroy();}
 void COriginalEnd::StartMusic(const char* name){auto* p=CGame::s_pCurGame->FindResource(name);CPMDPlayer::UnloadPMDData();if(p&&CCommonFunctionMusicSE::LoadMusicToPMDFromDat(p,const_cast<char*>(name))){CPMDPlayer::SetVolume(100);CPMDPlayer::Play();}}
 bool COriginalEnd::Initialize(){
  auto* game=CGame::s_pCurGame;
- m_font=CPC98Font::LoadAuxiliaryAtlas("anex86.bmp");
  if(m_mode==Congratulations){auto* pack=game->FindResource("CONG1.PI");m_ready=pack&&CCommonFunctionGraphic::LoadPIFromDat(&m_background,m_palette,pack,"CONG1.PI");if(m_ready)LocalizeCongratulations();return m_ready;}
  auto* p=game->FindResource("UDE.PI");
  if(m_mode==VerdictOnly){p=game->FindResource("UDE.PI");return m_ready=p&&CCommonFunctionGraphic::LoadPIFromDat(&m_background,m_palette,p,"UDE.PI");}
@@ -68,10 +68,9 @@ void COriginalEnd::Tick(unsigned short keys){
 void COriginalEnd::Text(const char* text,int x,int y,int color,bool bold,bool translated){
  const float r=m_palette[color*3]/255.f,g=m_palette[color*3+1]/255.f,b=m_palette[color*3+2]/255.f;
  // The legacy Chinese mod changes the global code page to GBK. Original
- // MAINE strings remain CP932 and must keep their own PC-98 font atlas.
- if(m_font&&!translated){CPC98Font::DrawStringFromAtlas(m_font,const_cast<char*>(text),int(strlen(text)),x,y+40,r,g,b);if(bold)CPC98Font::DrawStringFromAtlas(m_font,const_cast<char*>(text),int(strlen(text)),x+1,y+40,r,g,b);return;}
+ // MAINE strings remain CP932.
  std::string value=text;
-#ifndef __EMSCRIPTEN__
+#if !defined(__EMSCRIPTEN__) && !defined(TH05_PORTABLE)
  if(!translated&&CGame::GVar().m_bUseSystemFont&&CGame::GVar().m_textCodePage!=932){
   const int n=MultiByteToWideChar(932,0,text,-1,NULL,0);std::vector<wchar_t> wide(n);MultiByteToWideChar(932,0,text,-1,wide.data(),n);
   const int bytes=WideCharToMultiByte(CGame::GVar().m_textCodePage,0,wide.data(),-1,NULL,0,NULL,NULL);value.resize(bytes);WideCharToMultiByte(CGame::GVar().m_textCodePage,0,wide.data(),-1,&value[0],bytes,NULL,NULL);
@@ -81,33 +80,12 @@ void COriginalEnd::Text(const char* text,int x,int y,int color,bool bold,bool tr
 }
 C2DImage* COriginalEnd::ChineseImage(const wchar_t* text)
 {
- auto found=m_chineseText.find(text);if(found!=m_chineseText.end())return found->second;
-#ifdef __EMSCRIPTEN__
- auto* image=web::WideText(text);if(image)m_chineseText[text]=image;return image;
-#else
- const int length=int(wcslen(text)),width=length*16;
- HDC dc=CreateCompatibleDC(NULL);if(!dc)return NULL;
- BITMAPINFO info={};info.bmiHeader.biSize=sizeof(BITMAPINFOHEADER);
- info.bmiHeader.biWidth=width;info.bmiHeader.biHeight=-16;
- info.bmiHeader.biPlanes=1;info.bmiHeader.biBitCount=32;info.bmiHeader.biCompression=BI_RGB;
- void* pixels=NULL;HBITMAP bitmap=CreateDIBSection(dc,&info,DIB_RGB_COLORS,&pixels,NULL,0);
- if(!bitmap){DeleteDC(dc);return NULL;}
- HGDIOBJ oldBitmap=SelectObject(dc,bitmap);
- HFONT font=CreateFontW(-16,0,0,0,FW_NORMAL,FALSE,FALSE,FALSE,GB2312_CHARSET,
-  OUT_DEFAULT_PRECIS,CLIP_DEFAULT_PRECIS,NONANTIALIASED_QUALITY,FIXED_PITCH,L"SimSun");
- HGDIOBJ oldFont=font?SelectObject(dc,font):NULL;
- memset(pixels,0,width*16*4);SetBkMode(dc,TRANSPARENT);SetTextColor(dc,RGB(255,255,255));
- TextOutW(dc,0,0,text,length);GdiFlush();
- C2DImage* image=C2DImage::Create2DImage(width,16);
- unsigned char* out=image->GetDataPointer();
- const unsigned char* in=static_cast<const unsigned char*>(pixels);
- for(int y=0;y<16;y++)for(int x=0;x<width;x++){
-  const int dest=((15-y)*width+x)*4;out[dest]=out[dest+1]=out[dest+2]=255;out[dest+3]=in[(y*width+x)*4];
- }
- image->UploadToTexture();
- if(font){SelectObject(dc,oldFont);DeleteObject(font);}SelectObject(dc,oldBitmap);
- DeleteObject(bitmap);DeleteDC(dc);m_chineseText[text]=image;return image;
-#endif
+ auto translated=locale::GameText(text);
+ auto found=m_chineseText.find(translated);
+ if(found!=m_chineseText.end())return found->second;
+ auto* image=web::WideText(translated.c_str(),false);
+ if(image)m_chineseText[translated]=image;
+ return image;
 }
 void COriginalEnd::Chinese(const wchar_t* text,int x,int y,int color){
  auto* image=ChineseImage(text);if(image)image->DrawColorScaled(float(x),float(y+40),m_palette[color*3]/255.f,m_palette[color*3+1]/255.f,m_palette[color*3+2]/255.f);

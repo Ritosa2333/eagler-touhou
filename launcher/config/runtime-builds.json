@@ -211,6 +211,7 @@
       "builder": "prebuilt",
       "sourceBuild": {
         "kind": "node",
+        "commonInputs": ["formats/th09-motion-replay.mjs"],
         "build": [
           "web/scripts/build-sdl.mjs",
           "--release"
@@ -668,7 +669,8 @@
         "build": [
           "scripts/build-eagler.mjs"
         ],
-        "commonMarker": "browser/directory-keyboard.mjs"
+        "commonMarker": "browser/directory-keyboard.mjs",
+        "commonInputs": ["formats/th04-content.mjs", "formats/th04-content.d.mts"]
       }
     },
     "th03": {
@@ -695,7 +697,12 @@
         "build": [
           "scripts/build-eagler.mjs"
         ],
-        "commonMarker": "browser/directory-keyboard.mjs"
+        "commonMarker": "browser/directory-keyboard.mjs",
+        "commonInputs": [
+          "formats/th03-content.mjs",
+          "formats/th03-content.d.mts",
+          "formats/th03-replay.mjs"
+        ]
       }
     },
     "thsss": {

@@ -1,4 +1,5 @@
 #include "AnmRenderer.hpp"
+#include "CoopTh14.hpp"
 
 #include "PortTitle.hpp"
 
@@ -86,18 +87,25 @@ void AnmRenderer::upload_camera(const SceneCamera& value){
 
 u32 AnmRenderer::color(const AnmVm& vm)const noexcept {const bool secondary=(kPortTitle==13||kPortTitle==14)?((vm.th13_native_flags>>17)&3)==1:(vm.flags&0x8000)!=0;return tinted_color(secondary?vm.secondary_color:vm.color);}
 
+static u32 fade_alpha(u32 color,u8 opacity)noexcept{
+    return (color&0xffffffu)|(((color>>24)*opacity/255u)<<24);
+}
+
 u32 AnmRenderer::tinted_color(u32 original)const noexcept {
 #if PORT_TITLE == 14
-    original=(original&0xffffffu)|(((original>>24)*coop_draw_alpha/255u)<<24);
+    original=fade_alpha(original,coop_draw_alpha);
 #endif
     if(!tint_enabled)return original;u32 out=0;for(u32 shift=0;shift<32;shift+=8)out|=std::min(255u,(((original>>shift)&255)*((tint>>shift)&255))>>7)<<shift;return out;
 }
 
-void AnmRenderer::material(const AnmVm& vm){
+void AnmRenderer::material(const AnmVm& vm,bool faded_circle){
 
     if(vm.sprite){const auto handle=graphics.texture(*vm.bound_sprite_resource(),vm.sprite->texture);if(handle!=texture_handle){flush();texture_handle=handle;graphics.bind_texture(handle);}}
 
-    const u32 blend=vm.blend_mode();if(blend!=blend_mode){flush();blend_mode=blend;auto& p=graphics.pipeline();
+    // Inversion and MIN/MAX ignore alpha, even on nearly transparent vertices.
+    u32 blend=vm.blend_mode();
+    if(faded_circle&&blend>=3)blend=0;
+    if(blend!=blend_mode){flush();blend_mode=blend;auto& p=graphics.pipeline();
 
         if constexpr(kPortTitle==14){
 
@@ -455,7 +463,11 @@ int AnmRenderer::draw(AnmVm& vm){
 
         const u32 ax=(vm.flags>>18)&3,ay=(vm.flags>>20)&3;if(ax==3||ay==3)return -2;
 
-        material(vm);
+        u8 circle_alpha=255;
+#if PORT_TITLE == 14
+        if(mode==16&&th14_is_coop_effect(vm.reserved_3a0))circle_alpha=coop_draw_alpha;
+#endif
+        material(vm,circle_alpha!=255);
 
         auto& p=graphics.pipeline();p.depthWrite=false;p.textureTransform=false;
 
@@ -471,13 +483,14 @@ int AnmRenderer::draw(AnmVm& vm){
 
             const float step=float(tau/segments);std::vector<Vertex> circle;circle.reserve(segments+2);
 
-            if(mode==16)circle.push_back({{center.x,center.y,0},1,vm.color});
+            if(mode==16)circle.push_back({{center.x,center.y,0},1,fade_alpha(vm.color,circle_alpha)});
+            const u32 edge=mode==16?fade_alpha(vm.secondary_color,circle_alpha):vm.color;
 
             for(i32 i=0;i<=segments;++i){
 
                 const float x=float(std::cos(double(angle))*width),y=float(std::sin(double(angle))*width);
 
-                circle.push_back({{float(double(x)+center.x),float(double(y)+center.y),0},1,mode==16?vm.secondary_color:vm.color});
+                circle.push_back({{float(double(x)+center.x),float(double(y)+center.y),0},1,edge});
 
                 angle=float(double(angle)+step);u32 loops=0;
 

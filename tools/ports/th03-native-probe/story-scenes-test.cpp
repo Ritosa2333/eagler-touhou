@@ -128,10 +128,18 @@ extern "C" int th03_story_test(int language) {
 		if(!eagler_story::available(locale)) return 2;
 		eagler_story::select(locale);
 	}
-	std::ifstream input("/content/FONT.ROM", std::ios::binary);
+	std::ifstream input("/content/PODDUI/cp932.bin", std::ios::binary);
 	const std::vector<char> bytes((std::istreambuf_iterator<char>(input)), {});
 	const auto font = Pc98FontRomProvider::from_exact_font_rom(std::as_bytes(std::span(bytes)));
 	if(!font) return 3;
+	// The English overlay uses PC-98's alternate ASCII row and a private blank.
+	// A screenshot hash alone also passes when every letter is replaced by dots.
+	const auto letter = font->glyph('A'), other = font->glyph('B');
+	const auto alternate = font->jis_glyph(0x2941), blank = font->jis_glyph(0x2b21);
+	if(!letter || !other || letter->rows == other->rows || !alternate || !blank) return 4;
+	for(std::size_t row = 0; row < letter->rows.size(); ++row)
+		if(alternate->row_halves[row*2] != letter->rows[row] ||
+			blank->row_halves[row*2] || blank->row_halves[row*2 + 1]) return 5;
 	std::array<Result, 28 + 9 * 11> results{};
 	for(std::size_t i = 0; i < 28; ++i)
 		if(!cutscene(loader, *font, i, language, results[i])) return static_cast<int>(100 + i);

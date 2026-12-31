@@ -13,11 +13,14 @@ const keepBullets=process.env.TH02_TEST_KEEP_BULLETS==='1';
 const akyu=process.env.TH02_TEST_AKYU==='1';
 const touch=process.env.TH02_TEST_TOUCH==='1';
 const turnSeconds=Number(process.env.TH02_TEST_TURN_SECONDS??0);
+const recovery=process.env.TH02_TEST_RECOVERY==='1';
 const renderer='SoEW Native';
 assert([2,3].includes(seats));
 assert(!keepBullets||challenge);
 const browser=await puppeteer.launch({executablePath:await findChromiumExecutable(),headless:true,protocolTimeout:60000,
-  args:['--enable-unsafe-swiftshader','--autoplay-policy=no-user-gesture-required','--disable-background-timer-throttling','--disable-renderer-backgrounding']});
+  ignoreDefaultArgs:recovery?['--disable-background-timer-throttling']:[],
+  args:['--enable-unsafe-swiftshader','--autoplay-policy=no-user-gesture-required','--disable-renderer-backgrounding',
+    ...(process.env.TH02_TEST_SOFTWARE_CANVAS==='1'?['--disable-gpu','--disable-accelerated-2d-canvas']:[])]});
 const pages=[];
 const sleep=ms=>new Promise(r=>setTimeout(r,ms));
 async function open(url){
@@ -30,6 +33,15 @@ async function open(url){
   page.on('response',response=>{if(response.status()>=400)diagnostics.push(`${response.status()} ${response.url()}`);});
   await page.setViewport({width:1400,height:900,hasTouch:touch});
   if(turnSeconds)await installTurnProbe(page);
+  if(recovery)await page.evaluateOnNewDocument(()=>{
+    if(window===top)return;
+    window.WebSocket=class extends WebSocket {
+      constructor(...args){
+        super(...args);
+        if(new URL(this.url).searchParams.has('signal'))window.testSignal=this;
+      }
+    };
+  });
   if(touch)await enableTouch(page,{mode:process.env.TH02_TEST_TOUCH_MODE??(challenge?'touch':'touch-unlimited'),music:akyu?'ogg-akyu':undefined});
   await page.exposeFunction('recordRuntimeEvent',m=>events.push(m));
   if(akyu&&!touch)await page.evaluateOnNewDocument(()=>{
@@ -102,7 +114,7 @@ try {
   await wait('host can set room rules',()=>enabled(host,'#mpTh02RapidFire'));
   assert.equal(await host.$eval('#mpTh02RapidFire',e=>e.getAttribute('aria-checked')),'true');
   if(!rapidFire)await host.click('#mpTh02RapidFire');
-  assert.equal(await enabled(host,'#mpRollbackToggle'),false);
+  assert.equal(await host.$eval('#mpRollbackToggle',e=>e.getAttribute('aria-checked')),'true');
   if(challenge)await host.click('#mpRoomChallengeToggle');
   await wait('room rules and seats ready',async()=>
     (await Promise.all(players.map(async page=>await enabled(page,'#mpReady')&&
@@ -131,15 +143,37 @@ try {
   await wait('all players draw a frame',()=>players.every(page=>received(page,m=>m.renderer===renderer)&&received(page,m=>m.event==='first-frame')));
   for(const page of players)assert(await runtime(page).$eval('#game canvas',e=>e.width>0&&e.height>0&&e.getBoundingClientRect().width>0));
   if(turnSeconds){
-    assert.equal(seats,2);
     await wait('TURN warm-up',async()=>(await Promise.all(players.map(
       page=>runtime(page).evaluate(()=>globalThis.__eaglerNetplayLanConfirmed>=155)))).every(Boolean));
     console.log('TH02_TURN_METRICS '+JSON.stringify(await measureTurn(players.map(runtime),turnSeconds)));
-  }else await verifyMatchAndSpectator(host,players,roomUrl);
+  }
+  if(recovery)await verifyRecovery(players);
+  if(!turnSeconds)await verifyMatchAndSpectator(host,players,roomUrl);
 } catch(error){
   for(const {page,events,diagnostics} of pages)console.log(page.url(),events.slice(-6),diagnostics);
   throw error;
 } finally {await browser.close();}
+
+async function verifyRecovery(players){
+  const [host,guest,third]=players.map(runtime);
+  await wait('first confirmed checkpoint',()=>host.evaluate(()=>window.__th02PeerTransport.timing().checkedFrame>=120));
+  await guest.evaluate(()=>{
+    window.testSignal.close();
+    window.__th02PeerTransport.peers.get(0).rtc.fast.close();
+  });
+  await wait('reconnected signaling and reliable inputs',()=>guest.evaluate(()=>
+    window.testSignal.readyState===WebSocket.OPEN&&!window.__th02PeerTransport.peers.get(0).rtc.fast),8000);
+  const tab=third&&await third.page().browserContext().newPage();
+  if(tab){
+    await tab.bringToFront();
+    await third.waitForFunction(()=>document.hidden,{polling:100});
+  }
+  const start=await host.evaluate(()=>window.__th02PeerTransport.timing().confirmed);
+  await wait('all seats pass a new checkpoint',async()=>(await Promise.all(players.map(page=>
+    runtime(page).evaluate(n=>window.__th02PeerTransport.timing().checkedFrame>=n+60,start)))).every(Boolean),7000);
+  await tab?.close();
+  console.log('PASS TH02 ongoing match after signal loss, fast lane closure and background play');
+}
 
 async function verifyMatchAndSpectator(host,players,roomUrl){
   await wait('all players continue past the first state check',async()=>
@@ -200,7 +234,37 @@ async function verifyMatchAndSpectator(host,players,roomUrl){
     await installRoomGame(observer);
     await wait('join ongoing match as spectator',()=>enabled(observer,'#mpSpectatorPreviewJoin'));
     await observer.click('#mpSpectatorPreviewJoin');
-    await wait('running spectator',()=>received(observer,m=>m.renderer===renderer)&&received(observer,m=>m.event==='first-frame')&&playback(observer)?.position>=120);
+    await wait('running spectator',()=>received(observer,m=>m.renderer===renderer)&&received(observer,m=>m.event==='first-frame')&&playback(observer)?.position>=120&&!playback(observer).seeking);
+    const tick=playback(observer).tickMs;
+    assert.equal(tick,9328*1000/526315);
+    const probe=await runtime(observer).evaluate(async()=>{
+      let paints=0,raf;
+      raf=requestAnimationFrame(function paint(){paints++;raf=requestAnimationFrame(paint);});
+      const ws=globalThis.__th02PeerTransport.relay,receive=ws.onmessage,held=[];
+      const samples=[];
+      const record=event=>{
+        const s=event.data?.spectatorPlayback;
+        if(event.source===window&&s)samples.push({position:s.position,received:s.received,at:performance.now(),paints});
+      };
+      parent.addEventListener('message',record);
+      ws.onmessage=event=>held.push(event);
+      await new Promise(resolve=>setTimeout(resolve,750));
+      const gap=samples.slice();
+      ws.onmessage=receive;
+      for(const event of held)receive.call(ws,event);
+      await new Promise(resolve=>setTimeout(resolve,2500));
+      parent.removeEventListener('message',record);
+      cancelAnimationFrame(raf);
+      return {gap,held:held.length,start:samples[gap.length],end:samples.at(-1)};
+    });
+    const {gap,start,end}=probe;
+    console.log('Spectator gap',probe);
+    assert(probe.held>0);
+    assert(gap.some((s,i)=>i&&s.received===gap[i-1].received&&s.position>gap[i-1].position),'spectator keeps playing while publications stall');
+    const rate=(end.position-start.position)*1000/(end.at-start.at);
+    const refresh=(end.paints-start.paints)*1000/(end.at-start.at);
+    console.log('Spectator buffered 750ms gap, post-gap fps',rate,'browser refresh',refresh);
+    assert(Math.abs(rate-Math.min(refresh,1000/tick))<8,'playback must follow available refreshes without skipping ahead');
     assert.equal(await runtime(observer).evaluate(()=>globalThis.__eaglerPC98Options().netplayRapidFire),rapidFire);
     assert.equal(await runtime(observer).evaluate(()=>globalThis.__eaglerPC98Options().netplayChallengeKeepBullets===true),keepBullets);
     const pixels=await runtime(observer).$eval('canvas:last-of-type',e=>{
@@ -217,8 +281,11 @@ async function verifyMatchAndSpectator(host,players,roomUrl){
       el.value='30';el.dispatchEvent(new Event('input',{bubbles:true}));el.dispatchEvent(new Event('change',{bubbles:true}));
     });
     await wait('spectator seeks backwards',()=>playback(observer)?.position===30&&!playback(observer).seeking);
+    await observer.click('.spectator-pause-button');
+    await wait('spectator plays from seek',()=>!playback(observer).paused&&playback(observer).position>=45);
+    assert(!playback(observer).following&&playback(observer).position<90,'resume must keep the requested playback position');
     await observer.click('#cooperativeSpectatorLive');
-    await wait('spectator returns to live',()=>playback(observer)?.following&&playback(observer).position>paused);
+    await wait('spectator returns to live',()=>playback(observer)?.following&&!playback(observer).seeking&&playback(observer).position>paused);
     console.log('PASS Eagler late join, '+renderer+' spectator pixels, pause, seek and return live');
   }
 }

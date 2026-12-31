@@ -2,10 +2,14 @@ import assert from 'node:assert/strict';
 import {spawn} from 'node:child_process';
 import net from 'node:net';
 import {fileURLToPath} from 'node:url';
+async function checkTimeline(setting) {
 const listener=net.createServer();await new Promise(r=>listener.listen(0,'127.0.0.1',r));
 const port=listener.address().port;await new Promise(r=>listener.close(r));
+const env={...process.env,EAGLER_NETPLAY_GAMEPLAY_RELAY_FALLBACK:'1',EAGLER_NETPLAY_RELAY_HOST:'127.0.0.1',EAGLER_NETPLAY_RELAY_PORT:String(port)};
+if(setting===undefined)delete env.EAGLER_NETPLAY_TH09_SPECTATOR_TIMELINE;
+else env.EAGLER_NETPLAY_TH09_SPECTATOR_TIMELINE=setting;
 const child=spawn(process.execPath,[fileURLToPath(new URL('../src/netplay-relay.mjs',import.meta.url))],{
-  env:{...process.env,EAGLER_NETPLAY_GAMEPLAY_RELAY_FALLBACK:'1',EAGLER_NETPLAY_RELAY_HOST:'127.0.0.1',EAGLER_NETPLAY_RELAY_PORT:String(port),EAGLER_NETPLAY_TH09_SPECTATOR_TIMELINE:'1'},
+  env,
   stdio:['ignore','pipe','pipe'],windowsHide:true});
 let log='';child.stdout.on('data',b=>log+=b);child.stderr.on('data',b=>log+=b);
 const sockets=[];
@@ -32,13 +36,22 @@ try{
   const first=await start(1);
   const directory=await open('directory=1&member=timeline_directory_member');
   const directoryRoom=()=>[...directory.json].reverse().find(m=>m.type==='directory')?.rooms?.find(r=>r.code==='710001');
-  await wait(()=>directoryRoom()?.spectatable===true,'playing room exposes spectator entry');
-  assert.equal(directoryRoom().phase,'running');assert.equal(directoryRoom().joinable,false);
+  await wait(()=>directoryRoom()?.phase==='running','room is playing');
+  assert.equal(directoryRoom().joinable,false);
+  assert.equal(directoryRoom().spectatable,setting!=='0','late admission defaults on and respects an explicit opt-out');
+  assert.equal(latest(host).spectatorTimeline===true,setting!=='0');
   const initial=Buffer.alloc(103);initial.set([0xe8,84,57,66,71,2,0,2,0]);initial.writeUInt32LE(127,9);
   first.h.ws.send(initial);
   for(let n=127;n<327;n++)first.h.ws.send(frame(n));
   const lobby=await open(`room=${room}&lobby=timeline_viewer&member=timeline_member_viewer`);
-  send(lobby,{type:'spectate'});await wait(()=>lobby.json.some(m=>m.type==='spectator-start'&&m.serial===1),'midgame admission');
+  send(lobby,{type:'spectate'});
+  if(setting==='0'){
+    await wait(()=>lobby.json.some(m=>m.type==='spectator-waiting'&&m.serial===1),'disabled late admission');
+    assert.ok(!lobby.json.some(m=>m.type==='spectator-start'));
+    console.log('th09 explicit opt-out waits for the next run PASS');
+    return;
+  }
+  await wait(()=>lobby.json.some(m=>m.type==='spectator-start'&&m.serial===1),'midgame admission');
   const viewer=await open(first.base+'&spectator=timeline_viewer&member=timeline_member_viewer');
   await wait(()=>flatten(viewer).length===200,'retained prefix');assert.deepEqual(flatten(viewer),Array.from({length:200},(_,i)=>127+i));
   assert.ok(viewer.binary.some(b=>b.length>46),'history uses bounded batches');
@@ -91,5 +104,8 @@ try{
   second.h.ws.send(Buffer.from([0xe8,0x53,0x54,0x4f,0x50,1]));
   await wait(()=>directoryRoom()?.spectatable===false,'stopped spectator stream withdraws directory entry');
   assert.equal(second.h.closed,false);assert.equal(second.g.closed,false);
-  console.log('TH09 experimental spectator: late admission, ordered history/live handoff, same-connection match initializer and history pruning, logical ends, persistent lobby and isolated next-run prefix PASS');
+  console.log('th09 default spectator: late admission, ordered history/live handoff, same-connection match initializer and history pruning, logical ends, persistent lobby and isolated next-run prefix PASS');
 }finally{for(const ws of sockets)ws.close();child.kill();await new Promise(r=>child.once('exit',r));}
+}
+await checkTimeline('0');
+await checkTimeline();

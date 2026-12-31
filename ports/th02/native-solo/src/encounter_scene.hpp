@@ -7,7 +7,7 @@
 #include "player_shots.hpp"
 #include "enemy_damage.hpp"
 #include "player_life.hpp"
-#include "practice_assist.hpp"
+#include "practice/assist_state.hpp"
 #include "spark_core.hpp"
 #include "item_core.hpp"
 #include "score_core.hpp"
@@ -58,16 +58,17 @@ struct EncounterScene:StageScene {
     unsigned rendered_page=0;
     bool reduced_effects=false;
     bool stock_boss_timing=false;
+    bool stock_battle=false;
     bool preboss_score_pending=false,mima_frame_suspended=false;
     CoopPointerMotion solo_pointer;
     bool always_focus_point=false;
     bool local_player_guide=false;
-    static constexpr bool stage4_overlay_enabled(int id,bool map_end,bool reduced){
-        return id==3&&!map_end&&!reduced;
+    static constexpr bool stage4_overlay_enabled(int id,bool map_end){
+        return id==3&&!map_end;
     }
     bool combat_enabled=false,survival_enabled=false;
     bool preparation_only=false,practice_mode=false,practice_completed=false,practice_show_dialogue=false;
-    PracticeAssist practice_assist;
+    PracticeAssistState practice_assist;
     bool preboss_ready=false;
     PlayerLife life;
     bool effects_enabled=false;
@@ -199,17 +200,37 @@ struct EncounterScene:StageScene {
         if(coop&&coop_bombs[bomb.shot_type])return &*coop_bombs[bomb.shot_type];
         return bomb_art?&*bomb_art:nullptr;
     }
-    CollisionPoint aim_player(int x,int y)const{
-        CollisionPoint result{player.x,player.y};
-        if(!coop)return result;
-        int nearest=std::numeric_limits<int>::max();
-        for(unsigned i=0;i<seat_count();++i){
-            const auto &l=seat_life(i);const auto &p=seat_motion(i);
+    std::optional<unsigned> aim_seat(int x,int y)const{
+        if(!coop)return 0;
+        std::optional<unsigned> result;
+        std::int64_t nearest=std::numeric_limits<std::int64_t>::max();
+        // Rotate exact ties on the simulation clock, including during rollback.
+        const unsigned count=seat_count(),first=(ticks/120)%count;
+        for(unsigned n=0;n<count;++n){
+            const unsigned i=(first+n)%count;
+            const auto &l=seat_life(i);
             if(l.game_over||l.hit||l.miss_active)continue;
-            const int dx=p.x+16-x,dy=p.y+24-y,dist=dx*dx+dy*dy;
-            if(dist<nearest){nearest=dist;result={p.x,p.y};}
+            const auto &p=seat_motion(i);
+            const std::int64_t dx=p.x+16-x,dy=p.y+24-y,dist=dx*dx+dy*dy;
+            if(dist<nearest){nearest=dist;result=i;}
         }
         return result;
+    }
+    // Keep scripted patterns running through a team wipe without tracking a ghost.
+    static constexpr CollisionPoint neutral_target{208,336};
+    CollisionPoint aim_player(int x,int y)const{
+        const auto seat=aim_seat(x,y);
+        if(!seat)return neutral_target;
+        const auto &p=seat_motion(*seat);
+        return {p.x,p.y};
+    }
+    std::optional<unsigned> boss_aim_seat(unsigned page)const{
+        if(!coop)return 0;
+        if(marisa_enabled)return aim_seat(marisa.left+40,marisa.top+40);
+        if(mima_enabled)return aim_seat(mima.left+72,mima.top+56);
+        if(sigma_enabled)return aim_seat(sigma.left[page^1]+60,sigma.top[page^1]+60);
+        if(meira_enabled)return aim_seat(meira.left[page^1]+40,meira.top[page^1]+40);
+        return aim_seat(224,48);
     }
     bool coop_hit(unsigned seat){
         auto &l=seat_life(seat);
@@ -241,7 +262,7 @@ struct EncounterScene:StageScene {
     void publish_gameplay_score(){
         unsigned stock=coop?0u:life.lives,bomb_stock=life.bombs;
         const auto before=score_core.extends;
-        score_core.update(stock,bomb_stock);
+        score_core.update(stock,bomb_stock,stock_battle&&reduced_effects);
         if(coop){if(before!=score_core.extends)coop_life_award();}
         else{life.lives=std::uint8_t(stock);life.bombs=std::uint8_t(bomb_stock);}
         lives=life.lives;bombs=life.bombs;if(run_over())score_core.commit();
@@ -452,6 +473,7 @@ public:
         life.positions={PlayerLife::Point{},PlayerLife::Point{}};
         life.current=life.draw=life.positions[0];life.pattern=0;
         player=PlayerMotion(player.shot);clear_bullets(runtime.page);
+        if(stock_battle){life.stage_misses=0;clear_shots();}
         if(bomb.active)bomb.finish();
         if(coop){
             for(unsigned i=0;i<seat_count();++i){
@@ -488,6 +510,8 @@ public:
         next.reduced_effects=reduced_effects;next.set_hitbox_mode(hitbox_mode_);next.always_focus_point=always_focus_point;
         next.local_player_guide=local_player_guide;
         next.stock_boss_timing=stock_boss_timing;
+        next.stock_battle=stock_battle;
+        if(stock_battle)next.bullet_core.easy_skip=bullet_core.easy_skip;
         next.continues_used=continues_used;next.highest_run_score=highest_run_score;
         next.run_start_lives=run_start_lives;next.run_start_bombs=run_start_bombs;next.resident_frame=resident_frame;
         if(story_weather){
@@ -500,7 +524,7 @@ public:
         next.score_core=score_core;next.score_core.stage_extend_init();next.observed_extend_sounds=next.score_core.sound8;
         next.pickups.power=pickups.power;next.pickups.overflow=pickups.overflow;next.pickups.collect_skill=pickups.collect_skill;next.pickups.item_skill=pickups.item_skill;
         next.items.item_skill=items.item_skill;next.items.drop_cycle=items.drop_cycle;next.items.cycle=items.cycle;next.items.bigpower_override=items.bigpower_override;
-        if(effects_enabled){IRand rng(resident_frame);next.sparks.initialize(rng,false);next.runtime.random.fill(rng);next.items.initialize(next.runtime.random);next.effects_enabled=true;}
+        if(effects_enabled){IRand rng(resident_frame);next.sparks.initialize(rng,stock_battle&&reduced_effects);next.runtime.random.fill(rng);next.items.initialize(next.runtime.random);next.effects_enabled=true;}
         if(bomb_enabled){next.enable_bombing();next.bomb.total_used=bomb.total_used;next.bomb.activations=bomb.activations;}
         if(coop){
             next.enable_coop(coop->config);
@@ -627,7 +651,7 @@ public:
         // Reproducible development init: IRand seeds64 spark defaults BEFORE
         // filling ring; item init then consumes one ring byte. Other original
         // initialization users/clock seed are NOT yet modeled, no parity claim.
-        IRand rng(seed);sparks.initialize(rng,false);runtime.random.fill(rng);items.initialize(runtime.random);effects_enabled=true;
+        IRand rng(seed);sparks.initialize(rng,stock_battle&&reduced_effects);runtime.random.fill(rng);items.initialize(runtime.random);effects_enabled=true;
     }
     bool assist(PracticeTool tool)const{return !preparation_only&&practice_assist.enabled(tool);}
     bool start_solo_bomb(){
@@ -832,14 +856,21 @@ public:
             else p.clear_focus();
             p.x=l.current.x;p.y=l.current.y;
         }
-        unsigned boss_seat=0;
-        if(coop)for(unsigned i=0;i<seat_count();++i){
-            const auto &l=seat_life(i);
-            if(!l.game_over&&!l.miss_active&&!l.hit){boss_seat=i;break;}
+        if(coop){
+            step_rescue();
+            sink.chase_target=[&](int x,int y){
+                const auto p=aim_player(x+16,y+16);
+                return std::pair{p.x,p.y};
+            };
         }
-        const auto &boss_target=seat_motion(boss_seat);
-        const auto boss_target_front=seat_life(boss_seat).positions[page^1];
-        if(coop)step_rescue();
+        const auto boss_seat=boss_aim_seat(page);
+        CollisionPoint boss_target=neutral_target,boss_target_front=neutral_target;
+        if(boss_seat){
+            const auto &p=seat_motion(*boss_seat);
+            const auto front=seat_life(*boss_seat).positions[page^1];
+            boss_target={p.x,p.y};
+            boss_target_front={front.x,front.y};
+        }
         clear_team_hit(page);
         EnemyPathRuntime::CombatHooks combat;
         if(combat_enabled){
@@ -951,7 +982,8 @@ public:
             h.spark=[&](const auto &p){if(effects_enabled)sparks.add(p.x,p.y,p.speed,p.count,p.sprite,page);};
             h.player_hit=[&]{if(survival_enabled&&!coop)life.register_hit();};
             h.invincibility=[&](unsigned n){for(unsigned i=0;i<seat_count();++i)if(!seat_life(i).game_over)seat_life(i).invincibility=std::uint8_t(n);};
-            marisa.update(h,{survival_enabled?boss_target_front.x:boss_target.x,survival_enabled?boss_target_front.y:boss_target.y,seat_pickups(boss_seat).power,boss_target.x,unsigned(rank),stock_boss_timing});
+            const unsigned power=boss_seat?seat_pickups(*boss_seat).power:0;
+            marisa.update(h,{survival_enabled?boss_target_front.x:boss_target.x,survival_enabled?boss_target_front.y:boss_target.y,power,boss_target.x,unsigned(rank),stock_boss_timing});
             if(!story_weather)marisa_stars_.tick(logic_frame,reduced_effects);
             shots.target_x=marisa.target_x;shots.target_y=marisa.target_y;
         }
@@ -1369,7 +1401,10 @@ public:
         // ASM 18408–18508: three battle put masks. Form 1 redraws ordinary
         // art for dialogue; the final defeat's back-page paint never flips.
         const auto paint=!winged_hint&&mima.body_flash&&mima.event==MimaCore::Event::None?Paint::Color4Hit:Paint::Artwork;
-        const auto body=motion.at(MotionTrack::Mima,0,mima.left,mima.top,mima.form2);
+        // The Beam's long vertical stroke is deliberate, not a teleport.
+        const auto body=mima.beam_from_y&&!winged_hint
+            ?motion_lerp(RenderPoint::pixels(mima.left,*mima.beam_from_y),RenderPoint::pixels(mima.left,mima.top),motion.phase)
+            :motion.at(MotionTrack::Mima,0,mima.left,mima.top,mima.form2);
         for(unsigned part=0;part<3;++part)art.put(pixels,palette,mima.pattern+part,body.offset(int(part)*48,0),paint);
         if(!winged_hint)for(unsigned i=0;i<mima.orbs.size();++i){
             const auto &o=mima.orbs[i];if(o.active)stage5_winged_art->put(pixels,palette,o.pattern,motion.at(MotionTrack::MimaOrb,i,o.x,o.y));
@@ -1571,7 +1606,8 @@ public:
     void render(std::span<std::uint32_t> pixels,bool show_boss_terminal=true,bool smooth_background=false,
                 unsigned subframe=scroll_subpixels,const MotionFrame *previous=nullptr,unsigned stride=1,
                 std::optional<unsigned> view_seat=std::nullopt)const{
-        const MotionSample motion{smooth_background&&previous&&previous->stage==stage&&previous->tick+stride==ticks?previous:nullptr,subframe};
+        const MotionSample motion{smooth_background&&previous&&previous->stage==stage&&previous->tick+stride==ticks?previous:nullptr,
+                                  smooth_background?subframe:motion_subpixels};
         render_frame(pixels,show_boss_terminal,smooth_background,motion,view_seat);
     }
 private:
@@ -1728,7 +1764,7 @@ private:
         if(!track_tiles.empty())for(const auto &[key,tile]:track_tiles){const unsigned virtual_row=key/24,col=key%24;const int top=368+int(scroll.display_pixels)-int(virtual_row*16);if(top>=terrain_bottom||top+16<=terrain_top)continue;for(int y=0;y<16;++y)for(unsigned x=0;x<16;++x){int py=top+y;if(py<terrain_top||py>=terrain_bottom)continue;const auto c=terrain_palette[background.tiles[tile][y*16+x]];pixels[py*640+32+col*16+x]=(unsigned(c[0])<<16)|(unsigned(c[1])<<8)|c[2];}}
         if(terrain_filter)terrain_filter->apply(pixels,terrain_bottom);
         if(scroll_terrain){
-            if(stage4_overlay_enabled(stage,runtime.scroll.done,reduced_effects)){
+            if(stage4_overlay_enabled(stage,runtime.scroll.done)){
                 // sub_19E2F paints at y=152 before the GDC scrolls the current frame.
                 const int sun_top=152+(scroll.display_pixels?scroll.speed:0);
                 render_stage4_sun(pixels,terrain_palette,sun_top,16,terrain_bottom,terrain_filter);
@@ -1868,6 +1904,7 @@ private:
         const auto pellet_color=stage5_rgb(sprite_palette[15]);
         const auto draw_bullet=[&](unsigned pattern,RenderPoint p){
             if(pattern!=pellet_pattern)put(pattern,p);
+            else if(motion.previous&&!focus)blit_round_pellet(pixels,p,pellet_color);
             else blit_motion_sprite(pixels,p,8,8,[&](int x,int y){return pellet[y]&(128>>x)?pellet_color:render_clear;});
         };
         if(!focus)departures_.draw(T::Bullet,motion,draw_bullet);

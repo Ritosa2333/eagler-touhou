@@ -226,8 +226,8 @@ int wmain(int argc,wchar_t**argv){try{
   check(s.background.stage4_overlay_color(5,1,0)==5);
   for(unsigned scroll:{2u,144u,412u}){
    s.scroll.display_pixels=scroll;
-   s.rendered_page=0;s.reduced_effects=true;s.render(off);
-   s.reduced_effects=false;s.render(normal);
+   s.rendered_page=0;s.runtime.scroll.done=true;s.render(off);
+   s.runtime.scroll.done=false;s.render(normal);
    unsigned changes=0;
    for(unsigned y=0;y<400;++y)for(unsigned x=0;x<640;++x)if(normal[y*640+x]!=off[y*640+x]){
     if(x<176||x>=272||y<154||y>=250)throw std::runtime_error("Stage 4 overlay outside its original rectangle");
@@ -236,11 +236,12 @@ int wmain(int argc,wchar_t**argv){try{
    if(!changes)throw std::runtime_error("No Stage 4 overlay pixels at scroll " + std::to_string(scroll));
    // The visible interval uses the unmodified palette color on both pages.
    check(normal[154*640+176]==0x080000);
-   s.rendered_page=1;s.render(off);check(normal==off);
-   s.rendered_page=0;s.reduced_effects=true;s.render(off);
-   s.reduced_effects=false;s.runtime.scroll.done=true;s.render(normal);check(normal==off);s.runtime.scroll.done=false;
+   s.rendered_page=1;s.render(pixels);check(normal==pixels);
+   s.reduced_effects=true;s.render(pixels);check(normal==pixels);
+   s.runtime.scroll.done=true;s.render(pixels);check(off==pixels);
+   s.reduced_effects=false;
   }
-  check(!soew::EncounterScene::stage4_overlay_enabled(2,false,false));
+  check(!soew::EncounterScene::stage4_overlay_enabled(2,false));
   check(soew::StageBackground::stage4_overlay_index(95,95)==85);
  }
  // Isolate the two midboss4 reward paths from ordinary enemy scoring.

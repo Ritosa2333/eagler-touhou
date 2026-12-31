@@ -207,8 +207,7 @@ struct Player
     static ZunResult UpdateFireBulletsTimer(Player *);
 
     static void SpawnBullets(Player *, u32 timer);
-    static void DrawBullets(Player *p);
-    static void DrawBulletExplosions(Player *p);
+    static void DrawBullets(Player *p, PlayerBulletState state);
 
     f32 AngleFromPlayer(const ZunVec3 *pos) const;
     f32 AngleToPlayer(const ZunVec3 *pos) const;
@@ -295,6 +294,7 @@ extern i32 g_teamWipeRetryFrames;
 #define g_Player (g_Players[0])
 Player *GetPlayerById(u8 playerId);
 const Player *GetPlayerByIdConst(u8 playerId);
+void ApplyPlayerShotOpacity(AnmVm &vm, const Player *player);
 bool IsPlayerActive(u8 playerId);
 bool IsPlayerGameplayActive(u8 playerId);
 i32 GetActivePlayerCount();

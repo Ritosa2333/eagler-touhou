@@ -4,7 +4,7 @@ import {LocaleProvider} from '../../app/i18n';
 import {InputSettings} from '../../app/components/settings/InputSettings';
 import {createKeyboardPreferences} from '../../src/launcher/keyboard-preferences.mts';
 import {createGamepadMappingModel} from '../../src/launcher/gamepad-mapping.mts';
-import {createTh09LocalInput} from '../../src/launcher/th09-local-input.mts';
+import {createLocalInput} from '../../src/launcher/local-input.mts';
 import '../../app/ui/foundation.css';
 import '../../app/components/launcher/book-ui.css';
 import '../../app/components/launcher/book-surfaces.css';
@@ -19,7 +19,7 @@ function models(){
   const values=new Map(),storage={getItem:key=>values.get(key)??null,setItem:(key,value)=>values.set(key,value)};
   const pad={id:'标准手柄示例',index:0,connected:true,mapping:'standard',buttons:Array.from({length:17},()=>({pressed:false,value:0})),axes:[0,0,0,0]};
   const gamepad=createGamepadMappingModel({storage,getGamepads:()=>[pad]});gamepad.refresh();gamepad.select(0,gamepad.getSnapshot().devices[0].key);gamepad.setEnabled(true);
-  return {keyboard:createKeyboardPreferences(storage),gamepad,th09Local:createTh09LocalInput(storage)};
+  return {keyboard:createKeyboardPreferences(storage),gamepad,localInput:createLocalInput(storage)};
 }
 function Scenario(){
   const [input]=useState(models),[theme,setTheme]=useState('light');

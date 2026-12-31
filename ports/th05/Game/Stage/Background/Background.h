@@ -12,7 +12,7 @@ friend struct PracticeTests;
 
 protected:
 	CStage *m_pStage;
-#ifdef __EMSCRIPTEN__
+#if defined(__EMSCRIPTEN__) || defined(TH05_PORTABLE)
  C2DImage* m_tileAtlas=nullptr;
 #endif
 

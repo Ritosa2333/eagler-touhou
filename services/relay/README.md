@@ -2,7 +2,11 @@
 
 Relay 为联机客户端提供房间目录、等待室、信令、WebSocket 回退、旁观转发和昵称服务。产品规则与昵称规范从 [`common/contracts/`](../../common/contracts/README.md) 读取。
 
-匿名昵称也可以作为独立 HTTP 服务运行。配置 `EAGLER_NETPLAY_NICKNAME_STATE`、`EAGLER_NETPLAY_NICKNAME_API_KEY` 和至少 32 字符的 `NICKNAME_BRIDGE_SECRET`，执行 `npm run start:anonymous-api`。它默认监听本机 18411 端口，支持通过 Bearer 凭据调用 `POST /current`、`POST /submit` 和房间名审核 `POST /room-name`。同一份游客数据库由一个审核进程使用。桥接配置、启动与验收见[部署说明](deploy/README.md#独立审核服务)。
+## 游客联机
+
+只需公开仓库。Relay 默认支持游客建房、入座、快捷聊天、开局、旁观和重连。无需账号服务、审核密钥或数据库。网页按[自托管指南](../../launcher/docs/SELF_HOSTING.md)构建，设置 `VITE_ACCOUNTS_ENABLED=false`，将 `netplay.relay` 指向自己的 WebSocket 入口。
+
+要接入账号、自由聊天、战绩或昵称审核，见[部署说明](deploy/README.md)。
 
 ## 本地运行
 
@@ -36,6 +40,7 @@ npm run package -- /absolute/path/to/new-relay-package
 | `EAGLER_NETPLAY_TURN_URLS` | 空 | 可选 TURN 地址；需配置共享密钥或静态凭据 |
 | `EAGLER_NETPLAY_TURN_SHARED_SECRET` | 空 | 与 coturn 共用的短期凭据密钥 |
 | `EAGLER_NETPLAY_TURN_CONFIG_FILE` | 空 | 动态 TURN JSON 路径；统一更新房间测速、游戏信令与网络诊断 |
+| `EAGLER_NETPLAY_RTC_MESH` | 未启用 | 测试站设为 `1`，允许双人和三人浏览器房间按玩家对自动选路。请让 Relay 直接读取完整的健康 TURN 节点配置 |
 | `EAGLER_NETPLAY_SWARM_TURN_URLS` | 空 | 标准 Swarm TURN 地址，配置后房间提供 Swarm 选项 |
 | `EAGLER_NETPLAY_SWARM_TURN_SHARED_SECRET` | 空 | 与 Swarm TURN 网关共用的短期凭据密钥 |
 | `SWARM_ACCESS_TOKEN` | 空 | 为支持本地 Swarm 的双人原生对局分配中继端口。凭据由 Relay 读取 |

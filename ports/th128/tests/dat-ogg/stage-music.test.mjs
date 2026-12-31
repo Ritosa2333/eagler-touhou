@@ -89,6 +89,39 @@ test('legacy WAV mapping still loads and keeps the logical name', async () => {
   assert.equal(context.sources[0].loopEnd, 42.25);
 });
 
+test('retail PCM keeps the original samples and loop at a 48 kHz output rate', async () => {
+  const stereoFrames = [[32767, -32768], [12345, -23456], [0, 1]];
+  const wave = new ArrayBuffer(44 + stereoFrames.length * 4);
+  const fields = new DataView(wave);
+  for (const [at, tag] of [[0, 'RIFF'], [8, 'WAVEfmt '], [36, 'data']])
+    new Uint8Array(wave).set(new TextEncoder().encode(tag), at);
+  for (const [at, value] of [[4, wave.byteLength - 8], [16, 16], [24, 44100], [28, 176400], [40, 12]])
+    fields.setUint32(at, value, true);
+  for (const [at, value] of [[20, 1], [22, 2], [32, 4], [34, 16]]) fields.setUint16(at, value, true);
+  stereoFrames.forEach(([left, right], i) => {
+    fields.setInt16(44 + i * 4, left, true);
+    fields.setInt16(46 + i * 4, right, true);
+  });
+  fetchState.response = { bytes: wave, ok: true };
+  const { music, context } = owner();
+  context.sampleRate = 48000;
+  context.createBuffer = (numberOfChannels, length, sampleRate) => {
+    const channels = Array.from({length: numberOfChannels}, () => new Float32Array(length));
+    return {numberOfChannels, length, sampleRate, duration: length / sampleRate, getChannelData: i => channels[i]};
+  };
+  const loop = {codec: 'pcm-s16le', loopStart: 1 / 44100, loopEnd: 3 / 44100};
+  await music.load([track('th128_00.wav', 'wav', loop)], 'https://host/assets', resolveUrl, ok());
+  music.start();
+  const source = context.sources[0];
+  assert.equal(context.decoded.length, 0);
+  assert.equal(source.buffer.sampleRate, 44100);
+  assert.equal(source.buffer.length, stereoFrames.length);
+  assert.equal(source.loopStart, loop.loopStart);
+  assert.equal(source.loopEnd, loop.loopEnd);
+  for (const channel of [0, 1]) assert.deepEqual([...source.buffer.getChannelData(channel)],
+    stereoFrames.map(frame => frame[channel] / 32768));
+});
+
 test('OGG file maps from the logical name and keeps the loop contract', async () => {
   const { music, context } = owner();
   await music.load([track('th128_00.wav', 'ogg')], 'https://host/assets', resolveUrl, { ...ok(), tracks: ['th128_00.wav'] });

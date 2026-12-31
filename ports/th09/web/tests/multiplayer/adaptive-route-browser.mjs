@@ -29,6 +29,8 @@ const turnProxyTarget = process.env.ROUTE_TURN_PROXY_TARGET;
 if (localTurnUrl) {
   assert.match(localTurnUrl, /^turn:127\.0\.0\.1:\d+(?:\?transport=udp)?$/);
   assert.ok(localTurnSecret || localTurnUsername && localTurnCredential);
+} else {
+  assert.ok(process.env.TURN_ORIGIN, 'Set TURN_ORIGIN to the diagnostic endpoint origin or use ROUTE_LOCAL_TURN_URL');
 }
 assert.ok(['stable','bursts','degraded','outage'].includes(scenario));
 assert.ok(Number.isFinite(burstMs) && burstMs > 0 && burstMs <= 10000);
@@ -63,7 +65,7 @@ function loadIceServers(origin) {
 }
 try {
   const iceServers = localTurnUrl ? [{urls:[localTurnUrl],username:localTurnUsername,credential:localTurnCredential}] :
-    await loadIceServers(process.env.TURN_ORIGIN || 'https://touhou.vip');
+    await loadIceServers(process.env.TURN_ORIGIN);
   browser = await launchBrowser({args:['--enable-gpu','--use-gl=angle','--use-angle=d3d11',
     '--autoplay-policy=no-user-gesture-required','--no-proxy-server']});
   page = await browser.newPage();

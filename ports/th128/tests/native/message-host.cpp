@@ -22,6 +22,33 @@ int main(int count,char** arguments){try{
     require(host.holdsEcl(),"enemy ECL must still wait on the frame when MSG0 ends the dialogue");
     require(host.tick({},error)&&!host.holdsEcl(),"enemy ECL must resume on the next frame");
     require(std::any_of(events.begin(),events.end(),[](const auto& event){return event.opcode==12;})&&std::any_of(events.begin(),events.end(),[](const auto& event){return event.opcode==19;}),"actual ECL-release and boss music events are not skipped");
+    const auto playsConfirmSound=[](std::uint32_t key,bool hold)->bool {
+        const Bytes script{
+            1,0,0,0, 12,0,0,0, 0,0,0,0,
+            0,0,10,4, 1,0,0,0,    // Enable held-input skipping.
+            30,0,11,4, 120,0,0,0, // Wait for the player or the timeout.
+            31,0,0,0
+        };
+        th128::message::Host message;
+        std::string reason;
+        std::vector<bool> sounds;
+        require(message.load(script,reason),reason);
+        require(message.setEventHost([&](const auto& event,std::string&){
+            if(event.opcode==11)sounds.push_back(event.playConfirmSound);
+            return true;
+        },reason),reason);
+        require(message.start(0,reason),reason);
+        for(int frame=0;frame<160&&message.state().active;++frame){
+            const bool pressed=frame==(hold?0:30);
+            require(message.tick({hold||pressed?key:0,pressed?key:0,0},reason),reason);
+        }
+        require(sounds.size()==1,"dialogue wait advances exactly once");
+        return sounds.front();
+    };
+    require(playsConfirmSound(1,false),"fresh confirmation plays the original cue");
+    require(playsConfirmSound(0,false),"wait timeout plays the original cue");
+    require(!playsConfirmSound(1,true),"held Z advances silently");
+    require(!playsConfirmSound(512,true),"held rapid-fire advances silently");
     const auto previous=host.state();auto bad=bytes;bad.resize(12);require(!host.load(bad,error),"truncated MSG must reject");require(host.state().clock==previous.clock,"rejected load retains current state");
     th128::message::Host failure;require(failure.load(bytes,error),error);unsigned calls=0;
     require(failure.setEventHost([&](const auto&,std::string& reason){++calls;reason="owned dialogue event failed";return false;},error),error);

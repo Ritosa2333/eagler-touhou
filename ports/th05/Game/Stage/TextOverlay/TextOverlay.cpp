@@ -1,3 +1,4 @@
+#include "../../../portable/GameText.hpp"
 #include ".\textoverlay.h"
 #include "../Stage.h"
 #include "../../../gameLib/Graphic/Th5ExtFont.h"
@@ -150,23 +151,32 @@ void CTextOverlay::DrawStageNameBGMName()
 			}
 		}
 		{
-			int drawX=28-(int)strlen(m_stageName)/2;
+			const auto* title=locale::Line("S"+std::to_string(CGame::GVar().m_playStage));
+            const int cells=title?locale::Pixels(title)/8:int(strlen(m_stageName));
+            int drawX=28-cells/2;
 			int drawY=13;
 			if (pImg!=NULL)
-				for (int i=0;i<(int)strlen(m_stageName)/2;i++)
+				for (int i=0;i<(cells+1)/2;i++)
 					pImg->DrawColorScaled((float)drawX*8-8-32+m_pStage->m_playAreaUpperLeftX+i*16,
 										  (float)drawY*16-8-16+m_pStage->m_playAreaUpperLeftY,
 										  colorw[0],colorw[1],colorw[2]);
 			if (m_stageNameBGMNameTimer>=24&&m_stageNameBGMNameTimer<192)
-				CPC98Font::DrawString(m_stageName,100,drawX*8-32+m_pStage->m_playAreaUpperLeftX,
+				{
+                if(title)locale::Print(title,drawX*8-32+m_pStage->m_playAreaUpperLeftX,
+                    drawY*16-16+m_pStage->m_playAreaUpperLeftY,colorw[0],colorw[1],colorw[2]);
+                else CPC98Font::DrawString(m_stageName,100,drawX*8-32+m_pStage->m_playAreaUpperLeftX,
 									  drawY*16-16+m_pStage->m_playAreaUpperLeftY,
 									  colorw[0],colorw[1],colorw[2]);
+            }
 		}
 	}
 	if (m_bgmName[0]!=0)
 	{
 		int drawX,drawY,len;
-		drawX=48-(int)strlen(m_bgmName);
+		const char* title=nullptr;
+        if(!locale::Japanese())title=locale::Line(locale::Key(m_bgmName));
+        const int cells=title?locale::Pixels(title)/8:int(strlen(m_bgmName));
+        drawX=48-cells;
 		drawY=23;
 		if (pImg!=NULL)
 			pImg->DrawColorScaled((float)drawX*8-8-32+m_pStage->m_playAreaUpperLeftX,
@@ -176,17 +186,21 @@ void CTextOverlay::DrawStageNameBGMName()
 			CTh5ExtFont::DrawExtChar(0x03,drawX*8-32+m_pStage->m_playAreaUpperLeftX,
 									 drawY*16-16+m_pStage->m_playAreaUpperLeftY,
 									 colory[0],colory[1],colory[2]);
-		drawX=51-(int)strlen(m_bgmName);
-		len=(int)strlen(m_bgmName)/2+(int)strlen(m_bgmName)%2;
+		drawX=51-cells;
+		len=(cells+1)/2;
 		if (pImg!=NULL)
 			for (int i=0;i<len;i++)
 				pImg->DrawColorScaled((float)drawX*8-8-32+m_pStage->m_playAreaUpperLeftX+i*16,
 									  (float)drawY*16-8-16+m_pStage->m_playAreaUpperLeftY,
 									  colorw[0],colorw[1],colorw[2]);
 		if (m_stageNameBGMNameTimer>=24&&m_stageNameBGMNameTimer<192)
-			CPC98Font::DrawString(m_bgmName,100,drawX*8-32+m_pStage->m_playAreaUpperLeftX,
+			{
+            if(title)locale::Print(title,drawX*8-32+m_pStage->m_playAreaUpperLeftX,
+                drawY*16-16+m_pStage->m_playAreaUpperLeftY,colorw[0],colorw[1],colorw[2]);
+            else CPC98Font::DrawString(m_bgmName,100,drawX*8-32+m_pStage->m_playAreaUpperLeftX,
 								  drawY*16-16+m_pStage->m_playAreaUpperLeftY,
 								  colorw[0],colorw[1],colorw[2]);
+        }
 	}
 }
 

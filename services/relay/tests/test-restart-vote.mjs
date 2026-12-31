@@ -79,7 +79,7 @@ test('restart votes use the current roster, preserve settings, and start one new
       const lobby = room + '-player-' + player, member = room + '-' + player;
       const client = connect(room, {lobby, member});
       const initial = await client.wait(message => message.type === 'state');
-      assert.equal(initial.roomDirectory.restartVote, true);
+      assert.equal(initial.roomDirectory.restartVote, !room.startsWith('th03mp-'));
       client.send({type: 'take-seat', seat: player, loadout: room.startsWith('th03mp-') ? 0 : player});
       await client.wait(message => message.room?.seats[player]?.clientId === lobby);
       if (player === 0) {
@@ -108,7 +108,7 @@ test('restart votes use the current roster, preserve settings, and start one new
     await Promise.all(connections.flatMap(({game, signal}) => [once(game.socket, 'open'), signal.wait(message => message.type === 'peers')]));
     for (const {signal} of connections) signal.send({type: route === 'rtc' ? 'rtc-ready' : 'rtc-failed'});
     await Promise.all(connections.map(({signal}) => signal.wait(message => message.type === 'route' && message.mode === route)));
-    await players[0].wait(message => message.room?.startSerial === serial && message.room?.restartAvailable);
+    if (!room.startsWith('th03mp-')) await players[0].wait(message => message.room?.startSerial === serial && message.room?.restartAvailable);
     return connections;
   }
   const newRoom = (product) => product + '-' + Math.floor(100000 + Math.random() * 900000);
@@ -173,7 +173,19 @@ test('restart votes use the current roster, preserve settings, and start one new
   await players[0].barrier();
   assert.equal(players[0].messages.filter(message => message.type === 'start').length, 1);
 
-  const secondRoom = newRoom('th03mp');
+  const th03Room = newRoom('th03mp');
+  const th03 = await lobby(th03Room, 2);
+  const active = await run(th03Room, 1, th03.players, 'rtc');
+  for (const client of [th03.players[0], active[0].signal, active[1].game]) {
+    client.send({type: 'restart-request', serial: 1});
+    await client.barrier();
+  }
+  for (const client of [...th03.players, th03.spectator]) {
+    await client.barrier();
+    assert.equal(client.messages.some(message => message.room?.restartAvailable || message.room?.restartVote), false);
+  }
+
+  const secondRoom = newRoom('th13mp');
   const duel = await lobby(secondRoom, 2);
   await run(secondRoom, 1, duel.players, 'rtc');
   duel.players[0].send({type: 'restart-request', serial: 1});

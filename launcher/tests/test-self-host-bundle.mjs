@@ -17,6 +17,8 @@ test("self host bundle", async () => {
 const project = resolve(fileURLToPath(new URL("..", import.meta.url)));
 const targets = new Map(SELF_HOST_BUNDLE_COPY_RULES.map(rule => [rule.target, rule.source]));
 assert.ok(targets.has('assets/contracts/th075-content.mjs'), 'the shared DATA codec must enter the publisher through compiled contracts');
+assert.ok(targets.has('assets/contracts/th04-content.mjs'), 'the packaged th04 publisher needs its shared archive codec');
+assert.ok(targets.has('assets/contracts/th03-content.mjs'), 'th03 resource migration must work in the packaged publisher');
 assert.ok(targets.has('assets/contracts/competition.mjs'), 'ranking portraits must use the packaged competition contract');
 assert.equal(targets.size, SELF_HOST_BUNDLE_COPY_RULES.length, "self-host bundle targets must be unique");
 
@@ -140,6 +142,10 @@ try {
     await cp(source, target);
   }
   const packagedLauncher = await import(pathToFileURL(resolve(smokeRoot, "lib/client-services-build.mjs")).href);
+  const migration = await import(pathToFileURL(resolve(smokeRoot, "lib/original-resource-update.mjs")).href);
+  assert.deepEqual(migration.sharedFontIds("th04"), ["shared-msgothic", "shared-unifont"]);
+  const packagedTH03 = await import(pathToFileURL(resolve(smokeRoot, "lib/th03-data-publication.mjs")).href);
+  assert.throws(() => packagedTH03.migrateNativeTH03Data(Buffer.alloc(0)), /Invalid TH03 DATA header/);
   const packagedResult = await packagedLauncher.ensureClientServicesBuild({ force: true });
   assert.deepEqual(packagedResult, { built: false, mode: "prebuilt", sourceCount: 0 });
   assert.equal(

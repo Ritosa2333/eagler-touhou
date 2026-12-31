@@ -1,8 +1,10 @@
 #include ".\globalvariableandstatistics.h"
 #include "Original/OriginalFeatures.h"
 #include "Practice/Practice.h"
+#include "../portable/Localization.hpp"
 #include <string.h>
 #include <time.h>
+#include <string>
 #include <stdlib.h>
 #include <stdio.h>
 #include <direct.h>
@@ -13,8 +15,8 @@ namespace th5w{
 
 CGlobalVariableAndStatistics::CGlobalVariableAndStatistics(void)
 {
-	#ifdef __EMSCRIPTEN__
- strcpy(m_workingPath,"/savesth05/");
+	#if defined(__EMSCRIPTEN__) || defined(TH05_PORTABLE)
+ strcpy(m_workingPath,TH05_SAVE(""));
 #else
  getcwd(m_workingPath,999);
 	if (m_workingPath[strlen(m_workingPath)-1]!='\\')
@@ -90,8 +92,43 @@ void CGlobalVariableAndStatistics::LoadProgramConfig()
 	fclose(fp);
 }
 
+void CGlobalVariableAndStatistics::ApplyMenuVolume()
+{
+#ifdef TH05_PORTABLE
+    desktop::SetLevels(m_musicVolume,m_effectVolume);
+#elif defined(__EMSCRIPTEN__)
+    EM_ASM({Module.eaglerAudio.setLevels($0/100,$1/100);},m_musicVolume,m_effectVolume);
+#endif
+}
+
+void CGlobalVariableAndStatistics::SaveMenuVolume()
+{
+    const auto file=TH05_SAVE("thprac-uth05.ini");
+    WritePrivateProfileStringA("Sound","Music",std::to_string(m_musicVolume).c_str(),file);
+    WritePrivateProfileStringA("Sound","Effects",std::to_string(m_effectVolume).c_str(),file);
+    ApplyMenuVolume();
+}
+
+void locale::Choose(int language)
+{
+    Select(language);
+    WritePrivateProfileStringA("Display","Language",std::to_string(language).c_str(),TH05_SAVE("thprac-uth05.ini"));
+}
+
 void CGlobalVariableAndStatistics::LoadConfig()
 {
+    const auto file=TH05_SAVE("thprac-uth05.ini");
+    int language=locale::LaunchLanguage();
+    if (language<0) language=GetPrivateProfileIntA("Display","Language",-1,file);
+    if (language>=0 && language<4) locale::Select(language);
+    m_hitboxes=practice::Config::Bound(GetPrivateProfileIntA("Display","Hitboxes",HitboxesOff,file),HitboxesOff,HitboxesAll);
+    m_allStagesUnlocked=GetPrivateProfileIntA("Progress","AllStages",0,file)!=0;
+    m_smoothMotion=GetPrivateProfileIntA("Display","Smooth",display::SmoothMotion,file)!=0;
+    m_reduceFlashes=GetPrivateProfileIntA("Display","ReduceFlashes",display::ReduceFlashes,file)!=0;
+    m_stageIntro=GetPrivateProfileIntA("Display","StageIntro",display::StageIntro,file)!=0;
+    m_musicVolume=practice::Config::Bound(GetPrivateProfileIntA("Sound","Music",100,file),0,100);
+    m_effectVolume=practice::Config::Bound(GetPrivateProfileIntA("Sound","Effects",100,file),0,100);
+    ApplyMenuVolume();
 	m_nInitLife=3;
 	m_nInitBomb=3;
 	m_initDifficulty=1;
@@ -142,8 +179,16 @@ void CGlobalVariableAndStatistics::SaveConfig()
 	fclose(fp);
 }
 
+void CGlobalVariableAndStatistics::UnlockAllStages()
+{
+    m_allStagesUnlocked=true;
+    for(auto& playable:m_bExtraPlayable)playable=true;
+    WritePrivateProfileStringA("Progress","AllStages","1",TH05_SAVE("thprac-uth05.ini"));
+}
+
 bool CGlobalVariableAndStatistics::PracticeStageUnlocked(int stage) const
 {
+ if(m_allStagesUnlocked)return stage>=0 && stage<=6;
  return stage>=0 && stage<6 && m_playChara>=0 && m_playChara<4 &&
   m_playDifficulty>=0 && m_playDifficulty<4 &&
   (m_practiceUnlocked[m_playChara][m_playDifficulty] & (1<<stage))!=0;
@@ -201,7 +246,7 @@ void CGlobalVariableAndStatistics::Initialize()
 	LoadConfig();
 	LoadPracticeProgress();
 
-	memset(m_bExtraPlayable,0,sizeof(m_bExtraPlayable));
+	for(auto& playable:m_bExtraPlayable)playable=m_allStagesUnlocked;
 	for (int i=0;i<4;i++)
 		for (int j=0;j<4;j++)
 			if (m_bClear[i][j])
@@ -261,7 +306,7 @@ void CGlobalVariableAndStatistics::SaveHighScore()
 void CGlobalVariableAndStatistics::OnBeginGame()
 {
 	practice::ResetRun();
- m_runTurboMode=m_bReplayMode?m_replay.m_turboMode:m_turboMode;
+ m_runTurboMode=m_bReplayMode?m_replay.m_turboMode:(m_playStage==6||m_turboMode);
 	//for replay mode
 	if (m_bReplayMode)
 	{
@@ -293,7 +338,7 @@ void CGlobalVariableAndStatistics::OnBeginGame()
   m_replay.m_turboMode=m_runTurboMode;
 		srand((unsigned int)time(NULL));
 		for (int i=0;i<7;i++)
-			m_randomSeed[i]=original::Random()*32768+original::Random();
+			m_randomSeed[i]=(std::rand()&32767)*32768+(std::rand()&32767);
 		m_replay.m_nInitLife=m_nInitLife;
 		m_replay.m_nInitBomb=m_nInitBomb;
 		m_replay.m_playDifficulty=m_playDifficulty;

@@ -2,6 +2,8 @@
 namespace th5w { namespace practice {
 struct BossBarData {
  bool present;int key,hp,start,end,remaining,enrage,cut2;
+ int full=1,number=0,total=0;
+ bool active=false;
  BossBarData():present(false),key(0),hp(0),start(1),end(0),remaining(0),enrage(0),cut2(0){}
 };
 // TH06 Gui::UpdateStageElements: opacity +/-4, health fill +.01 / depletion -.02.

@@ -329,6 +329,123 @@ EMSCRIPTEN_KEEPALIVE int th03_visual_test_warning_no_flash()
 	return matches;
 }
 
+EMSCRIPTEN_KEEPALIVE int th03_visual_test_hyper_gauge()
+{
+	using namespace th03;
+	using namespace th03::present;
+	namespace visual = th03::eagler_visual;
+	Raster raster;
+	Tram tram;
+	Sprite16Staging atlas;
+	MainPaletteState palette;
+	const auto p1 = warning_portrait(assets::MrsOrientation::as_stored);
+	const auto p2 = warning_portrait(assets::MrsOrientation::horizontally_flipped);
+	if(!raster.clear({320, 392, 288, 8}, 3) || !atlas.commit(raster) ||
+		!palette.capture_baseline(raster)) return 0;
+	MainWarningGaugePresenter presenter(raster, tram, atlas, palette, {{{&p1, &p2}}});
+	SourceSurface surface{
+		.pixels = std::span<const ComposedPixel, graphics_page_pixels>(pixels.data(), pixels.size()),
+		.raster_mode = RasterMode::zoomed_200_upper,
+		.eagler_raster = &raster,
+	};
+	for(const auto index : {1, 3, 6, 8, 9, 12, 15}) {
+		surface.graphics_palette.colors[index] = {static_cast<std::uint8_t>(index), 0, 0};
+	}
+	const auto red = [](std::size_t x, std::size_t y) { return rgba[(y * 2 * 640 + x) * 4]; };
+	const std::array<Index4, 3> tiers{6, 8, 12};
+	bool matches = true;
+	eagler_options::reduced_flash = true;
+	for(std::size_t seat = 0; seat < 2; ++seat) {
+		for(std::uint16_t tier = 0; tier < tiers.size(); ++tier) {
+			for(std::uint16_t frame = 0; frame < 4; ++frame) {
+				const bool odd = (frame & 1U) != 0;
+				matches &= raster.clear({0, 0, 640, 200}, 0);
+				visual::start(raster);
+				{
+					const visual::Sprite bomb(raster, visual::Blend::flash);
+					matches &= raster.plot({1, 0}, 15);
+				}
+				MainGaugeState state{.context = {.round_or_result_frame = frame},
+					.players = {{
+						{.gauge_charged = 128, .gauge_avail = static_cast<std::uint16_t>(512 + tier * 1024)},
+						{.gauge_charged = 128, .gauge_avail = static_cast<std::uint16_t>(512 + tier * 1024)},
+					}}};
+				state.players[seat].hyper_active = 1;
+				presenter.main_gauge_state(state);
+				visual::publish(raster);
+				visual::render(surface, rgba, 256);
+				const auto active = seat * 320, inactive = (1 - seat) * 320;
+				matches &= presenter.ready() && red(1, 0) == std::byte{51} &&
+					red(active + 16, 192) == static_cast<std::byte>(17 * (odd ? tiers[tier] : 3)) &&
+					red(active + 40, 194) == static_cast<std::byte>(17 * (odd ? 9 : 15)) &&
+					red(inactive + 16, 192) == std::byte{51} &&
+					red(inactive + 40, 194) == std::byte{153};
+			}
+		}
+	}
+	visual::reset();
+	eagler_options::reduced_flash = false;
+	return matches;
+}
+
+EMSCRIPTEN_KEEPALIVE int th03_visual_test_boss_arrival()
+{
+	using namespace th03;
+	using namespace th03::present;
+	namespace visual = th03::eagler_visual;
+	Raster raster;
+	Sprite16Staging atlas;
+	MainPaletteState palette;
+	if(!raster.clear({0, sprite16_source_top, 320, 128}, 7) ||
+		!atlas.commit(raster) || !palette.capture_baseline(raster)) return 0;
+	const std::array<std::int16_t, 256> trig{};
+	const std::array<RawPoint, MainBossView::reimu_orbit_point_count> orbit{};
+	MainBossPresenter presenter(raster, atlas, {trig, trig}, palette);
+	SourceSurface surface{
+		.pixels = std::span<const ComposedPixel, graphics_page_pixels>(pixels.data(), pixels.size()),
+		.raster_mode = RasterMode::zoomed_200_upper,
+		.eagler_raster = &raster,
+	};
+	surface.graphics_palette.colors[7] = {15, 0, 0};
+	const auto exercise = [&] {
+		for(int character = 0; character < 9; ++character) {
+			const auto paletted = static_cast<std::int8_t>(character * 2 + 1);
+			presenter.boss_activated({PlayerId::p1, paletted});
+			bool visible = false;
+			for(const auto frame : std::array<std::uint16_t, 6>{8, 9, 32, 33, 64, 65}) {
+				if(!raster.clear({0, 0, 640, 200}, 0)) return false;
+				visual::start(raster);
+				if(!presenter.present_boss({.round_or_result_frame = frame}, (frame & 1U) != 0U, {
+					.owner = PlayerId::p1, .paletted_character = paletted, .center_x = 144 << 4,
+					.center_y = 80 << 4, .state = 0, .pattern_frame = frame,
+				}, orbit)) return false;
+				{
+					const visual::Sprite bomb(raster, visual::Blend::flash);
+					if(!raster.plot({1, 0}, 7)) return false;
+				}
+				visual::publish(raster);
+				visual::render(surface, rgba, 256);
+				if(rgba[4] != std::byte{51}) return false;
+				bool shown = false;
+				for(int y = 0; y < 200; ++y) for(int x = 320; x < 640; ++x) {
+					const bool original = raster.pixel(Page::zero, {x, y}) == 7;
+					if(rgba[(y * 2 * 640U + x) * 4U] != (original ? std::byte{255} : std::byte{0})) return false;
+					shown |= original;
+				}
+				if(character == 0 && ((frame == 8 && !shown) || (frame == 9 && shown))) return false;
+				visible |= shown;
+			}
+			if(!visible) return false;
+		}
+		return true;
+	};
+	th03::eagler_options::reduced_flash = true;
+	const bool matches = exercise();
+	visual::reset();
+	th03::eagler_options::reduced_flash = false;
+	return matches;
+}
+
 EMSCRIPTEN_KEEPALIVE int th03_visual_test_boss_defeat()
 {
 	using namespace th03;
@@ -420,7 +537,7 @@ int th03_visual_create()
 	th03::app::DirectVsLaunchRequest request{};
 	request.content.data_root = "/content";
 	request.content.main_executable = "/content/MAIN.EXE";
-	request.content.font_rom = "/content/FONT.ROM";
+	request.content.font_rom = "/content/PODDUI/cp932.bin";
 	request.process.seed = 34;
 	request.process.player_one = {.character = th03::app::MainCharacter::reimu, .palette = th03::app::MainPaletteVariant::first};
 	auto process = th03::app::load_direct_vs_process(std::move(request));

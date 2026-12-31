@@ -12,7 +12,7 @@ import {parse as parseCss} from 'postcss';
 import {parse as parseJavaScript} from 'acorn';
 import {buildReactAppShell} from '../../scripts/ui-rewrite/app-shell-build.ts';
 import {APP_SHELL_RETIREMENT_WORKER} from '../../lib/app-shell-retirement.mjs';
-import {REACT_DOCUMENT_FILES, STATIC_FRONTEND_PACKAGE_FILES} from '../../lib/frontend-static-manifest.mjs';
+import {REACT_DOCUMENT_FILES, STATIC_FRONTEND_PACKAGE_FILES, isHostSiteArtworkLink} from '../../lib/frontend-static-manifest.mjs';
 import {readReactAppShellDeployment} from '../../app/services/app-shell-deployment.ts';
 let work, coldSource;
 const outputs = new Map();
@@ -27,7 +27,7 @@ before(async () => {
   // launcher cache. Keep dependency installation shared; copy no build output.
   for (const path of ['app', 'src', 'lib', 'messages', 'project.inlang/settings.json', 'compat', 'package', 'public', 'config', 'scripts', 'host', 'server', 'integrations',
     'content', 'favicon.ico', 'docs/FAQ.md', 'docs/SELF_HOSTING.md', 'docs/SELF_HOSTING_REFERENCE.md', 'docs/EXTERNAL_RESOURCE_MODE.md',
-    'docs/assets/game-covers/thumbnails/th14.jpg',
+    'docs/assets/game-covers/thumbnails',
     'product-catalog.mjs','site-manifest.mjs','release-catalog.mjs','resource-mode.mjs','runtime-protocol.mjs','README.md', 'ASSETS.md', 'THIRD_PARTY.md', 'package.json', 'package-lock.json', 'bun.lock', '.bun-version', 'tsconfig.launcher.json', 'tsconfig.contracts.json',
     'tsconfig.ui-rewrite.json', 'tsconfig.ui-rewrite.tools.json', 'vite.config.ts', 'react-router.config.ts']) {
     await mkdir(resolve(coldSource, path, '..'), {recursive: true});
@@ -35,9 +35,12 @@ before(async () => {
   }
   for (const path of [
     'common/contracts',
-    'common/browser/th09-replay-upload.mjs',
+    'common/browser',
+    'common/fonts',
+    'ports/th128/site',
+    'ports/th143/web',
     'docs/TOUHOU_PROGRESS.md',
-    'ports/th09/web/sdl-runtime/motion-replay.mjs',
+    'common/formats',
   ]) {
     const target = resolve(work, path);
     await mkdir(resolve(target, '..'), {recursive: true});
@@ -160,9 +163,15 @@ for (const name of ['root', 'nested']) test(`${name} output uses actual React ch
     for (const node of elements) for (const attr of node.attrs) if (['src', 'href'].includes(attr.name) && attr.value.startsWith('/') && attr.value.includes('/assets/')) {
       assert.ok(attr.value.startsWith(mountPath + 'assets/'), attr.value);
       const asset=new URL(attr.value,origin);
-      assert.equal(asset.search,'');assert.equal(asset.hash,'');
+      assert.equal(asset.search,'');
+      if (asset.hash) {
+        assert.equal(asset.hash, '#still');
+        assert.ok(asset.pathname.endsWith('.svg') && ['img','link'].includes(node.tagName), attr.value);
+      }
       if(attr.value.endsWith('#'))assert.ok(node.tagName==='link'&&attr.value.endsWith('.css#'),attr.value);
-      assert.ok(files.includes(asset.pathname.slice(mountPath.length)), attr.value);
+      const relative = asset.pathname.slice(mountPath.length);
+      const rel = node.attrs.find(attribute => attribute.name === 'rel')?.value;
+      assert.ok(files.includes(relative) || (node.tagName === 'link' && isHostSiteArtworkLink(rel, relative)), attr.value);
     }
   }
   const worker = await readFile(resolve(directory, 'app-shell-sw.js'), 'utf8');
@@ -265,6 +274,16 @@ test('selected self-host bundle consumes prebuilt React and private graph inputs
         legacy: FRONTEND_PACKAGE_FILES.includes('app.js'), metadataPublic: FRONTEND_PACKAGE_FILES.some(path => path.startsWith('.vite/'))}));`;
     const result = JSON.parse(execFileSync(process.execPath, ['--input-type=module', '-e', script], {cwd: operator, env: environment, encoding: 'utf8', timeout: 30000}));
     assert.deepEqual(result, {selection: 'react', frontend: 'react', mode: 'prebuilt', legacy: false, metadataPublic: false});
+    // Two one-byte PF archives with the ST00.BB and _ED000.TXT directory markers.
+    const input = resolve(operator, 'input');
+    const output = resolve(operator, 'output');
+    await mkdir(input);
+    await writeFile(resolve(input, '東方幻想.郷'), 'IAAAAAAAAAAAAAAAAAAAAAH//6z4aBjWiMpGRkZGRkZHRUVFdRUVFRUVFRUVFRUVAA==', 'base64');
+    await writeFile(resolve(input, '幻想郷ED.DAT'), 'IAAAAAAAAAAAAAAAAAAAAAH//6DlHyfXh6kNXflZWVlYWFhYaCgoKCgoKCgoKCgoAA==', 'base64');
+    execFileSync(process.execPath, ['scripts/prepare-th04-content.mjs', '--original=' + input, '--output=' + output],
+      {cwd: operator, env: environment, timeout: 30000});
+    const packed = await readFile(resolve(output, 'th04.data'));
+    assert.equal(createHash('sha256').update(packed).digest('hex'), '3c6feddcbf56622976113c6d3dc5cb4649b85fbfbd1c40297cb0316702ead952');
     assert.equal(await exists(resolve(operator, 'node_modules/typescript')), false);
     assert.equal(await exists(resolve(operator, '.cache')), false);
   } finally {await rm(operator, {recursive: true, force: true});}

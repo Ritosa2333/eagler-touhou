@@ -184,6 +184,7 @@ function createRuntimeCache({ scopeUrl, catalog, fetchTimeoutMs = 8000, siteRout
   }
   async function stage(root, raw, options = {}) {
     const descriptor = C.validateRuntimeGeneration(raw);
+    if (!C.supportsRuntimeData(root, descriptor)) throw new Error('Runtime incompatible with installed DATA');
     const key = root + descriptor.generation + (options.localOnly ? ":local" : ":network");
     // Coalesce byte preparation of the SAME generation. Local launches bypass
     // network selection; explicit update checks supply their own current pointer.
@@ -216,14 +217,15 @@ function createRuntimeCache({ scopeUrl, catalog, fetchTimeoutMs = 8000, siteRout
     // snapshots can report ready but cannot handle that command.
     const pinned = parsed && (parsed.root === 'runtime/th02/' || parsed.root === 'runtime/th02/multiplayer/')
       ? parsed.generation : null;
-    const canUseFallback = generation => !excluded.has(generation) && (!pinned || generation === pinned);
+    const canUseFallback = (root, descriptor) => !excluded.has(descriptor.generation) &&
+      (!pinned || descriptor.generation === pinned) && C.supportsRuntimeData(root, descriptor);
     if (options.localOnly) {
       const root = parsed?.root || path.slice(0, path.lastIndexOf('/') + 1);
       const entry = parsed?.file || path.slice(path.lastIndexOf('/') + 1);
       if (!C.isRuntimeRoot(root)) throw new Error('Invalid local Runtime root');
       const findLocal = async () => {
         for (const snapshot of await snapshots(root)) {
-          if (snapshot.descriptor.entry === entry && canUseFallback(snapshot.descriptor.generation) && await complete(snapshot)) return snapshot;
+          if (snapshot.descriptor.entry === entry && canUseFallback(root, snapshot.descriptor) && await complete(snapshot)) return snapshot;
         }
         return null;
       };
@@ -243,12 +245,12 @@ function createRuntimeCache({ scopeUrl, catalog, fetchTimeoutMs = 8000, siteRout
     if (group) {
       await migrateLocal(group.root, group.current.entry);
       for (const snapshot of await snapshots(group.root)) {
-        if (canUseFallback(snapshot.descriptor.generation) && await complete(snapshot)) return snapshot;
+        if (canUseFallback(group.root, snapshot.descriptor) && await complete(snapshot)) return snapshot;
       }
       // No usable local set: a retained complete server generation can still
       // recover a first visit when the current release is only partially present.
       for (const descriptor of group.previous) {
-        if (!canUseFallback(descriptor.generation)) continue;
+        if (!canUseFallback(group.root, descriptor)) continue;
         try { return await stage(group.root, descriptor, {onProgress: options.onProgress}); } catch (cause) { error = cause; }
       }
       // Legacy per-file bytes can be reused only against a known whole set.
@@ -401,7 +403,7 @@ function createRuntimeCache({ scopeUrl, catalog, fetchTimeoutMs = 8000, siteRout
     protectedCaches.add(snapshot.name);
     try { await collect(snapshot.root); } catch { /* Optional cleanup. */ }
     finally { protectedCaches.delete(snapshot.name); }
-    return { ok: true, protocol: C.RUNTIME_CACHE_PROTOCOL, cached: true,
+    return { ok: true, protocol: C.RUNTIME_CACHE_PROTOCOL, cached: true, dataCompatible: true,
       entry: C.runtimeGenerationEntry(snapshot.root, snapshot.descriptor), generation: snapshot.descriptor.generation };
   }
   async function preparePaths(paths) {

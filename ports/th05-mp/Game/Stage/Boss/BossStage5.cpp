@@ -48,7 +48,7 @@ void CBossStage5::Phase0()
 	if (m_shinkiY>=-32.0f*16.0f)
 	{
 		m_shinkiY-=1.0f*16.0f;
-		if (m_pStage->GetDamageFromChara(m_shinkiX,m_shinkiY,24.0f*16.0f,24.0f*16.0f,false)!=0)
+		if (m_pStage->GetDamageFromChara(m_shinkiX,m_shinkiY,24.0f*16.0f,24.0f*16.0f)!=0)
 			m_pStage->m_bPlaySound[10]=true;
 	}
 	if (m_curPhaseFrame<64)

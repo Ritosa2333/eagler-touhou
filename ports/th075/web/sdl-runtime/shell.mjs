@@ -19,7 +19,7 @@ let escapeSerial=0,stick={x:0,y:0},direct=null,actionButtons=0;
 const inputActive=()=>!!core&&launched&&!localReplay?.active&&!document.hidden&&!stopping;
 const actionCode=/^Th075Action[0-7]$/;
 const keyboard=createBrowserKeyboard({
-  hostContext:{protocol,game,epoch,origin:location.origin,ready:inputActive,profile:()=>'th075',reset:clearKeyboard},
+  hostContext:{protocol,game,epoch,origin:location.origin,ready:inputActive,profile:()=>core?._th075_local_versus()?'th09-local':'th075',reset:clearKeyboard},
   accept:code=>!!scanCodes[code]||actionCode.test(code),
   onClear:()=>core?._th075_keys_clear(),
   send(code,down){

@@ -1,3 +1,4 @@
+#include "../../portable/GameText.hpp"
 #include ".\selectreplayscreen.h"
 #include "../Game.h"
 #include "../../gameLib/CommonFunction/CommonFunctionInput.h"
@@ -38,7 +39,7 @@ void CSelectReplayScreen::Initialize(bool bLoadMode,bool bSwitchMusic)
 {
 	//make sure replay sub directory exists
 	TCHAR subdir[1000];
-#ifdef __EMSCRIPTEN__
+#if defined(__EMSCRIPTEN__) || defined(TH05_PORTABLE)
  snprintf(subdir,sizeof(subdir),"%s%s/",CGame::GVar().m_workingPath,CGame::GVar().m_replaySubDir);
 #else
 	wsprintf(subdir,_T("%S%S/"),CGame::GVar().m_workingPath,
@@ -548,16 +549,13 @@ void CSelectReplayScreen::Draw()
 	}
 
 
-	char desc1[]="Up/Down: Select file         Shift + Left/Right: Previous/Next page";
-	char desc2[]="Left/Right: Select stage";
-
-	CPC98Font::DrawString(desc1,100,52+2,440+2,0.2f,0.2f,0.2f,0.5f);
-	CPC98Font::DrawString(desc1,100,52,440,1,1,1);
-	if (m_bLoadMode)
-	{
-		CPC98Font::DrawString(desc2,100,52+2,456+2,0.2f,0.2f,0.2f,0.5f);
-		CPC98Font::DrawString(desc2,100,52,456,1,1,1);
-	}
+    auto hint=[](const char* key,int y){
+        auto* text=locale::Line(key);
+        locale::Print(text,54,y+2,.2f,.2f,.2f,0,.5f);
+        locale::Print(text,52,y,1,1,1);
+    };
+    hint("replayFiles",440);
+    if(m_bLoadMode)hint("replayStage",456);
 
 	CCommonFunctionGraphic::ScreenFade((float)m_curScrFade);
 }

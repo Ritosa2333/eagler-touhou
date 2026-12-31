@@ -34,7 +34,7 @@ th05 使用普通版与多人 Runtime Release，以及 `games/th05/assets-eagler
 ## 可选功能
 
 - **账号**。源码生产构建默认启用账号。将 `/api/` 反代到兼容的账号服务，并把 `/u/<用户名>` 路由到应用入口。游客站构建时设置 `VITE_ACCOUNTS_ENABLED=false`。本地开发使用 `VITE_ACCOUNTS_ENABLED=true` 和 `EAGLER_UI_API_ORIGIN`。
-- **账号双线路**。构建时设置 `VITE_ACCOUNT_EDGE_ORIGIN` 和 `VITE_ACCOUNT_DIRECT_ORIGIN`。两个 HTTPS 入口共用账号服务和站点域的会话 Cookie，允许本站携带凭据跨域访问，账号响应使用 `Cache-Control: private, no-store`。`/api/ready` 通过 `X-Eagler-Account-Route` 标识 `direct` 或 `edge`，跨域入口需暴露该头。
+- **账号直连**。设置 `VITE_ACCOUNT_DIRECT_ORIGIN` 为本站对应的 `https://direct-api.<站点域名>`，允许本站携带会话 Cookie 跨域访问。直连失败时不切换入口。独立部署未配置该地址时使用同源账号服务。
 - **房间音乐**。构建时可用 `VITE_METING_API_URL` 指定浏览器可访问的 HTTPS Meting 接口，用 `VITE_LISTEN_TOGETHER_ENABLED=false` 关闭房间音乐。Relay 设置 `EAGLER_NETPLAY_LISTEN_TOGETHER=1` 可启用同步邀请。验收时检查网易云音乐和 QQ 音乐的搜索、歌单与播放，再用两个玩家席验证同步。
 - **抢先体验作品**。玩家在「开发人员选项」里打开「测试版功能」并刷新，即可看到已经发布的抢先体验作品。`testOnly` 控制默认可见性。
 

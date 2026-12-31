@@ -1,44 +1,133 @@
-# TH04 主项目接入
+# th04-port
 
-[适配检查](ADAPTATION.md) · [来源迁移](../../docs/migration/th04-eagler-20261025.md)
-[原仓库说明](README-UPSTREAM.md) · [来源与子树维护](../../docs/migration/th04-eagler-20261025.md)
+English | [简体中文](README_zh.md) | [Adaptation](ADAPTATION.md)
 
-此目录提供 TH04 普通版与两人、三人合作模式的主项目适配。主项目管理安装、存档、成员、准备、开局；现有 `th04-coop-lab` 提供 PC-98 模拟器与游戏同步内核。
+A port of *東方幻想郷 〜 Lotus Land Story* (TH04) for Windows and web browsers.
 
-在 monorepo 根目录运行：
+Choose **Practice** on the title screen to start at a specific difficulty and boss phase, or **Replay** to watch a recorded stage. Select **Language** on the first **Option** page for Japanese, English, Simplified Chinese or Traditional Chinese.
+
+This guide describes the current source tree. Older release packages may lack some of these features.
+
+## Run
+
+Neither the repository nor the Windows package includes the original game data. You'll need these two files from your copy of TH04. Keep the original filenames.
+
+- `東方幻想.郷`
+- `幻想郷ED.DAT`
+
+For a local web build, pass `--assets=/path/to/GENSO` to `node scripts/build-eagler.mjs` or put both files in the ignored `resources/` directory. With neither input the build produces only the runtime.
+
+You can also include `MIKO.CFG` and `GENSOU.SCR` to import the original settings and high scores.
+
+### Windows
+
+If you're using a Windows x64 package from [Releases](https://github.com/the-hereafter/th04-port/releases), extract the whole ZIP to a writable directory. Put the game files in the included `GENSO` folder and run `th04-port.exe`. Leave both DLLs next to the executable.
+
+You can also specify the game data directory at launch.
 
 ```powershell
-node ports/th04/scripts/dev.mjs
+.\th04-port.exe --assets "C:\path\to\GENSO"
 ```
 
-打开 `http://127.0.0.1:18340/?test=th04`，选择 TH04 单人入口，或从联机大厅创建 TH04 房间。脚本将本目录代码与外部 `../th04-coop-lab/web` 资源 导出为 Runtime 与约 95 MiB 的 DATA，并同时启动主 Launcher 和主 Relay。按 Ctrl+C 关闭两个服务。前端源文件变化后先运行 `npm --prefix launcher run build:ui-rewrite`。
+### Browser
 
-构建输入须包含完整 `web/`，包括本地游戏镜像、音频与 WASM。`content/source.json` 记录输入哈希；游戏资源保留在被忽略的 `content/`，适配代码位于 `web/`。来源与连接方式见 `../../docs/migration/th04-eagler-20261025.md`。完整来源历史、子树连接与导出基点已登记在迁移记录中。
+Select or drop the game files onto the game page, then start the game. Your browser stores the files and your progress locally. Return using the same browser profile and address, including the port number. Clearing site data also removes your saves. See the [browser guide](docs/web.md) for details.
 
-封面使用 THBWiki 收藏的原版包装高清扫描，单人和联机卡片共用。运行 `python launcher/scripts/prepare-pc98-cover-artwork.py` 下载 TH01–TH05 原图到 `games/host-artwork/originals/`，同时生成轻量 WebP 封面，并在本目录的 `artwork/` 保存 TH04 封面与来源哈希。首次生成后启动开发服务即可显示；Host 组装使用 `--game-dir=th04=ports/th04` 读取同一封面。原图与生成资源保存在 Git 忽略目录中。
+## Practice and replays
 
-验证入口：
+### Practice a phase
+
+1. Choose **Practice**. Use up/down to select a stage and left/right to change difficulty. Extra has a fixed difficulty; switching back restores your selection.
+2. Start at the beginning of a stage or jump to a midboss or boss phase. Adjust lives, bombs, power and Dream before starting. Dream ranges from 0 to 7 and defaults to 0.
+3. The boss gauge shows phase boundaries and a countdown. Press `Tab` for inputs, timing and HP details, including individual bars for Marisa’s orbs in stage 4 and Yuuka’s crosses in stage 6.
+
+In Practice, **MISS counts hits**, even if a deathbomb saves the life. Stage 2 boss practice includes Kurumi’s opening shot before the dialogue.
+
+### Record and play back
+
+Press `Esc` during a story run to resume, restart, save a replay and quit, or quit without saving. Open **Replay** from the title screen or press `R`. Use left/right to switch columns and up/down to pick a recording. Confirm with `Z` or `Enter`, then choose a recorded stage.
+
+**Continuing or enabling a live assist disables replay saving and export for the rest of the run.** Turn off assists and start a new run to record again. Viewing the `Tab` readout or opening the assist panel alone does not affect recording. Story replays reset Dream at each stage, like live play. Practice replays retain their preset.
+
+## Display and sound
+
+Press `Tab` in **Option** to switch pages. Menus, dialogue, endings and Music Room text use the selected language. The score panel retains its Japanese labels. See [localization notes](docs/localization.md) for runtime fonts and language settings.
+
+| Display option | Default | Behavior |
+|---|---|---|
+| Focus point | On | Shows the player’s center while holding `Shift` |
+| Hitboxes | Off | Show just the player’s hitbox or all collision overlays |
+| Smoothing | On | Interpolates movement and background scrolling between ticks while keeping sprite edges sharp |
+| Flashes | Reduced | Blends white flashes and scattered sparks at 50% opacity. Bomb portraits, shot impacts and invincibility cues retain their original appearance |
+| Web aspect ratio | 16:10 | Fits the original 640×400 proportions to the window. Also supports 4:3, 16:9 and stretch to fill |
+
+Adjust music and effects independently on the Sound page. The Music Room shares the same music source and has clickable `F4` and `F5` controls at the bottom.
+
+### Optional Akyu soundtrack
+
+Run `node scripts/stage-akyu.mjs "<TH04 web/bgm/akyu directory>" --desktop` with the Vol. 1 manifest and 22 numbered Opus files. This verifies and stages the recordings under `artifacts/runtime/akyu`. The optional `--desktop` flag uses FFmpeg to prepare `build/GENSO/akyu` for Windows. Keep that folder alongside the game archives.
+
+FM26 and FM86 work without additional recordings. The repository does not include the Akyu tracks.
+
+## Controls
+
+| Key | Action |
+|---|---|
+| Arrow keys / Numpad | Move or navigate menus |
+| `Z` / `J` / `Enter` / `Space` | Shoot or confirm |
+| `X` / `K` | Bomb or backspace during high score entry |
+| `Shift` | Move slowly |
+| `Esc` | Pause or go back |
+| Title menu: `Practice` / `Replay` | Choose with the arrows and confirm with `Z` or `Enter`. `R` also opens Replay. |
+| `Tab` in Option | Switch between Main, Display and Sound |
+| `F11` | Toggle fullscreen on Windows |
+| `Tab` during play | Toggle detailed stats and input display |
+| `Backspace` / `F12` | Toggle the upper-left assist panel / open advanced settings |
+| `F1` to `F7`, then `U` during play | Toggle invincibility, infinite lives, Dream lock, bomb lock, power lock, timer lock, auto-bomb and enemy invincibility, respectively |
+| `F4` / `F5` in the Music Room | Preview or stop / switch source. Left and right also switch sources |
+
+## Build
+
+Run the following commands from the repository root.
+
+### Windows build
+
+You'll need CMake 3.20 or later, Ninja, MinGW-w64 with C++17 support, Node.js and the SDL3 MinGW SDK. Replace the example path with your SDL3 installation directory.
 
 ```powershell
-node ports/th04/tests/contracts.mjs
-node ports/th04/tests/transport.mjs
-node ports/th04/tests/browser.mjs
-node ports/th04/tests/launcher-browser.mjs
-node ports/th04/tests/launcher-room-browser.mjs
+cmake -S . -B build -G Ninja -DCMAKE_BUILD_TYPE=Release -DTH04_SDL3_ROOT="C:/path/to/SDL3/x86_64-w64-mingw32"
+cmake --build build --target th04-port -j
 ```
 
-`transport.mjs` 验证全员结束屏障；`browser.mjs` 使用真实 WASM 与本地 Relay 验证 Runtime 协议；后两项要求开发服务正在运行，通过真实 Launcher 安装并启动游戏。房间测试覆盖建房、加入、落座、检查游戏、准备、开局、展开后键盘移动、原生暂停菜单退出、同房第二局和离开房间。`PC98_TEST_PLAYERS=3`、`PC98_TEST_RELAY=1`、`PC98_TEST_ROLLBACK=1` 分别切换 Runtime 协议测试的人数、强制中继和回滚。截图与报告写入 `.cache/`。
+Run `build/th04-port.exe`. If you use `run_th04_port.bat`, put the game files in `build/GENSO/`.
 
-普通版文件位于 `/savesth04`，多人版位于 `/savesth04mp`，使用主项目可直接读取的 IDBFS v21 `FILE_DATA` 格式。文件导入、导出与 `.th04r` 录像列表共用主项目入口。`build-eagler/NOTICE.html` 保留 DOSBox-X、NP2 和 Phosphor Icons 的来源及许可证全文。构建在暂存目录完成后替换导出目录，失败的适配不会覆盖上次成功结果。
+To make a Windows package, run `python scripts/package-windows.py` with Python 3.10 or later in a clean Git checkout. If you use an external SDL3 SDK, set the `TH04_SDL3_ROOT` environment variable first. The script writes the ZIP and its SHA-256 checksum to `dist/`.
 
-当前是 `testOnly` 接入预览。[TH01](../th01/README.md)、[TH02](../th02/README.md) 和 [TH05](../th05/README.md) 也有独立适配入口。主项目录像播放工作台与观战按作品能力分别登记；此预览标题使用隔离的原生实例，离开后由主项目重建 Runtime 并重新预载。
+### Browser build
 
-单人游戏保留原有浏览器练习器。点击画面右上角“练习 / 辅助”，或按 F12 选择机体、难度、关卡、Boss 与攻击阶段；Backspace 展开辅助菜单，F1–F5、U 切换辅助，Tab 显示信息，Shift+F 从已确认的目标重新练习。
+You'll need Node.js, Python 3 and an activated Emscripten SDK.
 
-辅助菜单与信息浮层沿用原布局，放在画面右侧信息区；F12 完整设置面板随实际画面缩放并可滚动，打开时进入原生暂停。参数表单、练习结果与快捷重试继续由浏览器控制。面板与结果弹窗打开时，主项目触控按钮暂时隐藏；移动手势从游戏画布开始，面板内保留点选与滚动。
+```powershell
+node scripts/build-eagler.mjs
+python scripts/serve-web.py
+```
 
-特定跳关沿用原资源预载与后台预备实例：目标就绪后准备下一次起点，Shift+F 使用已确认的目标与最新辅助选项，预备实例在激活前保持冻结。高级设置中的预备快速重试选项可控制后台准备。练习 REP 存入主项目录像文件空间。手机可直接操作浏览器面板；合作房间使用原有同步内核。
+Open [the local page](http://127.0.0.1:8044/).
 
-练习器验证：构建 TH04 Runtime 和 DATA 后运行 `node launcher/tests/browser/test-pc98-practice-load.mjs th04`，检查浏览器练习表单、指定阶段和快速重试。运行 `node launcher/tests/browser/test-pc98-native-pause-retry.mjs th04` 验证原生暂停与练习切换。
+For a direct launch after building, put the two game files in `build/GENSO/` and run `python scripts/play-local.py` (or `run_web_local.bat` on Windows). This uses port 8045 and has separate browser saves from port 8044.
 
-构建器默认使用当前 `ports/th04/web` 的代码；通过 `--assets=<原运行时 web 目录>` 提供游戏资源和预编译核心。`PC98_ASSETS_DIR` 可覆盖开发脚本默认的资源路径。源码基线与资源清单见 [source-import.json](source-import.json)，每次构建的实际输入哈希写入 `content/source.json`。
+## Tests and comparisons
+
+With NumPy installed, run `python -B -m unittest discover -s tools`. The [runtime regression checks](tools/README_trace.md#runtime-regression-checks) also need the original files and a reference recording.
+
+- [Frame comparisons and results](tools/audit/README.md)
+- [Recording the original](tools/README_recorder.md) and [side-by-side comparison](tools/README_side_by_side.md)
+- [Code review notes](docs/rec98-audit-status.md) and [second review](docs/rec98-audit-round2.md)
+
+## Credits and licensing
+
+Touhou Project and the original *Lotus Land Story* belong to ZUN. This project is unaffiliated with the original author.
+
+Thanks to the authors and contributors of ReC98 and eagler-touhou. The practice interface draws on [thprac](https://github.com/touhouworldcup/thprac). The port uses [ymfm](https://github.com/aaronsgiles/ymfm) for sound synthesis, [Dear ImGui](https://github.com/ocornut/imgui) for the practice menu and [SDL3](https://github.com/libsdl-org/SDL) on Windows.
+
+See [LICENSE](LICENSE) for the project license, [THIRD_PARTY_NOTICES.txt](THIRD_PARTY_NOTICES.txt) for third-party credits and terms, and the [license for the shared eagler-touhou headers](third_party/eagler-common/LICENSE).

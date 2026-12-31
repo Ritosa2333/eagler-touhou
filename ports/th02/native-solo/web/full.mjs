@@ -47,8 +47,18 @@ export async function playFull(canvas, content = new URL('./content/', import.me
     const listen = (target,type,fn,options) => target.addEventListener(type,fn,{...options,signal:listeners.signal});
     let audio, audioPaused = false, playbackPaused = false, roomPaused = false;
     let album, wantedTrack = null;
-    let albumVolume = 0, albumGain;
-    const pcm = createPcmOutput(()=>audio,header=>{wasm.HEAPU32[(header+8) >>> 2] = 1;});
+    let albumVolume = 0, albumGain, musicGain, effectsGain;
+    function setAudioLevels(music,effects){
+        if(!confirmedCoop)return wasm._soew_full_audio_levels(music,effects);
+        if(!audio)return;
+        musicGain.gain.value=music;
+        effectsGain.gain.value=effects;
+    }
+    const pcm = createPcmOutput(()=>audio,(header,bus)=>{
+        wasm.HEAPU32[(header+8) >>> 2] = 1;
+        // Spectators can run out of confirmed inputs while FM is still playing.
+        if(bus===1&&confirmedCoop?.seat===-1)wasm._soew_full_refill_music();
+    },bus=>confirmedCoop?(bus===1?musicGain:effectsGain):audio.destination);
     const music = createTrackSelection(loadTrack,error=>console.error(error));
     const masks = new Map();
 
@@ -111,7 +121,12 @@ export async function playFull(canvas, content = new URL('./content/', import.me
             audio = new AudioContext({latencyHint:'interactive'});
             albumGain = audio.createGain();
             albumGain.gain.value = albumVolume;
-            albumGain.connect(audio.destination);
+            if(confirmedCoop){
+                musicGain=audio.createGain();effectsGain=audio.createGain();
+                musicGain.connect(audio.destination);effectsGain.connect(audio.destination);
+                setAudioLevels(...audioLevels());
+            }
+            albumGain.connect(musicGain??audio.destination);
             pcm.unlock();syncMusic();
         }
         if (!audioPaused && !playbackPaused && !roomPaused && audio.state !== 'running') void audio.resume();
@@ -270,7 +285,8 @@ export async function playFull(canvas, content = new URL('./content/', import.me
         wasm.FS.mkdirTree(path.slice(0,path.lastIndexOf('/')));
         wasm.FS.writeFile(path,bytes);
     })]);
-    if (wasm._soew_full_start(quiet,settings.language??-1,settings.music??-1,!!settings.alwaysHitbox,...audioLevels()) !== 0)
+    const initialLevels=confirmedCoop?[1,1]:audioLevels();
+    if (wasm._soew_full_start(quiet,settings.language??-1,settings.music??-1,!!settings.alwaysHitbox,...initialLevels,!!settings.touchEnabled) !== 0)
         throw Error(lastError ?? 'SoEW startup failed');
     if (titleLanguage !== undefined) wasm._soew_full_preview_title(titleLanguage);
     if (confirmedCoop && !wasm._soew_full_start_confirmed_coop(...confirmedCoop.rules,confirmedCoop.seat,confirmedCoop.music??-1,!!settings.localPlayerGuide)) {
@@ -352,7 +368,7 @@ export async function playFull(canvas, content = new URL('./content/', import.me
     },{passive:false});
 
     const player = {key:deliverKey, focused:()=>focused, unlock:unlockAudio, stop, sync:() => sync(false),
-        setAudioLevels:(music,effects)=>wasm._soew_full_audio_levels(music,effects),
+        setAudioLevels,
         inputScene:(x=-1,y=-1)=>wasm._soew_full_input_scene(x,y),
         panelPointer({type,x,y}){
             if(type==='cancel')wasm._soew_host_pointer(533,0,0,0);
@@ -405,7 +421,9 @@ export async function playFull(canvas, content = new URL('./content/', import.me
     };
     function present() {
         if (stopped) return;
-        if(!confirmedCoop||manualFrames)beforeFrame?.(player);
+        // A retrace can fall between two network polls. Run any due tick
+        // before drawing so the next poll cannot skip over a visible frame.
+        beforeFrame?.(player);
         wasm._soew_host_frame();
         if (!stopped&&!manualFrames)paint=requestAnimationFrame(present);
     }

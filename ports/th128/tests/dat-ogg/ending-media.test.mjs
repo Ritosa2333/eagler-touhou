@@ -5,7 +5,8 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import { createHash } from 'node:crypto';
-import { OrdinaryEndingStopConsumer, createEndingBrowserHost, endingMusicPCM, endingWavPCM, endingOggPCM } from '../../site/runtime/native-ending-browser-host-v4.mjs';
+import { OwnedEndingReceipts, OrdinaryEndingStopConsumer, createEndingBrowserHost, endingMusicPCM, endingWavPCM, endingOggPCM } from '../../site/runtime/native-ending-browser-host-v4.mjs';
+import { bindGameAudioMix } from '../../site/runtime/game-audio-mix.mjs';
 
 const HEX = (n) => n.toString(16).padStart(2, '0').repeat(32);
 const SHA = (bytes) => createHash('sha256').update(Buffer.from(bytes)).digest('hex');
@@ -343,6 +344,42 @@ test('default OGG decoding targets44100Hz even when the output device context is
   await assert.rejects(createEndingBrowserHost(deps),/generation changed during music decode/);
   assert.deepEqual(calls,[{channels:2,length:1,rate:44100}]);assert.equal(counts.opens,0);assert.equal(counts.gains,0);
  }finally{if(prior===undefined)delete globalThis.OfflineAudioContext;else globalThis.OfflineAudioContext=prior;}
+});
+
+test('ending fade applies the original BGM slider to each raw decay step',async(t)=>{
+ const state={current:true},counts={opens:0,closes:0,gains:0,connects:0},deps=hostDependencies(state,counts);
+ installIndexedDB(state,counts);
+ const nodes=[];
+ deps.audio.createGain=()=>{
+  const node={gain:{value:0,setValueAtTime(value){this.value=value;}},connect(){},disconnect(){}};
+  nodes.push(node);return node;
+ };
+ deps.audio.currentTime=1;
+ deps.audio.createBuffer=(channels,frames)=>decodedBuffer(frames);
+ deps.gain.gain={value:0};
+ let stops=0;
+ deps.audio.createBufferSource=()=>({connect(){},disconnect(){},start(){},stop(){stops++;}});
+ const mix=bindGameAudioMix(deps.audio,deps.gain,{musicVolume:50,effectsVolume:80},{},{originalBgm:true});
+ for(const name of ['_malloc','_free','_th128_world_state','_th128_world_error','_th128_world_start_ending',
+  '_th128_world_ending_tick','_th128_world_ending_state','_th128_world_ending_cleanup','_th128_world_ending_return_tail',
+  '_th128_world_ending_set_pause','_th128_world_ending_ack_media','_th128_world_sound_epoch','_th128_world_sound_begin_window',
+  '_th128_world_sound_window_state','_th128_world_sound_id','_th128_world_sound_x','_th128_world_sound_operation','_th128_world_sound_ack_window']){
+  deps.module[name]=()=>assert.fail('Unexpected call to '+name);
+ }
+ t.mock.method(OwnedEndingReceipts.prototype,'commit',async()=>({committed:true}));
+ const host=await createEndingBrowserHost({...deps,decodeMusic:async()=>decodedBuffer(256)});
+ try{
+  const media=host.owner.services.media;
+  await media.consumeAndCommit({operation:8,serial:1});
+  await media.consumeAndCommit({operation:5,serial:2,durationFrames:180});
+  for(let tick=1;tick<=180;tick++){
+   await media.tickAndCommit({generation:1,index:0});
+   const actual=nodes[1].gain.value*mix.bgm.gain.value;
+   if(tick===90)assert.ok(Math.abs(actual-10**(-3125/2000))<1e-12,`midpoint actual ${actual}`);
+   if(tick===180)assert.equal(actual,0);
+  }
+  assert.equal(stops,1);
+ }finally{state.current=false;host.close();}
 });
 
 test('none mode prepares a silent ending lifecycle without fetching or decoding music',async()=>{

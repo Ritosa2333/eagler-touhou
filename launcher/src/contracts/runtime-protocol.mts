@@ -92,6 +92,7 @@ export interface Th05MultiplayerDisplay {
 }
 export interface RuntimeConfigureOptions {
   th05MultiplayerDisplay?: Readonly<Th05MultiplayerDisplay>;
+  th075RecoveryMarkers?: boolean;
   th03RapidFire?: boolean;
   th03ReducedFlash?: boolean;
   th03PauseLocale?: string;
@@ -197,6 +198,7 @@ export const RUNTIME_CONFIGURE_OPTION_BEHAVIOR = Object.freeze({
   netplayDisableLocalChargePriority: Object.freeze({requirement: "profile-required", capability: "multiplayer", when: "TH09 multiplayer; true restores native charge progression and Replay; fixed before HELLO"}),
   netplayBallCount: Object.freeze({requirement:"profile-required",capability:"multiplayer",when:"TH01 multiplayer ball count"}),
   netplayShowHitboxes: Object.freeze({requirement:"profile-required",capability:"multiplayer",when:"TH03 multiplayer room display rule"}),
+  th075RecoveryMarkers: Object.freeze({requirement: "optional", capability: "multiplayer", when: "th075 multiplayer local presentation"}),
   th03RapidFire: Object.freeze({requirement:"optional",capability:"rapid-fire",when:"TH03 multiplayer"}),
   th03ReducedFlash: Object.freeze({requirement:"optional",capability:"reduced-flash",when:"th03 local presentation"}),
   th03PauseLocale: Object.freeze({requirement:"optional",capability:"multiplayer",when:"TH03 multiplayer local pause-menu language"}),
@@ -261,7 +263,7 @@ export const RUNTIME_PROTOCOL_LEGACY_EVENTS = Object.freeze([
  * ACK with an optional feature.
  */
 export const RUNTIME_PROTOCOL_COMMAND_BEHAVIOR = Object.freeze({
-  "prepare-room": Object.freeze({ phase: "prelaunch", response: "required", requirement: "conditional", when: "Native Runtime advertises roomPreview at ready; initialize its real title before room readiness, animate without input/demo, reset RNG and match clocks at start" }),
+  "prepare-room": Object.freeze({ phase: "prelaunch", response: "required", requirement: "conditional", when: "When the Runtime advertises roomPreview, show its title before room readiness. Seated players may adjust supported settings. Suppress demos until launch, then reset RNG and match clocks." }),
   "return-room": Object.freeze({ phase: "live", response: "required", requirement: "conditional", when: "Native Runtime advertises roomReturn at ready; retire gameplay transport and return to its animated room title without replacing the Runtime document" }),
   configure: Object.freeze({ phase: "prelaunch", response: "required", requirement: "required" }),
   resources: Object.freeze({ phase: "ready", response: "required", requirement: "required" }),
@@ -361,7 +363,7 @@ export interface RuntimeCommandPayloads {
   write: { path: string; bytes: number[]; replayMatch?: unknown };
   remove: { path: string };
   sync: Record<string, never>;
-  playback: {action: "inspect" | "open" | "pause" | "play" | "seek" | "rate" | "relocate"; path?: string; target?: string; stage?: number; value?: number; bytes?: Uint8Array};
+  playback: {action: "inspect" | "open" | "pause" | "play" | "seek" | "rate" | "relocate" | "perspective" | "close" | "result-save" | "result-download" | "result-review"; path?: string; target?: string; stage?: number; value?: number; bytes?: Uint8Array};
   "retry-music": Record<string, never>;
   "thprac-mouse": { type: "move" | "down" | "up"; x: number; y: number };
   "network-cancel": Record<string, never>;
@@ -376,12 +378,18 @@ export interface RuntimeCommandPayloads {
  * Extra fields are permitted for diagnostics and forward compatibility, but a
  * Runtime should prefer an existing event over inventing another event name.
  */
+export interface RuntimeReplayResult {
+  reason: 'ended' | 'time-limit' | 'cleared' | 'team-over';
+  recording: boolean;
+  saved?: boolean;
+}
+
 export interface RuntimeEventPayloads {
   ready: { saveRoot?: string; roomPreview?: boolean; roomReturn?: boolean };
   transfer: { mode?: string; loaded?: number; total?: number; failed?: number; path?: string; [key: string]: unknown };
   "first-frame": {launchSerial?: number; th128RoomPath?: 'rtc' | 'relay' | 'spectator-relay'};
   "room-menu": {launchSerial?: number};
-  "runtime-info": { renderer?: string; architecture?: string; version?: string; [key: string]: unknown };
+  "runtime-info": { renderer?: string; architecture?: string; version?: string; replayResult?: RuntimeReplayResult | null; [key: string]: unknown };
   "frame-health": { fps?: number; maxGapMs?: number; frameMs?: number; p95Ms?: number; [key: string]: unknown };
   exit: { code?: number; status?: string; [key: string]: unknown };
   error: { message?: unknown; error?: unknown; [key: string]: unknown };

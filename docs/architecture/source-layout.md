@@ -50,3 +50,15 @@ tools/            共用构建、浏览器和检查工具
 Replay 与性能回归直接引用当前 common；网络检查使用独立 Relay 入口。依赖旧对象布局或内嵌启动器的单次实验驱动从固定历史查询。历史基准比较要求显式指定原始提交。
 
 Python 性能检查通过 `tools/build/emscripten_sdk.py` 复用显式 SDK，兼容官方 `install` 与 `upstream` 布局。原生检查直接使用 `CXX`，WASM 检查通过 Python 调用 SDK 的编译入口。
+
+## SDL 宿主入口
+
+按[作品与模式](../../ports/README.md)选定编译目录。th06、th07 在同一源码目录分别构建普通版和多人版。th09 共用程序，桌面版另有浮层和音频回调。th16、th20 的 Web 配方分别进入各自的 `portable/build.mjs`。
+
+| 行为 | 入口与职责 |
+| --- | --- |
+| 全屏与窗口还原 | [th06](../../ports/th06/src/main.cpp) 和 [th07](../../ports/th07/src/main.cpp) 在事件回调登记请求，帧循环调用各自的 `GameWindow::ToggleFullscreen`。Windows 保存窗口样式和位置。[th09](../../ports/th09/portable/sdl/Renderer.cpp) 另行选择、校验独占显示模式。 |
+| 焦点与按键 | th06、th07 在 Web 画布失焦时取消触点，页面退到后台时暂停声音。[th09 桌面浮层](../../ports/th09/web/cpp/sdl/Application.cpp) 先消费事件，键盘捕获权变化时清空输入。手柄动作见 [BrowserGamepad](../../common/include/eagler/input/BrowserGamepad.hpp)，练习键位见 [PracticeSdlKeyboard](../../common/include/eagler/thprac/PracticeSdlKeyboard.hpp)。 |
+| 指针与呈现 | [th12](../../ports/th12/portable/sdl/Application.cpp) 按窗口尺寸扣除黑边后映射到 640×480，呈现时读取像素尺寸。[th09 浮层](../../ports/th09/desktop/ImGuiOverlay.cpp) 先将窗口坐标换成像素，再按浮层视口换算。 |
+| 帧节拍 | [共用时钟](../../common/include/eagler/presentation/SdlFrameClock.hpp) 提供时间读数。每次显示回调中，[th16](../../ports/th16/web/cpp/game/FrameClock.hpp) 在 60 Hz 模式最多追 4 步，[th20](../../ports/th20/portable/sdl/FrameCadence.hpp) 最多走 1 步并跳过过期时隙。 |
+| 音频与生命周期 | [th16](../../ports/th16/web/cpp/sdl/BrowserRuntime.cpp) 和 [th20](../../ports/th20/web/cpp/sdl/ApplicationHost.cpp) 在各自循环里决定暂停与恢复，混音器通过[共用播放队列](../adaptation/presentation.md#sdl-播放队列)向设备提交 PCM。 |

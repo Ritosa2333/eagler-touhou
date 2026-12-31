@@ -2,6 +2,8 @@ import type {UiMessageKey} from '../../i18n.tsx';
 import {multiplayerGuideTopic} from '../../../lib/multiplayer-guide.mjs';
 import {TH09_RATINGS_DOCUMENT} from '../../../lib/frontend-static-manifest.mjs';
 
+export const SERVICE_STATUS_URL = 'https://status.touhouonline.com/';
+
 export const helpDocuments = [
   {id:'firstUse', path:'guide.html', title:'firstUseNotice.title', content:'content.firstUse',source:'content/FIRST_USE_NOTICE.md'},
   {id:'faq', path:'faq.html', title:'nav.faq', content:'content.faq',source:'docs/FAQ.md'},
@@ -16,4 +18,4 @@ export function helpDocumentAtPath(pathname:string) {
   return helpDocuments.find(document=>pathname.replace(/\/$/,'').endsWith('/'+document.path));
 }
 export const isTh09RatingPage=(pathname:string)=>pathname.replace(/\/$/,'').endsWith(TH09_RATINGS_DOCUMENT.path);
-export const isStandalonePage=(pathname:string)=>isTh09RatingPage(pathname)||/\/uptime(?:\/(?:index\.html)?)?$/.test(pathname)||!!helpDocumentAtPath(pathname);
+export const isStandalonePage=(pathname:string)=>isTh09RatingPage(pathname)||!!helpDocumentAtPath(pathname);

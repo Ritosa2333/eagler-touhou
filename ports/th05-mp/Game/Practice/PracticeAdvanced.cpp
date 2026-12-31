@@ -39,6 +39,7 @@ unsigned short FilterGameplayInput(unsigned short raw,bool replay){
  return raw;
 }
 bool ConsumeLife(int life){return !Enabled(InfiniteLives)||(options.noContinue&&life>1);}
+void OnMiss(){if(options.fastRetry&&CGame::GVar().m_bPracticeMode&&!CGame::GVar().m_bReplayMode)retryRequest=true;}
 bool TakeFastRetryRequest(){const bool value=retryRequest;retryRequest=false;return value;}
 bool TakeQuickIntro(){const bool value=quickIntro;quickIntro=false;return value;}
 void SetQuickIntro(){quickIntro=true;}

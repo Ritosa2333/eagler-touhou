@@ -48,10 +48,10 @@ export function createCoopStageScreen({id,background,signal,open}){
    if(confirmed<=state.stageStart)return null;
    if(!pending||pending.id!==state.stageId){pending?.controller.abort();const controller=new AbortController(),task={id:state.stageId,controller};pending=task;
     Promise.resolve(open(task.id,AbortSignal.any([live,controller.signal]))).then(next=>{if(pending===task&&!live.aborted){
-      if(current!==task.id&&bg.camera){
+      if(state.stageStart>start&&bg.camera){
         while(bg.frame<state.stageStart-start)bg.tick();
         const [b,g,r]=bg.camera.cameraView().fog;previousFog=[r,g,b];
-      }
+      }else if(state.stageStart<start)previousFog=null;
       bg=next;current=task.id;start=state.stageStart;pending=null;
     }},e=>{if(pending===task&&!live.aborted){failed=e;pending=null;}});}
    return null;
@@ -103,7 +103,7 @@ export function createManagedBattleBanks(signal){
 
 export async function createManagedView({canvas,textCanvas,resources,factory,coopFactory,signal,onError=()=>{}}){
   installResourceFetchProvider(resources);
-  const renderer=new WebGlRenderer(canvas),stageText=createManagedStageText({canvas:textCanvas,resources,signal}),none=()=>{};
+  const renderer=new WebGlRenderer(canvas),stageText=createManagedStageText({canvas:textCanvas,signal}),none=()=>{};
   const battleBanks=createManagedBattleBanks(signal);
   let title=null,stage=null,closed=false;
   let titlePresenter=null,helpTexture=null,helpPending=null,helpError=null;
@@ -166,7 +166,7 @@ export async function createManagedView({canvas,textCanvas,resources,factory,coo
     let pair;
     try{
       if(cooperative){await Promise.all([loadBanks([...prepared.banks,[46,'help']],assetSignal),stageText.prepare(),...palettes.filter(Boolean).map(preparePalette)]);assetSignal.throwIfAborted();}
-      pair=cooperative?await prepared.openCoopStage(rules,runSignal):await prepared.openPair(rules,runSignal);
+      pair=cooperative?await prepared.openCoopStage(rules,runSignal,{chapterPlayback:confirmedOnly}):await prepared.openPair(rules,runSignal);
     }catch(error){battleBanks.release(bankOwner);throw error;}
     let background,stageScreen=null,loadingModule=null,loading=null,lastTag='',lastAlpha=null;const fps=createManagedFps(),presentation=createManagedBattlePresentation(limitPresentationTo60);
     try{
@@ -241,7 +241,15 @@ export async function createManagedView({canvas,textCanvas,resources,factory,coo
       return true;
     }
     const timeline=cooperative?{frame:0,tick(){this.frame++;}}:background;
-    return Object.freeze({...pair,step:managedSceneStep(pair,timeline,{confirmedOnly,players:rules.players}),display,close(){battleBanks.release(bankOwner);stageScreen?.close();pair.close();}});
+    return Object.freeze({...pair,display,step:managedSceneStep(pair,timeline,{confirmedOnly,players:rules.players}),
+      ...(pair.restoreReplayChapter?{
+        restoreReplayChapter(target){
+          const frame=pair.restoreReplayChapter(target);
+          if(frame!==null){timeline.frame=frame;lastTag='';}
+          return frame;
+        },
+      }:{}),
+      close(){battleBanks.release(bankOwner);stageScreen?.close();pair.close();}});
   }
   function displayReplaySave(save,records){
     check();stageText.hide();renderer.render(records,{nativeMenu:true});

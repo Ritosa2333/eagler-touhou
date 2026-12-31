@@ -24,3 +24,13 @@ test('3P author relay keeps source seats distinct and never infers the sender fr
  for(const i of [0,1])s.dispatchEvent(new MessageEvent('message',{data:wrap(i,1-i)}));await link.drained();assert.deepEqual(seen,[[1,0],[0,1]]);
  s.dispatchEvent(new MessageEvent('message',{data:wrap(2,0)}));await link.drained();assert.equal(errors.length,1);link.close();
 });
+
+test('players and spectators agree on gameplay resources across distinct local installations', () => {
+ const gameplayResourceSHA256='d'.repeat(64);
+ const host=readTh128RoomOptions(room(2,1,{player:0}),{...identity,gameplayResourceSHA256});
+ const guest=readTh128RoomOptions(room(2,1,{player:1}),{...identity,resourceSHA256:'e'.repeat(64),gameplayResourceSHA256});
+ const viewer=readTh128RoomOptions(room(2,1,{spectator:'spectator_12'}),{...identity,resourceSHA256:'f'.repeat(64),gameplayResourceSHA256});
+ assert.equal(host.rules.resourceSHA256,gameplayResourceSHA256);
+ assert.deepEqual(guest.rules,host.rules);
+ assert.deepEqual(viewer.rules,host.rules);
+});

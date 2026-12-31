@@ -71,6 +71,33 @@ test('pause freezes native consumption; backward seek reopens the selected stage
   await f.player.command({action:'seek',value:20});f.pump();assert.equal(f.frame,20);assert.equal(f.opens,2);
   for(let i=0;i<20;i++)f.pump();assert.equal(f.frame,20);assert.equal(f.reports.at(-1).paused,true);
 });
+
+test('backward seek presents the reopened initial native frame before completing the seek',async()=>{
+  let frame=0,presented=-1,callback;
+  const player=createLocalReplay({inspect:()=>({stages:[{id:1}]}),open(){frame=0;},stopLoop(){},
+    step(){frame++;return true;},state:()=>({frame,total:600,ended:false,stage:1,startStage:1}),
+    present(){presented=frame;},defer:fn=>{callback=fn;return 2;},raf:fn=>{callback=fn;return 1;},cancel(){},hidden:()=>false});
+  await player.command({action:'open',path:'a.rpy',stage:1});
+  frame=120;await player.command({action:'pause'});await player.command({action:'seek',value:0});
+  await callback(0);assert.equal(frame,0);assert.equal(presented,0);player.close();
+});
+test('a command waits for an asynchronous native tick and cancels the rest of that draw batch',async()=>{
+  const reports=[];let frame=0,pending,finish,callback;
+  const player=createLocalReplay({inspect:()=>({stages:[{id:1}]}),open(){},stopLoop(){},
+    state:()=>({frame,total:100,stage:1,startStage:1}),step(){
+      pending=new Promise(resolve=>{finish=()=>{frame++;resolve(true);};});
+      return pending;
+    },onState:value=>reports.push(value),raf:fn=>{callback=fn;return 1;},cancel:()=>{callback=null;},now:()=>0,hidden:()=>false});
+  await player.command({action:'open',path:'a.rpy'});
+  await callback(0);
+  const drawing=callback(100);
+  const paused=player.command({action:'pause'});
+  assert.equal(frame,0);
+  finish();await pending;await drawing;await paused;
+  assert.equal(frame,1);assert.equal(reports.at(-1).paused,true);
+  await callback(200);
+  assert.equal(frame,1);player.close();
+});
 test('MP stage bootstrap retains its native start offset across restart and rejects earlier positions',async()=>{
   const f=clock({bootstrap:300});await f.player.command({action:'open',path:'replay/a.rpyx',stage:3});f.pump();
   assert.equal(f.frame,300);assert.equal(f.reports.at(-1).startFrame,300);

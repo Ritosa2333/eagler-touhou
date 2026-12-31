@@ -22,6 +22,8 @@ struct Menu {
     static constexpr std::array<int,9> order={0,1,practice_entry,7,2,3,4,about_entry,5};
     int selected = 0;
     bool unlocked = false;
+    bool extra_pass = false;
+    bool extra_available()const{return unlocked||extra_pass;}
     bool allowed = false;
     unsigned held = 0;
     bool options = false;
@@ -52,7 +54,7 @@ struct Menu {
             plays_akyu()?music_fm:music_midi;
     }
     bool reduced=false;
-    bool show_more_info=false,fullscreen=false,stage_intro=true,smooth_background=true,focus_enabled=true;
+    bool show_more_info=false,fullscreen=false,stage_intro=false,smooth_background=true,focus_enabled=true;
     soew::HitboxMode hitboxes=soew::HitboxMode::Off;
     bool autofire=false,fast_autofire=true; // Host-only assist; old ON setting used the 2+2 waveform.
     soew::Language language=soew::Language::Japanese;
@@ -174,7 +176,7 @@ struct Menu {
         if(input & down) move(1);
         int action = -1;
         if(input & confirm) {
-            if(selected==0 || (selected==1&&unlocked)) begin_shot_select(1,selected==1);
+            if(selected==0 || (selected==1&&extra_available())) begin_shot_select(1,selected==1);
             else if(selected==1) { /* Locked entry cannot launch even via direct selection. */ }
             else if(selected==3) {options=true;option_row=option_column=0;}
             else if(selected==4) {music_room=true;music_selected=music_comment;}
@@ -187,7 +189,7 @@ struct Menu {
     void move(int delta) {
         constexpr int count=static_cast<int>(order.size());
         int at=0;while(at<count&&order[at]!=selected)++at;if(at==count)at=0;
-        do{at=ring(at,delta,count);selected=order[at];}while(!unlocked&&selected==1);
+        do{at=ring(at,delta,count);selected=order[at];}while(!extra_available()&&selected==1);
     }
 };
 inline int glyph_code(char c) {
@@ -245,7 +247,7 @@ void draw_menu_text(std::vector<std::uint32_t> &pixels,const th03::assets::BfntS
         }
     }
 }
-inline constexpr std::array<std::string_view,4> rank_names={"  EASY "," NORMAL","  HARD ","LUNATIC"};
+
 namespace soew::text {
 inline constexpr LocalizedText options_controls{L"上下：移動　左右：変更　Tab：列切替　Z：実行　Esc：戻る",L"Up/Down: move  Left/Right: change  Tab: column  Z: act  Esc: back",L"上下：选择  左右：修改  Tab：换列  Z：确认  Esc：返回",L"上下：選擇  左右：修改  Tab：換欄  Z：確認  Esc：返回"},
     options_music_hint{L"音源を変えると現在の曲を新しい音源で再生します",L"Changing the source restarts the current track",L"切换音源后会从头播放当前曲目",L"切換音源後會從頭播放目前曲目"},
@@ -305,15 +307,15 @@ inline void draw_menu(std::vector<std::uint32_t> &pixels, const th03::assets::Bf
         draw_label(pixels,font,labels[i],x+4,y+4,0);
     }
     draw_label(pixels,font,"RANK",212,372,0);
-    draw_label(pixels,font,rank_names[menu.rank],308,372,0);
+    draw_label(pixels,font,soew::rank_names[menu.rank],308,372,0);
     draw_title_credit(pixels,font);
     for(int i=0;i<static_cast<int>(labels.size());++i) {
         const int x=320-static_cast<int>(labels[i].size())*8,y=Menu::title_top+i*Menu::title_pitch;
-        const auto color= i==1 && !menu.unlocked ? 0x0000ffu : (menu.selected==Menu::order[i] ? 0xffffffu : 0xffff00u);
+        const auto color= i==1 && !menu.extra_available() ? 0x0000ffu : (menu.selected==Menu::order[i] ? 0xffffffu : 0xffff00u);
         draw_label(pixels,font,labels[i],x,y,color);
     }
     draw_label(pixels,font,"RANK",208,368,0x00ff00);
-    draw_label(pixels,font,rank_names[menu.rank],304,368,0x00ff00);
+    draw_label(pixels,font,soew::rank_names[menu.rank],304,368,0x00ff00);
 }
 inline unsigned test_menu() {
     unsigned checks=0;

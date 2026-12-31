@@ -1,3 +1,4 @@
+import {useAccountAssetUrl} from '../../services/account-route';
 import {competitionApi,competitiveGames,competitionCharacterName,type RatedGame} from '../../models/competitive-games';
 import {useEffect, useState, type ReactNode} from 'react';
 import {z} from 'zod';
@@ -34,6 +35,7 @@ export function DuelReplayGroup({game='th09',username, duelId, count, watch, sum
   game?:RatedGame;username: string; duelId: string; count: number; watch?: WatchMatchReplay;
   summary?: ReactNode; className: string; currentRoundId?: string; disabled?: boolean; open?: boolean;
 }) {
+  const accountAssetUrl = useAccountAssetUrl();
   const {t, locale} = useLocale();
   const {state: account} = useAccountSession();
   const accountLoading = account.status === 'loading';
@@ -99,7 +101,7 @@ export function DuelReplayGroup({game='th09',username, duelId, count, watch, sum
                 aria-label={`${play} | ${round}`} onClick={() => access(file, 'play')}>{play}</Button>}
               {watch ? <Button type="button" variant="ghost" disabled={busy || disabled}
                 aria-label={`${download} | ${round}`} onClick={() => access(file, 'download')}>{download}</Button>
-                : <a href={`/api/${endpoint}/${file.roundId.replace(':', '-')}`} download={file.name ?? ''}
+                : <a href={accountAssetUrl(`/api/${endpoint}/${file.roundId.replace(':', '-')}`)} download={file.name ?? ''}
                   aria-label={`${download} | ${round}`}>{download}</a>}
             </div>
           </div>

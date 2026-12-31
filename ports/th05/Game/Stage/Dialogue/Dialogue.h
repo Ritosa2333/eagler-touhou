@@ -14,7 +14,8 @@ protected:
 	unsigned char *m_pTranScript;
 
 protected:
-	unsigned char *m_pScript;
+	unsigned char *m_pScript, *m_scriptBase;
+	int m_scriptId;
 	bool m_bRunning;
 	int m_dialogBGFadeTimer;
 	int m_activeChara;			//0 for chara, 1 for boss
@@ -39,7 +40,11 @@ public:
 	int Step();
 	void Draw();
 	void Run();
-	__forceinline void SetDialogueScript(unsigned char *pScript) {m_pScript=pScript;}
+	__forceinline void SetDialogueScript(unsigned char *base,int offset,int id) {
+        m_scriptBase=base;
+        m_pScript=base+offset;
+        m_scriptId=id;
+    }
 	__forceinline bool IsRunning() {return m_bRunning;}
 
 public:

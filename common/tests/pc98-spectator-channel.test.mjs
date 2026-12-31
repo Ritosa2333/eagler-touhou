@@ -74,3 +74,21 @@ test('a completed history accepts the relay bootstrap marker',async()=>{
   await new Promise(resolve=>setTimeout(resolve,20));
   assert.equal(error,undefined);assert.equal(channel.ready,true);channel.close();
 });
+
+test('selection is a latest-only snapshot, cleared when the battle opens',async()=>{
+  let socket;
+  class Socket{constructor(){socket=this;}close(){}}
+  const channel=createPc98SpectatorChannel({netplayUrl:'ws://localhost/?room=test&run=1',netplaySpectatorId:'viewer'},assert.fail,Socket);
+  const send=message=>socket.onmessage({data:JSON.stringify(message)});
+  try{
+    send({type:'pc98-selection',state:0x10});
+    send({type:'pc98-selection',state:0x17});
+    await new Promise(resolve=>setImmediate(resolve));
+    assert.equal(channel.selection,0x17);
+    assert.equal(channel.ready,false);
+    assert.equal(channel.pendingSessions,0);
+    send({type:'spectator-session',match:true,generation:0,session:'0000000000000001'});
+    await new Promise(resolve=>setImmediate(resolve));
+    assert.equal(channel.selection,undefined);
+  }finally{channel.close();}
+});

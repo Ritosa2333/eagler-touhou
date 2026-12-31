@@ -51,7 +51,7 @@ public:
             th14_native_stack.ecl_factory_interpolation(word,mask);
     }
 #endif
-    AnmVm* create(AnmResource& resource,i32 script,u16 file_id,u32 layer,bool overlay=false,bool prepend=false,const Vec3* initial_position=nullptr,const AnmVm* detached_source=nullptr,AnmVm* attached_parent=nullptr,bool th14_playfield_layer=false,const float* initial_rotation=nullptr,u32 th16_initial_flags2=0);
+    AnmVm* create(AnmResource& resource,i32 script,u16 file_id,u32 layer,bool overlay=false,bool prepend=false,const Vec3* initial_position=nullptr,const AnmVm* detached_source=nullptr,AnmVm* attached_parent=nullptr,bool th14_playfield_layer=false,const float* initial_rotation=nullptr,u32 th16_initial_flags2=0,u16 coop_draw_tag=0);
     AnmVm* spawn(AnmVm& parent,i32 script,u32 opcode) override;
     AnmVm* find(u32 id) noexcept override;
     AnmVm* spawn_effect(AnmVm& source,i32 script) override;

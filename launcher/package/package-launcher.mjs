@@ -155,6 +155,7 @@ export async function installPublishedPackage(game, {
   onTotals,
   signal = null,
   validatePublication,
+  readCachedFile,
   verifyObject = verifyPackageObject,
 } = {}) {
   const published = await fetchPublishedPackage(game, { catalog, catalogUrl, fetchImpl, signal });
@@ -164,6 +165,7 @@ export async function installPublishedPackage(game, {
   else if (published.descriptor.gameVersion === "beauty") throw new Error(`${game}: original catalog declares a beauty Package`);
   const installed = await installPackageFromRemote(published.descriptor, {
     descriptorUrl: published.descriptorUrl,
+    readCachedFile,
     expectedGenerationId: expectedGenerationId ?? undefined,
     // Resolve preservation policy inside the installer's per-game mutation
     // queue. Otherwise a queued import/update can advance current after these

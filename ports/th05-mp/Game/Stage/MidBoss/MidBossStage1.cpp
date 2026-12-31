@@ -39,7 +39,7 @@ void CMidBossStage1::Phase0()
 
 void CMidBossStage1::Phase1_2()
 {
-	GetDamageAndPlaySoundWhenHit(12.0f*16.0f,12.0f*16.0f,10);
+	GetDamageAndPlaySoundWhenHit(12.0f*16.0f,12.0f*16.0f,10,false);
 	if (m_curPhaseFrame>=64)
 	{
 		m_curPhase++;

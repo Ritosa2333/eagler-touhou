@@ -2,19 +2,20 @@ import {takeOwnedDrawValidation} from './world-presentation.mjs';
 
 export class FrameStepper {
   constructor() {
-    this.previous = null;
-    this.accumulator = 0;
+    this.reset();
     this.step = 1000 / 60;
   }
 
   reset() {
     this.previous = null;
     this.accumulator = 0;
+    this.slowFrame = false;
   }
 
-  advance(now, active) {
+  advance(now, active, liveBattle = false) {
     if (!Number.isFinite(now)) throw new Error('Invalid frame timestamp');
     if (this.previous === null || !active) {
+      this.slowFrame = false;
       this.previous = now;
       this.accumulator = 0;
       return { steps: 0, stalled: false };
@@ -23,9 +24,18 @@ export class FrameStepper {
     this.previous = now;
     if (elapsed < 0 || elapsed > 250) {
       this.accumulator = 0;
-      return { steps: 0, stalled: true };
+      // Discard an isolated gap. Repeated slow foreground callbacks must
+      // still sample one live tick, never a whole gap's worth of inputs.
+      const retry = this.slowFrame && liveBattle && elapsed > 250;
+      this.slowFrame = liveBattle && elapsed > 250;
+      return { steps: retry ? 1 : 0, stalled: true };
     }
+    this.slowFrame = false;
+    // Preserve an isolated late display in full. Only cap debt if a new
+    // over-budget display arrives before the previous batch has drained.
+    const overloaded = liveBattle && this.accumulator >= this.step && elapsed > 4 * this.step;
     this.accumulator += elapsed;
+    if (overloaded) this.accumulator = Math.min(this.accumulator, 8 * this.step);
     const steps = Math.min(4,Math.floor((this.accumulator + 0.0000001) / this.step));
     this.accumulator -= steps * this.step;
     return { steps, stalled: false };

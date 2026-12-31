@@ -1,5 +1,7 @@
 #include "BattleRenderer.hpp"
+#include "MarisaCharacter.hpp"
 #include "ReimuCharacter.hpp"
+#include "YukariCharacter.hpp"
 #include <cassert>
 #include <cstdio>
 using namespace th075;
@@ -18,11 +20,37 @@ struct Platform:BattleScenePlatform{
 struct Graphics:GfxInterface{
  PipelineState state;PipelineState& pipeline()override{return state;}
  TextureSize texture_size(u32)override{return {16,16};}
- void draw(u32,Topology,const ScreenVertex*,u32)override{}void clear_depth()override{}
+ std::vector<float> markerWidths;
+ void draw(u32 texture,Topology topology,const ScreenVertex* vertices,u32 count)override{
+  if(!texture&&topology==Topology::Fan&&count==4&&vertices[0].color==0xffff0000)
+   markerWidths.push_back(vertices[1].x-vertices[0].x);
+ }
+ void clear_depth()override{}
 };
 struct Empty:SpriteResources{SpriteImage image(i16)override{return {};}};
 struct Sprites:SpriteResources{SpriteImage image(i16 id)override{return {u32(id)+1,16,16};}};
 struct Text:BattleTextDrawing{void render()override{}};
+void story_double_ko(FighterPattern& pattern,EffectPattern& effects,Platform& platform,Story& story){
+ MarisaCharacter marisa;YukariCharacter yukari;BattleScene scene({&marisa,&yukari},effects,platform);
+ BattleSession session;session.mode=GameMode::Story;scene.initialize(session);
+ auto& sim=scene.simulation;
+ for(u8 side=0;side<2;++side){
+  auto& actor=sim.characters[side]->actor;
+  actor.side=side;actor.animation.pattern=&pattern;sim.reset_fighter(side);
+ }
+ auto& player=marisa.actor;auto& boss=yukari.actor;
+ sim.story.stage=6;marisa.initialize_story(boss,sim.story);sim.rules.phase=BattlePhase::Active;
+ boss.combat.storyOpponent=true;boss.combat.spellPhase=5;
+ player.combat.spellEnded=1;player.combat.health=player.combat.maximumHealth=boss.combat.health=0;
+ player.select_action(97);boss.select_action(99);
+ for(int frame=0;frame<600;++frame)scene.advance({},story);
+ assert(sim.rules.phase==BattlePhase::Active&&player.transitionReady&&boss.transitionReady);
+ assert(player.combat.health==1&&player.combat.maximumHealth==1&&player.combat.spellPhase==2);
+ assert(boss.combat.spellPhase==4&&boss.combat.health==boss.phaseMaximum[4]);
+ BattleSystemInput input;input.players[0].buttons[0]=1;scene.advance(input,story);
+ assert(player.controls.current.buttons[0]==1);
+ puts("PASS Marisa vs Yukari: simultaneous story knockout resumes play with one HP");
+}
 int main(){
  FighterPattern pattern;pattern.sequences.resize(100);
  for(int action=0;action<100;++action){auto& s=pattern.sequences[action];s.present=true;s.frames.resize(16);for(int i=0;i<16;++i){s.frames[i].sprite=u16(action*16+i);s.frames[i].duration=2;s.frames[i].basicVisual=true;}}
@@ -49,4 +77,12 @@ int main(){
  for(int frame=0;frame<60;++frame){scene.simulation.advance(story);render();}
  for(auto* c:scene.simulation.characters)assert(c->actor.animation.cursor.action==99);
  printf("PASS frozen pose: %d rendered fighter frames checked\n",checks);
+ a.actor.motion.y=b.actor.motion.y=80;a.actor.select_action(70);b.actor.select_action(70);
+ a.actor.movement.recoveryDelay=10;b.actor.movement.recoveryDelay=20;
+ render();assert(backend.markerWidths.empty());
+ renderer.recoveryMarkers=true;render();
+ assert((backend.markerWidths==std::vector<float>{41,-79}));
+ assert(a.actor.movement.recoveryDelay==10&&b.actor.movement.recoveryDelay==20);
+ puts("PASS recovery markers: local toggle draws both facing directions without changing delays");
+ story_double_ko(pattern,effects,platform,story);
 }
