@@ -27,16 +27,19 @@ struct Link : PeerTransport
         }
     };
     std::vector<Transmission> sent;
-    bool reject = false;
-    bool IsOpen() const override { return true; }
-    bool Failed() const override { return false; }
-    bool Disconnected() const override { return false; }
+    bool reject = false, closeOnSend = false;
+    bool open = true, failed = false, disconnected = false, recovering = false;
+    bool IsOpen() const override { return open; }
+    bool Failed() const override { return failed; }
+    bool Disconnected() const override { return disconnected; }
+    bool Recovering() const override { return recovering; }
     bool Poll(Bytes *) override { return false; }
     bool SendControl(const std::uint8_t *, std::size_t) override { assert(false); return false; }
     std::size_t BufferedAmount() const override { return 0; }
     bool SendTo(std::uint8_t peer, const std::uint8_t *p, std::size_t n) override
     {
-        if (reject) return false;
+        if (closeOnSend) open = false;
+        if (!open || reject) return false;
         sent.push_back({peer, false, Bytes(p, p + n)});
         return true;
     }
@@ -172,6 +175,42 @@ void CheckDelivery()
         return fast.ApplyInputPacket(packet);
     }));
     assert(sender.PacketsSent() == 22 && fast.ConfirmedThrough(0) == 0);
+}
+
+void CheckRouteHandoff()
+{
+    // On process resume the old RTC channel can close between IsOpen and
+    // SendTo. The next pump will report replacement, departure or failure.
+    static RollbackCore local, remote;
+    CoreConfig cfg;
+    cfg.sessionId = 322;
+    cfg.playerCount = 2;
+    cfg.localPlayer = 0;
+    assert(local.Reset(cfg));
+    cfg.localPlayer = 1;
+    assert(remote.Reset(cfg));
+    assert(local.ScheduleLocalInput(0, 0x51));
+    ScheduledInputSender sender;
+    Link link;
+    const auto attempt = [&] { return sender.Send(local, link, 0, 0, {}, nullptr); };
+    link.closeOnSend = true;
+    assert(link.IsOpen() && attempt() && !link.IsOpen());
+    link.closeOnSend = false;
+    link.open = true;
+    link.reject = link.recovering = true;
+    assert(attempt());
+    link.failed = true;
+    assert(!attempt());
+    link.failed = false;
+    link.disconnected = true;
+    assert(!attempt());
+    assert(link.sent.empty() && !sender.PacketsSent());
+    assert(local.HasLocalCapture(0) && local.AcknowledgedLocalThrough(1) == INVALID_FRAME);
+    link = {};
+    assert(attempt() && sender.PacketsSent() == 1 && link.sent.size() == 1);
+    const auto received = link.sent[0].Decode();
+    assert(received.firstInputFrame == 0 && received.inputs[0].buttons == 0x51);
+    assert(remote.ApplyInputPacket(received) && remote.ConfirmedThrough(0) == 0);
 }
 
 void CheckInputWait()
@@ -313,6 +352,7 @@ void CheckLostAcknowledgements()
 int main()
 {
     CheckDelivery();
+    CheckRouteHandoff();
     CheckInputWait();
     CheckLostAcknowledgements();
     std::puts("per-peer ACK, repair, retirement and wait/resume: PASS");
