@@ -42,6 +42,7 @@ async function collectFiles(directory, prefix = "") {
 
 assert.ok(FRONTEND_PACKAGE_FILES.includes("index.html"));
 assert.ok(FRONTEND_PACKAGE_FILES.includes("robots.txt"));
+assert.ok(!APP_SHELL_FILES.includes("robots.txt"), "host-specific crawler rules must not block offline installation");
 assert.ok(FRONTEND_PACKAGE_FILES.includes("vendor/fflate.LICENSE"));
 assert.ok(APP_SHELL_FILES.includes("vendor/fflate.min.js"));
 assert.ok(!APP_SHELL_FILES.includes("vendor/fflate.LICENSE"));

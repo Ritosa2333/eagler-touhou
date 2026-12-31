@@ -56,7 +56,8 @@ const entries = [
   ['assets/brand/LICENSE.txt', false],
   ['assets/brand/portrait.png', false],
   ...SITE_BRAND_FACES.map(face=>/** @type {[string,boolean]} */([`assets/brand/${face}.svg`,face===SITE_BRAND_DEFAULT])),
-  ['robots.txt', true],
+  // Hosts can override crawler rules, so the packaged bytes need not match the response.
+  ['robots.txt', false],
   ['sitemap.xml', false],
   ['styles.css', true],
   ['features.css', true],
