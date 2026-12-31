@@ -66,19 +66,6 @@ ${exercise}`, {includes: [workspacePath(game, 'web/cpp/game'), workspacePath('la
         await runNativeCpp(await readFile(new URL('../../tests/th13/ui/frame_rate_meter_test.cpp', import.meta.url), 'utf8'),
           {includes: [workspacePath('launcher', '../tests/th13'), workspacePath('launcher', '../tests/th13/ui'),
             workspacePath(game, 'portable/sdl'), workspacePath('launcher', '../common/include')]});
-      } else if (game === 'th075') {
-        await runNativeCpp(`#include "FrameCadence.hpp"
-#include <cassert>
-#include <initializer_list>
-int main(){for(unsigned hz:{60u,75u,90u,120u,144u,165u,240u}){
- touhou::sdl::FrameCadence clock;unsigned ticks=0;
- for(unsigned i=0;i<hz*10;++i)ticks+=clock.advance(1./hz);
- assert(ticks==600);
- }
- touhou::sdl::FrameCadence clock;
- assert(clock.advance(.1)==4);assert(clock.advance(0)==2);
- clock.reset();assert(clock.advance(0)==0);assert(clock.advance(-1)==0);
-}`, {includes:[workspacePath(game,'portable/sdl')]});
       } else if (!lane.script) {
         assert.ok(lane.practiceClock, game + ': missing native clock exercise');
       }
