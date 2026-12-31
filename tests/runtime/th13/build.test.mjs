@@ -45,7 +45,7 @@ for (const {entry, variant} of variants) {
     put(`ports/${name}/web/cpp/game/a.hpp`, '// header');
     for (const file of [`ports/${name}/portable/input/TouchController.hpp`, 'common/include/eagler/input/BrowserGamepad.hpp',
       'common/include/eagler/text/RuntimeFontRaster.hpp', 'common/include/eagler/audio/WebSfx.hpp', 'common/include/eagler/presentation/FrameDeadline.hpp',
-      'common/include/eagler/wasm/Export.hpp'])
+      'common/include/eagler/presentation/SdlWindowSwap.hpp', 'common/include/eagler/wasm/Export.hpp'])
       put(file, '// synthetic dependency');
     put(`ports/${name}/portable/sdl/Renderer.cpp`, '// renderer');
     put(`ports/${name}/portable/sdl/backend.hpp`, '// backend 1');
@@ -126,6 +126,9 @@ for (const {entry, variant} of variants) {
       f.put('common/include/eagler/netplay/session.hpp', '// shared netplay header changed');
       build(); const kNet = keys(); assert.notEqual(kNet, keysBeforeHeader);
     }
+    const beforeSwap = keys();
+    f.put('common/include/eagler/presentation/SdlWindowSwap.hpp', '// swap result changed');
+    build(); assert.notEqual(keys(), beforeSwap);
     const beforeBackend = keys();
     f.put(`ports/${name}/portable/sdl/backend.hpp`, '// backend 2');
     const b = build(); const k2 = keys(); assert.notEqual(k2, beforeBackend);
@@ -135,9 +138,10 @@ for (const {entry, variant} of variants) {
     assert.notDeepEqual(b.toolchain, c.toolchain);
     const printed = f.run('build.mjs', env, ['--print-inputs']);
     assert.equal(printed.status, 0, printed.stderr);
-    assert.ok(JSON.parse(printed.stdout).inputs['portable/sdl/backend.hpp']);
+    const inputs = JSON.parse(printed.stdout).inputs;
+    assert.ok(inputs['portable/sdl/backend.hpp']);
+    assert.ok(Object.keys(inputs).some(p => p.endsWith('common/include/eagler/presentation/SdlWindowSwap.hpp')));
     if (multi) {
-      const inputs = JSON.parse(printed.stdout).inputs;
       assert.ok(Object.keys(inputs).some(p => p.endsWith('common/platform/web/netplay/BrowserPeerBridge.inc')));
       assert.ok(inputs['web/cpp/multiplayer/session.cpp']);
       assert.ok(inputs['web/cpp/multiplayer/session.hpp']);
