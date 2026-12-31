@@ -52,9 +52,53 @@ void lobby_vote() {
     assert(!guest.ObserveLobby(frame,"example",300)&&!guest.MayVote("v1",301));
     vote["status"]="rejected";
     assert(!guest.ObserveLobby(frame,"example",350)&&guest.CanRequest()&&guest.Serial()==5);
+    vote["id"]="bad";
     vote["status"]="voting";
     vote["accepted"]={0u,0u};
-    assert(!guest.ObserveLobby(frame,"example",400)&&!guest.MayVote("v1",401));
+    assert(!guest.ObserveLobby(frame,"example",400)&&!guest.MayVote("bad",401));
+}
+
+void repeated_ballots() {
+    RoomRestart guest("4321","A","guest",5,2,1,false);
+    auto frame=current_room();
+    auto& vote=frame["room"]["restartVote"];
+    const auto update=[&](const char* id,const char* status,unsigned milliseconds) {
+        vote={{"status",status},{"id",id},{"remainingMs",milliseconds},{"accepted",{0u}}};
+        assert(!guest.ObserveLobby(frame,"example",100));
+    };
+    update("z","voting",1000u);
+    update("z","expired",500u);
+    update("a","voting",900u);
+    update("z","voting",1000u);
+    assert(guest.MayVote("a",200)&&!guest.MayVote("z",200)&&guest.Prompt().id=="a");
+
+    // The broadcaster can coalesce away a result. A new, unseen id
+    // must still work, even if the previous prompt was active.
+    update("b","voting",800u);
+    update("a","voting",900u);
+    update("z","expired",500u);
+    assert(guest.MayVote("b",200)&&guest.Prompt().deadline==900);
+    guest.Disconnect();
+    update("b","voting",600u);
+    assert(guest.MayVote("b",200)&&guest.Prompt().deadline==700);
+    vote["status"]="countdown";
+    vote["accepted"]={0u,1u};
+    assert(!guest.ObserveLobby(frame,"example",100)&&guest.Countdown());
+    update("b","voting",700u);
+    assert(guest.Countdown()&&!guest.MayVote("b",200));
+    update("b","cancelled",500u);
+    update("b","voting",800u);
+    assert(!guest.MayVote("b",200)&&guest.CanRequest()&&guest.Prompt().status=="cancelled");
+
+    auto& room=frame["room"];
+    room.erase("restartVote");
+    room["restartFrom"]=5u;
+    room["startSerial"]=6u;
+    room["phase"]="starting";
+    assert(guest.ObserveLobby(frame,"example",300));
+    room["phase"]="running";
+    room["restartVote"]={{"status","voting"},{"id","z"},{"remainingMs",500u},{"accepted",{0u}}};
+    assert(!guest.ObserveLobby(frame,"example",400)&&guest.MayVote("z",401));
 }
 
 void transition(bool spectator) {
@@ -106,6 +150,7 @@ void transition(bool spectator) {
 int main() {
     pause_input();
     lobby_vote();
+    repeated_ballots();
     transition(false);
     transition(true);
 }

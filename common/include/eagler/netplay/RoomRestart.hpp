@@ -29,6 +29,23 @@ private:
     bool countdown_=false;
     Ballot ballot_;
     bool available_=false;
+
+    // A serial may have several proposals. Relay ids are opaque and an
+    // intermediate result can be coalesced, so only reject known old ids
+    // or a backwards step within the latest one. Keep the history bounded
+    // to one RoomHost inbox worth of distinct proposals.
+    std::vector<std::string> proposals_;
+    std::string latestStatus_;
+    bool Superseded(const nlohmann::json& vote) const {
+        if (proposals_.empty() || !vote.contains("id") || !vote["id"].is_string()) return false;
+        const auto& id=vote["id"].get_ref<const std::string&>();
+        if (id!=proposals_.back())
+            return std::find(proposals_.begin(),proposals_.end(),id)!=proposals_.end();
+        if (!vote.contains("status")) return false;
+        if (latestStatus_=="countdown") return vote["status"]=="voting";
+        return (latestStatus_=="expired" || latestStatus_=="cancelled" || latestStatus_=="rejected") &&
+            vote["status"]!=latestStatus_;
+    }
 public:
     RoomRestart(std::string code,std::string generation,std::string client,unsigned serial,
                 unsigned players,unsigned seat,bool spectator)
@@ -64,6 +81,8 @@ public:
         if (frame["type"]=="start" && (!frame.contains("serial") ||
                 !frame["serial"].is_number_unsigned() || frame["serial"]!=room["startSerial"])) return false;
         if (room["startSerial"]!=serial_ && (!room.contains("phase") || room["phase"]!="starting")) return false;
+        if (room["startSerial"]==serial_ && room.contains("restartVote") &&
+            Superseded(room["restartVote"])) return false;
         Disconnect();
         bool current=false;
         if (Observe({{"code",code_},{"room",room},{"start",{{"serial",room["startSerial"]}}}},&current)) return true;
@@ -84,6 +103,11 @@ public:
                  static_cast<unsigned>(raw["accepted"].size()),
                  now+std::min<std::uint64_t>(20'000,raw["remainingMs"].get<std::uint64_t>()),
                  available_ && !vote_.empty() && !(mask&(1u<<seat_))};
+        if (proposals_.empty() || proposals_.back()!=ballot_.id) {
+            if (proposals_.size()==64) proposals_.erase(proposals_.begin());
+            proposals_.push_back(ballot_.id);
+        }
+        latestStatus_=ballot_.status;
         return false;
     }
 
@@ -136,6 +160,8 @@ public:
             !snapshot.at("start").is_object() || !snapshot.at("start").contains("serial") ||
             !snapshot.at("start").at("serial").is_number_unsigned() || snapshot.at("start").at("serial")!=serial_+1) return false;
         ++serial_;
+        proposals_.clear();
+        latestStatus_.clear();
         vote_.clear();
         countdown_=false;
         return true;
