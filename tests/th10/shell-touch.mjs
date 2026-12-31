@@ -1,5 +1,5 @@
 import test from 'node:test';
-import {checkKeyboardOwnership, controls, count, direct, events, gate, inputDuringWait, lostDisplay, settle, shellPaths} from '../runtime/live-input.mjs';
+import {checkKeyboardOwnership, controls, count, direct, events, gate, inputDuringWait, lostDisplay, roomFirstFrame, settle, shellPaths} from '../runtime/live-input.mjs';
 import assert from 'node:assert/strict';
 import {readFileSync} from 'node:fs';
 import {resolve} from 'node:path';
@@ -483,4 +483,5 @@ test('invalid temporary parameters and failed reads stop before preview or file 
   }
 });
 
+roomFirstFrame(harness, lanOptions);
 lostDisplay('th10', ordinary => harness({soloShell:ordinary}), until);

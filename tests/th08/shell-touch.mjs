@@ -1,6 +1,6 @@
 import {multiplayerRuntimeIdentity,updateNetworkDiagnostics} from '../../ports/th08-mp/web/sdl-runtime/multiplayer-host.mjs';
 import test from 'node:test';
-import {checkKeyboardOwnership, controls, count, direct, events, gate, inputDuringWait, lostDisplay, settle, shellPaths} from '../runtime/live-input.mjs';
+import {checkKeyboardOwnership, controls, count, direct, events, gate, inputDuringWait, lostDisplay, roomFirstFrame, settle, shellPaths} from '../runtime/live-input.mjs';
 import assert from 'node:assert/strict';
 import {readFileSync} from 'node:fs';
 import {createRequire} from 'node:module';
@@ -452,6 +452,7 @@ test('unreadable temporary data fails before a writable mount or game startup',a
   assert.equal(count(h,'sync'),0);
 });
 
+roomFirstFrame(harness, {netplayMode:'lan'});
 lostDisplay('th08', ordinary => harness({ordinary}), until);
 
 for (const ordinary of [true, false]) {

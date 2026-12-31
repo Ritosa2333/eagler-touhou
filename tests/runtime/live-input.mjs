@@ -195,3 +195,29 @@ export function lostDisplay(game, create, until) {
     assert.ok(!h.ack(pending).presented);
   });
 }
+
+export function roomFirstFrame(harness, options) {
+  test('retaining the title canvas needs a new swap for each room launch', async () => {
+    const h = await harness();
+    await h.ready();
+    await h.request({command: 'configure', music: 'none', options: {}});
+    await h.request({command: 'prepare-room'});
+    const stats = new Uint32Array(h.core.memory.buffer, h.core.sdl_stats(), 6);
+    const launches = () => h.notifications.filter(e => e.event === 'first-frame').map(e => e.launchSerial);
+    const expected = [];
+    for (const launchSerial of [17, 18]) {
+      stats[5] += 2;
+      h.Module.runtimeFinish(0, 0); // The retained room is showing its title.
+      await h.request({command: 'configure', music: 'none', options});
+      await h.request({command: 'launch', launchSerial});
+      h.Module.runtimeFinish(0, 0); // A callback with no new image yet.
+      assert.deepEqual(launches(), expected, 'a preview is not a submitted frame of this run');
+      ++stats[5];
+      h.Module.runtimeFinish(0, 0);
+      h.Module.runtimeFinish(0, 0);
+      expected.push(launchSerial);
+      assert.deepEqual(launches(), expected);
+      await h.request({command: 'return-room'});
+    }
+  });
+}
