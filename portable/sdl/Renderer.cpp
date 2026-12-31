@@ -370,8 +370,8 @@ void Renderer::render_imgui(const ImDrawData* data,u32 targetHandle){
  // the next paused/menu frame and upload them over the overlay/game image.
  output.rendered=true;drawState=DrawStateCache{};currentProgram=0;currentLayout=0;boundTexture=readFramebuffer=drawFramebuffer=~0u;glDepthMask(GL_TRUE);
 }
-void Renderer::present(u32 id){flush();pending=id;stats.frames++;
- if(!defer)commit();}
+bool Renderer::present(u32 id){flush();pending=id;stats.frames++;
+ return defer||commit();}
 bool Renderer::commit(){
  if(!pending)return false;
 #ifndef __EMSCRIPTEN__
