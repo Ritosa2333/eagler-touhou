@@ -1,3 +1,4 @@
+#include "ecl/ecl_test_fixtures.hpp"
 #include "harness/test_framework.hpp"
 #include "sdl/ApplicationState.hpp"
 #include "ui/ui_test_fixtures.hpp"
@@ -8,19 +9,27 @@ namespace {
 using namespace th13;
 using namespace th13::test;
 
-std::vector<u8> recording(bool replacement) {
+std::vector<u8> recording(bool replacement, u32 direction = 0) {
     ReplayRecorder recorder;
     SessionState state;
     state.character = replacement ? 1 : 0;
     state.difficulty = 1;
+    if (direction) {
+        state.max_point = 100000;
+        state.max_point_cap = 200000;
+    }
     CHECK(recorder.start(ReplayRecorder::top_snapshot(state)));
     for (state.stage = 1; state.stage <= (replacement ? 1 : 6); ++state.stage) {
         HudScoreState score;
         score.score = replacement ? 222 : state.stage * 100;
-        CHECK(recorder.begin_stage(ReplayRecorder::stage_snapshot(state, {}, score, 123, 0, 0, false)));
+        const i32 y = direction ? 51200 : 0;
+        CHECK(recorder.begin_stage(ReplayRecorder::stage_snapshot(state, {}, score, 123, 0, y, false)));
+        GameInput input;
         for (int i = 0; i < 60; ++i) {
-            GameInput input;
-            if (i == 7) input.held = replacement ? 8 : 4;
+            if (direction)
+                input.update(i >= 7 && i < 17 ? direction : 0);
+            else
+                input.held = i == 7 ? (replacement ? 8 : 4) : 0;
             CHECK(recorder.record(input, 60));
         }
     }
@@ -81,14 +90,9 @@ struct Selection {
 
 enum class When { Unchanged, BeforeList, Listed, Confirmed, Queued, Deleted, Invalid };
 
-void verify(When change, i32 stage = 1) {
-    auto scenario = std::make_unique<Selection>();
-    auto& s = *scenario;
-    const auto next = recording(true);
-    s.load(recording(false));
-    const bool replacement = change == When::BeforeList;
-    if (replacement) s.load(next);
-    s.open(replacement);
+void launch(Selection& s, When change, i32 stage, const std::vector<u8>& next, bool shorter) {
+    if (change == When::BeforeList) s.load(next);
+    s.open(shorter && change == When::BeforeList);
     if (change == When::Listed) {
         s.load(next);
         s.show_stages(false);
@@ -106,13 +110,21 @@ void verify(When change, i32 stage = 1) {
     s.app.resource_cache["front.anm"] = {0};
     CHECK(!s.app.apply_destination());
     CHECK(s.app.failure.find("Run front asset") == 0);
+    CHECK(s.app.replay_cursor);
+}
+
+void verify(When change, i32 stage = 1) {
+    auto scenario = std::make_unique<Selection>();
+    auto& s = *scenario;
+    s.load(recording(false));
+    launch(s, change, stage, recording(true), true);
+    const bool replacement = change == When::BeforeList;
     CHECK(!s.app.pending_replay);
     CHECK_EQ(s.app.pending_replay_file, -1);
     CHECK_EQ(s.app.pending_replay_stage_slot, -1);
     CHECK_EQ(s.app.progress.stage, stage);
     CHECK_EQ(s.app.progress.character, replacement ? 1 : 0);
     CHECK_EQ(s.app.replay_file.score, replacement ? 90002 : 90001);
-    CHECK(s.app.replay_cursor);
     if (!s.app.replay_cursor) return;
     CHECK_EQ(s.app.replay_cursor->stage()->number, stage);
     ReplayRestoreLog restored;
@@ -129,6 +141,73 @@ void verify(When change, i32 stage = 1) {
     CHECK_EQ(s.app.replay_consumed, 60u);
     CHECK(!s.app.replay_cursor->valid());
 }
+
+struct EmptyStage final : EclResourceProvider, StageBattleServices {
+    StageBattle battle;
+
+    bool read(const std::string& name, std::vector<u8>& bytes) override {
+        if (name != "empty.ecl") return false;
+        std::vector<u8> main;
+        th13test::emit(main, 0, 23, 0, 0xff, 0, {600});
+        th13test::emit(main, 0, 10, 0, 0xff, 0, {});
+        bytes = th13test::build_scpt({{"main", main}}, {"enemy.anm", "stage.anm"});
+        return true;
+    }
+    bool animation(u32, const std::string& name) override {
+        battle.sim.anim_list.push_back(name);
+        return true;
+    }
+    bool life_hud(i32, i32) override { return true; }
+    bool bomb_hud(i32, i32) override { return true; }
+    bool request_game_over() override { return true; }
+    bool hud_sound(i32) override { return true; }
+};
+
+void play_segment(When change) {
+    // Keep the headers identical. Only the input can decide whether the point item is collected.
+    auto selection = std::make_unique<Selection>();
+    selection->load(recording(false, 0x40));
+    launch(*selection, change, 1, recording(false, 0x80), false);
+    auto& app = selection->app;
+    if (!app.replay_cursor) return;
+    const auto* segment = app.replay_cursor->stage();
+    CHECK(segment);
+    if (!segment) return;
+    auto stage = std::make_unique<EmptyStage>();
+    auto& battle = stage->battle;
+    ReplayRestoreLog restored;
+    std::string error;
+    CHECK(ReplaySession::restore_stage(app.replay_file, app.pending_replay_stage_index,
+                                       {&app.progress, &app.selection_player, &app.selection_score}, restored, error));
+    CHECK(battle.load(*stage, "empty.ecl", ecl_difficulty_mask(app.progress.difficulty), *stage, app.progress,
+                      app.selection_player, app.selection_score));
+    CHECK(ReplaySession::restore_player_start(*segment, battle, error));
+    const bool right = change == When::BeforeList;
+    const i32 speed = battle.speed_orth;
+    CHECK(speed > 0);
+    GameInput keys;
+    for (int i = 0; i < 60; ++i) {
+        if (i == 20) {
+            CHECK_EQ(battle.pos_fx, right ? 10 * speed : -10 * speed);
+            CHECK_EQ(app.selection_score.score, 100);
+            battle.item_manager.spawn_item(-10.f * speed / 128.f, 400, 0, ItemPoint, 0, 0);
+        }
+        const ReplayFrame input = app.replay_take_input();
+        keys.replay_update(input.state, input.pressed, input.released);
+        CHECK(battle.step(keys));
+        if (i == 7) CHECK_EQ(battle.pos_fx, right ? speed : -speed);
+    }
+    CHECK_EQ(app.replay_consumed, 60u);
+    CHECK(!app.replay_cursor->valid());
+    CHECK_EQ(app.progress.point_items, right ? 0 : 1);
+    CHECK_EQ(app.selection_score.score, right ? 100 : 129);
+}
+
+TEST(unchanged_input_collects_point_item) { play_segment(When::Unchanged); }
+TEST(replacement_before_listing_misses_point_item) { play_segment(When::BeforeList); }
+TEST(replacement_after_listing_keeps_movement_and_score) { play_segment(When::Listed); }
+TEST(replacement_after_confirmation_keeps_movement_and_score) { play_segment(When::Confirmed); }
+TEST(replacement_after_queueing_keeps_movement_and_score) { play_segment(When::Queued); }
 
 TEST(unchanged_recording_opens_first_stage) { verify(When::Unchanged); }
 TEST(replacement_before_listing_opens_new_recording) { verify(When::BeforeList); }
