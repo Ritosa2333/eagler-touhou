@@ -74,6 +74,7 @@ const flags=[...common,...(thcrap?['-DTH_ENABLE_THCRAP=1']:[]),'-std=c++17','-fn
 const commonInclude=resolve(netplayRoot,'include');
 const headers=sdlRuntimeHeaders(commonInclude,[
   wasmExportHeader,compilerHeader,...hudInputs,
+  resolve(commonInclude,'eagler/presentation/SdlWindowSwap.hpp'),
   resolve(commonInclude,'eagler/audio/LauncherVolume.hpp'),
   ...headerInputs(imgui,shared,numeric,input,resolve(commonInclude,'eagler/thprac')),
   ...headerInputs(resolve(root,'cpp')).filter(path=>multiplayer||!relative(root,path).replaceAll('\\','/').startsWith('cpp/multiplayer/')),
