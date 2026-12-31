@@ -1625,6 +1625,8 @@ async function handleSignalConnection(socket, roomId, runId, player, playerCount
       }
       return;
     }
+    // Closing a native client can echo peer-disconnected on this socket.
+    if (run.abandonedBy !== undefined) return;
     if (run.nativeUdp && run.signalClients.get(player) === socket) {
       const state = run.nativeUdp;
       if (!run.route && message.type === 'native-udp-ready' && (state.phase === 'direct' || state.phase === 'swarm') &&
@@ -1914,6 +1916,7 @@ function startLobbyRun(room, activeSeats, runtimeGeneration, restartFrom) {
   room.lobby.phase = 'starting';
   room.lobby.startedAt = Date.now();
   room.lobby.startSerial++;
+  delete room.abandonment;
   const run = getRun(room, String(room.lobby.startSerial));
   run.initialInputDelay = room.lobby.inputDelay;
   run.restartFrom = restartFrom;
@@ -1985,6 +1988,42 @@ function startLobbyRun(room, activeSeats, runtimeGeneration, restartFrom) {
   const snapshot = lobbySnapshot(room);
   snapshot.spectatorCount = run.admittedSpectators.size;
   broadcastLobby(room, { type: 'start', serial: room.lobby.startSerial, room: snapshot });
+}
+
+function handleRunAbandon(room, socket, clientId, memberId, seat, message) {
+  const {id, roomInstance, serial} = message;
+  if (typeof id !== 'string' || !/^[a-zA-Z0-9_-]{1,64}$/.test(id) ||
+      roomInstance !== room.roomInstance || serial !== room.lobby.startSerial ||
+      seat < 0 || (message.seat !== undefined && message.seat !== seat) ||
+      roomDirectory.memberIdFor(room.id, clientId) !== memberId) return;
+  const run = room.runs.get(String(serial));
+  const roster = room.abandonment ?? run;
+  if (roster?.lobbyClientIds?.[seat] !== clientId || roster.memberIds?.get(clientId) !== memberId ||
+      run?.releasedPlayers?.has(seat)) return;
+  const confirm = seat => sendLobby(socket, {type:'run-abandon-result', id, roomInstance, serial, ok:true, seat});
+  if (room.abandonment) return confirm(room.abandonment.abandonedBy);
+  if (room.lobby.phase !== 'running' || !run || run.ended || run.returnedLobbyClients.has(clientId)) return;
+
+  // Keep just the receipt and original identities until the next start.
+  // The last transport can disappear before a lost receipt is retried.
+  const {lobbyClientIds, runtimeGeneration} = run;
+  const memberIds = new Map(lobbyClientIds.map(id => [id, run.memberIds.get(id)]));
+  room.abandonment = {abandonedBy:seat, lobbyClientIds, memberIds, runtimeGeneration};
+  run.abandonedBy = seat;
+  run.ended = true;
+  confirm(seat);
+  finishRestartVote(room, run, 'cancelled');
+  clearTimeout(run.rtcReplacement?.timer);
+  run.rtcReplacement?.nat4?.close();
+  run.rtcReplacement = null;
+  run.nativeUdp?.selection?.close();
+  for (const [peer, signal] of run.signalClients)
+    if (peer !== seat) sendSignal(signal, {type:'peer-disconnected', from:seat});
+  if (run.route === 'relay')
+    for (const [peer, game] of run.clients)
+      if (peer !== seat) game.close(1001, 'run abandoned');
+  if (!run.spectatorComplete) stopHostSpectatorStream(room.id, String(serial), run, 'run-abandon');
+  broadcastLobby(room);
 }
 
 const restartVoteMs = 20_000;
@@ -2127,6 +2166,7 @@ function lobbySnapshot(room) {
     ...(room.lobby.phase !== 'lobby' && room.runs.get(String(room.lobby.startSerial))?.runtimeGeneration
       ? {runtimeGeneration: room.runs.get(String(room.lobby.startSerial)).runtimeGeneration} : {}),
     startSerial: room.lobby.startSerial,
+    abandonedBy: room.abandonment?.abandonedBy,
     ...(current?.competitionDuel ? {competitionDuelId: current.competitionDuel.id} : {}),
     restartAvailable,
     ...(run?.restartFrom ? {restartFrom: run.restartFrom} : {}),
@@ -2536,7 +2576,7 @@ function handleLobbyConnection(socket, roomId, clientId, memberId, intent, initi
     room: lobbySnapshot(room),
     roomDirectory: {
       version: 1, controlModes: true, runtimeVersions: true, programCheck: true,
-      runReturn: true, restartVote: true, globalRoomCodes: !!code,
+      runReturn: true, runAbandon: true, restartVote: true, globalRoomCodes: !!code,
       recoveryToken: binding?.socket === socket && binding.roomId === roomId &&
         binding.clientId === clientId ? binding.recoveryToken : undefined,
     },
@@ -2878,6 +2918,10 @@ function handleLobbyConnection(socket, roomId, clientId, memberId, intent, initi
     const seat = lobbySeatOf(room, clientId);
     if (message.type === 'restart-request' || message.type === 'restart-vote') {
       handleRestartVote(room, clientId, seat, message);
+      return;
+    }
+    if (message.type === 'run-abandon') {
+      handleRunAbandon(room, socket, clientId, memberId, seat, message);
       return;
     }
     if (message.type === 'run-returned') {
@@ -3783,7 +3827,8 @@ server.on('connection', (socket, request) => {
     return;
   }
   const existingRoom = rooms.get(roomId);
-  const existingRun = existingRoom?.runs.get(runId);
+  const existingRun = existingRoom?.runs.get(runId) ??
+    (existingRoom && String(existingRoom.lobby.startSerial) === runId ? existingRoom.abandonment : null);
   if (existingRun?.runtimeGeneration && url.searchParams.get('runtimeGeneration') !== existingRun.runtimeGeneration) {
     socket.close(1008, 'runtime version mismatch');
     return;
@@ -3849,6 +3894,15 @@ server.on('connection', (socket, request) => {
     return;
   }
 
+  // A missing peer can reconnect even after the final transport was retired.
+  // Repeat the terminal signal without reopening the route or gameplay.
+  if (existingRun?.abandonedBy !== undefined) {
+    if (signaling && player !== existingRun.abandonedBy && !existingRun.releasedPlayers?.has(player) &&
+        playerCount === existingRun.lobbyClientIds.length)
+      sendSignal(socket, {type:'peer-disconnected', from:existingRun.abandonedBy});
+    socket.close(1008, 'run already ended');
+    return;
+  }
   if (signaling) {
     socket.nativeUdp = url.searchParams.get('nativeUdp') === '1';
     socket.udpSwitch = url.searchParams.get('udpSwitch') === '1';
@@ -3940,6 +3994,7 @@ server.on('connection', (socket, request) => {
       socket.close(1003, 'binary frames only');
       return;
     }
+    if (run.abandonedBy !== undefined) return;
     const incoming = data;
     if (incoming.length >= 2 && incoming[0] === 0xe8) {
       if (
