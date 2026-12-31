@@ -2635,7 +2635,8 @@ EMSCRIPTEN_KEEPALIVE void th11_loop_start(){
         const bool practice_replay_speed=speed!=1.&&app.session.state.replay;
         const bool can_coalesce=app.can_coalesce_browser_draw(practice_replay_speed);
         const auto limit=viewer?app.hosted_cadence.advance(delta,app.hosted_replay_rate):
-            cadence.advance_display(delta*(can_coalesce?speed:1.),can_coalesce,can_coalesce&&speed>1.?8:2);
+            can_coalesce&&speed!=1.?cadence.advance_batch(delta*speed,speed>1.?8:2):
+            cadence.advance_display(delta);
         const bool backpressured=limit&&can_coalesce&&app.graphics.backend.browser_draw_backpressured();
 #else
         const auto limit=cadence.advance(delta);
