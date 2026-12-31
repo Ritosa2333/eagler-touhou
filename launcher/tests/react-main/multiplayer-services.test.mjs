@@ -1126,6 +1126,79 @@ test('account refresh replaces only the lobby socket and fences late nickname ti
   }
 });
 
+test.each(['late', 'retry', 'approved'])('room identity follows game and lobby handoffs (%s)', async timing => {
+  const requests = [];
+  globalThis.__multiplayerAccountRequest = (path, {challenge}, {signal}) => {
+    assert.equal(path, 'v1/me/room-nickname');
+    return new Promise((resolve, reject) => requests.push({challenge, signal, resolve, reject}));
+  };
+  const f = await joinedRoom({isLaunched: () => true});
+  const lobby = f.sockets[0], id = f.identity.lobbyClientId('th06mp');
+  const state = challenge => ({type: 'state', roomHandoff: 1, accountChallenge: challenge,
+    room: roomState(id, {phase: 'running', startSerial: 7, roomInstance: 'room_owned'})});
+  const nicknames = socket => socket.sent.filter(m => m.type === 'account-nickname').map(m => m.ticket);
+  const accept = (before, owner, challenge) => {
+    before.message({type: 'room-handoff-ready', owner, serial: 7, ticket: 'a'.repeat(43), expiresAt: Date.now() + 5000});
+    const next = f.sockets.at(-1);
+    next.open();
+    next.message(state(challenge));
+    next.message({type: 'room-handoff-result', ok: true, owner, serial: 7});
+    return next;
+  };
+  try {
+    const temporary = () => new owner.AccountRequestError('ACCOUNT_API_UNAVAILABLE', 503);
+    lobby.message(state('first'));
+    if (timing === 'approved') {
+      requests[0].resolve({ticket: 'first-response'});
+      await flush();
+      assert.deepEqual(nicknames(lobby), ['first-response']);
+      lobby.message({type: 'nickname-status', name: 'Alice', status: 'approved', registered: true});
+    }
+    if (timing === 'retry') {
+      requests[0].reject(temporary());
+      await flush();
+    }
+    const moving = f.service.transferRoomToGame(7, f.ports.createSocket);
+    const game = accept(lobby, 'game', 'second');
+    assert(await moving);
+    if (timing === 'approved') {
+      assert.equal(requests.length, 1, 'Relay transfers the registered identity');
+      assert.deepEqual(nicknames(game), []);
+      return;
+    }
+    if (timing === 'late') requests[0].resolve({ticket: 'first-response'});
+    await flush();
+    assert.deepEqual(nicknames(game), [], 'do not send an old lobby reply to the game connection');
+    assert.deepEqual(requests.map(r => r.challenge), ['first', 'second']);
+    assert(requests[0].signal.aborted);
+    game.message(state('second'));
+    if (timing === 'retry') {
+      for (let n = 1; n <= 3; ++n) {
+        requests[n].reject(temporary());
+        await flush();
+        f.clock.tick(2000);
+        await flush();
+      }
+      assert.deepEqual(requests.map(r => r.challenge), ['first', 'second', 'second', 'second']);
+      return;
+    }
+    const returning = f.service.restoreRoomOwner(7, true);
+    const back = accept(game, 'lobby', 'third');
+    await returning;
+    assert.deepEqual(requests.map(r => r.challenge), ['first', 'second', 'third']);
+    assert(requests[1].signal.aborted);
+    requests[2].resolve({ticket: 'third-response'});
+    requests[1].resolve({ticket: 'second-response'});
+    await flush();
+    assert.deepEqual(nicknames(lobby), []);
+    assert.deepEqual(nicknames(game), []);
+    assert.deepEqual(nicknames(back), ['third-response']);
+  } finally {
+    globalThis.__multiplayerAccountRequest = undefined;
+    f.service.dispose();
+  }
+});
+
 test('room identity recovers from a temporary account API failure on the same connection', async () => {
   const challenges = [];
   globalThis.__multiplayerAccountRequest = (path, {challenge}) => {
@@ -1155,8 +1228,9 @@ test('room identity recovers from a temporary account API failure on the same co
 });
 
 test.each([401, 503])('room identity stops retrying after denial or disconnect (%s)', async status => {
-  let requests = 0;
-  globalThis.__multiplayerAccountRequest = () => {
+  let requests = 0, pendingSignal;
+  globalThis.__multiplayerAccountRequest = (_path, _body, {signal}) => {
+    pendingSignal = signal;
     requests++;
     throw new owner.AccountRequestError(status === 401 ? 'SIGN_IN_REQUIRED' : 'ACCOUNT_API_UNAVAILABLE', status);
   };
@@ -1164,7 +1238,12 @@ test.each([401, 503])('room identity stops retrying after denial or disconnect (
   try {
     f.sockets[0].message({type:'state', accountChallenge:'room-challenge', room:roomState(f.identity.lobbyClientId('th06mp'))});
     await flush();
-    if (status === 503) f.service.pageHide();
+    if (status === 503) {
+      // A destroyed game document may never dispatch its socket close event.
+      f.sockets[0].close = () => {};
+      f.service.pageHide();
+      assert(pendingSignal.aborted);
+    }
     f.clock.tick(2000);
     await flush();
     assert.equal(requests, 1);

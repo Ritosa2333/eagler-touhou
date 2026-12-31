@@ -216,6 +216,19 @@ export function createMultiplayerRoom(ports: MultiplayerRoomPorts) {
     clientId = '';
   let membership: DisconnectedSeat | null = null;
   let registeredName = false;
+  type RoomIdentityRequest = {
+    challenge: string;
+    controller: AbortController;
+    retry?: ReturnType<typeof setTimeout>;
+  };
+  let identityRequest: RoomIdentityRequest | undefined;
+  function cancelRoomIdentity() {
+    const request = identityRequest;
+    if (!request) return;
+    identityRequest = undefined;
+    request.controller.abort();
+    if (request.retry !== undefined) cancel(request.retry);
+  }
   let reconnectTimer: ReturnType<typeof setTimeout> | null = null,
     reconnectAttempt = 0;
   let stopped = false,
@@ -576,6 +589,7 @@ export function createMultiplayerRoom(ports: MultiplayerRoomPorts) {
     reconnectTimer = null;
     reconnectAttempt = 0;
     const previous = socket;
+    cancelRoomIdentity();
     socket = null;
     handoff = null;
     gameOwner = null;
@@ -791,6 +805,7 @@ export function createMultiplayerRoom(ports: MultiplayerRoomPorts) {
     reconnectTimer = null;
     if (!reconnecting) reconnectAttempt = 0;
     const previous = socket;
+    cancelRoomIdentity();
     socket = null;
     state.connected = false;
     state.listenTogetherSupported = false;
@@ -847,24 +862,30 @@ export function createMultiplayerRoom(ports: MultiplayerRoomPorts) {
         });
       } else if (state.spectatorRequested) send({ type: 'spectate', name: state.displayName });
     }
-    let accountIdentityRequested = false;
-    const accountRequestController = new AbortController();
-    let accountRetryTimer: ReturnType<typeof setTimeout> | null = null;
-    const ownsAccountRequest = () => socket === next && next.readyState === 1 && current(ownedEpoch)
-      && !accountRequestController.signal.aborted;
-    function requestAccountIdentity(challenge: string, attempt = 0) {
-      if (!ownsAccountRequest()) return;
-      // This endpoint only signs the socket's challenge, so retries have no account side effects.
-      void accountRequest<{ticket?: string}>('v1/me/room-nickname', {challenge}, {signal:accountRequestController.signal}).then(result => {
-        if (result?.ticket && ownsAccountRequest()) next.send(JSON.stringify({type:'account-nickname',ticket:result.ticket}));
-      }).catch(error => {
-        const delay = roomIdentityRetryDelays[attempt];
-        if (delay === undefined || !ownsAccountRequest() || !isTemporaryRoomIdentityFailure(error)) return;
-        accountRetryTimer = later(() => {
-          accountRetryTimer = null;
-          requestAccountIdentity(challenge, attempt + 1);
-        }, delay);
-      });
+    function requestAccountIdentity(challenge: string) {
+      // The outer room socket survives handoff. Each new owner's private
+      // state has its own challenge. Relay carries over confirmed names.
+      if (identityRequest?.challenge === challenge) return;
+      cancelRoomIdentity();
+      if (registeredName) return;
+      const request: RoomIdentityRequest = {challenge, controller: new AbortController()};
+      identityRequest = request;
+      const ownsRequest = () => identityRequest === request && socket === next &&
+        next.readyState === 1 && current(ownedEpoch);
+      function attempt(index: number) {
+        if (!ownsRequest()) return;
+        void accountRequest<{ticket?: string}>('v1/me/room-nickname', {challenge}, {signal: request.controller.signal}).then(result => {
+          if (result?.ticket && ownsRequest()) next.send(JSON.stringify({type:'account-nickname',ticket:result.ticket}));
+        }).catch(error => {
+          const delay = roomIdentityRetryDelays[index];
+          if (delay === undefined || !ownsRequest() || !isTemporaryRoomIdentityFailure(error)) return;
+          request.retry = later(() => {
+            request.retry = undefined;
+            attempt(index + 1);
+          }, delay);
+        });
+      }
+      attempt(0);
     }
     next.addEventListener('message', (event) => {
       if (socket !== next || !current(ownedEpoch)) return;
@@ -961,6 +982,7 @@ export function createMultiplayerRoom(ports: MultiplayerRoomPorts) {
         ports.identity.retainLobbyClientId(message.product, clientId);
         preparation?.controller.abort();
         ports.releasePreparedResources?.();
+        cancelRoomIdentity();
         socket = null;
         stopped = true;
         state.connected = false;
@@ -971,10 +993,7 @@ export function createMultiplayerRoom(ports: MultiplayerRoomPorts) {
       if (message.type === 'state') {
         if (!applySnapshot(message.room, undefined, roster => {
           if (typeof message.roomNames === 'boolean') state.roomNames = message.roomNames;
-          if (!accountIdentityRequested && typeof message.accountChallenge === 'string') {
-            accountIdentityRequested = true;
-            requestAccountIdentity(message.accountChallenge);
-          }
+          if (typeof message.accountChallenge === 'string') requestAccountIdentity(message.accountChallenge);
           if (message.listenTogether === 2) state.listenTogetherSupported = true;
           if (message.roomActions === 1) state.roomActionsSupported = true;
           const directory = record(message.roomDirectory);
@@ -1091,9 +1110,8 @@ export function createMultiplayerRoom(ports: MultiplayerRoomPorts) {
       }
     });
     next.addEventListener('close', (event) => {
-      accountRequestController.abort();
-      if (accountRetryTimer !== null) cancel(accountRetryTimer);
       if (socket !== next || !current(ownedEpoch)) return;
+      cancelRoomIdentity();
       const wasConnected = state.connected;
       ports.network.reset(true);
       socket = null;
