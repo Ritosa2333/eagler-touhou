@@ -9,6 +9,15 @@
 namespace eagler::pc98 {
 
 class Room;
+struct Input;
+
+// Native multiplayer can intercept the prompt before gameplay translates
+// a key or touch into a local action. Local runs have no room controls.
+struct RoomControls {
+    virtual void CancelInput()=0;
+    virtual bool Pointer(SDL_Window*,const SDL_Event&)=0;
+    virtual void Filter(Input&)=0;
+};
 
 struct Options {
     Room* room=nullptr;
@@ -17,6 +26,7 @@ struct Options {
     std::filesystem::path content, archive, save;
     std::string touchConfig, fonts, language = "ja";
     bool fullscreen = false, vsync = true, music = true, alwaysHitbox = false;
+    RoomControls* roomControls=nullptr;
 };
 bool ParseOptions(Options&, int argc, char** argv);
 void ResolvePaths(Options&, const char* game);

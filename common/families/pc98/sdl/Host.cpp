@@ -178,6 +178,7 @@ void Run(Game& game, const Options& options, Display display) {
         devices.input.keys.reset();
         devices.pressed.reset();
         game.Cancel();
+        if (options.roomControls) options.roomControls->CancelInput();
         const bool active = !(background || minimized || focusLost);
         if (focused != active) game.Focus(focused = active);
         if (stream) SDL_ClearAudioStream(stream.get());
@@ -216,6 +217,10 @@ void Run(Game& game, const Options& options, Display display) {
         while (SDL_PollEvent(&event)) {
             const auto source = eagler::input::InputWindowID(event);
             if (source && source != id) continue;
+            if (options.roomControls) {
+                if (event.type == SDL_EVENT_FINGER_CANCELED) options.roomControls->CancelInput();
+                if (options.roomControls->Pointer(window.get(),event)) continue;
+            }
 #ifdef EAGLER_NATIVE_TOUCH
             if (eagler::touch::ProcessEvent(event, [](int type, int index, float x, float y) {
                 active->Pointer(type, index, x, y);
@@ -263,7 +268,9 @@ void Run(Game& game, const Options& options, Display display) {
         if (!due) { SDL_Delay(1); continue; }
         elapsed = SingleFrameRemainingTime(elapsed, delta, display.interval, 0, due, false);
         Audio audio;
-        if (!game.Advance(devices.Sample(), audio)) return;
+        auto input = devices.Sample();
+        if (options.roomControls) options.roomControls->Filter(input);
+        if (!game.Advance(input, audio)) return;
         if (stream && audio.bytes) {
             if (SDL_GetAudioStreamQueued(stream.get()) > SDL_AUDIO_FRAMESIZE(display.audio) * display.audio.freq / 3)
                 SDL_ClearAudioStream(stream.get());
