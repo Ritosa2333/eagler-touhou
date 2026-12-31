@@ -87,6 +87,7 @@ export function packageEagler({
   const shellFiles = Object.fromEntries(runtimeNames.map(name => [name, readFileSync(resolve(shellRoot, name))]));
   let shellSource=renderLocalReplayShell(shellFiles['shell.mjs'].toString('utf8'),resolve(shellRoot,'shell.mjs'));
   shellFiles['runtime-inbox.mjs'] = readFileSync(resolve(commonRoot, 'browser/runtime-inbox.mjs'));
+  shellFiles['webgl-presentation.mjs'] = readFileSync(resolve(commonRoot, 'browser/webgl-presentation.mjs'));
   shellFiles['save-sync.mjs']=readFileSync(resolve(commonRoot,'browser/save-sync.mjs'));
   if(multiplayer){
     shellSource=shellSource.replace('/*TH10_ROOM_HUD*/null',"(await import('./room-hud-bridge.mjs')).createRoomHudBridge");
