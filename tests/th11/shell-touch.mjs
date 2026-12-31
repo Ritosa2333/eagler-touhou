@@ -454,6 +454,21 @@ for (const port of ['th11','th11-mp']) {
     send({action:'cancel'});
     send({type:'down'});
     send({type:'up'});
-    assert.deepEqual(calls,[[0,14],['cancel'],[0,14],['cancel'],[0,14],[2,14]]);
+    send({type:'cancel',id:2**32+14});
+    send({type:'cancel',id:undefined});
+    assert.deepEqual(calls,[[0,14],[3,14],[0,14],[3,14],[0,14],[2,14],['cancel']]);
   });
 }
+
+test('TH11 room accepts single-contact cancellation only for the active browser controls',async()=>{
+  const h=await harness();await h.start();
+  h.calls.length=0;
+  await h.request({command:'touch-cancel',id:-41});
+  await h.request({command:'touch-cancel',id:2**32-41});
+  assert.deepEqual(h.calls,[['touch',3,-41,0,0]]);
+  h.core.eagler_touch_configured=()=>1;
+  await h.request({command:'touch-cancel',id:-42});
+  assert.equal(count(h,'touch'),1);
+  await h.request({command:'touch-cancel'});
+  assert.equal(count(h,'cancel'),1);
+});
