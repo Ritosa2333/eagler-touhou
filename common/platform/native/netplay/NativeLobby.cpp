@@ -292,19 +292,21 @@ struct NativeLobby::State {
                     const auto key = message.value("accountChallenge", std::string{});
                     if (!key.empty() && key.size() <= 1024) challenge = key;
                 }
-                if (message.contains("room") && message["room"].is_object()) {
-                    view["room"] = std::move(message["room"]);
-                    view["status"] = "";
-                }
+                auto& snapshot = view["room"];
+                snapshot = std::move(message["room"]);
+                view["status"] = "";
                 if (type == "state" && (autoPlayer || autoWatch)) {
                     if (autoPlayer) send(room, {{"type", "take-seat"}, {"seat", 0}, {"loadout", 0}, {"nativeRuntime", true}});
                     else send(room, {{"type", "spectate"}});
                     autoPlayer = autoWatch = false;
                 }
-                if ((type == "start" || type == "spectator-start") && message.contains("serial")) {
-                    view["start"] = {{"serial", message["serial"]}, {"spectator", type == "spectator-start"}};
-                } else if (type == "state" && view["room"].is_object() && view["room"].value("phase", std::string{}) == "starting") {
-                    view["start"] = {{"serial", view["room"].value("startSerial", 0u)}, {"spectator", false}};
+                const auto& serial = snapshot.at("startSerial");
+                const auto phase = snapshot.value("phase", std::string{});
+                if (phase != "lobby" && (type != "state" || phase == "starting")) {
+                    view["start"] = {{"serial",serial},{"spectator",type == "spectator-start"}};
+                } else if (phase == "lobby" || (view.contains("start") && view["start"]["serial"] != serial)) {
+                    // Keep an unconsumed start while this run enters gameplay.
+                    view.erase("start");
                 }
             } else if (type == "chat-status") {
                 view["registered"] = message.value("registered", false);

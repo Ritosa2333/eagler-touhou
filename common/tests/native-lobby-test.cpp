@@ -136,6 +136,20 @@ void verifyRoomHandoff(bool scoped) {
             throw std::runtime_error("old state or mismatched start displaced the new round");
         if (result["chat"].size() != 1 || result["chat"][0]["serial"] != 8 || chats != 1)
             throw std::runtime_error("wrong round for chat after restart");
+        const auto update = [&](const char* phase, unsigned serial, bool expectStart) {
+            adopted->send(Json{{"type","state"},{"room",{{"phase",phase},{"startSerial",serial}}}}.dump());
+            wait([&] {
+                result = game->TakeSnapshot();
+                return result.is_object() && result["room"]["phase"] == phase &&
+                       result["room"]["startSerial"] == serial;
+            },"missing room transition");
+            if (result.contains("start") != expectStart)
+                throw std::runtime_error("start outlived its run or disappeared during startup");
+        };
+        update("running",8,true);
+        update("running",9,false);
+        update("starting",10,true);
+        update("lobby",10,false);
         adopted->close();
         wait([&] { return closed == 1; },"game did not learn its room connection closed");
     }
