@@ -81,7 +81,8 @@ struct NativeRoomTransport::Impl::Rtc final : Impl
     std::string initialRelayRoute;
     bool adaptiveActive = false;
     bool replacementRequested = false;
-    bool waitForRetry = false, failureReported = false, interruptedReplacement = false;
+    bool waitForRetry = false, failureReported = false;
+    bool waitForReconnect = false, interruptedReplacement = false;
     unsigned generation = 0;
     IceTraffic outgoingIce, incomingIce;
     Clock::time_point iceStarted{}, firstRemoteSdp{}, firstLocalSdp{};
@@ -189,6 +190,9 @@ struct NativeRoomTransport::Impl::Rtc final : Impl
 
     void receiveRtc(const Json &message, const std::string &type, const std::atomic_bool *cancelled)
     {
+        // A restored socket must wait for the relay's next generation. Old
+        // setup messages cannot bring back the interrupted data path.
+        if (interruptedReplacement && type != "rtc-replacing" && type != "rtc-replace-failed") return;
         if (type == "peers") {
             if (route && message.value("route", Json(nullptr)) != "rtc") {
                 error = "The room no longer owns this WebRTC connection";
@@ -283,6 +287,10 @@ struct NativeRoomTransport::Impl::Rtc final : Impl
             replacing = true;
             replacementRequested = failureReported = interruptedReplacement = false;
             waitForRetry = waitOnInputLoss && message.value("rtcWait", false);
+            waitForReconnect = waitForRetry && count == 3 && message.contains("rtcWaitReconnect") &&
+                               message["rtcWaitReconnect"] == true;
+            nextSignalAttempt = {};
+            signalRetry = std::chrono::milliseconds(500);
             ready = false;
             deadline = Clock::now() + std::chrono::seconds(17);
             std::fprintf(stderr, "Replacing WebRTC transport (generation %u)\n", generation);
@@ -328,11 +336,21 @@ struct NativeRoomTransport::Impl::Rtc final : Impl
     void pumpRoute() override
     {
         auto &state = *this;
-        // A suspended player may lose the signal carrying a confirmed
-        // departure while replacing the data path. Give the relay one
-        // chance to repeat it. A socket close alone is still an error.
+        // A suspended player may lose a confirmed departure or interrupt
+        // an unfinished replacement. Only a relay with all three players'
+        // consent can resume an interrupted replacement.
         if (state.replacing && state.waitForRetry && !state.replacementRequested &&
             (state.interruptedReplacement || state.socket->IsClosed())) {
+            if (state.waitForReconnect) {
+                if (!state.interruptedReplacement) {
+                    state.interruptedReplacement = true;
+                    state.ready = false;
+                    state.retireTransport(std::move(state.transport), std::move(state.adaptive));
+                }
+                state.reconnectSignal();
+                return;
+            }
+            // Earlier relays only repeat an already confirmed departure.
             if (!state.interruptedReplacement) {
                 state.interruptedReplacement = true;
                 state.deadline = Clock::now() + std::chrono::seconds(1);
@@ -373,6 +391,7 @@ struct NativeRoomTransport::Impl::Rtc final : Impl
                 else {
                     ready["rtcReplace"] = state.count == 2 || (state.count == 3 && state.waitOnInputLoss);
                     if (state.waitOnInputLoss) ready["rtcWait"] = true;
+                    if (state.waitOnInputLoss && state.count == 3) ready["rtcWaitReconnect"] = true;
                     if (state.adaptiveSwarm && state.adaptive && !state.preferTurn) ready["rtcRouteSurvey"] = true;
                 }
                 if (state.localSwarm) {

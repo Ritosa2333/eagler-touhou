@@ -424,6 +424,8 @@ void NativeRoomTransport::Connect(const std::string &signalUrl, std::string tag,
                              capabilities.manualRouteConfirmation, url);
     next->singleOrderedChannel = capabilities.singleOrderedChannel;
     next->waitOnInputLoss = capabilities.waitOnInputLoss;
+    if (playerCount == 3 && capabilities.waitOnInputLoss)
+        url += url.find('?') == std::string::npos ? "?rtcWaitReconnect=1" : "&rtcWaitReconnect=1";
     next->signalUrl = std::move(url);
     next->nativeUdpCapable = nativeUdp;
     next->service = std::move(service);
