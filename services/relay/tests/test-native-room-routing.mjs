@@ -732,7 +732,9 @@ try {
 
   // Three-player recovery requires a full native mesh and unanimous opt-in.
   // Even a capable pair must not announce replacement to its legacy third seat.
-  for (const [index, mode] of ['interactive','mixed','legacy','no-wait'].entries()) {
+  const meshCases = ['interactive','mixed','legacy','no-wait','old-retry','closed','released','abandon','retire'];
+  for (const [index, mode] of meshCases.entries()) {
+    const replacement = !['mixed','legacy','no-wait'].includes(mode);
     const room = 'room=th08mp-853' + index + '&players=3';
     const seats = [0,1,2];
     const network = seats.map(seat => '203.0.113.' + (60 + 3 * index + seat));
@@ -751,22 +753,61 @@ try {
     await until(() => lobby[0].state()?.seats.every(seat => seat?.ready));
     lobby[0].send({type:'start'});
     await until(() => lobby.every(peer => peer.received.some(m => m.type === 'start')));
-    const signal = await Promise.all(seats.map(seat =>
-      open(seat,'&run=1&signal=1&player=' + seat + '&runtimeGeneration=' + generation,addresses[seat])));
+    const connectSignal = seat =>
+      open(seat,'&run=1&signal=1&rtcWaitReconnect=1&player=' + seat + '&runtimeGeneration=' + generation,
+        mode === 'interactive' ? addresses[seat] : network[seat]);
+    const signal = await Promise.all(seats.map(connectSignal));
     for (const [seat,peer] of signal.entries()) {
       const peers = await until(() => peer.received.find(m => m.type === 'peers'));
       assert.equal(peers.nat4Observers,undefined);
       peer.send({type:'rtc-ready',rtcReplace:seat !== 2 || mode !== 'legacy',
-        rtcWait:seat !== 2 || mode === 'interactive' || mode === 'mixed'});
+        rtcWait:seat !== 2 || mode !== 'no-wait', rtcWaitReconnect:seat !== 2 || mode !== 'old-retry'});
     }
     const received = (type,gen) => signal.every(peer => peer.received.some(m =>
       m.type === type && (gen === undefined || m.generation === gen)));
     await until(() => received('route'));
     for (const peer of signal) {
       assert.equal(peer.received.find(m => m.type === 'route').mode,'rtc');
-      assert.equal(peer.received.some(m => m.type === 'rtc-replace-capable'),mode === 'interactive');
+      assert.equal(peer.received.some(m => m.type === 'rtc-replace-capable'), replacement);
     }
     signal[1].send({type:'rtc-replace-request',generation:0});
+    if (replacement && mode !== 'interactive') {
+      await until(() => received('rtc-replace',1));
+      const offer = signal[0].received.find(m => m.type === 'rtc-replacing');
+      assert.equal(offer.rtcWaitReconnect, mode === 'old-retry' ? undefined : true);
+      const closed = once(signal[2].ws, 'close');
+      if (mode === 'closed') signal[2].ws.close(1000);
+      else signal[2].ws.terminate();
+      await closed;
+      if (mode === 'retire') {
+        for (const {ws} of [...signal,...lobby]) ws.terminate();
+        await delay(1250);
+        const stale = await connectSignal(2);
+        await until(() => stale.received.some(m => m.type === 'route-error'));
+        assert.equal(stale.received.length,1);
+        const fresh = await open(0,'&lobby=mesh_client_' + index + '_0&intent=create');
+        await until(() => fresh.state());
+        assert.notEqual(fresh.state().roomInstance, lobby[0].state().roomInstance);
+        assert.equal(fresh.state().startSerial,0);
+        fresh.ws.terminate();
+      } else if (mode === 'abandon') {
+        lobby[1].send({type:'run-abandon',roomInstance:lobby[1].state().roomInstance,serial:1,id:'confirm'});
+        await until(() => lobby[1].received.some(m => m.type === 'run-abandon-result' && m.ok));
+        const late = await connectSignal(2);
+        await until(() => late.received.some(m => m.type === 'peer-disconnected' && m.from === 1));
+        assert.ok(!late.received.some(m => m.type === 'rtc-replacing'));
+      } else {
+        if (mode === 'released') lobby[2].ws.close(1000, 'leave room');
+        await until(() => signal[0].received.some(m => m.type === 'rtc-replace-failed'));
+        if (mode === 'released') {
+          const expired = await connectSignal(2);
+          await until(() => expired.received.some(m => m.type === 'route-error'));
+          assert.equal(expired.received.length,1);
+        }
+      }
+      for (const {ws} of [...signal,...lobby]) ws.terminate();
+      continue;
+    }
     if (mode === 'interactive') {
       await until(() => received('rtc-replace',1));
       for (const peer of signal) {
@@ -789,6 +830,52 @@ try {
       assert.ok(signal.every(peer => !peer.received.some(m => m.type === 'rtc-replaced')));
       signal[2].send({type:'rtc-ready',generation:2});
       await until(() => received('rtc-replaced',2));
+      assert.ok(lobby.every(peer => peer.state().phase === 'running' && peer.state().startSerial === 1));
+      // A transient signaling loss must not end an opted-in mesh halfway
+      // through replacement. Retire the partial barrier with its old socket.
+      signal[0].send({type:'rtc-replace-request',generation:2});
+      await until(() => received('rtc-replace',3));
+      signal[2].send({type:'rtc-ready',generation:3});
+      const closed = once(signal[2].ws, 'close');
+      signal[2].ws.terminate();
+      await closed;
+      await delay(100);
+      assert.equal(signal[0].received.some(m => m.type === 'rtc-replace-failed'), false,
+        'a dropped signaling socket is not a deliberate exit');
+      signal[2] = await connectSignal(2);
+      await until(() => received('rtc-replace',4));
+      signal[0].send({type:'rtc-ready',generation:4});
+      signal[1].send({type:'rtc-ready',generation:4});
+      signal[2].send({type:'rtc-ready',generation:3});
+      await delay(50);
+      assert.ok(signal.every(peer => !peer.received.some(m => m.type === 'rtc-replaced' && m.generation > 2)));
+      signal[2].send({type:'rtc-ready',generation:4});
+      await until(() => received('rtc-replaced',4));
+      // Even a simultaneous outage longer than the 1 s lobby grace period
+      // belongs to the same game while the three lobby seats are still live.
+      signal[0].send({type:'rtc-replace-request',generation:4});
+      await until(() => received('rtc-replace',5));
+      for (const peer of signal) peer.ws.terminate();
+      await delay(1250);
+      for (const seat of seats) signal[seat] = await connectSignal(seat);
+      await until(() => received('rtc-replace',6));
+      for (const peer of signal) {
+        assert.deepEqual(peer.received.filter(m => m.type === 'rtc-replacing').map(m => m.generation), [5,6]);
+        assert.equal(peer.received.some(m => m.type === 'peers'), false);
+        peer.send({type:'rtc-ready',generation:6});
+      }
+      await until(() => received('rtc-replaced',6));
+      // A replacement socket can reach the server before the old one
+      // reports its network loss. It cannot inherit the old ready vote.
+      signal[0].send({type:'rtc-replace-request',generation:6});
+      await until(() => received('rtc-replace',7));
+      signal[2].send({type:'rtc-ready',generation:7});
+      signal[2] = await connectSignal(2);
+      await until(() => signal[2].received.length);
+      assert.equal(signal[2].received[0].type,'rtc-replacing');
+      await until(() => received('rtc-replace',8));
+      for (const peer of signal) peer.send({type:'rtc-ready',generation:8});
+      await until(() => received('rtc-replaced',8));
       assert.ok(lobby.every(peer => peer.state().phase === 'running' && peer.state().startSerial === 1));
     }
     signal[1].send({type:'peer-disconnected'});
