@@ -208,7 +208,7 @@ export declare const PRODUCT_GAMES: Readonly<{
                 character: 1;
                 shot: 1;
             }>)[];
-            peerTransportGlobal: "__th06PeerTransport";
+            peerTransportGlobal: "__th06PeerTransport"; waitOnInputLoss: true;
             spectator: true;
             titleRoomEntry: false;
         }>;
@@ -307,7 +307,7 @@ export declare const PRODUCT_GAMES: Readonly<{
                 character: 2;
                 shot: 1;
             }>)[];
-            peerTransportGlobal: "__th07PeerTransport";
+            peerTransportGlobal: "__th07PeerTransport"; waitOnInputLoss: true;
             spectator: true;
             titleRoomEntry: false;
         }>;

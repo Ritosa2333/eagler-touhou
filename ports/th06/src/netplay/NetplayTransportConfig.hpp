@@ -5,5 +5,5 @@
 namespace Netplay::TransportConfig {
 inline constexpr char Tag[] = "th06";
 inline constexpr TransportProfile Profile{Tag, "th06", "th6",
-    {false, false}};
+    RoomCapabilities::InteractiveRtc()};
 }

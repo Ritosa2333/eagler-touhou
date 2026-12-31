@@ -1,3 +1,4 @@
+// NATIVE_ROOM_STALL=1 tests RTC recovery and a deliberate exit via the waiting HUD.
 // Set EAGLER_ROOM_SPECTATOR=1 to add a third process joining an active match.
 // EAGLER_ROOM_EXIT_SEAT=0 asks the host to leave first. The default is the guest.
 // node tests/runtime/callback-room.mjs /path/to/installed/bin/th07-mp /path/to/th07.dat
@@ -39,16 +40,20 @@ try {
     rmSync(work, {recursive: true, force: true});
 }
 
+const stageFailures = [];
 await nativeRoom({
     game, runtime: game + 'mp', exitSeat: Number(process.env.EAGLER_ROOM_EXIT_SEAT ?? 1),
+    inputStall: process.env.NATIVE_ROOM_STALL === '1', stallRoute: 'rtc',
     setup: () => ({env: {EAGLER_CALLBACK_ROOM_TRACE: '1'}}),
     spectatorProgress: process.env.EAGLER_ROOM_SPECTATOR==='1' ? line => {
         const match = /^CALLBACK_ROOM_PLAYBACK (\d+)$/.exec(line);
         if (match) return Number(match[1]);
     } : undefined,
     progress(line) {
+        if (line.startsWith('netplay lan stage: FAIL ')) stageFailures.push(line);
         const match = /^CALLBACK_ROOM_FRAME (\d+) (\d+)$/.exec(line);
         if (match && Number(match[2]) !== 0xffffffff)
             return Math.min(Number(match[1]), Number(match[2]));
     },
 });
+assert.deepEqual(stageFailures, [], 'A clean process exit must not hide a failed netplay stage');
