@@ -116,6 +116,7 @@ void roomShortcuts() {
             assert(keys.RoomShortcut(e, test.managed, read, command) == consumed);
             if (!consumed) keys.Handle(e);
             assert(command == (consumed ? key : SDL_SCANCODE_UNKNOWN));
+            assert(keys.MappedScancode(key) == (consumed ? SDL_SCANCODE_UNKNOWN : SDL_SCANCODE_Z));
             assert(keys.Sample(physical, true)[SDL_SCANCODE_Z] == !consumed);
             command = SDL_SCANCODE_UNKNOWN;
             e.key.repeat = true;

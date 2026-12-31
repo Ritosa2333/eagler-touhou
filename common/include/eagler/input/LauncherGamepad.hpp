@@ -110,7 +110,7 @@ class LauncherGamepads {
     };
 
     std::array<Seat,2> seats_{};
-    bool enabled_;
+    bool enabled_, menu_ = false;
 
 public:
     LauncherGamepads(const char* first, const char* second)
@@ -133,6 +133,7 @@ public:
     }
 
     void Close() {
+        menu_ = false;
         for (auto& seat : seats_) seat.Remove(0);
     }
 
@@ -148,7 +149,7 @@ public:
     // Titles with their own bindings supply the active state after applying
     // their dead zones. Each slot must return to neutral independently.
     bool AcceptJoystick(SDL_JoystickID id, bool active, bool allowed, unsigned index = 0) {
-        if (enabled_ || !id || index >= seats_.size()) return false;
+        if (menu_ || enabled_ || !id || index >= seats_.size()) return false;
         auto& seat = seats_[index];
         if (seat.joystick != id) {
             seat.joystick = id;
@@ -157,10 +158,26 @@ public:
         return seat.Accept(active, allowed);
     }
 
+    // Both handoffs require neutral, even if the game skipped all physical
+    // samples during a network stall. A menu uses only the mapped first pad.
+    void CaptureMenu(bool capture) {
+        if (menu_ == capture) return;
+        menu_ = capture;
+        for (auto& seat : seats_) seat.blocked = true;
+    }
+
+    int MenuButtons(bool focused = GameWindowHasFocus()) {
+        return menu_ && enabled_ ? ReadButtons(seats_[0],focused) : 0;
+    }
+
     int Sample(unsigned index, bool allowed) {
         if (!enabled_) return -1;
-        if (index >= seats_.size()) return 0;
-        auto& seat = seats_[index];
+        if (menu_ || index >= seats_.size()) return 0;
+        return ReadButtons(seats_[index],allowed);
+    }
+
+private:
+    static int ReadButtons(Seat& seat, bool allowed) {
         if (!allowed || !seat.device || !SDL_GamepadConnected(seat.device)) {
             seat.blocked = true;
             return 0;
