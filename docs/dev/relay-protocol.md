@@ -38,6 +38,7 @@
 | `start` | 协商 `inputDelay`、`adonisMode`、`inputDelayAuto`、`predictionReserve` 与可选 `predictionLimit` |
 | `quick-chat` | `serial` 和 `phrase` 对应当前局次和短语 |
 | `run-returned` | 通知服务器已交回本局。不能用观众准入是否关闭推断玩家已经交回 |
+| `run-abandon` | 缺输入时，玩家明确确认结束全队本局。带房间实例 `roomInstance`、局号 `serial` 和请求号 `id` |
 
 - `controlMode` 用 `normal` 表示八向移动，`touch` 表示不限向，`cheat` 表示不限速。
 - 版本化的 `runtimeGeneration` 是 64 位小写十六进制字符串。准备时版本冲突会收到 `error`，其中 `code` 为 `runtime-version`。进入已有对局时版本不符则关闭连接，状态码为 1008。见[版本兼容测试](../../services/relay/tests/test-relay-runtime-version.mjs)。
@@ -53,6 +54,14 @@
 - 网页按在线清单核对当前或仍保留的那一代。已确认 A 后发布 B，只要 A 仍可核实，本局就用 A。单机的默认版本不随之回退。原生端从启动器复查本机运行包。
 - 核实期间保留原房和席位。全部通过才分配局次并发出 `start`。一方失败或 60 秒内未收齐确认，双方留在准备室，重新点击准备。改动玩法、取消准备、换席或断开会取消当前请求。晚到的回复不能启动下一局。
 - 核实完成后，如果首个游戏连接还没建立，本机却已无法启动，玩家随当前局的 `run-returned` 发送 `launchFailed: true`。服务端核对本席身份、复核能力与局次，仅在本局仍是 `starting` 且尚未选定线路时撤销本次开局。正常结算仍由各席独立交还。
+
+### 等待输入时结束本局
+
+房间目录以 `roomDirectory.runAbandon` 声明支持。玩家在[等待界面](../play/multiplayer.md#shared-controls)确认后，由游戏持有的房间连接发出请求。请求号为 1 到 64 个英文字母、数字、下划线或短横线。重试沿用同一请求号。等待超时、断线和普通的 `run-returned` 都不产生这个请求。
+
+服务端核对房间实例、局号及开局时该席的成员身份。首个有效请求确定 `room.abandonedBy`（从 0 开始的席号）、结束本局并取消投票和线路重建。服务端向请求方回复 `run-abandon-result`，带原请求的 `id`、`roomInstance`、`serial`、`ok: true` 和首个确认者的 `seat`。其余席由信令 `peer-disconnected` 或同房同局的房间状态获知结果。重连可以补收结果。
+
+原局的传输释放后仍保留这份决定，直到下一次开局。重复请求可取得同一结果。没有收到匹配回执的请求方可以重试，不能把超时当作成功。新局不接受上局的请求和回执。
 
 ### 推把投票
 
@@ -83,7 +92,8 @@ WebSocket 对战回退只适用于 WebRTC 建连失败且未指定初始 ICE 路
 - `EAGLER_NETPLAY_NAT4_PORT_STEPS` 记录实测的 `IPv4=步长`，逗号分隔。固定端口的步长是 0。可用 `EAGLER_NETPLAY_NAT4_OBSERVERS` 配置三个不同的 STUN 地址。收到 `peers.nat4Observers` 后，客户端用 `signal.observer` 标明同一 ICE socket 的映射观测。常规候选直接转发。
 - 双人 WebRTC 且至少一席为原生端时，双方可在 `rtc-ready` 或 `rtc-startup-selected` 中声明 `rtcReplace: true`。三席均为原生端时，每席都要在 `rtc-ready` 中一并声明 `rtcReplace: true` 和 `rtcWait: true` 才能重建。任一席不支持或三席中有网页端，保持原有连接策略。信令短暂中断时，已有游戏通道可继续传输。
 - 需要换连接时，支持重建的一方发送带当前 `generation` 的 `rtc-replace-request`。全席信令到齐后，按 `rtc-replace` 中的新代号逐对重新交换 SDP 和 ICE 候选。全部席位以相同代号上报 `rtc-ready` 后收到 `rtc-replaced`，沿用当前局的输入历史。每次重建等待 15 秒，失败信号为 `rtc-replace-failed`。信令代号、对局序号和运行版本各自独立。
-- 各席在原连接建立时均随 `rtcReplace` 声明 `rtcWait: true`，且仍在本局且信令在线时，服务端在 `rtc-replacing` 和 `rtc-replace` 回传 `rtcWait: true`，在后者更新 ICE 配置。客户端每代最多上报一次重建失败。超时或收到失败后，服务端依次等 1、2、4、8 秒，以后每次等 8 秒，换新代号再试。成功后清除退避。玩家仍可主动退出。旧客户端未协商、重建中信令关闭或席位已退出时不再重试。
+- 各席在原连接建立时均随 `rtcReplace` 声明 `rtcWait: true`，且仍在本局且信令在线时，服务端在 `rtc-replacing` 和 `rtc-replace` 回传 `rtcWait: true`，在后者更新 ICE 配置。客户端每代最多上报一次重建失败。超时或收到失败后，服务端依次等 1、2、4、8 秒，以后每次等 8 秒，换新代号再试。成功后清除退避。玩家仍可主动退出。
+- 三个原生席还可在 `rtc-ready` 中共同声明 `rtcWaitReconnect: true`。服务端在 `rtc-replacing` 中回传该能力。重建中信令异常中断时，保留原局并暂停本代计时，原席信令重新到齐后换新代号重建。信令重连使用 `rtcWaitReconnect=1`。未协商该能力、主动关闭信令或席位已退出时，不按此方式保留。
 
 ## 合作作品旁观
 
