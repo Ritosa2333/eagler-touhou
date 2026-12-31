@@ -181,7 +181,7 @@ for (const selection of [...ordinary, {game: 'th11', variant: 'multiplayer'}]) {
       assert.equal(firstFrames().length, 1);
       if (multiplayer) assert.equal(firstFrames()[0].launchSerial, 19);
     });
-    if (game === 'th08' || game === 'th10') checkKeyboardOwnership(globalThis, window, () => actions);
+    if (game === 'th08' || game === 'th10' || game === 'th20') checkKeyboardOwnership(globalThis, window, () => actions);
     replies.length = actions.length = 0;
     holdSave = true;
     postCommand('save', 'sync');
@@ -245,9 +245,16 @@ for (const game of ['th08', 'th10', 'th11']) {
   });
 }
 
-for (const lostAt of ['none', 'manifest', 'connection']) {
-  test('TH17 rechecks the room display across asynchronous startup, loss=' + lostAt, {timeout: 5000}, async t => {
+for (const [variant, lostAt] of [
+  ['normal', 'none'], ['multiplayer', 'none'], ['multiplayer', 'manifest'], ['multiplayer', 'connection'],
+]) {
+  const multiplayer = variant === 'multiplayer';
+  const name = multiplayer ? 'TH17 rechecks the room display across asynchronous startup, loss=' + lostAt
+    : 'TH17 ordinary shell keeps editor input and shortcuts outside gameplay';
+  test(name, {timeout: 5000}, async t => {
     const {window, parent, location, ready, send} = hostedRuntime('th17');
+    if (!multiplayer) location.searchParams.delete('runtimeVariant');
+    const keys = [];
     location.searchParams.set('managedData', '1');
     const canvas = Object.assign(new EventTarget(), {getContext: () => ({isContextLost: () => false})});
     const document = Object.assign(new EventTarget(), {hidden: false, querySelector: () => canvas});
@@ -272,20 +279,21 @@ for (const lostAt of ['none', 'manifest', 'connection']) {
         HEAPU8: new Uint8Array(1024), HEAPU32: new Uint32Array(256), _malloc: () => 128, _free() {},
         _th17_music_enabled() {}, _th17_always_hitbox() {}, _th17_touch_options() {}, _th17_render_scale() {},
         _th17_initialize: () => 1, _th17_room_preview: () => 1, _th17_loop_stop() {}, _th17_loop_pause() {},
-        _th17_room_open() {
+        _th17_key(_, down) { keys.push(down ? 'down' : 'up'); },
+        _th17_room_open: multiplayer ? () => {
           operations.push('connect');
           if (lostAt === 'connection') queueMicrotask(loseDisplay);
           return 1;
-        },
+        } : undefined,
         _th17_loop_start() { operations.push('start'); },
       }),
     });
     t.mock.method(globalThis, 'setInterval', () => {});
-    const [target] = targets({game: 'th17', variant: 'multiplayer'});
+    const [target] = targets({game: 'th17', variant});
     const shell = new URL('../../' + target.directory + '/web/sdl-runtime/shell.mjs?lost=' + lostAt, import.meta.url);
     const hooks = registerHooks({resolve(name, context, next) {
       if (context.parentURL === shell.href) {
-        if (name === './th17.mjs') return {url: 'data:text/javascript,export default globalThis.makeModule%3B#' + lostAt, shortCircuit: true};
+        if (name === './th17.mjs') return {url: 'data:text/javascript,export default globalThis.makeModule%3B#' + variant + lostAt, shortCircuit: true};
         if (name === './room-hud-bridge.mjs') return {url: 'data:text/javascript,export function createRoomHudBridge(){}', shortCircuit: true};
         if (['./save-sync.mjs', './webgl-presentation.mjs', './direct-input-bridge.mjs', './local-replay-native.mjs', './spectator-playback.mjs'].includes(name))
           return {url: new URL('../../common/browser/' + name, import.meta.url).href, shortCircuit: true};
@@ -296,8 +304,10 @@ for (const lostAt of ['none', 'manifest', 'connection']) {
     await import(shell);
     await ready;
     await send('configure', {music: 'none', options: {}});
-    await send('prepare-room');
+    await send(multiplayer ? 'prepare-room' : 'launch');
     assert.deepEqual(operations.splice(0), ['start']);
+    if (lostAt === 'none') checkKeyboardOwnership(globalThis, window, () => keys);
+    if (!multiplayer) return;
     await send('configure', {music: 'none', options: {
       netplayMode: 'lan', netplayPlayer: 0, netplayPlayerCount: 2, netplaySeed: 1, netplayDifficulty: 0,
       netplayUrl: 'ws://relay.invalid/?room=th17mp-test&run=1', netplayLoadouts: [{character: 0, shot: 0}, {character: 1, shot: 0}],

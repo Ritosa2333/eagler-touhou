@@ -24,17 +24,38 @@ export function shellPaths(game) {
 // must not leave a raw DOWN behind when its UP goes back to the mapper.
 export function checkKeyboardOwnership(target, window, transitions) {
   const {schema, protocol, game, epoch, origin} = target.__eaglerKeyboardInputBridge;
+  const dispatch = (code, down, extra = {}) => window.dispatchEvent(Object.assign(
+    new Event(down ? 'keydown' : 'keyup', {cancelable: true}), {code, key: code, keyCode: 229, ...extra},
+  ));
+  const releaseUnderModifier = () => {
+    for (const modifier of ['altKey', 'metaKey']) {
+      const before = transitions().length;
+      dispatch('KeyZ', true);
+      dispatch('KeyZ', false, {[modifier]: true});
+      assert.deepEqual(transitions().slice(before), ['down', 'up'], 'release a held shot under ' + modifier);
+    }
+  };
+  if (game === 'th17' || game === 'th20') {
+    releaseUnderModifier();
+    const start = transitions().length;
+    dispatch('KeyZ', true, {isComposing: true});
+    dispatch('KeyZ', false);
+    assert.deepEqual(transitions().slice(start), [], 'composition text stays out without a mapper');
+    dispatch('KeyZ', true, {altKey: true});
+    dispatch('KeyZ', false);
+    assert.deepEqual(transitions().slice(start), game === 'th20' ? ['down', 'up'] : [],
+      'only TH20 forwards native Alt combinations without a mapper');
+  }
   target.__eaglerKeyboardMapping = {
     schema, protocol, game, epoch, origin,
     supports: () => true,
     clear: () => [],
     map: (event, down) => down && event.altKey ? null : [{...event, down}],
   };
-  const dispatch = (code, down, extra = {}) => window.dispatchEvent(Object.assign(
-    new Event(down ? 'keydown' : 'keyup', {cancelable: true}), {code, key: code, keyCode: 229, ...extra},
-  ));
   try {
     const start = transitions().length;
+    dispatch('KeyZ', true, {launcherOwnsFocus: true});
+    dispatch('KeyZ', false);
     dispatch('KeyZ', true, {isComposing: true});
     dispatch('KeyZ', false);
     dispatch('ArrowUp', true, {altKey: true});
@@ -43,6 +64,7 @@ export function checkKeyboardOwnership(target, window, transitions) {
     dispatch('ArrowUp', true, {isComposing: true});
     dispatch('ArrowUp', false);
     assert.deepEqual(transitions().slice(start), ['down', 'up'], 'IME-marked arrow presses and releases once');
+    releaseUnderModifier();
   } finally {
     delete target.__eaglerKeyboardMapping;
   }
