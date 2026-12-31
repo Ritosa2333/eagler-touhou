@@ -700,6 +700,7 @@ export const PRODUCT_GAMES = Object.freeze({
         archiveFormat: "THA1-medium",
         touchFunction: Object.freeze({mode:"hold", action:"freeze", label:"Z", key:Object.freeze({code:"KeyZ",key:"z",keyCode:90})}),
         testOnly: true, importOnly: true,
+        thpracRuntime: Object.freeze({session: "native"}),
         scoreLoadouts: Object.freeze(['A1', 'A2', 'B1', 'B2', 'C1', 'C2', 'Extra'].map((label, character) => Object.freeze({character, shot: 0, label}))),
         number: "12.8", title: "妖精大戦争", subtitle: "東方三月精", cardArtwork: "th128.jpg",
         storage: Object.freeze({saveRoot: "/savesth128", scoreFile: "scoreth128.dat", scoreReadOnly: true, configFiles: Object.freeze([])}),
