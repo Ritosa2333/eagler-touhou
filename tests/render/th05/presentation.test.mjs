@@ -1,9 +1,38 @@
+import {readFileSync} from 'node:fs';
+import {runInNewContext} from 'node:vm';
 import {test} from 'node:test';
 import assert from 'node:assert/strict';
 import {targets} from '../../../tools/ports/inputs.mjs';
 
 for (const {directory,variant} of targets({game:'th05',variant:process.env.EAGLER_PORT_CHECK_VARIANT})) {
  const {FrameClock,PresentationClock}=await import('../../../'+directory+'/web/clock.mjs');
+
+ if(variant==='normal')test('th05/normal browser loop batches only acceleration and playback',()=>{
+  // Run the actual callback with counting endpoints. In particular 60 Hz is
+  // normal on the title screen but faster than the 56 Hz stage clock.
+  const source=readFileSync(new URL('../../../'+directory+'/web/shell.mjs',import.meta.url),'utf8');
+  const start=source.indexOf('function frame('),end=source.indexOf('\n}',start);
+  assert.ok(start>=0&&end>start,'missing TH05 frame callback');
+  function run(scene,fps,replay=false){
+   let ticks=0,pumps=0;
+   const context={
+    clock:new FrameClock(),presentation:new PresentationClock(),options:{replayViewer:replay},
+    launched:true,closed:false,firstFrame:true,raf:0,maxGap:0,lastHealth:0,healthFrames:0,
+    document:{hidden:false},requestAnimationFrame(){},fatal(error){throw error;},
+    touch:{tick(){}},audio:{pump(){pumps++;}},
+    module:{_th05_scene:()=>scene,_th05_frame_seconds:()=>1/fps,
+     _th05_tick:()=>++ticks,_th05_present(){},_th05_alive:()=>true},
+    playback:{active:()=>replay,advancing:()=>true,rate:()=>8,tick:()=>ticks++,update(){}}
+   };
+   const frame=runInNewContext(source.slice(start,end+2)+'\nframe',context);
+   function wake(time){const before=ticks;frame(time);assert.equal(pumps,ticks);return ticks-before;}
+   return [0,100,100,100+1000/fps].map(wake);
+  }
+  assert.deepEqual(run(2,60),[0,1,0,1]);
+  assert.deepEqual(run(4,56),[0,1,0,1]);
+  assert.deepEqual(run(4,60),[0,4,0,1]);
+  assert.deepEqual(run(4,56,true),[0,4,4,4]);
+ });
 
  if(variant==='normal')test(`th05/${variant} ordinary play retires missed frames and preserves the next deadline`,()=>{
   for(const fps of [26,56,60]){
