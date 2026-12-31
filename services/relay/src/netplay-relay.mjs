@@ -5,12 +5,11 @@ const pc98StockRoom=id=>/^th0[24]mp-/.test(id);
 const TH075_SPECTATOR_CONTROL = Buffer.from([69, 80, 84, 83, 1]);
 import {Th19SpectatorHistory} from './th19-spectator.mjs';
 import {createRemoteNicknameService} from './account-nickname-source.mjs';
-import {createNicknameService} from './nickname-service.mjs';
+import {createNicknameService} from '../../../common/server/nicknames/nickname-service.mjs';
 import {normalizeRoomName} from '../../../common/contracts/room-name.mjs';
-import {roomAccount} from '../../../common/contracts/account-nickname-ticket.mjs';
-import {createAccountChatSource} from './account-chat-source.mjs';
-import {createCompetitionOutbox} from './competition-outbox.mjs';
-import {createNicknameRequestGuard,nicknameAddressScope} from './nickname-request-guard.mjs';
+import {createRoomChat, normalizeChatText} from './room-chat.mjs';
+import {createAccountServices} from './account-services.mjs';
+import {createNicknameRequestGuard} from '../../../common/server/nicknames/nickname-request-guard.mjs';
 import {normalizePublicNickname} from '../../../common/contracts/public-nickname.mjs';
 import {TH05_INITIAL_STOCK,validTh05InitialSpares,validTh05InitialBombs} from '../../../common/contracts/th05-initial-stock.mjs';
 import {
@@ -47,6 +46,7 @@ import {
   normalizeRelaySignal,
   normalizeMeshData,
   restrictInitialIce,
+  SpectatorHistory,
   clearSpectatorHistory,
   stopSpectatorStream,
   hasPendingSpectators,
@@ -73,8 +73,6 @@ import {
 const nicknameService = process.env.NICKNAME_BRIDGE_SECRET
   ? createRemoteNicknameService()
   : await createNicknameService();
-const ticketKey = process.env.ACCOUNT_RELAY_SECRET;
-if (ticketKey && ticketKey.length < 32) throw Error('Invalid ACCOUNT_RELAY_SECRET');
 const nicknameProfiles = new Map(), nicknameRequests = new Map();
 const allowNicknameRequest = createNicknameRequestGuard();
 function nicknameProfile(member) {
@@ -307,6 +305,7 @@ const spectatorConnectGraceMs = Math.max(
     10,
   ) || 60000,
 );
+const th09SpectatorTimeline = envValue('EAGLER_NETPLAY_TH09_SPECTATOR_TIMELINE', [], '1') === '1';
 const spectatorMaxBufferedBytes = Math.max(
   64 * 1024,
   Number.parseInt(
@@ -342,24 +341,19 @@ function numericRoomCode(id) {
   const code = id.slice(id.indexOf('-') + 1);
   return /^[0-9]{4,8}$/.test(code) && multiplayerPolicyForRoomId(id) ? code : '';
 }
-const accountChat=ticketKey ? createAccountChatSource({onRetract:event=>{
-  for(const room of rooms.values()) {
-    broadcastLobby(room,event);
-    for(const socket of room.lobbyClients.values())if(socket.accountIdentity?.userId===event.authorId)
-      sendLobby(socket,{type:'chat-status',registered:true,authorId:event.authorId,bannedUntil:event.bannedUntil});
-  }
-}}) : null;
-accountChat?.start();
-const competitionOutboxPath = (process.env.EAGLER_NETPLAY_COMPETITION_OUTBOX||process.env.EAGLER_NETPLAY_TH09_OUTBOX);
-const competitionRounds = competitionOutboxPath && accountChat ? createCompetitionOutbox({
-  file: competitionOutboxPath,
-  send: round => round.replay ? accountChat.recordReplay(round) :
-    accountChat.recordRound({...round, requestReplayUpload: !!round.characters && round.players.some(Boolean)}),
+const accounts = createAccountServices({
+  onRetract(event) {
+    for(const room of rooms.values()) {
+      if (room.chat) broadcastLobby(room,room.chat.retract(event));
+      for(const socket of room.lobbyClients.values())if(socket.accountIdentity?.userId===event.authorId)
+        sendLobby(socket,{type:'chat-status',registered:true,authorId:event.authorId,bannedUntil:event.bannedUntil});
+    }
+  },
   onStored({game='th09',players, room: scope, duelId, roundId}, {players: summaries, settlement, replayUpload}) {
     if (!Array.isArray(summaries)) return;
     for (const room of rooms.values()) {
       if(competitionForProduct(room.id)!==game)continue;
-      if (room.chatScope === scope) {
+      if (room.instanceId === scope) {
         if (settlement) broadcastLobby(room, {type:game==='th09'?'th09-rating':'competition-rating', room:room.id,settlement:{...settlement,game}});
         if (replayUpload) {
           const grant={...replayUpload,game};
@@ -394,14 +388,15 @@ const competitionRounds = competitionOutboxPath && accountChat ? createCompetiti
       if (changed) broadcastLobby(room);
     }
   },
-}) : null;
+});
+const {identity, chat, competition} = accounts;
 const replayFileAdmission = {
   maxBytes: SPECTATOR_REPLAY_LIMITS.header + SPECTATOR_REPLAY_LIMITS.chunk,
   messagesPerSecond: 120,
   bytesPerSecond: 4 * 1024 * 1024,
 };
 function announceReplay(room, run, message) {
-  const receipt = accountChat?.replayReceipt(message.receipt,competitionForProduct(room.id));
+  const receipt = competition?.replayReceipt(message.receipt,competitionForProduct(room.id));
   if (!receipt || receipt.duelId !== run.competitionDuel?.id) return;
   const settlement = run.competitionSettlements?.get(receipt.roundId);
   if (!settlement || settlement.replayUploadedAt) return;
@@ -410,15 +405,12 @@ function announceReplay(room, run, message) {
   broadcastLobby(room, {type:competitionForProduct(room.id)==='th09'?'th09-rating':'competition-rating',room:room.id,settlement:{...completed,game:competitionForProduct(room.id)}});
 }
 function roundRecorder(room, run) {
-  return competitionRounds && (round => {
-    const report = {...round,game:competitionForProduct(room.id), finishedAt: Date.now(), room: room.chatScope, rated: run.competitionRated !== false};
-    competitionRounds.enqueue(report);
+  return competition && (round => {
+    const report = {...round,game:competitionForProduct(room.id), finishedAt: Date.now(), room: room.instanceId, rated: run.competitionRated !== false};
+    competition.enqueue(report);
   });
 }
-process.once('exit', () => {
-  competitionRounds?.close();
-  accountChat?.close();
-});
+process.once('exit', () => accounts.close?.());
 const roomStatusServer = process.env.EAGLER_NETPLAY_STATUS_PORT
   ? startRoomStatus(rooms, Number(process.env.EAGLER_NETPLAY_STATUS_PORT)) : null;
 roomStatusServer?.on('error', error => {
@@ -515,11 +507,12 @@ function rejectRoomCreation(socket) {
   socket.close(4008, 'room creation limit');
 }
 
-function newRoom(id, chatScope = 'room-' + randomUUID()) {
+function newRoom(id, previous) {
   const multiplayer = multiplayerPolicyForRoomId(id);
   return {
     id,
-    chatScope,
+    instanceId: previous?.instanceId ?? 'room-' + randomUUID(),
+    chat: previous?.chat ?? (chat && createRoomChat()),
     th15: id.startsWith("th15mp-"),
     createdAt: Date.now(),
     lastActivityAt: Date.now(),
@@ -601,7 +594,7 @@ function getRun(room, runId) {
       admittedSpectators: new Set(),
       claimedSpectators: new Set(),
       spectatorClients: new Map(),
-      spectatorHistory: [],
+      spectatorHistory: new SpectatorHistory(),
       spectatorHistoryBytes: 0,
       spectatorGraceTimer: null,
       spectatorAdmissionOpen: false,
@@ -652,7 +645,7 @@ function maybeDeleteRun(room, runId, run) {
 function startSpectatorGrace(roomId, room, runId, run) {
   if (run.spectatorGraceTimer) clearTimeout(run.spectatorGraceTimer);
   run.spectatorTimeline =
-    roomId.startsWith('th19mp-') || process.env.EAGLER_NETPLAY_TH09_SPECTATOR_TIMELINE === '1' && roomId.startsWith('th09mp-');
+    roomId.startsWith('th19mp-') || th09SpectatorTimeline && roomId.startsWith('th09mp-');
   run.spectatorAdmissionOpen = true;
   run.onSpectatorAvailabilityChange = run.spectatorTimeline ? () => roomDirectory.changed() : null;
   clearSpectatorHistory(run);
@@ -817,9 +810,10 @@ function beginCooperativeSpectatorSession(roomId, runId, room, run, message) {
   if(match){run.spectatorPc98=null;run.spectatorSelection=null;}
   run.spectatorNativeReplay = new SpectatorReplayTransfer(message.session);
   run.spectatorStages = null; run.spectatorStageTiming = null;
-  run.spectatorHistory = []; run.spectatorHistoryBytes = 0;
+  run.spectatorHistory = new SpectatorHistory(); run.spectatorHistoryBytes = 0;
   run.spectatorComplete = run.spectatorStopped = run.spectatorHostStopped = run.spectatorHistoryUnavailable = false;
-  run.spectatorTimeline = true; run.spectatorAdmissionOpen = false;
+  run.spectatorTimeline = true;
+  run.spectatorAdmissionOpen = roomId.startsWith('th16mp-');
   if (run.spectatorGraceTimer) clearTimeout(run.spectatorGraceTimer);
   run.spectatorGraceTimer = null;
   for (const socket of run.spectatorClients.values()) {
@@ -894,10 +888,10 @@ function acceptCooperativeSpectatorPayload(roomId, runId, room, run, payload) {
       }
       else if (kind === 'checkpoint') {
         // Retain every intervening stage for a viewer still downloading its
-        // first prefix. Jumping to the newest array would leave an input gap.
+        // first prefix. Jumping to the newest stage would leave an input gap.
         const queue = target.spectatorQueuedStages ||= [];
         queue.push(stream.history);
-        if (queue.length > 32 || queue.reduce((sum, rows) => sum + rows.reduce((n, row) => n + row.length, 0), 0) > 16 * 1024 * 1024)
+        if (queue.length > 32 || queue.reduce((sum, history) => sum + history.byteLength, 0) > 16 * 1024 * 1024)
           target.close(1013, 'spectator stage history too slow');
       }
     if (first || stream.ended || kind === 'segment-end' || kind === 'checkpoint') { broadcastLobby(room); roomDirectory.changed(); }
@@ -1594,7 +1588,7 @@ async function handleSignalConnection(socket, roomId, runId, player, playerCount
         ...(grant ? {swarmGrant:grant} : {}),
         ...(observeStun ? {nat4Observers} : {}),
         ...(run.rtcReplacementClients.size === 2 ? {rtcReplace:true} : {}),
-        ...(roomId.startsWith('th09mp-') && run.memberIds ? {th09MatchReport:true, th09ReplayUpload:!!competitionRounds} : {}),
+        ...(roomId.startsWith('th09mp-') && run.memberIds ? {th09MatchReport:true, th09ReplayUpload:!!competition} : {}),
       });
     }
     for (const target of announced) sendSignal(target, {type:'peer-join', player});
@@ -1847,7 +1841,7 @@ function lobbySnapshot(room) {
     }} : {}),
     spectators,
     spectatorCount: spectators.length,
-    ...((process.env.EAGLER_NETPLAY_TH09_SPECTATOR_TIMELINE === '1' && room.id.startsWith('th09mp-')) ||
+    ...((th09SpectatorTimeline && room.id.startsWith('th09mp-')) ||
         room.runs.get(String(room.lobby.startSerial))?.spectatorStages ||
         room.runs.get(String(room.lobby.startSerial))?.spectatorPc98 ||
         (room.id.startsWith('th075mp-') && room.runs.get(String(room.lobby.startSerial))?.spectatorTimeline)
@@ -1994,7 +1988,7 @@ function switchLobbyProduct(room, product) {
   if (!code || typeof product !== 'string' || !multiplayerConfigForProduct(product)) return false;
   const targetId = `${product}-${code}`;
   if (rooms.has(targetId) || !abuseGuard.moveRoom(room.id, targetId)) return false;
-  const next = newRoom(targetId, room.chatScope);
+  const next = newRoom(targetId, room);
   const previous = room.lobby;
   next.lobby.visibility = previous.visibility;
   next.lobby.roomName = previous.roomName;
@@ -2091,7 +2085,7 @@ function handleLobbyConnection(socket, roomId, clientId, memberId, intent, initi
     return;
   }
   if (!roomDirectory.admit(socket, roomId, clientId, memberId)) return;
-  if (ticketKey) socket.accountChallenge = randomUUID();
+  if (identity) socket.accountChallenge = identity.challenge();
   if (nicknameService) void nicknameService.current(memberId).then(profile=>publishNickname(memberId,nicknameRequests.has(memberId) ? {...profile,status:'reviewing'} : profile)).catch(()=>sendLobby(socket,{type:'nickname-status',...nicknameProfile(memberId),status:'unavailable'}));
   const room = getRoom(roomId, socket);
   if (!room) return;
@@ -2162,11 +2156,13 @@ function handleLobbyConnection(socket, roomId, clientId, memberId, intent, initi
       })),
     },
   });
-  void accountChat?.history(room.chatScope).then(history=>{
-    if (room.lobbyClients.get(clientId)!==socket) return;
-    const entries = history.entries.map(message=>({...message,room:room.id}));
-    sendLobby(socket,{type:'chat-history',...history,room:room.id,entries});
-  }).catch(()=>{});
+  if (room.chat) sendLobby(socket, room.chat.history(room));
+  if (competition && competitionForProduct(room.id)) {
+    void competition.history(room.instanceId).then(({ratings}) => {
+      if (room.lobbyClients.get(clientId) === socket && ratings?.length)
+        sendLobby(socket, {type:'competition-history', room:room.id, ratings});
+    }).catch(() => {});
+  }
   listenTogether?.sync(room, clientId);
   if (pendingDisconnect || resumingSeat) broadcastLobby(room);
   let probeBudget = 0,
@@ -2427,8 +2423,8 @@ function handleLobbyConnection(socket, roomId, clientId, memberId, intent, initi
       return;
     }
 
-    if (message.type === 'account-nickname' && accountChat) {
-      const account = roomAccount(ticketKey,socket.accountChallenge,message.ticket);
+    if (message.type === 'account-nickname' && identity) {
+      const account = identity.verify(socket.accountChallenge, message.ticket);
       if (!account) return;
       const {name} = account;
       socket.accountChallenge = null;
@@ -2438,7 +2434,7 @@ function handleLobbyConnection(socket, roomId, clientId, memberId, intent, initi
       if (seat >= 0) room.lobby.seats[seat].name = name;
       if (room.lobby.spectators.has(clientId)) room.lobby.spectators.set(clientId,name);
       sendLobby(socket,{type:'nickname-status',name,status:'approved',registered:true});
-      if(account.userId && account.sessionId)void accountChat.status(account).then(status=>{
+      if (chat && account.userId && account.sessionId) void chat.status(account).then(status=>{
         if(room.lobbyClients.get(clientId)===socket)sendLobby(socket,{type:'chat-status',registered:true,authorId:account.userId,...status});
       }).catch(()=>sendLobby(socket,{type:'chat-status',registered:false}));
       broadcastLobby(room);
@@ -2500,27 +2496,38 @@ function handleLobbyConnection(socket, roomId, clientId, memberId, intent, initi
       for (const peer of peers) sendLobby(peer, {type: 'room-action', action: 'nudge', fromSeat: seat});
       return;
     }
-    if (accountChat && (message.type === 'free-chat' || message.type === 'chat-report')) {
+    if (message.type === 'free-chat' || message.type === 'chat-report') {
       const spectator=seat<0 && room.lobby.spectators.has(clientId),account=socket.accountIdentity;
       const fail=(code,retryAt=0)=>sendLobby(socket,{type:'chat-result',action:message.type,ok:false,code,retryAt});
+      if (!chat) {fail('service-unavailable');return;}
       if(seat<0 && !spectator){fail('not-in-room');return;}
       const reporting=message.type==='chat-report';
       const accountIdentity=account?.userId && account.sessionId ? {userId:account.userId,sessionId:account.sessionId} : null;
       if(!reporting && !accountIdentity){fail('sign-in-required');return;}
-      if(reporting ? !Number.isSafeInteger(message.messageId) || message.messageId<1 || (message.reason !== undefined && (typeof message.reason !== 'string' || !message.reason.trim() || message.reason.trim().length>500))
-        :typeof message.text!=='string' || message.text.length>500 || message.serial!==room.lobby.startSerial){fail('invalid-message');return;}
+      const text = reporting ? undefined : normalizeChatText(message.text);
+      if (reporting ? !Number.isSafeInteger(message.messageId) || message.messageId < 1 ||
+          (message.reason !== undefined && (typeof message.reason !== 'string' || !message.reason.trim() || message.reason.trim().length > 500))
+        : !text || message.serial !== room.lobby.startSerial) {fail('invalid-message');return;}
       const pending=reporting?'pendingChatReport':'pendingChatSend';
       if(socket[pending]){fail(reporting?'report-in-progress':'send-rate-limited');return;}
       socket[pending]=true;
-      const reporter=accountIdentity || {
-        guestKey:'guest:'+createHmac('sha256',ticketKey).update('chat-report-ip:').update(nicknameAddressScope(socket.relayAddress)).digest('hex'),
-        clientId,
-      };
-      const task=reporting?accountChat.report({...reporter,room:room.chatScope,messageId:message.messageId,...(message.reason !== undefined ? {reason:message.reason.trim()} : {})})
-        :accountChat.send({...accountIdentity,room:room.chatScope,clientId,serial:room.lobby.startSerial,seat,spectator,text:message.text});
-      void task.then(result=>{
-        if(!reporting && result && rooms.get(room.id)===room)broadcastLobby(room,{...result,room:room.id});
-        if(room.lobbyClients.get(clientId)===socket)sendLobby(socket,{type:'chat-result',action:message.type,ok:true});
+      const reporter = accountIdentity ?? {clientId};
+      const task = reporting
+        ? chat.report({...reporter, room:room.instanceId, messageId:message.messageId,
+            evidence:room.chat.evidence(message.messageId, reporter), reason:message.reason?.trim()}, socket.relayAddress)
+        : chat.authorize(accountIdentity);
+      void task.then(checkedAt => {
+        if (room.lobbyClients.get(clientId) !== socket || rooms.get(room.id) !== room) return;
+        if (!reporting) {
+          if (room.lobby.startSerial !== message.serial || socket.accountIdentity !== account ||
+              (spectator ? !room.lobby.spectators.has(clientId) : lobbySeatOf(room,clientId) !== seat)) {
+            fail('not-in-room');
+            return;
+          }
+          const entry = room.chat.append(account, {clientId, serial:message.serial, seat, text, createdAt:checkedAt});
+          broadcastLobby(room,{...entry, room:room.id});
+        }
+        sendLobby(socket,{type:'chat-result',action:message.type,ok:true});
       }).catch(error=>{
         if(room.lobbyClients.get(clientId)===socket)fail(error.code || 'service-unavailable',error.retryAt);
       }).finally(()=>{socket[pending]=false;});
@@ -2619,7 +2626,7 @@ function handleLobbyConnection(socket, roomId, clientId, memberId, intent, initi
         (retired?.serial === serial && retired.expiresAt > Date.now() ? retired.run : undefined);
       if (
         (room.lobby.phase === 'running' || run?.competitionDuel) &&
-        (!accountChat || run?.memberIds?.get(clientId) === memberId) &&
+        run?.memberIds?.get(clientId) === memberId &&
         acceptMatchStats(room, run, clientId, message, competitionForProduct(room.id) ? roundRecorder(room, run) : undefined)
       )
         broadcastLobby(room);
@@ -3103,11 +3110,14 @@ function handleSpectatorConnection(socket, roomId, runId, spectatorId, playerCou
   }
   run.claimedSpectators.add(spectatorId);
   run.spectatorClients.set(spectatorId, socket);
+  const inputOnly = roomId.startsWith('th16mp-') && !run.spectatorStages;
   const inSelection=!!run.spectatorSelection;
   socket.spectatorSelectionOnly=inSelection;
   if(inSelection)sendSignal(socket,run.spectatorSelection);
   else{
-    if (run.spectatorSession) sendSignal(socket, run.spectatorSession);
+    if (run.spectatorSession) sendSignal(socket, inputOnly
+      ? {...run.spectatorSession, bootstrapTarget: run.spectatorHistory.length}
+      : run.spectatorSession);
     sendSpectatorReplayFile(socket,run);
   }
   if (run.spectatorTimeline&&!inSelection) {
@@ -3157,25 +3167,32 @@ function handleSpectatorConnection(socket, roomId, runId, spectatorId, playerCou
         if (!history) {socket.close(1011, 'spectator stage history gap'); return;}
         index = 0;
       }
-      const first = history[index];
+      const first = history.at(index);
       if (!first) {
         if (run.spectatorStages && !sendSpectatorPayload(socket, run.spectatorStages.bootstrap(), roomId, runId, spectatorId)) return;
         socket.spectatorReplaying = false;
         return;
       }
-      if (run.spectatorStages || pc98Replay || run.th075Spectator) {
+      if (run.spectatorStages || pc98Replay || run.th075Spectator || inputOnly) {
         // Keep packets individually decodable and yield after a bounded burst,
         // rather than waiting for a timer between every checkpoint chunk.
-        for (let sent = 0; sent < 64 && history[index] && socket.bufferedAmount <= 64 * 1024; ++sent)
-          if(history[index].metadata){sendSignal(socket,history[index++].metadata);}
-          else if (!sendSpectatorPayload(socket, history[index++], roomId, runId, spectatorId)) return;
+        for (let sent = 0; sent < 64 && index < history.length && socket.bufferedAmount <= 64 * 1024; ++sent) {
+          const packet = history.at(index++);
+          if (packet.metadata) sendSignal(socket, packet.metadata);
+          else if (!sendSpectatorPayload(socket, packet, roomId, runId, spectatorId)) return;
+        }
         socket.spectatorReplayTimer = setTimeout(replay, 0);
         return;
       }
       const batch = [first];
       index++;
       if (!run.spectatorPc98 && (first.length === 46 || first.length === 126))
-        while (batch.length < 64 && history[index]?.length === first.length) batch.push(history[index++]);
+        while (batch.length < 64) {
+          const packet = history.at(index);
+          if (packet?.length !== first.length) break;
+          batch.push(packet);
+          ++index;
+        }
       if (!sendSpectatorPayload(socket, Buffer.concat(batch), roomId, runId, spectatorId)) return;
       socket.spectatorReplayTimer = setTimeout(replay, 0);
     };
@@ -3571,7 +3588,8 @@ server.on('connection', (socket, request) => {
         run.spectatorComplete = false;
         // A complete initializer permits bounded per-match history even when
         // the same player connections keep running through native Retry.
-        run.spectatorHistory = run.spectatorTiming ? [run.spectatorTiming] : [];
+        run.spectatorHistory = new SpectatorHistory();
+        if (run.spectatorTiming) run.spectatorHistory.push(run.spectatorTiming);
         run.spectatorHistoryBytes = run.spectatorTiming?.length || 0;
         if (run.spectatorHistoryUnavailable) {
           run.spectatorHistoryUnavailable = false;

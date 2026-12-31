@@ -3,6 +3,8 @@ import assert from 'node:assert/strict';
 import {readFileSync} from 'node:fs';
 import {createRequire} from 'node:module';
 import {runInNewContext} from 'node:vm';
+import {createBrowserKeyboard} from '../web/sdl-runtime/directory-keyboard.mjs';
+import {scanCodes} from '../web/sdl-runtime/keyboard.mjs';
 
 const require = createRequire(new URL('../../../launcher/package.json', import.meta.url));
 let acorn;
@@ -60,6 +62,68 @@ function adapter(options = {}) {
   runInNewContext(functions + ';globalThis.adapter = {apply, command};', context);
   return {calls, context, practice, ...context.adapter};
 }
+
+test('practice uses the mapped key and captures input until its dialog closes', async () => {
+  const {context, practice, calls} = adapter({thpracEnabled: true});
+  const identity = {protocol: 'eagler-touhou/1', game: 'th13', epoch: 1, origin: 'https://example.invalid'};
+  const target = {__eaglerKeyboardMapping: {
+    ...identity, schema: 'eagler-touhou/keyboard-input/1', supports: () => true, clear: () => [],
+    map: (event, down, source) => [{...event, code: source === 'physical' && event.code === 'KeyP' ? 'KeyZ' : event.code, down}],
+  }};
+  context.document.documentElement = {dataset: {}};
+  practice.showModal = () => { practice.open = true; };
+  const input = ast.body.filter(node => node.type === 'FunctionDeclaration' ||
+    node.declarations?.some(item => item.id.name === 'keyboard'));
+  const command = runInNewContext(input.map(node => source.slice(node.start, node.end)).join('\n') + '\ncommand', {
+    ...context, ...identity, location: identity, scanCodes, queueMicrotask,
+    window: new EventTarget(), CustomEvent,
+    createBrowserKeyboard: setup => createBrowserKeyboard({...setup, hostContext: {...setup.hostContext, target}}),
+  });
+  const key = {...identity, command: 'keyboard', code: 'KeyP', key: 'p', keyCode: 80, location: 0, down: true};
+  const bridge = target.__eaglerKeyboardInputBridge;
+  assert.equal(bridge.submit(key), true);
+  await Promise.resolve();
+  assert.equal(practice.open, true);
+  const shoot = {...key, code: 'KeyZ', key: 'z', keyCode: 90};
+  assert.equal(bridge.submit(shoot), false);
+  await command(shoot);
+  assert.deepEqual(calls.filter(([name]) => name === '_th13_key'), []);
+  assert.equal(calls.filter(([name]) => name === '_th13_loop_pause').length, 1);
+  practice.open = false;
+  for (const down of [true, false]) await command({...key, inputSource: 'physical', down});
+  assert.equal(practice.open, false);
+  assert.deepEqual(calls.slice(-2), [['_th13_key', scanCodes.KeyZ, 1], ['_th13_key', scanCodes.KeyZ, 0]]);
+  context.options.thpracEnabled = false;
+  for (const down of [true, false]) await command({...key, down});
+  assert.equal(practice.open, false);
+  assert.deepEqual(calls.slice(-2), [['_th13_key', scanCodes.KeyP, 1], ['_th13_key', scanCodes.KeyP, 0]]);
+});
+
+test('mobile practice follows panel edges, not repeated gameplay snapshots', async () => {
+  const {context, practice, command} = adapter({touchEnabled: true, thpracEnabled: true});
+  let opens = 0;
+  context.core = {_th13_touch_controls() {}};
+  context.openPracticePanel = () => { ++opens; practice.open = true; };
+  practice.close = () => { practice.open = false; };
+  const send = (visible, enabled = true) => command({command: 'touch-controls', controls: {
+    thpracMobilePanelsEnabled: enabled, thpracMobilePanelsVisible: visible,
+  }});
+  await send(true, false);
+  assert.equal(opens, 0);
+  await send(true);
+  assert.equal(opens, 1);
+  practice.close();
+  await send(true);
+  assert.equal(opens, 1);
+  await send(false);
+  await command({command: 'touch-controls', thpracMobilePanelsEnabled: true, thpracMobilePanelsVisible: true});
+  assert.equal(opens, 2);
+  await send(false);
+  assert.equal(practice.open, false);
+  context.options.thpracEnabled = false;
+  await send(true);
+  assert.equal(opens, 2);
+});
 
 test('managed touch settings reach native endpoints with clamped sensitivity', async () => {
   const h = adapter({touchEnabled: true, touchMovementMode: 'touch-unlimited',

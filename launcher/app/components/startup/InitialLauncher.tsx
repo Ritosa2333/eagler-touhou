@@ -113,7 +113,6 @@ function InitialSurface({ lobby, profile, account }: { lobby: boolean; profile: 
       loading
       emptyState={null}
       roomCount=""
-      roomUsersArtwork="assets/room-users.svg"
     />
   ) : (
     <LibrarySurface

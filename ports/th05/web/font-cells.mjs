@@ -35,7 +35,7 @@ export async function fontCells(fonts = new Map()) {
     const japaneseFace = fonts.has('/msgothic.ttc') ? '"MS Gothic", "Eagler Unicode"' : '"MS Gothic", "Eagler Unicode", Unifont, monospace';
     const masks = new Map();
     function glyph(cp, chinese, size=16) {
-        const unicode = chinese && cp >= 128;
+        const unicode = chinese && cp >= 128 && cp !== 0x25b2 && cp !== 0x25bc;
         const key = cp + (unicode ? 0x110000 : 0) + size * 0x220000;
         if (masks.has(key)) return masks.get(key);
         ctx.clearRect(0, 0, 16, 16);

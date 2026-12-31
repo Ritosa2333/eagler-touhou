@@ -18,10 +18,11 @@ struct FrameBudget
     static constexpr std::uint64_t CatchupBudgetNs = 8'000'000;
 
     static constexpr bool CanStartTick(std::uint32_t completedTicks,
-                                       std::uint64_t elapsedNs)
+                                       std::uint64_t elapsedNs,
+                                       std::uint32_t intervals = 1)
     {
-        return completedTicks < MaxCatchupTicks &&
-               (completedTicks == 0 || elapsedNs < CatchupBudgetNs);
+        return completedTicks < MaxCatchupTicks * intervals &&
+               (completedTicks == 0 || elapsedNs < CatchupBudgetNs * intervals);
     }
 };
 } // namespace Netplay

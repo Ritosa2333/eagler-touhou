@@ -16,56 +16,68 @@
 
 :root,html[data-book-theme='dark'] {
   color-scheme:dark;
-  --kit-background:#131427;
-  --kit-foreground:#faf5ff;
-  --kit-card:#1e2038;
-  --kit-popover:#272940;
-  --kit-primary:#ffacc0;
-  --kit-primary-foreground:#381328;
-  --kit-secondary:#30334e;
-  --kit-muted:#262840;
-  --kit-muted-foreground:#bcbdd6;
-  --kit-accent:#3e304b;
+  --book-bar:#201f1c;
+  --book-rail:var(--book-bar);
+  --book-title:#fffcf7;
+  --book-rule:#f7e9cd21;
+  --book-soft:#c7bfb2;
+  --book-wash:#ac2b4029;
+  --kit-background:#191815;
+  --kit-foreground:#f7f3eb;
+  --kit-card:#24221e;
+  --kit-popover:#2c2a25;
+  --kit-primary:#f46474;
+  --kit-primary-foreground:#2e0d10;
+  --kit-secondary:#3a3630;
+  --kit-muted:#312e29;
+  --kit-muted-foreground:#d1c9bb;
+  --kit-accent:#492a2c;
   --kit-destructive:#ff9986;
   --kit-destructive-foreground:#351415;
-  --kit-border:#393c58;
-  --kit-input:#535576;
-  --kit-control-border:#606384;
-  --kit-ring:#ffb0c6;
-  --kit-brand:#ffacc0;
-  --kit-gold:#f5d79e;
+  --kit-border:#443e35;
+  --kit-input:#665e50;
+  --kit-control-border:#80766a;
+  --kit-ring:#f98891;
+  --kit-brand:#f46474;
+  --kit-gold:#e8bb83;
   --kit-success:#81debd;
   --kit-warning:#fbc465;
   --rating-green:#9be7ae;
   --kit-progress-neutral:var(--kit-muted);
   --kit-shadow:0 8px 26px #07061938, 0 2px 5px #07061926;
   --kit-font:'Noto Sans SC Variable','Noto Sans SC','Microsoft YaHei',system-ui,sans-serif;
-  --kit-font-work:'Yu Mincho','Hiragino Mincho ProN','Songti SC','Noto Serif CJK JP','SimSun',serif;
+  --kit-font-work:var(--book-serif);
   --kit-font-latin:'Segoe UI',var(--kit-font);
 }
 @media (prefers-reduced-motion: no-preference) {
-  :is(.book-art,.book-lobby-cover,.lobby-cover) img {transition:filter 300ms ease}
-  html.ui-theme-changing:not(:has(body.less-motion)) :is(.book-art,.book-lobby-cover,.lobby-cover) img {filter:brightness(.86)}
+  :is(.book-art,.lobby-cover) img {transition:filter 300ms ease}
+  html.ui-theme-changing:not(:has(body.less-motion)) :is(.book-art,.lobby-cover) img {filter:brightness(.86)}
 }
 html[data-book-theme='light'] {
   color-scheme:only light;
-  --kit-background:#f7f3f5;
-  --kit-foreground:#29233d;
-  --kit-card:#fffcfb;
-  --kit-popover:#fffcfb;
-  --kit-primary:#a52b50;
-  --kit-primary-foreground:#fffafb;
-  --kit-secondary:#eee7ef;
-  --kit-muted:#f3eef2;
-  --kit-muted-foreground:#655d74;
-  --kit-accent:#f8e3eb;
+  --book-bar:#faf6ef;
+  --book-rail:#f7f3eb;
+  --book-title:#251d27;
+  --book-rule:#6b4b361f;
+  --book-soft:#747276;
+  --book-wash:#b9364814;
+  --kit-background:#fffcf7;
+  --kit-foreground:#2f2425;
+  --kit-card:#fffdf8;
+  --kit-popover:var(--kit-card);
+  --kit-primary:#ac2b40;
+  --kit-primary-foreground:#fffcf7;
+  --kit-secondary:#f2ebe2;
+  --kit-muted:#f6f1ea;
+  --kit-muted-foreground:#725f57;
+  --kit-accent:#f8e9e8;
   --kit-destructive:#a52f18;
-  --kit-destructive-foreground:#ffffff;
-  --kit-border:#e3d9e1;
-  --kit-input:#cec1ce;
-  --kit-control-border:#b8a8b6;
-  --kit-ring:#bd355f;
-  --kit-brand:#a52b50;
+  --kit-destructive-foreground:#fff;
+  --kit-border:#e5dacd;
+  --kit-input:#d7c9b7;
+  --kit-control-border:#ae9d8a;
+  --kit-ring:#ac2b40;
+  --kit-brand:#ac2b40;
   --kit-gold:#8a571e;
   --kit-success:#126954;
   --kit-warning:#935909;
@@ -77,6 +89,11 @@ html[data-book-theme='light'] {
   --kit-seat-loading:#ad6024;--kit-seat-unready:#bd4438;--kit-seat-ready:#00836f;
   --kit-seat-foreground:#fff;--kit-seat-watermark:#141413;
   --kit-seat-ring-ready:#b7e9a7;--kit-seat-ring-loading:#f0ca56;
+  --book-press:#b22e42;
+  --book-on-press:#fffcf7;
+  --book-active:var(--kit-primary);
+  --book-paper:var(--kit-background);
+  --book-popover:var(--kit-popover);
   --book-bg:var(--kit-background);--book-surface:var(--kit-card);--book-raised:var(--kit-muted);
   --book-navigation-surface:color-mix(in srgb,var(--book-surface) var(--custom-navigation-opacity,100%),transparent);
   --book-category-surface:color-mix(in srgb,var(--book-surface) var(--custom-category-opacity,100%),transparent);

@@ -44,7 +44,8 @@ const maxCheckpointBytes = 100 * 1024 * 1024 + 96;
 const maxSaveArchiveExpandedBytes = 256 * 1024 * 1024;
 const isCheckpointPath = (path: string): boolean => /^autosave\/save[0-3]_[0-4]\.dat$/.test(path);
 const isHsobSavePath = (path: string): boolean => path === 'config.dat' || /^Package_common_[A-Za-z0-9_-]+\.dat$/.test(path);
-const supportsSaveArchive = (game: string): boolean => game === 'th15' || game === 'hsob';
+const supportsSaveArchive = (game: string): boolean => game === 'th04' || game === 'th15' || game === 'hsob';
+const th04Save = (path: string) => path === PRODUCT_GAMES.th04.storage.scoreFile || PRODUCT_GAMES.th04.storage.configFiles.includes(path);
 function scoreReadOnly(product: ProductId): boolean {
   const storage = PRODUCT_GAMES[gameIdForProduct(product)].storage;
   return 'scoreReadOnly' in storage && storage.scoreReadOnly;
@@ -102,7 +103,7 @@ export function createFileActions(options: FileActionsOptions) {
             if (game === 'th15') entries[path] = new Uint8Array(bytes(await access.send('read', {path})));
             const stored = listing(await access.send('list', {}));
             let total = entries[path]?.length ?? 0;
-            for (const file of stored.filter(file => game === 'hsob' ? isHsobSavePath(file.path) : isCheckpointPath(file.path))) {
+            for (const file of stored.filter(file => game === 'th04' ? th04Save(file.path) : game === 'hsob' ? isHsobSavePath(file.path) : isCheckpointPath(file.path))) {
               const limit = game === 'hsob' ? maxHsobFileBytes : maxCheckpointBytes;
               if (file.size > limit || total + file.size > maxSaveArchiveExpandedBytes) throw new Error(t('file.importArchiveExpandedTooLarge'));
               const data = new Uint8Array(bytes(await access.send('read', {path: file.path})));
@@ -110,7 +111,7 @@ export function createFileActions(options: FileActionsOptions) {
               entries[file.path] = data;total += data.length;
             }
             if (Object.keys(entries).length === 0) throw Object.assign(new Error(t('file.missingSavePrompt')), {errno: 44});
-            options.download(game === 'hsob' ? 'hsob-save.zip' : 'scoreth15.zip', copyBuffer(zip.zipSync(entries, {level: 1})), 'application/zip');
+            options.download(game === 'th04' ? 'th04-save.zip' : game === 'hsob' ? 'hsob-save.zip' : 'scoreth15.zip', copyBuffer(zip.zipSync(entries, {level: 1})), 'application/zip');
           } else options.download(path, copyBuffer(new Uint8Array(bytes(await access.send('read', {path})))), 'application/octet-stream');
         } else {
           const zip = await import('fflate');
@@ -182,7 +183,7 @@ export function createFileActions(options: FileActionsOptions) {
           if (!replay.isSafeReplayArchivePath(path)) throw new Error(t('file.zipUnsafePath'));
           const target = path.toLowerCase();
           if (seen.has(target)) throw new Error(t('file.zipDuplicatePath'));seen.add(target);
-          if (game === 'hsob' ? !isHsobSavePath(path) : target !== 'scoreth15.dat' && !isCheckpointPath(target)) return false;
+          if (game === 'th04' ? !th04Save(target) : game === 'hsob' ? !isHsobSavePath(path) : target !== 'scoreth15.dat' && !isCheckpointPath(target)) return false;
           const limit = game === 'hsob' ? maxHsobFileBytes : isCheckpointPath(target) ? maxCheckpointBytes : maxStoredFileBytes;
           if (!Number.isSafeInteger(info.originalSize) || info.originalSize < 0 || info.originalSize > limit) throw new Error(t('file.importStoredTooLarge'));
           expanded += info.originalSize;if (expanded > maxSaveArchiveExpandedBytes) throw new Error(t('file.importArchiveExpandedTooLarge'));

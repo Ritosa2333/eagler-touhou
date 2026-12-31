@@ -155,9 +155,10 @@ test('TH15 save ZIP rejects traversal and case-duplicate slots before writing an
   const f=fixture();await assert.rejects(f.actions.importFile('save',new File([zipSync(entries)],'bad.zip'),'th15'),error);assert.equal(f.events.some(e=>e.startsWith('write:')),false);
  }
 });
-test('TH128 imports nested Replay archives into flat slots across retries and duplicate imports', async () => {
+test('flat replay directories handle nested ZIPs, retries and duplicate imports', async () => {
   const {zipSync}=await import('fflate');
   for (const [product, name, duplicate] of [
+    ['th02','slot-01.rep','th02_ud0000.rep'],
     ['th128','th128_ud014c.rpy','th128_00.rpy'],
     ['th128mp','recorded-match.th128mp','th128mp_ud0000.th128mp'],
   ]) {

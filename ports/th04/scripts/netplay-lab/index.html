@@ -1,0 +1,23 @@
+<!doctype html>
+<html lang="zh-CN"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<title>TH04 · 三端联机验收</title><link rel="stylesheet" href="/lab.css"></head>
+<body>
+<header><strong>TH04</strong><h1>三端联机验收</h1><span id="state">加载中</span>
+<button id="restart" title="重新开局" aria-label="重新开局">{{RotateCcw}}</button>
+<button id="full" title="全屏" aria-label="全屏">{{Maximize}}</button>
+<button id="start" disabled>{{Play}} 开始</button></header>
+<main>
+<div class="controls">
+<div class="group" id="modes"></div>
+<select id="target" aria-label="模拟范围"><option value="-1">全部设备</option><option value="0">仅 1P 链路</option><option value="1">仅 2P 链路</option><option value="2">仅 3P 链路</option></select>
+<button id="cut" disabled title="暂时阻断所选链路 500 ms">{{WifiOff}} 断流 0.5 秒</button>
+</div>
+<div id="views"></div>
+<section>
+<label>RTT <input id="rtt" type="range" min="0" max="400" step="5" value="200"><output></output></label>
+<label>抖动 <input id="jitter" type="range" min="0" max="200" step="5" value="50"><output></output></label>
+<label>丢包 <input id="loss" type="range" min="0" max="30" value="0"><output></output></label>
+</section>
+<footer><span>WebRTC</span><span id="sync">校验帧 · —</span><span id="gap">最大间隔 · —</span><button id="reset" title="清空最大间隔" aria-label="清空最大间隔">{{Eraser}}</button></footer>
+</main><script type="module" src="dashboard.mjs"></script>
+</body></html>

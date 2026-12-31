@@ -31,7 +31,7 @@ function createFixture(){
     memberId:()=> 'visual-member',identity:{lobbyClientId:()=> 'visual-client'},sessions:{save(){},clear(){}},
     sessionStorage:{getItem:()=>null,removeItem(){}},translate:(key,params)=>translate('zh-CN',key,params),
     launcherUrl:()=>new URL('/',location.href).href,navigateToRoom(){},randomWord:()=>23});
-  const receive=()=>socket?.receive({type:'directory',version:1,product:service.getSnapshot().selectedProduct,rooms:empty?[]:rooms,total:empty?0:total});
+  const receive=()=>socket?.receive({type:'directory',version:1,globalRoomCodes:true,roomNames:true,product:service.getSnapshot().selectedProduct,rooms:empty?[]:rooms,total:empty?0:total});
   return {service,async start(){await service.initialize();receive();},select(id){service.selectProduct(id);receive();},
     toggleEmpty(){empty=!empty;receive();},dispose(){service.dispose();}};
 }

@@ -13,7 +13,8 @@ test('cold service plus common accepts another client without any Launcher files
   try {
     await mkdir(service,{recursive:true});
     await cp(resolve(source,'src'),resolve(service,'src'),{recursive:true});
-    await cp(resolve(source,'../../common/contracts'),resolve(work,'common/contracts'),{recursive:true});
+    for(const dir of ['contracts','server/nicknames'])
+      await cp(resolve(source,'../../common',dir),resolve(work,'common',dir),{recursive:true});
     await cp(resolve(source,'node_modules'),resolve(service,'node_modules'),{recursive:true});
     assert.equal(existsSync(resolve(work,'launcher')),false);
     child=spawn(process.execPath,['src/netplay-relay.mjs'],{cwd:service,windowsHide:true,stdio:['ignore','pipe','pipe'],

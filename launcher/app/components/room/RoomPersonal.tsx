@@ -46,8 +46,9 @@ export function RoomPersonal({state, service, network, assetUrl, th09NetworkOver
   }, [draft, moderated, state.nickname?.status]);
   const editor = <label className="mp-name-editor" id="mpNameEditor"><span>{t('multiplayer.name')}</span><Input ref={input} id="mpDisplayName" type="text" maxLength={12} autoComplete="off" placeholder={t('multiplayer.namePlaceholder')} aria-label={t('multiplayer.nameAria')} title={t(moderated ? 'nickname.hint' : 'multiplayer.nameEditableHint')} defaultValue={draft} onChange={() => {if (moderated) edited.current = true;}} onBlur={commit}/></label>;
   const arrow = (id: string, previous: boolean) => (config.inGameSelection || config.inGameCharacterSelection) ? null : <RoomLoadoutArrow id={id} previous={previous} assetUrl={assetUrl} label={t(previous ? 'multiplayer.previousCharacter' : 'multiplayer.nextCharacter')} onClick={() => service.changeLoadout(previous ? -1 : 1)}/>;
-  const showLoadoutGuide = room.synced && room.phase === 'lobby' && state.seat != null && !state.spectatorRequested &&
-    !config.inGameSelection && !config.inGameCharacterSelection;
+  const guide = room.synced && room.phase === 'lobby' && state.seat != null && !state.spectatorRequested &&
+    !config.inGameSelection && !config.inGameCharacterSelection &&
+    <RoomLoadoutGuide game={gameId} loadout={loadout} difficulty={room.difficulty}/>;
   return <div className="mp-room-body" data-room-panel="personal" hidden={hidden}>
     {member ? <div className="room-personal-account">
       <strong>{memberName}</strong>
@@ -68,7 +69,7 @@ export function RoomPersonal({state, service, network, assetUrl, th09NetworkOver
     <div className="mp-local-player" id="mpLocalPlayer" hidden={!room.synced || state.seat == null}>
       <UiButton className="mp-stand-button" id="mpStandUp" type="button" onClick={service.standUp}>{t('multiplayer.leaveSeat')}</UiButton>
       {!fields.loadoutFields && <>
-        {showLoadoutGuide && <RoomLoadoutGuide game={gameId} loadout={loadout}/>}
+        {guide}
         <div className="mp-seated-loadout">
           {arrow('mpLoadoutPrevSeat', true)}
           <span id="mpLocalRoleLabel" className="mp-seated-loadout-value" hidden={config.inGameSelection || config.inGameCharacterSelection}>
@@ -81,7 +82,7 @@ export function RoomPersonal({state, service, network, assetUrl, th09NetworkOver
     </div>
     {fields.loadoutFields && <>
       <RoomLoadoutFields game={gameId} config={fields} state={state} service={service} assetUrl={assetUrl}/>
-      {showLoadoutGuide && <RoomLoadoutGuide game={gameId} loadout={loadout}/>}
+      {guide}
     </>}
     <UiButton className="mp-game-check-button" id="mpCheckGame" type="button" hidden={state.seat == null || th09NetworkOverlayOpen} disabled={state.seat == null || !!room.phase && room.phase !== 'lobby' || state.ready || state.checkBusy || state.launchBusy} onClick={() => {void service.checkGame();}}>{t(state.checkBusy ? 'multiplayer.checkingGame' : 'multiplayer.checkGame')}</UiButton>
     <RoomPacketLoss state={state} network={network} service={service}/>

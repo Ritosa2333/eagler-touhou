@@ -1,4 +1,5 @@
 import {Input} from '../../ui/input';
+import {setDialogOrigin} from '../../ui/surface-motion';
 import {FieldHelp} from '../../ui/field-help';
 import {MainSelect} from '../launcher/MainSelect';
 import {BookButton} from '../launcher/BookButton';
@@ -6,7 +7,7 @@ import {BookProductMenu} from '../launcher/BookDirectoryGames';
 import {ChevronDown, X} from 'lucide-react';
 import {useLayoutEffect, useRef, useSyncExternalStore} from 'react';
 import {PRODUCT_GAMES, gameIdForProduct, isMultiplayerProductId, multiplayerConfigForProduct} from '../../../src/contracts/product-catalog.mts';
-import type {LobbyDirectoryService} from '../../services/lobby-directory';
+import {uniqueRoomProduct, type LobbyDirectoryService} from '../../services/lobby-directory';
 import {LobbyDialogHeader} from './LobbyDialogHeader';
 import {useLocale} from '../../i18n';
 import {accountsEnabled} from '../../release-features';
@@ -14,6 +15,7 @@ import {OptionSwitch} from '../settings/TouchSettingsFields';
 import {RoomNameField} from '../room/RoomNameField';
 import {normalizeRoomName} from '../../../../common/contracts/room-name.mjs';
 import '../room/room-presentation.css';
+import './directory-room-dialog.css';
 
 export interface DirectoryRoomDialogProps {
   service: LobbyDirectoryService;
@@ -40,6 +42,9 @@ export function DirectoryRoomDialog({service, assetUrl, open, onCloseRequest, co
       const opening = !node.open;
       lifetimeOpen.current = true;
       if (opening) {
+        const trigger = node.ownerDocument.getElementById(form.mode === 'create' ? 'createButton' : 'codeButton');
+        node.toggleAttribute('data-anchored', !!trigger);
+        if (trigger) setDialogOrigin(node, trigger);
         node.showModal();
       }
       if (opening && form.mode === 'join') code.current?.focus();
@@ -74,13 +79,13 @@ export function DirectoryRoomDialog({service, assetUrl, open, onCloseRequest, co
       if (result === 'invalid-code') {code.current?.setCustomValidity(service.getSnapshot().form.validationMessage); code.current?.reportValidity();}
       else if (result === 'close') {submission.current = {owner, parentKey: completionContext?.parentKey, href: completionContext?.href}; onCloseRequest();}
     }}>
-      <LobbyDialogHeader titleId="dialogTitle" title={t(created ? 'lobby.create' : 'lobby.byCode')} closeId="closeDialog" closeLabel={t('lobby.cancel')} closeContent={<X size={18} aria-hidden="true"/>} onCloseRequest={onCloseRequest}/>
-      <div className="lobby-field" hidden={!created && state.globalRoomCodes}>
+      <LobbyDialogHeader titleId="dialogTitle" title={t(created ? 'lobby.createTitle' : 'lobby.byCode')} closeId="closeDialog" closeLabel={t('lobby.cancel')} closeContent={<X size={18} aria-hidden="true"/>} onCloseRequest={onCloseRequest}/>
+      <div className="lobby-field" hidden={!created && (state.globalRoomCodes || form.code.length < 4 || uniqueRoomProduct(state.rooms, form.code) !== undefined)}>
         <div className="flex items-center gap-1">
           <label htmlFor="gameSelect-trigger">{t('lobby.game')}</label>
           {inGameHelp && <FieldHelp id="createRoomGameHelp" label={t('lobby.game')}>{t('room.inGameSelectionHint')}</FieldHelp>}
         </div>
-        <MainSelect id="gameSelect" aria-label={t('lobby.game')} aria-describedby={inGameHelp ? 'createRoomGameHelp' : undefined} required value={form.product}
+        <MainSelect id="gameSelect" aria-label={t('lobby.game')} aria-describedby={inGameHelp ? 'createRoomGameHelp' : undefined} required={created} value={form.product}
           onChange={event => {if (isMultiplayerProductId(event.target.value)) service.updateForm({product: event.target.value});}}
           renderPicker={created ? (change, ref) => <BookProductMenu products={state.products} value={form.product}
             assetUrl={assetUrl} onChange={change} trigger={<BookButton ref={ref} id="gameSelect-trigger" variant="unstyled"

@@ -23,9 +23,9 @@
 .account-page :is(button,a):focus-visible{outline:2px solid var(--book-accent);outline-offset:3px}
 .account-password-field{display:grid;grid-template-columns:minmax(0,1fr) auto;align-items:center;gap:8px}
 .account-password-field>.account-password{grid-area:2/1/3/-1}
-.account-forgot{grid-area:1/2}
+.account-password-field>.account-forgot{grid-area:1/2}
 .account-password{position:relative;display:block}
-.account-page .account-password-toggle{position:absolute;right:0;top:0;display:grid;place-items:center;width:44px;height:44px;min-height:44px;color:var(--book-muted)}
+:is(.account-page,.account-login-panel) .account-password-toggle{position:absolute;right:0;top:0;display:grid;place-items:center;width:44px;height:44px;min-height:44px;color:var(--book-muted)}
 .account-password-toggle svg{width:18px;height:18px}
 .account-code-field{display:grid;gap:8px;min-width:0}
 .account-code{display:grid;grid-template-columns:minmax(0,1fr) auto;gap:8px}
@@ -38,7 +38,7 @@
 .account-page :is(a,.account-text-action){text-decoration:none}
 .account-page :is(a,.account-text-action):hover{color:var(--book-ink)}
 .ui-kit-dialog.account-terms-dialog{display:flex;flex-direction:column;width:min(640px,calc(100% - 32px));max-height:calc(100dvh - 32px);overflow:hidden}
-.ui-kit-dialog.account-terms-dialog > h2{margin-bottom:12px;font-size:20px;font-weight:650}
+.ui-kit-dialog.account-terms-dialog > h2{margin:0 32px 12px 0;font:400 23px/1.3 var(--book-display);color:var(--book-title)}
 .account-terms-reading.ui-document{flex:1 1 auto;min-height:0;overflow:auto;overscroll-behavior:contain;padding-inline-end:8px;font-size:14px;line-height:1.65}
 .account-terms-reading p{margin-block:0 10px}
 .account-terms-reading ol{margin-block:0 10px;padding-inline-start:2.4em;list-style:decimal outside}

@@ -3,7 +3,7 @@
 import assert from 'node:assert/strict';
 import { EventEmitter } from 'node:events';
 import { RELAY_LIMITS, TH09_SPECTATOR_HISTORY_LIMITS, closeTh09HistoryAdmission, createRelayMessageGate, acceptRelayMessage, createBoundedRelaySender,
-  normalizeRelaySignal, appendSpectatorHistory, clearSpectatorHistory, hasPendingSpectators,
+  normalizeRelaySignal, SpectatorHistory, appendSpectatorHistory, clearSpectatorHistory, hasPendingSpectators,
   validRelayControlMessage,relayGameplayPayload } from '../src/relay-flow-control.mjs';
 
 class Socket extends EventEmitter {
@@ -71,14 +71,14 @@ function run() {
   const player = new Socket(), viewer = new Socket();
   return { clients: new Map([[0, player]]), signalClients: new Map([[0, player]]),
     spectatorClients: new Map([['viewer', viewer]]), admittedSpectators: new Set(['viewer', 'pending']),
-    claimedSpectators: new Set(['viewer']), spectatorHistory: [], spectatorHistoryBytes: 0,
+    claimedSpectators: new Set(['viewer']), spectatorHistory: new SpectatorHistory(), spectatorHistoryBytes: 0,
     spectatorStopped: false, spectatorAdmissionOpen: true, spectatorGraceTimer: null };
 }
 const history = run(); const large = Buffer.alloc(65536); const view = large.subarray(0, 4);
 view.fill(1); assert.equal(hasPendingSpectators(history), true);
 assert.equal(appendSpectatorHistory(history, view, { historyFrames: 2, historyBytes: 10 }), true);
-view.fill(9); assert.deepEqual([...history.spectatorHistory[0]], [1, 1, 1, 1]);
-assert.equal(history.spectatorHistory[0].buffer.byteLength, 4, 'a small history frame owns only its own bytes');
+view.fill(9); assert.deepEqual([...history.spectatorHistory.at(0)], [1, 1, 1, 1]);
+assert.notEqual(history.spectatorHistory.at(0).buffer, large.buffer, 'never pin the source allocation');
 assert.equal(appendSpectatorHistory(history, view, { historyFrames: 2, historyBytes: 10 }), true);
 assert.equal(appendSpectatorHistory(history, view, { historyFrames: 2, historyBytes: 10 }), false);
 assert.equal(history.spectatorStopped, true); assert.equal(history.spectatorHistory.length, 0); assert.equal(history.spectatorHistoryBytes, 0);
@@ -90,6 +90,23 @@ const bytes = run(); appendSpectatorHistory(bytes, Buffer.alloc(6), { historyFra
 assert.equal(appendSpectatorHistory(bytes, Buffer.alloc(5), { historyFrames: 10, historyBytes: 10 }), false);
 const clear = run(); appendSpectatorHistory(clear, view); clearSpectatorHistory(clear);
 assert.equal(clear.spectatorHistoryBytes, 0); assert.equal(clear.spectatorHistory.length, 0);
+const tape = new SpectatorHistory();
+const sequence = [40, 102, ...Array(520).fill(126), 28, 24, 65536, 65408, 48, 60];
+const frames = sequence.map((size, i) => Buffer.alloc(size, i));
+for (const [index, packet] of frames.entries()) {
+  const inbound = Buffer.from(packet);
+  tape.push(inbound);
+  inbound.fill(0);
+  assert.deepEqual(tape.at(index), packet);
+  assert.equal(tape.at(index + 1), undefined);
+}
+assert.deepEqual([...tape], frames, 'late replay preserves packet boundaries across storage pages');
+assert.equal(tape.at(2).buffer, tape.at(3).buffer, 'adjacent inputs share an owned page');
+const pendingSend = tape.at(1);
+tape.clear();
+tape.push(Buffer.alloc(65536));
+assert.deepEqual(pendingSend, frames[1], 'an outstanding send survives the next game');
+assert.equal(tape.length, 1);
 clear.claimedSpectators.add('pending'); assert.equal(hasPendingSpectators(clear), false);
 const charged = run();
 for (const size of [40, 102])

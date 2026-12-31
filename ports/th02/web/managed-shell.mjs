@@ -15,7 +15,7 @@ const emit=payload=>parent.postMessage({protocol,game,epoch,...payload,
   ...(payload.event==='exit'?{status:payload.code===0?'success':'error'}:{})},location.origin);
 const multiplayer=query.get('runtimeVariant')==='multiplayer';
 let replayFiles;
-const files=()=>replayFiles??=createModule().then(openReplayFiles);
+const files=()=>replayFiles??=createModule().then(module=>openReplayFiles(module,multiplayer));
 let ready=false,configured=false,launched=false,options={},music='ogg',language='ja',api,preview,launchSerial=0,firstFrame=false,nativeSolo;
 let mobilePracticeToggle=false;
 let levels=[1,1];
@@ -105,9 +105,11 @@ async function command(message){
       if(api?.cancel)await api.cancel();else await api?.stop();
       launched=false;emit({event:'exit',code:0});return {};
     case 'list':case 'read':case 'write':case 'remove':
-      if(multiplayer)return (await files()).command(message);
-      if(message.command==='list')return {files:[]};
-      throw Error('单人录像请在游戏内管理');
+      if(!multiplayer&&launched){
+        if(message.command==='write'||message.command==='remove')throw Error('请先结束本局');
+        if(message.command==='list')replayFiles=undefined;
+      }
+      return (await files()).command(message);
     case 'playback':
       if(!multiplayer||!options.replayViewer||!launched)throw Error('请先启动多人录像');
       return api.playback(message);

@@ -9,7 +9,8 @@ export type PlayerCardTrigger = ReactElement<{
 
 const sideOffset = 6;
 const collisionPadding = 12;
-const fullCardHeight = 200;
+// A single-line identity, the total and three character rows.
+const fullCardHeight = 205;
 type OpenCard = {
   mode: 'hover' | 'click';
   side: 'top' | 'bottom';

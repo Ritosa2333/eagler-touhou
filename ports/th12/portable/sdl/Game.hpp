@@ -62,7 +62,10 @@ public:
     const double* host_state_values();
     bool playback(int action,const char* path,int value);
     void practice_key(int code,bool down);
-    void clear_inputs(bool pointers){practice_ui.clear(pointers);}
+    void press_bomb(){
+        if(phase==Phase::Menu&&menus&&menus->state.scene==MenuScene::Playing&&!practice_ui.captures())pending_bomb=InBomb;
+    }
+    void clear_inputs(bool pointers){if(!pointers)pending_bomb=0;practice_ui.clear(pointers);}
     void mobile_panels(bool enabled,bool visible){practice_ui.mobile(enabled,visible);}
     int practice_pointer(int type,int id,float x,float y,bool desktop=true);
     void practice_wheel(float x,float y,float horizontal,float vertical);
@@ -95,7 +98,7 @@ private:
     PracticeOverlay practice_ui;
     std::array<int32_t,20> practice_params{1,1,0,0,0,0,0,0,8,0,8,0,400,10000,0,0,0,0,0,0};
     bool custom_practice=false;
-    Phase phase=Phase::Startup;u32 previous_ui=0,previous_buttons=0;bool capture_release=false;
+    Phase phase=Phase::Startup;u32 previous_ui=0,previous_buttons=0,pending_bomb=0;bool capture_release=false;
     std::optional<Session> session;std::optional<MenuContext> pending_result;
     std::deque<std::function<bool()>> jobs;std::function<void()> after_jobs;
     std::unordered_map<std::string,std::vector<u8>> files; // bytes handed to the core on every stage load

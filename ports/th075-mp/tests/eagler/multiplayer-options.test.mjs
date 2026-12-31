@@ -19,48 +19,62 @@ assert.throws(()=>validateMultiplayerOptions({...viewer,netplayUrl:viewer.netpla
 assert.throws(()=>validateMultiplayerOptions({...viewer,netplaySpectatorId:'another_1234'}));
 
 const transport={relay:{readyState:1},peers:new Map()};
-const playback=new Uint32Array(22);
+const counters=1,marks=counters+10,calibration=marks+4*3;
+const playback=new Uint32Array(calibration+32);
 const events=[],calls=[];
 const core={
   th075ContentIdentity:'split-data',
-  HEAPU32:playback,
+  HEAPU32:playback,HEAPU8:new Uint8Array(playback.buffer),
   ccall(name,_type,_types,args){
     calls.push([name,args]);
     if(name==='th075_mp_begin')globalThis.__eaglerPeerTransport=transport;
     return 1;
   },
-  _th075_mp_playback_state:()=>4,
-  _th075_mp_playback_marks:()=>40,
+  _th075_mp_playback_state:()=>counters*4,
+  _th075_mp_playback_marks:()=>marks*4,
+  _th075_mp_calibration:()=>calibration*4,
   _th075_mp_end(){delete globalThis.__eaglerPeerTransport;},
 };
-const session=new Multiplayer({core,options:{...viewer,netplayInGameSelection:true},build:{version:'test'},
+const connectOptions=(seat,th075RecoveryMarkers)=>({core,options:{...seat,netplayInGameSelection:true,th075RecoveryMarkers},build:{version:'test'},
   emit:(event,fields)=>events.push({event,...fields}),onError:error=>{throw error;},isBusy:()=>true});
+const player=new Multiplayer(connectOptions(base,false));
+try{
+  await player.connect();
+  assert.equal(core.eaglerOptions.th075RecoveryMarkers,false);
+  assert.deepEqual(calls[0],['th075_mp_prepare_selection',[base.netplaySeed,base.netplayDifficulty]]);
+  assert.equal(calls[1][0],'th075_mp_begin');
+}finally{
+  player.close();
+}
+const session=new Multiplayer(connectOptions(viewer,true));
 try{
   await session.connect();
-  assert.deepEqual(calls[0],['th075_mp_prepare_selection',[base.netplaySeed,base.netplayDifficulty]]);
+  assert.equal(core.eaglerOptions.th075RecoveryMarkers,true);
+  assert.equal(calls[2][0],'th075_mp_begin','spectators load fighters from the match checkpoint');
+  assert.equal(calls[2][1][5],calls[1][1][5],'local marker visibility must not change the gameplay ABI');
   assert.equal(globalThis.__th075PeerTransport,transport);
   session.reportPlayback();
   assert.deepEqual(events,[]);
-  playback.set([0,1,4,4,0,0,1,1,1],1);
-  playback.set([1,0,1],10);
+  playback.set([0,1,4,4,0,0,1,1,0,4],counters);
+  playback.set([0,0,1],marks);
   session.reportPlayback();
   assert.equal(events[0].spectatorPlayback.position,1);
-  assert.deepEqual(events[0].spectatorPlayback.nodes,[{id:1,kind:'match',frame:1,stage:1,bossSlots:0}]);
+  assert.deepEqual(events[0].spectatorPlayback.nodes,[{id:1,kind:'match',frame:0,stage:1,bossSlots:0}]);
 
-  playback.set([1,0,1, 3,1,1, 10,0,2, 15,1,2],10);
-  playback.set([0,6,20,6,1,0,0,4,15],1);
+  playback.set([0,0,1, 3,1,1, 10,0,2, 15,1,2],marks);
+  playback.set([0,6,20,6,1,0,0,4,15,20],counters);
   session.reportPlayback();
   let report=events.at(-1).spectatorPlayback;
-  assert.deepEqual([report.min,report.edge,report.received],[1,9,20]);
-  assert.deepEqual(report.nodes.map(node=>node.frame),[1,3],'the first match cannot seek into the next match');
+  assert.deepEqual([report.min,report.edge,report.received],[0,10,20]);
+  assert.deepEqual(report.nodes.map(node=>node.frame),[0,3,10],'the next checkpoint bounds the first match');
 
-  playback.set([0,16,20,20,0,0,1,4,15],1);
+  playback.set([10,16,20,20,0,0,1,4,15,20],counters);
   session.reportPlayback();
   report=events.at(-1).spectatorPlayback;
   assert.deepEqual([report.min,report.position,report.edge],[10,16,20]);
   assert.deepEqual(report.nodes.map(node=>node.frame),[10,15]);
 
-  playback.set([0,2,20,10,1,1,0,4,15],1);
+  playback.set([10,2,20,10,1,1,0,4,15,20],counters);
   session.reportPlayback();
   report=events.at(-1).spectatorPlayback;
   assert.deepEqual([report.min,report.position,report.target],[10,10,10],'reconstructing the second match keeps its time origin');

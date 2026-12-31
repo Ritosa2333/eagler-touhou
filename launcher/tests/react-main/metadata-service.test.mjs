@@ -95,37 +95,123 @@ test('metadata: construction is side-effect free; concurrent initialize shares a
   await first; assert.equal(net.calls.length, 2); assert.equal(service.getSnapshot().phase, 'ready');
   assert.ok(notifications >= 2); unsubscribe(); service.dispose();
 });
-test('th16 restores the built-in practice option only for its verified published program', async () => {
+function practicePublication(programs) {
   const digest = bytes => createHash('sha256').update(bytes).digest('hex');
+  const manifest = host({}, {runtimeManifest: 'runtime-manifest.json'});
+  if (programs.th13) {
+    manifest.profile = 'web-release-runtime-font-raster';
+    manifest.shared = {resourceMode: 'external', runtimeManifest: 'runtime-manifest.json'};
+  }
+  const groups = [], responses = new Map(), calls = [];
+  for (const [id, {supported = true, corrupt, declaration, unavailable, badGeneration}] of Object.entries(programs)) {
+    const payload = JSON.stringify({game: id, protocol: 'eagler-touhou/1', features: {thprac: supported}, ...declaration}) + '\n';
+    const entry = `${id}.html`, root = `runtime/${id}/`;
+    const files = [{path: 'manifest.json', bytes: Buffer.byteLength(payload), sha256: digest(payload)},
+      {path: entry, bytes: 1, sha256: hash}];
+    const generation = digest(JSON.stringify(['eagler-touhou/runtime-generation/1', entry,
+      files.map(({path, bytes, sha256}) => [path, bytes, sha256])]));
+    if (badGeneration) files[1].bytes++;
+    groups.push({root, current: {generation, entry, files}, previous: []});
+    const game = hostGame(id, {runtime: `${root}${generation}/${entry}?hosted=1`, features: {thprac: false, focusHitbox: false}});
+    if (id === 'th16') game.gameData.path = 'th16.dat';
+    if (programs.th13) game.package = {revision: id === 'th13' ? '1e91ee0da7e6ec5c' : '673939f668c30d7e', descriptor: `${id}.package.json`};
+    manifest.games[id] = game;
+    responses.set(`/deploy/${root}${generation}/manifest.json`, unavailable ? null : corrupt ? payload.replace('\n', ' ') : payload);
+  }
+  const net = network(manifest);
+  return {manifest, calls, fetch: async (url, init) => {
+    const path = new URL(url).pathname;
+    calls.push(path);
+    if (path === '/deploy/runtime-manifest.json') return Response.json({schema: 'eagler-touhou/runtime-manifest/1',
+      protocol: 'eagler-touhou/1', groups});
+    if (responses.has(path)) {
+      const payload = responses.get(path);
+      return payload === null ? new Response(null, {status: 404}) : new Response(payload);
+    }
+    return net.fetch(url, init);
+  }};
+}
+test('th16 restores the built-in practice option only for its verified published program', async () => {
   for (const {supported, corrupt, testBuild, available} of [
     {supported: true, corrupt: false, testBuild: true, available: true},
     {supported: true, corrupt: true, testBuild: true, available: false},
     {supported: false, corrupt: false, testBuild: true, available: false},
     {supported: true, corrupt: false, testBuild: false, available: false},
   ]) {
-    const payload = JSON.stringify({game: 'th16', protocol: 'eagler-touhou/1', features: {thprac: supported}});
-    const files = [{path: 'manifest.json', bytes: Buffer.byteLength(payload), sha256: digest(payload)},
-      {path: 'th16.html', bytes: 1, sha256: hash}];
-    const generation = digest(JSON.stringify(['eagler-touhou/runtime-generation/1', 'th16.html',
-      files.map(({path, bytes, sha256}) => [path, bytes, sha256])]));
-    const runtime = `runtime/th16/${generation}/th16.html?hosted=1`;
-    const manifest = host({th16: hostGame('th16', {runtime, features: {thprac: false, focusHitbox: false},
-      gameData: {...hostGame('th16').gameData, path:'th16.dat'}})}, {runtimeManifest:'runtime-manifest.json'});
-    const net = network(manifest), calls = [];
-    const fetchImpl = async (url, init) => {
-      const path = new URL(url).pathname;
-      calls.push(path);
-      if (path === '/deploy/runtime-manifest.json') return Response.json({schema:'eagler-touhou/runtime-manifest/1',
-        protocol:'eagler-touhou/1', groups:[{root:'runtime/th16/', current:{generation, entry:'th16.html', files}, previous:[]}]});
-      if (path === `/deploy/runtime/th16/${generation}/manifest.json`) return new Response(corrupt ? payload + ' ' : payload);
-      return net.fetch(url, init);
-    };
-    const service = fixture(net, {testBuild, fetchImpl});
+    const net = practicePublication({th16: {supported, corrupt}});
+    const {manifest, calls} = net, runtime = manifest.games.th16.runtime;
+    const service = fixture(net, {testBuild});
     await service.initialize();
     assert.deepEqual(service.settingsContext('th16','en').hostFeatures, {thprac: available, focusHitbox: false});
     assert.equal(calls.includes('/deploy/runtime-manifest.json'), testBuild);
     assert.equal(service.getSnapshot().siteManifest.games.th16.runtime, runtime);
     assert.equal(manifest.games.th16.features.thprac, false);
+    service.dispose();
+  }
+});
+test('th13 and th16 verify single-player practice independently using one runtime manifest', async () => {
+  for (const failed of [null, 'th13', 'th16']) {
+    const net = practicePublication({th13: {unavailable: failed === 'th13'}, th16: {unavailable: failed === 'th16'}});
+    const game = net.manifest.games.th13;
+    game.languages = [];
+    game.languageOptions = [{id: 'ja', pack: null}];
+    const service = fixture(net, {testBuild: true});
+    await service.initialize();
+    assert.deepEqual(service.getSnapshot().metadataErrors, []);
+    for (const id of ['th13', 'th16']) {
+      const expected = net.manifest.games[id];
+      assert.equal(expected.features.thprac, false);
+      assert.deepEqual(service.getSnapshot().siteManifest.games[id],
+        {...expected, features: {...expected.features, thprac: failed !== id}});
+    }
+    assert.equal(net.calls.filter(path => path === '/deploy/runtime-manifest.json').length, 1);
+    service.dispose();
+  }
+});
+test('th13 practice on the original hosted program accepts P but not the touch panel', async () => {
+  for (const legacy of [true, false]) {
+    const net = practicePublication({th13: {}});
+    const game = net.manifest.games.th13;
+    game.features.thprac = true;
+    if (legacy) game.runtime = 'runtime/th13/3b871713dbe2c720ff77b8140aeacfb92565b99a9d6d76b46ab9f5562f2ed554/th13.html?hosted=1';
+    const service = fixture(net, {testBuild: true});
+    await service.initialize();
+    const context = service.settingsContext('th13', 'en');
+    assert.equal(context.hostFeatures.thprac, true);
+    assert.equal(context.practiceKeyboardOnly, legacy);
+    service.dispose();
+  }
+});
+test('th13 limits practice recovery to the old external publication with test features enabled', async () => {
+  for (const [testBuild, change] of [
+    [false, () => {}],
+    [true, site => {site.profile = 'self-hosted';}],
+    [true, site => {site.shared = host({}, {runtimeManifest: 'runtime-manifest.json'}).shared;}],
+    [true, site => {site.games.th13.package.revision = 'a'.repeat(16);}],
+    [true, site => {site.games.th13.package.descriptor = 'custom.package.json';}],
+    [true, site => {site.games.th13.runtime = `runtime/th13/multiplayer/${hash}/th13.html`;}],
+  ]) {
+    const net = practicePublication({th13: {}});
+    change(net.manifest);
+    const service = fixture(net, {testBuild});
+    await service.initialize();
+    assert.equal(service.settingsContext('th13', 'en').hostFeatures.thprac, false);
+    assert.equal(net.calls.includes('/deploy/runtime-manifest.json'), false);
+    service.dispose();
+  }
+});
+test('th13 requires the exact generation and an intact single-player practice declaration', async () => {
+  for (const [program, available] of [
+    [{}, true], [{supported: false}, false], [{corrupt: true}, false], [{badGeneration: true}, false],
+    [{declaration: {game: 'th16'}}, false], [{declaration: {protocol: 'other'}}, false],
+    [{declaration: {product: 'th13mp'}}, false], [{declaration: {variant: 'multiplayer'}}, false],
+    [{declaration: {profile: 'multiplayer'}}, false], [{declaration: {features: {thprac: true, multiplayer: true}}}, false],
+  ]) {
+    const net = practicePublication({th13: program});
+    net.manifest.shared.testBuild = true;
+    const service = fixture(net);
+    await service.initialize();
+    assert.equal(service.settingsContext('th13', 'en').hostFeatures.thprac, available, JSON.stringify(program));
     service.dispose();
   }
 });
@@ -221,16 +307,22 @@ test('metadata: host publication, test-only product and multiplayer-runtime filt
 });
 
 test('published experimental games and multiplayer runtimes require the visibility preference', async () => {
-  const experimental = ['th01', 'th02', 'th03', 'th04', 'th13', 'th19', 'th20', 'hsob'];
+  const published = ['th01', 'th02', 'th03', 'th04', 'th13', 'th19', 'th20', 'hsob'];
   const multiplayer = ['th01', 'th02', 'th03', 'th04', 'th13', 'th19'];
-  const games = Object.fromEntries(experimental.map(game => [game, hostGame(game,
+  const games = Object.fromEntries(published.map(game => [game, hostGame(game,
     multiplayer.includes(game) ? {multiplayerRuntime: `runtime/${game}/mp.html`} : {})]));
-  const products = [...experimental, ...multiplayer.map(game => `${game}mp`)];
+  games.th19.gameData.path = 'th19.dat';
+  games.hsob.offlineCompatibility = {schema: 'eagler-touhou/offline-game-pack/1', requiredShared: ['/msgothic.ttc'],
+    runtimeCompatibility: {protocol: 'eagler-touhou/1', dataLayout: games.hsob.gameData.layout, versionSource: 'offline-pack'},
+    languages: {source: 'offline-pack', baseline: ['ja']}};
+  const products = [...published, ...multiplayer.map(game => `${game}mp`)];
   for (const testBuild of [false, true]) {
     const service = fixture(network(host(games)), {testBuild});
-    for (const product of products) assert.equal(service.getSnapshot().products.includes(product), testBuild, product);
+    const visible = new Set(testBuild ? products : ['th03', 'th04', 'th03mp', 'th04mp']);
+    for (const product of products) assert.equal(service.getSnapshot().products.includes(product), visible.has(product), product);
     await service.initialize();
-    for (const product of products) assert.equal(service.getSnapshot().products.includes(product), testBuild, product);
+    assert.equal(service.getSnapshot().siteManifestError, null);
+    assert.deepEqual(new Set(service.getSnapshot().products), visible);
     service.dispose();
   }
 });

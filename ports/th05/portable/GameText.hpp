@@ -22,6 +22,6 @@ inline std::string Key(const char* bytes){
 }
 const char* Line(const std::string& key,int* glyphs=nullptr);
 std::string Reveal(const std::string& text,int visible,int total);
-int Pixels(const std::string& utf8);
-void Print(const std::string& utf8,int x,int y,float r,float g,float b,int weight=0,float alpha=1);
+int Pixels(const std::string& utf8,int fontSize=16);
+void Print(const std::string& utf8,int x,int y,float r,float g,float b,int weight=0,float alpha=1,int fontSize=16);
 }}

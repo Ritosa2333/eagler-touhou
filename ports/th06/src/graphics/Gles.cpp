@@ -1628,7 +1628,8 @@ void GlesGraphics::Draw(PrimitiveType type, i32 start, i32 count)
     const size_t stride = compatAttribStrides[VERTEX_ARRAY_POSITION];
     const u8 *base = static_cast<const u8 *>(compatAttribPointers[VERTEX_ARRAY_POSITION]) + start * stride;
 
-    if (stride == sizeof(VertexTex1Xyzrhw))
+    // VertexTex1DiffuseXyz has the same stride and already carries the sprite color.
+    if (stride == sizeof(VertexTex1Xyzrhw) && !(compatEnabledAttributes & VERTEX_ATTR_DIFFUSE))
     {
         std::vector<VertexTex1DiffuseXyzrhw> converted(count);
         const VertexTex1Xyzrhw *source = reinterpret_cast<const VertexTex1Xyzrhw *>(base);

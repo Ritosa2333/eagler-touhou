@@ -2,7 +2,6 @@ import {Button as UiButton} from '../../ui/controls';
 import {OverflowText} from '../../ui/overflow-text';
 import {Ellipsis, Plus, UserRound} from 'lucide-react';
 import { useEffect, useLayoutEffect, useRef, type CSSProperties } from 'react';
-import { multiplayerDisplayInitial } from '../../../src/launcher/multiplayer-identity.mts';
 import type { MultiplayerRoomService, RoomOwnerSnapshot } from '../../services/multiplayer-room';
 import { useLocale } from '../../i18n';
 import {accountsEnabled} from '../../release-features';
@@ -207,12 +206,7 @@ function RoomSeat({
           </UiButton>
         </div>
         <ParticipantAvatar className="mp-seat-glyph" data-mp-seat-glyph={index} hidden={!occupied}
-          profile={seat?.profile} name={seat?.name || ''}>
-          {multiplayerDisplayInitial(
-            seat?.name ?? (state.seat === index ? state.displayName : ''),
-            '?',
-          )}
-        </ParticipantAvatar>
+          profile={seat?.profile} name={seat?.name || ''}/>
         {occupied && index > 0 && <span className="room-seat-member-mark" aria-hidden="true"><UserRound/></span>}
         {index === 0 && (
           <span className="mp-seat-owner-mark" role="img" aria-label={t('multiplayer.host')}>

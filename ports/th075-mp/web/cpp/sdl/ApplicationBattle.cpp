@@ -1,4 +1,5 @@
 #include "Application.hpp"
+#include <emscripten.h>
 #include <ctime>
 #include "../game/VictoryDialogue.hpp"
 namespace th075::sdl {
@@ -35,5 +36,10 @@ bool Application::load_battle(){if(!prepare_battle_assets())return false;if(batt
  multiplayerLoadSeed=loadingReplay.random.state;
  if(!loading.load(selection,settings,playerSettings,profile,loadingReplay,pendingSession,pendingRules,*this)){error=loading.error;return false;}battle=std::make_unique<BattleScene>(loading.controllers(),effects,*this);// Install loaded story state before initialize clears cinematic overrides for non-story modes.
  battle->simulation.story=loading.story;battle->initialize(pendingSession);const auto initial=battle->simulation.rules.phase;battle->simulation.rules=pendingRules;battle->simulation.rules.phase=initial;battle->simulation.rules.countdown=200;battle->simulation.difficulty=selection.difficulty;battle->simulation.replay=loadingReplay;battle->simulation.replayMode=battle->session.replayMode;battle->timing.renderEveryFrame=settings.renderEveryFrame!=0;dialogueCache={};
- battleArt=std::make_unique<BattleArtwork>(BattleArtwork{stageImages,hudImages,effectImages});for(u8 s=0;s<2;s++){battleArt->fighters[s]=characterImages[s].get();battleArt->portraits[s]=portraitImages[s].get();battleArt->fighterTextures[s]=characterImages[s]->handles;for(u8 i=0;i<4;i++)battleArt->captions[s][i]=captionImages[s]->image(i).texture;}battleRenderer=std::make_unique<BattleRenderer>(zun,*battleArt,*this);BackgroundKind kind;if(!choose_background(selection.background,settings.animatedBackground!=0,kind)){error="Invalid background";return false;}battleRenderer->background.reset(kind);if(!load_images(stageImages,ResourceEdition::Base,battleRenderer->background.resource_path()))return false;battleRenderer->recoveryMarkers=settings.recoveryMarkers!=0;if(selection.mode!=GameMode::Story){select_music(selection.background);start_music();}return error.empty();}
+ battleArt=std::make_unique<BattleArtwork>(BattleArtwork{stageImages,hudImages,effectImages});for(u8 s=0;s<2;s++){battleArt->fighters[s]=characterImages[s].get();battleArt->portraits[s]=portraitImages[s].get();battleArt->fighterTextures[s]=characterImages[s]->handles;for(u8 i=0;i<4;i++)battleArt->captions[s][i]=captionImages[s]->image(i).texture;}battleRenderer=std::make_unique<BattleRenderer>(zun,*battleArt,*this);BackgroundKind kind;if(!choose_background(selection.background,settings.animatedBackground!=0,kind)){error="Invalid background";return false;}battleRenderer->background.reset(kind);if(!load_images(stageImages,ResourceEdition::Base,battleRenderer->background.resource_path()))return false;
+ battleRenderer->recoveryMarkers=EM_ASM_INT({
+  const enabled=Module.eaglerOptions?.th075RecoveryMarkers;
+  return typeof enabled==='boolean'?+enabled:$0;
+ },settings.recoveryMarkers)!=0;
+ if(selection.mode!=GameMode::Story){select_music(selection.background);start_music();}return error.empty();}
 }

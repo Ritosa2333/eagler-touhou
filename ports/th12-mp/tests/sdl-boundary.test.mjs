@@ -30,6 +30,20 @@ function fixture(){
   return {entry,context,handlers,events,audio,keys,controls,files,notice,flushes:()=>flushes,refreshes:()=>refreshes,snapshot};
 }
 
+test('a repeated X after blur cannot press bomb again until a fresh keydown',()=>{
+  const {handlers,keys}=fixture(),event={code:'KeyX',preventDefault(){}};
+  handlers.get('keydown')(event);
+  handlers.get('blur')();
+  keys.length=0;
+  handlers.get('keydown')({...event,repeat:true});
+  handlers.get('keyup')(event);
+  assert(!keys.some(([code,down])=>code===88&&down));
+  handlers.get('keydown')(event);
+  assert.deepEqual(keys.at(-1),[88,1]);
+  handlers.get('keyup')(event);
+  assert.deepEqual(keys.at(-1),[88,0]);
+});
+
 test('pagehide releases keyboard and held touch before saving; pageshow permits fresh input',async()=>{
   const f=fixture();f.entry.key('ArrowRight',true);
   f.entry.touch.configure({touchEnabled:true});

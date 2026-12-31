@@ -9,7 +9,7 @@
 #endif
 
 namespace eagler::thprac::mobile {
-enum Panel { Cheats, Advanced, Information, Keyboard, Indicators, Result, PanelCount };
+enum Panel { Cheats, Advanced, Information, Keyboard, Indicators, PanelCount };
 inline bool enabled = false, visible = false;
 inline bool expanded[PanelCount]{};
 inline ImGuiID information_window = 0;
@@ -60,7 +60,6 @@ inline bool begin(Panel panel, const char* original, ImGuiWindowFlags flags, int
         {"高级状态信息", "Advanced status", "詳細情報"},
         {"按键显示", "Key display", "キー表示"},
         {"辅助状态", "Tool indicators", "補助状態"},
-        {"测试结果", "Test result", "テスト結果"},
     };
     if (locale < 0 || locale > 2) locale = 0;
     // Retain the original ### ID: desktop and mobile share the same widgets.

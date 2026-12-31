@@ -126,9 +126,6 @@ function ProfileBody({remote,owner,panel,viewer,viewerLoading,readLocalSaves,clo
     load();window.addEventListener('cloud-save-change',load);
     return()=>{current?.abort();window.removeEventListener('cloud-save-change',load);};
   },[remote.username,showSaveStatistics,owner]);
-  const country = remote.regionCode === 'TW' || remote.countryCode === 'TW' ? 'CN' : remote.countryCode;
-  const countryName = country && /^[A-Z]{2}$/.test(country)
-    ? new Intl.DisplayNames('en', {type:'region'}).of(country) : undefined;
   const visitor = !owner;
   const characterPreview = import.meta.env?.DEV && remote.characterRatingPreview === true;
   const profileHref = location.pathname + location.search;
@@ -177,9 +174,7 @@ function ProfileBody({remote,owner,panel,viewer,viewerLoading,readLocalSaves,clo
           <h1 id="profile-name" tabIndex={-1}><OverflowText>{profile.name || t('profile.name.missing')}</OverflowText></h1>
           <div className="profile-name-meta">
             <span className="profile-username">@{remote.username}</span>
-            {country && countryName && <span className="profile-country" lang="en">
-              <CountryFlag code={country}/>{countryName}
-            </span>}
+            <CountryFlag player={remote} withName className="profile-country"/>
           </div>
         </div>
         <div className="profile-actions">

@@ -74,13 +74,14 @@ export function createLocalSpectator({game,options,createReplica,validateHeader,
         else{await owner.advance(rows[owner.frame]);count++;}
       }
       if(!catching)budget=Math.max(0,budget-count);
-      if(owner===replica&&target!==null&&owner.frame>=target){
+      const reached=owner===replica&&target!==null&&owner.frame>=target;
+      if(reached){
         target=null;paused=!following;
         if(bufferedLive){catching=false;buffering=false;budget=0;last=performance.now();}
       }
       if(bufferedLive&&owner.frame===rows.length&&!end)buffering=true;
       if(orderedLive&&count&&following&&!catching&&(delayed||available-owner.frame<=normalDelay+30))liveEstablished=true;
-      if(count&&owner===replica&&(!catching||performance.now()-lastPresent>=150)){await owner.present();lastPresent=performance.now();}
+      if(count&&owner===replica&&(reached||!catching||performance.now()-lastPresent>=150)){await owner.present();lastPresent=performance.now();}
       // Include simulation, worker messaging and presentation in the tick budget.
       // Sleeping another fixed 8 ms after that work caps even fast viewers well
       // below the game's rate.

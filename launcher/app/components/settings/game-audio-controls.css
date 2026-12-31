@@ -11,6 +11,11 @@
   padding-block: 0;
 }
 
+.game-audio-control {
+  width: min(10rem, 58%);
+  gap: 18px;
+}
+
 .game-settings-popover .game-audio-control {
   width: min(9rem, 64%);
 }

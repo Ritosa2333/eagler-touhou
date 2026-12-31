@@ -9,6 +9,7 @@ import {createFeedbackModel} from '../../app/models/feedback';
 import {TransferPanel} from '../../app/components/player/TransferPanel';
 import {TitleNetworkOverlay} from '../../app/components/player/TitleNetworkOverlay';
 import {SpectatorPlayback} from '../../app/components/player/SpectatorPlayback';
+import {createSpectatorPlayback} from '../../src/launcher/spectator-playback.mts';
 import {NetplayCalibrationReport} from '../../app/components/NetplayCalibrationReport';
 import {NetplayConnectionWindow} from '../../app/components/NetplayConnectionWindow';
 import {NetworkDiagnosticResults} from '../../app/components/directory/NetworkDiagnosticResults';
@@ -46,10 +47,15 @@ function fixture(){
   const ready={phase:'ready',automatic:true,adonisMode:2,inputDelay:1,fullDelay:3,predictionReserve:2,rttP95Us:100000,samples:120,lost:0,route:'rtc',
     calibration:{game:'th10mp',build:'visual-specimen',completedAt:100,localPlayer:0,players:[0,1].map(player=>({player,p95Us:100000,samples:120,lost:0,minUs:1000,maxUs:150000,meanUs:50000}))}};
   calibration.record(ready,1);calibration.dismiss();
-  const playback=store({run:'visual-run',min:0,position:7200,edge:18000,received:18000,target:null,paused:true,seeking:false,following:false,ended:false,
-    nodes:[{id:1,frame:0,stage:1,kind:'stage'},{id:2,frame:6000,stage:1,kind:'boss'},{id:3,frame:12000,stage:2,kind:'stage'}]});
-  const spectator={baseUrl:new URL('/',location.href).href,getSnapshot:()=>({runtime:{epoch:1}}),spectatorPlayback:playback,
-    async controlSpectator(action,frame){if(action==='seek')playback.update({position:frame,following:false});else if(action==='live')playback.update({position:18000,following:true,paused:false});else playback.update({paused:action==='pause'});}};
+  const runtime={epoch:1,game:'th06',launched:true,spectator:true},playback=createSpectatorPlayback();
+  playback.update(runtime,{version:1,run:'visual-run',revision:1,min:0,position:7200,edge:18000,received:18000,target:7200,paused:true,seeking:false,following:false,ended:false,
+    nodes:[{id:1,frame:0,stage:1,kind:'stage',bossSlots:0},{id:2,frame:6000,stage:1,kind:'boss',bossSlots:1},{id:3,frame:12000,stage:2,kind:'stage',bossSlots:0}]});
+  const spectator={baseUrl:new URL('/',location.href).href,getSnapshot:()=>({runtime}),spectatorPlayback:playback,
+    async controlSpectator(action,frame){
+      const state=playback.getSnapshot();
+      const patch=action==='seek'?{position:frame,target:frame,following:false}:action==='live'?{position:state.edge,target:state.edge,following:true,paused:false}:{paused:action==='pause'};
+      playback.update(runtime,{...state,...patch,revision:state.revision+1});
+    }};
   return{importer,error,transfer,title,calibration,ready,spectator,feedback,dispose(){for(const model of [error,transfer,title,calibration,feedback])model.dispose();}};
 }
 function Scenario(){

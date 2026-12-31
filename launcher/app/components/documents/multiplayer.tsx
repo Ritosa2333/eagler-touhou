@@ -49,7 +49,7 @@ export function MultiplayerGuidePicker({topic}: {topic: GuideTopic}) {
     </Link>
   }/>;
   return <div className="documentation-guide-picker">
-    <ActionMenu variant="selection" label={t('document.multiplayer.navigation')} trigger={<Button variant="outline" size="icon" aria-label={t('document.multiplayer.navigation')}>
+    <ActionMenu variant="selection" label={t('document.multiplayer.navigation')} trigger={<Button variant="secondary" size="icon" aria-label={t('document.multiplayer.navigation')}>
       <ChevronDown aria-hidden="true"/>
     </Button>} align="end">
       {link(start)}
@@ -136,7 +136,7 @@ export function MultiplayerScope({topic}: {topic: GuideTopic}) {
     <p>{t('document.multiplayer.versus')}</p>
     <p>{t(`document.multiplayer.${topic}`)}</p>
   </>;
-  return <Callout type="info">
+  return <Callout type="info" role="note">
     {t('document.multiplayer.differences')}{' '}
     <Link to={withUiLanguage(multiplayerGuidePath('coop'), locale)}>{t('document.multiplayer.common')}</Link>
   </Callout>;

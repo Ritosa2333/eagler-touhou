@@ -78,10 +78,7 @@ void SampleKeys(BYTE* scans){BYTE keys[256];ReadKeys(keys);
 #ifdef __EMSCRIPTEN__
 void MusicTrack(const char* name){EM_ASM({Module.eaglerAudio?.select(UTF8ToString($0));},name);}
 void MusicRoomTrack(const char* name,const char* label){
- EM_ASM({
-  const title=new TextDecoder('shift_jis').decode(HEAPU8.subarray($1,$1+$2));
-  Module.eaglerAudio?.select(UTF8ToString($0),title);
- },name,label,strlen(label));
+ EM_ASM({Module.eaglerAudio?.select(UTF8ToString($0),UTF8ToString($1));},name,label);
 }
 void MusicAction(int action,double value){EM_ASM({Module.eaglerAudio?.action($0,$1);},action,value);}
 void PlaySound(int index){EM_ASM({Module.eaglerAudio?.sound($0);},index);}

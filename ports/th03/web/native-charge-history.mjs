@@ -1,15 +1,7 @@
 // Charge samples are owned by the player who produced them. Once published,
 // neither a rollback nor a retransmission may change an accepted sample.
-export function validChargeSample(value) {
-  return Array.isArray(value) && value.length === 4 &&
-    value.every(Number.isSafeInteger) &&
-    value[0] >= 0 && value[0] <= 4080 &&
-    value[1] >= 0 && value[1] <= 255 &&
-    value[2] >= -1 && value[2] <= 4080 &&
-    value[3] >= 0 && value[3] <= 7 &&
-    ((value[3] & 1) !== 0) === (value[2] >= 0) &&
-    ((value[3] & 4) !== 0 || (value[0] === 0 && value[1] === 0 && value[2] === -1 && value[3] === 0));
-}
+import {validChargeSample} from './native-replay.mjs';
+export {validChargeSample};
 
 const same = (a, b) => a.length === b.length && a.every((value, i) => value === b[i]);
 

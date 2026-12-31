@@ -356,7 +356,7 @@ test('synthetic mounted lobby: another room product opens settings without repla
   await mountEntry([entry], {roomOptionsProduct: 'th07mp'});
   await click('#fixtureRoomSettings'); await until(() => hasOptions('th07mp'), 'real shared settings use the room product');
   assert.equal(url(), entry, 'settings product is independent of directory filter');
-    assert.equal(node('[data-lobby-icon][aria-pressed="true"]').dataset.lobbyIcon, 'th06mp', 'directory rail retains its viewed game');
+    assert.equal(node('.lobby-game-sidebar [data-book-rail-product][aria-pressed="true"]').dataset.bookRailProduct, 'th06mp', 'directory rail retains its viewed game');
   await openEditor(); await click('#touchLayoutExit'); await until(() => !hasEditor(), 'room-origin editor closes');
   await traverse(1); await until(() => hasOptions('th07mp') && !hasEditor(), 'retired Forward retains room product options');
   assert.equal(url(), entry, 'retired marker cleanup preserves raw query encoding');
@@ -491,7 +491,7 @@ for (const context of ['library', 'lobby']) test(`synthetic mounted reload: old 
   assert.ok(!hasEditor()); assert.deepEqual(mounted.nativeCalls, []);
   if (context === 'lobby') {
     assert.ok(hasParent('lobby')); assert.equal(mounted.router.state.location.state.launcherSurfaceEntry, undefined);
-    assert.equal(node('[data-lobby-icon][aria-pressed="true"]').dataset.lobbyIcon, product);
+    assert.equal(node('.lobby-game-sidebar [data-book-rail-product][aria-pressed="true"]').dataset.bookRailProduct, product);
   } else assert.ok(hasOptions(product));
 });
 

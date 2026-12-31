@@ -1,15 +1,22 @@
-import {accountAssetUrl} from '../../navigation/addresses';
+import {useAccountAssetUrl} from '../../services/account-route';
 import {useRef, useState, type ComponentProps, type ReactNode} from 'react';
 import {usePublicProfile} from '../../services/public-profile';
-import {SiteBrand} from './SiteBrand';
+import defaultAvatar from '../../assets/default-avatar.png?url';
 
-const rootAssetUrl = (path: string) => '/' + path;
-export function AccountAvatar({src:source,alt='',assetUrl=rootAssetUrl,loading,fallback}:{src?:string;alt?:string;assetUrl?:(path:string)=>string;loading?:'lazy'|'eager';fallback?:ReactNode}) {
+export function AccountAvatar({src:source, alt='', loading, fallback}: {
+  src?: string; alt?: string; loading?: 'lazy' | 'eager'; fallback?: ReactNode;
+}) {
+  const accountAssetUrl = useAccountAssetUrl();
   const src = source && accountAssetUrl(source);
   const [failed,setFailed] = useState<string>();
   const [loaded,setLoaded] = useState<string>();
-  return <span className="account-avatar">{(!src || src === failed || src !== loaded) && (fallback ?? <SiteBrand assetUrl={assetUrl}/>)}
-    {src && src !== failed && <img crossOrigin="anonymous" src={src} alt={alt} loading={loading} decoding="async" onLoad={() => setLoaded(src)} onError={() => setFailed(src)}/>}
+  const available = src && src !== failed;
+  return <span className="account-avatar">
+    {(!available || src !== loaded) && fallback}
+    {!available && !fallback &&
+      <img className="account-avatar-default" src={defaultAvatar} alt={alt} loading={loading} decoding="async"/>}
+    {available && <img crossOrigin="anonymous" src={src} alt={alt} loading={loading} decoding="async"
+      onLoad={() => setLoaded(src)} onError={() => setFailed(src)}/>}
   </span>;
 }
 

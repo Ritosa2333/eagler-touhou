@@ -125,6 +125,13 @@ function isRecord(value: unknown): value is UnknownRecord {
   return value !== null && typeof value === "object" && !Array.isArray(value);
 }
 
+/** The original external th13 package predates its practice and language declarations. */
+export function isLegacyTh13Publication(site: SiteManifest): boolean {
+  const pointer = site.games.th13?.package;
+  return site.profile === "web-release-runtime-font-raster" && site.shared.resourceMode === RESOURCE_MODE_EXTERNAL &&
+    isRecord(pointer) && pointer.descriptor === "th13.package.json" && pointer.revision === "1e91ee0da7e6ec5c";
+}
+
 function validMusicFileName(value: unknown, suffix: "mid" | "ogg" | "(?:ogg|flac)"): value is string {
   return typeof value === "string" &&
     new RegExp(`^[A-Za-z0-9][A-Za-z0-9._-]*\\.${suffix}$`, "i").test(value);

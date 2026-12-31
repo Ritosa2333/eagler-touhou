@@ -145,7 +145,12 @@ void ApplicationState::release_run(){
  graphics.presentation.reset();
  const bool had_run=run!=nullptr;close_options();motion.clear();if(display)display->detach();pause.reset();flow.reset();initialization.reset();session.reset();
  if(run&&scene()){selection_player=scene()->battle.session;selection_score=scene()->battle.score;}
- run.reset();if(had_run){fades.clear();for(const auto bank:{0,2,8})animations.retire_resource(bank);restart_handle=restart_effect_handle=transition_overlay=0;}animations.collect_resources();for(auto& callback:animation_updates)callback.enabled=true;
+ run.reset();
+ if(had_run){
+  progress.rate=animations.rate=1;
+  fades.clear();for(const auto bank:{0,2,8})animations.retire_resource(bank);restart_handle=restart_effect_handle=transition_overlay=0;
+ }
+ animations.collect_resources();for(auto& callback:animation_updates)callback.enabled=true;
  if(!scene_effects&&initialized)scene_effects=std::make_unique<AnmSceneEffects>(animations,environment.game_rng,visual,8);
  environment.paused=false;environment.screen_translation={};environment.background_delta={};environment.screen_offsets={320,16,320,16};environment.playfield_origin={128,16};views.configure(environment);renderer.invalidate();graphics.backend.pipeline()=touhou::graphics::PipelineState{};graphics.configure_game(1);
 }
@@ -168,7 +173,7 @@ bool ApplicationState::begin_run(const std::array<ReplayStageSnapshot,3>* stream
  if(!save_settings())return false;remember_title();title.reset();ending.reset();release_run();scene_effects.reset();for(auto& callback:animation_updates)callback.enabled=false;
  replay=std::make_unique<SessionReplay>(config,environment.game_rng,visual);
  progress.stage=selected_stage;progress.starting_stage=selected_stage;progress.scene_flags=0;progress.restart_frames=0;progress.rate=1;
- practice.replay=progress.replay;
+ practice.replay=progress.replay;practice.misses=practice.bombs=0;
  if(!progress.replay&&practice.enabled&&practice.cheats)practice.assisted=true;
  run=std::make_unique<RunGameplay>(*this,animations,environment,environment.game_rng,visual,progress,*this,&scheduler,&shared);
  run->practice=&practice;

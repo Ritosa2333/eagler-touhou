@@ -2,7 +2,7 @@
 
 [适配检查](ADAPTATION.md) · [原作还原清单](native-solo/PC98-FIDELITY.md) · [来源与子树维护](../../docs/migration/th02-eagler-20261025.md)
 
-书库单人、二至三人合作和观战都运行 SoEW Native。单人的练习、设置、成绩和 `.rep` 在游戏内管理；合作从 Eagler 大厅开局。
+书库单人、二至三人合作和观战都运行 SoEW Native。单人练习、设置和成绩在游戏内管理。单人录像在游戏内录制和播放，可在启动器导入、下载或删除 `.rep` 文件。合作从 Eagler 大厅开局。
 
 ## 构建与启动
 

@@ -7,12 +7,14 @@ import { multiplayerConfigForProduct, PRODUCT_GAMES } from '../../../src/contrac
 import type { BrowserSession } from '../../session/browser-session';
 import {
   bindPlayerInput,
+  bindPlayerDevices,
+  roomTitleInput,
   bindSpectatorChatKeyboard,
   bindPlayerLayoutUpdates,
   applySavedPlayerTouchLayout,
 } from '../../services/player-input';
 import type { PlayerTouch } from '../../services/player-touch';
-import type { SettingsSnapshot } from '../../models/game-settings';
+import { practiceHelp, type SettingsSnapshot } from '../../models/game-settings';
 import { playerUsesGameInput } from '../../models/player-mode';
 import { TouchHelp } from './TouchHelp';
 import { TitleNetworkOverlay } from './TitleNetworkOverlay';
@@ -69,13 +71,8 @@ export function PlayerControls({
     () => session.downloads.getSnapshot().requiredReady ? session.downloads.getSnapshot().active : null, () => null);
   const inRoom = navigation.roomCode !== null;
   const installingForRoom = inRoom && selected?.multiplayer && selected.gameId === activeInstall?.game && selected.gameVersion === activeInstall?.version;
-  const skipInstall = installJob && !state.playerOpen && selected?.gameVersion === installJob.version &&
-    (installingForRoom || selected?.context.productId === installJob.game && navigation.productId === installJob.game) ? async () => {
-      if (installingForRoom) return session.skipRoomInstallation(installJob);
-      await session.downloads.releaseForLaunch(installJob.game, installJob.version);
-      if (session.settings.getSnapshot()?.context.productId === installJob.game) await session.launch(installJob.game, true);
-    } : undefined;
-  const transferPanel = <TransferPanel model={session.transfer} onSkipInstall={skipInstall && (() => skipInstall().catch(session.reportError))}
+  const transferPanel = <TransferPanel model={session.transfer}
+    onSkipInstall={installingForRoom && installJob && !state.playerOpen ? () => session.skipRoomInstallation(installJob).catch(session.reportError) : undefined}
     onCancelInstall={installingForRoom && activeInstall ? () => session.downloads.cancelJob(activeInstall) : undefined}
     preparingRoom={!!installingForRoom} inRoom={inRoom}/>;
   const settings = session.getActiveSettings() ?? selected,
@@ -108,6 +105,15 @@ export function PlayerControls({
   const spectatorTimeline = state.runtime?.launched && room.spectatorRequested && room.room?.spectatorTimeline === true;
   const mode = session.getPlayerMode(),
     spectating = mode === 'spectator';
+  const titleInput = !replayWorkspace && navigation.surface !== 'touch' && roomTitleInput(session);
+  useLayoutEffect(() => {
+    if (!titleInput) return;
+    const {keyboard, gamepad} = bindPlayerDevices(session, window, document);
+    return () => {
+      gamepad.dispose();
+      keyboard.dispose();
+    };
+  }, [session, titleInput]);
   const narrow = useCompactNavigation();
   const compactSpectator = state.playerOpen && spectating && !roomWorkspace && !replayWorkspace &&
     (state.roomPlayerExpanded === true || session.isPlayerFullscreen()) && (session.mobile || narrow);
@@ -446,6 +452,7 @@ function PlayerUtilities({
         nativeControls={'touchActions' in product}
         th19Charge={settings.gameId === 'th19'}
         th01={settings.gameId === 'th01'}
+        practiceHelp={practiceHelp(settings)}
         practiceTouchHelp={!settings.multiplayer && 'practiceTouchHelp' in product ? product.practiceTouchHelp : undefined}
         open={state.touchHelpOpen && !spectating && !roomWorkspace}
         onCloseRequest={session.closeTouchHelp}

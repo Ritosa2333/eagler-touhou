@@ -49,8 +49,9 @@ export function ReplayWorkspace({session, products = []}: {session: BrowserSessi
   const open = navigation.infoDialogOpen('replayDialog') && files.open;
   const game = files.productId ? gameIdForProduct(files.productId) : 'th09', versus = game === 'th09' || files.productId === 'th03mp';
   const displayName = (name: string) => game === 'th03' ? th03ReplayLabel(name, t('replay.ui.heading'), locale) : name;
-  const fileOnly = game === 'hsob';
-  const supportsMove = !fileOnly && files.productId !== null && !replayFilePolicy(files.productId).flatReplayDirectory;
+  const filePolicy = files.productId && replayFilePolicy(files.productId);
+  const fileOnly = filePolicy?.fileOnly;
+  const supportsMove = filePolicy && !fileOnly && !filePolicy.flatReplayDirectory;
   const title = PRODUCT_GAMES[game].title;
   const multiplayer = files.productId !== null && isMultiplayerProductId(files.productId);
   const choices = useMemo(() => products.filter(product => isMultiplayerProductId(product) === multiplayer), [products, multiplayer]);
@@ -87,7 +88,7 @@ export function ReplayWorkspace({session, products = []}: {session: BrowserSessi
   }
   const importFile = async (file: File) => {
     setError('');
-    if (!isReplayImportFileName(file.name, files.productId ?? undefined)) throw Error(t(fileOnly ? 'replay.hsobImport' : 'file.chooseReplay'));
+    if (!isReplayImportFileName(file.name, files.productId ?? undefined)) throw Error(t(game === 'hsob' ? 'replay.hsobImport' : 'file.chooseReplay'));
     await session.importFile('replay', file, files.productId!);
   };
   async function close() {
@@ -124,7 +125,7 @@ export function ReplayWorkspace({session, products = []}: {session: BrowserSessi
       <div className="replay-workspace-idle" data-ui-surface="game">{icon('player-play')}<p>{versus ? t('replay.ui.choosePlay') : t('replay.ui.chooseStage')}</p><small>{t('replay.ui.browseWhileLoading')}</small></div>, viewport)}
     {!fileOnly && viewport && createPortal(<UiButton variant="icon" type="button" className="replay-fullscreen replay-fullscreen-exit replay-button" aria-label={t('replay.ui.exitFullscreen')} onClick={() => {void session.togglePlayerFullscreen();}} data-fullscreen="true"><FullscreenIcons/></UiButton>, viewport)}
     {!fileOnly && stage && createPortal(<div className="replay-stage-controls">
-    <ReplayTransport playback={playback} fps={game === 'th03' || files.productId === 'th02mp' ? 526315 / 9328 : game === 'th05' ? 56 : 60} busy={busy} fullscreen={session.nativeTouch.isFullscreen()} speedId="replaySpeedSelect" onControl={(action, value) => {void control(action, value);}} onToggleFullscreen={() => {void session.togglePlayerFullscreen();}}/>
+    <ReplayTransport playback={playback} fps={game === 'th03' || files.productId === 'th02mp' ? 526315 / 9328 : game === 'th04' || game === 'th05' ? 56 : 60} busy={busy} fullscreen={session.nativeTouch.isFullscreen()} speedId="replaySpeedSelect" onControl={(action, value) => {void control(action, value);}} onToggleFullscreen={() => {void session.togglePlayerFullscreen();}}/>
     <section className="replay-current" aria-label={t('replay.ui.info')}>
       <h2 title={archive?.name ?? playback?.path}>{archive?.name ?? (playback?.path ? displayName(playback.path.split('/').pop() || playback.path) : files.phase === 'loading' ? t('replay.ui.reading') : t('replay.ui.chooseOne'))}</h2>
       <p>{playback ? <><span>{PRODUCT_GAMES[game].title}</span><span>{['Easy','Normal','Hard','Lunatic','Extra'][playback.difficulty] ?? ''}</span>{versus ? <span>{characterName(playback.left, 0)} vs {characterName(playback.right, 1)}</span> : game !== 'th03' && <span>{playback.description?.name} | {playback.description?.stages.find(item => item.id === playback.stage)?.label ?? t('replay.ui.stageNumber',{stage:playback.stage})}</span>}</> : t('replay.ui.chooseToPlay')}</p>

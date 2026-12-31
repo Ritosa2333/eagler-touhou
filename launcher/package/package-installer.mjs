@@ -345,6 +345,7 @@ export async function fetchPackageFile(declaration, descriptorUrl, {fetchImpl, s
 
 export async function installPackageFromRemote(descriptor, {
   descriptorUrl,
+  readCachedFile,
   desiredFileIds,
   source = "remote",
   fetchImpl = globalThis.fetch,
@@ -365,7 +366,8 @@ export async function installPackageFromRemote(descriptor, {
     expectedGenerationId,
     verifyObject,
     signal,
-    acquire: (_fileId, declaration) => fetchPackageFile(declaration, base, {fetchImpl, signal}),
+    acquire: async (fileId, declaration) => await readCachedFile?.(descriptor, fileId)
+      ?? fetchPackageFile(declaration, base, {fetchImpl, signal}),
     onProgress,
     onTotals,
   });

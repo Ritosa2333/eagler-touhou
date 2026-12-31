@@ -97,17 +97,31 @@ test('TH03 spectator timeline displays the room match score',async()=>{
  assert.equal(container.querySelector('.spectator-score-value').textContent,'<2 : 1>');
  await render([2,2]);assert.equal(container.querySelector('.spectator-score-value').textContent,'<2 : 2>');
 });
+test('TH04 spectator duration and lag use the native 56 Hz clock',async()=>{
+ const f=await fixture('zh-CN');
+ await f.update(report({min:0,position:121,edge:179,received:179,tickMs:1000/56,target:121,nodes:[],paused:true,seeking:false,following:false}),{...owner,game:"th04"});
+ const panel=f.container.querySelector('.spectator-timeline');
+ assert.equal(panel.querySelector('[id$="MatchDuration"]').textContent,'0:02 / 0:03');
+ assert.equal(panel.querySelector('[id$="EdgeTime"]').textContent,'0:03');
+ assert.ok(panel.textContent.includes('落后 2 秒'));
+ await f.update(report({min:0,position:121,edge:179,received:179,target:121,nodes:[],paused:true,seeking:false}),{...owner,epoch:4});
+ assert.equal(f.container.querySelector('[id$="MatchDuration"]').textContent,'0:02 / 0:02');
+});
 for(const locale of ['zh-CN','en'])test(locale+': cooperative data and commands use the shared TH09 view',async()=>{
- const f=await fixture(locale);assert.equal(f.container.textContent,'');await f.update(report());
+ const f=await fixture(locale);assert.equal(f.container.textContent,'');
+ await f.update(report({nodes:[...report().nodes,{id:3,kind:'stage',frame:1440,stage:5,bossSlots:0}]}));
  const panel=f.container.querySelector('section.spectator-timeline');assert.ok(panel);
  assert.equal(panel.dataset.collapsed,'false');
  assert.equal(panel.querySelector('[id$="Score"]').textContent,locale==='en'?'Stage 4':'第 4 面');
  assert.equal(panel.querySelector('[data-icon="toggle"]').getAttribute('src'),'https://example.test/assets/room-caret-right.svg');
  assert.equal(panel.querySelector('[id$="Details"]').hidden,false,'seek and live controls are immediately available');
- const nodes=[...panel.querySelectorAll('[id$="RoundMarks"] button')];assert.equal(nodes.length,2);
- assert.equal(nodes[1].getAttribute('aria-label'),(locale==='en'?'Stage 4 Boss':'第 4 面 Boss')+' | 0:10');
- assert.equal(nodes[1].dataset.nodeKind,'boss');assert.equal(nodes[1].dataset.kind,'round');
- await React.act(async()=>nodes[1].click());assert.deepEqual(f.calls.pop(),['seek',1200,'session_1']);
+ const marks=panel.querySelector('[id$="RoundMarks"]');
+ assert.doesNotMatch(marks.getAttribute('aria-label'),/boss/i);
+ const nodes=[...marks.querySelectorAll('button')];assert.equal(nodes.length,2);
+ assert.equal(nodes[0].getAttribute('aria-label'),(locale==='en'?'Stage 4':'第 4 面')+' | 0:00');
+ assert.equal(nodes[1].getAttribute('aria-label'),(locale==='en'?'Stage 5':'第 5 面')+' | 0:14');
+ assert.equal(nodes[1].dataset.nodeKind,'stage');assert.equal(nodes[1].dataset.kind,'match');
+ await React.act(async()=>nodes[1].click());assert.deepEqual(f.calls.pop(),['seek',1440,'session_1']);
  await f.click('[id$="Pause"]');assert.deepEqual(f.calls.pop(),['pause',undefined,'session_1']);
  assert.ok(panel.textContent.includes(views.translate(locale,'spectator.seeking')),'commands wait for authoritative native reports');
  await f.update(report({revision:2,paused:true,seeking:false}));await f.click('[id$="Pause"]');assert.equal(f.calls.pop()[0],'play');
@@ -127,7 +141,7 @@ test('seeking displays actual progress and keeps pause available before reaching
  assert.equal(range.value,'900');assert.ok(panel.textContent.includes('Paused'));
  await f.update(report({revision:4,position:1200,target:1200,paused:false,seeking:false}));
  assert.equal(range.value,'1200');assert.equal(range.getAttribute('aria-valuetext'),'0:10');
- assert.equal(panel.querySelector('[id$="Score"]').textContent,'Stage 4 Boss');
+ assert.equal(panel.querySelector('[id$="Score"]').textContent,'Stage 4');
 });
 
 test('shared touch release expands once and suppresses the compatibility click',async()=>{
@@ -151,7 +165,7 @@ test('a paused background seek can be stopped through the shared pause button',a
 test('encoded route keys remain seek identities without becoming visible stage numbers',async()=>{
  const f=await fixture('en');await f.update(report({position:1300,target:1300,nodes:[
   {id:1,kind:'stage',frame:600,stage:257,bossSlots:0},{id:2,kind:'boss',frame:1200,stage:257,bossSlots:2}]}));
- const panel=f.container.querySelector('.spectator-timeline');assert.equal(panel.querySelector('[id$="Score"]').textContent,'Boss');
+ const panel=f.container.querySelector('.spectator-timeline');assert.equal(panel.querySelector('[id$="Score"]').textContent,'Stage');
  await f.click('[id$="Toggle"]');const stage=panel.querySelector('[data-node-kind="stage"]');
  assert.equal(stage.getAttribute('aria-label'),'Stage | 0:00');assert.ok(!panel.textContent.includes('257'));
  await React.act(async()=>stage.click());assert.deepEqual(f.calls.pop(),['seek',600,'session_1']);

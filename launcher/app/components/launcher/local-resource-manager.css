@@ -1,13 +1,23 @@
-.local-resource-manager{width:min(540px,calc(100vw - 32px))}
-.local-resource-manager:has(>.ui-kit-dialog-heading)>.ui-kit-dialog-close{top:20px}
-.local-resource-manager .settings-group{margin-top:16px}
-.local-resource-manager .settings-navigation-row{width:100%;display:flex;align-items:center;gap:16px}
-.local-resource-manager .settings-navigation-row>svg{width:18px;height:18px;flex:none}
-.local-resource-manager .settings-row-chevron{margin-left:auto}
-.local-file-list{list-style:none;margin:16px 0;padding:0}
-.local-file-list li{display:flex;align-items:center;gap:10px;padding:8px 0;border-bottom:1px solid var(--kit-border)}
-.local-file-list li>span{flex:1;min-width:0;overflow-wrap:anywhere}
-.local-file-list small{display:block;color:var(--kit-muted-foreground);font-size:12px}
-.local-file-list svg{width:18px;height:18px;flex:none}
-.local-resource-manager>footer{display:flex;justify-content:flex-end;margin-top:16px}
-.local-resource-manager [role=alert]{color:var(--kit-destructive)}
+.local-resource-manager {
+  width: min(450px, calc(100vw - 32px));
+  padding: clamp(18px, 5vw, 24px);
+  border: 0;
+  font-size: 14px;
+}
+.local-resource-manager > h2 {font: 400 21px/1.4 var(--book-display)}
+.local-resource-manager > .ui-kit-dialog-close {top: clamp(11px, 5vw - 7px, 17px)}
+.local-resource-manager > footer {
+  display: flex;
+  align-items: center;
+  gap: 14px;
+  margin-top: 18px;
+}
+.local-resource-manager > footer:empty {display: none}
+.local-resource-manager > footer p {margin: 0; color: var(--book-soft); text-wrap: balance; overflow-wrap: anywhere}
+.local-resource-manager > footer p[role="alert"] {color: var(--kit-destructive)}
+.local-resource-manager > footer button {margin-left: auto; min-height: 44px}
+.local-file-list {list-style: none; margin: 16px 0 0; padding: 0}
+.local-file-list li {display: flex; align-items: center; gap: 8px; padding-block: 8px; border-bottom: 1px solid var(--book-rule)}
+.local-file-list li > span {flex: 1; min-width: 0; overflow-wrap: anywhere}
+.local-file-list small {display: block; color: var(--book-muted); font-size: 12px}
+.local-file-list svg {width: 18px; height: 18px; flex: none}

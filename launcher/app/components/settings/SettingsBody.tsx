@@ -2,13 +2,14 @@ import { Button as UiButton } from '../../ui/button';
 import { ButtonGroup } from '../../ui/button-group';
 import { Field, FieldContent, FieldGroup } from '../../ui/field';
 import { PopoverClose } from '../../ui/popover';
+import { Tabs, TabsContent, TabsList, TabsTrigger } from '../../ui/tabs';
 import { Collapsible } from '@base-ui/react/collapsible';
 import { Download, Upload, FileText, FolderOpen, Trash2, ChevronRight, Hand, Monitor, SlidersHorizontal, Volume2 } from 'lucide-react';
 import { useEffect, useSyncExternalStore, type ReactNode } from 'react';
 import { PRODUCT_GAMES, productFeatureAvailable } from '../../../src/contracts/product-catalog.mts';
 import { isMusicMode } from '../../../src/launcher/game-preferences.mts';
 import { resolveMusicAvailability } from '../../../src/launcher/music-availability.mts';
-import type { GameSettingsModel, SettingsDisclosureState } from '../../models/game-settings';
+import { practiceHelp, type GameSettingsModel, type SettingsDisclosureState } from '../../models/game-settings';
 import { useLocale } from '../../i18n';
 import { OptionsGroup, OptionsGroupHeading } from './OptionsGroup';
 import { InputSettings } from './InputSettings';
@@ -20,6 +21,8 @@ import { SettingsSelect } from './SettingsSelect';
 import type { SettingsActions, SettingsFileAction } from './types';
 import './settings-group.css';
 
+export type GameSettingsTab = 'display' | 'keyboard' | 'gamepad' | 'touch' | 'replay' | 'advanced';
+
 /** Both library and lobby mount this exact component against the same model.
  * Room timing/launch rows are composed by their existing domain owner. */
 export function SettingsBody({
@@ -29,12 +32,14 @@ export function SettingsBody({
   multiplayerControls,
   preferences,
   gamePage: gamePageOptions,
+  tabs,
 }: {
   model: GameSettingsModel;
   actions: SettingsActions;
   onOpenTouchLayout(): void;
   multiplayerControls?: ReactNode;
   preferences?: SitePreferencesModel;
+  tabs?: {value: GameSettingsTab; setValue(value: GameSettingsTab): void; active: boolean; visited: boolean};
   gamePage?: {
     disclosures: Partial<SettingsDisclosureState>;
     setDisclosure(name: keyof SettingsDisclosureState, open: boolean): void;
@@ -51,11 +56,12 @@ export function SettingsBody({
   useEffect(() => {
     if (!midiVisible && midi.enabled) void actions.externalMidi.setEnabled(false).catch(actions.reportError);
   }, [midiVisible, midi.enabled, actions]);
-  if (!state) return null;
+  // Keep device synchronisation above independent of the settings UI.
+  if (!state || (tabs && !tabs.visited)) return null;
   const gamePage = !!gamePageOptions;
   const { context, options, multiplayer } = state,
     disclosure = gamePageOptions ? {display: true, touch: true, files: true, audio: true, advanced: true, ...gamePageOptions.disclosures} : state.disclosure,
-    mobileOpen = disclosure.touch,
+    mobileOpen = !!tabs || disclosure.touch,
     product = PRODUCT_GAMES[state.gameId];
   const setDisclosure = (name: keyof typeof disclosure, open: boolean) => {
     if (gamePageOptions) gamePageOptions.setDisclosure(name, open);
@@ -81,6 +87,7 @@ export function SettingsBody({
         | 'thpracEnabled'
         | 'multiplayerLocalPlayerVisibility'
         | 'th075NativeResolution'
+        | 'th075RecoveryMarkers'
         | 'pixelPerfectEnabled',
     ) =>
     () =>
@@ -125,13 +132,13 @@ export function SettingsBody({
       className={`item mobile-options options-group${mobileOpen ? ' open' : ''}`}
       id={id('mobileOptions')}
     >
-      <Collapsible.Trigger render={<OptionsGroupHeading icon={Hand}/>}
+      {!tabs && <Collapsible.Trigger render={<OptionsGroupHeading icon={Hand}/>}
         className="mobile-options-head"
         id={id('mobileOptionsToggle')}
         aria-controls={id('mobileOptionsBody')}
       >
         {t('options.touch')}
-      </Collapsible.Trigger>
+      </Collapsible.Trigger>}
       <Collapsible.Panel id={id('mobileOptionsBody')} inert={!mobileOpen}
         className={gamePage ? 'settings-disclosure-content' : undefined}
         keepMounted={!gamePage} hidden={gamePage ? undefined : !mobileOpen}>
@@ -305,6 +312,23 @@ export function SettingsBody({
             }
           />
         )}
+        {context.productId === 'th075mp' && (
+          <OptionRow
+            className={item('option-frame-limit')}
+            label={t('settings.th075RecoveryMarkers')}
+            hint={t('settings.th075RecoveryMarkersHint')}
+            hintId={id('recoveryMarkersHint')}
+            control={
+              <OptionSwitch
+                id={id('recoveryMarkersToggle')}
+                describedBy={id('recoveryMarkersHint')}
+                label={t('settings.th075RecoveryMarkers')}
+                checked={options.th075RecoveryMarkers}
+                onChange={switchOption('th075RecoveryMarkers')}
+              />
+            }
+          />
+        )}
         <div id={id('languageOption')} hidden={!multiplayer && context.languages.length <= 1}>
           <SettingsSelect
             id={id('languageSelect')}
@@ -384,24 +408,13 @@ export function SettingsBody({
         </>}
       </OptionsGroup>
   );
-  return (
-    <div className={multiplayer ? 'mp-settings-body options-settings' : 'options-singleplayer options-settings'}>
-      {multiplayer && multiplayerControls}
-      {!gamePage && context.mobile && touch}
-      {!gamePage && files}
-      {display}
-      {(actions.keyboard || actions.gamepad) && (
-        <InputSettings
-            defaultOpen={gamePage}
-          keyboard={state.gameId === 'th075' ? actions.th075Keyboard : state.gameId === 'th19' ? actions.th19Keyboard : actions.keyboard}
-          gamepad={state.gameId === 'th075' ? actions.th075Gamepad : state.gameId === 'th19' ? actions.th19Gamepad : actions.gamepad}
-          th03={state.gameId === 'th03'}
-          th19={state.gameId === 'th19'}
-          th075={state.gameId === 'th075'}
-          th09Local={state.gameId === 'th09' && !multiplayer ? actions.th09Local : undefined}
-        />
-      )}
-      {gamePage && touch}
+  const keyboard = state.gameId === 'th075' ? actions.th075Keyboard : state.gameId === 'th19' ? actions.th19Keyboard : actions.keyboard;
+  const gamepad = state.gameId === 'th075' ? actions.th075Gamepad : state.gameId === 'th19' ? actions.th19Gamepad : actions.gamepad;
+  const inputs = {
+    keyboard, gamepad, th03: state.gameId === 'th03', th19: state.gameId === 'th19', th075: state.gameId === 'th075',
+    localInput: multiplayer ? undefined : actions.localInputs?.[state.gameId],
+  };
+  const audio = (
       <OptionsGroup
         id={id('audioOptions')}
         animated={gamePage}
@@ -414,7 +427,8 @@ export function SettingsBody({
         <GameAudioFields model={model} />
         {preferences && <QuickChatVolumeField preferences={preferences}/>}
       </OptionsGroup>
-      {gamePage && files}
+  );
+  const advanced = (
       <OptionsGroup
         id={id('advancedOptions')}
         animated={gamePage}
@@ -475,7 +489,7 @@ export function SettingsBody({
           id={id('thpracOption')}
           hidden={!productFeatureAvailable(state.gameId, 'thprac', context.hostFeatures)}
           label={'thprac'}
-          hint={t(multiplayer ? 'settings.thpracMultiplayerDisabled' : 'settings.thpracHint')}
+          hint={t(practiceHelp(state) ?? 'settings.thpracHint')}
           control={
             <OptionSwitch
               id={id('thpracToggle')}
@@ -548,6 +562,43 @@ export function SettingsBody({
           </SettingsSelect>
         </div>
       </OptionsGroup>
+  );
+  if (tabs) {
+    const current = (tabs.value === 'keyboard' && !keyboard) || (tabs.value === 'gamepad' && !gamepad)
+      ? 'display' : tabs.value;
+    return <Tabs value={current} onValueChange={value => tabs.setValue(value as GameSettingsTab)}
+      className="options-singleplayer options-settings game-settings-tabs">
+      <TabsList className="game-settings-categories" aria-label={t('game.settings')}>
+        <TabsTrigger value="display">{t('game.pictureAndSound')}</TabsTrigger>
+        {keyboard && <TabsTrigger value="keyboard">{t('input.text.keyboard')}</TabsTrigger>}
+        {gamepad && <TabsTrigger value="gamepad">{t('input.text.gamepad')}</TabsTrigger>}
+        <TabsTrigger value="touch">{t('game.touch')}</TabsTrigger>
+        <TabsTrigger value="replay">{t('settings.replay')}</TabsTrigger>
+        <TabsTrigger value="advanced">{t('game.advanced')}</TabsTrigger>
+      </TabsList>
+      <TabsContent keepMounted value="display">{display}{audio}</TabsContent>
+      {keyboard && <TabsContent value="keyboard">
+        <InputSettings {...inputs} inline={{device: 'keyboard', active: tabs.active && current === 'keyboard'}}/>
+      </TabsContent>}
+      {gamepad && <TabsContent value="gamepad">
+        <InputSettings {...inputs} inline={{device: 'gamepad', active: tabs.active && current === 'gamepad'}}/>
+      </TabsContent>}
+      <TabsContent keepMounted value="touch">{touch}</TabsContent>
+      <TabsContent keepMounted value="replay">{files}</TabsContent>
+      <TabsContent keepMounted value="advanced">{advanced}</TabsContent>
+    </Tabs>;
+  }
+  return (
+    <div className={multiplayer ? 'mp-settings-body options-settings' : 'options-singleplayer options-settings'}>
+      {multiplayer && multiplayerControls}
+      {!gamePage && context.mobile && touch}
+      {!gamePage && files}
+      {display}
+      {(keyboard || gamepad) && <InputSettings {...inputs} defaultOpen={gamePage}/>}
+      {gamePage && touch}
+      {audio}
+      {gamePage && files}
+      {advanced}
       {!gamePage && !context.mobile && touch}
     </div>
   );

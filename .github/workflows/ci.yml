@@ -21,6 +21,7 @@ jobs:
     - uses: actions/setup-python@v7
       with:
         python-version: '3.13'
+    - run: python3 -B tools/ci/check_operation_names.py 'services/*.py' 'services/*.sh' 'services/*.ps1'
     - run: python3 tools/ports/check-history.py --base "$EAGLER_CI_BASE" --changed-subtrees --jobs 4
       env:
         EAGLER_CI_BASE: ${{ github.event.pull_request.base.sha || (github.event.created && 'refs/remotes/origin/main') || github.event.before || github.sha }}
@@ -29,6 +30,10 @@ jobs:
         node-version: 24
     - run: node tools/ports/sync.mjs status th12 --all
     - run: node --test tools/ports/sync.test.mjs tools/ports/mp.test.mjs
+    - name: Verify th09 spectator admission and playback from source
+      run: |
+        node --test ports/th09/web/tests/server/shared-netplay.test.mjs ports/th09/web/tests/server/spectator-*.test.mjs
+        node ports/th09/web/tests/multiplayer/spectator-output.mjs
     - name: Review multiplayer impact
       run: |
         node tools/ports/sync.mjs review all --base "$EAGLER_CI_BASE" > "$RUNNER_TEMP/mp-review.txt"
@@ -72,10 +77,12 @@ jobs:
           launcher
           common
           docs
-          ports/th09/web/sdl-runtime
+          ports/th12/scripts
+          ports/th12/src
           ports/th128/site
           ports/th143/web
           tools/browser
+          tools/build
           tools/testing
     - uses: actions/setup-node@v7
       with:
@@ -98,19 +105,24 @@ jobs:
         tests/react-main/player-keyboard.test.mjs
         tests/react-main/cloud-save-sync.test.mjs
         tests/react-main/account-client.test.mjs
+        tests/react-main/relay-entry-routing.test.mjs
+        tests/react-main/network-dialog.test.mjs
         tests/react-main/quick-chat-model.test.mjs
+        tests/react-main/quick-chat-mounted.test.mjs
         tests/react-main/shell-links.test.mjs
         tests/react-main/static-entrypoints.test.mjs
         tests/react-main/game-data-picker.test.mjs
         tests/react-main/book-library.test.mjs
+    - name: Prepare th04 from a standalone frontend bundle
+      run: bun --bun run vitest run --project build tests/react-main/app-shell-build.test.mjs
     - name: Verify th16 practice capability
       run: >-
         bun --bun run vitest run --project unit tests/react-main/metadata-service.test.mjs
         -t 'th16 restores the built-in practice option'
-    - name: Verify room installation lifecycle
+    - name: Verify installation, replay handoff and th09 spectator admission
       run: >-
         bun --bun run vitest run --project unit tests/react-main/browser-session-mounted.test.mjs
-        -t 'first room acknowledgement|importing after directory Create|room installation keeps visible|joining a room with no game|room settings reload overlay|iPhone game import'
+        -t 'first room acknowledgement|importing after directory Create|room installation keeps visible|joining a room with no game|room settings reload overlay|iPhone game import|th02 downloads a saved solo REP|th02 replay import|TH09 native title room start|original warning, fullscreen, ready/configure/ACK launch and native success Exit|TH13 desktop tool rail'
     - name: Verify installation policy and metadata revalidation
       run: >-
         bun --bun run vitest run --project repository --maxWorkers=1
@@ -125,6 +137,7 @@ jobs:
     - name: Verify release change planning
       run: >-
         bun --bun run vitest run --project repository --maxWorkers=1
+        tests/test-replay-files.mjs
         tests/test-runtime-source-plan.mjs
     - name: Verify compiled maintainer contracts
       run: >-
@@ -152,14 +165,11 @@ jobs:
     - run: python3 -m pip install PyYAML==6.0.3
     - run: python3 -B tools/ci/test_launcher_release_policy.py
     - run: npm run docs:check
-    - run: node --test tools/docs/check.test.mjs tools/docs/render-touhou-progress.test.mjs services/edge-home/test-worker.mjs services/edge-home/test-resource-gateway.mjs launcher/tests/test-release-notes-input.mjs
+    - run: node --test tools/docs/check.test.mjs tools/docs/render-touhou-progress.test.mjs launcher/tests/test-release-notes-input.mjs
     - run: node --test tools/ports/runtime-targets.test.mjs
     - run: node --test common/tests/runtime-font-policy-test.mjs
     - run: node --test ports/th128-mp/tests/native-overlay.test.mjs
-    - run: python3 -m pip install -r services/edge-home/requirements.txt
-    - run: python3 -m unittest discover -s services/edge-home -p 'test_sync.py'
     - run: node launcher/scripts/audit-publication.mjs --workspace
-    - run: node launcher/scripts/audit-publication.mjs --directory=services/edge-home
   source-contracts:
     needs: scope
     if: ${{ needs.scope.outputs.affected != '["launcher"]' }}
@@ -189,7 +199,13 @@ jobs:
 
           tools/build
 
+          ports/th01/web/netplay
+
+          ports/th01/tests
+
           ports/th02/web
+
+          ports/th02/tests
 
           ports/th04/web
 
@@ -219,6 +235,8 @@ jobs:
       run: cmake --build build --config Release --parallel
     - name: Test
       run: ctest --test-dir build -C Release --output-on-failure
+    - name: Check shared PC-98 prediction and correction
+      run: node --test pc98/rollback*.test.mjs ../ports/th01/tests/pc98-worker-rollback.test.mjs ../ports/th02/tests/native-coop-peers.test.mjs
     needs:
     - scope
     if: ${{ contains(fromJSON(needs.scope.outputs.affected), 'common') }}
@@ -253,6 +271,8 @@ jobs:
         sparse-checkout: 'services/relay
 
           common/contracts
+
+          common/server/nicknames
 
           tools/testing'
     - uses: actions/setup-node@v7
@@ -326,4 +346,4 @@ jobs:
     - run: npm test
       working-directory: services/resource-router
     - run: python3 -m pip install -r services/resource-router/requirements.txt
-    - run: python3 -m unittest discover -s services/resource-router -p 'test_publication.py'
+    - run: python3 -m unittest discover -s services/resource-router -p 'test_resource_publisher.py'

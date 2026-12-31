@@ -40,7 +40,9 @@ function showBootstrapLoading(copy: typeof bootLoadingCopy, motionKey: string,
   const lobby = document.documentElement.getAttribute('data-original-entry') === 'lobby';
   const context = lobby ? 'multiplayer' : 'solo';
   const prefix = lobby ? 'lobby' : 'eagler';
-  const preload = document.getElementById(prefix + 'Preload')!;
+  const preload = document.getElementById(prefix + 'Preload');
+  // A warm navigation can dismiss the preload before the streamed artwork arrives.
+  if (!preload) return;
   const slot = preload.querySelector('.' + prefix + '-preload-spinner')!;
   const template = document.querySelector('[data-bootstrap-loading]')!;
   const loading = template.firstElementChild!.cloneNode(true) as HTMLElement;

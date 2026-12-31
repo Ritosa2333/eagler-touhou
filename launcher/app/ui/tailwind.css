@@ -2,6 +2,7 @@
 @import 'tailwindcss/theme.css' layer(theme);
 @import 'tailwindcss/utilities.css' layer(utilities) source(none);
 @import './tokens.css';
+@import './book-fonts.css';
 @import './patterns.css';
 @import './windows.css';
 @import './window-motion.css';

@@ -47,13 +47,9 @@ void EmitMissFeedback(Player *player)
 #ifdef TH_ENABLE_NETPLAY
     Netplay::SideEffects::MissScope missScope;
 #endif
-    u8 missOwner = 0;
-#ifdef TH_ENABLE_MULTIPLAYER_GAMEPLAY
-    if (MultiplayerGameplay::IsMultiplayer()) missOwner = player->initParam + 1;
-#endif
     if (!PracticeRuntime::OverlayInvincible())
-        g_EffectManager.SpawnParticles(PARTICLE_EFFECT_UNK_12, &player->positionCenter, 1, COLOR_NEONBLUE, missOwner);
-    g_EffectManager.SpawnParticles(PARTICLE_EFFECT_UNK_6, &player->positionCenter, 16, COLOR_WHITE, missOwner);
+        g_EffectManager.SpawnParticles(PARTICLE_EFFECT_UNK_12, &player->positionCenter, 1, COLOR_NEONBLUE, player);
+    g_EffectManager.SpawnParticles(PARTICLE_EFFECT_UNK_6, &player->positionCenter, 16, COLOR_WHITE, player);
 #ifdef TH_ENABLE_NETPLAY
     if (Netplay::SideEffects::RecordCommittedMiss(player->initParam)) return;
 #endif
@@ -837,6 +833,15 @@ Player *GetPlayerById(u8 playerId)
 const Player *GetPlayerByIdConst(u8 playerId)
 {
     return playerId < TH06_MULTI_MAX_PLAYERS ? &g_Players[playerId] : nullptr;
+}
+
+void ApplyPlayerShotOpacity(AnmVm &vm, const Player *player)
+{
+    const u8 opacity = GetPlayerOverlapAlpha(player);
+    if (opacity == 255)
+        return;
+    vm.color = COLOR_SET_ALPHA(vm.color, COLOR_ALPHA(vm.color) * opacity / 255);
+    vm.prevColor = COLOR_SET_ALPHA(vm.prevColor, COLOR_ALPHA(vm.prevColor) * opacity / 255);
 }
 
 bool IsPlayerActive(u8 playerId)
@@ -1666,7 +1671,7 @@ i32 Player::CalcDamageToEnemy(const ZunVec3 *enemyPos, const ZunVec3 *enemyHitbo
             }
             if (bullet->unk_140.AsFrames() % 6 == 0)
             {
-                g_EffectManager.SpawnParticles(PARTICLE_EFFECT_UNK_5, &bullet->position, 1, COLOR_WHITE);
+                g_EffectManager.SpawnParticles(PARTICLE_EFFECT_UNK_5, &bullet->position, 1, COLOR_WHITE, this);
             }
         }
 
@@ -1675,7 +1680,7 @@ i32 Player::CalcDamageToEnemy(const ZunVec3 *enemyPos, const ZunVec3 *enemyHitbo
             if (bullet->bulletState == PLAYER_BULLET_STATE_FIRED)
             {
                 g_AnmManager->SetAndExecuteScriptIdx(&bullet->sprite, bullet->sprite.anmFileIndex + 0x20);
-                g_EffectManager.SpawnParticles(PARTICLE_EFFECT_UNK_5, &bullet->position, 1, COLOR_WHITE);
+                g_EffectManager.SpawnParticles(PARTICLE_EFFECT_UNK_5, &bullet->position, 1, COLOR_WHITE, this);
                 bullet->position.z = 0.1;
             }
             bullet->bulletState = PLAYER_BULLET_STATE_COLLIDED;
@@ -1690,7 +1695,7 @@ i32 Player::CalcDamageToEnemy(const ZunVec3 *enemyPos, const ZunVec3 *enemyHitbo
                 bulletTopLeft = *enemyPos;
                 bulletTopLeft.x = bullet->position.x;
 
-                g_EffectManager.SpawnParticles(PARTICLE_EFFECT_UNK_5, &bulletTopLeft, 1, COLOR_WHITE);
+                g_EffectManager.SpawnParticles(PARTICLE_EFFECT_UNK_5, &bulletTopLeft, 1, COLOR_WHITE, this);
             }
         }
     }
@@ -1844,7 +1849,7 @@ void Player::UpdatePlayerBullets(Player *player)
 
 ChainCallbackResult Player::OnDrawHighPrio(Player *p)
 {
-    Player::DrawBullets(p);
+    Player::DrawBullets(p, PLAYER_BULLET_STATE_FIRED);
     if (p->bombInfo.isInUse != 0 && p->bombInfo.draw != NULL)
     {
         p->bombInfo.draw(p);
@@ -1960,7 +1965,7 @@ ChainCallbackResult Player::OnDrawHighPrio(Player *p)
 
 ChainCallbackResult Player::OnDrawLowPrio(Player *p)
 {
-    Player::DrawBulletExplosions(p);
+    Player::DrawBullets(p, PLAYER_BULLET_STATE_COLLIDED);
     return CHAIN_CALLBACK_RESULT_CONTINUE;
 }
 
@@ -2543,76 +2548,37 @@ ZunResult Player::HandlePlayerInputs()
     return ZUN_SUCCESS;
 }
 
-void Player::DrawBullets(Player *p)
+void Player::DrawBullets(Player *p, PlayerBulletState state)
 {
-    i32 bulletIdx;
-    PlayerBullet *bullets;
-
-    bullets = p->bullets;
-    for (bulletIdx = 0; bulletIdx < ARRAY_SIZE_SIGNED(p->bullets); bulletIdx++, bullets++)
+    for (PlayerBullet &bullet : p->bullets)
     {
-        if (bullets->bulletState != PLAYER_BULLET_STATE_FIRED)
-        {
+        if (bullet.bulletState != state)
             continue;
-        }
-        const f32 savedRotationZ = bullets->sprite.rotation.z;
-        const f32 savedPrevRotationZ = bullets->sprite.prevRotation.z;
-        if (bullets->sprite.autoRotate)
+        AnmVm &sprite = bullet.sprite;
+        const f32 savedRotationZ = sprite.rotation.z;
+        const f32 savedPrevRotationZ = sprite.prevRotation.z;
+        if (sprite.autoRotate)
         {
-            bullets->sprite.prevRotation.z =
-                ZUN_PI / 2 - utils::AddNormalizeAngle(bullets->unk_134.z, ZUN_PI);
-            bullets->sprite.rotation.z = ZUN_PI / 2 - utils::AddNormalizeAngle(bullets->unk_134.z, ZUN_PI);
+            sprite.rotation.z = ZUN_PI / 2 - utils::AddNormalizeAngle(bullet.unk_134.z, ZUN_PI);
+            sprite.prevRotation.z = sprite.rotation.z;
         }
-        const ZunVec3 savedPos = bullets->sprite.pos;
-        bullets->sprite.pos = bullets->prevPosition.Lerp(bullets->position, g_RenderAlpha);
+        const ZunVec3 savedPos = sprite.pos;
+        sprite.pos = bullet.prevPosition.Lerp(bullet.position, g_RenderAlpha);
+        if (state == PLAYER_BULLET_STATE_COLLIDED)
+            sprite.pos.z = 0.4f;
 #ifdef TH_ENABLE_MULTIPLAYER_GAMEPLAY
-        const ZunColor shotColor = bullets->sprite.color, shotPreviousColor = bullets->sprite.prevColor;
-        ClampVmAlpha(&bullets->sprite, GetPlayerOverlapAlpha(p));
+        const ZunColor shotColor = sprite.color;
+        const ZunColor shotPreviousColor = sprite.prevColor;
+        ApplyPlayerShotOpacity(sprite, p);
 #endif
-        g_AnmManager->Draw2(&bullets->sprite);
+        g_AnmManager->Draw2(&sprite);
 #ifdef TH_ENABLE_MULTIPLAYER_GAMEPLAY
-        bullets->sprite.color = shotColor; bullets->sprite.prevColor = shotPreviousColor;
+        sprite.color = shotColor;
+        sprite.prevColor = shotPreviousColor;
 #endif
-        bullets->sprite.pos = savedPos;
-        bullets->sprite.rotation.z = savedRotationZ;
-        bullets->sprite.prevRotation.z = savedPrevRotationZ;
-    }
-}
-
-void Player::DrawBulletExplosions(Player *p)
-{
-    i32 bulletIdx;
-    PlayerBullet *bullets;
-
-    bullets = p->bullets;
-    for (bulletIdx = 0; bulletIdx < ARRAY_SIZE_SIGNED(p->bullets); bulletIdx++, bullets++)
-    {
-        if (bullets->bulletState != PLAYER_BULLET_STATE_COLLIDED)
-        {
-            continue;
-        }
-        const f32 savedRotationZ = bullets->sprite.rotation.z;
-        const f32 savedPrevRotationZ = bullets->sprite.prevRotation.z;
-        if (bullets->sprite.autoRotate)
-        {
-            bullets->sprite.prevRotation.z =
-                ZUN_PI / 2 - utils::AddNormalizeAngle(bullets->unk_134.z, ZUN_PI);
-            bullets->sprite.rotation.z = ZUN_PI / 2 - utils::AddNormalizeAngle(bullets->unk_134.z, ZUN_PI);
-        }
-        const ZunVec3 savedPos = bullets->sprite.pos;
-        bullets->sprite.pos = bullets->prevPosition.Lerp(bullets->position, g_RenderAlpha);
-        bullets->sprite.pos.z = 0.4f;
-#ifdef TH_ENABLE_MULTIPLAYER_GAMEPLAY
-        const ZunColor shotColor = bullets->sprite.color, shotPreviousColor = bullets->sprite.prevColor;
-        ClampVmAlpha(&bullets->sprite, GetPlayerOverlapAlpha(p));
-#endif
-        g_AnmManager->Draw2(&bullets->sprite);
-#ifdef TH_ENABLE_MULTIPLAYER_GAMEPLAY
-        bullets->sprite.color = shotColor; bullets->sprite.prevColor = shotPreviousColor;
-#endif
-        bullets->sprite.pos = savedPos;
-        bullets->sprite.rotation.z = savedRotationZ;
-        bullets->sprite.prevRotation.z = savedPrevRotationZ;
+        sprite.pos = savedPos;
+        sprite.rotation.z = savedRotationZ;
+        sprite.prevRotation.z = savedPrevRotationZ;
     }
 }
 

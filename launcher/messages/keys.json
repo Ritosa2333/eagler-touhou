@@ -1226,18 +1226,8 @@
       "stage"
     ]
   },
-  "spectator.bossNode": {
-    "id": "spectator_bossNode",
-    "params": [
-      "stage"
-    ]
-  },
   "spectator.stageNodeUnknown": {
     "id": "spectator_stageNodeUnknown",
-    "params": []
-  },
-  "spectator.bossNodeUnknown": {
-    "id": "spectator_bossNodeUnknown",
     "params": []
   },
   "spectator.paused": {
@@ -1896,6 +1886,7 @@
     "id": "lobby_back",
     "params": []
   },
+  "lobby.createTitle": {"id": "lobby_createTitle", "params": []},
   "lobby.create": {
     "id": "lobby_create",
     "params": []
@@ -2787,6 +2778,98 @@
     "id": "game_title_th14mp",
     "params": []
   },
+  "game.title.th16mp": {
+    "id": "game_title_th16mp",
+    "params": []
+  },
+  "multiplayer.subSeason": {
+    "id": "multiplayer_subSeason",
+    "params": []
+  },
+  "multiplayer.season.th16_spring": {
+    "id": "multiplayer_season_th16_spring",
+    "params": []
+  },
+  "multiplayer.season.th16_summer": {
+    "id": "multiplayer_season_th16_summer",
+    "params": []
+  },
+  "multiplayer.season.th16_autumn": {
+    "id": "multiplayer_season_th16_autumn",
+    "params": []
+  },
+  "multiplayer.season.th16_winter": {
+    "id": "multiplayer_season_th16_winter",
+    "params": []
+  },
+  "multiplayer.season.th16_doyou": {
+    "id": "multiplayer_season_th16_doyou",
+    "params": []
+  },
+  "multiplayer.loadout.th16_reimu_spring": {
+    "id": "multiplayer_loadout_th16_reimu_spring",
+    "params": []
+  },
+  "multiplayer.loadout.th16_reimu_summer": {
+    "id": "multiplayer_loadout_th16_reimu_summer",
+    "params": []
+  },
+  "multiplayer.loadout.th16_reimu_autumn": {
+    "id": "multiplayer_loadout_th16_reimu_autumn",
+    "params": []
+  },
+  "multiplayer.loadout.th16_reimu_winter": {
+    "id": "multiplayer_loadout_th16_reimu_winter",
+    "params": []
+  },
+  "multiplayer.loadout.th16_cirno_spring": {
+    "id": "multiplayer_loadout_th16_cirno_spring",
+    "params": []
+  },
+  "multiplayer.loadout.th16_cirno_summer": {
+    "id": "multiplayer_loadout_th16_cirno_summer",
+    "params": []
+  },
+  "multiplayer.loadout.th16_cirno_autumn": {
+    "id": "multiplayer_loadout_th16_cirno_autumn",
+    "params": []
+  },
+  "multiplayer.loadout.th16_cirno_winter": {
+    "id": "multiplayer_loadout_th16_cirno_winter",
+    "params": []
+  },
+  "multiplayer.loadout.th16_aya_spring": {
+    "id": "multiplayer_loadout_th16_aya_spring",
+    "params": []
+  },
+  "multiplayer.loadout.th16_aya_summer": {
+    "id": "multiplayer_loadout_th16_aya_summer",
+    "params": []
+  },
+  "multiplayer.loadout.th16_aya_autumn": {
+    "id": "multiplayer_loadout_th16_aya_autumn",
+    "params": []
+  },
+  "multiplayer.loadout.th16_aya_winter": {
+    "id": "multiplayer_loadout_th16_aya_winter",
+    "params": []
+  },
+  "multiplayer.loadout.th16_marisa_spring": {
+    "id": "multiplayer_loadout_th16_marisa_spring",
+    "params": []
+  },
+  "multiplayer.loadout.th16_marisa_summer": {
+    "id": "multiplayer_loadout_th16_marisa_summer",
+    "params": []
+  },
+  "multiplayer.loadout.th16_marisa_autumn": {
+    "id": "multiplayer_loadout_th16_marisa_autumn",
+    "params": []
+  },
+  "multiplayer.loadout.th16_marisa_winter": {
+    "id": "multiplayer_loadout_th16_marisa_winter",
+    "params": []
+  },
   "game.title.th17mp": {
     "id": "game_title_th17mp",
     "params": []
@@ -3101,6 +3184,14 @@
   },
   "settings.localPlayerVisibilityHint": {
     "id": "settings_localPlayerVisibilityHint",
+    "params": []
+  },
+  "settings.th075RecoveryMarkers": {
+    "id": "settings_th075RecoveryMarkers",
+    "params": []
+  },
+  "settings.th075RecoveryMarkersHint": {
+    "id": "settings_th075RecoveryMarkersHint",
     "params": []
   },
   "settings.th075NativeResolution": {
@@ -5562,6 +5653,10 @@
     "id": "touch_movement_joystick",
     "params": []
   },
+  "touch.movement.directionPad": {
+    "id": "touch_movement_directionPad",
+    "params": []
+  },
   "touch.movement.joystickFree": {
     "id": "touch_movement_joystickFree",
     "params": []
@@ -5966,6 +6061,14 @@
     "id": "help_th128ThpracTouch",
     "params": []
   },
+  "help.th13Thprac": {
+    "id": "help_th13Thprac",
+    "params": []
+  },
+  "help.th13ThpracKeyboard": {
+    "id": "help_th13ThpracKeyboard",
+    "params": []
+  },
   "player.switchLandscape": {
     "id": "player_switchLandscape",
     "params": []
@@ -6205,6 +6308,14 @@
   },
   "nav.help": {
     "id": "nav_help",
+    "params": []
+  },
+  "nav.feedbackDescription": {
+    "id": "nav_feedbackDescription",
+    "params": []
+  },
+  "nav.faqDescription": {
+    "id": "nav_faqDescription",
     "params": []
   },
   "nav.feedback": {
@@ -7916,6 +8027,7 @@
       "title"
     ]
   },
+  "library.unfavorite": {"id": "library_unfavorite", "params": ["title"]},
   "library.emptyFavorites": {
     "id": "library_emptyFavorites",
     "params": []
@@ -9216,10 +9328,6 @@
     "id": "directory_gameFilter",
     "params": []
   },
-  "directory.games": {
-    "id": "directory_games",
-    "params": []
-  },
   "directory.multiSelect": {
     "id": "directory_multiSelect",
     "params": []
@@ -9244,20 +9352,8 @@
     "id": "directory_allGameHint",
     "params": []
   },
-  "directory.filterGame": {
-    "id": "directory_filterGame",
-    "params": [
-      "game"
-    ]
-  },
   "directory.viewGame": {
     "id": "directory_viewGame",
-    "params": [
-      "game"
-    ]
-  },
-  "directory.favoriteGame": {
-    "id": "directory_favoriteGame",
     "params": [
       "game"
     ]
@@ -11753,6 +11849,42 @@
     "id": "room_loadoutGuide_th15_reisen",
     "params": []
   },
+  "room.loadoutGuide.th16.reimu": {
+    "id": "room_loadoutGuide_th16_reimu",
+    "params": []
+  },
+  "room.loadoutGuide.th16.cirno": {
+    "id": "room_loadoutGuide_th16_cirno",
+    "params": []
+  },
+  "room.loadoutGuide.th16.aya": {
+    "id": "room_loadoutGuide_th16_aya",
+    "params": []
+  },
+  "room.loadoutGuide.th16.marisa": {
+    "id": "room_loadoutGuide_th16_marisa",
+    "params": []
+  },
+  "room.loadoutGuide.th16.spring": {
+    "id": "room_loadoutGuide_th16_spring",
+    "params": []
+  },
+  "room.loadoutGuide.th16.summer": {
+    "id": "room_loadoutGuide_th16_summer",
+    "params": []
+  },
+  "room.loadoutGuide.th16.autumn": {
+    "id": "room_loadoutGuide_th16_autumn",
+    "params": []
+  },
+  "room.loadoutGuide.th16.winter": {
+    "id": "room_loadoutGuide_th16_winter",
+    "params": []
+  },
+  "room.loadoutGuide.th16.doyou": {
+    "id": "room_loadoutGuide_th16_doyou",
+    "params": []
+  },
   "room.loadoutGuide.th17.reimu": {
     "id": "room_loadoutGuide_th17_reimu",
     "params": []
@@ -11789,5 +11921,38 @@
   "multiplayer.character.th03_5": {"id": "multiplayer_character_th03_5", "params": []},
   "multiplayer.character.th03_6": {"id": "multiplayer_character_th03_6", "params": []},
   "multiplayer.character.th03_7": {"id": "multiplayer_character_th03_7", "params": []},
-  "multiplayer.character.th03_8": {"id": "multiplayer_character_th03_8", "params": []}
+  "multiplayer.character.th03_8": {"id": "multiplayer_character_th03_8", "params": []},
+  "announcements.empty": {"id": "announcements_empty", "params": []},
+  "directory.bookmarks": {"id": "directory_bookmarks", "params": []},
+  "directory.byCode": {"id": "directory_byCode", "params": []},
+  "directory.code": {"id": "directory_code", "params": []},
+  "directory.grouped": {"id": "directory_grouped", "params": []},
+  "directory.mine": {"id": "directory_mine", "params": []},
+  "directory.mixed": {"id": "directory_mixed", "params": []},
+  "directory.paused": {"id": "directory_paused", "params": []},
+  "directory.quickJoin": {"id": "directory_quickJoin", "params": []},
+  "directory.quickSpectate": {"id": "directory_quickSpectate", "params": []},
+  "directory.reset": {"id": "directory_reset", "params": []},
+  "directory.search": {"id": "directory_search", "params": []},
+  "directory.selectedGames": {"id": "directory_selectedGames", "params": ["count"]},
+  "directory.showRooms": {"id": "directory_showRooms", "params": ["count"]},
+  "directory.standardDuel": {"id": "directory_standardDuel", "params": []},
+  "directory.vacantSeat": {"id": "directory_vacantSeat", "params": []},
+  "game.advanced": {"id": "game_advanced", "params": []},
+  "game.files": {"id": "game_files", "params": []},
+  "game.overview": {"id": "game_overview", "params": []},
+  "game.touch": {"id": "game_touch", "params": []},
+  "game.pictureAndSound": {"id": "game_pictureAndSound", "params": []},
+  "game.progress": {"id": "game_progress", "params": []},
+  "library.case.angle": {"id": "library_case_angle", "params": []},
+  "library.case.close": {"id": "library_case_close", "params": []},
+  "library.case.cover": {"id": "library_case_cover", "params": []},
+  "library.case.hint": {"id": "library_case_hint", "params": []},
+  "library.case.inside": {"id": "library_case_inside", "params": []},
+  "library.case.open": {"id": "library_case_open", "params": []},
+  "library.flatCovers": {"id": "library_flatCovers", "params": []},
+  "lobby.joinableRoomCount": {"id": "lobby_joinableRoomCount", "params": ["count", "joinable"]},
+  "nav.announcements": {"id": "nav_announcements", "params": []},
+  "nav.appearance": {"id": "nav_appearance", "params": []},
+  "nav.messages": {"id": "nav_messages", "params": []}
 }

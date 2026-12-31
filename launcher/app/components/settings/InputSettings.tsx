@@ -9,8 +9,8 @@ import type { KeyboardPreferences } from '../../../src/launcher/keyboard-prefere
 import { useLocale } from '../../i18n';
 import { KeyboardSettings } from './KeyboardSettings';
 import { GamepadSettings } from './GamepadSettings';
-import type { Th09LocalInput } from '../../../src/launcher/th09-local-input.mts';
-import { Th09LocalInputSettings } from './Th09LocalInputSettings';
+import type { LocalInput } from '../../../src/launcher/local-input.mts';
+import { LocalInputSettings } from './LocalInputSettings';
 import { MainSelect } from '../launcher/MainSelect';
 import { OptionsGroupHeading } from './OptionsGroup';
 import { InputCapture } from './input-capture';
@@ -19,19 +19,21 @@ import { InputCapture } from './input-capture';
 export function InputSettings({
   keyboard,
   gamepad,
-  th09Local,
+  localInput,
   th03=false,
   th19=false,
   th075=false,
   defaultOpen=false,
+  inline,
 }: {
   keyboard?: KeyboardPreferences;
   gamepad?: GamepadMappingModel;
-  th09Local?: Th09LocalInput;
+  localInput?: LocalInput;
   th03?:boolean;
   th19?:boolean;
   th075?:boolean;
   defaultOpen?:boolean;
+  inline?: {device: 'keyboard' | 'gamepad'; active: boolean};
 }) {
   const { t } = useLocale(),
     id = useId(),
@@ -47,8 +49,8 @@ export function InputSettings({
     if (editing && scroll.current) scroll.current.scrollTop = 0;
   }, [device, scope, editing]);
   useEffect(() => {
-    if (!th09Local) setScope('general');
-  }, [th09Local]);
+    if (!localInput) setScope('general');
+  }, [localInput]);
   const title = t(th19?'th19.input':'input.text.input_settings');
   function edit(value: 'keyboard' | 'gamepad', node: HTMLButtonElement) {
     trigger.current = node;
@@ -59,6 +61,37 @@ export function InputSettings({
   const choices = (['keyboard', 'gamepad'] as const).filter((value) => (value === 'keyboard' ? keyboard : gamepad));
   const label = (value: 'keyboard' | 'gamepad') =>
     value === 'keyboard' ? t('input.text.keyboard_51') : t('input.text.gamepad_52');
+  const selected = inline?.device ?? device;
+  const active = inline?.active ?? editing;
+  const context = localInput && gamepad && (
+    <div className="input-context-toolbar">
+      <label htmlFor={id + '-scope'}>{t('input.text.control_context')}</label>
+      <MainSelect
+        id={id + '-scope'}
+        aria-label={t('input.text.control_context')}
+        className="option-select"
+        value={scope}
+        onChange={(e) => setScope(e.target.value === 'local' ? 'local' : 'general')}
+      >
+        <option value="general">{t('input.text.single_player_online')}</option>
+        <option value="local">{t('input.text.local_two_player')}</option>
+      </MainSelect>
+    </div>
+  );
+  const controls = scope === 'local' && localInput && gamepad ? (
+    <LocalInputSettings model={localInput} gamepad={gamepad} active={active}/>
+  ) : (
+    <>
+      {selected === 'keyboard' && keyboard && (
+        <KeyboardSettings model={keyboard} active={active} th03={th03} th19={th19} th075={th075}/>
+      )}
+      {selected === 'gamepad' && gamepad && <GamepadSettings model={gamepad} active={active} th03={th03} th19={th19} th075={th075}/>}
+    </>
+  );
+  if (inline) return <div className="game-input-settings">
+    {context}
+    {controls}
+  </div>;
   return (
     <Collapsible.Root open={open} onOpenChange={setOpen} render={<section />} className="options-group input-settings" data-open={open || undefined}>
       <Collapsible.Trigger render={<OptionsGroupHeading icon={Keyboard} className="input-settings-heading" />} aria-controls={id}>
@@ -117,21 +150,7 @@ export function InputSettings({
                   </UiButton>
                 }/>
               </header>
-              {th09Local && gamepad && (
-                <div className="input-context-toolbar">
-                  <label htmlFor={id + '-scope'}>{t('input.text.control_context')}</label>
-                  <MainSelect
-                    id={id + '-scope'}
-                    aria-label={t('input.text.control_context')}
-                    className="option-select"
-                    value={scope}
-                    onChange={(e) => setScope(e.target.value === 'local' ? 'local' : 'general')}
-                  >
-                    <option value="general">{t('input.text.single_player_online')}</option>
-                    <option value="local">{t('input.text.local_two_player')}</option>
-                  </MainSelect>
-                </div>
-              )}
+              {context}
               {scope === 'general' && (
                 <TabsList className="input-device-tabs" aria-label={t('input.text.input_device')}>
                   {choices.map((value) => (
@@ -147,16 +166,7 @@ export function InputSettings({
                   className="input-device-panel"
                   key={scope + device}
                 >
-                  {scope === 'local' && th09Local && gamepad ? (
-                    <Th09LocalInputSettings model={th09Local} gamepad={gamepad} active={editing} />
-                  ) : (
-                    <>
-                      {device === 'keyboard' && keyboard && (
-                        <KeyboardSettings model={keyboard} active={editing} th03={th03} th19={th19} th075={th075} />
-                      )}
-                      {device === 'gamepad' && gamepad && <GamepadSettings model={gamepad} active={editing} th03={th03} th19={th19} th075={th075} />}
-                    </>
-                  )}
+                  {controls}
                 </TabsContent>
               </div>
             </Tabs>

@@ -29,7 +29,7 @@ try {
     else void request.continue();
   });
   const base = process.argv[2] || 'http://127.0.0.1:5173/';
-  // Secondary mobile views place the theme control in the home navigation.
+  // Secondary mobile views have no masthead. Open site settings in a second tab.
   let home;
   for (const width of [320, 390, 768, 1440]) {
     await page.setViewport({width, height: 900});
@@ -42,24 +42,20 @@ try {
         assert.equal(new URL(page.url()).pathname, '/u/' + member.username);
       }
       await page.evaluate(() => document.fonts.ready);
-      await page.waitForSelector('.book-theme-toggle:not(:disabled)');
-      const visible = selector => page.evaluate(selector => !!document.querySelector(selector)?.offsetWidth, selector);
       let settings = page;
-      let trigger = '.book-theme-toggle:not(:disabled)';
-      if (!await visible(trigger)) {
-        if (await visible('#mastheadMenuToggle')) {
-          await page.locator('#mastheadMenuToggle').click();
-          trigger = '.masthead-overview-theme:not(:disabled)';
-        } else {
-          if (!home) {
-            home = await browser.newPage();
-            home.on('pageerror', error => errors.push(error.message));
-            await home.setViewport({width: 1280, height: 900});
-            await home.goto(base, {waitUntil: 'networkidle2'});
-          }
-          settings = home;
-          await settings.bringToFront();
+      if (!await page.evaluate(() => document.querySelector('#mastheadMenuToggle')?.offsetWidth)) {
+        if (!home) {
+          home = await browser.newPage();
+          home.on('pageerror', error => errors.push(error.message));
+          await home.setViewport({width: 1280, height: 900});
+          await home.goto(base, {waitUntil: 'networkidle2'});
         }
+        settings = home;
+        await settings.bringToFront();
+      }
+      const trigger = '.book-theme-toggle:not(:disabled), .masthead-overview-theme:not(:disabled)';
+      if (!await settings.evaluate(s => document.querySelector(s)?.offsetWidth, trigger)) {
+        await settings.locator('#mastheadMenuToggle').click();
       }
       await settings.waitForSelector(trigger, {visible: true});
       const geometry = () => page.evaluate(() => [...document.querySelectorAll('.book-masthead,.book-library,.book-card,.book-directory,.profile-wrap,.account-shell')].map(el => {
@@ -82,13 +78,11 @@ try {
       await page.bringToFront();
       await page.evaluate(() => Promise.all(document.getAnimations().filter(a => a.effect?.getTiming().iterations !== Infinity).map(a => a.finished.catch(() => {}))));
       assert.deepEqual(await geometry(), before, `${width}/${route}: geometry after theme change`);
-      if (!route && width <= 768) {
-        const icon = await page.$eval('.book-card .book-favorite', el => {
-          el.style.fontSize = '8px';
-          const rect = el.querySelector('svg').getBoundingClientRect();
-          return [rect.width, rect.height, el.getBoundingClientRect().width];
-        });
-        assert.deepEqual(icon, [22, 22, 44], 'Star size is independent of text size');
+      if (!route) {
+        const namesOnly = await page.$$eval('#bookGameGrid .book-card', cards => cards.length > 0 &&
+          cards.every(card => card.querySelector('.book-title-line')?.innerText.trim() === card.querySelector('strong')?.innerText.trim()
+            && !card.querySelector('button')));
+        assert.ok(namesOnly, 'only the title is displayed under each cover');
       }
     }
   }
@@ -98,5 +92,5 @@ try {
   await page.emulateMediaFeatures([{name: 'prefers-reduced-motion', value: 'reduce'}]);
   assert.equal(await page.$eval('.account-mode-content', el => getComputedStyle(el).animationName), 'none');
   assert.deepEqual(errors, [], 'Page errors during theme changes');
-  console.log('PASS: theme preserves page geometry, narrow stars keep fixed size, account transition respects reduced motion');
+  console.log('PASS: theme preserves page geometry, covers show only titles, account transition respects reduced motion');
 } finally {await browser.close();}

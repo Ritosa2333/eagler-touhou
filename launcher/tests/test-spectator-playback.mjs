@@ -6,7 +6,11 @@ const {parseSpectatorPlayback, spectatorPlaybackCommand, createSpectatorPlayback
 const report = (extra={}) => ({version:1,run:'abc123',revision:1,min:600,position:600,received:1600,edge:1510,target:1200,
   paused:false,seeking:true,following:false,ended:false,nodes:[{id:1,kind:'stage',frame:600,stage:4,bossSlots:0},{id:2,kind:'boss',frame:1200,stage:4,bossSlots:3}],...extra});
 test('reports require complete native bounds and stable restorable node identities',()=>{
-  const state=parseSpectatorPlayback(report());assert.equal(state.nodes[1].frame,1200);assert.ok(Object.isFrozen(state.nodes[1]));
+  const nextStage={id:3,kind:'stage',frame:1400,stage:5,bossSlots:0,label:'Final A'};
+  const state=parseSpectatorPlayback(report({nodes:[...report().nodes,nextStage]}));
+  assert.deepEqual(state.nodes,[report().nodes[0],nextStage]);
+  assert.ok(Object.isFrozen(state.nodes[1]));
+  assert.equal(parseSpectatorPlayback(report({nodes:[...report().nodes,{...nextStage,id:2}]})),null);
   for(const bad of [report({edge:1700}),report({target:500}),report({position:NaN}),report({run:'../1'}),
     report({nodes:[{id:2,kind:'boss',frame:1200,stage:4,bossSlots:0}]}),report({nodes:[report().nodes[1],report().nodes[0]]}),
     report({nodes:[report().nodes[0],report().nodes[0]]})])assert.equal(parseSpectatorPlayback(bad),null);

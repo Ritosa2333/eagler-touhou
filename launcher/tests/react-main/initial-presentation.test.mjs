@@ -24,7 +24,7 @@ function bookContract(document) {
     id: card.dataset.bookProduct, href: card.getAttribute('href'),
     title: normal(card.querySelector('strong').textContent),
     subtitle: card.querySelector('.book-identity>span:last-child').textContent,
-    number: card.querySelector('.book-work-number').textContent,
+    number: card.querySelector('.book-work-number')?.textContent ?? null,
   }));
 }
 function expectedBookContract() {
@@ -32,7 +32,7 @@ function expectedBookContract() {
     id: card.dataset.game, href: card.getAttribute('href'),
     title: normal(card.querySelector('h2').textContent), subtitle:card.querySelector('small').textContent,
     number: 'th' + card.querySelector('.no-label').textContent,
-  })).sort((a,b) => Number(a.number.slice(2)) - Number(b.number.slice(2)));
+  })).sort((a,b) => Number(a.number.slice(2)) - Number(b.number.slice(2))).map(card => ({...card, number: null}));
 }
 function assertUniqueIds(document) {
   const ids = [...document.querySelectorAll('[id]')].map(node => node.id);
@@ -89,15 +89,19 @@ for (const path of ['/', '/index.html', '/en.html', '/ja.html', '/nested/', '/ne
 for (const path of ['/lobby.html', '/lobby', '/nested/lobby.html?game=th09mp']) test(`original empty lobby boot presentation: ${path}`, () => {
   const document = parse(initialMarkup(path));
   assert.equal(document.querySelector('.lobby-main').hasAttribute('inert'), true);
-  assert.equal(document.querySelectorAll('#lobbyGameRail [data-lobby-product]').length, 0);
-  assert.equal(document.querySelector('#lobbyGameRail .book-lobby-all').getAttribute('aria-pressed'), 'true');
-  assert.equal(document.querySelector('#lobbyGameRail .book-lobby-all').disabled, true);
+  assert.equal(document.querySelector('.lobby-library'), null);
+  const all = document.querySelector('.lobby-game-sidebar [data-book-category="all"]');
+  assert.equal(all.getAttribute('aria-pressed'), 'true');
+  assert.equal(all.disabled, true);
   assert.equal(document.querySelector('#filters'), null);
   assert.equal(document.querySelector('#roomList').children.length, 0);
   assert.equal(document.querySelector('#lobbyGuideOpen'), null);
   for (const id of ['createButton', 'codeButton', 'refreshRooms', 'lobbyNetworkCheck']) {
     const actual = document.getElementById(id), original = originalLobby.getElementById(id);
-    assert.equal(actual.disabled, original.disabled, id); assert.equal(normal(actual.textContent), normal(original.textContent), id);
+    assert.equal(actual.disabled, original.disabled, id);
+    const label = id === 'codeButton' ? actual.getAttribute('aria-label') : actual.textContent;
+    const originalLabel = original.querySelector('[data-i18n]') ?? original;
+    assert.equal(normal(label), normal(originalLabel.textContent), id);
   }
   assert.equal(document.querySelector('#listHead'),null);
   assert.equal(document.querySelector('#listLoading').hidden, false);
@@ -113,17 +117,27 @@ for (const lobby of [false, true]) test(`exact original ${lobby ? 'lobby' : 'lib
 test('initial presentation starts no rail observers/RAF and removes its document handlers on replacement', async () => {
   const activeClicks = new Set(), add = env.document.addEventListener, remove = env.document.removeEventListener;
   const previousObserver = globalThis.ResizeObserver, previousFrame = globalThis.requestAnimationFrame;
-  let observers = 0, frames = 0;
+  const observed = new Set(), active = new Set();
+  let frames = 0;
   env.document.addEventListener = function (type, fn, options) {if (type === 'click') activeClicks.add(fn); return add.call(this, type, fn, options);};
   env.document.removeEventListener = function (type, fn, options) {if (type === 'click') activeClicks.delete(fn); return remove.call(this, type, fn, options);};
-  globalThis.ResizeObserver = class {constructor() {observers++;} observe() {} disconnect() {}};
+  globalThis.ResizeObserver = class {
+    targets = new Set();
+    observe(target) {this.targets.add(target); observed.add(target); active.add(this);}
+    unobserve(target) {this.targets.delete(target); if (!this.targets.size) active.delete(this);}
+    disconnect() {this.targets.clear(); active.delete(this);}
+  };
   globalThis.requestAnimationFrame = () => {frames++; return 1;};
   try {
     const container = env.document.createElement('div'); env.document.body.append(container); root = createRoot(container);
     await React.act(async () => root.render(el(MemoryRouter, null, el(api.InitialLauncher))));
     const initial = [...container.querySelectorAll('[id]')];
-    assert.ok(initial.some(node => node.id === 'bookGameGrid')); assert.equal(observers, 0); assert.equal(frames, 0); assert.equal(activeClicks.size, 0);
+    assert.ok(initial.some(node => node.id === 'bookGameGrid'));
+    // The shared case renderer may size its canvases. The sidebar must stay inert.
+    for (const target of observed) assert.ok(target.matches('#bookGameGrid .jewel-cover > canvas'));
+    assert.equal(frames, 0); assert.equal(activeClicks.size, 0);
     await React.act(async () => root.render(el('main', {id: 'real-session-boundary'})));
+    assert.equal(active.size, 0, 'replacement releases every observed canvas');
     assert.equal(activeClicks.size, 0); assert.ok(initial.every(node => !node.isConnected)); assertUniqueIds(env.document);
   } finally {
     env.document.addEventListener = add; env.document.removeEventListener = remove;

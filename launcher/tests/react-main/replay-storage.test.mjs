@@ -21,12 +21,39 @@ function extendedReplay(magic,version,payload){
   bytes.set(new TextEncoder().encode(magic),end);view.setUint32(end+8,9,true);view.setUint32(end+12,version,true);view.setUint32(end+16,payload.length,true);
   let hash=2166136261;for(let offset=4;offset<end;offset++)hash=Math.imul(hash^bytes[offset],16777619)>>>0;view.setUint32(end+20,hash,true);return bytes;
 }
+test('th16 multiplayer lists only matching multiplayer slots in the active language directory', async () => {
+  const factory = new IDBFactory(), reader = createReplayStorageReader(() => ({indexedDB: factory, keyRange: IDBKeyRange}));
+  await seed(factory, '/savesth16mp', [
+    ['jp/replay/th16mp_01.rpy', Uint8Array.of(1)],
+    ['chs/replay/th16mp_02.rpy', Uint8Array.of(2)],
+    ['chs/replay/th16_03.rpy', Uint8Array.of(3)],
+  ]);
+  await seed(factory, '/savesth16', [['jp/replay/th16_01.rpy', Uint8Array.of(4)]]);
+  assert.deepEqual((await reader.read('th16mp')).map(file => file.path), ['replay/th16mp_01.rpy']);
+  assert.deepEqual((await reader.read('th16mp', {language: 'lang_zh-hans'})).map(file => file.path), ['replay/th16mp_02.rpy']);
+  assert.deepEqual((await reader.read('th16')).map(file => file.path), ['replay/th16_01.rpy']);
+});
+
 function motionReplay(version){
   const payload=new Uint8Array(version===2?92:81),view=new DataView(payload.buffer);
   payload[0]=1;
   if(version===2){view.setUint32(80,31,true);view.setFloat32(84,12.5,true);view.setFloat32(88,-6.25,true);}
   return extendedReplay('THMOTION',version,payload);
 }
+test('th02 lists and downloads native REP files directly from the separate replay mount',async()=>{
+  const factory=new IDBFactory(),reader=createReplayStorageReader(()=>({indexedDB:factory,keyRange:IDBKeyRange}));
+  const bytes=Uint8Array.of(83,79,69,87,82,80,76,89,0,128,255);
+  await seed(factory,'/soew/rep',[
+    ['slot-00.rep',signedBytes(bytes)],['old.rep',bytes],['backup/slot-01.rep',bytes],
+    ['slot-00.slowdown',bytes],['th02mp_00.rpy',bytes],
+  ]);
+  await seed(factory,'/soew/save',[['replay/slot-00.rep',Uint8Array.of(1)]]);
+  const paths=['replay/old.rep','replay/slot-00.rep'];
+  assert.deepEqual((await reader.list('th02')).map(row=>row.path),paths);
+  assert.deepEqual((await reader.read('th02',{directory:'replay'})).map(row=>row.path),paths);
+  for(const path of paths)assert.deepEqual((await reader.read('th02',{path}))[0].bytes,bytes);
+  assert.deepEqual(await reader.read('th02mp'),[]);
+});
 test('th02 multiplayer reads its own replay slots and folders separately from solo',async()=>{
   const factory=new IDBFactory(),reader=createReplayStorageReader(()=>({indexedDB:factory,keyRange:IDBKeyRange}));
   await seed(factory,'/soew/savemp',[

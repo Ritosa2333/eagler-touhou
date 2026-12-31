@@ -116,7 +116,7 @@ before(async () => {
     export function NavigationFixture({onSelect}) {return <LocaleProvider locale="en"><SiteNavigationRail groups={navGroups} activeId="single" onSelect={onSelect} storageKey="navigation-fixture"/><SiteBottomNavigation items={navGroups[0].items} more={navGroups[1].items} activeId="single" onSelect={onSelect}/></LocaleProvider>;}
     export function PopupPaddingFixture({open}) {const value=usePopupPadding(open);return <output data-padding={JSON.stringify(value)}/>;}
     import {createGamepadMappingModel as gamepadModel} from './src/launcher/gamepad-mapping.mts';
-    import {createTh09LocalInput} from './src/launcher/th09-local-input.mts';
+    import {createLocalInput} from './src/launcher/local-input.mts';
     import {useStoreSelector,shallowEqual} from './app/shared/react-store';
     export {createGamepadMappingModel} from './src/launcher/gamepad-mapping.mts';
     export function MenuFixture({select}) {
@@ -130,9 +130,9 @@ before(async () => {
       const [keyboard]=useState(()=>createKeyboardPreferences(null));
       return <LocaleProvider locale="en"><InputSettings keyboard={keyboard} defaultOpen/></LocaleProvider>;
     }
-    export function InputDevicesFixture(){
-      const [models]=useState(()=>{const storage={getItem:()=>null,setItem(){}};return{keyboard:createKeyboardPreferences(storage),gamepad:gamepadModel({storage,getGamepads:()=>[]}),th09Local:createTh09LocalInput(storage)};});
-      return <LocaleProvider locale="en"><InputSettings {...models} defaultOpen/></LocaleProvider>;
+    export function InputDevicesFixture({game='th09'}){
+      const [models]=useState(()=>{const storage={getItem:()=>null,setItem(){}};return{keyboard:createKeyboardPreferences(storage),gamepad:gamepadModel({storage,getGamepads:()=>[],scope:game==='th075'?game:undefined}),localInput:createLocalInput(storage,game)};});
+      return <LocaleProvider locale="en"><InputSettings {...models} th075={game==='th075'} defaultOpen/></LocaleProvider>;
     }
     export function DecisionFixture() {
       const [open,setOpen]=useState(false);
@@ -284,6 +284,30 @@ test('switching device and local control context reveals the new panel from its 
   const local=[...env.document.querySelectorAll('[role=option]')].find(e=>e.textContent==='Local two-player');
   await act(()=>local.click());assert.equal(scroll.scrollTop,0);
   assert.equal(node('.input-context-toolbar select').value,'local');
+});
+
+test('th075 local controls edit each fighter separately and reject occupied keys',async()=>{
+  await mount(api.InputDevicesFixture,{game:'th075'});
+  await act(()=>node('.input-settings-entry').click());
+  await act(()=>node('.input-context-toolbar .ui-select-trigger').click());
+  const local=[...env.document.querySelectorAll('[role=option]')].find(e=>e.textContent==='Local two-player');
+  await act(()=>local.click());
+  const projectile=()=>node('.local-input [data-action="action"]');
+  assert.match(projectile().textContent,/Projectile/);
+  assert.equal(projectile().querySelector('kbd').textContent,'C');
+  const tabs=env.document.querySelectorAll('.input-local-players [role=tab]');
+  await act(() => tabs[1].focus());
+  await key(tabs[1],'Enter');
+  assert.equal(projectile().querySelector('kbd').textContent,'L');
+  const bind=projectile().querySelector('button');
+  await act(()=>bind.click());await key(bind,'c','KeyC');
+  assert.equal(bind.getAttribute('aria-pressed'),'true');
+  assert.match(node('.local-input [role=status]').textContent,/C/);
+  await key(bind,'p','KeyP');
+  assert.equal(projectile().querySelector('kbd').textContent,'P');
+  await act(() => tabs[0].focus());
+  await key(tabs[0],'Enter');
+  assert.equal(projectile().querySelector('kbd').textContent,'C');
 });
 
 test('gamepad threshold uses percent input and persists the device fraction within the allowed range', async () => {

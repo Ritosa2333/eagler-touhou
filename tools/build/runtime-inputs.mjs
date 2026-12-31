@@ -2,6 +2,9 @@ import {readFileSync, readdirSync} from 'node:fs';
 import {relative, resolve, sep} from 'node:path';
 import {createHash} from 'node:crypto';
 
+export const isRuntimeSource = path => !/(^|\/)(?:docs|tests)(\/|$)|\.(?:md|rst)$|\.test\.[cm]?[jt]sx?$/i.test(path) &&
+  !/(?:^|\/)test[-_][^/]+\.py$|\/audit\/source-contracts\/[^/]+-test\.cjs$/.test(path);
+
 export const printingRuntimeInputs = process.argv.includes('--print-inputs');
 export function headerInputs(...directories) {
   return directories.flatMap(directory => readdirSync(directory, {withFileTypes: true}).flatMap(entry => {

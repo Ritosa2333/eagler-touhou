@@ -305,10 +305,10 @@
   gap: 12px;
   width: 100%;
   min-height: 36px;
-  padding: 7px 12px;
-  border: 1px solid var(--kit-input);
+  padding: 6px 10px;
+  border: 0;
   border-radius: 6px;
-  background: var(--ui-bg);
+  background: color-mix(in srgb, var(--kit-foreground) 6%, transparent);
   color: var(--ui-text);
   justify-content: space-between;
   text-align: left;
@@ -316,6 +316,9 @@
   box-shadow: none;
   cursor: pointer;
   touch-action: manipulation;
+}
+.ui-select-trigger:is(:hover,[aria-expanded=true]):not(:disabled) {
+  background: color-mix(in srgb, var(--kit-primary) 10%, transparent);
 }
 .ui-select-trigger > span:first-child {
   overflow: hidden;
@@ -333,7 +336,7 @@
 }
 .ui-select[data-density="compact"] .ui-select-trigger > svg { width: 14px; height: 14px; }
 @media (max-width: 780px), (pointer: coarse) {
-  .ui-select[data-density="compact"] .ui-select-trigger { min-block-size: 44px; }
+  .ui-select[data-density="compact"] .ui-select-trigger { min-block-size: var(--ui-control-height); }
 }
 .ui-select-trigger svg,
 .ui-select-content svg {
@@ -365,6 +368,7 @@
   display: flex;
   flex-direction: column;
   overflow: hidden;
+  border: 0;
   animation: none;
 }
 .ui-select-viewport {
@@ -624,11 +628,8 @@ html[data-ui-app] {
 @media (max-width: 780px), (pointer: coarse) {
   :root {
     --launcher-layout-gutter: 16px;
-    --ui-control-height: 44px;
+    --ui-control-height: 36px;
   }
-  .ui-menu-item,
-  .ui-select-item,
-  .ui-select-trigger {
-    min-height: 44px;
-  }
+  .ui-menu-item { min-height: 40px; }
+  .ui-select-item { min-height: var(--ui-control-height); }
 }

@@ -30,6 +30,7 @@ before(async () => {
   const outfile = resolve(work, 'actual-owners.mjs');
   await build({absWorkingDir: project, stdin: {resolveDir: project, loader: 'ts', contents: `
     export {createPackageAcquisition} from './app/services/package-acquisition.ts';
+    export {createGameInstallation} from './app/services/game-installation.ts';
     export {prepareGame, prepareGameCheck, prepareFilePlan, prepareRoomResourcePlan, gameRuntimeOptions} from './app/services/game-preparation.ts';
     export {packageResourceIds, ensureOggStartup, ensureRequiredSharedResources, sharedResources} from './app/services/game-resources.ts';
     export {validatePackageDescriptor} from './package/package-descriptor.mjs';
@@ -447,8 +448,7 @@ test('TH02 loads both runtime fonts even in Japanese so in-game language changes
 for(const game of ['th01','th02','th03','th04']) test(`${game} original mode mounts cached tracks only when the game can switch to Akyu`,async()=>{
   const current=generation({ogg:['track-1','track-2','track-3','track-4']});
   current.game=current.descriptor.game=game;current.descriptor.runtimeRequirement.target=game;
-  if(game==='th03')current.descriptor.runtimeRequirement.dataLayout='sha256-03621c9e4f8978c2763875c137938265dc3bc93b2457d6274028af95e72a7d3e';
-  if(game==='th02')current.descriptor.runtimeRequirement.dataLayout=api.PRODUCT_GAMES.th02.dataLayout;
+  if(api.PRODUCT_GAMES[game].dataLayout) current.descriptor.runtimeRequirement.dataLayout=api.PRODUCT_GAMES[game].dataLayout;
   current.descriptor.files['game-data'].target=`/${game}.data`;
   const f=acquisitionFixture({current,testBuild:true}),r=runtimeFixture();
   const state=settingsFixture({productId:game,music:'ogg-stream'});
@@ -475,10 +475,23 @@ test('background update follows the generation committed during ready preparatio
   assert.equal(seen.generation.id,'ready-resources');
 });
 
+test('th04 offers the original soundtrack on first install even if no album is hosted', async()=>{
+  const game='th04', declared=host().games.th06;
+  const siteManifest=api.validateSiteManifest({...host(),profile:'web-development',games:{[game]:{
+    ...declared,runtime:api.PRODUCT_GAMES[game].runtime,music:{midi:{files:[],supported:false}},
+    gameData:{...declared.gameData,path:'th04.data',source:'development/th04.data',layout:api.PRODUCT_GAMES[game].dataLayout},
+  }}});
+  const acquisition={getMetadata:()=>({siteManifest,releaseCatalog:null}),getPublication:async()=>({catalog:null}),
+    readCurrent:async()=>({generation:null})};
+  const plan=await api.createGameInstallation({acquisition,baseUrl,translate:t}).plan(game,'original');
+  assert.equal(plan.music.ready,false);
+  assert.equal(plan.music.downloadable,true);
+});
+
 for (const game of ['th01','th02','th03','th04']) test(`${game} album files are acquired only when selected`,async()=>{
   const declared=host().games.th06;
   const development=api.validateSiteManifest({...host(),profile:'web-development',shared:{...host().shared,testBuild:true},games:{[game]:{
-    ...declared,runtime:api.PRODUCT_GAMES[game].runtime,gameData:{...declared.gameData,path:`${game}.data`,source:`development/${game}.data`,...(['th02','th03'].includes(game)?{layout:api.PRODUCT_GAMES[game].dataLayout}:{})},
+    ...declared,runtime:api.PRODUCT_GAMES[game].runtime,gameData:{...declared.gameData,path:`${game}.data`,source:`development/${game}.data`,...(api.PRODUCT_GAMES[game].dataLayout?{layout:api.PRODUCT_GAMES[game].dataLayout}:{})},
     music:{midi:{files:[],supported:false},ogg:{base:'music/',mount:'/bgm/akyu',files:['01.ogg'],sizes:[bytes.length],sha256:[hash],version:`sha256-${hash}`}}
   }}});
   for(const music of ['ogg-stream','none','ogg-akyu']){
@@ -511,9 +524,9 @@ for (const productId of ['th11', 'th11mp']) test(`${productId} high refresh sett
   assert.deepEqual(configure(), {...unlimited, limitPresentationTo60: true});
 });
 
-for (const productId of ['th17', 'th17mp']) test(`${productId} forwards both render scales through runtime configure`, () => {
+for (const productId of ['th16', 'th16mp', 'th17', 'th17mp']) test(`${productId} forwards both render scales through runtime configure`, () => {
   const {model} = settingsFixture({productId});
-  const multiplayer = productId === 'th17mp' ? {kind: 'room-preload'} : undefined;
+  const multiplayer = productId.endsWith('mp') ? {kind: 'room-preload'} : undefined;
   const configure = () => api.gameRuntimeOptions({productId, settings: model.getSnapshot(), multiplayer}, 'ja', 'none', null);
   assert.equal(configure().renderScale, undefined);
   model.setOption('renderScale', 1);
@@ -555,6 +568,22 @@ for(const resourceMode of ['hosted','external'])for(const kind of ['room-preload
   assert.equal(prepared.plan.generation,initial);
   assert.equal(prepared.plan.th075ResourcesRemote,true);
   assert.deepEqual(r.retained,[{game:'th075',id:initial.id}]);
+});
+
+test('th075 recovery markers follow local multiplayer preferences only', () => {
+  const {model, snapshot} = settingsFixture({productId: 'th075mp'});
+  function options(productId) {
+    model.hydrate({...snapshot.context, productId});
+    const multiplayer = productId === 'th075mp' ? {kind: 'room-preload'} : undefined;
+    return api.gameRuntimeOptions({productId, settings: model.getSnapshot(), multiplayer}, 'ja', 'none', null);
+  }
+  assert.equal(options('th075mp').th075RecoveryMarkers, false);
+  model.setOption('th075RecoveryMarkers', true);
+  assert.equal(options('th075mp').th075RecoveryMarkers, true);
+  assert.equal(options('th075').th075RecoveryMarkers, undefined);
+  assert.equal(options('th075mp').th075RecoveryMarkers, true);
+  model.setOption('th075RecoveryMarkers', false);
+  assert.equal(options('th075mp').th075RecoveryMarkers, false);
 });
 
 test('TH075 native resolution is opt-in and scoped to multiplayer', () => {
@@ -1009,21 +1038,21 @@ test('room title starts after two OGG tracks and keeps downloading across match 
 });
 
 test('room titles share the ordinary OGG startup pair across progressive multiplayer products',()=>{
-  for(const game of ['th05','th06','th07','th08','th10','th11','th12','th128','th13','th15','th17','th19']){
+  for(const game of ['th05','th06','th07','th08','th10','th11','th12','th128','th15','th17','th19']){
     const local=generation({ogg:['track-1','track-2']});local.game=local.descriptor.game=game;
     const startup=api.oggStartup(local,{productId:game+'mp',music:'ogg-stream'});
     assert.deepEqual(startup.fileIds,['track-1','track-2'],game);assert.equal(startup.ready,true,game);
   }
 });
 
-for(const game of ['th09','th14'])test(`${game} room preload keeps the full music barrier before role binding`,async()=>{
+for(const game of ['th09','th13','th14'])test(`${game} room preload keeps the full music barrier before role binding`,async()=>{
   const initial=generation(),requests=[];
   initial.game=initial.descriptor.game=initial.descriptor.runtimeRequirement.target=game;
   initial.descriptor.files['game-data'].source=game+'.data';
   initial.descriptor.files['game-data'].target=game==='th14'?'/th14.dat':'/'+game+'.data';
   const publication={schema:'eagler-touhou/release-catalog/1',games:{[game]:{revision:'package-r1',descriptor:`games/${game}/package.json`}}};
   let f;
-  f=acquisitionFixture({current:initial,catalogValue:publication,dependencies:{installPublished:async(_,options)=>{
+  f=acquisitionFixture({current:initial,catalogValue:publication,testBuild:game==='th13',dependencies:{installPublished:async(_,options)=>{
     requests.push([...options.addFileIds]);const next=added(f.current,options.addFileIds);f.setCurrent(next);return {generation:next};
   }}});
   const r=runtimeFixture(),productId=game+'mp';

@@ -221,8 +221,12 @@ export function createMultiplayerRoom(ports: MultiplayerRoomPorts) {
   function spectatorFollowsRestart() {
     return launchedSpectatorSerial > 0 && room?.restartFrom === launchedSpectatorSerial;
   }
+  function canStartSpectator() {
+    return !ports.isLaunched() ||
+      (ports.canReuseRuntime?.() === true && ports.runtime?.()?.getSnapshot().runtimeVariant === 'normal');
+  }
   function retrySpectatorAdmission() {
-    if (spectatorRetryTimer !== null || ports.isLaunched() && !spectatorFollowsRestart()) return;
+    if (spectatorRetryTimer !== null || !canStartSpectator() && !spectatorFollowsRestart()) return;
     const ownedEpoch = epoch;
     spectatorRetryTimer = later(() => {
       spectatorRetryTimer = null;
@@ -748,7 +752,7 @@ export function createMultiplayerRoom(ports: MultiplayerRoomPorts) {
           if(receipt)send({type:'competition-replay-saved',game:message.game,receipt});
         }).catch(()=>{});return;
       }
-      if (['quick-chat','free-chat','chat-history','chat-retract','chat-status','chat-result','th09-rating','competition-rating'].includes(String(message.type))) {
+      if (['quick-chat','free-chat','chat-history','competition-history','chat-retract','chat-status','chat-result','th09-rating','competition-rating'].includes(String(message.type))) {
         ports.quickChat?.receive(message);
         if ((message.type === 'th09-rating'||message.type==='competition-rating') && typeof window !== 'undefined') {
           const game=ratingGameForProduct(product);if(game)window.dispatchEvent(new Event(ratingSettled(game)));
@@ -838,7 +842,7 @@ export function createMultiplayerRoom(ports: MultiplayerRoomPorts) {
         state.startSerial = Math.max(state.startSerial, Number(message.serial) || 0);
         publish();
         if (state.spectatorRequested && room?.restartFrom) queueRestart(state.startSerial);
-        else if (state.spectatorRequested && !ports.isLaunched()) void launch();
+        else if (state.spectatorRequested && canStartSpectator()) void launch();
       } else if (message.type === 'spectator-waiting') {
         applySnapshot(message.room);
         if (room?.spectatorTimeline && state.spectatorRequested) retrySpectatorAdmission();
@@ -1490,7 +1494,7 @@ export function createMultiplayerRoom(ports: MultiplayerRoomPorts) {
         spectatorCount: Math.max(0, Number(room.spectatorCount) || 0),
         spectatorTimeline: room.spectatorTimeline === true,
         ...(product === 'th03mp' ? {disableFocus:room.disableFocus!==false,showHitboxes:room.showHitboxes===true} : product === 'th02mp' ? {disableFocus:room.disableFocus===true,rapidFire:room.rapidFire !== false} : {}),
-        ...(product === 'th02mp' && room.disableCheatMovement ? {disableCheatMovement:true} : {}),
+        ...(isPc98StockProduct(product) && room.disableCheatMovement ? {disableCheatMovement:true} : {}),
         ...(product === 'th01mp' ? {ballCount:room.ballCount ?? 2} : {}),
         ...(product === 'th09mp' ? {
           disableLocalChargePriority:room.disableLocalChargePriority !== false,
@@ -1674,7 +1678,7 @@ export function createMultiplayerRoom(ports: MultiplayerRoomPorts) {
     void prepareResources().then(() => {
       if (!owned.isCurrent() || !spectatorSerial || resourceRetrySpectatorSerial !== spectatorSerial ||
           state.startSerial !== spectatorSerial || !state.spectatorRequested || state.seat != null ||
-          room?.phase === 'lobby' || state.preparation?.status !== 'ready' || state.launchBusy || ports.isLaunched()) return;
+          room?.phase === 'lobby' || state.preparation?.status !== 'ready' || state.launchBusy || !canStartSpectator()) return;
       resourceRetrySpectatorSerial = 0;
       void launch();
     });
@@ -1835,7 +1839,7 @@ export function createMultiplayerRoom(ports: MultiplayerRoomPorts) {
       !state.spectatorRequested ||
       !state.connected ||
       room.phase === 'lobby' ||
-      ports.isLaunched() && !spectatorFollowsRestart() ||
+      !canStartSpectator() && !spectatorFollowsRestart() ||
       state.launchBusy ||
       state.startSerial <= launchedSpectatorSerial ||
       state.startSerial <= spectatorResumeSerial

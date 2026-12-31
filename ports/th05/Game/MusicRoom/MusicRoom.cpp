@@ -7,7 +7,6 @@
 #include "../../gameLib/CommonFunction/CommonFunctionInput.h"
 #include "../../gameLib/CommonFunction/CommonFunctionGraphic.h"
 #include "../../gameLib/CommonFunction/CommonFunctionMusicSE.h"
-#include "../../gameLib/Graphic/PC98Font.h"
 #include "../../gameLib/PMDPlayer/PMDPlayer.h"
 #include <algorithm>
 #include <cmath>
@@ -59,7 +58,7 @@ bool CMusicRoom::Play(int track){
  web::MusicRoomTrack((name+".M2").c_str(),musicChoices[m_game][track]);
 #endif
  CPMDPlayer::SetVolume(100);CPMDPlayer::Play();m_playing=track;m_playFailed=false;
- for(int i=0;i<10;i++)m_comment[i]=Line(m_game,track,i);m_commentAge=0;return true;
+ m_commentAge=0;return true;
 }
 void CMusicRoom::Input(unsigned short held){
  if(m_quit)return;
@@ -83,7 +82,6 @@ int CMusicRoom::Step(){
  for(auto& p:m_polygons){p.x+=p.vx;p.y+=p.vy;p.angle=(p.angle+p.turn)&255;if(p.x<=0||p.x>=639)p.vx=-p.vx;if(p.y>=500){p.y=-100;p.x=float((m_age*37)%640);}}
  return 0;
 }
-void CMusicRoom::Text(std::string text,int x,int y,int color,float alpha){if(text.empty()||text[0]==';')return;CPC98Font::DrawString(&text[0],int(text.size()),x,y+40,m_palette[color*3]/255.f,m_palette[color*3+1]/255.f,m_palette[color*3+2]/255.f,alpha);}
 void CMusicRoom::DrawPolygons(){
  glEnable(GL_TEXTURE_2D);glBindTexture(GL_TEXTURE_2D,m_polygonBackground->GetTexID());glTexEnvf(GL_TEXTURE_ENV,GL_TEXTURE_ENV_MODE,GL_MODULATE);glDisable(GL_DEPTH_TEST);glDisable(GL_BLEND);
  glMatrixMode(GL_PROJECTION);glPushMatrix();glLoadIdentity();glOrtho(0,640,480,0,-1,1);glMatrixMode(GL_MODELVIEW);glPushMatrix();glLoadIdentity();
@@ -122,22 +120,56 @@ void CMusicRoom::DrawPianos(){
 void CMusicRoom::Draw(){
  glClearColor(0,0,0,1);glClear(GL_COLOR_BUFFER_BIT);if(!m_ready)return;
  m_background->Draw(0,40);DrawPolygons();DrawPianos();
- const auto label=[&](const std::string& text,int x,int y,int color,float alpha=1.f){
-  locale::Print(text,x,y+40,m_palette[color*3]/255.f,m_palette[color*3+1]/255.f,m_palette[color*3+2]/255.f,0,alpha);
+ const auto label=[&](const std::string& text,int x,int y,int color,float alpha=1.f,int size=16){
+  locale::Print(text,x,y+40,m_palette[color*3]/255.f,m_palette[color*3+1]/255.f,m_palette[color*3+2]/255.f,0,alpha,size);
+ };
+ const auto centered=[&](const std::string& text,int x,int cells,int y,int color,float alpha=1.f){
+  const int padding=(cells-locale::Pixels(text)/8+1)/2;
+  label(text,x+padding*8,y,color,alpha);
  };
  const auto id=std::to_string(m_game);
- label(locale::Line("G"+id),12,32,3);
- Text("             ------ \x81\xaa ------       ",12,80,5);Text("             ------ \x81\xab ------       ",12,288,5);
+ const std::string gameTitle=locale::Line("G"+id);
+ if(locale::Pixels(gameTitle)>264)
+  label(gameTitle,156-locale::Pixels(gameTitle,12)/2,32,3,1.f,12);
+ else centered(gameTitle,12,36,32,3);
+
+ const auto listTitle=[&](const std::string& text,int y,int color){
+  centered(text,60,30,y,color);
+ };
+ listTitle(u8"------ \u25b2 ------",80,5);
+ listTitle(u8"------ \u25bc ------",288,5);
+ const int count=musicTrackCounts[m_game];
+ const int firstUnused=count-musicUnusedCounts[m_game];
+ const bool japanese=locale::Japanese();
  for(int row=0;row<12;row++){
-  const int track=m_top+row;if(track>musicTrackCounts[m_game])break;
-  std::string title=track==musicTrackCounts[m_game]?locale::Line("return"):
-   std::to_string(track+1)+". "+locale::Line("T"+id+"-"+std::to_string(track));
-  label(title,16,96+row*16,track==m_playing?3:5);
+  const int track=m_top+row;if(track>count)break;
+  const int textY=96+row*16;
+  const int color=track==m_playing?3:5;
+  if(track==count){
+   listTitle(locale::Line("return"),textY,color);
+  }else if(japanese){
+   label(musicChoices[m_game][track],12,textY,color);
+  }else{
+   const auto number=track<firstUnused ? "No."+std::to_string(track+1) :
+    std::string(locale::Line("unused"))+"."+std::to_string(track-firstUnused+1);
+   label(number,12,textY,color);
+   std::string title=locale::Line("T"+id+"-"+std::to_string(track));
+   const auto subtitle=title.find(u8" \uff5e");
+   if(subtitle!=std::string::npos)title.insert(subtitle,1,' ');
+   listTitle(title,textY,color);
+  }
   if(track==m_selection){const float y=float(96+40+row*16);for(int edge=0;edge<2;edge++)CCommonFunctionGraphic::DrawRectangle(12,y+edge*15,300,y+edge*15,m_palette[15]/255.f,m_palette[16]/255.f,m_palette[17]/255.f);CCommonFunctionGraphic::DrawRectangle(12,y,12,y+15,m_palette[15]/255.f,m_palette[16]/255.f,m_palette[17]/255.f);CCommonFunctionGraphic::DrawRectangle(300,y,300,y+15,m_palette[15]/255.f,m_palette[16]/255.f,m_palette[17]/255.f);}
  }
  const float alpha=(std::min)(1.f,m_commentAge/12.f);
  const auto track=id+"-"+std::to_string(m_playing);
- label(locale::Line("T"+track),320,32,7,alpha);
+ const std::string title=locale::Line("T"+track);
+ if(japanese){
+  label(title,320,32,7,alpha);
+ }else{
+  label("No."+std::to_string(m_playing+1),320,32,7,alpha);
+  const bool padded=locale::Pixels(title)<=27*8;
+  centered(padded ? "<< "+title+" >>" : "<<"+title+">>",360,33,32,7,alpha);
+ }
  label(locale::Line("M"+track),320,180,7,alpha);
  if(m_playFailed)label(locale::Line("failed"),12,320,7);
  CCommonFunctionGraphic::ScreenFade(float(m_fade));

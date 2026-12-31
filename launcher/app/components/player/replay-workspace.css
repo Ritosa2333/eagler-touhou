@@ -27,7 +27,6 @@
 .replay-transport[data-room-replay-result]{display:flex;flex-direction:column;align-items:stretch}
 [data-room-replay-result] .replay-transport-buttons{flex-wrap:wrap}
 .replay-speed{width:78px;flex:none}
-.replay-workspace .replay-speed .ui-select-trigger{min-height:44px}
 .replay-seek-row{grid-column:2;grid-row:1;display:flex;align-items:center;gap:12px;min-width:0;font-size:12px;font-variant-numeric:tabular-nums}
 .replay-seek-row>span{white-space:nowrap;color:var(--kit-muted-foreground)}
 .replay-seek-row small{font-size:inherit}
@@ -72,8 +71,9 @@
 .replay-workspace-file{display:flex;align-items:center;gap:2px;min-height:48px;border-bottom:1px solid var(--kit-border);position:relative}
 .replay-workspace-file.selected{background:var(--kit-accent);border-radius:6px;border-color:transparent}
 .replay-workspace-file>button:first-child{display:flex;align-items:center;gap:12px;min-width:0;flex:1;min-height:48px;padding:10px 12px;text-align:left;background:transparent;border:0;border-radius:4px;color:var(--kit-foreground);font:400 13px/1.5 var(--kit-font);cursor:pointer;touch-action:manipulation}
-.replay-workspace-file>button:first-child:hover,.replay-stage-list>button:hover{background:var(--kit-muted)}
+.replay-workspace-file>button:first-child:enabled:hover,.replay-stage-list>button:hover{background:var(--kit-muted)}
 .replay-workspace-file>button:first-child:disabled{opacity:.5;cursor:default}
+.replay-file-browser[data-file-only=true] .replay-workspace-file>button:first-child:disabled{opacity:1;text-decoration:none}
 .replay-workspace-file>button:first-child>svg{width:18px;height:18px;flex:none;color:var(--kit-muted-foreground)}
 .replay-workspace-file strong{display:block;flex:1;min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;font-weight:500}
 .replay-file-description{display:flex;flex-direction:column;gap:5px;flex:1;min-width:0}
@@ -143,7 +143,7 @@
  }
 }
 @media(max-width:360px){.replay-transport-buttons .replay-restart{width:44px;flex:none;padding:10px}.replay-restart span{display:none}}
-@media(max-width:780px),(pointer:coarse){.replay-workspace :is(.replay-button,.ui-select-trigger),.replay-stage-list>button{min-height:44px}}
+@media(max-width:780px),(pointer:coarse){.replay-workspace .replay-button{min-height:36px}.replay-stage-list>button{min-height:44px}}
 /* Fullscreen keeps its exit control inside the game viewport. */
 #player.replay-workspace #gameViewport:is(:fullscreen,:-webkit-full-screen) .replay-fullscreen-exit{position:absolute;z-index:5;display:inline-flex;top:max(12px,env(safe-area-inset-top));right:max(12px,env(safe-area-inset-right));width:44px;height:44px;background:#141417cc;color:#ededf0}
 }

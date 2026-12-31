@@ -83,6 +83,8 @@ export interface DirectorySnapshot {
   selectedProduct: MultiplayerProductId | '';
   rooms: readonly DirectoryRoom[];
   visibleRooms: readonly DirectoryRoom[];
+  /** Last published rooms for the picker, including works outside a server-side filter. */
+  bookmarkRooms: readonly DirectoryRoom[];
   roomCounts: ReadonlyMap<string, number>;
   mine: DirectoryMembership | null;
   recovering: DirectoryMembership | null;
@@ -135,6 +137,11 @@ const record = (value: unknown): Record<string, unknown> | null =>
     : null;
 const bounded = (value: unknown, max: number) =>
   Math.max(0, Math.min(max, Math.trunc(Number(value) || 0)));
+export function uniqueRoomProduct(rooms: readonly DirectoryRoom[], code: string) {
+  const matches = rooms.filter(room => room.code === code);
+  return matches.length === 1 ? matches[0].product : undefined;
+}
+
 export function directoryRoomState(room: DirectoryRoom): 'recruiting' | 'full' | 'playing' {
   return room.phase !== 'lobby' ? 'playing' : room.players >= room.capacity ? 'full' : 'recruiting';
 }
@@ -179,6 +186,7 @@ export function createLobbyDirectory(options: LobbyDirectoryOptions) {
     selectedProduct: initialProduct,
     rooms: [],
     visibleRooms: [],
+    bookmarkRooms: [],
     roomCounts: new Map(),
     mine: null,
     recovering: null,
@@ -372,7 +380,7 @@ export function createLobbyDirectory(options: LobbyDirectoryOptions) {
     loadedProduct = null;
     requestedProduct = '';
     localFiltering = options.clientSideFiltering === true;
-    publish({ connection: 'loading', roomCounts: new Map() });
+    publish({ connection: 'loading', roomCounts: new Map(), bookmarkRooms: [] });
     let next: DirectorySocket;
     try {
       next = options.createSocket(buildMultiplayerDirectoryRelayUrl(relay, options.memberId()));
@@ -462,6 +470,9 @@ export function createLobbyDirectory(options: LobbyDirectoryOptions) {
         globalRoomCodes: message.globalRoomCodes === true,
         roomNames: message.roomNames === true,
         rooms: Object.freeze(rooms),
+        bookmarkRooms: loadedProduct
+          ? Object.freeze([...snapshot.bookmarkRooms.filter(room => room.product !== loadedProduct), ...rooms])
+          : rooms,
         roomCounts,
         total,
         connection: 'live',
@@ -739,9 +750,7 @@ export function createLobbyDirectory(options: LobbyDirectoryOptions) {
       while (snapshot.rooms.some((room) => (snapshot.globalRoomCodes || room.product === form.product) && room.code === code))
         code = String(1000 + ((Number(code) - 999) % 9000));
     }
-    const product = !created && snapshot.globalRoomCodes
-      ? snapshot.rooms.find(room => room.code === code)?.product ?? form.product
-      : form.product;
+    const product = created ? form.product : uniqueRoomProduct(snapshot.rooms, code) ?? form.product;
     pendingEntry = {
       owner,
       run: () =>

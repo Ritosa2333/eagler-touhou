@@ -30,6 +30,10 @@ const keyboard = createBrowserKeyboard({
   },
   accept: code => !!scanCodes[code],
   send: (code, down) => {
+    if (code === 'KeyP' && options.thpracEnabled) {
+      if (down) queueMicrotask(openPracticePanel);
+      return;
+    }
     core?._th13_key(scanCodes[code], +down);
   },
 });
@@ -197,17 +201,15 @@ function sanitizePath(value) {
   return name;
 }
 
-function practiceKey(event, down) {
-  if (!options.thpracEnabled || (event.code !== 'KeyP' && !/^[pP]$/.test(event.key))) return false;
+function openPracticePanel() {
   const dialog = document.getElementById('th13-practice');
-  if (down && !event.repeat && dialog && !dialog.open) {
-    clearKeyboard();
-    core._th13_touch_cancel();
-    core._th13_loop_pause(1);
-    document.documentElement.dataset.browserPracticeOpen = 'true';
-    dialog.showModal();
-  }
-  return true;
+  if (!dialog || dialog.open || !launched || stopping || document.hidden || !options.thpracEnabled) return;
+  clearKeyboard();
+  core._th13_touch_cancel();
+  core._th13_loop_pause(1);
+  document.documentElement.dataset.browserPracticeOpen = 'true';
+  dialog.showModal();
+  window.dispatchEvent(new CustomEvent('eagler-thprac-menu', {detail: {open: true, practice: true}}));
 }
 
 function syncPracticePanel() {
@@ -322,6 +324,7 @@ function syncPracticePanel() {
   close.addEventListener('click', () => dialog.close());
   dialog.addEventListener('close', () => {
     delete document.documentElement.dataset.browserPracticeOpen;
+    window.dispatchEvent(new CustomEvent('eagler-thprac-menu', {detail: {open: false, mobile: false}}));
     clearKeyboard();
     if (launched && !stopping) core._th13_loop_pause(+document.hidden);
   });
@@ -375,7 +378,7 @@ async function command(m) {
       for (const r of m.resources || []) await resource(r);
       return {};
     case 'keyboard':
-      if (launched && !document.hidden && !stopping && !practiceKey(m, !!m.down) &&
+      if (launched && !document.hidden && !stopping &&
           !document.getElementById('th13-practice')?.open) keyboard.event(m, !!m.down, 'hosted');
       return {};
     case 'keyboard-clear':
@@ -395,7 +398,13 @@ async function command(m) {
     }
     case 'touch-controls': {
       const t = m.controls || m;
+      const previous = core.eaglerControls;
       core.eaglerControls = t;
+      const wasVisible = previous?.thpracMobilePanelsEnabled === true && previous.thpracMobilePanelsVisible === true;
+      const visible = options.touchEnabled && t.thpracMobilePanelsEnabled === true && t.thpracMobilePanelsVisible === true;
+      if (visible && !wasVisible && options.thpracEnabled) openPracticePanel();
+      if (wasVisible && !visible) document.getElementById('th13-practice')?.close();
+      if (document.getElementById('th13-practice')?.open) return {};
       if (Number.isFinite(t.touchSensitivity) && t.touchSensitivity>=100&&t.touchSensitivity<=300 &&
           t.touchSensitivity !== options.touchSensitivity) {
         options.touchSensitivity = t.touchSensitivity;
@@ -542,10 +551,6 @@ for (const [event, type] of [['pointerdown', 0], ['pointermove', 1], ['pointerup
 
 for (const event of ['keydown', 'keyup']) window.addEventListener(event, e => {
   if (!launched || e.altKey || e.metaKey) return;
-  if (practiceKey(e, event === 'keydown')) {
-    e.preventDefault();
-    return;
-  }
   if (document.getElementById('th13-practice')?.open) return;
   if (keyboard.mapNative(e, event === 'keydown')) {
     e.preventDefault();

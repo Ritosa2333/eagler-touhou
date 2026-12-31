@@ -23,3 +23,61 @@
 .site-bottom-navigation .site-navigation-link[aria-current="page"] > svg {
   stroke-width: 2.6;
 }
+
+.site-bottom-navigation.launcher-bottom-navigation {display:none}
+@media (max-width:780px) {
+  :root {--launcher-bottom-padding:max(4px,var(--ui-safe-bottom))}
+  .site-bottom-navigation.launcher-bottom-navigation {
+    --index:0;
+    position:fixed;
+    z-index:20;
+    inset:auto auto calc(12px + var(--ui-safe-bottom)) 50%;
+    transform:translateX(-50%);
+    display:grid;
+    grid-template-columns:repeat(2,minmax(0,1fr));
+    gap:0;
+    box-sizing:border-box;
+    width:min(220px,64vw);
+    min-height:67px;
+    padding:5px;
+    isolation:isolate;
+    border:0;
+    border-radius:40px;
+    background:var(--book-bar);
+    box-shadow:inset 0 0 0 1px var(--book-rule),0 2px 5px #3b1d1512,0 7px 22px #39180522;
+  }
+  :root[data-book-theme="dark"] .launcher-bottom-navigation {
+    box-shadow:inset 0 0 0 1px var(--book-rule),0 4px 21px #0d030666;
+  }
+  .launcher-bottom-navigation:has(> :nth-child(2)[aria-current]) {--index:1}
+  .launcher-bottom-navigation:has([aria-current])::before {
+    content:"";
+    position:absolute;
+    inset:5px auto 5px 5px;
+    z-index:-1;
+    width:calc((100% - 10px)/2);
+    border-radius:32px;
+    background:var(--book-wash);
+    transform:translateX(calc(100% * var(--index)));
+  }
+  .launcher-bottom-navigation .site-navigation-link {
+    gap:3px;
+    min-height:56px;
+    padding:2px 3px;
+    border:0;
+    border-radius:30px;
+    background:transparent;
+    color:var(--book-muted);
+    font:580 13px/1.25 var(--book-serif);
+    -webkit-tap-highlight-color:transparent;
+  }
+  .launcher-bottom-navigation .site-navigation-link > svg {width:21px;height:21px;stroke-width:1.65;transform:translateY(1px)}
+  .launcher-bottom-navigation .site-navigation-link[aria-current="page"] {color:var(--book-active);font-weight:720}
+  .launcher-bottom-navigation .site-navigation-link[aria-current="page"] > svg {stroke-width:1.95;transform:translateY(-.5px)}
+  body:is(.mp-room-active,.player-active,.library-tools-open,.library-tools-closing) .launcher-bottom-navigation {visibility:hidden}
+  .launcher-bottom-navigation + .launcher-page-surface {padding-bottom:calc(87px + var(--launcher-bottom-padding))}
+}
+@media (prefers-reduced-motion:no-preference) {
+  body:not(.less-motion) .launcher-bottom-navigation:has([aria-current])::before {transition:transform 380ms cubic-bezier(.19,1,.22,1)}
+  body:not(.less-motion) .launcher-bottom-navigation .site-navigation-link > svg {transition:transform 300ms cubic-bezier(.19,1,.22,1)}
+}

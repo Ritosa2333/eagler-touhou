@@ -132,6 +132,21 @@ try{
     delete window.__eaglerKeyboardMapping;
   });
   await wait(async()=>{const states=await Promise.all(frames().map(f=>f.evaluate(()=>__th12Runtime.state())));return states.every(s=>s.players.every(p=>!(p.held&8)));},'released keyboard Shift after mapping owner attachment');
+  const first=frames()[0];
+  await first.locator('#screen').focus();
+  await page.keyboard.down('KeyZ');await page.keyboard.down('ShiftLeft');
+  await first.waitForFunction(()=>__th12Runtime.state().players[0].held===9);
+  const bombs=await first.evaluate(()=>{
+    const before=__th12Runtime.state().players[0].bombs;
+    for(const type of ['keydown','keyup'])dispatchEvent(new KeyboardEvent(type,{code:'KeyX',key:'X',shiftKey:true}));
+    return before;
+  });
+  await Promise.all(frames().map(f=>f.waitForFunction(before=>{
+    const player=__th12Runtime.state().players[0];
+    return player.bombs===before-1&&player.held===9;
+  },bombs,{timeout:5000})));
+  await page.keyboard.up('ShiftLeft');await page.keyboard.up('KeyZ');
+  console.log('MP_KEYBOARD_BOMB_TAP_PASS');
   const beforeMovement=await Promise.all(frames().map(f=>f.evaluate(()=>__th12Runtime.state().players[0].x)));
   await page.evaluate(()=>rpc(0,'keyboard',{code:'ArrowRight',down:true,inputSource:'physical'}));
   // Remote peers may be presenting different predicted frames. Observe movement

@@ -37,6 +37,25 @@ try{await wait(()=>port,'startup');let index=0;
   viewer.ws.terminate();await wait(()=>viewer.closed,'actual receiver socket loss');await new Promise(r=>setTimeout(r,80));
   const recovered=await open(base+'&spectator='+prefix+'viewer&member='+prefix+'member_viewer');await wait(()=>recovered.binary.length===3,'same-admission history replay');
   assert.equal(recovered.json.find(m=>m.type==='spectator-session')?.generation,2);assert.equal(recovered.binary[0].readBigUInt64LE(8),11n);assert.equal(recovered.binary.at(-1)[5],4);
+  if(product==='th16mp'){
+   recovered.ws.terminate();
+   await wait(()=>log.split(`SPECTATOR LEAVE room=${id} `).length===3,'second spectator disconnect');
+   send(p0,{type:'spectator-session',session:'000000000000000c',seed:420,generation:3});
+   const frames=[0,1,2].map(frame=>{
+    const packet=input(marker,12n);
+    packet.writeUInt32LE(frame,16);
+    return packet;
+   });
+   for(const packet of frames)upload(p0,packet);
+   p0.ws.send(Buffer.from([0xe7,1,3,42]));
+   await wait(()=>p1.binary.some(b=>b.at(-2)===3&&b.at(-1)===42),'confirmed input prefix sent');
+   const late=await open(base+'&spectator='+prefix+'viewer&member='+prefix+'member_viewer');
+   await wait(()=>late.binary.length===frames.length,'th16 input history without a stage checkpoint');
+   const restored=late.json.find(m=>m.type==='spectator-session');
+   assert.equal(restored?.generation,3);
+   assert.equal(restored.bootstrapTarget,frames.length);
+   assert.deepEqual(late.binary,frames);
+  }
   for(const socket of sockets)socket.close(1000,'scenario complete');await wait(()=>sockets.every(s=>s.readyState===3),'cleanup');sockets.length=0;
  }
  console.log('PASS all cooperative products: three source sessions, current Replay bootstrap, stale STOP isolation, actual spectator reconnect and uninterrupted player traffic');

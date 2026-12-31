@@ -93,7 +93,7 @@ export function createReplayModel(options: ReplayModelOptions) {
     return preparation.promise;
   }
   function preloadViewer(product: ProductId, token: number): void {
-    if (product === 'hsob' || !options.storage || !options.prepareViewer) return;
+    if (replayFilePolicy(product).fileOnly || !options.storage || !options.prepareViewer) return;
     // Listing and downloads stay independent of the eagerly prepared player.
     void prepareViewer(product).then(async () => {
       const game = gameIdForProduct(product);

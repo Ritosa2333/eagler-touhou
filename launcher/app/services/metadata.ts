@@ -8,7 +8,7 @@ import {sha256Hex} from '../../src/launcher/sha256.mts';
 import {createLocalProductManifest, PRODUCT_IDS, PRODUCT_GAMES, gameIdForProduct,
   isMultiplayerProductId, productEnabledForBuild, languagePriority,
   productRequiresImport, type GameId, type ProductId} from '../../src/contracts/product-catalog.mts';
-import type {SiteManifest} from '../../src/contracts/site-manifest.mts';
+import {isLegacyTh13Publication, type SiteManifest} from '../../src/contracts/site-manifest.mts';
 import type {ReleaseCatalog} from '../../src/contracts/release-catalog.mts';
 import type {InstalledPackageGeneration} from '../../src/contracts/package-read-models.mts';
 import {readCurrentPackageGeneration} from '../../package/package-store.mjs';
@@ -21,6 +21,8 @@ import {th128InstalledEditions} from '../../src/launcher/th128-managed-package.m
 import {th128RoomAvailable} from './runtime-entry-authority';
 import {storyLanguages} from '../../../common/contracts/th03/story-languages.mjs';
 const th03RoomLanguages = storyLanguages.map(({id, title}) => ({id, title, pack: null}));
+// This single-player program predates touch panel messages. Its package can be updated independently.
+const keyboardOnlyTh13 = '3b871713dbe2c720ff77b8140aeacfb92565b99a9d6d76b46ab9f5562f2ed554';
 
 export interface MetadataSnapshot {
   phase: 'idle' | 'loading' | 'ready';
@@ -162,28 +164,38 @@ export function createMetadataService(options: MetadataServiceOptions) {
   }
   const fetchJson = (file: string): Promise<unknown> => fetchMetadata(file, response => response.json());
 
-  // Some published th16 manifests predate the built-in practice capability.
-  // Restore it only for the exact immutable program selected by the site.
-  async function restoreTh16Thprac(site: SiteManifest) {
-    const game = site.games.th16;
-    if (!(testBuild || site.shared.testBuild) || game?.features?.thprac !== false ||
-        site.shared.runtimeManifest !== RUNTIME_MANIFEST_FILE) return;
-    const mount = new URL('.', base), url = new URL(game.runtime, mount);
-    if (url.origin !== mount.origin || !url.pathname.startsWith(mount.pathname)) return;
-    const entry = parseRuntimeGenerationPath(url.pathname.slice(mount.pathname.length));
-    if (entry?.root !== 'runtime/th16/' || entry.file !== 'th16.html') return;
+  async function restoreBuiltinThprac(site: SiteManifest) {
+    if (!(testBuild || site.shared.testBuild) || site.shared.runtimeManifest !== RUNTIME_MANIFEST_FILE) return;
+    const mount = new URL('.', base);
+    const candidates = (['th13', 'th16'] as const).flatMap(id => {
+      const game = site.games[id];
+      if (game?.features?.thprac !== false || (id === 'th13' && !isLegacyTh13Publication(site))) return [];
+      const url = new URL(game.runtime, mount);
+      if (url.origin !== mount.origin || !url.pathname.startsWith(mount.pathname)) return [];
+      const entry = parseRuntimeGenerationPath(url.pathname.slice(mount.pathname.length));
+      if (entry?.root !== `runtime/${id}/` || entry.file !== `${id}.html`) return [];
+      return [{id, game, url, entry}];
+    });
+    if (!candidates.length) return;
     const catalog = validateRuntimeManifest(await fetchJson(RUNTIME_MANIFEST_FILE));
-    const group = catalog.groups.find(candidate => candidate.root === entry.root);
-    const generation = group && [group.current, ...group.previous].find(candidate => candidate.generation === entry.generation);
-    const manifest = generation?.files.find(file => file.path === 'manifest.json');
-    if (!generation || generation.entry !== entry.file || !manifest || manifest.bytes > 65536 ||
-        await sha256Hex(new TextEncoder().encode(canonicalRuntimePayload(generation.entry, generation.files))) !== entry.generation) return;
-    const bytes = await fetchMetadata(new URL('manifest.json', url), response => response.arrayBuffer());
-    if (bytes.byteLength !== manifest.bytes || await sha256Hex(bytes) !== manifest.sha256) return;
-    const declaration = JSON.parse(new TextDecoder().decode(bytes));
-    if (declaration?.game !== 'th16' || declaration.protocol !== RUNTIME_PROTOCOL || declaration.features?.thprac !== true ||
-        snapshot.siteManifest !== site) return;
-    publish({siteManifest: {...site, games: {...site.games, th16: {...game, features: {...game.features, thprac: true}}}}});
+    const checks = await Promise.allSettled(candidates.map(async ({id, game, url, entry}) => {
+      const group = catalog.groups.find(candidate => candidate.root === entry.root);
+      const generation = group && [group.current, ...group.previous].find(candidate => candidate.generation === entry.generation);
+      const manifest = generation?.files.find(file => file.path === 'manifest.json');
+      if (!generation || generation.entry !== entry.file || !manifest || manifest.bytes > 65536 ||
+          await sha256Hex(new TextEncoder().encode(canonicalRuntimePayload(generation.entry, generation.files))) !== entry.generation) return;
+      const bytes = await fetchMetadata(new URL('manifest.json', url), response => response.arrayBuffer());
+      if (bytes.byteLength !== manifest.bytes || await sha256Hex(bytes) !== manifest.sha256) return;
+      const declaration = JSON.parse(new TextDecoder().decode(bytes));
+      if (declaration?.game !== id || declaration.protocol !== RUNTIME_PROTOCOL || declaration.features?.thprac !== true ||
+          declaration.features.multiplayer || declaration.variant === 'multiplayer' || declaration.profile === 'multiplayer' ||
+          (declaration.product != null && declaration.product !== id)) return;
+      return [id, {...game, features: {...game.features, thprac: true}}] as const;
+    }));
+    const verified = checks.flatMap(check => check.status === 'fulfilled' && check.value ? [check.value] : []);
+    if (verified.length && snapshot.siteManifest === site) {
+      publish({siteManifest: {...site, games: {...site.games, ...Object.fromEntries(verified)}}});
+    }
   }
 
   function initialize(): Promise<void> {
@@ -203,7 +215,7 @@ export function createMetadataService(options: MetadataServiceOptions) {
       publish({phase: 'ready', siteManifest, releaseCatalog, products: availableProducts(siteManifest), metadataErrors,
         siteManifestError: result.siteManifest.ok ? null : result.siteManifest.error,
         releaseCatalogError: result.releaseCatalog.ok ? null : result.releaseCatalog.error});
-      if (result.siteManifest.ok) await restoreTh16Thprac(result.siteManifest.value).catch(() => {});
+      if (result.siteManifest.ok) await restoreBuiltinThprac(result.siteManifest.value).catch(() => {});
     }).finally(() => {initialization = null;});
     return initialization;
   }
@@ -234,6 +246,8 @@ export function createMetadataService(options: MetadataServiceOptions) {
         : hasTh128OnlinePackage ? [japanese] : importLanguages;
     return {
       productId, uiLocale: locale, hostFeatures: hostGame?.features,
+      practiceKeyboardOnly: productId === 'th13' && !!hostGame &&
+        parseRuntimeGenerationPath(hostGame.runtime.split('?')[0])?.generation === keyboardOnlyTh13,
       beautyInstalled: snapshot.beautyInstalled.has(gameId),
       languages: productId === 'th03mp' ? buildLanguageCatalog({
         languageOptions: th03RoomLanguages,

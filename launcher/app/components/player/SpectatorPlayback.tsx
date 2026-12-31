@@ -67,11 +67,7 @@ export function SpectatorPlayback({session, score, minutes, names, compact = fal
         play: icon('player-play.svg'), live: icon('player-live.svg')});
     const labelFor = (node: typeof state.nodes[number]) => node.kind === 'match' || node.kind === 'round'
       ? t(node.kind === 'match' ? 'spectator.matchNode' : 'spectator.roundNode', {number:node.stage})
-      : node.label
-      ? `${node.label}${node.kind === 'boss' ? ' Boss' : ''}`
-      : node.stage > 255
-        ? t(node.kind === 'boss' ? 'spectator.bossNodeUnknown' : 'spectator.stageNodeUnknown')
-        : t(node.kind === 'boss' ? 'spectator.bossNode' : 'spectator.stageNode', {stage: node.stage});
+      : node.label ?? (node.stage > 255 ? t('spectator.stageNodeUnknown') : t('spectator.stageNode', {stage: node.stage}));
     const {min, edge} = stageBounds ?? state;
     const position = stageBounds ? Math.max(min, Math.min(edge, state.position)) : state.position;
     const nodes = stageBounds ? state.nodes.filter(node => node.frame >= min && node.frame <= edge) : state.nodes;

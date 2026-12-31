@@ -2,7 +2,38 @@
 #include <cassert>
 #include <cstdio>
 using th09::multiplayer::SpectatorPlayback;
+static void live_jitter(){
+    SpectatorPlayback viewer;
+    unsigned played=1800, received=played+90;
+    assert(!viewer.Available(played,received));
+    assert(viewer.Available(played,++received));
+    ++played;
+    for(unsigned n=0;n<30;++n){
+        if(n==12){
+            assert(viewer.Control(0,0,played,received)&&!viewer.Available(played,received));
+            assert(viewer.Control(3,0,played,received));
+        }
+        assert(!viewer.Fast(played,received)&&viewer.Available(played,received));
+        ++played;
+    }
+    assert(received-played==60&&!viewer.Available(played,received));
+    for(unsigned n=0;n<30;++n)assert(!viewer.Available(played,++received));
+    assert(viewer.Available(played,++received));
+    ++played;
+    received+=120;
+    assert(viewer.Control(2,0,played,received)&&viewer.Fast(played,received));
+    played+=viewer.Available(played,received);
+    assert(played==received-90&&!viewer.Fast(played,received));
+    assert(viewer.Available(played,received));
+    ++played;
+    assert(!viewer.Control(1,played+1,played,received));
+    received+=18;
+    assert(!viewer.Fast(played,received)&&viewer.Available(played,received));
+    viewer.ended=true;
+    assert(viewer.Available(played,received)==received-played);
+}
 int main(){
+    live_jitter();
     SpectatorPlayback p;
     assert(p.Available(0,90)==0&&p.Available(0,91)==1);
     assert(p.Fast(0,900)==false&&!p.following);

@@ -1,5 +1,4 @@
 @layer components {
-  .settings-group {border:1px solid var(--kit-border);border-radius:10px;overflow:clip}
   .settings-disclosure-trigger > svg {color:var(--kit-muted-foreground)}
   .settings-disclosure-trigger > svg:last-child {transition:rotate var(--ui-surface-duration,180ms) var(--ui-surface-easing,ease)}
   .settings-disclosure-trigger[aria-expanded="true"] > svg:last-child {rotate:180deg}
@@ -70,7 +69,7 @@
   border:0;
 }
 .game-settings-page .settings-disclosure-content > div > :not([hidden]) ~ :not([hidden]) {
-  border-block-start:1px solid var(--kit-border)
+  border-block-start:0
 }
 .game-settings-page .options-settings .settings-field {padding-block:0;min-height:44px}
 .ui-field.settings-choice-row[data-orientation="horizontal"] {gap:8px;align-items:center;min-height:50px}
@@ -88,13 +87,17 @@
   .game-settings-page .input-settings-content .input-settings-entries {grid-template-columns:minmax(0,1fr);gap:0}
   .game-settings-page .input-settings-entry {justify-content:start;gap:10px;padding-inline:0;text-align:start}
   .game-settings-page .input-settings-entry > svg:last-child {margin-inline-start:auto}
-  .game-settings-page .input-settings-entry + .input-settings-entry {border-block-start:1px solid var(--kit-border)}
 }
 .game-settings-page .touch-layout-option {padding-inline:0}
 .game-settings-page .settings-file-actions {gap:6px}
 .game-settings-page .settings-file-actions > [data-slot='button'] {margin-inline-start:0;border-radius:var(--radius-md)}
-:is(.settings-group,.settings-disclosure-body) > :not([hidden]) ~ :not([hidden]) {
-  border-block-start:1px solid var(--kit-border)
+.settings-group :is(.settings-navigation-row,.settings-disclosure-trigger,.settings-value-row) {
+  font:560 15px/1.45 var(--book-serif);
+  color:var(--book-ink);
+}
+.settings-group :is(.settings-navigation-row,.settings-disclosure-trigger):is(:hover,:focus-visible,[aria-expanded="true"]) {
+  color:var(--book-active);
+  background:var(--book-wash);
 }
 :is(.settings-value-row,.game-settings-page .options-settings,.account-settings .settings-switch-row) .ui-switch::before {
   left:3px;top:11px;width:38px;height:22px
@@ -107,8 +110,4 @@
 }
 :is(.settings-value-row,.game-settings-page .options-settings,.account-settings .settings-switch-row) .ui-switch[data-checked] .ui-switch-thumb {
   transform:translateX(16px)
-}
-
-@media (max-width:780px),(pointer:coarse) {
-  .game-settings-page .settings-file-actions [data-slot="button"] {min-height:44px}
 }

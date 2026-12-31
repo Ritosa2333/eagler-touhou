@@ -133,7 +133,16 @@ test('same-page and cross-tab identity changes are shared, and late account data
   await waitFor(()=>probe('masthead')==='guest','sign-out removes the current member identity');
   assert.equal(probe('page'),'guest');
   assert.equal(page.querySelector('button.masthead-account-entry'),null);
-  assert.ok(page.querySelector('.account-login-link'));
+  const login=page.querySelector('button.account-login-link');
+  assert.ok(login,'the guest ticket opens a sign-in form');
+  await React.act(async()=>login.click());
+  await waitFor(()=>env.document.querySelector('.account-login-panel input[name=identity]'),'inline sign-in');
+  for(const [selector,mode] of [['.account-forgot','reset'],['.account-switch','register']]){
+    const href=new URL(env.document.querySelector('.account-login-panel '+selector).href,env.window.location.origin);
+    assert.equal(href.pathname,'/login.html');
+    assert.equal(href.searchParams.get('next'),'/');
+    assert.equal(href.searchParams.get('mode'),mode);
+  }
   assert.doesNotMatch(page.textContent,/Bobby|Alice stale/);
 });
 
@@ -172,6 +181,7 @@ test('a failed sign-out leaves the account menu open with its error',async()=>{
     trigger.click();
   });
   await waitFor(()=>[...env.document.querySelectorAll('[role="menuitem"]')].some(item=>item.textContent?.includes('Sign out')),'the account menu opens');
+  assert.equal(env.document.querySelector('.account-menu-panel a[href*="section=home"]'),null);
   const signOut=[...env.document.querySelectorAll('[role="menuitem"]')].find(item=>item.textContent?.includes('Sign out'));
   await React.act(async()=>signOut.dispatchEvent(new env.window.MouseEvent('click',{bubbles:true})));
   await waitFor(()=>!!env.document.querySelector('[role="alert"]'),'the failed sign-out is reported');

@@ -1,4 +1,5 @@
 import {useLayoutEffect, useRef, type ReactNode} from 'react';
+import {PROFILE_IMAGE_ASPECT} from '../../services/profile-image';
 import {ProfileCover} from './ProfileCover';
 
 export function ProfileBanner({src, loading = false, navigation, children}: {
@@ -34,8 +35,8 @@ export function ProfileBanner({src, loading = false, navigation, children}: {
   }, []);
   return <section id={loading ? undefined : 'profile-overview'} className="profile-page-banner profile-public-section"
     aria-hidden={loading || undefined} aria-labelledby={loading ? undefined : 'profile-name'}>
-    <div className="profile-page-banner-art" ref={banner}>
-      {!loading && <ProfileCover src={src} className="profile-page-banner-cover" responsive/>}
+    <div className="profile-page-banner-art" ref={banner} style={{aspectRatio:PROFILE_IMAGE_ASPECT.cover}}>
+      {!loading && <ProfileCover src={src} className="profile-page-banner-cover"/>}
       {navigation}
     </div>
     {children}

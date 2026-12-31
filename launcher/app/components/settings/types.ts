@@ -1,7 +1,7 @@
 import type {ProductId} from '../../../src/contracts/product-catalog.mts';
 import type {GamepadMappingModel} from '../../../src/launcher/gamepad-mapping.mts';
 import type {KeyboardPreferences} from '../../../src/launcher/keyboard-preferences.mts';
-import type {Th09LocalInput} from '../../../src/launcher/th09-local-input.mts';
+import type {LocalInputs} from '../../../src/launcher/local-input.mts';
 import type {TouchLayoutOrientation, TouchLayoutProfile} from '../../models/touch-layout';
 export type SettingsFileAction = 'export-save' | 'import-save' | 'export-replay' | 'manage-replay' | 'import-hint' | 'delete-hint';
 export interface SettingsDecision {message: string; confirmText: string; tone?: 'danger'}
@@ -37,7 +37,7 @@ export interface SettingsActions {
   th075Keyboard?: KeyboardPreferences;
   th075Gamepad?: GamepadMappingModel;
   th19Gamepad?: GamepadMappingModel;
-  th09Local?:Th09LocalInput;
+  localInputs?:LocalInputs;
 }
 export interface TouchEditorNativePorts {
   enterFullscreen(element: HTMLElement): Promise<boolean>;

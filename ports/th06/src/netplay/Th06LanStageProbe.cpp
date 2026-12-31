@@ -25,6 +25,7 @@
 #include "AsciiManager.hpp"
 #include "Chain.hpp"
 #include "Controller.hpp"
+#include "Ending.hpp"
 #include "EnemyManager.hpp"
 #include "EnemyEclInstr.hpp"
 #include "FileSystem.hpp"
@@ -35,6 +36,7 @@
 #include "Player.hpp"
 #include "ReplayExtension.hpp"
 #include "ReplayManager.hpp"
+#include "ResultScreen.hpp"
 #include "Rng.hpp"
 #include "SoundPlayer.hpp"
 #include "Stage.hpp"
@@ -2641,6 +2643,21 @@ bool ReconcileRollback()
         g_Supervisor.PlayAudio(correctedBgmPath);
     return true;
 }
+
+void ClosePostGameScene()
+{
+    for (ChainElem *job = g_Chain.NetplayFirstCalcElem(); job; job = job->next)
+    {
+        if (job->callback == reinterpret_cast<ChainCallback>(Ending::OnUpdate) ||
+            job->callback == reinterpret_cast<ChainCallback>(ResultScreen::OnUpdate))
+        {
+            g_Chain.Cut(job);
+            break;
+        }
+    }
+    if (g_Supervisor.wantedState == SUPERVISOR_STATE_ENDING)
+        ReplayManager::SaveReplay(nullptr, nullptr);
+}
 } // namespace
 
 bool Active()
@@ -2714,6 +2731,7 @@ void ReturnToRoom()
     g_SpectatorRunRetired = true;
     g_SpectatorPlayback.Clear();
     g_SpectatorView.Clear();
+    ClosePostGameScene();
     if (g_Supervisor.wantedState == SUPERVISOR_STATE_MAINMENU &&
         g_Supervisor.curState == SUPERVISOR_STATE_GAMEMANAGER)
         g_Supervisor.wantedState = SUPERVISOR_STATE_INIT;
@@ -2755,8 +2773,10 @@ int RunCalcChain()
     }
     if (!g_Initialized && g_SpectatorRunRetired)
     {
-        // Result/Ending/MainMenu remain usable locally, but this Runtime's
-        // one-shot spectator admission may not start another netplay session.
+#ifdef __EMSCRIPTEN__
+        if (!g_SpectatorMode && g_MainMenu.chainCalc)
+            EM_ASM({ Module.eaglerRoomMenu?.(); });
+#endif
         g_LastTickAdvanced = true;
         return g_Chain.RunCalcChain();
     }

@@ -94,11 +94,14 @@ async function enter(row,mode,code){
     const room=p.locator(`.lobby-room-row[data-key="th09mp-${code}"]`);await room.waitFor();
     assert.equal(await room.locator('.lobby-room-state').getAttribute('data-state'),'playing');
     const button=room.locator('.lobby-join');assert.equal(await button.isEnabled(),true);
-    assert.match(await button.innerText(),/Spectate|加入旁观|加入房间/);
+    assert.equal(await button.getAttribute('data-entry'),'spectate');
+    assert.match(await button.innerText(),/^(Spectate|旁观|観戦)$/);
+    assert.match(await button.getAttribute('aria-label'),/^(Spectate|加入旁观|観戦) /);
     report.checks.playingDirectoryAdmissionLabel=await button.innerText();
-    assert.deepEqual(await room.locator('.th09-duel-avatar').allTextContents(),['甲','乙']);
-    assert.deepEqual(await room.locator('.th09-duel-name').allTextContents(),['P1','P2']);
-    report.checks.originalNicknameAvatars=true;
+    assert.equal(await room.locator('.lobby-avatar .lobby-seat .book-navigation-icon').count(),2);
+    assert.deepEqual(await room.locator('.lobby-avatar .lobby-seat').allTextContents(),['','']);
+    assert.deepEqual(await room.locator('.lobby-seat-name').allTextContents(),['P1','P2']);
+    report.checks.guestAvatarIcons=true;
     await p.screenshot({path:resolve(out,row.role+'-directory-entry.png')});await button.click();
     await p.locator('#mpRoomCode').waitFor();assert.equal((await p.locator('#mpRoomCode').innerText()).trim(),code);
     report.checks.playingListEntries=(report.checks.playingListEntries||0)+1;
@@ -264,8 +267,11 @@ try{
   const host=await actor('host');const code=await enter(host,'create');stage('created-room',{code});await importLocalGameData(host);
   const guest=await actor('guest');await enter(guest,'join',code);stage('joined-room');await importLocalGameData(guest);
   for(const row of [host,guest]){
-    await row.page.locator('[data-mp-seat-glyph="0"]').filter({hasText:'甲'}).waitFor();
-    await row.page.locator('[data-mp-seat-glyph="1"]').filter({hasText:'乙'}).waitFor();
+    for(const index of [0,1]){
+      const avatar=row.page.locator('[data-mp-seat-glyph="'+index+'"]');
+      await avatar.locator('.book-navigation-icon').waitFor();
+      assert.equal(await avatar.textContent(),'');
+    }
   }
   assert.equal(await host.page.locator('#mpRoomView .mp-quick-chat').count(),0);
   assert.equal(await host.page.locator('.mp-quick-chat-prompt').isVisible(),false);
@@ -463,18 +469,21 @@ try{
   if(await outside.locator('#firstUseNoticeClose').isVisible())await outside.locator('#firstUseNoticeClose').click();
   const publicRow=outside.locator(`.lobby-room-row[data-key="th09mp-${code}"]`);
   await publicRow.waitFor();
-  const publicStats={score:await publicRow.locator('.th09-room-score').innerText(),duration:await publicRow.locator('.th09-room-duration').innerText()};
+  const publicStats={score:await publicRow.locator('.book-room-score').innerText(),duration:await publicRow.locator('.room-elapsed').innerText()};
   assert.equal(publicStats.score,`${expectedStats[0].wins} : ${expectedStats[1].wins}`);
-  assert.match(publicStats.duration,new RegExp(`已进行 ${expectedStats[0].minutes} 分钟`));
+  assert.match(publicStats.duration,new RegExp(`^已进行 ${expectedStats[0].minutes}:[0-5][0-9]$`));
   report.checks.publicStats=publicStats;await publicRow.screenshot({path:resolve(out,'directory-card-desktop.png')});
   await outside.setViewportSize({width:390,height:844});
   const mobileBox=await publicRow.boundingBox();
   assert.ok(mobileBox.width<=390&&mobileBox.height<=180,'mobile card stays compact');
-  const cardScore=await publicRow.locator('.th09-room-score').boundingBox();
-  const cardNames=await publicRow.locator('.th09-duel-name').evaluateAll(nodes=>nodes.map(n=>{const b=n.getBoundingClientRect();return {left:b.left,right:b.right};}));
+  const cardScore=await publicRow.locator('.book-room-score').boundingBox();
+  const cardNames=await publicRow.locator('.lobby-seat-name').evaluateAll(nodes=>nodes.map(n=>{const b=n.getBoundingClientRect();return {left:b.left,right:b.right};}));
   assert.ok(cardNames[0].right<cardScore.x&&cardNames[1].left>cardScore.x+cardScore.width,'names cannot overlap the score');
-  const count=await publicRow.locator('.th09-room-spectators').boundingBox();
-  assert.ok(count.x>mobileBox.x+mobileBox.width/2&&count.y>mobileBox.y+mobileBox.height/2,'spectator count at bottom-right');
+  const count=await publicRow.locator('.lobby-room-watchers').boundingBox();
+  const timer=await publicRow.locator('.lobby-room-duration').boundingBox();
+  assert.ok(count.y>=cardScore.y+cardScore.height&&count.x+count.width<timer.x,'spectator count precedes the timer below the score');
+  assert.ok(Math.abs(count.y-timer.y)<1&&Math.abs(count.x+timer.x+timer.width-2*mobileBox.x-mobileBox.width)<2,
+    'the spectator count and timer are centered together');
   await publicRow.screenshot({path:resolve(out,'directory-card-mobile.png')});report.checks.mobileCardLayout=true;
   await outside.close();stage('whole-match-statistics-pass',{winner:endHash.winner,stats:publicStats});
   await host.page.frameLocator('#gameFrame').locator('body').evaluate(()=>{
@@ -497,8 +506,8 @@ try{
   if(await clockPage.locator('#firstUseNoticeClose').isVisible())await clockPage.locator('#firstUseNoticeClose').click();
   const clockRow=clockPage.locator(`.lobby-room-row[data-key="th09mp-${code}"]`);
   await clockRow.waitFor();
-  const resetClock={score:await clockRow.locator('.th09-room-score').innerText(),duration:await clockRow.locator('.th09-room-duration').innerText()};
-  assert.equal(resetClock.score,publicStats.score);assert.equal(resetClock.duration,'已进行 0 分钟');
+  const resetClock={score:await clockRow.locator('.book-room-score').innerText(),duration:await clockRow.locator('.room-elapsed').innerText()};
+  assert.equal(resetClock.score,publicStats.score);assert.match(resetClock.duration,/^已进行 0:[0-5][0-9]$/);
   report.checks.currentMatchClockResets=resetClock;
   await clockPage.screenshot({path:resolve(out,'new-match-clock-reset.png')});await clockPage.close();
   await viewer.page.screenshot({path:resolve(out,'old-match-retained.png')});stage('old-match-retained',{start,oldEnd:endHash.frame,held:held.viewer[1]});
@@ -535,7 +544,7 @@ try{
   const afterRetry=await browsers[3].newPage();await afterRetry.goto(origin+'/lobby.html?game=th09mp',{waitUntil:'networkidle'});
   const retryRow=afterRetry.locator(`.lobby-room-row[data-key="th09mp-${code}"]`);
   await retryRow.waitFor();
-  const retryStats={score:await retryRow.locator('.th09-room-score').innerText(),duration:await retryRow.locator('.th09-room-duration').innerText()};
+  const retryStats={score:await retryRow.locator('.book-room-score').innerText(),duration:await retryRow.locator('.room-elapsed').innerText()};
   assert.equal(retryStats.score,publicStats.score);
   report.checks.scoreSurvivesRetry=retryStats;await afterRetry.close();
   // Keep both viewers paused in match two until match three exists, then

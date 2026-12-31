@@ -31,4 +31,4 @@ But **DO NOT MAKE ANOTHER ACCOUNT**.
 
 Bans are permanent unless we say otherwise. You can appeal by messaging a moderator directly on Discord.
 
-Report problems on the site when you can. You can also reach moderators and admins on [Discord](https://discord.gg/HwVz9ZTSF).
+Report problems on the site when you can. You can also reach moderators and admins on [Discord](https://discord.gg/D9HnWx4t86).

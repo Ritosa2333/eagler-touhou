@@ -126,6 +126,7 @@
 }
 
 .catalog-directory-filter-example{max-width:460px}
+.catalog-directory-filter-example .lobby-game-sidebar.book-sidebar{display:flex;position:static;block-size:auto}
 .loading-activity-preview {display:grid;grid-template-rows:auto 1fr;min-block-size:100dvh;background:var(--kit-background);}
 .loading-activity-preview > .player-loading-cover {position:relative;inset:auto;}
 .loading-activity-preview-tools {display:flex;flex-wrap:wrap;justify-content:flex-end;align-items:center;gap:8px;padding:12px 16px;}

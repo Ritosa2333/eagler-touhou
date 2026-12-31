@@ -64,7 +64,7 @@ function renderHelpNodes(nodes: Node[], base:URL, locale:UiLocale, toc?:TOCItemT
       const marker = paragraph?.tagName === 'p' ? paragraph.childNodes[0] : undefined;
       if(marker?.nodeName==='#text'){
         const text = marker as DefaultTreeAdapterMap['textNode'];
-        const alert = /^\[!(NOTE|WARNING)\](?:\r?\n|$)/.exec(text.value);
+        const alert = /^\[!(NOTE|TIP|WARNING)\](?:\r?\n|$)/.exec(text.value);
         if(alert){
           text.value = text.value.slice(alert[0].length);
           const type = alert[1] === 'WARNING' ? 'warning' : 'info';

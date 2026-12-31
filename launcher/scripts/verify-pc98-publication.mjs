@@ -33,7 +33,7 @@ async function verifyLobby() {
   }
   const code = (await Promise.all(assets.map(async url => (await get(url)).text()))).join('\n');
   const missing = ['mpTh01BallCount','mpPc98InitialSpares','mpPc98InitialBombs','mpTh03ShowHitboxes',
-    'mpTh03DisableFocus','th03FocusToggle','pc98-room-touch-active'].filter(id => !code.includes(id));
+    'mpTh03DisableFocus','th03FocusHitboxToggle','room-touch-surface-change'].filter(id => !code.includes(id));
   assert(!missing.length, 'lobby.html references a frontend without: ' + missing.join(', '));
   console.log('Lobby references the PC-98 settings and room touch surface');
 }
@@ -59,15 +59,17 @@ async function verifyPackage(game) {
   const data = descriptor.files[dataFile];
   assert.equal(data.sha256, hosted.gameData.sha256, `${game}: site SHA-256 differs from Package`);
   assert.equal(data.bytes, hosted.gameData.bytes, `${game}: site size differs from Package`);
-  if (game === 'th03') assert(!descriptor.components['pc98-manifest'], 'native TH03 cannot use a disk Package');
+  if (game === 'th03' || game === 'th04') assert(!descriptor.components['pc98-manifest'], `${game}: native runtime cannot use a disk Package`);
   const bytes = Buffer.from(await (await get(new URL(data.source, url))).arrayBuffer());
   assert.equal(bytes.length, data.bytes, `${game}: downloaded size mismatch`);
   assert.equal(createHash('sha256').update(bytes).digest('hex'), data.sha256, `${game}: downloaded SHA-256 mismatch`);
   if (game === 'th03') {
     const {validateNativeTH03Data} = await import('../lib/th03-data-publication.mjs');
     validateNativeTH03Data(bytes);
-  }
-  else {
+  } else if (game === 'th04') {
+    const {decodeContent} = await import('../lib/contracts/th04-content.mjs');
+    await decodeContent(bytes);
+  } else {
     const {ManagedContent} = await import(`../../ports/${game}/web/managed-data.mjs`);
     await ManagedContent.open(bytes, game);
   }

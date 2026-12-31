@@ -57,7 +57,7 @@ export interface GamepadMappingModel {
   bind(key:string,action:GamepadAction,controls:GamepadControl[]):void; reset(key:string):void; setThreshold(key:string,value:number):void;
   learn(key:string,action:GamepadAction):void; cancelLearning():void; suspend():void;
   sample(seat:number,allowed:boolean,eightWay?:boolean):number;
-  sampleDevice(seat:number,key:string,allowed:boolean):number;
+  sampleDevice(seat:number,key:string|null,allowed:boolean,options?:{nativeFallback?:boolean}):number;
 }
 /** No rendering timer feeds gameplay. sample() reads a fresh device snapshot
  * synchronously on the Runtime's input stack. refresh() is only for the editor. */
@@ -117,13 +117,15 @@ export function createGamepadMappingModel({storage,getGamepads,scope}: {
     if(JSON.stringify(nextActive)!==JSON.stringify(deviceActive)){deviceActive=nextActive;changed=true;}
     if(preview!==active){active=preview;changed=true;}if(changed)publish();
   }
-  function sampleDevice(seat:number,key:string,allowed:boolean,eightWay=false){
+  const standardPad=defaultGamepadProfile(true);
+  standardPad.threshold=.5+Number.EPSILON;
+  function sampleDevice(seat:number,key:string|null,allowed:boolean,{eightWay=false,nativeFallback=false}={}){
     if(seat!==0&&seat!==1)return 0;
     if(!allowed||learning){blocked.add(seat);return 0;}
-    const pads=read(),choices=enumerate(pads),choice=choices.find(d=>d.key===key),pad=pads.find(p=>p.index===choice?.index);
-    if(!pad||!choice){blocked.add(seat);identities.delete(seat);return 0;}
+    const pads=read(),choices=enumerate(pads),choice=choices.find(d=>key===null?d.standard:d.key===key),pad=pads.find(p=>p.index===choice?.index);
+    if(!pad||!choice){blocked.add(seat);identities.delete(seat);return nativeFallback&&key===null&&pads.length?-1:0;}
     const identity=choice.key+'@'+choice.index;if(identities.get(seat)!==identity){identities.set(seat,identity);blocked.add(seat);}
-    const bits=gamepadActionBits(pad,profile(choice.key,choice.standard),eightWay);
+    const bits=gamepadActionBits(pad,key===null?standardPad:profile(choice.key,choice.standard),eightWay);
     if(blocked.has(seat)){if(!bits)blocked.delete(seat);return 0;}return bits;
   }
   publish();
@@ -138,6 +140,6 @@ export function createGamepadMappingModel({storage,getGamepads,scope}: {
     learn(key,action){refresh();const choice=devices.find(d=>d.key===key),pad=read().find(p=>p.index===choice?.index);if(!pad)return;
       learning={key,action,buttons:pad.buttons.map(b=>b.pressed||b.value>.5),axes:[...pad.axes],released:false};suspend();publish();},
     cancelLearning(){learning=null;suspend();publish();},suspend,
-    sample(seat,allowed,eightWay){return enabled?sampleDevice(seat,seats[seat]??'',allowed,eightWay):-1;},sampleDevice,
+    sample(seat,allowed,eightWay){return enabled?sampleDevice(seat,seats[seat]??'',allowed,{eightWay}):-1;},sampleDevice,
   };
 }

@@ -127,7 +127,6 @@ public:
     Th14CoopFrame coop_input{};
     u32 coop_seats=1,coop_viewer=0,coop_actor=0,coop_skip=0,coop_grazer=0;
     bool coop_observer=false,coop_challenge=false,coop_keep_bullets_on_miss=false;
-    static constexpr u32 coop_miss_draw_tag=32;
     Timer coop_bomb_invincibility;
     bool coop_bomb_sakuya_b=false;
     std::array<Timer,3> coop_marisa_b_cooldown{};

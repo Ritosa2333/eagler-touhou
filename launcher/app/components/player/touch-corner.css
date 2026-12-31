@@ -11,6 +11,13 @@
   top:var(--touch-corner-top);left:var(--touch-corner-left);
   width:var(--touch-corner-size);height:var(--touch-corner-size);transform:none;
 }
+#player.touch-enabled:not(.touch-layout-custom)>.touch-thprac-menu:not(.native-practice-touch-keys) {
+  top:max(calc(50% - 50px),calc(var(--touch-corner-top) + 4 * var(--touch-corner-step)));
+  height:var(--touch-corner-size);
+}
+#player.touch-enabled:not(.touch-layout-custom)>.touch-thprac-menu:not(.native-practice-touch-keys)>.touch-thprac-backspace {
+  height:100%;
+}
 #player.touch-enabled:not(.room-workspace)>[data-touch-corner-action] {
   top:calc(var(--touch-corner-top) + var(--touch-corner-step));bottom:auto;
   left:var(--touch-corner-left);

@@ -1,14 +1,11 @@
-import {accountOrigin} from '../navigation/addresses';
+import {accountReady, expireAccountRoute} from './account-route';
+import {cancelRead, sharedRead, type SharedRead} from './shared-read';
 import { accountsEnabled } from '../release-features';
 import { openMailCaptcha } from './mail-captcha';
 
 const transientStatuses = new Set([502, 503, 504, 520, 521, 522, 523, 524, 525, 526, 527]);
 type RequestOptions = {signal?: AbortSignal; query?: URLSearchParams; responseType?: 'json' | 'blob'; timeoutMs?: number; emailCaptcha?: boolean; anonymous?: boolean; fresh?: boolean; cacheOwner?: string};
-type AccountReady = {origin: string; mailCaptcha: boolean};
-type SharedRead<T> = {controller: AbortController; result: Promise<T>; waiters: number};
 const activeRequests = new Set<AbortController>();
-const readiness = new Map<string, SharedRead<AccountReady | null>>();
-const readyOrigins = new Map<string, {value: AccountReady; until: number}>();
 const publicProfiles = new Map<string, SharedRead<unknown>>();
 const privateReads = new Map<string, SharedRead<unknown>>();
 let cloudSaveListing: {value: unknown; until: number} | undefined;
@@ -24,48 +21,9 @@ const profileSnapshotChanged = 'account-profile-snapshot';
 const profileSnapshotStorage = 'public-profile-snapshots-v1';
 let profileSnapshotsLoaded = false;
 let profileSnapshotWritePending = false;
-const readinessTtlMs = 30_000;
-const cancelRead = () => new DOMException('Request cancelled', 'AbortError');
-
 function invalidateCloudSaveListing() {
   privateReads.delete('v1/me/cloud-saves');
   cloudSaveListing = undefined;
-}
-
-function sharedRead<T>(pending: Map<string, SharedRead<T>>, key: string, load: (signal: AbortSignal) => Promise<T>, signal?: AbortSignal): Promise<T> {
-  if (signal?.aborted) return Promise.reject(cancelRead());
-  let read = pending.get(key);
-  if (!read) {
-    const controller = new AbortController();
-    const result = load(controller.signal).finally(() => {
-      if (pending.get(key)?.controller === controller) pending.delete(key);
-    });
-    read = {controller, result, waiters:0};
-    pending.set(key, read);
-  }
-  const current = read;
-  current.waiters++;
-  return new Promise((resolve, reject) => {
-    let waiting = true;
-    const finish = () => {
-      if (!waiting) return false;
-      waiting = false;
-      signal?.removeEventListener('abort', abort);
-      if (--current.waiters === 0 && pending.get(key) === current) {
-        // React can replace a subscriber in the same turn during hydration.
-        queueMicrotask(() => {
-          if (current.waiters || pending.get(key) !== current) return;
-          pending.delete(key);
-          current.controller.abort();
-        });
-      }
-      return true;
-    };
-    const abort = () => {if (finish()) reject(cancelRead());};
-    signal?.addEventListener('abort', abort, {once:true});
-    void current.result.then(value => {if (finish()) resolve(value);}, error => {if (finish()) reject(error);});
-    if (signal?.aborted) abort();
-  });
 }
 
 export function cancelAccountRequests() {
@@ -106,39 +64,6 @@ function accountErrorCode(value: unknown) {
     record.error && typeof record.error === 'object' ? (record.error as Record<string, unknown>) : undefined;
   const code = record.code ?? nested?.code;
   return typeof code === 'string' && /^[A-Z0-9_]+$/.test(code) ? code : 'ACCOUNT_REQUEST_FAILED';
-}
-
-async function probeAccountOrigin(origin: string, signal: AbortSignal): Promise<AccountReady | null> {
-  const controller = new AbortController();
-  const abort = () => controller.abort();
-  signal?.addEventListener('abort', abort, {once: true});
-  if (signal?.aborted) controller.abort();
-  const timeout = setTimeout(abort, import.meta.env?.DEV ? 15000 : 3500);
-  try {
-    const response = await fetch(`${origin}/api/ready`, {
-      credentials: 'include', cache: 'no-store', signal: controller.signal,
-    });
-    if (!response.ok) return null;
-    const data = await response.json();
-    if (data?.ready !== true) return null;
-    return {origin, mailCaptcha: data.mailCaptcha === true};
-  } catch {
-    return null;
-  } finally {
-    clearTimeout(timeout);
-    signal?.removeEventListener('abort', abort);
-  }
-}
-
-function accountReady(origin: string, signal?: AbortSignal): Promise<AccountReady | null> {
-  if (signal?.aborted) return Promise.reject(cancelRead());
-  const cached = readyOrigins.get(origin);
-  if (cached && cached.until > Date.now()) return Promise.resolve(cached.value);
-  return sharedRead(readiness, origin, async probeSignal => {
-    const value = await probeAccountOrigin(origin, probeSignal);
-    if (value && !probeSignal.aborted) readyOrigins.set(origin, {value, until:Date.now() + readinessTtlMs});
-    return value;
-  }, signal);
 }
 
 function profileMediaKey(path: string, query?: string) {
@@ -301,7 +226,7 @@ async function sendAccountRequest<T>(path: string, body: Record<string, unknown>
     segments.some((segment) => !segment || segment === '.' || segment === '..')
   )
     throw new AccountRequestError('ACCOUNT_REQUEST_FAILED');
-  const endpoint = await accountReady(accountOrigin(), options.signal);
+  const endpoint = await accountReady(options.signal);
   if (options.signal?.aborted) throw new DOMException('Request cancelled', 'AbortError');
   if (!endpoint) throw new AccountRequestError('ACCOUNT_API_UNAVAILABLE');
   const {origin, mailCaptcha} = endpoint;
@@ -318,7 +243,9 @@ async function sendAccountRequest<T>(path: string, body: Record<string, unknown>
   try {
     return await fetchAccount<T>(origin, path, body, options);
   } catch (error) {
-    if (error instanceof AccountRequestError && error.code === 'ACCOUNT_API_UNAVAILABLE') readyOrigins.delete(origin);
+    if (error instanceof AccountRequestError && (error.code === 'ACCOUNT_API_UNAVAILABLE' || !error.status)) {
+      expireAccountRoute(endpoint);
+    }
     throw error;
   }
 }
@@ -334,6 +261,7 @@ async function fetchAccount<T>(origin: string, path: string, body: Record<string
     const query = options.query?.toString();
     const response = await fetch(`${origin}/api/${path}${query ? '?' + query : ''}`, {
       credentials: options.anonymous ? 'omit' : 'include',
+      redirect: 'error',
       cache: 'no-store',
       method: hasBody ? 'POST' : 'GET',
       headers: hasBody && !multipart ? {'Content-Type': 'application/json'} : undefined,

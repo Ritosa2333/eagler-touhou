@@ -1,4 +1,5 @@
 import type {CloudSaveSync} from './services/cloud-save-sync';
+import { supportsRoomTitleInput } from './services/player-input';
 import { useLocation } from 'react-router';
 import { bookArtwork } from './components/launcher/book-artwork';
 import {
@@ -22,8 +23,10 @@ import { TH09_RATINGS_DOCUMENT } from '../lib/frontend-static-manifest.mjs';
 import { LocaleProvider, translate } from './i18n';
 import { PlayerSurface } from './components/player/PlayerSurface';
 import { LibrarySurface } from './components/launcher/LibrarySurface';
+import { releaseUnusedCases } from './components/launcher/jewel-display';
 import { BookGameDetail } from './components/launcher/BookGameDetail';
 import { MobileGameDetail } from './components/launcher/MobileGameDetail';
+import type { GameDetailPage } from './components/launcher/GameDetailChrome';
 import { BookGameStatistics, useBookGameStatistics } from './components/launcher/BookGameStatistics';
 import { GameFriends, SocialProvider } from './components/launcher/SocialSection';
 import { LobbySurface, type LobbySurfaceProps } from './components/launcher/LobbySurface';
@@ -36,7 +39,7 @@ import { LobbyOptionsHost } from './components/launcher/LobbyOptionsHost';
 import { OptionsOwnership } from './components/launcher/options-ownership';
 import { useLibraryOptionsPresence } from './components/launcher/use-library-options-presence';
 import type { LibraryProduct } from './components/launcher/products';
-import { SettingsBody } from './components/settings/SettingsBody';
+import { SettingsBody, type GameSettingsTab } from './components/settings/SettingsBody';
 import type { SettingsActions, TouchEditorNativePorts } from './components/settings/types';
 import type { GameSettingsModel, SettingsContext, SettingsDisclosureState } from './models/game-settings';
 import type { WatchMatchReplay } from './models/competition-replay-archive';
@@ -61,7 +64,7 @@ const TouchLayoutEditor = lazy(() => import('./components/settings/TouchLayoutEd
 
 export type LobbyPresentation = Omit<
   LobbySurfaceProps,
-  'products' | 'selectedProduct' | 'openedProduct' | 'onSelect' | 'onActivate' | 'children' | 'roomUsersArtwork' | 'rankingsHref'
+  'products' | 'selectedProduct' | 'openedProduct' | 'onSelect' | 'onActivate' | 'children' | 'rankingsHref'
 >;
 /** One document-lived domain host. Tests may explicitly inject fixture ports;
  * production must supply the actual storage, file, runtime and room owners. */
@@ -76,6 +79,7 @@ export interface LauncherHost {
   catalogProducts?: readonly LibraryProduct[];
   productAvailable?(productId: ProductId): boolean;
   onProductSelected?(productId: ProductId, changed: boolean): void;
+  onQuickStart?(id: ProductId): void;
   onRouteSelection?(productId: ProductId, context?: 'library' | 'lobby'): void;
   settings: GameSettingsModel;
   preferences?: SitePreferencesModel;
@@ -95,6 +99,7 @@ export interface LauncherHost {
   renderLobby?(props: LobbySurfaceProps): ReactNode;
   /** Full launch/room owners compose their original controls at this seam. */
   optionsActions?: ReactNode;
+  optionsFiles?: ReactNode;
   multiplayerControls?: ReactNode;
   multiplayerDiagnostics?: ReactNode;
   multiplayerOnline?: ReactNode;
@@ -176,6 +181,11 @@ function LauncherSurfaces({ host }: { host: LauncherHost }) {
   const showLibrary = !accountPage && !profilePage && !section && navigation.context === 'library';
   const keepLibrary = primary === 'home' || primary === 'lobby' || section === 'installs';
   const [libraryVisited, setLibraryVisited] = useState(showLibrary);
+  const libraryMounted = showLibrary || (keepLibrary && libraryVisited);
+  // A retained, hidden library can be removed without reconnecting its effects.
+  useEffect(() => {
+    if (libraryMounted) return releaseUnusedCases;
+  }, [libraryMounted]);
   useEffect(() => {
     if (showLibrary) setLibraryVisited(true);
     else if (!keepLibrary) setLibraryVisited(false);
@@ -197,6 +207,7 @@ function LauncherSurfaces({ host }: { host: LauncherHost }) {
   const roomOpen =
     navigation.roomCode !== null && navigation.productId !== null && isMultiplayerProductId(navigation.productId);
   const roomWorkspace = roomOpen && host.roomWorkspace === true && navigation.surface !== 'touch';
+  const expandedRoomTitle = roomOpen && host.roomPlayerExpanded && !host.runtimeLaunched && supportsRoomTitleInput(navigation.productId);
   const catalog = host.catalogProducts ?? host.products;
   const optionsOpen = !roomOpen && navigation.hasSelection;
   const retainedProduct = useRef<ProductId | undefined>(host.products[0]?.id);
@@ -219,14 +230,27 @@ function LauncherSurfaces({ host }: { host: LauncherHost }) {
       navigation.surface !== 'touch'),
     focusActive: navigation.surface === 'options',
   });
-  const mobileProduct = fullPage && (optionsOpen || presence.open) && !presence.product?.multiplayer ? presence.product : undefined;
+  // The retained panel still refers to the previous work on the first route commit.
+  // Mount the mobile hero only when the panel and its product are current together.
+  const mobileProduct = fullPage && presence.open && !presence.product?.multiplayer ? presence.product : undefined;
   const detailProduct = inlineProduct ?? mobileProduct;
-  const [detailSettingsOpen, setDetailSettingsOpen] = useSurfaceLayerState<boolean>('game-detail-settings', false);
-  const gameStatistics = useBookGameStatistics(detailProduct?.gameId, host.runtimeLaunched === true,
+  const [detailPage, setDetailPage] = useSurfaceLayerState<GameDetailPage>('game-detail-page', 'overview');
+  const [settingsTab, setSettingsTab] = useState<GameSettingsTab>('display');
+  const libraryOrder = useRef<readonly LibraryProduct[]>([]);
+  const trackOrder = useCallback((products: readonly LibraryProduct[]) => {libraryOrder.current = products;}, []);
+  // Keep visited panels across tab changes and resizes, but never warm another game's panels.
+  const detailId = detailProduct?.id;
+  const [visited, setVisited] = useState<{id?: string; progress: boolean; settings: boolean}>();
+  const progressVisited = !!detailId && (detailPage === 'progress' || (visited?.id === detailId && visited.progress));
+  const settingsVisited = !!detailId && (detailPage === 'settings' || (visited?.id === detailId && visited.settings));
+  useEffect(() => {
+    setVisited(progressVisited || settingsVisited ? {id: detailId, progress: progressVisited, settings: settingsVisited} : undefined);
+  }, [detailId, progressVisited, settingsVisited]);
+  const gameStatistics = useBookGameStatistics(detailProduct?.gameId, progressVisited, host.runtimeLaunched === true,
     settings?.gameId === detailProduct?.gameId ? settings?.language : undefined);
   const save = gameStatistics?.status === 'ready' ? gameStatistics.save : undefined;
   const playtime = gameStatistics?.status === 'ready' ? gameStatistics.statistics?.playtimeSeconds : undefined;
-  const statistics = detailProduct && <BookGameStatistics game={detailProduct.gameId} view={gameStatistics}/>;
+  const statistics = progressVisited && detailProduct && <BookGameStatistics game={detailProduct.gameId} view={gameStatistics}/>;
   const friends = detailProduct && gameStatistics?.owner && (!compact || gameStatistics.status !== 'loading') ? (
     <SocialProvider key={gameStatistics.owner} username={gameStatistics.owner} includeLists list="friends">
       <GameFriends username={gameStatistics.owner} game={detailProduct.gameId}/>
@@ -309,14 +333,23 @@ function LauncherSurfaces({ host }: { host: LauncherHost }) {
     // Several input events can arrive before the same history return commits.
     if (browseIssuedFor.current === locationKey) return;
     browseIssuedFor.current = locationKey;
+    if (detailPage !== 'overview') {
+      const params = new URLSearchParams(location.search);
+      params.delete('game');
+      navigation.navigateAddress(location.pathname + (params.size ? '?' + params : '') + location.hash);
+      return;
+    }
     navigation.closeSurface();
   };
   const gamePage = navigation.context === 'library' &&
     !(navigation.productId && isMultiplayerProductId(navigation.productId));
   const multiplayerSettings = gamePage ? undefined : host.multiplayerControls;
+  const editingSettings = detailPage === 'settings' && navigation.surface === 'options' &&
+    !host.runtimeOpen && !host.runtimeLaunched && !host.replayWorkspace;
   const settingsBody = useMemo(() => (
     <SettingsBody
       model={host.settings}
+      tabs={host.desktopLibraryDetails && gamePage ? {value: settingsTab, setValue: setSettingsTab, active: editingSettings, visited: settingsVisited} : undefined}
       gamePage={gamePage ? {
         disclosures: gamePageDisclosures,
         setDisclosure: (name, open) => setGamePageDisclosures(previous => ({...previous, [name]: open})),
@@ -326,7 +359,23 @@ function LauncherSurfaces({ host }: { host: LauncherHost }) {
       multiplayerControls={multiplayerSettings}
       preferences={host.preferences}
     />
-  ), [gamePage, gamePageDisclosures, host.settings, host.settingsActions, host.preferences, multiplayerSettings, openTouchLayout]);
+  ), [gamePage, gamePageDisclosures, host.settings, host.settingsActions, host.preferences, multiplayerSettings, openTouchLayout,
+    host.desktopLibraryDetails, settingsTab, editingSettings, settingsVisited]);
+  const detailReady = settings?.context.productId === detailProduct?.id;
+  const detail = {
+    page: detailPage, setPage: setDetailPage, onBack: navigation.closeSurface,
+    statistics, friends, playtime, saved: !!save,
+    actions: detailReady ? host.optionsActions : undefined,
+    files: detailReady ? host.optionsFiles : undefined,
+    children: detailReady && settingsBody,
+    onSwipe(direction: -1 | 1) {
+      const order = libraryOrder.current;
+      const list = order.length > 1 && order.some(p => p.id === detailProduct?.id)
+        ? order : host.products.filter(p => !p.multiplayer && !p.hidden);
+      const index = list.findIndex(p => p.id === detailProduct?.id);
+      if (index >= 0 && list.length > 1) activate(list[(index + direction + list.length) % list.length]!.id);
+    },
+  };
   const settingsPanel = !inlineProduct && presence.product && (
     <OptionsPanel
       product={presence.product}
@@ -340,12 +389,7 @@ function LauncherSurfaces({ host }: { host: LauncherHost }) {
       lobbyHref={host.lobbyHref}
       embeddedInLobby={navigation.context === 'lobby'}
       fullPage={fullPage && !presence.product.multiplayer}
-      page={mobileProduct && <MobileGameDetail key={mobileProduct.id} product={mobileProduct} cover={bookArtwork(mobileProduct)}
-        actions={settings?.context.productId === mobileProduct.id ? host.optionsActions : undefined}
-        statistics={statistics} friends={friends} playtime={playtime} saved={!!save}
-        settings={detailSettingsOpen} setSettings={setDetailSettingsOpen} onBack={navigation.closeSurface}>
-        {settings?.context.productId === mobileProduct.id && settingsBody}
-      </MobileGameDetail>}
+      page={mobileProduct && <MobileGameDetail product={mobileProduct} {...detail}/>}
       actions={host.optionsActions}
     >
       {settingsBody}
@@ -373,6 +417,7 @@ function LauncherSurfaces({ host }: { host: LauncherHost }) {
   );
   const lobbyProps: LobbySurfaceProps = {
     ...host.lobby,
+    mobileSearchTarget: host.librarySearchTarget,
     masthead: null,
     rankingsHref: host.assetUrl(TH09_RATINGS_DOCUMENT.file),
     products: host.products.filter((product) => product.multiplayer),
@@ -383,7 +428,6 @@ function LauncherSurfaces({ host }: { host: LauncherHost }) {
       navigation.selectLobbyProduct(isProductId(id) ? id : '');
     },
     onActivate: activate,
-    roomUsersArtwork: host.assetUrl('assets/room-users.svg'),
     children: (
       <LobbyOptionsHost
         open={presence.open}
@@ -420,7 +464,7 @@ function LauncherSurfaces({ host }: { host: LauncherHost }) {
         {(showHome || homeVisited) && <Activity mode={showHome ? 'visible' : 'hidden'}>
           <LauncherHome active={showHome} settings={host.launcherPreferences} assetUrl={host.assetUrl}/>
         </Activity>}
-        {(showLibrary || keepLibrary && libraryVisited) && <Activity mode={showLibrary ? 'visible' : 'hidden'}>
+        {libraryMounted && <Activity mode={showLibrary ? 'visible' : 'hidden'}>
           <LibrarySurface
             products={host.products}
             homeHref={host.assetUrl(localeHome(host.locale))}
@@ -429,6 +473,12 @@ function LauncherSurfaces({ host }: { host: LauncherHost }) {
             openedProduct={inlineProduct?.id ?? presence.openedProduct}
             onSelect={setPreview}
             onActivate={activate}
+            onQuickStart={host.onQuickStart && (id => {
+              if (!isProductId(id)) return;
+              if (!isMultiplayerProductId(id)) host.onQuickStart?.(id);
+              activate(id);
+            })}
+            onListChange={trackOrder}
             masthead={null}
             mobileSearchTarget={host.librarySearchTarget}
             active={showLibrary}
@@ -436,16 +486,10 @@ function LauncherSurfaces({ host }: { host: LauncherHost }) {
             compact={compact}
             onBrowse={browseLibrary}
             detail={inlineProduct && (
-              <BookGameDetail
+              <BookGameDetail {...detail}
                 product={inlineProduct}
-                onBack={navigation.closeSurface}
                 active={navigation.surface === 'options' && !host.runtimeOpen && !host.runtimeLaunched && !host.replayWorkspace}
-                actions={settings?.context.productId === inlineProduct.id ? host.optionsActions : undefined}
-                statistics={statistics} friends={friends} playtime={playtime} saved={!!save}
-                settings={detailSettingsOpen} setSettings={setDetailSettingsOpen}
-              >
-                {settings?.context.productId === inlineProduct.id && settingsBody}
-              </BookGameDetail>
+              />
             )}
             roomOpen={roomOpen}
             roomDrawer={host.roomDrawer}
@@ -462,7 +506,7 @@ function LauncherSurfaces({ host }: { host: LauncherHost }) {
       )}
       <PlayerSurface
         roomWorkspace={roomWorkspace}
-        roomGameplayKeyboard={host.roomGameplayKeyboard}
+        roomGameplayKeyboard={roomWorkspace || expandedRoomTitle ? host.roomGameplayKeyboard : undefined}
         gameplayTouchOpacity={navigation.surface === 'touch' || host.replayWorkspace
           ? undefined : host.gameplayTouchOpacity}
         gameplayTouchJoystick={host.gameplayTouchJoystick}

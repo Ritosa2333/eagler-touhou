@@ -1,4 +1,4 @@
-import {accountAssetUrl} from '../../navigation/addresses';
+import {useAccountAssetUrl} from '../../services/account-route';
 import {CompetitionContext} from '../../models/competition-context';
 import {competitionCharacterName,competitiveGames,type CompetitiveGame} from '../../models/competitive-games';
 import {PRODUCT_GAMES} from '../../../src/contracts/product-catalog.mts';
@@ -15,6 +15,8 @@ import {accountRequest} from '../../services/account-client';
 import {usePublicProfile} from '../../services/public-profile';
 import type {RatingCard} from '../../services/ratings';
 import {Button} from '../../ui/button';
+import {AutoHeight} from '../../ui/auto-height';
+import {useContentMotion} from '../../ui/use-surface-motion';
 import {PlayerCardPopover, type PlayerCardTrigger} from './PlayerCardPopover';
 import {AccountAvatar} from './AccountAvatar';
 import {ProfileCover} from './ProfileCover';
@@ -72,7 +74,10 @@ export function PlayerProfileCard({username,name,avatar:thumbnail,highResolution
   const characterScores = showRating ? ratingCard?.characters.map(([character,rating])=>({character,rating}))
     ?? details?.characters ?? favorites ?? [] : [];
   const total = showRating && showTotal ? ratingCard?.rating ?? (scores ? boardRating?.rating : details?.total) : undefined;
+  const hasScores = total !== undefined || characterScores.length > 0;
+  const scoreMotion = useContentMotion<HTMLDivElement>(hasScores ? 'scores' : 'identity');
   const number = new Intl.NumberFormat(locale);
+  const accountAssetUrl = useAccountAssetUrl();
   const avatar = thumbnail && accountAssetUrl(thumbnail);
   const highResolutionAvatar = fullSize && accountAssetUrl(fullSize);
   const [decodedAvatar, setDecodedAvatar] = useState<string>();
@@ -101,21 +106,23 @@ export function PlayerProfileCard({username,name,avatar:thumbnail,highResolution
         {t('profile.openHome')}<ArrowUpRight aria-hidden="true"/>
       </Button>}
     </header>
-    {(total !== undefined || characterScores.length > 0) && <div className="player-profile-card-body">
-      <section className="player-profile-card-scores" aria-label={PRODUCT_GAMES[game].title}>
-        <div className="player-profile-card-total">
-          <img src={bookGameArtwork(game)} alt="" width={24} height={24}/>
-          <h4>{PRODUCT_GAMES[game].title} <small>WHR</small></h4>
-          {total !== undefined && <strong>{number.format(total)}</strong>}
-        </div>
-        {characterScores.length > 0 && <ul className="player-profile-card-characters">
-          {characterScores.map(item=><li key={item.character}>
-            <CharacterPortrait game={game} character={item.character}/>
-            <span>{competitionCharacterName(game,item.character,t)}</span><strong>{number.format(item.rating)}</strong>
-          </li>)}
-        </ul>}
-      </section>
-    </div>}
+    <AutoHeight>
+      {hasScores && <div ref={scoreMotion} className="player-profile-card-body">
+        <section className="player-profile-card-scores" aria-label={PRODUCT_GAMES[game].title}>
+          <div className="player-profile-card-total">
+            <img src={bookGameArtwork(game)} alt="" width={24} height={24}/>
+            <h4>{PRODUCT_GAMES[game].title} <small>WHR</small></h4>
+            {total !== undefined && <strong>{number.format(total)}</strong>}
+          </div>
+          {characterScores.length > 0 && <ul className="player-profile-card-characters">
+            {characterScores.map(item=><li key={item.character}>
+              <CharacterPortrait game={game} character={item.character}/>
+              <span>{competitionCharacterName(game,item.character,t)}</span><strong>{number.format(item.rating)}</strong>
+            </li>)}
+          </ul>}
+        </section>
+      </div>}
+    </AutoHeight>
   </article>;
 }
 

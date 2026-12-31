@@ -59,7 +59,7 @@ export function ProfileGameDataCard({username, viewer, display, statistics, stat
   const choices = <ChoiceGroup type="single" value={view} className="profile-game-data-switch" aria-label={t('profile.gameData')}
       onValueChange={select}>
       {views.map(item => <ChoiceItem key={item} value={item} aria-label={gameDataViewLabel(item,t)} title={gameDataViewLabel(item,t)}>
-        <GameDataIcon view={item}/>{gameDataViewLabel(item,t)}
+        <GameDataIcon view={item}/><span>{gameDataViewLabel(item,t)}</span>
       </ChoiceItem>)}
     </ChoiceGroup>;
   return <section className="profile-public-section profile-game-data profile-game-data-card" id="profile-versus" data-game-data-view={view}

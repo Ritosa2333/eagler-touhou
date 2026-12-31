@@ -19,7 +19,7 @@ const originalDisplay = Object.freeze({
 });
 
 let env, work, React, createRoot, createMemoryRouter, RouterProvider, owner, mounted;
-const canvasDraws = new WeakMap();
+let encodedCrop;
 let createObjectUrlDescriptor, revokeObjectUrlDescriptor, imageDescriptor, imageLoadDescriptor, canvasGetContextDescriptor, canvasToBlobDescriptor, nextObjectUrl=0;
 beforeAll(async () => {
   env = installMountedDom();
@@ -45,12 +45,13 @@ beforeAll(async () => {
   canvasGetContextDescriptor=Object.getOwnPropertyDescriptor(env.window.HTMLCanvasElement.prototype,'getContext');
   canvasToBlobDescriptor=Object.getOwnPropertyDescriptor(env.window.HTMLCanvasElement.prototype,'toBlob');
   Object.defineProperty(env.window.HTMLCanvasElement.prototype,'getContext',{configurable:true,value:function () {
-    const draws = canvasDraws.get(this) ?? [];
-    canvasDraws.set(this, draws);
-    return {canvas:this, clearRect(){draws.length=0;}, drawImage(source, ...rect){draws.push({source,rect});},
-      createLinearGradient(){return {addColorStop(){}};}, fillRect(){}, setTransform(){}};
+    this.draws ??= [];
+    return {drawImage:(_, ...rect) => this.draws.push(rect)};
   }});
-  Object.defineProperty(env.window.HTMLCanvasElement.prototype,'toBlob',{configurable:true,value(callback,type){callback(new env.window.Blob([Uint8Array.of(1)],{type:type||'image/png'}));}});
+  Object.defineProperty(env.window.HTMLCanvasElement.prototype,'toBlob',{configurable:true,value(callback,type){
+    if (type === 'image/png') encodedCrop = {width:this.width, height:this.height, draws:this.draws};
+    callback(new env.window.Blob([Uint8Array.of(1)],{type:type||'image/png'}));
+  }});
   env.window.scrollTo = () => {};
   React = await import('react');
   ({createRoot} = await import('react-dom/client'));
@@ -62,7 +63,7 @@ beforeAll(async () => {
     export {SurfaceNavigationProvider} from './app/navigation/surface-navigation.tsx';
     export {LocaleProvider, translate} from './app/i18n.tsx';
     export {createDecisionStore} from './app/models/decisions.ts';
-    export {drawProfileCover, prepareProfileImage, PROFILE_IMAGE_MAX_BYTES, PROFILE_IMAGE_SOURCE_MAX_BYTES} from './app/services/profile-image.ts';
+    export {prepareCroppedProfileImage, prepareProfileImage, PROFILE_IMAGE_MAX_BYTES, PROFILE_IMAGE_SOURCE_MAX_BYTES} from './app/services/profile-image.ts';
     export {useLocation} from 'react-router';
   `}, bundle: true, platform: 'node', format: 'esm', jsx: 'automatic', packages: 'external', loader: {'.webp': 'dataurl'}, outfile: file,
   plugins: [
@@ -99,7 +100,7 @@ beforeAll(async () => {
             const area={x:(100-width)/2,y:(100-height)/2,width,height};
             props.onCropAreaChange(area,area);
           },[props.image]);
-          return React.createElement('div',{'data-test-cropper':''});
+          return React.createElement('div',{'data-test-cropper':props.aspect});
         }
       `}));
     }},
@@ -250,8 +251,8 @@ async function chooseImage(selector, file) {
   assert.ok(confirm&&!confirm.disabled,'the crop dialog is ready to confirm');
   if(selector==='#settings-avatar')assert.ok(env.document.querySelector('.profile-image-crop-preview img'),'the debounced room-avatar preview is ready before crop confirmation');
   if(selector==='#settings-cover') {
-    const canvases = [...env.document.querySelectorAll('.profile-image-crop-cover-previews canvas')];
-    assert.deepEqual(canvases.map(canvas => canvas.width / canvas.height), [3, 6]);
+    assert.equal(input('[data-test-cropper]').getAttribute('data-test-cropper'), '3');
+    assert.match(input('.profile-image-crop-dialog').textContent, /3:1/);
   }
   await click(confirm);
 }
@@ -261,22 +262,22 @@ async function waitForImageCalls(calls, count) {
   assert.equal(calls.length, count, `the selected image reached the compressor; errors=${env.errors.join('|')}; alerts=${[...env.document.querySelectorAll('[role="alert"]')].map(node=>node.textContent).join('|')}`);
 }
 
-test('cover rendering keeps the primary crop centered and fills only the unavailable sides', () => {
-  const canvas = env.document.createElement('canvas');
+test('cover upload encodes just the selected 3:1 area, even at an edge or at the resolution limit', async () => {
+  installCompressor(() => compressedFile('cover.webp'));
+  globalThis.__cropImageSizes ??= new Map();
   const cases = [
-    {width:2400, x:25, cropWidth:50, original:[0, 0, 2400, 400, 0, 0, 600, 100]},
-    {width:2400, x:12.5, cropWidth:50, original:[0, 0, 2100, 400, 75, 0, 525, 100], padding:[[0, 0, 75, 100]]},
-    {width:2400, x:37.5, cropWidth:50, original:[300, 0, 2100, 400, 0, 0, 525, 100], padding:[[525, 0, 75, 100]]},
-    {width:1600, x:12.5, cropWidth:75, original:[0, 0, 1600, 400, 100, 0, 400, 100], padding:[[0, 0, 100, 100],[500, 0, 100, 100]]},
+    [2400,400,25,50,600,1200,400],
+    [2400,400,12.5,50,300,1200,400],
+    [2400,400,37.5,50,900,1200,400],
+    [1600,400,12.5,75,200,1200,400],
+    [2400,400,50,50,1200,1200,400],
+    [2400,800,0,100,0,2400,533],
   ];
-  for (const {width, x, cropWidth, original, padding=[]} of cases) {
-    const image = {naturalWidth:width, naturalHeight:400};
-    owner.drawProfileCover(canvas, image, {x, y:0, width:cropWidth, height:100}, 100);
-    assert.deepEqual([canvas.width, canvas.height], [600, 100]);
-    const draws = canvasDraws.get(canvas);
-    assert.deepEqual(draws.at(-1), {source:image, rect:original});
-    assert.ok(draws.slice(0,-1).every(draw => draw.source instanceof env.window.HTMLCanvasElement));
-    assert.deepEqual(draws.slice(0,-1).map(draw => draw.rect), padding);
+  for (const [naturalWidth,naturalHeight,x,width,left,sourceWidth,height] of cases) {
+    globalThis.__selectedCropImageSize = {naturalWidth,naturalHeight};
+    encodedCrop = undefined;
+    await owner.prepareCroppedProfileImage(imageFile('source.png'), 'cover', {x,y:0,width,height:100});
+    assert.deepEqual(encodedCrop, {width:height*3, height, draws:[[left,0,sourceWidth,naturalHeight,0,0,height*3,height]]});
   }
 });
 

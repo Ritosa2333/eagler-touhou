@@ -1,0 +1,21 @@
+{
+  "schema": "eagler-touhou/source-fork/1",
+  "game": "th16mp",
+  "sourceKind": "monorepo-directory-fork",
+  "destination": "ports/th16-mp",
+  "commit": "532d641e42475cf8eed314ee1f80f37d65314a44",
+  "currentMode": "git-subtree",
+  "derivedFrom": {
+    "directory": "ports/th16",
+    "registration": "docs/migration/th16-eagler-20261123.json",
+    "split": "837ead38fa070ee9182c21748ff6ed04a7bdda12",
+    "directoryCopy": "48d0701d1e1dac8a27308e4f8f7b27baad1ee63e"
+  },
+  "subtree": {
+    "upstreamCommit": "532d641e42475cf8eed314ee1f80f37d65314a44",
+    "initialJoin": "fb0929bb2adac19f0ed58acc1da51caf7dc8ccad",
+    "initialSplit": "b3ac1b6e35ca762eea575547f5d64e2c299bab4d",
+    "latestJoin": "fb0929bb2adac19f0ed58acc1da51caf7dc8ccad",
+    "currentSplit": "b3ac1b6e35ca762eea575547f5d64e2c299bab4d"
+  }
+}

@@ -1,6 +1,6 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import {SharedNetplay} from '../../sdl-runtime/shared-netplay.mjs';
+import {SharedNetplay} from '../shared-netplay-fixture.mjs';
 import {SpectatorTape} from '../../sdl-runtime/spectator-tape.mjs';
 
 function packet(length,frame,character=0){

@@ -67,7 +67,7 @@ export class SpectatorTape {
     if(!current||!last)return null;
     const first=this.matches.find(match=>match.packet.length===102);
     const position=current.offset+Math.max(0,Math.min(current.length,played-current.frame));
-    const edge=last.offset+(last.ended?last.length:Math.max(0,last.length-delay));
+    const edge=Math.max(position,last.offset+(last.ended?last.length:Math.max(0,last.length-delay)));
     return {min:first?Math.min(first.offset,position):position,position,edge,total:last.offset+last.length,
       marks:this.matches.flatMap((match,index)=>[{position:match.offset,kind:'match',active:match===current,label:`第 ${index+1} 局`},
         ...match.rounds.map(point=>({...point,kind:'round',label:`${point.round+1} 回合`}))])};

@@ -1,25 +1,9 @@
-import {HostedKeyboard, hostedKeyCodes, type HostedKeyboardEvent} from './hosted-keyboard.mjs';
+import {HostedKeyboard, mappingKeyCodes as codes, type HostedKeyboardEvent} from './hosted-keyboard.mjs';
 import type {HostedKeySpec, TouchRuntimeContext} from './touch-runtime-protocol.mjs';
 import {defaultKeyboardAliases,keyboardCaptureCode} from './keyboard-preferences.mjs';
-import {Th09LocalKeyboard, type Th09LocalInput} from './th09-local-input.mjs';
+import {LocalKeyboard, type LocalInput} from './local-input.mjs';
 
 export const keyboardMappingSchema = 'eagler-touhou/keyboard-input/1';
-const codes: Record<string, [string, number]> = {...hostedKeyCodes,
-  KeyW: ['w',87], KeyA: ['a',65], KeyJ: ['j',74], KeyK: ['k',75], KeyL: ['l',76], KeyH: ['h',72], Space: [' ',32],
-  KeyT: ['t',84], KeyF: ['f',70], KeyB: ['b',66],
-  Numpad8: ['arrowup',104],Numpad2: ['arrowdown',98],Numpad4: ['arrowleft',100],Numpad6: ['arrowright',102]};
-codes.Numpad5=['numpad5',101];
-for(let n=65;n<=90;n++)codes['Key'+String.fromCharCode(n)]=[String.fromCharCode(n).toLowerCase(),n];
-for(let n=0;n<=9;n++)codes['Digit'+n]=[String(n),48+n];
-for(let n=0;n<=9;n++)if(!codes['Numpad'+n])codes['Numpad'+n]=[String(n),96+n];
-Object.assign(codes,{Minus:['-',189],Period:['.',190],NumpadSubtract:['-',109],NumpadDecimal:['.',110],
-  NumpadAdd:['+',107],NumpadMultiply:['*',106],NumpadDivide:['/',111],
-  Delete:['delete',46],Insert:['insert',45],End:['end',35],PageUp:['pageup',33],PageDown:['pagedown',34],
-  Equal:['=',187],BracketLeft:['[',219],BracketRight:[']',221],Semicolon:[';',186],
-  Quote:["'",222],Backquote:['`',192],Backslash:['\\',220],Comma:[',',188],Slash:['/',191],
-  CapsLock:['capslock',20],NumLock:['numlock',144],ScrollLock:['scrolllock',145],
-  PrintScreen:['printscreen',44],Pause:['pause',19],ContextMenu:['contextmenu',93]});
-for(let n=1;n<=12;n++)codes['F'+n]=['f'+n,111+n];
 export interface CanonicalKeyTransition extends HostedKeySpec {down: boolean; location: number;}
 export interface KeyboardMappingPort {
   schema: typeof keyboardMappingSchema; protocol: string; game: string; epoch: number; origin: string;
@@ -56,8 +40,8 @@ function mapped(raw: HostedKeySpec, profile: string, aliases:Readonly<Record<str
  * canonical state cross into Runtime, so releasing K cannot release held Z. */
 export class KeyboardMapping {
   private getAliases:()=>Readonly<Record<string,string>>;
-  private local?:Th09LocalKeyboard;
-  constructor(getAliases=()=>defaultKeyboardAliases,local?:Th09LocalInput){this.getAliases=getAliases;if(local)this.local=new Th09LocalKeyboard(local);}
+  private local?:LocalKeyboard;
+  constructor(getAliases=()=>defaultKeyboardAliases,local?:LocalInput){this.getAliases=getAliases;if(local)this.local=new LocalKeyboard(local);}
   sampleLocal(seat:number,context:TouchRuntimeContext){return this.local?.sample(seat,context)??-1;}
   private physical = new HostedKeyboard(codes);
   private held = new Map<HostedKeySpec, HostedKeySpec>();
@@ -82,8 +66,11 @@ export class KeyboardMapping {
       if (down) this.virtual.set(key.code,key); else this.virtual.delete(key.code);
       return this.publish();
     }
-    if(profile==='th09-local')return this.local?.map(event,down,context)?[]:null;
     const physical={...event,code:keyboardCaptureCode(event)};
+    if(profile==='th09-local'){
+      if(context.game==='th09'||this.local?.enabled)return this.local?.map(physical,down,context)?[]:null;
+      profile='th075';
+    }
     if (!this.physical.recognizes(physical)) return null;
     const owners = this.physical.forward({...physical,type:down?'keydown':'keyup'},context,!!event.launcherOwnsFocus);
     const orphaned: HostedKeySpec[] = [];

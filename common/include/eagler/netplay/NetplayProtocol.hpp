@@ -72,10 +72,15 @@ struct SpectatorFramePacket
     std::array<FrameInput, MAX_PLAYERS> inputs{};
 };
 
-bool operator==(const FrameInput &left, const FrameInput &right);
 // The same finite-axis/capability check is used by the byte decoder and by
 // native callers of packet ingestion; bypassing the codec is not validation.
 bool IsValidFrameInput(const FrameInput &input);
+inline bool operator==(const FrameInput &left, const FrameInput &right)
+{
+    return left.buttons == right.buttons && left.analogMode == right.analogMode &&
+           left.x == right.x && left.y == right.y && left.unlimited == right.unlimited &&
+           left.touchUsed == right.touchUsed && left.touchBomb == right.touchBomb;
+}
 inline bool operator!=(const FrameInput &left, const FrameInput &right)
 {
     return !(left == right);

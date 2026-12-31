@@ -1,7 +1,5 @@
 import {bookGameArtwork} from './book-artwork';
 import {PRODUCT_GAMES, gameIdForProduct, isMultiplayerProductId, type ProductId, type GameId} from '../../../src/contracts/product-catalog.mts';
-const shortTitles:Record<GameId,string>={hsob:'珠',th01:'灵',th02:'封',th03:'梦',th04:'幻',th05:'怪',thsss:'夏',th06:'红',th07:'妖',th075:'萃',th08:'永',th09:'花',th10:'风',th11:'地',th12:'星',th128:'战',th13:'神',th14:'针',th143:'逆',th15:'绀',th16:'天',th17:'兽',th19:'园',th20:'锦'};
-export const bookGameShortTitle=(game:GameId)=>shortTitles[game];
 
 /** Host/publication decides membership and URLs before constructing this view data. */
 export interface LibraryProduct {
@@ -9,7 +7,6 @@ export interface LibraryProduct {
   gameId: GameId;
   title: string;
   subtitle: string;
-  shortTitle: string;
   number: string;
   multiplayer: boolean;
   artwork: string | null;
@@ -77,7 +74,7 @@ export function createLibraryProducts(ids: readonly ProductId[], assetUrl: (path
     const gameId = gameIdForProduct(id), game = PRODUCT_GAMES[gameId], support = game.support;
     const artwork = bookGameArtwork(gameId);
     return {
-      id, gameId, title: game.title, subtitle: game.subtitle, shortTitle:bookGameShortTitle(gameId) ?? '', number: game.number,
+      id, gameId, title: game.title, subtitle: game.subtitle, number: game.number,
       multiplayer: isMultiplayerProductId(id),
       artwork: artwork.startsWith('/') || /^\w+:/.test(artwork) ? artwork : assetUrl(artwork),
       href: hrefForProduct(id),

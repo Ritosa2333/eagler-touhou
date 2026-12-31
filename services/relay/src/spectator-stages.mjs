@@ -1,8 +1,10 @@
+import {SpectatorHistory} from './relay-flow-control.mjs';
+
 // Each run retains its E?SV version while published v1 and v2 clients coexist.
 export const COOPERATIVE_SPECTATOR_MARKERS = Object.freeze({
   th075mp: 0x50,
   th128mp: 0x48,
-  th05mp: 0x35, th06mp: 0x36, th07mp: 0x37, th08mp: 0x38, th10mp: 0x41, th11mp: 0x42, th12mp: 0x43, th13mp: 0x4d, th14mp: 0x45, th15mp: 0x46, th17mp: 0x47,
+  th05mp: 0x35, th06mp: 0x36, th07mp: 0x37, th08mp: 0x38, th10mp: 0x41, th11mp: 0x42, th12mp: 0x43, th13mp: 0x4d, th14mp: 0x45, th15mp: 0x46, th16mp: 0x49, th17mp: 0x47,
 });
 const markers = new Set(Object.values(COOPERATIVE_SPECTATOR_MARKERS));
 export const SPECTATOR_STAGE_LIMITS = Object.freeze({ stateBytes: 4 * 1024, historyBytes: 16 * 1024 * 1024, historyFrames: 108000 });
@@ -32,12 +34,13 @@ export class SpectatorStageRelay {
   constructor(marker, count, limits = SPECTATOR_STAGE_LIMITS) {
     if (!markers.has(marker) || ![2, 3].includes(count)) throw Error('unsupported cooperative spectator identity');
     this.marker = marker; this.count = count; this.limits = limits;
-    this.history = []; this.bytes = 0; this.frames = 0;
+    this.history = new SpectatorHistory(); this.frames = 0;
     this.session = 0n; this.version = 0; this.abi = this.next = this.stage = this.serial = this.checkpoint = 0;
     this.timing = null; this.ended = false;this.waiting=false;
     this.retainsRun = false;
     this.frameLimit = limits.historyFrames;
   }
+  get bytes() { return this.history.byteLength; }
   accept(payload) {
     if (this.ended) throw Error('spectator stage stream already ended');
     if (payload[2] === 84 && payload[3] === 77) return this.acceptTiming(payload);
@@ -75,11 +78,13 @@ export class SpectatorStageRelay {
           return 'stage-bookmark';
         }
         // Validate the complete replacement before retiring the old prefix.
-        const replacement = this.timing ? [owned(this.timing), owned(payload)] : [owned(payload)];
-        const bytes = replacement.reduce((sum, row) => sum + row.length, 0);
+        const bytes = (this.timing?.length ?? 0) + payload.length;
         if (bytes > this.limits.historyBytes) throw Error('spectator stage history limit');
+        const replacement = new SpectatorHistory();
+        if (this.timing) replacement.push(this.timing);
+        replacement.push(payload);
         this.waiting=false;
-        this.history = replacement; this.bytes = bytes; this.frames = 0; this.retainsRun = retainsRun;
+        this.history = replacement; this.frames = 0; this.retainsRun = retainsRun;
         this.frameLimit = this.limits.historyFrames;
         if (this.limits === SPECTATOR_STAGE_LIMITS) {
           if (th13Run) this.frameLimit = TH13_SPECTATOR_RUN_FRAMES;
@@ -127,7 +132,7 @@ export class SpectatorStageRelay {
   }
   append(payload) {
     if (payload.length > this.limits.historyBytes - this.bytes) throw Error('spectator stage byte limit');
-    this.history.push(owned(payload)); this.bytes += payload.length;
+    this.history.push(payload);
   }
   bootstrap() {
     if (!this.session) throw Error('spectator initializer missing');

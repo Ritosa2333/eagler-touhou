@@ -157,14 +157,14 @@ try {
         const desktopSettings = '.book-game-detail-settings';
         const settingsBack = '.book-game-settings-back';
         await wait('.book-game-detail-content > .game-detail-friends');
-        const actionRow = await page.$eval('.book-game-detail-hero', hero =>
-          ['#launch','#gamePackageImport','#gameSettingsOpen','.game-detail-favorite'].map(selector => {
+        const pageButtons = await page.$eval('.book-game-detail-hero', hero =>
+          ['#gameOverviewOpen','#gameProgressOpen','#gameFilesOpen','#gameSettingsOpen'].map(selector => {
             const {left, top, height} = hero.querySelector(selector).getBoundingClientRect();
             return {left, top, height};
           }));
-        assert.equal(new Set(actionRow.map(item => item.top)).size,1);
-        assert.equal(new Set(actionRow.map(item => item.height)).size,1);
-        assert.ok(actionRow.every((item,index) => index === 0 || actionRow[index - 1].left < item.left));
+        assert.equal(new Set(pageButtons.map(item => item.left)).size,1);
+        assert.equal(new Set(pageButtons.map(item => item.height)).size,1);
+        assert.ok(pageButtons.every((item,index) => index === 0 || pageButtons[index - 1].top < item.top));
         await tap('#gameSettingsOpen');
         await wait(desktopSettings);
         await wait('#launch',true);
@@ -243,10 +243,10 @@ try {
         await wait('.spell-tooltip[data-state$="open"]');
         await page.keyboard.press('Escape');
         await wait('.spell-tooltip[data-state$="open"]',true);
-        await tap('.book-game-detail-back');
+        await tap('.book-sidebar [data-book-category="all"]');
         await wait('article[data-game-detail]',true);
         await tap('#bookGameGrid .book-game-link[data-game="th07"]');
-        await wait('.book-game-detail-back');
+        await wait('.book-sidebar [data-book-category="all"]');
         await page.goBack();
         await wait('article[data-game-detail]',true);
         await page.goto(new URL(profile + '?lang=zh-CN',origin).href,{waitUntil:'domcontentloaded'});
@@ -304,19 +304,33 @@ try {
         await wait(homePanel);
         assert.equal(new URL(page.url()).searchParams.get('section'),'home');
         const shelf = '.launcher-bottom-navigation a:first-child';
-        const shelfScroll = '.book-compact-categories .book-categories';
+        const categoryMenu = '.book-categories[data-open]';
         const game = '#bookGameGrid .book-game-link[data-game="th07"]';
         const gameBack = '.mobile-game-toolbar #libraryBack';
         await tap(shelf);
         await wait('.book-library');
         const shelfKey = await page.evaluate(() => history.state.key);
-        const categories = await page.$eval(shelfScroll, rail => {
-          const rows = [...rail.querySelectorAll('button')].map(node => Math.round(node.getBoundingClientRect().top));
-          return {rows: new Set(rows).size, overflows: rail.scrollWidth > rail.clientWidth,
-            scrollable: getComputedStyle(rail).overflowX === 'auto'};
+        await tap('.book-category-menu');
+        await wait(categoryMenu);
+        const categories = await page.$eval(categoryMenu, menu => {
+          const rect = menu.getBoundingClientRect();
+          const choices = [...menu.querySelectorAll('[data-book-category]')];
+          return {ids: choices.map(node => node.dataset.bookCategory),
+            touch: choices.every(node => node.getBoundingClientRect().height >= 44),
+            fits: rect.left >= 0 && rect.right <= innerWidth && menu.scrollWidth <= menu.clientWidth &&
+              (menu.scrollHeight <= menu.clientHeight || getComputedStyle(menu).overflowY === 'auto')};
         });
-        assert.equal(categories.rows, 1, 'mobile library categories stay on one line');
-        assert.ok(!categories.overflows || categories.scrollable, 'extra categories are reachable by horizontal scrolling');
+        assert.deepEqual(categories.ids, ['all','favorites','windows','spin-off','pc98','doujin']);
+        assert.ok(categories.touch && categories.fits, 'all category choices fit the phone or scroll inside the menu');
+        await tap(categoryMenu + ' [data-book-category="windows"]');
+        await wait(categoryMenu, true);
+        await wait(game);
+        await page.waitForFunction(() => !document.querySelector('#bookGameGrid [data-game="th075"]'));
+        await tap('.book-category-menu');
+        await wait(categoryMenu + ' [data-book-category="windows"][aria-pressed="true"]');
+        await tap(categoryMenu + ' [data-book-category="all"]');
+        await wait(categoryMenu, true);
+        await wait('#bookGameGrid [data-game="th075"]');
         for (const back of [() => tap(gameBack), () => page.goBack()]) {
           await tap(game);
           await wait(gameBack);
@@ -347,32 +361,33 @@ try {
         assert.equal(viewport.heroWidth,viewport.panel.width,'the detail artwork extends to both phone edges');
         assert.equal(await page.$(gameSettings),null,'the detail does not mount game settings');
         const detailKey=await page.evaluate(()=>history.state.key);
-        await tap('#gamePackageImport');
-        await tap('.local-resource-manager .ui-kit-dialog-close');
-        await wait('.local-resource-manager',true);
+        await tap('#gameFilesOpen');
+        await wait('.local-resource-home');
+        await tap('#libraryBack');
+        await wait('.local-resource-home',true);
         assert.equal(await page.evaluate(()=>history.state.key),detailKey);
         await wait(fullPage);
-        await tap('#gamePackageImport');
+        await tap('#gameFilesOpen');
         const manager='.local-resource-manager', installer='.game-install-dialog';
         const managerKey=await page.evaluate(()=>history.state.key);
-        await tap(manager+' .settings-navigation-row:nth-child(2)');
+        await tap('.local-resource-home .settings-navigation-row:nth-child(2)');
         await tap(manager+' footer button');
         await wait('#localFileChangeDialog[open]');
         await page.goBack();
         await wait('#localFileChangeDialog[open]',true);
         await wait(manager+' footer button');
         await page.goBack();
-        await wait(manager+' .settings-navigation-row');
+        await wait('.local-resource-home .settings-navigation-row');
         assert.equal(await page.evaluate(()=>history.state.key),managerKey);
-        await tap(manager+' .settings-navigation-row:first-child');
+        await tap('.local-resource-home .settings-navigation-row:first-child');
         await wait(installer+' .install-resource-list');
-        await tap(installer+' .ui-kit-dialog-heading button');
-        await wait(manager+' .settings-navigation-row');
+        await tap(installer+' .ui-kit-dialog-close');
+        await wait('.local-resource-home .settings-navigation-row');
         assert.equal(await page.evaluate(()=>history.state.key),managerKey);
-        await tap(manager+' .settings-navigation-row:first-child');
+        await tap('.local-resource-home .settings-navigation-row:first-child');
         await wait(installer+' .install-resource-list');
         await page.goBack();
-        await wait(manager+' .settings-navigation-row');
+        await wait('.local-resource-home .settings-navigation-row');
         await page.goBack();
         await wait(manager,true);
         assert.equal(await page.evaluate(()=>history.state.key),detailKey);
@@ -384,10 +399,10 @@ try {
           await wait(installer,true);
           assert.equal(await page.evaluate(()=>history.state.key),detailKey);
         }
-        await tap('#gamePackageImport');
-        await wait(manager);
+        await tap('#gameFilesOpen');
+        await wait('.local-resource-home');
         await page.goBack();
-        await wait(manager,true);
+        await wait('.local-resource-home',true);
         await wait(fullPage);
         await tap('.spell-map button.spell-tile[data-capture="captured"]');
         const hint = await wait('.spell-tooltip[data-state$="open"]');

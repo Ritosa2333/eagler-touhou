@@ -15,10 +15,11 @@ public:
     void Reset() noexcept { due_ = 0; armed_ = false; }
     void BeginPhase(std::uint64_t nowUs) noexcept { due_ = nowUs + IntervalUs; armed_ = true; }
     bool CanCapture(std::uint32_t capture, std::uint32_t simulation,
-                    bool confirmedPhase, std::uint64_t nowUs) const noexcept {
+                    bool confirmedPhase, std::uint64_t nowUs,
+                    std::uint32_t maxLead = MaxLead) const noexcept {
         if (capture == simulation) return true;
         if (capture < simulation || !confirmedPhase ||
-            capture - simulation >= MaxLead || !armed_) return false;
+            capture - simulation >= maxLead || !armed_) return false;
         return nowUs >= due_ || due_ - nowUs <= ClockToleranceUs;
     }
     void Captured(std::uint64_t nowUs, unsigned burst = 1) noexcept {

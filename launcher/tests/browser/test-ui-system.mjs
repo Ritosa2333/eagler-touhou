@@ -133,7 +133,7 @@ async function application(){
   await page.evaluate(()=>window.scrollTo({top:document.documentElement.scrollHeight,behavior:'instant'}));
   const compact=view.width<=780,detail=compact?'.tools.is-open':'.book-game-detail';
   await click('#bookGameGrid .book-game-link[href*="game=th10"]');await page.waitForSelector(detail,{visible:true});await shot('options-scrolled');
-  await click(compact?'#libraryBack':'.book-game-detail-back');await page.waitForSelector(detail,{hidden:true});
+  await click(compact?'#libraryBack':'.book-sidebar [data-book-category="all"]');await page.waitForSelector(detail,{hidden:true});
   await page.evaluate(()=>window.scrollTo({top:0,behavior:'instant'}));
   await click('#bookGameGrid .book-game-link[href*="game=th06"]');await page.waitForSelector(detail,{visible:true});await shot('game-detail');
   await click('#gameSettingsOpen');await page.waitForSelector('.game-settings-page',{visible:true});await shot('options');
@@ -254,7 +254,7 @@ async function input(){
   const slider=await page.$('.input-axis-threshold input[type=range]');await slider.press('Home');await slider.press('ArrowRight');await shot('gamepad-threshold');
   const opened=await page.evaluate(readUiLayout);
   await click('.input-context-toolbar .ui-select-trigger');await shot('input-context-menu');await button('本地双人','.ui-select-content[data-open] [role=option]');await stableLayout(opened,'input context switch');await shot('local-input');
-  await click('#th09LocalLayout-trigger');await shot('local-layout-menu');await page.keyboard.press('Escape');await button('玩家 2','[role=tab]');await shot('local-player2');
+  await click('#localInputLayout-trigger');await shot('local-layout-menu');await page.keyboard.press('Escape');await button('玩家 2','[role=tab]');await shot('local-player2');
 }
 async function windows(){
   await fixture('windows.html');
@@ -292,7 +292,7 @@ async function motionAcceptance(mode){
   await go('/');await page.waitForSelector('#mastheadMenuToggle:not(:disabled)');await page.waitForSelector('#eaglerPreload',{hidden:true});await closeNotice();
   const compact = view.width <= 780;
   const detail = compact ? '.tools' : '.book-game-detail';
-  const back = compact ? '#libraryBack' : '.book-game-detail-back';
+  const back = compact ? '#libraryBack' : '.book-sidebar [data-book-category="all"]';
   const returned = compact ? 'closed' : 'open';
   const openOptions = {selector:detail,expectMotion:mode==='normal'};
   const closeOptions = {...openOptions,selector:compact ? detail : '.book-content-main'};

@@ -9,7 +9,7 @@ import {
   type RefObject,
 } from 'react';
 import { Popover as Primitive } from '@base-ui/react/popover';
-import { uiPortalHost } from './portal';
+import { popupPositionMethod, uiPortalHost } from './portal';
 import { cn } from './utils';
 
 const Context = createContext<{ trigger: RefObject<HTMLElement | null>; host?: HTMLElement }>({
@@ -46,7 +46,7 @@ export function PopoverTrigger(props: ComponentPropsWithoutRef<typeof Primitive.
 }
 type PopoverContentProps = Omit<Primitive.Popup.Props, 'className'> & { className?: string } & Pick<
     Primitive.Positioner.Props,
-    'align' | 'side' | 'sideOffset' | 'collisionPadding'
+    'align' | 'side' | 'sideOffset' | 'collisionPadding' | 'collisionAvoidance'
   >;
 
 export function PopoverContent({
@@ -55,16 +55,20 @@ export function PopoverContent({
   align = 'start',
   sideOffset = 6,
   collisionPadding = 12,
+  collisionAvoidance,
   ...props
 }: PopoverContentProps) {
+  const { host } = useContext(Context);
   return (
-    <Primitive.Portal data-slot="popover-portal" container={useContext(Context).host}>
+    <Primitive.Portal data-slot="popover-portal" container={host}>
       <Primitive.Positioner
         className="ui-positioner"
         side={side}
         align={align}
         sideOffset={sideOffset}
         collisionPadding={collisionPadding}
+        positionMethod={popupPositionMethod(host)}
+        collisionAvoidance={collisionAvoidance}
       >
         <Primitive.Popup {...props} data-slot="popover-content" className={cn('ui-menu', className)} />
       </Primitive.Positioner>

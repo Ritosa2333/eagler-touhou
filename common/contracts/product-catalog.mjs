@@ -59,6 +59,18 @@ const TH12_MULTIPLAYER_LOADOUTS = Object.freeze([REIMU_A, REIMU_B, MARISA_A, MAR
     Object.freeze({ labelKey: "multiplayer.loadout.sanaeB", glyph: "早", character: 2, shot: 1 })]);
 const TH13_MULTIPLAYER_LOADOUTS = Object.freeze(["reimu", "marisa", "sanae", "youmu"].map((name, character) => Object.freeze({ labelKey: `multiplayer.loadout.th13_${name}`, glyph: ["霊", "魔", "早", "妖"][character], character, shot: 0 })));
 const TH15_MULTIPLAYER_LOADOUTS = Object.freeze(["reimu", "marisa", "sanae", "reisen"].map((name, character) => Object.freeze({ labelKey: `multiplayer.loadout.th15_${name}`, glyph: ["霊", "魔", "早", "鈴"][character], character, shot: 0 })));
+const TH16_RUNTIME_ASSETS = Object.freeze(["th16.html", "manifest.json", "shell.mjs", "directory-keyboard.mjs",
+    "eagler-host.mjs", "th16-sdl.mjs", "th16-sdl.wasm", "resources.json"]);
+const TH16_CHARACTERS = Object.freeze(['multiplayer.character.reimu', 'multiplayer.loadout.cirno',
+    'multiplayer.support.th11_aya', 'multiplayer.character.marisa']);
+const TH16_MULTIPLAYER_LOADOUTS = Object.freeze(["reimu", "cirno", "aya", "marisa"].flatMap((name, character) =>
+    ["spring", "summer", "autumn", "winter"].map((season, shot) => Object.freeze({
+        labelKey: `multiplayer.loadout.th16_${name}_${season}`, glyph: ["霊", "氷", "文", "魔"][character], character, shot,
+        selection: Object.freeze([
+            Object.freeze({value: character, labelKey: TH16_CHARACTERS[character]}),
+            Object.freeze({value: shot, labelKey: `multiplayer.season.th16_${season}`}),
+        ]),
+    }))));
 const TH17_MULTIPLAYER_LOADOUTS = Object.freeze(["reimu","marisa","youmu"].flatMap((name,character)=>
     ["wolf","otter","eagle"].map((animal,shot)=>Object.freeze({
         labelKey:`multiplayer.loadout.th17_${name}_${animal}`, glyph:["霊","魔","妖"][character],character,shot,
@@ -127,7 +139,7 @@ export const PRODUCT_GAMES = Object.freeze({
         package:Object.freeze({dataFileId:'game-data',dataTarget:'/th02.data',musicSourceDirectories:Object.freeze({ogg:'music'}),musicMounts:Object.freeze({ogg:'/bgm/akyu'})}),
         musicCapabilities:Object.freeze({midi:false}),musicRuntime:Object.freeze({localOggConfigureMode:'runtime-selection',embeddedOgg:true,onDemandOgg:true,sources:Object.freeze(['original','akyu'])}),touchFire:TOGGLE_TOUCH_FIRE,
         support:Object.freeze({highRefreshRate:false,sourceRepository:'https://github.com/IxinorTyan/SoEW-native'}),
-        replay:Object.freeze({prefix:'th02',extensions:Object.freeze([]),naming:'filename'}),
+        replay:Object.freeze({prefix:'th02',extensions:Object.freeze(['rep']),naming:'filename',mount:'/soew/rep'}),
         multiplayerRuntime:'./runtime/th02/multiplayer/th02.html',
         multiplayer:Object.freeze({titleKey:'game.title.th02mp',gameplay:'cooperative',playerCounts:STANDARD_MULTIPLAYER_PLAYER_COUNTS,difficulties:STANDARD_MULTIPLAYER_DIFFICULTIES,
             loadouts:Object.freeze(['fast','balanced','slow'].map((name,shot)=>Object.freeze({labelKey:'multiplayer.loadout.th02_'+name,glyph:'霊',character:0,shot}))),peerTransportGlobal:'__th02PeerTransport',relaySourceEnvelope:true,spectator:true,titleRoomEntry:false,preflightWithoutRoom:true,challengeMode:true,challengeKeepBullets:true,
@@ -157,19 +169,21 @@ export const PRODUCT_GAMES = Object.freeze({
     // the required presentation-cadence acceptance gate.
     th04: Object.freeze({
         practiceUI: 'browser',
-        testOnly: true, number: '04', title: '東方幻想郷', subtitle: 'Lotus Land Story', cardArtwork: 'th04-card.webp',
-        storage: Object.freeze({saveRoot:'/savesth04',scoreFile:'GENSOU.SCR',configFiles:Object.freeze(['MIKO.CFG'])}),
+        testOnly: false, number: '04', title: '東方幻想郷', subtitle: 'Lotus Land Story', cardArtwork: 'th04-card.webp',
+        storage: Object.freeze({saveRoot:'/savesth04',scoreFile:'th04_score.dat',configFiles:Object.freeze(['th04_game.cfg'])}),
+        dataLayout:'sha256-a119276181b5e88f7a6a058e840dad14e307cdad4ad804aa2124937351d011ee',
         runtime:'./runtime/th04/th04.html', runtimeFileLayout:'directory', runtimeFileTree:true,
-        runtimeAssets:Object.freeze(['th04.html','manifest.json','managed-shell.mjs','managed-data.mjs','managed-worker.mjs']), requiredShared:Object.freeze([]),
+        runtimeAssets:Object.freeze(['th04.html','manifest.json','managed-shell.mjs','data.mjs','th04.mjs','th04.wasm']), requiredShared:Object.freeze(['/msgothic.ttc','/unifont.otf']),
         dataProvider:'retail-memory', runtimeResourceTransport:'resources',
-        package:Object.freeze({dataFileId:'game-data',dataTarget:'/th04.data',musicSourceDirectories:Object.freeze({ogg:'music'}),musicMounts:Object.freeze({ogg:'/bgm/akyu'})}),
-        musicCapabilities:Object.freeze({midi:false}),musicRuntime:Object.freeze({localOggConfigureMode:'runtime-selection',embeddedOgg:true,sources:Object.freeze(['original','akyu'])}),touchFire:TOGGLE_TOUCH_FIRE,
-        support:Object.freeze({highRefreshRate:false,sourceRepository:'https://github.com/IxinorTyan/th04-coop-lab'}),
-        replay:Object.freeze({prefix:'th04',extensions:Object.freeze(['th04r']),naming:'filename'}),
+        package:Object.freeze({dataFileId:'game-data',dataTarget:'/th04.data',rawDataImport:Object.freeze({fileNames:Object.freeze(['th04.data'])}),
+            musicSourceDirectories:Object.freeze({ogg:'music'}),musicMounts:Object.freeze({ogg:'/bgm/akyu'})}),
+        musicCapabilities:Object.freeze({midi:false}),musicRuntime:Object.freeze({localOggConfigureMode:'runtime-selection',embeddedOgg:true,onDemandOgg:true,sources:Object.freeze(['original','akyu'])}),touchFire:TOGGLE_TOUCH_FIRE,
+        support:Object.freeze({highRefreshRate:false,sourceRepository:'https://github.com/IxinorTyan/th04-port'}),
+        replay:Object.freeze({prefix:'th04',slotPrefix:'replay',slots:100,extensions:Object.freeze(['rpy'])}),
         multiplayerRuntime:'./runtime/th04/multiplayer/th04.html',
-        multiplayer:Object.freeze({titleKey:'game.title.th04mp',gameplay:'cooperative',playerCounts:STANDARD_MULTIPLAYER_PLAYER_COUNTS,difficulties:STANDARD_MULTIPLAYER_DIFFICULTIES,
+        multiplayer:Object.freeze({titleKey:'game.title.th04mp',gameplay:'cooperative',challengeKeepBullets:true,playerCounts:STANDARD_MULTIPLAYER_PLAYER_COUNTS,difficulties:STANDARD_MULTIPLAYER_DIFFICULTIES,
             loadouts:TH06_MULTIPLAYER_LOADOUTS,peerTransportGlobal:'__th04PeerTransport',relaySourceEnvelope:true,spectator:true,titleRoomEntry:false,preflightWithoutRoom:true,challengeMode:true,
-            inputTiming:Object.freeze({rollbackLimit:12,sendPredictionLimit:6,rollbackDefault:true,runtimeTiming:true})}),
+            inputTiming:Object.freeze({rollbackLimit:6,sendPredictionLimit:6,rollbackDefault:true,runtimeTiming:true})}),
         features:Object.freeze({thprac:false,languages:false,focusHitbox:false}),
     }),
     // support.highRefreshRate describes currently implemented presentation for
@@ -682,7 +696,7 @@ export const PRODUCT_GAMES = Object.freeze({
         features: Object.freeze({thprac: true, languages: false, focusHitbox: false}),
     }),
     th13: Object.freeze({
-        practiceUI: 'browser',
+        practiceUI: 'browser', practiceTouchHelp: 'help.th13Thprac',
         testOnly: true,
         buildOptIn: true,
         number: "13",
@@ -873,8 +887,8 @@ export const PRODUCT_GAMES = Object.freeze({
         number: "16",
         title: "東方天空璋",
         subtitle: "Hidden Star in Four Seasons",
-        scoreLoadouts: Object.freeze(['multiplayer.character.reimu', 'multiplayer.loadout.cirno',
-            'multiplayer.support.th11_aya', 'multiplayer.character.marisa'].map((labelKey, character) =>
+        renderScales: Object.freeze([2, 1]),
+        scoreLoadouts: Object.freeze(TH16_CHARACTERS.map((labelKey, character) =>
             Object.freeze({character, shot: 0, labelKey}))),
         storage: Object.freeze({
             saveRoot: "/savesth16",
@@ -892,16 +906,8 @@ export const PRODUCT_GAMES = Object.freeze({
         }),
         runtimeFileLayout: "directory",
         requiredShared: Object.freeze(["/msgothic.ttc", "/unifont.otf"]),
-        runtimeAssets: Object.freeze([
-            "th16.html",
-            "manifest.json",
-            "shell.mjs",
-            "directory-keyboard.mjs",
-            "eagler-host.mjs",
-            "th16-sdl.mjs",
-            "th16-sdl.wasm",
-            "resources.json",
-        ]),
+        runtimeAssets: TH16_RUNTIME_ASSETS,
+        multiplayerRuntimeAssets: Object.freeze([...TH16_RUNTIME_ASSETS, "local-replay.mjs", "local-replay-native.mjs"]),
         dataProvider: "retail-memory",
         package: Object.freeze({
             dataFileId: "game-data",
@@ -913,6 +919,18 @@ export const PRODUCT_GAMES = Object.freeze({
             rawDataImport: Object.freeze({ fileNames: Object.freeze(["th16.dat"]) }),
         }),
         replay: Object.freeze({ prefix: "th16" }),
+        multiplayerRuntime: "./runtime/th16/multiplayer/th16.html",
+        multiplayer: Object.freeze({
+            titleKey: "game.title.th16mp", gameplay: "cooperative", challengeKeepBullets: true,
+            playerCounts: STANDARD_MULTIPLAYER_PLAYER_COUNTS, difficulties: STANDARD_MULTIPLAYER_DIFFICULTIES,
+            loadouts: TH16_MULTIPLAYER_LOADOUTS, peerTransportGlobal: "__th16PeerTransport",
+            loadoutFields: Object.freeze([
+                Object.freeze({labelKey: "multiplayer.character"}),
+                Object.freeze({labelKey: "multiplayer.subSeason"}),
+            ]),
+            spectator: true, titleRoomEntry: false, preflightWithoutRoom: true,
+            inputTiming: Object.freeze({rollbackLimit: 12, sendPredictionLimit: 12, manualDelayLimit: 9}),
+        }),
         thpracRuntime: Object.freeze({session: "native"}),
         thpracExtraFunctionKeys: Object.freeze(["U"]),
         features: Object.freeze({ thprac: true, languages: true, focusHitbox: false }),

@@ -1080,6 +1080,19 @@ function createNativeLocalReplay({core: getCore,module: getModule,physical,openR
         if (applyBrowserKeyboardEvent(event, false)) event.preventDefault();
       }, true);
 
+      const returnToRoom = async () => {
+        spectatorPlayback.stop();
+        clearBrowserKeyboard();
+        Module.eaglerRoomPreview = true;
+        Module._eagler_room_return();
+        const deadline = performance.now() + 60000;
+        while (!Module._eagler_room_preview_ready()) {
+          if (performance.now() > deadline) throw Error("Native room title timeout");
+          await new Promise(requestAnimationFrame);
+        }
+        launched = false;
+      };
+
       window.addEventListener("message", async event => {
         if (!hosted || event.source !== window.parent || event.origin !== location.origin) return;
         const message = event.data || {};
@@ -1157,14 +1170,8 @@ function createNativeLocalReplay({core: getCore,module: getModule,physical,openR
           }
           case "return-room": {
             if(params.get('runtimeVariant')!=='multiplayer'||!Module._eagler_room_return)throw Error('Room menu return is unavailable');
-            spectatorPlayback.stop();clearBrowserKeyboard();Module.eaglerRoomPreview=true;
-            Module._eagler_room_return();
-            const deadline=performance.now()+60000;
-            while(!Module._eagler_room_preview_ready()){
-              if(performance.now()>deadline)throw Error('Native room title timeout');
-              await new Promise(requestAnimationFrame);
-            }
-            launched=false;reply(message.request,true,{presented:true});break;
+            await returnToRoom();
+            reply(message.request,true,{presented:true});break;
           }
           case "launch":
             launchSerial=Number(message.launchSerial)||0;await launch();
@@ -1239,6 +1246,11 @@ function createNativeLocalReplay({core: getCore,module: getModule,physical,openR
       eaglerOptions: { thpracEnabled: false, limitPresentationTo60: false, touchEnabled: false, touchMovementMode: "touch", touchSensitivity: 100, touchFocusMode: "hold-button", unlimitedTouch: false, touchBombZoneEnabled: true, doubleTapBombEnabled: false, alwaysHitbox: false, enhanceLocalPlayerVisibility: false, focusHitboxEnabled: false, thpracLocale: "en-US", oggDecodeMode: "stream", thpracSession: null },
         // C++ resets retire the browser owners as well as their output bits.
         eaglerResetBrowserKeyboard: clearBrowserKeyboard,
+        eaglerRoomMenu() {
+          if (!hosted || !launched || Module.eaglerOptions.replayViewer) return;
+          const serial = launchSerial;
+          returnToRoom().then(sync).then(() => emit("room-menu", { launchSerial: serial }), failHostedStartup);
+        },
         eaglerControls: { fireEnabled: true, focusEnabled: false, bombSerial: 0, escapeSerial: 0, joystickX: 0, joystickY: 0, keyboardBits: 0, keyboardPulseBits: 0, thpracKeyboardBits: 0 },
         preRun: [() => {
           addRunDependency("savesth06-sync");

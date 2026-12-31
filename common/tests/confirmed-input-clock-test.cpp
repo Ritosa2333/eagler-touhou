@@ -40,6 +40,20 @@ static void ownership() {
     assert(!clock.CanCapture(3,0,true,34'000));
     clock.Captured(2'000'000,3);
     assert(!clock.CanCapture(4,0,true,2'000'000)); // no catch-up after a suspension
+
+    clock.BeginPhase(0);
+    unsigned capture=1;
+    for(unsigned tick=1;tick<=7;++tick){
+        const auto now=tick*1'000'000ull/30;
+        while(clock.CanCapture(capture,0,true,now,12)){
+            ++capture;
+            clock.Captured(now,3);
+        }
+        assert(capture==std::min(1+2*tick,12u));
+    }
+    for(unsigned frame=0;frame<capture;++frame)
+        assert(!clock.CanCapture(capture,frame,false,300'000,12));
+    assert(clock.CanCapture(capture,capture,false,300'000));
 }
 struct Packet { unsigned from,to,frame; std::uint64_t due; Netplay::FrameInput input; };
 static unsigned run(unsigned seats,bool independent,unsigned variation) {

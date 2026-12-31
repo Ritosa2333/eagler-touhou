@@ -1,11 +1,11 @@
 import {PRODUCT_GAMES} from '../../src/contracts/product-catalog.mts';
 import {DEFAULT_GAME_OPTIONS} from '../../src/launcher/game-preferences.mts';
 import {postHostedKey, postTouchControls, postTouchCancel, type HostedKeySpec, type TouchControlsSnapshot} from '../../src/launcher/touch-runtime-protocol.mts';
-import {createFunctionKeyOwner, functionKeySpec, th03ChargeKeySpec, th19ChargeKeySpec, th128FreezeKeySpec} from '../../src/launcher/touch-function-key.mts';
+import {createFunctionKeyOwner, functionKeySpec, nativePracticeKeyGames, th03ChargeKeySpec, th19ChargeKeySpec, th128FreezeKeySpec} from '../../src/launcher/touch-function-key.mts';
 import type {SettingsSnapshot} from '../models/game-settings';
 import type {RuntimeService, RuntimeMidiEventContext} from './runtime';
 import {bindPlayerDirectTouch, type TouchZoomPort} from './player-direct-touch';
-import {bindPlayerJoystick} from './player-joystick';
+import {bindPlayerJoystick, usesTh075DirectionPad} from './player-joystick';
 
 export interface PlayerTouchElements {
   frame: HTMLElement; directSurface: HTMLElement; fire: HTMLElement; focus: HTMLElement;
@@ -96,6 +96,7 @@ export function createPlayerTouch(options: PlayerTouchOptions) {
   const direct = bindPlayerDirectTouch({surface: el.directSurface, frame: el.frame, ios, zoom: options.zoom, context, allowed});
   const joystick = bindPlayerJoystick({element: el.joystick, knob: el.joystickKnob, allowed,
     movement: () => settings()?.options.touchMovementMode ?? DEFAULT_GAME_OPTIONS.touchMovementMode,
+    directionPad: () => usesTh075DirectionPad(settings()?.gameId, settings()?.options.touchMovementMode ?? DEFAULT_GAME_OPTIONS.touchMovementMode),
     axes(x, y) {controls.joystickX = x; controls.joystickY = y;}, schedule: queueControls, flush: syncControls});
   function refocus() {if (!(ios && direct.hasPointers())) options.refocus();}
   const ordinaryFunctionOwner = createFunctionKeyOwner(down => {functionDown = down; publish(); key(functionKeySpec, down);});
@@ -196,13 +197,15 @@ export function createPlayerTouch(options: PlayerTouchOptions) {
   }
   function pulseThprac(name: string | undefined) {
     const current = settings();
-    const nativePracticeKey = current?.gameId === 'th02' && !current.multiplayer && (name === 'Backspace' || name === 'F12');
-    if (!name || !Object.hasOwn(thpracKeys, name) || !allowed() || !(nativePracticeKey || current?.options.thpracTouchControlsEnabled)) return;
+    if (!current || !name || !Object.hasOwn(thpracKeys, name) || !allowed()) return;
+    if (nativePracticeKeyGames.has(current.gameId)) {
+      if (current.multiplayer || (name !== 'Backspace' && name !== 'F12')) return;
+    } else if (!current.options.thpracTouchControlsEnabled) return;
     pulse(thpracKeys[name]);
   }
   function toggleMobileThpracPanels() {
     const current = settings();
-    if (current?.gameId === 'th02') {pulseThprac('Backspace'); return;}
+    if (current && nativePracticeKeyGames.has(current.gameId)) {pulseThprac('Backspace'); return;}
     if (!allowed() || thpracPracticeOpen || !current?.options.thpracTouchControlsEnabled) return;
     if (current.gameId === 'th128' && !current.multiplayer) {
       if (!current.options.thpracEnabled) return;
@@ -255,7 +258,7 @@ export function createPlayerTouch(options: PlayerTouchOptions) {
       if (next) {
         const handler: EventListener = event => {
           const now = runtime.getMidiEventContext(); if (now?.epoch !== next.epoch || now.document !== next.document || now.target !== next.target) return;
-          if (now.game !== 'th14' && now.game !== 'th16' && now.game !== 'th128') return;
+          if (now.game !== 'th13' && now.game !== 'th14' && now.game !== 'th16' && now.game !== 'th128') return;
           const detail = (event as CustomEvent<{open?: unknown; practice?: unknown; mobile?: unknown}>).detail;
           if (typeof detail?.open !== 'boolean') return;
           const {open} = detail;

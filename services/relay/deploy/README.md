@@ -18,6 +18,25 @@
 - 配置 `EAGLER_NETPLAY_STATUS_PORT` 时，核对本机 `GET /status` 随入座、旁观和离开更新；标准发布包已包含该接口，无需额外注入模块。端口占用或配置无效会使服务启动失败。
 - 双端分别验证直连和 TURN 能进入 `route=rtc`。连接失败时两端收到 `route=failed` 并回到等待室。
 
+## 游客站
+
+游客站用默认配置即可。进入独立发布目录，运行 `npm ci --omit=dev`，再运行 `npm start`。用两个浏览器分别入座，确认可以互发快捷消息、开始游戏和断线重连。构建网页时关闭 `VITE_ACCOUNTS_ENABLED`，页面会隐藏登录和自由聊天入口。
+
+## 可选账号服务
+
+| 配置 | 生效范围 |
+| --- | --- |
+| `ACCOUNT_RELAY_SECRET` | 至少 32 个字符。校验兼容账号服务签发的房间身份票据，启用账号聊天。 |
+| `EAGLER_NETPLAY_ACCOUNT_CHAT=0` | 关闭自由聊天、举报和撤回轮询，保留身份校验、快捷聊天和已配置的战绩上报。 |
+| `ACCOUNT_API_INTERNAL_URL` | 默认 `http://127.0.0.1:18410`。聊天和战绩通过内部接口访问。 |
+| `CHAT_BRIDGE_SECRET` | 内部请求凭据。缺省使用 `ACCOUNT_RELAY_SECRET`。 |
+| `ACCOUNT_CHAT_ROOM_NAMESPACE` | 为共用账号服务的部署区分房间实例。 |
+| `EAGLER_NETPLAY_COMPETITION_OUTBOX` | SQLite 文件路径。配置后持久排队上报战绩，接口恢复后按顺序重试。 |
+
+自由聊天只在 Relay 内存中保留每个房间最近 50 条。最后一名成员离开且重连宽限期结束后，房间和聊天记录一起释放。发送前只查询账号的会话和禁言状态。收到举报时，Relay 按消息编号提取原文和同房间前后各至多两条消息。账号服务保存举报证据和处理结果。战绩历史通过独立接口获取。
+
+账号接口不可用时，快捷聊天、建房和游戏继续运行。用保护服务进程的环境文件存放密钥。网页构建和静态目录都不需要密钥。
+
 ## 独立审核服务
 
 Relay 配置 `NICKNAME_BRIDGE_SECRET` 后，将游客昵称与房间名审核交给独立 HTTP 服务。安装发布包中的 [`eagler-nickname-api.service`](eagler-nickname-api.service)，按实际发布目录修改工作目录和启动路径。将 [`nickname-api.env.example`](nickname-api.env.example) 复制到 `/etc/eagler-touhou/nickname-api.env`，配置审核服务密钥和数据库路径。环境文件放在静态站点之外，限制读取权限；Relay 环境只需相同的桥接凭据和端口。

@@ -78,18 +78,20 @@ test('the shared Help menu puts feedback first, then help documents',async()=>{
  await mount(el(Masthead,{variant:'help',nativeLinks:true}),{initialEntries:['/faq.html?lang=en']});
  assert.equal(env.document.querySelector('.masthead-links a[href="https://feedback.touhouonline.com/"]'),null);
  await openMenu('#mastheadHelpToggle','#mastheadHelpPanel');
- const panel=n('#mastheadHelpPanel'), items=[...panel.querySelectorAll('[role="menuitem"]')];
+ const panel=n('#mastheadHelpPanel'), items=[...panel.querySelectorAll('[role="menuitem"]:not(.masthead-menu-close)')];
  assert.deepEqual(items.map(item=>item.getAttribute('href') ?? item.id),[
-  'https://feedback.touhouonline.com/','firstUseNoticeOpen','faq.html','docs/multiplayer?lang=en','ui-review.html?lang=en',
+  'https://feedback.touhouonline.com/','faq.html','docs/multiplayer?lang=en','firstUseNoticeOpen','ui-review.html?lang=en',
  ]);
  const [feedback,,,,handbook]=items;
- assert.equal(feedback.textContent,'Feedback');
+ assert.equal(feedback.textContent,'Feedback'+owners.translate('en','nav.feedbackDescription'));
+ assert.equal(items[1].querySelector('small').textContent,owners.translate('en','nav.faqDescription'));
+ assert.ok(n('#mastheadHelpPanel .masthead-menu-close'));
  assert.equal(feedback.getAttribute('href'),'https://feedback.touhouonline.com/');
  assert.equal(feedback.target,'_blank');
  assert.equal(feedback.rel,'noopener noreferrer');
  assert.equal(handbook.target,'_blank');
  assert.equal(handbook.rel,'noopener noreferrer');
- const icons=[...panel.querySelectorAll('svg')];
+ const icons=items.map(item=>item.querySelector('svg'));
  assert.equal(new Set(icons.map(icon=>icon.innerHTML)).size,items.length);
  await React.act(async()=>panel.dispatchEvent(new env.window.KeyboardEvent('keydown',{key:'Escape',bubbles:true,cancelable:true})));
  await vi.waitFor(()=>assert.equal(env.document.activeElement,n('#mastheadHelpToggle')));
@@ -127,9 +129,9 @@ test('language list returns to its entry before Escape closes the menu',async()=
 });
 test('developer options follows language within settings',async()=>{
  await mount(el(Masthead));await openMasthead();
- const items=[...n('#mastheadMenuPanel [aria-label="Settings"]').querySelectorAll('.ui-menu-item')];
- assert.equal(items.at(-2),n('.masthead-language-trigger'));
- assert.equal(items.at(-1).textContent,owners.translate('en','developer.options'));
+ const items=[...n('#mastheadMenuPanel').querySelectorAll('.ui-menu-item')];
+ assert.equal(items[1],n('.masthead-language-trigger'));
+ assert.equal(items[2].textContent,owners.translate('en','developer.options'));
 });
 
 test('developer options contains diagnostics and beta mode and returns with Escape',async()=>{
@@ -180,21 +182,25 @@ test('production enables accounts by default and supports an explicit opt-out', 
 });
 
 
-test('Settings retains site actions, settings and information without duplicating Help',async()=>{
+test('Settings, Community and Site have separate triggers and do not duplicate Help',async()=>{
  await mount(el(Masthead));await openMasthead();
- assert.equal(n('#mastheadMenuPanel').querySelector('[role="group"][aria-label="'+owners.translate('en','nav.account')+'"]'),null);
- for(const key of ['nav.site','nav.settings','nav.aboutSite'])assert.ok(n('#mastheadMenuPanel').querySelector('[role="group"][aria-label="'+owners.translate('en',key)+'"]'));
- assert.equal(n('#mastheadMenuPanel').querySelector('#firstUseNoticeOpen,a[href="faq.html"],a[href^="docs/multiplayer"],a[href^="ui-review.html"],a[href^="https://feedback.touhouonline.com/"]'),null);
- const privacy=n('#mastheadMenuPanel a[href="privacy.html?lang=en"]');
- assert.equal(privacy.closest('[role="group"]').getAttribute('aria-label'),owners.translate('en','nav.aboutSite'));
- assert.equal(privacy.textContent.trim(),owners.translate('en','nav.privacyPolicy'));
- const status=n('#mastheadMenuPanel a[href="https://status.touhouonline.com/?lang=en"]');
+ const panel=n('#mastheadMenuPanel');
+ assert.equal(panel.querySelector('.book-menu-donation,.masthead-community,.masthead-about-trigger,#firstUseNoticeOpen,a[href="faq.html"],a[href^="docs/multiplayer"],a[href^="ui-review.html"],a[href^="https://feedback.touhouonline.com/"]'),null);
+ assert.ok(panel.querySelector('.masthead-language-trigger'));
+ assert.ok(panel.querySelector('.masthead-developer-trigger'));
+ assert.equal(panel.querySelector('.masthead-menu-heading').textContent,'Settings');
+ await click('#mastheadMenuToggle');
+ await openMenu('#mastheadCommunityToggle','#mastheadCommunityPanel');
+ assert.equal(n('#mastheadCommunityPanel').querySelectorAll('.masthead-community a').length,3);
+ await click('#mastheadCommunityToggle');
+ await openMenu('#mastheadSiteToggle','#mastheadSitePanel');
+ assert.ok(n('#mastheadSitePanel .book-menu-donation'));
+ const status=n('#mastheadSitePanel a[href="https://status.touhouonline.com/?lang=en"]');
  assert.equal(status.textContent,owners.translate('en','nav.serviceStatus'));
- assert.equal(status.closest('[role="group"]').getAttribute('aria-label'),owners.translate('en','nav.site'));
- assert.equal(n('.book-menu-donation').closest('[role="group"]'),status.closest('[role="group"]'));
- assert.equal(n('.masthead-language-trigger').closest('[role="group"]').getAttribute('aria-label'),owners.translate('en','nav.settings'));
- assert.equal(n('.masthead-developer-trigger').closest('[role="group"]'),n('.masthead-language-trigger').closest('[role="group"]'));
- assert.deepEqual([...n('#mastheadMenuPanel').querySelectorAll('.masthead-menu-heading')].map(x=>x.textContent),['Site','Settings','About this site']);
+ await click('.masthead-about-trigger');
+ assert.equal(n('#mastheadSitePanel .masthead-menu-heading strong').textContent,owners.translate('en','nav.aboutSite'));
+ const privacy=n('#mastheadSitePanel a[href="privacy.html?lang=en"]');
+ assert.equal(privacy.textContent.trim(),owners.translate('en','nav.privacyPolicy'));
 });
 
 test('scroll visibility handles nested panes independently and releases its timers on unmount',async()=>{
@@ -218,16 +224,18 @@ test('scroll visibility handles nested panes independently and releases its time
 
 test('allowed migration appears in About this site when narrow layouts hide the top link',async()=>{
  await mount(el(Masthead,{migrationHref:'migrate.html?from=old',migrationPolicyKnown:true}));
- await openMasthead();
- const link=n('#mastheadMenuPanel a[href="migrate.html?from=old"]');
- assert.equal(link.closest('[role="group"]').getAttribute('aria-label'),owners.translate('en','nav.aboutSite'));
+ await openMenu('#mastheadSiteToggle','#mastheadSitePanel');
+ await click('.masthead-about-trigger');
+ const link=n('#mastheadSitePanel a[href="migrate.html?from=old"]');
+ assert.equal(n('#mastheadSitePanel .masthead-menu-heading strong').textContent,owners.translate('en','nav.aboutSite'));
  assert.equal(link.getAttribute('data-policy'),'host-manifest-origin-migration-policy/1');
 });
 
 test('the masthead menu omits migration when the host provides no allowed address',async()=>{
- await mount(el(Masthead));await openMasthead();
+ await mount(el(Masthead));await openMenu('#mastheadSiteToggle','#mastheadSitePanel');
+ await click('.masthead-about-trigger');
  assert.equal(n('#originMigrationOpen').hidden,true);
- assert.equal(env.document.querySelector('#mastheadMenuPanel a[href^="migrate.html"]'),null);
+ assert.equal(env.document.querySelector('#mastheadSitePanel a[href^="migrate.html"]'),null);
 });
 
 test('the UI review route can be published independently of beta features', () => {

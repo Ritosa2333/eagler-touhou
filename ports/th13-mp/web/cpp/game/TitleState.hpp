@@ -31,6 +31,7 @@ struct TitleSelectionSettings {
 
 struct TitleState {
     MenuCursor menu;
+    bool room_preview = false;
     TitleScreen screen = TitleScreen::Main, previous_screen = TitleScreen::Initialize;
     i32 substate = 0;
     Timer age{0, 0, 0, 0, 0};

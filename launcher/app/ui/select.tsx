@@ -1,7 +1,7 @@
 import { createContext, forwardRef, useCallback, useContext, useLayoutEffect, useRef, useState, type RefObject } from 'react';
 import { Select as Primitive } from '@base-ui/react/select';
 import { Check, ChevronDown, ChevronUp } from 'lucide-react';
-import { uiPortalHost } from './portal';
+import { popupPositionMethod, uiPortalHost } from './portal';
 import { cn } from './utils';
 import { listPopupIndicatorClass } from './list-popup';
 import './menu-motion.css';
@@ -161,6 +161,7 @@ export const SelectContent = forwardRef<HTMLDivElement, SelectContentProps>(
         <Primitive.Positioner
           data-slot="select-positioner"
           className="ui-positioner"
+          positionMethod={popupPositionMethod(host)}
           alignItemWithTrigger={false}
           side={side}
           align={align}

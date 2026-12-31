@@ -1,6 +1,7 @@
 import { execFileSync } from "node:child_process";
 import { readFileSync } from "node:fs";
 import { isDeepStrictEqual } from "node:util";
+import { isRuntimeSource as sourcePath } from "../../tools/build/runtime-inputs.mjs";
 
 const [base, head, siteManifestFile, releaseManifestFile, requestedImportGame, hostedGame] = process.argv.slice(2);
 if (![4, 6, 7, 8].includes(process.argv.length) || ![base, head].every(value => /^[a-f0-9]{40}$/.test(value ?? ""))) {
@@ -24,8 +25,6 @@ const catalogPaths = new Set([
 ]);
 const crashReporter = "common/browser/runtime-crash-reporter.js";
 const crashReporterGames = new Set(["th075", "th12", "th14", "th15"]);
-const sourcePath = path => !/(^|\/)(?:docs|tests)(\/|$)|\.(?:md|rst)$/i.test(path) &&
-  !/\/audit\/source-contracts\/[^/]+-test\.cjs$/.test(path);
 const th03CorePath = path => /^tools\/ports\/th03-native-probe\/(?:build-visual\.ps1|(?:classic|visual)\.cpp|apply[-_][^/]+\.py|[^/]+\.(?:hpp|inc))$/.test(path);
 const th03ContractPath = path => path.startsWith("common/contracts/th03/");
 const shared = paths.filter(path => sourcePath(path) && (
@@ -126,16 +125,12 @@ function isPublishedRuntime(entry) {
 }
 function resourcePolicy(product, content, published) {
   if (!product) return null;
-  const {testOnly, buildOptIn, scoreLoadouts, practiceUI, practiceTouchHelp, support, musicRuntime, multiplayer, ...policy} = product;
+  // Replay extensions and mounts describe player files, not the installed game package.
+  const {testOnly, buildOptIn, scoreLoadouts, practiceUI, practiceTouchHelp, replay, support, musicRuntime, multiplayer, ...policy} = product;
   // Credits and links are displayed on the game detail page.
   if (support) {
     const {portCredit, credit, adaptationNotice, sourceRepository, ...capabilities} = support;
     if (Object.keys(capabilities).length) policy.support = capabilities;
-  }
-  // Replay inspection timing affects the browser, not the installed replay format.
-  if (policy.replay) {
-    const {inspectOnDemand, ...format} = policy.replay;
-    policy.replay = format;
   }
   // Moving a layout from the content declaration into the catalog does not
   // change the installed DATA when both revisions agree with the live site.

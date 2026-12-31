@@ -1,69 +1,114 @@
-.player-profile-card{overflow:hidden;border:1px solid var(--kit-border);border-radius:10px;background:var(--kit-card);color:var(--kit-foreground)}
-.player-profile-popover.ui-menu{
-  width:min(328px,calc(100vw - 24px));
+:root {--player-card-width:min(328px, 100vw - 40px)}
+.player-profile-popover.ui-menu,
+.settings-artwork > .player-profile-card {
+  width:var(--player-card-width);
+  max-width:100%;
+  border-radius:0;
+}
+.player-profile-popover.ui-menu {
   padding:0;
   border:0;
-  border-radius:10px;
   background:transparent;
   overflow:auto;
   overscroll-behavior:contain;
 }
-.player-profile-card-body{padding:0 14px 10px}
-.player-profile-card-identity{
+.settings-artwork > .player-profile-card {margin-bottom:10px}
+.player-profile-card {
+  --card-paper:var(--book-surface);
+  box-sizing:border-box;
+  overflow:hidden;
+  border:1px solid var(--book-rule);
+  border-radius:0;
+  background:var(--card-paper);
+  color:var(--book-ink);
+  font:500 13px/1.4 var(--book-serif);
+  text-align:start;
+  letter-spacing:normal;
+}
+.player-profile-card-identity {
+  position:relative;
+  isolation:isolate;
+  display:grid;
+  grid-template-columns:44px minmax(0,1fr) auto;
+  align-items:center;
+  gap:11px;
+  min-height:84px;
+  padding:13px 0 13px 14px;
+  border-inline-start:3px solid var(--book-press);
+}
+.player-profile-card .player-profile-card-cover {
+  position:absolute;
+  z-index:-1;
+  inset:0 0 0 auto;
+  width:auto;
+  height:100%;
+  pointer-events:none;
+  mask-image:linear-gradient(to right,transparent 4%,#0002 38%,#000 81%);
+}
+.player-profile-card-avatar {
   position:relative;
   display:grid;
-  grid-template-columns:auto minmax(0,1fr) auto;
-  align-items:center;
-  gap:9px;
-  min-height:70px;
-  padding:12px 14px;
-  overflow:hidden;
+  --account-avatar-size:44px;
+  --account-avatar-radius:10px;
 }
-.player-profile-card-cover{
-  position:absolute;
-  inset:0 0 auto auto;
-  width:min(100%,210px);
-  pointer-events:none;
-  mask-image:linear-gradient(to right,transparent,#000 46%);
+.player-profile-card-name {min-width:0;overflow-wrap:anywhere}
+.player-profile-card-name h3 {
+  margin:0;
+  color:var(--book-title);
+  font:600 19px/1.32 var(--book-nickname);
 }
-.player-profile-card-identity::after{
-  position:absolute;
-  inset:0;
-  background:linear-gradient(to right,var(--kit-card) 20%,color-mix(in srgb,var(--kit-card) 66%,transparent) 62%,transparent);
-  pointer-events:none;
-  content:'';
+.player-profile-card-name > span {
+  display:block;
+  margin-top:2px;
+  font:italic 400 15px/1.2 var(--book-latin);
+  color:var(--book-muted);
 }
-.player-profile-card-avatar,.player-profile-card-name{position:relative;z-index:1}
-.player-profile-card-avatar{display:grid;--account-avatar-size:44px;--account-avatar-radius:10px}
-.player-profile-card-name{min-width:0}
-.player-profile-card-name :is(h3,span){overflow-wrap:anywhere}
-.player-profile-card-name h3{margin:0;font-size:16px;line-height:1.35}
-.player-profile-card-name>span{display:block;margin-top:1px;color:var(--kit-muted-foreground);font-size:11px}
-.player-profile-card-scores{padding-top:8px;border-top:1px solid var(--kit-border);font-size:12px;font-variant-numeric:tabular-nums}
-.player-profile-card-total,.player-profile-card-characters li{display:grid;grid-template-columns:24px minmax(0,1fr) auto;align-items:center;gap:8px;min-height:26px}
-.player-profile-card-total>img{border-radius:4px}
-.player-profile-card-total h4{margin:0;font-size:13px;font-weight:600}
-.player-profile-card-total small{margin-left:4px;color:var(--kit-muted-foreground);font-size:10px}
-.player-profile-card-total strong{font-size:16px}
-.player-profile-card-characters{display:grid;gap:1px;margin:4px 0 0 11px;padding:0 0 0 9px;border-inline-start:1px solid var(--kit-border);list-style:none}
-.player-profile-card-characters li{grid-template-columns:20px minmax(0,1fr) auto;color:var(--kit-muted-foreground)}
-.player-profile-card-characters li>span{grid-column:2}
-.player-profile-card-characters li>strong{color:var(--kit-foreground)}
-.player-profile-card-characters .th09-character-portrait{position:static;width:20px;height:20px;object-fit:contain}
-.player-profile-card-home{
-  position:relative;
-  z-index:1;
-  white-space:nowrap;
-  padding-inline:7px;
+.player-profile-card .player-profile-card-home {
+  align-self:end;
+  margin-bottom:-13px;
+  padding:0 10px;
+  min-height:32px;
   gap:4px;
+  border:0;
+  border-radius:0;
+  white-space:nowrap;
+  color:var(--book-on-press);
+  background:var(--book-press);
+  font:600 13px/1.3 var(--book-serif);
 }
-.player-profile-card-home:not(:hover){
-  color:#fff;
-  text-shadow:0 0 3px rgb(0 0 0 / .85),0 0 8px rgb(0 0 0 / .7);
+.player-profile-card .player-profile-card-home:is(:hover,:focus-visible) {
+  background:color-mix(in srgb,var(--book-press) 80%,#40101d);
+  color:var(--book-on-press);
 }
-.player-profile-card-home svg{width:14px;height:14px}
-.player-profile-card-home:not(:hover) svg{filter:drop-shadow(0 0 2px rgb(0 0 0 / .85))}
-.settings-artwork>.player-profile-card{margin-bottom:10px}
+.player-profile-card-home svg {width:14px;height:14px}
+.player-profile-card-body {padding:0 15px 10px 17px}
+.player-profile-card-scores {
+  padding-top:7px;
+  border-top:1px solid var(--book-rule);
+  font-variant-numeric:tabular-nums;
+}
+.player-profile-card-total,
+.player-profile-card-characters li {
+  display:grid;
+  grid-template-columns:24px minmax(0,1fr) auto;
+  align-items:center;
+  gap:8px;
+  min-height:24px;
+}
+.player-profile-card-total h4 {margin:0;font:600 14px/1.4 var(--book-serif)}
+.player-profile-card-total small {margin-left:4px;color:var(--book-muted);font-size:11px}
+.player-profile-card-total strong {font-size:18px;color:var(--book-active)}
+.player-profile-card-characters {display:grid;margin:4px 0 0;padding:0;list-style:none}
+.player-profile-card-characters li {color:var(--book-muted)}
+.player-profile-card-characters li > span {grid-column:2}
+.player-profile-card-characters li > strong {color:var(--book-ink);font-weight:600}
+.player-profile-card-characters .th09-character-portrait {
+  position:static;
+  justify-self:center;
+  width:20px;
+  height:20px;
+  object-fit:contain;
+}
 .player-card-avatar-button{display:inline-flex;flex:none;border:0;padding:0;border-radius:inherit;background:none;color:inherit;cursor:pointer}
 
 .player-profile-card-avatar-detail{

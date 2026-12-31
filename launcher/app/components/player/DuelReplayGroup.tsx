@@ -1,4 +1,4 @@
-import {accountAssetUrl} from '../../navigation/addresses';
+import {useAccountAssetUrl} from '../../services/account-route';
 import {competitionApi,competitiveGames,competitionCharacterName,type RatedGame} from '../../models/competitive-games';
 import {useEffect, useState, type ReactNode} from 'react';
 import {z} from 'zod';
@@ -7,7 +7,6 @@ import {publicUsername, type WatchMatchReplay} from '../../models/competition-re
 import {accountRequest} from '../../services/account-client';
 import {useAccountSession} from '../../services/account-session';
 import {Button} from '../../ui/button';
-import {AccountAvatar} from '../launcher/AccountAvatar';
 import {ParticipantAvatar} from '../room/ParticipantAvatar';
 import './duel-replay-group.css';
 
@@ -35,6 +34,7 @@ export function DuelReplayGroup({game='th09',username, duelId, count, watch, sum
   game?:RatedGame;username: string; duelId: string; count: number; watch?: WatchMatchReplay;
   summary?: ReactNode; className: string; currentRoundId?: string; disabled?: boolean; open?: boolean;
 }) {
+  const accountAssetUrl = useAccountAssetUrl();
   const {t, locale} = useLocale();
   const {state: account} = useAccountSession();
   const accountLoading = account.status === 'loading';
@@ -75,9 +75,7 @@ export function DuelReplayGroup({game='th09',username, duelId, count, watch, sum
         {competitionCharacterName(game,file.characters[side],t)}
       </span>
       {profile && <ParticipantAvatar className="th09-replay-avatar" data-seat={side} data-self={self || undefined}
-          profile={profile} name={profile.displayName || profile.username} navigateOnClick>
-        <AccountAvatar/>
-      </ParticipantAvatar>}
+          profile={profile} name={profile.displayName || profile.username} navigateOnClick/>}
     </>;
   }
   const content = <>

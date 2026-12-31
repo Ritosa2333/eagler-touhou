@@ -6,6 +6,7 @@ import {Button} from '../../ui/button';
 import {BookThemeToggle} from './BookThemeToggle';
 import {AppLink} from './AppLink';
 import {AccountSignOut} from './AccountMenu';
+import {setFlatCovers, useFlatCovers} from './cover-preference';
 
 export interface LauncherDeveloperSettings {
   diagnosticsEnabled: boolean;
@@ -28,11 +29,19 @@ export function LauncherDeveloperFields({settings}: {settings: LauncherDeveloper
   </>;
 }
 
+export function AppearancePreferences({lessMotion, onToggleMotion}: Pick<LauncherPreferencesProps, 'lessMotion' | 'onToggleMotion'>) {
+  const {t} = useLocale();
+  const flat = useFlatCovers();
+  return <>
+    <SettingsSwitch label={t('library.flatCovers')} checked={flat} onChange={() => setFlatCovers(!flat)}/>
+    <SettingsSwitch label={t('nav.lessMotion')} checked={lessMotion} onChange={onToggleMotion}/>
+  </>;
+}
+
 export function LauncherPreferenceFields({settings}: {settings: LauncherPreferencesProps}) {
   const {t} = useLocale();
   return <>
     <SettingsField label={t('ui.language')}>{settings.languageControl}</SettingsField>
-    <SettingsSwitch label={t('nav.lessMotion')} checked={settings.lessMotion} onChange={settings.onToggleMotion}/>
     <SettingsDisclosure title={t('developer.options')}>
       <LauncherDeveloperFields settings={settings}/>
     </SettingsDisclosure>
@@ -45,8 +54,9 @@ export function LauncherPreferences({settings, profileHref}: {settings: Launcher
     <SettingsDisclosure title={t('launcher.settings')} icon={Settings2}>
       <LauncherPreferenceFields settings={settings}/>
     </SettingsDisclosure>
-    <SettingsDisclosure title={t('launcher.theme')} icon={Palette}>
+    <SettingsDisclosure title={t('nav.appearance')} icon={Palette}>
       <BookThemeToggle row inlineChoices/>
+      <AppearancePreferences lessMotion={settings.lessMotion} onToggleMotion={settings.onToggleMotion}/>
     </SettingsDisclosure>
     {profileHref && <SettingsDisclosure title={t('profile.settings')} icon={ShieldCheck}>
       <Button variant="ghost" size="row" className="settings-navigation-row" render={<AppLink href={profileHref + '#edit'} rememberEntry state={{settingsFromHome: true}}/>}>

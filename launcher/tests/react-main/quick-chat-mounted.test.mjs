@@ -23,6 +23,7 @@ before(async () => {
   work = await mkdtemp(resolve(project, '.cache/quick-chat-mounted-'));
   const contents = `
     export {MultiplayerQuickChat} from './app/components/player/MultiplayerQuickChat.tsx';
+    export {MemoryRouter} from 'react-router';
     export {RoomQuickChat} from './app/components/room/RoomQuickChat.tsx';
     export {PlayerSurface} from './app/components/player/PlayerSurface.tsx';
     export {createMultiplayerQuickChatModel} from './src/launcher/multiplayer-quick-chat-model.mts';
@@ -190,7 +191,7 @@ async function mount(model, { strict = false, dispose, room = false, decisions =
     dispose,
   };
   await act(() =>
-    root.render(strict ? React.createElement(React.StrictMode, null, element) : element),
+    root.render(React.createElement(owner.MemoryRouter, null, strict ? React.createElement(React.StrictMode, null, element) : element)),
   );
 }
 function fixture() {
@@ -255,12 +256,86 @@ test('chat uses and updates the matching participant profile avatar', async () =
   try {await mount(model,{room:true});} finally {owner=original;}
   await act(()=>model.receive(message()));
   const current=context();
-  current.seats[1].profile={username:'marisa',avatar:'1234567890abcdef'};
+  current.seats[1].profile={username:'marisa'};
   await act(()=>model.update(current));
+  assert.ok(query('#mpRoomChat a.chat-avatar img.account-avatar-default'));
+  const uploaded=context();
+  uploaded.seats[1].profile={username:'marisa',avatar:'1234567890abcdef'};
+  await act(()=>model.update(uploaded));
   assert.match(query('#mpRoomChat .chat-avatar img').getAttribute('src'), /\/api\/v1\/profiles\/marisa\/avatar\/1234567890abcdef$/);
   const changed=context(); changed.seats[1].profile={username:'marisa',avatar:'abcdef1234567890'};
   await act(()=>model.update(changed));
   assert.match(query('#mpRoomChat .chat-avatar img').getAttribute('src'), /abcdef1234567890$/);
+  const empty = context();
+  empty.seats[1] = null;
+  await act(()=>model.update(empty));
+  assert.match(query('#mpRoomChat a.chat-avatar').getAttribute('href'), /^\/u\/marisa(?:\?|$)/);
+  assert.match(query('#mpRoomChat .chat-avatar img').getAttribute('src'), /abcdef1234567890$/);
+  const replacement = context();
+  replacement.seats[1].profile = {username:'alice',avatar:'0000000000000000'};
+  await act(()=>model.update(replacement));
+  assert.match(query('#mpRoomChat a.chat-avatar').getAttribute('href'), /^\/u\/marisa(?:\?|$)/);
+});
+test('an anonymous quick chat stays anonymous after the original sender leaves', async () => {
+  const {model}=fixture();
+  const original=owner; owner=ownerAccounts;
+  try {await mount(model,{room:true});} finally {owner=original;}
+  await act(()=>model.receive(message()));
+  const empty=context();
+  empty.seats[1]=null;
+  await act(()=>model.update(empty));
+  await act(()=>model.update(context()));
+  const replacement=context();
+  replacement.seats[1].profile={username:'alice',avatar:'0000000000000000'};
+  await act(()=>model.update(replacement));
+  assert.ok(query('#mpRoomChat .chat-avatar'));
+  assert.equal(env.document.querySelector('#mpRoomChat a.chat-avatar'), null);
+});
+test('the profile card reuses the visible lobby thumbnail while the latest image is loading', async () => {
+  const {model}=fixture();
+  const initial = context();
+  initial.seats[1].profile = {username:'marisa', avatar:'0123456789abcdef'};
+  model.update(initial);
+  const thumbnail = 'data:image/webp;base64,Y2FjaGVk';
+  const key = 'room-avatar-v1:marisa';
+  const storage = env.window.localStorage;
+  storage.setItem(key,JSON.stringify({url:'old',data:thumbnail}));
+  const original = owner;
+  const requests = [];
+  const download = Promise.withResolvers();
+  vi.stubGlobal('localStorage',storage);
+  vi.stubGlobal('Image',class {async decode() {}});
+  vi.stubGlobal('fetch',url => {requests.push(url);return download.promise;});
+  vi.stubGlobal('__roomAccountRequest',async () => null);
+  try {
+    owner=ownerAccounts;
+    await mount(model,{room:true});
+    await act(()=>model.receive(message()));
+    const trigger = query('#mpRoomChat a.chat-avatar');
+    assert.equal(trigger.querySelector('img').getAttribute('src'),thumbnail);
+    await act(()=>trigger.click());
+    const cardSrc = () => query('.player-profile-card-avatar .account-avatar img[src^="data:image/webp"]').getAttribute('src');
+    assert.equal(cardSrc(),thumbnail);
+    assert.match(query('.player-profile-card-home').getAttribute('href'),/^\/u\/marisa/);
+    assert.equal(requests.length,1);
+    assert.match(requests[0],/\/profiles\/marisa\/avatar\/0123456789abcdef$/);
+    await React.act(async () => {
+      download.resolve({ok:true,blob:async()=>new env.window.Blob(['new'],{type:'image/webp'})});
+      await vi.waitFor(()=>assert.equal(JSON.parse(storage.getItem(key)).data,'data:image/webp;base64,bmV3'));
+    });
+    assert.equal(cardSrc(),'data:image/webp;base64,bmV3');
+    assert.equal(trigger.querySelector('img').getAttribute('src'),cardSrc());
+    const newer = context();
+    newer.seats[1].profile = {username:'marisa'};
+    await act(()=>model.update(newer));
+    assert.equal(trigger.querySelector('.participant-avatar-image'), null);
+    assert.ok(trigger.querySelector('img.account-avatar-default'));
+    assert.equal(storage.getItem(key),null);
+  } finally {
+    owner=original;
+    storage.removeItem(key);
+    vi.unstubAllGlobals();
+  }
 });
 test('settlement chat uses a plain bot until the published account is available', async () => {
   const {model}=fixture();
@@ -275,7 +350,7 @@ test('settlement chat uses a plain bot until the published account is available'
   assert.equal(row.querySelector('.chat-avatar, a'),null);
 
   const authorProfile={name:'Ritosa',avatar:'1234567890abcdef'};
-  await act(()=>model.receive({type:'chat-history',room,throughId:0,entries:[],ratings:[{...settlement,authorProfile}]}));
+  await act(()=>model.receive({type:'competition-history',room,ratings:[{...settlement,authorProfile}]}));
   assert.equal(env.document.querySelectorAll('#mpRoomChat .room-chat-entry').length,1);
   for (const view of ['#mpRoomChat','.mp-quick-chat-log']) {
     assert.equal(query(`${view} .chat-role`).textContent,'bot');
@@ -371,7 +446,8 @@ test('guest room UI keeps quick chat and shared history; registered chat can sen
     messageId,authorId,clientId,seat,spectator:seat===-1,name,text});
   await act(()=>model.receive(free(30,'account-2','b',1,'Marisa','Hello room')));
   assert.equal(query('#mpRoomChat .room-chat-message').textContent,'MarisaP2Hello room');
-  assert.equal(query('#mpRoomChat .chat-avatar').textContent,'M');
+  assert.equal(query('#mpRoomChat .chat-avatar').textContent,'');
+  assert.ok(query('#mpRoomChat .chat-avatar .book-navigation-icon'));
   assert.equal(query('.mp-quick-chat-log .room-chat-message').textContent,'MarisaP2Hello room',
     'the gameplay and room views render the same model entry');
   assert.equal(calls.filter(([kind])=>kind==='voice').length,0,'free chat never plays quick-chat voice');

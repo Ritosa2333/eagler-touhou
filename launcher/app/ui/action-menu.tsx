@@ -11,7 +11,7 @@ import {
 } from 'react';
 import { Menu } from '@base-ui/react/menu';
 import { Check } from 'lucide-react';
-import { uiPortalHost } from './portal';
+import { popupPositionMethod, uiPortalHost } from './portal';
 import { cn } from './utils';
 import { usePopupPadding } from './use-popup-padding';
 import { listPopupPanelClass, listPopupItemClass, listPopupIndicatorClass } from './list-popup';
@@ -37,12 +37,13 @@ export function DropdownMenuContent({
     <Menu.Portal data-slot="dropdown-menu-portal" container={container}>
       <Menu.Positioner
         className="ui-positioner"
+        positionMethod={popupPositionMethod(container)}
         side={side}
         align={align}
         sideOffset={sideOffset}
         collisionPadding={collisionPadding}
       >
-        <Menu.Popup data-slot="dropdown-menu-content" className={cn('ui-dropdown-motion', className)} {...props} />
+        <Menu.Popup data-slot="dropdown-menu-content" className={className} {...props} />
       </Menu.Positioner>
     </Menu.Portal>
   );
@@ -141,7 +142,7 @@ export function ActionMenu({
             {...placement}
             container={host}
             collisionPadding={padding}
-            className={cn(variant === 'selection' ? `${listPopupPanelClass} overflow-y-auto` : 'ui-menu', className)}
+            className={cn('ui-dropdown-motion', variant === 'selection' ? `${listPopupPanelClass} overflow-y-auto` : 'ui-menu', className)}
             aria-label={label}
             data-ui-surface={surface}
             finalFocus={restoreFocus}

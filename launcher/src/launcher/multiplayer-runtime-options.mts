@@ -191,7 +191,8 @@ export function buildMultiplayerRuntimeOptions(
   });
   if (loadouts.length !== playerCount) throw new Error('LAN 机体配置数量不足');
 
-  const fixedRollbackTitle = product === multiplayerConfigForProduct('th11mp') || product === multiplayerConfigForProduct('th12mp') || roomProduct === 'th14mp' || roomProduct === 'th17mp';
+  const fixedRollbackTitle = product === multiplayerConfigForProduct('th11mp') ||
+    product === multiplayerConfigForProduct('th12mp') || ['th14mp', 'th16mp', 'th17mp'].includes(roomProduct);
   const th075 = roomProduct === 'th075mp';
   const th15 = roomProduct === 'th15mp';
   const requestedMode = input.adonisMode ?? (roomProduct === 'th11mp' || product.inputTiming?.rollbackDefault === false ? 1 : 0);
@@ -257,7 +258,7 @@ export function buildMultiplayerRuntimeOptions(
     ...(roomProduct === 'th09mp' ? {netplayDisableLocalChargePriority:input.disableLocalChargePriority!==false} : {}),
     ...(roomProduct === 'th01mp' ? {netplayBallCount:input.ballCount ?? 2} : {}),
     ...(roomProduct === 'th03mp' ? {netplayDisableFocus:input.disableFocus!==false,netplayShowHitboxes:input.showHitboxes===true} : roomProduct === 'th02mp' ? {netplayDisableFocus:input.disableFocus===true,netplayRapidFire:input.rapidFire!==false} : {}),
-    ...(roomProduct === 'th02mp' && input.disableCheatMovement ? {netplayDisableCheatMovement:true} : {}),
+    ...(isPc98StockProduct(roomProduct) && input.disableCheatMovement ? {netplayDisableCheatMovement:true} : {}),
     netplayUrl: url.href,
     netplayPlayer: player,
     netplayPlayerCount: playerCount,

@@ -11,8 +11,12 @@ import {normalizeReactMountPath, REACT_APP_SHELL_META, validateReactAppShellDepl
 import {readReactFrontendArtifact, reactDocumentAssetUrl} from '../../lib/react-frontend-artifact.mjs';
 import {writeAppShellRetirementWorker} from '../../lib/app-shell-retirement.mjs';
 import {PRODUCT_GAMES} from '../../src/contracts/product-catalog.mts';
+import {accountRouteManifest} from '../../src/launcher/account-routes.mts';
 
-interface ReactShellGraph {schema: string; mountPath: string; appShell: ReactAppShellDeployment | null; gameIds: string[]; shellFiles: string[]}
+interface ReactShellGraph {
+  schema: string; mountPath: string; appShell: ReactAppShellDeployment | null; gameIds: string[]; shellFiles: string[];
+  accountRoutes: ReturnType<typeof accountRouteManifest>;
+}
 interface BuildOptions {
   clientDirectory: string;
   mountPath: string;
@@ -38,6 +42,7 @@ export async function writeReactAppShellGraph({clientDirectory, mountPath, appSh
   const staticFiles = STATIC_APP_SHELL_FILES.filter(path => !retiredEntryStyles.has(path));
   if (hasUiReviewEntry(manifest)) staticFiles.push(UI_REVIEW_DOCUMENT.file);
   const graph: ReactShellGraph = {schema: 'eagler-touhou/react-app-shell-graph/1', mountPath, appShell,
+    accountRoutes: accountRouteManifest(process.env.VITE_ACCOUNTS_ENABLED === 'false' ? undefined : process.env.VITE_ACCOUNT_DIRECT_ORIGIN),
     gameIds: Object.keys(PRODUCT_GAMES).sort(),
     shellFiles: [...new Set([...staticFiles, ...generatedFiles.filter(path => !isOnDemandFrontendAsset(path))])].sort()};
   await writeFileAtomic(resolve(clientDirectory, '.vite/react-app-shell-graph.json'), JSON.stringify(graph, null, 2) + '\n');

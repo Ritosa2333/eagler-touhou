@@ -77,7 +77,7 @@ try {
   });
   let id = 0;
   async function first(params) {
-    const socket = new WebSocket(`ws://127.0.0.1:${port}/?${params}`, { headers: { 'X-Real-IP': `203.0.113.${++id}`, Origin: 'https://touhou.vip' } });
+    const socket = new WebSocket(`ws://127.0.0.1:${port}/?${params}`, { headers: { 'X-Real-IP': `203.0.113.${++id}`, Origin: 'https://site.example' } });
     sockets.push(socket);
     const timer = setTimeout(() => socket.terminate(), 3000);
     try {

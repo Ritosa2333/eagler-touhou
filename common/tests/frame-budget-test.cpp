@@ -12,6 +12,9 @@ static_assert(FrameBudget::CanStartTick(0, std::numeric_limits<std::uint64_t>::m
 static_assert(FrameBudget::CanStartTick(1, FrameBudget::CatchupBudgetNs - 1));
 static_assert(!FrameBudget::CanStartTick(1, FrameBudget::CatchupBudgetNs));
 static_assert(!FrameBudget::CanStartTick(FrameBudget::MaxCatchupTicks, 0));
+static_assert(FrameBudget::CanStartTick(11, 15'999'999, 2));
+static_assert(!FrameBudget::CanStartTick(12, 0, 2));
+static_assert(!FrameBudget::CanStartTick(1, 16'000'000, 2));
 
 int main()
 {

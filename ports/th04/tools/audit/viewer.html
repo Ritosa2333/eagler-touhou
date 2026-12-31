@@ -1,0 +1,286 @@
+<!doctype html>
+<html lang="zh-CN">
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>TH04 · 逐帧对照</title>
+<style>
+*{box-sizing:border-box}body{background:#101317;color:#e8ecf0;font:14px/1.5 "Segoe UI","Microsoft YaHei",sans-serif;margin:0 auto;padding:22px 3vw 48px;max-width:2080px;--a:#61dfcb;--b:#ffb36e;--line:#343c46}
+header,.row,figcaption,nav{display:flex;align-items:center;gap:12px;flex-wrap:wrap}
+header,figcaption{justify-content:space-between}
+h1{font-size:22px;letter-spacing:.03em;margin:0}b{color:var(--a)}small,.sub{color:#a4afbd;font-size:13px}
+.mono,output,td,button{font-variant-numeric:tabular-nums}output{font:600 22px Consolas,monospace}
+.badge{font-size:12px;color:var(--b);background:#352a20;padding:4px 9px;border-radius:4px}
+main{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:12px;margin:18px 0 12px}
+figure{margin:0;min-width:0;border-radius:7px;overflow:hidden;background:#1a2027;border:1px solid var(--line)}
+figcaption{padding:10px 13px;font-weight:600}figure canvas{display:block;width:100%;aspect-ratio:4/3;background:#050608;image-rendering:pixelated;cursor:zoom-in}
+.raw canvas.screen{aspect-ratio:8/5}
+figure.big{position:fixed;inset:2vh 0;margin:auto;width:min(94vw,116vh);height:max-content;z-index:3;box-shadow:0 0 0 200vw #000e}
+figure.big canvas{cursor:zoom-out}
+button,select,input[type=number]{border:1px solid #414b56;border-radius:5px;background:#20262e;color:inherit;font:inherit;padding:6px 12px;cursor:pointer}
+button:hover,select:hover{border-color:var(--a)}button.primary{background:var(--a);border-color:var(--a);color:#132b2a;font-weight:700;min-width:86px}input{accent-color:var(--a)}input[type=number]{width:84px;cursor:text}nav{gap:8px}nav .right{margin-left:auto}
+#plot{width:100%;height:54px;display:block;cursor:crosshair;margin:8px 0 0;background:#171c22;border-radius:5px}
+#seek{width:100%;margin:0 0 8px;cursor:pointer}#legend{font-size:12px;color:#9aa6b6}
+.panel{border-top:1px solid var(--line);margin-top:16px;padding-top:14px}
+.stats{display:grid;grid-template-columns:repeat(4,1fr);gap:12px;margin:12px 0}
+.stats div{padding:9px 12px;border-left:2px solid var(--line);background:#191e24}
+strong{display:block;font:600 20px/1.6 Consolas,monospace}em{font-style:normal;color:var(--b)}
+table{width:100%;border-collapse:collapse;font-size:13px}td,th{text-align:right;padding:5px 12px;border-bottom:1px solid #252c34}
+th{color:#aab5c4;font-weight:500}td:first-child,th:first-child{text-align:left}tr.warn{background:#31251d;color:#ffc793}
+#tables{display:grid;grid-template-columns:1fr 1fr;gap:20px}p{margin:8px 0}
+@media(max-width:910px){main{grid-template-columns:1fr 1fr}figure:last-child{grid-column:span 2;width:55%;margin:auto}.stats,#tables{grid-template-columns:1fr 1fr}#tables{grid-template-columns:1fr}nav .right{margin-left:0}}
+</style>
+<header><div class="row"><h1><b>TH04</b>　逐帧对照</h1><span id="title" class="sub"></span></div>
+<div class="row"><span class="badge">录像估算对齐</span><label><input id="ratio" type="checkbox"> 原生 640 × 400 比例</label></div></header>
+<main>
+<figure><figcaption>PC-98 原版 <small id="avi"></small></figcaption><canvas class="screen"></canvas></figure>
+<figure><figcaption>Windows 移植版 <small id="win"></small></figcaption><canvas class="screen"></canvas></figure>
+<figure><figcaption><span id="mode">像素差异</span><small id="delta"></small></figcaption><canvas class="screen"></canvas></figure>
+</main>
+<nav>
+<button class="primary" id="play">▶ 播放</button><button id="prev">← 上一帧</button><button id="next">下一帧 →</button>
+<select id="fps" aria-label="播放帧率"><option value="4">4 帧/秒</option><option selected value="12">12 帧/秒</option><option value="24">24 帧/秒</option><option value="56">56 帧/秒</option></select>
+<input id="number" type="number" min="0" aria-label="跳到帧号"><span class="sub" id="total"></span>
+<select class="right" id="layer" aria-label="第三画面"><option value="heat">差异热图</option><option value="dac">按 4 位色阶比较</option><option value="strong">通道差值 &gt; 24</option><option value="binary">所有不同像素</option><option value="overlay">两图叠加</option></select>
+<button id="jump">下一处状态变化</button></nav>
+<canvas id="plot" height="100" width="2000"></canvas>
+<input type="range" min="0" id="seek" aria-label="逐帧时间轴">
+<div class="row" id="legend"><b>▂ 游戏区差异像素占比 · 对数刻度</b><em>▏状态差异（不含分数与候选输入）</em> <span>灰线为采集缺口</span><span>空格播放或暂停 · 方向键逐帧 · 点击画面放大</span></div>
+<div class="stats">
+<div><span id="allLabel">全画面不同像素</span><strong id="all"></strong></div><div><span id="areaLabel">游戏区不同像素</span><strong id="area"></strong></div>
+<div>当前状态字段差异<strong id="count"></strong></div><div>原版逻辑采样覆盖<strong id="coverage"></strong></div>
+</div>
+<div class="row"><b>快速定位</b><nav id="links"></nav></div>
+<section id="inspect" class="panel" hidden>
+<div class="row"><select id="kind" aria-label="对象池"><option>敌弹</option><option>敌人</option><option>火花</option><option>自机弹</option><option>道具</option><option>中 Boss</option><option>自机激光</option></select><span id="bullets"></span><label>槽位 <select id="slot"></select></label><small>按住 Shift 点击画面选取对象 · 坐标与速度为 1/16 像素</small></div>
+<div style="overflow:auto" id="entity"></div></section>
+<section class="panel"><header><div class="row"><b>同帧数据</b><span id="status"></span></div><label><input type="checkbox" id="only"> 只看不同字段</label></header>
+<p class="sub" id="note"></p><div id="tables"></div></section>
+<script src="data.js"></script>
+<script>
+const $=id=>document.getElementById(id), rows=data.rows,N=rows.length, fields=data.fields;
+const ctx=Array.from(document.querySelectorAll('.screen'),c=>{
+ c.width=640;c.height=400;c.onclick=()=>{pause();c.parentNode.classList.toggle('big')};return c.getContext('2d')
+});
+const images=ctx.map(c=>c.createImageData(640,400));
+const changes=rows.map(([,,a,b])=>a?a.flatMap((v,k)=>v!=null&&b[k]!=null&&v!==b[k]?[k]:[]):null);
+const missing=changes.flatMap((v,i)=>v===null?[i]:[]);
+const first=changes.findIndex(v=>v?.some(k=>k<fields.length-2));
+const peak=rows.reduce((j,r,i)=>r[1]>rows[j][1]?i:j,0);
+$('title').textContent=(data.demo?'DEMO '+data.demo:'单关采集')+'　/　STAGE '+data.stage+'　/　'+N.toLocaleString()+' 帧';
+$('note').textContent='原版按外部轮询读取，计分可能晚于采样。原版输入为候选值。画面使用固定 AVI 偏移 +'+data.offset+' 帧，未逐帧寻找最佳匹配。RGB 逐像素比较，无容差和遮罩。缺少逻辑采样的帧为 '+(missing.join('、')||'无')+'。';
+$('total').textContent='/ '+(N-1);
+$('number').max=$('seek').max=N-1;
+$('coverage').textContent=(N-missing.length)+' / '+N;
+const cache=new Map(),loading=new Map();
+function accept(n,block){cache.set(n,block);if(cache.size>6)cache.delete(cache.keys().next().value)}
+function load(n){
+ if(cache.has(n))return Promise.resolve(cache.get(n));
+ if(loading.has(n))return loading.get(n);
+ const job=new Promise((resolve,reject)=>{
+  const s=document.createElement('script');s.src=n+'.js';
+  s.onload=()=>{s.remove();loading.delete(n);resolve(cache.get(n))};
+  s.onerror=()=>{s.remove();loading.delete(n);reject(Error('无法读取 '+n+'.js'))};
+  document.head.append(s)
+ });loading.set(n,job);return job
+}
+async function decode(s){
+ const raw=Uint8Array.fromBase64?Uint8Array.fromBase64(s):Uint8Array.from(atob(s),c=>c.charCodeAt(0));
+ return new Uint8Array(await new Response(new Blob([raw]).stream().pipeThrough(new DecompressionStream('deflate'))).arrayBuffer())
+}
+let current=0,token=0,playing=false,timer;
+function draw(a,b){
+ const [left,right,diff]=images.map(im=>im.data),layer=$('layer').value;
+ let all=0,area=0;
+ for(let i=0,j=0;i<a.length;i+=3,j+=4){
+  let d=0;
+  for(let k=0;k<3;k++){
+   left[j+k]=a[i+k];right[j+k]=b[i+k];
+   d=Math.max(d,Math.abs(a[i+k]-b[i+k]));
+   if(layer==='overlay')diff[j+k]=(a[i+k]+b[i+k])/2
+  }
+  let different=d>0;
+  if(layer==='dac'){
+   const changed=((a[i]^b[i])|(a[i+1]^b[i+1])|(a[i+2]^b[i+2]))&240;
+   diff[j]=diff[j+1]=diff[j+2]=changed?255:0;different=!!changed
+  }
+  if(layer==='strong'){
+   different=d>24;diff[j]=diff[j+1]=diff[j+2]=different?255:0
+  }
+  if(different){
+   all++;const n=j/4,x=n%640;
+   if(n>=16*640&&n<384*640&&x>=32&&x<416)area++
+  }
+  if(layer==='binary')diff[j]=diff[j+1]=diff[j+2]=d?255:0;
+  if(layer==='heat'){
+   diff[j]=d?Math.min(255,60+d*3):0;diff[j+1]=d?Math.max(0,d-50):0;diff[j+2]=d?Math.max(0,115-d):0
+  }
+  left[j+3]=right[j+3]=diff[j+3]=255
+ }
+ ctx.forEach((c,i)=>c.putImageData(images[i],0,0));
+ $('mode').textContent=$('layer').selectedOptions[0].text;
+ const label=layer==='dac'?'4 位':layer==='strong'?'差值 > 24':'RGB';
+ $('allLabel').textContent='全画面不同像素 · '+label;
+ $('areaLabel').textContent='游戏区不同像素 · '+label;
+ return [all,area]
+}
+const objectFlags=[6,8,9,10,11,12,13];
+if(data.exact&&!data.demo){$('kind').add(new Option('Boss'));$('kind').add(new Option('圆环'));objectFlags.push(14,15)}
+if(data.privateFields){
+ for(const name of ['敌方粗激光','追踪十字','安全圈','Boss 私有状态']) $('kind').add(new Option(name));
+ objectFlags.push(16,17,18,19);
+}
+const other=changes.map((v,i)=>objectFlags.some(k=>rows[i][k])||v?.some(k=>k!==2&&k!==3&&k<fields.length-2));
+const p=$('plot').getContext('2d'),base=document.createElement('canvas');
+base.width=2000;base.height=100;
+const g=base.getContext('2d');
+function timeline(){
+ const col=$('layer').value==='dac'&&data.exact?7:1;
+ const max=Math.max(...rows.map(r=>r[col]),1);
+ document.querySelector('#legend b').textContent='▂ 游戏区差异像素占比 · '+(col===7?'4 位色阶':'RGB')+' · 对数刻度';
+ g.clearRect(0,0,2000,100);
+ rows.forEach((r,i)=>{
+ const x=i/N*2000,h=Math.log1p(r[col])/Math.log1p(max)*72;
+ g.fillStyle='#388d84';g.fillRect(x,100-h,1,h);
+ if(other[i]||!changes[i]){g.fillStyle=other[i]?'#ffb36e':'#c6ced8';g.fillRect(x,0,4,100)}
+ });
+}
+if(data.exact)$('layer').value='dac';
+timeline();
+function percent(n,total){return (100*n/total).toFixed(3)+'%'}
+function table(i){
+ const [,,a,b]=rows[i],v=changes[i];
+ const keys=fields.map((_,k)=>k).filter(k=>!$('only').checked||v?.includes(k));
+ const line=(name,x,y,flag)=>'<tr class="'+(flag?'warn':'')+'"><td>'+name+'</td><td>'+(x??'—')+'</td><td>'+(y??'—')+'</td></tr>';
+ let html='';
+ const total=s=>s?.[2]!=null&&s[3]!=null?s[2]+10*s[3]:null;
+ for(let col=0;col<2;col++){
+  let body=keys.filter(k=>(k<Math.ceil(fields.length/2))===(col===0)).map(k=>line(fields[k],a?.[k],b[k],v?.includes(k))).join('');
+  if(!col&&!$('only').checked)body+=line('合计分数',total(a),total(b),a&&total(a)!==total(b));
+  if(body)html+='<table><thead><tr><th>字段</th><th>PC-98</th><th>Windows</th></tr></thead><tbody>'+body+'</tbody></table>'
+ }
+ $('tables').innerHTML=html||'<p>'+(a?'没有不同字段':'缺少原版采样')+'</p>';
+ const checked=b.filter((x,k)=>x!=null&&a?.[k]!=null).length;
+ $('count').textContent=a?v.length+' / '+checked:'未采到';
+ const lag=v?.includes(2)&&i>0&&a[2]===rows[i-1][3][2]&&total(a)===total(b);
+ $('status').textContent=!a?'原版缺帧，未补值':lag?'合计分数相同，原版显示分数与 Windows 上一帧相同':v.length?'高亮为原始读数差异':'已采字段相同';
+}
+async function show(i){
+ const id=++token;
+ i=Math.min(N-1,Math.max(0,Math.round(i)));
+ const n=Math.floor(i/16);
+ try{
+  const block=await load(n);
+  if(id!==token)return;
+  const pair=await Promise.all(block[i%16].slice(0,2).map(decode));
+  if(id!==token)return;
+  const [all,area]=draw(...pair);current=i;
+  $('avi').textContent=data.exact?'帧 #'+i:'AVI #'+(i+data.offset);
+  if(data.exact) updateObjects(block[i%16]);
+  $('win').textContent='帧 #'+i;
+  $('number').value=$('seek').value=i;
+  $('delta').textContent=all.toLocaleString()+' px';
+  $('all').textContent=percent(all,256000);
+  $('area').textContent=percent(area,384*368);
+  p.clearRect(0,0,2000,100);p.drawImage(base,0,0);p.fillStyle='white';p.fillRect(i/N*2000,0,3,100);
+  table(i);
+ }catch(err){pause();$('status').textContent='读取失败，请用新版 Chrome 或 Edge 打开完整目录。'+err}
+}
+function pause(){playing=false;clearTimeout(timer);$('play').textContent='▶ 播放'}
+function go(i){pause();show(i)}
+async function tick(){
+ const start=performance.now();await show(current+1);
+ if(current===N-1)pause();
+ if(playing)timer=setTimeout(tick,Math.max(0,1000/+$('fps').value-(performance.now()-start)))
+}
+$('play').onclick=()=>{
+ if(playing)return pause();
+ if(current===N-1)current=-1;
+ playing=true;$('play').textContent='Ⅱ 暂停';tick()
+};
+$('prev').onclick=()=>go(current-1);$('next').onclick=()=>go(current+1);
+$('ratio').onchange=e=>document.body.classList.toggle('raw',e.target.checked);
+$('number').onchange=e=>go(+e.target.value);
+$('seek').oninput=e=>go(+e.target.value);
+$('plot').onclick=e=>go(e.offsetX/$('plot').clientWidth*N);
+$('layer').onchange=()=>{timeline();go(current)};$('only').onchange=()=>table(current);
+$('jump').onclick=()=>{
+ for(let d=1;d<=N;d++){
+  const i=(current+d)%N;
+  if(objectFlags.some(k=>rows[i][k]!==rows[(i+N-1)%N][k])||String(changes[i])!==String(changes[(i+N-1)%N]))return go(i)
+ }
+};
+for(const [name,i] of [['首个状态差异',first],['首个输入差异',changes.findIndex(v=>v?.some(k=>k>=fields.length-2))],['其他状态差异',other.indexOf(true)],...objectFlags.map((k,j)=>[$('kind').options[j].text+'差异',rows.findIndex(r=>r[k])]),['RGB 游戏区峰值',peak],['4 位色阶差异峰值',data.exact?rows.reduce((j,r,i)=>r[7]>rows[j][7]?i:j,0):-1],['原版缺帧',missing.at(-1)]]){
+ if(i==null||i<0)continue;
+ const button=document.createElement('button');button.textContent=name+' · '+i;button.onclick=()=>go(i);$('links').append(button)
+}
+document.addEventListener('keydown',e=>{
+ if(e.key==='Escape')return document.querySelector('figure.big')?.classList.remove('big');
+ if(['INPUT','SELECT'].includes(e.target.tagName)&&e.target.id!=='seek')return;
+ if(!['ArrowLeft','ArrowRight',' '].includes(e.key))return;
+ e.preventDefault();
+ if(e.key===' ')$('play').click();else go(current+(e.key==='ArrowLeft'?-1:1))
+});
+let pools=[],lastBlock,initialSlot;
+const target=location.hash.match(/^#(\d+)(?:,(\d+),(\d+))?$/);
+if(data.exact&&target?.[2]&&+target[2]<$('kind').length){
+ $('kind').selectedIndex=+target[2];initialSlot=+target[3]
+}
+const motion=['X','Y','速度 X','速度 Y'];
+const common=['槽位','标志','计时',...motion];
+const labels=[
+ [...common,'速率','角度','生成','移动','图案'],
+ [...common,'HP','指令帧','循环','自动射击计时'],common,
+ [...common,'图案','伤害'],['槽位','标志',...motion,'种类','图案','回收'],
+ ['槽位','阶段','阶段帧',...motion,'HP'],['槽位','样式','持续时间','X','Y','周期'],
+ ['槽位','阶段','阶段帧',...motion,'HP','图案','阶段阈值'],['槽位','标志','帧龄','X','Y','半径 · px','增量 · px']
+];
+if(data.privateFields)labels.push(
+ ['槽位','标志','X','Y','计时','预警帧','保持帧','外缘色','最大半径','半径','半径增量'],
+ ['槽位','标志','角度','X','Y','帧龄','HP'],
+ ['槽位','标志','X','Y','收缩帧','半径','环距','颜色'],
+ ['槽位',...data.privateFields]
+);
+const kind=()=>$('kind').selectedIndex;
+$('kind').onchange=()=>{pause();if(lastBlock)updateObjects(lastBlock)};
+function updateObjects(block){
+ lastBlock=block;
+ const offset=2+2*kind();
+ const a=block[offset],b=block[offset+1]??a;
+ pools=[a,b].map(pool=>new Map(pool.map(t=>[t[0],t])));
+ const keys=[...new Set([...pools[0].keys(),...pools[1].keys()])].sort((a,b)=>a-b);
+ const different=keys.filter(k=>String(pools[0].get(k))!==String(pools[1].get(k)));
+ $('bullets').textContent='原版 '+a.length+'　Windows '+b.length+'　差异 '+different.length+' 个槽位　·　游戏区 4 位色阶差异 '+rows[current][7].toLocaleString()+' px';
+ const selected=initialSlot??+$('slot').value;initialSlot=undefined;
+ $('slot').innerHTML=keys.map(k=>'<option value="'+k+'">'+k+(different.includes(k)?' *':'')+'</option>').join('');
+ if(keys.length)$('slot').value=keys.includes(selected)?selected:(different[0]??keys[0]);
+ renderObject()
+}
+function renderObject(){
+ if(!$('slot').options.length){$('entity').innerHTML='';return}
+ const [a,b]=pools.map(p=>p.get(+$('slot').value));
+ $('entity').innerHTML='<table><tr><th>来源</th>'+labels[kind()].map(k=>'<th>'+k+'</th>').join('')+'</tr>'+
+ [a,b].map((obj,i)=>'<tr><td>'+(i?'Windows':'PC-98')+'</td>'+(a??b).map((_,k)=>'<td style="color:'+(a?.[k]===b?.[k]?'inherit':'var(--b)')+'">'+(obj?.[k]??'—')+'</td>').join('')+'</tr>').join('')+'</table>'
+}
+if(data.exact){
+ document.querySelector('.badge').textContent='指令采样 · 翻页后首个完成画面';
+ $('note').textContent=(data.demo?'原版在 DemoPlay 后读取输入':'原版在主循环读键后注入脚本输入')+'，计分返回后读取状态。当前帧统计随比较模式切换，叠加图按 RGB 计数。时间轴标明统计口径。';
+ $('inspect').hidden=false;$('slot').onchange=renderObject;
+ ctx.forEach((c,i)=>c.canvas.addEventListener('click',e=>{
+  if(!e.shiftKey)return;
+  pause();e.stopImmediatePropagation();
+  const x=e.offsetX*640/c.canvas.clientWidth-32,y=e.offsetY*400/c.canvas.clientHeight-16;
+  let best=13,slot=null;
+  for(const [k,t] of pools[i===1?1:0]??[]){
+   const col=labels[kind()].indexOf('X');
+   if(col<0)continue;
+   const scale=kind()===11?1:16;
+   const d=Math.hypot(t[col]/scale-x,t[col+1]/scale-y);
+   if(d<best){best=d;slot=k}
+  }
+  if(slot!==null){$('slot').value=slot;renderObject()}
+  else $('entity').textContent='附近没有记录到这类对象。'
+ },true))
+}
+go(target?+target[1]:other.indexOf(true)>=0?other.indexOf(true):peak)
+</script>
+</html>

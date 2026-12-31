@@ -190,7 +190,10 @@ export function gameRuntimeOptions(input: GamePreparationInput, language: string
       ...(game === 'th128' && language !== 'lang_en' && !isMultiplayer && productFeatureAvailable(game, 'thprac', features)
         ? {thpracLocale: settings.context.uiLocale} : {}),
     ...('renderScales' in product && options.renderScale != null ? {renderScale: options.renderScale} : {}),
-    ...(input.productId === 'th075mp' && options.th075NativeResolution ? {renderScale: 1 as const} : {}),
+    ...(input.productId === 'th075mp' ? {
+      th075RecoveryMarkers: options.th075RecoveryMarkers,
+      ...(options.th075NativeResolution ? {renderScale: 1 as const} : {}),
+    } : {}),
     ...(isMultiplayer ? {multiplayerLocalPlayerVisibility: options.multiplayerLocalPlayerVisibility,
       ...(multiplayer?.kind === 'replay' ? {replayViewer: true} : {}),
       ...(multiplayer?.kind === 'preflight' && 'multiplayer' in product && 'preflightWithoutRoom' in product.multiplayer ? {multiplayerPreflight: true} : {}),

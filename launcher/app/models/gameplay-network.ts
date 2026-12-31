@@ -162,6 +162,7 @@ export function createGameplayNetwork(options: GameplayNetworkOptions) {
         // An open spectator socket alone does not mean there's a world on
         // screen. TH14 and TH075 also present while catching up to live input.
         const restoreReady = !net?.spectator || current.game === 'th09' ||
+          (current.game === 'th16' && state.product === 'th16mp' && current.firstFrame) ||
           (() => {
             const playback = parseSpectatorPlayback(current.runtimeInfo?.spectatorPlayback);
             if (!playback) return false;

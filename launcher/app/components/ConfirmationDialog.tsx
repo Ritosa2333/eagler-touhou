@@ -7,7 +7,7 @@ import { closeMainSelectMenus } from './launcher/MainSelect';
 import type { DecisionInput, DecisionComparison } from '../models/decisions';
 import { animateSurface, type SurfaceAnimation } from '../ui/surface-motion';
 
-const decisionActionClass = 'h-auto min-h-9 whitespace-normal px-3 py-1.5 pointer-coarse:min-h-11 max-[780px]:min-h-11';
+const decisionActionClass = 'h-auto min-h-9 whitespace-normal px-3 py-1.5';
 
 /** Main's decision-dialog structure, focus and discard/cancel behavior. No history owner. */
 export function ConfirmationDialog({

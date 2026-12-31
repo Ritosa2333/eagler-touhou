@@ -171,7 +171,8 @@ test('saves default view and visibility and previews two duel rows across dates'
   };
   const duels = [0,1,1,1,2,2].map((day,index)=>({
     duelId:`00000000-0000-4000-8000-${String(index).padStart(12,'0')}`,
-    playedAt:Date.UTC(2026,10,10-day,12),wins:1,losses:0,durationFrames:null,opponent:null,
+    playedAt:Date.UTC(2026,10,10-day,12),wins:1,losses:0,durationFrames:null,
+    opponent:index===0?{username:'alice',displayName:'Alice',countryCode:'CN',regionCode:'hk'}:null,
   }));
   globalThis.__profileAccountRequest = async (path,body,options) => {
     if(path==='v1/profiles/player/th09-duels')return {summary:{games:6,wins:6},durationFrames:null,duels};
@@ -185,6 +186,9 @@ test('saves default view and visibility and previews two duel rows across dates'
     await waitForProfile(()=>sectionOrder().length===1&&!!resizeDuels);
     assert.deepEqual(sectionOrder(),['profile-versus']);
     assert.equal(duelItems(),2);
+    const opponentFlag=env.document.querySelector('.profile-th09-history .country-flag');
+    assert.equal(opponentFlag.dataset.region,'HK');
+    assert.match(opponentFlag.parentElement.textContent,/Hong Kong/);
     await React.act(async()=>resizeDuels(720));
     assert.equal(duelItems(),3,'a short date group still uses a whole row');
     await React.act(async()=>env.document.querySelector('.profile-th09-duels button[aria-expanded]').click());
@@ -213,7 +217,8 @@ test('profile overview and game data are visible without section navigation',asy
   assert.equal(env.document.querySelector('.profile-section-nav'),null);
   assert.equal(env.document.querySelector('.profile-aside .profile-bio').textContent,'Profile text');
   assert.equal(env.document.querySelectorAll('.player-profile .profile-bio').length,1);
-  assert.equal(env.document.querySelector('.profile-country').textContent,'China');
+  assert.equal(env.document.querySelector('.profile-country').textContent,'Taiwan');
+  assert.equal(env.document.querySelector('.profile-country .country-flag').dataset.region,'TW');
   assert.equal(env.document.querySelector('.profile-country').getAttribute('lang'),'en');
   const followers='.profile-social-counts a[href*="social=followers"]';
   await waitForProfile(()=>!!env.document.querySelector(followers));

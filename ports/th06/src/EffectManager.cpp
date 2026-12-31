@@ -15,6 +15,7 @@
 #endif
 
 #ifdef TH_ENABLE_MULTIPLAYER_GAMEPLAY
+#include "Player.hpp"
 #include "multiplayer/GameplaySession.hpp"
 #endif
 
@@ -206,7 +207,8 @@ i32 EffectManager::EffectCallbackAttractSlow(Effect *effect)
     return EFFECT_CALLBACK_RESULT_DONE;
 }
 
-Effect *EffectManager::SpawnParticles(i32 effectIdx, const ZunVec3 *pos, i32 count, ZunColor color, [[maybe_unused]] u8 missOwner)
+Effect *EffectManager::SpawnParticles(i32 effectIdx, const ZunVec3 *pos, i32 count, ZunColor color,
+                                      [[maybe_unused]] const Player *owner)
 {
     i32 idx;
     Effect *effect;
@@ -246,7 +248,7 @@ Effect *EffectManager::SpawnParticles(i32 effectIdx, const ZunVec3 *pos, i32 cou
         effect->inUseFlag = 1;
         effect->effectId = effectIdx;
 #ifdef TH_ENABLE_MULTIPLAYER_GAMEPLAY
-        effect->missOwner = missOwner;
+        effect->playerSlotPlusOne = owner && MultiplayerGameplay::IsMultiplayer() ? owner->initParam + 1 : 0;
 #endif
 #ifdef TH_ENABLE_NETPLAY
         effect->missConfirmation = Netplay::SideEffects::CurrentMissFrameTag();
@@ -337,8 +339,13 @@ ChainCallbackResult EffectManager::OnDraw(EffectManager *mgr)
 #ifdef TH_ENABLE_MULTIPLAYER_GAMEPLAY
         const ZunColor color = effect->vm.color;
         const ZunColor prevColor = effect->vm.prevColor;
-        if (effect->missOwner && MultiplayerGameplay::IsMultiplayer() &&
-            !MultiplayerGameplay::GetState().spectator && effect->missOwner != MultiplayerGameplay::GetLocalPlayerSlot() + 1)
+        if (effect->playerSlotPlusOne && effect->effectId == PARTICLE_EFFECT_UNK_5)
+        {
+            ApplyPlayerShotOpacity(effect->vm, GetPlayerByIdConst(effect->playerSlotPlusOne - 1));
+        }
+        else if (effect->playerSlotPlusOne && MultiplayerGameplay::IsMultiplayer() &&
+                 !MultiplayerGameplay::GetState().spectator &&
+                 effect->playerSlotPlusOne != MultiplayerGameplay::GetLocalPlayerSlot() + 1)
         {
             effect->vm.color = COLOR_SET_ALPHA3(color, (COLOR_ALPHA(color) / 4));
             effect->vm.prevColor = COLOR_SET_ALPHA3(prevColor, (COLOR_ALPHA(prevColor) / 4));

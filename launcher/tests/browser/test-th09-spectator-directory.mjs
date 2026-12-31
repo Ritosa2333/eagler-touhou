@@ -30,7 +30,9 @@ async function enter(row,mode,code){
     const room=p.locator(`.lobby-room-row[data-key="th09mp-${code}"]`);await room.waitFor();
     assert.equal(await room.locator('.lobby-room-state').getAttribute('data-state'),'playing');
     const button=room.locator('.lobby-join');assert.equal(await button.isEnabled(),true);
-    assert.match(await button.innerText(),/Spectate|加入旁观/);
+    assert.equal(await button.getAttribute('data-entry'),'spectate');
+    assert.match(await button.innerText(),/^(Spectate|旁观|観戦)$/);
+    assert.match(await button.getAttribute('aria-label'),/^(Spectate|加入旁观|観戦) /);
     await p.screenshot({path:resolve(out,row.role+'-directory-entry.png')});await button.click();
     await p.locator('#mpRoomCode').waitFor();assert.equal((await p.locator('#mpRoomCode').innerText()).trim(),code);
     report.checks.playingListEntries=(report.checks.playingListEntries||0)+1;

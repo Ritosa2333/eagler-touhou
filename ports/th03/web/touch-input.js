@@ -3,7 +3,7 @@
 export const ALWAYS_POINT=2**42;
 // Remove only the local display preference; preserve gesture boundary bits.
 export const withoutPoint=value=>value-Math.floor(value/ALWAYS_POINT)%2*ALWAYS_POINT;
-export const MAX_INPUT=2**45-1;
+export {MAX_INPUT} from './native-replay.mjs';
 export const TOUCH_BEGIN=2**44;
 export function packTouch(buttons,{x=0,y=0,active=false,unlimited=false,alwaysPoint=false,begin=false}={}){
   const axis=v=>Math.max(-8192,Math.min(8191,Math.round(v)))&16383;

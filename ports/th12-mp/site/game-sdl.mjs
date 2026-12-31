@@ -64,9 +64,11 @@ function vk(code){
   if(/^F(?:[1-9]|1[0-2])$/.test(code))return 111+Number(code.slice(1));
   return ({ArrowLeft:37,ArrowUp:38,ArrowRight:39,ArrowDown:40,Enter:13,Escape:27,Tab:9,Backspace:8,Space:32,Delete:46,Insert:45,Home:36,End:35,PageUp:33,PageDown:34,Minus:189,Period:190,NumpadSubtract:109,NumpadDecimal:110,ShiftLeft:16,ShiftRight:16,ControlLeft:17,ControlRight:17})[code]??0;
 }
-function key(code,down,source='host'){
+function key(code,down,source='host',repeat=false){
   const n=vk(code);if(!n)return;
-  const id=source+':'+code;if(down)keys.set(id,n);else keys.delete(id);
+  const id=source+':'+code;
+  if(down&&repeat&&!keys.has(id))return;
+  if(down)keys.set(id,n);else keys.delete(id);
   const held=[...keys.values()].includes(n);core?._th12_host_key(n,Number(held));
 }
 function clearKeyboard(){const codes=new Set(keys.values());keys.clear();input.clear();for(const code of codes)core?._th12_host_key(code,0);core?._th12_host_clear(0);}
@@ -276,7 +278,7 @@ async function bootstrap(){
     document.documentElement.dataset.managed='true';
     const boundaryStore={list:()=>store.list(),read:path=>store.read(path),sync:()=>store.sync(),write:writeSave,remove:async path=>{await store.remove(path);if(core?.FS.analyzePath(path).exists)core.FS.unlink(path);oldFiles.delete(path);}};
     emit=installManagedShell({store:boundaryStore,running:()=>launched||launching,replayViewer:()=>!!options.replayViewer,configure,resources:installResources,launch,playback,prepareRoom,returnRoom,spectatorPlayback:message=>multiplayer.spectatorCommand(message),validateReplay:async bytes=>{await initializeNative();return multiplayer.inspect(bytes);},
-      key:(code,down,message)=>{if(!input.key(message,down,message.inputSource==='physical'?'physical':'virtual',key))key(keyboardCode(message),down);},
+      key:(code,down,message)=>{if(!input.key(message,down,message.inputSource==='physical'?'physical':'virtual',key))key(keyboardCode(message),down,'host',message.repeat);},
       clearKeyboard,cancelTouch,touch:message=>{touch.controls(message,state);core?._th12_host_mobile(Number(!!message.thpracMobilePanelsEnabled),Number(!!message.thpracMobilePanelsVisible));},pointer:message=>pointer(hostedPointer(message,true)),practicePointer:message=>practicePointer(hostedPointer({...message,pointerType:message.pointerType??'mouse'},false)),sync:syncRuntime},window,{announceReady:false});
     await assets.prepare();emit.ready();
   }else{
@@ -286,7 +288,7 @@ async function bootstrap(){
 }
 for(const type of ['keydown','keyup'])window.addEventListener(type,event=>{
   if(type==='keydown'&&(event.altKey||event.metaKey))return;
-  if(!input.key(event,type==='keydown','physical',key))key(keyboardCode(event),type==='keydown',assets.managed?'host':'physical');
+  if(!input.key(event,type==='keydown','physical',key))key(keyboardCode(event),type==='keydown',assets.managed?'host':'physical',event.repeat);
   if(vk(keyboardCode(event)))event.preventDefault();
 });
 window.addEventListener('blur',()=>{clearKeyboard();cancelTouch();});

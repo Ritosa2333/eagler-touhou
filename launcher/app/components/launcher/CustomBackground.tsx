@@ -1,4 +1,4 @@
-import {useEffect, useId, useRef, useState, type PointerEvent} from 'react';
+import {useEffect, useId, useRef, useState, type PointerEvent, type ReactNode, type RefObject} from 'react';
 import {Dialog, DialogContent, DialogTitle} from '../../ui/dialog';
 import {Button} from '../../ui/button';
 import {ChoiceGroup, ChoiceItem} from '../../ui/choice-group';
@@ -92,11 +92,11 @@ export function BaseThemeChoices({dark,onThemeChange}:{dark:boolean;onThemeChang
   </SettingsField>;
 }
 
-export function BackgroundSettings({open,onOpenChange,dark,onThemeChange,surfaces=backgroundSurfaces,showBase=true}: {
+export function BackgroundSettings({open,onOpenChange,dark,onThemeChange,surfaces=backgroundSurfaces,showBase=true,children,originRef}: {
   open:boolean;onOpenChange(open:boolean):void;dark:boolean;onThemeChange(value:'light'|'dark'):void;
-  surfaces?:readonly BackgroundSurface[]; showBase?:boolean;
+  surfaces?:readonly BackgroundSurface[]; showBase?:boolean; children?:ReactNode; originRef?:RefObject<HTMLElement|null>;
 }) {
-  const {locale}=useLocale(), labels=text[locale] ?? text.en, input=useRef<HTMLInputElement>(null);
+  const {locale,t}=useLocale(), labels=text[locale] ?? text.en, input=useRef<HTMLInputElement>(null);
   const dialog=useRef<HTMLDivElement>(null);
   const drag=useRef<{pointerId:number; x:number; y:number; left:number; top:number; offsetX:number; offsetY:number} | null>(null);
   const [offset,setOffset]=useState({x:0,y:0});
@@ -128,11 +128,12 @@ export function BackgroundSettings({open,onOpenChange,dark,onThemeChange,surface
       onValueChange={value=>setValue(key,value)}/>
   </div>;
   return <Dialog open={open} onOpenChange={onOpenChange}>
-    <DialogContent ref={dialog} className="custom-background-dialog" overlayClassName="custom-background-overlay" aria-describedby={undefined} style={{translate:`${offset.x}px ${offset.y}px`}}>
+    <DialogContent ref={dialog} originRef={originRef} className="custom-background-dialog" overlayClassName="custom-background-overlay" aria-describedby={undefined} style={{translate:`${offset.x}px ${offset.y}px`}}>
       <div className="custom-background-drag-handle" onPointerDown={startDrag} onPointerMove={moveDrag} onPointerUp={endDrag} onPointerCancel={endDrag} onLostPointerCapture={endDrag}>
-        <DialogTitle>{labels.title}</DialogTitle>
+        <DialogTitle>{children ? t('nav.appearance') : showBase ? labels.title : t('nav.themeBackground')}</DialogTitle>
       </div>
       {showBase && <BaseThemeChoices dark={dark} onThemeChange={onThemeChange}/>}
+      {children}
       <h3>{labels.background}</h3>
       <fieldset className="background-presets" aria-label={labels.presets}>
         {backgroundModes.filter(preset=>preset!=='image'||hasImage).map(preset=><button type="button" key={preset} className="background-preset"

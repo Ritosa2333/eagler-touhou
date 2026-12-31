@@ -6,7 +6,7 @@ namespace th15::sdl {
 void ApplicationState::practice_overlay_state(i32 state){
  if(!practice.enabled)return;
  if(state==1){practice.menu=true;practice.accepted=practice.cancelled=false;practice.active=false;practice.run.reset();}
- else if(state==3){practice.menu=false;practice.active=practice.configured.mode==1;practice.run=practice.configured;practice.replay=false;practice.misses=practice.bombs=0;practice.ab_result_frames=0;}
+ else if(state==3){practice.menu=false;practice.active=practice.configured.mode==1;practice.run=practice.configured;practice.replay=false;practice.ab_result_frames=0;}
  else if(state==4){practice.clear_run();}
 }
 i32 ApplicationState::practice_overlay_action(i32& stage){

@@ -61,8 +61,12 @@ void Game::multiplayer_room(){
 }
 void Game::multiplayer_frame(const PadSample& pad,u32 ticks,double now){
     using namespace th12::multiplayer;
-    const u32 ui=(map_buttons(pad)|pad.keyboard|pad.pressed);
+    const u32 buttons=map_buttons(pad)|pad.keyboard|pad.pressed;
+    const auto& network=th12::multiplayer::session.network;
     for(u32 n=0;n<ticks&&mp_playing&&!mp_result&&phase==Phase::Menu;++n){
+        if(paused||th12::dialogue||finished||network.ReadOnly()||!network.CanStart())pending_bomb=0;
+        const auto capture=network.CaptureFrame();
+        const u32 ui=buttons|pending_bomb;
         const auto before_frame=th12::frame;const auto before_stage=th12::stageNumber;
         const auto before_restores=th12::multiplayer::session.restores();
         int playback_audio=0;
@@ -75,11 +79,11 @@ void Game::multiplayer_frame(const PadSample& pad,u32 ticks,double now){
         for(const auto& event:th12::multiplayer::session.audio())audio.effect(event.id,event.pan,event.stop);
         th12::multiplayer::session.clearAudio();
 #endif
+        if(network.CaptureFrame()!=capture)pending_bomb=0;
         if(!mp_playing||mp_result||phase!=Phase::Menu)break;
         if(session){session->stage=th12::stageNumber;session->hud_age=int(th12::frame);session->cursor=th12::multiplayer::session.network.NextFrame();}
         if(th12::multiplayer::session.restores()!=mp_restores){mp_restores=th12::multiplayer::session.restores();scene->reset_motion();}
         const auto serial=th12_music_serial();if(session&&serial!=session->music_serial){session->music_serial=serial;audio.play_music(th12_music_track());}
-        const auto& network=th12::multiplayer::session.network;
         if(network.Spectator()){
             const auto& playback=network.StagePlayback();
             if(!playback.Ready()||playback.Seeking())playback_audio=2;

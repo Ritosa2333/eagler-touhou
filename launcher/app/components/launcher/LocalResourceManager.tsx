@@ -1,6 +1,6 @@
-import {useCallback,useEffect,useState} from 'react';
+import {useCallback,useEffect,useLayoutEffect,useRef,useState} from 'react';
 import {Download,FileCog,FolderOpen,PackageOpen,Trash2,Upload} from 'lucide-react';
-import {Dialog,DialogContent,DialogDescription,DialogTitle,DialogHeading} from '../../ui/dialog';
+import {Dialog,DialogContent,DialogDescription,DialogTitle} from '../../ui/dialog';
 import {Button} from '../../ui/controls';
 import {useLocale} from '../../i18n';
 import {PRODUCT_GAMES} from '../../../src/contracts/product-catalog.mts';
@@ -13,7 +13,7 @@ import {preparationErrorText} from '../../services/package-acquisition';
 import {useSurfaceLayerState} from '../../navigation/surface-layer';
 import './local-resource-manager.css';
 
-export function LocalResourceManager({session,job,onClose}:{session:BrowserSession;job:GameDownload;onClose():void}) {
+export function LocalResourceManager({session,job}: {session: BrowserSession; job: GameDownload}) {
   const {t}=useLocale();
   const storage=PRODUCT_GAMES[job.game].storage;
   const scoreReadOnly='scoreReadOnly' in storage && storage.scoreReadOnly;
@@ -29,28 +29,45 @@ export function LocalResourceManager({session,job,onClose}:{session:BrowserSessi
     }catch(error){setError(preparationErrorText(error));}finally{setBusy(false);}
   },[session,job.game]);
   useEffect(()=>{if(page==='files')void fileAction('list');},[page,fileAction]);
-  if(page==='game')return <GameInstallDialog session={session} job={job} management onBack={()=>setPage('home')} onClose={onClose}/>;
-  return <Dialog open onOpenChange={open=>{if(!open&&!busy)onClose();}}>
-    <DialogContent className="local-resource-manager" showClose={!busy} finalFocus={() => document.getElementById('gamePackageImport')}>
-      {page==='home'?<DialogTitle>{t('localResources.title')}</DialogTitle>:<DialogHeading disabled={busy} onBack={()=>setPage('home')} backLabel={t('localResources.title')}>{t('localResources.files')}</DialogHeading>}
+  const origin=useRef<HTMLButtonElement|null>(null);
+  const [gameMounted,setGameMounted]=useState(false);
+  useLayoutEffect(()=>{
+    if(page==='game')setGameMounted(true);
+    if(page==='home' && !gameMounted)origin.current?.focus({preventScroll:true});
+  },[page,gameMounted]);
+  const home=()=>setPage('home');
+  const menu=<SettingsGroup>
+    <Button variant="quiet" className="settings-navigation-row" onClick={event=>{origin.current=event.currentTarget;setPage('game');}}>
+      <SettingsRowContent icon={<PackageOpen aria-hidden="true"/>}>{t('localResources.game')}</SettingsRowContent>
+    </Button>
+    <Button variant="quiet" className="settings-navigation-row" onClick={event=>{origin.current=event.currentTarget;setPage('files');}}>
+      <SettingsRowContent icon={<FileCog aria-hidden="true"/>}>{t('localResources.files')}</SettingsRowContent>
+    </Button>
+  </SettingsGroup>;
+  return <>
+    <div className="local-resource-home">{menu}</div>
+    {page==='game'||gameMounted?<GameInstallDialog session={session} job={job} management originRef={origin}
+      dismiss={page!=='game'} onClose={()=>{setGameMounted(false);if(page==='game')home();}}/>
+    : page==='files' && <Dialog open onOpenChange={open=>{if(!open&&!busy)home();}}>
+    <DialogContent className="local-resource-manager" showClose={!busy} originRef={origin}
+      finalFocus={() => origin.current}>
+      <DialogTitle>{t('localResources.files')}</DialogTitle>
       <DialogDescription className="sr-only">{t('localResources.title')}</DialogDescription>
-      {page==='home'?<SettingsGroup>
-        <Button variant="quiet" className="settings-navigation-row" onClick={()=>setPage('game')}><SettingsRowContent icon={<PackageOpen aria-hidden="true"/>}>{t('localResources.game')}</SettingsRowContent></Button>
-        <Button variant="quiet" className="settings-navigation-row" onClick={()=>setPage('files')}><SettingsRowContent icon={<FileCog aria-hidden="true"/>}>{t('localResources.files')}</SettingsRowContent></Button>
-      </SettingsGroup>:<>
-        {busy && <p role="status">{t('player.loading')}</p>}
-        {error && <p role="alert">{error}</p>}
-        {!busy && !files.length && !error && <p>{t('localResources.empty')}</p>}
-        <ul className="local-file-list">{files.map(file=><li key={file.path}>
-          <FolderOpen aria-hidden="true"/><span>{file.path}<small>{(file.size/1024).toFixed(1)} KiB</small></span>
-          <Button variant="icon" disabled={busy} aria-label={`${t('action.download')} ${file.path}`} onClick={()=>{void fileAction('download',file.path);}}><Download aria-hidden="true"/></Button>
-          {(!scoreReadOnly || file.path!==storage.scoreFile) && <Button variant="icon" disabled={busy} aria-label={`${t('action.delete')} ${file.path}`} onClick={()=>setPendingAction(`delete:${file.path}`)}><Trash2 aria-hidden="true"/></Button>}
-        </li>)}</ul>
-        {(!scoreReadOnly || storage.configFiles.length>0) && <footer><Button disabled={busy} onClick={()=>setPendingAction('import')}><Upload aria-hidden="true"/>{t('action.import')}</Button></footer>}
-      </>}
+      {files.length > 0 && <ul className="local-file-list">{files.map(file=><li key={file.path}>
+        <FolderOpen aria-hidden="true"/><span>{file.path}<small>{(file.size/1024).toFixed(1)} KiB</small></span>
+        <Button variant="icon" disabled={busy} aria-label={`${t('action.download')} ${file.path}`} onClick={()=>{void fileAction('download',file.path);}}><Download aria-hidden="true"/></Button>
+        {(!scoreReadOnly || file.path!==storage.scoreFile) && <Button variant="icon" disabled={busy} aria-label={`${t('action.delete')} ${file.path}`} onClick={()=>setPendingAction(`delete:${file.path}`)}><Trash2 aria-hidden="true"/></Button>}
+      </li>)}</ul>}
+      <footer>
+        {busy ? <p role="status">{t('player.loading')}</p> : error ? <p role="alert">{error}</p>
+          : !files.length && <p>{t('localResources.empty')}</p>}
+        {(!scoreReadOnly || storage.configFiles.length>0) &&
+          <Button variant="primary" disabled={busy} onClick={()=>setPendingAction('import')}><Upload aria-hidden="true"/>{t('action.import')}</Button>}
+      </footer>
       <ConfirmationDialog open={!!pending} idPrefix="localFileChange" title={pending?.path??t('action.import')}
         message={t('localResources.fileChangeConfirm')} confirmText={t(pending?.action==='delete'?'action.delete':'action.import')} cancelText={t('action.cancel')} tone="danger"
         onCancel={()=>setPendingAction(null)} onConfirm={()=>{const action=pending;setPendingAction(null);if(action)void fileAction(action.action,'path' in action?action.path:undefined);}}/>
     </DialogContent>
-  </Dialog>;
+  </Dialog>}
+  </>;
 }

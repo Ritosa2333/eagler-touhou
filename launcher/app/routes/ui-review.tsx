@@ -866,17 +866,16 @@ function LauncherEntryGuide() {
     <div className="catalog-links">
       <a href="./">单机书库</a>
       <a href="./lobby.html">联机大厅</a>
-      <a href="./?section=home">主页设置</a>
       <a href="./?section=announcements">系统公告</a>
       <a href="./?section=messages">私信</a>
       <a href="./?game=th07">作品详情</a>
       <a href="./profile.html">个人主页</a>
     </div>
     <Usage title="桌面">
-      44 px 顶栏。字标、分隔线和辅助图标共用光学中线。单机与联机居中；宽屏辅助图标带文字，「更多」保持纯图标。顶栏按钮悬停不加底色，键盘焦点可见。公告和私信先打开各自的小窗。
+      单机与联机居中。左侧设置菜单可调整外观、界面语言和开发人员选项。游客点击右上角小票进入登录页，会员点击小票可查看消息和管理账户。
     </Usage>
     <Usage title="手机">
-      单机顶栏承载搜索与抽屉。底栏提供单机、联机、主页；选中项以字重和图标线条突出。公告和私信直接打开消息中心，桌面和手机使用同一地址。
+      左上角打开站点菜单，右上角提供搜索和账户小票。底栏切换单机和联机。公告和私信直接打开消息中心。
     </Usage>
     <Usage title="焦点与动效">
       检查抽屉和小窗关闭后的焦点。设置展开期间使用分组自带动效，界面减弱动效和系统减弱动效都应即时完成操作。

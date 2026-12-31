@@ -1,6 +1,7 @@
 import assert from 'node:assert/strict';
 import {readFileSync} from 'node:fs';
-import {SharedNetplay} from '../../sdl-runtime/shared-netplay.mjs';
+import {SharedNetplay} from '../shared-netplay-fixture.mjs';
+import {SpectatorTape} from '../../sdl-runtime/spectator-tape.mjs';
 
 // Run the real shell and embedded sender with controlled sockets/clocks.
 // This is a deterministic regression gate, not a network performance test.
@@ -83,9 +84,16 @@ try {
     assert.equal(f.play.spectatorSentFrame,1);
   }
   {
-    const f=fixture();Object.assign(f.play,{spectator:true,spectatorReceiveAt:now});
+    const f=fixture();Object.assign(f.play,{spectator:true,timelineExperiment:true,spectatorTape:new SpectatorTape(),spectatorReceiveAt:now});
     now+=15001;f.play.pump();assert.equal(f.closed.length,1);assert.equal(f.counts.viewerEnd,1);
-    assert.equal(f.counts.worldEnd,0);assert.match(f.closed[0],/观战确认帧流中断/);
+    assert.equal(f.counts.worldEnd,0);assert.match(f.closed[0],/观战首个对局帧等待超时/);
+  }
+  {
+    const f=fixture();Object.assign(f.play,{spectator:true,timelineExperiment:true,spectatorTape:new SpectatorTape(),spectatorReceiveAt:now});
+    f.play.spectatorTape.begin(0);
+    now+=15001;f.play.pump();
+    assert.equal(f.play.connected,true,'a paused stream with a checkpoint stays connected');
+    assert.equal(f.closed.length,0);clearTimeout(f.play.timer);
   }
   console.log('Spectator output: healthy players survive failures, real backpressure, 32-packet/2ms pump, ordered drain, timing-before-input and viewer timeout PASS');
 } finally {

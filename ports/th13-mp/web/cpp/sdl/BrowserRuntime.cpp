@@ -100,7 +100,6 @@ int anm_random_first = 0, anm_random_last = -1;
 std::unique_ptr<th13::multiplayer::ReplayArchive> mp_replay_loaded;
 bool mp_playback_pending = false;
 bool mp_started = false;
-bool mp_room_preview = false;
 bool mp_spectator_mode = false;
 std::uint32_t mp_spectator_stage = 0;
 std::uint32_t mp_playback_frame = 0;
@@ -280,6 +279,8 @@ u32 sample_controller(u32& raw_buttons) {
     return keys;
 }
 
+bool in_room_preview() { return app && app->title && app->title->state.room_preview; }
+
 void clear_inputs() {
     if (multiplayer::session.Simulating())
         multiplayer::session.TraceTiming("device-clear", multiplayer::session.CaptureFrame());
@@ -328,7 +329,8 @@ SampledFrame sample_input() {
     bool physical_hosted_keys[256]{};
     std::vector<std::pair<u32, bool>> hosted_edges;
     const bool live_mp_input = multiplayer::session.Simulating();
-    const auto* physical = SDL_GetKeyboardState(nullptr);
+    const bool room_preview = in_room_preview();
+    const auto* physical = room_preview ? nullptr : SDL_GetKeyboardState(nullptr);
     for (auto& key : keyboard_map) {
         if (key.hosted) {
             if (key.vk < 256) physical_hosted_keys[key.vk] = true;
@@ -336,10 +338,10 @@ SampledFrame sample_input() {
             if (key.scan == 28 || key.scan == 156) physical_hosted_keys[13] = true;
         }
         bool hosted = key.hosted;
-        if (live_mp_input && !key.pending.empty()) {
+        if ((live_mp_input || room_preview) && !key.pending.empty()) {
             hosted = key.pending.front();
             key.pending.pop_front();
-            hosted_edges.emplace_back(key.scan, hosted);
+            if (live_mp_input) hosted_edges.emplace_back(key.scan, hosted);
         }
         if (hosted) {
             if (key.vk < 256) hosted_keys[key.vk] = true;
@@ -347,7 +349,7 @@ SampledFrame sample_input() {
             if (key.scan == 28 || key.scan == 156) hosted_keys[13] = true;
         }
         if (hosted ||
-            ((!live_mp_input || !key.managed) && key.native != SDL_SCANCODE_UNKNOWN && physical[key.native])) {
+            (physical && (!live_mp_input || !key.managed) && key.native != SDL_SCANCODE_UNKNOWN && physical[key.native])) {
             if (key.vk < 256) keys[key.vk] = true;
             if (key.vk >= 160 && key.vk <= 165) keys[16 + (key.vk - 160) / 2] = true;
             if (key.scan == 28 || key.scan == 156) keys[13] = true;
@@ -356,7 +358,8 @@ SampledFrame sample_input() {
     const int mapped_pad = eagler::input::BrowserGamepadState();
     eagler::input::ApplyGamepadVirtualKeys(keys, mapped_pad);
     u32 raw_buttons = 0;
-    const u32 pad_keys = mapped_pad < 0 ? sample_controller(raw_buttons) : 0;
+    const bool native_pad = mapped_pad < 0 && (!room_preview || eagler::input::BrowserGamepadOwned());
+    const u32 pad_keys = native_pad ? sample_controller(raw_buttons) : 0;
     app->raw_pad_buttons = raw_buttons;
     const auto touch = gestures.sample(touch_state(), SDL_GetTicks(), keys[16] || (pad_keys & 8),
                                        keys[37] || keys[38] || keys[39] || keys[40] || (pad_keys & 0xf0));
@@ -385,12 +388,13 @@ SampledFrame sample_input() {
 bool sample_and_tick(float fps = 60.f, unsigned* simulated = nullptr,
                      double now_ms = ReplayStageLoaderClock::kUnpaced) {
     if (!app) return false;
-    if (mp_room_preview && !multiplayer::session.PumpTerminal(static_cast<std::uint64_t>(emscripten_get_now())))
+    const bool room_preview = in_room_preview();
+    if (room_preview && !multiplayer::session.PumpTerminal(static_cast<std::uint64_t>(emscripten_get_now())))
         return false;
     const SampledFrame sampled = sample_input();
     if (sampled.skip) return true;
     if (simulated) ++*simulated;
-    return app->update(mp_room_preview ? GameInput{} : controls, mp_room_preview ? false : sampled.focus, now_ms) &&
+    return app->update(controls, !room_preview && sampled.focus, now_ms) &&
            app->commit(fps) && app->present();
 }
 
@@ -1016,7 +1020,7 @@ EMSCRIPTEN_KEEPALIVE int th13_room_preview() {
     const int result = [&]() -> int {
         if (running || !app || !app->initialized || !app->title || mp_started) return 0;
         clear_inputs();
-        mp_room_preview = true;
+        app->title->state.room_preview = true;
         return app->commit(60.f) && app->present();
     }();
     return work.finish(result, result != 0);
@@ -1040,7 +1044,7 @@ EMSCRIPTEN_KEEPALIVE int th13_room_return() {
         app->exiting = false;
         app->pending_destination = -1;
         if (!app->begin_title(1)) return 0;
-        mp_room_preview = true;
+        app->title->state.room_preview = true;
         return 1;
     }();
     return work.finish(result, result != 0);
@@ -1076,7 +1080,7 @@ EMSCRIPTEN_KEEPALIVE void th13_key(unsigned scan, unsigned down) {
         th13::multiplayer::session.TraceTiming("device", th13::multiplayer::session.CaptureFrame(), scan, down);
     for (auto& key : th13::sdl::keyboard_map) {
         if (key.scan != scan) continue;
-        if (th13::multiplayer::session.Simulating()) {
+        if (th13::sdl::in_room_preview() || th13::multiplayer::session.Simulating()) {
             key.managed = true;
             if (key.hosted != (down != 0)) key.pending.push_back(down != 0);
         }
@@ -1788,6 +1792,7 @@ EMSCRIPTEN_KEEPALIVE int th13_mp_configure(const unsigned* words, unsigned count
     using namespace th13::sdl;
     if (!app || !words || !count) return 0;
     if (!th13::multiplayer::session.Configure(words, count)) return 0;
+    if (app->title) app->title->state.room_preview = false;
     reset_mp_accumulator();
     mp_started = mp_playback_pending = mp_spectator_mode = mp_recording = false;
     mp_recorded_through = 0;
@@ -1850,7 +1855,6 @@ EMSCRIPTEN_KEEPALIVE int th13_mp_start() {
             return 0;
         }
         if (!session.Start()) return 0;
-        mp_room_preview = false;
         session.diagnostic_host = [] {
             th13::multiplayer::HostState state;
             return app->capture_multiplayer_host_state(state)
@@ -2469,7 +2473,7 @@ EMSCRIPTEN_KEEPALIVE void th13_loop_start() {
             previous_frame = time;
             mp_tasks_remaining = 2;
             const double elapsed = mp_clock.elapsed(emscripten_get_now());
-            return drive_one_frame(th13::multiplayer::session.Active() || mp_room_preview ? elapsed : delta, 1)
+            return drive_one_frame(th13::multiplayer::session.Active() || in_room_preview() ? elapsed : delta, 1)
                        ? EM_TRUE
                        : EM_FALSE;
         },

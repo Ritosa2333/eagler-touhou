@@ -95,15 +95,14 @@ export function RoomWorkspace(props: RoomViewProps) {
       <header className="mp-room-head room-workspace-header">
         <UiButton variant="icon" className="mp-room-back mp-room-top-action" id="mpLeaveRoom" type="button" aria-label={t('action.back')} onClick={()=>{void props.onLeave();}}>{icon('room-caret-left')}</UiButton>
         <div className="room-workspace-heading">
-          <div className="workspace-product-heading">
-            <h2 id="mpRoomTitle">{game.title}</h2>
-            {canChangeProduct && state.product && <BookProductMenu products={props.products} value={state.product}
+          <h2 id="mpRoomTitle">
+            {canChangeProduct && state.product ? <BookProductMenu products={props.products} value={state.product}
               assetUrl={assetUrl} onChange={service.switchProduct}
-              trigger={<UiButton id="roomProductSelect" variant="unstyled" className="workspace-product-trigger"
-                disabled={locked || !state.connected || state.checkBusy} aria-label={t('lobby.game')} title={t('lobby.game')}>
-                <ChevronDown aria-hidden="true"/>
-              </UiButton>}/>}
-          </div>
+              trigger={<UiButton id="roomProductSelect" variant="unstyled" className="room-product-trigger"
+                disabled={locked || !state.connected || state.checkBusy} aria-label={`${t('lobby.game')} ${game.title}`} title={game.title}>
+                <span>{game.title}</span><ChevronDown aria-hidden="true"/>
+              </UiButton>}/> : game.title}
+          </h2>
           <div className="room-workspace-meta"><span id="mpRoomMode">{t(config.gameplay === 'versus' ? 'room.versus' : config.gameplay === 'parallel' ? 'room.parallel' : 'room.coop',{count:room.playerCount})}</span><span id="mpRoomDifficultyBadge">{config.difficulties[room.difficulty] || 'Normal'}</span>{room.challengeMode && <span className="room-challenge-on">{t(state.product==='th02mp'||state.product==='th04mp'?'room.pc98ChallengeEnabled':'room.challengeEnabled')}</span>}{state.product==='th01mp'&&(room.ballCount??2)!==2&&<span className="room-challenge-on">{t('room.th01SpecialBalls',{count:room.ballCount??2})}</span>}{state.product==='th02mp'&&room.disableFocus===true&&<span className="room-challenge-on">{t('room.th02SpecialFocus')}</span>}{state.product==='th02mp'&&room.rapidFire===false&&<span className="room-challenge-on">{t('room.th02NoRapidFire')}</span>}{state.product==='th03mp'&&room.disableFocus===false&&<span className="room-challenge-on">{t('room.th03SpecialFocus')}</span>}</div>
         </div>
         <div className="room-workspace-top-actions">

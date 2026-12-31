@@ -1,7 +1,8 @@
 import { useLocale } from '../i18n';
-import type { ComponentPropsWithRef, ReactNode } from 'react';
+import { useCallback, type ComponentPropsWithRef, type RefObject } from 'react';
+import { setDialogOrigin } from './surface-motion';
 import { Dialog as Primitive } from '@base-ui/react/dialog';
-import { ArrowLeft, X } from 'lucide-react';
+import { X } from 'lucide-react';
 import { Button } from './button';
 import { cn } from './utils';
 import { useTransientHost } from '../components/FullscreenTransient';
@@ -12,32 +13,12 @@ export const DialogClose = Primitive.Close;
 export const DialogTitle = Primitive.Title;
 export const DialogDescription = Primitive.Description;
 
-export function DialogHeading({
-  children,
-  onBack,
-  backLabel,
-  disabled = false,
-}: {
-  children: ReactNode;
-  onBack(): void;
-  backLabel: string;
-  disabled?: boolean;
-}) {
-  return (
-    <header className="ui-kit-dialog-heading">
-      <Button variant="ghost" size="icon-sm" onClick={onBack} disabled={disabled} aria-label={backLabel}>
-        <ArrowLeft aria-hidden="true" />
-      </Button>
-      <Primitive.Title>{children}</Primitive.Title>
-    </header>
-  );
-}
-
 type DialogContentProps = Omit<ComponentPropsWithRef<typeof Primitive.Popup>, 'className'> & {
   className?: string;
   closeLabel?: string;
   showClose?: boolean;
   portalAnchor?: HTMLElement | null;
+  originRef?: RefObject<HTMLElement | null>;
   overlayClassName?: string;
 };
 
@@ -48,16 +29,24 @@ export function DialogContent({
   closeLabel,
   showClose = true,
   portalAnchor,
+  originRef,
+  ref,
   overlayClassName,
   ...props
 }: DialogContentProps) {
   const { t } = useLocale();
   const host = useTransientHost(portalAnchor);
+  const anchorPopup = useCallback((node: HTMLDivElement | null) => {
+    if (node && originRef) setDialogOrigin(node, originRef.current);
+    if (typeof ref === 'function') return ref(node);
+    if (ref) ref.current = node;
+  }, [ref, originRef]);
   if (!host) return null;
   return (
     <Primitive.Portal data-slot="dialog-portal" container={host}>
       <Primitive.Backdrop data-slot="dialog-overlay" className={cn('ui-kit-dialog-overlay', overlayClassName)} />
-      <Primitive.Popup {...props} data-slot="dialog-content" className={cn('ui-kit-dialog', className)}>
+      <Primitive.Popup {...props} ref={originRef ? anchorPopup : ref} data-anchored={originRef ? '' : undefined}
+        data-slot="dialog-content" className={cn('ui-kit-dialog', className)}>
         {children}
         {showClose && (
           <Primitive.Close

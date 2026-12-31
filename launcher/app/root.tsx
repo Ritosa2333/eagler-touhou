@@ -30,7 +30,7 @@ import { BackgroundController } from './components/launcher/CustomBackground';
 import { UiScrollbars } from './ui/scrollbars';
 import { isLauncherHomePath } from './navigation/addresses';
 import {StandalonePageLoading} from './standalone-pages';
-import { helpDocumentAtPath, isStandalonePage, isTh09RatingPage } from './components/documents/catalog';
+import { helpDocumentAtPath, isProgressPage, isStandalonePage, isTh09RatingPage } from './components/documents/catalog';
 import { isPreviewOnlyPage } from './release-features';
 import { SITE_BRAND_PREPAINT_SCRIPT } from '../lib/site-brand.mjs';
 import {launcherSection, profileSettingsPanel} from './components/launcher/launcher-sections';
@@ -42,6 +42,7 @@ const RatingsRoute = lazy(() => import('./routes/th09-ratings'));
 // Inline layers share the page position. A full page restores its own history entry.
 const pageScrollKey = (location: PageLocation & {key: string}) => {
   if (localLayerOwnsPageScroll(location) || /\/profile\.html\/?$/.test(location.pathname)) return location.key;
+  if (isProgressPage(location.pathname, location.search)) return location.pathname + ':progress';
   if (/^\/u\/[^/]+\/?$/.test(location.pathname)) {
     if (profileSettingsPanel(location.hash)) return location.pathname + ':settings';
     if (new URLSearchParams(location.search).has('social') || location.hash === '#profile-friends')

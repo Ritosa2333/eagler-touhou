@@ -45,7 +45,7 @@ export function TransferPanel({ model, onSkipInstall, onCancelInstall, preparing
         className="transfer"
         id="transfer"
         aria-live="polite"
-        hidden={state.hidden}
+        hidden={state.hidden || state.installationOwned && !inRoom}
         data-room={inRoom || undefined}
         data-network-owned={state.networkOwned ? '1' : '0'}
         data-network-active={state.networkActive ? '1' : undefined}

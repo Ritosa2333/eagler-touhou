@@ -4,10 +4,6 @@
 .ui-kit-dialog>h2{margin:0;padding-right:32px;font:700 19px/1.4 var(--kit-font-work)}
 .ui-kit-dialog>p{margin:8px 0 14px;color:var(--kit-muted-foreground);font-size:12px}
 .ui-kit-dialog-close{position:absolute;right:8px;top:8px}
-.ui-kit-dialog-heading{display:flex;align-items:center;gap:6px;min-height:32px;margin-left:-6px;padding-right:28px}
-.ui-kit-dialog-heading>h2{margin:0;font-size:21px;line-height:1.4}
-.ui-kit-dialog-heading>button{flex:none;width:32px;height:32px;min-height:32px;padding:7px}
-.ui-kit-dialog-heading>button svg{width:18px;height:18px}
 .ui-field-group{display:flex;flex-direction:column;gap:0;min-width:0;container:fields/inline-size}
 .ui-field{display:flex;min-width:0;min-inline-size:0;width:100%;gap:10px;margin:0;padding:14px 0;border:0;color:var(--kit-foreground);font:400 13px/1.5 var(--kit-font)}
 .ui-field[data-orientation='vertical']{flex-direction:column}
@@ -55,5 +51,5 @@
 .ui-button-group[data-orientation='vertical']>[data-slot='button']:not(:first-child){border-top-left-radius:0;border-top-right-radius:0;margin-top:-1px}
 .ui-button-group[data-orientation='vertical']>[data-slot='button']:not(:last-child){border-bottom-left-radius:0;border-bottom-right-radius:0}
 @container fields (min-width:440px){.ui-field[data-orientation='responsive']{flex-direction:row;align-items:center;justify-content:space-between}.ui-field[data-orientation='responsive']>.ui-select{width:48%}}
-@media(max-width:780px),(pointer:coarse){.ui-kit-button[data-size='default'],.ui-kit-button[data-size='sm'],.ui-kit-select-trigger{min-height:44px}.ui-kit-button[data-size='icon-sm']{width:44px;height:44px}.ui-field{padding-block:16px}}
+@media(max-width:780px),(pointer:coarse){.ui-kit-button[data-size='default'],.ui-kit-button[data-size='sm']{min-height:var(--ui-control-height)}.ui-kit-button[data-size='icon-sm']{width:36px;height:36px}.ui-field{padding-block:16px}}
 }
