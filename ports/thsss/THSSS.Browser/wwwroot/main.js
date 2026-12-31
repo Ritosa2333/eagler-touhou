@@ -576,7 +576,7 @@ export async function launchRuntime(runtime, hooks = {}) {
         if (hooks.onAfterStep) hooks.onAfterStep();
       }
       if (stepped.draw) {
-        host.Draw(unlocked ? acc / LOGIC_STEP_MS : 1);
+        host.Draw(unlocked ? Math.max(0, acc / LOGIC_STEP_MS) : 1);
         if (hooks.onPresented) hooks.onPresented();
       }
     } catch (err) {

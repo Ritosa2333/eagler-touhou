@@ -69,6 +69,33 @@ for (const hz of [60, 75, 90, 120, 144, 165, 240]) {
   }
 }
 
+// Round the timestamp, not the period. For instance, at 60 Hz a 33.3 ms
+// timestamp is followed by 50.0 ms, crossing two strict deadlines at once.
+for (const unlocked of [false, true]) {
+  for (const hz of [60, 120, 144]) for (const units of [1, 10]) {
+    const run = await start(unlocked);
+    let last = 0;
+    for (let i = 1; i <= hz * 10; i++) {
+      const now = Math.round(i * 1000 * units / hz) / units;
+      const before = run.logic;
+      run.advance(now - last);
+      last = now;
+      assert.ok(run.logic - before <= 1);
+    }
+    assert.equal(run.logic, 600, hz + " Hz with rounded timestamps");
+    assert.equal(run.draws.length, unlocked ? hz * 10 : 600);
+    assert.ok(run.draws.every(alpha => alpha >= 0 && alpha <= 1));
+    run.stop();
+  }
+  const early = await start(unlocked);
+  for (const [delta, count] of [[16, 1], [0, 1], [16, 1], [1, 2]]) {
+    early.advance(delta);
+    assert.equal(early.logic, count);
+  }
+  assert.ok(early.draws.every(alpha => alpha >= 0 && alpha <= 1));
+  early.stop();
+}
+
 // A slow refresh still produces one presentation. No leftover debt may run
 // when the next callback arrives at exactly the same time.
 for (const unlocked of [false, true]) {
