@@ -192,9 +192,7 @@ struct ReplayFrameBinding
     i32 replayFrame = -1;
 };
 std::array<ReplayFrameBinding, INPUT_HISTORY_SIZE> g_ReplayFrameBindings{};
-#ifdef EAGLER_CALLBACK_HOST
 ConfirmedInputWait g_InputWait;
-#endif
 std::uint8_t g_HighestStageObserved = 0;
 bool g_StageTransitionObserved = false;
 bool g_EndingSkipHistoryNormalized = false;
@@ -963,12 +961,19 @@ void PrintHash(const char *label, const Th07CanonicalHash::Sample &sample)
         sample.laserCount, sample.itemCount);
 }
 
-void ClearTransientModes()
+void SetWaitingForPeer(bool waiting)
 {
 #ifdef EAGLER_CALLBACK_HOST
-    g_InputWait.Reset();
-    eagler::overlay::SetWaitingForPeer(false);
+    eagler::overlay::SetWaitingForPeer(waiting);
+#elif defined(__EMSCRIPTEN__)
+    EM_ASM({ Module.eaglerInputWaiting?.(!!$0); }, waiting);
 #endif
+}
+
+void ClearTransientModes()
+{
+    g_InputWait.Reset();
+    SetWaitingForPeer(false);
     Input::ClearReplayOverride();
     Input::ClearPlayerButtonOverrides();
     if (Input::CaptureActive())
@@ -2351,10 +2356,7 @@ int RunCalcChain()
         Fail("transport");
         return -1;
     }
-#ifdef EAGLER_CALLBACK_HOST
-    eagler::overlay::SetWaitingForPeer(
-        g_InputWait.Observe(g_Core, SDL_GetTicks(), g_Session.CanStart(), g_SimFrame));
-#endif
+    SetWaitingForPeer(g_InputWait.Observe(g_Core, SDL_GetTicks(), g_Session.CanStart(), g_SimFrame));
 
     if (!g_Session.CanStart())
     {
