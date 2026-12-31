@@ -35,9 +35,9 @@ void DrawRoomHud(SDL_Window* window, int x, int y, int width, int height);
 // Touch settings can cover the warning. Continue drawing the rest of the HUD.
 void DrawRoomHud(SDL_Window* window, int x, int y, int width, int height, bool showReplayWarning);
 bool HandleRoomChatEvent(const SDL_Event& event);
+bool RoomAbandonPromptOpen();
 #ifdef EAGLER_WEB_ROOM_HUD
 bool RoomChatExpanded();
-bool RoomAbandonPromptOpen();
 bool TakeRoomAbandonRequest();
 void RoomAbandonFailed();
 bool HandleBrowserRoomTouch(unsigned type, int id, float x, float y);

@@ -2,6 +2,7 @@
 #include "Scenario.hpp"
 #ifndef PROBE_BASELINE
 #include <eagler/input/LauncherKeyboard.hpp>
+#include <eagler/input/SdlCallbackRoomInput.hpp>
 #include <eagler/overlay/RoomChat.hpp>
 #include <eagler/overlay/RoomRestartVote.hpp>
 #include <eagler/overlay/RoomChatTransport.hpp>
@@ -478,6 +479,17 @@ void roomRecreation(const char* font) {
         step(held);
         check(!TakeRoomReturnRequest() && RoomMenuOpen(),"wait exit must ask before returning");
     };
+    prompt();
+    eagler::input::SdlCallbackRoomInput controls(menu);
+    auto confirm=[](const bool*) -> std::uint16_t {return 16;};
+    controls.FinishTick(true,confirm);
+    check(RoomMenuOpen(),"advanced tick polled the menu twice");
+    check(!controls.Capture(0),"waiting menu passed through input");
+    controls.FinishTick(false,confirm);
+    check(RoomMenuOpen(),"stalled capture polled the menu twice");
+    controls.FinishTick(false,confirm);
+    check(!RoomMenuOpen() && !TakeRoomReturnRequest(),"idle tick ignored the mapped default choice");
+    step(0);
     prompt(16);
     check(!step(16) && RoomMenuOpen(),"held confirm accepted a new prompt");
     check(!step(0) && !step(16) && !RoomMenuOpen() && !TakeRoomReturnRequest(),"default chose exit");
@@ -564,7 +576,7 @@ void waitDeviceInput(const char* font) {
             check(HandleRoomChatEvent(e),"waiting banner mouse");
             draw();
         }
-        check(RoomMenuOpen() && !TakeRoomReturnRequest(),"waiting banner returned directly");
+        check(RoomMenuOpen() && RoomAbandonPromptOpen() && !TakeRoomReturnRequest(),"waiting banner returned directly");
     };
     auto press=[&](SDL_Scancode key,bool repeat=false) {
         SDL_Event e{};
@@ -586,7 +598,7 @@ void waitDeviceInput(const char* font) {
     press(SDL_SCANCODE_Z);
     check(RoomMenuOpen() && !TakeRoomReturnRequest(),"old binding or held key answered");
     press(SDL_SCANCODE_V);
-    check(!RoomMenuOpen() && !TakeRoomReturnRequest(),"mapped default submitted an exit");
+    check(!RoomMenuOpen() && !RoomAbandonPromptOpen() && !TakeRoomReturnRequest(),"mapped default submitted an exit");
     click();
     press(SDL_SCANCODE_RIGHT);
     press(SDL_SCANCODE_X);

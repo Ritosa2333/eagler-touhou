@@ -851,9 +851,10 @@ bool HandleRoomChatEvent(const SDL_Event& event) {
     return composer.editing && overlay.HandleEvent(event);
 }
 
+bool RoomAbandonPromptOpen() { return waitPanel.Asking(); }
+
 #ifdef EAGLER_WEB_ROOM_HUD
 bool RoomChatExpanded() { return expanded; }
-bool RoomAbandonPromptOpen() { return waitPanel.Asking(); }
 bool TakeRoomAbandonRequest() { return waitPanel.Take(); }
 void RoomAbandonFailed() { waitPanel.Resolve(false); }
 
