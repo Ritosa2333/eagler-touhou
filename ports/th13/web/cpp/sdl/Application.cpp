@@ -121,6 +121,11 @@ EM_JS(void, th13_browser_replay_request, (), {
 
 i32 ApplicationState::replay_count() const { return i32(replay_slots.size()); }
 
+std::shared_ptr<const ReplayFile> ApplicationState::select_replay(i32 index) const {
+    if (index < 0 || index >= i32(replay_slots.size())) return {};
+    return replay_slots[u32(index)].decoded;
+}
+
 const ReplayFile* ApplicationState::replay_entry(i32 index) const {
     if (index < 0 || index >= i32(replay_slots.size())) return nullptr;
     const ReplayCatalogSlot& slot = replay_slots[u32(index)];
@@ -148,12 +153,19 @@ bool ApplicationState::request_replay_file() {
 
 std::string ApplicationState::replay_import_error() const { return replay_import_error_; }
 
-bool ApplicationState::start_replay(i32 file_index, i32 stage_index) {
-    if (file_index < 0 || file_index >= i32(replay_slots.size()) || !replay_slots[u32(file_index)].decoded)
+void ApplicationState::clear_pending_replay() {
+    if (pending_replay && pending_destination == i32(Destination::Run)) pending_destination = -1;
+    pending_replay.reset();
+    pending_replay_file = pending_replay_stage_slot = -1;
+}
+
+bool ApplicationState::start_replay(i32 file_index, std::shared_ptr<const ReplayFile> file, i32 stage_index) {
+    if (file_index < 0 || file_index >= i32(replay_slots.size()) || !file)
         return fail("Replay start on empty slot: " + std::to_string(file_index));
-    if (stage_index < 0) return fail("Replay start with negative stage index");
+    if (stage_index < 0 || u32(stage_index) >= file->stages.size()) return fail("Replay stage index out of range");
     if (!begin_run_transition()) return false;
     if (title) transition_prayer = title->take_replay_prayer();
+    pending_replay = std::move(file);
     pending_replay_file = file_index;
     replay_catalog_index = file_index;
     pending_replay_stage_slot = stage_index;
@@ -187,7 +199,6 @@ bool ApplicationState::import_replay_bytes(const u8* data, size_t size, const st
     }
     ReplayCatalogSlot& target = replay_slots[u32(slot)];
     target.name = name;
-    target.bytes.assign(data, data + size);
     target.decoded = std::move(decoded);
     replay_import_error_.clear();
     if (title) title->state.replay_import_hint = slot;
@@ -551,6 +562,7 @@ bool ApplicationState::adopt_staged_bank(i32 bank, const std::string& key) {
 }
 
 bool ApplicationState::begin_title(i32 reason) {
+    clear_pending_replay();
     if (!release_run_transition()) return false;
     if (run || ordinary_records_dirty) {
         if (!(run ? files.save_score() : files.save())) return fail(files.error);
@@ -576,6 +588,7 @@ bool ApplicationState::begin_title(i32 reason) {
     replay_active = false;
     replay_finished = false;
     replay_cursor.reset();
+    replay_file = {};
     if (!queue_music(2, -1, reason == 3 ? "th128_08.wav" : "th13_00.wav")) return false;
     if (reason != 3 && !record_music_unlocked(0)) return false;
     current_destination = i32(Destination::Title);
@@ -891,8 +904,15 @@ bool ApplicationState::activate_next_stage() {
 }
 
 bool ApplicationState::begin_replay_run(const u8* data, size_t size, u32 stage_index) {
-    if (!replay_file.decode(data, size)) return fail("Replay decode: " + replay_file.error());
-    if (stage_index >= replay_file.stages.size()) return fail("Replay stage index out of range");
+    ReplayFile file;
+    if (!file.decode(data, size)) return fail("Replay decode: " + file.error());
+    return begin_replay_run(std::move(file), stage_index);
+}
+
+bool ApplicationState::begin_replay_run(ReplayFile file, u32 stage_index) {
+    clear_pending_replay();
+    if (stage_index >= file.stages.size()) return fail("Replay stage index out of range");
+    replay_file = std::move(file);
     active_practice = {};
     return begin_replay_stage(stage_index);
 }
@@ -948,15 +968,7 @@ bool ApplicationState::apply_destination() {
     pending_destination = -1;
     if (next == i32(Destination::Run)) {
         current_destination = next;
-        if (pending_replay_file >= 0) {
-            const i32 file_index = pending_replay_file;
-            const i32 stage_index = pending_replay_stage_slot;
-            pending_replay_file = pending_replay_stage_slot = -1;
-            if (file_index < 0 || file_index >= i32(replay_slots.size()) || !replay_slots[u32(file_index)].decoded)
-                return fail("Replay launch slot unavailable: " + std::to_string(file_index));
-            const ReplayCatalogSlot& slot = replay_slots[u32(file_index)];
-            return begin_replay_run(slot.bytes.data(), slot.bytes.size(), u32(stage_index));
-        }
+        if (pending_replay) return begin_replay_run(*pending_replay, u32(pending_replay_stage_slot));
         if (replay_active) return begin_replay_stage(pending_replay_stage_index);
         return begin_run();
     }
@@ -998,6 +1010,7 @@ bool ApplicationState::apply_destination() {
 }
 
 bool ApplicationState::quit() {
+    clear_pending_replay();
     if (exiting) return true;
     if (!files.save_score()) return fail(files.error);
     if (!files.advance_pending_writes(~0u)) return fail(files.error);

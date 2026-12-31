@@ -109,6 +109,7 @@ struct ReplayMenuHost final : TitleScenePlatform {
     bool request_ok = true;
     int request_calls = 0;
     i32 started_file = -1, started_stage = -1;
+    std::shared_ptr<const ReplayFile> started_recording;
     int sounds = 0;
     struct Text {
         Vec3 position;
@@ -140,8 +141,8 @@ struct ReplayMenuHost final : TitleScenePlatform {
         return true;
     }
     i32 replay_count() const override { return i32(slots.size()); }
-    const ReplayFile* replay_entry(i32 index) const override {
-        return index >= 0 && index < i32(slots.size()) && slots[u32(index)] ? slots[u32(index)].get() : nullptr;
+    std::shared_ptr<const ReplayFile> select_replay(i32 index) const override {
+        return index >= 0 && index < i32(slots.size()) ? slots[u32(index)] : nullptr;
     }
     std::string replay_filename(i32 index) const override {
         return index >= 0 && index < i32(slots.size()) ? names[u32(index)] : std::string();
@@ -151,8 +152,10 @@ struct ReplayMenuHost final : TitleScenePlatform {
         return request_ok;
     }
     std::string replay_import_error() const override { return import_error; }
-    bool start_replay(i32 file_index, i32 stage_index) override {
+    bool start_replay(i32 file_index, std::shared_ptr<const ReplayFile> file, i32 stage_index) override {
+        CHECK(file && stage_index >= 0 && u32(stage_index) < file->stages.size());
         if (started_file >= 0) return false;
+        started_recording = std::move(file);
         started_file = file_index;
         started_stage = stage_index;
         return true;
@@ -349,6 +352,7 @@ TEST(replay_menu_stage_select_and_launch) {
     harness.frame(0x01);
     CHECK_EQ(harness.scene->state.substate, 3);
     harness.advance(33);
+    CHECK(harness.host.started_recording == harness.host.slots[1]);
     CHECK_EQ(harness.host.started_file, 1);
     CHECK_EQ(harness.host.started_stage, 0);
     CHECK_EQ(int(harness.scene->state.screen), int(TitleScreen::Replay));
@@ -442,7 +446,10 @@ TEST(replay_menu_spell_practice_skips_stage_select) {
     harness.frame(0x80);
     harness.frame(0x01);
     CHECK_EQ(harness.scene->state.substate, 3);
+    const auto selected = harness.host.slots[25];
+    harness.host.put(25, "th13_udSp01.rpy", build_replay(1, 1, 8, 0, kStamp, false, {{1, 100}}));
     harness.advance(33);
+    CHECK(harness.host.started_recording == selected);
     CHECK_EQ(harness.host.started_file, 25);
     CHECK_EQ(harness.host.started_stage, 0);
     CHECK(harness.scene->error.empty());

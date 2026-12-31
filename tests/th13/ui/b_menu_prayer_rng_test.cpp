@@ -13,20 +13,23 @@ using namespace th13;
 namespace {
 
 struct PrayerHost final : TitleReplayPlatform {
-    ReplayFile file;
+    std::shared_ptr<ReplayFile> file = std::make_shared<ReplayFile>();
     i32 started_file = -1, started_stage = -1;
     int sounds = 0;
     PrayerHost() {
-        file.top_header.assign(0x74, 0);
-        file.stages.resize(1);
-        file.stages[0].number = 1;
-        file.stages[0].frame_count = 1;
-        file.stages[0].header.assign(0xC4, 0);
+        file->top_header.assign(0x74, 0);
+        file->stages.resize(1);
+        file->stages[0].number = 1;
+        file->stages[0].frame_count = 1;
+        file->stages[0].header.assign(0xC4, 0);
     }
-    i32 replay_count() const override { return 1; }
-    const ReplayFile* replay_entry(i32 index) const override { return index == 0 ? &file : nullptr; }
+    i32 replay_count() const override { return 2; }
+    std::shared_ptr<const ReplayFile> select_replay(i32 index) const override {
+        return index == 0 ? file : nullptr;
+    }
     std::string replay_filename(i32) const override { return "th13_01.rpy"; }
-    bool start_replay(i32 file_index, i32 stage_index) override {
+    bool start_replay(i32 file_index, std::shared_ptr<const ReplayFile> selected, i32 stage_index) override {
+        CHECK(selected == file);
         if (started_file >= 0) return false;
         started_file = file_index;
         started_stage = stage_index;
@@ -56,8 +59,7 @@ TEST(menu_replay_launch_prayer_spawns_eight_times_then_retires) {
 
     TitleState state;
     state.screen = TitleScreen::Replay;
-    state.substate = 4;
-    state.age.set(15);
+    state.substate = 2;
     PrayerHost host;
     TitleReplayMenu menu{state, manager, host, TitleSceneResources{}};
     menu.play_sound = [&host](i32) {
@@ -65,6 +67,9 @@ TEST(menu_replay_launch_prayer_spawns_eight_times_then_retires) {
         return true;
     };
 
+    CHECK(menu.update(0x01, 0));
+    CHECK_EQ(state.substate, 4);
+    state.age.set(15);
     const u32 before = random.index();
     CHECK(menu.update(0x01, 0));
     CHECK_EQ(state.substate, 3);
