@@ -509,6 +509,14 @@ void touch_event(int type,int id,float x,float y){
 #ifdef EAGLER_NATIVE_TOUCH
     sync_touch();
 #endif
+    if(type==3){
+#ifdef TH_ENABLE_THPRAC
+        if(practice_pointers.route(1,id,false))browser::ThpracUi::cancel_pointer();
+#endif
+        practice_pointers.cancel(id);
+        gestures.cancel_pointer(id);
+        return;
+    }
     if(unsigned(type)>2||!std::isfinite(x)||!std::isfinite(y))return;
 #ifdef TH_ENABLE_THPRAC
     // Same normalized direct-touch -> native ImGui bridge as TH08/TH10.
@@ -554,8 +562,12 @@ bool sample_and_tick(){
         if(event.type==SDL_EVENT_QUIT){app.session.state.phase=GameSessionPhase::finished;return true;}
 #endif
 #ifdef EAGLER_NATIVE_TOUCH
+        if(event.type==SDL_EVENT_FINGER_CANCELED&&eagler::touch::Configured()){
+            if(const int id=eagler::touch::CancelFinger(event.tfinger))touch_event(3,id,0,0);
+            continue;
+        }
         if(eagler::touch::ProcessEvent(event,touch_event,cancel_touch))continue;
-        if(event.type==SDL_EVENT_FINGER_CANCELED||event.type==SDL_EVENT_WINDOW_PIXEL_SIZE_CHANGED){
+        if(event.type==SDL_EVENT_WINDOW_PIXEL_SIZE_CHANGED){
             eagler::touch::Cancel();cancel_touch();continue;
         }
         if(event.type==SDL_EVENT_WINDOW_FOCUS_LOST)eagler::touch::Cancel();
@@ -570,7 +582,7 @@ bool sample_and_tick(){
         {
             // Canvas gestures belong to SDL; the host bridge handles only gestures
             // originating outside it. Match TH08/TH10's native finger-event path.
-            if(event.type==SDL_EVENT_FINGER_CANCELED){cancel_touch();continue;}
+            if(event.type==SDL_EVENT_FINGER_CANCELED){touch_event(3,int(event.tfinger.fingerID),0,0);continue;}
             if(event.type==SDL_EVENT_FINGER_DOWN||event.type==SDL_EVENT_FINGER_MOTION||event.type==SDL_EVENT_FINGER_UP)
                 touch_event(event.type==SDL_EVENT_FINGER_DOWN?0:event.type==SDL_EVENT_FINGER_MOTION?1:2,
                             int(event.tfinger.fingerID),event.tfinger.x,event.tfinger.y);

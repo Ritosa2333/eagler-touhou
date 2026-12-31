@@ -9,7 +9,7 @@ import createModule from './th11-sdl.mjs';
 import {scanCodes} from './keyboard.mjs';
 import {createBrowserKeyboard} from './directory-keyboard.mjs';
 import {validateMotionReplay} from './motion-replay.mjs';
-import {bindOutsideTouches,normalizeOptions,applyTouchOptions,touchControls,suspendRuntimeAudio,resumeRuntimeAudio,directTouch,installResources as installHostResources,observeMusicWrites,mountManagedData,isSupersededRuntimeError} from './eagler-host.mjs';
+import {bindOutsideTouches,cancelTouch,normalizeOptions,applyTouchOptions,touchControls,suspendRuntimeAudio,resumeRuntimeAudio,directTouch,installResources as installHostResources,observeMusicWrites,mountManagedData,isSupersededRuntimeError} from './eagler-host.mjs';
 // BEGIN GENERATED LOCAL REPLAY
 // Generated from eagler-common/browser/local-replay*.mjs.
 // The native adapter owns parsing, stage bootstrap, fixed ticks and EOF.
@@ -274,7 +274,10 @@ async function command(m){
  case 'keyboard':if(launched&&!document.hidden&&!stopping)keyboard.event(m,!!m.down,'hosted');return {};
  case 'keyboard-clear':clearKeyboard();return {};
  case 'thprac-mouse':{if(!options.thpracEnabled||!core.sdl_thprac_mouse)return {};const r=canvas.getBoundingClientRect(),scale=Math.min(r.width/640,r.height/480);core.sdl_thprac_mouse(m.type==='down'?1:m.type==='up'?2:0,(Number(m.x)-r.left-(r.width-640*scale)/2)/scale,(Number(m.y)-r.top-(r.height-480*scale)/2)/scale);return {};}
- case 'touch-cancel':if(core)cancelTouches();return {};
+ case 'touch-cancel':
+  if(m.id===undefined)cancelTouches();
+  else if(acceptsTouch())cancelTouch(core,m.id);
+  return {};
  case 'direct-touch':if(acceptsTouch())directTouch(core,canvas,m,{width:innerWidth,height:innerHeight});return {};
  case 'touch-controls':if(acceptsTouch())touchControls(core,options,m,Module);return {};
  case 'playback':if(!launched||options.replayViewer!==true)throw Error('请先打开录像管理器');return localReplay.command(m);
