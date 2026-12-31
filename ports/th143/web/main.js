@@ -131,14 +131,16 @@ function draw(){
 }
 function frame(now){
  if(!running)return;
- accumulator+=Math.max(0,now-(last??now));last=now;pollGamepad();
+ const delta=Math.max(0,now-(last??now));last=now;pollGamepad();
  runtime._boot_progress_clock(now/1000,!document.hidden&&!stageLoading&&readState()[0]===11&&readStageUI()[0]===0?1:0);runtime._stage_replay_clock(Date.now()/1000);runtime._stage_replay_fps(replayTiming.fps);
  const photoBefore=captureSerial();let first=true,steps=0;const speed=()=>practice?practice.rate(runtime._stage_replay_mode(),readState()[0],readStageUI()[0],held|gamepadHeld|touchHeld,stageLoading):replaySpeed(runtime._stage_replay_mode(),readState()[0],readStageUI()[0],held|gamepadHeld|touchHeld,stageLoading);
  while(steps<48){
   const rate=speed(),tickTime=1000/60/rate;
   const ordinary=rate===1&&runtime._stage_replay_mode()!==2;
+  // Borrow up to 1 ms for rounded timestamps only within ordinary play.
+  if(first)accumulator=(ordinary?accumulator:Math.max(0,accumulator))+delta;
   if(ordinary){
-   const due=ordinaryFrame(accumulator,tickTime);
+   const due=ordinaryFrame(accumulator,tickTime,1);
    accumulator=due.remainder;
    if(!first||!due.steps)break;
   }else{
