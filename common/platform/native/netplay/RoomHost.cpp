@@ -237,6 +237,10 @@ bool RoomHost::AdoptRestart(RoomRestart& sequence) {
     return true;
 }
 
+bool RoomHost::CanAbandon(unsigned serial) const {
+    return serial == serial_ && ownsRoom_ && lobby_ && inbox_->abandon.CanAbandon(lobby_->Settings().adoptedInstance,serial_);
+}
+
 std::optional<bool> RoomHost::PollAbandon(bool requested) {
     const auto now = requested || inbox_->abandon.Pending() ? SDL_GetTicks() : 0;
     return inbox_->abandon.Poll(requested,serial_,lobby_ && ownsRoom_,now,

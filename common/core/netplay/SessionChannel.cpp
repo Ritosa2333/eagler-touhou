@@ -119,6 +119,27 @@ bool SessionChannel::BeginSession(const SessionConfig &session, std::uint64_t no
     return true;
 }
 
+bool SessionChannel::EnableRoomWaiting(const RollbackCore &core, std::uint64_t sessionId)
+{
+    const auto &config = core.Configuration();
+    if (!active_ || failure_ != Failure::None || !policy_.pendingRoomHandoff ||
+        session_.sessionId != sessionId || config.sessionId != sessionId ||
+        session_.localPlayer != config.localPlayer || session_.playerCount != config.playerCount)
+        return false;
+    // A missing prefix cannot be repaired by waiting. Never enable the
+    // indefinite wait on a core that already discarded a required input.
+    if (latestCapture_ != INVALID_FRAME)
+    {
+        const auto ack = core.AcknowledgedLocalThroughAllRemotes();
+        const auto first = ack == INVALID_FRAME ? 0 : ack + 1;
+        const auto last = core.LocalFrameForCapture(latestCapture_);
+        if (last == INVALID_FRAME || (first <= last && !core.InputPresent(session_.localPlayer, first)))
+            return false;
+    }
+    policy_.waitOnConfirmedTimeout = true;
+    return true;
+}
+
 bool SessionChannel::SendSession(const SessionGate &gate)
 {
     if (!EncodeSessionPacket(gate.BuildPacket(SessionPhase::Hello), &outgoing_))
@@ -140,7 +161,8 @@ InputPacket SessionChannel::BuildInputs(const RollbackCore &core, std::uint8_t p
     auto end = core.LocalFrameForCapture(latestCapture_);
     // Before a room seat's first ACK, retain the startup window on both
     // lanes. A channel attached after ring wrap must send the retained tail.
-    if (policy_.waitOnConfirmedTimeout && end != INVALID_FRAME && end >= MAX_REDUNDANT_INPUTS &&
+    if ((policy_.waitOnConfirmedTimeout || policy_.pendingRoomHandoff) &&
+        end != INVALID_FRAME && end >= MAX_REDUNDANT_INPUTS &&
         core.AcknowledgedLocalThrough(peer) == INVALID_FRAME && core.InputPresent(session_.localPlayer, 0))
         end = static_cast<std::uint32_t>(MAX_REDUNDANT_INPUTS - 1);
     auto packet = core.BuildInputPacket(peer, end, ++sentSequence_[peer], receivedSequence_[peer]);

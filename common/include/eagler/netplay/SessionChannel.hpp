@@ -26,6 +26,9 @@ struct SessionChannelConfig
     bool adonisPhase = false;
     unsigned adonisPredictionFrames = 0;
     bool waitOnConfirmedTimeout = false;
+    // A launcher may finish handing off its room after capture has begun.
+    // Keep the startup window while it verifies the local exit controls.
+    bool pendingRoomHandoff = false;
 
     // Interactive rooms retain the current epoch and repair its captured
     // inputs until progress resumes or a participant explicitly leaves.
@@ -53,6 +56,8 @@ public:
     void Clear();
     bool BeginSession(const SessionConfig &session, std::uint64_t nowMs,
                       const SessionChannelConfig &config = {});
+    // Enables waiting only for this live session, never the next one.
+    bool EnableRoomWaiting(const RollbackCore &core, std::uint64_t sessionId);
     bool Pump(SessionGate &gate, RollbackCore &core, std::uint64_t nowMs,
               bool expectsInput, bool deferOrdinaryInput = false);
     // Opt-in Pump deferral lasts only until the immediately following local

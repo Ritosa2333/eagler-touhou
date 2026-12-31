@@ -14,6 +14,10 @@ class RoomAbandon {
 public:
     void Disconnect() { supported_ = false; }
     bool Pending() const { return !id_.empty(); }
+    bool CanAbandon(const std::string& instance, unsigned serial) const {
+        return supported_ && seated_ && !Pending() && !delivered_ && !consumed_ &&
+               instance == instance_ && serial == serial_;
+    }
 
     void Observe(const Json& frame, const std::string& instance, const std::string& client, unsigned serial) {
         if (instance.empty() || client.empty() || !serial || !frame.contains("type")) return;

@@ -45,14 +45,14 @@ struct Mesh {
         for(std::uint8_t seat=0;seat<count;++seat)peers.emplace_back(new Peer(*this,seat));
         for(std::uint8_t seat=0;seat<count;++seat)begin(seat,100);
     }
-    void begin(std::uint8_t seat,std::uint64_t id){
+    void begin(std::uint8_t seat,std::uint64_t id,bool pendingHandoff=false){
         auto& peer=*peers[seat];SessionConfig session{};
         session.sessionId=id;session.gameId=10;session.gameplayAbi=0x543210;session.seed=1234;
         session.playerCount=static_cast<std::uint8_t>(peers.size());session.localPlayer=seat;
         CoreConfig core{};core.sessionId=id;core.playerCount=session.playerCount;core.localPlayer=seat;
         core.maxRollbackFrames=12;core.predictableButtons=0xf5;core.directionButtons=0xf0;core.maxDirectionPredictionFrames=3;
         core.allowPrediction=!exactPhase;
-        SessionChannelConfig policy;policy.adonisPhase=exactPhase;
+        SessionChannelConfig policy;policy.adonisPhase=exactPhase;policy.pendingRoomHandoff=pendingHandoff;
         CHECK(peer.gate.Reset(session));CHECK(peer.core.Reset(core));CHECK(peer.channel.BeginSession(session,now,policy));
     }
     bool route(std::uint8_t from,std::uint8_t to,bool reliable,const std::uint8_t* bytes,std::size_t size){
@@ -469,6 +469,53 @@ void rolling_tail_without_startup_ack(bool room){
     for(auto& p:mesh.peers)CHECK(p->channel.CanRetire(p->core,frame));
 }
 
+void room_handoff_enables_waiting_only_on_the_bound_run(){
+    Mesh mesh(2);
+    auto& host=*mesh.peers[0];
+    CHECK(!host.channel.EnableRoomWaiting(host.core,100)); // direct connection
+    const auto start=[&](unsigned run){
+        for(auto& p:mesh.peers){
+            p->link.inbox.clear();
+            p->channel.Clear();
+            CHECK(!p->channel.EnableRoomWaiting(p->core,run));
+            mesh.begin(p->link.seat,run,true);
+        }
+        mesh.barrier();
+    };
+    start(101);
+    const auto captureWithoutAck=[&](unsigned frames){
+        for(unsigned frame=0;frame<frames;++frame){
+            CHECK(host.core.ScheduleLocalInput(frame,sample(0,frame)));
+            CHECK(host.core.SubmitRemoteInput(1,frame,sample(1,frame))==RemoteInputResult::Accepted);
+            CHECK(host.core.MarkSimulated(frame,host.core.PrepareFrame(frame)));
+            CHECK(host.channel.LocalCaptured(host.core,frame,++mesh.now));
+        }
+    };
+    captureWithoutAck(MAX_REDUNDANT_INPUTS+8);
+    const auto& bytes=mesh.peers[1]->link.inbox.back();
+    InputPacket packet;
+    CHECK(DecodeInputPacket(bytes.data(),bytes.size(),&packet));
+    CHECK(packet.firstInputFrame==0 && packet.inputCount==MAX_REDUNDANT_INPUTS);
+    CHECK(!host.channel.EnableRoomWaiting(mesh.peers[1]->core,101));
+    CHECK(!host.channel.EnableRoomWaiting(host.core,100));
+    CHECK(host.channel.EnableRoomWaiting(host.core,101));
+    CHECK(host.channel.Pump(host.gate,host.core,mesh.now,true));
+    mesh.now+=ConfirmedInputWatchdog::DefaultTimeoutMs;
+    CHECK(host.channel.Pump(host.gate,host.core,mesh.now,true));
+    CHECK(host.channel.WaitingForConfirmedInput());
+    start(102);
+    CHECK(!host.channel.EnableRoomWaiting(host.core,101));
+    captureWithoutAck(1);
+    CHECK(host.channel.Pump(host.gate,host.core,mesh.now,true));
+    mesh.now+=ConfirmedInputWatchdog::DefaultTimeoutMs;
+    CHECK(!host.channel.Pump(host.gate,host.core,mesh.now,true));
+    CHECK(host.channel.Error()==SessionChannel::Failure::ConfirmedTimeout);
+    CHECK(!host.channel.EnableRoomWaiting(host.core,102));
+    start(103);
+    captureWithoutAck(INPUT_HISTORY_SIZE+1);
+    CHECK(!host.channel.EnableRoomWaiting(host.core,103)); // frame zero expired
+}
+
 void room_input_stall_preserves_epoch(){
     for (auto mode : {AdonisMode::Rollback, AdonisMode::Delay, AdonisMode::Hybrid}) {
         const auto policy = SessionChannelConfig::ForRoom(mode, mode == AdonisMode::Hybrid ? 2 : 0);
@@ -866,6 +913,7 @@ int main(){
     reliable_repairs_survive_fast_lane_backpressure();
     backpressured_total_outage_still_times_out();
     room_retains_first_unacknowledged_input();
+    room_handoff_enables_waiting_only_on_the_bound_run();
     rolling_tail_without_startup_ack(true);
     rolling_tail_without_startup_ack(false);
     room_input_stall_preserves_epoch();
