@@ -6396,6 +6396,41 @@ for(const presented of [true,false])test(`room ready requires native game menu p
  else assert.notEqual(node('#mpRoomResourceLabel').textContent,'Game loaded');
 });
 
+test('a prepared TH09 room shows reconnection until the new roster restores Ready', async () => {
+  const f = await mountSyncedRoom({initial: '/?game=th09mp&mpRoom=1234', ...mountedRoomFixture('th09'), autoReady: false});
+  const session = api.getTestSession(), socket = f.sockets[0];
+  const clientId = new URL(socket.url).searchParams.get('lobby');
+  const room = {code: '1234', playerCount: 2, difficulty: 1, phase: 'lobby', startSerial: 0,
+    seats: [{clientId, name: 'A', loadout: 0}, null], spectators: []};
+  await React.act(async () => socket.message({type: 'state', room}));
+  await until(() => !!f.native?.envelope, 'native program loading', 15_000);
+  await React.act(async () => f.native.emit('ready', {roomPreview: true}));
+  await until(() => node('#decisionDialog').open || session.getRuntime().getSnapshot().roomPreview, 'preview music choice');
+  if (node('#decisionDialog').open) await click('#decisionConfirm');
+  await until(() => session.getRuntime().getSnapshot().roomPreview && !node('#mpReady').disabled,
+    'loaded title and confirmed seat', 15_000);
+  const frame = node('#gameFrame'), status = node('.room-workspace-preparation');
+  const text = key => api.translate(session.getSnapshot().locale, key);
+  assert.equal(status.hidden, true);
+
+  await React.act(async () => socket.close(1006));
+  assert.equal(node('#mpReady').disabled, true);
+  assert.equal(status.hidden, false);
+  assert.ok(node('#mpRoomConnection').textContent.includes(text('multiplayer.reconnecting')));
+  await until(() => f.sockets.length === 2, 'automatic lobby retry', 15_000);
+  const next = f.sockets[1];
+  await React.act(async () => next.open());
+  assert.equal(node('#mpReady').disabled, true);
+  assert.equal(status.hidden, false);
+  assert.equal(node('#mpRoomConnection').textContent, text('multiplayer.syncingMembers'));
+  await React.act(async () => next.message({type: 'state', room}));
+  assert.equal(status.hidden, true);
+  assert.equal(node('#gameFrame'), frame);
+  assert.equal(node('#mpReady').disabled, false);
+  await click('#mpReady');
+  await until(() => next.sent.some(m => m.type === 'set-ready' && m.ready), 'Ready after reconnection');
+});
+
 test('creating a room keeps loading visible until the initial roster sync even when resources are ready',async()=>{
  const host=developmentAcquisitionHost(['th09']);host.shared.netplayRelay='wss://relay.invalid/socket';
  const invite=api.encodeRoomInvite({g:'th09mp',r:'1234',f:true,a:'create'});

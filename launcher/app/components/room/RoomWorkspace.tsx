@@ -79,7 +79,9 @@ export function RoomWorkspace(props: RoomViewProps) {
   const launching = !!context.launchStage || startingSpectator || checking;
   const canExpand = context.previewReady || context.launched || launching || context.transfer?.hidden === false;
   const preparing = preparation?.status === 'preparing' || preparation?.status === 'importing';
-  const awaitingRoom = !room.synced && preparation?.status !== 'failed' && preparation?.status !== 'cancelled';
+  // The last roster stays available until the replacement lobby socket opens.
+  const reconnecting = room.phase === 'lobby' && !context.launched && !state.connected && room.connection === 'reconnecting';
+  const awaitingRoom = (!room.synced || reconnecting) && preparation?.status !== 'failed' && preparation?.status !== 'cancelled';
   const connecting = !!product && awaitingRoom && !launching && !preparing;
   const loading = launching || preparing || awaitingRoom;
   const showPreparation = !props.reloadPending && (launching || awaitingRoom || !(context.previewReady || context.launched));
