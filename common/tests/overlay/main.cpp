@@ -472,6 +472,26 @@ void roomRecreation(const char* font) {
     SetWaitingForPeer(false);
     check(touch(SDL_EVENT_FINGER_UP) && !TakeRoomReturnRequest(),"late release after recovery");
     check(!touch(SDL_EVENT_FINGER_DOWN),"stale leave target");
+    // A title's early exit shortcut can become available while the room
+    // socket is offline and before the general input timeout has elapsed.
+    SetWaitingForPeer(false,true);
+    step(0);
+    check(!touch(SDL_EVENT_FINGER_DOWN) && !RoomMenuOpen(),"early shortcut exposed the wait banner");
+    check(RequestRoomReturnIfWaiting() && RoomAbandonPromptOpen(),"early shortcut bypassed confirmation");
+    step(0);
+    SetWaitingForPeer(false,true);
+    step(0);
+    check(!step(8) && !step(0) && !step(32) && !RoomMenuOpen() && !TakeRoomReturnRequest(),
+        "early prompt unavailable without lobby chat");
+    check(RequestRoomReturnIfWaiting(),"early shortcut unavailable after cancel");
+    step(0);
+    SetWaitingForPeer(true,true);
+    check(RoomAbandonPromptOpen() && !TakeRoomReturnRequest(),"waiting banner dismissed early prompt");
+    SetWaitingForPeer(true,false);
+    check(RoomAbandonPromptOpen(),"first recovery signal dismissed a still-stalled prompt");
+    SetWaitingForPeer(false,false);
+    check(!RoomMenuOpen() && !RequestRoomReturnIfWaiting() && !TakeRoomReturnRequest(),
+        "early prompt survived recovery");
     SetWaitingForPeer(true);
     step(0);
     step(0);
@@ -518,9 +538,11 @@ void roomRecreation(const char* font) {
         "mapped exit did not wait for a receipt");
     check(!step(16) && !TakeRoomReturnRequest() && !touch(SDL_EVENT_FINGER_DOWN) && abandonRequests==1,
         "pending exit was submitted twice");
+    SetWaitingForPeer(false,true);
     reply=false;
     check(!TakeRoomReturnRequest(),"delivery failure reported as success");
     step(0);
+    // A failed early exit still offers the retry button.
     prompt();
     reply.reset();
     check(touch(SDL_EVENT_FINGER_DOWN,560,294) && touch(SDL_EVENT_FINGER_UP,560,294) &&
@@ -596,6 +618,16 @@ void waitDeviceInput(const char* font) {
         check(HandleRoomChatEvent(e),"waiting panel leaked a keyboard event");
         draw();
     };
+    // No chat or match statistics have caused a first HUD draw yet.
+    connected=false;
+    SetWaitingForPeer(false,true);
+    check(RequestRoomReturnIfWaiting(),"no prompt on a newly attached room");
+    draw();
+    check(RoomAbandonPromptOpen(),"first HUD draw dismissed the exit shortcut");
+    press(SDL_SCANCODE_ESCAPE);
+    check(!RoomAbandonPromptOpen() && !TakeRoomReturnRequest(),"offline shortcut could not be cancelled");
+    SetWaitingForPeer(false);
+    connected=true;
     SetWaitingForPeer(true);
     draw();
     draw();

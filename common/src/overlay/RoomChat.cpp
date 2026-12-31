@@ -52,8 +52,11 @@ bool ready = false, chatAvailable = false, expanded = false, returnRequested = f
 
 std::optional<unsigned> selecting;
 HudRect routeMenu{}, leaveButton{};
-bool waitingForPeer = false;
+bool waitingForPeer = false, earlyExitShortcut = false;
 detail::RoomWaitPanel waitPanel;
+bool ShowWaitBanner() {
+    return waitingForPeer || (earlyExitShortcut && waitPanel.HasNotice());
+}
 const char* replayWarning = nullptr;
 bool replayPreview = false;
 constexpr const char* fullSlotPreview[] = {
@@ -310,7 +313,7 @@ void DrawReplayNotice() {
     // including the release between choosing a slot and confirming it.
     const float ratio = std::min(scale,width * .75f / box);
     const float center = canvas.min.x + width * .5f;
-    const float y = canvas.min.y + (waitingForPeer ? 82 : 21) * scale;
+    const float y = canvas.min.y + (ShowWaitBanner() ? 82 : 21) * scale;
     auto& layer = *ImGui::GetForegroundDrawList();
     layer.AddRectFilled({center-box*ratio*.5f,y-4*ratio},
                         {center+box*ratio*.5f,y+(heading.y+controls.y+7)*ratio},
@@ -332,7 +335,7 @@ void DrawReplayWarning() {
     const float ratio = std::min(scale,width / (extent.x + 16));
     const float x = replayPreview ? canvas.max.x - (extent.x + 8) * ratio :
                                     canvas.min.x + (width - extent.x * ratio) * .5f;
-    const float y = canvas.min.y + (replayPreview ? 3 : waitingForPeer ? 82 : 21) * scale;
+    const float y = canvas.min.y + (replayPreview ? 3 : ShowWaitBanner() ? 82 : 21) * scale;
     auto& layer = *ImGui::GetForegroundDrawList();
     layer.AddRectFilled({x-6*ratio,y-3*ratio},{x+(extent.x+6)*ratio,y+(extent.y+3)*ratio},
                         IM_COL32(18,20,26,235),4*ratio);
@@ -371,10 +374,10 @@ void Draw(bool showReplayWarning) {
         DrawMatchStats(draw,{left,canvas.min.y + scale},scale,*stats,overlay.BoldFont());
         draw.PopClipRect();
     }
-    if (waitingForPeer) DrawPeerWait();
+    if (ShowWaitBanner()) DrawPeerWait();
     if (waitPanel.Asking()) return waitPanel.Draw(canvas,scale,overlay.BoldFont());
 #ifndef __EMSCRIPTEN__
-    restart.Draw(canvas,scale,overlay.BoldFont(),waitingForPeer,expanded || selecting);
+    restart.Draw(canvas,scale,overlay.BoldFont(),ShowWaitBanner(),expanded || selecting);
 #endif
     if (showReplayWarning) DrawReplayWarning();
     if (!chatAvailable) return;
@@ -481,13 +484,18 @@ void SetRoomReplaySlotsBusy(const std::string& fallbackFont, bool results, int l
 }
 
 void SetWaitingForPeer(bool waiting) {
-    if (waiting == waitingForPeer) return;
+    SetWaitingForPeer(waiting,false);
+}
+
+void SetWaitingForPeer(bool waiting, bool exitShortcut) {
+    if (waiting == waitingForPeer && exitShortcut == earlyExitShortcut) return;
     waitingForPeer = waiting;
-    if (!waiting) {
+    earlyExitShortcut = exitShortcut;
+    if (!ShowWaitBanner()) leaveButton = {};
+    if (!waiting && !exitShortcut) {
         // The HUD may have no visible frame between recovery and a second
         // stall. A release from this wait must not activate the same button.
         if (finger || mouse) overlay.SuspendInput();
-        leaveButton = {};
         waitPanel.Resume();
     }
 }
@@ -554,7 +562,7 @@ void DrawRoomHud(SDL_Window* owner, int x, int y, int width, int height, bool sh
     if (replayNotice.until && SDL_GetTicks() >= replayNotice.until) replayNotice = {};
     const bool warningVisible = showReplayWarning && (replayNotice.hint ||
         (replayWarning && (!replayWarningUntil || SDL_GetTicks() < replayWarningUntil)));
-    bool visible = chatAvailable || matchStats || waitingForPeer || warningVisible;
+    bool visible = chatAvailable || matchStats || ShowWaitBanner() || waitPanel.Asking() || warningVisible;
 #ifndef __EMSCRIPTEN__
     visible |= restart.Visible();
 #endif
@@ -563,7 +571,9 @@ void DrawRoomHud(SDL_Window* owner, int x, int y, int width, int height, bool sh
     // attached across recreation, but its old pointer captures cannot.
     if (host.Window() != owner || !host.Current()) {
         if (!host.Bind(owner)) return;
-        CancelInput();
+        // With chat offline, the shortcut itself can cause the very first
+        // HUD draw. It has no captures from a retired window to cancel.
+        if (ready || !waitPanel.Asking()) CancelInput();
         hits = {};
         std::string glyphs = "观战回房输入消息发送常用全部登录后可自由发言选择线路直连抖动丢包切换失败继续使用系统当前已至请稍后再试…→";
         glyphs += waitText;
@@ -658,7 +668,7 @@ bool HandleRoomChatEvent(const SDL_Event& event) {
     auto* window = host.Window();
     if (!ready || !window) return false;
     const auto id = SDL_GetWindowID(window);
-    bool active = chatAvailable || waitingForPeer || finger || mouse;
+    bool active = chatAvailable || ShowWaitBanner() || waitPanel.Asking() || finger || mouse;
 #ifndef __EMSCRIPTEN__
     if ((event.type == SDL_EVENT_WINDOW_FOCUS_GAINED && event.window.windowID == id) ||
         event.type == SDL_EVENT_DID_ENTER_FOREGROUND) restart.Focus(true);
@@ -872,7 +882,7 @@ bool RoomChatCapturesKeyboard() { return composer.editing && host.Window(); }
 
 bool RequestRoomReturnIfWaiting() {
     if (waitPanel.Pending() || waitPanel.Asking()) return true;
-    if (!waitingForPeer) return false;
+    if (!waitingForPeer && !earlyExitShortcut) return false;
     expanded = composer.editing = false;
     selecting.reset();
     chat.ResetScroll();

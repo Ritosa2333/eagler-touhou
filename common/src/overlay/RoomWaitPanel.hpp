@@ -47,6 +47,7 @@ public:
     }
     bool Asking() const { return state == State::Asking; }
     bool Pending() const { return state == State::Confirmed || state == State::Sending; }
+    bool HasNotice() const { return Pending() || state == State::Failed; }
     const char* Notice(const char* waiting) const {
         const auto& t = labels[language];
         return Pending() ? t.sending : state == State::Failed ? t.failed : waiting;
