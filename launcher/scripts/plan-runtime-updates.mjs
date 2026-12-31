@@ -108,11 +108,6 @@ const contentPackagingChanged = paths.some(path => [
 const publishedGames = siteManifestFile ? JSON.parse(readFileSync(siteManifestFile, "utf8")).games : {};
 const unpublishedImports = siteManifestFile && Object.entries(nextCatalog.PRODUCT_GAMES).some(([game, product]) =>
   !publishedGames[game] && product.importOnly && product.testOnly);
-let previousContent, nextContent;
-if (contentPackagingChanged || unpublishedImports) {
-  const {contentAtRevision} = await import('./import-release-content.mjs');
-  [previousContent,nextContent] = await Promise.all([contentAtRevision(git,base),contentAtRevision(git,head)]);
-}
 const removedGames = Object.keys(previousCatalog.PRODUCT_GAMES)
   .filter(game => !Object.hasOwn(nextCatalog.PRODUCT_GAMES, game));
 const updates = [];
@@ -122,6 +117,24 @@ const releasedFiles = new Set(releaseManifestFile
   : []);
 function isPublishedRuntime(entry) {
   return typeof entry === "string" && releasedFiles.has(entry.split("?")[0].replace(/^\.\//, ""));
+}
+// A hosted beta can gain a multiplayer executable alongside its existing solo
+// package. The published files, DATA layout and both source declarations must agree.
+const hostedMultiplayer = new Set(Object.entries(publishedGames).filter(([game, published]) => {
+  const before = previousCatalog.PRODUCT_GAMES[game], after = nextCatalog.PRODUCT_GAMES[game];
+  return before?.testOnly && after?.testOnly && !before.importOnly && !after.importOnly &&
+    !before.multiplayerRuntime && after.multiplayerRuntime && nextConfig.games[game]?.variants?.multiplayer &&
+    isPublishedRuntime(published.runtime) && !published.multiplayerRuntime &&
+    releasedFiles.has(published.package?.descriptor) &&
+    ![...releasedFiles].some(path => path.startsWith(`runtime/${game}/multiplayer/`));
+}).map(([game]) => game));
+let previousContent, nextContent;
+if (contentPackagingChanged || unpublishedImports || hostedMultiplayer.size) {
+  const {contentAtRevision} = await import('./import-release-content.mjs');
+  [previousContent,nextContent] = await Promise.all([contentAtRevision(git,base),contentAtRevision(git,head)]);
+}
+function soloPolicy({multiplayer, multiplayerRuntime, multiplayerRuntimeAssets, renderScales, ...solo}) {
+  return solo;
 }
 function resourcePolicy(product, content, published) {
   if (!product) return null;
@@ -194,10 +207,14 @@ for (const [game, product] of Object.entries(nextCatalog.PRODUCT_GAMES)) {
   const published = publishedGames[game];
   const variantsPublished = isPublishedRuntime(published?.runtime) &&
     (!product.multiplayerRuntime || isPublishedRuntime(published.multiplayerRuntime));
-  const productChanged = variantsPublished
+  const addingHostedMultiplayer = hostedMultiplayer.has(game) &&
+    nextContent[game]?.dataLayout && nextContent[game].dataLayout === published.gameData?.layout &&
+    isDeepStrictEqual(previousContent[game], nextContent[game]) &&
+    isDeepStrictEqual(soloPolicy(previousProduct), soloPolicy(product));
+  const productChanged = !addingHostedMultiplayer && (variantsPublished
     ? !isDeepStrictEqual(resourcePolicy(previousProduct, previousContent?.[game], published),
         resourcePolicy(product, nextContent?.[game], published))
-    : !isDeepStrictEqual(previousProduct, product);
+    : !isDeepStrictEqual(previousProduct, product));
   const owners = Object.values(next?.variants ?? {}).map(variant => {
     const owner = variant.workspaceRepository ?? next.workspaceRepository;
     const path = nextWorkspace[owner];
@@ -221,7 +238,7 @@ for (const [game, product] of Object.entries(nextCatalog.PRODUCT_GAMES)) {
   const reporterChanged = crashReporterGames.has(game) && paths.includes(crashReporter);
   const netplayRebuild = !!product.multiplayerRuntime && (netplaySharedChanged || (browserPeerChanged && game !== "th19"));
   const nativeInputsChanged = nativeTh03Changed || ownerMoved || gameConfigChanged || contractChanged || buildDefaultsChanged || sharedRebuild || runtimeAssemblyChanged || netplayRebuild;
-  const rebuild = ownerChanges.length > 0 || nativeInputsChanged || reporterChanged || game === hostedGame;
+  const rebuild = !!addingHostedMultiplayer || ownerChanges.length > 0 || nativeInputsChanged || reporterChanged || game === hostedGame;
   const languageChanged = product.features?.languages === true && languageBuilderChanged;
   // A shared builder update does not introduce an unrelated unpublished title.
   if (siteManifestFile && !published && game !== importGame && game !== hostedGame && !ownerChanges.length && !gameConfigChanged &&

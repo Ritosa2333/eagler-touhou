@@ -404,7 +404,8 @@ if (runtimeOption) {
     for (const field of ["runtime", "multiplayerRuntime"]) {
       const next = update[field];
       const addingMultiplayer = field === "multiplayerRuntime" && next && !host[field] &&
-        product?.importOnly && product.multiplayerRuntime && product.localLanguageOptions;
+        product?.multiplayerRuntime && (product.importOnly ? product.localLanguageOptions :
+          product.testOnly && host.package?.descriptor && PRODUCT_CONTENT[game]?.dataLayout === update.dataLayout);
       if (!addingMultiplayer && Boolean(next) !== Boolean(host[field])) throw new Error(`${game}: Runtime variant changed`);
       if (!next) continue;
       if (!copied.has(next.root)) {

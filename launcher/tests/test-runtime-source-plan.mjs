@@ -1,6 +1,6 @@
 import {test} from 'vitest';
 import assert from "node:assert/strict";
-import { mkdir, mkdtemp, rm, writeFile, readdir, copyFile } from "node:fs/promises";
+import { mkdir, mkdtemp, rm, writeFile, readFile, readdir, copyFile } from "node:fs/promises";
 import {execFile, execFileSync} from "node:child_process";
 import {createServer} from 'node:http';
 import {promisify} from 'node:util';
@@ -284,6 +284,40 @@ test("release planning separates publication changes from game compilation", asy
     const metadata = commit();
     assert.deepEqual(JSON.parse(execFileSync(process.execPath, [script, git("rev-parse", metadata + "^"), metadata], {encoding: "utf8"}))
       .updates.map(({game})=>game),["th03"]);
+
+    // A hosted solo beta gains a separate program without changing its installed DATA.
+    const solo = {testOnly:true, runtime:'./runtime/th16/th16.html', package:{musicMounts:{ogg:'/bgm-ogg'}}};
+    products.th16 = solo;
+    nextConfig.games.th16 = {workspaceRepository:'port', variants:{normal:{}}};
+    await put('launcher/config/runtime-builds.json', JSON.stringify(nextConfig));
+    importContent.th16 = {dataLayout:'layout16', files:['th16.dat']};
+    await put('launcher/lib/content-definition.mjs', `export const PRODUCT_CONTENT=${JSON.stringify(importContent)};`);
+    await putProduct();
+    games.th16 = {runtime:'runtime/th16/current/th16.html?hosted=1', gameData:{layout:'layout16'},
+      package:{descriptor:'th16.package.json'}};
+    await put('deployed-site.json', JSON.stringify({games}));
+    const files = JSON.parse(await readFile(resolve(root, 'deployed-release.json'), 'utf8')).files;
+    files.push({path:'runtime/th16/current/th16.html'}, {path:'th16.package.json'});
+    await put('deployed-release.json', JSON.stringify({files}));
+    const soloBase = commit();
+    nextConfig.games.th16.variants.multiplayer = {};
+    await put('launcher/config/runtime-builds.json', JSON.stringify(nextConfig));
+    Object.assign(solo, {multiplayerRuntime:'./runtime/th16/multiplayer/th16.html', multiplayerRuntimeAssets:['th16.html'],
+      multiplayer:{spectator:true}, renderScales:[2,1]});
+    await putProduct();
+    const multiplayerHead = commit();
+    assert.deepEqual(plan(multiplayerHead, soloBase).updates, [
+      {game:'th16', rebuild:true, resources:false, testOnly:true, newGame:false, managedImport:false},
+    ]);
+    const needsResources = head => plan(head, soloBase).updates.find(update => update.game === 'th16').resources;
+    games.th16.gameData.layout = 'different';
+    await put('deployed-site.json', JSON.stringify({games}));
+    assert.equal(needsResources(multiplayerHead), true, 'different published DATA cannot be reused');
+    games.th16.gameData.layout = 'layout16';
+    await put('deployed-site.json', JSON.stringify({games}));
+    solo.package.musicMounts.ogg = '/other';
+    await putProduct();
+    assert.equal(needsResources(commit()), true, 'adding the program does not mask a music mount change');
   } finally {await rm(root, {recursive: true, force: true});}
 });
 
