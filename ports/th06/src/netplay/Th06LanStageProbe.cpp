@@ -142,9 +142,7 @@ struct ReplayFrameBinding
     i32 replayFrame = -1;
 };
 std::array<ReplayFrameBinding, INPUT_HISTORY_SIZE> g_ReplayFrameBindings{};
-#ifdef EAGLER_CALLBACK_HOST
 ConfirmedInputWait g_InputWait;
-#endif
 std::uint32_t g_DirectTouchBeginCaptures = 0;
 std::uint32_t g_DirectTouchDeltaCaptures = 0;
 bool g_SpectatorMode = false;
@@ -810,12 +808,19 @@ void HashToHex(std::uint64_t value, char out[17])
     std::snprintf(out, 17, "%016llx", static_cast<unsigned long long>(value));
 }
 
-void ClearTransientModes()
+void SetWaitingForPeer(bool waiting)
 {
 #ifdef EAGLER_CALLBACK_HOST
-    g_InputWait.Reset();
-    eagler::overlay::SetWaitingForPeer(false);
+    eagler::overlay::SetWaitingForPeer(waiting);
+#elif defined(__EMSCRIPTEN__)
+    EM_ASM({ Module.eaglerInputWaiting?.(!!$0); }, waiting);
 #endif
+}
+
+void ClearTransientModes()
+{
+    g_InputWait.Reset();
+    SetWaitingForPeer(false);
     Input::ClearReplayOverride();
     Input::ClearPlayerButtonOverrides();
     Input::ResetDirectTouchStates();
@@ -1755,10 +1760,7 @@ int RunCalcChain()
         Fail("transport");
         return -1;
     }
-#ifdef EAGLER_CALLBACK_HOST
-    eagler::overlay::SetWaitingForPeer(
-        g_InputWait.Observe(g_Core, SDL_GetTicks(), g_Session.CanStart(), g_SimFrame));
-#endif
+    SetWaitingForPeer(g_InputWait.Observe(g_Core, SDL_GetTicks(), g_Session.CanStart(), g_SimFrame));
 
     if (!g_Session.CanStart())
     {
