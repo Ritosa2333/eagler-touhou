@@ -39,7 +39,7 @@ export class SharedNetplay {
     const at = this.core._th09_network_info() / 4;
     return Array.from(this.core.HEAPU32.subarray(at, at + 6));
   }
-  async connect(options) {
+  async connect(options, assertCurrent) {
     if (this.connected) throw Error('已连接联机房间');
     if (typeof this.core._th09_peer_spectator_state !== 'function' ||
         typeof this.core._th09_peer_stop_spectators !== 'function')
@@ -91,6 +91,8 @@ export class SharedNetplay {
       if (!response.ok) throw Error('TH09 版本读取失败');
       return response.json();
     });
+    // While the version was loading there was no connected peer to close.
+    assertCurrent?.();
     if (!/^[a-f0-9]{24}$/.test(version.build)) throw Error('TH09 版本无效');
     this.build = version.build;
     this.buildBytes = Uint8Array.from(version.build.match(/../g).map(pair => Number.parseInt(pair, 16)));

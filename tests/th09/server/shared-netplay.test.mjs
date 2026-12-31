@@ -106,6 +106,29 @@ async function connectPair(harness, inputDelay = 0, adonisMode = 0, pending = fa
   return {left, right, leftCore, rightCore};
 }
 
+test('a superseded version request never opens a peer or replaces its transport', async () => {
+  const box = harness();
+  let pair;
+  try {
+    pair = await connectPair(box);
+    const {left, leftCore} = pair;
+    left.close();
+    const original = leftCore.transport;
+    let current = true;
+    const pending = left.connect(left.options, () => {
+      if (!current) throw Error('lost drawing surface');
+    });
+    current = false;
+    await assert.rejects(pending, /lost drawing surface/);
+    assert.equal(left.connected, false);
+    assert.equal(leftCore.transport, original);
+    await left.connect(left.options);
+    assert.equal(left.connected, true);
+  } finally {
+    pair?.left.close();pair?.right.close();box.restore();
+  }
+});
+
 test('managed recording retains its original room owner across a reused public run',async()=>{
   const box=harness(), previous=globalThis.parent;
   let pair;

@@ -78,12 +78,13 @@ async function openRuntime(directory, indexedDB, mode, saveFlags = [], {effects 
   const element = {addEventListener() {}, focus() {}};
   const packaged = file => import(pathToFileURL(join(directory, file)));
   const {createRoomHudBridge} = await packaged('room-hud-bridge.mjs');
+  const {bindWebGLPresentation} = await packaged('webgl-presentation.mjs');
   const {exportReplayName, importReplayName} = await packaged('motion-replay.mjs');
   const {createBrowserKeyboard} = await packaged('directory-keyboard.mjs');
   const {createAutoReplay} = await packaged('auto-replay.mjs');
   const {loadTemporarySave, roomSaveBackend, soloSaveBackend} = await packaged('save-sync.mjs');
   const context = {
-    createRoomHudBridge, loadTemporarySave, roomSaveBackend, soloSaveBackend, indexedDB,
+    createRoomHudBridge, bindWebGLPresentation, loadTemporarySave, roomSaveBackend, soloSaveBackend, indexedDB,
     console, URLSearchParams, Uint8Array, ArrayBuffer, TextDecoder, performance,
     exportReplayName, importReplayName, createBrowserKeyboard, createAutoReplay, scanCodes: {},
     createModule: async () => {effects.push('module'); return core;},

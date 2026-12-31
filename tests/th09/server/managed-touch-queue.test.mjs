@@ -20,12 +20,14 @@ const replayURL = local ? authoredReplay : new URL('./motion-replay.mjs', runtim
 const hudURL = new URL('../../../common/browser/room-hud-bridge.mjs', import.meta.url);
 const saveSyncURL = local ? new URL('../../../common/browser/save-sync.mjs', import.meta.url) : new URL('./save-sync.mjs', runtimeURL);
 const {loadTemporarySave, roomSaveBackend, soloSaveBackend} = await import(saveSyncURL);
+const glURL = new URL('../../../common/browser/webgl-presentation.mjs', import.meta.url);
+const {bindWebGLPresentation} = await import(glURL);
 const {createRoomHudBridge} = await import(hudURL);
 const {createAutoReplay} = local ? await loadRuntime('auto-replay.mjs') : await import(new URL('./auto-replay.mjs', runtimeURL));
 const [{createBrowserKeyboard}, {exportReplayName, importReplayName}] =
   await Promise.all([import(keyboardURL.href), import(replayURL.href)]);
 const sourceFiles = [
-  ['managed', runtimeURL], ['keyboard', keyboardURL], ['replay', replayURL], ['hud', hudURL], ['saveSync', saveSyncURL],
+  ['managed', runtimeURL], ['keyboard', keyboardURL], ['replay', replayURL], ['hud', hudURL], ['presentation', glURL], ['saveSync', saveSyncURL],
   ['test', new URL(import.meta.url)],
 ];
 const sourceTexts = await Promise.all(sourceFiles.map(async ([name, url]) => [name, await readFile(url, 'utf8')]));
@@ -86,7 +88,13 @@ function openRuntime({epoch = 73, variant = 'multiplayer', holdModule = false, h
     const row = {seq: trace.length, fixtureAtMs: clock, kind, ...fields};trace.push(row);return row;
   };
   const native = (op, args) => note('native', {op, args: [...args], life: life()});
-  const canvas = {...eventTarget(), getBoundingClientRect: () => ({left: 80, top: 60, width: 640, height: 480}),
+  let graphicsReady = false, contextLost = false;
+  const gl = {isContextLost: () => contextLost};
+  const canvas = {...eventTarget(), getContext(type) {
+    assert.equal(type, 'webgl2');
+    assert.ok(graphicsReady, 'SDL chooses the context creation attributes');
+    return gl;
+  }, getBoundingClientRect: () => ({left: 80, top: 60, width: 640, height: 480}),
     focus() {}, setPointerCapture() {}};
   body.setPointerCapture = () => {};
   document.body = body;
@@ -116,7 +124,8 @@ function openRuntime({epoch = 73, variant = 'multiplayer', holdModule = false, h
     _eagler_room_hud_buffer: () => 0,
     _th09_title_status: () => 0, _th09_session_status: () => 32, _th09_touch_state: () => 64,
     _th09_error: () => 512, _th09_storage_revision: () => 0,
-    _th09_prepare_loading: () => 1, _th09_save_snapshot: () => 1,
+    _th09_prepare_loading: () => {graphicsReady = true;note('prepare-loading');return 1;},
+    _th09_save_snapshot: () => {native('save', []);return 1;},
     _th09_game_open: () => {native('game-open', []);return 1;},
     _th09_room_preview: enabled => {native('room-preview', [enabled]);return 1;},
     _th09_rollback_recovery_mode: enabled => {native('recovery-mode', [enabled]);return 1;},
@@ -204,7 +213,7 @@ function openRuntime({epoch = 73, variant = 'multiplayer', holdModule = false, h
     __eaglerPeerTransport: {notifyRunDeparture: () => note('departure')},
     createRoomHudBridge(options) {hudReturn = options.onReturn;return createRoomHudBridge(options);},
     loadTemporarySave, roomSaveBackend, soloSaveBackend,
-    createBrowserKeyboard, exportReplayName, importReplayName, createAutoReplay, scanCodes: {KeyZ: 44},
+    bindWebGLPresentation, createBrowserKeyboard, exportReplayName, importReplayName, createAutoReplay, scanCodes: {KeyZ: 44},
     createModule: async callbacks => {moduleCallbacks = callbacks;await moduleGate.promise;return core;},
     installStartupBranding: async () => {},
     SharedNetplay: class {
@@ -212,10 +221,10 @@ function openRuntime({epoch = 73, variant = 'multiplayer', holdModule = false, h
         assert.equal(receivedCore, core);this.callbacks = callbacks;this.active = false;
         this.finished = false;this.disconnected = false;this.recovering = false;this.spectator = false;transport = this;
       }
-      async connect(options) {
+      async connect(options, assertCurrent) {
         this.spectator = !!options.netplaySpectator;connectGate.started = true;
         note('connect-wait');await connectGate.promise;note('connect-released');
-        this.active = !this.disconnected;
+        assertCurrent?.();note('peer-connect');this.active = !this.disconnected;
       }
       async finishSpectatorOutput() {}
       close() {this.active = false;this.disconnected = true;note('transport-close');}
@@ -308,6 +317,11 @@ function openRuntime({epoch = 73, variant = 'multiplayer', holdModule = false, h
       nextSyncGate = gate;syncGates.push(gate);return gate;
     },
     hudReturn: () => hudReturn(), finish: () => {transport.active = false;transport.finished = true;},
+    loseContext(dispatch = true) {
+      contextLost = true;
+      if (dispatch) canvas.dispatch('webglcontextlost', {preventDefault() {}});
+    },
+    restoreContext() {contextLost = false;canvas.dispatch('webglcontextrestored');},
     frameTick, closeCallback: () => transport.callbacks.onClose, matchCallback: () => transport.callbacks.onMatch,
     remoteClose(reason = '') {
       assert.ok(transport);note('transport-onClose', {reason});
@@ -376,6 +390,123 @@ function report(t, name, runtime, start, observed, goals) {
     sourcePaths, sourceIdentity, observed, goals, nativeCalls}));
   if (requireGoals) for (const [name, passed] of Object.entries(goals)) assert.equal(passed, true, 'candidate goal: ' + name);
 }
+
+test('loss during startup rejects the pending launch and never reports a frame', async t => {
+  const runtime = openRuntime({variant: 'normal'});t.after(() => runtime.close());
+  const request = await runtime.beginLaunch();
+  await runtime.pumpUntil(() => runtime.trace.some(row => row.kind === 'prepare-loading'));
+  runtime.loseContext(false);
+  await runtime.idle({runTasks:true});
+  assert.equal(runtime.replies.get(request)?.ok, false);
+  assert.match(runtime.replies.get(request)?.error, /图形环境失效/);
+  assert.ok(!rows(runtime).some(row => ['game-open', 'loop-start'].includes(row.op)));
+  runtime.loseContext();
+  assert.equal(runtime.emitted.filter(m => m.event === 'error').length, 1);
+  assert.ok(!runtime.emitted.some(m => m.event === 'first-frame'));
+});
+
+test('lost drawing surface cannot resume or report stale draws, but the owner can still save', async t => {
+  const runtime = openRuntime({variant: 'normal', autoPresent:false});t.after(() => runtime.close());
+  await runtime.launch();
+  const start = runtime.trace.length;
+  runtime.loseContext(false);runtime.frameTick(true);
+  runtime.loseContext();runtime.restoreContext();runtime.hide();runtime.show();
+  assert.ok(rows(runtime,start).some(row => row.op === 'save'), 'save on hide');
+  const cancel = runtime.send('network-cancel'), save = runtime.send('sync');
+  runtime.frameTick(true);
+  await runtime.idle({runTasks:true});
+  assert.deepEqual(runtime.emitted.filter(m => m.event === 'error').map(m => m.error), ['图形环境失效，请退出后重新开始。']);
+  assert.ok(!runtime.emitted.some(m => m.event === 'first-frame'));
+  assert.equal(runtime.replies.get(cancel)?.ok, false);
+  runtime.ok(save);
+  assert.ok(rows(runtime,start).some(row => row.op === 'save'));
+  assert.equal(rows(runtime,start).filter(row => row.op === 'loop-stop').length,1);
+  assert.ok(!rows(runtime,start).some(row => row.op === 'loop-start' || row.op === 'loop-pause' && !row.args[0]));
+  runtime.pagehide();
+  await runtime.checkpoint();
+  const next = openRuntime({variant: 'normal', epoch:74});t.after(() => next.close());
+  await next.launch();next.frameTick(true);next.noFatal();
+  assert.equal(next.emitted.filter(m => m.event === 'first-frame').length,1);
+});
+
+for (const returning of [false, true]) {
+  test('loss invalidates a pending ' + (returning ? 'room return' : 'preview') + ' before presentation', async t => {
+    const runtime = openRuntime({autoPresent:false});t.after(() => runtime.close());
+    await runtime.ready();
+    const waitLoop = n => runtime.pumpUntil(() => rows(runtime).filter(row => row.op === 'loop-start').length === n, {runTasks:true});
+    let pending = runtime.send('prepare-room');
+    await waitLoop(1);
+    if (returning) {
+      runtime.frameTick(true);await runtime.idle({runTasks:true});runtime.ok(pending);
+      await runtime.launch('touch', {netplayMode:'lan'});
+      pending = runtime.send('return-room');
+      await waitLoop(3);
+    }
+    runtime.loseContext(false);runtime.frameTick(true);
+    await runtime.idle({runTasks:true});
+    assert.equal(runtime.replies.get(pending)?.ok,false);
+    assert.match(runtime.replies.get(pending)?.error, /图形环境失效/);
+    runtime.loseContext();runtime.show();
+    const again = runtime.send('return-room');
+    await runtime.idle({runTasks:true});
+    assert.equal(runtime.replies.get(again)?.ok,false);
+    assert.ok(!runtime.emitted.some(m => m.event === 'room-menu'));
+    assert.equal(runtime.emitted.filter(m => m.event === 'error').length,1);
+  });
+}
+
+test('a pending version read cannot connect a room after context loss', async t => {
+  const runtime = openRuntime({holdConnect:true, autoPresent:false});t.after(() => runtime.close());
+  const request = await runtime.beginLaunch('touch', {netplayMode:'lan'});
+  await runtime.pumpUntil(() => runtime.connectGate.started, {runTasks:true});
+  runtime.loseContext();runtime.connectGate.release();await runtime.idle();
+  assert.equal(runtime.replies.get(request)?.ok,false);
+  assert.match(runtime.replies.get(request).error, /图形环境失效/);
+  assert.ok(!runtime.trace.some(row => row.kind === 'peer-connect'));
+  assert.ok(!runtime.emitted.some(m => m.event === 'first-frame'));
+});
+
+test('loss keeps background saves and a native exit already waiting on storage', async t => {
+  const runtime = openRuntime({variant:'normal'});t.after(() => runtime.close());
+  await runtime.launch();
+  const save = runtime.blockNextSync();
+  runtime.nativeExitFrame();await runtime.pumpUntil(() => save.started);
+  runtime.loseContext();runtime.show();
+  save.release();await runtime.pumpUntil(() => !runtime.state().stopping);
+  assert.equal(runtime.emitted.filter(m => m.event === 'exit').length,1);
+  assert.equal(rows(runtime).filter(row => row.op === 'game-close').length,1);
+});
+
+test('losing graphics during a room save cannot return to the menu or restart after a late close', async t => {
+  const runtime = openRuntime();t.after(() => runtime.close());
+  await runtime.ready();
+  const preview = runtime.send('prepare-room');
+  await runtime.idle({runTasks:true});runtime.ok(preview);
+  await runtime.launch('touch', {netplayMode:'lan'});
+  const save = runtime.blockNextSync(), close = runtime.closeCallback(), start = runtime.trace.length;
+  runtime.remoteClose();
+  await runtime.pumpUntil(() => save.started);
+  runtime.loseContext();close('late');runtime.show();save.release();
+  await runtime.pumpUntil(() => !runtime.state().stopping, {runTasks:true});
+  assert.equal(runtime.emitted.filter(m => m.event === 'error').length,1);
+  assert.ok(!runtime.emitted.some(m => m.event === 'room-menu' || m.event === 'exit' || m.message === 'late'));
+  assert.ok(!rows(runtime,start).some(row => ['room-return','loop-start'].includes(row.op)));
+  const sync = runtime.send('sync');await runtime.idle();runtime.ok(sync);
+});
+
+test('loss in front of a pending room close cannot turn it into a successful exit', async t => {
+  const runtime = openRuntime();t.after(() => runtime.close());
+  await runtime.launch('touch', {netplayMode:'lan'});
+  runtime.remoteClose();runtime.loseContext();await runtime.checkpoint();
+  assert.ok(!runtime.emitted.some(m => ['exit','room-menu'].includes(m.event)));
+  assert.equal(runtime.emitted.filter(m => m.event === 'error').length,1);
+});
+
+test('a replaced document ignores late graphics callbacks', async t => {
+  const runtime = openRuntime({autoPresent:false});t.after(() => runtime.close());await runtime.launch();
+  runtime.replaceDocument();runtime.loseContext();runtime.frameTick(true);runtime.show();
+  runtime.noFatal();assert.ok(!runtime.emitted.some(m => m.event === 'first-frame'));
+});
 
 test('preview, launch and returning to the menu require distinct presentations', async t => {
   const runtime = openRuntime({autoPresent: false});
