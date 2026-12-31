@@ -85,7 +85,14 @@ struct SDLGraphics final:ZunGraphics {
   if(g.state.texture)g.prepare(g.state.texture);g.prepare(g.state.target);if(type==Topology::Triangles)g.draw_batch(count/3,vertices,bytes);else g.draw(type,count-2,vertices,bytes);
  }
  void clear(u32 flags,u32 color,float depth,u32 stencil)override{if(runtime->visual_draw_suppressed())return;frame().clear(flags,color,depth,stencil);}
- bool present(u32 surface)override{auto& g=frame();g.present(surface);for(auto it=known.begin();it!=known.end();){if(!runtime->texture(it->first)){g.release(it->first);it=known.erase(it);}else ++it;}return true;}
+ bool present(u32 surface)override{
+  auto& g=frame();
+  const bool submitted=g.present(surface);
+  for(auto it=known.begin();it!=known.end();){
+   if(!runtime->texture(it->first)){g.release(it->first);it=known.erase(it);}else ++it;
+  }
+  return submitted;
+ }
  void read(u32 surface)override{frame().read(surface);}void discard()override{frame().discard();}
  void copy(u32 source,const TextureRect& rect,u32 target,i32 x,i32 y)override{i32 point[]{x,y};frame().copy(source,&rect.left,target,point);}
 };
@@ -122,7 +129,7 @@ i32 sdl_graphics(u32 op,u32 a,u32 b,u32 c){
  case 5:g.transform(touhou::graphics::legacy::matrix(a),ptr(b));break;case 6:g.viewport(*ptr<touhou::sdl::Viewport>(a));break;
  case 7:{const auto& d=*ptr<BrowserDraw>(a);const u32 stride=d.format==0x144?28:d.format==0x142?24:20;g.state.layout=touhou::graphics::legacy::vertices(d.format);if(g.state.texture)g.prepare(g.state.texture);g.prepare(g.state.target);g.draw(touhou::graphics::legacy::topology(d.primitive),d.primitive==4?d.count/3:d.count-2,ptr(d.vertices),stride);break;}
  case 8:{const auto& d=*ptr<BrowserClear>(a);g.clear(d.flags,d.color,d.depth,d.stencil);break;}
- case 9:g.present(a);for(auto it=known.begin();it!=known.end();){if(!runtime->texture(it->first)){g.release(it->first);it=known.erase(it);}else ++it;}break;
+ case 9:return graphics_device().present(a)?0:-1;
  case 10:g.read(a);break;case 11:{const auto& d=*ptr<BrowserCopy>(a);g.copy(d.source,reinterpret_cast<const i32*>(&d.rect),d.target,&d.x);break;}
  case 12:g.discard();break;default:return -1;
  }return 0;
