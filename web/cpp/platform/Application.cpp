@@ -2,6 +2,7 @@
 #include "../game/CallbackNames.hpp"
 #include "../game/HighRefresh.hpp"
 #include "Application.hpp"
+#include "FrameTiming.hpp"
 #ifdef TH_ENABLE_THPRAC
 #include "../sdl/ThpracUi.hpp"
 #include "Renderer.hpp"
@@ -786,10 +787,7 @@ i32 Application::step(bool scheduled_tick,double callback_started){
     // A platform presentation clock may own the 60 Hz accumulator. Run one
     // original tick when requested, while retaining the real monotonic clock
     // for frame cost, FPS statistics, screenshots and other device services.
-    // This is a platform-clock deadline, not a gameplay calculation. Do the
-    // subtraction in native double precision: the game's x87 single mode can
-    // round a microsecond away after 32 seconds and accidentally skip a tick.
-    if(scheduled_tick)clock.next_frame_time=time().to_double()-0.000001;
+    if(scheduled_tick)schedule_tick(clock,time().to_double());
     i32 result=clock.step(loop);sync_views();
 #ifdef TH_ENABLE_MULTIPLAYER_GAMEPLAY
     if(multiplayer_replay_scope&&value.screen==4&&(!world||!world->actors.session))multiplayer_finish_replay();
