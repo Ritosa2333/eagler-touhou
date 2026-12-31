@@ -7,7 +7,7 @@ const module=await WebAssembly.compile(await readFile(new URL('../../common/fami
 
 // Exercise the production session codec and frame driver with an in-memory
 // carrier. The browser bindings and real relay are covered by mixed-room.mjs.
-function pair({title=2,mode=0,delay=0,otherAbi=53}={}){
+function pair({title=2,mode=0,delay=0,otherAbi=53,wait=false}={}){
     const packets=[[],[]];
     const peers=packets.map((queue,seat)=>{
         let api;
@@ -16,7 +16,7 @@ function pair({title=2,mode=0,delay=0,otherAbi=53}={}){
         const sendTo=(player,offset,size)=>{assert.equal(player,1-seat);return send(offset,size);};
         const zero=()=>0;
         api=instantiateRollback(module,{
-            eagler_peer_close:zero,eagler_peer_connect:()=>1,eagler_peer_is_open:()=>1,
+            eagler_peer_close:zero,eagler_peer_connect:(_url,_tag,_seat,_count,flags)=>{assert.equal(flags,wait?5:1);return 1;},eagler_peer_is_open:()=>1,
             eagler_peer_failed:zero,eagler_peer_recovering:zero,eagler_peer_disconnected:zero,
             eagler_calibration_suspended:zero,eagler_peer_buffered_amount:zero,
             eagler_peer_send:send,eagler_peer_send_to:sendTo,eagler_peer_send_repair_to:sendTo,
@@ -30,7 +30,7 @@ function pair({title=2,mode=0,delay=0,otherAbi=53}={}){
         });
         const url=new TextEncoder().encode('ws://127.0.0.1:1/');
         bytes().set(url,api.pc98_room_text());
-        const room=api.pc98_room_connect(title,2,seat,123,234,345,seat?otherAbi:53,mode,delay,url.length,0);
+        const room=api.pc98_room_connect(title,2,seat,123,234,345,seat?otherAbi:53,mode,delay,url.length,0,...(wait?[1]:[]));
         assert(room);
         return new Proxy({}, {get:(_,name)=>(...args)=>api['pc98_room_'+name](room,...args)});
     });
@@ -110,4 +110,36 @@ test('TH02 restores a late touch sample and settles only the corrected frame',()
         assert.equal(a.confirmed(),0);
         assert.equal(a.replay_end()>>>0,0xffffffff);
     }finally{for(const p of peers)p.close();}
+});
+
+for(const title of [1,2,3])test('TH0'+title+' mixed room waits only for a launch with an exit prompt',()=>{
+    for(const wait of [false,true]){
+        const peers=pair({title,mode:2,wait});
+        try{
+            assert(connect(peers));
+            const [a,b]=peers;
+            assert(a.capture(1,20));
+            assert.equal(a.pump(20),1);
+            assert.equal(a.pump(15019),1);
+            if(!wait){
+                assert.equal(a.pump(15020),-9);
+                continue;
+            }
+            assert.equal(a.pump(15020),3);
+            assert.equal(a.pump(30020),3);
+            assert.equal(a.needs_input(),0);
+            assert.equal(a.prepare(0),0);
+            assert.equal(a.next(),0);
+            assert.equal(b.pump(30021),1);
+            assert(b.capture(2,30021));
+            assert.equal(a.pump(30022),1);
+            for(const p of peers){
+                assert.equal(p.prepare(0),1);
+                assert.equal(p.input(0),1);
+                assert.equal(p.input(1),2);
+                assert(p.finish(0));
+                assert.equal(p.next(),1);
+            }
+        }finally{for(const p of peers)p.close();}
+    }
 });

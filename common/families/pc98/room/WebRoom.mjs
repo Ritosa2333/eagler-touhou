@@ -42,22 +42,43 @@ export function roomHeader(api,title,options) {
     return Object.fromEntries(Object.keys(header).sort().map(key=>[key,header[key]]));
 }
 
+// Only a launch from a host with an exit prompt may opt into waiting.
+// Keep the callback out of serializable game options and the peer agreement.
+const launches=new WeakMap();
+export function bindRoomWait(options,{netplayWaitOnInputLoss,launchSerial},emit) {
+    launches.delete(options);
+    if(netplayWaitOnInputLoss!==true||!Number.isSafeInteger(launchSerial)||launchSerial<1||
+        options.netplaySpectator||options.multiplayerPreflight||options.replayViewer)return;
+    const query=new URL(options.netplayUrl).searchParams;
+    if(query.get('pc98Native')!=='1'||!query.get('roomInstance')?.trim()||!query.get('member')?.trim()||
+        query.get('player')!==String(options.netplayPlayer)||query.has('spectator')||query.has('lobby'))return;
+    launches.set(options,netplayInputWaiting=>emit({event:'runtime-info',launchSerial,netplayInputWaiting}));
+}
+
 export function openRoom({title,options,module,instantiate,canvas}) {
+    const notify=launches.get(options);
+    launches.delete(options);
     let api;
     api=instantiate(module,browserBindings({eaglerOptions:options,canvas},()=>api.memory));
     const header=roomHeader(api,title,options),abi=identity(api,JSON.stringify(header))[1];
     const seat=options.netplayPlayer;
     if(!Number.isInteger(seat)||seat<0||seat>=header.players)throw Error('Invalid PC-98 room seat');
     let room=api.pc98_room_connect(title,header.players,seat,header.seed,...header.session,abi,
-        header.mode,header.delay,writeText(api,options.netplayUrl),performance.now());
+        header.mode,header.delay,writeText(api,options.netplayUrl),performance.now(),notify?1:0);
     if(!room)throw Error('Cannot connect to the PC-98 room');
-    let ready=false;
+    let ready=false,waiting=false;
+    function setWaiting(next) {
+        if(waiting===next)return;
+        waiting=next;
+        notify?.(waiting);
+    }
     return {
         header,status:globalThis.__eaglerPeerTransport,
         pump() {
             const state=api.pc98_room_pump(room,performance.now());
             if(state<0)throw Error('PC-98 peer session failed '+(-state-1));
-            ready=!!state;
+            ready=!!(state&1);
+            setWaiting(!!(state&2));
             return ready;
         },
         get ready(){return ready;},
@@ -87,7 +108,7 @@ export function openRoom({title,options,module,instantiate,canvas}) {
             if(status.route==='rtc'&&!status.disconnected&&status.signal?.readyState===WebSocket.OPEN)
                 try{status.sendSignal({type:'peer-disconnected'});}catch{}
             api.pc98_room_close(room);
-            room=0;ready=false;
+            room=0;ready=false;setWaiting(false);
         },
     };
 }
