@@ -3,10 +3,9 @@
 import {installRuntimeInbox,runtimeErrorText} from './runtime-inbox.mjs';
 import {checkedSavePath,createSaveMount} from './save-sync.mjs';
 import {bindWebGLPresentation} from './webgl-presentation.mjs';
-import {createBrowserKeyboard} from './directory-keyboard.mjs';
+import {acceptsPhysicalKeyDown,createBrowserKeyboard} from './directory-keyboard.mjs';
 import {installStartupBranding} from './startup-branding.mjs';
 import createModule from './th20-sdl.mjs';
-import {runtimeKeyboardCode} from './directory-keyboard.mjs';
 import {bindOutsideTouches} from './eagler-host.mjs';
 import {normalizeOptions,applyTouchOptions,touchControls,suspendRuntimeAudio,resumeRuntimeAudio,directTouch,ensureSharedFontAlias,installResources as installHostResources,observeMusicWrites,mountManagedData,isSupersededRuntimeError} from './eagler-host.mjs';
 const protocol='eagler-touhou/1',game='th20',query=new URLSearchParams(location.search),canvas=document.querySelector('canvas');
@@ -120,8 +119,11 @@ const display=bindWebGLPresentation(canvas,'图形环境已失效，请退出后
 for(const name of ['pointerdown','keydown'])window.addEventListener(name,()=>{if(Module?.SDL3?.audioContext?.state!=='running')void resumeForegroundAudio(true);},{capture:true});
 for(const name of ['keydown','keyup'])window.addEventListener(name,event=>{
  if(!core||!launched||closing||document.hidden)return;
- if(keyboard.mapNative(event,name==='keydown')){event.preventDefault();event.stopImmediatePropagation();return;}
- keyboard.event(event,name==='keydown');
+ const down=name==='keydown';
+ if(keyboard.mapNative(event,down)){event.preventDefault();event.stopImmediatePropagation();return;}
+ // Without a Launcher mapping, keep TH20's native Alt and Meta bindings.
+ if(keyboard.mapped()||down&&(event.target?.isContentEditable||!acceptsPhysicalKeyDown(event)))return;
+ keyboard.event(event,down);
 },{capture:true});
 const initialized=(async()=>{
  let audioContext;try{audioContext=parent.__touhouAudioContext||parent.__th20AudioContext;}catch{}
