@@ -22,7 +22,7 @@ void SetTransportRecovering(bool recovering);
 void SetConnectionStatus(ConnectionStatus status);
 using eagler::overlay::MatchStats;
 void SetMatchStats(std::optional<MatchStats> stats);
-void SetEscapeAvailable(bool available);
+void SetEscapeAvailable(bool available, bool confirmExit = false);
 bool TakeEscapeRequest();
 void FinishRoom(const char* error, bool showRoom = true);
 void AdoptRoom(const nlohmann::json& options);

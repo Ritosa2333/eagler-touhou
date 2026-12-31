@@ -2150,6 +2150,10 @@ int run_desktop(bool no_vsync, const std::optional<std::string>& launcher) {
     eagler::overlay::NativeRoomLink linkHistory;
 #if TH09_NATIVE_OVERLAY
     Netplay::ConfirmedInputWatchdog peerWait;
+    auto playingLauncherMatch = [&] {
+        return roomHost && !waiting && !viewing && !match_finished && network.active &&
+            rollback_active && rollback.Ready() && !probe->in_title;
+    };
     std::optional<unsigned> packetLoss;
 #endif
     auto closeRoom = [&] {
@@ -2378,7 +2382,8 @@ int run_desktop(bool no_vsync, const std::optional<std::string>& launcher) {
         }
 #if TH09_NATIVE_OVERLAY
         if (Th09Overlay::TakeEscapeRequest()) {
-            if (!recoverRoom({}, true, false)) break;
+            const bool handled = playingLauncherMatch() && eagler::overlay::RequestRoomReturnIfWaiting();
+            if (!handled && !recoverRoom({}, true, false)) break;
         }
         if (Th09Overlay::TakeReturnRequest() && (waiting || network.active || viewing || match_finished)) {
             if (!recoverRoom({}, viewing || match_finished)) break;
@@ -2465,7 +2470,7 @@ int run_desktop(bool no_vsync, const std::optional<std::string>& launcher) {
         th09::desktop::pumpSpectatorStream();
         if (rollback_active && !th09_rollback_pump() &&
             !recoverRoom(th09_error(), false)) break;
-        eagler::overlay::SetWaitingForPeer(network.active && rollback_active && rollback.WaitingForConfirmedInput());
+        bool exitShortcut = false;
 #if TH09_NATIVE_OVERLAY
         using RoomPhase = Th09Overlay::RoomPhase;
         Th09Overlay::SetTransportRecovering(network.active && room.Recovering());
@@ -2506,15 +2511,19 @@ int run_desktop(bool no_vsync, const std::optional<std::string>& launcher) {
             } else Th09Overlay::SetRoomPhase(probe->in_title ? RoomPhase::selection : RoomPhase::playing);
         }
         if (waiting || viewing || network.active) {
-            // A held Esc yields only repeat events. A fresh press can leave as
-            // soon as the authoritative remote input stops for five seconds.
+            // The five-second shortcut can open the exit prompt before the
+            // shared waiting banner. Keep entry and spectator cancellation direct.
             const auto& startup = rollback.Startup();
             const auto frontier = waiting ? 0u : viewing ? spectator_next :
                 (rollback.Ready() || rollback.Frame() > 0) ? rollback.RemoteInputFrontier() :
                 0x80000000u | (static_cast<u32>(startup.State()) << 16) | startup.Probes();
-            Th09Overlay::SetEscapeAvailable(peerWait.Observe(frontier, SDL_GetTicks(), 5000));
+            const bool available = peerWait.Observe(frontier, SDL_GetTicks(), 5000);
+            exitShortcut = available && playingLauncherMatch();
+            Th09Overlay::SetEscapeAvailable(available,exitShortcut);
         } else peerWait.Disarm();
 #endif
+        eagler::overlay::SetWaitingForPeer(
+            network.active && rollback_active && rollback.WaitingForConfirmedInput(), exitShortcut);
         if (waiting) {
             refreshOverlay();
             probe->audio.pump();
