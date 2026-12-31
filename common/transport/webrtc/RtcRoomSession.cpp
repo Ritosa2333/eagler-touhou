@@ -281,18 +281,21 @@ struct NativeRoomTransport::Impl::Rtc final : Impl
             ++generation;
             replacing = true;
             replacementRequested = failureReported = false;
-            waitForRetry = waitOnInputLoss && count == 2 && message.value("rtcWait", false);
+            waitForRetry = waitOnInputLoss && message.value("rtcWait", false);
             ready = false;
             deadline = Clock::now() + std::chrono::seconds(17);
             std::fprintf(stderr, "Replacing WebRTC transport (generation %u)\n", generation);
             retireTransport(std::move(transport), std::move(adaptive));
         } else if (type == "rtc-replace" && replacing && !transport && message.value("generation", 0u) == generation) {
             if (replacementRequested || failureReported) return;
-            waitForRetry |= waitOnInputLoss && count == 2 && message.value("rtcWait", false);
+            waitForRetry |= waitOnInputLoss && message.value("rtcWait", false);
             if (message.contains("iceServers")) iceServers = message.at("iceServers");
             if (message.contains("fallbackIceServers")) fallbackIceServers = message.at("fallbackIceServers");
             createTransport(message, cancelled);
-            if (transport) transport->AddPeer(1 - player);
+            if (transport) {
+                for (std::uint8_t seat = 0; seat < count; ++seat)
+                    if (seat != player) transport->AddPeer(seat);
+            }
         } else if (type == "rtc-replaced" && replacing && ready && message.value("generation", 0u) == generation) {
             replacing = waitForRetry = false;
             std::fprintf(stderr, "WebRTC transport restored (generation %u)\n", generation);
@@ -354,8 +357,8 @@ struct NativeRoomTransport::Impl::Rtc final : Impl
                 Json ready{{"type", "rtc-ready"}};
                 if (state.generation) ready["generation"] = state.generation;
                 else {
-                    ready["rtcReplace"] = state.count == 2;
-                    if (state.count == 2 && state.waitOnInputLoss) ready["rtcWait"] = true;
+                    ready["rtcReplace"] = state.count == 2 || (state.count == 3 && state.waitOnInputLoss);
+                    if (state.waitOnInputLoss) ready["rtcWait"] = true;
                     if (state.adaptiveSwarm && state.adaptive && !state.preferTurn) ready["rtcRouteSurvey"] = true;
                 }
                 if (state.localSwarm) {

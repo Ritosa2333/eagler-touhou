@@ -77,7 +77,7 @@ export async function nativeRoom({
     assert.ok(players===2 || players===3);
     assert.ok(Number.isInteger(exitSeat) && exitSeat>=0 && exitSeat<players, 'Invalid departing seat');
     if (inputStall) {
-        assert.ok(players===2 && !webSeat,'Expected two native players');
+        assert.ok(!webSeat && (players===2 || stallRoute==='rtc'),'Expected native RTC or a native UDP pair');
         assert.ok(['native-udp','rtc'].includes(stallRoute),'Expected a native room transport');
     }
     const work = mkdtempSync(join(tmpdir(),game+'-room-'));
@@ -199,7 +199,7 @@ export async function nativeRoom({
     // Stop one established peer without closing its sockets. A second
     // interruption must still allow the active player to leave via the HUD.
     async function interrupt(leave) {
-        const paused=peers[1-exitSeat], active=peers[exitSeat];
+        const paused=peers[(exitSeat+1)%players], active=peers[exitSeat];
         assert.ok(paused.proc.kill('SIGSTOP'));
         let frames;
         try {
@@ -373,6 +373,8 @@ export async function nativeRoom({
         await handoff(nativePeers);
         await wait(()=>peers.every(p=>p.frame>=(webSeat?.minimumFrames??120)),'active gameplay',gameplayTimeout);
         if (inputStall) {
+            assert.ok(host.lobby.start.room.roomInstance);
+            assert.ok(peers.every(p=>p.lobby.start.room.roomInstance===host.lobby.start.room.roomInstance));
             assert.deepEqual(observedRoute,{serial,mode:stallRoute},'Unexpected current room transport');
             console.log(game,'verified',stallRoute,'route for run',serial);
             await interrupt(false);
@@ -419,6 +421,10 @@ export async function nativeRoom({
         await wait(()=>peers.every(p=>p.back.state.room.phase==='lobby' &&
             peers.every(q=>{ const seat=p.back.state.room.seats[q.seat]; return seat?.clientId===q.client && !seat.offline; })),'all original seats');
         for (const p of nativePeers) {
+            if (inputStall) {
+                assert.equal(p.back.state.room.roomInstance,host.lobby.start.room.roomInstance);
+                assert.equal(p.back.state.room.startSerial,serial);
+            }
             p.recording?.verify();
             checkSave?.(p.save,p.seat,p.resultScore);
         }

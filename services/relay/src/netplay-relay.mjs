@@ -1197,6 +1197,9 @@ function acceptTh09PlayerReport(room, run, runId, player, message) {
 
 function recordRtcReplacementSupport(run, player, message) {
   if (!run.rtcReplacementAllowed || message.rtcReplace !== true || run.route) return;
+  // Mesh replacement retires all three links at once. Only opt in
+  // when every seat can wait through the loss of another link.
+  if (run.playerCount === 3 && message.rtcWait !== true) return;
   run.rtcReplacementClients.add(player);
   if (message.rtcWait === true) run.rtcWaitClients.add(player);
 }
@@ -1214,8 +1217,8 @@ function failRtcReplacement(run, reason) {
 }
 
 // A lost data path does not end a running interactive game. Wait only
-// while both original seats keep signaling and both negotiated that policy.
-// Keep the failed generation fenced off until the next pair is announced.
+// while all original seats keep signaling and negotiated that policy.
+// Keep the failed generation fenced off until the next generation is announced.
 function retryRtcReplacement(roomId, runId, run, reason) {
   const replacement = run.rtcReplacement;
   if (!replacement || replacement.retrying) return;
@@ -1239,7 +1242,7 @@ function retryRtcReplacement(roomId, runId, run, reason) {
 
 async function replaceRtcTransport(roomId, runId, run) {
   const generation = ++run.rtcGeneration;
-  const wait = run.rtcWaitClients.size === 2;
+  const wait = run.rtcWaitClients.size === run.playerCount;
   const replacement = {ready:new Set(), started:false, nat4:null, timer:null, wait, retrying:false};
   run.rtcReplacement = replacement;
   replacement.timer = setTimeout(() => {
@@ -1253,12 +1256,14 @@ async function replaceRtcTransport(roomId, runId, run) {
     grant = await run.swarmGrant;
   }
   if (run.rtcReplacement !== replacement || replacement.retrying || run.ended) return;
-  const addresses = [0, 1].map(seat => run.signalClients.get(seat)?.relayAddress);
-  replacement.nat4 = nat4ExchangeFor(run, addresses, (from, signal) => {
+  if (run.playerCount === 2) {
+    const addresses = [0, 1].map(seat => run.signalClients.get(seat)?.relayAddress);
+    replacement.nat4 = nat4ExchangeFor(run, addresses, (from, signal) => {
       if (run.rtcReplacement !== replacement || replacement.retrying) return;
       const target = run.signalClients.get(1 - from);
       if (target) sendSignal(target, {type:'signal', from, generation, ...signal});
-  });
+    });
+  }
   replacement.started = true;
   for (const [seat, socket] of run.signalClients) {
     const seatGrant = seat === run.swarmDirectPlayer ? grant : undefined;
@@ -1269,7 +1274,7 @@ async function replaceRtcTransport(roomId, runId, run) {
 }
 
 function maybeReplaceRtcTransport(roomId, runId, run) {
-  if (!run.rtcReplacementRequested || run.signalClients.size !== 2) return;
+  if (!run.rtcReplacementRequested || run.signalClients.size !== run.playerCount) return;
   run.rtcReplacementRequested = false;
   if (run.ended || run.rtcReplacement || run.disconnectedPlayers?.size || run.releasedPlayers?.size) return;
   if ([...run.signalClients.values()].some(socket => socket.readyState !== WebSocket.OPEN)) {
@@ -1479,7 +1484,8 @@ function startNativeUdp(roomId, runId, room, run) {
 
 function peerIceSettings(roomId, runId, run, seat, target, grant) {
   const relayOnly = run.initialIceRoute === 'swarm' || run.initialIceRoute === 'turn';
-  const observeStun = !relayOnly && run.rtcReplacementAllowed && nat4Observers.length > 0 && !nat4PortSteps.has(target.relayAddress);
+  const observeStun = !relayOnly && run.playerCount === 2 && run.rtcReplacementAllowed &&
+    nat4Observers.length > 0 && !nat4PortSteps.has(target.relayAddress);
   const stun = relayOnly ? [] : observeStun ? nat4Observers : stunUrls;
   const unavailableSwarm = run.initialIceRoute === 'swarm' && !swarmAvailable;
   const directPrimary = run.onDemandTurn && !run.turnMode;
@@ -1588,7 +1594,7 @@ async function handleSignalConnection(socket, roomId, runId, player, playerCount
           run.rtcSurveyClients.add(player);
         }
         run.rtcStartup.acknowledge(player, message.serial);
-        if (run.route === 'rtc' && run.rtcReplacementClients.size === 2)
+        if (run.route === 'rtc' && run.rtcReplacementClients.size === run.playerCount)
           broadcastSignal(run, {type:'rtc-replace-capable'});
         return;
       }
@@ -1700,7 +1706,7 @@ async function handleSignalConnection(socket, roomId, runId, player, playerCount
         run.rtcSurveyClients ??= new Set();
         run.rtcSurveyClients.add(player);
       }
-      if (run.rtcReplacementClients.size === 2 && !run.route)
+      if (run.rtcReplacementClients.size === run.playerCount && !run.route)
         broadcastSignal(run, {type:'rtc-replace-capable'});
       if (player === run.swarmDirectPlayer) run.swarmDirectSelected = message.swarmDirect === true;
       run.rtcReady.add(player);
@@ -1708,7 +1714,7 @@ async function handleSignalConnection(socket, roomId, runId, player, playerCount
       return;
     }
     if (message.type === 'rtc-replace-request' && run.route === 'rtc' && run.signalClients.get(player) === socket &&
-        !run.ended && run.rtcReplacementClients.size === 2 && !run.rtcReplacement &&
+        !run.ended && run.rtcReplacementClients.size === run.playerCount && !run.rtcReplacement &&
         message.generation === run.rtcGeneration && !run.disconnectedPlayers?.size && !run.releasedPlayers?.size) {
       run.rtcReplacementRequested = true;
       maybeReplaceRtcTransport(roomId, runId, run);
@@ -1762,7 +1768,7 @@ async function handleSignalConnection(socket, roomId, runId, player, playerCount
       run.swarmSurvey?.close();
       run.swarmSurvey = null;
       run.rtcReady.delete(player);
-      if (code === 1006 && run.route === 'rtc' && run.rtcReplacementClients.size === 2 &&
+      if (code === 1006 && run.route === 'rtc' && run.rtcReplacementClients.size === run.playerCount &&
           !run.ended && !run.signalClients.size && !run.releasedPlayers?.size && !run.disconnectedPlayers?.size) {
         run.signalReconnectTimer = setTimeout(() => {
           run.signalReconnectTimer = null;
@@ -1821,7 +1827,7 @@ async function handleSignalConnection(socket, roomId, runId, player, playerCount
         ...(canSurveyRoutes(run) ? {adaptiveSwarm:true, initialSwarmWorker:run.swarmWorkers?.[seat],
           ...(run.surveyInitialSwarm && {surveyInitialSwarm:true})} : {}),
         ...(grant ? {swarmGrant:grant} : {}),
-        ...(run.rtcReplacementClients.size === 2 ? {rtcReplace:true} : {}),
+        ...(run.rtcReplacementClients.size === run.playerCount ? {rtcReplace:true} : {}),
         ...(roomId.startsWith('th09mp-') && run.memberIds ? {th09MatchReport:true, th09ReplayUpload:!!competitionRounds} : {}),
       });
     }
@@ -1916,7 +1922,9 @@ function startLobbyRun(room, activeSeats, runtimeGeneration, restartFrom) {
   run.playerCount = room.lobby.playerCount;
   run.nativeUdpSeats = activeSeats.length === 2 && activeSeats.every(seat => seat.nativeRuntime);
   const nativeUdp = isNativeUdpRoom(roomId, run);
-  run.rtcReplacementAllowed = !nativeUdp && activeSeats.length === 2 && activeSeats.some(seat => seat.nativeRuntime);
+  run.rtcReplacementAllowed = !nativeUdp && (
+    (activeSeats.length === 2 && activeSeats.some(seat => seat.nativeRuntime)) ||
+    (activeSeats.length === 3 && activeSeats.every(seat => seat.nativeRuntime)));
   run.adaptiveTurn = !nativeUdp && run.playerCount === 2 && iceServersFor(roomId, String(room.lobby.startSerial), 0, false, undefined, []).length > 0;
   run.runtimeGeneration = runtimeGeneration;
   const routes = startupRoutes();

@@ -730,6 +730,74 @@ try {
     for (const {ws} of [...signal,...web]) ws.terminate();
   }
 
+  // Three-player recovery requires a full native mesh and unanimous opt-in.
+  // Even a capable pair must not announce replacement to its legacy third seat.
+  for (const [index, mode] of ['interactive','mixed','legacy','no-wait'].entries()) {
+    const room = 'room=th08mp-853' + index + '&players=3';
+    const seats = [0,1,2];
+    const network = seats.map(seat => '203.0.113.' + (60 + 3 * index + seat));
+    const open = (seat,params,address = network[seat]) =>
+      connect(seat,room + '&member=mesh_member_' + index + '_' + seat + params,address);
+    const lobby = [];
+    for (const seat of seats) {
+      const intent = seat === 0 ? 'create' : 'join';
+      lobby.push(await open(seat,'&lobby=mesh_client_' + index + '_' + seat + '&intent=' + intent));
+      await until(() => lobby[seat].state());
+    }
+    lobby.forEach((peer,seat) => peer.send({type:'take-seat',seat,loadout:seat}));
+    await until(() => lobby[0].state()?.seats.filter(Boolean).length === 3);
+    lobby.forEach((peer,seat) => peer.send({type:'set-ready',ready:true,runtimeGeneration:generation,
+      nativeRuntime:mode !== 'mixed' || seat !== 2}));
+    await until(() => lobby[0].state()?.seats.every(seat => seat?.ready));
+    lobby[0].send({type:'start'});
+    await until(() => lobby.every(peer => peer.received.some(m => m.type === 'start')));
+    const signal = await Promise.all(seats.map(seat =>
+      open(seat,'&run=1&signal=1&player=' + seat + '&runtimeGeneration=' + generation,addresses[seat])));
+    for (const [seat,peer] of signal.entries()) {
+      const peers = await until(() => peer.received.find(m => m.type === 'peers'));
+      assert.equal(peers.nat4Observers,undefined);
+      peer.send({type:'rtc-ready',rtcReplace:seat !== 2 || mode !== 'legacy',
+        rtcWait:seat !== 2 || mode === 'interactive' || mode === 'mixed'});
+    }
+    const received = (type,gen) => signal.every(peer => peer.received.some(m =>
+      m.type === type && (gen === undefined || m.generation === gen)));
+    await until(() => received('route'));
+    for (const peer of signal) {
+      assert.equal(peer.received.find(m => m.type === 'route').mode,'rtc');
+      assert.equal(peer.received.some(m => m.type === 'rtc-replace-capable'),mode === 'interactive');
+    }
+    signal[1].send({type:'rtc-replace-request',generation:0});
+    if (mode === 'interactive') {
+      await until(() => received('rtc-replace',1));
+      for (const peer of signal) {
+        const setup = peer.received.find(m => m.type === 'rtc-replace');
+        assert.equal(setup.rtcWait,true);
+        assert.equal(setup.nat4Observers,undefined);
+      }
+      signal[2].send({type:'rtc-replace-failed',generation:1});
+      await until(() => received('rtc-replace',2));
+      signal[0].send({type:'rtc-ready',generation:2});
+      signal[1].send({type:'rtc-ready',generation:2});
+      signal[2].send({type:'rtc-ready',generation:1});
+      signal[2].send({type:'rtc-replace-failed',generation:1});
+      // The pair-only NAT4 exchange must never redirect P2's candidate to P1.
+      for (const generation of [1,2])
+        signal[1].send({type:'signal',to:2,generation,candidate:candidate(addresses[1])});
+      await until(() => signal[2].received.some(m => m.type === 'signal' && m.from === 1 && m.generation === 2));
+      assert.ok(!signal[0].received.some(m => m.type === 'signal'));
+      assert.ok(!signal[2].received.some(m => m.type === 'signal' && m.generation === 1));
+      assert.ok(signal.every(peer => !peer.received.some(m => m.type === 'rtc-replaced')));
+      signal[2].send({type:'rtc-ready',generation:2});
+      await until(() => received('rtc-replaced',2));
+      assert.ok(lobby.every(peer => peer.state().phase === 'running' && peer.state().startSerial === 1));
+    }
+    signal[1].send({type:'peer-disconnected'});
+    await until(() => received('peer-disconnected'));
+    if (mode !== 'interactive')
+      assert.ok(signal.every(peer => !peer.received.some(m => m.type === 'rtc-replacing')));
+    for (const {ws} of [...signal,...lobby]) ws.terminate();
+  }
+
   const abandoned = 'room=th09mp-abandoned';
   const abandonedHost = await connect(0, abandoned + '&lobby=abandoned_host&member=abandoned_host_key');
   const abandonedGuest = await connect(1, abandoned + '&lobby=abandoned_guest&member=abandoned_guest_key');

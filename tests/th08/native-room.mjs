@@ -1,4 +1,5 @@
 // node tests/th08/native-room.mjs /path/to/installed/bin/th08-mp /path/to/th08.dat
+// NATIVE_ROOM_STALL=1 stops the third RTC seat and tests resume and a local waiting HUD exit.
 // ROOM_RUNTIME_SETTLEMENT=1 additionally uses private Xvfb displays and xdotool.
 import assert from 'node:assert/strict';
 import {existsSync,readFileSync,statSync} from 'node:fs';
@@ -21,9 +22,11 @@ const settlement=process.env.ROOM_RUNTIME_SETTLEMENT==='1' ? {
     },
 } : undefined;
 
+const inputStall=process.env.NATIVE_ROOM_STALL==='1';
 await nativeRoom({
     game: 'th08', runtime: 'th08mp', settlement,
-    loadouts:settlement ? [0,1] : [0,0],
+    inputStall, stallRoute:'rtc',
+    loadouts:inputStall ? [0,1,2] : settlement ? [0,1] : [0,0],
     setup(save,seat,spectator) {
         const env=settlement && seat===1 && !spectator ? {EAGLER_KEYBOARD:'0 1 4 29 0 0'} : {};
         return {args:['--frame-times',join(save,'gameplay.csv')],env};

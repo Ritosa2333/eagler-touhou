@@ -81,9 +81,9 @@ WebSocket 对战回退只适用于 WebRTC 建连失败且未指定初始 ICE 路
 
 - 配置 Swarm TURN 时，房间可公布 `swarmAvailable` 和 `swarmSelected`。`peers.turnMode = "swarm"` 表示使用 Swarm TURN。两人局启用本地 Swarm 时，Relay 可为一个原生席申请端口并单独下发 `swarmGrant`。
 - `EAGLER_NETPLAY_NAT4_PORT_STEPS` 记录实测的 `IPv4=步长`，逗号分隔。固定端口的步长是 0。可用 `EAGLER_NETPLAY_NAT4_OBSERVERS` 配置三个不同的 STUN 地址。收到 `peers.nat4Observers` 后，客户端用 `signal.observer` 标明同一 ICE socket 的映射观测。常规候选直接转发。
-- 双人 WebRTC 且至少一席为原生端时，双方可在 `rtc-ready` 或 `rtc-startup-selected` 中声明 `rtcReplace: true`。信令短暂中断时，已有游戏通道可继续传输。
-- 需要换连接时，支持重建的一方发送带当前 `generation` 的 `rtc-replace-request`。双方信令到齐后，按 `rtc-replace` 中的新代号重新交换 SDP 和 ICE 候选。双方以相同代号上报 `rtc-ready` 后收到 `rtc-replaced`，沿用当前局的输入历史。每次重建等待 15 秒，失败信号为 `rtc-replace-failed`。信令代号、对局序号和运行版本各自独立。
-- 双方在原连接建立时均随 `rtcReplace` 声明 `rtcWait: true`，且仍在本局且信令在线时，服务端在 `rtc-replacing` 和 `rtc-replace` 回传 `rtcWait: true`，在后者更新 ICE 配置。客户端每代最多上报一次重建失败。超时或收到失败后，服务端依次等 1、2、4、8 秒，以后每次等 8 秒，换新代号再试。成功后清除退避。玩家仍可主动退出。旧客户端未协商、重建中信令关闭或席位已退出时不再重试。
+- 双人 WebRTC 且至少一席为原生端时，双方可在 `rtc-ready` 或 `rtc-startup-selected` 中声明 `rtcReplace: true`。三席均为原生端时，每席都要在 `rtc-ready` 中一并声明 `rtcReplace: true` 和 `rtcWait: true` 才能重建。任一席不支持或三席中有网页端，保持原有连接策略。信令短暂中断时，已有游戏通道可继续传输。
+- 需要换连接时，支持重建的一方发送带当前 `generation` 的 `rtc-replace-request`。全席信令到齐后，按 `rtc-replace` 中的新代号逐对重新交换 SDP 和 ICE 候选。全部席位以相同代号上报 `rtc-ready` 后收到 `rtc-replaced`，沿用当前局的输入历史。每次重建等待 15 秒，失败信号为 `rtc-replace-failed`。信令代号、对局序号和运行版本各自独立。
+- 各席在原连接建立时均随 `rtcReplace` 声明 `rtcWait: true`，且仍在本局且信令在线时，服务端在 `rtc-replacing` 和 `rtc-replace` 回传 `rtcWait: true`，在后者更新 ICE 配置。客户端每代最多上报一次重建失败。超时或收到失败后，服务端依次等 1、2、4、8 秒，以后每次等 8 秒，换新代号再试。成功后清除退避。玩家仍可主动退出。旧客户端未协商、重建中信令关闭或席位已退出时不再重试。
 
 ## 合作作品旁观
 
