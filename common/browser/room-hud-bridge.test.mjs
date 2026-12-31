@@ -140,3 +140,166 @@ test('a local wait can end before handoff and after a lost lobby, but never from
   assert.equal(attached,false);
   hud.frame();
 });
+
+function waitingRoom(t) {
+  const original = globalThis.WebSocket;
+  globalThis.WebSocket = Socket;
+  globalThis.document = {documentElement:{lang:'zh'}};
+  t.mock.timers.enable({apis:['setTimeout']});
+  const state = {input:0, requested:0, cleared:0, returned:0, failed:0};
+  const module = {
+    FS:{analyzePath:()=>({exists:true})}, HEAPU8:new Uint8Array(4096),
+    _eagler_room_hud_buffer:()=>0, _eagler_room_hud_open(){}, _eagler_room_hud_close(){},
+    _eagler_room_hud_begin(){}, _eagler_room_hud_name(){}, _eagler_room_hud_commit(){}, _eagler_room_hud_favorite(){},
+    _eagler_room_hud_input:()=>state.input,
+    _eagler_room_hud_return_requested(){const value=state.requested; state.requested=0; return value;},
+    _eagler_room_hud_abandon_failed(){state.failed++;},
+  };
+  const hud = createRoomHudBridge({module,clearKeys(){state.cleared++;},onReturn(){state.returned++;}});
+  t.after(()=>{hud.close();globalThis.WebSocket=original;delete globalThis.document;});
+  const room = {roomInstance:'original',startSerial:7,phase:'running',seats:['a','b','c'].map(clientId=>({clientId}))};
+  function enter(snapshot=room, supported=true) {
+    const serial = snapshot.startSerial;
+    const socket = hud.openRoomSocket('ws://localhost/?room=ROOM&lobby=b&member=B',serial);
+    socket.receive({type:'state',room:snapshot,roomDirectory:{runAbandon:supported}});
+    socket.receive({type:'room-handoff-result',ok:true,owner:'game',serial});
+    return socket;
+  }
+  function request(value=2) {state.requested=value;hud.frame();}
+  return {state,hud,room,enter,request,tick:()=>t.mock.timers.tick(1000)};
+}
+
+test('the wait confirmation keeps battle keys out without chat, including during a lobby outage',t=>{
+  const {state,hud,enter}=waitingRoom(t);
+  const socket=enter();
+  state.input=3;
+  hud.frame();
+  socket.dispatchEvent(new Event('close'));
+  assert.equal(hud.active,false);
+  hud.frame();
+  assert.equal(state.cleared,1);
+  for(const code of ['KeyZ','KeyX','Escape','Enter','ArrowLeft']) assert.equal(hud.ownsKey({code}),true);
+  state.input=0;
+  hud.frame();
+  assert.equal(hud.ownsKey({code:'KeyZ'}),false);
+  state.input=3;
+  hud.frame();
+  assert.equal(state.cleared,2);
+  hud.close();
+  assert.equal(hud.ownsKey({code:'Enter'}),false);
+});
+
+test('a confirmed abandonment retries the same run until a matching receipt arrives exactly once',async t=>{
+  const {state,enter,request,room,tick}=waitingRoom(t);
+  const socket=enter();
+  request();
+  request();
+  await Promise.resolve();
+  assert.equal(state.returned,0);
+  assert.equal(socket.sent.length,1);
+  const [out]=socket.sent;
+  assert.match(out.id,/^[A-Za-z0-9_-]{1,64}$/);
+  assert.deepEqual(out,{type:'run-abandon',id:out.id,serial:7,roomInstance:'original'});
+  const receipt={...out,type:'run-abandon-result',ok:true,seat:1};
+  socket.receive({type:'state',room:{...room,abandonedBy:1}});
+  for(const wrong of [{serial:8},{roomInstance:'other'},{ok:false},{id:'expired'},{seat:3},{seat:2}]) socket.receive({...receipt,...wrong});
+  tick();
+  assert.deepEqual(socket.sent,[out,out]);
+  socket.dispatchEvent(new Event('close'));
+  tick();
+  const resumed=enter({...room,abandonedBy:1});
+  tick();
+  assert.deepEqual(resumed.sent,[out]);
+  socket.receive(receipt);
+  await Promise.resolve();
+  assert.equal(state.returned,0);
+  resumed.receive(receipt);
+  resumed.receive(receipt);
+  await Promise.resolve();
+  tick();
+  assert.equal(state.returned,1);
+  assert.equal(state.failed,0);
+  assert.deepEqual(resumed.sent,[out]);
+});
+
+test('a missing receipt lets the player try again, without accepting a late first reply',async t=>{
+  const {state,enter,request,tick}=waitingRoom(t);
+  const socket=enter();
+  request();
+  for(let i=0;i<10;i++)tick();
+  await Promise.resolve();
+  assert.equal(state.failed,1);
+  assert.equal(state.returned,0);
+  assert.equal(socket.sent.length,10);
+  request();
+  const [first]=socket.sent, last=socket.sent.at(-1);
+  assert.notEqual(first.id,last.id);
+  socket.receive({...first,type:'run-abandon-result',ok:true,seat:1});
+  await Promise.resolve();
+  assert.equal(state.returned,0);
+  socket.receive({...last,type:'run-abandon-result',ok:true,seat:1});
+  await Promise.resolve();
+  assert.equal(state.returned,1);
+});
+
+test('unsupported rooms keep waiting, and an ordinary return never requests a team exit',async t=>{
+  const {state,enter,request,room}=waitingRoom(t);
+  const old=enter(room,false);
+  request();
+  await Promise.resolve();
+  assert.equal(state.failed,1);
+  assert.equal(state.returned,0);
+  assert.deepEqual(old.sent,[]);
+  const socket=enter();
+  request(1);
+  await Promise.resolve();
+  assert.equal(state.returned,1);
+  assert.deepEqual(socket.sent,[]);
+});
+
+test('new runs, rooms and seats reject an old confirmation and its queued return',async t=>{
+  const {state,enter,request,room,tick}=waitingRoom(t);
+  for(const changed of [{startSerial:8},{roomInstance:'other'},{seats:[room.seats[1],room.seats[0],room.seats[2]]}]){
+    const first=enter();
+    request();
+    assert.equal(first.sent.length,1);
+    const reply={...first.sent[0],type:'run-abandon-result',ok:true,seat:1};
+    const other=enter({...room,...changed});
+    tick();
+    first.receive(reply);
+    other.receive(reply);
+    await Promise.resolve();
+    assert.deepEqual(other.sent,[]);
+    assert.equal(state.returned,0);
+  }
+  const first=enter();
+  request();
+  first.receive({...first.sent[0],type:'run-abandon-result',ok:true,seat:1});
+  enter({...room,startSerial:8});
+  await Promise.resolve();
+  assert.equal(state.returned,0);
+});
+
+test('confirmation while offline waits for a verified handoff and retries a thrown send',async t=>{
+  const {state,hud,enter,request,tick,room}=waitingRoom(t);
+  const lost=enter();
+  lost.dispatchEvent(new Event('close'));
+  request();
+  tick();
+  const interrupted=hud.openRoomSocket('ws://localhost/?room=ROOM&lobby=b&member=B',7);
+  interrupted.receive({type:'state',room,roomDirectory:{runAbandon:true}});
+  tick();
+  assert.deepEqual(interrupted.sent,[]);
+  const current=enter();
+  interrupted.dispatchEvent(new Event('close'));
+  let dropped;
+  current.send=data=>{dropped=JSON.parse(data);throw Error('connection lost');};
+  tick();
+  delete current.send;
+  tick();
+  assert.deepEqual(current.sent,[dropped]);
+  current.receive({...dropped,type:'run-abandon-result',ok:true,seat:2});
+  await Promise.resolve();
+  assert.equal(state.returned,1);
+  assert.equal(state.failed,0);
+});
