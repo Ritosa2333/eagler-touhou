@@ -20,6 +20,15 @@ if(EAGLER_BUILD_SDL_HOST)
 
     add_executable(th09_texture_rollback_test
         "${TH09_TEST_DIR}/texture-rollback.cpp" web/cpp/sdl/GraphicsDevice.cpp)
+    if(NOT TH09_LIBDATACHANNEL_SOURCE)
+        # Exercise the texture observer even when the ordinary game has no room SDK.
+        if(NOT TARGET eagler::rollback)
+            add_subdirectory("${EAGLER_COMMON_ROOT}" eagler-common EXCLUDE_FROM_ALL)
+        endif()
+        target_sources(th09_texture_rollback_test PRIVATE
+            web/cpp/multiplayer/DynamicState.cpp web/cpp/multiplayer/WorldState.cpp)
+        target_include_directories(th09_texture_rollback_test PRIVATE web/cpp/multiplayer)
+    endif()
     target_include_directories(th09_texture_rollback_test PRIVATE web/cpp/sdl)
     target_link_libraries(th09_texture_rollback_test PRIVATE th09_runtime eagler::rollback SDL3::SDL3)
     eagler_link_native_gles(th09_texture_rollback_test TH09_GLES)

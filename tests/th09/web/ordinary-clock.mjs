@@ -15,6 +15,7 @@ export function ordinaryClockCase(host) {
 #include <cmath>
 #include <cstdint>
 #define __EMSCRIPTEN__ 1
+#define TH09_NETPLAY 1
 #include <eagler/presentation/FrameCadence.hpp>
 #include "multiplayer/FrameSchedule.hpp"
 #define TH09_PERF_SCOPE(name, type)
@@ -24,7 +25,7 @@ namespace th09 {
 using u32 = std::uint32_t;
 multiplayer::FrameSchedule cadence;
 multiplayer::PresentationWatchdog presentation_watchdog;
-struct { void Cancel() {} } recovery_schedule;
+void cancel_recovery() {}
 bool running = true, suspended, spectator_mode, room_preview, rollback_active, rollback_budget_yield;
 u32 loop_epoch = 1;
 double previous_frame = -1;
@@ -110,6 +111,33 @@ void check() {
     }
 }
 }
-int main() { th09::check(); }
+
+// Compile the same callback without a network driver. The native local
+// clock retains its bounded batch and draws only the last tick in a batch.
+#undef __EMSCRIPTEN__
+#undef TH09_NETPLAY
+#define TH09_NETPLAY 0
+namespace standalone {
+using th09::u32, th09::probe, th09::clear_inputs, th09::now_ms, th09::cancel_recovery;
+using th09::th09_browser_frame, th09::th09_game_tick, th09::steps, th09::draws, th09::pumps;
+bool running = true, suspended;
+u32 loop_epoch = 1;
+double previous_frame = -1;
+touhou::sdl::FrameCadence cadence;
+${definition('void th09_loop_pause(')}
+${definition('static bool run_frame(')}
+void check() {
+    steps = draws = pumps = 0;
+    assert(run_frame(0, loop_epoch) && !steps);
+    assert(run_frame(100, loop_epoch) && steps == 4 && draws == 1);
+    assert(run_frame(100, loop_epoch) && steps == 6 && draws == 2);
+    assert(run_frame(100, loop_epoch) && steps == 6 && draws == 2);
+    th09_loop_pause(1);
+    th09_loop_pause(0);
+    assert(run_frame(10000, loop_epoch) && steps == 6);
+    assert(run_frame(10000 + 1000. / 60., loop_epoch) && steps == 7 && draws == 3);
+}
+}
+int main() { th09::check(); standalone::check(); }
 `;
 }

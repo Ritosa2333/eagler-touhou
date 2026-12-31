@@ -29,6 +29,10 @@
 #include "../game/GameConfiguration.hpp"
 #include "../game/KeyboardInput.hpp"
 #include "../game/HitboxDisplay.hpp"
+// Web and native room hosts share the network driver. The standalone
+// native host runs the same title, game session and replay paths directly.
+#if defined(__EMSCRIPTEN__) || TH09_NATIVE_ROOM
+#define TH09_NETPLAY 1
 #include "../game/NetworkInput.hpp"
 #include "../multiplayer/WorldState.hpp"
 #include "../multiplayer/RollbackSession.hpp"
@@ -37,6 +41,9 @@
 #include "../multiplayer/RecoverySchedule.hpp"
 #include "../multiplayer/SpectatorSchedule.hpp"
 #include "../multiplayer/SpectatorPlayback.hpp"
+#else
+#define TH09_NETPLAY 0
+#endif
 #ifdef __EMSCRIPTEN__
 #include <dirent.h>
 #endif
@@ -55,7 +62,9 @@
 #endif
 #include "../../../portable/sdl/FrameCadence.hpp"
 
+#if TH09_NETPLAY
 Netplay::PeerTransport& th09_shared_transport();
+#endif
 #if TH09_NATIVE_ROOM
 #include <eagler/netplay/NativeRoomTransport.hpp>
 #include <eagler/overlay/NativeRoomLink.hpp>
@@ -116,21 +125,23 @@ static void th09_reset_browser_keyboard() { eagler::input::Keyboard().Clear(); }
 static int th09_local_keyboard(int seat) { return eagler::input::Keyboard().Local(seat); }
 static int th09_keyboard_gamepad_dpad() { return 0; }
 static void th09_browser_frame(int, double) {}
-static void th09_network_result() {}
+static void th09_network_request() {
+#if TH09_NATIVE_OVERLAY
+    if (Th09Overlay::ShowLobby()) return;
+#endif
+    SDL_ShowSimpleMessageBox(SDL_MESSAGEBOX_INFORMATION, "th09", "Online play is available in the Web Launcher.", SDL_GetKeyboardFocus());
+}
 #if TH09_NATIVE_ROOM
+static void th09_network_result() {}
 static std::optional<std::uint32_t> native_match_start;
 static std::shared_ptr<th09::desktop::MatchServices> match_services;
-#endif
 static void th09_network_replay_boundary(std::uint32_t frame, int winner) {
-#if TH09_NATIVE_ROOM
     if (winner < 0) {
         native_match_start = frame;
     }
-#endif
 }
 static void th09_network_match_decided(std::uint32_t frame, int winner, int first, int second,
                                       const void* replay, std::uint32_t size) {
-#if TH09_NATIVE_ROOM
     if (match_services && native_match_start && frame > *native_match_start) {
         const auto start = *native_match_start;
         auto& room = th09_native_room_transport();
@@ -141,36 +152,22 @@ static void th09_network_match_decided(std::uint32_t frame, int winner, int firs
             match_services->PublishMatchReplay(start, std::vector<std::uint8_t>(bytes, bytes + size));
         }
     }
-#endif
 }
 static void th09_network_spectator_begin(std::uint32_t frame, const void* state, std::uint32_t size) {
-#if TH09_NATIVE_ROOM
     th09::desktop::publishBegin(frame, state, size);
-#endif
 }
 static void th09_network_spectator_end(std::uint32_t frame, int) {
-#if TH09_NATIVE_ROOM
     th09::desktop::publishEnd(frame);
-#endif
 }
 static void th09_network_spectator_round(std::uint32_t frame, std::uint32_t round, std::uint32_t) {
-#if TH09_NATIVE_ROOM
     th09::desktop::publishRound(frame, round);
-#endif
-}
-static void th09_network_request() {
-#if TH09_NATIVE_OVERLAY
-    if (Th09Overlay::ShowLobby()) return;
-#endif
-    SDL_ShowSimpleMessageBox(SDL_MESSAGEBOX_INFORMATION, "th09", "Online play is available in the Web Launcher.", SDL_GetKeyboardFocus());
 }
 static void th09_network_send(unsigned, unsigned, int, float, float) {}
 static void th09_network_spectator_frame(unsigned frame, unsigned left, unsigned right, int leftMode, float leftX, float leftY,
     int rightMode, float rightX, float rightY, const void* charge, unsigned size) {
-#if TH09_NATIVE_ROOM
     th09::desktop::publishInput(frame, left, right, leftMode, leftX, leftY, rightMode, rightX, rightY, charge, size);
-#endif
 }
+#endif
 #endif
 #include <memory>
 #include <utility>
@@ -201,9 +198,11 @@ bool desktop_close_event(Uint32 type) {
 }
 #endif
 i32 joy_button(i32);
+#if TH09_NETPLAY
+bool rollback_active=false;
 NetworkInput network;
 multiplayer::RollbackSession rollback(th09_shared_transport());
-bool rollback_active=false,network_selection=false;
+bool network_selection=false;
 bool rollback_budget_yield=false;
 bool local_charge_priority=false;
 bool room_rework_pofv=false;
@@ -252,6 +251,21 @@ bool spectator_mode=false;
 multiplayer::SpectatorPlayback spectator_playback;
 u32 spectator_next=0,spectator_simulated=0;
 u32 spectator_last_ticks=0,spectator_max_ticks=0,spectator_yields=0,spectator_max_work_us=0;
+bool network_active(){return network.active;}
+i32 input_side(i32 local=0){return network.active?network.side:local;}
+bool seeking(){return spectator_mode&&spectator_playback.seeking;}
+bool recording_output(){return recording_frame!=nullptr;}
+bool delayed_motion(){return network.active&&rollback.InputDelay()!=0;}
+double interval_scale(){return network.active&&rollback_active?rollback.IntervalScale():1.;}
+#else
+constexpr bool network_selection=false,spectator_mode=false,room_rework_pofv=false,rollback_active=false;
+constexpr bool network_active(){return false;}
+constexpr i32 input_side(i32 local=0){return local;}
+constexpr bool seeking(){return false;}
+constexpr bool recording_output(){return false;}
+constexpr bool delayed_motion(){return false;}
+constexpr double interval_scale(){return 1.;}
+#endif
 struct Application final:GameMedia,InGameMenuServices,TitleServices,EndingServices {
     LocalChargePlanner local_charge;
     std::array<ChargeFrame,2> charge_frames;
@@ -301,7 +315,7 @@ struct Application final:GameMedia,InGameMenuServices,TitleServices,EndingServic
     bool motion_netplay_enabled=false;
     double motion_deadline=-1.,motion_main_present_at=0.,motion_extra_cost=0.;
 
-    u32 motion_side() const { return network.active?network.side:0; }
+    u32 motion_side() const { return input_side(); }
 
     void cancel_motion_frame() {
         motionPending=false;
@@ -317,10 +331,13 @@ struct Application final:GameMedia,InGameMenuServices,TitleServices,EndingServic
            world->transition_pending||world->scene->phase!=0||world->dialogue->id>=0||
            world->battle->state.hide_players||(world->battle->state.flags&0x1800))return nullptr;
         const auto side=motion_side();
+#if TH09_NETPLAY
         if(network.active){
             if(!motion_netplay_enabled||!rollback_active||side>=2||
                !rollback.Ready()||session->motion_input[side].enabled)return nullptr;
-        }else if(rollback_active||!world->configuration.controllers[1])return nullptr;
+        }else
+#endif
+        if(rollback_active||!world->configuration.controllers[1])return nullptr;
         if(world->configuration.controllers[side])return nullptr;
         const auto& field=world->battle->fields[side];
         const auto& player=*field.player;
@@ -329,9 +346,11 @@ struct Application final:GameMedia,InGameMenuServices,TitleServices,EndingServic
         return &player;
     }
 #endif
-    std::array<u8,2> local_focus{};i32 local_versus=1;
     void clear_charge(){local_charge.clear();charge_frames={};if(session)session->charge_frames={};}
+#if TH09_NETPLAY
+    std::array<u8,2> local_focus{};i32 local_versus=1;
     void release_network(){room_rework_pofv=false;network.end();clear_charge();network_selection=false;settings.auto_focus=local_focus;settings.versus=local_versus;sync_records();}
+#endif
     PlayerRecords records;bool clock_running=true,host_music_enabled=true;TitleSettings settings;GameConfiguration saved_configuration;u32 storage_revision=0;std::vector<u8> import_bytes;std::unique_ptr<TitleMenus> title;bool in_title=false,launch_pending=false;std::map<std::string,u32> title_images;u32 background_image=0;
     std::unique_ptr<GameSession> session;GameWorld* world=nullptr;WorldConfiguration configuration;InputFrame device;
     ReplayFile pending_replay;u32 replay_stage=0;bool replay_pending=false,demo_pending=false;u32 ending_image=0,ending_width=640,ending_height=480;
@@ -340,6 +359,7 @@ struct Application final:GameMedia,InGameMenuServices,TitleServices,EndingServic
         if(!world||in_title)return 0;const auto& battle=*world->battle;
         return (battle.state.flags&0x1800u)|((battle.fields[0].script.flags&1u)<<16)|((battle.fields[1].script.flags&1u)<<17);
     }
+#if TH09_NETPLAY
     SpectatorBeginState match_initializer(bool fresh)const{
         SpectatorBeginState out{state.random,device};auto& m=out.match;const auto& c=configuration;
         m.flags=(fresh ? spectator_fresh : 0) | (room_rework_pofv ? spectator_rework_pofv : 0);
@@ -375,6 +395,9 @@ struct Application final:GameMedia,InGameMenuServices,TitleServices,EndingServic
         return out.Good();
     }
     bool queue_sound(i32 kind,i32 id,float value=0){if(!recording_frame)return false;recording_frame->sounds.push_back({kind,id,value});return true;}
+#else
+    bool queue_sound(i32,i32,float=0){return false;}
+#endif
     void pause_audio(bool on){if(!queue_sound(4,on))audio.pause_music(on);}
     bool prepare_platform(){
         if(platform_prepared)return true;
@@ -446,10 +469,10 @@ const char* archive = runtime_path("/th09.dat");
         invalidate_motion();
         presentation.renderer.flush();presentation.world=nullptr;world=nullptr;session.reset();executor.invalid=false;
         session=std::make_unique<GameSession>(state,resources,executor,presentation,*this,records);
-        local_charge.clear();if(!network.active&&!spectator_mode)charge_frames={};session->charge_frames=charge_frames;
+        local_charge.clear();if(!network_active()&&!spectator_mode)charge_frames={};session->charge_frames=charge_frames;
         bool ok=false;if(replay_pending){replay_pending=false;ok=session->play(pending_replay,replay_stage,demo_pending);}
         else {
-            configuration.rework_pofv=room_rework_pofv && (network.active || spectator_mode);
+            configuration.rework_pofv=room_rework_pofv && (network_active() || spectator_mode);
             ReplayMetadata meta;meta.configuration=saved_configuration.data();meta.mode=u8(configuration.selection.mode);meta.difficulty=u8(configuration.selection.difficulty);// Native replays describe the two controller types; web transport is not
             // part of the recorded simulation. Network play is human vs human.
             meta.versus=u8(settings.versus==4?0:settings.versus);for(i32 side=0;side<2;++side){meta.health[side]=u8(configuration.health[side]);meta.alternate[side]=configuration.alternate[side];meta.configuration[0xb4+side]=configuration.automatic_focus[side];}meta.configuration[0xac]=u8(configuration.starting_extra_lives);
@@ -463,8 +486,8 @@ const char* archive = runtime_path("/th09.dat");
     }
     bool render_text(AnmVm& a,const char* s,u32 color,u32 shadow,bool centered=false)override{if(motionEnabled)motionCapture.invalidate();TH09_PERF_SCOPE(text_cost,TextRender);if(!fonts.text(a,s,color,shadow,centered)){error=fonts.error;return false;}return true;}
     bool replay_view_silent=false;
-    void sound(i32 id,i32 pan)override{if(replay_view_silent||(spectator_mode&&spectator_playback.seeking))return;if(!queue_sound(0,id,float(pan)))audio.effects.enqueue(id,pan);}
-    void positioned_sound(i32 id,float x)override{if(replay_view_silent||(spectator_mode&&spectator_playback.seeking))return;if(!queue_sound(1,id,x))audio.effects.positioned(id,x);}
+    void sound(i32 id,i32 pan)override{if(replay_view_silent||seeking())return;if(!queue_sound(0,id,float(pan)))audio.effects.enqueue(id,pan);}
+    void positioned_sound(i32 id,float x)override{if(replay_view_silent||seeking())return;if(!queue_sound(1,id,x))audio.effects.positioned(id,x);}
     void music(i32 n)override{if(queue_sound(2,n))return;if(!audio.music(n))error=audio.error;else if(const auto* entry=music_track(n))if(!session||!session->is_replay)records.music_unlocked[entry->unlock]=1;}
     void fade_music()override{if(!queue_sound(3,0))audio.fade_music();}
     void encountered(i32 c)override{if(!queue_sound(5,c)&&(!session||!session->is_replay))records.count_encounter(c);}
@@ -481,9 +504,14 @@ const char* archive = runtime_path("/th09.dat");
     bool tick_title(u16 left,u16 right,u16 keys,bool render=true){
         TH09_PERF_SCOPE(title_update_cost,Update);
         update_clocks();device.update(network_selection?u16(left|right):keys);left_device.update(left);right_device.update(right);if(!title||!error.empty())return false;
-        if(!launch_pending)title->update(left_device,right_device,device);if(network.active&&title->state.screen==TitleScreen::versus_type){release_network();title->state={};th09_network_result();}save_configuration();if(!title->error.empty()){error=title->error;return false;}
+        if(!launch_pending)title->update(left_device,right_device,device);
+#if TH09_NETPLAY
+        if(network.active&&title->state.screen==TitleScreen::versus_type){release_network();title->state={};th09_network_result();}
+#endif
+        save_configuration();if(!title->error.empty()){error=title->error;return false;}
         TH09_PERF_STOP(title_update_cost);
         if(launch_pending){
+#if TH09_NETPLAY
             // This tick constructs the world. Its first gameplay input is the
             // following tick, unlike Retry which updates its new world now.
             if(network_selection&&recording_frame){recording_frame->begin=match_initializer(true);recording_frame->hasBegin=true;recording_frame->beginFrame=rollback.Frame()+1;}
@@ -492,6 +520,7 @@ const char* archive = runtime_path("/th09.dat");
                 const auto begin=match_initializer(true);
                 th09_network_spectator_begin(0,&begin,spectator_begin_bytes);
             }
+#endif
 #endif
             launch_pending=false;in_title=false;if(!start())return false;
         }
@@ -542,7 +571,7 @@ const char* archive = runtime_path("/th09.dat");
 #endif
     }
     void save_configuration(){
-        if(network.active||spectator_mode||!saved_configuration.capture(settings))return;
+        if(network_active()||spectator_mode||!saved_configuration.capture(settings))return;
         title_configuration();
 #ifndef __EMSCRIPTEN__
         eagler::audio::launcherVolume.Commit(settings.music_volume,settings.sound_volume);
@@ -552,7 +581,7 @@ const char* archive = runtime_path("/th09.dat");
     }
     u32 title_clear_count(i32 c,i32 d)override{return records.clear_count(c,d);}
     PlayerRecords& title_records()override{return records;}
-    void title_save_records()override{if(spectator_mode)return;update_clocks();auto local_random=state.random;auto bytes=records.save(network.active?local_random:state.random);if(!write_file(save_path("score.dat").c_str(),bytes.data(),u32(bytes.size())))error="Unable to save score.dat";}
+    void title_save_records()override{if(spectator_mode)return;update_clocks();auto local_random=state.random;auto bytes=records.save(network_active()?local_random:state.random);if(!write_file(save_path("score.dat").c_str(),bytes.data(),u32(bytes.size())))error="Unable to save score.dat";}
     void title_ascii(const Vec3& p,const char* text,u32 color,const Vec2& scale)override{presentation.ascii.color=color;presentation.ascii.scale=scale;presentation.ascii.field_view=0;presentation.ascii.text(p,text);}
     i32 title_joy_button(i32 device)override{return joy_button(device);}
     static std::string replay_path(const char* name){
@@ -589,10 +618,18 @@ const char* archive = runtime_path("/th09.dat");
     void sync_records(){settings.versus_unlocked=records.versus_unlocked;settings.story_unlocked=records.story_unlocked;settings.extra_unlocked=records.extra_unlocked;settings.music_unlocked=records.music_unlocked;}
     bool return_title(bool score){
         clear_charge();
-        presentation.renderer.flush();const bool was_network=network.active;if(was_network)release_network();sync_records();title=std::make_unique<TitleMenus>(resources,*this,state.random,settings);if(!title->initialize()){error=title->error;return false;}
+        presentation.renderer.flush();
+#if TH09_NETPLAY
+        const bool was_network=network.active;if(was_network)release_network();
+#endif
+        sync_records();title=std::make_unique<TitleMenus>(resources,*this,state.random,settings);if(!title->initialize()){error=title->error;return false;}
         title->leaving=false;in_title=true;paused=over=complete=false;pause_audio(false);
         if(session){settings.game_flags=session->world?session->world->battle->state.flags:0;if(session->is_replay)score=false;if(session->is_demo())settings.game_flags&=~10u;if(!session->recordable)settings.game_flags|=0x2000;title->score_candidate=session->result;title->result_mode=GameMode(session->result.difficulty==4?1:session->world?i32(session->world->rules.mode):0);settings.difficulty=session->result.difficulty;}
-        title->state.screen=score?TitleScreen::score_name:TitleScreen::main;title->state.selection=0;device=left_device=right_device={};presentation.ascii.clear_text();title_save_records();if(was_network)th09_network_result();return true;
+        title->state.screen=score?TitleScreen::score_name:TitleScreen::main;title->state.selection=0;device=left_device=right_device={};presentation.ascii.clear_text();title_save_records();
+#if TH09_NETPLAY
+        if(was_network)th09_network_result();
+#endif
+        return true;
     }
     bool ending_picture(const char* path)override{std::string name=path?path:"";const auto slash=name.find_last_of("/\\");if(slash!=std::string::npos)name.erase(0,slash+1);std::vector<u8> bytes;if(!assets.read(name.c_str(),bytes))return false;const auto image=graphics.image(bytes.data(),u32(bytes.size()));if(!image.handle)return false;presentation.renderer.flush();if(ending_image)graphics.destroy(ending_image);ending_image=image.handle;ending_width=image.width;ending_height=image.height;return true;}
     void ending_music(i32 track)override{if(track<0||audio.statistics()[5]!=u32(track))music(track);}
@@ -607,7 +644,7 @@ const char* archive = runtime_path("/th09.dat");
     void ending_sprite(AnmVm& vm)override{presentation.renderer.draw_2d(vm);}
     void ending_cover(u32 color)override{presentation.renderer.rectangle(0,0,640,480,color,color);}
     bool tick(u16 keys){return tick_inputs(keys,0,keys);}
-    bool tick_inputs(u16 left,u16 right,u16 keys,bool render=true,bool afterRestart=false,bool submit=true,bool captureDeferredMotion=false){
+    bool tick_inputs(u16 left,u16 right,u16 keys,bool render=true,bool afterRestart=false,bool submit=true,bool captureDeferredMotion=false,bool replayStep=false){
         TH09_PERF_SCOPE(tick_cost,TickInputs);
         if(in_title)return tick_title(left,right,keys,render);if(!session||!world||!error.empty())return false;
         TH09_PERF_SCOPE(update_cost,Update);
@@ -616,20 +653,26 @@ const char* archive = runtime_path("/th09.dat");
         PopupFrame popup;popup.paused=paused;popup.game_over=over;popup.game_flags=game_flags;for(i32 s=0;s<2;++s)popup.field_flags[s]=world->battle->fields[s].script.flags;presentation.ascii.update(popup);
         if(paused)menus.update_pause(device);else if(over)menus.update_game_over(device);else if(complete)menus.update_match_end(device);else if(!session->is_demo()&&(device.pressed&8)&&session->phase==SessionPhase::match){paused=world->paused=true;sound(34,0);pause_audio(true);}
         if(pending_action>=0){
+#if TH09_NETPLAY
             // Fail before destroying resources if a future menu rule bypasses
             // the driver's read-only lifetime barrier. Never rewind freed owners.
             if(recording_frame&&recording_frame->captured){error="Speculative menu resource action";return false;}
+#endif
             const auto action=InGameAction(pending_action);pending_action=-1;
             if(action==InGameAction::retry||action==InGameAction::replay_retry||action==InGameAction::restart_extra){
 #ifdef __EMSCRIPTEN__
                 fps_sample_start=-1.;
 #endif
+#if TH09_NETPLAY
                 if(network.active){const auto begin=match_initializer(false);
                     if(recording_frame){recording_frame->begin=begin;recording_frame->hasBegin=true;}
                     else {th09_network_replay_boundary(network.frame()-1,-1);if(network.side==0)th09_network_spectator_begin(network.frame()-1,&begin,spectator_begin_bytes);}}
+#endif
                 invalidate_motion();presentation.renderer.flush();if(!session->retry()){error=session->error;return false;}world=session->world.get();presentation.world=world;paused=over=complete=false;menus.pause={};menus.game_over={};menus.match_end={};pause_audio(false);}
             else if(action==InGameAction::continue_match){pause_audio(true);if(!session->continue_game()){error="Unable to continue";return false;}paused=over=complete=false;pause_audio(false);}
+#if TH09_NETPLAY
             else if(action==InGameAction::title&&network_selection)return reselect_network_match();
+#endif
             else {session->finish();return return_title(action==InGameAction::save_score);}
         }
         }
@@ -641,7 +684,7 @@ const char* archive = runtime_path("/th09.dat");
 #ifdef __EMSCRIPTEN__
         sample_frame_rate();
 #endif
-        if(rollback_active){
+        if(rollback_active||replayStep){
             graphics.skipSubmission=!render;presentation.renderer.omit_sprite_geometry=!render;
 #ifdef __EMSCRIPTEN__
             draw(render&&submit,render);presentation.renderer.omit_sprite_geometry=false;graphics.skipSubmission=false;
@@ -650,7 +693,7 @@ const char* archive = runtime_path("/th09.dat");
 #endif
         }
         else if(render)draw();
-        if(!recording_frame){audio.update();audio.pump();}
+        if(!recording_output()){audio.update();audio.pump();}
         {TH09_PERF_SCOPE(warm_cost,WarmResources);session->warm_resources();}
         ++frames;return error.empty();
     }
@@ -784,7 +827,10 @@ const char* archive = runtime_path("/th09.dat");
     }
 };
 std::unique_ptr<Application> probe;std::string failure;
-bool running=false,suspended=false,room_preview=false;u32 loop_epoch=0;double previous_frame=-1;multiplayer::FrameSchedule cadence;
+bool running=false,suspended=false;u32 loop_epoch=0;double previous_frame=-1;
+#if TH09_NETPLAY
+bool room_preview=false;
+multiplayer::FrameSchedule cadence;
 #ifdef __EMSCRIPTEN__
 multiplayer::PresentationWatchdog presentation_watchdog;
 #endif
@@ -796,6 +842,13 @@ bool deferred_recovery_active(){
         probe->session&&probe->session->phase==SessionPhase::match&&!spectator_mode&&
         !probe->paused&&!probe->over&&!probe->complete&&probe->pending_action<0;
 }
+bool input_blocked(){return cadence.retry_pending();}
+void cancel_recovery(){recovery_schedule.Cancel();}
+#else
+touhou::sdl::FrameCadence cadence;
+constexpr bool input_blocked(){return false;}
+void cancel_recovery(){}
+#endif
 struct Key {
     const char* code;const char* sdl;u32 scan,vk;bool hosted=false;SDL_Scancode native=SDL_SCANCODE_UNKNOWN;
 };
@@ -819,7 +872,7 @@ touhou::input::TouchState touch_state(){
     touhou::input::TouchState s;if(!probe)return s;if(probe->in_title||probe->paused||probe->over||probe->complete||!probe->world||!probe->session)return s;
     auto& run=*probe->session;auto& w=*probe->world;if(run.is_replay){s.context=3;return s;}if(run.phase==SessionPhase::ending){s.context=2;return s;}
     s.context=w.dialogue->id>=0?2:1;
-    i32 side=network.active?network.side:w.configuration.controllers[0]?1:0;if(w.configuration.controllers[side]){s.context=0;return s;}auto& p=*w.battle->fields[side].player;s.instance=1+side+2*w.configuration.selection.stage+32*w.rules.progress.round;s.ready=(p.control.player_state==0||p.control.player_state==3)&&p.motion.health>0&&!(w.battle->state.flags&0x1800)&&(!(w.battle->fields[side].script.flags&1)||p.motion.character==2);
+    i32 side=input_side(w.configuration.controllers[0]?1:0);if(w.configuration.controllers[side]){s.context=0;return s;}auto& p=*w.battle->fields[side].player;s.instance=1+side+2*w.configuration.selection.stage+32*w.rules.progress.round;s.ready=(p.control.player_state==0||p.control.player_state==3)&&p.motion.health>0&&!(w.battle->state.flags&0x1800)&&(!(w.battle->fields[side].script.flags&1)||p.motion.character==2);
     s.x=p.motion.position.x;s.y=p.motion.position.y;s.fast=p.resource.movement.normal;s.slow=p.resource.movement.focused;const auto& limit=w.battle->state.limits;s.min_x=limit.origin.x;s.max_x=limit.origin.x+limit.extent.x;s.min_y=limit.origin.y;s.max_y=limit.origin.y+limit.extent.y;return s;
 }
 void reset_input_state(bool focus_loss){
@@ -836,7 +889,7 @@ void reset_input_state(bool focus_loss){
 }
 void clear_inputs(){reset_input_state(false);}
 bool local_versus_input_context(){
-    if(!probe||network.active)return false;
+    if(!probe||network_active())return false;
     const bool local_world=probe->world&&probe->world->rules.mode==GameMode::versus&&!probe->world->configuration.controllers[0]&&!probe->world->configuration.controllers[1];
     if(!probe->in_title)return local_world;
     if(!probe->title||probe->settings.versus!=0)return false;
@@ -924,13 +977,13 @@ void sample_keys(u16 (&out)[3]){
     for(u32 n=0;n<256;++n)keys[n]=keys[n]||sample.keys[n];
     if(probe->session)probe->session->clear_motion();
     if(sample.motion&&state.ready&&!keys[37]&&!keys[38]&&!keys[39]&&!keys[40]){
-        const i32 side=network.active?network.side:probe->world->configuration.controllers[0]?1:0;const auto& player=*probe->world->battle->fields[side].player;const auto& m=player.motion;
+        const i32 side=input_side(probe->world->configuration.controllers[0]?1:0);const auto& player=*probe->world->battle->fields[side].player;const auto& m=player.motion;
         // A LAN drag ships the absolute field target and each peer converts it on
         // the frame it simulates: converting here would aim from a position the
         // lockstep delay made stale, so the player would orbit the finger. The
         // analog stick is a velocity device whose vector does not depend on the
         // player's position, so it converts here exactly as in single player.
-        if(network.active&&!sample.stick)probe->session->motion_input[side]={true,sample.x,sample.y,sample.motion==2,true};
+        if(network_active()&&!sample.stick)probe->session->motion_input[side]={true,sample.x,sample.y,sample.motion==2,true};
         else{
             const bool focus=probe->world->configuration.automatic_focus[side]?player.input.fire_frames>=7:keys[16];const float speed=focus?player.resource.movement.focused:player.resource.movement.normal;
             const float sx=m.base_scale.x*m.effect_scale.x,sy=m.base_scale.y*m.effect_scale.y;float x=sx?(sample.x-state.x)/sx:0,y=sy?(sample.y-state.y)/sy:0;if(sample.motion!=2)touch::limit_vector(x,y,speed);
@@ -968,6 +1021,20 @@ void set_touch_volume(int music,int effects,bool committed) {
 }
 #endif
 extern "C" {
+TH09_EXPORT("th09_game_open") u32 th09_game_open(u32 seed){
+    TH09_PERF_SCOPE(open_cost,GameOpen);
+    failure.clear();
+#if TH09_NETPLAY
+    network.end();spectator_mode=false;spectator_frames.clear();spectator_next=spectator_simulated=0;
+#endif
+    clear_inputs();close_controllers();SDL_InitSubSystem(SDL_INIT_GAMEPAD);i32 count=0;auto* ids=SDL_GetGamepads(&count);for(i32 n=0;n<count;++n)add_controller(ids[n]);SDL_free(ids);
+    for(auto& k:keyboard_map)k.native=eagler::input::SdlScancodeFromName(k.sdl);
+    if(!probe||!probe->platform_prepared||probe->in_title)probe=std::make_unique<Application>();if(!probe->open_title()){failure=probe->error;return 0;}probe->state.random={u16(seed),0,0};return 1;
+}
+TH09_EXPORT("th09_prepare_loading") u32 th09_prepare_loading(){TH09_PERF_SCOPE(loading_cost,PrepareLoading);if(running)return 0;probe=std::make_unique<Application>();if(!probe->prepare_loading()){failure=probe->error;return 0;}return 1;}
+TH09_EXPORT("th09_game_metrics") const u32* th09_game_metrics(){static u32 data[10]{};if(probe){auto& s=probe->graphics.backend.stats;data[0]=s.batches;data[1]=s.uploadBytes;data[2]=s.readBytes;data[3]=s.vertexUploadBytes;data[4]=s.programCompiles;data[5]=s.bufferReplacements;data[6]=s.bufferSubUpdates;data[7]=s.frames;data[8]=s.resamples;data[9]=s.presentations;}return data;}
+
+#if TH09_NETPLAY
 void queue_rollback_recovery();
 TH09_EXPORT("th09_rework_pofv") u32 th09_rework_pofv(u32 enabled){
     if(enabled>1 || rollback_active || network.active || spectator_mode)return 0;
@@ -986,20 +1053,11 @@ TH09_EXPORT("th09_rollback_recovery_info") const u32* th09_rollback_recovery_inf
     static u32 data[6];data[0]=2;data[1]=recovery_schedule.Enabled();data[2]=recovery_callbacks;
     data[3]=recovery_ticks;data[4]=recovery_last_us;data[5]=recovery_peak_us;return data;
 }
-TH09_EXPORT("th09_game_open") u32 th09_game_open(u32 seed){
-    TH09_PERF_SCOPE(open_cost,GameOpen);
-    failure.clear();
-    network.end();spectator_mode=false;spectator_frames.clear();spectator_next=spectator_simulated=0;clear_inputs();close_controllers();SDL_InitSubSystem(SDL_INIT_GAMEPAD);i32 count=0;auto* ids=SDL_GetGamepads(&count);for(i32 n=0;n<count;++n)add_controller(ids[n]);SDL_free(ids);
-    for(auto& k:keyboard_map)k.native=eagler::input::SdlScancodeFromName(k.sdl);
-    if(!probe||!probe->platform_prepared||probe->in_title)probe=std::make_unique<Application>();if(!probe->open_title()){failure=probe->error;return 0;}probe->state.random={u16(seed),0,0};return 1;
-}
 TH09_EXPORT("th09_room_preview") u32 th09_room_preview(u32 on){
     if(!probe||!probe->in_title||network.active||spectator_mode)return 0;
     clear_inputs();room_preview=on!=0;return 1;
 }
 TH09_EXPORT("th09_room_return") u32 th09_room_return(){room_rework_pofv=false;if(!probe)return 0;clear_inputs();if(probe->session)probe->session->finish();if(!probe->return_title(false))return 0;spectator_mode=false;spectator_frames.clear();probe->requested_transition=-1;room_preview=true;return 1;}
-TH09_EXPORT("th09_prepare_loading") u32 th09_prepare_loading(){TH09_PERF_SCOPE(loading_cost,PrepareLoading);if(running)return 0;probe=std::make_unique<Application>();if(!probe->prepare_loading()){failure=probe->error;return 0;}return 1;}
-TH09_EXPORT("th09_game_metrics") const u32* th09_game_metrics(){static u32 data[10]{};if(probe){auto& s=probe->graphics.backend.stats;data[0]=s.batches;data[1]=s.uploadBytes;data[2]=s.readBytes;data[3]=s.vertexUploadBytes;data[4]=s.programCompiles;data[5]=s.bufferReplacements;data[6]=s.bufferSubUpdates;data[7]=s.frames;data[8]=s.resamples;data[9]=s.presentations;}return data;}
 TH09_EXPORT("th09_network_begin") u32 th09_network_begin(u32 seed,i32 side,u32 unlocked,u32 difficulty,u32 focus){
     if(!probe||!probe->in_title||side<0||side>1||difficulty>3||network.active)return 0;probe->local_focus=probe->settings.auto_focus;probe->local_versus=probe->settings.versus==4?1:probe->settings.versus;clear_inputs();probe->state.random={u16(seed),0,0};probe->settings.versus=4;probe->settings.difficulty=u8(difficulty);probe->settings.game_flags=0;probe->settings.characters[0]=0;probe->settings.characters[1]=1;
     for(u32 n=0;n<16;++n)probe->settings.versus_unlocked[n]=bool(unlocked&(1u<<n));for(u32 n=0;n<2;++n){probe->settings.auto_focus[n]=bool(focus&(1u<<n));probe->settings.health[n]=10;probe->settings.alternate[n]=false;}
@@ -1177,18 +1235,23 @@ TH09_EXPORT("th09_spectator_info") const u32* th09_spectator_info(){
 TH09_EXPORT("th09_spectator_end") void th09_spectator_end(){room_rework_pofv=false;spectator_mode=false;spectator_frames.clear();if(probe)probe->clear_charge();clear_inputs();}
 TH09_EXPORT("th09_network_receive") u32 th09_network_receive(u32 frame,u32 keys,u32 mode,float x,float y){return keys<=65535&&mode<=NetworkInput::MotionTargetUnlimited&&network.submit(1-network.side,frame,u16(keys),u8(mode),x,y);}
 TH09_EXPORT("th09_network_end") void th09_network_end(){room_rework_pofv=false;rollback_active=false;rollback.Clear();rollback_published=rollback_catchup=0;if(!network.active)return;if(probe)probe->release_network();else network.end();clear_inputs();if(probe){probe->requested_transition=-1;probe->settings.game_flags=0;if(probe->session&&!probe->in_title){probe->session->finish();probe->return_title(false);}else if(probe->title){probe->return_title(false);}probe->sync_records();}}
+#endif
 TH09_EXPORT("th09_network_hash") u32 th09_network_hash(){
     if(!probe)return 0;u32 hash=2166136261u;const auto word=[&](u32 value){for(u32 n=0;n<4;++n){hash^=u8(value>>(n*8));hash*=16777619u;}};const auto real=[&](float f){u32 value;std::memcpy(&value,&f,4);word(value);};
     word(probe->state.random.seed);word(probe->state.random.calls);word(probe->in_title);word(probe->paused);word(probe->over);word(probe->complete);
     if(probe->in_title&&probe->title){const auto& t=probe->title->state;word(i32(t.screen));word(t.state);word(t.frames);word(t.selection);for(u32 side=0;side<2;++side){word(t.character_selection[side]);word(t.confirmed[side]);word(t.health[side]);}}
     else if(probe->world){const auto& w=*probe->world;word(w.battle->state.flags);word(w.scene->phase);word(w.dialogue->id);word(w.rules.progress.round);for(u32 side=0;side<2;++side){const auto& p=*w.battle->fields[side].player;real(p.motion.position.x);real(p.motion.position.y);real(p.motion.health);real(p.control.charge);real(p.control.available);word(p.control.player_state);word(w.rules.scores[side].points);word(p.combo_state.best_hits);}}
-    if(!probe->in_title&&probe->world&&(rollback.LocalChargePriority()||(probe->session&&probe->session->charge_replay.enabled)||
-       (spectator_mode&&probe->charge_frames[0].enabled))){
+    bool include_charge=probe->session&&probe->session->charge_replay.enabled;
+#if TH09_NETPLAY
+    include_charge=include_charge||rollback.LocalChargePriority()||(spectator_mode&&probe->charge_frames[0].enabled);
+#endif
+    if(!probe->in_title&&probe->world&&include_charge){
         for(const auto& field:probe->world->battle->fields){const auto& pending=field.player->pending_charge;
             word(pending.count);word(pending.invalid);for(u32 i=0;i<pending.count;++i)real(pending.values[i]);}
     }
     return hash;
 }
+#if TH09_NETPLAY
 TH09_EXPORT("th09_network_info") const u32* th09_network_info(){static u32 data[6]{};if(probe){data[0]=0;for(u32 n=0;n<16;++n)if(probe->records.versus_unlocked[n])data[0]|=1u<<n;data[1]=std::min(3u,u32(probe->settings.difficulty));data[2]=probe->settings.auto_focus[0];data[3]=rollback_active?rollback.Frame():network.frame();data[4]=network.active;data[5]=network.side;}return data;}
 TH09_EXPORT("th09_network_selection_info") const i32* th09_network_selection_info(){
     static i32 data[16]{};if(!probe)return data;data[0]=network_selection;data[1]=probe->in_title;
@@ -1197,12 +1260,19 @@ TH09_EXPORT("th09_network_selection_info") const i32* th09_network_selection_inf
     for(i32 s=0;s<2;++s){data[8+s]=probe->in_title?probe->settings.characters[s]:c.selection.characters[s];data[10+s]=probe->in_title?probe->settings.health[s]:c.health[s];data[12+s]=probe->in_title?probe->settings.alternate[s]:c.alternate[s];}
     data[14]=c.selection.selector;data[15]=probe->world?probe->world->configuration.selection.background:-1;return data;
 }
+#endif
 TH09_EXPORT("th09_game_close") void th09_game_close(){
 #if TH09_DESKTOP_LOBBY
     th09::desktop::room_lobby().Close();
 #endif
-    recovery_schedule.Cancel();rollback_active=false;rollback.Clear();running=false;++loop_epoch;
-    close_controllers();clear_inputs();network.end();spectator_mode=false;spectator_frames.clear();
+#if TH09_NETPLAY
+    recovery_schedule.Cancel();rollback_active=false;rollback.Clear();
+#endif
+    running=false;++loop_epoch;
+    close_controllers();clear_inputs();
+#if TH09_NETPLAY
+    network.end();spectator_mode=false;spectator_frames.clear();
+#endif
 #if TH09_NATIVE_ROOM
     th09_native_room_transport().Shutdown();
 #endif
@@ -1213,6 +1283,7 @@ TH09_EXPORT("th09_game_close") void th09_game_close(){
 }
 TH09_EXPORT("th09_music_enabled") void th09_music_enabled(u32 enabled){if(probe){probe->host_music_enabled=enabled!=0;probe->title_configuration();}}
 TH09_EXPORT("th09_game_restart") u32 th09_game_restart(){if(!probe||!probe->in_title)return 0;clear_inputs();probe->requested_transition=-1;probe->settings.game_flags=0;return probe->return_title(false);}
+#if TH09_NETPLAY
 // Output slots also own confirmed audio, Replay boundaries and spectator data.
 // A later correction cannot make an earlier unpublished record expendable.
 bool publish_rollback_outputs(){
@@ -1542,7 +1613,9 @@ u32 spectator_tick(u32 render,u32 dueTicks=1){
         spectator_max_work_us=std::max(spectator_max_work_us,u32((now_ms()-began)*1000));
         return ok;
 }
+#endif
 TH09_EXPORT("th09_game_tick") u32 th09_game_tick(u32 render){TH09_PERF_SCOPE(game_cost,GameTick);if(!probe)return 0;u16 keys[3]{};
+#if TH09_NETPLAY
     if(room_preview){
         if(!probe->in_title||!probe->title)return 0;
         probe->title->state.idle_frames=0;
@@ -1577,8 +1650,10 @@ TH09_EXPORT("th09_game_tick") u32 th09_game_tick(u32 render){TH09_PERF_SCOPE(gam
             th09_network_spectator_round(frame+1,u32(probe->world->rules.progress.round),probe->session->recording.frame());
         if(ok&&publisher&&!wasComplete&&probe->complete)th09_network_spectator_end(frame+1,probe->world->scene->winner);
         return ok;}
+#endif
     sample_keys(keys);u32 ok=1;for(u32 extra=0;extra<3&&ok;++extra){ok=probe->tick_inputs(keys[0],keys[1],keys[2],false);if(!ok||probe->in_title||probe->paused||probe->over||probe->complete||!probe->session->is_replay||probe->session->phase!=SessionPhase::match||probe->session->playback_schedule()!=6)break;}if(ok&&render)probe->draw();return ok;
 }
+#if TH09_NETPLAY
 static unsigned scheduled_ticks(multiplayer::FrameSchedule& clock,double seconds,bool rollback=false){
 #ifdef __EMSCRIPTEN__
     // A non-rollback callback can still belong to lockstep, a room or replay.
@@ -1588,6 +1663,7 @@ static unsigned scheduled_ticks(multiplayer::FrameSchedule& clock,double seconds
 #endif
     return clock.advance(seconds,rollback);
 }
+#endif
 #ifdef __EMSCRIPTEN__
 // Replay GPU commands only; GameWorld::draw is part of the original tick.
 static void present_extrapolated(double time,double begin){
@@ -1616,13 +1692,13 @@ TH09_EXPORT("th09_motion_smoothing") void th09_motion_smoothing(u32 enabled){
 
 #endif
 TH09_EXPORT("th09_loop_pause") void th09_loop_pause(u32 on){
-    recovery_schedule.Cancel();suspended=on!=0;previous_frame=-1;cadence.reset();clear_inputs();
+    cancel_recovery();suspended=on!=0;previous_frame=-1;cadence.reset();clear_inputs();
 #ifdef __EMSCRIPTEN__
     presentation_watchdog.Observe(now_ms());
 #endif
     if(probe){probe->reset_motion();probe->clock_pause(suspended);probe->audio.suspend(suspended);}
 }
-TH09_EXPORT("th09_loop_stop") void th09_loop_stop(){recovery_schedule.Cancel();running=false;++loop_epoch;if(probe){probe->clock_pause(true);probe->audio.suspend(true);}}
+TH09_EXPORT("th09_loop_stop") void th09_loop_stop(){cancel_recovery();running=false;++loop_epoch;if(probe){probe->clock_pause(true);probe->audio.suspend(true);}}
 #if defined(EAGLER_WEB_ROOM_HUD) || TH09_NATIVE_ROOM
 static std::optional<eagler::overlay::MatchStats> take_match_stats(){
     const auto depth=rollback.TakeRollbackDepth();
@@ -1634,7 +1710,7 @@ static std::optional<eagler::overlay::MatchStats> take_match_stats(){
 static bool run_frame(double time, u32 epoch, bool displayCallback=false){
     if(!running||epoch!=loop_epoch)return false;
     TH09_PERF_SCOPE(callback_cost,FrameCallback);
-    const double begin=now_ms(),delta=multiplayer::FrameSchedule::elapsed(time,previous_frame);
+    const double begin=now_ms(),delta=touhou::sdl::FrameCadence::elapsed(time,previous_frame);
 #ifdef __EMSCRIPTEN__
     if(displayCallback)presentation_watchdog.Observe(begin);
 #endif
@@ -1660,6 +1736,7 @@ static bool run_frame(double time, u32 epoch, bool displayCallback=false){
     if(displayCallback)eagler::overlay::SetRoomMatchStats(take_match_stats());
 #endif
 #endif
+#if TH09_NETPLAY
     const bool active=rollback_active&&network.active;
     bool renderTicks=true;
 #ifdef __EMSCRIPTEN__
@@ -1695,6 +1772,11 @@ static bool run_frame(double time, u32 epoch, bool displayCallback=false){
             cadence.exhausted(n+1,ticks);break;
         }
     }
+#else
+    const auto ticks=cadence.advance(delta);
+    u32 ok=1;
+    for(u32 n=0;n<ticks&&ok;++n)ok=th09_game_tick(n+1==ticks);
+#endif
 #ifdef __EMSCRIPTEN__
 #ifdef EAGLER_WEB_ROOM_HUD
     if(displayCallback && ok && (waiting || (spectator_mode && ok==2)) &&
@@ -1706,7 +1788,11 @@ static bool run_frame(double time, u32 epoch, bool displayCallback=false){
         }else present_extrapolated(time,begin);
     }
 #endif
-    probe->audio.pump();if(ok)queue_rollback_recovery();TH09_PERF_STOP(callback_cost);th09_browser_frame(ok,now_ms()-begin);if(!ok){running=false;probe->audio.suspend(true);}return running;
+    probe->audio.pump();
+#ifdef __EMSCRIPTEN__
+    if(ok)queue_rollback_recovery();
+#endif
+    TH09_PERF_STOP(callback_cost);th09_browser_frame(ok,now_ms()-begin);if(!ok){running=false;probe->audio.suspend(true);}return running;
 }
 TH09_EXPORT("th09_loop_start") void th09_loop_start(){
     if(!probe||running)return;running=true;suspended=false;previous_frame=-1;cadence.reset();probe->reset_motion();probe->clock_pause(false);probe->audio.suspend(false);
@@ -1767,8 +1853,9 @@ TH09_EXPORT("th09_touch_state") const i32* th09_touch_state(){static i32 data[4]
 // position, velocity and the motion sample it is currently applying. The touch
 // regression gate needs this because a gesture that never converges looks the
 // same as one that does when only the drawn canvas is observed.
-TH09_EXPORT("th09_touch_probe") const float* th09_touch_probe(){static float data[8]{};if(!probe||!probe->world)return data;const i32 side=network.active?network.side:0;const auto& p=*probe->world->battle->fields[side].player;const auto& m=probe->session?probe->session->motion_input[side]:GameSession::MotionSample{};data[0]=p.motion.position.x;data[1]=p.motion.position.y;data[2]=p.motion.velocity.x;data[3]=p.motion.velocity.y;data[4]=m.enabled?1.f:0.f;data[5]=m.target?1.f:0.f;data[6]=m.x;data[7]=m.y;return data;}
+TH09_EXPORT("th09_touch_probe") const float* th09_touch_probe(){static float data[8]{};if(!probe||!probe->world)return data;const i32 side=input_side();const auto& p=*probe->world->battle->fields[side].player;const auto& m=probe->session?probe->session->motion_input[side]:GameSession::MotionSample{};data[0]=p.motion.position.x;data[1]=p.motion.position.y;data[2]=p.motion.velocity.x;data[3]=p.motion.velocity.y;data[4]=m.enabled?1.f:0.f;data[5]=m.target?1.f:0.f;data[6]=m.x;data[7]=m.y;return data;}
 TH09_EXPORT("th09_title_status") const i32* th09_title_status(){static i32 values[8]{};if(probe&&probe->title){const auto& s=probe->title->state;values[0]=probe->frames;values[1]=probe->in_title;values[2]=i32(s.screen);values[3]=s.state;values[4]=s.selection;values[5]=s.load_frame;values[6]=probe->title->leaving;values[7]=probe->requested_transition;}return values;}
+#if TH09_NETPLAY
 static char auto_replay_folder[512]{};
 TH09_EXPORT("th09_auto_replay_folder_buffer") char* th09_auto_replay_folder_buffer(){return auto_replay_folder;}
 TH09_EXPORT("th09_auto_save_replay") u32 th09_auto_save_replay(u32 slot){
@@ -1784,6 +1871,7 @@ TH09_EXPORT("th09_auto_save_replay") u32 th09_auto_save_replay(u32 slot){
     const bool ok=probe->title_save_replay(name,"AUTO");
     probe->state.random=random;probe->error=error;probe->session->error=session_error;return ok;
 }
+#endif
 TH09_EXPORT("th09_session_status") const i32* th09_session_status(){static i32 values[8]{};if(probe&&probe->session){const auto& s=*probe->session;values[0]=i32(s.phase);values[1]=s.frames;values[2]=s.replay_frame();values[3]=s.replay_length();values[4]=s.continues;values[5]=s.world?s.world->configuration.selection.stage:-1;values[6]=s.is_replay;values[7]=s.recordable;}return values;}
 TH09_EXPORT("th09_error") const char* th09_error(){return probe&&!probe->error.empty()?probe->error.c_str():failure.c_str();}
 TH09_EXPORT("th09_storage_revision") u32 th09_storage_revision(){return probe?probe->storage_revision:0;}
@@ -1827,7 +1915,7 @@ TH09_EXPORT("th09_file_valid") u32 th09_file_valid(u32 kind,u32 size){
 static std::array<u32,10> replay_view_offsets{};
 static u32 replay_view_total=0;
 TH09_EXPORT("th09_play_replay") u32 th09_play_replay(u32 size){
-    if(!probe||network.active||spectator_mode||(!probe->in_title&&(!probe->session||!probe->session->is_replay)))return 0;
+    if(!probe||network_active()||spectator_mode||(!probe->in_title&&(!probe->session||!probe->session->is_replay)))return 0;
     // A probe error would stop the current session on its next tick.
     ReplayCandidate candidate;
     if(const auto* reason=candidate.decode(size)){failure=reason;return 0;}
@@ -1841,7 +1929,7 @@ TH09_EXPORT("th09_play_replay") u32 th09_play_replay(u32 size){
 }
 TH09_EXPORT("th09_replay_view_info") const u32* th09_replay_view_info(){
     static u32 values[9]{};values[0]=2;values[2]=replay_view_total;
-    const bool active=probe&&!network.active&&!spectator_mode&&!probe->in_title&&probe->session&&probe->session->is_replay&&probe->world;
+    const bool active=probe&&!network_active()&&!spectator_mode&&!probe->in_title&&probe->session&&probe->session->is_replay&&probe->world;
     values[3]=!active||(active&&(probe->over||probe->complete));
     if(active){const auto& selection=probe->world->configuration.selection;const auto stage=u32(selection.stage);values[1]=(stage<10?replay_view_offsets[stage]:0)+probe->session->replay_frame();values[4]=selection.difficulty;values[5]=selection.characters[0];values[6]=selection.characters[1];values[7]=stage;values[8]=u32(probe->world->rules.progress.round);}
     return values;
@@ -1851,8 +1939,7 @@ TH09_EXPORT("th09_replay_view_step") u32 th09_replay_view_step(u32 render){
     // One logical input tick, independent of display frequency or playback rate.
     // TH09 Draw has native side effects. Execute it once per logical tick,
     // omitting GPU submission for intermediate fast-forward frames.
-    const bool prior=rollback_active;rollback_active=true;
-    const auto ok=probe->tick_inputs(0,0,0,render!=0);rollback_active=prior;return ok;
+    return probe->tick_inputs(0,0,0,render!=0,false,true,false,true);
 }
 #ifdef __EMSCRIPTEN__
 TH09_EXPORT("th09_replay_view_present") void th09_replay_view_present(double time,double began,double untilNextTick){
@@ -1956,12 +2043,12 @@ static double display_tick_deadline(double now,double intervalScale){
 static void wait_display_deadline(){
     if(!SDL_GetKeyboardFocus()){SDL_Delay(1);return;}
     if(previous_frame<0.||!probe->session||probe->in_title||probe->paused||
-       probe->session->phase!=SessionPhase::match||cadence.retry_pending()){
+       probe->session->phase!=SessionPhase::match||input_blocked()){
         SDL_Delay(1);
         return;
     }
     const double now=now_ms();
-    const double scale=network.active&&rollback_active?rollback.IntervalScale():1.;
+    const double scale=interval_scale();
     double deadline=display_tick_deadline(now,scale);
     if(probe->motionPending&&probe->motion_deadline>=0.)
         deadline=std::min(deadline,probe->motion_deadline);
@@ -1971,12 +2058,12 @@ static void wait_display_deadline(){
 }
 
 static void present_motion_midpoint(){
-    if(cadence.retry_pending()||previous_frame<0.){
+    if(input_blocked()||previous_frame<0.){
         probe->cancel_motion_frame();
         return;
     }
     const double now=now_ms();
-    const double scale=network.active&&rollback_active?rollback.IntervalScale():1.;
+    const double scale=interval_scale();
     const double nextTick=display_tick_deadline(now,scale);
     if(probe->motion_deadline<0.)
         probe->motion_deadline=probe->motion_main_present_at+1000./120.*scale;
@@ -1994,7 +2081,7 @@ static void present_motion_midpoint(){
 #endif
     // With a negotiated input delay, extrapolate the last simulated direction.
     // A fresh key press still enters the match through the delayed input queue.
-    const auto keys=network.active&&rollback.InputDelay()!=0?player->input.device.held:desktop_motion_held_keys();
+    const auto keys=delayed_motion()?player->input.device.held:desktop_motion_held_keys();
     if(!(keys&0xf0)||(keys&8))return;
     const double budget=probe->motion_extra_cost+1.;
     if(now+budget>=nextTick)return;
