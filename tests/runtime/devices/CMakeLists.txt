@@ -89,6 +89,7 @@ if(WIN32)
     target_include_directories(th20-device PRIVATE "${th20}")
     target_compile_definitions(th20-device PRIVATE TH_SDL3=1
         SDL_IOFromFile=TestAudioFile)
+    check_playback_retry(th20-device "${th20}/sdl/AudioHost.cpp")
 endif()
 
 option(CHECK_TOUCH_DISPLAY "Render and hit-test the SDL touch layout on a GLES display" OFF)

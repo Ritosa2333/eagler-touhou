@@ -71,6 +71,45 @@ static void checkPauseState(th20::web::audio::SoundBuffer& sample) {
     assert(sample.GetStatus(&status) == S_OK && status == 0);
 }
 
+#ifdef TEST_PLAYBACK_RETRY
+#include "playback-retry.hpp"
+
+static void retryPlayback() {
+    using namespace th20::web::audio;
+    assert(device().initialize(2, 44100, 16));
+    rejectPause = true;
+    pause(true);
+    assert(!rejectPause && !statistics().paused && statistics().error == 2);
+    const auto playing = statistics().mixed_frames;
+    pump();
+    assert(statistics().mixed_frames > playing);
+    pause(true);
+    assert(statistics().paused);
+    shutdown();
+
+    // Start a fresh stream so the previous failure cannot mask this one.
+    assert(device().initialize(2, 44100, 16) && !statistics().error);
+    pump();
+    pause(true);
+    assert(statistics().paused);
+    const auto before = statistics().mixed_frames;
+    rejectResume = true;
+    pause(false);
+    assert(!rejectResume && statistics().paused && statistics().error == 2);
+    SDL_Delay(100);
+    pump();
+    assert(statistics().mixed_frames == before);
+    pause(false);
+    assert(!statistics().paused);
+    for (int i = 0; i < 200 && statistics().mixed_frames == before; ++i) {
+        SDL_Delay(5);
+        pump();
+    }
+    assert(statistics().mixed_frames > before);
+    shutdown();
+}
+#endif
+
 int main() {
     using namespace th20::web::audio;
     assert(SDL_SetHintWithPriority(SDL_HINT_AUDIO_DRIVER, "unavailable", SDL_HINT_OVERRIDE));
@@ -78,6 +117,9 @@ int main() {
     assert(!ready() && statistics().error != 0);
     assert(SDL_SetHintWithPriority(SDL_HINT_AUDIO_DRIVER, "dummy", SDL_HINT_OVERRIDE));
     checkOptionalTrack();
+#ifdef TEST_PLAYBACK_RETRY
+    retryPlayback();
+#endif
     for (int run = 0; run < 2; ++run) {
         assert(device().initialize(2, 44100, 16));
         assert(ready() && !statistics().error);
