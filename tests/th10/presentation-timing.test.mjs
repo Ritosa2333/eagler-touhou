@@ -9,9 +9,7 @@ for (const {directory} of targets({game: 'th10', variant: process.env.EAGLER_POR
   test(port + ' drops missed steps and keeps the paused world at its current pose', () =>
     runInputCase(port, resolve(import.meta.dirname, 'frame-cadence-test.cpp'),
       [include]));
-  if (port === 'th10') {
-    test('th10 samples each deadline once even when a previous callback was slow', () =>
-      runInputCase(port, resolve(import.meta.dirname, 'frame-timing-test.cpp'),
-        [include, '-DTH_NATIVE_PLATFORM=1']));
-  }
+  test(port + ' samples each deadline once even when a previous callback was slow', () =>
+    runInputCase(port, resolve(import.meta.dirname, 'frame-timing-test.cpp'),
+      [include, '-DTH_NATIVE_PLATFORM=1']));
 }
