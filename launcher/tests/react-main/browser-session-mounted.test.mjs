@@ -5527,6 +5527,58 @@ for (const action of ['leave', 'back']) test('a waiting site update cannot reope
   assert.equal(new URL(reloads[0]).searchParams.has('j'), false);
 });
 
+for (const destination of ['lobby', 'new game']) test('TH10 finishes a delayed room return after a failed restart (' + destination + ')', async () => {
+  const fixture = mountedRoomFixture('th10', true);
+  const f = await mountSyncedRoom({initial: '/en.html?game=th10mp&mpRoom=1234', ...fixture, nativeRoomPreview: true,
+    seedStorage(storage) {
+      storage.values.set(api.gamePreferenceStorageKey('th10mp'), JSON.stringify({music: 'none', options: {thpracEnabled: false}}));
+    }});
+  const session = api.getTestSession(), service = session.room.service;
+  const socket = f.sockets[0], clientId = new URL(socket.url).searchParams.get('lobby');
+  const room = {code: '1234', roomInstance: 'instance_1234', playerCount: 2, difficulty: 1,
+    phase: 'running', startSerial: 1, runtimeGeneration: fixture.runtimeGeneration, inputDelay: 0, predictionLimit: 8,
+    seats: [{clientId, name: 'A', loadout: 0, ready: true}, {clientId: 'peer12345', name: 'B', loadout: 1, ready: true}], spectators: []};
+  await until(() => service.getSnapshot().preparation?.status === 'ready', 'prepared room', 15_000);
+  await React.act(async () => socket.message({type: 'start', serial: 1, room}));
+  await until(() => node('#decisionDialog').open || session.getRuntime().getSnapshot().launched, 'music');
+  if (node('#decisionDialog').open) await click('#decisionConfirm');
+  await until(() => session.getRuntime().getSnapshot().launched, 'first game launched');
+  const {firstFrame} = connectRoomRuntime(f.native, 'th10', fixture, 'player');
+  await React.act(async () => f.native.emit('first-frame', firstFrame));
+  await until(() => !service.getSnapshot().launchBusy, 'first game connected');
+  const epoch = session.getRuntime().getSnapshot().epoch;
+  assert.equal(f.fullscreen, node('#player'));
+  f.syncMode = 'hold';
+  const next = {...room, phase: 'starting', startSerial: 2, restartFrom: 1};
+  await React.act(async () => socket.message({type: 'start', serial: 2, room: next}));
+  await until(() => f.pendingSync.length === 1, 'returning the first game waits for saving');
+  const lobby = {...room, startSerial: 2, phase: 'lobby', runtimeGeneration: undefined,
+    seats: room.seats.map(seat => ({...seat, ready: false}))};
+  await React.act(async () => socket.message({type: 'state', room: lobby}));
+  if (destination === 'new game') await React.act(async () => socket.message({type: 'start', serial: 3, room: {...room, startSerial: 3}}));
+  f.syncMode = 'auto';
+  await React.act(async () => f.native.respond(f.pendingSync.shift()));
+  if (destination === 'new game') {
+    await until(() => commands().filter(command => command === 'launch').length === 2, 'the newer start owns the player');
+    assert.equal(new URL(f.native.options.netplayUrl).searchParams.get('run'), '3');
+    assert.equal(f.fullscreen, node('#player'));
+    assert.equal(session.getSnapshot().playerOpen, true);
+    await React.act(async () => f.native.emit('first-frame', firstFrame));
+    await until(() => !service.getSnapshot().launchBusy, 'the newer game connected');
+    return;
+  }
+  await until(() => !service.getSnapshot().launchBusy, 'superseded handoff finished');
+  assert.equal(session.getRuntime().getSnapshot().epoch, epoch);
+  assert.equal(session.getRuntime().getSnapshot().roomPreview, true);
+  assert.equal(service.getSnapshot().startSerial, 2);
+  assert.equal(service.getSnapshot().room.phase, 'lobby');
+  assert.equal(commands().filter(command => command === 'launch').length, 1);
+  assert.equal(session.getSnapshot().playerOpen, false, 'the old fullscreen player must release the room');
+  assert.equal(f.fullscreen, null);
+  await click('#mpReady');
+  await until(() => socket.sent.some(m => m.type === 'set-ready' && m.ready), 'can prepare the same seat again');
+});
+
 for (const nextCode of [null, '8937', '7654']) {
   test(`TH10 Leave beats the pending return to the old room (${nextCode ?? 'stay in lobby'})`, async t => {
     const game = 'th10', product = 'th10mp', fixture = mountedRoomFixture(game);

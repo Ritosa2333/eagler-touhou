@@ -177,11 +177,11 @@ export function createBrowserSession({document, window, entryPath, appShellDeplo
   let appliedHost: SiteManifest | null = null;
   let runtime: RuntimeService | null = null, frame: HTMLIFrameElement | null = null;
   let runtimeRoom: {roomEpoch:number; runtimeEpoch:number; serial:number} | null = null;
-  function restoreRuntimeRoom(graceful: boolean, runtimeEpoch?: number) {
+  function restoreRuntimeRoom(graceful: boolean, runtimeEpoch?: number, lobbySerial?: number) {
     const binding = runtimeRoom, service = roomSession?.service;
     if (!binding || runtimeEpoch !== undefined && binding.runtimeEpoch !== runtimeEpoch) return;
     runtimeRoom = null;
-    if (service?.getSnapshot().epoch === binding.roomEpoch) return service.restoreRoomOwner(binding.serial, graceful);
+    if (service?.getSnapshot().epoch === binding.roomEpoch) return service.restoreRoomOwner(lobbySerial ?? binding.serial, graceful);
   }
   let recoveryInstallation: {request: GameDownload; complete(): void} | null = null;
   let cloudSync:CloudSaveSync|null=null;
@@ -926,11 +926,7 @@ export function createBrowserSession({document, window, entryPath, appShellDeplo
       if (match) roomSession?.service.acceptMatch(match);
       if (message.event === 'notice' && typeof message.message === 'string' && message.message) feedback.toast(message.message);
       if (message.event === 'room-menu' && !returningForRestart && runtime?.getSnapshot().roomPreview && !runtime.getSnapshot().launched) {
-        void restoreRuntimeRoom(true, context.epoch);
-        void nativeTouch.exitPlayerFullscreen().catch(reportError);
-        activeSettings = null; transfer.hide(); startupError.close();
-        publish({playerOpen:false,touchHelpOpen:false,startupError:null,roomLaunchStage:null,spectatorViewer:false});
-        requiredNavigation().completeRuntimeClose({titleOverlayWasOpen:false});
+        showReturnedRoom(context.epoch);
       }
       if (ownsPresentation && message.event === 'error') {
         const reason=errorText(message.error || t('runtime.startFailed'));
@@ -1271,6 +1267,13 @@ export function createBrowserSession({document, window, entryPath, appShellDeplo
     }
     if (!context.isCurrent()) throw new RuntimeSessionSupersededError();
   }
+  function showReturnedRoom(runtimeEpoch: number, lobbySerial?: number) {
+    void restoreRuntimeRoom(true, runtimeEpoch, lobbySerial);
+    void nativeTouch.exitPlayerFullscreen().catch(reportError);
+    activeSettings = null; transfer.hide(); startupError.close();
+    publish({playerOpen:false,touchHelpOpen:false,startupError:null,roomLaunchStage:null,spectatorViewer:false});
+    requiredNavigation().completeRuntimeClose({titleOverlayWasOpen:false});
+  }
   async function launchRoom(context: RoomLaunchContext) {
     const fromTitle = snapshot.th09NetworkOverlayOpen;
     if (fromTitle && requiredRuntime().getSnapshot().runtimeVariant === 'normal') {
@@ -1282,13 +1285,25 @@ export function createBrowserSession({document, window, entryPath, appShellDeplo
     if (!fromTitle) {
       await roomPreloadTask;
       if (roomLeaveTask || !context.isCurrent()) throw new RuntimeSessionSupersededError();
-      const retained = requiredRuntime().getSnapshot();
+      const owner = requiredRuntime(), retained = owner.getSnapshot();
       coldRestart = context.restarting === true && !retained.roomReturnSupported;
       if (retained.launched && retained.roomReturnSupported && retained.game === gameIdForProduct(context.product) && retained.runtimeVariant === 'multiplayer') {
         returningForRestart = context.restarting === true;
-        try { await requiredRuntime().returnToRoom(); }
+        try { await owner.returnToRoom(); }
         finally { returningForRestart = false; }
-        if (!context.isCurrent()) throw new RuntimeSessionSupersededError();
+        if (!context.isCurrent()) {
+          // A peer can fail to reload the agreed program while we are still
+          // saving the previous run. Relay has already returned this new serial
+          // to the lobby, so hand its socket and the retained menu back together.
+          const state = roomSession?.service.getSnapshot(), menu = owner.getSnapshot();
+          if (context.restarting && !disposed && !roomLeaveTask && snapshot.playerOpen && runtime === owner &&
+              menu.epoch !== null && menu.epoch === retained.epoch && menu.roomPreview && !menu.launched &&
+              state?.epoch === context.epoch && state.startSerial === context.snapshot.startSerial &&
+              state.room?.phase === 'lobby' && state.room.roomInstance === context.snapshot.room?.roomInstance &&
+              state.seat !== null && state.seat === context.snapshot.seat && state.localClientId === context.snapshot.localClientId)
+            showReturnedRoom(menu.epoch, state.startSerial);
+          throw new RuntimeSessionSupersededError();
+        }
       }
       const current = requiredRuntime().getSnapshot(), preloaded = roomPreload;
       const retainedTitle = current.roomPreview && current.game === gameIdForProduct(context.product) && current.runtimeVariant === 'multiplayer';
