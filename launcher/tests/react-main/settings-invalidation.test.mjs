@@ -116,6 +116,31 @@ for (const global of [true, false]) test(`two pages can edit different preferenc
   assert.equal(reopened.musicPreference, 'midi');
 });
 
+for (const global of [true, false]) test(`a failed volume merge read preserves the existing profile (global=${global})`, () => {
+  const values = new Map();
+  let blocked = false;
+  const storage = {
+    getItem(key) {
+      if (blocked) throw new Error('Synthetic storage read failure');
+      return values.get(key) ?? null;
+    },
+    setItem(key, value) {values.set(key, value);},
+  };
+  const open = () => fixture('th11', storage).model;
+  const page = open();
+  if (!global) page.setUseGlobalSettings(false);
+  page.setOption('bgmVolume', 49);
+  page.setOption('pixelPerfectEnabled', true);
+  const before = new Map(values);
+  blocked = true;
+  page.setOption('sfxVolume', 31);
+  blocked = false;
+  assert.deepEqual(values, before);
+  open().setOption('sfxVolume', 31);
+  const {bgmVolume, sfxVolume, pixelPerfectEnabled} = open().getSnapshot().options;
+  assert.deepEqual([bgmVolume, sfxVolume, pixelPerfectEnabled], [49, 31, true]);
+});
+
 for (const productId of ['th11', 'th11mp']) test(`${productId} starts high refresh disabled when opening legacy settings and remembers a later opt-in`, () => {
   for (const shared of [true, false]) {
     const saved = new Map([

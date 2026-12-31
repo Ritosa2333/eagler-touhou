@@ -340,10 +340,13 @@ export function normalizeStoredGamePreferences(
   });
 }
 
-function readStoredJson(storage: GamePreferenceStorage | null, key: string): unknown {
-  if (!storage) return null;
-  try { return JSON.parse(storage.getItem(key) || "null"); }
+function parseStoredJson(value: string | null): unknown {
+  try { return JSON.parse(value || "null"); }
   catch { return null; }
+}
+
+function readStoredJson(storage: GamePreferenceStorage | null, key: string): unknown {
+  return parseStoredJson(readStoredString(storage, key));
 }
 
 function readStoredString(storage: GamePreferenceStorage | null, key: string): string | null {
@@ -421,7 +424,9 @@ export function persistStoredGamePreferences({
   }
   try {
     const key = gamePreferenceStorageKey(preferenceId);
-    const previous = record(readStoredJson(storage, key));
+    // Abort the merge if reading the profile throws. Starting from defaults
+    // would overwrite settings that this edit did not touch.
+    const previous = record(parseStoredJson(storage.getItem(key)));
     const options = {...record(previous?.options)};
     for (const name of edited) {
       if (name === 'renderScale' && renderScaleGame) {
