@@ -204,16 +204,19 @@ export function createRoomHudBridge({module, versus = false, onReturn, clearKeys
       return {room, serial, seats, localClientId, localSeat, spectators:state.spectators,
         visible:true, connected:true, runtimeHud:true, language:document.documentElement.lang};
     }
+    function originalSeat(index) {
+      return Number.isInteger(index) && index >= 0 && index < attachment.playerCount;
+    }
     // Signaling can be offline while the game still owns the room. A decision
     // by another seat ends the original RTC run just like peer-disconnected.
     // The requesting seat still needs its own matching receipt.
     function applyTeamExit() {
       const {seat,roomInstance,transport,netplayUrl} = attachment, other = state.abandonedBy;
       if (!supported || !attachment.running || !Number.isSafeInteger(serial) || serial < 1 ||
-          !Number.isInteger(other) || other < 0 || other === seat) return;
-      const peerId = state.seats[other]?.clientId;
-      if (typeof peerId !== 'string' || !peerId.trim() || peerId === localClientId ||
-          !transport || transport !== globalThis.__eaglerPeerTransport || transport.route !== 'rtc' ||
+          !originalSeat(other) || other === seat) return;
+      const peer = state.seats[other], peerId = peer?.clientId;
+      if (peer !== null && (typeof peerId !== 'string' || !peerId.trim() || peerId === localClientId)) return;
+      if (!transport || transport !== globalThis.__eaglerPeerTransport || transport.route !== 'rtc' ||
           transport.localPlayer !== seat || other >= transport.playerCount || typeof transport.fail !== 'function' ||
           transport.closed || transport.disconnected || transport.failed || transport.relayReleased) return;
       const options = module.eaglerOptions, member = params.get('member');
@@ -247,6 +250,10 @@ export function createRoomHudBridge({module, versus = false, onReturn, clearKeys
         if (!initial) return close();
         if (active || !attach(url,serial)) return;
         Object.assign(attachment,{seat:initial.localSeat,roomInstance:state.roomInstance,supported,running:state.phase === 'running'});
+        // The first confirmer can leave before we reconnect. Receipts name
+        // seats in the original run, even after the lobby changes size.
+        const count = state.playerCount ?? initial.seats.length;
+        attachment.playerCount ??= Number.isInteger(count) && count >= 2 && count <= initial.seats.length ? count : 0;
         round = serial;
         chat = createMultiplayerQuickChatModel({
           timers:globalThis,
@@ -265,8 +272,9 @@ export function createRoomHudBridge({module, versus = false, onReturn, clearKeys
         chat.update(initial);
         applyTeamExit();
       } else if (active && abandonment && row?.type === 'run-abandon-result') {
-        if (row.ok !== true || row.id !== abandonment.id || row.serial !== serial ||
-            row.roomInstance !== attachment.roomInstance || !Number.isInteger(row.seat) || !state.seats[row.seat] ||
+        if (!supported || row.ok !== true || row.id !== abandonment.id || row.serial !== serial ||
+            row.roomInstance !== attachment.roomInstance || attachment.netplayUrl !== module.eaglerOptions?.netplayUrl ||
+            !originalSeat(row.seat) ||
             state.abandonedBy !== undefined && state.abandonedBy !== row.seat) return;
         clearTimeout(abandonment.timer);
         abandonment = null;

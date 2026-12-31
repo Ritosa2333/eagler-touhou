@@ -157,7 +157,7 @@ function waitingRoom(t) {
   };
   const hud = createRoomHudBridge({module,clearKeys(){state.cleared++;},onReturn(){state.returned++;}});
   t.after(()=>{hud.close();globalThis.WebSocket=original;delete globalThis.document;});
-  const room = {roomInstance:'original',startSerial:7,phase:'running',seats:['a','b','c'].map(clientId=>({clientId}))};
+  const room = {roomInstance:'original',startSerial:7,phase:'running',playerCount:3,seats:['a','b','c'].map(clientId=>({clientId}))};
   function enter(snapshot=room, supported=true, url='ws://localhost/?room=ROOM&lobby=b&member=B') {
     const serial = snapshot.startSerial;
     const socket = hud.openRoomSocket(url,serial);
@@ -370,4 +370,65 @@ test('the original room decision survives a handoff, but does not end another ga
   hud.close();
   enter(ended,true,url);
   assert.deepEqual(failures,[['RTC peer P3 disconnected',false]]);
+});
+
+test('a restored game sees the first confirmer even when that player has left the room',t=>{
+  const {room,enter,url,failures}=playingRoom(t);
+  const ended={...room,seats:[null,...room.seats.slice(1)],abandonedBy:0};
+  enter(ended,false,url);
+  enter(ended,true,url.replace('member=B','member=A'));
+  enter({...ended,startSerial:8},true,url);
+  enter({...ended,playerCount:2,seats:[room.seats[0],room.seats[1],null],abandonedBy:2},true,url);
+  assert.deepEqual(failures,[]);
+  const socket=enter(ended,true,url);
+  socket.receive({type:'state',room:ended});
+  assert.deepEqual(failures,[['RTC peer P1 disconnected',false]]);
+  assert.deepEqual(socket.sent,[]);
+});
+
+test('simultaneous confirmations use the original run seats across a reconnect',async t=>{
+  const {room,state,module,enter,request,tick}=waitingRoom(t);
+  const game='ws://localhost/?room=ROOM&run=7&member=B';
+  module.eaglerOptions={netplayUrl:game};
+  const socket=enter(room);
+  request();
+  const [out]=socket.sent;
+  const receipt={...out,type:'run-abandon-result',ok:true,seat:0};
+  socket.dispatchEvent(new Event('close'));
+  const ended={...room,seats:[null,...room.seats.slice(1)],abandonedBy:0};
+  const unsupported=enter(ended,false);
+  unsupported.receive(receipt);
+  const current=enter(ended);
+  socket.receive(receipt);
+  module.eaglerOptions.netplayUrl=game.replace('member=B','member=A');
+  current.receive(receipt);
+  module.eaglerOptions.netplayUrl=game;
+  for(const wrong of [{id:'expired'},{serial:6},{roomInstance:'other'},{seat:-1},{seat:1}])
+    current.receive({...receipt,...wrong});
+  tick();
+  await Promise.resolve();
+  assert.equal(state.returned,0);
+  assert.deepEqual(current.sent,[out]);
+  current.receive(receipt);
+  current.receive(receipt);
+  await Promise.resolve();
+  tick();
+  assert.equal(state.returned,1);
+  assert.equal(state.failed,0);
+  assert.deepEqual(current.sent,[out]);
+});
+
+test('a later lobby seat cannot be the first confirmer in a smaller run',async t=>{
+  const {room,state,enter,request,tick}=waitingRoom(t);
+  const socket=enter({...room,playerCount:2,seats:[...room.seats.slice(0,2),null]});
+  request();
+  const [out]=socket.sent;
+  const resumed=enter({...room,phase:'lobby'});
+  const reply={...out,type:'run-abandon-result',ok:true,seat:2};
+  resumed.receive(reply);
+  tick();
+  assert.deepEqual(resumed.sent,[out]);
+  resumed.receive({...reply,seat:0});
+  await Promise.resolve();
+  assert.equal(state.returned,1);
 });
