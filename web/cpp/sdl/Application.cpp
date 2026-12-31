@@ -266,6 +266,7 @@ bool ApplicationState::render_loading() {
     }
     renderer.flush();
     graphics.present();
+    if (const char* error = graphics.backend.error(); *error) return fail(error);
     return true;
 }
 
