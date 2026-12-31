@@ -246,7 +246,7 @@ for (const game of ['th08', 'th10', 'th11']) {
 }
 
 for (const [variant, lostAt] of [
-  ['normal', 'none'], ['multiplayer', 'none'], ['multiplayer', 'manifest'], ['multiplayer', 'connection'],
+  ['normal', 'none'], ['multiplayer', 'auto-return'], ['multiplayer', 'none'], ['multiplayer', 'manifest'], ['multiplayer', 'connection'],
   ['multiplayer', 'preview'], ['multiplayer', 'return-ok'], ['multiplayer', 'return'], ['multiplayer', 'return-swap'],
 ]) {
   const multiplayer = variant === 'multiplayer';
@@ -276,7 +276,9 @@ for (const [variant, lostAt] of [
         await release.promise;
         return Response.json({product: 'th17mp', features: {multiplayer: true}, execution: {sha256: '1'.repeat(64)}});
       },
-      makeModule: async () => ({
+      makeModule: async ({onGameFrame}) => ({
+        onGameFrame, _th17_phase: () => 4, _th17_room_rollback: () => 0,
+        _th17_mp_replay_save: () => 1, _th17_save_scores: () => 1,
         IDBFS: {}, FS: {mkdirTree() {}, symlink() {}, mount() {}, writeFile() {}, syncfs(_, done) { done(); }},
         HEAPU8: new Uint8Array(1024), HEAPU32: new Uint32Array(256), _malloc: () => 128, _free() {},
         _th17_music_enabled() {}, _th17_always_hitbox() {}, _th17_touch_options() {}, _th17_render_scale() {},
@@ -284,7 +286,7 @@ for (const [variant, lostAt] of [
         _th17_room_return() { operations.push('return'); return 1; },
         _th17_room_preview() {
           operations.push('present');
-          lost = lostAt === 'preview' || (lostAt === 'return-swap' && operations.includes('return'));
+          lost = lostAt === 'preview' || (['auto-return', 'return-swap'].includes(lostAt) && operations.includes('return'));
           return !lost;
         },
         _th17_key(_, down) { keys.push(down ? 'down' : 'up'); },
@@ -350,11 +352,25 @@ for (const [variant, lostAt] of [
       netplayMode: 'lan', netplayPlayer: 0, netplayPlayerCount: 2, netplaySeed: 1, netplayDifficulty: 0,
       netplayUrl: 'ws://relay.invalid/?room=th17mp-test&run=1', netplayLoadouts: [{character: 0, shot: 0}, {character: 1, shot: 0}],
     }});
-    const launch = send('launch', {launchSerial: 1}, lostAt === 'none');
+    const launch = send('launch', {launchSerial: 1}, lostAt === 'none' || lostAt === 'auto-return');
     await entered.promise;
     if (lostAt === 'manifest') loseDisplay();
     release.resolve();
     const result = await launch;
+    if (lostAt === 'auto-return') {
+      window.Module.onGameFrame(true, 1, 1, true);
+      await new Promise(setImmediate);
+      assert.deepEqual(operations, ['connect', 'start', 'return', 'present']);
+      loseDisplay();
+      const errors = () => events.filter(e => e.event === 'error').map(e => e.error);
+      assert.equal(errors().length, 1);
+      assert.match(errors()[0], /图形环境/);
+      assert.ok(!events.some(e => e.event === 'room-menu'));
+      window.Module.HEAPU8.set(new TextEncoder().encode('other failure\0'));
+      window.Module.onGameFrame(false);
+      assert.equal(errors()[1], 'other failure');
+      return;
+    }
     if (lostAt !== 'none') assert.match(result.error, /图形环境/);
     assert.deepEqual(operations, {none: ['connect', 'start'], manifest: [], connection: ['connect']}[lostAt]);
   });
