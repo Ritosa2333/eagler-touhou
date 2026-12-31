@@ -10,6 +10,8 @@ import {createInterface} from 'node:readline';
 import {setTimeout as delay} from 'node:timers/promises';
 import {roomRecordingCheck,verifyViewerRecordings} from './native-room-recordings.mjs';
 
+const screenWidth=1024, screenHeight=768;
+
 function input(display,...args) {
     return execFileSync('xdotool',args,{env:{...process.env,DISPLAY:display},
         timeout:3000,encoding:'utf8'}).trim();
@@ -23,6 +25,12 @@ function clickWaiting(display,pid,choice,verifyPress=false) {
     assert.match(id,/^\d+$/);
     const size=mouse('getwindowgeometry','--shell',id);
     const width=Number(/WIDTH=(\d+)/.exec(size)[1]), height=Number(/HEIGHT=(\d+)/.exec(size)[1]);
+    // SDL can place part of the window outside the private Xvfb screen.
+    // ImageMagick captures only the visible region, invalidating the pixel stride.
+    const left=Number(/^X=(-?\d+)/m.exec(size)[1]), top=Number(/^Y=(-?\d+)/m.exec(size)[1]);
+    assert.ok(width<=screenWidth && height<=screenHeight,'The game window must fit the test display');
+    if (left<0 || top<0 || left+width>screenWidth || top+height>screenHeight)
+        mouse('windowmove','--sync',id,'0','0');
     // The shared HUD places the button center at (454,49) on a 640x480 canvas.
     const scale=Math.min(width/640,height/480);
     const [cx,cy]=choice==='exit' ? [454,49] : choice==='confirm' ? [400,264] : [240,264];
@@ -337,7 +345,7 @@ export async function nativeRoom({
             SDL_AUDIODRIVER:'dummy',LP_NUM_THREADS:'2'};
         for (const peer of nativePeers) {
             if (!settlement && !(inputStall && peer.seat===exitSeat)) continue;
-            const server=start('Xvfb',['-displayfd','1','-nolisten','tcp','-screen','0','1024x768x24','-noreset'],env);
+            const server=start('Xvfb',['-displayfd','1','-nolisten','tcp','-screen','0',`${screenWidth}x${screenHeight}x24`,'-noreset'],env);
             server.stderr.pipe(process.stderr,{end:false});
             const output=createInterface({input:server.stdout});
             output.once('line',line=>{if (/^\d+$/.test(line)) peer.display=':'+line;});
