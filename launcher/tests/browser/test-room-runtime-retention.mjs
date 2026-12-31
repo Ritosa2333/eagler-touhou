@@ -124,9 +124,9 @@ try{
   for(const frame of frames())await frame.evaluate(()=>{window.retainedModule=Module;window.retainedDocument=document;});
   for(let actor=0;actor<2;actor++)await send(clients[actor],{type:'set-ready',ready:true},m=>m.room?.seats[actor]?.ready);
   const start=await send(clients[0],{type:'start',inputDelay:0,adonisMode:timing.rollback?0:1,predictionLimit:timing.predictionLimit},m=>m.type==='start');
-  let run=start.serial,roles=[0,1,null];
+  let run=start.serial,roles=[0,1,null],seed=1234;
   const gamePort=actor=>spectatorLink&&actor===2&&run===1?spectatorLink.port:port;
-  const options=actor=>({...rendering,touchEnabled:testStall&&actor===0&&run===2,netplayMode:'lan',netplayUrl:'ws://127.0.0.1:'+gamePort(actor)+'/?'+new URLSearchParams({room,run:String(run),member:'retention_member_'+actor,...roles[actor]===null?{spectator:'retention_client_'+actor}:{player:String(roles[actor])}}),netplayPlayer:roles[actor]??0,netplayPlayerCount:2,netplaySeed:1234,netplayDifficulty:difficulty,netplayLoadouts:[{character:0,shot:0},{character:1,shot:0}],netplayInputDelay:0,netplayInputDelayAuto:false,netplayAdonisMode:timing.rollback?0:1,netplayPredictionLimit:timing.predictionLimit,netplaySpectator:roles[actor]===null,netplaySpectatorId:roles[actor]===null?'retention_client_'+actor:'',netplaySpectatorCount:1,netplaySpectatorTimeline:true,netplayInGameSelection:game==='th09'});
+  const options=actor=>({...rendering,touchEnabled:testStall&&actor===0&&run===2,netplayMode:'lan',netplayUrl:'ws://127.0.0.1:'+gamePort(actor)+'/?'+new URLSearchParams({room,run:String(run),member:'retention_member_'+actor,...roles[actor]===null?{spectator:'retention_client_'+actor}:{player:String(roles[actor])}}),netplayPlayer:roles[actor]??0,netplayPlayerCount:2,netplaySeed:seed,netplayDifficulty:difficulty,netplayLoadouts:[{character:0,shot:0},{character:1,shot:0}],netplayInputDelay:0,netplayInputDelayAuto:false,netplayAdonisMode:timing.rollback?0:1,netplayPredictionLimit:timing.predictionLimit,netplaySpectator:roles[actor]===null,netplaySpectatorId:roles[actor]===null?'retention_client_'+actor:'',netplaySpectatorCount:1,netplaySpectatorTimeline:true,netplayInGameSelection:game==='th09'});
   const configure=async(actor,serial)=>{
     await page.evaluate(async({actor,options})=>rpc(actor,'configure',{music:'none',options,resources:[],runtimeResources:[],sharedResources:[]}),{actor,options:options(actor)});
     // Give the running native title several ticks between protocol commands.
@@ -259,7 +259,7 @@ try{
   await send(clients[2],{type:'take-seat',seat:1,loadout:1},m=>m.room?.seats[1]?.clientId==='retention_client_2');
   for(const [actor,seat] of [[0,0],[2,1]])await send(clients[actor],{type:'set-ready',ready:true},m=>m.room?.seats[seat]?.ready);
   const next=await send(clients[0],{type:'start',inputDelay:0,adonisMode:timing.rollback?0:1,predictionLimit:timing.predictionLimit},m=>m.type==='start');
-  run=next.serial;roles=[0,null,1];
+  run=next.serial;roles=[0,null,1];seed=settlementTest?.nextSeed??seed;
   await Promise.all([configure(0,2),configure(2,4)]);
   await selectVersus([0,2]);
   await configure(1,2);
@@ -272,6 +272,7 @@ try{
     await wait(async()=>{const after=await Promise.all([0,2].map(n=>frames()[n].evaluate(playerFrame)));
       return after.every((frame,i)=>frame>before[i]+30);},'both players continue after a stale return');
   }
+  await settlementTest?.checkNextRecording?.(page,frames(),settlement);
   for(const frame of frames())assert(await frame.evaluate(()=>Module===retainedModule&&document===retainedDocument),'role changes retain every native game instance');
   const roleSwap={spectatorToPlayer:true,playerToSpectator:true,run};
   assert(!requests.slice(initialRequests).some(u=>/\.(?:data|wasm|js|mjs)(?:\?|$)/.test(u)||u.endsWith('/data')||parts.has(new URL(u).pathname)),'spectator return/rejoin never reloads program or DATA');

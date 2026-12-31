@@ -106,6 +106,37 @@ static void roundtrip(unsigned count,unsigned local,bool delayed=false,unsigned 
     junk=bytes;junk[24+offsetof(th08::GameConfiguration,lives)]=255;repair(junk);assert(!loaded.Load(junk.data(),junk.size()));
     for(std::size_t size:{std::size_t(0),std::size_t(23),bytes.size()-1})assert(!loaded.Load(bytes.data(),size));
 }
+static void restart_keeps_the_first_game_in_one_recording(){
+    auto first=description(2,0);ReplayArchive archive;
+    assert(archive.Begin(first,{}));
+    NetplayRuntime peers[2];
+    for(unsigned i=0;i<2;++i)assert(peers[i].Reset(description(2,i).setup));
+    for(unsigned generation=0;generation<2;++generation){
+        if(generation){
+            for(auto& peer:peers){
+                SessionSetup next;
+                assert(peer.Retire()&&peer.BeginNextRun(next,4321));
+            }
+            assert(archive.NextGeneration(generation)&&archive.Base()==1);
+        }
+        barrier(peers,2);
+        assert(archive.BeginFrame(0));
+        for(unsigned i=0;i<2;++i){
+            auto& peer=peers[i];
+            const FrameInput input(generation?64:128);
+            assert(peer.CaptureLocal(0,input));
+            assert(peer.SubmitRemote(1-i,0,input)==Netplay::RemoteInputResult::Accepted);
+            assert(peer.MarkSimulated(0,peer.Prepare(0)));
+        }
+        assert(archive.Stamp(0,0,0)&&archive.Commit(peers[0],nullptr,nullptr));
+    }
+    std::vector<std::uint8_t> bytes;ReplayArchive loaded;
+    assert(archive.Encode(bytes)&&loaded.Load(bytes.data(),bytes.size()));
+    assert(loaded.Description().setup.seed==first.setup.seed&&loaded.Info().frameCount==2);
+    assert(loaded.PlaybackFrame(0)->at(0).buttons==128&&loaded.AdvancePlayback(0,0));
+    assert(loaded.NextGeneration(1));
+    assert(loaded.PlaybackFrame(0)->at(0).buttons==64&&loaded.AdvancePlayback(0,0)&&loaded.Complete());
+}
 static void corrected_frames_replace_speculative_save_requests(){
     auto d=description(2,0);ReplayArchive archive;assert(archive.Begin(d,{}));
     NetplayRuntime peers[2];for(unsigned seat=0;seat<2;++seat)assert(peers[seat].Reset(description(2,seat).setup));
@@ -143,5 +174,6 @@ int main(){timing_metadata_roundtrip();
   for(unsigned mode:{1u,2u})roundtrip(count,local,true,mode,true);
   for(unsigned mode:{0u,1u,2u})roundtrip(count,local,true,mode,true,true);
  }
+ restart_keeps_the_first_game_in_one_recording();
  corrected_frames_replace_speculative_save_requests();
  std::puts("TH08 confirmed all-seat Replay, boot files, readonly playback, bounds and atomic rejection: PASS");}
