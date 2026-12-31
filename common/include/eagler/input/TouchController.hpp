@@ -11,7 +11,7 @@ namespace touhou::input {
 struct TouchState {int context=0,instance=0;bool ready=false,choice=false;float x=0,y=0,fast=0,slow=0,min_x=0,min_y=0,max_x=640,max_y=480;};
 struct TouchSample {bool keys[256]{};int motion=0;float x=0,y=0;};
 class TouchController {
-    struct Gesture {bool active=false;int id=0,count=0;float x=0,y=0,last_x=0,last_y=0;std::uint64_t start=0;};
+    struct Gesture {bool active=false;int id=0,count=0;float x=0,y=0,last_x=0,last_y=0;std::uint64_t start=0;bool ignore_tap=false;};
     Gesture menu,tap;eagler::input::DialogueGesture dialogue;std::set<int> fingers;int primary=0,instance=0,context=-1;
     bool dragging=false,motion_blocked=false,tap_armed=false,tap_moved=false;float previous_x=0,previous_y=0,target_x=0,target_y=0,tap_x=0,tap_y=0;
     std::uint64_t tap_time=0;int confirm_ticks=0,bomb_ticks=0,escape_ticks=0;std::uint32_t bomb_serial=0,escape_serial=0;
@@ -31,6 +31,17 @@ public:
     bool enabled=true,unlimited=false,fire=false,focus=false,two_finger=false,double_tap=false;
     float sensitivity=1,stick_x=0,stick_y=0;int mode=0;
     void clear_motion(){dragging=false;motion_blocked=false;primary=instance=0;}
+    // An interrupted contact cannot end a tap or release a different drag.
+    void cancel_pointer(int id){
+        if(!fingers.erase(id))return;
+        if(primary==id)clear_motion();
+        if(tap.active&&tap.id==id)tap={};
+        dialogue.erase(id);
+        if(menu.active){
+            if(menu.id==id)menu={};
+            else if(menu.count>1){--menu.count;menu.ignore_tap=true;}
+        }
+    }
     void cancel(){clear_motion();fingers.clear();menu={};dialogue.clear();tap={};tap_armed=false;}
     // Clear input owned by a transient browser gesture. The fire button is a
     // launcher toggle and deliberately survives focus loss/runtime cleanup.
@@ -50,7 +61,7 @@ public:
         if(type==0&&fingers.count(id)){fingers.erase(id);if(primary==id)clear_motion();if(menu.id==id)menu={};dialogue.erase(id);}
         if(type==2){fingers.erase(id);
             if(s.context==2&&dialogue.end(id,px,py,now,s.choice))confirm_ticks=3;else dialogue.erase(id);
-            if(menu.active&&(menu.id==id||menu.count>=2)){if(std::abs(menu.last_x-menu.x)<=24&&std::abs(menu.last_y-menu.y)<=24){if(menu.count>=2)escape_ticks=3;else confirm_ticks=3;}menu={};}
+            if(menu.active&&(menu.id==id||menu.count>=2)){if(!menu.ignore_tap&&std::abs(menu.last_x-menu.x)<=24&&std::abs(menu.last_y-menu.y)<=24){if(menu.count>=2)escape_ticks=3;else confirm_ticks=3;}menu={};}
             if(tap.active&&tap.id==id){const float dx=px-tap.x,dy=py-tap.y;tap_armed=double_tap&&s.context==1&&now-tap.start<=220&&!tap_moved&&dx*dx+dy*dy<=576;tap_x=px;tap_y=py;tap_time=now;tap={};}
             if(primary==id)clear_motion();return;
         }

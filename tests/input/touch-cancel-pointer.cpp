@@ -1,0 +1,41 @@
+#include "TouchController.hpp"
+#include <cassert>
+
+using touhou::input::TouchController;
+using touhou::input::TouchState;
+
+int main(){
+    TouchState live;
+    live.context=live.instance=1;live.ready=true;
+    live.x=40;live.y=240;live.fast=4;live.slow=2;
+    for(bool interrupted:{true,false}){
+        TouchController touch;
+        touch.double_tap=touch.two_finger=true;
+        touch.pointer(0,80,.25f,.5f,0,live,false);
+        touch.pointer(0,81,.75f,.5f,10,live,false);
+        assert(touch.sample(live,11,false,false).keys[16]);
+        TouchState hit=live;hit.ready=false;
+        touch.pointer(1,80,.5f,.5f,20,hit,false);
+        assert(!touch.sample(hit,21,false,false).motion);
+        if(interrupted)touch.cancel_pointer(81);
+        else touch.pointer(2,81,.75f,.5f,30,hit,false);
+        auto respawn=live;respawn.instance++;respawn.x=80;
+        assert(touch.sample(respawn,39,false,false).x==respawn.x);
+        touch.pointer(1,80,.5625f,.5f,40,respawn,false);
+        const auto moved=touch.sample(respawn,41,false,false);
+        assert(moved.motion==1&&moved.x==120&&!moved.keys[16]);
+        touch.pointer(0,82,.75f,.5f,50,respawn,false);
+        assert(touch.sample(respawn,51,false,false).keys[88]==!interrupted);
+        touch.cancel_pointer(80);
+        assert(!touch.sample(respawn,52,false,false).motion);
+    }
+    // Cancelling a second title finger must not turn the remaining swipe into a tap.
+    TouchController menu;
+    TouchState title;
+    menu.pointer(0,-1,.5f,.5f,0,title,false);
+    menu.pointer(0,-2,.5f,.5f,1,title,false);
+    menu.cancel_pointer(-2);
+    menu.pointer(2,-1,.5f,.5f,2,title,false);
+    auto released=menu.sample(title,3,false,false);
+    assert(!released.keys[90]&&!released.keys[27]);
+}
