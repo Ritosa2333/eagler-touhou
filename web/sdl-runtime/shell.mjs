@@ -20,7 +20,17 @@ const inputActive=()=>(launched||roomPreview&&options.netplayMode!=='lan')&&!doc
 const keyboard=createBrowserKeyboard({hostContext:{protocol,game,epoch,origin:location.origin,ready:inputActive,reset:clearKeyboard},accept:code=>!!scanCodes[code],send:(code,down)=>core?._th17_key(scanCodes[code],+down)});
 function clearKeyboard(){invalidateTouchGeometry();keyboard.clear();core?._th17_keys_clear();}
 const err=()=>{const p=core._th17_error(),end=core.HEAPU8.indexOf(0,p);return new TextDecoder().decode(core.HEAPU8.subarray(p,end<0?p+256:end));};
-const fatal=e=>{const message=e?.message||String(e);$('#error').textContent=message;core?._th17_loop_pause(1);emit('error',{error:message});};
+const displayError='图形环境失效，请退出后重新开始。';
+let displayErrorReported=false;
+const fatal=e=>{
+ const message=e?.message||String(e);
+ // An internal return and the browser loss event can report the same lost display in either order.
+ if(message===displayError&&!display.confirmed()){
+  if(displayErrorReported)return;
+  displayErrorReported=true;
+ }
+ $('#error').textContent=message;core?._th17_loop_pause(1);emit('error',{error:message});
+};
 export const temporarySaveVersion=1;
 const storage=createSaveMount(()=>core,{query,game,epoch,host:parent});
 const {sync}=storage;
@@ -362,7 +372,7 @@ for(const [name,type] of [['pointermove',1],['pointerup',2]])window.addEventList
 for(const event of ['pointercancel','lostpointercapture'])window.addEventListener(event,e=>{
  if(canvasPointers.has(e.pointerId))cancelCanvasPointers();
 }, {capture:true});
-const display=bindWebGLPresentation(canvas,'图形环境失效，请退出后重新开始。',message=>fatal(Error(message)));
+const display=bindWebGLPresentation(canvas,displayError,message=>fatal(Error(message)));
 window.addEventListener('pagehide',()=>{if(launched||roomPreview){core._th17_loop_stop();if(launched)try{void save().catch(fatal);}catch(e){fatal(e);}core._th17_room_close?.();closeAudio();}});
 // A mobile browser may terminate a hidden page before pagehide's IDB callback.
 // Persist during play as well, with writes serialized by the sync chain.
