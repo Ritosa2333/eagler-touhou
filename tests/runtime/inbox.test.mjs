@@ -247,16 +247,18 @@ for (const game of ['th08', 'th10', 'th11']) {
 
 for (const [variant, lostAt] of [
   ['normal', 'none'], ['multiplayer', 'none'], ['multiplayer', 'manifest'], ['multiplayer', 'connection'],
+  ['multiplayer', 'preview'], ['multiplayer', 'return-ok'], ['multiplayer', 'return'], ['multiplayer', 'return-swap'],
 ]) {
   const multiplayer = variant === 'multiplayer';
-  const name = multiplayer ? 'TH17 rechecks the room display across asynchronous startup, loss=' + lostAt
+  const name = multiplayer ? 'TH17 rechecks the room display across startup and return, loss=' + lostAt
     : 'TH17 ordinary shell keeps editor input and shortcuts outside gameplay';
   test(name, {timeout: 5000}, async t => {
-    const {window, parent, location, ready, send} = hostedRuntime('th17');
+    const {window, parent, location, ready, send, events} = hostedRuntime('th17');
     if (!multiplayer) location.searchParams.delete('runtimeVariant');
     const keys = [];
     location.searchParams.set('managedData', '1');
-    const canvas = Object.assign(new EventTarget(), {getContext: () => ({isContextLost: () => false})});
+    let lost = false;
+    const canvas = Object.assign(new EventTarget(), {getContext: () => ({isContextLost: () => lost})});
     const document = Object.assign(new EventTarget(), {hidden: false, querySelector: () => canvas});
     parent.__eaglerPrepareManagedRuntimeDataV1 = () => ({buffer: new ArrayBuffer(16)});
     const entered = Promise.withResolvers(), release = Promise.withResolvers();
@@ -278,7 +280,13 @@ for (const [variant, lostAt] of [
         IDBFS: {}, FS: {mkdirTree() {}, symlink() {}, mount() {}, writeFile() {}, syncfs(_, done) { done(); }},
         HEAPU8: new Uint8Array(1024), HEAPU32: new Uint32Array(256), _malloc: () => 128, _free() {},
         _th17_music_enabled() {}, _th17_always_hitbox() {}, _th17_touch_options() {}, _th17_render_scale() {},
-        _th17_initialize: () => 1, _th17_room_preview: () => 1, _th17_loop_stop() {}, _th17_loop_pause() {},
+        _th17_initialize: () => 1, _th17_error: () => 0, _th17_keys_clear() {}, _th17_loop_stop() {}, _th17_loop_pause() {},
+        _th17_room_return() { operations.push('return'); return 1; },
+        _th17_room_preview() {
+          operations.push('present');
+          lost = lostAt === 'preview' || (lostAt === 'return-swap' && operations.includes('return'));
+          return !lost;
+        },
         _th17_key(_, down) { keys.push(down ? 'down' : 'up'); },
         _th17_room_open: multiplayer ? () => {
           operations.push('connect');
@@ -304,10 +312,40 @@ for (const [variant, lostAt] of [
     await import(shell);
     await ready;
     await send('configure', {music: 'none', options: {}});
+    if (lostAt === 'preview') {
+      const reply = await send('prepare-room', {}, false);
+      assert.match(reply.error, /图形环境/);
+      loseDisplay();
+      lost = false;
+      canvas.dispatchEvent(new Event('webglcontextrestored'));
+      await send('prepare-room', {}, false);
+      await send('launch', {launchSerial: 1}, false);
+      assert.deepEqual(operations, ['present']);
+      assert.ok(!events.some(e => e.event === 'first-frame'));
+      return;
+    }
     await send(multiplayer ? 'prepare-room' : 'launch');
-    assert.deepEqual(operations.splice(0), ['start']);
+    assert.deepEqual(operations.splice(0), multiplayer ? ['present', 'start'] : ['start']);
     if (lostAt === 'none') checkKeyboardOwnership(globalThis, window, () => keys);
     if (!multiplayer) return;
+    if (lostAt.startsWith('return')) {
+      await send('configure', {music: 'none', options: {replayViewer: true}});
+      await send('launch', {launchSerial: 1});
+      if (lostAt === 'return') {
+        loseDisplay();
+        canvas.dispatchEvent(new Event('webglcontextrestored'));
+      }
+      const reply = await send('return-room', {}, lostAt === 'return-ok');
+      if (lostAt === 'return-ok') {
+        assert.equal(reply.presented, true);
+        assert.deepEqual(operations, ['return', 'present', 'start']);
+      } else {
+        assert.match(reply.error, /图形环境/);
+        assert.deepEqual(operations, lostAt === 'return' ? [] : ['return', 'present']);
+      }
+      assert.equal(events.filter(e => e.event === 'first-frame').length, 1);
+      return;
+    }
     await send('configure', {music: 'none', options: {
       netplayMode: 'lan', netplayPlayer: 0, netplayPlayerCount: 2, netplaySeed: 1, netplayDifficulty: 0,
       netplayUrl: 'ws://relay.invalid/?room=th17mp-test&run=1', netplayLoadouts: [{character: 0, shot: 0}, {character: 1, shot: 0}],

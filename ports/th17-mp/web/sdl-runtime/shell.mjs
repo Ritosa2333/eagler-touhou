@@ -230,6 +230,8 @@ if(validEpoch)Object.defineProperty(window,'__eaglerDirectInputBridge',{configur
 async function command(m){
  storage.checkCommand(m.command);
  if(dispatchInput(m))return {};
+ // A browser restore cannot recreate the existing title's native resources.
+ if((display.lost||roomPreview||launched)&&['launch','prepare-room','return-room','playback','spectator-playback'].includes(m.command))display.requireCurrent();
  switch(m.command){
 case 'configure':{
  if(launched)throw Error('游戏已启动');
@@ -247,8 +249,10 @@ case 'prepare-room':
  if(!roomRuntime||!configured||launched||options.netplayMode==='lan')throw Error('请先配置多人游戏');
  if(!roomPreview){
   initializeGame();
-  if(!core._th17_room_preview())throw Error(err()||'TH17 房间预览加载失败');
-  display.requireCurrent();roomPreview=true;$('#loading').textContent='';core._th17_loop_start();
+  const presented=core._th17_room_preview();
+  display.requireCurrent();
+  if(!presented)throw Error(err()||'TH17 房间预览加载失败');
+  roomPreview=true;$('#loading').textContent='';core._th17_loop_start();
  }
  display.requireCurrent();return {presented:true};
 case 'resources':for(const r of m.resources||[])await resource(r);return {};
@@ -271,9 +275,11 @@ case 'return-room':
    globalThis.__eaglerPeerTransport?.notifyRunDeparture?.();
  }
  roomOwned=true;roomHud?.close();spectatorPlayback.stop();clearKeyboard();core._th17_loop_stop();
- if(!core._th17_room_return()||!core._th17_room_preview())throw Error(err()||'房间标题恢复失败');
- globalThis.__eaglerNetplayLanActive=false;
- display.requireCurrent();roomPreview=true;launched=false;first=false;core._th17_loop_start();return {presented:true};
+ const presented=core._th17_room_return()&&core._th17_room_preview();
+ if(presented)globalThis.__eaglerNetplayLanActive=false;
+ display.requireCurrent();
+ if(!presented)throw Error(err()||'房间标题恢复失败');
+ roomPreview=true;launched=false;first=false;core._th17_loop_start();return {presented:true};
 case 'launch':
  if(!configured)throw Error('请先配置游戏');
  if(!launched){
