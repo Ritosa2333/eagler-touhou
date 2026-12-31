@@ -81,7 +81,7 @@ struct NativeRoomTransport::Impl::Rtc final : Impl
     std::string initialRelayRoute;
     bool adaptiveActive = false;
     bool replacementRequested = false;
-    bool waitForRetry = false, failureReported = false;
+    bool waitForRetry = false, failureReported = false, interruptedReplacement = false;
     unsigned generation = 0;
     IceTraffic outgoingIce, incomingIce;
     Clock::time_point iceStarted{}, firstRemoteSdp{}, firstLocalSdp{};
@@ -107,7 +107,8 @@ struct NativeRoomTransport::Impl::Rtc final : Impl
             send({{"type", "rtc-replace-failed"}, {"generation", generation}});
         }
         // Only the relay can authorize another attempt for both seats.
-        // A closed signaling socket still ends an in-progress replacement.
+        // A closed signaling socket is handled after draining its messages.
+        if (waitForRetry && socket->IsClosed()) return;
         if (!waitForRetry || !socket->IsOpen()) {
             error = "WebRTC transport replacement failed";
             return;
@@ -280,7 +281,7 @@ struct NativeRoomTransport::Impl::Rtc final : Impl
         } else if (type == "rtc-replacing" && route && replaceCapable && message.value("generation", 0u) == generation + 1) {
             ++generation;
             replacing = true;
-            replacementRequested = failureReported = false;
+            replacementRequested = failureReported = interruptedReplacement = false;
             waitForRetry = waitOnInputLoss && message.value("rtcWait", false);
             ready = false;
             deadline = Clock::now() + std::chrono::seconds(17);
@@ -327,6 +328,19 @@ struct NativeRoomTransport::Impl::Rtc final : Impl
     void pumpRoute() override
     {
         auto &state = *this;
+        // A suspended player may lose the signal carrying a confirmed
+        // departure while replacing the data path. Give the relay one
+        // chance to repeat it. A socket close alone is still an error.
+        if (state.replacing && state.waitForRetry && !state.replacementRequested &&
+            (state.interruptedReplacement || state.socket->IsClosed())) {
+            if (!state.interruptedReplacement) {
+                state.interruptedReplacement = true;
+                state.deadline = Clock::now() + std::chrono::seconds(1);
+                state.socket->Reconnect();
+            }
+            if (Clock::now() >= state.deadline) state.error = "WebRTC transport replacement failed";
+            return;
+        }
         if (state.route && state.replaceCapable && (!state.replacing || state.replacementRequested))
             state.reconnectSignal();
         if (state.transport && state.socket->IsOpen()) {
