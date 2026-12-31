@@ -94,7 +94,7 @@ async function post(ref,message,key=0,lparam=0) {
             return;
         }
         const action = [0x104,0x100].includes(message) ? 'keydown' : 'keyup';
-        const keys = {16:'Shift_L',18:'Alt_L',37:'Left',49:'1',90:'z'};
+        const keys = {16:'Shift_L',18:'Alt_L',27:'Escape',37:'Left',49:'1',90:'z'};
         const event=spawn('xdotool',['search','--onlyvisible','--pid',String(ref.process.pid),'windowfocus',action,keys[key]],{
             env:{...process.env,DISPLAY:ref.display}});
         const [status]=await once(event,'exit');
@@ -110,7 +110,10 @@ function state(peer){ return peer.events.findLast(row=>row.type==='state')?.room
 const events=(peer,type)=>peer.events.find(row=>row.type===type);
 function launch(i,base,initial) {
     const peer=peers[i],spectator=i===2;
-    const gameplay=base+'&run='+initial.serial+'&players=2&runtimeGeneration='+generation+'&member='+peer.member+
+    const room=initial.room;assert.equal(room.runtimeGeneration,generation);
+    assert.ok(room.roomInstance,'start snapshot must identify the room instance');
+    const gameplay=base+'&roomInstance='+encodeURIComponent(room.roomInstance)+
+        '&run='+initial.serial+'&players=2&runtimeGeneration='+generation+'&member='+peer.member+
         (spectator?'&spectator='+peer.client:'&player='+i);
     const save=join(work,'save-'+i);
     mkdirSync(save,{recursive:true});
@@ -123,7 +126,6 @@ function launch(i,base,initial) {
        try {return JSON.parse(l.slice(12));}catch{return {};}
     });
     ref.send=msg=>ref.process.stdin.write(JSON.stringify(msg)+'\n');
-    const room=initial.room;assert.equal(room.runtimeGeneration,generation);
     const fields=['runtimeGeneration','difficulty','adonisMode','inputDelay','inputDelayAuto','predictionReserve',
         'disableLocalChargePriority','reworkPoFV','spectatorTimeline'];
     const setup=Object.fromEntries(fields.filter(k=>room[k]!=null).map(k=>[k,room[k]]));
@@ -283,10 +285,21 @@ async function play(base,run) {
         // remain open beyond the 15-second wait prompt. Always resume the
         // child, including on a failed host-liveness assertion.
         const guestProcess=clients[1].process;
+        const started=Date.now(), offset=hud.log.length;
         assert.ok(guestProcess.kill('SIGSTOP'));
-        let frozen;
+        let frozen, shortcutMs;
         try {
-            await sleep(17000);
+            // The five-second shortcut asks locally. Leave the question
+            // unanswered through the waiting banner and let recovery close it.
+            await until(()=>hud.log.slice(offset).includes('Peer unresponsive: Esc'),'early exit shortcut',12000);
+            shortcutMs=Date.now()-started;
+            await post(hud,0x100,27);
+            await sleep(150);
+            await post(hud,0x101,27);
+            await sleep(Math.max(0,17000-(Date.now()-started)));
+            assert.ok(!hud.frames().some(e=>e.type==='room-handoff-ready' && e.owner==='lobby'),
+                'Esc handed the seat back without an explicit exit choice');
+            assert.equal(state(peers[2])?.abandonedBy,undefined,'Esc abandoned the match without confirmation');
             assert.ok(clients.every(({process})=>process.exitCode===null && process.signalCode===null),
                 'a stalled peer ended the run');
             frozen=confirmed();
@@ -295,7 +308,7 @@ async function play(base,run) {
         }
         const frontier=Math.max(...frozen);
         await until(()=>confirmed().every(frame=>frame>frontier),'both seats resumed the same match');
-        stall={before,frozen,resumed:confirmed()};
+        stall={before,shortcutMs,frozen,resumed:confirmed()};
     }
     const watcher=launch(2,base,initial);
     // A late viewer can emit its first trace at the restart cursor before
