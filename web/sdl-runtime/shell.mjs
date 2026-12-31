@@ -521,7 +521,10 @@ async function launch(){
  if(roomPreview)core.sdl_loop_stop();
  try{await configureNetplay();display.requireCurrent();}catch(reason){calibration?.stop();core.sdl_game_close();app=0;throw reason;}
  roomPreview=false;
- applyOptions();launched=true;first=false;lastPresented=0;lastHealth=performance.now();lastFrame=0;frames=0;maxGap=0;
+ applyOptions();launched=true;first=false;
+ // A retained title and previous runs share this renderer. Only a new
+ // presentation can acknowledge the current launch serial.
+ lastPresented=u32(core.sdl_stats(),6)[5];lastHealth=performance.now();lastFrame=0;frames=0;maxGap=0;
  canvas.focus({preventScroll:true});core.sdl_loop_pause(1);if(!document.hidden)await resumeForegroundAudio();display.requireCurrent();core.sdl_loop_start(app);
  launchSettled=touchTicket===touchLifetime&&!touchRetired&&!closing&&!!app&&ownsTouchDocument();
  if(launchSettled&&multiplayerRuntime&&options.netplayMode==='lan'&&!options.netplaySpectator&&!options.replayViewer){
@@ -644,7 +647,7 @@ const initialized=(async()=>{
   updateReplaySeek();
   practice?.tick();
   updateNetplayDiagnostics();
-  const now=performance.now(),p=u32(core.sdl_stats(),6)[5];if(p!==lastPresented){frames++;if(lastFrame)maxGap=Math.max(maxGap,now-lastFrame);lastFrame=now;lastPresented=p;if(!first){first=true;emit('first-frame');}}
+  const now=performance.now(),p=u32(core.sdl_stats(),6)[5];if(p!==lastPresented){frames++;if(lastFrame)maxGap=Math.max(maxGap,now-lastFrame);lastFrame=now;lastPresented=p;if(!first&&launched&&!roomPreview){first=true;emit('first-frame');}}
   if(result||core.application_error(app)){const code=core.application_error(app);if(code){let message='Game error '+code;if(multiplayerRuntime&&(code===-4||code===-5||code===-6)){const describe=core.multiplayer_error_detail||(code===-5?core.multiplayer_network_error:null);const detail=describe?readCString(describe(app)):'';if(detail)message+=': '+detail;}error(message);core.sdl_loop_pause(1);}else queueMicrotask(()=>void stop().catch(error));}
   if(now-lastHealth>=1000){emit('frame-health',{fps:frames*1000/(now-lastHealth),maxGapMs:maxGap,frameMs:duration});const a=u32(core.sdl_audio_stats(),12);emit('audio-health',{queuedMs:a[5]*1000/44100,minQueuedMs:a[7]*1000/44100,backend:'script',underruns:0,robust:true});frames=0;maxGap=0;lastHealth=now;}
  };
