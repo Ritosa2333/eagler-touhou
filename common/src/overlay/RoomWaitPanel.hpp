@@ -1,6 +1,7 @@
 #pragma once
 
 #include "RoomChoice.hpp"
+#include <eagler/overlay/RoomWaitDecision.hpp>
 #ifndef __EMSCRIPTEN__
 #include <eagler/input/LauncherGamepad.hpp>
 #include <eagler/input/LauncherKeyboard.hpp>
@@ -11,18 +12,8 @@
 namespace eagler::overlay::detail {
 
 class RoomWaitPanel {
-    struct Text {
-        const char *question, *wait, *end, *sending, *failed;
-    };
-    static constexpr Text labels[]{
-        {"将结束全队本局", "继续等待", "确认退出", "正在通知全队…", "未收到确认，请重试"},
-        {"End this run for everyone?", "Keep waiting", "End for all", "Notifying the team…", "No reply. Please retry."},
-        {"全員のプレイを終了しますか？", "待機を続ける", "終了する", "全員に通知中…", "応答なし。再試行してください"}
-    };
-    enum class State { Waiting, Asking, Confirmed, Sending, Failed };
-    State state = State::Waiting;
+    RoomWaitDecision decision;
     RoomChoice controls;
-    int language = 0;
 
 #ifndef __EMSCRIPTEN__
     bool captureDevices = false;
@@ -34,28 +25,19 @@ class RoomWaitPanel {
 #endif
     }
     void Choose(int choice) {
-        if (!Asking() || choice < 0) return;
-        state = choice == 1 ? State::Confirmed : State::Waiting;
+        if (!decision.Choose(choice)) return;
         ReleaseDevices();
         controls.Disarm();
     }
 
 public:
-    static void AppendGlyphs(std::string& glyphs) {
-        for (auto& t : labels)
-            for (auto text : {t.question,t.wait,t.end,t.sending,t.failed}) glyphs += text;
-    }
-    bool Asking() const { return state == State::Asking; }
-    bool Pending() const { return state == State::Confirmed || state == State::Sending; }
-    bool HasNotice() const { return Pending() || state == State::Failed; }
-    const char* Notice(const char* waiting) const {
-        const auto& t = labels[language];
-        return Pending() ? t.sending : state == State::Failed ? t.failed : waiting;
-    }
+    static void AppendGlyphs(std::string& glyphs) { RoomWaitDecision::AppendGlyphs(glyphs); }
+    bool Asking() const { return decision.Asking(); }
+    bool Pending() const { return decision.Pending(); }
+    bool HasNotice() const { return decision.HasNotice(); }
+    const char* Notice(const char* waiting) const { return decision.Notice(waiting); }
     void Ask(int locale, [[maybe_unused]] bool hasMenuMapper) {
-        if (Pending() || Asking()) return;
-        language = locale;
-        state = State::Asking;
+        if (!decision.Ask(locale)) return;
         controls.Disarm();
 #ifndef __EMSCRIPTEN__
         // Some titles do not sample gameplay devices while the world is
@@ -74,23 +56,17 @@ public:
     void CancelInput() {
         ReleaseDevices();
         controls.CancelInput();
-        if (Asking()) state = State::Waiting;
+        decision.CancelInput();
     }
     // Recovery dismisses an unanswered question. A request already sent to
     // the room remains that run's responsibility until it gets a reply.
     void Resume() {
         ReleaseDevices();
         controls.Disarm();
-        if (state != State::Sending) state = State::Waiting;
+        decision.Resume();
     }
-    bool Take() {
-        if (state != State::Confirmed) return false;
-        state = State::Sending;
-        return true;
-    }
-    void Resolve(bool delivered) {
-        if (state == State::Sending) state = delivered ? State::Waiting : State::Failed;
-    }
+    bool Take() { return decision.Take(); }
+    void Resolve(bool delivered) { decision.Resolve(delivered); }
     void Navigate(std::uint16_t held, std::uint16_t edge, RoomMenuBindings keys) {
         Choose(controls.Navigate(held,edge,keys,0));
     }
@@ -133,7 +109,7 @@ public:
         if (!face) face = ImGui::GetFont();
         const float unit = std::min({scale,(canvas.max.x-canvas.min.x)/348,(canvas.max.y-canvas.min.y)/116});
         if (unit <= 0) return;
-        const auto& t = labels[language];
+        const auto& t = decision.Labels();
         const float x = (canvas.min.x+canvas.max.x)*.5f;
         const float y = (canvas.min.y+canvas.max.y)*.5f;
         auto& draw = *ImGui::GetForegroundDrawList();
