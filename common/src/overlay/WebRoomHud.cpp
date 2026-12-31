@@ -77,10 +77,16 @@ EAGLER_WASM_EXPORT("eagler_room_hud_commit") void eagler_room_hud_commit() {
 }
 
 EAGLER_WASM_EXPORT("eagler_room_hud_return_requested") int eagler_room_hud_return_requested() {
+    if (eagler::overlay::TakeRoomAbandonRequest()) return 2;
     return eagler::overlay::TakeRoomReturnRequest();
 }
 
+EAGLER_WASM_EXPORT("eagler_room_hud_abandon_failed") void eagler_room_hud_abandon_failed() {
+    eagler::overlay::RoomAbandonFailed();
+}
+
 EAGLER_WASM_EXPORT("eagler_room_hud_input") int eagler_room_hud_input() {
+    if (eagler::overlay::RoomAbandonPromptOpen()) return 3;
     return eagler::overlay::RoomChatCapturesKeyboard() ? 2 : eagler::overlay::RoomChatExpanded() ? 1 : 0;
 }
 

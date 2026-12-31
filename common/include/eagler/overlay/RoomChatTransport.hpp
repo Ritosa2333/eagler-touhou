@@ -2,6 +2,7 @@
 
 #include <eagler/overlay/ChatHud.hpp>
 #include <functional>
+#include <optional>
 #include <eagler/overlay/RoomChat.hpp>
 
 namespace eagler::overlay {
@@ -30,6 +31,9 @@ struct RoomChatTransport {
     // Empty when this pair cannot renegotiate independently.
     std::function<bool(unsigned, PeerRoutes&, bool refresh)> routes{};
     std::function<bool(unsigned, std::int64_t)> select{};
+    // True on a fresh request only. Poll for a reply or another seat's
+    // decision. No result keeps the game attached, failure allows a retry.
+    std::function<std::optional<bool>(bool requested)> abandon{};
 };
 
 void AttachRoomChat(RoomChatTransport transport, std::string font, RoomChatLayout layout);

@@ -37,6 +37,9 @@ void DrawRoomHud(SDL_Window* window, int x, int y, int width, int height, bool s
 bool HandleRoomChatEvent(const SDL_Event& event);
 #ifdef EAGLER_WEB_ROOM_HUD
 bool RoomChatExpanded();
+bool RoomAbandonPromptOpen();
+bool TakeRoomAbandonRequest();
+void RoomAbandonFailed();
 bool HandleBrowserRoomTouch(unsigned type, int id, float x, float y);
 void CancelBrowserRoomTouch();
 #endif
@@ -47,5 +50,7 @@ struct RoomMenuBindings {
 std::uint16_t FilterRoomMenuInput(std::uint16_t held, RoomMenuBindings bindings);
 bool RoomMenuOpen();
 bool RoomChatCapturesKeyboard();
+// Active hosts poll every frame. Leaving a stalled game additionally needs
+// an explicit choice and confirmation from the room.
 bool TakeRoomReturnRequest();
 }

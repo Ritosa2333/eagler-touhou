@@ -271,7 +271,12 @@ void restartVote(const char* font) {
     draw();
     check(touch(SDL_EVENT_FINGER_UP,614,79),"wait exit release");
     draw();
-    check(TakeRoomReturnRequest() && !TakeRoomRestartBallot(),"vote stole wait exit");
+    check(!TakeRoomReturnRequest() && !TakeRoomRestartBallot(),"wait exit bypassed confirmation");
+    draw();
+    step(0);
+    check(!step(1) && !TakeRoomReturnRequest() && !TakeRoomRestartBallot(),"default choice must keep waiting");
+    draw();
+    check(!step(1) && !TakeRoomRestartBallot(),"held choice voted after cancellation");
     SetWaitingForPeer(false);
     connected=false;
     start("ui");
@@ -313,6 +318,8 @@ void restartVote(const char* font) {
 void roomRecreation(const char* font) {
     using namespace eagler::overlay;
     unsigned sent=0;
+    int abandonRequests=0;
+    std::optional<bool> reply;
     bool connected=true;
     std::int64_t selected=-1;
     AttachRoomChat({
@@ -329,6 +336,10 @@ void roomRecreation(const char* font) {
             check(seat==1,"wrong route peer");
             selected=id;
             return true;
+        },
+        [&](bool requested) {
+            if (requested) ++abandonRequests;
+            return std::exchange(reply,std::nullopt);
         }
     },font,RoomChatLayout::Cooperative);
     auto key=[](SDL_WindowID id, SDL_EventType type, SDL_Scancode code) {
@@ -433,16 +444,16 @@ void roomRecreation(const char* font) {
     check(!key(current,SDL_EVENT_KEY_UP,SDL_SCANCODE_LALT) &&
         !key(current,SDL_EVENT_KEY_DOWN,SDL_SCANCODE_TAB) &&
         !RoomMenuOpen(),"offline wait reopened chat");
-    auto touch=[&](SDL_EventType type) {
+    auto touch=[&](SDL_EventType type,float x=614,float y=79,std::uint16_t held=0) {
         SDL_Event event{};
         event.type=type;
         event.tfinger.windowID=current;
         event.tfinger.touchID=1;
         event.tfinger.fingerID=2;
-        event.tfinger.x=614.f/960;
-        event.tfinger.y=79.f/540;
+        event.tfinger.x=x/960;
+        event.tfinger.y=y/540;
         const auto handled=HandleRoomChatEvent(event);
-        step(0);
+        step(held);
         return handled;
     };
     check(touch(SDL_EVENT_FINGER_DOWN) && touch(SDL_EVENT_FINGER_CANCELED) &&
@@ -461,8 +472,66 @@ void roomRecreation(const char* font) {
     SetWaitingForPeer(true);
     step(0);
     step(0);
-    check(touch(SDL_EVENT_FINGER_DOWN) && touch(SDL_EVENT_FINGER_UP) &&
-        TakeRoomReturnRequest() && !TakeRoomReturnRequest(),"leave once while lobby is offline");
+    auto prompt=[&](std::uint16_t held=0) {
+        check(touch(SDL_EVENT_FINGER_DOWN,614,79,held) && touch(SDL_EVENT_FINGER_UP,614,79,held),
+            "open wait confirmation");
+        step(held);
+        check(!TakeRoomReturnRequest() && RoomMenuOpen(),"wait exit must ask before returning");
+    };
+    prompt(16);
+    check(!step(16) && RoomMenuOpen(),"held confirm accepted a new prompt");
+    check(!step(0) && !step(16) && !RoomMenuOpen() && !TakeRoomReturnRequest(),"default chose exit");
+    check(!step(16) && !step(0) && step(16)==16,"held confirm leaked after returning to wait");
+    prompt();
+    check(!step(8) && !step(0) && !step(32) && !RoomMenuOpen() && !TakeRoomReturnRequest(),
+        "cancel submitted the selected exit");
+    prompt();
+    check(touch(SDL_EVENT_FINGER_DOWN,560,294) && touch(SDL_EVENT_FINGER_CANCELED,560,294) &&
+        !TakeRoomReturnRequest() && RoomMenuOpen(),"cancelled touch ended a run");
+    check(touch(SDL_EVENT_FINGER_DOWN,560,294) && touch(SDL_EVENT_FINGER_UP,400,294) &&
+        !TakeRoomReturnRequest() && RoomMenuOpen(),"drag across wait choices ended a run");
+    check(touch(SDL_EVENT_FINGER_DOWN,560,294),"capture before recovery");
+    SetWaitingForPeer(false);
+    check(!RoomMenuOpen(),"confirmation survived recovery");
+    SetWaitingForPeer(true);
+    step(0);
+    check(touch(SDL_EVENT_FINGER_UP,560,294) && !TakeRoomReturnRequest(),"previous wait ended the next wait");
+    prompt();
+    check(!step(8) && !step(0) && !step(16) && !TakeRoomReturnRequest() && abandonRequests==1,
+        "mapped exit did not wait for a receipt");
+    check(!step(16) && !TakeRoomReturnRequest() && !touch(SDL_EVENT_FINGER_DOWN) && abandonRequests==1,
+        "pending exit was submitted twice");
+    reply=false;
+    check(!TakeRoomReturnRequest(),"delivery failure reported as success");
+    step(0);
+    prompt();
+    reply.reset();
+    check(touch(SDL_EVENT_FINGER_DOWN,560,294) && touch(SDL_EVENT_FINGER_UP,560,294) &&
+        !TakeRoomReturnRequest() && abandonRequests==2,"explicit retry not sent");
+    reply=true;
+    check(TakeRoomReturnRequest() && !TakeRoomReturnRequest() && abandonRequests==2,
+        "acknowledged return must happen once");
+    connected=true;
+    auto menuReturn=[&] {
+        step(0);
+        check(key(current,SDL_EVENT_KEY_UP,SDL_SCANCODE_LALT),"open room menu");
+        step(0);
+        step(0);
+        check(touch(SDL_EVENT_FINGER_DOWN,772,343) && touch(SDL_EVENT_FINGER_UP,772,343),
+            "room menu return button");
+    };
+    menuReturn();
+    check(!TakeRoomReturnRequest() && abandonRequests==2 && RoomMenuOpen(),
+        "room menu bypassed the wait prompt");
+    check(touch(SDL_EVENT_FINGER_DOWN,400,294) && touch(SDL_EVENT_FINGER_UP,400,294) &&
+        !RoomMenuOpen() && !TakeRoomReturnRequest(),"keep waiting from the room menu");
+    SetWaitingForPeer(false);
+    menuReturn();
+    check(TakeRoomReturnRequest() && !TakeRoomReturnRequest() && abandonRequests==2,
+        "ordinary room return submitted an abandonment");
+    reply=true;
+    check(TakeRoomReturnRequest() && !TakeRoomReturnRequest() && abandonRequests==2,
+        "a remote decision did not reach this seat or caused a local request");
     DetachRoomChat();
     check(!key(current,SDL_EVENT_KEY_DOWN,SDL_SCANCODE_1) && sent==2,"send after detach");
 }
