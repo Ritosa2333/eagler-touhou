@@ -1,3 +1,5 @@
+#include <eagler/netplay/ConfirmedInputWatchdog.hpp>
+#include <eagler/netplay/FrameDriver.hpp>
 #include <eagler/netplay/ScheduledInputSender.hpp>
 
 #include <cassert>
@@ -171,10 +173,63 @@ void CheckDelivery()
     }));
     assert(sender.PacketsSent() == 22 && fast.ConfirmedThrough(0) == 0);
 }
+
+void CheckInputWait()
+{
+    // P2 has already received P1 to frame 20. P3 delivered frame 12 out
+    // of order. The first missing input, not the highest seen frame, counts.
+    for (const unsigned arrival : {14999u, 15001u})
+    {
+        RollbackCore core;
+        CoreConfig config;
+        config.playerCount = 3;
+        config.localPlayer = 1;
+        config.sessionId = 31;
+        assert(core.Reset(config));
+        FrameDriver::Timeline timeline;
+        ConfirmedInputWait wait;
+        for (unsigned frame = 0; frame <= 20; ++frame)
+        {
+            assert(core.ScheduleLocalInput(frame, 10 + frame));
+            assert(core.SubmitRemoteInput(0, frame, 20 + frame) == RemoteInputResult::Accepted);
+            if (frame != 11)
+                assert(core.SubmitRemoteInput(2, frame, 30 + frame) == RemoteInputResult::Accepted);
+            if (frame < 11)
+                assert(timeline.Finish(core, frame, timeline.Prepare(core, frame, true), true));
+        }
+        assert(core.ConfirmedThrough(0) == 20 && core.ConfirmedThrough(2) == 10);
+        assert(core.InputPresent(2, 12) && !timeline.Prepare(core, 11, true).canAdvance);
+        assert(!wait.Observe(core, 0, false, 11));
+        assert(!wait.Observe(core, 30000, true, 11)); // handshake just completed
+        assert(!wait.Observe(core, 44999, true, 11));
+        if (arrival >= 15000)
+        {
+            assert(wait.Observe(core, 45000, true, 11));
+            assert(core.LastSimulatedFrame() == 10 && timeline.Confirmed(core) == 10);
+        }
+        assert(core.SubmitRemoteInput(2, 11, 41) == RemoteInputResult::Accepted);
+        assert(!wait.Observe(core, 30000 + arrival, true, 11));
+        assert(!wait.Observe(core, 90000, true, 11)); // buffered idle peer
+        for (unsigned frame = 11; frame <= 20; ++frame)
+        {
+            const auto step = timeline.Prepare(core, frame, true);
+            assert(step.canAdvance && !step.predictedMask);
+            assert(step.inputs[0].buttons == 20 + frame && step.inputs[1].buttons == 10 + frame &&
+                   step.inputs[2].buttons == 30 + frame);
+            assert(timeline.Finish(core, frame, step, true));
+        }
+        assert(timeline.Confirmed(core) == 20 && core.Configuration().sessionId == 31);
+        assert(!wait.Observe(core, 90000, true, 21));
+        assert(wait.Observe(core, 105000, true, 21));
+        wait.Reset();
+        assert(!wait.Observe(core, 105001, true, 21));
+    }
+}
 } // namespace
 
 int main()
 {
     CheckDelivery();
-    std::puts("two independent ACKs, repair on loss and final delivery: PASS");
+    CheckInputWait();
+    std::puts("per-peer ACK, repair, retirement and wait/resume: PASS");
 }

@@ -142,7 +142,9 @@ struct ReplayFrameBinding
     i32 replayFrame = -1;
 };
 std::array<ReplayFrameBinding, INPUT_HISTORY_SIZE> g_ReplayFrameBindings{};
-std::array<ConfirmedInputWatchdog, MAX_PLAYERS> g_RemoteInputWatchdogs{};
+#ifdef EAGLER_CALLBACK_HOST
+ConfirmedInputWait g_InputWait;
+#endif
 std::uint32_t g_DirectTouchBeginCaptures = 0;
 std::uint32_t g_DirectTouchDeltaCaptures = 0;
 bool g_SpectatorMode = false;
@@ -700,37 +702,6 @@ void NormalizeMultiplayerEndingSkipHistory()
     // score.dat/skip-history branch to normalize inside the rollback session.
 }
 
-bool RemoteInputsTimedOut()
-{
-    // Native sbrik can contract a 3P UDP session around an absent guest by
-    // announcing host-authored lifecycle controls and relaying synthesized
-    // inputs. The browser relay has no equivalent authority protocol. Do not
-    // guess that simulation behavior locally: end the room visibly if any
-    // required WebSocket lane stops advancing instead of leaving every canvas
-    // in an unbounded silent stall.
-    const std::uint64_t timeoutMs = 15000u;
-    const std::uint64_t now = SDL_GetTicks();
-    for (std::uint8_t player = 0; player < g_PlayerCount; ++player)
-    {
-        if (player == g_LocalPlayer)
-            continue;
-        const std::uint32_t confirmed = g_Core.ConfirmedThrough(player);
-        if (!g_Session.CanStart())
-        {
-            g_RemoteInputWatchdogs[player].Disarm();
-            continue;
-        }
-        if (g_RemoteInputWatchdogs[player].Observe(confirmed, now, timeoutMs))
-        {
-            std::printf(
-                "netplay lan stage: ERROR remote input timeout player=%u confirmed=%u sim=%u\n",
-                static_cast<unsigned>(player), confirmed, g_SimFrame);
-            return true;
-        }
-    }
-    return false;
-}
-
 std::uint8_t ReadPlayer()
 {
 #ifdef __EMSCRIPTEN__
@@ -841,6 +812,10 @@ void HashToHex(std::uint64_t value, char out[17])
 
 void ClearTransientModes()
 {
+#ifdef EAGLER_CALLBACK_HOST
+    g_InputWait.Reset();
+    eagler::overlay::SetWaitingForPeer(false);
+#endif
     Input::ClearReplayOverride();
     Input::ClearPlayerButtonOverrides();
     Input::ResetDirectTouchStates();
@@ -982,7 +957,6 @@ bool Initialize()
     g_ProductionTransportStarted = true;
 
     g_LastRemoteSenderFrame.fill(INVALID_FRAME);
-    g_RemoteInputWatchdogs = {};
     for (FrameAdvantageWindow &state : g_PeerTimeSync)
         state = FrameAdvantageWindow{};
     g_PredictionDepth.fill(0);
@@ -1781,11 +1755,10 @@ int RunCalcChain()
         Fail("transport");
         return -1;
     }
-    if (RemoteInputsTimedOut())
-    {
-        Fail("remote input timeout");
-        return -1;
-    }
+#ifdef EAGLER_CALLBACK_HOST
+    eagler::overlay::SetWaitingForPeer(
+        g_InputWait.Observe(g_Core, SDL_GetTicks(), g_Session.CanStart(), g_SimFrame));
+#endif
 
     if (!g_Session.CanStart())
     {

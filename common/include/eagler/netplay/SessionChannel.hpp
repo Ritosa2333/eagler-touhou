@@ -125,7 +125,7 @@ private:
     std::array<std::uint32_t, MAX_PLAYERS> peerFrame_{}, repairFrontier_{};
     std::array<std::uint64_t, MAX_PLAYERS> lastRepair_{};
     std::array<bool, MAX_PLAYERS> peerNeedsAck_{};
-    std::array<ConfirmedInputWatchdog, MAX_PLAYERS> watchdog_{};
+    ConfirmedInputWait inputWait_;
     SessionPacing pacing_;
     AdonisPhase adonis_;
     std::vector<std::uint8_t> incoming_, outgoing_;

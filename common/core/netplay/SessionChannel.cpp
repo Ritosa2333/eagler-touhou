@@ -58,7 +58,7 @@ void SessionChannel::Clear()
     repairFrontier_.fill(INVALID_FRAME);
     lastRepair_.fill(0);
     peerNeedsAck_.fill(false);
-    for (auto &watchdog : watchdog_) watchdog.Disarm();
+    inputWait_.Reset();
     incoming_.clear();
     outgoing_.clear();
     previousSession_ = nextRetiredSend_ = 0;
@@ -115,7 +115,7 @@ bool SessionChannel::BeginSession(const SessionConfig &session, std::uint64_t no
     repairFrontier_.fill(INVALID_FRAME);
     lastRepair_.fill(nowMs);
     peerNeedsAck_.fill(false);
-    for (auto &watchdog : watchdog_) watchdog.Disarm();
+    inputWait_.Reset();
     return true;
 }
 
@@ -449,7 +449,7 @@ bool SessionChannel::Pump(SessionGate &gate, RollbackCore &core, std::uint64_t n
     const bool recovering = transport_.Recovering();
     gate.SetTransportAvailable(!transport_.Disconnected() && !recovering);
     if (transport_.Disconnected()) {
-        for(auto& watchdog:watchdog_)watchdog.Disarm();
+        inputWait_.Reset();
         // Inputs delivered before the channel ended still complete the
         // local history (a finished peer leaves right after its last ACK).
         return Receive(gate, core, nowMs);
@@ -484,22 +484,13 @@ bool SessionChannel::Pump(SessionGate &gate, RollbackCore &core, std::uint64_t n
                 transport_.BufferedAmount() <= policy_.bufferedLimit &&
                 transport_.SendControl(outgoing_.data(),outgoing_.size())) ++sent_;
     }
-    for (std::uint8_t peer = 0; peer < session_.playerCount; ++peer)
-    {
-        if (peer == session_.localPlayer) continue;
-        // A route replacement closes the gate temporarily. The caller may
-        // still see the closed gate on our first pump after reconnection.
-        // Continue an existing wait without arming a paused or unstarted game.
-        const bool continueWait = policy_.waitOnConfirmedTimeout && watchdog_[peer].Armed() &&
-                                  (recovering || !couldStart);
-        if (latestCapture_ == INVALID_FRAME || (!continueWait && (!expectsInput || !gate.CanStart())))
-            watchdog_[peer].Disarm();
-        else if (watchdog_[peer].Observe(core.ConfirmedThrough(peer), nowMs, policy_.confirmedTimeoutMs))
-        {
-            if (!policy_.waitOnConfirmedTimeout) return Fail(Failure::ConfirmedTimeout);
-            waitingForConfirmedInput_ = true;
-        }
-    }
+    const bool captured = latestCapture_ != INVALID_FRAME;
+    waitingForConfirmedInput_ = inputWait_.Observe(
+        core, nowMs, captured && expectsInput && gate.CanStart(), INVALID_FRAME,
+        captured && policy_.waitOnConfirmedTimeout && (recovering || !couldStart),
+        policy_.confirmedTimeoutMs);
+    if (waitingForConfirmedInput_ && !policy_.waitOnConfirmedTimeout)
+        return Fail(Failure::ConfirmedTimeout);
     return true;
 }
 
@@ -539,7 +530,7 @@ bool SessionChannel::Retire(const RollbackCore &core, std::uint32_t terminalFram
     nextRetiredSend_ = nowMs;
     active_ = false;
     deferredInput_ = false;
-    for (auto &watchdog : watchdog_) watchdog.Disarm();
+    inputWait_.Reset();
     return SendRetired(nowMs);
 }
 
