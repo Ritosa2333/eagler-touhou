@@ -252,7 +252,17 @@ const keyboard=createBrowserKeyboard({hostContext:{protocol,game,epoch,origin:lo
    :core?._th15_browser_key(scanCodes[code],+down,1)});
 function clearKeyboard(){keyboard.clear();core?._th15_keys_clear();}
 const err=()=>{let p=runtimeBuild.multiplayer?core._th15_mp_error():core._th15_error();if(runtimeBuild.multiplayer&&!core.HEAPU8[p])p=core._th15_error();const end=core.HEAPU8.indexOf(0,p);return new TextDecoder().decode(core.HEAPU8.subarray(p,end<0?p+256:end));};
-const fatal=e=>{const message=e?.message||String(e);globalThis.__eaglerCrashReporterV1?.fatal(e);$('#error').textContent=message;core?._th15_loop_pause(1);emit('error',{error:message});};
+const displayError='图形环境失效，请退出后重新开始。';
+let displayErrorReported=false;
+const fatal=e=>{
+ const message=e?.message||String(e);
+ // An internal return and the browser loss event can report the same lost display in either order.
+ if(message===displayError&&!display.confirmed()){
+  if(displayErrorReported)return;
+  displayErrorReported=true;
+ }
+ globalThis.__eaglerCrashReporterV1?.fatal(e);$('#error').textContent=message;core?._th15_loop_pause(1);emit('error',{error:message});
+};
 export const temporarySaveVersion=1;
 const storage=createSaveMount(()=>core,{query,game,epoch,host:parent});
 const {sync}=storage;
@@ -276,12 +286,16 @@ function returnRoom(notify,leaveRun=false,serial){
  returning=Promise.resolve().then(async()=>{
   if(!runtimeBuild.multiplayer||!core._th15_room_return)throw Error('Room menu return is unavailable');
   if(notify)await save();
+  if(launched||display.lost)display.requireCurrent();
   if(leaveRun&&options.netplayMode==='lan'&&!options.netplaySpectator&&!options.replayViewer)
    globalThis.__eaglerPeerTransport?.notifyRunDeparture?.();
   roomHud?.close();spectatorPlayback.stop();clearKeyboard();core._th15_loop_stop();multiplayerBridge.close();
-  if(!core._th15_room_return()||!core._th15_room_preview())throw Error(err()||'Native room return rejected');
-  display.requireCurrent();roomPreview=true;launched=false;first=false;core._th15_loop_start();
+  const presented=core._th15_room_return()&&core._th15_room_preview();
+  display.requireCurrent();
+  if(!presented)throw Error(err()||'Native room return rejected');
+  roomPreview=true;launched=false;first=false;core._th15_loop_start();
   await new Promise(requestAnimationFrame);
+  display.requireCurrent();
   if(notify)emit('room-menu');
   return {presented:true};
  }).finally(()=>{returning=null;});
@@ -349,10 +363,17 @@ async function initializeTitle(){
 }
 async function command(m){
  storage.checkCommand(m.command);
+ if(display.lost&&['launch','prepare-room','playback','spectator-playback'].includes(m.command))display.requireCurrent();
  switch(m.command){
 case 'prepare-room':roomOwned=true;
  if(!runtimeBuild.multiplayer||launched||options.netplayMode==='lan'||options.replayViewer)throw Error('Room preview requires an unlaunched multiplayer title');
- if(!roomPreview){await initializeTitle();if(!core._th15_room_preview())throw Error(err()||'Room title did not present');display.requireCurrent();roomPreview=true;core._th15_loop_start();$('#loading').textContent='';await new Promise(requestAnimationFrame);}
+ if(!roomPreview){
+  await initializeTitle();
+  const presented=core._th15_room_preview();
+  display.requireCurrent();
+  if(!presented)throw Error(err()||'Room title did not present');
+  roomPreview=true;core._th15_loop_start();$('#loading').textContent='';await new Promise(requestAnimationFrame);
+ }
  display.requireCurrent();return {presented:true};
 case 'configure':if(launched)throw Error('不能配置正在运行的游戏');if(!['ogg','none'].includes(m.music))throw Error('不支持的音乐模式');options=m.options||{};music=m.music==='ogg';for(const r of [...(m.sharedResources||[]),...(m.runtimeResources||[]),...(m.resources||[])])await resource(r);if(m.runtimePack)await installRuntimePack(m.runtimePack);apply();return {};
 case 'resources':for(const r of m.resources||[])await resource(r);return {};
@@ -410,7 +431,7 @@ for(const [name,type] of [['pointerdown',0],['pointermove',1],['pointerup',2],['
  if(type===3){core._th15_touch(3,e.pointerId,0,0);return;}
  e.preventDefault();if(type===0)document.body.setPointerCapture(e.pointerId);const b=canvas.getBoundingClientRect();if(b.width&&b.height)core._th15_touch(type,e.pointerId,(e.clientX-b.left)/b.width,(e.clientY-b.top)/b.height);
 });
-const display=bindWebGLPresentation(canvas,'图形环境失效，请退出后重新开始。',message=>fatal(Error(message)));
+const display=bindWebGLPresentation(canvas,displayError,message=>fatal(Error(message)));
 window.addEventListener('pagehide',()=>{clearKeyboard();core?._th15_touch_cancel();if(roomPreview){core._th15_loop_stop();closeAudio();}else if(launched){core._th15_loop_stop();try{void save().catch(fatal);}catch(e){fatal(e);}closeAudio();}});
 // A mobile browser may terminate a hidden page before pagehide's IDB callback.
 // Persist during play as well, with writes serialized by the sync chain.
