@@ -21,6 +21,24 @@ inline SDL_AudioStream* OpenStereoPlayback(int rate, const char* frames = "1024"
     return stream;
 }
 
+// Call on a change of state, outside the stream lock. A resumed device
+// can request samples before SDL returns, so arm the mixer first and
+// restore its paused state if the device refuses. Keep SDL's reason even
+// if publishing the state takes a stream lock.
+template<class SetMixerPaused>
+inline bool SetPlaybackPaused(SDL_AudioStream* stream, bool paused, SetMixerPaused setMixerPaused) {
+    if (paused) {
+        if (stream && !SDL_PauseAudioStreamDevice(stream)) return false;
+        setMixerPaused(true);
+        return true;
+    }
+    setMixerPaused(false);
+    if (!stream || SDL_ResumeAudioStreamDevice(stream)) return true;
+    const std::string reason = SDL_GetError();
+    setMixerPaused(true);
+    return SDL_SetError("%s", reason.c_str());
+}
+
 inline void ClosePlayback(SDL_AudioStream*& stream) {
     if (!stream) return;
     SDL_DestroyAudioStream(stream);

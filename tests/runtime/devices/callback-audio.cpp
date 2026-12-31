@@ -261,8 +261,48 @@ static void retryMusic(AudioDevice& device, bool fallback) {
 }
 #endif
 
+#ifdef TEST_PLAYBACK_RETRY
+#include "playback-retry.hpp"
+
+static void retryPlayback(Assets& assets) {
+    assert(SDL_SetHintWithPriority(SDL_HINT_AUDIO_DRIVER, "dummy", SDL_HINT_OVERRIDE));
+    {
+        AudioDevice mixer;
+        assert(mixer.initialize(assets, false));
+        mixer.suspend(true);
+        mixer.suspend(false);
+        assert(mixer.error.empty() && !(SDL_WasInit(SDL_INIT_AUDIO) & SDL_INIT_AUDIO));
+        float pcm[128]{};
+        assert(mixer.mix(pcm, 64));
+        for (float sample : pcm) assert(sample == 0);
+        play(mixer);
+        assert(mixer.mix(pcm, 64));
+        assert(*std::max_element(pcm, pcm + 128) > 0.1f);
+    }
+    AudioDevice device;
+    assert(device.initialize(assets));
+    awaitCallback(device);
+    rejectPause = true;
+    device.suspend(true);
+    assert(!rejectPause && device.error == "pause rejected");
+    awaitCallback(device);
+    device.suspend(true);
+    const auto stopped = frames(device);
+    rejectResume = true;
+    device.suspend(false);
+    assert(!rejectResume && device.error == "resume rejected");
+    SDL_Delay(75);
+    assert(frames(device) == stopped);
+    device.suspend(false);
+    awaitCallback(device);
+}
+#endif
+
 int main() {
     Assets assets;
+#ifdef TEST_PLAYBACK_RETRY
+    retryPlayback(assets);
+#endif
     for (int run = 0; run < 2; ++run) {
         assert(!(SDL_WasInit(SDL_INIT_AUDIO) & SDL_INIT_AUDIO));
         {
