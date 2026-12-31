@@ -432,3 +432,38 @@ test('a later lobby seat cannot be the first confirmer in a smaller run',async t
   await Promise.resolve();
   assert.equal(state.returned,1);
 });
+
+test('our own decision stops play, yet only a live receipt returns us to the room',async t=>{
+  const {module,state,room,enter,request,tick,transport,url,failures}=playingRoom(t);
+  module._eagler_room_hud_peer=()=>{};
+  transport.peers=new Map();
+  let stops=0;
+  transport.stopGameplayForAbandonment=()=>{transport.gameplayStopped=true;stops++;};
+  const socket=enter(room,true,url);
+  request();
+  const [first]=socket.sent;
+  const ended={...room,abandonedBy:1};
+  socket.receive({type:'state',room:ended,roomDirectory:{runAbandon:false}});
+  assert.equal(stops,0);
+  socket.receive({type:'state',room:ended,roomDirectory:{runAbandon:true}});
+  socket.receive({type:'state',room:ended});
+  socket.receive({type:'state',room:ended});
+  assert.equal(stops,1);
+  socket.dispatchEvent(new Event('close'));
+  tick();
+  const resumed=enter(ended,true,url);
+  for(let i=0;i<9;i++)tick();
+  assert.equal(stops,1);
+  assert.equal(state.failed,1);
+  assert.deepEqual(failures,[]);
+  request();
+  const next=resumed.sent.at(-1);
+  assert.notEqual(next.id,first.id);
+  const receipt={...first,type:'run-abandon-result',seat:1,ok:true};
+  resumed.receive(receipt);
+  await Promise.resolve();
+  assert.equal(state.returned,0);
+  resumed.receive({...receipt,id:next.id});
+  await Promise.resolve();
+  assert.equal(state.returned,1);
+});

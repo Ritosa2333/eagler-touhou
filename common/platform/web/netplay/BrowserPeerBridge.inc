@@ -1035,7 +1035,7 @@ EM_JS(int, eagler_peer_connect, (const char *relayUrlPtr, const char *tagPtr, in
                 async schedulePeerRecovery(peerId, immediate = false, silentStall = false) {
                     const peer = this.peers.get(peerId);
                     if (!peer || this.closed || this.disconnected || this.relayReleased || this.route !== 'rtc' || this.rtcReplacing ||
-                        this.rtcReplaceRequested || peer.recoveryTimer || peer.restartInFlight) return;
+                        this.gameplayStopped || this.rtcReplaceRequested || peer.recoveryTimer || peer.restartInFlight) return;
                     const failed = peer.pc.connectionState === 'failed' || peer.pc.iceConnectionState === 'failed';
                     const disconnected = peer.pc.connectionState === 'disconnected' || peer.pc.iceConnectionState === 'disconnected';
                     const inputStalled = () => {
@@ -1417,7 +1417,7 @@ EM_JS(int, eagler_peer_connect, (const char *relayUrlPtr, const char *tagPtr, in
                     this.onRoomMessage = null;
                 },
                 sendSignal(payload) {
-                    if (this.closed || this.disconnected || this.relayReleased) return;
+                    if (this.gameplayStopped || this.closed || this.disconnected || this.relayReleased) return;
                     if (this.rtcGeneration && ['signal', 'rtc-ready'].includes(payload.type))
                         payload.generation = this.rtcGeneration;
                     const message = JSON.stringify(payload);
@@ -1438,8 +1438,20 @@ EM_JS(int, eagler_peer_connect, (const char *relayUrlPtr, const char *tagPtr, in
                     if (this === globalThis.__eaglerPeerTransport && !this.failed)
                         notifyPeer(this);
                 },
+                // A confirmed team decision ends gameplay before our matching lobby
+                // receipt. Keep the sockets alive and the HUD drawing for retries.
+                stopGameplayForAbandonment() {
+                    if (this.gameplayStopped || this.closed || this.failed || this.disconnected || this.relayReleased) return;
+                    this.gameplayStopped = true;
+                    this.received.length = this.receivedHead = this.receivedBytes = 0;
+                    this.stopSignaling();
+                    detach(this.signal);
+                    detach(this.relay);
+                    this.routeHud?.remove();
+                    for (const peer of this.peers.values()) { this.clearPeerRecovery(peer); peer.adaptive?.close(); }
+                },
                 fail(message, notify = true) {
-                    if (this.closed || this.failed || this.disconnected) return;
+                    if (this.closed || this.failed || this.disconnected || this.gameplayStopped) return;
                     if (notify) notifyPeer(this);
                     // Closed SCTP channels cannot be reopened by an ICE restart.
                     // Keep the world intact and report a connection-ended state.
@@ -1464,6 +1476,7 @@ EM_JS(int, eagler_peer_connect, (const char *relayUrlPtr, const char *tagPtr, in
                     this.onReceive?.();
                 },
                 handleChannelUnavailable(peer, message) {
+                    if (this.gameplayStopped) return;
                     if (!this.route) this.sendSignal({type: 'rtc-failed'});
                     else if (this.rtcReplacing && this.rtcWaitGranted) this.replacementFailed();
                     else if (this.route === 'rtc' && !peer.adaptive?.recover()) {
@@ -1560,7 +1573,7 @@ EM_JS(int, eagler_peer_connect, (const char *relayUrlPtr, const char *tagPtr, in
                     }, delay);
                 },
                 openSignal() {
-                    if (this.closed || this.disconnected || this.relayReleased || this.route === 'relay' || this.signal?.readyState === WebSocket.OPEN || this.signal?.readyState === WebSocket.CONNECTING) return;
+                    if (this.gameplayStopped || this.closed || this.disconnected || this.relayReleased || this.route === 'relay' || this.signal?.readyState === WebSocket.OPEN || this.signal?.readyState === WebSocket.CONNECTING) return;
                     detach(this.signal);
                     clearTimeout(this.signalConnectTimer);
                     clearTimeout(this.signalReconnectTimer);
@@ -1805,7 +1818,7 @@ EM_JS(int, eagler_peer_connect, (const char *relayUrlPtr, const char *tagPtr, in
                 });
             },
             receiveBinary(data, rtcPeer = -1) {
-                if (this.closed || this.failed || this.disconnected) return;
+                if (this.closed || this.failed || this.disconnected || this.gameplayStopped) return;
                 const size = data instanceof Blob ? data.size : data?.byteLength;
                 if (!Number.isSafeInteger(size) || size <= 0) return;
                 // Include in-flight Blob conversions and check before copying.
@@ -1821,7 +1834,7 @@ EM_JS(int, eagler_peer_connect, (const char *relayUrlPtr, const char *tagPtr, in
                     return;
                 }
                 const enqueue = packet => {
-                    if (this.closed || this.failed || this.disconnected) return;
+                    if (this.closed || this.failed || this.disconnected || this.gameplayStopped) return;
                     this.receivedBytes += packet.byteLength;
                     if (rtcPeer >= 0) packet.rtcPeer = rtcPeer;
                     this.received.push(packet);
@@ -2092,7 +2105,7 @@ EM_JS(void, eagler_peer_close, (), {
 
 EM_JS(int, eagler_peer_is_open, (), {
     const state = globalThis.__eaglerPeerTransport;
-    if (!state || state.failed || state.disconnected || state.rtcReplacing || !state.route) return 0;
+    if (!state || state.failed || state.disconnected || state.gameplayStopped || state.rtcReplacing || !state.route) return 0;
     if (state.route === 'relay' || state.route === 'spectator') return state.relay?.readyState === WebSocket.OPEN ? 1 : 0;
     // readyState can change before onclose clears the open flags. Waiting rooms
     // must stop ticking here until the channel event resolves recovery or departure.
@@ -2103,13 +2116,17 @@ EM_JS(int, eagler_peer_is_open, (), {
 });
 
 EM_JS(int, eagler_peer_failed, (), { return globalThis.__eaglerPeerTransport?.failed ? 1 : 0; });
-EM_JS(int, eagler_peer_recovering, (), { return globalThis.__eaglerPeerTransport?.isRecovering?.() ? 1 : 0; });
+EM_JS(int, eagler_peer_recovering, (), {
+    // Hold the session gate without disconnecting or starting a replacement.
+    const state = globalThis.__eaglerPeerTransport;
+    return state?.gameplayStopped || state?.isRecovering?.() ? 1 : 0;
+});
 EM_JS(int, eagler_peer_disconnected, (), { return globalThis.__eaglerPeerTransport?.disconnected ? 1 : 0; });
 EM_JS(int, eagler_calibration_suspended, (), { return globalThis.__eaglerNetplayCalibrationSuspended ? 1 : 0; });
 
 EM_JS(int, eagler_peer_send, (const unsigned char *data, int size, int control), {
     const state = globalThis.__eaglerPeerTransport;
-    if (!state || state.failed || state.disconnected || state.rtcReplacing || size <= 0) return 0;
+    if (!state || state.failed || state.disconnected || state.gameplayStopped || state.rtcReplacing || size <= 0) return 0;
     const payload = HEAPU8.slice(data, data + size);
     try {
         if (state.route === 'relay') {
@@ -2137,7 +2154,7 @@ EM_JS(int, eagler_peer_send, (const unsigned char *data, int size, int control),
 
 EM_JS(int, eagler_peer_send_to, (int peerId, const unsigned char *data, int size), {
     const state = globalThis.__eaglerPeerTransport;
-    if (!state || state.failed || state.disconnected || state.rtcReplacing || size <= 0 || !Number.isInteger(peerId) ||
+    if (!state || state.failed || state.disconnected || state.gameplayStopped || state.rtcReplacing || size <= 0 || !Number.isInteger(peerId) ||
         peerId < 0 || peerId >= state.playerCount || peerId === state.localPlayer) return 0;
     const payload = HEAPU8.slice(data, data + size);
     try {
@@ -2166,7 +2183,7 @@ EM_JS(int, eagler_peer_send_to, (int peerId, const unsigned char *data, int size
 
 EM_JS(int, eagler_peer_send_repair_to, (int peerId, const unsigned char *data, int size), {
     const state = globalThis.__eaglerPeerTransport;
-    if (!state || state.failed || state.disconnected || state.rtcReplacing || state.closed || state.route !== 'rtc' ||
+    if (!state || state.failed || state.disconnected || state.gameplayStopped || state.rtcReplacing || state.closed || state.route !== 'rtc' ||
         !Number.isInteger(peerId) || peerId < 0 || peerId >= state.playerCount ||
         peerId === state.localPlayer || size <= 0 || size > 32768) return 0;
     const channel = state.peers.get(peerId)?.controlDc;

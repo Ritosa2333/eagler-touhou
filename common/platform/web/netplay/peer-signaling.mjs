@@ -31,7 +31,7 @@ export function createPeerSignaling({relay, signalUrl}) {
             this.onRoomMessage = null;
         },
         sendSignal(payload) {
-            if (this.closed || this.disconnected || this.relayReleased) return;
+            if (this.gameplayStopped || this.closed || this.disconnected || this.relayReleased) return;
             if (this.rtcGeneration && ['signal', 'rtc-ready'].includes(payload.type))
                 payload.generation = this.rtcGeneration;
             const message = JSON.stringify(payload);
@@ -52,8 +52,20 @@ export function createPeerSignaling({relay, signalUrl}) {
             if (this === globalThis.__eaglerPeerTransport && !this.failed)
                 notifyPeer(this);
         },
+        // A confirmed team decision ends gameplay before our matching lobby
+        // receipt. Keep the sockets alive and the HUD drawing for retries.
+        stopGameplayForAbandonment() {
+            if (this.gameplayStopped || this.closed || this.failed || this.disconnected || this.relayReleased) return;
+            this.gameplayStopped = true;
+            this.received.length = this.receivedHead = this.receivedBytes = 0;
+            this.stopSignaling();
+            detach(this.signal);
+            detach(this.relay);
+            this.routeHud?.remove();
+            for (const peer of this.peers.values()) { this.clearPeerRecovery(peer); peer.adaptive?.close(); }
+        },
         fail(message, notify = true) {
-            if (this.closed || this.failed || this.disconnected) return;
+            if (this.closed || this.failed || this.disconnected || this.gameplayStopped) return;
             if (notify) notifyPeer(this);
             // Closed SCTP channels cannot be reopened by an ICE restart.
             // Keep the world intact and report a connection-ended state.
@@ -78,6 +90,7 @@ export function createPeerSignaling({relay, signalUrl}) {
             this.onReceive?.();
         },
         handleChannelUnavailable(peer, message) {
+            if (this.gameplayStopped) return;
             if (!this.route) this.sendSignal({type: 'rtc-failed'});
             else if (this.rtcReplacing && this.rtcWaitGranted) this.replacementFailed();
             else if (this.route === 'rtc' && !peer.adaptive?.recover()) {
@@ -174,7 +187,7 @@ export function createPeerSignaling({relay, signalUrl}) {
             }, delay);
         },
         openSignal() {
-            if (this.closed || this.disconnected || this.relayReleased || this.route === 'relay' || this.signal?.readyState === WebSocket.OPEN || this.signal?.readyState === WebSocket.CONNECTING) return;
+            if (this.gameplayStopped || this.closed || this.disconnected || this.relayReleased || this.route === 'relay' || this.signal?.readyState === WebSocket.OPEN || this.signal?.readyState === WebSocket.CONNECTING) return;
             detach(this.signal);
             clearTimeout(this.signalConnectTimer);
             clearTimeout(this.signalReconnectTimer);

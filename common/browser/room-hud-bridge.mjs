@@ -140,6 +140,7 @@ export function createRoomHudBridge({module, versus = false, onReturn, clearKeys
       return;
     }
     const id = crypto.getRandomValues(new Uint32Array(4)).join('-');
+    owner.abandonRequested = true;
     const request = abandonment = {id};
     let attempts = 0;
     const message = JSON.stringify({type:'run-abandon',roomInstance:owner.roomInstance,serial:owner.serial,id});
@@ -188,7 +189,7 @@ export function createRoomHudBridge({module, versus = false, onReturn, clearKeys
   function openRoomSocket(url, serial) {
     // A dropped lobby may resume the same run. Keep the prompt and timer,
     // but do not send on a replacement until its seat and handoff are verified.
-    if (abandonment && attachment.url === url && attachment.serial === serial) disconnect();
+    if (attachment?.abandonRequested && !attachment.acknowledged && attachment.url === url && attachment.serial === serial) disconnect();
     else close();
     const socket = roomSocket = new WebSocket(url);
     attach(url,serial);
@@ -210,14 +211,14 @@ export function createRoomHudBridge({module, versus = false, onReturn, clearKeys
     // Signaling can be offline while the game still owns the room. A decision
     // by another seat ends the original RTC run just like peer-disconnected.
     // The requesting seat still needs its own matching receipt.
-    function applyTeamExit() {
-      const {seat,roomInstance,transport,netplayUrl} = attachment, other = state.abandonedBy;
+    function applyTeamExit(first = state.abandonedBy) {
+      const {seat,roomInstance,transport,netplayUrl} = attachment;
       if (!supported || !attachment.running || !Number.isSafeInteger(serial) || serial < 1 ||
-          !originalSeat(other) || other === seat) return;
-      const peer = state.seats[other], peerId = peer?.clientId;
-      if (peer !== null && (typeof peerId !== 'string' || !peerId.trim() || peerId === localClientId)) return;
-      if (!transport || transport !== globalThis.__eaglerPeerTransport || transport.route !== 'rtc' ||
-          transport.localPlayer !== seat || other >= transport.playerCount || typeof transport.fail !== 'function' ||
+          !originalSeat(first)) return;
+      const local = first === seat, peer = state.seats[first], peerId = peer?.clientId;
+      if (!local && peer !== null && (typeof peerId !== 'string' || !peerId.trim() || peerId === localClientId)) return;
+      if (!transport || transport !== globalThis.__eaglerPeerTransport ||
+          transport.localPlayer !== seat || first >= transport.playerCount ||
           transport.closed || transport.disconnected || transport.failed || transport.relayReleased) return;
       const options = module.eaglerOptions, member = params.get('member');
       if (options?.netplayMode !== 'lan' || options.netplaySpectator || options.replayViewer ||
@@ -228,7 +229,11 @@ export function createRoomHudBridge({module, versus = false, onReturn, clearKeys
       try { game = new URL(netplayUrl).searchParams; } catch { return; }
       if (game.get('room') !== room || game.get('roomInstance') !== roomInstance || game.get('member') !== member ||
           game.get('run') !== String(serial) || game.get('player') !== String(seat) || game.has('spectator')) return;
-      transport.fail(`RTC peer P${other + 1} disconnected`,false);
+      if (local) {
+        if (!attachment.abandonRequested || transport.gameplayStopped ||
+            (transport.route !== 'rtc' && transport.route !== 'relay')) return;
+        transport.stopGameplayForAbandonment?.();
+      } else if (transport.route === 'rtc') transport.fail?.(`RTC peer P${first + 1} disconnected`,false);
     }
     function receive(event) {
       let row;
@@ -276,6 +281,7 @@ export function createRoomHudBridge({module, versus = false, onReturn, clearKeys
             row.roomInstance !== attachment.roomInstance || attachment.netplayUrl !== module.eaglerOptions?.netplayUrl ||
             !originalSeat(row.seat) ||
             state.abandonedBy !== undefined && state.abandonedBy !== row.seat) return;
+        if (row.seat === attachment.seat) applyTeamExit(row.seat);
         clearTimeout(abandonment.timer);
         abandonment = null;
         attachment.acknowledged = true;
