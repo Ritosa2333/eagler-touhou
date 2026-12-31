@@ -992,13 +992,22 @@ void cancel_touch(){
 #endif
     gestures.cancel_transient();neutralize_live_touch();
 }
-void poll_input_events(){
+void poll_input_events([[maybe_unused]] bool room_player=false){
 #ifdef TH11_NATIVE_ROOM
     if(eagler::touch::SetGameState(app.session.state.replay||app.netplay.ReadOnly(),false,false,local_result_menu()))cancel_touch();
 #endif
     SDL_Event event;while(SDL_PollEvent(&event)){
 #ifndef __EMSCRIPTEN__
         if(!eagler::input::IsGameWindowEvent(event))continue;
+#endif
+#ifdef TH11_NATIVE_ROOM
+        // F9 can be mapped to confirm. A waiting player must still choose
+        // explicitly, even if the prompt was already open.
+        if(room_player&&event.type==SDL_EVENT_KEY_DOWN&&!event.key.repeat&&event.key.scancode==SDL_SCANCODE_F9&&
+           !eagler::overlay::RoomChatCapturesKeyboard()&&eagler::overlay::RequestRoomReturnIfWaiting()){
+            eagler::input::Keyboard().CaptureTextKey(event.key.scancode);
+            continue;
+        }
 #endif
 #if defined(EAGLER_WEB_ROOM_HUD) || defined(TH11_NATIVE_ROOM)
         if(eagler::overlay::HandleRoomChatEvent(event))continue;
@@ -1770,7 +1779,7 @@ bool run_live(std::vector<FrameSample>& samples,const Room* launch,eagler::netpl
                (!local_results&&app.netplay.Transport().PeerDisconnected()))break;
         }
         pacer.Wait();
-        poll_input_events();
+        poll_input_events(host&&!app.room_preview&&!app.netplay.ReadOnly()&&!app.multiplayer_local_results);
         if(closing)break;
         const auto key=desktop_command;
         desktop_command=SDL_SCANCODE_UNKNOWN;
