@@ -40,15 +40,23 @@ export class DOSBoxPC98 {
     let factory;
     if((this.config.externalReplay||this.config.practice)&&!net){
       const replay=this.config.externalReplay||{mode:'record',boundaryMode:'sleep'};
+      let playerUpdates=0;
       if(this.config.practice){
         this.practiceClock=createPracticeClock(this.config.practice.mode==='target'?8:this.config.practice.options.speed);
         this.practice=createPracticeEngine({mod:this.module,patch:this.config.practicePatch,config:this.config.practice,clock:this.practiceClock});
-        this.module.practiceSignal=(port,packed)=>{if(!this.acceptNativePracticeForm(port))this.practice.signal(port,packed);};
+        this.module.practiceSignal=(port,packed)=>{
+          if(!this.acceptNativePracticeForm(port))this.practice.signal(port,packed);
+          if(port===0x7fe3)playerUpdates++;
+        };
         this.module.practicePreparing=()=>this.practice.status.preparing;
       }
       const lifeConfig=replay.lifecycle||(this.config.practice?{game:'04',patch:this.config.practicePatch}:null);
       const lifecycle=lifeConfig?createSoloReplayLifecycle(lifeConfig,()=>this.module.HEAPU8):null;let lifeState;
       this.externalHost=createExternalReplayHost({...replay,
+        // A completed player update is followed by the normal JSPI waits.
+        playerFrame:this.config.workerRuntime&&this.config.practice&&!this.config.artPatch
+          ?()=>this.config.practice.mode==='full'&&lifeState?.currentActive&&!lifeState.paused&&!lifeState.finish?playerUpdates:null
+          :null,
         clock:this.practiceClock,shouldHold:()=>this.holdPreparedPractice(),
         shouldFastForward:()=>!!this.practice?.status.preparing,
         onBoundary:()=>{this.practice?.observeBoundary();if(replay.mode==='record'){lifeState=lifecycle?.();if(lifeState?.finish==='game-over')this.practice?.gameOver();else if(lifeState?.finish==='clear')this.practice?.clear();}this.module.observeReplayBoundary?.();},
