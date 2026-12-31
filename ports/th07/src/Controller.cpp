@@ -1,7 +1,7 @@
 #ifdef EAGLER_CALLBACK_HOST
 #include <eagler/input/SdlCallbackInput.hpp>
 #ifdef TH_ENABLE_NETPLAY
-#include <eagler/overlay/RoomChat.hpp>
+#include <eagler/input/SdlCallbackRoomInput.hpp>
 #endif
 #endif
 #include "EaglerOptions.hpp"
@@ -21,7 +21,6 @@
 #include "inttypes.hpp"
 #include "utils.hpp"
 
-static u16 g_AutoFocusTimer;
 static bool g_EnterSuppressed;
 
 #define KEY_PRESSED(scancode, thButton) (keys[scancode] ? thButton : 0)
@@ -52,7 +51,7 @@ u32 Controller::SetButton(u16 *outButtons, i32 controllerButton, u32 thButton)
     return 0;
 }
 
-u16 Controller::GetControllerInput(u16 buttons)
+u16 Controller::GetControllerInput(u16 buttons, u16 &focusTimer)
 {
 #ifdef EAGLER_CALLBACK_HOST
     if (eagler::touch::CapturesInput()) return 0;
@@ -79,23 +78,23 @@ u16 Controller::GetControllerInput(u16 buttons)
     {
         if (isShooting)
         {
-            if (g_AutoFocusTimer < 20)
+            if (focusTimer < 20)
             {
-                g_AutoFocusTimer++;
+                focusTimer++;
             }
-            if (g_AutoFocusTimer >= 10)
+            if (focusTimer >= 10)
             {
                 buttons |= TH_BUTTON_FOCUS;
             }
         }
-        else if (g_AutoFocusTimer > 10)
+        else if (focusTimer > 10)
         {
-            g_AutoFocusTimer -= 10;
+            focusTimer -= 10;
             buttons |= TH_BUTTON_FOCUS;
         }
         else
         {
-            g_AutoFocusTimer = 0;
+            focusTimer = 0;
         }
     }
 
@@ -177,22 +176,14 @@ u8 *Controller::GetControllerState()
     return g_ControllerData;
 }
 
-u16 Controller::GetInput()
+static u16 ReadDeviceButtons(const bool *menuKeys)
 {
-#ifdef TH_ENABLE_NETPLAY
-    // Resimulation consumes the already-sampled logical frame. Returning here
-    // is intentional: Touch::GetButtonBits() and host serials have edge/
-    // consumption semantics and must not be sampled twice for one game tick.
-    if (Netplay::Input::ReplayOverrideActive())
-        return Netplay::Input::ResolveLocal(0);
-#endif
-
     u16 buttons = 0;
 
     if (!EaglerOptions::BrowserKeyboardAvailable())
     {
 #ifdef EAGLER_CALLBACK_HOST
-        const bool *keys = eagler::input::GameplayKeys(eagler::touch::CapturesInput());
+        const bool *keys = menuKeys ? menuKeys : eagler::input::GameplayKeys(eagler::touch::CapturesInput());
 #else
         const bool *keys = SDL_GetKeyboardState(NULL);
 #endif
@@ -232,7 +223,32 @@ u16 Controller::GetInput()
     if (g_EnterSuppressed)
         buttons &= ~TH_BUTTON_ENTER;
 
-    buttons = GetControllerInput(buttons);
+    static u16 focusTimer;
+    u16 previewTimer = focusTimer;
+    return Controller::GetControllerInput(buttons, menuKeys ? previewTimer : focusTimer);
+}
+
+#if defined(EAGLER_CALLBACK_HOST) && defined(TH_ENABLE_NETPLAY)
+static eagler::input::SdlCallbackRoomInput roomInput({TH_BUTTON_UP, TH_BUTTON_DOWN,
+    TH_BUTTON_LEFT, TH_BUTTON_RIGHT, TH_BUTTON_SHOOT | TH_BUTTON_ENTER, TH_BUTTON_BOMB | TH_BUTTON_MENU});
+
+void Controller::FinishRoomTick(bool advanced)
+{
+    roomInput.FinishTick(advanced, ReadDeviceButtons);
+}
+#endif
+
+u16 Controller::GetInput()
+{
+#ifdef TH_ENABLE_NETPLAY
+    // Resimulation consumes the already-sampled logical frame. Returning here
+    // is intentional: Touch::GetButtonBits() and host serials have edge/
+    // consumption semantics and must not be sampled twice for one game tick.
+    if (Netplay::Input::ReplayOverrideActive())
+        return Netplay::Input::ResolveLocal(0);
+#endif
+
+    u16 buttons = ReadDeviceButtons(nullptr);
     if (EaglerOptions::TouchEnabled() && EaglerOptions::TouchMovementIsJoystick())
     {
         // Match the existing TH07 SDL gamepad path exactly: convert the raw
@@ -252,9 +268,7 @@ u16 Controller::GetInput()
     }
     buttons |= Touch::GetButtonBits();
 #if defined(EAGLER_CALLBACK_HOST) && defined(TH_ENABLE_NETPLAY)
-    if (eagler::overlay::RoomChatCapturesKeyboard()) buttons = 0;
-    buttons = eagler::overlay::FilterRoomMenuInput(buttons, {TH_BUTTON_UP, TH_BUTTON_DOWN,
-        TH_BUTTON_LEFT, TH_BUTTON_RIGHT, TH_BUTTON_SHOOT | TH_BUTTON_ENTER, TH_BUTTON_BOMB | TH_BUTTON_MENU});
+    buttons = roomInput.Capture(buttons);
 #endif
     buttons = PracticeRuntime::FilterGameplayInput(buttons);
 #ifdef TH_ENABLE_NETPLAY
