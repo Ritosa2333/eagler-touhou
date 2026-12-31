@@ -193,7 +193,21 @@ void AudioDevice::pump(){
  const MixerLock lock(impl->stream);if(error.empty()&&impl->pcm_error)error=impl->pcm_error_text.empty()?"Unable to supply native TH15 audio":impl->pcm_error_text;
 #endif
 }
-void AudioDevice::suspend(bool value){auto& a=*impl;{const MixerLock lock(a.stream);a.suspended=value;}web_sfx::suspend(value);if(a.stream){if(value)SDL_PauseAudioStreamDevice(a.stream);else SDL_ResumeAudioStreamDevice(a.stream);}}
+void AudioDevice::suspend(bool value) {
+ auto& a = *impl;
+ const auto setPaused = [&](bool paused) {
+  const MixerLock lock(a.stream);
+  a.suspended = paused;
+ };
+ if (a.suspended != value && !eagler::audio::SetPlaybackPaused(a.stream, value, setPaused)) {
+  // ApplicationState treats error as fatal. A refused switch can be retried.
+  const std::string reason = SDL_GetError();
+  SDL_LogWarn(SDL_LOG_CATEGORY_AUDIO, "Cannot %s TH15 audio: %s", value ? "pause" : "resume", reason.c_str());
+  return;
+ }
+ // The Web effects pause bit survives replacement of the mixer.
+ web_sfx::suspend(value);
+}
 bool AudioDevice::sound_available(u32 id)const{return id<impl->sounds.size()&&impl->sounds[id]!=nullptr;}
 bool AudioDevice::sound_playing(u32 id){const MixerLock lock(impl->stream);auto* voice=impl->voice(id);return voice&&(web_sfx::contains(&voice->sound)?web_sfx::playing(&voice->sound):ma_sound_is_playing(&voice->sound));}
 void AudioDevice::sound_stop(u32 id){const MixerLock lock(impl->stream);if(auto* voice=impl->voice(id)){web_sfx::stop(&voice->sound);ma_sound_stop(&voice->sound);}}
