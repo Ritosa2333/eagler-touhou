@@ -290,13 +290,22 @@ i32 Application::multiplayer_update(){
     auto& rollback=world->rollback;
     if(multiplayer_frame_open){multiplayer_fail("Previous frame still open");return -1;}
     const auto capture_local=[&](u32 frame){
-        if(runtime.HasLocalCapture(frame))return true;
+        const bool captured=runtime.HasLocalCapture(frame);
+#ifdef TH10_NATIVE_ROOM
+        constexpr eagler::overlay::RoomMenuBindings menu_keys{0x10,0x20,0x40,0x80,0x1001,0xa};
+        // A stalled tick still gets a fresh device snapshot. The waiting menu
+        // can read it without replacing the input already sent for this frame.
+        if(captured&&state.room_restart.managed&&runtime.Channel().WaitingForConfirmedInput()&&
+           eagler::overlay::RoomMenuOpen())
+            eagler::overlay::FilterRoomMenuInput(InputDevices{input}.sample(),menu_keys);
+#endif
+        if(captured)return true;
         Netplay::FrameInput local{};
         auto buttons=static_cast<u16>(InputDevices{input}.sample());
 #ifdef TH10_NATIVE_ROOM
         if(state.room_restart.managed){
             const bool menu=eagler::overlay::RoomMenuOpen();
-            buttons=eagler::overlay::FilterRoomMenuInput(buttons,{0x10,0x20,0x40,0x80,0x1001,0xa});
+            buttons=eagler::overlay::FilterRoomMenuInput(buttons,menu_keys);
             if(menu||eagler::overlay::RoomMenuOpen())state.multiplayer_local_analog={};
         }
 #endif
