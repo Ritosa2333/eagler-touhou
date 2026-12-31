@@ -2,6 +2,7 @@
 #include <eagler/overlay/RoomChat.hpp>
 #endif
 #include "Renderer.hpp"
+#include <eagler/presentation/SdlWindowSwap.hpp>
 #if defined(_WIN32) && defined(TH_NATIVE_PLATFORM)
 #include <eagler/presentation/SdlLinkedGles.hpp>
 #endif
@@ -1131,17 +1132,13 @@ bool Renderer::commit(bool repeat) {
     glBlitFramebuffer(0, 0, s.width * s.renderScale, s.height * s.renderScale, 0, flip_present_y ? 0 : height, width,
                       flip_present_y ? height : 0, GL_COLOR_BUFFER_BIT, GL_NEAREST);
 #endif
-#ifdef __EMSCRIPTEN__
-#ifdef EAGLER_WEB_ROOM_HUD
+#if defined(__EMSCRIPTEN__) && defined(EAGLER_WEB_ROOM_HUD)
     eagler::overlay::DrawRoomHud(window, 0, 0, width, height);
 #endif
-    SDL_GL_SwapWindow(window);
-#else
-    if (!SDL_GL_SwapWindow(window)) {
+    if (!eagler::presentation::SwapSdlWindow(window)) {
         failure = SDL_GetError();
         return false;
     }
-#endif
     stats.presentations++;
     if (gl_checks) {
         const GLenum error = glGetError();

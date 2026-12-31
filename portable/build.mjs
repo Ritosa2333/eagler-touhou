@@ -77,6 +77,7 @@ export async function buildRuntime({
         ? headerInputs(resolve(workspace, '../../common/include/eagler/netplay')) : []),
     resolve(workspace, '../../common/include/eagler/text/RuntimeFontRaster.hpp'),
     resolve(workspace, '../../common/include/eagler/audio/WebSfx.hpp'),
+    resolve(workspace, '../../common/include/eagler/presentation/SdlWindowSwap.hpp'),
     resolve(workspace, '../../common/include/eagler/wasm/Export.hpp'),
   ];
   await printRuntimeInputs({workspace, root, sources: sources.map(p => resolve(root, p)), headers: allHeaders, flags});
