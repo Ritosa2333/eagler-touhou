@@ -256,20 +256,7 @@ void ChoosePhrase(unsigned slot) {
 }
 
 void RequestReturn() {
-    if (!waitingForPeer) {
-        returnRequested = true;
-        return;
-    }
-    if (waitPanel.Pending()) return;
-    expanded = composer.editing = false;
-    selecting.reset();
-    chat.ResetScroll();
-    nav.held = nav.pressed = 0;
-    leaveButton = {};
-#ifndef __EMSCRIPTEN__
-    restart.Disarm();
-#endif
-    waitPanel.Ask(RoomLocale(-1),nav.keys.confirm != 0);
+    if (!RequestRoomReturnIfWaiting()) returnRequested = true;
 }
 
 void Picker(float width, float density) {
@@ -882,6 +869,22 @@ void CancelBrowserRoomTouch() {
 #endif
 
 bool RoomChatCapturesKeyboard() { return composer.editing && host.Window(); }
+
+bool RequestRoomReturnIfWaiting() {
+    if (waitPanel.Pending() || waitPanel.Asking()) return true;
+    if (!waitingForPeer) return false;
+    expanded = composer.editing = false;
+    selecting.reset();
+    chat.ResetScroll();
+    nav.held = nav.pressed = 0;
+    leaveButton = {};
+#ifndef __EMSCRIPTEN__
+    restart.Disarm();
+#endif
+    waitPanel.Ask(RoomLocale(-1),nav.keys.confirm != 0);
+    return true;
+}
+
 bool TakeRoomReturnRequest() {
     if (std::exchange(returnRequested,false)) return true;
     if (!transport.abandon) return false;

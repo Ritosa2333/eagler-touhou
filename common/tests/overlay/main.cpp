@@ -438,6 +438,8 @@ void roomRecreation(const char* font) {
     SetReplayOverwrite(-1);
     connected=false;
     SetRoomMatchStats({});
+    check(!RequestRoomReturnIfWaiting() && !RoomAbandonPromptOpen() && !TakeRoomReturnRequest(),
+        "active game's shortcut was captured");
     SetWaitingForPeer(true);
     step(16);
     step(16);
@@ -508,8 +510,11 @@ void roomRecreation(const char* font) {
     SetWaitingForPeer(true);
     step(0);
     check(touch(SDL_EVENT_FINGER_UP,560,294) && !TakeRoomReturnRequest(),"previous wait ended the next wait");
-    prompt();
-    check(!step(8) && !step(0) && !step(16) && !TakeRoomReturnRequest() && abandonRequests==1,
+    check(RequestRoomReturnIfWaiting() && RoomAbandonPromptOpen() && !TakeRoomReturnRequest(),
+        "return shortcut did not ask before leaving");
+    step(0); // Draw the choices before releasing and pressing a direction.
+    check(!step(0) && !step(8) && RequestRoomReturnIfWaiting() && RoomAbandonPromptOpen() &&
+        !step(0) && !step(16) && !TakeRoomReturnRequest() && abandonRequests==1,
         "mapped exit did not wait for a receipt");
     check(!step(16) && !TakeRoomReturnRequest() && !touch(SDL_EVENT_FINGER_DOWN) && abandonRequests==1,
         "pending exit was submitted twice");
@@ -520,9 +525,13 @@ void roomRecreation(const char* font) {
     reply.reset();
     check(touch(SDL_EVENT_FINGER_DOWN,560,294) && touch(SDL_EVENT_FINGER_UP,560,294) &&
         !TakeRoomReturnRequest() && abandonRequests==2,"explicit retry not sent");
+    SetWaitingForPeer(false);
+    check(RequestRoomReturnIfWaiting() && !RoomAbandonPromptOpen() && !TakeRoomReturnRequest() &&
+        abandonRequests==2,"shortcut bypassed a pending receipt after recovery");
     reply=true;
     check(TakeRoomReturnRequest() && !TakeRoomReturnRequest() && abandonRequests==2,
         "acknowledged return must happen once");
+    SetWaitingForPeer(true);
     connected=true;
     auto menuReturn=[&] {
         step(0);

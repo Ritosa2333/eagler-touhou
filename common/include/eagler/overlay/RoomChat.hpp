@@ -50,6 +50,10 @@ struct RoomMenuBindings {
 std::uint16_t FilterRoomMenuInput(std::uint16_t held, RoomMenuBindings bindings);
 bool RoomMenuOpen();
 bool RoomChatCapturesKeyboard();
+// Return shortcuts call this on press. True means the wait UI owns the
+// request, including repeats while the player or the room is answering.
+// Only TakeRoomReturnRequest() can then authorize leaving the game.
+bool RequestRoomReturnIfWaiting();
 // Active hosts poll every frame. Leaving a stalled game additionally needs
 // an explicit choice and confirmation from the room.
 bool TakeRoomReturnRequest();
