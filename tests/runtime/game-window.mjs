@@ -65,9 +65,14 @@ async function verifyGameWindow(game, host) {
   assert.deepEqual(rows.shift(), web ? [-1, 1] : callback ? [1, 0, 1] : [1], 'requested swap intervals');
   assert.deepEqual(rows.pop(), web ? [1, 1] : [0, 0], 'first web frame acknowledged once after the swap');
   if (room) {
-    // Each row contains cumulative attempted ticks, completed ticks and swaps.
-    assert.deepEqual(rows.slice(0, 3), [[0, 0, 0], [1, 0, 1], [2, 1, 2]], 'wait, draw the stalled room, resume');
-    assert.deepEqual(rows.slice(3), [[0, 0, 0], [1, 1, 1], [1, 1, 1]], 'spectators never burst after a gap');
+    // Cumulative attempts, completed ticks, swaps, direct audio refills and effect dispatches.
+    if (game === 'th06') {
+      assert.deepEqual(rows.slice(0, 3).map(row => row.slice(3)), [[0, 0], [1, 0], [1, 1]],
+        'a stalled tick services the device, only a simulation tick dispatches queued effects');
+    }
+    const frames = rows.map(row => row.slice(0, 3));
+    assert.deepEqual(frames.slice(0, 3), [[0, 0, 0], [1, 0, 1], [2, 1, 2]], 'wait, draw the stalled room, resume');
+    assert.deepEqual(frames.slice(3), [[0, 0, 0], [1, 1, 1], [1, 1, 1]], 'spectators never burst after a gap');
     return;
   }
   assert.equal(rows.length, cases.length);

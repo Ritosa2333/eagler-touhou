@@ -801,6 +801,17 @@ void SoundPlayer::PlaySounds()
     soundBufMutex.unlock();
 
 #ifndef __EMSCRIPTEN__
+    this->PumpNativeAudio();
+#endif
+}
+
+#ifndef __EMSCRIPTEN__
+// Waiting for peer input still consumes samples, but must not dispatch new effects.
+void SoundPlayer::PumpNativeAudio()
+{
+    if (this->audioDev == 0 || !g_Supervisor.cfg.playSounds || this->audioStream == NULL)
+        return;
+
     while (SDL_GetAudioStreamQueued(this->audioStream) < 8192)
     {
         // If the stream can't accept data (device gone, stream unbound, ...),
@@ -811,10 +822,9 @@ void SoundPlayer::PlaySounds()
             break;
         }
     }
-#endif
 }
 
-#ifdef __EMSCRIPTEN__
+#else
 bool SoundPlayer::PumpWebAudio()
 {
     if (this->audioDev == 0 || !g_Supervisor.cfg.playSounds || this->audioStream == NULL ||

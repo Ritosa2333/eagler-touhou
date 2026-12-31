@@ -30,7 +30,7 @@ struct { bool noVsync, limit60; } callbackLaunch;
 }
 float g_RenderAlpha;
 struct {
-    unsigned steps, draws, swaps, audio, interpolated;
+    unsigned steps, draws, swaps, audio, interpolated, sounds;
 } count;
 unsigned firstFrames, firstSwap;
 std::vector<int> intervals;
@@ -97,7 +97,8 @@ struct {
 } g_GameManager;
 struct {
     void ProcessQueues() {}
-    void PlaySounds() {}
+    void PlaySounds() { ++count.sounds; }
+    void PumpNativeAudio() { ++count.audio; }
     bool PumpWebAudio() { ++count.audio; return true; }
 } g_SoundPlayer;
 struct Animator {

@@ -57,7 +57,7 @@ void sampleRoom(bool spectator) {
         now += elapsed;
         delay = 0;
         if (g_GameWindow.Render() != RENDER_RESULT_KEEP_RUNNING || !delay || count.interpolated) std::exit(1);
-        std::printf("%u %u %u\n", Netplay::Room::attempts, count.steps, count.swaps);
+        std::printf("%u %u %u %u %u\n", Netplay::Room::attempts, count.steps, count.swaps, count.audio, count.sounds);
     };
     advance(0);
     advance(spectator ? frequency / 10 : frequency / 60);

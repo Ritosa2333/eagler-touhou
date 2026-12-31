@@ -221,6 +221,10 @@ RenderResult GameWindow::Render()
 #endif
         if (lastSimulationTickAdvanced)
             g_SoundPlayer.PlaySounds();
+#if defined(EAGLER_CALLBACK_HOST) && defined(TH_ENABLE_NETPLAY)
+        else
+            g_SoundPlayer.PumpNativeAudio();
+#endif
         return res;
     };
 
