@@ -78,7 +78,8 @@ export function settingsChangeResetsRuntime({previous, current, reason}: Setting
     case 'host-restore': case 'locale-restore': case 'context': case 'preview': case 'presentation': case 'replay-auto-save': return false;
   }
 }
-type Volumes = Pick<GameOptions, 'bgmVolume' | 'sfxVolume'>;
+const volumeNames = ['bgmVolume', 'sfxVolume'] as const;
+type Volumes = Pick<GameOptions, typeof volumeNames[number]>;
 export type RuntimeVolumeChange = {previous: Volumes; next: Volumes; source: 'preview' | 'panel' | 'game'};
 type SliderOption = keyof Volumes | 'touchSensitivity';
 type PreviewSource = 'slider' | 'panel';
@@ -116,13 +117,15 @@ export interface GameSettingsModel {
 
 /** One document-lived settings authority for library and lobby. Storage is an
  * explicit browser dependency; constructing this owner is safe during render. */
-export function createGameSettingsModel({storage, onChange}: {
+export function createGameSettingsModel({storage, onChange, onVolumeSaveFailed}: {
   storage: GamePreferenceStorage | null;
+  onVolumeSaveFailed?: () => void;
   onChange?: (change: SettingsChange) => void;
 }): GameSettingsModel {
   const listeners = new Set<() => void>();
   const multiplayerPreferences = createMultiplayerPreferenceStore({storage});
   let snapshot: SettingsSnapshot | null = null;
+  let savedVolumes: Volumes;
   let revision = 0;
   let gameVersionsRevision = 0;
   const disclosures: Partial<Record<'singleplayer' | 'multiplayer', SettingsDisclosureState>> = {};
@@ -178,8 +181,23 @@ export function createGameSettingsModel({storage, onChange}: {
       }
       persistSharedTouchPreferences(storage, nextTouch, key);
     }
-    persistStoredGamePreferences({storage, preferenceId: useGlobalSettings ? globalProfile : gameId,
+    const failure = persistStoredGamePreferences({storage, preferenceId: useGlobalSettings ? globalProfile : gameId,
       renderScaleGame: useGlobalSettings ? gameId : undefined, preferences: state, language: state.language, edited});
+    const volumes = volumeNames.filter(name => edited.has(name));
+    if (!volumes.length) return;
+    if (!failure) {
+      for (const name of volumes) savedVolumes[name] = options[name];
+      return;
+    }
+    // Another page may have saved a newer value. Keep unrelated live previews
+    // and use the last local confirmation only if reading the profile failed.
+    const restored = {...options};
+    for (const name of volumes) {
+      if (failure.previousOptions !== undefined) savedVolumes[name] = normalizeGameVolume(failure.previousOptions?.[name]);
+      restored[name] = savedVolumes[name];
+    }
+    publish({...state, options: restored}, 'preview');
+    onVolumeSaveFailed?.();
   }
   function read(context: SettingsContext, reason: SettingsChange['reason']) {
     const gameId = gameIdForProduct(context.productId), multiplayer = isMultiplayerProductId(context.productId);
@@ -201,6 +219,7 @@ export function createGameSettingsModel({storage, onChange}: {
       ? {...normalized.options, touchMovementMode: 'joystick' as const} : normalized.options;
     const options = applySharedTouchPreferences(normalized.options,
       loadOrInitializeSharedTouchPreferences(storage, defaults, touchOptionsKey(gameId, useGlobalSettings)));
+    savedVolumes = {bgmVolume: options.bgmVolume, sfxVolume: options.sfxVolume};
     if (gameId === 'th128') options.touchMovementMode = normalized.options.touchMovementMode;
     const product=PRODUCT_GAMES[gameId];
     if('touchMovementModes' in product){
@@ -305,7 +324,7 @@ export function createGameSettingsModel({storage, onChange}: {
       const state = required();
       const options = {...state.options};
       const confirmed: (keyof Volumes)[] = [];
-      for (const name of ['bgmVolume', 'sfxVolume'] as const) {
+      for (const name of volumeNames) {
         if (previous[name] !== next[name]) {
           options[name] = normalizeGameVolume(next[name]);
           if (source === 'game') {

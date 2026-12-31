@@ -1099,8 +1099,8 @@ for (const choice of ['ogg-full', 'none']) test(`TH128 startup consults installe
 });
 
 test('actual BrowserLauncher: game audio and touch callbacks save only confirmed changes', async () => {
-  const key = api.gamePreferenceStorageKey('th06');
-  const f = await mountBrowser({autoReady:false, seedPackages:['th06'], seedStorage(storage) {
+  const key = api.gamePreferenceStorageKey('th11');
+  const f = await mountBrowser({initial:'/?game=th11', host:installedHost(['th11']), autoReady:false, seedPackages:['th11'], seedStorage(storage) {
     storage.values.set(key, JSON.stringify({music:'none', options:{touchEnabled:true, thpracEnabled:false}}));
   }});
   await start();
@@ -1118,6 +1118,21 @@ test('actual BrowserLauncher: game audio and touch callbacks save only confirmed
     return [bgmVolume, sfxVolume];
   };
   const fire = session.touchFireState.getEnabled();
+  f.storage.blocked = true;
+  await React.act(async () => mod.onGameVolume(12, 31));
+  assert.deepEqual(levels.at(-1), [100, 100]);
+  assert.deepEqual(saved(), [100, 100]);
+  const failed = api.translate(session.getSnapshot().locale, 'settings.profileSaveFailed');
+  assert.equal(node('#toast').classList.contains('show'), true);
+  assert.equal(node('#toastText').textContent, failed);
+  await React.act(async () => mod.onTouchPreferences(49, 100));
+  await React.act(async () => mod.onTouchPreferences(49, 100, fire));
+  assert.deepEqual(levels.at(-1), [100, 100]);
+  f.storage.blocked = false;
+  await React.act(async () => mod.onTouchPreferences(49, 100));
+  await React.act(async () => mod.onTouchPreferences(49, 100, fire));
+  assert.deepEqual(saved(), [49, 100]);
+  await React.act(async () => mod.onGameVolume(100, 100));
   const otherPage = api.createGameSettingsModel({storage: f.storage});
   otherPage.hydrate(session.settings.getSnapshot().context);
   await React.act(async () => mod.onTouchPreferences(38, 100));

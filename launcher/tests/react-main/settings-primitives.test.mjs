@@ -43,7 +43,7 @@ function createSettings(productId, values = new Map()) {
   return {model, context, storage, values};
 }
 for (const global of [true, false]) test(`confirming a slider saves only that setting (global=${global})`, async () => {
-  const {model, values} = createSettings('th06');
+  const {model, values, storage} = createSettings('th06');
   if (!global) model.setUseGlobalSettings(false);
   await render(React.createElement(owners.LocaleProvider, {locale: 'en'},
     React.createElement(owners.GameAudioFields, {model}),
@@ -87,6 +87,25 @@ for (const global of [true, false]) test(`confirming a slider saves only that se
   assert.deepEqual(reopened(), [0, 44, 150]);
   await sensitivity('pointerup');
   assert.deepEqual(reopened(), [0, 44, 220]);
+
+  // A second page saves music while this page is previewing effects.
+  await act(() => model.previewOption('sfxVolume', 31));
+  createSettings('th06', values).model.setOption('bgmVolume', 12);
+  const write = storage.setItem;
+  storage.setItem = () => {throw new Error('Synthetic blocked storage');};
+  const rejected = drag(music, 49);
+  await rejected('pointerdown');
+  await rejected('pointerup');
+  assert.deepEqual(levels(model), [12, 31, 220]);
+  assert.equal(music.getAttribute('aria-valuenow'), '12');
+  assert.deepEqual(reopened(), [12, 44, 220]);
+  storage.setItem = write;
+  const retry = drag(music, 49);
+  await retry('pointerdown');
+  await retry('pointerup');
+  assert.deepEqual(reopened(), [49, 44, 220]);
+  await act(() => model.cancelPreview('sfxVolume'));
+  assert.deepEqual(levels(model), [49, 44, 220]);
 });
 
 test('all products default to touch on mobile and preserve an explicit opt-out', () => {

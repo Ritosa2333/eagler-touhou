@@ -285,7 +285,7 @@ export function createBrowserSession({document, window, entryPath, appShellDeplo
     runtime?.setAudioLevels(options.bgmVolume / 100, options.sfxVolume / 100, roomMusicAudible);
     midi?.setMusicGain(musicGain);
   }
-  const settings = createGameSettingsModel({storage, onChange: change => {
+  const settings = createGameSettingsModel({storage, onVolumeSaveFailed: () => feedback.toast(t('settings.profileSaveFailed')), onChange: change => {
     applyGameAudio(change.current);
     if(change.current.gameId==='th03'&&change.previous?.options.th03ReducedFlash!==change.current.options.th03ReducedFlash&&runtime?.getSnapshot().game==='th03'&&runtime.getSnapshot().ready){
       void runtime.send('display-options',{reducedFlash:change.current.options.th03ReducedFlash}).catch(reportError);

@@ -136,7 +136,8 @@ for (const global of [true, false]) test(`a failed volume merge read preserves t
   page.setOption('sfxVolume', 31);
   blocked = false;
   assert.deepEqual(values, before);
-  open().setOption('sfxVolume', 31);
+  assert.equal(page.getSnapshot().options.sfxVolume, 100);
+  page.setOption('sfxVolume', 31);
   const {bgmVolume, sfxVolume, pixelPerfectEnabled} = open().getSnapshot().options;
   assert.deepEqual([bgmVolume, sfxVolume, pixelPerfectEnabled], [49, 31, true]);
 });

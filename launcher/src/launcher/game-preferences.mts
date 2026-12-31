@@ -402,6 +402,8 @@ export function loadStoredLanguagePreference({
   return saved;
 }
 
+// A failed profile merge returns the options read before the write. A read
+// error leaves them undefined, while a missing profile has default options.
 export function persistStoredGamePreferences({
   storage,
   preferenceId,
@@ -416,18 +418,20 @@ export function persistStoredGamePreferences({
   preferences: Pick<NormalizedGamePreferences, 'options' | 'music' | 'musicPreference' | 'musicPreferenceExplicit'>;
   language: string;
   edited: ReadonlySet<keyof GameOptions | "music" | "language">;
-}): void {
+}): void | {previousOptions: StoredRecord | null | undefined} {
   if (!storage || !edited.size) return;
   if (edited.has('language')) {
     try { storage.setItem(languagePreferenceStorageKey(preferenceId), language); } catch {}
     if (edited.size === 1) return;
   }
+  let previousOptions: StoredRecord | null | undefined;
   try {
     const key = gamePreferenceStorageKey(preferenceId);
     // Abort the merge if reading the profile throws. Starting from defaults
     // would overwrite settings that this edit did not touch.
     const previous = record(parseStoredJson(storage.getItem(key)));
-    const options = {...record(previous?.options)};
+    previousOptions = record(previous?.options);
+    const options = {...previousOptions};
     for (const name of edited) {
       if (name === 'renderScale' && renderScaleGame) {
         options.renderScaleByGame = {...record(options.renderScaleByGame), [renderScaleGame]: preferences.options.renderScale};
@@ -440,5 +444,5 @@ export function persistStoredGamePreferences({
     const saved: StoredRecord = {...previous, options, ...music};
     if (edited.has('frameLimit60Enabled') || preferenceId === 'th11' || preferenceId === 'th11mp') saved.highRefreshPreferenceVersion = 1;
     storage.setItem(key, JSON.stringify(saved));
-  } catch {}
+  } catch { return {previousOptions}; }
 }
