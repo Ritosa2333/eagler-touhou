@@ -1,6 +1,7 @@
 // Platform shell for the upstream eagler-touhou/1 Launcher contract.
 // Game construction, input, timing, rendering, text and sound belong to C++.
 import {installRuntimeInbox,runtimeErrorText} from './runtime-inbox.mjs';
+import {bindWebGLPresentation} from './webgl-presentation.mjs';
 import {createBrowserKeyboard} from './directory-keyboard.mjs';
 import {installStartupBranding} from './startup-branding.mjs';
 import createModule from './th10.mjs';
@@ -271,7 +272,7 @@ let initializedReady=false,launchSettled=false,touchLifetime=0,touchRetired=fals
 let sourceBomb=0,sourceEscape=0,mappedBomb=0,mappedEscape=0;
 let practice;
 let calibration=null,runtimeBuild='',runtimeBuildWords=[];
-function runtimeInputActive(){return (launched||roomPreview&&options.netplayMode!=='lan')&&!document.hidden&&!closing;}
+function runtimeInputActive(){return !display.lost&&(launched||roomPreview&&options.netplayMode!=='lan')&&!document.hidden&&!closing;}
 const keyboard=createBrowserKeyboard({hostContext:{protocol,game,epoch,origin:location.origin,ready:()=>runtimeInputActive()&&(!options.netplaySpectator||globalThis.__eaglerSpectatorMenu===true),reset:clearKeyboard},
  send(code,down){if(!core)return;if(options.thpracEnabled&&practice?.key(code,down))return;cstring(code,p=>core.sdl_key(p,+down));},
  onClear(){practice?.clear();}
@@ -461,17 +462,18 @@ function updateReplaySeek(){
 }
 function save(){if(app)core.application_save(app);return sync(false);}
 async function resumeForegroundAudio(forcePause=false){
+ if(display.lost)return false;
  if(localReplay.active&&localReplay.audioPaused)return false;
  if(!core||!app||!launched||closing||touchRetired||document.hidden||!ownsTouchDocument())return false;
  // The Replay workspace can initialize its native menu while audio permission
  // is pending. Its playback clock takes over the output gate after selection.
  if(options.replayViewer&&!localReplay.active)core.sdl_loop_pause(0);
  else if(forcePause)core.sdl_loop_pause(1);
- return resumeRuntimeAudio(Module,core,()=>(!localReplay.active||!localReplay.audioPaused)&&!!core&&!!app&&launched&&!closing&&!touchRetired&&!document.hidden&&ownsTouchDocument());
+ return resumeRuntimeAudio(Module,core,()=>!display.lost&&(!localReplay.active||!localReplay.audioPaused)&&!!core&&!!app&&launched&&!closing&&!touchRetired&&!document.hidden&&ownsTouchDocument());
 }
 async function stop(leaveRun=false){
  if(closing)return;
- if(roomOwned&&!options.replayViewer){
+ if(roomOwned&&!options.replayViewer&&!display.lost){
   const serial=launchSerial;
   closing=true;
   try{
@@ -485,7 +487,7 @@ async function stop(leaveRun=false){
  closing=true;roomHud?.close();localReplay.close();spectatorPlayback.stop();invalidateTouches();calibration?.stop();clearKeyboard();try{practice?.close();core.sdl_loop_stop();await save();core.sdl_game_close();await sync(false);app=0;launched=false;updateReplaySeek();emit('exit',{code:0,status:'success'});}finally{closing=false;}}
 const localReplay=createNativeLocalReplay({core:()=>core,module:()=>Module,physical:value=>root()+'/'+replayFiles.physical(storage.relativeSave(value)),replayState:()=>{const v=Array.from(new Uint32Array(core.memory.buffer,core.eagler_replay_state(),multiplayerRuntime?6:5));return {frame:v[0],total:v[1],ended:!!v[2],stage:v[3],startStage:v[4],bootstrapTarget:v[5]??0};},stopLoop:()=>{clearKeyboard();core.sdl_loop_stop();},pauseAudio:paused=>core.sdl_loop_pause(+paused),resumeAudio:()=>resumeForegroundAudio(),onState:playback=>emit('runtime-info',{playback}),onError:error});
 async function initializeTitle(seed){
- if(app)return;
+ if(app)return display.requireCurrent();
  await installStartupBranding(Module,{game,builtAt:(await(await fetch('./manifest.json')).json()).builtAt});
  // The localized Runtime still constructs the Japanese core. Keep its font
  // alias alongside the selected localization font and user-file root.
@@ -494,19 +496,22 @@ async function initializeTitle(seed){
  Module.eaglerSaveLanguage=language;
  const mode=Module.touhouMusicMode||'none';music=mode!=='none'&&mode!=='midi';core.sdl_ogg_decode_mode?.(options.oggDecodeMode==='full');
  core.sdl_music_enabled?.(music);app=core.sdl_game_open(false,seed);if(!app)throw Error('C++ game initialization failed');
+ display.requireCurrent();
  mappedBomb=mappedEscape=0;
 }
 async function prepareRoom(){
  if(!multiplayerRuntime||launched||options.replayViewer||options.netplayMode==='lan')throw Error('Room preview is unavailable');
- if(roomPreview)return {presented:true};
+ if(roomPreview){display.requireCurrent();return {presented:true};}
  await initializeTitle(0);
  if(!core.sdl_room_preview(app))throw Error('Native room preview rejected');
  clearKeyboard();applyOptions();core.sdl_loop_pause(document.hidden?1:0);core.sdl_loop_start(app);
  const deadline=performance.now()+60000;
  while(!core.sdl_room_preview_ready(app)){
+  display.requireCurrent();
   if(core.application_error(app)||performance.now()>deadline)throw Error('Native room title initialization failed');
   await new Promise(requestAnimationFrame);
  }
+ display.requireCurrent();
  roomPreview=true;return {presented:true};
 }
 async function launch(){
@@ -514,10 +519,10 @@ async function launch(){
  const touchTicket=touchLifetime;launchSettled=false;clearKeyboard();
  await initializeTitle(options.netplayMode==='lan'?options.netplaySeed:Date.now()&65535);
  if(roomPreview)core.sdl_loop_stop();
- try{await configureNetplay();}catch(reason){calibration?.stop();core.sdl_game_close();app=0;throw reason;}
+ try{await configureNetplay();display.requireCurrent();}catch(reason){calibration?.stop();core.sdl_game_close();app=0;throw reason;}
  roomPreview=false;
  applyOptions();launched=true;first=false;lastPresented=0;lastHealth=performance.now();lastFrame=0;frames=0;maxGap=0;
- canvas.focus({preventScroll:true});core.sdl_loop_pause(1);if(!document.hidden)await resumeForegroundAudio();core.sdl_loop_start(app);
+ canvas.focus({preventScroll:true});core.sdl_loop_pause(1);if(!document.hidden)await resumeForegroundAudio();display.requireCurrent();core.sdl_loop_start(app);
  launchSettled=touchTicket===touchLifetime&&!touchRetired&&!closing&&!!app&&ownsTouchDocument();
  if(launchSettled&&multiplayerRuntime&&options.netplayMode==='lan'&&!options.netplaySpectator&&!options.replayViewer){
   const transport=globalThis.__eaglerPeerTransport,owner=app,serial=launchSerial;
@@ -528,6 +533,7 @@ async function launch(){
  emit('runtime-info',{renderer:'SDL3 / WebGL2 / C++',architecture:'eagler-touhou/1',version:'3.5.1-sdl3'});
 }
 async function command(message){
+ if(display.lost&&['launch','playback','prepare-room','return-room','spectator-playback'].includes(message.command))display.requireCurrent();
  if(temporarySave&&(message.command==='write'||message.command==='remove'))
   throw Error('临时存档不能导入或删除文件。请在主页面管理存档。');
  switch(message.command){
@@ -560,12 +566,15 @@ async function command(message){
    globalThis.__eaglerPeerTransport?.notifyRunDeparture?.();
   roomHud?.close();
   spectatorPlayback.stop();calibration?.stop();clearKeyboard();core.sdl_loop_stop();
+  display.requireCurrent();
   if(!core.sdl_room_return(app))throw Error('Native room return rejected');
   roomPreview=true;core.sdl_loop_pause(document.hidden?1:0);core.sdl_loop_start(app);const deadline=performance.now()+60000;
   while(!core.sdl_room_preview_ready(app)){
+   display.requireCurrent();
    if(core.application_error(app)||performance.now()>deadline)throw Error('Native room title initialization failed');
    await new Promise(requestAnimationFrame);
   }
+  display.requireCurrent();
   launched=false;launchSettled=false;return {presented:true};
  }
  case 'sync':await save();return saveStatus;
@@ -584,11 +593,18 @@ async function command(message){
 const enqueue=installRuntimeInbox(window,parent,{
   protocol,game,epoch,origin:location.origin,initialized:()=>initialized,command,error,immediateTouch:true,
 });
-document.addEventListener('visibilitychange',()=>{if(!core)return;if(roomPreview){clearKeyboard();core.sdl_loop_pause(document.hidden?1:0);return;}if(!launched)return;clearKeyboard();cancelTouchInput();if(document.hidden){suspendRuntimeAudio(Module,core);enqueue(save);}else void resumeForegroundAudio(true);});
+document.addEventListener('visibilitychange',()=>{if(!core)return;if(roomPreview){clearKeyboard();if(!display.lost)core.sdl_loop_pause(document.hidden?1:0);return;}if(!launched)return;clearKeyboard();cancelTouchInput();if(document.hidden){suspendRuntimeAudio(Module,core);enqueue(save);}else void resumeForegroundAudio(true);});
 window.addEventListener('blur',()=>{if(core){clearKeyboard();cancelTouchInput();}});
 window.addEventListener('pagehide',()=>{invalidateTouches(true);clearKeyboard();if(core&&roomPreview){core.sdl_loop_stop();suspendRuntimeAudio(Module,core);}if(core&&launched){suspendRuntimeAudio(Module,core);void save().catch(console.error);}});
 window.addEventListener('pageshow',()=>{if(core&&launched&&!document.hidden)void resumeForegroundAudio(true);});
-canvas.addEventListener('webglcontextlost',event=>{event.preventDefault();clearKeyboard();core?.sdl_loop_pause(1);error('图形环境已失效，请退出后重新开始。');});
+const display=bindWebGLPresentation(canvas,'图形环境已失效，请退出后重新开始。',message=>{
+ clearKeyboard();
+ if(localReplay.active)localReplay.close();
+ spectatorPlayback.stop();
+ calibration?.stop();
+ core?.sdl_loop_stop();
+ error(message);
+});
 for(const name of ['pointerdown','keydown'])window.addEventListener(name,()=>{if(Module?.SDL3?.audioContext?.state!=='running')void resumeForegroundAudio(true);},{capture:true});
 for(const name of ['keydown','keyup'])window.addEventListener(name,event=>{
  if(!core||!runtimeInputActive()||roomHud?.ownsKey(event))return;
@@ -619,10 +635,11 @@ const initialized=(async()=>{
   beforeMount(){window.Module=Module;window.FS=Module.FS;observeMusicWrites(Module,core,game);}});
  practice=await createOptionalPractice({core,getApp:()=>app,canvas,clearKeys:clearKeyboard,setMusic:value=>core.sdl_music_enabled(value),setPaused:value=>core.sdl_loop_pause(value||document.hidden?1:0)});
  for(const lang of ['jp','chs'])Module.FS.mkdirTree(storage.namespace+'/'+lang+'/replay');await migrateSaves();await mountData();cstring('#screen',core.sdl_canvas);
- Module.runtimePrepare=()=>!document.hidden;
+ Module.runtimePrepare=()=>!document.hidden&&!display.lost;
  calibration=createAdonisCalibration?.({core,getApp:()=>app,getOptions:()=>options,emit,game,
   build:runtimeBuild,onError:error,pause:()=>core.sdl_loop_pause(1)});
  Module.runtimeFinish=(result,duration)=>{
+  if(!display.confirmed())return;
   roomHud?.frame();
   updateReplaySeek();
   practice?.tick();

@@ -1,5 +1,5 @@
 import test from 'node:test';
-import {checkKeyboardOwnership, controls, count, direct, events, gate, inputDuringWait, settle, shellPaths} from '../runtime/live-input.mjs';
+import {checkKeyboardOwnership, controls, count, direct, events, gate, inputDuringWait, lostDisplay, settle, shellPaths} from '../runtime/live-input.mjs';
 import assert from 'node:assert/strict';
 import {readFileSync} from 'node:fs';
 import {resolve} from 'node:path';
@@ -27,7 +27,7 @@ async function harness({soloShell=false,multiplayer=!soloShell,holdInitializatio
   const runtime=soloShell?resolve(import.meta.dirname,'../../ports/th10/web/sdl-runtime'):room.runtime;
   const sourcePath=soloShell?resolve(runtime,'shell.mjs'):room.sourcePath;
   const acknowledgments=[],notifications=[],calls=[],errors=[];
-  const canvas=events({focus(){},getBoundingClientRect:()=>({left:80,top:0,width:640,height:480})});
+  const canvas=events({focus(){},getContext:()=>null,getBoundingClientRect:()=>({left:80,top:0,width:640,height:480})});
   const nodes={canvas,'#screen':canvas,'#error':{textContent:''},'#loading':{textContent:''}};
   const overlays=[];
   const document=events({hidden:false,hasFocus:()=>false,documentElement:{style:{}},
@@ -123,6 +123,7 @@ async function harness({soloShell=false,multiplayer=!soloShell,holdInitializatio
     './practice-loader.mjs':resolve(runtime,'practice-loader.mjs'),
     // package-eagler.mjs copies these sources into the immutable Runtime.
     './save-sync.mjs':resolve(commonRoot,'browser/save-sync.mjs'),
+    './webgl-presentation.mjs':resolve(commonRoot,'browser/webgl-presentation.mjs'),
     './runtime-inbox.mjs':resolve(commonRoot,'browser/runtime-inbox.mjs'),
     './replay-file-policy.mjs':resolve(runtime,'../../portable/browser/replay-file-policy.mjs'),
     './motion-replay.mjs':resolve(runtime,'../../portable/browser/motion-replay.mjs'),
@@ -481,3 +482,5 @@ test('invalid temporary parameters and failed reads stop before preview or file 
     assert.equal(h.errors.length,1);
   }
 });
+
+lostDisplay('th10', ordinary => harness({soloShell:ordinary}), until);

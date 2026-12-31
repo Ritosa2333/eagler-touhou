@@ -37,6 +37,8 @@ function makeFixture() {
     write(source, '// HUD dependency');
   write('third_party/eagler-common/browser/runtime-inbox.mjs',
     readFileSync(new URL('../../common/browser/runtime-inbox.mjs', import.meta.url)));
+  write('third_party/eagler-common/browser/webgl-presentation.mjs',
+    readFileSync(new URL('../../common/browser/webgl-presentation.mjs', import.meta.url)));
   write('third_party/eagler-common/browser/save-sync.mjs',
     readFileSync(new URL('../../common/browser/save-sync.mjs', import.meta.url)));
   write('web/sdl-runtime/startup-branding.mjs', 'export const branding = true;');
@@ -140,6 +142,8 @@ test('ordinary, multiplayer and diagnostic packages retain their manifests and f
       const isMultiplayer=directory===multiplayer.out;
       assert.deepEqual(readFileSync(resolve(directory, 'runtime-inbox.mjs')),
         readFileSync(resolve(commonRoot, 'browser/runtime-inbox.mjs')));
+      assert.deepEqual(readFileSync(resolve(directory, 'webgl-presentation.mjs')),
+        readFileSync(resolve(commonRoot, 'browser/webgl-presentation.mjs')));
       assert.deepEqual(readFileSync(resolve(directory,'save-sync.mjs')),
         readFileSync(resolve(commonRoot,'browser/save-sync.mjs')));
       const shell=readFileSync(resolve(directory,'shell.mjs'),'utf8');

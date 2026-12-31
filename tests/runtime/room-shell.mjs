@@ -21,7 +21,7 @@ parent.postMessage = (message, origin) => {
   if ('request' in message) replies.push({request: message.request, epoch: message.epoch, origin});
   post(message);
 };
-const canvas = new EventTarget();
+const canvas = Object.assign(new EventTarget(), {getContext: () => null});
 const document = Object.assign(new EventTarget(), {hidden: false, querySelector: () => canvas});
 Object.assign(globalThis, {window, document, parent, location,
   indexedDB: {}, requestAnimationFrame: queueMicrotask,
@@ -65,7 +65,7 @@ registerHooks({
   resolve(name, context, next) {
     if (context.parentURL === url) {
       if (stubs.has(name)) return {url: 'data:text/javascript,' + encodeURIComponent(stubs.get(name)), shortCircuit: true};
-      if (name === './save-sync.mjs' || name === './runtime-inbox.mjs') {
+      if (['./save-sync.mjs', './runtime-inbox.mjs', './webgl-presentation.mjs'].includes(name)) {
         return {url: file('../../common/browser/' + name), shortCircuit: true};
       }
       if (name === './motion-replay.mjs' || name === './replay-file-policy.mjs') {

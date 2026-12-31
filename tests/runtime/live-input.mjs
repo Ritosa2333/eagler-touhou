@@ -132,3 +132,66 @@ export function inputDuringWait(harness, until, resourceModes) {
     }
   });
 }
+
+// A restored canvas has no resources from the previous SDL context. Exercise
+// the actual runtime inbox before the queued loss event and again after it.
+export function lostDisplay(game, create, until) {
+  for (const ordinary of [true, false]) {
+    const mode = ordinary ? 'ordinary' : 'room';
+    test(mode + ' stops after a lost swap and cannot resume stale graphics', async () => {
+      const h = await create(ordinary);
+      let lost = false;
+      const gl = {isContextLost: () => lost};
+      h.canvas.getContext = () => {
+        assert.ok(h.native.opens, 'SDL must create the context first');
+        return gl;
+      };
+      await h.start();
+      assert.ok(h.Module.runtimePrepare());
+      const stats = new Uint32Array(h.core.memory.buffer, h.core.sdl_stats(), 6);
+      stats[5] = 1; // An older module can still report success on loss.
+      lost = true;
+      h.Module.runtimeFinish(0, 0);
+      assert.ok(!h.notifications.some(e => e.event === 'first-frame'));
+      const loss = {type: 'webglcontextlost', preventDefault() {}};
+      h.canvas.dispatchEvent(loss);
+      h.canvas.dispatchEvent(loss);
+      assert.equal(h.notifications.filter(e => e.event === 'error').length, 1);
+      assert.ok(count(h, 'stop') > 0);
+      lost = false;
+      h.canvas.dispatchEvent({type: 'webglcontextrestored'});
+      h.calls.length = 0;
+      h.document.dispatchEvent({type: 'visibilitychange'});
+      h.window.dispatchEvent({type: 'pageshow'});
+      await settle();
+      assert.equal(h.Module.runtimePrepare(), false);
+      assert.ok(!h.calls.some(([key, value]) => key === 'pause' && value === 0));
+      await h.request({command: 'sync'});
+      const retry = h.send({command: 'launch'});
+      await until(() => h.ack(retry), 'old canvas launch rejection');
+      assert.match(h.ack(retry).error, /图形环境/);
+      assert.equal(count(h, 'start'), 0);
+      await h.window['__' + game + 'Runtime'].stop();
+      const fresh = await create(ordinary);
+      await fresh.start();
+      assert.equal(count(fresh, 'start'), 1);
+    });
+  }
+  test('room preview rejects a lost title without waiting for its deadline', async () => {
+    const h = await create(false);
+    await h.ready();
+    await h.request({command: 'configure', language: 'lang_ja', music: 'none', options: {}});
+    let probes = 0;
+    h.core.sdl_room_preview_ready = () => {
+      if (++probes === 1) {
+        h.canvas.dispatchEvent({type: 'webglcontextlost', preventDefault() {}});
+        return 0;
+      }
+      return 1;
+    };
+    const pending = h.send({command: 'prepare-room'});
+    await until(() => h.ack(pending), 'rejected preview');
+    assert.match(h.ack(pending).error, /图形环境/);
+    assert.ok(!h.ack(pending).presented);
+  });
+}

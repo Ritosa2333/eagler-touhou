@@ -34,7 +34,7 @@ files.set('/runtime/manifest.json',hostManifest);
 files.set('/runtime/resources.json',resolve(import.meta.dirname,'host-resources.json'));
 for(const file of ['th08.html','shell.mjs','startup-branding.mjs','directory-keyboard.mjs','eagler-host.mjs','save-storage.mjs','multiplayer-host.mjs','practice.mjs','practice-config.mjs','practice-sections.mjs','midi-worklet.mjs'])
  files.set('/runtime/'+file,resolve(root,'web/sdl-runtime',file));
-for(const file of ['runtime-inbox.mjs','save-sync.mjs','adonis-calibration.mjs'])
+for(const file of ['runtime-inbox.mjs','save-sync.mjs','webgl-presentation.mjs','adonis-calibration.mjs'])
  files.set('/runtime/'+file,resolve(process.env.EAGLER_COMMON_ROOT??resolve(root,'../../common'),'browser',file));
 files.set('/runtime/motion-replay.mjs',resolve(root,'portable/browser/motion-replay.mjs'));
 for(const name of ['multiplayer-host.mjs','adonis-calibration.mjs'])
