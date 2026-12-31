@@ -37,7 +37,14 @@ public:
         for (std::uint8_t peer = 0; peer < config.playerCount; ++peer)
         {
             if (peer == config.localPlayer) continue;
-            auto packet = Build(core, peer, frame, senderFrame);
+            // Before the first ACK, the repair window still starts at zero.
+            // The core also supports ACK-less broadcasts, whose rolling tail
+            // would otherwise discard that first gap on a per-peer route.
+            const auto latest = core.AcknowledgedLocalThrough(peer) == INVALID_FRAME &&
+                                frame >= MAX_REDUNDANT_INPUTS
+                ? static_cast<std::uint32_t>(MAX_REDUNDANT_INPUTS - 1)
+                : frame;
+            auto packet = Build(core, peer, latest, senderFrame);
             if (peerFrames[peer] != INVALID_FRAME)
                 packet.frameAdvantage = static_cast<std::int16_t>(
                     FramePacingPolicy::SignedFrameDelta(senderFrame, peerFrames[peer]));

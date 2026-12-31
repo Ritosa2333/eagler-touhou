@@ -225,11 +225,95 @@ void CheckInputWait()
         assert(!wait.Observe(core, 105001, true, 21));
     }
 }
+
+void CheckLostAcknowledgements()
+{
+    // P3 receives P1's data but its return ACK is lost. Starting with no
+    // ACK must keep frame zero repairable, just like losing the second ACK.
+    for (const unsigned dropFrom : {0u, 2u})
+    {
+        std::array<RollbackCore, 3> peers;
+        std::array<ScheduledInputSender, 3> senders;
+        std::array<FrameDriver::Timeline, 3> timelines;
+        for (unsigned i = 0; i < peers.size(); ++i)
+        {
+            CoreConfig config;
+            config.sessionId = 42;
+            config.playerCount = peers.size();
+            config.localPlayer = i;
+            assert(peers[i].Reset(config));
+        }
+        const unsigned oldest = dropFrom ? dropFrom - 1 : 0;
+        const unsigned blocked = oldest + MAX_REDUNDANT_INPUTS;
+        for (unsigned frame = 0; frame <= INPUT_HISTORY_SIZE + MAX_REDUNDANT_INPUTS; ++frame)
+        {
+            for (unsigned i = 0; i < peers.size(); ++i)
+                assert(peers[i].ScheduleLocalInput(frame, 3 * frame + i + 1));
+            const auto exchange = [&](bool drop) {
+                std::array<Link, 3> links;
+                for (unsigned i = 0; i < peers.size(); ++i)
+                    assert(senders[i].Send(peers[i], links[i], frame, frame, {}, nullptr));
+                for (const auto &link : links)
+                    for (const auto &tx : link.sent)
+                    {
+                        auto packet = tx.Decode();
+                        if (drop && packet.senderPlayer == 2 && tx.peer == 0)
+                            packet.ackFrame = INVALID_FRAME;
+                        if (drop && packet.senderPlayer == 0 && tx.peer == 2 && frame == blocked)
+                        {
+                            assert(packet.firstInputFrame == oldest);
+                            assert(packet.inputs[0].buttons == 3 * oldest + 1);
+                        }
+                        assert(peers[tx.peer].ApplyInputPacket(packet));
+                    }
+            };
+            exchange(frame >= dropFrom && frame <= blocked);
+            if (frame == blocked)
+            {
+                assert(!timelines[2].Prepare(peers[2], frame, true).canAdvance);
+                assert(timelines[1].Prepare(peers[1], frame, true).canAdvance);
+                assert(peers[0].HasLocalCapture(oldest));
+                exchange(true);
+                exchange(false); // P3 can now acknowledge the outstanding window.
+                assert(peers[0].AcknowledgedLocalThrough(2) == frame - 1);
+                exchange(false); // P1 resends its existing capture.
+            }
+            for (unsigned i = 0; i < peers.size(); ++i)
+            {
+                const auto step = timelines[i].Prepare(peers[i], frame, true);
+                assert(step.canAdvance && step.predictedMask == 0);
+                for (unsigned j = 0; j < peers.size(); ++j)
+                    assert(step.inputs[j].buttons == 3 * frame + j + 1);
+                assert(timelines[i].Finish(peers[i], frame, step, true));
+                assert(timelines[i].Confirmed(peers[i]) == frame);
+            }
+        }
+    }
+
+    // Three-seat broadcasts cannot name the recipient of an ACK. They
+    // must still roll their redundant tail past the first packet window.
+    RollbackCore source;
+    CoreConfig config;
+    config.sessionId = 43;
+    config.playerCount = 3;
+    assert(source.Reset(config));
+    ScheduledInputSender sender;
+    for (unsigned frame = 0; frame <= INPUT_HISTORY_SIZE; ++frame)
+    {
+        assert(source.ScheduleLocalInput(frame, frame + 1));
+        assert(sender.Broadcast(source, frame, frame, [&](const auto *data, auto size) {
+            InputPacket packet;
+            return DecodeInputPacket(data, size, &packet) && packet.ackFrame == INVALID_FRAME &&
+                packet.latestFrame == frame && packet.inputCount && packet.inputs[packet.inputCount - 1].buttons == frame + 1;
+        }));
+    }
+}
 } // namespace
 
 int main()
 {
     CheckDelivery();
     CheckInputWait();
+    CheckLostAcknowledgements();
     std::puts("per-peer ACK, repair, retirement and wait/resume: PASS");
 }
