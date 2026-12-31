@@ -1,5 +1,6 @@
 #include <eagler/wasm/Export.hpp>
 #include "Renderer.hpp"
+#include <eagler/presentation/SdlWindowSwap.hpp>
 #include <eagler/presentation/SdlGameViewport.hpp>
 #ifdef __ANDROID__
 #include <eagler/presentation/AndroidSurface.hpp>
@@ -350,17 +351,13 @@ bool Renderer::commit(){
 #else
     glBlitFramebuffer(0,0,s.width,s.height,0,480,640,0,GL_COLOR_BUFFER_BIT,GL_NEAREST);
 #endif
-#ifdef __EMSCRIPTEN__
-    SDL_GL_SwapWindow(window);
-#else
-    if(!SDL_GL_SwapWindow(window)){
+    if(!eagler::presentation::SwapSdlWindow(window)){
 #ifdef __ANDROID__
         if(eagler::presentation::RecoverAndroidSurface())return true;
 #endif
         failure=SDL_GetError();
         return false;
     }
-#endif
     ++stats.presentations;
 #ifndef __EMSCRIPTEN__
     if(measure_present)present_ns+=SDL_GetTicksNS()-start;
