@@ -17,7 +17,7 @@ function input(display,...args) {
 
 // Explicit RTC stalls also need ImageMagick's "import" in PATH. A failed
 // transport replacement can otherwise look like a successful button press.
-function clickWaitingExit(display,pid,verifyPress) {
+function clickWaiting(display,pid,choice,verifyPress=false) {
     const mouse=(...args)=>input(display,...args);
     const id=mouse('search','--onlyvisible','--pid',String(pid));
     assert.match(id,/^\d+$/);
@@ -25,7 +25,8 @@ function clickWaitingExit(display,pid,verifyPress) {
     const width=Number(/WIDTH=(\d+)/.exec(size)[1]), height=Number(/HEIGHT=(\d+)/.exec(size)[1]);
     // The shared HUD places the button center at (454,49) on a 640x480 canvas.
     const scale=Math.min(width/640,height/480);
-    const x=Math.round((width-640*scale)/2+454*scale), y=Math.round((height-480*scale)/2+49*scale);
+    const [cx,cy]=choice==='exit' ? [454,49] : choice==='confirm' ? [400,264] : [240,264];
+    const x=Math.round((width-640*scale)/2+cx*scale), y=Math.round((height-480*scale)/2+cy*scale);
     mouse('windowfocus',id,'mousemove','--window',id,String(x),String(y),'sleep','0.2');
     if (!verifyPress) return mouse('mousedown','1','sleep','0.2','mouseup','1');
     const picture=()=>{
@@ -140,6 +141,7 @@ export async function nativeRoom({
         const role = spectator ? {spectator:client} : {player:seat};
         const frameOf = spectator ? spectatorProgress : progress;
         const query = new URLSearchParams({room,member,...role,run:serial,players,runtimeGeneration:generation});
+        if (initial.roomInstance) query.set('roomInstance',initial.roomInstance);
         const gameplay = endpoint+'/?'+query;
         const save = peer.save = join(work,spectator?'spectator':'seat-'+seat);
         mkdirSync(save);
@@ -187,6 +189,7 @@ export async function nativeRoom({
                 peer.nextRun=row.serial;
             }
             if (row.serial!==serial) return;
+            if (row.type==='run-abandon-result') peer.receipt=row;
             if (row.type==='room-game-ready') peer.lobby.send({type:'prepare-room-handoff',owner:'game',serial});
             if (row.type==='room-handoff-result' && row.ok) peer.owner=row.owner;
             if (row.type==='room-handoff-ready' && row.owner==='lobby') peer.back=connect(peer,'handoff',row.ticket);
@@ -211,11 +214,20 @@ export async function nativeRoom({
             assert.ok(peers.every(p=>!p.done && p.owner==='game'),'A stalled game returned to the lobby');
             assert.deepEqual(peers.map(p=>p.frame),frames,'Gameplay advanced without peer input');
             console.log(game,'waiting for input, frames',...frames);
+            clickWaiting(active.display,active.proc.pid,'exit',leave && stallRoute==='rtc');
+            await delay(400);
+            assert.ok(!active.done && !active.receipt,'Opening the confirmation must not leave the game');
+            clickWaiting(active.display,active.proc.pid,leave ? 'confirm' : 'cancel');
             if (leave) {
-                clickWaitingExit(active.display,active.proc.pid,stallRoute==='rtc');
                 await wait(()=>active.done,'HUD exit while the other game is stopped');
                 returned(active);
+                assert.ok(active.receipt?.ok && active.receipt.seat===exitSeat &&
+                    active.receipt.roomInstance===peers[0].lobby.start.room.roomInstance,
+                    'Expected the relay to confirm the departing player before handback');
                 console.log(game,'left via waiting HUD before peer resumed');
+            } else {
+                await delay(400);
+                assert.ok(!active.done && !active.receipt,'Cancelled departure must keep the current run');
             }
         } finally {
             paused.proc.kill('SIGCONT');

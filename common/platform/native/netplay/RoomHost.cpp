@@ -1,5 +1,6 @@
 #include <eagler/netplay/RoomHost.hpp>
 #include <eagler/netplay/RoomRestart.hpp>
+#include "RoomAbandon.hpp"
 
 #include <SDL3/SDL.h>
 #ifdef __ANDROID__
@@ -129,6 +130,8 @@ struct RoomHost::Inbox {
     std::mutex mutex;
     std::deque<Json> frames;
     bool closed = false;
+    // Only the game thread consumes receipts, after draining frames.
+    RoomAbandon abandon;
 };
 
 RoomHost::RoomHost(std::string product, std::string gameplayUrl, std::string client, unsigned serial)
@@ -203,12 +206,15 @@ void RoomHost::Pump(bool ready, RoomRestart* restarts) {
             frame["serial"]=serial_;
             frame["nativeRestart"]=true;
         }
+        if (ownsRoom_ || initial)
+            inbox_->abandon.Observe(frame,lobby_->Settings().adoptedInstance,client_,serial_);
         activity.Publish(frame);
     }
     // Relay acknowledges a successful handback before closing the game
     // socket. Only unexpected loss needs a fresh ticket from the launcher.
     if (closed) {
         lobby_.reset();
+        inbox_->abandon.Disconnect();
         if (restarts) restarts->Disconnect();
         if (ownsRoom_) {
             ownsRoom_ = false;
@@ -229,6 +235,12 @@ bool RoomHost::AdoptRestart(RoomRestart& sequence) {
     if (!sequence.Observe(lobby_->TakeSnapshot())) return false;
     serial_=sequence.Serial();
     return true;
+}
+
+std::optional<bool> RoomHost::PollAbandon(bool requested) {
+    const auto now = requested || inbox_->abandon.Pending() ? SDL_GetTicks() : 0;
+    return inbox_->abandon.Poll(requested,serial_,lobby_ && ownsRoom_,now,
+        [this](Json action) { lobby_->Send(std::move(action)); });
 }
 
 void RoomHost::Finish() {

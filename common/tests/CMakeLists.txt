@@ -59,6 +59,11 @@ if(TARGET eagler::native_webrtc)
 endif()
 
 if(EAGLER_COMMON_NATIVE_ROOM)
+    add_executable(eagler_common_native_room_abandon_test native-room-abandon-test.cpp)
+    target_compile_features(eagler_common_native_room_abandon_test PRIVATE cxx_std_17)
+    target_link_libraries(eagler_common_native_room_abandon_test PRIVATE nlohmann_json::nlohmann_json)
+    add_test(NAME eagler-common.native-room-abandon COMMAND eagler_common_native_room_abandon_test)
+
     add_executable(eagler_common_native_room_handoff_test native-room-handoff-test.cpp)
     target_include_directories(eagler_common_native_room_handoff_test SYSTEM PRIVATE "${eagler_enet_SOURCE_DIR}/include")
     target_link_libraries(eagler_common_native_room_handoff_test PRIVATE eagler::native_peer_transport eagler::websocket_sdk enet)
