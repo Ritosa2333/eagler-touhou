@@ -105,6 +105,7 @@ private:
     bool Fail(Failure failure);
     bool ObserveClock(std::uint64_t nowMs);
     bool SendSession(const SessionGate &gate);
+    InputPacket BuildInputs(const RollbackCore &core, std::uint8_t peer);
     bool SendInputs(const RollbackCore &core, std::uint64_t nowMs, bool force,
                     bool deferOrdinaryInput = false);
     bool SendRetired(std::uint64_t nowMs);

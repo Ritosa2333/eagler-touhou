@@ -135,6 +135,26 @@ bool SessionChannel::SendSession(const SessionGate &gate)
     return true;
 }
 
+InputPacket SessionChannel::BuildInputs(const RollbackCore &core, std::uint8_t peer)
+{
+    auto end = core.LocalFrameForCapture(latestCapture_);
+    // Before a room seat's first ACK, retain the startup window on both
+    // lanes. A channel attached after ring wrap must send the retained tail.
+    if (policy_.waitOnConfirmedTimeout && end != INVALID_FRAME && end >= MAX_REDUNDANT_INPUTS &&
+        core.AcknowledgedLocalThrough(peer) == INVALID_FRAME && core.InputPresent(session_.localPlayer, 0))
+        end = static_cast<std::uint32_t>(MAX_REDUNDANT_INPUTS - 1);
+    auto packet = core.BuildInputPacket(peer, end, ++sentSequence_[peer], receivedSequence_[peer]);
+    const auto last = core.LastSimulatedFrame();
+    packet.senderFrame = last == INVALID_FRAME ? 0 : last + 1;
+    if (peerFrame_[peer] != INVALID_FRAME)
+    {
+        const auto difference = std::int64_t(packet.senderFrame) - peerFrame_[peer];
+        packet.frameAdvantage = static_cast<std::int16_t>(
+            std::max<std::int64_t>(-32768, std::min<std::int64_t>(32767, difference)));
+    }
+    return packet;
+}
+
 bool SessionChannel::SendInputs(const RollbackCore &core, std::uint64_t nowMs, bool force,
                                 bool deferOrdinaryInput)
 {
@@ -187,16 +207,7 @@ bool SessionChannel::SendInputs(const RollbackCore &core, std::uint64_t nowMs, b
     for (std::uint8_t peer = 0; peer < session_.playerCount; ++peer)
     {
         if (peer == session_.localPlayer) continue;
-        auto packet = core.BuildInputPacket(peer, core.LocalFrameForCapture(latestCapture_),
-                                           ++sentSequence_[peer], receivedSequence_[peer]);
-        const auto last = core.LastSimulatedFrame();
-        packet.senderFrame = last == INVALID_FRAME ? 0 : last + 1;
-        if (peerFrame_[peer] != INVALID_FRAME)
-        {
-            const auto difference = std::int64_t(packet.senderFrame) - peerFrame_[peer];
-            packet.frameAdvantage = static_cast<std::int16_t>(
-                std::max<std::int64_t>(-32768, std::min<std::int64_t>(32767, difference)));
-        }
+        const auto packet = BuildInputs(core, peer);
         if (!EncodeInputPacket(packet, &outgoing_)) return Fail(Failure::InvalidCapture);
         if (!inputBackpressured && transport_.SendTo(peer, outgoing_.data(), outgoing_.size())) ++sent_;
 
@@ -274,15 +285,7 @@ bool SessionChannel::FlushRetirementFence(const RollbackCore &core,
     for (std::uint8_t peer = 0; peer < session_.playerCount; ++peer)
     {
         if (peer == session_.localPlayer) continue;
-        auto packet = core.BuildInputPacket(peer, core.LocalFrameForCapture(latestCapture_),
-                                           ++sentSequence_[peer], receivedSequence_[peer]);
-        packet.senderFrame = terminalFrame + 1;
-        if (peerFrame_[peer] != INVALID_FRAME)
-        {
-            const auto difference = std::int64_t(packet.senderFrame) - peerFrame_[peer];
-            packet.frameAdvantage = static_cast<std::int16_t>(
-                std::max<std::int64_t>(-32768, std::min<std::int64_t>(32767, difference)));
-        }
+        const auto packet = BuildInputs(core, peer);
         if (!EncodeInputPacket(packet, &outgoing_)) return Fail(Failure::InvalidCapture);
         if (transport_.SendRepairTo(peer, outgoing_.data(), outgoing_.size()))
         {
