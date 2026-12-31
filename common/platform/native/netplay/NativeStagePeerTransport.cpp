@@ -59,13 +59,18 @@ NativeStagePeerTransport::NativeStagePeerTransport(std::string tag, RoomCapabili
 NativeStagePeerTransport::~NativeStagePeerTransport(){Close();}
 
 bool NativeStagePeerTransport::Connect(const char* relay,std::uint8_t seat,std::uint8_t count,bool stageHistory){
+    return Connect(relay,seat,count,stageHistory,capabilities_);
+}
+
+bool NativeStagePeerTransport::Connect(const char* relay,std::uint8_t seat,std::uint8_t count,bool stageHistory,
+                                       RoomCapabilities capabilities){
     Close();
     if(!validUrl(relay)||count<2||count>3||seat>=count)return false;
     const auto player=std::to_string(seat),players=std::to_string(count);
     url_=withQuery(relay,{{"signal",{}},{"spectator",{}},{"player",player},{"players",players}});
     history_=stageHistory&&seat==0;
     try{
-        peer_.Connect(withQuery(url_,{{"signal","1"}}),tag_,seat,count,false,{},capabilities_);
+        peer_.Connect(withQuery(url_,{{"signal","1"}}),tag_,seat,count,false,{},capabilities);
         if(history_)OpenSocket();
         return true;
     }catch(const std::exception& e){
