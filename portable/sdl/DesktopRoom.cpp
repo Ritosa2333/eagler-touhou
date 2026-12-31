@@ -152,6 +152,8 @@ void DesktopRoom::pump_lobby(){
     if(!lobby)return;
     auto& network=th12::multiplayer::session.network;
     lobby->Pump(phase==Phase::Playing&&network.CanStart());
+    // A replacement route can close the start gate while the room still waits.
+    eagler::overlay::SetWaitingForPeer(phase==Phase::Playing&&network.WaitingForConfirmedInput());
     const auto now=SDL_GetTicks();
     if(phase!=Phase::Playing||!viewer.empty()||now<next_link_sample)return;
     next_link_sample=now+500;
@@ -194,7 +196,8 @@ void DesktopRoom::advance(Game& game){
             if(!session.loadReplay(std::move(replay))){return_title(game,session.error());return;}
         }else{
             const bool configured=session.configure(words.data(),word_count);
-            const bool connected=configured&&(viewer.empty()?network.Connect(relay.c_str()):network.ConnectSpectator(relay.c_str(),viewer.c_str()));
+            const bool connected=configured&&(viewer.empty()?network.Connect(relay.c_str(),lobby!=nullptr):
+                network.ConnectSpectator(relay.c_str(),viewer.c_str()));
             if(!connected||!session.start()){return_title(game,session.error());return;}
         }
         game.multiplayer_start(replaying()||!viewer.empty(),viewer.empty()?int(setup.local_player):-1,visible);
