@@ -3,7 +3,7 @@ import {TH128_COOP_FRAME_LIMIT} from './coop-rules.mjs';
 // Ordered control channel; rows inside the pause are never sampled, written to Replay or sent to viewers.
 // All seats stop at max(already simulated cursor), then publish only real missing inputs to reach it.
 export const PAUSE_WIRE='th128-coop-pause/1';
-export function createCoopPause({players,seat,epoch,key,send,position,confirmed}){
+export function createCoopPause({players,seat,epoch,key,send,position,confirmed,waitForPeers=false}){
  let serial=0,active=null,queued=new Map();
  const emit=(phase,frame)=>send({schema:PAUSE_WIRE,key,epoch,seat,serial:active.id,phase,frame});
  function begin(){if(active)return;const f=position();active={id:serial+1,target:null,offers:new Map([[seat,f]]),arrivals:new Map(),resumes:new Set(),wantResume:false,since:performance.now()};emit('stop',f);}
@@ -14,7 +14,7 @@ export function createCoopPause({players,seat,epoch,key,send,position,confirmed}
     else{if(a.arrivals.get(from)!==msg.frame)throw Error('Unexpected pause release');a.wantResume=true;a.resumes.add(from);}}
  }
  function progress(){const a=active;if(!a)return;
-  if(!paused()&&performance.now()-a.since>30000)throw Error('Co-op pause frontier timed out');
+  if(!waitForPeers&&!paused()&&performance.now()-a.since>30000)throw Error('Co-op pause frontier timed out');
   if(a.offers.size===players&&a.target===null){a.target=Math.max(...a.offers.values());if(a.target-Math.min(...a.offers.values())>60)throw Error('Pause outside co-op frame window');}
   if(a.target===null)return;
   for(const f of a.arrivals.values())if(f!==a.target)throw Error('Co-op pause confirmed a different frame');
