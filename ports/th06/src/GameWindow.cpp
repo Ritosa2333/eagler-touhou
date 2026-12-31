@@ -2,6 +2,7 @@
 #include <eagler/presentation/FrameDeadline.hpp>
 #include <eagler/presentation/SdlFrameClock.hpp>
 #include "GameWindow.hpp"
+#include "Controller.hpp"
 #include "AnmManager.hpp"
 #include "EaglerOptions.hpp"
 #include "FileSystem.hpp"
@@ -201,6 +202,9 @@ RenderResult GameWindow::Render()
         {
             res = Netplay::Th06LanStageProbe::RunCalcChain();
             lastSimulationTickAdvanced = Netplay::Th06LanStageProbe::LastTickAdvanced();
+#ifdef EAGLER_CALLBACK_HOST
+            Controller::FinishRoomTick(lastSimulationTickAdvanced);
+#endif
         }
         else
         {
