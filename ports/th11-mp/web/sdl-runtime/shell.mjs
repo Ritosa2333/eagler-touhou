@@ -286,10 +286,10 @@ function cancelTouchInput(){
  // the accepted fire toggle and serials. Neutralization creates no action.
  if(!delivered&&initializedReady&&core)core.sdl_touch_cancel();
 }
-function invalidateTouches(terminal=false){
+function invalidateTouches(terminal=false,reason){
  ++touchLifetime;launchSettled=false;if(terminal)touchRetired=true;cancelTouchInput();
  if(terminal&&previewFrame){
-  previewFrame.reject(new SupersededTouchCommand('Room preview was superseded'));
+  previewFrame.reject(reason??new SupersededTouchCommand('Room preview was superseded'));
   previewFrame=null;
  }
 }
@@ -298,11 +298,12 @@ function acceptsTouch(){
  return touchReady()&&!core.eagler_touch_configured?.();
 }
 function assertTouchLifetime(value){
+ if(display.lost)display.requireCurrent();
  if(!ownsTouchDocument()){if(!touchRetired)invalidateTouches(true);}
  if(value!==touchLifetime||touchRetired||stopping)throw new SupersededTouchCommand('Runtime launch was superseded');
 }
 const cancelTouches=bindOutsideTouches(document,canvas,()=>touchReady()?core:null,acceptsTouch);
-const error=reason=>{invalidateTouches(true);const message=runtimeErrorText(reason);if(multiplayerRuntime){window.__eaglerNetplayFailed=true;window.__eaglerNetplayError=message;}else{const node=$('#error');if(node)node.textContent=message;}emit('error',{message,error:message});console.error(reason);};
+const error=reason=>{invalidateTouches(true,reason);const message=runtimeErrorText(reason);if(multiplayerRuntime){window.__eaglerNetplayFailed=true;window.__eaglerNetplayError=message;}else{const node=$('#error');if(node)node.textContent=message;}emit('error',{message,error:message});console.error(reason);};
 const u32=(ptr,count)=>new Int32Array(Module.HEAPU8.buffer,ptr,count);
 export const temporarySaveVersion=1;
 const storage=createSaveMount(()=>Module,{query,game,epoch,host:parent});
@@ -348,7 +349,7 @@ function apply(){Module.eaglerOptions=options;core.th11_always_hitbox(+(options.
 let thpracKeyboardBits=0;
 function thpracKey(code,down){const bit=code==='Backspace'?1:code==='Tab'?1<<8:code==='F12'?1<<9:code==='KeyU'?1<<10:/^F[1-7]$/.test(code)?1<<Number(code.slice(1)):0;if(!bit||!options.thpracEnabled)return false;if(down)thpracKeyboardBits|=bit;else thpracKeyboardBits&=~bit;(Module.eaglerControls??={}).thpracKeyboardBits=thpracKeyboardBits;return true;}
 function clearPracticeKeys(){thpracKeyboardBits=0;if(Module)(Module.eaglerControls??={}).thpracKeyboardBits=0;}
-function runtimeInputActive(){return (launched||roomPreview&&options.netplayMode!=='lan')&&!document.hidden&&!stopping;}
+function runtimeInputActive(){return !display.lost&&(launched||roomPreview&&options.netplayMode!=='lan')&&!document.hidden&&!stopping;}
 const keyboard=createBrowserKeyboard({hostContext:{protocol,game,epoch,origin:location.origin,ready:()=>runtimeInputActive()&&(!options.netplaySpectator||globalThis.__eaglerSpectatorMenu===true),reset:clearKeyboard,},
  accept:code=>!!scanCodes[code],
  send(code,down){if(!core||(multiplayerRuntime&&!roomPreview&&!multiplayer?.acceptInput()))return;if(thpracKey(code,down))return;core.th11_key(scanCodes[code],+down);},
@@ -448,6 +449,8 @@ function dispatchInput(m){switch(m.command){
 }}
 async function command(m,receivedTouchLifetime=touchLifetime){
  storage.checkCommand(m.command);
+ // Checking an uninitialized canvas would create a context before SDL.
+ if((display.lost||titleInitialized)&&['launch','prepare-room','return-room','playback','spectator-playback'].includes(m.command))display.requireCurrent();
  if(dispatchInput(m))return {};
  switch(m.command){
  case 'configure':if(launched)throw Error('不能配置正在运行的游戏');language=m.language==='lang_zh-hans'?'chs':'jp';options=normalizeOptions(m.options);if(multiplayerRuntime){if(options.netplayMode==='lan'||options.replayViewer)multiplayer.validateOptions(options);}else if(options.netplayMode==='lan'||options.netplaySpectator)throw Error('此 Runtime 不支持多人游戏');music=m.music!=='none';musicMode=m.music;await installResources(m.sharedResources);await installResources(m.runtimeResources);await installResources(m.resources);if(m.runtimePack)await installRuntimePack(m.runtimePack);apply();return {};
@@ -514,7 +517,15 @@ window.addEventListener('pageshow',event=>{resetHealth();
  if(event.persisted)touchPageSuspended=false;
  if(!touchPageSuspended&&core&&launched&&!document.hidden)void resumeForegroundAudio(true);
 });
-const display=bindWebGLPresentation(canvas,'图形环境已失效，请退出后重新开始。',message=>{clearKeyboard();core?.sdl_loop_pause(1);error(message);});
+const display=bindWebGLPresentation(canvas,'图形环境已失效，请退出后重新开始。',message=>{
+ clearKeyboard();
+ if(localReplay.active)localReplay.close();
+ spectatorPlayback.stop();
+ // A network pause keeps pumping the session. The old GPU resources are gone.
+ core?.sdl_loop_pause(1);core?.th11_loop_stop();
+ // The native title swap may already have rejected the preview and reported why.
+ if(!touchRetired)error(message);
+});
 for(const name of ['pointerdown','keydown'])window.addEventListener(name,()=>{if(Module?.SDL3?.audioContext?.state!=='running')void resumeForegroundAudio(true);},{capture:true});
 for(const name of ['keydown','keyup'])window.addEventListener(name,event=>{
  if(!core||!runtimeInputActive()||roomHud?.ownsKey(event))return;
@@ -545,14 +556,11 @@ const initialized=(async()=>{
  await mountData();
  if(multiplayerRuntime)multiplayer=createMultiplayerRuntime({Module,core,getOptions:()=>options,getLanguage:()=>language,manifest:runtimeManifest,emit,onError:error,onExit:stop,sync,canvas});
  Module.onGameFrame=(ok,ms,count,swapped)=>{
+  if(display.lost)return;
   // In older modules a zero-tick callback can be an idle network poll.
   const presented=ok&&display.confirmed(swapped??(count>0));
   if(roomPreview){
-   if(!ok){
-    const reason=Error(coreError());
-    previewFrame?.reject(reason);previewFrame=null;
-    error(reason);return;
-   }
+   if(!ok){error(Error(coreError()));return;}
    if(presented&&previewFrame){previewFrame.resolve({presented:true});previewFrame=null;}
    return;
   }

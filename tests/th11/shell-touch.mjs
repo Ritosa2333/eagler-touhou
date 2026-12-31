@@ -131,7 +131,7 @@ async function harness({multiplayer=true,holdInitialization=false,holdData=false
   };
   const ack=request=>acknowledgments.find(message=>message.request===request);
   const request=async fields=>{const id=send(fields);await until(()=>ack(id),'ACK '+fields.command);assert.equal(ack(id).ok,true,ack(id).error);return ack(id);};
-  return {core,Module,native,calls,errors,notifications,document,window,frame,parent,send,ack,request,
+  return {core,Module,native,calls,errors,notifications,canvas,document,window,frame,parent,send,ack,request,
     releaseInitialization:initialization.release,releaseData:data.release,
     async ready(){initialization.release();data.release();await until(()=>notifications.some(message=>message.event==='ready')||errors.length,'shell ready');assert.deepEqual(errors,[]);},
     async start(extra={}){
@@ -375,6 +375,69 @@ test('a failed TH11 title presentation rejects the preview instead of announcing
     await until(()=>h.ack(retry),'retired preview');
     assert.equal(h.ack(retry).ok,false);
   }
+});
+
+test('TH11 keeps the graphics error when the loading image fails before the title starts',async()=>{
+  const h=await harness();
+  await h.ready();
+  h.core.th11_prepare_loading=()=>{
+    h.canvas.dispatchEvent({type:'webglcontextlost',preventDefault(){}});
+    return 1;
+  };
+  const preview=h.send({command:'prepare-room'});
+  await until(()=>h.ack(preview),'loading failure');
+  assert.match(h.ack(preview).error,/图形环境/);
+  assert.equal(h.native.starts,0);
+  assert.equal(h.notifications.filter(m=>m.event==='error').length,1);
+});
+
+for (const nativeFirst of [true,false]) {
+  test('TH11 title loss settles the preview once, native failure first='+nativeFirst,async()=>{
+    const h=await harness();
+    await h.ready();
+    const preview=h.send({command:'prepare-room'});
+    await until(()=>h.native.starts===1,'preview before context loss');
+    h.Module.HEAPU8.set(new TextEncoder().encode('WebGL context lost'),128);
+    h.core.th11_error=()=>128;
+    const failed=()=>h.Module.onGameFrame(false,1,1,0);
+    if(nativeFirst)failed();
+    h.canvas.dispatchEvent({type:'webglcontextlost',preventDefault(){}});
+    if(!nativeFirst)failed();
+    await until(()=>h.ack(preview),'rejected title');
+    const reason=nativeFirst?/WebGL context lost/:/图形环境/;
+    assert.equal(h.ack(preview).ok,false);
+    assert.match(h.ack(preview).error,reason);
+    assert.equal(h.ack(preview).presented,undefined);
+    const errors=h.notifications.filter(m=>m.event==='error');
+    assert.equal(errors.length,1);
+    assert.match(errors[0].message,reason);
+    assert.equal(h.window.__eaglerNetplayError,errors[0].message);
+    assert.equal(h.notifications.some(m=>m.event==='first-frame'),false);
+    await h.request({command:'sync'});
+  });
+}
+
+test('TH11 cannot restart a lost display when returning to the room title',async()=>{
+  const h=await harness();
+  let lost=false;
+  h.canvas.getContext=()=>({isContextLost:()=>lost});
+  await h.start();
+  lost=true;
+  const pending=h.send({command:'return-room'});
+  await until(()=>h.ack(pending),'return before loss notification');
+  assert.match(h.ack(pending).error,/图形环境/);
+  h.canvas.dispatchEvent({type:'webglcontextlost',preventDefault(){}});
+  lost=false;
+  h.canvas.dispatchEvent({type:'webglcontextrestored'});
+  assert.ok(count(h,'stop')>0);
+  for(const command of ['return-room','prepare-room','launch','playback','spectator-playback']){
+    const retry=h.send({command});
+    await until(()=>h.ack(retry),'rejected '+command);
+    assert.equal(h.ack(retry).ok,false);
+    assert.match(h.ack(retry).error,/图形环境/);
+  }
+  assert.equal(h.native.starts,1);
+  await h.request({command:'sync'});
 });
 
 for (const port of ['th11','th11-mp']) {
