@@ -1070,7 +1070,7 @@
   "diagnostics_audioUnderruns": "欠载{count}",
   "touch_layoutControlMissing": "触控布局缺少 {name}",
   "startup_failed": "启动失败",
-  "runtime_firstFrameLate": "运行组件已启动，但 12 秒内没有出现首帧",
+  "runtime_firstFrameLate": "未能确认游戏已显示首帧",
   "runtime_firstFrameDiagnostic": "游戏运行组件已经就绪并进入启动阶段，但 12 秒内没有收到首帧回执。\n这已经越过游戏资源、语言包、字体和音乐等下载阶段，优先检查浏览器 WebGL/WASM、图形驱动、内存或运行组件异常，而不是继续把它归类为 CDN 下载失败。\n\n{diagnostic}",
   "runtime_firstFrameContext": "{game} / 首帧",
   "runtime_offlineFsUnavailable": "离线运行组件的文件系统不可访问",

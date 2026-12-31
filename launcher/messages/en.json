@@ -1070,7 +1070,7 @@
   "diagnostics_audioUnderruns": "underruns {count}",
   "touch_layoutControlMissing": "Touch layout is missing {name}",
   "startup_failed": "Startup failed",
-  "runtime_firstFrameLate": "Runtime started, but no first frame appeared within 12 seconds",
+  "runtime_firstFrameLate": "Could not confirm that the game displayed its first frame",
   "runtime_firstFrameDiagnostic": "The game Runtime is ready and has entered its launch phase, but no first-frame acknowledgement arrived within 12 seconds.\nGame resources, language packs, fonts, and music have already passed their download stages; check browser WebGL/WASM, graphics drivers, memory, or Runtime failures instead of treating this as another CDN download problem.\n\n{diagnostic}",
   "runtime_firstFrameContext": "{game} / first frame",
   "runtime_offlineFsUnavailable": "The offline Runtime filesystem is unavailable",

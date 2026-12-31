@@ -1070,7 +1070,7 @@
   "diagnostics_audioUnderruns": "音切れ {count}",
   "touch_layoutControlMissing": "タッチ配置に{name}がありません",
   "startup_failed": "起動に失敗しました",
-  "runtime_firstFrameLate": "ランタイムは起動しましたが、12秒以内に最初のフレームが表示されませんでした",
+  "runtime_firstFrameLate": "最初のフレームの表示を確認できませんでした",
   "runtime_firstFrameDiagnostic": "ランタイムの起動処理は始まっていますが、12秒以内に最初のフレームの通知を受信できませんでした。\nゲームリソース・言語パック・フォント・音楽のダウンロードは完了しています。CDNの再ダウンロードではなく、ブラウザーのWebGL／WASM、描画ドライバー、メモリー、ランタイムの問題を確認してください。\n\n{diagnostic}",
   "runtime_firstFrameContext": "{game}／最初のフレーム",
   "runtime_offlineFsUnavailable": "オフラインランタイムのファイルシステムを利用できません",

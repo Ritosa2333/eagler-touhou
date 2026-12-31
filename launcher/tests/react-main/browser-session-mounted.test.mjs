@@ -6917,7 +6917,10 @@ for(const game of spectatorGames)for(const action of ['leave spectator','take se
  assert.equal(session.getRuntime().getSnapshot().epoch,epoch);assert.equal(f.native.document,nativeDocument);assert.equal(f.navigations.length,navigations);assert.equal(f.dataReads.length,reads);
 });
 
-for(const failure of ['first frame','gameplay path','early gameplay path','native error during path'])test(`actual BrowserLauncher: room ${failure} failure preserves the acknowledged native game`,async()=>{
+for (const [failure, locale] of [
+  ['first frame', 'zh-CN'], ['first frame', 'en'], ['first frame', 'ja'],
+  ['gameplay path'], ['early gameplay path'], ['native error during path'],
+]) test(`actual BrowserLauncher: room ${failure} failure preserves the acknowledged native game${locale ? ' in ' + locale : ''}`,async()=>{
  const timers=capturePreparationTimers();
  try{
   const host=developmentAcquisitionHost(['th09']);host.shared.netplayRelay='wss://relay.invalid/socket';
@@ -6925,6 +6928,7 @@ for(const failure of ['first frame','gameplay path','early gameplay path','nativ
    storage.values.set(api.gamePreferenceStorageKey('th09mp'),JSON.stringify({music:'none',options:{thpracEnabled:false}}));
   }});
   const session=api.getTestSession();await until(()=>session.room.service.getSnapshot().preparation?.status==='ready','room native menu prepared',15_000);
+  if (locale) await React.act(async () => session.setLocale(locale));
   const socket=f.sockets[0],localId=new URL(socket.url).searchParams.get('lobby');
   const room={code:'1234',playerCount:2,difficulty:1,phase:'running',inputDelay:0,adonisMode:0,predictionLimit:8,startSerial:2,
    seats:[{clientId:localId,name:'A',loadout:0,ready:true},{clientId:'peer',name:'B',loadout:1,ready:true}],spectators:[]};
@@ -6948,6 +6952,13 @@ for(const failure of ['first frame','gameplay path','early gameplay path','nativ
   });
   await until(()=>session.startupError.getSnapshot().open,'room reports the failed wait');
   const reason=node('#playerStatus').textContent;
+  if (failure === 'first frame') {
+    const message = api.translate(locale, 'runtime.firstFrameLate');
+    assert.equal(node('#startupError').hidden, false);
+    assert.ok(node('#startupErrorText').textContent.includes(message));
+    assert.equal(reason, message);
+    assert.doesNotMatch(message, /\d+\s*(?:秒|seconds?)/i, 'the same message covers different waits and unconfirmed presentations');
+  }
   if(failure==='native error during path')assert.equal(reason,'fixture renderer stopped');
   if(failure==='early gameplay path')assert.equal(reason,'fixture gameplay path failed');
   await React.act(async()=>f.native.emit('first-frame'));
