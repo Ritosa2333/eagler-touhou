@@ -612,7 +612,7 @@ void ThpracUi::render(Application& app) {
         }
     }
     ImGui::Render();
-    app.graphics.backend.render_imgui(ImGui::GetDrawData(), GraphicsDevice::screen);
+    app.graphics->backend.render_imgui(ImGui::GetDrawData(), GraphicsDevice::screen);
     const bool input_open = selection_open || advanced || mobile::captures_advanced(false);
     if (input_open != previous_open || selection_open != previous_practice) {
         previous_open = input_open;

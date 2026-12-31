@@ -1,5 +1,6 @@
 // th16 ItemManager——道具池、生成、每帧运动 / 吸引 / 拾取结算（锚点见 Item.hpp 头注释）。
 #include "Item.hpp"
+#include <eagler/gameplay/CooperativeRules.hpp>
 #include <eagler/netplay/RollbackJournal.hpp>
 
 #include "AnmManager.hpp"
@@ -97,6 +98,7 @@ Item* ItemManager::pop_front(Item*& head) {
     }
     head = it->next;
     it->next = nullptr;
+    it->recipient = it->life_donor = -1;
     occupied[it->index / 32] |= 1u << (it->index % 32);
     return it;
 }
@@ -220,9 +222,12 @@ void ItemManager::update(float gs) {
     };
     Collector collectors[GameGlobals::kMaxPlayers];
     int count = 0;
+    bool team_above_line = false;
     globals->for_each_player(primary, [&](Player& pilot, int seat) {
         if (pilot.state == Player::kRespawnWait || pilot.state == Player::kDying) return;
-        collectors[count++] = {&pilot, seat, pilot.pos.y < float(point_line(globals->stock(seat).shot))};
+        const bool above = pilot.pos.y < float(point_line(globals->stock(seat).shot));
+        collectors[count++] = {&pilot, seat, above};
+        team_above_line |= above;
     });
     const bool player_can_collect = count != 0;
 
@@ -235,14 +240,30 @@ void ItemManager::update(float gs) {
             continue;   // 出现当帧不推进 VM / 计时
         }
 
+        const bool resource = globals->player_count > 1 && (it.type == kItemPower || it.type == kItemBigPower ||
+                              it.type == kItemFullPower || it.type == kItemSeason);
+        auto distance2 = [&](int j) {
+            const Vec3& pos = collectors[j].pilot->pos;
+            const float dx = pos.x - it.pos.x, dy = pos.y - it.pos.y;
+            return dx * dx + dy * dy;
+        };
         int best = 0;
-        if (count > 1) {
+        if (it.recipient >= 0) {
+            while (best < count && collectors[best].seat != it.recipient) ++best;
+            if (best == count) {
+                if (it.life_donor >= 0) { release(it); continue; }
+                it.recipient = -1;
+                it.state = 1;
+                it.velocity = {};
+                best = 0;
+            }
+        }
+        if (count > 1 && it.recipient < 0) {
             int priority = -1;
             float distance = 0;
             for (int j = 0; j < count; ++j) {
                 const Player& pilot = *collectors[j].pilot;
-                const float dx = pilot.pos.x - it.pos.x, dy = pilot.pos.y - it.pos.y;
-                const float squared = dx * dx + dy * dy;
+                const float squared = distance2(j);
                 const bool contact = in_rect(it.pos, pilot.item_rect_min, pilot.item_rect_max);
                 const int rank = contact ? 2 : collectors[j].above_line ? 1 : 0;
                 if (rank > priority || (rank == priority && squared < distance)) {
@@ -253,7 +274,25 @@ void ItemManager::update(float gs) {
             }
         }
         player = player_can_collect ? collectors[best].pilot : primary;
-        const bool above_line = player_can_collect && collectors[best].above_line;
+        const bool above_line = player_can_collect && (resource ? team_above_line : collectors[best].above_line);
+        auto assign_resource = [&](bool automatic) {
+            if (!resource || !player_can_collect) return false;
+            auto needs = [&](int j) {
+                const auto& stock = globals->stock(collectors[j].seat);
+                return it.type == kItemSeason ? stock.season_gauge < stock.season_gauge_max
+                                              : stock.power < stock.power_max;
+            };
+            const int previous = best;
+            if (count > 1 && ((automatic && it.recipient < 0) || !needs(best))) {
+                const int target = eagler::cooperative::NearestPowerRecipient(count,
+                    [&](int j) { return automatic || needs(j); }, needs, distance2);
+                if (target >= 0) best = target;
+            }
+            it.recipient = collectors[best].seat;
+            player = collectors[best].pilot;
+            return previous != best;
+        };
+        if (it.state == 4 || it.state == 5) assign_resource(true);
         const float attract_base = player->sht.graze;
         enum Flow { kSkip, kCollide, kFalling, kAttract };
         Flow flow = kCollide;
@@ -384,7 +423,8 @@ void ItemManager::update(float gs) {
         }
         if (flow == kAttract) {
             // LAB_0042fbc1 / LAB_0042fbd0：从状态 1/2/5 转入吸引：重置吸引初速、状态 4，并立即走一步
-            it.attract_speed = attract_base;
+            assign_resource(true);
+            it.attract_speed = player->sht.graze;
             it.state = 4;
             attract_step();
             if (player->state == Player::kDying) { it.state = 1; it.velocity.x = 0; it.velocity.y = 0; }
@@ -394,7 +434,11 @@ void ItemManager::update(float gs) {
 
         // LAB_0042fd1d：拾取 / 吸引圈判定
         if (globals->player_count > 1 ? player_can_collect : player->state != Player::kRespawnWait) {
-            if (in_rect(it.pos, player->item_rect_min, player->item_rect_max)) {
+            const bool contact = in_rect(it.pos, player->item_rect_min, player->item_rect_max);
+            if (contact && assign_resource(false)) {
+                it.state = 4;
+                it.attract_speed = player->sht.graze;
+            } else if (contact) {
                 PilotScope scope(*globals, player_can_collect ? collectors[best].seat : 0);
                 collect(it);
                 play_sfx(0x25, it.pos.x);
@@ -406,8 +450,9 @@ void ItemManager::update(float gs) {
                 const bool inside = focused ? in_rect(it.pos, player->graze_rect_min, player->graze_rect_max)
                                                : in_rect(it.pos, player->item_rect2_min, player->item_rect2_max);
                 if (inside && !is_season_value(it.type)) {
+                    assign_resource(false);
                     it.state = 5;
-                    it.attract_speed = attract_base / 3.0f;
+                    it.attract_speed = player->sht.graze / 3.0f;
                 }
             }
         }
@@ -465,9 +510,10 @@ void ItemManager::collect_power(Item& it) {
     const i32 line = point_line(globals->shot);
     i32 value;
     if (globals->power < globals->power_max) {
-        globals->power = globals->power + 1;
+        const i32 previous = globals->power;
+        globals->power += globals->player_count;
         if (globals->power > globals->power_max) { globals->power = globals->power_max; notify_full_power(); }
-        if ((globals->power - 1) / globals->power_per_level != globals->power / globals->power_per_level) {
+        if (previous / globals->power_per_level != globals->power / globals->power_per_level) {
             player->setup_options(*animations, *globals);
             popup(it.pos, -1, 0xffffff40u);
             play_sfx(0xd, it.pos.x);
@@ -590,10 +636,14 @@ void ItemManager::collect(Item& it) {
     case kItemPoint: collect_point(it); break;
     case kItemBigPower: collect_big_power(it); break;
     case kItemLife:
-        if (globals->extend_players()) {
-            if (gui != nullptr) gui->celebrate_extend();
-            else play_sfx(0x11);
-        }
+        if (it.life_donor >= 0) {
+            auto& donor = globals->stock(it.life_donor);
+            if (globals->lives >= 8 || donor.eliminated || donor.lives <= 0) break;
+            --donor.lives;
+            ++globals->lives;
+        } else if (!globals->extend_players()) break;
+        if (gui != nullptr) gui->celebrate_extend();
+        else play_sfx(0x11);
         break;
     case kItemBombFragment:
     case kItemBomb: collect_bomb(it.type == kItemBombFragment); break;

@@ -20,6 +20,7 @@ public:
     bool step(GameSession& session, bool catch_up = false);
     std::array<u32, 4> timing() const { return {replay_end ? replay_end : next_frame, next_commit, corrections, resimulated}; }
     void after_step(GameSession& session, u64 now);
+    bool pipeline_dialogue(const GameSession& session) const;
     bool needs_input(const GameSession& session, u64 now_us, InputTiming timing) const;
     bool send_input(const GameSession& session, u64 now_us);
     // 本地已发送该帧输入，等包期间保留这一逻辑步。握手和旁观不触发追帧。
@@ -52,6 +53,7 @@ private:
     u32 next_frame = 0;
     u32 next_capture = 0;
     u64 pump_ms = 0;
+    u32 refresh_intervals = 1;
     u64 touch_wait_until = 0;
     u32 touch_wait_frame = Netplay::INVALID_FRAME;
     struct Pending {

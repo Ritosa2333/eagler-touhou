@@ -1,5 +1,6 @@
 #include "GameSession.hpp"
 #include "GameConfig.hpp"
+#include <eagler/gameplay/CooperativeRules.hpp>
 
 #include <algorithm>
 #include <cstdio>
@@ -396,6 +397,19 @@ bool GameSession::begin_boot(bool high_resolution_ascii) {
     return true;
 }
 
+bool GameSession::prepare_room_title() {
+    supervisor.config_flags |= Supervisor::kSkipBootFlags;
+    globals.title_origin = 1;
+    if (!logic_step()) return false;
+    title.room_preview = true;
+    for (int i = 0; i < 60; ++i) {
+        if (!logic_step()) return false;
+        if (title.screen == TitleScene::kMainMenu && title.sub == 2) return true;
+    }
+    failure = "Room title did not become interactive";
+    return false;
+}
+
 void GameSession::enable_ascii_chains() {
     chains.enable(ascii_update_chain_);
     for (ChainEntry* entry : ascii_draw_chains_) chains.enable(entry);
@@ -507,7 +521,6 @@ void GameSession::sample_input() {
 }
 
 bool GameSession::load_config() {
-    // 0x43c050：读 <游戏目录>/th16.cfg → 校验（失败整块回默认）→ 无论如何回写一份
     bool valid = false;
     std::ifstream in;
     if (!config_path.empty()) in.open(config_path, std::ios::binary);
@@ -516,12 +529,13 @@ bool GameSession::load_config() {
         in.close();
         valid = config::decode(globals, bytes.data(), u32(bytes.size()));
     } else {
-        // 多人对局和多人录像不读写单人配置，也需要默认的按键和音量。
         config::reset(globals);
     }
     music.volume = globals.bgm_volume;
     sound.master_volume = globals.se_volume;
+#if !TH16_MULTIPLAYER
     if (!config_path.empty()) save_config();
+#endif
     return valid;
 }
 
@@ -645,7 +659,7 @@ bool GameSession::CoopStart::valid() const {
     return true;
 }
 
-bool GameSession::start_coop(const CoopStart& start, bool high_resolution_ascii) {
+bool GameSession::start_coop(const CoopStart& start, bool high_resolution_ascii, bool preload_story) {
     if (!start.valid()) return false;
     globals.player_count = start.count;
     globals.challenge = start.challenge;
@@ -666,7 +680,7 @@ bool GameSession::start_coop(const CoopStart& start, bool high_resolution_ascii)
     enable_ascii_chains();
     supervisor.current = supervisor.requested = SceneId::Game;
     if (!enter_game(0)) return false;
-    return !on_loaded || globals.stage != 1 || preload_story_animations();
+    return !preload_story || !on_loaded || globals.stage != 1 || preload_story_animations();
 }
 
 bool GameSession::preload_story_animations() {
@@ -856,6 +870,73 @@ bool GameSession::load_pilot(int seat) {
     return true;
 }
 
+void GameSession::update_transfers() {
+    using namespace eagler::cooperative;
+    for (int seat = 0; seat < globals.player_count; ++seat) {
+        Player& giver = game.pilot(seat);
+        PilotScope selected(globals, seat);
+        if (globals.eliminated || giver.state != Player::kNormal ||
+            (game.flags & (GameManager::kEndMask | GameManager::kStageClear | GameManager::kStageTransition))) {
+            giver.life_taps = giver.power_taps = 0;
+            continue;
+        }
+        const auto& keys = pilot_input(seat);
+        auto nearby = [&](int other) {
+            const auto& pos = game.pilot(other).pos;
+            const float dx = pos.x - giver.pos.x, dy = pos.y - giver.pos.y;
+            return seat != other && dx * dx + dy * dy <= 20 * 20;
+        };
+        auto send = [&](ItemType kind, int target) {
+            Item* item = game.items->spawn(kind, giver.pos, 0, 0, 0);
+            if (!item) return false;
+            item->recipient = i8(target);
+            if (kind == kItemLife) item->life_donor = i8(seat);
+            item->state = 4;
+            item->attract_speed = game.pilot(target).sht.graze;
+            return true;
+        };
+
+        int life = -1;
+        if (!globals.challenge && globals.lives > 0 && !(keys.held & InputState::kShot)) {
+            for (int j = 0; j < globals.player_count; ++j) {
+                if (!nearby(j)) continue;
+                const auto& stock = globals.stock(j);
+                if (stock.eliminated) { life = j; break; }
+                if (game.pilot(j).state != Player::kNormal || stock.lives >= 8) continue;
+                if (life < 0 || stock.lives < globals.stock(life).lives) life = j;
+            }
+        }
+        if (AdvanceLifeTransfer(giver.life_taps, keys.pressed & InputState::kSlow, life >= 0)) {
+            if (globals.stock(life).eliminated) {
+                --globals.lives;
+                PilotScope rescued(globals, life);
+                globals.eliminated = false;
+                globals.lives = 0;
+                globals.power = globals.power_max / 2;
+                Player& pilot = game.pilot(life);
+                pilot.reset(animations, globals);
+                pilot.invincible.set(280);
+                game.gui.refresh_bombs_display(globals.bombs, globals.bomb_fragments);
+                game.gui.celebrate_extend();
+            } else send(kItemLife, life);
+        }
+
+        int power = -1;
+        if (globals.power >= 2 * globals.power_per_level && !giver.life_taps) {
+            power = LowestPower(globals.player_count, [&](int j) {
+                const auto& stock = globals.stock(j);
+                return nearby(j) && !stock.eliminated && game.pilot(j).state == Player::kNormal &&
+                       stock.power < stock.power_max;
+            }, [&](int j) { return globals.stock(j).power; }, [&](int j) { return globals.stock(j).power_per_level; });
+        }
+        if (AdvanceLifeTransfer(giver.power_taps, keys.pressed & InputState::kShot, power >= 0) &&
+            send(kItemBigPower, power)) {
+            globals.power -= globals.power_per_level;
+            giver.setup_options(animations, globals);
+        }
+    }
+}
+
 bool GameSession::register_player_chains() {
 
     // 0x447e20 / 0x447760：回放时以本关段头 +0x14 快照覆盖刚初始化的全局，再按回放槽号定模式（0x449190）；
@@ -959,18 +1040,11 @@ bool GameSession::register_player_chains() {
     }, 0x16, true);
     player_draw_chain_ = chains.create([this]() -> ChainResult {
         const int viewer = game.gui.viewer;
-        const Player* local = globals.player_count > 1 && viewer >= 0 && !globals.stock(viewer).eliminated
-            ? globals.pilots[viewer] : nullptr;
-        globals.for_each_player(&game.player, [&](Player& pilot, int) {
-            if (!local) return pilot.draw(renderer);
-            if (&pilot == local) return;
-            const float dx = pilot.pos.x - local->pos.x, dy = pilot.pos.y - local->pos.y;
-            const auto alpha = pilot.vm.color[3];
-            pilot.vm.color[3] = u8(alpha * (dx * dx + dy * dy < 2304.0f ? 72 : 160) / 255);
-            pilot.draw(renderer);
-            pilot.vm.color[3] = alpha;
+        globals.for_each_player(&game.player, [&](Player& pilot, int seat) {
+            if (seat != viewer) pilot.draw(renderer);
         });
-        if (local) game.pilot(viewer).draw(renderer);
+        if (viewer >= 0 && viewer < globals.player_count && !globals.stock(viewer).eliminated)
+            game.pilot(viewer).draw(renderer);
         return ChainResult::Continue;
     }, 0x1d, false);
     chains.enable(replay_record_chain_);
@@ -1297,6 +1371,7 @@ bool GameSession::enter_game(i32 replay_mode) {
                 game.items->dialogue = game.world.dialogue;
                 game.items->focus_held = (game_input.held & 0x8u) != 0;
                 sync_bomb_state();
+                if (globals.player_count > 1) update_transfers();
                 game.items->update(supervisor.game_speed);
             }
             return ChainResult::Continue;
@@ -2182,6 +2257,18 @@ bool GameSession::logic_step() {
 }
 
 void GameSession::draw_frame() {
+    renderer.pilot_opacity.fill(255);
+    const int viewer = game.gui.viewer;
+    if (game_live && globals.player_count > 1 && viewer >= 0 && viewer < globals.player_count &&
+        !globals.stock(viewer).eliminated) {
+        const auto& local = game.pilot(viewer).pos;
+        for (int seat = 0; seat < globals.player_count; ++seat) {
+            if (seat == viewer) continue;
+            const auto& pos = game.pilot(seat).pos;
+            const float dx = pos.x - local.x, dy = pos.y - local.y;
+            renderer.pilot_opacity[seat] = dx * dx + dy * dy < 2304.0f ? 72 : 160;
+        }
+    }
     // 0x459240 writes text textures during update, before this frame samples them.
     if (on_before_draw) on_before_draw();
     // 0x45a8a0：更新链之前出批并切 UI 相机；绘制前丢弃残批、雾缓存置未知后关雾；绘制后出批、解绑纹理

@@ -206,12 +206,19 @@ void Bomb::request_envelope_shake(i32 amplitude, i32 attack, i32 sustain, i32 de
     ctx.shake_requests.push_back({BombShakeRequest::kEnvelope, amplitude, attack, sustain, decay});
 }
 
+u32 Bomb::spawn_visual(i32 script, const Vec3& at) {
+    auto& player = *ctx.player;
+    auto* file = role == Role::Main ? player.anm : player.sub_anm;
+    return ctx.animations->spawn_effect(*file, script, -1, at, 0.0f, {player.vm.pilot.seat, PilotVisual::Bomb});
+}
+
 // 0x40e730(3, pos)，随后把爆点 VM 的混合模式位（flags_lo bit6..8）改为 0x20（加算）
 void Bomb::spawn_burst_particle(const Vec3& at) {
     if (ctx.effects == nullptr) return;
     const u32 handle = ctx.effects->spawn(3, at);
     if (handle == 0) return;
     if (AnmVm* vm = ctx.animations->find(ctx.effects->spawned_vm_id(handle))) {
+        vm->pilot = {ctx.player->vm.pilot.seat, PilotVisual::Bomb};
         vm->flags_lo = (vm->flags_lo & ~0x1c0u) | 0x20u;
     }
 }
@@ -233,7 +240,7 @@ void ReimuBomb::on_start() {
     mark_spellcard_bomb_use();
     ctx.enemies->counters[1] += 1;
     orbs.assign(8, Orb{});
-    secondary_vm = ctx.animations->spawn_effect(*player.anm, 0x17, -1, pos);
+    secondary_vm = spawn_visual(0x17, pos);
 }
 
 // 0x410de0
@@ -299,7 +306,7 @@ i32 ReimuBomb::on_update() {
 void ReimuBomb::init_orb(Orb& orb, i32 index) {
     Player& player = *ctx.player;
     orb.motion.velocity = player.pos;   // mode 2 的圆心
-    orb.vm = ctx.animations->spawn_effect(*player.anm, 0xf, -1, orb.motion.pos);
+    orb.vm = spawn_visual(0xf, orb.motion.pos);
     orb.active = 1;
     orb.timer.reset();
     orb.index = index;
@@ -421,8 +428,8 @@ void CirnoBomb::on_start() {
     pos = player.pos;
     angle = -kHalfPi;
     play_sfx(0x1e);
-    primary_vm = ctx.animations->spawn_effect(*player.anm, 10, -1, pos);
-    secondary_vm = ctx.animations->spawn_effect(*player.anm, 0xd, -1, pos);
+    primary_vm = spawn_visual(10, pos);
+    secondary_vm = spawn_visual(0xd, pos);
     mark_spellcard_bomb_use();
     grant_invincibility(0x78);
     ctx.enemies->counters[1] += 1;
@@ -484,12 +491,12 @@ void AyaBomb::on_start() {
     angle = player.velocity.x * 0.0078125f * 0.017453292f * 0.5f - kHalfPi;
     sweep_speed = player.velocity.x * 0.0078125f * 0.05f;
     play_sfx(0x1e);
-    primary_vm = ctx.animations->spawn_effect(*player.anm, 0xe, -1, pos);
+    primary_vm = spawn_visual(0xe, pos);
     if (AnmVm* wall = ctx.animations->find(primary_vm)) {
         wall->flags_lo |= 4u;
         wall->rotation.z = angle;
     }
-    secondary_vm = ctx.animations->spawn_effect(*player.anm, 0x13, -1, player_pos);
+    secondary_vm = spawn_visual(0x13, player_pos);
     mark_spellcard_bomb_use();
     grant_invincibility(0x78);
     ctx.enemies->counters[1] += 1;
@@ -535,12 +542,12 @@ void MarisaBomb::on_start() {
     pos = player.pos;
     angle = -kHalfPi;
     play_sfx(0x31);
-    primary_vm = ctx.animations->spawn_effect(*player.anm, 0x11, -1, pos);
+    primary_vm = spawn_visual(0x11, pos);
     mark_spellcard_bomb_use();
     grant_invincibility(0x78);
     ctx.enemies->counters[1] += 1;
     request_envelope_shake(3, 0x3c, 0xf0, 0x1e);
-    secondary_vm = ctx.animations->spawn_effect(*player.anm, 0x19, -1, pos);
+    secondary_vm = spawn_visual(0x19, pos);
     player.flags |= Player::kFlagNoShot;
 }
 
@@ -644,7 +651,7 @@ const SeasonReleaseProfile& SeasonRelease::profile_for_season(i32 season) {
 }
 
 u32 SeasonRelease::spawn_aura(i32 script, float radius, float radius2, i32 duration) {
-    u32 id = ctx.animations->spawn_effect(*ctx.player->sub_anm, script, -1, pos);
+    u32 id = spawn_visual(script, pos);
     AnmVm* vm = ctx.animations->find(id);
     if (vm == nullptr) return 0;
     vm->float_vars[0] = radius;

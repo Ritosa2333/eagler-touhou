@@ -144,6 +144,7 @@ public:
     u32 effect_vm = 0;            // +0x165b0（effect.anm 脚本 0x1b）
     Timer effect_timer;           // +0x165b4
     i32 focus = 0;                // +0x165c8
+    u8 life_taps = 0, power_taps = 0;
     Timer shot_timer;             // +0x165cc
     Timer shot_timer2;            // +0x165e0
     i32 option_count = 0;         // +0x165f4

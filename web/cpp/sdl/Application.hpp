@@ -14,6 +14,7 @@
 #endif
 #include "../../../portable/input/TouchController.hpp"
 
+#include <memory>
 #include <string>
 #include <vector>
 
@@ -29,7 +30,7 @@ public:
 #if TH_ENABLE_THPRAC
     ThpracUi practice;
 #endif
-    GraphicsDevice graphics;
+    std::unique_ptr<GraphicsDevice> graphics;
     AudioDevice audio;
     FontPainter fonts;
     GameSession session;

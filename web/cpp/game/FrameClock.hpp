@@ -26,6 +26,8 @@ struct FrameClock {
     u32 fast_samples = 0;
     bool high_refresh() const { return fast_samples != 0; }
 
+    u32 prediction_steps() const { return subframes > 1 ? subframes - 1 : subframes; }
+
     InputTiming input_timing() const {
         if (!subframes) return InputTiming::Idle;
         if (!high_refresh()) return InputTiming::Regular;

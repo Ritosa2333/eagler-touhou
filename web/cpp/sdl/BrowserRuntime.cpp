@@ -106,11 +106,15 @@ EMSCRIPTEN_KEEPALIVE const char* eagler_replay_inspect(const th16::u8* bytes, un
 }
 
 EMSCRIPTEN_KEEPALIVE int th16_mp_replay_load(const th16::u8* bytes, unsigned size, const unsigned* build, unsigned stage) {
-    if (app || running) return 0;
+    if (running || (app && !app->room.playing())) return 0;
     auto candidate = std::make_unique<th16::sdl::Application>();
     if (!candidate->room.load_replay(bytes, size, build, stage)) {
         last_error = candidate->room.error;
         return 0;
+    }
+    if (app) {
+        stop_loop();
+        candidate->graphics = std::move(app->graphics);
     }
     app = std::move(candidate);
     return 1;
@@ -130,19 +134,31 @@ EMSCRIPTEN_KEEPALIVE const unsigned* eagler_replay_state() {
 
 EMSCRIPTEN_KEEPALIVE int eagler_replay_step(unsigned render) {
     if (!app || !app->initialized || !app->room.playing()) return 0;
-    if (!app->room.step(app->session)) {
+    const bool show = render || app->room.frame() + 1 == app->room.replay.info().frameCount;
+    if (!app->room.step(app->session, !show)) {
         last_error = app->room.error.empty() ? app->session.failure : app->room.error;
         return 0;
     }
-    if (render) app->graphics.present();
+    if (show) app->graphics->present();
     ++app->frames;
-    last_error = app->graphics.error;
+    last_error = app->graphics->error;
     return last_error.empty();
 }
 
-EMSCRIPTEN_KEEPALIVE void eagler_replay_present() { if (app && app->room.playing()) app->graphics.present(); }
-EMSCRIPTEN_KEEPALIVE void eagler_replay_audio_pump() { if (app && app->room.playing()) app->audio.pump(); }
+EMSCRIPTEN_KEEPALIVE void eagler_replay_audio_pump() { if (app && app->room.playing()) app->audio.replay_step(); }
+EMSCRIPTEN_KEEPALIVE void eagler_replay_audio_sync() { if (app && app->room.playing()) app->audio.sync_replay_music(); }
 EMSCRIPTEN_KEEPALIVE const char* eagler_replay_error() { return last_error.c_str(); }
+
+EMSCRIPTEN_KEEPALIVE int th16_room_preview() {
+    if (!app || !app->initialized || running || app->room.configured()) return 0;
+    if (!app->session.prepare_room_title()) {
+        last_error = app->session.failure;
+        return 0;
+    }
+    app->graphics->present();
+    last_error = app->graphics->error;
+    return last_error.empty() && app->graphics->backend.stats.presentations > 0;
+}
 
 EMSCRIPTEN_KEEPALIVE int th16_room_open(const unsigned* words, unsigned count, const char* url, const char* viewer) {
     if (app || running) return 0;
@@ -234,10 +250,11 @@ EMSCRIPTEN_KEEPALIVE void sdl_loop_pause(unsigned pause) {
     }
 }
 
-// 页面隐藏或退出前由壳调用。单人写分数和配置，联机玩家保存本局输入，观战和回放不写入。
+// 房间标题写本机选项，联机玩家保存本局输入，观战和回放不写入。
 EMSCRIPTEN_KEEPALIVE int application_save(unsigned /*handle*/) {
     if (!app || !app->initialized) return 1;
 #if TH16_MULTIPLAYER
+    if (app->title().room_preview) return app->session.save_config();
     return app->room.replay.autosave();
 #else
     app->session.save_scores();
@@ -338,8 +355,7 @@ EMSCRIPTEN_KEEPALIVE const unsigned* sdl_audio_stats() {
 EMSCRIPTEN_KEEPALIVE void sdl_music_enabled(unsigned enabled) {
     if (app) app->audio.set_music_enabled(enabled != 0);
 }
-// 乐曲 OGG 在 configure 阶段全部进 MEMFS 后才 launch；串流器按曲目惰性打开，之后到达的文件在下一曲自然生效
-EMSCRIPTEN_KEEPALIVE void sdl_music_resource_changed() {}
+EMSCRIPTEN_KEEPALIVE void sdl_music_resource_changed() { if (app) app->audio.music_resource_changed(); }
 // 全量解码 / 串流解码对 miniaudio 解码器无区别（都按帧拉取）
 EMSCRIPTEN_KEEPALIVE void sdl_ogg_decode_mode(unsigned /*full*/) {}
 

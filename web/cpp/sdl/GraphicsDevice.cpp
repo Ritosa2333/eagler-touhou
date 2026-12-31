@@ -24,6 +24,21 @@ touhou::sdl::Surface GraphicsDevice::resolve(void* owner, u32 id) {
 
 bool GraphicsDevice::initialize(u32 render_scale) {
     using namespace touhou::graphics;
+    const bool reuse = touhou::sdl::current() == &backend;
+    if (reuse) {
+        backend.discard();
+        for (const auto& entry : textures) backend.release(entry.first);
+        backend.state = {};
+        backend.stats = {};
+        resources.clear();
+        textures.clear();
+        recent_resource_ = nullptr;
+        recent_handles_ = nullptr;
+        next_handle = 3;
+        cleared_depth_ = {};
+        skip_backbuffer_color_ = false;
+        error.clear();
+    }
     render_scale_ = render_scale;
     for (u32 id : {screen, depth}) {
         auto& t = textures[id];
@@ -34,7 +49,7 @@ bool GraphicsDevice::initialize(u32 render_scale) {
         t.format = id == screen ? PixelFormat::Bgra8 : PixelFormat::Depth16;
     }
     SDL_SetHint(SDL_HINT_EMSCRIPTEN_KEYBOARD_ELEMENT, "#canvas");
-    if (!backend.initialize()) {
+    if (!reuse && !backend.initialize()) {
         error = backend.error();
         return false;
     }

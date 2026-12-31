@@ -34,6 +34,14 @@ bool unpack(Netplay::FrameInput input, GameSession::CoopInput& result, bool pred
     return true;
 }
 
+bool step_session(GameSession& session, bool intermediate) {
+    auto* device = session.renderer.device;
+    if (intermediate) session.attach_device(nullptr);
+    const bool stepped = session.logic_step();
+    session.attach_device(device);
+    return stepped;
+}
+
 }
 
 bool Room::fail(const char* reason) {
@@ -103,6 +111,8 @@ bool Room::load_replay(const u8* bytes, size_t size, const u32* runtime, u32 sta
 }
 
 bool Room::pump(u64 now, bool capture_follows) {
+    const double gap = pump_ms ? double(now - pump_ms) / 1000.0 : 0.0;
+    refresh_intervals = gap >= 1.5 * FrameClock::kStep && gap <= FrameClock::kResyncGap ? 2 : 1;
     pump_ms = now;
     if (local_ending) {
         // 结束帧仍可重发给落后的队友。结局播放不再等待输入或依赖连接。
@@ -178,11 +188,11 @@ bool Room::simulate(GameSession& session, bool intermediate, bool catch_up) {
     for (int seat = 0; seat < start.count; ++seat)
         if (!unpack(decision.inputs[seat], inputs[seat], decision.predictedMask & (1u << seat)))
             return fail("Invalid room movement");
-    // 同一回调内不会再收到远端输入。补帧先发送本地输入，只推进已确认帧。
+    // 同一回调内不会再收到远端输入。最后一次补帧先发送本地输入，只推进已确认帧。
     // 仅缺当前触点时给在途包留出半帧，240 Hz 下不因第一次回调过早而反复重演。
     // 落后于队友时直接预测，超时不会因重试延长。
     bool wait_for_touch = false;
-    if (speculative && !replay_end && !catch_up &&
+    if (speculative && !replay_end && !catch_up && refresh_intervals == 1 &&
         (touch_wait_frame != next_frame || pump_ms < touch_wait_until) &&
         confirmed != Netplay::INVALID_FRAME && confirmed + 1 == next_frame &&
         inputs[local()].touch.mode == PlayerTouch::Unlimited) {
@@ -210,17 +220,18 @@ bool Room::simulate(GameSession& session, bool intermediate, bool catch_up) {
     frame.stage = session.globals.stage;
     std::copy_n(inputs, start.count, session.coop_input);
 
-    // 追帧仍执行绘制链中的计时逻辑，不向屏幕提交中间帧。
-    auto* device = session.renderer.device;
-    if (intermediate) session.attach_device(nullptr);
-    const bool stepped = session.logic_step();
-    session.attach_device(device);
+    const bool stepped = step_session(session, intermediate);
     if (speculative && !history->end(session)) return fail("Could not finish th16 battle snapshot");
     if (!stepped) return fail(session.failure.c_str());
     if (!core.MarkSimulated(next_frame, decision)) return fail("Could not commit room input");
     frame.result = replay.result();
     ++next_frame;
     return commit();
+}
+
+bool Room::pipeline_dialogue(const GameSession& session) const {
+    return live_player() && !local_ending && session.game.gui.dialogue &&
+           !(session.game.flags & GameManager::kMenuOpen) && session.menu.mode == GameMenu::Closed;
 }
 
 bool Room::needs_input(const GameSession& session, u64 now_us, InputTiming timing) const {
@@ -231,7 +242,8 @@ bool Room::needs_input(const GameSession& session, u64 now_us, InputTiming timin
                session.host_touch.mode == PlayerTouch::Unlimited && FrameState::can_predict(session);
     }
     const u32 head = std::max(next_frame, replay_end);
-    const bool exact = history && !FrameState::can_predict(session);
+    const bool dialogue = pipeline_dialogue(session);
+    const bool exact = dialogue || (history && !FrameState::can_predict(session));
     const bool touch_ahead = timing != InputTiming::HighRefresh && history &&
                              session.host_touch.mode == PlayerTouch::Unlimited && next_capture == head + 1;
     // 追帧时若当前输入已齐，在绘制前发出下一步触点。至多额外排一步，追平后自动排空。
@@ -239,7 +251,8 @@ bool Room::needs_input(const GameSession& session, u64 now_us, InputTiming timin
         const auto confirmed = core.ConfirmedThroughAllRemotes();
         if (confirmed != Netplay::INVALID_FRAME && confirmed >= head) return true;
     }
-    return capture_clock.CanCapture(next_capture, head, exact || touch_ahead, now_us);
+    const u32 lead = dialogue ? FrameState::limit - core.LocalFrameForCapture(0) : Netplay::ConfirmedInputClock::MaxLead;
+    return capture_clock.CanCapture(next_capture, head, exact || touch_ahead, now_us, lead);
 }
 
 bool Room::send_input(const GameSession& session, u64 now_us) {
@@ -252,7 +265,7 @@ bool Room::send_input(const GameSession& session, u64 now_us) {
     if (history && next_capture == next_frame && !replay_end && !FrameState::can_predict(session))
         capture_clock.BeginPhase(now_us);
     else
-        capture_clock.Captured(now_us);
+        capture_clock.Captured(now_us, pipeline_dialogue(session) ? 3 : 1);
     ++next_capture;
     return true;
 }
@@ -260,7 +273,8 @@ bool Room::send_input(const GameSession& session, u64 now_us) {
 bool Room::step(GameSession& session, bool catch_up) {
     if (live_player() && !local_ending) return step_player(session, catch_up);
     if (configured() && !advance(session)) return false;
-    return session.logic_step() || fail(session.failure.c_str());
+    if (playing() || spectator) session.wall_clock_seconds = next_frame * FrameClock::kStep;
+    return step_session(session, (playing() || spectator) && catch_up) || fail(session.failure.c_str());
 }
 
 bool Room::step_player(GameSession& session, bool catch_up) {
@@ -288,7 +302,7 @@ bool Room::step_player(GameSession& session, bool catch_up) {
         ++resimulated;
         if (session.ending_live || session.quit_requested) break;
         const auto elapsed = std::chrono::duration_cast<std::chrono::nanoseconds>(Clock::now() - begin).count();
-        if (!Netplay::FrameBudget::CanStartTick(++done, elapsed)) {
+        if (!Netplay::FrameBudget::CanStartTick(++done, elapsed, refresh_intervals)) {
             if (next_frame < replay_end) return false;
             if (!present_repair) {
                 replay_end = 0;

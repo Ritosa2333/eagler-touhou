@@ -64,6 +64,8 @@ struct Item {
     i32 serial = 0;                // +0xc64 = 管理器 +0x1c972e8
     i32 flag = 0;                  // +0xc68 0x430960 末参数（1 = 解放 / 炸弹消弹所生，状态 3 结束时直接吸引）
     i32 index = 0;                 // 池下标（移植附加；oracle 快照以下标标识）
+    i8 recipient = -1;
+    i8 life_donor = -1;
     PolarDirection direction;      // 季节道具减速期间方向不变，只更新速度
 };
 

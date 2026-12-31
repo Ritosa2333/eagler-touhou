@@ -387,8 +387,10 @@ void LaserManager::draw_infinite(Laser& l, AnmRenderer& renderer) {
 void LaserManager::draw_curve(Laser& l, AnmRenderer& renderer) {
     const i32 n = l.curve.node_count;
     if (n <= 0 || i32(l.curve_nodes.size()) < n) return;
-    build_curve_strip(l, renderer.geometry().field_offset_x, renderer.geometry().field_offset_y);
-    renderer.draw_host_strip(l.vm_beam, l.curve_strip.data(), u32(n) * 2);
+    if (renderer.device) {
+        build_curve_strip(l, renderer.geometry().field_offset_x, renderer.geometry().field_offset_y);
+        renderer.draw_host_strip(l.vm_beam, l.curve_strip.data(), u32(n) * 2);
+    }
     // 采样时刻已覆盖全部节点（frame_timer.current ≤ 节点数时尾节点仍在原点附近）→ 在末节点画根部光球
     if (l.frame_timer.current <= n) {
         l.vm_origin.pos = l.curve_nodes[u32(n - 1)].pos;

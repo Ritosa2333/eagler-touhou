@@ -102,6 +102,7 @@ bool Player::init(AnmManager& manager, GameGlobals& globals, AnmFile* player_anm
 
     // 0x407b20 脚本 0 → 自机 VM；回调清零；0x45f980 跑一帧
     manager.init_from_template(*anm, vm, 0);
+    vm.pilot = {u8(globals.active_seat), PilotVisual::Body};
     manager.run(vm);
     set_position(globals.spawn_x(), 400.0f);
     speed = i32(sht.speed * 128.0f);
@@ -159,6 +160,7 @@ void Player::gather_options(AnmManager& manager) {
 void Player::reset(AnmManager& manager, GameGlobals& globals) {
     // 0x441740
     state = kNormal;
+    life_taps = power_taps = 0;
     reset_shot_timers();
     state_timer.reset();
     timer2.reset();
@@ -180,8 +182,7 @@ void Player::reset(AnmManager& manager, GameGlobals& globals) {
 u32 Player::spawn_option_vm(AnmManager& manager, AnmFile& file, int script) {
     // 0x4440e0 内联：0x46f600 取池 → 0x407b20 → flags_hi = (hi & ~0x80000) | 0x40400 → entity_offset 0、layer 0xe、rot.z 0
     //            → 0x45f980 → creation_flags 0 → 0x46e7d0 世界链表尾；与 0x406380（layer < 0x18）路径逐位相同
-    AnmVm* vm_ptr = nullptr;
-    const u32 id = manager.spawn(file, script, 0xe, &vm_ptr);
+    const u32 id = manager.spawn(file, script, 0xe, nullptr, vm.pilot);
     AnmVm* found = manager.find(id);
     if (found == nullptr) return 0;
     found->entity_offset.y = -32.0f;
@@ -200,8 +201,7 @@ void Player::setup_options(AnmManager& manager, GameGlobals& globals) {
             PlayerOption& o = options[i];
             manager.kill(o.vm_front);
             o.vm_front = 0;
-            AnmVm* front = nullptr;
-            const u32 id = manager.spawn_front(*anm, kOptionFrontScript[globals.shot], -1, &front);
+            const u32 id = manager.spawn_front(*anm, kOptionFrontScript[globals.shot], -1, nullptr, vm.pilot);
             o.vm_front = manager.find(id) != nullptr ? id : 0;
             if (AnmVm* v = manager.find(id)) v->entity_offset.y = -32.0f;
         }
@@ -277,7 +277,7 @@ void Player::graze(AnmManager& manager, AnmFile* effect_anm, GameGlobals& global
     if (globals.graze > 99999999) globals.graze = 99999999;
     if (globals.graze_total > 99999999) globals.graze_total = 99999999;
     const Vec3 mid{(bullet_pos.x + pos.x) * 0.5f, (pos.y + bullet_pos.y) * 0.5f, 0.0f};
-    if (effect_anm != nullptr) manager.spawn_effect(*effect_anm, 0x18, -1, mid, 0.0f);
+    if (effect_anm != nullptr) manager.spawn_effect(*effect_anm, 0x18, -1, mid, 0.0f, vm.pilot);
     if (score_popups != nullptr) score_popups->push(mid, globals.graze_total, 0xffc0c0ffu);   // 0x44a460
     play_sfx(0x2a, bullet_pos.x);
 }
@@ -286,7 +286,7 @@ void Player::hit(AnmManager& manager, AnmFile* effect_anm) {
     if (enemies && enemies->globals && enemies->globals->practice_tools && enemies->globals->practice_tools->invincible)
         return;
     if ((flags & kFlagSilentHit) == 0) play_sfx(2);
-    if (effect_anm != nullptr) manager.spawn_effect(*effect_anm, 0x1d, -1, pos, 0.0f);
+    if (effect_anm != nullptr) manager.spawn_effect(*effect_anm, 0x1d, -1, pos, 0.0f, {vm.pilot.seat, PilotVisual::Miss});
     if (spellcard != nullptr && (spellcard->flags & Spellcard::kActive) != 0) {
         // 开始 60 帧内被弹不算失败（炸弹中则记 kBombUsed）；之后奖励清零、取得失败
         if (spellcard->timer.current < 0x3c) {
@@ -312,7 +312,8 @@ void Player::die(AnmManager& manager, GameGlobals& globals, AnmFile* effect_anm)
     // 0x443cd0
     if (effects != nullptr && effect_anm != nullptr) {
         const i32 slot = effects->allocate_slot();
-        if (slot != -1) effects->ids[slot] = manager.spawn_effect(*effect_anm, 0x1c, -1, pos, 0.0f);
+        if (slot != -1) effects->ids[slot] = manager.spawn_effect(*effect_anm, 0x1c, -1, pos, 0.0f,
+                                                                  {vm.pilot.seat, PilotVisual::Miss});
     }
     auto* practice = globals.practice_tools;
     if (practice) {
@@ -480,7 +481,8 @@ void Player::move(AnmManager& manager, const InputState& game_input, const Playe
         focus_vm = 0;
         spd = direction < 5 ? speed : speed_diag;
     } else {
-        if (focus_vm == 0 && effect_anm != nullptr) focus_vm = manager.spawn(*effect_anm, kFocusEffectScript, 0xe);
+        if (focus_vm == 0 && effect_anm != nullptr)
+            focus_vm = manager.spawn(*effect_anm, kFocusEffectScript, 0xe, nullptr, {vm.pilot.seat, PilotVisual::Focus});
         AnmVm* fv = manager.find(focus_vm);
         if (fv == nullptr) {
             focus_vm = 0;
@@ -550,7 +552,7 @@ void Player::move(AnmManager& manager, const InputState& game_input, const Playe
     if (effect_timer.current > 0) {
         if (manager.find(effect_vm) == nullptr) {
             effect_vm = 0;
-            if (effect_anm != nullptr) effect_vm = manager.spawn(*effect_anm, kSecondEffectScript, 0xe);
+            if (effect_anm != nullptr) effect_vm = manager.spawn(*effect_anm, kSecondEffectScript, 0xe, nullptr, vm.pilot);
         }
         if (AnmVm* ev = manager.find(effect_vm)) ev->entity_offset = pos;
         effect_timer.untick(game_speed);
@@ -750,7 +752,7 @@ void Player::recover_from_deathbomb() {
 void Player::spawn_afterimage(AnmManager& manager, const GameGlobals& globals, bool red) {
     if (anm == nullptr) return;
     static constexpr int kAfterimageScript[4] = {10, 9, 0xd, 0x10};
-    const u32 id = manager.spawn_effect(*anm, kAfterimageScript[globals.shot & 3], -1, pos);
+    const u32 id = manager.spawn_effect(*anm, kAfterimageScript[globals.shot & 3], -1, pos, 0.0f, vm.pilot);
     AnmVm* ghost = manager.find(id);
     if (ghost == nullptr) return;
     anm_set_sprite(*anm, *ghost, vm.sprite_index);   // 0x45edb0
@@ -954,7 +956,7 @@ bool Player::spawn_bullet(AnmManager& manager, GameGlobals& globals, u32 shot_id
 
     AnmFile* file = sub ? sub_anm : anm;
     const int script = sub ? int(e->script()) : int(e->script()) + 5;
-    b->vm = manager.spawn(*file, script, -1);
+    b->vm = manager.spawn(*file, script, -1, nullptr, {vm.pilot.seat, PilotVisual::Shot});
     AnmVm* vmp = manager.find(b->vm);
     if (vmp == nullptr) b->vm = 0;
     if (vmp != nullptr && (vmp->flags_hi & 0x80u) != 0) {
@@ -1226,7 +1228,7 @@ i32 Player::hit_laser(AnmManager& manager, const GameGlobals& globals, PlayerBul
         const bool sub = (b.shot_id & 0xf0000u) != 0;
         AnmFile* file = sub ? sub_anm : anm;
         if (file != nullptr) {
-            const u32 id = manager.spawn_effect(*file, sub ? 2 : 8, -1, tip, 0.0f);
+            const u32 id = manager.spawn_effect(*file, sub ? 2 : 8, -1, tip, 0.0f, {vm.pilot.seat, PilotVisual::Shot});
             if (effects != nullptr) effects->register_id(id);
             if (AnmVm* spark = manager.find(id)) {
                 spark->flags_lo |= 4u;
@@ -1290,7 +1292,7 @@ i32 Player::apply_damage_sources(AnmManager& manager, GameGlobals& globals, cons
                         const float jitter = manager.game_rng.signed_unit() * 0.34906584f;
                         const float eff_angle = wrap_angle(b.motion.angle + jitter);
                         if (AnmFile* eff = manager.file(8))
-                            manager.spawn_effect(*eff, 0x98, -1, b.motion.pos, eff_angle);
+                            manager.spawn_effect(*eff, 0x98, -1, b.motion.pos, eff_angle, {vm.pilot.seat, PilotVisual::Shot});
                     }
                     dmg = hit_bullet_default(manager, b);
                 }
