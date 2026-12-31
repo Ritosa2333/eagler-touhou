@@ -139,6 +139,7 @@ struct NativeLobby::State {
         close(room);
         ++roomRevision;
         code.clear();
+        expectedInstance.clear();
         view["code"] = "";
         view["room"] = nullptr;
         view["chat"] = Json::array();
@@ -162,7 +163,13 @@ struct NativeLobby::State {
             next = std::to_string(std::uniform_int_distribution<unsigned>(10000000, 99999999)(entropy));
         }
         if (!validCode(next)) throw std::runtime_error("房间号应为 4 至 8 位数字");
+        std::string instance;
+        if (!create && action.contains("roomInstance")) {
+            instance = action.value("roomInstance", std::string{});
+            if (!validQueryIdentity(instance,1,64)) throw std::runtime_error("房间实例无效");
+        }
         clearRoom();
+        expectedInstance = std::move(instance);
         view.erase("roomHandoffResult");
         code = next;
         view["code"] = code;
@@ -172,6 +179,7 @@ struct NativeLobby::State {
         auto query = "room=" + config.product + "-" + code + "&lobby=" + config.client +
             "&member=" + config.member + "&intent=" + (create ? "create" : "join");
         if (create) query += "&visibility=public&players=" + std::to_string(config.players);
+        if (!expectedInstance.empty()) query += "&roomInstance=" + expectedInstance;
         room = std::make_unique<NativeRoomSocket>(withQuery(config.relay, query));
     }
 
@@ -210,7 +218,8 @@ struct NativeLobby::State {
             view.erase("roomHandoffResult");
             auto query = "room=" + config.product + "-" + code + "&lobby=" + config.client +
                 "&member=" + config.member + "&intent=handoff";
-            if (!config.adoptedInstance.empty()) query += "&roomInstance=" + config.adoptedInstance;
+            expectedInstance = config.adoptedInstance;
+            if (!expectedInstance.empty()) query += "&roomInstance=" + expectedInstance;
             room = std::make_unique<NativeRoomSocket>(withQuery(config.relay,query));
         } else if (type == "create" || type == "join") {
             if (config.relay.empty()) throw std::runtime_error("尚未配置联机服务器");
@@ -241,6 +250,15 @@ struct NativeLobby::State {
 
         const auto incoming = message.find("room");
         if (incoming == message.end() || !incoming->is_object()) return false;
+        // Older rooms may omit the instance throughout. Once known, it
+        // cannot disappear or change until a different connection is opened.
+        const auto instance = incoming->find("roomInstance");
+        if (instance != incoming->end() && (!instance->is_string() ||
+            !validQueryIdentity(instance->get_ref<const std::string&>(),1,64))) return false;
+        if (current.contains("roomInstance")) {
+            if (instance == incoming->end() || *instance != current["roomInstance"]) return false;
+        } else if (!expectedInstance.empty() && (instance == incoming->end() || *instance != expectedInstance))
+            return false;
         const auto run = incoming->find("startSerial");
         if (run == incoming->end() || !run->is_number_unsigned() ||
             *run > std::numeric_limits<std::uint32_t>::max()) return false;
@@ -452,7 +470,7 @@ struct NativeLobby::State {
     Json view = {{"rooms", Json::array()}, {"room", nullptr}, {"chat", Json::array()},
                  {"status", ""}, {"directoryStatus", "正在连接大厅…"}, {"code", ""}};
     Socket directory, room;
-    std::string code, challenge, handoffTicket;
+    std::string code, expectedInstance, challenge, handoffTicket;
     std::future<Json> identityRequest;
     std::future<SignInResult> signInRequest;
     std::shared_ptr<NativeHttpSession> directAccount;
