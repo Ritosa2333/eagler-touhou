@@ -3,7 +3,7 @@ import type {UiMessageKey} from '../../src/launcher/i18n.mts';
 
 type Shot = {character: number; shot: number};
 type Detail = {summary: UiMessageKey; label: UiMessageKey};
-type Note = {summary: UiMessageKey; label?: UiMessageKey; coop?: UiMessageKey; spirit?: Detail};
+type Note = {summary: UiMessageKey; label?: UiMessageKey; coop?: UiMessageKey; secondary?: Detail};
 type Shots = Partial<Record<`${number}:${number}`, Note>>;
 
 // Wiki references describe the original games. Co-op notes follow content/MULTIPLAYER.md.
@@ -115,6 +115,25 @@ const guides: Partial<Record<GameId, Shots>> = {
   },
 };
 
+const th16Characters: readonly Detail[] = [
+  {label: 'multiplayer.character.reimu', summary: 'room.loadoutGuide.th16.reimu'},
+  {label: 'multiplayer.loadout.cirno', summary: 'room.loadoutGuide.th16.cirno'},
+  {label: 'multiplayer.support.th11_aya', summary: 'room.loadoutGuide.th16.aya'},
+  {label: 'multiplayer.character.marisa', summary: 'room.loadoutGuide.th16.marisa'},
+];
+const th16Seasons: readonly Detail[] = [
+  {label: 'multiplayer.season.th16_spring', summary: 'room.loadoutGuide.th16.spring'},
+  {label: 'multiplayer.season.th16_summer', summary: 'room.loadoutGuide.th16.summer'},
+  {label: 'multiplayer.season.th16_autumn', summary: 'room.loadoutGuide.th16.autumn'},
+  {label: 'multiplayer.season.th16_winter', summary: 'room.loadoutGuide.th16.winter'},
+];
+const th16ExtraDifficulty = 4;
+const th16Doyou: Detail = {label: 'multiplayer.season.th16_doyou', summary: 'room.loadoutGuide.th16.doyou'};
+
+export function fixedSeason(game: GameId, difficulty: number | undefined) {
+  return game === 'th16' && difficulty === th16ExtraDifficulty ? th16Doyou : undefined;
+}
+
 // https://thbwiki.cc/游戏攻略/STG机体说明/东方鬼形兽
 const th17Characters: readonly Detail[] = [
   {label: 'multiplayer.character.th17_reimu', summary: 'room.loadoutGuide.th17.reimu'},
@@ -127,7 +146,11 @@ const th17Spirits: readonly Detail[] = [
   {label: 'multiplayer.spirit.th17_eagle', summary: 'room.loadoutGuide.th17.eagle'},
 ];
 
-export function loadoutGuide(game: GameId, {character, shot}: Shot): Note | undefined {
-  if (game === 'th17') return {...th17Characters[character]!, spirit: th17Spirits[shot]!};
+export function loadoutGuide(game: GameId, {character, shot}: Shot, difficulty: number): Note | undefined {
+  if (game === 'th16') {
+    const season = fixedSeason(game, difficulty) ?? th16Seasons[shot];
+    return {...th16Characters[character]!, secondary: season};
+  }
+  if (game === 'th17') return {...th17Characters[character]!, secondary: th17Spirits[shot]!};
   return guides[game]?.[`${character}:${shot}`];
 }

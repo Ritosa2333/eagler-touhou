@@ -19,11 +19,12 @@ void put(std::vector<std::uint8_t>& bytes, std::uint32_t value)
     for (unsigned shift = 0; shift < 32; shift += 8)
         bytes.push_back(static_cast<std::uint8_t>(value >> shift));
 }
-void put_float(std::vector<std::uint8_t>& bytes, float value)
+void put_float(std::uint8_t* bytes, float value)
 {
     std::uint32_t bits;
     static_assert(sizeof(bits) == sizeof(value));
-    std::memcpy(&bits, &value, sizeof(bits)); put(bytes, bits);
+    std::memcpy(&bits, &value, sizeof(bits));
+    for (unsigned i = 0; i < 4; ++i) bytes[i] = static_cast<std::uint8_t>(bits >> (8 * i));
 }
 std::uint32_t checksum(const std::uint8_t* bytes, std::size_t size)
 {
@@ -181,16 +182,22 @@ bool InputReplay::Encode(std::vector<std::uint8_t>* out,
     {
         put(candidate, info_.chapters[i].label); put(candidate, info_.chapters[i].firstFrame);
     }
+    // The final size is known. Avoid checking vector capacity for each byte of the input stream.
+    static_assert(SampleBytes == 12);
+    const auto offset = candidate.size();
+    candidate.resize(bytes);
+    auto* dst = candidate.data() + offset;
     for (std::uint32_t frame = 0; frame < frameCount; ++frame)
-        for (std::uint8_t seat = 0; seat < info_.config.playerCount; ++seat)
+        for (std::uint8_t seat = 0; seat < info_.config.playerCount; ++seat, dst += SampleBytes)
         {
             const auto& input = frames_[frame][seat];
-            candidate.push_back(static_cast<std::uint8_t>(input.buttons));
-            candidate.push_back(static_cast<std::uint8_t>(input.buttons >> 8));
-            candidate.push_back(static_cast<std::uint8_t>(input.analogMode));
-            candidate.push_back((input.unlimited ? 1u : 0u) | (input.touchUsed ? 2u : 0u) |
-                                (input.touchBomb ? 4u : 0u));
-            put_float(candidate, input.x); put_float(candidate, input.y);
+            dst[0] = static_cast<std::uint8_t>(input.buttons);
+            dst[1] = static_cast<std::uint8_t>(input.buttons >> 8);
+            dst[2] = static_cast<std::uint8_t>(input.analogMode);
+            dst[3] = (input.unlimited ? 1u : 0u) | (input.touchUsed ? 2u : 0u) |
+                     (input.touchBomb ? 4u : 0u);
+            put_float(dst + 4, input.x);
+            put_float(dst + 8, input.y);
         }
     const auto hash = checksum(candidate.data(), candidate.size());
     for (unsigned i = 0; i < 4; ++i) candidate[36 + i] = static_cast<std::uint8_t>(hash >> (8 * i));

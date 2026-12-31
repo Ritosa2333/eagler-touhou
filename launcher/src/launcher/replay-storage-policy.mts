@@ -3,7 +3,7 @@ import {isValidReplayName} from './replay-files.mjs';
 
 export function replayFilePolicy(product: ProductId) {
   const game = gameIdForProduct(product), mp = isMultiplayerProductId(product);
-  const prefix = product === 'th02mp' || product === 'th04mp' || product === 'th05mp' || product === 'th13mp' || product === 'th14mp' || product === 'th15mp' || product === 'th17mp' || product === 'th128mp' ? product : product === 'th12mp' ? 'th12_mp' : PRODUCT_GAMES[game].replay.prefix;
+  const prefix = product === 'th02mp' || product === 'th04mp' || product === 'th05mp' || product === 'th13mp' || product === 'th14mp' || product === 'th15mp' || product === 'th16mp' || product === 'th17mp' || product === 'th128mp' ? product : product === 'th12mp' ? 'th12_mp' : PRODUCT_GAMES[game].replay.prefix;
   const replay = PRODUCT_GAMES[game].replay;
   const replayMount = !mp && 'mount' in replay ? replay.mount : undefined;
   return {prefix, replayMount, fileOnly: product === 'th02' || product === 'hsob', flatReplayDirectory: game === 'th128' || !!replayMount,

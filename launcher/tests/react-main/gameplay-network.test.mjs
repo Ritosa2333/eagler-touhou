@@ -64,6 +64,19 @@ test('cooperative spectator loading cover waits for a valid completed native res
  f.state.runtimeInfo={spectatorPlayback:{...playback,revision:2,position:800}};f.poll();await Promise.resolve();assert.equal(done,false);
  f.state.runtimeInfo={spectatorPlayback:{...playback,revision:3,position:900,seeking:false}};f.poll();await wait;assert.equal(done,true,'historical playback need not follow live');f.model.dispose();
 });
+test('th16 live spectators wait for the restored first frame and the relay',async()=>{
+ const f=fixture();
+ f.state.game='th16';f.context.product='th16mp';f.context.spectator=true;
+ f.target.__th16PeerTransport=f.transport;f.target.__eaglerNetplayTransport='spectator';
+ f.transport.relay.readyState=1;
+ let done=false;
+ const wait=f.model.waitForGameplayPath({isCurrent:()=>true}).then(()=>done=true);
+ await Promise.resolve();assert.equal(done,false);
+ f.state.firstFrame=true;f.transport.relay.readyState=0;f.poll();
+ await Promise.resolve();assert.equal(done,false);
+ f.transport.relay.readyState=1;f.poll();await wait;assert.equal(done,true);
+ f.model.dispose();
+});
 test('TH09 readiness retains its own native timeline path',async()=>{const f=fixture();f.state.game='th09';f.context.product='th09mp';f.context.spectator=true;f.target.__th09PeerTransport=f.transport;f.target.__eaglerNetplayTransport='relay';f.transport.relay.readyState=1;await f.model.waitForGameplayPath({isCurrent:()=>true});f.model.dispose();});
 for (const game of ['th14','th075']) test(`${game} exposes spectator frames during live catch-up`,async()=>{
  const f=fixture();f.state.game=game;f.context.product=game+'mp';f.context.spectator=true;

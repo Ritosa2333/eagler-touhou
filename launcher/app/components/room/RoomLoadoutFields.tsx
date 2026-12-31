@@ -2,6 +2,7 @@ import type {GameId} from '../../../src/contracts/product-catalog.mts';
 import type {UiMessageKey} from '../../../src/launcher/i18n.mts';
 import type {RoomOwnerSnapshot, MultiplayerRoomService} from '../../services/multiplayer-room';
 import type {RoomLoadoutFieldConfig} from '../../models/room-loadout-fields';
+import {fixedSeason} from '../../models/loadout-guide';
 import {useLocale} from '../../i18n';
 import {RoomLoadoutArrow} from './RoomLoadoutArrow';
 import {RoomLoadoutPortraits} from './RoomLoadoutPortraits';
@@ -23,6 +24,8 @@ export function RoomLoadoutFields({game, config, state, service, assetUrl}: {
         choices.add(choice.value);
       }
       const current = selected[index]!, values = [...choices];
+      const fixed = field.labelKey === 'multiplayer.subSeason' && fixedSeason(game, state.room?.difficulty);
+      const locked = disabled || values.length < 2 || !!fixed;
       const id = `mpLoadoutField${index}`, label = t(field.labelKey as UiMessageKey);
       const cycle = (delta: -1 | 1) => {
         const value = values[(values.indexOf(current.value) + delta + values.length) % values.length];
@@ -34,13 +37,13 @@ export function RoomLoadoutFields({game, config, state, service, assetUrl}: {
         <span id={`${id}Label`} className="mp-loadout-field-label">{label}</span>
         <div className="mp-loadout-field-controls">
           <RoomLoadoutArrow id={`${id}Prev`} previous assetUrl={assetUrl}
-            label={t('multiplayer.previousLoadoutOption', {field: label})} disabled={disabled || values.length < 2} onClick={() => cycle(-1)}/>
+            label={t('multiplayer.previousLoadoutOption', {field: label})} disabled={locked} onClick={() => cycle(-1)}/>
           <span id={id} className="mp-loadout-field-value" aria-live="polite">
             {field.labelKey === 'multiplayer.character' && <RoomLoadoutPortraits game={game} character={current.value}/>}
-            <span>{field.lettered && `[${String.fromCharCode(65 + current.value)}] `}{t(current.labelKey as UiMessageKey)}</span>
+            <span>{field.lettered && `[${String.fromCharCode(65 + current.value)}] `}{t(fixed ? fixed.label : current.labelKey as UiMessageKey)}</span>
           </span>
           <RoomLoadoutArrow id={`${id}Next`} previous={false} assetUrl={assetUrl}
-            label={t('multiplayer.nextLoadoutOption', {field: label})} disabled={disabled || values.length < 2} onClick={() => cycle(1)}/>
+            label={t('multiplayer.nextLoadoutOption', {field: label})} disabled={locked} onClick={() => cycle(1)}/>
         </div>
       </fieldset>;
     })}

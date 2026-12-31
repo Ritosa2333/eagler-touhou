@@ -3,12 +3,20 @@ import type {RoomOwnerSnapshot} from '../../services/multiplayer-room';
 import type {Translate} from '../../i18n';
 import type {UiMessageKey} from '../../../src/launcher/i18n.mts';
 import type {RoomViewContext} from './types';
+import {fixedSeason} from '../../models/loadout-guide';
 export function roomPresentation(state: RoomOwnerSnapshot, t: Translate) {
   if (!state.product || !state.room) return null;
   const gameId = gameIdForProduct(state.product), game = PRODUCT_GAMES[gameId], config = multiplayerConfigForProduct(state.product)!;
   const normalize = (value: unknown) => {const count = config.loadouts.length; const index = Number.isInteger(Number(value)) ? Number(value) : 0; return count ? (index % count + count) % count : 0;};
   const loadout = config.loadouts[normalize(state.preferredLoadout)]!;
-  const label = (index: unknown) => (config.inGameSelection || config.inGameCharacterSelection) ? '' : t(config.loadouts[normalize(index)]!.labelKey as UiMessageKey);
+  const season = fixedSeason(gameId, state.room.difficulty);
+  const label = (index: unknown) => {
+    if (config.inGameSelection || config.inGameCharacterSelection) return '';
+    const selected = config.loadouts[normalize(index)]!;
+    const character = selected.selection?.[0];
+    if (season && character) return `${t(character.labelKey as UiMessageKey)} | ${t(season.label)}`;
+    return t(selected.labelKey as UiMessageKey);
+  };
   return {gameId, game, config, normalize, loadout, label, room: state.room, ready: state.room.synced === true && state.connected, owner: state.room.synced === true && state.seat === 0};
 }
 export function networkMessage(state: RoomOwnerSnapshot, context: RoomViewContext, t: Translate): string {
