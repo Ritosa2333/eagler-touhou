@@ -50,7 +50,8 @@ EM_JS(int, eagler_peer_connect, (const char *relayUrlPtr, const char *tagPtr, in
             const pendingControl = new Map(), receivedControl = new Map();
             let active = primary, backup = null, previous = null, previousUntil = 0;
             let planned = null, retained = null, standbySerial = 0, lastSlowReport = -Infinity;
-            let started = false, closed = false, supported = false, helloSent = false;
+            let started = false, closed = false, supported = false;
+            let helloChannel = null, receivedHello = false;
             let peerSwitching = true;
             let directRetry = false, pairedQuality = false, verificationTicket = 0;
             let timer = null, lastTick = 0, quietUntil = 0, retryAt = 0, generation = 0;
@@ -82,6 +83,8 @@ EM_JS(int, eagler_peer_connect, (const char *relayUrlPtr, const char *tagPtr, in
             };
             initialize(primary);
             const open = dc => dc?.readyState === 'open';
+            const awaitingHello = path => options.enabled && !receivedHello && path === active &&
+                helloChannel && helloChannel === path.controlDc;
             const ready = path => !!path && open(path.controlDc) && open(path.inputDc) && !path.closed;
             const alive = () => !closed && options.alive();
             const eligible = () => alive() && options.running() && options.visible();
@@ -450,7 +453,12 @@ EM_JS(int, eagler_peer_connect, (const char *relayUrlPtr, const char *tagPtr, in
                         directRetry = supported && m.directRetry === true && options.directRetry !== false;
                         pairedQuality = supported && m.pairedQuality === true && options.pairedQuality !== false;
                         manualSwitch = pairedQuality && options.manualSwitch === true && m.manualSwitch === true;
-                        if (!helloSent) hello();
+                        // Our first hello can precede the peer's open event. On its first
+                        // hello, confirm once on that same ordered channel, before sending
+                        // enveloped controls. A confirmation cannot start a reply loop.
+                        const confirm = supported && awaitingHello(path);
+                        receivedHello = true;
+                        hello(confirm);
                         ensureBackup().catch(() => {});
                     } else if (supported && switching() && !onDemandTurn() && ['description', 'candidate'].includes(m.kind) && path === primary && kind === 'control') {
                         negotiation = negotiation.then(() => receiveNegotiation(m)).catch(() => discardBackup());
@@ -531,7 +539,10 @@ EM_JS(int, eagler_peer_connect, (const char *relayUrlPtr, const char *tagPtr, in
                 }
                 if (path.measuring) return true;
                 if (data?.byteLength) path.lastTrafficAt = now();
-                if (kind === 'control' && supported) {
+                // A single-hello peer may already have heard us even if we missed
+                // its hello. Decode its ordered replies only on the channel where
+                // we advertised support. Do not infer switching capability from data.
+                if (kind === 'control' && (supported || awaitingHello(path))) {
                     const bytes = data instanceof ArrayBuffer ? new Uint8Array(data) :
                         ArrayBuffer.isView(data) ? new Uint8Array(data.buffer, data.byteOffset, data.byteLength) : null;
                     if (bytes?.length >= 8 && bytes[0] === 69 && bytes[1] === 84 && bytes[2] === 82 && bytes[3] === 49) {
@@ -573,11 +584,11 @@ EM_JS(int, eagler_peer_connect, (const char *relayUrlPtr, const char *tagPtr, in
                 else if (proposal) proposal.at = now();
                 for (const path of paths()) path.samples.length = 0;
             }
-            function hello() {
-                if (!open(active.controlDc) || helloSent) return;
-                helloSent = sendMessage(active, {kind: 'hello', enabled: !!options.enabled, switching: options.allowSwitching !== false,
+            function hello(confirm = false) {
+                if (!open(active.controlDc) || (helloChannel && !confirm)) return;
+                if (sendMessage(active, {kind: 'hello', enabled: !!options.enabled, switching: options.allowSwitching !== false,
                     directRetry: options.directRetry !== false, pairedQuality: options.pairedQuality !== false,
-                    ...(options.manualSwitch && {manualSwitch:true})});
+                    ...(options.manualSwitch && {manualSwitch:true})})) helloChannel = active.controlDc;
             }
             function probeStartup(path, time) {
                 if (!ready(path) || path.reported) return;
@@ -619,6 +630,8 @@ EM_JS(int, eagler_peer_connect, (const char *relayUrlPtr, const char *tagPtr, in
                         primary.path = direct ? 'direct' : 'turn';
                     }).catch(() => {}).finally(() => {primary.pathChecking = false;});
                 }
+                if (ackPending && (supported || awaitingHello(active)) && time >= quietUntil && eligible())
+                    ackPending = !sendMessage(active, {kind: 'ack', sequence: receivedSequence});
                 if (supported && time >= quietUntil && eligible()) {
                     if (offered && !offerReady()) offered = null;
                     if (onDemandTurn() && previous && !proposal && time > previousUntil &&
@@ -629,7 +642,6 @@ EM_JS(int, eagler_peer_connect, (const char *relayUrlPtr, const char *tagPtr, in
                         if (retired === retained) retained = null;
                         if (retired === primary) startupPrimaryUntil = 0;
                     }
-                    if (ackPending) ackPending = !sendMessage(active, {kind: 'ack', sequence: receivedSequence});
                     replay(active);
                     ensureBackup().catch(() => {});
                     if (backup && !ready(backup) && time - backup.createdAt > 15000) discardBackup();
@@ -744,7 +756,7 @@ EM_JS(int, eagler_peer_connect, (const char *relayUrlPtr, const char *tagPtr, in
                         planned = null;
                     } else if (path !== primary) {
                         path.measuring = false;
-                        helloSent = false;
+                        helloChannel = null;
                         if (keepPrimary) startupPrimaryUntil = now() + PrimaryStandbyConnectMs;
                         else closePath(primary);
                     }
