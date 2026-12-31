@@ -264,6 +264,40 @@ static void retryMusic(AudioDevice& device, bool fallback) {
 #ifdef TEST_PLAYBACK_RETRY
 #include "playback-retry.hpp"
 
+#ifdef CHECK_TH15
+static thread_local std::string playbackWarning;
+static void SDLCALL captureWarning(void*, int category, SDL_LogPriority priority, const char* message) {
+    if (category == SDL_LOG_CATEGORY_AUDIO && priority == SDL_LOG_PRIORITY_WARN) playbackWarning = message;
+}
+#endif
+
+static void refusePlayback(AudioDevice& device, bool pause) {
+    auto& reject = pause ? rejectPause : rejectResume;
+    const char* reason = pause ? "pause rejected" : "resume rejected";
+#ifdef CHECK_TH15
+    // TH15 stops the game on device.error. A retryable warning must neither
+    // stop a running game nor overwrite a pre-existing mixer failure.
+    const auto error = device.error;
+    const auto priority = SDL_GetLogPriority(SDL_LOG_CATEGORY_AUDIO);
+    SDL_LogOutputFunction output;
+    void* userdata;
+    SDL_GetLogOutputFunction(&output, &userdata);
+    SDL_SetLogPriority(SDL_LOG_CATEGORY_AUDIO, SDL_LOG_PRIORITY_WARN);
+    SDL_SetLogOutputFunction(captureWarning, nullptr);
+    playbackWarning.clear();
+#endif
+    reject = true;
+    device.suspend(pause);
+    assert(!reject);
+#ifdef CHECK_TH15
+    SDL_SetLogOutputFunction(output, userdata);
+    SDL_SetLogPriority(SDL_LOG_CATEGORY_AUDIO, priority);
+    assert(playbackWarning.find(reason) != std::string::npos && device.error == error);
+#else
+    assert(device.error == reason);
+#endif
+}
+
 static void retryPlayback(Assets& assets) {
     assert(SDL_SetHintWithPriority(SDL_HINT_AUDIO_DRIVER, "dummy", SDL_HINT_OVERRIDE));
     {
@@ -282,19 +316,31 @@ static void retryPlayback(Assets& assets) {
     AudioDevice device;
     assert(device.initialize(assets));
     awaitCallback(device);
-    rejectPause = true;
-    device.suspend(true);
-    assert(!rejectPause && device.error == "pause rejected");
+    refusePlayback(device, true);
     awaitCallback(device);
     device.suspend(true);
     const auto stopped = frames(device);
-    rejectResume = true;
-    device.suspend(false);
-    assert(!rejectResume && device.error == "resume rejected");
+    refusePlayback(device, false);
+    // The device cannot consume samples while paused. Ask the callback
+    // directly through SDL to check that the mixer also stayed paused.
+    assert(SDL_AudioStreamDevicePaused(rejectedResumeStream));
+    assert(SDL_ClearAudioStream(rejectedResumeStream));
+    float pcm[128];
+    assert(SDL_GetAudioStreamData(rejectedResumeStream, pcm, sizeof(pcm)) == 0);
+    rejectedResumeStream = nullptr;
     SDL_Delay(75);
     assert(frames(device) == stopped);
     device.suspend(false);
     awaitCallback(device);
+#ifdef CHECK_TH15
+    device.update();
+    device.pump();
+    assert(device.error.empty());
+    device.error = "earlier mixer failure";
+    refusePlayback(device, true);
+    device.suspend(true);
+    assert(device.error == "earlier mixer failure");
+#endif
 }
 #endif
 

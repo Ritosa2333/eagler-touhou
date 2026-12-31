@@ -81,6 +81,8 @@ function(check_playback_retry name source)
         SDL_PauseAudioStreamDevice=TestPauseAudioStreamDevice
         SDL_ResumeAudioStreamDevice=TestResumeAudioStreamDevice)
 endfunction()
+check_playback_retry(th15-device "${root}/ports/th15/web/cpp/sdl/AudioDevice.cpp")
+check_playback_retry(th15-mp-device "${root}/ports/th15-mp/web/cpp/sdl/AudioDevice.cpp")
 check_playback_retry(th16-device "${th16}/sdl/AudioDevice.cpp")
 
 if(WIN32)
