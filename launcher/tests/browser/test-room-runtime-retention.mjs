@@ -41,7 +41,7 @@ for(const key of ['ROOM_RUNTIME_ROOT','ROOM_RUNTIME_DATA','EAGLER_SHARED_GOTHIC'
 const runtime=resolve(process.env.ROOM_RUNTIME_ROOT),out=resolve('.cache/native-room-retention',game);
 // All three iframes share one profile. The test host must request a
 // memory-only copy for each additional document using this save mount.
-const separateSaves=['th11','th15','th17'].includes(game)&&await supportsTemporarySave(runtime);
+const separateSaves=await supportsTemporarySave(runtime);
 await mkdir(out,{recursive:true});
 const data=await readFile(process.env.ROOM_RUNTIME_DATA),fonts=new Map([
   ['/msgothic.ttc',await readFile(process.env.EAGLER_SHARED_GOTHIC)],['/unifont.otf',await readFile(process.env.EAGLER_SHARED_UNIFONT)]]);
