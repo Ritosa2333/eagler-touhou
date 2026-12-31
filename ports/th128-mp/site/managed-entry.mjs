@@ -145,13 +145,13 @@ try{
       roomTitle=false;activeRun=null;postrunReview=false;results.suspend(false);results.hide();replay.suspend();const drawn=await view.presentTitle(roomSignal);
       if(drawn){roomTitle=true;titleControls.hidden=false;titleMusic.show(titleMusicEnabled);show('');}return drawn;
     },
-    async launchRoom({room,present,signal,config}){
+    async launchRoom({room,launchSerial,present,signal,config}){
       const launch=++roomLaunch;
       roomTitle=false;titleMusic.hide();view.stopTitle();replay.suspend();titleControls.hidden=true;show('正在连接房间…');
       activeRun=null;postrunReview=false;results.suspend(false);results.hide();
       const module=room.role==='player'?await peerFactory({wasmBinary:peerWasm,eaglerOptions:room.transport}):null;
       signal.throwIfAborted();
-      activeRun=await launchManagedRun({room,canvas,view,onLocalResult:value=>{if(!signal.aborted)void results.show(value.result==='team-over'?null:value);},
+      activeRun=await launchManagedRun({room,launchSerial,canvas,view,onLocalResult:value=>{if(!signal.aborted)void results.show(value.result==='team-over'?null:value);},
         createTimeline:options=>createFrameTimeline(module,options),onNativeResult:nativeResult,
         onReplaySaveActive(active){if(launch===roomLaunch&&!signal.aborted)results.suspend(active);},
         openReplaySave:(bytes,options)=>openCoopReplaySave({bytes,...options,resources,factory:coopFactory,shelf,
