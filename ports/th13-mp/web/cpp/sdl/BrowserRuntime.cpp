@@ -2323,8 +2323,9 @@ EMSCRIPTEN_KEEPALIVE int th13_debug_frame_present(unsigned present) {
     }
     const double begin = host_now();
     app->graphics.backend.defer = true;
-    const bool ok = sample_and_tick();
+    bool ok = sample_and_tick();
     if (present) app->graphics.backend.commit();
+    if (app->graphics.backend.error()[0]) ok = false;
     app->graphics.backend.defer = false;
     {
 #ifndef __EMSCRIPTEN__
