@@ -3,8 +3,11 @@ import {ordinaryFrame} from './ordinary-frame.mjs';
 export class FrameClock {
  constructor(){this.reset();}
  reset(){this.last=null;this.credit=0;this.steps=0;this.batch=false;}
+ // Discard accelerated work but keep this callback's time and completed ticks.
+ endBatch(){this.credit=0;this.batch=false;}
  add(time,batch=false){
   const gap=this.last===null?0:Math.max(0,(time-this.last)/1000);
+  if(this.batch&&!batch)this.endBatch();
   this.last=time;this.steps=0;this.batch=batch;
   this.credit=batch?Math.min(.07,this.credit+gap):this.credit+gap;
   return gap*1000;

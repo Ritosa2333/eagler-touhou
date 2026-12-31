@@ -13,25 +13,41 @@ for (const {directory,variant} of targets({game:'th05',variant:process.env.EAGLE
   const source=readFileSync(new URL('../../../'+directory+'/web/shell.mjs',import.meta.url),'utf8');
   const start=source.indexOf('function frame('),end=source.indexOf('\n}',start);
   assert.ok(start>=0&&end>start,'missing TH05 frame callback');
-  function run(scene,fps,replay=false){
+  function run(scene,fps,{replay=false,release=0,lastWake=100+1000/fps}={}){
    let ticks=0,pumps=0;
+   const draws=[],presents=[];
    const context={
     clock:new FrameClock(),presentation:new PresentationClock(),options:{replayViewer:replay},
     launched:true,closed:false,firstFrame:true,raf:0,maxGap:0,lastHealth:0,healthFrames:0,
     document:{hidden:false},requestAnimationFrame(){},fatal(error){throw error;},
     touch:{tick(){}},audio:{pump(){pumps++;}},
     module:{_th05_scene:()=>scene,_th05_frame_seconds:()=>1/fps,
-     _th05_tick:()=>++ticks,_th05_present(){},_th05_alive:()=>true},
+     _th05_tick(render){
+      ticks++;
+      if(ticks===release)fps=56;
+      if(render)draws.push(ticks);
+      return 1;
+     },
+     _th05_draw(){draws.push(ticks);return 1;},
+     _th05_present(){presents.push(ticks);},_th05_alive:()=>true},
     playback:{active:()=>replay,advancing:()=>true,rate:()=>8,tick:()=>ticks++,update(){}}
    };
    const frame=runInNewContext(source.slice(start,end+2)+'\nframe',context);
    function wake(time){const before=ticks;frame(time);assert.equal(pumps,ticks);return ticks-before;}
-   return [0,100,100,100+1000/fps].map(wake);
+   if(!release)return [0,100,100,lastWake].map(wake);
+   const counts=[0,100,100,100+1000/56].map(wake);
+   assert.deepEqual(counts,[0,release,0,1]);
+   assert.deepEqual(draws,[release,release+1]);
+   assert.deepEqual(presents,draws);
   }
   assert.deepEqual(run(2,60),[0,1,0,1]);
   assert.deepEqual(run(4,56),[0,1,0,1]);
+  assert.deepEqual(run(4,56,{lastWake:6000/56}),[0,1,0,1],'ordinary play keeps its fractional deadline');
   assert.deepEqual(run(4,60),[0,4,0,1]);
-  assert.deepEqual(run(4,56,true),[0,4,4,4]);
+  assert.deepEqual(run(4,56,{replay:true}),[0,4,4,4]);
+  // StepFrame applies practice settings or releases in-game replay Ctrl
+  // inside the tick. The first normal deadline belongs to the next callback.
+  for(const fast of [120,1000])for(const release of [1,2,3,4])run(4,fast,{release});
  });
 
  if(variant==='normal')test(`th05/${variant} ordinary play retires missed frames and preserves the next deadline`,()=>{
@@ -46,6 +62,14 @@ for (const {directory,variant} of targets({game:'th05',variant:process.env.EAGLE
    const next=(Math.floor(100/period)+2)*period;
    assert.deepEqual([0,100,100,100+period,next-2,next].map(wake),[0,1,0,1,0,1]);
   }
+  const clock=new FrameClock();
+  clock.add(0,true);
+  clock.add(100,true);
+  for(let i=0;i<4;i++)assert.equal(clock.consume(1/120),true);
+  clock.add(100,false);
+  assert.equal(clock.consume(1/56),false,'switching speed between callbacks drops the accelerated balance');
+  clock.add(100+1000/56);
+  assert.equal(clock.consume(1/56),true);
  });
 
  test(`th05/${variant} TH05 cadence, fresh-frame delivery, jitter and accelerated cap`,()=>{
