@@ -30,7 +30,7 @@ struct { bool noVsync, limit60; } callbackLaunch;
 }
 float g_RenderAlpha;
 struct {
-    unsigned steps, draws, swaps, audio, interpolated, sounds;
+    unsigned steps, draws, swaps, audio, interpolated, sounds, roomTicks;
 } count;
 unsigned firstFrames, firstSwap;
 std::vector<int> intervals;
@@ -153,5 +153,10 @@ void BeforeSimulationTick() {}
 void AfterSimulationTick(int) {}
 }
 namespace Th07RollbackProbe { int RunCalcChain() { return g_Chain.RunCalcChain(); } }
+}
+namespace Controller {
+void FinishRoomTick(bool advanced) {
+    if (advanced == Netplay::Room::stalled || ++count.roomTicks != Netplay::Room::attempts) std::exit(1);
+}
 }
 #endif
