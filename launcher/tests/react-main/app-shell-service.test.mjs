@@ -21,6 +21,35 @@ function fixture({enabled=false}={}) {
 test('isolated experimental UI does not register any worker without explicit deployment',async()=>{const f=fixture();await f.model.ready;assert.deepEqual(f.serviceWorker.calls,[]);f.model.dispose();});
 test('explicit deployment passes only selected worker URL and scope to original owner',async()=>{const f=fixture({enabled:true});await f.model.ready;assert.deepEqual(f.serviceWorker.calls,[['https://site.invalid/test/app-shell-sw.js',{scope:'/test/',updateViaCache:'none'}]]);f.model.dispose();});
 test('remote status preserves source error normalization and retry priority',async()=>{const f=fixture();f.model.setRemoteState('unavailable',new Error('HTTP 503 unavailable'));assert.deepEqual(f.model.getSnapshot().status,{kind:'offline',text:'status.remoteUnavailable:HTTP 503'});f.offline();f.model.refreshLocale();assert.equal(f.model.getSnapshot().status.text,'status.remoteUnavailable:status.deviceOffline:');f.model.setRemoteState('retrying');assert.equal(f.model.getSnapshot().status.kind,'checking');f.model.setRemoteState('ready');assert.equal(f.model.getSnapshot().status.text,'');f.model.dispose();});
+test('metadata arriving during startup joins the active worker update check', async () => {
+  const f = fixture({enabled:true});
+  let finish;
+  f.registration.update = () => new Promise(resolve => { f.registration.updates++; finish = resolve; });
+  try {
+    await f.model.ready;
+    f.model.onNewerMetadata();
+    const pending = f.model.checkForUpdate();
+    assert.equal(f.registration.updates, 1);
+    finish();
+    assert.equal(await pending, true);
+  } finally { f.model.dispose(); }
+});
+test('newer metadata requests one update per page and never reloads an active game', async () => {
+  const f = fixture({enabled:true});
+  try {
+    await f.model.ready;
+    const initial = f.registration.updates;
+    f.activity.launched = true;
+    f.model.onNewerMetadata();
+    await tick();
+    f.model.onNewerMetadata();
+    await tick();
+    assert.equal(f.registration.updates, initial + 1);
+    assert.equal(f.reloads(), 0);
+    await f.model.checkForUpdate();
+    assert.equal(f.registration.updates, initial + 2, 'focus and online checks remain available');
+  } finally { f.model.dispose(); }
+});
 test('every original busy flag blocks activation, then rechecks activity before reload',async()=>{
  const f=fixture({enabled:true}); f.activity.decisionOpen=true;await f.model.ready;
  const worker=new Target();worker.scriptURL='https://site.invalid/test/app-shell-sw.js';worker.state='installing';worker.messages=[];worker.postMessage=m=>{worker.messages.push(m);worker.state='activated';worker.emit('statechange');};

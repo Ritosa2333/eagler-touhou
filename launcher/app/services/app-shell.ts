@@ -30,6 +30,7 @@ export function createAppShellService(options: AppShellOptions) {
   let remote: 'unknown' | 'ready' | 'unavailable' | 'retrying' = 'unknown', remoteError: unknown = null;
   let snapshot: Readonly<AppShellSnapshot>;
   const brandAge = createBrandUpdateAge(options);
+  let checkedNewerMetadata = false;
   const registrationIdentity = options.deployment ? {
     workerUrl: new URL(options.deployment.workerUrl, options.baseUrl).href,
     scopeUrl: new URL(options.deployment.scope, options.baseUrl).href,
@@ -100,6 +101,15 @@ export function createAppShellService(options: AppShellOptions) {
     setRemoteState(state: typeof remote, error: unknown = null) {remote = state; remoteError = error; render();},
     refreshLocale() {brandAge.refreshLocale(); render();},
     checkForUpdate() {return disposed ? Promise.resolve(false) : client.checkForUpdate();},
+    onNewerMetadata() {
+      // Startup, lobby retries and downloads may all see the same deployment.
+      // Registration already checks for updates, and activation owns the reload.
+      if (disposed || checkedNewerMetadata) return;
+      const state = client.snapshot();
+      if (!state.registration || state.registration.installing || state.updateWaiting || state.updateReady) return;
+      checkedNewerMetadata = true;
+      void client.checkForUpdate();
+    },
     notifyActivityChanged() {
       if (disposed) return;
       render(); queueMicrotask(() => {if (!disposed) {client.maybeReload(); void client.maybeActivateWaiting();}});

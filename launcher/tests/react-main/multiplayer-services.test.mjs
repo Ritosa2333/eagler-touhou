@@ -213,6 +213,30 @@ async function liveDirectory(extra) {
   return fixture;
 }
 
+test('new games and capabilities leave existing lobby rooms available during a shell update', async () => {
+  const site = manifest();
+  site.games.th99 = { runtime: 'runtime/th99/game.html' };
+  site.games.th06.features = { thprac: true, futureFeature: true };
+  let updates = 0;
+  const {service, sockets} = await liveDirectory({
+    loadSiteManifest: async () => site,
+    onNewerMetadata: () => updates++,
+  });
+  try {
+    sockets[0].message(directoryState({rooms: [
+      {product: 'th99mp', code: '9999', capacity: 2, seats: ['A']},
+      {product: 'th06mp', code: '4106', capacity: 2, seats: ['B']},
+    ], total: 2}));
+    const state = service.getSnapshot();
+    assert.equal(state.connection, 'live');
+    assert.deepEqual(state.products, ['th06mp']);
+    assert.deepEqual(state.rooms.map(room => room.code), ['4106']);
+    assert.equal(state.total, 1);
+    assert.deepEqual(state.siteManifest.games.th06.features, {thprac: true});
+    assert.equal(updates, 1);
+  } finally { service.dispose(); }
+});
+
 test('directory preserves main host-existence product subset and 3s retry without declaring socket offline', async () => {
   const fixture = await liveDirectory();
   const { service, sockets, clock } = fixture,

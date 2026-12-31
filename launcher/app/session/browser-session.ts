@@ -5,7 +5,6 @@ import {accountsEnabled} from '../release-features';
 import type {CloudSaveSync} from '../services/cloud-save-sync';
 import {createRelayEntryRouting} from '../../src/launcher/relay-entry-routing.mts';
 import {DEFAULT_GAME_OPTIONS} from '../../src/launcher/game-preferences.mts';
-import {loadCompatibleSiteManifest} from '../../src/contracts/compat/host-manifest.mts';
 import {createNetplayTelemetry} from '../../src/launcher/netplay-telemetry.mts';
 import {isAbortError, linkAbortSignals, waitWithAbort} from '../services/abort-signals';
 import {DEFAULT_PRODUCT_ID, DEFAULT_MULTIPLAYER_PRODUCT_ID, PRODUCT_IDS, PRODUCT_GAMES, createLocalProductManifest, productEnabledForBuild, productRequiresImport, gameIdForProduct, isMultiplayerProductId, multiplayerConfigForProduct, type ProductId, type GameId} from '../../src/contracts/product-catalog.mts';
@@ -314,7 +313,8 @@ export function createBrowserSession({document, window, baseUrl: configuredBaseU
   });
   const fetchResource = window.fetch.bind(window);
   const network = createNetworkActivityTracker({fetchImpl: fetchResource, onChange: transfer.networkSnapshot});
-  const metadata = createMetadataService({baseUrl, storage, getGameVersion: selectedVersion, indexedDBFactory: window.indexedDB,
+  const onNewerMetadata = () => appShell?.onNewerMetadata();
+  const metadata = createMetadataService({baseUrl, storage, onNewerMetadata, getGameVersion: selectedVersion, indexedDBFactory: window.indexedDB,
     translate: (locale, key, params) => {if (!isUiMessageKey(key)) throw new Error(`Unknown main translation key: ${key}`); return translate(isUiLocale(locale) ? locale : 'zh-CN', key, params);},
     webAudioAvailable: audio, webMidiAvailable: 'requestMIDIAccess' in window.navigator, mobile: preferTouchSettings(), locale: () => snapshot.locale,
     testBuild});
@@ -379,7 +379,7 @@ export function createBrowserSession({document, window, baseUrl: configuredBaseU
       setTimer: callback => window.setTimeout(callback, 0), clearTimer: id => window.clearTimeout(id)},
   });
   const preparationNetwork = createPreparationNetwork({foreground: network, baseUrl, translate: t});
-  const acquisition = createPackageAcquisition({metadata, baseUrl, getGameLanguage: game => capturedSettings(game).language, getGameVersion: selectedVersion, translate: t, fetchImpl: fetchResource, network: preparationNetwork,
+  const acquisition = createPackageAcquisition({metadata, baseUrl, onNewerMetadata, getGameLanguage: game => capturedSettings(game).language, getGameVersion: selectedVersion, translate: t, fetchImpl: fetchResource, network: preparationNetwork,
     testBuild,
     onOriginalMusicFailure: (game, reason) => feedback.toast(`${game} | ${t('transfer.localOggPartialFailed', {reason})}`),
     requestPersistence: async () => {try {await window.navigator.storage?.persist?.();} catch {}}});
@@ -415,11 +415,12 @@ export function createBrowserSession({document, window, baseUrl: configuredBaseU
   const directory = createLobbyDirectory({
     clientSideFiltering: true,
     testBuild,
-    loadSiteManifest: signal => loadCompatibleSiteManifest(async file => {
+    onNewerMetadata,
+    loadSiteManifest: async (signal, file) => {
       const response = await window.fetch(new URL(file, baseUrl), {cache: 'no-store', signal});
       if (!response.ok) throw Object.assign(new Error(`HTTP ${response.status}`), {status: response.status});
       return response.json();
-    }),
+    },
     createSocket: url => relayRouting.createSocket(url), memberId: multiplayerMemberId,
     identity, sessions, sessionStorage, translate: t,
     launcherUrl: () => new URL(localeHome(snapshot.locale), baseUrl).href,

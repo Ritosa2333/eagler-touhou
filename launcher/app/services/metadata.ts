@@ -65,6 +65,7 @@ export function hasBundledGameData({siteManifest,releaseCatalog}: Pick<MetadataS
     legacyPreloadGameData(game,hosted.gameData) && !hosted.gameData.source && !productRequiresImport(game);
 }
 export interface MetadataServiceOptions {
+  onNewerMetadata?: () => void;
   /** Deployment document/root URL, not a selected client route. */
   baseUrl: string;
   fetchImpl?: typeof fetch;
@@ -205,7 +206,7 @@ export function createMetadataService(options: MetadataServiceOptions) {
     // Local package availability never waits for either network request, and a
     // slow/unavailable IndexedDB cannot hold remote metadata initialization.
     void refreshInstalled();
-    initialization = loadRemoteMetadata(fetchJson).then(async result => {
+    initialization = loadRemoteMetadata(fetchJson, options.onNewerMetadata).then(async result => {
       if (disposed) return;
       const siteManifest = result.siteManifest.ok ? result.siteManifest.value : snapshot.siteManifest;
       const releaseCatalog = result.releaseCatalog.ok ? result.releaseCatalog.value : snapshot.releaseCatalog;

@@ -2,7 +2,7 @@ import {requiresLocalGameData} from './metadata';
 import {downloadFailureDetail} from './network-failure';
 import {th128RoomAvailable} from './runtime-entry-authority';
 import {normalizeGameVersion,descriptorGameVersion} from "../../package/game-version.mjs";
-import {validateReleaseCatalog} from "../../release-catalog.mjs";
+import {readRemoteReleaseCatalog} from '../../src/launcher/remote-metadata.mts';
 import type {GameVersion} from "../../src/contracts/package-read-models.mts";
 import {PACKAGE_DESCRIPTOR_SCHEMA} from '../../package/package-descriptor.mjs';
 import {fetchPublishedPackage, installPublishedPackage, repairInstalledPackage} from '../../package/package-launcher.mjs';
@@ -123,7 +123,7 @@ function requiredShared(game: GameId) {const product = PRODUCT_GAMES[game]; retu
 /** Main app 3887–3978, 3980–4110, 5678–5953. Canonical Package Store and
  * installer remain sole mutation owners; this adapter does not invent a store,
  * a descriptor policy, or permission for an imported executable Runtime. */
-export function createPackageAcquisition({metadata, baseUrl, translate: t, fetchImpl = globalThis.fetch,
+export function createPackageAcquisition({metadata, baseUrl, translate: t, fetchImpl = globalThis.fetch, onNewerMetadata,
   network, dependencies, getGameLanguage = () => 'ja', getGameVersion = () => "original", indexedDBAvailable = () => !!globalThis.indexedDB?.open, requestPersistence, onOriginalMusicFailure, testBuild = new URL(baseUrl).searchParams.has('test')}: {
   getGameLanguage?: (game: GameId) => string;
   getGameVersion?: (game: GameId) => GameVersion;
@@ -137,6 +137,7 @@ export function createPackageAcquisition({metadata, baseUrl, translate: t, fetch
   /** Optional browser eviction-policy hint, never awaited by import success. */
   requestPersistence?: () => Promise<unknown>;
   onOriginalMusicFailure?(game: GameId, reason: string): void;
+  onNewerMetadata?: () => void;
   testBuild?: boolean;
 }) {
   const deps: PackageAcquisitionDependencies = {readCurrent: readCurrentPackageGeneration, installPublished: installPublishedPackage,
@@ -154,7 +155,7 @@ export function createPackageAcquisition({metadata, baseUrl, translate: t, fetch
     if (!beautyCatalog) {
       const response = await fetchImpl(getCatalogUrl(version), {cache: 'no-store', signal});
       if (!response.ok) throw new Error(`美化版资源目录不可用：HTTP ${response.status}`);
-      const parsed = validateReleaseCatalog(await response.json()) as ReleaseCatalog;
+      const parsed = readRemoteReleaseCatalog(await response.json(), onNewerMetadata);
       checkPreparationAbort(signal); beautyCatalog = parsed;
     }
     return {catalog: beautyCatalog, catalogUrl: getCatalogUrl(version)};

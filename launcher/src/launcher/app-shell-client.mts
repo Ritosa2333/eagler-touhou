@@ -176,10 +176,16 @@ export function createAppShellClient({
     });
     return true;
   }
-  async function checkForUpdate() {
-    if (!state.registration || !expectedRegistration()) return false;
+  let updateCheck: Promise<boolean> | null = null;
+  function checkForUpdate(): Promise<boolean> {
+    if (!state.registration || !expectedRegistration()) return Promise.resolve(false);
+    // Startup, newer metadata and focus can all request the same worker check.
+    updateCheck ??= checkRegistration(state.registration).finally(() => { updateCheck = null; });
+    return updateCheck;
+  }
+  async function checkRegistration(registration: ServiceWorkerRegistrationLike) {
     try {
-      await state.registration.update();
+      await registration.update();
       state.updateCheckFailed = false; state.updateError = null; notify(); return true;
     } catch (error) {
       state.updateCheckFailed = true; state.updateError = error; notify();

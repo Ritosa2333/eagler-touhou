@@ -10,7 +10,8 @@ import {
   productEnabledForBuild,
   type MultiplayerProductId,
 } from '../../src/contracts/product-catalog.mts';
-import { validateSiteManifest, type SiteManifest } from '../../src/contracts/site-manifest.mts';
+import type { SiteManifest } from '../../src/contracts/site-manifest.mts';
+import { loadRemoteSiteManifest } from '../../src/launcher/remote-metadata.mts';
 import {
   multiplayerControlMode,
   generateMultiplayerRoomCode,
@@ -112,7 +113,8 @@ export interface DirectorySocket {
 }
 export interface LobbyDirectoryOptions {
   /** Separate original-directory 10s manifest request, not the 12s launcher bootstrap. */
-  loadSiteManifest(signal: AbortSignal): Promise<unknown>;
+  loadSiteManifest(signal: AbortSignal, file: string): Promise<unknown>;
+  onNewerMetadata?: () => void;
   createSocket(url: string): DirectorySocket;
   memberId(): string;
   identity: MultiplayerIdentityStore;
@@ -529,21 +531,19 @@ export function createLobbyDirectory(options: LobbyDirectoryOptions) {
     let deadline: Timer = null;
     let abortLoad: (() => void) | null = null;
     try {
-      const manifest = validateSiteManifest(
-        await Promise.race([
-          options.loadSiteManifest(controller.signal),
-          new Promise<never>((_, reject) => {
-            abortLoad = () => reject(new Error('directory manifest aborted'));
-            controller.signal.addEventListener('abort', abortLoad, { once: true });
-          }),
-          new Promise<never>((_, reject) => {
-            deadline = later(() => {
-              controller.abort();
-              reject(new Error('directory manifest timeout'));
-            }, 10000);
-          }),
-        ]),
-      );
+      const manifest = await Promise.race([
+        loadRemoteSiteManifest(file => options.loadSiteManifest(controller.signal, file), options.onNewerMetadata),
+        new Promise<never>((_, reject) => {
+          abortLoad = () => reject(new Error('directory manifest aborted'));
+          controller.signal.addEventListener('abort', abortLoad, { once: true });
+        }),
+        new Promise<never>((_, reject) => {
+          deadline = later(() => {
+            controller.abort();
+            reject(new Error('directory manifest timeout'));
+          }, 10000);
+        }),
+      ]);
       if (disposed || generation !== bootGeneration || snapshot.leaving) return;
       const products = PRODUCT_IDS.filter(
         (product): product is MultiplayerProductId =>

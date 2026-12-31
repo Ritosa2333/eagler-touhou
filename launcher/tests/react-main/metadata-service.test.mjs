@@ -35,6 +35,35 @@ const host = (games = {th06: hostGame('th06')}, shared = {}) => ({schema: 'eagle
   protocol: 'eagler-touhou/1', profile: 'web-validation-test',
   shared: {resourceMode: 'hosted', vanillaFont: '../shared/msgothic.ttc', unicodeFont: '../shared/unifont.otf', ...shared}, games});
 const catalog = {schema: 'eagler-touhou/release-catalog/1', games: {th06: {revision: 'published-r1', descriptor: 'th06.package.json'}}};
+test('a newer publication keeps known titles, single-player data and downloadable packages usable', async () => {
+  const site = host({th06: hostGame('th06'), th20: hostGame('th20', {multiplayerRuntime: 'runtime/th20/mp.html'}),
+    th99: {runtime: 'runtime/th99/new.html'}});
+  const release = {...catalog, games: {...catalog.games, th99: {revision: 'next', descriptor: 'th99.package.json'}}};
+  const model = fixture(network(site, release));
+  try {
+    await model.initialize();
+    const state = model.getSnapshot();
+    assert.deepEqual(state.metadataErrors, []);
+    assert.deepEqual(Object.keys(state.siteManifest.games), ['th06', 'th20']);
+    assert.equal(state.siteManifest.games.th20.multiplayerRuntime, undefined);
+    assert.equal(state.siteManifest.games.th20.runtime, site.games.th20.runtime);
+    assert.deepEqual(state.releaseCatalog, catalog);
+    assert.ok(site.games.th20.multiplayerRuntime && site.games.th99 && release.games.th99);
+  } finally { model.dispose(); }
+});
+
+test('new metadata cannot hide invalid known entries or an invalid relay', async () => {
+  for (const site of [host({th99: {}}), host({th06: hostGame('th06', {multiplayerRuntime: 42}), th99: {}}),
+      host({th06: hostGame('th06'), th99: {}}, {netplayRelay: 'https://invalid.example/'})]) {
+    const model = fixture(network(site, {...catalog, games: {th99: {}, th06: {...catalog.games.th06, descriptor: 'https://invalid.example/game'}}}));
+    try {
+      await model.initialize();
+      assert.ok(model.getSnapshot().siteManifestError);
+      assert.ok(model.getSnapshot().releaseCatalogError);
+    } finally { model.dispose(); }
+  }
+});
+
 function network(hostValue = host(), catalogValue = catalog) {
   const calls = [];
   return {calls, fetch: async (url, init) => {
