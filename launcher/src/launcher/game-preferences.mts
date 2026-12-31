@@ -442,7 +442,10 @@ export function persistStoredGamePreferences({
       musicPreferenceExplicit: preferences.musicPreferenceExplicit,
     } : {};
     const saved: StoredRecord = {...previous, options, ...music};
-    if (edited.has('frameLimit60Enabled') || preferenceId === 'th11' || preferenceId === 'th11mp') saved.highRefreshPreferenceVersion = 1;
+    // An unrelated edit can be the first successful access to an old TH11
+    // record. Leave its refresh migration for loadStoredGamePreferences.
+    if (edited.has('frameLimit60Enabled') || (!previous && (preferenceId === 'th11' || preferenceId === 'th11mp')))
+      saved.highRefreshPreferenceVersion = 1;
     storage.setItem(key, JSON.stringify(saved));
   } catch { return {previousOptions}; }
 }

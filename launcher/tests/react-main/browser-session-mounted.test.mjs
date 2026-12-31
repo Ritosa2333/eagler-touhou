@@ -320,8 +320,12 @@ async function mountBrowser({initial = '/?game=th06&keep=a%20b', autoReady = tru
   storage.values.set('eagler-touch-help-seen-v8', '1');
   storage.values.set(api.gamePreferenceStorageKey('th06'), JSON.stringify({music: 'none', options: {touchEnabled: false, thpracEnabled: false}}));
   seedStorage(storage, sessionStorage);
-  storage.blocked = blockStorage;
-  Object.defineProperty(env.window, 'localStorage', {configurable: true, value: storage}); expose('localStorage', storage);
+  storage.blocked = !!blockStorage;
+  Object.defineProperty(env.window, 'localStorage', {configurable: true, get() {
+    if (blockStorage === 'access' && storage.blocked) throw new DOMException('Storage disabled', 'SecurityError');
+    return storage;
+  }});
+  expose('localStorage', storage);
   Object.defineProperty(env.window, 'sessionStorage', {configurable: true, value: sessionStorage}); expose('sessionStorage', sessionStorage);
   const idb = new IDBFactory(); expose('IDBKeyRange', IDBKeyRange); Object.defineProperty(env.window, 'IDBKeyRange', {configurable: true, value: IDBKeyRange}); Object.defineProperty(env.window, 'indexedDB', {configurable: true, value: idb}); expose('indexedDB', idb);
   for (const game of seedPackages) {
@@ -1096,6 +1100,44 @@ for (const choice of ['ogg-full', 'none']) test(`TH128 startup consults installe
     assert.equal(f.outbound.find(message => message.command === 'configure').music, choice === 'none' ? 'none' : 'ogg');
     assert.deepEqual(f.th128MusicRead, [...strToU8('music-00')]);
   } finally {delete env.window.AudioContext;}
+});
+
+for (const local of [true, false]) test(`actual BrowserLauncher: volume can be retried when access to localStorage itself was denied (local=${local})`, async () => {
+  const localKey = api.gamePreferenceStorageKey('th06'), globalKey = api.gamePreferenceStorageKey('global');
+  const original = {music: 'none', options: {bgmVolume: 12, sfxVolume: 31, touchEnabled: false}};
+  const global = {options: {bgmVolume: 74, sfxVolume: 66, pixelPerfectEnabled: true}};
+  const f = await mountBrowser({initial: '/en.html', actualHistory: true, blockStorage: 'access',
+    seedStorage(storage) {
+      if (local) storage.values.set(localKey, JSON.stringify(original));
+      else storage.values.delete(localKey);
+      storage.values.set(globalKey, JSON.stringify(global));
+    }});
+  const session = api.getTestSession();
+  await until(() => node('#firstUseNoticeDialog').open, 'no saved first-use notice');
+  await click('#firstUseNoticeClose');
+  await click('.book-game-link[data-game=th06]');
+  await click('#gameSettingsOpen');
+  await openGameSettingsGroup('audioOptions');
+  const change = async () => {
+    await React.act(async () => session.settings.previewOption('bgmVolume', 49));
+    assert.equal(node('.game-audio-control output').textContent, '49%');
+    await React.act(async () => session.settings.commitPreview('bgmVolume'));
+  };
+  await change();
+  assert.equal(node('.game-audio-control output').textContent, '100%');
+  assert.equal(node('#toastText').textContent, api.translate(session.getSnapshot().locale, 'settings.profileSaveFailed'));
+  f.storage.blocked = false;
+  const before = new Map(f.storage.values);
+  await change();
+  assert.equal(node('.game-audio-control output').textContent, '49%');
+  const target = local ? original : global;
+  before.set(local ? localKey : globalKey, JSON.stringify({...target, options: {...target.options, bgmVolume: 49}}));
+  assert.deepEqual(f.storage.values, before, 'retry writes only the selected volume in the original profile');
+  assert.equal(session.settings.getSnapshot().useGlobalSettings, !local);
+  const reopened = api.createGameSettingsModel({storage: f.storage});
+  reopened.hydrate(session.settings.getSnapshot().context);
+  assert.equal(reopened.getSnapshot().options.bgmVolume, 49);
+  assert.equal(reopened.getSnapshot().options.sfxVolume, target.options.sfxVolume);
 });
 
 test('actual BrowserLauncher: game audio and touch callbacks save only confirmed changes', async () => {

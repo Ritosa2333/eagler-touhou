@@ -285,7 +285,14 @@ export function createBrowserSession({document, window, entryPath, appShellDeplo
     runtime?.setAudioLevels(options.bgmVolume / 100, options.sfxVolume / 100, roomMusicAudible);
     midi?.setMusicGain(musicGain);
   }
-  const settings = createGameSettingsModel({storage, onVolumeSaveFailed: () => feedback.toast(t('settings.profileSaveFailed')), onChange: change => {
+  // The localStorage getter itself can throw. Keep that distinct from a
+  // deliberately in-memory model and retry access on the next edit.
+  const gameStorage = storage ?? {
+    getItem: (key: string) => window.localStorage.getItem(key),
+    setItem: (key: string, value: string) => window.localStorage.setItem(key, value),
+    removeItem: (key: string) => window.localStorage.removeItem(key),
+  };
+  const settings = createGameSettingsModel({storage: gameStorage, onVolumeSaveFailed: () => feedback.toast(t('settings.profileSaveFailed')), onChange: change => {
     applyGameAudio(change.current);
     if(change.current.gameId==='th03'&&change.previous?.options.th03ReducedFlash!==change.current.options.th03ReducedFlash&&runtime?.getSnapshot().game==='th03'&&runtime.getSnapshot().ready){
       void runtime.send('display-options',{reducedFlash:change.current.options.th03ReducedFlash}).catch(reportError);
@@ -451,7 +458,7 @@ export function createBrowserSession({document, window, entryPath, appShellDeplo
       const tracker = createNetworkActivityTracker({fetchImpl: fetchResource, onChange: onNetwork});
       await installation.download(job,options,(input,init)=>tracker.resourceFetch(input,init,packageNetworkMetadata(game,input,baseUrl,t)));
       if (job.music!==undefined || job.languages!==undefined) {
-        const target=settings.getSnapshot()?.gameId===game?settings:createGameSettingsModel({storage});
+        const target=settings.getSnapshot()?.gameId===game?settings:createGameSettingsModel({storage:gameStorage});
         const context=settingsContext(game,snapshot.locale);
         if (target===settings) target.refreshContext(context); else target.hydrate(context);
         if (target.getGameVersion(game)===job.version) {
@@ -520,7 +527,7 @@ export function createBrowserSession({document, window, entryPath, appShellDeplo
     if (current?.context.productId === product) return current;
     // File operations keep their captured product without rehydrating another
     // visible product's shared settings or overwriting current edits.
-    const capture = createGameSettingsModel({storage}); capture.hydrate(settingsContext(product, snapshot.locale));
+    const capture = createGameSettingsModel({storage:gameStorage}); capture.hydrate(settingsContext(product, snapshot.locale));
     return capture.getSnapshot()!;
   }
   function captureFilePresentation(playerIntent = playerIntentRevision) {

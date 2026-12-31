@@ -126,6 +126,7 @@ export function createGameSettingsModel({storage, onChange, onVolumeSaveFailed}:
   const multiplayerPreferences = createMultiplayerPreferenceStore({storage});
   let snapshot: SettingsSnapshot | null = null;
   let savedVolumes: Volumes;
+  let profileUnreadable = false;
   let revision = 0;
   let gameVersionsRevision = 0;
   const disclosures: Partial<Record<'singleplayer' | 'multiplayer', SettingsDisclosureState>> = {};
@@ -181,12 +182,20 @@ export function createGameSettingsModel({storage, onChange, onVolumeSaveFailed}:
       }
       persistSharedTouchPreferences(storage, nextTouch, key);
     }
-    const failure = persistStoredGamePreferences({storage, preferenceId: useGlobalSettings ? globalProfile : gameId,
-      renderScaleGame: useGlobalSettings ? gameId : undefined, preferences: state, language: state.language, edited});
     const volumes = volumeNames.filter(name => edited.has(name));
+    // A denied initial read can leave global defaults on screen for a game
+    // with its own profile. Resolve only that case, keeping an open profile
+    // stable if another tab changes its selection during an ordinary edit.
+    const target = volumes.length && profileUnreadable
+      ? usesGlobalSettings(storage, gameId, {migrate: false}) : useGlobalSettings;
+    const failure = target === undefined ? {previousOptions: undefined} :
+      persistStoredGamePreferences({storage, preferenceId: target ? globalProfile : gameId,
+        renderScaleGame: target ? gameId : undefined, preferences: state, language: state.language, edited});
     if (!volumes.length) return;
+    profileUnreadable = target === undefined;
     if (!failure) {
       for (const name of volumes) savedVolumes[name] = options[name];
+      if (target !== undefined && target !== useGlobalSettings) publish({...state, useGlobalSettings: target}, 'preview');
       return;
     }
     // Another page may have saved a newer value. Keep unrelated live previews
@@ -196,14 +205,16 @@ export function createGameSettingsModel({storage, onChange, onVolumeSaveFailed}:
       if (failure.previousOptions !== undefined) savedVolumes[name] = normalizeGameVolume(failure.previousOptions?.[name]);
       restored[name] = savedVolumes[name];
     }
-    publish({...state, options: restored}, 'preview');
+    publish({...state, useGlobalSettings: target ?? useGlobalSettings, options: restored}, 'preview');
     onVolumeSaveFailed?.();
   }
   function read(context: SettingsContext, reason: SettingsChange['reason']) {
     const gameId = gameIdForProduct(context.productId), multiplayer = isMultiplayerProductId(context.productId);
     const shareSingleplayerSettings = true;
     previews.clear();
-    const useGlobalSettings = usesGlobalSettings(storage, gameId);
+    const profile = usesGlobalSettings(storage, gameId);
+    profileUnreadable = profile === undefined;
+    const useGlobalSettings = profile ?? true;
     const preferenceId = gameId;
     const storageId = useGlobalSettings ? globalProfile : gameId;
     const disclosureKey = multiplayer ? 'multiplayer' : 'singleplayer';

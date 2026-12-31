@@ -116,6 +116,69 @@ for (const global of [true, false]) test(`two pages can edit different preferenc
   assert.equal(reopened.musicPreference, 'midi');
 });
 
+for (const selector of [null, '0', '1']) test(`volume retry resolves a previously unreadable profile (selector=${selector})`, () => {
+  const key = 'eagler-touhou-use-global-v1-th06', local = 'eagler-touhou-game-options-v1-th06';
+  const global = 'eagler-touhou-game-options-v1-global';
+  const values = new Map([[local, JSON.stringify({options: {bgmVolume: 12, sfxVolume: 31}})],
+    [global, JSON.stringify({options: {bgmVolume: 64, sfxVolume: 88}})]]);
+  if (selector !== null) values.set(key, selector);
+  let denied = selector === null ? local : key;
+  const storage = {
+    getItem(k) {
+      if (k === denied) throw new Error('profile temporarily unavailable');
+      return values.get(k) ?? null;
+    },
+    setItem(k, value) {values.set(k, value);},
+  };
+  const page = fixture('th06mp', storage).model;
+  const before = new Map(values);
+  page.setOption('sfxVolume', 49);
+  assert.deepEqual(values, before, 'a readable fallback is not a confirmed destination');
+  assert.equal(page.getSnapshot().options.sfxVolume, 88);
+  denied = null;
+  page.setOption('sfxVolume', 49);
+  const target = selector === '1' ? global : local;
+  const updated = JSON.parse(before.get(target));
+  updated.options.sfxVolume = 49;
+  before.set(target, JSON.stringify(updated));
+  assert.deepEqual(values, before);
+  assert.equal(page.getSnapshot().useGlobalSettings, selector === '1');
+  assert.equal(fixture('th06', storage).model.getSnapshot().options.sfxVolume, 49);
+});
+
+test('TH11 volume retry does not mark an unread legacy refresh preference as migrated', () => {
+  const key = 'eagler-touhou-game-options-v1-th11';
+  const values = new Map([[key, JSON.stringify({options: {frameLimit60Enabled: false, sfxVolume: 31}})]]);
+  let blocked = true;
+  const storage = {
+    getItem(k) {
+      if (blocked) throw new Error('profile temporarily unavailable');
+      return values.get(k) ?? null;
+    },
+    setItem(k, value) {values.set(k, value);},
+  };
+  const page = fixture('th11mp', storage).model;
+  page.setOption('bgmVolume', 49);
+  blocked = false;
+  page.setOption('bgmVolume', 49);
+  assert.deepEqual(JSON.parse(values.get(key)), {options: {frameLimit60Enabled: false, sfxVolume: 31, bgmVolume: 49}});
+  const {frameLimit60Enabled, sfxVolume, bgmVolume} = fixture('th11', storage).model.getSnapshot().options;
+  assert.deepEqual([frameLimit60Enabled, sfxVolume, bgmVolume], [true, 31, 49]);
+});
+
+test('a profile chosen successfully at startup stays selected for a pending volume edit', () => {
+  const key = 'eagler-touhou-game-options-v1-th06', selector = 'eagler-touhou-use-global-v1-th06';
+  const values = new Map([[selector, '0']]);
+  const storage = {getItem: k => values.get(k) ?? null, setItem: (k, v) => values.set(k, v)};
+  const page = fixture('th06', storage).model;
+  page.previewOption('bgmVolume', 49);
+  values.set(selector, '1');
+  page.commitPreview('bgmVolume');
+  assert.equal(JSON.parse(values.get(key)).options.bgmVolume, 49);
+  assert.equal(values.has('eagler-touhou-game-options-v1-global'), false);
+  assert.equal(values.get(selector), '1');
+});
+
 for (const global of [true, false]) test(`a failed volume merge read preserves the existing profile (global=${global})`, () => {
   const values = new Map();
   let blocked = false;
