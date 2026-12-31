@@ -11,8 +11,11 @@ for (const port of ['th08', 'th08-mp', 'th09', 'th10', 'th10-mp', 'th13', 'th13-
     const {loader, wasm} = compileRenderer(root, {swapFailure: true});
     const browser = await launchBrowser();
     t.after(() => browser.close());
-    for (const loss of [false, true]) {
-      await t.test(loss ? 'lost WebGL context' : 'SDL swap failure', async sub => {
+    // TH08 draws its loading screen synchronously and checks present() itself.
+    const modes = port.startsWith('th08') ? [false, true] : [false];
+    for (const immediate of modes) for (const loss of [false, true]) {
+      const operation = immediate ? 'immediate' : 'deferred';
+      await t.test(operation + (loss ? ' lost WebGL context' : ' SDL swap failure'), async sub => {
         const page = await browser.newPage();
         sub.after(() => page.close());
         await page.route('**/*', route => {
@@ -24,7 +27,7 @@ for (const port of ['th08', 'th08-mp', 'th09', 'th10', 'th10-mp', 'th13', 'th13-
           }
         });
         await page.goto('http://127.0.0.1/');
-        const rows = await page.evaluate(async ({version, loss}) => {
+        const rows = await page.evaluate(async ({version, loss, immediate}) => {
           const canvas = document.querySelector('canvas');
           const {default: create} = await import('/fixture.mjs');
           let core;
@@ -38,32 +41,35 @@ for (const port of ['th08', 'th08-mp', 'th09', 'th10', 'th10-mp', 'th13', 'th13-
           try {
             const gl = canvas.getContext('webgl2');
             const result = [];
-            function commit() {
-              const ok = core.sdl_commit();
+            function record(ok) {
               const count = new Uint32Array(core.memory.buffer, core.sdl_stats(), 6)[5];
               const bytes = new Uint8Array(core.memory.buffer, core.sdl_error());
               result.push([ok, count, new TextDecoder().decode(bytes.subarray(0, bytes.indexOf(0)))]);
             }
-            core.sdl_defer(1);
-            commit(); // No pending image.
+            function submit(fail = false) {
+              if (!immediate) core.fixture_present();
+              if (fail) {
+                if (loss) gl.getExtension('WEBGL_lose_context').loseContext();
+                else core.fixture_fail_swap();
+              }
+              record(immediate ? core.fixture_present() : core.sdl_commit());
+            }
+            core.sdl_defer(immediate ? 0 : 1);
+            record(core.sdl_commit()); // No pending image.
             core.fixture_clear(1, 0xff3366cc, 1, 0, 0, 0);
             for (let i = 0; i < 2; i++) {
-              core.fixture_present();
-              commit();
+              submit();
               const pixel = new Uint8Array(4);
               gl.readPixels(320, 240, 1, 1, gl.RGBA, gl.UNSIGNED_BYTE, pixel);
               if (pixel.join() !== '51,102,204,255') throw Error('Unexpected repeated image: ' + pixel);
             }
-            core.fixture_present();
-            if (loss) gl.getExtension('WEBGL_lose_context').loseContext();
-            else core.fixture_fail_swap();
-            commit();
-            commit(); // No new request, preserve the failure.
+            submit(true);
+            record(core.sdl_commit()); // No new request, preserve the failure.
             return result;
           } finally {
             core.fixture_destroy();
           }
-        }, {version: Number(port.slice(2, 4)), loss});
+        }, {version: Number(port.slice(2, 4)), loss, immediate});
         const failure = [0, 2, loss ? 'WebGL context lost' : 'Injected SDL swap failure'];
         assert.deepEqual(rows, [[0, 0, ''], [1, 1, ''], [1, 2, ''], failure, failure]);
       });
