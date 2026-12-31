@@ -10,7 +10,7 @@ import {scanCodes} from './keyboard.mjs';
 import {createBrowserKeyboard} from './directory-keyboard.mjs';
 import {createDirectInputBridge} from './direct-input-bridge.mjs';
 import {validateMotionReplay} from './motion-replay.mjs';
-import {bindOutsideTouches,normalizeOptions,applyTouchOptions,touchControls,suspendRuntimeAudio,resumeRuntimeAudio,directTouch,installResources as installHostResources,observeMusicWrites,mountManagedData,isSupersededRuntimeError} from './eagler-host.mjs';
+import {bindOutsideTouches,cancelTouch,normalizeOptions,applyTouchOptions,touchControls,suspendRuntimeAudio,resumeRuntimeAudio,directTouch,installResources as installHostResources,observeMusicWrites,mountManagedData,isSupersededRuntimeError} from './eagler-host.mjs';
 // BEGIN GENERATED SPECTATOR PLAYBACK
 // Generated from eagler-common/browser/spectator-playback.mjs.
 // Native playback owns every cursor and restore. The shell only transports
@@ -435,7 +435,11 @@ async function launch(receivedTouchLifetime=touchLifetime){
 function dispatchInput(m){switch(m.command){
  case 'keyboard':if(runtimeInputActive()&&!roomHud?.ownsKey(m)){if(!multiplayer?.keyboard(m,!!m.down)&&(!multiplayerRuntime||roomPreview||multiplayer.acceptInput()))keyboard.event(m,!!m.down,'hosted');}return true;
  case 'keyboard-clear':clearKeyboard();return true;
- case 'touch-cancel':if(!ownsTouchDocument()){if(!touchRetired)invalidateTouches(true);}else cancelTouchInput();return true;
+ case 'touch-cancel':
+  if(!ownsTouchDocument()){if(!touchRetired)invalidateTouches(true);}
+  else if(m.id===undefined)cancelTouchInput();
+  else if(acceptsTouch())cancelTouch(core,m.id);
+  return true;
  case 'direct-touch':if(acceptsTouch())directTouch(core,canvas,m,{width:innerWidth,height:innerHeight});return true;
  case 'touch-controls':{
   const controls=m.controls??m,bomb=controls.bombSerial>>>0,escape=controls.escapeSerial>>>0;
