@@ -26,9 +26,11 @@
 #include "AnmGeometry.hpp"
 #include "AnmManager.hpp"
 #include "Camera.hpp"
+#include "GameGlobals.hpp"
 #include "RenderDevice.hpp"
 #include "Types.hpp"
 
+#include <array>
 #include <string>
 #include <vector>
 
@@ -84,7 +86,11 @@ class AnmRenderer {
 public:
     using PipelineState = touhou::graphics::PipelineState;
 
-    AnmRenderer(AnmManager& manager, const AnmGeometry& geometry) : manager_(manager), geometry_(geometry) {}
+    AnmRenderer(AnmManager& manager, const AnmGeometry& geometry) : manager_(manager), geometry_(geometry) {
+        pilot_opacity.fill(255);
+    }
+
+    std::array<u8, GameGlobals::kMaxPlayers> pilot_opacity;
 
     RenderDevice* device = nullptr;   // 为空 = 无绘制（逻辑 harness）
     // 诊断（harness TH16_VM_DUMP=<帧>，与 game-oracle.py --vm-dump 同格式）：trace_frame == trace_current 的那一帧，
@@ -209,6 +215,7 @@ private:
     void ensure_modulate_combiner();
     // 顶点色 × 色调（每通道 >>7 并钳 255）
     u32 apply_tint(u32 color) const;
+    u32 pilot_color(const AnmVm& vm, u32 color) const;
     bool in_camera_viewport(const float corners[4][2], bool axis_aligned) const;
 };
 

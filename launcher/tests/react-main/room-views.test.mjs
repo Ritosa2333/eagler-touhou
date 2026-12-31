@@ -483,6 +483,41 @@ for (const [product, characters] of Object.entries(shotTypeGames)) {
   });
 }
 
+test('th16mp | Character and season guides follow the loadout and Extra uses Dog Days', async () => {
+  const f = await fixture({product:'th16mp', locale:'zh-CN'}).live();
+  await mountRoom(f, {panel:{kind:'personal'}});
+  const characters = [/灵梦.*追踪/, /琪露诺.*冰弹/, /文.*贯穿/, /魔理沙.*激光/];
+  const seasons = [/春.*解放.*范围/, /夏.*解放.*一级/, /秋.*解放.*跟随/, /冬.*解放.*原地/];
+  const notes = () => all('.room-loadout-guide-copy p').map(node => node.textContent);
+  const select = (loadout, difficulty) => f.receive({difficulty, seats:[{clientId:f.id, name:'A', loadout}, null]});
+  for (const [character, shot] of characters.entries()) {
+    for (const [season, release] of seasons.entries()) {
+      await select(character * 4 + season, 1);
+      const [main, sub] = notes();
+      assert.match(main, shot);
+      assert.match(sub, release);
+    }
+  }
+  const [marisa, winter] = notes();
+  await select(15, 4);
+  assert.equal(notes()[0], marisa);
+  assert.match(notes()[1], /土用.*Extra.*向后.*解放.*一级/);
+  assert.equal(n('#mpLoadoutField1').textContent, '土用');
+  assert.equal(n('#mpLoadoutField1Next').disabled, true);
+  assert.equal(n('#mpLoadoutField1Prev').disabled, true);
+  assert.match(n('[data-mp-seat="0"] .mp-seat-loadout').textContent, /^魔理沙 \| 土用/);
+  await click('#mpLoadoutField0Next');
+  assert.deepEqual(f.socket.sent.at(-1), {type: 'set-loadout', loadout: 3});
+  await select(3, 4);
+  assert.match(notes()[0], characters[0]);
+  assert.equal(n('#mpLoadoutField1').textContent, '土用');
+  await select(15, 1);
+  assert.deepEqual(notes(), [marisa, winter]);
+  assert.equal(n('#mpLoadoutField1').textContent, '冬');
+  assert.equal(n('#mpLoadoutField1Next').disabled, false);
+  assert.match(n('[data-mp-seat="0"] .mp-seat-loadout').textContent, /^魔理沙 \| 冬/);
+});
+
 test('TH17 character and spirit guides update independently', async () => {
   const f = await fixture({product:'th17mp', locale:'zh-CN'}).live();
   await mountRoom(f, {panel:{kind:'personal'}});

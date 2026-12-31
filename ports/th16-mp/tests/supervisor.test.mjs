@@ -45,6 +45,26 @@ const MAIN = MENU_LIVE + 1 + 0x83;
 // + AsciiManager 文字 3 条（0x407cb0：优先级 0x51 / 0x35 / 0x42，启动幕装载完成 0x43b290 时启用）
 const PERMANENT_DRAW_CHAINS = 53;  // +1：FrameTimer 全局 FPS 绘制链 0x4b（0x4263e0，默认禁用）
 
+test('room preview: only Option accepts confirm and idle never starts a demo', needDat, () => {
+  const preview = (frames, keys) => parse(run(['scene-boot', dat, String(frames), 'room-preview', keys]));
+  const idle = preview(1900, `0:${Z},30:${ESC},32:${ESC},34:${UP},36:${ENTER}`);
+  assert.equal(idle.header.scene, 4);
+  assert.equal(idle.header.screen, 1);
+  assert.equal(idle.header.sub, 2);
+  assert.equal(idle.header.cursor, 9);
+  assert.equal(idle.header.quit, 0);
+  assert.ok(!idle.events.some(([name]) => name === 'demo' || name === 'screen'));
+  const keys = `0:${UP},2:${UP},4:${UP},6:${Z},40:${LEFT},42:${DOWN},44:${LEFT}`;
+  const option = preview(46, keys).header;
+  assert.equal(option.screen, 3);
+  assert.equal(option.bgm, 95);
+  assert.equal(option.se, 75);
+  const back = preview(85, `${keys},46:${ESC},48:${ESC}`).header;
+  assert.equal(back.screen, 1);
+  assert.equal(back.cursor, 7);
+  assert.equal(back.sub, 2);
+});
+
 test('scene-boot: boot hold is exactly 0xb4 draw-chain frames, then title decor/intro', needDat, () => {
   const before = parse(run(['scene-boot', dat, String(MENU_LIVE)]));
   assert.equal(before.header.title_live, 1);

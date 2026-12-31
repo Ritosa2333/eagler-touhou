@@ -276,8 +276,29 @@ void trace_vm(int frame, const AnmVm& vm) {
 
 }  // namespace
 
+u32 AnmRenderer::pilot_color(const AnmVm& vm, u32 color) const {
+    if (vm.pilot.kind == PilotVisual::Shared) return color;
+    u32 opacity = pilot_opacity[vm.pilot.seat];
+    if (opacity == 255) return color;
+    if (vm.pilot.kind == PilotVisual::Shot) opacity /= 2;
+    if (vm.pilot.kind == PilotVisual::Miss || vm.pilot.kind == PilotVisual::Bomb) {
+        opacity = vm.pilot.kind == PilotVisual::Miss ? 8 : 64;
+        if (AnmRenderMode(vm.render_mode()) == AnmRenderMode::PolygonFan) opacity = 16;
+    }
+    // 被弹光圈和魔理沙光束的混合直接取源 RGB，单改 alpha 仍会盖住弹幕。
+    const auto blend = AnmBlendMode(vm.blend_mode());
+    if (blend == AnmBlendMode::Screen || blend == AnmBlendMode::Lighten) {
+        u32 result = color & 0xff000000u;
+        for (int shift = 0; shift < 24; shift += 8)
+            result |= (((color >> shift) & 255u) * opacity / 255u) << shift;
+        return result;
+    }
+    return (color & 0x00ffffffu) | (((color >> 24) * opacity / 255u) << 24);
+}
+
 int AnmRenderer::draw_vm(AnmVm& vm) {
     if (device == nullptr) return -1;
+    if (vm.pilot.kind == PilotVisual::Focus && pilot_opacity[vm.pilot.seat] != 255) return -1;
     if (trace_frame >= 0 && trace_frame == trace_current) trace_vm(trace_current, vm);
     // 绘制钩子表 DAT_00491b2c（在可见性检查之前调用，返回值不用）：
     //   1 = 0x4073a0 过场（EffectManager 种类 0，标题 0x418ba0 / 中断 7）；2 = 0x405ec0 空函数（充能环）；
@@ -441,14 +462,14 @@ int AnmRenderer::submit_screen_corners(AnmVm& vm, const AnmRuntimeSprite& sprite
     u32 first, last;
     const u32 color_mode = (vm.flags_lo >> 17) & 3u;
     if (color_mode >= 2) {
-        first = apply_tint(pack_color(vm.color));
-        last = apply_tint(pack_color(vm.color2));
+        first = pilot_color(vm, apply_tint(pack_color(vm.color)));
+        last = pilot_color(vm, apply_tint(pack_color(vm.color2)));
     } else {
         u32 c = pack_color(color_mode == 0 ? vm.color : vm.color2);
         // ins_315：子 VM 的顶点色再乘父 VM 上一次绘制用的颜色
         if ((vm.flags_hi & AnmVm::kHi315) != 0 && vm.parent != nullptr) c = modulate_color(c, vm.parent->drawn_color);
         vm.drawn_color = c;
-        first = last = apply_tint(c);
+        first = last = pilot_color(vm, apply_tint(c));
     }
 
     apply_vm_state(vm);
@@ -519,7 +540,8 @@ int AnmRenderer::draw_world_quad(AnmVm& vm, const AnmRuntimeSprite& sprite) {
     apply_vm_state(vm);
 
     // D3DRS_TEXTUREFACTOR：渐变位非 0 取 color2，否则 color；再乘色调
-    const u32 factor = apply_tint(pack_color((vm.flags_lo & AnmVm::kColorModeMask) == 0 ? vm.color : vm.color2));
+    const auto* tint = (vm.flags_lo & AnmVm::kColorModeMask) == 0 ? vm.color : vm.color2;
+    const u32 factor = pilot_color(vm, apply_tint(pack_color(tint)));
     if (texture_factor_cache_ != factor) {
         flush();
         texture_factor_cache_ = factor;
@@ -649,7 +671,7 @@ void AnmRenderer::draw_burst_lines(AnmVm& vm) {
     for (i32 i = 0; i < burst.count; ++i) {
         u32 color;
         std::memcpy(&color, burst.colors[i], sizeof color);
-        vertices.push_back({origin.x + burst.points[i].x, origin.y + burst.points[i].y, 0.0f, 1.0f, color});
+        vertices.push_back({origin.x + burst.points[i].x, origin.y + burst.points[i].y, 0.0f, 1.0f, pilot_color(vm, color)});
     }
     prepare_untextured_draw();
     device->draw(Topology::LineStrip, VertexLayout::ScreenColor, u32(burst.count - 1), vertices.data(), sizeof(ScreenColorVertex));
@@ -675,7 +697,7 @@ int AnmRenderer::draw_polygon(AnmVm& vm, AnmRenderMode mode) {
     apply_vm_state(vm);
     const i32 segments = vm.int_vars[0];
     if (segments < 0) return 0;   // 原版的 (segments + 1 > 0) 守卫
-    const u32 color = pack_color(vm.color);
+    const u32 color = pilot_color(vm, pack_color(vm.color));
     const float step = kTwoPi / float(segments);
     std::vector<ScreenColorVertex> vertices;
     vertices.reserve(size_t(segments) * 2 + 2);
@@ -691,7 +713,7 @@ int AnmRenderer::draw_polygon(AnmVm& vm, AnmRenderMode mode) {
     switch (mode) {
     case AnmRenderMode::PolygonFan: {
         vertices.push_back({center.x, center.y, 0.0f, 1.0f, color});
-        const u32 rim_color = pack_color(vm.color2);
+        const u32 rim_color = pilot_color(vm, pack_color(vm.color2));
         for (i32 i = 0; i <= segments; ++i) {
             rim(rotation, radius, rim_color);
             rotation = wrap_angle(rotation + step);
@@ -781,8 +803,8 @@ int AnmRenderer::draw_rectangle(AnmVm& vm, AnmRenderMode mode) {
         height = geometry_.window_scale * 0.5f * height;
     }
     // 顶点色直接取 VM 的 color / color2（不经色调与父色调制）；"第二色" 按渐变位（ins_423）选 color2
-    const u32 color = pack_color(vm.color);
-    const u32 color2 = pack_color(vm.color2);
+    const u32 color = pilot_color(vm, pack_color(vm.color));
+    const u32 color2 = pilot_color(vm, pack_color(vm.color2));
     const u32 color_by_mode = (vm.flags_lo & AnmVm::kColorModeMask) == 0 ? color : color2;
     const u32 anchor_x = (vm.flags_lo & AnmVm::kAnchorXMask) >> 21;
     const u32 anchor_y = (vm.flags_lo & AnmVm::kAnchorYMask) >> 23;

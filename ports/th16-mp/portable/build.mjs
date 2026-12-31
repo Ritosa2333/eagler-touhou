@@ -62,6 +62,7 @@ const sources = [
 ];
 
 const allHeaders = [
+  resolve(sharedRoot, 'include/eagler/gameplay/CooperativeRules.hpp'),
   ...headerInputs(resolve(sharedRoot, 'include/eagler/netplay'), resolve(sharedRoot, 'include/eagler/replay')),
   ...headerInputs(resolve(root, 'cpp'), resolve(workspace, 'portable/sdl'), resolve(workspace, 'portable/input')),
   resolve(sharedRoot, 'include/eagler/audio/WebSfx.hpp'),  // 共享网页音效输出（AudioDevice.cpp）

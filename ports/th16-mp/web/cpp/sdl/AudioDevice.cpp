@@ -183,11 +183,21 @@ struct AudioDevice::Impl {
         bool decoder_live = false;
         bool attached = false;
         bool looped = false;
+        bool missing = false;
+        bool playing = false;
+        u32 replay_ticks = 0;
 #if TH_ENABLE_THPRAC
         TunedSource tuned;
         bool tuned_live = false;
 #endif
         BgmEntry entry;
+        u64 replay_cursor() const {
+            const u32 block = std::max<u32>(1, entry.block_align);
+            const u64 end = entry.size / block, loop = entry.loop_start / block;
+            const u64 position = u64(replay_ticks) * entry.sample_rate / 60;
+            if (looped && position >= end && end > loop) return loop + (position - end) % (end - loop);
+            return std::min(position, end);
+        }
         ma_data_source* source() { return pcm_live ? reinterpret_cast<ma_data_source*>(&pcm) : reinterpret_cast<ma_data_source*>(&decoder); }
         void close() {
             if (attached) ma_sound_uninit(&sound);
@@ -262,6 +272,8 @@ struct AudioDevice::Impl {
         // 0x471270：Stop + SetCurrentPosition(0)；close_file 时另关 thbgm.dat 读取器
         void stop(bool close_file) override {
             Stream& s = impl->stream;
+            s.missing = s.playing = false;
+            s.replay_ticks = 0;
             if (s.attached) {
                 ma_sound_stop(&s.sound);
                 ma_sound_seek_to_pcm_frame(&s.sound, 0);
@@ -276,27 +288,23 @@ struct AudioDevice::Impl {
         }
         void play(bool looped, u32 offset) override {
             Stream& s = impl->stream;
-            if (!s.attached) return;
             s.looped = looped;
+            if (!s.attached) return;
             ma_sound_set_looping(&s.sound, looped ? MA_TRUE : MA_FALSE);
             ma_sound_seek_to_pcm_frame(&s.sound, offset / std::max<u32>(1, s.entry.block_align));
         }
         void start() override {
             Stream& s = impl->stream;
+            s.playing = true;
             if (s.attached) ma_sound_start(&s.sound);
         }
         void pause() override {
             Stream& s = impl->stream;
+            s.playing = false;
             if (s.attached) ma_sound_stop(&s.sound);
         }
-        void resume() override {
-            Stream& s = impl->stream;
-            if (s.attached) ma_sound_start(&s.sound);
-        }
-        void halt() override {
-            Stream& s = impl->stream;
-            if (s.attached) ma_sound_stop(&s.sound);
-        }
+        void resume() override { start(); }
+        void halt() override { pause(); }
         void set_volume(i32 base) override { owner->apply_music_volume(base); }
         // 0x471b00：换曲保持播放时刻
         void switch_loop(const BgmEntry& entry) override {
@@ -306,6 +314,7 @@ struct AudioDevice::Impl {
         }
         double position_seconds() override {
             Stream& s = impl->stream;
+            if (impl->replay) return double(s.replay_cursor()) / std::max<u32>(1, s.entry.sample_rate);
             if (!s.attached) return 0.0;
             ma_uint64 cursor = 0;
             ma_sound_get_cursor_in_pcm_frames(&s.sound, &cursor);
@@ -314,15 +323,15 @@ struct AudioDevice::Impl {
         // 0x471c90：Stop → 字节偏移 = int(采样率 × 秒) × 块长 − 块长（≥ 0）→ 重开并从该偏移播放
         void restart_at(double seconds) override {
             Stream& s = impl->stream;
+            s.playing = true;
+            if (impl->replay) s.replay_ticks = u32(std::round(seconds * 60.0));
             if (!s.attached) return;
-            const u32 block = std::max<u32>(1, s.entry.block_align);
             i64 frame = i64(double(s.entry.sample_rate) * seconds) - 1;
             if (frame < 0) frame = 0;
             ma_sound_stop(&s.sound);
             ma_sound_set_looping(&s.sound, s.looped ? MA_TRUE : MA_FALSE);
             ma_sound_seek_to_pcm_frame(&s.sound, ma_uint64(frame));
             ma_sound_start(&s.sound);
-            (void)block;
         }
     };
 
@@ -332,6 +341,7 @@ struct AudioDevice::Impl {
     bool suspended = false;
     bool refill = true;
     bool music_on = true;
+    bool replay = false;
     float music_speed = 1.f, music_pitch = 1.f;
     i32 music_base = 0;          // 最近一次 0x4711f0 的 base（关/开音乐时按它重算增益）
     u32 min_queued = 0xffffffffu;
@@ -393,7 +403,8 @@ bool AudioDevice::initialize(Archive& archive, bool device) {
     if (device) {
         SDL_SetHint(SDL_HINT_AUDIO_DEVICE_SAMPLE_FRAMES, "1024");
         const SDL_AudioSpec spec{SDL_AUDIO_F32, int(kMixChannels), int(kMixRate)};
-        if (SDL_InitSubSystem(SDL_INIT_AUDIO)) a.sdl_stream = SDL_OpenAudioDeviceStream(SDL_AUDIO_DEVICE_DEFAULT_PLAYBACK, &spec, nullptr, nullptr);
+        if (SDL_WasInit(SDL_INIT_AUDIO) || SDL_InitSubSystem(SDL_INIT_AUDIO))
+            a.sdl_stream = SDL_OpenAudioDeviceStream(SDL_AUDIO_DEVICE_DEFAULT_PLAYBACK, &spec, nullptr, nullptr);
         if (a.sdl_stream == nullptr) { error = std::string("audio: ") + SDL_GetError(); return false; }
     }
 #else
@@ -438,6 +449,7 @@ bool AudioDevice::initialize(Archive& archive, bool device) {
     }
 #ifdef TH16_AUDIO_SDL
     if (a.sdl_stream != nullptr) {
+        web_sfx::suspend(false);
         web_sfx::prepare_repeats();
         SDL_ResumeAudioStreamDevice(a.sdl_stream);
     }
@@ -453,6 +465,7 @@ void AudioDevice::open_stream(const BgmEntry& entry) {
     Impl::Stream& s = a.stream;
     s.close();
     s.entry = entry;
+    s.missing = false;
     if (!a.music_on) { error.clear(); return; }
     const u32 block = std::max<u32>(1, entry.block_align);
     const u64 frames = u64(entry.size) / block;
@@ -478,7 +491,7 @@ void AudioDevice::open_stream(const BgmEntry& entry) {
     }
     if (!opened) {
         const std::string path = music_directory + "/" + stem_of(entry.name) + ".ogg";
-        if (eagler::audio::music_file_missing(path.c_str())) { error.clear(); return; }
+        if (eagler::audio::music_file_missing(path.c_str())) { s.missing = true; error.clear(); return; }
         ma_decoder_config cfg = ma_decoder_config_init(ma_format_s16, entry.channels, entry.sample_rate);
         if (ma_decoder_init_file(path.c_str(), &cfg, &s.decoder) != MA_SUCCESS) {
             error = "audio: cannot open " + path;
@@ -608,6 +621,34 @@ bool AudioDevice::mix(float* stereo, u32 frames) {
     for (u32 n = 0; n < frames * kMixChannels; ++n) stereo[n] = std::clamp(stereo[n], -1.0f, 1.0f);
     a.mixed_frames += frames;
     return true;
+}
+
+void AudioDevice::replay_step() {
+    impl->replay = true;
+    auto& s = impl->stream;
+    if (s.playing) ++s.replay_ticks;
+    pump();
+}
+
+void AudioDevice::sync_replay_music() {
+    auto& s = impl->stream;
+    if (!impl->replay) return;
+#ifdef TH16_AUDIO_SDL
+    if (impl->sdl_stream) SDL_ClearAudioStream(impl->sdl_stream);
+#endif
+    if (s.attached) ma_sound_seek_to_pcm_frame(&s.sound, s.replay_cursor());
+}
+
+void AudioDevice::music_resource_changed() {
+    auto& s = impl->stream;
+    if (!s.missing || !impl->music_on) return;
+    const i32 volume = impl->music_base;
+    open_stream(s.entry);
+    if (!s.attached) return;
+    ma_sound_set_looping(&s.sound, s.looped ? MA_TRUE : MA_FALSE);
+    apply_music_volume(volume);
+    sync_replay_music();
+    if (s.playing) ma_sound_start(&s.sound);
 }
 
 void AudioDevice::pump() {

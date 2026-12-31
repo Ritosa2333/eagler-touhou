@@ -55,6 +55,7 @@
 #include "../../web/cpp/game/GameSession.hpp"
 #include "../../web/cpp/multiplayer/FrameState.hpp"
 #include "../../web/cpp/multiplayer/ReplayArchive.hpp"
+#include "../../web/cpp/multiplayer/Room.hpp"
 #include "../../web/cpp/game/Input.hpp"
 #include "../../web/cpp/game/Laser.hpp"
 #include "../../web/cpp/game/Replay.hpp"
@@ -1161,10 +1162,15 @@ int main(int argc, char** argv) {
         FrameClock clock;
         std::string out;
         const bool sampling = command == "room-clock" && argc > 2 && std::string(argv[2]) == "--sampling";
-        for (int a = sampling ? 3 : 2; a < argc; ++a) {
+        const bool predicted = command == "room-clock" && argc > 2 && std::string(argv[2]) == "--predicted";
+        for (int a = sampling || predicted ? 3 : 2; a < argc; ++a) {
             const double now = std::atof(argv[a]);
             const u32 steps = command == "room-clock" ? clock.begin_network_frame(now) : clock.begin_frame(now);
-            if (sampling) {
+            if (predicted) {
+                const u32 advanced = clock.prediction_steps();
+                clock.logical -= (steps - advanced) * FrameClock::kStep;
+                out += std::to_string(advanced);
+            } else if (sampling) {
                 switch (clock.input_timing()) {
                 case InputTiming::Idle: out += "idle"; break;
                 case InputTiming::Regular: out += "regular"; break;
@@ -1629,6 +1635,60 @@ int main(int argc, char** argv) {
         std::printf("%u %u %u %u %u\n", t.format, t.width, t.height, anm.entries[index].x, anm.entries[index].y);
         return 0;
     }
+    if (command == "coop-playback" && argc == 4) {
+        GameSession::CoopStart start;
+        start.count = 2;
+        start.seed = 12345;
+        start.difficulty = 0;
+        start.challenge = true;
+        start.shot[1] = 3;
+        start.season[1] = 2;
+        const ReplayArchive::Build build{1, 2, 3, 4};
+        constexpr u32 target = 14395;
+        {
+            GameSession source;
+            source.save_directory = argv[3];
+            ReplayArchive archive;
+            if (!archive.begin(source, start, 0, build)) return fail("record replay");
+            Netplay::InputReplay::Frame inputs{};
+            inputs[0].buttons = inputs[1].buttons = InputState::kShot | InputState::kSlow | InputState::kSkip;
+            for (u32 i = 0; i <= target; ++i)
+                if (!archive.append(i, 1, inputs)) return fail("record replay input");
+            archive.mark_playable({0, true});
+            if (!archive.save(1, "test")) return fail("save replay");
+        }
+        std::vector<u8> bytes;
+        if (!read_file((std::string(argv[3]) + "/replay/th16mp_01.rpy").c_str(), bytes)) return fail("read replay");
+        for (bool seeking : {false, true}) {
+            Room room;
+            GameSession session;
+            RecordingDevice device;
+            session.attach_device(&device);
+            session.on_loaded = [](AnmResource&) { return true; };
+            if (!room.load_replay(bytes.data(), bytes.size(), build.data(), 1) ||
+                !session.open(dat.data(), u32(dat.size())) || !session.start_coop(room.start, false, !room.playing()))
+                return fail("open replay");
+            if (session.resource(stage_entry(2).logo_anm)) return fail("loaded stage 2 before playback");
+            bool saw_dialogue = false;
+            for (u32 frame = 1; frame <= target; ++frame) {
+                device.begin_frame();
+                if (!room.step(session, seeking && frame < target)) return fail("play replay");
+                if (session.game.gui.dialogue) {
+                    saw_dialogue = true;
+                    if (FrameState::can_predict(session) || room.pipeline_dialogue(session))
+                        return fail("live input during replay dialogue");
+                }
+            }
+            if (!saw_dialogue || !FrameState::can_predict(session)) return fail("resume after dialogue");
+            const auto& spell = session.spellcard;
+            if (room.frame() != target || !session.game.gui.notice_label_active || device.ops.empty() ||
+                spell.timed_frames <= 0 || Spellcard::spell_time_invalid(spell.time_record)) return fail("spell timing");
+            std::printf("%d %d %d %u %u %s %s\n", spell.timed_frames, spell.time_record, session.globals.score,
+                        session.animations.game_rng.seed, session.animations.visual_rng.seed, session.music.current.c_str(),
+                        digest_frame(device.ops).v.c_str());
+        }
+        return 0;
+    }
     const bool rollback_test = command == "coop-rollback";
     if ((command == "coop-session" || rollback_test) && argc == 5) {
         GameSession session;
@@ -1938,7 +1998,7 @@ int main(int argc, char** argv) {
         std::puts("ok");
         return 0;
     }
-    if (command == "coop" && argc == 4) {
+    if ((command == "coop" || command == "coop-items" || command == "coop-visuals") && argc == 4) {
         GameSession session;
         if (!session.open(dat.data(), u32(dat.size()))) return fail(session.failure.c_str());
         session.run_draw_chains = false;
@@ -1958,6 +2018,186 @@ int main(int argc, char** argv) {
             return globals.active_seat == 0;
         };
         if (!step(125)) return fail("coop stage");
+        if (command == "coop-visuals") {
+            RecordingDevice device;
+            session.attach_device(&device);
+            for (int seat = 0; seat < start.count; ++seat) {
+                auto& input = session.coop_input[seat];
+                input.held = InputState::kShot | InputState::kSlow;
+                input.touch = {PlayerTouch::Unlimited, (seat - 1) * 2800, 48000};
+            }
+            if (!step(25)) return fail("coop focus input");
+            auto view = [&](int viewer) {
+                game.gui.viewer = viewer;
+                device.begin_frame();
+                session.draw_frame();
+            };
+            auto alpha = [&](u32 id) -> int {
+                auto* vm = session.animations.find(id);
+                if (!vm) return -2;
+                device.begin_frame();
+                session.renderer.draw_vm(*vm);
+                session.renderer.flush();
+                const auto quads = device.quads();
+                return quads.empty() ? -1 : int(quads[0].color >> 24);
+            };
+            const auto first = game.player.focus_vm, second = game.pilot(1).focus_vm;
+            const auto option = game.player.options[0].vm;
+            view(-1);
+            if (alpha(first) != 255 || alpha(second) != 255 || alpha(option) != 255) return fail("spectator focus");
+            u32 shot = 0;
+            for (const auto& b : game.player.bullets) if (b.active == 1 && alpha(b.vm) > 0) { shot = b.vm; break; }
+            if (!shot) return fail("missing live shot");
+            const int full = alpha(shot);
+            view(1);
+            if (alpha(first) != -1 || alpha(second) != 255 || alpha(option) != 72 || alpha(shot) != full * 36 / 255)
+                return fail("near teammate visibility");
+            view(0);
+            if (alpha(first) != 255 || alpha(second) != -1 || alpha(option) != 255 || alpha(shot) != full)
+                return fail("local player visibility");
+            session.coop_input[0].held = InputState::kShot;
+            session.coop_input[0].touch.x = -9500;
+            if (!step(1) || game.player.focus_vm) return fail("focus release");
+            view(1);
+            if (alpha(first) != -1 || alpha(option) != 160) return fail("retiring teammate focus");
+            view(-1);
+            if (alpha(first) <= 0) return fail("retiring focus lost");
+            session.coop_input[1].held |= InputState::kBomb;
+            if (!step(30)) return fail("coop bomb input");
+            const auto* bomb = game.pilot(1).bomb;
+            auto* circle = session.animations.find(bomb->secondary_vm);
+            if (!circle) return fail("missing Marisa bomb circle");
+            auto circle_alpha = [&](int viewer) {
+                view(viewer);
+                device.begin_frame();
+                session.renderer.draw_vm(*circle);
+                for (const auto& op : device.ops)
+                    if (op.topology == RenderDevice::Topology::Fan && op.words.size() >= 5) return int(op.words[4] >> 24);
+                return -1;
+            };
+            if (circle_alpha(0) != 16 || circle_alpha(1) != 255 || circle_alpha(-1) != 255)
+                return fail("coop bomb circle opacity");
+            game.player.hit(session.animations, session.animations.file(8));
+            if (!step(14)) return fail("coop miss");
+            view(0);
+            u32 flash = 0;
+            for (auto* node = session.animations.world_head(); node; node = node->next) {
+                const auto& vm = *node->owner;
+                if (vm.file_slot == 8 && vm.script_index == 30 && alpha(vm.id) == 255) { flash = vm.id; break; }
+            }
+            if (!flash) return fail("missing local hit flash");
+            view(1);
+            if (alpha(flash) != 8) return fail("overlapping teammate flashes");
+            std::puts("ok");
+            return 0;
+        }
+        if (command == "coop-items") {
+            auto& other = globals.stock(1);
+            for (int seat = 0; seat < start.count; ++seat) game.pilot(seat).invincible.set(600);
+            auto drop = [&](ItemType type) { return game.items->spawn(type, game.player.pos, 0, 0, 0); };
+            if (!drop(kItemPower) || !step(1) || globals.power != 100 + start.count)
+                return fail("coop small power value");
+            globals.power = 199;
+            if (!drop(kItemPower) || !step(1) || globals.power != 199 + start.count || game.player.power_level != 2)
+                return fail("coop power level");
+            globals.power = globals.power_max;
+            globals.season_gauge = globals.season_gauge_max;
+            if (!drop(kItemPower) || !drop(kItemSeason) || !step(24) ||
+                other.power != 100 + start.count || other.season_gauge != 1)
+                return fail("coop redirect overflowing items");
+            const int x = game.player.fixed_x;
+            auto move = [&](int seat, int dx, int y = 400) {
+                session.coop_input[seat].touch = {PlayerTouch::Unlimited, x + dx * 128, y * 128};
+            };
+            move(0, 0, 100);
+            const Vec3 above{game.pilot(1).pos.x, 240, 0};
+            if (!step(1) || !game.items->spawn(kItemBigPower, above, 0, 0, 0) || !step(8))
+                return fail("coop attract power");
+            move(0, 0);
+            if (!step(24) || other.power != 200 + start.count) return fail("coop automatic power recipient");
+            if (!drop(kItemBigPower) || !step(2)) return fail("coop start power redirect");
+            globals.power = 250;
+            other.power = other.power_max;
+            if (!step(20) || globals.power != 350) return fail("coop retarget in flight");
+            globals.power = 400;
+            other.power = 100;
+            auto tap = [&](u32 key, int count) {
+                for (int i = 0; i < count; ++i) {
+                    session.coop_input[0].held = key;
+                    if (!step(1)) return false;
+                    session.coop_input[0].held = 0;
+                    if (!step(1)) return false;
+                }
+                return true;
+            };
+            auto shown = [&](const char* label) {
+                const int first = session.ascii.entry_count();
+                game.gui.draw_hud_text(session.ascii);
+                for (int i = first; i < session.ascii.entry_count(); ++i)
+                    if (!std::strcmp(session.ascii.entry(i).text, label)) return true;
+                return false;
+            };
+            move(1, 21);
+            if (!tap(InputState::kShot, 5) || globals.power != 400) return fail("coop transfer out of range");
+            move(1, 20);
+            if (start.count == 3) {
+                move(2, 10);
+                globals.stock(2).power = 250;
+            }
+            other.lives = 0;
+            if (!tap(InputState::kShot, 4) || !step(25)) return fail("coop expire power taps");
+            if (!tap(InputState::kShot, 4) || !shown("P 4/5") || globals.power != 400)
+                return fail("coop power transfer progress");
+            FrameState history;
+            session.coop_input[0].held = InputState::kShot;
+            if (!history.begin(session, 0) || !step(1) || !history.end(session) ||
+                globals.power != 300 || !history.restore(session, 0) || globals.power != 400 || other.power != 100 ||
+                !step(8) || globals.power != 300 || game.player.power_level != 3 ||
+                other.power != 200 || (start.count == 3 && globals.stock(2).power != 250))
+                return fail("coop power transfer rollback");
+            if (!tap(InputState::kSlow, 3) || !shown("L 3/5") || !tap(InputState::kSlow, 2) || !step(4) ||
+                globals.lives != 1 || other.lives != 1 || (start.count == 3 && globals.stock(2).lives != 2))
+                return fail("coop individual life transfer");
+            other.lives = 0;
+            game.pilot(1).hit(session.animations, nullptr);
+            if (!step(43) || !other.eliminated || !shown("2P SOS")) return fail("coop rescue position");
+            if (!tap(InputState::kSlow, 5) || globals.lives != 0 || other.eliminated || other.lives != 0 ||
+                other.power != 200 || other.bombs != 3 || game.pilot(1).state != Player::kNormal ||
+                game.pilot(1).invincible.current < 240 || shown("2P SOS")) return fail("coop rescue");
+            if (start.count == 3) {
+                globals.lives = 7;
+                other.lives = globals.stock(2).lives = 8;
+                move(2, -20);
+                for (int frame = 0; frame < 10; ++frame) {
+                    session.coop_input[1].held = session.coop_input[2].held = frame % 2 ? 0 : InputState::kSlow;
+                    if (!step(1)) return fail("coop simultaneous transfers");
+                }
+                if (globals.lives != 8 || other.lives + globals.stock(2).lives != 15)
+                    return fail("coop double life debit");
+            }
+            game.items->reset();
+            move(1, 8);
+            if (start.count == 3) move(2, 80);
+            globals.lives = 2;
+            other.lives = 1;
+            globals.power = 300;
+            other.power = 100;
+            if (!game.gui.start_dialogue(0) || !step(1) || !game.world.dialogue)
+                return fail("coop dialogue start");
+            if (!tap(InputState::kSlow, 4) || globals.lives != 2 || !shown("L 4/5") ||
+                !tap(InputState::kSlow, 1) || !step(4) || globals.lives != 1 || other.lives != 2 ||
+                !game.world.dialogue)
+                return fail("coop dialogue life transfer");
+            if (!tap(InputState::kShot, 4) || globals.power != 300 || !shown("P 4/5") ||
+                !tap(InputState::kShot, 1) || !step(4) || globals.power != 200 || other.power != 200 ||
+                !game.world.dialogue)
+                return fail("coop dialogue power transfer");
+            session.coop_input[0].held = InputState::kShot;
+            if (!step(60) || globals.power != 200 || other.power != 200)
+                return fail("coop dialogue held shot");
+            std::puts("ok");
+            return 0;
+        }
         for (int seat = 0; seat < start.count; ++seat) {
             auto& panel = game.gui.hud[seat];
             if (!panel.life_vms[0] || !panel.bomb_vms[7] ||
@@ -2929,6 +3169,7 @@ int main(int argc, char** argv) {
         const char* draw_path = nullptr;
         int draw_from = 1;
         i32 title_origin = -1;
+        bool room_preview = false;
         int spell_return[3] = {-1, -1, -1};
         bool trace_scenes = false;
         bool wall_clock = false;   // 宿主墙钟按 60Hz 推进（成绩文件计时 0x42dbc0 等）
@@ -2938,6 +3179,7 @@ int main(int argc, char** argv) {
         std::vector<Reach> clears;
         for (int a = 4; a < argc; ++a) {
             if (std::strcmp(argv[a], "skip") == 0) { session.supervisor.config_flags |= Supervisor::kSkipBootFlags; continue; }
+            if (std::strcmp(argv[a], "room-preview") == 0) { room_preview = true; continue; }
             if (std::strncmp(argv[a], "cfg=", 4) == 0) { session.config_flags = u32(std::strtoul(argv[a] + 4, nullptr, 0)); continue; }
             if (std::strcmp(argv[a], "ascii") == 0) { dump_ascii = true; continue; }
             if (std::strncmp(argv[a], "draw=", 5) == 0) { draw_path = argv[a] + 5; continue; }
@@ -3028,6 +3270,10 @@ int main(int argc, char** argv) {
         // 绘制链每帧都跑（与 Application 相同）。draw=<path> 时按 game-draw 口径逐帧落 JSON Lines（帧号 1 起）
         RecordingDevice device;
         session.attach_device(&device);
+        if (room_preview) {
+            if (session.config_path.empty()) session.load_config();
+            if (!session.prepare_room_title()) return fail(session.failure.c_str());
+        }
         std::FILE* draw_out = nullptr;
         if (draw_path != nullptr) {
             draw_out = std::fopen(draw_path, "w");

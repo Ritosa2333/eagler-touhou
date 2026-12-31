@@ -235,21 +235,23 @@ bool Application::initialize(const char* archive_path, u32 render_scale) {
     // 0x4497e0：scoreth16.dat 在游戏目录（0x479a65 切到该目录后相对路径读写）；0x43c050：th16.cfg 同目录
 #if !TH16_MULTIPLAYER
     session.score_path = session.replay_directory() + "/scoreth16.dat";
-    session.config_path = session.replay_directory() + "/th16.cfg";
 #endif
+    session.config_path = session.replay_directory() + "/th16.cfg";
     session.load_config();
-    graphics.animations = &session.animations;
-    if (!graphics.initialize(render_scale)) { failure = graphics.error; return false; }
+    if (!graphics) graphics = std::make_unique<GraphicsDevice>();
+    graphics->animations = &session.animations;
+    if (!graphics->initialize(render_scale)) { failure = graphics->error; return false; }
     // 进房时先打开字库并准备编码表，避免在第一句对话里同步建字体。缺字体仍由绘字路径回退。
     fonts.initialize();
 #if TH_ENABLE_THPRAC
     if (!practice.initialize(*this)) return false;
 #endif
 
-    session.attach_device(&graphics);
+    session.attach_device(graphics.get());
 #if defined(__EMSCRIPTEN__) || defined(TH16_HAS_SDL)
     // 0x401c30 手柄：无手柄或子系统不可用时不致命，按钮位图保持 0
-    if (!SDL_InitSubSystem(SDL_INIT_GAMEPAD)) std::fprintf(stderr, "th16: gamepad disabled: %s\n", SDL_GetError());
+    if (!SDL_WasInit(SDL_INIT_GAMEPAD) && !SDL_InitSubSystem(SDL_INIT_GAMEPAD))
+        std::fprintf(stderr, "th16: gamepad disabled: %s\n", SDL_GetError());
 #endif
     // 原版 SoundManager（DAT_004d9e10）的 DirectSound 侧：thbgm.dat 与 th16.dat 同目录（0x43adc0 以 "thbgm.dat" 打开）
     audio.thbgm_path = session.demo_directory + "/thbgm.dat";
@@ -263,12 +265,12 @@ bool Application::initialize(const char* archive_path, u32 render_scale) {
         std::fprintf(stderr, "th16: audio disabled: %s\n", audio.error.c_str());
     }
     session.on_loaded = [this](AnmResource& res) -> bool {
-        graphics.unload(res);
-        if (!graphics.preload(res)) { failure = graphics.error; session.failure = graphics.error; return false; }
+        graphics->unload(res);
+        if (!graphics->preload(res)) { failure = graphics->error; session.failure = graphics->error; return false; }
         return true;
     };
     session.on_before_draw = [this]() {
-        fonts.flush(graphics, session.animations, session.text_into_texture);
+        fonts.flush(*graphics, session.animations, session.text_into_texture);
     };
 
 #if TH16_MULTIPLAYER
@@ -277,7 +279,8 @@ bool Application::initialize(const char* archive_path, u32 render_scale) {
         if (room.live_player() && !room.begin_recording(session)) { failure = room.error; return false; }
         if (room.live_player()) session.request_restart = [] { Netplay::RequestRoomRestart(); };
     }
-    const bool started = room.configured() ? session.start_coop(room.start, render_scale == 2) : session.begin_boot(render_scale == 2);
+    const bool started = room.configured() ? session.start_coop(room.start, render_scale == 2, !room.playing())
+                                           : session.begin_boot(render_scale == 2);
 #else
     const bool started = session.begin_boot(render_scale == 2);
 #endif
@@ -294,12 +297,12 @@ bool Application::step() {
 #if TH_ENABLE_THPRAC
     practice.render(*this);
 #endif
-    graphics.present();
+    graphics->present();
 #if TH_ENABLE_THPRAC
     practice.presented();
 #endif
     ++frames;
-    if (!graphics.error.empty()) failure = graphics.error;
+    if (!graphics->error.empty()) failure = graphics->error;
     return failure.empty();
 }
 
@@ -315,14 +318,23 @@ bool Application::step_at(double wall_seconds) {
     const bool early = timing == InputTiming::Idle && clock.now >= clock.logical;
     const bool capture = (steps || early) && room.needs_input(session, now_us, timing);
     if (room.configured() && !room.pump(now, capture)) { failure = room.error; return false; }
+    if (!graphics->backend.stats.presentations && room.catching_up()) {
+        do {
+            if (!room.step(session, true)) { failure = room.error; return false; }
+            room.after_step(session, now);
+            if (session.quit_requested) return true;
+            if ((monotonic_us() - now_us) * 1000 >= Netplay::FrameBudget::CatchupBudgetNs) return true;
+        } while (room.catching_up());
+    }
     if (!live) steps = room.catching_up() ? 8 : clock.begin_frame(wall_seconds);
     // 每个联机帧只消耗一次触控脉冲。高刷屏可先送出已按下的滑动，不提前推进模拟。
     const auto sample = [&]() {
-        if (!room.needs_input(session, now_us, timing)) return true;
-        sample_input();
-        if (room.send_input(session, now_us)) return true;
-        failure = room.error;
-        return false;
+        do {
+            if (!room.needs_input(session, now_us, timing)) break;
+            sample_input();
+            if (!room.send_input(session, now_us)) { failure = room.error; return false; }
+        } while (room.pipeline_dialogue(session));
+        return true;
     };
     if (early && !sample()) return false;
 #elif TH_ENABLE_THPRAC
@@ -352,10 +364,10 @@ bool Application::step_at(double wall_seconds) {
             session.supervisor.current == SceneId::Game &&
             session.supervisor.requested == SceneId::Game && session.globals.scene_request < 0 &&
             (session.game.flags & (GameManager::kLoading | GameManager::kMenuOpen | GameManager::kStageTransition)) == 0;
-        graphics.set_skip_backbuffer_color(skip_backbuffer_color);
+        graphics->set_skip_backbuffer_color(skip_backbuffer_color);
 #if TH16_MULTIPLAYER
-        const bool advanced = room.step(session, i != 0);
-        graphics.set_skip_backbuffer_color(false);
+        const bool advanced = room.step(session, live && i >= clock.prediction_steps());
+        graphics->set_skip_backbuffer_color(false);
         if (!advanced) {
             if (!room.error.empty()) { failure = room.error; return false; }
             // 对话和暂停菜单只接受确认输入。等包时归还尚未推进的逻辑步，收包后可立即重试。
@@ -364,7 +376,7 @@ bool Application::step_at(double wall_seconds) {
         }
 #else
         const bool advanced = session.logic_step();
-        graphics.set_skip_backbuffer_color(false);
+        graphics->set_skip_backbuffer_color(false);
         if (!advanced) { failure = session.failure; return false; }
 #endif
         present = !skip_backbuffer_color;
@@ -383,13 +395,13 @@ bool Application::step_at(double wall_seconds) {
 #if TH_ENABLE_THPRAC
         practice.render(*this);
 #endif
-        graphics.present();
+        graphics->present();
 #if TH_ENABLE_THPRAC
         practice.presented();
 #endif
     }
     ++frames;
-    if (!graphics.error.empty()) failure = graphics.error;
+    if (!graphics->error.empty()) failure = graphics->error;
     return failure.empty();
 }
 

@@ -23,6 +23,8 @@
 #include "Motion.hpp"
 #include "Player.hpp"
 #include "Spellcard.hpp"
+#include <eagler/gameplay/CooperativeRules.hpp>
+#include <algorithm>
 
 namespace th16 {
 
@@ -664,6 +666,25 @@ void Gui::draw_hud_text(AsciiManager& text) {
         style.color = kSeasonLevelColors[level];
         if (flags_1ac & 1u) text.set_alpha(0x40);
         text.print_grouped({-132.0f, 446.0f, 0.0f}, u32(level));
+    }
+    if (globals->player_count > 1) {
+        style.font = Font::Default;
+        style.shadow = true;
+        for (int seat = 0; seat < globals->player_count; ++seat) {
+            const Player& pilot = *globals->pilots[seat];
+            const float x = std::clamp(pilot.pos.x, -164.0f, 164.0f);
+            if (globals->stock(seat).eliminated) {
+                style.color = 0xffffb0c0;
+                text.printf({x, pilot.pos.y + 7, 0}, "%dP SOS", seat + 1);
+                continue;
+            }
+            const unsigned taps = eagler::cooperative::TapCount(pilot.life_taps ? pilot.life_taps : pilot.power_taps);
+            if (taps < 3) continue;
+            style.color = pilot.life_taps ? 0xffffb0c0 : 0xffffc080;
+            const float y = pilot.pos.y < 40 ? pilot.pos.y + 36 : pilot.pos.y - 20;
+            text.printf({x, y, 0}, "%c %u/%u", pilot.life_taps ? 'L' : 'P', taps, eagler::cooperative::TransferTaps);
+        }
+        style.shadow = false;
     }
     style.color = 0xffffffff;
     text.set_alpha(0xff);

@@ -9,20 +9,23 @@ import {bindOutsideTouches,normalizeOptions,applyTouchOptions,touchControls,susp
 const protocol='eagler-touhou/1',game='th16',query=new URLSearchParams(location.search),canvas=document.querySelector('canvas');
 const epoch=Number(query.get('runtimeEpoch'));
 const validEpoch=Number.isSafeInteger(epoch)&&epoch>0;
-const emit=(event,fields={})=>parent.postMessage({protocol,game,epoch,event,...fields},location.origin);
-let Module,core,app=0,launched=false,first=false,closing=false,language=query.get('language')==='lang_zh-hans'?'chs':'jp',options={},music=true;
+let roomPreview=false,launchSerial=0;
+const emit=(event,fields={})=>parent.postMessage({protocol,game,epoch,event,...((event==='first-frame'||event==='room-menu')?{launchSerial}:{}),...fields},location.origin);
+let Module,core,app=0,launched=false,first=false,closing=false,language=query.get('language')||'ja',options={},music=true;
 let languageFiles=[];
-const keyboard=createBrowserKeyboard({hostContext:{protocol,game,epoch,origin:location.origin,ready:()=>launched&&!document.hidden&&!closing,reset:clearKeyboard},
+const foreground=()=>!!core&&(launched||roomPreview)&&!document.hidden&&!closing;
+const inputActive=()=>foreground()&&(!roomPreview||options.netplayMode!=='lan');
+const keyboard=createBrowserKeyboard({hostContext:{protocol,game,epoch,origin:location.origin,ready:inputActive,reset:clearKeyboard},
  send(code,down){if(!core)return;cstring(code,p=>core.sdl_key(p,+down));},
 });
 function clearKeyboard(){keyboard.clear();core?.sdl_keys_clear();}
 let frames=0,lastHealth=0,lastFrame=0,maxGap=0,lastPresented=0,saveTimer=null;
-const cancelTouches=bindOutsideTouches(document,canvas,()=>core,()=>launched&&options.touchEnabled);
+const cancelTouches=bindOutsideTouches(document,canvas,()=>core,()=>inputActive()&&options.touchEnabled);
 const error=reason=>{const message=reason?.stack||String(reason);document.querySelector('#error').textContent=message;emit('error',{message,error:message});console.error(reason);};
 const u32=(ptr,count)=>new Uint32Array(core.memory.buffer,ptr,count);
 const cstring=(text,fn)=>{const bytes=new TextEncoder().encode(text+'\0'),p=core.graphics_allocate(bytes.length);try{new Uint8Array(core.memory.buffer,p,bytes.length).set(bytes);return fn(p);}finally{core.graphics_free(p);}};
 const saveRoot='/savesth16mp';
-const root=()=>saveRoot+'/'+language;
+const root=()=>saveRoot+(language==='lang_zh-hans'?'/chs':'/jp');
 let storageSync=Promise.resolve();
 const sync=populate=>{const current=storageSync.then(()=>new Promise((resolve,reject)=>Module.FS.syncfs(populate,e=>e?reject(e):resolve())));storageSync=current.catch(()=>{});return current;};
 function relativeSave(path){
@@ -47,19 +50,20 @@ function status(){return Array.from(new Int32Array(core.memory.buffer,core.sdl_g
 async function save(){
  const saved=!app||core.application_save(app);
  await sync(false);
- if(!saved)throw Error('th16 多人录像保存失败，请检查剩余槽位和存储空间');
+ if(!saved)throw Error(roomPreview?'th16 房间设置保存失败':'th16 多人录像保存失败，请检查剩余槽位和存储空间');
 }
 async function resumeForegroundAudio(forcePause=false){
- if(!core||!launched||document.hidden)return false;
+ if(!foreground())return false;
  if(localReplay)return Module.SDL3?.audioContext?.resume().catch(()=>{});
  if(forcePause)core.sdl_loop_pause(1);
- return resumeRuntimeAudio(Module,core,()=>!!core&&launched&&!document.hidden);
+ return resumeRuntimeAudio(Module,core,foreground);
 }
 async function stop(){
- if(closing)return;
- closing=true;clearKeyboard();localReplay?.close();localReplay=null;core.sdl_loop_stop();
+ if(closing||!launched)return;
+ closing=true;clearKeyboard();cancelTouches();localReplay?.close();localReplay=null;core.sdl_loop_stop();
  try{await save();}
  finally{closeGame();launched=false;closing=false;}
+ if(options.netplayMode==='lan'){showRoom();emit('room-menu');return;}
  emit('exit',{code:0,status:'success'});
 }
 async function runtimeBuild(){
@@ -73,39 +77,47 @@ function withBytes(bytes,callback){
  try{Module.HEAPU8.set(bytes,pointer);return callback(pointer,bytes.byteLength);}
  finally{core.graphics_free(pointer);}
 }
-function closeGame(){
- // 回放倒退会立即重建设备，先取消旧节点尚未派发的音频回调。
+function cancelAudioCallback(){
  const node=Module.SDL3?.audio_playback?.scriptProcessorNode;
  if(node)node.onaudioprocess=null;
- core.sdl_game_close();app=0;
+}
+function closeGame(){
+ cancelAudioCallback();core.sdl_game_close();app=0;
 }
 function openGame(renderScale){
- app=core.sdl_game_open(language==='chs'?1:0,Date.now()&65535,renderScale);
+ app=core.sdl_game_open(language==='lang_zh-hans'?1:0,Date.now()&65535,renderScale);
  if(!app)throw Error('C++ game initialization failed: '+Module.UTF8ToString(core.th16_error()));
  core.sdl_music_enabled(music);applyOptions();
 }
 let localReplay=null,replayAudioPaused=true;
 function createReplayViewer(renderScale){
  const physical=path=>root()+'/'+relativeSave(path);
+ let seeking=false,rate=1,build;
  return createNativeLocalReplay({
   core:()=>core,module:()=>Module,physical,
   stopLoop:()=>{clearKeyboard();core.sdl_loop_stop();},
   pauseAudio:paused=>{replayAudioPaused=paused;core.sdl_loop_pause(+paused);},
-  waitForAudio:false,deferPresentation:false,
+  waitForAudio:false,
   async openReplay(path,stage){
-   const build=new Uint32Array(await runtimeBuild());
+   build??=new Uint32Array(await runtimeBuild());
    const bytes=Module.FS.readFile(physical(path));
-   closeGame();
+   cancelAudioCallback();
    const ready=withBytes(new Uint8Array(build.buffer),identity=>withBytes(bytes,(pointer,size)=>
     core.th16_mp_replay_load(pointer,size,identity,stage)));
-   if(!ready)throw Error('多人录像无法读取，请使用录制时的 th16 多人运行包');
+   if(!ready){closeGame();throw Error('多人录像无法读取，请使用录制时的 th16 多人运行包');}
    openGame(renderScale);
   },
   replayState(){
    const [frame,total,ended,stage,startStage,bootstrapTarget]=u32(core.eagler_replay_state(),6);
    return {frame,total,ended:!!ended,stage,startStage,bootstrapTarget};
   },
-  onState:playback=>emit('runtime-info',{playback}),onError:error,
+  onState(playback){
+   if(playback){
+    if((seeking&&!playback.seeking)||rate!==playback.rate)core.eagler_replay_audio_sync();
+    seeking=playback.seeking;rate=playback.rate;
+   }
+   emit('runtime-info',{playback});
+  },onError:error,
  });
 }
 async function openRoom(){
@@ -139,6 +151,12 @@ async function openRoom(){
  globalThis.__eaglerNetplayLanActive=true;globalThis.__eaglerNetplaySpectator=spectator;
  globalThis.__eaglerNetplayInputDelayFrames=delay;globalThis.__eaglerNetplayAdonisMode=mode;
 }
+function restoredRoomFrame(){
+ if(!options.netplaySpectator)return true;
+ const target=globalThis.__eaglerPeerTransport?.spectatorSession?.bootstrapTarget??0;
+ const p=core.th16_room_status();
+ return !!p&&u32(p,1)[0]>=Math.max(1,target);
+}
 function reportRoom(){
  if(options.netplayMode!=='lan'||options.netplaySpectator)return;
  const p=core.th16_room_rollback();
@@ -148,11 +166,36 @@ function reportRoom(){
  globalThis.__eaglerNetplayLanRollback=corrections;globalThis.__eaglerNetplayLanResimulated=replayedFrames;
  globalThis.__eaglerNetplayRollback={enabled:globalThis.__eaglerNetplayAdonisMode===0,corrections,replayedFrames};
 }
-async function launch(){
- if(launched)return;clearKeyboard();
+const gameScale=()=>[options.renderScale,Number(query.get('renderScale'))].find(scale=>scale===1||scale===2)??2;
+function prepareResources(){
  ensureSharedFontAlias(Module);installCodePage();
- const mode=Module.touhouMusicMode||'none';music=mode!=='none';core.sdl_ogg_decode_mode(options.oggDecodeMode==='full');core.sdl_music_enabled(music);
- const renderScale=[options.renderScale,Number(query.get('renderScale'))].find(scale=>scale===1||scale===2)??2;
+ core.sdl_ogg_decode_mode(options.oggDecodeMode==='full');
+}
+function startLoop(){
+ first=false;lastPresented=0;lastHealth=performance.now();lastFrame=0;frames=0;maxGap=0;
+ core.sdl_loop_start(app);
+ if(document.hidden)core.sdl_loop_pause(1);else void resumeForegroundAudio();
+}
+function showRoom(){
+ globalThis.__eaglerNetplayLanActive=false;globalThis.__eaglerNetplaySpectator=false;
+ if(!roomPreview){
+  openGame(gameScale());
+  if(!core.th16_room_preview()){
+   const reason=Module.UTF8ToString(core.th16_error());closeGame();
+   throw Error(reason||'th16 房间标题加载失败');
+  }
+  roomPreview=true;startLoop();
+ }
+ return {presented:true};
+}
+async function launch(serial=0){
+ if(launched)return;
+ launchSerial=Number(serial)||0;clearKeyboard();cancelTouches();
+ if(roomPreview){
+  await save();
+  closeGame();roomPreview=false;
+ }else prepareResources();
+ const renderScale=gameScale();
  if(options.multiplayerPreflight===true){
   if(!core.th16_room_open||options.netplayMode||options.netplayUrl||options.replayViewer||options.replayPath)throw Error('th16 联机预检配置冲突');
  }else if(options.replayViewer===true){
@@ -160,8 +203,8 @@ async function launch(){
   localReplay=createReplayViewer(renderScale);
   launched=true;first=true;emit('first-frame');return;
  }else await openRoom();
- openGame(renderScale);launched=true;first=false;lastPresented=0;lastHealth=performance.now();lastFrame=0;frames=0;maxGap=0;
- canvas.focus({preventScroll:true});core.sdl_loop_pause(1);if(!document.hidden)void resumeForegroundAudio();core.sdl_loop_start(app);
+ openGame(renderScale);launched=true;
+ canvas.focus({preventScroll:true});startLoop();
  emit('runtime-info',{renderer:'SDL3 / WebGL2 / C++',architecture:'eagler-touhou/1',version:'1.0.0-sdl3'});
 }
 async function command(message){
@@ -169,25 +212,38 @@ async function command(message){
  case 'configure':
   if(launched)throw Error('Cannot configure a running game');
   if(!['ogg','none'].includes(message.music))throw Error('Invalid music mode');
-  if(message.language && message.language!=='ja' && !message.runtimePack)throw Error('Missing TH16 language pack');
+  if(roomPreview&&((message.language||'ja')!==language||message.runtimePack))throw Error('请重新加载游戏以切换语言');
+  if(!roomPreview&&message.language&&message.language!=='ja'&&!message.runtimePack)throw Error('Missing TH16 language pack');
   await installResources(message.sharedResources);
   await installResources(message.runtimeResources);
   await installResources(message.resources);
-  languageFiles=mountLanguagePack(Module.FS,message.runtimePack,message.language,languageFiles);
-  language=message.language==='lang_zh-hans'?'chs':'jp';
+  if(!roomPreview){
+   languageFiles=mountLanguagePack(Module.FS,message.runtimePack,message.language,languageFiles);
+   language=message.language||'ja';
+  }
   options=normalizeOptions(message.options);
   Module.touhouMusicMode=message.music;
   Module.eaglerOptions=options;
   music=message.music!=='none';
+  core.sdl_music_enabled(music);
   applyOptions();
   return {};
+ case 'prepare-room':
+  if(!Module.touhouMusicMode||launched||options.netplayMode==='lan'||options.replayViewer)throw Error('请先配置多人游戏');
+  if(!roomPreview)prepareResources();
+  return showRoom();
+ case 'return-room':
+  if(!roomPreview&&(!launched||localReplay))throw Error('请先进入 th16 房间');
+  clearKeyboard();cancelTouches();
+  if(launched){closeGame();launched=false;}
+  return showRoom();
  case 'resources':await installResources(message.resources);return {};
- case 'keyboard':if(launched&&!document.hidden&&!closing)keyboard.event(message,!!message.down,'hosted');return {};
+ case 'keyboard':if(inputActive())keyboard.event(message,!!message.down,'hosted');return {};
  case 'keyboard-clear':clearKeyboard();return {};
  case 'touch-cancel':cancelTouches();return {};
- case 'direct-touch':directTouch(core,canvas,message,{width:innerWidth,height:innerHeight});return {};
+ case 'direct-touch':if(inputActive())directTouch(core,canvas,message,{width:innerWidth,height:innerHeight});return {};
  case 'touch-controls':{
-  if(options.touchEnabled)touchControls(core,options,message);
+  if(inputActive()&&options.touchEnabled)touchControls(core,options,message);
   const controls=message.controls??message;
   Module.eaglerControls={...controls,
    thpracMobilePanelsEnabled:options.thpracEnabled===true&&controls.thpracMobilePanelsEnabled===true,
@@ -199,7 +255,7 @@ async function command(message){
      [message.x,message.y].every(Number.isFinite))practicePointer(message.type,message.x,message.y);
   return {};
  }
- case 'launch':await launch();return {};
+ case 'launch':await launch(message.launchSerial);return {};
  case 'playback':
   if(!launched||!localReplay)throw Error('请先打开 th16 多人录像管理器');
   return localReplay.command(message);
@@ -230,7 +286,7 @@ function practicePointer(type,x,y){
 }
 for(const [event,type] of [['pointerdown','down'],['pointermove','move'],['pointerup','up'],['pointercancel','up']]){
  canvas.addEventListener(event,e=>{
-  if(!launched)return;
+  if(!inputActive())return;
   if(e.pointerType==='touch'){
    if(!options.touchEnabled&&!options.thpracEnabled)return;
    if(e.type==='pointercancel'){core.sdl_touch_cancel();return;}
@@ -257,19 +313,19 @@ window.addEventListener('message',event=>{const m=event.data;if(!validEpoch||eve
  queue=queue.then(async()=>{if(await initialized===false)return;await dispatchCommand(m);}).catch(error);
 });
 document.addEventListener('visibilitychange',()=>{
- if(!core||!launched)return;
+ if(!core||!(launched||roomPreview))return;
  clearKeyboard();cancelTouches();
  if(localReplay){core.sdl_loop_pause(+(document.hidden||replayAudioPaused));return;}
  if(document.hidden){suspendRuntimeAudio(Module,core);queue=queue.then(save).catch(error);}
  else void resumeForegroundAudio(true);
 });
 window.addEventListener('blur',()=>{if(core){clearKeyboard();cancelTouches();}});
-window.addEventListener('pagehide',()=>{clearKeyboard();cancelTouches();if(core&&launched){suspendRuntimeAudio(Module,core);void save().catch(console.error);}});
-window.addEventListener('pageshow',()=>{if(core&&launched&&!document.hidden)void resumeForegroundAudio(true);});
+window.addEventListener('pagehide',()=>{clearKeyboard();cancelTouches();if(core&&(launched||roomPreview)){suspendRuntimeAudio(Module,core);void save().catch(console.error);}});
+window.addEventListener('pageshow',()=>{if(foreground())void resumeForegroundAudio(true);});
 canvas.addEventListener('webglcontextlost',event=>{event.preventDefault();clearKeyboard();core?.sdl_loop_pause(1);error('图形环境已失效，请退出后重新开始。');});
 for(const name of ['pointerdown','keydown'])window.addEventListener(name,()=>{if(Module?.SDL3?.audioContext?.state!=='running')void resumeForegroundAudio(true);},{capture:true});
 for(const name of ['keydown','keyup'])window.addEventListener(name,event=>{
- if(!core||!launched||closing||document.hidden)return;
+ if(!inputActive())return;
  if(keyboard.mapNative(event,name==='keydown')){event.preventDefault();event.stopImmediatePropagation();return;}
  if(keyboard.mapped())return;
  if(keyboard.event(event,name==='keydown')&&options.thpracEnabled&&
@@ -284,13 +340,18 @@ const initialized=(async()=>{
  for(const lang of ['jp','chs'])Module.FS.mkdirTree(saveRoot+'/'+lang+'/replay');await mountData();cstring('#canvas',core.sdl_canvas);
  Module.runtimePrepare=()=>!document.hidden;
  Module.runtimeFinish=(result,duration)=>{
-  reportRoom();
-  const now=performance.now(),p=u32(core.sdl_stats(),6)[5];if(p!==lastPresented){frames++;if(lastFrame)maxGap=Math.max(maxGap,now-lastFrame);lastFrame=now;lastPresented=p;if(!first){first=true;emit('first-frame');}}
-  if(result||core.application_error(app)){if(core.application_error(app)){error('Game error: '+Module.UTF8ToString(core.th16_error()));core.sdl_loop_pause(1);}else queueMicrotask(()=>void stop().catch(error));}
+  if(launched)reportRoom();
+  const now=performance.now(),p=u32(core.sdl_stats(),6)[5];
+  if(p!==lastPresented){
+   frames++;if(lastFrame)maxGap=Math.max(maxGap,now-lastFrame);lastFrame=now;lastPresented=p;
+   if(launched&&!first&&restoredRoomFrame()){first=true;emit('first-frame');}
+  }
+  if(core.application_error(app)){error('Game error: '+Module.UTF8ToString(core.th16_error()));core.sdl_loop_pause(1);}
+  else if(result)queue=queue.then(stop).catch(error);
   if(now-lastHealth>=1000){emit('frame-health',{fps:frames*1000/(now-lastHealth),maxGapMs:maxGap,frameMs:duration});const a=u32(core.sdl_audio_stats(),12);emit('audio-health',{queuedMs:a[5]*1000/44100,minQueuedMs:a[7]*1000/44100,backend:'script',underruns:0,robust:true});frames=0;maxGap=0;lastHealth=now;}
  };
  Module.runtimeFileChanged=()=>{if(saveTimer!==null)return;saveTimer=setTimeout(()=>{saveTimer=null;queue=queue.then(()=>sync(false)).catch(error);},0);};
  Module.runtimeStopped=()=>{};Module.callMain=launch;
  window.__th16Runtime={core,Module,get app(){return app;},status,launch,stop,command};
- emit('ready');
+ emit('ready',{roomPreview:true,roomReturn:true});
 })().catch(e=>{if(isSupersededRuntimeError(e)){console.debug('Runtime navigation superseded');return false;}error(e);throw e;});

@@ -2807,6 +2807,10 @@
     "id": "multiplayer_season_th16_winter",
     "params": []
   },
+  "multiplayer.season.th16_doyou": {
+    "id": "multiplayer_season_th16_doyou",
+    "params": []
+  },
   "multiplayer.loadout.th16_reimu_spring": {
     "id": "multiplayer_loadout_th16_reimu_spring",
     "params": []
@@ -11901,6 +11905,42 @@
   },
   "room.loadoutGuide.th15.reisen": {
     "id": "room_loadoutGuide_th15_reisen",
+    "params": []
+  },
+  "room.loadoutGuide.th16.reimu": {
+    "id": "room_loadoutGuide_th16_reimu",
+    "params": []
+  },
+  "room.loadoutGuide.th16.cirno": {
+    "id": "room_loadoutGuide_th16_cirno",
+    "params": []
+  },
+  "room.loadoutGuide.th16.aya": {
+    "id": "room_loadoutGuide_th16_aya",
+    "params": []
+  },
+  "room.loadoutGuide.th16.marisa": {
+    "id": "room_loadoutGuide_th16_marisa",
+    "params": []
+  },
+  "room.loadoutGuide.th16.spring": {
+    "id": "room_loadoutGuide_th16_spring",
+    "params": []
+  },
+  "room.loadoutGuide.th16.summer": {
+    "id": "room_loadoutGuide_th16_summer",
+    "params": []
+  },
+  "room.loadoutGuide.th16.autumn": {
+    "id": "room_loadoutGuide_th16_autumn",
+    "params": []
+  },
+  "room.loadoutGuide.th16.winter": {
+    "id": "room_loadoutGuide_th16_winter",
+    "params": []
+  },
+  "room.loadoutGuide.th16.doyou": {
+    "id": "room_loadoutGuide_th16_doyou",
     "params": []
   },
   "room.loadoutGuide.th17.reimu": {

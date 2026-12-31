@@ -817,7 +817,8 @@ function beginCooperativeSpectatorSession(roomId, runId, room, run, message) {
   run.spectatorStages = null; run.spectatorStageTiming = null;
   run.spectatorHistory = []; run.spectatorHistoryBytes = 0;
   run.spectatorComplete = run.spectatorStopped = run.spectatorHostStopped = run.spectatorHistoryUnavailable = false;
-  run.spectatorTimeline = true; run.spectatorAdmissionOpen = false;
+  run.spectatorTimeline = true;
+  run.spectatorAdmissionOpen = roomId.startsWith('th16mp-');
   if (run.spectatorGraceTimer) clearTimeout(run.spectatorGraceTimer);
   run.spectatorGraceTimer = null;
   for (const socket of run.spectatorClients.values()) {
@@ -3032,7 +3033,10 @@ function handleSpectatorConnection(socket, roomId, runId, spectatorId, playerCou
   }
   run.claimedSpectators.add(spectatorId);
   run.spectatorClients.set(spectatorId, socket);
-  if (run.spectatorSession) sendSignal(socket, run.spectatorSession);
+  const inputOnly = roomId.startsWith('th16mp-') && !run.spectatorStages;
+  if (run.spectatorSession) sendSignal(socket, inputOnly
+    ? {...run.spectatorSession, bootstrapTarget: run.spectatorHistory.length}
+    : run.spectatorSession);
   sendSpectatorReplayFile(socket,run);
   if (run.spectatorTimeline) {
     // Ordered bounded replay, then live delivery. Live packets remain in the
@@ -3087,7 +3091,7 @@ function handleSpectatorConnection(socket, roomId, runId, spectatorId, playerCou
         socket.spectatorReplaying = false;
         return;
       }
-      if (run.spectatorStages || pc98Replay || run.th075Spectator) {
+      if (run.spectatorStages || pc98Replay || run.th075Spectator || inputOnly) {
         // Keep packets individually decodable and yield after a bounded burst,
         // rather than waiting for a timer between every checkpoint chunk.
         for (let sent = 0; sent < 64 && history[index] && socket.bufferedAmount <= 64 * 1024; ++sent)

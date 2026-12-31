@@ -62,7 +62,7 @@ public:
     }
     std::function<void()> request_restart;
     ReplayStore* coop_replays = nullptr;
-    bool start_coop(const CoopStart& start, bool high_resolution_ascii = false);
+    bool start_coop(const CoopStart& start, bool high_resolution_ascii = false, bool preload_story = true);
     InputState& pilot_input(int seat) { return seat == 0 ? game_input : game.partners[seat - 1]->input; }
     // 资源装入后的回调（浏览器端建纹理；无头端空）
     using OnResourceLoaded = std::function<bool(AnmResource&)>;
@@ -130,6 +130,7 @@ public:
     GameSession();   // 0x43ba40 / 0x46a3a0：登记常驻绘制链
     bool open(const u8* archive_bytes, u32 size);
     bool begin_boot(bool high_resolution_ascii = false);                 // 0x43adc0：ascii + sig，注册启动幕绘制链，请求 Title
+    bool prepare_room_title();
     // 跳过启动幕/标题直接进入场景 7（harness）：装启动 bank 后按 globals（stage/shot/season/difficulty）装载关卡
     bool start_game_direct(i32 replay_mode = 0);
     // 0x448c10：装入回放文件；随后 enter_game(1) / start_game_direct(1) 走回放输入链
@@ -235,6 +236,7 @@ private:
     bool create_player();              // 0x42cb60 新游戏段：0x441c60 + 火力/量表初值 + 0x4440e0
     bool load_pilot(int seat);
     bool register_player_chains();
+    void update_transfers();
     bool enter_title_assets();
     bool activate_title_menu();
     void leave_title();

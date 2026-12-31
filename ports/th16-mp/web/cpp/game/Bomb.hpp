@@ -133,6 +133,7 @@ protected:
     void request_linear_shake(i32 duration, i32 amp_from, i32 amp_to);
     void request_envelope_shake(i32 amplitude, i32 attack, i32 sustain, i32 decay);
     void play_sfx(i32 id, float x = 0.0f) { ctx.play_sfx(id, x); }
+    u32 spawn_visual(i32 script, const Vec3& at);
     // 0x40e730(3, pos) + flags_lo 改混合模式 0x20：琪露诺 / 文的随机爆点
     void spawn_burst_particle(const Vec3& at);
     AnmVm* find_vm(u32& id) const;   // 0x46efa0；找不到时把 id 清零

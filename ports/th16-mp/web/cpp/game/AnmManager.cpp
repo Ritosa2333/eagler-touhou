@@ -211,6 +211,7 @@ AnmVm* AnmManager::allocate() {
         if (journal) journal->Touch(&vm, sizeof(vm));
         pool_in_use_[index / 32] |= 1u << (index % 32);
         vm.pool_index = index;
+        vm.pilot = {};
         vm.root = nullptr;
         vm.parent = nullptr;
         vm.world_node = {&vm, nullptr, nullptr, nullptr};
@@ -325,22 +326,22 @@ u32 AnmManager::insert_ui_front(AnmVm& vm) {
 }
 
 // 0x406380
-u32 AnmManager::spawn(AnmFile& file, int script, int layer, AnmVm** out_vm) {
-    return spawn_vm(file, script, layer, Vec3{}, 0.0f, 0, false, out_vm);
+u32 AnmManager::spawn(AnmFile& file, int script, int layer, AnmVm** out_vm, PilotVisual pilot) {
+    return spawn_vm(file, script, layer, Vec3{}, 0.0f, 0, false, out_vm, pilot);
 }
 
 // 0x40e5c0
-u32 AnmManager::spawn_effect(AnmFile& file, int script, int layer, const Vec3& pos, float rotation_z) {
-    return spawn_vm(file, script, layer, pos, rotation_z, 0, false, nullptr);
+u32 AnmManager::spawn_effect(AnmFile& file, int script, int layer, const Vec3& pos, float rotation_z, PilotVisual pilot) {
+    return spawn_vm(file, script, layer, pos, rotation_z, 0, false, nullptr, pilot);
 }
 
 // 0x426160
-u32 AnmManager::spawn_front(AnmFile& file, int script, int layer, AnmVm** out_vm) {
-    return spawn_vm(file, script, layer, Vec3{}, 0.0f, 2, true, out_vm);
+u32 AnmManager::spawn_front(AnmFile& file, int script, int layer, AnmVm** out_vm, PilotVisual pilot) {
+    return spawn_vm(file, script, layer, Vec3{}, 0.0f, 2, true, out_vm, pilot);
 }
 
 u32 AnmManager::spawn_vm(AnmFile& file, int script, int layer, const Vec3& offset, float rotation_z,
-                         i32 creation_flags, bool front, AnmVm** out_vm) {
+                         i32 creation_flags, bool front, AnmVm** out_vm, PilotVisual pilot) {
     ++spawn_count;
     AnmVm* vm = allocate();
     if (out_vm != nullptr) *out_vm = vm;
@@ -352,6 +353,7 @@ u32 AnmManager::spawn_vm(AnmFile& file, int script, int layer, const Vec3& offse
         if (layer < 0x18) vm->flags_hi = (hi & 0xfff7ffffu) | 0x40400u;
     }
     vm->entity_offset = offset;
+    vm->pilot = pilot;
     vm->rotation.z = rotation_z;
     run(*vm);
     vm->creation_flags = creation_flags;
@@ -426,6 +428,7 @@ AnmVm* AnmManager::create_child(AnmFile& file, int script, AnmVm& parent, u32 li
     vm->entity_offset = {};
     init_from_template(file, *vm, script);
     vm->parent = &parent;
+    vm->pilot = parent.pilot;
     vm->flags_hi ^= (parent.flags_hi ^ vm->flags_hi) & 0x2000000u;
     vm->root = parent.root != nullptr ? parent.root : &parent;
     run(*vm);
@@ -456,6 +459,7 @@ AnmVm* AnmManager::create_detached(AnmFile& file, int script, AnmVm& parent, u32
     vm->flags_hi |= 0x400u;
     vm->flags_hi = ((parent.flags_hi ^ vm->flags_hi) & 0x2000000u) ^ vm->flags_hi;
     vm->entity_offset = parent.entity_offset;
+    vm->pilot = parent.pilot;
     vm->rotation = parent.rotation;
     vm->pos2 = parent.pos;
     run(*vm);

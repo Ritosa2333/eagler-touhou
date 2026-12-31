@@ -23,7 +23,7 @@ const pause=ms=>new Promise(r=>setTimeout(r,ms));
 try{for(const game of selected){
  const entry=inputs.games[game],runtime=resolve(entry.runtime),data=await readFile(entry.data),errors=[];
  const report={game,release:inputs.release||null,runtime,dataSha256:createHash('sha256').update(data).digest('hex'),errors};
- const wasmName=['th08','th10','th11'].includes(game)?game+'-sdl.wasm':game+'.wasm';
+ const wasmName=['th08','th10','th11','th16'].includes(game)?game+'-sdl.wasm':game+'.wasm';
  report.wasmSha256=createHash('sha256').update(await readFile(resolve(runtime,wasmName))).digest('hex');
  const html=`<!doctype html><meta charset="utf-8"><style>body{margin:0}iframe{width:640px;height:480px;border:0}</style><script>
  window.events=[];window.__eaglerPrepareManagedRuntimeDataV1=async()=>{const buffer=await(await fetch('/data')).arrayBuffer();return{buffer,bytes:buffer.byteLength};};
@@ -44,13 +44,21 @@ try{for(const game of selected){
  try{
   await page.setViewport({width:650,height:490});await page.goto('http://127.0.0.1:'+server.address().port);
   await page.waitForFunction(()=>events.some(e=>e.event==='ready'),{timeout:120000});
-  await page.evaluate(async game=>{await rpc('configure',{music:'none',resources:[],runtimeResources:[],sharedResources:game==='th075'?[]:[{path:'/msgothic.ttc',url:'/msgothic.ttc'},{path:'/unifont.otf',url:'/unifont.otf'}],options:{thpracEnabled:false,renderScale:1,touchEnabled:true}});await rpc('prepare-room');},game);
+  const preview=await page.evaluate(async game=>{
+   await rpc('configure',{music:'none',resources:[],runtimeResources:[],sharedResources:game==='th075'?[]:[{path:'/msgothic.ttc',url:'/msgothic.ttc'},{path:'/unifont.otf',url:'/unifont.otf'}],options:{thpracEnabled:false,renderScale:1,touchEnabled:true}});
+   const reply=await rpc('prepare-room');
+   if(game==='th16'){
+    const r=frames[0].__th16Runtime;
+    return {presented:reply.presented,frames:new Uint32Array(r.core.memory.buffer,r.core.sdl_stats(),6)[5]};
+   }
+  },game);
+  if(game==='th16')assert.ok(preview.presented&&preview.frames>0,'acknowledge the title after native presentation');
   if(process.env.ROOM_OPTIONS_RETURN==='1'&&game!=='th075'){
    // Reuse the actual native return operation, then the acknowledged local
    // configuration sent by RuntimeService before it re-enables menu input.
    report.moduleRetained=await page.evaluate(async game=>{
     const frame=window.frames[0],r=frame['__'+game+'Runtime'],owner=frame.Module||r?.Module||r?.core,document=frame.document;
-    await rpc('configure',{music:'none',options:{netplayMode:'lan',netplayUrl:'ws://127.0.0.1:1/?room='+game+'mp-1234&run=1&member=room-options&spectator=room-options-viewer',netplayPlayer:0,netplayPlayerCount:2,netplaySeed:1234,netplayDifficulty:1,netplayLoadouts:[{character:0,shot:0},{character:1,shot:0}],netplayInputDelay:0,netplayInputDelayAuto:false,netplayAdonisMode:game==='th15'?1:0,netplayPredictionLimit:game==='th11'?12:game==='th15'?0:8,netplayPredictionReserve:2,netplaySpectator:true,netplaySpectatorId:'room-options-viewer',touchEnabled:true},resources:[],runtimeResources:[],sharedResources:[]});
+    await rpc('configure',{music:'none',options:{netplayMode:'lan',netplayUrl:'ws://127.0.0.1:1/?room='+game+'mp-1234&run=1&member=room-options&spectator=room-options-viewer',netplayPlayer:0,netplayPlayerCount:2,netplaySeed:1234,netplayDifficulty:1,netplayLoadouts:[{character:0,shot:0},{character:1,shot:0}],netplayInputDelay:0,netplayInputDelayAuto:false,netplayAdonisMode:game==='th15'?1:0,netplayPredictionLimit:['th11','th16'].includes(game)?12:game==='th15'?0:8,netplayPredictionReserve:2,netplaySpectator:true,netplaySpectatorId:'room-options-viewer',touchEnabled:true},resources:[],runtimeResources:[],sharedResources:[]});
     await rpc('return-room');
     await rpc('configure',{music:'none',options:{thpracEnabled:false,renderScale:1,touchEnabled:true},resources:[],runtimeResources:[],sharedResources:[]});
     const returned=frame['__'+game+'Runtime'];return frame.document===document&&!!owner&&owner===(frame.Module||returned?.Module||returned?.core);
@@ -62,7 +70,8 @@ try{for(const game of selected){
   const frame=page.frames().find(f=>f.url().includes('runtimeEpoch=1'));assert(frame);
   const snapshot=()=>frame.evaluate(game=>{
    const r=window['__'+game+'Runtime'],c=window.Module||r?.Module||r?.core,fs=c?.FS||window.FS,configs={};
-   if(fs)for(const root of fs.readdir('/').filter(n=>n==='save'||n.startsWith('saves'))){
+   if(fs)for(const dir of fs.readdir('/').filter(n=>n==='save'||n.startsWith('saves'))){
+    const root=game==='th16'?dir+'/jp':dir;
     try{for(const name of fs.readdir('/'+root))if(/\.cfg$|^config\.dat$/i.test(name))configs[root+'/'+name]=Array.from(fs.readFile('/'+root+'/'+name));}catch{}
    }
    let title;
@@ -80,11 +89,17 @@ try{for(const game of selected){
    await pause(150);
   };
   report.before=await snapshot();await page.screenshot({path:resolve(output,game+'-title.png')});
+  if(game==='th16'){
+   const events=await page.evaluate(()=>window.events.filter(e=>['ready','first-frame'].includes(e.event)));
+   assert.deepEqual(events.map(e=>[e.event,e.roomPreview,e.roomReturn]),[['ready',true,true]]);
+   assert.deepEqual(report.before.title.slice(3,5),[1,2],'interactive native room title');
+  }
   // Confirm is blocked on game-start entries, including the initial 06 title.
   await key('KeyZ');await pause(1000);
-  for(let n=0;n<(game==='th15'?3:2);n++)await key('ArrowUp');
+  for(let n=0;n<(['th15','th16'].includes(game)?3:2);n++)await key('ArrowUp');
   await key('KeyZ');await pause(1000);
   report.options=await snapshot();await page.screenshot({path:resolve(output,game+'-options.png')});
+  if(game==='th16')assert.deepEqual(report.options.title.slice(3,5),[3,2],'enter native Option before launch');
   if(game==='th09')assert.equal(report.options.title[2],9,'enter native Options before launch');
   if(game==='th075')assert.equal(report.options.title[0],9,'enter native Options before launch');
   if(game==='th06'||game==='th07')assert.equal(report.options.title[0],0,'leave the main title for native Options');
@@ -95,6 +110,11 @@ try{for(const game of selected){
   await page.evaluate(()=>rpc('sync'));report.after=await snapshot();
   await page.screenshot({path:resolve(output,game+'-returned.png')});
   report.configChanged=JSON.stringify(report.after.configs)!==JSON.stringify(report.before.configs);
+  if(game==='th16'){
+   assert.deepEqual(report.after.title.slice(3,5),[1,2],'return to the interactive title');
+   assert.equal(report.after.title[7],7,'keep the Option selection');
+   assert.deepEqual(report.after.configs['savesth16mp/jp/th16.cfg']?.slice(0x22,0x24),[95,80],'save BGM and SE independently');
+  }
   assert.deepEqual(errors,[]);report.passed=true;
  }catch(error){report.passed=false;report.failure=error.stack;report.events=await page.evaluate(()=>events.filter(e=>e.event==='error')).catch(()=>[]);}
  finally{await page.close();await new Promise(r=>server.close(r));}

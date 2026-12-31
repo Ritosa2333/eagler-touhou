@@ -81,7 +81,7 @@ void TitleScene::transition_effect() {
 
 void TitleScene::tick_idle_demo(const InputState& input) {
     // 0x44af80 开头：画面==1 时 DAT_004a5bf0++；held==0 且 ≥0x708 → bit6 demo + 场景 0xd
-    if (screen != kMainMenu || globals == nullptr || open_practice) return;
+    if (screen != kMainMenu || globals == nullptr || open_practice || room_preview) return;
     ++idle_frames;
     if (input.held == 0) {
         if (idle_frames < 0x708) return;
@@ -783,7 +783,7 @@ void TitleScene::update_main_menu(AnmManager& anm, const InputState& input) {
             refresh_main_items(anm);
         }
         bool confirm = (input.pressed & InputState::kConfirmMask) != 0;
-        if (input.pressed & InputState::kCancelMask) {
+        if (!room_preview && (input.pressed & InputState::kCancelMask)) {
             if (cursor.index == 9) {
                 confirm = true;  // switchD_0044c258_caseD_9
             } else {
@@ -794,7 +794,7 @@ void TitleScene::update_main_menu(AnmManager& anm, const InputState& input) {
                 refresh_main_items(anm);
             }
         }
-        if (confirm) {
+        if (confirm && (!room_preview || cursor.index == 7)) {
             anm.interrupt(vm[kLogo], 6);
             switch (cursor.index) {
             case 7:

@@ -66,6 +66,7 @@ public:
     AnmFile* ascii_file = nullptr;   // AsciiManager 槽 2
     i32 idle_frames = 0;             // DAT_004a5bf0：主菜单无输入帧计数
     i32 pending_demo = -1;           // 本帧触发的 demo 下标；GameSession 装文件后清
+    bool room_preview = false;
     // 标题 Replay 画面 0x451750
     MenuCursor page_cursor;          // +0x1d4：页（0..2），槽 = page*0x19 + cursor
     // 0x451560 扫描：槽 0..24 = th16_01..25.rpy，槽 25..74 = th16_ud????.rpy（目录枚举序）

@@ -30,6 +30,9 @@ public:
     MusicOutput& music_output();
 
     void pump();                 // 每逻辑帧末：补足 SDL 流队列
+    void replay_step();
+    void sync_replay_music();
+    void music_resource_changed();
     void suspend(bool value);    // 页面失焦等：暂停/恢复 SDL 流
     bool mix(float* stereo, u32 frames);   // 直接取混音结果（测试与 pump 共用）
     bool ready() const;

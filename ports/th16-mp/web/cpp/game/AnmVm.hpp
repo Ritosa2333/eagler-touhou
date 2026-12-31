@@ -75,6 +75,12 @@ struct AnmListNode {
     void* extra = nullptr;
 };
 
+struct PilotVisual {
+    enum Kind : u8 { Shared, Body, Focus, Shot, Miss, Bomb };
+    u8 seat = 0;
+    Kind kind = Shared;
+};
+
 struct AnmVm {
     Timer interrupt_return_time;      // 0x000 中断时保存的脚本时刻（ins_7 返回）
     i32 interrupt_return_offset = 0;  // 0x014
@@ -170,6 +176,7 @@ struct AnmVm {
     u32 vertex_capacity = 0;
     u16 active_interps = 0;
     u16 used_interps = 0;      // 包括已经结束的插值，供回滚按通道还原。
+    PilotVisual pilot;
 
     template <class T, unsigned Channel>
     Interp<T>& activate(AnmInterp<T, Channel>& curve) noexcept {
