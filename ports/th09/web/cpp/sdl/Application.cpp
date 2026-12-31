@@ -988,6 +988,7 @@ TH09_EXPORT("th09_rollback_recovery_info") const u32* th09_rollback_recovery_inf
 }
 TH09_EXPORT("th09_game_open") u32 th09_game_open(u32 seed){
     TH09_PERF_SCOPE(open_cost,GameOpen);
+    failure.clear();
     network.end();spectator_mode=false;spectator_frames.clear();spectator_next=spectator_simulated=0;clear_inputs();close_controllers();SDL_InitSubSystem(SDL_INIT_GAMEPAD);i32 count=0;auto* ids=SDL_GetGamepads(&count);for(i32 n=0;n<count;++n)add_controller(ids[n]);SDL_free(ids);
     for(auto& k:keyboard_map)k.native=eagler::input::SdlScancodeFromName(k.sdl);
     if(!probe||!probe->platform_prepared||probe->in_title)probe=std::make_unique<Application>();if(!probe->open_title()){failure=probe->error;return 0;}probe->state.random={u16(seed),0,0};return 1;
@@ -1789,19 +1790,53 @@ TH09_EXPORT("th09_storage_revision") u32 th09_storage_revision(){return probe?pr
 // Validate file-manager uploads without opening a game or writing the save tree.
 std::vector<u8> file_validation_bytes;
 TH09_EXPORT("th09_file_buffer") u8* th09_file_buffer(u32 size){if(size>16*1024*1024)return nullptr;file_validation_bytes.resize(size);return file_validation_bytes.data();}
-TH09_EXPORT("th09_file_valid") u32 th09_file_valid(u32 kind,u32 size){if(!size||size!=file_validation_bytes.size())return 0;const auto* p=file_validation_bytes.data();if(kind==0){PlayerRecords records;return records.load(p,size);}if(kind==2){GameConfiguration config;return config.load(p,size);}if(kind!=1)return 0;ReplayFile file;touch::MotionTrack track;ChargeReplayTrack charge;if(!file.decode(p,size)||!track.load(file.data().data(),file.data().size(),9)||!charge.load(file.data().data(),u32(file.data().size())))return 0;bool found=false;for(u32 stage=0;stage<10;++stage)if(file.stream_offset(0,stage)){ReplayPlayback playback;ReplayRoundSettings settings;if(!playback.begin(file,stage,settings))return 0;found=true;}return found;}
+// Validate into a candidate so a rejected file leaves the playing replay intact.
+struct ReplayCandidate {
+    ReplayFile file;
+    std::array<u32,10> offsets{};
+    u32 first=10,total=0;
+
+    const char* decode(u32 size) {
+        if(!size)return "Replay file is empty";
+        if(size!=file_validation_bytes.size()||!file.decode(file_validation_bytes.data(),size))
+            return "Invalid or incomplete TH09 replay file";
+        touch::MotionTrack track;
+        ChargeReplayTrack charge;
+        if(!track.load(file.data().data(),file.data().size(),9))return "Invalid touch replay track";
+        if(!charge.load(file.data().data(),u32(file.data().size())))return "Invalid local-charge replay track";
+        for(u32 stage=0;stage<offsets.size();++stage){
+            offsets[stage]=total;
+            if(!file.stream_offset(0,stage))continue;
+            ReplayPlayback playback;
+            ReplayRoundSettings settings;
+            if(!playback.begin(file,stage,settings))return "Replay stage streams missing or invalid";
+            if(first==10)first=stage;
+            total+=playback.length();
+        }
+        return first==10?"Replay has no playable stage":nullptr;
+    }
+};
+TH09_EXPORT("th09_file_valid") u32 th09_file_valid(u32 kind,u32 size){
+    if(!size||size!=file_validation_bytes.size())return 0;
+    const auto* p=file_validation_bytes.data();
+    if(kind==0){PlayerRecords records;return records.load(p,size);}
+    if(kind==2){GameConfiguration config;return config.load(p,size);}
+    return kind==1&&!ReplayCandidate{}.decode(size);
+}
 // Direct file-manager playback uses the same decoder/session as the title menu.
-static u32 replay_view_offsets[10]{},replay_view_total=0;
+static std::array<u32,10> replay_view_offsets{};
+static u32 replay_view_total=0;
 TH09_EXPORT("th09_play_replay") u32 th09_play_replay(u32 size){
     if(!probe||network.active||spectator_mode||(!probe->in_title&&(!probe->session||!probe->session->is_replay)))return 0;
-    if(!th09_file_valid(1,size))return 0;
-    ReplayFile file;if(!file.decode(file_validation_bytes.data(),size)||file.data()[0x1e4]>2||file.data()[0xd7]>4)return 0;
-    u32 stage=0;while(stage<10&&!file.stream_offset(0,stage))++stage;
-    if(stage>=10){probe->error="Replay has no playable stage";return 0;}
-    replay_view_total=0;
-    for(u32 s=0;s<10;++s){replay_view_offsets[s]=replay_view_total;if(file.stream_offset(0,s)){ReplayPlayback playback;ReplayRoundSettings settings;playback.begin(file,s,settings);replay_view_total+=playback.length();}}
+    // A probe error would stop the current session on its next tick.
+    ReplayCandidate candidate;
+    if(const auto* reason=candidate.decode(size)){failure=reason;return 0;}
+    if(candidate.file.data()[0x1e4]>2||candidate.file.data()[0xd7]>4){failure="Invalid replay game mode or difficulty";return 0;}
+    failure.clear();
+    replay_view_offsets=candidate.offsets;
+    replay_view_total=candidate.total;
     clear_inputs();probe->device={};probe->pending_action=-1;probe->error.clear();probe->state.random={0x7531,0,0};
-    probe->settings.game_flags|=8u;probe->title_play_replay(file,stage,"");
+    probe->settings.game_flags|=8u;probe->title_play_replay(candidate.file,candidate.first,"");
     probe->launch_pending=false;probe->in_title=false;return probe->start();
 }
 TH09_EXPORT("th09_replay_view_info") const u32* th09_replay_view_info(){
@@ -2484,7 +2519,8 @@ int run_desktop(bool no_vsync, const std::optional<std::string>& launcher) {
 namespace th09::desktop {
 bool open_replay(const std::vector<std::uint8_t>& bytes) {
     using namespace sdl;
-    if (bytes.empty() || bytes.size() > 16 * 1024 * 1024) return false;
+    if (bytes.empty()) { failure = "Replay file is empty"; return false; }
+    if (bytes.size() > 16 * 1024 * 1024) { failure = "Replay exceeds the 16 MiB limit"; return false; }
     SDL_SetHint(SDL_HINT_VIDEO_FORCE_EGL, "1");
     if (!th09_prepare_loading() || !th09_game_open(100000)) return false;
     auto* buffer = th09_file_buffer(static_cast<u32>(bytes.size()));
