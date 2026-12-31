@@ -416,7 +416,7 @@ function MobileSearch({target, active, label}: {target:React.Ref<HTMLDivElement>
   const {t} = useLocale();
   const [open, setOpen] = useState(false);
   const trigger = useRef<HTMLButtonElement>(null);
-  const row = useRef<HTMLElement>(null);
+  const row = useRef<HTMLDivElement>(null);
   const close = useCallback(() => {
     row.current?.querySelector<HTMLButtonElement>('.book-compact-search button')?.click();
     setOpen(false);
@@ -442,9 +442,10 @@ function MobileSearch({target, active, label}: {target:React.Ref<HTMLDivElement>
       aria-controls="mastheadSearchRow" aria-expanded={open} onClick={() => open ? close() : setOpen(true)}>
       <Search aria-hidden="true"/>
     </Button>
-    <search ref={row} className="masthead-search-row" id="mastheadSearchRow" hidden={!active || !open}>
+    {/* biome-ignore lint/a11y/useSemanticElements: Older browsers and the mounted DOM do not recognize the search element. */}
+    <div role="search" ref={row} className="masthead-search-row" id="mastheadSearchRow" hidden={!active || !open}>
       <div className="masthead-library-search" ref={target}/>
       <Button variant="ghost" size="sm" onClick={close}>{t('action.cancel')}</Button>
-    </search>
+    </div>
   </>;
 }

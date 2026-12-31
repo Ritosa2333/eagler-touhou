@@ -371,7 +371,22 @@ async function click(selector) {await React.act(async () => {
     element.dispatchEvent(new env.window.KeyboardEvent('keydown', {key: 'ArrowDown', bubbles:true}));
   } else element.click();
 }); await tick();}
+async function selectGameSettingsTab(labelKey) {
+  const label = api.translate(api.getTestSession().getSnapshot().locale, labelKey);
+  const tab = [...env.document.querySelectorAll('.game-settings-page [role="tab"]')].find(el => el.textContent === label);
+  assert.ok(tab, label);
+  await React.act(async () => tab.click());
+  assert.equal(tab.getAttribute('aria-selected'), 'true', label);
+}
 async function openGameSettingsGroup(id) {
+  const settings = env.document.querySelector('#gameSettingsOpen');
+  if (settings && settings.getAttribute('aria-pressed') !== 'true') await click('#gameSettingsOpen');
+  if (env.document.querySelector('.game-settings-tabs')) {
+    const labels = {displayOptions:'game.pictureAndSound', mobileOptions:'game.touch', fileOptions:'settings.replay', advancedOptions:'game.advanced'};
+    await selectGameSettingsTab(labels[id]);
+    assert.equal(node('#' + id).closest('[hidden],[inert]'), null, id);
+    if (id === 'mobileOptions') return;
+  }
   const trigger = '#' + id + ' .options-group-head';
   if (node(trigger).getAttribute('aria-expanded') !== 'true') await click(trigger);
 }
@@ -470,7 +485,10 @@ for (const {game, touchDevice, rail} of [
     await until(() => env.document.querySelector('.book-game-link[data-game="th06"]'), 'the detail returns to the library');
     await click('.book-game-link[data-game="th06"]');
     await start();
-    await until(() => api.getTestSession().getRuntime()?.getSnapshot().game === 'th06', 'new game starts');
+    await until(() => {
+      const runtime = api.getTestSession().getRuntime()?.getSnapshot();
+      return runtime?.game === 'th06' && runtime.phase === 'running';
+    }, 'th06 finishes startup before the fixture releases its frame');
     assert.equal(node('#player').classList.contains('th13-desktop-tool-rail'), false);
   }
 });
@@ -479,6 +497,7 @@ for (const exitScenario of ['success', 'error', 'error-on-exit', 'error-without-
   const exitStatus=exitScenario.startsWith('success')?'success':'error';
   const f = await mountBrowser({initial: '/?game=th06&keep=a%20b&lang=en'}), frame = node('#gameFrame'), before = currentUrl();
   await openGameSettingsGroup('mobileOptions');
+  await click('#gameOverviewOpen');
   await start(); await until(() => commands().includes('launch'), 'actual Runtime issues launch');
   assert.equal(playerOpen(), true); assert.equal(node('#gameFrame'), frame); assert.equal(env.document.querySelectorAll('iframe').length, 1);
   assert.equal(currentUrl(), before, 'Start reuses the selected product entry');
@@ -4999,13 +5018,6 @@ test('actual BrowserLauncher: save choice runs after native preparation and befo
 test('game settings expose the controls on their own tabs and remember manual collapse', async () => {
   await mountBrowser({initial:'/?game=th06&lang=en'});
   await click('#gameSettingsOpen');
-  async function selectTab(labelKey) {
-    const label = api.translate('en', labelKey);
-    const tab = [...env.document.querySelectorAll('.game-settings-page [role="tab"]')].find(el => el.textContent === label);
-    assert.ok(tab, label);
-    await React.act(async () => tab.click());
-    assert.equal(tab.getAttribute('aria-selected'), 'true', label);
-  }
   function checkGroup(id, expanded = true) {
     const head = node('#' + id + ' .options-group-head');
     assert.equal(head.closest('[hidden],[inert]'), null, id);
@@ -5013,12 +5025,12 @@ test('game settings expose the controls on their own tabs and remember manual co
   }
   checkGroup('displayOptions');
   checkGroup('audioOptions');
-  await selectTab('input.text.keyboard');
-  await selectTab('game.touch');
+  await selectGameSettingsTab('input.text.keyboard');
+  await selectGameSettingsTab('game.touch');
   assert.equal(node('#mobileOptions').closest('[hidden],[inert]'), null);
-  await selectTab('game.advanced');
+  await selectGameSettingsTab('game.advanced');
   checkGroup('advancedOptions');
-  await selectTab('settings.replay');
+  await selectGameSettingsTab('settings.replay');
   checkGroup('fileOptions');
   await click('#fileOptions .options-group-head');
   checkGroup('fileOptions', false);

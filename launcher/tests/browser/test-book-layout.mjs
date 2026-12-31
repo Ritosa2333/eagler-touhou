@@ -220,7 +220,7 @@ try {
         a.bottom <= b.top || b.bottom <= a.top || a.right <= b.left || b.right <= a.left));
     }), width + 'px | rooms stay separate after clearing search');
     assert.ok(await lobby.$eval('#roomList', list => {
-      const line = list.querySelector(':scope > [role="separator"]')?.getBoundingClientRect();
+      const line = list.querySelector(':scope > li > hr')?.getBoundingClientRect();
       const bounds = list.getBoundingClientRect();
       return list.dataset.view === 'mixed' && line?.width === bounds.width && line.height > 0 &&
         [...list.querySelectorAll('.directory-block')].every(block => {

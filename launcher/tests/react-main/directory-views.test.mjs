@@ -409,7 +409,7 @@ test('Lobby opens ungrouped and separates player entry from spectator and locked
   const f = await fixture().live([locked, available, playing, full]);
   await mountLobby(f);
   const order = () => [...n('#roomList').children].map(block =>
-    block.getAttribute('role') === 'separator' ? '|' : n('.lobby-room-code', block).textContent);
+    block.querySelector(':scope > hr') ? '|' : n('.lobby-room-code', block).textContent);
   assert.equal(n('#roomList').dataset.view, 'mixed');
   assert.deepEqual(order(), ['#2222', '|', '#1111', '#3333', '#4444']);
   const original = n('[data-key="th06mp-4444"]');
@@ -425,7 +425,7 @@ test('Lobby opens ungrouped and separates player entry from spectator and locked
   await click('button[data-view="grouped"]');
   assert.equal(n('#roomList').dataset.view, 'grouped');
   assert.equal(all('#roomList > .directory-block').length, 1);
-  assert.equal(all('#roomList [role="separator"]').length, 0);
+  assert.equal(all('#roomList > li > hr').length, 0);
   await click('button[data-view="mixed"]');
   assert.deepEqual(order(), ['#2222', '#4444', '|', '#1111', '#3333']);
   await f.receive([locked, {...available, joinable:false}, playing, full]);

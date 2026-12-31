@@ -90,7 +90,8 @@
   .book-directory .lobby-list-surface {position: relative; min-width: 0; min-height: min(280px, 48dvh)}
   .lobby-room-list, .directory-block-rooms {list-style: none; margin: 0; padding: 0}
   .lobby-room-list:not([hidden]) {display: grid; row-gap: 24px; align-items: start}
-  .directory-divider {grid-column: 1 / -1; border-top: 1px solid var(--book-rule)}
+  .directory-divider {grid-column: 1 / -1}
+  .directory-divider > hr {margin: 0; border: 0; border-top: 1px solid var(--book-rule)}
   .directory-block {
     position: relative;
     min-width: 0;

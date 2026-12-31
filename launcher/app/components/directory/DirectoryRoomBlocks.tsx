@@ -132,6 +132,6 @@ export function DirectoryRoomBlocks({products, view, selection, counts, onBrowse
       </ul>
     </li>;
   });
-  if (divider) items.splice(divider, 0, <li key="availability" aria-hidden="true" className="directory-divider"/>);
+  if (divider) items.splice(divider, 0, <li key="availability" role="none" className="directory-divider"><hr/></li>);
   return items;
 }
