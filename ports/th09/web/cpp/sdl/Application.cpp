@@ -2624,6 +2624,7 @@ ReplayState replay_state() {
     result.hash = th09_network_hash();
     if (probe && probe->world && probe->session) {
         result.active = !result.finished && probe->session->phase == SessionPhase::match;
+        result.match_decided = result.active && probe->world->scene->decided_winner() >= 0;
         for (unsigned i = 0; i < result.scores.size(); ++i) result.scores[i] = probe->world->rules.scores[i].points;
     }
     return result;

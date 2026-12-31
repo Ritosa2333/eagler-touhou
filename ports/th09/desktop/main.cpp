@@ -86,7 +86,8 @@ int run_replay(const std::filesystem::path& path, bool uncapped, bool frame_time
     if (frame_times) samples.reserve(20000);
     auto state = replay_state();
     const auto frames = state.frames;
-    std::uint32_t ticks = 0, last_active = 0;
+    std::uint32_t ticks = 0;
+    bool deciding_frame = false;
     constexpr Uint64 period = 1'000'000'000 / 60;
     auto due = SDL_GetTicksNS();
     bool interrupted = false;
@@ -111,8 +112,12 @@ int run_replay(const std::filesystem::path& path, bool uncapped, bool frame_time
 #endif
         if (interrupted || !step_replay()) break;
         const auto work = SDL_GetTicksNS() - began;
+        const auto previous = state;
         state = replay_state();
-        if (!state.finished) last_active = state.cursor;
+        // A match upload ends on the hit that decides the winner. A longer
+        // recording must still play through to the normal results screen.
+        deciding_frame = !previous.match_decided && state.match_decided &&
+            previous.cursor + 1 == state.cursor && state.cursor == frames;
         ++ticks;
         if (frame_times) {
             Sample sample{state, work};
@@ -128,9 +133,9 @@ int run_replay(const std::filesystem::path& path, bool uncapped, bool frame_time
             samples.push_back(sample);
         }
     }
-    const bool complete = state.finished && frames && ticks == frames && !*error() && !interrupted;
+    const bool complete = (state.finished || deciding_frame) && frames && ticks == frames && !*error() && !interrupted;
     std::fprintf(stderr, "TH09_REPLAY_END ticks=%u frames=%u cursor=%u score0=%u score1=%u hash=%u complete=%d\n",
-        ticks, frames, last_active, state.scores[0], state.scores[1], state.hash, complete);
+        ticks, frames, state.cursor, state.scores[0], state.scores[1], state.hash, complete);
     if (!complete) std::fprintf(stderr, "Replay did not consume its complete input: %s\n", error());
     if (frame_times) {
         std::fputs("tick,stage,replay_frame,score0,score1,state_hash,work_ns,active_gameplay", stdout);

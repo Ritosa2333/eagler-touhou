@@ -13,7 +13,7 @@ namespace th09::desktop {
 struct ReplayState {
     std::uint32_t cursor = 0, frames = 0, stage = 0, hash = 0;
     std::array<std::uint32_t, 2> scores{};
-    bool finished = false, active = false;
+    bool finished = false, active = false, match_decided = false;
 };
 
 bool open_replay(const std::vector<std::uint8_t>& bytes);

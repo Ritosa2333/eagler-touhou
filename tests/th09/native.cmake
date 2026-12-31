@@ -18,6 +18,14 @@ if(EAGLER_BUILD_SDL_HOST)
                 "${TH09_TEST_DIR}/server/replay-player.test.mjs"
                 "${TH09_TEST_DIR}/server/replay-receipt.test.mjs")
 
+    add_executable(th09_replay_end_test desktop/main.cpp "${TH09_TEST_DIR}/replay-end.cpp")
+    target_include_directories(th09_replay_end_test PRIVATE desktop web)
+    target_link_libraries(th09_replay_end_test PRIVATE th09_runtime SDL3::SDL3)
+    eagler_configure_native_compiler(th09_replay_end_test)
+    add_test(NAME th09.replay-end
+        COMMAND "${TH09_TEST_NODE_EXECUTABLE}" "${TH09_TEST_DIR}/replay-end.mjs"
+                "$<TARGET_FILE:th09_replay_end_test>" ${CMAKE_CROSSCOMPILING_EMULATOR})
+
     add_executable(th09_texture_rollback_test
         "${TH09_TEST_DIR}/texture-rollback.cpp" web/cpp/sdl/GraphicsDevice.cpp)
     if(NOT TH09_LIBDATACHANNEL_SOURCE)
