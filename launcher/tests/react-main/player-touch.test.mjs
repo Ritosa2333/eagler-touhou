@@ -500,3 +500,22 @@ test('TH14 interrupted drag retires without a final confirmation release',()=>{
  const messages=keepTh14CancelCase('drag-cancel',f);
  assert.deepEqual(messages.map(m=>[m.command,m.type]),[['direct-touch','down'],['direct-touch','move'],['touch-cancel',undefined]]);
 });
+
+test.each(['pointercancel','lostpointercapture','touchcancel'])('TH11 %s cannot arm a second tap or release the drag', reason => {
+  const ios = reason === 'touchcancel', f = fixture({game: 'th11', ios});
+  const send = (type, id) => {
+    if (ios) f.iosEvent('directSurface', type, [{identifier: id, clientX: 130, clientY: 200}]);
+    else f.pointer('directSurface', type, {pointerId: id});
+  };
+  const down = ios ? 'touchstart' : 'pointerdown', up = ios ? 'touchend' : 'pointerup';
+  send(down, 1); send(down, 2); send(reason, 2); send(up, 2);
+  send(ios ? 'touchmove' : 'pointermove', 1);
+  send(down, 2); send(up, 2);
+  f.elements.frame.getBoundingClientRect = () => ({left: 30, top: 60, width: 550, height: 300});
+  env.window.dispatchEvent(new env.window.Event('resize'));
+  send(up, 1);
+  assert.deepEqual(f.sent.map(m => [m.type ?? m.command, m.id]), [
+    ['down', -1000000], ['down', -1000001], ['touch-cancel', -1000001],
+    ['move', -1000000], ['down', -1000002], ['up', -1000002], ['touch-cancel', undefined],
+  ]);
+});
