@@ -181,6 +181,7 @@ struct ApplicationState final : TitleScenePlatform, RunSceneServices, RunPausePl
     bool stage_start_run_transition();
     bool release_run_transition();
     bool begin_replay_run(const u8* data, size_t size, u32 stage_index);
+    bool begin_replay_run(ReplayFile file, u32 stage_index);
     bool begin_replay_stage(u32 stage_index, bool stage_transition = false);
     ReplayFrame replay_take_input();
     void release_run(bool preserve_hud = false, u32 preserve_prayer = 0);
@@ -190,20 +191,22 @@ struct ApplicationState final : TitleScenePlatform, RunSceneServices, RunPausePl
     bool adopt_staged_bank(i32 bank, const std::string& key);
     struct ReplayCatalogSlot {
         std::string name;
-        std::vector<u8> bytes;
-        std::shared_ptr<ReplayFile> decoded;
+        std::shared_ptr<const ReplayFile> decoded;
     };
     std::array<ReplayCatalogSlot, 75> replay_slots{};
     std::string replay_import_error_;
     std::function<bool()> native_replay_dialog;
+    std::shared_ptr<const ReplayFile> pending_replay;
     i32 pending_replay_file = -1, pending_replay_stage_slot = -1;
+    void clear_pending_replay();
     bool import_replay_bytes(const u8* data, size_t size, const std::string& name);
     i32 replay_count() const override;
+    std::shared_ptr<const ReplayFile> select_replay(i32 index) const override;
     const ReplayFile* replay_entry(i32 index) const override;
     std::string replay_filename(i32 index) const override;
     bool request_replay_file() override;
     std::string replay_import_error() const override;
-    bool start_replay(i32 file_index, i32 stage_index) override;
+    bool start_replay(i32 file_index, std::shared_ptr<const ReplayFile> file, i32 stage_index) override;
     bool clear_title_overlay() override;
     bool queue_title_music(i32 code, i32 value, const std::string&) override;
     bool clear_current_wave() override;

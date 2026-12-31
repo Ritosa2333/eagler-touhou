@@ -131,7 +131,7 @@ struct ReplayRun {
     bool start(ApplicationState& app, const Options& options) {
         if (!load_replay(app, options.replay)) return false;
         const i32 slot = app.title ? app.title->state.replay_import_hint : -1;
-        const auto* file = app.replay_entry(slot);
+        const auto file = app.select_replay(slot);
         if (!file) return false;
         recorded_score = file->score;
         story = file->practice_stage < 0 && file->rank < 4;
@@ -151,7 +151,7 @@ struct ReplayRun {
         }
         if (route.empty() || frames >= 1000000) return false;
         if (!options.frame_times.empty()) samples.reserve(frames + 1024);
-        return app.start_replay(slot, start);
+        return app.start_replay(slot, file, start);
     }
 
     bool update(const ApplicationState& app, const Options& options, u64 work, i32 previous_stage, u32 previous_cursor,

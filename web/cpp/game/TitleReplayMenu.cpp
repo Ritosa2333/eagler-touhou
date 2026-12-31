@@ -5,6 +5,7 @@
 #include <cstdio>
 #include <cstring>
 #include <ctime>
+#include <utility>
 
 namespace th13 {
 
@@ -89,8 +90,6 @@ bool TitleReplayMenu::spell_practice(const ReplayFile& file) {
     return file.top_header.size() > 0x0A && (file.top_header[0x0A] & 2) != 0;
 }
 
-const ReplayFile* TitleReplayMenu::selected_file() const { return replay_host.replay_entry(selected_index); }
-
 const ReplayStage* TitleReplayMenu::stage_block(const ReplayFile& file, i32 number) const {
     for (const ReplayStage& stage : file.stages)
         if (stage.number == u16(number)) return &stage;
@@ -150,7 +149,7 @@ bool TitleReplayMenu::confirm_file() {
         if (!replay_host.request_replay_file()) return true;
         return sound(7);
     }
-    const ReplayFile* file = replay_host.replay_entry(selected_index);
+    auto file = replay_host.select_replay(selected_index);
     if (!file) return true;
     if (!sound(7)) return false;
     state.menu.push();
@@ -164,9 +163,11 @@ bool TitleReplayMenu::confirm_file() {
         selected_stage_row = 0;
         if (!sound(50)) return false;
         state.change_substate(3);
-        return true;
+    } else {
+        if (!file_row_text(selected_index, file.get(), selected_header)) return false;
+        state.change_substate(4);
     }
-    state.change_substate(4);
+    selected_file = std::move(file);
     return true;
 }
 
@@ -213,6 +214,7 @@ bool TitleReplayMenu::update(u32 pressed, u32 repeated) {
             }
             if (pressed & 0x102) {
                 if (!sound(9)) return false;
+                selected_file.reset();
                 state.menu.pop();
                 state.menu.count = kRowsPerPage;
                 state.change_substate(2);
@@ -230,13 +232,13 @@ bool TitleReplayMenu::update(u32 pressed, u32 repeated) {
             if (!start_launch_prayer()) return false;
         }
         if (!launch_queued && state.age.current > 31) {
-            const ReplayFile* file = selected_file();
+            auto file = std::move(selected_file);
             if (!file) return fail("Replay launch: selected entry unavailable");
             const i32 chain = stage_chain_index(*file);
             if (chain < 0)
                 return fail("Replay launch: stage block missing for row " + std::to_string(selected_stage_row + 1));
             state.replay_index = selected_index;
-            if (!replay_host.start_replay(selected_index, chain))
+            if (!replay_host.start_replay(selected_index, std::move(file), chain))
                 return fail("Replay launch: host rejected start request");
             launch_queued = true;
             stop_launch_prayer();
@@ -262,10 +264,9 @@ bool TitleReplayMenu::update(u32 pressed, u32 repeated) {
     return true;
 }
 
-bool TitleReplayMenu::file_row_text(i32 index, std::string& out) {
+bool TitleReplayMenu::file_row_text(i32 index, const ReplayFile* file, std::string& out) {
     const i32 slots = replay_host.replay_count();
     const i32 page_index = index / kRowsPerPage;
-    const ReplayFile* file = replay_host.replay_entry(index);
     if (index == slots - 1) {
         const std::string reason = replay_host.replay_import_error();
         out = reason.empty() ? "Import " + kEmptyListSuffix : "Import  " + reason;
@@ -338,20 +339,18 @@ bool TitleReplayMenu::draw_texts(HudDrawServices& host) {
             const i32 index = page.cursor * kRowsPerPage + r;
             if (index >= replay_host.replay_count()) break;
             std::string text;
-            if (!file_row_text(index, text)) return false;
+            if (!file_row_text(index, replay_host.select_replay(index).get(), text)) return false;
             const u32 color = r == state.menu.cursor ? kColorSelected : kColorUnselected;
             if (!put(58, 80 + 15 * r, color, text)) return false;
         }
         return true;
     }
-    const ReplayFile* file = selected_file();
+    const auto* file = selected_file.get();
     if (file) {
         float header_y = 80;
         if (state.age.current < 10)
             header_y = 80 + float(selected_index % kRowsPerPage) * 15 * (10 - state.age.fractional) / 10;
-        std::string text;
-        if (!file_row_text(selected_index, text)) return false;
-        if (!put(58, header_y, kColorHeader, text)) return false;
+        if (!put(58, header_y, kColorHeader, selected_header)) return false;
     }
     if (state.age.current > 9 && file) {
         for (i32 k = 0; k < kStageRows; k++) {

@@ -405,7 +405,7 @@ std::string replay_save_slot_row(i32 slot, const ReplayFile* file, bool compact)
 }
 
 std::string TitleResultEntry::slot_row_text(i32 index) const {
-    return replay_save_slot_row(index + 1, host.replay_entry(index), false);
+    return replay_save_slot_row(index + 1, host.select_replay(index).get(), false);
 }
 
 bool TitleResultEntry::draw_slot_list(HudDrawServices& draw) {
