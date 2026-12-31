@@ -19,6 +19,9 @@ void ArchiveEnvironment::release_bytes(void* bytes){std::free(bytes);}
 void* ArchiveEnvironment::create_stream(bool){auto* stream=static_cast<Stream*>(std::malloc(sizeof(Stream)));if(stream)stream->handle=0xffffffff;return stream;}
 bool ArchiveEnvironment::open_stream(void* object,const char* name,const char*){auto& stream=*static_cast<Stream*>(object);if(stream.handle!=0xffffffff)host.close(stream.handle);stream.handle=host.open(name,false);return stream.handle!=0xffffffff;}
 u32 ArchiveEnvironment::stream_length(void* object){return host.size(static_cast<Stream*>(object)->handle);}
+#ifdef TH10_NATIVE_ROOM
+u32 ArchiveEnvironment::position(void* object) const{return host.seek(static_cast<Stream*>(object)->handle,0,1);}
+#endif
 void ArchiveEnvironment::destroy_stream(void* object){auto* stream=static_cast<Stream*>(object);if(stream->handle!=0xffffffff)host.close(stream->handle);std::free(stream);}
 bool ArchiveEnvironment::seek(void* object,u32 offset){return host.seek(static_cast<Stream*>(object)->handle,static_cast<i32>(offset),0)!=0xffffffff;}
 u32 ArchiveEnvironment::read(void* object,u8* output,u32 length){return host.read(static_cast<Stream*>(object)->handle,output,length);}
