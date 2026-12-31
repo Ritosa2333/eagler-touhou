@@ -11,7 +11,7 @@ const lan = {
 
 // Exercise the entire inline Runtime using its normal configure/launch inbox.
 function runtimeShell(game, {coarse = false} = {}) {
-  const {window, location, parent, send} = hostedRuntime(game);
+  const {window, location, parent, send, events} = hostedRuntime(game);
   location.searchParams.set('hosted', '1');
   const canvas = Object.assign(new EventTarget(), {
     focus() {},
@@ -20,7 +20,8 @@ function runtimeShell(game, {coarse = false} = {}) {
     toBlob: done => done(new Blob([Uint8Array.of(0)])),
   });
   const context = {
-    URL, URLSearchParams, console, location, parent, fetch, setTimeout, clearTimeout,
+    URL, URLSearchParams, console, location, parent, fetch, performance, setTimeout, clearTimeout,
+    setInterval: () => 1, clearInterval() {},
     Blob, Image: class {async decode() {}}, navigator: {}, innerWidth: 800, innerHeight: 600,
     matchMedia: () => ({matches: coarse}),
     addEventListener: window.addEventListener.bind(window),
@@ -40,7 +41,7 @@ function runtimeShell(game, {coarse = false} = {}) {
     send('configure', {music: 'none', resources: [], sharedResources: [], options}, expected);
   const dispatch = data => window.dispatchEvent(Object.assign(new Event('message'),
     {source: parent, origin: location.origin, data}));
-  return {context, window, Module, send, configure, dispatch};
+  return {context, window, Module, send, configure, dispatch, events};
 }
 
 async function keyboard(game) {

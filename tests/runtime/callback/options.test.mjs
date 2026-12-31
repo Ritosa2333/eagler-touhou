@@ -3,6 +3,7 @@ import {readFileSync} from 'node:fs';
 import {resolve} from 'node:path';
 import {test} from 'node:test';
 import {runInNewContext} from 'node:vm';
+import {runtimeShell, lan} from '../../input/runtime-shell.cjs';
 
 for (const game of ['th06', 'th07']) {
   test(`${game} enables reliable repair for LAN players and respects explicit overrides`, async () => {
@@ -30,5 +31,46 @@ for (const game of ['th06', 'th07']) {
     assert.equal(await repair({...lan, replayViewer: true}), false);
     assert.equal(await repair({...lan, netplayReliableInputRepair: false}), false);
     await assert.rejects(repair({...lan, netplayReliableInputRepair: 'false'}), /invalid/i);
+  });
+
+  test(`${game} reports input waits only on transitions in the current player launch`, async () => {
+    const {context, window, Module, configure, send, events} = runtimeShell(game);
+    await configure(lan);
+    const waits = () => events.filter(row => row.event === 'runtime-info' && 'netplayInputWaiting' in row)
+      .map(row => [row.launchSerial, row.netplayInputWaiting]);
+    Module.eaglerInputWaiting(true);
+    await send('launch', {launchSerial: 11});
+    Module.eaglerInputWaiting(false);
+    Module.eaglerInputWaiting(true);
+    Module.eaglerInputWaiting(true);
+    Module.eaglerInputWaiting(false);
+    Module.eaglerInputWaiting(true);
+    window.dispatchEvent(new Event('pagehide'));
+    assert.deepEqual(waits(), [[11, true], [11, false], [11, true], [11, false]]);
+
+    Module._eagler_room_return = () => Module.eaglerInputWaiting(false);
+    Module._eagler_room_preview_ready = () => true;
+    Module._eagler_room_preview_report_launch_frame = () => {};
+    await send('return-room');
+    Module.eaglerInputWaiting(true);
+    await send('launch', {launchSerial: 12});
+    context.__eaglerPeerTransport = {disconnected: false, isRecovering: () => true};
+    Module.eaglerInputWaiting(true);
+    assert.deepEqual(waits().slice(4), [[12, true]]);
+    context.__eaglerPeerTransport.disconnected = true;
+    Module.eaglerInputWaiting(true);
+    Module.eaglerInputWaiting(true);
+    assert.deepEqual(waits().slice(4), [[12, true], [12, false]]);
+    await send('return-room');
+  });
+
+  test(`${game} never offers a team exit in solo, spectator or replay mode`, async () => {
+    for (const options of [{}, {...lan, netplaySpectator: true}, {...lan, replayViewer: true}]) {
+      const {Module, configure, send, events} = runtimeShell(game);
+      await configure(options);
+      await send('launch', {launchSerial: 13});
+      Module.eaglerInputWaiting(true);
+      assert.ok(!events.some(row => 'netplayInputWaiting' in row));
+    }
   });
 }
