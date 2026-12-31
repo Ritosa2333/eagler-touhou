@@ -264,7 +264,11 @@ struct NativeLobby::State {
             *run > std::numeric_limits<std::uint32_t>::max()) return false;
         if (type != "state" && (serial == message.end() || !serial->is_number_unsigned() || *serial != *run))
             return false;
-        return !current.contains("startSerial") || *run >= current["startSerial"];
+        if (!current.contains("startSerial") || *run > current["startSerial"]) return true;
+        // Returning to the lobby closes this serial. Only a new allocation
+        // may leave it, while same-serial seat and settings updates continue.
+        return *run == current["startSerial"] &&
+            (current.value("phase",std::string{}) != "lobby" || incoming->value("phase",std::string{}) == "lobby");
     }
 
     void read(const Socket& socket, bool lobby) {

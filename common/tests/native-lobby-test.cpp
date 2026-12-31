@@ -177,6 +177,16 @@ void verifyRoomHandoff(bool scoped) {
         update("running",9,false);
         update("starting",10,true);
         update("lobby",10,false);
+        adopted->send(Json{{"type","start"},{"serial",10},{"room",roomSnapshot(scoped,"starting",10)}}.dump());
+        adopted->send(Json{{"type","state"},{"room",roomSnapshot(scoped,"running",10)}}.dump());
+        adopted->send(Json{{"type","chat-status"},{"registered",true}}.dump());
+        wait([&] {
+            result = game->TakeSnapshot();
+            return result.is_object() && result.value("registered",false);
+        },"missing chat status after returning");
+        if (result["room"]["phase"] != "lobby" || result.contains("start") || starts != 1)
+            throw std::runtime_error("late start revived a completed game");
+        update("starting",11,true);
         adopted->close();
         wait([&] { return closed == 1; },"game did not learn its room connection closed");
     }
