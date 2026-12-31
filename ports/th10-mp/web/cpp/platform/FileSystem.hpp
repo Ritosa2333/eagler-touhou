@@ -28,6 +28,9 @@ struct ArchiveEnvironment final : ArchiveLifecycleEnvironment {
     void* create_stream(bool memory) override;
     bool open_stream(void* stream,const char* name,const char* mode) override;
     u32 stream_length(void* stream) override;
+#ifdef TH10_NATIVE_ROOM
+    u32 position(void* stream) const;
+#endif
     void destroy_stream(void* stream) override;
     bool seek(void* stream,u32 offset) override;
     u32 read(void* stream,u8* output,u32 length) override;
