@@ -31,9 +31,19 @@ export function updateKeyboardOwners(owners, event, bit, down) {
   return released.length > 0;
 }
 
+function keyboardEditor(raw) {
+  return !!raw.launcherOwnsFocus||!!raw.target?.closest?.('input,textarea,select,[contenteditable="true"]');
+}
+
+// Hardware direction keys can carry the IME composition flag over the game.
+export function acceptsPhysicalKeyDown(raw,editing=keyboardEditor(raw)) {
+  const code=raw.code&&raw.code!=='Unidentified'?raw.code:raw.key;
+  return !editing&&(!raw.isComposing||/^Arrow(?:Up|Down|Left|Right)$/.test(code));
+}
+
 // The Launcher owns remapping. Runtime adapters synchronously consume the
 // resulting canonical key transitions before their next simulation sample.
-export function createKeyboardInputBridge({target=globalThis,protocol,game,epoch,origin,ready,dispatch,reset,localProfile,profile=()=> 'standard'}) {
+export function createKeyboardInputBridge({target=globalThis,protocol,game,epoch,origin,ready,dispatch,reset,onMappingChange=()=>{},localProfile,profile=()=> 'standard'}) {
   const schema='eagler-touhou/keyboard-input/1',held=new Set();
   function gamepadMapper(){
     const value=target.__eaglerGamepadMapping;
@@ -46,33 +56,43 @@ export function createKeyboardInputBridge({target=globalThis,protocol,game,epoch
       if(!ready()){owner.clear();return 0;}
       const bits=owner.sample(seat);return Number.isInteger(bits)&&bits>=-1&&bits<=4095?bits:0;
     }});
+  let keyboardOwner=null;
   function mapper() {
     const value=target.__eaglerKeyboardMapping;
-    return value&&value.schema===schema&&value.protocol===protocol&&value.game===game&&
+    const next=value&&value.schema===schema&&value.protocol===protocol&&value.game===game&&
       value.epoch===epoch&&value.origin===origin&&typeof value.map==='function'&&typeof value.clear==='function'&&typeof value.supports==='function'?value:null;
+    if(next!==keyboardOwner){
+      const previous=keyboardOwner;keyboardOwner=next;
+      // An UP can arrive after the owner that accepted its DOWN was replaced.
+      // Retire that owner before interpreting the event with the new mapping.
+      try{if(previous)apply(previous.clear());}
+      finally{held.clear();onMappingChange();}
+    }
+    return next;
   }
-  function apply(events) {
+  // Clearing a mapper or retiring a profile generates synthetic releases.
+  function apply(events,source='reset') {
     if(!Array.isArray(events)||events.some(e=>!e||typeof e.code!=='string'||!e.code||typeof e.down!=='boolean'||typeof e.key!=='string'||!Number.isInteger(e.keyCode)||!Number.isInteger(e.location)))
       throw Error('Invalid canonical keyboard transitions');
-    for(const event of events){if(event.down)held.add(event.code);else held.delete(event.code);dispatch(event,event.down);}
+    for(const event of events){if(event.down)held.add(event.code);else held.delete(event.code);dispatch(event,event.down,source);}
   }
   let lastProfile;
   function currentProfile(){const next=profile();if(lastProfile!==undefined&&lastProfile!==next){const owner=mapper();if(owner)apply(owner.clear());gamepadMapper()?.clear();}lastProfile=next;return next;}
   function event(raw,down,source='physical') {
     const owner=mapper();if(!owner||!ready())return false;
-    const editing=!!raw.launcherOwnsFocus||!!raw.target?.closest?.('input,textarea,select,[contenteditable="true"]');
-    if(source==='physical'&&down&&(raw.isComposing||editing))return false;
+    const editing=keyboardEditor(raw);
+    if(source==='physical'&&down&&!acceptsPhysicalKeyDown(raw,editing))return false;
     const events=owner.map({code:String(raw.code||''),key:String(raw.key||''),keyCode:Number(raw.keyCode)||0,
       location:Number(raw.location)||0,repeat:!!raw.repeat,altKey:!!raw.altKey,metaKey:!!raw.metaKey,ctrlKey:!!raw.ctrlKey,
       launcherOwnsFocus:editing},!!down,source,currentProfile());
     if(events===null)return false;
-    apply(events);return true;
+    apply(events,source==='physical'?'physical':'virtual');return true;
   }
   const bridge=Object.freeze({schema,protocol,game,epoch,origin,event,
     profile:currentProfile,
     sampleLocal(seat){const mode=currentProfile(),owner=mapper();if(!localProfile||mode!==localProfile||typeof owner?.sampleLocal!=='function')return -1;
       if(!ready()){apply(owner.clear());return 0;}const bits=owner.sampleLocal(seat);return Number.isInteger(bits)&&bits>=-1&&bits<=4095?bits:0;},
-    active:()=>!!mapper(),keyDown:code=>held.has(code),
+    active:()=>!!mapper(),keyDown:code=>{mapper();return held.has(code);},
     // SDL uses USB HID scancodes. Keep physical-only THPrac helpers on the
     // same canonical keyboard without sampling or consuming gameplay pulses.
     scancodeState(scan){
@@ -145,21 +165,38 @@ export function runtimeKeyboardCode(event){
   return value;
 }
 
+// send(code, down, source) reports the transition that changed the merged
+// state. Its source is 'physical', 'virtual' or 'reset' for a forced release.
 export function createBrowserKeyboard({send,accept=()=>true,onClear=()=>{},hostContext}){
   const sources=new Map(),published=new Set();
   let generation=0;
-  function publish(){
+  function publish(inputSource='reset'){
     const next=new Set([...sources.values()].flatMap(owners=>[...owners.values()].map(owner=>owner.output)));
-    for(const code of published)if(!next.has(code))send(code,false);
-    for(const code of next)if(!published.has(code))send(code,true);
+    for(const code of published)if(!next.has(code))send(code,false,inputSource);
+    for(const code of next)if(!published.has(code))send(code,true,inputSource);
     published.clear();for(const code of next)published.add(code);
   }
   let input;
   const keyboard={
     get generation(){return generation;},
+    mapped(){return input?.active()===true;},
     mapNative(event,down){return input?.event(event,down)??false;},
-    event(event,down,source='native'){
-      if(source==='hosted'&&input?.event(event,down,event.inputSource==='physical'?'physical':'virtual'))return true;
+    // Use after mapNative declines. A bound mapper owns its rejections.
+    // An UP must still retire a key held before focus or modifiers changed.
+    rawNative(event,down){
+      if(keyboard.mapped())return false;
+      if(down&&(event.altKey||event.metaKey||event.target?.isContentEditable||!acceptsPhysicalKeyDown(event)))return false;
+      return keyboard.event(event,down);
+    },
+    // A single mapped owner can merge physical keys and virtual controls.
+    event(event,down,source='native',inputSource=source==='native'?'physical':'virtual'){
+      // A bound Launcher mapper owns both acceptance and rejection. Falling
+      // through after a rejected DOWN installs a second, raw owner whose UP
+      // will instead be consumed by the mapper and never release that key.
+      if(source==='hosted'){
+        inputSource=event.inputSource==='physical'?'physical':'virtual';
+        if(input?.active())return input.event(event,down,inputSource);
+      }
       const code=runtimeKeyboardCode(event);if(!code||!accept(code))return false;
       let owners=sources.get(source);if(!owners){owners=new Map();sources.set(source,owners);}
       // Match releases using the actual event evidence, never the synthesized
@@ -170,7 +207,7 @@ export function createBrowserKeyboard({send,accept=()=>true,onClear=()=>{},hostC
       const family=Object.hasOwn(aliases,code)?aliases[code]:code;
       if(!updateKeyboardOwners(owners,evidence,family,!!down))return false;
       for(const owner of owners.values())if(!owner.output)owner.output=code;
-      publish();return true;
+      publish(inputSource);return true;
     },
     clear(){
       input?.clear();
@@ -178,6 +215,7 @@ export function createBrowserKeyboard({send,accept=()=>true,onClear=()=>{},hostC
     }
   };
   if(hostContext)input=createKeyboardInputBridge({...hostContext,
-    dispatch:(event,down)=>keyboard.event(event,down,'mapped'),reset:()=>hostContext.reset?hostContext.reset():keyboard.clear()});
+    onMappingChange(){++generation;sources.clear();publish();onClear();},
+    dispatch:(event,down,inputSource)=>keyboard.event(event,down,'mapped',inputSource),reset:()=>hostContext.reset?hostContext.reset():keyboard.clear()});
   return keyboard;
 }
