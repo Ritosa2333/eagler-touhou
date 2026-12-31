@@ -451,7 +451,11 @@ bool event(const SDL_Event& event){
         selected_room=event.drop.data;
         return true;
     }
-    return eagler::input::Keyboard().RoomShortcut(event,managed,room_frame,command);
+    SDL_Scancode shortcut=SDL_SCANCODE_UNKNOWN;
+    if(!eagler::input::Keyboard().RoomShortcut(event,managed,room_frame,shortcut))return false;
+    if(shortcut==SDL_SCANCODE_F9&&managed&&eagler::overlay::RequestRoomReturnIfWaiting())return true;
+    if(shortcut!=SDL_SCANCODE_UNKNOWN)command=shortcut;
+    return true;
 }
 }
 
