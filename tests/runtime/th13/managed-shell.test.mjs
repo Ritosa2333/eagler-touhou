@@ -31,6 +31,23 @@ for (const {variant, entry} of variants) {
     }
   });
 
+  check('failed startup redraw reports its cause and never starts the loop', async t => {
+    for (const reason of ['WebGL context lost', '']) {
+      let starts = 0;
+      const {send, events} = await loadRuntime(t, {variant, core: {
+        HEAPU8: new TextEncoder().encode('\0' + reason + '\0'),
+        _th13_error: () => 1,
+        _th13_draw_startup: () => 0,
+        _th13_loop_start: () => ++starts,
+      }});
+      await send('configure', {music: 'none'});
+      const result = await send('launch', {}, false);
+      assert.equal(result.error, 'Error: ' + (reason || 'Startup animation draw failed'));
+      assert.equal(starts, 0);
+      assert.ok(!events.some(({event}) => event === 'runtime-info' || event === 'first-frame'));
+    }
+  });
+
   async function start(t, options = {}, extra = {}) {
     const calls = [];
     const core = Object.fromEntries(['touch_options', 'touch_controls', 'touch_cancel', 'touch'].map(key => {

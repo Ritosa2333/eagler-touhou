@@ -431,7 +431,14 @@ async function command(m) {
         await new Promise(requestAnimationFrame);
         if (!core._th13_initialize()) throw Error(err());
         apply();
-        await finishStartupAnimation(startupImageAt, frames => core._th13_draw_startup(frames));
+        await finishStartupAnimation(startupImageAt, frames => {
+          const ok = core._th13_draw_startup(frames);
+          if (!ok) {
+            const reason = err();
+            if (reason) throw Error(reason);
+          }
+          return ok;
+        });
         performance.mark('eagler-startup-menu-ready');
         launched = true;
         apply();
