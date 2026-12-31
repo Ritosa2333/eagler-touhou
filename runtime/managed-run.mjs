@@ -243,7 +243,9 @@ export async function launchManagedRun({room,view,build,signal,openPeer,createTi
     }
     function offer(){if(!offered){offered=true;match.announceStart();}}
     const createMatch=room.rules.mode==='same-stage-coop'?createCoopMatch:createPlayerMatch;
-    match=await createMatch({createTimeline,rules:room.rules,localPlayer:room.seat,allowedMask:heldMask,signal:live,
+    // The launcher owns this run until an explicit return, cancellation or transport failure.
+    // A slow peer can still complete an in-flight pause or result on the same timeline.
+    match=await createMatch({createTimeline,rules:room.rules,localPlayer:room.seat,allowedMask:heldMask,signal:live,waitForPeers:cooperative,
       onConfirmed(rules,_row,effects){
         if(!sounds)return;
         if(audioEpoch!==rules.epoch){
