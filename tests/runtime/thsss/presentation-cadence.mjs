@@ -73,14 +73,17 @@ for (const hz of [60, 75, 90, 120, 144, 165, 240]) {
 // when the next callback arrives at exactly the same time.
 for (const unlocked of [false, true]) {
   const slow = await start(unlocked);
-  for (const delta of [1000 / 30, 1000]) {
+  for (const delta of [1000 / 30, 100, 1000]) {
+    const before = slow.logic;
     const previous = slow.draws.length;
     slow.advance(delta);
     assert.equal(slow.draws.length, previous + 1);
-    const afterDelay = slow.logic;
+    assert.equal(slow.logic, before + 1);
     slow.advance(0);
-    assert.equal(slow.logic, afterDelay);
+    assert.equal(slow.logic, before + 1);
     assert.equal(slow.draws.length, previous + 1 + Number(unlocked));
+    slow.advance(1000 / 60);
+    assert.equal(slow.logic, before + 2);
   }
   slow.stop();
 }

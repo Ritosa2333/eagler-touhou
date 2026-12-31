@@ -111,6 +111,7 @@ try {
     "host/storage/setting-ini.mjs": await text(resolve(wwwroot, "host/storage/setting-ini.mjs")),
     "host/practice/practice-state.mjs": await text(resolve(wwwroot, "host/practice/practice-state.mjs")),
     "host/practice/practice-panel.mjs": await text(resolve(wwwroot, "host/practice/practice-panel.mjs")),
+    "host/presentation/ordinary-frame.mjs": await text(resolve(repo, "../../common/browser/ordinary-frame.mjs")),
     "host/presentation/frame-step.mjs": await text(resolve(wwwroot, "host/presentation/frame-step.mjs")),
     "host/replay/playback.mjs": await text(resolve(wwwroot, "host/replay/playback.mjs")),
     "host/replay/describe.mjs": await text(resolve(wwwroot, "host/replay/describe.mjs")),
