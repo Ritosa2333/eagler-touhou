@@ -330,6 +330,7 @@ export const PRODUCT_GAMES = Object.freeze({
             loadouts: TH06_MULTIPLAYER_LOADOUTS,
             peerTransportGlobal: "__th06PeerTransport",
             waitOnInputLoss: true,
+            launcherInputWait: true,
             spectator: true,
             titleRoomEntry: false,
         }),
@@ -382,6 +383,7 @@ export const PRODUCT_GAMES = Object.freeze({
             loadouts: TH07_MULTIPLAYER_LOADOUTS,
             peerTransportGlobal: "__th07PeerTransport",
             waitOnInputLoss: true,
+            launcherInputWait: true,
             spectator: true,
             titleRoomEntry: false,
         }),
@@ -714,6 +716,7 @@ export const PRODUCT_GAMES = Object.freeze({
         multiplayer: Object.freeze({
             spectatorStage: Object.freeze({marker: "H", schema: 1, abi: 2, maxFrames: 216000}),
             titleKey: 'game.title.th128mp', gameplay: 'cooperative',
+            launcherInputWait: true,
             playerCounts: Object.freeze([2, 3]), difficulties: STANDARD_MULTIPLAYER_DIFFICULTIES,
             loadouts: Object.freeze([Object.freeze({labelKey: 'multiplayer.loadout.cirno', glyph: '⑨', character: 0, shot: 0})]),
             peerTransportGlobal: '__th128PeerTransport', pauseMenu:'runtime', freezeMotivation:true, randomPalette:true, relaySourceEnvelope: true, spectator: true, titleRoomEntry: false,

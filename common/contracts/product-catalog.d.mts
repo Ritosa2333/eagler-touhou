@@ -208,7 +208,7 @@ export declare const PRODUCT_GAMES: Readonly<{
                 character: 1;
                 shot: 1;
             }>)[];
-            peerTransportGlobal: "__th06PeerTransport"; waitOnInputLoss: true;
+            peerTransportGlobal: "__th06PeerTransport"; waitOnInputLoss: true; launcherInputWait: true;
             spectator: true;
             titleRoomEntry: false;
         }>;
@@ -307,7 +307,7 @@ export declare const PRODUCT_GAMES: Readonly<{
                 character: 2;
                 shot: 1;
             }>)[];
-            peerTransportGlobal: "__th07PeerTransport"; waitOnInputLoss: true;
+            peerTransportGlobal: "__th07PeerTransport"; waitOnInputLoss: true; launcherInputWait: true;
             spectator: true;
             titleRoomEntry: false;
         }>;
@@ -832,7 +832,7 @@ export declare const PRODUCT_GAMES: Readonly<{
         runtime: "./runtime/th128/th128.html"; runtimeFileLayout: "directory"; runtimeFileTree: true; runtimeAssets: readonly string[];
         multiplayerRuntime: "./runtime/th128/multiplayer/th128.html";
         multiplayerRuntimeAssets: readonly string[];
-        multiplayer: Readonly<MultiplayerProductConfig & {gameplay: "cooperative"; titleRoomEntry: false; spectator: true; challengeMode: true}>;
+        multiplayer: Readonly<MultiplayerProductConfig & {gameplay: "cooperative"; titleRoomEntry: false; spectator: true; challengeMode: true; launcherInputWait: true}>;
         requiredShared: readonly string[]; dataProvider: "retail-memory"; runtimeResourceTransport: "resources";
         package: Readonly<{dataFileId: "game-data"; dataTarget: "/th128.dat"; musicSourceDirectories: Readonly<{ogg: "music/ogg"}>; musicMounts: Readonly<{ogg: "/music"}>}>;
         musicCapabilities: Readonly<{midi: false}>;
@@ -1252,6 +1252,8 @@ export interface MultiplayerProductConfig {
     pauseMenu?: 'launcher' | 'runtime';
     nativeUdp?: boolean;
     waitOnInputLoss?: boolean;
+    /** The game reports a stall and the launcher owns the team-exit prompt. */
+    launcherInputWait?: boolean;
     nativeProtocols?: Readonly<Record<number, string>>;
     manualRouteConfirmation?: boolean;
     nativeTag?: string;

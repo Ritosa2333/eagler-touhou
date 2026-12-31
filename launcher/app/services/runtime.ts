@@ -781,15 +781,19 @@ export function createRuntimeService(options: RuntimeServiceOptions) {
       return;
     }
     if (message.event === 'thprac-session') return;
+    const inputWait = message.event === 'runtime-info' && message.netplayInputWaiting !== undefined;
+    if (inputWait &&
+        (typeof message.netplayInputWaiting !== 'boolean' || message.launchSerial === undefined ||
+          !roomReturnContext || roomReturnContext.spectator)) return;
     // A retained document can play several runs. Untagged exits retire the
     // document itself, while older games may report a match without a serial.
     if (message.event === 'runtime-info' && runtimeMatch(message) &&
         (!launchRequested || snapshot.matchLaunchSerial && message.launchSerial === undefined)) return;
     if ((message.event === 'room-menu' ||
         (message.event === 'runtime-info' || message.event === 'exit') && message.launchSerial !== undefined) &&
-        (!launchRequested || !snapshot.roomReturnSupported || message.launchSerial !== roomLaunchSerial)) return;
+        (!launchRequested || !snapshot.roomReturnSupported && !inputWait || message.launchSerial !== roomLaunchSerial)) return;
     if (message.event === 'first-frame' && (!launchRequested || snapshot.firstFrame ||
-        snapshot.roomReturnSupported && message.launchSerial !== roomLaunchSerial)) return;
+        (snapshot.roomReturnSupported || roomReturnContext) && message.launchSerial !== roomLaunchSerial)) return;
     const eventContext = Object.freeze({epoch: token.id, fileOnly: snapshot.fileOnly});
     if (message.event === 'ready' && !snapshot.ready) {
       let runtime: RuntimeWindow;
@@ -1581,8 +1585,9 @@ export function createRuntimeService(options: RuntimeServiceOptions) {
     if (response.presented !== true) throw new Error('Native room menu did not present');
     await completeRoomReturn(token);
   }
-  async function launch({awaitFirstFrame = false, waitForRoomPath}: {
+  async function launch({awaitFirstFrame = false, waitForRoomPath, waitOnInputLoss}: {
     awaitFirstFrame?: boolean;
+    waitOnInputLoss?: boolean;
     waitForRoomPath?(current: () => boolean): Promise<void>;
   } = {}): Promise<RuntimeSnapshot> {
     if (frame.isConnected === false) { disposeDetachedFrame(); throw new RuntimeSessionSupersededError(); }
@@ -1597,11 +1602,15 @@ export function createRuntimeService(options: RuntimeServiceOptions) {
     const waitingForReplay = plan.game === 'th12' && plan.runtimeVariant === 'multiplayer' &&
       plan.configure.options?.replayViewer === true && !plan.configure.options?.replayPath;
     launchRequested = true;
-    if (snapshot.roomReturnSupported) roomLaunchSerial++;
-    const serial = roomLaunchSerial;
     const roomOptions = plan.configure.options;
+    // A mixed PC-98 run owns a launch serial even though its preview cannot
+    // be reused. A serial does not grant support for the return-room command.
+    const tagged = snapshot.roomReturnSupported ||
+      waitOnInputLoss && snapshot.roomPreviewSupported && networked && !!roomOptions?.netplayUrl;
+    if (tagged) roomLaunchSerial++;
+    const serial = roomLaunchSerial;
     if (networked && isCompetition(plan.game)) bindReplayOwner(token, roomOptions?.netplayUrl);
-    roomReturnContext = snapshot.roomReturnSupported && networked && roomOptions?.netplayUrl
+    roomReturnContext = tagged && networked && roomOptions?.netplayUrl
       ? Object.freeze({epoch: token.id, launchSerial: serial, netplayUrl: roomOptions.netplayUrl,
         player: Number(roomOptions.netplayPlayer), spectator: roomOptions.netplaySpectator === true}) : null;
     const display = runtimeIdentity(token).runtime;
@@ -1623,9 +1632,12 @@ export function createRuntimeService(options: RuntimeServiceOptions) {
     else armFirstFrameWatchdog(token, resourceWait ?? (directory ? 122_000 : 12_000));
     try {
       assertSoloWriter();
-      await send('launch', snapshot.roomReturnSupported ? {launchSerial:roomLaunchSerial} : {}, options.timeouts?.launch ?? resourceWait ?? (directory ? 120_000 : 15_000));
+      await send('launch', tagged ? {
+        launchSerial:roomLaunchSerial,
+        ...(waitOnInputLoss && roomReturnContext && !roomReturnContext.spectator ? {netplayWaitOnInputLoss:true} : {}),
+      } : {}, options.timeouts?.launch ?? resourceWait ?? (directory ? 120_000 : 15_000));
       assertCurrent(token); assertSoloWriter();
-      if (snapshot.roomReturnSupported && (serial !== roomLaunchSerial || !launchRequested)) throw new RuntimeSessionSupersededError();
+      if (tagged && (serial !== roomLaunchSerial || !launchRequested)) throw new RuntimeSessionSupersededError();
       if (directory && !networked && !waitingForReplay && !snapshot.firstFrame) armFirstFrameWatchdog(token, 12_000);
       update({ launched: true, roomPreview: false, phase: 'running' });
       const pendingUpdate = codeUpdate;
@@ -1971,8 +1983,12 @@ export function createRuntimeService(options: RuntimeServiceOptions) {
           const confirmed = await runCloseStep(signal => confirmFinishedGame(token, signal));
           if (!confirmed || !sessions.isCurrent(token)) return false;
         }
+        // A preview-only room reports its return after the document has
+        // actually retired. Cancelling a failed save must keep the seat live.
+        const retired = !snapshot.roomReturnSupported && snapshot.launched && roomReturnContext;
         const cleared = reset();
         if (cleared && (retiringWriter || beforeReset || options.onFrameRetired)) await waitForBlankFrame();
+        if (cleared && retired) for (const listener of roomReturnListeners) listener(retired);
         if (cleared) options.onFrameRetired?.();
         return cleared;
       }
@@ -2115,6 +2131,7 @@ export function createRuntimeService(options: RuntimeServiceOptions) {
   return Object.freeze({ requestReplayUpload, prepare, prepareWithReady, checkPreparedCodeUpdate, prepareRoomPreview, configurePreparedRoom, returnToRoom, launch, checkMultiplayer, sync, close, cancel, dispose, disposeDetachedFrame, withFileSession, send: request, cancelTitleNetwork, checkTitleSave, postInput, spectatorRoomState, getInputContext, getMidiEventContext, getLauncherControlContext, extendOggResources, openRoomSocket,
     getRoomHud, setAudioLevels: audioMix.set,
     getSnapshot: () => snapshot, getNetworkSnapshot: () => network.snapshot(),
+    getCurrentRoomRun: () => launchRequested && snapshot.launched ? roomReturnContext : null,
     subscribe: (listener: () => void) => { listeners.add(listener); return () => { listeners.delete(listener); }; },
     subscribeEvents: (listener: (message: RuntimeEventMessage) => void) => {eventListeners.add(listener); return () => {eventListeners.delete(listener);};},
     subscribeRoomReturns: (listener: (context: RuntimeRoomReturnContext) => void) => {roomReturnListeners.add(listener); return () => {roomReturnListeners.delete(listener);};},

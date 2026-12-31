@@ -357,7 +357,7 @@ export interface RuntimeCommandPayloads {
   /** Omit id to retire every contact. Legacy runtimes always cancel all. */
   "touch-cancel": { id?: number };
   "direct-touch": { type: "down" | "move" | "up"; id: number; x: number; y: number };
-  launch: {launchSerial?: number};
+  launch: {launchSerial?: number; netplayWaitOnInputLoss?: true};
   "prepare-room": Record<string, never>;
   "return-room": {leaveRun?: never; launchSerial?: never} | {leaveRun: true; launchSerial: number};
   list: Record<string, never>;
@@ -386,7 +386,7 @@ export interface RuntimeEventPayloads {
   "first-frame": {launchSerial?: number; th128RoomPath?: 'rtc' | 'relay' | 'spectator-relay'};
   "room-menu": {launchSerial?: number};
   /** With ready.matchLaunchSerial, each match report echoes its originating launch. */
-  "runtime-info": { launchSerial?: number; renderer?: string; architecture?: string; version?: string; [key: string]: unknown };
+  "runtime-info": { launchSerial?: number; netplayInputWaiting?: boolean; renderer?: string; architecture?: string; version?: string; [key: string]: unknown };
   "frame-health": { fps?: number; maxGapMs?: number; frameMs?: number; p95Ms?: number; [key: string]: unknown };
   /** An untagged exit retires the document. A tagged exit belongs to one launch. */
   exit: { launchSerial?: number; code?: number; status?: string; [key: string]: unknown };

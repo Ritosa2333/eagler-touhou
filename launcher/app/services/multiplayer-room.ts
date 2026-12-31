@@ -55,7 +55,8 @@ import type { DirectorySocket, DisconnectedSeat } from './lobby-directory';
 import { errorText } from './error-text';
 import {isAbortError} from './abort-signals';
 import type {RoomActionSound} from './room-action-audio';
-import type {RuntimeService} from './runtime';
+import type {RuntimeRoomReturnContext, RuntimeService} from './runtime';
+import {createRoomInputWait, type RoomInputWaitState} from './room-input-wait';
 import {roomHandoffSocket} from './room-handoff-socket';
 
 export type RoomSocket = DirectorySocket & {
@@ -75,6 +76,7 @@ export interface RoomPreparationProgress extends MultiplayerResourceProgress {
   title?: string;
 }
 export interface RoomOwnerSnapshot {
+  inputWait?: RoomInputWaitState;
   roomNames?: boolean;
   roomNameStatus?: RoomNameStatus | null;
   product: MultiplayerProductId | null;
@@ -121,6 +123,7 @@ export interface RoomOperationContext {
 }
 export type RoomPreparationReport = (progress: RoomPreparationProgress, action?: 'reload') => void;
 export interface RoomLaunchContext extends RoomOperationContext {
+  waitOnInputLoss?: boolean;
   runtimeOptions: MultiplayerRuntimeOptions;
   snapshot: RoomOwnerSnapshot;
   restarting?: boolean;
@@ -155,6 +158,7 @@ export interface MultiplayerRoomPorts {
   beforeRoleChange?(context: RoomOperationContext): Promise<boolean>;
   /** Own input warnings, TH09 title handoff, fullscreen, first-frame/path gate and error continuation. */
   launch(context: RoomLaunchContext): Promise<void>;
+  onTeamExit?(run: RuntimeRoomReturnContext): void;
   /** Real multiplayer Runtime, omitNetplay, first frame, then return to room without save RPC. */
   checkGame(context: RoomOperationContext): Promise<void>;
   operationFailed(
@@ -301,12 +305,19 @@ export function createMultiplayerRoom(ports: MultiplayerRoomPorts) {
   let programCheckSupported = false;
   let programCheck: {id: string; controller: AbortController; current(): boolean} | null = null;
   let runReturnSupported = false;
+  let runAbandonSupported = false;
+  let inputWait: ReturnType<typeof createRoomInputWait> | undefined;
+  function clearInputWait() {
+    inputWait?.close();
+    inputWait = undefined;
+  }
   let handoff: ReturnType<typeof roomHandoffSocket> | null = null;
   let gameOwner: {serial: number; open: (url: string) => RoomSocket} | null = null;
   let restartVoteSupported = false;
   let unsubscribeRoomReturn: (() => void) | null = null;
   let returnedRun: {epoch: number; serial: number; clientId: string; player: number; returned: boolean; launchFailed?: boolean; sentSocket: RoomSocket | null} | null = null;
   function clearRoomReturn() {
+    clearInputWait();
     unsubscribeRoomReturn?.();
     unsubscribeRoomReturn = null;
     returnedRun = null;
@@ -414,6 +425,7 @@ export function createMultiplayerRoom(ports: MultiplayerRoomPorts) {
       room.seats.slice(0, room.playerCount).every((seat) => seat && !seat.offline && seat.ready);
     snapshot = Object.freeze({
       ...state,
+      ...(inputWait?.state ? {inputWait:inputWait.state} : {}),
       loadoutPending: !!pendingLoadout,
       product,
       resolvingProduct: resolvingProduct(),
@@ -677,6 +689,7 @@ export function createMultiplayerRoom(ports: MultiplayerRoomPorts) {
     }
     if (roomInstance) room.roomInstance = roomInstance;
     onState?.(normalized);
+    if (serial > state.startSerial) clearInputWait();
     state.startSerial = serial;
     if (state.seat !== normalized.localSeat || normalized.phase !== 'lobby' ||
         room.settingsVersion !== normalized.settingsVersion) resetReadyIntent();
@@ -745,6 +758,11 @@ export function createMultiplayerRoom(ports: MultiplayerRoomPorts) {
     resetReadyOnAdmission = false;
     if (launching && !launching.current()) launching.controller.abort();
     if (queuedLaunch && !queuedLaunch.current()) queuedLaunch = null;
+    if (previousSeat !== state.seat) clearInputWait();
+    // A viewer may reconnect after every player has already returned. Relay
+    // retains the deciding seat on this run's final lobby roster.
+    if (runAbandonSupported && (phase === 'running' || phase === 'lobby')) inputWait?.roster(source.abandonedBy);
+    if (phase === 'lobby') clearInputWait();
     publish();
     if (state.preparation) reportProgress(state.preparation);
     else void prepareResources();
@@ -828,6 +846,7 @@ export function createMultiplayerRoom(ports: MultiplayerRoomPorts) {
     runtimeVersionsSupported = false;
     programCheckSupported = false;
     runReturnSupported = false;
+    runAbandonSupported = false;
     ports.network.reset(reconnecting);
     registeredName = false;
     socket = next;
@@ -1012,6 +1031,7 @@ export function createMultiplayerRoom(ports: MultiplayerRoomPorts) {
           if (directory?.runtimeVersions === true) runtimeVersionsSupported = true;
           if (directory?.programCheck === true) programCheckSupported = true;
           if (directory?.runReturn === true) runReturnSupported = true;
+          if (directory) runAbandonSupported = directory.runAbandon === true;
           if (directory?.restartVote === true) restartVoteSupported = true;
           if (awaitingRoom) resumeRole(roster);
         })) return;
@@ -1052,6 +1072,8 @@ export function createMultiplayerRoom(ports: MultiplayerRoomPorts) {
           // directory spectator rows already carry the observer intent.
           else if (state.seat == null && room && product !== 'th09mp') spectate();
         }
+      } else if (message.type === 'run-abandon-result') {
+        if (!awaitingRoom && runAbandonSupported && state.connected) inputWait?.receive(message);
       } else if (message.type === 'room-name-status') {
         const status = message.status as RoomNameStatus;
         if (!['reviewing','saved','approved','rejected','invalid','unavailable','rate-limited'].includes(status)) return;
@@ -1899,6 +1921,30 @@ export function createMultiplayerRoom(ports: MultiplayerRoomPorts) {
       }
     }
   }
+  function bindInputWait(options: MultiplayerRuntimeOptions) {
+    const instance = room?.roomInstance, serial = state.startSerial, seat = state.seat;
+    // PC-98 only uses the common peer session when playing with a native seat.
+    const mixed = new URL(options.netplayUrl, 'http://localhost').searchParams.get('pc98Native') === '1';
+    if (!room || !instance || !serial || !runAbandonSupported || !(policy()?.launcherInputWait || mixed)) return;
+    const spectator = state.spectatorRequested, local = clientId;
+    const binding = createRoomInputWait({
+      roomInstance: instance, serial, seat, players:room.playerCount, changed:publish,
+      live(terminalRoster) {
+        if (inputWait !== binding || room?.roomInstance !== instance ||
+            !(room.phase === 'running' || terminalRoster && room.phase === 'lobby') ||
+            state.seat !== seat || state.spectatorRequested !== spectator || state.startSerial !== serial || local !== clientId ||
+            (seat === null
+              ? !spectator || room.phase !== 'lobby' && !room.spectators?.some(s => s.clientId === local)
+              : room.seats?.[seat]?.clientId !== local)) return null;
+        const run = ports.runtime?.()?.getCurrentRoomRun();
+        return run?.netplayUrl === options.netplayUrl && run.spectator === (seat === null) &&
+          (seat === null || run.player === seat) ? run : null;
+      },
+      send: message => runAbandonSupported && room?.synced === true && send(message),
+    }, ports);
+    inputWait = binding;
+    return mixed;
+  }
   async function launch(startSerial?: number, restarting = false) {
     if (!room || !product || roleChange ||
         startSerial !== undefined && (startSerial <= appliedStartSerial || startSerial !== state.startSerial)) return;
@@ -1950,6 +1996,7 @@ export function createMultiplayerRoom(ports: MultiplayerRoomPorts) {
       if (!owned.isCurrent()) return;
       const options = runtimeOptions();
       clearRoomReturn();
+      const waitOnInputLoss = bindInputWait(options);
       const runtime = ports.runtime?.(), runtimeEpoch = runtime?.getSnapshot().epoch;
       if (runtime && runtimeEpoch != null && state.seat != null && !state.spectatorRequested) {
         const run = {epoch, serial: state.startSerial, clientId, player: state.seat, returned: false, sentSocket: null as RoomSocket | null};
@@ -1958,10 +2005,13 @@ export function createMultiplayerRoom(ports: MultiplayerRoomPorts) {
           if (returnedRun !== run || !owned.isCurrent() || returned.epoch !== runtimeEpoch ||
               returned.netplayUrl !== options.netplayUrl || returned.player !== run.player || returned.spectator) return;
           run.returned = true;
+          clearInputWait();
           reportRoomReturn();
+          if (snapshot.inputWait) publish();
         });
       }
-      await ports.launch({ ...owned, runtimeOptions: options, snapshot, ...(restarting ? {restarting} : {}) });
+      await ports.launch({ ...owned, runtimeOptions: options, snapshot, ...(waitOnInputLoss ? {waitOnInputLoss} : {}),
+        ...(restarting ? {restarting} : {}) });
       if (owned.isCurrent() && state.spectatorRequested)
         launchedSpectatorSerial =
           Number(new URL(options.netplayUrl, 'http://localhost').searchParams.get('run')) ||
@@ -2231,6 +2281,8 @@ export function createMultiplayerRoom(ports: MultiplayerRoomPorts) {
     connect,
     reconnect,
     sendControl: send,
+    receiveInputWait: (serial: unknown, waiting: unknown) => inputWait?.observe(serial, waiting),
+    confirmInputWaitExit: () => inputWait?.request(),
     resetRoomWithoutNavigation() {
       resetRoom();
       publish();

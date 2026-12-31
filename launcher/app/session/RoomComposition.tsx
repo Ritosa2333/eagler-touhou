@@ -6,6 +6,7 @@ import { withUiLanguage } from '../../src/launcher/i18n.mts';
 import {DEFAULT_GAME_OPTIONS} from '../../src/launcher/game-preferences.mts';
 import {readTh075RoomScore} from '../../src/launcher/th09-room-stats.mts';
 import { RoomView } from '../components/room';
+import {RoomInputWait} from '../components/room/RoomInputWait';
 import {FullscreenRoomRestartButton, RoomRestartVote} from '../components/room/RoomRestartVote';
 import {Button} from '../ui/controls';
 import { RoomMusicInvite } from '../components/room/RoomMusic';
@@ -131,6 +132,9 @@ export function RoomComposition({
       onOpenPanel={navigation.openRoomPanel}
       onClosePanel={navigation.closeRoomPanel}
     />
+    {workspace && navigation.surface !== 'touch' && room.inputWait && createPortal(
+      <RoomInputWait room={room} state={state} onExit={navigation.closeSurface}/>, workspace.stage,
+    )}
     {voteHost && restartRoom && createPortal(<>
       {pause.open && <div className="room-pause-overlay">
         <section className="room-pause-menu" role="dialog" aria-label={t('spectator.pause')}>

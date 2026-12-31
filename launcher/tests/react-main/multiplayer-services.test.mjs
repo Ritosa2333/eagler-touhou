@@ -560,15 +560,18 @@ function roomState(clientId, overrides = {}) {
     ...overrides,
   };
 }
-for (const {product, native, viewer = false, stale = false, mixed = false} of [
+for (const {product, native, viewer = false, stale = false, mixed = false, modern = false} of [
   {product:'th01mp', native:true, mixed:true},
   {product:'th02mp', native:true, viewer:true, mixed:true},
   {product:'th03mp', native:true, mixed:true},
+  {product:'th01mp', native:true, mixed:true, modern:true},
+  {product:'th02mp', native:true, viewer:true, mixed:true, modern:true},
+  {product:'th02mp', native:false, modern:true},
   {product:'th02mp', native:true, stale:true},
   {product:'th02mp', native:false},
   {product:'th02mp', native:'true'},
   {product:'th06mp', native:true},
-]) test(`${product} selects a room protocol from the current seats (native=${JSON.stringify(native)}, viewer=${viewer}, stale=${stale})`, async () => {
+]) test(`${product} selects a room protocol from the current seats (native=${JSON.stringify(native)}, viewer=${viewer}, stale=${stale}, modern=${modern})`, async () => {
   const f = roomFixture({
     prepareResources: async () => ({runtimeGeneration:hash}),
     relayUrl: () => mixed ? 'wss://relay.invalid/socket' : 'wss://relay.invalid/socket?pc98Native=1',
@@ -586,11 +589,13 @@ for (const {product, native, viewer = false, stale = false, mixed = false} of [
       {clientId:'guest12345', name:'B', loadout:0, ready:true, nativeRuntime:native,
        runtimeGeneration:stale ? 'b'.repeat(64) : hash},
     ];
-    const room = roomState(id, {seats, predictionLimit:product==='th02mp'?6:8, phase:viewer?'playing':'lobby',
+    const phase = modern ? 'running' : 'playing';
+    const room = roomState(id, {seats, ...(modern ? {roomInstance:'current_room'} : {}),
+      predictionLimit:product==='th02mp'?6:8, phase:viewer?phase:'lobby',
       spectatorTimeline:viewer, startSerial:viewer?4:0, runtimeGeneration:hash});
-    socket.message({type:'state', roomDirectory:{runtimeVersions:true}, room});
+    socket.message({type:'state', roomDirectory:{runtimeVersions:true, ...(modern ? {runAbandon:true} : {})}, room});
     await flush();
-    socket.message({type:viewer?'spectator-start':'start', serial:4, room:{...room, phase:viewer?'playing':'starting', startSerial:4}});
+    socket.message({type:viewer?'spectator-start':'start', serial:4, room:{...room, phase:viewer?phase:'starting', startSerial:4}});
     await flush();
     const launch = f.events.find(([kind]) => kind === 'launch');
     if (stale) return assert.equal(launch, undefined);
@@ -599,6 +604,7 @@ for (const {product, native, viewer = false, stale = false, mixed = false} of [
     assert.equal(query.get('runtimeGeneration'), hash);
     assert.equal(query.get('pc98Native'), mixed ? '1' : null);
     assert.equal(query.has('spectator'), viewer);
+    assert.equal(launch[1].waitOnInputLoss, mixed && modern ? true : undefined);
   } finally { f.service.dispose(); }
 });
 
@@ -1037,6 +1043,191 @@ test('a replacement room socket restores the same game once and cannot reclaim i
   replacement.message({type:'room-handoff-ready',owner:'game',serial:7,ticket:'a'.repeat(43),expiresAt:Date.now()+5000});
   assert.equal(games.length,2,'a late offer cannot reopen the game');
   f.service.leave();
+});
+
+async function waitingRoom({supported = true} = {}) {
+  const run = {epoch:41, launchSerial:2, player:0, spectator:false};
+  const returns = [];
+  let returned;
+  const runtime = {
+    getSnapshot: () => ({epoch:41, launched:true, roomReturnSupported:true}),
+    getCurrentRoomRun: () => run,
+    subscribeRoomReturns(listener) { returned = listener; return () => { returned = null; }; },
+  };
+  const f = await joinedRoom({runtime:() => runtime, onTeamExit: context => returns.push(context)});
+  const id = f.identity.lobbyClientId('th06mp'), socket = f.sockets[0];
+  const directory = {runReturn:true, runAbandon:supported};
+  const room = roomState(id, {roomInstance:'current_room', startSerial:7, phase:'running',
+    seats:[{clientId:id, loadout:0, ready:true},{clientId:'other-player', loadout:1, ready:true}]});
+  socket.message({type:'state', roomDirectory:directory, room:roomState(id, {roomInstance:room.roomInstance})});
+  socket.message({type:'start', serial:7, room:{...room, phase:'starting'}});
+  await flush();
+  const launch = f.events.findLast(([kind]) => kind === 'launch')[1];
+  run.netplayUrl = launch.runtimeOptions.netplayUrl;
+  socket.message({type:'state', room});
+  const setWait = (waiting, serial = run.launchSerial) => f.service.receiveInputWait(serial, waiting);
+  const status = () => f.service.getSnapshot().inputWait;
+  const sent = (s = socket) => s.sent.filter(row => row.type === 'run-abandon');
+  return {...f, run, returns, socket, room, launch, directory, setWait, status, sent, returnRoom: () => returned(run)};
+}
+
+test('input wait ignores other launches, cancels on recovery, and never exits on a stale confirmation', async () => {
+  const f = await waitingRoom();
+  assert.equal(f.launch.waitOnInputLoss, undefined);
+  f.setWait(true, 1);
+  f.service.receiveInputWait(undefined, true);
+  assert.equal(f.status(), undefined);
+  f.setWait(true);
+  assert.equal(f.status(), 'waiting');
+  const first = f.service.confirmInputWaitExit();
+  assert.equal(f.decisions.getSnapshot().title, 'room.inputWaitTitle');
+  assert.equal(f.decisions.getSnapshot().cancelText, 'room.inputWaitContinue');
+  assert.equal(f.decisions.getSnapshot().confirmOnEnter, false);
+  f.decisions.resolve('cancel');
+  assert.equal(await first, false);
+  const second = f.service.confirmInputWaitExit();
+  f.setWait(false, 1);
+  assert(f.decisions.getSnapshot());
+  f.setWait(false);
+  f.decisions.resolve('confirm');
+  assert.equal(await second, false);
+  assert.equal(f.status(), undefined);
+  assert.equal(f.decisions.getSnapshot(), null);
+  assert.deepEqual(f.sent(), []);
+  f.service.dispose();
+});
+
+test('input wait retries the original request until the matching receipt, even after a lobby reconnect', async () => {
+  const f = await waitingRoom();
+  f.setWait(true);
+  const result = f.service.confirmInputWaitExit();
+  f.decisions.resolve('confirm');
+  await flush();
+  assert.equal(f.status(), 'sending');
+  assert.equal(await f.service.confirmInputWaitExit(), false);
+  const [request] = f.sent();
+  assert(request.id);
+  assert.equal(request.serial, 7);
+  assert.equal(request.roomInstance, 'current_room');
+  f.socket.message({type:'state', room:{...f.room, abandonedBy:0}});
+  assert.deepEqual(f.returns, []);
+  f.socket.close(1006);
+  f.clock.tick(1100);
+  const next = f.sockets[1];
+  next.open();
+  f.clock.tick(1000);
+  assert.deepEqual(f.sent(next), []);
+  next.message({type:'state', roomDirectory:f.directory, room:{...f.room, abandonedBy:0}});
+  f.clock.tick(1000);
+  assert.deepEqual(f.sent(next), [request]);
+  const receipt = {...request, type:'run-abandon-result', ok:true, seat:0};
+  for (const override of [{id:'wrong'}, {roomInstance:'later_room'}, {serial:6}, {seat:3}, {seat:1}, {ok:false}])
+    next.message({...receipt, ...override});
+  assert.equal(f.status(), 'sending');
+  next.message(receipt);
+  next.message(receipt);
+  assert.equal(await result, true);
+  f.clock.tick(12000);
+  assert.equal(f.sent(next).length, 1);
+  assert.deepEqual(f.returns, []);
+  f.service.dispose();
+});
+
+test('input wait retries a send that fails as the socket closes', async () => {
+  const f = await waitingRoom();
+  f.setWait(true);
+  const send = f.socket.send.bind(f.socket);
+  f.socket.send = data => {
+    if (JSON.parse(data).type !== 'run-abandon') return send(data);
+    f.socket.send = send;
+    throw new DOMException('socket unavailable', 'InvalidStateError');
+  };
+  const result = f.service.confirmInputWaitExit();
+  f.decisions.resolve('confirm');
+  await flush();
+  assert.equal(f.status(), 'sending');
+  assert.deepEqual(f.sent(), []);
+  f.clock.tick(1000);
+  const [request] = f.sent();
+  f.socket.message({...request, type:'run-abandon-result', ok:true, seat:0});
+  assert.equal(await result, true);
+  f.service.dispose();
+});
+
+test('input wait times out without leaving, and requires a fresh receipt for a confirmed retry', async () => {
+  const f = await waitingRoom();
+  f.setWait(true);
+  const start = async () => {
+    const pending = f.service.confirmInputWaitExit();
+    f.decisions.resolve('confirm');
+    await flush();
+    return {pending};
+  };
+  const {pending} = await start();
+  f.clock.tick(10_000);
+  assert.equal(await pending, false);
+  assert.equal(f.status(), 'failed');
+  const [request] = f.sent();
+  assert.deepEqual(f.sent(), Array(10).fill(request));
+  const retry = await start();
+  const latest = f.sent().at(-1);
+  assert.notEqual(latest.id, request.id);
+  const accept = row => f.socket.message({...row, type:'run-abandon-result', ok:true, seat:0});
+  accept(request);
+  assert.equal(f.status(), 'sending');
+  accept(latest);
+  assert.equal(await retry.pending, true);
+  f.clock.tick(10_000);
+  assert.equal(f.sent().length, 11);
+  assert.equal(f.status(), undefined);
+  f.service.dispose();
+});
+
+test('input wait closes a stale decision on a later roster or a local return without waiting for the lobby', async () => {
+  for (const leave of [f => f.socket.message({type:'state', room:{...f.room, startSerial:8}}), f => f.returnRoom()]) {
+    const f = await waitingRoom();
+    f.setWait(true);
+    const pending = f.service.confirmInputWaitExit();
+    leave(f);
+    assert.equal(f.status(), undefined);
+    assert.equal(f.decisions.getSnapshot(), null);
+    assert.equal(await pending, false);
+    assert.deepEqual(f.sent(), []);
+    f.service.dispose();
+  }
+});
+
+test('input wait cannot affect a later game or an unsupported room', async () => {
+  const legacy = await waitingRoom({supported:false});
+  legacy.setWait(true);
+  assert.equal(legacy.status(), undefined);
+  assert.equal(legacy.service.confirmInputWaitExit(), undefined);
+  legacy.service.dispose();
+  const f = await waitingRoom();
+  f.setWait(true);
+  const pending = f.service.confirmInputWaitExit();
+  f.decisions.resolve('confirm');
+  await flush();
+  f.socket.message({type:'state', room:{...f.room, phase:'lobby'}});
+  assert.equal(await pending, false);
+  f.clock.tick(12000);
+  assert.equal(f.sent().length, 1);
+  assert.equal(f.status(), undefined);
+  f.service.dispose();
+});
+
+test('input wait accepts a team exit from another seat once, without a local request', async () => {
+  const f = await waitingRoom();
+  const report = patch => f.socket.message({type:'state', room:{...f.room, abandonedBy:1, ...patch}});
+  report({startSerial:6});
+  report({roomInstance:'earlier_room'});
+  report({abandonedBy:3});
+  assert.deepEqual(f.returns, []);
+  report({});
+  report({});
+  assert.deepEqual(f.returns, [f.run]);
+  assert.deepEqual(f.sent(), []);
+  f.service.dispose();
 });
 
 test('room return is pinned to the launched run and original seat; reconnect retries only on the current lobby socket',async()=>{

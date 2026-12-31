@@ -1071,6 +1071,38 @@
     "id": "room_nudgeCooldown",
     "params": []
   },
+  "room.inputWaitTitle": {
+    "id": "room_inputWaitTitle",
+    "params": []
+  },
+  "room.inputWaitDetail": {
+    "id": "room_inputWaitDetail",
+    "params": []
+  },
+  "room.inputWaitContinue": {
+    "id": "room_inputWaitContinue",
+    "params": []
+  },
+  "room.inputWaitEnd": {
+    "id": "room_inputWaitEnd",
+    "params": []
+  },
+  "room.inputWaitWaiting": {
+    "id": "room_inputWaitWaiting",
+    "params": []
+  },
+  "room.inputWaitSending": {
+    "id": "room_inputWaitSending",
+    "params": []
+  },
+  "room.inputWaitFailed": {
+    "id": "room_inputWaitFailed",
+    "params": []
+  },
+  "room.inputWaitExit": {
+    "id": "room_inputWaitExit",
+    "params": []
+  },
   "room.restartRequest": {
     "id": "room_restartRequest",
     "params": []

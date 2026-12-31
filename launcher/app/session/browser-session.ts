@@ -632,6 +632,13 @@ export function createBrowserSession({document, window, entryPath, appShellDeplo
   async function requestRuntimeClose({nativeExit = false, leaveRoom = false, handoff = false, roomTransition = false, keepReplayWorkspace = false}: {nativeExit?: boolean; leaveRoom?: boolean; handoff?: boolean; roomTransition?: boolean; keepReplayWorkspace?: boolean} = {}): Promise<boolean> {
     const owner = requiredRuntime();
     const currentRoom = roomSession?.service.getSnapshot();
+    // A stalled game can outlive the lobby connection. Do not issue a local
+    // return, discard the player or advance history until Relay confirms it.
+    const decision = !nativeExit && currentRoom?.inputWait && roomSession?.service.confirmInputWaitExit();
+    if (decision) {
+      const run = owner.getCurrentRoomRun();
+      if (!await decision || disposed || runtime !== owner || !run || owner.getCurrentRoomRun() !== run) return false;
+    }
     // A failed native engine can reject room-return while its filesystem still
     // answers sync. Retire it through the ordinary save/close decision below.
     const currentRuntime = owner.getSnapshot();
@@ -640,7 +647,7 @@ export function createBrowserSession({document, window, entryPath, appShellDeplo
         (!snapshot.th09NetworkOverlayOpen || owner.getSnapshot().runtimeVariant === 'multiplayer' && owner.getSnapshot().roomReturnSupported)) {
       try {
         if (currentRuntime.launched) await owner.returnToRoom({
-          leaveRun: currentRoom.seat != null && currentRoom.room.phase !== 'lobby' && !snapshot.th09NetworkOverlayOpen,
+          leaveRun: !decision && currentRoom.seat != null && currentRoom.room.phase !== 'lobby' && !snapshot.th09NetworkOverlayOpen,
         });
       }
       catch (error) {reportError(error); return false;}
@@ -924,6 +931,8 @@ export function createBrowserSession({document, window, entryPath, appShellDeplo
       if (ownsPresentation) transfer.runtimeEvent(message); if (ownsPresentation && message.event === 'ready') {nativeFailure=null;gameData.finish();}
       if (ownsPresentation && message.event === 'first-frame' && runtime?.getSnapshot().firstFrame) {reportGameLoaded(); transfer.launchAcknowledged();}
       if (message.event === 'network-request') titleNetwork.open();
+      if (!context.fileOnly && message.event === 'runtime-info' && message.netplayInputWaiting !== undefined)
+        roomSession?.service.receiveInputWait(message.launchSerial, message.netplayInputWaiting);
       if (message.event === 'runtime-info' && message.netplayTiming) {calibration.record(message.netplayTiming, runtime!.getSnapshot().epoch ?? 0); roomSession?.service.acceptMeasuredTiming(message.netplayTiming);}
       if (!context.fileOnly && message.event === 'runtime-info' && message.netplayRestartRequested === true) {
         const url = runtime?.getLauncherControlContext()?.options?.netplayUrl;
@@ -1172,7 +1181,7 @@ export function createBrowserSession({document, window, entryPath, appShellDeplo
       },
       finish({hideTransfer = false}: {hideTransfer?: boolean} = {}) {linked.dispose(); if (launchAbort === controller) {if (hideTransfer) transfer.hide(); launchAbort = null; updateAbort = null; optionalAbort = null; updating = false; downloadingMusic = false; downloadingPackage = false; downloadingLanguage = false; transfer.setCancellation(null); publish({});}}};
   }
-  async function configuredLaunch(product: ProductId, intent: {skipOptional?: boolean; multiplayer?: MultiplayerPreparation; replayPath?: string; replayWorkspace?: boolean; signal?: AbortSignal; awaitFirstFrame?: boolean; waitForRoomPath?(current: () => boolean): Promise<void>; throwErrors?: boolean; beforeStart?():Promise<'continue'|'reload'|'cancel'>; onStarted?(epoch: number): void} = {}) {
+  async function configuredLaunch(product: ProductId, intent: {skipOptional?: boolean; multiplayer?: MultiplayerPreparation; replayPath?: string; replayWorkspace?: boolean; signal?: AbortSignal; awaitFirstFrame?: boolean; waitOnInputLoss?: boolean; waitForRoomPath?(current: () => boolean): Promise<void>; throwErrors?: boolean; beforeStart?():Promise<'continue'|'reload'|'cancel'>; onStarted?(epoch: number): void} = {}) {
     const operation = preparationIntent(product, intent.multiplayer, intent.signal, intent.replayPath), {owner, clickSettings, controller} = operation;
     if (intent.skipOptional) operation.skipOptionalDownloads();
     try {
@@ -1241,7 +1250,8 @@ export function createBrowserSession({document, window, entryPath, appShellDeplo
         void prepared.startBackground().catch(error => {if (!disposed && owner.getSnapshot().epoch === current.epoch) reportError(error);});
       };
       const unsubscribe = owner.subscribe(onAcknowledged);
-      try {await owner.launch({awaitFirstFrame: intent.awaitFirstFrame, waitForRoomPath: intent.waitForRoomPath}); onAcknowledged();} finally {unsubscribe();}
+      try {await owner.launch({awaitFirstFrame: intent.awaitFirstFrame, waitForRoomPath: intent.waitForRoomPath,
+        waitOnInputLoss: intent.waitOnInputLoss}); onAcknowledged();} finally {unsubscribe();}
     } catch (error) {
       if (error instanceof RuntimeSessionSupersededError || controller.signal.reason instanceof RuntimeSessionSupersededError || intent.signal?.aborted) return;
       const attempt = singleLaunch;
@@ -1376,11 +1386,11 @@ export function createBrowserSession({document, window, entryPath, appShellDeplo
       // The launcher language can also change while the title stays mounted.
       await owner.configurePreparedRoom(current.epoch, {...roomOptions, ...roomReplayOptions(context.product, snapshot.locale)});
       if (!context.isCurrent()) throw new RuntimeSessionSupersededError();
-      await owner.launch({waitForRoomPath});
+      await owner.launch({waitForRoomPath, waitOnInputLoss:context.waitOnInputLoss});
       if (preloaded?.epoch === current.epoch) void preloaded.prepared.startBackground().catch(reportError);
     } else if (fromTitle || coldRestart) await configuredLaunch(context.product, {
       signal: context.signal, multiplayer: {kind: 'room', options: context.runtimeOptions, agreedGeneration: context.agreedGeneration},
-      waitForRoomPath, throwErrors: true,
+      waitForRoomPath, waitOnInputLoss:context.waitOnInputLoss, throwErrors: true,
     });
     else throw new Error(t('room.resourcesUnavailable'));
     if (!context.isCurrent()) throw new RuntimeSessionSupersededError();
@@ -1991,6 +2001,27 @@ export function createBrowserSession({document, window, entryPath, appShellDeplo
     beginManualImport: recoverRoomInstallation,
     beforePreparationRetry() {const attempt = gameData.getSnapshot().attempt; if (attempt?.manual && attempt.continuation?.kind === 'install-only') gameData.clear();},
     launch: launchRoom, checkGame: checkRoom, beforeRoleChange: prepareRoomRoleChange,
+    onTeamExit(run) {
+      const owner = runtime, room = roomSession?.service.getSnapshot();
+      if (!owner || !room || !snapshot.playerOpen || owner.getCurrentRoomRun() !== run) return;
+      if (!owner.getSnapshot().roomReturnSupported) {
+        void requestRuntimeClose().then(closed => {
+          const current = roomSession?.service.getSnapshot();
+          if (closed && !disposed && runtime === owner && !snapshot.playerOpen &&
+              current?.epoch === room.epoch && current.startSerial === room.startSerial)
+            requiredNavigation().completeRuntimeClose({titleOverlayWasOpen:false});
+        }).catch(reportError);
+        return;
+      }
+      // The gameplay stream may have closed first. Its failure alone is not
+      // a team decision, and the retained menu can still answer this command.
+      void owner.returnToRoom().then(() => {
+        const after = owner.getSnapshot(), current = roomSession?.service.getSnapshot();
+        if (!disposed && snapshot.playerOpen && runtime === owner && after.epoch === run.epoch &&
+            after.roomPreview && !after.launched && current?.epoch === room.epoch && current.startSerial === room.startSerial)
+          showReturnedRoom(run.epoch, room.startSerial);
+      }).catch(reportError);
+    },
     canReuseRuntime: () => !roomLeaveTask && (titleNetwork.getSnapshot().open || runtime?.getSnapshot().roomReturnSupported === true && runtime.getSnapshot().runtimeVariant === 'multiplayer'), operationFailed: roomOperationFailed, isLaunched: () => !!roomLeaveTask || runtime?.getSnapshot().launched === true,
     routes: {restore: input => requiredNavigation().restoreRoomRoute(input), enter: input => {requiredNavigation().enterRoomRoute(input); feedback.translatedStatus(() => t(input.created ? 'status.roomCreated' : 'status.roomJoined', {code: input.code}));},
       switchProduct: input => {
