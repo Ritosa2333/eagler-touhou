@@ -269,7 +269,7 @@ void RequestReturn() {
 #ifndef __EMSCRIPTEN__
     restart.Disarm();
 #endif
-    waitPanel.Ask(RoomLocale(-1));
+    waitPanel.Ask(RoomLocale(-1),nav.keys.confirm != 0);
 }
 
 void Picker(float width, float density) {
@@ -446,6 +446,7 @@ void ShowReplaySaveError(int slot, bool changed, const std::string& fallbackFont
 }
 
 void AttachRoomChat(RoomChatTransport source, std::string path, RoomChatLayout placement) {
+    waitPanel.CancelInput();
     waitPanel = {};
     SetWaitingForPeer(false);
     transport = std::move(source);
@@ -538,6 +539,7 @@ void DetachRoomChat() {
     composer = {};
     view = {};
     matchStats.Update({});
+    waitPanel.CancelInput();
     waitPanel = {};
     SetWaitingForPeer(false);
     SetRoomReplaySlotsFull(false);
@@ -557,7 +559,7 @@ void DrawRoomHud(SDL_Window* owner, int x, int y, int width, int height, bool sh
         selecting.reset();
         expanded = false;
         hits = {};
-        CancelInput();
+        if (!waitPanel.Asking()) CancelInput();
     }
     chatAvailable = available;
     // A live match can precede the room handoff. Wait for the font path before
@@ -695,6 +697,9 @@ bool HandleRoomChatEvent(const SDL_Event& event) {
         if (nav.keys.confirm)
             return event.type == SDL_EVENT_KEY_DOWN &&
                 !(event.key.mod & (SDL_KMOD_ALT | SDL_KMOD_CTRL | SDL_KMOD_GUI));
+        if (event.type == SDL_EVENT_KEY_UP && event.key.scancode >= SDL_SCANCODE_F7 &&
+            event.key.scancode <= SDL_SCANCODE_F12) return false;
+        if (event.type == SDL_EVENT_KEY_DOWN) input::Keyboard().CaptureTextKey(event.key.scancode);
 #endif
         if (event.type == SDL_EVENT_KEY_DOWN && !event.key.repeat &&
             !(event.key.mod & (SDL_KMOD_ALT | SDL_KMOD_CTRL | SDL_KMOD_GUI)))

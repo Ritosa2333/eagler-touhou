@@ -1,6 +1,10 @@
 #pragma once
 
 #include "RoomChoice.hpp"
+#ifndef __EMSCRIPTEN__
+#include <eagler/input/LauncherGamepad.hpp>
+#include <eagler/input/LauncherKeyboard.hpp>
+#endif
 #include <SDL3/SDL.h>
 #include <algorithm>
 
@@ -20,9 +24,19 @@ class RoomWaitPanel {
     RoomChoice controls;
     int language = 0;
 
+#ifndef __EMSCRIPTEN__
+    bool captureDevices = false;
+    std::uint16_t lastPad = 0;
+#endif
+    void ReleaseDevices() {
+#ifndef __EMSCRIPTEN__
+        if (std::exchange(captureDevices,false)) input::Gamepads().CaptureMenu(false);
+#endif
+    }
     void Choose(int choice) {
         if (!Asking() || choice < 0) return;
         state = choice == 1 ? State::Confirmed : State::Waiting;
+        ReleaseDevices();
         controls.Disarm();
     }
 
@@ -37,19 +51,34 @@ public:
         const auto& t = labels[language];
         return Pending() ? t.sending : state == State::Failed ? t.failed : waiting;
     }
-    void Ask(int locale) {
+    void Ask(int locale, [[maybe_unused]] bool hasMenuMapper) {
         if (Pending() || Asking()) return;
         language = locale;
         state = State::Asking;
         controls.Disarm();
+#ifndef __EMSCRIPTEN__
+        // Some titles do not sample gameplay devices while the world is
+        // stalled. In those titles the HUD owns the devices until dismissal.
+        if (!hasMenuMapper) {
+            int count = 0;
+            const auto* held = input::GameWindowKeyboardState(&count);
+            for (int i = 1; held && i < count; ++i)
+                if (held[i]) input::Keyboard().CaptureTextKey(static_cast<SDL_Scancode>(i));
+            captureDevices = true;
+            lastPad = 0;
+            input::Gamepads().CaptureMenu(true);
+        }
+#endif
     }
     void CancelInput() {
+        ReleaseDevices();
         controls.CancelInput();
         if (Asking()) state = State::Waiting;
     }
     // Recovery dismisses an unanswered question. A request already sent to
     // the room remains that run's responsibility until it gets a reply.
     void Resume() {
+        ReleaseDevices();
         controls.Disarm();
         if (state != State::Sending) state = State::Waiting;
     }
@@ -67,6 +96,9 @@ public:
     // Titles without a menu action mapper deliver SDL events. Only a fresh
     // down event can operate a visible choice, never key repeat or release.
     void KeyDown(SDL_Scancode key) {
+#ifndef __EMSCRIPTEN__
+        key = input::Keyboard().MappedScancode(key);
+#endif
         constexpr RoomMenuBindings keys{1,2,4,8,16,32};
         std::uint16_t action;
         switch (key) {
@@ -89,6 +121,14 @@ public:
         return true;
     }
     void Draw(HudRect canvas, float scale, ImFont* face) {
+#ifndef __EMSCRIPTEN__
+        if (captureDevices) {
+            constexpr RoomMenuBindings keys{0x10,0x20,0x40,0x80,0x201,0x0a};
+            const std::uint16_t pad = input::Gamepads().MenuButtons();
+            Navigate(pad,pad & ~std::exchange(lastPad,pad),keys);
+            if (!Asking()) return;
+        }
+#endif
         if (!face) face = ImGui::GetFont();
         const float unit = std::min({scale,(canvas.max.x-canvas.min.x)/348,(canvas.max.y-canvas.min.y)/116});
         if (unit <= 0) return;

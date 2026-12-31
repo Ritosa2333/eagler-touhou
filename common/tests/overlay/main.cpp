@@ -535,6 +535,73 @@ void roomRecreation(const char* font) {
     DetachRoomChat();
     check(!key(current,SDL_EVENT_KEY_DOWN,SDL_SCANCODE_1) && sent==2,"send after detach");
 }
+
+// These titles do not poll mapped menu actions during an input stall.
+void waitDeviceInput(const char* font) {
+    using namespace eagler::overlay;
+    using namespace eagler::input;
+    auto previous=std::exchange(Keyboard(),LauncherKeyboard("0 2 25 29 0 0 29 25 0 0")); // swap V and Z
+    bool connected=true;
+    unsigned sent=0;
+    AttachRoomChat({
+        [&](RoomChatView&) {return connected;}, {}, {}, {},
+        [&](bool requested) -> std::optional<bool> {
+            if (!requested) return {};
+            ++sent;
+            return true;
+        }
+    },font,RoomChatLayout::Cooperative);
+    const auto id=SDL_GetWindowID(window);
+    auto draw=[] {DrawRoomHud(window,160,30,640,480);};
+    auto click=[&] {
+        for (auto type : {SDL_EVENT_MOUSE_BUTTON_DOWN,SDL_EVENT_MOUSE_BUTTON_UP}) {
+            SDL_Event e{};
+            e.type=type;
+            e.button.windowID=id;
+            e.button.button=SDL_BUTTON_LEFT;
+            e.button.x=614;
+            e.button.y=79;
+            check(HandleRoomChatEvent(e),"waiting banner mouse");
+            draw();
+        }
+        check(RoomMenuOpen() && !TakeRoomReturnRequest(),"waiting banner returned directly");
+    };
+    auto press=[&](SDL_Scancode key,bool repeat=false) {
+        SDL_Event e{};
+        e.type=SDL_EVENT_KEY_DOWN;
+        e.key.windowID=id;
+        e.key.scancode=key;
+        e.key.repeat=repeat;
+        check(HandleRoomChatEvent(e),"waiting panel leaked a keyboard event");
+        draw();
+    };
+    SetWaitingForPeer(true);
+    draw();
+    draw();
+    click();
+    connected=false;
+    draw();
+    check(RoomMenuOpen(),"losing chat dismissed the local choice");
+    press(SDL_SCANCODE_V,true);
+    press(SDL_SCANCODE_Z);
+    check(RoomMenuOpen() && !TakeRoomReturnRequest(),"old binding or held key answered");
+    press(SDL_SCANCODE_V);
+    check(!RoomMenuOpen() && !TakeRoomReturnRequest(),"mapped default submitted an exit");
+    click();
+    press(SDL_SCANCODE_RIGHT);
+    press(SDL_SCANCODE_X);
+    check(!RoomMenuOpen() && !TakeRoomReturnRequest(),"cancel ended the run");
+    std::array<bool,SDL_SCANCODE_COUNT> physical{};
+    physical[SDL_SCANCODE_RIGHT]=physical[SDL_SCANCODE_X]=true;
+    const auto* sampled=Keyboard().Sample(physical.data());
+    check(!sampled[SDL_SCANCODE_RIGHT] && !sampled[SDL_SCANCODE_X],"cancel became movement or bomb");
+    click();
+    press(SDL_SCANCODE_RIGHT);
+    press(SDL_SCANCODE_V);
+    check(TakeRoomReturnRequest() && !TakeRoomReturnRequest() && sent==1,"mapped exit did not submit once");
+    DetachRoomChat();
+    Keyboard()=std::move(previous);
+}
 #endif
 
 void frame(bool chat) {
@@ -614,6 +681,7 @@ int main(int argc, char** argv) try {
 #ifndef PROBE_BASELINE
     matchSamples();
     roomRecreation(argv[3]);
+    waitDeviceInput(argv[3]);
     replayWarnings(argv[3]);
     restartVote(argv[3]);
     result["chatRecreated"]=true;
