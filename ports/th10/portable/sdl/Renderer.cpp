@@ -1,5 +1,6 @@
 #include <eagler/wasm/Export.hpp>
 #include "Renderer.hpp"
+#include <eagler/presentation/SdlWindowSwap.hpp>
 #ifdef __ANDROID__
 #include <eagler/presentation/AndroidSurface.hpp>
 #include "../../desktop/Host.hpp"
@@ -401,9 +402,6 @@ bool Renderer::commit(){if(!pending)return false;auto s=resolve(owner,pending);a
 #else
  glBlitFramebuffer(0,0,s.width,s.height,0,flip_present_y?0:480,640,flip_present_y?480:0,GL_COLOR_BUFFER_BIT,GL_NEAREST);
 #endif
-#ifdef __EMSCRIPTEN__
- SDL_GL_SwapWindow(window);
-#else
 #ifdef __ANDROID__
  if(timing.direct){
   glFlush();
@@ -411,11 +409,11 @@ bool Renderer::commit(){if(!pending)return false;auto s=resolve(owner,pending);a
   return true;
  }
  if(present_trace)present_trace->before_swap();
- const bool swapped=SDL_GL_SwapWindow(window);
+#endif
+ const bool swapped=eagler::presentation::SwapSdlWindow(window);
+#ifdef __ANDROID__
  if(present_trace)present_trace->after_swap(swapped);
  if(present_monitor)present_monitor->after_swap(swapped);
-#else
- const bool swapped=SDL_GL_SwapWindow(window);
 #endif
  if(!swapped){
 #ifdef __ANDROID__
@@ -424,7 +422,6 @@ bool Renderer::commit(){if(!pending)return false;auto s=resolve(owner,pending);a
   failure=SDL_GetError();
   return false;
  }
-#endif
 stats.presentations++;return true;}
 }
 extern "C" {

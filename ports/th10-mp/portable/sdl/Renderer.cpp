@@ -1,5 +1,6 @@
 #include <eagler/wasm/Export.hpp>
 #include "Renderer.hpp"
+#include <eagler/presentation/SdlWindowSwap.hpp>
 #ifdef __ANDROID__
 #include <eagler/presentation/AndroidSurface.hpp>
 #endif
@@ -405,17 +406,13 @@ bool Renderer::commit(){if(!pending)return false;auto s=resolve(owner,pending);a
 #ifdef TH10_MP_CHAT_PREVIEW
  th10::desktop::draw_chat_preview();
 #endif
-#ifdef __EMSCRIPTEN__
- SDL_GL_SwapWindow(window);
-#else
- if(!SDL_GL_SwapWindow(window)){
+ if(!eagler::presentation::SwapSdlWindow(window)){
 #ifdef __ANDROID__
   if(eagler::presentation::RecoverAndroidSurface())return false;
 #endif
   failure=SDL_GetError();
   return false;
  }
-#endif
 stats.presentations++;return true;}
 }
 extern "C" {
