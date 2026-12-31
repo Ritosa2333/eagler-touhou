@@ -60,7 +60,9 @@ function finish(code=0,reason){
 function frame(time){raf=0;if(closed||!launched)return;
  try{
   if(document.hidden){clock.reset();presentation.reset();raf=requestAnimationFrame(frame);return;}
-  const gap=clock.add(time);maxGap=Math.max(maxGap,gap);
+  // Gameplay runs at 56 Hz. The title's normal 60 Hz is not fast-forward.
+  const batch=playback.active()||module._th05_frame_seconds()<(module._th05_scene()===4?1/56:1/60);
+  const gap=clock.add(time,batch);maxGap=Math.max(maxGap,gap);
   let steps=0;
   if(options.replayViewer&&!playback.advancing())clock.reset();
   else if(playback.active()&&playback.rate()===0){for(let n=0;n<32&&playback.advancing();n++){playback.tick();audio.pump();steps++;}}
