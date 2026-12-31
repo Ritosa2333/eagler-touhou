@@ -10,6 +10,7 @@
 #include <cstdint>
 #include <deque>
 #include <future>
+#include <limits>
 #include <mutex>
 #include <optional>
 #include <random>
@@ -228,6 +229,26 @@ struct NativeLobby::State {
         publish();
     }
 
+    // The same socket carries several runs. Filter before both consumers:
+    // the launcher sees callbacks, the game HUD sends using the snapshot.
+    bool matchesRound(const Json& message, std::string_view type) const {
+        const auto& current = view.at("room");
+        const auto serial = message.find("serial");
+        if (type == "quick-chat" || type == "free-chat")
+            return current.contains("startSerial") && serial != message.end() &&
+                serial->is_number_unsigned() && *serial == current["startSerial"];
+        if (type != "state" && type != "start" && type != "spectator-start") return true;
+
+        const auto incoming = message.find("room");
+        if (incoming == message.end() || !incoming->is_object()) return false;
+        const auto run = incoming->find("startSerial");
+        if (run == incoming->end() || !run->is_number_unsigned() ||
+            *run > std::numeric_limits<std::uint32_t>::max()) return false;
+        if (type != "state" && (serial == message.end() || !serial->is_number_unsigned() || *serial != *run))
+            return false;
+        return !current.contains("startSerial") || *run >= current["startSerial"];
+    }
+
     void read(const Socket& socket, bool lobby) {
         for (unsigned i = 0; i < 32; ++i) {
             auto packet = socket->Receive();
@@ -237,6 +258,7 @@ struct NativeLobby::State {
             auto message = Json::parse(*text, nullptr, false);
             if (!message.is_object() || !message.contains("type") || !message["type"].is_string()) continue;
             const auto type = message["type"].get<std::string>();
+            if (lobby && !matchesRound(message,type)) continue;
             if (lobby && config.roomFrame && type != "room-handoff-ready")
                 config.roomFrame(message);
             if (!lobby) {

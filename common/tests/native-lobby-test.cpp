@@ -88,11 +88,13 @@ void verifyRoomHandoff(bool scoped) {
         if (offer->code != "345671" || offer->serial != 7 || offer->owner != Lobby::RoomOwner::Game)
             throw std::runtime_error("unexpected room handoff offer");
         wait([&] { return connections->directories == 1; },"standalone directory missing");
-        std::atomic_uint closed{0};
+        std::atomic_uint closed{0}, starts{0}, chats{0};
         auto game = Lobby::AdoptGameRoom(config.product,config.relay + "/?room=" + config.product +
             "-" + offer->code + "&member=" + config.member + (scoped ? "&roomInstance=fixture-room-1" : ""),
             config.client,std::move(offer->ticket),[&](const Json& frame) {
                 if (frame.is_null()) ++closed;
+                else if (frame["type"] == "start" || frame["type"] == "spectator-start") ++starts;
+                else if (frame["type"] == "quick-chat" || frame["type"] == "free-chat") ++chats;
             });
         wait([&] {
             const auto view = game->TakeSnapshot();
@@ -105,11 +107,36 @@ void verifyRoomHandoff(bool scoped) {
         wait([&] { return connections->directories == 2; },"standalone directory did not resume on demand");
         if (connections->instanceReceived != scoped) throw std::runtime_error("wrong handoff instance");
         if (!connections->ticketReceived) throw std::runtime_error("handoff ticket did not travel in a text message");
+        std::shared_ptr<rtc::WebSocket> adopted;
         {
             std::lock_guard lock(connections->mutex);
             for (const auto& socket : connections->clients)
-                if (socket->path().value_or("").find("intent=handoff") != std::string::npos) socket->close();
+                if (socket->path().value_or("").find("intent=handoff") != std::string::npos) adopted = socket;
         }
+        if (!adopted) throw std::runtime_error("missing handoff socket");
+
+        // A restart reuses this connection. The HUD reads its next outgoing
+        // chat serial from the snapshot, while the launcher receives callbacks.
+        const Json next = {{"phase","starting"},{"startSerial",8}};
+        const Json previous = {{"phase","running"},{"startSerial",7}};
+        adopted->send(Json{{"type","start"},{"serial",8},{"room",next}}.dump());
+        adopted->send(Json{{"type","quick-chat"},{"serial",8},{"phrase","1"}}.dump());
+        adopted->send(Json{{"type","start"},{"serial",7},{"room",previous}}.dump());
+        adopted->send(Json{{"type","spectator-start"},{"serial",9},{"room",next}}.dump());
+        adopted->send(Json{{"type","state"},{"room",previous}}.dump());
+        adopted->send(Json{{"type","quick-chat"},{"serial",7},{"phrase","wait"}}.dump());
+        adopted->send(Json{{"type","free-chat"},{"serial",7},{"text","late"}}.dump());
+        adopted->send(Json{{"type","chat-status"},{"registered",false}}.dump());
+        Json result;
+        wait([&] {
+            result = game->TakeSnapshot();
+            return result.is_object() && !result.value("registered",true);
+        },"missing chat status after restart");
+        if (result["room"] != next || result["start"]["serial"] != 8 || starts != 1)
+            throw std::runtime_error("old state or mismatched start displaced the new round");
+        if (result["chat"].size() != 1 || result["chat"][0]["serial"] != 8 || chats != 1)
+            throw std::runtime_error("wrong round for chat after restart");
+        adopted->close();
         wait([&] { return closed == 1; },"game did not learn its room connection closed");
     }
     server.stop();
