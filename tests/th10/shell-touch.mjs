@@ -241,6 +241,22 @@ test('real shell: spectators and disabled touch consume source serials without e
     await h.request(controls(6));assert.equal(h.native.bombPulses,1);
   }
 });
+test('a failed spectator stream stops its network pump and can return to the same room',async()=>{
+  const h=await harness();
+  await h.start({netplaySpectator:true,netplaySpectatorId:'viewer-1'});
+  const stops=count(h,'stop');
+  h.core.application_error=()=>-5;
+  h.Module.runtimeFinish(2,0);
+  assert.equal(count(h,'stop'),stops+1,'pausing alone still pumps the failed spectator connection');
+  assert.equal(h.notifications.filter(m=>m.event==='error').length,1);
+  assert.deepEqual(h.errors.splice(0),['Game error -5']);
+  h.core.application_error=()=>0;
+  await h.request({command:'return-room'});
+  await h.start({netplaySpectator:false});
+  h.Module.runtimeFinish(0,0);
+  assert.equal(h.window.__eaglerNetplayFailed,false);
+  assert.equal(h.notifications.filter(m=>m.event==='error').length,1);
+});
 test('real shell: pagehide, detached/replaced owners and fatal graphics failure cannot revive old touch',async()=>{
   for(const retiredBy of ['pagehide','detached','replaced','contextlost']){
     const h=await harness();await h.start();await h.request(controls(1));
