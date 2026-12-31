@@ -4230,6 +4230,42 @@ test('TH09 stream startup race retries the same match without a next-match warni
   f.service.dispose();
 });
 
+test('late starts after a successful spectator launch wait for a fresh choice or the next run', async () => {
+  const attempts = [];
+  const {service, sockets, identity, events} = roomFixture({
+    launch: async ({snapshot}) => {
+      attempts.push(snapshot.startSerial);
+      if (attempts.length === 1) throw Error('failed before first frame');
+    },
+  });
+  const id = identity.lobbyClientId('th09mp');
+  service.enterRoom('th09mp', '1234', false);
+  const socket = sockets[0];
+  socket.open();
+  const room = roomState('host', {phase: 'running', spectatorTimeline: true, startSerial: 4,
+    spectators: [{clientId: id, name: 'Viewer'}]});
+  socket.message({type: 'state', room});
+  const admit = async (type = 'spectator-start', serial = 4) => {
+    socket.message({type, serial, room: {...room, startSerial: serial}});
+    await flush();
+  };
+  await admit();
+  assert.ok(events.some(([kind, operation]) => kind === 'operation-error' && operation === 'launch'));
+  await admit();
+  assert.deepEqual(attempts, [4, 4], 'failed launches remain retryable');
+  await admit('start');
+  await admit();
+  assert.deepEqual(attempts, [4, 4], 'neither delayed message reopens the same run');
+  await service.leaveSpectator();
+  await service.spectate();
+  await admit();
+  assert.deepEqual(attempts, [4, 4, 4], 'the viewer can explicitly rejoin');
+  await admit('start', 5);
+  await admit('spectator-start', 5);
+  assert.deepEqual(attempts, [4, 4, 4, 5], 'next run starts exactly once');
+  service.dispose();
+});
+
 test('late spectator messages cannot undo a departure or displace a new player on the same connection', async () => {
   const {service, sockets, identity, events, clock} = roomFixture();
   const id = identity.lobbyClientId('th09mp');

@@ -5764,7 +5764,11 @@ test('actual BrowserLauncher: spectator toolbar exits playback into the existing
   const room = {code: '1234', playerCount: 2, difficulty: 1, phase: 'playing', inputDelay: 0, predictionLimit: 8,
     startSerial: 4, spectatorTimeline: true, seats: [{clientId: 'host', name: 'A', loadout: 0, ready: true}, {clientId: 'peer', name: 'B', loadout: 1, ready: true}], spectators: []};
   await React.act(async () => {socket.open(); socket.message({type: 'state', room}); socket.message({type: 'spectator-start', serial: 4, room});});
-  await until(() => commands().includes('launch'), 'spectator Runtime launched');
+  const service = api.getTestSession().room.service;
+  await until(() => commands().includes('launch'), 'spectator Runtime launched', 15_000);
+  const {firstFrame} = connectRoomRuntime(f.native, 'th09', {host}, 'spectator');
+  await React.act(async () => f.native.emit('first-frame', firstFrame));
+  await until(() => !service.getSnapshot().launchBusy, 'spectator connected');
   assert.equal(f.outbound.findLast(message => message.command === 'configure').options.netplaySpectator, true);
   assert.ok(node('#playbackExit'), 'native spectator controls expose their playback exit');
   assert.equal(node('#player').classList.contains('room-workspace'), true, 'spectating starts inside the actual room player');
@@ -5776,6 +5780,20 @@ test('actual BrowserLauncher: spectator toolbar exits playback into the existing
   assert.equal(node('#player').classList.contains('room-workspace'), true);
   assert.equal(node('#mpRoomCode').textContent, '1234');
   assert.equal(socket.closes.length, 0, 'room membership survives playback exit');
+  assert.equal(env.document.querySelector('#playbackExit'), null);
+  await React.act(async () => {
+    socket.close(1006);
+    service.reconnect();
+    const next = f.sockets.at(-1);
+    assert.notEqual(next, socket);
+    next.open();
+    next.message({type: 'state', room});
+    assert.ok(next.sent.some(message => message.type === 'spectate'));
+    next.message({type: 'spectator-start', serial: 4, room});
+  });
+  assert.equal(service.getSnapshot().launchBusy, false, 'reclaiming the spectator seat must not restart playback');
+  assert.equal(service.getSnapshot().spectatorRequested, true);
+  assert.equal(commands().filter(command => command === 'launch').length, 1);
   assert.equal(env.document.querySelector('#playbackExit'), null);
 });
 

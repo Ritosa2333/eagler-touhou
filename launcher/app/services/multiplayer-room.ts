@@ -1047,7 +1047,9 @@ export function createMultiplayerRoom(ports: MultiplayerRoomPorts) {
         // still in flight. Late viewers wait for spectator-start, as do TH075
         // observers until the confirmed input stream opens after calibration.
         const legacyStart = !room?.roomInstance && record(message.room)?.spectators === undefined;
-        const admittedViewer = state.spectatorRequested && product !== 'th075mp' &&
+        // A viewer can exit playback and keep the spectator seat. Neither a
+        // late start nor renewed admission on reconnect should reopen that run.
+        const admittedViewer = state.spectatorRequested && serial !== launchedSpectatorSerial && product !== 'th075mp' &&
           (legacyStart || room?.spectators?.some(viewer => viewer.clientId === clientId));
         if (state.seat != null || admittedViewer) {
           if (room?.restartFrom) queueRestart(serial);
@@ -1064,7 +1066,7 @@ export function createMultiplayerRoom(ports: MultiplayerRoomPorts) {
         }
         cancelSpectatorRetry();
         if (room?.restartFrom) queueRestart(serial);
-        else if (!ports.isLaunched()) void launch();
+        else if (serial !== launchedSpectatorSerial && !ports.isLaunched()) void launch();
       } else if (message.type === 'error' && message.error) {
         if (room?.spectatorTimeline && state.spectatorRequested &&
             message.error === '本局已经开始；已保留旁观席，将在下一局生效') {
