@@ -496,7 +496,8 @@ int main(int argc,char** argv){
                                                 was_playing&&active_gameplay(*app)&&stage==app->state.game.stage);
 #endif
             const bool presented=sdl_stats()->presentations!=presented_before;
-            if(presented)launch.Presented();
+            // A close consumed during input can still leave a final draw to swap.
+            if(presented&&!stopping)launch.Presented();
             if(recording&&(presented||!alive||stopping)){
                 const auto work=SDL_GetTicksNS()-before;
                 bool active=was_playing&&active_gameplay(*app)&&stage==app->state.game.stage;
