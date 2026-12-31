@@ -437,3 +437,54 @@ for(const event of ['peer-disconnected','rtc-replace-failed','close'])test('retr
     assert.ok(s.disconnected&&!s.isRecovering());
   }finally{s.close();}
 });
+
+function roomReady(f) {
+  const at = source.indexOf('EM_JS(int, eagler_peer_is_open,');
+  const body = source.indexOf('{', at), finish = source.indexOf('\n});', body);
+  assert.ok(at >= 0 && finish > body);
+  return runInNewContext('() => ' + source.slice(body, finish + 2), {globalThis:f.global});
+}
+
+for (const kind of ['input', 'control']) test('waiting rooms pause before the ' + kind + ' close event', () => {
+  const f = fixture(undefined, 4), s = f.state, ready = roomReady(f);
+  try {
+    for (const lane of ['input', 'control']) s.setupChannel(1, f.channel(lane), lane);
+    assert.equal(ready(), 1);
+    // Chromium exposes closing (or closed) before running the channel's close handler.
+    const dc = f.peer[kind + 'Dc'];
+    for (const status of ['closing', 'closed']) {
+      dc.readyState = status;
+      assert.ok(f.peer.inputOpen && f.peer.controlOpen);
+      assert.equal(ready(), 0);
+      assert.ok(!s.disconnected && !s.failed && !s.isRecovering());
+    }
+    const next = f.channel(kind);
+    s.setupChannel(1, next, kind);
+    dc.onclose();
+    assert.equal(ready(), 1, 'a late event from the old channel cannot stall a replacement');
+    next.onerror({error:{message:'current channel failed'}});
+    assert.equal(ready(), 0);
+    assert.ok(s.disconnected && !s.isRecovering());
+  } finally { s.close(); }
+});
+
+test('a closing lane still permits departure and recovery signalling', async () => {
+  const f = fixture(undefined, 4), s = f.state, ready = roomReady(f), sent = [];
+  s.rtcReplaceCapable = true;
+  s.signal.send = wire => sent.push(JSON.parse(wire).type);
+  try {
+    for (const lane of ['input', 'control']) s.setupChannel(1, f.channel(lane), lane);
+    const input = f.peer.inputDc;
+    input.readyState = 'closing';
+    assert.equal(ready(), 0);
+    input.readyState = 'closed';
+    input.onclose();
+    assert.ok(s.isRecovering() && !s.disconnected);
+    s.notifyRunDeparture();
+    assert.deepEqual(sent, ['rtc-replace-request', 'peer-disconnected']);
+    s.signal.onmessage({data:JSON.stringify({type:'peer-disconnected',from:1})});
+    await s.signalTasks;
+    assert.ok(s.disconnected && !s.isRecovering());
+    assert.equal(ready(), 0);
+  } finally { s.close(); }
+});

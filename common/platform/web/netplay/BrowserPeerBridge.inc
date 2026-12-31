@@ -2082,7 +2082,11 @@ EM_JS(int, eagler_peer_is_open, (), {
     const state = globalThis.__eaglerPeerTransport;
     if (!state || state.failed || state.disconnected || state.rtcReplacing || !state.route) return 0;
     if (state.route === 'relay' || state.route === 'spectator') return state.relay?.readyState === WebSocket.OPEN ? 1 : 0;
-    if (state.route === 'rtc') return [...state.peers.values()].every(peer => peer.inputOpen && peer.controlOpen) ? 1 : 0;
+    // readyState can change before onclose clears the open flags. Waiting rooms
+    // must stop ticking here until the channel event resolves recovery or departure.
+    if (state.route === 'rtc') return [...state.peers.values()].every(peer =>
+        peer.inputOpen && peer.controlOpen && (!state.waitOnInputLoss ||
+            (peer.inputDc?.readyState === 'open' && peer.controlDc?.readyState === 'open'))) ? 1 : 0;
     return 0;
 });
 
