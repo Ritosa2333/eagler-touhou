@@ -133,10 +133,19 @@ async function roomTitle(){
 }
 async function command(m){if(applyInputCommand(m))return {};switch(m.command){
 case 'prepare-room':if(runtimeVariant!=='multiplayer'||launched||!configured)throw Error('Invalid room preview owner');return roomTitle();
-case 'return-room':if(runtimeVariant!=='multiplayer')throw Error('Invalid room return owner');await save();return roomTitle();
+case 'return-room':
+ if(runtimeVariant!=='multiplayer')throw Error('Invalid room return owner');
+ // This document is reused across runs. A delayed departure must not save
+ // the new run or close its peer socket. Ordinary menu restores are untagged.
+ if((m.leaveRun!==undefined||m.launchSerial!==undefined)&&
+    (m.leaveRun!==true||!launched||!netplay||netplay.spectator||!(launchSerial>0)||m.launchSerial!==launchSerial))
+  throw Error('本次离开请求所属的对局已结束');
+ await save();return roomTitle();
 case 'configure':if(launched)throw Error('游戏已启动');if(!['ogg','none'].includes(m.music))throw Error('音乐模式无效');if(m.language&&m.language!=='ja')throw Error('此构建使用日文原版');options=m.options||{};if(options.touchSensitivity!=null&&!(Number.isFinite(options.touchSensitivity)&&options.touchSensitivity>=100&&options.touchSensitivity<=300))throw Error('触控灵敏度无效');music=m.music==='ogg';touchUnlimited=options.touchMovementMode==='touch-unlimited';touchGain=Math.max(100,Math.min(300,Number(options.touchSensitivity)||100))/100;if(core?._th19_touch_motion)core._th19_touch_motion(0,0,touchUnlimited?1:0);for(const r of [...(m.sharedResources||[]),...(m.runtimeResources||[]),...(m.resources||[])])await resource(r);core._th19_music_enabled(+music);applyTouchOptions();configured=true;return {};
 case 'resources':for(const r of m.resources||[])await resource(r);return {};
-case 'launch':if(!configured)throw Error('请先配置游戏');launchSerial=Number.isSafeInteger(m.launchSerial)?m.launchSerial:null;if(!launched){core._th19_loop_stop();
+case 'launch':if(!configured)throw Error('请先配置游戏');if(!launched){
+ launchSerial=Number.isSafeInteger(m.launchSerial)?m.launchSerial:null;
+ core._th19_loop_stop();
  openGame();
  core._th19_loop_pause(0);launched=true;first=false;if(runtimeVariant==='multiplayer'&&options.netplayMode==='lan'){
  const recorder=activeRecorder=createVersusRecorder({build:program.build,names:options.netplayReplayNames,write:writeReplay,notice:message=>emit('notice',{message})});
