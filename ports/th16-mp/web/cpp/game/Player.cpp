@@ -159,6 +159,10 @@ void Player::gather_options(AnmManager& manager) {
 
 void Player::reset(AnmManager& manager, GameGlobals& globals) {
     // 0x441740
+    if (globals.eliminated) {
+        if (flags & kFlagOptionsGathered) interrupt_options(manager);
+        return;
+    }
     state = kNormal;
     life_taps = power_taps = 0;
     reset_shot_timers();
