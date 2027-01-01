@@ -451,7 +451,8 @@ export function createMultiplayerRoom(ports: MultiplayerRoomPorts) {
       });
     return taskOwner.task;
   }
-  function disconnect() {
+  // Only an explicit 'leave room' bypasses the Relay's reconnect grace.
+  function disconnect(reason: 'leave room' | 'page hide') {
     cancelSpectatorRetry();
     pendingLoadout = null;
     ports.network.reset();
@@ -466,7 +467,7 @@ export function createMultiplayerRoom(ports: MultiplayerRoomPorts) {
     state.roomActionsSupported = false;
     if (previous && previous.readyState < 2) {
       try {
-        previous.close(1000, 'leave room');
+        previous.close(1000, reason);
       } catch {}
     }
   }
@@ -930,7 +931,7 @@ export function createMultiplayerRoom(ports: MultiplayerRoomPorts) {
     state.preparation = null;
     reportedSocket = null;
     reportedResourceKey = '';
-    disconnect();
+    disconnect('leave room');
     if (product) ports.sessions.clear(product);
     epoch++;
     room = null;
@@ -1966,7 +1967,7 @@ export function createMultiplayerRoom(ports: MultiplayerRoomPorts) {
     },
     pageHide() {
       ports.network.suspend?.();
-      disconnect();
+      disconnect('page hide');
       publish();
     },
     pageShow(persisted: boolean) {
@@ -1985,11 +1986,9 @@ export function createMultiplayerRoom(ports: MultiplayerRoomPorts) {
     dispose() {
       if (disposed) return;
       clearRoomReturn();
-      // Document teardown must retain the room session for reload, like main's
-      // pagehide disconnect. Explicit leave/reset owns session deletion.
       ownerController.abort();
       preparation?.controller.abort();
-      disconnect();
+      disconnect('page hide');
       disposed = true;
       listeners.clear();
     },
