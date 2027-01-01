@@ -179,7 +179,7 @@ test('TH15 resize retires the whole old gesture before the next frame-relative p
   assert.equal(f.sent.at(-1).command, 'touch-cancel');
   assert.equal('id' in f.sent.at(-1), false);
 });
-test.each(['pointercancel', 'lostpointercapture', 'touchcancel'])('TH20 %s cancels only an owned gesture and permits the next tap', reason => {
+test.each(['pointercancel', 'lostpointercapture', 'touchcancel'])('TH20 %s ends only the interrupted zoom and gameplay contact', reason => {
   const ios = reason === 'touchcancel', f = fixture({game: 'th20', ios});
   const send = (type, id) => {
     if (ios) f.iosEvent('directSurface', type, [{identifier: id, clientX: 210, clientY: 320}]);
@@ -192,12 +192,14 @@ test.each(['pointercancel', 'lostpointercapture', 'touchcancel'])('TH20 %s cance
   send(down, 2);
   send(reason, 2);
   send(up, 2);
+  send(ios ? 'touchmove' : 'pointermove', 1);
   send(up, 1);
   send(down, 2);
   send(up, 2);
-  assert.deepEqual(f.zoomCalls, [['down', 1], ['down', 2], ['up', 1], ['up', 2], ['down', 2], ['up', 2]]);
+  assert.deepEqual(f.zoomCalls, [['down', 1], ['down', 2], ['up', 2], ['move', 1], ['up', 1], ['down', 2], ['up', 2]]);
   assert.deepEqual(f.sent.map(x => [x.type ?? x.command, x.id]), [
-    ['down', -1000000], ['down', -1000001], ['touch-cancel', undefined],
+    ['down', -1000000], ['down', -1000001], ['touch-cancel', -1000001],
+    ['move', -1000000], ['up', -1000000],
     ['down', -1000002], ['up', -1000002],
   ]);
 });

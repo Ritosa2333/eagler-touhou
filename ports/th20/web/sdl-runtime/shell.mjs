@@ -6,7 +6,7 @@ import {bindWebGLPresentation} from './webgl-presentation.mjs';
 import {acceptsPhysicalKeyDown,createBrowserKeyboard} from './directory-keyboard.mjs';
 import {installStartupBranding} from './startup-branding.mjs';
 import createModule from './th20-sdl.mjs';
-import {bindOutsideTouches} from './eagler-host.mjs';
+import {bindOutsideTouches,cancelTouch} from './eagler-host.mjs';
 import {normalizeOptions,applyTouchOptions,touchControls,suspendRuntimeAudio,resumeRuntimeAudio,directTouch,ensureSharedFontAlias,installResources as installHostResources,observeMusicWrites,mountManagedData,isSupersededRuntimeError} from './eagler-host.mjs';
 const protocol='eagler-touhou/1',game='th20',query=new URLSearchParams(location.search),canvas=document.querySelector('canvas');
 const epoch=Number(query.get('runtimeEpoch'));
@@ -17,7 +17,8 @@ const keyboard=createBrowserKeyboard({hostContext:{protocol,game,epoch,origin:lo
 });
 function clearKeyboard(){keyboard.clear();core?.sdl_keys_clear();}
 let frames=0,lastHealth=0,lastFrame=0,maxGap=0,lastPresented=0,saveTimer=null;
-const cancelTouches=bindOutsideTouches(document,canvas,()=>core,()=>launched&&options.touchEnabled);
+const acceptsTouch=()=>launched&&options.touchEnabled&&!document.hidden&&!closing;
+const cancelTouches=bindOutsideTouches(document,canvas,()=>core,acceptsTouch);
 const error=reason=>{const message=runtimeErrorText(reason);document.querySelector('#error').textContent=message;emit('error',{message,error:message});console.error(reason);};
 const u32=(ptr,count)=>new Uint32Array(core.memory.buffer,ptr,count);
 const cstring=(text,fn)=>{const bytes=new TextEncoder().encode(text+'\0'),p=core.graphics_allocate(bytes.length);try{new Uint8Array(core.memory.buffer,p,bytes.length).set(bytes);return fn(p);}finally{core.graphics_free(p);}};
@@ -96,9 +97,12 @@ async function command(message){
  case 'resources':await installResources(message.resources);return {};
  case 'keyboard':if(launched&&!document.hidden&&!closing)keyboard.event(message,!!message.down,'hosted');return {};
  case 'keyboard-clear':clearKeyboard();return {};
- case 'touch-cancel':cancelTouches();return {};
- case 'direct-touch':directTouch(core,canvas,message,{width:innerWidth,height:innerHeight});return {};
- case 'touch-controls':touchControls(core,options,message);return {};
+ case 'touch-cancel':
+  if(message.id===undefined)cancelTouches();
+  else if(acceptsTouch())cancelTouch(core,message.id);
+  return {};
+ case 'direct-touch':if(acceptsTouch())directTouch(core,canvas,message,{width:innerWidth,height:innerHeight});return {};
+ case 'touch-controls':if(acceptsTouch())touchControls(core,options,message);return {};
  case 'launch':await launch();return {};
  case 'sync':await save();return storage.status;
  case 'list':{const files=[];for(const dir of ['', '/replay'])for(const name of Module.FS.readdir(root()+dir)){const path=(dir+'/'+name).replace(/^\//,'');try{relativeSave(path);}catch{continue;}const full=root()+'/'+path,s=Module.FS.stat(full);if(Module.FS.isFile(s.mode)){const bytes=Module.FS.readFile(full);files.push({path,size:s.size});}}return {files};}
@@ -109,7 +113,7 @@ async function command(message){
  }
 }
 const enqueue=installRuntimeInbox(window,parent,{
-  protocol,game,epoch,origin:location.origin,initialized:()=>initialized,command,error,
+  protocol,game,epoch,origin:location.origin,initialized:()=>initialized,command,error,immediateTouch:true,
 });
 document.addEventListener('visibilitychange',()=>{if(!core||!launched)return;clearKeyboard();cancelTouches();if(document.hidden){suspendRuntimeAudio(Module,core);enqueue(save);}else void resumeForegroundAudio(true);});
 window.addEventListener('blur',()=>{if(core){clearKeyboard();cancelTouches();}});

@@ -1128,6 +1128,7 @@ export declare const PRODUCT_GAMES: Readonly<{
     th20: Readonly<{
         testOnly: true;
         number: "20";
+        touchCancelById: true;
         title: "東方錦上京";
         subtitle: "Fossilized Wonders";
         cardArtwork: "th20-card.webp";

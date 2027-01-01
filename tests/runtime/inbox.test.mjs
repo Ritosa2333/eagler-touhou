@@ -56,6 +56,7 @@ for (const selection of [...ordinary, {game: 'th11', variant: 'multiplayer'}]) {
     const memory = new WebAssembly.Memory({initial: 1});
     const stats = new Uint32Array(memory.buffer, 128, 6);
     const pauses = [];
+    const contacts = [];
     const core = {
       sdl_stats: () => stats.byteOffset, application_error: () => 0, sdl_audio_stats: () => 192,
       memory, allocate: () => 32, graphics_allocate: () => 32, deallocate() {}, graphics_free() {},
@@ -67,7 +68,7 @@ for (const selection of [...ordinary, {game: 'th11', variant: 'multiplayer'}]) {
       th11_loop_start() { ++loopStarts; }, th11_loop_stop() {}, th11_audio_close() {}, sdl_touch_options() {},
       sdl_key(_, down) { actions.push(down ? 'down' : 'up'); },
       sdl_keys_clear() { actions.push('clear'); },
-      sdl_touch() { actions.push('touch'); },
+      sdl_touch(type, id) { contacts.push([type,id]); actions.push('touch'); },
       sdl_touch_controls() { actions.push('controls'); },
       sdl_touch_cancel() { actions.push('cancel'); },
     };
@@ -196,18 +197,29 @@ for (const selection of [...ordinary, {game: 'th11', variant: 'multiplayer'}]) {
     postCommand('down', 'keyboard', {...keyboard, down: true});
     postCommand('up', 'keyboard', {...keyboard, down: false});
     postCommand('clear', 'keyboard-clear');
+    if (game === 'th20') {
+      contacts.length = 0;
+      const contact = (type, id) => postCommand(undefined, 'direct-touch', {type, id, x: .2, y: .4});
+      contact('down', 1);
+      contact('down', 2);
+      postCommand(undefined, 'touch-cancel', {id: 2});
+      contact('move', 1);
+      assert.deepEqual(contacts, [[0,1], [0,2], [3,2], [1,1]]);
+      assert.deepEqual(actions.splice(3), ['touch', 'touch', 'touch', 'touch']);
+    }
     postCommand('touch', 'direct-touch', {id: 4, type: 'down', x: .3, y: .4});
     postCommand('controls', 'touch-controls', {controls: {fireEnabled: true}});
     postCommand('cancel', 'touch-cancel');
     postCommand('read', 'read', {path: game + '.cfg'});
     const immediate = ['down', 'up', 'clear'], touch = ['touch', 'controls', 'cancel'];
-    if (game === 'th11') immediate.push(...touch);
+    const liveTouch = game === 'th11' || game === 'th20';
+    if (liveTouch) immediate.push(...touch);
     assert.deepEqual(actions, immediate);
     await settle();
     assert.deepEqual(replies.map(({message}) => message.request), immediate);
     finish(Object.assign(new Error('save failed'), {errno: 17}));
     await settle();
-    const delayed = game === 'th11' ? [] : touch;
+    const delayed = liveTouch ? [] : touch;
     assert.deepEqual(actions, [...immediate, ...delayed, 'read']);
     const ok = request => ({...identity, request, ok: true});
     const expected = [...immediate.map(ok),

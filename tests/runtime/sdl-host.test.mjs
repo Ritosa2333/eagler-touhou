@@ -141,11 +141,32 @@ for (const game of selectedPortGames(['th08', 'th10', 'th20'])) {
      assert.deepEqual(calls[2],[1,-1073741824,.5,-1/9]);
      send('pointerup');assert.equal(calls.at(-1)[0],2);
      const n=calls.length;send('lostpointercapture');assert.equal(calls.length,n);
-     send('pointerdown');send('pointercancel');assert.deepEqual(calls.at(-1),['cancel']);
+     if(game==='th20'){
+      for(const reason of ['pointercancel','lostpointercapture']){
+       send('pointerdown');
+       const first=calls.at(-1)[1];
+       send('pointerdown',outside,{pointerId:5});
+       const second=calls.at(-1)[1];
+       send(reason,outside,{pointerId:5});
+       assert.deepEqual(calls.at(-1),[3,second,0,0]);
+       const before=calls.length;
+       send('pointerup',outside,{pointerId:5});
+       send('pointermove');
+       send('pointerup');
+       assert.deepEqual(calls.slice(before).map(([type,id])=>[type,id]),[[1,first],[2,first]]);
+      }
+      directTouch(core,canvas,{type:'cancel',id:-1000000},{});
+      assert.deepEqual(calls.at(-1),[3,-1000000,0,0]);
+      const before=calls.length;
+      for(const id of [null,'2',1.5,2**32+4])directTouch(core,canvas,{type:'cancel',id},{});
+      assert.equal(calls.length,before);
+     }else{
+      send('pointerdown');send('pointercancel');assert.deepEqual(calls.at(-1),['cancel']);
+      send('pointerdown');send('lostpointercapture');assert.deepEqual(calls.at(-1),['cancel']);
+     }
      const m=calls.length;send('pointermove');send('pointerup');assert.equal(calls.length,m);
-     send('pointerdown');cancel();const k=calls.length;
+     send('pointerdown');cancel();assert.deepEqual(calls.at(-1),['cancel']);const k=calls.length;
      send('pointermove');send('pointerup');assert.equal(calls.length,k);
-     send('pointerdown');send('lostpointercapture');assert.deepEqual(calls.at(-1),['cancel']);
     });
   });
 }

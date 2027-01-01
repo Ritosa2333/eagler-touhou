@@ -1040,6 +1040,7 @@ export const PRODUCT_GAMES = Object.freeze({
     th20: Object.freeze({
         testOnly: true,
         number: "20",
+        touchCancelById: true,
         title: "東方錦上京",
         subtitle: "Fossilized Wonders",
         cardArtwork: "th20-card.webp",

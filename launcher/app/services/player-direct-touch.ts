@@ -58,18 +58,10 @@ export function bindPlayerDirectTouch({surface, frame, ios, zoom, context, allow
     event.preventDefault(); Object.assign(contact, p);
     postDirectTouch(context(), 'move', contact);
   });
-  // TH20 cancels the entire gesture, including other held fingers. Retire
-  // those contacts here as well so later releases cannot reach a new menu.
-  function cancelGesture({pointerType, clientX, clientY}: GameZoomPointerInput) {
-    if (zoom.isActive()) for (const pointerId of points.keys())
-      zoom.endPointer({pointerId, pointerType, clientX, clientY, currentTarget: surface});
-    cancel();
-  }
   function release(event: PointerEvent) {
     const contact = points.get(event.pointerId); if (!contact) return;
     event.preventDefault();
     const runtime = context();
-    if (event.type !== 'pointerup' && runtime.game === 'th20') return cancelGesture(event);
     const p = Number.isFinite(event.clientX) ? point(event, zoom.isActive()) : null;
     if (p) Object.assign(contact, p); points.delete(event.pointerId);
     if (zoom.isActive()) zoom.endPointer(event);
@@ -107,11 +99,6 @@ export function bindPlayerDirectTouch({surface, frame, ios, zoom, context, allow
   const releaseIos = (event: TouchEvent) => {
     if (!ios) return; event.preventDefault();
     const runtime = context();
-    if (event.type === 'touchcancel' && runtime.game === 'th20') {
-      const owned = Array.from(event.changedTouches).find(touch => points.has(touch.identifier));
-      if (owned) cancelGesture(zoomInput(owned));
-      return;
-    }
     const byId = cancelsById(runtime);
     const cancelled = event.type === 'touchcancel' && (runtime.game === 'hsob' || runtime.game === 'th02' || runtime.game === 'th14' || runtime.game === 'th16');
     for (const touch of Array.from(event.changedTouches)) {

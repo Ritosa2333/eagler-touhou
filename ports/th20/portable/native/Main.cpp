@@ -108,6 +108,9 @@ int play(w2c_env& h, presentation::LauncherPresentation& launch) {
             if (event.type == SDL_EVENT_WINDOW_FOCUS_LOST || event.type == SDL_EVENT_WINDOW_FOCUS_GAINED) {
                 unfocused = event.type == SDL_EVENT_WINDOW_FOCUS_LOST;
                 pause(unfocused);
+            } else if (event.type == SDL_EVENT_FINGER_CANCELED) {
+                if (const int id = touch::CancelFinger(event.tfinger)) pointer(3, id, 0, 0);
+                continue;
             } else if (input::CancelsPointerInput(event)) cancel(h);
             else if (event.type == SDL_EVENT_WINDOW_PIXEL_SIZE_CHANGED) {
                 // The overlay drops contacts when its pixel geometry changes.
