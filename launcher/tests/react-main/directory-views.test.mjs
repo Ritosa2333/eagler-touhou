@@ -1099,6 +1099,23 @@ test('TH02 rooms mark disabled rapid fire as a special rule',async()=>{
 });
 
 
+test('Zero spectators only hides the count, including when the last viewer leaves', async () => {
+  const playing = room({phase:'playing', joinable:false, spectatable:true, startedAt:Date.now() - 60_000});
+  const f = await fixture().live([playing]);
+  await mountLobby(f);
+  for (const view of ['list', 'mixed', 'grouped']) {
+    await click(`button[data-view="${view}"]`);
+    for (const spectators of [0, 1, 7, 0]) {
+      await f.receive([{...playing, spectators}]);
+      const counts = all('.lobby-room-watchers');
+      assert.equal(counts.length, spectators ? 1 : 0);
+      if (spectators) assert.equal(counts[0].getAttribute('aria-label'), t('en','th09.spectatorCount',{count:spectators}));
+      assert.ok(n('.lobby-room-duration').textContent);
+      assert.equal(n('.lobby-join[data-entry="spectate"]').disabled, false);
+    }
+  }
+});
+
 test('List ticket keeps the audience and clock after the game title, and only the stub enters the room', async () => {
   const f = await fixture().live([room({createdAt: Date.now() - 64000, spectators: 7,
     listeningTrack: {name:'Theme', artist:'Composer'}, disableCheatMovement:true, challengeMode:true})]);

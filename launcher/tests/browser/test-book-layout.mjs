@@ -256,8 +256,9 @@ try {
   const roomsBefore = await roomLayout();
   assert.ok(await lobby.$$eval('.lobby-room-facts', facts => facts.length === 5 && facts.every(node =>
     node.querySelector('.lobby-room-state').getBoundingClientRect().width <= 1 &&
-    node.querySelector('.lobby-room-watchers').getBoundingClientRect().width > 1)),
-    'Ordinary status labels are hidden while spectator counts remain visible');
+    (node.closest('[data-key="th15mp-4115"]') ? !node.querySelector('.lobby-room-watchers')
+      : node.querySelector('.lobby-room-watchers').getBoundingClientRect().width > 1))),
+    'Ordinary status labels and the zero spectator count are hidden');
   await lobby.click('#refreshRooms');
   await lobby.waitForSelector('#roomList[aria-busy="true"] .lobby-join:disabled');
   assert.deepEqual(await roomLayout(), roomsBefore, 'Refreshing keeps all five rooms and their actions in place');

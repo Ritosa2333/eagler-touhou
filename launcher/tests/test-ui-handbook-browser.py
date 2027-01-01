@@ -79,7 +79,10 @@ def check_directory(rows, rooms):
         expected_rules = "".join(expected_rules) or "常规"
         assert row["rules"] == [{"text": expected_rules, "visible": True}], row
         assert len(row["controls"]) == sum(bool(seat) for seat in room["seats"]), row
-        assert row["watchers"][0]["text"] == f'{room["spectators"]} 人旁观', row
+        if room["spectators"]:
+            assert row["watchers"][0]["text"] == f'{room["spectators"]} 人旁观', row
+        else:
+            assert not row["watchers"], row
         assert row["count"] == f'{room["players"]}/{room["capacity"]} 人', row
         assert " " not in row["heading"] and row["heading"].startswith("東方"), row
         assert abs(row["cover"]["width"] - row["cover"]["height"]) < 1 and row["coverNumbers"] == 0, row

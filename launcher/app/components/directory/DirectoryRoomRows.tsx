@@ -129,8 +129,9 @@ function RoomRow({
   const longWait = waitingSeconds >= 15 * 60;
   const showState = longWait || (ticketHeading && state !== 'recruiting');
   const statusLabel = t(longWait ? 'lobby.longWait' : `lobby.${state}`);
-  const watchers = t('th09.spectatorCount', {count: room.spectators});
+  const watchers = room.spectators > 0 ? t('th09.spectatorCount', {count: room.spectators}) : undefined;
   const running = room.phase !== 'lobby' && (duel || !!room.startedAt);
+  const showTicketDetails = ticketHeading && (watchers !== undefined || running || waitingSince !== undefined);
   const spectating = directoryRoomSpectatorEntry(room);
   const owned = snapshot.mine?.product === room.product && snapshot.mine.code === room.code;
   // Keep the last known action in place during refresh and background reconnects.
@@ -148,7 +149,7 @@ function RoomRow({
       aria-busy={available && snapshot.loading || undefined}
       disabled={disabled}
       aria-label={`${disabled ? action : entry} ${game.title} #${room.code}`}
-      aria-describedby={`${id}-title ${id}-players ${id}-facts${ticketHeading ? ` ${id}-details` : ''}`}
+      aria-describedby={`${id}-title ${id}-players ${id}-facts${showTicketDetails ? ` ${id}-details` : ''}`}
       title={snapshot.mine ? t('lobby.conflict') : undefined}
       onClick={() => service.joinRoom(room.product, room.code)}
     >
@@ -164,9 +165,9 @@ function RoomRow({
     <OverflowText autoScroll>{[room.listeningTrack.name, room.listeningTrack.artist].filter(Boolean).join(ticketHeading ? ' | ' : ' - ')}</OverflowText>
   </span>;
   const details = <>
-    <span className="lobby-room-watchers" role="img" aria-label={watchers} title={watchers}>
+    {watchers && <span className="lobby-room-watchers" role="img" aria-label={watchers} title={watchers}>
       <Eye aria-hidden="true"/>{ticketHeading ? room.spectators : watchers}
-    </span>
+    </span>}
     {running && <span className="lobby-room-duration">
       <AlarmClock aria-hidden="true"/>
       <RoomElapsed compact={!!ticketHeading} phase={room.phase} startedAt={room.startedAt}
@@ -258,7 +259,7 @@ function RoomRow({
     >
       {ticketHeading ? <RoomTicket
         heading={ticketHeading}
-        details={<span className="pass-details" id={`${id}-details`}>{details}</span>}
+        details={showTicketDetails && <span className="pass-details" id={`${id}-details`}>{details}</span>}
         info={info} players={players} facts={facts} action={entryButton}
       /> : <>
         <div className="lobby-room-title">
