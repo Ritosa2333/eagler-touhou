@@ -352,3 +352,35 @@ for (const late of [false, true]) test('a second resume tap can complete an acti
   assert.deepEqual(owner.rows, guest.rows);
   assert.deepEqual(owner.engine.snapshot(), guest.engine.snapshot());
 });
+
+if (runtime && core) test('mixed play ticks the mixer for a silent active frame but not for a paused row', async t => {
+  // Keep the packaged connectGame and TH03 driver. Supply exact room rows in memory.
+  const {registerHooks} = await import('node:module');
+  const source = 'export {connectGame} from ' + JSON.stringify(pathToFileURL(resolve(root, 'pc98-web-room.mjs')).href) +
+    '; export const openRoom = ({options}) => options;';
+  const hooks = registerHooks({resolve(name, context, next) {
+    if (name === './pc98-web-room.mjs' && context.parentURL?.endsWith('/native-peer-match.mjs'))
+      return {url: 'data:text/javascript,' + encodeURIComponent(source), shortCircuit: true};
+    return next(name, context);
+  }});
+  t.after(() => hooks.deregister());
+  globalThis.document = {querySelector: () => null};
+  t.after(() => { delete globalThis.document; });
+  const {createPeerMatch} = await load('native-peer-match');
+  const engine = await instrument(), committed = [], confirmed = [];
+  Object.assign(engine, {
+    _th03_selection_index: p => p, _th03_classic_match_serial: () => 1, _th03_classic_match_winner: () => -1,
+    _th03_classic_audio_command_count: () => 0, _th03_classic_audio: () => 0, _th03_classic_audio_frames: () => 0,
+    _th03_classic_audio_commit(count) { committed.push([engine.calls.length, count]); return 0; },
+  });
+  const rows = [[516, 104], [0, 128], [0, 0], [0, 128]];
+  const room = {header: {}, status: {}, frame: 0, dirty: null, pump: () => true,
+    get confirmed() { return this.frame; }, prepare() { return {inputs: rows[this.frame]}; },
+    commit() { this.frame++; }, discard() {}, close() {},
+  };
+  const match = createPeerMatch({seat: 1, engine, launch: room, onFrame() {}, onConfirmedInput: f => confirmed.push(f)});
+  t.after(() => match.stop());
+  rows.forEach(() => assert(match.tick()));
+  assert.deepEqual(confirmed, [0, 1, 2, 3]);
+  assert.deepEqual(committed, [[1, 0], [2, 0]]);
+});

@@ -95,7 +95,8 @@ class Session final : public pc98::Game
 #ifdef EAGLER_PC98_ROOM
     pc98::Room* room_ = nullptr;
     int music_=-1, effects_=-1;
-    std::array<std::vector<std::uint32_t>,16> commands_;
+    // Paused rows have no audio tick. An active tick can have zero commands.
+    std::array<std::optional<std::vector<std::uint32_t>>,16> commands_;
     std::array<std::array<bool,2>,16> focusHistory_{};
     std::vector<std::byte> pcm_;
 
@@ -128,10 +129,12 @@ class Session final : public pc98::Game
         const auto& values = frame.inputs;
         const auto [native,menu] = controls.Prepare({unsigned(values[0]&4095),unsigned(values[1]&4095)},
             frame.frame,th03_classic_scene(),th03_classic_surrender_allowed(),true);
-        auto& commands = commands_[frame.frame%16];
-        commands.clear();
+        auto& pending = commands_[frame.frame%16];
         frame.restart = menu.restartRequested && menu.seat==int(room_->Rules().seat);
-        if (controls.pause.owner>=0) return true;
+        if (controls.pause.owner>=0) {
+            pending.reset();
+            return true;
+        }
         focused_ = th03::host::ApplyMatchControls(values[0], values[1], menu, room_->Rules().focus);
         th03_classic_speculative(speculative,replaying);
         const int status=th03_classic_step_pair(native.first,native.second,native.system,native.charge);
@@ -139,6 +142,7 @@ class Session final : public pc98::Game
         if (speculative && (status || th03_classic_boundary() || th03_classic_scene()!=9 || th03_classic_paused()))
             return false;
         if (status<0 || status==5) throw std::runtime_error("TH03 room step failed "+std::to_string(status));
+        auto& commands = pending ? *pending : pending.emplace();
         commands.resize(th03_classic_audio_command_count());
         if (!commands.empty()) std::memcpy(commands.data(),th03_classic_audio_commands(),commands.size()*4);
         return status==0;
@@ -149,7 +153,9 @@ class Session final : public pc98::Game
              | (unsigned(th03_selection_index(1))&255);
     }
     void Publish(const pc98::RoomFrame& frame,bool audible) override {
-        const auto& commands = commands_[frame.frame%16];
+        const auto& pending = commands_[frame.frame%16];
+        if (!pending) return;
+        const auto& commands = *pending;
         if (!commands.empty()) std::memcpy(th03_classic_audio_commands(),commands.data(),commands.size()*4);
         if (th03_classic_audio_commit(int(commands.size()))!=0)
             throw std::runtime_error("TH03 confirmed audio failed");
