@@ -13,11 +13,15 @@ function definition(source, signature) {
   return source.slice(start, end + 2);
 }
 
-export function checkGameWindow(test, game) {
-  test(game + ' web render cadence', () => verifyGameWindow(game, 'web'));
-  test(game + ' native render cadence', () => verifyGameWindow(game, 'native'));
-  test(game + ' callback render cadence and VSync selection', () => verifyGameWindow(game, 'callback'));
-  test(game + ' capped room redraws during a stall and paces spectators', () => verifyGameWindow(game, 'room'));
+export function checkGameWindow(test, game, variant = 'both') {
+  if (variant !== 'multiplayer') {
+    test(game + ' web render cadence', () => verifyGameWindow(game, 'web'));
+    test(game + ' native render cadence', () => verifyGameWindow(game, 'native'));
+    test(game + ' callback render cadence and VSync selection', () => verifyGameWindow(game, 'callback'));
+  }
+  if (variant !== 'normal') {
+    test(game + ' capped room redraws during a stall and paces spectators', () => verifyGameWindow(game, 'room'));
+  }
 }
 
 async function verifyGameWindow(game, host) {

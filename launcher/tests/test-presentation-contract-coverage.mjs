@@ -3,6 +3,7 @@ import {nativeNodeExecutable} from './support/node-runtime.mjs';
 import {selectedPortGames} from '../../tools/ports/port-selection.mjs';
 import assert from "node:assert/strict";
 import { readFile } from "node:fs/promises";
+import { dirname, resolve } from "node:path";
 import { execFileSync } from "node:child_process";
 import { workspacePath } from "../lib/workspace-layout.mjs";
 import {presentationCases as verification} from '../../tests/runtime/presentation-cases.mjs';
@@ -12,20 +13,28 @@ import { runNativeCpp } from "./support/native-cpp.mjs";
 import {runPortTests} from '../../tools/ports/required-tests.mjs';
 import { root, targets as sourceTargets } from "../../tools/ports/inputs.mjs";
 
-const normalTargets = sourceTargets({variant: 'normal'});
 const sourceGames = [...new Set(sourceTargets().filter(target => !["th01","th02","th03","th04"].includes(target.game)).map(target => target.game))].sort();
 assert.deepEqual(Object.keys(verification).sort(), sourceGames,
   "required presentation verification must cover every checked-in source Runtime owner");
 
-for (const game of selectedPortGames(Object.keys(verification), process.env, 'presentation')) {
-  const lane = verification[game];
+const applicable = sourceTargets({variant: process.env.EAGLER_PORT_CHECK_VARIANT})
+  .filter(({game, variant}) => variant === 'multiplayer' ? verification[game]?.multiplayer : verification[game]);
+const games = selectedPortGames([...new Set(applicable.map(target => target.game))], process.env, 'presentation');
+
+for (const target of applicable) {
+  const {game, variant} = target;
+  if (!games.includes(game)) continue;
+  const lane = variant === 'multiplayer' ? verification[game].multiplayer : verification[game];
   if (lane.kind === 'game-window') {
-    checkGameWindow(test, game);
+    checkGameWindow(test, game, variant);
     continue;
   }
-  test(game + ' presentation contract', async () => {
-    const target = normalTargets.find(target => target.game === game);
-    assert.ok(target, game + ': missing normal source');
+  test(game + (variant === 'multiplayer' ? ' multiplayer' : '') + ' presentation contract', async () => {
+    if (lane.kind === 'native-schedule') {
+      const path = resolve(root, lane.source);
+      await runNativeCpp(await readFile(path, 'utf8'), {includes: [dirname(path)]});
+      return;
+    }
     if (lane.kind === 'replay-timing') {
       runPortTests(target, lane.tests, 'ordinary-clock', 'recording-clock', 'recording-presentation');
       const {ReplayTiming, replaySpeed} = await import('../../ports/th143/web/replay-timing.mjs');
@@ -56,8 +65,6 @@ ${exercise}`, {includes: [workspacePath(game, 'web/cpp/game'), workspacePath('la
         await runNativeCpp(ordinaryClockCase(host), {
           includes: [workspacePath(game, 'web/cpp'), workspacePath('launcher', '../common/include')],
         });
-        const directory = workspacePath('launcher', '../tests/th09/web/multiplayer');
-        await runNativeCpp(await readFile(directory + '/frame-schedule.cpp', 'utf8'), {includes: [directory]});
         return;
       }
       assert.match(host, /cadence\.advance\(/, `${game}: browser loop must consume its cadence owner`);

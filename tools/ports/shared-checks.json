@@ -52,6 +52,16 @@
       "files": ["launcher/tests/test-presentation-contract-coverage.mjs"]
     },
     {
+      "id": "multiplayer-presentation",
+      "scope": "target",
+      "games": ["th06", "th07", "th075", "th09"],
+      "level": "source-contract",
+      "runner": "vitest",
+      "project": "workspace",
+      "variants": ["multiplayer"],
+      "files": ["launcher/tests/test-presentation-contract-coverage.mjs"]
+    },
+    {
       "id": "web-shell-protocol",
       "scope": "directory",
       "level": "module",
