@@ -127,8 +127,13 @@ test('th13 limits playback to the current spectator run and seekable frames', {t
   acceptControl = true;
   await play({action: 'seek', frame: 10});
   await play({action: 'seek', frame: 90});
+  const departures = [];
+  t.after(() => { delete globalThis.__eaglerPeerTransport; });
+  globalThis.__eaglerPeerTransport = {notifyRunDeparture() { departures.push(previews); }};
+  const leave = launchSerial => ({leaveRun: true, launchSerial});
   const viewerStarts = starts;
-  assert.equal((await send('return-room')).presented, true);
+  assert.equal((await send('return-room', leave(1))).presented, true);
+  assert.deepEqual(departures, []);
   assert.equal(starts, viewerStarts + 1);
   assert.equal(events.findLast(event => 'spectatorPlayback' in event)?.spectatorPlayback, null);
   await fail({action: 'play'});
@@ -144,14 +149,29 @@ test('th13 limits playback to the current spectator run and seekable frames', {t
     [run, 'seek', 10], [run, 'seek', 10], [run, 'seek', 90],
   ]);
 
-  // The preview can report success before webglcontextlost is dispatched.
-  const playerStarts = starts;
+  // The same document has replaced a viewer with a player. A delayed
+  // command from the viewer must not close the player's new transport.
+  await send('launch', {launchSerial: 1});
+  for (const serial of [1, undefined, '2']) {
+    const stale = await send('return-room', leave(serial), false);
+    assert.match(stale.error, /请求所属的对局已结束/);
+  }
   assert.equal(previews, 1);
+  assert.deepEqual(departures, []);
+  assert.equal((await send('return-room', leave(2))).presented, true);
+  await send('return-room', leave(2), false);
+  assert.deepEqual(departures, [1]);
+
+  // The preview can report success before webglcontextlost is dispatched.
+  await send('launch', {launchSerial: 3});
+  const playerStarts = starts;
+  assert.equal(previews, 2);
   game._th13_room_preview = () => { ++previews; lost = true; return 1; };
   for (let i = 0; i < 2; ++i) {
     const result = await send('return-room', {}, false);
     assert.match(result.error, /图形环境失效/);
-    assert.equal(previews, 2);
+    assert.equal(previews, 3);
+    assert.deepEqual(departures, [1]);
     assert.equal(starts, playerStarts);
   }
 });
