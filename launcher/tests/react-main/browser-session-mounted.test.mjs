@@ -3259,6 +3259,31 @@ test('actual BrowserLauncher: failed installation explains the server error and 
   assert.ok(node('[data-download-failed="hsob"] button').textContent.includes('Retry'));
 });
 
+test('actual BrowserLauncher: cancelling an offline ZIP preserves the previous game data until retry', async () => {
+  await mountBrowser({initial: '/en.html?game=th06', host: installedHost(['th06', 'th07']), seedPackages: ['th06', 'th07']});
+  const session = api.getTestSession();
+  const current = async game => {
+    const {generation} = await api.readCurrentPackageGeneration(game);
+    const file = await api.readPackageObject(generation.files['game-data'].objectId);
+    return {id: generation.id, bytes: [...new Uint8Array(await file.blob.arrayBuffer())]};
+  };
+  const install = (game, bytes, ...args) => session.installation.importFiles(game, 'original',
+    [importPackageFile(game, 'original', Uint8Array.from(bytes))], ...args);
+  await React.act(async () => {
+    const first = await current('th06'), other = await current('th07');
+    const controller = new AbortController();
+    await assert.rejects(install('th06', [4, 5, 6], controller.signal, undefined, progress => {
+      if (progress.completed === 1) controller.abort();
+    }), {name: 'AbortError'});
+    assert.deepEqual(await current('th06'), first);
+    assert.deepEqual(await current('th07'), other);
+    await install('th06', [4, 5, 6]);
+    await install('th07', [7, 8, 9]);
+    assert.deepEqual((await current('th06')).bytes, [4, 5, 6]);
+    assert.deepEqual((await current('th07')).bytes, [7, 8, 9]);
+  });
+});
+
 test('actual BrowserLauncher: import-only installation → invalid file → valid canonical ZIP waits for an explicit Start', async () => {
   const f = await mountBrowser({initial: '/en.html?game=th06', resourceMode: 'import'});
   await until(() => node('#launchText').textContent === 'Install game' && !node('#launch').disabled, 'import-only installation is ready');

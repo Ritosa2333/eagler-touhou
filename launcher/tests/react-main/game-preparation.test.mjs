@@ -668,6 +668,24 @@ test('main 6263: file-only reaches native ready without configure, MIDI, languag
   assert.equal(r.outbound.some(message => message.command === 'launch'), false);
 });
 
+test('a late cancel refreshes committed raw DATA instead of reporting a rollback', async () => {
+  const controller = new AbortController(), game = 'th08';
+  const gameData = {...host().games.th06.gameData, path: 'th08.dat'};
+  const file = Object.assign(new Blob([bytes]), {name: gameData.path});
+  let forwarded, committed;
+  const f = acquisitionFixture({hostValue: {games: {[game]: {gameData}}}, dependencies: {
+    installAcquired: async ({descriptor, signal}) => {
+      forwarded = signal;
+      committed = {game, descriptor, id: 'committed'};
+      controller.abort();
+      return {generation: committed, installation: null};
+    },
+  }});
+  assert.equal(await f.acquisition.importPackage({game, file, signal: controller.signal}), committed);
+  assert.equal(forwarded, controller.signal);
+  assert.deepEqual(f.calls, ['refresh:th08']);
+});
+
 for (const form of ['runtime', 'runtimes']) test(`main 4018 and original package/legacy tests: historical ${form} is accepted, executable files excluded from FS`, async () => {
   const original = generation(), descriptor = structuredClone(original.descriptor);
   descriptor.files.entry = {source: 'runtime/th06.html', target: '/runtime/th06.html', revision: 'html-r1', bytes: 4};

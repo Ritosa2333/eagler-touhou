@@ -38,7 +38,7 @@ export function installPackageFromAcquisition(options: {
 
 export function installParsedPackageZip(
   parsed: ParsedPackageZip,
-  options?: { onProgress?: ((progress: PackageInstallProgress) => void) | null },
+  options?: { onProgress?: ((progress: PackageInstallProgress) => void) | null; signal?: AbortSignal | null },
 ): Promise<InstalledPackageResult>;
 
 export function installPackageFromRemote(descriptor: PackageDescriptor, options: {

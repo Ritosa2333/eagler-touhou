@@ -277,12 +277,12 @@ export async function installPackageFromAcquisition(options) {
       installPackageFromAcquisitionExclusive(options, webLockHeld)));
 }
 
-export async function installPackageFromZip(blob, { onProgress = null } = {}) {
+export async function installPackageFromZip(blob, options) {
   const parsed = await parsePackageZip(blob);
-  return installParsedPackageZip(parsed, { onProgress });
+  return installParsedPackageZip(parsed, options);
 }
 
-export async function installParsedPackageZip(parsed, { onProgress = null } = {}) {
+export async function installParsedPackageZip(parsed, { onProgress = null, signal = null } = {}) {
   if (!parsed?.descriptor || !(parsed.files instanceof Map)) throw new Error("invalid parsed Package ZIP");
   validatePackageDescriptor(parsed.descriptor);
   const missingBaseFiles = parsed.descriptor.base.files.filter(fileId => {
@@ -296,6 +296,7 @@ export async function installParsedPackageZip(parsed, { onProgress = null } = {}
   return installPackageFromAcquisition({
     descriptor: parsed.descriptor,
     desiredFileIds,
+    signal,
     source: "local",
     // ZIP bytes explicitly supplied by the user take precedence over any
     // existing object even if a third-party Descriptor reused the revision.

@@ -772,7 +772,8 @@ export function createPackageAcquisition({metadata, baseUrl, translate: t, fetch
     const host = metadata.getSnapshot().siteManifest, expected = host?.games[game]?.gameData;
     function expectedData() {if (!expected) throw new Error(t('runtime.dataDescriptorMissing', {game})); return expected;}
     async function done(result: InstalledPackageResult) {
-      checkPreparationAbort(signal); await installedChanged(game);
+      // The installer honors cancellation until commit. Keep a committed generation visible.
+      await installedChanged(game);
       try {void requestPersistence?.().catch(() => {});} catch {}
       return result.generation;
     }
@@ -808,7 +809,7 @@ export function createPackageAcquisition({metadata, baseUrl, translate: t, fetch
       if (!rawDataImportHashMatches(data, hash)) throw new Error(t('package.rawDataHashMismatch', {game: label}));
       const descriptor = {...createRawDataImportPackageDescriptor(game, data, hash), gameVersion: version}, id = descriptor.runtimeRequirement!.dataFile;
       progress(request, 'package.installingRawData', {game: label});
-      return done(await deps.installAcquired({descriptor, desiredFileIds: [id], source: 'local', reuseCurrent: false,
+      return done(await deps.installAcquired({descriptor, desiredFileIds: [id], source: 'local', reuseCurrent: false, signal,
         acquire: async fileId => {checkPreparationAbort(signal); return fileId === id ? bytes : null;},
         onProgress: value => progress(request, 'package.installingRawDataProgress', {game: label, ...value})}));
     }
@@ -825,7 +826,7 @@ export function createPackageAcquisition({metadata, baseUrl, translate: t, fetch
       // descriptor; App-managed execution and FS code exclusion are separate.
       progress(request, 'package.importingSimple');
       if(game==='th075'&&!isTh075Resources({game,descriptor:parsed.descriptor}))return installTh075Legacy(parsed.descriptor,parsed.files);
-      return done(await deps.installZip(parsed, {onProgress: value => progress(request, 'package.importingProgress', {...value})}));
+      return done(await deps.installZip(parsed, {signal, onProgress: value => progress(request, 'package.importingProgress', {...value})}));
     } catch (error) {if (!/Package ZIP is missing package\.json/.test(preparationErrorText(error))) throw error;}
     const data = expectedData(), legacy = await deps.parseLegacy(file); checkPreparationAbort(signal);
     if (legacy.manifest.game !== game) throw new Error(t('package.legacyWrongGame', {actual: legacy.manifest.game, expected: game}));
@@ -854,7 +855,7 @@ export function createPackageAcquisition({metadata, baseUrl, translate: t, fetch
     const adapted = adaptLegacyGamePackToPackage(legacy, {protocol: HOST_PROTOCOL});
     if (version === "beauty") adapted.descriptor = {...adapted.descriptor, gameVersion: version};
     if(game==='th075')return installTh075Legacy(adapted.descriptor,adapted.files);
-    return done(await deps.installZip(adapted, {
+    return done(await deps.installZip(adapted, {signal,
       onProgress: value => progress(request, 'package.migratingLegacyProgress', {...value})}));
   }
   async function installedResult(installed: CurrentPackageGeneration, request: AcquisitionRequest): Promise<PackageAcquisitionResult> {
