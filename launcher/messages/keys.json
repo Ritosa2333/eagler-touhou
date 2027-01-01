@@ -10756,6 +10756,18 @@
     "id": "cloudSave_restoreFailed",
     "params": []
   },
+  "cloudSave.downloadOriginal": {
+    "id": "cloudSave_downloadOriginal",
+    "params": []
+  },
+  "cloudSave.saveBeforeClosing": {
+    "id": "cloudSave_saveBeforeClosing",
+    "params": []
+  },
+  "cloudSave.originalDownloadFailed": {
+    "id": "cloudSave_originalDownloadFailed",
+    "params": []
+  },
   "cloudSave.restoreIncomplete": {
     "id": "cloudSave_restoreIncomplete",
     "params": []

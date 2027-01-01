@@ -72,9 +72,9 @@ function environment(){
   };
   globalThis.__cloudRequest=backend;
   return {storage,reads,requests,uploaded,get current(){return current;},set current(value){current=value;},set available(value){available=value;},set unauthorized(value){unauthorized=value;},
-    makeSync({files=[],playerLock,user='alice',decide,decideStart=async kind=>kind==='other-device',restore:restorePort,isRunning=()=>false,store=storage}={}){
+    makeSync({files=[],download,playerLock,user='alice',decide,decideStart=async kind=>kind==='other-device',restore:restorePort,isRunning=()=>false,store=storage}={}){
       api.setAccountSession({status:'member',user:{username:user,name:user}});
-      const sync=api.createCloudSaveSync({storage:store,playerLock,read:async(_product,names)=>{reads.push([...names]);return files;},isRunning,notify:key=>requests.push({notify:key}),
+      const sync=api.createCloudSaveSync({storage:store,download,playerLock,read:async(_product,names)=>{reads.push([...names]);return files;},isRunning,notify:key=>requests.push({notify:key}),
         decide:decide??(async()=>'local'),decideStart,closeForHandoff:async()=>false,retirePrepared:async()=>true,restore:restorePort??(async()=>{})});
       services.add(sync);return sync;
     }};
@@ -800,6 +800,7 @@ for (const outcome of ['unchanged','restored','partial','silent','missing','unre
     assert.equal(syncs,1);
     assert.equal(reads,1,'the rollback must be read back even after a write error');
     assert.equal(result,confirmed?'continue':'cancel');
+    assert.deepEqual(sync.getRecoveries().map(entry=>entry.names),confirmed?[]:[[scoreName]]);
     if(confirmed)assert.deepEqual(bytes,original);
     const mismatch=['partial','silent','missing'].includes(outcome);
     const warning=confirmed?'cloudSave.restoreFailed':mismatch?'cloudSave.restoreIncomplete':'cloudSave.restoreUnverified';
@@ -828,4 +829,45 @@ test('a failed creation must also verify the removal of the new file', async()=>
   await assert.rejects(api.writeCloudSaveArchive(access,{[scoreName]:Uint8Array.of(9)},signal(),[scoreName]),
     {name:'CloudSaveRecoveryError',recovery:'incomplete'});
   assert.equal(removed,true);
+});
+
+test('repeated failed cloud restores keep independent local downloads only until account or page exit',async()=>{
+  const f=environment(), downloads=[];
+  f.current=listing({revision:2,files:[manifestFile(scoreName,[9])]});
+  let original=[0,1,255];
+  const sync=f.makeSync({files:[makeFile(scoreName,original)],decide:async()=> 'cloud',
+    download(name,bytes,mime){downloads.push([name,[...new Uint8Array(bytes)],mime]);new Uint8Array(bytes).fill(0);},
+    restore:(_product,_snapshot,signal,names)=>{
+      let changed=false;
+      return api.writeCloudSaveArchive({
+        async send(command,{path}){
+          if(path!==scoreName)throw Object.assign(Error('absent'),{errno:44});
+          if(command==='read')return {bytes:changed?[99]:original};
+          changed=true;
+          throw Error('failed write');
+        },
+        async sync(){},async retire(){},
+      },{[scoreName]:Uint8Array.of(9)},signal,names);
+    }});
+  await sync.resolve('th06',signal());
+  original=[4,5,6];
+  await sync.resolve('th06',signal());
+  const [first,second]=sync.getRecoveries();
+  assert.notEqual(first.id,second.id);
+  assert.equal(downloads.length,0);
+  for(const item of [second,first,first])await sync.downloadRecovery(item.id);
+  assert.deepEqual(downloads,[[4,5,6],[0,1,255],[0,1,255]].map(bytes=>[scoreName,bytes,'application/octet-stream']));
+  assert.ok(!JSON.stringify([...f.storage.values]).includes('0,1,255'));
+  assert.deepEqual(f.uploaded,[]);
+  api.setAccountSession({status:'member',user:{username:'bob',name:'Bob'}});
+  api.setAccountSession({status:'member',user:{username:'alice',name:'Alice'}});
+  assert.deepEqual(sync.getRecoveries(),[]);
+  await sync.downloadRecovery(first.id);
+  await sync.resolve('th06',signal());
+  const [third]=sync.getRecoveries();
+  assert.notEqual(third.id,first.id);
+  sync.dispose();
+  assert.deepEqual(sync.getRecoveries(),[]);
+  await sync.downloadRecovery(third.id);
+  assert.equal(downloads.length,3);
 });

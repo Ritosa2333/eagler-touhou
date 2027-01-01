@@ -1414,9 +1414,27 @@ for (const intact of [true,false]) test(`actual BrowserLauncher: cloud restore d
     assert.equal(commands[synced+1]?.path,'score.dat');
     assert.equal(commands.some(m=>m.command==='launch'),intact);
     assert.deepEqual(requests,[]);
-    if (!intact) {
+    assert.equal(f.downloads.length,0);
+    if (intact) assert.equal(session.cloudSync.getRecoveries().length,0);
+    else {
       assert.equal(commands.filter(m=>m.command==='sync').length,1,'closing must not sync unverified bytes again');
       assert.equal(node('#toastText').textContent,api.translate(session.getSnapshot().locale,expected));
+      await until(()=>env.document.querySelector('.cloud-save-recovery button[data-original]'),'recovery offers the pre-write files');
+      assert.match(node('.cloud-save-recovery').textContent,/关闭.*页面.*前/);
+      await click('.cloud-save-recovery button[data-original]');
+      await until(()=>f.downloads.length===1,'download requested');
+      assert.equal(f.downloads[0].name,'th06-original-1.zip');
+      const zip=unzipSync(new Uint8Array(await resolveObjectURL(f.downloads[0].url).arrayBuffer()));
+      assert.deepEqual(Object.keys(zip),comparisonFiles.map(([name])=>name));
+      for(const [name,bytes] of comparisonFiles) assert.deepEqual([...zip[name]],bytes);
+      const [{id}]=session.cloudSync.getRecoveries();
+      await React.act(async()=>{
+        const pending=session.cloudSync.downloadRecovery(id);
+        api.testAccountSession.confirmRecipient('alice',{user:{username:'bob',name:'Bob'}});
+        await pending;
+      });
+      assert.equal(f.downloads.length,1,'a pending ZIP cannot cross accounts');
+      assert.deepEqual(requests,[]);
     }
   }));
 
@@ -1435,6 +1453,54 @@ test('actual BrowserLauncher: a lost file session cannot report a verified cloud
     await tick();
     assert.deepEqual(f.outbound.slice(count).filter(m=>['write','sync','launch'].includes(m.command)),[]);
     assert.equal(session.cloudSync.getSnapshot()?.error,'cloudSave.restoreUnverified');
+    assert.deepEqual(requests,[]);
+  }));
+
+test('actual BrowserLauncher: manual restore keeps the local original for retry only on this page and account', () =>
+  withSaveComparison('management', async requests => {
+    const f=mounted, session=api.getTestSession(), original=[4,5,6];
+    f.writeMode='fail';
+    const respond=f.native.respond;
+    let writes=0;
+    f.native.respond=(message,response)=>{
+      if (message.command==='write') writes++;
+      if (message.command==='read') {
+        response=message.path!=='score.dat'?{ok:false,errno:44,error:'Absent'}
+          :writes?{ok:false,error:'Local storage unavailable'}:{bytes:[...original]};
+      }
+      respond(message,response);
+    };
+    await click('.cloud-save-actions button');
+    await until(()=>env.document.querySelector('#decisionDialog .decision-version details'),'manual comparison');
+    await click('#decisionConfirm');
+    const download='.cloud-save-recovery button[data-original]';
+    await until(()=>env.document.querySelector(download),'manual recovery opens');
+    assert.equal(writes,2);
+    assert.equal(session.cloudSync.getSnapshot().error,'cloudSave.restoreUnverified');
+    assert.equal(f.downloads.length,0);
+    const anchor=env.window.HTMLAnchorElement.prototype;
+    const save=anchor.click;
+    let failedUrl;
+    try {
+      anchor.click=function(){failedUrl=this.href;throw Error('Download unavailable');};
+      await click(download);
+      await until(()=>env.document.querySelector('.cloud-save-recovery [role="alert"]'),'the download can be retried');
+    } finally {anchor.click=save;}
+    assert.ok(failedUrl);
+    assert.equal(resolveObjectURL(failedUrl),undefined);
+    await click('.cloud-save-recovery .ui-kit-dialog-close');
+    await click('.cloud-save-reopen');
+    await click(download);
+    assert.equal(f.downloads.length,1);
+    assert.equal(f.downloads[0].name,'score.dat');
+    assert.deepEqual([...new Uint8Array(await resolveObjectURL(f.downloads[0].url).arrayBuffer())],original);
+    const old=node(download), [{id}]=session.cloudSync.getRecoveries();
+    await React.act(async()=>api.testAccountSession.confirmRecipient('alice',{user:{username:'bob',name:'Bob'}}));
+    assert.deepEqual(session.cloudSync.getRecoveries(),[]);
+    old.click();
+    await session.cloudSync.downloadRecovery(id);
+    assert.equal(f.downloads.length,1);
+    assert.equal(env.document.querySelector('.cloud-save-reopen'),null);
     assert.deepEqual(requests,[]);
   }));
 

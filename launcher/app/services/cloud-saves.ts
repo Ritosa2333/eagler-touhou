@@ -47,11 +47,16 @@ export type CloudSaveList=z.infer<typeof listing>;
 export type CloudSaveSnapshot=z.infer<typeof snapshot>;
 export type SelectedCloudSave = CloudSaveSnapshot & {owner: string};
 export class CloudSaveRecoveryError extends AggregateError {
-  constructor(errors: unknown[], readonly recovery: 'incomplete' | 'unverified') {
+  // Keep local bytes out of diagnostics, status snapshots and account requests.
+  readonly #originals = new Map<string, Uint8Array>();
+  constructor(errors: unknown[], readonly recovery: 'incomplete' | 'unverified',
+      originals: ReadonlyMap<string, number[] | null>) {
     super(errors, recovery === 'incomplete' ? 'Cloud save rollback did not restore all original files'
       : 'Cloud save restore failed and the original files could not be verified');
     this.name = 'CloudSaveRecoveryError';
+    for (const [name, bytes] of originals) if (bytes) this.#originals.set(name, Uint8Array.from(bytes));
   }
+  get originals(): ReadonlyMap<string, Uint8Array> { return this.#originals; }
 }
 export type SaveStatistics=z.infer<typeof statistics>;
 export type SaveProgress=SaveStatistics['progress'][number];

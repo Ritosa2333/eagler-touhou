@@ -40,6 +40,7 @@ type LaunchReview = {
 type Ports = {
   storage: Storage;
   read: LocalSaveReader;
+  download(name: string, bytes: ArrayBuffer, mime: string): void;
   readForLaunch?: LocalSaveReader;
   playerLock?(product: ProductId): Pick<ProductLock, 'assert' | 'signal'> | null;
   restore(
@@ -64,6 +65,7 @@ type Ports = {
   isRunning(): boolean;
   isPlaying?(): boolean;
 };
+type Recovery = {id: number; product: ProductId; error: UiMessageKey; names: readonly string[]};
 export type CloudSyncStatus = { product: ProductId; error: UiMessageKey } | null;
 export function createCloudSaveSync(ports: Ports) {
   const manager = typeof navigator !== 'undefined' ? navigator.locks : undefined;
@@ -327,9 +329,40 @@ export function createCloudSaveSync(ports: Ports) {
     enabled = next;
     invalidateSync();
   }
+  // A recovery lives only for this page and membership. A later failure must
+  // not invalidate an earlier download, including one the browser cancelled.
+  const originals = new Map<number, CloudSaveRecoveryError['originals']>();
+  let recoveries: readonly Recovery[] = [], recoveryId = 0;
+  let recoverySession: AbortSignal | undefined;
+  function clearRecoveries() {
+    originals.clear();
+    recoveries = [];
+    recoverySession = undefined;
+  }
+  async function downloadRecovery(id: number) {
+    const files = originals.get(id);
+    const current = () => {
+      const account = accountSession.getSnapshot();
+      return !disposed && files === originals.get(id) && account.status === 'member' &&
+        account.signal === recoverySession && !account.signal?.aborted &&
+        account.user.username.toLowerCase() === owner && validAccount();
+    };
+    if (!files || !current()) return;
+    if (files.size === 1) {
+      const [name, bytes] = files.entries().next().value!;
+      ports.download(name.split('/').at(-1)!, bytes.slice().buffer, 'application/octet-stream');
+    } else {
+      const {zipSync} = await import('fflate');
+      const entry = recoveries.find(item => item.id === id);
+      if (!entry || !current()) return;
+      const zip = zipSync(Object.fromEntries(files), {level: 0});
+      ports.download(`${entry.product}-original-${id}.zip`, zip.slice().buffer, 'application/zip');
+    }
+  }
   const changeOwner = () => {
     const next = currentAccount();
-    if (next.status === identityStatus && next.owner === owner) return;
+    if (next.status === identityStatus && next.owner === owner && !recoverySession?.aborted) return;
+    clearRecoveries();
     if (active && (next.status === 'member' || next.status === 'guest') && active.owner !== next.owner) flagReview(active.product);
     identityStatus = next.status;
     owner = next.owner;
@@ -529,6 +562,7 @@ export function createCloudSaveSync(ports: Ports) {
         const restoring = choice === 'cloud' && latest !== null && relation !== 'same';
         if (restoring) {
           // Let the archive writer finish rolling back before continuing with local files.
+          const initiator = accountSession.getSnapshot();
           const deadline = new AbortController();
           const restoreSignal = linkAbortSignals(linked.signal, deadline.signal);
           const timer = setTimeout(() => deadline.abort(new Error('Cloud restore timed out')), launch ? 30_000 : 4000);
@@ -540,8 +574,19 @@ export function createCloudSaveSync(ports: Ports) {
               // version whose rollback has not been confirmed.
               launchData = null;
               flagReview(product);
-              if (!disposed) warn(product, error.recovery === 'incomplete'
-                ? 'cloudSave.restoreIncomplete' : 'cloudSave.restoreUnverified');
+              const message = error.recovery === 'incomplete' ? 'cloudSave.restoreIncomplete' : 'cloudSave.restoreUnverified';
+              const account = accountSession.getSnapshot();
+              if (!disposed && initiator.status === 'member' && account.status === 'member' &&
+                  account.signal === initiator.signal && !account.signal?.aborted && owner === user && validAccount()) {
+                if (error.originals.size) {
+                  const id = ++recoveryId;
+                  recoverySession = account.signal;
+                  originals.set(id, error.originals);
+                  recoveries = [...recoveries, {id, product, error: message, names: [...error.originals.keys()]}];
+                  publish(status);
+                }
+                warn(product, message);
+              }
               return 'cancel';
             }
             if (linked.signal.aborted) throw error;
@@ -687,6 +732,8 @@ export function createCloudSaveSync(ports: Ports) {
       };
     },
     getSnapshot: () => status,
+    getRecoveries: () => recoveries,
+    downloadRecovery,
     getEnabled: () => identityStatus === 'member' ? enabled : null,
     setEnabled(value: boolean) {
       if (disposed || identityStatus !== 'member' || value === enabled) return;
@@ -705,6 +752,7 @@ export function createCloudSaveSync(ports: Ports) {
     },
     dispose() {
       disposed = true;
+      clearRecoveries();
       controller.abort();
       releaseLaunchLease();
       handoff?.close();

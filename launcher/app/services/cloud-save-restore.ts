@@ -199,7 +199,7 @@ export async function writeCloudSaveArchive(
     if (!verified) {
       // Discard this in-memory view so a normal close cannot sync it again.
       try { await access.retire(); } catch (failure) { failures.push(failure); }
-      throw new CloudSaveRecoveryError(failures, mismatch ? 'incomplete' : 'unverified');
+      throw new CloudSaveRecoveryError(failures, mismatch ? 'incomplete' : 'unverified', originals);
     }
     throw error;
   }
