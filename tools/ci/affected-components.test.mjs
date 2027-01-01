@@ -139,3 +139,20 @@ test('room transport and packaged save isolation reach required checks', () => {
   assert(!required('ports/th12/CMakeLists.txt').includes('web-runtime'));
   assert(required('ports/th12/CMakeLists.txt', false).includes('web-runtime'));
 });
+
+test('removing a source target cannot silently reduce the checks selected from the same catalog', () => {
+  const plan = current => planChecks(['tools/ports/runtime-builds.json'], workspace, current, builds);
+  const shared = structuredClone(builds);
+  delete shared.games.th09.sourceBuild;
+  assert.throws(() => plan(shared), /th09\/normal/);
+  const separate = structuredClone(builds);
+  delete separate.games.th13.variants.multiplayer;
+  assert.throws(() => plan(separate), /th13\/multiplayer/);
+  delete separate.games.th13;
+  assert.throws(() => plan(separate), /th13\/normal/);
+  const replaced = structuredClone(builds);
+  const source = replaced.games.th10;
+  for (const variant of Object.values(source.variants)) variant.sourceBuild = {...source.sourceBuild, ...variant.sourceBuild};
+  delete source.sourceBuild;
+  assert.deepEqual(plan(replaced).games, plan(builds).games);
+});
