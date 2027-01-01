@@ -57,6 +57,7 @@ const allHeaders = [
                   resolve(workspace, '../../common/include/eagler/input')),
   resolve(workspace, '../../common/include/eagler/text/RuntimeFontRaster.hpp'),
   resolve(workspace, '../../common/include/eagler/audio/WebSfx.hpp'),
+  resolve(workspace, '../../common/include/eagler/presentation/SdlWindowSwap.hpp'),
   resolve(workspace, '../../common/include/eagler/presentation/FrameDeadline.hpp'),
   resolve(workspace, '../../common/include/eagler/wasm/Export.hpp'),
 ];
