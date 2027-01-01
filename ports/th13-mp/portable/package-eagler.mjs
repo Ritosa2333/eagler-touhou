@@ -45,6 +45,7 @@ const names = [
   entry,
   'manifest.json',
   ...runtimeNames,
+  'webgl-presentation.mjs',
   game + '-sdl.mjs',
   game + '-sdl.wasm',
   'resources.json',
@@ -78,6 +79,8 @@ const html = rawHtml.includes('eagler-data-provider')
   ? rawHtml
   : rawHtml.replace('<head>', '<head><meta name="eagler-data-provider" content="retail-memory">');
 write(entry, html);
+copy(resolve(process.env.EAGLER_COMMON_ROOT || resolve(root, '../../common'), 'browser/webgl-presentation.mjs'),
+  'webgl-presentation.mjs');
 
 for (const [name, source] of hudFiles) write(name, roomHudModule(source));
 for (const name of runtimeNames) {

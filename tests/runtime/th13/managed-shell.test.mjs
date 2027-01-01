@@ -62,6 +62,38 @@ for (const {variant, entry} of variants) {
     return {...runtime, calls, practice};
   }
 
+  for (const first of ['swap', 'event']) {
+    check(`a lost display stops presentation after the ${first} reports it first`, async t => {
+      const pauses = [];
+      const {core, webgl, canvas, document, events, send} = await start(t, {}, {
+        HEAPU8: new TextEncoder().encode('WebGL context lost\0'),
+        _th13_error: () => 0, _th13_keys_clear() {}, _th13_loop_pause: value => pauses.push(value),
+      });
+      const errors = () => events.filter(e => e.event === 'error').map(e => e.error);
+      const loss = new Event('webglcontextlost', {cancelable: true});
+      webgl.isContextLost = () => true;
+      if (first === 'swap') core.onGameFrame(false, 1, 1);
+      canvas.dispatchEvent(loss);
+      if (first === 'event') core.onGameFrame(false, 1, 1);
+      assert.ok(loss.defaultPrevented);
+      assert.equal(errors().length, 1);
+      assert.match(errors()[0], /图形环境失效/);
+
+      webgl.isContextLost = () => false;
+      canvas.dispatchEvent(new Event('webglcontextrestored'));
+      document.dispatchEvent(new Event('visibilitychange'));
+      core.onGameFrame(true, 1, 1);
+      assert.equal(pauses.at(-1), 1);
+      assert.ok(!events.some(e => e.event === 'first-frame'));
+      const retry = await send('launch', {}, false);
+      assert.equal(retry.error, 'Error: ' + errors()[0]);
+      assert.equal(errors().length, 1);
+      core.HEAPU8 = new TextEncoder().encode('other failure\0');
+      core.onGameFrame(false, 1, 1);
+      assert.equal(errors()[1], 'other failure');
+    });
+  }
+
   check('managed touch settings reach native endpoints with clamped sensitivity', async t => {
     const options = {touchEnabled: true, touchMovementMode: 'touch-unlimited',
       touchSensitivity: 900, touchFocusMode: 'two-finger', doubleTapBombEnabled: true};

@@ -1,6 +1,7 @@
 import {installStartupBranding, finishStartupAnimation} from './startup-branding.mjs';
 import createModule from './th13-sdl.mjs';
 import {createBrowserKeyboard} from './directory-keyboard.mjs';
+import {bindWebGLPresentation} from './webgl-presentation.mjs';
 import {installContextAttributes} from './context-attributes.mjs';
 import {installLanguagePack} from './language-pack.mjs';
 import {practiceSections} from './practice-catalog.mjs';
@@ -42,8 +43,16 @@ const err = () => {
   const end = core.HEAPU8.indexOf(0, p);
   return new TextDecoder().decode(core.HEAPU8.subarray(p, end < 0 ? p + 256 : end));
 };
+const displayError = '图形环境失效，请退出后重新开始。';
+let displayErrorReported = false;
 const fatal = e => {
-  const message = e?.message || String(e);
+  let message = e?.message || String(e);
+  // The SDL swap and the browser event can report the same lost context in either order.
+  if ((message === displayError || message === 'WebGL context lost') && !display.confirmed()) {
+    if (displayErrorReported) return;
+    displayErrorReported = true;
+    message = displayError;
+  }
   $('#error').textContent = message;
   core?._th13_loop_pause(1);
   emit('error', {error: message});
@@ -323,7 +332,7 @@ function syncPracticePanel() {
   dialog.addEventListener('close', () => {
     delete document.documentElement.dataset.browserPracticeOpen;
     clearKeyboard();
-    if (launched && !stopping) core._th13_loop_pause(+document.hidden);
+    if (launched && !stopping && display.confirmed()) core._th13_loop_pause(+document.hidden);
   });
   form.append(applyButton, close);
   dialog.append(form);
@@ -406,6 +415,7 @@ async function command(m) {
       return {};
     }
     case 'launch':
+      if (display.lost || launched) display.requireCurrent();
       if (!launched) {
         assembleInstalledMusic(core.FS);
         let builtAt = new Date().toISOString();
@@ -429,9 +439,11 @@ async function command(m) {
         performance.mark('eagler-startup-image');
         await new Promise(requestAnimationFrame);
         await new Promise(requestAnimationFrame);
+        display.requireCurrent();
         if (!core._th13_initialize()) throw Error(err());
         apply();
         await finishStartupAnimation(startupImageAt, frames => {
+          display.requireCurrent();
           const ok = core._th13_draw_startup(frames);
           if (!ok) {
             const reason = err();
@@ -439,6 +451,7 @@ async function command(m) {
           }
           return ok;
         });
+        display.requireCurrent();
         performance.mark('eagler-startup-menu-ready');
         launched = true;
         apply();
@@ -525,7 +538,7 @@ window.addEventListener('message', e => {
 });
 
 document.addEventListener('visibilitychange', () => {
-  if (launched) {
+  if (launched && display.confirmed()) {
     clearKeyboard();
     core?._th13_touch_cancel();
     core?._th13_loop_pause(+(document.hidden || !!document.getElementById('th13-practice')?.open));
@@ -566,10 +579,7 @@ for (const event of ['keydown', 'keyup']) window.addEventListener(event, e => {
 }, {capture: true});
 
 for (const event of ['pointerdown', 'keydown']) window.addEventListener(event, () => core?.SDL3?.audioContext?.resume().catch(() => {}), {capture: true});
-canvas.addEventListener('webglcontextlost', e => {
-  e.preventDefault();
-  fatal(Error('图形环境失效，请退出后重新开始。'));
-});
+const display = bindWebGLPresentation(canvas, displayError, message => fatal(Error(message)));
 canvas.addEventListener('webglcontextrestored', () => console.warn('[th13] 图形上下文已恢复，请重新启动游戏。'));
 window.addEventListener('pagehide', () => {
   clearKeyboard();
@@ -586,6 +596,7 @@ const initialized = (async () => {
     printErr: console.error,
     onGameFrame(ok, ms, count) {
       if (!ok) { fatal(Error(err())); return; }
+      if (!display.confirmed()) return;
       ticks += count;
       presents++;
       maxFrameMs = Math.max(maxFrameMs, ms);

@@ -52,13 +52,15 @@ test('th13 limits playback to the current spectator run and seekable frames', {t
   };
   heap.set(new TextEncoder().encode(JSON.stringify(report)), 32);
   let next = 1024;
+  let lost = false, previews = 0, starts = 0;
   const game = {
     HEAPU8: heap, FS: {mkdirTree() {}, analyzePath: () => ({exists: false}), writeFile() {}},
     _malloc(size) { next += size; return next - size; }, _free() {},
     _eagler_room_hud_buffer: () => 8192, _th13_music_enabled() {}, _th13_always_hitbox() {},
     _th13_touch_options() {}, _th13_render_scale() {}, _th13_prepare_loading: () => 1,
     _th13_initialize: () => 1, _th13_draw_startup: () => 1, _th13_keys_clear() {},
-    _th13_loop_start() {}, _th13_loop_stop() {}, _th13_room_return: () => 1, _th13_room_preview: () => 1,
+    _th13_loop_start() { ++starts; }, _th13_loop_stop() {}, _th13_room_return: () => 1,
+    _th13_room_preview() { ++previews; return 1; },
     _th13_mp_configure(ptr, count) {
       const words = new Uint32Array(heap.slice(ptr, ptr + count * 4).buffer);
       localSeat = words[2];
@@ -82,7 +84,8 @@ test('th13 limits playback to the current spectator run and seekable frames', {t
   const {window, parent, location, events, ready, send} = hostedRuntime('th13');
   window.testGame = game;
   const canvas = Object.assign(new EventTarget(), {
-    getContext: () => ({scale() {}, fillText() {}, getImageData: () => ({data: new Uint8Array()})}),
+    getContext: type => type === 'webgl2' ? {isContextLost: () => lost}
+      : {scale() {}, fillText() {}, getImageData: () => ({data: new Uint8Array()})},
   });
   createRequire(resolve(root, 'launcher/package.json'))('fake-indexeddb/auto');
   Object.assign(globalThis, {
@@ -124,7 +127,9 @@ test('th13 limits playback to the current spectator run and seekable frames', {t
   acceptControl = true;
   await play({action: 'seek', frame: 10});
   await play({action: 'seek', frame: 90});
-  await send('return-room');
+  const viewerStarts = starts;
+  assert.equal((await send('return-room')).presented, true);
+  assert.equal(starts, viewerStarts + 1);
   assert.equal(events.findLast(event => 'spectatorPlayback' in event)?.spectatorPlayback, null);
   await fail({action: 'play'});
   const playerUrl = 'wss://test.invalid/?room=th13mp-0002&run=9&player=1';
@@ -138,4 +143,15 @@ test('th13 limits playback to the current spectator run and seekable frames', {t
     [run, 'pause', 0], [run, 'seek', 40], [run, 'play', 0], [run, 'live', 0],
     [run, 'seek', 10], [run, 'seek', 10], [run, 'seek', 90],
   ]);
+
+  // The preview can report success before webglcontextlost is dispatched.
+  const playerStarts = starts;
+  assert.equal(previews, 1);
+  game._th13_room_preview = () => { ++previews; lost = true; return 1; };
+  for (let i = 0; i < 2; ++i) {
+    const result = await send('return-room', {}, false);
+    assert.match(result.error, /图形环境失效/);
+    assert.equal(previews, 2);
+    assert.equal(starts, playerStarts);
+  }
 });
