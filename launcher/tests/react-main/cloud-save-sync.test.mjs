@@ -762,7 +762,7 @@ for (const choice of ['cancel','local']) test('manual preview expires on '+choic
   assert.equal(f.reads.length,1);
 });
 
-for (const outcome of ['unchanged','restored','partial','silent','missing','unreadable','sync-failure'])
+for (const outcome of ['unchanged','restored','partial','silent','missing','unreadable','malformed','sync-failure','failed-sync-changed'])
   test('a rejected first write and rollback require confirmed original bytes: '+outcome, async()=>{
     const f=environment(), original=[1,0,255];
     f.current=listing({revision:2,files:[manifestFile(scoreName,[9])]});
@@ -774,6 +774,7 @@ for (const outcome of ['unchanged','restored','partial','silent','missing','unre
           if(syncs){
             reads++;
             if(outcome==='unreadable')throw Error('device unavailable');
+            if(outcome==='malformed')return {bytes:[256]};
             if(outcome==='missing')throw Object.assign(Error('missing'),{errno:44});
           }
           return {bytes:[...bytes]};
@@ -785,10 +786,10 @@ for (const outcome of ['unchanged','restored','partial','silent','missing','unre
           throw Error('first write failed');
         }
         if(outcome==='silent')return {};
-        if(outcome!=='partial')bytes=[...input];
+        if(outcome!=='partial' && outcome!=='failed-sync-changed')bytes=[...input];
         throw Error('rollback write failed');
       },
-      async sync(){syncs++;if(outcome==='sync-failure')throw Error('sync failed');},
+      async sync(){syncs++;if(outcome==='sync-failure' || outcome==='failed-sync-changed')throw Error('sync failed');},
       async retire(){},
     };
     const sync=f.makeSync({files:[makeFile(scoreName,original)],decide:async()=> 'cloud',
@@ -800,7 +801,8 @@ for (const outcome of ['unchanged','restored','partial','silent','missing','unre
     assert.equal(reads,1,'the rollback must be read back even after a write error');
     assert.equal(result,confirmed?'continue':'cancel');
     if(confirmed)assert.deepEqual(bytes,original);
-    const warning=confirmed?'cloudSave.restoreFailed':'cloudSave.restoreUnverified';
+    const mismatch=['partial','silent','missing'].includes(outcome);
+    const warning=confirmed?'cloudSave.restoreFailed':mismatch?'cloudSave.restoreIncomplete':'cloudSave.restoreUnverified';
     assert.deepEqual(f.requests.filter(item=>item.notify).map(item=>item.notify),[warning]);
     assert.deepEqual(sync.getSnapshot(),{product:'th06',error:warning});
     assert.ok(f.storage.getItem('eagler-cloud-sync-v1:review:th06'));
@@ -823,6 +825,7 @@ test('a failed creation must also verify the removal of the new file', async()=>
     },
     async sync(){},async retire(){},
   };
-  await assert.rejects(api.writeCloudSaveArchive(access,{[scoreName]:Uint8Array.of(9)},signal(),[scoreName]),{name:'CloudSaveRecoveryError'});
+  await assert.rejects(api.writeCloudSaveArchive(access,{[scoreName]:Uint8Array.of(9)},signal(),[scoreName]),
+    {name:'CloudSaveRecoveryError',recovery:'incomplete'});
   assert.equal(removed,true);
 });

@@ -540,7 +540,8 @@ export function createCloudSaveSync(ports: Ports) {
               // version whose rollback has not been confirmed.
               launchData = null;
               flagReview(product);
-              if (!disposed) warn(product, 'cloudSave.restoreUnverified');
+              if (!disposed) warn(product, error.recovery === 'incomplete'
+                ? 'cloudSave.restoreIncomplete' : 'cloudSave.restoreUnverified');
               return 'cancel';
             }
             if (linked.signal.aborted) throw error;

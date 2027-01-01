@@ -1399,8 +1399,9 @@ for (const intact of [true,false]) test(`actual BrowserLauncher: cloud restore d
     };
     const startAt=f.outbound.length;
     await click('#decisionConfirm');
-    const expected=intact?'cloudSave.restoreFailed':'cloudSave.restoreUnverified';
-    await until(()=>session.cloudSync.getSnapshot()?.error===expected,'the actual restore reports its recovery state');
+    const expected=intact?'cloudSave.restoreFailed':'cloudSave.restoreIncomplete';
+    await until(()=>session.cloudSync.getSnapshot()?.error,'the actual restore reports its recovery state');
+    assert.equal(session.cloudSync.getSnapshot().error,expected);
     await until(()=>intact?session.getRuntime().getSnapshot().launched:!playerOpen(),'the launch follows the recovery result');
     const commands=f.outbound.slice(startAt);
     assert.deepEqual(commands.filter(m=>m.command==='write').map(m=>[m.path,m.bytes]),

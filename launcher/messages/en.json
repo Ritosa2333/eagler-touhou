@@ -2613,6 +2613,7 @@
   "cloudSave_startBrowserSync": "Play local and update cloud",
   "cloudSave_playBrowserOnly": "Play local only",
   "cloudSave_restoreFailed": "The cloud save could not be loaded. Progress is saved on this device.",
+  "cloudSave_restoreIncomplete": "The cloud save could not be loaded. Your local files were not fully restored. Check them before continuing.",
   "cloudSave_restoreUnverified": "The cloud save could not be loaded. Check your local files before continuing. We could not verify that the original save was restored.",
   "cloudSave_comparing": "Comparing this browser and the account cloud save…",
   "cloudSave_duration": "Playtime",

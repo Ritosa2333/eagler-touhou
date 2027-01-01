@@ -10756,6 +10756,10 @@
     "id": "cloudSave_restoreFailed",
     "params": []
   },
+  "cloudSave.restoreIncomplete": {
+    "id": "cloudSave_restoreIncomplete",
+    "params": []
+  },
   "cloudSave.restoreUnverified": {
     "id": "cloudSave_restoreUnverified",
     "params": []

@@ -47,8 +47,9 @@ export type CloudSaveList=z.infer<typeof listing>;
 export type CloudSaveSnapshot=z.infer<typeof snapshot>;
 export type SelectedCloudSave = CloudSaveSnapshot & {owner: string};
 export class CloudSaveRecoveryError extends AggregateError {
-  constructor(errors: unknown[]) {
-    super(errors, 'Cloud save restore failed and the original files could not be verified');
+  constructor(errors: unknown[], readonly recovery: 'incomplete' | 'unverified') {
+    super(errors, recovery === 'incomplete' ? 'Cloud save rollback did not restore all original files'
+      : 'Cloud save restore failed and the original files could not be verified');
     this.name = 'CloudSaveRecoveryError';
   }
 }
