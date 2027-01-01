@@ -80,6 +80,11 @@ try {
     const pages = await Promise.all([0, 1].map(side => pageFor(new URLSearchParams({side: String(side), room, mode: String(mode), relay}).toString())));
     try {
       await until(async () => (latestStates=await Promise.all(pages.map(snapshot))).every(state => state.active), `RTC mode ${mode}`);
+      // Both copies launched with serial 1. A different run must not stop
+      // this battle, even if a duplicate launch reached the same document.
+      await pages[0].evaluate(() => window.__TH19_HARNESS.command('launch', {launchSerial:2}));
+      await assert.rejects(pages[0].evaluate(() =>
+        window.__TH19_HARNESS.command('return-room', {leaveRun:true, launchSerial:2})), /所属的对局已结束/);
       // The first native frame has already been presented. Capture subsequent
       // simulation without GPU submission so software rendering cannot limit
       // the deterministic-input verification on a headless machine.
