@@ -344,7 +344,7 @@ void Renderer::render_imgui(const ImDrawData* data,u32 targetHandle){
  // the next paused/menu frame and upload them over the overlay/game image.
  output.rendered=true;drawState=DrawStateCache{};currentProgram=0;currentLayout=0;boundTexture=readFramebuffer=drawFramebuffer=~0u;glDepthMask(GL_TRUE);
 }
-void Renderer::present(u32 id){flush();pending=id;stats.frames++;if(!defer)commit();}
+bool Renderer::present(u32 id){flush();pending=id;stats.frames++;return defer||commit();}
 u32 Renderer::create_imgui_texture(int width,int height,const u8* rgba){
  if(width<=0||height<=0||width>8192||height>8192||!rgba)return 0;
  flush();GLuint texture=0;glGenTextures(1,&texture);glActiveTexture(GL_TEXTURE0);glBindTexture(GL_TEXTURE_2D,texture);
