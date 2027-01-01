@@ -112,11 +112,52 @@ void check() {
 }
 }
 
-// Compile the same callback without a network driver. The native local
-// clock retains its bounded batch and draws only the last tick in a batch.
-#undef __EMSCRIPTEN__
+// The standalone Web entry has neither a room clock nor a recovery pump.
+// Compile the actual callbacks without any network or spectator objects.
 #undef TH09_NETPLAY
 #define TH09_NETPLAY 0
+namespace local_web {
+using th09::u32, th09::probe, th09::clear_inputs, th09::now_ms, th09::cancel_recovery;
+using th09::th09_browser_frame, th09::th09_game_tick, th09::steps, th09::draws, th09::pumps;
+using th09::present_extrapolated;
+bool running = true, suspended;
+u32 loop_epoch = 1;
+double previous_frame = -1;
+th09::WebFrameCadence cadence;
+${definition('void th09_loop_pause(')}
+${definition('static unsigned scheduled_ticks(')}
+${definition('static bool run_frame(')}
+void check() {
+    steps = draws = pumps = 0;
+    probe->in_title = true;
+    assert(run_frame(0, loop_epoch, true) && !steps);
+    // A delayed local callback advances once. No burst on the next display.
+    assert(run_frame(100, loop_epoch, true) && steps == 1);
+    assert(run_frame(100, loop_epoch, true) && steps == 1);
+    th09_loop_pause(1);
+    th09_loop_pause(0);
+    assert(run_frame(10000, loop_epoch, true) && steps == 1);
+    assert(run_frame(10015, loop_epoch, true) && steps == 2);
+    // An early title tick cannot reduce the first replay batch.
+    probe->in_title = false;
+    probe->session->is_replay = true;
+    assert(run_frame(10015, loop_epoch, true) && steps == 2);
+    assert(run_frame(10115, loop_epoch, true) && steps == 6);
+    assert(run_frame(10115, loop_epoch, true) && steps == 8);
+    assert(draws == 4 && pumps == 8);
+    probe->session->is_replay = false;
+    for (unsigned hz : {60u, 120u, 144u}) {
+        th09_loop_pause(0);
+        const auto before = steps;
+        for (unsigned i = 0; i <= hz; ++i)
+            assert(run_frame(i * 1000. / hz, loop_epoch, true));
+        assert(steps - before == 60);
+    }
+}
+}
+
+// The native local clock retains bounded batches and draws their final tick.
+#undef __EMSCRIPTEN__
 namespace standalone {
 using th09::u32, th09::probe, th09::clear_inputs, th09::now_ms, th09::cancel_recovery;
 using th09::th09_browser_frame, th09::th09_game_tick, th09::steps, th09::draws, th09::pumps;
@@ -138,6 +179,6 @@ void check() {
     assert(run_frame(10000 + 1000. / 60., loop_epoch) && steps == 7 && draws == 3);
 }
 }
-int main() { th09::check(); standalone::check(); }
+int main() { th09::check(); local_web::check(); standalone::check(); }
 `;
 }

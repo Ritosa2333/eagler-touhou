@@ -29,9 +29,9 @@
 #include "../game/GameConfiguration.hpp"
 #include "../game/KeyboardInput.hpp"
 #include "../game/HitboxDisplay.hpp"
-// Web and native room hosts share the network driver. The standalone
-// native host runs the same title, game session and replay paths directly.
-#if defined(__EMSCRIPTEN__) || TH09_NATIVE_ROOM
+// The existing Web program serves both modes. Standalone Web and native
+// builds run the same title, game session and replay without a room driver.
+#if (defined(__EMSCRIPTEN__) && !TH09_WEB_STANDALONE) || TH09_NATIVE_ROOM
 #define TH09_NETPLAY 1
 #include "../game/NetworkInput.hpp"
 #include "../multiplayer/WorldState.hpp"
@@ -43,6 +43,9 @@
 #include "../multiplayer/SpectatorPlayback.hpp"
 #else
 #define TH09_NETPLAY 0
+#ifdef __EMSCRIPTEN__
+#include "WebFrameCadence.hpp"
+#endif
 #endif
 #ifdef __EMSCRIPTEN__
 #include <dirent.h>
@@ -89,6 +92,9 @@ EM_JS(void, th09_reset_browser_keyboard, (), {Module["resetBrowserKeyboard"]?.()
 EM_JS(int, th09_local_keyboard, (int seat), {return globalThis.__eaglerKeyboardInputBridge?.sampleLocal?.(seat) ?? -1;});
 
 EM_JS(void, th09_browser_frame, (int ok,double milliseconds), { Module["onGameFrame"]?.(ok,milliseconds); });
+// The local title can still ask the launcher to open the room browser.
+EM_JS(void, th09_network_request, (), { Module["onNetworkRequest"]?.(); });
+#if TH09_NETPLAY
 EM_JS(void, th09_network_result, (), { Module["onNetworkResult"]?.(); });
 EM_JS(void, th09_network_replay_boundary, (std::uint32_t frame,int winner), { Module["onNetworkReplayBoundary"]?.(frame,winner); });
 EM_JS(void, th09_network_match_decided, (std::uint32_t frame,int winner,int first,int second,const void* replay,std::uint32_t size), {
@@ -99,12 +105,12 @@ EM_JS(void, th09_network_spectator_begin, (std::uint32_t frame,const void* bytes
 });
 EM_JS(void, th09_network_spectator_end, (std::uint32_t frame,int winner), { Module["onNetworkSpectatorEnd"]?.(frame,winner); });
 EM_JS(void, th09_network_spectator_round, (std::uint32_t frame,std::uint32_t round,std::uint32_t replayFrame), { Module["onNetworkSpectatorRound"]?.(frame,round,replayFrame); });
-EM_JS(void, th09_network_request, (), { Module["onNetworkRequest"]?.(); });
 EM_JS(void, th09_network_send, (unsigned frame,unsigned keys,int moving,float x,float y), { Module["onNetworkInput"]?.(frame,keys,moving,x,y); });
 EM_JS(void, th09_network_spectator_frame,
       (unsigned frame,unsigned left,unsigned right,int leftMode,float leftX,float leftY,int rightMode,float rightX,float rightY,const void* charge,unsigned chargeSize), {
     Module["onNetworkSpectatorFrame"]?.(frame,left,right,leftMode,leftX,leftY,rightMode,rightX,rightY,chargeSize?HEAPU8.slice(charge,charge+chargeSize):null);
 });
+#endif
 EM_JS(int, th09_keyboard_gamepad_dpad, (), {
     if (!navigator.getGamepads) return 0;
     let bits = 0;
@@ -302,7 +308,7 @@ struct Application final:GameMedia,InGameMenuServices,TitleServices,EndingServic
     }
     const Player* motion_player(int side) const {
         if(!motionEnabled||fastCallbacks<6||in_title||!session||!world||paused||over||complete||
-           (spectator_mode&&spectator_playback.seeking)||
+           seeking()||
            session->phase!=SessionPhase::match||world->transition_pending||world->scene->phase!=0||
            world->dialogue->id>=0||world->battle->state.hide_players||(world->battle->state.flags&0x1800))return nullptr;
         const auto& field=world->battle->fields[side];
@@ -707,7 +713,7 @@ const char* archive = runtime_path("/th09.dat");
             return;
         }
         const double now=now_ms();
-        if(fps_sample_start<0.||(!network.active&&session->frames<fps_last_frame)){
+        if(fps_sample_start<0.||(!network_active()&&session->frames<fps_last_frame)){
             fps_sample_start=now;
             fps_sample_frames=0;
             fps_label[0]='\0';
@@ -845,7 +851,11 @@ bool deferred_recovery_active(){
 bool input_blocked(){return cadence.retry_pending();}
 void cancel_recovery(){recovery_schedule.Cancel();}
 #else
+#ifdef __EMSCRIPTEN__
+WebFrameCadence cadence;
+#else
 touhou::sdl::FrameCadence cadence;
+#endif
 constexpr bool input_blocked(){return false;}
 void cancel_recovery(){}
 #endif
@@ -1653,15 +1663,24 @@ TH09_EXPORT("th09_game_tick") u32 th09_game_tick(u32 render){TH09_PERF_SCOPE(gam
 #endif
     sample_keys(keys);u32 ok=1;for(u32 extra=0;extra<3&&ok;++extra){ok=probe->tick_inputs(keys[0],keys[1],keys[2],false);if(!ok||probe->in_title||probe->paused||probe->over||probe->complete||!probe->session->is_replay||probe->session->phase!=SessionPhase::match||probe->session->playback_schedule()!=6)break;}if(ok&&render)probe->draw();return ok;
 }
-#if TH09_NETPLAY
-static unsigned scheduled_ticks(multiplayer::FrameSchedule& clock,double seconds,bool rollback=false){
+#if TH09_NETPLAY || defined(__EMSCRIPTEN__)
+static unsigned scheduled_ticks(decltype(cadence)& clock,double seconds,[[maybe_unused]] bool rollback=false){
 #ifdef __EMSCRIPTEN__
     // A non-rollback callback can still belong to lockstep, a room or replay.
-    if(!network.active&&!room_preview&&!spectator_mode&&
-       (probe->in_title||!probe->session||!probe->session->is_replay))
+#if TH09_NETPLAY
+    const bool local=!network.active&&!room_preview&&!spectator_mode;
+#else
+    constexpr bool local=true;
+#endif
+    if(local&&(probe->in_title||!probe->session||!probe->session->is_replay))
         return clock.advance_ordinary(seconds);
 #endif
+#if TH09_NETPLAY
     return clock.advance(seconds,rollback);
+#else
+    clock.begin_batch();
+    return clock.advance(seconds);
+#endif
 }
 #endif
 #ifdef __EMSCRIPTEN__
@@ -1693,7 +1712,7 @@ TH09_EXPORT("th09_motion_smoothing") void th09_motion_smoothing(u32 enabled){
 #endif
 TH09_EXPORT("th09_loop_pause") void th09_loop_pause(u32 on){
     cancel_recovery();suspended=on!=0;previous_frame=-1;cadence.reset();clear_inputs();
-#ifdef __EMSCRIPTEN__
+#if defined(__EMSCRIPTEN__) && TH09_NETPLAY
     presentation_watchdog.Observe(now_ms());
 #endif
     if(probe){probe->reset_motion();probe->clock_pause(suspended);probe->audio.suspend(suspended);}
@@ -1711,7 +1730,7 @@ static bool run_frame(double time, u32 epoch, bool displayCallback=false){
     if(!running||epoch!=loop_epoch)return false;
     TH09_PERF_SCOPE(callback_cost,FrameCallback);
     const double begin=now_ms(),delta=touhou::sdl::FrameCadence::elapsed(time,previous_frame);
-#ifdef __EMSCRIPTEN__
+#if defined(__EMSCRIPTEN__) && TH09_NETPLAY
     if(displayCallback)presentation_watchdog.Observe(begin);
 #endif
 #ifdef EAGLER_WEB_ROOM_HUD
@@ -1773,7 +1792,11 @@ static bool run_frame(double time, u32 epoch, bool displayCallback=false){
         }
     }
 #else
+#ifdef __EMSCRIPTEN__
+    const auto ticks=scheduled_ticks(cadence,delta);
+#else
     const auto ticks=cadence.advance(delta);
+#endif
     u32 ok=1;
     for(u32 n=0;n<ticks&&ok;++n)ok=th09_game_tick(n+1==ticks);
 #endif
@@ -1789,7 +1812,7 @@ static bool run_frame(double time, u32 epoch, bool displayCallback=false){
     }
 #endif
     probe->audio.pump();
-#ifdef __EMSCRIPTEN__
+#if defined(__EMSCRIPTEN__) && TH09_NETPLAY
     if(ok)queue_rollback_recovery();
 #endif
     TH09_PERF_STOP(callback_cost);th09_browser_frame(ok,now_ms()-begin);if(!ok){running=false;probe->audio.suspend(true);}return running;
@@ -1800,6 +1823,7 @@ TH09_EXPORT("th09_loop_start") void th09_loop_start(){
     // A new real-time clock must not inherit manual stepping or pause samples.
     probe->fps_sample_start=-1.;probe->fps_label[0]='\0';
     const auto epoch=++loop_epoch;
+#if TH09_NETPLAY
     presentation_watchdog.Observe(now_ms());
     emscripten_set_timeout_loop([](double,void* token)->bool{
         const auto epoch=u32(uintptr_t(token));
@@ -1815,6 +1839,7 @@ TH09_EXPORT("th09_loop_start") void th09_loop_start(){
         // must not stop physical input capture, audio or confirmed progress.
         return run_frame(now,epoch);
     },1000./60.,reinterpret_cast<void*>(uintptr_t(epoch)));
+#endif
     emscripten_request_animation_frame_loop([](double time,void* token)->EM_BOOL{
         return run_frame(time,u32(uintptr_t(token)),true)?EM_TRUE:EM_FALSE;
     },reinterpret_cast<void*>(uintptr_t(epoch)));
@@ -1946,7 +1971,7 @@ TH09_EXPORT("th09_replay_view_present") void th09_replay_view_present(double tim
     if(!probe||running||probe->in_title||!probe->world||!probe->session||!probe->session->is_replay||
        probe->replay_view_silent||!probe->motionEnabled)return;
     if(time>probe->replayRefresh){
-        const auto delta=multiplayer::FrameSchedule::elapsed(time,probe->replayRefresh);
+        const auto delta=touhou::sdl::FrameCadence::elapsed(time,probe->replayRefresh);
         probe->observe_refresh(delta*1000.);
     }
     if(untilNextTick<=std::max(1.5,probe->motionCost+1.))return;
