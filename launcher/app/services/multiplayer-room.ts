@@ -758,7 +758,10 @@ export function createMultiplayerRoom(ports: MultiplayerRoomPorts) {
     resetReadyOnAdmission = false;
     if (launching && !launching.current()) launching.controller.abort();
     if (queuedLaunch && !queuedLaunch.current()) queuedLaunch = null;
-    if (previousSeat !== state.seat) clearInputWait();
+    if (previousSeat !== state.seat) {
+      if (returnedRun?.launchFailed) clearRoomReturn();
+      else clearInputWait();
+    }
     // Relay retains the deciding seat after the last gameplay socket closes.
     // Notify late viewers, but let the original requester retry a lost receipt.
     const awaitingReceipt = runAbandonSupported && (phase === 'running' || phase === 'lobby') &&
@@ -1973,6 +1976,7 @@ export function createMultiplayerRoom(ports: MultiplayerRoomPorts) {
       clearRoomReturn();
       returnedRun = {epoch, serial, clientId, player: state.seat, returned: true, launchFailed: true, sentSocket: null};
       reportRoomReturn();
+      return returnedRun;
     }
     state.launchBusy = true;
     publish();
@@ -2019,8 +2023,18 @@ export function createMultiplayerRoom(ports: MultiplayerRoomPorts) {
           Number(new URL(options.netplayUrl, 'http://localhost').searchParams.get('run')) ||
           state.startSerial;
     } catch (error) {
-      releaseFailedStart();
-      if (owned.isCurrent()) await ports.operationFailed(error, 'launch', owned);
+      const failed = releaseFailedStart();
+      if (!owned.isCurrent()) return;
+      let recovery: RoomOperationContext = owned;
+      if (restarting && failed && !ports.isLaunched() && state.preparation?.status === 'ready') {
+        // Reload failed after retiring the old game. The relay returns this
+        // serial to the lobby, where the same player can finish repairing it.
+        const previous = preparation;
+        recovery = context(ownerController.signal, () => preparation === previous && returnedRun === failed &&
+          state.startSerial === serial && state.seat === failed.player && clientId === failed.clientId);
+        reportProgress({status: isAbortError(error) ? 'cancelled' : 'failed', stage: 'runtime', percent: null, error: errorText(error)});
+      }
+      await ports.operationFailed(error, 'launch', recovery);
     } finally {
       roomSignal.removeEventListener('abort',cancel);
       if (launching?.controller === controller) {

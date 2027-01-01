@@ -1289,6 +1289,48 @@ test('input wait accepts a team exit from another seat once, without a local req
   f.service.dispose();
 });
 
+for (const change of ['retry', 'new seat', 'new run', 'reused room code']) {
+  test('a failed reload can finish repairing only in its returned room (' + change + ')', async () => {
+    let launch, recovery;
+    const f = await joinedRoom({
+      async launch(context) {
+        if (context.restarting) {launch = context; throw new Error('missing DATA');}
+      },
+      operationFailed(error, kind, context) {recovery = context;},
+    });
+    try {
+      const {service, sockets, identity} = f, socket = sockets[0], id = identity.lobbyClientId('th06mp');
+      const seats = [{clientId:id, loadout:0, ready:true}, {clientId:'other-player', loadout:1, ready:true}];
+      const room = roomState(id, {roomInstance:'instance_1234', startSerial:1, phase:'starting', seats});
+      socket.message({type:'state', roomDirectory:{runReturn:true, programCheck:true}, room:roomState(id)});
+      socket.message({type:'start', serial:1, room});
+      await flush();
+      socket.message({type:'start', serial:2, room:{...room, startSerial:2, restartFrom:1}});
+      await flush();
+      assert.deepEqual(socket.sent.filter(m => m.type === 'run-returned'), [{type:'run-returned', serial:2, launchFailed:true}]);
+      const lobby = roomState(id, {roomInstance:room.roomInstance, startSerial:2});
+      socket.message({type:'state', room:lobby});
+      assert.equal(launch.isCurrent(), false);
+      assert.equal(recovery.isCurrent(), true);
+      assert.equal(service.getSnapshot().preparation.status, 'failed');
+      if (change === 'retry') {
+        service.retryPreparation(); await flush();
+        assert.equal(service.getSnapshot().preparation.status, 'ready');
+        assert.equal(f.events.filter(([name]) => name === 'prepare').length, 2);
+      } else if (change === 'new seat') {
+        socket.message({type:'state', room:{...lobby, seats:[null, lobby.seats[0]]}});
+        assert.equal(recovery.isCurrent(), false);
+        socket.message({type:'state', room:lobby});
+      } else if (change === 'new run') socket.message({type:'state', room:{...lobby, startSerial:3}});
+      else {
+        service.leave(); service.enterRoom('th06mp', '1234', true);
+        assert.equal(recovery.signal.aborted, true);
+      }
+      assert.equal(recovery.isCurrent(), false);
+    } finally {f.service.dispose();}
+  });
+}
+
 test('room return is pinned to the launched run and original seat; reconnect retries only on the current lobby socket',async()=>{
   const listeners=new Set(),runtime={getSnapshot:()=>({epoch:41}),subscribeRoomReturns(listener){listeners.add(listener);return()=>listeners.delete(listener);}};
   const f=await joinedRoom({runtime:()=>runtime}),id=f.identity.lobbyClientId('th06mp'),socket=f.sockets[0];
