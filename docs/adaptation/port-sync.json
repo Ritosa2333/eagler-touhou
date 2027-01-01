@@ -698,7 +698,7 @@
     "th08": {
       "normal": "ports/th08",
       "multiplayer": "ports/th08-mp",
-      "base": "80005e42a71a78b3eb1dafc1de7703798434b2af",
+      "base": "2d74c6d5ad027baf15dc54308edc14877e7ac9f8",
       "history": [
         {
           "kind": "manual",
@@ -810,6 +810,21 @@
             "ports/th08-mp/web/cpp/sdl/GameHost.cpp"
           ],
           "note": "接收高刷当前帧外推，保持 60 Hz 游戏逻辑。多人版保留各作品当前的联机输入、回滚与观战路径。"
+        },
+        {
+          "kind": "manual",
+          "base": "80005e42a71a78b3eb1dafc1de7703798434b2af",
+          "source": "2d74c6d5ad027baf15dc54308edc14877e7ac9f8",
+          "targetHead": "dbfda8cf4017a7550cc9f7915f22f4a3ac59c254",
+          "paths": [
+            "ports/th08-mp/docs/DEVELOPMENT.md",
+            "ports/th08-mp/portable/build.mjs",
+            "ports/th08-mp/portable/generate-thprac.mjs",
+            "ports/th08-mp/portable/presentation-lab/serve.mjs",
+            "ports/th08-mp/web/cpp/game/PracticePatches.inc",
+            "ports/th08-mp/web/cpp/sdl/GameHost.cpp"
+          ],
+          "note": "同步二面关底二非的补丁顺序，两版四个难度和掉点开关均已验证。多人版沿用已有手柄映射、共享字体和联机构建依赖。"
         }
       ],
       "origin": {
