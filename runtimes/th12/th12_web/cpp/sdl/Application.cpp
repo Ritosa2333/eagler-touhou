@@ -3321,12 +3321,15 @@ EMSCRIPTEN_KEEPALIVE void th11_loop_start(){
             return app.can_coalesce_browser_draw(practice_replay_speed);
         };
         const bool can_coalesce=can_batch();
+        bool batch=can_coalesce&&speed!=1.;
         unsigned burst=can_coalesce&&speed>1.?8:2;
 #if defined(TH14_MULTIPLAYER)
+        if(app.room)batch=true;
         if(app.room_can_batch())burst=3;
 #endif
         const auto limit=viewer?app.hosted_cadence.advance(delta,app.hosted_replay_rate):
-            cadence.advance_display(delta*(can_coalesce?speed:1.),can_coalesce,burst);
+            batch?cadence.advance_batch(delta*(can_coalesce?speed:1.),burst,can_coalesce):
+            cadence.advance_display(delta);
         const bool backpressured=limit&&can_coalesce&&app.graphics.backend.browser_draw_backpressured();
 #else
         const auto limit=cadence.advance(delta);
