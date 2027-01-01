@@ -63,10 +63,13 @@ const allHeaders = [
   resolve(sharedRoot, 'include/eagler/audio/WebSfx.hpp'),  // 共享网页音效输出（AudioDevice.cpp）
   resolve(sharedRoot, 'include/eagler/audio/MiniaudioSeek.hpp'),
   resolve(sharedRoot, 'include/eagler/audio/MusicFile.hpp'),
+  resolve(sharedRoot, 'include/eagler/audio/SdlPlayback.hpp'),
   resolve(sharedRoot, 'include/eagler/audio/SdlStreamLock.hpp'),
   resolve(sharedRoot, 'include/eagler/input/BrowserGamepad.hpp'),
+  resolve(sharedRoot, 'include/eagler/input/DialogueGesture.hpp'),
   resolve(sharedRoot, 'include/eagler/io/SdlReadFile.hpp'),
   resolve(sharedRoot, 'include/eagler/text/Cp932Table.hpp'),
+  resolve(sharedRoot, 'include/eagler/wasm/Export.hpp'),
   resolve(sharedRoot, 'include/eagler/presentation/SdlGameViewport.hpp'),
   resolve(sharedRoot, 'include/eagler/presentation/SdlWindowSwap.hpp'),
   resolve(sharedRoot, 'browser/browser-gamepad-input.hpp'),
