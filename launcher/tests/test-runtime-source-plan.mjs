@@ -14,6 +14,15 @@ import { planRuntimeSourceBuild } from "../lib/runtime-source-plan.mjs";
 import {runtimeBuildInputKey, runtimeBuildJobs} from '../lib/runtime-build-inputs.mjs';
 import {contentAtRevision} from '../scripts/import-release-content.mjs';
 
+async function installReleasePlanner(root) {
+  for (const path of ['tools/ports/runtime-sources.mjs', 'launcher/scripts/plan-runtime-updates.mjs',
+      'launcher/scripts/import-release-content.mjs']) {
+    await mkdir(dirname(resolve(root, path)), {recursive: true});
+    await copyFile(new URL('../../' + path, import.meta.url), resolve(root, path));
+  }
+  return resolve(root, 'launcher/scripts/plan-runtime-updates.mjs');
+}
+
 test('historical content declarations resolve format dependencies from the requested revision', async () => {
   onTestFinished(isolateGitFixture());
   const root=await mkdtemp(resolve(tmpdir(),'eagler-content-history-'));
@@ -24,12 +33,24 @@ test('historical content declarations resolve format dependencies from the reque
     git('init','-q');await put('common/contracts/product-catalog.mjs','export const PRODUCT_GAMES={};');
     await put('launcher/lib/content-definition.mjs','export const PRODUCT_CONTENT={legacy:true};');
     const legacy=commit();assert.deepEqual(await contentAtRevision(git,legacy),{legacy:true});
+    const script = await installReleasePlanner(root);
+    await put('common/contracts/product-catalog.mjs', 'export const PRODUCT_GAMES={th075:{features:{}}};');
+    await put('tools/ports/workspace.json', JSON.stringify({repositories: {th075: 'ports/th075'}}));
+    await put('tools/ports/runtime-builds.json', JSON.stringify({games: {th075: {
+      workspaceRepository: 'th075', variants: {normal: {}},
+      sourceBuild: {kind: 'node', commonInputs: ['formats/th075-content.mjs']},
+    }}}));
     await put('common/formats/th075-content.mjs','export const RESOURCE_LAYOUT="first";');
     await put('launcher/lib/content-definition.mjs','import {RESOURCE_LAYOUT} from "./contracts/th075-content.mjs";export const PRODUCT_CONTENT={th075:{dataLayout:RESOURCE_LAYOUT}};');
     const first=commit();await put('common/formats/th075-content.mjs','export const RESOURCE_LAYOUT="second";');
     const second=commit();await put('common/formats/th075-content.mjs','export const RESOURCE_LAYOUT="uncommitted";');
     assert.equal((await contentAtRevision(git,first)).th075.dataLayout,'first');
     assert.equal((await contentAtRevision(git,second)).th075.dataLayout,'second');
+    const plan = (from, to) => JSON.parse(execFileSync(process.execPath, [script, from, to], {encoding: 'utf8'}))
+      .updates.map(({game, rebuild, resources}) => [game, rebuild, resources]);
+    assert.deepEqual(plan(first, second), [['th075', true, true]], 'a changed DATA layout needs new resources');
+    await put('common/formats/th075-content.mjs', 'export const RESOURCE_LAYOUT="second"; export const codec=2;');
+    assert.deepEqual(plan(second, commit()), [['th075', true, false]], 'a codec change keeps the same DATA layout');
   } finally {await rm(root,{recursive:true,force:true});}
 });
 
@@ -220,12 +241,7 @@ test("release planning separates publication changes from game compilation", asy
     await put("common/formats/fixture.mjs", "// codec before");
     await put("launcher/lib/disk-layout.mjs", "// disk input before");
     await put("native/assets/fonts/touch.ttf", "font before");
-    await mkdir(resolve(root, "tools/ports"), {recursive: true});
-    await copyFile(new URL('../../tools/ports/runtime-sources.mjs', import.meta.url), resolve(root, 'tools/ports/runtime-sources.mjs'));
-    await mkdir(resolve(root, "launcher/scripts"), {recursive: true});
-    const script = resolve(root, "launcher/scripts/plan-runtime-updates.mjs");
-    await copyFile(new URL("../scripts/plan-runtime-updates.mjs", import.meta.url), script);
-    await copyFile(new URL('../scripts/import-release-content.mjs', import.meta.url), resolve(root,'launcher/scripts/import-release-content.mjs'));
+    const script = await installReleasePlanner(root);
     const base = commit();
     git('mv', 'launcher/config/runtime-builds.json', 'launcher/config/workspace.json', 'tools/ports');
     await put("launcher/lib/runtime-generations.mjs", "// publication after");

@@ -145,7 +145,10 @@ const languageBuilderChanged = paths.some(path => (
 ));
 // Assembly and validation tools reuse the published immutable resources.
 // Resource declarations and title-specific preparers require new resources.
+// A format module can supply a DATA layout without changing its importer.
+// Compare the evaluated declarations so codec-only edits keep existing resources.
 const contentPackagingChanged = paths.some(path => path === "launcher/lib/content-definition.mjs" ||
+  path.startsWith("common/formats/") && path.endsWith(".mjs") ||
   /^launcher\/lib\/[a-z0-9-]+-layout\.mjs$/.test(path));
 const publishedGames = siteManifestFile ? JSON.parse(readFileSync(siteManifestFile, "utf8")).games : {};
 const unpublishedImports = siteManifestFile && Object.entries(nextCatalog.PRODUCT_GAMES).some(([game, product]) =>
