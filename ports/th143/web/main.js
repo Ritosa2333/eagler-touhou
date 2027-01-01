@@ -22,7 +22,7 @@ const resources=new OriginalResources();
 const files=new HostFiles();
 const replays=new LauncherReplays(resources,files),replayTiming=new ReplayTiming();
 const status={textContent:''},message={textContent:''},detail={textContent:''};
-let hostOptions={},hostEmit=()=>{},hostFirstFrame=false,hostLaunched=false,viewerRecord=null,viewerPath='',touchPulseHeld=0,practiceFont=null;
+let hostOptions={},hostEmit=()=>{},hostFirstFrame=false,hostLaunched=false,viewerRecord=null,viewerPath='',touchPulseHeld=0,touchPending=0,practiceFont=null;
 const textures=new Map(),loading=new Map(),loadedBanks=new Map();
 let recordStorage;try{recordStorage=localStorage;}catch{const memory=new Map();recordStorage={getItem:key=>memory.get(key)??null,setItem:(key,value)=>memory.set(key,value)};}
 let scoreStore,records,progress,replacingSave=false,saveReady=false,scoreBusy=false;
@@ -53,9 +53,10 @@ const heldBits={...bits,ShiftLeft:64,ShiftRight:64,KeyX:128,Escape:1024,ControlL
 const heldKeys=new Set();
 const menuInput=new MenuDirectionRepeat();
 function updateHeld(){held=0;for(const code of heldKeys)held|=heldBits[code]||0;}
-function touchPulse(bit,hold=0){pending|=bit;touchHeld|=hold;}
+function touchPulse(bit,hold=0){touchPending|=bit;touchPulseHeld|=hold;}
 function clearTouchHold(hold){touchHeld&=~hold;}
-function clearInput(clearPractice=true){touchInput?.cancel();heldKeys.clear();held=gamepadHeld=touchHeld=touchPulseHeld=pending=0;pointerInputs.length=0;menuInput.reset();if(clearPractice)runtime?._thprac_blur();}
+function cancelTouch(){touchInput.cancel();touchHeld=touchPulseHeld=touchPending=0;}
+function clearInput(clearPractice=true){cancelTouch();heldKeys.clear();held=gamepadHeld=pending=0;pointerInputs.length=0;menuInput.reset();if(clearPractice)runtime?._thprac_blur();}
 function key(code,down){
  if(hostOptions.thpracEnabled&&practice?.key(code,down))return;
  if(!down){heldKeys.delete(code);updateHeld();return;}
@@ -91,7 +92,7 @@ function pollGamepad(){
 }
 let recordedMotion=new Map(),playbackMotion=new Map(),motionFrame=0,previousMotionFrame=-1;
 const touchInput=createTouchInput({options:()=>hostOptions,stageActive:()=>!!runtime&&readState()[0]===11&&readStageUI()[0]===0,
- pulse:type=>{pending|=({up:1,down:2,left:16,right:32,bomb:8,confirm:4})[type]||0;if(type==='bomb')touchPulseHeld|=128;},focus:enabled=>{touchHeld=enabled?touchHeld|64:touchHeld&~64;},motion:(x,y,mode)=>runtime?._stage_host_motion(x,y,mode)});
+ pulse:type=>touchPulse(({up:1,down:2,left:16,right:32,bomb:8,confirm:4})[type]||0,type==='bomb'?128:0),focus:enabled=>{touchHeld=enabled?touchHeld|64:touchHeld&~64;},motion:(x,y,mode)=>runtime?._stage_host_motion(x,y,mode)});
 function beforeStep(){
  if(!runtime._stage_host_motion)return;runtime._stage_host_motion(0,0,-1);motionFrame=runtime._stage_replay_frame();
  if(motionFrame<previousMotionFrame||motionFrame===0&&previousMotionFrame!==0)recordedMotion.clear();previousMotionFrame=motionFrame;
@@ -103,7 +104,7 @@ function afterStep(){if(runtime._stage_replay_mode()===1&&runtime._stage_host_ap
 let drawCalls=0,diagnosticAt=0,frameTimes=[],renderTimes=[],lastRender=0;
 function saveRecord(){if(runtime&&!replacingSave)records.save(runtime);}
 addEventListener('pagehide',()=>{if(runtime&&!replacingSave&&records&&progress){const now=performance.now();records.save(runtime,now,true);progress.save(runtime,now,true);}});
-document.addEventListener('visibilitychange',()=>{if(document.hidden){heldKeys.clear();held=gamepadHeld=touchHeld=pending=0;pointerInputs.length=0;menuInput.reset();}last=null;accumulator=0;replayTiming.suspend(performance.now());});
+document.addEventListener('visibilitychange',()=>{if(document.hidden)clearInput(false);last=null;accumulator=0;replayTiming.suspend(performance.now());});
 function updateReplayFiles(){}
 async function openReplays(){await replays.open();replays.publish(runtime);replayReady=true;runtime._boot_replay_ready(1);}
 function replaySaveState(){const p=runtime._boot_replay_save_state()/4;return Array.from(runtime.HEAP32.subarray(p,p+5));}
@@ -149,7 +150,8 @@ function frame(now){
    if(accumulator+1e-7<tickTime)break;
    accumulator=Math.max(0,accumulator-tickTime);
   }
-  const liveHeld=stageLoading?0:held|gamepadHeld|touchHeld|touchPulseHeld,pressed=stageLoading?0:first&&pending?pending:(pointerInputs.shift()||0);beforeStep();runtime._stage_input(liveHeld);runtime._boot_step(menuInput.step(liveHeld,pressed));afterStep();touchPulseHeld=0;const previewCapture=updateScenePreviewCapture();consumeSoundEvents();if(first)pending=0;first=false;++steps;
+  if(first)pending|=touchPending;
+  const liveHeld=stageLoading?0:held|gamepadHeld|touchHeld|touchPulseHeld,pressed=stageLoading?0:first&&pending?pending:(pointerInputs.shift()||0);beforeStep();runtime._stage_input(liveHeld);runtime._boot_step(menuInput.step(liveHeld,pressed));afterStep();touchPulseHeld=0;const previewCapture=updateScenePreviewCapture();consumeSoundEvents();if(first)touchPending=pending=0;first=false;++steps;
   // Draw a requested native capture on its exact tick before advancing again.
   if(ordinary||captureSerial()!==photoBefore||previewCapture)break;
  }
@@ -186,7 +188,7 @@ async function startStage(s,overrideReplay=null){
   recordedMotion.clear();previousMotionFrame=-1;playbackMotion=replay?readMotion(replay):new Map();
   if(replay){const ptr=runtime._malloc(replay.body.length);try{runtime.HEAPU8.set(replay.body,ptr);if(!runtime._stage_replay_load(ptr,replay.body.length))throw Error('原版录像输入校验失败');}finally{runtime._free(ptr);}}
   else{runtime._stage_replay_clear();records.select(runtime,identity.day,identity.scene);}
-  if(!runtime._stage_start(identity.day,identity.scene))throw Error('关卡资源尚未就绪');heldKeys.clear();updateHeld();pending=0;pointerInputs.length=0;touchHeld=gamepadHeld=0;menuInput.reset();accumulator=0;replayTiming.reset();saveRecord();showMessage(playback?`正在播放原版录像：第 ${identity.day+1} 天 / 场景 ${identity.scene+1}。按住 Ctrl 加速，Esc 暂停。`:`第 ${identity.day+1} 天 / 场景 ${identity.scene+1}：方向键移动，Z 射击，Shift 低速，X 道具，R 重试，Esc 暂停。`);
+  if(!runtime._stage_start(identity.day,identity.scene))throw Error('关卡资源尚未就绪');heldKeys.clear();updateHeld();touchPending=pending=0;pointerInputs.length=0;touchHeld=gamepadHeld=0;menuInput.reset();accumulator=0;replayTiming.reset();saveRecord();showMessage(playback?`正在播放原版录像：第 ${identity.day+1} 天 / 场景 ${identity.scene+1}。按住 Ctrl 加速，Esc 暂停。`:`第 ${identity.day+1} 天 / 场景 ${identity.scene+1}：方向键移动，Z 射击，Shift 低速，X 道具，R 重试，Esc 暂停。`);
  }catch(e){if(replacingSave)return;runtime._stage_replay_clear();runtime._stage_return_to_select();showMessage(`关卡加载失败：${e.message}`);console.error(e);}finally{stageLoading=false;}
 }
 async function boot(dataUrl){
@@ -231,7 +233,7 @@ export const game={
   installPracticeFont(bytes){practiceFont=bytes;},
   configure(options,emit,music){hostOptions={...options,thpracEnabled:!!options.thpracEnabled&&!options.replayViewer,thpracLocale:'zh-CN'};hostEmit=emit;audio.configure({music,options:hostOptions});},
  launch(dataUrl){return booting??=boot(dataUrl).catch(error=>{running=false;throw error;});},
- key,clearInput,
+ key,clearInput,cancelTouch,
  async sync(){await flushSave();await saveQueue;},
  async list(){await files.open();await flushSave();return files.list();},
  async read(path){await files.open();await previews.sync();if(savePath(path)==='scoreth143.dat')await flushSave();return files.read(path);},
@@ -253,7 +255,7 @@ export const game={
  replayState(){const frame=runtime?runtime._stage_replay_frame():0,total=viewerRecord?viewerRecord.records.length/3-1:0,stage=viewerRecord?viewerRecord.day*10+viewerRecord.scene+1:0;return {frame:Math.min(frame,total),total,ended:frame>=total||readStageUI()[0]===9,stage,startStage:stage};},
  audioState({paused,hidden,seeking,ended}){const silent=paused||hidden||seeking||ended;if(audio.context){if(silent&&audio.context.state==='running')void audio.context.suspend();else if(!silent&&audio.context.state!=='running')void audio.unlock();}return true;},
  mouse(message){practice?.mouse(message);},
- controls(message){const c=message.controls??message;if(Number.isFinite(c.touchSensitivity))hostOptions.touchSensitivity=c.touchSensitivity;touchHeld=(c.fireEnabled?4:0)|(c.focusEnabled?64:0)|(c.joystickX<0?16:c.joystickX>0?32:0)|(c.joystickY<0?1:c.joystickY>0?2:0);if(this.controlSerials){if(c.bombSerial!==this.controlSerials.bombSerial){pending|=8;touchPulseHeld|=128;}if(c.escapeSerial!==this.controlSerials.escapeSerial)pending|=runtime&&readState()[0]===11?256:8;}this.controlSerials={bombSerial:c.bombSerial,escapeSerial:c.escapeSerial};},
+ controls(message){const c=message.controls??message;if(Number.isFinite(c.touchSensitivity))hostOptions.touchSensitivity=c.touchSensitivity;touchHeld=(c.fireEnabled?4:0)|(c.focusEnabled?64:0)|(c.joystickX<0?16:c.joystickX>0?32:0)|(c.joystickY<0?1:c.joystickY>0?2:0);if(this.controlSerials){if(c.bombSerial!==this.controlSerials.bombSerial)touchPulse(8,128);if(c.escapeSerial!==this.controlSerials.escapeSerial)touchPulse(runtime&&readState()[0]===11?256:8);}this.controlSerials={bombSerial:c.bombSerial,escapeSerial:c.escapeSerial};},
  directTouch(message){const r=canvas.getBoundingClientRect();touchInput.event({...message,x:(message.x*innerWidth-r.left)/r.width,y:(message.y*innerHeight-r.top)/r.height});},
 };
 globalThis.__th143Runtime=game;

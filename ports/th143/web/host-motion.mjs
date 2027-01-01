@@ -21,8 +21,8 @@ export function encodeMotionReplay(body, motions) {
 }
 
 export function createTouchInput({options, stageActive, pulse, focus, motion}) {
-  const fingers = new Map(); let dx = 0, dy = 0, lastTap = 0;
-  function cancel() {fingers.clear(); dx = dy = 0; focus(false);}
+  const fingers = new Map(); let dx = 0, dy = 0, lastTap = -Infinity;
+  function cancel() {fingers.clear(); dx = dy = 0; lastTap = -Infinity; focus(false);}
   return {cancel,
     event({type, action, id, x, y}) {
       const mode = type || action, config = options(); if (!config.touchEnabled || !Number.isFinite(x) || !Number.isFinite(y)) return;
@@ -41,7 +41,7 @@ export function createTouchInput({options, stageActive, pulse, focus, motion}) {
         } else if (mode === 'up') {
           if (p.distance < 12 && performance.now() - p.start < 300) {
             if (!stageActive()) pulse('confirm');
-            else if (config.doubleTapBombEnabled && performance.now() - lastTap < 300) {pulse('bomb'); lastTap = 0;}
+            else if (config.doubleTapBombEnabled && performance.now() - lastTap < 300) {pulse('bomb'); lastTap = -Infinity;}
             else lastTap = performance.now();
           }
           fingers.delete(id);
