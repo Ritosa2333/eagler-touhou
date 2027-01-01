@@ -179,6 +179,8 @@ cd launcher
 ROOM_RUNTIME_SETTLEMENT=1 ROOM_RUNTIME_STALL=1 node tests/browser/test-room-runtime-retention.mjs
 ```
 
+支持三人联机等待的作品可另跑 `ROOM_RUNTIME_STALL=1 ROOM_RUNTIME_STALL_PLAYERS=3 node tests/browser/test-room-runtime-retention.mjs`。三个页面都坐入参战席，不开旁观和结算检查。查看同一输出目录下的 `three-players.json`，确认三席缺帧后保留画面、补帧后恢复推进。第二次断流时，取消触点不能结束本局。明确确认后首个退出请求被丢弃，重试必须沿用同一个请求号。
+
 换测 th11、th15 时同时更改作品名和两个路径。普通旁观和换席测试不需要这两个开关。th15 还要单跑一次不带结算的命令，检查掉线存档与启动器退局同时到达。软件渲染可按需加 `ROOM_RUNTIME_RENDER_SCALE=1`，只对支持原尺寸倍率的作品生效。检查 `launcher/.cache/native-room-retention/作品名/result.json`，核对重复旁观、第二局换席、网页与 Wasm 实例保留、程序和 DATA 无重载。再次运行同一作前先另存结果。
 
 th15、th17 另跑一次 `ROOM_RUNTIME_SETTLEMENT=pause node tests/browser/test-room-runtime-retention.mjs`。第三次旁观期间先取消再确认共同暂停菜单的保存退出。检查两席录像停在同一帧、客人先回房时房主仍可操作、旁观端自动回房且不写录像，随后换席再开。

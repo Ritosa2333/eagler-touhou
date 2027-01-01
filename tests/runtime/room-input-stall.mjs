@@ -8,6 +8,9 @@ async function transferHud(frame, client, send, run) {
     row => row.type === 'room-handoff-ready');
   const url = new URL(client.url);
   url.searchParams.set('intent', 'handoff');
+  const {roomInstance, startSerial} = client.retentionRoom;
+  assert.ok(roomInstance && startSerial === run);
+  url.searchParams.set('roomInstance', roomInstance);
   await frame.evaluate(({url, ticket, run}) => new Promise((resolve, reject) => {
     const socket = window.__eaglerRoomHud.openRoomSocket(url, run);
     // Drop the first explicit exit on the real connection. Let the test
@@ -71,6 +74,7 @@ export async function exerciseRoomStall({page, players, send, run}) {
   await both(() => {
     const peer = window.__eaglerPeerTransport;
     if (peer?.route !== 'rtc') throw Error('This exercise needs a live RTC room');
+    if (!window.__eaglerRoomHud?.canWaitForPeer) throw Error('Room handoff did not grant input waiting');
     const receive = peer.receiveBinary;
     const gate = window.stallGate = {peer, dropped:0, blocked:false, receive};
     peer.receiveBinary = function (...args) {
@@ -87,7 +91,7 @@ export async function exerciseRoomStall({page, players, send, run}) {
   });
   const assertVisible = async () => {
     const visible = await gamePictures(page, players);
-    assert.deepEqual(visible, [true, true], 'waiting HUD lost the last game picture');
+    assert.deepEqual(visible, players.map(() => true), 'waiting HUD lost the last game picture');
   };
   async function stall() {
     // A scene transition can legitimately fade to black. Retry later if
@@ -119,9 +123,11 @@ export async function exerciseRoomStall({page, players, send, run}) {
       return {x:(rect.left + x * rect.width / 640) / innerWidth,
               y:(rect.top + y * rect.height / 480) / innerHeight};
     }, {x, y});
-    return page.evaluate(({actor, point, type}) => type === 'touch-cancel'
-      ? rpc(actor, 'touch-cancel')
-      : rpc(actor, 'direct-touch', {...point, type, id:14}), {actor, point, type});
+    return page.evaluate(({actor, point, type}) => {
+      if (type === 'touch-cancel') return rpc(actor, 'touch-cancel');
+      if (type === 'cancel') return rpc(actor, 'touch-cancel', {id:14});
+      return rpc(actor, 'direct-touch', {...point, type, id:14});
+    }, {actor, point, type});
   };
   async function tap(x, y) {
     await sendTouch('down',x,y);
@@ -145,10 +151,10 @@ export async function exerciseRoomStall({page, players, send, run}) {
     await prompt(false);
     const resumed = await state();
     const leaving = await stall();
-    for (const cancel of ['touch-cancel', 'cancel']) {
-      await sendTouch('down');
+    async function cancelPress(cancel, x, y) {
+      await sendTouch('down',x,y);
       await delay(200);
-      await sendTouch(cancel);
+      await sendTouch(cancel,x,y);
       await delay(400);
       await state();
       await assertVisible();
@@ -156,8 +162,22 @@ export async function exerciseRoomStall({page, players, send, run}) {
         e.event === 'room-menu' && e.epoch === actor + 1 && e.launchSerial === launchSerial),
         {actor, launchSerial}), false, cancel + ' must not activate the exit button');
     }
+    for (const cancel of ['touch-cancel', 'cancel']) {
+      await cancelPress(cancel);
+      await prompt(false);
+    }
     await tap();
     await prompt(true);
+    for (const cancel of ['touch-cancel', 'cancel']) {
+      await cancelPress(cancel,400,264);
+      // Clearing all input can also dismiss the prompt. Neither cancellation
+      // path may activate the button that was under the finger.
+      if (!await frame.evaluate(() => Module._eagler_room_hud_input() === 3)) {
+        await prompt(false);
+        await tap();
+      }
+      await prompt(true);
+    }
     await tap(240,264);
     await prompt(false);
     await tap();
