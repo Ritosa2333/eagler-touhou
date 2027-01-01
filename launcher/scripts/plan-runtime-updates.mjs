@@ -93,7 +93,13 @@ const declaredFormats = new Set([...Object.values(previousConfig.games), ...Obje
 for (const path of shared.filter(path => path.startsWith("common/formats/"))) {
   if (!declaredFormats.has(path)) throw new Error(`Shared format must declare its Runtime consumers: ${path}`);
 }
-const languageBuilderChanged = paths.some(path => (
+const sharedCompiler = "launcher/server/thcrap-compiler.mjs";
+const anmCompilers = new Set(["launcher/server/th12-thcrap-compiler.mjs", "launcher/scripts/th12-language-textures.py"]);
+const sharedCompilerChanged = paths.includes(sharedCompiler);
+const anmCompilerChanged = paths.some(path => anmCompilers.has(path));
+const compilerChanged = sharedCompilerChanged || anmCompilerChanged;
+const packagingPaths = paths.filter(path => path !== sharedCompiler && !anmCompilers.has(path));
+const languageBuilderChanged = packagingPaths.some(path => (
   path === "launcher/scripts/prepare-th06-language-pack.mjs" ||
   path === "launcher/scripts/subset-font.py" ||
   path === "launcher/integrations/thcrap.mjs" ||
@@ -129,7 +135,7 @@ const hostedMultiplayer = new Set(Object.entries(publishedGames).filter(([game, 
     ![...releasedFiles].some(path => path.startsWith(`runtime/${game}/multiplayer/`));
 }).map(([game]) => game));
 let previousContent, nextContent;
-if (contentPackagingChanged || unpublishedImports || hostedMultiplayer.size) {
+if (contentPackagingChanged || unpublishedImports || hostedMultiplayer.size || (compilerChanged && siteManifestFile)) {
   const {contentAtRevision} = await import('./import-release-content.mjs');
   [previousContent,nextContent] = await Promise.all([contentAtRevision(git,base),contentAtRevision(git,head)]);
 }
@@ -169,6 +175,8 @@ const multiplayerAdditions = Object.keys(publishedGames).filter(game =>
   nextCatalog.PRODUCT_GAMES[game]?.multiplayerRuntime && nextCatalog.PRODUCT_GAMES[game]?.testOnly &&
   isPublishedRuntime(publishedGames[game].runtime) && !publishedGames[game].multiplayerRuntime);
 const importGame = requestedImportGame || (multiplayerAdditions.length === 1 ? multiplayerAdditions[0] : null);
+const automaticCompilerUpdate = compilerChanged && siteManifestFile && !importGame && !hostedGame;
+if (automaticCompilerUpdate) console.error("The thcrap compiler changed. Rebuild and publish static language packs separately.");
 if (hostedGame && (!siteManifestFile || importGame || publishedGames[hostedGame] || removedGames.length ||
     !nextCatalog.PRODUCT_GAMES[hostedGame]?.testOnly || nextCatalog.PRODUCT_GAMES[hostedGame]?.importOnly)) {
   throw new Error('Expected one unpublished hosted test game on the selected production base');
@@ -225,7 +233,10 @@ for (const [game, product] of Object.entries(nextCatalog.PRODUCT_GAMES)) {
   const ownerChanges = paths.filter(file => sourcePath(file) && owners.some(owner => file.startsWith(`${owner.path}/`)));
   const runtimeAssemblyChanged = paths.some(path => path === `launcher/scripts/prepare-${game}-runtime.mjs` ||
     path.startsWith(`launcher/scripts/assemble-${game}-`));
-  const contentChanged = paths.some(path => path.startsWith(`launcher/server/${game}-`) ||
+  const layout = published?.gameData?.layout;
+  const reuseStaticPacks = automaticCompilerUpdate && variantsPublished && releasedFiles.has(published.package?.descriptor) &&
+    layout && layout === previousContent[game]?.dataLayout && layout === nextContent[game]?.dataLayout;
+  const contentChanged = packagingPaths.some(path => path.startsWith(`launcher/server/${game}-`) ||
     path === `launcher/lib/${game}-content-layout.mjs` ||
     path.startsWith(`launcher/scripts/prepare-${game}-`) && path !== `launcher/scripts/prepare-${game}-runtime.mjs`);
   const nativeTh03Changed = game === "th03" && paths.some(path => th03CorePath(path) ||
@@ -239,7 +250,9 @@ for (const [game, product] of Object.entries(nextCatalog.PRODUCT_GAMES)) {
   const netplayRebuild = !!product.multiplayerRuntime && (netplaySharedChanged || (browserPeerChanged && game !== "th19"));
   const nativeInputsChanged = nativeTh03Changed || ownerMoved || gameConfigChanged || contractChanged || buildDefaultsChanged || sharedRebuild || runtimeAssemblyChanged || netplayRebuild;
   const rebuild = !!addingHostedMultiplayer || ownerChanges.length > 0 || nativeInputsChanged || reporterChanged || game === hostedGame;
-  const languageChanged = product.features?.languages === true && languageBuilderChanged;
+  const compilerAffectsGame = sharedCompilerChanged || (anmCompilerChanged && (game === "th12" || game === "th13"));
+  const languageChanged = product.features?.languages === true &&
+    (languageBuilderChanged || (compilerAffectsGame && !reuseStaticPacks));
   // A shared builder update does not introduce an unrelated unpublished title.
   if (siteManifestFile && !published && game !== importGame && game !== hostedGame && !ownerChanges.length && !gameConfigChanged &&
       !productChanged && !contentChanged && !runtimeAssemblyChanged && !netplayRebuild) continue;
