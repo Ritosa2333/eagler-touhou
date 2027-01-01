@@ -60,7 +60,7 @@ import type {RoomLaunchContext, RoomOperationContext, RoomPreparationProgress} f
 import {isGameDataAcquisitionFailure} from '../services/game-data-acquisition';
 import {allowsTemporarySolo, coordinatesLocalSave, RuntimeSaveBusyError} from '../services/runtime-save';
 import {acquireProductSaveLock, type ProductLock} from '../services/save-lock';
-import {createRuntimeService, RuntimeSessionSupersededError, RuntimeWaitTimeoutError, type RuntimeService, type RuntimeSnapshot} from '../services/runtime';
+import {createRuntimeService, RuntimeSessionSupersededError, RuntimeWaitTimeoutError, type RuntimeRoomReturnContext, type RuntimeService, type RuntimeSnapshot} from '../services/runtime';
 import {configureGameDisplay} from '../services/player-input';
 import {bindPixelPerfectDisplay, setPixelPerfectDisplay} from '../services/pixel-perfect-display';
 import {createExternalMidiPort} from '../services/external-midi';
@@ -262,6 +262,14 @@ export function createBrowserSession({document, window, entryPath, appShellDeplo
   let roomLeaveTask: Promise<void> | null = null;
   let departingRoomCode: string | null = null;
   let returningForRestart = false;
+  // The data channel can close before or after Relay confirms a team exit.
+  // Retained documents reuse their epoch, so track the exact launch instead.
+  const peerCloseToasts = new WeakMap<RuntimeRoomReturnContext, number | 'ended'>();
+  function confirmTeamExit(run: RuntimeRoomReturnContext) {
+    const revision = peerCloseToasts.get(run);
+    peerCloseToasts.set(run, 'ended');
+    if (revision === feedback.getSnapshot().toastRevision) feedback.dismiss();
+  }
   let replayRoomEpoch: number | null = null;
   function retireChangedSettings() {
     const owner = runtime, current = owner?.getSnapshot();
@@ -642,6 +650,7 @@ export function createBrowserSession({document, window, entryPath, appShellDeplo
     if (decision) {
       const run = owner.getCurrentRoomRun();
       if (!await decision || disposed || runtime !== owner || !run || owner.getCurrentRoomRun() !== run) return false;
+      confirmTeamExit(run);
     }
     // A failed native engine can reject room-return while its filesystem still
     // answers sync. Retire it through the ordinary save/close decision below.
@@ -948,7 +957,14 @@ export function createBrowserSession({document, window, entryPath, appShellDeplo
       }
       const match = message.event === 'runtime-info' && runtimeMatch(message);
       if (match) roomSession?.service.acceptMatch(match);
-      if (message.event === 'notice' && typeof message.message === 'string' && message.message) feedback.toast(message.message);
+      if (message.event === 'notice' && typeof message.message === 'string' && message.message) {
+        const run = message.netplayDisconnected === true ? runtime?.getCurrentRoomRun() : null;
+        const peer = run && !run.spectator && context.epoch === run.epoch && message.launchSerial === run.launchSerial ? run : null;
+        if (!peer || peerCloseToasts.get(peer) !== 'ended') {
+          feedback.toast(message.message);
+          if (peer) peerCloseToasts.set(peer, feedback.getSnapshot().toastRevision);
+        }
+      }
       if (message.event === 'room-menu' && !returningForRestart && runtime?.getSnapshot().roomPreview && !runtime.getSnapshot().launched) {
         showReturnedRoom(context.epoch);
       }
@@ -2020,6 +2036,7 @@ export function createBrowserSession({document, window, entryPath, appShellDeplo
     onTeamExit(run) {
       const owner = runtime, room = roomSession?.service.getSnapshot();
       if (!owner || !room || !snapshot.playerOpen || owner.getCurrentRoomRun() !== run) return;
+      confirmTeamExit(run);
       if (!owner.getSnapshot().roomReturnSupported) {
         void requestRuntimeClose().then(closed => {
           const current = roomSession?.service.getSnapshot();
