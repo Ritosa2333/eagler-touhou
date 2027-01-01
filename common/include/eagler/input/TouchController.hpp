@@ -8,17 +8,41 @@
 // adapter supplies game state and consumes movement; no score or stage rule
 // lives here. The original 60Hz game determines the actual movement distance.
 namespace touhou::input {
-struct TouchState {int context=0,instance=0;bool ready=false,choice=false;float x=0,y=0,fast=0,slow=0,min_x=0,min_y=0,max_x=640,max_y=480;};
+struct TouchState {
+    int context=0,instance=0;
+    bool ready=false,choice=false;
+    // A replacement player can appear without changing the stage instance.
+    // Other movement locks (dialogue, deathbomb window) retain the drag target.
+    bool respawning=false;
+    float x=0,y=0,fast=0,slow=0,min_x=0,min_y=0,max_x=640,max_y=480;
+};
 struct TouchSample {bool keys[256]{};int motion=0;float x=0,y=0;};
 class TouchController {
     struct Gesture {bool active=false;int id=0,count=0;float x=0,y=0,last_x=0,last_y=0;std::uint64_t start=0;bool ignore_tap=false;};
     Gesture menu,tap;eagler::input::DialogueGesture dialogue;std::set<int> fingers;int primary=0,instance=0,context=-1;
-    bool dragging=false,motion_blocked=false,tap_armed=false,tap_moved=false;float previous_x=0,previous_y=0,target_x=0,target_y=0,tap_x=0,tap_y=0;
+    enum class MotionBlock : std::uint8_t { Clear, Temporary, Respawn };
+    MotionBlock block=MotionBlock::Clear;
+    bool dragging=false,tap_armed=false,tap_moved=false;float previous_x=0,previous_y=0,target_x=0,target_y=0,tap_x=0,tap_y=0;
     std::uint64_t tap_time=0;int confirm_ticks=0,bomb_ticks=0,escape_ticks=0;std::uint32_t bomb_serial=0,escape_serial=0;
     void anchor_motion(const TouchState& s){
         target_x=std::clamp(s.x,s.min_x,s.max_x);
         target_y=std::clamp(s.y,s.min_y,s.max_y);
         instance=s.instance;
+    }
+    // A move event may precede the first sample after respawn. Count its
+    // displacement from the last finger position observed during the lock.
+    bool sync_drag(const TouchState& s){
+        if(!s.ready){
+            if(s.respawning)block=MotionBlock::Respawn;
+            else if(block==MotionBlock::Clear)block=MotionBlock::Temporary;
+            return false;
+        }
+        if(block==MotionBlock::Clear)return true;
+        const bool respawn=block==MotionBlock::Respawn;
+        const bool same_instance=instance==s.instance;
+        block=MotionBlock::Clear;
+        if(respawn||!same_instance)anchor_motion(s);
+        return respawn&&same_instance;
     }
     void sync_context(const TouchState& s){
         if(context==s.context)return;
@@ -30,7 +54,7 @@ class TouchController {
 public:
     bool enabled=true,unlimited=false,fire=false,focus=false,two_finger=false,double_tap=false;
     float sensitivity=1,stick_x=0,stick_y=0;int mode=0;
-    void clear_motion(){dragging=false;motion_blocked=false;primary=instance=0;}
+    void clear_motion(){dragging=false;block=MotionBlock::Clear;primary=instance=0;}
     // An interrupted contact cannot end a tap or release a different drag.
     void cancel_pointer(int id){
         if(!fingers.erase(id))return;
@@ -75,8 +99,7 @@ public:
         if(menu.active&&menu.id==id){menu.last_x=px;menu.last_y=py;return;}
         if(tap.active&&tap.id==id){const float dx=px-tap.x,dy=py-tap.y;if(dx*dx+dy*dy>576)tap_moved=true;}
         if(id==primary){if(!dragging||(s.context!=1&&s.context!=2)||mode>=2){clear_motion();return;}
-            if(!s.ready){motion_blocked=true;previous_x=x;previous_y=y;return;}
-            if(motion_blocked){motion_blocked=false;previous_x=x;previous_y=y;if(instance!=s.instance)anchor_motion(s);return;}
+            if(!sync_drag(s)){previous_x=x;previous_y=y;return;}
             if(instance!=s.instance){previous_x=x;previous_y=y;anchor_motion(s);return;}
             const bool slow=focus||(two_finger&&fingers.size()>1)||key_slow;const float scale=!unlimited&&slow&&s.fast?s.slow/s.fast:1;
             target_x=std::clamp(target_x+std::clamp((x-previous_x)*640,-640.f,640.f)*sensitivity*scale,s.min_x,s.max_x);
@@ -85,8 +108,7 @@ public:
     }
     TouchSample sample(const TouchState& s,std::uint64_t now,bool key_slow,bool arrows){
         TouchSample out;sync_context(s);if(arrows)clear_motion();
-        if(!s.ready&&dragging)motion_blocked=true;
-        else if(s.ready&&motion_blocked&&dragging){motion_blocked=false;if(instance!=s.instance)anchor_motion(s);}
+        if(dragging)sync_drag(s);
         if(confirm_ticks>0){out.keys[90]=true;--confirm_ticks;}if(escape_ticks>0){out.keys[27]=true;--escape_ticks;}
         // Actions remain available while movement is blocked (deathbomb).
         // Consume the pulse every tick so a late press cannot wait for respawn.

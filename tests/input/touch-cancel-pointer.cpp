@@ -4,7 +4,37 @@
 using touhou::input::TouchController;
 using touhou::input::TouchState;
 
+static void resume_drag(bool unlimited,bool move_first,bool respawning){
+    TouchState player;
+    player.context=player.instance=1;player.ready=true;
+    player.x=40;player.y=240;player.fast=4;player.slow=2;
+    TouchController touch;
+    touch.double_tap=touch.two_finger=true;touch.unlimited=unlimited;
+    auto move=[&](float x,int time){touch.pointer(1,80,x,.5f,time,player,false);};
+    touch.pointer(0,80,.25f,.5f,0,player,false);
+    move(.3125f,1);
+    touch.pointer(0,81,.75f,.5f,2,player,false);
+    assert(touch.sample(player,3,false,false).x==80);
+
+    player.ready=false;player.respawning=respawning;
+    assert(!touch.sample(player,4,false,false).motion);
+    move(.5f,5); // Discard displacement during the lock.
+    player.ready=true;player.respawning=false;player.x=20;player.y=400;
+    if(move_first)move(.5625f,6);
+    const auto resumed=touch.sample(player,7,false,false);
+    const float delta=unlimited?40:20;
+    const float expected=respawning?player.x+(move_first?delta:0):80;
+    assert(resumed.motion==(unlimited?2:1)&&resumed.keys[16]);
+    assert(resumed.x==expected&&resumed.y==(respawning?400:240));
+    touch.cancel_pointer(81);
+    move(move_first?.625f:.5625f,8);
+    const auto moved=touch.sample(player,9,false,false);
+    assert(moved.x==expected+40&&!moved.keys[16]&&!moved.keys[88]);
+}
+
 int main(){
+    for(bool unlimited:{false,true})for(bool first:{false,true})
+        for(bool replacement:{false,true})resume_drag(unlimited,first,replacement);
     TouchState live;
     live.context=live.instance=1;live.ready=true;
     live.x=40;live.y=240;live.fast=4;live.slow=2;

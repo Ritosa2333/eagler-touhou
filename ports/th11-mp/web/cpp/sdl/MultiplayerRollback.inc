@@ -77,6 +77,7 @@ touhou::input::TouchState multiplayer_touch_state() const {
         const auto seat=session.multiplayer_seat(netplay.Setup().local_player);
         value.context=session.battle&&session.battle->dialogue&&session.battle->dialogue->active?2:1;
         value.instance=int(session.state.stage);value.ready=seat.active&&!seat.ghost&&seat.life_state==1;
+        value.respawning=seat.active&&(seat.ghost||seat.life_state==0);
         value.x=seat.x;value.y=seat.y;value.fast=seat.fast_speed;value.slow=seat.slow_speed;
         value.min_x=-184;value.max_x=184;value.min_y=32;value.max_y=432;
     }
