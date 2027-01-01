@@ -1,7 +1,8 @@
 #!/usr/bin/env node
+import { publishDirectory } from "../lib/atomic-file.mjs";
 import {reactAppShellMatchesSite} from '../lib/react-app-shell-deployment.mjs';
 import { createHash, randomUUID } from "node:crypto";
-import { mkdir, mkdtemp, readFile, readdir, realpath, rename, rm, writeFile } from "node:fs/promises";
+import { mkdir, mkdtemp, readFile, readdir, realpath, rm, writeFile } from "node:fs/promises";
 import { tmpdir } from "node:os";
 import { basename, dirname, isAbsolute, relative, resolve, sep } from "node:path";
 import { fileURLToPath } from "node:url";
@@ -155,8 +156,7 @@ try {
     throw new Error("external frontend identity does not match its hosted source");
   }
   await assertMatchingRuntimeTrees(source, candidate);
-  await rm(output, { recursive: true, force: true });
-  await rename(candidate, output);
+  await publishDirectory(candidate, output);
 } finally {
   await rm(featureConfig, { force: true });
   await rm(candidate, { recursive: true, force: true });

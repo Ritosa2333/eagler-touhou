@@ -1,11 +1,12 @@
 import {normalizeSiteManifestArguments, readCompatibleSiteManifest, writeLegacySiteManifestAlias} from '../compat/site-manifest.mjs';
 import {publishPC98Blocks, th03StoryLanguageOptions} from '../lib/pc98-static-publication.mjs';
+import { publishDirectory } from "../lib/atomic-file.mjs";
 import {reactAppShellMatchesSite} from '../lib/react-app-shell-deployment.mjs';
 import { freezeHostRuntimes } from "../lib/runtime-generations.mjs";
 import { preparePc98WasmGzip } from "../lib/pc98-wasm-compression.mjs";
 import { createHash, randomUUID } from "node:crypto";
 import { existsSync } from "node:fs";
-import { cp, link, mkdir, readFile, readdir, rename, rm, stat, writeFile } from "node:fs/promises";
+import { cp, link, mkdir, readFile, readdir, rm, stat, writeFile } from "node:fs/promises";
 import {originalResourceFileIds} from '../lib/contracts/resource-mode.mjs';
 import {validateResourceIndex,resourceFileName} from '../lib/contracts/th075-content.mjs';
 import { basename, dirname, relative, resolve, sep } from "node:path";
@@ -1162,8 +1163,7 @@ await writeReleaseManifest(staging, {
     frontend: {kind: "react", mountPath: REACT_FRONTEND_ARTIFACT.mountPath},
     ...(externalRecoveryProvenance ? { externalRecovery: externalRecoveryProvenance } : {}) },
 });
-await rm(output, { recursive: true, force: true });
-await rename(staging, output);
+await publishDirectory(staging, output);
 console.log(JSON.stringify({ output, files: inventory.length + 3, bytes: inventory.reduce((sum, file) => sum + file.bytes, 0), music: deployment.music }));
 } finally {
   await rm(staging, { recursive: true, force: true });

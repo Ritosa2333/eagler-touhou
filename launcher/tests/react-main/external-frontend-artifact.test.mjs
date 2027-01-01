@@ -8,7 +8,8 @@ import { createHash } from 'node:crypto';
 import { cp, mkdir, mkdtemp, readFile, readdir, readlink, rename, rm, symlink, writeFile } from 'node:fs/promises';
 import { tmpdir } from 'node:os';
 import { resolve } from 'node:path';
-import { fileURLToPath } from 'node:url';
+import { fileURLToPath, pathToFileURL } from 'node:url';
+import { nodeHostExecutable } from '../../lib/node-runtime.mjs';
 import { verifyReleaseManifest, writeReleaseManifest } from '../../lib/release-manifest.mjs';
 import { readReactFrontendArtifact } from '../../lib/react-frontend-artifact.mjs';
 import { writeRuntimeGeneration } from '../../lib/runtime-generations.mjs';
@@ -237,6 +238,53 @@ describe('external conversion preserves the verified source frontend rather than
     assert.equal(target.shared.resourceMode, 'external');
     assert.deepEqual(target.games, source.games);
     assert.deepEqual(Object.keys((await json(resolve(output, 'release-catalog.json'))).games), ['thsss', 'th08']);
+  });
+  test('failed final moves preserve the active site and permit retry', async () => {
+    const { work, hosted, runtime, recoveryBuild, features, artwork } = context;
+    const fault = resolve(work, 'interrupt-rename.mjs');
+    // Intercept only the first attempt to install the candidate in this subprocess.
+    await writeFile(fault, `
+      import fs from 'node:fs/promises';
+      import { syncBuiltinESMExports } from 'node:module';
+      const rename = fs.rename;
+      let interrupted = false;
+      fs.rename = async (from, to) => {
+        if (!interrupted && to === process.env.ACTIVE_SITE) {
+          interrupted = true;
+          throw Object.assign(Error('interrupted final move'), { code: 'EACCES' });
+        }
+        return rename(from, to);
+      };
+      syncBuiltinESMExports();
+    `);
+    for (const mode of ['external', 'import']) {
+      const output = resolve(work, 'current-' + mode);
+      await mkdir(output);
+      await writeFile(resolve(output, 'sentinel'), 'keep');
+      const args = [
+        ...(mode === 'external'
+          ? ['scripts/package-external-site.mjs', `--source=${hosted.plain}`]
+          : [
+              'scripts/package-server.mjs',
+              '--no-download',
+              `--site-manifest=${resolve(hosted.plain, 'site-manifest.json')}`,
+              `--feature-config=${features}`,
+              `--artwork-dir=${artwork}`,
+            ]),
+        `--output=${output}`,
+        `--runtime-release=${runtime}`,
+        '--games=thsss,th08,th128,th143',
+        '--profile=web-validation-external-frontend',
+      ];
+      const env = { ...environment, EAGLER_REACT_BUILD_DIRECTORY: recoveryBuild, ACTIVE_SITE: output };
+      const run = (options) => execute(nodeHostExecutable(), [...options, ...args], { cwd: project, env });
+      await assert.rejects(run(['--import', pathToFileURL(fault).href]), /interrupted final move/);
+      assert.deepEqual(await readdir(output), ['sentinel']);
+      assert.equal(await readFile(resolve(output, 'sentinel'), 'utf8'), 'keep');
+      await run([]);
+      assert.equal((await json(resolve(output, 'site-manifest.json'))).shared.resourceMode, mode);
+      await verifyReleaseManifest(output, { exactFiles: true });
+    }
   });
   test('isolated source preserves exact origin, mount and rebuilt Runtime-bound worker', async () => {
     const { work, hosted, convert, verify } = context;
