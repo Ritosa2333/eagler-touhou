@@ -1998,7 +1998,8 @@ int main(int argc, char** argv) {
         std::puts("ok");
         return 0;
     }
-    if ((command == "coop" || command == "coop-items" || command == "coop-visuals") && argc == 4) {
+    const bool continue_test = command == "coop-continue" && argc == 5;
+    if (continue_test || ((command == "coop" || command == "coop-items" || command == "coop-visuals") && argc == 4)) {
         GameSession session;
         if (!session.open(dat.data(), u32(dat.size()))) return fail(session.failure.c_str());
         session.run_draw_chains = false;
@@ -2009,6 +2010,14 @@ int main(int argc, char** argv) {
         start.shot[2] = 1;
         start.season[1] = 2;
         start.season[2] = 3;
+        const int first_out = continue_test ? std::atoi(argv[4]) - 1 : 1;
+        if (continue_test) {
+            if (first_out < 0 || first_out >= start.count || first_out >= GameGlobals::kMaxPlayers)
+                return fail("coop player number");
+            start.shot[0] = 1;
+            std::swap(start.shot[1], start.shot[first_out]);
+            std::swap(start.season[1], start.season[first_out]);
+        }
         session.game.gui.viewer = 1;
         if (!session.start_coop(start)) return fail("coop start");
         auto& globals = session.globals;
@@ -2018,6 +2027,59 @@ int main(int argc, char** argv) {
             return globals.active_seat == 0;
         };
         if (!step(125)) return fail("coop stage");
+        if (continue_test) {
+            auto& marisa = game.pilot(first_out);
+            auto& input = session.coop_input[first_out];
+            auto& anim = session.animations;
+            for (int seat = 0; seat < start.count; ++seat) {
+                PilotScope selected(globals, seat);
+                globals.lives = 0;
+                globals.power = globals.power_max;
+                globals.season_gauge = globals.season_threshold[3];
+                game.pilot(seat).setup_options(anim, globals);
+                game.pilot(seat).invincible.set(600);
+            }
+            input.held = InputState::kShot;
+            input.touch = {PlayerTouch::Unlimited, -60 * 128, 260 * 128};
+            if (!step(40)) return fail("coop initial shot");
+            marisa.hit(anim, nullptr);
+            const int frames_before_clear = start.count == 2 ? 43 : 3;
+            if (!step(frames_before_clear)) return fail("coop miss");
+            input.held = 0;
+            game.gui.stage_clear();
+            if (!step(60) || (first_out != 0 && (game.player.option_count || game.player.sub_count)))
+                return fail("coop stage clear options");
+            if (!step(180) || globals.stage != 2 || !globals.stock(first_out).eliminated)
+                return fail("coop eliminated across stages");
+            if (first_out != 0 && (game.player.option_count != 4 || game.player.sub_count != 3))
+                return fail("coop next stage options");
+            for (int seat = 0; seat < start.count; ++seat)
+                if (seat != first_out) game.pilot(seat).hit(anim, nullptr);
+            globals.score = 0;
+            if (!step(80) || session.menu.mode != GameMenu::Continue || session.menu.state != GameMenu::MainMenu)
+                return fail("coop continue menu");
+            input.held = InputState::kShot;
+            if (!step(120) || globals.continues != 1 || globals.live_count() != start.count)
+                return fail("coop continue");
+            input.held |= InputState::kBomb;
+            if (!step(1) || !game.pilot_bombs(first_out).main()->active) return fail("coop continue bomb");
+            input.held = InputState::kShot;
+            input.touch = {PlayerTouch::Unlimited, 120 * 128, 390 * 128};
+            if (!step(370) || marisa.pos.x != 120) return fail("coop move after bomb");
+            int beams = 0;
+            bool autumn = false;
+            for (const auto& bullet : marisa.bullets) {
+                if (bullet.active != 1) continue;
+                const auto* vm = anim.find(bullet.vm);
+                if (!vm || vm->entity_offset.x <= 0) continue;
+                if (vm->file_slot == marisa.anm->slot && vm->sprite_size.x > 100) ++beams;
+                if (vm->file_slot == marisa.sub_anm->slot) autumn = true;
+            }
+            if (beams != 4) return fail("coop laser after continue");
+            if (!autumn) return fail("coop autumn option after continue");
+            std::puts("ok");
+            return 0;
+        }
         if (command == "coop-visuals") {
             RecordingDevice device;
             session.attach_device(&device);
