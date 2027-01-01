@@ -131,10 +131,10 @@ const contractChanged = previousCatalog.HOST_PROTOCOL !== nextCatalog.HOST_PROTO
 const buildDefaultsChanged = !isDeepStrictEqual(previousConfig.defaults, nextConfig.defaults);
 const recipeInputs = (entry, key) => Object.values(entry?.variants ?? {}).flatMap(variant =>
   ({...entry.sourceBuild, ...variant.sourceBuild})[key] ?? []);
-const formatInputs = entry => recipeInputs(entry, "commonInputs").map(path => `common/${path}`);
-const declaredFormats = new Set([...Object.values(previousConfig.games), ...Object.values(nextConfig.games)].flatMap(formatInputs));
+const commonInputs = entry => recipeInputs(entry, "commonInputs").map(path => `common/${path}`);
+const declaredCommon = new Set([...Object.values(previousConfig.games), ...Object.values(nextConfig.games)].flatMap(commonInputs));
 for (const path of shared.filter(path => path.startsWith("common/formats/"))) {
-  if (!declaredFormats.has(path)) throw new Error(`Shared format must declare its Runtime consumers: ${path}`);
+  if (!declaredCommon.has(path)) throw new Error(`Shared format must declare its Runtime consumers: ${path}`);
 }
 const languageBuilderChanged = paths.some(path => (
   path === "launcher/scripts/prepare-th06-language-pack.mjs" ||
@@ -249,18 +249,18 @@ for (const [game, product] of Object.entries(nextCatalog.PRODUCT_GAMES)) {
   const contentChanged = paths.some(path => path.startsWith(`launcher/server/${game}-`) ||
     path === `launcher/lib/${game}-content-layout.mjs` ||
     path.startsWith(`launcher/scripts/prepare-${game}-`) && path !== `launcher/scripts/prepare-${game}-runtime.mjs`);
-  const workspaceInputChanged = [previous, next].some(entry =>
-    recipeInputs(entry, "workspaceInputs").some(name => paths.includes(name)));
+  const recipeInputChanged = [previous, next].some(entry =>
+    [...recipeInputs(entry, "workspaceInputs"), ...commonInputs(entry)].some(name => paths.includes(name)));
   const nativeTh03Changed = game === "th03" && paths.some(path => th03CorePath(path) ||
     (th03ContractPath(path) && sourcePath(path)));
-  const consumedFormats = new Set([...formatInputs(previous), ...formatInputs(next)]);
-  const sharedRebuild = owners.length > 0 && shared.some(path => (path.startsWith("common/formats/") ? consumedFormats.has(path) :
-    !sharedSource(path) || [...(consumers.get(path) ?? [])].some(file => owners.some(owner => file.startsWith(`${owner.path}/`)))) && (!importGame || ![
+  // Formats use the declared consumers above. Other shared inputs can also arrive through transitive includes.
+  const sharedRebuild = owners.length > 0 && shared.some(path => !path.startsWith("common/formats/") &&
+    (!sharedSource(path) || [...(consumers.get(path) ?? [])].some(file => owners.some(owner => file.startsWith(`${owner.path}/`)))) && (!importGame || ![
     "launcher/lib/runtime-release.mjs", "launcher/scripts/package-runtime-release.mjs",
   ].includes(path)));
   const reporterChanged = crashReporterGames.has(game) && paths.includes(crashReporter);
   const netplayRebuild = netplaySharedChanged && !!product.multiplayerRuntime;
-  const nativeInputsChanged = workspaceInputChanged || nativeTh03Changed || ownerMoved || gameConfigChanged || contractChanged || buildDefaultsChanged || sharedRebuild || runtimeAssemblyChanged || netplayRebuild;
+  const nativeInputsChanged = recipeInputChanged || nativeTh03Changed || ownerMoved || gameConfigChanged || contractChanged || buildDefaultsChanged || sharedRebuild || runtimeAssemblyChanged || netplayRebuild;
   const rebuild = ownerChanges.length > 0 || nativeInputsChanged || reporterChanged || game === hostedGame;
   const languageChanged = product.features?.languages === true && languageBuilderChanged;
   // A shared builder update does not introduce an unrelated unpublished title.

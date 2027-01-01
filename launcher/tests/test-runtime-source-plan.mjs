@@ -241,7 +241,7 @@ test("release planning separates publication changes from game compilation", asy
     git("init", "-q");
     await put("launcher/config/runtime-builds.json", JSON.stringify({defaults: {}, games: {
       th08: {workspaceRepository: "port", sourceBuild: {kind: 'node', build: ['portable/build.mjs'],
-        commonInputs: ['formats/fixture.mjs'], workspaceInputs: ['launcher/lib/disk-layout.mjs', 'native/assets/fonts/touch.ttf']},
+        commonInputs: ['formats/fixture.mjs', 'include/forced.hpp'], workspaceInputs: ['launcher/lib/disk-layout.mjs', 'native/assets/fonts/touch.ttf']},
         variants: {normal: {}, multiplayer: {workspaceRepository: 'portmp'}}},
       th03: {workspaceRepository:"classic",variants:{normal:{},multiplayer:{sameSourceAs:"normal"}}},
       th10: {workspaceRepository: "alignment", variants: {normal: {}}},
@@ -266,6 +266,7 @@ test("release planning separates publication changes from game compilation", asy
     await put(roomHud, await readFile(new URL('../../' + roomHud, import.meta.url)));
     await put("ports/th08-mp/portable/build.mjs", "import {webRoomHudBuild} from '../../../common/tools/web-room-hud.mjs';");
     await put("common/src/overlay/WebRoomHud.cpp", "// before");
+    await put("common/include/forced.hpp", "// before");
     await put("common/include/shared-b.hpp", '// shared before');
     await put("common/formats/fixture.mjs", "// codec before");
     await put("launcher/lib/disk-layout.mjs", "// disk input before");
@@ -321,6 +322,10 @@ test("release planning separates publication changes from game compilation", asy
     assert.deepEqual(plan(commit()).updates.map(({game, rebuild, resources}) => [game, rebuild, resources]),
       [['th08', true, false]], 'the shared room HUD rebuilds its users through the build helper');
     await put("common/src/overlay/WebRoomHud.cpp", "// before");
+    await put("common/include/forced.hpp", "// changed");
+    assert.deepEqual(plan(commit()).updates.map(({game, rebuild, resources}) => [game, rebuild, resources]),
+      [['th08', true, false]], 'an explicit common input need not also be spelled out by the builder');
+    await put("common/include/forced.hpp", "// before");
     commit();
     await put("launcher/scripts/package-server.mjs", "// assembly metadata only");
     await put("launcher/server/thcrap-static-pack.mjs", "// validate existing font files");
