@@ -70,7 +70,8 @@ for (const [fileId, declaration] of Object.entries(descriptor.files)) {
 descriptor.revision = createHash("sha256").update(canonicalPackagePayload(descriptor)).digest("hex").slice(0, 16);
 entries["package.json"] = strToU8(`${JSON.stringify(descriptor, null, 2)}\n`);
 
-const archive = zipSync(entries, { level: deflate ? 9 : 0 });
+// ZIP stores local calendar fields. Keep build time out of the archive identity.
+const archive = zipSync(entries, { level: deflate ? 9 : 0, mtime: new Date(1980, 0, 1) });
 const identity = createHash("sha256").update(archive).digest("hex").slice(0, 16);
 const output = process.argv[4] && !process.argv[4].startsWith("--")
   ? resolve(process.cwd(), process.argv[4])
