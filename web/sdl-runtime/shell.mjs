@@ -654,6 +654,7 @@ const initialized = (async () => {
   window.Module = core;
   window.FS = core.FS;
   core.resetBrowserKeyboard = () => keyboard.clear();
+  core.clearsInputOnBlur = true;
   core.onReplaySaved = (name, bytes) => {
     try {
       return writeReplayFile(String(name).toLowerCase(), bytes instanceof Uint8Array ? bytes : new Uint8Array(bytes));
