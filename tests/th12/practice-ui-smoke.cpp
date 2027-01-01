@@ -51,8 +51,7 @@ int main(){
     th12_practice_ui_mobile(1,1);tick();tick();require(!th12_practice_ui_capture(),"reopened group folds every panel");
   };
   cancel_second(7,8);
-#ifndef TH12_MULTIPLAYER
-  // The regular Web build hosts THPrac. Its touch ids are negative.
+  // The optional practice adapter must accept signed touch IDs in either build.
   cancel_second(-1000000,-1000001);
   require(th12_practice_ui_pointer(0,-1,x,y,0),"header holds negative id");tick();
   require(th12_practice_ui_pointer(3,-1,0,0,0),"cancel header owner");tick();
@@ -63,7 +62,6 @@ int main(){
   require(th12_practice_ui_pointer(0,-5,tx,ty,0)==2,"read-only panel defers tap");
   require(th12_practice_ui_pointer(3,-5,0,0,0)==1,"cancel deferred touch");
   require(!th12_practice_ui_pointer(2,-5,tx,ty,0),"late release cannot replay deferred tap");
-#endif
   th12_practice_ui_tick(1);th12_practice_ui_tick(0);require(!th12_practice_ui_capture(),"navigation/confirm cannot unfold pointer-only headers");
   auto& settings=toolSettings();settings.input.disable_xkey=true;settings.input.force_shiftkey=true;
   int held=3,pressed=3;applyToolInput(held,pressed);require((held&3)==1&&(held&8),"shared input filtering affects native gameplay");

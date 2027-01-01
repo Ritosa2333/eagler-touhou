@@ -2,7 +2,7 @@ import test from 'node:test';
 import assert from 'node:assert/strict';
 import {execFileSync} from 'node:child_process';
 import {createHash} from 'node:crypto';
-import {mkdtempSync, readFileSync, rmSync} from 'node:fs';
+import {mkdtempSync, readFileSync, rmSync, writeFileSync} from 'node:fs';
 import {tmpdir} from 'node:os';
 import {resolve} from 'node:path';
 import {fileURLToPath} from 'node:url';
@@ -18,6 +18,25 @@ test('the journal cache follows its private Web implementation independently of 
   const changed=embeddedInputs([journal,peer],root,path=>path===copy?'changed':readFileSync(path));
   assert.notEqual(changed.key(journal),regular.key(journal));
   assert.equal(changed.key(peer),regular.key(peer));
+});
+
+test('Web input selection follows the private gamepad include without hashing a desktop branch', t => {
+  const common = resolve(import.meta.dirname, '../../common');
+  const root = mkdtempSync(resolve(tmpdir(), 'runtime-includes-'));
+  t.after(() => rmSync(root, {recursive:true, force:true}));
+  const source = resolve(root, 'game.cpp');
+  writeFileSync(source, [
+    '#include <eagler/input/BrowserGamepad.hpp>',
+    '#ifndef __EMSCRIPTEN__',
+    '#include <eagler/input/LauncherGamepad.hpp>',
+    '#endif',
+  ].join('\n'));
+  const inputs = embeddedInputs([source], root, readFileSync, resolve(common, 'include'),
+    ['eagler/input/BrowserGamepad.hpp']);
+  assert.deepEqual(inputs.files, [
+    resolve(common, 'browser/browser-gamepad-input.hpp'),
+    resolve(common, 'include/eagler/input/BrowserGamepad.hpp'),
+  ]);
 });
 
 test('a shared protocol change only affects its actual include chain', () => {

@@ -15,14 +15,14 @@ async function fixture({ onTestFinished }) {
   onTestFinished(() => rm(root, { recursive: true, force: true }));
   const site = join(root, "site");
   const archive = join(root, "out.zip");
-  const run = (command, ...args) => spawnSync(nodeHostExecutable(), ["scripts/" + command + ".mjs", ...args], {
-    encoding: "utf8", windowsHide: true,
+  const run = (command, args, tz = "Etc/UTC") => spawnSync(nodeHostExecutable(), ["scripts/" + command + ".mjs", ...args], {
+    encoding: "utf8", windowsHide: true, env: { ...process.env, TZ: tz },
   });
   return {
     site, archive,
-    publish: (game, ...args) => run("package-offline-game", site, game, archive, ...args),
-    publishDefault: game => run("package-offline-game", site, game, "--deflate"),
-    verify: game => run("verify-offline-game-package", archive, game),
+    publish: (game, ...args) => run("package-offline-game", [site, game, archive, ...args]),
+    publishDefault: (game, tz) => run("package-offline-game", [site, game, "--deflate"], tz),
+    verify: game => run("verify-offline-game-package", [archive, game]),
     read: async () => parsePackageZip(new Blob([await readFile(archive)])),
   };
 }
@@ -59,7 +59,11 @@ test("republishing a changed source replaces its identity, even at the same leng
   const first = success(publishDefault("TH06"));
   assert.equal(dirname(first.output), dirname(site));
   assert.equal(first.method, "DEFLATE");
-  assert.ok((await readFile(first.output)).length > 0);
+  const bytes = await readFile(first.output);
+  assert.ok(bytes.length > 0);
+  const retry = success(publishDefault("th06", "Asia/Tokyo"));
+  assert.equal(retry.output, first.output, "unchanged input keeps its archive name across time zones");
+  assert.deepEqual(await readFile(retry.output), bytes);
   await writeFile(join(site, "runtime.html"), "changed");
   const second = success(publish("th06"));
   const changed = await read();
@@ -92,5 +96,35 @@ test("an independent archive cannot change its game, omit a file or replace decl
     if (bytes) entries["runtime.html"] = bytes;
     await writeFile(archive, zipSync(entries));
     rejection(verify("th06"), reason);
+  }
+  await writeFile(archive, zipSync({
+    "package.json": strToU8(JSON.stringify(offlineDescriptor("th06"))),
+    "runtime.html": payload, "th075/runtime.html": payload,
+  }));
+  rejection(verify("th06"), /undeclared file th075\/runtime\.html/);
+});
+
+test("offline verification handles empty members and checks stored payload CRC", async context => {
+  const { archive, verify } = await fixture(context);
+  const descriptor = offlineDescriptor("th06");
+  descriptor.files.empty = {
+    source: "empty.dat", target: "/empty.dat", revision: "empty",
+    bytes: 0, sha256: createHash("sha256").digest("hex"),
+  };
+  descriptor.base.files.push("empty");
+  for (const level of [9, 0]) {
+    const zip = Buffer.from(zipSync({
+      "package.json": strToU8(JSON.stringify(descriptor)),
+      "runtime.html": payload, "empty.dat": new Uint8Array(),
+    }, { level }));
+    await writeFile(archive, zip);
+    assert.equal(success(verify("th06")).files, 2);
+    if (level === 0) {
+      const offset = zip.indexOf(payload);
+      assert.ok(offset >= 0);
+      zip[offset] ^= 1;
+      await writeFile(archive, zip);
+      rejection(verify("th06"), /runtime.html: ZIP CRC32 mismatch/);
+    }
   }
 });

@@ -1,6 +1,7 @@
 import 'dart:async';
 
 import 'package:flutter/foundation.dart';
+import 'package:uuid/uuid.dart';
 
 import 'package:touhouonline/l10n/strings.dart';
 import 'package:touhouonline/features/room/domain/room_phrases.dart';
@@ -54,6 +55,7 @@ class RoomChat extends ChangeNotifier {
   Timer? _banExpiry;
   DateTime? _lastPhrase;
   String? _pendingAction;
+  String? _chatRequest;
   int _resultRevision = 0;
   RoomChatResult? _result;
 
@@ -111,7 +113,10 @@ class RoomChat extends ChangeNotifier {
   }
 
   bool _submit(Map<String, Object> message) {
-    if (busy || !_send(message)) return false;
+    if (busy) return false;
+    final request = const Uuid().v4();
+    if (!_send({...message, 'chatRequest': request})) return false;
+    _chatRequest = request;
     _pendingAction = message['type']! as String;
     _pendingTimeout = Timer(
       Duration(seconds: _pendingAction == 'chat-report' ? 23 : 13),
@@ -166,6 +171,10 @@ class RoomChat extends ChangeNotifier {
       case 'chat-result':
         final action = event['action'];
         if (_pendingAction == null || _pendingAction != action) return;
+        if (event.containsKey('chatRequest') &&
+            event['chatRequest'] != _chatRequest) {
+          return;
+        }
         if (event['ok'] == true) {
           _complete(action == 'chat-report' ? RoomChatResult.reportSent : null);
         } else {
@@ -293,6 +302,7 @@ class RoomChat extends ChangeNotifier {
   void _complete(RoomChatResult? message) {
     _pendingTimeout?.cancel();
     _pendingAction = null;
+    _chatRequest = null;
     _result = message;
     _resultRevision++;
     notifyListeners();

@@ -47,7 +47,8 @@ const headerFiles=dir=>readdirSync(dir,{withFileTypes:true}).flatMap(e=>e.isDire
 const headers=[...dependencies,...headerFiles(resolve(root,'cpp')),...headerFiles(resolve(workspace,'portable/sdl')),...headerFiles(resolve(workspace,'portable/input')),...headerInputs(resolve(commonRoot,'include/eagler/input'),resolve(commonRoot,'include/eagler/audio'),resolve(commonRoot,'browser'),resolve(commonRoot,'include/eagler/text'),resolve(commonRoot,'include/eagler/thprac')),...hud.inputs,...headerInputs(imguiRoot),...headerInputs(hud.overlay,resolve(commonRoot,'include/eagler/overlay'))].sort();
 headers.push(resolve(commonRoot,'include/eagler/io/SdlReadFile.hpp'),resolve(commonRoot,'include/eagler/presentation/SdlGameViewport.hpp'));
 headers.push(resolve(commonRoot,'include/eagler/wasm/Export.hpp'));
-headers.push(resolve(commonRoot,'include/eagler/presentation/SdlWindowSwap.hpp'));
+headers.push(resolve(commonRoot,'include/eagler/presentation/SdlWindowSwap.hpp'),
+  resolve(commonRoot,'include/eagler/presentation/FrameDeadline.hpp'));
 if(browserRuntime){
  const entry=resolve(root,'cpp/sdl/BrowserRuntime.cpp');
  const index=source.indexOf(entry);
@@ -58,8 +59,10 @@ if(browserRuntime){
 if(multiplayer)headers.push(resolve(commonRoot,'include/eagler/gameplay/CooperativeRules.hpp'),
   resolve(commonRoot,'include/eagler/replay/Workspace.hpp'));
 if(multiplayer)headers.push(...headerInputs(resolve(commonRoot,'include/eagler/netplay')));
-const embedded=embeddedInputs(source,root);
-await printRuntimeInputs({workspace,root,sources:source,headers,flags:common});
+const embedded=embeddedInputs(source,root,readFileSync,resolve(commonRoot,'include'),[
+  'eagler/replay/ReplaySelection.hpp','eagler/replay/SdlRecording.hpp',
+]);
+await printRuntimeInputs({workspace,root,sources:source,headers:[...headers,...embedded.files],flags:common});
 hud.generate();
 const sha=b=>createHash('sha256').update(b).digest('hex');
 const headerHash=sha(headers.map(p=>p+sha(readFileSync(p))).join('\n'));

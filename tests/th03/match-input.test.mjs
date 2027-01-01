@@ -303,3 +303,84 @@ test('a queued correction keeps one paint before replay without repeating touch 
   assert.equal(match.rollbacks,1);
   match.stop();
 });
+
+for (const late of [false, true]) test('a second resume tap can complete an active charge frame' + (late ? ' after correction' : ''), async () => {
+  const peers = [], tasks = [], samples = [[128, 0, -1, 4], [129, 0, -1, 4]];
+  for (const seat of [0, 1]) {
+    const engine = await instrument(), sent = [], rows = [];
+    const inputs = seat ? [128, 2049, 2049, 516] : [0, 0, 0, 104];
+    const channel = {send: text => sent.push(JSON.parse(text))};
+    engine._th03_classic_surrender_allowed = () => 1;
+    engine._th03_classic_charge_set = () => {};
+    engine._th03_classic_charge_get = (p, field) => samples[p][field];
+    const match = createRollbackMatch({seat, engine, channel, sample: () => inputs.shift(),
+      core: new Pc98RollbackCore(timeline, timelineOptions(seat)),
+      now: () => 0, onError: assert.fail, schedule: task => tasks.push(task),
+      confirmedAudio: {push() {}, stop() {}},
+      onConfirmedInput: (frame, pair, meta) => rows.push([frame, pair, meta.native, meta.charge]),
+    });
+    peers.push({match, engine, rows, channel, tick: () => match.tick(), send(frame, type = 'native-rollback-input') {
+      const index = sent.findIndex(row => row.frame === frame && row.type === type);
+      assert.notEqual(index, -1, 'seat ' + seat + ' must produce ' + type + ' for frame ' + frame);
+      peers[1 - seat].channel.onmessage({data: JSON.stringify(sent.splice(index, 1)[0])});
+    }});
+  }
+  const [guest, owner] = peers;
+  const drain = () => { while (tasks.length) tasks.shift()(); };
+  owner.tick(); owner.send(0); guest.tick(); guest.send(0); owner.tick();
+  assert.equal(owner.match.pause.state.owner, 1);
+  // Sample both taps while the first awaits a reply. Only the first one resumes.
+  assert.equal(owner.tick(), false);
+  assert.equal(owner.tick(), false);
+  owner.send(1); guest.tick(); guest.send(1); owner.tick();
+  assert.equal(owner.match.pause.state.owner, null);
+  if (!late) owner.send(2);
+  guest.tick(); guest.send(2); guest.send(2, 'native-charge');
+  owner.tick();
+  if (late) owner.send(2);
+  guest.tick(); // Allow a presentation tick ahead of the queued repair.
+  owner.send(2, 'native-charge');
+  drain();
+  owner.tick();
+  for (const peer of peers) { peer.send(3); peer.send(3, 'native-charge'); }
+  drain();
+  for (const {match, rows} of peers) {
+    assert.equal(match.confirmed, 4);
+    assert.deepEqual(rows.map(row => row[3]), [undefined, undefined, samples, samples]);
+    match.stop();
+  }
+  assert.deepEqual(owner.rows, guest.rows);
+  assert.deepEqual(owner.engine.snapshot(), guest.engine.snapshot());
+});
+
+if (runtime && core) test('mixed play ticks the mixer for a silent active frame but not for a paused row', async t => {
+  // Keep the packaged connectGame and TH03 driver. Supply exact room rows in memory.
+  const {registerHooks} = await import('node:module');
+  const source = 'export {connectGame} from ' + JSON.stringify(pathToFileURL(resolve(root, 'pc98-web-room.mjs')).href) +
+    '; export const openRoom = ({options}) => options;';
+  const hooks = registerHooks({resolve(name, context, next) {
+    if (name === './pc98-web-room.mjs' && context.parentURL?.endsWith('/native-peer-match.mjs'))
+      return {url: 'data:text/javascript,' + encodeURIComponent(source), shortCircuit: true};
+    return next(name, context);
+  }});
+  t.after(() => hooks.deregister());
+  globalThis.document = {querySelector: () => null};
+  t.after(() => { delete globalThis.document; });
+  const {createPeerMatch} = await load('native-peer-match');
+  const engine = await instrument(), committed = [], confirmed = [];
+  Object.assign(engine, {
+    _th03_selection_index: p => p, _th03_classic_match_serial: () => 1, _th03_classic_match_winner: () => -1,
+    _th03_classic_audio_command_count: () => 0, _th03_classic_audio: () => 0, _th03_classic_audio_frames: () => 0,
+    _th03_classic_audio_commit(count) { committed.push([engine.calls.length, count]); return 0; },
+  });
+  const rows = [[516, 104], [0, 128], [0, 0], [0, 128]];
+  const room = {header: {}, status: {}, frame: 0, dirty: null, pump: () => true,
+    get confirmed() { return this.frame; }, prepare() { return {inputs: rows[this.frame]}; },
+    commit() { this.frame++; }, discard() {}, close() {},
+  };
+  const match = createPeerMatch({seat: 1, engine, launch: room, onFrame() {}, onConfirmedInput: f => confirmed.push(f)});
+  t.after(() => match.stop());
+  rows.forEach(() => assert(match.tick()));
+  assert.deepEqual(confirmed, [0, 1, 2, 3]);
+  assert.deepEqual(committed, [[1, 0], [2, 0]]);
+});

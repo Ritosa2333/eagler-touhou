@@ -1,8 +1,11 @@
 import assert from 'node:assert/strict';
+import {fileURLToPath} from 'node:url';
 import {build} from 'esbuild';
+import {authoredSourcesPlugin} from '../../lib/authored-source-resolution.mjs';
 import puppeteer from 'puppeteer-core';
 import {findChromiumExecutable} from '../../lib/chromium-executable.mjs';
 
+const project = fileURLToPath(new URL('../../', import.meta.url));
 const entry = `
 import React from 'react';
 import {createRoot} from 'react-dom/client';
@@ -15,7 +18,7 @@ const model={getSnapshot:()=>state,subscribe:fn=>{listeners.add(fn);return()=>li
 window.addMessage=()=>{const id=state.entries.length;state={...state,entries:[...state.entries,{id,clientId:'other',name:'Player',phrase:{zh:'消息 '+id,en:'Message '+id}}]};listeners.forEach(fn=>fn());};
 createRoot(document.getElementById('root')).render(<LocaleProvider locale="zh-CN"><div id="mpRoomView" className="room-workspace-view"><div className="room-workspace-chat"><RoomQuickChat model={model} part="log" mobile={innerWidth<760}/></div></div></LocaleProvider>);
 `;
-const result=await build({stdin:{contents:entry,loader:'tsx',resolveDir:process.cwd()},bundle:true,format:'iife',jsx:'automatic',write:false,define:{'import.meta.env':'{}'},loader:{'.webp':'dataurl'},outdir:'.cache/room-chat-test'});
+const result=await build({stdin:{contents:entry,loader:'tsx',resolveDir:project},bundle:true,plugins:[authoredSourcesPlugin(project)],format:'iife',jsx:'automatic',write:false,define:{'import.meta.env':'{}'},loader:{'.webp':'dataurl'},outdir:'.cache/room-chat-test'});
 const js=result.outputFiles.find(file=>file.path.endsWith('.js')).text;
 const css=result.outputFiles.find(file=>file.path.endsWith('.css')).text;
 const browser=await puppeteer.launch({headless:true,executablePath:await findChromiumExecutable()});

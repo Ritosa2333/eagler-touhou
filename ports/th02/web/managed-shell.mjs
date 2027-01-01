@@ -2,6 +2,7 @@ import {mountGameFps} from './pc98-game-fps.mjs';
 import {ManagedContent} from './managed-data.mjs';
 import {installRuntimeFonts} from './native/runtime-fonts.mjs';
 import {managedInput} from './managed-input.mjs';
+import {openUserFiles,manageFiles} from './managed-storage.mjs';
 import {createDirectInputBridge} from './direct-input-bridge.mjs';
 import {createNativeSolo} from './managed-native-solo.mjs';
 const protocol='eagler-touhou/1',game='th02';
@@ -11,7 +12,7 @@ const emit=payload=>parent.postMessage({protocol,game,epoch,...payload,
   ...(payload.event==='error'?{error:payload.message}:{}),
   ...(payload.event==='exit'?{status:payload.code===0?'success':'error'}:{})},location.origin);
 const multiplayer=query.get('runtimeVariant')==='multiplayer';
-let ready=false,configured=false,launched=false,options={},music='ogg',language='ja',api,preview,launchSerial=0,firstFrame=false,nativeSolo,room;
+let ready=false,configured=false,launched=false,options={},music='ogg',language='ja',api,preview,store,launchSerial=0,firstFrame=false,nativeSolo,room;
 let mobilePracticeToggle=false;
 let levels=[1,1];
 const fonts=new Map();
@@ -35,7 +36,7 @@ function live(message){
   switch(message.command){
     case 'keyboard':if(typeof message.code!=='string'||typeof message.down!=='boolean')throw Error('键盘输入无效');input.key(message);break;
     case 'keyboard-clear':input.clearKeyboard();break;
-    case 'touch-cancel':input.cancelTouch();break;
+    case 'touch-cancel':input.cancelTouch(message.id);break;
     case 'touch-controls':{
       api?.unlock?.();input.touch(message);
       // The shared touch button toggles visibility. Native th02 owns its
@@ -95,8 +96,12 @@ async function command(message){
         reportNative();return {};
       }
     case 'network-cancel':await api?.sync?.();input.clear();preview?.stop();await api?.stop();launched=false;emit({event:'exit',code:0});return {};
-    case 'list':return {files:[]};
-    case 'sync':await api?.sync?.();return {};
+    case 'sync':case 'list':case 'read':
+      // The running core owns both IDBFS mounts. Read its latest committed files.
+      if(launched)await api?.sync?.();
+      await store.refresh();
+      return manageFiles(store,message);
+    case 'write':case 'remove':return manageFiles(store,message,()=>!launched);
     case 'spectator-playback':if(!options.netplaySpectator)throw Error('当前不是观战模式');return api.playback(message);
     default:throw Error('未支持的运行命令：'+message.command);
   }
@@ -116,6 +121,7 @@ try{
   const session={game,generation:query.get('gameGeneration'),epoch};
   const result=await provider.call(parent,session);
   const content=await ManagedContent.open(result.buffer,game);
+  store=await openUserFiles({multiplayer,populate:false});
   content.install(globalThis,new URL('.',location.href).href,(path,signal)=>parent.__eaglerReadRuntimeMusicV1({...session,path,signal}));
   if(multiplayer){
     room=await import('./managed-native-room.mjs');
@@ -123,7 +129,7 @@ try{
     preview=room.createNativeRoomPreview(document.getElementById('game'));
   }else{
     nativeSolo=createNativeSolo({canvas:document.getElementById('canvas'),input,audioLevels,
-      async exit(pending){launched=false;await pending;input.clear();emit({event:'exit',code:0});},
+      async exit(pending){try{await pending;}finally{launched=false;input.clear();}emit({event:'exit',code:0});},
       fail:error=>emit({event:'error',message:error.message})});
   }
   const fps=mountGameFps();
@@ -139,5 +145,5 @@ try{
   },100);
   setInterval(()=>{if(launched)api?.sync?.()?.catch(error=>emit({event:'error',message:'存档同步失败：'+error.message}));},10000);
 }catch(error){emit({event:'error',message:error.message});const status=document.getElementById('status');if(status)status.textContent=error.message;}
-addEventListener('pagehide',()=>{ready=false;input.clear();preview?.stop();api?.stop();});
+addEventListener('pagehide',()=>{ready=false;input.clear();preview?.stop();api?.stop();store?.close();});
 

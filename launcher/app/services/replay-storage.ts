@@ -14,17 +14,20 @@ export interface ReplayStorageReader {read(product: ProductId, selection?: Repla
  * A missing database is never created; an unknown schema fails without fallback. */
 export function createReplayStorageReader(environment: () => {indexedDB: IDBFactory; keyRange: typeof IDBKeyRange}): ReplayStorageReader {
   return {async read(product, selection = {}) {
-    const {game, database: databaseName, root, validName, sharedExtensionSlot} = replayStorageLocation(product, selection.language);
+    const {game, database: saveDatabase, replayDatabase, replayRoot, validName, sharedExtensionSlot} = replayStorageLocation(product, selection.language);
     const extendedReplayName = game === 'th09' ? th09ReplayName : motionReplayName;
-    const validPath = (path: string) => isReplayFilePath(path) && validName(path.slice(path.lastIndexOf('/') + 1));
+    const split = replayDatabase !== saveDatabase;
+    const storedName = (path: string) => replayRoot + path.slice('replay'.length);
+    const validPath = (path: string) => isReplayFilePath(path) &&
+      validName(path.slice(split ? 'replay/'.length : path.lastIndexOf('/') + 1));
     if (selection.path && !validPath(selection.path)) throw new Error('录像路径无效');
-    if (selection.directory && !isTh09ReplayDirectory(selection.directory)) throw new Error('录像文件夹无效');
+    if (selection.directory && (split ? selection.directory !== 'replay' : !isTh09ReplayDirectory(selection.directory))) throw new Error('录像文件夹无效');
     const {indexedDB, keyRange} = environment();
     if (!indexedDB || !keyRange) throw new Error('浏览器无法读取本地录像存储');
     if (game === 'thsss') return readThsssFiles(indexedDB, path => validPath(path) &&
       (!selection.path || path === selection.path) &&
       (!selection.directory || path.slice(0, path.lastIndexOf('/')) === selection.directory));
-    const database = await openIdbfsDatabase(indexedDB, databaseName);
+    const database = await openIdbfsDatabase(indexedDB, replayDatabase);
     if (!database) return [];
     try {
       return await new Promise<StoredReplay[]>((resolve, reject) => {
@@ -32,11 +35,11 @@ export function createReplayStorageReader(environment: () => {indexedDB: IDBFact
         const records = new Map<string, IdBfsEntry>();
         // Limit downloads to their file/folder. List contents stay local to this
         // transaction and are released after the model extracts row metadata.
-        const prefix = root + '/' + (selection.directory ?? 'replay') + '/';
+        const prefix = storedName(selection.directory ?? 'replay') + '/';
         const request = selection.path ? null : store.openCursor(keyRange.bound(prefix, prefix.slice(0, -1) + '0', false, true));
         if (selection.path) {
-          const physical = root + '/' + (sharedExtensionSlot ? selection.path.replace(/\.rpyx$/i, '.rpy') : selection.path);
-          const paths = new Set([physical, root + '/' + selection.path]);
+          const physical = storedName(sharedExtensionSlot ? selection.path.replace(/\.rpyx$/i, '.rpy') : selection.path);
+          const paths = new Set([physical, storedName(selection.path)]);
           if (product === 'th09mp') paths.add(th09ReplayMetadataPath(physical));
           for (const path of paths) {
             const get = store.get(path); get.onsuccess = () => {if (get.result) records.set(path, get.result);};
@@ -47,8 +50,8 @@ export function createReplayStorageReader(environment: () => {indexedDB: IDBFact
           try {
             const files: StoredReplay[] = [];
             for (const [storedPath, entry] of records) {
-              const relative = storedPath.slice(root.length + 1);
-              if (!storedPath.startsWith(root + '/replay/') || !validPath(relative) || (entry.mode & 0xf000) !== 0x8000) continue;
+              const relative = 'replay' + storedPath.slice(replayRoot.length);
+              if (!storedPath.startsWith(replayRoot + '/') || !validPath(relative) || (entry.mode & 0xf000) !== 0x8000) continue;
               const bytes = idbfsBytes(entry.contents);
               if (!bytes || bytes.length > 64 * 1024 * 1024) throw new Error('本地录像内容无效');
               const path = product === 'th10mp' && relative.endsWith('.rpy') ? relative + 'x' : sharedExtensionSlot ? extendedReplayName(relative, bytes, Number(game.slice(2))) : relative;

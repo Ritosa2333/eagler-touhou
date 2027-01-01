@@ -1,7 +1,7 @@
 import {isolateGitFixture} from '../testing/git-fixture.mjs';
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import {mkdtempSync, mkdirSync, writeFileSync, readFileSync, rmSync, linkSync, symlinkSync} from 'node:fs';
+import {copyFileSync, mkdtempSync, mkdirSync, writeFileSync, readFileSync, rmSync, linkSync, symlinkSync} from 'node:fs';
 import {tmpdir} from 'node:os';
 import {resolve} from 'node:path';
 import {execFileSync} from 'node:child_process';
@@ -43,6 +43,17 @@ function fixture(t) {
   git('add', 'ports/th10'); git('commit', '-qm', 'source');
   return {cwd, git, write, base};
 }
+test('diff preserves the complete patch including spaces on its final line', t => {
+  const {cwd, git, write, base} = fixture(t);
+  copyFileSync(new URL('./sync.mjs', import.meta.url), resolve(cwd, 'tools/ports/sync.mjs'));
+  write('ports/th10/z.md', 'line break  \n');
+  git('add', 'ports/th10');
+  git('commit', '-qm', 'preserve trailing spaces');
+  const options = {cwd, windowsHide: true};
+  const expected = execFileSync('git', ['diff', base, 'HEAD', '--', 'ports/th10'], options);
+  const actual = execFileSync(process.execPath, ['tools/ports/sync.mjs', 'diff', 'th10'], options);
+  assert.deepEqual(actual, expected);
+});
 test('merge preview is read-only; apply records history without staging or committing', t => {
   const {cwd, git} = fixture(t);
   const stateFile = resolve(cwd, 'docs/adaptation/port-sync.json');

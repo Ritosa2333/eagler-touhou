@@ -3,6 +3,7 @@ import {reactAppShellMatchesSite} from '../../lib/react-app-shell-deployment.mjs
 import { existsSync } from "node:fs";
 import { cp, mkdir, readFile, readdir, rm, stat, writeFile } from "node:fs/promises";
 import { tmpdir } from "node:os";
+import { isDeepStrictEqual } from "node:util";
 import { isAbsolute, relative, resolve, sep } from "node:path";
 import { createHash, randomUUID } from "node:crypto";
 import { reactFrontendArtifactDirectory, readReactFrontendArtifact } from "../../lib/react-frontend-artifact.mjs";
@@ -47,7 +48,7 @@ export async function resolveHostFrontend({ projectRoot, siteUrl, environment = 
 
 // Reuse the packager's metadata rewrite, rather than comparing generated HTML
 // to raw inputs or maintaining a second provenance/graph format.
-async function matchesReactFrontend(deployment, frontend) {
+async function matchesHostedFiles(deployment, frontend, projectRoot, layout) {
   const temporary = resolve(tmpdir(), `eagler-touhou-frontend-check-${randomUUID()}`);
   try {
     await mkdir(temporary, { recursive: true });
@@ -56,10 +57,15 @@ async function matchesReactFrontend(deployment, frontend) {
     }
     const rewritten = new Set(await writeSiteMetadata(temporary, frontend.siteUrl));
     const inventory = new Map((deployment.files ?? []).map(file => [file.path, file]));
+    const fonts = await resolveFonts(projectRoot, layout);
+    const sources = new Map([["shared/msgothic.ttc", fonts.japanese], ["shared/unifont.otf", fonts.unicode]]);
     for (const path of frontend.artifact.packageFiles) {
       const privateSource = privateFrontendAssetSource(path);
       const source = privateSource && existsSync(privateSource) ? privateSource : frontend.artifact.resolveSource(path);
-      const bytes = await readFile(rewritten.has(path) ? resolve(temporary, path) : source);
+      sources.set(path, rewritten.has(path) ? resolve(temporary, path) : source);
+    }
+    for (const [path, source] of sources) {
+      const bytes = await readFile(source);
       const file = inventory.get(path);
       if (!file || file.bytes !== bytes.length || file.sha256 !== createHash("sha256").update(bytes).digest("hex")) return false;
     }
@@ -76,19 +82,26 @@ async function fileExists(path) {
   try { return (await stat(path)).isFile(); } catch { return false; }
 }
 
-async function treeHasFileNewerThan(root, cutoff) {
+// Replacing a file can preserve its mtime. Removing one changes its parent.
+async function changedSince(path, cutoff) {
+  const { mtimeMs, ctimeMs } = await stat(path);
+  return mtimeMs > cutoff || ctimeMs > cutoff;
+}
+
+async function treeChangedSince(root, cutoff) {
   let entries;
   try {
+    if (await changedSince(root, cutoff)) return true;
     entries = await readdir(root, { withFileTypes: true });
   } catch (error) {
-    if (error?.code === "ENOENT") return false;
+    if (error?.code === "ENOENT") return true;
     throw error;
   }
   for (const entry of entries) {
     const path = resolve(root, entry.name);
     if (entry.isDirectory()) {
-      if (await treeHasFileNewerThan(path, cutoff)) return true;
-    } else if (entry.isFile() && (await stat(path)).mtimeMs > cutoff) {
+      if (await treeChangedSince(path, cutoff)) return true;
+    } else if (entry.isFile() && await changedSince(path, cutoff)) {
       return true;
     }
   }
@@ -123,7 +136,7 @@ export async function reusableHostedBase(projectRoot, layout, { siteUrl } = {}) 
   if (frontend.kind === "react") {
     if (deployment.frontend.mountPath !== frontend.artifact.mountPath ||
         JSON.stringify(deployment.frontend.validationMetadata) !== JSON.stringify(frontend.artifact.metadata)) return false;
-    if (!await matchesReactFrontend(deployment, frontend)) return false;
+    if (!await matchesHostedFiles(deployment, frontend, projectRoot, layout)) return false;
   }
   const actualGames = Array.isArray(deployment.games)
     ? [...new Set(deployment.games.map(value => String(value).toLowerCase()))].sort()
@@ -141,6 +154,14 @@ export async function reusableHostedBase(projectRoot, layout, { siteUrl } = {}) 
   try {
     const manifest = JSON.parse(await readFile(resolve(layout.site, "site-manifest.json"), "utf8"));
     if (!hostedLanguagesComplete(manifest, selected)) return false;
+    const config = await readHostConfig(layout.config);
+    if (layout.hostConfig && !isDeepStrictEqual(config, layout.hostConfig)) return false;
+    const { netplay, externalImportSource } = config;
+    const relay = netplay.relay ? new URL(netplay.relay).href : "";
+    const fallback = manifest.shared?.gameDataFallback;
+    if ((manifest.shared?.netplayRelay ?? "") !== relay ||
+        (fallback?.url ?? "") !== externalImportSource.url ||
+        (fallback?.hint ?? "") !== (externalImportSource.url ? externalImportSource.hint : "")) return false;
   } catch {
     return false;
   }
@@ -158,10 +179,9 @@ export async function reusableHostedBase(projectRoot, layout, { siteUrl } = {}) 
       return false;
     }
   }
-  for (const root of [layout.runtimeRelease, layout.shared, resolve(projectRoot, '../common/fonts'), ...layout.packageGames.map(game => layout.games[game])]) {
-    if (await treeHasFileNewerThan(root, generatedAt)) return false;
+  for (const root of [layout.runtimeRelease, ...layout.packageGames.map(game => layout.games[game])]) {
+    if (await treeChangedSince(root, generatedAt)) return false;
   }
-  if (existsSync(layout.config) && (await stat(layout.config)).mtimeMs > generatedAt) return false;
   const verification = await run(process.execPath, [script(projectRoot, "scripts/verify-server-build.mjs"), layout.site], {
     cwd: projectRoot,
     capture: true,

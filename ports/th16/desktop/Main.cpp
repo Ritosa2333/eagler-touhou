@@ -13,6 +13,7 @@
 #include <eagler/input/LauncherTouch.hpp>
 #include <eagler/input/SdlWindowInput.hpp>
 #include <eagler/presentation/FrameDeadline.hpp>
+#include <eagler/presentation/LauncherPresentation.hpp>
 #include <eagler/presentation/SdlAndroidLifecycle.hpp>
 #include <eagler/presentation/SdlFullscreen.hpp>
 #include <eagler/presentation/SdlSwapInterval.hpp>
@@ -29,6 +30,7 @@
 #include <filesystem>
 #include <fstream>
 #include <memory>
+#include <optional>
 #include <string>
 #include <string_view>
 #include <vector>
@@ -179,6 +181,8 @@ int run(const Options& options) {
     const bool benchmark = !options.replay.empty();
     const bool timing = !options.frame_times.empty();
     std::setvbuf(stdout, nullptr, _IONBF, 0);
+    std::optional<eagler::presentation::LauncherPresentation> launch;
+    if (!benchmark && !launch.emplace().Ok()) return 1;
     std::error_code error;
     std::filesystem::create_directories(std::filesystem::u8path(paths::save("replay")), error);
     if (error) {
@@ -269,6 +273,11 @@ int run(const Options& options) {
         Application::FrameTiming frame;
         if (uncapped) ok = app->step(timing ? &frame : nullptr);
         else ok = app->step_at(double(began) / 1000000000.0, timing ? &frame : nullptr);
+        if (launch && app->graphics.backend.stats.presentations) {
+            launch->Presented();
+            if (!launch->Ok()) ok = false;
+            launch.reset();
+        }
         if (timing) {
             samples.push_back({before, began - start, SDL_GetTicksNS() - began,
                                before.active && app->gameplay_active() && before.stage == app->replay_status().stage,

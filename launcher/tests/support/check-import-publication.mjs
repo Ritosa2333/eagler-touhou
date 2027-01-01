@@ -2,7 +2,7 @@
 import assert from "node:assert/strict";
 import fs from "node:fs/promises";
 import { syncBuiltinESMExports } from "node:module";
-import { basename, resolve } from "node:path";
+import { basename, dirname, resolve } from "node:path";
 import { pathToFileURL } from "node:url";
 import { writeOfflineSite } from "./offline-package.mjs";
 
@@ -25,6 +25,25 @@ await writeOfflineSite(layout.site, ["th06", "th075"]);
 await publish();
 const original = await contents(current);
 assert.ok(original.every(bytes => bytes.includes("content")));
+
+// A direct repack to an existing path can run out of space mid-write.
+const write = fs.writeFile;
+const argv = process.argv;
+try {
+  process.argv = [process.execPath, "package-offline-game.mjs", layout.site, "th06", resolve(current, "th06.zip")];
+  fs.writeFile = async (path, bytes, options) => {
+    if (dirname(path) !== current) return write(path, bytes, options);
+    await write(path, bytes.subarray(0, 64), options);
+    throw Object.assign(new Error("short write"), { code: "ENOSPC" });
+  };
+  syncBuiltinESMExports();
+  await assert.rejects(load("scripts/package-offline-game.mjs"), { code: "ENOSPC" });
+} finally {
+  fs.writeFile = write;
+  process.argv = argv;
+  syncBuiltinESMExports();
+}
+assert.deepEqual(await contents(current), original);
 
 // Fail the second packer after staging a different, valid first archive.
 await fs.writeFile(resolve(layout.site, "runtime.html"), "changed");

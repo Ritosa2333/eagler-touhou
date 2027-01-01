@@ -3016,7 +3016,11 @@ function handleLobbyConnection(socket, roomId, clientId, memberId, intent, initi
     }
     if (accountChat && (message.type === 'free-chat' || message.type === 'chat-report')) {
       const spectator=seat<0 && room.lobby.spectators.has(clientId),account=socket.accountIdentity;
-      const fail=(code,retryAt=0)=>sendLobby(socket,{type:'chat-result',action:message.type,ok:false,code,retryAt});
+      // Untracked HUD sends can share the socket with the launcher. Older Relays omit this field.
+      const request = {chatRequest:typeof message.chatRequest === 'string' && /^[A-Za-z0-9_-]{1,64}$/.test(message.chatRequest)
+        ? message.chatRequest : null};
+      const receipt = {type:'chat-result',action:message.type,...request};
+      const fail=(code,retryAt=0)=>sendLobby(socket,{...receipt,ok:false,code,retryAt});
       if(seat<0 && !spectator){fail('not-in-room');return;}
       const reporting=message.type==='chat-report';
       const accountIdentity=account?.userId && account.sessionId ? {userId:account.userId,sessionId:account.sessionId} : null;
@@ -3033,8 +3037,8 @@ function handleLobbyConnection(socket, roomId, clientId, memberId, intent, initi
       const task=reporting?accountChat.report({...reporter,room:room.chatScope,messageId:message.messageId,...(message.reason !== undefined ? {reason:message.reason.trim()} : {})})
         :accountChat.send({...accountIdentity,room:room.chatScope,clientId,serial:room.lobby.startSerial,seat,spectator,text:message.text});
       void task.then(result=>{
-        if(!reporting && result && rooms.get(room.id)===room)broadcastLobby(room,{...result,room:room.id});
-        if(room.lobbyClients.get(clientId)===socket)sendLobby(socket,{type:'chat-result',action:message.type,ok:true});
+        if(!reporting && result && rooms.get(room.id)===room)broadcastLobby(room,{...result,room:room.id,...request});
+        if(room.lobbyClients.get(clientId)===socket)sendLobby(socket,{...receipt,ok:true});
       }).catch(error=>{
         if(room.lobbyClients.get(clientId)===socket)fail(error.code || 'service-unavailable',error.retryAt);
       }).finally(()=>{socket[pending]=false;});

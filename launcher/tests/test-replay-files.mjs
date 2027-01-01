@@ -9,6 +9,7 @@ import {
   isReplayTargetAvailable,
   isSafeReplayArchivePath,
   isValidReplayName,
+  matchesReplayFormat,
   planReplayArchiveImport,
   ReplayArchiveScanError,
   replayImportAccept,
@@ -21,6 +22,10 @@ test("HSoB uses native DAT paths and preserves occupied Replay slots", () => {
   const native = "Main_replay01.dat";
   const backup = "Package_common_SaveData.dat";
   assert.equal(replayImportAcceptFor("hsob"), ".zip,.dat");
+  const header = new TextEncoder();
+  assert.equal(matchesReplayFormat("hsob", header.encode("REPLAY00000")), true);
+  assert.equal(matchesReplayFormat("hsob", header.encode("REPLAY0000")), false);
+  assert.equal(matchesReplayFormat("hsob", header.encode("BACKUP00000")), false);
   assert.equal(isReplayImportFileName(native, "hsob"), true);
   assert.equal(isReplayImportFileName(backup, "hsob"), false);
   assert.equal(isReplayImportFileName(native, "th06"), false);
@@ -38,6 +43,58 @@ test("HSoB uses native DAT paths and preserves occupied Replay slots", () => {
   assert.deepEqual(selectReplayExportPaths([...paths, backup]), paths);
 });
 
+test("Replay picker and dropped files use the product catalog", () => {
+  for (const [product, suffix] of [
+    ['th01', 'th01r'], ['th02mp', 'rep'], ['th03', 'th03r'], ['th04mp', 'th04r'], ['th075', 'rep'], ['th05', 'rpy'], ['th05mp', 'rpy'],
+  ]) {
+    assert.equal(replayImportAcceptFor(product), '.zip,.' + suffix);
+    assert.equal(isReplayImportFileName('match.' + suffix.toUpperCase(), product), true);
+    assert.equal(isReplayImportFileName('backup.ZIP', product), true);
+    assert.equal(isReplayImportFileName('other.trpy', product), false);
+    assert.equal(isReplayImportFileName(suffix, product), false);
+    assert.equal(isReplayImportFileName('.' + suffix, product), false);
+  }
+  assert.equal(replayImportAcceptFor('thsss'), '.zip,.rpy,.trpy');
+  assert.equal(replayImportAcceptFor('th06'), '.zip,.rpy,.rpyx');
+  assert.equal(isReplayImportFileName('match.rep', 'th06'), false);
+  assert.equal(isReplayFilePath('replay/rep'), false);
+});
+
+test("a different Replay format cannot exhaust the current game's slots", () => {
+  const guard = createReplayArchiveExtractionGuard({prefix:'th02', maxFileBytes:64, maxExpandedBytes:64});
+  assert.equal(guard.filter({name:'part.th04r', originalSize:1024}), false);
+  assert.equal(guard.filter({name:'match.REP', originalSize:64}), true);
+  assert.deepEqual(planReplayArchiveImport('th02', guard.paths, []), {ok:false, reason:'unsupported-format'});
+  assert.deepEqual(planReplayArchiveImport('th6', ['foreign.rep'], []), {ok:false, reason:'unsupported-format'});
+});
+
+test("TH05 multiplayer inherits the RPY format and keeps its own Replay names", () => {
+  const guard = createReplayArchiveExtractionGuard({prefix: 'th05mp', maxFileBytes: 64, maxExpandedBytes: 64});
+  assert.equal(guard.filter({name: 'th05mp_01.rpyx', originalSize: 1024}), false);
+  assert.equal(isReplayImportFileName('th05mp_01.rpyx', 'th05mp'), false);
+  assert.equal(isValidReplayName('th05mp', 'th05mp_01.rpyx'), false);
+  assert.equal(allocateReplayName('th05mp', [], 'th05mp_01.rpyx'), null);
+  assert.equal(allocateReplayName('th05mp', [], 'th05mp_01.RPY'), 'th05mp_01.rpy');
+  assert.equal(allocateReplayName('th05mp', [], 'replay00.rpy'), 'th05mp_ud0000.rpy');
+  assert.equal(allocateReplayName('th05', [], 'replay01.RPY'), 'replay01.rpy');
+  assert.equal(allocateReplayName('th05', [], 'th05mp_ud0000.rpy'), 'replay00.rpy');
+  assert.equal(allocateReplayName('th13mp', [], 'th13mp_01.rpyx'), 'th13mp_01.rpyx');
+});
+
+test('Web Replay extensions follow the selected runtime even when products share a file prefix', () => {
+  for (const [product, suffix] of [
+    ['th08mp', 'rpyx'], ['th11mp', 'rpy'], ['th12', 'rpy'], ['th12mp', 'rpy'], ['th14mp', 'rpyx'],
+    ['th16', 'rpy'], ['th19', 'rpy'], ['th19mp', 'rpy'], ['th20', 'rpy'],
+  ]) {
+    assert.equal(replayImportAcceptFor(product), '.zip,.' + suffix, product);
+    assert.equal(isReplayImportFileName('a.rpy', product), suffix === 'rpy', product);
+    assert.equal(isReplayImportFileName('a.RPYX', product), suffix === 'rpyx', product);
+  }
+  for (const product of ['th08', 'th10mp', 'th11', 'th14']) {
+    assert.equal(replayImportAcceptFor(product), '.zip,.rpy,.rpyx', product);
+  }
+});
+
 test("TH128 preserves named user Replays independently of numbered slots", () => {
   const prefix = "th128";
   const slots = Array.from({length: 25}, (_, index) => `replay/th128_${String(index).padStart(2, "0")}.rpy`);
@@ -49,7 +106,7 @@ test("TH128 preserves named user Replays independently of numbered slots", () =>
 });
 
 test("replay files", async () => {
-assert.equal(replayImportAccept, ".zip,.rpy,.rpyx,.th01r,.th03r,.th04r,.trpy,.rep");
+assert.deepEqual(replayImportAccept.split(",").sort(), [".rep", ".rpy", ".rpyx", ".th01r", ".th03r", ".th04r", ".trpy", ".zip"]);
 assert.equal(isReplayFilePath("replay/replay000.rep"), true);
 assert.equal(isValidReplayName("th075", "replay000.rep"), true);
 assert.equal(isValidReplayName("th075", "../replay000.rep"), false);

@@ -74,6 +74,7 @@ test('a failed job can be retried at the end of the queue while another game is 
   started[0].reject(new Error('unavailable'));
   await turn();
   assert.equal(failed[0].game, 'th06');
+  const firstFailure = downloads.getSnapshot().failed[0];
   assert.equal(downloads.getSnapshot().failed.length, 1);
   downloads.retry('th06');
   assert.deepEqual(downloads.getSnapshot().pending, [selection]);
@@ -84,6 +85,7 @@ test('a failed job can be retried at the end of the queue while another game is 
   started[2].reject(new Error('still unavailable'));
   await turn();
   assert.equal(downloads.getSnapshot().active, null);
+  assert.equal(downloads.resolveFailure(firstFailure), false, 'an earlier import cannot clear the retry failure');
   assert.equal(downloads.getSnapshot().failed[0].error.message, 'still unavailable');
 });
 

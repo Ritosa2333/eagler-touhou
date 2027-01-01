@@ -10,7 +10,7 @@ assert(emcc,'Set EMSDK explicitly or provide tools/emsdk');
 const out=resolve(process.env.TH11_PRESENTATION_OUTPUT||resolve(root,'web/artifacts/presentation'));mkdirSync(out,{recursive:true});
 const env={...process.env,EMSDK:sdk,EM_CONFIG:process.env.EM_CONFIG??resolve(sdk,'.emscripten')};
 execFileSync('python',[emcc,'-I'+resolve(root,'../../common/include'),
-  resolve(import.meta.dirname,multiplayer?'presentation-mp-check.cpp':'presentation-check.cpp'),
+  resolve(import.meta.dirname,'presentation-check.cpp'),
   resolve(root,'web/cpp/game/AnmPresentation.cpp'),
   '-std=c++17','-O1','-ffp-contract=off','-fno-strict-aliasing',
   '-I'+resolve(root,'web/cpp/game'),

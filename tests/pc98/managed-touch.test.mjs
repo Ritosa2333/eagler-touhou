@@ -22,7 +22,7 @@ const hooks = registerHooks({resolve(name, context, next) {
 }});
 const modules = new Map();
 try {
-  for (const game of ['th01','th02','th04']) {
+  for (const game of ['th01','th02','th03','th04']) {
     const {managedInput} = await import(`../../ports/${game}/web/managed-input.mjs`);
     modules.set(game, managedInput);
   }
@@ -30,9 +30,9 @@ try {
   hooks.deregister();
 }
 
-function input(game) {
+function input(game, controls = {}) {
   return modules.get(game)({game, epoch:1, active:() => true, scene:() => 1,
-    options:() => ({netplayMode:'lan', touchEnabled:true, touchSensitivity:150, touchMovementMode:'touch-unlimited'})});
+    options:() => ({netplayMode:'lan', touchEnabled:true, touchSensitivity:150, touchMovementMode:'touch-unlimited', ...controls})});
 }
 
 test('TH01 quick swipe and following tap survive until the multiplayer input sample', () => {
@@ -56,6 +56,20 @@ test('TH01 multiplayer native menus receive touch swipes and taps', () => {
   assert(i.nativeSample({menu:true}) & 64);
 });
 
+test('TH01 preserves the primary drag in native and local input when a second contact is cancelled', () => {
+  const i = input('th01'), p = (type, id, x = .5) => i.pointer({type,id,x,y:.5});
+  p('down', -1); p('down', -2); p('move', -1, .51);
+  i.cancelTouch(-2);
+  assert.equal(i.nativeSample() >>> 16 & 16383, 154);
+  i.cancelTouch(-2);
+  p('move', -1, .53);
+  assert.equal(i.localSample(), 2);
+  i.cancelTouch(-1);
+  assert.equal(i.nativeSample() >>> 30, 0);
+  p('down', -3); i.cancelTouch(-3);
+  assert.equal(i.nativeSample({menu:true}), 0);
+});
+
 for (const game of ['th02', 'th04']) test(game + ' consecutive touch gestures', () => {
   const adapter = input(game);
   const pointer = (type, id, x) => adapter.pointer({type, id, x, y:.5});
@@ -71,4 +85,33 @@ for (const game of ['th02', 'th04']) test(game + ' consecutive touch gestures', 
   pointer('down', 4, .45); pointer('move', 4, .40); pointer('up', 4, .40);
   const combined = adapter.motion();
   assert(combined.active && combined.x === first.x, 'consecutive swipes must accumulate');
+});
+
+for (const game of ['th03', 'th04']) test(game + ' cancels one contact without releasing the other finger', () => {
+  const adapter = input(game, {touchFocusMode:'two-finger'});
+  const pointer = (type, id, x = .5) => adapter.pointer({type, id, x, y:.5});
+  pointer('down', -1);
+  pointer('down', -2);
+  assert.equal(adapter.sample(), 64);
+  pointer('move', -1, .51);
+  adapter.cancelTouch(-2);
+  assert.equal(adapter.sample(), 0);
+  const first = adapter.motion();
+  assert(first.active && first.x > 0);
+  adapter.cancelTouch(-2);
+  pointer('move', -1, .53);
+  assert(adapter.motion().x > first.x);
+  adapter.cancelTouch(-1);
+  pointer('move', -1, .58);
+  assert.equal(adapter.motion().active, false);
+  adapter.touch({fireEnabled:true, focusEnabled:false, bombSerial:0, escapeSerial:0, joystickX:0, joystickY:0});
+  pointer('down', -3);
+  adapter.cancelTouch(-3);
+  assert.equal(adapter.sample({play:false}), 0);
+  assert.equal(adapter.sample(), game === 'th03' ? 512 : 32);
+  adapter.cancelTouch();
+  assert.equal(adapter.sample(), 0);
+  pointer('down', -4);
+  pointer('up', -4);
+  assert.equal(adapter.sample({play:false}), game === 'th03' ? 512 : 256);
 });

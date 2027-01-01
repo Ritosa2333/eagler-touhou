@@ -49,6 +49,9 @@ for (const {entry, variant} of variants) {
       put(file, '// synthetic dependency');
     put(`ports/${name}/portable/sdl/Renderer.cpp`, '// renderer');
     put(`ports/${name}/portable/sdl/backend.hpp`, '// backend 1');
+    put('common/include/eagler/input/BrowserGamepad.hpp', '#include "../../../browser/browser-gamepad-input.hpp"');
+    put('common/browser/browser-gamepad-input.hpp', '// gamepad 1');
+    put('ports/'+name+'/web/cpp/sdl/a.cpp', '#include <eagler/input/BrowserGamepad.hpp>');
     put('tests/th13/harness/harness.cpp', '// harness');
     // Windows does not interpret a Python shebang. Run the same synthetic
     // compiler via its interpreter, preserving the real subprocess and exit code.
@@ -126,6 +129,15 @@ for (const {entry, variant} of variants) {
       f.put('common/include/eagler/netplay/session.hpp', '// shared netplay header changed');
       build(); const kNet = keys(); assert.notEqual(kNet, keysBeforeHeader);
     }
+    const beforeGamepad = keys().split('\n');
+    f.put('common/browser/browser-gamepad-input.hpp', '// gamepad 2');
+    const gamepad = build();
+    const changed = keys().split('\n').filter((value, i) => value !== beforeGamepad[i]);
+    const sdl = sourceObjectPath(objectDir, f.port, resolve(f.port, 'web/cpp/sdl/a.cpp'));
+    assert.equal(changed.length, 1);
+    assert.ok(changed[0].startsWith(sdl.slice(objectDir.length + 1) + '.key'));
+    const privateHeader = resolve(f.dir, 'common/browser/browser-gamepad-input.hpp');
+    assert.equal(gamepad.sourceFiles[privateHeader], createHash('sha256').update('// gamepad 2').digest('hex'));
     const beforeSwap = keys();
     f.put('common/include/eagler/presentation/SdlWindowSwap.hpp', '// swap result changed');
     build(); assert.notEqual(keys(), beforeSwap);
@@ -140,6 +152,7 @@ for (const {entry, variant} of variants) {
     assert.equal(printed.status, 0, printed.stderr);
     const inputs = JSON.parse(printed.stdout).inputs;
     assert.ok(inputs['portable/sdl/backend.hpp']);
+    assert.ok(inputs['../../common/browser/browser-gamepad-input.hpp']);
     assert.ok(Object.keys(inputs).some(p => p.endsWith('common/include/eagler/presentation/SdlWindowSwap.hpp')));
     if (multi) {
       assert.ok(Object.keys(inputs).some(p => p.endsWith('common/platform/web/netplay/BrowserPeerBridge.inc')));

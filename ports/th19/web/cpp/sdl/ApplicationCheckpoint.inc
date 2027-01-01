@@ -1,7 +1,10 @@
 #pragma once
 #include "WorldCheckpoint.hpp"
-template<class T> void rb_assign(T& a,const T& b){a=b;}
-template<class T,size_t N> void rb_assign(T (&a)[N],const T (&b)[N]){for(size_t i=0;i<N;++i)rb_assign(a[i],b[i]);}
+template<class T> void rb_assign(T& a,const T& b){
+    if constexpr(std::is_array_v<T>){
+        for(size_t i=0;i<std::extent_v<T>;++i)rb_assign(a[i],b[i]);
+    }else a=b;
+}
 struct ApplicationCheckpoint {
  th19::WorldCheckpoint worlds{g_ecl_fields[0].world,g_ecl_fields[0].vm,g_ecl_fields[1].world,g_ecl_fields[1].vm};
  u32 generation=g_ecl_generation;

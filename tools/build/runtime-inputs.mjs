@@ -23,14 +23,18 @@ export function sdlRuntimeHeaders(commonInclude, files) {
 
 // Private platform headers live outside the public include tree. Follow their
 // quoted fragments per translation unit so a bridge edit only rebuilds its owner.
-export function embeddedInputs(sources, root, read = readFileSync, commonInclude) {
+// A source can also include desktop-only headers inside platform guards.
+// Web builds can name their active public includes and still follow private
+// fragments transitively, without putting the entire include tree in each key.
+export function embeddedInputs(sources, root, read = readFileSync, commonInclude, publicIncludes) {
   const bySource = new Map(), files = new Set();
   for (const source of sources) {
     const unit = resolve(root, source), dependencies = new Set();
     function visit(file) {
       const text = readFileSync(file, 'utf8');
       for (const [, quote, name] of text.matchAll(/^\s*#\s*include\s+(["<])([\w./-]+)[">]/gm)) {
-        const shared = commonInclude && name.startsWith('eagler/') && !name.includes('..');
+        const shared = commonInclude && name.startsWith('eagler/') && !name.includes('..') &&
+          (!publicIncludes || publicIncludes.includes(name));
         const fragment = name.endsWith('.inc') || /^(?:\.\.\/)+platform\/.*\.hpp$/.test(name);
         // Shared include trees can pull in other modules and private browser headers.
         const fromShared = commonInclude && file.startsWith(resolve(commonInclude, '..') + sep);

@@ -46,7 +46,7 @@ export declare const PRODUCT_GAMES: Readonly<{
         musicCapabilities:Readonly<{midi:false}>;musicRuntime:Readonly<{localOggConfigureMode:'runtime-selection';embeddedOgg:true;sources:readonly ['original','akyu']}>;
         touchFire:Readonly<{mode:'held-key';labelKey:'touch.actionHold';key:Readonly<{code:'KeyZ';key:'z';keyCode:90}>}>;
         support:Readonly<{highRefreshRate:false;sourceRepository:string}>;
-        replay:Readonly<{prefix:'th01';extensions:readonly string[];naming:'filename'}>;
+        replay:Readonly<{prefix:'th01';folders:false;extensions:readonly string[];naming:'filename';nativeMultiplayerExtensions:readonly string[];webViewer:readonly ('normal'|'multiplayer')[]}>;
         multiplayerRuntime:'./runtime/th01/multiplayer/th01.html';
         multiplayer:Readonly<{titleKey:'game.title.th01mp';gameplay:'cooperative';playerCounts:readonly [2,3];difficulties:readonly string[];loadouts:readonly MultiplayerLoadoutConfig[];peerTransportGlobal:'__th01PeerTransport';launcherInputWait:'launch';relaySourceEnvelope:true;spectator:true;titleRoomEntry:false;preflightWithoutRoom:true;challengeMode:false;inputTiming:Readonly<{rollbackLimit:8;sendPredictionLimit:8;rollbackDefault:true;runtimeTiming:true}>}>;
         features:Readonly<{thprac:false;languages:false;focusHitbox:false}>;
@@ -54,14 +54,14 @@ export declare const PRODUCT_GAMES: Readonly<{
     th02: Readonly<{
         testOnly:true; practiceUI:'browser'; number:'02';title:'東方封魔録';subtitle:'the Story of Eastern Wonderland';cardArtwork:'th02-card.webp';
         builtinLanguages:readonly Readonly<{id:string;title:string;pack:null}>[];
-        storage:Readonly<{saveRoot:'/soew/save';scoreFile:'soew-native-scores.dat';configFiles:readonly string[]}>;dataLayout:string;
+        storage:Readonly<{saveRoot:'/soew/save';replayRoot:'/soew/rep';scoreFile:'soew-native-scores.dat';configFiles:readonly string[]}>;dataLayout:string;
         runtime:'./runtime/th02/th02.html';runtimeFileLayout:'directory';runtimeFileTree:true;runtimeAssets:readonly string[];requiredShared:readonly string[];
         dataProvider:'retail-memory';runtimeResourceTransport:'resources';
         package:Readonly<{dataFileId:'game-data';dataTarget:'/th02.data';musicSourceDirectories:Readonly<{ogg:'music'}>;musicMounts:Readonly<{ogg:'/bgm/akyu'}>}>;
         musicCapabilities:Readonly<{midi:false}>;musicRuntime:Readonly<{localOggConfigureMode:'runtime-selection';embeddedOgg:true;onDemandOgg:true;sources:readonly ['original','akyu']}>;
         touchFire:Readonly<{mode:'toggle';labelKey:'touch.tapToggle'}>;
         support:Readonly<{highRefreshRate:false;sourceRepository:string}>;
-        replay:Readonly<{prefix:'th02';extensions:readonly string[];naming:'filename'}>;
+        replay:Readonly<{prefix:'th02';folders:false;extensions:readonly string[];naming:'filename';nativeDirectory:'rep';nativeMultiplayerExtensions:readonly string[];webViewer:readonly ('normal'|'multiplayer')[]}>;
         multiplayerRuntime:'./runtime/th02/multiplayer/th02.html';
         multiplayer:Readonly<{titleKey:'game.title.th02mp';gameplay:'cooperative';playerCounts:readonly [2,3];difficulties:readonly string[];loadouts:readonly MultiplayerLoadoutConfig[];peerTransportGlobal:'__th02PeerTransport';launcherInputWait:'launch';initialStock: InitialStock;relaySourceEnvelope:true;spectator:true;titleRoomEntry:false;preflightWithoutRoom:true;challengeMode:true;challengeKeepBullets:true;inputTiming:Readonly<{rollbackLimit:6;sendPredictionLimit:6;rollbackDefault:true;runtimeTiming:true}>}>;
         features:Readonly<{thprac:false;languages:false;focusHitbox:false}>;
@@ -76,7 +76,7 @@ export declare const PRODUCT_GAMES: Readonly<{
         musicCapabilities:Readonly<{midi:false}>;musicRuntime:Readonly<{localOggConfigureMode:'runtime-selection';embeddedOgg:true;sources:readonly ['original','akyu']}>;
         touchFire:Readonly<{mode:'toggle';labelKey:'touch.tapToggle'}>;
         support:Readonly<{highRefreshRate:false;sourceRepository:string}>;
-        replay:Readonly<{prefix:'th03';extensions:readonly string[];naming:'filename'}>;
+        replay:Readonly<{prefix:'th03';folders:false;extensions:readonly string[];naming:'filename';nativeDirectory:'REPLAY'}>;
         multiplayerRuntime:'./runtime/th03/multiplayer/th03.html';
         multiplayer:Readonly<{titleKey:'game.title.th03mp';gameplay:'versus';inGameSelection:true;playerCounts:readonly [2];difficulties:readonly string[];loadouts:readonly MultiplayerLoadoutConfig[];peerTransportGlobal:'__th03PeerTransport';launcherInputWait:'launch';relaySourceEnvelope:true;spectator:true;titleRoomEntry:false;preflightWithoutRoom:true;challengeMode:false;inputTiming:Readonly<{rollbackLimit:12;sendPredictionLimit:6;rollbackDefault:true;runtimeTiming:true}>}>;
         features:Readonly<{thprac:false;languages:false;focusHitbox:false}>;
@@ -90,7 +90,7 @@ export declare const PRODUCT_GAMES: Readonly<{
         musicCapabilities:Readonly<{midi:false}>;musicRuntime:Readonly<{localOggConfigureMode:'runtime-selection';embeddedOgg:true;sources:readonly ['original','akyu']}>;
         touchFire:Readonly<{mode:'toggle';labelKey:'touch.tapToggle'}>;
         support:Readonly<{highRefreshRate:false;sourceRepository:string}>;
-        replay:Readonly<{prefix:'th04';extensions:readonly string[];naming:'filename'}>;
+        replay:Readonly<{prefix:'th04';folders:false;extensions:readonly string[];naming:'filename';webViewer:readonly ('normal'|'multiplayer')[]}>;
         multiplayerRuntime:'./runtime/th04/multiplayer/th04.html';
         multiplayer:Readonly<{titleKey:'game.title.th04mp';gameplay:'cooperative';playerCounts:readonly [2,3];difficulties:readonly string[];loadouts:readonly MultiplayerLoadoutConfig[];peerTransportGlobal:'__th04PeerTransport';launcherInputWait:'launch'; initialStock: InitialStock;relaySourceEnvelope:true;spectator:true;titleRoomEntry:false;preflightWithoutRoom:true;challengeMode:true;inputTiming:Readonly<{rollbackLimit:12;sendPredictionLimit:6;rollbackDefault:true;runtimeTiming:true}>}>;
         features:Readonly<{thprac:false;languages:false;focusHitbox:false}>;
@@ -120,7 +120,7 @@ export declare const PRODUCT_GAMES: Readonly<{
         touchFire: Readonly<{mode: "toggle"; labelKey: "touch.tapToggle"}>;
         support: Readonly<{highRefreshRate: false; sourceRepository: "https://github.com/Ritosa2333/ph3-modern"}>;
         package: Readonly<{dataFileId: "game-data"; dataTarget: "/hsob.data"; musicSourceDirectories: Readonly<{ogg: "music"}>; musicMounts: Readonly<{ogg: "/game/script/th_hsob/music"}>}>;
-        replay: Readonly<{prefix: "Main_replay"; extensions: readonly ["dat"]}>;
+        replay: Readonly<{prefix: "Main_replay";folders:false; extensions: readonly ["dat"]; webViewer:readonly ('normal'|'multiplayer')[]}>;
         features: Readonly<{thprac: false; languages: false; focusHitbox: false}>;
     }>;
     thsss: Readonly<{
@@ -132,7 +132,7 @@ export declare const PRODUCT_GAMES: Readonly<{
         touchFire: Readonly<{mode: "toggle"; labelKey: "touch.tapToggle"}>;
         support: Readonly<{highRefreshRate: true; sourceRepository: "https://github.com/sblzdddd/THSSS-WASM"}>;
         package: Readonly<{dataFileId: "game-data"; dataTarget: "/thsss.dat"; rawDataImport: Readonly<{fileNames: readonly string[]}>; musicSourceDirectories: Readonly<{ogg: "BGM"}>; musicMounts: Readonly<{ogg: "/BGM"}>}>;
-        replay: Readonly<{prefix: "thSSS"; extensions: readonly ["rpy", "trpy"]}>;
+        replay: Readonly<{prefix: "thSSS";folders:false; extensions: readonly ["rpy", "trpy"]}>;
         thpracRuntime: Readonly<{session: "native"}>;
         features: Readonly<{thprac: true; languages: false; focusHitbox: false}>;
     }>;
@@ -334,7 +334,7 @@ export declare const PRODUCT_GAMES: Readonly<{
         support: Readonly<{highRefreshRate:false;sourceRepository:"https://github.com/Goan114/th075"}>;
         runtimeFileLayout: "directory"; requiredShared: readonly string[]; runtimeAssets: readonly string[]; dataProvider: "retail-memory";
         package: Readonly<{dataFileId:"game-data";dataTarget:"/th075.data";maxImportBytes:number;musicSourceDirectories:Readonly<{ogg:"music"}>;musicMounts:Readonly<{ogg:"/music"}>}>;
-        replay: Readonly<{prefix:"th075";extensions:readonly string[];naming:"filename"}>;
+        replay: Readonly<{prefix:"th075";folders:false;extensions:readonly string[];naming:"filename"}>;
         multiplayerRuntime: "./runtime/th075/multiplayer/th075.html";
         multiplayer: Readonly<MultiplayerProductConfig>;
         features: Readonly<{thprac:false;languages:true;focusHitbox:false}>;
@@ -386,6 +386,7 @@ export declare const PRODUCT_GAMES: Readonly<{
         }>;
         replay: Readonly<{
             prefix: "th8";
+            webMultiplayerExtensions: readonly ["rpyx"];
         }>;
         multiplayerRuntime: "./runtime/th08/multiplayer/th08.html";
         multiplayer: Readonly<{
@@ -701,6 +702,7 @@ export declare const PRODUCT_GAMES: Readonly<{
         }>;
         replay: Readonly<{
             prefix: "th11";
+            webMultiplayerExtensions: readonly ["rpy"];
         }>;
         multiplayerRuntime: "./runtime/th11/multiplayer/th11.html";
         multiplayer: Readonly<{
@@ -803,6 +805,7 @@ export declare const PRODUCT_GAMES: Readonly<{
         }>;
         replay: Readonly<{
             prefix: "th12";
+            webExtensions: readonly ["rpy"];
         }>;
         multiplayerRuntime: "./runtime/th12/multiplayer/th12.html";
         multiplayer: Readonly<{
@@ -841,7 +844,7 @@ export declare const PRODUCT_GAMES: Readonly<{
         localLanguageOptions: readonly Readonly<{id: "lang_zh-hans"; title: "简体中文"; pack: null}>[];
         touchFire: Readonly<{mode: "toggle"; labelKey: "touch.tapToggle"}>;
         support: Readonly<{highRefreshRate: true}>;
-        replay: Readonly<{prefix: "th128"; slotPrefix: "th128_"; slots: 25; extensions: readonly ["rpy"]}>;
+        replay: Readonly<{prefix: "th128"; folders: false; slotPrefix: "th128_"; slots: 25; extensions: readonly ["rpy"]}>;
         features: Readonly<{thprac: true; languages: false; focusHitbox: false}>;
     }>;
     th13: Readonly<{
@@ -866,6 +869,7 @@ export declare const PRODUCT_GAMES: Readonly<{
         musicRuntime: Readonly<{
             localOggConfigureMode: "runtime-selection";
         }>;
+        touchCancelById: true;
         touchFire: Readonly<{
             readonly mode: "toggle";
             readonly labelKey: "touch.tapToggle";
@@ -893,6 +897,7 @@ export declare const PRODUCT_GAMES: Readonly<{
         }>;
         replay: Readonly<{
             prefix: "th13";
+            folders: false;
         }>;
         multiplayerRuntime: "./runtime/th13/multiplayer/th13.html";
         multiplayer: Readonly<{
@@ -935,7 +940,7 @@ export declare const PRODUCT_GAMES: Readonly<{
         support: Readonly<{highRefreshRate: false; sourceRepository: string}>;
         package: Readonly<{dataFileId:"game-data";dataTarget:"/th14.dat";rawDataImport:Readonly<{fileNames:readonly string[]}>;
             musicSourceDirectories:Readonly<{ogg:"music"}>;musicMounts:Readonly<{ogg:"/music"}>}>;
-        replay: Readonly<{prefix: "th14"}>;
+        replay: Readonly<{prefix: "th14"; webMultiplayerExtensions: readonly ["rpyx"]; folders: false}>;
         multiplayerRuntime: "./runtime/th14/multiplayer/th14.html";
         multiplayer: Readonly<{titleKey:"game.title.th14mp";gameplay:"cooperative";challengeKeepBullets:true;
             playerCounts:readonly [2,3];difficulties:readonly ["Easy","Normal","Hard","Lunatic","Extra"];
@@ -1052,7 +1057,7 @@ export declare const PRODUCT_GAMES: Readonly<{
         touchFire:Readonly<{mode:"toggle";labelKey:"touch.tapToggle"}>;
         support:Readonly<{highRefreshRate:false;sourceRepository:string;adaptationNotice:"early-test"}>;
         package:Readonly<{dataFileId:"game-data";dataTarget:"/th16.dat";musicSourceDirectories:Readonly<{ogg:"bgm-ogg"}>;musicMounts:Readonly<{ogg:"/bgm-ogg"}>;rawDataImport:Readonly<{fileNames:readonly string[]}>}>;
-        replay:Readonly<{prefix:"th16"}>;
+        replay:Readonly<{prefix:"th16"; webExtensions: readonly ["rpy"]; folders: false}>;
         features:Readonly<{thprac:false;languages:false;focusHitbox:false}>;
     }>;
     th17: Readonly<{
@@ -1074,6 +1079,7 @@ export declare const PRODUCT_GAMES: Readonly<{
         musicRuntime: Readonly<{
             localOggConfigureMode: "runtime-selection";
         }>;
+        touchCancelById: true;
         touchFire: Readonly<{
             mode: "toggle";
             labelKey: "touch.tapToggle";
@@ -1122,7 +1128,7 @@ export declare const PRODUCT_GAMES: Readonly<{
         touchFire:Readonly<{mode:"toggle";labelKey:"touch.tapToggle"}>;
         support:Readonly<{highRefreshRate:false;sourceRepository:string}>;
         package:Readonly<{dataFileId:"game-data";dataTarget:"/th19.dat";rawDataImport:Readonly<{fileNames:readonly string[]}>;musicSourceDirectories:Readonly<{ogg:"music"}>;musicMounts:Readonly<{ogg:"/music"}>}>;
-        replay:Readonly<{prefix:"th19"}>;multiplayerRuntime:"./runtime/th19/multiplayer/th19.html";
+        replay:Readonly<{prefix:"th19"; webExtensions: readonly ["rpy"]; folders: false}>;multiplayerRuntime:"./runtime/th19/multiplayer/th19.html";
         multiplayer:Readonly<MultiplayerProductConfig & {launcherInputWait:"launch"}>;
         features:Readonly<{thprac:false;languages:false;focusHitbox:false}>;
     }>;
@@ -1176,6 +1182,8 @@ export declare const PRODUCT_GAMES: Readonly<{
         }>;
         replay: Readonly<{
             prefix: "th20";
+            webExtensions: readonly ["rpy"];
+            folders: false;
         }>;
         features: Readonly<{
             thprac: false;

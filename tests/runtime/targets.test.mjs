@@ -49,7 +49,10 @@ for (const [game, product] of Object.entries(PRODUCT_GAMES)) {
   if (!enabled(game)) continue;
   for (const variant of product.multiplayerRuntime ? ['normal', 'multiplayer'] : ['normal']) {
     test(`source selection for ${game}/${variant}`, () => {
-      const directory = pairs[game]?.[variant] ?? layout.repositories[game];
+      // A native room adapter may have its own history while Web builds both
+      // modes from the same checkout. Only an explicit recipe can opt into it.
+      const owner = entry.variants[variant].sameSourceAs ?? variant;
+      const directory = pairs[game]?.[owner] ?? layout.repositories[game];
       const selected = rows => rows.filter(row => row.game === game && row.variant === variant).map(row => row.directory);
       const recipe = entry.variants[variant].sourceBuild ?? entry.sourceBuild;
       assert.deepEqual(
@@ -60,11 +63,25 @@ for (const [game, product] of Object.entries(PRODUCT_GAMES)) {
   }
 }
 
+// Check the compiler report itself. The packaging recipe also supplies
+// inputs to inspectInputs and can otherwise hide an object-cache omission.
+const sharedHeaders = {
+  'th13/normal': ['browser/browser-gamepad-input.hpp'],
+  'th13/multiplayer': ['browser/browser-gamepad-input.hpp', 'include/eagler/gameplay/CooperativeRules.hpp',
+    'include/eagler/replay/Workspace.hpp'],
+  'th16/normal': ['include/eagler/audio/SdlPlayback.hpp', 'include/eagler/input/DialogueGesture.hpp',
+    'include/eagler/wasm/Export.hpp'],
+  'th17/multiplayer': ['include/eagler/replay/ReplaySelection.hpp', 'include/eagler/replay/SdlRecording.hpp'],
+};
+
 for (const target of sources) {
   test(`sparse checkout covers build inputs for ${runtimeTargetKey(target)}`, () => {
     const paths = selectedPaths(target.game, target.variant);
     const {inputFiles, inputs} = inspectInputs(target);
     assert.ok(inputFiles.length);
+    for (const header of sharedHeaders[target.game + '/' + target.variant] ?? []) {
+      assert.ok(inputs?.['../../common/' + header], header);
+    }
     const missing = inputFiles.map(file => slash(relative(root, file)))
       .filter(file => !paths.some(directory => file.startsWith(directory + '/')));
     assert.deepEqual(missing, []);
@@ -155,13 +172,24 @@ test('a missing compiler recipe cannot turn a source target into a prebuilt game
   assert.throws(select, /source build/);
 });
 
-test('a separate multiplayer target never silently falls back to normal', () => {
+test('paired ports require explicit Web ownership and keep native adapters out of solo checkouts', () => {
   for (const game of Object.keys(pairs)) {
     const product = {[game]: PRODUCT_GAMES[game]};
     const entry = structuredClone(builds.games[game]);
     const select = () => buildRuntimeTestTargets(product, {games: {[game]: entry}}, layout);
-    assert.equal(select().find(row => row.variant === 'multiplayer').directory, pairs[game].multiplayer);
-    delete entry.variants.multiplayer.workspaceRepository;
+    const {normal, multiplayer} = pairs[game];
+    const web = select().find(row => row.variant === 'multiplayer');
+    assert.ok(selectedPaths(game, 'multiplayer').includes(multiplayer), game);
+    assert.ok(!selectedPaths(game, 'normal').includes(multiplayer), game);
+    const recipe = entry.variants.multiplayer;
+    if (recipe.sameSourceAs === 'normal') {
+      assert.equal(web.directory, normal, game);
+      assert.ok(selectedPaths(game, 'multiplayer').includes(normal), game);
+      delete recipe.sameSourceAs;
+    } else {
+      assert.equal(web.directory, multiplayer, game);
+      delete recipe.workspaceRepository;
+    }
     assert.throws(select, Error, game);
     entry.variants.multiplayer.workspaceRepository = entry.workspaceRepository;
     assert.throws(select, Error, game);

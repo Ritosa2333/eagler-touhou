@@ -4,6 +4,24 @@
   "requireGameDataFallback": true,
   "netplayRelay": "absent",
   "games": {
+    "th01": {
+      "languages": ["ja"],
+      "music": [],
+      "thprac": false,
+      "runtimeVariants": ["normal"]
+    },
+    "th02": {
+      "languages": ["ja"],
+      "music": [],
+      "thprac": false,
+      "runtimeVariants": ["normal"]
+    },
+    "th04": {
+      "languages": ["ja"],
+      "music": [],
+      "thprac": false,
+      "runtimeVariants": ["normal"]
+    },
     "th05": {
       "languages": [
         "ja",
@@ -17,6 +35,12 @@
         "normal",
         "multiplayer"
       ]
+    },
+    "thsss": {
+      "languages": ["ja"],
+      "music": [],
+      "thprac": false,
+      "runtimeVariants": ["normal"]
     },
     "th06": {
       "languages": [
@@ -126,6 +150,24 @@
       "runtimeVariants": [
         "normal"
       ]
+    },
+    "th128": {
+      "languages": ["lang_zh-hans"],
+      "music": [],
+      "thprac": false,
+      "runtimeVariants": ["normal"]
+    },
+    "th14": {
+      "languages": ["ja"],
+      "music": [],
+      "thprac": false,
+      "runtimeVariants": ["normal"]
+    },
+    "th143": {
+      "languages": ["ja"],
+      "music": [],
+      "thprac": false,
+      "runtimeVariants": ["normal"]
     },
     "th15": {
       "languages": [

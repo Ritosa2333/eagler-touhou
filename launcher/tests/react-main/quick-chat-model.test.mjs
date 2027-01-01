@@ -158,7 +158,7 @@ test('shared room chat rejects guest and banned sends and preserves lobby draft'
   model.setDraft('lobby');
   model.sendText('  in game  ');
   assert.equal(model.getSnapshot().draft, 'lobby');
-  assert.deepEqual(sends, [{type:'free-chat', text:'in game', serial:7}]);
+  assert.deepEqual(sends, [{type:'free-chat', text:'in game', serial:7, chatRequest:model.getSnapshot().entries.at(-1).chatRequest}]);
   model.receive({type:'chat-result', action:'free-chat', ok:false, code:'send-rate-limited'});
   assert.equal(notifications.at(-1), 'send-rate-limited');
 });
@@ -624,7 +624,7 @@ test('verified member sends trimmed text and waits for server results before ena
   model.setDraft('  hello everyone  ');
   model.sendText();
   model.sendText();
-  assert.deepEqual(sends,[{type:'free-chat',text:'hello everyone',serial:7}]);
+  assert.deepEqual(sends,[{type:'free-chat',text:'hello everyone',serial:7,chatRequest:model.getSnapshot().entries.at(-1).chatRequest}]);
   assert.equal(model.getSnapshot().sending,true);
   assert.equal(model.getSnapshot().draft,'');
   assert.equal(model.getSnapshot().entries.at(-1).delivery,'pending');
@@ -638,7 +638,7 @@ test('verified member sends trimmed text and waits for server results before ena
   assert.equal(model.getSnapshot().entries[0].messageId,42);
   assert.equal(model.getSnapshot().draft,'typed while sending');
   model.sendText();
-  assert.deepEqual(sends.at(-1),{type:'free-chat',text:'typed while sending',serial:7});
+  assert.deepEqual(sends.at(-1),{type:'free-chat',text:'typed while sending',serial:7,chatRequest:model.getSnapshot().entries.at(-1).chatRequest});
   model.receive({type:'chat-result',action:'free-chat',ok:false,code:'send-rate-limited'});
   assert.equal(model.getSnapshot().sending,false);
   assert.equal(model.getSnapshot().draft,'');
@@ -649,6 +649,74 @@ test('verified member sends trimmed text and waits for server results before ena
   model.receive({type:'chat-result',action:'free-chat',ok:false,code:'sign-in-required'});
   assert.equal(model.getSnapshot().registered,false);
   assert.deepEqual(notifications,[]);
+});
+test('a report result cannot end an independent text submission', (t) => {
+  const {model, notifications, sends} = fixture(t, context({localClientId:'local'}));
+  model.receive({type:'chat-status', registered:true, authorId:'account-1'});
+  model.receive({type:'free-chat', room:'ROOM', serial:7, seat:1, clientId:'peer', authorId:'account-2',
+    messageId:12, name:'Peer', text:'other'});
+  model.reportMessage(12, 'reason');
+  model.sendText('pending');
+  model.receive({type:'chat-result', action:'chat-report', ok:false, code:'sign-in-required'});
+  assert.deepEqual(notifications, ['sign-in-required']);
+  assert.equal(model.getSnapshot().registered, true);
+  assert.equal(model.getSnapshot().sending, true);
+  model.receive({...sends[1], room:'ROOM', seat:0, clientId:'local', authorId:'account-1', name:'Local', messageId:13});
+  assert.equal(model.getSnapshot().sending, false);
+  assert.equal(model.getSnapshot().sendError, undefined);
+});
+test('the lobby and HUD can send the same text on a shared socket', (t) => {
+  const lobby = fixture(t, context({localClientId:'local'}));
+  const hud = fixture(t, context({localClientId:'local',runtimeHud:true}));
+  for (const {model} of [lobby,hud]) {
+    model.receive({type:'chat-status', registered:true, authorId:'account-1'});
+    model.sendText('both');
+  }
+  const [first, next] = [lobby.sends[0], hud.sends[0]];
+  assert.notEqual(first.chatRequest, next.chatRequest);
+  for (const {model} of [lobby,hud]) {
+    model.receive({type:'chat-result', action:'free-chat', ok:false, code:'send-rate-limited', chatRequest:next.chatRequest});
+    model.receive({...first, room:'ROOM', seat:0, clientId:'local', authorId:'account-1', name:'Local', messageId:42});
+  }
+  assert.equal(lobby.model.getSnapshot().sendError, undefined);
+  assert.deepEqual(lobby.model.getSnapshot().entries.map(item => item.messageId), [42]);
+  assert.equal(hud.model.getSnapshot().sendError, 'send-rate-limited');
+  assert.deepEqual(hud.model.getSnapshot().entries.map(item => item.messageId || item.delivery), ['failed',42]);
+});
+test('an earlier send cannot fail the next run or consume its timeout', (t) => {
+  const {model, clock, sends} = fixture(t, context({localClientId:'local'}));
+  model.receive({type:'chat-status', registered:true, authorId:'account-1'});
+  model.sendText('first run');
+  model.update(context({localClientId:'local', serial:8}));
+  model.sendText('next run');
+  const [first, next] = sends;
+  assert.notEqual(first.chatRequest, next.chatRequest);
+  const late = {type:'chat-result', action:'free-chat', ok:false, code:'sign-in-required', chatRequest:first.chatRequest};
+  model.receive({...late, chatRequest:null});
+  model.receive(late);
+  model.receive(late);
+  assert.equal(model.getSnapshot().registered, true);
+  assert.equal(model.getSnapshot().sending, true);
+  assert.equal(model.getSnapshot().sendError, undefined);
+  clock.advance(12000);
+  assert.equal(model.getSnapshot().sending, false);
+  assert.equal(model.getSnapshot().sendError, 'service-unavailable');
+});
+test('a delayed echo for the same text confirms its own attempt while a retry is pending', (t) => {
+  const {model, clock, sends} = fixture(t, context({localClientId:'local'}));
+  model.receive({type:'chat-status', registered:true, authorId:'account-1'});
+  model.sendText('again');
+  clock.advance(12000);
+  model.sendText('again');
+  const [first, next] = sends;
+  const echo = {...first, room:'ROOM', seat:0, clientId:'local', authorId:'account-1', name:'Local', messageId:91};
+  model.receive(echo);
+  model.receive(echo);
+  assert.equal(model.getSnapshot().sending, true);
+  assert.deepEqual(model.getSnapshot().entries.map(row => row.messageId || row.delivery), [91, 'pending']);
+  model.receive({type:'chat-result', action:'free-chat', ok:false, code:'send-rate-limited', chatRequest:next.chatRequest});
+  assert.equal(model.getSnapshot().sendError, 'send-rate-limited');
+  assert.deepEqual(model.getSnapshot().entries.map(row => row.messageId || row.delivery), [91, 'failed']);
 });
 test('send timeout releases pending state, then disconnect clears verification and its timer', (t) => {
   const {model,clock,sends,notifications}=fixture(t,context({localClientId:'local'}));
@@ -687,7 +755,7 @@ test('server ban blocks free text until its deadline and clears through the room
   clock.advance(5000);
   assert.equal(model.getSnapshot().bannedUntil,0);
   model.sendText();
-  assert.deepEqual(sends,[{type:'free-chat',text:'still banned',serial:7}]);
+  assert.deepEqual(sends,[{type:'free-chat',text:'still banned',serial:7,chatRequest:model.getSnapshot().entries.at(-1).chatRequest}]);
 });
 test('room participants including guests can report other authors by message id', (t) => {
   const {model,sends,notifications}=fixture(t,context({localClientId:'local'}));

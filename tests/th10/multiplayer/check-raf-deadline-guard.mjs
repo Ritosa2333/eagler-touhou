@@ -41,6 +41,10 @@ const inputEntries=[
     resolve(root,'web/cpp/multiplayer/NetworkFrameSchedule.hpp')],
   ['portable/sdl/PresentationCadence.hpp',resolve(root,'portable/sdl/PresentationCadence.hpp')],
   ['portable/sdl/FrameCadence.hpp',resolve(root,'portable/sdl/FrameCadence.hpp')],
+  ...['FrameCadence.hpp','FrameDeadline.hpp'].map(name=>{
+    const file='include/eagler/presentation/'+name;
+    return ['eagler-common/'+file,resolve(common,file)];
+  }),
   ['eagler-common/include/eagler/netplay/PendingFrameSchedule.hpp',
     resolve(common,'include/eagler/netplay/PendingFrameSchedule.hpp')],
   ['eagler-common/include/eagler/netplay/FrameBudget.hpp',

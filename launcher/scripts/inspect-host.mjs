@@ -1,5 +1,5 @@
 #!/usr/bin/env node
-import { existsSync, statSync } from "node:fs";
+import { existsSync, readdirSync } from "node:fs";
 import { spawnSync } from "node:child_process";
 import { join, resolve } from "node:path";
 import { fileURLToPath } from "node:url";
@@ -31,7 +31,7 @@ const bad = text => color(text, "red");
 
 function doctorValue(value) {
   if (["OK", "READY", "CACHED", "CONFIGURED"].includes(value)) return good(value);
-  if (["MISSING", "UNSUPPORTED", "NOT INSTALLED", "FAILED"].includes(value)) return bad(value);
+  if (["MISSING", "INVALID", "UNSUPPORTED", "NOT INSTALLED", "FAILED"].includes(value)) return bad(value);
   if (["NOT CONFIGURED", "DOWNLOAD REQUIRED", "INSTALL REQUIRED", "READY WITH WARNINGS"].includes(value)) return warn(value);
   return value;
 }
@@ -107,11 +107,20 @@ function checkOutputs(layout) {
   const site = siteReady(layout.site);
   if (!postImport) return { site, ready: site };
   const importSite = siteReady(layout.importSite);
+  const archives = existsSync(layout.importPackages)
+    ? readdirSync(layout.importPackages, { withFileTypes: true }).filter(file => /\.zip$/i.test(file.name)) : [];
+  const expected = new Set(layout.packageGames.map(game => `${game}.zip`));
+  const unexpectedPackages = archives.map(file => file.name).filter(name => !expected.has(name)).sort();
   const packages = Object.fromEntries(layout.packageGames.map(game => {
-    const zip = statSync(join(layout.importPackages, `${game}.zip`), { throwIfNoEntry: false });
-    return [game, !!zip?.isFile() && zip.size > 0];
+    const name = `${game}.zip`;
+    return [game, archives.some(file => file.name === name && file.isFile()) && run(process.execPath, [
+      join(project, "scripts/verify-offline-game-package.mjs"), join(layout.importPackages, name), game,
+    ]).ok];
   }));
-  return { site, importSite, packages, ready: site && importSite && Object.values(packages).every(Boolean) };
+  return {
+    site, importSite, packages, ...(unexpectedPackages.length ? { unexpectedPackages } : {}),
+    ready: site && importSite && !unexpectedPackages.length && Object.values(packages).every(Boolean),
+  };
 }
 
 try {
@@ -144,8 +153,10 @@ try {
       if (postImport) {
         console.log(`  ${"Import site".padEnd(24)}${doctorValue(outputs.importSite ? "READY" : "MISSING")}`);
         for (const [game, ready] of Object.entries(outputs.packages)) {
-          console.log(`  ${`${game.toUpperCase()} Import ZIP`.padEnd(24)}${doctorValue(ready ? "READY" : "MISSING")}`);
+          const status = ready ? "READY" : existsSync(join(result.importPackages, `${game}.zip`)) ? "INVALID" : "MISSING";
+          console.log(`  ${`${game.toUpperCase()} Import ZIP`.padEnd(24)}${doctorValue(status)}`);
         }
+        for (const name of outputs.unexpectedPackages ?? []) console.log(bad(`  Unexpected Import ZIP: ${name}`));
       }
     }
     const buildBlocked = buildEnvironment.node.status !== "OK" || buildEnvironment.python.status !== "OK" ||

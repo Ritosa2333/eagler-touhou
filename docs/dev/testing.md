@@ -14,7 +14,9 @@
 npm run ports:check -- --game=th10 --variant=both --output=RESULTS
 ```
 
-命令在 `RESULTS/report.json` 记录构建输入、执行范围和失败。检查对象是声明源码构建的目标。只接入预制运行包的作品，直接验实际包。扩到所有源码目标用 `--all` 替换作品和模式参数。新增检查时从[共用检查定义](../../tools/ports/shared-checks.json)核对适用范围。
+每次运行先在 `RESULTS/report.json` 写入新的 `runId`。选定作品和模式后，`requiredTargets` 列出本次目标，`targets` 逐项记录构建输入和检查结果。自动验收读取本次 `runId` 对应的 `status`，以 `passed` 为通过条件。`running` 表示尚未完成，`failed` 时可从 `failure` 或目标的 `gates` 定位原因。
+
+用 `--all` 替换作品和模式参数可检查全部源码构建目标。预制运行包直接验包。新增检查时从[共用检查定义](../../tools/ports/shared-checks.json)核对适用范围。共享检查遇错中止时，日志用 `Failed` 指出失败项，用 `Not run` 列出尚未执行的项。
 
 在 `launcher/` 执行 `bun run test:runtime-protocol`，可单查与 `ports:check` 共用的协议和触控行为。默认需检出所有适用的源码。普通版和多人版有独立目录时分别检查。th01 至 th04 每作两种模式共用源码，也分别执行启动流程。仅查 th03 多人版时，先把环境变量 `EAGLER_PORT_CHECK_GAMES` 设为 `["th03"]`，`EAGLER_PORT_CHECK_VARIANT` 设为 `multiplayer`，测后清除。
 

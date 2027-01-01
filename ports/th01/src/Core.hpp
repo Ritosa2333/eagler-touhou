@@ -7,6 +7,7 @@
 
 namespace th01 {
 class Core {
+    friend class SoloReplay;
     w2c_th01 game_{}, display_{};
     int revision_ = 0;
     std::filesystem::path scores_;

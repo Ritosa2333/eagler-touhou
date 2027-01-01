@@ -11,3 +11,26 @@ set_tests_properties(th03-sdl-host PROPERTIES TIMEOUT 10
 add_executable(th03-content "${CMAKE_CURRENT_LIST_DIR}/../../pc98/content.cpp")
 target_link_libraries(th03-content PRIVATE eagler_pc98_sdl)
 add_test(NAME th03-content COMMAND th03-content "${CMAKE_CURRENT_BINARY_DIR}/isolated-content")
+if(NOT CMAKE_CROSSCOMPILING)
+    find_program(EAGLER_NODE_EXECUTABLE NAMES node node.exe REQUIRED)
+    add_test(NAME pc98-launcher-presentation COMMAND "${EAGLER_NODE_EXECUTABLE}"
+        "${CMAKE_CURRENT_LIST_DIR}/../../pc98/launcher-presentation.mjs" "$<TARGET_FILE:th03-sdl-host>")
+    add_executable(th03-replay-check "${CMAKE_CURRENT_LIST_DIR}/recording.cpp")
+    target_link_libraries(th03-replay-check PRIVATE th03_recording eagler_pc98_replay)
+    if(TH03_MULTIPLAYER)
+        set(th03_test_mode match)
+        set(th03_test_host th03-mp)
+    else()
+        set(th03_test_mode solo)
+        set(th03_test_host th03)
+    endif()
+    add_test(NAME th03-replay COMMAND "${EAGLER_NODE_EXECUTABLE}"
+        "${CMAKE_CURRENT_LIST_DIR}/recording.mjs" "$<TARGET_FILE:th03-replay-check>"
+        "$<TARGET_FILE:${th03_test_host}>" "${th03_test_mode}")
+endif()
+
+if(TARGET eagler_pc98_replay)
+    add_executable(pc98-replay "${CMAKE_CURRENT_LIST_DIR}/../../pc98/replay.cpp")
+    target_link_libraries(pc98-replay PRIVATE eagler_pc98_sdl eagler_pc98_replay ZLIB::ZLIB)
+    add_test(NAME pc98-replay COMMAND pc98-replay)
+endif()

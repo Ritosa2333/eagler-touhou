@@ -494,11 +494,7 @@ API(ea_manager) AnmManager* ea_manager(test::EnemyAnimationFixture* p){return &p
 API(ea_command) i32 ea_command(test::EnemyAnimationFixture* p,EclContext* c){return p->animations.command(p->enemy.enemy.state,*c,p->enemy.globals);}
 API(ea_position) void ea_position(test::EnemyAnimationFixture* p,u32 id,float x,float y,float z,u32 playfield){p->animations.position(id,{x,y,z},playfield);}
 API(player_collision) i32 player_collision(const PlayerCollision* p,const Vec2* position,const Vec2* size,u32 circular){const auto result=circular?p->circle(*position,size->x):p->rectangle(*position,*size);return i32(result.kind)|(result.trigger_hit?4:0);}
-#if EAGLER_TEST_MULTIPLAYER
-API(player_laser_collision) i32 player_laser_collision(const PlayerCollision* p,const Vec2* origin,const Vec2* half,float angle,float width,float length,int probe){const auto result=p->laser(*origin,*half,angle,width,length,probe);return i32(result.kind)|(result.trigger_hit?4:0);}
-#else
 API(player_laser_collision) i32 player_laser_collision(const PlayerCollision* p,const Vec2* origin,const Vec2* half,float angle,float width,float length,int mode){const auto result=p->laser(*origin,*half,angle,width,length,static_cast<LaserCollisionMode>(mode));return i32(result.kind)|(result.trigger_hit?4:0);}
-#endif
 API(bm_create) test::BulletManagerFixture* bm_create(){return new test::BulletManagerFixture;}
 API(ecb_create) test::EnemyCallbackFixture* ecb_create(){return new test::EnemyCallbackFixture;}
 API(ecb_delete) void ecb_delete(test::EnemyCallbackFixture* p){delete p;}

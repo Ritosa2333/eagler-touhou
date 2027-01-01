@@ -1,5 +1,7 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
+import {readFileSync} from 'node:fs';
+import {runNativeCpp} from '../../../launcher/tests/support/native-cpp.mjs';
 import {targets} from '../../../tools/ports/inputs.mjs';
 
 for (const {directory,variant} of targets({game:'th05',variant:process.env.EAGLER_PORT_CHECK_VARIANT})) {
@@ -51,6 +53,73 @@ for (const {directory,variant} of targets({game:'th05',variant:process.env.EAGLE
  test(`th05/${variant} managed Replay: validate the native frame stream and touch journal`,()=>{
   const bytes=new Uint8Array(340+4+4+8+28+12),view=new DataView(bytes.buffer);bytes.set(new TextEncoder().encode('RPY '));view.setInt32(4,1,true);view.setInt32(36,3,true);view.setInt32(40,3,true);view.setInt32(44,1,true);bytes[53]=1;view.setInt32(340,2,true);let at=348;bytes.set(new TextEncoder().encode('TCH5'),at);view.setUint32(at+4,1,true);at+=8;view.setUint32(at,1,true);at+=4;view.setUint32(at,1,true);view.setFloat32(at+4,16,true);view.setFloat32(at+8,-32,true);
   assert.equal(inspectReplay(bytes).touch,true);validateUserFile('replay/replay00.rpy',bytes);view.setFloat32(at+8,Infinity,true);assert.throws(()=>inspectReplay(bytes),/touch motion/);assert.throws(()=>inspectReplay(bytes.subarray(0,344)),/Truncated/);
+ });
+
+ test(`th05/${variant} managed protocol: failed creation leaves the save untouched and accepts another launch`,async()=>{
+  // Keep Run, shutdown, save and the destructor. Simulate faults without a game disk.
+  const source=readFileSync(new URL('../../../'+directory+'/portable/Game.cpp',import.meta.url),'utf8').replaceAll('\r\n','\n');
+  function part(from,to){
+   const begin=source.indexOf(from),end=source.indexOf(to,begin+from.length);
+   assert.ok(begin>=0&&end>begin,'Missing '+from);
+   return source.slice(begin,end);
+  }
+  await runNativeCpp(`
+#include <cassert>
+#include <cstdint>
+#include <functional>
+#include <memory>
+#include <new>
+#include <stdexcept>
+#include <utility>
+#define EMSCRIPTEN_KEEPALIVE
+enum Fault { Constructor, Missing, Exception, NoScene, Ready };
+Fault fault=Constructor;
+int windows=0, writes=0, attempts=0;
+namespace th5w {
+namespace web { void ReportError(const char*) {} }
+namespace practice { void Initialize(void*) {} void Shutdown() {} }
+struct CSchemeSwitcher { static void GetFirstScheme(int** scene,int*){if(fault==Ready)*scene=new int;} };
+struct CPC98Font { static void FinalizeCache(){} };
+struct CPMDPlayer { static void Finalize(){} };
+struct CGame {
+ static inline CGame* s_pCurGame=nullptr;
+ int* m_pCurScheme=nullptr;
+ int m_curSchemeID=0;
+ struct Window {void Destroy(){--windows;}} m_gameWindow;
+ struct Profile {void SaveConfig(){++writes;}void SaveHighScore(){++writes;}} m_globalVar;
+ CGame(){++attempts;if(fault==Constructor)throw std::bad_alloc();}
+ ~CGame();
+ void OnGameEnd();
+ void Run();
+ bool Initialize(){
+  ++windows;
+  if(fault==Exception)throw std::runtime_error("load");
+  return fault!=Missing;
+ }
+};
+${part('CGame::~CGame()', 'void CGame::SetVSYNC')}
+${part('void CGame::Run()', 'void CGame::OnDeactivate')}
+${part('void CGame::OnGameEnd()', 'void CGame::OnPaintInactivate')}
+}
+namespace {
+${part('std::unique_ptr<th5w::CGame> game;', 'EMSCRIPTEN_KEEPALIVE int th05_tick')}
+${part('EMSCRIPTEN_KEEPALIVE void th05_shutdown()', '\n}')}
+}
+int main(){
+ for(auto f : {Constructor,Missing,Exception,NoScene}){
+  fault=f;
+  assert(!th05_initialize());
+  th05_save();
+  assert(!game&&!th5w::CGame::s_pCurGame&&!windows&&!writes);
+ }
+ th05_shutdown();th05_shutdown();
+ assert(!writes&&attempts==4);
+ fault=Ready;
+ assert(th05_initialize()&&!th05_initialize()&&attempts==5&&windows==1);
+ th05_shutdown();th05_shutdown();
+ assert(!game&&!th5w::CGame::s_pCurGame&&!windows&&writes==2);
+}
+`);
  });
 
  if(variant==='multiplayer')test(`th05/${variant} managed multiplayer uses its own save root and acknowledges the native room preview`,async()=>{

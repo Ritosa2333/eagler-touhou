@@ -74,8 +74,10 @@ export function createRoomPreparation(options: RoomPreparationOptions) {
       let installed = await acquisition.readCurrent(game, {gameVersion});
       if (!context.isCurrent()) return;
       const reinstalled = !installedGamePlayable(installed.generation, acquisition.getMetadata().siteManifest);
-      if (reinstalled) {
-        if (context.checkingRestart) throw new Error(t('room.resourcesUnavailable'));
+      if (context.checkingRestart) {
+        if (!installed.generation || !await acquisition.canRestartWith(installed.generation, context.signal))
+          throw new Error(t('room.resourcesUnavailable'));
+      } else if (reinstalled) {
         report({status: 'preparing', stage, percent: null, error: '', title: t('room.preparingResources')}, 'reload');
         await options.requestInstallation(context, report);
         if (!context.isCurrent()) return;
@@ -107,6 +109,19 @@ export function createRoomPreparation(options: RoomPreparationOptions) {
         if (!context.isCurrent()) return;
         if (agreed !== undefined && prepared.generation !== agreed) throw new Error(t('multiplayer.runtimeVersionMismatch'));
         agreement = {runtimeGeneration: prepared.generation};
+      }
+      if (context.checkingRestart) {
+        // A different tab can commit a replacement during either the program or file checks.
+        let checked = installed.generation;
+        for (;;) {
+          const {generation} = await acquisition.readCurrent(game, {gameVersion});
+          if (!context.isCurrent()) return;
+          if (!generation || gameVersion !== acquisition.getGameVersion(game)) throw new Error(t('room.resourcesUnavailable'));
+          if (generation.id === checked?.id) break;
+          if (!await acquisition.canRestartWith(generation, context.signal)) throw new Error(t('room.resourcesUnavailable'));
+          if (!context.isCurrent()) return;
+          checked = generation;
+        }
       }
       return {agreement, reinstalled};
     } finally {

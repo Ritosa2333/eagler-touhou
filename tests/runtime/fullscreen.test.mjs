@@ -7,6 +7,7 @@ const includes = ['fullscreen', '../../common/include'].map(path => resolve(impo
 test('a borderless window restores the client and its frame, including a failed transition', async () => {
   await runNativeCpp(`
 #include <cassert>
+#include <cstring>
 #include <optional>
 #ifndef _WIN32
 #define _WIN32
@@ -51,6 +52,13 @@ int main() {
     monitor = {0, 0, 1920, 1080};
     desktop = {};
     assert(mode.Toggle(&w) == Change::Entered && w.w == 1920 && w.h == 1080);
+    // After a failed sync the saved placement must survive a second attempt.
+    w.timeout = true;
+    SDL_SetError("stale failure");
+    assert(mode.Toggle(&w) == Change::Failed && std::strstr(SDL_GetError(), "Timed out"));
+    w.syncError = "display disconnected";
+    assert(mode.Toggle(&w) == Change::Failed && !std::strcmp(SDL_GetError(), w.syncError));
+    w.timeout = false;
     w.rejectPin = true;
     assert(mode.Toggle(&w) == Change::Failed && !mode.IsFullscreen(&w));
     mode.Remember(&w);
@@ -92,6 +100,15 @@ int main() {
 
     // A fixed X11 window can keep the monitor's size hints after the
     // window manager clears fullscreen. Preserve its actual client size.
+    w.w = 800;
+    w.h = 600;
+    assert(mode.Toggle(&w) == Change::Entered);
+    w.w = 1280;
+    w.h = 960;
+    w.timeout = true;
+    SDL_SetError("earlier error");
+    assert(mode.Toggle(&w) == Change::Failed && std::strstr(SDL_GetError(), "Timed out"));
+    w.timeout = false;
     w.w = 800;
     w.h = 600;
     assert(mode.Toggle(&w) == Change::Entered);

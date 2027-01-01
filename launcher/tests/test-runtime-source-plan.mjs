@@ -14,6 +14,15 @@ import { planRuntimeSourceBuild } from "../lib/runtime-source-plan.mjs";
 import {runtimeBuildInputKey, runtimeBuildJobs} from '../lib/runtime-build-inputs.mjs';
 import {contentAtRevision} from '../scripts/import-release-content.mjs';
 
+async function installReleasePlanner(root) {
+  for (const path of ['tools/ports/runtime-sources.mjs', 'launcher/scripts/plan-runtime-updates.mjs',
+      'launcher/scripts/import-release-content.mjs']) {
+    await mkdir(dirname(resolve(root, path)), {recursive: true});
+    await copyFile(new URL('../../' + path, import.meta.url), resolve(root, path));
+  }
+  return resolve(root, 'launcher/scripts/plan-runtime-updates.mjs');
+}
+
 test('historical content declarations resolve format dependencies from the requested revision', async () => {
   onTestFinished(isolateGitFixture());
   const root=await mkdtemp(resolve(tmpdir(),'eagler-content-history-'));
@@ -24,12 +33,24 @@ test('historical content declarations resolve format dependencies from the reque
     git('init','-q');await put('common/contracts/product-catalog.mjs','export const PRODUCT_GAMES={};');
     await put('launcher/lib/content-definition.mjs','export const PRODUCT_CONTENT={legacy:true};');
     const legacy=commit();assert.deepEqual(await contentAtRevision(git,legacy),{legacy:true});
+    const script = await installReleasePlanner(root);
+    await put('common/contracts/product-catalog.mjs', 'export const PRODUCT_GAMES={th075:{features:{}}};');
+    await put('tools/ports/workspace.json', JSON.stringify({repositories: {th075: 'ports/th075'}}));
+    await put('tools/ports/runtime-builds.json', JSON.stringify({games: {th075: {
+      workspaceRepository: 'th075', variants: {normal: {}},
+      sourceBuild: {kind: 'node', commonInputs: ['formats/th075-content.mjs']},
+    }}}));
     await put('common/formats/th075-content.mjs','export const RESOURCE_LAYOUT="first";');
     await put('launcher/lib/content-definition.mjs','import {RESOURCE_LAYOUT} from "./contracts/th075-content.mjs";export const PRODUCT_CONTENT={th075:{dataLayout:RESOURCE_LAYOUT}};');
     const first=commit();await put('common/formats/th075-content.mjs','export const RESOURCE_LAYOUT="second";');
     const second=commit();await put('common/formats/th075-content.mjs','export const RESOURCE_LAYOUT="uncommitted";');
     assert.equal((await contentAtRevision(git,first)).th075.dataLayout,'first');
     assert.equal((await contentAtRevision(git,second)).th075.dataLayout,'second');
+    const plan = (from, to) => JSON.parse(execFileSync(process.execPath, [script, from, to], {encoding: 'utf8'}))
+      .updates.map(({game, rebuild, resources}) => [game, rebuild, resources]);
+    assert.deepEqual(plan(first, second), [['th075', true, true]], 'a changed DATA layout needs new resources');
+    await put('common/formats/th075-content.mjs', 'export const RESOURCE_LAYOUT="second"; export const codec=2;');
+    assert.deepEqual(plan(second, commit()), [['th075', true, false]], 'a codec change keeps the same DATA layout');
   } finally {await rm(root,{recursive:true,force:true});}
 });
 
@@ -111,16 +132,20 @@ test('Runtime cache reuses frontend-only changes and invalidates native inputs a
   const git = (...args)=>execFileSync('git',args,{cwd:root,encoding:'utf8'}).trim();
   const put = async(path,value)=>{await mkdir(dirname(resolve(root,path)),{recursive:true});await writeFile(resolve(root,path),value);};
   const commit = ()=>{git('add','.');git('-c','user.name=Fixture','-c','user.email=test@example.invalid','commit','-qm','fixture');return git('rev-parse','HEAD');};
-  const plan = ()=>({head:git('rev-parse','HEAD'),baseReleaseId:'sha256-'+'a'.repeat(64),updates:[{game:'th06',rebuild:true}]});
+  const plan = (game='th06')=>({head:git('rev-parse','HEAD'),baseReleaseId:'sha256-'+'a'.repeat(64),updates:[{game,rebuild:true}]});
   try {
     git('init','-q');
     await put('tools/ports/workspace.json',JSON.stringify({repositories:{main:'ports/alternate'}}));
-    await put('tools/ports/runtime-builds.json',JSON.stringify({games:{th06:{workspaceRepository:'main',
-      sourceBuild:{kind:'node',build:['build.mjs'],workspaceInputs:['launcher/lib/program-input.mjs','native/assets/fonts/touch.ttf']},variants:{normal:{}}}}}));
+    await put('tools/ports/runtime-builds.json',JSON.stringify({games:{
+      th14:{candidate:'th14',workspaceRepository:'main',variants:{normal:{}}},
+      th06:{candidate:'cmake',workspaceRepository:'main',
+        sourceBuild:{kind:'cmake',workspaceInputs:['launcher/lib/program-input.mjs','native/assets/fonts/touch.ttf']},variants:{normal:{}}}}}));
     await put('launcher/lib/program-input.mjs','export const identity = 1;');
     await put('native/assets/fonts/touch.ttf','embedded');
     await put('ports/alternate/game.cpp','native');await put('common/shared.hpp','shared');
     await put('launcher/scripts/build-runtime-candidate.mjs', 'import "../lib/compiler.mjs";');
+    await put('launcher/scripts/assemble-th14-runtime.mjs', 'import "../lib/template.mjs";');
+    await put('launcher/lib/template.mjs', 'export const version = 1;');
     await put('launcher/lib/compiler.mjs', 'export const compiler = 1;');commit();
     const original=runtimeBuildInputKey(root,'th06',plan());
     for (const file of ['launcher/app/components/Card.tsx','docs/TOUHOU_PROGRESS.md','launcher/app/routes/help.tsx',
@@ -139,6 +164,16 @@ test('Runtime cache reuses frontend-only changes and invalidates native inputs a
       await put(path, 'publication or another title');commit();
       assert.equal(runtimeBuildInputKey(root,'th06',plan()),original, path);
     }
+    const assemblyKey = () => runtimeBuildInputKey(root, 'th14', plan('th14'));
+    const assembled = assemblyKey();
+    await put('launcher/scripts/assemble-th14-runtime.mjs', 'import {version} from "../lib/template.mjs"; console.log(version);');
+    assert.throws(assemblyKey, /clean source/);
+    commit();
+    const revised = assemblyKey();
+    assert.notEqual(revised, assembled);
+    await put('launcher/lib/template.mjs', 'export const version = 2;');commit();
+    assert.notEqual(assemblyKey(), revised);
+    assert.equal(runtimeBuildInputKey(root,'th06',plan()),original);
     await put('launcher/lib/compiler.mjs', 'export const compiler = 2;');commit();
     const compiler = runtimeBuildInputKey(root,'th06',plan());assert.notEqual(compiler,original);
     assert.notEqual(runtimeBuildInputKey(root,'th06',plan(),'different-sdk'),compiler);
@@ -163,6 +198,16 @@ test('Runtime cache reuses frontend-only changes and invalidates native inputs a
     commit();
     assert.notEqual(runtimeBuildInputKey(root,'th06',plan()),program);
     assert.notEqual(runtimeBuildInputKey(root,'th06',{...plan(),baseReleaseId:'sha256-'+'b'.repeat(64)}),runtimeBuildInputKey(root,'th06',plan()));
+    const planner = await installReleasePlanner(root);
+    await put('common/contracts/product-catalog.mjs', 'export const PRODUCT_GAMES={th06:{features:{}},th14:{features:{}}};');
+    const before = commit();
+    const cmake = runtimeBuildInputKey(root, 'th06', plan()), other = assemblyKey();
+    await put('launcher/scripts/package-cmake-runtime.mjs', 'export const profile = 1;');
+    const after = commit();
+    const {updates} = JSON.parse(execFileSync(process.execPath, [planner, before, after], {encoding: 'utf8'}));
+    assert.deepEqual(updates.map(({game, rebuild, resources}) => [game, rebuild, resources]), [['th06', true, false]]);
+    assert.notEqual(runtimeBuildInputKey(root, 'th06', plan()), cmake);
+    assert.equal(assemblyKey(), other);
     for (const input of ['../ports/th03/header.h', 'C:/outside.cpp', '/tmp/file', 'ports/th03/header.h',
       'launcher/lib//input', 'launcher/lib/../input', 'launcher/lib/first\nother', 'native/assets/**',
       'native/assets/./file', 'native/assets/fonts\\input', 42]) {
@@ -196,11 +241,12 @@ test("release planning separates publication changes from game compilation", asy
     git("init", "-q");
     await put("launcher/config/runtime-builds.json", JSON.stringify({defaults: {}, games: {
       th08: {workspaceRepository: "port", sourceBuild: {kind: 'node', build: ['portable/build.mjs'],
-        commonInputs: ['formats/fixture.mjs'], workspaceInputs: ['launcher/lib/disk-layout.mjs', 'native/assets/fonts/touch.ttf']}, variants: {normal: {}}},
+        commonInputs: ['formats/fixture.mjs', 'include/forced.hpp'], workspaceInputs: ['launcher/lib/disk-layout.mjs', 'native/assets/fonts/touch.ttf']},
+        variants: {normal: {}, multiplayer: {workspaceRepository: 'portmp'}}},
       th03: {workspaceRepository:"classic",variants:{normal:{},multiplayer:{sameSourceAs:"normal"}}},
       th10: {workspaceRepository: "alignment", variants: {normal: {}}},
     }}));
-    await put("launcher/config/workspace.json", JSON.stringify({repositories: {port: "ports/th08", alignment: "ports/th10", classic:"ports/th03"}}));
+    await put("launcher/config/workspace.json", JSON.stringify({repositories: {port: "ports/th08", portmp: "ports/th08-mp", alignment: "ports/th10", classic:"ports/th03"}}));
     const product = {features: {languages: false}, runtime: './runtime/th08/th08.html',
       multiplayerRuntime: './runtime/th08/multiplayer/th08.html',
       multiplayer: {inputTiming: {rollbackLimit: 0, rollbackDefault: false}},
@@ -216,16 +262,16 @@ test("release planning separates publication changes from game compilation", asy
     await put("launcher/lib/runtime-generations.mjs", "// publication before");
     await put("ports/th08/runtime.cpp", '#include "shared-a.hpp"\n// game before');
     await put("common/include/shared-a.hpp", '#include "shared-b.hpp"');
+    const roomHud = 'common/tools/web-room-hud.mjs';
+    await put(roomHud, await readFile(new URL('../../' + roomHud, import.meta.url)));
+    await put("ports/th08-mp/portable/build.mjs", "import {webRoomHudBuild} from '../../../common/tools/web-room-hud.mjs';");
+    await put("common/src/overlay/WebRoomHud.cpp", "// before");
+    await put("common/include/forced.hpp", "// before");
     await put("common/include/shared-b.hpp", '// shared before');
     await put("common/formats/fixture.mjs", "// codec before");
     await put("launcher/lib/disk-layout.mjs", "// disk input before");
     await put("native/assets/fonts/touch.ttf", "font before");
-    await mkdir(resolve(root, "tools/ports"), {recursive: true});
-    await copyFile(new URL('../../tools/ports/runtime-sources.mjs', import.meta.url), resolve(root, 'tools/ports/runtime-sources.mjs'));
-    await mkdir(resolve(root, "launcher/scripts"), {recursive: true});
-    const script = resolve(root, "launcher/scripts/plan-runtime-updates.mjs");
-    await copyFile(new URL("../scripts/plan-runtime-updates.mjs", import.meta.url), script);
-    await copyFile(new URL('../scripts/import-release-content.mjs', import.meta.url), resolve(root,'launcher/scripts/import-release-content.mjs'));
+    const script = await installReleasePlanner(root);
     const base = commit();
     git('mv', 'launcher/config/runtime-builds.json', 'launcher/config/workspace.json', 'tools/ports');
     await put("launcher/lib/runtime-generations.mjs", "// publication after");
@@ -272,6 +318,14 @@ test("release planning separates publication changes from game compilation", asy
     assert.deepEqual(plan(commit()).updates.map(({game, rebuild, resources}) => ({game, rebuild, resources})),
       [{game: 'th08', rebuild: true, resources: false}], 'shared headers rebuild their transitive consumers');
     await put("common/include/shared-b.hpp", '// shared before');
+    await put("common/src/overlay/WebRoomHud.cpp", "// changed");
+    assert.deepEqual(plan(commit()).updates.map(({game, rebuild, resources}) => [game, rebuild, resources]),
+      [['th08', true, false]], 'the shared room HUD rebuilds its users through the build helper');
+    await put("common/src/overlay/WebRoomHud.cpp", "// before");
+    await put("common/include/forced.hpp", "// changed");
+    assert.deepEqual(plan(commit()).updates.map(({game, rebuild, resources}) => [game, rebuild, resources]),
+      [['th08', true, false]], 'an explicit common input need not also be spelled out by the builder');
+    await put("common/include/forced.hpp", "// before");
     commit();
     await put("launcher/scripts/package-server.mjs", "// assembly metadata only");
     await put("launcher/server/thcrap-static-pack.mjs", "// validate existing font files");

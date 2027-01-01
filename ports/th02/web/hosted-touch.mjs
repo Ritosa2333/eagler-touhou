@@ -88,7 +88,7 @@ export function createHostedTouch({options,scene,panelPointer,now=()=>performanc
           else point.id=null;
         }
         if(!fingers.size){
-          if(point?.paired&&!point.dragged&&!point.game&&!game())menuPulse|=128;
+          if(point?.paired&&!point.pairCanceled&&!point.dragged&&!point.game&&!game())menuPulse|=128;
           point=null;
         }
       }
@@ -129,7 +129,18 @@ export function createHostedTouch({options,scene,panelPointer,now=()=>performanc
       else {if(motion.release)motion.release--;motion.x=motion.y=0;motion.begin=false;}
       return value;
     },
-    cancel(){
+    cancel(id){
+      if(id!==undefined){
+        if(panels.delete(id)){panelPointer({type:'cancel'});return;}
+        if(!fingers.delete(id))return;
+        tap=-Infinity;
+        if(point){
+          point.pairCanceled=true;
+          if(point.id===id){point.id=null;resetMotion();}
+        }
+        if(!fingers.size)point=null;
+        return;
+      }
       if(panels.size)panelPointer({type:'cancel'});
       panels.clear();fingers.clear();point=null;tap=-Infinity;pulse=menuPulse=0;
       const {fireEnabled,bombSerial,escapeSerial}=controls;

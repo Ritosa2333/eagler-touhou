@@ -13,6 +13,28 @@ export async function renameAtomic(source,target){
   }
 }
 
+// Keep the previous directory on the same volume until the whole candidate
+// is visible. Each caller owns a unique staging path or a locked backup.
+export async function publishDirectory(staging, target, { previous = `${staging}.previous`, label = "site" } = {}) {
+  try {
+    await renameAtomic(target, previous);
+  } catch (error) {
+    if (error.code !== "ENOENT") throw error;
+    return renameAtomic(staging, target);
+  }
+  try {
+    await renameAtomic(staging, target);
+  } catch (error) {
+    try {
+      await renameAtomic(previous, target);
+    } catch (restoreError) {
+      throw new AggregateError([error, restoreError], `Previous ${label} retained at ${previous}`);
+    }
+    throw error;
+  }
+  await rm(previous, { recursive: true });
+}
+
 /** Replace one generated file without exposing a truncated intermediate file. */
 export async function writeFileAtomic(path, data, options) {
   const directory = dirname(path);

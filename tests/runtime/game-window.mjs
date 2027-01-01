@@ -13,11 +13,15 @@ function definition(source, signature) {
   return source.slice(start, end + 2);
 }
 
-export function checkGameWindow(test, game) {
-  test(game + ' web render cadence', () => verifyGameWindow(game, 'web'));
-  test(game + ' native render cadence', () => verifyGameWindow(game, 'native'));
-  test(game + ' callback render cadence and VSync selection', () => verifyGameWindow(game, 'callback'));
-  test(game + ' capped room redraws during a stall and paces spectators', () => verifyGameWindow(game, 'room'));
+export function checkGameWindow(test, game, variant = 'both') {
+  if (variant !== 'multiplayer') {
+    test(game + ' web render cadence', () => verifyGameWindow(game, 'web'));
+    test(game + ' native render cadence', () => verifyGameWindow(game, 'native'));
+    test(game + ' callback render cadence and VSync selection', () => verifyGameWindow(game, 'callback'));
+  }
+  if (variant !== 'normal') {
+    test(game + ' capped room redraws during a stall and paces spectators', () => verifyGameWindow(game, 'room'));
+  }
 }
 
 async function verifyGameWindow(game, host) {
@@ -47,6 +51,8 @@ async function verifyGameWindow(game, host) {
       }
     }
   }
+  const includes = [resolve(root, 'common/include'), resolve(root, 'tests/runtime')];
+  if (web) includes.push(resolve(root, 'tests/runtime/window-web'));
   const output = await runNativeCpp([
     web ? '#define TEST_WEB' : callback ? '#define EAGLER_CALLBACK_HOST' : '',
     room ? '#define TH_ENABLE_NETPLAY' : '',
@@ -59,7 +65,7 @@ async function verifyGameWindow(game, host) {
     'void runCases() {',
     ...(room ? ['sampleRoom(false);', 'sampleRoom(true);'] : cases.map(args => 'sample(' + args.join(',') + ');')),
     '}',
-  ].join('\n'), {includes: [resolve(root, 'common/include'), resolve(root, 'tests/runtime')]});
+  ].join('\n'), {includes});
 
   const rows = output.trim().split(/\r?\n/).map(line => line.trim().split(/\s+/).map(Number));
   assert.deepEqual(rows.shift(), web ? [-1, 1] : callback ? [1, 0, 1] : [1], 'requested swap intervals');

@@ -173,6 +173,9 @@ def check_launch_options(archive, catalog, runtimes):
             profile = profiles.get(mode, {})
             if profile.get("target") != entry["target"]:
                 raise ValueError(f"{runtime}: Flutter {mode} target {profile.get('target')}, expected {entry['target']}")
+            supports_replay = entry["launch"].get("replay") is not False
+            if profile.get("supportsReplay", True) is not supports_replay:
+                raise ValueError(f"{runtime}: stale Flutter {mode} replay support, expected {supports_replay}")
             actual = profile.get("flags")
             if not isinstance(actual, list) or set(actual) != expected:
                 raise ValueError(f"{runtime}: stale Flutter {mode} options {actual}, expected {sorted(expected)}")

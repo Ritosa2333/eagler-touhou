@@ -26,7 +26,12 @@ export function managedInput({game, epoch, active, options}) {
     key(message) { keyboard.event(message, message.down, 'hosted'); },
     clearKeyboard() { keyboard.clear(); held.clear(); keyPulse = 0; changed(); },
     clear() { secondary.clear(); keyboard.clear(); practice?.clear(); touch = {}; pulse = keyPulse = menuPulse = 0; point = null; motion = {x:0,y:0,active:false}; changed(); },
-    cancelTouch() { secondary.clear(); touch = {}; pulse = menuPulse = 0; point = null; motion = {x:0,y:0,active:false}; changed(); },
+    cancelTouch(id) {
+      if (id === undefined) { secondary.clear(); touch = {}; pulse = menuPulse = 0; }
+      else if (secondary.delete(id)) { changed(); return; }
+      else if (point?.id !== id) return;
+      point = null; motion = {x:0,y:0,active:false}; changed();
+    },
     touch(message) {
       if (typeof message.fireEnabled !== 'boolean' || typeof message.focusEnabled !== 'boolean' || !['bombSerial','escapeSerial'].every(k => Number.isSafeInteger(message[k]) && message[k] >= 0) || !['joystickX','joystickY'].every(k => Number.isFinite(message[k]) && Math.abs(message[k]) <= 32767)) throw Error('触控输入无效');
       if (options().touchEnabled && message.bombSerial !== bomb) pulse |= 16;

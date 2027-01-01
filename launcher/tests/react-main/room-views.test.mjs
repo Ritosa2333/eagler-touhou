@@ -981,6 +981,10 @@ test('the room opens a restart vote, submits consent, and launches the authorize
     onVote: (accept, id) => f.service.requestRestart(accept, 1, id)};
   const overlay = await mount(owners.RoomRestartVote, options);
   await act(() => [...overlay.container.querySelectorAll('button')].find(button => button.textContent === 'Agree').click());
+  const check = f.preparations.at(-1);
+  assert.equal(check.context.checkingRestart, true, 'even an unversioned reload must check local resources');
+  assert.equal(f.socket.sent.some(message => message.type === 'restart-vote'), false);
+  await act(() => check.resolve());
   assert.deepEqual(f.socket.sent.at(-1), {type: 'restart-vote', serial: 1, id: vote.id, accept: true});
   const rejected = {...vote, status: 'rejected', remainingMs: 5000};
   await send({type: 'state', room: {...running, restartVote: rejected}});

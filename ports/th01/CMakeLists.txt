@@ -13,10 +13,12 @@ if(NOT TARGET th01_core)
     # Keep the installed Web core as the sole source. Do not check the
     # translated program or the wasm2c runtime into the port.
     file(SHA256 "${core}" digest)
-    if(NOT digest STREQUAL "a5df82383a05f02f19d33a61b34a2f1510c1665bde26e2660feb0205f93e9fbe")
+    set(audit "${CMAKE_CURRENT_SOURCE_DIR}/web/replay/native-state.js")
+    file(STRINGS "${audit}" audited_core REGEX "^export const AUDITED_CORE=")
+    if(NOT audited_core MATCHES "='${digest}'")
         message(FATAL_ERROR "Review TH01 game.wasm layout and stock offsets before updating the native core")
     endif()
-    set_property(DIRECTORY APPEND PROPERTY CMAKE_CONFIGURE_DEPENDS "${core}")
+    set_property(DIRECTORY APPEND PROPERTY CMAKE_CONFIGURE_DEPENDS "${core}" "${audit}")
     eagler_add_wasm_core(th01_core th01 "${core}" game)
     target_sources(th01_core PRIVATE src/Core.cpp src/Presentation.cpp src/Session.cpp)
     target_include_directories(th01_core PUBLIC src)
@@ -43,6 +45,19 @@ if(TH01_MULTIPLAYER)
     target_compile_definitions(${executable} PRIVATE TH_ENABLE_MULTIPLAYER_GAMEPLAY=1)
     include("../../common/families/pc98/room/Room.cmake")
     eagler_pc98_room(${executable} th01mp)
+else()
+    include("../../common/families/pc98/sdl/Replay.cmake")
+    find_program(EAGLER_NODE_EXECUTABLE NAMES node node.exe REQUIRED NO_CMAKE_FIND_ROOT_PATH)
+    set(profile "${CMAKE_CURRENT_BINARY_DIR}/SoloReplayProfile.hpp")
+    add_custom_command(OUTPUT "${profile}"
+        COMMAND "${EAGLER_NODE_EXECUTABLE}" "${CMAKE_CURRENT_SOURCE_DIR}/scripts/replay-profile.mjs"
+            "${profile}" "${profile}.d"
+        DEPENDS scripts/replay-profile.mjs web/replay/replica.js web/replay/sha256.js
+        DEPFILE "${profile}.d" VERBATIM)
+    add_library(th01_solo_replay STATIC src/SoloReplay.cpp "${profile}")
+    set_property(TARGET th01_solo_replay PROPERTY POSITION_INDEPENDENT_CODE ON)
+    target_link_libraries(th01_solo_replay PUBLIC th01_core PRIVATE eagler_pc98_replay)
+    target_link_libraries(${executable} PRIVATE th01_solo_replay)
 endif()
 eagler_install_pc98_host(${executable} "${TH01_MULTIPLAYER}")
 

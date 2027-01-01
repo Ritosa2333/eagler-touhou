@@ -198,9 +198,7 @@ export async function installPublishedPackage(game, {
   return { ...published, ...installed };
 }
 
-export async function repairInstalledPackage({generation, installation}, {
-  getPublication, fetchImpl = globalThis.fetch, signal, onProgress, onTotals, allowRemoteFile = () => true,
-}) {
+function requiredInstalledFiles(generation) {
   const {descriptor} = generation;
   const required = new Set(descriptor.base.files);
   if (descriptor.game === "th128") {
@@ -210,6 +208,18 @@ export async function repairInstalledPackage({generation, installation}, {
     const mounted = languages.filter(entry => generation.files[entry.file]?.objectId);
     for (const entry of mounted.length ? mounted : languages.slice(0, 1)) required.add(entry.file);
   }
+  return required;
+}
+
+export async function verifyRequiredPackageFiles(generation, signal) {
+  return (await damagedInstalledFileIds(generation, requiredInstalledFiles(generation), signal)).size === 0;
+}
+
+export async function repairInstalledPackage({generation, installation}, {
+  getPublication, fetchImpl = globalThis.fetch, signal, onProgress, onTotals, allowRemoteFile = () => true,
+}) {
+  const {descriptor} = generation;
+  const required = requiredInstalledFiles(generation);
   const ids = unique([...required, ...Object.keys(generation.files)
     .filter(id => generation.files[id]?.objectId)]);
   const damaged = await damagedInstalledFileIds(generation, ids, signal);

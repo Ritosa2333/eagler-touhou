@@ -1,6 +1,9 @@
 import {test} from 'node:test';
 import assert from 'node:assert/strict';
-import {globSync, readFileSync} from 'node:fs';
+import {globSync, mkdirSync, mkdtempSync, readFileSync, rmSync, writeFileSync} from 'node:fs';
+import {tmpdir} from 'node:os';
+import {dirname, join} from 'node:path';
+import {execFileSync} from 'node:child_process';
 import {nativeLaunchProfiles} from '../../../common/contracts/native-launch.mjs';
 import {PRODUCT_GAMES} from '../../../common/contracts/product-catalog.mjs';
 
@@ -33,6 +36,70 @@ test('native launch profiles have one owner per mode and match the selected rele
     for (const key of ['nativeLaunch', 'desktopLaunch'])
       assert.deepEqual(settings[key], profiles[key], id + ' ' + key);
   }
+});
+
+function launchCheckout(t) {
+  const directory = mkdtempSync(join(tmpdir(), 'native-launch-'));
+  t.after(() => rmSync(directory, {recursive:true, force:true}));
+  function write(path, value) {
+    const file = join(directory, path);
+    mkdirSync(dirname(file), {recursive:true});
+    writeFileSync(file, typeof value === 'string' ? value : JSON.stringify(value));
+  }
+  const tool = 'native/tools/generate-catalog.mjs';
+  const catalog = 'native/assets/game_catalog.json';
+  const android = 'common/android/assets/android-runtimes.json';
+  for (const path of [tool, 'common/contracts/product-catalog.mjs', 'common/contracts/native-launch.mjs'])
+    write(path, read(path));
+  const run = flag => execFileSync(process.execPath, [tool, flag], {cwd:directory, windowsHide:true, stdio:'pipe'});
+  const result = path => JSON.parse(readFileSync(join(directory, path), 'utf8'));
+  return {write, run, result, catalog, android};
+}
+
+test('desktop launch refresh needs only native contracts and the selected release', t => {
+  const {write, run, result, catalog, android} = launchCheckout(t);
+  const games = JSON.parse(read(catalog));
+  const selected = games.find(game => game.id === 'th11');
+  assert.equal(selected.multiplayer, true);
+  const source = structuredClone(games);
+  const row = source.find(game => game.id === selected.id);
+  delete row.settings.nativeLaunch;
+  row.settings.desktopLaunch = {single:{target:'obsolete'}};
+  const manifest = JSON.parse(read(android));
+  const partial = structuredClone(manifest);
+  delete partial.runtimes.th11;
+  delete partial.runtimes.th11mp;
+  for (const registration of [undefined, partial, manifest]) {
+    if (registration) write(android, registration);
+    write(catalog, source);
+    run('--refresh-launch');
+    assert.deepEqual(result(catalog), games);
+    if (registration) assert.deepEqual(result(android), registration);
+  }
+  row.multiplayer = false;
+  write(catalog, [row]);
+  run('--refresh-launch');
+  const [offline] = result(catalog);
+  assert.deepEqual(offline.settings.nativeLaunch, {single:selected.settings.nativeLaunch.single});
+  assert.equal(offline.settings.desktopLaunch, undefined);
+});
+
+test('Android projects launch capabilities onto its registered libraries only', t => {
+  const {write, run, result, android} = launchCheckout(t);
+  for (const partial of [false, true]) {
+    const manifest = JSON.parse(read(android));
+    if (partial) delete manifest.runtimes.th11mp;
+    const input = structuredClone(manifest);
+    for (const runtime of Object.values(input.runtimes)) delete runtime.launch;
+    write(android, input);
+    run('--refresh-android');
+    assert.deepEqual(result(android), manifest);
+  }
+  const invalid = JSON.parse(read(android));
+  invalid.runtimes.th11.target = 'th11-mp';
+  write(android, invalid);
+  assert.throws(() => run('--refresh-android'), /Invalid Android program/);
+  assert.deepEqual(result(android), invalid);
 });
 
 test('both PC-98 disk modes use the same launch capabilities on Android and desktop', () => {

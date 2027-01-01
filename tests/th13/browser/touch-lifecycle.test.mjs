@@ -92,7 +92,18 @@ test('standalone mobile controls preserve fire across cancellation and input edg
       press('fire'); press('pause'); press('bomb'); press('trance'); press('retry');
       const canvas = document.querySelector('canvas');
       pointer(canvas, 'pointerdown', 7); pointer(canvas, 'pointermove', 7); pointer(canvas, 'pointerup', 7);
-      return {initial, afterBlur, lastControls, off, offAfterBlur, calls};
+      const offset = calls.length;
+      pointer(button('focus'), 'pointerdown', 8);
+      pointer(canvas, 'pointerdown', 9);
+      pointer(canvas, 'pointerdown', 10);
+      pointer(canvas, 'pointercancel', 10);
+      pointer(canvas, 'lostpointercapture', 10);
+      pointer(canvas, 'pointermove', 9);
+      pointer(canvas, 'lostpointercapture', 9);
+      const focus = button('focus').getAttribute('aria-pressed');
+      pointer(button('focus'), 'pointerup', 8);
+      const interrupted = calls.splice(offset);
+      return {initial, afterBlur, lastControls, off, offAfterBlur, calls, focus, interrupted};
     });
     assert.equal(result.initial, 'true');
     assert.equal(result.afterBlur, 'true');
@@ -104,6 +115,10 @@ test('standalone mobile controls preserve fire across cancellation and input edg
     assert.ok(result.calls.some(c => c[0] === '_th13_touch_controls' && c[4] === 1));
     assert.ok(result.calls.some(c => c[0] === '_th13_touch_controls' && c[5] === 1));
     assert.deepEqual(result.calls.filter(c => c[0] === '_th13_touch').map(c => c[1]), [0, 1, 2]);
+    assert.equal(result.focus, 'true', 'cancelling a drag must keep the held focus button');
+    assert.equal(result.interrupted.some(c => c[0] === '_th13_touch_cancel'), false);
+    assert.deepEqual(result.interrupted.filter(c => c[0] === '_th13_touch').map(c => c.slice(1, 3)),
+      [[0, 9], [0, 10], [3, 10], [1, 9], [3, 9]]);
   } finally {
     await browser?.close();
     await new Promise(done => server.close(done));

@@ -1,4 +1,7 @@
 #pragma once
+#ifdef __EMSCRIPTEN__
+#include <eagler/presentation/WebCallbackPresentation.hpp>
+#endif
 
 #include <eagler/presentation/SdlFrameClock.hpp>
 #include <SDL3/SDL_video.h>
@@ -42,6 +45,9 @@ struct GameWindow
     i64 frequency;
     f64 accumulator = 0.0;
     bool usesRelativePath;
+#ifdef __EMSCRIPTEN__
+    eagler::presentation::WebCallbackPresentation webPresentation;
+#endif
 };
 
 extern GameWindow g_GameWindow;

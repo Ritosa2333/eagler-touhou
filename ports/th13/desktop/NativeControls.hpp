@@ -61,6 +61,10 @@ public:
 
     bool handle(const SDL_Event& event, eagler::touch::Pointer pointer) {
         if (!eagler::input::IsGameWindowEvent(event)) return true;
+        if (event.type == SDL_EVENT_FINGER_CANCELED) {
+            if (const int id = eagler::touch::CancelFinger(event.tfinger)) pointer(3, id, 0, 0);
+            return true;
+        }
         if (eagler::input::CancelsPointerInput(event)) clear();
         eagler::input::Gamepads().Handle(event);
         if (eagler::touch::ProcessEvent(event, pointer)) return true;

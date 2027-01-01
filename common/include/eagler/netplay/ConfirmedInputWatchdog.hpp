@@ -73,8 +73,10 @@ public:
             const auto confirmed = core.ConfirmedThrough(peer);
             // A replacement route may temporarily close an already open
             // gate. Do not arm an unstarted game or reset an existing wait.
+            // Buffered inputs suppress the prompt only while the stage
+            // driver can use them. Route replacement can block capture too.
             if ((!expectsInput && !(recovering && clock.Armed())) ||
-                (next != INVALID_FRAME && confirmed != INVALID_FRAME && confirmed >= next))
+                (!recovering && next != INVALID_FRAME && confirmed != INVALID_FRAME && confirmed >= next))
                 clock.Disarm();
             else if (clock.Observe(confirmed, nowMs, timeoutMs))
                 waiting = true;

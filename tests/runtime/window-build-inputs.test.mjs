@@ -27,6 +27,7 @@ test('game builds track window input and the overlay headers used by each entry'
   const hash=path=>createHash('sha256').update(readFileSync(new URL(path,cwd))).digest('hex');
   for(const [script,overlay,...args] of [
     ['ports/th08/portable/build.mjs',false],
+    ['ports/th08-mp/portable/build.mjs',false],
     ['tests/th09/web/build-presentation.mjs',false],
     ['ports/th09/web/scripts/build-sdl.mjs',true],
     ['ports/th10/portable/build.mjs',false],
@@ -37,6 +38,13 @@ test('game builds track window input and the overlay headers used by each entry'
     const {inputs}=JSON.parse(execFileSync(process.execPath,[script,...args,'--print-inputs'],
       {cwd,env,encoding:'utf8',maxBuffer:4*1024*1024}));
     const command=[script,...args].join(' ');
+    if (script.startsWith('ports/th08')) {
+      for (const name of ['presentation/Extrapolation.hpp','presentation/SdlGameViewport.hpp','replay/Workspace.hpp','text/Cp932Table.hpp']) {
+        const header='common/include/eagler/'+name;
+        assert.equal(inputs['../../'+header]?.sha256,hash(header),command+' '+name);
+      }
+      assert.ok(!Object.keys(inputs).some(name=>name.includes('/eagler/netplay/')),command);
+    }
     const windowInput='common/include/eagler/input/SdlWindowInput.hpp';
     assert.equal(inputs['../../'+windowInput]?.sha256,hash(windowInput),command+' '+windowInput);
     for(const header of ['ImGuiHost.hpp','SdlWindowContext.hpp']){

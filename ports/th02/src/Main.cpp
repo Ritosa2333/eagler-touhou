@@ -9,6 +9,9 @@
 
 int main(int argc, char** argv) {
     eagler::pc98::Options options;
+#ifndef TH_ENABLE_MULTIPLAYER_GAMEPLAY
+    options.allowReplay = true;
+#endif
 #ifdef EAGLER_PC98_ROOM
     options.allowRoom=true;
     if (argc==2 && std::string_view(argv[1])=="--room-generation")
@@ -16,7 +19,8 @@ int main(int argc, char** argv) {
 #endif
     if (!eagler::pc98::ParseOptions(options, argc, argv)) {
         std::fprintf(stderr, "th02 --content DIRECTORY_OR_DATA [--archive FILE] [--save DIRECTORY] [--fonts DIRECTORY] "
-                             "[--language ja|en|zh-CN|zh-TW] [--no-music] [--no-vsync] [--fullscreen] [--always-hitbox]\n");
+                             "[--language ja|en|zh-CN|zh-TW] [--no-music] [--no-vsync] [--fullscreen] [--always-hitbox]%s\n",
+                     options.allowReplay ? " [--replay FILE]" : "");
         return 2;
     }
 #ifdef EAGLER_PC98_ROOM

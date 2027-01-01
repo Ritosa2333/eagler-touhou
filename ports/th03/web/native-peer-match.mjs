@@ -41,7 +41,7 @@ export function createPeerMatch({module,engine,seat,launch,sample,onConfirmedInp
         },
         step(frame,values,speculative,replaying){
             const {native,menu}=input.prepare(values,frame);
-            let commands=new Uint8Array(0);
+            let commands; // An empty command list still advances the native mixer.
             if(native){
                 engine._th03_classic_speculative(+speculative,+replaying);
                 let status;

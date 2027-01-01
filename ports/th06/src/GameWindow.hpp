@@ -1,4 +1,7 @@
 #pragma once
+#ifdef __EMSCRIPTEN__
+#include <eagler/presentation/WebCallbackPresentation.hpp>
+#endif
 
 #include <SDL3/SDL.h>
 
@@ -72,6 +75,9 @@ struct GameWindow
     u32 renderBackendIndex;
     u64 lastPerformanceCounter;
     f64 accumulator;
+#ifdef __EMSCRIPTEN__
+    eagler::presentation::WebCallbackPresentation webPresentation;
+#endif
 };
 
 extern GameWindow g_GameWindow;

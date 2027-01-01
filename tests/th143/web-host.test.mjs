@@ -199,6 +199,66 @@ const checks = {
     assert.deepEqual(moves, [10, 10, 20, 30, 30].map(x => [x, 0, 0]));
   },
 
+  async 'touch-cancel-ownership'({launch, command, tick, runtime, held}) {
+    const pressed = [];
+    runtime._boot_step = bits => pressed.push(bits);
+    const controls = {focusEnabled: true, bombSerial: 0, escapeSerial: 0};
+    await launch();
+    await command('keyboard', {code: 'KeyZ', down: true});
+    await command('touch-controls', controls);
+    tick();
+    await command('keyboard', {code: 'ArrowLeft', down: true});
+    await command('keyboard', {code: 'ArrowLeft', down: false});
+    const changed = {...controls, bombSerial: 1, escapeSerial: 1};
+    await command('touch-controls', changed);
+    await command('touch-cancel');
+    tick();
+    await command('touch-controls', changed);
+    tick();
+    await command('touch-controls', {...changed, bombSerial: 2});
+    tick();
+    await command('keyboard-clear');
+    tick();
+    assert.deepEqual(held, [4 | 64, 4, 4 | 64, 4 | 64 | 128, 0]);
+    assert.deepEqual(pressed, [4, 16, 0, 8, 0]);
+  },
+
+  async 'touch-cancel-contact'({command, touch, tick, held, moves}) {
+    await command('configure', {music: 'none', options: {touchEnabled: true, touchFocusMode: 'two-finger'}});
+    await command('launch');
+    tick();
+    await touch('down', 200);
+    await command('direct-touch', {type: 'down', id: -6, x: .7, y: .5});
+    tick();
+    assert.equal(held.at(-1), 64);
+    await command('direct-touch', {type: 'move', id: 5, x: 210 / 640, y: .5});
+    await command('touch-cancel', {id: -6});
+    tick();
+    assert.equal(held.at(-1), 0);
+    await command('touch-cancel', {id: -6});
+    await command('direct-touch', {type: 'down', id: -7, x: .7, y: .5});
+    await command('direct-touch', {type: 'cancel', id: -7, x: .7, y: .5});
+    await touch('move', 220);
+    await command('touch-cancel', {id: 5});
+    await touch('move', 230);
+    assert.deepEqual(moves, [[15, 0, 0], [15, 0, 0]]);
+  },
+
+  async 'touch-cancel-taps'({command, touch, tick, held}) {
+    performance.now = () => 1000;
+    await command('configure', {music: 'none', options: {touchEnabled: true, doubleTapBombEnabled: true}});
+    await command('launch');
+    tick();
+    const tap = async () => {await touch('down', 200); await touch('up', 200);};
+    await tap();
+    await touch('down', 200);
+    await command('touch-cancel');
+    await tap();
+    assert.equal(held.at(-1), 0);
+    await tap();
+    assert.equal(held.at(-1), 128);
+  },
+
   async 'held-touch-continuity'({launch, touch, moves, stageUI, command}) {
     await launch();
     await touch('down', 200);

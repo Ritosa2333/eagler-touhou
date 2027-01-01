@@ -8,6 +8,7 @@
 #include "FrameClock.hpp"
 #include "RuntimeOptions.hpp"
 #include <SDL3/SDL.h>
+#include <eagler/presentation/SdlWindowSwap.hpp>
 #ifndef __EMSCRIPTEN__
 #include <eagler/input/BrowserGamepad.hpp>
 #include <eagler/input/LauncherGamepad.hpp>
@@ -384,7 +385,7 @@ extern "C" SDL_AppResult SDL_AppIterate(void* state){
         eagler::touch::Render(app.window);
         if(!eagler::touch::Healthy())return failure("Touch overlay failed");
 #endif
-        const bool submitted_frame=SDL_GL_SwapWindow(app.window);
+        const bool submitted_frame=eagler::presentation::SwapSdlWindow(app.window);
 #if defined(EAGLER_NATIVE_TOUCH) && defined(__ANDROID__)
         app.display_timing.AfterSwap(submitted_frame);
 #endif

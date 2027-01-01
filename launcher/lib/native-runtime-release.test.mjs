@@ -75,6 +75,7 @@ test('native release selection and immutable group preparation', async t => {
   const {packages, receipt} = await installedFixtures(root);
   const recipe = {product:'th11mp', sources:{fixture:{revision:'contract-only'}}, packages};
   const output = join(root, 'output');
+  await writeFile(join(packages[0].root, 'bin', 'local.dat'), 'unselected input');
   const prepared = await packageNativeRuntimes(recipe, output);
   assert.equal(prepared.length, 2);
   assert.equal(prepared[0].generation, prepared[1].generation);
@@ -97,6 +98,18 @@ test('native release selection and immutable group preparation', async t => {
   await assert.rejects(packageNativeRuntimes({...recipe, packages:[{...packages[0], target:'windows-arm64'}]}, output), /build receipt does not match/);
   await assert.rejects(packageNativeRuntimes({...recipe, packages:[{...packages[0], files:['../outside']}]}, output), /Invalid installed native Runtime path/);
   await assert.rejects(packageNativeRuntimes(recipe, packages[0].root), /overlaps an input/);
+
+  const extra = join(windows.root, 'bin', 'local.dat');
+  await writeFile(extra, 'unselected output');
+  await assert.rejects(prepareNativeRuntime(windows.root, {product:'th11mp', target:'windows-x64'}), /Unexpected release file/);
+  await assert.rejects(packageNativeRuntimes(recipe, output), /Unexpected release file/);
+  await rm(extra);
+  const sibling = join(dirname(windows.root), 'other-product');
+  await mkdir(sibling);
+  await writeFile(join(sibling, 'native-runtime.json'), 'another product');
+  await assert.rejects(packageNativeRuntimes(recipe, output), /Unexpected native Runtime group entry/);
+  await rm(sibling, {recursive:true});
+  assert.deepEqual(await packageNativeRuntimes(recipe, output), prepared);
 
   const dependency = join(windows.root, 'bin', 'libstdc++-fixture.txt');
   const original = await readFile(dependency), changed = Buffer.from(original);

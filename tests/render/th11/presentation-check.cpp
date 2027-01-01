@@ -27,6 +27,11 @@ int main(){
     AnmVm spawned_copy=spawned;
     assert(!presentation::present(spawned_copy,spawned));
     assert(spawned_copy.position.x==100.f&&spawned_copy.position.y==60.f);
+    // The same lifecycle guard applies to prediction and attached visuals.
+    high_refresh::begin(1.5f,true,true,true);
+    Vec3 attached_spawn{};
+    assert(!presentation::present(spawned_copy,spawned));
+    assert(!presentation::present_position(spawned,attached_spawn));
     // The next tick interpolates normally between authored positions.
     presentation::begin_tick();presentation::capture(spawned);
     spawned.position={104,64,0};spawned.timer.current=12;
@@ -68,7 +73,7 @@ int main(){
     assert(presentation::present(horizon,vm));assert(std::fabs(horizon.position.x-18.f)<1e-4f);
     high_refresh::begin(1.5f,true,true,false);AnmVm frozen=vm;
     assert(presentation::present(frozen,vm));assert(frozen.position.x==vm.position.x);
-    // A teleport beyond the 128 px gate snaps.
+    // A teleport snaps to the current endpoint.
     high_refresh::begin(.5f,true,true,true);AnmVm jumped=vm;jumped.position={400,400,0};AnmVm jumped_copy=jumped;
     presentation::present(jumped_copy,jumped); // teleport must not blend from 14
     assert(jumped_copy.position.x==400.f&&jumped_copy.position.y==400.f);
@@ -83,13 +88,30 @@ int main(){
     high_refresh::begin(.5f,true,true,true);AnmVm scale_copy=scale_vm;
     assert(presentation::present(scale_copy,scale_vm));
     assert(scale_copy.scale.x==-1.f);
+    // A half-tick display phase predicts continuous movement. Larger jumps
+    // keep both the sprite and its attachment at the authoritative endpoint.
+    const auto check_step=[](float step,float expected){
+        presentation::begin_tick();AnmVm actor;setup(actor);
+        actor.position={};presentation::capture(actor);actor.position.x=step;
+        high_refresh::begin(1.5f,true,true,true);
+        AnmVm shown=actor;Vec3 anchor{};
+        assert(presentation::present(shown,actor));
+        assert(presentation::present_position(actor,anchor));
+        assert(shown.position.x==expected&&anchor.x==expected&&actor.position.x==step);
+    };
+    check_step(63.f,94.5f);
+    check_step(64.f,64.f);
+    check_step(96.f,96.f);
+    const float world_limit=high_refresh::position_limit;
     // A scene owner can lower the continuous-position limit so authored world
     // rebases snap instead of blending.
     presentation::begin_tick();AnmVm scene;setup(scene);presentation::capture(scene);scene.position={70,20,0};
     high_refresh::begin(.5f,true,true,true);high_refresh::position_limit=32.f;AnmVm scene_copy=scene;
     presentation::present(scene_copy,scene);
     assert(scene_copy.position.x==70.f);
-    high_refresh::position_limit=128.f;
+    check_step(31.f,46.5f);
+    check_step(32.f,32.f);
+    high_refresh::position_limit=world_limit;
     // Owner rebase: position and script offset jump in opposite directions but
     // the composed draw position stays continuous. The composed value must be
     // interpolated instead of snapping the object.

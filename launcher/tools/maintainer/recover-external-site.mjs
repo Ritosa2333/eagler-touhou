@@ -6,9 +6,10 @@ import { basename, dirname, isAbsolute, relative, resolve } from "node:path";
 import { fileURLToPath } from "node:url";
 import { isDeepStrictEqual } from "node:util";
 
+import { productRequiresImport } from "../../lib/contracts/product-catalog.mjs";
 import { validateSiteManifest } from "../../lib/contracts/site-manifest.mjs";
 import { RESOURCE_MODE_EXTERNAL, RESOURCE_MODE_HOSTED } from "../../lib/contracts/resource-mode.mjs";
-import { normalizeProductSelection } from "../../lib/product-selection.mjs";
+import { normalizeProductSelection, selectExternalGameFeatures } from "../../lib/product-selection.mjs";
 import { verifyReleaseManifest } from "../../lib/release-manifest.mjs";
 import { verifyRuntimeRelease } from "../../lib/runtime-release.mjs";
 import { run } from "../../host/lib/process.mjs";
@@ -129,10 +130,7 @@ try {
   await writeFile(featureConfig, `${JSON.stringify({
     schema: "eagler-touhou/server-features/1",
     resourceMode: RESOURCE_MODE_EXTERNAL,
-    games: Object.fromEntries(games.map(game => [game, {
-      languages: (sourceManifest.games[game].languageOptions || []).map(language => language.id).filter(Boolean),
-      thprac: !!sourceManifest.games[game].features?.thprac,
-    }])),
+    games: selectExternalGameFeatures(sourceManifest.games, games),
     ...(relay ? { netplayRelay: relay } : {}),
     ...(sourceManifest.shared.gameDataFallback ? { gameDataFallback: sourceManifest.shared.gameDataFallback } : {}),
   }, null, 2)}\n`);
@@ -173,6 +171,7 @@ try {
         throw new Error(`${game}: External Runtime version does not match retained language-pack generation`);
       }
     }
+    if (productRequiresImport(game)) continue;
     const descriptorName = sourceEntry.package?.descriptor;
     if (!descriptorName) throw new Error(`${game}: Hosted source is missing Package Descriptor metadata`);
     const [sourceDescriptor, candidateDescriptor] = await Promise.all([

@@ -9,7 +9,8 @@ import {useSurfaceNavigation} from '../../navigation/surface-navigation';
 import {useSurfaceLayerState} from '../../navigation/surface-layer';
 import {groupReplayFolders} from '../../models/replays';
 import {isTh09ReplayDirectory} from '../../../src/launcher/th09-replay-match.mts';
-import {isReplayImportFileName} from '../../../src/launcher/replay-files.mts';
+import {replayFilePolicy} from '../../../src/launcher/replay-storage-policy.mts';
+import {isReplayImportFileName, supportsReplayViewer} from '../../../src/launcher/replay-files.mts';
 import {th09CharacterLoadout} from '../../../src/launcher/th09-room-stats.mjs';
 import {FullscreenIcons} from './utility-icons';
 import {MainSelect} from '../launcher/MainSelect';
@@ -44,7 +45,9 @@ export function ReplayWorkspace({session, products = []}: {session: BrowserSessi
   const files = useSyncExternalStore(model.subscribe, model.getSnapshot, model.getSnapshot);
   const open = navigation.infoDialogOpen('replayDialog') && files.open;
   const game = files.productId ? gameIdForProduct(files.productId) : 'th09', versus = game === 'th09';
-  const fileOnly = game === 'hsob';
+  const hsob = game === 'hsob';
+  const fileOnly = files.productId !== null && !supportsReplayViewer(files.productId);
+  const canMove = files.productId !== null && replayFilePolicy(files.productId).folders;
   const title = PRODUCT_GAMES[game].title;
   const multiplayer = files.productId !== null && isMultiplayerProductId(files.productId);
   const choices = useMemo(() => products.filter(product => isMultiplayerProductId(product) === multiplayer), [products, multiplayer]);
@@ -81,7 +84,7 @@ export function ReplayWorkspace({session, products = []}: {session: BrowserSessi
   }
   const importFile = async (file: File) => {
     setError('');
-    if (!isReplayImportFileName(file.name, files.productId ?? undefined)) throw Error(t(fileOnly ? 'replay.hsobImport' : 'file.chooseReplay'));
+    if (!isReplayImportFileName(file.name, files.productId ?? undefined)) throw Error(t(hsob ? 'replay.hsobImport' : 'file.chooseReplay'));
     await session.importFile('replay', file, files.productId!);
   };
   async function close() {
@@ -126,7 +129,7 @@ export function ReplayWorkspace({session, products = []}: {session: BrowserSessi
     </section>
     </div>, stage)}
     {archive ? <CompetitionReplayArchive key={(archive.game??'th09')+archive.username} current={archive} watch={session.accessMatchReplay} assetUrl={assetUrl}/> :
-    <aside className="replay-file-browser" data-file-only={fileOnly || undefined} aria-label={t('replay.ui.files')} onDragOver={event => {if (!busy && event.dataTransfer.types.includes('Files')) event.preventDefault();}} onDrop={event => {event.preventDefault(); if (busy || files.phase !== 'ready') return; const list = [...event.dataTransfer.files]; if (list.length !== 1) {report(Error('请每次导入一个文件')); return;} void importFile(list[0]).catch(report);}}>
+    <aside className="replay-file-browser" data-file-only={fileOnly || undefined} aria-label={t('replay.ui.files')} onDragOver={event => {if (!busy && event.dataTransfer.types.includes('Files')) event.preventDefault();}} onDrop={event => {event.preventDefault(); if (busy || files.phase !== 'ready') return; const list = [...event.dataTransfer.files]; if (list.length !== 1) {report(Error(t('replay.ui.oneAtATime'))); return;} void importFile(list[0]).catch(report);}}>
       <header><h2>{t('replay.ui.heading')}</h2><UiButton type="button" className="replay-button" disabled={busy || files.phase !== 'ready'} onClick={() => {setBusy(true); setError(''); void session.chooseReplayFile(files.productId!).catch(report).finally(() => setBusy(false));}}>{icon('replay-upload-simple')}<span>{t('replay.ui.import')}</span></UiButton></header>
       <nav className="replay-breadcrumb" aria-label={t('replay.ui.location')}>{icon('replay-folder')}<UiButton variant="quiet" size="sm" type="button" onClick={() => {if (folder) setFolder(null); else setMoving(null);}}>{t('replay.ui.all')}</UiButton>{folder && <span title={folder.slice(7)}>/ {folder.slice(7)}</span>}</nav>
       {moving && <form className="replay-workspace-move" onSubmit={event => {event.preventDefault();setBusy(true); void model.move(moving, destination === 'new' ? `replay/${newFolder.trim()}` : destination).then(ok => {if (ok) setMoving(null);}).finally(() => setBusy(false));}}>
@@ -144,10 +147,8 @@ export function ReplayWorkspace({session, products = []}: {session: BrowserSessi
             actions={[
               {label: t('replay.ui.download'), run: () => {void model.download(row.path);}},
               ...(files.productId === 'th14' ? [{label: t('replay.th14BeamCopy'), run: () => {setBusy(true); void model.downloadBeamCompatibilityCopy(row.path).finally(() => setBusy(false));}}] : []),
-              ...(!fileOnly ? [
-                {label: t('replay.ui.move'), run: () => {setMoving(row.path); setDestination('replay'); setNewFolder('');}},
-                {label: t('replay.ui.rename'), run: () => {void model.rename(row.path);}},
-              ] : []),
+              ...(canMove ? [{label: t('replay.ui.move'), run: () => {setMoving(row.path); setDestination('replay'); setNewFolder('');}}] : []),
+              ...(!fileOnly ? [{label: t('replay.ui.rename'), run: () => {void model.rename(row.path);}}] : []),
               {label: t('replay.ui.delete'), destructive: true, run: () => {void model.remove(row.path);}},
             ]}>
             {!versus && expanded === row.path && <section className="replay-stage-list" aria-label={t('replay.ui.details',{name:row.name})}>
@@ -163,7 +164,7 @@ export function ReplayWorkspace({session, products = []}: {session: BrowserSessi
         </>}
       </div>
       {fileOnly && error && <p className="replay-workspace-error" role="alert">{errorText(error,t)}</p>}
-      {fileOnly && <footer>{t('replay.hsobPlayback')}</footer>}
+      {hsob && <footer>{t('replay.hsobPlayback')}</footer>}
       <footer>{t('replay.ui.count',{count:files.rows.length})}</footer>
     </aside>}
   </>;

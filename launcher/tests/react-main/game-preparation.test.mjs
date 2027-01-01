@@ -38,6 +38,7 @@ before(async () => {
     export {readManagedRuntimeData, readManagedRuntimeResource} from './src/launcher/runtime-preparation.mts';
     export {validateSiteManifest} from './src/contracts/site-manifest.mts';
     export {PRODUCT_GAMES} from './src/contracts/product-catalog.mts';
+    export {PRODUCT_CONTENT} from './lib/content-definition.mjs';
     export {oggStartup} from './app/services/game-music-selection.ts';
     export {translate} from './app/i18n.tsx';
   `}, outfile, bundle: true, platform: 'node', format: 'esm', packages: 'external', logLevel: 'silent',
@@ -214,6 +215,65 @@ for(const failure of ['network','still-incompatible'])test(`incompatible DATA ca
  }}});
  await assert.rejects(()=>f.acquisition.acquire({productId:'th06',music:'none',language:'ja'}),error=>error.gameDataAcquisition===true);
 });
+for (const phase of ['migration', 'first install', 'confirmed update', 'background update']) {
+  test(`incompatible publication is rejected before committing a ${phase}`, async () => {
+    const old = phase === 'first install' ? null : generation();
+    const next = generation({revision: 'new', id: 'new'});
+    if (old) old.descriptor.runtimeRequirement.dataLayout = phase === 'migration'
+      ? 'sha256-' + 'c'.repeat(64) : host().games.th06.gameData.layout;
+    next.descriptor.runtimeRequirement.dataLayout = 'sha256-' + 'd'.repeat(64);
+    const f = acquisitionFixture({current: old, source: 'remote', hostValue: host(), catalogValue: catalog('new'), dependencies: {
+      installPublished: async (_game, options) => {
+        options.validatePublication?.(next.descriptor);
+        f.setCurrent(next);
+        return {generation: next};
+      },
+    }});
+    const request = {productId: 'th06', music: 'none', language: 'ja'};
+    const attempt = phase === 'background update'
+      ? f.acquisition.startBackgroundUpdate({generation: old, installation: {source: 'remote'}}, request)
+      : f.acquisition.acquire({...request, updateBeforePrepare: true, decideUpdate: async () => 'confirm'});
+    await assert.rejects(attempt, error => error.gameDataAcquisition === true);
+    assert.equal(f.current, old);
+    assert.equal(f.calls.includes('refresh:th06'), false);
+  });
+}
+
+for (const compatible of [true, false]) test(`a legacy publication is checked against its converted layout: ${compatible}`, async () => {
+  const old = generation(), next = generation({id: 'legacy', revision: 'new'});
+  const required = compatible ? api.PRODUCT_CONTENT.th06.dataLayout : host().games.th06.gameData.layout;
+  const site = host({gameData: {...host().games.th06.gameData, layout: required}});
+  old.descriptor.runtimeRequirement.dataLayout = required;
+  next.descriptor.runtimeRequirement.dataLayout = host({}, true).games.th06.gameData.layout;
+  const f = acquisitionFixture({current: old, hostValue: site, catalogValue: catalog('new'), dependencies: {
+    installPublished: async (_game, options) => {
+      options.validatePublication?.(next.descriptor);
+      f.setCurrent(next);
+      return {generation: next};
+    },
+  }});
+  const attempt = f.acquisition.startBackgroundUpdate({generation: old}, {productId: 'th06', language: 'ja'});
+  if (compatible) await attempt;
+  else await assert.rejects(attempt, error => error.gameDataAcquisition === true);
+  assert.equal(f.current, compatible ? next : old);
+});
+
+test('an incompatible cached preload stays intact while acquiring a compatible replacement', async () => {
+  const old = generation(), next = generation({id: 'next', revision: 'new'});
+  old.descriptor.runtimeRequirement.dataLayout = host({}, true).games.th06.gameData.layout;
+  next.descriptor.runtimeRequirement.dataLayout = host().games.th06.gameData.layout;
+  const f = acquisitionFixture({current: old, hostValue: host(), catalogValue: catalog('new'), dependencies: {
+    installPublished: async (_game, options) => {
+      assert.equal(f.current, old);
+      options.validatePublication(next.descriptor);
+      f.setCurrent(next);
+      return {generation: next};
+    },
+  }});
+  const result = await f.acquisition.acquire({productId: 'th06', music: 'none', language: 'ja'});
+  assert.equal(result.generation, next);
+});
+
 test('an older revision with the same layout still launches from cache without a foreground update',async()=>{
  const old=generation();old.descriptor.runtimeRequirement.dataLayout=host().games.th06.gameData.layout;
  const f=acquisitionFixture({current:old,hostValue:host(),catalogValue:catalog('new')});
@@ -668,6 +728,24 @@ test('main 6263: file-only reaches native ready without configure, MIDI, languag
   assert.equal(r.outbound.some(message => message.command === 'launch'), false);
 });
 
+test('a late cancel refreshes committed raw DATA instead of reporting a rollback', async () => {
+  const controller = new AbortController(), game = 'th08';
+  const gameData = {...host().games.th06.gameData, path: 'th08.dat'};
+  const file = Object.assign(new Blob([bytes]), {name: gameData.path});
+  let forwarded, committed;
+  const f = acquisitionFixture({hostValue: {games: {[game]: {gameData}}}, dependencies: {
+    installAcquired: async ({descriptor, signal}) => {
+      forwarded = signal;
+      committed = {game, descriptor, id: 'committed'};
+      controller.abort();
+      return {generation: committed, installation: null};
+    },
+  }});
+  assert.equal(await f.acquisition.importPackage({game, file, signal: controller.signal}), committed);
+  assert.equal(forwarded, controller.signal);
+  assert.deepEqual(f.calls, ['refresh:th08']);
+});
+
 for (const form of ['runtime', 'runtimes']) test(`main 4018 and original package/legacy tests: historical ${form} is accepted, executable files excluded from FS`, async () => {
   const original = generation(), descriptor = structuredClone(original.descriptor);
   descriptor.files.entry = {source: 'runtime/th06.html', target: '/runtime/th06.html', revision: 'html-r1', bytes: 4};
@@ -820,6 +898,22 @@ test('room preparation carries the selected language independently of its one-ti
     assert.equal(result.plan.configure.language,language,'run binding and room return omit the already mounted pack');
     assert.equal(result.plan.configure.runtimePack?.language ?? 'ja',language);
   }
+});
+
+for (const productId of ['th06', 'th06mp']) test(productId + ': late cancel after download refreshes installation and stops preparation', async () => {
+  const controller = new AbortController(), room = productId === 'th06mp';
+  const next = generation({id: 'updated', revision: 'newer'});
+  const f = acquisitionFixture({current: room ? generation() : null, source: 'remote', hostValue: room ? null : host(),
+    catalogValue: catalog('newer'), dependencies: {installPublished: async (_game, options) => {
+      assert.equal(options.signal, controller.signal);
+      f.setCurrent(next);
+      controller.abort();
+      return {generation: next};
+    }}});
+  await assert.rejects(f.acquisition.acquire({productId, music: 'none', language: 'ja', signal: controller.signal,
+    updateBeforePrepare: room, decideUpdate: async () => 'confirm'}), {name: 'AbortError'});
+  assert.equal(f.current, next);
+  assert.equal(f.calls.filter(value => value === 'refresh:th06').length, 1);
 });
 
 test('room entry: cancellation during update decision cannot install or replace the current package', async () => {

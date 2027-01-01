@@ -441,7 +441,7 @@ class _ReplayManagerDialogState extends State<ReplayManagerDialog> {
                 }
               },
               itemBuilder: (_) => [
-                if (widget.workspace.supportsFolders)
+                if (widget.workspace.canPlayReplay)
                   PopupMenuItem(
                     value: 'watch',
                     child: Text(context.strings.replayPlay),

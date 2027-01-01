@@ -1,5 +1,8 @@
 #ifdef EAGLER_CALLBACK_HOST
 #include <eagler/io/SdlCallbackLaunch.hpp>
+#ifndef TH_ENABLE_NETPLAY
+#include <eagler/presentation/SdlCallbackPresentation.hpp>
+#endif
 #endif
 #include "Supervisor.hpp"
 
@@ -112,6 +115,7 @@ i32 Supervisor::DrawStartupLogo()
     DrawStartupBranding();
     g_Supervisor.gfxDevice->EndFrame();
     g_Supervisor.gfxDevice->SwapBuffers();
+    if (!g_GameWindow.webPresentation.HasFrame()) return 1;
     g_WebStartupImageShownAt = SDL_GetTicks();
     EM_ASM({ performance.mark('eagler-startup-image'); });
     g_WebStartupPhase = 2;
@@ -614,11 +618,19 @@ i32 Supervisor::CheckVSync()
         bool skip = false;
         while (SDL_PollEvent(&event))
         {
+#if defined(EAGLER_CALLBACK_HOST) && !defined(TH_ENABLE_NETPLAY)
+            if (eagler::presentation::callbackPresentation.CloseRequested(event))
+            {
+                skip = true;
+                break;
+            }
+#else
             if (event.type == SDL_EVENT_QUIT)
             {
                 SDL_PushEvent(&event);
                 skip = true;
             }
+#endif
 
             if (event.type == SDL_EVENT_KEY_DOWN || event.type == SDL_EVENT_GAMEPAD_BUTTON_DOWN ||
                 event.type == SDL_EVENT_FINGER_DOWN || event.type == SDL_EVENT_MOUSE_BUTTON_DOWN)

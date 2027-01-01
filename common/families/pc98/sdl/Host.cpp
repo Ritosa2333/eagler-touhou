@@ -1,7 +1,9 @@
 #include "Content.hpp"
 #include "Host.hpp"
+#include <eagler/input/LauncherGamepad.hpp>
 #include <eagler/input/SdlWindowInput.hpp>
 #include <eagler/presentation/FrameDeadline.hpp>
+#include <eagler/presentation/LauncherPresentation.hpp>
 #include <eagler/presentation/SdlFrameClock.hpp>
 #include <eagler/presentation/SdlGameViewport.hpp>
 #ifndef _WIN32
@@ -14,6 +16,7 @@
 
 #include <algorithm>
 #include <memory>
+#include <optional>
 #include <stdexcept>
 #include <string_view>
 
@@ -36,13 +39,31 @@ auto Own(T* handle) {
     return std::unique_ptr<T, decltype(Destroy)>(handle, Destroy);
 }
 
+// TH01–04 and the wait menu read the left stick with this dead zone.
+// Only a neutral check belongs here. Each title keeps its own action bits.
+bool PadHeld(SDL_Gamepad* pad) {
+    for (auto axis : {SDL_GAMEPAD_AXIS_LEFTX, SDL_GAMEPAD_AXIS_LEFTY}) {
+        const int value = SDL_GetGamepadAxis(pad, axis);
+        if (value < -16384 || value > 16384) return true;
+    }
+    for (auto button : {SDL_GAMEPAD_BUTTON_DPAD_UP, SDL_GAMEPAD_BUTTON_DPAD_DOWN,
+            SDL_GAMEPAD_BUTTON_DPAD_LEFT, SDL_GAMEPAD_BUTTON_DPAD_RIGHT,
+            SDL_GAMEPAD_BUTTON_SOUTH, SDL_GAMEPAD_BUTTON_EAST, SDL_GAMEPAD_BUTTON_WEST,
+            SDL_GAMEPAD_BUTTON_NORTH, SDL_GAMEPAD_BUTTON_START, SDL_GAMEPAD_BUTTON_LEFT_SHOULDER})
+        if (SDL_GetGamepadButton(pad, button)) return true;
+    return false;
+}
+
 struct Devices {
+    eagler::input::LauncherGamepads pads{nullptr, nullptr};
     Input input;
     std::bitset<SDL_SCANCODE_COUNT> pressed;
     ~Devices() { for (auto* pad : input.pads) if (pad) SDL_CloseGamepad(pad); }
 
     void Handle(const SDL_Event& event) {
         if (event.type == SDL_EVENT_GAMEPAD_ADDED) {
+            for (auto* pad : input.pads)
+                if (pad && SDL_GetGamepadID(pad) == event.gdevice.which) return;
             for (auto*& pad : input.pads) {
                 if (!pad) {
                     pad = SDL_OpenGamepad(event.gdevice.which);
@@ -66,6 +87,11 @@ struct Devices {
 
     Input Sample() {
         Input result = input;
+        for (unsigned i = 0; i < result.pads.size(); ++i) {
+            auto*& pad = result.pads[i];
+            if (pad && !pads.AcceptJoystick(SDL_GetGamepadID(pad), PadHeld(pad), true, i))
+                pad = nullptr;
+        }
         result.keys |= pressed;
         pressed.reset();
 #ifdef EAGLER_NATIVE_TOUCH
@@ -123,8 +149,10 @@ bool ParseOptions(Options& options, int argc, char** argv) {
             if (key == "--content") options.content = Utf8Path(value);
             else if (key == "--archive") options.archive = Utf8Path(value);
             else if (key == "--save") options.save = Utf8Path(value);
+            else if (key == "--replay" && options.allowReplay && options.replay.empty() && *value)
+                options.replay = Utf8Path(value);
 #ifdef __ANDROID__
-            else if (key == "--room-json" && options.allowRoom && options.roomJson.empty()) options.roomJson=value;
+            else if (key == "--room-json" && options.allowRoom && options.roomJson.empty() && *value) options.roomJson=value;
 #endif
             else if (key == "--touch-config") options.touchConfig = value;
             else if (key == "--fonts") options.fonts = value;
@@ -132,16 +160,17 @@ bool ParseOptions(Options& options, int argc, char** argv) {
             else return false;
         }
     }
+    if (!options.replay.empty() && (options.launcherRoom || !options.roomJson.empty())) return false;
     return !options.content.empty() || !options.archive.empty();
 }
 
 void ResolvePaths(Options& options, const char* game) {
-    if (options.save.empty()) {
+    if (options.replay.empty() && options.save.empty()) {
         auto path = Own<SDL_free>(SDL_GetPrefPath("Eagler", game));
         Require(path != nullptr);
         options.save = Utf8Path(path.get());
     }
-    fs::create_directories(options.save);
+    if (options.replay.empty()) fs::create_directories(options.save);
     if (options.fonts.empty()) {
         const auto root = options.content / "fonts";
         if (fs::is_regular_file(root / "codepages.bin")) options.fonts = Utf8(root);
@@ -150,6 +179,11 @@ void ResolvePaths(Options& options, const char* game) {
 }
 
 void Run(Game& game, const Options& options, Display display) {
+    std::optional<LauncherPresentation> launch;
+    if (!options.room && options.replay.empty()) {
+        launch.emplace();
+        if (!launch->Ok()) throw std::runtime_error("Cannot open launcher presentation");
+    }
     SDL_WindowFlags flags = SDL_WINDOW_HIGH_PIXEL_DENSITY | SDL_WINDOW_RESIZABLE;
 #ifdef __ANDROID__
     flags |= SDL_WINDOW_FULLSCREEN | SDL_WINDOW_OPENGL;
@@ -181,6 +215,7 @@ void Run(Game& game, const Options& options, Display display) {
     bool redraw = false, published = false, focused = true;
     double last = FrameTimeSeconds(), elapsed = 0;
     auto resume = [&] {
+        devices.pads.Close();
         devices.input.keys.reset();
         devices.pressed.reset();
         game.Cancel();
@@ -216,6 +251,10 @@ void Run(Game& game, const Options& options, Display display) {
         if (!eagler::touch::Healthy()) throw std::runtime_error("Touch overlay failed");
 #endif
         Require(SDL_RenderPresent(renderer.get()));
+        if (!published && launch) {
+            launch->Presented();
+            if (!launch->Ok()) throw std::runtime_error("Cannot report the first frame");
+        }
     };
 
     for (;;) {

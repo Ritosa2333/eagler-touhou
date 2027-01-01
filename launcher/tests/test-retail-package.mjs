@@ -117,7 +117,7 @@ function th07(marker = 'th07_0100b.ver', tracks = 1) {
   return new File([header, packed, version, literals(entries)], 'th07.dat');
 }
 
-for (const mode of ['commit', 'quota', 'concurrent']) test(`old IndexedDB DATA migration: ${mode}`, async () => {
+for (const mode of ['commit', 'quota', 'concurrent', 'published']) test(`old IndexedDB DATA migration: ${mode}`, async () => {
   const previous = globalThis.indexedDB, previousRange = globalThis.IDBKeyRange;
   globalThis.indexedDB = new IDBFactory(); globalThis.IDBKeyRange = IDBKeyRange;
   try {
@@ -131,24 +131,37 @@ for (const mode of ['commit', 'quota', 'concurrent']) test(`old IndexedDB DATA m
       files:{'game-data':{source:'games/th07/th07.data',target:'/th07.data',bytes:data.size,sha256:hash,revision:hash.slice(0,16)},
         ...Object.fromEntries(await Promise.all(Object.entries(extras).map(async([id,blob])=>[id,{source:id,target:id==='music'?'/bgm-ogg/th07_01.ogg':id==='font'?'/unifont.otf':'/language.zip',bytes:blob.size,sha256:await sha256Hex(blob),revision:'old-'+id}])))},
       base:{files:['game-data','font']},components:{ogg:{type:'ogg',files:['music']},language:{type:'resource',files:['language']}}};
-    const install = revision => installPackageFromAcquisition({descriptor:{...descriptor,revision},desiredFileIds:Object.keys(descriptor.files),source:'local',reuseCurrent:true,
+    const published = mode === 'published', refreshes = [];
+    const install = revision => installPackageFromAcquisition({descriptor:{...descriptor,revision},desiredFileIds:Object.keys(descriptor.files),source:published?'remote':'local',reuseCurrent:true,
       acquire:async id=>id==='game-data'?data:extras[id]});
-    const old = (await install('old')).generation;
-    let current = old;
-    const acquisition = createPackageAcquisition({baseUrl:'https://offline.invalid/',translate:key=>key,
-      metadata:{getSnapshot:()=>({siteManifest:null,releaseCatalog:null}),initialize:async()=>{}},
-      fetchImpl:async()=>{throw Error('Migration must be offline');},
-      ...(mode==='commit'?{}:{dependencies:{installAcquired:async()=>{
-        if(mode==='concurrent') current=(await install('other-tab')).generation;
-        throw new DOMException('Full or replaced','QuotaExceededError');
-      }}})});
+    let old = published ? null : (await install('old')).generation, current = old;
+    const dependencies = {};
+    if (published) dependencies.installPublished = async (_game, options) => {
+      options.validatePublication(descriptor);
+      const result = await install('old');
+      old = result.generation;
+      return result;
+    };
+    else if (mode !== 'commit') dependencies.installAcquired = async () => {
+      if (mode === 'concurrent') current = (await install('other-tab')).generation;
+      throw new DOMException('Full or replaced','QuotaExceededError');
+    };
+    const acquisition = createPackageAcquisition({baseUrl:'https://offline.invalid/',translate:key=>key, dependencies,
+      metadata:{getSnapshot:()=>published ? {
+        siteManifest:{shared:{resourceMode:'hosted'},games:{th07:{gameData:{layout:PRODUCT_CONTENT.th07.dataLayout}}}},
+        releaseCatalog:{games:{th07:{revision:'old'}}},
+      } :
+        {siteManifest:null,releaseCatalog:null},initialize:async()=>{},
+        refreshInstalled:async game=>{refreshes.push((await readCurrentPackageGeneration(game)).generation.id);}},
+      fetchImpl:async()=>{throw Error('Migration must be offline');}});
     const result = await acquisition.acquire({productId:'th07',music:'none',language:'ja'});
     assert.equal(result.kind,'managed');
     const stored = (await readCurrentPackageGeneration('th07')).generation;
     assert.equal(stored.id,result.generation.id);
+    assert.deepEqual(refreshes, mode === 'quota' ? [] : [stored.id]);
     for(const id of Object.keys(extras)) assert.equal(stored.files[id].objectId,old.files[id].objectId);
     assert.equal(stored.files['game-data'].objectId,old.files['game-data'].objectId);
-    if(mode==='commit') {
+    if(mode==='commit' || published) {
       assert.equal(isLegacyPreloadPackage(stored),false);
       assert.equal(stored.descriptor.files['game-data'].target,'/th07.dat');
       assert.equal(stored.descriptor.runtimeRequirement.dataLayout,PRODUCT_CONTENT.th07.dataLayout);
@@ -259,15 +272,16 @@ async function withFontAcquisition(run, resourceMode='external', testBuild=false
   const files = PRODUCT_CONTENT.th06.original.files.map(name => new File(['PBG3', new Uint8Array(12)], name));
   const calls = []; let fail = false;
   const responses=new Map(), metadataSnapshot={siteManifest:{shared:{resourceMode},games:{}},releaseCatalog:null};
+  const metadata={getSnapshot:()=>metadataSnapshot,initialize:async()=>{}};
   const acquisition = createPackageAcquisition({baseUrl:'https://launcher.invalid/',translate:key=>key,testBuild,
-    metadata:{getSnapshot:()=>metadataSnapshot,initialize:async()=>{}},
+    metadata,
     fetchImpl:async (url, init) => {
       calls.push({url:String(url), cache:init?.cache});
       if (responses.has(String(url))) return new Response(responses.get(String(url)));
       if(fail)return new Response('',{status:503});
       return new Response(String(url).endsWith('.ttc')?'ttcf fixture':'OTTO fixture');
     }});
-  try {await run({acquisition,files,calls,responses,metadataSnapshot,failFetch:()=>{fail=true;}});}
+  try {await run({metadata,acquisition,files,calls,responses,metadataSnapshot,failFetch:()=>{fail=true;}});}
   finally {acquisition.cancelOriginalImports(); Object.assign(globalThis,previous);}
 }
 
@@ -413,6 +427,25 @@ test('shared font readiness and installation reuse another game without network 
   });
 });
 
+test('a concurrent font import cannot complete a download with missing optional resources',async()=>{
+  await withFontAcquisition(async({acquisition,files})=>{
+    const service=createGameInstallation({acquisition,baseUrl:'https://launcher.invalid/',translate:key=>key});
+    await acquisition.importFiles('th06',files);
+    await acquisition.getOriginalMusicTask('th06').done;
+    for(const selection of [{music:true},{languages:['en']}]) {
+      await service.remove('th06','original','/msgothic.ttc');
+      const job={game:'th06',version:'original',...selection};
+      let ready=false;
+      const run={signal:new AbortController().signal,onTotals(){},onNetwork(){},onRequiredReady(){ready=true;}};
+      await assert.rejects(service.download(job,run,async()=>{
+        await service.importFiles('th06','original',[new File(['ttcf local'],'msgothic.ttc')]);
+        return new Response('ttcf remote');
+      }),/Package changed/);
+      assert.equal(ready,false);
+    }
+  });
+});
+
 test('fully import-only sites never fetch fonts implicitly', async () => {
   await withFontAcquisition(async ({acquisition,files,calls,metadataSnapshot,responses})=>{
     const generation=await acquisition.importFiles('th06',files);
@@ -555,11 +588,44 @@ test('two downloaded songs survive launch handoff while the third download is bl
   });
 });
 
+function localLanguagePack(game) {
+  const path='/thcrap/'+game+'/title.txt';
+  const manifest={schema:'eagler-touhou/thcrap-static-pack/1',game,language:'en',runtimeVersion:'test',files:[{path,bytes:2}]};
+  return new File([zipSync({'manifest.json':new TextEncoder().encode(JSON.stringify(manifest)),[path.slice(1)]:new TextEncoder().encode('OK')})],'en.zip');
+}
+
+for (const game of ['th06','th07']) test(game+' attaches language to its converted tracks but never to a replacement',async()=>{
+  await withFontAcquisition(async({acquisition,metadata,files})=>{
+    const service=createGameInstallation({acquisition,baseUrl:'https://launcher.invalid/',translate:key=>key});
+    const zip=localLanguagePack(game), data=game==='th06'?files:[th07()];
+    const inputs=[...data,new File(['OggS fixture'],game+'_01.ogg'),zip];
+    const {generation}=await service.importFiles(game,'original',inputs);
+    assert.ok(generation.files[generation.descriptor.components.ogg.files[0]].objectId);
+    assert.equal(generation.descriptor.components.language.entries[0].id,'en');
+
+    // A second tab publishes a new generation with the same revision as
+    // the last track just before the waiting language import resumes.
+    let replacement;
+    metadata.refreshInstalled=async()=>{
+      const state=acquisition.getOriginalMusicTask(game).getSnapshot();
+      if (!state.done || replacement) return;
+      const {id,descriptor,files}=state.generation;
+      replacement=await installPackageFromAcquisition({descriptor,source:'local',desiredFileIds:Object.keys(files),
+        reuseCurrent:true,expectedGenerationId:id,acquire:assert.fail});
+    };
+    await assert.rejects(service.importFiles(game,'original',inputs),/Package changed/);
+    const current=(await acquisition.readCurrent(game)).generation;
+    assert.equal(current.id,replacement.generation.id);
+    assert.equal(current.descriptor.components.language,undefined);
+    const retry=await service.importFiles(game,'original',[zip]);
+    assert.equal(retry.generation.descriptor.components.language.entries[0].id,'en');
+  });
+});
+
 test('a standard local language pack is attached without replacing imported DATA',async()=>{
   await withFontAcquisition(async({acquisition,files,calls})=>{
     const original=await acquisition.importFiles('th06',files);await acquisition.getOriginalMusicTask('th06').done;
-    const manifest={schema:'eagler-touhou/thcrap-static-pack/1',game:'th06',language:'en',runtimeVersion:'test',files:[{path:'/thcrap/th06/title.txt',bytes:2}]};
-    const zip=new File([zipSync({'manifest.json':new TextEncoder().encode(JSON.stringify(manifest)),'thcrap/th06/title.txt':new TextEncoder().encode('OK')})],'en.zip');
+    const zip=localLanguagePack('th06');
     const service=createGameInstallation({acquisition,baseUrl:'https://launcher.invalid/',translate:key=>key});
     calls.length=0;await service.importFiles('th06','original',[zip]);
     const updated=(await acquisition.readCurrent('th06')).generation;

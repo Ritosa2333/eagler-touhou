@@ -1032,7 +1032,7 @@
   "file_zipUnsafePath": "ZIPに無効なパスが含まれています",
   "file_zipDuplicatePath": "ZIPに重複したパスが含まれています",
   "file_chooseSave": "原作の.datセーブファイルを選択",
-  "file_chooseReplay": ".rpy／.rpyxリプレイ、またはリプレイZIPを選択",
+  "file_chooseReplay": "この作品のリプレイファイルまたはリプレイをまとめたZIPを選択してください",
   "file_importNoFiles": "パッケージにインポート可能なファイルがありません",
   "file_importDuplicatePaths": "パッケージに重複したパスが含まれています",
   "file_importStoredTooLarge": "ファイルが64MiBの保存上限を超えています",

@@ -50,15 +50,19 @@ async function inflateRaw(blobPart, maxBytes) {
   return bytes;
 }
 
-// Returns the uncompressed bytes of one ZIP entry and verifies its CRC32 and
-// declared length. Both STORE (method 0) and DEFLATE (method 8) are accepted so
-// a Package ZIP can trade size for decompression at import time.
-export async function readStoredZipEntry(blob, entry) {
+function entryPart(blob, entry) {
   if (!(blob instanceof Blob) || !entry || !Number.isInteger(entry.dataOffset) ||
       !Number.isInteger(entry.compressedSize) || !Number.isInteger(entry.uncompressedSize)) {
     throw new Error("invalid stored ZIP entry verification request");
   }
-  const part = blob.slice(entry.dataOffset, entry.dataOffset + entry.compressedSize);
+  return blob.slice(entry.dataOffset, entry.dataOffset + entry.compressedSize);
+}
+
+// Returns the uncompressed bytes of one ZIP entry and verifies its CRC32 and
+// declared length. Both STORE (method 0) and DEFLATE (method 8) are accepted so
+// a Package ZIP can trade size for decompression at import time.
+export async function readStoredZipEntry(blob, entry) {
+  const part = entryPart(blob, entry);
   const bytes = entry.method === 8 ? await inflateRaw(part, entry.uncompressedSize) : new Uint8Array(await part.arrayBuffer());
   if (bytes.length !== entry.uncompressedSize) throw new Error(`${entry.name}: ZIP entry size mismatch`);
   let crc = 0xffffffff;
@@ -68,30 +72,36 @@ export async function readStoredZipEntry(blob, entry) {
   return bytes;
 }
 
-export async function verifyStoredZipEntry(blob, entry) {
-  await readStoredZipEntry(blob, entry);
-  return true;
-}
-
-export async function readOriginalZipEntry(blob, entry, signal) {
-  const part = blob.slice(entry.dataOffset, entry.dataOffset + entry.compressedSize);
+async function checkedEntryStream(part, entry, signal) {
   const stream = entry.method === 8 ? await deflateStream(part) : part.stream();
   let total = 0, crc = 0xffffffff;
-  const checked = stream.pipeThrough(new TransformStream({
+  return stream.pipeThrough(new TransformStream({
     transform(chunk, controller) {
       total += chunk.length;
       if (total > entry.uncompressedSize) throw Error(`${entry.name}: ZIP entry exceeds declared size`);
       for (const value of chunk) crc = CRC32_TABLE[(crc ^ value) & 0xff] ^ (crc >>> 8);
-      if (entry.method === 8) controller.enqueue(chunk);
+      controller.enqueue(chunk);
     },
     flush() {
       if (total !== entry.uncompressedSize) throw Error(`${entry.name}: ZIP entry size mismatch`);
       if (((crc ^ 0xffffffff) >>> 0) !== entry.crc32) throw Error(`${entry.name}: ZIP CRC32 mismatch`);
     },
   }), {signal});
+}
+
+export async function verifyStoredZipEntry(blob, entry, write) {
+  const stream = await checkedEntryStream(entryPart(blob, entry), entry);
+  await stream.pipeTo(new WritableStream({write}));
+  return true;
+}
+
+export async function readOriginalZipEntry(blob, entry, signal) {
+  const part = entryPart(blob, entry);
+  const stream = await checkedEntryStream(part, entry, signal);
   // Blob storage keeps hundreds of megabytes of BGM out of JS byte arrays.
-  const inflated = await new Response(checked).blob();
-  return entry.method === 8 ? inflated : part;
+  if (entry.method === 8) return new Response(stream).blob();
+  await stream.pipeTo(new WritableStream());
+  return part;
 }
 
 export function isSafeStoredZipName(name) {

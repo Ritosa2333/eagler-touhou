@@ -59,10 +59,16 @@ function headers(directory) {
 
 export function inspectInputs(target) {
   const owner = resolve(root, target.directory);
+  // Packaging also consumes declared formats and workspace files that the
+  // compiler's input report does not necessarily see.
+  const selectedInputs = files => [...new Set([...files,
+    ...(target.recipe.commonInputs ?? []).map(path => resolve(root, 'common', path)),
+    ...(target.recipe.workspaceInputs ?? []).map(path => resolve(root, path)),
+  ])];
   if (target.recipe.kind === 'cmake') {
     const cmake = readFileSync(resolve(owner, 'CMakeLists.txt'), 'utf8');
     const names = [...new Set([...cmake.matchAll(/\bsrc\/[A-Za-z0-9_./-]+\.(?:cpp|c)\b/g)].map(match => match[0]))].sort();
-    const files = [...names.map(name => resolve(owner, name)), ...headers(resolve(owner, 'src'))];
+    const files = selectedInputs([...names.map(name => resolve(owner, name)), ...headers(resolve(owner, 'src'))]);
     for (const path of files) if (!existsSync(path)) throw new Error(`Missing declared CMake source: ${path}`);
     return {schema:'eagler-touhou/runtime-inputs/1', directory:target.directory.split('/').at(-1),
       selection:'cmake-declaration-union', translationUnits:names, inputFiles:files,
@@ -75,7 +81,7 @@ export function inspectInputs(target) {
   const source = execFileSync(command[0], command.slice(1), {cwd:owner, encoding:'utf8', windowsHide:true, maxBuffer:8*1024*1024});
   const report = JSON.parse(source);
   if (report.schema !== 'eagler-touhou/runtime-inputs/1') throw new Error('Unexpected runtime input schema');
-  return {...report, selection:'build-entrypoint', inputFiles:Object.keys(report.inputs).map(name => resolve(owner, name)),
+  return {...report, selection:'build-entrypoint', inputFiles:selectedInputs(Object.keys(report.inputs).map(name => resolve(owner, name))),
     command:['node', ...args, '--print-inputs']};
 }
 

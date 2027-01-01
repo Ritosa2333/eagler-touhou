@@ -32,11 +32,12 @@ export function webRoomHudBuild(root, output) {
   return {
     imgui,
     overlay,
-    imguiSources: ['imgui', 'imgui_draw', 'imgui_freetype', 'imgui_tables', 'imgui_widgets']
-      .map(name => resolve(imgui, name + '.cpp')),
+    // The release planner follows file names through this helper in both Git revisions.
+    imguiSources: ['imgui.cpp', 'imgui_draw.cpp', 'imgui_freetype.cpp', 'imgui_tables.cpp', 'imgui_widgets.cpp']
+      .map(name => resolve(imgui, name)),
     sources: [
-      ...['RoomChat', 'RoomHud', 'SdlImGuiOverlay', 'WebRoomHud']
-        .map(name => resolve(overlay, name + '.cpp')),
+      ...['RoomChat.cpp', 'RoomHud.cpp', 'SdlImGuiOverlay.cpp', 'WebRoomHud.cpp']
+        .map(name => resolve(overlay, name)),
       resolve(imgui, 'backends/imgui_impl_opengl3.cpp'),
     ],
     flags: ['-DEAGLER_WEB_ROOM_HUD=1', '-DIMGUI_IMPL_OPENGL_ES3', '-I' + resolve(imgui, 'backends'), '-I' + output],

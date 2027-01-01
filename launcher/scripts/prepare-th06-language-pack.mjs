@@ -1,6 +1,6 @@
 import { execFile } from "node:child_process";
 import { createHash } from "node:crypto";
-import { mkdtemp, mkdir, readFile, rm, stat, writeFile } from "node:fs/promises";
+import { mkdtemp, mkdir, readFile, realpath, rm, writeFile } from "node:fs/promises";
 import { basename, extname, join, resolve } from "node:path";
 import { tmpdir } from "node:os";
 import { promisify } from "node:util";
@@ -11,7 +11,9 @@ import { ThtkRunner } from "../server/thtk-runner.mjs";
 import { createStaticThcrapPack } from "../server/thcrap-static-pack.mjs";
 import { languagePackPreparation } from "../lib/language-pack-preparation.mjs";
 import {chineseStoryInputs,chineseStaticResources} from '../server/th075-chinese-static.mjs';
-import {Th075BaseResources} from '../server/th075-thcrap-compiler.mjs';
+import { sharedRuntimeFontPath } from '../lib/contracts/runtime-fonts.mjs';
+import { createFileIdentityReader } from '../lib/file-identity.mjs';
+import {Th075BaseResources, readTh075FontLicense} from '../server/th075-thcrap-compiler.mjs';
 
 const args = new Map();
 for (let index = 2; index < process.argv.length; index++) {
@@ -46,18 +48,19 @@ const fontFile = args.get("font-file")
   : resolve(workspace, "dependencies", "unifont-15.1.05", "unifont-15.1.05.otf");
 const fontName = args.get("font-name") || "Unifont";
 const fontPython = args.get("font-python") || "python";
+const fontLicense = args.get("font-license");
 const refresh = ["1", "true", "yes"].includes(String(args.get("refresh") || "").toLowerCase());
 const storyRoot=args.get('th075-story-resources');
 if(storyRoot&&(game!=='th075'||language!=='lang_zh-hans'))throw Error('--th075-story-resources requires TH075 Simplified Chinese');
 const storySources=storyRoot?await chineseStoryInputs(resolve(storyRoot)):[];
 
 async function localInputFingerprint() {
+  const identify = createFileIdentityReader();
+  const input = async path => ({name: basename(path), ...await identify(await realpath(path))});
   const files = [];
-  for (const path of archives) {
-    const info = await stat(path);
-    files.push({ name: basename(path), bytes: info.size, mtimeMs: Math.trunc(info.mtimeMs) });
-  }
-  const fontInfo = await stat(fontFile);
+  for (const path of archives) files.push(await input(path));
+  const font = await input(fontFile);
+  if (game === "th075") font.sharedPath = sharedRuntimeFontPath(font.sha256);
   const builderFiles = [
     resolve(project, "scripts/prepare-th06-language-pack.mjs"),
     resolve(project, "scripts/subset-font.py"),
@@ -65,10 +68,11 @@ async function localInputFingerprint() {
     resolve(project, "server/thcrap-compiler.mjs"),
     resolve(project, "server/th12-thcrap-compiler.mjs"),
     resolve(project, "scripts/th12-language-textures.py"),
+    ...(game === "th075" ? [resolve(project, "src/launcher/th075-retail.mjs")] : []),
     resolve(project, "server/th075-thcrap-compiler.mjs"),
     resolve(project, "server/th075-menu-text.mjs"),
     resolve(project, "server/th075-chinese-static.mjs"),
-    resolve(project, "scripts/th075-simplify-story.py"),
+    ...(storySources.length ? [resolve(project, "scripts/th075-simplify-story.py")] : []),
     resolve(project, "scripts/th075-language-assets.py"),
     resolve(project, "server/thcrap-ascii-contract.mjs"),
     resolve(project, "server/thcrap-string-contract.mjs"),
@@ -77,19 +81,20 @@ async function localInputFingerprint() {
     resolve(project, "lib/content-definition.mjs"),
   ];
   const builders = [];
-  for (const path of builderFiles) {
-    const info = await stat(path);
-    builders.push({ name: basename(path), bytes: info.size, mtimeMs: Math.trunc(info.mtimeMs) });
-  }
+  for (const path of builderFiles) builders.push(await input(path));
   const payload = JSON.stringify({
-    schema: "eagler-touhou/language-pack-cache-input/1",
+    schema: "eagler-touhou/language-pack-cache-input/2",
     game,
     language,
     storyScripts:storySources.map(({path,sha256})=>({path,sha256})),
     repository: repository || null,
     fontName,
     archives: files,
-    font: { name: basename(fontFile), bytes: fontInfo.size, mtimeMs: Math.trunc(fontInfo.mtimeMs) },
+    font,
+    fontLicense: game === "th075" ? {
+      explicit: !!fontLicense,
+      sha256: createHash("sha256").update(await readTh075FontLicense(fontLicense)).digest("hex"),
+    } : undefined,
     builders,
   });
   return createHash("sha256").update(payload).digest("hex");
@@ -136,7 +141,7 @@ const thdat = game === "th075" ? null : required("thdat");
 const thmsg = game === "th075" ? null : required("thmsg");
 const client = createThcrapClient({ repository });
 const runner = game === "th075" ? null : new ThtkRunner({ thdat, thmsg, temporaryRoot: args.get("temporary-root") || undefined });
-const compiler = new ThcrapRuntimeCompiler({ runner, archives: { [game]: archives }, fontFile, fontPython, fontLicense:args.get("font-license") });
+const compiler = new ThcrapRuntimeCompiler({ runner, archives: { [game]: archives }, fontFile, fontPython, fontLicense });
 
 const pack = await client.resolveLanguage(language, game);
 // Cache downloaded source assets by expected CRC and URL; every cache hit is verified.

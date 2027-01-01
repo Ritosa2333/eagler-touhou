@@ -5,7 +5,7 @@ import {spawnSync} from 'node:child_process';
 import {fileURLToPath, pathToFileURL} from 'node:url';
 import {createHash} from 'node:crypto';
 import {existsSync} from 'node:fs';
-import {cp, mkdir, mkdtemp, readFile, rm, symlink, writeFile} from 'node:fs/promises';
+import {cp, mkdir, mkdtemp, readFile, rename, rm, stat, symlink, utimes, writeFile} from 'node:fs/promises';
 import {tmpdir} from 'node:os';
 import {dirname, resolve} from 'node:path';
 import {STATIC_FRONTEND_PACKAGE_FILES, STATIC_APP_SHELL_FILES} from '../../lib/frontend-static-manifest.mjs';
@@ -14,6 +14,7 @@ import {writeSiteMetadata} from '../../lib/site-metadata.mjs';
 import {privateFrontendAssetSource} from '../../lib/private-frontend-assets.mjs';
 import {DEFAULT_BUILD_GAMES} from '../../lib/product-selection.mjs';
 import {hostWorkspacePaths} from '../../lib/host-workspace.mjs';
+import {readHostConfig} from '../../lib/host-config.mjs';
 import {writeSyntheticRuntimeRelease} from '../support/runtime-release-fixture.mjs';
 import {resolveHostFrontend, reusableHostedBase, buildHostedSite, buildImportArtifacts} from '../../host/lib/site-builder.mjs';
 
@@ -85,12 +86,31 @@ test('isolated App Shell requires explicit exact origin and mount before prepara
   }, {mountPath: appShell.mountPath, appShell});
 });
 
-test('cache reuse binds frontend kind, mount, artifact bytes, metadata, and deployment', async () => {
+async function cacheLayout(root, site, games, put) {
+  const layout = hostWorkspacePaths(root, games);
+  await mkdir(layout.runtimeRelease);
+  for (const game of layout.packageGames) await mkdir(layout.games[game], {recursive: true});
+  const bundledFonts = {unicode: resolve(layout.shared, 'unifont.otf'), japanese: resolve(layout.shared, 'msgothic.ttc')};
+  for (const name of ['shared/unifont.otf', 'shared/msgothic.ttc']) {
+    await put(name, 'font');
+    await put(resolve(site, name), 'font');
+  }
+  return {...layout, site, bundledFonts, music: ['ogg']};
+}
+
+async function siteInventory(site, paths) {
+  return Promise.all([...paths, 'shared/unifont.otf', 'shared/msgothic.ttc'].map(async path => {
+    const bytes = await readFile(resolve(site, path));
+    return {path, bytes: bytes.length, sha256: createHash('sha256').update(bytes).digest('hex')};
+  }));
+}
+
+async function cachedHost(run) {
   await fixture(async ({root, put, environment}) => {
     const selected = await resolveHostFrontend({projectRoot: root, environment});
     const games = DEFAULT_BUILD_GAMES;
     const site = resolve(root, 'site');
-    const layout = {...hostWorkspacePaths(root, games), site, music: ['ogg']};
+    const layout = await cacheLayout(root, site, games, put);
     await put('scripts/verify-server-build.mjs', 'process.exit(0);');
     await put('site/site-manifest.json', JSON.stringify({games: Object.fromEntries(games.map(game => [game, {languageOptions: ['ja', 'lang_zh-hans', 'lang_en'].map(id => ({id, pack: id === 'ja' ? null : {url: `${id}.zip`}}))}]))}));
     const deployment = {format: 'eagler-touhou-deployment/1', profile: 'web-validation-self-host', resourceMode: 'hosted', games, music: ['ogg'], generatedAt: new Date(Date.now() + 60000).toISOString(), frontend: {kind: 'react', mountPath: '/', validationMetadata: selected.artifact.metadata}};
@@ -101,12 +121,15 @@ test('cache reuse binds frontend kind, mount, artifact bytes, metadata, and depl
       await cp(privateSource && existsSync(privateSource) ? privateSource : selected.artifact.resolveSource(path), resolve(site, path));
     }
     await writeSiteMetadata(site, null);
-    deployment.files = await Promise.all(selected.artifact.packageFiles.map(async path => {
-      const bytes = await readFile(resolve(site, path));
-      return {path, bytes: bytes.length, sha256: createHash('sha256').update(bytes).digest('hex')};
-    }));
+    deployment.files = await siteInventory(site, selected.artifact.packageFiles);
     const save = () => put('site/deployment.json', JSON.stringify(deployment));
     await save();
+    await run({root, put, layout, deployment, save});
+  });
+}
+
+test('cache reuse binds frontend kind, mount, artifact bytes, metadata, and deployment', async () => {
+  await cachedHost(async ({root, put, layout, deployment, save}) => {
     await withFrontend('main', async () => assert.rejects(reusableHostedBase(root,layout),/EAGLER_FRONTEND/));
     await withFrontend('react', async () => {
       assert.equal(await reusableHostedBase(root, layout), true);
@@ -125,6 +148,61 @@ test('cache reuse binds frontend kind, mount, artifact bytes, metadata, and depl
   });
 });
 
+
+test('hosted reuse notices replaced and removed inputs even without a newer file mtime', async () => {
+  await cachedHost(async ({root, put, layout, deployment, save}) => withFrontend('react', async () => {
+    const data = resolve(layout.games.th075, 'th075.dat');
+    const replacement = resolve(layout.games.th075, 'replacement');
+    await put(replacement, 'backup');
+    await put(data, 'before');
+    const checkpoint = async path => {
+      deployment.generatedAt = new Date(Math.ceil((await stat(path)).ctimeMs)).toISOString();
+      await save();
+      assert.equal(await reusableHostedBase(root, layout), true, 'unchanged inputs can be reused');
+    };
+    await checkpoint(data);
+    const {mtime} = await stat(data);
+    await writeFile(data, 'second');
+    await utimes(data, mtime, mtime);
+    assert.equal(await reusableHostedBase(root, layout), false, 'same-length replacement preserving mtime');
+    await checkpoint(data);
+    await rename(replacement, data);
+    assert.equal(await reusableHostedBase(root, layout), false, 'same-directory replacement');
+    await checkpoint(data);
+    await rm(layout.runtimeRelease, {recursive: true});
+    assert.equal(await reusableHostedBase(root, layout), false, 'the runtime directory disappeared');
+  }));
+});
+
+test('hosted reuse compares the selected font bytes, including removal of the whole directory', async () => {
+  await cachedHost(async ({root, put, layout}) => withFrontend('react', async () => {
+    await put(layout.bundledFonts.japanese, 'font');
+    assert.equal(await reusableHostedBase(root, layout), true, 'identical bytes still match');
+    await put(layout.bundledFonts.japanese, 'edit');
+    assert.equal(await reusableHostedBase(root, layout), false, 'same-length replacement');
+    await rm(layout.shared, {recursive: true});
+    assert.equal(await reusableHostedBase(root, layout), false, 'font sources disappeared');
+  }));
+});
+
+test('hosted reuse follows relay and fallback configuration when its file disappears', async () => {
+  await cachedHost(async ({root, put, layout}) => withFrontend('react', async () => {
+    const manifest = JSON.parse(await readFile(resolve(layout.site, 'site-manifest.json'), 'utf8'));
+    manifest.shared = {netplayRelay: 'wss://relay.test/', gameDataFallback: {url: 'https://cdn.test/data', hint: 'Data'}};
+    await put('site/site-manifest.json', JSON.stringify(manifest));
+    const config = {schema: 'eagler-touhou/host-config/1', netplay: {relay: 'wss://relay.test'},
+      externalImportSource: manifest.shared.gameDataFallback};
+    await put(layout.config, JSON.stringify(config));
+    const snapshot = {...layout, hostConfig: await readHostConfig(layout.config)};
+    assert.equal(await reusableHostedBase(root, snapshot), true);
+    await put(layout.config, JSON.stringify({...config, externalImportSource: {url: manifest.shared.gameDataFallback.url}}));
+    assert.equal(await reusableHostedBase(root, layout), false, 'fallback hint changed');
+    await put(layout.config, JSON.stringify({...config, netplay: {relay: 'wss://other.test'}}));
+    assert.equal(await reusableHostedBase(root, layout), false, 'relay changed');
+    await rm(layout.config);
+    assert.equal(await reusableHostedBase(root, snapshot), false, 'preflight snapshot predates configuration removal');
+  }));
+});
 
 test('both host CLIs reject invalid frontend before workspace or dependency preparation', () => {
   const project = fileURLToPath(new URL('../../', import.meta.url));
@@ -193,7 +271,7 @@ test('cache uses synthetic private override bytes without modifying artifact or 
     const isolated = await import(pathToFileURL(resolve(root, 'host/lib/site-builder.mjs')).href);
     const selected = await isolated.resolveHostFrontend({projectRoot: root, environment});
     const games = DEFAULT_BUILD_GAMES, site = resolve(root, 'site');
-    const layout = {...hostWorkspacePaths(root, games), site, music: ['ogg']};
+    const layout = await cacheLayout(root, site, games, put);
     await put('scripts/verify-server-build.mjs', 'process.exit(0);');
     for (const path of selected.artifact.packageFiles) {
       await mkdir(dirname(resolve(site, path)), {recursive: true});
@@ -202,10 +280,7 @@ test('cache uses synthetic private override bytes without modifying artifact or 
     await put('private-assets/donation.webp', 'synthetic override');
     await put('site/assets/donation.webp', 'synthetic override');
     await writeSiteMetadata(site, null);
-    const files = await Promise.all(selected.artifact.packageFiles.map(async path => {
-      const bytes = await readFile(resolve(site, path));
-      return {path, bytes: bytes.length, sha256: createHash('sha256').update(bytes).digest('hex')};
-    }));
+    const files = await siteInventory(site, selected.artifact.packageFiles);
     await put('site/deployment.json', JSON.stringify({format: 'eagler-touhou-deployment/1', profile: 'web-validation-self-host', resourceMode: 'hosted', games, music: ['ogg'], generatedAt: new Date(Date.now() + 60000).toISOString(), files, frontend: {kind: 'react', mountPath: '/', validationMetadata: selected.artifact.metadata}}));
     await put('site/site-manifest.json', JSON.stringify({games: Object.fromEntries(games.map(game => [game, {languageOptions: ['ja', 'lang_zh-hans', 'lang_en'].map(id => ({id, pack: id === 'ja' ? null : {url: `${id}.zip`}}))}]))}));
     await withFrontend('react', async () => {

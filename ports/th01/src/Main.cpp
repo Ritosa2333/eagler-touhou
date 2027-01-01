@@ -1,4 +1,7 @@
 #include "Session.hpp"
+#ifndef TH_ENABLE_MULTIPLAYER_GAMEPLAY
+#include "SoloReplay.hpp"
+#endif
 #include "Content.hpp"
 #include "Host.hpp"
 #ifdef EAGLER_PC98_ROOM
@@ -101,6 +104,30 @@ public:
         playing_=playing_.subspan(bytes);
     }
 };
+
+#ifndef TH_ENABLE_MULTIPLAYER_GAMEPLAY
+class Playback final : public pc98::Game {
+    th01::SoloReplay tape_;
+    Effects audio_;
+    float gain_=1;
+    const void* pixels_=nullptr;
+public:
+    Playback(const std::filesystem::path& root,const std::filesystem::path& path)
+        : tape_(path),audio_(root) {}
+    double Interval() const { return tape_.Interval(); }
+    void SetVolumes(int,int effects) override { gain_=std::clamp(effects,0,100)/100.f; }
+    void Cancel() override {}
+    void Pointer(int,int,float,float) override {}
+    bool Advance(const pc98::Input&,pc98::Audio& output) override {
+        if (!tape_.Advance()) return false;
+        auto& game=tape_.Game();
+        pixels_=game.Render();
+        audio_.Render(game,game.Get(50)!=0,gain_,output);
+        return true;
+    }
+    const void* Pixels(bool) override { return pixels_; }
+};
+#endif
 
 class Player final : public pc98::Game
 #ifdef EAGLER_PC98_ROOM
@@ -250,6 +277,7 @@ public:
 
 int main(int argc,char** argv) {
     pc98::Options options;
+    options.allowReplay=!coop;
 #ifdef EAGLER_PC98_ROOM
     options.allowRoom=true;
     if (argc==2 && std::string_view(argv[1])=="--room-generation")
@@ -257,7 +285,7 @@ int main(int argc,char** argv) {
 #endif
     if (!pc98::ParseOptions(options,argc,argv)) {
         std::fprintf(stderr,"th01 --content DIRECTORY_OR_DATA [--archive FILE] [--save DIRECTORY] "
-                            "[--no-music] [--no-vsync] [--fullscreen]\n");
+                            "[--no-music] [--no-vsync] [--fullscreen]%s\n",coop?"":" [--replay FILE]");
         return 2;
     }
 #ifdef EAGLER_PC98_ROOM
@@ -280,8 +308,16 @@ int main(int argc,char** argv) {
         if (room) room->Connect();
         options.room=room.get();
 #endif
-        Player game(root,options);
-        pc98::Run(game,options,{coop?"Touhou 01 - Co-op":"Touhou 01",440.0/24830,format});
+#ifndef TH_ENABLE_MULTIPLAYER_GAMEPLAY
+        if (!options.replay.empty()) {
+            Playback game(root,options.replay);
+            pc98::Run(game,options,{"Touhou 01",game.Interval(),format});
+        } else
+#endif
+        {
+            Player game(root,options);
+            pc98::Run(game,options,{coop?"Touhou 01 - Co-op":"Touhou 01",440.0/24830,format});
+        }
         result=0;
     } catch (const std::exception& error) { SDL_LogError(SDL_LOG_CATEGORY_APPLICATION,"%s",error.what()); }
     wasm_rt_free();

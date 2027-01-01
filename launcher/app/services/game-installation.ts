@@ -4,6 +4,7 @@ import {th128MountedLanguage} from '../../src/launcher/th128-managed-package.mts
 import {PRODUCT_GAMES, languagePriority, type GameId} from '../../src/contracts/product-catalog.mts';
 import type {GameVersion, PackageDescriptor, InstalledPackageGeneration} from '../../src/contracts/package-read-models.mts';
 import {fetchPublishedPackage} from '../../package/package-launcher.mjs';
+import {descriptorGameVersion} from '../../package/game-version.mjs';
 import {installPackageFromAcquisition,fetchPackageFile,type PackageInstallTotalsListener,type PackageInstallProgress} from '../../package/package-installer.mjs';
 import {sha256Hex} from '../../package/package-integrity.mjs';
 import {parseStoredZip, readOriginalZipEntry, readStoredZipEntry} from '../../package/stored-zip.mjs';
@@ -28,6 +29,11 @@ export interface GameInstallPlan {
   languages: InstallResource[];
   dataReady: boolean;
   resourceFiles?: Th075ResourceStatus;
+}
+
+export function installationReady(job: GameDownload, plan: GameInstallPlan) {
+  return plan.required.every(resource => resource.ready) && (!job.music || plan.music.ready) &&
+    (job.languages ?? []).every(id => plan.languages.some(entry => entry.id === id && entry.ready));
 }
 
 function th06MusicFile(name: string) {
@@ -96,10 +102,17 @@ export function createGameInstallation({acquisition, baseUrl, translate: t}: {
     return {required, dataReady, languages, music, ...(resourceFiles?{resourceFiles}:{})};
   }
 
-  async function supplement(game: GameId, version: GameVersion, files: readonly File[], signal?: AbortSignal, onProgress?: (value: PreparationProgress) => void) {
-    const task=acquisition.getOriginalMusicTask(game);
-    if (task && !task.getSnapshot().done) await (signal ? waitWithAbort(task.done, signal) : task.done);
-    const current = (await acquisition.readCurrent(game,{gameVersion:version})).generation;
+  async function supplement(game: GameId, version: GameVersion, files: readonly File[], signal?: AbortSignal,
+    onProgress?: (value: PreparationProgress) => void, base?: InstalledPackageGeneration) {
+    const task=version === 'original' ? acquisition.getOriginalMusicTask(game) : undefined;
+    // Follow this conversion through its final track commit. Reading the
+    // store after the wait could pick up another tab's replacement.
+    const progress = task?.getSnapshot();
+    if (task && progress && !progress.done && (!base || progress.generation?.id === base.id)) {
+      await (signal ? waitWithAbort(task.done, signal) : task.done);
+      base = task.getSnapshot().generation ?? base;
+    }
+    const current = base ?? (await acquisition.readCurrent(game,{gameVersion:version})).generation;
     if (!current) throw Error(t('installResources.dataFirst'));
     const wavs = files.filter(file => /\.wav$/i.test(file.name));
     if (wavs.length) {
@@ -198,8 +211,9 @@ export function createGameInstallation({acquisition, baseUrl, translate: t}: {
       const th06Wav = game==='th06' && version==='original' && /\.wav$/i.test(file.name) && th06MusicFile(file.name);
       (language || th06Wav || /\.(ttc|otf|ttf|ogg)$/i.test(file.name) ? extras : data).push(file);
     }
+    let imported: InstalledPackageGeneration | undefined;
     if (data.length) {
-      const original = version === 'original' && acquisition.originalFileNames(game).length > 0 &&
+      const original = acquisition.originalFileNames(game, version).length > 0 &&
         await (await import('./retail-input-archive')).isOriginalGameSelection(data);
       checkPreparationAbort(signal);
       if (original) {
@@ -215,26 +229,30 @@ export function createGameInstallation({acquisition, baseUrl, translate: t}: {
           } finally {await releaseRetailInputs(tracks);}
         }
         const resources = extras.filter(file => /\.(ttc|otf|ttf|ogg|wav)$/i.test(file.name));
-        await acquisition.importFiles(game, [...data, ...resources], {signal, archivePassword, onProgress});
+        imported = await acquisition.importFiles(game, [...data, ...resources], {gameVersion: version, signal, archivePassword, onProgress});
         for (const file of resources) extras.splice(extras.indexOf(file), 1);
-      } else await acquisition.importFiles(game, data, {signal, archivePassword, onProgress});
+      } else imported = await acquisition.importFiles(game, data, {gameVersion: version, signal, archivePassword, onProgress});
     }
-    if (extras.length) await supplement(game,version,extras,signal,onProgress);
-    return acquisition.readCurrent(game,{gameVersion:version});
+    // A ZIP can declare a different edition. Its companion files belong to
+    // that exact installation even if another tab has since replaced it.
+    const edition = imported ? descriptorGameVersion(imported.descriptor) : version;
+    if (extras.length) await supplement(game,edition,extras,signal,onProgress,imported);
+    return acquisition.readCurrent(game,{gameVersion:edition});
   }
 
   async function download(job: GameDownload, options: DownloadRun, packageFetch: typeof fetch) {
     const {game,version}=job, {signal}=options;
     const product=PRODUCT_GAMES[game];
     const required='requiredShared' in product?product.requiredShared:['/msgothic.ttc','/unifont.otf'];
+    const hasFont=(item: InstalledPackageGeneration,target: string)=>item.descriptor.base.files.some(id=>
+      item.descriptor.files[id].target===target && item.files[id]?.objectId);
     // A local conversion owns this generation until it finishes. Installing
     // remote optional files concurrently would race its next track commit.
     const localMusic=version==='original'?acquisition.getOriginalMusicTask(game):undefined;
     const converting=localMusic?.getSnapshot();
     if (converting?.generation && !converting.done) {
       const current=(await acquisition.readCurrent(game,{gameVersion:version})).generation;
-      if (current?.descriptor.revision===converting.generation.descriptor.revision && required.every(target=>
-        current.descriptor.base.files.some(id=>current.descriptor.files[id].target===target && current.files[id]?.objectId))) {
+      if (current?.descriptor.revision===converting.generation.descriptor.revision && required.every(target=>hasFont(current,target))) {
         // Language packs use their own cache. They can finish while the local
         // soundtrack retains exclusive ownership of Package Store commits.
         options.onRequiredReady?.();
@@ -255,7 +273,7 @@ export function createGameInstallation({acquisition, baseUrl, translate: t}: {
     const hostManifest=acquisition.getMetadata().siteManifest;
     const fonts:File[]=[];
     for (const target of required) {
-      if (generation.descriptor.base.files.some(id=>generation.descriptor.files[id].target===target && generation.files[id]?.objectId)) continue;
+      if (hasFont(generation,target)) continue;
       const path=(target==='/msgothic.ttc'?hostManifest?.shared.vanillaFont:hostManifest?.shared.unicodeFont) ??
         (hostManifest?.shared.resourceMode==='external'?'shared'+target:undefined);
       if (hostManifest?.shared.resourceMode==='import' || !path) throw Error(t('package.missingRequiredResource',{resource:target.slice(1)}));
@@ -263,7 +281,26 @@ export function createGameInstallation({acquisition, baseUrl, translate: t}: {
       if (!response.ok) throw Error(`${target}: HTTP ${response.status}`);
       fonts.push(new File([await response.blob()],target.slice(1)));
     }
-    if (fonts.length) generation=await supplement(game,version,fonts,signal);
+    if (fonts.length) {
+      try {
+        generation=await supplement(game,version,fonts,signal,undefined,generation);
+      } catch (error) {
+        checkPreparationAbort(signal);
+        // A local import can finish the same selection while fonts are in
+        // flight. Only accept it for the original DATA and the entire job.
+        const latest=(await acquisition.readCurrent(game,{gameVersion:version})).generation;
+        const ids=gameDataFileIds(generation.descriptor);
+        if (!latest || latest.id===generation.id || latest.descriptor.revision!==generation.descriptor.revision ||
+            latest.descriptor.runtimeRequirement?.dataLayout!==generation.descriptor.runtimeRequirement?.dataLayout ||
+            !ids.length || ids.some(id=>!generation.files[id]?.objectId || generation.files[id].objectId!==latest.files[id]?.objectId) ||
+            !required.every(target=>hasFont(latest,target)) || !installationReady(job,await plan(game,version,signal))) throw error;
+        await acquisition.refreshInstalled(game);
+        if ((await acquisition.readCurrent(game,{gameVersion:version})).generation?.id!==latest.id) throw error;
+        checkPreparationAbort(signal);
+        options.onRequiredReady?.();
+        return 'already-installed' as const;
+      }
+    }
     if (job.music && isTh075Resources(generation) && !runtimeOggFileIds(generation.descriptor).length)
       generation=await declareHostedOgg(generation,acquisition,t,signal,packageFetch);
     await acquisition.refreshInstalled(game);

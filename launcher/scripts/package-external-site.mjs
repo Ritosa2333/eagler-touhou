@@ -1,12 +1,13 @@
 #!/usr/bin/env node
+import { publishDirectory } from "../lib/atomic-file.mjs";
 import {reactAppShellMatchesSite} from '../lib/react-app-shell-deployment.mjs';
 import { createHash, randomUUID } from "node:crypto";
-import { mkdir, mkdtemp, readFile, readdir, realpath, rename, rm, writeFile } from "node:fs/promises";
+import { mkdir, mkdtemp, readFile, readdir, realpath, rm, writeFile } from "node:fs/promises";
 import { tmpdir } from "node:os";
 import { basename, dirname, isAbsolute, relative, resolve, sep } from "node:path";
 import { fileURLToPath } from "node:url";
 import { isDeepStrictEqual } from "node:util";
-import { normalizeProductSelection } from "../lib/product-selection.mjs";
+import { normalizeProductSelection, selectExternalGameFeatures } from "../lib/product-selection.mjs";
 import { validateSiteManifest } from "../lib/contracts/site-manifest.mjs";
 import { run } from "../host/lib/process.mjs";
 import { readReactFrontendArtifact } from "../lib/react-frontend-artifact.mjs";
@@ -131,10 +132,7 @@ try {
   await writeFile(featureConfig, `${JSON.stringify({
     schema: "eagler-touhou/server-features/1",
     resourceMode: "external",
-    games: Object.fromEntries(games.map(game => [game, {
-      languages: (sourceManifest.games[game].languageOptions || []).map(language => language.id).filter(Boolean),
-      thprac: !!sourceManifest.games[game].features?.thprac,
-    }])),
+    games: selectExternalGameFeatures(sourceManifest.games, games),
     ...(sourceManifest.shared.netplayRelay ? { netplayRelay: sourceManifest.shared.netplayRelay } : {}),
   }, null, 2)}\n`);
   await run(process.execPath, [
@@ -158,8 +156,7 @@ try {
     throw new Error("external frontend identity does not match its hosted source");
   }
   await assertMatchingRuntimeTrees(source, candidate);
-  await rm(output, { recursive: true, force: true });
-  await rename(candidate, output);
+  await publishDirectory(candidate, output);
 } finally {
   await rm(featureConfig, { force: true });
   await rm(candidate, { recursive: true, force: true });

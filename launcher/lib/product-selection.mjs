@@ -20,6 +20,15 @@ export function selectProductEntries(entries, games) {
   return Object.fromEntries(games.map(game => [game, entries[game]]));
 }
 
+// Only products with downloadable languages use a publication allowlist.
+export function selectExternalGameFeatures(entries, games) {
+  return Object.fromEntries(games.map(game => [game, {
+    ...(PRODUCT_GAMES[game].features.languages
+      ? { languages: (entries[game].languageOptions || []).map(option => option.id).filter(Boolean) } : {}),
+    thprac: !!entries[game].features?.thprac,
+  }]));
+}
+
 export function assertProductEntriesRegistered(entries, label = "product entries") {
   if (!entries || typeof entries !== "object" || Array.isArray(entries)) {
     throw new Error(`${label} must be an object`);

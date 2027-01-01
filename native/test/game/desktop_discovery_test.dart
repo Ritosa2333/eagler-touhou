@@ -119,6 +119,47 @@ void main() {
     );
   }
 
+  test(
+    'the shared entry in a solo release needs its verified product',
+    () async {
+      final row = catalog.singleWhere((row) => row['id'] == 'th09') as Map;
+      final settings = row['settings'] as Map;
+      final single = settings['nativeLaunch']['single'] as Map;
+      Game release({bool rooms = false, Map? profile}) => Game.fromJson({
+        ...row.cast<String, dynamic>(),
+        'multiplayer': rooms,
+        'multiplayerRules': null,
+        'settings': {
+          ...settings.cast<String, dynamic>(),
+          'nativeLaunch': {'single': (profile ?? single).cast<String, dynamic>()},
+        },
+      });
+      final game = release();
+      final receipt = await install('th09mp', 'th09', room: true);
+      final runtime = await desktop.installed(game, multiplayer: false);
+      expect(runtime?.generation, generation);
+      expect(await desktop.installed(game, multiplayer: true), isNull);
+      expect(
+        await desktop.installed(release(rooms: true), multiplayer: false),
+        isNull,
+      );
+      await receipt.delete();
+      expect(await desktop.installed(game, multiplayer: false), isNull);
+      for (final (product, target) in [
+        ('th09mp', 'th09-mp'),
+        ('th10mp', 'th09'),
+      ]) {
+        await install(product, target);
+        final wrong = release(
+          profile: {...single, 'product': product, 'target': target},
+        );
+        expect(await desktop.installed(wrong, multiplayer: false), isNull);
+      }
+      expect(await marker.exists(), isFalse);
+    },
+    skip: !Platform.isLinux && !Platform.isWindows,
+  );
+
   test('a desktop-only install selects each mode independently', () async {
     final game = title();
     await install('th11', 'th11');

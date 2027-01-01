@@ -1086,6 +1086,10 @@ struct App {
     AudioPreview coop_music;
     bool coop_effects_gated=false;
     bool quiet_browser_boot=false;
+#ifdef SOEW_SDL_HOST
+    struct ReplayLaunch {fs::path file;soew::NativeReplay run;};
+    std::optional<ReplayLaunch> standalone_replay;
+#endif
     bool browser_always_hitbox=false;
     int browser_language=-1,browser_music=-1;
 #endif
@@ -1724,6 +1728,9 @@ void return_to_title(App &app){
     app.replay_pending.reset();app.replay_confirm.reset();app.replay_menu={};
     if(app.replay_menu_restore){app.menu=*app.replay_menu_restore;app.replay_menu_restore.reset();}
     app.z_input.clear();app.menu.shot_confirmed=false;app.menu.shot_screen=false;app.menu.extra_mode=false;app.menu.allowed=false;app.menu_visible=true;
+#ifdef SOEW_SDL_HOST
+    if(app.standalone_replay){host_exit();return;}
+#endif
     start_preview(app,0);
 }
 void publish_replay(App &app,soew::NativeReplay replay,std::unique_ptr<soew::EncounterScene> scene,
@@ -1733,6 +1740,9 @@ void publish_replay(App &app,soew::NativeReplay replay,std::unique_ptr<soew::Enc
     app.hud_input=0;
     const auto &run=*app.replay_playback;
     if(!app.menu.plays_akyu()||run.config.music==Menu::music_off)app.menu.music=run.config.music;
+#ifdef SOEW_SDL_HOST
+    if(app.standalone_replay&&app.browser_music==Menu::music_off)app.menu.music=Menu::music_off;
+#endif
     app.menu.autofire=run.config.autofire;app.menu.reduced=run.config.reduced;
     app.stage_scene.emplace(std::move(*scene));app.replay_session.emplace(std::move(session));
 #if defined(__EMSCRIPTEN__) || defined(SOEW_SDL_HOST)
@@ -1752,7 +1762,11 @@ void publish_replay(App &app,soew::NativeReplay replay,std::unique_ptr<soew::Enc
         app.tr(L"リプレイ再生中　Esc：停止",L"Replay playback | Esc: Stop",L"正在回放录像 | Esc：停止",L"正在重播錄影 | Esc：停止");
 }
 void launch_replay(App &app,const fs::path &file,int target=-1){
+#ifdef SOEW_SDL_HOST
+    auto run=app.standalone_replay?std::move(app.standalone_replay->run):soew::load_native_replay(file);
+#else
     auto run=soew::load_native_replay(file);
+#endif
     const auto boundary=target<0?0:soew::story_replay_stage_start(run,target);
     soew::ReplaySession session(run);
     auto scene=run.practice?soew::load_practice_replay_scene(app.assets_root,run):
@@ -3707,6 +3721,9 @@ LRESULT CALLBACK window_proc(HWND hwnd, UINT message, WPARAM w, LPARAM l) {
                     if(step.status==soew::ReplayStepStatus::Failed){
                         app->stage_scene->invalidate_hitboxes();
                         std::cerr<<"Run step failed: "<<step.error<<'\n';
+#ifdef SOEW_SDL_HOST
+                        if(app->standalone_replay)app->failed=true;
+#endif
                         if(app->replay_playback)exit_replay_playback(*app,app->tr(L"リプレイの内容が一致しませんでした",L"Replay mismatch",L"录像内容不一致",L"錄影內容不一致"));
                         else {app->recorder.reset();app->notice=app->tr(L"プレイを停止しました",L"Run stopped",L"游戏已停止",L"遊戲已停止");app->stage_scene->paused=true;}
                         caption(hwnd,*app);break;
@@ -3999,6 +4016,14 @@ extern "C" EMSCRIPTEN_KEEPALIVE int soew_full_virtual_input(unsigned mask,unsign
 }
 void leave_browser_coop(){DestroyWindow(browser_hwnd);}
 #ifdef SOEW_SDL_HOST
+void soew::portable::PrepareReplay(const fs::path &path){
+    browser_app.standalone_replay.reset();
+    if(path.empty())return;
+    // Decode before opening DATA. The selected file can change during launch.
+    if(!fs::is_regular_file(path))throw std::runtime_error("Missing TH02 replay");
+    browser_app.standalone_replay.emplace(path,soew::load_native_replay(path));
+}
+bool soew::portable::ReplayFailed(){return browser_app.failed;}
 extern "C" void soew_host_close(){
     if(browser_hwnd)DestroyWindow(browser_hwnd);
     browser_app.coop_music.stop();
@@ -4168,6 +4193,14 @@ extern "C" EMSCRIPTEN_KEEPALIVE unsigned soew_full_coop_frame(){
 extern "C" EMSCRIPTEN_KEEPALIVE unsigned soew_full_logic_frames(){
     return unsigned(browser_app.logic_rate.frames());
 }
+#ifdef __EMSCRIPTEN__
+extern "C" EMSCRIPTEN_KEEPALIVE int soew_full_validate_replay(){
+    try{
+        soew::inspect_native_replay("/tmp/validate.rep");
+        return 1;
+    }catch(const std::exception&){return 0;}
+}
+#endif
 int soew_full_import_replay(){
     try{
 #ifdef SOEW_SDL_HOST
@@ -4227,6 +4260,9 @@ int wmain(int argc, wchar_t **argv) {
                 if(value==soew::Settings::wide_language_id(lang))return lang;
             throw std::runtime_error("Expected language ID ja, en, zh-Hans or zh-Hant");
         };
+#ifdef SOEW_SDL_HOST
+        if(browser_app.standalone_replay)replay_file=browser_app.standalone_replay->file;
+#endif
         using PracticePage=soew::PracticePanel::Page;
         std::optional<PracticePage> practice_dump;
         bool practice_shots_dump=false;

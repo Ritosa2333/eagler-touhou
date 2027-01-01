@@ -2,6 +2,7 @@ import {test} from 'node:test';
 import assert from 'node:assert/strict';
 import {readdirSync} from 'node:fs';
 import {presentationCases} from './presentation-cases.mjs';
+import {checkGameWindow} from './game-window.mjs';
 import {root, targets} from '../../tools/ports/inputs.mjs';
 import {checkRuntimeSource, protocolOwners, runtimeSources} from '../../tools/ports/runtime-contracts.mjs';
 import {STATUS_SCHEMA, validateStatusReport} from '../../tools/ports/status.mjs';
@@ -60,7 +61,7 @@ test('each workspace check runs its file once per game and mode, even across gro
   }
 });
 
-test('each presentation case runs against its own ordinary build', () => {
+test('each presentation case runs against its declared modes', () => {
   const expected = targets({variant:'normal'}).filter(({game}) => Object.hasOwn(presentationCases, game));
   for (const {game} of expected) {
     const entry = presentationCases[game];
@@ -68,7 +69,9 @@ test('each presentation case runs against its own ordinary build', () => {
       : ['launcher/tests/test-presentation-contract-coverage.mjs'];
     for (const file of files) {
       const groups = workspace.filter(run => run.gate.files.includes(file) && run.targets.some(t => t.game === game));
-      assert.deepEqual(groups.map(run => keys(run.targets)), [[game + '/normal']], file + ' ' + game);
+      const modes = entry.multiplayer ? ['normal', 'multiplayer'] : ['normal'];
+      assert.deepEqual(groups.map(run => keys(run.targets)).sort(), modes.map(mode => [game + '/' + mode]).sort(), file + ' ' + game);
+      for (const {targets, env} of groups) assert.equal(env.EAGLER_PORT_CHECK_VARIANT, targets[0].variant);
     }
   }
 });
@@ -80,6 +83,18 @@ test('a clock failure belongs to the game that ran it', () => {
     assert.deepEqual(JSON.parse(env.EAGLER_PORT_CHECK_GAMES), [target.game]);
   }
   assert.deepEqual(select('th05-normal-presentation').map(run => keys(run.targets)), [['th05/normal']]);
+  assert.deepEqual(select('multiplayer-presentation').map(run => keys(run.targets)), [['th06/multiplayer']]);
+});
+
+test('a shared window registers its room exercise only for multiplayer', () => {
+  const cases = variant => {
+    const names = [];
+    checkGameWindow(name => names.push(name), 'th06', variant);
+    return names;
+  };
+  const normal = cases('normal'), room = cases('multiplayer');
+  assert.equal(room.length, 1);
+  assert.deepEqual([...normal, ...room], cases());
 });
 
 test('check each sound build separately, each touch source once and the launcher once', () => {

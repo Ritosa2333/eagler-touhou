@@ -5,10 +5,11 @@ import { test, describe, beforeAll, afterAll } from 'vitest';
 import { execFile } from 'node:child_process';
 import { promisify } from 'node:util';
 import { createHash } from 'node:crypto';
-import { cp, mkdir, mkdtemp, readFile, readdir, readlink, rm, symlink, writeFile } from 'node:fs/promises';
+import { cp, mkdir, mkdtemp, readFile, readdir, readlink, rename, rm, symlink, writeFile } from 'node:fs/promises';
 import { tmpdir } from 'node:os';
 import { resolve } from 'node:path';
-import { fileURLToPath } from 'node:url';
+import { fileURLToPath, pathToFileURL } from 'node:url';
+import { nodeHostExecutable } from '../../lib/node-runtime.mjs';
 import { verifyReleaseManifest, writeReleaseManifest } from '../../lib/release-manifest.mjs';
 import { readReactFrontendArtifact } from '../../lib/react-frontend-artifact.mjs';
 import { writeRuntimeGeneration } from '../../lib/runtime-generations.mjs';
@@ -103,7 +104,7 @@ describe('external conversion preserves the verified source frontend rather than
       artwork = resolve(work, 'empty-artwork');
     await mkdir(assets);
     await mkdir(artwork);
-    await writeFile(resolve(assets, 'th08.dat'), 'bounded synthetic retail DATA');
+    for (const name of ['th08.dat', 'thsss.dat']) await writeFile(resolve(assets, name), 'bounded synthetic retail DATA');
     for (const name of ['msgothic.ttc', 'unifont.otf']) await writeFile(resolve(assets, name), 'synthetic font');
     const features = resolve(work, 'features.json');
     await writeFile(
@@ -111,7 +112,12 @@ describe('external conversion preserves the verified source frontend rather than
       JSON.stringify({
         schema: 'eagler-touhou/server-features/1',
         resourceMode: 'hosted',
-        games: { th08: { languages: ['ja'], thprac: false } },
+        games: {
+          thsss: { thprac: false },
+          th08: { languages: ['ja'], thprac: false },
+          th128: { thprac: false },
+          th143: { thprac: false },
+        },
       }),
     );
     const hosted = {};
@@ -128,10 +134,11 @@ describe('external conversion preserves the verified source frontend rather than
           `--runtime-release=${runtime}`,
           `--feature-config=${features}`,
           '--profile=web-validation-external-frontend',
-          '--games=th08',
+          '--games=thsss,th08,th128,th143',
           '--music=midi',
           `--artwork-dir=${artwork}`,
           `--th08-assets=${assets}`,
+          `--thsss-assets=${assets}`,
           `--font=${resolve(assets, 'unifont.otf')}`,
           `--vanilla-font=${resolve(assets, 'msgothic.ttc')}`,
           ...(site ? [`--site-url=${site}`] : []),
@@ -139,7 +146,8 @@ describe('external conversion preserves the verified source frontend rather than
         { EAGLER_REACT_BUILD_DIRECTORY: build, ...(kind === 'plain' ? { EAGLER_FRONTEND: 'react' } : {}) },
       );
     }
-    await rm(plainBuild, { recursive: true });
+    const recoveryBuild = resolve(work, 'recovery-build');
+    await rename(plainBuild, recoveryBuild);
     await rm(isolatedBuild, { recursive: true });
     const hostedBytes = new Map(
       await Promise.all(Object.values(hosted).map(async (path) => [path, await hashes(path)])),
@@ -161,7 +169,7 @@ describe('external conversion preserves the verified source frontend rather than
     context = {
       cache,
       work,
-      plainBuild,
+      recoveryBuild,
       isolatedBuild,
       runtime,
       assets,
@@ -205,6 +213,78 @@ describe('external conversion preserves the verified source frontend rather than
     assert.deepEqual(await hashes(resolve(output, 'runtime')), await hashes(resolve(hosted.plain, 'runtime')));
     assert.equal((await verifyReleaseManifest(output)).parameters.runtimeBuildProvenance, 'verified-runtime-release');
     assert.ok(target.files.every((file) => !/^(?:games|shared)\//.test(file.path)));
+    const { games } = await json(resolve(output, 'site-manifest.json'));
+    assert.deepEqual(Object.keys((await json(resolve(output, 'release-catalog.json'))).games), ['thsss', 'th08']);
+    for (const [game, language] of [['th128', 'lang_zh-hans'], ['th143', 'ja']]) {
+      assert.deepEqual(games[game].languageOptions.map((option) => option.id), [language]);
+      assert.equal(games[game].package, undefined);
+    }
+  });
+  test('recovery keeps local languages without requiring downloadable packages for imported games', async () => {
+    const { work, hosted, runtime, recoveryBuild } = context;
+    const output = resolve(work, 'recovered');
+    await command(
+      [
+        'tools/maintainer/recover-external-site.mjs',
+        `--source=${hosted.plain}`,
+        `--output=${output}`,
+        `--runtime-release=${runtime}`,
+        '--profile=web-validation-external-frontend',
+      ],
+      { EAGLER_REACT_BUILD_DIRECTORY: recoveryBuild },
+    );
+    const source = await json(resolve(hosted.plain, 'site-manifest.json'));
+    const target = await json(resolve(output, 'site-manifest.json'));
+    assert.equal(target.shared.resourceMode, 'external');
+    assert.deepEqual(target.games, source.games);
+    assert.deepEqual(Object.keys((await json(resolve(output, 'release-catalog.json'))).games), ['thsss', 'th08']);
+  });
+  test('failed final moves preserve the active site and permit retry', async () => {
+    const { work, hosted, runtime, recoveryBuild, features, artwork } = context;
+    const fault = resolve(work, 'interrupt-rename.mjs');
+    // Intercept only the first attempt to install the candidate in this subprocess.
+    await writeFile(fault, `
+      import fs from 'node:fs/promises';
+      import { syncBuiltinESMExports } from 'node:module';
+      const rename = fs.rename;
+      let interrupted = false;
+      fs.rename = async (from, to) => {
+        if (!interrupted && to === process.env.ACTIVE_SITE) {
+          interrupted = true;
+          throw Object.assign(Error('interrupted final move'), { code: 'EACCES' });
+        }
+        return rename(from, to);
+      };
+      syncBuiltinESMExports();
+    `);
+    for (const mode of ['external', 'import']) {
+      const output = resolve(work, 'current-' + mode);
+      await mkdir(output);
+      await writeFile(resolve(output, 'sentinel'), 'keep');
+      const args = [
+        ...(mode === 'external'
+          ? ['scripts/package-external-site.mjs', `--source=${hosted.plain}`]
+          : [
+              'scripts/package-server.mjs',
+              '--no-download',
+              `--site-manifest=${resolve(hosted.plain, 'site-manifest.json')}`,
+              `--feature-config=${features}`,
+              `--artwork-dir=${artwork}`,
+            ]),
+        `--output=${output}`,
+        `--runtime-release=${runtime}`,
+        '--games=thsss,th08,th128,th143',
+        '--profile=web-validation-external-frontend',
+      ];
+      const env = { ...environment, EAGLER_REACT_BUILD_DIRECTORY: recoveryBuild, ACTIVE_SITE: output };
+      const run = (options) => execute(nodeHostExecutable(), [...options, ...args], { cwd: project, env });
+      await assert.rejects(run(['--import', pathToFileURL(fault).href]), /interrupted final move/);
+      assert.deepEqual(await readdir(output), ['sentinel']);
+      assert.equal(await readFile(resolve(output, 'sentinel'), 'utf8'), 'keep');
+      await run([]);
+      assert.equal((await json(resolve(output, 'site-manifest.json'))).shared.resourceMode, mode);
+      await verifyReleaseManifest(output, { exactFiles: true });
+    }
   });
   test('isolated source preserves exact origin, mount and rebuilt Runtime-bound worker', async () => {
     const { work, hosted, convert, verify } = context;

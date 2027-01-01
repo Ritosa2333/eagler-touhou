@@ -1342,46 +1342,100 @@ void main() {
     });
   }
 
-  for (final transferred in [false, true]) {
-    testWidgets(
-      'a missing transfer or failed game still recovers ($transferred)',
-      (tester) async {
-        final (:controller, :repository) = _make();
-        controller.start();
-        await tester.pump();
-        final channel = repository.channels.single;
-        final room = {
-          ..._room(seats: [_me, 'fixture-peer-id'], phase: 'running'),
-          'startSerial': 5,
-          'roomInstance': instance,
-        };
-        channel.incoming.add({'type': 'state', 'room': room, 'roomHandoff': 1});
-        await tester.pump();
-        controller.bindNativeGame(5);
-        NativeRoomPort.receiveFrame('{"type":"room-game-ready","serial":5}');
-        if (transferred) {
+  for (final state in ['transferred', 'slow', 'declined', 'busy', 'returned']) {
+    testWidgets('room handoff after a $state attempt', (tester) async {
+      final (:controller, :repository) = _make();
+      controller.start();
+      await tester.pump();
+      final channel = repository.channels.single;
+      final room = {
+        ..._room(seats: [_me, 'fixture-peer-id'], phase: 'running'),
+        'startSerial': 5,
+        'roomInstance': instance,
+      };
+      channel.incoming.add({'type': 'state', 'room': room, 'roomHandoff': 1});
+      await tester.pump();
+      controller.bindNativeGame(5);
+      const ready = '{"type":"room-game-ready","serial":5}';
+      const refused = '{"type":"room-handoff-result","serial":5,"ok":false}';
+      void offers(int n) =>
+          expect(channel.of('prepare-room-handoff'), hasLength(n));
+      NativeRoomPort.receiveFrame(ready);
+      NativeRoomPort.receiveFrame(ready);
+      offers(1);
+      switch (state) {
+        case 'transferred':
           await channel.drop(code: 4008, reason: 'room handed off');
-        }
-        await tester.pump(const Duration(seconds: 8));
-        expect(repository.channels, hasLength(1));
-        if (transferred) {
-          NativeRoomPort.receiveFrame(
-            '{"type":"room-handoff-result","serial":5,"ok":false}',
-          );
+          await tester.pump(const Duration(seconds: 8));
+          expect(repository.channels, hasLength(1));
+          NativeRoomPort.receiveFrame(refused);
           expect(controller.connection, RoomConnection.reconnecting);
           await tester.pump(const Duration(seconds: 1));
           expect(repository.addresses.last.queryParameters['intent'], 'join');
           expect(repository.channels, hasLength(2));
           _state(repository.channels.last, room);
           await tester.pump();
-        } else {
-          NativeRoomPort.receiveFrame('{"type":"room-game-ready","serial":5}');
-          expect(channel.of('prepare-room-handoff'), hasLength(2));
-        }
-        expect(controller.connected, isTrue);
-        controller.unbindNativeGame(5, returned: false);
-      },
-    );
+        case 'slow':
+          channel.incoming.add({
+            'type': 'room-handoff-result',
+            'ok': false,
+            'code': 'unavailable',
+          });
+          await tester.pump();
+          NativeRoomPort.receiveFrame(
+            '{"type":"room-handoff-result","serial":4,"ok":false}',
+          );
+          NativeRoomPort.receiveFrame(
+            '{"type":"room-handoff-result","serial":5,"ok":true,"owner":"lobby"}',
+          );
+          await tester.pump(const Duration(seconds: 8));
+          offers(1);
+          NativeRoomPort.receiveFrame(ready);
+          offers(2);
+        case 'declined':
+          NativeRoomPort.receiveFrame(refused);
+          await tester.pump(const Duration(seconds: 5));
+          offers(1);
+          await tester.pump(const Duration(seconds: 1));
+          offers(2);
+          NativeRoomPort.receiveFrame(refused);
+          await tester.pump(const Duration(seconds: 30));
+          offers(2);
+          NativeRoomPort.receiveFrame(ready);
+          offers(3);
+          await tester.pump(const Duration(seconds: 8));
+          NativeRoomPort.receiveFrame(refused);
+          offers(4);
+        case 'busy':
+          expect(
+            controller.chat.report((
+              client: 'fixture-peer-id',
+              id: 1,
+              author: 'peer',
+              name: 'P2',
+              text: 'report',
+              phrase: null,
+              spectator: false,
+            ), ''),
+            isTrue,
+          );
+          NativeRoomPort.receiveFrame(refused);
+          await tester.pump(const Duration(seconds: 22));
+          offers(1);
+          expect(controller.chat.busy, isTrue);
+          await tester.pump(const Duration(seconds: 2));
+          expect(controller.chat.busy, isFalse);
+          offers(2);
+        case 'returned':
+          NativeRoomPort.receiveFrame(refused);
+      }
+      expect(controller.connected, isTrue);
+      controller.unbindNativeGame(5, returned: false);
+      if (state == 'returned') {
+        await tester.pump(const Duration(seconds: 7));
+        offers(1);
+      }
+    });
   }
 
   test('identity refresh waits for the game to return its room', () async {

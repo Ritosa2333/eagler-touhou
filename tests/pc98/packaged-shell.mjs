@@ -13,7 +13,7 @@ import {launchBrowser} from '../../tools/browser/launch.mjs';
 const [game, runtime, data] = process.argv.slice(2);
 const titles = {
   th01: {root:'/savesth01', save:'scores.dat', room:'netplay/app.js'},
-  th02: {root:'/soew/save', room:'managed-native-room.mjs'},
+  th02: {root:'/soew/save', save:'soew-settings.json', room:'managed-native-room.mjs'},
   th04: {root:'/savesth04', save:'MIKO.CFG', room:'netplay/room.js'},
 };
 assert(Object.hasOwn(titles, game) && runtime,
@@ -165,6 +165,34 @@ try {
         await rpc('sync');
       }
       assert.deepEqual((await rpc('read', {path:save})).bytes, bytes);
+      if (game === 'th04' && !multiplayer) {
+        // Exercise the real solo adapter before the viewer opens an emulator.
+        const viewer = epoch === 1;
+        const options = {replayViewer:true, multiplayerPreflight:!viewer};
+        await rpc('configure', {music:'none', language:'ja', options});
+        await rpc('launch');
+        const denied = /请退出游戏后管理文件/;
+        await assert.rejects(rpc('write', {path:save, bytes:[7]}), denied);
+        await assert.rejects(rpc('remove', {path:save}), denied);
+        assert.deepEqual((await rpc('read', {path:save})).bytes, bytes);
+        const path = 'replay/live.th04r';
+        const {encodeExternalReplay} = await import('../../ports/th04/web/replay/external-codec.js');
+        const tape = await encodeExternalReplay({
+          game:'04', language:'jp', boundaryMode:'sleep', runtime:'main', endBoundary:1, identity:'a'.repeat(64),
+          result:{memoryHash:'00000000', memorySha256:'b'.repeat(64), memoryBytes:1,
+            boundary:1, clockCount:1, extraClockReads:0, endReason:'sleep'},
+        }, {clockChunks:[Uint8Array.of(1,0,0,0,0,0,0,0,0)], events:[], disk:Uint8Array.of(1)});
+        const replay = [...new Uint8Array(await tape.arrayBuffer())];
+        if (viewer) {
+          await rpc('write', {path, bytes:replay});
+          await assert.rejects(rpc('write', {path, bytes:replay}), /已存在/);
+          assert.deepEqual((await rpc('read', {path})).bytes, replay);
+          await rpc('remove', {path});
+        } else {
+          await assert.rejects(rpc('write', {path, bytes:replay}), denied);
+          await assert.rejects(rpc('remove', {path}), denied);
+        }
+      }
     }
     await rpc('network-cancel');
     assert.equal(await page.evaluate(() => events.filter(e => e.event === 'exit').length), 1);

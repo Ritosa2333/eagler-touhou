@@ -12,6 +12,7 @@ import {buildNetplayRelay} from '../../../services/relay/scripts/build.mjs';
 import {writeRelayPackage} from '../../../services/relay/scripts/package.mjs';
 import {
   assertHostedSiteMatchesOperatorProfile,
+  copyOperatorPayload,
   validateOperatorProfile,
   verifyOperatorDelivery,
   writeOperatorIntegrity,
@@ -80,7 +81,7 @@ const operationRoot = resolve(incompleteRoot, randomUUID());
 const candidate = resolve(operationRoot, basename(output));
 await mkdir(candidate, { recursive: true });
 try {
-  await cp(resolve(assets, "payload"), candidate, { recursive: true });
+  await copyOperatorPayload(resolve(assets, "payload"), candidate);
   await cp(hosted, resolve(candidate, "site"), { recursive: true });
   await copyFile(profilePath, resolve(candidate, "operator-profile.json"));
   await copyFile(resolve(formalRelease, "verification-report.json"), resolve(candidate, "verification-report.json"));

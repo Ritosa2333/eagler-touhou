@@ -1728,6 +1728,84 @@ async function putLocalFiles(root, files) {
   } finally {db.close();}
 }
 
+test('actual BrowserLauncher: TH16 keeps the queued directory and owner across account changes', async () => {
+  enableCloudSessions();
+  const game = 'th16', name = 'scoreth16.dat', key = 'eagler-cloud-sync-v1:save:' + game;
+  const product = {id:game, game, multiplayer:false, files:[name], requiredFiles:[name], revision:0};
+  const uploads = [];
+  let unblock, listing;
+  const hold = new Promise(resolve => {unblock = resolve;});
+  api.setAccountRequest(async (path, {signal}, body) => {
+    if (path === 'v1/me/cloud-saves') {
+      listing = signal;
+      await hold;
+      return {products:[product], saves:[], pending:[], limits:{fileBytes:4194304,totalBytes:8388608,files:6}};
+    }
+    assert.equal(path, 'v1/me/cloud-saves/th16');
+    const owner = api.testAccountSession.getSnapshot().user?.username;
+    const file = body.get('files');
+    const bytes = new Uint8Array(await file.arrayBuffer());
+    uploads.push([owner, body.get('baseRevision'), file.name, ...bytes]);
+    return {product:game,revision:1,uploadedAt:'2026-11-05T00:00:00.000Z',
+      files:[{name,bytes:bytes.length,sha256:createHash('sha256').update(bytes).digest('hex')}],
+      statistics:{game,parserVersion:1,format:'test',complete:true,playtimeSeconds:null,
+        applicationTimeSeconds:null,playCount:1,clearCount:null,loadouts:[],progress:[],warnings:[]}};
+  });
+  const account = async username => {
+    api.setAccountSessionResult({user:{username,name:username}});
+    await React.act(async () => env.window.dispatchEvent(new env.window.StorageEvent('storage',{key:'account-session-changed'})));
+    await until(() => api.testAccountSession.getSnapshot().user?.username === username, 'login as ' + username);
+  };
+  const prior = globalThis.FormData;
+  globalThis.FormData = NativeFormData;
+  try {
+    const host = developmentAcquisitionHost([game]);
+    host.shared.testBuild = true;
+    const language = {id:'lang_zh-hans', title:'简体中文', pack:{url:'lang/zh.zip',bytes:2,runtimeVersion:'fixture',sha256:'a'.repeat(64),files:1}};
+    host.games[game].languages.push(language);
+    host.games[game].languageOptions.push(language);
+    const f = await mountBrowser({initial:'/en.html?game=th16&test',host,seedStorage(storage) {
+      storage.values.set(api.languagePreferenceStorageKey(game), 'ja');
+    }});
+    const session = api.getTestSession();
+    assert.equal(session.settings.getSnapshot().context.productId, game);
+    await until(() => session.cloudSync && api.testAccountSession.getSnapshot().status === 'member', 'cloud sync ready');
+    await React.act(async () => putLocalFiles('/savesth16', {['jp/'+name]:[22], ['chs/'+name]:[33]}));
+    const local = async selected => {
+      let file;
+      await React.act(async () => {[file] = await session.readLocalSaves(game, [name], selected);});
+      return [...new Uint8Array(await file.arrayBuffer())];
+    };
+    assert.deepEqual(await local(), [22]);
+    const journal = {owner:'alice',product:game,revision:0,language:'ja',runId:crypto.randomUUID(),fingerprint:'',verifiedBase:true};
+    f.storage.setItem(key,JSON.stringify(journal));
+    await React.act(async () => {session.settings.setLanguage('lang_zh-hans');});
+    assert.equal(session.settings.getSnapshot().language,'lang_zh-hans');
+    assert.deepEqual(await local(),[33]);
+    listing = undefined;
+    let first;
+    await React.act(async () => {first = session.cloudSync.flush();});
+    await until(() => listing, 'queued upload starts listing');
+    await account('bob');
+    assert.equal(listing.aborted, true);
+    unblock();
+    await first;
+    await React.act(async () => {await session.cloudSync.flush();});
+    assert.deepEqual(uploads, []);
+    assert.deepEqual(JSON.parse(f.storage.getItem(key)), journal);
+    await account('alice');
+    await React.act(async () => {await session.cloudSync.flush();});
+    await until(() => !session.cloudSync.hasLocalPending(game), 'original owner completes the queued upload');
+    await React.act(async () => {await session.cloudSync.flush();});
+    assert.deepEqual(uploads, [['alice','0',name,22]]);
+    assert.deepEqual(await local('ja'),[22]);
+    assert.deepEqual(await local(),[33]);
+    const saved = JSON.parse(f.storage.getItem(key));
+    assert.deepEqual([saved.owner,saved.language,saved.revision,saved.runId],['alice','ja',1,null]);
+  } finally {unblock(); globalThis.FormData = prior;}
+});
+
+
 for (const [product, entry] of [['th07','settings'], ['th07mp','settings'], ['th07','manager']]) {
   test(`actual BrowserLauncher: ${entry} downloads the original ${product} file without an installation`, async () => {
     const f = await mountBrowser({initial: '/en.html?game='+product, host: subsetHost(['th07'])});
@@ -2580,7 +2658,7 @@ test('actual BrowserLauncher: an export completing after Start cannot download, 
 const storageImportCases = [
   {kind: 'save', game: 'th06', name: 'import.dat', path: 'score.dat', accept: '.dat'},
   {kind: 'hint', game: 'th10', name: 'import.txt', path: 'hint/hint_user.txt', accept: '.txt'},
-  {kind: 'replay', game: 'th06', name: 'th6_01.rpy', path: 'replay/th6_01.rpy', accept: '.zip,.rpy,.rpyx,.th01r,.th03r,.th04r,.trpy,.rep'},
+  {kind: 'replay', game: 'th06', name: 'th6_01.rpy', path: 'replay/th6_01.rpy', accept: '.zip,.rpy,.rpyx'},
 ];
 async function runningStorageImport({kind, game}) {
   const f = await mountBrowser({initial: `/?game=${game}&keep=a%20b&lang=en`, host: installedHost([game], {multiplayer: false}), seedPackages: [game], seedStorage(storage) {
@@ -2949,7 +3027,14 @@ for (const newerStart of [false, true]) test(`actual BrowserLauncher: authentica
   try {
     await React.act(async () => {imported = session.importFile('replay', new NativeFile([new Uint8Array([1])], 'th6_01.rpy'), 'th06').then(() => {outcome = 'success';}, error => {outcome = error;});});
     await until(() => held, 'file preparation paused before native ownership');
-    if (newerStart) {await start({install:false}); await until(() => edge.requests.has('th10') && !session.transfer.getSnapshot().hidden, 'newer acquisition owns transfer');}
+    let request;
+    if (newerStart) {
+      await start({install:false});
+      await React.act(async () => {request = await edge.waitForRequest('th10');});
+      // Fetch registration can precede the transfer's first network update.
+      await until(() => session.transfer.getSnapshot().label === 'th10 fixture-th10.data' &&
+        !session.transfer.getSnapshot().hidden, 'newer acquisition owns transfer');
+    }
     assert.equal(playerOpen(), true);
     const transfer = session.transfer.getSnapshot();
     await React.act(async () => {releaseRead();});
@@ -2964,9 +3049,10 @@ for (const newerStart of [false, true]) test(`actual BrowserLauncher: authentica
     assert.equal(commands().includes('write'), false, 'terminal file task never writes or falsely reports success');
     assert.equal(playerOpen(), newerStart);
     if (newerStart) {
-      assert.equal(edge.requests.get('th10').signal.aborted, false, 'old file exit cannot cancel newer acquisition');
+      assert.equal(edge.requests.get('th10'), request, 'old file exit cannot replace the pending request');
+      assert.equal(request.signal.aborted, false, 'old file exit cannot cancel newer acquisition');
       assert.deepEqual(session.transfer.getSnapshot(), transfer, 'old file exit cannot replace, hide or cancel newer transfer');
-      f.autoReady = true; await React.act(async () => {edge.requests.get('th10').release();});
+      f.autoReady = true; await React.act(async () => {request.release();});
       await until(() => session.getRuntime().getSnapshot().launched, 'preserved TH10 acquisition finishes and launches');
       assert.equal(session.getRuntime().getSnapshot().game, 'th10'); assert.equal(playerOpen(), true);
     }
@@ -3031,11 +3117,11 @@ test('actual BrowserLauncher: downloads and add-ons lists local visual packs and
   assert.equal(session.settings.getGameVersion('th07'), 'original');
 });
 
-async function selectImport(file) {
+async function selectImport(...files) {
   await until(() => env.document.querySelector('.game-install-dialog input[type=file]'), 'shared installer is open');
   await click('.game-install-dialog [data-install-action=import]');
   const input = node('.game-install-dialog input[type=file]'); assert.match(input.accept, /\.zip/); assert.match(input.accept, /\.dat/);
-  Object.defineProperty(input, 'files', {configurable: true, value: [file]});
+  Object.defineProperty(input, 'files', {configurable: true, value: files});
   await React.act(async () => {input.dispatchEvent(new env.window.Event('change', {bubbles: true}));});
   await until(() => !env.document.querySelector('.game-install-dialog') || !env.document.querySelector('.game-install-dialog [data-install-action=import]')?.disabled, 'shared import settles');
 }
@@ -3179,6 +3265,142 @@ test('actual BrowserLauncher: failed installation explains the server error and 
   await click('.game-install-shortcut');
   assert.match(node('[data-download-failed="hsob"] p').textContent, /503/);
   assert.ok(node('[data-download-failed="hsob"] button').textContent.includes('Retry'));
+  await click('[data-download-failed="hsob"] button:last-child');
+  await selectImport(new NativeFile([], 'empty.zip'));
+  assert.equal(api.getTestSession().downloads.getSnapshot().failed.length, 1);
+  await selectImport(importPackageFile(game));
+  assert.equal(api.getTestSession().downloads.getSnapshot().failed.length, 0);
+  assert.equal(env.document.querySelector('.game-install-dialog .install-resource-error'), null);
+  await click('.game-install-dialog .ui-kit-dialog-close');
+  assert.equal(env.document.querySelector('[data-download-failed="hsob"]'), null);
+  assert.equal(playerOpen(), false);
+});
+
+test('actual BrowserLauncher: importing for an earlier original job preserves the selected visual pack', async () => {
+  await mountBrowser({initial: '/en.html?game=th06', resourceMode: 'import'});
+  const session = api.getTestSession(), game = 'th06';
+  let visual;
+  await React.act(async () => {
+    visual = await session.acquisition.importPackage({game, file: importPackageFile(game, 'beauty', Uint8Array.of(8, 9, 10))});
+  });
+  await until(() => session.settings.getSnapshot().context.beautyInstalled, 'visual pack is available');
+  await React.act(async () => {
+    session.settings.setGameVersion('beauty');
+    session.requestInstallation({game, version: 'original'});
+  });
+  await selectImport(importPackageFile(game));
+  await React.act(async () => {
+    assert.equal(session.settings.getGameVersion(game), 'beauty');
+    assert.equal((await api.readCurrentPackageGeneration(game, {gameVersion: 'beauty'})).generation.id, visual.id);
+    assert.ok((await api.readCurrentPackageGeneration(game, {gameVersion: 'original'})).generation);
+  });
+});
+
+for (const [game, requested, declared] of [['th06', 'original', 'beauty'], ['th07', 'beauty', 'original']]) {
+  test(game + ' keeps a ZIP and its companion font in the declared edition', async () => {
+    await mountBrowser({initial: '/en.html?game=' + game, host: installedHost([game]),
+      seedPackages: [importPackageFile(game, requested), importPackageFile(game, declared)]});
+    const session = api.getTestSession();
+    const current = async gameVersion => (await api.readCurrentPackageGeneration(game, {gameVersion})).generation;
+    let previous;
+    await React.act(async () => {
+      previous = await current(requested);
+      session.requestInstallation({game, version: requested});
+    });
+    const preference = session.settings.getGameVersion(game);
+    await selectImport(importPackageFile(game, declared, Uint8Array.of(5, 6, 7)), new NativeFile(['ttcf-test'], 'msgothic.ttc'));
+    await React.act(async () => {
+      assert.equal((await current(requested)).id, previous.id);
+      const {files} = await current(declared);
+      assert.equal(await (await api.readPackageObject(files.font.objectId)).blob.text(), 'ttcf-test');
+      assert.equal(session.settings.getGameVersion(game), preference);
+    });
+  });
+}
+
+test('a companion file cannot overwrite a newer installation and can be retried separately', async () => {
+  const game = 'th06', font = new NativeFile(['ttcf-test'], 'msgothic.ttc');
+  const replacement = await api.parsePackageZip(importPackageFile(game, 'original', Uint8Array.of(8, 9, 10)));
+  await mountBrowser({initial: '/en.html?game=th06', host: installedHost([game]), seedPackages: [game]});
+  const session = api.getTestSession(), current = async () => (await api.readCurrentPackageGeneration(game)).generation;
+  await React.act(async () => {await session.metadata.initialize(); session.requestInstallation({game, version: 'original'});});
+  let newer;
+  api.setMetadataReadGate((id, version) => {
+    if (id !== game || version !== 'original') return;
+    // Another tab commits during the ZIP's post-install refresh.
+    api.setMetadataReadGate(null);
+    return api.installParsedPackageZip(replacement).then(result => {newer = result.generation;});
+  });
+  await selectImport(importPackageFile(game, 'original', Uint8Array.of(5, 6, 7)), font);
+  await React.act(async () => {assert.equal((await current()).id, newer.id);});
+  assert.ok(node('.game-install-dialog [role=alert]').textContent);
+  await selectImport(font);
+  await React.act(async () => {
+    const {files} = await current();
+    assert.equal(files['game-data'].objectId, newer.files['game-data'].objectId);
+    assert.equal(await (await api.readPackageObject(files.font.objectId)).blob.text(), 'ttcf-test');
+  });
+});
+
+test('a late font download keeps the local import, completed job and current preferences', async () => {
+  const game='th07', job={game,version:'original'};
+  let release, requests=0;
+  const response=new Promise(resolve=>{release=resolve;});
+  await mountBrowser({initial:'/en.html?game='+game,host:installedHost([game]),seedPackages:[game],fetchBoundary(url) {
+    if (url.pathname.endsWith('/msgothic.ttc')) {requests++;return response;}
+  }});
+  const session=api.getTestSession();
+  const open=async()=>{
+    await React.act(async()=>session.requestInstallation(job));
+    await until(()=>env.document.querySelector('.game-install-dialog [data-install-action=download]')?.disabled===false,'font plan');
+  };
+  try {
+    await React.act(async()=>{
+      await session.metadata.initialize();
+      await session.installation.remove(game,job.version,'/msgothic.ttc');
+    });
+    await open();
+    await click('.game-install-dialog [data-install-action=download]');
+    await until(()=>requests===1,'waiting for the missing font');
+    await open();
+    await selectImport(new NativeFile(['ttcf local'],'msgothic.ttc'));
+    await React.act(async()=>session.settings.setMusic('ogg-stream',{prepare:true}));
+    await React.act(async()=>release(new Response('ttcf remote')));
+    await until(()=>!session.downloads.getSnapshot().active,'font queue settles');
+    assert.deepEqual(session.downloads.getSnapshot().failed,[]);
+    assert.equal(session.settings.getSnapshot().musicPreference,'ogg-stream');
+    assert.equal(requests,1);
+    await React.act(async()=>{
+      const {generation}=await api.readCurrentPackageGeneration(game);
+      assert.equal(await (await api.readPackageObject(generation.files.font.objectId)).blob.text(),'ttcf local');
+      assert.ok((await session.installation.plan(game,job.version)).required.every(row=>row.ready));
+    });
+  } finally {release(new Response('ttcf remote'));}
+});
+
+test('actual BrowserLauncher: cancelling an offline ZIP preserves the previous game data until retry', async () => {
+  await mountBrowser({initial: '/en.html?game=th06', host: installedHost(['th06', 'th07']), seedPackages: ['th06', 'th07']});
+  const session = api.getTestSession();
+  const current = async game => {
+    const {generation} = await api.readCurrentPackageGeneration(game);
+    const file = await api.readPackageObject(generation.files['game-data'].objectId);
+    return {id: generation.id, bytes: [...new Uint8Array(await file.blob.arrayBuffer())]};
+  };
+  const install = (game, bytes, ...args) => session.installation.importFiles(game, 'original',
+    [importPackageFile(game, 'original', Uint8Array.from(bytes))], ...args);
+  await React.act(async () => {
+    const first = await current('th06'), other = await current('th07');
+    const controller = new AbortController();
+    await assert.rejects(install('th06', [4, 5, 6], controller.signal, undefined, progress => {
+      if (progress.completed === 1) controller.abort();
+    }), {name: 'AbortError'});
+    assert.deepEqual(await current('th06'), first);
+    assert.deepEqual(await current('th07'), other);
+    await install('th06', [4, 5, 6]);
+    await install('th07', [7, 8, 9]);
+    assert.deepEqual((await current('th06')).bytes, [4, 5, 6]);
+    assert.deepEqual((await current('th07')).bytes, [7, 8, 9]);
+  });
 });
 
 test('actual BrowserLauncher: import-only installation → invalid file → valid canonical ZIP waits for an explicit Start', async () => {
@@ -4295,6 +4517,36 @@ for (const outcome of ['dismiss', 'install']) test(`actual BrowserLauncher: join
     await until(() => !session.getSnapshot().installationJob, 'leaving closes the owned installer');
     assert.deepEqual(f.navigations, []);
   }
+});
+
+test('actual BrowserLauncher: closing repair leaves the installed package failed until explicit Retry', async () => {
+  const game = 'th06', host = subsetHost([game]);
+  host.shared.netplayRelay = 'wss://relay.invalid/socket';
+  const wrong = importPackageFile(game, 'original', Uint8Array.of(4, 5, 6), 'sha256-' + 'd'.repeat(64));
+  const f = await mountSyncedRoom({initial: '/en.html?game=th06mp&mpRoom=1234', host, seedPackages: [wrong]});
+  const session = api.getTestSession(), service = session.room.service;
+  const dialog = () => env.document.querySelector('.game-install-dialog');
+  await until(dialog, 'incompatible installation requires repair', 12000);
+  const original = session.getSnapshot().installationJob, attempts = f.fetches.length;
+  let reads = 0;
+  api.setPackageReadGate(id => {if (id === game) ++reads;});
+  await click('.game-install-dialog .ui-kit-dialog-close');
+  api.setPackageReadGate(null);
+  assert.equal(reads, 0, 'dismissal cannot treat a previous installation as newly imported');
+  assert.equal(session.getSnapshot().installationJob, null);
+  assert.equal(service.getSnapshot().preparation.status, 'failed');
+  assert.equal(f.fetches.length, attempts);
+  await click('#mpRoomResourceRetry');
+  await until(dialog, 'explicit retry asks to repair', 12000);
+  const retry = session.getSnapshot().installationJob;
+  assert.notEqual(retry, original);
+  await React.act(async () => session.dismissInstallation(original));
+  assert.equal(session.getSnapshot().installationJob, retry);
+  await selectImport(importPackageFile(game, 'beauty'));
+  assert.equal(session.getSnapshot().installationJob, retry, 'another edition cannot finish the requested repair');
+  await selectImport(importPackageFile(game));
+  await until(() => !dialog() && service.getSnapshot().preparation?.status === 'ready', 'repair prepares the room', 12000);
+  assert.equal(commands().includes('launch'), false);
 });
 
 test('actual BrowserLauncher: the first room acknowledgement preserves installation and Back dismisses only the installer', async () => {
@@ -5508,7 +5760,7 @@ test('opening Replay in a prepared room pauses its iframe owner and closing resu
 
 test('room settings reload overlay is viewport-scoped and requires an explicit reload or restore', async () => {
   const host = subsetHost(['th06']); host.shared.netplayRelay = 'wss://relay.invalid/socket';
-  const f = await mountSyncedRoom({initial: '/?game=th06mp&mpRoom=1234', host, seedPackages: ['th06']});
+  const f = await mountSyncedRoom({initial: '/en.html?game=th06mp&mpRoom=1234', host, seedPackages: ['th06']});
   const session = api.getTestSession();
   await until(() => session.room.service.getSnapshot().preparation?.status === 'ready', 'room resources already prepared');
   const saved = session.settings.getSnapshot();
@@ -5655,11 +5907,10 @@ for (const action of ['leave', 'back']) test('a waiting site update cannot reope
   assert.equal(new URL(reloads[0]).searchParams.has('j'), false);
 });
 
-for (const destination of ['lobby', 'new game']) test('TH10 finishes a delayed room return after a failed restart (' + destination + ')', async () => {
-  const fixture = mountedRoomFixture('th10', true);
-  const f = await mountSyncedRoom({initial: '/en.html?game=th10mp&mpRoom=1234', ...fixture, nativeRoomPreview: true,
+async function startRoomForRestart(game, fixture, nativeRoomPreview) {
+  const f = await mountSyncedRoom({initial: '/en.html?game=' + game + 'mp&mpRoom=1234', ...fixture, nativeRoomPreview,
     seedStorage(storage) {
-      storage.values.set(api.gamePreferenceStorageKey('th10mp'), JSON.stringify({music: 'none', options: {thpracEnabled: false}}));
+      storage.values.set(api.gamePreferenceStorageKey(game + 'mp'), JSON.stringify({music: 'none', options: {thpracEnabled: false}}));
     }});
   const session = api.getTestSession(), service = session.room.service;
   const socket = f.sockets[0], clientId = new URL(socket.url).searchParams.get('lobby');
@@ -5671,9 +5922,109 @@ for (const destination of ['lobby', 'new game']) test('TH10 finishes a delayed r
   await until(() => node('#decisionDialog').open || session.getRuntime().getSnapshot().launched, 'music');
   if (node('#decisionDialog').open) await click('#decisionConfirm');
   await until(() => session.getRuntime().getSnapshot().launched, 'first game launched');
-  const {firstFrame} = connectRoomRuntime(f.native, 'th10', fixture, 'player');
+  const {firstFrame} = connectRoomRuntime(f.native, game, fixture, 'player');
   await React.act(async () => f.native.emit('first-frame', firstFrame));
   await until(() => !service.getSnapshot().launchBusy, 'first game connected');
+  return {f, session, service, socket, room, firstFrame};
+}
+
+for (const game of ['th06', 'th10']) test(game + ' checks local files before consenting to an unversioned cold restart', async () => {
+  const {f, session, socket, room} = await startRoomForRestart(game, mountedRoomFixture(game), 'preview-only');
+  const runtime = session.getRuntime(), epoch = runtime.getSnapshot().epoch;
+  assert.equal(runtime.getSnapshot().codeGeneration, null);
+  assert.equal(runtime.getSnapshot().roomReturnSupported, false);
+  async function vote(accept) {
+    const id = crypto.randomUUID(), requests = f.fetches.length;
+    const restartVote = {id, status: 'voting', accepted: [], remainingMs: 20_000};
+    await React.act(async () => socket.message({type: 'state', roomDirectory: {version: 1, restartVote: true},
+      room: {...room, restartAvailable: true, restartVote}}));
+    await click('.room-restart-vote-actions button:last-of-type');
+    const replies = () => socket.sent.filter(m => m.type === 'restart-vote' && m.id === id);
+    await until(() => replies().length, 'restart vote checked');
+    assert.deepEqual(replies(), [{type: 'restart-vote', serial: 1, id, accept}]);
+    assert.equal(f.fetches.length, requests);
+  }
+  await vote(true);
+  const file = importPackageFile(game, 'original', Uint8Array.of(4, 5, 6), 'sha256-' + 'd'.repeat(64));
+  await React.act(async () => {await session.acquisition.importPackage({game, file});});
+  await vote(false);
+  assert.equal(runtime.getSnapshot().epoch, epoch);
+  assert.equal(runtime.getSnapshot().launched, true);
+});
+
+for (const [game, afterStart, newerNotice = false] of [['th01', false], ['th04', true], ['th10', false], ['th10', true, true]]) {
+  test(game + ' restart retires the previous error only when the run returns (' + (afterStart ? 'during save' : 'before start') + ')', async () => {
+    const fixture = mountedRoomFixture(game, true);
+    fixture.roomDirectory.runAbandon = true;
+    const retained = game === 'th10';
+    const {f, session, service, socket, room} = await startRoomForRestart(game, fixture, retained ? true : 'preview-only');
+    const runtime = session.getRuntime(), previous = runtime.getCurrentRoomRun();
+    assert(previous);
+    const error = 'Runtime link failed';
+    const fail = () => React.act(async () => f.native.emit('error', {error}));
+    if (!afterStart) await fail();
+    f.syncMode = 'hold';
+    await React.act(async () => socket.message({type: 'start', serial: 2,
+      room: {...room, phase: 'starting', startSerial: 2, restartFrom: 1}}));
+    await until(() => f.pendingSync.length === 1, 'retiring the previous run');
+    if (afterStart) await fail();
+    assert.equal(runtime.getCurrentRoomRun(), previous);
+    assert.equal(node('#toastText').textContent, error);
+    assert(node('#toast').classList.contains('show'), 'the failure is visible until the engine returns');
+    if (newerNotice) await React.act(async () => f.native.emit('notice', {message: 'Replay saved'}));
+    const save = f.pendingSync.shift();
+    f.syncMode = 'auto';
+    await React.act(async () => f.native.respond(save));
+    await until(() => runtime.getCurrentRoomRun() && runtime.getCurrentRoomRun() !== previous, 'second game launched');
+    assert.equal(runtime.getSnapshot().epoch === previous.epoch, retained);
+    const {firstFrame} = connectRoomRuntime(f.native, game, fixture, 'player');
+    await React.act(async () => f.native.emit('first-frame', firstFrame));
+    await until(() => !service.getSnapshot().launchBusy, 'second game connected');
+    assert.equal(node('#toast').classList.contains('show'), newerNotice);
+    if (newerNotice) assert.equal(node('#toastText').textContent, 'Replay saved');
+    await fail();
+    await React.act(async () => f.native.respond(save));
+    assert.equal(node('#toastText').textContent, error);
+    assert(node('#toast').classList.contains('show'), 'a real failure in the rematch remains visible');
+  });
+}
+
+for (const game of ['th01', 'th04', 'th10']) test(game + ' reports the restarted run after its own save completes', async () => {
+  const fixture = mountedRoomFixture(game, true);
+  Object.assign(fixture.roomDirectory, {runAbandon: true, runReturn: true});
+  const retained = game === 'th10';
+  const {f, session, service, socket, room} = await startRoomForRestart(game, fixture, retained ? true : 'preview-only');
+  const runtime = session.getRuntime(), previous = runtime.getCurrentRoomRun();
+  const reports = () => socket.sent.filter(m => m.type === 'run-returned');
+  assert(previous);
+  const next = {...room, phase: 'starting', startSerial: 2, restartFrom: 1};
+  await React.act(async () => socket.message({type: 'start', serial: 2, room: next}));
+  await until(() => runtime.getCurrentRoomRun() && runtime.getCurrentRoomRun() !== previous, 'second game launched');
+  assert.equal(runtime.getCurrentRoomRun().epoch === previous.epoch, retained);
+  if (game === 'th01') {
+    // A cold launch can return after ACK while launch() still waits for the first frame.
+    assert.equal(runtime.getSnapshot().firstFrame, false);
+    assert.equal(service.getSnapshot().launchBusy, true);
+  } else {
+    const {firstFrame} = connectRoomRuntime(f.native, game, fixture, 'player');
+    await React.act(async () => f.native.emit('first-frame', firstFrame));
+    await until(() => !service.getSnapshot().launchBusy, 'second game connected');
+    await React.act(async () => socket.message({type: 'state', room: {...next, phase: 'running'}}));
+  }
+  f.syncMode = 'hold';
+  let closing;
+  await React.act(async () => {closing = session.requestRuntimeClose();});
+  await until(() => f.pendingSync.length === 1, 'saving the second game');
+  assert.deepEqual(reports(), [], 'retiring the old game did not return the new one');
+  f.syncMode = 'auto';
+  const save = f.pendingSync.shift();
+  await React.act(async () => {f.native.respond(save); assert.equal(await closing, true);});
+  await React.act(async () => f.native.respond(save));
+  assert.deepEqual(reports(), [{type: 'run-returned', serial: 2}]);
+});
+
+for (const destination of ['lobby', 'new game']) test('TH10 finishes a delayed room return after a failed restart (' + destination + ')', async () => {
+  const {f, session, service, socket, room, firstFrame} = await startRoomForRestart('th10', mountedRoomFixture('th10', true), true);
   const epoch = session.getRuntime().getSnapshot().epoch;
   assert.equal(f.fullscreen, node('#player'));
   f.syncMode = 'hold';
@@ -6910,7 +7261,7 @@ test('TH09 native title room start keeps its loading cover until the gameplay pa
  const soloKey='eagler-cloud-sync-v1:lock:th09';
  const writer=JSON.parse(f.storage.getItem(soloKey))?.token;
  assert.ok(writer,'the ordinary title owns its save');
- const {socket,room}=await joinTh09TitleRoom(f,session);
+ const {socket,room}=await joinTh09TitleRoom(f,session,{version:1,runReturn:true});
  await until(()=>session.room.service.getSnapshot().preparation?.status==='ready','title room resources ready',15_000);
  room.seats[1].ready=true;
  await React.act(async()=>socket.message({type:'state',room}));
@@ -6951,6 +7302,8 @@ test('TH09 native title room start keeps its loading cover until the gameplay pa
  assert.equal(cover.isConnected,false);
  assert.equal(session.room.quickChat.getSnapshot().context.runtimeHud,true);
  await checkRoomKeyboard(f,true);
+ await React.act(async()=>assert.equal(await session.requestRuntimeClose(),true));
+ assert.deepEqual(socket.sent.filter(m=>m.type==='run-returned'),[{type:'run-returned',serial:2}]);
 });
 
 test('Ready waits for a missing installation and loads the replacement DATA before confirming', async () => {

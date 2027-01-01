@@ -11,6 +11,7 @@ import {tmpdir} from 'node:os';
 import {resolve,dirname} from 'node:path';
 import {fileURLToPath} from 'node:url';
 import {sharedCheckInvocation} from './check.mjs';
+import {checkRuns, workspaceRuns} from './shared-checks.mjs';
 import {missingTests} from '../../launcher/scripts/test-selected.mjs';
 
 const repoRoot=fileURLToPath(new URL('../../',import.meta.url));
@@ -162,6 +163,26 @@ test('single-game inspection is explicit and ordinary tests retain full coverage
   assert.throws(()=>targets({game:'th20',variant:'multiplayer'}));
 });
 
+test('workspace and shared checks keep the requested games and variants', () => {
+  const workspace = (games, mode) => workspaceRuns({
+    EAGLER_PORT_CHECK_GAMES: JSON.stringify(games), EAGLER_PORT_CHECK_VARIANT: mode,
+  });
+  const mp = workspace(['th075'], 'multiplayer');
+  assert.ok(mp.length);
+  assert.ok(mp.every(run => run.targets.every(target => target.game === 'th075' && target.variant === 'multiplayer')));
+  assert.throws(() => workspace(['thsss'], 'multiplayer'), /thsss/);
+  assert.throws(() => workspace(['th03', 'th075'], 'normal'), /th03/);
+  const normal = targets({variant: 'normal'}).filter(target => ['th06', 'th07'].includes(target.game));
+  const launcher = checkRuns(normal).filter(run => run.gate.scope === 'launcher');
+  assert.ok(launcher.length);
+  for (const {env} of launcher) {
+    assert.deepEqual(JSON.parse(env.EAGLER_PORT_CHECK_GAMES).sort(), ['th06', 'th07']);
+    assert.equal(env.EAGLER_PORT_CHECK_VARIANT, 'normal');
+  }
+  const shared = workspace(['th06'], 'both').find(run => run.gate.scope === 'directory');
+  assert.equal(shared.env.EAGLER_PORT_CHECK_VARIANT, 'both');
+});
+
 test('dependency pins and local edits invalidate evidence while clean checkout state stays portable',()=>{
   const pin='a'.repeat(40),path='ports/th06/vendored/SDL';
   const absent=dependencyRevision(path,pin,null),clean=dependencyRevision(path,pin,{revision:pin,dirty:false});
@@ -170,6 +191,45 @@ test('dependency pins and local edits invalidate evidence while clean checkout s
   assert.notEqual(digest(clean),digest(dependencyRevision(path,'b'.repeat(40),null)));
   assert.notEqual(digest(clean),digest(dependencyRevision(path,pin,{revision:pin,dirty:true,sha256:'c'.repeat(64)})));
   assert.throws(()=>dependencyRevision(path,pin,{revision:'b'.repeat(40)}),/differs/);
+});
+
+test('a stopped shared run distinguishes the failing check from later games', () => {
+  const env = {...process.env, NODE_TEST_CONTEXT:undefined, EAGLER_PORT_CHECK_VARIANT:undefined,
+    EAGLER_PORT_CHECK_GAMES:'["th06","th12"]', CXX:resolve(repoRoot,'missing-test-compiler')};
+  const run = spawnSync(process.execPath, ['tools/ports/check.mjs', '--shared-workspace'],
+    {cwd:repoRoot, env, encoding:'utf8', windowsHide:true, timeout:30000});
+  assert.equal(run.status, 1, run.stdout + run.stderr);
+  assert.match(run.stderr, /Failed: held-touch-continuity-th06-both/);
+  assert.match(run.stderr, /Not run: held-touch-continuity-th12-normal/);
+  assert.doesNotMatch(run.stdout, /held-touch-continuity-th12-normal/);
+});
+
+test('a failed selection replaces the previous source report without starting another mode', t => {
+  const output = mkdtempSync(resolve(tmpdir(), 'port-status-'));
+  t.after(() => rmSync(output, {recursive:true, force:true}));
+  const file = resolve(output, 'report.json');
+  const previous = {schema:STATUS_SCHEMA, runId:'old', status:'passed', passed:true,
+    targets:[{game:'th12', variant:'normal'}]};
+  writeFileSync(file, JSON.stringify(previous));
+  let last = previous.runId;
+  for (const [args, reason] of [
+    [['--game=missing', '--variant=multiplayer'], /Unknown game/],
+    [['--game=th06', '--game=missing'], /Duplicate option/],
+    [['--variant=normal', '--variant=invalid'], /Duplicate option/],
+    [['--game='], /requires/],
+    [['--all', '--game=missing'], /--all/],
+  ]) {
+    const run = spawnSync(process.execPath, ['tools/ports/check.mjs', '--output=' + output, ...args],
+      {cwd:repoRoot, encoding:'utf8', windowsHide:true, timeout:15000});
+    assert.equal(run.status, 1, run.stdout + run.stderr);
+    const report = JSON.parse(readFileSync(file, 'utf8'));
+    assert.notEqual(report.runId, last);
+    assert.equal(report.status, 'failed');
+    assert.equal(report.passed, false);
+    assert.match(report.failure, reason);
+    assert.deepEqual(report.targets, []);
+    last = report.runId;
+  }
 });
 
 test('a report contains only the game and mode actually selected for this run', () => {
@@ -189,6 +249,22 @@ test('a report contains only the game and mode actually selected for this run', 
   const built = {id:'production-build', level:'build', status:'passed', command:['build'], environment:'Windows'};
   assert.match(check([{...record, gates:[inputs, built]}]).join(), /产物身份/);
   assert.deepEqual(check([{...record, gates:[inputs, {...built, evidence:{sha256:'b'.repeat(64)}}]}]), []);
+});
+
+test('source inputs bind shared formats to the games that consume them', () => {
+  const content = resolve(repoRoot, 'common/formats/th075-content.mjs');
+  const replay = resolve(repoRoot, 'common/formats/th09-replay.mjs');
+  const encoding = resolve(repoRoot, 'common/tools/cp932.mjs');
+  for (const game of ['th075', 'th09']) {
+    for (const target of targets({game})) {
+      const {inputFiles} = inspectInputs(target);
+      const files = new Set(inputFiles);
+      assert.equal(inputFiles.length, files.size);
+      assert.equal(files.has(content), game === 'th075');
+      assert.equal(files.has(encoding), game === 'th075');
+      assert.equal(files.has(replay), game === 'th09');
+    }
+  }
 });
 
 test('th12 source identity includes the shipped SDL browser boundary in both variants',()=>{

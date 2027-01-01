@@ -104,8 +104,8 @@ export function bindTouchControls(mod, canvas) {
     event.preventDefault(); forward(event, 2);
   });
   for (const type of ['pointercancel', 'lostpointercapture']) on(canvas, type, event => {
-    if (!contacts.has(event.pointerId)) return;
-    event.preventDefault(); cancel();
+    if (!contacts.delete(event.pointerId)) return;
+    event.preventDefault(); mod._th13_touch(3, event.pointerId, 0, 0);
   });
   const cancel = () => {
     contacts.clear(); focusPointers.clear(); focus = false;

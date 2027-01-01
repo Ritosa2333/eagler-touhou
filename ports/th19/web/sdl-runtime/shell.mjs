@@ -172,7 +172,7 @@ case 'playback':{
   const decoded=decodeTh19Replay(bytes);requireReplayBuild(decoded.meta,program.build,program.buildId);
   clearInput();netplay?.close();netplay=null;
   if(decoded.meta.kind==='versus')openGame(decoded.meta.seed);
-  if(!player)player=createReplayPlayer({getCore:()=>core,restartNormal,build:program.build,buildId:program.buildId,onState:playback=>emit('runtime-info',{playback}),onError:fatal,onFrame:()=>{if(!first){first=true;emit('first-frame',launchSerial==null?{}:{launchSerial});}}});
+  if(!player)player=createReplayPlayer({getCore:()=>core,restartNormal,build:program.build,buildId:program.buildId,onState:playback=>emit('runtime-info',{playback}),onError:fatal});
   launched=true;first=false;const playback=await player.open(name,bytes);$('#loading').textContent='';window.__th19Runtime={core,status,save,command,player};return {playback};
  }
  return {playback:await player?.control(m.action,m.value)};

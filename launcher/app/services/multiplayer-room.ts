@@ -123,6 +123,8 @@ export interface RoomOperationContext {
 }
 export type RoomPreparationReport = (progress: RoomPreparationProgress, action?: 'reload') => void;
 export interface RoomLaunchContext extends RoomOperationContext {
+  /** A title handoff or a cold restart can replace the prepared document before launch ACK. */
+  onRuntimeStarted?(epoch: number): void;
   waitOnInputLoss?: boolean;
   runtimeOptions: MultiplayerRuntimeOptions;
   snapshot: RoomOwnerSnapshot;
@@ -758,7 +760,10 @@ export function createMultiplayerRoom(ports: MultiplayerRoomPorts) {
     resetReadyOnAdmission = false;
     if (launching && !launching.current()) launching.controller.abort();
     if (queuedLaunch && !queuedLaunch.current()) queuedLaunch = null;
-    if (previousSeat !== state.seat) clearInputWait();
+    if (previousSeat !== state.seat) {
+      if (returnedRun?.launchFailed) clearRoomReturn();
+      else clearInputWait();
+    }
     // Relay retains the deciding seat after the last gameplay socket closes.
     // Notify late viewers, but let the original requester retry a lost receipt.
     const awaitingReceipt = runAbandonSupported && (phase === 'running' || phase === 'lobby') &&
@@ -1107,7 +1112,9 @@ export function createMultiplayerRoom(ports: MultiplayerRoomPorts) {
           return;
         }
         cancelSpectatorRetry();
-        if (room?.restartFrom) queueRestart(serial);
+        // A restart is applied once. Leaving the spectator seat permits a fresh
+        // admission to that same run without replaying its original start.
+        if (room?.restartFrom && serial > appliedStartSerial) queueRestart(serial);
         else if (serial !== launchedSpectatorSerial && !ports.isLaunched()) void launch();
       } else if (message.type === 'error' && message.error) {
         if (room?.spectatorTimeline && state.spectatorRequested &&
@@ -1868,18 +1875,22 @@ export function createMultiplayerRoom(ports: MultiplayerRoomPorts) {
   async function confirmRestart(id: string, serial: number, seat: number) {
     const answer = (accept: boolean) => send({type: 'restart-vote', serial, id, accept});
     const generation = room?.runtimeGeneration;
-    if (!generation && !preparedRuntimeGeneration) return answer(true);
-    const runtime = ports.runtime?.(), loaded = runtime?.getSnapshot();
-    if (!generation || generation !== preparedRuntimeGeneration || !product || !loaded?.launched ||
-        loaded.epoch == null || loaded.game !== gameIdForProduct(product) || loaded.runtimeVariant !== 'multiplayer' ||
-        loaded.codeGeneration !== generation || loaded.spectator) {
+    const runtime = ports.runtime?.(), loaded = runtime?.getSnapshot(), runtimeEpoch = loaded?.epoch;
+    const ownsGame = (active: typeof loaded) => {
+      // A room adapter without runtime details can only check an unversioned reload.
+      if (!ports.runtime) return !generation && ports.isLaunched();
+      return !!product && runtimeEpoch != null && active?.epoch === runtimeEpoch && active.launched && !active.spectator &&
+        active.game === gameIdForProduct(product) && active.runtimeVariant === 'multiplayer' &&
+        active.codeGeneration === (generation ?? null);
+    };
+    if (!product || generation !== preparedRuntimeGeneration || !ownsGame(loaded)) {
       if (answer(false)) ports.notify(ports.translate('multiplayer.runtimeVersionMismatch'));
       return;
     }
     // A retained game can run its loaded program even if the site no longer
     // offers it. Older programs need to prove they can reload it before voting.
-    if (loaded.roomReturnSupported) return answer(ports.canReuseRuntime?.() !== false);
-    const connection = socket, instance = room?.roomInstance, member = ports.memberId(), runtimeEpoch = loaded.epoch;
+    if (loaded?.roomReturnSupported) return answer(ports.canReuseRuntime?.() !== false);
+    const connection = socket, instance = room?.roomInstance, member = ports.memberId();
     const current = () => {
       const active = runtime?.getSnapshot(), vote = room?.restartVote;
       return socket === connection && state.connected && room?.synced === true && room.roomInstance === instance &&
@@ -1887,8 +1898,7 @@ export function createMultiplayerRoom(ports: MultiplayerRoomPorts) {
         activeRun() === serial && room.restartAvailable === true && vote?.id === id &&
         vote.status === 'voting' && !vote.accepted.includes(seat) && (room.restartVoteDeadline ?? 0) > Date.now() &&
         room.runtimeGeneration === generation && preparedRuntimeGeneration === generation &&
-        ports.runtime?.() === runtime && active?.epoch === runtimeEpoch && active.launched && !active.spectator &&
-        active.codeGeneration === generation;
+        ports.runtime?.() === runtime && ownsGame(active);
     };
     if (!current() || programCheck?.id === id && programCheck.current()) return;
     cancelProgramCheck();
@@ -1971,6 +1981,7 @@ export function createMultiplayerRoom(ports: MultiplayerRoomPorts) {
       clearRoomReturn();
       returnedRun = {epoch, serial, clientId, player: state.seat, returned: true, launchFailed: true, sentSocket: null};
       reportRoomReturn();
+      return returnedRun;
     }
     state.launchBusy = true;
     publish();
@@ -1997,7 +2008,8 @@ export function createMultiplayerRoom(ports: MultiplayerRoomPorts) {
       const options = runtimeOptions();
       clearRoomReturn();
       const waitOnInputLoss = bindInputWait(options);
-      const runtime = ports.runtime?.(), runtimeEpoch = runtime?.getSnapshot().epoch;
+      const runtime = ports.runtime?.();
+      let runtimeEpoch = runtime?.getSnapshot().epoch;
       if (runtime && runtimeEpoch != null && state.seat != null && !state.spectatorRequested) {
         const run = {epoch, serial: state.startSerial, clientId, player: state.seat, returned: false, sentSocket: null as RoomSocket | null};
         returnedRun = run;
@@ -2011,14 +2023,25 @@ export function createMultiplayerRoom(ports: MultiplayerRoomPorts) {
         });
       }
       await ports.launch({ ...owned, runtimeOptions: options, snapshot, ...(waitOnInputLoss ? {waitOnInputLoss} : {}),
+        onRuntimeStarted(nextEpoch) {runtimeEpoch = nextEpoch;},
         ...(restarting ? {restarting} : {}) });
       if (owned.isCurrent() && state.spectatorRequested)
         launchedSpectatorSerial =
           Number(new URL(options.netplayUrl, 'http://localhost').searchParams.get('run')) ||
           state.startSerial;
     } catch (error) {
-      releaseFailedStart();
-      if (owned.isCurrent()) await ports.operationFailed(error, 'launch', owned);
+      const failed = releaseFailedStart();
+      if (!owned.isCurrent()) return;
+      let recovery: RoomOperationContext = owned;
+      if (restarting && failed && !ports.isLaunched() && state.preparation?.status === 'ready') {
+        // Reload failed after retiring the old game. The relay returns this
+        // serial to the lobby, where the same player can finish repairing it.
+        const previous = preparation;
+        recovery = context(ownerController.signal, () => preparation === previous && returnedRun === failed &&
+          state.startSerial === serial && state.seat === failed.player && clientId === failed.clientId);
+        reportProgress({status: isAbortError(error) ? 'cancelled' : 'failed', stage: 'runtime', percent: null, error: errorText(error)});
+      }
+      await ports.operationFailed(error, 'launch', recovery);
     } finally {
       roomSignal.removeEventListener('abort',cancel);
       if (launching?.controller === controller) {

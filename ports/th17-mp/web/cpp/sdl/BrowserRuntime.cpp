@@ -1,3 +1,4 @@
+#include <eagler/presentation/FrameDeadline.hpp>
 #if defined(EAGLER_WEB_ROOM_HUD) || defined(EAGLER_NATIVE_TOUCH)
 #include <eagler/overlay/RoomChat.hpp>
 #endif
@@ -690,8 +691,12 @@ bool sample_and_tick(double input_time=-1,bool capture_only=false){
   eagler::input::Gamepads().Handle(event);
 #endif
 #ifdef EAGLER_NATIVE_TOUCH
+  if(event.type==SDL_EVENT_FINGER_CANCELED){
+   if(const int id=eagler::touch::CancelFinger(event.tfinger))th17_touch(3,id,0,0);
+   continue;
+  }
   if(eagler::touch::ProcessEvent(event,native_pointer,th17_touch_cancel))continue;
-  if(event.type==SDL_EVENT_FINGER_CANCELED||event.type==SDL_EVENT_WINDOW_PIXEL_SIZE_CHANGED){
+  if(event.type==SDL_EVENT_WINDOW_PIXEL_SIZE_CHANGED){
    eagler::touch::Cancel();th17_touch_cancel();continue;
   }
   if(event.type==SDL_EVENT_KEY_DOWN&&event.key.key==SDLK_AC_BACK&&!event.key.repeat){android_back=true;continue;}
@@ -805,7 +810,8 @@ struct FrameWork {
  std::uint64_t began,update_draw=0,present=0,audio=0;
 };
 bool run_paced_frame(double time,FrameWork* metrics=nullptr){
-  const double begin=runtime_milliseconds(),delta=previous_frame<0?0:(time-previous_frame)/1000.;previous_frame=time;
+  const double begin=runtime_milliseconds();
+  const double delta=eagler::presentation::SampleDisplayElapsed(time,previous_frame)/1000.;
   if(suspended){cadence.reset();return true;}if(presentation_start<0)presentation_start=time;const double period=app->practice.enabled&&app->scene()?app->practice.speed.interval(app->progress.practice_record,practice_fast,practice_slow,practice_debug):touhou::sdl::FrameCadence::interval;
 #if TH17_MULTIPLAYER
   if(room_phase_trace){room_phase_us.fill(0);room_application_us.fill(0);}
@@ -1180,6 +1186,10 @@ EMSCRIPTEN_KEEPALIVE void th17_touch(unsigned type,int id,float x,float y){
  if(eagler::overlay::HandleBrowserRoomTouch(type,id,x,y))return;
 #endif
  using namespace th17::sdl;
+ if(type==3){
+  if(imgui_touch==id){imgui_touch.reset();ThpracUi::cancel_pointer();}
+  practice_pointers.cancel(id);gestures.cancel_pointer(id);return;
+ }
  if(type>2||!std::isfinite(x)||!std::isfinite(y))return;
  const float px=x*640,py=y*480;
  using Route=eagler::thprac::PracticePointer::TouchRoute;

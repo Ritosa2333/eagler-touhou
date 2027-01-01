@@ -1,12 +1,13 @@
 import {branchBase} from './integration-base.mjs';
-import {candidateInputs, readRuntimeSources, sourceOwners} from '../ports/runtime-sources.mjs';
+import {candidateInputs, readRuntimeSources, runtimeSource, sourceOwners} from '../ports/runtime-sources.mjs';
 import {appendFile} from 'node:fs/promises';
 import {execFileSync} from 'node:child_process';
 import {resolve} from 'node:path';
 import {pathToFileURL} from 'node:url';
 import {frontendInputs} from '../workspace.mjs';
 
-const sourceInputs = ['tools/ports/runtime-sources.mjs', 'tools/ports/runtime-builds.json', 'tools/ports/workspace.json'];
+const catalog = 'tools/ports/runtime-builds.json';
+const sourceInputs = ['tools/ports/runtime-sources.mjs', catalog, 'tools/ports/workspace.json'];
 
 export function frontendAffected(files) {
   const inputs = [...frontendInputs, ...sourceInputs, 'tools/workspace.mjs', 'tools/browser/', 'tools/testing/', 'tools/ci/', '.github/workflows/'];
@@ -25,8 +26,20 @@ export function testOwners(path, games) {
   return Object.hasOwn(games, game) ? [game] : null;
 }
 
-export function planChecks(files, workspace, builds) {
+export function planChecks(files, workspace, builds, previousBuilds) {
   const repositories = workspace.repositories;
+  // Test selection and reported results both use the current catalog. Keep
+  // the base revision's promised modes even when both lists shrink together.
+  for (const [game, entry] of Object.entries(previousBuilds?.games ?? {})) {
+    for (const variant of ['normal', 'multiplayer']) {
+      const prior = entry.variants[variant];
+      if (!prior) continue;
+      const {recipe} = runtimeSource(game, variant, builds.games[game], repositories);
+      if ((entry.sourceBuild || prior.sourceBuild) && !recipe)
+        throw new Error(game + '/' + variant + ': missing source build from the base revision');
+    }
+  }
+
   const ports = Object.values(repositories).filter(path => path.startsWith('ports/'));
   const services = Object.values(repositories).filter(path => path.startsWith('services/'));
   const matches = pattern => files === null || files.some(path => pattern.test(path));
@@ -86,8 +99,19 @@ export function requiredJobs({affected, frontend, platform, games}, integration)
   return required;
 }
 
+const validBase = base => /^(?:refs\/remotes\/origin\/main|[a-f0-9]{40,64})$/.test(base) && !/^0+$/.test(base);
+
+function baseCatalog(base, cwd) {
+  if (!validBase(base)) return;
+  const paths = [catalog, 'launcher/config/runtime-builds.json'];
+  const git = args => execFileSync('git', args, {cwd, encoding: 'utf8'});
+  const files = git(['ls-tree', '--name-only', base, '--', ...paths]).split('\n');
+  const path = paths.find(name => files.includes(name));
+  if (path) return JSON.parse(git(['show', base + ':' + path]));
+}
+
 export function changedFiles(base, cwd) {
-  if (!base || !/^(?:refs\/remotes\/origin\/main|[a-f0-9]{40,64})$/.test(base) || /^0+$/.test(base)) return null;
+  if (!validBase(base)) return null;
   // A whole-repository import exceeds Node's default 1 MiB stdout buffer.
   return execFileSync('git', ['diff', '--name-only', '--no-renames', '-z', base, 'HEAD', '--'],
     {cwd, encoding: 'utf8', maxBuffer: 64 * 1024 * 1024}).split('\0').filter(Boolean);
@@ -99,8 +123,10 @@ if (process.argv[1] && import.meta.url === pathToFileURL(resolve(process.argv[1]
   const requested = process.env.EAGLER_CI_BASE;
   const {mode, base, history} = integration ? branchBase() :
     {mode: 'event', base: requested, history: requested || process.env.GITHUB_SHA};
-  const files = changedFiles(base, resolve(import.meta.dirname, '../..'));
-  const plan = planChecks(files, layout, builds);
+  const cwd = resolve(import.meta.dirname, '../..');
+  const files = changedFiles(base, cwd);
+  const previous = files === null || files.includes(catalog) ? baseCatalog(history, cwd) : undefined;
+  const plan = planChecks(files, layout, builds, previous);
   const {affected, games, frontend, platform} = plan;
   const outputs = {...plan, mode, history, required: requiredJobs(plan, integration || process.env.EAGLER_PREVIEW === 'true')};
   const paths = execFileSync('git', ['ls-tree', '-d', '--name-only', 'HEAD:ports'], {encoding: 'utf8'});

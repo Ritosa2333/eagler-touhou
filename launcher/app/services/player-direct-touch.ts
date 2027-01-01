@@ -9,7 +9,7 @@ function cancelsById({game}: TouchRuntimeContext) {
 }
 
 function cancelsWholeGesture({game}: TouchRuntimeContext) {
-  return game === 'hsob' || game === 'th02' || game === 'th14' || game === 'th16';
+  return game === 'hsob' || game === 'th14' || game === 'th16';
 }
 
 export interface TouchZoomPort {
@@ -19,9 +19,9 @@ export interface TouchZoomPort {
   endPointer(input: GameZoomPointerInput): unknown;
   cancelGesture(): void;
 }
-export function bindPlayerDirectTouch({surface, frame, ios, zoom, context, allowed}: {
+export function bindPlayerDirectTouch({surface, frame, ios, zoom, context, allowed, flush}: {
   surface: HTMLElement; frame: HTMLElement; ios: boolean; zoom: TouchZoomPort;
-  context(): TouchRuntimeContext; allowed(): boolean;
+  context(): TouchRuntimeContext; allowed(): boolean; flush(): void;
 }) {
   const points = new Map<number, DirectTouchPoint>();
   const cleanup: (() => void)[] = [];
@@ -126,14 +126,15 @@ export function bindPlayerDirectTouch({surface, frame, ios, zoom, context, allow
   function viewportChanged() {
     // A held point belongs to the old frame. Reprojecting it onto the new
     // canvas turns a single-pixel move into a jump across the playfield.
-    const runtime = context();
-    if (!rect || !cancelsById(runtime)) return invalidate();
+    if (!rect) return;
     const next = frame.getBoundingClientRect();
     if (next.width === rect.width && next.height === rect.height &&
         next.left === rect.left && next.top === rect.top) return;
-    // Even after release, old runtimes can still be waiting for a second tap.
+    // Retire the old gesture (including a pending second tap) before the
+    // runtime sees new coordinates. Keep the independent button states.
+    const runtime = context();
     cancel(false);
-    postTouchCancel(runtime);
+    if (postTouchCancel(runtime)) flush();
   }
   return {cancel, viewportChanged, hasPointers: () => points.size > 0, dispose() {cancel(); for (const off of cleanup) off();}};
 }

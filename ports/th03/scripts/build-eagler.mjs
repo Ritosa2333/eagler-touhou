@@ -1,3 +1,4 @@
+import {userFileInputs,installUserFiles} from '../../../common/families/pc98/build-user-files.mjs';
 import {webObserverInputs,installWebRoom} from '../../../common/families/pc98/room/build-web.mjs';
 import {multiplayerProgram} from '../../../common/families/pc98/runtime-program.mjs';
 import {compressTh03File} from '../../../launcher/lib/th03-brotli.mjs';
@@ -24,7 +25,7 @@ if(args['print-inputs']){
  const adapters=(await readdir(core)).filter(name=>/^apply[-_].*\.py$|\.(?:hpp|inc)$/.test(name));
  await printRuntimeInputs({workspace:port,root:port,
   sources:[resolve(port,'src/Classic.cpp'),resolve(core,'visual.cpp')],
-  headers:[...webObserverInputs,'../../tools/build/pc98-web-cores.mjs',
+  headers:[...userFileInputs,...webObserverInputs,'../../tools/build/pc98-web-cores.mjs',
    '../../common/families/pc98/runtime-execution.mjs','../../common/families/pc98/runtime-program.mjs','src/Classic.hpp','src/Controls.hpp',...staticRuntimeFiles.map(([,source])=>source),...['build-visual.ps1',...adapters].map(name=>resolve(core,name)),
    'scripts/build-eagler.mjs','source-import.json','../../launcher/lib/th03-brotli.mjs','../../tools/build/runtime-inputs.mjs'],
   flags:['game=th03','assembly=managed-import','native-core=external-precompiled']});
@@ -49,6 +50,7 @@ try{
   await mkdir(dirname(target),{recursive:true});
   await copyFile(source,target);runtime.push(name);
  }
+ await installUserFiles(output,runtime);
  await installWebRoom(output,runtime,{observer:true});
  const albumSource=args['native-akyu']||process.env.TH03_NATIVE_AKYU;
  const albumRoot=resolve(albumSource||resolve(port,'web/bgm/akyu'));

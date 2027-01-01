@@ -31,7 +31,7 @@ flutter run -d windows
 
 先分清作品可见、模式可用、程序已安装、资源匹配这几个条件。
 
-1. [目录生成器](../../native/tools/generate-catalog.mjs)按产品目录和站点发布清单选择作品与模式。共用的启动参数来自 Android 登记。检查 `assets/game_catalog.json` 中的作品、模式与可选能力。
+1. [目录生成器](../../native/tools/generate-catalog.mjs)按产品目录和站点发布清单选择作品与模式。桌面和 Android 的启动参数由[原生启动契约](../../common/contracts/native-launch.mjs)提供。检查 `assets/game_catalog.json` 中的作品、模式与可选能力。
 2. [桌面入口](../../native/lib/features/game/data/desktop_runtime.dart)在启动器旁的 `native-runtime/<产品>/bin/` 查找程序。没有共用启动参数时，需有 `native-build.json` 或 `native-runtime.json`，核对产品、架构、入口、大小和摘要后才按基础参数启动。缺少多人包时不会改开普通版。TH09 的两个模式明确共用一个程序。Android 另查所装包内的运行库与模式。
 3. 在详情导入资源。[资源存储](../../native/lib/features/game/data/game_resources.dart)与[压缩包读取](../../native/lib/features/game/data/game_resource_zip.dart)负责选择文件和验证内容。核对当前作品允许的文件名、字节数和 SHA-256。用户存档与录像走[独立目录](../../native/lib/features/game/data/game_user_files.dart)。
 4. 联机还要核对房间版本和传输能力。`bin/native-room.json` 的 `webRtc: false` 限制玩家加入双席原生 UDP 对局。旁观走独立流。旧包缺声明时由宿主协商。检查[准备和开局处理](../../native/lib/features/room/presentation/room_commands.dart)，不要用 DLL 名推断能力。
@@ -40,7 +40,8 @@ flutter run -d windows
 
 以下命令在 `native/` 运行。修改后检查 `assets/game_catalog.json` 的实际差异。
 
-- 只更新现有作品的启动参数时，运行 `bun tools/generate-catalog.mjs --refresh-launch`。它只更新或移除 `settings.nativeLaunch`。本次发布选中的作品、资源身份和封面应保持不变。
+- 桌面端用 `node tools/generate-catalog.mjs --refresh-launch` 从原生启动契约更新 `settings.nativeLaunch` 和 `settings.desktopLaunch`。用已选发行目录和 `common/contracts/` 就能运行，作品、模式、资源身份、房间选项和封面保持原样。
+- Android 端用 `node tools/generate-catalog.mjs --refresh-android` 更新登记库的启动参数。按现有库名、目标和房间策略核对登记，保留各库的源码目录与设备依赖。新增库时先在 Android 清单登记，更新后按发行流程复核清单摘要。
 - 更换发布清单或调整作品范围时，运行 `bun tools/generate-catalog.mjs <站点发布清单>`。核对作品、模式、封面和输入预设。全量生成还读取 `native/docs/evidence/web/` 下网页样本的 `touchGeometry`。
 - 更新通关机体名称或符卡关卡表时，运行 `node tools/generate-progress-catalog.mjs`。
 

@@ -99,12 +99,12 @@ try {
       assert.equal(createHash('sha256').update(bytes).digest('hex'), entry.files[name].sha256);
     }
     // Use test boot, step counters and a fixture framebuffer after verifying the real module.
-    // Exercise the real replay viewer and presentation loop with one paused
+    // Exercise the real replay viewer and presentation loop with a paused
     // test frame. A synchronous surface restore must not advance the tape.
     const replay = await frame.evaluate(async multiplayer => {
       const {encodeReplay} = await import('./native-replay.mjs');
       const original = window.createTh03Classic;
-      window.restoreFixture = {steps: 0, paints: 0};
+      window.restoreFixture = {steps: 0, paints: 0, audio: []};
       window.createTh03Classic = async config => {
         const game = await original(config);
         const rgba = game._malloc(640 * 400 * 4);
@@ -112,12 +112,17 @@ try {
         const step = () => { ++restoreFixture.steps; return 0; };
         return Object.assign(game, {
           _th03_classic_create: () => 1, _th03_classic_create_versus: () => 1,
-          _th03_classic_scene: () => 3,
+          _th03_classic_scene: () => multiplayer && restoreFixture.steps >= 2 ? 9 : 3,
+          _th03_classic_audio_command_count: () => {
+            if (restoreFixture.steps >= 2) restoreFixture.audio.push(restoreFixture.steps);
+            return 0;
+          },
           _th03_classic_step: step, _th03_classic_step_pair: step,
           _th03_classic_present: () => { ++restoreFixture.paints; return rgba; },
         });
       };
-      const rows = multiplayer ? [[0, 0]] : [[0, 0, 0, 0, 0]];
+      // After selection, seat two holds pause, releases it and resumes.
+      const rows = multiplayer ? [[0, 0], [0, 128], [0, 128], [0, 0], [0, 128], [516, 104]] : [[0, 0, 0, 0, 0]];
       return Array.from(await encodeReplay(rows, false, new Uint8Array([1]), multiplayer ? {} : {mode:'solo', files:{}}));
     }, variant === 'multiplayer');
     const replayPath = 'replay/restore.th03r';
@@ -125,6 +130,11 @@ try {
     await rpc('configure', {music: 'none', options: {replayViewer: true}});
     await rpc('launch');
     await rpc('playback', {action: 'open', path: replayPath});
+    if (variant === 'multiplayer') {
+      await frame.waitForFunction(() => restoreFixture.steps >= 4);
+      assert.deepEqual(await frame.evaluate(() => restoreFixture.audio), [2, 3, 4],
+        'a paused replay row must not publish the last frame again');
+    }
     await rpc('playback', {action: 'pause'});
     await frame.waitForFunction(() => restoreFixture.paints > 0);
     const redraw = () => frame.evaluate(() => {

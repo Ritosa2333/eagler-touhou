@@ -210,12 +210,12 @@ i32 native_graphics_present_frame(){
   th10::multiplayer::live_motion::BindPendingSurface(host.back,surface.width,surface.height,host.gpu->stats.frames);
  }
 #endif
- host.gpu->present(host.back);
+ const bool submitted=host.gpu->present(host.back);
 #ifdef TH_ENABLE_MULTIPLAYER_GAMEPLAY
  if(observe&&host.gpu->stats.presentations!=before)
   th10::multiplayer::live_motion::CommitBound(host.gpu->stats.presentations);
 #endif
- return 0;
+ return submitted?0:-1;
 }
 #ifdef TH_ENABLE_MULTIPLAYER_GAMEPLAY
 // C++-only, read-only resource identities. Do not call back_surface(): that

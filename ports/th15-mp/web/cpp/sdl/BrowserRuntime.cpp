@@ -1,3 +1,4 @@
+#include <eagler/presentation/FrameDeadline.hpp>
 #if defined(EAGLER_WEB_ROOM_HUD) || defined(EAGLER_NATIVE_TOUCH)
 #include <eagler/overlay/RoomChat.hpp>
 #endif
@@ -400,12 +401,18 @@ struct Key {const char* code;const char* sdl;u32 scan,vk;bool hosted=false;SDL_S
 #include "../../../portable/input/KeyboardMap.inc"
 eagler::thprac::PracticePointer practice_pointers;
 #if TH15_MULTIPLAYER
-struct LiveCadence:PracticeCadence {static constexpr double interval=1./60.;};
+// Room preview runs the title locally. Once the room starts, live play,
+// spectators and replay playback keep their own bounded catch-up budget.
+struct LiveCadence : touhou::sdl::FrameCadence {
+    unsigned advance(double seconds) noexcept {
+        return mp_started ? PracticeCadence::advance(seconds) : FrameCadence::advance(seconds);
+    }
+};
 Netplay::PendingFrameSchedule<LiveCadence> cadence;
 u32 mp_work_ticket=0;bool mp_work_queued=false;unsigned mp_tasks_remaining=0;
 void mp_cancel_work(){++mp_work_ticket;mp_work_queued=false;mp_tasks_remaining=0;}
 #else
-PracticeCadence cadence;
+touhou::sdl::FrameCadence cadence;
 #endif
 touhou::sdl::PresentationCadence presentation;bool limit_presentation_60=false;
 GameInput controls;
@@ -987,7 +994,9 @@ EMSCRIPTEN_KEEPALIVE void th15_loop_start(){
  if(!ThpracUi::initialize(*app)){app->fail("THPrac shared font unavailable: /unifont.otf");th15_browser_frame(0,0,0,0);return;}app->graphics.release_startup_branding();running=true;suspended=false;loading_held=loading_preserve_keyboard=false;previous_frame=-1;cadence.reset();presentation.reset();if(app)app->graphics.presentation.reset();extrapolation_clock.reset();clear_inputs();window_start=0;window_ticks=0;reset_presentation_clock();app->audio_device.suspend(false);
 #ifdef __EMSCRIPTEN__
  emscripten_request_animation_frame_loop([](double time,void* epoch)->EM_BOOL{
-  if(!running||uintptr_t(epoch)!=loop_epoch)return EM_FALSE;const double begin=emscripten_get_now(),delta=previous_frame<0?0:(time-previous_frame)/1000.;previous_frame=time;
+  if(!running||uintptr_t(epoch)!=loop_epoch)return EM_FALSE;
+  const double begin=emscripten_get_now();
+  const double delta=eagler::presentation::SampleDisplayElapsed(time,previous_frame)/1000.;
   if(suspended
 #if TH15_MULTIPLAYER
  &&!mp_started

@@ -1,24 +1,28 @@
 import { createHash } from "node:crypto";
-import { readFile, readdir, writeFile } from "node:fs/promises";
-import { isAbsolute, relative, resolve } from "node:path";
+import { cp, lstat, readFile, readdir, writeFile } from "node:fs/promises";
+import { isAbsolute, relative, resolve, sep } from "node:path";
 
-import { PRODUCT_GAMES } from "../../lib/contracts/product-catalog.mjs";
+import { PRODUCT_GAMES, productRequiresImport } from "../../lib/contracts/product-catalog.mjs";
+import { verifySitePackages } from "../../lib/release-bundle-verifier.mjs";
 import { verifyReleaseManifest } from "../../lib/release-manifest.mjs";
 
 export const OPERATOR_PROFILE_SCHEMA = "eagler-touhou/internal-operator-profile/1";
 export const OPERATOR_MANIFEST_SCHEMA = "eagler-touhou/internal-operator-delivery/1";
-const REQUIRED_OPERATOR_FILES = Object.freeze([
+const OPERATOR_PAYLOAD_FILES = Object.freeze([
   "AGENTS.md",
   "README.md",
+  "services/README.md",
+  "services/configure-deployed-site.mjs",
+  "services/nginx/eagler-touhou-site.conf.example",
+]);
+const REQUIRED_OPERATOR_FILES = Object.freeze([
+  ...OPERATOR_PAYLOAD_FILES,
   "operator-profile.json",
   "verification-report.json",
   "site/site-manifest.json",
   "site/deployment.json",
   "site/release-manifest.json",
   "site/checksums.txt",
-  "services/README.md",
-  "services/configure-deployed-site.mjs",
-  "services/nginx/eagler-touhou-site.conf.example",
   "services/nginx/nginx.final-https.conf.example",
   "services/relay/package.json",
   "services/relay/package-lock.json",
@@ -34,6 +38,26 @@ const REQUIRED_OPERATOR_FILES = Object.freeze([
   "services/verify/verify-public-relay-fallback.mjs",
   "services/verify/verify-public-targeted-relay.mjs",
 ]);
+
+const OPERATOR_METADATA = new Set(["operator-manifest.json", "operator-checksums.txt"]);
+const OPERATOR_FILES = new Set([
+  ...REQUIRED_OPERATOR_FILES, ...OPERATOR_METADATA,
+  // Additional outputs of the Relay build and package scripts.
+  "services/relay/LICENSE",
+  "services/relay/server/anonymous-api.mjs",
+  "services/relay/server/netease-playlist-server.mjs",
+]);
+
+export async function copyOperatorPayload(source, output) {
+  await cp(source, output, { recursive: true, async filter(path) {
+    const name = relative(source, path).split(sep).join("/");
+    const file = OPERATOR_PAYLOAD_FILES.includes(name);
+    if (name && !file && !OPERATOR_PAYLOAD_FILES.some(item => item.startsWith(name + "/"))) return false;
+    const entry = await lstat(path);
+    if (file ? !entry.isFile() : !entry.isDirectory()) throw new Error(`Invalid Operator template entry: ${name}`);
+    return true;
+  } });
+}
 
 export const sha256 = bytes => createHash("sha256").update(bytes).digest("hex");
 
@@ -55,9 +79,14 @@ export function validateOperatorProfile(profile) {
   }
   for (const game of games) {
     const entry = profile.games[game];
-    if (!entry || !Array.isArray(entry.languages) || !entry.languages.length || entry.languages[0] !== "ja" ||
+    const product = PRODUCT_GAMES[game];
+    const local = product.localLanguageOptions?.map(option => option.id);
+    if (!entry || !Array.isArray(entry.languages) || !entry.languages.length ||
+        (local ? !sameList(entry.languages, local) : entry.languages[0] !== "ja") ||
         new Set(entry.languages).size !== entry.languages.length ||
-        !Array.isArray(entry.music) || !entry.music.length || new Set(entry.music).size !== entry.music.length ||
+        !Array.isArray(entry.music) || (productRequiresImport(game) && entry.music.length !== 0) ||
+        (product.musicCapabilities.midi && !entry.music.length) ||
+        new Set(entry.music).size !== entry.music.length ||
         typeof entry.thprac !== "boolean" || !Array.isArray(entry.runtimeVariants) ||
         !entry.runtimeVariants.length || entry.runtimeVariants.some(value => !["normal", "multiplayer"].includes(value))) {
       throw new Error(`invalid internal Operator game profile: ${game}`);
@@ -86,6 +115,14 @@ export function assertHostedSiteMatchesOperatorProfile(manifest, profileInput) {
     const actual = manifest.games?.[game];
     const languages = actual?.languageOptions?.map(entry => entry?.id);
     const music = Object.keys(actual?.music || {});
+    if (!PRODUCT_GAMES[game].musicCapabilities.midi && music.includes("midi")) {
+      const midi = actual.music.midi;
+      if (midi?.supported !== false || !Array.isArray(midi.files) || midi.files.length) {
+        throw new Error(`${game}: Operator music must keep MIDI disabled`);
+      }
+      // Older profiles explicitly list the empty marker used by package-server.
+      if (!expected.music.includes("midi")) music.splice(music.indexOf("midi"), 1);
+    }
     if (!sameList(languages, expected.languages)) {
       throw new Error(`${game}: Operator language profile mismatch; expected ${expected.languages.join(",")}, got ${(languages || []).join(",")}`);
     }
@@ -95,7 +132,11 @@ export function assertHostedSiteMatchesOperatorProfile(manifest, profileInput) {
     if (actual?.features?.thprac !== expected.thprac) {
       throw new Error(`${game}: Operator thprac profile mismatch`);
     }
-    if (!actual?.package?.descriptor) throw new Error(`${game}: Operator Hosted Package descriptor missing`);
+    if (productRequiresImport(game)) {
+      if (actual.package != null || actual.gameData?.source != null || !actual.offlineCompatibility) {
+        throw new Error(`${game}: Operator requires local game data import`);
+      }
+    } else if (!actual?.package?.descriptor) throw new Error(`${game}: Operator Hosted Package descriptor missing`);
     if (expected.runtimeVariants.includes("normal") && typeof actual.runtime !== "string") {
       throw new Error(`${game}: Operator normal Runtime missing`);
     }
@@ -121,11 +162,12 @@ export async function inventoryOperatorFiles(root, excluded = new Set()) {
   async function visit(directory) {
     for (const entry of (await readdir(directory, { withFileTypes: true })).sort((a, b) => a.name.localeCompare(b.name, "en"))) {
       const path = resolve(directory, entry.name);
-      const name = relative(root, path).replaceAll("\\", "/");
-      if (excluded.has(name)) continue;
+      const name = relative(root, path).split(sep).join("/");
       if (entry.isSymbolicLink()) throw new Error(`Operator delivery must not contain symlinks: ${name}`);
+      if (excluded.has(name)) continue;
       if (entry.isDirectory()) await visit(path);
       else if (entry.isFile()) {
+        if (!name.startsWith("site/") && !OPERATOR_FILES.has(name)) throw new Error(`Unexpected Operator file: ${name}`);
         const bytes = await readFile(path);
         files.push({ path: name, bytes: bytes.length, sha256: sha256(bytes) });
       } else throw new Error(`unsupported Operator entry: ${name}`);
@@ -137,7 +179,7 @@ export async function inventoryOperatorFiles(root, excluded = new Set()) {
 
 export async function writeOperatorIntegrity(root, { formalReleaseId, siteReleaseId, profile }) {
   const profileBytes = await readFile(resolve(root, "operator-profile.json"));
-  const files = await inventoryOperatorFiles(root, new Set(["operator-manifest.json", "operator-checksums.txt"]));
+  const files = await inventoryOperatorFiles(root, OPERATOR_METADATA);
   const identity = {
     formalReleaseId,
     siteReleaseId,
@@ -170,7 +212,7 @@ export async function verifyOperatorDelivery(root) {
       JSON.stringify(capabilities) !== JSON.stringify(profile) || identity.profileSha256 !== sha256(profileBytes)) {
     throw new Error("Operator manifest identity mismatch");
   }
-  const files = await inventoryOperatorFiles(target, new Set(["operator-manifest.json", "operator-checksums.txt"]));
+  const files = await inventoryOperatorFiles(target, OPERATOR_METADATA);
   if (JSON.stringify(files) !== JSON.stringify(identity.files)) throw new Error("Operator file inventory mismatch");
   const paths = new Set(files.map(file => file.path));
   for (const required of REQUIRED_OPERATOR_FILES) {
@@ -185,7 +227,8 @@ export async function verifyOperatorDelivery(root) {
   }
   const siteManifest = JSON.parse(await readFile(resolve(target, "site", "site-manifest.json"), "utf8"));
   assertHostedSiteMatchesOperatorProfile(siteManifest, profile);
-  const siteRelease = await verifyReleaseManifest(resolve(target, "site"));
+  const siteRelease = await verifyReleaseManifest(resolve(target, "site"), { exactFiles: true });
+  await verifySitePackages(resolve(target, "site"), siteManifest, siteRelease.files);
   if (siteRelease.releaseId !== identity.siteReleaseId) throw new Error("Operator Hosted site release identity mismatch");
   const report = JSON.parse(await readFile(resolve(target, "verification-report.json"), "utf8"));
   if (report?.completion?.["BUILD-VERIFIED"] !== "yes" || report.completion?.["STRUCTURE-VERIFIED"] !== "yes") {

@@ -2,6 +2,7 @@
 #include "Content.hpp"
 #include "Font.hpp"
 #include "Host.hpp"
+#include "Recording.hpp"
 #ifdef EAGLER_PC98_ROOM
 #include "Room.hpp"
 #include <cstring>
@@ -63,12 +64,27 @@ unsigned Buttons(const pc98::Input& input, int seat) {
     return bits;
 }
 
+void SetMatchRules(unsigned difficulty, unsigned seed) {
+    if (!th03_classic_room_rank(difficulty)) throw std::runtime_error("Invalid rank");
+    th03_classic_room_seed(seed);
+}
+
+void BootToSelection() {
+    if (th03_classic_step_pair(0, 0, 0, 0) != 0 || th03_classic_scene() != 3)
+        throw std::runtime_error("TH03 selection unavailable");
+}
+
+pc98::Audio GameAudio() {
+    return {th03_classic_audio(), th03_classic_audio_frames() * 8, th03_classic_master_volume() / 100.f};
+}
+
 class Session final : public pc98::Game
 #ifdef EAGLER_PC98_ROOM
     , public pc98::RoomGame
 #endif
 {
     bool alwaysHitbox_;
+    const th03::host::Recording* recording_;
     std::uint64_t frame_ = 0;
     unsigned bomb_ = 0, escape_ = 0, pulse_ = 0;
     std::optional<int> pointer_;
@@ -79,7 +95,8 @@ class Session final : public pc98::Game
 #ifdef EAGLER_PC98_ROOM
     pc98::Room* room_ = nullptr;
     int music_=-1, effects_=-1;
-    std::array<std::vector<std::uint32_t>,16> commands_;
+    // Paused rows have no audio tick. An active tick can have zero commands.
+    std::array<std::optional<std::vector<std::uint32_t>>,16> commands_;
     std::array<std::array<bool,2>,16> focusHistory_{};
     std::vector<std::byte> pcm_;
 
@@ -112,25 +129,20 @@ class Session final : public pc98::Game
         const auto& values = frame.inputs;
         const auto [native,menu] = controls.Prepare({unsigned(values[0]&4095),unsigned(values[1]&4095)},
             frame.frame,th03_classic_scene(),th03_classic_surrender_allowed(),true);
-        auto& commands = commands_[frame.frame%16];
-        commands.clear();
+        auto& pending = commands_[frame.frame%16];
         frame.restart = menu.restartRequested && menu.seat==int(room_->Rules().seat);
-        if (controls.pause.owner>=0) return true;
-        if (menu.action>1) th03_classic_surrender(menu.seat,menu.action==3);
-        const auto axis = [](std::uint64_t raw) { return int(raw&16383)-(raw&8192?16384:0); };
-        for (unsigned seat=0;seat<2;++seat) {
-            const auto value = menu.action ? 0 : values[seat];
-            focused_[seat] = room_->Rules().focus && (value&64);
-            th03_classic_touch(seat,(value>>40)&1,(value>>44)&1,(value>>41)&1,
-                               axis(value>>12),axis(value>>26));
+        if (controls.pause.owner>=0) {
+            pending.reset();
+            return true;
         }
-        th03_classic_assist_pair(focused_[0],focused_[1]);
+        focused_ = th03::host::ApplyMatchControls(values[0], values[1], menu, room_->Rules().focus);
         th03_classic_speculative(speculative,replaying);
         const int status=th03_classic_step_pair(native.first,native.second,native.system,native.charge);
         th03_classic_speculative(0,0);
         if (speculative && (status || th03_classic_boundary() || th03_classic_scene()!=9 || th03_classic_paused()))
             return false;
         if (status<0 || status==5) throw std::runtime_error("TH03 room step failed "+std::to_string(status));
+        auto& commands = pending ? *pending : pending.emplace();
         commands.resize(th03_classic_audio_command_count());
         if (!commands.empty()) std::memcpy(commands.data(),th03_classic_audio_commands(),commands.size()*4);
         return status==0;
@@ -141,7 +153,9 @@ class Session final : public pc98::Game
              | (unsigned(th03_selection_index(1))&255);
     }
     void Publish(const pc98::RoomFrame& frame,bool audible) override {
-        const auto& commands = commands_[frame.frame%16];
+        const auto& pending = commands_[frame.frame%16];
+        if (!pending) return;
+        const auto& commands = *pending;
         if (!commands.empty()) std::memcpy(th03_classic_audio_commands(),commands.data(),commands.size()*4);
         if (th03_classic_audio_commit(int(commands.size()))!=0)
             throw std::runtime_error("TH03 confirmed audio failed");
@@ -175,12 +189,11 @@ public:
     void Attach(pc98::Room* room) {
         room_=room;
         alwaysHitbox_=room_->Rules().hitboxes;
-        if (th03_classic_step_pair(0,0,0,0)!=0 || th03_classic_scene()!=3)
-            throw std::runtime_error("TH03 selection unavailable");
+        BootToSelection();
         th03_classic_defer_audio();
     }
 #endif
-    explicit Session(bool show) : alwaysHitbox_(show) {}
+    Session(bool show, const th03::host::Recording* recording) : alwaysHitbox_(show), recording_(recording) {}
     ~Session() override { th03_classic_destroy(); th03::runtime_font::Install(nullptr); }
 
     void SetVolumes(int music, int effects) override {
@@ -227,6 +240,16 @@ public:
 
     bool Advance(const pc98::Input& input, pc98::Audio& output) override {
         const auto scene = th03_classic_scene();
+        if (recording_) {
+            if (frame_ == recording_->Size()) return false;
+            const auto row = recording_->Prepare(frame_++, scene, th03_classic_surrender_allowed(), focused_);
+            if (!row) return true;
+            const int status = versus ? th03_classic_step_pair(row->first, row->second, row->system, row->charge)
+                                      : th03_classic_step(row->first, row->system, row->charge);
+            if (status != 0) throw std::runtime_error("TH03 replay step failed " + std::to_string(status));
+            output = GameAudio();
+            return true;
+        }
         const auto options = th03_classic_options();
         const bool playing = scene == 9 && (!versus || th03::host::Match().pause.owner < 0);
         if (playing != playing_) {
@@ -279,7 +302,7 @@ public:
             status = th03_classic_step(native.first, native.system, native.charge);
         }
         if (status < 0 || status == 5) throw std::runtime_error("Game step failed " + std::to_string(status));
-        output = {th03_classic_audio(), th03_classic_audio_frames() * 8, th03_classic_master_volume() / 100.f};
+        output = GameAudio();
         return status == 0;
     }
 
@@ -327,6 +350,11 @@ public:
 };
 
 int Play(pc98::Options options) {
+    std::optional<th03::host::Recording> recording;
+    if (!options.replay.empty()) {
+        recording.emplace(options.replay, versus);
+        options.save = recording->Workspace();
+    }
     pc98::ResolvePaths(options, gameId);
     std::filesystem::create_directories(options.save / "REPLAY");
     pc98::Content package;
@@ -343,15 +371,16 @@ int Play(pc98::Options options) {
     auto* room=options.room;
     if (room) {
         room->Connect();
-        if (!th03_classic_room_rank(room->Rules().difficulty)) throw std::runtime_error("Invalid rank");
-        th03_classic_room_seed(room->Rules().seed);
+        SetMatchRules(room->Rules().difficulty, room->Rules().seed);
     }
 #endif
-    Session game(options.alwaysHitbox);
+    Session game(options.alwaysHitbox, recording ? &*recording : nullptr);
+    if (versus && recording) SetMatchRules(recording->Difficulty(), recording->Seed());
     th03_classic_external_music(!options.music);
     th03_classic_story_language(options.language == "en" ? 2 : options.language == "zh-CN" ? 3 : options.language == "zh-TW" ? 4 : 1);
     const auto created = versus ? th03_classic_create_versus() : th03_classic_create();
     if (created != 1) throw std::runtime_error("Cannot open TH03 content " + std::to_string(created));
+    if (versus && recording) BootToSelection();
 #ifdef EAGLER_PC98_ROOM
     if (room) game.Attach(room);
 #endif
@@ -362,6 +391,7 @@ int Play(pc98::Options options) {
 
 int main(int argc, char** argv) {
     pc98::Options options;
+    options.allowReplay = true;
 #ifdef EAGLER_PC98_ROOM
     options.allowRoom=true;
     if (argc==2 && std::string_view(argv[1])=="--room-generation")
@@ -369,7 +399,7 @@ int main(int argc, char** argv) {
 #endif
     if (!pc98::ParseOptions(options, argc, argv)) {
         std::fprintf(stderr, "%s --content DIRECTORY_OR_DATA [--archive FILE] [--save DIRECTORY] [--fonts DIRECTORY] "
-                             "[--language ja|en|zh-CN|zh-TW] [--no-music] [--no-vsync] [--fullscreen] [--always-hitbox]\n", gameId);
+                             "[--language ja|en|zh-CN|zh-TW] [--no-music] [--no-vsync] [--fullscreen] [--always-hitbox] [--replay FILE]\n", gameId);
         return 2;
     }
 #ifdef EAGLER_PC98_ROOM

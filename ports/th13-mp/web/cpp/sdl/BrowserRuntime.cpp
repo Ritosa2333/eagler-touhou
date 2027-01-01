@@ -16,6 +16,7 @@
 #include "../multiplayer/TerminalHandoff.hpp"
 #include "../multiplayer/WorldState.hpp"
 #include "ApplicationState.hpp"
+#include <eagler/input/BrowserFocus.hpp>
 #include <eagler/input/BrowserGamepad.hpp>
 #include <eagler/input/SdlJoystick.hpp>
 #include <eagler/input/SdlScancode.hpp>
@@ -325,8 +326,12 @@ void poll_input_events() {
             }) || th13_desktop_event(event)) continue;
 #endif
         if (event.type == SDL_EVENT_WINDOW_FOCUS_LOST) {
+#ifdef __EMSCRIPTEN__
+            lost_focus = eagler::input::HandleBrowserFocusLoss(clear_inputs);
+#else
             clear_inputs();
             lost_focus = true;
+#endif
         } else if (event.type == SDL_EVENT_QUIT) {
             app->quit();
         } else if (event.type == SDL_EVENT_JOYSTICK_ADDED) {
@@ -2033,7 +2038,7 @@ EMSCRIPTEN_KEEPALIVE void th13_touch(unsigned type, int id, float x, float y) {
     if (eagler::overlay::HandleBrowserRoomTouch(type, id, x, y)) return;
 #endif
     using namespace th13::sdl;
-    if (type > 2 || !std::isfinite(x) || !std::isfinite(y)) return;
+    if (type > 3 || !std::isfinite(x) || !std::isfinite(y)) return;
     if (th13::multiplayer::session.Simulating()) {
         const auto frame = th13::multiplayer::session.CaptureFrame();
         th13::multiplayer::session.TraceTiming("touch-device", frame, type, th13::u32(id));

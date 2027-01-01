@@ -62,7 +62,8 @@ async function command(message) {
     case 'resources': await resources(message.resources); return {};
     case 'launch': await launch(); return {};
     case 'keyboard': if (launched && !document.hidden) keyboard.event(message, !!message.down, 'hosted'); return {};
-    case 'keyboard-clear': case 'touch-cancel': clear(); return {};
+    case 'keyboard-clear': clear(); return {};
+    case 'touch-cancel': game.cancelTouch(message.id); return {};
     case 'touch-controls': game.controls(message); return {};
     case 'direct-touch': game.directTouch?.(message); return {};
     case 'thprac-mouse': game.mouse(message); return {};

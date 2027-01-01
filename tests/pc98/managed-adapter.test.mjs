@@ -7,10 +7,12 @@ import { createRequire } from 'node:module';
 import { runInNewContext } from 'node:vm';
 
 const root = resolve(import.meta.dirname, '../..');
-const { build } = createRequire(new URL('../../launcher/package.json', import.meta.url))('esbuild');
+const require = createRequire(new URL('../../launcher/package.json', import.meta.url));
+const { build } = require('esbuild');
+const { IDBFactory } = require('fake-indexeddb');
 
 // Keep the authored shell, input adapters and shared keyboard bridge. Substitute
-// the native engine, DOM widgets and storage that expect a built browser runtime.
+// the native engine and DOM widgets that expect a built browser runtime.
 const engine = `
 import {openRoom, takeRoomWait} from './pc98-web-room.mjs';
   const boundary = globalThis.boundary;
@@ -26,6 +28,7 @@ const boundaries = {
   './netplay/app.js': engine,
   './netplay/room.js': engine,
   './managed-native-solo.mjs': engine,
+  './native/soew-full.mjs': 'export default () => globalThis.boundary.createModule();',
   './managed-native-room.mjs': engine,
   './pc98-browser-bindings.mjs': 'export function browserBindings(){return {};}',
 
@@ -33,10 +36,6 @@ const boundaries = {
   './managed-data.mjs': `
     export const ManagedContent = {open: async () => ({files: new Set(), install(){}})};
     export function installManagedWorkers() {}
-  `,
-  './managed-storage.mjs': `
-    export const openUserFiles = async () => globalThis.boundary.store;
-    export const userPath = p => p;
   `,
   './managed-preview.mjs': 'export const titlePreview = () => globalThis.boundary.preview;',
   './pc98-game-fps.mjs': 'export function mountGameFps() { return {update(){}}; }',
@@ -55,6 +54,7 @@ async function compileShell(game) {
       setup(ctx) {
         ctx.onResolve({filter: /^\.\//}, ({path, importer, resolveDir}) => {
           if (importer === shell && Object.hasOwn(boundaries, path)) return {path, namespace: 'boundary'};
+          if (path === './native/soew-full.mjs') return {path, namespace: 'boundary'};
           if (path === './native/runtime-fonts.mjs') return {path: resolve(root, 'common/browser/runtime-fonts.mjs')};
           if (path === './story-languages.mjs') return {path: resolve(root, 'common/contracts/th03/story-languages.mjs')};
           if (path === './pc98-web-room.mjs') return {path: resolve(root, 'common/families/pc98/room/WebRoom.mjs')};
@@ -73,15 +73,10 @@ async function fixture(source, game, multiplayer) {
   const messages = [],
     calls = [],
     listeners = new Map(),
+    requests = new Map(),
     timers = [];
   let clock = 0;
   const boundary = {
-    store: {
-      memory: new Map(),
-      close() {
-        calls.push('close');
-      },
-    },
     preview: {
       stop() {
         calls.push('preview-stop');
@@ -105,7 +100,7 @@ async function fixture(source, game, multiplayer) {
       },
       async files(message) {
         calls.push(message.command);
-        return {};
+        return context.__eaglerPC98FileCommands?.(message) ?? {};
       },
       async playback() {
         throw Error('unsupported playback');
@@ -114,11 +109,17 @@ async function fixture(source, game, multiplayer) {
     },
   };
   const parent = {
-    postMessage: (message) => messages.push(message),
+    postMessage(message) {
+      messages.push(message);
+      requests.get(message.request)?.(message);
+      requests.delete(message.request);
+    },
     __eaglerPrepareManagedRuntimeDataV1: async () => ({ buffer: new ArrayBuffer(0) }),
   };
   const context = {
     boundary,
+    indexedDB: new IDBFactory(),
+    crypto, Blob, Response, DecompressionStream,
     parent,
     URL,
     Uint8Array,
@@ -152,7 +153,7 @@ async function fixture(source, game, multiplayer) {
       head: { append() {} },
       body: { replaceChildren() {} },
       addEventListener() {},
-      querySelector: () => ({ getBoundingClientRect: () => ({ width: 640, height: 400, left: 0, top: 0 }) }),
+      querySelector: () => ({ setAttribute() {}, getBoundingClientRect: () => ({ width: 640, height: 400, left: 0, top: 0 }) }),
       createElement: () => ({}),
       getElementById: () => ({ remove() {} }),
     },
@@ -172,13 +173,12 @@ async function fixture(source, game, multiplayer) {
     for (const callback of listeners.get('message') ?? [])
       callback({ source: parent, origin: context.location.origin, data: message, ...edge });
   }
-  async function rpc(command, extra = {}) {
-    const request = String(messages.length);
-    send(command, extra);
-    await flush();
-    const response = messages.find((message) => message.request === request);
-    assert.ok(response, `No reply to ${command}`);
-    return response;
+  function rpc(command, extra = {}) {
+    // An IndexedDB transaction may complete several turns after the IPC request.
+    return new Promise(resolve => {
+      requests.set(String(messages.length), resolve);
+      send(command, extra);
+    });
   }
   const configure = (options) => rpc('configure', { music: 'none', language: 'ja', options });
   const input = () => boundary.input ?? context.__eaglerPC98Input;
@@ -212,6 +212,77 @@ for (const game of ['th01', 'th02', 'th03', 'th04']) {
   for (const multiplayer of [false, true]) {
     const variant = multiplayer ? 'multiplayer' : 'normal';
     const setup = async () => fixture(await (compiled ??= compileShell(game)), game, multiplayer);
+    const save = {th01:'scores.dat', th02:'soew-settings.json', th03:'PODD.CFG', th04:'GENSOU.SCR'}[game];
+    test(`${game}/${variant} pc98 files: imports, reads, retries and protects a live game`, async () => {
+      const f = await setup();
+      const root = (game === 'th02' ? '/soew/save' : '/saves' + game) + (multiplayer ? 'mp' : '');
+      assert.equal(f.messages.at(-1).saveRoot, root);
+      const write = (path, bytes) => f.rpc('write', {path, bytes});
+      assert.equal((await write(root + '/' + save, [1,2,3])).ok, true);
+      assert.equal((await write(save, [1,256])).ok, false);
+      assert.deepEqual([...(await f.rpc('read', {path:save})).bytes], [1,2,3]);
+      assert.equal((await write('replay/x.' + game.toUpperCase() + 'R', [1])).ok, false);
+      assert.equal((await write('../' + save, [4])).ok, false);
+      assert.equal((await write(save, [5,6])).ok, true);
+      assert.deepEqual((await f.rpc('list')).files.map(file => file.path).join(','), save);
+      assert.equal((await f.configure({})).ok, true);
+      assert.equal((await f.rpc('launch')).ok, true);
+      assert.equal((await write(save, [7])).ok, false);
+      assert.equal((await f.rpc('remove', {path:save})).ok, false);
+      assert.deepEqual([...(await f.rpc('read', {path:save})).bytes], [5,6]);
+      assert.equal((await f.rpc('network-cancel')).ok, true);
+      assert.equal((await f.rpc('remove', {path:save})).ok, true);
+      assert.equal((await f.rpc('read', {path:save})).ok, false);
+    });
+    if (game === 'th02') test(`${game}/${variant} retries the replay parser and releases its scratch file`, async () => {
+      const f = await setup();
+      const scratch = new Map();
+      let attempts = 0;
+      f.context.boundary.createModule = async () => {
+        if (++attempts === 1) throw Error('interrupted');
+        return {
+          FS: {
+            writeFile: (path, bytes) => scratch.set(path, bytes),
+            analyzePath: path => ({exists:scratch.has(path)}),
+            unlink: path => scratch.delete(path),
+          },
+          _soew_full_validate_replay: () => scratch.get('/tmp/validate.rep')[0] === 7,
+        };
+      };
+      const path = 'replay/import.rep';
+      const write = bytes => f.rpc('write', {path, bytes});
+      assert.match((await write([7])).error, /interrupted/);
+      assert.equal((await write([8])).ok, false);
+      assert.equal(scratch.size, 0);
+      assert.deepEqual([...(await f.rpc('list')).files], []);
+      assert.equal((await write([7,1])).ok, true);
+      assert.equal((await write([7,2])).ok, false);
+      assert.deepEqual([...(await f.rpc('read', {path})).bytes], [7,1]);
+      assert.equal((await f.rpc('remove', {path})).ok, true);
+      assert.equal((await write([7,3])).ok, true);
+      assert.equal(attempts, 2);
+      assert.equal(scratch.size, 0);
+    });
+    if (game === 'th03') test(`${game}/${variant} only the replay viewer may import during playback`, async () => {
+      const {encodeReplay} = await import('../../ports/th03/web/native-replay.mjs');
+      const room = [...await encodeReplay([[0,0]], false, Uint8Array.of(1))];
+      const solo = [...await encodeReplay([[0,0,0,0,0]], false, Uint8Array.of(1), {mode:'solo', files:{}})];
+      const [bytes, wrongMode] = multiplayer ? [room, solo] : [solo, room];
+      const path = 'replay/one.th03r';
+      for (const options of [{}, {replayViewer:'true'}, {netplayMode:'lan'}, {netplayUrl:'wss://example.invalid'}, {netplaySpectator:true}, {multiplayerPreflight:true}]) {
+        const f = await setup();
+        assert.equal((await f.configure({replayViewer:true, ...options})).ok, true);
+        assert.equal((await f.rpc('launch')).ok, true);
+        assert.equal((await f.rpc('write', {path:save, bytes})).ok, false);
+        const viewer = !Object.keys(options).length;
+        if (viewer) {
+          assert.equal((await f.rpc('write', {path, bytes:wrongMode})).ok, false);
+          assert.equal((await f.rpc('list')).files.some(file => file.path === path), false);
+        }
+        assert.equal((await f.rpc('write', {path, bytes})).ok, viewer);
+        assert.equal((await f.rpc('remove', {path})).ok, viewer);
+      }
+    });
     test(`${game}/${variant} pc98 protocol: authenticates, configures, reports frames and retires input`, async () => {
       const f = await setup();
       assert.equal(f.messages.at(-1).event, 'ready');

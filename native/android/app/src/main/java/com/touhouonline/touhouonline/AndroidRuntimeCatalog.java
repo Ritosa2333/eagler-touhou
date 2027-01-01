@@ -46,7 +46,9 @@ final class AndroidRuntimeCatalog {
         boolean replay = !launch.isNull("replayPath");
         // A recorded multiplayer session uses the multiplayer library offline.
         if (replay ? room : room != multiplayer) return null;
-        return find(launch.getString("game"), multiplayer);
+        Runtime runtime = find(launch.getString("game"), multiplayer);
+        if (replay && runtime != null && Boolean.FALSE.equals(runtime.launch().opt("replay"))) return null;
+        return runtime;
     }
 
     Runtime find(String game, boolean multiplayer) {

@@ -5,6 +5,7 @@
 #include "FrameClock.hpp"
 #include "RuntimeOptions.hpp"
 #include <SDL3/SDL.h>
+#include <eagler/presentation/SdlWindowSwap.hpp>
 #ifndef __EMSCRIPTEN__
 #include <eagler/input/BrowserGamepad.hpp>
 #include <eagler/input/LauncherGamepad.hpp>
@@ -12,6 +13,9 @@
 #include <eagler/input/SdlWindowInput.hpp>
 #ifdef SDL_PLATFORM_LINUX
 #include <eagler/presentation/SdlFullscreen.hpp>
+#endif
+#ifndef TH12_MULTIPLAYER
+#include <eagler/presentation/LauncherPresentation.hpp>
 #endif
 #include <eagler/presentation/SdlPresentationPacer.hpp>
 #include <optional>
@@ -98,6 +102,7 @@ struct Application {
 #endif
 #if !defined(__EMSCRIPTEN__) && !defined(TH12_MULTIPLAYER)
     DesktopReplay replay;
+    std::optional<eagler::presentation::LauncherPresentation> launch;
 #endif
     ~Application(){
 #ifdef EAGLER_NATIVE_TOUCH
@@ -252,6 +257,7 @@ extern "C" SDL_AppResult SDL_AppInit(void** state,int argc,char** argv){
 #if !defined(__EMSCRIPTEN__) && !defined(TH12_MULTIPLAYER)
     std::string replay_error;
     if(!active->replay.configure(argc,argv,replay_error))return failure(replay_error);
+    if(!active->replay.enabled()&&!active->launch.emplace().Ok())return failure("Launcher open receipt failed");
 #endif
     for(int backend=0;backend<2&&!active->context;++backend){
 #ifdef __EMSCRIPTEN__
@@ -408,7 +414,7 @@ extern "C" SDL_AppResult SDL_AppIterate(void* state){
         eagler::touch::Render(app.window);
         if(!eagler::touch::Healthy())return failure("Touch overlay failed");
 #endif
-        const bool submitted_frame=SDL_GL_SwapWindow(app.window);
+        const bool submitted_frame=eagler::presentation::SwapSdlWindow(app.window);
 #if defined(EAGLER_NATIVE_TOUCH) && defined(__ANDROID__)
         app.display_timing.AfterSwap(submitted_frame);
 #endif
@@ -417,6 +423,12 @@ extern "C" SDL_AppResult SDL_AppIterate(void* state){
         app.game->presented(submitted*1000);
 #if !defined(__EMSCRIPTEN__) && !defined(TH12_MULTIPLAYER)
         if(benchmark)present=u64(submitted*1e9);
+        // The first 180 startup ticks swap the loading screen while resources are prepared.
+        if(app.launch&&std::string_view(app.game->phase_name())=="title"){
+            app.launch->Presented();
+            if(!app.launch->Ok())return failure("Launcher first frame receipt failed");
+            app.launch.reset();
+        }
 #endif
 #ifdef __EMSCRIPTEN__
         EM_ASM({Module.th12Frame?.();});
@@ -466,6 +478,9 @@ extern "C" SDL_AppResult SDL_AppEvent(void* state,SDL_Event* event){
     }
 #endif
     switch(event->type){
+#if !defined(__EMSCRIPTEN__) && !defined(TH12_MULTIPLAYER)
+    case SDL_EVENT_WINDOW_CLOSE_REQUESTED:
+#endif
     case SDL_EVENT_QUIT:
 #if !defined(__EMSCRIPTEN__) && !defined(TH12_MULTIPLAYER)
         if(app.replay.enabled()&&!app.replay.finished())return failure("Replay interrupted");

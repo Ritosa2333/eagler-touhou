@@ -6,12 +6,12 @@ import {validateReleaseCatalog} from "../../release-catalog.mjs";
 import type {GameVersion} from "../../src/contracts/package-read-models.mts";
 import {PACKAGE_DESCRIPTOR_SCHEMA} from '../../package/package-descriptor.mjs';
 import {pc98RequiredBlockFiles} from '../../package/pc98-block-selection.mjs';
-import {fetchPublishedPackage, installPublishedPackage, repairInstalledPackage} from '../../package/package-launcher.mjs';
+import {fetchPublishedPackage, installPublishedPackage, repairInstalledPackage, verifyRequiredPackageFiles} from '../../package/package-launcher.mjs';
 import {fetchPackageFile, installPackageFromAcquisition, installParsedPackageZip, type PackageInstallTotalsListener} from '../../package/package-installer.mjs';
 import {parsePackageZip} from '../../package/package-zip.mjs';
 import {readCurrentPackageGeneration, readPackageObject, packageObjectMatches, reuseVerifiedPackageObjects,garbageCollectPackageStore} from '../../package/package-store.mjs';
 import {adaptLegacyGamePackToPackage} from '../../compat/legacy-package-adapter.mjs';
-import {isLegacyPreloadPackage, readPreloadOriginalFiles, splitPreloadPackage} from '../../compat/preload-original-files.mjs';
+import {isLegacyPreloadPackage, preloadOutputLayout, readPreloadOriginalFiles, splitPreloadPackage} from '../../compat/preload-original-files.mjs';
 import {legacyPreloadPath} from '../../src/contracts/legacy-preload.mts';
 import {parseStoredGameDataPack} from '../../compat/legacy-game-pack.mjs';
 import {HOST_PROTOCOL, PRODUCT_GAMES, gameIdForProduct, isMultiplayerProductId, productEnabledForBuild,
@@ -118,6 +118,21 @@ const isPC98 = (game: GameId) => game === 'th01' || game === 'th02' || game === 
 const isNativePC98 = (game: GameId): game is 'th02'|'th03' => game === 'th02' || game === 'th03';
 const incompatiblePC98 = (game: GameId, descriptor: PackageDescriptor) => isNativePC98(game) &&
   (descriptor.runtimeRequirement?.dataLayout !== PRODUCT_GAMES[game].dataLayout || !!descriptor.components?.['pc98-manifest']);
+function incompatiblePC98Package(game: GameId, descriptor: PackageDescriptor, hosted?: SiteGameData) {
+  if (!isPC98(game)) return false;
+  const requirement = descriptor.runtimeRequirement;
+  const data = requirement && descriptor.files[requirement.dataFile];
+  return requirement?.protocol !== HOST_PROTOCOL || requirement.target !== game || incompatiblePC98(game, descriptor) ||
+    (hosted?.layout && requirement.dataLayout !== hosted.layout) ||
+    (hosted?.sha256 && data?.sha256 !== hosted.sha256) || (hosted?.bytes && data?.bytes !== hosted.bytes);
+}
+function incompatibleLayout(descriptor: PackageDescriptor, required?: string) {
+  const actual = descriptor.runtimeRequirement?.dataLayout;
+  if (!required || !actual || actual === required) return false;
+  if (preloadOutputLayout(descriptor) === required) return false;
+  return !(isTh075Resources({game: descriptor.game, descriptor}) &&
+    required === 'sha256-31f13ab255731fc7490659c30a8105ce7377a873c26ef64c8c7af1e9e0669759');
+}
 function requiredShared(game: GameId) {const product = PRODUCT_GAMES[game]; return 'requiredShared' in product ? product.requiredShared : [];}
 
 /** Main app 3887–3978, 3980–4110, 5678–5953. Canonical Package Store and
@@ -165,21 +180,27 @@ export function createPackageAcquisition({metadata, baseUrl, translate: t, fetch
     metadata.getSnapshot().siteManifest?.games.th075?.gameData.path === 'th075.data';
   const installPublished: typeof installPublishedPackage = (game, options) => {
     const gameVersion = options.gameVersion ?? getGameVersion(game as GameId);
-    if (gameVersion !== 'original' || !isPC98(game as GameId)) return deps.installPublished(game, {...options, gameVersion});
+    if (gameVersion !== 'original') return deps.installPublished(game, {...options, gameVersion});
     const hosted = metadata.getSnapshot().siteManifest?.games[game as GameId]?.gameData;
     return deps.installPublished(game, {...options, gameVersion, validatePublication: descriptor => {
-      const requirement = descriptor.runtimeRequirement;
-      const data = requirement && descriptor.files[requirement.dataFile];
-      if (requirement?.protocol !== HOST_PROTOCOL || requirement.target !== game ||
-          incompatiblePC98(game as GameId, descriptor) ||
-          (hosted?.layout && requirement?.dataLayout !== hosted.layout) ||
-          (hosted?.sha256 && data?.sha256 !== hosted.sha256) ||
-          (hosted?.bytes && data?.bytes !== hosted.bytes)) {
+      if (incompatiblePC98Package(game as GameId, descriptor, hosted)) {
         throw new GameDataAcquisitionError('游戏资源与运行版本不匹配');
+      }
+      if (incompatibleLayout(descriptor, hosted?.layout)) {
+        throw new GameDataAcquisitionError('游戏资源与当前版本不兼容，请更新游戏资源');
       }
       options.validatePublication?.(descriptor);
     }});
   };
+
+  async function canRestartWith(generation: InstalledPackageGeneration, signal: AbortSignal) {
+    const {game, descriptor} = generation;
+    if (descriptorGameVersion(descriptor) === 'original') {
+      const hosted = metadata.getSnapshot().siteManifest?.games[game]?.gameData;
+      if (incompatiblePC98Package(game, descriptor, hosted) || incompatibleLayout(descriptor, hosted?.layout)) return false;
+    }
+    return verifyRequiredPackageFiles(generation, signal);
+  }
 
   const getPackageFetch = (game: GameId, request?: Pick<AcquisitionRequest, 'packageFetch'>) =>
     request?.packageFetch ?? network?.packageFetch(game) ?? fetchImpl;
@@ -232,13 +253,15 @@ export function createPackageAcquisition({metadata, baseUrl, translate: t, fetch
           const bytes = await response.arrayBuffer(); checkPreparationAbort(request.signal); return bytes;
         }, onProgress: value => progress(request, 'package.installingResourcesProgress', {...value}),
       });
-      checkPreparationAbort(request.signal); await installedChanged(game); return result;
+      await installedChanged(game); checkPreparationAbort(request.signal); return result;
     } finally {request.onAcquisitionActivity?.(false);}
   }
   const installRequestedPackage = installPublished;
 
   async function migratePreload(generation:InstalledPackageGeneration, request:AcquisitionRequest, source:'local'|'remote'='remote') {
     if (!isLegacyPreloadPackage(generation)) return generation;
+    if (descriptorGameVersion(generation.descriptor) === 'original' &&
+        incompatibleLayout(generation.descriptor, metadata.getSnapshot().siteManifest?.games[generation.game]?.gameData.layout)) return generation;
     const read = async (id:string):Promise<Blob> => {
       checkPreparationAbort(request.signal);
       const declaration=generation.descriptor.files[id], objectId=generation.files[id]?.objectId;
@@ -254,7 +277,6 @@ export function createPackageAcquisition({metadata, baseUrl, translate: t, fetch
       const result=await deps.installAcquired({descriptor:converted.descriptor,source,reuseCurrent:true,expectedGenerationId:generation.id,
         desiredFileIds:[...new Set([...Object.keys(generation.files).filter(id=>converted.descriptor.files[id]),...converted.payloads.keys()])],
         signal:request.signal,acquire:async id=>converted.payloads.get(id)??read(id)});
-      await installedChanged(generation.game);
       return result.generation;
     } catch (error) {
       checkPreparationAbort(request.signal);
@@ -275,7 +297,12 @@ export function createPackageAcquisition({metadata, baseUrl, translate: t, fetch
     const installPublished: typeof installRequestedPackage = async (game, options) => {
       const result=await installRequestedPackage(game, game === 'th128' && options.preferredLanguage == null
         ? {...options, preferredLanguage: request.language} : options);
-      return {...result,generation:await migratePreload(result.generation,request)};
+      // Refresh the committed installation even if cancellation stops preload migration.
+      let generation: InstalledPackageGeneration;
+      try {generation = await migratePreload(result.generation, request);}
+      finally {await installedChanged(result.generation.game);}
+      checkPreparationAbort(request.signal);
+      return {...result, generation};
     };
     checkPreparationAbort(request.signal);
     const game = gameIdForProduct(request.productId);
@@ -284,14 +311,24 @@ export function createPackageAcquisition({metadata, baseUrl, translate: t, fetch
     let metadataSnapshot = metadata.getSnapshot();
     if ((request.productId === 'th128mp' && !th128RoomAvailable(metadataSnapshot.siteManifest, baseUrl)) ||
       !productEnabledForBuild(request.productId, testBuild || metadataSnapshot.siteManifest?.shared.testBuild === true)) throw new Error('该游戏仅在测试版开启');
-    if (gameVersion === 'beauty') {
-      // Keep both committed installations. Cached beauty launches are offline
-      // and never consult or install an original publication.
-      const local = await deps.readCurrent(game, {gameVersion}); checkPreparationAbort(request.signal);
-      if (local.generation) {
-        const generation = await migratePreload(local.generation, request, local.installation?.source === 'local' ? 'local' : 'remote');
-        return installedResult(await repair({...local, generation}, request), request);
+    // Development materializes the selected original soundtrack before reading current.
+    if (gameVersion === 'original' && metadataSnapshot.siteManifest?.profile === 'web-development' &&
+        !originalResourcesRequireImport(metadataSnapshot.siteManifest, game)) {
+      await installDevelopment(game, metadataSnapshot.siteManifest, request);
+    }
+    let installed = await deps.readCurrent(game, {gameVersion});
+    checkPreparationAbort(request.signal);
+    if (installed.generation && isLegacyPreloadPackage(installed.generation)) {
+      const generation = await migratePreload(installed.generation, request, installed.installation?.source === 'local' ? 'local' : 'remote');
+      if (generation.id !== installed.generation.id) {
+        installed = {...installed, generation};
+        await installedChanged(game);
+        checkPreparationAbort(request.signal);
       }
+    }
+    if (gameVersion === 'beauty') {
+      // Cached beauty launches stay offline and never consult an original publication.
+      if (installed.generation) return installedResult(await repair(installed, request), request);
       if (originalResourcesRequireImport(metadataSnapshot.siteManifest, game)) throw new GameDataAcquisitionError(t('package.importServerNoFiles'));
       try {
         request.onAcquisitionActivity?.(true);
@@ -301,19 +338,11 @@ export function createPackageAcquisition({metadata, baseUrl, translate: t, fetch
         const result = await installPublished(game, {...publication, gameVersion, addComponents: [], onTotals: request.onPackageTotals,
           fetchImpl: getPackageFetch(game, request), signal: request.signal,
           onProgress: value => progress(request, 'package.installingResourcesProgress', {...value})});
-        checkPreparationAbort(request.signal); await installedChanged(game);
         return {kind: 'managed', generation: result.generation, deferredUpdate: null};
       } catch (error) {
         checkPreparationAbort(request.signal);
         throw new GameDataAcquisitionError(downloadFailureDetail(error, t) || preparationErrorText(error), {cause: error});
       } finally {request.onAcquisitionActivity?.(false);}
-    }
-    // Development materializes the currently selected OGG before reusing current,
-    // exactly as main does. Ordinary installed launches never await metadata.
-    if (metadataSnapshot.siteManifest?.profile === 'web-development' && !originalResourcesRequireImport(metadataSnapshot.siteManifest, game)) await installDevelopment(game, metadataSnapshot.siteManifest, request);
-    let installed = await deps.readCurrent(game, {gameVersion: request.gameVersion ?? "original"}); checkPreparationAbort(request.signal);
-    if (installed.generation && isLegacyPreloadPackage(installed.generation)) {
-      installed={...installed,generation:await migratePreload(installed.generation,request,installed.installation?.source==='local'?'local':'remote')};
     }
     if (game === 'th075' && installed.generation && !isTh075Resources(installed.generation)) {
       const previous=installed.generation;
@@ -362,7 +391,6 @@ export function createPackageAcquisition({metadata, baseUrl, translate: t, fetch
             expectedGenerationId: installed.generation.id, fetchImpl: getPackageFetch(game, request), preferredLanguage: request.language,
             onTotals: request.onPackageTotals,
             signal: request.signal, onProgress: value => progress(request, 'package.installingResourcesProgress', {...value})});
-          checkPreparationAbort(request.signal); await installedChanged(game);
           return {kind: 'managed', generation: result.generation, deferredUpdate: null};
         } finally {request.onAcquisitionActivity?.(false);}
       }
@@ -398,31 +426,32 @@ export function createPackageAcquisition({metadata, baseUrl, translate: t, fetch
             const result = await installPublished(game, {catalog: metadataSnapshot.releaseCatalog!, catalogUrl,
               gameVersion, expectedGenerationId: generation.id, preserveLocalSource: true, signal: request.signal, onTotals: request.onPackageTotals,
               fetchImpl: getPackageFetch(game, request), onProgress: value => progress(request, 'package.installingResourcesProgress', {...value})});
-            checkPreparationAbort(request.signal);
-            await installedChanged(game);
             return {kind: 'managed', generation: result.generation, deferredUpdate: null};
           } finally {request.onAcquisitionActivity?.(false);}
         }
       } else {
       const requiredLayout = metadata.getSnapshot().siteManifest?.games[game]?.gameData.layout;
-      const installedLayout = installed.generation!.descriptor.runtimeRequirement?.dataLayout;
-      if (!isLegacyPreloadPackage(installed.generation) && requiredLayout && installedLayout && requiredLayout !== installedLayout &&
-          !(isTh075Resources(installed.generation) && requiredLayout === 'sha256-31f13ab255731fc7490659c30a8105ce7377a873c26ef64c8c7af1e9e0669759')) {
+      if (incompatibleLayout(installed.generation!.descriptor, requiredLayout)) {
         request.onAcquisitionActivity?.(true);
         try {
           progress(request, 'package.installingResources');
           if (originalResourcesRequireImport(metadataSnapshot.siteManifest, game)) throw new GameDataAcquisitionError(t('package.importServerNoFiles'));
           const publication = await getPublication(gameVersion, request.signal);
           if (!publication.catalog?.games[game]) throw new Error('游戏资源与当前版本不兼容，请更新游戏资源');
+          const checkLayout = (descriptor: PackageDescriptor) => {
+            if (descriptor.runtimeRequirement?.dataLayout !== requiredLayout)
+              throw new Error('游戏资源与当前版本不兼容，请更新游戏资源');
+          };
           const result = await installPublished(game, {...publication, gameVersion,
             expectedGenerationId: installed.generation!.id, preserveLocalSource: true,
+            validatePublication: descriptor => {
+              // A legacy preload acquires its new layout when it is split into original files.
+              if (!isLegacyPreloadPackage({descriptor})) checkLayout(descriptor);
+            },
             addComponents: [], signal: request.signal, fetchImpl: getPackageFetch(game, request), onTotals: request.onPackageTotals,
             onProgress: value => progress(request, 'package.installingResourcesProgress', {...value})});
-          checkPreparationAbort(request.signal);
-          if (result.generation.descriptor.runtimeRequirement?.dataLayout !== requiredLayout)
-            throw new Error('游戏资源与当前版本不兼容，请更新游戏资源');
+          checkLayout(result.generation.descriptor);
           installed = {...installed, generation: result.generation};
-          await installedChanged(game);
         } catch (error) {
           checkPreparationAbort(request.signal);
           throw new GameDataAcquisitionError(downloadFailureDetail(error, t) || preparationErrorText(error), {cause: error});
@@ -445,7 +474,6 @@ export function createPackageAcquisition({metadata, baseUrl, translate: t, fetch
         const result = await installPublished(game, {catalog, catalogUrl, gameVersion: request.gameVersion ?? "original", addComponents: [], fetchImpl: getPackageFetch(game, request), signal: request.signal,
           onTotals: request.onPackageTotals,
           onProgress: value => progress(request, 'package.installingResourcesProgress', {...value})});
-        checkPreparationAbort(request.signal); await installedChanged(game);
         return {kind: 'managed', generation: result.generation, deferredUpdate: null};
       } catch (error) {
         checkPreparationAbort(request.signal);
@@ -506,8 +534,8 @@ export function createPackageAcquisition({metadata, baseUrl, translate: t, fetch
       throw new GameDataAcquisitionError(downloadFailureDetail(failure, t) || preparationErrorText(failure), {cause: failure});
     } finally {if (active) request.onAcquisitionActivity?.(false);}
   }
-  function originalFileNames(game: GameId): readonly string[] {
-    return getGameVersion(game) === 'original' ? retailRequiredFiles(game) : [];
+  function originalFileNames(game: GameId, version = getGameVersion(game)): readonly string[] {
+    return version === 'original' ? retailRequiredFiles(game) : [];
   }
   async function loadTh128Language(dataHash: string, preferred: string, signal?: AbortSignal) {
     const {generation} = await readCurrent('th128');
@@ -586,7 +614,8 @@ export function createPackageAcquisition({metadata, baseUrl, translate: t, fetch
   }
   async function convertOriginal(game: GameId, inputs: readonly RetailInput[], archivePassword: string | undefined, signal?: AbortSignal, onProgress?: AcquisitionRequest['onProgress'],
     onPackage?: (value: RetailPackage, track: RetailTrack) => Promise<void>, onTrack?: (track: RetailTrack) => void) {
-    if (!originalFileNames(game).length) throw Error(t('package.originalUnavailable'));
+    const required = retailRequiredFiles(game);
+    if (!required.length) throw Error(t('package.originalUnavailable'));
     const host = metadata.getSnapshot().siteManifest;
     const expected = host?.games[game]?.gameData;
     const fontPolicy = retailFontTargets(game);
@@ -597,14 +626,14 @@ export function createPackageAcquisition({metadata, baseUrl, translate: t, fetch
       checkPreparationAbort(signal);
       if (retailSupplementalTargets(game).includes(target)) {
         try {
-          const current=(await readCurrent(game)).generation;
+          const current=(await readCurrent(game, {gameVersion: 'original'})).generation;
           const id=current && Object.keys(current.files).find(id=>current.descriptor.files[id]?.target===target);
           const objectId=id?current?.files[id]?.objectId:undefined;
           const stored=objectId?await readPackageObject(objectId):null;
           if (stored && await packageObjectMatches(stored,current!.descriptor.files[id!].bytes??null,current!.descriptor.files[id!].sha256??null))
             return stored.blob??new Blob([stored.data!]);
           if (host?.shared.resourceMode==='import') return null;
-          const publication=await getPublication(getGameVersion(game),signal);
+          const publication=await getPublication('original',signal);
           if (!publication.catalog?.games[game]) return null;
           const published=await fetchPublishedPackage(game,{...publication,signal,fetchImpl:getPackageFetch(game)});
           const declaration=published && Object.values(published.descriptor.files).find(file=>file.target===target);
@@ -630,9 +659,8 @@ export function createPackageAcquisition({metadata, baseUrl, translate: t, fetch
     const {convertRetailPackage} = await import('./retail-package');
     // A later music-only import can reuse the retained original DAT. Prepared
     // DATA containers are not guessed to be retail archives.
-    const required = retailRequiredFiles(game);
     if (game !== 'th06' && required.length === 1 && inputs.length === 1 && inputs[0].name.toLowerCase() === 'thbgm.dat') {
-      const current = await readCurrent(game);
+      const current = await readCurrent(game, {gameVersion: 'original'});
       const generation = current.generation;
       if (generation) {
         const id = generation.descriptor.base.files.find(id => generation.descriptor.files[id].target.endsWith('/' + required[0])) ??
@@ -654,7 +682,7 @@ export function createPackageAcquisition({metadata, baseUrl, translate: t, fetch
   async function importOriginal(game: GameId, inputs: readonly RetailInput[], {signal, onProgress, archivePassword}: Pick<AcquisitionRequest, 'signal' | 'onProgress'> & {archivePassword?: string} = {}) {
     if (!indexedDBAvailable()) throw Error(t('package.indexedDbUnavailable'));
     if (game !== 'th13') return importOriginalProgressively(game, inputs, {signal, onProgress, archivePassword});
-    const current = (await readCurrent(game)).generation;
+    const current = (await readCurrent(game, {gameVersion: 'original'})).generation;
     const {descriptor, payloads} = await convertOriginal(game, inputs, archivePassword, signal, onProgress);
     const desired = new Set(payloads.keys());
     const result = await deps.installAcquired({descriptor, desiredFileIds: [...desired], source: 'local',
@@ -697,7 +725,7 @@ export function createPackageAcquisition({metadata, baseUrl, translate: t, fetch
     task.done = originalConversion.then(() => convertOriginal(game, inputs, archivePassword, controller.signal, onProgress,
       async ({descriptor, payloads}, track) => {
         const previous = state.generation;
-        const current = previous ?? (await readCurrent(game)).generation;
+        const current = previous ?? (await readCurrent(game, {gameVersion: 'original'})).generation;
         if (!previous && current) {
           const data = descriptor.runtimeRequirement?.dataFile, oldData = current.descriptor.runtimeRequirement?.dataFile;
           if (data && oldData && descriptor.files[data]?.sha256 === current.descriptor.files[oldData]?.sha256) retained = current;
@@ -747,8 +775,9 @@ export function createPackageAcquisition({metadata, baseUrl, translate: t, fetch
     return ready;
   }
   async function importFiles(game: GameId, files: readonly (Blob & {name?: string})[],
-    options: Pick<AcquisitionRequest, 'signal' | 'onProgress'> & {archivePassword?: string} = {}) {
-    if (originalFileNames(game).length) {
+    options: Pick<AcquisitionRequest, 'signal' | 'onProgress' | 'gameVersion'> & {archivePassword?: string} = {}) {
+    const gameVersion = options.gameVersion ?? getGameVersion(game);
+    if (originalFileNames(game, gameVersion).length) {
       const {isOriginalGameSelection} = await import('./retail-input-archive');
       if (await isOriginalGameSelection(files)) {
         if (!files.every(file => typeof file.name === 'string')) throw Error(t('package.originalUnavailable'));
@@ -757,7 +786,7 @@ export function createPackageAcquisition({metadata, baseUrl, translate: t, fetch
       }
     }
     if (files.length !== 1) throw Error(t('package.importOnePackage'));
-    return importPackage({game, file: files[0], ...options});
+    return importPackage({game, file: files[0], ...options, gameVersion});
   }
   async function importPackage({game, file, signal, onProgress, gameVersion}: {
     gameVersion?: GameVersion; game: GameId; file: Blob & {name?: string}; signal?: AbortSignal; onProgress?: AcquisitionRequest['onProgress'];
@@ -772,7 +801,8 @@ export function createPackageAcquisition({metadata, baseUrl, translate: t, fetch
     const host = metadata.getSnapshot().siteManifest, expected = host?.games[game]?.gameData;
     function expectedData() {if (!expected) throw new Error(t('runtime.dataDescriptorMissing', {game})); return expected;}
     async function done(result: InstalledPackageResult) {
-      checkPreparationAbort(signal); await installedChanged(game);
+      // The installer honors cancellation until commit. Keep a committed generation visible.
+      await installedChanged(game);
       try {void requestPersistence?.().catch(() => {});} catch {}
       return result.generation;
     }
@@ -795,6 +825,7 @@ export function createPackageAcquisition({metadata, baseUrl, translate: t, fetch
       return installTh075Legacy(descriptor,new Map([['game-data',{blob:file}]]));
     }
     if ((game==='th06'||game==='th07') && file.name?.toLowerCase()===game+'.data') {
+      if (version !== 'original') throw Error(t('package.originalUnavailable'));
       const originals=await readPreloadOriginalFiles(game,file);
       const converted=await convertOriginal(game,[...originals].map(([path,blob])=>new File([blob],path.slice(1))),undefined,signal,onProgress);
       return done(await deps.installAcquired({descriptor:{...converted.descriptor,gameVersion:version},source:'local',reuseCurrent:false,
@@ -808,7 +839,7 @@ export function createPackageAcquisition({metadata, baseUrl, translate: t, fetch
       if (!rawDataImportHashMatches(data, hash)) throw new Error(t('package.rawDataHashMismatch', {game: label}));
       const descriptor = {...createRawDataImportPackageDescriptor(game, data, hash), gameVersion: version}, id = descriptor.runtimeRequirement!.dataFile;
       progress(request, 'package.installingRawData', {game: label});
-      return done(await deps.installAcquired({descriptor, desiredFileIds: [id], source: 'local', reuseCurrent: false,
+      return done(await deps.installAcquired({descriptor, desiredFileIds: [id], source: 'local', reuseCurrent: false, signal,
         acquire: async fileId => {checkPreparationAbort(signal); return fileId === id ? bytes : null;},
         onProgress: value => progress(request, 'package.installingRawDataProgress', {game: label, ...value})}));
     }
@@ -825,7 +856,7 @@ export function createPackageAcquisition({metadata, baseUrl, translate: t, fetch
       // descriptor; App-managed execution and FS code exclusion are separate.
       progress(request, 'package.importingSimple');
       if(game==='th075'&&!isTh075Resources({game,descriptor:parsed.descriptor}))return installTh075Legacy(parsed.descriptor,parsed.files);
-      return done(await deps.installZip(parsed, {onProgress: value => progress(request, 'package.importingProgress', {...value})}));
+      return done(await deps.installZip(parsed, {signal, onProgress: value => progress(request, 'package.importingProgress', {...value})}));
     } catch (error) {if (!/Package ZIP is missing package\.json/.test(preparationErrorText(error))) throw error;}
     const data = expectedData(), legacy = await deps.parseLegacy(file); checkPreparationAbort(signal);
     if (legacy.manifest.game !== game) throw new Error(t('package.legacyWrongGame', {actual: legacy.manifest.game, expected: game}));
@@ -854,7 +885,7 @@ export function createPackageAcquisition({metadata, baseUrl, translate: t, fetch
     const adapted = adaptLegacyGamePackToPackage(legacy, {protocol: HOST_PROTOCOL});
     if (version === "beauty") adapted.descriptor = {...adapted.descriptor, gameVersion: version};
     if(game==='th075')return installTh075Legacy(adapted.descriptor,adapted.files);
-    return done(await deps.installZip(adapted, {
+    return done(await deps.installZip(adapted, {signal,
       onProgress: value => progress(request, 'package.migratingLegacyProgress', {...value})}));
   }
   async function installedResult(installed: CurrentPackageGeneration, request: AcquisitionRequest): Promise<PackageAcquisitionResult> {
@@ -881,7 +912,7 @@ export function createPackageAcquisition({metadata, baseUrl, translate: t, fetch
             expectedGenerationId: installed.generation.id, preserveLocalSource: true, signal: request.signal,
             fetchImpl: getPackageFetch(game), preferredLanguage: request.language,
             onProgress: value => progress(request, 'package.installingResourcesProgress', {...value})});
-          checkPreparationAbort(request.signal); await installedChanged(game);
+          await installedChanged(game); checkPreparationAbort(request.signal);
           return {kind: 'managed', generation: result.generation, deferredUpdate: null};
         } finally {request.onUpdateActivity?.(false);}
       }
@@ -913,7 +944,7 @@ export function createPackageAcquisition({metadata, baseUrl, translate: t, fetch
       .finally(() => {if (background.get(game) === task) background.delete(game);});
     background.set(game, task); return task;
   }
-  return Object.freeze({acquire, importPackage, importFiles, originalFileNames, readSharedFont,reuseSharedFonts,
+  return Object.freeze({acquire, canRestartWith, importPackage, importFiles, originalFileNames, readSharedFont,reuseSharedFonts,
     getOriginalMusicTask: (game: GameId) => originalMusic.get(game)?.task,
     async stopOriginalMusic(game:GameId) {
       const owner=originalMusic.get(game);if (!owner) return;

@@ -31,6 +31,7 @@ extension _RoomHandoff on RoomController {
 
   void _clearHandoffRequest() {
     _takingGameRoom = false;
+    _handoffRetried = false;
     _handoffRetryDelay?.cancel();
     _handoffRetryDelay = null;
   }
@@ -63,7 +64,7 @@ extension _RoomHandoff on RoomController {
     _gamePort.observe(null);
   }
 
-  void _requestGameHandoff() {
+  void _requestGameHandoff({bool retry = false}) {
     final serial = _gameSerial;
     if (!_gameReady ||
         serial == null ||
@@ -75,22 +76,27 @@ extension _RoomHandoff on RoomController {
         (localSeat == null && !watching) ||
         _channel?.isOpen != true ||
         _handoffRetryDelay != null ||
+        (retry && _handoffRetried) ||
         _gameOwnsRoom) {
       return;
     }
-    _takingGameRoom = _send({
-      'type': 'prepare-room-handoff',
-      'serial': serial,
-      'owner': 'game',
-    });
-    if (_takingGameRoom) {
-      // A repeated ready may retry after six seconds. The original offer can
-      // still succeed, so keep accepting this run's ACK in either socket order.
-      _handoffRetryDelay = Timer(
-        const Duration(seconds: 6),
-        () => _handoffRetryDelay = null,
-      );
+    // Relay cannot transfer a pending message or report. Wait for it to
+    // finish before spending the one automatic retry on a fresh ticket.
+    if (!retry || !chat.busy) {
+      _takingGameRoom = _send({
+        'type': 'prepare-room-handoff',
+        'serial': serial,
+        'owner': 'game',
+      });
+      if (!_takingGameRoom) return;
+      _handoffRetried = retry;
     }
+    // RoomHost announces readiness once. A delayed ACK stays valid. A new
+    // ready can request another handoff after the existing cooldown.
+    _handoffRetryDelay = Timer(const Duration(seconds: 6), () {
+      _handoffRetryDelay = null;
+      if (!_takingGameRoom) _requestGameHandoff(retry: true);
+    });
   }
 
   void _adoptRestart(Map<String, dynamic> frame, int serial) {
@@ -159,22 +165,26 @@ extension _RoomHandoff on RoomController {
         _gameReady = true;
         _interrupted(_epoch, RoomProblem.disconnected);
       case 'room-handoff-result':
-        if (_takingGameRoom && frame['serial'] == serial) {
-          _clearHandoffRequest();
-          _gameOwnsRoom = frame['ok'] == true && frame['owner'] == 'game';
-          if (_gameOwnsRoom) {
-            _gameReady = false;
-            // The game's ACK may beat both messages on the old socket.
-            unawaited(_retireSocket());
-          }
-          final pending = _pendingHandoffChat;
+        if (!_takingGameRoom || frame['serial'] != serial) return;
+        if (frame['ok'] == false) {
           _handoffChat = null;
-          if (_gameOwnsRoom && pending != null && snapshot?.serial == serial) {
-            _send(pending);
-          } else if (!_gameOwnsRoom && _channel == null) {
+          if (_channel == null) {
             _interrupted(_epoch, RoomProblem.disconnected);
+          } else {
+            _takingGameRoom = false;
+            _requestGameHandoff(retry: true);
           }
+          return;
         }
+        if (frame['ok'] != true || frame['owner'] != 'game') return;
+        _clearHandoffRequest();
+        _gameOwnsRoom = true;
+        _gameReady = false;
+        // The game's ACK may beat both messages on the old socket.
+        unawaited(_retireSocket());
+        final pending = _pendingHandoffChat;
+        _handoffChat = null;
+        if (pending != null && snapshot?.serial == serial) _send(pending);
       case 'room-handoff-ready':
         if (frame['ticket'] case final String ticket
             when _gameOwnsRoom &&

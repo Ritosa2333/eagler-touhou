@@ -117,6 +117,12 @@ export function createGameDownloads({download, onFailure}: {
     },
     cancel(game: GameId) {cancelMatching(job => job.game === game);},
     cancelJob(job: GameDownload) {cancelMatching(candidate => candidate === job);},
+    resolveFailure(job: GameDownload) {
+      const failed = snapshot.failed.filter(item => item !== job);
+      if (failed.length === snapshot.failed.length) return false;
+      publish({...snapshot, failed});
+      return true;
+    },
     retry(game: GameId) {
       const failed = snapshot.failed.find(item => item.game === game);
       if (failed) {const {error: _, ...job} = failed; enqueue(job);}

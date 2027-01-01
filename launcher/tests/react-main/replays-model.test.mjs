@@ -267,6 +267,32 @@ test('closing a cold viewer cancels presentation before its pending resource rea
   gate.resolve();await opening;assert.equal(f.model.getSnapshot().open,false);
 });
 
+for (const [product, filename, playable] of [
+  ['hsob', 'Main_replay01.dat', false], ['th01mp', 'match.th01r', false], ['th02mp', 'match.rep', false],
+  ['th03', 'match.th03r', true], ['th03mp', 'match.th03r', true],
+  ['th04', 'match.th04r', true], ['th04mp', 'match.th04r', false],
+  ['th075', 'match.rep', true], ['th075mp', 'match.rep', true],
+]) {
+  test(`${product} keeps file management independent of its Web viewer`, async () => {
+    const path = 'replay/' + filename, bytes = Uint8Array.of(1, 2);
+    const calls = [];
+    const f = fixture({cold: true, viewer: true, storage: {read: async () => [{path, size: bytes.length, bytes}]},
+      inspect: async () => {calls.push('inspect'); return {character: 0, difficulty: 1, stages: [{id: 1, score: 0}]};},
+      watch: async () => calls.push('watch')});
+    await f.model.open(product);
+    await tick();
+    assert.equal(await f.model.move(path, 'replay/backup'), false);
+    assert.equal(f.events.includes('lock'), false);
+    assert.match(f.toasts.at(-1), /replay.folderInvalid/);
+    await f.model.inspect(path);
+    await f.model.watch(path, 1);
+    await f.model.download(path);
+    assert.deepEqual(f.downloads[0].bytes, [...bytes]);
+    assert.equal(f.events.includes('viewer'), playable);
+    assert.deepEqual(calls, playable ? ['inspect', 'watch'] : []);
+  });
+}
+
 test('TH09 eagerly prepares its player while listing and downloads finish before game readiness',async()=>{
   const reads=[], selected=[], match={schema:'eagler-touhou/th09-match-replay/1',names:['甲','乙'],startedAt:1000,frames:600,winner:1};
   const stored=[{path:'replay/A/th9_ud0000.rpyx',bytes:new Uint8Array([1,2,3]),size:3,modifiedAt:2000,replayMatch:match}];

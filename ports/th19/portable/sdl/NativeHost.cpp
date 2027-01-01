@@ -6,11 +6,13 @@
 #include <eagler/input/LauncherTouch.hpp>
 #include <eagler/input/SdlWindowInput.hpp>
 #include <eagler/presentation/FrameDeadline.hpp>
+#include <eagler/presentation/LauncherPresentation.hpp>
 #include <eagler/presentation/SdlAndroidLifecycle.hpp>
 #include <eagler/presentation/SdlFullscreen.hpp>
 #include <eagler/presentation/SdlSwapInterval.hpp>
 #include <array>
 #include <exception>
+#include <optional>
 #include <string_view>
 
 namespace th19::native {
@@ -165,6 +167,8 @@ int run(int argc, char **argv, FrameSource *source) {
     if (!lifecycle.Start())
         return 1;
 #endif
+    std::optional<eagler::presentation::LauncherPresentation> launch;
+    if (!source && !launch.emplace().Ok()) return 1;
     while (!th19_exit_requested()) {
 #ifdef __ANDROID__
         if (!lifecycle.Pump([&](bool paused) {
@@ -214,8 +218,14 @@ int run(int argc, char **argv, FrameSource *source) {
         if (source) {
             if (!source->advance(!unfocused))
                 return 0;
-        } else
+        } else {
             step();
+            if (launch && sdl_stats()->presentations) {
+                launch->Presented();
+                if (!launch->Ok()) return 1;
+                launch.reset();
+            }
+        }
         if (!eagler::touch::Healthy())
             return 1;
     }

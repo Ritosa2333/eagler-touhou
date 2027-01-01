@@ -11,3 +11,7 @@ export interface ParsedPackageZip {
 }
 
 export function parsePackageZip(blob: Blob): Promise<ParsedPackageZip>;
+export function verifyOfflinePackageIndex(blob: Blob, expectedGame: string): Promise<{
+  descriptor: PackageDescriptor;
+  entries: Map<string, { uncompressedSize: number }>;
+}>;

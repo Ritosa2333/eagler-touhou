@@ -16,12 +16,14 @@ for(const game of ['th01','th02','th03','th04','th05'])test(`${game} source insp
     assert.ok(report.inputFiles.includes(resolve(root,'common/include/eagler/input/BrowserGamepad.hpp')));
     return;
   }
-  for(const name of ['web/managed-shell.mjs','web/managed-input.mjs','scripts/build-eagler.mjs','source-import.json'])
+  for(const name of ['web/managed-shell.mjs','web/managed-input.mjs','web/managed-storage.mjs','scripts/build-eagler.mjs','source-import.json'])
     assert.ok(report.inputFiles.includes(resolve(owner,name)),`source identity covers ${name}`);
-  assert.ok(report.inputFiles.includes(resolve(root,'common/browser/directory-keyboard.mjs')));
+  for (const file of ['common/browser/directory-keyboard.mjs','common/families/pc98/user-files.mjs','common/families/pc98/build-user-files.mjs'])
+    assert.ok(report.inputFiles.includes(resolve(root,file)), `source identity covers ${file}`);
   assert.equal(report.inputFiles.includes(resolve(root,'tools/build/pc98-web-cores.mjs')),
     game==='th02'||game==='th03');
   if (game==='th02') {
+    assert.ok(report.inputFiles.includes(resolve(owner,'web/th02-replay.mjs')));
     assert.ok(report.inputFiles.includes(resolve(owner,'native-solo/bootstrap.ps1')));
     assert.ok(report.compilerFlags.includes('native-core=external-precompiled'));
     assert.ok(report.inputFiles.includes(resolve(root,'common/families/pc98/rollback-core.wasm')));

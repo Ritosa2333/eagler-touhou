@@ -14,7 +14,7 @@ import {isAbortError, linkAbortSignals, waitWithAbort} from '../services/abort-s
 import {DEFAULT_PRODUCT_ID, DEFAULT_MULTIPLAYER_PRODUCT_ID, PRODUCT_IDS, PRODUCT_GAMES, createLocalProductManifest, productEnabledForBuild, productRequiresImport, gameIdForProduct, isMultiplayerProductId, multiplayerConfigForProduct, type ProductId, type GameId} from '../../src/contracts/product-catalog.mts';
 import type {SiteManifest} from '../../src/contracts/site-manifest.mts';
 import {detectUiLocale, isUiLocale, isUiMessageKey, localeHome, saveUiLocalePreference, type UiLocale} from '../../src/launcher/i18n.mts';
-import {replayImportAcceptFor} from '../../src/launcher/replay-files.mts';
+import {replayImportAcceptFor, supportsReplayViewer} from '../../src/launcher/replay-files.mts';
 import {discouragedBrowserId} from '../../src/launcher/browser-support.mts';
 import {createMultiplayerIdentityStore, multiplayerMemberId} from '../../src/launcher/multiplayer-identity.mts';
 import {createMultiplayerRoomSessionStore} from '../../src/launcher/multiplayer-room-session.mts';
@@ -32,7 +32,7 @@ import {classifyPlayerMode, playerUsesGameInput, type PlayerMode} from '../model
 import {createGameUpdatePrompt, type GameUpdateContext} from '../models/game-update-prompt';
 import {createTransferModel} from '../models/transfer';
 import {createGameDownloads, gameDownloadProgress, type GameDownload} from '../models/game-downloads';
-import {createGameInstallation} from '../services/game-installation';
+import {createGameInstallation, installationReady, type GameInstallPlan} from '../services/game-installation';
 import {createGameInstallPreview, isLocalInstallPreview} from '../models/game-install-preview';
 import {createNetworkActivityTracker} from '../../src/launcher/network-activity.mts';
 import {createGameDataImportModel} from '../models/game-data-import';
@@ -464,7 +464,8 @@ export function createBrowserSession({document, window, entryPath, appShellDeplo
     download: installPreview?.download ?? (async (job, options) => {
       const {game}=job, {onNetwork}=options;
       const tracker = createNetworkActivityTracker({fetchImpl: fetchResource, onChange: onNetwork});
-      await installation.download(job,options,(input,init)=>tracker.resourceFetch(input,init,packageNetworkMetadata(game,input,baseUrl,t)));
+      const result = await installation.download(job,options,(input,init)=>tracker.resourceFetch(input,init,packageNetworkMetadata(game,input,baseUrl,t)));
+      if (result === 'already-installed') return;
       if (job.music!==undefined || job.languages!==undefined) {
         const target=settings.getSnapshot()?.gameId===game?settings:createGameSettingsModel({storage:gameStorage});
         const context=settingsContext(game,snapshot.locale);
@@ -870,7 +871,7 @@ export function createBrowserSession({document, window, entryPath, appShellDeplo
     if (!element || element === frame) return;
     if (frame) throw new Error('Launcher cannot replace its live Runtime iframe');
     frame = element;
-    let nativeFailure: {epoch:number; reason:string}|null=null;
+    let nativeFailure: {epoch: number; reason: string; run: RuntimeRoomReturnContext | null; toastRevision: number} | null = null;
     unbindPixelPerfectDisplay = bindPixelPerfectDisplay(element, () => activeSettings?.options.pixelPerfectEnabled === true);
     runtime = createRuntimeService({frame: element, hostWindow: window, baseUrl, translate: t, network, worker: appShellDeployment ? appShell!.activeWorker() : undefined, onLocalResourceProgress: transfer.localProgress, onWarning: reportError,
       onFileSessionRestart(previous, next) {
@@ -970,8 +971,9 @@ export function createBrowserSession({document, window, entryPath, appShellDeplo
       }
       if (ownsPresentation && message.event === 'error') {
         const reason=errorText(message.error || t('runtime.startFailed'));
-        nativeFailure={epoch:context.epoch,reason};
+        const run = runtime?.getSnapshot().firstFrame ? runtime.getCurrentRoomRun() : null;
         feedback.playerStatus(reason);feedback.toast(reason,8000);
+        nativeFailure = {epoch: context.epoch, reason, run, toastRevision: feedback.getSnapshot().toastRevision};
       }
       if (ownsPresentation && message.event === 'exit') {
         const exitedNormally=message.status==='success'&&(message.code===undefined||message.code===0);
@@ -1017,7 +1019,15 @@ export function createBrowserSession({document, window, entryPath, appShellDeplo
     midi = createMidiBridge({runtime, external: externalMidi, loadSynth: ports.loadSynth, webAudioAvailable: audio, translate: t,
       frame: element, window, document, playerOpen: () => snapshot.playerOpen});
     applyGameAudio(settings.getSnapshot());
-    unsubscribeRuntime = runtime.subscribe(() => {
+    // An old transport can fail while a restart is saving. The return callback
+    // identifies the exact run even if the next game reuses this document.
+    const unsubscribeReturn = runtime.subscribeRoomReturns(run => {
+      if (nativeFailure?.run !== run) return;
+      const {toastRevision} = nativeFailure;
+      nativeFailure = null;
+      if (feedback.getSnapshot().toastRevision === toastRevision) feedback.dismiss();
+    });
+    const unsubscribeSnapshot = runtime.subscribe(() => {
       const current = runtime!.getSnapshot();
       if (runtimeRoom && (current.epoch !== runtimeRoom.runtimeEpoch || current.phase === 'error')) {
         void restoreRuntimeRoom(false);
@@ -1033,6 +1043,7 @@ export function createBrowserSession({document, window, entryPath, appShellDeplo
       applyGameAudio(settings.getSnapshot()); publish({runtime: current}); roomSession?.sync();
       if (invalidatedSettingsEpoch !== null) queueMicrotask(retireChangedSettings);
     });
+    unsubscribeRuntime = () => {unsubscribeReturn(); unsubscribeSnapshot();};
     const replayStorage = createReplayStorageReader(() => ({indexedDB: window.indexedDB, keyRange: (window as Window & {IDBKeyRange: typeof IDBKeyRange}).IDBKeyRange}));
     replays = createReplayModel({runtime, prepareFiles, prepareViewer: prepareReplayWorkspace, releasePrepared, translate: stringTranslate,
       storage: {async read(product, selection) {
@@ -1414,7 +1425,7 @@ export function createBrowserSession({document, window, entryPath, appShellDeplo
       if (preloaded?.epoch === current.epoch) void preloaded.prepared.startBackground().catch(reportError);
     } else if (fromTitle || coldRestart) await configuredLaunch(context.product, {
       signal: context.signal, multiplayer: {kind: 'room', options: context.runtimeOptions, agreedGeneration: context.agreedGeneration},
-      waitForRoomPath, waitOnInputLoss:context.waitOnInputLoss, throwErrors: true,
+      waitForRoomPath, waitOnInputLoss:context.waitOnInputLoss, throwErrors: true, onStarted: context.onRuntimeStarted,
     });
     else throw new Error(t('room.resourcesUnavailable'));
     if (!context.isCurrent()) throw new RuntimeSessionSupersededError();
@@ -1515,7 +1526,7 @@ export function createBrowserSession({document, window, entryPath, appShellDeplo
   }
   function prepareReplayWorkspace(product: ProductId): Promise<void> {
     if (switchingReplayProduct || !replays?.getSnapshot().open) return Promise.reject(new RuntimeSessionSupersededError());
-    if (product === 'hsob') return Promise.resolve();
+    if (!supportsReplayViewer(product)) return Promise.resolve();
     const owner = requiredRuntime(), state = owner.getSnapshot();
     if (snapshot.replayViewer && state.launched && state.game === gameIdForProduct(product) && state.runtimeVariant === (isMultiplayerProductId(product) ? 'multiplayer' : 'normal')) return Promise.resolve();
     if (replayPreparation) return replayPreparation;
@@ -1834,7 +1845,7 @@ export function createBrowserSession({document, window, entryPath, appShellDeplo
     markBoot: phase => window.__eaglerBoot?.mark(phase),
     onSettled: () => {if (!runtime?.getSnapshot().launched && navigation && !navigation.hasSelection) navigation.syncSelectionFromRoute(); publish({metadataRevision: snapshot.metadataRevision + 1});},
   });
-  let roomInstallation: {request: GameDownload; download?: GameDownload; signal: AbortSignal; report?: (value: RoomPreparationProgress) => void} | null = null;
+  let roomInstallation: {request: GameDownload; download?: GameDownload; imported?: boolean; signal: AbortSignal; report?: (value: RoomPreparationProgress) => void} | null = null;
   function roomResourceProgress(value: PreparationProgress): RoomPreparationProgress {
     const loaded=value.loaded??value.completed,total=value.totalBytes??value.total;
     return {status:'preparing',stage:value.stage==='package'?'package':'runtime',
@@ -1864,7 +1875,7 @@ export function createBrowserSession({document, window, entryPath, appShellDeplo
           return;
         }
         const queue = downloads.getSnapshot();
-        if (joinedDownload && matches(queue.cancelled)) {
+        if (joinedDownload ? matches(queue.cancelled) : !owner.imported) {
           reject(new DOMException(t('room.resourcesCancelled'), 'AbortError'));
           return;
         }
@@ -1902,7 +1913,7 @@ export function createBrowserSession({document, window, entryPath, appShellDeplo
       if (!context.isCurrent()) return;
       const installed = await acquisition.readCurrent(game, {gameVersion: selectedVersion(game)});
       if (context.isCurrent() && installed.generation) roomSession?.service.retryPreparation();
-    }).catch(error => {if (context.isCurrent()) reportError(error);});
+    }).catch(error => {if (context.isCurrent() && !isAbortError(error)) reportError(error);});
   }
   const roomPreparation = createRoomPreparation({acquisition, requestInstallation: waitForRoomInstallation, metadataReady: metadata.initialize, baseUrl, translate: t,
     activeWorker: () => appShellOwner.activeWorker(), network});
@@ -2244,8 +2255,18 @@ export function createBrowserSession({document, window, entryPath, appShellDeplo
     localFiles(product:ProductId,action:'list'|'download'|'import'|'delete',path?:string) {
       if(!files)throw Error('File service is not attached');return files.manage(product,action,path);
     },
-    requestInstallation(job:GameDownload) {recoveryInstallation=null;publish({installationJob:{...job},installationReason:'error' in job?errorText(job.error,t):''});},
-    completeInstallation(job:GameDownload) {
+    requestInstallation(job: GameDownload) {
+      recoveryInstallation = null;
+      const failure = 'error' in job;
+      publish({installationJob: failure ? job : {...job}, installationReason: failure ? errorText(job.error, t) : ''});
+    },
+    completeInstallation(job: GameDownload, plan: GameInstallPlan) {
+      if (roomInstallation?.request === job && snapshot.installationJob === job) {
+        roomInstallation.imported = true;
+        return true;
+      }
+      if (snapshot.installationJob === job && 'error' in job && installationReady(job,plan) &&
+          downloads.resolveFailure(job)) publish({installationReason: ''});
       if(recoveryInstallation?.request!==job)return false;
       const completion=recoveryInstallation.complete;recoveryInstallation=null;completion();return true;
     },
