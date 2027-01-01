@@ -19,7 +19,7 @@
 | BUILD-03 | [对应模式独立构建](../../docs/adaptation/build.md#build-03) | 已验证 | normal：[dotnet-publish](../../docs/adaptation/status.json) |
 | BUILD-04 | [Runtime 文件与来源记录](../../docs/adaptation/build.md#build-04) | 已验证 | normal：[staged-runtime](../../docs/adaptation/status.json) |
 | BUILD-05 | [前端搭配单个游戏运行](../../docs/adaptation/build.md#build-05) | 已验证 | `EAGLER_DEVELOPMENT_GAMES=thsss` 启动器进入首帧，画面与操作正常。见[运行验收记录](#运行验收记录)。 |
-| BUILD-06 | [源码与素材来源](../../docs/adaptation/build.md#build-06) | 已验证 | `LICENSE` 为 MIT，Copyright (c) 2026 LC_022。上游 `main` `c08d073` 见 [thsss-subtree-20261122.md](../../docs/migration/thsss-subtree-20261122.md)。素材目录写在 [README-UPSTREAM.md](README-UPSTREAM.md)，不入库。 |
+| BUILD-06 | [源码与素材来源](../../docs/adaptation/build.md#build-06) | 已验证 | 移植代码采用 [MIT 许可证](LICENSE)，署名 LC_022。上游 `main` `c08d073` 见 [thsss-subtree-20261122.md](../../docs/migration/thsss-subtree-20261122.md)。素材目录写在 [README-UPSTREAM.md](README-UPSTREAM.md)，不入库。 |
 
 ## 启动与资源
 
