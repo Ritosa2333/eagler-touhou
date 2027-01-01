@@ -1834,7 +1834,7 @@ export function createBrowserSession({document, window, entryPath, appShellDeplo
     markBoot: phase => window.__eaglerBoot?.mark(phase),
     onSettled: () => {if (!runtime?.getSnapshot().launched && navigation && !navigation.hasSelection) navigation.syncSelectionFromRoute(); publish({metadataRevision: snapshot.metadataRevision + 1});},
   });
-  let roomInstallation: {request: GameDownload; download?: GameDownload; signal: AbortSignal; report?: (value: RoomPreparationProgress) => void} | null = null;
+  let roomInstallation: {request: GameDownload; download?: GameDownload; imported?: boolean; signal: AbortSignal; report?: (value: RoomPreparationProgress) => void} | null = null;
   function roomResourceProgress(value: PreparationProgress): RoomPreparationProgress {
     const loaded=value.loaded??value.completed,total=value.totalBytes??value.total;
     return {status:'preparing',stage:value.stage==='package'?'package':'runtime',
@@ -1864,7 +1864,7 @@ export function createBrowserSession({document, window, entryPath, appShellDeplo
           return;
         }
         const queue = downloads.getSnapshot();
-        if (joinedDownload && matches(queue.cancelled)) {
+        if (joinedDownload ? matches(queue.cancelled) : !owner.imported) {
           reject(new DOMException(t('room.resourcesCancelled'), 'AbortError'));
           return;
         }
@@ -1902,7 +1902,7 @@ export function createBrowserSession({document, window, entryPath, appShellDeplo
       if (!context.isCurrent()) return;
       const installed = await acquisition.readCurrent(game, {gameVersion: selectedVersion(game)});
       if (context.isCurrent() && installed.generation) roomSession?.service.retryPreparation();
-    }).catch(error => {if (context.isCurrent()) reportError(error);});
+    }).catch(error => {if (context.isCurrent() && !isAbortError(error)) reportError(error);});
   }
   const roomPreparation = createRoomPreparation({acquisition, requestInstallation: waitForRoomInstallation, metadataReady: metadata.initialize, baseUrl, translate: t,
     activeWorker: () => appShellOwner.activeWorker(), network});
@@ -2250,6 +2250,10 @@ export function createBrowserSession({document, window, entryPath, appShellDeplo
       publish({installationJob: failure ? job : {...job}, installationReason: failure ? errorText(job.error, t) : ''});
     },
     completeInstallation(job: GameDownload, plan: GameInstallPlan) {
+      if (roomInstallation?.request === job && snapshot.installationJob === job) {
+        roomInstallation.imported = true;
+        return true;
+      }
       if (snapshot.installationJob === job && 'error' in job && (!job.music || plan.music.ready) &&
           (job.languages ?? []).every(id => plan.languages.some(entry => entry.id === id && entry.ready)) &&
           downloads.resolveFailure(job)) publish({installationReason: ''});

@@ -4437,6 +4437,36 @@ for (const outcome of ['dismiss', 'install']) test(`actual BrowserLauncher: join
   }
 });
 
+test('actual BrowserLauncher: closing repair leaves the installed package failed until explicit Retry', async () => {
+  const game = 'th06', host = subsetHost([game]);
+  host.shared.netplayRelay = 'wss://relay.invalid/socket';
+  const wrong = importPackageFile(game, 'original', Uint8Array.of(4, 5, 6), 'sha256-' + 'd'.repeat(64));
+  const f = await mountSyncedRoom({initial: '/en.html?game=th06mp&mpRoom=1234', host, seedPackages: [wrong]});
+  const session = api.getTestSession(), service = session.room.service;
+  const dialog = () => env.document.querySelector('.game-install-dialog');
+  await until(dialog, 'incompatible installation requires repair', 12000);
+  const original = session.getSnapshot().installationJob, attempts = f.fetches.length;
+  let reads = 0;
+  api.setPackageReadGate(id => {if (id === game) ++reads;});
+  await click('.game-install-dialog .ui-kit-dialog-close');
+  api.setPackageReadGate(null);
+  assert.equal(reads, 0, 'dismissal cannot treat a previous installation as newly imported');
+  assert.equal(session.getSnapshot().installationJob, null);
+  assert.equal(service.getSnapshot().preparation.status, 'failed');
+  assert.equal(f.fetches.length, attempts);
+  await click('#mpRoomResourceRetry');
+  await until(dialog, 'explicit retry asks to repair', 12000);
+  const retry = session.getSnapshot().installationJob;
+  assert.notEqual(retry, original);
+  await React.act(async () => session.dismissInstallation(original));
+  assert.equal(session.getSnapshot().installationJob, retry);
+  const input = node('.game-install-dialog input[type=file]');
+  Object.defineProperty(input, 'files', {configurable: true, value: [importPackageFile(game)]});
+  await React.act(async () => {input.dispatchEvent(new env.window.Event('change', {bubbles:true}));});
+  await until(() => !dialog() && service.getSnapshot().preparation?.status === 'ready', 'repair prepares the room', 12000);
+  assert.equal(commands().includes('launch'), false);
+});
+
 test('actual BrowserLauncher: the first room acknowledgement preserves installation and Back dismisses only the installer', async () => {
   const host=siteManifest('import'); host.shared.netplayRelay='wss://relay.invalid/socket';
   const invite=api.encodeRoomInvite({g:'th06mp',r:'1234',f:true,a:'create',p:2,d:1,v:'private'});
