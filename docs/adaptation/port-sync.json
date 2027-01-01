@@ -776,7 +776,7 @@
     "th08": {
       "normal": "ports/th08",
       "multiplayer": "ports/th08-mp",
-      "base": "a769ae33e3e5205b0d1abde6941537f3cbe22eb7",
+      "base": "3a7b695f6b74b68c3b51bc19d4c03ed1f464e6b0",
       "history": [
         {
           "kind": "manual",
@@ -1278,6 +1278,16 @@
             "ports/th08-mp/web/sdl-runtime/shell.mjs"
           ],
           "note": "内联绘制和加载页按实际交换结果处理，图形环境失效时停止旧循环。保留多人房间预览、单局呈现计数、观战与回放。"
+        },
+        {
+          "kind": "manual",
+          "base": "a769ae33e3e5205b0d1abde6941537f3cbe22eb7",
+          "source": "3a7b695f6b74b68c3b51bc19d4c03ed1f464e6b0",
+          "targetHead": "b1e6d6ea3104181b966c2abbf4e08fe78a5c344b",
+          "paths": [
+            "ports/th08-mp/portable/build.mjs"
+          ],
+          "note": "同步画面外推、视口、回放和文字映射的对象依赖。联机脚本直接构建普通模式时采用同一集合，房间模式沿用完整的联机头文件和观战入口。"
         }
       ],
       "origin": {
@@ -3037,7 +3047,7 @@
     "th12": {
       "normal": "ports/th12",
       "multiplayer": "ports/th12-mp",
-      "base": "bc6760eed6d88d2ca9fc3c915fd13dd264fe832b",
+      "base": "e23fc01cc495012d8787ff09bdd2e89e7c70bf84",
       "origin": {
         "normalCommit": "5e5081a1d2a434b2f8d785ebbd6b965f1058d828",
         "multiplayerCommit": "02e3a62a7ff38ca5ec1f3ad2007c117534e9ba26",
@@ -4517,6 +4527,16 @@
             "ports/th12-mp/src/wasm/PracticeUi.cpp"
           ],
           "note": "普通版与多人版分别接收 Linux 全屏快捷键和按编号取消触点。多人界面同时通知游戏与房间确认层。可选练习面板清除待定点击并保留未撤销的负编号触点，发行开关保持原样。两侧共用画面交换结果，标题回执由普通版处理，房间、观战和回滚节奏留在多人版。"
+        },
+        {
+          "kind": "manual",
+          "base": "bc6760eed6d88d2ca9fc3c915fd13dd264fe832b",
+          "source": "e23fc01cc495012d8787ff09bdd2e89e7c70bf84",
+          "targetHead": "b1e6d6ea3104181b966c2abbf4e08fe78a5c344b",
+          "paths": [
+            "ports/th12-mp/scripts/sdl-build-inputs.mjs"
+          ],
+          "note": "练习组件启用时编入 imgui_user.inl，联机版由房间 HUD 使用相同片段。保留联机版练习关闭规则，并按 SDL 目标核对输入回放与会话通道。"
         }
       ],
       "watches": {
@@ -5966,7 +5986,7 @@
     "th13": {
       "normal": "ports/th13",
       "multiplayer": "ports/th13-mp",
-      "base": "a769ae33e3e5205b0d1abde6941537f3cbe22eb7",
+      "base": "39aef764e283dd148a52bf6bd741dec87263849d",
       "history": [
         {
           "kind": "manual",
@@ -8272,6 +8292,16 @@
             "ports/th13-mp/web/sdl-runtime/shell.mjs"
           ],
           "note": "选关和启动播放沿用同一份录像字节，延迟提交和图形失效处理对齐。桌面房间录像仍按外部文件和多人构建标识加载，保留观战与回房交接。"
+        },
+        {
+          "kind": "manual",
+          "base": "a769ae33e3e5205b0d1abde6941537f3cbe22eb7",
+          "source": "39aef764e283dd148a52bf6bd741dec87263849d",
+          "targetHead": "b1e6d6ea3104181b966c2abbf4e08fe78a5c344b",
+          "paths": [
+            "ports/th13-mp/portable/build.mjs"
+          ],
+          "note": "同步手柄入口的内嵌实现，联机版按其编译单元追踪协作规则和回放工作区，保留房间与观战编译入口。"
         }
       ],
       "watches": {
