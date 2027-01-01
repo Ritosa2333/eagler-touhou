@@ -48,17 +48,20 @@ bool GraphicsDevice::initialize(u32 render_scale) {
     return true;
 }
 
-bool GraphicsDevice::preload(const AnmResource& file) {
+bool GraphicsDevice::preload(AnmResource& file) {
     if (resources.count(&file)) return true;
     std::vector<u32> handles;
     handles.reserve(file.entries.size());
+    const bool reloads_on_page_change = file.name == "help.anm";
     for (u32 index = 0; index < file.entries.size(); ++index) {
-        const auto& entry = file.entries[index];
+        auto& entry = file.entries[index];
         const bool render_target = entry.name.size() >= 2 && entry.name[0] == '@' && entry.name[1] == 'R';
         // 0x46cd30：其余无 THTX 的 '@' entry 按头部宽高建空纹理（0x459240 文字目标）
         const bool blank = !render_target && !entry.texture.present() && !entry.name.empty() && entry.name[0] == '@';
         if (!render_target && !blank && !entry.texture.present()) { handles.push_back(0); continue; }
-        Texture t;
+        const bool static_image = !reloads_on_page_change && !entry.name.empty() && entry.name[0] != '@';
+        const u32 id = next_handle++;
+        Texture& t = textures[id];
         if (blank) {
             t.width = entry.width;
             t.height = entry.height;
@@ -80,20 +83,25 @@ bool GraphicsDevice::preload(const AnmResource& file) {
             const u32 src_w = entry.texture.width, src_h = entry.texture.height;
             t.width = dst_w;
             t.height = dst_h;
-            t.pixels.assign(size_t(dst_w) * dst_h * 4, 0);
-            const u32 copy_w = src_w < dst_w ? src_w : dst_w;
-            const u32 copy_h = src_h < dst_h ? src_h : dst_h;
-            for (u32 y = 0; y < copy_h; ++y) {
-                std::memcpy(t.pixels.data() + size_t(y) * dst_w * 4,
-                            entry.texture.bgra.data() + size_t(y) * src_w * 4,
-                            size_t(copy_w) * 4);
+            if (static_image && src_w == dst_w && src_h == dst_h) {
+                t.pixels.swap(entry.texture.bgra);
+            } else {
+                t.pixels.assign(size_t(dst_w) * dst_h * 4, 0);
+                const u32 copy_w = std::min(src_w, dst_w), copy_h = std::min(src_h, dst_h);
+                for (u32 y = 0; y < copy_h; ++y) {
+                    std::memcpy(t.pixels.data() + size_t(y) * dst_w * 4,
+                                entry.texture.bgra.data() + size_t(y) * src_w * 4,
+                                size_t(copy_w) * 4);
+                }
             }
         }
         t.identity = "anm:" + file.name + ":entry:" + std::to_string(index);
-        const u32 id = next_handle++;
-        textures.emplace(id, std::move(t));
         handles.push_back(id);
         backend.prepare(id);
+        if (static_image) {
+            std::vector<u8>().swap(entry.texture.bgra);
+            std::vector<u8>().swap(t.pixels);
+        }
     }
     resources.emplace(&file, std::move(handles));
     return true;
