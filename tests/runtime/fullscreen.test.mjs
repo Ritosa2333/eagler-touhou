@@ -120,3 +120,58 @@ int main() {
 }
 `, {includes});
 });
+
+test('queued X11 shortcuts toggle once per press even when SDL flags lag', async () => {
+  await runNativeCpp(`
+#include <cassert>
+#undef _WIN32
+#include <eagler/presentation/SdlFullscreen.hpp>
+using eagler::presentation::SdlFullscreen;
+using Change = SdlFullscreen::Change;
+
+int main() {
+    SdlFullscreen mode;
+    SDL_Window w;
+    w.deferMode = true;
+    assert(mode.Toggle(&w) == Change::Entered && !mode.IsFullscreen(&w) && !w.syncs);
+    w.w = 1280;
+    w.h = 960;
+    assert(mode.Toggle(&w) == Change::Restored);
+    assert(!mode.IsFullscreen(&w) && w.w == 640 && w.h == 480);
+
+    w.flags = SDL_WINDOW_RESIZABLE;
+    assert(mode.Toggle(&w) == Change::Entered);
+    assert(mode.Toggle(&w) == Change::Restored);
+    assert(mode.Toggle(&w) == Change::Entered);
+    assert(SDL_SyncWindow(&w) && mode.IsFullscreen(&w));
+    const auto syncs = w.syncs;
+    assert(mode.Toggle(&w) == Change::Restored && w.syncs == syncs);
+
+    // A timeout must not issue another request or keep waiting on retry.
+    w.timeout = true;
+    SDL_SetError("unrelated error");
+    assert(mode.Toggle(&w) == Change::Failed && w.pendingMode == false);
+    assert(std::strstr(SDL_GetError(), "Timed out"));
+    assert(mode.Toggle(&w) == Change::Restored && w.syncs == syncs + 1);
+    w.syncError = "backend error";
+    assert(mode.Toggle(&w) == Change::Failed && !std::strcmp(SDL_GetError(), w.syncError));
+    assert(mode.Toggle(&w) == Change::Restored && w.syncs == syncs + 2);
+
+    SDL_Window replacement;
+    replacement.id = 2;
+    replacement.deferMode = true;
+    replacement.timeout = true;
+    replacement.flags = SDL_WINDOW_RESIZABLE | SDL_WINDOW_FULLSCREEN;
+    assert(mode.Toggle(&replacement) == Change::Restored && !replacement.syncs);
+
+    // SDL can have settled the request and the WM changed it back.
+    replacement.timeout = false;
+    replacement.pendingMode.reset();
+    assert(mode.Toggle(&replacement) == Change::Restored);
+
+    driver = "wayland";
+    replacement.syncs = 0;
+    assert(mode.Toggle(&replacement) != Change::Failed && !replacement.syncs);
+}
+`, {includes});
+});

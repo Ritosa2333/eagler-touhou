@@ -1,4 +1,5 @@
 #pragma once
+#include <optional>
 
 struct SDL_Rect { int x, y, w, h; };
 struct SDL_DisplayMode { int w, h; };
@@ -9,12 +10,20 @@ struct SDL_Window {
     int w = 640, h = 480;
     unsigned flags = 0, style = 0;
     bool handle = true, frameReady = true, framePending = false;
+    std::optional<bool> pendingMode;
+    const char* syncError = nullptr;
+    bool deferMode = false, timeout = false;
+    unsigned syncs = 0;
     bool rejectPosition = false, rejectPin = false, rejectMode = false;
 };
 
 constexpr auto SDL_WINDOW_FULLSCREEN = 1;
 constexpr auto SDL_WINDOW_RESIZABLE = 2;
 const char* driver = "x11";
+const char* error = "";
+bool SDL_ClearError() { error = ""; return true; }
+const char* SDL_GetError() { return error; }
+bool SDL_SetError(const char* message) { error = message; return false; }
 const char* SDL_GetCurrentVideoDriver() { return driver; }
 SDL_WindowID SDL_GetWindowID(SDL_Window* window) { return window->id; }
 bool SDL_GetWindowSize(SDL_Window* window, int* w, int* h) {
@@ -49,7 +58,20 @@ bool SDL_SetWindowPosition(SDL_Window* window, int x, int y) {
     window->outer = {x, y, window->w, window->h};
     return true;
 }
+void applyMode(SDL_Window* window, bool enabled) {
+    if (enabled) window->flags |= SDL_WINDOW_FULLSCREEN;
+    else window->flags &= ~SDL_WINDOW_FULLSCREEN;
+}
 bool SDL_SyncWindow(SDL_Window* window) {
+    ++window->syncs;
+    if (window->timeout) {
+        if (window->syncError) SDL_SetError(window->syncError);
+        return false;
+    }
+    if (window->pendingMode) {
+        applyMode(window, *window->pendingMode);
+        window->pendingMode.reset();
+    }
     if (window->framePending) window->frameReady = true;
     window->framePending = false;
     return true;
@@ -57,7 +79,7 @@ bool SDL_SyncWindow(SDL_Window* window) {
 unsigned SDL_GetWindowFlags(SDL_Window* window) { return window->flags; }
 bool SDL_SetWindowFullscreen(SDL_Window* window, bool enabled) {
     if (window->rejectMode) return false;
-    if (enabled) window->flags |= SDL_WINDOW_FULLSCREEN;
-    else window->flags &= ~SDL_WINDOW_FULLSCREEN;
+    if (window->deferMode) window->pendingMode = enabled;
+    else applyMode(window, enabled);
     return true;
 }

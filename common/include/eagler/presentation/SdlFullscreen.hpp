@@ -68,25 +68,42 @@ public:
         }
         return Change::Entered;
 #else
+        const auto* driver = SDL_GetCurrentVideoDriver();
+        const SDL_WindowID x11 = driver && std::strcmp(driver, "x11") == 0 ? SDL_GetWindowID(window) : 0;
+
+        // A second shortcut can be queued before X11 reports the first change.
+        // Only wait for an outstanding request on this window. After a timeout
+        // the next press starts from SDL's actual state again.
+        const bool pending = x11 && x11 == pendingWindow_ && IsFullscreen(window) != pendingFullscreen_;
+        pendingWindow_ = 0;
+        if (pending) {
+            SDL_ClearError();
+            if (!SDL_SyncWindow(window)) {
+                if (!*SDL_GetError()) SDL_SetError("Timed out waiting for previous fullscreen change");
+                return Change::Failed;
+            }
+        }
+
         const bool fullscreen = IsFullscreen(window);
         if (!fullscreen) {
             fixedWindow_ = 0;
-            const auto* driver = SDL_GetCurrentVideoDriver();
-            if (driver && std::strcmp(driver, "x11") == 0 &&
-                !(SDL_GetWindowFlags(window) & SDL_WINDOW_RESIZABLE) &&
+            if (x11 && !(SDL_GetWindowFlags(window) & SDL_WINDOW_RESIZABLE) &&
                 SDL_GetWindowSize(window, &width_, &height_))
-                fixedWindow_ = SDL_GetWindowID(window);
+                fixedWindow_ = x11;
         }
         if (!SDL_SetWindowFullscreen(window, !fullscreen)) return Change::Failed;
         // Some X11 window managers leave fixed-size hints at the monitor
         // dimensions after clearing fullscreen. Reassert the old client size.
-        if (fullscreen && fixedWindow_ && fixedWindow_ == SDL_GetWindowID(window)) {
-            fixedWindow_ = 0;
-            if (SDL_GetWindowFlags(window) & SDL_WINDOW_RESIZABLE) return Change::Restored;
+        const bool restoringFixed = fullscreen && x11 && fixedWindow_ == x11;
+        if (restoringFixed) fixedWindow_ = 0;
+        if (restoringFixed && !(SDL_GetWindowFlags(window) & SDL_WINDOW_RESIZABLE)) {
             int width, height;
             if (!SDL_SyncWindow(window) || !SDL_GetWindowSize(window, &width, &height)) return Change::Failed;
             if ((width != width_ || height != height_) && !SDL_SetWindowSize(window, width_, height_))
                 return Change::Failed;
+        } else if (x11 && IsFullscreen(window) == fullscreen) {
+            pendingWindow_ = x11;
+            pendingFullscreen_ = !fullscreen;
         }
         return fullscreen ? Change::Restored : Change::Entered;
 #endif
@@ -134,6 +151,8 @@ private:
         return Change::Restored;
     }
 #else
+    SDL_WindowID pendingWindow_ = 0;
+    bool pendingFullscreen_ = false;
     SDL_WindowID fixedWindow_ = 0;
     int width_ = 0, height_ = 0;
 #endif
