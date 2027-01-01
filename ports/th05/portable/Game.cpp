@@ -8,6 +8,7 @@
 #include "../gameLib/CommonFunction/CommonFunctionSystem.h"
 #include "../third_party/imgui/imgui.h"
 #include <memory>
+#include <utility>
 #include <algorithm>
 #include <ctime>
 #include "Localization.hpp"
@@ -16,7 +17,12 @@
 namespace th5w {
 CGame* CGame::s_pCurGame=nullptr;
 CGame::CGame(){m_windowWidth=640;m_windowHeight=480;m_playArea={32,56,416,424};m_pCurScheme=nullptr;m_curSchemeID=0;m_fpsLimit=56;m_fps=0;m_fpsTimeIdx=0;m_thisFrameDuration=1.f/56;m_thisFrameLostTime=0;memset(m_fpsTimeArray,0,sizeof(m_fpsTimeArray));}
-CGame::~CGame(){}
+CGame::~CGame(){
+ if(s_pCurGame==this){
+  m_gameWindow.Destroy();
+  s_pCurGame=nullptr;
+ }
+}
 void CGame::SetVSYNC(bool){}
 // Browser presentation owns FPS; simulation catch-up must not inflate it.
 void CGame::UpdateFPS(){}
@@ -37,7 +43,7 @@ bool CGame::Initialize(bool){
 void CGame::Run(){s_pCurGame=this;if(!Initialize())return;practice::Initialize(nullptr);CSchemeSwitcher::GetFirstScheme(&m_pCurScheme,&m_curSchemeID);}
 void CGame::OnDeactivate(){m_gameWindow.m_bActive=false;web::ClearKeys();CPMDPlayer::OnDeactivate();}
 void CGame::OnActivate(){m_gameWindow.m_bActive=true;CPMDPlayer::OnActivate();}
-void CGame::OnGameEnd(){delete m_pCurScheme;m_pCurScheme=nullptr;practice::Shutdown();m_globalVar.SaveConfig();m_globalVar.SaveHighScore();CPC98Font::FinalizeCache();CPMDPlayer::Finalize();m_gameWindow.Destroy();}
+void CGame::OnGameEnd(){delete m_pCurScheme;m_pCurScheme=nullptr;practice::Shutdown();m_globalVar.SaveConfig();m_globalVar.SaveHighScore();CPC98Font::FinalizeCache();CPMDPlayer::Finalize();}
 void CGame::OnPaintInactivate(){if(m_pCurScheme)m_pCurScheme->Draw();}
 }
 namespace {
@@ -45,7 +51,17 @@ std::unique_ptr<th5w::CGame> game;bool failed=false;uint64_t ticks=0,renderVersi
 int Guard(const std::function<void()>& operation){try{operation();return 1;}catch(const std::exception& e){failed=true;th5w::web::ReportError(e.what());return 0;}catch(...){failed=true;th5w::web::ReportError("TH05 runtime exception");return 0;}}
 }
 extern "C" {
-EMSCRIPTEN_KEEPALIVE int th05_initialize(){if(game)return 0;failed=false;return Guard([]{game=std::make_unique<th5w::CGame>();game->Run();if(!game->m_pCurScheme)throw std::runtime_error("TH05 initialization failed");});}
+EMSCRIPTEN_KEEPALIVE int th05_initialize(){
+ if(game||th5w::CGame::s_pCurGame)return 0;
+ failed=false;
+ // Save and shutdown may run on pagehide. Publish only a playable session.
+ return Guard([]{
+  auto next=std::make_unique<th5w::CGame>();
+  next->Run();
+  if(!next->m_pCurScheme)throw std::runtime_error("TH05 initialization failed");
+  game=std::move(next);
+ });
+}
 EMSCRIPTEN_KEEPALIVE int th05_tick(int render){if(!game||failed||!game->m_pCurScheme)return 0;return Guard([render]{using namespace th5w;if(render){web::graphics::BeginFrame();practice::BeginFrame();}original::BeginTimingFrame();lastStep=practice::AdvancedOpen()?0:game->m_pCurScheme->Step();if(render){game->m_pCurScheme->Draw();practice::DrawStatus();practice::EndFrame();++renderVersion;}original::RenderTiming(false);++ticks;
  if(lastStep){CScheme* next=nullptr;int id=0;if(CSchemeSwitcher::SwitchScheme(&next,&id,game->m_curSchemeID,lastStep)){delete game->m_pCurScheme;game->m_pCurScheme=next;game->m_curSchemeID=id;}}});}
 EMSCRIPTEN_KEEPALIVE int th05_step(){return th05_tick(1);}
