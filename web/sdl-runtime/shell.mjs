@@ -301,7 +301,12 @@ document.addEventListener('visibilitychange',()=>{if(launched||roomPreview){clea
 window.addEventListener('blur',()=>{clearKeyboard();cancelCanvasPointers();});
 // Keyboard events in the child realm do not bubble to the launcher. SDL's
 // canvas listener alone misses keys when the child BODY owns focus.
-for(const event of ['keydown','keyup'])window.addEventListener(event,e=>{if(!inputActive()||e.altKey||e.metaKey)return;if(keyboard.mapNative(e,event==='keydown')){e.preventDefault();e.stopImmediatePropagation();return;}if(keyboard.event(e,event==='keydown')){e.preventDefault();e.stopPropagation();}},{capture:true});
+for(const event of ['keydown','keyup'])window.addEventListener(event,e=>{
+ const down=event==='keydown';
+ if(!inputActive()||(down&&(e.altKey||e.metaKey)))return;
+ if(keyboard.mapNative(e,down)){e.preventDefault();e.stopImmediatePropagation();return;}
+ if(keyboard.rawNative(e,down)){e.preventDefault();e.stopPropagation();}
+},{capture:true});
 for(const event of ['pointerdown','keydown'])window.addEventListener(event,()=>core?.SDL3?.audioContext?.resume().catch(()=>{}),{capture:true});
 const canvasPointers=new Set();
 function cancelCanvasPointers(){
