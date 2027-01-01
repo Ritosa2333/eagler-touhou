@@ -34,7 +34,8 @@ const sourceTexts = await Promise.all(sourceFiles.map(async ([name, url]) => [na
 const sourceIdentity = Object.fromEntries(sourceTexts.map(([name, text]) =>
   [name, createHash('sha256').update(text).digest('hex')]));
 const runtimeSource = sourceTexts.find(([name]) => name === 'managed')[1];
-const runtimeBody = runtimeSource.replace(/^import .*;\r?\n/gm, '').replace(/^export (?=const temporarySaveVersion\b)/m, '');
+const runtimeBody = runtimeSource.replace(/^import .*;\r?\n/gm, '').replace(/^export (?=const temporarySaveVersion\b)/m, '')
+  .replace(/\bimport\(/g, 'loadModule(');
 assert.ok(!/^import /m.test(runtimeBody), 'fixture must account for every module dependency');
 
 const ORIGIN = 'https://managed-touch-queue.invalid';
@@ -70,7 +71,7 @@ function eventTarget() {
 }
 
 function openRuntime({epoch = 73, variant = 'multiplayer', holdModule = false, holdData = false, holdConnect = false,
-  autoPresent = true, hasFocus = true, observeInitialization = true, soloWriter} = {}) {
+  autoPresent = true, hasFocus = true, observeInitialization = true, soloWriter, standalone = false} = {}) {
   const trace = [], replies = new Map(), emitted = [], jobs = [], gates = new Map();
   const window = eventTarget(), document = eventTarget(), body = eventTarget();
   const moduleGate = deferred(), dataGate = deferred(), connectGate = deferred(), syncGates = [];
@@ -127,7 +128,7 @@ function openRuntime({epoch = 73, variant = 'multiplayer', holdModule = false, h
     _th09_prepare_loading: () => {graphicsReady = true;note('prepare-loading');return 1;},
     _th09_save_snapshot: () => {native('save', []);return 1;},
     _th09_game_open: () => {native('game-open', []);return 1;},
-    _th09_room_preview: enabled => {native('room-preview', [enabled]);return 1;},
+    _th09_room_preview: standalone ? undefined : enabled => {native('room-preview', [enabled]);return 1;},
     _th09_rollback_recovery_mode: enabled => {native('recovery-mode', [enabled]);return 1;},
     _th09_game_close: () => native('game-close', []),
   };
@@ -212,6 +213,12 @@ function openRuntime({epoch = 73, variant = 'multiplayer', holdModule = false, h
     clearTimeout: id => {const index = jobs.findIndex(job => job.id === id);if (index >= 0) jobs.splice(index, 1);},
     __eaglerPeerTransport: {notifyRunDeparture: () => note('departure')},
     createRoomHudBridge(options) {hudReturn = options.onReturn;return createRoomHudBridge(options);},
+    async loadModule(name) {
+      note('import', {name});
+      if (variant === 'multiplayer' && name === './shared-netplay.mjs') return {SharedNetplay: context.SharedNetplay};
+      if (variant === 'multiplayer' && name === './room-hud-bridge.mjs') return {createRoomHudBridge: context.createRoomHudBridge};
+      throw Error('Unexpected module ' + name);
+    },
     loadTemporarySave, roomSaveBackend, soloSaveBackend,
     bindWebGLPresentation, createBrowserKeyboard, exportReplayName, importReplayName, createAutoReplay, scanCodes: {KeyZ: 44},
     createModule: async callbacks => {moduleCallbacks = callbacks;await moduleGate.promise;return core;},
@@ -635,6 +642,21 @@ test('rejected room commands preserve normal exit and repeated launch preserves 
   runtime.noFatal();
   assert.equal(runtime.emitted.find(m => m.event === 'first-frame').launchSerial, 41);
   assert.equal(runtime.emitted.find(m => m.event === 'exit').code, 0);
+});
+
+test('ordinary launch and local Replay stay independent of the room driver and HUD', async t => {
+  for (const options of [{}, {replayViewer:true}]) {
+    const runtime = openRuntime({variant:'normal'});
+    t.after(() => runtime.close());
+    await runtime.launch('touch', options);
+    assert.deepEqual(runtime.trace.filter(event => event.kind === 'import'), []);
+    assert.deepEqual(rows(runtime).filter(event => event.op === 'recovery-mode'), []);
+  }
+  const wrong = openRuntime({standalone:true});
+  t.after(() => wrong.close());
+  const result = await wrong.initializationOutcome();
+  assert.equal(result.readyEmitted, false);
+  assert.match(result.error, /multiplayer runtime is required/);
 });
 
 test('launch configures post-present rollback without a URL flag before starting the loop', async t => {

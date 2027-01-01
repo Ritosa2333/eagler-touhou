@@ -1,10 +1,8 @@
 import {createBrowserKeyboard} from './directory-keyboard.mjs';
 import createModule from './th09.mjs';
 import {bindWebGLPresentation} from './webgl-presentation.mjs';
-import {createRoomHudBridge} from './room-hud-bridge.mjs';
 import {installStartupBranding} from './startup-branding.mjs';
 import {scanCodes} from './keyboard.mjs';
-import {SharedNetplay} from './shared-netplay.mjs';
 import {exportReplayName,importReplayName} from './motion-replay.mjs';
 import {loadTemporarySave,roomSaveBackend,soloSaveBackend} from './save-sync.mjs';
 import {createAutoReplay} from './auto-replay.mjs';
@@ -221,7 +219,7 @@ async function installRuntimePack(pack){
  }
 }
 async function save(){if(launched&&!netplay?.spectator&&!core._th09_save_snapshot())throw Error('保存失败');await sync();}
-let roomHud;
+let roomHud,roomDriver;
 async function stop(){
  if(stopping)return;
  stopping=true;
@@ -334,7 +332,7 @@ case 'launch':{
  // The native driver applies this policy only during active rollback battles.
  // Room navigation and URL parameters do not control reconciliation timing.
  const recoveryAfterPresent=options.netplayMode==='lan'&&!options.netplaySpectator&&!options.replayViewer;
- if(typeof core._th09_rollback_recovery_mode==='function'&&!core._th09_rollback_recovery_mode(+recoveryAfterPresent))throw Error('重算时机设置失败');
+ if(roomDriver&&typeof core._th09_rollback_recovery_mode==='function'&&!core._th09_rollback_recovery_mode(+recoveryAfterPresent))throw Error('重算时机设置失败');
  if(options.replayPath!==undefined){
   if(options.netplayMode==='lan')throw Error('不能在联机对战中打开录像');
   const selected=path(options.replayPath);if(!selected.startsWith('replay/'))throw Error('录像路径无效');
@@ -346,7 +344,7 @@ case 'launch':{
  await new Promise(resolve=>setTimeout(resolve,Math.max(0,2000-(performance.now()-startupImageAt))));assertLifetime(receivedLifetime,owner);
  performance.mark('eagler-startup-menu-ready');launched=true;apply();first=false;launchPresentations=presentations();
  const matchSerial=launchSerial;
- netplay=options.netplayMode==='lan'?new SharedNetplay(core,{
+ netplay=options.netplayMode==='lan'?new roomDriver.SharedNetplay(core,{
   onStatus:t=>emit('notice',{message:t}),onTiming:timing=>emit('runtime-info',{netplayTiming:timing}),
   onMatch:th09Match=>emit('runtime-info',{th09Match,...(matchSerial?{launchSerial:matchSerial}:{})}),
   onClose:reason=>{
@@ -463,6 +461,10 @@ const initialized=(async()=>{
    if(!ok){fatal(Error(err()));return;}roomHud?.frame();netplay?.frame();showRouteSwitch();if(launched&&!first&&!stopPending&&presentations()!==launchPresentations){first=true;emit('first-frame');}const current=core._th09_storage_revision();if(current!==revision){revision=current;void sync().catch(backgroundSaveError);}const now=performance.now(),frames=status().title[0];if(now-last>=1000){const metrics=core._th09_game_metrics?.(),presents=metrics?core.HEAPU32[(metrics>>>2)+9]:frames;emit('frame-health',{fps:((presents-lastPresents)>>>0)*1000/(now-last),simulationFps:(frames-lastFrames)*1000/(now-last),maxGapMs:ms});lastPresents=presents;emit('audio-health',{backend:'script',robust:core.SDL3?.audioContext?.state==='running'});last=now;lastFrames=frames;}const title=status().title;if(title[7]===0||(netplay?.finished&&title[1]&&title[2]===1)||(netplay?.spectator&&!netplay.timelineExperiment&&title[1]&&(title[2]===14||title[2]===1)))void stop().catch(fatal);}});
  assertLifetime(initializingLifetime,core);
  if(runtimeVariant==='multiplayer'){
+  if(typeof core._th09_room_preview!=='function')throw Error('TH09 multiplayer runtime is required for room play');
+  const [driver,{createRoomHudBridge}]=await Promise.all([import('./shared-netplay.mjs'),import('./room-hud-bridge.mjs')]);
+  assertLifetime(initializingLifetime,core);
+  roomDriver=driver;
   roomHud=createRoomHudBridge({module:core,versus:true,clearKeys:()=>keyboard.clear(),onReturn:()=>{
    if(!launched||stopPending||retired||!ownsDocument()||!currentGraphics())return;
    notifyDeparture();void stop().catch(fatal);
