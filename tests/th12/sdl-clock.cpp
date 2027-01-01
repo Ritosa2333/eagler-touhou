@@ -42,6 +42,15 @@ int main(){
     assert(ticks==120&&presented==60); // accelerated logic obeys the display limit
 #ifdef TH12_MULTIPLAYER
 #ifdef __EMSCRIPTEN__
+    // Fused arithmetic can put an exact rollback deadline just below
+    // the borrowing threshold. A genuinely early tick still has to wait.
+    c.reset();c.advance(0);
+    assert(c.advance(FrameClock::interval,FrameClock::interval,
+                     [](double elapsed){return elapsed*.7-1.e-14;},true)==1);
+    assert(c.advance(FrameClock::interval,FrameClock::interval,nullptr,true)==0);
+    c.reset();c.advance(0);
+    assert(c.advance(FrameClock::interval,FrameClock::interval,
+                     [](double elapsed){return elapsed*.7-1.e-8;},true)==0);
     // Browser timestamps can be quantized to milliseconds or tenths of a
     // millisecond. Room preparation and exact play both use the ordinary gate.
     for(double units:{1000.,10000.}){
