@@ -1,3 +1,4 @@
+#include <eagler/presentation/FrameDeadline.hpp>
 #if defined(EAGLER_WEB_ROOM_HUD) || defined(EAGLER_NATIVE_TOUCH)
 #include <eagler/overlay/RoomChat.hpp>
 #endif
@@ -809,7 +810,8 @@ struct FrameWork {
  std::uint64_t began,update_draw=0,present=0,audio=0;
 };
 bool run_paced_frame(double time,FrameWork* metrics=nullptr){
-  const double begin=runtime_milliseconds(),delta=previous_frame<0?0:(time-previous_frame)/1000.;previous_frame=time;
+  const double begin=runtime_milliseconds();
+  const double delta=eagler::presentation::SampleDisplayElapsed(time,previous_frame)/1000.;
   if(suspended){cadence.reset();return true;}if(presentation_start<0)presentation_start=time;const double period=app->practice.enabled&&app->scene()?app->practice.speed.interval(app->progress.practice_record,practice_fast,practice_slow,practice_debug):touhou::sdl::FrameCadence::interval;
 #if TH17_MULTIPLAYER
   if(room_phase_trace){room_phase_us.fill(0);room_application_us.fill(0);}
