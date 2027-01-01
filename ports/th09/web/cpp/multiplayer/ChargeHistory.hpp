@@ -74,7 +74,10 @@ public:
         const auto frame=word(bytes+12),player=word(bytes+16);
         if(player!=1-side||frame==Netplay::INVALID_FRAME||(frame>=next&&frame-next>=Capacity))return false;
         ChargeSample sample;if(!DecodeSample(bytes+20,sample))return false;
-        if(frame<next&&next-frame>=Capacity){
+        // A leading peer can reuse this slot before we simulate a full window.
+        // A late copy of the old frame still needs the current cumulative ACK.
+        const auto occupied=records[player][frame%Capacity].frame;
+        if((frame<next&&next-frame>=Capacity)||(occupied!=Netplay::INVALID_FRAME&&occupied>frame)){
             if(frame>=frontier[player])return false;
             accepted=true;std::memcpy(ack.data(),"T9CA",4);identity(ack.data());word(ack.data()+12,frontier[player]);word(ack.data()+16,side);return true;
         }
