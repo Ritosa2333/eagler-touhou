@@ -127,6 +127,7 @@ function RoomRow({
   const waitTime = `${Math.floor(waitingSeconds / 60)}:${String(waitingSeconds % 60).padStart(2, '0')}`;
   const waitLabel = t('lobby.waitTime', {time: waitTime});
   const longWait = waitingSeconds >= 15 * 60;
+  const showState = longWait || (ticketHeading && state !== 'recruiting');
   const statusLabel = t(longWait ? 'lobby.longWait' : `lobby.${state}`);
   const watchers = t('th09.spectatorCount', {count: room.spectators});
   const running = room.phase !== 'lobby' && (duel || !!room.startedAt);
@@ -147,7 +148,7 @@ function RoomRow({
       aria-busy={available && snapshot.loading || undefined}
       disabled={disabled}
       aria-label={`${disabled ? action : entry} ${game.title} #${room.code}`}
-      aria-describedby={`${id}-title ${id}-players ${id}-facts`}
+      aria-describedby={`${id}-title ${id}-players ${id}-facts${ticketHeading ? ` ${id}-details` : ''}`}
       title={snapshot.mine ? t('lobby.conflict') : undefined}
       onClick={() => service.joinRoom(room.product, room.code)}
     >
@@ -176,14 +177,11 @@ function RoomRow({
       {ticketHeading ? <span role="timer" aria-label={waitLabel}>{waitTime}</span> : waitLabel}
     </span>}
   </>;
-  const code = <span className="lobby-room-code">#{room.code}</span>;
   const info = (
     <h3 id={`${id}-title`}>
       {difficulty && <DifficultyLabel className="lobby-difficulty" name={difficulty}/>}
       {title && <bdi className="lobby-room-name">{title}</bdi>}
-      {ticketHeading ? <span className="pass-room-info">
-        {code}<span className="pass-details">{details}</span>
-      </span> : code}
+      <span className="lobby-room-code">#{room.code}</span>
       {!!rules.length && <span className={standard ? 'lobby-room-rules sr-only' : 'lobby-room-rules'}>
         {standard ? <span className="lobby-room-rules-standard">{rules[0]}</span> : ticketHeading
           ? rules.map(rule => <span key={rule}>{rule}</span>) : rules.join(' / ')}
@@ -243,7 +241,7 @@ function RoomRow({
   );
   const facts = (
     <div className="lobby-room-facts" id={`${id}-facts`}>
-      <span className={ticketHeading || longWait ? 'lobby-room-state' : 'lobby-room-state sr-only'} data-state={state}>{statusLabel}</span>
+      <span className={showState ? 'lobby-room-state' : 'lobby-room-state sr-only'} data-state={state}>{statusLabel}</span>
       {!ticketHeading && <>{details}{music}</>}
     </div>
   );
@@ -258,7 +256,11 @@ function RoomRow({
       data-long-wait={longWait || undefined}
       data-listening={room.listeningTrack ? '' : undefined}
     >
-      {ticketHeading ? <RoomTicket heading={ticketHeading} info={info} players={players} facts={facts} action={entryButton}/> : <>
+      {ticketHeading ? <RoomTicket
+        heading={ticketHeading}
+        details={<span className="pass-details" id={`${id}-details`}>{details}</span>}
+        info={info} players={players} facts={facts} action={entryButton}
+      /> : <>
         <div className="lobby-room-title">
           {info}
           {!joinAtSeat && entryButton}

@@ -16,24 +16,27 @@ try {
     return [first.height, rows[1].getBoundingClientRect().top - first.bottom, thumb.width, thumb.height];
   });
   assert.deepEqual(size, [82, 12, 54, 54]);
-  // Long English titles keep their own line with the work name, separate from the room metadata.
-  for (const [width, truncated] of [[1100, true], [1440, false]]) {
+  const states = await page.$$eval('.room-pass .lobby-room-state', labels =>
+    labels.map(el => [el.dataset.state, el.getBoundingClientRect().width > 1, !!el.closest('[data-long-wait]')]));
+  assert.ok(states.some(([state]) => state === 'recruiting'));
+  assert.ok(states.some(([, visible]) => visible));
+  assert.ok(states.every(([state, visible, longWait]) => visible === (longWait || state !== 'recruiting')));
+  for (const width of [1100, 1440]) {
     await page.setViewport({width, height: 1000});
     const layout = await page.$eval('.pass-work', work => {
       const box = selector => work.querySelector(selector).getBoundingClientRect();
-      const title = box('.book-category-game-identity');
+      const title = box('.book-category-game-title');
       const subtitle = work.querySelector('.book-category-game-subtitle');
       const code = box('.lobby-room-code');
       const watchers = box('.lobby-room-watchers');
       const clock = box('.lobby-room-duration');
       return {
-        visible: subtitle.clientWidth > 0 && subtitle.getBoundingClientRect().bottom <= title.bottom + 1,
-        truncated: subtitle.scrollWidth > subtitle.clientWidth + 1 && getComputedStyle(subtitle).textOverflow === 'ellipsis',
-        ordered: code.right < watchers.left && watchers.right < clock.left && clock.right <= title.right + 1
-          && clock.top < code.bottom && clock.bottom > code.top,
+        hidden: getComputedStyle(subtitle).display === 'none',
+        ordered: title.right < watchers.left && watchers.left - title.right <= 13 && watchers.right < clock.left
+          && clock.top < title.bottom && clock.bottom > title.top && clock.bottom <= code.top,
       };
     });
-    assert.deepEqual(layout, {visible: true, truncated, ordered: true});
+    assert.deepEqual(layout, {hidden: true, ordered: true});
   }
   const stub = '.room-pass [data-entry="join"]:enabled';
   await page.hover(stub);
@@ -41,6 +44,7 @@ try {
   await page.click('[data-view="mixed"]');
   const join = '.lobby-room-row .lobby-join[data-at-seat]:enabled';
   await page.waitForSelector(join, {visible: true});
+  await page.waitForSelector('.directory-work-heading .book-category-game-subtitle', {visible: true});
   // The screenshot fixture starts with all motion disabled.
   await page.evaluate(() => document.body.classList.remove('less-motion'));
   await page.emulateMediaFeatures([{name:'prefers-reduced-motion',value:'no-preference'}]);

@@ -1099,17 +1099,19 @@ test('TH02 rooms mark disabled rapid fire as a special rule',async()=>{
 });
 
 
-test('List ticket keeps the audience and clock after the room number, and only the stub enters the room', async () => {
+test('List ticket keeps the audience and clock after the game title, and only the stub enters the room', async () => {
   const f = await fixture().live([room({createdAt: Date.now() - 64000, spectators: 7,
     listeningTrack: {name:'Theme', artist:'Composer'}, disableCheatMovement:true, challengeMode:true})]);
   await mountLobby(f);
-  assert.equal(n('.pass-work h3 .lobby-room-code').nextElementSibling, n('.pass-details'));
+  assert.equal(n('.pass-heading .directory-work-heading').nextElementSibling, n('.pass-details'));
+  assert.ok(n('.room-pass .lobby-room-state[data-state="recruiting"]').classList.contains('sr-only'));
   assert.equal(n('.pass-details .lobby-room-watchers').textContent, '7');
   assert.match(n('.pass-details [role=timer]').textContent, /^1:\d{2}$/);
   assert.equal(n('.pass-work .lobby-room-music').textContent, 'Theme | Composer');
   assert.equal(all('.pass-work .lobby-room-rules > span').length, 2);
   await click('.room-pass .lobby-seat');
   await click('.room-pass .lobby-room-code');
+  await click('.pass-details .lobby-room-watchers');
   assert.equal(f.navigations.length, 0);
   await click('.room-pass .pass-stub');
   assert.equal(f.navigations.length, 1);
@@ -1136,12 +1138,12 @@ test('room names replace the regular label and keep special gameplay rules visib
   const standard = n('[data-key="th06mp-1234"] h3');
   assert.equal(standard.querySelector('.lobby-room-rules'),null);
   assert.equal(n('.lobby-room-name', standard).textContent,'初见练习');
-  const labels = heading => [...heading.querySelectorAll('.lobby-difficulty, .lobby-room-name, .lobby-room-code, .lobby-room-watchers')].map(e => e.textContent);
-  assert.deepEqual(labels(standard), ['Normal', '初见练习', '#1234', '0']);
+  const labels = heading => [...heading.querySelectorAll('.lobby-difficulty, .lobby-room-name, .lobby-room-code')].map(e => e.textContent);
+  assert.deepEqual(labels(standard), ['Normal', '初见练习', '#1234']);
   const custom = n('[data-key="th06mp-4321"] h3');
   assert.match(custom.textContent,/挑战/);
   assert.equal(n('.lobby-room-name',custom).textContent,'避弹练习');
-  assert.deepEqual(labels(custom), ['Normal', '避弹练习', '#4321', '0']);
+  assert.deepEqual(labels(custom), ['Normal', '避弹练习', '#4321']);
   await f.receive([room({roomName:'字'.repeat(11)})]);
   assert.equal(n('[data-key="th06mp-1234"] .lobby-room-rules').textContent,'常规');
   assert.equal(env.document.querySelector('[data-key="th06mp-1234"] h3 .lobby-room-name'),null);

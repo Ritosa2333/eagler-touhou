@@ -33,7 +33,7 @@
   min-width: 0;
   padding: 12px 8px 12px calc(var(--inset) + var(--cover-size) + 14px);
 }
-.pass-room-info {display: inline-flex; align-items: center; flex-wrap: wrap; gap: 2px 8px}
+.pass-heading {display: flex; align-items: center; gap: 12px; min-width: 0}
 .pass-details, .pass-details > span {
   display: inline-flex;
   align-items: center;
@@ -73,9 +73,8 @@
   margin-block: auto;
   width: var(--cover-size);
 }
-.pass-work .book-category-game-identity {gap: 11px}
 .pass-work .book-category-game-title {font-size: clamp(17px, 1.36vw, 21px)}
-.pass-work .book-category-game-subtitle {font-size: clamp(15px, 1.2vw, 19px)}
+.pass-work .book-category-game-subtitle {display: none}
 .pass-work h3 {
   display: flex;
   flex-wrap: wrap;
@@ -161,7 +160,8 @@
   .room-pass {--stub-size: 66px; grid-template-columns: minmax(0, 1fr) var(--stub-size); grid-template-rows: auto auto auto}
   .room-pass .pass-work {grid-column: 1}
   .room-pass .lobby-party {padding-bottom: 5px}
-  .pass-room-info, .pass-details {column-gap: 6px}
+  .pass-heading {flex-wrap: wrap; gap: 2px 10px}
+  .pass-details {column-gap: 6px}
   .room-pass .lobby-room-facts {grid-area: 3 / 1; padding: 2px 0 9px}
   .room-pass .pass-stub {grid-column: 2; grid-row: 1 / -1}
 }
