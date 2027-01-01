@@ -988,6 +988,7 @@ int run(){
     th11_always_hitbox(config.always_hitbox);
 #ifdef __ANDROID__
     app.graphics.backend.display_timing.SetEnabled(!config.logic_only&&(!config.playback()||config.pace_replay),config.limit);
+    if(eagler::touch::Configured())SDL_SetHint("EAGLER_ANDROID_CANCEL_POINTER","1");
 #endif
     int result=0;
     if(!config.playback()){
@@ -1028,6 +1029,7 @@ int run(){
         }
     }else result=run_replay();
 #ifdef __ANDROID__
+    SDL_ResetHint("EAGLER_ANDROID_CANCEL_POINTER");
     lifecycle.Stop();
     app.graphics.backend.display_timing.SetEnabled(false);
 #endif
