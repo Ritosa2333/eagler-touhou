@@ -1,6 +1,7 @@
 import { createHash } from "node:crypto";
-import { mkdir, readFile, stat, writeFile } from "node:fs/promises";
-import { dirname, resolve } from "node:path";
+import { readFile, stat } from "node:fs/promises";
+import { resolve } from "node:path";
+import { writeFileAtomic } from "../lib/atomic-file.mjs";
 import { strToU8, zipSync } from "fflate";
 import { FORMAL_PACKAGE_GAMES } from "../lib/product-selection.mjs";
 import { canonicalPackagePayload, validatePackageDescriptor } from "../package/package-descriptor.mjs";
@@ -74,8 +75,7 @@ const identity = createHash("sha256").update(archive).digest("hex").slice(0, 16)
 const output = process.argv[4] && !process.argv[4].startsWith("--")
   ? resolve(process.cwd(), process.argv[4])
   : resolve(site, "..", `${game}-package-${descriptor.revision}-${identity}.zip`);
-await mkdir(dirname(output), { recursive: true });
-await writeFile(output, archive);
+await writeFileAtomic(output, archive);
 console.log(JSON.stringify({
   game,
   revision: descriptor.revision,
