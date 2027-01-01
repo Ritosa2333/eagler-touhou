@@ -2379,16 +2379,23 @@ int main(int argc, char** argv) {
         gauge = session.animations.find(game.gui.panel_vm);
         icon = gauge ? AnmManager::find_child(*gauge, Gui::kSeasonIcon, 0) : nullptr;
         if (!icon || icon->sprite_index != start.season[1] + 0x52) return fail("coop restart season");
-        auto pickup = [&](ItemType type, int owner, int sound) {
+        auto pickup = [&](ItemType type, int owner, int sound, int expected = 1) {
             session.sfx_events.clear();
             Item* item = game.items->spawn(type, game.pilot(owner).pos, 0, 0, 0);
             if (!item) return false;
-            game.items->update(1.0f);
+            const int frames = type == kItemSeason ? 10 : 1;
+            for (int frame = 0; frame < frames && item->state; ++frame) game.items->update(1.0f);
             const auto& sounds = session.sfx_events.ids;
             return !item->state && globals.active_seat == 0 && game.items->player == &game.player &&
                    std::count(sounds.begin(), sounds.end(), 0x25) == 1 &&
-                   std::count(sounds.begin(), sounds.end(), sound) == 1;
+                   std::count(sounds.begin(), sounds.end(), sound) == expected;
         };
+        for (int seat = 0; seat < start.count; ++seat) {
+            globals.stock(seat).season_gauge = globals.season_threshold[1] - 1;
+            if (!pickup(kItemSeason, seat, 0x3f, seat == game.gui.viewer) ||
+                globals.stock(seat).season_gauge != globals.season_threshold[1])
+                return fail("coop season level feedback");
+        }
         if (!pickup(kItemBomb, last, 0x2e) || !pickup(kItemLife, 1, 0x11)) return fail("coop pickup feedback");
         for (int seat = 0; seat < start.count; ++seat) {
             const auto& panel = game.gui.hud[seat];
