@@ -9,6 +9,7 @@ import {useLocale} from '../../i18n';
 import type {BrowserSession} from '../../session/browser-session';
 import type {GameDownload} from '../../models/game-downloads';
 import type {GameInstallPlan, InstallResource} from '../../services/game-installation';
+import {descriptorGameVersion} from '../../../package/game-version.mjs';
 import {oggStartup} from '../../services/game-music-selection';
 import {gameDataFileAccept} from '../../services/browser-ports';
 import {preparationErrorText, type PreparationProgress} from '../../services/package-acquisition';
@@ -133,7 +134,7 @@ export function GameInstallDialog({session,job,onClose,management=false,room=fal
     importer.current = attempt;
     setBusy(true);setError('');setImportProgress(null);
     try {
-      await session.installation.importFiles(job.game,job.version,files,signal,password||undefined,progress=>{
+      const result = await session.installation.importFiles(job.game,job.version,files,signal,password||undefined,progress=>{
         if (importer.current === attempt && !signal.aborted) {
           setImportProgress(progress);session.reportInstallationProgress(job,progress);
         }
@@ -142,7 +143,8 @@ export function GameInstallDialog({session,job,onClose,management=false,room=fal
       if (signal.aborted) return;
       setPlan(next);
       setLockedFiles(null);setPassword('');
-      if (next.required.every(resource=>resource.ready) && session.completeInstallation(job,next)) onClose();
+      if (result?.generation && descriptorGameVersion(result.generation.descriptor) === job.version &&
+          next.required.every(resource=>resource.ready) && session.completeInstallation(job,next)) onClose();
     } catch(error) {if (!signal.aborted && !lifetime?.aborted) {
       if (error instanceof Error && error.name==='RetailArchivePasswordError') {setLockedFiles(files);setError(t(password?'package.archiveWrongPassword':'package.originalPassword'));}
       else {setLockedFiles(null);setError(preparationErrorText(error));}

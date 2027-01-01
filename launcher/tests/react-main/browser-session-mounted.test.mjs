@@ -3117,11 +3117,11 @@ test('actual BrowserLauncher: downloads and add-ons lists local visual packs and
   assert.equal(session.settings.getGameVersion('th07'), 'original');
 });
 
-async function selectImport(file) {
+async function selectImport(...files) {
   await until(() => env.document.querySelector('.game-install-dialog input[type=file]'), 'shared installer is open');
   await click('.game-install-dialog [data-install-action=import]');
   const input = node('.game-install-dialog input[type=file]'); assert.match(input.accept, /\.zip/); assert.match(input.accept, /\.dat/);
-  Object.defineProperty(input, 'files', {configurable: true, value: [file]});
+  Object.defineProperty(input, 'files', {configurable: true, value: files});
   await React.act(async () => {input.dispatchEvent(new env.window.Event('change', {bubbles: true}));});
   await until(() => !env.document.querySelector('.game-install-dialog') || !env.document.querySelector('.game-install-dialog [data-install-action=import]')?.disabled, 'shared import settles');
 }
@@ -3293,6 +3293,52 @@ test('actual BrowserLauncher: importing for an earlier original job preserves th
     assert.equal(session.settings.getGameVersion(game), 'beauty');
     assert.equal((await api.readCurrentPackageGeneration(game, {gameVersion: 'beauty'})).generation.id, visual.id);
     assert.ok((await api.readCurrentPackageGeneration(game, {gameVersion: 'original'})).generation);
+  });
+});
+
+for (const [game, requested, declared] of [['th06', 'original', 'beauty'], ['th07', 'beauty', 'original']]) {
+  test(game + ' keeps a ZIP and its companion font in the declared edition', async () => {
+    await mountBrowser({initial: '/en.html?game=' + game, host: installedHost([game]),
+      seedPackages: [importPackageFile(game, requested), importPackageFile(game, declared)]});
+    const session = api.getTestSession();
+    const current = async gameVersion => (await api.readCurrentPackageGeneration(game, {gameVersion})).generation;
+    let previous;
+    await React.act(async () => {
+      previous = await current(requested);
+      session.requestInstallation({game, version: requested});
+    });
+    const preference = session.settings.getGameVersion(game);
+    await selectImport(importPackageFile(game, declared, Uint8Array.of(5, 6, 7)), new NativeFile(['ttcf-test'], 'msgothic.ttc'));
+    await React.act(async () => {
+      assert.equal((await current(requested)).id, previous.id);
+      const {files} = await current(declared);
+      assert.equal(await (await api.readPackageObject(files.font.objectId)).blob.text(), 'ttcf-test');
+      assert.equal(session.settings.getGameVersion(game), preference);
+    });
+  });
+}
+
+test('a companion file cannot overwrite a newer installation and can be retried separately', async () => {
+  const game = 'th06', font = new NativeFile(['ttcf-test'], 'msgothic.ttc');
+  const replacement = await api.parsePackageZip(importPackageFile(game, 'original', Uint8Array.of(8, 9, 10)));
+  await mountBrowser({initial: '/en.html?game=th06', host: installedHost([game]), seedPackages: [game]});
+  const session = api.getTestSession(), current = async () => (await api.readCurrentPackageGeneration(game)).generation;
+  await React.act(async () => {await session.metadata.initialize(); session.requestInstallation({game, version: 'original'});});
+  let newer;
+  api.setMetadataReadGate((id, version) => {
+    if (id !== game || version !== 'original') return;
+    // Another tab commits during the ZIP's post-install refresh.
+    api.setMetadataReadGate(null);
+    return api.installParsedPackageZip(replacement).then(result => {newer = result.generation;});
+  });
+  await selectImport(importPackageFile(game, 'original', Uint8Array.of(5, 6, 7)), font);
+  await React.act(async () => {assert.equal((await current()).id, newer.id);});
+  assert.ok(node('.game-install-dialog [role=alert]').textContent);
+  await selectImport(font);
+  await React.act(async () => {
+    const {files} = await current();
+    assert.equal(files['game-data'].objectId, newer.files['game-data'].objectId);
+    assert.equal(await (await api.readPackageObject(files.font.objectId)).blob.text(), 'ttcf-test');
   });
 });
 
@@ -4460,9 +4506,9 @@ test('actual BrowserLauncher: closing repair leaves the installed package failed
   assert.notEqual(retry, original);
   await React.act(async () => session.dismissInstallation(original));
   assert.equal(session.getSnapshot().installationJob, retry);
-  const input = node('.game-install-dialog input[type=file]');
-  Object.defineProperty(input, 'files', {configurable: true, value: [importPackageFile(game)]});
-  await React.act(async () => {input.dispatchEvent(new env.window.Event('change', {bubbles:true}));});
+  await selectImport(importPackageFile(game, 'beauty'));
+  assert.equal(session.getSnapshot().installationJob, retry, 'another edition cannot finish the requested repair');
+  await selectImport(importPackageFile(game));
   await until(() => !dialog() && service.getSnapshot().preparation?.status === 'ready', 'repair prepares the room', 12000);
   assert.equal(commands().includes('launch'), false);
 });

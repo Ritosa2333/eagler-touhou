@@ -4,6 +4,7 @@ import {th128MountedLanguage} from '../../src/launcher/th128-managed-package.mts
 import {PRODUCT_GAMES, languagePriority, type GameId} from '../../src/contracts/product-catalog.mts';
 import type {GameVersion, PackageDescriptor, InstalledPackageGeneration} from '../../src/contracts/package-read-models.mts';
 import {fetchPublishedPackage} from '../../package/package-launcher.mjs';
+import {descriptorGameVersion} from '../../package/game-version.mjs';
 import {installPackageFromAcquisition,fetchPackageFile,type PackageInstallTotalsListener,type PackageInstallProgress} from '../../package/package-installer.mjs';
 import {sha256Hex} from '../../package/package-integrity.mjs';
 import {parseStoredZip, readOriginalZipEntry, readStoredZipEntry} from '../../package/stored-zip.mjs';
@@ -96,10 +97,11 @@ export function createGameInstallation({acquisition, baseUrl, translate: t}: {
     return {required, dataReady, languages, music, ...(resourceFiles?{resourceFiles}:{})};
   }
 
-  async function supplement(game: GameId, version: GameVersion, files: readonly File[], signal?: AbortSignal, onProgress?: (value: PreparationProgress) => void) {
-    const task=acquisition.getOriginalMusicTask(game);
+  async function supplement(game: GameId, version: GameVersion, files: readonly File[], signal?: AbortSignal,
+    onProgress?: (value: PreparationProgress) => void, base?: InstalledPackageGeneration) {
+    const task=version === 'original' ? acquisition.getOriginalMusicTask(game) : undefined;
     if (task && !task.getSnapshot().done) await (signal ? waitWithAbort(task.done, signal) : task.done);
-    const current = (await acquisition.readCurrent(game,{gameVersion:version})).generation;
+    const current = base ?? (await acquisition.readCurrent(game,{gameVersion:version})).generation;
     if (!current) throw Error(t('installResources.dataFirst'));
     const wavs = files.filter(file => /\.wav$/i.test(file.name));
     if (wavs.length) {
@@ -198,6 +200,7 @@ export function createGameInstallation({acquisition, baseUrl, translate: t}: {
       const th06Wav = game==='th06' && version==='original' && /\.wav$/i.test(file.name) && th06MusicFile(file.name);
       (language || th06Wav || /\.(ttc|otf|ttf|ogg)$/i.test(file.name) ? extras : data).push(file);
     }
+    let imported: InstalledPackageGeneration | undefined;
     if (data.length) {
       const original = acquisition.originalFileNames(game, version).length > 0 &&
         await (await import('./retail-input-archive')).isOriginalGameSelection(data);
@@ -217,10 +220,13 @@ export function createGameInstallation({acquisition, baseUrl, translate: t}: {
         const resources = extras.filter(file => /\.(ttc|otf|ttf|ogg|wav)$/i.test(file.name));
         await acquisition.importFiles(game, [...data, ...resources], {gameVersion: version, signal, archivePassword, onProgress});
         for (const file of resources) extras.splice(extras.indexOf(file), 1);
-      } else await acquisition.importFiles(game, data, {gameVersion: version, signal, archivePassword, onProgress});
+      } else imported = await acquisition.importFiles(game, data, {gameVersion: version, signal, archivePassword, onProgress});
     }
-    if (extras.length) await supplement(game,version,extras,signal,onProgress);
-    return acquisition.readCurrent(game,{gameVersion:version});
+    // A ZIP can declare a different edition. Its companion files belong to
+    // that exact installation even if another tab has since replaced it.
+    const edition = imported ? descriptorGameVersion(imported.descriptor) : version;
+    if (extras.length) await supplement(game,edition,extras,signal,onProgress,imported);
+    return acquisition.readCurrent(game,{gameVersion:edition});
   }
 
   async function download(job: GameDownload, options: DownloadRun, packageFetch: typeof fetch) {
