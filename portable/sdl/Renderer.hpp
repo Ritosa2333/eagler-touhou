@@ -28,6 +28,11 @@ public:
     Statistics stats{};State state{};bool defer=false;
     Renderer(int version,Resolve,void*);~Renderer();
     bool initialize();void flush();void discard();bool commit();
+    using Overlay = void (*)(SDL_Window*,int,int,int,int);
+#ifndef __EMSCRIPTEN__
+    // Repaint the last surface without advancing the game or its frame count.
+    bool repaint(Overlay);
+#endif
     PipelineState& pipeline() override { return state.pipeline; }
     void transform(MatrixKind,const void*);void viewport(const Viewport&);
     void draw(Topology primitive,u32 count,const void*,u32 stride,const void* indices=nullptr,IndexType indexFormat=IndexType::UInt16);
@@ -55,6 +60,10 @@ private:
     Stream vertices{},indices{},instances{};State batchState{};
     std::vector<u8> batchBytes,quad,worlds,pixels;bool batching=false,instancing=false;
     u32 batchCount=0,pending=0;std::string failure;
+#ifndef __EMSCRIPTEN__
+    u32 displayed=0;
+#endif
+    bool display(u32,Overlay);
     GPU& surface(u32);GPU& target(u32,u32);void issue(const State&,Topology,u32,const void*,u32,const void*,IndexType,const void*,u32);
     void bind_texture(GLuint);void bind_framebuffer(GLenum,GLuint);
     void select(const State&);void uniform(int,int,const float*);void integer(int,int);

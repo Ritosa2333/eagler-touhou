@@ -40,7 +40,8 @@ class Versus {
     Versus(Match, Word side, Send send, Send publish = {}, Send record = {});
     ~Versus();
     void receive(const Packet &);
-    void step(Input, bool present = true);
+    // True only when the battle executed the next frame, including prediction.
+    bool step(Input, bool present = true);
     Phase phase() const;
     Word confirmed() const;
     MatchStats stats() const;
