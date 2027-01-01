@@ -397,11 +397,10 @@ async function installRuntimePack(pack){
 }
 function applyOptions(){applyTouchOptions(core,options.netplaySpectator&&!globalThis.__eaglerSpectatorMenu?{...options,touchEnabled:false}:options);core.sdl_touch_display?.(options.alwaysHitbox?1:0);if(app&&multiplayerRuntime)core.multiplayer_local_player_visibility?.(app,options.multiplayerLocalPlayerVisibility&&(!options.netplaySpectator||globalThis.__eaglerSpectatorMenu===true)&&!options.replayViewer?1:0);practice?.configure({...options,thpracEnabled:options.thpracEnabled&&options.netplayMode!=='lan'});}
 function status(){return Array.from(new Int32Array(core.memory.buffer,core.sdl_game_status(),10));}
+function netplayRetired(){return !!u32(core.multiplayer_netplay_status(app),12)[11];}
 function playerReturnedToTitle(scene){
  if(scene!==1||!roomOwned||!launched||roomPreview||options.netplayMode!=='lan'||options.netplaySpectator||options.replayViewer)return false;
- const titleModal=core.status(app,10);
- const netplayRetired=u32(core.multiplayer_netplay_status(app),12)[11];
- return !titleModal&&!!netplayRetired;
+ return !core.status(app,10)&&netplayRetired();
 }
 function save(){if(app)core.save(app);return sync(false);}
 // Backgrounding only persists the runtime filesystem. core.save() runs the
@@ -620,7 +619,7 @@ const initialized=(async()=>{
  Module.FS.mkdirTree(storage.namespace+'/replay');await migrateSaves();await mountData();cstring('#screen',core.sdl_canvas);
  Module.runtimePrepare=()=>!document.hidden;
  calibration=createAdonisCalibration?.({core,getApp:()=>app,getOptions:()=>options,emit,game,
-  build:runtimeBuildIdentity,onError:error,pause:()=>core.sdl_loop_pause(1)});
+  build:runtimeBuildIdentity,onError:error,pause:()=>{if(!netplayRetired())core.sdl_loop_pause(1);}});
  Module.runtimeFinish=(result,duration)=>{
   if(replayReopening)return;
   if(traceRequested&&!traceStarted&&app)traceStart();
