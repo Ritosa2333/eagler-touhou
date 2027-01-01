@@ -83,13 +83,13 @@ for (const game of FORMAL_PACKAGE_GAMES) {
     await writeFile(join(root, mode + "-site", packages[game].descriptor), JSON.stringify(descriptors[game]));
   }
 }
-await writeFile(join(root, "external-site", "release-catalog.json"), JSON.stringify({
-  schema: "eagler-touhou/release-catalog/1",
-  resourceMode: "external",
-  games: packages,
-}));
 for (const mode of ["hosted", "external", "import"]) {
-  await seal(join(root, mode + "-site"), {resourceMode: mode});
+  const directory = join(root, mode + "-site");
+  await writeFile(join(directory, "release-catalog.json"), JSON.stringify({
+    schema: "eagler-touhou/release-catalog/1",
+    games: mode === "import" ? {} : packages,
+  }));
+  await seal(directory, {resourceMode: mode});
 }
 const completion = Object.fromEntries(COMPLETION_FIELDS.map(field => [field, "pending"]));
 completion.IMPLEMENTED = "yes";
@@ -158,6 +158,20 @@ await writeFile(descriptor, JSON.stringify(descriptors.th15).replace('"th15"', '
 await assert.rejects(packAndVerify(), /Site file mismatch: external-site\/th15\.package\.json/);
 await writeFile(descriptor, JSON.stringify(descriptors.th15));
 assert.equal((await packAndVerify()).releaseId, result.releaseId);
+// Re-inventorying both levels must not redirect a download to another game.
+for (const mode of ["external", "import"]) {
+  const directory = join(root, mode + "-site");
+  const path = join(directory, "release-catalog.json");
+  const original = await readFile(path);
+  const catalog = JSON.parse(original);
+  if (mode === "external") [catalog.games.th06, catalog.games.th15] = [catalog.games.th15, catalog.games.th06];
+  else catalog.games.th06 = packages.th06;
+  await writeFile(path, JSON.stringify(catalog));
+  await seal(directory, {resourceMode: mode});
+  await assert.rejects(packAndVerify(), /Release Catalog/);
+  await writeFile(path, original);
+  await seal(directory, {resourceMode: mode});
+}
 // A second, fully inventoried Package still needs a matching product pointer.
 const hosted = join(root, "hosted-site");
 await mkdir(join(hosted, "notes"));

@@ -9,7 +9,7 @@ import { validateCompletionReport } from "./completion-report.mjs";
 import { verifyReleaseManifest, verifyReleaseManifestDeclaration } from "./release-manifest.mjs";
 import { verifyRuntimeRelease } from "./runtime-release.mjs";
 import { RESOURCE_MODE_EXTERNAL } from "./contracts/resource-mode.mjs";
-import { validateReleaseCatalog } from "./contracts/release-catalog.mjs";
+import { RELEASE_CATALOG_FILE, validateReleaseCatalog } from "./contracts/release-catalog.mjs";
 import { FORMAL_PACKAGE_GAMES, FORMAL_RELEASE_GAMES } from "./product-selection.mjs";
 import { validateSiteManifest } from "./contracts/site-manifest.mjs";
 
@@ -39,14 +39,20 @@ async function verifySiteFiles(root, directory, inventory) {
 
 // Only sealed deliveries have exactly one published Package per declared pointer.
 export async function verifySitePackages(root, site, files) {
+  const catalog = validateReleaseCatalog(JSON.parse(await readFile(resolve(root, RELEASE_CATALOG_FILE), "utf8")));
   const pointers = new Map();
   const packages = new Map();
   for (const [game, entry] of Object.entries(site.games)) {
     if (!entry.package) continue;
     const { descriptor, revision } = entry.package;
+    const published = catalog.games[game];
+    if (!published || published.descriptor !== descriptor || published.revision !== revision) {
+      throw new Error(`${game}: Release Catalog / Package pointer mismatch`);
+    }
     if (pointers.has(descriptor)) throw new Error(`Duplicate site Package: ${descriptor}`);
     pointers.set(descriptor, { game, revision });
   }
+  if (Object.keys(catalog.games).length !== pointers.size) throw new Error("Unexpected Release Catalog product");
   for (const { path } of files) {
     const [area, id] = path.split("/", 2);
     if ((area === "runtime" && !Object.hasOwn(site.games, id)) || (area === "games" && !site.games[id]?.package)) {
@@ -68,7 +74,7 @@ export async function verifySitePackages(root, site, files) {
     pointers.delete(path);
   }
   if (pointers.size) throw new Error("Missing site Package: " + pointers.keys().next().value);
-  return packages;
+  return { catalog, packages };
 }
 
 // release.mjs copies each hosted descriptor and its declared files verbatim.
@@ -120,17 +126,14 @@ export async function verifyReleaseBundle(root) {
     file.path?.startsWith("games/") || file.path?.startsWith("shared/"))) {
     throw new Error("release bundle external-site contains game/shared payloads");
   }
-  const externalCatalog = validateReleaseCatalog(JSON.parse(await readFile(resolve(externalRoot, "release-catalog.json"), "utf8")));
-  if (JSON.stringify(Object.keys(externalCatalog.games)) !== JSON.stringify(FORMAL_PACKAGE_GAMES)) {
-    throw new Error("release bundle external-site must publish every downloadable Package Descriptor");
-  }
-  for (const [game, entry] of Object.entries(externalCatalog.games)) {
-    await requireFile(resolve(externalRoot, entry.descriptor), `${game} external Package Descriptor`);
-  }
   for (const directory of ["hosted-site", "external-site", "import-site"]) {
     const files = await verifySiteFiles(target, directory, manifest.files);
     const site = validateSiteManifest(JSON.parse(await readFile(resolve(target, directory, "site-manifest.json"), "utf8")));
-    const packages = await verifySitePackages(resolve(target, directory), site, files);
+    if (`${site.shared.resourceMode}-site` !== directory) throw new Error(`${directory}: Site Manifest resource mode mismatch`);
+    const { catalog, packages } = await verifySitePackages(resolve(target, directory), site, files);
+    if (directory === "external-site" && JSON.stringify(Object.keys(catalog.games)) !== JSON.stringify(FORMAL_PACKAGE_GAMES)) {
+      throw new Error("release bundle external-site must publish every downloadable Package Descriptor");
+    }
     if (directory === "hosted-site") await verifyPackageArchives(target, manifest.files, packages, packageArchives);
     if (JSON.stringify(Object.keys(site.games)) !== JSON.stringify(games)) {
       throw new Error(`${directory}: Site Manifest does not cover the formal release`);
