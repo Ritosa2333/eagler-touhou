@@ -245,6 +245,18 @@ void verify(GuestSignal signal, Room::Route initial) {
         const auto *after = guestList(0, {0,1,2});
         check(after->notice == notice && players[1].LinkStatus(0).revision == 1,
               "late commit applied the same handoff twice");
+        if (fromSwarm) {
+            // The Relay permits another choice after 5.5 s. Leave the game
+            // loop suspended until that offer is queued on the signaling socket.
+            std::this_thread::sleep_for(5500ms);
+            send(1, {{"type","udp-switch-start"}, {"id",3}, {"worker",1}, {"player",0}});
+            std::this_thread::sleep_for(200ms);
+            check(guestList(0, {0,1})->busy, "expired drain blocked the next offer on resume");
+            send(1, {{"type","udp-switch-abort"}, {"id",3}});
+            const auto *aborted = guestList(0, {0,1,2});
+            check(!aborted->busy && aborted->current == 0 && aborted->result == Room::Routes::Result::Failed &&
+                  aborted->notice == notice + 1, "failed retry changed the active route");
+        }
     }
     for (auto &player : players) player.Shutdown();
     server.stop();

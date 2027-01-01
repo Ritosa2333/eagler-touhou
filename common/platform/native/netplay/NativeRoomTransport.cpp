@@ -133,7 +133,10 @@ void NativeRoomTransport::Impl::manualSignal(const Json &message, const std::str
     const auto id = message.value("id", 0u);
     if (!id) return;
     if (type == "udp-switch-start") {
-        if (routes.busy || draining) {
+        // A new offer may already be queued on resume. The old route
+        // gets its final pump below, but only blocks offers until its deadline.
+        const auto now = Clock::now();
+        if (routes.busy || (draining && now < drainUntil)) {
             sendService(Json{{"type","udp-switch-failed"},{"id",id}}.dump());
             return;
         }
@@ -141,7 +144,7 @@ void NativeRoomTransport::Impl::manualSignal(const Json &message, const std::str
         target = worker();
         routes.initiator = message.at("player").get<unsigned>();
         routes.busy = true;
-        switchDeadline = Clock::now() + std::chrono::seconds(12);
+        switchDeadline = now + std::chrono::seconds(12);
         return;
     }
     if (id != attempt || !routes.busy) return;
