@@ -22,11 +22,18 @@ export function encodeMotionReplay(body, motions) {
 
 export function createTouchInput({options, stageActive, pulse, focus, motion}) {
   const fingers = new Map(); let dx = 0, dy = 0, lastTap = -Infinity;
-  function cancel() {fingers.clear(); dx = dy = 0; lastTap = -Infinity; focus(false);}
+  function cancel(id) {
+    const all = id === undefined, primary = all || id === fingers.keys().next().value;
+    if (all) fingers.clear();
+    else if (!fingers.delete(id)) return;
+    if (primary) dx = dy = 0;
+    lastTap = -Infinity;
+    if (all || options().touchFocusMode === 'two-finger') focus(fingers.size >= 2);
+  }
   return {cancel,
     event({type, action, id, x, y}) {
       const mode = type || action, config = options(); if (!config.touchEnabled || !Number.isFinite(x) || !Number.isFinite(y)) return;
-      if (mode === 'cancel') {cancel(); return;}
+      if (mode === 'cancel') {cancel(id); return;}
       if (mode === 'down') {fingers.set(id, {x, y, start: performance.now(), distance: 0, menuX:0,menuY:0});}
       else {
         const p = fingers.get(id); if (!p) return;

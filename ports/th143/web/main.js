@@ -55,7 +55,7 @@ const menuInput=new MenuDirectionRepeat();
 function updateHeld(){held=0;for(const code of heldKeys)held|=heldBits[code]||0;}
 function touchPulse(bit,hold=0){touchPending|=bit;touchPulseHeld|=hold;}
 function clearTouchHold(hold){touchHeld&=~hold;}
-function cancelTouch(){touchInput.cancel();touchHeld=touchPulseHeld=touchPending=0;}
+function cancelTouch(id){touchInput.cancel(id);if(id===undefined)touchHeld=touchPulseHeld=touchPending=0;}
 function clearInput(clearPractice=true){cancelTouch();heldKeys.clear();held=gamepadHeld=pending=0;pointerInputs.length=0;menuInput.reset();if(clearPractice)runtime?._thprac_blur();}
 function key(code,down){
  if(hostOptions.thpracEnabled&&practice?.key(code,down))return;

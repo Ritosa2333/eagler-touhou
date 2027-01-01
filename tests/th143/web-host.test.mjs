@@ -223,6 +223,27 @@ const checks = {
     assert.deepEqual(pressed, [4, 16, 0, 8, 0]);
   },
 
+  async 'touch-cancel-contact'({command, touch, tick, held, moves}) {
+    await command('configure', {music: 'none', options: {touchEnabled: true, touchFocusMode: 'two-finger'}});
+    await command('launch');
+    tick();
+    await touch('down', 200);
+    await command('direct-touch', {type: 'down', id: -6, x: .7, y: .5});
+    tick();
+    assert.equal(held.at(-1), 64);
+    await command('direct-touch', {type: 'move', id: 5, x: 210 / 640, y: .5});
+    await command('touch-cancel', {id: -6});
+    tick();
+    assert.equal(held.at(-1), 0);
+    await command('touch-cancel', {id: -6});
+    await command('direct-touch', {type: 'down', id: -7, x: .7, y: .5});
+    await command('direct-touch', {type: 'cancel', id: -7, x: .7, y: .5});
+    await touch('move', 220);
+    await command('touch-cancel', {id: 5});
+    await touch('move', 230);
+    assert.deepEqual(moves, [[15, 0, 0], [15, 0, 0]]);
+  },
+
   async 'touch-cancel-taps'({command, touch, tick, held}) {
     performance.now = () => 1000;
     await command('configure', {music: 'none', options: {touchEnabled: true, doubleTapBombEnabled: true}});
