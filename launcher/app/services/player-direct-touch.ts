@@ -9,7 +9,7 @@ function cancelsById({game}: TouchRuntimeContext) {
 }
 
 function cancelsWholeGesture({game}: TouchRuntimeContext) {
-  return game === 'hsob' || game === 'th02' || game === 'th14' || game === 'th16';
+  return game === 'hsob' || game === 'th14' || game === 'th16';
 }
 
 export interface TouchZoomPort {

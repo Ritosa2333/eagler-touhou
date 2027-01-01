@@ -158,7 +158,7 @@ test('TH02 cancelled contacts do not complete a menu tap', () => {
   ios.iosEvent('directSurface', 'touchcancel', [contact]);
   assert.deepEqual(ios.sent.map(x => x.type ?? x.command), ['down', 'touch-cancel']);
 });
-const contactGames = ['th03', 'th04', 'th13', 'th143', 'th15', 'th17'];
+const contactGames = ['th01', 'th02', 'th03', 'th04', 'th13', 'th143', 'th15', 'th17'];
 const cancellations = ['pointercancel', 'lostpointercapture', 'touchcancel'];
 test.each(contactGames.flatMap(game => cancellations.map(reason => [game, reason])))('%s %s retires just the matching finger', (game, reason) => {
   const ios = reason === 'touchcancel', f = fixture({game, ios});
@@ -214,6 +214,8 @@ test('iOS resize keeps automatic fire and ignores the previous touch identifier'
 });
 test.each(contactGames)('%s resize retires the whole old gesture before the next frame-relative press', game => {
   const f = fixture({game});
+  f.touch.syncControls();
+  const controls = f.sent.pop();
   f.pointer('directSurface', 'pointerdown');
   env.window.dispatchEvent(new env.window.Event('resize')); // unchanged frame
   f.pointer('directSurface', 'pointermove');
@@ -232,7 +234,7 @@ test.each(contactGames)('%s resize retires the whole old gesture before the next
   assert.equal(f.sent.at(-2).command, 'touch-cancel');
   assert.equal('id' in f.sent.at(-2), false);
   assert.equal(f.sent.at(-1).command, 'touch-controls');
-  assert.equal(f.sent.at(-1).fireEnabled, true);
+  assert.deepEqual(f.sent.at(-1), controls);
 });
 test.each(['pointercancel', 'lostpointercapture', 'touchcancel'])('TH20 %s ends only the interrupted zoom and gameplay contact', reason => {
   const ios = reason === 'touchcancel', f = fixture({game: 'th20', ios});
