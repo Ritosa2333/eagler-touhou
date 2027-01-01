@@ -1,4 +1,6 @@
 import {browserBindings} from './pc98-browser-bindings.mjs';
+import {takeNativeRoomWait} from './pc98-room-wait.mjs';
+export {bindRoomWait, takeRoomWait} from './pc98-room-wait.mjs';
 
 const encoder=new TextEncoder();
 const invalid=0xffffffff;
@@ -42,22 +44,8 @@ export function roomHeader(api,title,options) {
     return Object.fromEntries(Object.keys(header).sort().map(key=>[key,header[key]]));
 }
 
-// Only a launch from a host with an exit prompt may opt into waiting.
-// Keep the callback out of serializable game options and the peer agreement.
-const launches=new WeakMap();
-export function bindRoomWait(options,{netplayWaitOnInputLoss,launchSerial},emit) {
-    launches.delete(options);
-    if(netplayWaitOnInputLoss!==true||!Number.isSafeInteger(launchSerial)||launchSerial<1||
-        options.netplaySpectator||options.multiplayerPreflight||options.replayViewer)return;
-    const query=new URL(options.netplayUrl).searchParams;
-    if(query.get('pc98Native')!=='1'||!query.get('roomInstance')?.trim()||!query.get('member')?.trim()||
-        query.get('player')!==String(options.netplayPlayer)||query.has('spectator')||query.has('lobby'))return;
-    launches.set(options,netplayInputWaiting=>emit({event:'runtime-info',launchSerial,netplayInputWaiting}));
-}
-
 export function openRoom({title,options,module,instantiate,canvas}) {
-    const notify=launches.get(options);
-    launches.delete(options);
+    const notify=takeNativeRoomWait(options);
     let api;
     api=instantiate(module,browserBindings({eaglerOptions:options,canvas},()=>api.memory));
     const header=roomHeader(api,title,options),abi=identity(api,JSON.stringify(header))[1];

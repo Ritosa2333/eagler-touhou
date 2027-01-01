@@ -15,7 +15,8 @@ export const reactorInputs=[
         'TransportProfile','FrameAdvantageWindow','FramePacingPolicy','JournalTimeline'].map(name=>resolve(common,'include/eagler/netplay',name+'.hpp')),
     resolve(common,'include/eagler/io/Sha256.hpp'),resolve(common,'platform/web/netplay/BrowserPeerTransport.cpp'),
 ];
-export const webRoomInputs=[...reactorInputs,resolve(here,'WebRoom.mjs')];
+const roomWait=resolve(common,'browser/pc98-room-wait.mjs');
+export const webRoomInputs=[...reactorInputs,resolve(here,'WebRoom.mjs'),roomWait];
 export const webObserverInputs=[...webRoomInputs,resolve(here,'WebObserver.mjs')];
 
 // Generate plain ES functions for exactly the imports linked into the reactor.
@@ -40,7 +41,8 @@ export async function installWebRoom(output,runtime,{observer=false}={}) {
     await writeFile(resolve(output,'pc98-browser-bindings.mjs'),
         'export function browserBindings(Module,memory){return {\n'+functions.join(',\n')+'\n};}\n');
     await copyFile(resolve(here,'WebRoom.mjs'),resolve(output,'pc98-web-room.mjs'));
-    runtime.push('pc98-browser-bindings.mjs','pc98-web-room.mjs');
+    await copyFile(roomWait,resolve(output,'pc98-room-wait.mjs'));
+    runtime.push('pc98-browser-bindings.mjs','pc98-web-room.mjs','pc98-room-wait.mjs');
     if (observer) {
         await copyFile(resolve(here,'WebObserver.mjs'),resolve(output,'pc98-web-observer.mjs'));
         runtime.push('pc98-web-observer.mjs');
